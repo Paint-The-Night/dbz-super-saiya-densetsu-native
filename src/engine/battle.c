@@ -1,0 +1,136 @@
+#include "battle.h"
+
+void arrange_enemies(EnemyParty *party, const EnemyFormation *formation) {
+  party->count = 0;
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    Enemy *enemy = &party->slots[i];
+    enemy->present = formation->type[i] != EMPTY_ENEMY;
+    if(enemy->present) {
+      enemy->type = formation->type[i];
+      party->count++;
+    }
+  }
+  /* Two- and three-enemy parties each have two different arrangements. */
+  switch(party->count) {
+    case 2: party->layout = party->slots[1].present ? 4 : 3; break;
+    case 3: party->layout = party->slots[1].present ? 2 : 1; break;
+    case 4: party->layout = 5; break;
+    default: party->layout = 0; break;
+  }
+}
+
+static uint32_t roll_power(uint32_t base, const uint16_t variation[8], RandomStreams *rng) {
+  /* The original converts to packed decimal. Both low digits participate
+   * in the subtraction, even though only three bits select the spread. */
+  unsigned packed = (base / 10 % 10) * 16 + base % 10;
+  unsigned spread = variation[packed % 8];
+  uint32_t center = base - packed;
+  return ((next_random(&rng->first) & 1) ? center - spread : center + spread) & 0xffffff;
+}
+
+bool initialize_enemies(EnemyParty *party, const EnemyCatalog *catalog, RandomStreams *rng) {
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    Enemy *enemy = &party->slots[i];
+    if(!enemy->present) continue;
+    if(enemy->type >= catalog->typeCount) return false;
+    const EnemyType *type = &catalog->types[enemy->type];
+    enemy->school = type->school;
+    enemy->level = type->level;
+    enemy->hp = enemy->maxHp = type->hp;
+    enemy->ki = enemy->maxKi = type->ki;
+    enemy->attribute = type->attribute;
+    enemy->rating = type->rating;
+    enemy->power = roll_power(type->power, catalog->variation, rng);
+  }
+  return true;
+}
+
+BattleCard draw_enemy_card(const EnemyType *type, RandomStreams *rng) {
+  const CardProfile *profile = &type->cards;
+  uint8_t roll = next_random(&rng->first);
+  BattleCard card = {
+    .attack = profile->attack[roll % CARD_WEIGHTS],
+    .defense = profile->defense[next_random(&rng->second) % CARD_WEIGHTS]
+  };
+  /* Always draw a suit, even when the profile overrides it. The second
+   * stream cycles through all 16 suit positions before repeating. */
+  for(unsigned i = 0; i < SUIT_WEIGHTS; i++) {
+    card.suit = profile->suits[next_random(&rng->second) % SUIT_WEIGHTS];
+    if(profile->rule != AVOID_OWN || card.suit != type->school) break;
+  }
+  switch(profile->rule) {
+    case RARE_FIVE:
+      if(roll < 128 && roll % 4 == 0) card.suit = 5;
+      break;
+    case FAVOR_FIVE:
+      if(roll % 4 < 2) card.suit = 5;
+      break;
+    case FAVOR_OWN:
+      if(roll >= 128) card.suit = type->school;
+      break;
+    case OWN_OR_FIVE:
+      if(roll >= 128) card.suit = type->school;
+      else if(roll % 4 < 2) card.suit = 5;
+      break;
+    default: break;
+  }
+  return card;
+}
+
+bool deal_enemy_cards(EnemyParty *party, const EnemyCatalog *catalog, RandomStreams *rng) {
+  /* Empty slots also consume random numbers, affecting later turns. */
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    Enemy *enemy = &party->slots[i];
+    if(enemy->type >= catalog->typeCount) return false;
+    enemy->card = draw_enemy_card(&catalog->types[enemy->type], rng);
+  }
+  return true;
+}
+
+bool prepare_enemy_party(EnemyParty *party, const EnemyFormation *formation,
+                         const EnemyCatalog *catalog, RandomStreams *rng) {
+  EnemyParty next = *party;
+  RandomStreams seeds = *rng;
+  arrange_enemies(&next, formation);
+  if(!initialize_enemies(&next, catalog, &seeds) ||
+     !deal_enemy_cards(&next, catalog, &seeds)) return false;
+  *party = next;
+  *rng = seeds;
+  return true;
+}
+
+uint32_t average_power(const Combatants *team) {
+  /* The game's divider consumes a 24-bit sum and produces all ones
+   * for an empty party. */
+  if(!team->count || team->count > ALLY_SLOTS) return 0xffffff;
+  uint32_t sum = 0;
+  for(unsigned i = 0; i < team->count; i++) sum += team->power[i];
+  return (sum & 0xffffff) / team->count;
+}
+
+static bool at_least(uint32_t a, uint32_t b) {
+  /* Rev 1 compares the low words first and breaks ties with the high bytes. */
+  if((uint16_t)a != (uint16_t)b) return (uint16_t)a > (uint16_t)b;
+  return a >= b;
+}
+
+static unsigned opening_threshold(uint32_t allies, uint32_t enemies) {
+  if(!at_least(allies, enemies)) return 10;
+  /* The middle comparison doubles the low word but halves the high
+   * part. Its low bit becomes the new least significant bit. */
+  uint32_t split = (allies / 131072) * 65536 + (uint16_t)(2 * allies + (allies / 65536 % 2));
+  if(at_least(split, enemies)) return 20;
+  return at_least(allies / 5, enemies) ? 30 : 40;
+}
+
+BattleOpening roll_opening(uint32_t allies, uint32_t enemies, bool enabled,
+                           bool allowPower, RandomStreams *rng) {
+  if(!enabled) return STANDARD_OPENING;
+  if(rng->first % 32 == 31) return RARE_OPENING;
+  if(!allowPower) return STANDARD_OPENING;
+  unsigned draw;
+  do {
+    draw = next_random(&rng->first) % 128;
+  } while(draw > 100);
+  return draw < opening_threshold(allies, enemies) ? POWER_OPENING : STANDARD_OPENING;
+}

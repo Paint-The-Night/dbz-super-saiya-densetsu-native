@@ -274,7 +274,7 @@ because no object alters this path. It reads the two downward menu
 presses and confirmation, then runs the 59-tick takeoff. A single up
 press starts flight. The fourth encounter check while moving selects
 group 3 at frame 3,540. The fixture hands that result to the pause
-routine and skips the battle. It no longer sets the flight speed or
+routine and checks enemy preparation before skipping combat. It no longer sets the flight speed or
 injects a stop at a predetermined field update.
 
 The 361 movement steps and 178 row updates reproduce the original
@@ -289,3 +289,40 @@ animation ticks, 1,024 control combinations, 16,384 timer cases, 12,288
 camera page lookups and 416 group selections. These tests compare game
 state at routine boundaries. They do not cover every possible storyline
 or verify a rebuilt cartridge.
+
+## Battle setup
+
+The normal encounter path in `src/engine/battle.c` takes a formation,
+an enemy catalog and two random streams. Call `prepare_enemy_party` with
+a zeroed party for the first encounter and reuse it for later encounters.
+Empty slots keep their previous type IDs and still receive cards. Clearing
+them between battles can change subsequent random draws. Scripted battles
+can defer dealing, so the individual steps are also callable separately.
+
+- $01:F692 selects a layout based on the number of enemies and whether
+  the second slot is occupied. The 112 formations start at $02:BF0B.
+- $01:F719 reads 14-byte records at $02:B214. The names of the attribute
+  and rating fields are provisional. The final three bytes are unused
+  by this step. For battle power, the game subtracts the two low packed
+  decimal digits as a binary number, then adds or subtracts a variation
+  from $01:F7F2. A base of 441 can produce 441 − 65 − 50 = 326.
+- $01:F802 calls $05:94A1 for each card. Each of the 105 types has a
+  profile at $0D:829E that selects attack and defense weights at $1D:8CD0
+  and a suit rule. Suits use $1D:8D70 even when a later rule overrides them.
+- $01:F871 can select a rare opening directly from the first seed.
+  Otherwise it can compare the two teams' mean powers and roll against
+  a threshold of 10, 20, 30 or 40 out of 101. The original compares the
+  low 16 bits first. The opening names describe how the two flags at
+  $0EA2 are selected. Their downstream effects still need verification.
+
+The standalone field test uses the group selected at frame 3,540. It
+supplies the observed seeds 0FA8 and 8C5F at battle entry on frame 3,713.
+It checks the single type 4 enemy, all five cards and the resulting
+984A and 9305 seeds. The intervening dialogue and elapsed frame timing
+still come from the reference replay.
+
+`battle_setup_equivalence` runs the cartridge routines in the reference
+CPU. It compares 224 formations and hands, 434 stat initializations,
+860,160 individual draws covering every type and relevant seed combination,
+and 8,192 opening cases. Desktop verification also checks these results
+at routine boundaries while the timed game code remains in control.

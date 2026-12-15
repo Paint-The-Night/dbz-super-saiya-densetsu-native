@@ -1,3 +1,4 @@
+#include "battle_check.h"
 #include "terrain_check.h"
 #include "actor_check.h"
 #include "interaction_check.h"
@@ -1372,10 +1373,13 @@ void cpu_runOpcode(Cpu *cpu) {
   uint64_t before = snes->cycles;
   uint32_t pc = ((uint32_t)cpu->k << 16) | cpu->pc;
   ActorCheck *check = active->actor_check;
-  if((check || active->terrain_check) && active->enabled && !cpu->resetWanted && !cpu->intWanted &&
+  if((check || active->terrain_check || active->battle_check) && active->enabled && !cpu->resetWanted && !cpu->intWanted &&
      !cpu->waiting && !cpu->stopped) {
     unsigned site = pc & 0x7fffff;
     bool mapped = !cpu->dp && ((cpu->db & 0x7f) < 0x40 || cpu->db == 0x7e);
+    if(active->battle_check && ((site >= 0x01f692 && site <= 0x01f90e) ||
+       site == 0x0594a1 || site == 0x059569))
+      observe_battle(active->battle_check, site, snes->ram, mapped, cpu->a);
     if(active->terrain_check && ((site >= 0x0180a2 && site <= 0x01901f) ||
        (site >= 0x02d1f6 && site <= 0x02d424) || site == 0x008ff1 || site == 0x008fff))
       observe_flight(&active->terrain_check->flight, site, snes->cart->rom, snes->ram, mapped);

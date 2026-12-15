@@ -1,3 +1,4 @@
+#include "battle_check.h"
 #include "terrain_check.h"
 #include "actor_check.h"
 #include "sdl_input.h"
@@ -181,11 +182,14 @@ int main(int argc,char **argv) {
   if(!snes_loadRom(game,rom,(int)rom_size) || (verify&&!snes_loadRom(reference,rom,(int)rom_size))) die("Could not initialize ROM");
   static ActorCheck actors;
   static TerrainCheck terrain;
+  static BattleCheck battle;
   if(verify && native) {
     if(!load_actor_assets(&actors.assets, rom, rom_size)) die("Invalid actor tables");
     load_interactions(&actors.interaction, rom);
     execution.actor_check = &actors;
     execution.terrain_check = &terrain;
+    if(!load_battle_assets(&battle.assets, rom)) die("Invalid battle tables");
+    execution.battle_check = &battle;
   }
   free(rom);
   if(!headless && !save_dir) save_dir=preferences;
@@ -245,6 +249,12 @@ int main(int argc,char **argv) {
     }
     for(int b=0;b<12;b++) { snes_setButtonState(game,1,b,(mask>>b)&1u);if(verify) snes_setButtonState(reference,1,b,(mask>>b)&1u); }
     snes_runFrame(game);
+    if(battle.failed) {
+      fprintf(stderr,"Battle mismatch at frame %u after %u formations, %u stat checks, %u cards and %u hands\n",
+              frame, battle.formations, battle.stats, battle.draws, battle.hands);
+      matched=false;
+      running=false;
+    }
     if(terrain.flight.failed) {
       fprintf(stderr,"Flight mismatch at frame %u after %u animation, %u control and %u encounter checks\n",
               frame, terrain.flight.animations, terrain.flight.controls, terrain.flight.ticks);
@@ -365,6 +375,10 @@ int main(int argc,char **argv) {
           actors.checked,actors.occupied,actors.skipped);
   fprintf(report,"\"world_checks\":%u,\"world_skipped\":%u,",
           actors.world_checked,actors.world_skipped);
+  fprintf(report,"\"battle_opening_checks\":%u,", battle.openings);
+  fprintf(report,"\"formation_checks\":%u,\"enemy_stat_checks\":%u,\"enemy_card_checks\":%u,"
+          "\"enemy_hand_checks\":%u,\"battle_skipped\":%u,",
+          battle.formations, battle.stats, battle.draws, battle.hands, battle.skipped);
   const FlightCheck *flight = &terrain.flight;
   fprintf(report,"\"region_checks\":%u,", flight->regions);
   fprintf(report,"\"flight_animation_checks\":%u,\"flight_control_checks\":%u,\"encounter_checks\":%u,"

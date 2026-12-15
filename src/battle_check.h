@@ -1,0 +1,20 @@
+#ifndef BATTLE_CHECK_H
+#define BATTLE_CHECK_H
+#include "battle_assets.h"
+
+typedef struct BattleCheck {
+  BattleAssets assets;
+  bool opening, comparePower;
+  unsigned openings;
+  uint32_t allies, enemies;
+  uint8_t openingFlags;
+  EnemyParty party;
+  BattleCard card;
+  RandomStreams rng, cardRng;
+  bool forming, initializing, dealing, drawing, failed;
+  unsigned formations, stats, hands, draws, skipped;
+} BattleCheck;
+
+void observe_battle(BattleCheck *check, unsigned site, const uint8_t *ram,
+                    bool mapped, uint8_t type);
+#endif

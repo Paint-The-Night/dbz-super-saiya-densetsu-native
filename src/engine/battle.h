@@ -1,0 +1,71 @@
+#ifndef ENGINE_BATTLE_H
+#define ENGINE_BATTLE_H
+#include "random.h"
+#include <stdbool.h>
+#include <stddef.h>
+
+enum { ENEMY_SLOTS = 5, EMPTY_ENEMY = 255, CARD_WEIGHTS = 32, SUIT_WEIGHTS = 16 };
+
+typedef struct { uint8_t type[ENEMY_SLOTS]; } EnemyFormation;
+typedef struct { uint8_t attack, defense, suit; } BattleCard;
+
+typedef enum {
+  ANY_SUIT, RARE_FIVE, FAVOR_FIVE, AVOID_OWN, FAVOR_OWN, OWN_OR_FIVE
+} SuitRule;
+
+typedef struct {
+  uint8_t attack[CARD_WEIGHTS], defense[CARD_WEIGHTS], suits[SUIT_WEIGHTS];
+  SuitRule rule;
+} CardProfile;
+
+typedef struct {
+  uint8_t school, level;
+  uint16_t hp, ki;
+  uint32_t power;
+  uint8_t attribute, rating;
+  CardProfile cards;
+} EnemyType;
+
+typedef struct {
+  bool present;
+  uint8_t type, level, school, attribute, rating;
+  uint16_t hp, maxHp, ki, maxKi;
+  uint32_t power;
+  BattleCard card;
+} Enemy;
+
+typedef struct {
+  Enemy slots[ENEMY_SLOTS];
+  unsigned count, layout;
+} EnemyParty;
+
+typedef struct {
+  const EnemyType *types;
+  size_t typeCount;
+  uint16_t variation[8];
+} EnemyCatalog;
+
+/* Vacated slots retain their type for subsequent card draws. Zero-initialize
+ * a fresh party, or reuse the existing one for a new encounter. */
+void arrange_enemies(EnemyParty *party, const EnemyFormation *formation);
+bool initialize_enemies(EnemyParty *party, const EnemyCatalog *catalog, RandomStreams *rng);
+BattleCard draw_enemy_card(const EnemyType *type, RandomStreams *rng);
+bool deal_enemy_cards(EnemyParty *party, const EnemyCatalog *catalog, RandomStreams *rng);
+
+/* Build a normal encounter from the selected field group. */
+bool prepare_enemy_party(EnemyParty *party, const EnemyFormation *formation,
+                         const EnemyCatalog *catalog, RandomStreams *rng);
+
+enum { ALLY_SLOTS = 9 };
+typedef struct {
+  uint32_t power[ALLY_SLOTS];
+  unsigned count;
+} Combatants;
+
+typedef enum { STANDARD_OPENING, RARE_OPENING, POWER_OPENING } BattleOpening;
+
+/* Empty or oversized teams return the division-by-zero sentinel 0xffffff. */
+uint32_t average_power(const Combatants *team);
+BattleOpening roll_opening(uint32_t allies, uint32_t enemies, bool enabled,
+                           bool allowPower, RandomStreams *rng);
+#endif

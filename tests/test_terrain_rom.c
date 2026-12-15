@@ -1,3 +1,4 @@
+#include "battle_assets.h"
 #include "interaction_check.h"
 #include "native.h"
 #include "rom.h"
@@ -222,6 +223,29 @@ static void test_field(void) {
   printf("Field loop: %u blocked by terrain, %u contacts, %u steps\n", blocked, contacts, steps);
 }
 
+/* The scene change between field and combat advances both random
+ * streams. Seed from the first instruction at $01:F692, then let the
+ * portable engine consume all the draws through $01:F83C. */
+static void test_first_party(unsigned group) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  EnemyParty party = {0};
+  RandomStreams rng = {0x0fa8, 0x8c5f};
+  CHECK(group < REV1_GROUPS);
+  CHECK(prepare_enemy_party(&party, &assets.groups[group], &assets.catalog, &rng));
+  CHECK(party.count == 1 && party.layout == 0);
+  const Enemy *enemy = &party.slots[0];
+  CHECK(enemy->present && enemy->type == 4 && enemy->level == 2 && enemy->school == 3);
+  CHECK(enemy->hp == 55 && enemy->ki == 24 && enemy->power == 326);
+  const BattleCard cards[] = {{4,2,6}, {6,5,4}, {2,3,2}, {2,4,0}, {3,2,5}};
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    BattleCard card = party.slots[i].card;
+    CHECK(card.attack == cards[i].attack && card.defense == cards[i].defense &&
+          card.suit == cards[i].suit);
+  }
+  CHECK(rng.first == 0x984a && rng.second == 0x9305);
+}
+
 /* Replay field controls between the menu and battle sequences. The
  * interpreter supplies neither player state nor encounter timing. */
 static void test_flight_path(const Terrain *map, const char *inputs) {
@@ -270,6 +294,7 @@ static void test_flight_path(const Terrain *map, const char *inputs) {
     rows += result.step.update == UPDATE_ROW;
     if(result.encounter == ENCOUNTER_DUE) {
       CHECK(frame == 3540 && result.group == 3 && !encounters);
+      test_first_party(result.group);
       encounters++;
       pause_flight(&state.player);
       frame = 5124;

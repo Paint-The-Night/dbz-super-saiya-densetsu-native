@@ -55,13 +55,13 @@ build-engine/dbz-overworld "$DBZ_ROM" map.ppm
 The portable library contains [input and menu handling](src/engine/input.h),
 [terrain rendering and camera movement](src/engine/terrain.h),
 [movement and collisions](src/engine/movement.h), [flight and encounters](src/engine/flight.h),
-[map exits](src/engine/world.h),
+[enemy parties, cards and battle openings](src/engine/battle.h), [map exits](src/engine/world.h),
 [actor animation and world drawing](src/engine/actors.h),
 [object and character interaction](src/engine/interaction.h), [graphics decompression and
 tile layout](src/engine/graphics.h) and [random streams and effect setup](src/engine/random.h).
 The desktop and browser hosts share keyboard mapping and button updates.
 The browser also uses timed presses and menu decisions. Desktop `--verify`
-compares portable terrain, sprite and interaction results with the running game. The original timed
+compares portable terrain, sprite, interaction and battle setup results with the running game. The original timed
 code still drives gameplay. See [portable C verification](docs/portable.md)
 for the exact comparisons and their limits.
 The playable host still requires the ROM. No build target emits an SNES cartridge image.

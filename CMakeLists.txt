@@ -13,7 +13,8 @@ option(DBZ_ENGINE_ONLY "Build the portable engine and its tests alone" OFF)
 enable_testing()
 add_library(dbz_engine STATIC
   src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
-  src/engine/interaction.c src/engine/terrain.c src/engine/world.c src/engine/movement.c src/engine/flight.c)
+  src/engine/interaction.c src/engine/terrain.c src/engine/world.c src/engine/movement.c src/engine/flight.c
+  src/engine/battle.c)
 target_include_directories(dbz_engine PUBLIC src)
 add_executable(test-engine tests/test_engine.c)
 target_link_libraries(test-engine PRIVATE dbz_engine)
@@ -28,6 +29,9 @@ if(NOT EMSCRIPTEN)
   add_executable(dbz-overworld src/overworld.c src/rom.c src/terrain_assets.c)
   target_link_libraries(dbz-overworld PRIVATE dbz_engine)
 endif()
+add_executable(test-battle-rules tests/test_battle.c)
+target_link_libraries(test-battle-rules PRIVATE dbz_engine)
+add_test(NAME engine_battle COMMAND test-battle-rules)
 if(DBZ_ENGINE_ONLY)
   return()
 endif()
@@ -38,6 +42,7 @@ target_compile_definitions(lakesnes_cpu PRIVATE cpu_runOpcode=lakesnes_cpu_runOp
 file(GLOB LAKE_SOURCES CONFIGURE_DEPENDS ${LAKE}/*.c)
 list(REMOVE_ITEM LAKE_SOURCES ${LAKE}/cpu.c)
 set(DBZ_CORE_SOURCES
+  src/battle_assets.c src/battle_check.c
   src/flight_check.c src/terrain_assets.c src/terrain_check.c src/interaction_check.c
   src/actor_check.c src/actor_assets.c src/native.c src/rom.c src/i18n.c
   src/text_script.c src/checkpoint.c src/menu_ext.c)
@@ -96,6 +101,9 @@ if(NOT DBZ_TEST_ROM)
   endif()
 endif()
 if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
+  add_executable(test-battle-rom tests/test_battle_rom.c)
+  target_link_libraries(test-battle-rom PRIVATE dbz_core)
+  add_test(NAME battle_setup_equivalence COMMAND test-battle-rom "${DBZ_TEST_ROM}")
   add_executable(test-terrain-rom tests/test_terrain_rom.c)
   target_link_libraries(test-terrain-rom PRIVATE dbz_core)
   add_test(NAME terrain_equivalence COMMAND test-terrain-rom "${DBZ_TEST_ROM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight-event.inputs")
