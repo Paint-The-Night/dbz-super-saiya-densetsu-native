@@ -17,7 +17,7 @@
  * as --load-checkpoint). Mash Start/A remains only as a fetch-fail fallback.
  * Direct Y origins are lifted one DBZ_UI_ROW_PITCH vs tip measurements.
  * The same clean JP ROM always boots (no IPS / ROM patching). */
-#include <SDL.h>
+#include "sdl_input.h"
 #include <emscripten.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -43,11 +43,7 @@ static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static SDL_AudioDeviceID audio;
 static Snes *game;
-/* Triple masks OR'd each frame: keyboard, optional classic pad, canvas gestures.
- * Pulses (tap/long-press/flick) are queued separately so they last N frames. */
-static unsigned keys_kb, keys_touch, keys_gesture;
-enum { PULSE_SLOTS = 16 };
-static struct { unsigned mask; int remaining; int delay; } pulses[PULSE_SLOTS];
+static PadInput pad;
 static bool paused, turbo, loop_running;
 static uint32_t sample_phase;
 static uint64_t deadline, frequency;
@@ -146,24 +142,6 @@ static const uint8_t FONT8[96][8] = {
   /* Y */ {0x44,0x44,0x28,0x10,0x10,0x10,0x10,0},
   /* Z */ {0x7C,0x04,0x08,0x10,0x20,0x40,0x7C,0},
 };
-
-static int key_button(SDL_Keycode key) {
-  switch(key) {
-    case SDLK_z: return 0;
-    case SDLK_a: return 1;
-    case SDLK_RSHIFT: return 2;
-    case SDLK_RETURN: return 3;
-    case SDLK_UP: return 4;
-    case SDLK_DOWN: return 5;
-    case SDLK_LEFT: return 6;
-    case SDLK_RIGHT: return 7;
-    case SDLK_x: return 8;
-    case SDLK_s: return 9;
-    case SDLK_d: return 10;
-    case SDLK_c: return 11;
-    default: return -1;
-  }
-}
 
 static void set_status(const char *msg) {
   snprintf(status_message, sizeof(status_message), "%s", msg ? msg : "");
@@ -403,21 +381,6 @@ static void blit_label(const uint8_t *src, int dx, int dy, int w, int h) {
   }
 }
 
-static unsigned collect_keys(void) {
-  unsigned pulse = 0;
-  for(int i = 0; i < PULSE_SLOTS; i++) {
-    if(pulses[i].delay > 0) {
-      pulses[i].delay--;
-      continue;
-    }
-    if(pulses[i].remaining > 0) {
-      pulse |= pulses[i].mask;
-      pulses[i].remaining--;
-    }
-  }
-  return keys_kb | keys_touch | keys_gesture | pulse;
-}
-
 static void present_pixels(void) {
   SDL_UpdateTexture(texture, NULL, pixels, WIDTH * 4);
   SDL_RenderClear(renderer);
@@ -646,17 +609,14 @@ static void poll_input_events(void) {
     if(e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
       bool down = e.type == SDL_KEYDOWN;
       int button = key_button(e.key.keysym.sym);
-      if(button >= 0) {
-        if(down) keys_kb |= 1u << button;
-        else keys_kb &= ~(1u << button);
-      }
+      input_set(&pad.keyboard, button, down);
       if(boot_phase == BOOT_PLAYING) {
         if(e.key.keysym.sym == SDLK_p && down && !e.key.repeat) paused = !paused;
         if(e.key.keysym.sym == SDLK_TAB) turbo = down;
       }
     }
     if(e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
-      keys_kb = 0;
+      pad.keyboard = 0;
       turbo = false;
     }
   }
@@ -671,10 +631,7 @@ static void lang_confirm(void) {
     try { localStorage.setItem('dbz-lang', UTF8ToString($0)); } catch (e) {}
   }, lang);
 
-  keys_kb = 0;
-  keys_touch = 0;
-  keys_gesture = 0;
-  for(int i = 0; i < PULSE_SLOTS; i++) { pulses[i].mask = 0; pulses[i].remaining = 0; pulses[i].delay = 0; }
+  pad = (PadInput){0};
 
   ctrl_sel = (ctrl_mode == CTRL_DIRECT) ? 1 : 0;
   lang_prev_keys = 0xFFFFFFFFu;
@@ -708,10 +665,7 @@ static void resume_playing_from_controls(void) {
   boot_phase = BOOT_PLAYING;
   paused = false;
   lang_confirm_lock = 8;
-  keys_kb = 0;
-  keys_touch = 0;
-  keys_gesture = 0;
-  for(int i = 0; i < PULSE_SLOTS; i++) { pulses[i].mask = 0; pulses[i].remaining = 0; pulses[i].delay = 0; }
+  pad = (PadInput){0};
   if(dbz_i18n_get() == DBZ_LANG_EN)
     set_status(dbz_i18n_str(DBZ_STR_EN_WIP_STATUS));
   else if(ctrl_mode == CTRL_DIRECT)
@@ -732,10 +686,7 @@ static void controls_confirm(void) {
   }
   boot_phase = BOOT_NONE;
   lang_confirm_lock = 8;
-  keys_kb = 0;
-  keys_touch = 0;
-  keys_gesture = 0;
-  for(int i = 0; i < PULSE_SLOTS; i++) { pulses[i].mask = 0; pulses[i].remaining = 0; pulses[i].delay = 0; }
+  pad = (PadInput){0};
   emscripten_cancel_main_loop();
   EM_ASM({
     const mode = UTF8ToString($0);
@@ -760,10 +711,7 @@ void dbz_web_open_controls_menu(void) {
   lang_prev_keys = 0xFFFFFFFFu;
   lang_confirm_lock = 10;
   lang_blink_frame = 0;
-  keys_kb = 0;
-  keys_touch = 0;
-  keys_gesture = 0;
-  for(int i = 0; i < PULSE_SLOTS; i++) { pulses[i].mask = 0; pulses[i].remaining = 0; pulses[i].delay = 0; }
+  pad = (PadInput){0};
   ctrl_labels_ready = 0;
   raster_jp_labels(label_ctrl_title, 80, 22, "操作",
                    label_ctrl_trad, 140, 24, "従来",
@@ -786,7 +734,7 @@ static void menu_tick(void) {
   poll_input_events();
   if(!loop_running) return;
 
-  unsigned keys = collect_keys();
+  unsigned keys = input_tick(&pad);
   unsigned pressed = keys & ~lang_prev_keys;
   lang_prev_keys = keys;
 
@@ -794,17 +742,12 @@ static void menu_tick(void) {
     lang_confirm_lock--;
   } else {
     int *sel = (boot_phase == BOOT_LANG) ? &lang_sel : &ctrl_sel;
-    if(pressed & (1u << 4)) *sel = (*sel + 1) % 2; /* Up */
-    if(pressed & (1u << 5)) *sel = (*sel + 1) % 2; /* Down */
-    /* Live CONTROLS: B cancels without changing mode. */
-    if(controls_live && boot_phase == BOOT_CONTROLS && (pressed & (1u << 0))) {
+    MenuAction action = menu_choose(sel, pressed, controls_live && boot_phase == BOOT_CONTROLS);
+    if(action == MENU_CANCEL) {
       resume_playing_from_controls();
       return;
     }
-    /* A / Start / X confirm; boot CONTROLS also accepts B as confirm. */
-    unsigned confirm = (1u << 8) | (1u << 3) | (1u << 9);
-    if(!controls_live) confirm |= (1u << 0); /* B */
-    if(pressed & confirm) {
+    if(action == MENU_CONFIRM) {
       if(boot_phase == BOOT_LANG) lang_confirm();
       else controls_confirm();
       return;
@@ -828,7 +771,7 @@ static void frame_tick(void) {
     return;
   }
 
-  unsigned keys = collect_keys();
+  unsigned keys = input_tick(&pad);
   /* Party Controls (index 5): A opens CONTROLS parchment; swallow so the ROM
    * does not dispatch an out-of-range party action. */
   if(dbz_menu_ext_controls_selected(game)) {
@@ -869,41 +812,18 @@ static void frame_tick(void) {
 /* Classic pad / chrome: button 0..11 = B,Y,Select,Start,Up,Down,Left,Right,A,X,L,R. */
 EMSCRIPTEN_KEEPALIVE
 void dbz_web_set_button(int button, int down) {
-  if(button < 0 || button > 11) return;
-  if(down) keys_touch |= 1u << button;
-  else keys_touch &= ~(1u << button);
+  input_set(&pad.touch, button, down);
 }
 
 /* Held canvas virtual-stick mask (typically D-pad bits 4–7). */
 EMSCRIPTEN_KEEPALIVE
 void dbz_web_set_gesture_mask(unsigned mask) {
-  keys_gesture = mask & 0xFFFu;
-}
-
-/* Pulse a button for N frames (tap/flick/chrome). Survives across frame_tick.
- * delay>0 waits that many frames before the press (for sequenced Up/Down/A). */
-static void pulse_button_at(int button, int frames, int delay) {
-  if(button < 0 || button > 11) return;
-  if(frames < 1) frames = 1;
-  if(frames > 30) frames = 30;
-  if(delay < 0) delay = 0;
-  unsigned bit = 1u << button;
-  for(int i = 0; i < PULSE_SLOTS; i++) {
-    if(pulses[i].remaining <= 0 && pulses[i].delay <= 0) {
-      pulses[i].mask = bit;
-      pulses[i].remaining = frames;
-      pulses[i].delay = delay;
-      return;
-    }
-  }
-  pulses[0].mask = bit;
-  pulses[0].remaining = frames;
-  pulses[0].delay = delay;
+  pad.gestures = mask & 0xFFFu;
 }
 
 EMSCRIPTEN_KEEPALIVE
 void dbz_web_pulse_button(int button, int frames) {
-  pulse_button_at(button, frames, 0);
+  input_schedule(&pad, button, frames, 0);
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -1068,15 +988,6 @@ static bool opening_title_sig(void) {
   return true;
 }
 
-/* Drop queued SNES pulses (pending A must not fire Talk after latch). */
-static void clear_input_pulses(void) {
-  for(int i = 0; i < PULSE_SLOTS; i++) {
-    pulses[i].mask = 0;
-    pulses[i].remaining = 0;
-    pulses[i].delay = 0;
-  }
-}
-
 /* Playable overworld: command UI seeded, not title/crawl, not mid-Raditz.
  * Evidence (start-game WRAM): after Raditz, $0733 stays nonzero; $0D64==5 and
  * $0D66==0 mark Kame House list UI. ui==1 = menu open; ui==0 = closed OK. */
@@ -1173,7 +1084,7 @@ static void opening_skip_tick(void) {
 
   if(opening_overworld_ready()) {
     /* Kill any in-flight A immediately — a pending pulse selects Talk. */
-    clear_input_pulses();
+    input_cancel_pulses(&pad);
     if(++overworld_streak >= 12) {
       opening_done = 1;
       skip_arm = 0;
@@ -1252,10 +1163,7 @@ int dbz_web_apply_opening_checkpoint(const uint8_t *data, int length) {
   if(!dbz_checkpoint_apply(data, (size_t)length, game, NULL, expect, &phase))
     return 3;
   sample_phase = phase;
-  clear_input_pulses();
-  keys_kb = 0;
-  keys_touch = 0;
-  keys_gesture = 0;
+  pad = (PadInput){0};
   skip_arm = 0;
   skip_cooldown = 0;
   skip_saw_dialogue = 1;
@@ -1343,10 +1251,7 @@ static int boot_prepared_rom(uint8_t *rom, size_t rom_size) {
   execution.enabled = true;
   dbz_set_execution(&execution);
   sample_phase = 0;
-  keys_kb = 0;
-  keys_touch = 0;
-  keys_gesture = 0;
-  for(int i = 0; i < PULSE_SLOTS; i++) { pulses[i].mask = 0; pulses[i].remaining = 0; pulses[i].delay = 0; }
+  pad = (PadInput){0};
   paused = false;
   turbo = false;
   loop_running = true;
@@ -1460,7 +1365,7 @@ void dbz_web_enter_lang_menu(int initial_sel, int skip_if_start) {
 
   /* Quiet override: held Start skips LANGUAGE + CONTROLS (remembered lang+mode). */
   if(skip_if_start) {
-    unsigned held = keys_kb | keys_touch | keys_gesture;
+    unsigned held = input_held(&pad);
     if(held & (1u << 3)) {
       lang_confirm();
       controls_confirm();

@@ -497,25 +497,15 @@ Differential tests cover CA8D/DD51/D4E7 exits, DFF3 boundaries, and the CCEE→C
 
 ## How far from complete?
 
-The project now has a reproducible scoped tracker. The pinned static-analysis
-worklist contains 13,237 instruction variants. Of those, 13358 instruction sites
-are covered by reviewed C replacements: **100.91% of the discovered worklist**
-(inventory now meets or exceeds the pinned worklist after closing the remaining `$CAFA` CC/CD leaves).
-Run `python3 tools/progress.py` to recalculate this figure. If the local
-SNESRecomp manifest exists, the script sums it directly; a public clone uses the
-same checked-in probe total.
+The reviewed inventory records 13,358 instruction sites. The pinned static
+analysis found 13,237 instruction variants. Comparing totals cannot establish
+which sites overlap. `python3 tools/progress.py` reports both counts separately.
+Its JSON output replaces the old `headline` ratio with `inventory` and
+`static_worklist` counts, and leaves `portable_completion_percent` null.
 
-This is deliberately not whole-game completion: static discovery found 388
-function variants and 375 distinct entry addresses, but it did not prove that
-the ROM's complete code/data map was found. The missing code is therefore absent
-from the denominator. About 40.24% of instruction executions in the long replay
-are native, mostly because the RNG routine runs frequently; that is workload
-coverage, not source completion.
-
-The tracker is a better project gauge than the former “under 1%” planning guess,
-while still keeping the denominator limitation visible. A whole-game percentage
-will become defensible only after a complete code/data map and coverage inventory
-exist.
+The long replay measured about 40.24% native instruction executions, heavily
+weighted by repeated RNG calls. Track replay results by route separately from
+which systems run in portable C without interpreter state.
 
 Completion means all game logic reconstructed, complete-game behavioral
 verification (including battles, progression, menus, saves and endings), no

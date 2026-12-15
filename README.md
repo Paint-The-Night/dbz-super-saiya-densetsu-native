@@ -35,17 +35,38 @@ dialogue, and battle commands and animations. Reconstruction now also includes
 scene and actor updates and substantial battle routines. Full-game progression
 and elimination of the remaining interpreter fallback are still unfinished.
 
-### Progress tracker
+### Portable engine
 
-**100.91% — 13,358 / 13,237 discovered instruction sites reconstructed and verified**
+Build and test the C11 library independently of the ROM, LakeSnes, SDL and Python.
 
-This percentage uses the pinned static-analysis worklist as its denominator.
-That worklist is incomplete, so it is a useful progress gauge for this project,
-not a claim about whole-game completion. Recalculate it
-with `python3 tools/progress.py`; use `--json` for automation.
-Run `python3 tools/progress.py --check-readme` to verify this block, or
-`python3 tools/progress.py --update-readme` to synchronize it. These progress
-checks are ROM-free and run as part of the test suite.
+```sh
+cmake -S . -B build-engine -DDBZ_ENGINE_ONLY=ON
+cmake --build build-engine
+ctest --test-dir build-engine --output-on-failure
+```
+
+Only input handling and two-choice menu decisions currently live in
+[`dbz_engine`](src/engine/input.h). The desktop and browser hosts share keyboard
+mapping and button updates. The browser also uses timed presses and menu decisions.
+The playable host still requires the ROM. No build target emits an SNES cartridge image.
+
+Keep portable rules in `src/engine` with explicit state and named inputs. Keep
+SDL events, CPU registers, address mappings and timing in the host or reference
+implementation. Test each rule independently, then compare integrated replays
+against the reference before retiring the old path. A matching replay establishes
+behaviour on that route only. A byte-identical rebuild would require a separate
+cartridge build and comparison with the original image.
+
+### Research inventory
+
+<!-- inventory:start -->
+Reviewed low-level C inventory: **13,358 instruction sites**.
+Static analysis: **13,237 instruction variants**.
+
+These counts come from different inventories. Their overlap is unknown.
+Neither measures portable C completion. Run `python3 tools/progress.py`
+for details or use `--update-readme` to refresh this block.
+<!-- inventory:end -->
 
 See [the progress record](docs/progress.md) for measured coverage and evidence,
 [the prototype guide](docs/prototype.md) for commands and controls, and [the
@@ -77,8 +98,8 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
   -DDBZ_TEST_ROM="$DBZ_ROM"
 ```
 
-Without a local test ROM, the portable build still succeeds and CTest runs the
-ROM-free progress checks. The differential tests run when a test ROM is available.
+Without a local test ROM, CTest runs the portable engine tests and
+the progress checks. The differential tests run when a test ROM is available.
 
 The test suite compares the translated routines with the actual original ROM
 instructions across exhaustive and randomized cases. It also verifies that a

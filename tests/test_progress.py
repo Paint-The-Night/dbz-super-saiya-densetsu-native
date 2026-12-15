@@ -56,12 +56,14 @@ class ProgressTests(unittest.TestCase):
     def test_default_and_json_outputs_remain_valid(self):
         with contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(self.invoke(), 0)
-        self.assertIn("Verified native reconstruction:", output.getvalue())
+        self.assertIn("Reviewed low-level C sites:", output.getvalue())
         with contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(self.invoke("--json"), 0)
         result = json.loads(output.getvalue())
-        self.assertEqual(result["headline"]["completed"], progress.NATIVE_SITES)
-        self.assertEqual(result["headline"]["total"], 13237)
+        self.assertIsNone(result["portable_completion_percent"])
+        self.assertNotIn("%", self.expected)
+        self.assertEqual(result["inventory"]["native_instruction_sites"], progress.NATIVE_SITES)
+        self.assertEqual(result["static_worklist"]["instruction_variants"], 13237)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-#include <SDL.h>
+#include "sdl_input.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -60,14 +60,6 @@ static unsigned replay_mask(unsigned frame) {
   unsigned mask=0;
   for(unsigned i=0;i<event_count;i++) if(frame>=events[i].start && frame-events[i].start<events[i].duration) mask|=events[i].mask;
   return mask;
-}
-static int key_button(SDL_Keycode key) {
-  switch(key) {
-    case SDLK_z:return 0;case SDLK_a:return 1;case SDLK_RSHIFT:return 2;
-    case SDLK_RETURN:return 3;case SDLK_UP:return 4;case SDLK_DOWN:return 5;
-    case SDLK_LEFT:return 6;case SDLK_RIGHT:return 7;case SDLK_x:return 8;
-    case SDLK_s:return 9;case SDLK_d:return 10;case SDLK_c:return 11;default:return -1;
-  }
 }
 static void battery_load(Snes *s,const char *directory) {
   if(!directory) return;
@@ -221,7 +213,7 @@ int main(int argc,char **argv) {
       if(e.type==SDL_QUIT) running=false;
       if(e.type==SDL_KEYDOWN || e.type==SDL_KEYUP) {
         bool down=e.type==SDL_KEYDOWN;int button=key_button(e.key.keysym.sym);
-        if(button>=0) { if(down) keys|=1u<<button;else keys&=~(1u<<button); }
+        input_set(&keys, button, down);
         if(e.key.keysym.sym==SDLK_ESCAPE && down) running=false;
         if(e.key.keysym.sym==SDLK_p && down&&!e.key.repeat) paused=!paused;
         if(e.key.keysym.sym==SDLK_TAB) turbo=down;

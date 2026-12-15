@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Print the reconstruction progress using a documented, reproducible denominator.
-
-The headline is deliberately scoped: it measures verified native instruction
-sites against the static SNESRecomp instruction worklist, not the whole ROM.
-The worklist is incomplete by construction, so this is a tracker, not a claim
-that the game is nearly finished.
-"""
+"""Report independent research inventories without inferring source coverage."""
 from __future__ import annotations
 
 import argparse
@@ -19,7 +13,7 @@ MANIFEST = ROOT / ".local/probes/dbz-recomp-reproduction/generated/program_manif
 README = ROOT / "README.md"
 
 # These are the fixed, reviewed regions listed in docs/progress.md. Keeping the
-# inventory here makes the percentage auditable without parsing generated C.
+# inventory here makes the counts auditable without parsing generated C.
 NATIVE_SITES = 13358
 NATIVE_BYTES = 30095
 NATIVE_ENTRIES = 449
@@ -31,32 +25,26 @@ def discovered_instruction_variants() -> tuple[int, str]:
         return sum(node.get("instruction_count", 0) for node in data["nodes"].values()), "local manifest"
     data = json.loads(PROBE.read_text())
     # Derived once from the pinned manifest and retained in the checked-in probe
-    # record so public clones can reproduce the headline without .local/.
+    # record so public clones can reproduce the count without .local/.
     return data["discovered_instruction_variants"], "pinned probe record"
 
 
 def readme_progress_block(denominator: int) -> str:
-    percentage = 100 * NATIVE_SITES / denominator
     return (
-        f"**{percentage:.2f}% — {NATIVE_SITES:,} / {denominator:,} discovered instruction sites reconstructed and verified**\n\n"
-        "This percentage uses the pinned static-analysis worklist as its denominator.\n"
-        "That worklist is incomplete, so it is a useful progress gauge for this project,\n"
-        "not a claim about whole-game completion. Recalculate it\n"
-        "with `python3 tools/progress.py`; use `--json` for automation.\n"
-        "Run `python3 tools/progress.py --check-readme` to verify this block, or\n"
-        "`python3 tools/progress.py --update-readme` to synchronize it. These progress\n"
-        "checks are ROM-free and run as part of the test suite."
+        "<!-- inventory:start -->\n"
+        f"Reviewed low-level C inventory: **{NATIVE_SITES:,} instruction sites**.\n"
+        f"Static analysis: **{denominator:,} instruction variants**.\n\n"
+        "These counts come from different inventories. Their overlap is unknown.\n"
+        "Neither measures portable C completion. Run `python3 tools/progress.py`\n"
+        "for details or use `--update-readme` to refresh this block.\n"
+        "<!-- inventory:end -->"
     )
 
 
 def sync_readme(denominator: int, *, update: bool) -> bool:
     text = README.read_text()
     block = readme_progress_block(denominator)
-    pattern = re.compile(
-        r"\*\*[0-9.]+% — [0-9,]+ / [0-9,]+ discovered instruction sites reconstructed and verified\*\*"
-        r"\n\nThis percentage uses the pinned static-analysis worklist as its denominator\."
-        r"\n[\s\S]*?checks are ROM-free and run as part of the test suite\."
-    )
+    pattern = re.compile(r"<!-- inventory:start -->.*?<!-- inventory:end -->", re.DOTALL)
     match = pattern.search(text)
     if match is None:
         raise ValueError("README progress block not found")
@@ -87,15 +75,8 @@ def main() -> int:
             return 0 if current else 1
         print("README progress updated." if not current else "README progress already up to date.")
         return 0
-    percentage = 100 * NATIVE_SITES / denominator
     result = {
-        "headline": {
-            "label": "verified native instruction sites / discovered instruction worklist",
-            "completed": NATIVE_SITES,
-            "total": denominator,
-            "percent": round(percentage, 2),
-            "denominator_source": source,
-        },
+        "portable_completion_percent": None,
         "inventory": {
             "native_rom_bytes": NATIVE_BYTES,
             "native_instruction_sites": NATIVE_SITES,
@@ -105,15 +86,17 @@ def main() -> int:
             "discovered_function_variants": 388,
             "distinct_entry_addresses": 375,
             "instruction_variants": denominator,
+            "source": source,
         },
         "caveat": "The static worklist is incomplete; this is not whole-game completion.",
     }
     if args.json:
         print(json.dumps(result, indent=2, sort_keys=True))
     else:
-        print(f"Verified native reconstruction: {NATIVE_SITES}/{denominator} instruction sites ({percentage:.2f}%)")
+        print(f"Reviewed low-level C sites: {NATIVE_SITES}")
+        print(f"Static instruction variants: {denominator} ({source})")
         print(f"Native regions: {NATIVE_ENTRIES}; original ROM bytes covered: {NATIVE_BYTES}")
-        print("Scope: discovered static worklist only; the whole-game denominator is unknown.")
+        print("The overlap and portable C completion are unknown.")
     return 0
 
 
