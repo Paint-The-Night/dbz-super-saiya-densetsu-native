@@ -241,6 +241,24 @@ static void test_first_party(unsigned group) {
   EnemySprite sprite;
   CHECK(compose_enemy(&assets.types[enemy->type].shape, &sprite));
   CHECK(sprite.count == 14 && sprite.pieces[0].x == 0 && sprite.pieces[0].y == -16);
+  /* Enemy silhouette isolated from frames 4,750 and 4,850. */
+  static BattleImage image;
+  static uint8_t pixels[BATTLE_HEIGHT * BATTLE_WIDTH * 2];
+  EnemyArt art[ENEMY_SLOTS] = {0};
+  CHECK(load_enemy_art(&art[0], rom, enemy->type));
+  memset(&image, 0xff, sizeof image);
+  CHECK(draw_enemy_party(&image, &party, &assets.catalog, art));
+  for(unsigned y = 0; y < BATTLE_HEIGHT; y++) {
+    for(unsigned x = 0; x < BATTLE_WIDTH; x++) {
+      unsigned index = 2 * (BATTLE_WIDTH * y + x);
+      unsigned color = image.color[y][x];
+      pixels[index] = color;
+      pixels[index+1] = color >> 8;
+    }
+  }
+  char digest[65];
+  dbz_sha256(pixels, sizeof pixels, digest);
+  CHECK(!strcmp(digest, "be1c62ceb3e863b76c7745a4ca4d7f2f100cd574232171fd662a3bb4f9b547a7"));
   const BattleCard cards[] = {{4,2,6}, {6,5,4}, {2,3,2}, {2,4,0}, {3,2,5}};
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     BattleCard card = party.slots[i].card;

@@ -1,4 +1,6 @@
 #include "battle_assets.h"
+#include "engine/graphics.h"
+#include "lorom.h"
 #include <string.h>
 
 static unsigned word(const uint8_t *p) { return p[0] + 256u * p[1]; }
@@ -21,6 +23,8 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
       .school=p[0], .level=p[1], .hp=word(p+2), .power=word(p+4) + 65536u*p[6],
       .ki=word(p+7), .attribute=p[9], .rating=p[10]
     };
+    const uint8_t *anchor = rom + 0xfd79 + 2 * i;
+    type->anchor = (EnemyPosition){anchor[0], anchor[1]};
     unsigned sizeClass = rom[0xfca7 + i];
     if(sizeClass >= 9) return false;
     for(unsigned slot = 0; slot < ENEMY_SLOTS; slot++) {
@@ -52,5 +56,39 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
     memcpy(type->cards.defense, rom + 0xe8cd0 + CARD_WEIGHTS * (weights % 16), CARD_WEIGHTS);
     memcpy(type->cards.suits, rom + 0xe8d70, SUIT_WEIGHTS);
   }
+  return true;
+}
+
+bool load_enemy_art(EnemyArt *art, const uint8_t *rom, unsigned type) {
+  art->count = 0;
+  if(type >= REV1_ENEMIES) return false;
+  const uint8_t *entry = rom + 0xf4b06 + 4 * type;
+  const uint8_t *palette = lorom_span(rom, lorom_pointer(entry), 32);
+  if(!palette) return false;
+
+  /* The standing pose is animation entry 23. Its list of compressed
+   * blocks uses 16-bit addresses relative to the list's own bank. */
+  unsigned poses = lorom_pointer(rom + 0xa8060 + 6 * entry[3]);
+  const uint8_t *table = lorom_span(rom, poses, 24 * 3);
+  if(!table) return false;
+  unsigned list = lorom_pointer(table + 23 * 3);
+  uint8_t tiles[64 * 32];
+  size_t used = 0;
+  for(;; list += 2) {
+    const uint8_t *item = lorom_span(rom, list, 2);
+    if(!item) return false;
+    unsigned offset = word(item);
+    if(!offset) break;
+    const uint8_t *block = lorom_span(rom, (list & 0xff0000) + offset, 2);
+    if(!block) return false;
+    size_t length = unpack_graphics(block, 65536 - offset, tiles + used, sizeof tiles - used);
+    if(!length || !interleave_tiles(tiles + used, length)) return false;
+    used += length;
+  }
+  if(!used || used % 32) return false;
+  for(unsigned i = 0; i < 16; i++) art->colors[i] = word(palette + 2*i);
+  art->count = used / 32;
+  for(unsigned i = 0; i < art->count; i++)
+    decode_tile_4bpp(tiles + 32*i, art->pixels[i]);
   return true;
 }

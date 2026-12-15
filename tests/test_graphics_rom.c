@@ -1,4 +1,5 @@
 #include "engine/graphics.h"
+#include "battle_assets.h"
 #include "native.h"
 #include "rom.h"
 #include <stdlib.h>
@@ -31,6 +32,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
   if(address >= 0x7e0000 && address < 0x800000) ram[address - 0x7e0000] = value;
   else if(address < 0x2000) ram[address] = value;
   else switch(address & 65535) {
+    case 0x2115: break;
     case 0x2181: port = value; break;
     case 0x2182: port |= (unsigned)value << 8; break;
     case 0x2183: port |= (unsigned)(value & 1) << 16; break;
@@ -41,9 +43,9 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
 
 static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 
-static void run(uint16_t entry) {
+static void run(unsigned entry) {
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
-             .pc=entry, .sp=0x1ff, .mf=true, .i=true};
+             .pc=(uint16_t)entry, .k=entry >> 16, .sp=0x1ff, .mf=true, .i=true};
   ram[0x200] = 0xff;
   ram[0x201] = 0x8f;
   for(unsigned step = 0; step < 1000000; step++) {
@@ -51,6 +53,59 @@ static void run(uint16_t entry) {
     if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == 0x202) return;
   }
   CHECK(false);
+}
+
+static void test_enemy_art(void) {
+  static const unsigned palettes[5] = {0x320,0x340,0x360,0x240,0x260};
+  unsigned loaded = 0;
+  for(source = 0; source < REV1_ENEMIES; source++) {
+    EnemyArt art;
+    if(!load_enemy_art(&art, rom, source)) {
+      CHECK(source == 83 || (source >= 84 && source <= 95) || source == 97);
+      continue;
+    }
+    loaded++;
+    memset(ram, 0, sizeof ram);
+    memset(ram + 0x10000, source, ENEMY_SLOTS);
+    run(0x05be54);
+    run(0x01fa86);
+    for(unsigned slot = 0; slot < ENEMY_SLOTS; slot++) {
+      const uint8_t *colors = ram + palettes[slot];
+      for(unsigned i = 0; i < 16; i++)
+        CHECK(art.colors[i] == colors[2*i] + 256u * colors[2*i+1]);
+      for(unsigned i = 0; i < art.count; i++) {
+        const uint8_t *tile = ram + 0x10000 + slot * 2048 + 32 * i;
+        for(unsigned y = 0; y < 8; y++) {
+          for(unsigned x = 0; x < 8; x++) {
+            unsigned mask = 128 >> x;
+            unsigned color = !!(tile[y*2] & mask) + 2 * !!(tile[y*2+1] & mask)
+                           + 4 * !!(tile[y*2+16] & mask) + 8 * !!(tile[y*2+17] & mask);
+            CHECK(art.pixels[i][y][x] == color);
+          }
+        }
+      }
+    }
+  }
+  CHECK(loaded == 91);
+}
+
+static void test_formations(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  for(source = 0; source < REV1_GROUPS; source++) {
+    EnemyParty party = {0};
+    EnemyArt art[ENEMY_SLOTS] = {0};
+    static BattleImage image;
+    memset(&image, 0, sizeof image);
+    arrange_enemies(&party, &assets.groups[source]);
+    CHECK(position_enemies(&party, &assets.catalog));
+    bool available = source != 26 && (source < 90 || source > 100);
+    for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+      const Enemy *enemy = &party.slots[i];
+      if(enemy->present) CHECK(load_enemy_art(&art[i], rom, enemy->type) == available);
+    }
+    CHECK(draw_enemy_party(&image, &party, &assets.catalog, art) == available);
+  }
 }
 
 int main(int argc, char **argv) {
@@ -80,5 +135,7 @@ int main(int argc, char **argv) {
       CHECK(!memcmp(expected, tiles, length));
     }
   }
+  test_enemy_art();
+  test_formations();
   free(rom);
 }

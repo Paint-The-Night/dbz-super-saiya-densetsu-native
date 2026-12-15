@@ -349,8 +349,32 @@ the drawing calls reject them. The placement test exercises every type
 in every slot at $01:F611. The drawing test runs $01:F4B6 through $01:F525
 for all 92 shapes and the 46 formations that use the background slots.
 It compares the sprite commands and the entire 1,024-word background.
-The first flight encounter draws one 14-piece sprite centered at (128, 152).
+The first flight encounter places a 14-piece sprite at (128, 152) before
+applying the pose anchor.
 The replay checks that the empty background slots leave the tilemap intact.
 
-These calls produce drawing instructions. Graphics and palette loading,
-animation and final battle screen composition still run in the timed host.
+### Standing enemy graphics
+
+`load_enemy_art` reads a palette and graphics index from $1E:CB06. The
+graphics table at $15:8060 points to a list of poses. Entry 23 selects
+a sequence of compressed tile blocks in one bank. The loader expands
+and interleaves these blocks and shares the four-plane pixel decoder
+with the overworld renderer. The graphics test compares decoded pixels
+and palette entries to $05:BE54 and $01:FA86 for 91 types in all five
+slots. Type 83 has a shape but the standing sequence contains no blocks.
+
+`draw_enemy_party` composites the tilemap and sprite lists over a supplied
+256 × 224 image. For sprites, $01:FA1A subtracts the anchor at $01:FD79
+after reducing its vertical component by two. The first visible row is
+one scanline below sprite Y. The formation tool uses a plain background.
+Animation, scenery and the complete battle screen still use the timed host.
+
+For the first flight encounter, the regression test uses the difference
+between frames 4,750 and 4,850 of `tests/flight-event.inputs`. Take every
+second row and column of the 512 × 480 captures starting at (0, 0).
+Within rows 90 through 174, keep the 478 changed pixels from the second
+frame. Encode the 256 × 224 image as little-endian BGR555 with FFFF in
+all other pixels. The test hashes the same image drawn in C. This checks
+colors, transparency and final placement for group 3. Other formations
+have component checks and rendering tests, with final layering still
+to be checked against additional captures.

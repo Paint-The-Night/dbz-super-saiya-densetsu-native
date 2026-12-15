@@ -50,7 +50,12 @@ Rev 1 image. It creates a new PPM file and leaves existing files alone.
 
 ```sh
 build-engine/dbz-overworld "$DBZ_ROM" map.ppm
+build-engine/dbz-formation "$DBZ_ROM" 17 formation.ppm
 ```
+
+The formation tool draws standing enemies on a solid background. Group 3
+is the first flight encounter and group 17 uses all five slots. Groups 26
+and 90 through 100 lack standard standing graphics.
 
 The portable library contains [input and menu handling](src/engine/input.h),
 [terrain rendering and camera movement](src/engine/terrain.h),

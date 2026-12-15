@@ -184,3 +184,54 @@ bool paint_enemy(EnemyBackdrop *backdrop, const EnemyShape *shape,
   }
   return true;
 }
+
+static bool blit_piece(BattleImage *image, int left, int top, const EnemyArt *art, unsigned tile) {
+  if(tile >= art->count || tile >= 64) return false;
+  for(int y = 0; y < 8; y++) {
+    if(top+y < 0 || top+y >= BATTLE_HEIGHT) continue;
+    for(int x = 0; x < 8; x++) {
+      if(left+x < 0 || left+x >= BATTLE_WIDTH) continue;
+      unsigned ink = art->pixels[tile][y][x];
+      if(ink >= 16) return false;
+      if(ink) image->color[top+y][left+x] = art->colors[ink];
+    }
+  }
+  return true;
+}
+
+bool draw_enemy_party(BattleImage *image, const EnemyParty *party,
+                      const EnemyCatalog *catalog, const EnemyArt art[ENEMY_SLOTS]) {
+  EnemyBackdrop backdrop = {0};
+  for(unsigned i = SPRITE_SLOTS; i < ENEMY_SLOTS; i++) {
+    const Enemy *enemy = &party->slots[i];
+    if(!enemy->present) continue;
+    if(enemy->type >= catalog->typeCount ||
+       !paint_enemy(&backdrop, &catalog->types[enemy->type].shape, enemy->position, i)) return false;
+  }
+  for(unsigned y = 0; y < BATTLE_HEIGHT / 8; y++) {
+    for(unsigned x = 0; x < BACKDROP_SIDE; x++) {
+      unsigned cell = backdrop.tiles[y][x];
+      if(!cell) continue;
+      unsigned slot = SPRITE_SLOTS + ((cell >> 10) & 1);
+      if(!blit_piece(image, x * 8, y * 8, &art[slot], cell % 64)) return false;
+    }
+  }
+  for(int i = SPRITE_SLOTS - 1; i >= 0; i--) {
+    const Enemy *enemy = &party->slots[i];
+    if(!enemy->present) continue;
+    EnemySprite sprite;
+    if(enemy->type >= catalog->typeCount ||
+       !compose_enemy(&catalog->types[enemy->type].shape, &sprite)) return false;
+    /* The standing pose raises its anchor two pixels toward the top
+     * of the shape. Sprite Y denotes the scanline before the first row. */
+    EnemyPosition anchor = catalog->types[enemy->type].anchor;
+    int left = enemy->position.x - anchor.x;
+    int top = enemy->position.y - anchor.y + 2 + 1;
+    for(unsigned j = 0; j < sprite.count; j++) {
+      EnemyPiece piece = sprite.pieces[j];
+      if(!blit_piece(image, left + piece.x, top + piece.y,
+                     &art[i], piece.tile)) return false;
+    }
+  }
+  return true;
+}

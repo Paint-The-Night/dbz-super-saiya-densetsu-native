@@ -45,3 +45,14 @@ bool interleave_tiles(uint8_t *tiles, size_t length) {
   }
   return true;
 }
+
+void decode_tile_4bpp(const uint8_t tile[32], uint8_t pixels[8][8]) {
+  for(unsigned y = 0; y < 8; y++) {
+    memset(pixels[y], 0, 8);
+    for(unsigned plane = 0; plane < 4; plane++) {
+      unsigned bits = tile[(plane / 2) * 16 + y * 2 + plane % 2];
+      for(unsigned x = 0; x < 8; x++)
+        if(bits & (128u >> x)) pixels[y][x] |= 1u << plane;
+    }
+  }
+}

@@ -19,6 +19,12 @@ typedef struct {
   EnemyPiece pieces[MAX_ENEMY_TILES];
 } EnemySprite;
 
+typedef struct {
+  unsigned count;
+  uint16_t colors[16];
+  uint8_t pixels[64][8][8];
+} EnemyArt;
+
 typedef struct { uint8_t type[ENEMY_SLOTS]; } EnemyFormation;
 typedef struct { uint8_t attack, defense, suit; } BattleCard;
 
@@ -38,6 +44,7 @@ typedef struct {
   uint8_t attribute, rating;
   CardProfile cards;
   EnemyPosition positions[ENEMY_SLOTS];
+  EnemyPosition anchor;
   EnemyShape shape;
 } EnemyType;
 
@@ -95,4 +102,9 @@ typedef enum { STANDARD_OPENING, RARE_OPENING, POWER_OPENING } BattleOpening;
 uint32_t average_power(const Combatants *team);
 BattleOpening roll_opening(uint32_t allies, uint32_t enemies, bool enabled,
                            bool allowPower, RandomStreams *rng);
+enum { BATTLE_WIDTH = 256, BATTLE_HEIGHT = 224 };
+typedef struct { uint16_t color[BATTLE_HEIGHT][BATTLE_WIDTH]; } BattleImage;
+/* Overlay the initial standing poses onto a caller-provided BGR555 image. */
+bool draw_enemy_party(BattleImage *image, const EnemyParty *party,
+                      const EnemyCatalog *catalog, const EnemyArt art[ENEMY_SLOTS]);
 #endif

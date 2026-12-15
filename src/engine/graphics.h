@@ -21,4 +21,5 @@ static inline unsigned tile_row_offset(unsigned plane_byte) {
 }
 
 bool interleave_tiles(uint8_t *tiles, size_t length);
+void decode_tile_4bpp(const uint8_t tile[32], uint8_t pixels[8][8]);
 #endif

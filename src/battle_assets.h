@@ -11,4 +11,5 @@ typedef struct {
 
 /* Decode the validated image in place. The catalog references types. */
 bool load_battle_assets(BattleAssets *assets, const uint8_t *rom);
+bool load_enemy_art(EnemyArt *art, const uint8_t *rom, unsigned type);
 #endif
