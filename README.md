@@ -45,9 +45,13 @@ cmake --build build-engine
 ctest --test-dir build-engine --output-on-failure
 ```
 
-Only input handling and two-choice menu decisions currently live in
-[`dbz_engine`](src/engine/input.h). The desktop and browser hosts share keyboard
-mapping and button updates. The browser also uses timed presses and menu decisions.
+The portable library contains [input and menu handling](src/engine/input.h),
+[actor drawing](src/engine/actors.h) and [random streams and effect setup](src/engine/random.h).
+The desktop and browser hosts share keyboard mapping and button updates.
+The browser also uses timed presses and menu decisions. Desktop `--verify`
+compares the portable actor output with the running game. The original timed
+code still drives gameplay. See [portable C verification](docs/portable.md)
+for the exact comparisons and their limits.
 The playable host still requires the ROM. No build target emits an SNES cartridge image.
 
 Keep portable rules in `src/engine` with explicit state and named inputs. Keep
@@ -95,7 +99,7 @@ To enable the ROM-dependent differential tests, configure with your local ROM:
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-  -DDBZ_TEST_ROM="$DBZ_ROM"
+  -DDBZ_TEST_ROM="$DBZ_ROM" -DDBZ_EXTENDED_TESTS=ON
 ```
 
 Without a local test ROM, CTest runs the portable engine tests and

@@ -1,3 +1,4 @@
+#include "actor_check.h"
 /* Game-specific reconstruction for Japanese Rev 1. The host verifies the full
  * ROM hash before enabling these fixed-address replacements.
  *
@@ -1211,6 +1212,13 @@ void cpu_runOpcode(Cpu *cpu) {
   Snes *snes = cpu->mem;
   uint64_t before = snes->cycles;
   uint32_t pc = ((uint32_t)cpu->k << 16) | cpu->pc;
+  if(active->actor_check && active->enabled && !(cpu->k & 0x7f) &&
+     !cpu->resetWanted && !cpu->intWanted && !cpu->waiting && !cpu->stopped) {
+    if(cpu->pc == 0x98d5) {
+      if(cpu->dp || (cpu->db & 0x7f) >= 0x40) active->actor_check->skipped++;
+      else predict_actors(active->actor_check, snes->ram);
+    } else if(cpu->pc == 0x990e) check_actors(active->actor_check, snes->ram);
+  }
   trace_entry(cpu);
   active->recent_pc[active->recent_index++ & 31u] = pc;
   if(!cpu->resetWanted && !cpu->intWanted && !cpu->waiting && !cpu->stopped &&

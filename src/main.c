@@ -1,3 +1,4 @@
+#include "actor_check.h"
 #include "sdl_input.h"
 #include <inttypes.h>
 #include <stdio.h>
@@ -177,6 +178,11 @@ int main(int argc,char **argv) {
   dbz_text_en_install_leave_vblank_hook(game);
   if(reference) dbz_text_en_install_leave_vblank_hook(reference);
   if(!snes_loadRom(game,rom,(int)rom_size) || (verify&&!snes_loadRom(reference,rom,(int)rom_size))) die("Could not initialize ROM");
+  static ActorCheck actors;
+  if(verify && native) {
+    if(!load_actor_assets(&actors.assets, rom, rom_size)) die("Invalid actor tables");
+    execution.actor_check = &actors;
+  }
   free(rom);
   if(!headless && !save_dir) save_dir=preferences;
   battery_load(game,save_dir);if(verify) battery_load(reference,save_dir);
@@ -235,6 +241,11 @@ int main(int argc,char **argv) {
     }
     for(int b=0;b<12;b++) { snes_setButtonState(game,1,b,(mask>>b)&1u);if(verify) snes_setButtonState(reference,1,b,(mask>>b)&1u); }
     snes_runFrame(game);
+    if(actors.failed) {
+      fprintf(stderr,"Actor output mismatch at frame %u, check %u\n", frame, actors.checked);
+      matched=false;
+      running=false;
+    }
     if(skip_sim && skip_arm && !opening_done) {
       bool crawl = game->ppu && game->ppu->bgLayer[2].tilemapAdr == 0x7000u &&
                    game->ppu->bgLayer[2].tileAdr == 0x4000u;
@@ -329,6 +340,8 @@ int main(int argc,char **argv) {
   double elapsed=(double)(SDL_GetPerformanceCounter()-started)/(double)frequency;
   FILE *report=dump_dir?open_output(dump_dir,"report.json","w"):stdout;
   fprintf(report,"{\"rom_sha256\":\"%s\",\"frames\":%u,\"verification_enabled\":%s,\"equivalence_passed\":%s,\"elapsed_seconds\":%.3f,\"frames_with_audio\":%" PRIu64 ",",DBZ_ROM_SHA256,frame,verify?"true":"false",verify?(matched?"true":"false"):"null",elapsed,active_audio);
+  fprintf(report,"\"actor_checks\":%u,\"actor_occupied\":%u,\"actor_skipped\":%u,",
+          actors.checked,actors.occupied,actors.skipped);
   dbz_write_execution(report,&execution);fprintf(report,"}\n");
   if(dump_dir) {
     fclose(report);

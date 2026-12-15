@@ -32,6 +32,9 @@ def main():
             assert report["verification_enabled"] is True, report
             assert report["equivalence_passed"] is True, report
             assert report["frames"] == frames, report
+            if name == "opening":
+                assert report["actor_occupied"] > 0, report
+                assert report["actor_skipped"] == 0, report
             trace = (dest / "frames.jsonl").read_text().splitlines()
             assert len(trace) == frames, (name, len(trace))
             return dest

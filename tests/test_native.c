@@ -2,6 +2,7 @@
  * compare native replacements: all registers/flags, ordered bus transactions,
  * and final seed. Exhaustively covers both RNG streams' 16-bit seed space. */
 #include "native.h"
+#include "engine/random.h"
 #include "rom.h"
 #include "i18n.h"
 #include "text_script.h"
@@ -88,7 +89,8 @@ int main(int argc,char **argv) {
       require(dbz_native_step(&ca,stats),"expected native RNG instruction");
       lakesnes_cpu_runOpcode(&cb);compare(&ca,&cb,a,b);
     }
-    unsigned expected=(seed*5+17)&65535;
+    uint16_t expected=(uint16_t)seed;
+    next_random(&expected);
     require(((unsigned)a->ram[addr]|((unsigned)a->ram[addr+1]<<8))==expected,"recovered RNG formula");
     require(ca.pc==0x9000 && ca.sp==0x202,"RNG return frame");
   }
@@ -6252,8 +6254,10 @@ int main(int argc,char **argv) {
     require(ca.pc==0x9000 && ca.k==0,"1d8807 early RTL");
     require(a->ram[0x1559]==0x03,"1d8807 early unchanged");
   }
-  /* $1D8807: empty slot → RNG seed fields then RTL */
-  {
+  /* Compare the complete effect and both final stream states. */
+  for(unsigned i=0;i<256;i++) {
+    RandomStreams streams={(uint16_t)(0x1234+i),(uint16_t)(0x5678-3*i)};
+    EffectSlot effect={0};
     memset(a->ram,0,sizeof(a->ram)); memset(b->ram,0,sizeof(b->ram));
     Cpu ca=make_cpu(a,0x8807,0), cb=make_cpu(b,0x8807,0);
     ca.k=cb.k=0x1d; ca.db=cb.db=0; ca.xf=cb.xf=false;
@@ -6261,15 +6265,18 @@ int main(int argc,char **argv) {
     word(a,0x200,0x8fff); word(b,0x200,0x8fff);
     a->ram[0x1559]=b->ram[0x1559]=0x00;
     /* RNG seeds at $2F/$31 */
-    word(a,0x2f,0x1234); word(b,0x2f,0x1234);
-    word(a,0x31,0x5678); word(b,0x31,0x5678);
+    word(a,0x2f,streams.first); word(b,0x2f,streams.first);
+    word(a,0x31,streams.second); word(b,0x31,streams.second);
+    seed_effect(&effect,&streams);
     unsigned steps=0;
     while(!(ca.pc==0x9000 && ca.k==0) && steps++<80) {
       a->count=b->count=0; require(dbz_native_step(&ca,stats),"expected 1d8807 seed");
       lakesnes_cpu_runOpcode(&cb); compare(&ca,&cb,a,b);
     }
     require(ca.pc==0x9000 && ca.k==0,"1d8807 seed RTL");
-    require(a->ram[0x1559]!=0,"1d8807 wrote counter");
+    require(b->ram[0x1558]==effect.variant && b->ram[0x1559]==effect.counter,"effect variant and counter");
+    require(getword(b,0x155a)==effect.y && getword(b,0x155c)==effect.x,"effect coordinates");
+    require(getword(b,0x2f)==streams.first && getword(b,0x31)==streams.second,"effect random streams");
     require(a->ram[0x155b]==0x00 && a->ram[0x155d]==0x00,"1d8807 cleared high");
   }
 
