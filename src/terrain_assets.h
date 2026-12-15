@@ -13,4 +13,9 @@ typedef struct {
 bool load_terrain(TerrainAssets *assets, const uint8_t *rom, const uint8_t *descriptor);
 
 bool load_overworld(TerrainAssets *assets, TerrainArt *art, const uint8_t *rom);
+
+enum { MAP_COUNT = 48, EXIT_CAPACITY = 17 };
+typedef struct { MapExit entries[EXIT_CAPACITY]; unsigned count; } MapExits;
+bool decode_exits(MapExits *out, const uint8_t *data, size_t size);
+bool load_exits(MapExits *out, const uint8_t *rom, unsigned map);
 #endif

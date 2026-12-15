@@ -27,9 +27,8 @@ static InteractionQuery query_from_ram(const uint8_t *ram) {
   };
 }
 
-void predict_walker_contact(InteractionCheck *check, const uint8_t *ram) {
-  WorldObject slots[WALKER_SLOTS];
-  WalkerEvent events[WALKER_SLOTS] = {0};
+static void read_walker_slots(const InteractionCheck *check, const uint8_t *ram,
+                              WorldObject *slots, WalkerEvent *events) {
   for(unsigned i = 0; i < WALKER_SLOTS; i++) {
     const uint8_t *record = ram + 0x1180 + 7*i;
     unsigned index = record[0] & 63;
@@ -44,6 +43,12 @@ void predict_walker_contact(InteractionCheck *check, const uint8_t *ram) {
     events[i].enabled = flag == 0xff ||
       (flag != 0xfe && !(ram[0x170 + flag/8] & (1u << (flag%8))));
   }
+}
+
+void predict_walker_contact(InteractionCheck *check, const uint8_t *ram) {
+  WorldObject slots[WALKER_SLOTS];
+  WalkerEvent events[WALKER_SLOTS] = {0};
+  read_walker_slots(check, ram, slots, events);
   InteractionQuery query = query_from_ram(ram);
   bool busy = (ram[0x1a1] | ram[0x1648]) & 128;
   check->contact = find_walker_contact(&query, slots, events, busy);
@@ -61,8 +66,8 @@ void predict_walker_contact(InteractionCheck *check, const uint8_t *ram) {
   }
 }
 
-void predict_contact(InteractionCheck *check, const uint8_t *ram) {
-  WorldObject slots[WORLD_SLOTS];
+static void read_world_slots(const InteractionCheck *check, const uint8_t *ram,
+                              WorldObject *slots) {
   for(unsigned i = 0; i < WORLD_SLOTS; i++) {
     const uint8_t *record = ram + 0x1000 + 6*i;
     unsigned index = record[0] & 63;
@@ -72,6 +77,11 @@ void predict_contact(InteractionCheck *check, const uint8_t *ram) {
       .halfWidth = check->bounds[index][0], .halfHeight = check->bounds[index][1]
     };
   }
+}
+
+void predict_contact(InteractionCheck *check, const uint8_t *ram) {
+  WorldObject slots[WORLD_SLOTS];
+  read_world_slots(check, ram, slots);
   InteractionQuery query = query_from_ram(ram);
   check->walker = false;
   check->pending = true;
@@ -111,4 +121,14 @@ void check_contact(InteractionCheck *check, const uint8_t *ram, bool carry) {
   bool expectedCarry = check->contact.kind == CONTACT_NONE || check->contact.kind == CONTACT_MAP;
   if(carry != expectedCarry || memcmp(&actual, &check->expected, sizeof actual))
     check->failed = true;
+}
+
+FieldObjects read_field_objects(const InteractionCheck *check, const uint8_t *ram) {
+  FieldObjects field = {
+    .map = ram[0x1a0], .eventBusy = (ram[0x1a1] | ram[0x1648]) & 128,
+    .ignoreObstacles = ram[0x1bc] & 15
+  };
+  read_walker_slots(check, ram, field.walkers, field.events);
+  read_world_slots(check, ram, field.objects);
+  return field;
 }

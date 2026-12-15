@@ -194,3 +194,52 @@ $06:F1EB. It compares row and column tile buffers and transfer descriptors
 before return. The flight replay covers 2 camera setups, 70 columns, 178
 rows and 10,834 individual tile lookups with no skips. The playable host
 still uses the timed routines for these updates.
+
+## Field movement and travel
+
+`update_field` in `src/engine/movement.c` runs the walking and flight logic
+between $00:976E and $00:978C. The caller supplies held direction on foot
+and a newly pressed direction in flight. Use `FACE_NONE` for a neutral
+input or an unset flight course. Flying retains the last course until
+stopped. The caller also supplies the player's speed and nearby objects.
+
+The update turns the player first. Horizontal movement tests one point
+eight pixels ahead. Vertical movement tests the right foot first and
+then the left foot unless blocked. Walker interaction takes precedence
+over other objects. A successful movement can trigger at most one row
+or column upload. The camera can move up to four pixels per axis even
+when the player stands still. The returned contact and terrain flags tell
+the caller which scene or event to start.
+
+The Rev 1 adapter currently supports collision data for the overworld
+atlas at $09:EFB0. Other atlases can be drawn but movement is disabled
+there. The host continues to run the original control flow. Desktop
+verification predicts the player and camera at field entry, then compares
+them before sprite drawing. The 5,700-frame replay checks 833 complete
+field updates with zero terrain skips. It loads two exit lists and tests
+833 potential exits without changing maps.
+
+Exit tables are selected before the story-dependent map variant. The
+five opening shapes and the first-match rule are in `src/engine/world.c`.
+The travel result includes the arrival point, previous map and saved
+map. Scene loading and event execution remain host responsibilities.
+
+`tests/test_terrain_rom.c` compares the following cases against the
+unmodified Rev 1 routines.
+
+- 4,096 combined field updates, including terrain and object contact
+- 4,096 facing and movement cases, including simultaneous directions
+- 4,608 collision cases across nine surface types, four directions,
+  every pixel in a tile and both walking and flight
+- 11,264 camera updates, including edge clamps and diagonal movement
+- 48 map entries with eight story flag combinations each, plus 10,368
+  exit checks that include 2,261 transitions
+
+The separate `test_flight_path` loop starts at the first field position
+and carries its own player and camera state through 833 updates. It uses
+an empty object list because no object changes movement on this path.
+It supplies the recorded flight mode and speed change at update 355, an
+upward press at 434 and the stop flag at 795 (zero-based). These inputs
+stand in for the surrounding event code. The sequence produced 361 steps
+and 178 row updates. The reference digest covers player X, player Y,
+camera X and camera Y as little-endian words on each entry to $00:976E.

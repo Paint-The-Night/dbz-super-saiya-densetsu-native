@@ -1,5 +1,6 @@
 #ifndef ENGINE_ACTORS_H
 #define ENGINE_ACTORS_H
+#include "world.h"
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -42,7 +43,6 @@ typedef struct {
 void draw_actors(ActorFrame *frame, const Actor *slots[ACTOR_SLOTS],
                  bool useSharedPalette, uint8_t sharedPalette);
 enum { WORLD_SLOTS = 32, WORLD_VIEW_LIMIT = 255 };
-typedef struct { uint16_t x, y; } WorldPoint;
 typedef struct {
   WorldPoint position;
   const ActorPose *pose; /* NULL for a vacant slot. */

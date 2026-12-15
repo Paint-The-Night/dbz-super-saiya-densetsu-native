@@ -24,6 +24,10 @@ static bool decode_page(TerrainPage *page, const uint8_t *rom, unsigned id, unsi
       const uint8_t *pair = span(rom, atlas + 2 * tile, 2);
       if(!pair) return false;
       page->tiles[y][x] = 256u * pair[0] + pair[1];
+      /* Only the overworld collision table is verified. Other atlases
+       * remain available for graphics, with movement disabled. */
+      const uint8_t *rule = atlas == 0x09efb0 ? span(rom, 0x06e035 + tile, 1) : NULL;
+      page->collision[y][x] = rule ? *rule : FLIGHT_BARRIER;
     }
   }
   return true;
@@ -75,4 +79,29 @@ bool load_overworld(TerrainAssets *assets, TerrainArt *art, const uint8_t *rom) 
     }
   }
   return true;
+}
+
+bool decode_exits(MapExits *out, const uint8_t *data, size_t size) {
+  out->count = 0;
+  while(size >= 2) {
+    if(word(data) == 0xffff) return true;
+    if(size < 10 || out->count == EXIT_CAPACITY) return false;
+    unsigned type = data[9];
+    ExitShape shape = DOOR;
+    if(type & 0x80) shape = type & 0x40 ? EAST_EDGE : WEST_EDGE;
+    else if(type) shape = type & 0x10 ? SOUTH_EDGE : NORTH_EDGE;
+    out->entries[out->count++] = (MapExit){
+      {word(data), word(data + 2)}, {word(data + 4), word(data + 6)}, data[8], shape
+    };
+    data += 10;
+    size -= 10;
+  }
+  return false;
+}
+
+bool load_exits(MapExits *out, const uint8_t *rom, unsigned map) {
+  if(map >= MAP_COUNT) return false;
+  unsigned address = word(rom + 0x37a2d + map * 2);
+  if(address < 0x8000) return false;
+  return decode_exits(out, rom + 0x28000 + address, 0x10000 - address);
 }

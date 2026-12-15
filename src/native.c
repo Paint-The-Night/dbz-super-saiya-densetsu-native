@@ -1376,9 +1376,20 @@ void cpu_runOpcode(Cpu *cpu) {
      !cpu->waiting && !cpu->stopped) {
     unsigned site = pc & 0x7fffff;
     bool mapped = !cpu->dp && ((cpu->db & 0x7f) < 0x40 || cpu->db == 0x7e);
-    if(active->terrain_check && site >= 0x06ef11 && site <= 0x06f1eb)
+    if(active->terrain_check && site >= 0x0182e3 && site <= 0x0186d7)
+      observe_motion(active->terrain_check, cpu->pc, snes->cart->rom, snes->ram, mapped, cpu->c);
+    if(active->terrain_check && site >= 0x06ec12 && site <= 0x06f1eb)
       observe_terrain(active->terrain_check, cpu->pc, snes->cart->rom, snes->ram, mapped);
     if(check) switch(site) {
+      case 0x00976e:
+        if(active->terrain_check && mapped) {
+          FieldObjects objects = read_field_objects(&check->interaction, snes->ram);
+          predict_field(active->terrain_check, snes->cart->rom, snes->ram, &objects);
+        }
+        break;
+      case 0x00978c:
+        if(active->terrain_check) check_field(active->terrain_check, snes->ram);
+        break;
       case 0x0098d5:
         if(mapped) predict_actors(check, snes->ram);
         else check->skipped++;

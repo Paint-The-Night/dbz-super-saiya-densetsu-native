@@ -359,6 +359,11 @@ int main(int argc,char **argv) {
           actors.checked,actors.occupied,actors.skipped);
   fprintf(report,"\"world_checks\":%u,\"world_skipped\":%u,",
           actors.world_checked,actors.world_skipped);
+  fprintf(report,"\"field_checks\":%u,", terrain.fields);
+  fprintf(report,"\"heading_checks\":%u,\"movement_checks\":%u,\"collision_checks\":%u,",
+          terrain.headings, terrain.steps, terrain.collisions);
+  fprintf(report,"\"follow_checks\":%u,\"exit_lists\":%u,\"exit_checks\":%u,\"transitions\":%u,",
+          terrain.moves, terrain.lists, terrain.attempts, terrain.transitions);
   fprintf(report,"\"tile_checks\":%u,\"row_checks\":%u,\"column_checks\":%u,\"camera_checks\":%u,\"terrain_skipped\":%u,",
           terrain.tiles, terrain.rows, terrain.columns,
           terrain.cameras, terrain.skipped);

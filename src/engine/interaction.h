@@ -3,8 +3,6 @@
 
 #include "actors.h"
 
-typedef enum { FACE_DOWN, FACE_UP, FACE_LEFT, FACE_RIGHT } Facing;
-
 typedef struct {
   WorldPoint position;
   uint8_t halfWidth, halfHeight;

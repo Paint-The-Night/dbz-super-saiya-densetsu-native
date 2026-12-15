@@ -1,3 +1,4 @@
+#include "interaction_check.h"
 #include "native.h"
 #include "rom.h"
 #include "terrain_check.h"
@@ -51,6 +52,207 @@ static void point(unsigned offset) {
   ram[offset+3] = y >> 8;
 }
 
+/* Exercise a complete long-call routine, including any nested calls. */
+static void run_world(unsigned entry) {
+  Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
+             .k=6, .pc=entry, .sp=0x1ff, .mf=true, .i=true};
+  if(entry < 0x8700) cpu.k = 1;
+  for(unsigned step = 0; step < 10000; step++) {
+    if(cpu.k == 1) observe_motion(&check, cpu.pc, rom, ram, true, cpu.c);
+    if(cpu.k == 6 && cpu.pc >= 0xec12 && cpu.pc <= 0xf1eb)
+      observe_terrain(&check, cpu.pc, rom, ram, true);
+    if(check.failed || check.skipped) {
+      fprintf(stderr, "entry %04x pc %04x facing %u rule %02x/%02x blocked %u/%u probes %u/%u\n",
+              entry, cpu.pc, ram[0xd59], ram[0xd88], check.contact.surface, cpu.c,
+              check.contact.blocked, check.probes, check.contact.probes);
+      CHECK(false);
+    }
+    if(cpu.sp == 0x1ff && read_byte(NULL, (cpu.k << 16) + cpu.pc) == 0x6b) return;
+    lakesnes_cpu_runOpcode(&cpu);
+  }
+  CHECK(false);
+}
+
+static void test_movement(void) {
+  ram[0xd55] = 3;
+  ram[0xd57] = 4;
+  for(unsigned i = 0; i < 4096; i++) {
+    ram[0x1bc] = ((i >> 4) & 1) | ((i >> 5) & 1) * 32;
+    ram[0xd59] = i >> 6 & 3;
+    ram[0xd5e] = 1 << (i >> 8 & 3);
+    ram[0x44] = ram[0x48] = i & 15;
+    x = (unsigned[]){15,16,2287,2288}[i >> 10];
+    y = (unsigned[]){15,16,2799,2800}[i >> 10];
+    point(0x1a2);
+    run_world(0x8401);
+    run_world(0x82e3);
+  }
+  CHECK(check.steps == 4096 && check.headings == 4096);
+}
+
+static void test_collision(void) {
+  bool seen[256] = {0};
+  const Terrain *map = &check.assets.map;
+  for(unsigned ty = 16; ty < 2800; ty += 8) {
+    for(unsigned tx = 16; tx < 2288; tx += 8) {
+      unsigned page = map->layout[ty / 256 * map->width + tx / 256];
+      unsigned rule = map->pages[page].collision[ty / 8 % 32][tx / 8 % 32];
+      if(seen[rule]) continue;
+      seen[rule] = true;
+      for(unsigned i = 0; i < 512; i++) {
+        unsigned facing = i >> 6 & 3;
+        ram[0xd59] = facing;
+        ram[0x1bc] = i >> 8;
+        x = tx + (i & 7) - (int[]){4,4,-8,8}[facing];
+        y = ty + (i >> 3 & 7) - (int[]){4,-4,0,0}[facing];
+        point(0x1a2);
+        ram[0x24] = ram[0x25] = ram[0x716] = ram[0x1306] = 0;
+        run_world(0x8481);
+        CHECK((ram[0x24] == 5) == check.contact.enter);
+      }
+    }
+  }
+  CHECK(check.collisions == 9 * 512);
+}
+
+static void test_follow(void) {
+  const unsigned positions[] = {0,1,3,4,7,8,250,251,252,253,254,255,256,257,2045,2048};
+  const int distances[] = {-400,-5,-4,-3,-1,0,1,2,4,5,400};
+  for(unsigned i = 0; i < sizeof positions / sizeof *positions; i++) {
+    for(unsigned j = 0; j < sizeof distances / sizeof *distances; j++) {
+      for(unsigned flags = 0; flags < 64; flags++) {
+        memset(ram + 0x800, 0, 0x200);
+        x = positions[i];
+        y = i >= 14 ? x + 512 : x;
+        point(0x33);
+        int dx = distances[j], dy = distances[(j + i) % 11];
+        x = (int)x + 128 + dx < 0 ? 0 : x + 128 + dx;
+        y = (int)y + 120 + dy < 0 ? 0 : y + 120 + dy;
+        point(0x1a2);
+        ram[0x700] = flags;
+        run_world(0xed69);
+      }
+    }
+  }
+  CHECK(check.moves == 11264);
+}
+
+static void test_travel(void) {
+  const int offsets[] = {-17,-16,-15,-9,-8,-7,0,1,8,9,16,17};
+  unsigned attempts = 0;
+  for(unsigned map = 0; map < MAP_COUNT; map++) {
+    for(unsigned flags = 0; flags < 8; flags++) {
+      ram[0x1a0] = map;
+      ram[0x183] = flags << 5;
+      run_world(0xec12);
+    }
+    for(unsigned i = 0; i < check.exits.count; i++) {
+      WorldPoint p = check.exits.entries[i].position;
+      for(unsigned a = 0; a < 12; a++) {
+        for(unsigned b = 0; b < 12; b++) {
+          x = p.x + offsets[a];
+          y = p.y + offsets[b];
+          point(0x1a2);
+          ram[0x1a0] = map;
+          ram[0x1bc] = a == 0 && b == 0;
+          ram[0x1e7] = (a & 1) << 7;
+          ram[0x1f0] = 0x7f;
+          ram[0x1308] = 1;
+          run_world(0xec76);
+          attempts++;
+        }
+      }
+    }
+  }
+  CHECK(check.lists == 384 && check.attempts == attempts && check.transitions > 0);
+  printf("%u exit checks, %u transitions\n", check.attempts, check.transitions);
+}
+
+/* Compare a single prediction at the field loop boundary with the entire
+ * original control flow, including contact short circuits and transfers. */
+static void test_field(void) {
+  InteractionCheck tables = {0};
+  load_interactions(&tables, rom);
+  unsigned blocked = 0, contacts = 0, steps = 0;
+  for(unsigned trial = 0; trial < 4096; trial++) {
+    memset(ram + 0x800, 0, 0x1800);
+    x = 144 + trial * 397 % 2000;
+    y = 144 + trial * 691 % 2500;
+    point(0x1a2);
+    ram[0x1bc] = (trial >> 5) & 1;
+    ram[0x44] = trial & 15;
+    ram[0x48] = (trial >> 4) & 15;
+    ram[0xd59] = (trial >> 8) & 3;
+    ram[0xd5e] = 1 << (trial % 4);
+    ram[0xd55] = 2;
+    ram[0xd57] = 4;
+    if(trial % 3) {
+      unsigned slot = trial % 3 == 1 ? 0x1000 : 0x1180;
+      ram[slot] = 0x80 | (trial % 32);
+      ram[slot+1] = 0x30;
+      point(slot+2);
+    }
+    x -= 124 + trial % 9;
+    y -= 116 + trial % 9;
+    point(0x33);
+    FieldObjects objects = read_field_objects(&tables, ram);
+    predict_field(&check, rom, ram, &objects);
+    CHECK(check.fieldPending);
+    blocked += check.expectedStep.ground.blocked;
+    contacts += check.expectedStep.contact.kind != CONTACT_NONE;
+    steps += check.expectedStep.moved;
+    Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
+               .pc=0x976e, .sp=0x1ff, .mf=true, .i=true};
+    bool followed = false;
+    for(unsigned i = 0; i < 15000; i++) {
+      if(cpu.k == 0 && cpu.pc == 0x978c) break;
+      if(cpu.k == 6 && cpu.pc >= 0xed69 && cpu.pc <= 0xf1eb) {
+        followed |= cpu.pc == 0xed69;
+        observe_terrain(&check, cpu.pc, rom, ram, true);
+      }
+      lakesnes_cpu_runOpcode(&cpu);
+    }
+    CHECK(cpu.k == 0 && cpu.pc == 0x978c && cpu.sp == 0x1ff);
+    CHECK(followed == check.expectedStep.followed);
+    check_field(&check, ram);
+    CHECK(!check.failed && !check.skipped);
+  }
+  CHECK(check.fields == 4096 && blocked && contacts && steps);
+  printf("Field loop: %u blocked by terrain, %u contacts, %u steps\n", blocked, contacts, steps);
+}
+
+/* No CPU or RAM synchronization inside this loop. Supply only the mode
+ * changes from outside the field code and one directional press. */
+static void test_flight_path(const Terrain *map) {
+  PlayerMotion player = {
+    .position = {2160,2688}, .speed = {1,1}, .facing = FACE_DOWN, .course = FACE_NONE
+  };
+  FollowCamera camera = {.position = {2032,2560}};
+  FieldObjects scene = {0};
+  unsigned rows = 0, steps = 0;
+  uint8_t trace[833 * 8];
+  for(unsigned tick = 0; tick < 833; tick++) {
+    if(tick == 355) {
+      player.flying = player.stopped = true;
+      player.speed = (WorldPoint){2,2};
+    }
+    if(tick == 795) player.stopped = true;
+    uint16_t points[] = {player.position.x, player.position.y, camera.position.x, camera.position.y};
+    for(unsigned i = 0; i < 4; i++) {
+      trace[tick * 8 + 2 * i] = points[i];
+      trace[tick * 8 + 2 * i + 1] = points[i] >> 8;
+    }
+    Facing input = tick == 434 ? FACE_UP : FACE_NONE;
+    FieldStep step = update_field(&player, &camera, map, &scene, input, false);
+    steps += step.moved;
+    rows += step.update == UPDATE_ROW;
+  }
+  CHECK(rows == 178 && steps == 361);
+  char hash[65];
+  dbz_sha256(trace, sizeof trace, hash);
+  CHECK(!strcmp(hash, "5143af083434f1ee219c7d2c05548fdea7501424cda658313b7eea0af324bf56"));
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 2);
@@ -95,10 +297,19 @@ int main(int argc, char **argv) {
   uint8_t *rgb = malloc(bytes);
   CHECK(rgb);
   for(y = 0; y < 2816; y++)
-    terrain_scanline(map, &art, (MapPoint){0,y}, 2304, rgb + y * 2304 * 3);
+    terrain_scanline(map, &art, (WorldPoint){0,y}, 2304, rgb + y * 2304 * 3);
   char hash[65];
   dbz_sha256(rgb, bytes, hash);
   CHECK(!strcmp(hash, "0e803055f850357fec269701a76580f8576ef3a0ffb3b18a672be0cbdfd32b61"));
   free(rgb);
+  /* The camera tests stopped before the initial fill. Start a fresh pass. */
+  memset(&check, 0, sizeof check);
+  CHECK(load_overworld(&check.assets, &art, rom));
+  test_flight_path(&check.assets.map);
+  test_movement();
+  test_collision();
+  test_follow();
+  test_travel();
+  test_field();
   free(rom);
 }

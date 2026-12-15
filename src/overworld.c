@@ -23,7 +23,7 @@ int main(int argc, char **argv) {
   FILE *out = line ? fopen(argv[2], "wbx") : NULL;
   bool ok = out && fprintf(out, "P6\n%u %u\n255\n", width, height) > 0;
   for(unsigned y = 0; ok && y < height; y++) {
-    terrain_scanline(&assets.map, &art, (MapPoint){0,y}, width, line);
+    terrain_scanline(&assets.map, &art, (WorldPoint){0,y}, width, line);
     ok = fwrite(line, 3, width, out) == width;
   }
   if(out && fclose(out)) ok = false;

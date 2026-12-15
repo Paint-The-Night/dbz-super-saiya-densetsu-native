@@ -2,6 +2,7 @@
 
 static WorldPoint probe_point(WorldPoint origin, Facing facing) {
   switch(facing) {
+    case FACE_NONE: break;
     case FACE_DOWN:  origin.y += 4; break;
     case FACE_UP:    origin.y -= 8; break;
     case FACE_LEFT:  origin.x -= 4; break;

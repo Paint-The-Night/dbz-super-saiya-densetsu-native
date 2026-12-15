@@ -11,7 +11,9 @@ endif()
 
 option(DBZ_ENGINE_ONLY "Build the portable engine and its tests alone" OFF)
 enable_testing()
-add_library(dbz_engine STATIC src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c src/engine/interaction.c src/engine/terrain.c)
+add_library(dbz_engine STATIC
+  src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
+  src/engine/interaction.c src/engine/terrain.c src/engine/world.c src/engine/movement.c)
 target_include_directories(dbz_engine PUBLIC src)
 add_executable(test-engine tests/test_engine.c)
 target_link_libraries(test-engine PRIVATE dbz_engine)
