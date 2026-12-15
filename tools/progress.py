@@ -14,9 +14,9 @@ README = ROOT / "README.md"
 
 # These are the fixed, reviewed regions listed in docs/progress.md. Keeping the
 # inventory here makes the counts auditable without parsing generated C.
-NATIVE_SITES = 13358
-NATIVE_BYTES = 30095
-NATIVE_ENTRIES = 449
+NATIVE_SITES = 13437
+NATIVE_BYTES = 30275
+NATIVE_ENTRIES = 452
 
 
 def discovered_instruction_variants() -> tuple[int, str]:

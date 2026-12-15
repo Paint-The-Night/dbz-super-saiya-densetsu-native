@@ -1,0 +1,24 @@
+#ifndef ENGINE_GRAPHICS_H
+#define ENGINE_GRAPHICS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+enum { TILE_ROWS = 8, TILE_BYTES = 2 * TILE_ROWS };
+
+/* Expand one length-prefixed block. Input and output must be disjoint.
+ * Returns the number of bytes written, or zero on invalid input. */
+size_t unpack_graphics(const uint8_t *packed, size_t available,
+                       uint8_t *output, size_t capacity);
+
+/* Each tile stores eight rows of plane zero followed by eight of plane one.
+ * Renderers expect the two bytes for each row next to each other. */
+static inline unsigned tile_row_offset(unsigned plane_byte) {
+  unsigned plane = plane_byte / TILE_ROWS;
+  unsigned row = plane_byte % TILE_ROWS;
+  return row * 2 + plane;
+}
+
+bool interleave_tiles(uint8_t *tiles, size_t length);
+#endif

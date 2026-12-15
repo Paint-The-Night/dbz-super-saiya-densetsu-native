@@ -1,0 +1,47 @@
+#include "graphics.h"
+#include <string.h>
+
+size_t unpack_graphics(const uint8_t *packed, size_t available,
+                       uint8_t *output, size_t capacity) {
+  if(!packed || !output || available < 2) return 0;
+  size_t length = packed[0] + 256u * packed[1];
+  if(!length || length > capacity) return 0;
+
+  size_t cursor = 2, written = 0;
+  while(written < length) {
+    if(cursor == available) return 0;
+    unsigned literals = packed[cursor++];
+    for(unsigned bit = 1; bit <= 128 && written < length; bit *= 2) {
+      if(cursor == available) return 0;
+      if(literals & bit) {
+        output[written++] = packed[cursor++];
+        continue;
+      }
+
+      if(available - cursor < 2) return 0;
+      unsigned token = packed[cursor] + 256u * packed[cursor + 1];
+      cursor += 2;
+      unsigned distance = token >> 4;
+      unsigned count = (token & 15) + 3;
+      if(!distance || count > length - written) return 0;
+      /* References before the first byte read as zero. Copy forward so
+       * a short pattern can repeat within its own run. */
+      for(unsigned i = 0; i < count; i++) {
+        output[written] = written < distance ? 0 : output[written - distance];
+        written++;
+      }
+    }
+  }
+  return written;
+}
+
+bool interleave_tiles(uint8_t *tiles, size_t length) {
+  if(!tiles || length % TILE_BYTES) return false;
+  for(size_t offset = 0; offset < length; offset += TILE_BYTES) {
+    uint8_t rows[TILE_BYTES];
+    for(unsigned i = 0; i < TILE_BYTES; i++)
+      rows[tile_row_offset(i)] = tiles[offset + i];
+    memcpy(tiles + offset, rows, TILE_BYTES);
+  }
+  return true;
+}

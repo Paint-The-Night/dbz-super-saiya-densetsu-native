@@ -28,12 +28,12 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
 
 static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 
-static void run_original(void) {
+static void run_original(uint8_t bank, uint16_t entry) {
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
-             .pc=0x98d5, .sp=0x1ff, .mf=true, .i=true};
+             .k=bank, .pc=entry, .sp=0x1ff, .mf=true, .i=true};
   ram[0x200] = 0xff;
   ram[0x201] = 0x8f;
-  for(unsigned step = 0; step < 10000; step++) {
+  for(unsigned step = 0; step < 50000; step++) {
     lakesnes_cpu_runOpcode(&cpu);
     if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == 0x202) return;
   }
@@ -43,7 +43,7 @@ static void run_original(void) {
 static void compare_frame(void) {
   predict_actors(&check, ram);
   CHECK(check.pending);
-  run_original();
+  run_original(0, 0x98d5);
   check_actors(&check, ram);
   CHECK(!check.failed);
 }
@@ -88,6 +88,33 @@ int main(int argc, char **argv) {
   ram[0xd01] = ACTOR_PALETTES;
   predict_actors(&check, ram);
   CHECK(!check.pending && check.skipped == 2);
+  for(trial = 0; trial < 2048; trial++) {
+    memset(ram, 0, sizeof ram);
+    ram[0x1e7] = trial & 4 ? 0x80 : 0;
+    ram[0x0e] = trial % 3 ? 240 : 160;
+    uint16_t cameraX = trial * 193u, cameraY = trial * 709u;
+    ram[0x33] = cameraX;
+    ram[0x34] = cameraX >> 8;
+    ram[0x35] = cameraY;
+    ram[0x36] = cameraY >> 8;
+    for(unsigned i = 0; i < WORLD_SLOTS; i++) {
+      if((trial + i) % 4) continue;
+      uint8_t *record = ram + 0x1000 + i*6;
+      record[0] = 0x80 | ((trial + i) % WORLD_POSES);
+      uint16_t x = cameraX + ((trial + 9*i) % 260) - 2;
+      uint16_t y = cameraY + ((trial*13 + i) % 260) - 2;
+      record[2] = x;
+      record[3] = x >> 8;
+      record[4] = y;
+      record[5] = y >> 8;
+    }
+    predict_world(&check, ram);
+    CHECK(check.pending);
+    run_original(3, 0x9158);
+    check_actors(&check, ram);
+    CHECK(!check.failed);
+  }
+  CHECK(check.world_checked == 2048 && check.world_skipped == 0);
   free(rom);
-  puts("4096 actor frames match the original palette and sprite output");
+  puts("4096 actor frames and 2048 world frames match the original palette and sprite output");
 }

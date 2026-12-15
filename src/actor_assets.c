@@ -4,24 +4,37 @@ static unsigned word(const uint8_t *p) {
   return p[0] + 256u * p[1];
 }
 
+static unsigned load_pose(const uint8_t *bank, unsigned address, SpritePart *parts,
+                          unsigned capacity, bool *large) {
+  if(address < 0x8000) return 0;
+  unsigned offset = address - 0x8000;
+  *large = bank[offset++] & 1;
+  for(unsigned i = 0; offset < 0x8000; i++, offset += 4) {
+    const uint8_t *part = bank + offset;
+    if(part[0] == 0x80) return i;
+    if(offset > 0x7ffc || i >= capacity) return 0;
+    parts[i] = (SpritePart){
+      .dy = (int8_t)part[0], .tile = part[1],
+      .attributes = part[2], .dx = (int8_t)part[3]
+    };
+  }
+  return 0;
+}
+
 bool load_actor_assets(ActorAssets *assets, const uint8_t *rom, size_t size) {
   if(!rom || size != 0x100000) return false;
   *assets = (ActorAssets){0};
   const uint8_t *bank2 = rom + 2 * 0x8000;
   for(unsigned i = 0; i < POSE_COUNT; i++) {
     unsigned address = word(bank2 + 0x2264 + 2*i);
-    if(address < 0x8000 || address > 0xffee) return false;
-    const uint8_t *data = bank2 + (address - 0x8000);
-    if(data[17] != 0x80) return false;
-    assets->large[i] = data[0] & 1;
-    for(unsigned j = 0; j < PARTS_PER_POSE; j++) {
-      const uint8_t *part = data + 1 + 4*j;
-      if(part[0] == 0x80) return false;
-      assets->parts[i][j] = (SpritePart){
-        .dy = (int8_t)part[0], .tile = part[1],
-        .attributes = part[2], .dx = (int8_t)part[3]
-      };
-    }
+    if(load_pose(bank2, address, assets->parts[i], PARTS_PER_POSE,
+                 &assets->large[i]) != PARTS_PER_POSE) return false;
+  }
+  for(unsigned i = 0; i < WORLD_POSES; i++) {
+    unsigned address = word(bank2 + 0x2e + 2*i);
+    assets->worldCounts[i] = load_pose(bank2, address, assets->worldParts[i],
+                                      WORLD_PART_LIMIT, &assets->worldLarge[i]);
+    if(!assets->worldCounts[i]) return false;
   }
 
   /* Three entry points into one pointer list. The opening selects index

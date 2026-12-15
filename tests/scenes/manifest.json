@@ -88,7 +88,14 @@
       "inputs": "tests/flight-event.inputs",
       "verify": true,
       "extended": true,
-      "notes": "Stub extended: full takeoff/flight/event dialogue from reset."
+      "expected_counts": {
+        "actor_checks": 3644,
+        "actor_occupied": 573,
+        "actor_skipped": 0,
+        "world_checks": 2452,
+        "world_skipped": 0
+      },
+      "notes": "Takeoff, flight and event dialogue from reset with actor output comparisons."
     },
     {
       "id": "ja_battle_route",

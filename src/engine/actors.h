@@ -41,4 +41,18 @@ typedef struct {
  * for all active actors. Later slots overwrite earlier colors. */
 void draw_actors(ActorFrame *frame, const Actor *slots[ACTOR_SLOTS],
                  bool useSharedPalette, uint8_t sharedPalette);
+enum { WORLD_SLOTS = 32, WORLD_VIEW_LIMIT = 255 };
+typedef struct { uint16_t x, y; } WorldPoint;
+typedef struct {
+  WorldPoint position;
+  const ActorPose *pose; /* NULL for a vacant slot. */
+} WorldActor;
+
+typedef struct {
+  WorldPoint camera;
+  bool clipParts; /* Clip each sprite independently for partially visible poses. */
+  uint8_t bottom;
+} WorldView;
+
+void draw_world(ActorFrame *frame, const WorldActor slots[WORLD_SLOTS], WorldView view);
 #endif

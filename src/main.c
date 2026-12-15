@@ -242,7 +242,7 @@ int main(int argc,char **argv) {
     for(int b=0;b<12;b++) { snes_setButtonState(game,1,b,(mask>>b)&1u);if(verify) snes_setButtonState(reference,1,b,(mask>>b)&1u); }
     snes_runFrame(game);
     if(actors.failed) {
-      fprintf(stderr,"Actor output mismatch at frame %u, check %u\n", frame, actors.checked);
+      fprintf(stderr,"Actor output mismatch at frame %u, check %u\n", frame, actors.checked + actors.world_checked);
       matched=false;
       running=false;
     }
@@ -342,6 +342,8 @@ int main(int argc,char **argv) {
   fprintf(report,"{\"rom_sha256\":\"%s\",\"frames\":%u,\"verification_enabled\":%s,\"equivalence_passed\":%s,\"elapsed_seconds\":%.3f,\"frames_with_audio\":%" PRIu64 ",",DBZ_ROM_SHA256,frame,verify?"true":"false",verify?(matched?"true":"false"):"null",elapsed,active_audio);
   fprintf(report,"\"actor_checks\":%u,\"actor_occupied\":%u,\"actor_skipped\":%u,",
           actors.checked,actors.occupied,actors.skipped);
+  fprintf(report,"\"world_checks\":%u,\"world_skipped\":%u,",
+          actors.world_checked,actors.world_skipped);
   dbz_write_execution(report,&execution);fprintf(report,"}\n");
   if(dump_dir) {
     fclose(report);

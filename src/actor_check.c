@@ -4,6 +4,43 @@ static unsigned word(const uint8_t *p) {
   return p[0] + 256u * p[1];
 }
 
+static ActorFrame *begin_frame(ActorCheck *check, const uint8_t *ram, unsigned offset) {
+  ActorFrame *frame = &check->expected;
+  for(unsigned p = 0; p < ACTOR_SLOTS; p++)
+    for(unsigned j = 0; j < PALETTE_COLORS; j++)
+      frame->palettes[p].colors[j] = word(ram + 0x300 + 32*p + 2*j);
+  frame->paletteUpdates = ram[0x715];
+  check->first = frame->count = offset / 4;
+  return frame;
+}
+
+void predict_world(ActorCheck *check, const uint8_t *ram) {
+  WorldActor slots[WORLD_SLOTS] = {0};
+  ActorPose poses[WORLD_SLOTS];
+  unsigned offset = word(ram + 0x55);
+  check->pending = false;
+  if(offset % 4 || offset > 4 * SPRITE_LIMIT) {
+    check->world_skipped++;
+    return;
+  }
+  ActorFrame *frame = begin_frame(check, ram, offset);
+  for(unsigned i = 0; i < WORLD_SLOTS; i++) {
+    const uint8_t *record = ram + 0x1000 + 6*i;
+    if(!(record[0] & 0x80)) continue;
+    unsigned id = record[0] & 31;
+    if(id >= WORLD_POSES) {
+      check->world_skipped++;
+      return;
+    }
+    poses[i] = (ActorPose){check->assets.worldParts[id], check->assets.worldCounts[id],
+                           check->assets.worldLarge[id]};
+    slots[i] = (WorldActor){{word(record+2), word(record+4)}, &poses[i]};
+  }
+  WorldView view = {{word(ram+0x33), word(ram+0x35)}, (ram[0x1e7] & 0x80) != 0, ram[0x0e]};
+  draw_world(frame, slots, view);
+  check->world = check->pending = true;
+}
+
 /* Observe a routine without consuming any emulated bus cycles. */
 void predict_actors(ActorCheck *check, const uint8_t *ram) {
   Actor actors[ACTOR_SLOTS];
@@ -25,12 +62,8 @@ void predict_actors(ActorCheck *check, const uint8_t *ram) {
     slots[i] = &actors[i];
     occupied = true;
   }
-  ActorFrame *frame = &check->expected;
-  for(unsigned p = 0; p < ACTOR_SLOTS; p++)
-    for(unsigned j = 0; j < PALETTE_COLORS; j++)
-      frame->palettes[p].colors[j] = word(ram + 0x300 + 32*p + 2*j);
-  frame->paletteUpdates = ram[0x715];
-  check->first = frame->count = offset / 4;
+  ActorFrame *frame = begin_frame(check, ram, offset);
+  check->world = false;
   draw_actors(frame, slots, !ram[0x61] && ram[0xd86] < 128, ram[0xd85]);
   check->pending = true;
   check->occupied += occupied;
@@ -59,6 +92,7 @@ static bool matches(const ActorCheck *check, const uint8_t *ram) {
 void check_actors(ActorCheck *check, const uint8_t *ram) {
   if(!check->pending) return;
   check->pending = false;
-  check->checked++;
+  if(check->world) check->world_checked++;
+  else check->checked++;
   if(!matches(check, ram)) check->failed = true;
 }

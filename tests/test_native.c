@@ -94,6 +94,48 @@ int main(int argc,char **argv) {
     require(((unsigned)a->ram[addr]|((unsigned)a->ram[addr+1]<<8))==expected,"recovered RNG formula");
     require(ca.pc==0x9000 && ca.sp==0x202,"RNG return frame");
   }
+  /* One whole wait iteration, including mirrored calls and a frame signal
+   * that can change immediately before it is read. */
+  for(unsigned variant=0;variant<256;variant++) {
+    Cpu ca=make_cpu(a,0x80ce,variant),cb=make_cpu(b,0x80ce,variant);
+    ca.k=cb.k=variant&1 ? 0x80 : 0;
+    unsigned dp=ca.dp=cb.dp=variant&2 ? 0x301 : 0;
+    RandomStreams streams={(uint16_t)(variant*257u),(uint16_t)(0xffff-variant)};
+    word(a,dp+0x2f,streams.first); word(b,dp+0x2f,streams.first);
+    word(a,dp+0x31,streams.second); word(b,dp+0x31,streams.second);
+    advance_wait(&streams);
+    for(unsigned step=0;step<38;step++) {
+      if(ca.pc==0x80da) a->ram[dp+0x24]=b->ram[dp+0x24]=(uint8_t)variant;
+      a->count=b->count=0;
+      require(dbz_native_step(&ca,stats),"expected native wait instruction");
+      lakesnes_cpu_runOpcode(&cb); compare(&ca,&cb,a,b);
+    }
+    require(ca.pc==(variant<128 ? 0x80ce : 0x80de) && ca.sp==0x1ff,"frame signal branch");
+    require(getword(b,dp+0x2f)==streams.first && getword(b,dp+0x31)==streams.second,"wait draw order");
+  }
+  /* The 32-slot world pass includes both paths into the accumulator width
+   * reset. Stop after returning through the real sprite walker. */
+  for(unsigned variant=0;variant<128;variant++) {
+    memset(a->ram,0,sizeof a->ram); memset(b->ram,0,sizeof b->ram);
+    Cpu ca=make_cpu(a,0x9158,0), cb=make_cpu(b,0x9158,0);
+    ca.k=cb.k=variant&1 ? 0x83 : 3;
+    word(a,0x200,0x8fff);
+    unsigned slot=0x1000+(variant%32)*6;
+    a->ram[slot]=0x80 | (variant%31);
+    word(a,0x33,0xfff0); word(a,0x35,0x100);
+    word(a,slot+2,variant%4==0 ? 0xffef : 0x40);
+    word(a,slot+4,variant%4==1 ? 0x1ff : 0x160);
+    if(variant & 4) a->ram[0x1e7]=0x80;
+    a->ram[0xe]=240;
+    memcpy(b->ram,a->ram,sizeof a->ram);
+    for(unsigned step=0;step<20000 && ca.pc!=0x9000;step++) {
+      a->count=b->count=0;
+      require(dbz_native_step(&ca,stats),"world pass expected native instruction");
+      lakesnes_cpu_runOpcode(&cb);
+      compare(&ca,&cb,a,b);
+    }
+    require(ca.pc==0x9000 && ca.sp==0x202 && ca.k==0,"world pass return");
+  }
   // Exhaustive cached brightness/control byte, both display operations, and
   // aligned/unaligned direct pages exercise the extra bus idle cycle.
   for(unsigned blank=0;blank<2;blank++) for(unsigned dp=0;dp<2;dp++) for(unsigned value=0;value<256;value++) {

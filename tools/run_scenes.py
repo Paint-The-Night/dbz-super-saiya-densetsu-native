@@ -410,6 +410,9 @@ def check_verify(scene: dict[str, Any], dump_dir: Path) -> None:
         die(f"{scene['id']}: equivalence_passed is not true: {report}")
     if int(report.get("frames", -1)) != int(scene["frames"]):
         die(f"{scene['id']}: frame count mismatch in report: {report}")
+    for counter, expected in scene.get("expected_counts", {}).items():
+        if report.get(counter) != expected:
+            die(f"{scene['id']}: expected {counter}={expected}, got {report.get(counter)}")
     ckpt = dump_dir / "final.dbzstate"
     if not ckpt.is_file():
         die(f"{scene['id']}: missing final.dbzstate after verified run")

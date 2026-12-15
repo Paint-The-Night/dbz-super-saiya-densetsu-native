@@ -1,8 +1,18 @@
 #include "random.h"
 
 uint16_t next_random(uint16_t *seed) {
-  *seed = (uint16_t)(5u * *seed + 17u);
+  *seed = (uint16_t)(random_product(*seed) + RANDOM_INCREMENT);
   return *seed;
+}
+
+/* One iteration while waiting for the next frame signal. */
+const RandomStream wait_order[DRAWS_PER_WAIT] = {
+  FIRST_STREAM, SECOND_STREAM, SECOND_STREAM
+};
+
+void advance_wait(RandomStreams *streams) {
+  for(unsigned i = 0; i < DRAWS_PER_WAIT; i++)
+    next_random(wait_order[i] == FIRST_STREAM ? &streams->first : &streams->second);
 }
 
 /* The two 16-position bands have a 16-position gap between them. */

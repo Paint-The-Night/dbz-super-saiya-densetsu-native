@@ -1,10 +1,32 @@
 #include "engine/actors.h"
 #include "engine/random.h"
+#include "engine/graphics.h"
+#include <string.h>
 #include <stdio.h>
 
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "line %d: %s\n", __LINE__, #expr); return 1; } } while(0)
 
 int main(void) {
+  /* Two literals followed by a distance-two overlapping run. */
+  uint8_t packed[] = {8, 0, 3, 'A', 'B', 0x23, 0};
+  uint8_t out[32];
+  CHECK(unpack_graphics(packed, sizeof packed, out, sizeof out) == 8);
+  CHECK(!memcmp(out, "ABABABAB", 8));
+  for(size_t n = 0; n < sizeof packed; n++)
+    CHECK(!unpack_graphics(packed, n, out, sizeof out));
+  CHECK(!unpack_graphics(packed, sizeof packed, out, 7));
+  packed[5] = 3;
+  CHECK(!unpack_graphics(packed, sizeof packed, out, sizeof out));
+  packed[5] = 0x24;
+  CHECK(!unpack_graphics(packed, sizeof packed, out, sizeof out));
+  packed[5] = 0x43;
+  CHECK(unpack_graphics(packed, sizeof packed, out, sizeof out) == 8);
+  CHECK(!memcmp(out, "AB\0\0AB\0\0", 8));
+  for(unsigned i = 0; i < sizeof out; i++) out[i] = i;
+  CHECK(!interleave_tiles(out, 31));
+  CHECK(interleave_tiles(out, sizeof out));
+  CHECK(out[0] == 0 && out[1] == 8 && out[14] == 7 && out[17] == 24);
+
   RandomStreams streams = {0, 65535};
   EffectSlot effect = {0};
   seed_effect(&effect, &streams);

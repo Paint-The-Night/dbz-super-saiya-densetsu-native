@@ -10,7 +10,7 @@ typedef struct {
   struct ActorCheck *actor_check;
   bool enabled;
   uint64_t native_steps, interpreted_steps, reset_steps, display_steps, rng_steps;
-  uint64_t controller_steps, scroll_steps;
+  uint64_t wait_steps, controller_steps, scroll_steps;
   uint64_t upload_steps;
   uint64_t sprite_steps, palette_steps;
   uint64_t display_control_steps;

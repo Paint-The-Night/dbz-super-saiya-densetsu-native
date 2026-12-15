@@ -8,6 +8,17 @@ typedef struct {
   uint16_t y, x;
 } EffectSlot;
 
+typedef enum { FIRST_STREAM, SECOND_STREAM } RandomStream;
+enum { DRAWS_PER_WAIT = 3 };
+extern const RandomStream wait_order[DRAWS_PER_WAIT];
+void advance_wait(RandomStreams *streams);
+
+/* The timing adapter observes the wrapped product before the increment. */
+static inline uint16_t random_product(uint16_t seed) {
+  return (uint16_t)(5u * seed);
+}
+enum { RANDOM_INCREMENT = 17 };
+
 /* Mutate just the selected stream. Arithmetic wraps at 16 bits. */
 uint16_t next_random(uint16_t *seed);
 void seed_effect(EffectSlot *slot, RandomStreams *streams);

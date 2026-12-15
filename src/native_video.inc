@@ -1852,31 +1852,33 @@ static bool scene_gfx_90c1_step(Cpu *c, uint16_t pc) {
   }
   return true;
 }
-/* $00C68C: rearrange 16-byte tiles in $7E9000 via DP scratch $95..$A4 and MVN. */
-static bool tile_rearrange_c68c_step(Cpu *c, uint16_t pc) {
-  if(c->e || c->d) return false;
-  const bool m16 = (pc == 0xc690 || pc == 0xc692 || pc == 0xc693 || pc == 0xc695 ||
-                    pc == 0xc6f3 || pc == 0xc6f4 || pc == 0xc6f7 || pc == 0xc6fa);
-  const bool sep_from_m16 = (pc == 0xc697 || pc == 0xc6fd);
-  const bool rep_to_m16 = (pc == 0xc68e || pc == 0xc6f1);
-  if(m16 && c->mf) return false;
-  if(sep_from_m16 && c->mf) return false; /* SEP #$20 enters in m16 */
-  if(rep_to_m16 && !c->mf) return false; /* REP #$20 enters in m8 */
-  if(!m16 && !sep_from_m16 && !rep_to_m16 && pc != 0xc68c && pc != 0xc68d && !c->mf)
-    return false;
-  if(pc > 0xc699 && c->xf) return false;
-  switch(pc) {
+/* $00:C68C and $00:C707 have identical layouts. The second writes to
+ * bank $7F. Keep individual reads and writes interruptible while sharing
+ * the plane-to-row mapping with the portable renderer. */
+static bool tile_rearrange_step(Cpu *c, uint16_t pc) {
+  bool upper = pc >= 0xc707;
+  if(upper) pc -= 0xc707 - 0xc68c;
+  if(c->e || c->d || (pc > 0xc699 && c->xf)) return false;
+  bool wide = (pc >= 0xc690 && pc <= 0xc697) || (pc >= 0xc6f3 && pc <= 0xc6fd);
+  if(pc > 0xc68d && wide == c->mf) return false;
 
+  if(pc >= 0xc6a1 && pc < 0xc6f1) {
+    /* Each plane byte has one three-byte load and one two-byte store. */
+    unsigned offset = pc - 0xc6a1;
+    unsigned index = offset / 5;
+    unsigned phase = offset % 5;
+    if(phase != 0 && phase != 3) return false;
+    (void)fetch(c);
+    if(phase == 0) load_a_abs_x8(c, index);
+    else store_dp(c, 0x95 + tile_row_offset(index), true);
+    return true;
+  }
+  switch(pc) {
     case 0xc68c: case 0xc68d: case 0xc68e: case 0xc690: case 0xc692: case 0xc693:
     case 0xc695: case 0xc697: case 0xc699: case 0xc69b: case 0xc69d: case 0xc69f:
-    case 0xc6a0: case 0xc6a1: case 0xc6a4: case 0xc6a6: case 0xc6a9: case 0xc6ab:
-    case 0xc6ae: case 0xc6b0: case 0xc6b3: case 0xc6b5: case 0xc6b8: case 0xc6ba:
-    case 0xc6bd: case 0xc6bf: case 0xc6c2: case 0xc6c4: case 0xc6c7: case 0xc6c9:
-    case 0xc6cc: case 0xc6ce: case 0xc6d1: case 0xc6d3: case 0xc6d6: case 0xc6d8:
-    case 0xc6db: case 0xc6dd: case 0xc6e0: case 0xc6e2: case 0xc6e5: case 0xc6e7:
-    case 0xc6ea: case 0xc6ec: case 0xc6ef: case 0xc6f1: case 0xc6f3: case 0xc6f4:
-    case 0xc6f7: case 0xc6fa: case 0xc6fd: case 0xc6ff: case 0xc700: case 0xc702:
-    case 0xc704: case 0xc705: case 0xc706: break;
+    case 0xc6a0: case 0xc6f1: case 0xc6f3: case 0xc6f4: case 0xc6f7: case 0xc6fa:
+    case 0xc6fd: case 0xc6ff: case 0xc700: case 0xc702: case 0xc704: case 0xc705:
+    case 0xc706: break;
     default: return false;
   }
   (void)fetch(c);
@@ -1894,47 +1896,18 @@ static bool tile_rearrange_c68c_step(Cpu *c, uint16_t pc) {
     case 0xc69d: load_dp8(c, 0x88); break;
     case 0xc69f: pha8(c); break;
     case 0xc6a0: plb_native(c); break;
-    case 0xc6a1: load_a_abs_x8(c, 0x0000); break;
-    case 0xc6a4: store_dp(c, 0x95, true); break;
-    case 0xc6a6: load_a_abs_x8(c, 0x0001); break;
-    case 0xc6a9: store_dp(c, 0x97, true); break;
-    case 0xc6ab: load_a_abs_x8(c, 0x0002); break;
-    case 0xc6ae: store_dp(c, 0x99, true); break;
-    case 0xc6b0: load_a_abs_x8(c, 0x0003); break;
-    case 0xc6b3: store_dp(c, 0x9b, true); break;
-    case 0xc6b5: load_a_abs_x8(c, 0x0004); break;
-    case 0xc6b8: store_dp(c, 0x9d, true); break;
-    case 0xc6ba: load_a_abs_x8(c, 0x0005); break;
-    case 0xc6bd: store_dp(c, 0x9f, true); break;
-    case 0xc6bf: load_a_abs_x8(c, 0x0006); break;
-    case 0xc6c2: store_dp(c, 0xa1, true); break;
-    case 0xc6c4: load_a_abs_x8(c, 0x0007); break;
-    case 0xc6c7: store_dp(c, 0xa3, true); break;
-    case 0xc6c9: load_a_abs_x8(c, 0x0008); break;
-    case 0xc6cc: store_dp(c, 0x96, true); break;
-    case 0xc6ce: load_a_abs_x8(c, 0x0009); break;
-    case 0xc6d1: store_dp(c, 0x98, true); break;
-    case 0xc6d3: load_a_abs_x8(c, 0x000a); break;
-    case 0xc6d6: store_dp(c, 0x9a, true); break;
-    case 0xc6d8: load_a_abs_x8(c, 0x000b); break;
-    case 0xc6db: store_dp(c, 0x9c, true); break;
-    case 0xc6dd: load_a_abs_x8(c, 0x000c); break;
-    case 0xc6e0: store_dp(c, 0x9e, true); break;
-    case 0xc6e2: load_a_abs_x8(c, 0x000d); break;
-    case 0xc6e5: store_dp(c, 0xa0, true); break;
-    case 0xc6e7: load_a_abs_x8(c, 0x000e); break;
-    case 0xc6ea: store_dp(c, 0xa2, true); break;
-    case 0xc6ec: load_a_abs_x8(c, 0x000f); break;
-    case 0xc6ef: store_dp(c, 0xa4, true); break;
     case 0xc6f1: set_m(c, false); break;
     case 0xc6f3: implied(c); c->y = c->x; zn(c, c->y, false); break;
     case 0xc6f4: index_constant(c, false, 0x0095); break;
     case 0xc6f7: lda16_constant(c, 0x000f); break;
-    case 0xc6fa: mvn_7e_00(c); break;
+    case 0xc6fa:
+      if(upper) mvn_7f_00(c);
+      else mvn_7e_00(c);
+      break;
     case 0xc6fd: set_m(c, true); break;
     case 0xc6ff: implied(c); c->x = c->y; zn(c, c->x, false); break;
     case 0xc700: cpx_dp16(c, 0x8d); break;
-    case 0xc702: branch_to(c, !c->c, 0xc6a1); break;
+    case 0xc702: branch_to(c, !c->c, upper ? 0xc71c : 0xc6a1); break;
     case 0xc704: plb_native(c); break;
     case 0xc705: plp_native(c); break;
     case 0xc706: return_long(c); break;
@@ -1942,95 +1915,6 @@ static bool tile_rearrange_c68c_step(Cpu *c, uint16_t pc) {
   return true;
 }
 
-/* $00C707: rearrange 16-byte tiles via DP scratch $95..$A4 and MVN into bank $7F
- * (sibling of $C68C which MVNs into bank $7E). */
-static bool tile_rearrange_c707_step(Cpu *c, uint16_t pc) {
-  if(c->e || c->d) return false;
-  const bool m16 = (pc == 0xc70b || pc == 0xc70d || pc == 0xc70e || pc == 0xc710 ||
-                    pc == 0xc76e || pc == 0xc76f || pc == 0xc772 || pc == 0xc775);
-  const bool sep_from_m16 = (pc == 0xc712 || pc == 0xc778);
-  const bool rep_to_m16 = (pc == 0xc709 || pc == 0xc76c);
-  if(m16 && c->mf) return false;
-  if(sep_from_m16 && c->mf) return false;
-  if(rep_to_m16 && !c->mf) return false;
-  if(!m16 && !sep_from_m16 && !rep_to_m16 && pc != 0xc707 && pc != 0xc708 && !c->mf)
-    return false;
-  if(pc > 0xc714 && c->xf) return false;
-  switch(pc) {
-    case 0xc707: case 0xc708: case 0xc709: case 0xc70b: case 0xc70d: case 0xc70e:
-    case 0xc710: case 0xc712: case 0xc714: case 0xc716: case 0xc718: case 0xc71a:
-    case 0xc71b: case 0xc71c: case 0xc71f: case 0xc721: case 0xc724: case 0xc726:
-    case 0xc729: case 0xc72b: case 0xc72e: case 0xc730: case 0xc733: case 0xc735:
-    case 0xc738: case 0xc73a: case 0xc73d: case 0xc73f: case 0xc742: case 0xc744:
-    case 0xc747: case 0xc749: case 0xc74c: case 0xc74e: case 0xc751: case 0xc753:
-    case 0xc756: case 0xc758: case 0xc75b: case 0xc75d: case 0xc760: case 0xc762:
-    case 0xc765: case 0xc767: case 0xc76a: case 0xc76c: case 0xc76e: case 0xc76f:
-    case 0xc772: case 0xc775: case 0xc778: case 0xc77a: case 0xc77b: case 0xc77d:
-    case 0xc77f: case 0xc780: case 0xc781: break;
-    default: return false;
-  }
-  (void)fetch(c);
-  switch(pc) {
-    case 0xc707: php_native(c); break;
-    case 0xc708: phb_native(c); break;
-    case 0xc709: set_m(c, false); break;
-    case 0xc70b: load_dp16_to_a(c, 0x89); break;
-    case 0xc70d: implied(c); c->c = false; break;
-    case 0xc70e: adc_dp16(c, 0x86); break;
-    case 0xc710: store_dp(c, 0x8d, false); break;
-    case 0xc712: set_m(c, true); break;
-    case 0xc714: sep_rep_native(c, 0x10, false); break;
-    case 0xc716: load_dp_x16(c, 0x86); break;
-    case 0xc718: load_dp8(c, 0x88); break;
-    case 0xc71a: pha8(c); break;
-    case 0xc71b: plb_native(c); break;
-    case 0xc71c: load_a_abs_x8(c, 0x0000); break;
-    case 0xc71f: store_dp(c, 0x95, true); break;
-    case 0xc721: load_a_abs_x8(c, 0x0001); break;
-    case 0xc724: store_dp(c, 0x97, true); break;
-    case 0xc726: load_a_abs_x8(c, 0x0002); break;
-    case 0xc729: store_dp(c, 0x99, true); break;
-    case 0xc72b: load_a_abs_x8(c, 0x0003); break;
-    case 0xc72e: store_dp(c, 0x9b, true); break;
-    case 0xc730: load_a_abs_x8(c, 0x0004); break;
-    case 0xc733: store_dp(c, 0x9d, true); break;
-    case 0xc735: load_a_abs_x8(c, 0x0005); break;
-    case 0xc738: store_dp(c, 0x9f, true); break;
-    case 0xc73a: load_a_abs_x8(c, 0x0006); break;
-    case 0xc73d: store_dp(c, 0xa1, true); break;
-    case 0xc73f: load_a_abs_x8(c, 0x0007); break;
-    case 0xc742: store_dp(c, 0xa3, true); break;
-    case 0xc744: load_a_abs_x8(c, 0x0008); break;
-    case 0xc747: store_dp(c, 0x96, true); break;
-    case 0xc749: load_a_abs_x8(c, 0x0009); break;
-    case 0xc74c: store_dp(c, 0x98, true); break;
-    case 0xc74e: load_a_abs_x8(c, 0x000a); break;
-    case 0xc751: store_dp(c, 0x9a, true); break;
-    case 0xc753: load_a_abs_x8(c, 0x000b); break;
-    case 0xc756: store_dp(c, 0x9c, true); break;
-    case 0xc758: load_a_abs_x8(c, 0x000c); break;
-    case 0xc75b: store_dp(c, 0x9e, true); break;
-    case 0xc75d: load_a_abs_x8(c, 0x000d); break;
-    case 0xc760: store_dp(c, 0xa0, true); break;
-    case 0xc762: load_a_abs_x8(c, 0x000e); break;
-    case 0xc765: store_dp(c, 0xa2, true); break;
-    case 0xc767: load_a_abs_x8(c, 0x000f); break;
-    case 0xc76a: store_dp(c, 0xa4, true); break;
-    case 0xc76c: set_m(c, false); break;
-    case 0xc76e: implied(c); c->y = c->x; zn(c, c->y, false); break;
-    case 0xc76f: index_constant(c, false, 0x0095); break;
-    case 0xc772: lda16_constant(c, 0x000f); break;
-    case 0xc775: mvn_7f_00(c); break;
-    case 0xc778: set_m(c, true); break;
-    case 0xc77a: implied(c); c->x = c->y; zn(c, c->x, false); break;
-    case 0xc77b: cpx_dp16(c, 0x8d); break;
-    case 0xc77d: branch_to(c, !c->c, 0xc71c); break;
-    case 0xc77f: plb_native(c); break;
-    case 0xc780: plp_native(c); break;
-    case 0xc781: return_long(c); break;
-  }
-  return true;
-}
 /* $00C559: bit-packed decompress from DB:(DP+$83) into $7E9000; length at stream head. */
 static bool decompress_c559_step(Cpu *c, uint16_t pc) {
   if(c->e || c->d) return false;

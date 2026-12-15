@@ -27,7 +27,11 @@ python3 tools/run_scenes.py --binary build/dbz-port --rom "$ROM"
 python3 tools/run_scenes.py --binary build/dbz-port --rom "$ROM" --list
 python3 tools/run_scenes.py --binary build/dbz-port --rom "$ROM" --only ja_opening,en_title_smoke,en_intro_smoke,en_battle_smoke
 python3 tools/run_scenes.py --binary build/dbz-port --rom "$ROM" --only en_title_smoke --update-golden en_title_smoke
-python3 tools/run_scenes.py --binary build/dbz-port --rom "$ROM" --extended   # include stubs
+python3 tools/run_scenes.py --binary build/dbz-port --rom "$ROM" --extended   # include longer routes
 ```
 
 Default CTest (`scene_regression`) runs non-`extended` scenes when a test ROM is configured.
+
+With `DBZ_EXTENDED_TESTS=ON`, `flight_equivalence` also checks that the
+5,700-frame replay reaches both actor loops and skips no comparisons.
+`expected_counts` in the manifest pins these observed call counts.

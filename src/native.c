@@ -1,4 +1,6 @@
 #include "actor_check.h"
+#include "engine/random.h"
+#include "engine/graphics.h"
 /* Game-specific reconstruction for Japanese Rev 1. The host verifies the full
  * ROM hash before enabling these fixed-address replacements.
  *
@@ -213,11 +215,12 @@ static bool controller_step(Cpu *c, uint16_t pc) {
   return true;
 }
 
-static void add16(Cpu *c, uint16_t value) {
+static void rng_add(Cpu *c, uint16_t value, uint16_t result) {
+  /* Carry and overflow must reflect the actual operands at this boundary. */
   uint32_t sum = (uint32_t)c->a + value + c->c;
   c->v = ((~(c->a ^ value) & (c->a ^ sum)) & 0x8000u) != 0;
   c->c = sum > 65535u;
-  c->a = (uint16_t)sum;
+  c->a = result;
   zn(c, c->a, false);
 }
 
@@ -273,7 +276,13 @@ static bool rng_step(Cpu *c, uint16_t pc, DbzExecution *x) {
     case 6: case 9: implied(c); c->c = false; break;
     case 7: {
       uint16_t addr = dp_address(c, seed_offset);
-      uint16_t value = read16(c, addr); add16(c, value); break;
+      uint16_t seed = read16(c, addr);
+      /* If an interrupt changed the seed between reads, preserve the
+       * partial calculation already in flight. */
+      uint16_t product = !c->c && c->a == (uint16_t)(seed * 4u)
+        ? random_product(seed) : (uint16_t)(c->a + seed + c->c);
+      rng_add(c, seed, product);
+      break;
     }
     case 10:
       // Immediate word addressing advances PC before the operand bus reads.
@@ -281,7 +290,7 @@ static bool rng_step(Cpu *c, uint16_t pc, DbzExecution *x) {
         (void)c->read(c->mem, ((uint32_t)c->k << 16) | low);
         sample_interrupt(c);
         (void)c->read(c->mem, ((uint32_t)c->k << 16) | high);
-        add16(c, 17); }
+        rng_add(c, RANDOM_INCREMENT, (uint16_t)(c->a + RANDOM_INCREMENT + c->c)); }
       break;
     case 13: store_dp(c, seed_offset, false); break;
     case 15: set_m(c, true); break;
@@ -291,6 +300,88 @@ static bool rng_step(Cpu *c, uint16_t pc, DbzExecution *x) {
 }
 
 #include "native_video.inc"
+
+/* Timing boundary for the three draws and frame signal at $00:80CE.
+ * Return to the scheduler after each instruction so NMI can change the
+ * signal or the random state at any point in a wait. */
+static bool frame_wait_step(Cpu *c) {
+  if(c->e || !c->mf || c->d) return false;
+  unsigned offset = c->pc - 0x80ce;
+  if(offset < 12 && offset % 4 == 0) {
+    RandomStream stream = wait_order[offset / 4];
+    (void)fetch(c);
+    jsl_to(c, stream == FIRST_STREAM ? 0x82a3 : 0x82b5);
+  } else if(c->pc == 0x80da) {
+    (void)fetch(c);
+    load_dp8(c, 0x24);
+  } else if(c->pc == 0x80dc) {
+    (void)fetch(c);
+    branch_to(c, !c->n, 0x80ce);
+  } else return false;
+  return true;
+}
+
+/* The live host must expose the intermediate coordinates to NMI. Keep the
+ * two axes in one adapter and compare the resulting sprites to draw_world. */
+static bool world_step(Cpu *c, uint16_t pc) {
+  if(c->e || c->xf || c->d) return false;
+  /* The alternate path defers clipping to the sprite walker. Its pose
+   * pointer lookup is identical to the one shared by normal world actors. */
+  if(pc >= 0x919b && pc <= 0x91b3) pc += 0x91d4 - 0x919b;
+  bool wide = (pc >= 0x91b4 && pc <= 0x91be) || (pc >= 0x9167 && pc <= 0x9181) || (pc >= 0x91e2 && pc <= 0x91ed);
+  /* Both empty (byte) and clipped (word) slots reach the width reset. */
+  if(pc != 0x9187 && wide == c->mf) return false;
+  bool vertical = pc >= 0x9174;
+  switch(pc) {
+    case 0x9158: fetch(c); video_load(c, 0x01e7, false); break;
+    case 0x915b: fetch(c); branch_to(c, c->n, 0x9193); break;
+    case 0x915d: case 0x9193: fetch(c); index_constant(c, false, 0); break;
+    case 0x9160: case 0x9196: case 0x91db: fetch(c); load_a_abs_x8(c, 0x1000); break;
+    case 0x9163: fetch(c); branch_to(c, !c->n, 0x9187); break;
+    case 0x9165: case 0x91e0: fetch(c); set_m(c, false); break;
+    case 0x9167: case 0x9174:
+      fetch(c); load_a_abs_x16_native(c, vertical ? 0x1004 : 0x1002); break;
+    case 0x916a: case 0x9177: fetch(c); implied(c); c->c = true; break;
+    case 0x916b: case 0x9178: fetch(c); sbc_dp16(c, vertical ? 0x35 : 0x33); break;
+    case 0x916d: case 0x917a: fetch(c); store_dp(c, vertical ? 0x0a : 0x0c, false); break;
+    case 0x916f: case 0x917c: fetch(c); cmp_constant16(c, WORLD_VIEW_LIMIT); break;
+    case 0x9172: case 0x917f: fetch(c); branch_to(c, c->c, 0x9187); break;
+    case 0x9181: case 0x9187: case 0x91ed: fetch(c); set_m(c, true); break;
+    case 0x9183: fetch(c); jsl_to(c, 0x91d4); break;
+    case 0x9189: case 0x91ca: fetch(c); jsl_to(c, 0x8b0e); break;
+    case 0x918d: case 0x91ce: fetch(c); cpx16_constant(c, WORLD_SLOTS * 6); break;
+    case 0x9190: fetch(c); branch_to(c, !c->c, 0x9160); break;
+    case 0x9199: fetch(c); branch_to(c, !c->n, 0x91ca); break;
+    case 0x91b4: fetch(c); load_a_abs_x16_native(c, 0x1002); break;
+    case 0x91b7: fetch(c); store_dp(c, 0x0c, false); break;
+    case 0x91b9: fetch(c); load_a_abs_x16_native(c, 0x1004); break;
+    case 0x91bc: fetch(c); store_dp(c, 0x0a, false); break;
+    case 0x91be: fetch(c); set_m(c, true); break;
+    case 0x91c0: fetch(c); stz_dp8(c, 3); break;
+    case 0x91c2: fetch(c); byte_constant(c, 1); break;
+    case 0x91c4: fetch(c); store_dp(c, 9, true); break;
+    case 0x91c6: fetch(c); jsl_to(c, 0x85b9); break;
+    case 0x91d1: fetch(c); branch_to(c, !c->c, 0x9196); break;
+    case 0x9192: case 0x91d3: case 0x91fb: fetch(c); return_long(c); break;
+    case 0x91d4: fetch(c); byte_constant(c, 2); break;
+    case 0x91d6: fetch(c); store_dp(c, 2, true); break;
+    case 0x91d8: fetch(c); byte_constant(c, 0); break;
+    case 0x91da: fetch(c); xba_native(c); break;
+    case 0x91de: fetch(c); and_constant8(c, 31); break;
+    case 0x91e2: fetch(c); asl_a16(c); break;
+    case 0x91e3: fetch(c); implied(c); c->c = false; break;
+    case 0x91e4: fetch(c); adc16_constant(c, 0x802e); break;
+    case 0x91e7: case 0x91eb: fetch(c); store_dp(c, 0, false); break;
+    case 0x91e9: fetch(c); lda_indirect_long16(c, 0); break;
+    case 0x91ef: fetch(c); stz_dp8(c, 3); break;
+    case 0x91f1: fetch(c); byte_constant(c, 1); break;
+    case 0x91f3: fetch(c); store_dp(c, 0x10, true); break;
+    case 0x91f5: fetch(c); stz_dp8(c, 0x12); break;
+    case 0x91f7: fetch(c); jsl_to(c, 0x85f5); break;
+    default: return false;
+  }
+  return true;
+}
 
 /* Reset prefix $008000-$00800D. The following JSL and remaining initialization
  * stay in the reference CPU until reconstructed and verified separately. */
@@ -466,7 +557,9 @@ bool dbz_native_step(Cpu *c, DbzExecution *x) {
     return done;
   }
   if(bank == 3) {
-    if(c->pc == 0x952e || c->pc == 0x9530 || c->pc == 0x9534 || c->pc == 0x9535 || c->pc == 0x9538 || c->pc == 0x953a || c->pc == 0x953d) {
+    if(c->pc >= 0x9158 && c->pc <= 0x91fb) {
+      done = world_step(c, c->pc); x->sprite_steps += done;
+    } else if(c->pc == 0x952e || c->pc == 0x9530 || c->pc == 0x9534 || c->pc == 0x9535 || c->pc == 0x9538 || c->pc == 0x953a || c->pc == 0x953d) {
       done = scene_actor_dispatch_952e_step(c, c->pc); x->display_control_steps += done;
     } else if(c->pc == 0x9752 || c->pc == 0x9753 || c->pc == 0x9755 || c->pc == 0x9756 || c->pc == 0x9758 || c->pc == 0x975a || c->pc == 0x975c || c->pc == 0x975e || c->pc == 0x9760 || c->pc == 0x9761 || c->pc == 0x9763 || c->pc == 0x9764 || c->pc == 0x9765 || c->pc == 0x9767 || c->pc == 0x976b || c->pc == 0x976d || c->pc == 0x976e || c->pc == 0x9770 || c->pc == 0x9771 || c->pc == 0x9775 || c->pc == 0x9777 || c->pc == 0x9778 || c->pc == 0x977a || c->pc == 0x977b) {
       done = actor_entry_9752_step(c, c->pc); x->display_control_steps += done;
@@ -1000,6 +1093,8 @@ bool dbz_native_step(Cpu *c, DbzExecution *x) {
   }
   if(c->pc >= 0x8000 && c->pc <= 0x800d) {
     done = reset_step(c, c->pc); x->reset_steps += done;
+  } else if(c->pc >= 0x80ce && c->pc <= 0x80dc) {
+    done = frame_wait_step(c); x->wait_steps += done;
   } else if(c->pc >= 0x9acd && c->pc <= 0x9ae2) {
     done = scene_status_9acd_step(c, c->pc); x->display_control_steps += done;
   } else if(c->pc >= 0xab2c && c->pc <= 0xab5e) {
@@ -1199,10 +1294,8 @@ bool dbz_native_step(Cpu *c, DbzExecution *x) {
     done = decompress_c559_step(c, c->pc); x->upload_steps += done;
   } else if(c->pc >= 0xc5ed && c->pc <= 0xc68b) {
     done = decompress_c5ed_step(c, c->pc); x->upload_steps += done;
-  } else if(c->pc >= 0xc68c && c->pc <= 0xc706) {
-    done = tile_rearrange_c68c_step(c, c->pc); x->upload_steps += done;
-  } else if(c->pc >= 0xc707 && c->pc <= 0xc781) {
-    done = tile_rearrange_c707_step(c, c->pc); x->upload_steps += done;
+  } else if(c->pc >= 0xc68c && c->pc <= 0xc781) {
+    done = tile_rearrange_step(c, c->pc); x->upload_steps += done;
   }
   return done;
 }
@@ -1212,12 +1305,20 @@ void cpu_runOpcode(Cpu *cpu) {
   Snes *snes = cpu->mem;
   uint64_t before = snes->cycles;
   uint32_t pc = ((uint32_t)cpu->k << 16) | cpu->pc;
-  if(active->actor_check && active->enabled && !(cpu->k & 0x7f) &&
-     !cpu->resetWanted && !cpu->intWanted && !cpu->waiting && !cpu->stopped) {
-    if(cpu->pc == 0x98d5) {
-      if(cpu->dp || (cpu->db & 0x7f) >= 0x40) active->actor_check->skipped++;
-      else predict_actors(active->actor_check, snes->ram);
-    } else if(cpu->pc == 0x990e) check_actors(active->actor_check, snes->ram);
+  ActorCheck *check = active->actor_check;
+  if(check && active->enabled && !cpu->resetWanted && !cpu->intWanted &&
+     !cpu->waiting && !cpu->stopped) {
+    unsigned site = pc & 0x7fffff;
+    if(site == 0x0098d5 || site == 0x039158) {
+      bool world = site == 0x039158;
+      if(cpu->dp || ((cpu->db & 0x7f) >= 0x40 && cpu->db != 0x7e)) {
+        if(world) check->world_skipped++;
+        else check->skipped++;
+      } else if(world) predict_world(check, snes->ram);
+      else predict_actors(check, snes->ram);
+    } else if(check->world ? (site == 0x039192 || site == 0x0391d3) : site == 0x00990e) {
+      check_actors(check, snes->ram);
+    }
   }
   trace_entry(cpu);
   active->recent_pc[active->recent_index++ & 31u] = pc;
@@ -1235,6 +1336,7 @@ void cpu_runOpcode(Cpu *cpu) {
 void dbz_write_execution(FILE *f, const DbzExecution *x) {
   unsigned unique = 0;
   for(unsigned i = 0; i < 0x100000; i++) unique += x->visited[i] != 0;
+  fprintf(f, "\"wait_steps\":%" PRIu64 ",", x->wait_steps);
   fprintf(f, "\"native_steps\":%" PRIu64 ",\"interpreted_steps\":%" PRIu64
     ",\"native_master_cycles\":%" PRIu64 ",\"interpreted_master_cycles\":%" PRIu64
     ",\"reset_steps\":%" PRIu64 ",\"display_steps\":%" PRIu64 ",\"rng_steps\":%" PRIu64
