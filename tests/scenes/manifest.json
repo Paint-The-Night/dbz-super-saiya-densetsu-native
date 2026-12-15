@@ -99,7 +99,12 @@
         "contact_checks": 833,
         "contact_skipped": 0,
         "walker_contact_checks": 834,
-        "walker_contact_skipped": 0
+        "walker_contact_skipped": 0,
+        "tile_checks": 10834,
+        "row_checks": 178,
+        "column_checks": 70,
+        "camera_checks": 2,
+        "terrain_skipped": 0
       },
       "notes": "Takeoff, flight and event dialogue from reset with actor output comparisons."
     },

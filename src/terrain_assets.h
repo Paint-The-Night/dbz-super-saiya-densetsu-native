@@ -1,0 +1,16 @@
+#ifndef TERRAIN_ASSETS_H
+#define TERRAIN_ASSETS_H
+#include "engine/terrain.h"
+
+typedef struct {
+  Terrain map;
+  TerrainPage pages[128];
+  uint8_t key[8];
+} TerrainAssets;
+
+/* Zero-initialize in place and use one image per instance. The validated 1 MiB Rev 1 image must outlive the decoded map.
+ * Descriptor contains height, width, layout address and tile set address. */
+bool load_terrain(TerrainAssets *assets, const uint8_t *rom, const uint8_t *descriptor);
+
+bool load_overworld(TerrainAssets *assets, TerrainArt *art, const uint8_t *rom);
+#endif

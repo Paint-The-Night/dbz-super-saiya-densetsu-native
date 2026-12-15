@@ -8,6 +8,7 @@
 typedef struct {
   Cpu *cpu;
   struct ActorCheck *actor_check;
+  struct TerrainCheck *terrain_check;
   bool enabled;
   uint64_t native_steps, interpreted_steps, reset_steps, display_steps, rng_steps;
   uint64_t wait_steps, controller_steps, scroll_steps;

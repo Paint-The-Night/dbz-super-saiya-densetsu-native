@@ -1,3 +1,4 @@
+#include "terrain_check.h"
 #include "actor_check.h"
 #include "interaction_check.h"
 #include "engine/random.h"
@@ -15,6 +16,7 @@
 #include "i18n.h"
 #include "text_script.h"
 #include "snes.h"
+#include "cart.h"
 #include <inttypes.h>
 #include <stdlib.h>
 
@@ -1370,11 +1372,13 @@ void cpu_runOpcode(Cpu *cpu) {
   uint64_t before = snes->cycles;
   uint32_t pc = ((uint32_t)cpu->k << 16) | cpu->pc;
   ActorCheck *check = active->actor_check;
-  if(check && active->enabled && !cpu->resetWanted && !cpu->intWanted &&
+  if((check || active->terrain_check) && active->enabled && !cpu->resetWanted && !cpu->intWanted &&
      !cpu->waiting && !cpu->stopped) {
     unsigned site = pc & 0x7fffff;
     bool mapped = !cpu->dp && ((cpu->db & 0x7f) < 0x40 || cpu->db == 0x7e);
-    switch(site) {
+    if(active->terrain_check && site >= 0x06ef11 && site <= 0x06f1eb)
+      observe_terrain(active->terrain_check, cpu->pc, snes->cart->rom, snes->ram, mapped);
+    if(check) switch(site) {
       case 0x0098d5:
         if(mapped) predict_actors(check, snes->ram);
         else check->skipped++;

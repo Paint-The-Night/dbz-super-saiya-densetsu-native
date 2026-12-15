@@ -160,3 +160,37 @@ build/dbz-port --headless --verify --rom "$DBZ_ROM" --frames 5700 \
 The report is in `artifacts/actors/report.json`. The portable build can
 also run without an image using the engine-only instructions in the README.
 Neither build emits a SNES ROM.
+
+## Overworld terrain
+
+The standalone `dbz-overworld` executable uses only C11, the ROM reader,
+asset decoding and the portable engine. The Rev 1 adapter decodes a 9 × 11
+layout of reusable 256-pixel pages. Each page contains 16 × 16 cells. A
+cell selects four tiles from an atlas. The renderer reads a typed map and
+432 unpacked tile patterns, applies horizontal and vertical flips and draws
+RGB scanlines. Its four active palettes use the phase seen on frame 5,700
+of the flight replay. This is a static terrain layer. Sprites, other layers,
+palette animation, color blending and brightness changes are outside its scope.
+
+`tests/test_terrain_rom.c` checks all 101,376 tile positions against the
+original routine at $06:F089. The raw RGB hash in that test was obtained by
+placing each returned tile in the BG2 tilemap and reading its 64 pixels
+through LakeSnes `ppu_getPixelForBgLayer` with VRAM and CGRAM from that
+frame. Use the tile's own priority bit, expand each five-bit color component
+to eight bits by repeating its high three bits, and hash the complete raster
+in row order without a PPM header. All 6,488,064 pixels were opaque.
+
+The same test exercises 3,072 camera positions, 512 column transfers and
+1,024 row updates through the original routines. The 34-tile row may need
+three transfers when the first tile lands on the last column of a screen.
+The column buffer wraps vertically. At map edges the portable sampler
+returns blank outside the map. The original checks for negative coordinates
+and the first page past the edge, so arbitrary distant coordinates are
+outside the comparison.
+
+Desktop verification checks the initial camera at $06:F19D, the order and
+positions of 35 initial column uploads and the final vertical scroll at
+$06:F1EB. It compares row and column tile buffers and transfer descriptors
+before return. The flight replay covers 2 camera setups, 70 columns, 178
+rows and 10,834 individual tile lookups with no skips. The playable host
+still uses the timed routines for these updates.
