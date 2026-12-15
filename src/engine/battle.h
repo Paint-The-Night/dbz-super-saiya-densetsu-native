@@ -6,6 +6,19 @@
 
 enum { ENEMY_SLOTS = 5, EMPTY_ENEMY = 255, CARD_WEIGHTS = 32, SUIT_WEIGHTS = 16 };
 
+enum { SPRITE_SLOTS = 3, SHAPE_SIDE = 9, EMPTY_TILE = 255, MAX_ENEMY_TILES = 63 };
+
+/* Sprite positions are pixel centers. Background positions are tile origins. */
+typedef struct { uint8_t x, y; } EnemyPosition;
+typedef struct {
+  uint8_t width, height, tiles[SHAPE_SIDE * SHAPE_SIDE];
+} EnemyShape;
+typedef struct { int8_t x, y; uint8_t tile; } EnemyPiece;
+typedef struct {
+  unsigned count;
+  EnemyPiece pieces[MAX_ENEMY_TILES];
+} EnemySprite;
+
 typedef struct { uint8_t type[ENEMY_SLOTS]; } EnemyFormation;
 typedef struct { uint8_t attack, defense, suit; } BattleCard;
 
@@ -24,6 +37,8 @@ typedef struct {
   uint32_t power;
   uint8_t attribute, rating;
   CardProfile cards;
+  EnemyPosition positions[ENEMY_SLOTS];
+  EnemyShape shape;
 } EnemyType;
 
 typedef struct {
@@ -32,6 +47,7 @@ typedef struct {
   uint16_t hp, maxHp, ki, maxKi;
   uint32_t power;
   BattleCard card;
+  EnemyPosition position;
 } Enemy;
 
 typedef struct {
@@ -51,6 +67,17 @@ void arrange_enemies(EnemyParty *party, const EnemyFormation *formation);
 bool initialize_enemies(EnemyParty *party, const EnemyCatalog *catalog, RandomStreams *rng);
 BattleCard draw_enemy_card(const EnemyType *type, RandomStreams *rng);
 bool deal_enemy_cards(EnemyParty *party, const EnemyCatalog *catalog, RandomStreams *rng);
+
+bool position_enemies(EnemyParty *party, const EnemyCatalog *catalog);
+/* First three slots use centered sprite pieces. The last two use backgrounds.
+ * A missing shape or an oversized sprite returns false. */
+bool compose_enemy(const EnemyShape *shape, EnemySprite *sprite);
+
+enum { BACKDROP_SIDE = 32 };
+typedef struct { uint16_t tiles[BACKDROP_SIDE][BACKDROP_SIDE]; } EnemyBackdrop;
+/* Draw the last two slots as priority tiles, preserving transparent cells. */
+bool paint_enemy(EnemyBackdrop *backdrop, const EnemyShape *shape,
+                 EnemyPosition origin, unsigned slot);
 
 /* Build a normal encounter from the selected field group. */
 bool prepare_enemy_party(EnemyParty *party, const EnemyFormation *formation,

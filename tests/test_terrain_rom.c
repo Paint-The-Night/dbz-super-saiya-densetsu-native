@@ -237,6 +237,10 @@ static void test_first_party(unsigned group) {
   const Enemy *enemy = &party.slots[0];
   CHECK(enemy->present && enemy->type == 4 && enemy->level == 2 && enemy->school == 3);
   CHECK(enemy->hp == 55 && enemy->ki == 24 && enemy->power == 326);
+  CHECK(enemy->position.x == 128 && enemy->position.y == 152);
+  EnemySprite sprite;
+  CHECK(compose_enemy(&assets.types[enemy->type].shape, &sprite));
+  CHECK(sprite.count == 14 && sprite.pieces[0].x == 0 && sprite.pieces[0].y == -16);
   const BattleCard cards[] = {{4,2,6}, {6,5,4}, {2,3,2}, {2,4,0}, {3,2,5}};
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     BattleCard card = party.slots[i].card;

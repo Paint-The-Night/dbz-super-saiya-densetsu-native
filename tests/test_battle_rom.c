@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static uint8_t *rom, ram[8192];
+static uint8_t *rom, ram[0x5300];
 static BattleCheck check;
 static unsigned factor, product, entry, type, first, second;
 #define CHECK(expr) do { if(!(expr)) { \
@@ -14,7 +14,7 @@ static unsigned factor, product, entry, type, first, second;
 static uint8_t read_byte(void *bus, uint32_t address) {
   (void)bus;
   unsigned offset = address & 65535;
-  if(offset < sizeof ram) return ram[offset];
+  if(offset < 8192) return ram[offset];
   if(offset == 0x4216) return product;
   if(offset == 0x4217) return product >> 8;
   CHECK(offset >= 0x8000 && address < 0x200000);
@@ -23,7 +23,8 @@ static uint8_t read_byte(void *bus, uint32_t address) {
 
 static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
-  if(address < sizeof ram) ram[address] = value;
+  if(address >= 0x7e4000 && address < 0x7e5300) ram[address & 65535] = value;
+  else if(address < 8192) ram[address] = value;
   else if(address == 0x4202) factor = value;
   else if(address == 0x4203) product = factor * value;
   else CHECK(false);
@@ -46,6 +47,7 @@ static void run(unsigned routine) {
               pc, ram[0], ram[1], ram[2], check.card.attack, check.card.defense, check.card.suit);
     }
     CHECK(!check.failed && !check.skipped);
+    if(entry == 0x01f4b6 && pc == 0x01f525) return;
     if(cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x6b) return;
     lakesnes_cpu_runOpcode(&cpu);
   }
@@ -111,6 +113,16 @@ int main(int argc, char **argv) {
   for(type = 0; type < REV1_ENEMIES; type++) {
     /* Some types are used only in special battles. */
     memset(ram, 0, sizeof ram);
+    for(unsigned slot = 0; slot < ENEMY_SLOTS; slot++) {
+      ram[0xe00 + 32*slot] = 0x40;
+      ram[0xe01 + 32*slot] = type;
+    }
+    run(0x01f611);
+    if(check.assets.types[type].shape.width) {
+      memset(ram + 0x4000, 0x55, 0x1300);
+      run(0x01f4b6);
+    }
+    memset(ram, 0, sizeof ram);
     ram[0xea0] = 1;
     ram[0xe00] = 0x40;
     ram[0xe01] = type;
@@ -128,6 +140,18 @@ int main(int argc, char **argv) {
     }
   }
   CHECK(check.stats == 434 && check.draws == 224 * ENEMY_SLOTS + 105 * 256 * 32);
+  CHECK(check.backdrops == 92 && check.positions == 105 && check.compositions == 92 * SPRITE_SLOTS);
+  /* Check mixed type IDs, vacant slots and the actual pairs of backdrops. */
+  for(type = 0; type < REV1_GROUPS; type++) {
+    const EnemyFormation *group = &check.assets.groups[type];
+    if(group->type[3] == EMPTY_ENEMY && group->type[4] == EMPTY_ENEMY) continue;
+    memset(ram, 0, sizeof ram);
+    ram[0xea3] = type;
+    run(0x01f692);
+    run(0x01f611);
+    run(0x01f4b6);
+  }
+  CHECK(check.backdrops == 92 + 46);
   test_openings();
   free(rom);
 }

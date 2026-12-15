@@ -375,6 +375,9 @@ int main(int argc,char **argv) {
           actors.checked,actors.occupied,actors.skipped);
   fprintf(report,"\"world_checks\":%u,\"world_skipped\":%u,",
           actors.world_checked,actors.world_skipped);
+  fprintf(report,"\"enemy_backdrop_checks\":%u,", battle.backdrops);
+  fprintf(report,"\"enemy_position_checks\":%u,\"enemy_sprite_checks\":%u,",
+          battle.positions, battle.compositions);
   fprintf(report,"\"battle_opening_checks\":%u,", battle.openings);
   fprintf(report,"\"formation_checks\":%u,\"enemy_stat_checks\":%u,\"enemy_card_checks\":%u,"
           "\"enemy_hand_checks\":%u,\"battle_skipped\":%u,",

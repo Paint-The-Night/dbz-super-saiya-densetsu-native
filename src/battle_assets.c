@@ -21,6 +21,27 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
       .school=p[0], .level=p[1], .hp=word(p+2), .power=word(p+4) + 65536u*p[6],
       .ki=word(p+7), .attribute=p[9], .rating=p[10]
     };
+    unsigned sizeClass = rom[0xfca7 + i];
+    if(sizeClass >= 9) return false;
+    for(unsigned slot = 0; slot < ENEMY_SLOTS; slot++) {
+      const uint8_t *pos = rom + 0xfc2d + 2 * (slot * 9 + sizeClass);
+      if(slot < SPRITE_SLOTS) type->positions[slot] = (EnemyPosition){pos[0], pos[1]};
+      else {
+        unsigned tile = word(pos) / 2;
+        type->positions[slot] = (EnemyPosition){tile % BACKDROP_SIDE, tile / BACKDROP_SIDE};
+      }
+    }
+    unsigned address = word(rom + 0x12597 + 2 * i);
+    if(address) {
+      if(address < 0x8000 || address > 0xfffe) return false;
+      const uint8_t *shape = rom + 0x8000 + address;
+      unsigned length = shape[0] * shape[1];
+      if(!length || shape[0] > SHAPE_SIDE || shape[1] > SHAPE_SIDE ||
+         address + 2 + length > 0x10000) return false;
+      type->shape.width = shape[0];
+      type->shape.height = shape[1];
+      memcpy(type->shape.tiles, shape + 2, length);
+    }
     const uint8_t *profile = rom + 0x6829e + i * 2;
     /* A high flag selects the default distributions and unrestricted suit. */
     unsigned rule = profile[0] >= 16 ? 0 : profile[0];

@@ -65,9 +65,90 @@ static void predict_opening(BattleCheck *c, const uint8_t *ram) {
   c->opening = true;
 }
 
+static bool predict_backdrop(BattleCheck *c, const uint8_t *ram) {
+  for(unsigned y = 0; y < BACKDROP_SIDE; y++)
+    for(unsigned x = 0; x < BACKDROP_SIDE; x++)
+      c->backdrop.tiles[y][x] = word(ram + 0x4000 + 2 * (y * BACKDROP_SIDE + x));
+  for(unsigned i = SPRITE_SLOTS; i < ENEMY_SLOTS; i++) {
+    const uint8_t *slot = ram + 0xe00 + i * 32;
+    if(!(slot[0] & 0x40)) continue;
+    unsigned tile = word(slot + 15) / 2;
+    EnemyPosition origin = {tile % BACKDROP_SIDE, tile / BACKDROP_SIDE};
+    if(slot[1] >= REV1_ENEMIES || tile >= BACKDROP_SIDE * BACKDROP_SIDE ||
+       !paint_enemy(&c->backdrop, &c->assets.types[slot[1]].shape, origin, i)) return false;
+  }
+  return true;
+}
+
+static bool predict_sprites(BattleCheck *c, const uint8_t *ram) {
+  for(unsigned i = 0; i < SPRITE_SLOTS; i++) {
+    const uint8_t *slot = ram + 0xe00 + 32 * i;
+    EnemySprite *sprite = &c->sprites[i];
+    sprite->count = 0;
+    if(!(slot[0] & 0x40)) continue;
+    if(slot[1] >= REV1_ENEMIES ||
+       !compose_enemy(&c->assets.types[slot[1]].shape, sprite)) return false;
+  }
+  return true;
+}
+
+static bool same_sprite(const EnemySprite *sprite, const uint8_t *data) {
+  if(*data++ != 0) return false;
+  for(unsigned i = 0; i < sprite->count; i++, data += 4) {
+    EnemyPiece piece = sprite->pieces[i];
+    if(data[0] != (uint8_t)piece.y || data[1] != piece.tile ||
+       data[2] != 0x30 || data[3] != (uint8_t)piece.x) return false;
+  }
+  return *data == 0x80;
+}
+
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type) {
   switch(site) {
+    case 0x01f611:
+      if(!mapped) { c->skipped++; return; }
+      read_slots(&c->party, ram);
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++)
+        c->party.slots[i].present = (ram[0xe00 + 32*i] & 0x40) != 0;
+      c->positioning = position_enemies(&c->party, &c->assets.catalog);
+      if(!c->positioning) c->skipped++;
+      break;
+    case 0x01f65f:
+      if(!c->positioning) return;
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+        const Enemy *enemy = &c->party.slots[i];
+        if(!enemy->present) continue;
+        EnemyPosition pos = enemy->position;
+        unsigned packed = i < SPRITE_SLOTS ? pos.x + 256u * pos.y
+                                           : 2u * (pos.x + BACKDROP_SIDE * pos.y);
+        c->failed |= packed != word(ram + 0xe0f + 32*i);
+      }
+      c->positions++;
+      c->positioning = false;
+      break;
+    case 0x01f4b6:
+      c->composing = mapped && predict_sprites(c, ram);
+      if(!c->composing) c->skipped++;
+      break;
+    case 0x01f4e8:
+      c->painting = mapped && predict_backdrop(c, ram);
+      if(!c->painting) c->skipped++;
+      if(!c->composing) return;
+      for(unsigned i = 0; i < SPRITE_SLOTS; i++) {
+        if(!c->sprites[i].count) continue;
+        c->failed |= !same_sprite(&c->sprites[i], ram + 0x5000 + i * 256);
+        c->compositions++;
+      }
+      c->composing = false;
+      break;
+    case 0x01f525:
+      if(!c->painting) return;
+      for(unsigned y = 0; y < BACKDROP_SIDE; y++)
+        for(unsigned x = 0; x < BACKDROP_SIDE; x++)
+          c->failed |= c->backdrop.tiles[y][x] != word(ram + 0x4000 + 2*(y*BACKDROP_SIDE+x));
+      c->painting = false;
+      c->backdrops++;
+      break;
     case 0x01f871:
       if(mapped) predict_opening(c, ram);
       else c->skipped++;

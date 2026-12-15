@@ -5,7 +5,30 @@
 
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "line %d: %s\n", __LINE__, #expr); exit(1); } } while(0)
 
+static void test_enemy_drawing(void) {
+  EnemyShape shape = {.width=3, .height=2, .tiles={1,EMPTY_TILE,2,EMPTY_TILE,3,4}};
+  EnemySprite sprite;
+  CHECK(compose_enemy(&shape, &sprite));
+  CHECK(sprite.count == 4);
+  CHECK(sprite.pieces[0].x == -8 && sprite.pieces[0].y == -8);
+  CHECK(sprite.pieces[1].x == 8 && sprite.pieces[1].tile == 2);
+  CHECK(sprite.pieces[2].x == 0 && sprite.pieces[2].y == 0);
+  EnemyBackdrop map = {0};
+  map.tiles[30][30] = 123;
+  EnemyPosition corner = {29,30};
+  CHECK(paint_enemy(&map, &shape, corner, 3));
+  CHECK(map.tiles[30][29] == 0x2841 && map.tiles[30][30] == 123);
+  CHECK(map.tiles[31][31] == 0x2844);
+  CHECK(paint_enemy(&map, &shape, corner, 4));
+  CHECK(map.tiles[31][31] == 0x2c84);
+  CHECK(!paint_enemy(&map, &shape, (EnemyPosition){30,30}, 3));
+  CHECK(!paint_enemy(&map, &shape, corner, 2));
+  CHECK(!compose_enemy(&(EnemyShape){0}, &sprite));
+  CHECK(!compose_enemy(&(EnemyShape){.width=9, .height=9}, &sprite));
+}
+
 int main(void) {
+  test_enemy_drawing();
   EnemyType types[2] = {{.hp=120, .ki=9, .power=441, .level=3, .school=1},
                         {.hp=999, .power=6000000, .school=2}};
   EnemyCatalog catalog = {.types=types, .typeCount=2, .variation={0,50}};

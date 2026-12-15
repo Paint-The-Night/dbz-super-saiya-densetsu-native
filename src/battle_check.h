@@ -9,6 +9,11 @@ typedef struct BattleCheck {
   uint32_t allies, enemies;
   uint8_t openingFlags;
   EnemyParty party;
+  EnemySprite sprites[SPRITE_SLOTS];
+  EnemyBackdrop backdrop;
+  unsigned backdrops;
+  bool positioning, composing, painting;
+  unsigned positions, compositions;
   BattleCard card;
   RandomStreams rng, cardRng;
   bool forming, initializing, dealing, drawing, failed;

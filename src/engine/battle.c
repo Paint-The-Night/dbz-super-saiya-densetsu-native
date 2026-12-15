@@ -93,7 +93,8 @@ bool prepare_enemy_party(EnemyParty *party, const EnemyFormation *formation,
   RandomStreams seeds = *rng;
   arrange_enemies(&next, formation);
   if(!initialize_enemies(&next, catalog, &seeds) ||
-     !deal_enemy_cards(&next, catalog, &seeds)) return false;
+     !deal_enemy_cards(&next, catalog, &seeds) ||
+     !position_enemies(&next, catalog)) return false;
   *party = next;
   *rng = seeds;
   return true;
@@ -133,4 +134,53 @@ BattleOpening roll_opening(uint32_t allies, uint32_t enemies, bool enabled,
     draw = next_random(&rng->first) % 128;
   } while(draw > 100);
   return draw < opening_threshold(allies, enemies) ? POWER_OPENING : STANDARD_OPENING;
+}
+
+bool position_enemies(EnemyParty *party, const EnemyCatalog *catalog) {
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    Enemy *enemy = &party->slots[i];
+    if(!enemy->present) continue;
+    if(enemy->type >= catalog->typeCount) return false;
+    enemy->position = catalog->types[enemy->type].positions[i];
+  }
+  return true;
+}
+
+bool compose_enemy(const EnemyShape *shape, EnemySprite *sprite) {
+  if(!shape->width || !shape->height ||
+     shape->width > SHAPE_SIDE || shape->height > SHAPE_SIDE) return false;
+  sprite->count = 0;
+  for(int y = 0; y < shape->height; y++) {
+    for(int x = 0; x < shape->width; x++) {
+      unsigned tile = shape->tiles[y * shape->width + x];
+      if(tile == EMPTY_TILE) continue;
+      if(sprite->count == MAX_ENEMY_TILES) return false;
+      sprite->pieces[sprite->count++] = (EnemyPiece){
+        .x = (x - shape->width / 2) * 8,
+        .y = (y - shape->height / 2) * 8,
+        .tile = tile
+      };
+    }
+  }
+  return true;
+}
+
+bool paint_enemy(EnemyBackdrop *backdrop, const EnemyShape *shape,
+                 EnemyPosition origin, unsigned slot) {
+  if(slot < SPRITE_SLOTS || slot >= ENEMY_SLOTS ||
+     !shape->width || !shape->height ||
+     shape->width > SHAPE_SIDE || shape->height > SHAPE_SIDE ||
+     origin.x + shape->width > BACKDROP_SIDE ||
+     origin.y + shape->height > BACKDROP_SIDE) return false;
+  unsigned tileBank = slot == SPRITE_SLOTS ? 64 : 128;
+  unsigned palette = slot == SPRITE_SLOTS ? 2 : 3;
+  for(unsigned y = 0; y < shape->height; y++) {
+    for(unsigned x = 0; x < shape->width; x++) {
+      unsigned tile = shape->tiles[y * shape->width + x];
+      if(tile == EMPTY_TILE) continue;
+      backdrop->tiles[origin.y + y][origin.x + x] =
+          0x2000 | (palette << 10) | tileBank | tile;
+    }
+  }
+  return true;
 }

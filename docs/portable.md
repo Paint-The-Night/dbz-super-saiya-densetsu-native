@@ -326,3 +326,31 @@ CPU. It compares 224 formations and hands, 434 stat initializations,
 860,160 individual draws covering every type and relevant seed combination,
 and 8,192 opening cases. Desktop verification also checks these results
 at routine boundaries while the timed game code remains in control.
+
+### Enemy placement and drawing
+
+`position_enemies` uses the size class at $01:FCA7 and the placement
+table at $01:FC2D. The five rows are indexed by enemy slot. Their units
+differ because the game draws the party on two layers.
+
+- The first three slots have pixel centers. `compose_enemy` walks an
+  array of tile numbers in row order, discards transparent cells and
+  centers the rest around the middle tile. Even dimensions round down
+  after division by two. Each original 256-byte sprite list has space
+  for a header, 63 four-byte pieces and a terminator.
+- The last two slots have tile origins. The asset reader converts byte
+  offsets into column and row on a 32 × 32 tilemap. `paint_enemy` chooses
+  a tile bank and palette for each slot and preserves the previous
+  contents of transparent cells.
+
+Both paths share the shape pointers at $02:A597. Of the 105 type records,
+92 have a nonzero pointer. The remaining records have no shape here and
+the drawing calls reject them. The placement test exercises every type
+in every slot at $01:F611. The drawing test runs $01:F4B6 through $01:F525
+for all 92 shapes and the 46 formations that use the background slots.
+It compares the sprite commands and the entire 1,024-word background.
+The first flight encounter draws one 14-piece sprite centered at (128, 152).
+The replay checks that the empty background slots leave the tilemap intact.
+
+These calls produce drawing instructions. Graphics and palette loading,
+animation and final battle screen composition still run in the timed host.

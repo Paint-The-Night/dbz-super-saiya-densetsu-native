@@ -55,7 +55,7 @@ build-engine/dbz-overworld "$DBZ_ROM" map.ppm
 The portable library contains [input and menu handling](src/engine/input.h),
 [terrain rendering and camera movement](src/engine/terrain.h),
 [movement and collisions](src/engine/movement.h), [flight and encounters](src/engine/flight.h),
-[enemy parties, cards and battle openings](src/engine/battle.h), [map exits](src/engine/world.h),
+[enemy parties, cards, battle openings and drawing](src/engine/battle.h), [map exits](src/engine/world.h),
 [actor animation and world drawing](src/engine/actors.h),
 [object and character interaction](src/engine/interaction.h), [graphics decompression and
 tile layout](src/engine/graphics.h) and [random streams and effect setup](src/engine/random.h).
