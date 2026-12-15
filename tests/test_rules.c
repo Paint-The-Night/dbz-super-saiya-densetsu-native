@@ -1,4 +1,5 @@
 #include "engine/actors.h"
+#include "engine/interaction.h"
 #include "engine/random.h"
 #include "engine/graphics.h"
 #include <string.h>
@@ -52,5 +53,34 @@ int main(void) {
   draw_actors(&frame, slots, false, 0);
   CHECK(frame.count == SPRITE_LIMIT && frame.sprites[SPRITE_LIMIT-1].tile == 5);
   CHECK(frame.palettes[2].colors[0] == 31 && frame.palettes[4].colors[0] == 31744);
+
+  WorldObject objects[WORLD_SLOTS] = {0};
+  InteractionQuery query = {{0, 0}, FACE_UP, 11, false, true};
+  objects[1] = (WorldObject){{0, 65528}, 12, 12, 5, 7, true, false};
+  objects[2] = (WorldObject){{0, 65528}, 12, 12, 26, 0, true, false};
+  Contact contact = find_contact(&query, objects);
+  CHECK(contact.kind == CONTACT_EVENT && contact.slot == 1 && contact.target == 44);
+  query.map = 9;
+  CHECK(find_contact(&query, objects).kind == CONTACT_OBJECT);
+  query.action = false;
+  CHECK(find_contact(&query, objects).kind == CONTACT_BLOCKED);
+  objects[1].position.x = 12;
+  CHECK(find_contact(&query, objects).kind == CONTACT_MAP);
+  objects[1].position.x = 65524;
+  CHECK(find_contact(&query, objects).kind == CONTACT_BLOCKED);
+  query.disabled = true;
+  CHECK(find_contact(&query, objects).kind == CONTACT_NONE);
+
+  ActorPose poses[2] = {{parts, 1, false}, {parts+1, 1, false}};
+  Walker walkers[WALKER_SLOTS] = {0};
+  walkers[0] = (Walker){{50, 40}, poses, 2, 0, false};
+  frame.count = 0;
+  WorldPoint camera = {0, 0};
+  CHECK(draw_walkers(&frame, walkers, camera, 15) && frame.sprites[0].tile == 5);
+  CHECK(draw_walkers(&frame, walkers, camera, 16) && frame.sprites[1].tile == 2);
+  walkers[0].fixed = true;
+  CHECK(draw_walkers(&frame, walkers, camera, 16) && frame.sprites[2].tile == 5);
+  walkers[0].frame = 2;
+  CHECK(!draw_walkers(&frame, walkers, camera, 0));
   return 0;
 }

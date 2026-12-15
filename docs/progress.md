@@ -500,7 +500,11 @@ Differential tests cover CA8D/DD51/D4E7 exits, DFF3 boundaries, and the CCEE→C
 The wait loop at $00:80CE–80DD adds five sites and 16 bytes. The world
 actor pass at $03:9158–91D3 and its pose lookup at $03:91D4–91FB add 74
 sites and 164 bytes. These three regions bring the reviewed inventory to
-13,437 instruction sites. The pinned static
+13,437 instruction sites. The animated character pass at $03:94A7–952D
+adds 66 sites. The contact loops and bounds lookup at $03:954E–9589,
+$03:95D2–95FB, $03:967E–96B9 and $03:972D–973C add another 90 sites.
+These five regions cover 313 bytes, bringing the total to 13,593 sites.
+The pinned static
 analysis found 13,237 instruction variants. Comparing totals cannot establish
 which sites overlap. `python3 tools/progress.py` reports both counts separately.
 Its JSON output replaces the old `headline` ratio with `inventory` and

@@ -55,4 +55,17 @@ typedef struct {
 } WorldView;
 
 void draw_world(ActorFrame *frame, const WorldActor slots[WORLD_SLOTS], WorldView view);
+
+enum { WALKER_SLOTS = 16, WALKER_MIRROR_FRAME = 6, WALKER_PERIOD = 16 };
+typedef struct {
+  WorldPoint position;
+  const ActorPose *poses;
+  unsigned poseCount;
+  unsigned frame;
+  bool fixed;
+} Walker;
+
+/* Returns false if an active actor requests a missing frame. */
+bool draw_walkers(ActorFrame *frame, const Walker slots[WALKER_SLOTS],
+                  WorldPoint camera, unsigned tick);
 #endif

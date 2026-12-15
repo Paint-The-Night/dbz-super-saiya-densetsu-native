@@ -37,6 +37,22 @@ bool load_actor_assets(ActorAssets *assets, const uint8_t *rom, size_t size) {
     if(!assets->worldCounts[i]) return false;
   }
 
+  /* $02:806C points into a contiguous set of pose lists at $02:80E0. */
+  for(unsigned i = 0; i < WALKER_TYPES; i++) {
+    unsigned address = word(bank2 + 0x6c + 2*i);
+    if(address < 0x80e0 || address >= 0x826a || address % 2) return false;
+    assets->walkerStart[i] = (address - 0x80e0) / 2;
+    if(i && assets->walkerStart[i] <= assets->walkerStart[i-1]) return false;
+  }
+  assets->walkerStart[WALKER_TYPES] = WALKER_POSES;
+  for(unsigned i = 0; i < WALKER_POSES; i++) {
+    ActorPose *pose = &assets->walkerPoses[i];
+    pose->parts = assets->walkerParts[i];
+    pose->count = load_pose(bank2, word(bank2 + 0xe0 + 2*i),
+                            assets->walkerParts[i], WORLD_PART_LIMIT, &pose->large);
+    if(!pose->count) return false;
+  }
+
   /* Three entry points into one pointer list. The opening selects index
    * 0x83 from the first base, beyond the second base. */
   for(unsigned i = 0; i < ACTOR_PALETTES; i++) {

@@ -181,6 +181,7 @@ int main(int argc,char **argv) {
   static ActorCheck actors;
   if(verify && native) {
     if(!load_actor_assets(&actors.assets, rom, rom_size)) die("Invalid actor tables");
+    load_interactions(&actors.interaction, rom);
     execution.actor_check = &actors;
   }
   free(rom);
@@ -241,8 +242,13 @@ int main(int argc,char **argv) {
     }
     for(int b=0;b<12;b++) { snes_setButtonState(game,1,b,(mask>>b)&1u);if(verify) snes_setButtonState(reference,1,b,(mask>>b)&1u); }
     snes_runFrame(game);
+    if(actors.interaction.failed) {
+      fprintf(stderr,"Interaction mismatch at frame %u, check %u\n",frame,actors.interaction.checked + actors.interaction.walkerChecked);
+      matched=false;
+      running=false;
+    }
     if(actors.failed) {
-      fprintf(stderr,"Actor output mismatch at frame %u, check %u\n", frame, actors.checked + actors.world_checked);
+      fprintf(stderr,"Actor output mismatch at frame %u, check %u\n", frame, actors.checked + actors.world_checked + actors.walker_checked);
       matched=false;
       running=false;
     }
@@ -344,6 +350,10 @@ int main(int argc,char **argv) {
           actors.checked,actors.occupied,actors.skipped);
   fprintf(report,"\"world_checks\":%u,\"world_skipped\":%u,",
           actors.world_checked,actors.world_skipped);
+  fprintf(report,"\"walker_checks\":%u,\"walker_skipped\":%u,\"contact_checks\":%u,\"contact_skipped\":%u,",
+          actors.walker_checked,actors.walker_skipped,actors.interaction.checked,actors.interaction.skipped);
+  fprintf(report,"\"walker_contact_checks\":%u,\"walker_contact_skipped\":%u,",
+          actors.interaction.walkerChecked, actors.interaction.walkerSkipped);
   dbz_write_execution(report,&execution);fprintf(report,"}\n");
   if(dump_dir) {
     fclose(report);

@@ -136,6 +136,52 @@ int main(int argc,char **argv) {
     }
     require(ca.pc==0x9000 && ca.sp==0x202 && ca.k==0,"world pass return");
   }
+  /* Exercise the complete sixteen-slot animation pass, including fixed,
+   * alternating and mirrored frames, both clipping axes and ROM mirrors. */
+  for(unsigned variant=0;variant<256;variant++) {
+    memset(a->ram,0,sizeof a->ram);
+    Cpu ca=make_cpu(a,0x94a7,0), cb=make_cpu(b,0x94a7,0);
+    ca.k=cb.k=variant&1 ? 0x83 : 3;
+    word(a,0x200,0x8fff);
+    unsigned slot=0x1180+(variant%16)*7;
+    a->ram[slot]=0x80;
+    word(a,0x33,0xfff0); word(a,0x35,0x100);
+    word(a,slot+2,variant%5==0 ? 0xffef : 0x40);
+    word(a,slot+4,variant%5==1 ? 0x1ff : 0x160);
+    a->ram[slot+6]=(variant&8) ? 128+(variant&7) : (variant&6);
+    a->ram[0x4f]=variant;
+    memcpy(b->ram,a->ram,sizeof a->ram);
+    for(unsigned step=0;step<20000 && ca.pc!=0x9000;step++) {
+      a->count=b->count=0;
+      require(dbz_native_step(&ca,stats),"animation pass expected native instruction");
+      lakesnes_cpu_runOpcode(&cb);
+      compare(&ca,&cb,a,b);
+    }
+    require(ca.pc==0x9000 && ca.sp==0x202 && ca.k==0,"animation pass return");
+  }
+  /* Verify both collision loops up to the selected action. Probe positioning
+   * and side effects are checked end to end in test_actor_rom.c. */
+  for(unsigned walker=0;walker<2;walker++) for(unsigned v=0;v<128;v++) {
+    memset(a->ram,0,sizeof a->ram);
+    uint16_t entry=walker ? 0x9548 : 0x968a;
+    Cpu ca=make_cpu(a,entry,0), cb=make_cpu(b,entry,0);
+    ca.k=cb.k=v&1 ? 0x83 : 3;
+    word(a,0x200,0x8fff);
+    unsigned slot=walker ? 0x1180+(v%16)*7 : 0x1000+(v%32)*6;
+    a->ram[slot]=0x80 | (v % 31);
+    word(a,0x00,0xfff8); word(a,0x02,0x100);
+    word(a,slot+2,v%4==0 ? 0x80 : 0xfffa);
+    word(a,slot+4,v%4==1 ? 0x180 : 0x100);
+    memcpy(b->ram,a->ram,sizeof a->ram);
+    uint16_t end=v%4<2 ? 0x9000 : (walker ? 0xf0a7 : 0x96ba);
+    for(unsigned step=0;step<2000 && ca.pc!=end;step++) {
+      a->count=b->count=0;
+      require(dbz_native_step(&ca,stats),"expected native contact scan");
+      lakesnes_cpu_runOpcode(&cb);
+      compare(&ca,&cb,a,b);
+    }
+    require(ca.pc==end,"contact result");
+  }
   // Exhaustive cached brightness/control byte, both display operations, and
   // aligned/unaligned direct pages exercise the extra bus idle cycle.
   for(unsigned blank=0;blank<2;blank++) for(unsigned dp=0;dp<2;dp++) for(unsigned value=0;value<256;value++) {

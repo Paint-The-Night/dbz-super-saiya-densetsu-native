@@ -46,11 +46,12 @@ ctest --test-dir build-engine --output-on-failure
 ```
 
 The portable library contains [input and menu handling](src/engine/input.h),
-[actor and world drawing](src/engine/actors.h), [graphics decompression and
+[actor animation and world drawing](src/engine/actors.h),
+[object and character interaction](src/engine/interaction.h), [graphics decompression and
 tile layout](src/engine/graphics.h) and [random streams and effect setup](src/engine/random.h).
 The desktop and browser hosts share keyboard mapping and button updates.
 The browser also uses timed presses and menu decisions. Desktop `--verify`
-compares the portable actor output with the running game. The original timed
+compares portable sprite and interaction results with the running game. The original timed
 code still drives gameplay. See [portable C verification](docs/portable.md)
 for the exact comparisons and their limits.
 The playable host still requires the ROM. No build target emits an SNES cartridge image.
@@ -65,7 +66,7 @@ cartridge build and comparison with the original image.
 ### Research inventory
 
 <!-- inventory:start -->
-Reviewed low-level C inventory: **13,437 instruction sites**.
+Reviewed low-level C inventory: **13,593 instruction sites**.
 Static analysis: **13,237 instruction variants**.
 
 These counts come from different inventories. Their overlap is unknown.

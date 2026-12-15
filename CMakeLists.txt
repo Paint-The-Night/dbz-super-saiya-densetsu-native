@@ -11,7 +11,7 @@ endif()
 
 option(DBZ_ENGINE_ONLY "Build the portable engine and its tests alone" OFF)
 enable_testing()
-add_library(dbz_engine STATIC src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c)
+add_library(dbz_engine STATIC src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c src/engine/interaction.c)
 target_include_directories(dbz_engine PUBLIC src)
 add_executable(test-engine tests/test_engine.c)
 target_link_libraries(test-engine PRIVATE dbz_engine)
@@ -29,12 +29,12 @@ target_compile_definitions(lakesnes_cpu PRIVATE cpu_runOpcode=lakesnes_cpu_runOp
 file(GLOB LAKE_SOURCES CONFIGURE_DEPENDS ${LAKE}/*.c)
 list(REMOVE_ITEM LAKE_SOURCES ${LAKE}/cpu.c)
 add_library(dbz_core STATIC ${LAKE_SOURCES} $<TARGET_OBJECTS:lakesnes_cpu>
-  src/actor_check.c src/actor_assets.c src/native.c src/rom.c src/i18n.c src/text_script.c src/checkpoint.c src/menu_ext.c)
+  src/interaction_check.c src/actor_check.c src/actor_assets.c src/native.c src/rom.c src/i18n.c src/text_script.c src/checkpoint.c src/menu_ext.c)
 target_link_libraries(dbz_core PUBLIC dbz_engine)
 target_include_directories(dbz_core PUBLIC src ${LAKE})
 if(NOT MSVC)
   target_link_libraries(dbz_core PUBLIC m)
-  set_source_files_properties(src/actor_check.c src/actor_assets.c src/native.c src/rom.c src/i18n.c src/text_script.c src/checkpoint.c src/menu_ext.c PROPERTIES
+  set_source_files_properties(src/interaction_check.c src/actor_check.c src/actor_assets.c src/native.c src/rom.c src/i18n.c src/text_script.c src/checkpoint.c src/menu_ext.c PROPERTIES
     COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
 endif()
 

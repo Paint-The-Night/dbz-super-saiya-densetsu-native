@@ -1,4 +1,5 @@
 #include "actor_check.h"
+#include "interaction_check.h"
 #include "engine/random.h"
 #include "engine/graphics.h"
 /* Game-specific reconstruction for Japanese Rev 1. The host verifies the full
@@ -300,6 +301,7 @@ static bool rng_step(Cpu *c, uint16_t pc, DbzExecution *x) {
 }
 
 #include "native_video.inc"
+#include "interaction_timing.inc"
 
 /* Timing boundary for the three draws and frame signal at $00:80CE.
  * Return to the scheduler after each instruction so NMI can change the
@@ -321,6 +323,71 @@ static bool frame_wait_step(Cpu *c) {
   return true;
 }
 
+/* Timing adapters for the two object lists. Each axis uses the same
+ * 13-byte sequence, with different coordinate bases and clipping exits. */
+static bool camera_axis(Cpu *c, unsigned offset, uint16_t base, uint16_t clipped) {
+  bool vertical = offset >= 13;
+  switch(offset % 13) {
+    case 0: fetch(c); load_a_abs_x16_native(c, base + (vertical ? 4 : 2)); break;
+    case 3: fetch(c); implied(c); c->c = true; break;
+    case 4: fetch(c); sbc_dp16(c, vertical ? 0x35 : 0x33); break;
+    case 6: fetch(c); store_dp(c, vertical ? 10 : 12, false); break;
+    case 8: fetch(c); cmp_constant16(c, WORLD_VIEW_LIMIT); break;
+    case 11: fetch(c); branch_to(c, c->c, clipped); break;
+    default: return false;
+  }
+  return true;
+}
+
+static bool walker_step(Cpu *c, uint16_t pc) {
+  if(c->e || c->xf || c->d) return false;
+  bool wide = (pc >= 0x94c0 && pc <= 0x94cb) || pc == 0x94da ||
+              (pc >= 0x94e8 && pc <= 0x9513);
+  if(wide == c->mf) return false;
+  if(pc >= 0x94f9 && pc < 0x9513) return camera_axis(c, pc - 0x94f9, 0x1180, 0x952e);
+  switch(pc) {
+    case 0x94a7: fetch(c); index_constant(c, false, 0); break;
+    case 0x94aa: case 0x94b9: fetch(c); load_a_abs_x8(c, 0x1180); break;
+    case 0x94ad: fetch(c); branch_to(c, c->n, 0x94b2); break;
+    case 0x94af: fetch(c); jmp_abs_native(c, 0x952e); break;
+    case 0x94b2: fetch(c); byte_constant(c, 2); break;
+    case 0x94b4: fetch(c); store_dp(c, 2, true); break;
+    case 0x94b6: case 0x94cd: fetch(c); byte_constant(c, 0); break;
+    case 0x94b8: case 0x94cf: fetch(c); xba_native(c); break;
+    case 0x94bc: fetch(c); and_constant8(c, 63); break;
+    case 0x94be: case 0x94d8: case 0x94e6: fetch(c); set_m(c, false); break;
+    case 0x94c0: fetch(c); asl_a16(c); break;
+    case 0x94c1: case 0x94f1: fetch(c); implied(c); c->c = false; break;
+    case 0x94c2: fetch(c); adc16_constant(c, 0x806c); break;
+    case 0x94c5: case 0x94c9: case 0x94f7: fetch(c); store_dp(c, 0, false); break;
+    case 0x94c7: fetch(c); lda_indirect_long16(c, 0); break;
+    case 0x94cb: case 0x94dc: case 0x9513: fetch(c); set_m(c, true); break;
+    case 0x94d0: case 0x94de: case 0x9517: fetch(c); load_a_abs_x8(c, 0x1186); break;
+    case 0x94d3: fetch(c); branch_to(c, !c->n, 0x94dc); break;
+    case 0x94d5: case 0x951a: fetch(c); and_constant8(c, 127); break;
+    case 0x94d7: case 0x94e1: fetch(c); asl_a8(c); break;
+    case 0x94da: fetch(c); branch_to(c, true, 0x94f4); break;
+    case 0x94e2: case 0x9526: fetch(c); store_dp(c, 0x10, true); break;
+    case 0x94e4: fetch(c); stz_dp8(c, 0x11); break;
+    case 0x94e8: fetch(c); load_a_abs16(c, 0x4f); break;
+    case 0x94eb: case 0x94ec: case 0x94ed: fetch(c); lsr_a16(c); break;
+    case 0x94ee: fetch(c); and_constant16(c, 2); break;
+    case 0x94f2: fetch(c); adc_dp16(c, 0x10); break;
+    case 0x94f4: fetch(c); tay16(c); break;
+    case 0x94f5: fetch(c); lda_indirect_long_y16(c, 0); break;
+    case 0x9515: fetch(c); stz_dp8(c, 3); break;
+    case 0x951c: fetch(c); cmp_constant8(c, WALKER_MIRROR_FRAME); break;
+    case 0x951e: fetch(c); branch_to(c, !c->c, 0x9524); break;
+    case 0x9520: fetch(c); byte_constant(c, 0x40); break;
+    case 0x9522: fetch(c); store_dp(c, 3, true); break;
+    case 0x9524: fetch(c); byte_constant(c, 1); break;
+    case 0x9528: fetch(c); stz_dp8(c, 0x12); break;
+    case 0x952a: fetch(c); jsl_to(c, 0x85f5); break;
+    default: return false;
+  }
+  return true;
+}
+
 /* The live host must expose the intermediate coordinates to NMI. Keep the
  * two axes in one adapter and compare the resulting sprites to draw_world. */
 static bool world_step(Cpu *c, uint16_t pc) {
@@ -331,7 +398,7 @@ static bool world_step(Cpu *c, uint16_t pc) {
   bool wide = (pc >= 0x91b4 && pc <= 0x91be) || (pc >= 0x9167 && pc <= 0x9181) || (pc >= 0x91e2 && pc <= 0x91ed);
   /* Both empty (byte) and clipped (word) slots reach the width reset. */
   if(pc != 0x9187 && wide == c->mf) return false;
-  bool vertical = pc >= 0x9174;
+  if(pc >= 0x9167 && pc < 0x9181) return camera_axis(c, pc - 0x9167, 0x1000, 0x9187);
   switch(pc) {
     case 0x9158: fetch(c); video_load(c, 0x01e7, false); break;
     case 0x915b: fetch(c); branch_to(c, c->n, 0x9193); break;
@@ -339,13 +406,6 @@ static bool world_step(Cpu *c, uint16_t pc) {
     case 0x9160: case 0x9196: case 0x91db: fetch(c); load_a_abs_x8(c, 0x1000); break;
     case 0x9163: fetch(c); branch_to(c, !c->n, 0x9187); break;
     case 0x9165: case 0x91e0: fetch(c); set_m(c, false); break;
-    case 0x9167: case 0x9174:
-      fetch(c); load_a_abs_x16_native(c, vertical ? 0x1004 : 0x1002); break;
-    case 0x916a: case 0x9177: fetch(c); implied(c); c->c = true; break;
-    case 0x916b: case 0x9178: fetch(c); sbc_dp16(c, vertical ? 0x35 : 0x33); break;
-    case 0x916d: case 0x917a: fetch(c); store_dp(c, vertical ? 0x0a : 0x0c, false); break;
-    case 0x916f: case 0x917c: fetch(c); cmp_constant16(c, WORLD_VIEW_LIMIT); break;
-    case 0x9172: case 0x917f: fetch(c); branch_to(c, c->c, 0x9187); break;
     case 0x9181: case 0x9187: case 0x91ed: fetch(c); set_m(c, true); break;
     case 0x9183: fetch(c); jsl_to(c, 0x91d4); break;
     case 0x9189: case 0x91ca: fetch(c); jsl_to(c, 0x8b0e); break;
@@ -559,12 +619,16 @@ bool dbz_native_step(Cpu *c, DbzExecution *x) {
   if(bank == 3) {
     if(c->pc >= 0x9158 && c->pc <= 0x91fb) {
       done = world_step(c, c->pc); x->sprite_steps += done;
+    } else if(c->pc >= 0x94a7 && c->pc < 0x952e) {
+      done = walker_step(c, c->pc); x->sprite_steps += done;
     } else if(c->pc == 0x952e || c->pc == 0x9530 || c->pc == 0x9534 || c->pc == 0x9535 || c->pc == 0x9538 || c->pc == 0x953a || c->pc == 0x953d) {
       done = scene_actor_dispatch_952e_step(c, c->pc); x->display_control_steps += done;
-    } else if(c->pc == 0x9752 || c->pc == 0x9753 || c->pc == 0x9755 || c->pc == 0x9756 || c->pc == 0x9758 || c->pc == 0x975a || c->pc == 0x975c || c->pc == 0x975e || c->pc == 0x9760 || c->pc == 0x9761 || c->pc == 0x9763 || c->pc == 0x9764 || c->pc == 0x9765 || c->pc == 0x9767 || c->pc == 0x976b || c->pc == 0x976d || c->pc == 0x976e || c->pc == 0x9770 || c->pc == 0x9771 || c->pc == 0x9775 || c->pc == 0x9777 || c->pc == 0x9778 || c->pc == 0x977a || c->pc == 0x977b) {
-      done = actor_entry_9752_step(c, c->pc); x->display_control_steps += done;
-    } else 
-    if(c->pc >= 0x958a && c->pc <= 0x9599) {
+    } else if((c->pc >= 0x9752 && c->pc <= 0x977b) || (c->pc >= 0x95d2 && c->pc <= 0x95fb)) {
+      done = actor_bounds_step(c, c->pc, c->pc < 0x9752); x->display_control_steps += done;
+    } else if((c->pc >= 0x954e && c->pc <= 0x9589) ||
+              (c->pc >= 0x967e && c->pc <= 0x96b8) || (c->pc >= 0x972d && c->pc <= 0x973c)) {
+      done = contact_scan_step(c, c->pc); x->display_control_steps += done;
+    } else if(c->pc >= 0x958a && c->pc <= 0x9599) {
       done = scene_actor_958a_step(c, c->pc); x->display_control_steps += done;
     } else if(c->pc >= 0xfb8d && c->pc <= 0xfbd9) {
       done = early_exit_fb8d_step(c, c->pc); x->display_control_steps += done;
@@ -1309,15 +1373,39 @@ void cpu_runOpcode(Cpu *cpu) {
   if(check && active->enabled && !cpu->resetWanted && !cpu->intWanted &&
      !cpu->waiting && !cpu->stopped) {
     unsigned site = pc & 0x7fffff;
-    if(site == 0x0098d5 || site == 0x039158) {
-      bool world = site == 0x039158;
-      if(cpu->dp || ((cpu->db & 0x7f) >= 0x40 && cpu->db != 0x7e)) {
-        if(world) check->world_skipped++;
+    bool mapped = !cpu->dp && ((cpu->db & 0x7f) < 0x40 || cpu->db == 0x7e);
+    switch(site) {
+      case 0x0098d5:
+        if(mapped) predict_actors(check, snes->ram);
         else check->skipped++;
-      } else if(world) predict_world(check, snes->ram);
-      else predict_actors(check, snes->ram);
-    } else if(check->world ? (site == 0x039192 || site == 0x0391d3) : site == 0x00990e) {
-      check_actors(check, snes->ram);
+        break;
+      case 0x039158:
+        if(mapped) predict_world(check, snes->ram);
+        else check->world_skipped++;
+        break;
+      case 0x0394a7:
+        if(mapped) predict_walkers(check, snes->ram);
+        else check->walker_skipped++;
+        break;
+      case 0x00990e: if(check->pass == SLOT_PASS) check_actors(check, snes->ram); break;
+      case 0x039192: case 0x0391d3:
+        if(check->pass == WORLD_PASS) check_actors(check, snes->ram);
+        break;
+      case 0x03953d: if(check->pass == WALKER_PASS) check_actors(check, snes->ram); break;
+      case 0x03953e:
+        if(mapped) predict_walker_contact(&check->interaction, snes->ram);
+        else check->interaction.walkerSkipped++;
+        break;
+      case 0x039579: case 0x039589:
+        if(check->interaction.walker) check_contact(&check->interaction, snes->ram, cpu->c);
+        break;
+      case 0x03967e:
+        if(mapped) predict_contact(&check->interaction, snes->ram);
+        else check->interaction.skipped++;
+        break;
+      case 0x039689: case 0x039709: case 0x03972c: case 0x03973c: case 0x039751:
+        if(!check->interaction.walker) check_contact(&check->interaction, snes->ram, cpu->c);
+        break;
     }
   }
   trace_entry(cpu);

@@ -11290,16 +11290,19 @@ static bool scene_read_92bf_step(Cpu *c, uint16_t pc) {
 }
 
 /* $03:9752: actor helper entry preserves X on the native stack. */
-static bool actor_entry_9752_step(Cpu *c, uint16_t pc) {
-  bool m16 = (pc == 0x9763 || pc == 0x9764);
-  bool mode_transition = m16 || pc == 0x9765;
-  if((c->k & 0x7f) != 3 || c->e || c->xf || c->d ||
-     (c->mf == mode_transition) ||
-     (pc != 0x9752 && pc != 0x9753 && pc != 0x9755 && pc != 0x9756 &&
-      pc != 0x9758 && pc != 0x975a && pc != 0x975c && pc != 0x975e &&
-      pc != 0x9760 && pc != 0x9761 && pc != 0x9763 && pc != 0x9764 && pc != 0x9765 &&
-      pc != 0x9767 && pc != 0x976b && pc != 0x976d && pc != 0x976e && pc != 0x9770 &&
-      pc != 0x9771 && pc != 0x9775 && pc != 0x9777 && pc != 0x9778 && pc != 0x977a && pc != 0x977b)) return false;
+static bool actor_bounds_step(Cpu *c, uint16_t pc, bool walker) {
+  /* Both tables use identical lookup code, 0x180 bytes apart. */
+  if(walker) pc += 0x9752 - 0x95d2;
+  bool wide = pc == 0x9763 || pc == 0x9764 || pc == 0x9765;
+  if(c->e || c->xf || c->d || c->mf == wide) return false;
+  switch(pc) {
+    case 0x9752: case 0x9753: case 0x9755: case 0x9756: case 0x9758:
+    case 0x975a: case 0x975c: case 0x975e: case 0x9760: case 0x9761:
+    case 0x9763: case 0x9764: case 0x9765: case 0x9767: case 0x976b:
+    case 0x976d: case 0x976e: case 0x9770: case 0x9771: case 0x9775:
+    case 0x9777: case 0x9778: case 0x977a: case 0x977b: break;
+    default: return false;
+  }
   (void)fetch(c);
   switch(pc) {
     case 0x9752: phx16(c); break;
@@ -11314,7 +11317,7 @@ static bool actor_entry_9752_step(Cpu *c, uint16_t pc) {
     case 0x9763: asl_a16(c); break;
     case 0x9764: tax16(c); break;
     case 0x9765: set_m(c, true); break;
-    case 0x9767: case 0x9771: load_a_long_x8(c, 0x039aa8); break;
+    case 0x9767: case 0x9771: load_a_long_x8(c, walker ? 0x039a28 : 0x039aa8); break;
     case 0x976b: store_dp(c, 0x04, true); break;
     case 0x976d: case 0x9777: asl_a8(c); break;
     case 0x976e: store_dp(c, 0x14, true); break;

@@ -39,8 +39,9 @@ separately. The opening regression requires zero skips.
 
 The 5,700-frame `tests/flight-event.inputs` replay on Japanese Rev 1 matched
 state, audio and video. It completed 3,644 actor comparisons, including
-573 occupied calls, and 2,452 world actor comparisons. Both skip counts
-were zero. The manifest for `flight_equivalence` checks these counts.
+573 occupied calls, plus 2,452 world actor and 2,452 animated character
+comparisons. It also compared 833 world object scans and 834 character
+scans. All five skip counts were zero. The manifest for `flight_equivalence` checks these counts.
 
 ## World rendering
 
@@ -55,6 +56,50 @@ pass instead clips individual parts against a caller-supplied bottom edge.
 Coordinates wrap at 65,536. The portable tests compare 2,048 generated world
 scenes against the original interpreter. A further 128 cases compare the
 timed adapter with the CPU state and ordered bus accesses after every step.
+
+## Animated characters
+
+The world also has 16 seven-byte records beginning at $1180. In the
+portable renderer each active `Walker` supplies its position, pose list,
+base frame and a flag that can freeze the animation. The ROM adapter reads
+58 list offsets at $02:806C and 197 pose pointers beginning at $02:80E0.
+These limits follow the observed table boundaries. Unsupported types and
+visible out-of-range frames count as skipped checks.
+
+`draw_walkers` alternates poses every 16 ticks. Base frames 6 and higher
+mirror each part around the anchor, including an eight-pixel correction
+for the tile width. The portable renderer shares the existing sprite list
+and clipping limits. Tests cover 4,096 layouts plus 256 comparisons of the
+timed host with the original instructions and bus operations.
+
+## Contacts and event selection
+
+The portable interaction rules in `src/engine/interaction.c` operate on
+positions, facing, object bounds and event availability. Both searches
+move the probe four units down, left or right, or eight units up. The
+negative edge of each hit box is inclusive and the positive edge exclusive.
+The earliest overlapping slot wins, including a slot whose action is blocked.
+
+- `find_contact` scans the 32 world objects. Two object kinds can change maps
+  without pressing the action button. Other outcomes include a blocked
+  attempt, selecting the object's ID and starting event 44 on map 11.
+- `find_walker_contact` scans the 16 animated characters. The Rev 1 adapter
+  decodes 61 event records at $03:F0E9. The first byte can disable the entry,
+  allow it unconditionally or suppress it when a flag has already been set.
+  An already active event can also prevent a new one from starting.
+
+The tests compare the carry returned to the caller and ten state bytes
+covering the target, map, event, scene and command. They run 16,384 object
+queries and 4,096 character queries against the original ROM. The separate
+timing tests compare 256 scans through the selected action boundary.
+Names such as map and event describe observed uses. The tests do not prove
+that a selected script runs to completion.
+
+During desktop verification the host evaluates portable rules beside the
+timed game and checks the results when each routine returns. The timed
+host still relies on original code for some dispatch and event handlers.
+The engine-only library can run the same queries with caller-provided
+objects, poses and event rules without loading a ROM.
 
 ## Compressed graphics
 
@@ -82,7 +127,8 @@ between instructions. All 256 signal values are tested against the ROM.
 | --- | ---: |
 | Before the wait and world changes | 8,821,603 |
 | With the wait loop | 3,210,442 |
-| With both changes | 2,509,794 |
+| With wait and world changes | 2,509,794 |
+| With animated characters and interaction scans | 2,113,258 |
 
 These counts describe one replay. The timed host still executes the original
 program structure, and the portable renderer runs as an independent check.

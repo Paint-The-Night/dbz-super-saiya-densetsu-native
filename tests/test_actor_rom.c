@@ -1,6 +1,7 @@
 /* Run the complete Rev 1 actor loop, including its nested palette and sprite
  * routines, with the unmodified interpreter. Compare the visible output. */
 #include "actor_check.h"
+#include "interaction_check.h"
 #include "native.h"
 #include "rom.h"
 #include <stdio.h>
@@ -28,16 +29,17 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
 
 static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 
-static void run_original(uint8_t bank, uint16_t entry) {
+static bool run_original(uint8_t bank, uint16_t entry) {
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
              .k=bank, .pc=entry, .sp=0x1ff, .mf=true, .i=true};
   ram[0x200] = 0xff;
   ram[0x201] = 0x8f;
   for(unsigned step = 0; step < 50000; step++) {
     lakesnes_cpu_runOpcode(&cpu);
-    if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == 0x202) return;
+    if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == 0x202) return cpu.c;
   }
   CHECK(false);
+  return false;
 }
 
 static void compare_frame(void) {
@@ -46,6 +48,73 @@ static void compare_frame(void) {
   run_original(0, 0x98d5);
   check_actors(&check, ram);
   CHECK(!check.failed);
+}
+
+static void place(uint8_t *record, uint16_t x, uint16_t y) {
+  record[0] = x;
+  record[1] = x >> 8;
+  record[2] = y;
+  record[3] = y >> 8;
+}
+
+static void compare_contacts(void) {
+  InteractionCheck contact = {0};
+  load_interactions(&contact, rom);
+  unsigned hits[CONTACT_MAP + 1] = {0};
+  for(trial = 0; trial < 16384; trial++) {
+    memset(ram, 0, sizeof ram);
+    unsigned kind = trial % 32, facing = (trial / 32) % 4;
+    unsigned slot = (trial / 128) % WORLD_SLOTS;
+    uint16_t x = (uint16_t)(trial * 503), y = (uint16_t)(trial * 67);
+    place(ram + 0x1a2, x, y);
+    ram[0xd59] = facing;
+    ram[0x1bc] = trial % 79 == 0;
+    ram[0x1a0] = slot % 2 ? 11 : 9;
+    ram[0x44] = slot % 3 ? 8 : 9;
+    ram[0x1308] = 7;
+    unsigned type = kind + (slot % 7 == 3 ? 32 : 0);
+    uint8_t *record = ram + 0x1000 + 6*slot;
+    record[0] = 0x80 | type | (slot % 5 == 2 ? 0x40 : 0);
+    record[1] = slot % 11 == 0 ? 160 : slot;
+    int dx = contact.bounds[type][0];
+    int dy = contact.bounds[type][1];
+    if(trial < 4096) dx = dy = 0;
+    else if(trial < 8192) { dx = -dx; dy = -dy; }
+    else if(trial < 12288) { dx--; dy--; }
+    place(record + 2, x + dx, y + dy);
+    if(slot < 31 && slot % 3 == 1) {
+      record[6] = 0x9a;
+      place(record + 8, x, y);
+    }
+    predict_contact(&contact, ram);
+    hits[contact.contact.kind]++;
+    bool carry = run_original(3, 0x967e);
+    check_contact(&contact, ram, carry);
+    CHECK(!contact.failed);
+  }
+  for(unsigned i = 0; i <= CONTACT_MAP; i++) CHECK(hits[i]);
+  CHECK(contact.checked == 16384);
+  for(trial = 0; trial < 4096; trial++) {
+    memset(ram, 0, sizeof ram);
+    ram[0xd59] = trial % 4;
+    ram[0x1bc] = trial % 29 == 0;
+    ram[0x1a1] = trial % 11 == 0 ? 128 : 0;
+    ram[0x1648] = trial % 7 == 0 ? 128 : 0;
+    ram[0x171] = trial & 4;
+    ram[0x1d8] = 0x77;
+    place(ram+0x1a2, 0xfffe, 3);
+    unsigned slot = (trial / 4) % WALKER_SLOTS;
+    uint8_t *record = ram + 0x1180 + slot*7;
+    record[0] = 0x80 | ((trial/3) % WALKER_TYPES);
+    record[1] = 0x30 + trial % 61;
+    place(record+2, trial % 9 == 0 ? 40 : 0xfffe, 3);
+    predict_walker_contact(&contact, ram);
+    CHECK(contact.pending);
+    bool carry = run_original(3, 0x953e);
+    check_contact(&contact, ram, carry);
+    CHECK(!contact.failed);
+  }
+  CHECK(contact.walkerChecked == 4096);
 }
 
 int main(int argc, char **argv) {
@@ -115,6 +184,29 @@ int main(int argc, char **argv) {
     CHECK(!check.failed);
   }
   CHECK(check.world_checked == 2048 && check.world_skipped == 0);
+  for(trial = 0; trial < 4096; trial++) {
+    memset(ram, 0, sizeof ram);
+    uint16_t x = trial * 59, y = trial * 223;
+    place(ram+0x33, x, y);
+    ram[0x4f] = trial / 3;
+    for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+      if((i+trial)%3) continue;
+      uint8_t *record = ram + 0x1180 + 7*i;
+      unsigned type = (trial + i*11) % WALKER_TYPES;
+      unsigned poses = check.assets.walkerStart[type+1] - check.assets.walkerStart[type];
+      record[0] = 0x80 | type;
+      place(record+2, x + ((trial + i*7)%262) - 3, y + ((trial*3 + i)%260) - 2);
+      if(trial & 1) record[6] = 128 | ((trial/5 + i) % poses);
+      else record[6] = 2*((trial/7 + i) % (poses/2));
+    }
+    predict_walkers(&check, ram);
+    CHECK(check.pending);
+    run_original(3, 0x94a7);
+    check_actors(&check, ram);
+    CHECK(!check.failed);
+  }
+  CHECK(check.walker_checked == 4096 && !check.walker_skipped);
+  compare_contacts();
   free(rom);
-  puts("4096 actor frames and 2048 world frames match the original palette and sprite output");
+  puts("Verified actor, world, animation and interaction cases against the ROM");
 }

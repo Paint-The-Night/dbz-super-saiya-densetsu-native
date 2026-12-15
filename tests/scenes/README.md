@@ -33,5 +33,5 @@ python3 tools/run_scenes.py --binary build/dbz-port --rom "$ROM" --extended   # 
 Default CTest (`scene_regression`) runs non-`extended` scenes when a test ROM is configured.
 
 With `DBZ_EXTENDED_TESTS=ON`, `flight_equivalence` also checks that the
-5,700-frame replay reaches both actor loops and skips no comparisons.
+5,700-frame replay reaches three drawing passes and both interaction scans without skipping comparisons.
 `expected_counts` in the manifest pins these observed call counts.

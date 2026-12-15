@@ -14,6 +14,39 @@ static ActorFrame *begin_frame(ActorCheck *check, const uint8_t *ram, unsigned o
   return frame;
 }
 
+void predict_walkers(ActorCheck *check, const uint8_t *ram) {
+  Walker slots[WALKER_SLOTS] = {0};
+  unsigned offset = word(ram + 0x55);
+  check->pending = false;
+  if(offset % 4 || offset > 4 * SPRITE_LIMIT) {
+    check->walker_skipped++;
+    return;
+  }
+  for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+    const uint8_t *record = ram + 0x1180 + 7*i;
+    if(!(record[0] & 128)) continue;
+    unsigned type = record[0] & 63;
+    if(type >= WALKER_TYPES) {
+      check->walker_skipped++;
+      return;
+    }
+    unsigned first = check->assets.walkerStart[type];
+    slots[i] = (Walker){
+      .position = {word(record+2), word(record+4)},
+      .poses = &check->assets.walkerPoses[first],
+      .poseCount = check->assets.walkerStart[type+1] - first,
+      .frame = record[6] & 127, .fixed = (record[6] & 128) != 0
+    };
+  }
+  WorldPoint camera = {word(ram+0x33), word(ram+0x35)};
+  if(!draw_walkers(begin_frame(check, ram, offset), slots, camera, ram[0x4f])) {
+    check->walker_skipped++;
+    return;
+  }
+  check->pass = WALKER_PASS;
+  check->pending = true;
+}
+
 void predict_world(ActorCheck *check, const uint8_t *ram) {
   WorldActor slots[WORLD_SLOTS] = {0};
   ActorPose poses[WORLD_SLOTS];
@@ -38,7 +71,8 @@ void predict_world(ActorCheck *check, const uint8_t *ram) {
   }
   WorldView view = {{word(ram+0x33), word(ram+0x35)}, (ram[0x1e7] & 0x80) != 0, ram[0x0e]};
   draw_world(frame, slots, view);
-  check->world = check->pending = true;
+  check->pass = WORLD_PASS;
+  check->pending = true;
 }
 
 /* Observe a routine without consuming any emulated bus cycles. */
@@ -63,7 +97,7 @@ void predict_actors(ActorCheck *check, const uint8_t *ram) {
     occupied = true;
   }
   ActorFrame *frame = begin_frame(check, ram, offset);
-  check->world = false;
+  check->pass = SLOT_PASS;
   draw_actors(frame, slots, !ram[0x61] && ram[0xd86] < 128, ram[0xd85]);
   check->pending = true;
   check->occupied += occupied;
@@ -92,7 +126,8 @@ static bool matches(const ActorCheck *check, const uint8_t *ram) {
 void check_actors(ActorCheck *check, const uint8_t *ram) {
   if(!check->pending) return;
   check->pending = false;
-  if(check->world) check->world_checked++;
+  if(check->pass == WORLD_PASS) check->world_checked++;
+  else if(check->pass == WALKER_PASS) check->walker_checked++;
   else check->checked++;
   if(!matches(check, ram)) check->failed = true;
 }
