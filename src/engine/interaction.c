@@ -51,3 +51,15 @@ Contact find_walker_contact(const InteractionQuery *query,
   if(eventBusy || !events[i].enabled) return (Contact){CONTACT_BLOCKED, i, 0};
   return (Contact){CONTACT_EVENT, i, events[i].event};
 }
+
+bool landing_clear(WorldPoint position, const WorldObject objects[WORLD_SLOTS],
+                   const WorldObject walkers[WALKER_SLOTS]) {
+  for(unsigned i = 0; i < WORLD_SLOTS; i++) {
+    /* Landing checks use the type-zero radius regardless of the object type. */
+    if(objects[i].occupied &&
+       in_range(objects[i].position.x, position.x, 12) &&
+       in_range(objects[i].position.y, position.y, 12)) return false;
+  }
+  InteractionQuery query = {.position = position, .facing = FACE_NONE};
+  return first_overlap(&query, walkers, WALKER_SLOTS) == WALKER_SLOTS;
+}

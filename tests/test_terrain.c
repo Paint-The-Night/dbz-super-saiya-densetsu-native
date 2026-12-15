@@ -1,4 +1,4 @@
-#include "engine/movement.h"
+#include "engine/flight.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -52,7 +52,64 @@ static void test_field(void) {
   CHECK(map_variant(12, 128) == 26 && map_variant(13, 64) == 27 && map_variant(15, 32) == 8);
 }
 
+static void test_flight(void) {
+  FieldState state = {
+    .player = {.position = {192,256}, .speed = {1,1}, .facing = FACE_LEFT, .course = FACE_NONE},
+    .camera.position = {64,136}
+  };
+  FieldObjects scene = {0};
+  const EncounterRegion regions[] = {{0,0,0,1,2,1}, {0,1,0,1,3,2}};
+  CHECK(find_region(regions, 2, state.camera.position) == regions);
+  CHECK(!find_region(regions, 2, (WorldPoint){512,0}));
+  uint8_t remaining = 0;
+  enter_region(&state.clock, regions, &state.player, &remaining);
+  CHECK(state.clock.pressure == 1);
+
+  CHECK(select_flight(&state, &scene));
+  CHECK(!select_flight(&state, &scene));
+  unsigned ticks = 0;
+  while(state.animating) {
+    tick_flight(&state, ticks % 2);
+    CHECK(++ticks < 80);
+  }
+  CHECK(ticks == 59 && state.player.flying && state.player.stopped);
+  CHECK(state.player.speed.y == 2 && state.clock.pressure == 2);
+  CHECK(state.animation.sprite.y == 231 && state.player.position.y == 256);
+  control_flight(&state.player, &state.clock, (FlightInput){.boost=true});
+  CHECK(state.player.course == FACE_LEFT && state.player.speed.x == 4);
+  CHECK(state.clock.pressure == 3);
+  control_flight(&state.player, &state.clock, (FlightInput){.slow=true});
+  CHECK(state.player.speed.x == 2 && state.clock.pressure == 2);
+
+  state.surface = WALK_BARRIER;
+  CHECK(!select_flight(&state, &scene));
+  state.surface = OPEN_GROUND;
+  scene.objects[0] = (WorldObject){.occupied=true, .position={180,256}};
+  CHECK(!select_flight(&state, &scene));
+  scene.objects[0].position.x = 204;
+  CHECK(select_flight(&state, &scene));
+  ticks = 0;
+  while(state.animating) {
+    tick_flight(&state, ticks % 2);
+    CHECK(++ticks < 80);
+  }
+  CHECK(!state.player.flying && state.animation.sprite.y == 256);
+  CHECK(state.clock.pressure == 1 && state.player.speed.x == 1);
+
+  CHECK(advance_encounter(&state.clock, &state.player, true, 1, true, false) == NO_ENCOUNTER);
+  CHECK(!state.clock.countdown);
+  CHECK(advance_encounter(&state.clock, &state.player, true, 2, true, false) == NO_ENCOUNTER);
+  CHECK(state.clock.countdown == 59 && state.clock.pressure == 2);
+  remaining = 2;
+  enter_region(&state.clock, regions, &state.player, &remaining);
+  CHECK(remaining == 1 && state.clock.pressure == 15 && !state.clock.countdown);
+  CHECK(advance_encounter(&state.clock, &state.player, true, 14, true, false) == ENCOUNTER_DUE);
+  enter_region(&state.clock, regions, &state.player, &remaining);
+  CHECK(!remaining && state.clock.countdown == 91);
+}
+
 int main(void) {
+  test_flight();
   test_field();
   TerrainPage pages[2];
   for(unsigned p = 0; p < 2; p++)

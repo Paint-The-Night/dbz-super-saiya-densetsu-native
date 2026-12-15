@@ -235,11 +235,57 @@ unmodified Rev 1 routines.
 - 48 map entries with eight story flag combinations each, plus 10,368
   exit checks that include 2,261 transitions
 
-The separate `test_flight_path` loop starts at the first field position
-and carries its own player and camera state through 833 updates. It uses
-an empty object list because no object changes movement on this path.
-It supplies the recorded flight mode and speed change at update 355, an
-upward press at 434 and the stop flag at 795 (zero-based). These inputs
-stand in for the surrounding event code. The sequence produced 361 steps
-and 178 row updates. The reference digest covers player X, player Y,
-camera X and camera Y as little-endian words on each entry to $00:976E.
+## Flight and encounters
+
+`src/engine/flight.c` owns the takeoff and landing sequences, speed
+changes, and ordinary overworld encounter decisions. The caller supplies
+a field state and terrain, with a list of nearby actors. The playable
+host still runs the timing-sensitive code while desktop verification
+compares the new routines against it.
+
+- Call `select_flight` on a menu choice. Landing requires an open surface
+  and enough space around the player. Stationary objects have a fixed
+  landing radius of 12 pixels. Walkers use their individual bounds.
+- Call `tick_flight` on animation frames. The sprite rises or descends
+  separately from the player position. The last tick changes speed,
+  clears the previous course and resumes walking or hovering.
+- Call `tick_field` on movement frames. It checks the ground and nearby
+  actors, moves the player, updates the camera, applies speed controls
+  and checks for an encounter. Supply the zone for the current camera
+  page or NULL to disable encounters. On encounter entry the scene
+  controller calls `pause_flight`.
+
+The region adapter decodes the 48 map entries at $02:D4A4. The first
+matching rectangle wins. Encounter pressure starts from the region's
+rate and changes with flight speed. On even frames when moving, the
+clock counts down to a test against the low four bits of the frame
+counter. A miss increases pressure. On a hit the low three bits index
+one of eight encounter groups in the zone table at $02:D6EA. Scripted
+encounter overrides, battle execution and menu rendering remain outside
+this API.
+
+### Flight replay
+
+`test_flight_path` consumes button presses from `tests/flight-event.inputs`
+and carries the player and camera through 833 field updates in C. The
+fixture supplies the starting position, scene resume frames and clock
+values for the opening, menus and battle. It uses an empty object list
+because no object alters this path. It reads the two downward menu
+presses and confirmation, then runs the 59-tick takeoff. A single up
+press starts flight. The fourth encounter check while moving selects
+group 3 at frame 3,540. The fixture hands that result to the pause
+routine and skips the battle. It no longer sets the flight speed or
+injects a stop at a predetermined field update.
+
+The 361 movement steps and 178 row updates reproduce the original
+trajectory. The reference digest covers player X, player Y, camera X
+and camera Y as little-endian words on each entry to $00:976E.
+Desktop verification checks 59 animation ticks, 543 control updates,
+833 encounter clock updates, 16 region lookups, one group selection
+and one flight pause on the full 5,700-frame route.
+
+The interpreter tests also exercise 4,096 landing decisions, 16,128
+animation ticks, 1,024 control combinations, 16,384 timer cases, 12,288
+camera page lookups and 416 group selections. These tests compare game
+state at routine boundaries. They do not cover every possible storyline
+or verify a rebuilt cartridge.

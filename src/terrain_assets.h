@@ -1,6 +1,6 @@
 #ifndef TERRAIN_ASSETS_H
 #define TERRAIN_ASSETS_H
-#include "engine/terrain.h"
+#include "engine/flight.h"
 
 typedef struct {
   Terrain map;
@@ -18,4 +18,7 @@ enum { MAP_COUNT = 48, EXIT_CAPACITY = 17 };
 typedef struct { MapExit entries[EXIT_CAPACITY]; unsigned count; } MapExits;
 bool decode_exits(MapExits *out, const uint8_t *data, size_t size);
 bool load_exits(MapExits *out, const uint8_t *rom, unsigned map);
+typedef struct { EncounterRegion entries[8]; unsigned count; } EncounterRegions;
+bool load_regions(EncounterRegions *out, const uint8_t *rom, unsigned map);
+bool load_encounter_zone(EncounterZone *out, const uint8_t *rom, unsigned map, unsigned zone);
 #endif

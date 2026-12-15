@@ -13,7 +13,7 @@ option(DBZ_ENGINE_ONLY "Build the portable engine and its tests alone" OFF)
 enable_testing()
 add_library(dbz_engine STATIC
   src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
-  src/engine/interaction.c src/engine/terrain.c src/engine/world.c src/engine/movement.c)
+  src/engine/interaction.c src/engine/terrain.c src/engine/world.c src/engine/movement.c src/engine/flight.c)
 target_include_directories(dbz_engine PUBLIC src)
 add_executable(test-engine tests/test_engine.c)
 target_link_libraries(test-engine PRIVATE dbz_engine)
@@ -37,13 +37,16 @@ add_library(lakesnes_cpu OBJECT ${LAKE}/cpu.c)
 target_compile_definitions(lakesnes_cpu PRIVATE cpu_runOpcode=lakesnes_cpu_runOpcode)
 file(GLOB LAKE_SOURCES CONFIGURE_DEPENDS ${LAKE}/*.c)
 list(REMOVE_ITEM LAKE_SOURCES ${LAKE}/cpu.c)
-add_library(dbz_core STATIC ${LAKE_SOURCES} $<TARGET_OBJECTS:lakesnes_cpu>
-  src/terrain_assets.c src/terrain_check.c src/interaction_check.c src/actor_check.c src/actor_assets.c src/native.c src/rom.c src/i18n.c src/text_script.c src/checkpoint.c src/menu_ext.c)
+set(DBZ_CORE_SOURCES
+  src/flight_check.c src/terrain_assets.c src/terrain_check.c src/interaction_check.c
+  src/actor_check.c src/actor_assets.c src/native.c src/rom.c src/i18n.c
+  src/text_script.c src/checkpoint.c src/menu_ext.c)
+add_library(dbz_core STATIC ${LAKE_SOURCES} $<TARGET_OBJECTS:lakesnes_cpu> ${DBZ_CORE_SOURCES})
 target_link_libraries(dbz_core PUBLIC dbz_engine)
 target_include_directories(dbz_core PUBLIC src ${LAKE})
 if(NOT MSVC)
   target_link_libraries(dbz_core PUBLIC m)
-  set_source_files_properties(src/terrain_assets.c src/terrain_check.c src/interaction_check.c src/actor_check.c src/actor_assets.c src/native.c src/rom.c src/i18n.c src/text_script.c src/checkpoint.c src/menu_ext.c PROPERTIES
+  set_source_files_properties(${DBZ_CORE_SOURCES} PROPERTIES
     COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
 endif()
 
@@ -95,7 +98,7 @@ endif()
 if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
   add_executable(test-terrain-rom tests/test_terrain_rom.c)
   target_link_libraries(test-terrain-rom PRIVATE dbz_core)
-  add_test(NAME terrain_equivalence COMMAND test-terrain-rom "${DBZ_TEST_ROM}")
+  add_test(NAME terrain_equivalence COMMAND test-terrain-rom "${DBZ_TEST_ROM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight-event.inputs")
   add_executable(test-graphics-rom tests/test_graphics_rom.c)
   target_link_libraries(test-graphics-rom PRIVATE dbz_core)
   add_test(NAME graphics_equivalence COMMAND test-graphics-rom "${DBZ_TEST_ROM}")

@@ -1,0 +1,182 @@
+#include "flight.h"
+
+static void increase_pressure(EncounterClock *clock) {
+  if(clock->pressure < 15) clock->pressure++;
+}
+
+static uint8_t standing_pose(Facing facing) {
+  return 4 + 2 * (facing == FACE_RIGHT ? FACE_LEFT : facing);
+}
+
+static uint8_t hovering_pose(Facing facing) {
+  return 10 + 3 * (facing == FACE_RIGHT ? FACE_LEFT : facing);
+}
+
+void animate_flight(FlightAnimation *a, PlayerMotion *player, EncounterClock *clock,
+                    bool oddFrame) {
+  bool rising = a->action == TAKE_OFF;
+  switch(a->phase) {
+    case PREPARE:
+      a->sprite = player->position;
+      a->targetY = player->position.y;
+      if(rising) {
+        a->targetY -= 24;
+        increase_pressure(clock);
+      } else {
+        a->sprite.y -= 24;
+        a->pose = hovering_pose(player->facing) + 2;
+      }
+      a->phase = PAUSE;
+      break;
+
+    case PAUSE:
+      if(!rising && clock->pressure > 1) clock->pressure--;
+      if(++a->delay >= 16) {
+        a->delay = 0;
+        a->phase = FIRST_LIFT;
+      }
+      break;
+
+    case FIRST_LIFT:
+      if(rising) {
+        /* The takeoff passes the threshold before changing pose. */
+        a->sprite.y--;
+        if(a->sprite.y < (uint16_t)(a->targetY + 16)) {
+          a->pose = hovering_pose(player->facing);
+          a->phase = SECOND_LIFT;
+        }
+      } else if(oddFrame) {
+        a->sprite.y++;
+        if(a->sprite.y >= (uint16_t)(a->targetY - 8)) {
+          a->pose = standing_pose(player->facing);
+          a->phase = SECOND_LIFT;
+        }
+      }
+      break;
+
+    case SECOND_LIFT:
+      if(!oddFrame) break;
+      if(rising) a->sprite.y -= 2;
+      else a->sprite.y++;
+      if(rising ? a->sprite.y < a->targetY : a->sprite.y == a->targetY) {
+        a->targetY = 0;
+        a->phase = SETTLE;
+      }
+      break;
+
+    case SETTLE:
+      if(++a->delay >= (rising ? 16 : 2)) {
+        a->delay = 0;
+        a->phase = FINISH;
+      }
+      break;
+
+    case FINISH:
+      player->flying = rising;
+      player->stopped = rising;
+      player->course = FACE_NONE;
+      player->speed = rising ? (WorldPoint){2,2} : (WorldPoint){1,1};
+      if(!rising) a->pose = standing_pose(player->facing);
+      a->phase = COMPLETE;
+      break;
+
+    case COMPLETE: break;
+  }
+}
+
+void pause_flight(PlayerMotion *player) {
+  if(player->flying) player->stopped = true;
+}
+
+void control_flight(PlayerMotion *player, EncounterClock *clock, FlightInput input) {
+  if(!player->flying) return;
+  if(input.stop) {
+    pause_flight(player);
+  } else if(input.slow) {
+    clock->pressure--;
+    player->speed = (WorldPoint){2,2};
+    player->course = player->facing;
+  }
+  if(input.boost && player->speed.x != 4) {
+    increase_pressure(clock);
+    player->speed = (WorldPoint){4,4};
+    player->course = player->facing;
+  }
+}
+
+EncounterResult advance_encounter(EncounterClock *clock, const PlayerMotion *player,
+                                  bool walking, uint8_t frame, bool enabled, bool indoors) {
+  if(!enabled || frame % 2) return NO_ENCOUNTER;
+  if(player->flying ? player->stopped : !walking) return NO_ENCOUNTER;
+  if(clock->countdown) {
+    clock->countdown--;
+    return NO_ENCOUNTER;
+  }
+  clock->countdown = 59;
+  if(!clock->pressure || indoors) return NO_ENCOUNTER;
+  if(clock->pressure > frame % 16) return ENCOUNTER_DUE;
+  increase_pressure(clock);
+  return NO_ENCOUNTER;
+}
+
+uint8_t encounter_group(const EncounterZone *zone, uint8_t frame) {
+  return zone->groups[frame % 8];
+}
+
+bool select_flight(FieldState *state, const FieldObjects *objects) {
+  if(state->animating) return false;
+  bool landing = state->player.flying;
+  if(landing && (state->surface != OPEN_GROUND ||
+      !landing_clear(state->player.position, objects->objects, objects->walkers))) return false;
+  state->animation = (FlightAnimation){
+    .action = landing ? LAND : TAKE_OFF, .phase = PREPARE, .pose = state->animation.pose
+  };
+  state->animating = true;
+  return true;
+}
+
+bool tick_flight(FieldState *state, bool oddFrame) {
+  if(!state->animating) return false;
+  animate_flight(&state->animation, &state->player, &state->clock, oddFrame);
+  state->animating = state->animation.phase != COMPLETE;
+  return state->animating;
+}
+
+FieldResult tick_field(FieldState *state, const Terrain *map, const FieldObjects *objects,
+                       FieldInput input, const EncounterZone *zone, uint8_t frame) {
+  FieldResult result = {0};
+  if(state->animating) return result;
+  PlayerMotion *player = &state->player;
+  result.step = update_field(player, &state->camera, map, objects, input.direction, input.action);
+  state->surface = result.step.ground.surface;
+  control_flight(player, &state->clock, input.flight);
+  bool walking = input.direction != FACE_NONE;
+  bool canEncounter = zone && !result.step.ground.enter && result.step.contact.kind != CONTACT_MAP &&
+                      result.step.contact.kind != CONTACT_OBJECT;
+  result.encounter = advance_encounter(&state->clock, player, walking, frame, canEncounter, false);
+  if(result.encounter == ENCOUNTER_DUE) result.group = encounter_group(zone, frame);
+  return result;
+}
+
+const EncounterRegion *find_region(const EncounterRegion *regions, size_t count, WorldPoint camera) {
+  unsigned x = camera.x / 256, y = camera.y / 256;
+  for(size_t i = 0; i < count; i++) {
+    const EncounterRegion *region = &regions[i];
+    if(region->left <= x && x <= region->right && region->top <= y && y <= region->bottom)
+      return region;
+  }
+  return NULL;
+}
+
+void enter_region(EncounterClock *clock, const EncounterRegion *region, const PlayerMotion *player,
+                  uint8_t *reinforcements) {
+  if(*reinforcements) {
+    (*reinforcements)--;
+    clock->countdown = *reinforcements ? 0 : 91;
+    clock->pressure = 15;
+    return;
+  }
+  clock->pressure = region->pressure;
+  if(clock->pressure && player->flying)
+    clock->pressure += player->speed.x == 4 ? 2 : 1;
+}

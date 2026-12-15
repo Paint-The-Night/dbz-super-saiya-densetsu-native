@@ -1,10 +1,12 @@
 #ifndef TERRAIN_CHECK_H
 #define TERRAIN_CHECK_H
 #include "terrain_assets.h"
+#include "flight_check.h"
 #include "engine/movement.h"
 
 typedef struct TerrainCheck {
   TerrainAssets assets;
+  FlightCheck flight;
   PlayerMotion expectedPlayer;
   FollowCamera expectedCamera;
   FieldStep expectedStep;

@@ -1,0 +1,78 @@
+#ifndef ENGINE_FLIGHT_H
+#define ENGINE_FLIGHT_H
+#include "movement.h"
+
+typedef enum { TAKE_OFF, LAND } FlightAction;
+typedef enum { PREPARE, PAUSE, FIRST_LIFT, SECOND_LIFT, SETTLE, FINISH, COMPLETE } FlightPhase;
+typedef struct {
+  FlightAction action;
+  FlightPhase phase;
+  WorldPoint sprite;
+  uint16_t targetY;
+  uint8_t delay, pose;
+} FlightAnimation;
+
+typedef struct {
+  uint8_t pressure, countdown;
+} EncounterClock;
+
+typedef struct {
+  bool stop, slow, boost;
+} FlightInput;
+
+typedef struct {
+  uint8_t groups[8];
+} EncounterZone;
+
+typedef enum { NO_ENCOUNTER, ENCOUNTER_DUE } EncounterResult;
+
+/* An animation tick runs instead of a normal field update. */
+void animate_flight(FlightAnimation *animation, PlayerMotion *player, EncounterClock *clock,
+                    bool oddFrame);
+void control_flight(PlayerMotion *player, EncounterClock *clock, FlightInput input);
+void pause_flight(PlayerMotion *player);
+
+EncounterResult advance_encounter(EncounterClock *clock, const PlayerMotion *player,
+                                  bool walking, uint8_t frame, bool enabled, bool indoors);
+uint8_t encounter_group(const EncounterZone *zone, uint8_t frame);
+
+typedef struct {
+  PlayerMotion player;
+  FollowCamera camera;
+  EncounterClock clock;
+  FlightAnimation animation;
+  bool animating;
+  uint8_t surface;
+} FieldState;
+
+typedef struct {
+  Facing direction;
+  bool action;
+  FlightInput flight;
+} FieldInput;
+
+typedef struct {
+  FieldStep step;
+  EncounterResult encounter;
+  uint8_t group;
+} FieldResult;
+
+/* Select takeoff on foot or landing in flight. The caller advances the
+ * transition with tick_flight until it returns false before resuming movement. */
+bool select_flight(FieldState *state, const FieldObjects *objects);
+bool tick_flight(FieldState *state, bool oddFrame);
+
+/* Supply a zone for normal outdoor encounters, NULL to suspend checks.
+ * Scripted encounters and scene changes are handled by the caller. */
+FieldResult tick_field(FieldState *state, const Terrain *map, const FieldObjects *objects,
+                       FieldInput input, const EncounterZone *zone, uint8_t frame);
+
+typedef struct {
+  uint8_t left, right, top, bottom; /* inclusive page coordinates */
+  uint8_t zone, pressure;
+} EncounterRegion;
+
+const EncounterRegion *find_region(const EncounterRegion *regions, size_t count, WorldPoint camera);
+void enter_region(EncounterClock *clock, const EncounterRegion *region, const PlayerMotion *player,
+                  uint8_t *reinforcements);
+#endif

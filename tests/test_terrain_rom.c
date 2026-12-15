@@ -23,6 +23,7 @@ static uint8_t read_byte(void *bus, uint32_t address) {
 static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
   if(address < sizeof ram) ram[address] = value;
+  else if(address == 0x2132) CHECK(value == 0xe0);
   else if(address == 0x4202) factor = value;
   else if(address == 0x4203) product = factor * value;
   else CHECK(false);
@@ -221,41 +222,221 @@ static void test_field(void) {
   printf("Field loop: %u blocked by terrain, %u contacts, %u steps\n", blocked, contacts, steps);
 }
 
-/* No CPU or RAM synchronization inside this loop. Supply only the mode
- * changes from outside the field code and one directional press. */
-static void test_flight_path(const Terrain *map) {
-  PlayerMotion player = {
-    .position = {2160,2688}, .speed = {1,1}, .facing = FACE_DOWN, .course = FACE_NONE
-  };
-  FollowCamera camera = {.position = {2032,2560}};
-  FieldObjects scene = {0};
-  unsigned rows = 0, steps = 0;
-  uint8_t trace[833 * 8];
-  for(unsigned tick = 0; tick < 833; tick++) {
-    if(tick == 355) {
-      player.flying = player.stopped = true;
-      player.speed = (WorldPoint){2,2};
-    }
-    if(tick == 795) player.stopped = true;
-    uint16_t points[] = {player.position.x, player.position.y, camera.position.x, camera.position.y};
-    for(unsigned i = 0; i < 4; i++) {
-      trace[tick * 8 + 2 * i] = points[i];
-      trace[tick * 8 + 2 * i + 1] = points[i] >> 8;
-    }
-    Facing input = tick == 434 ? FACE_UP : FACE_NONE;
-    FieldStep step = update_field(&player, &camera, map, &scene, input, false);
-    steps += step.moved;
-    rows += step.update == UPDATE_ROW;
+/* Replay field controls between the menu and battle sequences. The
+ * interpreter supplies neither player state nor encounter timing. */
+static void test_flight_path(const Terrain *map, const char *inputs) {
+  unsigned pressed[5701] = {0}, frame, duration, mask;
+  FILE *script = fopen(inputs, "r");
+  CHECK(script);
+  char line[256];
+  while(fgets(line, sizeof line, script)) {
+    if(line[0] == '#') continue;
+    CHECK(sscanf(line, "%u %u %x", &frame, &duration, &mask) == 3);
+    CHECK(frame < 5701 && duration);
+    pressed[frame] |= mask;
   }
-  CHECK(rows == 178 && steps == 361);
+  fclose(script);
+  FieldState state = {
+    .player = {.position = {2160,2688}, .speed = {1,1}, .facing = FACE_DOWN, .course = FACE_NONE},
+    .camera.position = {2032,2560}
+  };
+  FieldObjects objects = {0};
+  EncounterZone zone;
+  EncounterRegions regions;
+  CHECK(load_regions(&regions, rom, objects.map));
+  const EncounterRegion *region = find_region(regions.entries, regions.count, state.camera.position);
+  CHECK(region && load_encounter_zone(&zone, rom, objects.map, region->zone));
+  uint8_t extra = 0;
+  enter_region(&state.clock, region, &state.player, &extra);
+  unsigned rows = 0, steps = 0, ticks = 0, encounters = 0, animation = 0;
+  uint8_t trace[833 * 8];
+  /* The opening, first menu and battle are external to the field loop.
+   * Each resumes with a different frame counter. */
+  frame = 1735;
+  uint8_t counter = 23;
+  while(frame < 5701) {
+    CHECK(ticks < 833);
+    uint16_t points[] = {state.player.position.x, state.player.position.y,
+                         state.camera.position.x, state.camera.position.y};
+    for(unsigned i = 0; i < 4; i++) {
+      trace[ticks * 8 + 2 * i] = points[i];
+      trace[ticks * 8 + 2 * i + 1] = points[i] >> 8;
+    }
+    ticks++;
+    unsigned pad = pressed[frame];
+    FieldInput input = {.direction = direction_pressed(pad & 128, pad & 64, pad & 32, pad & 16)};
+    FieldResult result = tick_field(&state, map, &objects, input, &zone, counter);
+    steps += result.step.moved;
+    rows += result.step.update == UPDATE_ROW;
+    if(result.encounter == ENCOUNTER_DUE) {
+      CHECK(frame == 3540 && result.group == 3 && !encounters);
+      encounters++;
+      pause_flight(&state.player);
+      frame = 5124;
+      counter = 237;
+      continue;
+    }
+    if(pad & 256) {
+      if(encounters) break;
+      if(frame == 1800) {
+        frame = 2412;
+        counter = 4;
+        continue;
+      }
+      unsigned selection = 0;
+      while(++frame < 5701 && !(pressed[frame] & 256))
+        if(pressed[frame] & 32) selection++;
+      CHECK(selection == 2 && frame < 5701);
+      CHECK(select_flight(&state, &objects));
+      /* Menu confirmation begins an animation on the following frame. */
+      counter = 64;
+      do {
+        frame++;
+        counter++;
+        CHECK(++animation < 80);
+      } while(tick_flight(&state, animation % 2 == 0));
+      frame++;
+      counter++;
+    }
+    frame++;
+    counter++;
+  }
+  CHECK(ticks == 833 && animation == 59 && encounters == 1);
+  CHECK(rows == 178 && steps == 361 && state.player.stopped);
   char hash[65];
   dbz_sha256(trace, sizeof trace, hash);
   CHECK(!strcmp(hash, "5143af083434f1ee219c7d2c05548fdea7501424cda658313b7eea0af324bf56"));
 }
 
+static void test_landing(void) {
+  InteractionCheck tables = {0};
+  load_interactions(&tables, rom);
+  unsigned clear = 0;
+  for(unsigned i = 0; i < 4096; i++) {
+    memset(ram, 0, sizeof ram);
+    x = 500;
+    y = 400;
+    point(0x1a2);
+    unsigned slot = i & 1 ? 0x1180 + 7 * (i % 16) : 0x1000 + 6 * (i % 32);
+    ram[slot] = 128 | (i / 2 % 64);
+    x += (i / 128) - 16;
+    y += (i * 17 % 35) - 17;
+    point(slot + 2);
+    ram[0xd88] = i % 7 == 0;
+    FieldState state = {.player = {.position = {500,400}, .flying = true}, .surface = ram[0xd88]};
+    FieldObjects objects = read_field_objects(&tables, ram);
+    bool allowed = select_flight(&state, &objects);
+    Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
+               .k=1, .pc=0x89bb, .sp=0x1ff, .mf=true, .i=true};
+    for(unsigned j = 0; j < 2000; j++) {
+      lakesnes_cpu_runOpcode(&cpu);
+      if(cpu.k == 1 && (cpu.pc == 0x89c4 || cpu.pc == 0x89c6)) break;
+    }
+    CHECK(cpu.k == 1 && (cpu.pc == 0x89c4 || cpu.pc == 0x89c6));
+    CHECK(cpu.c == allowed);
+    clear += allowed;
+  }
+  CHECK(clear && clear < 4096);
+}
+
+/* Stop at the original routine's return, scene handoff or draw dispatch. */
+static void flight_call(unsigned entry) {
+  Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle, .k=entry >> 16,
+             .pc=(uint16_t)entry, .sp=0x1ff, .mf=true, .i=true};
+  FlightCheck *flight = &check.flight;
+  for(unsigned i = 0; i < 500; i++) {
+    unsigned pc = (cpu.k << 16) | cpu.pc;
+    observe_flight(flight, pc, rom, ram, true);
+    if(flight->failed || flight->skipped) {
+      fprintf(stderr,"entry %06x pc %06x phase %d/%u pose %u/%u pressure %u/%u delay %u/%u\n",
+              entry, pc, flight->animation.phase, ram[0xd68], flight->animation.pose, ram[0x1e3],
+              flight->clock.pressure, ram[0xd8a], flight->animation.delay, ram[0x59]);
+      CHECK(false);
+    }
+    if(pc == 0x01894a || pc == 0x01811e || pc == 0x02d241 || pc == 0x008fff ||
+       (cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x6b)) return;
+    lakesnes_cpu_runOpcode(&cpu);
+  }
+  CHECK(false);
+}
+
+static void test_flight(void) {
+  FlightCheck *flight = &check.flight;
+  for(unsigned trial = 0; trial < 256; trial++) {
+    bool landing = trial & 1;
+    memset(ram, 0, sizeof ram);
+    x = 192;
+    y = 241 + trial;
+    point(0x1a2);
+    ram[0xd59] = trial >> 1 & 3;
+    ram[0x1bc] = landing ? 0xa1 : 0x80;
+    ram[0xd8a] = 1 + trial % 15;
+    ram[0xd55] = ram[0xd57] = landing ? 2 : 1;
+    ram[0x4f] = trial >> 3;
+    for(unsigned tick = 0; tick < 80; tick++) {
+      flight_call(landing ? 0x018f81 : 0x0189c7);
+      CHECK(!flight->animating);
+      if(flight->animation.phase == COMPLETE) break;
+      ram[0x4f]++;
+    }
+    CHECK(flight->animation.phase == COMPLETE);
+  }
+
+  for(unsigned i = 0; i < 1024; i++) {
+    bool fast = i & 1;
+    ram[0xd59] = i >> 1 & 3;
+    ram[0x1bc] = 0x81 | (fast ? 64 : 0) | (i & 8 ? 32 : 0);
+    ram[0xd8a] = 1 + i % 15;
+    ram[0xd55] = ram[0xd57] = fast ? 4 : 2;
+    ram[0x48] = (i >> 4 & 3) * 64;
+    ram[0x47] = i & 64;
+    flight_call(0x0180a2);
+    flight_call(0x008ff1);
+  }
+  CHECK(flight->controls == 1024 && flight->pauses == 1024);
+
+  for(unsigned i = 0; i < 16384; i++) {
+    ram[0x51] = i;
+    ram[0xd8a] = (i >> 4) & 15;
+    ram[0xaa] = i & 256 ? 1 : 0;
+    ram[0x1bc] = (i & 512 ? 1 : 0) | (i & 1024 ? 32 : 0);
+    ram[0x44] = i & 2048 ? 4 : 0;
+    ram[0x1a1] = i & 4096 ? 128 : 0;
+    ram[0xd8b] = i & 8192 ? 1 : 0;
+    flight_call(0x02d1f6);
+  }
+  CHECK(flight->ticks == 16384 && flight->due);
+
+  for(unsigned map = 0; map < MAP_COUNT; map++) {
+    EncounterRegions regions;
+    CHECK(load_regions(&regions, rom, map));
+    ram[0x1a0] = map;
+    for(unsigned i = 0; i < 256; i++) {
+      ram[0x34] = i % 16;
+      ram[0x36] = i / 16;
+      ram[0x28] = i & 8 ? 128 : 0;
+      ram[0x1bc] = (unsigned[]){0,1,65}[i % 3];
+      ram[0xd55] = i % 3 == 2 ? 4 : 2;
+      ram[0x1bf] = (uint8_t[]){0,128,129,130}[i % 4];
+      flight_call(0x02d38b);
+    }
+    for(unsigned i = 0; i < regions.count; i++) {
+      ram[0xd8b] = regions.entries[i].zone;
+      if(!ram[0xd8b]) continue;
+      for(unsigned index = 0; index < 8; index++) {
+        ram[0x51] = index;
+        flight_call(0x02d34a);
+      }
+    }
+  }
+  CHECK(flight->regions == MAP_COUNT * 256 && flight->groups == 416);
+  printf("Flight: %u animation ticks, %u controls, %u timers, %u group selections\n",
+         flight->animations, flight->controls, flight->ticks, flight->groups);
+}
+
 int main(int argc, char **argv) {
   size_t size;
-  CHECK(argc == 2);
+  CHECK(argc == 3);
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000);
   /* Descriptor observed on the overworld in flight-event.inputs. */
@@ -305,11 +486,13 @@ int main(int argc, char **argv) {
   /* The camera tests stopped before the initial fill. Start a fresh pass. */
   memset(&check, 0, sizeof check);
   CHECK(load_overworld(&check.assets, &art, rom));
-  test_flight_path(&check.assets.map);
+  test_flight_path(&check.assets.map, argv[2]);
   test_movement();
   test_collision();
   test_follow();
   test_travel();
   test_field();
+  test_landing();
+  test_flight();
   free(rom);
 }

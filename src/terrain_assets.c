@@ -105,3 +105,28 @@ bool load_exits(MapExits *out, const uint8_t *rom, unsigned map) {
   if(address < 0x8000) return false;
   return decode_exits(out, rom + 0x28000 + address, 0x10000 - address);
 }
+
+bool load_encounter_zone(EncounterZone *out, const uint8_t *rom, unsigned map, unsigned zone) {
+  if(map >= MAP_COUNT || !zone || zone > 3) return false;
+  unsigned base = word(rom + 0x156ea + 2 * map);
+  unsigned offset = base + 8 * (zone - 1);
+  if(base < 0x8000 || offset > 0xfff8) return false;
+  memcpy(out->groups, rom + 0x8000 + offset, 8);
+  return true;
+}
+
+bool load_regions(EncounterRegions *out, const uint8_t *rom, unsigned map) {
+  if(map >= MAP_COUNT) return false;
+  unsigned address = word(rom + 0x154a4 + map * 2);
+  out->count = 0;
+  while(address >= 0xd504 && address < 0xd62a) {
+    const uint8_t *p = rom + 0x8000 + address;
+    if(p[0] == 255) return true;
+    if(out->count == 8 || address + 5 > 0xd62a || p[4] > 3) return false;
+    out->entries[out->count++] = (EncounterRegion){
+      p[0], p[1], p[2], p[3], p[4], rom[0x1562a + 4 * map + p[4]]
+    };
+    address += 5;
+  }
+  return false;
+}

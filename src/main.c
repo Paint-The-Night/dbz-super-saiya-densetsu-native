@@ -245,6 +245,12 @@ int main(int argc,char **argv) {
     }
     for(int b=0;b<12;b++) { snes_setButtonState(game,1,b,(mask>>b)&1u);if(verify) snes_setButtonState(reference,1,b,(mask>>b)&1u); }
     snes_runFrame(game);
+    if(terrain.flight.failed) {
+      fprintf(stderr,"Flight mismatch at frame %u after %u animation, %u control and %u encounter checks\n",
+              frame, terrain.flight.animations, terrain.flight.controls, terrain.flight.ticks);
+      matched=false;
+      running=false;
+    }
     if(terrain.failed) {
       fprintf(stderr,"Terrain mismatch at frame %u after %u tiles, %u rows, %u columns\n",
               frame, terrain.tiles, terrain.rows, terrain.columns);
@@ -359,6 +365,12 @@ int main(int argc,char **argv) {
           actors.checked,actors.occupied,actors.skipped);
   fprintf(report,"\"world_checks\":%u,\"world_skipped\":%u,",
           actors.world_checked,actors.world_skipped);
+  const FlightCheck *flight = &terrain.flight;
+  fprintf(report,"\"region_checks\":%u,", flight->regions);
+  fprintf(report,"\"flight_animation_checks\":%u,\"flight_control_checks\":%u,\"encounter_checks\":%u,"
+          "\"encounters_due\":%u,\"group_checks\":%u,\"pause_checks\":%u,\"flight_skipped\":%u,",
+          flight->animations, flight->controls, flight->ticks, flight->due,
+          flight->groups, flight->pauses, flight->skipped);
   fprintf(report,"\"field_checks\":%u,", terrain.fields);
   fprintf(report,"\"heading_checks\":%u,\"movement_checks\":%u,\"collision_checks\":%u,",
           terrain.headings, terrain.steps, terrain.collisions);

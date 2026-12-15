@@ -1376,6 +1376,9 @@ void cpu_runOpcode(Cpu *cpu) {
      !cpu->waiting && !cpu->stopped) {
     unsigned site = pc & 0x7fffff;
     bool mapped = !cpu->dp && ((cpu->db & 0x7f) < 0x40 || cpu->db == 0x7e);
+    if(active->terrain_check && ((site >= 0x0180a2 && site <= 0x01901f) ||
+       (site >= 0x02d1f6 && site <= 0x02d424) || site == 0x008ff1 || site == 0x008fff))
+      observe_flight(&active->terrain_check->flight, site, snes->cart->rom, snes->ram, mapped);
     if(active->terrain_check && site >= 0x0182e3 && site <= 0x0186d7)
       observe_motion(active->terrain_check, cpu->pc, snes->cart->rom, snes->ram, mapped, cpu->c);
     if(active->terrain_check && site >= 0x06ec12 && site <= 0x06f1eb)
