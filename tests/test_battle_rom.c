@@ -40,13 +40,14 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
 
 static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 
+static CommandStep prompt;
 static void run(unsigned routine) {
   entry = routine;
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle, .a=type,
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=0x1ff, .mf=true, .i=true};
   for(unsigned i = 0; i < 40000; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
-    observe_battle(&check, pc, ram, true, cpu.a);
+    observe_battle(&check, pc, ram, true, cpu.a, cpu.y);
     if(check.failed) {
       fprintf(stderr, "damage %u/%u grade %u/%u hp %u/%u defeated %u\n",
               ram[0x14cf]+256u*ram[0x14d0]+65536u*ram[0x14d1],check.roll.damage,
@@ -60,12 +61,23 @@ static void run(unsigned routine) {
               pc, ram[0], ram[1], ram[2], check.card.attack, check.card.defense, check.card.suit);
     }
     CHECK(!check.failed && !check.skipped);
+    if(entry == 0x05adc7 && pc == 0x05ae19) return;
+    if(entry == 0x019c33 && (pc == 0x019c82 || pc == 0x019cc7)) {
+      prompt = pc == 0x019cc7 ? CONFIRM_AUTO :
+               (uint8_t)cpu.a == 0x1d ? CHOOSE_TECHNIQUE : CHOOSE_TARGET;
+      return;
+    }
+    if((entry == 0x019d0c || entry == 0x01a0a2) && pc == 0x019d4c) return;
     if(entry == 0x06e88b && pc == 0x06e8b8) return;
     if(entry == 0x05b760 && (pc == 0x05b77c || pc == 0x05b788)) return;
     if(entry == 0x05a46b && (pc == 0x05a483 || pc == 0x05a4a7 || pc == 0x05a4ac)) return;
     if(entry == 0x058fae && pc == 0x058fe1) return;
     if(entry == 0x01f4b6 && pc == 0x01f525) return;
-    if(cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x6b) return;
+    if(cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x6b) {
+      if(entry == 0x0387d6)
+        CHECK(cpu.c == can_use_technique(&check.assets.moves[type], ram[0x1e] + 256u*ram[0x1f]));
+      return;
+    }
     lakesnes_cpu_runOpcode(&cpu);
   }
   CHECK(false);
@@ -85,6 +97,83 @@ static void place(unsigned offset, unsigned power) {
   ram[offset + 7] = power;
   ram[offset + 8] = power >> 8;
   ram[offset + 9] = power >> 16;
+}
+
+static void test_commands(void) {
+  for(unsigned mask = 1; mask < 32; mask++) {
+    for(unsigned suit = 0; suit < 8; suit++) {
+      for(unsigned index = 0; index < HAND_SIZE; index++) {
+        memset(ram, 0, sizeof ram);
+        EnemyParty party = {0};
+        for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+          if(mask & (1u << i)) {
+            party.slots[i].present = true;
+            ram[0xe00 + 32*i] = 0x40;
+          }
+        }
+        if(suit == 0 && index == 0) {
+          for(unsigned target = 0; target <= AUTO_TARGET; target++) {
+            ram[0x1418] = target == AUTO_TARGET ? 0x88 : 0x80 + target;
+            run(0x05adc7);
+            CHECK(ram[0x14c5] == 32 * resolve_target(&party, target));
+          }
+        }
+        CommandMenu menu = {0};
+        BattleRound round = {0};
+        PlayerHand hand = {.count=HAND_SIZE};
+        menu.heroes[0] = (CommandHero){.available=true, .school=2, .forceAuto=index==3};
+        ram[0xb00] = index == 3 ? 0xd0 : 0xc0;
+        ram[0xb1b] = 2;
+        ram[0xb05] = index % 2 ? 100 : 0;
+        menu.heroes[0].canUseTechnique = can_use_technique(&check.assets.moves[0], ram[0xb05]);
+        ram[0x1129] = index;
+        ram[0x143 + 6*index] = 1 + index;
+        ram[0x144 + 6*index] = 6;
+        ram[0x145 + 6*index] = suit;
+        hand.cards[index] = (BattleCard){1+index, 6, suit};
+        start_commands(&menu, &round, &hand);
+        CHECK(confirm_command(&menu, &round, &hand, &party));
+        menu.cursor = index;
+        CHECK(confirm_command(&menu, &round, &hand, &party));
+        run(0x019c33);
+        CHECK(ram[0xc39] == menu.card * 6);
+        CHECK(menu.step == prompt);
+        if(prompt == CHOOSE_TECHNIQUE) continue;
+        if(menu.step == CHOOSE_TARGET) CHECK(menu.cursor == ram[0x1128]);
+        ram[0xd62] = menu.cursor;
+        ram[0x47] = 128;
+        run(prompt == CONFIRM_AUTO ? 0x01a0a2 : 0x019d0c);
+        CHECK(confirm_command(&menu, &round, &hand, &party));
+        CHECK(menu.step == COMMANDS_DONE && hand.count == 4);
+        CHECK(ram[0xb18] == (menu.targets[0] == AUTO_TARGET ? 0x88 : 0x80 + menu.targets[0]));
+        BattleCard card = round.allies[0].card;
+        CHECK(ram[0xb14] == card.attack && ram[0xb15] == card.defense && ram[0xb16] == card.suit);
+        CHECK(ram[0x140+6*index] == 0x80 && ram[0xc3a] == 1 && ram[0x74b] == 1);
+      }
+    }
+  }
+}
+
+static void test_turns(void) {
+  /* All occupied subsets, with exact ties and with mixed ranks, ratings
+   * and command states. Include spent allies and untouched opponents. */
+  for(unsigned mask = 0; mask < (1u << (ALLY_SLOTS + ENEMY_SLOTS)); mask++) {
+    for(unsigned mixed = 0; mixed < 2; mixed++) {
+      memset(ram, 0, sizeof ram);
+      seed(mask, 0x2323);
+      for(unsigned i = 0; i < ALLY_SLOTS + ENEMY_SLOTS; i++) {
+        bool ally = i < ALLY_SLOTS;
+        uint8_t *p = ram + (ally ? 0xb00 + 32*i : 0xe00 + 32*(i-ALLY_SLOTS));
+        p[0] = mask & (1u << i) ? 0xc0 : 0x80;
+        p[14] = mixed ? (mask+i) % 13 : 5;
+        p[20] = mixed ? 1 + (mask >> i) % 3 : 2;
+        p[21] = mixed ? 1 + (mask+i) % 2 : 3;
+        p[24] = mixed ? (uint8_t)(mask + 37*i) : (ally ? 0x88 : 0);
+      }
+      run(0x05b20e);
+    }
+  }
+  CHECK(check.turns == 32768);
 }
 
 static void test_substitution(void) {
@@ -130,6 +219,11 @@ static void test_move_tables(void) {
   unsigned entries = 0;
   for(type = 0; type < REV1_ENEMIES; type++) {
     const MoveList *moves = &check.assets.moves[type];
+    for(unsigned ki = 0; ki <= 256; ki++) {
+      ram[0x1e] = ki;
+      ram[0x1f] = ki >> 8;
+      run(0x0387d6);
+    }
     run(0x038752);
     CHECK(moves->entries[0].id == 0);
     for(unsigned i = 0; i < moves->count; i++) {
@@ -138,6 +232,9 @@ static void test_move_tables(void) {
       CHECK(ram[0] == moves->entries[i].parameter);
       run(0x03881d);
       CHECK(ram[0] == moves->entries[i].strength);
+      ram[0x10] = moves->entries[i].id;
+      run(0x0387c5);
+      CHECK(ram[0] == moves->entries[i].kiCost);
       entries++;
     }
   }
@@ -403,5 +500,7 @@ int main(int argc, char **argv) {
   test_targets();
   test_damage();
   test_hits();
+  test_turns();
+  test_commands();
   free(rom);
 }

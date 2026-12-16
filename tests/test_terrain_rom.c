@@ -269,9 +269,7 @@ static void test_first_party(unsigned group) {
   CHECK(rng.first == 0x984a && rng.second == 0x9305);
 }
 
-/* The scene transition supplies the seeds. The player selection indices and
- * order are fixtures until the command menu and initiative are recovered. */
-static void test_victory(unsigned group) {
+static void test_victory(unsigned group, const unsigned *pressed) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets, rom));
   EnemyParty party = {0};
@@ -291,28 +289,53 @@ static void test_victory(unsigned group) {
   refill_hand(&hand, &assets.deck, &opening, 0);
   CHECK(opening.first == 0x7f27 && opening.second == 0x33dd);
   Hero heroes[] = {{.active=true, .level=1}, {.active=true, .type=1, .path=2, .level=1}};
+  BattleRound round = {0};
+  round.enemies[0] = (Initiative){enemy->card, enemy->rating, READY_TO_ACT};
+  CommandMenu menu = {0};
   for(unsigned i = 0; i < 2; i++) {
     Hero *hero = &heroes[i];
     const Level *start = &assets.growth[hero->path].levels[0];
     hero->power = start->powerGain;
     hero->hp = hero->maxHp = start->maxHp;
     hero->ki = hero->maxKi = start->kiGain;
-    BattleCard played;
-    CHECK(play_card(&hand, 0, &played));
+    hero->rating = start->rating;
+    menu.heroes[i] = (CommandHero){
+      .available=true, .rating=hero->rating, .school=assets.types[hero->type].school,
+      .canUseTechnique=can_use_technique(&assets.moves[hero->type], hero->ki)
+    };
+  }
+  start_commands(&menu, &round, &hand);
+  /* Menu opening and the animation between commands still use scene timing. */
+  for(unsigned frame = 3978; frame <= 4289 && menu.step != COMMANDS_DONE; frame++) {
+    if(!(pressed[frame] & 0x100)) continue;
+    CHECK(confirm_command(&menu, &round, &hand, &party));
+    if(menu.step == CHOOSE_HERO) frame += 71;
+  }
+  CHECK(menu.step == COMMANDS_DONE && hand.count == 3);
+  CHECK(menu.targets[0] == AUTO_TARGET && menu.targets[1] == 0);
+  for(unsigned i = 0; i < 2; i++) {
+    Turn turn = next_turn(&round, &rng);
+    CHECK(turn.side == ALLY_TURN && turn.slot == i);
+    unsigned target = resolve_target(&party, menu.targets[turn.slot]);
+    CHECK(target < ENEMY_SLOTS);
+    enemy = &party.slots[target];
+    Hero *hero = &heroes[turn.slot];
+    BattleCard played = round.allies[turn.slot].card;
+    round.allies[turn.slot].state = ALREADY_ACTED;
     Strike strike = {
       .attacker={.power=hero->power, .school=assets.types[hero->type].school,
                  .schoolBonusAllowed=true, .card=played,
                  .strength=assets.moves[hero->type].entries[0].strength},
       .target={.power=enemy->power, .maxHp=enemy->maxHp, .school=enemy->school,
                .schoolBonusAllowed=true, .card=enemy->card, .defense=enemy->defense},
-      .attackNumber=record_target(&sequence, false, 0)
+      .attackNumber=record_target(&sequence, false, target)
     };
     DamageRoll roll = calculate_damage(&strike);
     CHECK(roll.damage == (i ? 31 : 37));
     HitResult hit = apply_hit(enemy->hp, roll.damage, enemy_hit_rules(enemy->type, group, false));
     CHECK(hit.hp == (i ? 0 : 8) && hit.defeated == (i == 1));
     enemy->hp = hit.hp;
-    if(hit.defeated) CHECK(count_defeat(&rewards, &assets.catalog, 0));
+    if(hit.defeated) CHECK(count_defeat(&rewards, &assets.catalog, target));
   }
   CHECK(rewards.experience == 7);
   for(unsigned i = 0; i < 2; i++) {
@@ -370,7 +393,7 @@ static void test_flight_path(const Terrain *map, const char *inputs, bool victor
     if(result.encounter == ENCOUNTER_DUE) {
       if(victory) {
         CHECK(animation == 59 && !encounters);
-        test_victory(result.group);
+        test_victory(result.group, pressed);
         return;
       }
       CHECK(frame == 3540 && result.group == 3 && !encounters);

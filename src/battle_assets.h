@@ -2,14 +2,7 @@
 #define BATTLE_ASSETS_H
 #include "engine/progression.h"
 
-enum { REV1_GROUPS = 112, REV1_ENEMIES = 105, REV1_MOVES = 9 };
-typedef struct {
-  uint8_t id, parameter, strength;
-} BattleMove;
-typedef struct {
-  unsigned count;
-  BattleMove entries[REV1_MOVES];
-} MoveList;
+enum { REV1_GROUPS = 112, REV1_ENEMIES = 105 };
 typedef struct {
   EnemyFormation groups[REV1_GROUPS];
   EnemyType types[REV1_ENEMIES];

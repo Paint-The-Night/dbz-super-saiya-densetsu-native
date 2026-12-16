@@ -113,7 +113,47 @@ static void test_combat(void) {
   CHECK(calculate_damage(&strike).damage == 0xffffff);
 }
 
+static void test_round(void) {
+  EnemyParty party = {0};
+  party.slots[3].present = party.slots[4].present = true;
+  BattleRound round = {0};
+  round.enemies[3] = (Initiative){{5,1,4}, 3, READY_TO_ACT};
+  RandomStreams rng = {0};
+  CHECK(next_turn(&round, &rng).side == ROUND_OVER);
+  PlayerHand hand = {.cards={{7,2,7},{4,3,0}}, .count=2};
+  CommandMenu menu = {0};
+  menu.heroes[2] = menu.heroes[6] = (CommandHero){.available=true, .school=1};
+  start_commands(&menu, &round, &hand);
+  CHECK(menu.cursor == 2);
+  menu.cursor = 6;
+  CHECK(confirm_command(&menu, &round, &hand, &party));
+  menu.cursor = 1;
+  CHECK(confirm_command(&menu, &round, &hand, &party));
+  CHECK(menu.step == CHOOSE_TARGET && menu.cursor == 0);
+  menu.cursor = 2;
+  CHECK(!confirm_command(&menu, &round, &hand, &party) && hand.count == 2);
+  menu.cursor = 4;
+  CHECK(confirm_command(&menu, &round, &hand, &party));
+  CHECK(menu.targets[6] == 4 && menu.cursor == 2);
+  CHECK(confirm_command(&menu, &round, &hand, &party));
+  CHECK(confirm_command(&menu, &round, &hand, &party));
+  CHECK(menu.step == CONFIRM_AUTO);
+  CHECK(confirm_command(&menu, &round, &hand, &party));
+  CHECK(menu.step == COMMANDS_DONE && menu.targets[2] == AUTO_TARGET);
+  Turn turn = next_turn(&round, &rng);
+  CHECK(turn.side == ALLY_TURN && turn.slot == 2);
+  round.allies[2].state = ALREADY_ACTED;
+  turn = next_turn(&round, &rng);
+  CHECK(turn.side == ENEMY_TURN && turn.slot == 3);
+  round.enemies[3].state = ALREADY_ACTED;
+  turn = next_turn(&round, &rng);
+  CHECK(turn.side == ALLY_TURN && turn.slot == 6);
+  round.allies[6].state = ALREADY_ACTED;
+  CHECK(next_turn(&round, &rng).side == ROUND_OVER && rng.first == 0);
+}
+
 int main(void) {
+  test_round();
   test_player_hand();
   test_combat();
   test_progression();

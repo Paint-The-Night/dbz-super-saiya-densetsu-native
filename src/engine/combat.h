@@ -2,6 +2,46 @@
 #define ENGINE_COMBAT_H
 #include "battle.h"
 
+typedef enum { UNCOMMITTED, READY_TO_ACT, ALREADY_ACTED } TurnState;
+typedef struct {
+  BattleCard card;
+  uint8_t rating;
+  TurnState state;
+} Initiative;
+typedef struct {
+  Initiative allies[ALLY_SLOTS], enemies[ENEMY_SLOTS];
+} BattleRound;
+typedef enum { ROUND_OVER, ALLY_TURN, ENEMY_TURN } TurnSide;
+typedef struct { TurnSide side; unsigned slot; } Turn;
+
+/* The caller marks a fighter ALREADY_ACTED after resolving the turn. */
+Turn next_turn(const BattleRound *round, RandomStreams *rng);
+
+/* Normal command entry. Cursor positions refer to hero slots, packed
+ * hand indices or enemy display columns, depending on the current step. */
+typedef enum {
+  CHOOSE_HERO, CHOOSE_CARD, CHOOSE_TARGET, CONFIRM_AUTO, CHOOSE_TECHNIQUE, COMMANDS_DONE
+} CommandStep;
+enum { AUTO_TARGET = ENEMY_SLOTS };
+typedef struct {
+  bool available, forceAuto, canUseTechnique;
+  uint8_t school, rating;
+} CommandHero;
+typedef struct {
+  CommandHero heroes[ALLY_SLOTS];
+  unsigned targets[ALLY_SLOTS];
+  CommandStep step;
+  unsigned cursor, hero, card;
+} CommandMenu;
+
+void start_commands(CommandMenu *menu, const BattleRound *round, const PlayerHand *hand);
+bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
+                     const EnemyParty *party);
+
+/* Ordinary attacks search forward from the chosen slot, wrapping once.
+ * Returns ENEMY_SLOTS when no opponents remain. */
+unsigned resolve_target(const EnemyParty *party, unsigned target);
+
 typedef struct {
   uint32_t power;
   uint16_t maxHp;

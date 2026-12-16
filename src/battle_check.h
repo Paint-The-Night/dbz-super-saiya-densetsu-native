@@ -5,6 +5,10 @@
 
 typedef struct BattleCheck {
   BattleAssets assets;
+  Turn turn;
+  RandomStreams turnRng;
+  bool choosing;
+  unsigned turns;
   BattleCard playerCard;
   RandomStreams playerRng;
   bool playerDrawing;
@@ -35,5 +39,5 @@ typedef struct BattleCheck {
 } BattleCheck;
 
 void observe_battle(BattleCheck *check, unsigned site, const uint8_t *ram,
-                    bool mapped, uint8_t type);
+                    bool mapped, uint8_t type, unsigned y);
 #endif

@@ -162,9 +162,40 @@ static void predict_hit(BattleCheck *c, const uint8_t *ram) {
   c->applying = true;
 }
 
+static Initiative read_initiative(const uint8_t *p, bool ally) {
+  Initiative actor = {.card={p[20],p[21],p[22]}, .rating=p[14]};
+  if((p[0] & 0x40) && (!ally || (p[24] & 0x80)))
+    actor.state = (p[24] & 0x70) == 0x70 ? ALREADY_ACTED : READY_TO_ACT;
+  return actor;
+}
+
+static void predict_turn(BattleCheck *c, const uint8_t *ram) {
+  BattleRound round;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    round.allies[i] = read_initiative(ram + 0xb00 + 32*i, true);
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++)
+    round.enemies[i] = read_initiative(ram + 0xe00 + 32*i, false);
+  c->turnRng = streams(ram);
+  c->turn = next_turn(&round, &c->turnRng);
+  c->choosing = true;
+}
+
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
-                    bool mapped, uint8_t type) {
+                    bool mapped, uint8_t type, unsigned y) {
   switch(site) {
+    case 0x05b20e:
+      if(mapped) predict_turn(c, ram);
+      else c->skipped++;
+      break;
+    case 0x05b2b8:
+      if(!c->choosing) return;
+      c->failed |= !same_streams(c->turnRng, ram) ||
+                   (ram[4] != 0) != (c->turn.side != ROUND_OVER) ||
+                   (ram[3] != 0) != (c->turn.side == ENEMY_TURN) ||
+                   (ram[4] && y != 32*c->turn.slot);
+      c->choosing = false;
+      c->turns++;
+      break;
     case 0x01c257:
       if(!mapped) { c->skipped++; return; }
       c->playerRng = streams(ram);

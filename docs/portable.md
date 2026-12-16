@@ -422,6 +422,38 @@ all 390 entries. The latter reads only the first strength byte. Move
 zero is first in every list. The second strength byte and the meaning
 of the parameter still need investigation.
 
+## Commands and turn order
+
+`start_commands` selects the first available hero without a command.
+`confirm_command` advances from the hero to a card in the packed hand.
+For ordinary attacks it records the chosen card and target, removes
+the card and moves to the next hero. Callers can set the cursor at
+each step. The desktop host still handles cursor movement, cancellation
+and animation.
+
+- $01:9C33 offers automatic targeting on a matching school, suit 7
+  or a forced automatic command. Suit 5 takes precedence. It opens
+  the technique menu if eligible and otherwise goes to manual targeting.
+  Technique selection and execution remain outside this command loop.
+- $03:87D6 requires positive Ki and an affordable technique. The cost
+  table at $03:884B is indexed by move ID. The scan tests the first
+  technique even in a two-entry list. For longer lists it stops before
+  the final entry. Tests compare all 390 costs and 26,985 eligibility
+  decisions with Rev 1.
+- $01:9CD1 and $01:9DBC map screen columns to enemy slots 3, 1, 0,
+  2, 4. The manual cursor starts on the first occupied column. At
+  attack time $05:ADC7 searches in slot order from the selected enemy,
+  wrapping past the last slot. Automatic targeting starts at slot 0.
+  Tests compare 1,240 menu choices and 186 target searches across
+  every nonempty enemy layout. Special targeting scripts remain separate.
+- $05:B20E scans heroes then enemies in slot order. Higher attack
+  rank wins, followed by defense rank and rating. An exact tie
+  consumes one draw from the first random stream. A set bit 6
+  replaces the current leader. A committed hero enables the enemy
+  scan even after that hero acts. The ROM test compares the selected
+  side, slot and both random streams for 32,768 cases. Desktop
+  verification repeats these checks at each turn decision.
+
 ## Damage and hit resolution
 
 The portable rules in `src/engine/combat.c` take combatants, two cards,
@@ -461,9 +493,12 @@ first encounter. It passes the selected group directly to
 The party has a single type 3 enemy with 45 HP, 338 power and defense 20.
 Its card comes from the enemy draw routine. The heroes' starting stats
 come from the first level of growth paths 0 and 2. The test deals the
-player hand from the opening seeds, chooses the first card for each hero
-in the observed order and reads strength from each hero's first move.
-No player card values or damage results are injected.
+player hand from the opening seeds. Starting at frame 3,978 it processes
+A presses from the input file, allowing 72 frames between a confirmed
+command and the next hero menu. The first hero confirms automatic
+targeting. The second selects the center column. Both resolve to slot
+zero. Initiative puts the two heroes ahead of the enemy. The test
+uses each hero's basic move and calculates both damage amounts.
 
 | Strike | Effective power | Attack factor | Defense factor | Damage | HP left |
 |---|---:|---:|---:|---:|---:|
@@ -473,7 +508,7 @@ No player card values or damage results are injected.
 The C test records the defeat and distributes seven experience points
 to each hero. It executes no CPU instructions from the cartridge during
 this sequence. The test still uses scene timing fixtures and excludes
-the command UI, combat animation and battle-to-field transition.
+cursor movement, combat animation and the battle-to-field transition.
 
 ## Experience and growth
 
