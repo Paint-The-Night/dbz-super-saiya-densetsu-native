@@ -392,6 +392,7 @@ static void predict_ki(BattleCheck *c, const uint8_t *ram) {
 static bool predict_return(BattleCheck *c, const uint8_t *ram) {
   if((ram[0x1648] & 128) && ram[0x1d8] == 4) return false;
   Encounter b = {.phase=VICTORY, .rules=battle_rules(&c->assets)};
+  read_slots(&b.enemies, ram, 0x40);
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const uint8_t *p = ram + 0xb00 + 32*i;
     b.heroes[i] = read_hero(p);
@@ -597,6 +598,7 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
     case 0x1d8c66:
       if(!c->scoring) return;
       c->failed |= c->rewards.experience != triple(ram + 0x14f3);
+      c->lastDefeatTotal = c->rewards.experience;
       c->defeats++;
       c->scoring = false;
       break;

@@ -63,11 +63,26 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
   return true;
 }
 
+bool begin_field_encounter(Encounter *b, BattleRules rules, const FieldParty *party,
+                           const EnemyFormation *groups, size_t count, unsigned group,
+                           RandomStreams *rng) {
+  if(b->phase != NO_BATTLE || !party || !groups || group >= count || !rng ||
+     !rules.catalog || !rules.catalog->types) return false;
+  EnemyParty enemies = {0};
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) enemies.slots[i].type = party->enemyTypes[i];
+  RandomStreams rolls = *rng;
+  if(!prepare_enemy_party(&enemies, &groups[group], rules.catalog, &rolls) ||
+     !begin_encounter(b, rules, group, party->heroes, &enemies, &party->hand)) return false;
+  *rng = rolls;
+  return true;
+}
+
 bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
                      RandomStreams *rng, uint8_t phase) {
   if(b->phase != VICTORY || !party || !deck || !rng || !b->rules.growth ||
      b->hand.count > HAND_SIZE) return false;
   FieldParty next = {.hand=b->hand};
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) next.enemyTypes[i] = b->enemies.slots[i].type;
   for(unsigned i = 0; i < GROWTH_PATHS; i++) next.fallen[i] = party->fallen[i];
   unsigned slot = 0;
   bool guestLeft = false;

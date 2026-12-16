@@ -180,7 +180,15 @@
       "expected_counts": {
         "round_move_checks": 2,
         "enemy_command_checks": 2,
-        "enemy_hand_checks": 2,
+        "enemy_hand_checks": 3,
+        "enemy_card_checks": 15,
+        "field_checks": 822,
+        "encounter_checks": 822,
+        "encounters_due": 2,
+        "group_checks": 2,
+        "formation_checks": 2,
+        "battle_opening_checks": 2,
+        "reward_start_checks": 2,
         "player_card_checks": 9,
         "initiative_checks": 5,
         "accuracy_checks": 3,
@@ -196,7 +204,7 @@
         "last_defeat_total": 7,
         "battle_skipped": 0
       },
-      "notes": "Disable the first enemy with move $04 and win in round two."
+      "notes": "Disable the first enemy, win in round two, then fly east into the next fight."
     },
     {
       "id": "ja_technique",

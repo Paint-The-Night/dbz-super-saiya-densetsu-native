@@ -858,8 +858,8 @@ readers and executes no cartridge instructions.
    the heroes already have their experience and level gains. On `DEFEAT`
    no rewards are distributed.
 5. After ordinary victories call `return_to_field` with a persistent
-   `FieldParty` initialized to zero for a new game. Pass its heroes and
-   hand to the next `begin_encounter`. The completed battle enters
+   `FieldParty` initialized to zero for a new game. Pass it to
+   `begin_field_encounter` for the next group. The completed battle enters
    `NO_BATTLE`, preventing a second refill.
 
 The caller must keep other special effects and
@@ -899,7 +899,7 @@ The portable engine does not yet simulate the intervening animation.
 
 The second field test uses `tests/victory.inputs` and stops flight at the
 first encounter. It passes the selected group directly to
-`prepare_enemy_party`, using observed battle-entry seeds 5869 and 7FCD.
+`begin_field_encounter`, using observed battle-entry seeds 5869 and 7FCD.
 The party has a single type 3 enemy with 45 HP, 338 power and defense 20.
 Its card comes from the enemy draw routine. The heroes' starting stats
 come from the first level of growth paths 0 and 2. The test deals the
@@ -994,3 +994,37 @@ and both random streams at $06:E8ED. The four victory recordings each
 require one `party_return_checks` comparison. Scripted guest arrivals
 before this routine and the special scene that bypasses party
 compaction remain outside the portable exit.
+
+### Starting another encounter
+
+For a new game, populate the initial heroes and deal the starting hand
+into a zeroed `FieldParty`. Initialize `Encounter` to zero. After
+`tick_field` reports `ENCOUNTER_DUE`, pass the selected group index,
+formation table and its length to `begin_field_encounter`. Supply the
+random streams at formation setup. The function prepares enemies and
+opens commands together. It leaves the streams and encounter unchanged
+if either operation fails. Scripted parties can still use
+`begin_encounter` directly.
+
+Empty enemy slots retain type IDs between battles. The next hand uses
+those profiles even in vacant positions. The field party keeps these IDs
+alongside the heroes and player hand. Turn timers, move selections and
+accumulated rewards reset for the new fight.
+
+The two-round replay resumes with the original position and camera.
+The host supplies the end of the reward sequence at input frame 6,987
+and counter 6. The field loop pauses flight, looks up the region again,
+and restores encounter pressure from the region and flight speed. Flight
+resumes on a right press, then X boosts the speed to four pixels per tick.
+A second encounter triggers on input frame 7,239. Input takes effect on
+the following emulated frame.
+
+The standalone test compares two SHA-256 digests from all 822 entries
+to $00:976E. The first covers four little-endian position words per tick
+(player X/Y and camera X/Y). The second covers five bytes per tick
+(frame counter, pressure, countdown, zone and horizontal speed).
+The second formation starts at $01:F692 with observed seeds $54CC
+and $4B25. The test checks the resulting five enemy cards, final streams,
+hero HP, Ki and experience, and the five carried player cards. It stops
+before choosing the next command. Scene delays and the formation seeds
+are still supplied by the fixture.

@@ -91,8 +91,16 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
 typedef struct {
   Hero heroes[ALLY_SLOTS];
   Hero fallen[GROWTH_PATHS];
+  /* Vacant slots still draw cards using their previous occupant's profile. */
+  uint8_t enemyTypes[ENEMY_SLOTS];
   PlayerHand hand;
 } FieldParty;
+
+/* Start a normal field battle using the group selected by tick_field.
+ * Initialize the encounter to zero once, then reuse it after return_to_field. */
+bool begin_field_encounter(Encounter *battle, BattleRules rules, const FieldParty *party,
+                           const EnemyFormation *groups, size_t count, unsigned group,
+                           RandomStreams *rng);
 
 /* Ordinary victory. Preserve previously fallen heroes in the supplied field
  * party. The caller supplies the random streams and phase at the final deal. */

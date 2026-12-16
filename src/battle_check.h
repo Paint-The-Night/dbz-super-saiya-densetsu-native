@@ -43,6 +43,7 @@ typedef struct BattleCheck {
   bool rolling, applying;
   unsigned rolls, hits, targetAddress;
   BattleRewards rewards;
+  uint32_t lastDefeatTotal;
   Hero hero;
   GrowthResult growth;
   unsigned heroOffset, rewardStarts, defeats, awards;

@@ -336,6 +336,7 @@ static void test_field_party(void) {
   b.heroes[1] = (Hero){.active=true, .type=0x4a, .hp=12};
   b.heroes[2] = hero;
   b.heroes[2].level = 3;
+  b.enemies.slots[3].type = 1;
   FieldParty field = {.fallen={[1]={.active=true, .power=230}}};
   RandomStreams rng = {12,37};
   PlayerDeck deck;
@@ -349,8 +350,21 @@ static void test_field_party(void) {
   CHECK(!field.heroes[0].active && field.heroes[1].level == 2);
   CHECK(!field.heroes[2].active && field.hand.count == HAND_SIZE);
 
-  EnemyParty party = {.count=1, .slots={rival}};
-  CHECK(begin_encounter(&b, rules, 0, field.heroes, &party, &field.hand));
+  EnemyType profiles[2] = {types[0], types[1]};
+  for(unsigned i = 0; i < CARD_WEIGHTS; i++) profiles[1].cards.attack[i] = 8;
+  EnemyCatalog opponents = {.types=profiles, .typeCount=2};
+  BattleRules custom = rules;
+  custom.catalog = &opponents;
+  const EnemyFormation group = {{1,EMPTY_ENEMY,EMPTY_ENEMY,EMPTY_ENEMY,EMPTY_ENEMY}};
+  RandomStreams before = rng;
+  CHECK(!begin_field_encounter(&b, custom, &field, &group, 1, 1, &rng));
+  CHECK(!begin_field_encounter(&b, custom, &field, &group, 1, 0, &rng));
+  CHECK(rng.first == before.first && rng.second == before.second && b.phase == NO_BATTLE);
+  profiles[1].hp = 70;
+  CHECK(begin_field_encounter(&b, custom, &field, &group, 1, 0, &rng));
+  CHECK(!b.enemies.slots[3].present && b.enemies.slots[3].card.attack == 8);
+  CHECK(b.enemies.slots[2].card.attack == 0 && b.enemies.count == 1);
+  CHECK(!begin_field_encounter(&b, custom, &field, &group, 1, 0, &rng));
   CHECK(b.phase == ENTER_COMMANDS && b.heroes[1].level == 2 && !b.rewards.experience);
   CHECK(!return_to_field(&b, &field, &deck, &rng, 0));
 }

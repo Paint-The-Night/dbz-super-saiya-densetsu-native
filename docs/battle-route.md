@@ -48,7 +48,7 @@ defeat, the Ki deduction and the same seven-point experience award.
 
 ## Disabling an enemy
 
-Run the 7,500-frame fight from reset through the second round and victory.
+Run 7,500 frames from reset through victory and the next encounter.
 
 ```sh
 python3 tools/run_scenes.py --binary build/dbz-port --rom "$DBZ_ROM" --only ja_disable
@@ -70,6 +70,14 @@ sample before the attack, then checks the effect kind, remaining turns,
 hit score and grade after the animation. The report records one
 `status_checks` comparison and one observed `lost_turns` event.
 The timed game still controls animation and round transitions.
+
+The replay turns east on frame 7,000 and boosts on frame 7,010. At the
+eastern map margin the party stops advancing but the encounter clock
+continues. A second group appears on the update for input frame 7,239.
+The new enemy has 45 HP and 238 power. The report should show 822
+field updates, two formations, three enemy hands and one party return.
+The second fight starts with zero accumulated rewards. The report's
+`last_defeat_total` retains the seven points from the first fight.
 
 ## Other outcomes
 
