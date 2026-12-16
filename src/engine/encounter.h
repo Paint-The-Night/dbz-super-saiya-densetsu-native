@@ -155,6 +155,7 @@ typedef struct {
   uint32_t basePowers[GROWTH_PATHS];
 } StoryBattleState;
 
+bool train_story_reserves(StoryBattleState *state, FieldParty *party, BattleRules rules);
 bool save_party_power(uint32_t powers[GROWTH_PATHS], const Hero heroes[ALLY_SLOTS]);
 bool restore_party_power(Hero heroes[ALLY_SLOTS], const uint32_t powers[GROWTH_PATHS]);
 bool load_story_opponent(Enemy *enemy, const StoryBattleState *state);

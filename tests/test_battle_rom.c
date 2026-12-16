@@ -1771,6 +1771,71 @@ static void compare_roster(const FieldParty *party, uint8_t count) {
   for(unsigned i = 0; i < GROWTH_PATHS; i++) compare_member(0x2800+32*i, party->saved[i]);
 }
 
+static void test_story_forms(void) {
+  StoryAssets data;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  StoryProgram program = story_program(&data);
+  unsigned index[STORY_OP_COUNT] = {0};
+  for(unsigned i = 0; i < REV1_COMMANDS; i++) index[data.commands[i].op] = i;
+  BattleRules rules = battle_rules(&check.assets);
+  for(type = 0; type < 48; type++) {
+    for(first = 0; first < 3; first++) {
+      memset(ram, 0, sizeof ram);
+      FieldParty party = {0};
+      uint8_t count = 0, flags[32] = {0};
+      for(unsigned i = 0; i < 7; i++) {
+        unsigned path = (i+type)%7;
+        if(path != 2 && (type+i)%5 == 2) continue;
+        Hero *hero = &party.heroes[i];
+        unsigned level = 1+type%rules.growth[path].maximum;
+        CHECK(create_hero(hero, rules.growth, rules.catalog, path, level));
+        hero->rating = 0;
+        hero->ki = 1;
+        hero->hp = first == 2 && path != 2 ? 0 : 2;
+        put_member(0xb00+32*i, *hero);
+        count++;
+      }
+      ram[0x1bb] = count;
+      StoryOp op = first ? STORY_TRAIN_PARTY : STORY_FUSE_PICCOLO;
+      StoryCursor cursor = {.next=index[op]};
+      StoryCommand cue;
+      CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == op);
+      run(first ? 0x03cfba : 0x03d1b4);
+      CHECK(apply_story_party(&party, rules, cue, &count));
+      CHECK(!memcmp(flags, ram+0x170, sizeof flags) && ram[0x1bb] == count);
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        compare_member(0xb00+32*i, party.heroes[i]);
+        CHECK(hero_available(&party.heroes[i]) == !!(ram[0xb00+32*i]&64));
+      }
+    }
+  }
+  CHECK(data.commands[index[STORY_TRAIN_RESERVES]].op == STORY_TRAIN_RESERVES);
+  for(type = 0; type < 16; type++) {
+    for(first = 1; first <= 47; first++) {
+      memset(ram, 0, sizeof ram);
+      FieldParty party = {0};
+      StoryBattleState state = {0};
+      CHECK(recruit_hero(&party, rules, 2, first) == 0);
+      put_member(0xb00, party.heroes[0]);
+      for(unsigned path = 3; path <= 6; path++) {
+        Hero *hero = &party.saved[path];
+        CHECK(create_hero(hero, rules.growth, rules.catalog, path, 6+path));
+        if(type & (1u<<(path-3))) hero->withdrawn = true;
+        put_member(0x2800+32*path, *hero);
+      }
+      /* The original loop tests X while advancing Y. A leftover
+       * opponent bounds its scan past the roster. Compare party state
+       * only, without carrying that extra scan into the C engine. */
+      ram[0xe00] = 128;
+      ram[0xe1c] = 1;
+      run(0x03d1bf);
+      CHECK(train_story_reserves(&state, &party, rules));
+      compare_roster(&party, 0);
+      check_saved_power(&state);
+    }
+  }
+}
+
 static void test_story_roster_changes(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
@@ -2015,6 +2080,7 @@ int main(int argc, char **argv) {
   test_story_party();
   test_story_battle_state();
   test_story_roster_changes();
+  test_story_forms();
   test_gravity_training();
   test_defense_reduction();
   test_disabled_turns();

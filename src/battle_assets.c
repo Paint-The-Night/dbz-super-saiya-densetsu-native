@@ -59,9 +59,13 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
     path->fixedStats = i >= 8 && i <= 10;
     if(path->maximum > MAX_LEVEL) return false;
     unsigned address = 0x020000 + word(rom + 0x1413b + 2*i);
-    const uint8_t *p = lorom_span(rom, address, 11 * path->maximum);
+    /* Scene 102 reads Piccolo's final row directly even though normal
+     * growth stops one level earlier. */
+    if(i == 2) path->formLevel = 48;
+    unsigned rows = path->formLevel ? path->formLevel : path->maximum;
+    const uint8_t *p = lorom_span(rom, address, 11 * rows);
     if(!p) return false;
-    for(unsigned j = 0; j < path->maximum; j++, p += 11) {
+    for(unsigned j = 0; j < rows; j++, p += 11) {
       path->levels[j] = (Level){
         .powerGain=word(p) + 65536u*p[2], .experience=word(p+3) + 65536u*p[5],
         .maxHp=word(p+6), .kiGain=word(p+8), .rating=p[10]

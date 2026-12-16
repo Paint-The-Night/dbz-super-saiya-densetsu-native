@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 45 calls to 38
+Every command now decodes. The test separately counts 42 calls to 35
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -993,6 +993,32 @@ full parties, rotating slot order and fallen heroes. The two-visit route
 test supplies the damage, loss and victory to check the rematch branch
 and the level award independently of combat timing. The host still
 has to run the fights and their presentation.
+
+#### Training and transformations
+
+Event 45 trains the remaining party after the guest removals. Pass
+`STORY_TRAIN_PARTY` to `apply_story_party`. It changes the forms of
+growth paths 0 through 6 and applies the game's extra level increment.
+A gain of two advances three levels below the cap. The original form
+table has seven entries. The C routine rejects unsupported party mixes
+that would read beyond it.
+
+Event 60 can use `STORY_FUSE_PICCOLO` to select the level 48 row on
+path 2. Piccolo's ordinary growth cap stays at 47. The special row
+provides absolute power, HP and Ki and leaves experience intact.
+`refresh_hero_rating` recognizes this row on return from battle.
+The route test checks all eight combinations of the prior visit,
+training amount and transformation flags with Piccolo present.
+
+For event 76, keep the saved party and `StoryBattleState` and call
+`train_story_reserves` on the reserve training cue. The route starts
+after the victory flag and checks both withdrawn and available heroes.
+The ROM comparison covers all 16 reserve subsets at 47 mentor levels.
+The loop at $03:D237 compares X while advancing Y and can scan beyond
+the party. A leftover opponent record bounds the test fixture. The
+portable loop stops at the roster boundary. The comparison covers
+party stats, saved order and power, excluding unrelated memory touched
+by the extra scan.
 
 #### Temporary teams
 

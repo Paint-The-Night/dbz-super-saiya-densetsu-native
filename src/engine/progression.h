@@ -19,6 +19,7 @@ typedef struct {
 typedef struct {
   uint8_t minimum, maximum, heroType;
   bool fixedStats;
+  uint8_t formLevel; /* Optional stat row beyond normal progression. */
   Level levels[MAX_LEVEL];
 } GrowthPath;
 
@@ -39,6 +40,9 @@ static inline bool hero_available(const Hero *hero) {
  * starts with full HP and Ki. Existing saves use their stored totals. */
 bool create_hero(Hero *hero, const GrowthPath paths[GROWTH_PATHS], const EnemyCatalog *catalog,
                  unsigned path, unsigned level);
+/* Recompute the battle rating after a scene or a return to the field.
+ * A form-only level is valid here but cannot be acquired by recruitment. */
+bool refresh_hero_rating(Hero *hero, const GrowthPath paths[GROWTH_PATHS]);
 const Level *hero_level(const GrowthPath paths[GROWTH_PATHS], unsigned path, unsigned level);
 
 typedef enum { INVALID_GROWTH, NO_LEVEL_CHANGE, LEVEL_UP } GrowthResult;

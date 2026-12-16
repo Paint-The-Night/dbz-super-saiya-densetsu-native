@@ -197,10 +197,90 @@ bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
 
 static int restore_order(FieldParty *party, bool omitLeader);
 
+static bool refresh_ratings(FieldParty *party, BattleRules rules) {
+  if(!rules.growth) return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero *hero = &party->heroes[i];
+    if(!hero_available(hero)) continue;
+    if(!refresh_hero_rating(hero, rules.growth)) return false;
+  }
+  return true;
+}
+
+static bool train_party(FieldParty *party, BattleRules rules, unsigned gain) {
+  static const uint8_t forms[] = {0,66,0,67,71,72,73};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero *hero = &party->heroes[i];
+    if(!hero->active || hero->path == 8 || hero->path >= 11) continue;
+    if(hero->path >= sizeof forms) return false;
+    hero->type = forms[hero->path];
+    bool withdrawn = !hero_available(hero);
+    if(!train(hero, rules, hero->level+gain)) return false;
+    hero->withdrawn = withdrawn;
+  }
+  return refresh_ratings(party, rules);
+}
+
+static bool fuse_piccolo(FieldParty *party, BattleRules rules, StoryCommand cue) {
+  if(!rules.growth || cue.value >= GROWTH_PATHS) return false;
+  unsigned level = rules.growth[cue.value].formLevel;
+  if(!level || level > MAX_LEVEL) return false;
+  const Level *row = &rules.growth[cue.value].levels[level-1];
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero *hero = &party->heroes[i];
+    if(!hero_available(hero) || hero->path != cue.value) continue;
+    hero->type = cue.detail;
+    hero->level = level;
+    hero->power = row->powerGain;
+    hero->maxHp = row->maxHp;
+    hero->maxKi = row->kiGain;
+    heal(hero);
+    return refresh_ratings(party, rules);
+  }
+  return false;
+}
+
+bool train_story_reserves(StoryBattleState *state, FieldParty *party, BattleRules rules) {
+  if(!state || !party || !rules.growth) return false;
+  FieldParty next = *party;
+  StoryBattleState training = *state;
+  if(!save_party_power(training.basePowers, next.heroes) || !snapshot_party(&next, true))
+    return false;
+  Hero *mentor = &next.saved[2];
+  if(!mentor->active || !mentor->level) return false;
+  mentor->type = 61;
+  next.previousCount = 0;
+  for(unsigned path = 3; path <= 6; path++)
+    if(!hero_available(&next.saved[path])) next.previousOrder[next.previousCount++] = path;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
+  static const uint8_t forms[] = {65,68,69,70};
+  for(unsigned i = 0; i < next.previousCount; i++) {
+    unsigned path = next.previousOrder[i];
+    Hero *hero = &next.heroes[i];
+    *hero = next.saved[path];
+    if(!hero->active) continue;
+    if(hero->path != path) return false;
+    hero->type = forms[path-3];
+    if(!train(hero, rules, mentor->level-1)) return false;
+    hero->withdrawn = true;
+  }
+  if(!save_party_power(training.basePowers, next.heroes) || !refresh_ratings(&next, rules) ||
+     !snapshot_party(&next, true)) return false;
+  *state = training;
+  *party = next;
+  return true;
+}
+
 bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, uint8_t *count) {
   if(!party || !count) return false;
   FieldParty next = *party;
   unsigned path = cue.value;
+  if(cue.op == STORY_TRAIN_PARTY || cue.op == STORY_FUSE_PICCOLO) {
+    bool ok = cue.op == STORY_TRAIN_PARTY ? train_party(&next, rules, cue.value)
+                                          : fuse_piccolo(&next, rules, cue);
+    if(ok) *party = next;
+    return ok;
+  }
   if(cue.op == STORY_RECRUIT_PAIR) {
     unsigned slot = 0;
     while(slot < ALLY_SLOTS && hero_available(&party->heroes[slot]) &&

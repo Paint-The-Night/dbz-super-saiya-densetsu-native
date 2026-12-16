@@ -106,6 +106,7 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
     case STORY_WALK: case STORY_MOVE_ACTOR:
       next.cameraLocked = false;
       break;
+    case STORY_TRAIN_PARTY: flags[19] |= 32; break;
     case STORY_SELECT_FIGHTERS:
       command.value = (flags[4]&8) ? (flags[3]>>1)&15 : flags[2]&15;
       break;

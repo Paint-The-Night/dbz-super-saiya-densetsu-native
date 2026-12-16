@@ -168,15 +168,7 @@ bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
       next.saved[hero.path] = hero;
       continue;
     }
-    if(hero.type == 0x54) {
-      hero.rating = 1;
-    } else {
-      const GrowthPath *path = &b->rules.growth[hero.path];
-      if(hero.level < path->minimum) hero.level = path->minimum;
-      const Level *level = hero_level(b->rules.growth, hero.path, hero.level);
-      if(!level) return false;
-      hero.rating = level->rating;
-    }
+    if(!refresh_hero_rating(&hero, b->rules.growth)) return false;
     next.heroes[slot++] = hero;
   }
   refill_hand(&next.hand, deck, rng, phase);

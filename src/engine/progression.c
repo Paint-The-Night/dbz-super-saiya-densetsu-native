@@ -25,6 +25,23 @@ const Level *hero_level(const GrowthPath paths[GROWTH_PATHS], unsigned path, uns
   return &table->levels[level-1];
 }
 
+bool refresh_hero_rating(Hero *hero, const GrowthPath paths[GROWTH_PATHS]) {
+  if(!hero || !paths || hero->path >= GROWTH_PATHS) return false;
+  if(hero->type == 0x54) {
+    hero->rating = 1;
+    return true;
+  }
+  const GrowthPath *path = &paths[hero->path];
+  unsigned level = hero->level < path->minimum ? path->minimum : hero->level;
+  if(!level || level > MAX_LEVEL) return false;
+  const Level *row = level == path->formLevel ? &path->levels[level-1]
+                                              : hero_level(paths, hero->path, level);
+  if(!row) return false;
+  hero->level = level;
+  hero->rating = row->rating;
+  return true;
+}
+
 bool create_hero(Hero *hero, const GrowthPath paths[GROWTH_PATHS], const EnemyCatalog *catalog,
                  unsigned path, unsigned level) {
   if(!hero || !paths || !catalog || !catalog->types || path >= GROWTH_PATHS) return false;

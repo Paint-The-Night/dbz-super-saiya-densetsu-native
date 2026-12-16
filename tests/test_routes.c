@@ -1046,8 +1046,9 @@ static void test_training_scene(void) {
   CHECK(load_story_assets(&data, rom, 0x100000));
   CHECK(load_battle_assets(&assets, rom));
   StoryProgram program = story_program(&data);
-  for(unsigned trial = 0; trial < 4; trial++) {
-    uint8_t flags[STORY_BYTES] = {8}, count = 1;
+  for(unsigned trial = 0; trial < 8; trial++) {
+    uint8_t flags[STORY_BYTES] = {0}, count = 1;
+    if(trial < 4) flags[0] = 8;
     flags[2] = trial&1;
     flags[19] = trial&2 ? 4 : 0;
     FieldParty party = {0};
@@ -1065,7 +1066,7 @@ static void test_training_scene(void) {
       switch(cue.op) {
         case STORY_CENTER_RETURN_VIEW: center_return_view(&view, (WorldPoint){650,730}); break;
         case STORY_CHECK_MEMBER: CHECK(apply_story_condition(&view, cue, flags)); break;
-        case STORY_TRAIN_HERO:
+        case STORY_TRAIN_HERO: case STORY_REMOVE_HERO: case STORY_FUSE_PICCOLO:
           CHECK(apply_story_party(&party, battle_rules(&assets), cue, &count));
           break;
         case STORY_FLASH_PALETTE: {
@@ -1082,11 +1083,27 @@ static void test_training_scene(void) {
         default: break;
       }
     }
-    CHECK(cursor.ended && lastMessage == 270 && uploads == 28);
+    bool fuse = trial == 6;
+    bool extra = trial >= 4 && !fuse;
+    CHECK(cursor.ended && lastMessage == (fuse ? 269 : extra ? 268 : 270));
+    CHECK(uploads == (extra ? 56 : 28));
     CHECK(view.camera.x == 522 && view.camera.y == 610);
     CHECK(!field.walkers[0].occupied && field.walkers[1].occupied);
-    CHECK(party.heroes[0].level == (trial&1 ? 4 : 6));
-    CHECK(!!(flags[0]&128) == (trial == 2));
+    CHECK(!!(flags[0]&128) == ((trial&3) == 2));
+    if(!fuse) {
+      CHECK(party.heroes[0].level == (trial&1 ? 4 : 6) + (extra ? 2 : 0));
+      continue;
+    }
+    Hero fused = party.heroes[0];
+    CHECK(fused.type == 62 && fused.level == 48 && fused.rating == 10);
+    CHECK(fused.hp == 710 && fused.ki == 124 && fused.power == 1900000);
+    CHECK(!hero_level(assets.growth, 2, 48));
+    CHECK(award_experience(&fused, assets.growth, 1000) == NO_LEVEL_CHANGE);
+    Encounter completed = {.phase=VICTORY,.rules=battle_rules(&assets)};
+    completed.heroes[0] = fused;
+    RandomStreams rng = {0};
+    CHECK(return_to_field(&completed, &party, &assets.deck, &rng, 0));
+    CHECK(party.heroes[0].level == 48 && party.heroes[0].rating == fused.rating);
   }
 }
 
@@ -1342,6 +1359,83 @@ static void test_guest_event(void) {
   CHECK(cursor.ended && lastMessage == 208 && !objects.walkers[0].occupied);
   CHECK(count == 4 && party.heroes[2].path == 9 && party.heroes[3].path == 10);
   CHECK(party.heroes[4].path == 12 && party.heroes[4].hp == 23 && party.heroes[4].ki == 4);
+}
+
+static void test_party_training(void) {
+  StoryAssets data;
+  BattleAssets assets;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom));
+  StoryProgram program = story_program(&data);
+  BattleRules rules = battle_rules(&assets);
+  for(unsigned present = 0; present < 2; present++) {
+    FieldParty party = {0};
+    uint8_t count = 1, flags[STORY_BYTES] = {0};
+    CHECK(recruit_hero(&party, rules, 1, 12) == 0);
+    if(present) CHECK(recruit_hero(&party, rules, 3, 11) == count++);
+    StoryCursor story;
+    CHECK(begin_story(&story, &program, 45));
+    unsigned lastMessage = 0;
+    DialogueState view = {.heroes=party.heroes};
+    for(unsigned i = 0; !story.ended && i < 60; i++) {
+      StoryCommand cue;
+      CHECK(step_story(&story, &program, flags, &cue));
+      switch(cue.op) {
+        case STORY_RECRUIT: case STORY_REMOVE_HERO: case STORY_TRAIN_PARTY:
+          CHECK(apply_story_party(&party, rules, cue, &count));
+          break;
+        case STORY_CHECK_MEMBER: CHECK(apply_story_condition(&view, cue, flags)); break;
+        case STORY_DIALOGUE: lastMessage = cue.value; break;
+        case STORY_SCENE: CHECK(false); break;
+        default: break;
+      }
+    }
+    CHECK(story.ended && (flags[19]&32) && lastMessage == (present ? 234 : 309));
+    CHECK(party.heroes[0].type == 66 && party.heroes[0].level == 15);
+    if(present) CHECK(party.heroes[1].type == 67 && party.heroes[1].level == 14);
+    CHECK(count == 2+present && party.heroes[count-1].path == 8);
+  }
+}
+
+static void test_reserve_training(void) {
+  StoryAssets data;
+  BattleAssets assets;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom));
+  StoryProgram program = story_program(&data);
+  BattleRules rules = battle_rules(&assets);
+  FieldParty party = {0};
+  StoryBattleState state = {0};
+  CHECK(recruit_hero(&party, rules, 2, 14) == 0);
+  for(unsigned i = 3; i <= 6; i++) {
+    CHECK(create_hero(&party.saved[i], rules.growth, rules.catalog, i, 9));
+    party.saved[i].withdrawn = i%2;
+  }
+  /* Start after the victory flag was set on the previous visit. */
+  uint8_t flags[STORY_BYTES] = {3}, count = 1;
+  StoryCursor story;
+  CHECK(begin_story(&story, &program, 76));
+  for(unsigned i = 0; !story.ended && i < 20; i++) {
+    StoryCommand cue;
+    CHECK(step_story(&story, &program, flags, &cue));
+    switch(cue.op) {
+      case STORY_TRAIN_HERO: CHECK(apply_story_party(&party, rules, cue, &count)); break;
+      case STORY_TRAIN_RESERVES: CHECK(train_story_reserves(&state, &party, rules)); break;
+      case STORY_DIALOGUE: CHECK(cue.value == 338); break;
+      case STORY_CLEAR_WINDOW: case STORY_SET_INSERT_BYTE: case STORY_IF_FLAG:
+      case STORY_OPENING_RULE: case STORY_LEVEL_GAIN: case STORY_HERO_PATH:
+      case STORY_EFFECT: case STORY_END: break;
+      default: CHECK(false);
+    }
+  }
+  CHECK(story.ended && party.saved[2].type == 61 && party.saved[2].level == 35);
+  CHECK(state.basePowers[2] == party.saved[2].power && party.previousCount == 2);
+  CHECK(party.heroes[0].path == 3 && party.heroes[1].path == 5);
+  CHECK(party.saved[3].type == 65 && party.saved[5].type == 69);
+  for(unsigned i = 3; i <= 6; i++) {
+    CHECK(party.saved[i].level == (i%2 ? 35 : 9));
+    CHECK(hero_available(&party.saved[i]) == !(i%2));
+  }
 }
 
 static void test_room_and_cast(void) {
@@ -1888,6 +1982,8 @@ int main(int argc, char **argv) {
   test_scripted_flight();
   test_gravity_route();
   test_training_scene();
+  test_party_training();
+  test_reserve_training();
   test_story_conditions();
   test_room_and_cast();
   test_temporary_party();
