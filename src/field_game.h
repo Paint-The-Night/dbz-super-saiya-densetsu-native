@@ -68,7 +68,7 @@ typedef struct {
     enum { BAG_CLOSED, BAG_BROWSE, BAG_TARGET, BAG_RECOVER } mode;
     unsigned slot, hero;
     Facing held;
-    RecoveryGoal goal;
+    BattleRecovery recovery;
   } bag;
   uint16_t balance;
   uint8_t flags[STORY_BYTES];

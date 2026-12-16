@@ -278,11 +278,31 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
   }
 }
 
+static bool can_open_battle_bag(const FieldGame *game) {
+  const Encounter *battle = &game->battle.encounter;
+  if(game->training.trainingMatch || battle->phase != ENTER_COMMANDS ||
+     battle->menu.step != CHOOSE_HERO || battle->hand.count != HAND_SIZE) return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(battle->round.allies[i].state != UNCOMMITTED) return false;
+  return true;
+}
+
 static bool step_bag(FieldGame *game, FieldControls controls) {
-  Hero *heroes = game->battle.party.heroes;
+  Encounter *battle = &game->battle.encounter;
+  bool fighting = battle->phase != NO_BATTLE;
+  Hero *heroes = fighting ? battle->heroes : game->battle.party.heroes;
+  BattleRecovery *recovery = &game->bag.recovery;
   SupportInventory *cards = &game->inventory;
   if(game->bag.mode == BAG_RECOVER) {
-    if(!tick_recovery(&heroes[game->bag.hero], game->bag.goal)) return true;
+    unsigned target = game->bag.hero;
+    Hero *hero = &heroes[target];
+    if(!tick_recovery(hero, recovery->goal)) return true;
+    if(fighting) {
+      finish_battle_recovery(hero, recovery);
+      battle->menu.heroes[target].ki = hero->ki;
+      battle->menu.heroes[target].rating = hero->rating;
+      if(!hero->path && recovery->growth) battle->basePower = hero->power;
+    }
     if(!discard_support_card(cards, game->bag.slot)) return false;
     if(game->bag.slot && game->bag.slot >= cards->count) game->bag.slot--;
     game->bag.mode = BAG_BROWSE;
@@ -305,7 +325,7 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     if(!controls.interact) return true;
     for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-      if(plan_recovery(&game->bag.goal, type, &heroes[i])) {
+      if(plan_recovery(&recovery->goal, type, &heroes[i])) {
         game->bag.hero = i;
         game->bag.mode = BAG_TARGET;
         break;
@@ -317,26 +337,34 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     unsigned step = direction == FACE_UP || direction == FACE_LEFT ? ALLY_SLOTS-1 : 1;
     for(unsigned i = 1; i <= ALLY_SLOTS; i++) {
       unsigned slot = (game->bag.hero+i*step)%ALLY_SLOTS;
-      if(plan_recovery(&game->bag.goal, type, &heroes[slot])) {
+      if(plan_recovery(&recovery->goal, type, &heroes[slot])) {
         game->bag.hero = slot;
         break;
       }
     }
   }
-  if(controls.interact) game->bag.mode = BAG_RECOVER;
+  if(controls.interact) {
+    Hero *hero = &heroes[game->bag.hero];
+    bool boosted = fighting && !hero->path && battle->tactics.surcharge;
+    if(fighting && !begin_battle_recovery(recovery, type, hero, battle->rules.growth, boosted))
+      return false;
+    game->bag.mode = BAG_RECOVER;
+  }
   return true;
 }
 
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
-  if(game->battle.encounter.phase != NO_BATTLE) return step_field_battle(game, controls);
+  bool fighting = game->battle.encounter.phase != NO_BATTLE;
+  if(fighting && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
+    return step_field_battle(game, controls);
   advance_wait(&game->battle.rng);
   if(game->talk.visible && game->talk.prompt != READING) return step_prompt(game, controls);
   if(game->talk.visible) return !controls.interact || show_page(game);
   FieldState *field = &game->field;
   if(game->bag.mode != BAG_CLOSED) return step_bag(game, controls);
-  if(controls.cards && !field->animating) {
+  if(controls.cards && (fighting || !field->animating)) {
     game->bag.mode = BAG_BROWSE;
     game->bag.held = held;
     game->bag.slot = 0;

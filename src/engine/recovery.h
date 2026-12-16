@@ -13,4 +13,16 @@ typedef struct { uint16_t hp, ki; } RecoveryGoal;
 bool plan_recovery(RecoveryGoal *goal, unsigned type, const Hero *hero);
 /* Apply one update. True when both goals have been reached. */
 bool tick_recovery(Hero *hero, RecoveryGoal goal);
+
+typedef struct {
+  RecoveryGoal goal;
+  const Level *growth;
+  bool refillKi;
+} BattleRecovery;
+
+/* Use after confirming the target. Tick the returned goal until complete,
+ * then finish once to apply the post-recovery scene. */
+bool begin_battle_recovery(BattleRecovery *effect, unsigned type, Hero *hero,
+                           const GrowthPath paths[GROWTH_PATHS], bool boosted);
+void finish_battle_recovery(Hero *hero, const BattleRecovery *effect);
 #endif

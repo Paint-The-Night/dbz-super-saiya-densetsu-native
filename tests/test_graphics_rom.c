@@ -90,10 +90,12 @@ static void run(unsigned entry) {
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
              .pc=(uint16_t)entry, .k=entry >> 16, .sp=0x1ff, .mf=true, .i=true};
   if(entry == 0x00c120) cpu.x = ram[0x73]+256u*ram[0x74];
+  if(entry == 0x05c8c5) cpu.y = ram[0x748]+256u*ram[0x749];
   if(entry == 0x01cfb2) cpu.y = ram[0x71d];
   ram[0x200] = 0xff;
   ram[0x201] = 0x8f;
   for(unsigned step = 0; step < 1000000; step++) {
+    if(entry == 0x05c8c5 && cpu.k == 5 && (cpu.pc == 0xc8e0 || cpu.pc == 0xc8f3)) return;
     if(entry == 0x00c120 && !cpu.k && (cpu.pc == 0xc11d || cpu.pc == 0xbb98)) {
       CHECK((cpu.pc == 0xbb98) == (source == CHASE_FRAMES));
       return;
@@ -2165,6 +2167,83 @@ static void test_recovery_cards(void) {
   }
 }
 
+static void test_battle_recovery(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  const unsigned cards[] = {0,1,2,3,4,8};
+  const unsigned paths[] = {0,1,2,7};
+  for(unsigned p = 0; p < 4; p++) {
+    unsigned path = paths[p];
+    for(unsigned i = 0; i < 6; i++) {
+      for(unsigned trial = 0; trial < 32; trial++) {
+        unsigned level = trial&1 ? assets.growth[path].maximum : path == 7 ? 17 : 1;
+        Hero hero;
+        CHECK(create_hero(&hero, assets.growth, &assets.catalog, path, level));
+        hero.hp = trial&2 ? 6 : 5;
+        hero.ki = 1;
+        hero.maxKi = trial&4 ? 260 : 30;
+        unsigned base = 0xb40;
+        source = path*65536+cards[i]*256+trial;
+        memset(ram, 0, sizeof ram);
+        memset(ram+0x4c00, 0, 3*GROWTH_PATHS);
+        for(unsigned n = 0; n < 6*HAND_SIZE; n++) ram[0x143+n] = 1+n%5;
+        ram[0xd7c] = cards[i];
+        ram[0x748] = 64;
+        ram[0x73b] = 0x80;
+        ram[0x61] = ram[0x4f] = 1;
+        ram[0xc36] = trial&16 ? 0x80 : 0;
+        ram[base] = trial&8 ? 0xe0 : 0xc0;
+        ram[base+1] = hero.type;
+        ram[base+2] = level;
+        ram[base+28] = path;
+        ram[base+14] = hero.rating;
+        write_point(base+3, (WorldPoint){hero.hp,hero.ki});
+        write_point(base+10, (WorldPoint){hero.maxHp,hero.maxKi});
+        for(unsigned n = 0; n < 3; n++) {
+          ram[base+7+n] = hero.power>>(8*n);
+          ram[base+15+n] = hero.experience>>(8*n);
+        }
+        BattleRecovery effect;
+        CHECK(begin_battle_recovery(&effect, cards[i], &hero, assets.growth,
+                                    (trial&8) || (!path && (trial&16))));
+        run(0x01dc12);
+        CHECK(ram[0x73c] == 1 && !!ram[0xd95] == effect.refillKi);
+        CHECK(hero.maxHp == ram[base+10]+256u*ram[base+11]);
+        CHECK(hero.maxKi == ram[base+12]+256u*ram[base+13]);
+        CHECK(hero.rating == ram[base+14]);
+        for(unsigned n = 0; n < 3; n++)
+          CHECK(ram[base+7+n] == ((hero.power>>(8*n))&255));
+        for(unsigned frame = 0; ; frame++) {
+          CHECK(frame < 2048);
+          run(0x01dc12);
+          bool done = tick_recovery(&hero, effect.goal);
+          CHECK(hero.hp == ram[base+3]+256u*ram[base+4]);
+          CHECK(hero.ki == ram[base+5]+256u*ram[base+6]);
+          CHECK(done == (ram[0x73c] == 2));
+          if(done) break;
+        }
+        /* Skip the delay, then run card removal and any level scene. */
+        ram[0x73c] = 3;
+        ram[0x1b2] = 2;
+        ram[0x100] = cards[i];
+        ram[0x101] = 0xc8;
+        ram[0x102] = 23;
+        ram[0x103] = 0x44;
+        ram[0xd7d] = 48;
+        run(0x01dc12);
+        CHECK(ram[0x1b2] == 1 && ram[0x100] == 23 && ram[0x101] == 0x44);
+        if(ram[0x24] == 0x84) run(0x05c8c5);
+        for(unsigned n = 0; n < 6*HAND_SIZE; n++) CHECK(ram[0x143+n] == 1+n%5);
+        finish_battle_recovery(&hero, &effect);
+        CHECK(hero.ki == ram[base+5]+256u*ram[base+6]);
+        CHECK(hero.level == ram[base+2]);
+        for(unsigned n = 0; n < 3; n++)
+          CHECK(ram[base+15+n] == ((hero.experience>>(8*n))&255));
+      }
+    }
+  }
+}
+
 static void test_shops(void) {
   CardShop shop;
   unsigned shops = 0, listings = 0;
@@ -2817,6 +2896,7 @@ int main(int argc, char **argv) {
   test_shop_cursor();
   test_shops();
   test_recovery_cards();
+  test_battle_recovery();
   test_shop_prompt();
   test_search();
   test_search_terrain();

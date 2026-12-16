@@ -870,6 +870,50 @@ static void test_field_player(void) {
   CHECK(game.field.player.stopped);
 }
 
+static void test_battle_items(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  CHECK(start_field_game(&game, rom, 0x100000));
+  game.inventory = (SupportInventory){.count=1,.cards={{FULL_HP_CARD,200}}};
+  Hero *field = game.battle.party.heroes;
+  field[0].hp = 5;
+  field[0].ki = 0;
+  CHECK(start_field_battle(&game, 0));
+  Encounter *battle = &game.battle.encounter;
+  Hero *goku = &battle->heroes[0];
+  PlayerHand hand = battle->hand;
+  CHECK(step_field_game(&game, open) && game.bag.mode == BAG_BROWSE);
+  CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_TARGET);
+  CHECK(step_field_game(&game, back) && goku->maxHp == 80 && goku->hp == 5);
+  CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
+  CHECK(game.bag.mode == BAG_RECOVER && goku->maxHp == 88 && goku->level == 1);
+  for(unsigned i = 0; i < 14; i++) {
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE}));
+    CHECK(render_field_game(&game, screen));
+  }
+  CHECK(game.bag.mode == BAG_BROWSE && game.inventory.count == 0);
+  CHECK(goku->level == 2 && goku->hp == 88 && goku->ki == 16);
+  CHECK(battle->basePower == goku->power && battle->menu.heroes[0].rating == goku->rating);
+  CHECK(battle->menu.heroes[0].ki == 16 && field[0].hp == 5);
+  CHECK(step_field_game(&game, back) && battle->phase == ENTER_COMMANDS);
+  CHECK(battle->hand.count == hand.count);
+  for(unsigned i = 0; i < hand.count; i++) check_card(battle->hand.cards[i], hand.cards[i]);
+  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.autoFight=true}));
+  CHECK(battle->phase == VICTORY && step_field_game(&game, confirm));
+  CHECK(field[0].level == 2 && field[0].hp == 88 && field[0].ki == 16);
+
+  CHECK(start_field_game(&game, rom, 0x100000) && start_field_battle(&game, 0));
+  CHECK(step_field_game(&game, confirm) && battle->menu.step == CHOOSE_CARD);
+  CHECK(step_field_game(&game, open) && game.bag.mode == BAG_CLOSED);
+  visit_trainer(&game, 40);
+  for(unsigned i = 0; i < 5; i++) CHECK(step_field_game(&game, confirm));
+  CHECK(game.training.trainingMatch && battle->phase == ENTER_COMMANDS);
+  CHECK(step_field_game(&game, open) && game.bag.mode == BAG_CLOSED);
+}
+
 static void test_field_battles(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -2709,6 +2753,7 @@ int main(int argc, char **argv) {
   test_field_shop();
   test_field_recovery();
   test_field_battles();
+  test_battle_items();
   test_first_house();
   test_dialogue_playback();
   test_script_paths();

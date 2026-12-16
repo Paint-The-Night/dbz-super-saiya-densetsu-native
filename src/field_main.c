@@ -49,7 +49,7 @@ static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SD
     if(inBattle != (game->battle.encounter.phase != NO_BATTLE)) {
       inBattle = !inBattle;
       SDL_SetWindowTitle(window, inBattle ?
-        "Battle  |  Arrows select   Z confirm   X back   A auto   R run" : fieldTitle);
+        "Battle  |  Arrows select   Z confirm   X back   C cards   A auto   R run" : fieldTitle);
     }
     if(SDL_UpdateTexture(texture, NULL, screen, sizeof screen[0]) ||
        SDL_RenderClear(renderer) || SDL_RenderCopy(renderer, texture, NULL, NULL)) return false;

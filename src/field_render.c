@@ -340,7 +340,8 @@ static const char *card_description(unsigned type) {
 
 static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   const SupportInventory *cards = &game->inventory;
-  const Hero *heroes = game->battle.party.heroes;
+  const Encounter *battle = &game->battle.encounter;
+  const Hero *heroes = battle->phase == NO_BATTLE ? game->battle.party.heroes : battle->heroes;
   unsigned slot = game->bag.slot;
   bool choosing = game->bag.mode != BAG_BROWSE;
   BattleImage panel;
@@ -376,7 +377,17 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
 }
 
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
-  if(game->battle.encounter.phase != NO_BATTLE) return render_field_battle(game, screen);
+  if(game->battle.encounter.phase != NO_BATTLE) {
+    if(game->bag.mode == BAG_CLOSED) return render_field_battle(game, screen);
+    BattleImage sky = game->battle.backdrop;
+    if(!draw_enemy_party(&sky, &game->battle.encounter.enemies, &game->battle.rules.catalog,
+                         game->battle.art)) return false;
+    memset(screen, 0, sizeof(FieldScreen));
+    /* Frame the enemies between the inventory grid and the party panel. */
+    memmove(sky.color, sky.color+40, 130*sizeof sky.color[0]);
+    paint_panel(screen, &sky, 0, 8, BATTLE_WIDTH, 130);
+    return paint_bag(game, screen);
+  }
   WorldPoint camera = game->field.camera.position;
   for(unsigned y = 0; y < FIELD_HEIGHT; y++)
     terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},

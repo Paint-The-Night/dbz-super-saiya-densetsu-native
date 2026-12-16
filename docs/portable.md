@@ -911,7 +911,30 @@ The ROM test enters the dispatcher at $01:DC12 in field mode for
 six cards and 17 deficits per stat. It compares acceptance, every HP
 and Ki update and the completion frame across 1,734 cases. The harness
 skips the sound trigger and stops before the post-recovery delay.
-Battle effects, including the special low-HP branch, remain separate.
+
+### Battle recovery cards
+
+At the first hero prompt in a normal battle, C opens the inventory.
+The menu uses the current encounter roster. It refreshes command Ki,
+rating and base power after recovery. The new values return to the
+field through the normal party update. Training disables support cards.
+
+At 1–5 HP, card 0 or 8 can trigger growth for paths 0, 1 and 7.
+`begin_battle_recovery` follows $01:DC9D, including the boost checks
+and cap branch. It updates power, maximum stats and rating from the
+next growth row. After recovery, $01:DDB0 copies the low byte of
+maximum Ki, even at the cap. The level scene at $05:C8C5 then sets
+experience to the next threshold and increments the level if eligible.
+`finish_battle_recovery` applies those last two steps.
+
+The ROM test covers six cards, four paths and 32 combinations of HP,
+level, maximum Ki and boost flags. It compares recovery ticks, card
+removal, attack hand bytes and growth in 768 cases. It skips the delay
+and tests the stat update separately from the scene graphics.
+The standalone route also tests a 5 HP Goku recovering to 88 HP at
+level 2 and returning to the field after victory. The host currently
+resumes command selection without spending a turn. Full menu timing
+and integration with later transformations still need verification.
 
 ### Support-card shops
 
