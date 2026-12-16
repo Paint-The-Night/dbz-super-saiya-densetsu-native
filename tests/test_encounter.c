@@ -337,16 +337,16 @@ static void test_field_party(void) {
   b.heroes[2] = hero;
   b.heroes[2].level = 3;
   b.enemies.slots[3].type = 1;
-  FieldParty field = {.fallen={[1]={.active=true, .power=230}}};
+  FieldParty field = {.saved={[1]={.active=true, .power=230}}};
   RandomStreams rng = {12,37};
   PlayerDeck deck;
   for(unsigned i = 0; i < CARD_WEIGHTS; i++) deck.ranks[i] = 4;
   CHECK(!return_to_field(&b, &field, &deck, &rng, 0));
-  CHECK(b.phase == VICTORY && !field.fallen[2].active && !field.hand.count);
+  CHECK(b.phase == VICTORY && !field.saved[2].active && !field.hand.count);
   CHECK(rng.first == 12 && rng.second == 37);
   b.heroes[2].level = 2;
   CHECK(return_to_field(&b, &field, &deck, &rng, 0));
-  CHECK(field.fallen[1].power == 230 && field.fallen[2].power == 300);
+  CHECK(field.saved[1].power == 230 && field.saved[2].power == 300);
   CHECK(!field.heroes[0].active && field.heroes[1].level == 2);
   CHECK(!field.heroes[2].active && field.hand.count == HAND_SIZE);
 
@@ -407,11 +407,11 @@ static void test_new_game(void) {
   custom.growth = paths;
   PlayerDeck deck;
   for(unsigned i = 0; i < CARD_WEIGHTS; i++) deck.ranks[i] = 3;
-  FieldParty field = {.fallen={[1]={.active=true}}, .enemyTypes={1,1}};
+  FieldParty field = {.saved={[1]={.active=true}}, .enemyTypes={1,1}};
   CHECK(new_game_party(&field, custom, &deck));
   CHECK(field.heroes[0].hp == 70 && field.heroes[0].ki == 13);
   CHECK(field.heroes[1].type == 1 && field.heroes[1].power == 300);
-  CHECK(!field.heroes[2].active && !field.fallen[1].active && !field.enemyTypes[0]);
+  CHECK(!field.heroes[2].active && !field.saved[1].active && !field.enemyTypes[0]);
   CHECK(field.hand.count == HAND_SIZE && field.hand.cards[4].defense == 3);
   Hero recruit;
   CHECK(create_hero(&recruit, paths, &catalog, 0, 2));
@@ -425,8 +425,42 @@ static void test_new_game(void) {
   CHECK(field.heroes[0].hp == 42);
 }
 
+static void test_story_maps(void) {
+  GrowthPath paths[GROWTH_PATHS] = {[0]={.maximum=15}};
+  for(unsigned i = 0; i < 15; i++) {
+    paths[0].levels[i] = (Level){.experience=100*i, .maxHp=50+i, .powerGain=2, .kiGain=3};
+  }
+  BattleRules custom = rules;
+  custom.growth = paths;
+  FieldParty party = {.heroes={hero}, .hand={.count=2}};
+  CHECK(enter_story_map(&party, custom, 18, false) == 1);
+  CHECK(party.heroes[0].level == 14 && party.heroes[0].experience == 1300);
+  CHECK(party.heroes[0].hp == 63 && party.heroes[0].power == 426 && party.heroes[0].ki == 39);
+  CHECK(party.saved[0].level == 1 && party.hand.count == 2);
+  CHECK(enter_story_map(&party, custom, 18, true) == 1 && party.heroes[0].level == 14);
+  CHECK(enter_story_map(&party, custom, 18, false) == 1 && party.heroes[0].level == 15);
+  CHECK(enter_story_map(&party, custom, 1, false) == -1);
+  CHECK(party.heroes[0].level == 15 && party.saved[0].level == 14);
+  CHECK(enter_story_map(&party, custom, 32, false) == -1);
+  CHECK(recruit_hero(&party, custom, GROWTH_PATHS, 1) == ALLY_SLOTS);
+
+  party.heroes[4] = (Hero){.path=4, .active=true, .hp=45};
+  party.heroes[7] = (Hero){.path=1, .active=true, .hp=0};
+  CHECK(enter_story_map(&party, custom, 16, false) == 2);
+  CHECK(party.heroes[0].path == 1 && party.heroes[0].active && !party.heroes[0].hp);
+  CHECK(!party.heroes[1].active && party.heroes[2].path == 4);
+  CHECK(enter_story_map(&party, custom, 22, false) == 2);
+  CHECK(party.heroes[0].level == 15 && party.heroes[1].path == 4);
+  CHECK(enter_story_map(&party, custom, 9, false) == 1);
+  CHECK(party.heroes[0].path == 4 && party.previousCount == 1);
+  party.saved[12] = (Hero){.active=true, .path=12, .hp=5};
+  CHECK(enter_story_map(&party, custom, 11, false) == 1);
+  CHECK(party.heroes[0].path == 4 && party.heroes[1].path == 12);
+}
+
 int main(void) {
   test_new_game();
+  test_story_maps();
   test_escape_menu();
   test_field_party();
   test_lost_turn();

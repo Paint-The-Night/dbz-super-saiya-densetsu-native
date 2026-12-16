@@ -556,6 +556,33 @@ static void test_disable_first_enemy(void) {
   }
 }
 
+/* Exercise successive roster changes directly, without dialogue or travel. */
+static void test_story_rosters(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  BattleRules rules = battle_rules(&assets);
+  FieldParty field;
+  starting_party(&field, &assets);
+  field.heroes[1].hp = 1;
+  CHECK(enter_story_map(&field, rules, 3, false) == 1);
+  CHECK(field.heroes[0].path == 1 && field.heroes[0].level == 5);
+  CHECK(field.saved[2].hp == field.saved[2].maxHp);
+  CHECK(enter_story_map(&field, rules, 5, false) == 2);
+  CHECK(field.heroes[1].path == 2 && field.heroes[1].level == 8);
+  CHECK(enter_story_map(&field, rules, 11, false) == 5);
+  for(unsigned i = 1; i < 5; i++) {
+    CHECK(field.heroes[i].path == i+2 && field.heroes[i].level == 9);
+  }
+  CHECK(recruit_hero(&field, rules, 7, 17) == 5);
+  CHECK(enter_story_map(&field, rules, 16, false) == 6);
+  CHECK(field.hand.count == HAND_SIZE && field.heroes[5].level == 17);
+
+  Encounter battle = {0};
+  RandomStreams rng = {0x0fa8, 0x8c5f};
+  CHECK(begin_field_encounter(&battle, rules, &field, assets.groups, REV1_GROUPS, 0, &rng));
+  CHECK(battle.heroes[5].path == 7 && battle.heroes[5].hp == field.heroes[5].maxHp);
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 8);
@@ -570,6 +597,7 @@ int main(int argc, char **argv) {
   test_flight_path(&assets.map, argv[5], FOLLOW_UP_ROUTE);
   test_flight_path(&assets.map, argv[6], DISABLE_ROUTE);
   test_flight_path(&assets.map, argv[7], ESCAPE_ROUTE);
+  test_story_rosters();
   test_late_group_selection();
   test_enemy_effects();
   test_disable_first_enemy();

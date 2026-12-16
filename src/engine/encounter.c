@@ -64,17 +64,6 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
   return true;
 }
 
-bool new_game_party(FieldParty *party, BattleRules rules, const PlayerDeck *deck) {
-  if(!party || !deck) return false;
-  FieldParty start = {0};
-  RandomStreams opening = {0};
-  refill_hand(&start.hand, deck, &opening, 0);
-  if(!create_hero(&start.heroes[0], rules.growth, rules.catalog, 0, 1) ||
-     !create_hero(&start.heroes[1], rules.growth, rules.catalog, 2, 1)) return false;
-  *party = start;
-  return true;
-}
-
 static void team_power(const Encounter *b, uint32_t *partyPower, uint32_t *enemyPower) {
   Combatants heroes = {0}, enemies = {0};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
@@ -126,9 +115,10 @@ bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
                      RandomStreams *rng, uint8_t phase) {
   if(b->phase != VICTORY && b->phase != ENEMY_FLED && b->phase != PARTY_ESCAPED) return false;
   if(!party || !deck || !rng || !b->rules.growth || b->hand.count > HAND_SIZE) return false;
-  FieldParty next = {.hand=b->hand};
+  FieldParty next = *party;
+  next.hand = b->hand;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) next.enemyTypes[i] = b->enemies.slots[i].type;
-  for(unsigned i = 0; i < GROWTH_PATHS; i++) next.fallen[i] = party->fallen[i];
   unsigned slot = 0;
   bool guestLeft = false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
@@ -146,7 +136,7 @@ bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
     if(hero.path >= GROWTH_PATHS) return false;
     if(hero.type == 0x3a) hero.type = 0x39;
     if(!hero.hp) {
-      next.fallen[hero.path] = hero;
+      next.saved[hero.path] = hero;
       continue;
     }
     if(hero.type == 0x54) {

@@ -296,6 +296,48 @@ opening location (2160, 2688) this gives (2032, 2560). The game restores
 these coordinates at $00:8CBD after the separate tile upload camera
 has finished loading the map.
 
+### Story parties
+
+Use `recruit_hero` for a new member and `enter_story_map` for the roster
+portion of a story transition. The script command at $03:B1E3 searches
+for the first empty slot. A defeated hero still occupies a slot. With
+all nine slots occupied, the command replaces the leader. The script
+also increments its count in that case. The portable function returns
+the slot and keeps the array bounded to nine.
+
+The dispatch at $03:EA1E saves occupied heroes by growth path in the
+same records used for casualties after battle. It remembers the order
+of living heroes separately, except on map 22, which needs the prior
+order. The map number is the index at $03:EA55, given here in decimal.
+
+| Maps | Party on entry |
+| --- | --- |
+| 0, 2 | New level-one heroes on paths 0 and 2 |
+| 1, 7 | Heal and train path 2 or path 0 respectively |
+| 3 | Create path 1 at level 5 and heal saved path 2 |
+| 5 | Create paths 3–6 at level 9 in reserve, heal paths 1 and 2, train path 2 |
+| 8, 9 | Restore previous order after removing path 0 |
+| 11–15 | Select living heroes in order 1, 3, 4, 5, 6, 11, 12. Path 12 occupies a slot without increasing the count |
+| 16, 17 | Restore paths 1, 3, 4, 5, 6, 7 to fixed slots, including casualties |
+| 18–20 | Restore path 0 and train unless the caller supplies the flag from $0180 |
+| 22, 24 | Restore the remembered order |
+| Other entries through 31 | Leave the active roster empty |
+
+Training at $03:851B increments its target before applying the level
+cap. Map 5 requests level 7, so a level-one hero reaches level 8.
+Below the cap a hero already at the target still gains one level.
+Training adds each intervening power and Ki gain and sets experience,
+HP and rating from the final row.
+
+The CPU test runs 512 recruitment layouts and 48 rosters for each of
+32 map entries. It compares occupied slots, hero stats, saved records,
+remembered order and map party count. The portable route test calls
+maps 3, 5, 11 and 16 in sequence and enters battle with six heroes.
+These checks cover roster changes only. They omit dialogue, travel,
+plot flags and temporary status bytes. The C model uses HP to determine
+survival and assumes ordinary occupied or defeated records. It does
+not distinguish a forced presence flag on a zero-HP hero.
+
 ### Flight replay
 
 `test_flight_path` consumes button presses from `tests/flight-event.inputs`

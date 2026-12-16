@@ -92,7 +92,8 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
                      const PlayerHand *hand);
 typedef struct {
   Hero heroes[ALLY_SLOTS];
-  Hero fallen[GROWTH_PATHS];
+  Hero saved[GROWTH_PATHS];
+  uint8_t previousOrder[ALLY_SLOTS], previousCount;
   /* Vacant slots still draw cards using their previous occupant's profile. */
   uint8_t enemyTypes[ENEMY_SLOTS];
   PlayerHand hand;
@@ -100,6 +101,15 @@ typedef struct {
 
 /* Deal the opening hand from reset and build the two starting heroes. */
 bool new_game_party(FieldParty *party, BattleRules rules, const PlayerDeck *deck);
+
+/* Story recruitment returns the slot used, or ALLY_SLOTS on invalid input.
+ * A full roster replaces its leader, as in the script handler. */
+unsigned recruit_hero(FieldParty *party, BattleRules rules, unsigned path, unsigned level);
+
+/* Apply the party changes for a story map. The late solo sequence checks
+ * whether training is already complete. Return the script's party count,
+ * or -1 without changing the party if required data is missing. */
+int enter_story_map(FieldParty *party, BattleRules rules, unsigned map, bool trained);
 
 /* Start a normal field battle using the group selected by tick_field.
  * The opening roll can end it immediately with ENEMY_FLED.

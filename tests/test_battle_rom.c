@@ -60,6 +60,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
       while(row <= count && read_byte(NULL, list+row) != ram[0x10]) row++;
       if(row > count) missingFamily = true;
     }
+    if(entry == 0x03b1e3 && pc == 0x03acd7) return;
     if(entry == 0x05b19d && pc == 0x05b1f8) return;
     if(entry == 0x05ae3d && pc == 0x05ae84) return;
     if(entry == 0x05aa2a && pc == 0x05aa84) return;
@@ -1512,6 +1513,91 @@ static void test_new_party(void) {
   CHECK(check.field.heroes[0].rating == check.assets.growth[0].levels[24].rating);
 }
 
+static void put_member(unsigned p, Hero hero) {
+  if(!hero.active) return;
+  ram[p] = hero.hp ? 0xc0 : 0x80;
+  ram[p+1] = hero.type;
+  ram[p+2] = hero.level;
+  put24(p+3, hero.hp);
+  put24(p+5, hero.ki);
+  put24(p+7, hero.power);
+  put24(p+10, hero.maxHp);
+  put24(p+12, hero.maxKi);
+  ram[p+14] = hero.rating;
+  put24(p+15, hero.experience);
+  ram[p+28] = hero.path;
+}
+
+static void compare_member(unsigned p, Hero hero) {
+  const uint8_t *record = ram+p;
+  CHECK(hero.active == ((record[0]&0xc0) != 0));
+  if(!hero.active) return;
+  CHECK(hero.path == record[28] && hero.type == record[1] && hero.level == record[2]);
+  CHECK(hero.hp == record[3]+256u*record[4]);
+  CHECK(hero.ki == record[5]+256u*record[6]);
+  CHECK(hero.power == record[7]+256u*record[8]+65536u*record[9]);
+  CHECK(hero.maxHp == record[10]+256u*record[11]);
+  CHECK(hero.maxKi == record[12]+256u*record[13]);
+  CHECK(hero.rating == record[14]);
+  CHECK(hero.experience == record[15]+256u*record[16]+65536u*record[17]);
+}
+
+static void test_story_party(void) {
+  BattleRules rules = battle_rules(&check.assets);
+  for(type = 0; type < (1u << ALLY_SLOTS); type++) {
+    memset(ram, 0, sizeof ram);
+    FieldParty party = {0};
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      if(!(type & (1u << i))) continue;
+      party.heroes[i] = (Hero){.active=true, .path=i, .hp=i%2};
+      put_member(0xb00+32*i, party.heroes[i]);
+      ram[0x1bb]++;
+    }
+    unsigned oldCount = ram[0x1bb];
+    ram[0x10] = 3;
+    ram[0x11] = 9;
+    unsigned slot = recruit_hero(&party, rules, 3, 9);
+    run(0x03b1e3);
+    CHECK(slot < ALLY_SLOTS && ram[0x1bb] == oldCount+1);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+  }
+
+  for(type = 0; type < 32; type++) {
+    for(first = 0; first < 48; first++) {
+      memset(ram, 0, sizeof ram);
+      FieldParty party = {0};
+      ram[0x1a0] = type;
+      ram[0x180] = first&1;
+      if(!type) run(0x01c236);
+      for(unsigned i = 0; i < GROWTH_PATHS; i++) {
+        if(i >= 3 && first%5 == i%5) continue;
+        party.saved[i] = (Hero){.active=true, .path=i, .type=i+3,
+          .level=1+first%47, .hp=i>=3 && (first+i)%3 == 1 ? 0 : 7, .ki=3,
+          .maxHp=318+i, .maxKi=294+i, .rating=12, .power=0xfffe00+i, .experience=74565};
+        put_member(0x2800+32*i, party.saved[i]);
+      }
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        unsigned path = (i*5+first)%ALLY_SLOTS;
+        if(!party.saved[path].active || (first+i)%4 == 0) continue;
+        party.heroes[i] = party.saved[path];
+        party.heroes[i].experience += 500;
+        put_member(0xb00+32*i, party.heroes[i]);
+      }
+      party.previousCount = 2;
+      ram[0x190] = party.previousOrder[0] = 2;
+      ram[0x191] = party.previousOrder[1] = 1;
+      ram[0x192] = 255;
+      int count = enter_story_map(&party, rules, type, first&1);
+      run(0x03ea1e);
+      CHECK(count == ram[0x1bb]);
+      CHECK(!memcmp(party.previousOrder, ram+0x190, party.previousCount));
+      CHECK(ram[0x190+party.previousCount] == 255);
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+      for(unsigned i = 0; i < GROWTH_PATHS; i++) compare_member(0x2800+32*i, party.saved[i]);
+    }
+  }
+}
+
 static void test_party_return(void) {
   unsigned before = check.returns;
   for(unsigned mask = 1; mask < (1u << ALLY_SLOTS); mask++) {
@@ -1552,6 +1638,7 @@ int main(int argc, char **argv) {
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets, rom));
   test_new_party();
+  test_story_party();
   test_defense_reduction();
   test_disabled_turns();
   test_disable_moves();

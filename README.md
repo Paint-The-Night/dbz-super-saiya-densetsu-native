@@ -45,6 +45,11 @@ cmake --build build-engine
 ctest --test-dir build-engine --output-on-failure
 ```
 
+The [story party code](docs/portable.md#story-parties) recruits heroes,
+saves and restores their stats, and selects the roster for each of the
+32 story map entries. A separate test carries a party through four
+roster changes and into battle without running the story scripts.
+
 For the six recorded field routes, configure with a local Rev 1 image.
 Each replay [starts a new game](docs/portable.md#starting-a-new-game)
 with the original roster, opening hand, map location and camera.

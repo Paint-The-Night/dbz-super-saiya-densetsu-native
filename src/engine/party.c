@@ -1,0 +1,144 @@
+#include "encounter.h"
+
+unsigned recruit_hero(FieldParty *party, BattleRules rules, unsigned path, unsigned level) {
+  if(!party) return ALLY_SLOTS;
+  unsigned slot = 0;
+  while(slot < ALLY_SLOTS && party->heroes[slot].active) slot++;
+  if(slot == ALLY_SLOTS) slot = 0;
+  if(!create_hero(&party->heroes[slot], rules.growth, rules.catalog, path, level))
+    return ALLY_SLOTS;
+  return slot;
+}
+
+static void heal(Hero *hero) {
+  hero->hp = hero->maxHp;
+  hero->ki = hero->maxKi;
+}
+
+/* $03:851B increments the target before clamping to the level cap.
+ * Below the cap even an already trained hero gains one level. */
+static bool train(Hero *hero, BattleRules rules, unsigned target) {
+  if(!rules.growth || hero->path >= GROWTH_PATHS) return false;
+  unsigned cap = rules.growth[hero->path].maximum;
+  if(hero->level >= cap) return true;
+  do {
+    const Level *row = hero_level(rules.growth, hero->path, hero->level+1);
+    if(!row) return false;
+    hero->level++;
+    hero->power = (hero->power + row->powerGain) & 0xffffff;
+    hero->maxKi += row->kiGain;
+    hero->experience = row->experience;
+    hero->rating = row->rating;
+    hero->maxHp = row->maxHp;
+  } while(hero->level <= target && hero->level < cap);
+  heal(hero);
+  return true;
+}
+
+static bool save_party(FieldParty *party, bool keepOrder) {
+  if(!keepOrder) party->previousCount = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero hero = party->heroes[i];
+    if(!hero.active) continue;
+    if(hero.path >= GROWTH_PATHS) return false;
+    party->saved[hero.path] = hero;
+    if(!keepOrder && hero.hp) party->previousOrder[party->previousCount++] = hero.path;
+    party->heroes[i] = (Hero){0};
+  }
+  return true;
+}
+
+static int restore_order(FieldParty *party, bool omitLeader) {
+  unsigned count = 0;
+  if(party->previousCount > ALLY_SLOTS) return -1;
+  for(unsigned i = 0; i < party->previousCount; i++) {
+    unsigned path = party->previousOrder[i];
+    if(path >= GROWTH_PATHS || !party->saved[path].active) return -1;
+    if(omitLeader && !path) {
+      omitLeader = false;
+      continue;
+    }
+    party->previousOrder[count] = path;
+    party->heroes[count++] = party->saved[path];
+  }
+  party->previousCount = count;
+  return count;
+}
+
+static int assemble_party(FieldParty *party, BattleRules rules, unsigned map, bool trained) {
+  Hero *saved = party->saved, *heroes = party->heroes;
+  switch(map) {
+    case 0: case 2:
+      if(recruit_hero(party, rules, 0, 1) != 0 || recruit_hero(party, rules, 2, 1) != 1)
+        return -1;
+      return 2;
+    case 1: case 7: case 18: case 19: case 20: {
+      unsigned path = map == 1 ? 2 : 0;
+      if(!saved[path].active) return -1;
+      heroes[0] = saved[path];
+      if(map <= 7) heal(heroes);
+      unsigned target = map == 7 ? (heroes[0].level < 4 ? 7 : 8) : 13;
+      if((map <= 7 || !trained) && !train(heroes, rules, target)) return -1;
+      return 1;
+    }
+    case 3:
+      if(recruit_hero(party, rules, 1, 5) != 0) return -1;
+      heal(&saved[2]);
+      return 1;
+    case 5:
+      for(unsigned path = 3; path <= 6; path++)
+        if(!create_hero(&saved[path], rules.growth, rules.catalog, path, 9)) return -1;
+      if(!saved[1].active || !saved[2].active) return -1;
+      heroes[0] = saved[1];
+      heroes[1] = saved[2];
+      heal(&heroes[0]);
+      heal(&heroes[1]);
+      if(!train(&heroes[1], rules, 7)) return -1;
+      return 2;
+    case 8: case 9: case 22: case 24:
+      return restore_order(party, map == 8 || map == 9);
+    case 11: case 12: case 13: case 14: case 15: {
+      static const uint8_t paths[] = {1,3,4,5,6,11,12};
+      unsigned count = 0;
+      for(unsigned i = 0; i < sizeof paths; i++) {
+        Hero hero = saved[paths[i]];
+        if(!hero.active || !hero.hp) continue;
+        heroes[count] = hero;
+        if(paths[i] != 12) count++;
+      }
+      return count;
+    }
+    case 16: case 17: {
+      static const uint8_t paths[] = {1,3,4,5,6,7};
+      unsigned count = 0;
+      for(unsigned i = 0; i < sizeof paths; i++) {
+        Hero hero = saved[paths[i]];
+        if(!hero.active) continue;
+        heroes[i] = hero;
+        count++;
+      }
+      return count;
+    }
+    default:
+      return 0;
+  }
+}
+
+int enter_story_map(FieldParty *party, BattleRules rules, unsigned map, bool trained) {
+  if(!party || map >= 32) return -1;
+  FieldParty next = *party;
+  if(!save_party(&next, map == 22)) return -1;
+  int count = assemble_party(&next, rules, map, trained);
+  if(count >= 0) *party = next;
+  return count;
+}
+
+bool new_game_party(FieldParty *party, BattleRules rules, const PlayerDeck *deck) {
+  if(!party || !deck) return false;
+  FieldParty start = {0};
+  RandomStreams opening = {0};
+  refill_hand(&start.hand, deck, &opening, 0);
+  if(enter_story_map(&start, rules, 0, false) != 2) return false;
+  *party = start;
+  return true;
+}

@@ -421,11 +421,11 @@ static bool same_return(const BattleCheck *c, const uint8_t *ram) {
     if(p[18] || p[19] || p[25]) return false;
   }
   for(unsigned i = 0; i < GROWTH_PATHS; i++) {
-    if(!c->field.fallen[i].active) continue;
+    if(!c->field.saved[i].active) continue;
     const uint8_t *p = ram + 0x2800 + 32*i;
     Hero saved = read_hero(p);
     saved.active = (p[0] & 0xc0) == 0x80;
-    if(!same_hero(&c->field.fallen[i], saved)) return false;
+    if(!same_hero(&c->field.saved[i], saved)) return false;
   }
   for(unsigned i = 0; i < HAND_SIZE; i++) {
     const uint8_t *p = ram + 0x140 + 6*i;
