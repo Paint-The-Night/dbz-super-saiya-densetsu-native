@@ -253,7 +253,30 @@ static void test_enemy_group(void) {
   CHECK(play_turn(&battle, &rng, input, &result) && result.actor.slot == 8);
 }
 
+static void test_shared_defense_limit(void) {
+  Hero heroes[ALLY_SLOTS] = {hero, [8]=hero};
+  EnemyParty party = {.count=3, .slots={rival,rival,rival}};
+  for(unsigned i = 0; i < party.count; i++) party.slots[i].card.attack = 8-i;
+  PlayerHand hand = {.count=2, .cards={{1,2,3},{2,2,3}}};
+  Encounter b;
+  CHECK(begin_encounter(&b, rules, 0, heroes, &party, &hand));
+  confirm_default(&b);
+  confirm_default(&b);
+  b.orders.ready = true;
+  for(unsigned i = 0; i < party.count; i++) {
+    b.orders.enemies[i].move = (ResolvedMove){0x0c,16,1};
+    RandomStreams rng = {.first=i == 1 ? 0 : 1};
+    TurnResult result;
+    CHECK(play_turn(&b, &rng, (TurnInput){.blockReactions=true}, &result));
+    CHECK(result.actor.side == ENEMY_TURN && result.target == (i == 1 ? 0 : 8));
+    CHECK(result.loweredDefense == (i == 0));
+    CHECK(result.accuracy.target.defense == (i == 2 ? 15 : 20));
+    CHECK(!b.defenseLowered[0] && b.defenseLowered[8]);
+  }
+}
+
 int main(void) {
+  test_shared_defense_limit();
   test_group_attack();
   test_enemy_group();
   test_auto();

@@ -153,6 +153,14 @@ typedef enum { ATTACK_MISSED, GRADE_ZERO, NO_DAMAGE, DEAL_DAMAGE } Impact;
 Impact classify_impact(unsigned score, DamageRoll roll);
 
 DamageRoll calculate_damage(const Strike *strike);
+
+/* These techniques replace the ordinary HP hit. */
+uint16_t transfer_hp(uint16_t *attacker, uint16_t *target, unsigned score, DamageRoll *roll);
+uint16_t drain_ki(const Strike *strike, uint16_t *target, unsigned score,
+                  DamageRoll *roll, unsigned sample);
+uint32_t raise_power(unsigned type, uint32_t power);
+uint8_t reduced_defense(uint8_t defense);
+unsigned bolster_enemy(EnemyParty *party, RandomStreams *rng);
 /* Normal extra strike against the same target. The original action's
  * technique-specific defense modifiers do not carry over. */
 DamageRoll follow_up_damage(AttackSequence *sequence, Strike attack, uint8_t basicStrength);

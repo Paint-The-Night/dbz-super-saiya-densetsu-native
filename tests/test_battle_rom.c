@@ -605,6 +605,132 @@ static void test_move_overrides(unsigned ki) {
   CHECK(comparisons == 4800);
 }
 
+/* Stop after the battle state writes, before decimal formatting and animation. */
+static void run_effect(unsigned pc, unsigned action, unsigned stop) {
+  entry = 0x050000 + pc;
+  ram[0xb7] = action;
+  Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
+             .k=5, .pc=pc, .a=action, .sp=0x1ff, .mf=true, .i=true};
+  for(unsigned i = 0; i < 600; i++) {
+    if(cpu.k == 5 && (cpu.pc == stop ||
+       (pc == 0xa7e5 && (cpu.pc == 0xa846 || cpu.pc == 0xa852)))) return;
+    lakesnes_cpu_runOpcode(&cpu);
+  }
+  CHECK(false);
+}
+
+static void test_hp_transfer(void) {
+  static const uint16_t amounts[] = {0,1,2,3,4,7,8,255,1024,1025,65535};
+  for(unsigned i = 0; i < 2*2*5*11; i++) {
+    memset(ram, 0, sizeof ram);
+    bool enemy = ram[0x14c2] = i%2;
+    unsigned actor = enemy ? 0x1440 : 0x1400;
+    unsigned target = enemy ? 0x1400 : 0x1440;
+    unsigned score = ram[0x14cc] = i/2%2;
+    unsigned grade = ram[0x14cd] = i/4%5;
+    uint16_t hp = amounts[i/20], attacker = 65000;
+    put24(target+3, hp);
+    put24(actor+3, attacker);
+    put24(0x14cf, 0xabcdef);
+    run_effect(0xa291, 0x4e, 0xa349);
+    run_effect(0xa6ba, 0x4e, 0xa6f7);
+    DamageRoll roll = {0xabcdef,grade};
+    unsigned amount = transfer_hp(&attacker, &hp, score, &roll);
+    CHECK(amount == amounts[i/20] - (unsigned)hp);
+    CHECK(attacker == ram[actor+3] + 256u*ram[actor+4]);
+    CHECK(hp == ram[target+3] + 256u*ram[target+4]);
+    CHECK(roll.grade == ram[0x14cd]);
+    CHECK(roll.damage == ram[0x14cf] + 256u*ram[0x14d0] + 65536u*ram[0x14d1]);
+  }
+}
+
+static void test_ki_drain(void) {
+  for(unsigned i = 0; i < 2048; i++) {
+    memset(ram, 0, sizeof ram);
+    ram[0x14c2] = 1;
+    ram[0x1441] = 48;
+    ram[0x1452] = 0x2d;
+    ram[0x1454] = 6;
+    ram[0x145e] = 10;
+    put24(0x1447, 500);
+    put24(0x1407, 420);
+    ram[0x140a] = 100;
+    Strike strike = {0};
+    strike.target.defense = ram[0x1417] = (i*37)%256;
+    strike.target.card.defense = ram[0x1415] = 1+i/8%8;
+    strike.attackNumber = ram[0x14df] = 1+i/16%4;
+    run(0x05b801);
+    unsigned score = ram[0x14cc] = i/64%2;
+    unsigned grade = ram[0x14cd] = i/128%5;
+    unsigned sample = ram[0x2f] = i%8;
+    uint16_t ki = i%3 ? 1000 : i%29;
+    put24(0x1405, ki);
+    put24(0x140c, 1234);
+    run_effect(0xa7e5, 0x4c, 0xa849);
+    DamageRoll roll = {0, grade};
+    unsigned initial = ki;
+    unsigned drained = drain_ki(&strike, &ki, score, &roll, sample);
+    CHECK(drained == initial - ki);
+    CHECK(roll.grade == ram[0x14cd]);
+    CHECK(ki == ram[0x1405] + 256u*ram[0x1406]);
+  }
+}
+
+static void test_defense_reduction(void) {
+  for(unsigned slot = 0; slot < ALLY_SLOTS; slot++) {
+    for(unsigned defense = 0; defense < 256; defense++) {
+      memset(ram, 0, sizeof ram);
+      ram[0x14c2] = 1;
+      ram[0x14c3] = slot*32;
+      ram[0x14c4] = slot/8;
+      ram[0x1417] = defense;
+      for(unsigned n = 0; n < 2; n++) {
+        run_effect(0xa7ac, 0x2b, 0xa7e4);
+        CHECK(ram[0x1417] == reduced_defense(defense));
+        CHECK(ram[0x152a] + 256u*ram[0x152b] == (1u << (slot%8)));
+      }
+    }
+  }
+}
+
+static void test_enemy_boosts(void) {
+  for(unsigned mask = 1; mask < 32; mask++) {
+    for(unsigned sample = 0; sample < 256; sample++) {
+      memset(ram, 0, sizeof ram);
+      EnemyParty party = {0};
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+        if(!(mask & (1u << i))) continue;
+        party.slots[i].present = true;
+        party.count++;
+        ram[0xe00+32*i] = 64;
+        ram[0xe01+32*i] = i;
+        party.slots[i].defense = ram[0xe17+32*i] = sample;
+      }
+      seed(sample, 0);
+      run_effect(0xa34a, 0x44, 0xa38c);
+      RandomStreams rng = {sample,0};
+      unsigned slot = bolster_enemy(&party, &rng);
+      CHECK(slot == ram[0x14d5] && rng.first == ram[0x2f] + 256u*ram[0x30]);
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++)
+        CHECK(party.slots[i].defense == ram[0xe17+32*i]);
+    }
+  }
+  for(unsigned i = 0; i < 1024; i++) {
+    memset(ram, 0, sizeof ram);
+    type = ram[0x1441] = i%2 ? 47 : 51;
+    ram[0x14c2] = 1;
+    unsigned slot = i%5;
+    ram[0x14c5] = 32*slot;
+    unsigned power = (i*39991u) & 0xffffff;
+    put24(0x1447, power);
+    for(unsigned n = 0; n < 2; n++) {
+      run_effect(0xa700, 0x4b, 0xa768);
+      CHECK(ram[0x1529] == (1u << slot));
+      CHECK(raise_power(type, power) == ram[0x1447] + 256u*ram[0x1448] + 65536u*ram[0x1449]);
+    }
+  }
+}
+
 static void test_boost(void) {
   const uint32_t powers[] = {1, 337, 999, 65535, 65536, 1000000, 0x800001, 0xffffff};
   for(unsigned level = 1; level <= MAX_LEVEL; level++) {
@@ -1191,6 +1317,9 @@ int main(int argc, char **argv) {
   CHECK(argc == 2);
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets, rom));
+  test_defense_reduction();
+  test_hp_transfer();
+  test_enemy_boosts();
   test_auto_targets();
   test_hero_targets();
   for(type = 0; type < REV1_GROUPS; type++) {
@@ -1271,6 +1400,7 @@ int main(int argc, char **argv) {
   test_accuracy();
   test_impacts();
   test_damage();
+  test_ki_drain();
   test_hits();
   test_turns();
   test_commands();

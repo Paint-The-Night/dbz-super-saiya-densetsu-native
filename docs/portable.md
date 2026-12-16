@@ -661,6 +661,33 @@ exhaustion and release after five charges. These scenarios have no
 corresponding full-game input replay yet. They use ordinary hit
 resolution on release and disable reactions.
 
+### Technique effects on HP, Ki, power and defense
+
+The loop derives the action for a technique from its move ID at
+$05:88A9. For a basic attack the host supplies the animation action.
+The following effects run before the ordinary reaction checks.
+
+| Move | Rev 1 behavior |
+|---|---|
+| $0C | An enemy reduces the hero's defense to half plus a quarter, rounding each part down. The first strike uses the old value. Slots 0 and 8 share the usage flag at $05:A7AC. |
+| $21 | Halve defense for the technique strike only. |
+| $25 | Draw from the first stream until a present enemy slot is found. Raise its defense by 20, capped at 255 ($05:A34A). |
+| $2C | Once per enemy slot, add half the attacker's power, or one quarter for type $2F, capped at 24 bits ($05:A700). |
+| $2D | On a hit of grade two or higher, drain Ki in place of HP. The low three bits of `TurnInput.effect` select the divisor ($05:A7E5). |
+| $2F | On a hit of grade two or higher, transfer one quarter of current HP, rounded down. The attacker's HP can exceed its maximum and wraps at 16 bits ($05:A332 and $05:A6BA). |
+
+For $2D, the write that starts division occurs before the game loads
+the target's maximum Ki. The reference SNES core uses the previous
+dividend, the defense product from the damage calculation. The ROM
+test executes both routines in sequence for 2,048 cases. Interrupts
+and intervening animation code are outside this comparison.
+
+The direct tests also cover 220 HP transfers, 7,936 defense boost
+selections, 1,024 repeated power boosts and all 256 defense values
+in nine hero slots. Five synthetic battles use the Rev 1 move tables
+with reactions disabled. The type 48 case supplies the Ki drain move
+index directly. These effects have no full-scene replay yet.
+
 ## Accuracy and additional attacks
 
 `hit_score` models $05:B5E3. It reads the current random value without

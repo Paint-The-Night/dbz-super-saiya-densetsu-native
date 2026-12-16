@@ -407,20 +407,24 @@ static unsigned attack_factor(const Strike *strike) {
   return (uint8_t)(stars(rank) + 4) * (unsigned)(uint8_t)strength;
 }
 
-static unsigned defense_factor(const Strike *strike) {
+uint8_t reduced_defense(uint8_t defense) {
+  return defense / 2 + defense / 4;
+}
+
+static unsigned defense_product(const Strike *strike) {
   unsigned defense = strike->target.defense;
   if(strike->halveDefense) defense /= 2;
-  if(strike->weakenDefense) defense = defense / 2 + defense / 4;
+  if(strike->weakenDefense) defense = reduced_defense(defense);
   unsigned rank = stars(strike->target.card.defense);
   unsigned remaining = rank > strike->attackNumber ? rank - strike->attackNumber : 0;
-  return (uint8_t)(remaining + 5) * defense / 10;
+  return (uint8_t)(remaining + 5) * defense;
 }
 
 DamageRoll calculate_damage(const Strike *strike) {
   uint32_t attack = effective_power(&strike->attacker);
   uint32_t defense = effective_power(&strike->target);
   uint64_t force = (uint64_t)attack * attack_factor(strike) + attack;
-  uint64_t resistance = (uint64_t)defense * defense_factor(strike);
+  uint64_t resistance = (uint64_t)defense * (defense_product(strike) / 10);
   resistance /= strike->doubleDamage ? 16 : 8;
 
   /* The original divides two unsigned 40-bit values. A negative
@@ -436,6 +440,50 @@ DamageRoll calculate_damage(const Strike *strike) {
   else if(damage >= maxHp / 8) grade = 3;
   else grade = 2;
   return (DamageRoll){damage > 0xffffff ? 0xffffff : (uint32_t)damage, grade};
+}
+
+uint16_t transfer_hp(uint16_t *attacker, uint16_t *target, unsigned score, DamageRoll *roll) {
+  unsigned amount = *target / 4;
+  if(!amount) roll->grade = 1;
+  if(!score || roll->grade < 2) return 0;
+  *target -= amount;
+  /* Rev 1 adds directly to current HP without checking maximum HP. */
+  *attacker += amount;
+  roll->damage = amount;
+  return amount;
+}
+
+uint16_t drain_ki(const Strike *strike, uint16_t *target, unsigned score,
+                  DamageRoll *roll, unsigned sample) {
+  if(!score || roll->grade < 2) return 0;
+  static const unsigned divisors[][8] = {
+    {10,11,12,13,14,16,18,20}, {3,4,5,6,7,8,9,10}
+  };
+  /* The cartridge starts division before loading max Ki. The dividend
+   * still holds the defense product from the damage calculation. */
+  unsigned amount = defense_product(strike) / divisors[roll->grade > 2][sample % 8];
+  if(amount > *target) amount = *target;
+  *target -= amount;
+  if(!(amount % 256)) roll->grade = 1;
+  return amount;
+}
+
+uint32_t raise_power(unsigned type, uint32_t power) {
+  unsigned gain = power / (type == 0x2f ? 4 : 2);
+  return power + gain > 0xffffff ? 0xffffff : power + gain;
+}
+
+unsigned bolster_enemy(EnemyParty *party, RandomStreams *rng) {
+  if(!party->count) return ENEMY_SLOTS;
+  /* The low three bits visit all eight values before repeating. */
+  for(unsigned draw = 0; draw < 8; draw++) {
+    unsigned slot = next_random(&rng->first) % 8;
+    if(slot >= ENEMY_SLOTS || !party->slots[slot].present) continue;
+    Enemy *enemy = &party->slots[slot];
+    enemy->defense = enemy->defense > 235 ? 255 : enemy->defense + 20;
+    return slot;
+  }
+  return ENEMY_SLOTS;
 }
 
 HitRules enemy_hit_rules(unsigned type, unsigned group, bool swapped) {

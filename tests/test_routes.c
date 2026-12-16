@@ -310,6 +310,53 @@ static void test_late_group_selection(void) {
   }
 }
 
+/* Use the original AI for the three half-HP cases and the defense boost.
+ * For the drain, start the move cycle on the Ki technique. */
+static void test_enemy_effects(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  BattleRules rules = battle_rules(&assets);
+  Hero heroes[ALLY_SLOTS] = {{.active=true, .hp=407, .maxHp=407, .power=350,
+                             .ki=100, .maxKi=100, .level=1}};
+  PlayerHand hand = {.count=1, .cards={{1,2,3}}};
+  const unsigned types[] = {39, 47, 48, 50, 51};
+  for(unsigned i = 0; i < sizeof types/sizeof *types; i++) {
+    unsigned type = types[i];
+    EnemyParty party = {.count=1, .slots={{.present=true, .type=type, .hp=50, .maxHp=100,
+      .power=800, .defense=30, .ki=40, .maxKi=40, .card={8,2,5}}}};
+    Encounter b;
+    CHECK(begin_encounter(&b, rules, 0, heroes, &party, &hand));
+    if(type == 48) b.plans[0].moveIndex = 2;
+    b.previousMask = 128;
+    while(b.phase == ENTER_COMMANDS) CHECK(battle_confirm(&b, b.menu.cursor));
+    TurnResult result;
+    RandomStreams rng = {0};
+    CHECK(play_turn(&b, &rng, (TurnInput){.blockReactions=true}, &result));
+    CHECK(result.actor.side == ENEMY_TURN && !result.hit.defeated);
+    const Enemy *enemy = &b.enemies.slots[0];
+    CHECK(enemy->ki == 40 - assets.kiCosts[result.move.id]);
+    CHECK(b.heroes[0].hp == (type == 50 ? 306 : 407));
+    switch(type) {
+      case 39:
+        CHECK(result.move.id == 0x25 && result.bolsteredEnemy && result.bolsteredSlot == 0);
+        CHECK(enemy->defense == 50);
+        break;
+      case 47: case 51:
+        CHECK(result.move.id == 0x2c && result.powerGain == (type == 47 ? 200 : 400));
+        CHECK(enemy->power == 800 + result.powerGain && b.powerRaised[0]);
+        break;
+      case 48:
+        CHECK(result.move.id == 0x2d && result.kiDrained > 0);
+        CHECK(b.heroes[0].ki == 100 - result.kiDrained);
+        break;
+      case 50:
+        CHECK(result.move.id == 0x2f && result.hpStolen == 101);
+        CHECK(enemy->hp == 151 && result.hit.hp == 306);
+        break;
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 6);
@@ -323,6 +370,7 @@ int main(int argc, char **argv) {
   test_flight_path(&assets.map, argv[4], TECHNIQUE_ROUTE);
   test_flight_path(&assets.map, argv[5], FOLLOW_UP_ROUTE);
   test_late_group_selection();
+  test_enemy_effects();
   test_charged_rounds(1, 69);
   test_charged_rounds(1, 70);
   test_charged_rounds(5, 210);

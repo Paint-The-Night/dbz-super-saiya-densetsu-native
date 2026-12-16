@@ -383,7 +383,17 @@ static bool start_action(Encounter *b, Turn actor, RandomStreams *rng) {
   return true;
 }
 
-static bool resolve_turn(Encounter *b, TurnInput input, TurnResult *out) {
+static bool lower_defense(Encounter *b, unsigned ally) {
+  /* The cartridge uses only the low byte of the slot offset to track
+   * uses. Slots zero and eight share a lockout, but keep separate stats. */
+  if(b->defenseLowered[ally]) return false;
+  if((ally == 0 && b->defenseLowered[8]) || (ally == 8 && b->defenseLowered[0]))
+    return false;
+  b->defenseLowered[ally] = true;
+  return true;
+}
+
+static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, TurnResult *out) {
   bool enemyActs = out->actor.side == ENEMY_TURN;
   unsigned actor = out->actor.slot;
   out->target = b->targets.slots[b->nextTarget++];
@@ -400,6 +410,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, TurnResult *out) {
     .power=hero->power, .maxHp=hero->maxHp, .school=stats->school, .defense=stats->defense,
     .card=b->round.allies[ally].card, .schoolBonusAllowed=!stats->noSchoolBonus
   };
+  if(b->defenseLowered[ally]) player.defense = reduced_defense(player.defense);
   Fighter opponent = {
     .power=enemy->power, .maxHp=enemy->maxHp, .school=enemy->school, .defense=enemy->defense,
     .card=enemy->card, .schoolBonusAllowed=!b->rules.catalog->types[enemy->type].noSchoolBonus
@@ -440,6 +451,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, TurnResult *out) {
     .attackNumber=record_target(&b->sequence, enemyActs, out->target)
   };
   strike.attacker.strength = out->move.strength;
+  strike.halveDefense = out->move.id == 0x21;
   out->accuracy = (Accuracy){
     .attacker=strike.attacker, .target=strike.target, .attackNumber=strike.attackNumber,
     .parameter=out->move.parameter, .targetRating=enemyActs ? hero->rating : enemy->rating
@@ -449,12 +461,45 @@ static bool resolve_turn(Encounter *b, TurnInput input, TurnResult *out) {
   HitRules foeRules = enemy_hit_rules(enemy->type, b->group, false);
   HitRules rules = enemyActs ? (HitRules){0} : foeRules;
   uint16_t *targetHp = enemyActs ? &hero->hp : &enemy->hp;
-  out->hit = damage_target(targetHp, rules, out->score, out->damage);
+  out->hit.hp = *targetHp;
+  switch(out->move.id) {
+    case 0x25:
+      out->bolsteredSlot = bolster_enemy(&b->enemies, rng);
+      if(out->bolsteredSlot == ENEMY_SLOTS) return false;
+      out->bolsteredEnemy = true;
+      break;
+    case 0x2c:
+      if(!enemyActs) return false;
+      if(!b->powerRaised[actor]) {
+        uint32_t power = raise_power(enemy->type, enemy->power);
+        out->powerGain = power - enemy->power;
+        enemy->power = power;
+        b->powerRaised[actor] = true;
+      }
+      break;
+    case 0x2d:
+      out->kiDrained = drain_ki(&strike, enemyActs ? &hero->ki : &enemy->ki,
+                                out->score, &out->damage, input.effect);
+      break;
+    case 0x2f:
+      out->hpStolen = transfer_hp(enemyActs ? &enemy->hp : &hero->hp, targetHp,
+                                  out->score, &out->damage);
+      out->hit.hp = *targetHp;
+      break;
+    default:
+      if(out->move.id == 0x0c && enemyActs) {
+        out->loweredDefense = lower_defense(b, ally);
+        if(out->loweredDefense) strike.target.defense = reduced_defense(player.defense);
+      }
+      out->hit = damage_target(targetHp, rules, out->score, out->damage);
+      break;
+  }
   if(!out->moreTargets) pay_move_cost(b, hero, enemy, out);
   if(out->hit.defeated) return finish_defeat(b, enemyActs, out->target);
 
   Exchange e = {
-    .attack=out->accuracy, .action=input.action, .score=out->score, .grade=out->damage.grade,
+    .attack=out->accuracy, .action=out->move.id ? 0x1f + out->move.id : input.action,
+    .score=out->score, .grade=out->damage.grade,
     .attackerLevel=enemyActs ? enemy->level : hero->level,
     .targetLevel=enemyActs ? hero->level : enemy->level,
     .attackerRating=turn->rating, .blocked=input.blockReactions
@@ -492,7 +537,7 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
     else if(!start_action(&b, out.actor, &rolls)) return false;
   }
   if(out.actor.side != ROUND_OVER) {
-    if(!resolve_turn(&b, input, &out)) return false;
+    if(!resolve_turn(&b, input, &rolls, &out)) return false;
     if(b.phase != TAKING_TURNS || (out.countered && out.reactionHit.defeated))
       out.moreTargets = false;
     if(!out.moreTargets) b.pendingActor = (Turn){0};

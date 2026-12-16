@@ -42,6 +42,7 @@ typedef struct {
   uint32_t basePower;
   bool autoHeroes, marked[ALLY_SLOTS];
   uint8_t previousMask, lookupFamily;
+  bool powerRaised[ENEMY_SLOTS], defenseLowered[ALLY_SLOTS];
   AttackSequence sequence;
   Turn pendingActor;
   TargetList targets;
@@ -56,8 +57,8 @@ unsigned choose_ai_target(const Encounter *battle, Turn actor,
 
 /* The host supplies random samples made at separate points in the animation. */
 typedef struct {
-  uint16_t accuracy, followUp, counter;
-  uint8_t action;
+  uint16_t accuracy, effect, followUp, counter;
+  uint8_t action; /* Basic attack animation. Techniques select their own action. */
   bool blockReactions;
 } TurnInput;
 
@@ -72,6 +73,10 @@ typedef struct {
   uint8_t score;
   DamageRoll damage;
   HitResult hit;
+  uint16_t hpStolen, kiDrained;
+  uint32_t powerGain;
+  bool loweredDefense, bolsteredEnemy;
+  unsigned bolsteredSlot;
   bool followedUp, countered;
   DamageRoll reactionDamage;
   HitResult reactionHit;
