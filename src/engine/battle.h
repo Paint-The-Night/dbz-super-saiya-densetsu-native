@@ -28,13 +28,14 @@ typedef struct {
 typedef struct { uint8_t type[ENEMY_SLOTS]; } EnemyFormation;
 typedef struct { uint8_t attack, defense, suit; } BattleCard;
 
-enum { MAX_MOVES = 9 };
+enum { MAX_MOVES = 9, MOVE_CYCLE = 6 };
 typedef struct {
   uint8_t id, parameter, strength, kiCost;
 } BattleMove;
 typedef struct {
   unsigned count;
   BattleMove entries[MAX_MOVES];
+  uint8_t cycle[MOVE_CYCLE];
 } MoveList;
 
 bool can_use_technique(const MoveList *moves, uint16_t ki);

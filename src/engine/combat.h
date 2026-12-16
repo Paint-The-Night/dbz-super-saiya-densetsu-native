@@ -17,6 +17,17 @@ typedef struct { TurnSide side; unsigned slot; } Turn;
 /* The caller marks a fighter ALREADY_ACTED after resolving the turn. */
 Turn next_turn(const BattleRound *round, RandomStreams *rng);
 
+typedef struct {
+  uint8_t moveIndex, nextPosition;
+  bool autoTarget;
+} EnemyCommand;
+
+EnemyCommand plan_enemy_command(const MoveList *moves, const Enemy *enemy, uint8_t position);
+
+typedef struct { uint8_t id, parameter, strength; } ResolvedMove;
+bool resolve_move(const MoveList *moves, unsigned index, unsigned attackRank,
+                  bool move35Active, unsigned move35Count, ResolvedMove *result);
+
 /* Normal command entry. Cursor positions refer to hero slots, packed
  * hand indices or enemy display columns, depending on the current step. */
 typedef enum {
@@ -24,16 +35,23 @@ typedef enum {
 } CommandStep;
 enum { AUTO_TARGET = ENEMY_SLOTS };
 typedef struct {
-  bool available, forceAuto, canUseTechnique;
-  uint8_t school, rating;
+  bool available, forceAuto;
+  uint8_t school, rating, path;
+  uint16_t ki;
+  const MoveList *moves;
 } CommandHero;
 typedef struct {
   CommandHero heroes[ALLY_SLOTS];
-  unsigned targets[ALLY_SLOTS];
+  unsigned targets[ALLY_SLOTS], moveIndices[ALLY_SLOTS];
+  bool pathZeroSurcharge, move33Selected, move35Selected;
+  unsigned pendingMove;
   CommandStep step;
   unsigned cursor, hero, card;
 } CommandMenu;
 
+/* Technique rows omit the basic attack and hidden entries. Returns
+ * zero for a missing row. The result indexes the original move list. */
+unsigned technique_index(const MoveList *moves, unsigned row);
 void start_commands(CommandMenu *menu, const BattleRound *round, const PlayerHand *hand);
 bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
                      const EnemyParty *party);

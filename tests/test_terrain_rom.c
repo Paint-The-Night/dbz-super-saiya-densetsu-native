@@ -290,6 +290,8 @@ static void test_victory(unsigned group, const unsigned *pressed) {
   CHECK(opening.first == 0x7f27 && opening.second == 0x33dd);
   Hero heroes[] = {{.active=true, .level=1}, {.active=true, .type=1, .path=2, .level=1}};
   BattleRound round = {0};
+  EnemyCommand command = plan_enemy_command(&assets.moves[enemy->type], enemy, 0);
+  CHECK(!command.moveIndex && !command.autoTarget);
   round.enemies[0] = (Initiative){enemy->card, enemy->rating, READY_TO_ACT};
   CommandMenu menu = {0};
   for(unsigned i = 0; i < 2; i++) {
@@ -301,7 +303,7 @@ static void test_victory(unsigned group, const unsigned *pressed) {
     hero->rating = start->rating;
     menu.heroes[i] = (CommandHero){
       .available=true, .rating=hero->rating, .school=assets.types[hero->type].school,
-      .canUseTechnique=can_use_technique(&assets.moves[hero->type], hero->ki)
+      .moves=&assets.moves[hero->type], .ki=hero->ki, .path=hero->path
     };
   }
   start_commands(&menu, &round, &hand);
@@ -322,10 +324,15 @@ static void test_victory(unsigned group, const unsigned *pressed) {
     Hero *hero = &heroes[turn.slot];
     BattleCard played = round.allies[turn.slot].card;
     round.allies[turn.slot].state = ALREADY_ACTED;
+    unsigned move = menu.moveIndices[turn.slot];
+    ResolvedMove action;
+    CHECK(resolve_move(&assets.moves[hero->type], move, played.attack,
+                       menu.move35Selected, 0, &action));
+    CHECK(action.id == 0);
     Strike strike = {
       .attacker={.power=hero->power, .school=assets.types[hero->type].school,
                  .schoolBonusAllowed=true, .card=played,
-                 .strength=assets.moves[hero->type].entries[0].strength},
+                 .strength=action.strength},
       .target={.power=enemy->power, .maxHp=enemy->maxHp, .school=enemy->school,
                .schoolBonusAllowed=true, .card=enemy->card, .defense=enemy->defense},
       .attackNumber=record_target(&sequence, false, target)

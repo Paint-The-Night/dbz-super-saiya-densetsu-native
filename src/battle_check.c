@@ -180,9 +180,37 @@ static void predict_turn(BattleCheck *c, const uint8_t *ram) {
   c->choosing = true;
 }
 
+static bool predict_enemy_commands(BattleCheck *c, const uint8_t *ram) {
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    const uint8_t *p = ram + 0xe00 + 32*i;
+    c->commandFlags[i] = p[24];
+    c->commands[i] = (EnemyCommand){.moveIndex=p[18], .nextPosition=p[19]};
+    if(!(p[0] & 0x40)) continue;
+    if(p[1] >= REV1_ENEMIES) return false;
+    Enemy enemy = {.ki=word(p+5), .school=p[27], .card={p[20],p[21],p[22]}};
+    c->commands[i] = plan_enemy_command(&c->assets.moves[p[1]], &enemy, p[19]);
+    c->commandFlags[i] |= c->commands[i].autoTarget ? 0x88 : 0x80;
+  }
+  return true;
+}
+
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type, unsigned y) {
   switch(site) {
+    case 0x038f5f:
+      c->planning = mapped && predict_enemy_commands(c, ram);
+      if(!c->planning) c->skipped++;
+      break;
+    case 0x038fa0:
+      if(!c->planning) return;
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+        const uint8_t *p = ram + 0xe00 + 32*i;
+        c->failed |= p[18] != c->commands[i].moveIndex ||
+                     p[19] != c->commands[i].nextPosition || p[24] != c->commandFlags[i];
+      }
+      c->plans++;
+      c->planning = false;
+      break;
     case 0x05b20e:
       if(mapped) predict_turn(c, ram);
       else c->skipped++;

@@ -39,6 +39,15 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
        !lorom_span(rom, moves, 4 * list[0] + 1)) return false;
     MoveList *set = &assets->moves[i];
     set->count = list[0];
+    unsigned pattern = rom[0x1903d + i];
+    if(pattern > 16) return false;
+    unsigned sequence = 0x030000 + word(rom + 0x18fb5 + 2*pattern);
+    const uint8_t *cycle = lorom_span(rom, sequence, MOVE_CYCLE);
+    if(!cycle) return false;
+    for(unsigned j = 0; j < MOVE_CYCLE; j++) {
+      set->cycle[j] = cycle[j] == 0xff ? 0 : cycle[j];
+      if(set->cycle[j] >= set->count) return false;
+    }
     for(unsigned j = 0; j < set->count; j++) {
       /* Rev 1 reads only the first byte of each two-byte strength entry. */
       set->entries[j] = (BattleMove){

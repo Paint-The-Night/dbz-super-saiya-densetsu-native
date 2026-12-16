@@ -33,7 +33,7 @@ Turn next_turn(const BattleRound *round, RandomStreams *rng) {
 }
 
 bool can_use_technique(const MoveList *moves, uint16_t ki) {
-  if(!ki || moves->count <= 1 || moves->count > MAX_MOVES) return false;
+  if(!moves || !ki || moves->count <= 1 || moves->count > MAX_MOVES) return false;
   /* The eligibility scan starts at byte two and stops before the list
    * length. It always tests the first technique, even for a pair. */
   unsigned end = moves->count == 2 ? 2 : moves->count - 1;
@@ -42,7 +42,84 @@ bool can_use_technique(const MoveList *moves, uint16_t ki) {
   return false;
 }
 
+EnemyCommand plan_enemy_command(const MoveList *moves, const Enemy *enemy, uint8_t position) {
+  EnemyCommand command = {.nextPosition=position};
+  if(enemy->card.suit != 5) {
+    command.autoTarget = enemy->card.suit == enemy->school;
+    return command;
+  }
+  if(!can_use_technique(moves, enemy->ki)) return command;
+  if(!moves->cycle[0]) {
+    command.nextPosition++;
+    return command;
+  }
+  /* Each rejected move advances the pattern. The original allows 17
+   * attempts before falling back to the basic attack. */
+  for(unsigned attempt = 0; attempt < 17; attempt++) {
+    if(position >= MOVE_CYCLE || !moves->cycle[position]) position = 0;
+    unsigned index = moves->cycle[position++];
+    if(index >= moves->count) return command;
+    if(moves->entries[index].kiCost <= enemy->ki) {
+      command.moveIndex = index;
+      command.nextPosition = position;
+      return command;
+    }
+  }
+  command.nextPosition = position + 1;
+  return command;
+}
+
+bool resolve_move(const MoveList *moves, unsigned index, unsigned attackRank,
+                  bool move35Active, unsigned move35Count, ResolvedMove *result) {
+  if(!moves || moves->count > MAX_MOVES || index >= moves->count) return false;
+  unsigned id = moves->entries[index].id;
+  if(id == 0xff) return false;
+  /* A selectable move can reserve one or two following rows for stronger
+   * variants. Those rows hold the parameters, not the actual move IDs. */
+  if(id >= 0x38 && id <= 0x3e) {
+    static const uint8_t variants[][3] = {
+      {2,3}, {2,3,10}, {6,7,8}, {14,15}, {21,22}, {23,24}, {19,55}
+    };
+    unsigned tier = id == 0x39 || id == 0x3a
+        ? (attackRank >= 4) + (attackRank >= 7) : attackRank >= 6;
+    id = variants[id-0x38][tier];
+    index += tier;
+  } else if(id == 0x35 && move35Active && move35Count >= 5) {
+    id = 0x36;
+    index++;
+  }
+  if(index >= moves->count) return false;
+  const BattleMove *move = &moves->entries[index];
+  *result = (ResolvedMove){id, move->parameter, move->strength};
+  return true;
+}
+
+unsigned technique_index(const MoveList *moves, unsigned row) {
+  if(!moves || moves->count > MAX_MOVES) return 0;
+  for(unsigned i = 1; i < moves->count; i++) {
+    if(moves->entries[i].id == 0xff) continue;
+    if(!row) return i;
+    row--;
+  }
+  return 0;
+}
+
+static bool auto_technique(unsigned id) {
+  return id == 0x12 || id == 0x1c || id == 0x23 || id == 0x27;
+}
+
 static const unsigned enemy_columns[ENEMY_SLOTS] = {3, 1, 0, 2, 4};
+
+static bool choose_target(CommandMenu *menu, const EnemyParty *party) {
+  for(unsigned column = 0; column < ENEMY_SLOTS; column++) {
+    if(party->slots[enemy_columns[column]].present) {
+      menu->cursor = column;
+      menu->step = CHOOSE_TARGET;
+      return true;
+    }
+  }
+  return false;
+}
 
 void start_commands(CommandMenu *menu, const BattleRound *round, const PlayerHand *hand) {
   menu->step = COMMANDS_DONE;
@@ -72,22 +149,43 @@ bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
   if(menu->step == CHOOSE_CARD) {
     if(cursor >= hand->count) return false;
     unsigned suit = hand->cards[cursor].suit;
-    unsigned column = 0;
-    if(suit == 5 && hero.canUseTechnique) {
+    if(suit == 5 && can_use_technique(hero.moves, hero.ki)) {
       menu->step = CHOOSE_TECHNIQUE;
+      menu->cursor = 0;
     } else if(suit != 5 && (hero.forceAuto || suit == 7 || suit == hero.school)) {
       menu->step = CONFIRM_AUTO;
-    } else {
-      while(column < ENEMY_SLOTS && !party->slots[enemy_columns[column]].present) column++;
-      if(column == ENEMY_SLOTS) return false;
-      menu->step = CHOOSE_TARGET;
-    }
+      menu->cursor = 0;
+    } else if(!choose_target(menu, party)) return false;
     menu->card = cursor;
-    menu->cursor = column;
+    menu->pendingMove = 0;
     return true;
   }
   unsigned target = AUTO_TARGET;
-  if(menu->step == CHOOSE_TARGET) {
+  if(menu->step == CHOOSE_TECHNIQUE) {
+    unsigned index = technique_index(hero.moves, cursor);
+    if(!index || menu->card >= hand->count) return false;
+    BattleMove move = hero.moves->entries[index];
+    unsigned cost = move.kiCost;
+    if(hero.path == 0 && menu->pathZeroSurcharge) cost += 10;
+    if(hero.ki < cost) return false;
+
+    /* Some moves commit immediately, without a second confirmation. */
+    if(!hero.forceAuto && !auto_technique(move.id)) {
+      if(move.id == 0x35) {
+        menu->move35Selected = true;
+        target = 0;
+      } else {
+        if(!choose_target(menu, party)) return false;
+        if(move.id == 0x33 && !menu->move33Selected) {
+          menu->move33Selected = true;
+          menu->pathZeroSurcharge = true;
+        }
+        menu->pendingMove = index;
+        return true;
+      }
+    }
+    menu->pendingMove = index;
+  } else if(menu->step == CHOOSE_TARGET) {
     if(cursor >= ENEMY_SLOTS || !party->slots[enemy_columns[cursor]].present) return false;
     target = enemy_columns[cursor];
   } else if(menu->step != CONFIRM_AUTO || cursor != 0) return false;
@@ -96,6 +194,7 @@ bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
   if(!play_card(hand, menu->card, &card)) return false;
   round->allies[menu->hero] = (Initiative){card, hero.rating, READY_TO_ACT};
   menu->targets[menu->hero] = target;
+  menu->moveIndices[menu->hero] = menu->pendingMove;
   start_commands(menu, round, hand);
   return true;
 }

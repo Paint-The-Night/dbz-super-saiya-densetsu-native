@@ -5,6 +5,10 @@
 
 typedef struct BattleCheck {
   BattleAssets assets;
+  EnemyCommand commands[ENEMY_SLOTS];
+  uint8_t commandFlags[ENEMY_SLOTS];
+  bool planning;
+  unsigned plans;
   Turn turn;
   RandomStreams turnRng;
   bool choosing;

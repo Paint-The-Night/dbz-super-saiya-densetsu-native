@@ -434,7 +434,13 @@ and animation.
 - $01:9C33 offers automatic targeting on a matching school, suit 7
   or a forced automatic command. Suit 5 takes precedence. It opens
   the technique menu if eligible and otherwise goes to manual targeting.
-  Technique selection and execution remain outside this command loop.
+  `technique_index` follows $03:876C. It skips the basic attack and
+  entries marked $FF, mapping a visible row back to the full list.
+  $01:9ECB checks the cost including the optional ten Ki surcharge
+  on growth path zero. A rejected choice leaves the card in hand.
+  The selection tests cover all 195 visible technique rows at 43 Ki
+  amounts and 16 flag combinations, for 134,160 confirmations.
+  This step checks affordability. Ki spending occurs separately.
 - $03:87D6 requires positive Ki and an affordable technique. The cost
   table at $03:884B is indexed by move ID. The scan tests the first
   technique even in a two-entry list. For longer lists it stops before
@@ -453,6 +459,32 @@ and animation.
   scan even after that hero acts. The ROM test compares the selected
   side, slot and both random streams for 32,768 cases. Desktop
   verification repeats these checks at each turn decision.
+
+### Enemy commands and move variants
+
+`plan_enemy_command` follows $03:8F5F. A matching school on an
+ordinary card enables automatic targeting. For suit 5, a fighter with
+an affordable technique follows the pattern selected by $03:903D.
+The pattern pointers at $03:8FB5 lead to six-byte lists of move
+indices. A terminator restarts the pattern. An unaffordable choice
+advances the cursor, with a basic attack after 17 unsuccessful tries.
+The ROM comparison checks 36,120 rounds including inactive slots.
+Desktop verification checks the move, pattern position and targeting
+flags of all five enemies on the victory route.
+
+`resolve_move` follows $03:88B7. The ID in a visible row can describe
+a family of techniques. IDs $39 and $3A have three tiers, starting
+at ranks 1, 4 and 7. The other families from $38 through $3E have
+two tiers, starting at ranks 1 and 6. Higher tiers read the parameter
+and strength from the following hidden rows. Move $35 has a separate
+counter-based upgrade. Tests compare 7,200 combinations of move,
+attack rank and counter state against the original routines.
+
+These functions cover command entry and the initial move selection.
+The host still runs the later AI overrides, Ki deductions, special
+effects and animation scripts. The victory route uses basic attacks.
+Technique comparisons run the original routines directly with
+controlled party data.
 
 ## Damage and hit resolution
 

@@ -113,6 +113,41 @@ static void test_combat(void) {
   CHECK(calculate_damage(&strike).damage == 0xffffff);
 }
 
+static void test_techniques(void) {
+  const MoveList moves = {
+    .count=5, .entries={{0,1,4,0},{0x39,2,10,6},{255,3,12,0},{255,4,24,0},{9,5,30,12}},
+    .cycle={4,1}
+  };
+  CHECK(technique_index(&moves, 0) == 1 && technique_index(&moves, 1) == 4);
+  CHECK(technique_index(&moves, 2) == 0);
+  Enemy enemy = {.ki=6, .card={7,2,5}};
+  EnemyCommand command = plan_enemy_command(&moves, &enemy, 0);
+  CHECK(command.moveIndex == 1 && command.nextPosition == 2);
+  ResolvedMove action;
+  CHECK(resolve_move(&moves, command.moveIndex, enemy.card.attack, false, 0, &action));
+  CHECK(action.id == 10 && action.strength == 24 && action.parameter == 4);
+  CHECK(!resolve_move(&moves, 2, 1, false, 0, &action));
+
+  CommandMenu menu = {0};
+  menu.heroes[0] = (CommandHero){.available=true, .moves=&moves, .ki=6};
+  BattleRound round = {0};
+  EnemyParty party = {0};
+  party.slots[1].present = true;
+  PlayerHand hand = {.count=1, .cards={{5,2,5}}};
+  start_commands(&menu, &round, &hand);
+  CHECK(confirm_command(&menu, &round, &hand, &party));
+  CHECK(confirm_command(&menu, &round, &hand, &party));
+  CHECK(menu.step == CHOOSE_TECHNIQUE);
+  menu.cursor = 1;
+  CHECK(!confirm_command(&menu, &round, &hand, &party));
+  CHECK(hand.count == 1 && menu.step == CHOOSE_TECHNIQUE);
+  menu.cursor = 0;
+  CHECK(confirm_command(&menu, &round, &hand, &party));
+  CHECK(menu.step == CHOOSE_TARGET && menu.cursor == 1);
+  CHECK(confirm_command(&menu, &round, &hand, &party));
+  CHECK(menu.moveIndices[0] == 1 && menu.targets[0] == 1 && !hand.count);
+}
+
 static void test_round(void) {
   EnemyParty party = {0};
   party.slots[3].present = party.slots[4].present = true;
@@ -154,6 +189,7 @@ static void test_round(void) {
 
 int main(void) {
   test_round();
+  test_techniques();
   test_player_hand();
   test_combat();
   test_progression();
