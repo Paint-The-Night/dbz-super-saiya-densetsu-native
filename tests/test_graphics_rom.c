@@ -101,6 +101,23 @@ static void test_enemy_art(void) {
 static void test_formations(void) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets, rom));
+  memset(ram, 0, sizeof ram);
+  ram[0x1d6] = 0x40;
+  for(unsigned building = 0; building < 256; building++) {
+    ram[0x1bd] = building;
+    for(unsigned roll = 0; roll < 256; roll++) {
+      source = building*256 + roll;
+      ram[0x2f] = roll;
+      ram[0x30] = 0xab;
+      ram[0x31] = 0x34;
+      ram[0x32] = 0x12;
+      ram[0xea3] = 0xff;
+      run(0x02d8a5);
+      RandomStreams sample = {0xab00u + roll, 0x1234};
+      CHECK(training_group(&assets.training, building, sample) == ram[0xea3]);
+      CHECK(ram[0x2f] == roll && ram[0x30] == 0xab && ram[0x31] == 0x34 && ram[0x32] == 0x12);
+    }
+  }
   for(source = 0; source < REV1_GROUPS; source++) {
     EnemyParty party = {0};
     EnemyArt art[ENEMY_SLOTS] = {0};
@@ -396,6 +413,65 @@ static void test_shop_cursor(void) {
         unsigned pressed = (pad&1 ? 1u<<PAD_RIGHT : 0) | (pad&2 ? 1u<<PAD_LEFT : 0) |
                            (pad&4 ? 1u<<PAD_DOWN : 0) | (pad&8 ? 1u<<PAD_UP : 0);
         CHECK(move_shop_cursor(slot, count, pressed) == ram[0xd62]+6u*ram[0xd63]);
+      }
+    }
+  }
+}
+
+static void test_training_menu(void) {
+  for(unsigned start = 0; start < ALLY_SLOTS; start++) {
+    for(unsigned buttons = 0; buttons < 64; buttons++) {
+      unsigned pressed = (buttons&1 ? 1u<<PAD_RIGHT : 0) | (buttons&2 ? 1u<<PAD_LEFT : 0) |
+                         (buttons&4 ? 1u<<PAD_DOWN : 0) | (buttons&8 ? 1u<<PAD_UP : 0) |
+                         (buttons&16 ? 1u<<PAD_A : 0) | (buttons&32 ? 1u<<PAD_B : 0);
+      for(unsigned variant = 0; variant < 5; variant++) {
+        source = start*65536 + buttons*256 + variant;
+        memset(ram, 0, 8192);
+        ram[0x4f] = 1;
+        ram[0x47] = buttons&16 ? 128 : 0;
+        ram[0x48] = (buttons&15) | (buttons&32 ? 128 : 0);
+        ram[0x1d6] = 64;
+        Hero heroes[ALLY_SLOTS] = {0};
+        DialogueState state = {.heroes=heroes,.trainingAccess=64};
+        if(!variant) {
+          if(start > 1) continue;
+          unsigned row = ram[0x734] = start;
+          ram[0x7b0] = 1;
+          heroes[0] = (Hero){.active=true,.hp=1,.level=21};
+          ram[0xb00] = 192;
+          ram[0xb02] = 21;
+          run(0x03a3f3);
+          uint16_t script = choose_training(&state, &row, pressed);
+          if(ram[0x7b0] == 1) CHECK(script == NO_DIALOGUE);
+          else {
+            CHECK(ram[0x7b0] == 2 || ram[0x7b0] == 5 || ram[0x7b0] == 7);
+            run(ram[0x7b0] == 2 ? 0x03a421 : ram[0x7b0] == 5 ? 0x03a578 : 0x03a6ba);
+            CHECK(script == ram[0x72c]+256u*ram[0x72d]);
+          }
+          CHECK(row == ram[0x734] && state.stake == ram[0x10c6]);
+        } else {
+          unsigned slot = start;
+          ram[0x734] = start%3;
+          ram[0x735] = start/3;
+          ram[0x7b0] = 4;
+          for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+            heroes[i] = (Hero){.active=variant!=1,.hp=variant>=3,.path=variant==4 ? 8 : 7};
+            ram[0xb00+32*i] = variant==1 ? 0 : variant==2 ? 128 : 192;
+            ram[0xb1c+32*i] = heroes[i].path;
+          }
+          run(0x03a48f);
+          TraineeResult result = choose_trainee(&state, &slot, pressed);
+          if(ram[0x1d8] == 79) {
+            CHECK(result == START_KI && slot*32 == ram[0x7b9]+256u*ram[0x7ba]);
+          } else if(!ram[0x7b0]) {
+            CHECK(result == CANCEL_KI && slot == ram[0x734]+3u*ram[0x735]);
+          }
+          else {
+            CHECK(result == (buttons&16 ? INVALID_TRAINEE : PICK_TRAINEE));
+            CHECK(slot == ram[0x734]+3u*ram[0x735]);
+          }
+        }
+        CHECK(state.trainingAccess == ram[0x1d6]);
       }
     }
   }
@@ -834,6 +910,7 @@ int main(int argc, char **argv) {
   test_dialogue_actions();
   test_choices();
   test_training();
+  test_training_menu();
   test_battle_training();
   test_shop_cursor();
   test_shops();

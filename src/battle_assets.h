@@ -4,6 +4,7 @@
 
 enum { REV1_GROUPS = 112, REV1_ENEMIES = 105 };
 typedef struct {
+  TrainingOpponents training;
   EnemyFormation groups[REV1_GROUPS];
   EnemyType types[REV1_ENEMIES];
   EnemyCatalog catalog;

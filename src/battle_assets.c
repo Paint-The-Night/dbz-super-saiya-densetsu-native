@@ -35,6 +35,16 @@ BattleRules battle_rules(const BattleAssets *assets) {
 }
 
 bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
+  /* $02:D8B4 compares building IDs, then indexes $02:D915. */
+  for(unsigned i = 0; i < TRAINING_HOUSES; i++)
+    assets->training.buildings[i] = rom[0x158b5 + i*6];
+  for(unsigned row = 0; row <= TRAINING_HOUSES; row++) {
+    for(unsigned i = 0; i < TRAINING_CHOICES; i++) {
+      unsigned group = rom[0x15915 + row*TRAINING_CHOICES + i];
+      if(group >= REV1_GROUPS) return false;
+      assets->training.groups[row][i] = group;
+    }
+  }
   memcpy(assets->boosts.factors, rom + 0xe8e7b, sizeof assets->boosts.factors);
   memcpy(assets->deck.ranks, rom + 0xc28e, sizeof assets->deck.ranks);
   memcpy(assets->kiCosts, rom + 0x1884b, sizeof assets->kiCosts);

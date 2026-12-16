@@ -188,6 +188,45 @@ static void heal_party(Hero heroes[ALLY_SLOTS]) {
   }
 }
 
+uint16_t choose_training(DialogueState *state, unsigned *row, unsigned pressed) {
+  if(*row > 1) return NO_DIALOGUE;
+  if(pressed & ((1u<<PAD_DOWN) | (1u<<PAD_UP))) *row ^= 1;
+  if(pressed & (1u<<PAD_A)) {
+    bool ki = *row == 1;
+    if(!ki && !state->heroes) return NO_DIALOGUE;
+    *row = 0;
+    if(ki) return 64;
+    state->stake = training_fee(state->heroes);
+    return 65;
+  }
+  if(pressed & (1u<<PAD_B)) {
+    state->trainingAccess = 0;
+    return 330;
+  }
+  return NO_DIALOGUE;
+}
+
+TraineeResult choose_trainee(DialogueState *state, unsigned *slot, unsigned pressed) {
+  if(*slot >= ALLY_SLOTS || !state->heroes) return INVALID_TRAINEE;
+  unsigned x = *slot % 3, y = *slot / 3;
+  if(pressed & (1u<<PAD_RIGHT)) x = (x+1)%3;
+  else if(pressed & (1u<<PAD_LEFT)) x = (x+2)%3;
+  else if(pressed & (1u<<PAD_DOWN)) y = (y+1)%3;
+  else if(pressed & (1u<<PAD_UP)) y = (y+2)%3;
+  *slot = 3*y+x;
+  if(pressed & (1u<<PAD_A)) {
+    const Hero *hero = &state->heroes[*slot];
+    if(!hero->active || !hero->hp || hero->path >= 8) return INVALID_TRAINEE;
+    state->trainingAccess = 0x60;
+    return START_KI;
+  }
+  if(pressed & (1u<<PAD_B)) {
+    *slot = 3*y;
+    return CANCEL_KI;
+  }
+  return PICK_TRAINEE;
+}
+
 uint8_t training_fee(const Hero heroes[ALLY_SLOTS]) {
   unsigned highest = 0;
   for(unsigned i = 0; i < ALLY_SLOTS; i++)

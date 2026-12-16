@@ -111,6 +111,23 @@ unsigned recruit_hero(FieldParty *party, BattleRules rules, unsigned path, unsig
  * or -1 without changing the party if required data is missing. */
 int enter_story_map(FieldParty *party, BattleRules rules, unsigned map, bool trained);
 
+enum { TRAINING_HOUSES = 12, TRAINING_CHOICES = 8 };
+typedef struct {
+  uint8_t buildings[TRAINING_HOUSES];
+  /* The last row is the fallback for an unlisted building. */
+  uint8_t groups[TRAINING_HOUSES + 1][TRAINING_CHOICES];
+} TrainingOpponents;
+
+/* Sample before the scene change. Selection does not advance either stream. */
+unsigned training_group(const TrainingOpponents *opponents, uint8_t building,
+                        RandomStreams sample);
+
+/* Prepare a scripted group with no field opening roll. Supply the streams
+ * at enemy initialization, which may differ from the group selection sample. */
+bool begin_group_encounter(Encounter *b, BattleRules rules, const FieldParty *party,
+                           const EnemyFormation *groups, size_t count, unsigned group,
+                           RandomStreams *rng);
+
 /* Start a normal field battle using the group selected by tick_field.
  * The opening roll can end it immediately with ENEMY_FLED.
  * Initialize the encounter to zero once, then reuse it after return_to_field. */

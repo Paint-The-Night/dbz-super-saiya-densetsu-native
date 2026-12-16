@@ -65,6 +65,14 @@ typedef struct {
   uint8_t *flags; /* Same four story bytes used by talk_to_character. */
 } DialogueState;
 
+/* Script 63. Return the next script or NO_DIALOGUE while choosing. */
+uint16_t choose_training(DialogueState *state, unsigned *row, unsigned pressed);
+
+typedef enum { PICK_TRAINEE, INVALID_TRAINEE, CANCEL_KI, START_KI } TraineeResult;
+/* After script 64, move around the party grid. On START_KI, slot
+ * identifies the trainee for event 79. */
+TraineeResult choose_trainee(DialogueState *state, unsigned *slot, unsigned pressed);
+
 /* Battle training. A win returns the next script, with the tenth win
  * paying out automatically. Earlier wins offer a choice in script 331. */
 uint8_t training_fee(const Hero heroes[ALLY_SLOTS]);

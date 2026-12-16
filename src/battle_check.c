@@ -454,6 +454,10 @@ static bool same_starting_party(const BattleAssets *assets, const uint8_t *ram) 
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type, unsigned y) {
   switch(site) {
+    case 0x02d914:
+      if(!mapped) { c->skipped++; return; }
+      c->failed |= training_group(&c->assets.training, ram[0x1bd], streams(ram)) != ram[0xea3];
+      break;
     case 0x03b203:
       c->creatingHero = mapped && create_hero(&c->recruit, c->assets.growth,
                                               &c->assets.catalog, ram[0x10], ram[0x11]);

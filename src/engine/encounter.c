@@ -78,7 +78,14 @@ static void team_power(const Encounter *b, uint32_t *partyPower, uint32_t *enemy
   *enemyPower = average_power(&enemies);
 }
 
-bool begin_field_encounter(Encounter *b, BattleRules rules, const FieldParty *party,
+unsigned training_group(const TrainingOpponents *opponents, uint8_t building,
+                        RandomStreams sample) {
+  unsigned row = 0;
+  while(row < TRAINING_HOUSES && opponents->buildings[row] != building) row++;
+  return opponents->groups[row][sample.first % TRAINING_CHOICES];
+}
+
+bool begin_group_encounter(Encounter *b, BattleRules rules, const FieldParty *party,
                            const EnemyFormation *groups, size_t count, unsigned group,
                            RandomStreams *rng) {
   if(b->phase != NO_BATTLE || !party || !groups || group >= count || !rng ||
@@ -88,11 +95,18 @@ bool begin_field_encounter(Encounter *b, BattleRules rules, const FieldParty *pa
   RandomStreams rolls = *rng;
   if(!prepare_enemy_party(&enemies, &groups[group], rules.catalog, &rolls) ||
      !begin_encounter(b, rules, group, party->heroes, &enemies, &party->hand)) return false;
+  *rng = rolls;
+  return true;
+}
+
+bool begin_field_encounter(Encounter *b, BattleRules rules, const FieldParty *party,
+                           const EnemyFormation *groups, size_t count, unsigned group,
+                           RandomStreams *rng) {
+  if(!begin_group_encounter(b, rules, party, groups, count, group, rng)) return false;
   uint32_t partyPower, enemyPower;
   team_power(b, &partyPower, &enemyPower);
-  b->opening = roll_opening(partyPower, enemyPower, true, true, &rolls);
+  b->opening = roll_opening(partyPower, enemyPower, true, true, rng);
   if(b->opening == POWER_OPENING) b->phase = ENEMY_FLED;
-  *rng = rolls;
   return true;
 }
 

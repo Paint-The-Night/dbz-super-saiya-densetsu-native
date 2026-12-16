@@ -222,10 +222,14 @@ The second is きあいしゅぎょう (Ki training). Script 65 explains
 the credit requirement, the ban on support cards, permission to use
 special moves and the extra charge for fleeing. Building 8 on map 0
 has a trainer who starts script 29. Accepting leads to the service
-menu. The host supplies the selection of battle training.
+menu. Pass button presses to `choose_training`. A confirms after the
+cursor moves, B cancels with script 330. The Ki option opens script 64.
+`choose_trainee` wraps across a three-by-three grid and accepts living
+heroes on paths 0 through 7. It returns the slot for event 79. The Ki
+exercise itself still runs in the original game.
 
 Use `training_sessions` when initializing a story map. The 32 entries
-at $03:F04F give the available sessions. Set `stake` from `training_fee`
+at $03:F04F give the available sessions. The battle option sets the fee via `training_fee`
 using the highest level among living party members. The fee starts at
 10 credits and increases by 10 at levels 11, 21, 31 and 41. Script 65
 checks that the balance covers twice the fee and redirects to 66 if
@@ -239,9 +243,22 @@ Pass each win to `win_training_match`. Script 331 offers another match
 or pays the fee plus half the fee for each win. Win ten triggers
 script 332 and automatic payout. The credit balance caps at 999.
 `training_digits` formats the entry fee for insert $F8 and the required
-balance or prize for $F7. The route tests supply the match outcomes
-for each possible stopping point. They check dialogue and accounting
-without simulating the training opponents or enforcing combat rules.
+balance or prize for $F7.
+
+`training_group` samples the first random stream before the scene change.
+The routine at $02:D8A5 compares twelve building IDs and falls back to
+a thirteenth row for other buildings. Each row at $02:D915 has eight
+formation IDs. Repeated entries preserve the original probabilities.
+The selection leaves both streams unchanged. The ROM test compares
+all 256 building IDs and all 256 low bytes of the sample.
+
+Use `begin_group_encounter` with the later enemy initialization seeds
+to prepare a group without a field opening roll. The route tests plan
+the first round for all 104 entries. They also run consecutive fights
+against group 0 at building 8, refill cards and check the payout at
+each stopping point from one to ten wins. These tests use fixed samples
+and the standard battle rules. Timing, opening flags, and post-battle
+party changes still need a full training replay for verification.
 
 ### Support-card shops
 

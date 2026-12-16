@@ -672,6 +672,27 @@ static void test_first_house(void) {
   CHECK(field.player.position.x == 2188 && field.player.position.y == 2692);
 }
 
+static void test_training_opponents(void) {
+  BattleAssets assets;
+  FieldParty party;
+  CHECK(load_battle_assets(&assets, rom));
+  starting_party(&party, &assets);
+  BattleRules rules = battle_rules(&assets);
+  for(unsigned row = 0; row <= TRAINING_HOUSES; row++) {
+    unsigned building = row == TRAINING_HOUSES ? 255 : assets.training.buildings[row];
+    for(unsigned choice = 0; choice < TRAINING_CHOICES; choice++) {
+      unsigned group = training_group(&assets.training, building, (RandomStreams){choice,0});
+      RandomStreams rng = {0x5869, 0x7fcd};
+      Encounter battle = {0};
+      CHECK(begin_group_encounter(&battle, rules, &party, assets.groups, REV1_GROUPS, group, &rng));
+      CHECK(battle.group == assets.training.groups[row][choice]);
+      CHECK(battle.phase == ENTER_COMMANDS && battle.enemies.count);
+      CHECK(battle_auto(&battle, &assets.deck, &rng, 0));
+      CHECK(prepare_round_moves(&battle, &rng));
+    }
+  }
+}
+
 static void test_battle_training(void) {
   DialogueBook book;
   FieldObjects field;
@@ -690,10 +711,13 @@ static void test_battle_training(void) {
   TalkResult reply;
   CHECK(talk_to_character(&reply, &book, &query, field.walkers, false, (TalkContext){0}, flags));
   CHECK(reply.requestService && reply.script == 29);
-  Hero heroes[ALLY_SLOTS] = {{.active=true,.hp=1,.level=10}};
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
   for(unsigned stop = 1; stop <= 10; stop++) {
-    DialogueState state = {.heroes=heroes, .sessionsLeft=training_sessions(rom, 0),
-                           .balance=20, .stake=training_fee(heroes)};
+    FieldParty party;
+    starting_party(&party, &assets);
+    DialogueState state = {.heroes=party.heroes, .sessionsLeft=training_sessions(rom, 0),
+                           .balance=20};
     DialogueCursor cursor = {.script=reply.script};
     DialogueCue cue;
     ActionResult result;
@@ -701,8 +725,9 @@ static void test_battle_training(void) {
     CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_CHOICE);
     CHECK(answer_dialogue(&cursor, &state, 1u<<PAD_A).effect == ACTION_TRAIN);
 
-    /* The service menu supplies the battle training selection. */
-    cursor = (DialogueCursor){.script=65};
+    unsigned row = 0;
+    cursor = (DialogueCursor){.script=choose_training(&state, &row, 1u<<PAD_A)};
+    CHECK(cursor.script == 65 && state.stake == 10);
     for(unsigned i = 0; i < 3; i++)
       CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 153+i);
     CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.script == 66);
@@ -710,8 +735,26 @@ static void test_battle_training(void) {
     CHECK(enter_battle_training(&state) && state.sessionsLeft == 9 && state.balance == 10);
     CHECK(!enter_battle_training(&state));
 
-    /* Supply a win at the battle boundary, then play the actual script. */
+    /* Fixed host samples exercise consecutive battles against the first
+     * trainer's easiest group, including card refill between matches. */
+    Encounter battle = {0};
     for(unsigned match = 1; match <= stop; match++) {
+      unsigned group = training_group(&assets.training, 8, (RandomStreams){0});
+      RandomStreams rng = {0x5869,0x7fcd};
+      CHECK(group == 0);
+      CHECK(begin_group_encounter(&battle, battle_rules(&assets), &party, assets.groups,
+                                  REV1_GROUPS, group, &rng));
+      for(unsigned round = 0; round < 10 && battle.phase == ENTER_COMMANDS; round++) {
+        CHECK(battle_auto(&battle, &assets.deck, &rng, 0));
+        for(unsigned turn = 0; turn < 16 && battle.phase == TAKING_TURNS; turn++) {
+          TurnResult resolved;
+          TurnInput input = {.accuracy=rng.first, .followUp=0xe5, .counter=0xf9};
+          CHECK(play_turn(&battle, &rng, input, &resolved));
+        }
+        if(battle.phase == NEED_CARDS) CHECK(deal_next_round(&battle, &assets.deck, &rng, 0, 0));
+      }
+      CHECK(battle.phase == VICTORY);
+      CHECK(return_to_field(&battle, &party, &assets.deck, &rng, 0));
       cursor = (DialogueCursor){.script=win_training_match(&state)};
       CHECK(cursor.script == (match == 10 ? 332u : 331u));
       if(match == 10) break;
@@ -1004,6 +1047,7 @@ int main(int argc, char **argv) {
   test_dialogue_choices();
   test_search_rewards();
   test_card_shop();
+  test_training_opponents();
   test_battle_training();
   test_late_group_selection();
   test_enemy_effects();
