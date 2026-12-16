@@ -606,6 +606,68 @@ static void meet_namekians(FieldGame *game, bool cargoFirst) {
   }
 }
 
+static void rescue_dende(FieldGame *game, bool dodge) {
+  static FieldScreen screen;
+  const FieldControls wait = {.direction=FACE_NONE};
+  if(game->bag.mode != BAG_CLOSED)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.leave=true}));
+  game->field.player.position = (WorldPoint){832,400};
+  game->field.camera.position = (WorldPoint){704,280};
+  game->field.clock.countdown = 255;
+  CHECK(step_field_game(game, wait) && !game->event.active);
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP}));
+  CHECK(game->event.active && game->event.cursor.event == 22);
+  /* RGB from the Rev 1 reference at 256 x 240, before the first shot. */
+  static const char *const reference[] = {
+    "9431f88219661c1193174e8fb68e56329eed533c694075ecbcb0e2161c3b9366",
+    "d6f2f22766c601b24fe65450a62bee8965caed0fc7057c14114880cfa6925616",
+    "88ce57ce36508c5fce98bffa970adef9963d13fd5be252d7815f1775b65216dc",
+    "1597349d43d6a533b51af79c8193933c981d7d44a51fd6fa4291e1ac91208b45"
+  };
+  bool full = game->battle.party.heroes[ALLY_SLOTS-1].active;
+  unsigned scripts[] = {99,100,346,347,dodge ? 348 : 349};
+  unsigned line = 0, frames = 0, hp = 0, cards = game->inventory.count;
+  for(unsigned tick = 0; tick < 4000 && game->event.active; tick++) {
+    FieldControls input = wait;
+    if(game->talk.visible) {
+      input.interact = true;
+      if(line < 5 && game->talk.cursor.script == scripts[line]) line++;
+    }
+    if(game->pursuit.active) {
+      if(!frames) {
+        CHECK(line == 4);
+        game->battle.rng = (RandomStreams){0};
+        hp = game->battle.party.heroes[0].hp;
+        bool found = false;
+        for(unsigned i = 0; i < ALLY_SLOTS; i++)
+          if(game->battle.party.heroes[i].type == F_DENDE) found = true;
+        CHECK(found);
+        if(full) {
+          CHECK(game->battle.party.heroes[0].type == F_DENDE);
+          CHECK(game->battle.party.heroes[ALLY_SLOTS-1].type == F_CARGO);
+        }
+      }
+      bool down = ((frames+111)/180)%2;
+      if(dodge) input.directions = chase_directions(true, false, down, !down);
+      frames++;
+    }
+    CHECK(step_field_game(game, input));
+    if(!dodge && frames >= 129 && frames <= 429 && frames%100 == 29)
+      check_screen(game, reference[(frames-129)/100]);
+    if(!game->pursuit.active || frames%365 == 0) CHECK(render_field_game(game, screen));
+  }
+  CHECK(!game->event.active && line == 5 && frames == CHASE_FRAMES);
+  CHECK(game->pursuit.race.hits == (dodge ? 0 : 23));
+  CHECK(game->battle.party.heroes[0].hp == (dodge ? hp : 6));
+  CHECK(game->inventory.count == cards+dodge);
+  if(dodge) CHECK(game->inventory.cards[cards].type == CARD_GRAND_ELDER);
+  CHECK((game->flags[0]&128) && (game->flags[19]&2));
+  CHECK(game->field.player.position.x == 2688 && game->field.player.position.y == 2680);
+  CHECK(game->field.camera.position.x == 2560 && game->field.camera.position.y == 2560);
+  game->field.player.position = (WorldPoint){832,336};
+  CHECK(step_field_game(game, wait) && !game->event.active);
+}
+
 static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
   static FieldGame backup;
   static FieldScreen screen;
@@ -689,6 +751,7 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
       CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.cards=true}));
       CHECK(game->bag.mode == BAG_BROWSE && render_field_game(game, screen));
       if(delay == 8 || delay == 16) meet_namekians(game, delay == 16);
+      if(delay == 0 || delay == 4 || delay == 16) rescue_dende(game, delay == 4);
       *game = backup;
       return;
     }

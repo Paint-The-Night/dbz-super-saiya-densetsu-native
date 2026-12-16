@@ -19,6 +19,7 @@ extern const FieldSet field_sets[FIELD_ART_SETS];
 extern const OutdoorArt outdoor_art[MAP_COUNT];
 extern const uint8_t indoor_art[BUILDING_COUNT], field_scheme[FIELD_ART_SETS];
 extern const Palette field_colors[FIELD_SCHEMES][ACTOR_SLOTS];
+void encode_sprite_tiles(uint8_t *out, uint8_t pixels[][8][8], unsigned count);
 unsigned field_sheet(unsigned id, uint8_t tiles[MAX_FIELD_TILES][8][8]);
 
 /* Pass -1 outdoors and a building ID indoors. A null event selects ordinary

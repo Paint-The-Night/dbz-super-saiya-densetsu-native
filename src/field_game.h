@@ -1,6 +1,8 @@
 #ifndef FIELD_GAME_H
 #define FIELD_GAME_H
 #include "engine/cast.h"
+#include "engine/chase.h"
+#include "engine/input.h"
 #include "terrain_assets.h"
 #include "engine/recovery.h"
 #include "battle_assets.h"
@@ -83,6 +85,12 @@ typedef struct {
 typedef struct {
   FieldEvent event;
   FieldBattle battle;
+  struct {
+    Chase race;
+    ChaseTiles tiles;
+    ActorFrame frame;
+    bool active;
+  } pursuit;
   TerrainAssets terrain;
   MapExits exits;
   TerrainArt background;
@@ -123,7 +131,9 @@ typedef struct {
   Facing direction;
   bool interact, leave, toggleFlight, autoFight, escape, cards;
   FlightInput flight;
+  unsigned directions;
 } FieldControls;
+unsigned chase_directions(bool right, bool left, bool down, bool up);
 bool step_field_game(FieldGame *game, FieldControls controls);
 bool render_field_game(const FieldGame *game, FieldScreen screen);
 bool finish_field_training(FieldGame *game, BattlePhase outcome);

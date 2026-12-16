@@ -34,4 +34,23 @@ bool tick_chase(Chase *race, const ChaseArt *art, RandomStreams *rng, unsigned h
 typedef bool (*ChaseExemption)(const Hero *heroes, unsigned damage, void *context);
 bool finish_chase(const Chase *race, DialogueState *view, uint8_t flags[32],
                   ChaseExemption exempt, void *context);
+
+typedef struct {
+  uint8_t shore[256][8][8], sky[243][8][8];
+  uint8_t flyers[31][8][8], blasts[92][8][8];
+} ChaseTiles;
+
+extern const uint16_t shoreLeft[21][32], shoreRight[21][32];
+extern const uint16_t upperSky[32][32], skyLeft[32][32], skyRight[32][32];
+extern const uint16_t shoreColors[32], skyColors[32], flyerColors[32];
+bool load_chase_tiles(ChaseTiles *tiles);
+unsigned chase_color(const ChaseTiles *tiles, const Chase *race, unsigned x, unsigned y);
+
+typedef struct {
+  uint8_t guards[201][8][8], pod[109][8][8];
+} VillageTiles;
+
+extern const uint16_t villageSky[22][32], villageColors[64], podColors[16];
+bool load_village_tiles(VillageTiles *tiles);
+bool draw_village_scene(uint8_t screen[][256][3]);
 #endif

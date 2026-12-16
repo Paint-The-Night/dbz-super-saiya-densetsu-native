@@ -149,7 +149,14 @@ If you meet the pair before finding Cargo, they challenge you to
 a battle. You can escape with R. Find Cargo, return to the pair and
 offer a recovery card such as Yamcha’s Ki card. Use the arrows to
 select it and press Z. Declining the offer closes this opportunity.
-Later Namek events are still in development.
+
+To rescue Dende, land in the northwestern village near (832, 336)
+or walk north from (832, 400). With all nine party slots occupied,
+Rev 1 replaces the first member with Dende. The player preserves this
+behavior. Advance the dialogue with Z. When the countdown appears,
+use the arrows to dodge Dodoria’s shots. You can fly diagonally.
+A perfect escape earns the Grand Elder card. The party lands at
+(2688, 2680) in the southeast. Later events are still in development.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -380,7 +387,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**256,511 bytes come from source.** The build copies 792,065 bytes from
+**273,117 bytes come from source.** The build copies 775,459 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

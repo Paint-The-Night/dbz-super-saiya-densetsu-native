@@ -193,7 +193,7 @@ static bool land_on_namek(FieldGame *game) {
 static bool advance_chapter(FieldGame *game) {
   static const uint8_t scripts[][4] = {
     [1]={71,72,73}, [2]={87}, [3]={74,75}, [5]={140}, [6]={68},
-    [7]={77,78,79}, [8]={86}, [9]={89}, [20]={88}
+    [7]={77,78,79}, [8]={86}, [9]={89}, [10]={99,100}, [20]={88}
   };
   unsigned index = game->chapter.index;
   if(index >= NARRATION_COUNT) return false;
@@ -246,7 +246,7 @@ static bool advance_chapter(FieldGame *game) {
     } else if(!line && scene == 7) {
       game->look = (FieldAppearance){.fieldArt=9};
       if(!load_field_sprites(&game->sprites, game->look)) return false;
-    } else if(!line && scene != 8 && scene != 6) {
+    } else if(!line && scene != 8 && scene != 6 && scene != 10) {
       game->look = (FieldAppearance){.playerArt=scene == 20 ? 0 : 2,
                                      .fieldArt=scene == 20 ? 8 : scene == 2 ? 9 : 5};
       if(!load_field_sprites(&game->sprites, game->look)) return false;
@@ -256,6 +256,11 @@ static bool advance_chapter(FieldGame *game) {
   }
   if(scene == 5) return land_on_namek(game);
   game->chapter.directScene = 0;
+  if(scene == 10) {
+    game->chapter.active = false;
+    game->chapter.line = 0;
+    return true;
+  }
   /* The traced return skips narration 8 (map 20) after Shenron. */
   game->chapter.index += scene == 8 ? 2 : 1;
   game->chapter.line = 0;
@@ -419,7 +424,7 @@ static bool step_field_event(FieldGame *game) {
              apply_story_party(&battle->party, battle_rules(&battle->rules), cue, &event->partyCount);
     case STORY_RECRUIT_PAIR:
     case STORY_SELECT_FIGHTERS: case STORY_RECALL_PARTY:
-    case STORY_RECRUIT:
+    case STORY_RECRUIT: case STORY_MOVE_GUEST_BACK:
     case STORY_REVIVE_LEADER: case STORY_TRAIN_HERO:
       return apply_story_party(&battle->party, battle_rules(&battle->rules), cue, &event->partyCount);
     case STORY_INCREMENT_ATTEMPTS:
@@ -521,10 +526,30 @@ static bool step_field_event(FieldGame *game) {
       return apply_appearance(&game->look, cue);
     case STORY_FIELD_ART:
       return apply_appearance(&game->look, cue) && load_field_sprites(&game->sprites, game->look);
+    case STORY_CAPTURE_VIEW:
+      capture_story_view(&game->training, &game->field);
+      return true;
+    case STORY_CHASE: {
+      ChaseTiles *tiles = &game->pursuit.tiles;
+      if(!load_chase_tiles(tiles)) return false;
+      encode_sprite_tiles(game->sprites.tiles, tiles->flyers, 31);
+      encode_sprite_tiles(game->sprites.tiles+256*32, tiles->blasts, 92);
+      for(unsigned i = 0; i < 2; i++)
+        memcpy(game->sprites.palettes[i].colors, flyerColors+16*i, 16*sizeof(uint16_t));
+      game->sprites.palettes[5].colors[1] = 0x7fff;
+      game->sprites.palettes[5].colors[2] = 0x1fff;
+      game->sprites.palettes[5].colors[3] = 0x1f3f;
+      for(unsigned i = 4; i < 16; i++) game->sprites.palettes[5].colors[i] = 0x7fff;
+      game->pursuit.active = true;
+      game->pursuit.frame.count = 0;
+      begin_chase(&game->pursuit.race);
+      return true;
+    }
     case STORY_EFFECT:
       switch(cue.value) {
         case 1: game->chapter.index = 0; break;
         case 20: game->chapter.index = 5; break;
+        case 10: game->chapter.directScene = 10; break;
         case 8: game->chapter.index = 7; break;
         case 7:
           /* Vegeta's retreat precedes narration 124 without a title page. */
@@ -921,9 +946,33 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
   return true;
 }
 
+unsigned chase_directions(bool right, bool left, bool down, bool up) {
+  return (right<<PAD_RIGHT) | (left<<PAD_LEFT) | (down<<PAD_DOWN) | (up<<PAD_UP);
+}
+
+static bool step_pursuit(FieldGame *game, FieldControls controls) {
+  Chase *race = &game->pursuit.race;
+  ActorFrame *frame = &game->pursuit.frame;
+  frame->count = 0;
+  unsigned held = controls.directions;
+  if(!held) {
+    Facing d = controls.direction;
+    held = chase_directions(d == FACE_RIGHT, d == FACE_LEFT, d == FACE_DOWN, d == FACE_UP);
+  }
+  if(!tick_chase(race, &dodoria_chase, &game->battle.rng, held, frame)) return false;
+  if(race->frame < CHASE_FRAMES) return true;
+  DialogueState view = {.heroes=game->battle.party.heroes};
+  if(!finish_chase(race, &view, game->flags, NULL, NULL) ||
+     !arrive(game, (Arrival){9,view.arrival,FACE_UP}, -1)) return false;
+  game->field.camera.position = view.camera;
+  game->pursuit.active = false;
+  return true;
+}
+
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
+  if(game->pursuit.active) return step_pursuit(game, controls);
   bool fighting = game->battle.encounter.phase != NO_BATTLE;
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
      (game->event.cursor.event == 17 || game->event.cursor.event == 73))
@@ -969,6 +1018,9 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       return arrive(game, start, -1);
     }
   }
+  if(game->objects.map == 9 && game->building < 0 && !field->player.flying &&
+     !(game->flags[0]&128) && namek_field_event(field->player.position, game->flags, 0).event == 22)
+    return start_event(game, 22);
   if(game->objects.map == 5 && update.step.contact.kind == CONTACT_EVENT &&
      update.step.contact.target == 73) {
     pause_flight(&field->player);

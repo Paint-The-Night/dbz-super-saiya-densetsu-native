@@ -438,6 +438,20 @@ the health gate in events 67 and 76 at 1,024 maximum HP values.
 
 ### Event 22 chase
 
+The map 9 village triggers on foot at 808 ≤ x < 960 and 256 ≤ y < 400
+while flag 7 is clear. The tests compare 1,536 combinations of flags
+and boundary positions with $03:F3A1, including the later event 25
+and 26 requests and the repeating signal outside the ship area. The
+player currently dispatches event 22 from this routine.
+
+The player recruits Dende and moves Cargo behind him if there is
+space. A Rev 1 check with all nine slots occupied showed Dende in
+slot zero, Cargo still last and the party counter at nine. The field
+test covers this case and the shorter party. Scripts 99 and 100
+show Frieza between his guards, followed by 346 and 347 at the ship.
+The village scene is a still. The intervening blast and flight
+animations, timing and exact ship backdrop remain incomplete.
+
 The story calls routine 88 after message 347. For `STORY_CHASE`,
 `dodoria_chase` supplies the sprite layouts, attack patterns, motion
 offsets and panel. Start with `begin_chase` and supply held directions
@@ -450,8 +464,12 @@ on frame 3,400. The final 16 frames use the exit animation clock.
 The attack selector at $00:C1EA indexes beyond the 20 nominal entries
 in the last two bands. The asset loader preserves the eight following
 bytes as data. The portable loop emits sprite pieces, two scrolling
-offsets, a tile panel, brightness and sound requests. The host still
-handles background graphics setup, frame transfers and audio playback.
+offsets, a tile panel, brightness and sound requests.
+The player draws two layers from five map sections, with the near
+shore moving three pixels and the sky two pixels each frame. Both
+use four-color tiles. The field test compares RGB hashes on updates
+129, 229, 329 and 429 against Rev 1 at 256 by 240. The cartridge
+builder compresses the same tiles and maps. Sound is still pending.
 
 Call `finish_chase` once on return. With no hits, flag 19 selects
 message 348. Otherwise message 349 follows and each living hero loses
@@ -466,8 +484,9 @@ Seven runs compare 24,801 updates against the original loop starting
 at $00:C120. The test supplies the frame counter and controller input
 and compares sprite lists, panel tiles, scroll, brightness, sound cues,
 hits and the random stream. A further 4,096 cases check the party and
-map return at $03:CED8. The standalone route starts at the chase cue
-and checks both dialogue branches with the first random seed set to
+map return at $03:CED8. The field test walks through the village boundary,
+plays the entire chase and checks both dialogue branches, the card
+reward, HP and landing position with the first random seed set to
 zero. No input gives 23 hits. Holding right while alternating up and
 down every 180 frames, starting 111 frames into the first up interval,
 avoids all hits for this seed.

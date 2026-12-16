@@ -28,6 +28,7 @@ int field_start(void) {
 int field_step(unsigned held, unsigned pressed, unsigned released) {
   unsigned direction = held | pressed;
   FieldControls input = {
+    .directions=chase_directions(direction & RIGHT, direction & LEFT, direction & DOWN, direction & UP),
     .direction=direction_pressed(direction & RIGHT, direction & LEFT, direction & DOWN, direction & UP),
     .interact=pressed & CONFIRM, .leave=pressed & CANCEL, .cards=pressed & CARDS,
     .toggleFlight=pressed & FLIGHT, .autoFight=pressed & AUTO, .escape=pressed & ESCAPE,
@@ -37,6 +38,7 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
 }
 
 unsigned field_location(void) {
+  if(game.pursuit.active) return 10;
   if(game.event.intro.active && game.objects.map == 5) return 8;
   if(game.event.intro.active) return game.event.cursor.event == 10 ? 4 : 3;
   if(game.battle.encounter.phase != NO_BATTLE) return game.battle.encounter.group == 26 ? 7 : 1;

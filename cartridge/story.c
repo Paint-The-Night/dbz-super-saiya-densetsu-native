@@ -189,6 +189,52 @@ static bool pack_chase(Section *out) {
   return n == 326 && m == 68;
 }
 
+static bool pack_pursuit(Section *out) {
+  static ChaseTiles tiles;
+  static uint8_t packed[9][PACKED_CAPACITY(4096)], colors[3][64];
+  if(!load_chase_tiles(&tiles)) return false;
+  const uint16_t (*pages[])[32] = {shoreLeft, shoreRight, upperSky, skyLeft, skyRight};
+  const unsigned offsets[] = {0x50000,0x501dd,0x5039c,0x506da,0x5090e};
+  for(unsigned i = 0; i < 5; i++) {
+    uint8_t page[2048];
+    unsigned rows = i < 2 ? 21 : 32;
+    for(unsigned y = 0; y < rows; y++)
+      for(unsigned x = 0; x < 32; x++) word(page+64*y+2*x, pages[i][y][x]);
+    out[i] = (Section){offsets[i], pack_graphics(page, rows*64, packed[i]), packed[i]};
+  }
+  out[5] = (Section){0x8c000, compress_tiles(tiles.shore, 256, 2, packed[5]), packed[5]};
+  out[6] = (Section){0x8cc45, compress_tiles(tiles.sky, 243, 2, packed[6]), packed[6]};
+  out[7] = (Section){0x57610, compress_tiles(tiles.flyers, 31, 4, packed[7]), packed[7]};
+  out[8] = (Section){0x66194, compress_tiles(tiles.blasts, 92, 4, packed[8]), packed[8]};
+  const uint16_t *palettes[] = {shoreColors, skyColors, flyerColors};
+  const unsigned address[] = {0x8e400,0x8e640,0x43d3};
+  for(unsigned i = 0; i < 3; i++) {
+    for(unsigned j = 0; j < 32; j++) word(colors[i]+2*j, palettes[i][j]);
+    out[9+i] = (Section){address[i], 64, colors[i]};
+  }
+  for(unsigned i = 0; i < 9; i++) if(!out[i].length) return false;
+  return true;
+}
+
+static bool pack_village(Section *out) {
+  static VillageTiles tiles;
+  static uint8_t guards[PACKED_CAPACITY(201*32)], pod[PACKED_CAPACITY(109*32)];
+  static uint8_t sky[PACKED_CAPACITY(22*64)], colors[160];
+  if(!load_village_tiles(&tiles)) return false;
+  uint8_t page[22*64];
+  for(unsigned y = 0; y < 22; y++)
+    for(unsigned x = 0; x < 32; x++) word(page+64*y+2*x, villageSky[y][x]);
+  for(unsigned i = 0; i < 64; i++) word(colors+2*i, villageColors[i]);
+  for(unsigned i = 0; i < 16; i++) word(colors+128+2*i, podColors[i]);
+  out[0] = (Section){0x4b7b6, compress_tiles(tiles.guards, 201, 4, guards), guards};
+  out[1] = (Section){0x9c87d, compress_tiles(tiles.pod, 109, 4, pod), pod};
+  out[2] = (Section){0x559b7, pack_graphics(page, sizeof page, sky), sky};
+  out[3] = (Section){0x45e84, 64, colors};
+  out[4] = (Section){0x469c4, 64, colors+64};
+  out[5] = (Section){0x9e542, 32, colors+128};
+  return out[0].length && out[1].length && out[2].length;
+}
+
 bool pack_story(Section out[STORY_SECTIONS]) {
   static uint8_t program[END-DIRECTORY], powers[3*PICCOLO_POWER_ROWS], rewards[2*GRAVITY_ROWS];
   static uint8_t loss[32], masks[2][2*STORY_FADE_FRAMES];
@@ -230,5 +276,5 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   for(unsigned i = 0; i < 2; i++)
     for(unsigned j = 0; j < 8; j++) word(colors[i]+2*j, road_colors[i][j]);
   out[9] = (Section){0x9e9c9, sizeof colors, &colors[0][0]};
-  return pack_chase(out+10);
+  return pack_chase(out+10) && pack_pursuit(out+13) && pack_village(out+25);
 }

@@ -16,6 +16,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:8887–88AD | 000887–0008AD | 39 | display.s, VRAM fill |
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
 | $00:C259–C26C | 004259–00426C | 20 | Dodoria chase attack patterns |
+| $00:C3D3–C412 | 0043D3–004412 | 64 | Dodoria and party flight colors |
 | $00:C413–C558 | 004413–004558 | 326 | Chase panel and three character poses |
 | $00:FA73–FAB6 | 007A73–007AB6 | 68 | Chase projectile pointers and poses |
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
@@ -93,6 +94,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:F0A7–F0E8 | 01F0A7–01F0E8 | 66 | walker_event.s, walker contact and story flags |
 | $03:F0E9–F162 | 01F0E9–01F162 | 122 | 61 outdoor event pairs |
 | $03:F163–F246 | 01F163–01F246 | 228 | field_events.s, map dispatch and Earth level check |
+| $03:F3A1–F44A | 01F3A1–01F44A | 170 | field_events.s, Namek village, party and ship triggers |
 | $03:F7A4–F7F8 | 01F7A4–01F7F8 | 85 | room_entry.s, room events and outdoor dispatch |
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
@@ -123,19 +125,30 @@ local cartridge. Only the following regions count toward reconstruction.
 | $08:BF20–CB6F | 043F20–044B6F | 3,152 | 217 compressed room tiles |
 | $08:DC00–DCFF | 045C00–045CFF | 256 | Field palette scheme 22 |
 | $08:DD44–DD83 | 045D44–045D83 | 64 | Text and card palettes |
+| $08:DE84–DEC3 | 045E84–045EC3 | 64 | Namek sky colors |
 | $08:DF84–DFC3 | 045F84–045FC3 | 64 | Sky palettes |
+| $08:E9C4–EA03 | 0469C4–046A03 | 64 | Zarbon and Dodoria colors |
 | $08:FA00–FF13 | 047A00–047F13 | 1,300 | Room atlas |
 | $08:FF40–FF53 | 047F40–047F53 | 20 | Last room atlas row |
 | $09:83FA–AA79 | 0483FA–04AA79 | 9,856 | 439 compressed scenery tiles |
 | Multiple ranges in $09 | portrait_addresses.inc | 2,496 | 78 shared actor palettes |
+| $09:B7B6–C6CC | 04B7B6–04C6CC | 3,863 | 201 village scene tiles |
 | $09:E600–EFA6 | 04E600–04EFA6 | 2,471 | Three portrait pairs |
 | $09:EFB0–F9C3 | 04EFB0–04F9C3 | 2,580 | Outdoor atlas |
 | $09:F9F0–FA03 | 04F9F0–04FA03 | 20 | Last outdoor atlas row |
+| $0A:8000–81DC | 050000–0501DC | 477 | Shoreline, left |
+| $0A:81DD–839B | 0501DD–05039B | 447 | Shoreline, right |
+| $0A:839C–84FB | 05039C–0504FB | 352 | Upper sky |
+| $0A:86DA–890D | 0506DA–05090D | 564 | Sky, left |
+| $0A:890E–8B16 | 05090E–050B16 | 521 | Sky, right |
+| $0A:D9B7–DAE5 | 0559B7–055AE5 | 303 | Namek village sky layout |
 | $0A:E1D0–E3D6 | 0561D0–0563D6 | 519 | Compressed sky map |
+| $0A:F610–F88A | 057610–05788A | 635 | 31 Dodoria and party tiles |
 | $0B:8000–FFFF | 058000–05FFFF | 32,768 | 64 outdoor pages |
 | $0C:8000–C3FF | 060000–0643FF | 17,408 | 21 outdoor and 13 indoor pages |
 | $0C:C600–C9FF | 064600–0649FF | 1,024 | Two indoor pages |
 | Multiple ranges in $0C | landscape.c | 2,208 | Seven room and ten outdoor color schemes plus one animation palette |
+| $0C:E194–E49F | 066194–06649F | 780 | 92 energy effect tiles |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
@@ -144,7 +157,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0F:A241–B5C1 | 07A241–07B5C1 | 4,993 | Field sheets 8–17 |
 | $0F:B5D5–C8C9 | 07B5D5–07C8C9 | 4,853 | Field sheets 18–28 |
 | $0F:C8CF–D72E | 07C8CF–07D72E | 3,680 | Field sheets 29–37 |
+| $11:C000–CC44 | 08C000–08CC44 | 3,141 | 256 shoreline tiles |
+| $11:CC45–D690 | 08CC45–08D690 | 2,636 | 243 sky tiles |
+| $11:E400–E43F | 08E400–08E43F | 64 | Shoreline colors |
+| $11:E640–E67F | 08E640–08E67F | 64 | Cloud colors |
 | $11:EA00–FFFF | 08EA00–08FFFF | 5,632 | Field palette schemes 0–21 |
+| $13:C87D–D1B9 | 09C87D–09D1B9 | 2,365 | Frieza and hover pod tiles |
+| $13:E542–E561 | 09E542–09E561 | 32 | Frieza and hover pod colors |
 | $13:E92A–E9C8 | 09E92A–09E9C8 | 159 | Snake Way and cloud tiles |
 | $13:E9C9–EA48 | 09E9C9–09EA48 | 128 | Snake Way palettes |
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
@@ -159,8 +178,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 3,161 bytes of assembled code and local tables, 60
-header and vector bytes, and 253,290 bytes produced by C. The same definitions drive the
+The output contains 3,331 bytes of assembled code and local tables, 60
+header and vector bytes, and 269,726 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

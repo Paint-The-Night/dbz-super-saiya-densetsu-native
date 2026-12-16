@@ -554,3 +554,25 @@ bool stage_story_field(const StoryCursor *story, FieldState *field,
   }
   return false;
 }
+
+NamekTrigger namek_field_event(WorldPoint position, uint8_t flags[32], uint8_t timer) {
+  NamekTrigger result = {.timer=timer};
+  if(!(flags[0]&128) && position.x >= 808 && position.x < 960 &&
+     position.y >= 256 && position.y < 400) {
+    result.event = 22;
+  } else if((flags[3]&0x60) == 0x40 && (flags[0]&1)) {
+    result.event = 25;
+    result.actor = 11;
+  } else if((flags[3]&8) && (flags[0]&0x89) == 0x89) {
+    if(position.x >= 312 && position.x < 360 && position.y >= 872 && position.y < 920) {
+      if(!(flags[3]&1)) {
+        flags[3] |= 1;
+        result.event = 26;
+      }
+    } else if(++result.timer >= 128) {
+      result.timer = 0;
+      result.playSignal = true;
+    }
+  }
+  return result;
+}

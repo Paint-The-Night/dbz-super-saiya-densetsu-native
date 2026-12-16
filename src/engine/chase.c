@@ -1,4 +1,6 @@
 #include "growth.h"
+#include "graphics.h"
+#include "battle_screen.h"
 #include "chase.h"
 #include "chase_art.inc"
 #include <string.h>
@@ -187,5 +189,75 @@ bool finish_chase(const Chase *race, DialogueState *view, uint8_t flags[32],
   view->travelMode = 0;
   view->camera = (WorldPoint){2560,2560};
   view->arrival = (WorldPoint){2688,2680};
+  return true;
+}
+
+#define RGB(r,g,b) ((r) | ((g)<<5) | ((b)<<10))
+#include "chase_tiles.inc"
+#include "village_tiles.inc"
+#undef RGB
+
+bool load_chase_tiles(ChaseTiles *tiles) {
+  return load_strips(tiles->shore, 256, 4, shore, 32) &&
+         load_strips(tiles->sky, 243, 4, clouds, 31) &&
+         load_strips(tiles->flyers, 31, 16, flyers, 4) &&
+         load_strips(tiles->blasts, 92, 16, blasts, 12);
+}
+
+static unsigned landscape_ink(const uint8_t tiles[][8][8], unsigned cell, unsigned x, unsigned y) {
+  x = (x&7) ^ (cell&0x4000 ? 7 : 0);
+  y = (y&7) ^ (cell&0x8000 ? 7 : 0);
+  unsigned ink = tiles[cell&1023][y][x];
+  return ink ? 4*((cell>>10)&7)+ink : 0;
+}
+
+unsigned chase_color(const ChaseTiles *tiles, const Chase *race, unsigned x, unsigned y) {
+  unsigned u = (x+race->nearScroll)%512, v = (y+256-88)%256;
+  if(v < 21*8) {
+    unsigned cell = (u < 256 ? shoreLeft : shoreRight)[v/8][u/8%32];
+    unsigned ink = landscape_ink(tiles->shore, cell, u, v);
+    if(ink) return shoreColors[ink];
+  }
+  u = (x+race->farScroll)%512;
+  v = (y+280)%512;
+  const uint16_t (*page)[32] = v < 256 ? upperSky : u < 256 ? skyLeft : skyRight;
+  unsigned cell = page[v/8%32][u/8%32];
+  return skyColors[landscape_ink(tiles->sky, cell, u, v)];
+}
+
+bool load_village_tiles(VillageTiles *tiles) {
+  return load_strips(tiles->guards, 201, 16, guards, 26) &&
+         load_strips(tiles->pod, 109, 16, pod, 14);
+}
+
+bool draw_village_scene(uint8_t screen[][256][3]) {
+  VillageTiles tiles;
+  uint8_t sky[SKY_TILES][8][8];
+  if(!load_village_tiles(&tiles) || !load_sky_tiles(sky)) return false;
+  for(unsigned y = 16; y < 144; y++) {
+    for(unsigned x = 48; x < 208; x++) {
+      unsigned cell = villageSky[y/8][x/8];
+      unsigned col = (x&7) ^ ((cell&0x4000) ? 7 : 0);
+      unsigned ink = sky[cell&1023][y%8][col];
+      unsigned color = villageColors[16*((cell>>10)&3)+ink];
+      if(y < 140) {
+        cell = attendants[(y-4)/8][x/8];
+        if(cell) {
+          ink = tiles.guards[cell&1023][(y-4)%8][x%8];
+          if(ink) color = villageColors[16*((cell>>10)&3)+ink];
+        }
+      }
+      color_pixel(screen[y][x], color);
+    }
+  }
+  for(unsigned i = 0; i < sizeof frieza / sizeof frieza[0]; i++) {
+    const SpritePart *part = &frieza[i];
+    for(unsigned y = 0; y < 8; y++)
+      for(unsigned x = 0; x < 8; x++) {
+        unsigned ink = tiles.pod[part->tile][y][x];
+        if(ink && 62+part->dy+y < 144)
+          color_pixel(screen[62+part->dy+y][128+part->dx+x], podColors[ink]);
+      }
+  }
   return true;
 }

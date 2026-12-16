@@ -289,4 +289,11 @@ bool stage_story_field(const StoryCursor *story, FieldState *field,
 /* Advance one scene update after the movement command is initialized.
  * Loading a segment and changing direction each take their own updates. */
 bool tick_story_motion(StoryMotion *motion, const StoryPath *path, bool actor);
+
+typedef struct {
+  uint8_t event, actor, timer;
+  bool playSignal;
+} NamekTrigger;
+
+NamekTrigger namek_field_event(WorldPoint position, uint8_t flags[32], uint8_t timer);
 #endif

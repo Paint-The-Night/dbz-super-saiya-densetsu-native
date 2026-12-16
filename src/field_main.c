@@ -37,6 +37,8 @@ static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SD
     if(now-next > frequency/4) next = now;
     next += frequency/60;
     const Uint8 *keys = SDL_GetKeyboardState(NULL);
+    controls.directions = chase_directions(keys[SDL_SCANCODE_RIGHT], keys[SDL_SCANCODE_LEFT],
+                                          keys[SDL_SCANCODE_DOWN], keys[SDL_SCANCODE_UP]);
     controls.direction = direction_pressed(keys[SDL_SCANCODE_RIGHT], keys[SDL_SCANCODE_LEFT],
                                     keys[SDL_SCANCODE_DOWN], keys[SDL_SCANCODE_UP]);
     if(!step_field_game(game, controls) || !render_field_game(game, screen)) {

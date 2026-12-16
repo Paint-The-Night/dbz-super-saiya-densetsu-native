@@ -47,6 +47,7 @@ static const char *hero_name(const Hero *hero) {
     case F_YAMCHA: return "YAMCHA";
     case F_TIEN: return "TIEN";
     case F_TSUMURI: return "TSUMURI";
+    case F_DENDE: return "DENDE";
     case F_MAIMA: return "MAIMA";
     case F_CARGO: return "CARGO";
     case F_CHIAOTZU: return "CHIAOTZU";
@@ -529,7 +530,19 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   ActorFrame frame = {0};
-  if(script == 77 || script == 78 || script == 79) {
+  if(script == 99 || script == 100) {
+    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x], text_colors[7][3]);
+    if(!draw_village_scene(screen)) return false;
+    ConversationView border = {0};
+    if(!draw_window(&border.page, 6, 2, 20, 16, false)) return false;
+    for(unsigned y = 16; y < 144; y++) {
+      uint8_t pixels[FIELD_WIDTH];
+      draw_text_row(pixels, &game->font, &border.page, y);
+      for(unsigned x = 48; x < 208; x++)
+        if(pixels[x] > 1) color_pixel(screen[y][x], text_colors[2][pixels[x]]);
+    }
+  } else if(script == 77 || script == 78 || script == 79) {
     WorldPoint camera = script == 79 ? (WorldPoint){0,0} : (WorldPoint){768,768};
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
@@ -593,6 +606,31 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
 }
 
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
+  if(game->pursuit.active) {
+    const Chase *race = &game->pursuit.race;
+    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++)
+        color_pixel(screen[y][x], chase_color(&game->pursuit.tiles, race, x, y));
+    /* On the console an object starts on the line after its OAM Y. */
+    paint_field_sprites(screen+1, FIELD_HEIGHT-1, &game->sprites, &game->pursuit.frame);
+    memset(screen[0], 0, sizeof screen[0]);
+    /* Mode 0 remaps the progress arrows and the S glyph into the font. */
+    for(unsigned y = 176; y < 224; y++)
+      for(unsigned x = 72; x < 184; x++) {
+        unsigned cell = race->panel.tiles[y/8][x/8];
+        if(!cell) continue;
+        unsigned tile = cell&1023;
+        if(tile == 151 || tile == 152 || tile == 205) tile += 144;
+        unsigned col = (x%8) ^ (cell&0x4000 ? 7 : 0);
+        unsigned ink = game->font.pixels[tile][y%8][col];
+        if(ink) color_pixel(screen[y][x], text_colors[(cell>>10)&7][ink]);
+      }
+    if(race->brightness < 15)
+      for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+        for(unsigned x = 0; x < FIELD_WIDTH; x++)
+          for(unsigned c = 0; c < 3; c++) screen[y][x][c] = screen[y][x][c]*race->brightness/15;
+    return true;
+  }
   if(game->chapter.active) return paint_chapter(game, screen);
   if(game->event.intro.active) {
     const FieldEvent *event = &game->event;
@@ -636,6 +674,9 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     return paint_bag(game, screen);
   }
   WorldPoint camera = game->field.camera.position;
+  bool rescue = game->event.active && game->event.cursor.event == 22 &&
+                (game->talk.cursor.script == 346 || game->talk.cursor.script == 347);
+  if(rescue) camera = (WorldPoint){264,752};
   for(unsigned y = 0; y < FIELD_HEIGHT; y++)
     terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
                      FIELD_WIDTH, &screen[y][0][0]);
@@ -644,8 +685,9 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   WorldPoint position = game->field.animating ? game->field.animation.sprite : p->position;
   int lift = game->look.playerKind == 1 ? 8 : 12;
   if(!game->field.animating && p->flying) lift = 36 - (game->tick/8)%2;
-  draw_pose(&frame, &game->poses[game->pose], position.x-camera.x, position.y-camera.y-lift,
-            0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
+  if(!rescue)
+    draw_pose(&frame, &game->poses[game->pose], position.x-camera.x, position.y-camera.y-lift,
+              0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
   if(game->field.animating || (p->flying && (p->stopped || game->tick%2)))
     draw_pose(&frame, &game->poses[0], p->position.x-camera.x, p->position.y-camera.y,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);

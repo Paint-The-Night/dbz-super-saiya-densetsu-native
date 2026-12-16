@@ -21,16 +21,20 @@ static size_t write_tiles(uint8_t *out, size_t capacity, FieldTransfer block) {
   unsigned count = field_sheet(block.sheet, pixels);
   if(block.first > count || block.count > count-block.first || block.count > capacity/32)
     return 0;
-  memset(out, 0, block.count*32);
-  for(unsigned i = 0; i < block.count; i++) {
+  encode_sprite_tiles(out, pixels+block.first, block.count);
+  return block.count*32;
+}
+
+void encode_sprite_tiles(uint8_t *out, uint8_t pixels[][8][8], unsigned count) {
+  memset(out, 0, count*32);
+  for(unsigned i = 0; i < count; i++) {
     for(unsigned y = 0; y < 8; y++)
       for(unsigned x = 0; x < 8; x++) {
-        unsigned ink = pixels[block.first+i][y][x];
+        unsigned ink = pixels[i][y][x];
         for(unsigned plane = 0; plane < 4; plane++)
           out[32*i + 16*(plane/2) + 2*y + plane%2] |= ((ink>>plane)&1) << (7-x);
       }
   }
-  return block.count*32;
 }
 
 static bool load_sprite_set(FieldSpriteArt *art, unsigned set) {

@@ -131,3 +131,92 @@ checkEarth:
 noMapEvent:
     rtl
 .assert * = $03f247, error, "map event section size changed"
+
+.segment "NAMEK_EVENTS"
+.org $03f3a1
+.a8
+.i16
+namekEvents:
+    lda $0170
+    bmi @afterVillage
+    rep #$20
+    lda $01a2
+    cmp #808
+    bcc @outside
+    cmp #960
+    bcs @outside
+    lda $01a4
+    cmp #256
+    bcc @outside
+    cmp #400
+    bcs @outside
+    sep #$20
+    lda #22
+    bra @start
+@outside:
+    sep #$20
+@afterVillage:
+    lda $0173
+    and #$20
+    bne @ship
+    lda $0170
+    lsr
+    bcc @ship
+    lda $0173
+    and #$40
+    beq @ship
+    lda #11
+    sta $01d3
+    lda #25
+@start:
+    sta $01d8
+    lda #$80
+    sta $1648
+    rtl
+@ship:
+    lda $0173
+    and #8
+    beq @return
+    lda $0170
+    and #$89
+    cmp #$89
+    bne @return
+    rep #$20
+    lda $01a2
+    sec
+    sbc #336
+    clc
+    adc #24
+    cmp #48
+    bcs @far
+    lda $01a4
+    sec
+    sbc #896
+    clc
+    adc #24
+    cmp #48
+    sep #$20
+    bcs @far
+    lda $0173
+    lsr
+    bcs @done
+    lda $0173
+    ora #1
+    sta $0173
+    lda #26
+    bra @start
+@done:
+    rtl
+@far:
+    sep #$20
+@tick:
+    inc $1649
+    bpl @return
+    stz $1649
+    ldy #$d1
+    jsl $0089ac
+    lda #1
+    sta $25
+@return:
+    rtl
+.assert * = $03f44b, error, "Namek events size changed"

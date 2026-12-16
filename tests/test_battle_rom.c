@@ -64,6 +64,11 @@ static void run_with_x(unsigned routine, uint16_t x) {
       while(row <= count && read_byte(NULL, list+row) != ram[0x10]) row++;
       if(row > count) missingFamily = true;
     }
+    if(entry == 0x03f3a1 && pc == 0x0089ac) {
+      CHECK(cpu.y == 0xd1);
+      ram[0x25] = 1;
+      return;
+    }
     if(entry == 0x05cc25 && cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x60) return;
     if((entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7) && pc == 0x05ca90) return;
     if(entry == 0x05d168 && pc == 0x05d1c1) return;
@@ -2312,6 +2317,34 @@ static void test_story_party(void) {
 
 /* Exercise the actual map 9 entry, including the support-card search
  * and the five-slot dialogue scan after Goku leaves the marching order. */
+static void test_namek_triggers(void) {
+  static const WorldPoint edges[] = {
+    {807,256},{808,256},{959,399},{960,399},{808,255},{959,400},
+    {311,872},{312,872},{359,919},{360,919},{312,871},{359,920}
+  };
+  for(unsigned mask = 0; mask < 128; mask++) {
+    for(unsigned i = 0; i < sizeof edges / sizeof edges[0]; i++) {
+      memset(ram, 0, sizeof ram);
+      uint8_t flags[32] = {0};
+      flags[0] = (mask&1) | ((mask&2)<<2) | ((mask&4)<<5);
+      flags[3] = ((mask&8)>>3) | ((mask&16)>>1) | (mask&96);
+      memcpy(ram+0x170, flags, sizeof flags);
+      WorldPoint p = edges[i];
+      ram[0x1a2] = p.x;
+      ram[0x1a3] = p.x>>8;
+      ram[0x1a4] = p.y;
+      ram[0x1a5] = p.y>>8;
+      ram[0x1649] = i%2 ? 127 : 32;
+      NamekTrigger trigger = namek_field_event(p, flags, ram[0x1649]);
+      run(0x03f3a1);
+      CHECK(trigger.event == ram[0x1d8] && trigger.actor == ram[0x1d3]);
+      CHECK(ram[0x1648] == (trigger.event ? 128 : 0));
+      CHECK(trigger.playSignal == ram[0x25] && trigger.timer == ram[0x1649]);
+      CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+    }
+  }
+}
+
 static void test_namek_arrival(void) {
   for(unsigned mask = 0; mask < (1u << ALLY_SLOTS); mask++) {
     for(unsigned radar = 0; radar < 2; radar++) {
@@ -2480,6 +2513,7 @@ int main(int argc, char **argv) {
   test_damage();
   test_goku_return_time();
   test_namek_arrival();
+  test_namek_triggers();
   test_raditz();
   test_ki_drain();
   test_hits();
