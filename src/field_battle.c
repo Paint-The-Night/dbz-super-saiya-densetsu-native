@@ -13,7 +13,11 @@ bool enter_battle_region(FieldGame *game) {
 
 bool start_field_battle(FieldGame *game, unsigned group) {
   FieldBattle *b = &game->battle;
-  if(game->training.trainingMatch) {
+  if(game->event.active && game->event.cursor.awaitingBattle) {
+    if(!begin_story_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
+                              b->rules.groups, REV1_GROUPS, &game->event.cursor, true, &b->rng))
+      return false;
+  } else if(game->training.trainingMatch) {
     if(!begin_group_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
                               b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
   } else if(!begin_field_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
@@ -88,6 +92,8 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     BattlePhase outcome = battle->phase;
     if(!return_to_field(battle, &b->party, &b->rules.deck, &b->rng, game->tick)) return false;
     if(game->training.trainingMatch) return finish_field_training(game, outcome);
+    if(game->event.active && game->event.cursor.awaitingBattle)
+      return resolve_story_battle(&game->event.cursor, outcome == VICTORY);
     pause_flight(&game->field.player);
     return enter_battle_region(game);
   }

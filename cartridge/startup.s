@@ -409,3 +409,4 @@ uploadFrame:
 .include "hand.s"
 
 .include "training.s"
+.include "room_entry.s"

@@ -355,13 +355,23 @@ the battle transition request and the Run decision at $01:AD04 in
 isolation. A full timed story replay still needs the intervening scene
 and animation work.
 
+The room-entry routine at $03:F7A4 checks building 4 for flag 3 and
+building 9 for flag 0. The CPU test compares all 160 buildings and 16
+combinations of the low flags. The standalone Earth player runs the
+first event on entering building 4. Building 9 belongs to a later map.
+
 In the Mr. Popo rescue, event 0 calls dialogue 24, sets flag 3 and
 requests scene 18. That scene blocks escape and suppresses the opening
 based on relative power. The route test checks that Run weakens the
 hand without taking a random sample or ending group 8's battle. A
 separate injected non-win result exercises the script's flag cleanup.
 A level-five party wins the fight, keeps flag 3 and receives card 26
-through dialogue 25.
+through dialogue 25. The standalone field test enters from the map,
+steps through four dialogue pages, two delays, a sprite fade and the
+15-pixel step back. It wins the battle with Auto, checks the reward
+both with space and with a full bag, then re-enters to check that
+only Popo remains. The battle transition still cuts directly to the
+command panel.
 
 On map 5, the tests start events 5, 7 and 8 with the player next to
 each speaker. The last pair turns together. The scripts remove four

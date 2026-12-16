@@ -639,6 +639,21 @@ static void test_arrivals(void) {
   CHECK(!building_arrival(&arrival, BUILDING_COUNT, FACE_DOWN, false));
 }
 
+static void test_room_events(void) {
+  for(x = 0; x < BUILDING_COUNT; x++) {
+    for(y = 0; y < 16; y++) {
+      memset(ram, 0, sizeof ram);
+      ram[0x1a1] = 128;
+      ram[0x1bd] = x;
+      ram[0x170] = y;
+      int event = room_entry_event(x, ram+0x170);
+      call_map(0x03f7a4);
+      CHECK(ram[0x1648] == (event < 0 ? 0 : 128));
+      if(event >= 0) CHECK(ram[0x1d8] == event);
+    }
+  }
+}
+
 static void test_layouts(void) {
   bool seen[256] = {0};
   unsigned events = 0;
@@ -743,6 +758,7 @@ int main(int argc, char **argv) {
   test_talk();
   test_population();
   test_arrivals();
+  test_room_events();
   test_layouts();
   free(rom);
 }

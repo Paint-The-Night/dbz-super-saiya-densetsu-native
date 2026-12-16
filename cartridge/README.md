@@ -2,7 +2,7 @@
 
 [Build instructions](../README.md#partial-cartridge-rebuild)
 
-All ranges are inclusive. The linker emits the six assembly sections
+All ranges are inclusive. The linker emits the seven assembly sections
 without gaps. The C builder writes fighter, move, formation,
 growth, card, shop and training tables, story events, graphics and landscapes
 and calculates the header checksum. It takes every remaining range from the validated
@@ -75,6 +75,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
 | $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |
 | $03:F0E9–F162 | 01F0E9–01F162 | 122 | 61 outdoor event pairs |
+| $03:F7A4–F7F8 | 01F7A4–01F7F8 | 85 | room_entry.s, room events and outdoor dispatch |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
 | $05:C273–C290 | 02C273–02C290 | 30 | Fade-in masks |
 | $05:C293–C2B0 | 02C293–02C2B0 | 30 | Fade-out masks |
@@ -131,7 +132,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 1,447 bytes of assembled code and local tables, 60
+The output contains 1,532 bytes of assembled code and local tables, 60
 header and vector bytes, and 252,365 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

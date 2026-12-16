@@ -53,6 +53,11 @@ typedef struct {
   StoryCursor cursor;
   StoryCast cast;
   StoryBurst burst;
+  StoryWalk walk;
+  StoryArt art;
+  uint8_t tiles[2048];
+  unsigned delay, path;
+  bool walking;
   FieldDamage damage;
   unsigned object;
   uint8_t amount, partyCount;

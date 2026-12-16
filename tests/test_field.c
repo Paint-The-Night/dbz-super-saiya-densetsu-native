@@ -228,6 +228,69 @@ static void test_field_recovery(void) {
   CHECK(game.inventory.cards[1].type == 25 && game.inventory.cards[1].attributes == 210);
 }
 
+static void test_popo_rescue(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls wait = {.direction=FACE_NONE};
+  FieldControls leave = {.direction=FACE_NONE,.leave=true};
+  for(unsigned full = 0; full < 2; full++) {
+    CHECK(start_field_game(&game));
+    FieldBattle *b = &game.battle;
+    for(unsigned i = 0; i < 2; i++)
+      CHECK(create_hero(&b->party.heroes[i], b->rules.growth, &b->rules.catalog, i ? 2 : 0, 5));
+    if(full) game.inventory.count = SUPPORT_CAPACITY;
+    game.field.player.position = (WorldPoint){1420,884};
+    game.field.player.facing = FACE_UP;
+    game.field.clock.countdown = 255;
+    CHECK(step_field_game(&game, confirm) && game.building == 4 && game.event.active);
+    CHECK(game.objects.walkers[4].occupied && game.field.player.position.y == 168);
+    CHECK(step_field_game(&game, wait) && game.talk.visible && game.talk.cursor.script == 24);
+    unsigned pages = 0, fades = 0, delays = 0;
+    while(game.talk.visible && pages < 12) {
+      CHECK(render_field_game(&game, screen) && step_field_game(&game, confirm));
+      pages++;
+    }
+    CHECK(pages == 4);
+    for(unsigned i = 0; i < 100 && b->encounter.phase == NO_BATTLE; i++) {
+      if(game.event.art.source) {
+        CHECK(render_field_game(&game, screen));
+        fades++;
+      }
+      if(game.event.delay) delays++;
+      CHECK(step_field_game(&game, leave) && game.building == 4);
+    }
+    CHECK(fades == STORY_FADE_FRAMES && delays == 32 && game.field.player.position.y == 183);
+    CHECK(game.event.cursor.awaitingBattle && game.event.cursor.group == 8);
+    CHECK(b->encounter.phase == ENTER_COMMANDS && b->encounter.enemies.count == 4);
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.escape=true}));
+    CHECK(b->failedEscape && b->encounter.phase == ENTER_COMMANDS);
+    CHECK(render_field_game(&game, screen));
+    for(unsigned i = 0; i < 240 && b->encounter.phase < VICTORY; i++) {
+      bool autoFight = b->encounter.phase == ENTER_COMMANDS;
+      CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,
+                            .autoFight=autoFight,.interact=!autoFight}));
+    }
+    CHECK(b->encounter.phase == VICTORY && step_field_game(&game, confirm));
+    CHECK(!game.event.cursor.awaitingBattle && game.building == 4);
+    CHECK(step_field_game(&game, wait) && step_field_game(&game, wait));
+    CHECK(game.talk.visible && game.talk.cursor.script == 25 && game.talk.offer == 0x501a);
+    bool replacement = false;
+    for(unsigned i = 0; i < 16 && game.event.active; i++) {
+      if(game.talk.prompt == REPLACE_CARD) replacement = true;
+      CHECK(render_field_game(&game, screen) && step_field_game(&game, confirm));
+    }
+    CHECK(!game.event.active && !game.talk.visible && replacement == !!full);
+    CHECK(game.inventory.count == (full ? SUPPORT_CAPACITY : 1));
+    CHECK(game.inventory.cards[game.inventory.count-1].type == CARD_STORY_GOHAN);
+    CHECK(game.flags[0] == 8 && !game.objects.walkers[1].occupied);
+    CHECK(step_field_game(&game, leave) && game.building == -1);
+    game.field.player.facing = FACE_UP;
+    CHECK(step_field_game(&game, confirm) && game.building == 4);
+    CHECK(!game.event.active && !game.objects.walkers[1].occupied);
+  }
+}
+
 static void test_cave_trap(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -572,6 +635,7 @@ static void test_field_battles(void) {
 int main(void) {
   test_cave_player();
   test_cave_trap();
+  test_popo_rescue();
   test_field_player();
   test_field_training();
   test_field_shop();

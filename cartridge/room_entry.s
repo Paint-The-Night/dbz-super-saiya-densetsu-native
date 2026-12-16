@@ -1,0 +1,53 @@
+; The indoor branch corresponds to room_entry_event in engine/residents.c.
+.segment "ROOM_ENTRY"
+.org $03f7a4
+.a8
+.i16
+checkRoomEntry:
+    stz $4f
+    lda $01a1
+    bmi @indoors
+    lda $1648
+    bpl @outside
+    jmp $f7f9
+@outside:
+    jmp $fb07
+@indoors:
+    lda $01bd
+    cmp #4
+    bne @next
+    jmp .loword(@rescue)
+@next:
+    cmp #9
+    bne @last
+    jmp .loword(@solo)
+@last:
+    cmp #50
+    bne @done
+    jmp .loword(@exit)
+@done:
+    rtl
+@rescue:
+    lda #3
+    jsl $03aeac
+    lda $0170,x
+    and $11
+    bne @return
+    lda #0
+@start:
+    sta $01d8
+    lda #$80
+    sta $1648
+@return:
+    rtl
+@solo:
+    lda #0
+    jsl $03aeac
+    lda $0170,x
+    and $11
+    bne @return
+    lda #4
+    bra @start
+@exit:
+    rtl
+.assert * = $03f7f9, error, "room entry size changed"

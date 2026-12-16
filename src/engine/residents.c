@@ -5,6 +5,12 @@ static bool flag_set(const uint8_t flags[STORY_BYTES], unsigned bit) {
   return bit < 8*STORY_BYTES && (flags[bit/8] & (1u << (bit%8)));
 }
 
+int room_entry_event(unsigned building, const uint8_t flags[STORY_BYTES]) {
+  if(building == 4 && !flag_set(flags, 3)) return 0;
+  if(building == 9 && !flag_set(flags, 0)) return 4;
+  return -1;
+}
+
 WalkerEvent decode_walker_event(const uint8_t pair[2], const uint8_t flags[STORY_BYTES]) {
   unsigned flag = pair[0];
   return (WalkerEvent){

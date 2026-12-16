@@ -19,6 +19,8 @@ extern const WalkerBounds walker_bounds[64];
 extern const uint8_t walker_events[FIELD_CHARACTERS][2];
 extern const uint8_t map_resident_list[MAP_COUNT], room_resident_list[BUILDING_COUNT];
 extern const ResidentList resident_lists[RESIDENT_LISTS];
+/* Automatic event on room entry. Zero is a valid event. */
+int room_entry_event(unsigned building, const uint8_t flags[STORY_BYTES]);
 WalkerEvent decode_walker_event(const uint8_t pair[2], const uint8_t flags[STORY_BYTES]);
 /* Rebuild walkers without undoing changes to scenery or field controls.
  * Pass -1 for the current outdoor map, otherwise use the building ID. */

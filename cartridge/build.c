@@ -179,6 +179,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x1903d, sizeof fighter_pattern, fighter_pattern},
     {SHOPS, sizeof tables.shops, tables.shops},
     {0x1f04f, sizeof training_sessions, training_sessions},
+    {0x1f7a4, 0x55, NULL},
     {0x68200, sizeof profiles.identities, profiles.identities},
     {0x6829e, sizeof profiles.cards, profiles.cards},
     {0x68370, sizeof profiles.targets, profiles.targets},

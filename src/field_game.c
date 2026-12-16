@@ -3,6 +3,12 @@
 #include "engine/input.h"
 #include <string.h>
 
+static bool start_event(FieldGame *game, unsigned id) {
+  StoryProgram program = story_program(&rev1_story);
+  game->event = (FieldEvent){.active=true};
+  return begin_story(&game->event.cursor, &program, id);
+}
+
 static bool arrive(FieldGame *game, Arrival start, int building) {
   bool indoors = building >= 0;
   if(!load_arrival(&game->terrain, &game->field, &game->exits, start, game->flags[19])) return false;
@@ -16,6 +22,8 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
   }
   if(building == 7 && !load_card_shop(&game->shop, building)) return false;
   game->building = building;
+  if(indoors && room_entry_event(building, game->flags) == 0 && !start_event(game, 0))
+    return false;
   if(!indoors && !enter_battle_region(game)) return false;
   game->tick = 0;
   game->pose = 4 + 2*(start.facing == FACE_RIGHT ? FACE_LEFT : start.facing);
@@ -59,11 +67,11 @@ static bool show_page(FieldGame *game) {
     }
     game->balance = active->balance;
     if(result.effect == ACTION_EVENT && result.event == 74 && talk->searched) {
-      StoryProgram program = story_program(&rev1_story);
-      game->event = (FieldEvent){.active=true,.amount=talk->quantity,
-        .object=talk->searched-game->objects.objects};
+      if(!start_event(game, result.event)) return false;
+      game->event.amount = talk->quantity;
+      game->event.object = talk->searched-game->objects.objects;
       talk->visible = false;
-      return begin_story(&game->event.cursor, &program, result.event);
+      return true;
     }
     if(result.effect == ACTION_REPLACE_CARD) {
       talk->prompt = REPLACE_CARD;
@@ -129,12 +137,36 @@ static bool show_page(FieldGame *game) {
   return !talk->page.portrait || load_portrait(&talk->face, talk->placement.speaker);
 }
 
-/* The search rolls its amount once. The message and the later damage
- * command must see the same value even if a player waits at the prompt. */
-static bool step_search_event(FieldGame *game) {
+/* Dialogue and battle take control until dismissed. Movement, fades and
+ * delays advance here while ordinary field input is suspended. */
+static bool step_field_event(FieldGame *game) {
   FieldEvent *event = &game->event;
   ConversationView *talk = &game->talk;
   FieldBattle *battle = &game->battle;
+  if(event->delay) {
+    event->delay--;
+    game->tick++;
+    return true;
+  }
+  if(event->art.source) {
+    StoryArt *art = &event->art;
+    if(art->destination >= FIELD_SPRITE_BYTES ||
+       !tick_story_art(art, &rev1_story.fade, game->sprites.tiles+art->destination,
+                       FIELD_SPRITE_BYTES-art->destination)) return false;
+    if(art->frame == STORY_FADE_FRAMES) art->source = NULL;
+    game->tick++;
+    return true;
+  }
+  if(event->walking) {
+    StoryWalk *walk = &event->walk;
+    if(!tick_story_walk(walk, &rev1_story.paths[event->path], NULL, NULL, game->tick++))
+      return false;
+    game->field.player.position = walk->motion.position;
+    game->field.player.facing = walk->motion.facing;
+    game->pose = walk->pose;
+    event->walking = !walk->motion.done;
+    return true;
+  }
   if(event->burst.active) {
     tick_burst(&event->burst, &event->cast, &game->objects, game->tick++,
                game->look.playerKind, event->cursor.variant);
@@ -155,11 +187,28 @@ static bool step_search_event(FieldGame *game) {
   FieldLossRule rule;
   if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
   switch(cue.op) {
+    case STORY_DELAY: event->delay = cue.value; return true;
+    case STORY_ACTOR_ART:
+      return load_story_art(&event->art, cue, event->tiles, sizeof event->tiles);
+    case STORY_WALK:
+      if(cue.value >= REV1_PATHS) return false;
+      event->walk = (StoryWalk){.motion={.position=game->field.player.position,
+        .facing=game->field.player.facing},.pose=game->pose};
+      event->path = cue.value;
+      event->walking = true;
+      return true;
+    case STORY_BATTLE: return start_field_battle(game, event->cursor.group);
+    case STORY_TRAVEL_MODE: return cue.value == 16; /* Ground battle transition. */
+    case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_INSERT: case STORY_FIXED_BATTLE:
+      return true; /* Applied by step_story. */
     case STORY_TRAINING_BURST:
       return begin_burst(&event->burst, cue.op, &event->cast, &game->objects, event->object);
     case STORY_DIALOGUE:
-      *talk = (ConversationView){.cursor.script=cue.value};
-      talk->inserts[2] = (TextSpan){talk->digits,training_digits(talk->digits, event->amount)};
+      *talk = (ConversationView){.cursor.script=cue.value,.offer=event->cursor.inserts[0]};
+      if(talk->offer && (talk->offer & 255) < SUPPORT_TYPES)
+        talk->inserts[5] = game->cardNames.names[talk->offer & 255];
+      if(event->amount)
+        talk->inserts[2] = (TextSpan){talk->digits,training_digits(talk->digits, event->amount)};
       return show_page(game);
     case STORY_FIELD_DAMAGE:
       event->partyCount = 0;
@@ -169,7 +218,9 @@ static bool step_search_event(FieldGame *game) {
         begin_field_damage(&event->damage, &battle->party, event->amount, cue, rule,
                            NULL, &battle->encounter.enemies, &battle->rules.catalog, 0);
     case STORY_CHANGE_EVENT: case STORY_CLEAR_WINDOW: return true;
-    case STORY_END: event->active = false; return true;
+    case STORY_END:
+      event->active = false;
+      return game->building < 0 || refresh_walkers(&game->objects, game->building, game->flags);
     default: return false;
   }
 }
@@ -495,7 +546,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   advance_wait(&game->battle.rng);
   if(game->talk.visible && game->talk.prompt != READING) return step_prompt(game, controls);
   if(game->talk.visible) return !controls.interact || show_page(game);
-  if(game->event.active) return step_search_event(game);
+  if(game->event.active) return step_field_event(game);
   FieldState *field = &game->field;
   if(game->bag.mode != BAG_CLOSED) return step_bag(game, controls);
   if(controls.cards && (fighting || !field->animating)) {

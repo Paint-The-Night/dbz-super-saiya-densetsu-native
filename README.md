@@ -79,6 +79,11 @@ an unprotected card and press Z to discard it, or X to decline the gift.
 At (692, 736), face up and search. Accepting triggers a one-time trap
 that deals 10 to 50 damage to each starting hero. Declining leaves it armed.
 
+To rescue Mr. Popo, approach the house at (1420, 868) from below.
+Face up and press Z at (1420, 884). Four enemies guard the room and
+you cannot escape the fight. Win and finish the conversation to get
+the Gohan story card. Its later story effect is still in development.
+
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
 and the lower choice sells them. Use the arrows to browse, including
@@ -110,7 +115,7 @@ Press Z after the result to return to the room.
 
 This slice starts on Earth after the opening. Field text is Japanese.
 The English command panel and turn timing are provisional. Other support
-card effects, battle animations, audio, saves, other worlds and automatic story
+card effects, battle animations, audio, saves, other worlds and full story
 progression are still missing. Locations beyond Kame House can require
 unconnected scenes or services.
 See [field player checks](docs/portable.md#standalone-field-player).
@@ -172,7 +177,7 @@ build-engine/dbz-dialogue --script 19 first-house.ppm 4019
 build-engine/dbz-dialogue --script 63 training-menu.ppm
 ```
 
-The [story event player](docs/portable.md#story-events) decodes the 83
+The [story event player](docs/portable.md#story-events) uses the 83
 event entries and checks branches, movement and battle outcomes. The
 Mr. Popo rescue test runs from conversation through combat to the reward.
 Three Earth recruitment events now run through dialogue, party changes
@@ -308,7 +313,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**253,872 bytes come from source.** The build copies 794,704 bytes from
+**253,957 bytes come from source.** The build copies 794,619 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

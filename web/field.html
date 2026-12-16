@@ -107,11 +107,12 @@ function draw(){
   const next=api.field_location();
   if(next===place)return;
   place=next;
-  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',16:'Kame House',23:'Card shop',24:'Training'})[place]||'Building';
+  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
   el('hint').textContent=({
     0:'Walk down a little, then right to the door. Face up and confirm to enter. Fly north for a battle. Back stops flight.',
     1:'Choose a hero and a card, or use Auto at the first hero prompt. Confirm advances each action.',
     2:'Face a chest and confirm to search. Walk through either end of the cave to return.',
+    20:'Confirm to advance the conversation. Win the fight to rescue Mr. Popo, then finish talking to receive the Gohan card.',
     24:'Speak across the counter. The top choice is Battle Training. The lower choice is Ki Training.',
     23:'Talk at the counter. Choose the upper option to buy, or the lower option to sell.'
   })[place]||'Face each person and confirm to talk. Confirm again to advance dialogue. Back returns to Earth.';
