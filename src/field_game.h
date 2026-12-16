@@ -13,6 +13,7 @@ typedef uint8_t FieldScreen[FIELD_HEIGHT][FIELD_WIDTH][3];
 typedef struct {
   DialogueCursor cursor;
   TextMessage message;
+  MessageBuffer encoded;
   TextSpan inserts[6];
   size_t offset;
   TextPage page;

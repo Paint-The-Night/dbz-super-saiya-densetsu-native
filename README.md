@@ -143,7 +143,15 @@ character selection, the [300-frame exercise](docs/portable.md#ki-exercise),
 Ki costs and rewards, and roster restoration.
 To preview the
 [Japanese text and portraits](docs/portable.md#japanese-text-and-support-cards),
-run `build-engine/dbz-dialogue "$DBZ_ROM" 19 first-house.ppm 4019`.
+run either command without a ROM. The first shows the conversation
+at Kame House with the Turtle card name inserted. The second shows
+the training menu. Edit [the Japanese messages](src/engine/messages.inc)
+and rebuild to preview changes.
+
+```sh
+build-engine/dbz-dialogue --script 19 first-house.ppm 4019
+build-engine/dbz-dialogue --script 63 training-menu.ppm
+```
 
 The [story event player](docs/portable.md#story-events) decodes the 83
 event entries and checks branches, movement and battle outcomes. The
@@ -280,7 +288,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**209,032 bytes come from source.** The build copies 839,544 bytes from
+**248,353 bytes come from source.** The build copies 800,223 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

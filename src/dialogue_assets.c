@@ -3,16 +3,7 @@
 
 static unsigned word(const uint8_t *p) { return p[0] + 256u*p[1]; }
 
-static const uint8_t *message(const uint8_t *rom, unsigned bank, unsigned index) {
-  static const unsigned sizes[] = {42,338,366,167,9,2,2,16};
-  if(bank >= sizeof sizes / sizeof *sizes || index >= sizes[bank]) return NULL;
-  unsigned table = lorom_pointer(rom + 0x38f16 + 3*bank);
-  const uint8_t *entry = lorom_span(rom, table, 2*(index+1));
-  if(!entry) return NULL;
-  return lorom_span(rom, (table & 0xff0000) + word(entry+2*index), 1);
-}
-
-bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor, const uint8_t *rom) {
+bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor) {
   if(cursor->choice.action || cursor->ended || cursor->script >= FIELD_SCRIPTS) return false;
   DialogueCursor next = *cursor;
   ScriptStep step;
@@ -27,8 +18,8 @@ bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor, const uint8_t *
   } else if(step.kind == RUN_ACTION) {
     *cue = (DialogueCue){.kind=DIALOGUE_ACTION, .value=step.value};
   } else {
-    if(step.kind != MESSAGE_LINE || !rom) return false;
-    const uint8_t *text = message(rom, next.bank, step.value);
+    if(step.kind != MESSAGE_LINE) return false;
+    const char *text = message_text(next.bank, step.value);
     if(!text) return false;
     *cue = (DialogueCue){.kind=DIALOGUE_TEXT, .value=step.value, .text=text};
   }
@@ -36,14 +27,14 @@ bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor, const uint8_t *
   return true;
 }
 
-bool dialogue_message(TextMessage *out, const DialogueCue *cue, unsigned bank, const uint8_t *rom) {
+bool dialogue_message(TextMessage *out, const DialogueCue *cue, unsigned bank, MessageBuffer *storage) {
   if(cue->kind != DIALOGUE_TEXT || bank >= 8 || !cue->text) return false;
-  if(cue->text != message(rom, bank, cue->value)) return false;
+  if(cue->text != message_text(bank, cue->value)) return false;
   if(bank == 7 && cue->value >= 8) return false;
   TextOrigin origin = bank == 7 ? special_origins[cue->value] : message_origins[bank];
-  size_t remaining = 32768 - ((size_t)(cue->text-rom) % 32768);
+  if(!encode_message(storage, cue->text)) return false;
   *out = (TextMessage){
-    .source={cue->text, remaining < 256 ? remaining : 256},
+    .source={storage->bytes, storage->size},
     .column=origin.column, .row=origin.row, .pairedPortrait=bank == 1
   };
   return true;
@@ -78,11 +69,11 @@ static bool ends_dialogue(ActionResult result) {
 }
 
 bool advance_dialogue(DialogueCue *cue, ActionResult *result, DialogueCursor *cursor,
-                      DialogueState *state, const uint8_t *rom) {
+                      DialogueState *state) {
   *result = (ActionResult){.effect=ACTION_CONTINUE};
   for(;;) {
     DialogueCursor next = *cursor;
-    if(!next_dialogue_cue(cue, &next, rom)) return false;
+    if(!next_dialogue_cue(cue, &next)) return false;
     if(cue->kind == DIALOGUE_ACTION) {
       *result = apply_dialogue_action(state, next.script, cue->value, support_attributes);
       if(result->effect == ACTION_INVALID) return false;

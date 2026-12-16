@@ -2868,11 +2868,12 @@ static void test_text(void) {
     DialogueCursor cursor = {.script=source};
     while(!cursor.ended) {
       DialogueCue cue;
-      CHECK(next_dialogue_cue(&cue, &cursor, rom));
+      CHECK(next_dialogue_cue(&cue, &cursor));
       if(cue.kind != DIALOGUE_TEXT) continue;
       messages++;
+      MessageBuffer encoded;
       TextMessage message;
-      CHECK(dialogue_message(&message, &cue, cursor.bank, rom));
+      CHECK(dialogue_message(&message, &cue, cursor.bank, &encoded));
       memset(ram, 0, 8192);
       ram[0x733] = cursor.bank;
       ram[0x723] = cue.value;

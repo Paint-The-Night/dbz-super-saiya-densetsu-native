@@ -4,7 +4,7 @@ if(NOT EXISTS "${DBZ_TEST_ROM}")
   message(FATAL_ERROR "Set DBZ_TEST_ROM to the local Japanese Rev 1 image")
 endif()
 
-add_executable(dbz-rebuild build.c art.c conversations.c travel.c cast.c field_art.c landscape.c portraits.c compress.c ../src/rom.c)
+add_executable(dbz-rebuild build.c art.c messages.c conversations.c travel.c cast.c field_art.c landscape.c portraits.c compress.c ../src/rom.c)
 target_link_libraries(dbz-rebuild PRIVATE dbz_engine)
 add_custom_command(OUTPUT sections.bin
   COMMAND "${CA65}" "${CMAKE_CURRENT_SOURCE_DIR}/startup.s" -o startup.o

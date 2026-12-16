@@ -672,7 +672,7 @@ and named actions. `script_step` works without a ROM. Scripts 108–111
 share an event command that uses the caller's script number. A sequential
 read then reaches script 112, matching the original table layout.
 The cartridge builder writes branch targets and script pointers from
-the same definitions. Japanese message bytes still come from the image.
+the same definitions.
 
 Each reply names the flags that must be set or clear, flags to set
 on selection and a script number. The engine can use a custom
@@ -698,7 +698,7 @@ separately by `find_walker_contact`.
 For a selected script, initialize a `DialogueCursor` with the script
 number and zero the other fields. Each call to `next_dialogue_cue`
 returns a message, an action or the end of the script. A text cue
-borrows the encoded message from the local image. The reader follows
+points to a UTF-8 string in the engine. The reader follows
 the sequential path. It does not execute actions, interpret choices,
 render glyphs or manage the timing of the text box.
 
@@ -815,7 +815,7 @@ talk selects script 21.
 The CPU tests exercise 13,440 Talk cases with different flags, hero
 and item states, facing directions and counter positions. They also
 scan all 368 field scripts against $01:D37A and $01:CF3A, checking
-685 message pointers, 103 action requests and the end markers.
+the bytes at 685 message pointers, 103 action requests and the end markers.
 
 ### Battle training
 
@@ -1098,17 +1098,32 @@ token for the first named insert. For the first conversation in building
 0, run this after the engine-only build.
 
 ```sh
-build-engine/dbz-dialogue "$DBZ_ROM" 19 first-house.ppm 4019
+build-engine/dbz-dialogue --script 19 first-house.ppm 4019
+build-engine/dbz-dialogue --script 63 training-menu.ppm
 ```
 
-The PPM stacks six pages in reading order. Each page keeps the original
+Neither preview needs a ROM. The optional token `4019` selects support
+card 25 in hexadecimal. For other name tables, supply the Rev 1 path
+in place of `--script`. The first PPM stacks six pages in reading order. Each page keeps the original
 horizontal positions, with a tile of padding above and below. The preview
 uses palette 1 at $08:DD4C and fills gaps with its paper color. It uses
 two dots for unspecified dynamic values. It omits the window,
 timing, menu branches and action execution. Choose a new output filename
 each time.
 
-For a text cue, call `dialogue_message` to resolve the starting column,
+The eight directories in [messages.inc](../src/engine/messages.inc)
+map 942 slots to 791 distinct texts. To change the training menu, edit
+message 670. A space skips one tile and `\n` starts the next row.
+`{face:14}` selects a portrait. In paired dialogue use `{left:14}` or
+`{right:14}`. Use `{page}` between pages, `{prompt}` for a choice,
+`{shout}` for the triple exclamation glyph and `{insert:0}` through
+`{insert:5}` for substitutions. The encoder appends the final terminator.
+Message 26 shares the end of message 25. Both use `NAPPA_CHALLENGE`.
+The fixed Rev 1 build checks the total size of each bank. The host
+preview allows length changes within the 256-byte buffer and screen limits.
+
+For a text cue, pass a `MessageBuffer` to `dialogue_message` and keep
+it alive through the final page. The call resolves the starting column,
 row and portrait format. `layout_text` starts at a caller-owned byte
 offset and returns one page, stopping at a page break, a prompt or the
 end of the message. Pass the updated offset back after a page break.

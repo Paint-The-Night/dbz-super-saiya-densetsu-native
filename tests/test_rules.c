@@ -1,7 +1,7 @@
 #include "engine/story.h"
 #include "engine/text.h"
 #include "engine/actors.h"
-#include "engine/conversations.h"
+#include "engine/messages.h"
 #include "engine/shop.h"
 #include "engine/interaction.h"
 #include "engine/random.h"
@@ -112,6 +112,19 @@ static int test_story(void) {
 }
 
 static int test_conversations(void) {
+  MessageBuffer text;
+  for(unsigned i = 0; i < MESSAGE_COUNT; i++) CHECK(encode_message(&text, japanese_messages[i]));
+  CHECK(!message_text(TEXT_BANKS, 0) && !message_text(2, 366));
+  CHECK(!encode_message(&text, "{insert:6}") && !encode_message(&text, "{face:256}"));
+  CHECK(!encode_message(&text, "{left:}") && !encode_message(&text, "{right:7"));
+  CHECK(!encode_message(&text, "A") && !encode_message(&text, "{unknown}"));
+  CHECK(encode_message(&text, "{right:9}ゴクウ{page}{insert:5}{prompt}"));
+  const uint8_t expected[] = {0xf4,9,128,0xbd,0x4b,0x46,0xfe,0xff,0xfb,0xfd,0xff,0xff};
+  CHECK(text.size == sizeof expected && !memcmp(expected, text.bytes, sizeof expected));
+  char overlong[MESSAGE_CAPACITY];
+  memset(overlong, ' ', sizeof overlong);
+  overlong[sizeof overlong-1] = 0;
+  CHECK(!encode_message(&text, overlong));
   DialogueBook book;
   CHECK(!load_dialogue_book(NULL) && load_dialogue_book(&book));
   CHECK(book.speakers[0].count == 2 && book.speakers[0].replies[0].script == 19);

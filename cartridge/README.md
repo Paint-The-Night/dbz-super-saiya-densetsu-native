@@ -47,6 +47,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:D8A5–D914 | 0158A5–015914 | 112 | training.s, group selection with 12 building IDs from C |
 | $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
 | $02:DC62–DD51 | 015C62–015D51 | 240 | Card ranks, suits and frame |
+| $02:E112–E119 | 016112–016119 | 8 | Dialogue windows 8 and 9 |
 | $02:E3FB–E419 | 0163FB–016419 | 31 | Room layout by scenery kind |
 | $02:E4C8–E610 | 0164C8–016610 | 329 | Scenery pointers and lists |
 | $02:E613–EAAB | 016613–016AAB | 1,177 | Remaining lists and 231 scenery records |
@@ -65,6 +66,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:A24B–A3A7 | 01A24B–01A3A7 | 349 | Search pointers and 28 reply trees |
 | $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |
 | $03:F0E9–F162 | 01F0E9–01F162 | 122 | 61 outdoor event pairs |
+| $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
 | $06:E035–E53E | 036035–03653E | 1,290 | Outdoor surfaces |
 | $06:E555–E55E | 036555–03655E | 10 | Last outdoor surface row |
 | $06:E575–E7FE | 036575–0367FE | 650 | Room surfaces |
@@ -77,6 +79,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $06:FADB–FBBC | 037ADB–037BBC | 226 | Exit lists |
 | $06:FBBF–FD5E | 037BBF–037D5E | 416 | Exit lists and 32 story starts |
 | $07:8000–8F15 | 038000–038F15 | 3,862 | 368 field scripts, pointers and special text origins |
+| $07:8F16–D79D | 038F16–03D79D | 18,568 | Message directories and 490 texts |
 | $08:8000–8D17 | 040000–040D17 | 3,352 | 384 compressed text and interface tiles |
 | $08:8D4C–BF1E | 040D4C–043F1E | 12,755 | 432 compressed Earth tiles |
 | $08:BF20–CB6F | 043F20–044B6F | 3,152 | 217 compressed room tiles |
@@ -116,7 +119,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 1,447 bytes of assembled code and local tables, 60
-header and vector bytes, and 207,525 bytes produced by C. The same definitions drive the
+header and vector bytes, and 246,846 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

@@ -3,6 +3,7 @@
 #include "rom.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* Stack the pages, keeping horizontal placement and one tile of
  * padding above and below each page. */
@@ -52,14 +53,19 @@ static unsigned preview(FILE *file, const uint8_t *rom, const TextFont *font, un
   static const uint8_t placeholder[] = {0x7d,0x7d};
   TextSpan insert[6];
   for(unsigned i = 0; i < 6; i++) insert[i] = (TextSpan){placeholder,sizeof placeholder};
-  if(token && !dialogue_insert(&insert[5], rom, token)) return 0;
+  CardNames cards;
+  if((token & 0xf000) == 0x4000 && (token & 127) < SUPPORT_TYPES) {
+    if(!encode_card_names(&cards)) return 0;
+    insert[5] = cards.names[token & 127];
+  } else if(token && (!rom || !dialogue_insert(&insert[5], rom, token))) return 0;
   unsigned height = 0;
   while(!cursor.ended) {
     DialogueCue cue;
-    if(!next_dialogue_cue(&cue, &cursor, rom)) return 0;
+    if(!next_dialogue_cue(&cue, &cursor)) return 0;
     if(cue.kind != DIALOGUE_TEXT) continue;
+    MessageBuffer encoded;
     TextMessage message;
-    if(!dialogue_message(&message, &cue, cursor.bank, rom)) return 0;
+    if(!dialogue_message(&message, &cue, cursor.bank, &encoded)) return 0;
     size_t offset = 0;
     TextStatus status;
     do {
@@ -82,20 +88,21 @@ int main(int argc, char **argv) {
   char *end = NULL;
   unsigned long script = (argc == 4 || argc == 5) ? strtoul(argv[2], &end, 10) : FIELD_SCRIPTS;
   if(script >= FIELD_SCRIPTS || !end || end == argv[2] || *end) {
-    fprintf(stderr, "Usage: dbz-dialogue rev1.sfc script-number output.ppm [first-insert-hex]\n");
+    fprintf(stderr, "Usage: dbz-dialogue --script|rev1.sfc script-number output.ppm [first-insert-hex]\n");
     return 1;
   }
   unsigned long token = argc == 5 ? strtoul(argv[4], &end, 16) : 0;
   if(argc == 5 && (!token || token > 65535 || *end)) return 1;
   size_t size;
-  uint8_t *rom = dbz_read_rom(argv[1], &size);
+  bool standalone = !strcmp(argv[1], "--script");
+  uint8_t *rom = standalone ? NULL : dbz_read_rom(argv[1], &size);
   TextFont font;
-  unsigned height = rom && load_text_font(&font) ? preview(NULL, rom, &font, script, token) : 0;
+  unsigned height = (standalone || rom) && load_text_font(&font) ? preview(NULL, rom, &font, script, token) : 0;
   FILE *out = height ? fopen(argv[3], "wbx") : NULL;
   bool ok = out && fprintf(out, "P6\n256 %u\n255\n", height) > 0 &&
             preview(out, rom, &font, script, token) == height;
   if(out && fclose(out)) ok = false;
-  if(!height) fprintf(stderr, "No text pages decoded. Check the ROM and script number.\n");
+  if(!height) fprintf(stderr, "No text pages decoded. Check the script and insert. Other name tables require Rev 1.\n");
   else if(!ok) fprintf(stderr, "Cannot write new file %s\n", argv[3]);
   free(rom);
   return ok ? 0 : 1;

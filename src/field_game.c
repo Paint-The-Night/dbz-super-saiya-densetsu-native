@@ -53,7 +53,7 @@ static bool show_page(FieldGame *game) {
     bool trainer = game->building == 8;
     DialogueState *active = trainer ? &game->training : &state;
     active->balance = game->balance;
-    if(talk->cursor.ended || !advance_dialogue(&cue, &result, &talk->cursor, active, game->rom)) {
+    if(talk->cursor.ended || !advance_dialogue(&cue, &result, &talk->cursor, active)) {
       talk->visible = false;
       return true;
     }
@@ -82,7 +82,7 @@ static bool show_page(FieldGame *game) {
       talk->visible = false;
       return true;
     }
-    if(!dialogue_message(&talk->message, &cue, talk->cursor.bank, game->rom)) return false;
+    if(!dialogue_message(&talk->message, &cue, talk->cursor.bank, &talk->encoded)) return false;
     talk->offset = 0;
     break;
   }
@@ -92,10 +92,8 @@ static bool show_page(FieldGame *game) {
     TextPage framed = {0};
     if(talk->cursor.bank == 1) draw_text_box(&framed, 22, false);
     else {
-      unsigned window = talk->cursor.bank == 2 ? 8 : 9;
-      const uint8_t *box = game->rom+0x160f2+4*window;
-      unsigned origin = box[2]+256u*box[3];
-      if(!draw_window(&framed, origin/2%32, origin/64, box[0], box[1], false)) return false;
+      DialogueWindow box = dialogue_windows[talk->cursor.bank-2];
+      if(!draw_window(&framed, box.left, box.top, box.width, box.height, false)) return false;
     }
     for(unsigned y = 0; y < TEXT_ROWS; y++)
       for(unsigned x = 0; x < TEXT_COLUMNS; x++)
@@ -115,7 +113,7 @@ static bool show_page(FieldGame *game) {
       DialogueCue cue;
       ActionResult result;
       DialogueState state = {.inventory=&game->inventory,.balance=game->balance};
-      if(!advance_dialogue(&cue, &result, &talk->cursor, &state, game->rom) ||
+      if(!advance_dialogue(&cue, &result, &talk->cursor, &state) ||
          result.effect != ACTION_CHOICE || talk->cursor.choice.action != CHOOSE_TRADE) return false;
       talk->prompt = SHOP_TRADE;
     } else talk->prompt = SHOP_MORE;

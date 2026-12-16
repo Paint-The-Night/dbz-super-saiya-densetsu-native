@@ -77,13 +77,13 @@ static void test_first_party(const BattleAssets *assets, FieldParty *field, unsi
   DialogueCursor cursor = {0};
   DialogueCue cue;
   ActionResult result;
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 88);
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_BATTLE_INTRO);
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 89);
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_REDIRECT);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 88);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_BATTLE_INTRO);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 89);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_REDIRECT);
   CHECK(cursor.script == 11);
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 236);
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_ENEMY_FLED);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 236);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_ENEMY_FLED);
   CHECK(cursor.ended && b.phase == ENEMY_FLED);
   CHECK(rng.first == 0xf983 && rng.second == 0x9305);
   CHECK(return_to_field(&b, field, &assets->deck, &rng, 0));
@@ -1166,11 +1166,12 @@ static void test_first_house(void) {
   unsigned pages = 0;
   const unsigned lines[] = {2,4,3,3};
   for(unsigned i = 0; i < 4; i++) {
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state));
     CHECK(cue.kind == DIALOGUE_TEXT && cue.text && cue.value == lines[i]);
     CHECK(cursor.bank == (i == 3 ? 3u : 2u));
+    MessageBuffer encoded;
     TextMessage message;
-    CHECK(dialogue_message(&message, &cue, cursor.bank, rom));
+    CHECK(dialogue_message(&message, &cue, cursor.bank, &encoded));
     size_t offset = 0;
     TextStatus status;
     do {
@@ -1181,7 +1182,7 @@ static void test_first_house(void) {
     } while(status == TEXT_NEXT_PAGE);
   }
   CHECK(pages == 6);
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.kind == DIALOGUE_ACTION &&
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.kind == DIALOGUE_ACTION &&
         cue.value == GIVE_SUPPORT_CARD);
   CHECK(result.effect == ACTION_CLOSE && cursor.ended);
   CHECK(inventory.count == 1 && inventory.cards[0].type == 25 && inventory.cards[0].attributes == 0xd2);
@@ -1290,17 +1291,17 @@ static void test_battle_training(void) {
     DialogueCursor cursor = {.script=reply.script};
     DialogueCue cue;
     ActionResult result;
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.kind == DIALOGUE_TEXT);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_CHOICE);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.kind == DIALOGUE_TEXT);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_CHOICE);
     CHECK(answer_dialogue(&cursor, &state, 1u<<PAD_A).effect == ACTION_TRAIN);
 
     unsigned row = 0;
     cursor = (DialogueCursor){.script=choose_training(&state, &row, 1u<<PAD_A)};
     CHECK(cursor.script == 65 && state.stake == 10);
     for(unsigned i = 0; i < 3; i++)
-      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 153+i);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.script == 66);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 157);
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 153+i);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cursor.script == 66);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 157);
     CHECK(enter_battle_training(&state) && state.sessionsLeft == 9 && state.balance == 10);
     CHECK(!enter_battle_training(&state));
 
@@ -1319,15 +1320,15 @@ static void test_battle_training(void) {
       cursor = (DialogueCursor){.script=win_training_match(&state)};
       CHECK(cursor.script == (match == 10 ? 332u : 331u));
       if(match == 10) break;
-      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 317);
-      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_CHOICE);
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 317);
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_CHOICE);
       unsigned pressed = (1u<<PAD_A) | (match == stop ? 1u<<PAD_DOWN : 0);
       result = answer_dialogue(&cursor, &state, pressed);
       if(match < stop) CHECK(result.effect == ACTION_NEXT_MATCH && cursor.ended);
       else CHECK(result.effect == ACTION_CONTINUE && !cursor.ended);
     }
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.kind == DIALOGUE_TEXT);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.kind == DIALOGUE_TEXT);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cursor.ended);
     CHECK(result.effect == ACTION_EXIT_TRAINING && state.balance == 20+5*stop);
     CHECK(win_training_match(&state) == NO_DIALOGUE && !flee_battle_training(&state));
   }
@@ -1343,9 +1344,9 @@ static void test_card_shop(void) {
   DialogueCue cue;
   ActionResult result;
   for(unsigned visit = 0; visit < 2; visit++) {
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_BALANCE);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 72);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_CHOICE);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_BALANCE);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 72);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_CHOICE);
     unsigned pressed = (1u<<PAD_A) | (visit ? 1u<<PAD_DOWN : 0);
     result = answer_dialogue(&cursor, &state, pressed);
     CHECK(cursor.ended && result.effect == (visit ? ACTION_SELL : ACTION_BUY));
@@ -1355,20 +1356,21 @@ static void test_card_shop(void) {
     TradeResult sale = buy_card(&state, &shop, slot);
     CHECK(sale == BOUGHT_CARD && bag.count == 1 && state.balance == 24);
     cursor = (DialogueCursor){.script=sale};
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 74);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 74);
+    MessageBuffer encoded;
     TextMessage receipt;
-    CHECK(dialogue_message(&receipt, &cue, cursor.bank, rom));
+    CHECK(dialogue_message(&receipt, &cue, cursor.bank, &encoded));
     uint8_t digits[3];
     shop_price_digits(digits, shop.price[bag.cards[0].type]);
     TextSpan inserts[6] = {[2]={digits,3}};
     TextPage page;
     size_t offset = 0;
     CHECK(layout_text(&page, receipt, &offset, inserts) == TEXT_FINISHED);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_BALANCE);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 76);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_BALANCE);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 79);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_BALANCE);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 76);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_BALANCE);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 79);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cursor.ended);
     cursor = (DialogueCursor){.script=27};
   }
   CHECK(sell_card(&state, &shop, 0) == SOLD_LAST_CARD);
@@ -1395,9 +1397,9 @@ static void test_search_rewards(void) {
     CHECK(cursor.script == (credit ? 60 : 56) && state.searched == &field.objects[slot]);
     ActionResult result;
     DialogueCue cue;
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state));
     CHECK(field.objects[slot].kind == 16 && cue.kind == DIALOGUE_TEXT);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cursor.ended);
     if(credit) CHECK(state.balance == 60 && inventory.count == 0);
     else CHECK(inventory.count == 1 && inventory.cards[0].type == 22);
     CHECK(load_field_objects(&field, map, flags));
@@ -1414,40 +1416,40 @@ static void test_dialogue_choices(void) {
     DialogueCursor cursor = {.script=53};
     DialogueCue cue;
     ActionResult result;
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 9);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_CHOICE);
-    CHECK(!advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 9);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_CHOICE);
+    CHECK(!advance_dialogue(&cue, &result, &cursor, &state));
     CHECK(answer_dialogue(&cursor, &state, 1u<<PAD_B).effect == ACTION_CHOICE);
     unsigned buttons = (1u<<PAD_A) | (accept ? 0 : 1u<<PAD_DOWN);
     result = answer_dialogue(&cursor, &state, buttons);
     if(accept) {
       CHECK(result.effect == ACTION_CONTINUE && flags[2] == 8);
-      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 12);
-      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 3);
-      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended);
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 12);
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 3);
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cursor.ended);
       CHECK(inventory.count == 1 && inventory.cards[0].type == 4);
     } else {
       CHECK(result.effect == ACTION_CLOSE && cursor.ended && !flags[2] && !inventory.count);
     }
 
     cursor = (DialogueCursor){.script=31};
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.kind == DIALOGUE_TEXT);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_CHOICE);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.kind == DIALOGUE_TEXT);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_CHOICE);
     result = answer_dialogue(&cursor, &state, buttons);
     CHECK(result.effect == ACTION_REDIRECT && cursor.script == (accept ? 28u : 27u));
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state));
     CHECK(cue.value == (accept ? 84 : 8) && cursor.bank == 2);
 
     cursor = (DialogueCursor){.script=29};
     state.sessionsLeft = accept;
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state));
     if(accept) {
       CHECK(cue.kind == DIALOGUE_TEXT && cue.value == 37);
-      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_CHOICE);
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_CHOICE);
       CHECK(answer_dialogue(&cursor, &state, 1u<<PAD_A).effect == ACTION_TRAIN && cursor.ended);
     } else {
       CHECK(result.effect == ACTION_REDIRECT && cursor.script == 334);
-      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.kind == DIALOGUE_TEXT);
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.kind == DIALOGUE_TEXT);
     }
   }
   DialogueCursor cursor = {.script=293};
@@ -1455,13 +1457,13 @@ static void test_dialogue_choices(void) {
   DialogueCue cue;
   ActionResult result;
   for(unsigned i = 0; i < 4; i++)
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.kind == DIALOGUE_TEXT);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.kind == DIALOGUE_TEXT);
   CHECK(state.gravity == 10);
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_CHOICE);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && result.effect == ACTION_CHOICE);
   CHECK(answer_dialogue(&cursor, &state, 1u<<PAD_UP).effect == ACTION_CHOICE);
   CHECK(state.gravity == 100 && state.scene == 100);
   CHECK(answer_dialogue(&cursor, &state, (1u<<PAD_DOWN)|(1u<<PAD_A)).effect == ACTION_CONTINUE);
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended && state.gravity == 100);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cursor.ended && state.gravity == 100);
 }
 
 /* Event 25 has a visible actor on the field before the fight. Its victory
@@ -1517,7 +1519,7 @@ static void test_scene_battle(void) {
         while(!text.ended) {
           DialogueCue line;
           ActionResult result;
-          CHECK(advance_dialogue(&line, &result, &text, &state, rom));
+          CHECK(advance_dialogue(&line, &result, &text, &state));
           CHECK(result.effect == ACTION_CONTINUE || result.effect == ACTION_CLOSE);
           if(line.kind == DIALOGUE_TEXT) lines++;
         }
@@ -1644,7 +1646,7 @@ static void test_gravity_route(void) {
           while(!text.ended) {
             DialogueCue line;
             ActionResult result;
-            CHECK(advance_dialogue(&line, &result, &text, &state, rom));
+            CHECK(advance_dialogue(&line, &result, &text, &state));
             if(result.effect == ACTION_CHOICE) {
               for(unsigned n = 0; n < wins; n++)
                 CHECK(answer_dialogue(&text, &state, 1u<<PAD_DOWN).effect == ACTION_CHOICE);
@@ -2560,7 +2562,7 @@ static void test_recruitment_events(void) {
           while(!text.ended) {
             DialogueCue line;
             ActionResult result;
-            CHECK(advance_dialogue(&line, &result, &text, &state, rom));
+            CHECK(advance_dialogue(&line, &result, &text, &state));
             CHECK(result.effect == ACTION_CONTINUE || result.effect == ACTION_CLOSE);
           }
           break;
@@ -2612,7 +2614,7 @@ static void test_rescue_event(void) {
           while(!text.ended) {
             DialogueCue cue;
             ActionResult result;
-            CHECK(advance_dialogue(&cue, &result, &text, &state, rom));
+            CHECK(advance_dialogue(&cue, &result, &text, &state));
             CHECK(result.effect == ACTION_CONTINUE || result.effect == ACTION_CLOSE);
             if(cue.kind == DIALOGUE_TEXT) messages++;
           }
@@ -2699,7 +2701,7 @@ static void test_script_paths(void) {
       ActionResult result = {0};
       for(unsigned step = 0; !cursor.ended && step < 64; step++) {
         DialogueCue cue;
-        CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+        CHECK(advance_dialogue(&cue, &result, &cursor, &state));
         if(result.effect == ACTION_CHOICE) {
           unsigned buttons = (1u<<PAD_A) | (second ? 1u<<PAD_DOWN : 0);
           result = answer_dialogue(&cursor, &state, buttons);
@@ -2728,7 +2730,7 @@ static void test_dialogue_playback(void) {
     DialogueCursor scan = {.script=script};
     while(!scan.ended) {
       DialogueCue cue;
-      CHECK(next_dialogue_cue(&cue, &scan, rom));
+      CHECK(next_dialogue_cue(&cue, &scan));
       if(cue.kind != DIALOGUE_ACTION) continue;
       SupportInventory inventory = {.cards={{9,0x88}}, .count=1};
       Hero party[ALLY_SLOTS] = {0};
@@ -2754,43 +2756,43 @@ static void test_dialogue_playback(void) {
     DialogueCursor cursor = {.script=trade ? 180 : 39};
     DialogueCue cue;
     ActionResult result;
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state));
     CHECK(cue.kind == DIALOGUE_TEXT && cursor.bank == 2 && inventory.count == SUPPORT_CAPACITY);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state));
     CHECK(cue.kind == DIALOGUE_TEXT && cursor.bank == 3 && inventory.count == SUPPORT_CAPACITY-1);
     CHECK(inventory.cards[4].type == 1);
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state));
     CHECK(result.effect == ACTION_CLOSE && cursor.ended && inventory.count == SUPPORT_CAPACITY);
     CHECK(inventory.cards[SUPPORT_CAPACITY-1].type == offered);
 
     cursor = (DialogueCursor){.script=19};
     state.offer = 0x4019;
     for(unsigned i = 0; i < 4; i++) {
-      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state));
       CHECK(cue.kind == DIALOGUE_TEXT);
     }
     unsigned position = cursor.position;
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state));
     CHECK(result.effect == ACTION_REPLACE_CARD && cursor.position == position && !cursor.ended);
     CHECK(!discard_support_card(&inventory, SUPPORT_CAPACITY));
     CHECK(discard_support_card(&inventory, 0));
-    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state));
     CHECK(result.effect == ACTION_CLOSE && cursor.ended && inventory.count == SUPPORT_CAPACITY);
     CHECK(inventory.cards[0].type == 1 && inventory.cards[SUPPORT_CAPACITY-1].type == 25);
-    CHECK(!advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(!advance_dialogue(&cue, &result, &cursor, &state));
   }
   Hero heroes[ALLY_SLOTS] = {{.active=true, .hp=1, .maxHp=500, .maxKi=30}};
   DialogueState state = {.heroes=heroes};
   DialogueCursor cursor = {.script=28};
   DialogueCue cue;
   ActionResult result;
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 84);
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 84);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state));
   CHECK(result.effect == ACTION_HEAL_FADE && heroes[0].hp == 500 && heroes[0].ki == 30);
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 85);
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cue.value == 85);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cursor.ended);
   cursor = (DialogueCursor){.script=108};
-  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state) && cursor.ended);
   CHECK(result.effect == ACTION_EVENT && result.event == 6);
 }
 

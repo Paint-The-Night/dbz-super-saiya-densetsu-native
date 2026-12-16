@@ -484,14 +484,14 @@ static void test_cues(void) {
     DialogueCursor cursor = {.script=x};
     for(y = 0; y < 64; y++) {
       DialogueCue cue;
-      CHECK(next_dialogue_cue(&cue, &cursor, rom));
+      CHECK(next_dialogue_cue(&cue, &cursor));
       call_map(0x01d37a);
       CHECK(cursor.position == ram[0x72a]+256u*ram[0x72b]);
       CHECK(cursor.bank == ram[0x733]);
       unsigned code = ram[0x12]+256u*ram[0x13];
       if(cue.kind == DIALOGUE_END) {
         CHECK(code == 0xf000);
-        CHECK(!next_dialogue_cue(&cue, &cursor, rom));
+        CHECK(!next_dialogue_cue(&cue, &cursor));
         break;
       }
       if(cue.kind == DIALOGUE_ACTION) {
@@ -508,7 +508,10 @@ static void test_cues(void) {
       }
       CHECK(!code && cue.value == ram[0x723]+256u*ram[0x724]);
       call_map(0x01cf3a);
-      CHECK(cue.text == rom + ram[2]*32768 + ram[0]+256u*ram[1]-32768);
+      MessageBuffer encoded;
+      CHECK(encode_message(&encoded, cue.text));
+      size_t offset = ram[2]*32768 + ram[0]+256u*ram[1]-32768;
+      CHECK(offset+encoded.size <= 0x100000 && !memcmp(encoded.bytes, rom+offset, encoded.size));
       messages++;
     }
     CHECK(y < 64);
