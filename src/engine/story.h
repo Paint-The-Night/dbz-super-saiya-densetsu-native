@@ -59,6 +59,7 @@ typedef enum {
   STORY_SHOW_ENEMIES, STORY_REFRESH_ROOM_CAST, STORY_REFRESH_FIELD_CAST,
   STORY_CHECK_SURVIVORS, STORY_SIDE_BATTLE,
   STORY_REJOIN_OPENING, STORY_SEPARATE_PAIR, STORY_REPLACE_SCREEN_LEADER,
+  STORY_FLY_IN, STORY_DESCEND_GROUP, STORY_SHAKE_AND_SCATTER,
   STORY_OP_COUNT
 } StoryOp;
 
@@ -179,6 +180,7 @@ typedef struct {
   StoryMotion motion;
   bool fixed;
   uint8_t pose;
+  bool primaryTiles;
 } SceneActor;
 
 typedef struct {
@@ -232,6 +234,21 @@ typedef struct {
 /* Start with a zeroed sequence and two prepared actors. The first two
  * updates stage slots 1 and 2. Both become visible on the third. */
 void tick_screen_separation(ScreenSeparation *sequence, StoryCast *cast, const Actor pair[2]);
+
+typedef struct {
+  unsigned elapsed;
+  uint16_t savedCameraX;
+  uint8_t sound;
+  bool active, waiting;
+} GroupScene;
+
+/* The descent pauses when waiting becomes true. Signal readiness after
+ * the host starts the transition requested by the command. */
+void begin_group_descent(GroupScene *scene, StoryCast *cast);
+void tick_group_descent(GroupScene *scene, StoryCast *cast, StoryCursor *story, bool ready);
+void begin_scatter(GroupScene *scene, WorldPoint camera);
+void tick_scatter(GroupScene *scene, StoryCast *cast, WorldPoint *camera, unsigned frame);
+void tick_fly_in(GroupScene *scene, StoryCast *cast, unsigned frame);
 
 /* Paths and actor art are supplied by the host. The first clear slot
  * ends the scene's world-space drawing pass, even if later slots exist. */

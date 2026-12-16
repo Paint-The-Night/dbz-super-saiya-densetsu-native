@@ -167,6 +167,7 @@ bool draw_story_cast(ActorFrame *frame, const ActorAssets *assets, const StoryCa
     if(!make_walker(&walkers[i], assets, actor->kind, actor->motion.position,
                     actor->fixed ? actor->pose : 2u*actor->motion.facing)) return false;
     walkers[i].fixed = actor->fixed;
+    walkers[i].primaryTiles = actor->primaryTiles;
   }
   unsigned start = frame->count;
   if(!draw_walkers(frame, walkers, camera, tick)) {

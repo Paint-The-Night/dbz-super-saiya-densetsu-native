@@ -62,7 +62,7 @@ typedef struct {
   const ActorPose *poses;
   unsigned poseCount;
   unsigned frame;
-  bool fixed;
+  bool fixed, primaryTiles;
 } Walker;
 
 /* Returns false if an active actor requests a missing frame. */

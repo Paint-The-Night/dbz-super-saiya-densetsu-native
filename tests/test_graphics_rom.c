@@ -812,6 +812,74 @@ static void test_story_commands(void) {
           }
           break;
         }
+        case STORY_FLY_IN: case STORY_DESCEND_GROUP: case STORY_SHAKE_AND_SCATTER: {
+          StoryCast cast = {0};
+          GroupScene scene;
+          WorldPoint camera = {800,824};
+          SupportInventory cards = {.count=4,.cards={{5,128},{19,131},{7,133},{19,135}}};
+          if(!trial) cards.cards[1].type = cards.cards[3].type = 6;
+          ram[0x1b2] = cards.count;
+          for(unsigned j = 0; j < cards.count; j++) {
+            ram[0x100+2*j] = cards.cards[j].type;
+            ram[0x101+2*j] = cards.cards[j].attributes;
+          }
+          if(cue.op == STORY_FLY_IN) {
+            colorSource = 1;
+            CHECK(begin_fly_in(&scene, &cast, &cards, cue));
+          } else if(cue.op == STORY_DESCEND_GROUP) {
+            begin_group_descent(&scene, &cast);
+            camera = (WorldPoint){1792,668};
+          } else {
+            camera = (WorldPoint){512+trial,1024};
+            begin_scatter(&scene, camera);
+            CHECK(apply_cast_command(&cast, (StoryCommand){.op=STORY_STAGE_PAIR}));
+            for(unsigned j = 0; j < 2; j++) {
+              ram[0x1671+7*j] = 128+cast.actors[j].kind;
+              write_point(0x1673+7*j, cast.actors[j].motion.position);
+            }
+          }
+          write_point(0x33, camera);
+          ram[0x1648] = 128;
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(cue.op != STORY_FLY_IN || !colorSource);
+          CHECK(cards.count == ram[0x1b2]);
+          for(unsigned j = 0; j < SUPPORT_CAPACITY; j++) {
+            CHECK(cards.cards[j].type == ram[0x100+2*j]);
+            CHECK(cards.cards[j].attributes == ram[0x101+2*j]);
+          }
+          unsigned ticks = 0;
+          while(scene.active) {
+            CHECK(ticks < 128);
+            unsigned frame = ticks++ + trial*199;
+            ram[0x4f] = frame;
+            memset(ram+0x1309, 0, 8);
+            if(scene.waiting && ticks >= 97+trial*4) ram[0x24] |= 128;
+            run(0x03ac41);
+            if(cue.op == STORY_FLY_IN) tick_fly_in(&scene, &cast, frame);
+            else if(cue.op == STORY_DESCEND_GROUP) {
+              tick_group_descent(&scene, &cast, &cursor, ticks >= 97+trial*4);
+              if(scene.waiting) {
+                CHECK((ram[0x24]&127) == cue.value && ram[0x1228] == cue.value);
+                CHECK(ram[0x716] == cue.detail);
+              }
+            } else tick_scatter(&scene, &cast, &camera, frame);
+            CHECK(scene.active == !!ram[0x1669] && scene.sound == ram[0x1309]);
+            CHECK(cursor.ended == !(ram[0x1648]&128));
+            CHECK(same_point(0x33, camera));
+            for(unsigned j = 0; j < SCENE_ACTORS; j++) {
+              SceneActor actor = cast.actors[j];
+              CHECK(actor.present == !!ram[0x1671+7*j]);
+              if(!actor.present) continue;
+              CHECK(actor.kind == (ram[0x1671+7*j]&63));
+              CHECK(same_point(0x1673+7*j, actor.motion.position));
+            }
+            compare_cast(&cast, camera, frame, false);
+          }
+          CHECK(ticks == (cue.op == STORY_FLY_IN ? 117 :
+                           cue.op == STORY_SHAKE_AND_SCATTER ? 83 : 97+trial*4));
+          break;
+        }
         case STORY_REJOIN_OPENING: {
           DialogueState view = {0};
           ram[0x164b] = 9;
@@ -1441,7 +1509,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 18 && handlers == 15);
+  CHECK(scenes == 15 && handlers == 12);
   printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }

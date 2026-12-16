@@ -912,3 +912,18 @@ bool choose_story_room(DialogueState *view, StoryCursor *story, WorldPoint *play
   }
   return true;
 }
+
+bool begin_fly_in(GroupScene *scene, StoryCast *cast, SupportInventory *cards, StoryCommand cue) {
+  if(!scene || !cast || !cards || cards->count > SUPPORT_CAPACITY || cue.op != STORY_FLY_IN)
+    return false;
+  unsigned slot = find_card(cards, cue.value);
+  if(slot < cards->count) discard_support_card(cards, slot);
+  cast->actors[0] = (SceneActor){.present=true,.kind=52,
+    .motion={.position={1000,948},.facing=FACE_UP}};
+  cast->actors[1] = (SceneActor){.present=true,.kind=3,.primaryTiles=true,
+    .fixed=true,.pose=2,.motion={.position={1256,984}}};
+  cast->actors[2] = (SceneActor){.present=true,.kind=52,.primaryTiles=true,
+    .fixed=true,.pose=4,.motion={.position={1000,948}}};
+  *scene = (GroupScene){.active=true};
+  return true;
+}

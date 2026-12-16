@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 18 calls to 15
+Every command now decodes. The test separately counts 15 calls to 12
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -333,6 +333,22 @@ The Earth building preview uses this loader and keeps its original
 image checksum.
 
 ### Scene characters and fades
+
+Event 46 starts with `begin_fly_in`, which consumes the first copy of
+support card 19 if present. On each `tick_fly_in`, pass the field frame
+so the two flashing actors use the original visibility cadence. Both
+use the primary sprite tiles. The leader moves left, pauses and drops
+into place. Later in the same event, `begin_group_descent` places five
+actors above map 16. The center actor reaches the arrival point after
+96 updates. Start transition 8 when `waiting` becomes true. Pass the
+readiness signal to `tick_group_descent` to remove the actors and end
+the event.
+
+Event 52 uses `begin_scatter` to save the camera position. For the first
+64 updates `tick_scatter` shifts the view by one pixel and requests
+sound 18 every fourth field frame. It restores the original position,
+requests a sound reset and sends four sprites diagonally outward over
+16 updates. The last update removes only those four actors.
 
 Event 2 prepares a pair of screen actors with `load_opening_pair`.
 Call `load_screen_tiles` on each of the first two updates and

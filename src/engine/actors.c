@@ -64,7 +64,7 @@ bool draw_walkers(ActorFrame *frame, const Walker slots[WALKER_SLOTS],
 
     unsigned pose = actor->frame + (actor->fixed ? 0 : phase);
     if(pose >= actor->poseCount) return false;
-    draw_pose(frame, &actor->poses[pose], x, y, 0, true, 240,
+    draw_pose(frame, &actor->poses[pose], x, y, 0, !actor->primaryTiles, 240,
               actor->frame >= WALKER_MIRROR_FRAME);
   }
   return true;

@@ -1536,6 +1536,55 @@ static void test_opening_rejoin(void) {
   CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_DELAY && cue.value == 16);
 }
 
+static void test_group_movement(void) {
+  StoryAssets data;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  StoryProgram program = story_program(&data);
+  StoryCursor cursor;
+  StoryCommand cue;
+  uint8_t flags[STORY_BYTES] = {0};
+  StoryCast cast = {0};
+  DialogueState view = {0};
+  FieldAppearance look = {0};
+  SupportInventory cards = {.count=2,.cards={{19,128},{6,129}}};
+  GroupScene scene;
+  CHECK(begin_story(&cursor, &program, 46));
+  for(unsigned i = 0; i < 40 && !cursor.ended; i++) {
+    CHECK(step_story(&cursor, &program, flags, &cue));
+    CHECK(cue.op != STORY_SCENE);
+    if(cue.op == STORY_FLY_IN) {
+      CHECK(begin_fly_in(&scene, &cast, &cards, cue));
+      for(unsigned t = 0; t < 117; t++) tick_fly_in(&scene, &cast, t);
+      CHECK(!scene.active && cast.actors[0].kind == 19 && cast.actors[0].pose == 4);
+      CHECK(!cast.actors[1].present && !cast.actors[2].present);
+    } else if(cue.op == STORY_LOCKED_ARRIVAL) {
+      CHECK(lock_story_arrival(&view, &cursor, &look, cue));
+    } else if(cue.op == STORY_DESCEND_GROUP) {
+      CHECK(view.map == 16 && cursor.cameraLocked);
+      begin_group_descent(&scene, &cast);
+      for(unsigned t = 0; t < 96; t++) tick_group_descent(&scene, &cast, &cursor, false);
+      CHECK(scene.waiting && cast.actors[2].motion.position.y == view.arrival.y);
+      CHECK(cast.actors[2].motion.position.x == view.arrival.x);
+      tick_group_descent(&scene, &cast, &cursor, true);
+      CHECK(cursor.ended && !scene.active);
+      for(unsigned j = 0; j < 5; j++) CHECK(!cast.actors[j].present);
+    }
+  }
+  CHECK(cursor.ended && cards.count == 1 && cards.cards[0].type == 6);
+
+  WorldPoint camera = {513,1024};
+  begin_scatter(&scene, camera);
+  unsigned sounds = 0;
+  for(unsigned t = 0; t < 82; t++) {
+    tick_scatter(&scene, &cast, &camera, t);
+    if(scene.sound == 18) sounds++;
+  }
+  CHECK(sounds == 16 && camera.x == 513 && cast.actors[2].motion.position.x == 584);
+  CHECK(cast.actors[5].motion.position.y == 1216);
+  tick_scatter(&scene, &cast, &camera, 82);
+  CHECK(!scene.active && !cast.actors[2].present && !cast.actors[5].present);
+}
+
 static void test_room_routes(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
@@ -2121,6 +2170,7 @@ int main(int argc, char **argv) {
   test_burst_event();
   test_side_battle();
   test_opening_rejoin();
+  test_group_movement();
   test_room_routes();
   test_room_and_cast();
   test_temporary_party();

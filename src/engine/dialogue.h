@@ -114,6 +114,7 @@ bool choose_story_room(DialogueState *view, StoryCursor *story, WorldPoint *play
 /* Pass the full persistent flag array. A membership test uses the
  * active roster, including fallen heroes only when detail is zero. */
 bool apply_story_condition(DialogueState *state, StoryCommand cue, uint8_t flags[32]);
+bool begin_fly_in(GroupScene *scene, StoryCast *cast, SupportInventory *cards, StoryCommand cue);
 bool prepare_side_battle(StoryCursor *story, bool alternate);
 /* Apply event changes to the same arrival and camera used by dialogue. */
 bool apply_story_view(DialogueState *state, StoryCommand cue);

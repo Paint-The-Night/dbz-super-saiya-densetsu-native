@@ -327,7 +327,7 @@ int main(void) {
 
   ActorPose poses[2] = {{parts, 1, false}, {parts+1, 1, false}};
   Walker walkers[WALKER_SLOTS] = {0};
-  walkers[0] = (Walker){{50, 40}, poses, 2, 0, false};
+  walkers[0] = (Walker){.position={50,40},.poses=poses,.poseCount=2};
   frame.count = 0;
   WorldPoint camera = {0, 0};
   CHECK(draw_walkers(&frame, walkers, camera, 15) && frame.sprites[0].tile == 5);

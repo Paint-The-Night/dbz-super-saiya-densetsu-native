@@ -119,3 +119,83 @@ void tick_screen_separation(ScreenSeparation *sequence, StoryCast *cast, const A
   cast->screen[2].x += speed;
   sequence->done = cast->screen[2].x >= 192;
 }
+
+void tick_fly_in(GroupScene *scene, StoryCast *cast, unsigned frame) {
+  if(!scene || !cast || !scene->active) return;
+  SceneActor *actors = cast->actors;
+  SceneActor *lead = &actors[0];
+  /* The other two actors flash on even field frames throughout the
+   * approach and the following 48-frame hold plus its release tick. */
+  if(scene->elapsed < 32) {
+    for(unsigned i = 0; i < 3; i++) actors[i].motion.position.x -= 4;
+    if(lead->motion.position.x < 876) {
+      lead->fixed = true;
+      lead->pose = 0;
+      actors[2].pose = 5;
+    }
+  }
+  if(scene->elapsed++ < 32+49) {
+    actors[1].present = actors[2].present = frame%2 == 0;
+    return;
+  }
+  actors[2].present = false;
+  lead->pose = 1;
+  if(++lead->motion.position.y >= 984) {
+    lead->kind = 19;
+    lead->pose = 4;
+    actors[1].present = false;
+    scene->active = false;
+  }
+}
+
+void begin_group_descent(GroupScene *scene, StoryCast *cast) {
+  if(!scene || !cast) return;
+  static const unsigned heights[] = {672,688,704,688,672};
+  for(unsigned i = 0; i < 5; i++)
+    cast->actors[i] = (SceneActor){.present=true,.kind=5,.fixed=true,.pose=2,
+      .motion={.position={1856+32*i,heights[i]}}};
+  *scene = (GroupScene){.active=true};
+}
+
+void tick_group_descent(GroupScene *scene, StoryCast *cast, StoryCursor *story, bool ready) {
+  if(!scene || !cast || !story || !scene->active) return;
+  if(!scene->waiting) {
+    for(unsigned i = 0; i < 5; i++) cast->actors[i].motion.position.y += 2;
+    scene->elapsed++;
+    scene->waiting = cast->actors[2].motion.position.y >= 896;
+  } else if(ready) {
+    for(unsigned i = 0; i < 5; i++) cast->actors[i].present = false;
+    story->ended = true;
+    scene->waiting = scene->active = false;
+  }
+}
+
+void begin_scatter(GroupScene *scene, WorldPoint camera) {
+  if(scene) *scene = (GroupScene){.savedCameraX=camera.x,.active=true};
+}
+
+void tick_scatter(GroupScene *scene, StoryCast *cast, WorldPoint *camera, unsigned frame) {
+  if(!scene || !cast || !camera || !scene->active) return;
+  unsigned tick = scene->elapsed++;
+  scene->sound = 0;
+  if(tick < 64) {
+    camera->x = (scene->savedCameraX & 0xfffe) | ((frame/2)&1);
+    if(frame%4 == 0) scene->sound = 18;
+  } else if(tick == 64) {
+    camera->x = scene->savedCameraX;
+    scene->sound = 128;
+  } else if(tick == 65) {
+    for(unsigned i = 0; i < 4; i++)
+      cast->actors[i+2] = (SceneActor){.present=true,.kind=7,.fixed=true,.pose=2+i,
+        .motion={.position={648+8*(i%2),1144+8*(i/2)}}};
+  } else if(tick < 82) {
+    for(unsigned i = 0; i < 4; i++) {
+      WorldPoint *point = &cast->actors[i+2].motion.position;
+      point->x += i%2 ? 4 : -4;
+      point->y += i/2 ? 4 : -4;
+    }
+  } else {
+    for(unsigned i = 2; i < 6; i++) cast->actors[i].present = false;
+    scene->active = false;
+  }
+}
