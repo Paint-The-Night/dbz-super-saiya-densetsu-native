@@ -672,6 +672,43 @@ static void test_first_house(void) {
   CHECK(field.player.position.x == 2188 && field.player.position.y == 2692);
 }
 
+static void test_ki_route(void) {
+  static const unsigned scores[] = {0,8,9,20,21,34,35,48,49,255,256,300};
+  static const unsigned gains[] = {0,0,1,1,2,2,3,3,5,5,0,3};
+  static const unsigned costs[] = {10,10,20,20,30,30,40,40,50,50,10,40};
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  for(unsigned i = 0; i < sizeof scores / sizeof *scores; i++) {
+    FieldParty party;
+    starting_party(&party, &assets);
+    Hero leader = party.heroes[0];
+    Hero trainee = party.heroes[1];
+    DialogueState state = {.heroes=party.heroes, .sessionsLeft=training_sessions(rom, 0)};
+    unsigned row = 0, slot = 0;
+    CHECK(choose_training(&state, &row, (1u<<PAD_DOWN) | (1u<<PAD_A)) == 64);
+    CHECK(choose_trainee(&state, &slot, (1u<<PAD_RIGHT) | (1u<<PAD_A)) == START_KI);
+    CHECK(begin_ki_training(&party, slot));
+    CHECK(party.heroes[0].path == trainee.path);
+    KiExercise exercise = {0};
+    CHECK(start_ki_exercise(&exercise, &state) && exercise.stage == KI_RUNNING);
+    CHECK(!resolve_ki_exercise(&exercise, &state));
+    for(unsigned frame = 0; frame < KI_EXERCISE_FRAMES; frame++) {
+      unsigned pressed = frame < scores[i] ? 1u << (frame%2 ? PAD_A : PAD_B) : 1u<<PAD_UP;
+      tick_ki_exercise(&exercise, pressed);
+    }
+    CHECK(!tick_ki_exercise(&exercise, 1u<<PAD_X));
+    CHECK(exercise.presses == (uint8_t)scores[i]);
+    CHECK(resolve_ki_exercise(&exercise, &state));
+    CHECK(!resolve_ki_exercise(&exercise, &state));
+    CHECK(exercise.gain == gains[i] && exercise.spent == trainee.maxKi*costs[i]/100);
+    CHECK(state.sessionsLeft == 9 && finish_ki_training(&party));
+    CHECK(party.heroes[0].path == leader.path && party.heroes[0].maxKi == leader.maxKi);
+    CHECK(party.heroes[1].path == trainee.path && party.heroes[1].maxKi == trainee.maxKi+gains[i]);
+    CHECK(party.heroes[1].ki == trainee.ki-exercise.spent);
+    CHECK(party.saved[trainee.path].maxKi == party.heroes[1].maxKi);
+  }
+}
+
 static void test_training_opponents(void) {
   BattleAssets assets;
   FieldParty party;
@@ -1047,6 +1084,7 @@ int main(int argc, char **argv) {
   test_dialogue_choices();
   test_search_rewards();
   test_card_shop();
+  test_ki_route();
   test_training_opponents();
   test_battle_training();
   test_late_group_selection();

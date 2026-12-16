@@ -227,6 +227,50 @@ TraineeResult choose_trainee(DialogueState *state, unsigned *slot, unsigned pres
   return PICK_TRAINEE;
 }
 
+static unsigned ki_tier(unsigned presses) {
+  if(presses >= 49) return 4;
+  if(presses >= 35) return 3;
+  if(presses >= 21) return 2;
+  return presses >= 9;
+}
+
+bool start_ki_exercise(KiExercise *exercise, const DialogueState *state) {
+  if(!state->heroes || !state->sessionsLeft || exercise->stage != KI_NOT_STARTED) return false;
+  const Hero *hero = state->heroes;
+  if(!hero->active || !hero->hp || hero->path >= 8) return false;
+  *exercise = (KiExercise){.stage=hero->ki < hero->maxKi/2 ? KI_TOO_LOW : KI_RUNNING};
+  return true;
+}
+
+unsigned tick_ki_exercise(KiExercise *exercise, unsigned pressed) {
+  if(exercise->stage != KI_RUNNING || exercise->frames >= KI_EXERCISE_FRAMES) return 0;
+  exercise->frames++;
+  unsigned buttons = (1u<<PAD_A) | (1u<<PAD_B) | (1u<<PAD_X) | (1u<<PAD_Y);
+  if(!(pressed & buttons)) return 0;
+  /* Rev 1 counts one press per frame in a single byte. */
+  unsigned old = ki_tier(exercise->presses);
+  unsigned tier = ki_tier(++exercise->presses);
+  return tier > old ? tier : 0;
+}
+
+bool resolve_ki_exercise(KiExercise *exercise, DialogueState *state) {
+  if(exercise->stage != KI_RUNNING || exercise->frames != KI_EXERCISE_FRAMES ||
+     !state->sessionsLeft || !state->heroes) return false;
+  Hero *hero = state->heroes;
+  unsigned tier = ki_tier(exercise->presses);
+  static const uint8_t gain[] = {0,1,2,3,5};
+  /* The cost uses the old maximum. A miss still costs ten percent. */
+  unsigned cost = (unsigned)hero->maxKi * (tier+1) / 10;
+  if(!hero->active || !hero->hp || hero->path >= 8 || hero->ki < cost) return false;
+  exercise->stage = tier ? KI_GAINED : KI_MISSED;
+  exercise->gain = gain[tier];
+  exercise->spent = cost;
+  hero->ki -= cost;
+  hero->maxKi += exercise->gain;
+  state->sessionsLeft--;
+  return true;
+}
+
 uint8_t training_fee(const Hero heroes[ALLY_SLOTS]) {
   unsigned highest = 0;
   for(unsigned i = 0; i < ALLY_SLOTS; i++)

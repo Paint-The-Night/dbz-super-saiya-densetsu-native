@@ -1,3 +1,4 @@
+#include "engine/dialogue.h"
 #include "engine/encounter.h"
 #include "battle_check.h"
 #include "native.h"
@@ -49,6 +50,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
   entry = routine;
   Cpu cpu = {.x=x, .read=read_byte, .write=write_byte, .idle=idle, .a=type,
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=0x1ff, .mf=true, .i=true};
+  if(entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7) cpu.y = 1;
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
@@ -60,6 +62,10 @@ static void run_with_x(unsigned routine, uint16_t x) {
       while(row <= count && read_byte(NULL, list+row) != ram[0x10]) row++;
       if(row > count) missingFamily = true;
     }
+    if(entry == 0x05cc25 && cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x60) return;
+    if((entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7) && pc == 0x05ca90) return;
+    if(entry == 0x05d168 && pc == 0x05d1c1) return;
+    if(entry == 0x059327 && pc == 0x0597c9) return;
     if(entry == 0x03b1e3 && pc == 0x03acd7) return;
     if(entry == 0x05b19d && pc == 0x05b1f8) return;
     if(entry == 0x05ae3d && pc == 0x05ae84) return;
@@ -1542,6 +1548,90 @@ static void compare_member(unsigned p, Hero hero) {
   CHECK(hero.experience == record[15]+256u*record[16]+65536u*record[17]);
 }
 
+/* Execute the original event 79 script operations up to their return
+ * to the animation dispatcher. Keep its script cursor in the first actor. */
+static void ki_operation(unsigned opcode, unsigned offset) {
+  unsigned table = 0x2cafa + opcode*2;
+  unsigned routine = 0x50000 + rom[table] + 256u*rom[table+1];
+  CHECK(rom[0xf0000+offset] == opcode);
+  ram[0x20] = 0;
+  ram[0x21] = 0x14;
+  ram[0] = offset;
+  ram[1] = 0x80 + (offset>>8);
+  ram[2] = 0x1e;
+  ram[4] = rom[0xf0001+offset];
+  ram[5] = rom[0xf0002+offset];
+  ram[0x1435] = ram[0x1436] = 0;
+  run(routine);
+}
+
+static void test_ki_exercise(void) {
+  for(type = 0; type < 16; type++) {
+    memset(ram, 0, sizeof ram);
+    KiExercise exercise = {.stage=KI_RUNNING};
+    for(unsigned frame = 0; frame < 300; frame++) {
+      first = frame;
+      ram[0x47] = (type&3)<<6;
+      ram[0x48] = (type&12)<<4;
+      unsigned pressed = (type&1 ? 1u<<PAD_X : 0) | (type&2 ? 1u<<PAD_A : 0) |
+                         (type&4 ? 1u<<PAD_Y : 0) | (type&8 ? 1u<<PAD_B : 0);
+      ram[0x1540] = 0;
+      ki_operation(0x7a, 0x3ef9);
+      unsigned tier = tick_ki_exercise(&exercise, pressed);
+      CHECK(exercise.presses == ram[0x14cc]);
+      CHECK(exercise.frames == ram[0x14cd]+256u*ram[0x14ce]);
+      CHECK(ram[0x1540] == (tier ? 39+tier : 0));
+      CHECK(ram[0x1435] == (exercise.frames == KI_EXERCISE_FRAMES));
+    }
+  }
+  for(type = 0; type < 256; type++) {
+    for(first = 1; first <= 1000; first += 37) {
+      memset(ram, 0, sizeof ram);
+      Hero hero = {.active=true,.hp=1,.maxKi=first,.ki=first/2};
+      DialogueState state = {.heroes=&hero,.sessionsLeft=3};
+      KiExercise exercise = {0};
+      if(hero.ki && type == 0) {
+        hero.ki--;
+        put_member(0xb00, hero);
+        ki_operation(0x7b, 0x3ece);
+        CHECK(start_ki_exercise(&exercise, &state) && exercise.stage == KI_TOO_LOW);
+        CHECK(0x3ece + ram[0x1435] == 0x3f2b);
+        ram[0x14e4] = rom[0xf3f2c];
+        ram[0x1e4] = 3;
+        run(0x059327);
+        CHECK(state.sessionsLeft == ram[0x1e4]);
+        compare_member(0xb00, hero);
+        hero.ki++;
+        exercise = (KiExercise){0};
+      }
+      put_member(0xb00, hero);
+      ki_operation(0x7b, 0x3ece);
+      CHECK(start_ki_exercise(&exercise, &state) && exercise.stage == KI_RUNNING);
+      CHECK(ram[0x1435] == 2);
+      exercise.frames = KI_EXERCISE_FRAMES;
+      ram[0x14cc] = exercise.presses = type;
+      ram[0x1e4] = state.sessionsLeft;
+      ki_operation(0x79, 0x3f15);
+      unsigned next = 0x3f15 + ram[0x1435];
+      CHECK(next == 0x3f18 || next == 0x3f1d);
+      /* The miss message jumps past the gain message but rejoins
+       * the success path at the wait preceding the cost message. */
+      if(next == 0x3f18) {
+        ki_operation(0x37, 0x3f1b);
+        CHECK(0x3f1b + ram[0x1435] == 0x3f25);
+      }
+      ram[4] = ram[0x14e4] = rom[0xf3f27];
+      ram[5] = ram[0x14e5] = rom[0xf3f28];
+      run(0x05d168);
+      run(0x059327);
+      CHECK(resolve_ki_exercise(&exercise, &state));
+      CHECK(exercise.stage == (next == 0x3f18 ? KI_MISSED : KI_GAINED));
+      CHECK(state.sessionsLeft == ram[0x1e4]);
+      compare_member(0xb00, hero);
+    }
+  }
+}
+
 static void test_story_party(void) {
   BattleRules rules = battle_rules(&check.assets);
   for(type = 0; type < (1u << ALLY_SLOTS); type++) {
@@ -1637,6 +1727,7 @@ int main(int argc, char **argv) {
   CHECK(argc == 2);
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets, rom));
+  test_ki_exercise();
   test_new_party();
   test_story_party();
   test_defense_reduction();

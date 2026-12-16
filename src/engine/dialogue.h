@@ -73,6 +73,22 @@ typedef enum { PICK_TRAINEE, INVALID_TRAINEE, CANCEL_KI, START_KI } TraineeResul
  * identifies the trainee for event 79. */
 TraineeResult choose_trainee(DialogueState *state, unsigned *slot, unsigned pressed);
 
+enum { KI_EXERCISE_FRAMES = 300 };
+typedef enum { KI_NOT_STARTED, KI_RUNNING, KI_TOO_LOW, KI_MISSED, KI_GAINED } KiStage;
+typedef struct {
+  KiStage stage;
+  unsigned frames;
+  uint8_t presses, gain;
+  uint16_t spent;
+} KiExercise;
+
+/* Use after begin_ki_training, with heroes pointing to the solo roster.
+ * Pass newly pressed buttons once per exercise frame. A positive return
+ * is the new visual tier (1 through 4), zero means no change. */
+bool start_ki_exercise(KiExercise *exercise, const DialogueState *state);
+unsigned tick_ki_exercise(KiExercise *exercise, unsigned pressed);
+bool resolve_ki_exercise(KiExercise *exercise, DialogueState *state);
+
 /* Battle training. A win returns the next script, with the tenth win
  * paying out automatically. Earlier wins offer a choice in script 331. */
 uint8_t training_fee(const Hero heroes[ALLY_SLOTS]);

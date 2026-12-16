@@ -11,6 +11,20 @@
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "line %d: %s\n", __LINE__, #expr); return 1; } } while(0)
 
 int main(void) {
+  Hero trainee = {.active=true,.hp=1,.ki=49,.maxKi=101};
+  DialogueState kiState = {.heroes=&trainee,.sessionsLeft=2};
+  KiExercise exercise = {0};
+  CHECK(start_ki_exercise(&exercise, &kiState) && exercise.stage == KI_TOO_LOW);
+  CHECK(!resolve_ki_exercise(&exercise, &kiState) && kiState.sessionsLeft == 2);
+  trainee.ki++;
+  exercise = (KiExercise){0};
+  CHECK(start_ki_exercise(&exercise, &kiState) && exercise.stage == KI_RUNNING);
+  for(unsigned i = 0; i < KI_EXERCISE_FRAMES; i++)
+    tick_ki_exercise(&exercise, i < 8 ? (1u<<PAD_A) | (1u<<PAD_X) : 0);
+  CHECK(exercise.presses == 8 && resolve_ki_exercise(&exercise, &kiState));
+  CHECK(exercise.stage == KI_MISSED && trainee.ki == 40 && trainee.maxKi == 101);
+  CHECK(kiState.sessionsLeft == 1 && !resolve_ki_exercise(&exercise, &kiState));
+
   /* Two literals followed by a distance-two overlapping run. */
   uint8_t packed[] = {8, 0, 3, 'A', 'B', 0x23, 0};
   uint8_t out[32];

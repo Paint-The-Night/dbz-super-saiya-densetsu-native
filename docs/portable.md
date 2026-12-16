@@ -231,13 +231,43 @@ Pass the chosen slot to `begin_ki_training`. Event 79 records living
 heroes in slot order and saves each occupied slot by growth path,
 including fallen heroes. Only the trainee remains, in slot zero.
 After the exercise, `finish_ki_training` saves the updated trainee
-and restores the previously living heroes without gaps. The exercise
-itself still runs in the original game.
+and restores the previously living heroes without gaps.
 
 The ROM test compares both transitions against $03:CE92 and $03:A6CB
 for every slot, eligible path and combination of living teammates.
 It changes Ki between calls to verify persistence. That test value
 is independent of the reward rules.
+
+#### Ki exercise
+
+Initialize a zeroed `KiExercise` with `start_ki_exercise` after switching
+to the solo party. Starting below half the maximum Ki (rounded down)
+returns `KI_TOO_LOW` and leaves the session available. For a running
+exercise, pass newly pressed buttons to `tick_ki_exercise` for 300 frames.
+Any combination of A, B, X and Y counts once per frame. The original
+eight-bit counter wraps at 256. Crossing a threshold signals a visual
+change. The host still handles the animation and message timing.
+
+Call `resolve_ki_exercise` once after the last frame. Each completed attempt
+uses one session. The game deducts the percentage of the old maximum
+from current Ki, rounded down, then raises the maximum.
+
+| Count | Current Ki cost | Maximum Ki gain |
+| --- | --- | --- |
+| 0–8 | 10% | 0 |
+| 9–20 | 20% | 1 |
+| 21–34 | 30% | 2 |
+| 35–48 | 40% | 3 |
+| 49–255 | 50% | 5 |
+
+The ROM tests execute the script branches at $1E:BECE and $1E:BF15,
+the counter at $05:CC25, the deduction at $05:D168 and the award at
+$05:9327. The miss branch skips the gain message and rejoins the cost
+path at $1E:BF25. The tests cover all 16 face-button combinations and
+all 256 scores at 28 maximum Ki values. A separate C route checks the
+trainee's stats after restoring the party.
+
+#### Battle fees and opponents
 
 Use `training_sessions` when initializing a story map. The 32 entries
 at $03:F04F give the available sessions. The battle option sets the fee via `training_fee`
