@@ -46,6 +46,9 @@ static const char *hero_name(const Hero *hero) {
     case F_KRILLIN: return "KRILLIN";
     case F_YAMCHA: return "YAMCHA";
     case F_TIEN: return "TIEN";
+    case F_TSUMURI: return "TSUMURI";
+    case F_MAIMA: return "MAIMA";
+    case F_CARGO: return "CARGO";
     case F_CHIAOTZU: return "CHIAOTZU";
     default: return "ALLY";
   }
@@ -278,7 +281,8 @@ static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
   BattleImage panel;
   char line[64];
   box(&panel, 0, 0, 240, 62, NAVY);
-  if(talk->prompt == SEARCH_OFFER) snprintf(line, sizeof line, "SEARCH");
+  if(talk->prompt == RESCUE_OFFER) strcpy(line, "OFFER A RECOVERY CARD");
+  else if(talk->prompt == SEARCH_OFFER) snprintf(line, sizeof line, "SEARCH");
   else snprintf(line, sizeof line, "CREDITS %u     SESSIONS %u", game->balance, state->sessionsLeft);
   print_line(&panel, 8, 5, CREAM, line);
   if(talk->prompt == TRAIN_EXERCISE) {
@@ -646,7 +650,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     draw_pose(&frame, &game->poses[0], p->position.x-camera.x, p->position.y-camera.y,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
   if((game->event.burst.active || game->event.passing ||
-      (game->event.cursor.event == 17 && game->event.cast.actors[0].present)) &&
+      ((game->event.cursor.event == 17 || game->event.cursor.event == 19) &&
+       game->event.cast.actors[0].present)) &&
      !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, false))
     return false;
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
@@ -654,7 +659,13 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(game->talk.visible) {
-    if(game->talk.prompt == REPLACE_CARD) {
+    if(game->talk.prompt == RESCUE_CARD) {
+      paint_page(game, screen, &game->talk);
+      BattleImage panel;
+      box(&panel, 0, 0, 240, 22, NAVY);
+      print_line(&panel, 8, 7, CREAM, "SELECT A RECOVERY CARD   Z GIVE");
+      paint_panel(screen, &panel, 8, 178, 240, 22);
+    } else if(game->talk.prompt == REPLACE_CARD) {
       ConversationView view = {0};
       unsigned slot = game->talk.cardSlot;
       if(!draw_card_offer(&view.page, game->cardNames.names, &game->inventory, slot)) return false;

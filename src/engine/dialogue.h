@@ -40,6 +40,9 @@ bool talk_to_character(TalkResult *out, const DialogueBook *book, const Interact
                        TalkContext context, uint8_t flags[4]);
 typedef enum { INVALID_SUPPORT_CARD, SUPPORT_FULL, SUPPORT_ADDED } SupportResult;
 
+/* Landing dialogue checks five slots, even with a larger team. */
+void set_landing_flags(uint8_t flags[32], const Hero heroes[ALLY_SLOTS],
+                       const SupportInventory *cards);
 SupportResult give_support_card(SupportInventory *inventory, const uint8_t attributes[SUPPORT_TYPES],
                                 unsigned type, unsigned scene);
 

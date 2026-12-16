@@ -2310,6 +2310,41 @@ static void test_story_party(void) {
   }
 }
 
+/* Exercise the actual map 9 entry, including the support-card search
+ * and the five-slot dialogue scan after Goku leaves the marching order. */
+static void test_namek_arrival(void) {
+  for(unsigned mask = 0; mask < (1u << ALLY_SLOTS); mask++) {
+    for(unsigned radar = 0; radar < 2; radar++) {
+      memset(ram, 0, sizeof ram);
+      FieldParty party = {0};
+      uint8_t flags[32] = {0};
+      SupportInventory cards = {.count=mask%(SUPPORT_CAPACITY+1)};
+      if(radar && !cards.count) cards.count = 1;
+      if(radar) cards.cards[cards.count-1].type = CARD_DRAGON_RADAR;
+      ram[0x1b2] = cards.count;
+      for(unsigned i = 0; i < cards.count; i++) ram[0x100+2*i] = cards.cards[i].type;
+      unsigned count = 0;
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        if(!(mask & (1u << i))) continue;
+        unsigned path = (5*i+mask)%ALLY_SLOTS;
+        Hero hero = {.active=true,.type=path+1,.path=path,.hp=50,.level=9,.power=2300};
+        ram[0x190+count] = path;
+        party.heroes[count++] = hero;
+        put_member(0x2800+32*path, hero);
+      }
+      ram[0x190+count] = 255;
+      run(0x03ec63);
+      int size = enter_story_map(&party, battle_rules(&check.assets), 9, false);
+      CHECK(size == ram[0x1bb] && size == party.previousCount);
+      CHECK(!memcmp(party.previousOrder, ram+0x190, size) && ram[0x190+size] == 255);
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+      set_landing_flags(flags, party.heroes, &cards);
+      CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+      CHECK(ram[0x1d8] == 18 && ram[0x1648] == 128 && ram[0xd59] == FACE_UP);
+    }
+  }
+}
+
 static void test_party_return(void) {
   unsigned before = check.returns;
   for(unsigned mask = 1; mask < (1u << ALLY_SLOTS); mask++) {
@@ -2444,6 +2479,7 @@ int main(int argc, char **argv) {
   test_impacts();
   test_damage();
   test_goku_return_time();
+  test_namek_arrival();
   test_raditz();
   test_ki_drain();
   test_hits();

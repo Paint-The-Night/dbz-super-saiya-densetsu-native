@@ -6,9 +6,7 @@
 
 static bool start_event(FieldGame *game, unsigned id) {
   StoryProgram program = story_program(&rev1_story);
-  game->event = (FieldEvent){.active=true};
-  for(unsigned i = 0; i < ALLY_SLOTS; i++)
-    if(game->battle.party.heroes[i].active) game->event.partyCount++;
+  game->event = (FieldEvent){.active=true,.partyCount=story_party_count(&game->battle.party)};
   return begin_story(&game->event.cursor, &program, id);
 }
 
@@ -72,8 +70,9 @@ static bool show_page(FieldGame *game) {
       return true;
     }
     game->balance = active->balance;
-    if(result.effect == ACTION_EVENT && game->objects.map == 5 &&
-       result.event >= 6 && result.event <= 9) {
+    if(result.effect == ACTION_EVENT &&
+       ((game->objects.map == 5 && result.event >= 6 && result.event <= 9) ||
+        (game->objects.map == 9 && (result.event == 20 || result.event == 21)))) {
       if(!start_event(game, result.event)) return false;
       talk->visible = false;
       return true;
@@ -99,6 +98,10 @@ static bool show_page(FieldGame *game) {
     if(result.effect == ACTION_REPLACE_CARD) {
       talk->prompt = REPLACE_CARD;
       talk->cardSlot = 0;
+      return true;
+    }
+    if(result.effect == ACTION_CHOICE && talk->cursor.choice.action == CONFIRM_RESCUE) {
+      talk->prompt = RESCUE_OFFER;
       return true;
     }
     if(talk->searched && result.effect == ACTION_CHOICE && talk->cursor.choice.action == CONFIRM_OFFER) {
@@ -176,11 +179,8 @@ static bool land_on_namek(FieldGame *game) {
   Arrival start;
   int count = enter_story_map(party, battle_rules(&battle->rules), 9, false);
   if(count < 0 || !story_arrival(&start, 9)) return false;
-  /* The landing dialogue tests only the first five slots, even with
-   * six survivors. A sixth fighter still joins the playable team. */
   reset_chapter_flags(game->flags);
-  for(int i = 0; i < count && i < 5; i++)
-    game->flags[0] |= 1u << party->heroes[i].path;
+  set_landing_flags(game->flags, party->heroes, &game->inventory);
   game->chapter.active = false;
   game->training.sessionsLeft = training_sessions[9];
   start.facing = FACE_UP;
@@ -363,7 +363,7 @@ static bool step_field_event(FieldGame *game) {
   FieldLossRule rule;
   if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
   switch(cue.op) {
-    case STORY_SHARED_PALETTE: return apply_cast_command(&event->cast, cue);
+    case STORY_CLEAR_SCENE_ACTOR: case STORY_SHARED_PALETTE: return apply_cast_command(&event->cast, cue);
     case STORY_DIAGONAL_PASS: event->passing = true; return true;
     case STORY_REFRESH_FIELD_CAST:
       return refresh_walkers(&game->objects, -1, game->flags) &&
@@ -375,7 +375,7 @@ static bool step_field_event(FieldGame *game) {
       InteractionQuery query = {.position=player->position,.facing=player->facing,.map=game->objects.map};
       return apply_story_actor(&game->objects, cue, &query);
     }
-    case STORY_REMOVE_ACTOR:
+    case STORY_REMOVE_KIND: case STORY_REPLACE_KIND: case STORY_REMOVE_ACTOR:
     case STORY_SHOW_WALKER: case STORY_HIDE_WALKER:
       return apply_story_actor(&game->objects, cue, NULL);
     case STORY_KEEP_WINDOW:
@@ -414,6 +414,10 @@ static bool step_field_event(FieldGame *game) {
                                position, game->field.camera.position) &&
              load_portrait(&battle->portraits[0], battle->party.heroes[0].type);
     }
+    case STORY_ADD_GUEST:
+      return place_story_guest(&event->cast, game->field.player.facing) &&
+             apply_story_party(&battle->party, battle_rules(&battle->rules), cue, &event->partyCount);
+    case STORY_RECRUIT_PAIR:
     case STORY_SELECT_FIGHTERS: case STORY_RECALL_PARTY:
     case STORY_RECRUIT:
     case STORY_REVIVE_LEADER: case STORY_TRAIN_HERO:
@@ -421,6 +425,7 @@ static bool step_field_event(FieldGame *game) {
     case STORY_INCREMENT_ATTEMPTS:
       battle->attempts = event->cursor.attempts;
       return true;
+    case STORY_SET_NUMBER_DIGIT:
     case STORY_ESCAPE_RULE: case STORY_OPENING_RULE: case STORY_SET_INSERT_BYTE:
     case STORY_HERO_PATH: case STORY_LEVEL_GAIN: case STORY_IF_FLAG: case STORY_JUMP:
       return true;
@@ -538,12 +543,18 @@ static bool step_field_event(FieldGame *game) {
       return true; /* Applied by step_story. */
     case STORY_TRAINING_BURST:
       return begin_burst(&event->burst, cue.op, &event->cast, &game->objects, event->object);
+    case STORY_OFFER_CARD:
+      *talk = (ConversationView){.visible=true,.prompt=RESCUE_CARD,.held=FACE_NONE};
+      return draw_card_offer(&talk->page, game->cardNames.names, &game->inventory, 0) &&
+             tick_card_offer(&talk->rescue, &game->inventory, 0, 0, &talk->page, game->cardNames.names);
     case STORY_DIALOGUE:
-      *talk = (ConversationView){.cursor.script=cue.value,.offer=event->cursor.inserts[0]};
+      *talk = (ConversationView){.cursor.script=cue.value,.offer=event->cursor.inserts[0],.held=FACE_NONE};
       if(event->cursor.event == 67) {
         if(!dialogue_insert(&talk->inserts[5], &talk->names[0], 0x8000)) return false;
       } else if(talk->offer && (talk->offer & 255) < SUPPORT_TYPES)
         talk->inserts[5] = game->cardNames.names[talk->offer & 255];
+      if(event->cursor.event == 21)
+        talk->inserts[2] = (TextSpan){event->cursor.number,1};
       if(event->amount)
         talk->inserts[2] = (TextSpan){talk->digits,training_digits(talk->digits, event->amount)};
       return show_page(game);
@@ -578,17 +589,23 @@ static bool talk_nearby(FieldGame *game) {
       talk->inserts[2] = (TextSpan){talk->digits,training_digits(talk->digits, state.quantity)};
     return show_page(game);
   }
-  if(game->building < 0 && !p->flying) {
-    SearchResult terrain = search_terrain(&query, game->field.surface, NO_DIALOGUE, game->flags);
+  if(!p->flying && (game->building < 0 || game->building == 40)) {
+    SearchResult terrain = search_terrain(&query, game->field.surface, game->building, game->flags);
+    if(terrain.event == 19) return start_event(game, 19);
     if(terrain.script == 95) {
       game->talk = (ConversationView){.cursor.script=terrain.script};
       return show_page(game);
     }
   }
   TalkResult reply;
+  TalkContext context = {.leaderHp=game->battle.party.heroes[0].hp};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &game->battle.party.heroes[i];
+    if(hero_available(hero)) context.presentPaths |= 1u << hero->path;
+  }
   if(!talk_to_character(&reply, &game->book, &query, game->objects.walkers,
                         game->building == 7 || game->building == 8 || game->building == 21,
-                        (TalkContext){.leaderHp=game->battle.party.heroes[0].hp}, game->flags)) return true;
+                        context, game->flags)) return true;
   if(reply.event == 67) return start_event(game, reply.event);
   if(reply.script == NO_DIALOGUE) return true;
   ConversationView *talk = &game->talk;
@@ -720,6 +737,22 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
       talk->prompt = READING;
       return show_page(game);
     }
+    case RESCUE_OFFER: {
+      /* The picker reads the live bag. Only an accepted card changes it. */
+      SupportInventory backup;
+      DialogueState rescue = {.inventory=&game->inventory,.rescueFlags=game->flags+4,
+                              .rescueCards=&backup};
+      ActionResult reply = answer_dialogue(&talk->cursor, &rescue, pressed);
+      if(reply.effect == ACTION_CHOICE) return true;
+      if(reply.effect != ACTION_CLOSE) return false;
+      talk->visible = false;
+      return true;
+    }
+    case RESCUE_CARD:
+      if(!tick_card_offer(&talk->rescue, &game->inventory, pressed, game->tick++,
+                          &talk->page, game->cardNames.names)) return false;
+      talk->visible = !talk->rescue.accepted;
+      return true;
     case SEARCH_OFFER: {
       DialogueState search = {.flags=game->flags, .acceptanceFlag=talk->acceptanceFlag};
       ActionResult reply = answer_dialogue(&talk->cursor, &search, pressed);

@@ -135,8 +135,21 @@ four recruits, they face Nappa separately before control returns to
 your team. Fight one Saibaman, then five, then Nappa. With especially
 long training, your team faces Vegeta too. Goku fights Vegeta alone
 after the flight. Confirm the story pages to reach Namek. Your surviving
-companions land at (384, 880). The route currently ends with the two
-passing pods, the Dragon Radar and free movement on the landing map.
+companions land at (384, 880). After the pods fly past, you receive
+the Dragon Radar if you need one.
+
+On Namek, enter the damaged house from (644, 1732), southeast of the
+ship. Walk around the left side of the table. Face the left jar at
+the back of the room and press Z to find Cargo. Fly northeast and land
+south of the two Namekians. Face up at (2432, 600) and talk to them.
+Tsumuri and Maima join ahead of Cargo and give you the two-star
+Dragon Ball.
+
+If you meet the pair before finding Cargo, they challenge you to
+a battle. You can escape with R. Find Cargo, return to the pair and
+offer a recovery card such as Yamcha’s Ki card. Use the arrows to
+select it and press Z. Declining the offer closes this opportunity.
+Later Namek events are still in development.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -367,7 +380,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**256,181 bytes come from source.** The build copies 792,395 bytes from
+**256,511 bytes come from source.** The build copies 792,065 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

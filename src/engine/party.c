@@ -290,6 +290,13 @@ bool train_story_reserves(StoryBattleState *state, FieldParty *party, BattleRule
   return true;
 }
 
+uint8_t story_party_count(const FieldParty *party) {
+  uint8_t count = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(party->heroes[i].active && party->heroes[i].path != PATH_GUEST) count++;
+  return count;
+}
+
 bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, uint8_t *count) {
   if(!party || !count) return false;
   FieldParty next = *party;

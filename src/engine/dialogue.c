@@ -342,6 +342,15 @@ static unsigned find_card(const SupportInventory *inventory, unsigned type) {
   return inventory->count;
 }
 
+void set_landing_flags(uint8_t flags[32], const Hero heroes[ALLY_SLOTS],
+                       const SupportInventory *cards) {
+  if(find_card(cards, CARD_DRAGON_RADAR) < cards->count) flags[0] = 1;
+  for(unsigned i = 0; i < 5; i++) {
+    const Hero *hero = &heroes[i];
+    if(hero_available(hero)) flags[hero->path/8] |= 1u << (hero->path%8);
+  }
+}
+
 static bool record_map(DialogueState *state, uint8_t flags[32]) {
   uint8_t *recent = state->recentMaps;
   recent[2] = recent[1];

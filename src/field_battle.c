@@ -130,9 +130,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     if(!return_to_field(battle, &b->party, &b->rules.deck, &b->rng, game->tick)) return false;
     if(game->training.trainingMatch) return finish_field_training(game, outcome);
     if(game->event.active && game->event.cursor.awaitingBattle) {
-      game->event.partyCount = 0;
-      for(unsigned i = 0; i < ALLY_SLOTS; i++)
-        if(b->party.heroes[i].active) game->event.partyCount++;
+      game->event.partyCount = story_party_count(&b->party);
       return resolve_story_battle(&game->event.cursor, outcome == VICTORY);
     }
     pause_flight(&game->field.player);

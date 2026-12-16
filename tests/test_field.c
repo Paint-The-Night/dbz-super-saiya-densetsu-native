@@ -510,6 +510,102 @@ static void recruit_on_earth(FieldGame *game, bool approachTien) {
   CHECK(step_field_game(game, confirm) && fight->phase == NO_BATTLE);
 }
 
+static void meet_namekians(FieldGame *game, bool cargoFirst) {
+  static FieldScreen screen;
+  const FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  const FieldControls wait = {.direction=FACE_NONE};
+  const FieldControls back = {.direction=FACE_NONE,.leave=true};
+  unsigned initial = game->event.partyCount;
+  unsigned cards = game->inventory.count;
+  CHECK(step_field_game(game, back));
+  game->field.clock.countdown = 255;
+  if(!cargoFirst) {
+    game->field.player.position = (WorldPoint){2432,600};
+    game->field.camera.position = (WorldPoint){2304,480};
+    game->field.player.facing = FACE_UP;
+    CHECK(step_field_game(game, confirm));
+    CHECK(game->talk.visible && game->talk.cursor.script == 191);
+    for(unsigned tick = 0; tick < 100 && game->battle.encounter.phase == NO_BATTLE; tick++)
+      CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+    CHECK(game->battle.encounter.group == 38 && game->event.cursor.event == 20);
+    CHECK(render_field_game(game, screen));
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.escape=true}));
+    CHECK(game->battle.encounter.phase == PARTY_ESCAPED);
+    CHECK(step_field_game(game, confirm));
+    for(unsigned tick = 0; tick < 20 && game->event.active; tick++) CHECK(step_field_game(game, wait));
+    CHECK(!game->event.active && (game->flags[0]&16));
+  }
+
+  /* Enter the damaged house and walk around the left side of the table. */
+  game->field.player.position = (WorldPoint){644,1732};
+  game->field.player.facing = FACE_UP;
+  CHECK(step_field_game(game, confirm) && game->building == 40);
+  walk_to(game, FACE_UP, 150);
+  for(unsigned i = 0; i < 48; i++) CHECK(step_field_game(game, (FieldControls){.direction=FACE_LEFT}));
+  walk_to(game, FACE_UP, 104);
+  for(unsigned i = 0; i < 40; i++) CHECK(step_field_game(game, (FieldControls){.direction=FACE_RIGHT}));
+  walk_to(game, FACE_UP, 99);
+  CHECK(game->field.player.position.x == 120 && step_field_game(game, confirm));
+  CHECK(game->event.active && game->event.cursor.event == 19);
+  for(unsigned tick = 0; tick < 120 && game->event.active; tick++) {
+    CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(!game->event.active && (game->flags[0]&40) == 40);
+  CHECK(game->battle.party.heroes[initial].type == F_CARGO);
+  CHECK(game->event.partyCount == initial);
+  CHECK(step_field_game(game, confirm) && !game->event.active);
+  if(game->talk.visible) CHECK(step_field_game(game, confirm));
+  CHECK(step_field_game(game, back) && game->objects.map == 9);
+
+  game->field.player.position = (WorldPoint){2432,cargoFirst ? 600 : 588};
+  game->field.camera.position = (WorldPoint){2304,480};
+  game->field.player.facing = FACE_UP;
+  CHECK(step_field_game(game, confirm));
+  CHECK(game->talk.visible && game->talk.cursor.script == (cargoFirst ? 207u : 193u));
+  bool offered = false;
+  for(unsigned tick = 0; tick < 150 && (game->event.active || game->talk.visible); tick++) {
+    if(game->talk.visible && game->talk.prompt == RESCUE_OFFER) {
+      /* Replay the same question after checking the refusal branch. */
+      static FieldGame question;
+      question = *game;
+      CHECK(step_field_game(game, (FieldControls){.direction=FACE_DOWN,.interact=true}));
+      for(unsigned i = 0; i < 60 && game->event.active; i++)
+        CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+      CHECK(!game->event.active && (game->flags[2]&128) && !(game->flags[4]&1));
+      CHECK(game->inventory.count == cards && game->event.partyCount == initial);
+      CHECK(step_field_game(game, confirm) && game->talk.cursor.script == 52);
+      *game = question;
+    }
+    if(game->talk.visible && game->talk.prompt == RESCUE_CARD) {
+      CHECK(!cargoFirst && !offered && game->inventory.cards[1].type == KI_10_CARD);
+      CHECK(step_field_game(game, confirm) && game->talk.rescue.sound == 2);
+      CHECK(step_field_game(game, back) && game->talk.visible);
+      CHECK(step_field_game(game, (FieldControls){.direction=FACE_RIGHT}));
+      CHECK(game->talk.rescue.slot == 1 && game->inventory.count == cards);
+      offered = true;
+    }
+    CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(!game->event.active && !game->talk.visible && offered != cargoFirst);
+  CHECK(game->event.partyCount == initial+2);
+  CHECK(game->battle.party.heroes[initial].type == F_TSUMURI);
+  CHECK(game->battle.party.heroes[initial+1].type == F_MAIMA);
+  CHECK(game->battle.party.heroes[initial+2].type == F_CARGO);
+  CHECK(game->inventory.count == cards+cargoFirst);
+  CHECK(story_party_count(&game->battle.party) == initial+2);
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.cards=true}));
+  CHECK(game->bag.mode == BAG_BROWSE && render_field_game(game, screen));
+  CHECK(step_field_game(game, back));
+  CHECK(game->inventory.cards[game->inventory.count-1].type == CARD_TWO_STAR);
+  CHECK(load_field_objects(&game->objects, 9, game->flags));
+  for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+    WorldObject *npc = &game->objects.walkers[i];
+    CHECK(!npc->occupied || npc->id < 60 || npc->id > 63);
+  }
+}
+
 static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
   static FieldGame backup;
   static FieldScreen screen;
@@ -592,6 +688,7 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
       for(unsigned i = 0; i < survivors; i++) CHECK(game->battle.party.heroes[i].path == order[i]);
       CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.cards=true}));
       CHECK(game->bag.mode == BAG_BROWSE && render_field_game(game, screen));
+      if(delay == 8 || delay == 16) meet_namekians(game, delay == 16);
       *game = backup;
       return;
     }

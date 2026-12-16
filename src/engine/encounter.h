@@ -227,6 +227,9 @@ bool finish_temporary_battle(Encounter *battle, FieldParty *party, const PlayerD
 bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
                               StoryCommand cue, uint8_t *count, const Enemy *opponent);
 
+/* The guest occupies a slot outside the normal story party count. */
+uint8_t story_party_count(const FieldParty *party);
+
 /* Apply a recruitment, removal or training cue. */
 bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, uint8_t *count);
 

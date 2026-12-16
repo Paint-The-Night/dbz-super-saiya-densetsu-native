@@ -757,6 +757,28 @@ the game played scripts 184 and 187. Putting path 6 third and path 3
 last gave $76 and scripts 185 and 303. Both parties had six heroes.
 Only the first five slots contribute to dialogue selection. After
 two diagonal passes, script 94 supplies a missing Dragon Radar.
+The CPU test runs $03:EC63 with 512 party layouts, each with and
+without the Radar. It checks the restored heroes, marching order,
+count, dialogue flags, facing and event request. The cartridge target
+assembles this routine and the party and inventory helpers in arrival.s.
+
+### Cargo and the two-star Dragon Ball
+
+On map 9, building 40 opens into room layout 12. The original game
+uses Search by the jars. In the portable player Z performs the
+contextual search. A reference run facing up at (120, 99) started
+event 19 and scripts 188 and 189. The guest occupies a slot after the
+regular party without increasing the regular member count. Flag 3
+prevents a second copy. Flag 5 changes the pair’s conversation.
+
+At (2432, 600) facing up, the original first meeting without Cargo
+played script 191 and started event 20, group 38. The field test
+escapes, finds Cargo, then returns to the injured pair. Event 21
+offers the recovery card menu. The test checks refusal, rejection
+of an unsuitable card, acceptance of a Ki card and the Dragon Ball
+reward. In the other order script 207 leads directly to event 21
+and script 208. Both routes check the nine occupied slots, Cargo’s
+position behind the new recruits and the pair’s absence on reload.
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15
 `replace_screen_leader` overwrites slot 0 in one update. The test

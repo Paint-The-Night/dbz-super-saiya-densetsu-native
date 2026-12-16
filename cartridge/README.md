@@ -24,6 +24,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
 | $01:C535–C583 | 00C535–00C583 | 79 | raditz.s, inventory permissions by encounter and menu |
 | $01:C584–C5AB | 00C584–00C5AB | 40 | Support card properties |
+| $01:C6AE–C6CA | 00C6AE–00C6CA | 29 | arrival.s, find a support card |
 | $01:CB8B–CBB2 | 00CB8B–00CBB2 | 40 | Support card prices |
 | $01:CCB4–CCC3 | 00CCB4–00CCC3 | 16 | Text origins by bank |
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
@@ -79,9 +80,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
 | $03:D633–D66D | 01D633–01D66D | 59 | sparring.s, restore the opponent with a fresh battle card |
+| $03:E461–E48F | 01E461–01E48F | 47 | arrival.s, load a saved party member |
+| $03:E4BF–E513 | 01E4BF–01E513 | 85 | arrival.s, clear active slots, save and restore marching order |
 | $03:EB23–EB52 | 01EB23–01EB52 | 48 | sparring.s, start Gohan at level 5 and heal Piccolo |
 | $03:EBC9–EC20 | 01EBC9–01EC20 | 88 | arrival.s, schedule Goku’s return and start event 78 |
+| $03:EC63–ECE7 | 01EC63–01ECE7 | 133 | arrival.s, restore the Namek team and start event 18 |
 | $03:EF1A–EF28 | 01EF1A–01EF28 | 15 | sparring.s, clear chapter flags |
+| $03:EFFD–F020 | 01EFFD–01F020 | 36 | arrival.s, clear field and enemy teams |
 | $03:F021–F04E | 01F021–01F04E | 46 | field_events.s, party lookup and training session reset |
 | $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |
 | $03:F06F–F0A6 | 01F06F–01F0A6 | 56 | walker_event.s, Goku form and party resets |
@@ -154,7 +159,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 2,831 bytes of assembled code and local tables, 60
+The output contains 3,161 bytes of assembled code and local tables, 60
 header and vector bytes, and 253,290 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

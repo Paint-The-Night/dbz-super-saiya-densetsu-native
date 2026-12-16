@@ -24,10 +24,11 @@ typedef struct {
   uint16_t offer, reward;
   WorldObject *searched;
   uint8_t digits[3], amount[3], quantity, acceptanceFlag;
-  enum { READING, SEARCH_OFFER, REPLACE_CARD, TRAIN_OFFER, TRAIN_MENU, TRAIN_CONFIRM, TRAIN_AGAIN,
+  enum { READING, SEARCH_OFFER, RESCUE_OFFER, RESCUE_CARD, REPLACE_CARD, TRAIN_OFFER, TRAIN_MENU, TRAIN_CONFIRM, TRAIN_AGAIN,
          TRAIN_HERO, TRAIN_EXERCISE, SHOP_TRADE, SHOP_LIST, SHOP_CONFIRM, SHOP_MORE } prompt;
   unsigned selection;
   Facing held;
+  CardOffer rescue;
   KiExercise exercise;
   bool selling;
   unsigned cardSlot;
