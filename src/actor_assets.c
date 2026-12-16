@@ -1,4 +1,5 @@
 #include "actor_assets.h"
+#include "lorom.h"
 #include "engine/graphics.h"
 #include "terrain_assets.h"
 #include <string.h>
@@ -59,7 +60,7 @@ bool load_actor_assets(ActorAssets *assets, const uint8_t *rom, size_t size) {
   /* Three entry points into one pointer list. The opening selects index
    * 0x83 from the first base, beyond the second base. */
   for(unsigned i = 0; i < ACTOR_PALETTES; i++)
-    if(!actor_palette(&assets->palettes[i], rom, i)) return false;
+    if(!actor_palette(&assets->palettes[i], i)) return false;
   return true;
 }
 
@@ -255,9 +256,8 @@ static bool load_sprite_set(FieldSpriteArt *art, const uint8_t *rom, unsigned se
 
 /* Each screen character occupies one half of two consecutive tile rows.
  * The source half is selected per character, independently of the slot. */
-bool load_screen_tiles(uint8_t tiles[FIELD_SPRITE_BYTES], const uint8_t *rom,
-                       StoryCommand cue, unsigned step) {
-  if(!tiles || !rom) return false;
+bool load_screen_tiles(uint8_t tiles[FIELD_SPRITE_BYTES], StoryCommand cue, unsigned step) {
+  if(!tiles) return false;
   unsigned id, dest;
   if(cue.op == STORY_SEPARATE_PAIR && step < 2) {
     id = step;
@@ -269,15 +269,12 @@ bool load_screen_tiles(uint8_t tiles[FIELD_SPRITE_BYTES], const uint8_t *rom,
     id = cue.value;
     dest = 0x2000+cue.target*256;
   } else return false;
-  if(id >= 16) return false;
-  unsigned address = lorom_pointer(rom+0x123b4+3*id);
-  const uint8_t *block = lorom_span(rom, address, 2);
-  uint8_t data[1024];
-  if(!block || unpack_graphics(block, 65536-(address & 65535), data, sizeof data) != sizeof data ||
-     !interleave_tiles(data, sizeof data)) return false;
-  unsigned start = rom[0x1257c+id/8] & (1u << (id%8)) ? 256 : 0;
-  for(unsigned row = 0; row < 2; row++)
-    memcpy(tiles+dest+512*row, data+start+512*row, 256);
+  Portrait face;
+  uint8_t data[512];
+  if(id >= 16 || !load_portrait(&face, id) || !portrait_tiles(data, &face)) return false;
+  /* The two screen strips contain rows 0 and 2, then 1 and 3. */
+  for(unsigned row = 0; row < 4; row++)
+    memcpy(tiles+dest+512*(row%2)+128*(row/2), data+128*row, 128);
   return true;
 }
 

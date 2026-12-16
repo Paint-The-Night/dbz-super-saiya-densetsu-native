@@ -36,7 +36,7 @@ bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
      !new_game_party(&battle->party, battle_rules(&battle->rules), &battle->rules.deck) ||
      !load_regions(&battle->regions, rom, 0) || !load_battle_sky(&battle->backdrop)) return false;
   for(unsigned i = 0; i < 2; i++)
-    if(!load_portrait(&battle->portraits[i], rom, i)) return false;
+    if(!load_portrait(&battle->portraits[i], i)) return false;
   return encode_card_names(&game->cardNames) &&
          load_actor_assets(&game->actors, rom, size) && load_text_font(&game->font) &&
          load_dialogue_book(&game->book, rom) && story_arrival(&start, rom, 0) &&
@@ -113,7 +113,7 @@ static bool show_page(FieldGame *game) {
     } else talk->prompt = SHOP_MORE;
   }
   talk->placement = place_portrait(&talk->page, talk->message.pairedPortrait, game->objects.map, false);
-  return !talk->page.portrait || load_portrait(&talk->face, game->rom, talk->placement.speaker);
+  return !talk->page.portrait || load_portrait(&talk->face, talk->placement.speaker);
 }
 
 static bool talk_nearby(FieldGame *game) {

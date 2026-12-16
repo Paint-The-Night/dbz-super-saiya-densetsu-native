@@ -16,7 +16,7 @@ add_library(dbz_engine STATIC
   src/engine/interaction.c src/engine/story.c src/engine/scenes.c src/engine/chase.c src/engine/dialogue.c src/engine/shop.c src/engine/support.c src/engine/recovery.c src/engine/text.c src/engine/terrain.c src/engine/world.c
   src/engine/movement.c src/engine/flight.c
   src/engine/battle.c src/engine/encounter.c src/engine/party.c src/engine/combat.c src/engine/tactics.c src/engine/progression.c src/engine/growth.c
-  src/engine/roster.c src/engine/techniques.c src/engine/profiles.c src/engine/sprites.c src/engine/battle_screen.c)
+  src/engine/roster.c src/engine/techniques.c src/engine/profiles.c src/engine/sprites.c src/engine/battle_screen.c src/engine/portraits.c)
 target_include_directories(dbz_engine PUBLIC src)
 add_executable(test-engine tests/test_engine.c)
 target_link_libraries(test-engine PRIVATE dbz_engine)
@@ -28,6 +28,14 @@ add_executable(test-terrain tests/test_terrain.c)
 target_link_libraries(test-terrain PRIVATE dbz_engine)
 add_test(NAME engine_terrain COMMAND test-terrain)
 if(NOT EMSCRIPTEN)
+  add_executable(dbz-portraits src/portrait_tool.c cartridge/compress.c)
+  target_include_directories(dbz-portraits PRIVATE cartridge)
+  target_link_libraries(dbz-portraits PRIVATE dbz_engine)
+  add_executable(test-portraits tests/test_portraits.c cartridge/compress.c)
+  target_include_directories(test-portraits PRIVATE cartridge)
+  target_link_libraries(test-portraits PRIVATE dbz_engine)
+  add_test(NAME engine_portraits COMMAND test-portraits
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/androids")
   add_executable(dbz-dialogue src/dialogue_preview.c src/rom.c src/dialogue_assets.c)
   target_link_libraries(dbz-dialogue PRIVATE dbz_engine)
   add_executable(dbz-overworld src/overworld.c src/rom.c src/terrain_assets.c src/object_assets.c src/actor_assets.c)

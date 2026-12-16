@@ -24,6 +24,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
 | $01:FCA7–FD0F | 00FCA7–00FD0F | 105 | Fighter size classes |
 | $01:FD79–FE4A | 00FD79–00FE4A | 210 | Fighter anchors |
+| $02:A284–A58E | 012284–01258E | 779 | 152 palette pointers, 152 portrait pointers and 19 face selection bytes |
 | $02:A597–AA93 | 012597–012A93 | 1,277 | 105 shape pointers and 26 standing layouts |
 | $02:ABBE–ABC5 | 012BBE–012BC5 | 8 | Shared Goku and Gohan names |
 | $02:B0D9–B203 | 0130D9–013203 | 299 | Card name pointers and length-prefixed text |
@@ -44,10 +45,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $08:DD44–DD83 | 045D44–045D83 | 64 | Text and card palettes |
 | $08:DF84–DFC3 | 045F84–045FC3 | 64 | Sky palettes |
 | $09:83FA–AA79 | 0483FA–04AA79 | 9,856 | 439 compressed scenery tiles |
+| Multiple ranges in $09 | portrait_addresses.inc | 2,496 | 78 shared actor palettes |
+| $09:E600–EFA6 | 04E600–04EFA6 | 2,471 | Three portrait pairs |
 | $0A:E1D0–E3D6 | 0561D0–0563D6 | 519 | Compressed sky map |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
+| $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
+| $16:872A–FF46 | 0B072A–0B7F46 | 30,749 | 34 portrait pairs |
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
 | $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
 | $1D:8E7B–8FAA | 0E8E7B–0E8FAA | 304 | Power boost factors by level and rank |
@@ -58,10 +63,17 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 1,447 bytes of assembled code and local tables, 60
-header and vector bytes, and 45,780 bytes produced by C. The same definitions drive the
+header and vector bytes, and 84,107 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+[Portrait packing](portraits.c) groups 76 drawings into 39 pairs with
+two empty slots. Each record selects a palette in bank $09, a 24-bit
+block address and one bit for the face within the block. The builder
+derives these values from the [pair layout](portrait_addresses.inc)
+and the engine's speaker assignments. The gap at $16:8728–8729 is
+outside the compressed blocks.
 
 The graphics builder in [art.c](art.c) converts the editable pixel rows
 to two bit planes for text and four for fighters and scenery.

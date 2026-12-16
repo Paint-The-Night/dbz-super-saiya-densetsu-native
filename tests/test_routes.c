@@ -2110,11 +2110,11 @@ static void test_opening_rejoin(void) {
       Actor pair[2];
       CHECK(load_opening_pair(pair, &assets));
       for(unsigned frame = 0; frame < 94; frame++) {
-        if(frame < 2) CHECK(load_screen_tiles(tiles, rom, cue, frame));
+        if(frame < 2) CHECK(load_screen_tiles(tiles, cue, frame));
         tick_screen_separation(&sequence, &cast, pair);
       }
       CHECK(cast.screen[1].x == 64 && cast.screen[2].x == 192);
-      CHECK(!load_screen_tiles(tiles, rom, cue, 2));
+      CHECK(!load_screen_tiles(tiles, cue, 2));
     }
     if(cue.op == STORY_REJOIN_OPENING || cue.op == STORY_SHOW_ENEMIES)
       CHECK(apply_story_view(&view, cue));

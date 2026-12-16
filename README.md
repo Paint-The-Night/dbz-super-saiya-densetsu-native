@@ -211,6 +211,20 @@ the art, edit [palette-indexed tiles](src/engine/fighter_tiles.inc)
 and [fighter layouts and colors](src/engine/sprites.c), then rebuild
 the viewer. The cartridge verification target requires unmodified data.
 
+The portrait tool also runs without a ROM. Use a speaker ID from 0 to
+151 or supply your own 32×32 tiles and palette. Choose new output paths.
+
+```sh
+build-engine/dbz-portraits show 0 goku.ppm
+build-engine/dbz-portraits preview assets/androids/android-18.4bpp assets/androids/android-18.pal android18.ppm
+build-engine/dbz-portraits pack assets/androids/android-18.4bpp assets/androids/android-17.4bpp pair.lz
+```
+
+Edit [drawings](src/engine/portrait_pixels.inc) and [speaker assignments
+and colors](src/engine/portraits.c) to change the originals. Several
+speakers share artwork or palettes. The [Android pair](assets/androids)
+remains separate from the original roster.
+
 The portable library contains [input and menu handling](src/engine/input.h),
 [terrain rendering and camera movement](src/engine/terrain.h),
 [movement and collisions](src/engine/movement.h), [flight and encounters](src/engine/flight.h),
@@ -252,7 +266,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**47,287 bytes come from source.** The build copies 1,001,289 bytes from
+**85,614 bytes come from source.** The build copies 962,962 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

@@ -16,3 +16,11 @@ The block expands to 1,024 bytes. After tile interleaving, the first
 Android 18 followed by those of Android 17. The last 512 bytes hold
 the corresponding lower rows. Use a free region within one bank.
 No ROM addresses or character IDs have been allocated.
+
+To regenerate the block from this directory with the engine build,
+write a new file and compare it with the distributed pair.
+
+```sh
+../../build-engine/dbz-portraits pack android-18.4bpp android-17.4bpp pair.lz
+cmp pair.lz androids.lz
+```

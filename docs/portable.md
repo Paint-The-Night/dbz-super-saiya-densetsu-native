@@ -81,8 +81,9 @@ palette mode makes later actors replace the same palette. This remains true
 even if the sprite list is full. Negative X coordinates are valid. The original
 stores the sign separately in the sprite high table.
 
-The Rev 1 adapter in `src/actor_assets.c` decodes 16 poses and 152 palette
-pointers from a validated image. The three palette bases at $02:A284,
+The Rev 1 adapter in `src/actor_assets.c` decodes 16 poses from a
+validated image. The 152 palette selections come from the speaker table
+in `src/engine/portraits.c`. The three palette bases at $02:A284,
 $02:A356 and $02:A398 overlap. The opening uses index $83 from the first
 base. Treating the second base as the end of the first list skips that actor.
 
@@ -1082,7 +1083,11 @@ For pages with a portrait, call `place_portrait` with the message format,
 map and alternate story flag. The preview uses the default appearance.
 Map 48 can substitute speaker $93 for $74. The paired format places a
 single face on the requested side. `load_portrait` returns a 32×32 image
-and 16 colors. Index zero is transparent. Each compressed block holds
+and 16 colors without accessing the ROM. In `portrait_pixels.inc` a dot
+marks transparent index zero and digits 1 through F select colors.
+`portrait_tiles` emits sixteen 8×8 tiles in row-major order.
+`encode_portrait_pair` converts two faces to the strip order and
+separate bit planes expected by the cartridge compressor. Each compressed block holds
 two faces, with the top and bottom tile rows of each 16×16 quadrant
 stored in separate strips. The graphics test compares all 152 entries
 with the original palette loader, pose and queued graphics at $01:C987.

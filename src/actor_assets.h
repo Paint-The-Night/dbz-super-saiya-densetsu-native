@@ -1,6 +1,6 @@
 #ifndef ACTOR_ASSETS_H
 #define ACTOR_ASSETS_H
-#include "actor_palette.h"
+#include "engine/portraits.h"
 #include "engine/story.h"
 #include "engine/chase.h"
 #include <stddef.h>
@@ -45,8 +45,7 @@ typedef struct {
 } FieldSpriteArt;
 
 /* Load steps 0 and 1 for the opening pair, step 0 for a single actor. */
-bool load_screen_tiles(uint8_t tiles[FIELD_SPRITE_BYTES], const uint8_t *rom,
-                       StoryCommand cue, unsigned step);
+bool load_screen_tiles(uint8_t tiles[FIELD_SPRITE_BYTES], StoryCommand cue, unsigned step);
 
 /* Pass -1 outdoors and a building ID indoors. A null event selects ordinary
  * travel. Initialize the destination to zero before loading the first sets.

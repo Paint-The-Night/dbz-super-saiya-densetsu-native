@@ -1,4 +1,5 @@
 #include "dialogue_assets.h"
+#include "engine/battle_screen.h"
 #include "rom.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -6,7 +7,7 @@
 /* Stack the pages, keeping horizontal placement and one tile of
  * padding above and below each page. */
 static unsigned print_page(FILE *file, const TextFont *font, const TextPage *page,
-                           const uint8_t *palette, PortraitPlacement at,
+                           PortraitPlacement at,
                            const Portrait *face) {
   unsigned first = TEXT_ROWS, last = 0;
   for(unsigned y = 0; y < TEXT_ROWS; y++) {
@@ -30,7 +31,7 @@ static unsigned print_page(FILE *file, const TextFont *font, const TextPage *pag
     draw_text_row(pixels, font, page, line);
     for(unsigned x = 0; x < 256; x++) {
       unsigned index = pixels[x] ? pixels[x] : 1;
-      unsigned color = palette[2*index] + 256u*palette[2*index+1];
+      unsigned color = text_colors[1][index];
       if(face && line-at.y < PORTRAIT_SIZE && x-at.x < PORTRAIT_SIZE) {
         unsigned ink = face->pixels[line-at.y][x-at.x];
         if(ink) color = face->palette.colors[ink];
@@ -67,8 +68,8 @@ static unsigned preview(FILE *file, const uint8_t *rom, const TextFont *font, un
       if(status == TEXT_INVALID) return 0;
       PortraitPlacement at = place_portrait(&page, message.pairedPortrait, 0, false);
       Portrait face;
-      if(page.portrait && !load_portrait(&face, rom, at.speaker)) return 0;
-      unsigned rows = print_page(file, font, &page, rom+0x45d4c, at,
+      if(page.portrait && !load_portrait(&face, at.speaker)) return 0;
+      unsigned rows = print_page(file, font, &page, at,
                                  page.portrait ? &face : NULL);
       if(!rows && file && ferror(file)) return 0;
       height += rows;

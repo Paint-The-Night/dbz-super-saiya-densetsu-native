@@ -1,5 +1,3 @@
-#include "actor_palette.h"
-#include "engine/graphics.h"
 #include "dialogue_assets.h"
 #include "lorom.h"
 
@@ -117,32 +115,6 @@ bool dialogue_insert(TextSpan *out, const uint8_t *rom, uint16_t token) {
   const uint8_t *data = lorom_span(rom, address, 1);
   if(!data || *data > TEXT_COLUMNS || !lorom_span(rom, address, 1+*data)) return false;
   *out = (TextSpan){data+1,*data};
-  return true;
-}
-
-bool load_portrait(Portrait *out, const uint8_t *rom, unsigned speaker) {
-  if(!actor_palette(&out->palette, rom, speaker)) return false;
-  unsigned address = lorom_pointer(rom + 0x123b4 + 3*speaker);
-  size_t available = 65536 - (address & 65535);
-  const uint8_t *packed = lorom_span(rom, address, available);
-  uint8_t pair[1024];
-  if(unpack_graphics(packed, available, pair, sizeof pair) != sizeof pair ||
-     !interleave_tiles(pair, sizeof pair)) return false;
-
-  /* $01:C987 loads two strips of eight tiles per face. Each strip
-   * supplies one tile row of all four 16x16 quadrants. */
-  unsigned face = (rom[0x1257c + speaker/8] >> (speaker%8)) & 1;
-  for(unsigned row = 0; row < 4; row++) {
-    for(unsigned col = 0; col < 4; col++) {
-      unsigned strip = row%2;
-      unsigned tile = 16*strip + 8*face + 4*(row/2) + col;
-      uint8_t pixels[8][8];
-      decode_tile_4bpp(pair + tile*32, pixels);
-      for(unsigned y = 0; y < 8; y++)
-        for(unsigned x = 0; x < 8; x++)
-          out->pixels[8*row+y][8*col+x] = pixels[y][x];
-    }
-  }
   return true;
 }
 

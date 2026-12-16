@@ -1,6 +1,6 @@
 #ifndef DIALOGUE_ASSETS_H
 #define DIALOGUE_ASSETS_H
-#include "engine/actors.h"
+#include "engine/portraits.h"
 #include "engine/dialogue.h"
 #include "engine/shop.h"
 #include "engine/text.h"
@@ -26,13 +26,6 @@ typedef struct {
 bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor, const uint8_t *rom);
 bool dialogue_message(TextMessage *out, const DialogueCue *cue, unsigned bank, const uint8_t *rom);
 bool dialogue_insert(TextSpan *out, const uint8_t *rom, uint16_t token);
-
-enum { PORTRAIT_SIZE = 32 };
-typedef struct {
-  Palette palette;
-  uint8_t pixels[PORTRAIT_SIZE][PORTRAIT_SIZE]; /* Index zero is transparent. */
-} Portrait;
-bool load_portrait(Portrait *out, const uint8_t *rom, unsigned speaker);
 
 /* Read up to the next message, presentation effect or host action.
  * A full inventory leaves the award pending for retry after replacement. */

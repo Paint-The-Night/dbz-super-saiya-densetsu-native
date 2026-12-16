@@ -550,7 +550,7 @@ static void compare_screen_tiles(StoryCommand cue, unsigned step) {
     CHECK(dest+256 <= sizeof expected);
     memcpy(expected+dest, ram+from, 256);
   }
-  CHECK(load_screen_tiles(actual, rom, cue, step));
+  CHECK(load_screen_tiles(actual, cue, step));
   CHECK(!memcmp(expected, actual, sizeof expected));
 }
 
@@ -2809,7 +2809,7 @@ static void test_support_cards(void) {
 static void test_portraits(void) {
   Portrait portrait;
   for(source = 0; source < 152; source++) {
-    CHECK(load_portrait(&portrait, rom, source));
+    CHECK(load_portrait(&portrait, source));
     memset(ram, 0, sizeof ram);
     ram[4] = source;
     run(0x01c8ab);
@@ -2853,7 +2853,7 @@ static void test_portraits(void) {
       CHECK(place_portrait(&page, false, 48, alternate).speaker == ram[0xd01]);
     }
   }
-  CHECK(!load_portrait(&portrait, rom, 152));
+  CHECK(!load_portrait(&portrait, 152));
 }
 
 static void test_text(void) {
