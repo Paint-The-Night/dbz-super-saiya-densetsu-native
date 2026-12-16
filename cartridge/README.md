@@ -2,7 +2,7 @@
 
 [Build instructions](../README.md#partial-cartridge-rebuild)
 
-All ranges are inclusive. The linker emits the five assembly sections
+All ranges are inclusive. The linker emits the six assembly sections
 without gaps. The C builder writes fighter, move, formation,
 growth, card, shop and training tables
 and calculates the header checksum. It takes every remaining range from the validated
@@ -21,24 +21,40 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:C584–C5AB | 00C584–00C5AB | 40 | Support card properties |
 | $01:CB8B–CBB2 | 00CB8B–00CBB2 | 40 | Support card prices |
 | $01:F7F2–F801 | 00F7F2–00F801 | 16 | Enemy power variation |
+| $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
+| $01:FCA7–FD0F | 00FCA7–00FD0F | 105 | Fighter size classes |
+| $01:FD79–FE4A | 00FD79–00FE4A | 210 | Fighter anchors |
 | $02:ABBE–ABC5 | 012BBE–012BC5 | 8 | Shared Goku and Gohan names |
 | $02:B0D9–B203 | 0130D9–013203 | 299 | Card name pointers and length-prefixed text |
 | $02:B214–B7D1 | 013214–0137D1 | 1,470 | Fighter stats and rewards |
 | $02:B7D2–BF0A | 0137D2–013F0A | 1,849 | Technique pointers and lists |
 | $02:BF0B–C13A | 013F0B–01413A | 560 | Five slots for each of 112 formations |
 | $02:C13B–D1F5 | 01413B–0151F5 | 4,283 | Growth pointers and 387 level records |
+| $02:D8A5–D914 | 0158A5–015914 | 112 | training.s, group selection with 12 building IDs from C |
+| $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
 | $03:850E–851A | 01850E–01851A | 13 | Experience level caps |
 | $03:884B–8892 | 01884B–018892 | 72 | Ki costs |
 | $03:8FB5–903C | 018FB5–01903C | 136 | Cycle pointers and 17 move cycles |
 | $03:903D–90A5 | 01903D–0190A5 | 105 | Fighter cycle selections |
 | $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |
 | $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |
+| $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
+| $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
+| $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
+| $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
+| $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
+| $1D:8E7B–8FAA | 0E8E7B–0E8FAA | 304 | Power boost factors by level and rank |
 
-The output contains 1,347 bytes of assembled code and local tables, 60
-header and vector bytes, and 9,256 bytes produced by C. The same definitions drive the
+The output contains 1,447 bytes of assembled code and local tables, 60
+header and vector bytes, and 10,677 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+The training selector uses immediate comparisons. The assembler puts a
+house index in each operand. The builder checks the opcodes and indices
+before substituting the same building IDs used by the portable engine.
+The cartridge test corrupts the first index to verify rejection.
 
 The C catalog in `src/engine/support.c` stores Japanese names as UTF-8.
 The encoder handles the inventory alphabet, including the special A

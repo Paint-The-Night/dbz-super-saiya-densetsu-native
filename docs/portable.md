@@ -1508,9 +1508,17 @@ or verify a rebuilt cartridge.
 [roster.c](../src/engine/roster.c) defines the 105 fighter records,
 power variation and 112 formations. The names in [roster.h](../src/engine/roster.h)
 are working transliterations of the Japanese display names. Record 82
-has no readable name in the roster and remains unidentified. The
+has no readable display name but maps to Raditz for targeting. The
 formation arrays retain empty slots because the position affects
 layout and random draws.
+
+[profiles.c](../src/engine/profiles.c) defines enemy card frequencies,
+targeting choices, shared identities, school bonus exceptions, boost
+factors, battle positions and training opponents. The five rank sets
+give the number of rolls out of 32 for each rank. For example, Nappa
+uses the low set for attack and the high set for defense. The nine
+size classes specify three pixel positions and two tile positions each.
+The cartridge builder converts the tile coordinates to byte offsets.
 
 The normal encounter path in `src/engine/battle.c` takes a formation,
 an enemy catalog and two random streams. Call `prepare_enemy_party` with
@@ -2053,8 +2061,8 @@ mode. Manual commands keep the player's selection. Type $53 under
 automatic control goes straight to the first present enemy.
 
 At $05:B2B9, bit 6 of a draw from the first random stream chooses
-one of two strategies per type from $0D:8370. The asset reader converts
-the original numbers to named rules. Targets use the same eligibility
+one of two strategies per type from $0D:8370. The C profile names both rules and
+the builder packs them into the low and high nibbles. Targets use the same eligibility
 criteria as group attacks.
 
 - Random selection uses the low byte of a second draw modulo the

@@ -41,6 +41,16 @@ file(WRITE "${work}/bad.cfg" "MEMORY { ROM: start = $8000, size = $8000; }\nSEGM
 execute_process(COMMAND "${LD65}" -C bad.cfg -o bad.bin bad.o WORKING_DIRECTORY "${work}"
   COMMAND_ERROR_IS_FATAL ANY)
 check_build(clean.sfc bad.bin bad.sfc "Mismatch at file offset 0x000000")
+# Replace the first reserved house index before the builder resolves it.
+file(SIZE "${sections}" size)
+math(EXPR house "${size} - 112 + 16")
+math(EXPR after "${house} + 1")
+file(WRITE "${work}/house.s" ".segment \"CODE\"\n .incbin \"sections.bin\", 0, ${house}\n .byte 1\n .incbin \"sections.bin\", ${after}\n")
+execute_process(COMMAND "${CA65}" house.s -o house.o WORKING_DIRECTORY "${work}"
+  COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${LD65}" -C bad.cfg -o house.bin house.o WORKING_DIRECTORY "${work}"
+  COMMAND_ERROR_IS_FATAL ANY)
+check_build(clean.sfc house.bin bad.sfc "Invalid training house operand 0")
 check_build(clean.sfc prefix bad.sfc "Incomplete linked section")
 file(APPEND "${work}/sections.bin" "X")
 check_build(clean.sfc sections.bin bad.sfc "Unexpected linked section layout")

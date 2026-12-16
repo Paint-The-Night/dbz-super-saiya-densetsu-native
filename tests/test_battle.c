@@ -1,4 +1,4 @@
-#include "engine/roster.h"
+#include "engine/profiles.h"
 #include "engine/tactics.h"
 #include "engine/growth.h"
 #include "engine/combat.h"
@@ -28,6 +28,28 @@ static void test_enemy_drawing(void) {
   CHECK(!paint_enemy(&map, &shape, corner, 2));
   CHECK(!compose_enemy(&(EnemyShape){0}, &sprite));
   CHECK(!compose_enemy(&(EnemyShape){.width=9, .height=9}, &sprite));
+}
+
+static void test_profiles(void) {
+  EnemyType fighter;
+  CHECK(!standard_fighter(&fighter, REV1_ENEMIES));
+  for(unsigned i = 0; i < REV1_ENEMIES; i++) {
+    CHECK(standard_fighter(&fighter, i));
+    CHECK(fighter.identity < REV1_ENEMIES);
+    CHECK(fighter.cards.rule <= OWN_OR_FIVE);
+    CHECK(fighter.targeting[0] <= TARGET_STRONGER && fighter.targeting[1] <= TARGET_STRONGER);
+  }
+  CHECK(standard_fighter(&fighter, F_GOKU));
+  CHECK(fighter.targeting[0] == TARGET_STRONGEST && fighter.targeting[1] == TARGET_RANDOM);
+  CHECK(fighter.cards.attack[2] == 1 && fighter.cards.attack[3] == 2);
+  CHECK(standard_fighter(&fighter, F_GOHAN16));
+  CHECK(fighter.identity == F_GOHAN && fighter.noSchoolBonus);
+  CHECK(standard_fighter(&fighter, F_UNKNOWN82) && fighter.identity == F_RADITZ);
+  uint32_t power;
+  CHECK(boosted_power(&standard_boosts, 11, 1, 100, &power) && power == 150);
+  CHECK(boosted_power(&standard_boosts, 48, 8, 100, &power) && power == 1100);
+  CHECK(training_group(&training_opponents, 8, (RandomStreams){7,0}) == 25);
+  CHECK(training_group(&training_opponents, 255, (RandomStreams){7,0}) == 69);
 }
 
 static void test_roster(void) {
@@ -383,6 +405,7 @@ int main(void) {
   test_player_hand();
   test_accuracy();
   test_combat();
+  test_profiles();
   test_roster();
   test_standard_growth();
   test_progression();

@@ -1,3 +1,4 @@
+#include "engine/profiles.h"
 #include "engine/growth.h"
 #include "battle_assets.h"
 #include "engine/graphics.h"
@@ -36,20 +37,14 @@ BattleRules battle_rules(const BattleAssets *assets) {
 }
 
 bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
-  /* $02:D8B4 compares building IDs, then indexes $02:D915. */
-  for(unsigned i = 0; i < TRAINING_HOUSES; i++)
-    assets->training.buildings[i] = rom[0x158b5 + i*6];
-  for(unsigned row = 0; row <= TRAINING_HOUSES; row++) {
-    for(unsigned i = 0; i < TRAINING_CHOICES; i++) {
-      unsigned group = rom[0x15915 + row*TRAINING_CHOICES + i];
-      if(group >= REV1_GROUPS) return false;
-      assets->training.groups[row][i] = group;
-    }
-  }
-  memcpy(assets->boosts.factors, rom + 0xe8e7b, sizeof assets->boosts.factors);
+  assets->training = training_opponents;
+  assets->boosts = standard_boosts;
   assets->deck = standard_player_deck();
   memcpy(assets->kiCosts, technique_costs, sizeof assets->kiCosts);
-  memcpy(assets->identities, rom + 0x68200, sizeof assets->identities);
+  /* The reference checker masks incoming IDs to seven bits. Preserve
+   * the adjacent bytes for indices outside the fighter roster. */
+  memcpy(assets->identities + REV1_ENEMIES, rom + 0x68200 + REV1_ENEMIES,
+         sizeof assets->identities - REV1_ENEMIES);
   memcpy(assets->growth, standard_growth, sizeof assets->growth);
   assets->catalog = (EnemyCatalog){.types = assets->types, .typeCount = REV1_ENEMIES};
   memcpy(assets->catalog.variation, power_variation, sizeof power_variation);
@@ -60,34 +55,9 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
     unsigned moves = 0x020000 + word(rom + 0x137d2 + 2*i);
     if(!load_move_extras(&assets->extras[i], rom, moves)) return false;
     assets->moves[i].extras = &assets->extras[i];
-    const FighterStats *stats = &fighter_stats[i];
-    static const TargetRule strategies[] = {
-      TARGET_RANDOM, TARGET_RANDOM, TARGET_FRONT, TARGET_RANDOM,
-      TARGET_HIGH_HP, TARGET_STRONGEST, TARGET_RANDOM, TARGET_LOW_HP,
-      TARGET_WEAKEST, TARGET_LEADER, TARGET_FORM_NINE, TARGET_STRONGER
-    };
-    unsigned targetProfile = rom[0x68370+i];
-    if((targetProfile & 15) >= 12 || (targetProfile >> 4) >= 12) return false;
     EnemyType *type = &assets->types[i];
-    *type = (EnemyType){
-      .identity=assets->identities[i] & 127,
-      .targeting={strategies[targetProfile & 15], strategies[targetProfile >> 4]},
-      .school=stats->school, .level=stats->level, .hp=stats->hp, .power=stats->power,
-      .ki=stats->ki, .defense=stats->defense, .rating=stats->rating,
-      .experience=stats->experience, .noSchoolBonus=(assets->identities[i]&128)!=0
-    };
-    const uint8_t *anchor = rom + 0xfd79 + 2 * i;
-    type->anchor = (EnemyPosition){anchor[0], anchor[1]};
-    unsigned sizeClass = rom[0xfca7 + i];
-    if(sizeClass >= 9) return false;
-    for(unsigned slot = 0; slot < ENEMY_SLOTS; slot++) {
-      const uint8_t *pos = rom + 0xfc2d + 2 * (slot * 9 + sizeClass);
-      if(slot < SPRITE_SLOTS) type->positions[slot] = (EnemyPosition){pos[0], pos[1]};
-      else {
-        unsigned tile = word(pos) / 2;
-        type->positions[slot] = (EnemyPosition){tile % BACKDROP_SIDE, tile / BACKDROP_SIDE};
-      }
-    }
+    if(!standard_fighter(type, i)) return false;
+    assets->identities[i] = type->identity | (type->noSchoolBonus ? 128 : 0);
     unsigned address = word(rom + 0x12597 + 2 * i);
     if(address) {
       if(address < 0x8000 || address > 0xfffe) return false;
@@ -99,15 +69,6 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
       type->shape.height = shape[1];
       memcpy(type->shape.tiles, shape + 2, length);
     }
-    const uint8_t *profile = rom + 0x6829e + i * 2;
-    /* A high flag selects the default distributions and unrestricted suit. */
-    unsigned rule = profile[0] >= 16 ? 0 : profile[0];
-    unsigned weights = profile[0] >= 16 ? 0 : profile[1];
-    if(rule > OWN_OR_FIVE || weights / 16 >= 5 || weights % 16 >= 5) return false;
-    type->cards.rule = rule;
-    memcpy(type->cards.attack, rom + 0xe8cd0 + CARD_WEIGHTS * (weights / 16), CARD_WEIGHTS);
-    memcpy(type->cards.defense, rom + 0xe8cd0 + CARD_WEIGHTS * (weights % 16), CARD_WEIGHTS);
-    memcpy(type->cards.suits, rom + 0xe8d70, SUIT_WEIGHTS);
   }
   return true;
 }

@@ -1,5 +1,5 @@
 #include "engine/growth.h"
-#include "engine/roster.h"
+#include "engine/profiles.h"
 #include "rom.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -170,8 +170,65 @@ static bool pack_roster(RosterTables *out) {
   return cursor == sizeof out->moves;
 }
 
+typedef struct {
+  uint8_t identities[REV1_ENEMIES], cards[REV1_ENEMIES*2], targets[REV1_ENEMIES];
+  uint8_t sizes[REV1_ENEMIES], anchors[REV1_ENEMIES*2];
+  uint8_t positions[ENEMY_SLOTS*SIZE_CLASSES*2], ranks[RANK_SETS*CARD_WEIGHTS];
+  uint8_t boosts[BOOST_LEVELS*ATTACK_RANKS], groups[(TRAINING_HOUSES+1)*TRAINING_CHOICES];
+} ProfileTables;
+
+static bool pack_profiles(ProfileTables *out) {
+  static const uint8_t targetCode[] = {
+    [TARGET_RANDOM]=1, [TARGET_FRONT]=2, [TARGET_HIGH_HP]=4, [TARGET_LOW_HP]=7,
+    [TARGET_STRONGEST]=5, [TARGET_WEAKEST]=8, [TARGET_LEADER]=9,
+    [TARGET_FORM_NINE]=10, [TARGET_STRONGER]=11
+  };
+  for(unsigned i = 0; i < REV1_ENEMIES; i++) {
+    EnemyType fighter;
+    if(!standard_fighter(&fighter, i)) return false;
+    out->identities[i] = fighter.identity | (fighter.noSchoolBonus ? 128 : 0);
+    out->sizes[i] = fighter_layouts[i].size;
+    out->anchors[2*i] = fighter.anchor.x;
+    out->anchors[2*i+1] = fighter.anchor.y;
+
+    const BattleProfile *profile = &battle_profiles[i];
+    if((unsigned)profile->first > TARGET_STRONGER || (unsigned)profile->second > TARGET_STRONGER ||
+       (unsigned)profile->suit > OWN_OR_FIVE) return false;
+    if(profile->defaultCards && (profile->attack || profile->defense || profile->suit)) return false;
+    if(profile->defaultTargets && (profile->first || profile->second)) return false;
+    out->cards[2*i] = profile->defaultCards ? 16 : profile->suit;
+    out->cards[2*i+1] = 16*profile->attack + profile->defense;
+    out->targets[i] = profile->defaultTargets ? 0 :
+        targetCode[profile->first] + 16*targetCode[profile->second];
+  }
+
+  for(unsigned size = 0; size < SIZE_CLASSES; size++) {
+    for(unsigned slot = 0; slot < ENEMY_SLOTS; slot++) {
+      EnemyPosition pos = battle_positions[size][slot];
+      uint8_t *p = out->positions + 2*(slot*SIZE_CLASSES+size);
+      if(slot < SPRITE_SLOTS) {
+        p[0] = pos.x;
+        p[1] = pos.y;
+      } else {
+        if(pos.x >= BACKDROP_SIDE || pos.y >= BACKDROP_SIDE) return false;
+        put_word(p, 2*(pos.y*BACKDROP_SIDE+pos.x));
+      }
+    }
+  }
+  for(unsigned i = 0; i < RANK_SETS; i++)
+    if(!enemy_ranks(i, out->ranks + i*CARD_WEIGHTS)) return false;
+  memcpy(out->boosts, standard_boosts.factors, sizeof out->boosts);
+  memcpy(out->groups, training_opponents.groups, sizeof out->groups);
+  return true;
+}
+
 static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *linked) {
   PlayerDeck deck = standard_player_deck();
+  ProfileTables profiles;
+  if(!pack_profiles(&profiles)) {
+    fprintf(stderr, "Invalid fighter profile or placement\n");
+    return 0;
+  }
   RosterTables roster;
   if(!pack_roster(&roster)) {
     fprintf(stderr, "Fighter data no longer fits the Rev 1 layout\n");
@@ -195,18 +252,29 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xc584, sizeof support_attributes, support_attributes},
     {0xcb8b, sizeof support_prices, support_prices},
     {0xf7f2, sizeof roster.variation, roster.variation},
+    {0xfc2d, sizeof profiles.positions, profiles.positions},
+    {0xfca7, sizeof profiles.sizes, profiles.sizes},
+    {0xfd79, sizeof profiles.anchors, profiles.anchors},
     {HERO_NAMES, sizeof tables.heroes, tables.heroes},
     {NAME_TABLE, sizeof tables.names, tables.names},
     {0x13214, sizeof roster.stats, roster.stats},
     {0x137d2, sizeof roster.moves, roster.moves},
     {0x13f0b, sizeof roster.groups, roster.groups},
     {GROWTH, sizeof growth.records, growth.records},
+    {0x158a5, 0x70, NULL},
+    {0x15915, sizeof profiles.groups, profiles.groups},
     {0x1850e, sizeof growth.limits, growth.limits},
     {0x1884b, sizeof technique_costs, technique_costs},
     {0x18fb5, sizeof roster.patterns, roster.patterns},
     {0x1903d, sizeof fighter_pattern, fighter_pattern},
     {SHOPS, sizeof tables.shops, tables.shops},
-    {0x1f04f, sizeof training_sessions, training_sessions}
+    {0x1f04f, sizeof training_sessions, training_sessions},
+    {0x68200, sizeof profiles.identities, profiles.identities},
+    {0x6829e, sizeof profiles.cards, profiles.cards},
+    {0x68370, sizeof profiles.targets, profiles.targets},
+    {0xe8cd0, sizeof profiles.ranks, profiles.ranks},
+    {0xe8d70, sizeof enemy_suits, enemy_suits},
+    {0xe8e7b, sizeof profiles.boosts, profiles.boosts}
   };
   size_t cursor = 0, assembled = 0, generated = 0;
   for(unsigned i = 0; i < sizeof sections / sizeof sections[0]; i++) {
@@ -230,6 +298,19 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     return 0;
   }
   memcpy(image+cursor, original+cursor, size-cursor);
+
+  /* training.s reserves each immediate operand with its house index.
+   * Check the instruction layout before resolving the building IDs. */
+  for(unsigned i = 0; i < TRAINING_HOUSES; i++) {
+    uint8_t *compare = image + 0x158b4 + i*6;
+    if(compare[0] != 0xc9 || compare[1] != i) {
+      fprintf(stderr, "Invalid training house operand %u\n", i);
+      return 0;
+    }
+    compare[1] = training_opponents.buildings[i];
+  }
+  assembled -= TRAINING_HOUSES;
+  generated += TRAINING_HOUSES;
 
   /* Each checksum/complement byte pair contributes 255 to the sum. */
   unsigned sum = 510;
