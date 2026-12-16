@@ -187,6 +187,11 @@ static bool step_field_event(FieldGame *game) {
   FieldLossRule rule;
   if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
   switch(cue.op) {
+    case STORY_SHOW_WALKER: case STORY_HIDE_WALKER:
+      return apply_story_actor(&game->objects, cue, NULL);
+    case STORY_KEEP_WINDOW:
+      /* The next instruction supplies the text in the same window. */
+      return true;
     case STORY_DELAY: event->delay = cue.value; return true;
     case STORY_ACTOR_ART:
       return load_story_art(&event->art, cue, event->tiles, sizeof event->tiles);
@@ -546,7 +551,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   advance_wait(&game->battle.rng);
   if(game->talk.visible && game->talk.prompt != READING) return step_prompt(game, controls);
   if(game->talk.visible) return !controls.interact || show_page(game);
-  if(game->event.active) return step_field_event(game);
+  if(!fighting && game->event.active) return step_field_event(game);
   FieldState *field = &game->field;
   if(game->bag.mode != BAG_CLOSED) return step_bag(game, controls);
   if(controls.cards && (fighting || !field->animating)) {
@@ -581,6 +586,9 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       return arrive(game, start, -1);
     }
   }
+  if(update.step.walker && update.step.contact.kind == CONTACT_EVENT &&
+     update.step.contact.target == 3)
+    return start_event(game, update.step.contact.target);
   if(update.encounter == ENCOUNTER_DUE) return start_field_battle(game, update.group);
   Facing facing = game->field.player.facing;
   unsigned direction = facing == FACE_RIGHT ? FACE_LEFT : facing;

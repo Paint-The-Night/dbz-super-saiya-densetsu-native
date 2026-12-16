@@ -101,6 +101,9 @@ typedef struct {
   PlayerHand hand;
 } FieldParty;
 
+/* Earth event 2 is the level-triggered alternative to walking into Raditz. */
+bool raditz_approaches(const FieldParty *party, const uint8_t flags[32]);
+
 /* Deal the opening hand from reset and build the two starting heroes. */
 bool new_game_party(FieldParty *party, BattleRules rules, const PlayerDeck *deck);
 

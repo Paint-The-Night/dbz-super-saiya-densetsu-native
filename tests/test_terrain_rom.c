@@ -1,5 +1,6 @@
 #include "dialogue_assets.h"
 #include "engine/cast.h"
+#include "engine/growth.h"
 #include "interaction_check.h"
 #include "native.h"
 #include "rom.h"
@@ -639,6 +640,34 @@ static void test_arrivals(void) {
   CHECK(!building_arrival(&arrival, BUILDING_COUNT, FACE_DOWN, false));
 }
 
+static void test_raditz_approach(void) {
+  /* The cartridge reads past the roster on a failed lookup. Keep the
+   * unused byte there zero, as in the initial Earth party. */
+  for(x = 0; x < 64; x++) {
+    for(y = 0; y < 64; y++) {
+      memset(ram, 0, sizeof ram);
+      FieldParty party = {0};
+      ram[0x170] = x & 1 ? 8 : 0;
+      ram[0x171] = x & 2 ? 8 : 0;
+      for(unsigned j = 0; j < 2; j++) {
+        unsigned slot = (x & 4) ? 8-j : j;
+        unsigned pos = 0xb00+32*slot;
+        Hero *hero = &party.heroes[slot];
+        hero->path = ram[pos+28] = j ? PATH_PICCOLO : PATH_GOKU;
+        hero->level = ram[pos+2] = j ? 1+y/8 : 1+y%8;
+        hero->active = !(x & 32);
+        hero->withdrawn = x & (8u << j);
+        hero->hp = 80;
+        ram[pos] = !hero->active ? 0 : hero->withdrawn ? 128 : 192;
+      }
+      bool expected = raditz_approaches(&party, ram+0x170);
+      call_map(0x03f212);
+      CHECK(ram[0x1648] == (expected ? 128 : 0));
+      CHECK(ram[0x1d8] == (expected ? 2 : 0));
+    }
+  }
+}
+
 static void test_room_events(void) {
   for(x = 0; x < BUILDING_COUNT; x++) {
     for(y = 0; y < 16; y++) {
@@ -758,6 +787,7 @@ int main(int argc, char **argv) {
   test_talk();
   test_population();
   test_arrivals();
+  test_raditz_approach();
   test_room_events();
   test_layouts();
   free(rom);

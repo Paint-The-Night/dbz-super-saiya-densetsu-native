@@ -8,6 +8,15 @@ bool save_story_walkers(StoryCursor *cursor, const FieldObjects *field) {
 
 bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQuery *player) {
   if(!field) return false;
+  if(cue.op == STORY_SHOW_WALKER || cue.op == STORY_HIDE_WALKER) {
+    if(cue.detail >= WALKER_SLOTS || cue.value >= 64) return false;
+    /* Only the appearance changes. The replacement inherits the original
+     * position, speaker identity and animation frame. */
+    WorldObject *actor = &field->walkers[cue.detail];
+    actor->occupied = cue.op == STORY_SHOW_WALKER;
+    actor->kind = actor->occupied ? cue.value : 0;
+    return true;
+  }
   if(cue.op == STORY_FREEZE_CAST || cue.op == STORY_RESUME_WALKERS) {
     for(unsigned i = 0; i < 6; i++) field->fixedWalkers[i] = cue.op == STORY_FREEZE_CAST;
     return true;

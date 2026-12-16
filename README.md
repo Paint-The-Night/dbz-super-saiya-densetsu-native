@@ -79,6 +79,11 @@ an unprotected card and press Z to discard it, or X to decline the gift.
 At (692, 736), face up and search. Accepting triggers a one-time trap
 that deals 10 to 50 damage to each starting hero. Declining leaves it armed.
 
+For the cave encounter, enter from (800, 784) and keep walking down.
+Approaching the figure starts the conversation automatically. Win the
+fight to see the transformation and clear the passage for future visits.
+This encounter leaves the Gohan card in your bag.
+
 To rescue Mr. Popo, approach the house at (1420, 868) from below.
 Face up and press Z at (1420, 884). Four enemies guard the room and
 you cannot escape the fight. Win and finish the conversation to get
@@ -313,7 +318,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**253,957 bytes come from source.** The build copies 794,619 bytes from
+**254,353 bytes come from source.** The build copies 794,223 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

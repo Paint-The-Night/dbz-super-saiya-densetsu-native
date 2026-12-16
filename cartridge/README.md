@@ -2,7 +2,7 @@
 
 [Build instructions](../README.md#partial-cartridge-rebuild)
 
-All ranges are inclusive. The linker emits the seven assembly sections
+All ranges are inclusive. The linker emits the ten assembly sections
 without gaps. The C builder writes fighter, move, formation,
 growth, card, shop and training tables, story events, graphics and landscapes
 and calculates the header checksum. It takes every remaining range from the validated
@@ -73,8 +73,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:A24B–A3A7 | 01A24B–01A3A7 | 349 | Search pointers and 28 reply trees |
 | $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
+| $03:F021–F04E | 01F021–01F04E | 46 | field_events.s, party lookup and training session reset |
 | $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |
+| $03:F06F–F0A6 | 01F06F–01F0A6 | 56 | walker_event.s, Goku form and party resets |
+| $03:F0A7–F0E8 | 01F0A7–01F0E8 | 66 | walker_event.s, walker contact and story flags |
 | $03:F0E9–F162 | 01F0E9–01F162 | 122 | 61 outdoor event pairs |
+| $03:F163–F246 | 01F163–01F246 | 228 | field_events.s, map dispatch and Earth level check |
 | $03:F7A4–F7F8 | 01F7A4–01F7F8 | 85 | room_entry.s, room events and outdoor dispatch |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
 | $05:C273–C290 | 02C273–02C290 | 30 | Fade-in masks |
@@ -132,7 +136,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 1,532 bytes of assembled code and local tables, 60
+The output contains 1,928 bytes of assembled code and local tables, 60
 header and vector bytes, and 252,365 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
@@ -140,7 +144,8 @@ preserve the original instruction choices and addressing modes.
 
 [Cast packing](cast.c) emits shared pose data once. The final four
 walker pointers also begin the first player list. Unreferenced bytes
-at $02:EE7E–EE7F and instructions following $03:F162 are excluded.
+at $02:EE7E–EE7F are excluded. The final eleven walker event lookups
+overlap the map dispatcher. Its instructions are counted only once.
 
 [Field graphics packing](field_art.c) encodes 1,020 tiles. Sheet 6
 ends with a literal zero at $0F:A0E2. That byte also starts the length

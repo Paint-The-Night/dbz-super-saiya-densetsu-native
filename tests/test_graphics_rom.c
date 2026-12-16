@@ -1699,6 +1699,21 @@ static void test_story_commands(void) {
           }
           branches++;
           break;
+        case STORY_HIDE_WALKER: case STORY_SHOW_WALKER: {
+          FieldObjects field = {0};
+          for(unsigned j = 0; j < WALKER_SLOTS; j++) {
+            field.walkers[j] = (WorldObject){.kind=j,.occupied=true,.id=48+j,.position={10+j,32}};
+            ram[0x1180+7*j] = 128+j;
+          }
+          run(0x03ac41);
+          CHECK(apply_story_actor(&field, cue, NULL));
+          for(unsigned j = 0; j < WALKER_SLOTS; j++) {
+            WorldObject actor = field.walkers[j];
+            CHECK(ram[0x1180+7*j] == (actor.occupied ? 128+actor.kind : 0));
+            CHECK(actor.id == 48+j && actor.position.x == 10+j && actor.position.y == 32);
+          }
+          break;
+        }
         case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_SET_FLAGS:
           run(0x03ac41);
           CHECK(!memcmp(ram+0x170, flags, sizeof flags));

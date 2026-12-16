@@ -1,3 +1,4 @@
+#include "engine/roster.h"
 #include "field_game.h"
 #include "rom.h"
 #include <stdio.h>
@@ -289,6 +290,69 @@ static void test_popo_rescue(void) {
     CHECK(step_field_game(&game, confirm) && game.building == 4);
     CHECK(!game.event.active && !game.objects.walkers[1].occupied);
   }
+}
+
+static void test_cave_impostor(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls wait = {.direction=FACE_NONE};
+  FieldControls up = {.direction=FACE_UP};
+  CHECK(start_field_game(&game));
+  FieldBattle *b = &game.battle;
+  for(unsigned i = 0; i < 2; i++)
+    CHECK(award_experience(&b->party.heroes[i], b->rules.growth, 1200) == LEVEL_UP);
+  CHECK(give_support_card(&game.inventory, support_attributes, CARD_STORY_GOHAN, 0) == SUPPORT_ADDED);
+  PlayerMotion *player = &game.field.player;
+  FieldControls down = {.direction=FACE_DOWN};
+  player->position = (WorldPoint){800,784};
+  game.field.clock.countdown = 255;
+  for(unsigned i = 0; i < 9; i++) CHECK(step_field_game(&game, down));
+  CHECK(game.objects.map == 2 && game.objects.walkers[0].kind == 12);
+  game.field.clock.countdown = 255;
+  for(unsigned i = 0; i < 250 && !game.event.active; i++) CHECK(step_field_game(&game, down));
+  CHECK(player->position.x == 640 && player->position.y == 265);
+  CHECK(game.event.active && game.event.cursor.event == 3);
+  CHECK(step_field_game(&game, wait) && step_field_game(&game, wait));
+  CHECK(step_field_game(&game, wait) && game.talk.visible && game.talk.cursor.script == 103);
+  for(unsigned i = 0; i < 5; i++) {
+    CHECK(game.talk.visible && render_field_game(&game, screen));
+    CHECK(step_field_game(&game, confirm));
+  }
+  CHECK(!game.talk.visible && step_field_game(&game, wait));
+  Encounter *fight = &b->encounter;
+  CHECK(fight->phase == ENTER_COMMANDS && fight->storyEscape == ESCAPE_BLOCKED);
+  CHECK(fight->enemies.count == 1 && fight->enemies.slots[0].type == F_RADITZ96);
+  CHECK(render_field_game(&game, screen));
+  FieldControls bag = {.direction=FACE_NONE,.cards=true};
+  CHECK(step_field_game(&game, bag) && game.bag.mode == BAG_BROWSE);
+  CHECK(step_field_game(&game, confirm) && game.inventory.count == 1);
+  CHECK(step_field_game(&game, bag) && game.bag.mode == BAG_CLOSED);
+  for(unsigned i = 0; i < 240 && fight->phase < VICTORY; i++) {
+    bool autoFight = fight->phase == ENTER_COMMANDS;
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,
+                          .autoFight=autoFight,.interact=!autoFight}));
+  }
+  CHECK(fight->phase == VICTORY && step_field_game(&game, confirm));
+  unsigned pages = 0, fades = 0;
+  for(unsigned i = 0; i < 170 && game.event.active; i++) {
+    if(game.event.art.source) fades++;
+    if(game.talk.visible) {
+      CHECK(game.talk.cursor.script == 104 && game.objects.walkers[0].occupied);
+      CHECK(game.objects.walkers[0].kind == 7 && game.objects.walkers[0].position.y == 292);
+      pages++;
+    }
+    CHECK(render_field_game(&game, screen));
+    CHECK(step_field_game(&game, game.talk.visible ? confirm : wait));
+  }
+  CHECK(!game.event.active && fades == 3*STORY_FADE_FRAMES && pages == 3);
+  CHECK((game.flags[1]&4) && !game.objects.walkers[0].occupied);
+  CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == CARD_STORY_GOHAN);
+  game.field.clock.countdown = 255;
+  for(unsigned i = 0; i < 260 && game.objects.map == 2; i++) CHECK(step_field_game(&game, up));
+  CHECK(game.objects.map == 0 && player->position.x == 800 && player->position.y == 784);
+  for(unsigned i = 0; i < 9; i++) CHECK(step_field_game(&game, down));
+  CHECK(game.objects.map == 2 && !game.objects.walkers[0].occupied);
 }
 
 static void test_cave_trap(void) {
@@ -635,6 +699,7 @@ static void test_field_battles(void) {
 int main(void) {
   test_cave_player();
   test_cave_trap();
+  test_cave_impostor();
   test_popo_rescue();
   test_field_player();
   test_field_training();

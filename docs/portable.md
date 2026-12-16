@@ -373,6 +373,15 @@ both with space and with a full bag, then re-enters to check that
 only Popo remains. The battle transition still cuts directly to the
 command panel.
 
+On map 2, contact with the walker at (640, 292) starts event 3.
+The standalone field test walks south from the northern entrance.
+Script 103 leads into formation 14, the 80 HP impostor. After victory
+the player sees three sprite fades and script 104. The replacement
+walker inherits the same position and identity. Flag 10 prevents
+the encounter after the player walks out and returns. This route
+also exercises the card menu while a story command awaits battle.
+The Gohan story card remains locked.
+
 On map 5, the tests start events 5, 7 and 8 with the player next to
 each speaker. The last pair turns together. The scripts remove four
 walkers, set flags 16–19 and recruit paths 3, 5, 4 and 6 at level 8.
@@ -596,6 +605,16 @@ Event 52 uses `begin_scatter` to save the camera position. For the first
 sound 18 every fourth field frame. It restores the original position,
 requests a sound reset and sends four sprites diagonally outward over
 16 updates. The last update removes only those four actors.
+
+On Earth, the map handler at $03:F212 checks whether Mr. Popo has
+been rescued (flag 3) and the approach has not occurred (flag 11).
+`raditz_approaches` then checks the first available fighter on each
+growth path. Goku at level 5 or Piccolo at level 4 is sufficient.
+The CPU test covers 4,096 combinations of levels, flags, slot order
+and availability. For an absent fighter it uses zero in the byte
+immediately after the roster that the cartridge consults on a miss.
+This trigger and the following screen scene are tested separately
+from the standalone field player.
 
 Event 2 prepares a pair of screen actors with `load_opening_pair`.
 Call `load_screen_tiles` on each of the first two updates and

@@ -19,7 +19,11 @@ static unsigned assignment(uint8_t *p, StoryCommand c) {
     case STORY_SET_FLAGS: case STORY_SET_INSERT_BYTE: case STORY_SET_NUMBER_DIGIT:
       field += c.detail;
       break;
-    case STORY_SET_ACTOR: field += 7*c.detail; break;
+    case STORY_HIDE_WALKER: case STORY_SHOW_WALKER:
+      if(c.detail >= WALKER_SLOTS || v >= 64) return 0;
+      field += 7*c.detail;
+      v = c.op == STORY_SHOW_WALKER ? 128+v : 0;
+      break;
     case STORY_CLEAR_SCENE_ACTOR: field += 7*v; v = 0; break;
     case STORY_TRANSITION: v |= 128; break;
     case STORY_ESCAPE_RULE:

@@ -2,6 +2,21 @@
 #include "growth.h"
 #include "encounter.h"
 
+static unsigned active_level(const FieldParty *party, unsigned path) {
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &party->heroes[i];
+    if(hero_available(hero) && hero->path == path) return hero->level;
+  }
+  return 0;
+}
+
+bool raditz_approaches(const FieldParty *party, const uint8_t flags[32]) {
+  bool rescuedPopo = flags[0] & (1u << 3);
+  bool alreadyApproached = flags[1] & (1u << 3);
+  return rescuedPopo && !alreadyApproached &&
+         (active_level(party, PATH_GOKU) >= 5 || active_level(party, PATH_PICCOLO) >= 4);
+}
+
 unsigned recruit_hero(FieldParty *party, BattleRules rules, unsigned path, unsigned level) {
   if(!party) return ALLY_SLOTS;
   unsigned slot = 0;
