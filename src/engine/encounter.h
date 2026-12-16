@@ -166,6 +166,33 @@ typedef struct {
 bool swap_story_roster(StoryRoster *roster, FieldParty *party, uint8_t *count,
                        const uint32_t powers[GROWTH_PATHS], WorldPoint position,
                        WorldPoint arrival);
+enum { PICCOLO_FIRST_LEVEL = 33, PICCOLO_POWER_ROWS = 8 };
+/* Apply after the ordinary battle return. Companions exclude Piccolo. */
+bool regroup_piccolo(FieldParty *party, BattleRules rules, uint8_t *count,
+                     const uint8_t *companions, unsigned size,
+                     const uint32_t powers[PICCOLO_POWER_ROWS]);
+
+typedef enum {
+  LOSS_NO_READY_HERO, LOSS_GOKU_OR_PICCOLO, LOSS_GOHAN, LOSS_GOKU_OR_GOHAN,
+  LOSS_GOKU, LOSS_GOHAN_OR_PICCOLO, LOSS_PICCOLO, LOSS_GOHAN_WITHOUT_GOKU,
+  LOSS_GOKU_AND_GOHAN, LOSS_GROUP_38
+} FieldLossRule;
+
+typedef struct {
+  unsigned next;
+  uint16_t message;
+  bool active, waiting, gameOver;
+} FieldDamage;
+
+bool begin_field_damage(FieldDamage *damage, FieldParty *party, unsigned amount,
+                        StoryCommand cue, FieldLossRule rule, const BattleRound *round,
+                        const EnemyParty *enemies,
+                        const EnemyCatalog *catalog, unsigned group);
+/* True opens the next message. Only check gameOver on that update.
+ * Keep the roster unchanged until the final tick removes casualties. */
+bool tick_field_damage(FieldDamage *damage, StoryCursor *story, FieldParty *party,
+                       uint8_t *count, bool dialogueBusy);
+
 bool prepare_solo_battle(FieldParty *party, BattleRules rules, uint8_t *count);
 bool prepare_reinforcements(StoryBattleState *state, FieldParty *party, uint8_t *count,
                             const uint8_t *order, unsigned size);

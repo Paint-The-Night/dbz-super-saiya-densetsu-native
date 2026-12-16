@@ -1608,7 +1608,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 8 && handlers == 7);
+  CHECK(scenes == 5 && handlers == 5);
   printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }

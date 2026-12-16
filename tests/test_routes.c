@@ -1185,6 +1185,40 @@ static void test_gravity_route(void) {
   CHECK(leader.level > 1 && total == 6320);
 }
 
+static void test_field_casualties(void) {
+  StoryAssets data;
+  BattleAssets assets;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom));
+  StoryProgram program = story_program(&data);
+  StoryCursor cursor;
+  StoryCommand cue;
+  uint8_t flags[STORY_BYTES] = {0}, count = 2;
+  CHECK(begin_story(&cursor, &program, 70));
+  CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_FIELD_DAMAGE);
+  FieldParty party;
+  starting_party(&party, &assets);
+  party.heroes[0].hp = 11;
+  party.heroes[1].hp = 12;
+  EnemyParty enemies = {0};
+  FieldLossRule rule;
+  CHECK(field_loss_rule(&rule, rom, 0, -1, 0));
+  FieldDamage damage;
+  CHECK(begin_field_damage(&damage, &party, 6, cue, rule, NULL, &enemies, &assets.catalog, 0));
+  CHECK(tick_field_damage(&damage, &cursor, &party, &count, false));
+  CHECK(damage.gameOver && damage.message == 294 && cursor.inserts[0] == 0x8000);
+  CHECK(!tick_field_damage(&damage, &cursor, &party, &count, true));
+  CHECK(count == 2 && damage.waiting);
+  CHECK(!tick_field_damage(&damage, &cursor, &party, &count, false));
+  CHECK(!tick_field_damage(&damage, &cursor, &party, &count, false));
+  CHECK(!damage.active && count == 1 && party.heroes[0].path == 2 && party.heroes[0].hp == 6);
+  CHECK(party.saved[0].active && !party.saved[0].hp);
+  CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_CLEAR_WINDOW);
+  CHECK(step_story(&cursor, &program, flags, &cue) && cursor.ended);
+  CHECK(!regroup_piccolo(&party, battle_rules(&assets), &count, NULL, 0, data.piccoloPowers));
+  CHECK(count == 1 && party.heroes[0].hp == 6);
+}
+
 static void test_battle_handoffs(void) {
   StoryAssets data;
   BattleAssets assets;
@@ -2283,6 +2317,7 @@ int main(int argc, char **argv) {
   test_temporary_party();
   test_offer_route();
   test_guest_event();
+  test_field_casualties();
   test_battle_handoffs();
   test_rematch();
   test_saiyan_branches();

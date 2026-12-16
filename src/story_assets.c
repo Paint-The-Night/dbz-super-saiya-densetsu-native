@@ -146,6 +146,7 @@ static StoryCommand scene_command(unsigned scene) {
     [50] = {.op=STORY_GUEST_LINE,.value=251,.detail=41,.position={1264,248}},
     [51] = {.op=STORY_CHECK_MEMBER,.value=2,.target=1},
     [52] = {.op=STORY_FLICKER_WALKER},
+    [53] = {.op=STORY_REGROUP_PICCOLO},
     [54] = {.op=STORY_LEAD_WITH_PICCOLO},
     [55] = {.op=STORY_TRANSITION,.value=6,.detail=0x82},
     [56] = {.op=STORY_TRAIN_HERO},
@@ -153,6 +154,7 @@ static StoryCommand scene_command(unsigned scene) {
     [58] = {.op=STORY_GATHER_ALLIES},
     [60] = {.op=STORY_REINFORCEMENTS,.value=86,.detail=0xa1},
     [62] = {.op=STORY_RETURN_LEADER},
+    [64] = {.op=STORY_FIELD_DAMAGE,.value=294},
     [65] = {.op=STORY_OBJECT_BURST},
     [66] = {.op=STORY_RETURN_TO_MAP,.detail=0x81},
     [69] = {.op=STORY_SELECT_FIGHTERS},
@@ -277,6 +279,10 @@ static bool load_paths(StoryAssets *assets, const uint8_t *rom) {
 
 bool load_story_assets(StoryAssets *assets, const uint8_t *rom, size_t size) {
   if(!assets || !rom || size < BANK+0xe035 || !load_paths(assets, rom)) return false;
+  for(unsigned i = 0; i < PICCOLO_POWER_ROWS; i++) {
+    const uint8_t *row = rom+0x1c5ba+3*i;
+    assets->piccoloPowers[i] = word(row)+65536u*row[2];
+  }
   for(unsigned i = 0; i < GRAVITY_ROWS; i++)
     assets->gravityRewards[i] = word(rom+0x1cdb1+2*i);
   /* $05:C20D counts down before applying a repeated two-byte mask. */
@@ -335,6 +341,30 @@ bool load_story_assets(StoryAssets *assets, const uint8_t *rom, size_t size) {
       if(dest < FIRST || dest >= LIMIT || !indices[dest-FIRST]) return false;
       c->target = indices[dest-FIRST]-1;
     }
+  }
+  return true;
+}
+
+bool field_loss_rule(FieldLossRule *out, const uint8_t *rom, unsigned map, int building,
+                     unsigned group) {
+  if(!out || !rom || building < -1 || building >= 160) return false;
+  if(group == 38) {
+    *out = LOSS_GROUP_38;
+    return true;
+  }
+  if(building >= 0) map = rom[0x3798d+building]&31;
+  if(map >= 32) return false;
+  switch(rom[0x2a15f+map]) {
+    case 0: *out = LOSS_NO_READY_HERO; break;
+    case 1: *out = LOSS_GOKU_OR_PICCOLO; break;
+    case 3: *out = LOSS_GOHAN; break;
+    case 4: *out = LOSS_GOHAN_OR_PICCOLO; break;
+    case 5: *out = LOSS_GOKU_OR_GOHAN; break;
+    case 6: *out = LOSS_GOKU_AND_GOHAN; break;
+    case 8: *out = LOSS_GOKU; break;
+    case 9: *out = LOSS_PICCOLO; break;
+    case 11: *out = LOSS_GOHAN_WITHOUT_GOKU; break;
+    default: return false;
   }
   return true;
 }

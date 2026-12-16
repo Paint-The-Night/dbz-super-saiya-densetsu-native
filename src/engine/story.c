@@ -459,6 +459,11 @@ bool tick_palette_flash(PaletteFlash *flash, uint16_t colors[FLASH_COLORS]) {
 bool apply_appearance(FieldAppearance *look, StoryCommand cue) {
   if(!look || cue.value > 255) return false;
   switch(cue.op) {
+    case STORY_REGROUP_PICCOLO:
+      look->overridePlayer = true;
+      look->replacement = 2;
+      look->savedFieldArt = look->fieldArt;
+      break;
     case STORY_REINFORCEMENTS:
       look->overridePlayer = true;
       look->replacement = 0;

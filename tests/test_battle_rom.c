@@ -1683,6 +1683,110 @@ static void check_saved_power(const StoryBattleState *state) {
   }
 }
 
+static void test_regroup_and_damage(void) {
+  StoryAssets data;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  StoryCommand regroup = {0}, hit = {0};
+  for(unsigned i = 0; i < REV1_COMMANDS; i++) {
+    if(data.commands[i].op == STORY_REGROUP_PICCOLO) regroup = data.commands[i];
+    if(data.commands[i].op == STORY_FIELD_DAMAGE) hit = data.commands[i];
+  }
+  BattleRules rules = battle_rules(&check.assets);
+  for(type = 0; type < 64; type++) {
+    memset(ram, 0, sizeof ram);
+    FieldParty party = {0};
+    uint8_t count = 1;
+    Hero *piccolo = &party.heroes[0];
+    CHECK(create_hero(piccolo, rules.growth, rules.catalog, 2, 33+type%8));
+    piccolo->hp = 10;
+    piccolo->ki = 0;
+    put_member(0xb00, *piccolo);
+    ram[0x1bb] = count;
+    static const uint8_t paths[] = {1,3,4,5,6,7,0};
+    unsigned size = type/8;
+    for(unsigned i = 0; i < size; i++) {
+      unsigned path = paths[i];
+      Hero *ally = &party.saved[path];
+      CHECK(create_hero(ally, rules.growth, rules.catalog, path, 22));
+      ally->hp = i%2;
+      ally->ki = 0;
+      put_member(0x2800+32*path, *ally);
+      ram[0x29a0+i] = path;
+    }
+    ram[0x29a0+size] = 255;
+    FieldAppearance look = {.fieldArt=7};
+    ram[0x1d3] = 7;
+    run(0x03c522);
+    CHECK(regroup_piccolo(&party, rules, &count, paths, size, data.piccoloPowers));
+    CHECK(apply_appearance(&look, regroup) && look.savedFieldArt == ram[0x1d5]);
+    CHECK(look.overridePlayer && ram[0x1d4] == 128+look.replacement);
+    CHECK(count == ram[0x1bb] && party.previousCount == count);
+    CHECK(!memcmp(party.previousOrder,ram+0x190,count) && ram[0x190+count] == 255);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+    for(unsigned i = 0; i < GROWTH_PATHS; i++) compare_member(0x2800+32*i, party.saved[i]);
+  }
+  for(type = 0; type < 192*32; type++) {
+    memset(ram, 0, sizeof ram);
+    FieldParty party = {0};
+    StoryCursor cursor = {0};
+    EnemyParty enemies = {0};
+    uint8_t count = 0;
+    unsigned area = type/32, mask = type%32;
+    unsigned group = mask >= 28 ? 38 : mask%2 ? 5 : 0;
+    int building = area < 32 ? -1 : (int)area-32;
+    ram[0x1a0] = area%32;
+    ram[0x1a1] = building >= 0 ? 128 : 0;
+    ram[0x1bd] = building >= 0 ? building : 0;
+    ram[0xea3] = group;
+    FieldLossRule rule;
+    CHECK(field_loss_rule(&rule, rom, area%32, building, group));
+    for(unsigned i = 0; i < 2; i++) {
+      enemies.slots[i].present = !!(mask & (1u<<i));
+      enemies.slots[i].type = 35+i;
+      ram[0xe00+32*i] = enemies.slots[i].present ? 0xc0 : 0;
+      ram[0xe01+32*i] = 35+i;
+    }
+    static const unsigned paths[] = {0,1,2,3,11,12};
+    for(unsigned i = 0; i < 6; i++) {
+      if(i < 3 && !(mask & (1u<<i)) && area%2) continue;
+      unsigned path = paths[i];
+      Hero hero = {.active=true,.path=path,.type=path == 12 ? 74 : rules.growth[path].heroType,
+                   .hp=mask&(1u<<(i%5)) ? 12 : 11,.maxHp=100};
+      party.heroes[i] = hero;
+      put_member(0xb00+32*i, hero);
+      count++;
+    }
+    ram[0x1bb] = count;
+    BattleRound round = {0};
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      if(!((area+mask+i)%3)) continue;
+      round.allies[i].state = READY_TO_ACT;
+      ram[0xb18+32*i] = 128;
+    }
+    ram[0x1651] = 6;
+    run(0x03c8f2);
+    FieldDamage damage;
+    CHECK(begin_field_damage(&damage, &party, 6, hit, rule, &round, &enemies, rules.catalog, group));
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+    for(unsigned tick = 0; damage.active; tick++) {
+      CHECK(tick < 32);
+      bool busy = damage.waiting && tick%2;
+      ram[0x71b] = busy ? 128 : 0;
+      run(0x03c8f2);
+      bool show = tick_field_damage(&damage, &cursor, &party, &count, busy);
+      CHECK(damage.active == !!ram[0x1669] && damage.waiting == (ram[0x1669] == 130));
+      if(show) {
+        CHECK(damage.message == ram[0x72c]+256*ram[0x72d]);
+        CHECK(cursor.inserts[0] == ram[0x1640]+256*ram[0x1641]);
+        CHECK(damage.gameOver == (ram[0x24] == 0x8d));
+      }
+    }
+    CHECK(count == ram[0x1bb]);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+    for(unsigned i = 0; i < GROWTH_PATHS; i++) compare_member(0x2800+32*i, party.saved[i]);
+  }
+}
+
 static void test_story_handoffs(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
@@ -2298,6 +2402,7 @@ int main(int argc, char **argv) {
   test_enemy_commands();
   test_ki();
   test_party_return();
+  test_regroup_and_damage();
   test_story_handoffs();
   free(rom);
 }

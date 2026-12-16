@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 8 calls to 7
+Every command now decodes. The test separately counts 5 calls to 5
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -183,6 +183,31 @@ carries over both current and maximum HP. Use `apply_appearance` to
 restore the player graphics override. The host still controls transition
 timing. The route tests enter both command menus and supply the battle
 results. They do not replay these fights from reset.
+
+Event 56 calls `regroup_piccolo` after the ordinary battle return.
+Pass the saved companion order without Piccolo. The party heals, puts
+Piccolo first and updates the active leader's power using the eight
+rows at $03:C5BA. The saved record retains its earlier power. Custom
+levels outside 33–40 are rejected because the next bytes are executable
+code. The comparison covers all eight rows with zero to seven companions.
+
+### Damage on the field
+
+Events 70 and 71 use `field_loss_rule` with an outdoor map or indoor
+building and the current battle group. Group 38 has a separate check
+for enemy identities 35 and 36. On maps with the ready-hero rule, a
+living fighter must also have a committed action. Pass the current round
+to `begin_field_damage` along with the damage amount. A null round
+means no committed actions.
+
+Damage below the six-HP survival threshold knocks out ordinary heroes.
+Path 11 keeps at least six HP and path 12 is exempt. When
+`tick_field_damage` returns true, open message 294 with the current
+name insert and check `gameOver` for the defeat transition. Supply
+the dialogue busy state on subsequent ticks. After all messages the
+engine saves fallen members and closes their gaps in the party.
+The ROM test exercises 32 outdoor maps and 160 buildings across 32
+combinations of party state, opponents and actions per location.
 
 ### Story conditions
 

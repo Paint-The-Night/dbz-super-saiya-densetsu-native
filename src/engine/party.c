@@ -593,3 +593,131 @@ bool prepare_reinforcements(StoryBattleState *state, FieldParty *party, uint8_t 
   *count = size+1;
   return true;
 }
+
+bool regroup_piccolo(FieldParty *party, BattleRules rules, uint8_t *count,
+                     const uint8_t *companions, unsigned size,
+                     const uint32_t powers[PICCOLO_POWER_ROWS]) {
+  if(!party || !count || !powers || size >= ALLY_SLOTS || (size && !companions)) return false;
+  FieldParty next = *party;
+  if(!save_party(&next, true)) return false;
+  next.previousCount = size+1;
+  next.previousOrder[0] = 2;
+  for(unsigned i = 0; i < size; i++) next.previousOrder[i+1] = companions[i];
+  for(unsigned i = 0; i <= size; i++) {
+    unsigned path = next.previousOrder[i];
+    if(path >= GROWTH_PATHS || !next.saved[path].active) return false;
+    heal(&next.saved[path]);
+  }
+  if(restore_order(&next, false) < 0 || !refresh_ratings(&next, rules)) return false;
+  unsigned row = next.heroes[0].level - PICCOLO_FIRST_LEVEL;
+  if(row >= PICCOLO_POWER_ROWS) return false;
+  /* The new power belongs to the field copy until the next save. */
+  next.heroes[0].power = powers[row];
+  *party = next;
+  *count = size+1;
+  return true;
+}
+
+static bool loses_on_field(const FieldParty *party, FieldLossRule rule, unsigned group,
+                           const BattleRound *round,
+                           const EnemyParty *enemies, const EnemyCatalog *catalog) {
+  bool living = false, found[10] = {0}, down[10] = {0};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &party->heroes[i];
+    if(!hero->active) continue;
+    living |= hero_available(hero);
+    unsigned id = catalog->types[hero->type].identity;
+    if(id < 10 && !found[id]) {
+      found[id] = true;
+      down[id] = !hero_available(hero);
+    }
+  }
+  if(!living) return true;
+  switch(rule) {
+    case LOSS_NO_READY_HERO:
+      /* $05:B663 counts only living heroes with a committed action. */
+      for(unsigned i = 0; round && i < ALLY_SLOTS; i++)
+        if(hero_available(&party->heroes[i]) && round->allies[i].state == READY_TO_ACT)
+          return false;
+      return true;
+    case LOSS_GOKU_OR_PICCOLO:
+      return down[1] || (down[0] && (group != 5 || enemies->slots[0].present));
+    case LOSS_GOHAN: return down[9];
+    case LOSS_GOKU_OR_GOHAN: return down[0] || down[9];
+    case LOSS_GOHAN_OR_PICCOLO: return down[9] || down[1];
+    case LOSS_GOKU: return down[0];
+    case LOSS_PICCOLO: return down[1];
+    case LOSS_GOHAN_WITHOUT_GOKU: return down[9] && (!found[0] || down[0]);
+    case LOSS_GOKU_AND_GOHAN: return down[0] && down[9];
+    case LOSS_GROUP_38: {
+      bool first = false, second = false;
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+        const Enemy *enemy = &enemies->slots[i];
+        if(!enemy->present) continue;
+        unsigned id = catalog->types[enemy->type].identity;
+        first |= id == 35;
+        second |= id == 36;
+      }
+      return down[9] || !first || !second;
+    }
+  }
+  return false;
+}
+
+bool begin_field_damage(FieldDamage *damage, FieldParty *party, unsigned amount,
+                        StoryCommand cue, FieldLossRule rule, const BattleRound *round,
+                        const EnemyParty *enemies,
+                        const EnemyCatalog *catalog, unsigned group) {
+  if(!damage || !party || !enemies || !catalog || !catalog->types || amount > UINT16_MAX ||
+     cue.op != STORY_FIELD_DAMAGE || (unsigned)rule > LOSS_GROUP_38) return false;
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++)
+    if(enemies->slots[i].present && enemies->slots[i].type >= catalog->typeCount) return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &party->heroes[i];
+    if(hero->active && (hero->type >= catalog->typeCount || hero->path >= GROWTH_PATHS))
+      return false;
+  }
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero *hero = &party->heroes[i];
+    if(!hero->active || hero->path == 12) continue;
+    uint16_t left = hero->hp-amount;
+    if(left >= 6 && left <= INT16_MAX) hero->hp = left;
+    else if(hero->path == 11) {
+      if(!hero->hp) hero->withdrawn = true;
+      hero->hp = 6;
+    }
+    else hero->hp = 0;
+  }
+  *damage = (FieldDamage){.active=true,.message=cue.value,
+    .gameOver=loses_on_field(party, rule, group, round, enemies, catalog)};
+  return true;
+}
+
+bool tick_field_damage(FieldDamage *damage, StoryCursor *story, FieldParty *party,
+                       uint8_t *count, bool dialogueBusy) {
+  if(!damage || !story || !party || !count || !damage->active) return false;
+  if(damage->waiting) {
+    if(!dialogueBusy) damage->waiting = false;
+    return false;
+  }
+  while(damage->next < ALLY_SLOTS) {
+    const Hero *hero = &party->heroes[damage->next++];
+    if(!hero->active || hero_available(hero)) continue;
+    story->inserts[0] = 0x8000+hero->type;
+    damage->waiting = true;
+    return true;
+  }
+  /* Preserve empty slots, compact only fallen members after all names
+   * have been displayed, and keep their records for later revival. */
+  unsigned dest = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero hero = party->heroes[i];
+    if(hero.active && !hero_available(&hero)) {
+      party->saved[hero.path] = hero;
+      if(*count) (*count)--;
+    } else party->heroes[dest++] = hero;
+  }
+  while(dest < ALLY_SLOTS) party->heroes[dest++] = (Hero){0};
+  damage->active = false;
+  return false;
+}
