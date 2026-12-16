@@ -282,7 +282,7 @@ static void check_gravity_strike(const FieldBattle *battle) {
   CHECK(turn.actor.side == ALLY_TURN && turn.damage.damage == 13 && fight.enemies.slots[0].hp == 28);
 }
 
-static void train_with_kai(FieldGame *game) {
+static void train_with_kai(FieldGame *game, bool early) {
   static FieldScreen screen;
   FieldControls confirm = {.direction=FACE_NONE,.interact=true};
   FieldControls wait = {.direction=FACE_NONE};
@@ -301,6 +301,7 @@ static void train_with_kai(FieldGame *game) {
       if(game->talk.visible) CHECK(render_field_game(game, screen));
     }
     CHECK(fight->phase == ENTER_COMMANDS);
+    uint8_t started = game->battle.trainingTime;
     if(wins < 3) {
       CHECK(fight->group == 26 && fight->menu.step == CHOOSE_CARD);
       if(!visit) check_gravity_strike(&game->battle);
@@ -315,6 +316,9 @@ static void train_with_kai(FieldGame *game) {
     bool won = fight->phase == VICTORY;
     if(wins < 3 && !won && fight->heroes[0].hp)
       CHECK(game->event.rounds == game->event.gravity.roundLimit);
+    unsigned extra = wins == 3 ? 0 : game->event.rounds;
+    if(extra && extra == game->event.gravity.roundLimit) extra--;
+    CHECK(game->battle.trainingTime == (uint8_t)(started+extra));
     uint16_t remaining = fight->heroes[0].hp;
     CHECK(step_field_game(game, confirm));
     CHECK(goku->hp == (remaining ? remaining : 6));
@@ -324,17 +328,22 @@ static void train_with_kai(FieldGame *game) {
     if(wins == 3 && won) {
       CHECK((game->flags[0]&15) == 15);
       CHECK(step_field_game(game, confirm));
-      static const unsigned scripts[] = {290,119,86,121,68,122,344};
+      /* Exercise both sides of the ROM's arrival threshold. */
+      game->battle.trainingTime = early ? 15 : 16;
+      static const unsigned scripts[] = {290,119,86,121,68,122,344,142,143,144,145};
       unsigned seen = 0, last = 0;
       for(unsigned tick = 0; tick < 120 && game->event.active; tick++) {
         CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
         if(game->talk.visible && game->talk.cursor.script != last) {
           last = game->talk.cursor.script;
-          CHECK(seen < 7 && scripts[seen++] == last);
+          CHECK(seen < 11 && scripts[seen++] == last);
           CHECK(render_field_game(game, screen));
         }
       }
-      CHECK(seen == 7 && !game->event.active && game->objects.map == 5);
+      CHECK(seen == (early ? 11 : 7) && !game->event.active && game->objects.map == 5);
+      CHECK(game->look.playerKind == (early ? 0 : 2));
+      CHECK(goku[2].active == early);
+      if(early) CHECK(goku[2].type == F_GOKU57);
       CHECK(game->battle.party.saved[0].type == F_GOKU57);
       CHECK(goku->type == F_GOHAN && goku[1].type == F_PICCOLO);
       return;
@@ -412,7 +421,7 @@ static void spar_with_piccolo(FieldGame *game, bool escape) {
       CHECK(game->field.player.position.x == 112 && game->field.player.position.y == 128);
       CHECK(game->inventory.count == 1 && game->inventory.cards[0].type == CARD_PICCOLO);
       CHECK(b->party.saved[1].level == 9 && b->party.saved[2].hp == piccolo.hp);
-      train_with_kai(game);
+      train_with_kai(game, escape);
       CHECK(render_field_game(game, screen));
       return;
     }
@@ -429,6 +438,76 @@ static void spar_with_piccolo(FieldGame *game, bool escape) {
     }
   }
   CHECK(false);
+}
+
+static void recruit_on_earth(FieldGame *game, bool approachTien) {
+  static FieldScreen screen;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls wait = {.direction=FACE_NONE};
+  const unsigned speakers[] = {0,1,approachTien ? 2 : 3};
+  unsigned initial = game->battle.party.heroes[2].active ? 3 : 2;
+  const unsigned scripts[] = {137,138,139,141};
+  unsigned seen = 0;
+  CHECK(game->objects.map == 5 && game->inventory.count == 1);
+  for(unsigned i = 0; i < 3; i++) {
+    unsigned slot = speakers[i];
+    WorldObject *npc = &game->objects.walkers[slot-i];
+    CHECK(npc->occupied && npc->id == 50+slot);
+    WorldPoint at = npc->position;
+    game->field.player.position = (WorldPoint){at.x,at.y+24};
+    game->field.camera.position = (WorldPoint){at.x-128,at.y-96};
+    walk_to(game, FACE_UP, at.y+8+npc->halfHeight);
+    CHECK(step_field_game(game, confirm));
+    CHECK(game->event.active && game->event.cursor.event == 6+slot);
+    unsigned last = 0;
+    for(unsigned tick = 0; tick < 60 && game->event.active; tick++) {
+      CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+      if(game->talk.visible && game->talk.cursor.script != last) {
+        last = game->talk.cursor.script;
+        CHECK(seen < 4 && scripts[seen++] == last);
+        CHECK(render_field_game(game, screen));
+      }
+    }
+    CHECK(!game->event.active && !npc->occupied);
+    CHECK(game->event.partyCount == initial+(i == 2 ? 4 : 1+i));
+    CHECK(game->flags[2] == (i == 0 ? 1 : i == 1 ? 3 : 15));
+    CHECK(load_field_objects(&game->objects, 5, game->flags));
+    for(unsigned k = 0; k < WALKER_SLOTS; k++)
+      if(game->objects.walkers[k].occupied)
+        CHECK(game->objects.walkers[k].id > (i == 2 ? 53 : 50+i));
+    if(i < 2) {
+      /* Reloading packs the remaining walkers into the first free slots. */
+      CHECK(game->objects.walkers[0].id == 51+i);
+    }
+  }
+  CHECK(seen == 4 && game->inventory.count == 4);
+  CHECK(game->inventory.cards[1].type == KI_10_CARD);
+  CHECK(game->inventory.cards[2].type == CARD_GRANDPA && game->inventory.cards[3].type == CARD_FLIGHT);
+  const unsigned types[] = {F_KRILLIN,F_YAMCHA,F_TIEN,F_CHIAOTZU};
+  for(unsigned i = 0; i < 4; i++) {
+    const Hero *hero = &game->battle.party.heroes[initial+i];
+    CHECK(hero->type == types[i] && hero_available(hero));
+    CHECK(hero->level == 8);
+  }
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.cards=true}));
+  CHECK(game->bag.mode == BAG_BROWSE && render_field_game(game, screen));
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.leave=true}));
+  game->battle.rng = (RandomStreams){.first=1001,.second=373};
+  CHECK(start_field_battle(game, 18));
+  Encounter *fight = &game->battle.encounter;
+  CHECK(fight->phase == ENTER_COMMANDS);
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_LEFT}));
+  CHECK(fight->menu.cursor == initial+3 && render_field_game(game, screen));
+  CHECK(step_field_game(game, confirm));
+  CHECK(fight->menu.hero == initial+3 && fight->menu.step == CHOOSE_CARD);
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.leave=true}));
+  for(unsigned tick = 0; tick < 300 && fight->phase < VICTORY; tick++) {
+    CHECK(render_field_game(game, screen));
+    CHECK(step_field_game(game, fight->phase == ENTER_COMMANDS
+          ? (FieldControls){.direction=FACE_NONE,.autoFight=true} : confirm));
+  }
+  CHECK(fight->phase == VICTORY);
+  CHECK(step_field_game(game, confirm) && fight->phase == NO_BATTLE);
 }
 
 static void test_raditz_routes(void) {
@@ -577,6 +656,7 @@ static void test_raditz_routes(void) {
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_DOWN}));
     CHECK(game.field.player.position.y > 56 && render_field_game(&game, screen));
     spar_with_piccolo(&game, approach);
+    recruit_on_earth(&game, approach);
   }
 }
 

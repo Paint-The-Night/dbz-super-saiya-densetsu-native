@@ -37,7 +37,7 @@ typedef struct {
   BattleAssets rules;
   FieldParty party;
   StoryBattleState story;
-  uint8_t attempts;
+  uint8_t attempts, trainingTime;
   Encounter encounter, beforeSelection;
   EncounterRegions regions;
   EncounterZone zone;

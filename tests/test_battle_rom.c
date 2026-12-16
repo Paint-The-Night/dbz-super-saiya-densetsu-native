@@ -1336,6 +1336,18 @@ static void test_accuracy(void) {
   CHECK(check.accuracyChecks == 32768 && check.followUps == 32768 && check.counters == 32768);
 }
 
+static void test_goku_return_time(void) {
+  for(unsigned time = 0; time < 256; time++) {
+    memset(ram, 0, sizeof ram);
+    uint8_t flags[32] = {0};
+    ram[0x1b6] = time;
+    run(0x03ebc9);
+    schedule_goku_return(flags, time);
+    CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+    CHECK(ram[0x1d8] == 78 && ram[0x1648] == 128);
+  }
+}
+
 static void test_raditz(void) {
   uint8_t flags[32];
   for(unsigned i = 0; i < sizeof flags; i++) flags[i] = ram[0x170+i] = i+1;
@@ -2431,6 +2443,7 @@ int main(int argc, char **argv) {
   test_accuracy();
   test_impacts();
   test_damage();
+  test_goku_return_time();
   test_raditz();
   test_ki_drain();
   test_hits();

@@ -69,6 +69,14 @@ static bool show_page(FieldGame *game) {
       return true;
     }
     game->balance = active->balance;
+    if(result.effect == ACTION_EVENT && game->objects.map == 5 &&
+       result.event >= 6 && result.event <= 9) {
+      if(!start_event(game, result.event)) return false;
+      for(unsigned i = 0; i < ALLY_SLOTS; i++)
+        if(game->battle.party.heroes[i].active) game->event.partyCount++;
+      talk->visible = false;
+      return true;
+    }
     if(result.effect == ACTION_EVENT && result.event == 4) {
       if(!start_event(game, 4)) return false;
       game->event.cursor.attempts = game->battle.attempts;
@@ -185,12 +193,16 @@ static bool advance_chapter(FieldGame *game) {
     reset_chapter_flags(game->flags);
     b->story = (StoryBattleState){0};
     b->attempts = 0;
+    if(part->map == 7) b->trainingTime = 0;
+    if(part->map == 5) schedule_goku_return(game->flags, b->trainingTime);
     game->training.trainingWins = 0;
     game->training.sessionsLeft = training_sessions[part->map];
     game->chapter.active = game->event.active = false;
     if(!arrive(game, start, -1)) return false;
     if(part->map != 5) return true;
-    return load_portrait(&b->portraits[1], F_PICCOLO) && start_event(game, 78);
+    if(!load_portrait(&b->portraits[1], F_PICCOLO) || !start_event(game, 78)) return false;
+    game->event.partyCount = 2;
+    return true;
   }
   unsigned scene = part->scene;
   if(part->mode != PLAY_SCENE || scene >= sizeof scripts / sizeof scripts[0] ||
@@ -302,6 +314,12 @@ static bool step_field_event(FieldGame *game) {
   FieldLossRule rule;
   if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
   switch(cue.op) {
+    case STORY_FACE_PLAYER: {
+      const PlayerMotion *player = &game->field.player;
+      InteractionQuery query = {.position=player->position,.facing=player->facing,.map=game->objects.map};
+      return apply_story_actor(&game->objects, cue, &query);
+    }
+    case STORY_REMOVE_ACTOR:
     case STORY_SHOW_WALKER: case STORY_HIDE_WALKER:
       return apply_story_actor(&game->objects, cue, NULL);
     case STORY_KEEP_WINDOW:
@@ -320,9 +338,11 @@ static bool step_field_event(FieldGame *game) {
     case STORY_CLEAR_PORTRAIT:
       talk->page.portrait = false;
       return true;
+    case STORY_RETURN_LEADER:
     case STORY_SELECT_OPPONENT: case STORY_SAVE_OPPONENT:
       return apply_story_battle_state(&battle->story, &battle->party, cue, &event->partyCount,
                                       &battle->encounter.enemies.slots[0]);
+    case STORY_RECRUIT:
     case STORY_REVIVE_LEADER: case STORY_TRAIN_HERO:
       return apply_story_party(&battle->party, battle_rules(&battle->rules), cue, &event->partyCount);
     case STORY_INCREMENT_ATTEMPTS:
@@ -351,7 +371,25 @@ static bool step_field_event(FieldGame *game) {
       return event->cursor.event != 1 || show_raditz_intro(game);
     case STORY_SET_GROUP: case STORY_BATTLE_VARIANT: case STORY_INTRO_VARIANT:
       return true;
+    case STORY_CALL: case STORY_RETURN: case STORY_RESTORE_BEFORE_BATTLE:
+    case STORY_SKIP_INTRO:
+      return true;
+    case STORY_LOAD_BACKDROP:
+      if(event->cursor.event != 10 || event->cursor.group != 107) return false;
+      event->intro.active = true;
+      return load_enemy_art(&battle->art[0], F_GOKU);
+    case STORY_SHOW_SCREEN_ACTOR:
+      return show_screen_actor(&event->cast, &game->actors, cue) &&
+             load_screen_tiles(event->intro.sprites.tiles, cue, 0);
+    case STORY_REPLACE_SCREEN_LEADER:
+      return replace_screen_leader(&event->cast, &game->actors, cue) &&
+             load_screen_tiles(event->intro.sprites.tiles, cue, 0);
     case STORY_TRANSITION:
+      if(event->cursor.event == 10) {
+        event->intro.active = false;
+        return load_field_sprites(&game->sprites, game->look) &&
+               load_player_poses(game->poses, game->look.playerKind);
+      }
       if(cue.value != 2 || event->cursor.event != 2) return false;
       event->intro.active = true;
       return start_field_battle(game, event->cursor.group);
@@ -377,12 +415,10 @@ static bool step_field_event(FieldGame *game) {
       event->cursor.victory = event->cursor.next;
       return show_raditz_intro(game);
     }
-    case STORY_PLAYER_ART:
-      game->look.playerArt = cue.value;
-      return true;
+    case STORY_PLAYER_ART: case STORY_OVERRIDE_PLAYER: case STORY_PLAYER_KIND:
+      return apply_appearance(&game->look, cue);
     case STORY_FIELD_ART:
-      game->look.fieldArt = cue.value;
-      return load_field_sprites(&game->sprites, game->look);
+      return apply_appearance(&game->look, cue) && load_field_sprites(&game->sprites, game->look);
     case STORY_EFFECT:
       if(cue.value != 1 && cue.value != 20 && cue.value != 8) return false;
       game->chapter.active = true;

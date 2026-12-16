@@ -386,7 +386,15 @@ On map 5, the tests start events 5, 7 and 8 with the player next to
 each speaker. The last pair turns together. The scripts remove four
 walkers, set flags 16–19 and recruit paths 3, 5, 4 and 6 at level 8.
 Reloading the map checks that the four original walkers stay hidden.
-These tests start at the event entry points and use an empty roster.
+The standalone route also uses scripts 108–111 to start events 6–9
+by speaking to each fighter. Krillin joins alone. Yamcha brings
+card 4. Talking to either Tien or Chiaotzu gives cards 7 and 22 and
+recruits both. The test positions the player near each speaker, walks
+up, confirms the dialogue, reloads the walkers and checks that the
+remaining conversations still work. It opens the bag, starts group
+18 with fixed random seeds, selects Chiaotzu, backs out and uses Auto
+to defeat a Saibaman. This is a battle fixture, independent of the
+map’s random encounter timing.
 
 Scene 56 trains the first occupied slot matching the selected growth
 path. The original loop at $03:851B adds the script amount plus one
@@ -698,9 +706,25 @@ to fighter 57. A trace starting with the four local flags set followed
 scripts 119, 86, 121, 68 and 122 before returning to map 5. The C
 player follows this route and starts event 78 with script 344. It
 uses portraits in place of the large Shenron and landing animations.
-The alternate return via map 20 and the next event 10 battle sequence
-are still pending. Both Raditz routes test the gravity rounds, house
+The alternate return via map 20 is still pending. Both Raditz routes test the gravity rounds, house
 visits, sparring, form change and return to Gohan and Piccolo.
+
+### Goku’s return to Earth
+
+Map 7 resets the training counter. Gravity rounds and duels advance
+it, including repeated attempts. The map 5 setup at $03:EBC9 sets
+flag 33 for a counter below 16. Starting at 16, 18, 20, 25, 36 and
+46 it instead selects flags 0 through 5 respectively. The CPU test
+compares all 256 values and the event request against the cartridge.
+The partial rebuild assembles these 88 bytes from arrival.s.
+
+The standalone test sets the counter to 15 or 16 after training to
+exercise both paths. With flag 33, event 78 switches to event 10.
+Scripts 142–145 show Goku, replace Gohan’s portrait and restore the
+saved leader to the first free slot before field control resumes.
+The C scene uses a sky backdrop with the original standing pose.
+The other branch leaves Gohan and Piccolo together. The subsequent
+delayed appearances have yet to be connected.
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15
 `replace_screen_leader` overwrites slot 0 in one update. The test

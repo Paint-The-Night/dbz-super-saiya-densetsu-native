@@ -112,8 +112,23 @@ then 6, then 3. Each time you need to recover, walk to the house on
 the right and talk across the counter. Return to King Kai for each
 attempt. After three wins, spar with him and speak to him again to
 learn Kaioken and the Spirit Bomb. The current route continues through
-Shenron’s wish and the Saiyans’ arrival. It ends on Earth with Gohan
-and Piccolo. The later story battles are still in development.
+Shenron’s wish and the Saiyans’ arrival. Goku can rejoin immediately
+if you finish training in fewer than 16 counts. Each gravity round
+and each sparring match costs one count. His later arrivals are pending.
+
+Back on Earth, land and press Z facing the other fighters. You can
+recruit them in any order. These coordinates are in map pixels.
+
+| Fighter | Position | Location |
+| --- | --- | --- |
+| Krillin | (680, 616) | South of the starting point (648, 288) |
+| Yamcha | (920, 884) | Southeast of Krillin |
+| Tien and Chiaotzu | (1240, 1784) and (1224, 1784) | Farther south. Talk to either one. |
+
+All four join at level 8. Press C to check the party. In battle,
+choose who acts with the five cards in your hand. Auto assigns
+cards to the strongest available fighters. The later story battles
+are still in development.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -344,7 +359,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**256,093 bytes come from source.** The build copies 792,483 bytes from
+**256,181 bytes come from source.** The build copies 792,395 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

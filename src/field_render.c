@@ -39,8 +39,16 @@ static void box(BattleImage *image, unsigned x, unsigned y, unsigned w, unsigned
 }
 
 static const char *hero_name(const Hero *hero) {
-  if(hero->type == F_GOHAN) return "GOHAN";
-  return hero->type == F_PICCOLO ? "PICCOLO" : "GOKU";
+  switch(hero->type) {
+    case F_GOKU: case F_GOKU57: case F_GOKU58: return "GOKU";
+    case F_GOHAN: return "GOHAN";
+    case F_PICCOLO: return "PICCOLO";
+    case F_KRILLIN: return "KRILLIN";
+    case F_YAMCHA: return "YAMCHA";
+    case F_TIEN: return "TIEN";
+    case F_CHIAOTZU: return "CHIAOTZU";
+    default: return "ALLY";
+  }
 }
 
 static void draw_portrait(BattleImage *image, const Portrait *face, unsigned x, unsigned top);
@@ -67,6 +75,48 @@ static void draw_portrait(BattleImage *image, const Portrait *face, unsigned x, 
       unsigned ink = face->pixels[y][i];
       if(ink) image->color[y+top][x+i] = face->palette.colors[ink];
     }
+}
+
+/* Earth teams can outnumber the five cards. Keep the entire roster
+ * visible while the player chooses who acts this round. */
+static void draw_party(BattleImage *image, const FieldBattle *battle,
+                       const Hero heroes[ALLY_SLOTS], unsigned selected) {
+  unsigned count = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(heroes[i].active) count++;
+  if(count == (unsigned)heroes[0].active + heroes[1].active &&
+     (!heroes[0].active || heroes[0].type == F_GOKU || heroes[0].type == F_GOHAN) &&
+     (!heroes[1].active || heroes[1].type == F_PICCOLO)) {
+    for(unsigned i = 0; i < 2; i++) draw_hero(image, battle, heroes+i, i == selected);
+    return;
+  }
+  unsigned height = count > 6 ? 18 : 27;
+  unsigned cell = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = heroes+i;
+    if(!hero->active) continue;
+    unsigned x = 2 + 84*(cell%3), y = 1 + height*(cell/3);
+    cell++;
+    box(image, x, y, 83, height-1, i == selected ? GOLD : NAVY);
+    box(image, x+1, y+1, 81, height-3, i == selected ? CREAM : NAVY);
+    unsigned ink = i == selected ? NAVY : WHITE;
+    Portrait face;
+    if(load_portrait(&face, hero->type)) {
+      unsigned top = y+(height == 27 ? 5 : 1);
+      for(unsigned row = 0; row < 16; row++)
+        for(unsigned col = 0; col < 16; col++) {
+          unsigned pixel = face.pixels[2*row][2*col];
+          if(pixel) image->color[top+row][x+3+col] = face.palette.colors[pixel];
+        }
+    }
+    unsigned left = x+21;
+    print_line(image, left, y+(height == 27 ? 4 : 1), ink, hero_name(hero));
+    char stats[24];
+    if(hero->hp <= 999 && hero->ki <= 99)
+      snprintf(stats, sizeof stats, "%uHP %uKI", hero->hp, hero->ki);
+    else snprintf(stats, sizeof stats, "H%u K%u", hero->hp, hero->ki);
+    print_line(image, left, y+(height == 27 ? 15 : 9), ink, stats);
+  }
 }
 
 static void draw_card(BattleImage *image, const FieldGame *game, BattleCard card,
@@ -158,11 +208,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   } else if(!draw_enemy_party(&image, &battle->enemies, &b->rules.catalog, b->art)) return false;
   const CommandMenu *menu = &battle->menu;
   bool entering = battle->phase == ENTER_COMMANDS;
-  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-    const Hero *hero = &battle->heroes[i];
-    bool selected = entering && (menu->step == CHOOSE_HERO ? menu->cursor : menu->hero) == i;
-    draw_hero(&image, b, hero, selected);
-  }
+  unsigned selected = menu->step == CHOOSE_HERO ? menu->cursor : menu->hero;
+  draw_party(&image, b, battle->heroes, entering ? selected : ALLY_SLOTS);
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *enemy = &battle->enemies.slots[i];
     if(gravity || !enemy->present || !enemy->maxHp) continue;
@@ -377,8 +424,7 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   bool choosing = game->bag.mode != BAG_BROWSE;
   BattleImage panel;
   box(&panel, 0, 0, FIELD_WIDTH, 94, NAVY);
-  for(unsigned i = 0; i < ALLY_SLOTS; i++)
-    draw_hero(&panel, &game->battle, &heroes[i], choosing && i == game->bag.hero);
+  draw_party(&panel, &game->battle, heroes, choosing ? game->bag.hero : ALLY_SLOTS);
   const char *description = "NO SUPPORT CARDS";
   const char *action = "X RETURN";
   if(cards->count) {
@@ -525,12 +571,22 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     const FieldEvent *event = &game->event;
     const FieldBattle *battle = &game->battle;
     BattleImage image = battle->backdrop;
-    if(event->intro.enemies &&
-       !draw_enemy_party(&image, &battle->encounter.enemies, &battle->rules.catalog, battle->art))
-      return false;
+    if(event->cursor.event == 10) {
+      memmove(image.color, image.color+48, 168*sizeof image.color[0]);
+      box(&image, 0, 168, BATTLE_WIDTH, 56, 4 | (6<<5) | (10<<10));
+    }
+    if(event->intro.enemies) {
+      const EnemyParty *actors = &battle->encounter.enemies;
+      EnemyParty arrival = {0};
+      if(event->cursor.event == 10) {
+        arrival.slots[0] = (Enemy){.present=true,.type=F_GOKU,.position={128,132}};
+        actors = &arrival;
+      }
+      if(!draw_enemy_party(&image, actors, &battle->rules.catalog, battle->art)) return false;
+    }
     memset(screen, 0, sizeof(FieldScreen));
     paint_panel(screen, &image, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
-    if(event->cast.visible[1]) {
+    if(event->cast.visible[0] || event->cast.visible[1]) {
       ActorFrame frame = {0};
       if(!draw_story_cast(&frame, &game->actors, &event->cast, (WorldPoint){0}, game->tick, false))
         return false;

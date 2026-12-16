@@ -23,6 +23,8 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(!begin_story_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
                               b->rules.groups, REV1_GROUPS, &game->event.cursor, false, &b->rng))
       return false;
+    /* Gravity counts each round. A duel counts once on entry. */
+    b->trainingTime++;
     if(group == 26) {
       b->encounter.menu.step = CHOOSE_CARD;
       if(!load_enemy_art(&b->art[0], F_GOKU) || !load_portrait(&b->portraits[1], F_GRAVITY1)) return false;
@@ -111,7 +113,10 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
         return true;
       }
       if(!deal_next_round(battle, &b->rules.deck, &b->rng, 0, game->tick)) return false;
-      if(battle->group == 26) battle->menu.step = CHOOSE_CARD;
+      if(battle->group == 26) {
+        b->trainingTime++;
+        battle->menu.step = CHOOSE_CARD;
+      }
       return true;
     }
     if(game->event.active && (game->event.cursor.event == 4 || game->event.cursor.event == 67)) {

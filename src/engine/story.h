@@ -112,6 +112,7 @@ bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQ
  * another. A battle requires an explicit result. Unknown instructions
  * leave the cursor at the unsupported command. */
 /* Clear local story flags on chapter changes, retaining campaign flags. */
+void schedule_goku_return(uint8_t flags[32], uint8_t trainingTime);
 void reset_chapter_flags(uint8_t flags[32]);
 bool begin_story(StoryCursor *cursor, const StoryProgram *program, unsigned event);
 bool begin_side_event(StoryCursor *cursor, const StoryProgram *program, unsigned event);

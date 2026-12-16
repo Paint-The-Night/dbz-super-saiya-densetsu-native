@@ -76,6 +76,20 @@ bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQ
   return true;
 }
 
+/* $03:EBC9 runs after the chapter flags are cleared. Flag 33 starts
+ * Goku's arrival in event 78. Otherwise one of flags 0-5 delays it. */
+void schedule_goku_return(uint8_t flags[32], uint8_t trainingTime) {
+  if(trainingTime < 16) flags[4] |= 2;
+  else {
+    static const uint8_t thresholds[] = {18,20,25,36,46};
+    unsigned stage = 0;
+    while(stage < sizeof thresholds && trainingTime >= thresholds[stage]) stage++;
+    flags[0] |= 1u << stage;
+  }
+  flags[1] = 6;
+  flags[3] = 30;
+}
+
 void reset_chapter_flags(uint8_t flags[32]) {
   for(unsigned i = 0; i < 16; i++) flags[i] = 0;
 }
