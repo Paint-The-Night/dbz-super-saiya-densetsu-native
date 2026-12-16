@@ -102,30 +102,46 @@ static void heal_party(Hero heroes[ALLY_SLOTS]) {
 
 ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsigned action,
                                    const uint8_t attributes[SUPPORT_TYPES]) {
-  const ActionResult invalid = {ACTION_INVALID,0};
+  const ActionResult invalid = {.effect=ACTION_INVALID};
   SupportInventory *inventory = state->inventory;
   switch(action) {
+    case CONFIRM_TRAINING: case CHOOSE_GRAVITY:
+    case CONFIRM_OFFER: case CHOOSE_SERVICE: case CONFIRM_MAP_EVENT:
+    case ACKNOWLEDGE: case CONFIRM_FLAG_3: case CONFIRM_HEALING:
+      return (ActionResult){.effect=ACTION_CHOICE};
+    case CHECK_STAKE:
+      if(state->balance >= (uint8_t)(state->stake*2))
+        return (ActionResult){.effect=ACTION_REDIRECT, .script=66};
+      state->trainingAccess = 0;
+      return (ActionResult){.effect=ACTION_CONTINUE};
+    case CHECK_TRAINING:
+      if(state->trainingAvailable) return (ActionResult){.effect=ACTION_CONTINUE};
+      state->trainingAccess = 0;
+      return (ActionResult){.effect=ACTION_REDIRECT, .script=334};
+    case INITIAL_GRAVITY:
+      state->gravity = 10;
+      return (ActionResult){.effect=ACTION_CONTINUE};
     case GIVE_SUPPORT_CARD:
       if(!inventory || !attributes) return invalid;
       switch(give_support_card(inventory, attributes, state->offer & 255, state->scene)) {
-        case SUPPORT_ADDED: return (ActionResult){ACTION_CLOSE,0};
-        case SUPPORT_FULL: return (ActionResult){ACTION_REPLACE_CARD,0};
+        case SUPPORT_ADDED: return (ActionResult){.effect=ACTION_CLOSE};
+        case SUPPORT_FULL: return (ActionResult){.effect=ACTION_REPLACE_CARD};
         default: return invalid;
       }
     case HEAL_WITH_FADE: case HEAL_WITH_FLASH:
       if(!state->heroes) return invalid;
       heal_party(state->heroes);
-      return (ActionResult){action == HEAL_WITH_FADE ? ACTION_HEAL_FADE : ACTION_HEAL_FLASH,0};
-    case START_EVENT_5: return (ActionResult){ACTION_EVENT,5};
+      return (ActionResult){.effect=action == HEAL_WITH_FADE ? ACTION_HEAL_FADE : ACTION_HEAL_FLASH};
+    case START_EVENT_5: return (ActionResult){.effect=ACTION_EVENT, .event=5};
     case START_SCRIPT_EVENT:
       if(script < 108 || script > 111) return invalid;
-      return (ActionResult){ACTION_EVENT,script-102};
-    case HIDE_COMPANIONS: return (ActionResult){ACTION_HIDE_COMPANIONS,0};
-    case START_EVENT_4: return (ActionResult){ACTION_EVENT,4};
+      return (ActionResult){.effect=ACTION_EVENT, .event=script-102};
+    case HIDE_COMPANIONS: return (ActionResult){.effect=ACTION_HIDE_COMPANIONS};
+    case START_EVENT_4: return (ActionResult){.effect=ACTION_EVENT, .event=4};
     case PAY_REWARD: {
       uint16_t total = state->balance + state->reward;
       state->balance = total > 999 ? 999 : total;
-      return (ActionResult){ACTION_CLOSE,0};
+      return (ActionResult){.effect=ACTION_CLOSE};
     }
     case TRADE_CARD_9: case TRADE_CARD_32: {
       if(!inventory || inventory->count > SUPPORT_CAPACITY) return invalid;
@@ -136,17 +152,88 @@ ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsign
           break;
         }
       }
-      return (ActionResult){ACTION_CONTINUE,0};
+      return (ActionResult){.effect=ACTION_CONTINUE};
     }
-    case START_EVENT_20: return (ActionResult){ACTION_EVENT,20};
-    case START_EVENT_21: return (ActionResult){ACTION_EVENT,21};
-    case START_EVENT_60: return (ActionResult){ACTION_EVENT,60};
-    case START_EVENT_70: return (ActionResult){ACTION_EVENT,70};
+    case START_EVENT_20: return (ActionResult){.effect=ACTION_EVENT, .event=20};
+    case START_EVENT_21: return (ActionResult){.effect=ACTION_EVENT, .event=21};
+    case START_EVENT_60: return (ActionResult){.effect=ACTION_EVENT, .event=60};
+    case START_EVENT_70: return (ActionResult){.effect=ACTION_EVENT, .event=70};
     case CONSUME_SELECTED_CARD:
       if(!state->flags || !discard_support_card(inventory, state->selectedCard)) return invalid;
       state->flags[1] |= 1u << 6;
-      return (ActionResult){ACTION_CONTINUE,0};
-    case END_FLIGHT: return (ActionResult){ACTION_LAND,0};
-    default: return (ActionResult){ACTION_UNHANDLED,0};
+      return (ActionResult){.effect=ACTION_CONTINUE};
+    case END_FLIGHT: return (ActionResult){.effect=ACTION_LAND};
+    default: return (ActionResult){.effect=ACTION_UNHANDLED};
   }
+}
+
+ActionResult choose_reply(DialogueChoice *choice, DialogueState *state, unsigned pressed) {
+  const ActionResult invalid = {.effect=ACTION_INVALID};
+  if(!choice->action) return invalid;
+  unsigned rows = choice->action == CHOOSE_GRAVITY ? 10 : 2;
+  if(choice->row >= rows) return invalid;
+  bool confirm = pressed & (1u<<PAD_A);
+  bool cancel = pressed & (1u<<PAD_B);
+  bool down = pressed & (1u<<PAD_DOWN);
+  bool up = pressed & (1u<<PAD_UP);
+  /* The gravity selector checks A first. Binary prompts move first.
+   * Down wins when both directions arrive on the same frame. */
+  unsigned row = choice->row;
+  if((up || down) && !(rows == 10 && confirm))
+    row = (row + (down ? 1 : rows-1)) % rows;
+  if(rows == 10 && !confirm && (up || down)) {
+    state->gravity = (row+1)*10;
+    state->scene = 91+row;
+  }
+  if(!confirm) {
+    bool cancellable = choice->action == CONFIRM_TRAINING || choice->action == CONFIRM_HEALING;
+    if(!cancellable || !cancel) {
+      choice->row = row;
+      return (ActionResult){.effect=ACTION_CHOICE};
+    }
+    row = 1;
+  }
+  bool second = row == 1;
+  ActionResult result = {.effect=ACTION_CONTINUE};
+  switch(choice->action) {
+    case CONFIRM_OFFER:
+      if(second) result.effect = ACTION_CLOSE;
+      else if(state->acceptanceFlag) {
+        if(!state->flags) return invalid;
+        unsigned flag = state->acceptanceFlag % 32;
+        state->flags[flag/8] |= 1u << (flag%8);
+      }
+      break;
+    case CONFIRM_TRAINING:
+      if(second) state->trainingAccess = 0;
+      else result.effect = ACTION_TRAIN;
+      break;
+    case CHOOSE_GRAVITY: break;
+    case CHOOSE_SERVICE:
+      result.effect = ACTION_REDIRECT;
+      result.script = second ? 27 : 28;
+      break;
+    case CONFIRM_MAP_EVENT:
+      result.effect = second ? ACTION_CLOSE : ACTION_EVENT;
+      if(!second) result.event = state->map - 2;
+      break;
+    case ACKNOWLEDGE: break;
+    case CONFIRM_FLAG_3:
+      if(second) {
+        if(!state->flags) return invalid;
+        state->flags[0] |= 8;
+      }
+      break;
+    case CONFIRM_HEALING:
+      if(!second) {
+        if(!state->heroes) return invalid;
+        heal_party(state->heroes);
+        result.effect = ACTION_HEAL_FADE;
+        result.event = 68;
+      }
+      break;
+    default: return invalid;
+  }
+  *choice = (DialogueChoice){0};
+  return result;
 }

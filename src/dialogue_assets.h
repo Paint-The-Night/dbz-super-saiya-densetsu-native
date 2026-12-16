@@ -17,6 +17,7 @@ typedef struct {
 typedef struct {
   unsigned script, position, bank;
   bool ended;
+  DialogueChoice choice;
 } DialogueCursor;
 
 /* Start with just the selected script number. A menu or other action
@@ -38,4 +39,5 @@ bool load_portrait(Portrait *out, const uint8_t *rom, unsigned speaker);
  * A full inventory leaves the award pending for retry after replacement. */
 bool advance_dialogue(DialogueCue *cue, ActionResult *result, DialogueCursor *cursor,
                       DialogueState *state, const uint8_t *rom);
+ActionResult answer_dialogue(DialogueCursor *cursor, DialogueState *state, unsigned pressed);
 #endif

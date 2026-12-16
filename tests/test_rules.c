@@ -119,6 +119,18 @@ int main(void) {
   CHECK(apply_dialogue_action(&dialogue, 17, 20, attributes).effect == ACTION_CLOSE);
   CHECK(dialogue.balance == 999);
 
+  DialogueChoice question = {.action=CONFIRM_OFFER};
+  dialogue.acceptanceFlag = 9;
+  CHECK(choose_reply(&question, &dialogue, 1u<<PAD_B).effect == ACTION_CHOICE);
+  CHECK(choose_reply(&question, &dialogue, 1u<<PAD_A).effect == ACTION_CONTINUE);
+  CHECK(!question.action && story[1] == 66);
+  CHECK(choose_reply(&question, &dialogue, 1u<<PAD_A).effect == ACTION_INVALID);
+  question = (DialogueChoice){.action=CHOOSE_GRAVITY};
+  CHECK(choose_reply(&question, &dialogue, 1u<<PAD_UP).effect == ACTION_CHOICE);
+  CHECK(question.row == 9 && dialogue.gravity == 100);
+  CHECK(choose_reply(&question, &dialogue, 1u<<PAD_DOWN).effect == ACTION_CHOICE);
+  CHECK(question.row == 0 && dialogue.gravity == 10);
+
   DialogueBook book = {0};
   book.speakers[0] = (Conversation){.count=2, .replies={
     {.forbidden=1, .setFlags=1, .script=19}, {.required=1, .script=21}

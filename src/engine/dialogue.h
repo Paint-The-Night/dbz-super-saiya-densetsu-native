@@ -1,6 +1,7 @@
 #ifndef ENGINE_DIALOGUE_H
 #define ENGINE_DIALOGUE_H
 #include "progression.h"
+#include "input.h"
 #include "interaction.h"
 
 enum { DIALOGUE_SPEAKERS = 103, MAX_REPLIES = 6, NO_DIALOGUE = 65535 };
@@ -55,12 +56,18 @@ typedef struct {
   SupportInventory *inventory;
   uint16_t offer, balance, reward;
   unsigned selectedCard;
-  uint8_t scene;
+  uint8_t scene, map, acceptanceFlag;
+  uint8_t stake, trainingAccess, gravity;
+  bool trainingAvailable;
   uint8_t *flags; /* Same four story bytes used by talk_to_character. */
 } DialogueState;
 
 /* Action numbers in the field script data. */
 typedef enum {
+  CONFIRM_OFFER = 4,
+  CONFIRM_TRAINING = 6,
+  CHECK_STAKE = 7,
+  CHOOSE_SERVICE = 11,
   GIVE_SUPPORT_CARD = 12,
   HEAL_WITH_FADE = 13,
   HEAL_WITH_FLASH = 14,
@@ -73,21 +80,36 @@ typedef enum {
   TRADE_CARD_32 = 22,
   START_EVENT_20 = 23,
   START_EVENT_21 = 24,
+  CONFIRM_MAP_EVENT = 28,
+  ACKNOWLEDGE = 29,
   START_EVENT_60 = 30,
+  CONFIRM_FLAG_3 = 31,
+  CONFIRM_HEALING = 37,
   START_EVENT_70 = 38,
   CONSUME_SELECTED_CARD = 39,
+  CHECK_TRAINING = 44,
+  CHOOSE_GRAVITY = 45,
+  INITIAL_GRAVITY = 46,
   END_FLIGHT = 51
 } DialogueAction;
 
 typedef enum {
   ACTION_UNHANDLED, ACTION_INVALID, ACTION_CONTINUE, ACTION_CLOSE,
   ACTION_REPLACE_CARD, ACTION_HEAL_FADE, ACTION_HEAL_FLASH,
-  ACTION_EVENT, ACTION_HIDE_COMPANIONS, ACTION_LAND
+  ACTION_EVENT, ACTION_HIDE_COMPANIONS, ACTION_LAND, ACTION_CHOICE, ACTION_REDIRECT, ACTION_TRAIN
 } DialogueEffect;
 typedef struct {
   DialogueEffect effect;
   uint8_t event;
+  uint16_t script;
 } ActionResult;
+
+typedef struct {
+  unsigned action; /* Zero when no question is pending. */
+  unsigned row;
+} DialogueChoice;
+
+ActionResult choose_reply(DialogueChoice *choice, DialogueState *state, unsigned pressed);
 
 ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsigned action,
                                    const uint8_t attributes[SUPPORT_TYPES]);

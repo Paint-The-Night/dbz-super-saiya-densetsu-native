@@ -182,6 +182,107 @@ static ActionResult run_action(DialogueState *state, unsigned script, unsigned a
   return apply_dialogue_action(state, script, action, support_attributes(rom));
 }
 
+static void test_training(void) {
+  for(unsigned stake = 0; stake < 256; stake++) {
+    for(unsigned credits = 0; credits < 3; credits++) {
+      memset(ram, 0, 8192);
+      DialogueState state = {.stake=stake, .balance=2*stake+credits-1, .trainingAccess=128};
+      ram[0x10c6] = stake;
+      ram[0x1b4] = state.balance;
+      ram[0x1b5] = state.balance >> 8;
+      ram[0x1d6] = 128;
+      ActionResult result = run_action(&state, 65, 7);
+      CHECK((result.effect == ACTION_REDIRECT) == (ram[0x72c] == 66));
+      CHECK(state.trainingAccess == ram[0x1d6]);
+    }
+  }
+  for(unsigned available = 0; available < 2; available++) {
+    memset(ram, 0, 8192);
+    DialogueState state = {.trainingAvailable=available, .trainingAccess=128};
+    ram[0x1e4] = available;
+    ram[0x1d6] = 128;
+    ActionResult result = run_action(&state, 29, 44);
+    CHECK(state.trainingAccess == ram[0x1d6]);
+    CHECK((result.effect == ACTION_REDIRECT) == !available);
+    if(!available) CHECK(result.script == ram[0x72c]+256u*ram[0x72d]);
+  }
+  for(unsigned row = 0; row < 10; row++) {
+    for(unsigned trial = 0; trial < 16; trial++) {
+      memset(ram, 0, 8192);
+      DialogueState state = {0};
+      CHECK(run_action(&state, 293, 46).effect == ACTION_CONTINUE);
+      CHECK(state.gravity == 10 && ram[0x1610] == 129 && ram[0x1611] == 128);
+      state.gravity = (row+1)*10;
+      ram[0x734] = row;
+      ram[0x47] = trial&1 ? 128 : 0;
+      ram[0x48] = (trial&2 ? 128 : 0) | (trial&4 ? 8 : 0) | (trial&8 ? 4 : 0);
+      unsigned pressed = (trial&1 ? 1u<<PAD_A : 0) | (trial&2 ? 1u<<PAD_B : 0) |
+                         (trial&4 ? 1u<<PAD_UP : 0) | (trial&8 ? 1u<<PAD_DOWN : 0);
+      DialogueChoice choice = {45,row};
+      CHECK(run_action(&state, 293, 45).effect == ACTION_CHOICE);
+      ActionResult result = choose_reply(&choice, &state, pressed);
+      CHECK((result.effect == ACTION_CHOICE) == (ram[0x72e] != 0));
+      CHECK(state.gravity == (ram[0x734]+1u)*10);
+      CHECK(state.scene == ram[0xea3]);
+    }
+  }
+}
+
+static void test_choices(void) {
+  static const unsigned scripts[][2] = {{53,4},{29,6},{31,11},{227,28},{228,29},{267,31},{291,37}};
+  for(unsigned i = 0; i < sizeof scripts / sizeof *scripts; i++) {
+    unsigned script = scripts[i][0], action = scripts[i][1];
+    for(unsigned trial = 0; trial < 512; trial++) {
+      memset(ram, 0, sizeof ram);
+      ram[0x4f] = 1;
+      ram[0x1a0] = 2 + trial%46;
+      ram[0x1d6] = 128;
+      ram[0x7ad] = trial/4;
+      uint8_t flags[4] = {1,2,4,8};
+      memcpy(ram+0x170, flags, 4);
+      ram[0x734] = trial&1;
+      ram[0x47] = trial&2 ? 128 : 0;
+      ram[0x48] = (trial&4 ? 128 : 0) | (trial&8 ? 8 : 0) | (trial&16 ? 4 : 0);
+      unsigned pressed = (trial&2 ? 1u<<PAD_A : 0) | (trial&4 ? 1u<<PAD_B : 0) |
+                         (trial&8 ? 1u<<PAD_UP : 0) | (trial&16 ? 1u<<PAD_DOWN : 0);
+      Hero party[ALLY_SLOTS] = {{.active=true, .hp=1, .maxHp=200, .maxKi=50}};
+      ram[0xb00] = 192;
+      ram[0xb03] = 1;
+      ram[0xb0a] = 200;
+      ram[0xb0c] = 50;
+      DialogueState state = {.heroes=party, .flags=flags, .map=ram[0x1a0], .acceptanceFlag=ram[0x7ad], .trainingAccess=128};
+      DialogueCursor cursor = {.script=script, .choice={action,trial&1}};
+      CHECK(run_action(&state, script, action).effect == ACTION_CHOICE);
+      ActionResult result = answer_dialogue(&cursor, &state, pressed);
+      if(action == 37 && ram[0x72f] == 1) {
+        /* Advance the two fade waits and the hold between them. */
+        run(0x01d433);
+        ram[0x716] = 0;
+        run(0x01d433);
+        for(unsigned tick = 0; tick < 64; tick++) run(0x01d433);
+        ram[0x716] = 0;
+        run(0x01d433);
+        run(0x01d433);
+        CHECK(result.effect == ACTION_HEAL_FADE);
+      }
+      CHECK(party[0].hp == ram[0xb03] && party[0].ki == ram[0xb05]);
+      CHECK(!memcmp(flags, ram+0x170, 4));
+      CHECK(result.event == ram[0x1d8]);
+      CHECK(state.trainingAccess == ram[0x1d6]);
+      CHECK((result.effect == ACTION_TRAIN) == (ram[0x7af] == 128));
+      CHECK((result.effect == ACTION_CHOICE) == (ram[0x72e] != 0));
+      if(cursor.choice.action) {
+        CHECK(cursor.choice.row == ram[0x734] && !cursor.ended);
+      } else if(action == 11) {
+        CHECK(result.effect == ACTION_REDIRECT && !cursor.ended);
+        CHECK(cursor.script == ram[0x72c]+256u*ram[0x72d]);
+      } else {
+        CHECK(cursor.ended == (ram[0x71b] == 0));
+      }
+    }
+  }
+}
+
 static void test_dialogue_actions(void) {
   static const unsigned events[][2] = {
     {32,16},{108,17},{109,17},{110,17},{111,17},{169,19},
@@ -428,6 +529,8 @@ int main(int argc, char **argv) {
   test_text();
   test_support_cards();
   test_dialogue_actions();
+  test_choices();
+  test_training();
   test_card_removal();
   test_enemy_art();
   test_formations();

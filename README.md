@@ -53,7 +53,8 @@ uses story flags to place scenery and characters. The portable tests
 walk to the first house, draw the occupants and select
 [first and repeat dialogue](docs/portable.md#field-dialogue).
 The first conversation awards a support card. The script player also
-handles card exchanges, party healing, payouts and field event requests.
+handles branching prompts, card exchanges, party healing, payouts,
+gravity selection and field event requests.
 To preview the
 [Japanese text and portraits](docs/portable.md#japanese-text-and-support-cards),
 run `build-engine/dbz-dialogue "$DBZ_ROM" 19 first-house.ppm 4019`.

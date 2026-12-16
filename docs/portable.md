@@ -138,23 +138,53 @@ until it reaches text, an effect for the host or the end. A text cue
 can then be passed to `dialogue_message`. Check `cursor.ended` after
 processing each result. Some actions end a conversation early.
 
-The portable rules cover 55 of the 103 action requests in the sequential
+The portable rules cover 71 of the 103 action requests in the sequential
 script scan. These are occurrences in the script data, not a measure
 of gameplay completion. The remaining actions return `ACTION_UNHANDLED`
 with the action number and the cursor positioned after that request.
-The host must handle them before continuing. This includes choices
-that can redirect a script.
+The host must handle them before continuing.
+
+On `ACTION_CHOICE`, pause playback and pass newly pressed button bits
+to `answer_dialogue` once per frame. Use the same mask as `input_tick`
+after removing held buttons. The current selection is the zero-based
+`cursor.choice.row`. Both readers refuse to consume another message
+while the prompt is open. A redirect resets the cursor to the first
+cue of the destination script. The host can then resume playback.
+
+Binary prompts move before checking A. B takes the second option only
+for training and the healing offer. In the gravity selector A wins
+over movement, up wraps from 10× to 100× and down wraps back to 10×.
+Moving changes the training scene. The host displays `state.gravity`
+and handles the transition into training.
 
 | Action | Effect |
 | --- | --- |
+| 4 | Accept and set the optional story flag in `acceptanceFlag`, or decline and close |
+| 6 | Request training or continue to the refusal message |
+| 7 | Redirect to script 66 if the balance covers the doubled eight-bit stake |
+| 11 | Redirect to script 28 or 27 |
 | 12 | Append a card and close, or pause for a discard when full |
 | 13, 14 | Refill HP and Ki for living heroes, request a fade or flash and then resume |
 | 16, 17, 19, 23, 24, 30, 38 | End the conversation and request a field event |
 | 18 | Request that the host hide the three companion sprites and close |
 | 20 | Add the pending payout using 16-bit addition and cap the result at 999 |
 | 21, 22 | Remove the first card of type 9 or 32 if present and continue |
+| 28 | Trigger the event for the current map minus two, or close |
+| 29 | Resume after either answer |
+| 31 | Set story flag 3 on the second answer |
+| 37 | Heal and request event 68 after the fade, or continue |
 | 39 | Consume the selected card, set story flag 14 and continue |
+| 44 | Redirect to script 334 if training is unavailable |
+| 45, 46 | Select gravity and initialize the display to 10× respectively |
 | 51 | Request that the host clear flight mode and continue |
+
+The CPU tests check 3,584 binary prompt cases, all ten gravity rows
+against 16 button combinations, and 768 stake comparisons. The route
+tests cover both answers in scripts 53 and 31, both training access
+paths in script 29, and the gravity prompt in script 293. The
+`trainingAccess` field preserves the service marker cleared by the
+decline or failure paths. Its wider role outside these scripts remains
+unverified.
 
 Action 17 starts events 6 through 9 for scripts 108 through 111.
 The decoder also handles action 38, which is present in the dispatch

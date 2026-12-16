@@ -54,7 +54,7 @@ static const uint8_t *message(const uint8_t *rom, unsigned bank, unsigned index)
 }
 
 bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor, const uint8_t *rom) {
-  if(cursor->ended || cursor->script >= FIELD_SCRIPTS) return false;
+  if(cursor->choice.action || cursor->ended || cursor->script >= FIELD_SCRIPTS) return false;
   unsigned start = word(rom + 0x38000 + 2*cursor->script);
   if(start < 0x82e0 || start >= 0x8f16 || cursor->position >= (0x8f16-start)/2) return false;
   unsigned offset = 0x30000 + start + 2*cursor->position;
@@ -159,13 +159,15 @@ bool load_portrait(Portrait *out, const uint8_t *rom, unsigned speaker) {
 
 bool advance_dialogue(DialogueCue *cue, ActionResult *result, DialogueCursor *cursor,
                       DialogueState *state, const uint8_t *rom) {
-  *result = (ActionResult){ACTION_CONTINUE,0};
+  *result = (ActionResult){.effect=ACTION_CONTINUE};
   for(;;) {
     DialogueCursor next = *cursor;
     if(!next_dialogue_cue(cue, &next, rom)) return false;
     if(cue->kind == DIALOGUE_ACTION) {
       *result = apply_dialogue_action(state, next.script, cue->value, support_attributes(rom));
       if(result->effect == ACTION_INVALID) return false;
+      if(result->effect == ACTION_REDIRECT) next = (DialogueCursor){.script=result->script};
+      if(result->effect == ACTION_CHOICE) next.choice.action = cue->value;
       if(result->effect == ACTION_REPLACE_CARD) return true;
       if(result->effect == ACTION_CONTINUE) {
         *cursor = next;
@@ -177,4 +179,14 @@ bool advance_dialogue(DialogueCue *cue, ActionResult *result, DialogueCursor *cu
     *cursor = next;
     return true;
   }
+}
+
+ActionResult answer_dialogue(DialogueCursor *cursor, DialogueState *state, unsigned pressed) {
+  ActionResult result = choose_reply(&cursor->choice, state, pressed);
+  if(result.effect == ACTION_REDIRECT)
+    *cursor = (DialogueCursor){.script=result.script};
+  else if(result.effect == ACTION_CLOSE || result.effect == ACTION_TRAIN || result.effect == ACTION_EVENT ||
+          (result.effect == ACTION_HEAL_FADE && result.event))
+    cursor->ended = true;
+  return result;
 }
