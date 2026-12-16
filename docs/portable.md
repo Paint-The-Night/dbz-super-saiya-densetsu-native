@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 42 calls to 35
+Every command now decodes. The test separately counts 35 calls to 28
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -292,6 +292,22 @@ The Earth building preview uses this loader and keeps its original
 image checksum.
 
 ### Scene characters and fades
+
+Events 26, 71 and 74 use `begin_burst` and 128 calls to `tick_burst`.
+The outer pair of sparks uses the field clock. The inner pair starts
+at frame zero. Pass the current player kind and story variant each
+tick. Variant 72 mutes sound 14 independently of the burst type.
+All three clear scenery slot 22 on the last frame. Only event 71 also
+removes the selected object. The ROM comparison checks sprite output,
+sound requests, attributes and object removal on every tick.
+
+In event 51 the first walker rises six pixels per update for 96 updates.
+Event 55 flickers the second walker and player for 64 updates. Call
+`tick_walker_effect` until the final update releases the event.
+For the six successive messages in event 51, `begin_story_lines`
+prepares the first pair of text inserts. After each window closes,
+`next_story_line` advances both inserts if another line remains.
+Event 52 uses the same interface for one message with a guest sprite.
 
 Keep a zero-initialized `StoryCast` while playing the event. World
 characters occupy seven slots. Pass placement, movement and clearing

@@ -51,7 +51,9 @@ typedef enum {
   STORY_RESET_FORM, STORY_ADD_GUEST, STORY_RECRUIT_PAIR, STORY_SOLO_LEADER,
   STORY_LEAD_WITH_PICCOLO, STORY_GATHER_ALLIES, STORY_SELECT_FIGHTERS,
   STORY_RECALL_PARTY, STORY_TRAIN_PARTY, STORY_FUSE_PICCOLO,
-  STORY_TRAIN_RESERVES, STORY_OP_COUNT
+  STORY_TRAIN_RESERVES, STORY_FIELD_BURST, STORY_OBJECT_BURST,
+  STORY_TRAINING_BURST, STORY_RAISE_WALKER, STORY_FLICKER_WALKER,
+  STORY_COUNT_LINES, STORY_GUEST_LINE, STORY_OP_COUNT
 } StoryOp;
 
 typedef struct {
@@ -177,6 +179,40 @@ typedef struct {
   bool visible[ACTOR_SLOTS];
   uint8_t sharedPalette, backgroundShade;
 } StoryCast;
+
+typedef struct {
+  StoryOp op;
+  unsigned elapsed, object;
+  uint16_t attributes;
+  uint8_t sound;
+  bool active;
+} StoryBurst;
+
+bool begin_burst(StoryBurst *burst, StoryOp op, StoryCast *cast,
+                 const FieldObjects *field, unsigned object);
+void tick_burst(StoryBurst *burst, StoryCast *cast, FieldObjects *field,
+                unsigned frame, uint8_t playerKind, uint8_t variant);
+
+typedef struct {
+  StoryOp op;
+  unsigned remaining;
+  uint16_t savedX;
+  bool active;
+} WalkerEffect;
+
+bool begin_walker_effect(WalkerEffect *effect, StoryOp op, StoryCast *cast, WorldPoint player);
+void tick_walker_effect(WalkerEffect *effect, FieldObjects *field, WorldPoint *player,
+                        unsigned frame);
+
+typedef struct {
+  uint16_t script;
+  unsigned line, count;
+} StoryLines;
+
+/* Open the first line on success. Call next_story_line only after
+ * the window closes. True requests another copy with new inserts. */
+bool begin_story_lines(StoryLines *lines, StoryCommand cue, StoryCursor *story, StoryCast *cast);
+bool next_story_line(StoryLines *lines, StoryCursor *story);
 
 /* Paths and actor art are supplied by the host. The first clear slot
  * ends the scene's world-space drawing pass, even if later slots exist. */

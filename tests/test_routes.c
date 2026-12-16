@@ -1438,6 +1438,37 @@ static void test_reserve_training(void) {
   }
 }
 
+static void test_burst_event(void) {
+  StoryAssets data;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  StoryProgram program = story_program(&data);
+  StoryCursor cursor;
+  StoryCommand cue;
+  uint8_t flags[STORY_BYTES] = {0};
+  CHECK(begin_story(&cursor, &program, 74));
+  CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_TRAINING_BURST);
+  StoryCast cast = {0};
+  FieldObjects field = {0};
+  field.objects[22].occupied = true;
+  field.objects[3] = (WorldObject){.occupied=true,.position={640,512}};
+  StoryBurst burst;
+  CHECK(!begin_burst(&burst, cue.op, &cast, &field, WORLD_SLOTS));
+  CHECK(begin_burst(&burst, cue.op, &cast, &field, 3));
+  CHECK(cast.actors[3].motion.position.x == 629 && cast.actors[3].motion.position.y == 508);
+  unsigned sounds = 0;
+  for(unsigned i = 0; i < 128; i++) {
+    CHECK(burst.active);
+    tick_burst(&burst, &cast, &field, i+5, 1, cursor.variant);
+    CHECK(burst.attributes == 0x8014);
+    if(burst.sound) sounds++;
+  }
+  CHECK(!burst.active && sounds == 16 && !cast.actors[1].present);
+  CHECK(field.objects[3].occupied && !field.objects[22].occupied);
+  CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_DIALOGUE && cue.value == 300);
+  CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_CHANGE_EVENT);
+  CHECK(cursor.event == 70 && cursor.next == program.entries[70]);
+}
+
 static void test_room_and_cast(void) {
   StoryAssets data;
   ActorAssets art;
@@ -1985,6 +2016,7 @@ int main(int argc, char **argv) {
   test_party_training();
   test_reserve_training();
   test_story_conditions();
+  test_burst_event();
   test_room_and_cast();
   test_temporary_party();
   test_guest_event();

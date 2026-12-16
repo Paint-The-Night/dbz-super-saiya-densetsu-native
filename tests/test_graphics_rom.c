@@ -703,6 +703,91 @@ static void test_story_commands(void) {
           }
           break;
         }
+        case STORY_COUNT_LINES: case STORY_GUEST_LINE: {
+          StoryLines lines;
+          StoryCast cast = {0};
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(begin_story_lines(&lines, cue, &cursor, &cast));
+          do {
+            CHECK((ram[0x71b]&128) && lines.script == ram[0x72c]+256*ram[0x72d]);
+            CHECK(cursor.inserts[0] == ram[0x1640]+256*ram[0x1641]);
+            CHECK(!memcmp(cursor.number,ram+0x1610,2));
+            if(cue.op == STORY_GUEST_LINE)
+              compare_cast(&cast, (WorldPoint){1136,128}, trial*16, false);
+            for(unsigned wait = 0; wait < trial*3; wait++) {
+              run(0x03ac41);
+              CHECK(ram[0x1669] == 128+lines.line);
+            }
+            ram[0x71b] = 0;
+            run(0x03ac41);
+          } while(next_story_line(&lines, &cursor));
+          CHECK(!ram[0x1669] && !ram[0x71b]);
+          break;
+        }
+        case STORY_RAISE_WALKER: case STORY_FLICKER_WALKER: {
+          WalkerEffect effect;
+          FieldObjects field = {0};
+          StoryCast cast = {0};
+          WorldPoint player = {1234,567};
+          field.walkers[0].position.y = trial ? 840 : 16;
+          write_point(0x1182, field.walkers[0].position);
+          write_point(0x1a2, player);
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(begin_walker_effect(&effect, cue.op, &cast, player));
+          if(cue.op == STORY_FLICKER_WALKER)
+            CHECK(!colorSource && colorMode == 0x82 && fixedColor == 0xe0+cast.backgroundShade);
+          for(unsigned tick = 0; effect.active; tick++) {
+            CHECK(tick <= 96);
+            ram[0x4f] = tick+trial*195;
+            run(0x03ac41);
+            tick_walker_effect(&effect, &field, &player, ram[0x4f]);
+            CHECK(effect.active == !!ram[0x1669]);
+            CHECK(same_point(0x1182, field.walkers[0].position) && same_point(0x1a2, player));
+            CHECK(ram[0x1187] == (field.walkers[1].occupied ? 128+field.walkers[1].kind : 0));
+          }
+          break;
+        }
+        case STORY_FIELD_BURST: case STORY_OBJECT_BURST: case STORY_TRAINING_BURST: {
+          StoryBurst burst;
+          StoryCast cast = {0};
+          FieldObjects field = {0};
+          unsigned slot = trial ? 17 : 2;
+          ram[0x2264] = slot*6;
+          cursor.variant = ram[0x164b] = trial ? 72 : 0;
+          ram[0x1e2] = trial;
+          ram[0x1000+slot*6] = ram[0x1084] = 129;
+          field.objects[slot].occupied = field.objects[22].occupied = true;
+          WorldPoint origin = trial ? (WorldPoint){3,2} : (WorldPoint){352,880};
+          field.objects[slot].position = origin;
+          write_point(0x1002+6*slot, origin);
+          ram[0x1671] = 129;
+          cast.actors[0] = (SceneActor){.kind=1,.present=true,.motion={.position=origin}};
+          write_point(0x1673, origin);
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(begin_burst(&burst, cue.op, &cast, &field, slot));
+          for(unsigned j = 0; j < 5; j++) {
+            CHECK(same_point(0x1673+7*j, cast.actors[j].motion.position));
+            CHECK(ram[0x1671+7*j] == 128+cast.actors[j].kind);
+          }
+          for(unsigned tick = 0; tick < 128; tick++) {
+            unsigned frame = tick+trial*201;
+            ram[0x4f] = frame;
+            memset(ram+0x1309, 0, 8);
+            run(0x03ac41);
+            tick_burst(&burst, &cast, &field, frame, trial, cursor.variant);
+            CHECK(burst.active == !!ram[0x1669]);
+            CHECK(burst.attributes == ram[0xa8]+256*ram[0xa9]);
+            CHECK(burst.sound == ram[0x1309]);
+            CHECK(field.objects[slot].occupied == !!ram[0x1000+6*slot]);
+            CHECK(field.objects[22].occupied == !!ram[0x1084]);
+            compare_cast(&cast, (WorldPoint){224,760}, frame, false);
+          }
+          CHECK(!burst.active);
+          break;
+        }
         case STORY_FLASH_PALETTE: {
           PaletteFlash flash;
           uint16_t colors[FLASH_COLORS];
@@ -1098,7 +1183,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 42 && handlers == 35);
+  CHECK(scenes == 35 && handlers == 28);
   printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }
