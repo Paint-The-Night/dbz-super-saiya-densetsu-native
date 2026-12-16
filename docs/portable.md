@@ -55,6 +55,14 @@ recovered. They can change encounters, damage and cards compared with
 an original session. The host uses the sky scene for all Earth fights,
 draws the two starting heroes and restarts the field demo on defeat.
 
+[battle_screen.c](../src/engine/battle_screen.c) draws the sky, cards
+and the shared font without a ROM. The [font](../src/engine/font_tiles.inc)
+and [scenery](../src/engine/sky_tiles.inc) store indexed pixel rows in
+eight-tile strips. The sky map retains all 32 rows, including the lower
+rows that the command panel normally covers. The formation viewer's
+`--battle` option combines the first 22 rows with an opening hand dealt
+from the new game's random seeds. The hand occupies the lower 48 lines.
+
 The background uses 439 tiles at $09:83FA, the map at $0A:E1D0 and
 palettes at $08:DF84. The first 22 rows and the first card's 24 tile
 words have independent hashes from video memory at frame 4080 of
@@ -1634,14 +1642,18 @@ tile blocks in one bank. The graphics test compares all decoded pixels
 and palette entries to $05:BE54 and $01:FA86 for 91 types across five
 slots. Of those, 86 have layouts fully covered by the standing tiles.
 Records 16, 17, 76, 77 and 79 reference tiles 32–39 and 48–55 outside
-that sequence. Their additional tile source remains unresolved.
+that sequence. A test fills all five destination slots with a known
+byte before running $05:BE54 and $01:FA86. For every one of the 91
+loaded types, the bytes after its standing tiles retain that value.
+These routines preserve earlier contents at those extra indices.
+The source of those earlier contents remains unresolved.
 Yajirobe has a shape but no usable standing sequence. The other 13
 records have no standing shape.
 
 `draw_enemy_party` composites the tilemap and sprite lists over a supplied
 256 × 224 image. For sprites, $01:FA1A subtracts the anchor at $01:FD79
 after reducing its vertical component by two. The first visible row is
-one scanline below sprite Y. The formation tool uses a plain background.
+one scanline below sprite Y. The formation tool defaults to a plain background.
 Animation, scenery and the complete battle screen still use the timed host.
 
 For the first flight encounter, the regression test uses the difference

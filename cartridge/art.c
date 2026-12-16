@@ -1,3 +1,5 @@
+#include "compress.h"
+#include "engine/battle_screen.h"
 #include "art.h"
 #include <string.h>
 
@@ -5,83 +7,23 @@
  * engine itself uses only the names in sprites.h. */
 #include "sprite_addresses.inc"
 
-enum { MAX_RAW = MAX_BLOCK_TILES*32, MAX_PACKED = 2+MAX_RAW+MAX_RAW/8,
-       LOOKAHEAD = 18, HISTORY = MAX_RAW+LOOKAHEAD };
+enum { MAX_RAW = MAX_BLOCK_TILES*32, MAX_PACKED = PACKED_CAPACITY(MAX_RAW) };
 
 static void write16(uint8_t *p, unsigned value) {
   p[0] = value;
   p[1] = value >> 8;
 }
 
-/* One search tree per leading byte. Store indices plus one so that
- * zero denotes an empty branch. No eviction is needed here because
- * every standing sprite block fits inside the 4095-byte window. */
-typedef struct {
-  uint8_t bytes[HISTORY+LOOKAHEAD];
-  unsigned root[256], child[HISTORY][2];
-} Dictionary;
-
-typedef struct { unsigned length, distance; } Match;
-
-static Match insert(Dictionary *dict, unsigned at) {
-  const uint8_t *key = dict->bytes+at;
-  unsigned *link = &dict->root[key[0]];
-  Match best = {0};
-  while(*link) {
-    unsigned other = *link-1;
-    const uint8_t *candidate = dict->bytes+other;
-    unsigned length = 1;
-    while(length < LOOKAHEAD && key[length] == candidate[length]) length++;
-    /* Keep the first equal-length match along the search path. Replace
-     * a complete match with the newer occurrence for subsequent runs. */
-    if(length > best.length) best = (Match){length, at-other};
-    if(length == LOOKAHEAD) {
-      memcpy(dict->child[at], dict->child[other], sizeof dict->child[at]);
-      break;
-    }
-    link = &dict->child[other][key[length] > candidate[length]];
-  }
-  *link = at+1;
-  return best;
-}
-
-static size_t compress_tiles(unsigned block, uint8_t output[MAX_PACKED]) {
-  SpriteTile tiles[MAX_BLOCK_TILES];
-  unsigned count = read_sprite_block(block, tiles, MAX_BLOCK_TILES);
-  if(!count) return 0;
-  Dictionary dict = {0};
-  uint8_t *data = dict.bytes+LOOKAHEAD;
-  /* The decompressor interleaves planes after expanding a block.
-   * Write eight rows of each plane in the pre-interleave order. */
+static size_t compress_tiles(SpriteTile *tiles, unsigned count, unsigned planes, uint8_t *output) {
+  uint8_t data[SKY_TILES*32] = {0};
+  if(!count || count > SKY_TILES || (planes != 2 && planes != 4)) return 0;
+  /* The game interleaves planes after expanding a block. */
   for(unsigned t = 0; t < count; t++)
-    for(unsigned plane = 0; plane < 4; plane++)
+    for(unsigned plane = 0; plane < planes; plane++)
       for(unsigned y = 0; y < 8; y++)
         for(unsigned x = 0; x < 8; x++)
-          data[32*t+8*plane+y] |= ((tiles[t][y][x] >> plane) & 1) << (7-x);
-
-  unsigned length = count*32, cursor = 0;
-  write16(output, length);
-  size_t used = 2;
-  /* Seed the dictionary with zero prefixes from shortest to longest. */
-  for(unsigned i = LOOKAHEAD; i > 0; i--) insert(&dict, i-1);
-  while(cursor < length) {
-    size_t flags = used++;
-    output[flags] = 0;
-    for(unsigned bit = 1; bit <= 128 && cursor < length; bit *= 2) {
-      Match match = insert(&dict, cursor+LOOKAHEAD);
-      if(match.length > length-cursor) match.length = length-cursor;
-      if(match.length < 3) {
-        output[flags] |= bit;
-        output[used++] = data[cursor++];
-      } else {
-        write16(output+used, match.distance*16 + match.length-3);
-        used += 2;
-        for(unsigned i = 1; i < match.length; i++) insert(&dict, cursor+LOOKAHEAD+i);
-        cursor += match.length;
-      }
-    }
-  }
-  return used;
+          data[(planes*t+plane)*8+y] |= ((tiles[t][y][x] >> plane) & 1) << (7-x);
+  return pack_graphics(data, count*planes*8, output);
 }
 
 static Section section(unsigned address, size_t length, const uint8_t *bytes) {
@@ -124,7 +66,9 @@ size_t pack_sprite_sections(Section *sections) {
     sections[count++] = section(palette_address[i], 32, palettes[i]);
   }
   for(unsigned i = 0; i < TILE_BLOCK_COUNT; i++) {
-    size_t size = compress_tiles(i, compressed[i]);
+    SpriteTile tiles[MAX_BLOCK_TILES];
+    unsigned length = read_sprite_block(i, tiles, MAX_BLOCK_TILES);
+    size_t size = compress_tiles(tiles, length, 4, compressed[i]);
     if(!size) return 0;
     sections[count++] = section(tile_address[i], size, compressed[i]);
   }
@@ -149,4 +93,56 @@ size_t pack_sprite_sections(Section *sections) {
     sections[count++] = section(list, 2*(pose->count+1), lists[i]);
   }
   return count;
+}
+
+/* Each card component starts with its width and height minus one,
+ * followed by two reserved zero bytes. */
+static void card_header(uint8_t *dst, unsigned width, unsigned height) {
+  dst[0] = width-1;
+  dst[1] = height-1;
+  dst[2] = dst[3] = 0;
+}
+
+bool pack_screen_sections(Section sections[SCREEN_SECTIONS]) {
+  static uint8_t cards[0x15d52-0x15c62], fontData[PACKED_CAPACITY(FONT_TILES*16)];
+  static uint8_t skyData[PACKED_CAPACITY(SKY_TILES*32)], mapData[PACKED_CAPACITY(2048)];
+  static uint8_t skyColors[64], textColors[64];
+  TextFont font;
+  SpriteTile tiles[SKY_TILES];
+  uint8_t map[2048];
+  if(!load_text_font(&font) || !load_sky_tiles(tiles)) return false;
+  size_t fontSize = compress_tiles(font.pixels, FONT_TILES, 2, fontData);
+  size_t skySize = compress_tiles(tiles, SKY_TILES, 4, skyData);
+  for(unsigned y = 0; y < 32; y++)
+    for(unsigned x = 0; x < 32; x++) {
+      SkyCell cell = sky_map[y][x];
+      if(cell.tile >= 1024 || cell.palette >= 8) return false;
+      write16(map+2*(32*y+x), cell.tile | cell.palette<<10 | (cell.mirror ? 0x4000 : 0));
+    }
+  size_t mapSize = pack_graphics(map, sizeof map, mapData);
+  if(!fontSize || !skySize || !mapSize) return false;
+  for(unsigned i = 0; i < 32; i++) {
+    write16(textColors+2*i, text_colors[i/4][i%4]);
+    write16(skyColors+2*i, sky_colors[i/16][i%16]);
+  }
+
+  uint8_t *p = cards;
+  for(unsigned i = 0; i < 16; i++, p += 8) {
+    card_header(p, 2, 2);
+    memcpy(p+4, i < 8 ? attack_symbols[i] : defense_symbols[i-8], 4);
+  }
+  for(unsigned i = 0; i < 7; i++, p += 12) {
+    card_header(p, 2, 2);
+    for(unsigned j = 0; j < 4; j++)
+      write16(p+4+2*j, 0x2000 | suit_symbols[i].palette<<10 | suit_symbols[i].tiles[j]);
+  }
+  card_header(p, 4, 6);
+  memcpy(p+4, card_frame, sizeof card_frame);
+  sections[0] = section(0x02dc62, sizeof cards, cards);
+  sections[1] = section(0x088000, fontSize, fontData);
+  sections[2] = section(0x08dd44, sizeof textColors, textColors);
+  sections[3] = section(0x08df84, sizeof skyColors, skyColors);
+  sections[4] = section(0x0983fa, skySize, skyData);
+  sections[5] = section(0x0ae1d0, mapSize, mapData);
+  return true;
 }

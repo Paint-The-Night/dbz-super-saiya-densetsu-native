@@ -33,12 +33,18 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:C13B–D1F5 | 01413B–0151F5 | 4,283 | Growth pointers and 387 level records |
 | $02:D8A5–D914 | 0158A5–015914 | 112 | training.s, group selection with 12 building IDs from C |
 | $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
+| $02:DC62–DD51 | 015C62–015D51 | 240 | Card ranks, suits and frame |
 | $03:850E–851A | 01850E–01851A | 13 | Experience level caps |
 | $03:884B–8892 | 01884B–018892 | 72 | Ki costs |
 | $03:8FB5–903C | 018FB5–01903C | 136 | Cycle pointers and 17 move cycles |
 | $03:903D–90A5 | 01903D–0190A5 | 105 | Fighter cycle selections |
 | $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |
 | $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |
+| $08:8000–8D17 | 040000–040D17 | 3,352 | 384 compressed text and interface tiles |
+| $08:DD44–DD83 | 045D44–045D83 | 64 | Text and card palettes |
+| $08:DF84–DFC3 | 045F84–045FC3 | 64 | Sky palettes |
+| $09:83FA–AA79 | 0483FA–04AA79 | 9,856 | 439 compressed scenery tiles |
+| $0A:E1D0–E3D6 | 0561D0–0563D6 | 519 | Compressed sky map |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
@@ -52,18 +58,21 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 1,447 bytes of assembled code and local tables, 60
-header and vector bytes, and 31,685 bytes produced by C. The same definitions drive the
+header and vector bytes, and 45,780 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
 
-The sprite builder in [art.c](art.c) reads indexed pixel rows from the
-engine. It separates the four bit planes and compresses each block with
+The graphics builder in [art.c](art.c) converts the editable pixel rows
+to two bit planes for text and four for fighters and scenery.
+The [encoder](compress.c) uses a 4,078-byte sliding history window with
 an 18-byte lookahead. A binary search tree for each initial byte resolves
 ties by retaining the first longest match. Inserting the zero-filled
 prefixes in order and replacing full matches preserves the exact
-distances in the original bitstream. All 114 blocks are shorter than
-the history window. This encoder is scoped to those blocks.
+distances in the original bitstream. When an old node expires, the
+rightmost node of its left subtree replaces it if it has two children.
+The compression test exercises four data patterns up to 65,535 bytes,
+including lengths on both sides of the history window boundary.
 
 The [address map](sprite_addresses.inc) locates the scattered sections.
 The builder sorts them with the fixed sections before filling the gaps

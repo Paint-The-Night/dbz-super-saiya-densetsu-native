@@ -89,7 +89,7 @@ int main(int argc, char **argv) {
   size_t size;
   uint8_t *rom = dbz_read_rom(argv[1], &size);
   TextFont font;
-  unsigned height = rom && load_text_font(&font, rom) ? preview(NULL, rom, &font, script, token) : 0;
+  unsigned height = rom && load_text_font(&font) ? preview(NULL, rom, &font, script, token) : 0;
   FILE *out = height ? fopen(argv[3], "wbx") : NULL;
   bool ok = out && fprintf(out, "P6\n256 %u\n255\n", height) > 0 &&
             preview(out, rom, &font, script, token) == height;

@@ -121,10 +121,15 @@ static void test_enemy_art(void) {
     }
     loaded++;
     memset(ram, 0, sizeof ram);
+    /* The standing loader only overwrites the beginning of each slot.
+     * A nonzero fill distinguishes untouched tiles from an explicit clear. */
+    memset(ram + 0x10000, 0xd7, ENEMY_SLOTS*2048);
     memset(ram + 0x10000, source, ENEMY_SLOTS);
     run(0x05be54);
     run(0x01fa86);
     for(unsigned slot = 0; slot < ENEMY_SLOTS; slot++) {
+      for(unsigned i = 32*art.count; i < 2048; i++)
+        CHECK(ram[0x10000+slot*2048+i] == 0xd7);
       const uint8_t *colors = ram + palettes[slot];
       for(unsigned i = 0; i < 16; i++)
         CHECK(art.colors[i] == colors[2*i] + 256u * colors[2*i+1]);
@@ -2853,7 +2858,7 @@ static void test_portraits(void) {
 
 static void test_text(void) {
   TextFont font;
-  CHECK(load_text_font(&font, rom));
+  CHECK(load_text_font(&font));
   memset(ram, 0, sizeof ram);
   ram[0x84] = 128;
   ram[0x85] = 8;

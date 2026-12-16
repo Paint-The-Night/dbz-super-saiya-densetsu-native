@@ -988,7 +988,7 @@ static void test_field_battles(void) {
   dbz_sha256(pixels, sizeof pixels, digest);
   CHECK(!strcmp(digest, "ac1e75b1c69c94d5d7d1cd613b80690263078d8d06c028648f9831113fcfb1c2"));
   uint16_t tiles[6][4];
-  CHECK(battle_card_tiles(tiles, rom, state->party.hand.cards[0]));
+  CHECK(battle_card_tiles(tiles, state->party.hand.cards[0]));
   for(unsigned y = 0; y < 6; y++)
     for(unsigned x = 0; x < 4; x++) {
       pixels[8*y+2*x] = tiles[y][x];
@@ -996,7 +996,7 @@ static void test_field_battles(void) {
     }
   dbz_sha256(pixels, 48, digest);
   CHECK(!strcmp(digest, "797bafcaedb0edd0598aedf001e73cb811931df684138ceb041333131d1d3862"));
-  CHECK(!battle_card_tiles(tiles, rom, (BattleCard){0}));
+  CHECK(!battle_card_tiles(tiles, (BattleCard){0}));
 
   FieldControls confirm = {.direction=FACE_NONE,.interact=true};
   for(unsigned tick = 0; tick < 194; tick++) {

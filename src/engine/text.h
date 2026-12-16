@@ -6,6 +6,7 @@
 
 enum { TEXT_COLUMNS = 32, TEXT_ROWS = 32, FONT_TILES = 384 };
 typedef struct { uint8_t pixels[FONT_TILES][8][8]; } TextFont;
+bool load_text_font(TextFont *font);
 typedef struct { const uint8_t *data; size_t size; } TextSpan;
 
 typedef struct {

@@ -1,4 +1,5 @@
 #include "engine/sprites.h"
+#include "engine/battle_screen.h"
 #include "engine/profiles.h"
 #include "engine/tactics.h"
 #include "engine/growth.h"
@@ -29,6 +30,20 @@ static void test_enemy_drawing(void) {
   CHECK(!paint_enemy(&map, &shape, corner, 2));
   CHECK(!compose_enemy(&(EnemyShape){0}, &sprite));
   CHECK(!compose_enemy(&(EnemyShape){.width=9, .height=9}, &sprite));
+}
+
+static void test_battle_screen(void) {
+  BattleImage image;
+  TextFont font;
+  CHECK(load_text_font(&font) && load_battle_sky(&image));
+  for(unsigned attack = 1; attack <= 8; attack++)
+    for(unsigned defense = 1; defense <= 8; defense++)
+      for(unsigned suit = 0; suit < 7; suit++) {
+        BattleCard card = {attack, defense, suit};
+        CHECK(draw_battle_card(&image, &font, card, 224, 176, 0));
+        CHECK(!draw_battle_card(&image, &font, card, 225, 176, 0));
+      }
+  CHECK(!draw_battle_card(&image, &font, (BattleCard){1,1,7}, 0, 0, 0));
 }
 
 static void test_sprites(void) {
@@ -435,6 +450,7 @@ int main(void) {
   test_player_hand();
   test_accuracy();
   test_combat();
+  test_battle_screen();
   test_sprites();
   test_profiles();
   test_roster();

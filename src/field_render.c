@@ -62,18 +62,9 @@ static void draw_portrait(BattleImage *image, const Portrait *face, unsigned x) 
 
 static void draw_card(BattleImage *image, const FieldGame *game, BattleCard card,
                       unsigned left, unsigned baseline, bool selected) {
-  uint16_t tiles[6][4];
-  if(!battle_card_tiles(tiles, game->rom, card)) return;
   unsigned top = selected ? baseline-4 : baseline;
   if(selected) box(image, left-2, top-2, 36, 52, GOLD);
-  for(unsigned y = 0; y < 48; y++) {
-    for(unsigned x = 0; x < 32; x++) {
-      unsigned tile = tiles[y/8][x/8];
-      unsigned ink = game->font.pixels[tile & 1023][y%8][x%8];
-      const uint8_t *color = game->rom+0x45d44 + 8*((tile >> 10)&7) + 2*ink;
-      image->color[top+y][left+x] = ink ? color[0]+256*color[1] : NAVY;
-    }
-  }
+  draw_battle_card(image, &game->font, card, left, top, NAVY);
 }
 
 static void describe_battle(const FieldBattle *b, char line[48]) {
@@ -297,8 +288,7 @@ static void paint_page(const FieldGame *game, FieldScreen screen, const Conversa
       if(talk->page.tiles[y/8][x/8]) {
         unsigned index = pixels[x] ? pixels[x] : 1;
         unsigned palette = (talk->page.tiles[y/8][x/8] >> 10) & 7;
-        const uint8_t *color = game->rom+0x45d44+8*palette+2*index;
-        color_pixel(screen[y][x], color[0]+256u*color[1]);
+        color_pixel(screen[y][x], text_colors[palette][index]);
       }
       if(talk->page.portrait && y-at.y < PORTRAIT_SIZE && x-at.x < PORTRAIT_SIZE) {
         unsigned ink = talk->face.pixels[y-at.y][x-at.x];

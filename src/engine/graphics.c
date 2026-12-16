@@ -56,3 +56,25 @@ void decode_tile_4bpp(const uint8_t tile[32], uint8_t pixels[8][8]) {
     }
   }
 }
+
+unsigned read_tile_strip(const char *const rows[8], uint8_t (*tiles)[8][8],
+                         unsigned capacity, unsigned colors) {
+  if(!tiles || !rows) return 0;
+  if(!rows[0]) return 0;
+  size_t width = strlen(rows[0]);
+  unsigned count = (width+1)/9;
+  if(!count || count > capacity || width != 9*count-1) return 0;
+  for(unsigned y = 0; y < 8; y++) {
+    if(!rows[y] || strlen(rows[y]) != width) return 0;
+    for(unsigned i = 0; i < count; i++) {
+      if(i && rows[y][9*i-1] != ' ') return 0;
+      for(unsigned x = 0; x < 8; x++) {
+        const char *inks = ".123456789ABCDEF";
+        const char *ink = strchr(inks, rows[y][9*i+x]);
+        if(!ink || (unsigned)(ink-inks) >= colors) return 0;
+        tiles[i][y][x] = ink-inks;
+      }
+    }
+  }
+  return count;
+}

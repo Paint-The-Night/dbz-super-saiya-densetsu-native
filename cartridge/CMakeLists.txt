@@ -4,7 +4,7 @@ if(NOT EXISTS "${DBZ_TEST_ROM}")
   message(FATAL_ERROR "Set DBZ_TEST_ROM to the local Japanese Rev 1 image")
 endif()
 
-add_executable(dbz-rebuild build.c art.c ../src/rom.c)
+add_executable(dbz-rebuild build.c art.c compress.c ../src/rom.c)
 target_link_libraries(dbz-rebuild PRIVATE dbz_engine)
 add_custom_command(OUTPUT sections.bin
   COMMAND "${CA65}" "${CMAKE_CURRENT_SOURCE_DIR}/startup.s" -o startup.o
@@ -32,3 +32,7 @@ add_test(NAME cartridge_rebuild COMMAND "${CMAKE_COMMAND}"
   "-DBUILDER=$<TARGET_FILE:dbz-rebuild>" "-DROM=${DBZ_TEST_ROM}"
   "-DCA65=${CA65}" "-DLD65=${LD65}"
   -P "${CMAKE_CURRENT_SOURCE_DIR}/test.cmake")
+
+add_executable(test-compress test_compress.c compress.c)
+target_link_libraries(test-compress PRIVATE dbz_engine)
+add_test(NAME graphics_compression COMMAND test-compress)

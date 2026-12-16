@@ -196,10 +196,13 @@ The formation viewer builds and runs without a ROM or emulator.
 
 ```sh
 build-engine/dbz-formation 17 formation.ppm
+build-engine/dbz-formation 17 battle.ppm --battle
 build-engine/dbz-formation 26 special.ppm --pose=0
 ```
 
-The formation tool draws standing enemies on a solid background. Group 3
+The default view draws standing enemies on a solid background. Add
+`--battle` for the Earth sky and the opening hand. This preview uses
+the same scene and cards for every formation. Group 3
 is the first flight encounter and group 17 uses all five slots. Groups 26
 and 90 through 100 lack standard standing graphics. Use the special scene
 option `--pose=0` or `--pose=1` to supply the first slot's appearance.
@@ -241,15 +244,15 @@ from the project root.
 
 ```sh
 cmake -S . -B build-cart -DDBZ_ENGINE_ONLY=ON -DDBZ_CARTRIDGE=ON -DDBZ_TEST_ROM="$DBZ_ROM"
-cmake --build build-cart --target cartridge
-ctest --test-dir build-cart -R cartridge_rebuild --output-on-failure
+cmake --build build-cart --target cartridge test-compress
+ctest --test-dir build-cart -R "cartridge_rebuild|graphics_compression" --output-on-failure
 ```
 
 The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**33,192 bytes come from source.** The build copies 1,015,384 bytes from
+**47,287 bytes come from source.** The build copies 1,001,289 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

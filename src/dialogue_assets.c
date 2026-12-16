@@ -120,22 +120,6 @@ bool dialogue_insert(TextSpan *out, const uint8_t *rom, uint16_t token) {
   return true;
 }
 
-bool load_text_font(TextFont *font, const uint8_t *rom) {
-  uint8_t tiles[FONT_TILES*TILE_BYTES];
-  if(unpack_graphics(rom+0x40000, 32768, tiles, sizeof tiles) != sizeof tiles ||
-     !interleave_tiles(tiles, sizeof tiles)) return false;
-  for(unsigned i = 0; i < FONT_TILES; i++) {
-    for(unsigned y = 0; y < 8; y++) {
-      const uint8_t *row = tiles + i*TILE_BYTES + 2*y;
-      for(unsigned x = 0; x < 8; x++) {
-        unsigned mask = 128u >> x;
-        font->pixels[i][y][x] = !!(row[0]&mask) + 2*!!(row[1]&mask);
-      }
-    }
-  }
-  return true;
-}
-
 bool load_portrait(Portrait *out, const uint8_t *rom, unsigned speaker) {
   if(!actor_palette(&out->palette, rom, speaker)) return false;
   unsigned address = lorom_pointer(rom + 0x123b4 + 3*speaker);

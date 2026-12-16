@@ -1,4 +1,5 @@
 #include "sprites.h"
+#include "graphics.h"
 #include <string.h>
 
 /* The tile layout, palette and animation sheet can each be shared
@@ -722,24 +723,8 @@ static const char *const pixel_rows[TILE_BLOCK_COUNT][8] = {
 
 unsigned read_sprite_block(unsigned block, SpriteTile *tiles, unsigned capacity) {
   if(!tiles || block >= TILE_BLOCK_COUNT) return 0;
-  const char *const *rows = pixel_rows[block];
-  if(!rows[0]) return 0;
-  size_t width = strlen(rows[0]);
-  unsigned count = (width+1)/9;
-  if(!count || count > capacity || count > MAX_BLOCK_TILES || width != 9*count-1) return 0;
-  for(unsigned y = 0; y < 8; y++) {
-    if(!rows[y] || strlen(rows[y]) != width) return 0;
-    for(unsigned i = 0; i < count; i++) {
-      if(i && rows[y][9*i-1] != ' ') return 0;
-      for(unsigned x = 0; x < 8; x++) {
-        const char *inks = ".123456789ABCDEF";
-        const char *ink = strchr(inks, rows[y][9*i+x]);
-        if(!ink) return 0;
-        tiles[i][y][x] = ink-inks;
-      }
-    }
-  }
-  return count;
+  if(capacity > MAX_BLOCK_TILES) capacity = MAX_BLOCK_TILES;
+  return read_tile_strip(pixel_rows[block], tiles, capacity, 16);
 }
 
 bool load_enemy_art(EnemyArt *art, unsigned type) {

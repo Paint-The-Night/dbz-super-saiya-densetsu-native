@@ -34,11 +34,11 @@ bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
   FieldBattle *battle = &game->battle;
   if(!load_battle_assets(&battle->rules, rom) ||
      !new_game_party(&battle->party, battle_rules(&battle->rules), &battle->rules.deck) ||
-     !load_regions(&battle->regions, rom, 0) || !load_battle_sky(&battle->backdrop, rom)) return false;
+     !load_regions(&battle->regions, rom, 0) || !load_battle_sky(&battle->backdrop)) return false;
   for(unsigned i = 0; i < 2; i++)
     if(!load_portrait(&battle->portraits[i], rom, i)) return false;
   return encode_card_names(&game->cardNames) &&
-         load_actor_assets(&game->actors, rom, size) && load_text_font(&game->font, rom) &&
+         load_actor_assets(&game->actors, rom, size) && load_text_font(&game->font) &&
          load_dialogue_book(&game->book, rom) && story_arrival(&start, rom, 0) &&
          arrive(game, start, -1);
 }

@@ -24,7 +24,6 @@ typedef struct {
 /* Start with just the selected script number. A menu or other action
  * can redirect playback. This reads the next sequential request. */
 bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor, const uint8_t *rom);
-bool load_text_font(TextFont *font, const uint8_t *rom);
 bool dialogue_message(TextMessage *out, const DialogueCue *cue, unsigned bank, const uint8_t *rom);
 bool dialogue_insert(TextSpan *out, const uint8_t *rom, uint16_t token);
 

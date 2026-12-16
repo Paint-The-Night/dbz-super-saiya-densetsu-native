@@ -1,0 +1,20 @@
+#ifndef ENGINE_BATTLE_SCREEN_H
+#define ENGINE_BATTLE_SCREEN_H
+#include "battle.h"
+#include "text.h"
+
+enum { SKY_TILES = 439, SKY_ROWS = 22 };
+typedef struct { uint16_t tile; uint8_t palette; bool mirror; } SkyCell;
+typedef struct { uint16_t tiles[4]; uint8_t palette; } SuitSymbol;
+
+extern const SkyCell sky_map[32][32];
+extern const uint16_t sky_colors[2][16], text_colors[8][4];
+extern const uint8_t attack_symbols[8][4], defense_symbols[8][4], card_frame[6][4];
+extern const SuitSymbol suit_symbols[7];
+
+bool load_sky_tiles(uint8_t tiles[SKY_TILES][8][8]);
+bool load_battle_sky(BattleImage *image);
+bool battle_card_tiles(uint16_t tiles[6][4], BattleCard card);
+bool draw_battle_card(BattleImage *image, const TextFont *font, BattleCard card,
+                      unsigned left, unsigned top, uint16_t background);
+#endif

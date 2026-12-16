@@ -1,3 +1,4 @@
+#include "engine/battle_screen.h"
 #include "engine/profiles.h"
 #include "engine/sprites.h"
 #include <stdio.h>
@@ -20,27 +21,46 @@ static bool render(BattleImage *image, unsigned group, EnemyAppearance appearanc
   return draw_enemy_party(image, &lineup, &catalog, art);
 }
 
+static bool show_opening_hand(BattleImage *image) {
+  TextFont font;
+  if(!load_text_font(&font)) return false;
+  PlayerHand hand = {0};
+  PlayerDeck deck = standard_player_deck();
+  RandomStreams opening = {0};
+  refill_hand(&hand, &deck, &opening, 0);
+  for(unsigned y = SKY_ROWS*8; y < BATTLE_HEIGHT; y++)
+    for(unsigned x = 0; x < BATTLE_WIDTH; x++) image->color[y][x] = 0x2083;
+  for(unsigned i = 0; i < hand.count; i++)
+    if(!draw_battle_card(image, &font, hand.cards[i], 16+48*i, SKY_ROWS*8, 0x2083)) return false;
+  return true;
+}
+
 int main(int argc, char **argv) {
   char *end = NULL;
   EnemyAppearance appearance = ORIGINAL_POSE;
-  if(argc > 1 && !strcmp(argv[argc-1], "--pose=0")) {
-    appearance = SUBSTITUTE_ZERO;
-    argc--;
-  } else if(argc > 1 && !strcmp(argv[argc-1], "--pose=1")) {
-    appearance = SUBSTITUTE_ONE;
-    argc--;
+  bool battle = false;
+  while(argc > 1 && !strncmp(argv[argc-1], "--", 2)) {
+    const char *arg = argv[--argc];
+    if(!battle && !strcmp(arg, "--battle")) battle = true;
+    else if(appearance == ORIGINAL_POSE && !strcmp(arg, "--pose=0")) appearance = SUBSTITUTE_ZERO;
+    else if(appearance == ORIGINAL_POSE && !strcmp(arg, "--pose=1")) appearance = SUBSTITUTE_ONE;
+    else {
+      fprintf(stderr, "Invalid or duplicate option %s\n", arg);
+      return 1;
+    }
   }
   /* Accept the previous command line with a leading ROM path. */
   int arg = argc == 4 ? 2 : 1;
   unsigned long group = argc == arg+2 ? strtoul(argv[arg], &end, 10) : REV1_GROUPS;
   if(group >= REV1_GROUPS || end == argv[arg] || *end) {
-    fprintf(stderr, "Usage: dbz-formation group-number output.ppm [--pose=0|--pose=1]\n");
+    fprintf(stderr, "Usage: dbz-formation group-number output.ppm [--battle] [--pose=0|--pose=1]\n");
     return 1;
   }
   static BattleImage image;
   for(unsigned y = 0; y < BATTLE_HEIGHT; y++)
     for(unsigned x = 0; x < BATTLE_WIDTH; x++) image.color[y][x] = 0x20c4;
-  bool ok = render(&image, group, appearance);
+  bool ok = (!battle || load_battle_sky(&image)) && render(&image, group, appearance) &&
+            (!battle || show_opening_hand(&image));
   if(!ok) {
     fprintf(stderr, "Cannot draw group %lu with this pose\n", group);
     return 1;

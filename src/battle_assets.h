@@ -2,6 +2,7 @@
 #define BATTLE_ASSETS_H
 #include "engine/encounter.h"
 #include "engine/sprites.h"
+#include "engine/battle_screen.h"
 
 typedef struct {
   TrainingOpponents training;
@@ -21,6 +22,4 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom);
 BattleRules battle_rules(const BattleAssets *assets);
 bool load_story_enemy(EnemyArt *art, EnemySprite *sprite, const BattleAssets *assets,
                       StoryCommand cue);
-bool load_battle_sky(BattleImage *image, const uint8_t *rom);
-bool battle_card_tiles(uint16_t tiles[6][4], const uint8_t *rom, BattleCard card);
 #endif
