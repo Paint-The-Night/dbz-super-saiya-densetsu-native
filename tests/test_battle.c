@@ -113,6 +113,21 @@ static void test_combat(void) {
   CHECK(calculate_damage(&strike).damage == 0xffffff);
 }
 
+static void test_ki(void) {
+  KiState state = {.ki=14, .nextSurcharge=true, .type=0x3a, .power=5000};
+  KiCharge charge = {.firstHero=true, .moveId=1, .cost=2, .basePower=2500};
+  CHECK(!spend_ki(&state, charge));
+  CHECK(state.ki == 12 && state.surcharge);
+  charge.moveId = 0x3c;
+  CHECK(!spend_ki(&state, charge) && state.ki == 12);
+  charge.moveId = 1;
+  CHECK(spend_ki(&state, charge));
+  CHECK(!state.ki && !state.surcharge && !state.nextSurcharge);
+  CHECK(state.type == 0x39 && state.power == 2500);
+  state.ki = 1;
+  CHECK(!spend_ki(&state, (KiCharge){.cost=12}) && !state.ki);
+}
+
 static void test_techniques(void) {
   const MoveList moves = {
     .count=5, .entries={{0,1,4,0},{0x39,2,10,6},{255,3,12,0},{255,4,24,0},{9,5,30,12}},
@@ -189,6 +204,7 @@ static void test_round(void) {
 
 int main(void) {
   test_round();
+  test_ki();
   test_techniques();
   test_player_hand();
   test_combat();

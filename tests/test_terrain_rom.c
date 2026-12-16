@@ -269,7 +269,7 @@ static void test_first_party(unsigned group) {
   CHECK(rng.first == 0x984a && rng.second == 0x9305);
 }
 
-static void test_victory(unsigned group, const unsigned *pressed) {
+static void test_victory(unsigned group, const unsigned *pressed, bool technique) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets, rom));
   EnemyParty party = {0};
@@ -309,13 +309,23 @@ static void test_victory(unsigned group, const unsigned *pressed) {
   start_commands(&menu, &round, &hand);
   /* Menu opening and the animation between commands still use scene timing. */
   for(unsigned frame = 3978; frame <= 4289 && menu.step != COMMANDS_DONE; frame++) {
+    if(pressed[frame] & 0x80) {
+      CHECK(menu.step == CHOOSE_CARD && menu.cursor + 1 < hand.count);
+      menu.cursor++;
+    }
     if(!(pressed[frame] & 0x100)) continue;
     CHECK(confirm_command(&menu, &round, &hand, &party));
-    if(menu.step == CHOOSE_HERO) frame += 71;
+    if(menu.step == CHOOSE_HERO) {
+      unsigned delay = menu.moveIndices[menu.hero] ? 50 : 72;
+      frame += delay - 1;
+    }
   }
   CHECK(menu.step == COMMANDS_DONE && hand.count == 3);
-  CHECK(menu.targets[0] == AUTO_TARGET && menu.targets[1] == 0);
-  for(unsigned i = 0; i < 2; i++) {
+  CHECK(menu.targets[0] == (technique ? 0 : AUTO_TARGET) && menu.targets[1] == 0);
+  unsigned attacks = 0;
+  while(enemy->hp) {
+    unsigned i = attacks++;
+    CHECK(i < 2);
     Turn turn = next_turn(&round, &rng);
     CHECK(turn.side == ALLY_TURN && turn.slot == i);
     unsigned target = resolve_target(&party, menu.targets[turn.slot]);
@@ -328,7 +338,7 @@ static void test_victory(unsigned group, const unsigned *pressed) {
     ResolvedMove action;
     CHECK(resolve_move(&assets.moves[hero->type], move, played.attack,
                        menu.move35Selected, 0, &action));
-    CHECK(action.id == 0);
+    CHECK(action.id == (technique ? 1 : 0));
     Strike strike = {
       .attacker={.power=hero->power, .school=assets.types[hero->type].school,
                  .schoolBonusAllowed=true, .card=played,
@@ -338,12 +348,19 @@ static void test_victory(unsigned group, const unsigned *pressed) {
       .attackNumber=record_target(&sequence, false, target)
     };
     DamageRoll roll = calculate_damage(&strike);
-    CHECK(roll.damage == (i ? 31 : 37));
+    CHECK(roll.damage == (technique ? 69 : i ? 31 : 37));
     HitResult hit = apply_hit(enemy->hp, roll.damage, enemy_hit_rules(enemy->type, group, false));
-    CHECK(hit.hp == (i ? 0 : 8) && hit.defeated == (i == 1));
+    CHECK(hit.hp == (technique || i ? 0 : 8) && hit.defeated == (technique || i == 1));
+    KiState state = {.ki=hero->ki, .type=hero->type, .power=hero->power};
+    KiCharge charge = {.cost=assets.kiCosts[action.id],
+                       .firstHero=hero->path==0, .moveId=action.id};
+    CHECK(!spend_ki(&state, charge));
+    hero->ki = state.ki;
     enemy->hp = hit.hp;
     if(hit.defeated) CHECK(count_defeat(&rewards, &assets.catalog, target));
   }
+  CHECK(attacks == (technique ? 1 : 2));
+  CHECK(heroes[0].ki == (technique ? 10 : 12));
   CHECK(rewards.experience == 7);
   for(unsigned i = 0; i < 2; i++) {
     CHECK(award_experience(&heroes[i], assets.growth, rewards.experience) == NO_LEVEL_CHANGE);
@@ -353,7 +370,7 @@ static void test_victory(unsigned group, const unsigned *pressed) {
 
 /* Replay field controls between the menu and battle sequences. The
  * interpreter supplies neither player state nor encounter timing. */
-static void test_flight_path(const Terrain *map, const char *inputs, bool victory) {
+static void test_flight_path(const Terrain *map, const char *inputs, bool victory, bool technique) {
   unsigned pressed[6001] = {0}, frame, duration, mask;
   FILE *script = fopen(inputs, "r");
   CHECK(script);
@@ -400,7 +417,7 @@ static void test_flight_path(const Terrain *map, const char *inputs, bool victor
     if(result.encounter == ENCOUNTER_DUE) {
       if(victory) {
         CHECK(animation == 59 && !encounters);
-        test_victory(result.group, pressed);
+        test_victory(result.group, pressed, technique);
         return;
       }
       CHECK(frame == 3540 && result.group == 3 && !encounters);
@@ -572,7 +589,7 @@ static void test_flight(void) {
 
 int main(int argc, char **argv) {
   size_t size;
-  CHECK(argc == 4);
+  CHECK(argc == 5);
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000);
   /* Descriptor observed on the overworld in flight-event.inputs. */
@@ -622,8 +639,9 @@ int main(int argc, char **argv) {
   /* The camera tests stopped before the initial fill. Start a fresh pass. */
   memset(&check, 0, sizeof check);
   CHECK(load_overworld(&check.assets, &art, rom));
-  test_flight_path(&check.assets.map, argv[2], false);
-  test_flight_path(&check.assets.map, argv[3], true);
+  test_flight_path(&check.assets.map, argv[2], false, false);
+  test_flight_path(&check.assets.map, argv[3], true, false);
+  test_flight_path(&check.assets.map, argv[4], true, true);
   test_movement();
   test_collision();
   test_follow();

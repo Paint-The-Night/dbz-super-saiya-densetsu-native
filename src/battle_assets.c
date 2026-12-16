@@ -7,6 +7,7 @@ static unsigned word(const uint8_t *p) { return p[0] + 256u * p[1]; }
 
 bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
   memcpy(assets->deck.ranks, rom + 0xc28e, sizeof assets->deck.ranks);
+  memcpy(assets->kiCosts, rom + 0x1884b, sizeof assets->kiCosts);
   memcpy(assets->identities, rom + 0x68200, sizeof assets->identities);
   for(unsigned i = 0; i < GROWTH_PATHS; i++) {
     GrowthPath *path = &assets->growth[i];

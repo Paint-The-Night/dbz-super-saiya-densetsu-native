@@ -140,6 +140,27 @@
       "notes": "Takeoff, flight and event dialogue from reset with actor output comparisons."
     },
     {
+      "id": "ja_technique",
+      "mode": "verify",
+      "lang": "ja",
+      "frames": 6000,
+      "inputs": "tests/technique.inputs",
+      "verify": true,
+      "extended": true,
+      "expected_counts": {
+        "initiative_checks": 1,
+        "damage_checks": 1,
+        "hit_checks": 1,
+        "experience_checks": 9,
+        "ki_checks": 1,
+        "ki_spent": 2,
+        "defeat_checks": 1,
+        "last_defeat_total": 7,
+        "battle_skipped": 0
+      },
+      "notes": "Select the third card and first technique in the opening encounter."
+    },
+    {
       "id": "ja_victory",
       "mode": "verify",
       "lang": "ja",
@@ -158,6 +179,8 @@
         "player_card_checks": 7,
         "enemy_command_checks": 1,
         "initiative_checks": 2,
+        "ki_checks": 2,
+        "ki_spent": 0,
         "damage_checks": 2,
         "hit_checks": 2,
         "experience_checks": 9,

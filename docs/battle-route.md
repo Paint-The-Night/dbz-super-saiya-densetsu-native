@@ -22,12 +22,27 @@ build/dbz-port --headless --verify --rom "$DBZ_ROM" --frames 6000 \
   --inputs tests/victory.inputs --capture-every 5650 --dump-dir artifacts/victory
 ```
 
+## Technique victory
+
+Run the same encounter with the first hero using the third card.
+
+```sh
+python3 tools/run_scenes.py --binary build/dbz-port --rom "$DBZ_ROM" --only ja_technique
+```
+
+Two right presses in `tests/technique.inputs` open a different attack
+sequence. The technique deals 69 damage on frame 4,452. The first
+hero pays two Ki on frame 4,849. The replay checks one hit, one
+defeat, the Ki deduction and the same seven-point experience award.
+
+## Other outcomes
+
 The 5,700-frame `ja_flight_event` scene starts north 13 frames earlier
-and the enemy flees. Keep both paths for regression testing. The game
+and the enemy flees. Keep all three paths for regression testing. The game
 still executes the original timed combat code. The engine predicts
-battle setup, damage, HP and rewards at routine boundaries. The
+battle setup, damage, HP, Ki and rewards at routine boundaries. The
 [portable victory test](portable.md#two-hit-victory-in-portable-c) checks
-the same two strikes without emulating combat.
+both victories without emulating combat.
 
 ## Opening checkpoint route
 

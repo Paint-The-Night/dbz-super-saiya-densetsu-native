@@ -146,10 +146,13 @@ build/dbz-port --rom "$DBZ_ROM" \
   --dump-dir artifacts/replay
 ```
 
-For a complete fight and the seven-point experience award, use the
-[6,000-frame victory replay](docs/battle-route.md) or run
-`ctest --test-dir build -R victory_equivalence --output-on-failure`
-with the extended tests enabled.
+The [battle replays](docs/battle-route.md) compare two ordinary attacks
+with a single technique that costs two Ki. Both victories award seven
+experience points. With extended tests enabled, run both from reset.
+
+```sh
+ctest --test-dir build -R '(victory|technique)_equivalence' --output-on-failure
+```
 
 For caller diagnosis, `DBZ_DISABLE_NATIVE_AT=BB:AAAA` forces one native entry
 point back through the reference interpreter while leaving other replacements

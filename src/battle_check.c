@@ -194,9 +194,58 @@ static bool predict_enemy_commands(BattleCheck *c, const uint8_t *ram) {
   return true;
 }
 
+static void predict_ki(BattleCheck *c, const uint8_t *ram) {
+  bool enemy = ram[0x14c2] & 1;
+  c->kiAddress = enemy ? 0x1440 : 0x1400;
+  const uint8_t *actor = ram + c->kiAddress;
+  c->kiState = (KiState){
+    .type=actor[1], .ki=word(actor+5), .power=triple(actor+7),
+    .surcharge=(ram[0x1ee]&128)!=0, .nextSurcharge=(ram[0xc36]&128)!=0
+  };
+  c->initialKi = c->kiState.ki;
+  c->kiReset = false;
+  c->charging = true;
+  if(ram[0x14c7] & 13) return;
+  unsigned offset = word(ram + (enemy ? 0x14c5 : 0x14c3));
+  if(offset >= 32*(enemy ? ENEMY_SLOTS : ALLY_SLOTS) || offset%32) {
+    c->charging = false;
+    c->skipped++;
+    return;
+  }
+  unsigned id = ram[(enemy ? 0xe12 : 0xb12) + offset];
+  if(id >= sizeof c->assets.kiCosts) {
+    c->charging = false;
+    c->skipped++;
+    return;
+  }
+  KiCharge charge = {
+    .firstHero=!enemy && !(c->assets.identities[actor[1]&127]&127),
+    .moveId=id, .cost=c->assets.kiCosts[id],
+    .basePower=triple(ram+0x1eb)
+  };
+  c->kiReset = spend_ki(&c->kiState, charge);
+}
+
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type, unsigned y) {
   switch(site) {
+    case 0x059caf:
+      if(mapped) predict_ki(c, ram);
+      else c->skipped++;
+      break;
+    case 0x059d4a: {
+      if(!c->charging) return;
+      const uint8_t *actor = ram + c->kiAddress;
+      c->failed |= c->kiState.ki != word(actor+5) || c->kiState.type != actor[1] ||
+                   c->kiState.power != triple(actor+7) ||
+                   c->kiState.surcharge != !!(ram[0x1ee]&128) ||
+                   c->kiState.nextSurcharge != !!(ram[0xc36]&128) ||
+                   (c->kiReset && (ram[0xc36] || ram[0xc37] || ram[0x1ee]));
+      c->charges++;
+      c->kiSpent += c->initialKi - c->kiState.ki;
+      c->charging = false;
+      break;
+    }
     case 0x038f5f:
       c->planning = mapped && predict_enemy_commands(c, ram);
       if(!c->planning) c->skipped++;

@@ -17,6 +17,9 @@ typedef struct BattleCheck {
   RandomStreams playerRng;
   bool playerDrawing;
   unsigned playerDraws;
+  KiState kiState;
+  unsigned initialKi, kiAddress, charges, kiSpent;
+  bool charging, kiReset;
   DamageRoll roll;
   HitResult hit;
   bool rolling, applying;

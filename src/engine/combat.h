@@ -24,6 +24,24 @@ typedef struct {
 
 EnemyCommand plan_enemy_command(const MoveList *moves, const Enemy *enemy, uint8_t position);
 
+/* The first hero pays the previous turn's surcharge before
+ * adopting the mode selected for the next turn. */
+typedef struct {
+  uint16_t ki;
+  uint8_t type;
+  uint32_t power;
+  bool surcharge, nextSurcharge;
+} KiState;
+
+typedef struct {
+  bool firstHero;
+  uint8_t moveId, cost;
+  uint32_t basePower;
+} KiCharge;
+
+/* Returns true when exhaustion restores the fighter's base form. */
+bool spend_ki(KiState *state, KiCharge charge);
+
 typedef struct { uint8_t id, parameter, strength; } ResolvedMove;
 bool resolve_move(const MoveList *moves, unsigned index, unsigned attackRank,
                   bool move35Active, unsigned move35Count, ResolvedMove *result);

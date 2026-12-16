@@ -32,6 +32,22 @@ Turn next_turn(const BattleRound *round, RandomStreams *rng) {
   return turn;
 }
 
+bool spend_ki(KiState *state, KiCharge charge) {
+  bool surcharge = false;
+  if(charge.firstHero) {
+    if(charge.moveId == 0x3c) return false;
+    surcharge = state->surcharge;
+    state->surcharge = state->nextSurcharge;
+  }
+  unsigned cost = charge.cost + (surcharge ? 10 : 0);
+  state->ki = state->ki > cost ? state->ki - cost : 0;
+  if(state->ki || !surcharge) return false;
+  state->type = 0x39;
+  state->power = charge.basePower;
+  state->surcharge = state->nextSurcharge = false;
+  return true;
+}
+
 bool can_use_technique(const MoveList *moves, uint16_t ki) {
   if(!moves || !ki || moves->count <= 1 || moves->count > MAX_MOVES) return false;
   /* The eligibility scan starts at byte two and stops before the list

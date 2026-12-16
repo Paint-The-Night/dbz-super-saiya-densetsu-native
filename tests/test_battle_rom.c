@@ -62,6 +62,7 @@ static void run(unsigned routine) {
     }
     CHECK(!check.failed && !check.skipped);
     if(entry == 0x019ecb && (pc == 0x019fa4 || pc == 0x019f50 || pc == 0x019d4c)) return;
+    if(entry == 0x059caf && pc == 0x059d8d) return;
     if(entry == 0x05adc7 && pc == 0x05ae19) return;
     if(entry == 0x019c33 && (pc == 0x019c82 || pc == 0x019cc7)) {
       prompt = pc == 0x019cc7 ? CONFIRM_AUTO :
@@ -297,6 +298,41 @@ static void check_hand(const PlayerHand *hand) {
       CHECK(p[3] == card.attack && p[4] == card.defense && p[5] == card.suit);
     }
   }
+}
+
+static void test_ki(void) {
+  const unsigned amounts[] = {0, 1, 2, 9, 10, 11, 12, 20, 30, 255, 256, 65535};
+  for(unsigned side = 0; side < 3; side++) {
+    for(unsigned flags = 0; flags < 16; flags++) {
+      for(unsigned move = 0; move < 72; move++) {
+        for(unsigned i = 0; i < sizeof amounts/sizeof *amounts; i++) {
+          memset(ram, 0, sizeof ram);
+          ram[0x14c2] = side == 2;
+          ram[0x14c7] = flags >> 2;
+          ram[0x14c3] = ram[0x14c5] = 64;
+          ram[side == 2 ? 0xe52 : 0xb52] = move;
+          ram[0xc36] = flags & 1 ? 0xc0 : 0;
+          ram[0x1ee] = flags & 2 ? 0x80 : 0;
+          ram[0xc37] = 0x85;
+          put24(0x1eb, 0x123456);
+          unsigned actor = side == 2 ? 0x1440 : 0x1400;
+          ram[actor+1] = side == 0 ? 0x3a : 1;
+          put24(actor+5, amounts[i]);
+          put24(actor+7, 0x234567);
+          run(0x059caf);
+          /* Both temporary fighters are copied back, except that their
+           * selected move IDs survive the copy. Check the charged actor. */
+          unsigned slot = side == 2 ? 0xe40 : 0xb40;
+          CHECK(ram[slot + 18] == move);
+          CHECK(ram[slot + 1] == check.kiState.type);
+          CHECK(ram[slot + 5] + 256u*ram[slot + 6] == check.kiState.ki);
+          CHECK(ram[slot + 7] + 256u*ram[slot + 8] + 65536u*ram[slot + 9] ==
+                check.kiState.power);
+        }
+      }
+    }
+  }
+  CHECK(check.charges == 41472);
 }
 
 static void test_move_tables(void) {
@@ -606,5 +642,6 @@ int main(int argc, char **argv) {
   test_commands();
   test_techniques();
   test_enemy_commands();
+  test_ki();
   free(rom);
 }

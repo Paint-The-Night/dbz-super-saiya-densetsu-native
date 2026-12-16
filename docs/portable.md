@@ -481,10 +481,31 @@ counter-based upgrade. Tests compare 7,200 combinations of move,
 attack rank and counter state against the original routines.
 
 These functions cover command entry and the initial move selection.
-The host still runs the later AI overrides, Ki deductions, special
-effects and animation scripts. The victory route uses basic attacks.
+The host still runs the later AI overrides, special effects and
+animation scripts. The victory route uses basic attacks.
 Technique comparisons run the original routines directly with
 controlled party data.
+
+## Ki after an attack
+
+`spend_ki` models the payment at $05:9CAF through $05:9D4A. The
+adapter identifies the attacking side and reads the move ID from the
+party record. The cost comes from the 72-byte table at $03:884B.
+The game subtracts it from the active fighter's Ki and clamps the
+result to zero. Some follow-up paths bypass payment.
+
+The first hero has an additional rule. The previous turn's mode
+determines whether this attack costs ten extra Ki. The newly selected
+mode takes effect for the next payment. Move $3C skips both the
+payment and mode update for that hero. Running out of Ki while paying
+the surcharge restores type $39 and the saved power and clears the
+active and pending modes. The name of this effect remains unconfirmed.
+
+The ROM tests cover 41,472 cases across three attacker configurations,
+72 move IDs, 16 flag combinations and 12 starting amounts. The test
+also checks the updated party record and preserved move ID. Desktop
+verification compares Ki, type, power and mode changes. The report
+tracks how often this check ran and the total Ki actually spent.
 
 ## Damage and hit resolution
 
@@ -541,6 +562,21 @@ The C test records the defeat and distributes seven experience points
 to each hero. It executes no CPU instructions from the cartridge during
 this sequence. The test still uses scene timing fixtures and excludes
 cursor movement, combat animation and the battle-to-field transition.
+
+### One-hit technique victory
+
+`tests/technique.inputs` adds two right presses on frames 4,018 and
+4,030. The first hero selects the third card (8 attack, 4 defense,
+suit 5), the first visible technique and the center enemy. After
+confirmation the fixture allows 50 frames for the next hero menu.
+The second hero selects an ordinary attack but the fight ends before
+that turn. Move 1 has strength 6. The C calculation yields 69 damage
+against the same 45 HP enemy, and payment reduces the hero's Ki from
+12 to 10. Both heroes earn seven experience points.
+
+The portable test derives both victories from the card draws and
+input files. It still uses recorded menu delays and battle-entry
+seeds. The separate desktop replay runs the timed sequence from reset.
 
 ## Experience and growth
 

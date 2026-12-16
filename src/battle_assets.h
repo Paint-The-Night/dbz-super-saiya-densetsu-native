@@ -8,7 +8,7 @@ typedef struct {
   EnemyType types[REV1_ENEMIES];
   EnemyCatalog catalog;
   PlayerDeck deck;
-  uint8_t identities[128];
+  uint8_t identities[128], kiCosts[72];
   MoveList moves[REV1_ENEMIES];
   GrowthPath growth[GROWTH_PATHS];
 } BattleAssets;
