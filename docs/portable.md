@@ -765,6 +765,23 @@ On the opening Earth map, fly northwest from Kame House to the mountains
 near the northern coast. The white dome with two antennae at (660, 356)
 is building 8. Talk to the trainer inside and accept the offer to train.
 
+The standalone player connects this building to both training routes.
+Walk straight up from the doorway to the counter. The player stops
+at y=115 and the trainer stands at y=87. The talk probe extends one
+extra tile here. The session count is initialized once on Earth and
+survives room changes. In the Ki exercise Z, X, A and R map to the
+four face buttons. The host accepts one press per frame at 60 Hz.
+The English menu and progress bar are temporary. The original training
+animations, backdrop and defeat sequence are still missing. The demo
+restarts on defeat and counts an enemy retreat as a win, pending
+verification of these branches.
+
+The field route test places the player outside the door, walks to the
+counter and fixes the random streams before the conversation. It
+covers cancellation, insufficient funds, two consecutive wins with
+a payout, escape, exhausted sessions, low Ki and a 50-press exercise
+with Piccolo. It checks the roster after the exercise.
+
 The first option in script 63 is バトルしゅぎょう (battle training).
 The second is きあいしゅぎょう (Ki training). Script 65 explains
 the credit requirement, the ban on support cards, permission to use

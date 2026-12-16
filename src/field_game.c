@@ -1,5 +1,6 @@
 #include "field_game.h"
 #include "engine/graphics.h"
+#include "engine/input.h"
 #include <string.h>
 
 static bool arrive(FieldGame *game, Arrival start, int building) {
@@ -27,6 +28,8 @@ bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
   if(!game || !rom || size != 0x100000) return false;
   memset(game, 0, sizeof *game);
   game->rom = rom;
+  game->training.sessionsLeft = training_sessions(rom, 0);
+  game->training.heroes = game->battle.party.heroes;
   Arrival start;
   FieldBattle *battle = &game->battle;
   if(!load_battle_assets(&battle->rules, rom) ||
@@ -41,38 +44,62 @@ bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
 
 static bool show_page(FieldGame *game) {
   ConversationView *talk = &game->talk;
-  if(!talk->more) {
+  while(!talk->more) {
     DialogueState state = {.inventory=&game->inventory,.flags=game->flags,.offer=talk->offer,
       .balance=game->balance,.reward=talk->reward,
       .indoors=game->building >= 0,.building=game->building,.map=game->objects.map};
     ActionResult result;
     DialogueCue cue;
-    if(talk->cursor.ended || !advance_dialogue(&cue, &result, &talk->cursor, &state, game->rom)) {
+    bool trainer = game->building == 8;
+    DialogueState *active = trainer ? &game->training : &state;
+    active->balance = game->balance;
+    if(talk->cursor.ended || !advance_dialogue(&cue, &result, &talk->cursor, active, game->rom)) {
       talk->visible = false;
       return true;
     }
-    game->balance = state.balance;
+    game->balance = active->balance;
+    if(trainer) {
+      if(result.effect == ACTION_REDIRECT) continue;
+      if(result.effect == ACTION_CHOICE) {
+        talk->prompt = talk->cursor.choice.action == CHOOSE_NEXT_MATCH ? TRAIN_AGAIN : TRAIN_OFFER;
+        return true;
+      }
+      unsigned amount = talk->cursor.script == 65 ? 2u*active->stake : active->prize;
+      talk->inserts[1] = (TextSpan){talk->amount,training_digits(talk->amount, amount)};
+      talk->inserts[2] = (TextSpan){talk->digits,training_digits(talk->digits, active->stake)};
+    }
     if(cue.kind != DIALOGUE_TEXT) {
       talk->visible = false;
       return true;
     }
     if(!dialogue_message(&talk->message, &cue, talk->cursor.bank, game->rom)) return false;
     talk->offset = 0;
+    break;
   }
   TextStatus status = layout_text(&talk->page, talk->message, &talk->offset, talk->inserts);
   if(status == TEXT_INVALID) return false;
-  if(talk->cursor.bank == 2 || talk->cursor.bank == 3) {
-    unsigned window = talk->cursor.bank == 2 ? 8 : 9;
-    const uint8_t *box = game->rom+0x160f2+4*window;
-    unsigned origin = box[2]+256u*box[3];
+  if(talk->cursor.bank >= 1 && talk->cursor.bank <= 3) {
     TextPage framed = {0};
-    if(!draw_window(&framed, origin/2%32, origin/64, box[0], box[1], false)) return false;
+    if(talk->cursor.bank == 1) draw_text_box(&framed, 22, false);
+    else {
+      unsigned window = talk->cursor.bank == 2 ? 8 : 9;
+      const uint8_t *box = game->rom+0x160f2+4*window;
+      unsigned origin = box[2]+256u*box[3];
+      if(!draw_window(&framed, origin/2%32, origin/64, box[0], box[1], false)) return false;
+    }
     for(unsigned y = 0; y < TEXT_ROWS; y++)
       for(unsigned x = 0; x < TEXT_COLUMNS; x++)
         if(!talk->page.tiles[y][x]) talk->page.tiles[y][x] = framed.tiles[y][x];
   }
   talk->more = status == TEXT_NEXT_PAGE;
   talk->visible = true;
+  if(game->building == 8 && !talk->more) {
+    switch(talk->cursor.script) {
+      case 63: talk->prompt = TRAIN_MENU; break;
+      case 64: talk->prompt = TRAIN_HERO; break;
+      case 66: talk->prompt = TRAIN_CONFIRM; break;
+    }
+  }
   talk->placement = place_portrait(&talk->page, talk->message.pairedPortrait, game->objects.map, false);
   return !talk->page.portrait || load_portrait(&talk->face, game->rom, talk->placement.speaker);
 }
@@ -81,7 +108,7 @@ static bool talk_nearby(FieldGame *game) {
   PlayerMotion *p = &game->field.player;
   InteractionQuery query = {.position=p->position,.facing=p->facing,.map=game->objects.map};
   TalkResult reply;
-  if(!talk_to_character(&reply, &game->book, &query, game->objects.walkers, false,
+  if(!talk_to_character(&reply, &game->book, &query, game->objects.walkers, game->building == 8,
                         (TalkContext){0}, game->flags) || reply.script == NO_DIALOGUE) return true;
   ConversationView *talk = &game->talk;
   *talk = (ConversationView){.cursor.script=reply.script,.offer=reply.inserts[0]};
@@ -97,11 +124,90 @@ static bool talk_nearby(FieldGame *game) {
   return show_page(game);
 }
 
+static bool trainer_script(FieldGame *game, unsigned script) {
+  game->talk = (ConversationView){.cursor.script=script,.held=game->talk.held};
+  return show_page(game);
+}
+
+static bool next_match(FieldGame *game) {
+  FieldBattle *battle = &game->battle;
+  game->talk.visible = false;
+  unsigned group = training_group(&battle->rules.training, game->building, battle->rng);
+  return start_field_battle(game, group);
+}
+
+bool finish_field_training(FieldGame *game, BattlePhase outcome) {
+  DialogueState *state = &game->training;
+  if(outcome == PARTY_ESCAPED) {
+    if(!flee_battle_training(state)) return false;
+    game->balance = state->balance;
+    return true;
+  }
+  unsigned script = win_training_match(state);
+  game->balance = state->balance;
+  return script != NO_DIALOGUE && trainer_script(game, script);
+}
+
+static bool step_training(FieldGame *game, FieldControls controls) {
+  ConversationView *talk = &game->talk;
+  DialogueState *state = &game->training;
+  FieldParty *party = &game->battle.party;
+  static const unsigned directions[] = {PAD_DOWN,PAD_UP,PAD_LEFT,PAD_RIGHT};
+  unsigned pressed = 0;
+  if(controls.direction != FACE_NONE && controls.direction != talk->held)
+    pressed |= 1u<<directions[controls.direction];
+  talk->held = controls.direction;
+  if(controls.interact) pressed |= 1u<<PAD_A;
+  if(controls.leave) pressed |= 1u<<PAD_B;
+  switch(talk->prompt) {
+    case TRAIN_OFFER: case TRAIN_AGAIN: {
+      ActionResult reply = answer_dialogue(&talk->cursor, state, pressed);
+      game->balance = state->balance;
+      if(reply.effect == ACTION_CHOICE) return true;
+      if(reply.effect == ACTION_NEXT_MATCH) return next_match(game);
+      if(reply.effect == ACTION_TRAIN) return trainer_script(game, 63);
+      talk->prompt = READING;
+      return reply.effect == ACTION_CONTINUE && show_page(game);
+    }
+    case TRAIN_MENU: {
+      unsigned script = choose_training(state, &talk->selection, pressed);
+      return script == NO_DIALOGUE || trainer_script(game, script);
+    }
+    case TRAIN_CONFIRM:
+      if(pressed & ((1u<<PAD_UP)|(1u<<PAD_DOWN))) talk->selection ^= 1;
+      if(controls.leave || (controls.interact && talk->selection)) return trainer_script(game, 330);
+      if(!controls.interact) return true;
+      if(!enter_battle_training(state)) return false;
+      game->balance = state->balance;
+      return next_match(game);
+    case TRAIN_HERO:
+      switch(choose_trainee(state, &talk->selection, pressed)) {
+        case START_KI:
+          talk->prompt = TRAIN_EXERCISE;
+          return begin_ki_training(party, talk->selection) && start_ki_exercise(&talk->exercise, state);
+        case CANCEL_KI: return trainer_script(game, 63);
+        default: return true;
+      }
+    case TRAIN_EXERCISE:
+      if(talk->exercise.stage == KI_RUNNING) {
+        if(controls.autoFight) pressed |= 1u<<PAD_X;
+        if(controls.escape) pressed |= 1u<<PAD_Y;
+        tick_ki_exercise(&talk->exercise, pressed);
+        return talk->exercise.frames < KI_EXERCISE_FRAMES || resolve_ki_exercise(&talk->exercise, state);
+      }
+      if(!controls.interact) return true;
+      talk->visible = false;
+      return finish_ki_training(party);
+    default: return false;
+  }
+}
+
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
   if(game->battle.encounter.phase != NO_BATTLE) return step_field_battle(game, controls);
   advance_wait(&game->battle.rng);
+  if(game->talk.visible && game->talk.prompt != READING) return step_training(game, controls);
   if(game->talk.visible) return !controls.interact || show_page(game);
   FieldState *field = &game->field;
   game->tick++;
@@ -210,6 +316,9 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
                          game->tick)) return false;
   while(frame.count) paint_sprite(screen, &game->sprites, frame.sprites[--frame.count]);
-  if(game->talk.visible) paint_page(game, screen);
+  if(game->talk.visible) {
+    if(game->talk.prompt != TRAIN_EXERCISE) paint_page(game, screen);
+    if(game->talk.prompt != READING) draw_training_menu(game, screen);
+  }
   return true;
 }

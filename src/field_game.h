@@ -18,7 +18,12 @@ typedef struct {
   PortraitPlacement placement;
   bool more, visible;
   uint16_t offer, reward;
-  uint8_t digits[3];
+  uint8_t digits[3], amount[3];
+  enum { READING, TRAIN_OFFER, TRAIN_MENU, TRAIN_CONFIRM, TRAIN_AGAIN,
+         TRAIN_HERO, TRAIN_EXERCISE } prompt;
+  unsigned selection;
+  Facing held;
+  KiExercise exercise;
 } ConversationView;
 
 typedef struct {
@@ -52,6 +57,7 @@ typedef struct {
   DialogueBook book;
   TextFont font;
   ConversationView talk;
+  DialogueState training;
   SupportInventory inventory;
   uint16_t balance;
   uint8_t flags[STORY_BYTES];
@@ -68,6 +74,8 @@ typedef struct {
 } FieldControls;
 bool step_field_game(FieldGame *game, FieldControls controls);
 bool render_field_game(const FieldGame *game, FieldScreen screen);
+bool finish_field_training(FieldGame *game, BattlePhase outcome);
+void draw_training_menu(const FieldGame *game, FieldScreen screen);
 bool enter_battle_region(FieldGame *game);
 bool start_field_battle(FieldGame *game, unsigned group);
 bool step_field_battle(FieldGame *game, FieldControls controls);

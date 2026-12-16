@@ -616,6 +616,97 @@ static void check_screen(const FieldGame *game, const char *expected) {
   CHECK(!strcmp(digest, expected));
 }
 
+static void visit_trainer(FieldGame *game, unsigned credits) {
+  CHECK(start_field_game(game, rom, 0x100000));
+  Arrival door;
+  CHECK(building_return(&door, rom, 8));
+  game->balance = credits;
+  game->field.player.position = door.position;
+  game->field.player.facing = FACE_UP;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  CHECK(step_field_game(game, confirm) && game->building == 8);
+  CHECK(game->objects.walkers[0].id == 15);
+  for(unsigned i = 0; i < 64; i++)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP}));
+  CHECK(game->field.player.position.y == 115);
+  /* Fix the input timing sample for the two consecutive wins below. */
+  game->battle.rng = (RandomStreams){0};
+  advance_wait(&game->battle.rng);
+  CHECK(step_field_game(game, confirm) && game->talk.cursor.script == 29);
+  CHECK(step_field_game(game, confirm) && game->talk.prompt == TRAIN_OFFER);
+  CHECK(step_field_game(game, confirm) && game->talk.prompt == TRAIN_MENU);
+}
+
+static void test_field_training(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls down = {.direction=FACE_DOWN};
+  FieldControls cancel = {.direction=FACE_NONE,.leave=true};
+  visit_trainer(&game, 0);
+  CHECK(step_field_game(&game, cancel) && game.talk.cursor.script == 330);
+  CHECK(step_field_game(&game, confirm) && !game.talk.visible);
+  visit_trainer(&game, 19);
+  for(unsigned i = 0; i < 5; i++) CHECK(step_field_game(&game, confirm));
+  CHECK(!game.talk.visible && game.balance == 19 && game.training.sessionsLeft == 10);
+  visit_trainer(&game, 40);
+  for(unsigned i = 0; i < 4; i++) CHECK(step_field_game(&game, confirm));
+  CHECK(game.talk.prompt == TRAIN_CONFIRM && render_field_game(&game, screen));
+  CHECK(step_field_game(&game, confirm) && game.balance == 30);
+  for(unsigned match = 1; match <= 2; match++) {
+    CHECK(game.training.trainingMatch == match && game.training.sessionsLeft == 9);
+    for(unsigned i = 0; i < 100 && game.battle.encounter.phase != NO_BATTLE; i++) {
+      bool autoFight = game.battle.encounter.phase == ENTER_COMMANDS;
+      CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,
+                                                 .autoFight=autoFight,.interact=!autoFight}));
+    }
+    CHECK(game.talk.visible && game.talk.cursor.script == 331);
+    CHECK(step_field_game(&game, confirm) && game.talk.prompt == TRAIN_AGAIN);
+    CHECK(render_field_game(&game, screen));
+    if(match == 2) CHECK(step_field_game(&game, down));
+    else CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE}));
+    CHECK(step_field_game(&game, confirm));
+  }
+  CHECK(step_field_game(&game, confirm) && !game.talk.visible);
+  CHECK(game.balance == 50 && game.training.trainingMatch == 0 && game.building == 8);
+  CHECK(step_field_game(&game, cancel) && game.building == -1 && game.training.sessionsLeft == 9);
+
+  visit_trainer(&game, 20);
+  for(unsigned i = 0; i < 5; i++) CHECK(step_field_game(&game, confirm));
+  CHECK(game.balance == 10 && game.training.trainingMatch == 1);
+  /* Wait for a successful escape roll. */
+  for(unsigned i = 0; i < 4; i++) CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE}));
+  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.escape=true}));
+  CHECK(game.battle.encounter.phase == PARTY_ESCAPED);
+  CHECK(step_field_game(&game, confirm) && game.balance == 0 && !game.training.trainingMatch);
+  CHECK(game.building == 8 && game.training.sessionsLeft == 9);
+  game.training.sessionsLeft = 0;
+  CHECK(step_field_game(&game, confirm) && game.talk.cursor.script == 334);
+  CHECK(step_field_game(&game, confirm) && !game.talk.visible);
+
+  for(unsigned low = 0; low < 2; low++) {
+    visit_trainer(&game, 0);
+    Hero *heroes = game.battle.party.heroes;
+    if(low) heroes[1].ki = 0;
+    unsigned maximum = heroes[1].maxKi, current = heroes[1].ki;
+    CHECK(step_field_game(&game, down) && step_field_game(&game, confirm));
+    CHECK(game.talk.prompt == TRAIN_HERO && render_field_game(&game, screen));
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
+    CHECK(step_field_game(&game, confirm) && game.talk.prompt == TRAIN_EXERCISE);
+    CHECK(heroes[0].type == 1 && !heroes[1].active);
+    if(!low) {
+      for(unsigned i = 0; i < KI_EXERCISE_FRAMES; i++)
+        CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.interact=i%6==0}));
+      CHECK(game.talk.exercise.stage == KI_GAINED && game.talk.exercise.presses == 50);
+    } else CHECK(game.talk.exercise.stage == KI_TOO_LOW);
+    CHECK(render_field_game(&game, screen));
+    CHECK(step_field_game(&game, confirm) && !game.talk.visible);
+    CHECK(heroes[0].type == 0 && heroes[1].type == 1 && game.training.sessionsLeft == 9+low);
+    CHECK(heroes[1].maxKi == maximum+(low ? 0 : 5));
+    CHECK(heroes[1].ki == current-(low ? 0 : maximum/2));
+  }
+}
+
 static void test_field_player(void) {
   static FieldGame game;
   CHECK(start_field_game(&game, rom, 0x100000));
@@ -2498,6 +2589,7 @@ int main(int argc, char **argv) {
   test_story_rosters();
   test_map_changes();
   test_field_player();
+  test_field_training();
   test_field_battles();
   test_first_house();
   test_dialogue_playback();

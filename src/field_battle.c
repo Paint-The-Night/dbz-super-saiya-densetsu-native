@@ -15,7 +15,10 @@ bool enter_battle_region(FieldGame *game) {
 
 bool start_field_battle(FieldGame *game, unsigned group) {
   FieldBattle *b = &game->battle;
-  if(!begin_field_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
+  if(game->training.trainingMatch) {
+    if(!begin_group_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
+                              b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
+  } else if(!begin_field_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
                              b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *foe = &b->encounter.enemies.slots[i];
@@ -84,7 +87,9 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       return deal_next_round(battle, &b->rules.deck, &b->rng, 0, game->tick);
     }
     if(battle->phase == DEFEAT) return start_field_game(game, game->rom, 0x100000);
+    BattlePhase outcome = battle->phase;
     if(!return_to_field(battle, &b->party, &b->rules.deck, &b->rng, game->tick)) return false;
+    if(game->training.trainingMatch) return finish_field_training(game, outcome);
     pause_flight(&game->field.player);
     return enter_battle_region(game);
   }
@@ -231,6 +236,18 @@ static void describe_battle(const FieldBattle *b, char line[48]) {
   }
 }
 
+static void paint_panel(FieldScreen screen, const BattleImage *image, unsigned left,
+                        unsigned width, unsigned height) {
+  for(unsigned y = 0; y < height; y++)
+    for(unsigned x = 0; x < width; x++) {
+      unsigned color = image->color[y][x];
+      for(unsigned channel = 0; channel < 3; channel++, color >>= 5) {
+        unsigned value = color & 31;
+        screen[y+8][left+x][channel] = (value << 3) | (value >> 2);
+      }
+    }
+}
+
 bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
@@ -285,13 +302,56 @@ bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     draw_card(&image, game, battle->hand.cards[i], 16+48*i, selected);
   }
   memset(screen, 0, sizeof(FieldScreen));
-  for(unsigned y = 0; y < BATTLE_HEIGHT; y++)
-    for(unsigned x = 0; x < BATTLE_WIDTH; x++) {
-      unsigned color = image.color[y][x];
-      for(unsigned channel = 0; channel < 3; channel++, color >>= 5) {
-        unsigned value = color & 31;
-        screen[y+8][x][channel] = (value << 3) | (value >> 2);
+  paint_panel(screen, &image, 0, BATTLE_WIDTH, BATTLE_HEIGHT);
+  return true;
+}
+
+void draw_training_menu(const FieldGame *game, FieldScreen screen) {
+  const ConversationView *talk = &game->talk;
+  const DialogueState *state = &game->training;
+  BattleImage panel;
+  char line[64];
+  box(&panel, 0, 0, 240, 62, NAVY);
+  snprintf(line, sizeof line, "CREDITS %u     SESSIONS %u", game->balance, state->sessionsLeft);
+  print_line(&panel, 8, 5, CREAM, line);
+  if(talk->prompt == TRAIN_EXERCISE) {
+    const KiExercise *ki = &talk->exercise;
+    if(ki->stage == KI_RUNNING) {
+      snprintf(line, sizeof line, "TAP Z X A R     PRESSES %u", ki->presses);
+      box(&panel, 8, 44, 224, 6, RED);
+      box(&panel, 8, 44, 224*(KI_EXERCISE_FRAMES-ki->frames)/KI_EXERCISE_FRAMES, 6, GOLD);
+    } else {
+      if(ki->stage == KI_TOO_LOW) strcpy(line, "KI TOO LOW");
+      else snprintf(line, sizeof line, "MAX KI +%u    KI SPENT %u", ki->gain, ki->spent);
+      print_line(&panel, 8, 44, WHITE, "Z TO RETURN");
+    }
+    print_line(&panel, 8, 24, GOLD, line);
+  } else if(talk->prompt == TRAIN_HERO) {
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      const Hero *hero = &state->heroes[i];
+      print_line(&panel, 8+76*(i%3), 20+14*(i/3), talk->selection == i ? GOLD : WHITE,
+                 hero_available(hero) ? (hero->type ? "PICCOLO" : "GOKU") : "EMPTY");
+    }
+  } else {
+    unsigned row = talk->selection;
+    const char *first = "YES", *second = "NO";
+    if(talk->prompt == TRAIN_MENU) {
+      first = "BATTLE TRAINING";
+      second = "KI TRAINING";
+    } else if(talk->prompt == TRAIN_CONFIRM) {
+      snprintf(line, sizeof line, "ENTER FOR %u CREDITS", state->stake);
+      first = line;
+      second = "LEAVE";
+    } else {
+      row = talk->cursor.choice.row;
+      if(talk->prompt == TRAIN_AGAIN) {
+        first = "NEXT MATCH";
+        second = "TAKE PRIZE";
       }
     }
-  return true;
+    print_line(&panel, 8, 24, row ? WHITE : GOLD, first);
+    print_line(&panel, 8, 42, row ? GOLD : WHITE, second);
+    box(&panel, 8, 33+18*row, 6*strlen(row ? second : first), 1, GOLD);
+  }
+  paint_panel(screen, &panel, 8, 240, 62);
 }

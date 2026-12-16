@@ -69,6 +69,14 @@ then a card, then the indicated technique or target. Press Z to advance
 through the turns and return to the field. Victory preserves experience,
 remaining HP and Ki, and the refilled hand. Defeat restarts this demo.
 
+For training, fly northwest to the white dome near the northern coast
+at (660, 356). Land, enter and walk straight up to the counter. Press Z
+to speak, use Up or Down to choose and press Z to confirm. Battle
+training requires 20 credits at starting levels. After winning you can
+take the prize or fight again. For Ki training choose Goku or Piccolo
+with the arrows, press Z and tap Z, X, A or R for five seconds.
+Press Z after the result to return to the room.
+
 This slice starts on Earth after the opening. Field text is Japanese.
 The English command panel and turn timing are provisional. Support card
 use, battle animations, audio, saves, other worlds and automatic story
