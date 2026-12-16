@@ -54,6 +54,9 @@ typedef struct BattleCheck {
   bool checkingScript, escaping, escaped;
   uint16_t openingScript;
   RandomStreams escapeRng;
+  PlayerHand penaltyHand;
+  bool checkingPenalty, escapeLocked;
+  unsigned penalties;
   uint32_t allies, enemies;
   uint8_t openingFlags;
   EnemyParty party;

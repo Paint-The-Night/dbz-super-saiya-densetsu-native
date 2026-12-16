@@ -10,6 +10,7 @@ static void open_commands(Encounter *b) {
   b->orders = (RoundOrders){0};
   b->sequence = (AttackSequence){0};
   b->autoHeroes = false;
+  b->escapeLocked = false;
   b->round = (BattleRound){0};
   HeldCharge held = b->menu.charge;
   held.active = held.active && b->tactics.charging && held.hero < ALLY_SLOTS &&
@@ -63,7 +64,7 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
   return true;
 }
 
-static BattleOpening field_opening(const Encounter *b, RandomStreams *rng) {
+static void team_power(const Encounter *b, uint32_t *partyPower, uint32_t *enemyPower) {
   Combatants heroes = {0}, enemies = {0};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &b->heroes[i];
@@ -73,7 +74,8 @@ static BattleOpening field_opening(const Encounter *b, RandomStreams *rng) {
     const Enemy *enemy = &b->enemies.slots[i];
     if(enemy->present) enemies.power[enemies.count++] = enemy->power;
   }
-  return roll_opening(average_power(&heroes), average_power(&enemies), true, true, rng);
+  *partyPower = average_power(&heroes);
+  *enemyPower = average_power(&enemies);
 }
 
 bool begin_field_encounter(Encounter *b, BattleRules rules, const FieldParty *party,
@@ -86,16 +88,33 @@ bool begin_field_encounter(Encounter *b, BattleRules rules, const FieldParty *pa
   RandomStreams rolls = *rng;
   if(!prepare_enemy_party(&enemies, &groups[group], rules.catalog, &rolls) ||
      !begin_encounter(b, rules, group, party->heroes, &enemies, &party->hand)) return false;
-  b->opening = field_opening(b, &rolls);
+  uint32_t partyPower, enemyPower;
+  team_power(b, &partyPower, &enemyPower);
+  b->opening = roll_opening(partyPower, enemyPower, true, true, &rolls);
   if(b->opening == POWER_OPENING) b->phase = ENEMY_FLED;
   *rng = rolls;
   return true;
 }
 
+EscapeResult battle_escape(Encounter *b, EscapeRule rule, RandomStreams *rng) {
+  if(!rng || b->phase != ENTER_COMMANDS || b->escapeLocked ||
+     b->menu.step != CHOOSE_HERO || b->hand.count != HAND_SIZE) return ESCAPE_UNAVAILABLE;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(b->round.allies[i].state != UNCOMMITTED) return ESCAPE_UNAVAILABLE;
+  uint32_t partyPower, enemyPower;
+  team_power(b, &partyPower, &enemyPower);
+  if(roll_escape(partyPower, enemyPower, b->opening, rule, rng)) {
+    b->phase = PARTY_ESCAPED;
+    return ESCAPE_SUCCEEDED;
+  }
+  b->escapeLocked = weaken_hand(&b->hand);
+  return ESCAPE_FAILED;
+}
+
 bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
                      RandomStreams *rng, uint8_t phase) {
-  if((b->phase != VICTORY && b->phase != ENEMY_FLED) || !party || !deck || !rng || !b->rules.growth ||
-     b->hand.count > HAND_SIZE) return false;
+  if(b->phase != VICTORY && b->phase != ENEMY_FLED && b->phase != PARTY_ESCAPED) return false;
+  if(!party || !deck || !rng || !b->rules.growth || b->hand.count > HAND_SIZE) return false;
   FieldParty next = {.hand=b->hand};
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) next.enemyTypes[i] = b->enemies.slots[i].type;
   for(unsigned i = 0; i < GROWTH_PATHS; i++) next.fallen[i] = party->fallen[i];

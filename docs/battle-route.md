@@ -79,7 +79,23 @@ field updates, two formations, three enemy hands and one party return.
 The second fight starts with zero accumulated rewards. The report's
 `last_defeat_total` retains the seven points from the first fight.
 
-## Other outcomes
+## Player escape
+
+Run the 4,800-frame route from reset.
+
+```sh
+python3 tools/run_scenes.py --binary build/dbz-port --rom "$DBZ_ROM" --only ja_escape
+```
+
+In `tests/escape.inputs`, two down presses select Run. The attempts
+on frames 4,122, 4,197 and 4,293 weaken all five cards. The attempt on
+frame 4,389 succeeds. The report requires four `escape_checks`, three
+`escape_penalty_checks`, one return to the field and 729 field updates.
+It also checks for zero initiative, hit and experience calculations.
+The [portable escape test](portable.md#player-escape) checks all five
+cards after the party returns.
+
+## Enemy retreat
 
 The 5,700-frame `ja_flight_event` scene starts north 13 frames earlier
 and the enemy flees. The standalone test follows the formation and card

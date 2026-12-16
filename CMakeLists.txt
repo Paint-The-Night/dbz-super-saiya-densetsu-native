@@ -52,7 +52,8 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}" AND NOT EMSCRIPTEN)
   target_link_libraries(test-routes PRIVATE dbz_engine)
   add_test(NAME engine_routes COMMAND test-routes "${DBZ_TEST_ROM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight-event.inputs"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/victory.inputs" "${CMAKE_CURRENT_SOURCE_DIR}/tests/technique.inputs"
-    "${CMAKE_CURRENT_SOURCE_DIR}/tests/follow-up.inputs" "${CMAKE_CURRENT_SOURCE_DIR}/tests/disable.inputs")
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/follow-up.inputs" "${CMAKE_CURRENT_SOURCE_DIR}/tests/disable.inputs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/escape.inputs")
 endif()
 if(DBZ_ENGINE_ONLY)
   return()
@@ -133,6 +134,10 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
     --binary $<TARGET_FILE:dbz-port> --rom "${DBZ_TEST_ROM}")
   set_tests_properties(scene_regression PROPERTIES LABELS "scene;gameplay" TIMEOUT 600)
   if(DBZ_EXTENDED_TESTS)
+    add_test(NAME escape_equivalence COMMAND ${Python3_EXECUTABLE}
+      "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_scenes.py"
+      --binary $<TARGET_FILE:dbz-port> --rom "${DBZ_TEST_ROM}" --only ja_escape)
+    set_tests_properties(escape_equivalence PROPERTIES LABELS "extended;gameplay" TIMEOUT 300)
     add_test(NAME flight_equivalence COMMAND ${Python3_EXECUTABLE}
       "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_scenes.py"
       --binary $<TARGET_FILE:dbz-port> --rom "${DBZ_TEST_ROM}" --only ja_flight_event)

@@ -373,7 +373,32 @@ static void test_field_party(void) {
   CHECK(!return_to_field(&b, &field, &deck, &rng, 0));
 }
 
+static void test_escape_menu(void) {
+  CHECK(cycle_battle_option(OPTION_FIGHT, true, false) == OPTION_MENU);
+  CHECK(cycle_battle_option(OPTION_MENU, false, false) == OPTION_FIGHT);
+  CHECK(cycle_battle_option(OPTION_MENU, true, true) == OPTION_CARDS);
+  CHECK(cycle_battle_option(OPTION_CARDS, false, true) == OPTION_MENU);
+  Hero heroes[ALLY_SLOTS] = {hero};
+  EnemyParty party = {.count=1, .slots={rival}};
+  PlayerHand hand = {.count=HAND_SIZE};
+  for(unsigned i = 0; i < HAND_SIZE; i++) hand.cards[i] = (BattleCard){2,1,i};
+  Encounter b;
+  CHECK(begin_encounter(&b, rules, 0, heroes, &party, &hand));
+  RandomStreams rng = {123,456};
+  CHECK(battle_escape(&b, ESCAPE_BLOCKED, &rng) == ESCAPE_FAILED);
+  CHECK(b.escapeLocked && b.phase == ENTER_COMMANDS);
+  CHECK(battle_escape(&b, ESCAPE_NORMAL, &rng) == ESCAPE_UNAVAILABLE);
+  CHECK(battle_confirm(&b, 0));
+  CHECK(battle_escape(&b, ESCAPE_NORMAL, &rng) == ESCAPE_UNAVAILABLE);
+  CHECK(rng.first == 123 && rng.second == 456);
+  CHECK(begin_encounter(&b, rules, 0, heroes, &party, &hand));
+  CHECK(battle_escape(&b, ESCAPE_GUARANTEED, &rng) == ESCAPE_SUCCEEDED);
+  CHECK(!battle_confirm(&b, 0) && b.phase == PARTY_ESCAPED);
+  CHECK(rng.first == 123 && rng.second == 456);
+}
+
 int main(void) {
+  test_escape_menu();
   test_field_party();
   test_lost_turn();
   test_shared_defense_limit();

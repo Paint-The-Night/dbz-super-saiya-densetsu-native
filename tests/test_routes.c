@@ -87,7 +87,7 @@ static void test_first_party(unsigned group) {
   for(unsigned i = 0; i < HAND_SIZE; i++) check_card(field.hand.cards[i], original.cards[i]);
 }
 
-typedef enum { ESCAPE_ROUTE, BASIC_ROUTE, TECHNIQUE_ROUTE, FOLLOW_UP_ROUTE, DISABLE_ROUTE } BattleRoute;
+typedef enum { RETREAT_ROUTE, BASIC_ROUTE, TECHNIQUE_ROUTE, FOLLOW_UP_ROUTE, DISABLE_ROUTE, ESCAPE_ROUTE } BattleRoute;
 
 static void replay_commands(Encounter *b, const unsigned *pressed, unsigned start, unsigned end) {
   CommandMenu *menu = &b->menu;
@@ -155,8 +155,42 @@ static void replay_disable(Encounter *b, FieldParty *field, const PlayerDeck *de
   CHECK(!return_to_field(b, field, deck, &rng, 0xe6));
 }
 
-static void test_victory(unsigned group, const unsigned *pressed, BattleRoute route,
-                         FieldParty *field) {
+/* Dialogue and transitions supply the ready frames and the seeds observed
+ * at $01:AD04. Preserve the selection when the options reappear. */
+static void replay_escape(Encounter *b, FieldParty *field, const PlayerDeck *deck,
+                          const unsigned *pressed) {
+  const unsigned ready[] = {4036,4180,4276,4372};
+  const unsigned attempts[] = {4122,4197,4293,4389};
+  const RandomStreams samples[] = {{0x0859,0x31b3},{0xedeb,0x4003},
+                                   {0x126d,0xdfd7},{0x394c,0x734d}};
+  const uint16_t after[] = {0x29ce,0xa5a8,0x5c32,0x1e8d};
+  BattleOption option = OPTION_FIGHT;
+  for(unsigned i = 0; i < 4; i++) {
+    unsigned frame = ready[i];
+    while(frame < 4421 && !(pressed[frame] & 256)) {
+      if(pressed[frame] & 48)
+        option = cycle_battle_option(option, pressed[frame] & 16, b->escapeLocked);
+      frame++;
+    }
+    CHECK(frame == attempts[i] && option == OPTION_RUN);
+    RandomStreams rng = samples[i];
+    EscapeResult result = battle_escape(b, ESCAPE_NORMAL, &rng);
+    CHECK(result == (i == 3 ? ESCAPE_SUCCEEDED : ESCAPE_FAILED));
+    CHECK(rng.first == after[i] && rng.second == samples[i].second);
+    CHECK(!b->escapeLocked && b->hand.count == HAND_SIZE);
+    CHECK(b->phase == (i == 3 ? PARTY_ESCAPED : ENTER_COMMANDS));
+  }
+  RandomStreams rng = {0xc379,0xd043};
+  CHECK(return_to_field(b, field, deck, &rng, 0));
+  CHECK(rng.first == 0xc379 && rng.second == 0xd043);
+  CHECK(!field->heroes[0].experience && !field->heroes[1].experience);
+  CHECK(field->heroes[0].hp == 80 && field->heroes[1].hp == 77);
+  const BattleCard weakened[] = {{2,2,1},{1,1,3},{5,1,5},{4,4,6},{5,5,0}};
+  for(unsigned i = 0; i < HAND_SIZE; i++) check_card(field->hand.cards[i], weakened[i]);
+}
+
+static void test_battle_route(unsigned group, const unsigned *pressed, BattleRoute route,
+                              FieldParty *field) {
   bool technique = route == TECHNIQUE_ROUTE;
   BattleAssets assets;
   CHECK(load_battle_assets(&assets, rom));
@@ -173,6 +207,10 @@ static void test_victory(unsigned group, const unsigned *pressed, BattleRoute ro
   CHECK(enemy->hp == 45 && enemy->power == 338 && enemy->defense == 20);
   check_card(enemy->card, (BattleCard){1,2,4});
   CHECK(!battle.plans[0].moveIndex && !battle.plans[0].autoTarget);
+  if(route == ESCAPE_ROUTE) {
+    replay_escape(&battle, field, &assets.deck, pressed);
+    return;
+  }
   replay_commands(&battle, pressed, 3978, 4289);
   if(route == DISABLE_ROUTE) {
     replay_disable(&battle, field, &assets.deck, pressed);
@@ -257,7 +295,8 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
    * Each resumes with a different frame counter. */
   frame = 1735;
   uint8_t counter = 23;
-  while(frame < 7501) {
+  unsigned limit = route == ESCAPE_ROUTE ? 4800 : 7501;
+  while(frame < limit) {
     CHECK(ticks < 833);
     uint16_t points[] = {state.player.position.x, state.player.position.y,
                          state.camera.position.x, state.camera.position.y};
@@ -290,17 +329,21 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
         test_second_encounter(&field, result.group);
         return;
       }
-      if(route == ESCAPE_ROUTE) {
+      if(route == RETREAT_ROUTE) {
         CHECK(frame == 3540 && result.group == 3);
         test_first_party(result.group);
         frame = 5124;
         counter = 237;
       } else {
         CHECK(frame == 3314);
-        test_victory(result.group, pressed, route, &field);
-        if(route != DISABLE_ROUTE) return;
-        frame = 6987;
-        counter = 6;
+        test_battle_route(result.group, pressed, route, &field);
+        if(route == ESCAPE_ROUTE) {
+          frame = 4640;
+          counter = 68;
+        } else if(route == DISABLE_ROUTE) {
+          frame = 6987;
+          counter = 6;
+        } else return;
       }
       encounters++;
       pause_flight(&state.player);
@@ -334,10 +377,18 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
     frame++;
     counter++;
   }
-  CHECK(route == ESCAPE_ROUTE);
-  CHECK(ticks == 833 && animation == 59 && encounters == 1);
-  CHECK(rows == 178 && steps == 361 && state.player.stopped);
+  CHECK(animation == 59 && encounters == 1 && state.player.stopped);
   char hash[65];
+  if(route == ESCAPE_ROUTE) {
+    CHECK(ticks == 729);
+    dbz_sha256(trace, ticks * 8, hash);
+    CHECK(!strcmp(hash, "12f26a4b9ecc3575ecc0fed58454a0dd47d31a7ae0a95bef3715f6a8cef96d8f"));
+    dbz_sha256(timing, ticks * 5, hash);
+    CHECK(!strcmp(hash, "a9c0c64f61af3bad815ac3d88f3051bb9beebb6d1bc08ce298b14ba94c3f3367"));
+    return;
+  }
+  CHECK(route == RETREAT_ROUTE && ticks == 833);
+  CHECK(rows == 178 && steps == 361);
   dbz_sha256(trace, sizeof trace, hash);
   CHECK(!strcmp(hash, "5143af083434f1ee219c7d2c05548fdea7501424cda658313b7eea0af324bf56"));
 }
@@ -525,17 +576,18 @@ static void test_disable_first_enemy(void) {
 
 int main(int argc, char **argv) {
   size_t size;
-  CHECK(argc == 7);
+  CHECK(argc == 8);
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000);
   static TerrainAssets assets;
   static TerrainArt art;
   CHECK(load_overworld(&assets, &art, rom));
-  test_flight_path(&assets.map, argv[2], ESCAPE_ROUTE);
+  test_flight_path(&assets.map, argv[2], RETREAT_ROUTE);
   test_flight_path(&assets.map, argv[3], BASIC_ROUTE);
   test_flight_path(&assets.map, argv[4], TECHNIQUE_ROUTE);
   test_flight_path(&assets.map, argv[5], FOLLOW_UP_ROUTE);
   test_flight_path(&assets.map, argv[6], DISABLE_ROUTE);
+  test_flight_path(&assets.map, argv[7], ESCAPE_ROUTE);
   test_late_group_selection();
   test_enemy_effects();
   test_disable_first_enemy();

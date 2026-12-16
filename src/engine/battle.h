@@ -149,6 +149,11 @@ typedef struct {
 /* A rare opening catches the enemy off guard. A successful power
  * comparison makes the enemy flee before the party chooses commands. */
 typedef enum { STANDARD_OPENING, RARE_OPENING, POWER_OPENING } BattleOpening;
+typedef enum { OPTION_FIGHT, OPTION_CARDS, OPTION_RUN, OPTION_MENU } BattleOption;
+BattleOption cycle_battle_option(BattleOption current, bool up, bool escapeLocked);
+/* Apply a failed escape to a full hand. True when Run is now unavailable. */
+bool weaken_hand(PlayerHand *hand);
+
 typedef enum { ESCAPE_NORMAL, ESCAPE_BLOCKED, ESCAPE_GUARANTEED } EscapeRule;
 
 /* Empty or oversized teams return the division-by-zero sentinel 0xffffff. */

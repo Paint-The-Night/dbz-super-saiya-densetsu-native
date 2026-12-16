@@ -688,6 +688,24 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
       }
       c->openingScripts++;
       break;
+    case 0x0198b3:
+      if(!mapped) { c->skipped++; return; }
+      c->penaltyHand.count = HAND_SIZE;
+      for(unsigned i = 0; i < HAND_SIZE; i++) {
+        const uint8_t *p = ram + 0x143 + 6*i;
+        c->penaltyHand.cards[i] = (BattleCard){p[0],p[1],p[2]};
+      }
+      c->escapeLocked = weaken_hand(&c->penaltyHand);
+      c->checkingPenalty = true;
+      break;
+    case 0x0198bb:
+      if(!c->checkingPenalty) return;
+      for(unsigned i = 0; i < HAND_SIZE; i++)
+        c->failed |= !same_card(c->penaltyHand.cards[i], ram + 0x143 + 6*i);
+      c->failed |= ((ram[0xc41] & 128) != 0) != c->escapeLocked;
+      c->checkingPenalty = false;
+      c->penalties++;
+      break;
     case 0x01ad04: {
       if(!mapped) { c->skipped++; return; }
       read_team_power(c, ram);
@@ -702,6 +720,7 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
     case 0x01ad2b:
       if(!c->escaping) return;
       c->failed |= y != (c->escaped ? 13u : 14u) || !same_streams(c->escapeRng, ram);
+      if(c->escaped) c->exitPhase = PARTY_ESCAPED;
       c->escaping = false;
       c->escapeChecks++;
       break;

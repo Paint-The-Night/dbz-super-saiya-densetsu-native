@@ -22,11 +22,12 @@ typedef struct {
   bool ready;
 } RoundOrders;
 
-typedef enum { NO_BATTLE, ENTER_COMMANDS, TAKING_TURNS, NEED_CARDS, VICTORY, DEFEAT, ENEMY_FLED } BattlePhase;
+typedef enum { NO_BATTLE, ENTER_COMMANDS, TAKING_TURNS, NEED_CARDS, VICTORY, DEFEAT, ENEMY_FLED, PARTY_ESCAPED } BattlePhase;
 typedef struct {
   BattleRules rules;
   BattlePhase phase;
   BattleOpening opening;
+  bool escapeLocked;
   unsigned group;
   Hero heroes[ALLY_SLOTS];
   EnemyParty enemies;
@@ -104,7 +105,12 @@ bool begin_field_encounter(Encounter *battle, BattleRules rules, const FieldPart
                            const EnemyFormation *groups, size_t count, unsigned group,
                            RandomStreams *rng);
 
-/* Ordinary victory or enemy retreat. Preserve previously fallen heroes in the supplied field
+typedef enum { ESCAPE_UNAVAILABLE, ESCAPE_FAILED, ESCAPE_SUCCEEDED } EscapeResult;
+/* Choose Run before committing any hero. Failure leaves the party at
+ * the options menu with weaker cards. */
+EscapeResult battle_escape(Encounter *battle, EscapeRule rule, RandomStreams *rng);
+
+/* Victory or either side escaping. Preserve previously fallen heroes in the supplied field
  * party. The caller supplies the random streams and phase at the final deal. */
 bool return_to_field(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
                      RandomStreams *rng, uint8_t phase);

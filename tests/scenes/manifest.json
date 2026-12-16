@@ -81,6 +81,29 @@
       "diverge_after": 750
     },
     {
+      "id": "ja_escape",
+      "mode": "verify",
+      "lang": "ja",
+      "frames": 4800,
+      "inputs": "tests/escape.inputs",
+      "verify": true,
+      "extended": true,
+      "expected_counts": {
+        "escape_checks": 4,
+        "escape_penalty_checks": 3,
+        "party_return_checks": 1,
+        "enemy_retreats": 0,
+        "player_card_checks": 5,
+        "enemy_hand_checks": 1,
+        "initiative_checks": 0,
+        "hit_checks": 0,
+        "experience_checks": 0,
+        "field_checks": 729,
+        "battle_skipped": 0
+      },
+      "notes": "Three failed attempts weaken the hand before the party escapes on the fourth."
+    },
+    {
       "id": "ja_flight_event",
       "mode": "verify",
       "lang": "ja",

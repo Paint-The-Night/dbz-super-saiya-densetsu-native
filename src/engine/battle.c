@@ -169,6 +169,24 @@ BattleOpening roll_opening(uint32_t allies, uint32_t enemies, bool enabled,
   return draw_percent(rng) < opening_threshold(allies, enemies) ? POWER_OPENING : STANDARD_OPENING;
 }
 
+BattleOption cycle_battle_option(BattleOption current, bool up, bool escapeLocked) {
+  do {
+    current = (BattleOption)((current + (up ? 3 : 1)) % 4);
+  } while(escapeLocked && current == OPTION_RUN);
+  return current;
+}
+
+bool weaken_hand(PlayerHand *hand) {
+  bool minimum = true;
+  for(unsigned i = 0; i < HAND_SIZE; i++) {
+    BattleCard *card = &hand->cards[i];
+    if(card->attack > 1) card->attack--;
+    if(card->defense > 1) card->defense--;
+    if(card->attack != 1 || card->defense != 1) minimum = false;
+  }
+  return minimum;
+}
+
 bool roll_escape(uint32_t allies, uint32_t enemies, BattleOpening opening,
                  EscapeRule rule, RandomStreams *rng) {
   if(rule == ESCAPE_BLOCKED) return false;

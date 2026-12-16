@@ -1449,6 +1449,27 @@ static void test_openings(void) {
   CHECK(check.escapeChecks == 8192);
 }
 
+static void test_escape_penalties(void) {
+  unsigned before = check.penalties;
+  /* Independently exercise each attack and defense rank at the floor,
+   * one step above it and above the lockout threshold. */
+  for(unsigned base = 1; base <= 2; base++) {
+    for(unsigned mask = 0; mask < (1u << (HAND_SIZE * 2)); mask++) {
+      memset(ram, 0, sizeof ram);
+      ram[0xc41] = 128;
+      for(unsigned i = 0; i < HAND_SIZE; i++) {
+        uint8_t *p = ram + 0x143 + 6*i;
+        p[0] = base + ((mask >> (2*i)) & 1);
+        p[1] = base + ((mask >> (2*i+1)) & 1);
+        p[2] = (mask+i)%7;
+      }
+      run(0x0198b3);
+      CHECK((ram[0xc41] == 128) == (base == 1 || mask == 0));
+    }
+  }
+  CHECK(check.penalties == before + 2048);
+}
+
 static void test_party_return(void) {
   unsigned before = check.returns;
   for(unsigned mask = 1; mask < (1u << ALLY_SLOTS); mask++) {
@@ -1564,6 +1585,7 @@ int main(int argc, char **argv) {
   test_family_search();
   test_round_orders();
   test_openings();
+  test_escape_penalties();
   test_substitution();
   test_experience();
   test_move_tables();

@@ -343,9 +343,25 @@ comparison as the opening. The four success thresholds are 25, 40, 50
 and 77 out of 101. The first random stream discards draws above 100.
 
 The CPU test compares the selected script ($0D on success, $0E on
-failure) and both random streams at $01:AD2B. The function resolves
-the choice only. The field replay exercises an enemy retreat. It does
-not yet play through a player escape menu or a failed escape penalty.
+failure) and both random streams at $01:AD2B. For a full hand, call
+`battle_escape` before committing any heroes. The main options wrap
+in the order Fight, Cards, Run, Menu. Use `cycle_battle_option` for
+up and down presses and pass the encounter's `escapeLocked` flag.
+
+Failure leaves the party in `ENTER_COMMANDS`. At $01:C492 the game
+reduces the attack and defense of each card by one, with a floor of
+one. Suits and card positions stay unchanged. At $01:98DF, if all ten
+ranks now equal one, the options menu drops Run until the next round.
+Otherwise the cursor stays on Run. The CPU tests exercise 2,048 rank
+combinations across these two routines. Success sets `PARTY_ESCAPED`.
+Call `return_to_field` to retain the current hand without a reward.
+
+The `ja_escape` scene uses `tests/escape.inputs` from reset. The portable
+route supplies the menu ready frames and random samples for each
+attempt. With mean party power 412 and enemy power 338, draws of 78,
+40 and 50 fail against a threshold of 40. The fourth draw, 13, succeeds.
+Neither side attacks. The final cards in attack, defense, suit order
+are (2,2,1), (1,1,3), (5,1,5), (4,4,6) and (5,5,0).
 
 ### Enemy placement and drawing
 
@@ -877,7 +893,7 @@ readers and executes no cartridge instructions.
    with the chosen cards. Enemy move cycle positions carry over. On `VICTORY`
    the heroes already have their experience and level gains. On `DEFEAT`
    no rewards are distributed.
-5. After ordinary victories or enemy retreats call `return_to_field` with a persistent
+5. After a victory or either side escaping, call `return_to_field` with a persistent
    `FieldParty` initialized to zero for a new game. Pass it to
    `begin_field_encounter` for the next group. The completed battle enters
    `NO_BATTLE`, preventing a second refill.

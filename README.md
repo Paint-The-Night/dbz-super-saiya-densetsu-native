@@ -45,13 +45,15 @@ cmake --build build-engine
 ctest --test-dir build-engine --output-on-failure
 ```
 
-For the five recorded field routes, configure with a local Rev 1 image.
+For the six recorded field routes, configure with a local Rev 1 image.
 The [battle loop](src/engine/encounter.h) runs four of these routes
 through victory. After the two-round fight the replay
 [returns to the field](docs/portable.md#return-to-the-field), flies east
 and takes the same heroes and cards into a second encounter.
 On the fifth route the engine rolls an enemy retreat and resumes flight
-without awarding experience. These tests run without an emulator
+without awarding experience. On the sixth the player tries to escape
+four times and keeps the weakened hand after returning to the field.
+These tests run without an emulator
 and use [recorded timing and random samples](docs/portable.md#battle-loop).
 
 ```sh
@@ -170,11 +172,12 @@ build/dbz-port --rom "$DBZ_ROM" \
 The [battle replays](docs/battle-route.md) compare ordinary attacks, a follow-up
 and a technique that costs two Ki. The fourth fight uses a disabling
 technique and ends in round two after the enemy loses its turn. All four
-victories award seven experience points. With extended tests enabled,
-run these fights from reset.
+victories award seven experience points. The escape test follows three
+failed attempts and a successful fourth attempt. With extended tests
+enabled, run these scenes from reset.
 
 ```sh
-ctest --test-dir build -R '(victory|technique|follow_up|disable)_equivalence' --output-on-failure
+ctest --test-dir build -R '(victory|technique|follow_up|disable|escape)_equivalence' --output-on-failure
 ```
 
 For caller diagnosis, `DBZ_DISABLE_NATIVE_AT=BB:AAAA` forces one native entry

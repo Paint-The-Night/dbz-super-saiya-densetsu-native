@@ -392,6 +392,7 @@ int main(int argc,char **argv) {
   fprintf(report,"\"enemy_backdrop_checks\":%u,", battle.backdrops);
   fprintf(report,"\"enemy_position_checks\":%u,\"enemy_sprite_checks\":%u,",
           battle.positions, battle.compositions);
+  fprintf(report,"\"escape_penalty_checks\":%u,", battle.penalties);
   fprintf(report,"\"opening_script_checks\":%u,\"enemy_retreats\":%u,\"escape_checks\":%u,",
           battle.openingScripts, battle.retreats, battle.escapeChecks);
   fprintf(report,"\"battle_opening_checks\":%u,", battle.openings);
