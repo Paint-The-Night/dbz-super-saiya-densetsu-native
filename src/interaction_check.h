@@ -1,6 +1,6 @@
 #ifndef INTERACTION_CHECK_H
 #define INTERACTION_CHECK_H
-#include "object_assets.h"
+#include "engine/residents.h"
 
 typedef struct {
   uint8_t map, object, kind, event, eventFlag, state, mode, scene, command, argument;

@@ -1,7 +1,7 @@
 #include "field_game.h"
 #include "story_assets.h"
 #include "dialogue_assets.h"
-#include "object_assets.h"
+#include "engine/residents.h"
 #include "actor_assets.h"
 #include "battle_assets.h"
 #include "engine/encounter.h"
@@ -286,7 +286,7 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
   CHECK(start_overworld(&state, map, rom));
   FieldObjects objects;
   const uint8_t flags[STORY_BYTES] = {0};
-  CHECK(load_field_objects(&objects, rom, 0, flags));
+  CHECK(load_field_objects(&objects, 0, flags));
   EncounterZone zone;
   EncounterRegions regions;
   CHECK(load_regions(&regions, rom, objects.map));
@@ -1054,7 +1054,7 @@ static void test_field_battles(void) {
 static void test_first_house(void) {
   static TerrainAssets terrain;
   static ActorAssets art;
-  CHECK(load_actor_assets(&art, rom, 0x100000));
+  CHECK(load_actor_assets(&art));
   FieldState field;
   FieldObjects objects;
   uint8_t flags[STORY_BYTES] = {0};
@@ -1062,7 +1062,7 @@ static void test_first_house(void) {
   MapExits exits;
   CHECK(story_arrival(&arrival, rom, 0));
   CHECK(load_arrival(&terrain, &field, &exits, rom, arrival, 0));
-  CHECK(load_field_objects(&objects, rom, arrival.map, flags));
+  CHECK(load_field_objects(&objects, arrival.map, flags));
   ActorFrame frame = {0};
   WorldView view = {.camera=field.camera.position, .bottom=240};
   CHECK(draw_field_objects(&frame, &art, &objects, view, 0) && frame.count);
@@ -1078,7 +1078,7 @@ static void test_first_house(void) {
   CHECK(!step.step.moved && contact.kind == CONTACT_OBJECT && contact.target == 0);
   CHECK(building_arrival(&arrival, contact.target, field.player.facing, false));
   CHECK(load_arrival(&terrain, &field, &exits, rom, arrival, 0));
-  CHECK(load_room_objects(&objects, rom, contact.target, flags));
+  CHECK(load_room_objects(&objects, contact.target, flags));
   CHECK(objects.map == arrival.map && objects.walkers[2].occupied && !objects.walkers[3].occupied);
   frame.count = 0;
   view.camera = field.camera.position;
@@ -1210,11 +1210,11 @@ static void test_battle_training(void) {
   FieldObjects field;
   uint8_t flags[STORY_BYTES] = {0};
   CHECK(load_dialogue_book(&book, rom));
-  CHECK(load_field_objects(&field, rom, 0, flags));
+  CHECK(load_field_objects(&field, 0, flags));
   unsigned slot = 0;
   while(slot < WORLD_SLOTS && field.objects[slot].id != 8) slot++;
   CHECK(slot < WORLD_SLOTS && field.objects[slot].occupied);
-  CHECK(load_room_objects(&field, rom, 8, flags));
+  CHECK(load_room_objects(&field, 8, flags));
   slot = 0;
   while(slot < WALKER_SLOTS && field.walkers[slot].id != 15) slot++;
   CHECK(slot < WALKER_SLOTS);
@@ -1326,7 +1326,7 @@ static void test_search_rewards(void) {
     unsigned id = credit ? 194 : 186;
     uint8_t flags[STORY_BYTES] = {0};
     FieldObjects field;
-    CHECK(load_field_objects(&field, rom, map, flags));
+    CHECK(load_field_objects(&field, map, flags));
     unsigned slot = 0;
     while(slot < WORLD_SLOTS && field.objects[slot].id != id) slot++;
     CHECK(slot < WORLD_SLOTS && field.objects[slot].kind == 15);
@@ -1343,7 +1343,7 @@ static void test_search_rewards(void) {
     CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended);
     if(credit) CHECK(state.balance == 60 && inventory.count == 0);
     else CHECK(inventory.count == 1 && inventory.cards[0].type == 22);
-    CHECK(load_field_objects(&field, rom, map, flags));
+    CHECK(load_field_objects(&field, map, flags));
     CHECK(field.objects[slot].kind == 16);
     CHECK(search_scenery(&state, &book, &query, field.objects, 0) == 6);
   }
@@ -1415,7 +1415,7 @@ static void test_scene_battle(void) {
   ActorAssets art;
   CHECK(load_story_assets(&story, rom, 0x100000));
   CHECK(load_battle_assets(&assets, rom));
-  CHECK(load_actor_assets(&art, rom, 0x100000));
+  CHECK(load_actor_assets(&art));
   StoryProgram program = story_program(&story);
   StoryCursor cursor;
   CHECK(begin_story(&cursor, &program, 25));
@@ -2088,7 +2088,7 @@ static void test_opening_rejoin(void) {
   StoryAssets data;
   ActorAssets assets;
   CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_actor_assets(&assets, rom, 0x100000));
+  CHECK(load_actor_assets(&assets));
   StoryProgram program = story_program(&data);
   uint8_t flags[STORY_BYTES] = {0};
   StoryCursor cursor;
@@ -2271,7 +2271,7 @@ static void test_room_and_cast(void) {
   StoryAssets data;
   ActorAssets art;
   CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_actor_assets(&art, rom, 0x100000));
+  CHECK(load_actor_assets(&art));
   StoryProgram program = story_program(&data);
   uint8_t flags[STORY_BYTES] = {8};
   StoryCursor cursor;
@@ -2477,7 +2477,7 @@ static void test_recruitment_events(void) {
   FieldParty party = {0};
   uint8_t count = 0, flags[STORY_BYTES] = {0};
   FieldObjects field;
-  CHECK(load_field_objects(&field, rom, 5, flags));
+  CHECK(load_field_objects(&field, 5, flags));
   SupportInventory cards = {0};
   DialogueState state = {.heroes=party.heroes,.inventory=&cards,.flags=flags,.map=5};
   static const unsigned events[] = {5,7,8};
@@ -2518,7 +2518,7 @@ static void test_recruitment_events(void) {
   static const unsigned paths[] = {3,5,4,6};
   for(unsigned i = 0; i < 4; i++)
     CHECK(party.heroes[i].path == paths[i] && party.heroes[i].level == 8);
-  CHECK(load_field_objects(&field, rom, 5, flags));
+  CHECK(load_field_objects(&field, 5, flags));
   for(unsigned i = 0; i < WALKER_SLOTS; i++)
     CHECK(!field.walkers[i].occupied || field.walkers[i].id < 50 || field.walkers[i].id > 53);
 }

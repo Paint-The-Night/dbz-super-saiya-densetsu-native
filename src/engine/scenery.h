@@ -18,4 +18,10 @@ extern const uint8_t scenery_sources[SCENERY_LISTS], scenery_flags[CHANGING_OBJE
 extern const ActorPose scenery_poses[WORLD_POSES];
 
 bool load_scenery(FieldObjects *field, unsigned list, const uint8_t flags[STORY_BYTES]);
+
+typedef struct { unsigned map; WorldPoint position; Facing facing; } Arrival;
+bool building_arrival(Arrival *out, unsigned building,
+                      Facing facing, bool eventActive);
+/* Ordinary return through the door. Scripted relocations supply their own coordinates. */
+bool building_return(Arrival *out, unsigned building);
 #endif

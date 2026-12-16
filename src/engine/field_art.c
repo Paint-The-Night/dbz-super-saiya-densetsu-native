@@ -108,3 +108,31 @@ bool load_story_art(StoryArt *art, StoryCommand cue,
   *art = (StoryArt){.source=tiles,.length=length,.destination=dest,.direction=cue.detail};
   return true;
 }
+
+static void paint_sprite(uint8_t screen[][256][3], unsigned height, const FieldSpriteArt *art, Sprite sprite) {
+  const Palette *palette = &art->palettes[(sprite.attributes >> 1) & 7];
+  unsigned size = sprite.large ? 16 : 8;
+  unsigned base = (sprite.attributes & 1) * 256;
+  for(unsigned ty = 0; ty < size; ty += 8) {
+    for(unsigned tx = 0; tx < size; tx += 8) {
+      unsigned tile = (sprite.tile + 16*(ty/8) + tx/8) % 256;
+      uint8_t pixels[8][8];
+      decode_tile_4bpp(art->tiles+32*(base+tile), pixels);
+      for(unsigned y = 0; y < 8; y++) {
+        unsigned row = sprite.y + (sprite.attributes & 128 ? size-1-ty-y : ty+y);
+        if(row >= height) continue;
+        for(unsigned x = 0; x < 8; x++) {
+          unsigned col = sprite.x + (sprite.attributes & 64 ? size-1-tx-x : tx+x);
+          if(col < 256 && pixels[y][x])
+            color_pixel(screen[row][col], palette->colors[pixels[y][x]]);
+        }
+      }
+    }
+  }
+}
+
+void paint_field_sprites(uint8_t screen[][256][3], unsigned height,
+                         const FieldSpriteArt *art, const ActorFrame *frame) {
+  for(unsigned i = frame->count; i-- > 0;)
+    paint_sprite(screen, height, art, frame->sprites[i]);
+}

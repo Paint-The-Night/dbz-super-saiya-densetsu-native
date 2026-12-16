@@ -89,3 +89,10 @@ bool load_strips(uint8_t (*tiles)[8][8], unsigned count, unsigned colors,
   }
   return used == count;
 }
+
+void color_pixel(uint8_t pixel[3], unsigned color) {
+  for(unsigned c = 0; c < 3; c++, color >>= 5) {
+    unsigned value = color & 31;
+    pixel[c] = (value << 3) | (value >> 2);
+  }
+}

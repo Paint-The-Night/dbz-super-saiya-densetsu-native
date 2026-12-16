@@ -9,6 +9,22 @@ static void word(uint8_t *out, unsigned value) {
   out[1] = value >> 8;
 }
 
+size_t pack_pose(uint8_t *out, const ActorPose *pose) {
+  if(!pose || !pose->count || pose->count > WORLD_PART_LIMIT) return 0;
+  uint8_t *dst = out;
+  *dst++ = pose->large;
+  for(unsigned j = 0; j < pose->count; j++) {
+    SpritePart part = pose->parts[j];
+    if(part.dy == -128) return 0;
+    *dst++ = part.dy;
+    *dst++ = part.tile;
+    *dst++ = part.attributes;
+    *dst++ = part.dx;
+  }
+  *dst++ = 0x80;
+  return dst-out;
+}
+
 static bool pack_sets(Section *out) {
   static uint8_t compressed[FIELD_SHEETS][PACKED_CAPACITY(MAX_FIELD_TILES*32)];
   static uint8_t table[0x8584-0x8302];
@@ -108,18 +124,9 @@ size_t pack_field_art(Section *out) {
       if(pose->parts != scenery_poses[source].parts) return 0;
       continue;
     }
-    if(pose->count > WORLD_PART_LIMIT) return 0;
-    uint8_t *dst = poses[i];
-    *dst++ = pose->large;
-    for(unsigned j = 0; j < pose->count; j++) {
-      SpritePart part = pose->parts[j];
-      *dst++ = part.dy;
-      *dst++ = part.tile;
-      *dst++ = part.attributes;
-      *dst++ = part.dx;
-    }
-    *dst++ = 0x80;
-    out[count++] = (Section){0x8000+pose_address[i], dst-poses[i], poses[i]};
+    size_t size = pack_pose(poses[i], pose);
+    if(!size) return 0;
+    out[count++] = (Section){0x8000+pose_address[i], size, poses[i]};
   }
   out[count++] = (Section){0x1002e, sizeof shapes, shapes};
   out[count++] = (Section){0x163fb, sizeof rooms, rooms};

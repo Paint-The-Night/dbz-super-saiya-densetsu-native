@@ -30,11 +30,11 @@ void predict_walkers(ActorCheck *check, const uint8_t *ram) {
       check->walker_skipped++;
       return;
     }
-    unsigned first = check->assets.walkerStart[type];
+    unsigned first = walker_start[type];
     slots[i] = (Walker){
       .position = {word(record+2), word(record+4)},
       .poses = &check->assets.walkerPoses[first],
-      .poseCount = check->assets.walkerStart[type+1] - first,
+      .poseCount = walker_start[type+1] - first,
       .frame = record[6] & 127, .fixed = (record[6] & 128) != 0
     };
   }

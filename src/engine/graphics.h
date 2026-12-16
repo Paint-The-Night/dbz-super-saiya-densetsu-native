@@ -27,4 +27,5 @@ bool load_strips(uint8_t (*tiles)[8][8], unsigned count, unsigned colors,
                  const char *const rows[][8], unsigned strips);
 bool interleave_tiles(uint8_t *tiles, size_t length);
 void decode_tile_4bpp(const uint8_t tile[32], uint8_t pixels[8][8]);
+void color_pixel(uint8_t pixel[3], unsigned color);
 #endif

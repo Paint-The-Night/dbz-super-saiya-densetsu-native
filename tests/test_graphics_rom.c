@@ -1,6 +1,6 @@
 #include "engine/recovery.h"
 #include "story_assets.h"
-#include "object_assets.h"
+#include "engine/residents.h"
 #include "actor_check.h"
 #include "terrain_assets.h"
 #include "dialogue_assets.h"
@@ -649,8 +649,7 @@ static void test_field_drawing(void) {
     compare_menu(&page);
   }
   ActorPose poses[PLAYER_POSES];
-  SpritePart parts[PLAYER_POSES][WORLD_PART_LIMIT];
-  CHECK(load_player_poses(poses, parts, rom, 0));
+  CHECK(load_player_poses(poses, 0));
   for(unsigned facing = 0; facing < 4; facing++) {
     for(unsigned tick = 0; tick < 16; tick++) {
       for(unsigned mode = 0; mode < 3; mode++) {
@@ -774,7 +773,7 @@ static void test_story_commands(void) {
     ram[0x164c] = source;
     compare_story_walk(&data.paths[source], true);
   }
-  CHECK(load_actor_assets(&castCheck.assets, rom, 0x100000));
+  CHECK(load_actor_assets(&castCheck.assets));
   StoryProgram program = story_program(&data);
   StoryCursor cursor;
   for(source = 0; source < REV1_EVENTS; source++) {
@@ -1023,7 +1022,7 @@ static void test_story_commands(void) {
               run(indoors ? 0x03bf58 : cue.op == STORY_CHECK_SURVIVORS ? 0x03ce25 : 0x03d116);
             }
             CHECK(!memcmp(flags, ram+0x170, sizeof flags));
-            if(refresh) CHECK(refresh_walkers(&field, rom, indoors ? (int)sample : -1, flags));
+            if(refresh) CHECK(refresh_walkers(&field, indoors ? (int)sample : -1, flags));
             CHECK(field.objects[0].occupied && field.objects[0].kind == 30 && field.ignoreObstacles);
             for(unsigned j = 0; j < WALKER_SLOTS; j++) {
               unsigned slot = 0x1180+7*j;

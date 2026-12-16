@@ -250,35 +250,6 @@ static void draw_shop_status(const FieldGame *game, FieldScreen screen) {
   paint_panel(screen, &panel, 16, list ? 88 : 8, 224, list ? 38 : 16);
 }
 
-static void color_pixel(uint8_t pixel[3], unsigned color) {
-  for(unsigned c = 0; c < 3; c++, color >>= 5) {
-    unsigned value = color & 31;
-    pixel[c] = (value << 3) | (value >> 2);
-  }
-}
-
-static void paint_sprite(FieldScreen screen, const FieldSpriteArt *art, Sprite sprite) {
-  const Palette *palette = &art->palettes[(sprite.attributes >> 1) & 7];
-  unsigned size = sprite.large ? 16 : 8;
-  unsigned base = (sprite.attributes & 1) * 256;
-  for(unsigned ty = 0; ty < size; ty += 8) {
-    for(unsigned tx = 0; tx < size; tx += 8) {
-      unsigned tile = (sprite.tile + 16*(ty/8) + tx/8) % 256;
-      uint8_t pixels[8][8];
-      decode_tile_4bpp(art->tiles+32*(base+tile), pixels);
-      for(unsigned y = 0; y < 8; y++) {
-        unsigned row = sprite.y + (sprite.attributes & 128 ? size-1-ty-y : ty+y);
-        if(row >= FIELD_HEIGHT) continue;
-        for(unsigned x = 0; x < 8; x++) {
-          unsigned col = sprite.x + (sprite.attributes & 64 ? size-1-tx-x : tx+x);
-          if(col < FIELD_WIDTH && pixels[y][x])
-            color_pixel(screen[row][col], palette->colors[pixels[y][x]]);
-        }
-      }
-    }
-  }
-}
-
 static void paint_page(const FieldGame *game, FieldScreen screen, const ConversationView *talk) {
   PortraitPlacement at = talk->placement;
   for(unsigned y = 0; y < FIELD_HEIGHT; y++) {
@@ -423,7 +394,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
                          game->tick)) return false;
-  while(frame.count) paint_sprite(screen, &game->sprites, frame.sprites[--frame.count]);
+  paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(game->talk.visible) {
     if(game->building == 7) {

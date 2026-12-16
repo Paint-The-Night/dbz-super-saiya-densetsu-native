@@ -422,7 +422,7 @@ static void compare_population_sprites(const FieldObjects *objects, const ActorA
 
 static void test_population(void) {
   static ActorAssets art;
-  CHECK(load_actor_assets(&art, rom, 0x100000));
+  CHECK(load_actor_assets(&art));
   InteractionCheck tables = {0};
   load_interactions(&tables, rom);
   bool listed[256] = {0};
@@ -438,13 +438,13 @@ static void test_population(void) {
       memcpy(ram+0x170, flags, sizeof flags);
       if(indoors) {
         unsigned building = x-MAP_COUNT;
-        CHECK(load_room_objects(&objects, rom, building, flags));
+        CHECK(load_room_objects(&objects, building, flags));
         ram[0x1a1] = 128;
         ram[0x1bd] = building;
         ram[0xd87] = rom[0x16629 + 5*building] & 31;
         ram[0x1a0] = call_map(0x008d2b);
       } else {
-        CHECK(load_field_objects(&objects, rom, x, flags));
+        CHECK(load_field_objects(&objects, x, flags));
         ram[0x1a0] = x;
       }
       call_map(indoors ? 0x039336 : 0x0393fa);
@@ -469,8 +469,8 @@ static void test_population(void) {
     }
   }
   CHECK(listed[8] && !listed[9] && !listed[10] && !listed[11] && listed[12]);
-  CHECK(!load_field_objects(&objects, rom, MAP_COUNT, ram));
-  CHECK(!load_room_objects(&objects, rom, BUILDING_COUNT, ram));
+  CHECK(!load_field_objects(&objects, MAP_COUNT, ram));
+  CHECK(!load_room_objects(&objects, BUILDING_COUNT, ram));
 }
 
 static void test_cues(void) {

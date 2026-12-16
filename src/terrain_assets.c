@@ -39,33 +39,6 @@ bool story_arrival(Arrival *out, const uint8_t *rom, unsigned map) {
   return true;
 }
 
-bool building_arrival(Arrival *out, unsigned building,
-                      Facing facing, bool eventActive) {
-  if(building >= BUILDING_COUNT) return false;
-  unsigned kind = scenery_records[building].kind;
-  unsigned layout = scenery_kinds[kind].room;
-  if(layout >= ROOM_LAYOUTS) return false;
-  WorldPoint position = {128,168};
-  if(building == 50) position.y = 120;
-  if(building == 158 || building == 159) {
-    facing = FACE_DOWN;
-    if(building == 159) position = (WorldPoint){76,112};
-    else position = eventActive ? (WorldPoint){128,142} : (WorldPoint){80,128};
-  }
-  *out = (Arrival){MAP_COUNT + layout, position, facing};
-  return true;
-}
-
-bool building_return(Arrival *out, unsigned building) {
-  if(building >= BUILDING_COUNT) return false;
-  unsigned map = scenery_records[building].returnMap;
-  if(map >= MAP_COUNT) return false;
-  WorldPoint door = scenery_records[building].position;
-  door.y += 16;
-  *out = (Arrival){map, door, FACE_DOWN};
-  return true;
-}
-
 bool load_arrival(TerrainAssets *assets, FieldState *field, MapExits *exits,
                   const uint8_t *rom, Arrival arrival, uint8_t storyFlags) {
   unsigned map = arrival.map;

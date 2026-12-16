@@ -1,5 +1,6 @@
 #include "engine/flight.h"
-#include "engine/field_art.h"
+#include "engine/cast.h"
+#include "engine/residents.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -182,7 +183,33 @@ static void test_scenery(void) {
   CHECK(!load_field_sprites(&art, (FieldAppearance){.fieldArt=FIELD_ART_SETS}));
 }
 
+static void test_residents(void) {
+  ActorAssets actors;
+  CHECK(load_actor_assets(&actors));
+  CHECK(actor_shape(SCENERY_22) == &scenery_poses[22]);
+  CHECK(actor_shape(SCENERY_28) == &scenery_poses[28]);
+  CHECK(!actor_shape(SCENERY_28+1));
+  for(unsigned i = 0; i < BUILDING_COUNT; i++) {
+    FieldObjects field;
+    uint8_t flags[STORY_BYTES] = {0};
+    CHECK(load_room_objects(&field, i, flags));
+    CHECK(field.map == MAP_COUNT+scenery_kinds[scenery_records[i].kind].room);
+    for(unsigned phase = 0; phase < 2; phase++) {
+      ActorFrame frame = {0};
+      CHECK(draw_field_objects(&frame, &actors, &field, (WorldView){0}, phase*WALKER_PERIOD));
+    }
+    flags[0] = 255;
+    CHECK(refresh_walkers(&field, i, flags));
+  }
+  FieldObjects shop, trainer;
+  uint8_t flags[STORY_BYTES] = {0};
+  CHECK(load_room_objects(&shop, 7, flags) && load_room_objects(&trainer, 8, flags));
+  CHECK(shop.map == trainer.map && shop.walkers[0].id != trainer.walkers[0].id);
+  CHECK(trainer.walkers[0].occupied && trainer.walkers[0].position.y == 87);
+}
+
 int main(void) {
+  test_residents();
   test_scenery();
   test_landscapes();
   test_flight();

@@ -24,9 +24,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
 | $01:FCA7–FD0F | 00FCA7–00FD0F | 105 | Fighter size classes |
 | $01:FD79–FE4A | 00FD79–00FE4A | 210 | Fighter anchors |
+| $02:8000–802D | 010000–01002D | 46 | Player pose list pointers |
 | $02:802E–806B | 01002E–01006B | 62 | Scenery pose pointers |
+| $02:806C–82FD | 01006C–0102FD | 658 | Walker lists and three player pose sets |
 | $02:8302–8583 | 010302–010583 | 642 | Sprite set lists, sheet transfers, slices and scene choices |
 | Multiple ranges in $02 | scenery_addresses.inc | 1,216 | 26 shared scenery poses |
+| Multiple ranges in $02 | pose_addresses.inc | 5,878 | 203 shared player, walker and screen poses |
+| $02:A264–A283 | 012264–012283 | 32 | Screen pose pointers |
 | $02:A284–A58E | 012284–01258E | 779 | 152 palette pointers, 152 portrait pointers and 19 face selection bytes |
 | $02:A597–AA93 | 012597–012A93 | 1,277 | 105 shape pointers and 26 standing layouts |
 | $02:ABBE–ABC5 | 012BBE–012BC5 | 8 | Shared Goku and Gohan names |
@@ -41,14 +45,19 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:E3FB–E419 | 0163FB–016419 | 31 | Room layout by scenery kind |
 | $02:E4C8–E610 | 0164C8–016610 | 329 | Scenery pointers and lists |
 | $02:E613–EAAB | 016613–016AAB | 1,177 | Remaining lists and 231 scenery records |
+| $02:EAAC–ED16 | 016AAC–016D16 | 619 | Outdoor character lists, records and visibility flags |
+| $02:ED17–EE7D | 016D17–016E7D | 359 | Occupant pointers and first room lists |
+| $02:EE80–EF4D | 016E80–016F4D | 206 | Remaining room lists, records and visibility flags |
 | $03:850E–851A | 01850E–01851A | 13 | Experience level caps |
 | $03:884B–8892 | 01884B–018892 | 72 | Ki costs |
 | $03:8FB5–903C | 018FB5–01903C | 136 | Cycle pointers and 17 move cycles |
 | $03:903D–90A5 | 01903D–0190A5 | 105 | Fighter cycle selections |
 | $03:92AF–92C9 | 0192AF–0192C9 | 27 | Scenery change flags |
 | $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |
+| $03:9A28–9AA7 | 019A28–019AA7 | 128 | Walker collision bounds |
 | $03:9AA8–9AE5 | 019AA8–019AE5 | 62 | Scenery collision bounds |
 | $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |
+| $03:F0E9–F162 | 01F0E9–01F162 | 122 | 61 outdoor event pairs |
 | $06:E035–E53E | 036035–03653E | 1,290 | Outdoor surfaces |
 | $06:E555–E55E | 036555–03655E | 10 | Last outdoor surface row |
 | $06:E575–E7FE | 036575–0367FE | 650 | Room surfaces |
@@ -96,10 +105,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 1,447 bytes of assembled code and local tables, 60
-header and vector bytes, and 191,772 bytes produced by C. The same definitions drive the
+header and vector bytes, and 199,820 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+[Cast packing](cast.c) emits shared pose data once. The final four
+walker pointers also begin the first player list. Unreferenced bytes
+at $02:EE7E–EE7F and instructions following $03:F162 are excluded.
 
 [Field graphics packing](field_art.c) encodes 1,020 tiles. Sheet 6
 ends with a literal zero at $0F:A0E2. That byte also starts the length

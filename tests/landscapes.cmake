@@ -10,3 +10,6 @@ endfunction()
 
 check_background(earth c43b252cdf55acc0d3e9ba5e22a412abbbc89b2c1777acc904daf23d56e8c6ec)
 check_background(room0 ba5a115f8da90ab058a32047af71542e8062554c6466ca4a9017df80fdb769d0 --room 0)
+check_background(building0 5ebc8d4d62394cd2026b2d934ca8bb372693d17bc1b2cfa8c1d6165c5b7b3bc5 --building 0)
+check_background(building7 6c7b4acebc8331dcc471b64d01286cb56f144ab51c2c0bd30bb2ab7e2161ab36 --building 7)
+check_background(building8 bd37ffe8070c8033066c04193eaff31efdabdfdc2e2d30d70b9d5f0b6c51aa6f --building 8)

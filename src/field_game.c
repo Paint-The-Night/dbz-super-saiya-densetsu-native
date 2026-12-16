@@ -9,10 +9,10 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
   if(!load_arrival(&game->terrain, &game->field, &exits, rom, start, 0)) return false;
   if(indoors) {
     if(!load_room_art(&game->background, start.map) ||
-       !load_room_objects(&game->objects, rom, building, game->flags)) return false;
+       !load_room_objects(&game->objects, building, game->flags)) return false;
   } else {
     if(start.map || !load_earth_art(&game->background) ||
-       !load_field_objects(&game->objects, rom, start.map, game->flags)) return false;
+       !load_field_objects(&game->objects, start.map, game->flags)) return false;
   }
   if(building == 7 && !load_card_shop(&game->shop, building)) return false;
   game->building = building;
@@ -21,7 +21,7 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
   game->pose = 4 + 2*(start.facing == FACE_RIGHT ? FACE_LEFT : start.facing);
   return select_field_appearance(&game->look, start.map, building, NULL, false) &&
          load_field_sprites(&game->sprites, game->look) &&
-         load_player_poses(game->poses, game->parts, rom, game->look.playerKind);
+         load_player_poses(game->poses, game->look.playerKind);
 }
 
 bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
@@ -38,7 +38,7 @@ bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
   for(unsigned i = 0; i < 2; i++)
     if(!load_portrait(&battle->portraits[i], i)) return false;
   return encode_card_names(&game->cardNames) &&
-         load_actor_assets(&game->actors, rom, size) && load_text_font(&game->font) &&
+         load_actor_assets(&game->actors) && load_text_font(&game->font) &&
          load_dialogue_book(&game->book, rom) && story_arrival(&start, rom, 0) &&
          arrive(game, start, -1);
 }

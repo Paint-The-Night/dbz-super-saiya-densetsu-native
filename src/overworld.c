@@ -1,4 +1,5 @@
-#include "engine/field_art.h"
+#include "engine/cast.h"
+#include "engine/residents.h"
 #include "engine/graphics.h"
 #include "rom.h"
 #include "terrain_assets.h"
@@ -50,12 +51,53 @@ static void draw_buildings(uint8_t *line, unsigned width, unsigned y, const Buil
   }
 }
 
+/* Start from the outdoor sprite set so a partial indoor transfer keeps
+ * the right tiles. Leave out the player to show every resident. */
+static bool building_preview(uint8_t screen[256][256][3], unsigned id) {
+  FieldObjects people;
+  if(!load_room_objects(&people, id, (uint8_t[STORY_BYTES]){0})) return false;
+  TerrainPage pages[PAGE_IDS];
+  Terrain room;
+  TerrainArt background;
+  FieldSpriteArt art = {0};
+  FieldAppearance look = {0};
+  ActorAssets cast;
+  ActorFrame frame = {0};
+  unsigned map = scenery_records[id].returnMap;
+  if(!build_landscape(&room, pages, people.map) || room.width != 1 || room.height != 1 ||
+     !load_room_art(&background, people.map) ||
+     !select_field_appearance(&look, map, -1, NULL, false) || !load_field_sprites(&art, look) ||
+     !select_field_appearance(&look, people.map, id, NULL, false) || !load_field_sprites(&art, look) ||
+     !load_actor_assets(&cast) || !draw_field_objects(&frame, &cast, &people, (WorldView){0}, 0))
+    return false;
+  for(unsigned y = 0; y < 256; y++)
+    terrain_scanline(&room, &background, (WorldPoint){0,y}, 256, screen[y][0]);
+  paint_field_sprites(screen, 256, &art, &frame);
+  return true;
+}
+
 int main(int argc, char **argv) {
-  bool buildings = (argc == 3 || argc == 4) && !strcmp(argv[argc-1], "--buildings");
+  bool interior = argc == 4 && !strcmp(argv[1], "--building");
+  bool buildings = !interior && (argc == 3 || argc == 4) && !strcmp(argv[argc-1], "--buildings");
   bool room = argc == 4 && !strcmp(argv[1], "--room");
-  if(argc != 2 && argc != 3 && !buildings && !room) {
-    fprintf(stderr, "Usage: dbz-overworld map.ppm [--buildings]\n       dbz-overworld --room 0..15 room.ppm\n       dbz-overworld rev1.sfc map.ppm [--buildings]\n");
+  if(argc != 2 && argc != 3 && !buildings && !room && !interior) {
+    fprintf(stderr, "Usage: dbz-overworld map.ppm [--buildings]\n       dbz-overworld --room 0..15 room.ppm\n       dbz-overworld --building 0..159 interior.ppm\n       dbz-overworld rev1.sfc map.ppm [--buildings]\n");
     return 1;
+  }
+  if(interior) {
+    char *end;
+    long id = strtol(argv[2], &end, 10);
+    static uint8_t screen[256][256][3];
+    if(end == argv[2] || *end || id < 0 || id >= BUILDING_COUNT || !building_preview(screen, id)) {
+      fprintf(stderr, "Cannot render building %s (expected 0 to 159)\n", argv[2]);
+      return 1;
+    }
+    FILE *out = fopen(argv[3], "wbx");
+    bool ok = out && fprintf(out, "P6\n256 256\n255\n") > 0 &&
+              fwrite(screen, 1, sizeof screen, out) == sizeof screen;
+    if(out && fclose(out)) ok = false;
+    if(!ok) fprintf(stderr, "Cannot write new file %s\n", argv[3]);
+    return ok ? 0 : 1;
   }
   size_t size = 0;
   bool withRom = !room && argc == (buildings ? 4 : 3);

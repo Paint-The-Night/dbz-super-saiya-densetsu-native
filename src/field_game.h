@@ -1,10 +1,11 @@
 #ifndef FIELD_GAME_H
 #define FIELD_GAME_H
-#include "actor_assets.h"
+#include "engine/cast.h"
+#include "terrain_assets.h"
 #include "engine/recovery.h"
 #include "battle_assets.h"
 #include "dialogue_assets.h"
-#include "object_assets.h"
+#include "engine/residents.h"
 
 enum { FIELD_WIDTH = 256, FIELD_HEIGHT = 240 };
 typedef uint8_t FieldScreen[FIELD_HEIGHT][FIELD_WIDTH][3];
@@ -54,7 +55,6 @@ typedef struct {
   FieldSpriteArt sprites;
   FieldAppearance look;
   ActorPose poses[PLAYER_POSES];
-  SpritePart parts[PLAYER_POSES][WORLD_PART_LIMIT];
   FieldState field;
   FieldObjects objects;
   DialogueBook book;

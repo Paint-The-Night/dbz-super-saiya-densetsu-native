@@ -130,11 +130,40 @@ static void compare_contacts(void) {
   CHECK(contact.walkerChecked == 4096 + 2*FIELD_CHARACTERS);
 }
 
+static unsigned bank2_word(unsigned address) {
+  CHECK(address >= 0x8000 && address < 0xffff);
+  const uint8_t *p = rom+0x8000+address;
+  return p[0]+256u*p[1];
+}
+
+/* Compare every addressable frame, including player kinds whose lists
+ * begin inside the walker table. */
+static void check_player_frames(void) {
+  ActorPose poses[PLAYER_POSES];
+  for(unsigned kind = 0; kind < PLAYER_KINDS; kind++) {
+    CHECK(load_player_poses(poses, kind));
+    unsigned list = bank2_word(0x8000+2*kind);
+    for(unsigned i = 0; i < PLAYER_POSES; i++) {
+      unsigned address = bank2_word(list+2*i);
+      const uint8_t *p = rom+0x8000+address;
+      CHECK(*p++ == poses[i].large);
+      for(unsigned j = 0; j < poses[i].count; j++, p+=4) {
+        SpritePart part = poses[i].parts[j];
+        CHECK(p[0] == (uint8_t)part.dy && p[1] == part.tile &&
+              p[2] == part.attributes && p[3] == (uint8_t)part.dx);
+      }
+      CHECK(*p == 0x80);
+    }
+  }
+  CHECK(!load_player_poses(poses, PLAYER_KINDS));
+}
+
 int main(int argc, char **argv) {
   CHECK(argc == 2);
   size_t size;
   rom = dbz_read_rom(argv[1], &size);
-  CHECK(rom && load_actor_assets(&check.assets, rom, size));
+  CHECK(rom && load_actor_assets(&check.assets));
+  check_player_frames();
   for(trial = 0; trial < 4096; trial++) {
     memset(ram, 0, sizeof ram);
     ram[0x61] = trial & 1;
@@ -206,7 +235,7 @@ int main(int argc, char **argv) {
       if((i+trial)%3) continue;
       uint8_t *record = ram + 0x1180 + 7*i;
       unsigned type = (trial + i*11) % WALKER_TYPES;
-      unsigned poses = check.assets.walkerStart[type+1] - check.assets.walkerStart[type];
+      unsigned poses = walker_start[type+1] - walker_start[type];
       record[0] = 0x80 | type;
       place(record+2, x + ((trial + i*7)%262) - 3, y + ((trial*3 + i)%260) - 2);
       if(trial & 1) record[6] = 128 | ((trial/5 + i) % poses);

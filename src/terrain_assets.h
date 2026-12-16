@@ -18,14 +18,8 @@ bool start_overworld(FieldState *state, const Terrain *map, const uint8_t *rom);
 bool load_overworld(TerrainAssets *assets, TerrainArt *art);
 
 enum { EXIT_CAPACITY = 17 };
-typedef struct { unsigned map; WorldPoint position; Facing facing; } Arrival;
 bool load_field_map(TerrainAssets *assets, unsigned map);
 bool story_arrival(Arrival *out, const uint8_t *rom, unsigned map);
-bool building_arrival(Arrival *out, unsigned building,
-                      Facing facing, bool eventActive);
-/* Ordinary return through the door. Scripted relocations supply their own coordinates. */
-bool building_return(Arrival *out, unsigned building);
-
 typedef struct { MapExit entries[EXIT_CAPACITY]; unsigned count; } MapExits;
 /* Select the original exit list before applying story-dependent layout changes. */
 bool load_arrival(TerrainAssets *assets, FieldState *field, MapExits *exits,

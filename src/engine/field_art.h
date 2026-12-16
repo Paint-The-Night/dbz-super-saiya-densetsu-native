@@ -33,4 +33,8 @@ bool load_field_sprites(FieldSpriteArt *out, FieldAppearance look);
  * current 2048-byte screen block. Keep tiles alive until the fade ends. */
 bool load_story_art(StoryArt *art, StoryCommand cue,
                     uint8_t *tiles, size_t capacity);
+
+/* Composite in reverse slot order over the current background. */
+void paint_field_sprites(uint8_t screen[][256][3], unsigned height,
+                         const FieldSpriteArt *art, const ActorFrame *frame);
 #endif

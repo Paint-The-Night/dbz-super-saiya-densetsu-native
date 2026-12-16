@@ -184,7 +184,7 @@ int main(int argc,char **argv) {
   static TerrainCheck terrain;
   static BattleCheck battle;
   if(verify && native) {
-    if(!load_actor_assets(&actors.assets, rom, rom_size)) die("Invalid actor tables");
+    if(!load_actor_assets(&actors.assets)) die("Invalid actor tables");
     load_interactions(&actors.interaction, rom);
     execution.actor_check = &actors;
     execution.terrain_check = &terrain;

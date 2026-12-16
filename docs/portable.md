@@ -81,8 +81,8 @@ palette mode makes later actors replace the same palette. This remains true
 even if the sprite list is full. Negative X coordinates are valid. The original
 stores the sign separately in the sprite high table.
 
-The Rev 1 adapter in `src/actor_assets.c` decodes 16 poses from a
-validated image. The 152 palette selections come from the speaker table
+The engine in [cast.c](../src/engine/cast.c) resolves the 16 screen
+poses from the same library as the field characters. The 152 palette selections come from the speaker table
 in `src/engine/portraits.c`. The three palette bases at $02:A284,
 $02:A356 and $02:A398 overlap. The opening uses index $83 from the first
 base. Treating the second base as the end of the first list skips that actor.
@@ -131,9 +131,10 @@ timed adapter with the CPU state and ordered bus accesses after every step.
 
 The world also has 16 seven-byte records beginning at $1180. In the
 portable renderer each active `Walker` supplies its position, pose list,
-base frame and a flag that can freeze the animation. The ROM adapter reads
-58 list offsets at $02:806C and 197 pose pointers beginning at $02:80E0.
-These limits follow the observed table boundaries. Unsupported types and
+base frame and a flag that can freeze the animation. The [frame lists](../src/engine/pose_lists.inc)
+cover 58 types and 197 frame references. The last four references
+of type 57 overlap player set zero. They are retained for compatibility
+with the existing renderer. Unsupported types and
 visible out-of-range frames count as skipped checks.
 
 `draw_walkers` alternates poses every 16 ticks. Base frames 6 and higher
@@ -141,6 +142,14 @@ mirror each part around the anchor, including an eight-pixel correction
 for the tile width. The portable renderer shares the existing sprite list
 and clipping limits. Tests cover 4,096 layouts plus 256 comparisons of the
 timed host with the original instructions and bus operations.
+
+The first three player kinds have separate 26-entry pose lists. The
+field player uses the first 25 frames. Kinds 3 through 22 use the same
+starting pointers as the corresponding walker types. The ROM test
+compares all 575 combinations accepted by `load_player_poses`, including
+the order, offsets, tile numbers and attributes of every sprite part.
+The [pose library](../src/engine/actor_poses.inc) names each shared pose
+after its first use. Two frames use scenery poses 22 and 28 directly.
 
 ## Loading buildings and characters
 
@@ -160,6 +169,20 @@ The game can change kind 15 to kind 16 or clear its slot when a story
 flag is set. Characters use separate lists and close gaps when hidden.
 Room occupants depend on the building even when multiple buildings use
 the same floor plan.
+
+The [resident tables](../src/engine/residents.inc) contain 72 outdoor
+and 43 indoor character records. Each has a walker kind, a position,
+a visibility flag and a starting frame. Use `map_resident_list` or
+`room_resident_list` to find the ordered group of characters. Room lists
+are indexed by building ID. The cartridge reads the final 11 outdoor
+event pairs from the following routine. Their values are preserved in
+the engine, with only the preceding 61 pairs emitted as event data.
+
+To preview a single building without a ROM, pass `--building 8` followed
+by a new PPM path to `dbz-overworld`. The tool loads the return map's
+sprite set first, then applies the interior set. It draws the first
+frame with all story flags clear and the player omitted. Scripted
+entrances and later changes can produce a different scene.
 
 The resulting `FieldObjects` supplies positions, bounds and interactions
 to `tick_field`. Pass it to `draw_field_objects` with the loaded actor
