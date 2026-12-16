@@ -529,6 +529,89 @@ static void compare_screen_tiles(StoryCommand cue, unsigned step) {
   CHECK(!memcmp(expected, actual, sizeof expected));
 }
 
+static void compare_menu(const TextPage *page) {
+  for(unsigned y = 0; y < TEXT_ROWS; y++)
+    for(unsigned x = 0; x < TEXT_COLUMNS; x++) {
+      unsigned p = 0x3000+64*y+2*x;
+      if(page->tiles[y][x] != ram[p]+256*ram[p+1])
+        fprintf(stderr, "menu %u,%u C %04x ROM %04x\n", x,y,page->tiles[y][x],ram[p]+256*ram[p+1]);
+      CHECK(page->tiles[y][x] == ram[p]+256*ram[p+1]);
+    }
+}
+
+static void test_card_offers(void) {
+  TextSpan names[SUPPORT_TYPES];
+  CHECK(load_card_names(names, rom));
+  for(unsigned type = 0; type < SUPPORT_TYPES; type++) {
+    memset(ram, 0, sizeof ram);
+    source = type;
+    SupportInventory cards = {.count=1,.cards={{type,128}}};
+    ram[0x100] = ram[0x2220] = type;
+    ram[0x101] = ram[0x2221] = 128;
+    ram[0x1b2] = ram[0x2261] = 1;
+    CardOffer offer = {0};
+    TextPage page = {0};
+    run(0x03bb87);
+    CHECK(draw_card_offer(&page, names, &cards, 0));
+    compare_menu(&page);
+    ram[0x47] = 128;
+    ram[0x48] = 4;
+    run(0x03bb87);
+    CHECK(tick_card_offer(&offer, &cards, (1u<<PAD_A)|(1u<<PAD_DOWN), 0, &page, names));
+    CHECK(offer.accepted == !ram[0x1669] && offer.sound == ram[0x1309]);
+    CHECK(cards.count == ram[0x1b2] && cards.cards[0].type == ram[0x100]);
+    CHECK(cards.cards[0].attributes == ram[0x101]);
+  }
+}
+
+static void compare_offer(unsigned trial) {
+  TextSpan names[SUPPORT_TYPES];
+  CHECK(load_card_names(names, rom));
+  SupportInventory cards = {.count=trial ? 24 : 17};
+  for(unsigned i = 0; i < cards.count; i++) {
+    unsigned id = trial ? (i == 3 ? 8 : i+16) : i;
+    cards.cards[i] = (SupportCard){id,128+i};
+    ram[0x100+2*i] = ram[0x2220+2*i] = id;
+    ram[0x101+2*i] = ram[0x2221+2*i] = 128+i;
+  }
+  ram[0x1b2] = ram[0x2261] = cards.count;
+  memset(ram+0x3000, 0, 2048);
+  CardOffer offer = {0};
+  TextPage page = {0};
+  run(0x03ac41);
+  run(0x03ac41);
+  CHECK(draw_card_offer(&page, names, &cards, 0));
+  compare_menu(&page);
+  static const Button moves[] = {
+    PAD_B, PAD_B, PAD_DOWN, PAD_DOWN, PAD_DOWN, PAD_A, PAD_RIGHT,
+    PAD_DOWN, PAD_DOWN, PAD_DOWN, PAD_DOWN, PAD_DOWN, PAD_DOWN,
+    PAD_UP, PAD_UP, PAD_UP, PAD_UP, PAD_UP, PAD_UP, PAD_UP, PAD_UP
+  };
+  for(unsigned i = 0; i < sizeof moves/sizeof moves[0]; i++) {
+    Button button = moves[i];
+    ram[0x47] = button == PAD_A ? 128 : 0;
+    ram[0x48] = button == PAD_DOWN ? 4 : button == PAD_UP ? 8 : button == PAD_RIGHT ? 1 : 0;
+    ram[0x4f] = i*8;
+    memset(ram+0x1309, 0, 8);
+    run(0x03ac41);
+    CHECK(tick_card_offer(&offer, &cards, 1u<<button, i*8, &page, names));
+    CHECK(!offer.accepted && ram[0x1669] && offer.sound == ram[0x1309]);
+    CHECK(offer.slot == ram[0xc3f]);
+    compare_menu(&page);
+  }
+  ram[0x47] = 128;
+  ram[0x48] = 0;
+  memset(ram+0x1309, 0, 8);
+  run(0x03ac41);
+  CHECK(tick_card_offer(&offer, &cards, 1u<<PAD_A, 0, &page, names));
+  CHECK(offer.accepted && !ram[0x1669] && offer.sound == ram[0x1309]);
+  CHECK(cards.count == ram[0x1b2]);
+  for(unsigned j = 0; j < SUPPORT_CAPACITY; j++) {
+    CHECK(cards.cards[j].type == ram[0x100+2*j]);
+    CHECK(cards.cards[j].attributes == ram[0x101+2*j]);
+  }
+}
+
 static void test_story_commands(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
@@ -878,6 +961,22 @@ static void test_story_commands(void) {
           }
           CHECK(ticks == (cue.op == STORY_FLY_IN ? 117 :
                            cue.op == STORY_SHAKE_AND_SCATTER ? 83 : 97+trial*4));
+          break;
+        }
+        case STORY_OFFER_CARD:
+          compare_offer(trial);
+          break;
+        case STORY_DIALOGUE_FRAME: {
+          TextPage page = {0};
+          memset(ram+0x3000, 0x5a, 2048);
+          memset(page.tiles, 0x5a, sizeof page.tiles);
+          ram[0x7b4] = trial;
+          ram[0xd66] = 7;
+          run(0x03ac41);
+          run(0x03ac41);
+          draw_story_frame(&page, trial);
+          compare_menu(&page);
+          CHECK(!ram[0x7b4] && ram[0xd66] == 7);
           break;
         }
         case STORY_REJOIN_OPENING: {
@@ -1509,7 +1608,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 15 && handlers == 12);
+  CHECK(scenes == 11 && handlers == 10);
   printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }
@@ -2415,6 +2514,7 @@ int main(int argc, char **argv) {
   test_ki_party();
   test_training_menu();
   test_battle_training();
+  test_card_offers();
   test_shop_cursor();
   test_shops();
   test_shop_prompt();

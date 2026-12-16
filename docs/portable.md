@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 15 calls to 12
+Every command now decodes. The test separately counts 11 calls to 10
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -674,6 +674,25 @@ against group 0 at building 8, refill cards and check the payout at
 each stopping point from one to ten wins. These tests use fixed samples
 and the standard battle rules. Timing, opening flags, and post-battle
 party changes still need a full training replay for verification.
+
+### Offering a card in event 21
+
+On the branch following message 194, pause the event at
+`STORY_OFFER_CARD`. Load the 40 Japanese card names with
+`load_card_names`, start a zeroed `CardOffer` and call
+`draw_card_offer` with the current support inventory. Pass new button
+presses and the field frame to `tick_card_offer`. The cursor navigates
+six cards per page using the shop rules. A takes priority over movement.
+B leaves the menu open. The original accepts types 0–4, 8, 14 and 15,
+regardless of resale restrictions. A rejection requests sound 2 and
+keeps the inventory intact. Acceptance requests sound 3, removes one
+card and lets the event continue toward message 196 and recruitment.
+
+The ROM test compares the complete text layer, including the marks above
+voiced kana, page arrows and blinking cursor. It tests each card type on
+its own and navigates inventories of 17 and 24 cards. Events 11, 13 and
+17 also use `draw_story_frame` to prepare the lower dialogue window.
+The host presents these tile maps.
 
 ### Support-card shops
 

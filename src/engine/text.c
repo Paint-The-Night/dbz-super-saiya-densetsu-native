@@ -88,3 +88,36 @@ PortraitPlacement place_portrait(const TextPage *page, bool paired, unsigned map
   if(paired) return (PortraitPlacement){speaker, page->side & 128 ? 208 : 16, 184};
   return (PortraitPlacement){speaker, 32, 160};
 }
+
+bool write_card_name(TextPage *page, unsigned x, unsigned y, TextSpan name) {
+  if(!page || !name.data || x >= TEXT_COLUMNS || y >= TEXT_ROWS || !y ||
+     name.size > TEXT_COLUMNS-x) return false;
+  for(unsigned i = 0; i < name.size; i++)
+    if(!put_glyph(page, x+i, y, name.data[i], true)) return false;
+  return true;
+}
+
+void draw_text_box(TextPage *page, unsigned top, bool preserveInterior) {
+  if(!page || top > TEXT_ROWS-8) return;
+  static const uint16_t tiles[3][3] = {
+    {0x2832,0x2833,0x2834}, {0x2835,0x2801,0x2836}, {0x283b,0x283c,0x283d}
+  };
+  for(unsigned y = 0; y < 8; y++) {
+    unsigned row = y == 0 ? 0 : y == 7 ? 2 : 1;
+    for(unsigned x = 0; x < 20; x++) {
+      unsigned col = x == 0 ? 0 : x == 19 ? 2 : 1;
+      if(!preserveInterior || row != 1 || col != 1)
+        page->tiles[top+y][6+x] = tiles[row][col];
+    }
+  }
+}
+
+void draw_story_frame(TextPage *page, bool preserveInterior) {
+  if(!page) return;
+  for(unsigned y = 16; y < TEXT_ROWS; y++)
+    for(unsigned x = 0; x < TEXT_COLUMNS; x++) page->tiles[y][x] = y < 22 ? 0 : 0x3d40;
+  draw_text_box(page, 22, preserveInterior);
+  /* Blank the four-by-four area directly to the right of the frame. */
+  for(unsigned y = 23; y < 27; y++)
+    for(unsigned x = 26; x < 30; x++) page->tiles[y][x] = 0x2400;
+}

@@ -235,3 +235,15 @@ bool load_card_shop(CardShop *shop, const uint8_t *rom, unsigned building) {
 unsigned training_sessions(const uint8_t *rom, unsigned map) {
   return map < 32 ? rom[0x1f04f+map] : 0;
 }
+
+bool load_card_names(TextSpan names[SUPPORT_TYPES], const uint8_t *rom) {
+  if(!names || !rom) return false;
+  for(unsigned i = 0; i < SUPPORT_TYPES; i++) {
+    unsigned address = 0x020000 + word(rom+0x130d9+2*i);
+    const uint8_t *record = lorom_span(rom, address, 1);
+    if(!record || !record[0] || record[0] > 8 || !lorom_span(rom, address, 1+record[0]))
+      return false;
+    names[i] = (TextSpan){record+1,record[0]};
+  }
+  return true;
+}

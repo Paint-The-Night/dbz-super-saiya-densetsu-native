@@ -104,6 +104,7 @@ static StoryCommand scene_command(unsigned scene) {
   static const StoryCommand scenes[] = {
     [0] = {.op=STORY_FACE_PLAYER},
     [1] = {.op=STORY_SHOW_ENEMIES,.value=2048},
+    [3] = {.op=STORY_DIALOGUE_FRAME},
     [7] = {.op=STORY_TRANSITION,.detail=0xa1},
     [9] = {.op=STORY_TAKE_OFF},
     [10] = {.op=STORY_LAND},
@@ -115,6 +116,7 @@ static StoryCommand scene_command(unsigned scene) {
     [17] = {.op=STORY_REVIVE_LEADER,.value=6},
     [18] = {.op=STORY_FIXED_BATTLE},
     [20] = {.op=STORY_ADD_GUEST},
+    [21] = {.op=STORY_OFFER_CARD},
     [22] = {.op=STORY_REPLACE_KIND,.value=40,.detail=39},
     [23] = {.op=STORY_REMOVE_KIND,.value=39,.detail=1},
     [24] = {.op=STORY_REMOVE_KIND},

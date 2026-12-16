@@ -1306,6 +1306,60 @@ static void test_temporary_party(void) {
   }
 }
 
+static void test_offer_route(void) {
+  StoryAssets data;
+  BattleAssets assets;
+  TextSpan names[SUPPORT_TYPES];
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom) && load_card_names(names, rom));
+  StoryProgram program = story_program(&data);
+  StoryCursor cursor;
+  FieldParty party;
+  starting_party(&party, &assets);
+  uint8_t flags[STORY_BYTES] = {0}, count = 2;
+  flags[3] = 16;
+  SupportInventory cards = {.count=2,.cards={{6,128},{14,132}}};
+  FieldObjects field = {0};
+  field.walkers[0] = (WorldObject){.occupied=true,.kind=40};
+  CHECK(begin_story(&cursor, &program, 21));
+  unsigned message = 0;
+  for(unsigned step = 0; !cursor.ended && step < 40; step++) {
+    StoryCommand cue;
+    CHECK(step_story(&cursor, &program, flags, &cue));
+    switch(cue.op) {
+      case STORY_DIALOGUE: message = cue.value; break;
+      case STORY_OFFER_CARD: {
+        CHECK(message == 194);
+        CardOffer offer = {0};
+        TextPage page = {0};
+        CHECK(draw_card_offer(&page, names, &cards, 0));
+        CHECK(tick_card_offer(&offer, &cards, 1u<<PAD_A, 1, &page, names));
+        CHECK(!offer.accepted && offer.sound == 2 && cards.count == 2);
+        CHECK(tick_card_offer(&offer, &cards, 1u<<PAD_RIGHT, 2, &page, names));
+        CHECK(offer.slot == 1 && offer.sound == 1);
+        CHECK(tick_card_offer(&offer, &cards, 1u<<PAD_A, 3, &page, names));
+        CHECK(offer.accepted && offer.sound == 3);
+        break;
+      }
+      case STORY_REPLACE_KIND:
+        CHECK(apply_story_actor(&field, cue, NULL));
+        CHECK(field.walkers[0].occupied && field.walkers[0].kind == 39);
+        break;
+      case STORY_REMOVE_KIND: CHECK(apply_story_actor(&field, cue, NULL)); break;
+      case STORY_RECRUIT_PAIR:
+        CHECK(apply_story_party(&party, battle_rules(&assets), cue, &count));
+        break;
+      case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_IF_FLAG: case STORY_JUMP:
+      case STORY_DELAY: case STORY_SET_INSERT_BYTE: case STORY_SET_NUMBER_DIGIT: case STORY_END:
+        break;
+      default: CHECK(false);
+    }
+  }
+  CHECK(cursor.ended && message == 196 && !field.walkers[0].occupied);
+  CHECK(count == 4 && party.heroes[2].path == 9 && party.heroes[3].path == 10);
+  CHECK(cards.count == 1 && cards.cards[0].type == 6);
+}
+
 static void test_guest_event(void) {
   StoryAssets data;
   BattleAssets assets;
@@ -2174,6 +2228,7 @@ int main(int argc, char **argv) {
   test_room_routes();
   test_room_and_cast();
   test_temporary_party();
+  test_offer_route();
   test_guest_event();
   test_rematch();
   test_saiyan_branches();

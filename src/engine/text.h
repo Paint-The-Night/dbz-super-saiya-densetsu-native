@@ -26,6 +26,9 @@ typedef enum { TEXT_INVALID, TEXT_NEXT_PAGE, TEXT_FINISHED, TEXT_PROMPT } TextSt
  * ($F6 through $FB) and exclude the terminator. */
 TextStatus layout_text(TextPage *page, TextMessage message, size_t *offset,
                        const TextSpan substitutions[6]);
+void draw_story_frame(TextPage *page, bool preserveInterior);
+void draw_text_box(TextPage *page, unsigned top, bool preserveInterior);
+bool write_card_name(TextPage *page, unsigned x, unsigned y, TextSpan name);
 void draw_text_row(uint8_t pixels[TEXT_COLUMNS*8], const TextFont *font,
                    const TextPage *page, unsigned y);
 

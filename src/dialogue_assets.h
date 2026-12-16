@@ -25,6 +25,7 @@ typedef struct {
  * can redirect playback. This reads the next sequential request. */
 bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor, const uint8_t *rom);
 const uint8_t *support_attributes(const uint8_t *rom);
+bool load_card_names(TextSpan names[SUPPORT_TYPES], const uint8_t *rom);
 bool load_card_shop(CardShop *shop, const uint8_t *rom, unsigned building);
 unsigned training_sessions(const uint8_t *rom, unsigned map);
 bool load_text_font(TextFont *font, const uint8_t *rom);

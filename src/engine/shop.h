@@ -1,11 +1,24 @@
 #ifndef ENGINE_SHOP_H
 #define ENGINE_SHOP_H
 #include "dialogue.h"
+#include "text.h"
 
 typedef struct {
   SupportInventory stock;
   uint8_t price[SUPPORT_TYPES];
 } CardShop;
+
+typedef struct {
+  unsigned slot;
+  uint8_t sound;
+  bool accepted;
+} CardOffer;
+
+/* Pass newly pressed buttons. A rejected card leaves the menu open. */
+bool tick_card_offer(CardOffer *offer, SupportInventory *inventory, unsigned pressed,
+                     unsigned frame, TextPage *page, const TextSpan names[SUPPORT_TYPES]);
+bool draw_card_offer(TextPage *page, const TextSpan names[SUPPORT_TYPES],
+                     const SupportInventory *inventory, unsigned slot);
 
 /* Result values are the merchant's follow-up scripts. */
 typedef enum {

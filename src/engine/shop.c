@@ -48,3 +48,46 @@ void shop_price_digits(uint8_t digits[3], uint8_t price) {
   digits[1] = 0x80 + price/10%10;
   digits[2] = 0x80 + price%10;
 }
+
+bool draw_card_offer(TextPage *page, const TextSpan names[SUPPORT_TYPES],
+                     const SupportInventory *inventory, unsigned slot) {
+  if(!page || !names || !inventory || slot >= inventory->count ||
+     inventory->count > SUPPORT_CAPACITY) return false;
+  unsigned start = slot/6*6;
+  draw_text_box(page, 2, false);
+  for(unsigned i = 0; i < 6 && start+i < inventory->count; i++) {
+    unsigned id = inventory->cards[start+i].type;
+    if(id >= SUPPORT_TYPES || !write_card_name(page, 8+9*(i%2), 4+2*(i/2), names[id]))
+      return false;
+  }
+  if(start) page->tiles[2][15] = 0x2926;
+  if(start+6 < inventory->count) page->tiles[9][15] = 0x2913;
+  return true;
+}
+
+bool tick_card_offer(CardOffer *offer, SupportInventory *inventory, unsigned pressed,
+                     unsigned frame, TextPage *page, const TextSpan names[SUPPORT_TYPES]) {
+  if(!offer || !inventory || !page || offer->accepted ||
+     inventory->count > SUPPORT_CAPACITY || offer->slot >= inventory->count) return false;
+  offer->sound = 0;
+  if(pressed & (1u<<PAD_A)) {
+    unsigned type = inventory->cards[offer->slot].type;
+    if(type < 5 || type == 8 || type == 14 || type == 15) {
+      offer->sound = 3;
+      offer->accepted = discard_support_card(inventory, offer->slot);
+    } else offer->sound = 2;
+    return true;
+  }
+  if(pressed & ((1u<<PAD_LEFT)|(1u<<PAD_RIGHT)|(1u<<PAD_UP)|(1u<<PAD_DOWN))) {
+    unsigned slot = move_shop_cursor(offer->slot, inventory->count, pressed);
+    if(!draw_card_offer(page, names, inventory, slot)) return false;
+    offer->slot = slot;
+    offer->sound = 1;
+    frame = 0;
+  }
+  if(frame%8 == 0) {
+    unsigned x = 7+9*(offer->slot%2), y = 4+2*(offer->slot%6/2);
+    page->tiles[y][x] = frame&8 ? 0x2928 : 0x2927;
+  }
+  return true;
+}
