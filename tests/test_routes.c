@@ -775,6 +775,54 @@ static void test_field_shop(void) {
   }
 }
 
+static void test_field_recovery(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  FieldControls right = {.direction=FACE_RIGHT};
+  visit_card_shop(&game, 40);
+  CHECK(step_field_game(&game, confirm) && step_field_game(&game, right));
+  for(unsigned i = 0; i < 4; i++) CHECK(step_field_game(&game, confirm));
+  CHECK(game.talk.prompt == SHOP_MORE && game.inventory.count == 1);
+  CHECK(step_field_game(&game, back) && step_field_game(&game, confirm));
+  CHECK(step_field_game(&game, back) && game.building == -1);
+  unsigned tick = game.tick;
+  CHECK(step_field_game(&game, open) && render_field_game(&game, screen));
+  CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_BROWSE);
+  CHECK(game.inventory.count == 1);
+  Hero *heroes = game.battle.party.heroes;
+  heroes[0].hp = 3;
+  heroes[1].hp = 1;
+  CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_TARGET);
+  CHECK(step_field_game(&game, right) && game.bag.hero == 1);
+  CHECK(step_field_game(&game, back) && game.inventory.count == 1 && heroes[1].hp == 1);
+  CHECK(step_field_game(&game, confirm) && game.bag.hero == 0);
+  CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_RECOVER);
+  for(unsigned i = 1; i <= 5; i++) {
+    CHECK(step_field_game(&game, back) && render_field_game(&game, screen));
+    CHECK(heroes[0].hp == (i == 5 ? 53 : 3+11*i) && heroes[1].hp == 1);
+    CHECK(game.inventory.count == (i < 5));
+  }
+  CHECK(game.tick == tick && game.bag.mode == BAG_BROWSE && game.balance == 34);
+  CHECK(step_field_game(&game, back) && game.bag.mode == BAG_CLOSED);
+
+  game.inventory = (SupportInventory){.count=3,.cards={{23,68},{8,200},{25,210}}};
+  heroes[0].hp = 0;
+  heroes[1].ki = 0;
+  CHECK(step_field_game(&game, open) && step_field_game(&game, confirm));
+  CHECK(game.bag.mode == BAG_BROWSE && game.inventory.count == 3);
+  CHECK(step_field_game(&game, right) && step_field_game(&game, confirm));
+  CHECK(game.bag.mode == BAG_TARGET && game.bag.hero == 1);
+  CHECK(step_field_game(&game, confirm));
+  for(unsigned n = 0; n < 10 && game.bag.mode == BAG_RECOVER; n++)
+    CHECK(step_field_game(&game, confirm));
+  CHECK(heroes[1].hp == heroes[1].maxHp && heroes[1].ki == heroes[1].maxKi);
+  CHECK(!heroes[0].hp && game.inventory.count == 2 && game.bag.slot == 1);
+  CHECK(game.inventory.cards[1].type == 25 && game.inventory.cards[1].attributes == 210);
+}
+
 static void test_field_player(void) {
   static FieldGame game;
   CHECK(start_field_game(&game, rom, 0x100000));
@@ -2659,6 +2707,7 @@ int main(int argc, char **argv) {
   test_field_player();
   test_field_training();
   test_field_shop();
+  test_field_recovery();
   test_field_battles();
   test_first_house();
   test_dialogue_playback();

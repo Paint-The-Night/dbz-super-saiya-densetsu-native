@@ -326,6 +326,55 @@ static bool paint_shop(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static const char *card_description(unsigned type) {
+  switch(type) {
+    case FULL_HP_CARD: return "RESTORE ALL HP";
+    case HP_50_CARD: return "RESTORE 50 HP";
+    case HP_25_CARD: return "RESTORE 25 HP";
+    case FULL_KI_CARD: return "RESTORE ALL KI";
+    case KI_10_CARD: return "RESTORE 10 KI";
+    case FULL_RECOVERY_CARD: return "RESTORE ALL HP AND KI";
+    default: return NULL;
+  }
+}
+
+static bool paint_bag(const FieldGame *game, FieldScreen screen) {
+  const SupportInventory *cards = &game->inventory;
+  const Hero *heroes = game->battle.party.heroes;
+  unsigned slot = game->bag.slot;
+  bool choosing = game->bag.mode != BAG_BROWSE;
+  BattleImage panel;
+  box(&panel, 0, 0, FIELD_WIDTH, 94, NAVY);
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(!heroes[i].active || heroes[i].type > 1) continue;
+    draw_hero(&panel, &heroes[i], choosing && i == game->bag.hero);
+    draw_portrait(&panel, &game->battle.portraits[heroes[i].type], heroes[i].type ? 136 : 10);
+  }
+  const char *description = "NO SUPPORT CARDS";
+  const char *action = "X RETURN";
+  if(cards->count) {
+    ConversationView view = {0};
+    if(!draw_card_offer(&view.page, game->cardNames, cards, slot)) return false;
+    view.page.tiles[4+2*(slot%6/2)][7+9*(slot%2)] = 0x2927;
+    paint_page(game, screen, &view);
+    unsigned type = cards->cards[slot].type;
+    description = card_description(type);
+    if(!description) description = "EFFECT NOT IMPLEMENTED";
+    else if(game->bag.mode == BAG_RECOVER) action = "RECOVERING";
+    else if(choosing) action = "ARROWS SELECT HERO   Z USE   X BACK";
+    else {
+      action = "NO VALID TARGET   X RETURN";
+      RecoveryGoal goal;
+      for(unsigned i = 0; i < ALLY_SLOTS; i++)
+        if(plan_recovery(&goal, type, &heroes[i])) action = "Z CHOOSE HERO   X RETURN";
+    }
+  }
+  print_line(&panel, 10, 58, GOLD, description);
+  print_line(&panel, 10, 76, WHITE, action);
+  paint_panel(screen, &panel, 0, 138, FIELD_WIDTH, 94);
+  return true;
+}
+
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(game->battle.encounter.phase != NO_BATTLE) return render_field_battle(game, screen);
   WorldPoint camera = game->field.camera.position;
@@ -345,6 +394,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
                          game->tick)) return false;
   while(frame.count) paint_sprite(screen, &game->sprites, frame.sprites[--frame.count]);
+  if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(game->talk.visible) {
     if(game->building == 7) {
       if(!paint_shop(game, screen)) return false;

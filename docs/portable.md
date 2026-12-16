@@ -887,6 +887,32 @@ its own and navigates inventories of 17 and 24 cards. Events 11, 13 and
 17 also use `draw_story_frame` to prepare the lower dialogue window.
 The host presents these tile maps.
 
+### Field recovery cards
+
+The field inventory uses the Japanese card names and six-slot grid.
+Press C to open it. The English descriptions, key bindings and choice
+of eligible targets are presentation decisions for the standalone player.
+The menu pauses movement. X backs out before use. On confirmation,
+the field loop applies one recovery tick per update, removes exactly
+one card when recovery ends and closes the gap in the bag.
+
+| Card ID | Field effect | Rev 1 routine |
+| --- | --- | --- |
+| 0 | Restore all HP | $01:DC60 |
+| 1 | Restore up to 50 HP | $01:DE10 |
+| 2 | Restore up to 25 HP | $01:DE46 |
+| 3 | Restore all Ki | $01:DE7C |
+| 4 | Restore up to 10 Ki | $01:DECD |
+| 8 | Restore all HP and Ki | $01:E01B |
+
+`plan_recovery` rejects targets with nothing to restore. `tick_recovery`
+adds up to 11 HP and 4 Ki in parallel, bounded by the planned totals.
+The ROM test enters the dispatcher at $01:DC12 in field mode for
+six cards and 17 deficits per stat. It compares acceptance, every HP
+and Ki update and the completion frame across 1,734 cases. The harness
+skips the sound trigger and stops before the post-recovery delay.
+Battle effects, including the special low-HP branch, remain separate.
+
 ### Support-card shops
 
 The standalone Earth route connects building 7 to speaker 14 across

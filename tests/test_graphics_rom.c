@@ -1,3 +1,4 @@
+#include "engine/recovery.h"
 #include "story_assets.h"
 #include "object_assets.h"
 #include "actor_check.h"
@@ -2123,6 +2124,47 @@ static void test_shop_prompt(void) {
   }
 }
 
+static void test_recovery_cards(void) {
+  const unsigned types[] = {0,1,2,3,4,8};
+  const unsigned deficits[] = {0,1,3,4,5,9,10,11,12,24,25,26,49,50,51,101,256};
+  for(unsigned i = 0; i < sizeof types/sizeof *types; i++) {
+    for(unsigned h = 0; h < sizeof deficits/sizeof *deficits; h++) {
+      for(unsigned k = 0; k < sizeof deficits/sizeof *deficits; k++) {
+        source = types[i];
+        unsigned slot = (h+k)%ALLY_SLOTS;
+        unsigned base = 0xb00+32*slot;
+        Hero hero = {.active=true,.hp=312-deficits[h],.maxHp=312,
+                     .ki=256-deficits[k],.maxKi=256};
+        memset(ram, 0, 0x2000);
+        ram[0xd7c] = source;
+        ram[0x748] = 32*slot;
+        ram[0x749] = (32*slot)>>8;
+        ram[0x73b] = ram[base] = 0x80;
+        ram[0x4f] = 1; /* Skip sound playback. */
+        write_point(base+3, (WorldPoint){hero.hp,hero.ki});
+        write_point(base+10, (WorldPoint){hero.maxHp,hero.maxKi});
+        run(0x01dc12);
+        RecoveryGoal goal;
+        bool accepted = plan_recovery(&goal, source, &hero);
+        CHECK(accepted == (ram[0x73c] == 1));
+        if(!accepted) {
+          CHECK(ram[0xd68] == 10 && !ram[0x73b]);
+          continue;
+        }
+        for(unsigned frame = 0; ; frame++) {
+          CHECK(frame < 70);
+          run(0x01dc12);
+          bool done = tick_recovery(&hero, goal);
+          CHECK(hero.hp == ram[base+3]+256u*ram[base+4]);
+          CHECK(hero.ki == ram[base+5]+256u*ram[base+6]);
+          CHECK(done == (ram[0x73c] == 2));
+          if(done) break;
+        }
+      }
+    }
+  }
+}
+
 static void test_shops(void) {
   CardShop shop;
   unsigned shops = 0, listings = 0;
@@ -2774,6 +2816,7 @@ int main(int argc, char **argv) {
   test_card_offers();
   test_shop_cursor();
   test_shops();
+  test_recovery_cards();
   test_shop_prompt();
   test_search();
   test_search_terrain();

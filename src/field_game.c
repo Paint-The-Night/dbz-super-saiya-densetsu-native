@@ -14,8 +14,7 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
     if(start.map || !load_overworld(&game->terrain, &game->background, rom) ||
        !load_field_objects(&game->objects, rom, start.map, game->flags)) return false;
   }
-  if(building == 7 && (!load_card_shop(&game->shop, rom, building) ||
-                       !load_card_names(game->cardNames, rom))) return false;
+  if(building == 7 && !load_card_shop(&game->shop, rom, building)) return false;
   game->building = building;
   if(!indoors && !enter_battle_region(game)) return false;
   game->tick = 0;
@@ -38,7 +37,8 @@ bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
      !load_regions(&battle->regions, rom, 0) || !load_battle_sky(&battle->backdrop, rom)) return false;
   for(unsigned i = 0; i < 2; i++)
     if(!load_portrait(&battle->portraits[i], rom, i)) return false;
-  return load_actor_assets(&game->actors, rom, size) && load_text_font(&game->font, rom) &&
+  return load_card_names(game->cardNames, rom) &&
+         load_actor_assets(&game->actors, rom, size) && load_text_font(&game->font, rom) &&
          load_dialogue_book(&game->book, rom) && story_arrival(&start, rom, 0) &&
          arrive(game, start, -1);
 }
@@ -278,6 +278,55 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
   }
 }
 
+static bool step_bag(FieldGame *game, FieldControls controls) {
+  Hero *heroes = game->battle.party.heroes;
+  SupportInventory *cards = &game->inventory;
+  if(game->bag.mode == BAG_RECOVER) {
+    if(!tick_recovery(&heroes[game->bag.hero], game->bag.goal)) return true;
+    if(!discard_support_card(cards, game->bag.slot)) return false;
+    if(game->bag.slot && game->bag.slot >= cards->count) game->bag.slot--;
+    game->bag.mode = BAG_BROWSE;
+    return true;
+  }
+  if(controls.cards || controls.leave) {
+    game->bag.mode = !controls.cards && game->bag.mode == BAG_TARGET ? BAG_BROWSE : BAG_CLOSED;
+    return true;
+  }
+  if(!cards->count) return true;
+  Facing direction = controls.direction;
+  bool moved = direction != FACE_NONE && direction != game->bag.held;
+  game->bag.held = direction;
+  unsigned type = cards->cards[game->bag.slot].type;
+  if(game->bag.mode == BAG_BROWSE) {
+    if(moved) {
+      static const unsigned buttons[] = {PAD_DOWN,PAD_UP,PAD_LEFT,PAD_RIGHT};
+      game->bag.slot = move_shop_cursor(game->bag.slot, cards->count, 1u<<buttons[direction]);
+      return true;
+    }
+    if(!controls.interact) return true;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      if(plan_recovery(&game->bag.goal, type, &heroes[i])) {
+        game->bag.hero = i;
+        game->bag.mode = BAG_TARGET;
+        break;
+      }
+    }
+    return true;
+  }
+  if(moved) {
+    unsigned step = direction == FACE_UP || direction == FACE_LEFT ? ALLY_SLOTS-1 : 1;
+    for(unsigned i = 1; i <= ALLY_SLOTS; i++) {
+      unsigned slot = (game->bag.hero+i*step)%ALLY_SLOTS;
+      if(plan_recovery(&game->bag.goal, type, &heroes[slot])) {
+        game->bag.hero = slot;
+        break;
+      }
+    }
+  }
+  if(controls.interact) game->bag.mode = BAG_RECOVER;
+  return true;
+}
+
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
@@ -286,6 +335,13 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->talk.visible && game->talk.prompt != READING) return step_prompt(game, controls);
   if(game->talk.visible) return !controls.interact || show_page(game);
   FieldState *field = &game->field;
+  if(game->bag.mode != BAG_CLOSED) return step_bag(game, controls);
+  if(controls.cards && !field->animating) {
+    game->bag.mode = BAG_BROWSE;
+    game->bag.held = held;
+    game->bag.slot = 0;
+    return true;
+  }
   game->tick++;
   if(!field->animating && controls.toggleFlight && game->building < 0) {
     field->animation.pose = game->pose;

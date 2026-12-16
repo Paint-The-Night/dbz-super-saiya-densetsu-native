@@ -52,6 +52,7 @@ build-field/dbz-field "$DBZ_ROM"
 | --- | --- |
 | Arrows | Walk, steer or change battle selection |
 | Z, Space or Enter | Enter, talk, advance text, confirm or step through combat |
+| C | Open or close the field inventory |
 | F | Take off or land on clear ground |
 | Shift | Speed up during flight |
 | X or Backspace | Stop flying, leave a room or undo a pending hero selection |
@@ -76,6 +77,11 @@ Down past the third row to see the next page. Z selects a card and
 Z again confirms the price. X backs out. The shop shares your credits
 and inventory with the rest of the route.
 
+Press C outside combat and dialogue to see your cards and party stats.
+Select a recovery card with the arrows and press Z. Choose a living
+hero who needs recovery and press Z again. X cancels before use.
+Six cards restore HP, Ki or both. Other cards remain in your inventory.
+
 For training, fly northwest to the white dome near the northern coast
 at (660, 356). Land, enter and walk straight up to the counter. Press Z
 to speak, use Up or Down to choose and press Z to confirm. Battle
@@ -85,8 +91,8 @@ with the arrows, press Z and tap Z, X, A or R for five seconds.
 Press Z after the result to return to the room.
 
 This slice starts on Earth after the opening. Field text is Japanese.
-The English command panel and turn timing are provisional. Support card
-use, battle animations, audio, saves, other worlds and automatic story
+The English command panel and turn timing are provisional. In-battle card
+items, battle animations, audio, saves, other worlds and automatic story
 progression are still missing. Locations beyond Kame House can require
 unconnected scenes or services.
 See [field player checks](docs/portable.md#standalone-field-player).

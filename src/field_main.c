@@ -5,7 +5,7 @@
 #include <stdlib.h>
 
 static const char fieldTitle[] =
-  "Earth  |  Arrows move   Z talk / enter   F fly / land   X stop / leave   Esc quit";
+  "Earth  |  Arrows move   Z talk / enter   C cards   F fly / land   X stop / leave   Esc quit";
 
 static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SDL_Texture *texture) {
   static FieldScreen screen;
@@ -24,6 +24,7 @@ static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SD
         case SDLK_ESCAPE: return true;
         case SDLK_SPACE: case SDLK_RETURN: case SDLK_z: controls.interact = true; break;
         case SDLK_BACKSPACE: case SDLK_x: controls.leave = controls.flight.stop = true; break;
+        case SDLK_c: controls.cards = true; break;
         case SDLK_a: controls.autoFight = true; break;
         case SDLK_r: controls.escape = true; break;
         case SDLK_f: controls.toggleFlight = true; break;

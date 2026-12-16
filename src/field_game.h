@@ -1,6 +1,7 @@
 #ifndef FIELD_GAME_H
 #define FIELD_GAME_H
 #include "actor_assets.h"
+#include "engine/recovery.h"
 #include "battle_assets.h"
 #include "dialogue_assets.h"
 #include "object_assets.h"
@@ -63,6 +64,12 @@ typedef struct {
   CardShop shop;
   TextSpan cardNames[SUPPORT_TYPES];
   SupportInventory inventory;
+  struct {
+    enum { BAG_CLOSED, BAG_BROWSE, BAG_TARGET, BAG_RECOVER } mode;
+    unsigned slot, hero;
+    Facing held;
+    RecoveryGoal goal;
+  } bag;
   uint16_t balance;
   uint8_t flags[STORY_BYTES];
   unsigned tick, pose;
@@ -73,7 +80,7 @@ typedef struct {
 bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size);
 typedef struct {
   Facing direction;
-  bool interact, leave, toggleFlight, autoFight, escape;
+  bool interact, leave, toggleFlight, autoFight, escape, cards;
   FlightInput flight;
 } FieldControls;
 bool step_field_game(FieldGame *game, FieldControls controls);
