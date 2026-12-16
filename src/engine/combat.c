@@ -191,9 +191,9 @@ static bool choose_target(CommandMenu *menu, const EnemyParty *party) {
 
 void start_commands(CommandMenu *menu, const BattleRound *round, const PlayerHand *hand) {
   menu->step = COMMANDS_DONE;
-  if(!hand->count) return;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-    if(menu->heroes[i].available && round->allies[i].state == UNCOMMITTED) {
+    if(menu->heroes[i].available && round->allies[i].state == UNCOMMITTED &&
+       (hand->count || (menu->charge.active && menu->charge.hero == i))) {
       menu->step = CHOOSE_HERO;
       menu->cursor = i;
       return;
@@ -205,15 +205,17 @@ bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
                      const EnemyParty *party) {
   unsigned cursor = menu->cursor;
   if(menu->step == CHOOSE_HERO) {
-    if(cursor >= ALLY_SLOTS || !menu->heroes[cursor].available ||
+    bool held = menu->charge.active && menu->charge.hero == cursor;
+    if(cursor >= ALLY_SLOTS || !menu->heroes[cursor].available || (!held && !hand->count) ||
        round->allies[cursor].state != UNCOMMITTED) return false;
     menu->hero = cursor;
     menu->cursor = 0;
-    menu->step = CHOOSE_CARD;
+    menu->step = held ? CHOOSE_CHARGE : CHOOSE_CARD;
     return true;
   }
   if(menu->hero >= ALLY_SLOTS || hand->count > HAND_SIZE) return false;
   CommandHero hero = menu->heroes[menu->hero];
+  bool held = menu->charge.active && menu->charge.hero == menu->hero;
   if(menu->step == CHOOSE_CARD) {
     if(cursor >= hand->count) return false;
     unsigned suit = hand->cards[cursor].suit;
@@ -229,7 +231,13 @@ bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
     return true;
   }
   unsigned target = AUTO_TARGET;
-  if(menu->step == CHOOSE_TECHNIQUE) {
+  if(menu->step == CHOOSE_CHARGE) {
+    if(!held || cursor > 1 || hero.ki < 30) return false;
+    menu->charge.release = cursor == 0;
+    menu->pendingMove = menu->charge.moveIndex;
+    if(menu->charge.release) return choose_target(menu, party);
+    target = 0;
+  } else if(menu->step == CHOOSE_TECHNIQUE) {
     unsigned index = technique_index(hero.moves, cursor);
     if(!index || menu->card >= hand->count) return false;
     BattleMove move = hero.moves->entries[index];
@@ -259,7 +267,8 @@ bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
   } else if(menu->step != CONFIRM_AUTO || cursor != 0) return false;
 
   BattleCard card;
-  if(!play_card(hand, menu->card, &card)) return false;
+  if(held) card = menu->charge.card;
+  else if(!play_card(hand, menu->card, &card)) return false;
   round->allies[menu->hero] = (Initiative){card, hero.rating, READY_TO_ACT};
   menu->targets[menu->hero] = target;
   menu->moveIndices[menu->hero] = menu->pendingMove;

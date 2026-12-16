@@ -482,12 +482,12 @@ so the next hero sees the reduced hand.
   draw phase for this case. Paths 11 and 12 return their cards in
   slot order after all assignments.
 
-`test_auto_commands` compares 20,000 generated parties of one to
+`test_auto_commands` compares 22,000 generated parties of one to
 nine heroes against the ROM, starting with five cards. It checks each
 committed card, move index, targeting flag, cycle position, the remaining
 hand and both random streams. The test includes guest draws and returned
-cards. It starts at a clean menu and excludes a charge carried into
-the round. Manual commands and automatic commands share the subsequent
+cards. In 2,000 of those parties the path-zero hero carries a
+charged card into the round. Manual commands and automatic commands share the subsequent
 move planning and initiative steps.
 
 ### Enemy commands and move variants
@@ -576,8 +576,8 @@ reuse the previous family lookup. Some other choices share state too.
   as its mask. Supply `previousMask` when the first choice depends on
   an earlier scene. A tiered family can carry into the next selection.
 - Moves $12, $1C, $23 and $27 set a group flag. The engine reports
-  these and requests to transform in the planned orders. Ordinary
-  single-target execution stops before applying either effect.
+  these and requests to transform in the planned orders. Group
+  attacks stop before single-target resolution.
 
 The ROM comparison in `test_round_orders` covers three synthetic
 lineups of two heroes and five enemies across 1,024 cases each.
@@ -612,6 +612,54 @@ The ROM tests cover 41,472 cases across three attacker configurations,
 also checks the updated party record and preserved move ID. Desktop
 verification compares Ki, type, power and mode changes. The report
 tracks how often this check ran and the total Ki actually spent.
+
+### Power boost and held charge
+
+Move $33 changes the path-zero fighter from type $39 to $3A. At
+$05:AB60 the game saves the fighter's power. It indexes the table at
+$1D:8E7B by level and attack rank. Levels through 11 use the first
+row. The boost adds half the product of saved power and the table
+factor, rounding down and keeping the low 24 bits. The effect at
+$05:A87B sets the new type and enables the surcharge for subsequent
+turns. The initial move costs 10 Ki.
+
+Use `battle_rules(&assets)` to supply the decoded tables. If a party
+already starts in form $3A, set `Encounter.basePower` after
+`begin_encounter` to the unboosted value. The engine cannot infer it
+from current power alone. When the transformation occurs during a
+battle the engine saves it automatically.
+
+Move $35 takes the selected card out of the hand once. On later
+rounds the hero keeps that card, including its original attack and
+defense ranks. Choose the hero to reach `CHOOSE_CHARGE` and pass the
+following cursor positions to `battle_confirm`.
+
+| Position | Result |
+|---|---|
+| 0 | Select a target for release. Confirm the enemy column next. |
+| 1 | Commit another charge without selecting a new card. |
+
+Both options require at least 30 Ki at $01:A036. With less Ki,
+`battle_confirm` returns false. Call `cancel_charge` to accept the
+cancellation prompt and return to hero selection. Automatic selection
+reserves the held card before assigning the shared hand.
+
+At $05:88A9 move $35 selects action $59 while building charge and
+$54 when releasing it. At $05:A896 action $59 increases the charge
+count without a normal hit. Releasing clears the count. Five stored
+charges promote the next use to move $36, action $55. The Rev 1
+strength entries are 30 and 50. Each use costs 20 Ki plus the
+10 Ki surcharge while transformed. Exhaustion during payment restores
+the saved power and form $39.
+
+The ROM tests compare 3,072 power calculations, 558 menu choices and
+24 charge effects. They skip number formatting, sounds and animation
+scripts. The engine-only tests combine these rules in three synthetic
+battles using the Rev 1 tables. The tests start at 450 power, transform
+to 1,125 power, and cover low-Ki cancellation, early release with
+exhaustion and release after five charges. These scenarios have no
+corresponding full-game input replay yet. They use ordinary hit
+resolution on release and disable reactions.
 
 ## Accuracy and additional attacks
 
@@ -682,14 +730,14 @@ verified separately from the damage formula.
 ### Battle loop
 
 `src/engine/encounter.c` owns the combat state for ordinary single-target
-damage actions. The caller supplies card draws, enemy target choices and
+damage actions, the power boost and held charges. The caller supplies card draws, enemy target choices and
 animation-dependent samples. The desktop game still uses the timed battle
 code. The standalone `engine_routes` test links the C engine and asset
 readers and executes no cartridge instructions.
 
 1. Call `begin_encounter` with a prepared party, hero slots and a dealt
    hand. It copies the roster and cards. Keep the catalog, move list for
-   each type, Ki costs and growth paths alive throughout the encounter.
+   each type, Ki costs, growth paths and boost table alive throughout the encounter.
 2. In `ENTER_COMMANDS`, inspect `menu.step` and pass a cursor position
    to `battle_confirm`. Only a committed command consumes a card.
    For automatic selection, call `battle_auto` before any confirmations.
@@ -704,10 +752,11 @@ readers and executes no cartridge instructions.
    the heroes already have their experience and level gains. On `DEFEAT`
    no rewards are distributed.
 
-Use this loop only for ordinary attacks and damaging techniques with
-one target. It does not dispatch special effects, transformations,
-multi-target moves or battle animations. The caller
-must keep those actions out of this path. See `tests/test_encounter.c`
+The caller must keep other special effects, multi-target moves and
+battle animations outside this loop. The engine supports the path-zero
+transformation through move $33. The AI branch that changes form even
+when the fighter cannot afford that move still stops before execution.
+See `tests/test_encounter.c`
 for synthetic battles and `tests/test_routes.c` for recorded inputs.
 The latter supplies scene delays, encounter seeds and reaction samples
 from the reference runs. It skips the escape sequence on the flight route.

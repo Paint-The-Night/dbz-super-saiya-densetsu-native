@@ -10,7 +10,10 @@ static void open_commands(Encounter *b) {
   b->orders = (RoundOrders){0};
   b->autoHeroes = false;
   b->round = (BattleRound){0};
-  b->menu = (CommandMenu){0};
+  HeldCharge held = b->menu.charge;
+  held.active = held.active && b->tactics.charging && held.hero < ALLY_SLOTS &&
+                b->heroes[held.hero].active && b->heroes[held.hero].hp;
+  b->menu = (CommandMenu){.charge=held, .pathZeroSurcharge=b->tactics.surcharge};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &b->heroes[i];
     if(!hero->active || !hero->hp) continue;
@@ -40,6 +43,10 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
     b.heroes[i] = heroes[i];
     if(!heroes[i].active) continue;
     if(!valid_type(&rules, heroes[i].type) || heroes[i].path >= GROWTH_PATHS) return false;
+    if(!heroes[i].path) {
+      b.basePower = heroes[i].power;
+      if(heroes[i].type == 0x3a) b.surchargeDue = b.tactics.surcharge = true;
+    }
     if(heroes[i].hp) living++;
   }
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
@@ -68,6 +75,11 @@ bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, 
   Encounter b = *battle;
   for(unsigned i = 0; i < ALLY_SLOTS; i++)
     if(b.round.allies[i].state != UNCOMMITTED) return false;
+  if(b.menu.charge.active) {
+    unsigned slot = b.menu.charge.hero;
+    b.round.allies[slot] = (Initiative){b.menu.charge.card, b.heroes[slot].rating, READY_TO_ACT};
+    b.menu.moveIndices[slot] = b.menu.charge.moveIndex;
+  }
   while(b.hand.count) {
     unsigned best = ALLY_SLOTS;
     for(unsigned i = 0; i < ALLY_SLOTS; i++) {
@@ -96,6 +108,7 @@ bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, 
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Initiative *turn = &b.round.allies[i];
     if(b.heroes[i].path < 11 || turn->state != READY_TO_ACT) continue;
+    if(b.hand.count >= HAND_SIZE) return false;
     b.hand.cards[b.hand.count++] = turn->card;
     turn->state = UNCOMMITTED;
   }
@@ -106,11 +119,28 @@ bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, 
   return true;
 }
 
+bool cancel_charge(Encounter *b) {
+  if(b->phase != ENTER_COMMANDS || b->menu.step != CHOOSE_CHARGE ||
+     !b->menu.charge.active || b->heroes[b->menu.hero].ki >= 30) return false;
+  b->tactics.charging = b->tactics.releaseCharge = false;
+  b->tactics.chargeCount = 0;
+  b->menu.charge = (HeldCharge){0};
+  start_commands(&b->menu, &b->round, &b->hand);
+  if(b->menu.step == COMMANDS_DONE) b->phase = TAKING_TURNS;
+  return true;
+}
+
 bool battle_confirm(Encounter *b, unsigned cursor) {
   if(b->phase != ENTER_COMMANDS) return false;
   CommandMenu menu = b->menu;
   menu.cursor = cursor;
   if(!confirm_command(&menu, &b->round, &b->hand, &b->enemies)) return false;
+  if(menu.move35Selected && !b->menu.move35Selected) {
+    b->tactics.charging = true;
+    b->tactics.releaseCharge = false;
+    b->tactics.chargeCount = 0;
+  }
+  if(b->menu.step == CHOOSE_CHARGE) b->tactics.releaseCharge = menu.charge.release;
   b->menu = menu;
   if(menu.step == COMMANDS_DONE) b->phase = TAKING_TURNS;
   return true;
@@ -216,6 +246,28 @@ static HitResult damage_target(uint16_t *hp, HitRules rules, unsigned score, Dam
   return hit;
 }
 
+static void pay_move_cost(Encounter *b, Hero *hero, Enemy *enemy, TurnResult *out) {
+  bool allyActs = out->actor.side == ALLY_TURN;
+  bool first = allyActs && hero->path == 0;
+  KiState state = {
+    .ki=allyActs ? hero->ki : enemy->ki, .type=hero->type, .power=hero->power,
+    .surcharge=b->surchargeDue, .nextSurcharge=b->tactics.surcharge
+  };
+  KiCharge payment = {.firstHero=first, .moveId=out->move.id,
+                      .cost=b->rules.kiCosts[out->move.id], .basePower=b->basePower};
+  out->restoredBaseForm = spend_ki(&state, payment);
+  if(allyActs) hero->ki = state.ki;
+  else enemy->ki = state.ki;
+  if(first) b->surchargeDue = state.surcharge;
+  if(out->restoredBaseForm) {
+    hero->type = state.type;
+    hero->power = state.power;
+    b->tactics.surcharge = b->tactics.charging = b->tactics.releaseCharge = false;
+    b->tactics.chargeCount = 0;
+    b->menu.charge.active = false;
+  }
+}
+
 static bool resolve_turn(Encounter *b, TurnInput input, TurnResult *out) {
   bool enemyActs = out->actor.side == ENEMY_TURN;
   unsigned actor = out->actor.slot;
@@ -236,15 +288,41 @@ static bool resolve_turn(Encounter *b, TurnInput input, TurnResult *out) {
     .power=enemy->power, .maxHp=enemy->maxHp, .school=enemy->school, .defense=enemy->defense,
     .card=enemy->card, .schoolBonusAllowed=!b->rules.catalog->types[enemy->type].noSchoolBonus
   };
+  unsigned type = enemyActs ? enemy->type : hero->type;
+  const MoveList *moves = &b->rules.moves[type];
+  PlannedMove order = enemyActs ? b->orders.enemies[foe] : b->orders.heroes[ally];
+  if(order.groupAttack || (order.transform && order.move.id != 0x33)) return false;
+  out->move = order.move;
+  Initiative *turn = enemyActs ? &b->round.enemies[foe] : &b->round.allies[ally];
+  turn->state = ALREADY_ACTED;
+  if(!enemyActs && out->move.id == 0x33) {
+    if(hero->path || hero->type != 0x39 || !valid_type(&b->rules, 0x3a)) return false;
+    b->basePower = hero->power;
+    if(!boosted_power(b->rules.boosts, hero->level, turn->card.attack,
+                      b->basePower, &hero->power)) return false;
+    hero->type = 0x3a;
+    b->tactics.surcharge = true;
+    out->transformed = true;
+    pay_move_cost(b, hero, enemy, out);
+    return true;
+  }
+  if(out->move.id == 0x35 || out->move.id == 0x36) {
+    if(enemyActs || hero->path != 0) return false;
+    out->charge = apply_charge(&b->tactics, out->move.id);
+  }
+  if(out->charge == BUILD_CHARGE) {
+    unsigned index = 0;
+    while(index < moves->count && moves->entries[index].id != 0x35) index++;
+    if(index == moves->count) return false;
+    b->menu.charge = (HeldCharge){.active=true, .hero=ally, .moveIndex=index, .card=turn->card};
+    pay_move_cost(b, hero, enemy, out);
+    return true;
+  }
+  if(out->charge == RELEASE_CHARGE) b->menu.charge.active = false;
   Strike strike = {
     .attacker=enemyActs ? opponent : player, .target=enemyActs ? player : opponent,
     .attackNumber=record_target(&b->sequence, enemyActs, out->target)
   };
-  unsigned type = enemyActs ? enemy->type : hero->type;
-  const MoveList *moves = &b->rules.moves[type];
-  PlannedMove order = enemyActs ? b->orders.enemies[foe] : b->orders.heroes[ally];
-  if(order.groupAttack || order.transform) return false;
-  out->move = order.move;
   strike.attacker.strength = out->move.strength;
   out->accuracy = (Accuracy){
     .attacker=strike.attacker, .target=strike.target, .attackNumber=strike.attackNumber,
@@ -256,14 +334,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, TurnResult *out) {
   HitRules rules = enemyActs ? (HitRules){0} : foeRules;
   uint16_t *targetHp = enemyActs ? &hero->hp : &enemy->hp;
   out->hit = damage_target(targetHp, rules, out->score, out->damage);
-  uint16_t *ki = enemyActs ? &enemy->ki : &hero->ki;
-  KiState state = {.ki=*ki};
-  KiCharge charge = {.cost=b->rules.kiCosts[out->move.id], .moveId=out->move.id,
-                     .firstHero=!enemyActs && hero->path==0};
-  spend_ki(&state, charge);
-  *ki = state.ki;
-  Initiative *turn = enemyActs ? &b->round.enemies[foe] : &b->round.allies[ally];
-  turn->state = ALREADY_ACTED;
+  pay_move_cost(b, hero, enemy, out);
   if(out->hit.defeated) return finish_defeat(b, enemyActs, out->target);
 
   Exchange e = {

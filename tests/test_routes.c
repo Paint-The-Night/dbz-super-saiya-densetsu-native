@@ -83,7 +83,7 @@ static void test_victory(unsigned group, const unsigned *pressed, BattleRoute ro
     hero->rating = start->rating;
   }
   Encounter battle;
-  BattleRules rules = {&assets.catalog, assets.moves, assets.kiCosts, assets.growth};
+  BattleRules rules = battle_rules(&assets);
   CHECK(begin_encounter(&battle, rules, group, heroes, &party, &hand));
   CHECK(!battle.plans[0].moveIndex && !battle.plans[0].autoTarget);
   CommandMenu *menu = &battle.menu;
@@ -215,6 +215,71 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
   CHECK(!strcmp(hash, "5143af083434f1ee219c7d2c05548fdea7501424cda658313b7eea0af324bf56"));
 }
 
+/* Synthetic battles with Rev 1 techniques. Transform, start charging
+ * and hold the second card across rounds until release or cancellation. */
+static void test_charged_rounds(unsigned releaseAt, unsigned initialKi) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  BattleRules rules = battle_rules(&assets);
+  Hero heroes[ALLY_SLOTS] = {{.active=true, .type=0x39, .level=11, .hp=5000, .maxHp=5000,
+                              .power=450, .ki=initialKi, .maxKi=initialKi}};
+  EnemyParty party = {.count=1, .slots={{.present=true, .type=3, .hp=5000, .maxHp=5000,
+    .power=338, .defense=20, .card={1,2,3}}}};
+  PlayerHand hand = {.count=3, .cards={{8,3,5},{8,4,5},{2,1,3}}};
+  Encounter b;
+  CHECK(begin_encounter(&b, rules, 0, heroes, &party, &hand));
+  RandomStreams rng = {0};
+  TurnInput input = {.blockReactions=true};
+  CHECK(battle_confirm(&b, 0) && battle_confirm(&b, 0) && battle_confirm(&b, 4));
+  CHECK(b.menu.step == CHOOSE_TARGET && battle_confirm(&b, b.menu.cursor));
+  TurnResult result;
+  CHECK(play_turn(&b, &rng, input, &result) && result.transformed);
+  CHECK(b.heroes[0].power == 1125 && b.heroes[0].type == 0x3a);
+  CHECK(b.heroes[0].ki == initialKi - 10 && b.enemies.slots[0].hp == 5000);
+  CHECK(play_turn(&b, &rng, input, &result) && result.actor.side == ENEMY_TURN);
+  CHECK(play_turn(&b, &rng, input, &result) && b.phase == NEED_CARDS);
+  BattleCard cards[ENEMY_SLOTS] = {{1,2,3}};
+  CHECK(begin_round(&b, &b.hand, cards));
+  for(unsigned round = 0; round <= releaseAt; round++) {
+    CHECK(battle_confirm(&b, 0));
+    if(!round) {
+      CHECK(battle_confirm(&b, 0) && b.menu.step == CHOOSE_TECHNIQUE);
+      CHECK(battle_confirm(&b, 4));
+    } else {
+      CHECK(b.menu.step == CHOOSE_CHARGE);
+      if(b.heroes[0].ki < 30) {
+        CHECK(!battle_confirm(&b, 0) && cancel_charge(&b));
+        CHECK(!b.tactics.charging && b.menu.step == CHOOSE_HERO && b.hand.count == 1);
+        return;
+      }
+      CHECK(!cancel_charge(&b));
+      CHECK(battle_confirm(&b, round != releaseAt));
+      if(round == releaseAt) {
+        CHECK(b.menu.step == CHOOSE_TARGET);
+        CHECK(battle_confirm(&b, b.menu.cursor));
+      }
+    }
+    CHECK(b.phase == TAKING_TURNS && b.round.allies[0].card.attack == 8);
+    CHECK(b.hand.count == 1 && b.hand.cards[0].attack == 2);
+    CHECK(play_turn(&b, &rng, input, &result) && result.actor.side == ALLY_TURN);
+    CHECK(b.heroes[0].ki == initialKi - 10 - 30*(round+1));
+    if(round == releaseAt) {
+      CHECK(result.charge == RELEASE_CHARGE && !b.tactics.charging && !b.menu.charge.active);
+      CHECK(result.move.id == (round == 5 ? 0x36 : 0x35));
+      CHECK(result.move.strength == (round == 5 ? 50 : 30));
+      CHECK(b.enemies.slots[0].hp < 5000);
+      CHECK(result.restoredBaseForm == !b.heroes[0].ki);
+      if(result.restoredBaseForm) CHECK(b.heroes[0].type == 0x39 && b.heroes[0].power == 450);
+      return;
+    }
+    CHECK(result.charge == BUILD_CHARGE && b.tactics.chargeCount == round+1);
+    CHECK(b.enemies.slots[0].hp == 5000 && !result.followedUp && !result.countered);
+    CHECK(play_turn(&b, &rng, input, &result) && result.actor.side == ENEMY_TURN);
+    CHECK(play_turn(&b, &rng, input, &result) && b.phase == NEED_CARDS);
+    CHECK(begin_round(&b, &b.hand, cards));
+  }
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 6);
@@ -227,5 +292,8 @@ int main(int argc, char **argv) {
   test_flight_path(&assets.map, argv[3], BASIC_ROUTE);
   test_flight_path(&assets.map, argv[4], TECHNIQUE_ROUTE);
   test_flight_path(&assets.map, argv[5], FOLLOW_UP_ROUTE);
+  test_charged_rounds(1, 69);
+  test_charged_rounds(1, 70);
+  test_charged_rounds(5, 210);
   free(rom);
 }

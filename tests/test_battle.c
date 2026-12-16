@@ -151,6 +151,26 @@ static void test_combat(void) {
   CHECK(calculate_damage(&strike).damage == 0xffffff);
 }
 
+static void test_charge(void) {
+  PowerBoostTable boosts = {.factors={{1,3}, {5}}};
+  uint32_t power;
+  CHECK(boosted_power(&boosts, 1, 1, 101, &power) && power == 151);
+  CHECK(boosted_power(&boosts, 11, 2, 101, &power) && power == 252);
+  CHECK(boosted_power(&boosts, 12, 1, 101, &power) && power == 353);
+  CHECK(!boosted_power(&boosts, 49, 1, 101, &power));
+  CHECK(!boosted_power(&boosts, 10, 0, 101, &power));
+  CHECK(!boosted_power(&boosts, 10, 9, 101, &power));
+  CHECK(!boosted_power(NULL, 10, 1, 101, &power));
+  CHECK(power == 353);
+
+  TacticalMemory memory = {.charging=true, .surcharge=true};
+  CHECK(apply_charge(&memory, 0x35) == BUILD_CHARGE && memory.chargeCount == 1);
+  CHECK(apply_charge(&memory, 0) == NO_CHARGE && memory.chargeCount == 1);
+  memory.releaseCharge = true;
+  CHECK(apply_charge(&memory, 0x35) == RELEASE_CHARGE);
+  CHECK(!memory.charging && !memory.releaseCharge && !memory.chargeCount && memory.surcharge);
+}
+
 static void test_tactics(void) {
   uint8_t costs[KI_COST_COUNT] = {[10]=6, [0x35]=30, [0x36]=30};
   TacticalView v = {.type=2, .attackRank=7, .ki=6};
@@ -195,10 +215,10 @@ static void test_tactics(void) {
   memory.charging = true;
   memory.chargeCount = 4;
   CHECK(choose_override(&v, &memory, costs, &rng).id == 0x35);
-  CHECK(!memory.continuing && memory.chargeCount == 4);
+  CHECK(!memory.releaseCharge && memory.chargeCount == 4);
   memory.chargeCount++;
   CHECK(choose_override(&v, &memory, costs, &rng).id == 0x36);
-  CHECK(memory.continuing);
+  CHECK(memory.releaseCharge);
   v.ki--;
   CHECK(choose_override(&v, &memory, costs, &rng).id == KEEP_MOVE);
   CHECK(!memory.charging && !memory.chargeCount);
@@ -296,6 +316,7 @@ static void test_round(void) {
 
 int main(void) {
   test_round();
+  test_charge();
   test_tactics();
   test_ki();
   test_techniques();

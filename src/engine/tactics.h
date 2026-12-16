@@ -2,7 +2,12 @@
 #define ENGINE_TACTICS_H
 #include "combat.h"
 
-enum { KEEP_MOVE = 255 };
+enum { KEEP_MOVE = 255, BOOST_LEVELS = 38, ATTACK_RANKS = 8 };
+typedef struct { uint8_t factors[BOOST_LEVELS][ATTACK_RANKS]; } PowerBoostTable;
+
+/* Move $33 adds half the product of base power and a level/card factor. */
+bool boosted_power(const PowerBoostTable *table, unsigned level, unsigned rank,
+                   uint32_t base, uint32_t *result);
 
 typedef struct {
   uint16_t hp, maxHp, maxKi;
@@ -26,9 +31,13 @@ typedef struct {
 
 typedef struct {
   uint8_t specialUsed, recoveryUsed, thresholdsChecked;
-  bool surcharge, charging, continuing;
+  bool surcharge, charging, releaseCharge;
   uint8_t chargeCount;
 } TacticalMemory;
+
+typedef enum { NO_CHARGE, BUILD_CHARGE, RELEASE_CHARGE } ChargeEffect;
+/* Resolve the charge portion of a move before paying Ki. */
+ChargeEffect apply_charge(TacticalMemory *memory, unsigned moveId);
 
 typedef struct {
   uint8_t id, family;

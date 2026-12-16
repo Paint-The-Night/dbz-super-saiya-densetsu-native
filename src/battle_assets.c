@@ -29,7 +29,13 @@ static bool load_move_extras(MoveExtras *extras, const uint8_t *rom, unsigned ad
   return true;
 }
 
+BattleRules battle_rules(const BattleAssets *assets) {
+  return (BattleRules){&assets->catalog, assets->moves, assets->kiCosts, assets->growth,
+                       &assets->boosts};
+}
+
 bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
+  memcpy(assets->boosts.factors, rom + 0xe8e7b, sizeof assets->boosts.factors);
   memcpy(assets->deck.ranks, rom + 0xc28e, sizeof assets->deck.ranks);
   memcpy(assets->kiCosts, rom + 0x1884b, sizeof assets->kiCosts);
   memcpy(assets->identities, rom + 0x68200, sizeof assets->identities);

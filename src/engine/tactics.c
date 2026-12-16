@@ -1,5 +1,14 @@
 #include "tactics.h"
 
+bool boosted_power(const PowerBoostTable *table, unsigned level, unsigned rank,
+                   uint32_t base, uint32_t *result) {
+  unsigned row = level > 11 ? level - 11 : 0;
+  if(!table || row >= BOOST_LEVELS || !rank || rank > ATTACK_RANKS) return false;
+  unsigned factor = table->factors[row][rank-1];
+  *result = (base + base * factor / 2) & 0xffffff;
+  return true;
+}
+
 static bool outpowered(const TacticalView *v) {
   for(unsigned i = 0; i < ENEMY_SLOTS; i++)
     if(v->enemyPower[i] > v->heroes[v->slot].power) return true;
@@ -109,10 +118,10 @@ MoveOverride choose_override(const TacticalView *v, TacticalMemory *m,
     bool enough = wasCharging ? (uint8_t)v->ki >= costs[id] + 10 : v->ki >= costs[id];
     m->charging = enough;
     if(!wasCharging || !enough) {
-      m->continuing = false;
+      m->releaseCharge = false;
       m->chargeCount = 0;
     } else if(!(rng->first & 1) || m->chargeCount >= 5) {
-      m->continuing = true;
+      m->releaseCharge = true;
     }
     if(!enough) return result;
   } else if(v->ki < costs[id]) {
@@ -125,6 +134,17 @@ MoveOverride choose_override(const TacticalView *v, TacticalMemory *m,
   result.family = v->priorFamily && family == id ? v->priorFamily : family;
   result.nextMask = result.family;
   return result;
+}
+
+ChargeEffect apply_charge(TacticalMemory *memory, unsigned moveId) {
+  if(moveId == 0x35 && !memory->releaseCharge) {
+    memory->chargeCount++;
+    return BUILD_CHARGE;
+  }
+  if(moveId != 0x35 && moveId != 0x36) return NO_CHARGE;
+  memory->charging = memory->releaseCharge = false;
+  memory->chargeCount = 0;
+  return RELEASE_CHARGE;
 }
 
 static bool resolve_tier(const MoveList *moves, unsigned index, unsigned attackRank,

@@ -74,6 +74,8 @@ static void run(unsigned routine) {
               pc, ram[0], ram[1], ram[2], check.card.attack, check.card.defense, check.card.suit);
     }
     CHECK(!check.failed && !check.skipped);
+    if(entry == 0x019fbc && (pc == 0x01a052 || pc == 0x019f50 || pc == 0x019d4c)) return;
+    if(entry == 0x019cfc && pc == 0x019d4c) return;
     if(entry == 0x019ecb && (pc == 0x019fa4 || pc == 0x019f50 || pc == 0x019d4c)) return;
     if(entry == 0x059caf && pc == 0x059d8d) return;
     if(entry == 0x05adc7 && pc == 0x05ae19) return;
@@ -375,7 +377,7 @@ static void check_order(const PlannedMove *order, unsigned actor) {
 
 static void test_round_orders(void) {
   const BattleAssets *assets = &check.assets;
-  BattleRules rules = {&assets->catalog, assets->moves, assets->kiCosts, assets->growth};
+  BattleRules rules = battle_rules(assets);
   const unsigned kinds[][5] = {{56, 47, 51, 2, 2}, {56, 47, 51, 4, 10}, {56, 47, 51, 57, 58}};
   unsigned offList = 0;
   for(unsigned trial = 0; trial < 3072; trial++) {
@@ -440,12 +442,13 @@ static void test_round_orders(void) {
 
 static void test_auto_commands(void) {
   const BattleAssets *assets = &check.assets;
-  BattleRules rules = {&assets->catalog, assets->moves, assets->kiCosts, assets->growth};
+  BattleRules rules = battle_rules(assets);
   unsigned initialDraws = check.playerDraws;
   unsigned guestDraws = 0, returned = 0;
-  for(unsigned n = 0; n < 20000; n++) {
+  for(unsigned n = 0; n < 22000; n++) {
     memset(ram, 0, sizeof ram);
-    unsigned count = 1 + n % ALLY_SLOTS;
+    bool charging = n >= 20000;
+    unsigned count = charging ? 6 + n%4 : 1 + n % ALLY_SLOTS;
     ram[0xd81] = 128;
     ram[0x1bb] = count;
     Hero heroes[ALLY_SLOTS] = {0};
@@ -467,6 +470,7 @@ static void test_auto_commands(void) {
         type = 0x4a;
         power = 1;
       }
+      if(charging && !i) type = 0x3a;
       place(address, power);
       p[1] = type;
       p[3] = 100;
@@ -474,10 +478,21 @@ static void test_auto_commands(void) {
       p[19] = sample(8);
       p[27] = assets->types[type].school;
       p[28] = n < 10000 ? i % 7 : i == 7 ? 7 : i % 3 == 0 ? 11 + i%2 : i;
+      if(charging && !i) p[28] = 0;
       heroes[i] = (Hero){.active=true, .type=type, .hp=100, .ki=p[5], .power=power, .path=p[28]};
     }
     Encounter battle;
     CHECK(begin_encounter(&battle, rules, 0, heroes, &party, &hand));
+    if(charging) {
+      ram[0xc37] = 0x81;
+      ram[0xb12] = 6;
+      ram[0xb14] = 8;
+      ram[0xb15] = 3;
+      ram[0xb16] = 5;
+      battle.tactics.charging = true;
+      battle.tactics.chargeCount = 1;
+      battle.menu.charge = (HeldCharge){.active=true, .hero=0, .moveIndex=6, .card={8,3,5}};
+    }
     for(unsigned i = 0; i < count; i++) battle.heroCycles[i] = ram[0xb13+i*32];
     seed(n, n*3);
     ram[0x51] = n;
@@ -538,7 +553,7 @@ static void test_family_search(void) {
 
 static void test_move_overrides(unsigned ki) {
   const BattleAssets *assets = &check.assets;
-  BattleRules rules = {&assets->catalog, assets->moves, assets->kiCosts, assets->growth};
+  BattleRules rules = battle_rules(assets);
   unsigned comparisons = 0;
   for(type = 0; type < REV1_ENEMIES; type++) {
     const MoveList *moves = &assets->moves[type];
@@ -584,6 +599,126 @@ static void test_move_overrides(unsigned ki) {
     }
   }
   CHECK(comparisons == 4800);
+}
+
+static void test_boost(void) {
+  const uint32_t powers[] = {1, 337, 999, 65535, 65536, 1000000, 0x800001, 0xffffff};
+  for(unsigned level = 1; level <= MAX_LEVEL; level++) {
+    for(unsigned rank = 1; rank <= 8; rank++) {
+      for(unsigned i = 0; i < sizeof powers/sizeof *powers; i++) {
+        memset(ram, 0, sizeof ram);
+        ram[0x1402] = level;
+        ram[0x1414] = rank;
+        put24(0x1407, powers[i]);
+        Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle, .k=5, .pc=0xab60,
+                   .y=0x1400, .sp=0x1ff, .mf=true, .i=true};
+        for(unsigned step = 0; step < 500 && cpu.pc != 0xabe3; step++) {
+          /* Skip decimal text formatting of the factor. */
+          if(cpu.k == 5 && cpu.pc == 0xab9c) cpu.pc = 0xab9f;
+          lakesnes_cpu_runOpcode(&cpu);
+        }
+        CHECK(cpu.k == 5 && cpu.pc == 0xabe3);
+        uint32_t power;
+        CHECK(boosted_power(&check.assets.boosts, level, rank, powers[i], &power));
+        CHECK(power == ram[0x1407] + 256u*ram[0x1408] + 65536u*ram[0x1409]);
+        CHECK(powers[i] == ram[0x1eb] + 256u*ram[0x1ec] + 65536u*ram[0x1ed]);
+        /* Run the corresponding form-change effect through its state writes. */
+        cpu.pc = 0xa87b;
+        cpu.a = 0x52;
+        cpu.y = 0x1400;
+        ram[0x1401] = 0x39;
+        for(unsigned step = 0; step < 20 && cpu.pc != 0xa907; step++)
+          lakesnes_cpu_runOpcode(&cpu);
+        CHECK(cpu.pc == 0xa907 && ram[0x1401] == 0x3a && ram[0xc36] == 128);
+      }
+    }
+  }
+}
+
+static void test_charge_prompt(void) {
+  const BattleAssets *assets = &check.assets;
+  BattleRules rules = battle_rules(assets);
+  const unsigned amounts[] = {0, 19, 20, 29, 30, 31, 255, 256, 65535};
+  for(unsigned mask = 1; mask < 32; mask++) {
+    for(unsigned choice = 0; choice < 2; choice++) {
+      for(unsigned k = 0; k < sizeof amounts / sizeof *amounts; k++) {
+        memset(ram, 0, sizeof ram);
+        unsigned ki = amounts[k];
+        Hero heroes[ALLY_SLOTS] = {{.active=true, .type=0x3a, .hp=100, .ki=ki}};
+        EnemyParty party = {0};
+        for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+          if(!(mask & (1u << i))) continue;
+          party.slots[i] = (Enemy){.present=true, .type=3, .hp=100};
+          party.count++;
+          ram[0xe00 + 32*i] = 0x40;
+        }
+        PlayerHand hand = {.count=1, .cards={{1,2,3}}};
+        Encounter b;
+        CHECK(begin_encounter(&b, rules, 0, heroes, &party, &hand));
+        b.menu.charge = (HeldCharge){.active=true, .hero=0, .moveIndex=6, .card={8,4,5}};
+        b.tactics.charging = true;
+        b.tactics.chargeCount = 2;
+        CHECK(battle_confirm(&b, 0) && b.menu.step == CHOOSE_CHARGE);
+        ram[0x47] = 128;
+        ram[0xc37] = 0x82;
+        ram[0xd62] = choice;
+        ram[0xb05] = ki;
+        ram[0xb06] = ki >> 8;
+        ram[0xb14] = 8;
+        ram[0xb15] = 4;
+        ram[0xb16] = 5;
+        ram[0xb1f] = 6;
+        run(0x019fbc);
+        CHECK(battle_confirm(&b, choice) == (ram[0xd68] != 13));
+        if(ki < 30) {
+          CHECK(b.menu.step == CHOOSE_CHARGE && b.hand.count == 1);
+          /* Accepted cancellation after the prompt sound at $01:A19A. */
+          run(0x01a19e);
+          CHECK(cancel_charge(&b) && !b.tactics.charging && !ram[0xc37]);
+          CHECK(b.menu.step == CHOOSE_HERO && !ram[0xd68]);
+          continue;
+        }
+        CHECK(b.tactics.releaseCharge == !!(ram[0xc37]&64));
+        if(!choice) {
+          CHECK(b.menu.step == CHOOSE_TARGET && b.menu.cursor == ram[0x1128]);
+          ram[0xd62] = b.menu.cursor;
+          run(0x019cfc);
+          CHECK(battle_confirm(&b, b.menu.cursor));
+        }
+        CHECK(b.phase == TAKING_TURNS && b.hand.count == 1 && !ram[0xc3a]);
+        CHECK(b.menu.targets[0] + 128 == ram[0xb18]);
+        CHECK(b.menu.moveIndices[0] == ram[0xb1f] && ram[0xb12] == 0x35);
+        BattleCard card = b.round.allies[0].card;
+        CHECK(card.attack == ram[0xb14] && card.defense == ram[0xb15] && card.suit == ram[0xb16]);
+      }
+    }
+  }
+}
+
+static void test_charge_effect(void) {
+  for(unsigned count = 0; count <= 5; count++) {
+    for(unsigned release = 0; release < 2; release++) {
+      for(unsigned move = 0x35; move <= 0x36; move++) {
+        memset(ram, 0, sizeof ram);
+        ram[0xc37] = 128 + 64*release + count;
+        ram[0x12] = move;
+        Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
+                   .k=5, .pc=0x88a9, .sp=0x1ff, .mf=true, .i=true};
+        /* Skip the animation script between action selection and effect. */
+        for(unsigned i = 0; i < 16 && cpu.pc != 0x88bc; i++) lakesnes_cpu_runOpcode(&cpu);
+        CHECK(cpu.pc == 0x88bc);
+        cpu.pc = 0xa896;
+        for(unsigned i = 0; i < 24 && cpu.pc != 0xa8ac && cpu.pc != 0xa907; i++)
+          lakesnes_cpu_runOpcode(&cpu);
+        CHECK(cpu.pc == 0xa8ac || cpu.pc == 0xa907);
+        TacticalMemory state = {.charging=true, .releaseCharge=release, .chargeCount=count};
+        ChargeEffect effect = apply_charge(&state, move);
+        CHECK(effect == (cpu.pc == 0xa907 ? BUILD_CHARGE : RELEASE_CHARGE));
+        CHECK(state.charging == !!(ram[0xc37]&128) && state.releaseCharge == !!(ram[0xc37]&64));
+        CHECK(state.chargeCount == (ram[0xc37]&15));
+      }
+    }
+  }
 }
 
 static void test_ki(void) {
@@ -971,6 +1106,9 @@ int main(int argc, char **argv) {
     run(0x01f4b6);
   }
   CHECK(check.backdrops == 92 + 46);
+  test_boost();
+  test_charge_prompt();
+  test_charge_effect();
   test_tactics();
   test_move_overrides(80);
   test_move_overrides(0);

@@ -238,13 +238,13 @@ static TacticalMemory read_tactics(const uint8_t *ram) {
   return (TacticalMemory){
     .specialUsed=ram[0x10c1], .recoveryUsed=ram[0x10c2], .thresholdsChecked=ram[0x10c3],
     .surcharge=ram[0xc36]&128, .charging=ram[0xc37]&128,
-    .continuing=ram[0xc37]&64, .chargeCount=ram[0xc37]&15
+    .releaseCharge=ram[0xc37]&64, .chargeCount=ram[0xc37]&15
   };
 }
 
 static bool predict_orders(BattleCheck *c, const uint8_t *ram) {
   Encounter battle = {
-    .rules={&c->assets.catalog, c->assets.moves, c->assets.kiCosts, c->assets.growth},
+    .rules=battle_rules(&c->assets),
     .phase=TAKING_TURNS, .tactics=read_tactics(ram), .autoHeroes=ram[0xd81]&128,
     .previousMask=ram[0x10], .lookupFamily=ram[0xd84]
   };
@@ -318,7 +318,7 @@ static bool same_override(const BattleCheck *c, const uint8_t *ram, unsigned id)
          ram[c->decisionActor] == c->decisionType && same_streams(c->decisionRng, ram) &&
          ram[0x10c1] == m->specialUsed && ram[0x10c2] == m->recoveryUsed &&
          ram[0x10c3] == m->thresholdsChecked && !!(ram[0xc36]&128) == m->surcharge &&
-         !!(ram[0xc37]&128) == m->charging && !!(ram[0xc37]&64) == m->continuing &&
+         !!(ram[0xc37]&128) == m->charging && !!(ram[0xc37]&64) == m->releaseCharge &&
          (ram[0xc37]&15) == m->chargeCount;
 }
 

@@ -57,6 +57,11 @@ cmake --build build-engine
 ctest --test-dir build-engine -R engine_routes --output-on-failure
 ```
 
+The same test also runs three synthetic battles through the
+[power boost and held charge](docs/portable.md#power-boost-and-held-charge).
+They exercise the Ki cost across turns, cancellation and restoration
+of the original power when Ki runs out.
+
 The standalone renderer can draw the 2,304 × 2,816 overworld from a local
 Rev 1 image. It creates a new PPM file and leaves existing files alone.
 

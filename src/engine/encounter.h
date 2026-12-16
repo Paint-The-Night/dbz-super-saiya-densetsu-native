@@ -3,12 +3,13 @@
 #include "progression.h"
 #include "tactics.h"
 
-/* The catalog and parallel move lists must outlive the encounter. */
+/* All borrowed tables must outlive the encounter. Only move $33 needs boosts. */
 typedef struct {
   const EnemyCatalog *catalog;
   const MoveList *moves;
   const uint8_t *kiCosts;
   const GrowthPath *growth;
+  const PowerBoostTable *boosts;
 } BattleRules;
 
 typedef struct {
@@ -35,6 +36,10 @@ typedef struct {
   EnemyCommand plans[ENEMY_SLOTS];
   RoundOrders orders;
   TacticalMemory tactics;
+  bool surchargeDue;
+  /* A party starting in form $3A must supply its unboosted power here
+   * after begin_encounter. Move $33 saves it automatically. */
+  uint32_t basePower;
   bool autoHeroes, marked[ALLY_SLOTS];
   uint8_t previousMask, lookupFamily;
   AttackSequence sequence;
@@ -54,6 +59,8 @@ typedef struct {
   Turn actor;
   unsigned target;
   ResolvedMove move;
+  ChargeEffect charge;
+  bool transformed, restoredBaseForm;
   Accuracy accuracy;
   uint8_t score;
   DamageRoll damage;
@@ -72,11 +79,13 @@ bool begin_round(Encounter *battle, const PlayerHand *hand, const BattleCard car
 /* Assign cards from a fresh command menu in descending power order.
  * Only a guest without a card needs a deck, random streams and phase. */
 bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, uint8_t phase);
+/* Accept the low-Ki prompt to abandon a held charge and pick a new card. */
+bool cancel_charge(Encounter *battle);
 bool battle_confirm(Encounter *battle, unsigned cursor);
 /* Optional preview after commands. The first turn also prepares orders
  * if needed. Repeating this call does not consume additional draws. */
 bool prepare_round_moves(Encounter *battle, RandomStreams *rng);
-/* Resolve one ordinary single-target turn. On invalid input, the entire
+/* Resolve an ordinary single-target turn, power boost or charge. On error, the
  * encounter, initiative seeds and output stay unchanged. */
 bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResult *result);
 #endif

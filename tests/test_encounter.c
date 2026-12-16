@@ -16,7 +16,7 @@ static const uint8_t costs[KI_COST_COUNT] = {0};
 static const GrowthPath growth[GROWTH_PATHS] = {
   {.minimum=1, .maximum=2, .levels={[1]={.experience=14, .maxHp=110, .powerGain=20}}}
 };
-static const BattleRules rules = {&catalog, moves, costs, growth};
+static const BattleRules rules = {&catalog, moves, costs, growth, NULL};
 static const Hero hero = {.active=true, .hp=100, .maxHp=100, .power=400, .level=1};
 static const Enemy rival = {
   .present=true, .type=1, .hp=100, .maxHp=100, .power=400, .level=1,
@@ -145,7 +145,7 @@ static void test_enemy_tactics(void) {
   EnemyCatalog roster = {.types=fighters, .typeCount=5};
   MoveList attacks[5] = {[0]=moves[0], [4]={.count=2, .entries={{0,16,4,0},{2,20,6,4}}}};
   const uint8_t prices[KI_COST_COUNT] = {[2]=4};
-  BattleRules custom = {&roster, attacks, prices, growth};
+  BattleRules custom = {&roster, attacks, prices, growth, NULL};
   Hero heroes[ALLY_SLOTS] = {hero};
   EnemyParty party = {.count=1, .slots={rival}};
   party.slots[0].type = 4;
