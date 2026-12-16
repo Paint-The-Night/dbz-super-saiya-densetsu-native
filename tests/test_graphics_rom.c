@@ -1,3 +1,4 @@
+#include "dialogue_assets.h"
 #include "engine/graphics.h"
 #include "battle_assets.h"
 #include "native.h"
@@ -15,13 +16,15 @@ static const unsigned sources[] = {
   0x1ca57a, 0x1ca5a6, 0x1ca688, 0x1ca724, 0x1ca742
 };
 static uint8_t *rom, ram[0x20000];
-static unsigned port, source;
+static unsigned port, source, factor, product;
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "%06x line %d: %s\n", source, __LINE__, #expr); exit(1); } } while(0)
 
 static uint8_t read_byte(void *bus, uint32_t address) {
   (void)bus;
   if(address >= 0x7e0000 && address < 0x800000) return ram[address - 0x7e0000];
   unsigned offset = address & 65535;
+  if(offset == 0x4216) return product;
+  if(offset == 0x4217) return product >> 8;
   if(offset < 0x2000) return ram[offset];
   CHECK(offset >= 0x8000 && address < 0x200000);
   return rom[(address >> 16) * 32768 + offset - 32768];
@@ -32,6 +35,8 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
   if(address >= 0x7e0000 && address < 0x800000) ram[address - 0x7e0000] = value;
   else if(address < 0x2000) ram[address] = value;
   else switch(address & 65535) {
+    case 0x4202: factor = value; break;
+    case 0x4203: product = factor * value; break;
     case 0x2115: break;
     case 0x2181: port = value; break;
     case 0x2182: port |= (unsigned)value << 8; break;
@@ -46,6 +51,7 @@ static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 static void run(unsigned entry) {
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
              .pc=(uint16_t)entry, .k=entry >> 16, .sp=0x1ff, .mf=true, .i=true};
+  if(entry == 0x01cfb2) cpu.y = ram[0x71d];
   ram[0x200] = 0xff;
   ram[0x201] = 0x8f;
   for(unsigned step = 0; step < 1000000; step++) {
@@ -118,6 +124,130 @@ static void test_formations(void) {
   }
 }
 
+static void compare_text_page(const TextPage *page, TextStatus status, const TextFont *font) {
+  memset(ram+0x3000, 0, 2048);
+  bool portrait = false;
+  for(unsigned steps = 0; steps < 512; steps++) {
+    run(0x01cf3a);
+    if((ram[0x71b]&15) == 5) run(0x01cec6);
+    else run(0x01cfb2);
+    unsigned mode = ram[0x71b]&15;
+    if(mode == 4) {
+      portrait = true;
+      CHECK(page->speaker == ram[0xd01]);
+      if(ram[0x733] == 1) {
+        CHECK(page->side == ram[0x7b6]);
+        /* The paired portrait draws a separate frame on this layer. */
+        memset(ram+0x3000, 0, 2048);
+      }
+      ram[0x71b] = 1;
+    }
+    if(mode == 2 || mode == 3) break;
+  }
+  CHECK(portrait == page->portrait);
+  CHECK((ram[0x71b]&31) == (status == TEXT_NEXT_PAGE ? 2 : status == TEXT_PROMPT ? 19 : 3));
+  CHECK(2*(page->promptRow*32+page->promptColumn) == ram[0x728]+256u*ram[0x729]);
+  for(unsigned y = 0; y < TEXT_ROWS; y++) {
+    for(unsigned x = 0; x < TEXT_COLUMNS; x++) {
+      const uint8_t *tile = ram + 0x3000 + 2*(y*32+x);
+      if(page->tiles[y][x] != tile[0]+256u*tile[1])
+        fprintf(stderr, "bank %u line %u at %u,%u got %04x expected %02x%02x\n",
+                ram[0x733], ram[0x723]+256u*ram[0x724], x,y,page->tiles[y][x],tile[1],tile[0]);
+      CHECK(page->tiles[y][x] == tile[0]+256u*tile[1]);
+    }
+    for(unsigned row = 0; row < 8; row++) {
+      uint8_t pixels[256];
+      draw_text_row(pixels, font, page, 8*y+row);
+      for(unsigned x = 0; x < 256; x++) {
+        const uint8_t *tile = ram + 0x3000 + 2*(y*32+x/8);
+        unsigned id = tile[0]+256u*(tile[1]&3);
+        const uint8_t *planes = ram+0x9000+16*id+2*row;
+        unsigned mask = 128u >> (x%8);
+        CHECK(pixels[x] == (id ? !!(planes[0]&mask) + 2*!!(planes[1]&mask) : 0));
+      }
+    }
+  }
+  ram[0x71b] = 1;
+}
+
+static void test_support_cards(void) {
+  const uint8_t *attributes = support_attributes(rom);
+  for(unsigned scene = 4; scene <= 5; scene++) {
+    for(source = 0; source < SUPPORT_TYPES; source++) {
+      for(unsigned count = 0; count <= SUPPORT_CAPACITY; count++) {
+        memset(ram, 0, 8192);
+        ram[0x1640] = source;
+        ram[0xea3] = scene;
+        ram[0x1b2] = count;
+        SupportInventory inventory = {.count=count};
+        for(unsigned i = 0; i < count; i++) {
+          inventory.cards[i] = (SupportCard){i,attributes[i]};
+          ram[0x100+2*i] = i;
+          ram[0x101+2*i] = attributes[i];
+        }
+        run(0x01d6d5);
+        SupportResult result = give_support_card(&inventory, attributes, source, scene);
+        CHECK(result == (ram[0x7af] == 0x82 ? SUPPORT_FULL : SUPPORT_ADDED));
+        CHECK(inventory.count == ram[0x1b2]);
+        for(unsigned i = 0; i < SUPPORT_CAPACITY; i++) {
+          CHECK(inventory.cards[i].type == ram[0x100+2*i]);
+          CHECK(inventory.cards[i].attributes == ram[0x101+2*i]);
+        }
+      }
+    }
+  }
+}
+
+static void test_text(void) {
+  TextFont font;
+  CHECK(load_text_font(&font, rom));
+  memset(ram, 0, sizeof ram);
+  ram[0x84] = 128;
+  ram[0x85] = 8;
+  run(0xc559);
+  run(0xc68c);
+  unsigned pages = 0, messages = 0;
+  for(source = 0; source < FIELD_SCRIPTS; source++) {
+    DialogueCursor cursor = {.script=source};
+    while(!cursor.ended) {
+      DialogueCue cue;
+      CHECK(next_dialogue_cue(&cue, &cursor, rom));
+      if(cue.kind != DIALOGUE_TEXT) continue;
+      messages++;
+      TextMessage message;
+      CHECK(dialogue_message(&message, &cue, cursor.bank, rom));
+      memset(ram, 0, 8192);
+      ram[0x733] = cursor.bank;
+      ram[0x723] = cue.value;
+      ram[0x724] = cue.value >> 8;
+      ram[0x71b] = 1;
+      run(0x01cc62);
+      TextSpan inserts[6];
+      for(unsigned i = 0; i < 3; i++) {
+        uint8_t *p = ram+0x1630-16*i;
+        p[0] = 0x84;
+        p[1] = 0x80;
+        p[2] = 255;
+        inserts[i] = (TextSpan){p,2};
+        ram[0x1644-2*i] = 25;
+        ram[0x1645-2*i] = 64;
+        CHECK(dialogue_insert(&inserts[i+3], rom, 0x4019));
+      }
+      size_t offset = 0;
+      TextStatus status;
+      do {
+        TextPage page;
+        status = layout_text(&page, message, &offset, inserts);
+        CHECK(status != TEXT_INVALID);
+        compare_text_page(&page, status, &font);
+        pages++;
+      } while(status == TEXT_NEXT_PAGE);
+    }
+  }
+  CHECK(messages == 685 && pages == 971);
+  printf("Dialogue: %u messages, %u pages\n", messages, pages);
+}
+
 int main(int argc, char **argv) {
   CHECK(argc == 2);
   size_t size;
@@ -145,6 +275,8 @@ int main(int argc, char **argv) {
       CHECK(!memcmp(expected, tiles, length));
     }
   }
+  test_text();
+  test_support_cards();
   test_enemy_art();
   test_formations();
   free(rom);

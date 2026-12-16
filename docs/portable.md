@@ -133,13 +133,57 @@ render glyphs or manage the timing of the text box.
 The first-house test walks up to the first occupant and asks twice.
 The first talk sets flag 0 and selects script 19, which requests
 messages 2, 4 and 3 from bank selector 2, then message 3 from selector
-3 and action 12. The second talk selects script 21. The test calls
-the second selection directly without executing action 12.
+3 and action 12. The test lays out six pages, inserts the support
+card name from token $4019 and gives the player card 25. The second
+talk selects script 21.
 
 The CPU tests exercise 13,440 Talk cases with different flags, hero
 and item states, facing directions and counter positions. They also
 scan all 368 field scripts against $01:D37A and $01:CF3A, checking
 685 message pointers, 103 action requests and the end markers.
+
+### Japanese text and support cards
+
+The standalone preview reads a script number and an optional hexadecimal
+token for the first named insert. For the first conversation in building
+0, run this after the engine-only build.
+
+```sh
+build-engine/dbz-dialogue "$DBZ_ROM" 19 first-house.ppm 4019
+```
+
+The PPM stacks six pages in reading order. Each page keeps the original
+horizontal positions, with a tile of padding above and below. The preview
+uses palette 1 at $08:DD4C and fills gaps with its paper color. It uses
+two dots for unspecified dynamic values. It omits the window, portraits,
+timing, menu branches and action execution. Choose a new output filename
+each time.
+
+For a text cue, call `dialogue_message` to resolve the starting column,
+row and portrait format. `layout_text` starts at a caller-owned byte
+offset and returns one page, stopping at a page break, a prompt or the
+end of the message. Pass the updated offset back after a page break.
+It preserves gaps and places kana marks one tile above the base glyph.
+Portrait IDs and sides are returned separately. Tokens $F6–$FB consume
+the caller's six optional strings. `dialogue_insert` resolves the named
+strings for $F9–$FB. Codes $E0–$E7 do not occur as commands in the
+tested field messages and are unsupported.
+
+`load_text_font` expands the 384 two-plane tiles at $08:8000.
+`draw_text_row` produces 256 palette indices for one row of pixels.
+The CPU test uses the original decompressor and tile interleaver,
+then runs the text positioning, glyph and insertion routines for
+685 message references across 971 pages. It compares tile words,
+prompt positions and pixels. The test uses sample numbers and card
+25 for dynamic strings. It isolates the text layer from portrait
+frame drawing.
+
+Action 12 at $01:D6D5 calls $01:C671 to append a support card.
+`give_support_card` uses the attributes at $01:C584 with the special
+case for card 26 in scene 5. A full inventory returns `SUPPORT_FULL`
+without changing any card. The caller still handles the replacement
+menu. The CPU tests compare all 40 card types at sizes 0–24 in two
+scenes, including all occupied and vacant slots.
 
 ## Contacts and event selection
 

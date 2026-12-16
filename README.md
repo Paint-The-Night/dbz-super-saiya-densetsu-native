@@ -52,6 +52,9 @@ and checks movement against the corresponding collision tables.
 uses story flags to place scenery and characters. The portable tests
 walk to the first house, draw the occupants and select
 [first and repeat dialogue](docs/portable.md#field-dialogue).
+The first conversation awards a support card. To preview the
+[Japanese text](docs/portable.md#japanese-text-and-support-cards),
+run `build-engine/dbz-dialogue "$DBZ_ROM" 19 first-house.ppm 4019`.
 
 The [story party code](docs/portable.md#story-parties) recruits heroes,
 saves and restores their stats, and selects the roster for each of the

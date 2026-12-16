@@ -34,4 +34,14 @@ typedef struct {
 bool talk_to_character(TalkResult *out, const DialogueBook *book, const InteractionQuery *query,
                        const WorldObject walkers[WALKER_SLOTS], bool acrossCounter,
                        TalkContext context, uint8_t flags[4]);
+enum { SUPPORT_TYPES = 40, SUPPORT_CAPACITY = 24, GIVE_SUPPORT_CARD = 12 };
+typedef struct { uint8_t type, attributes; } SupportCard;
+typedef struct {
+  SupportCard cards[SUPPORT_CAPACITY];
+  unsigned count;
+} SupportInventory;
+typedef enum { INVALID_SUPPORT_CARD, SUPPORT_FULL, SUPPORT_ADDED } SupportResult;
+
+SupportResult give_support_card(SupportInventory *inventory, const uint8_t attributes[SUPPORT_TYPES],
+                                unsigned type, unsigned scene);
 #endif

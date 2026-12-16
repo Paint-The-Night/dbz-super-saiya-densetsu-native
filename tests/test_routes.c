@@ -638,13 +638,31 @@ static void test_first_house(void) {
   CHECK(reply.script == 19 && reply.inserts[0] == 0x4019 && flags[0] == 1);
   DialogueCursor cursor = {.script=reply.script};
   DialogueCue cue;
+  TextSpan inserts[6] = {0};
+  CHECK(dialogue_insert(&inserts[5], rom, reply.inserts[0]));
+  unsigned pages = 0;
   const unsigned lines[] = {2,4,3,3};
   for(unsigned i = 0; i < 4; i++) {
     CHECK(next_dialogue_cue(&cue, &cursor, rom));
     CHECK(cue.kind == DIALOGUE_TEXT && cue.text && cue.value == lines[i]);
     CHECK(cursor.bank == (i == 3 ? 3u : 2u));
+    TextMessage message;
+    CHECK(dialogue_message(&message, &cue, cursor.bank, rom));
+    size_t offset = 0;
+    TextStatus status;
+    do {
+      TextPage page;
+      status = layout_text(&page, message, &offset, inserts);
+      CHECK(status != TEXT_INVALID);
+      pages++;
+    } while(status == TEXT_NEXT_PAGE);
   }
-  CHECK(next_dialogue_cue(&cue, &cursor, rom) && cue.kind == DIALOGUE_ACTION && cue.value == 12);
+  CHECK(pages == 6);
+  CHECK(next_dialogue_cue(&cue, &cursor, rom) && cue.kind == DIALOGUE_ACTION &&
+        cue.value == GIVE_SUPPORT_CARD);
+  SupportInventory inventory = {0};
+  CHECK(give_support_card(&inventory, support_attributes(rom), reply.inserts[0]&255, 0) == SUPPORT_ADDED);
+  CHECK(inventory.count == 1 && inventory.cards[0].type == 25 && inventory.cards[0].attributes == 0xd2);
   CHECK(next_dialogue_cue(&cue, &cursor, rom) && cue.kind == DIALOGUE_END);
   CHECK(talk_to_character(&reply, &book, &query, objects.walkers, false, (TalkContext){0}, flags));
   CHECK(reply.script == 21 && flags[0] == 1);

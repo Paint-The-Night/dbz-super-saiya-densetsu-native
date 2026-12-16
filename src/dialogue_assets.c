@@ -1,3 +1,4 @@
+#include "engine/graphics.h"
 #include "dialogue_assets.h"
 #include "lorom.h"
 
@@ -77,4 +78,54 @@ bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor, const uint8_t *
   }
   *cursor = next;
   return true;
+}
+
+bool dialogue_message(TextMessage *out, const DialogueCue *cue, unsigned bank, const uint8_t *rom) {
+  if(cue->kind != DIALOGUE_TEXT || bank >= 8 || !cue->text) return false;
+  if(cue->text != message(rom, bank, cue->value)) return false;
+  if(bank == 7 && cue->value >= 8) return false;
+  unsigned origin = bank == 7 ? word(rom + 0x38f06 + 2*cue->value)
+                              : word(rom + 0xccb4 + 2*bank);
+  size_t remaining = 32768 - ((size_t)(cue->text-rom) % 32768);
+  *out = (TextMessage){
+    .source={cue->text, remaining < 256 ? remaining : 256},
+    .column=origin/2%32, .row=origin/64, .pairedPortrait=bank == 1
+  };
+  return true;
+}
+
+bool dialogue_insert(TextSpan *out, const uint8_t *rom, uint16_t token) {
+  unsigned table;
+  if(token & 0x8000) table = 0x2ace8;
+  else if(token & 0x4000) table = 0x2b0d9;
+  else if(token & 0x2000) table = 0x2aea6;
+  else if(token & 0x1000) table = 0x2b204;
+  else return false;
+  const uint8_t *entry = lorom_span(rom, table + 2*(token & 127), 2);
+  if(!entry) return false;
+  unsigned address = 0x20000 + word(entry);
+  const uint8_t *data = lorom_span(rom, address, 1);
+  if(!data || *data > TEXT_COLUMNS || !lorom_span(rom, address, 1+*data)) return false;
+  *out = (TextSpan){data+1,*data};
+  return true;
+}
+
+bool load_text_font(TextFont *font, const uint8_t *rom) {
+  uint8_t tiles[FONT_TILES*TILE_BYTES];
+  if(unpack_graphics(rom+0x40000, 32768, tiles, sizeof tiles) != sizeof tiles ||
+     !interleave_tiles(tiles, sizeof tiles)) return false;
+  for(unsigned i = 0; i < FONT_TILES; i++) {
+    for(unsigned y = 0; y < 8; y++) {
+      const uint8_t *row = tiles + i*TILE_BYTES + 2*y;
+      for(unsigned x = 0; x < 8; x++) {
+        unsigned mask = 128u >> x;
+        font->pixels[i][y][x] = !!(row[0]&mask) + 2*!!(row[1]&mask);
+      }
+    }
+  }
+  return true;
+}
+
+const uint8_t *support_attributes(const uint8_t *rom) {
+  return rom + 0xc584;
 }

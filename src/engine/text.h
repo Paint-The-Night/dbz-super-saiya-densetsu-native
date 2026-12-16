@@ -1,0 +1,31 @@
+#ifndef ENGINE_TEXT_H
+#define ENGINE_TEXT_H
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+enum { TEXT_COLUMNS = 32, TEXT_ROWS = 32, FONT_TILES = 384 };
+typedef struct { uint8_t pixels[FONT_TILES][8][8]; } TextFont;
+typedef struct { const uint8_t *data; size_t size; } TextSpan;
+
+typedef struct {
+  TextSpan source;
+  unsigned column, row;
+  bool pairedPortrait;
+} TextMessage;
+
+typedef struct {
+  uint16_t tiles[TEXT_ROWS][TEXT_COLUMNS];
+  bool portrait;
+  uint8_t speaker, side;
+  unsigned promptColumn, promptRow;
+} TextPage;
+
+typedef enum { TEXT_INVALID, TEXT_NEXT_PAGE, TEXT_FINISHED, TEXT_PROMPT } TextStatus;
+/* Pass zero for the first offset. Substitutions are in token order
+ * ($F6 through $FB) and exclude the terminator. */
+TextStatus layout_text(TextPage *page, TextMessage message, size_t *offset,
+                       const TextSpan substitutions[6]);
+void draw_text_row(uint8_t pixels[TEXT_COLUMNS*8], const TextFont *font,
+                   const TextPage *page, unsigned y);
+#endif

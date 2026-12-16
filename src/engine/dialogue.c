@@ -73,3 +73,12 @@ bool talk_to_character(TalkResult *out, const DialogueBook *book, const Interact
   *out = result;
   return true;
 }
+
+SupportResult give_support_card(SupportInventory *inventory, const uint8_t attributes[SUPPORT_TYPES],
+                                unsigned type, unsigned scene) {
+  if(type >= SUPPORT_TYPES || inventory->count > SUPPORT_CAPACITY) return INVALID_SUPPORT_CARD;
+  if(inventory->count == SUPPORT_CAPACITY) return SUPPORT_FULL;
+  uint8_t traits = type == 26 && scene == 5 ? 0x84 : attributes[type];
+  inventory->cards[inventory->count++] = (SupportCard){type, traits};
+  return SUPPORT_ADDED;
+}

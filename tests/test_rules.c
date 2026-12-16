@@ -1,3 +1,4 @@
+#include "engine/text.h"
 #include "engine/actors.h"
 #include "engine/dialogue.h"
 #include "engine/interaction.h"
@@ -71,6 +72,35 @@ int main(void) {
   CHECK(find_contact(&query, objects).kind == CONTACT_BLOCKED);
   query.disabled = true;
   CHECK(find_contact(&query, objects).kind == CONTACT_NONE);
+
+  /* A voiced kana, gap, special symbol, page break and named insert. */
+  uint8_t encoded[] = {0xf4,10,0xa0,1,0xcc,0xfe,0xff,0xfb,0xff,0xff};
+  TextMessage message = {.source={encoded,sizeof encoded}, .column=3, .row=2};
+  TextPage page;
+  size_t offset = 0;
+  CHECK(layout_text(&page, message, &offset, NULL) == TEXT_NEXT_PAGE);
+  CHECK(page.portrait && page.speaker == 10 && offset == 7);
+  CHECK(page.tiles[1][3] == 0x2440 && page.tiles[2][3] == 0x2409);
+  CHECK(!page.tiles[2][4] && page.tiles[2][5] == 0x2551);
+  CHECK(layout_text(&page, message, &offset, NULL) == TEXT_INVALID && offset == 7);
+  const uint8_t name[] = {0x46,0x63,0xb9,0x65};
+  TextSpan inserts[6] = {[5]={name,sizeof name}};
+  CHECK(layout_text(&page, message, &offset, inserts) == TEXT_FINISHED);
+  CHECK(page.tiles[2][3] == 0x2446 && page.tiles[1][5] == 0x2440);
+  CHECK(!page.portrait && offset == sizeof encoded);
+  for(size_t i = 0; i < 7; i++) {
+    offset = 0;
+    message.source.size = i;
+    CHECK(layout_text(&page, message, &offset, inserts) == TEXT_INVALID && !offset);
+  }
+  message.source.size = sizeof encoded;
+  message.column = TEXT_COLUMNS-1;
+  CHECK(layout_text(&page, message, &offset, inserts) == TEXT_INVALID && !offset);
+  SupportInventory inventory = {0};
+  uint8_t attributes[SUPPORT_TYPES] = {0};
+  CHECK(give_support_card(&inventory, attributes, SUPPORT_TYPES, 0) == INVALID_SUPPORT_CARD);
+  CHECK(give_support_card(&inventory, attributes, 26, 5) == SUPPORT_ADDED);
+  CHECK(inventory.count == 1 && inventory.cards[0].attributes == 0x84);
 
   DialogueBook book = {0};
   book.speakers[0] = (Conversation){.count=2, .replies={
