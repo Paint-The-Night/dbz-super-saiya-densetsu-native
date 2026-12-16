@@ -76,6 +76,10 @@ bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQ
   return true;
 }
 
+void reset_chapter_flags(uint8_t flags[32]) {
+  for(unsigned i = 0; i < 16; i++) flags[i] = 0;
+}
+
 bool begin_story(StoryCursor *cursor, const StoryProgram *program, unsigned event) {
   if(!cursor || !program || !program->commands || !program->entries ||
      event >= program->eventCount || program->entries[event] >= program->count) return false;

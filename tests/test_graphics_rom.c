@@ -2956,11 +2956,36 @@ static void test_text(void) {
   printf("Dialogue: %u messages, %u pages\n", messages, pages);
 }
 
+static void test_snake_way(void) {
+  SpriteTile road[11], goku[17];
+  CHECK(load_snake_way(road, goku));
+  for(unsigned group = 0; group < 2; group++) {
+    unsigned address = group ? 0xe1000 : 0x9e92a;
+    unsigned planes = group ? 4 : 2, count = group ? 17 : 11;
+    SpriteTile *tiles = group ? goku : road;
+    uint8_t data[17*32];
+    CHECK(unpack_graphics(rom+address, 32768-address%32768, data, sizeof data) == count*planes*8);
+    for(unsigned i = 0; i < count; i++)
+      for(unsigned y = 0; y < 8; y++)
+        for(unsigned x = 0; x < 8; x++) {
+          unsigned ink = 0;
+          for(unsigned p = 0; p < planes; p++)
+            ink |= ((data[(i*planes+p)*8+y] >> (7-x)) & 1) << p;
+          CHECK(tiles[i][y][x] == ink);
+        }
+    for(unsigned i = 0; i < 8; i++) {
+      unsigned pos = 0x9e9c9+64*group+2*i;
+      CHECK(road_colors[group][i] == rom[pos]+256*rom[pos+1]);
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   CHECK(argc == 2);
   size_t size;
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom);
+  test_snake_way();
   for(unsigned i = 0; i < NARRATION_COUNT; i++) {
     const Narration *line = &narrations[i];
     ram[0x1228] = i;

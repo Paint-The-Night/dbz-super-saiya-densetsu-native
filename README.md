@@ -99,8 +99,13 @@ until Goku has grabbed Raditz before spending a technique card on
 Piccolo's second technique, Special Beam Cannon. If Goku falls while
 Raditz is still alive, you lose. After winning, confirm each page to follow Piccolo
 and Gohan, Vegeta and Nappa, and Kami and Mr. Popo. Control passes to
-level-five Gohan in the training cave. You can move and open the card
-menu there. The fight against Piccolo is still in development.
+level-five Gohan in the training cave. Walk up and press Z to spar with
+Piccolo. You need at least 14 HP to challenge him. If you lose,
+walk south until you reach the green spring. Face it and press Z
+to heal, then head north for a rematch. Piccolo keeps his damage
+between attempts. Winning earns his card. Confirm the dialogue to
+follow Goku along Snake Way and reach King Kai’s planet. The next
+training sequence is still in development.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -331,7 +336,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**255,183 bytes come from source.** The build copies 793,393 bytes from
+**256,093 bytes come from source.** The build copies 792,483 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

@@ -56,6 +56,7 @@ static bool show_page(FieldGame *game) {
   ConversationView *talk = &game->talk;
   while(!talk->more) {
     DialogueState state = {.inventory=&game->inventory,.flags=game->flags,.offer=talk->offer,
+      .heroes=game->battle.party.heroes,
       .balance=game->balance,.reward=talk->reward,.searched=talk->searched,
       .indoors=game->building >= 0,.building=game->building,.map=game->objects.map};
     ActionResult result;
@@ -68,6 +69,13 @@ static bool show_page(FieldGame *game) {
       return true;
     }
     game->balance = active->balance;
+    if(result.effect == ACTION_EVENT && result.event == 4) {
+      if(!start_event(game, 4)) return false;
+      game->event.cursor.attempts = game->battle.attempts;
+      game->event.partyCount = 1;
+      talk->visible = false;
+      return true;
+    }
     if(result.effect == ACTION_EVENT && result.event == 74 && talk->searched) {
       if(!start_event(game, result.event)) return false;
       game->event.amount = talk->quantity;
@@ -169,11 +177,16 @@ static bool advance_chapter(FieldGame *game) {
     if(!story_arrival(&start, part->map) ||
        enter_story_map(&b->party, battle_rules(&b->rules), part->map, false) != 1 ||
        !load_portrait(&b->portraits[0], b->party.heroes[0].type)) return false;
+    if(part->map == 3) start.facing = FACE_UP;
+    reset_chapter_flags(game->flags);
+    b->story = (StoryBattleState){0};
+    b->attempts = 0;
     game->training.sessionsLeft = training_sessions[part->map];
     game->chapter.active = game->event.active = false;
     return arrive(game, start, -1);
   }
-  if(part->mode != PLAY_SCENE || !part->scene || part->scene > 4) return false;
+  if(part->mode != PLAY_SCENE || !part->scene || (part->scene > 4 && part->scene != 20))
+    return false;
   unsigned line = game->chapter.line++;
   if(part->scene == 4 && line < 4) {
     unsigned id = 158+line;
@@ -181,10 +194,13 @@ static bool advance_chapter(FieldGame *game) {
     DialogueCue cue = {.kind=DIALOGUE_TEXT,.value=id,.text=message_text(1,id)};
     return dialogue_message(&talk->message, &cue, 1, &talk->encoded) && layout_page(game);
   }
-  unsigned script = part->scene == 4 ? 0 : scripts[part->scene-1][line];
+  unsigned script = 0;
+  if(part->scene == 20) script = line == 0 ? 88 : 0;
+  else if(part->scene != 4) script = scripts[part->scene-1][line];
   if(script) {
     if(!line) {
-      game->look = (FieldAppearance){.playerArt=2,.fieldArt=part->scene == 2 ? 9 : 5};
+      game->look = (FieldAppearance){.playerArt=part->scene == 20 ? 0 : 2,
+                                     .fieldArt=part->scene == 20 ? 8 : part->scene == 2 ? 9 : 5};
       if(!load_field_sprites(&game->sprites, game->look)) return false;
     }
     *talk = (ConversationView){.cursor.script=script};
@@ -297,6 +313,17 @@ static bool step_field_event(FieldGame *game) {
     case STORY_CLEAR_PORTRAIT:
       talk->page.portrait = false;
       return true;
+    case STORY_SELECT_OPPONENT: case STORY_SAVE_OPPONENT:
+      return apply_story_battle_state(&battle->story, &battle->party, cue, &event->partyCount,
+                                      &battle->encounter.enemies.slots[0]);
+    case STORY_REVIVE_LEADER: case STORY_TRAIN_HERO:
+      return apply_story_party(&battle->party, battle_rules(&battle->rules), cue, &event->partyCount);
+    case STORY_INCREMENT_ATTEMPTS:
+      battle->attempts = event->cursor.attempts;
+      return true;
+    case STORY_ESCAPE_RULE: case STORY_OPENING_RULE: case STORY_SET_INSERT_BYTE:
+    case STORY_HERO_PATH: case STORY_LEVEL_GAIN: case STORY_IF_FLAG: case STORY_JUMP:
+      return true;
     case STORY_BATTLE:
       if(!start_field_battle(game, event->cursor.group)) return false;
       return event->cursor.event != 1 || show_raditz_intro(game);
@@ -329,9 +356,10 @@ static bool step_field_event(FieldGame *game) {
       return show_raditz_intro(game);
     }
     case STORY_EFFECT:
-      if(cue.value != 1) return false;
+      if(cue.value != 1 && cue.value != 20) return false;
       game->chapter.active = true;
-      game->chapter.index = game->chapter.line = 0;
+      game->chapter.index = cue.value == 20 ? 5 : 0;
+      game->chapter.line = 0;
       game->chapter.narrating = false;
       return load_portrait(&game->chapter.kami, PORTRAIT_ELDER) &&
              load_portrait(&game->chapter.popo, PORTRAIT_POPO) && advance_chapter(game);
@@ -381,10 +409,17 @@ static bool talk_nearby(FieldGame *game) {
       talk->inserts[2] = (TextSpan){talk->digits,training_digits(talk->digits, state.quantity)};
     return show_page(game);
   }
+  if(game->building < 0 && !p->flying) {
+    SearchResult terrain = search_terrain(&query, game->field.surface, NO_DIALOGUE, game->flags);
+    if(terrain.script == 95) {
+      game->talk = (ConversationView){.cursor.script=terrain.script};
+      return show_page(game);
+    }
+  }
   TalkResult reply;
   if(!talk_to_character(&reply, &game->book, &query, game->objects.walkers,
                         game->building == 7 || game->building == 8,
-                        (TalkContext){0}, game->flags) || reply.script == NO_DIALOGUE) return true;
+                        (TalkContext){.leaderHp=game->battle.party.heroes[0].hp}, game->flags) || reply.script == NO_DIALOGUE) return true;
   ConversationView *talk = &game->talk;
   *talk = (ConversationView){.cursor.script=reply.script,.offer=reply.inserts[0],.held=FACE_NONE};
   if(reply.showQuantity) {
@@ -689,6 +724,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
   advance_wait(&game->battle.rng);
+  if(game->chapter.active && game->talk.cursor.script == 88) game->tick++;
   if(game->talk.visible && game->talk.prompt != READING) return step_prompt(game, controls);
   if(game->talk.visible) return !controls.interact || show_page(game);
   if(game->event.active && (!fighting || game->event.intro.active)) return step_field_event(game);

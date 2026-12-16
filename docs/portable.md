@@ -652,14 +652,25 @@ narration 0, then alternates the following scenes and narrations.
 The cartridge reads five tables at $04:D937. The CPU comparison
 checks all 32 entries for script, mode, scene, map and event, including
 values that keep the old destination. The C player uses the first
-five entries. It displays the original Japanese text and portraits
+seven entries. It displays the original Japanese text and portraits
 with static poses sampled at dialogue stops. Motion, transitions,
 the star field and the airborne training animation are still missing.
 
 Narration 4 selects map 3. Both routes test Gohan's level, the initial
 position (128, 56), the saved Piccolo's recovery, walking and opening
-the bag. Event 4's rematch rules have separate tests and are not yet
-connected to this field map.
+the bag. Talk to Piccolo with 14 or more HP to start event 4 through
+script 169. After a loss, script 299 refuses another fight until
+Gohan recovers. Searching the spring opens script 95. It restores HP
+and Ki immediately on confirmation. The original flash is missing.
+
+Both routes run the rematch loop through victory, including the Piccolo
+card and scripts 170 and 171. Narration 5 opens script 117 and scene
+20 shows Goku on Snake Way with script 88. The two scrolling layers
+use separate tile sets from flying Goku, whose halo comes from the
+field sprites. The layout follows a capture of scene 20. The bobbing
+and scroll phase are approximate. Narration 6 opens script 118 and
+returns control to Goku on map 7. The original zoom is missing.
+The transition clears the first 16 bytes of story flags per $03:EF1A.
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15
 `replace_screen_leader` overwrites slot 0 in one update. The test

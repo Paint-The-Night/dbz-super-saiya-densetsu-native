@@ -272,3 +272,15 @@ bool draw_battle_card(BattleImage *image, const TextFont *font, BattleCard card,
     }
   return true;
 }
+
+#include "snake_way.inc"
+
+const uint16_t road_colors[2][8] = {
+  {0,0x6b38,0x5ed5,0x5272,0,0x5ed5,0x5272,0x460f},
+  {0,0x3bff,0x177f,0x06ff,0,0x7f7f,0,0}
+};
+
+bool load_snake_way(uint8_t road[11][8][8], uint8_t goku[17][8][8]) {
+  return road && goku && load_strips(road, 11, 4, snake_way, 2) &&
+         load_strips(goku, 17, 16, flying_goku, 3);
+}

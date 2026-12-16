@@ -216,6 +216,13 @@ bool train_story_reserves(StoryBattleState *state, FieldParty *party, BattleRule
 bool save_party_power(uint32_t powers[GROWTH_PATHS], const Hero heroes[ALLY_SLOTS]);
 bool restore_party_power(Hero heroes[ALLY_SLOTS], const uint32_t powers[GROWTH_PATHS]);
 bool load_story_opponent(Enemy *enemy, const StoryBattleState *state);
+bool begin_sparring(Encounter *battle, BattleRules rules, const FieldParty *party,
+                    const EnemyFormation *formation, const StoryBattleState *state,
+                    const StoryCursor *story, RandomStreams *rng);
+/* The party stays intact even after defeat. The next script command
+ * revives the leader before the player regains control. */
+bool finish_sparring(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
+                     RandomStreams *rng, uint8_t phase);
 bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
                               StoryCommand cue, uint8_t *count, const Enemy *opponent);
 

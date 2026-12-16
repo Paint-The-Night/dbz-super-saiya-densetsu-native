@@ -111,6 +111,8 @@ bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQ
 /* Fetch one command per call. The host runs each cue before requesting
  * another. A battle requires an explicit result. Unknown instructions
  * leave the cursor at the unsupported command. */
+/* Clear local story flags on chapter changes, retaining campaign flags. */
+void reset_chapter_flags(uint8_t flags[32]);
 bool begin_story(StoryCursor *cursor, const StoryProgram *program, unsigned event);
 bool begin_side_event(StoryCursor *cursor, const StoryProgram *program, unsigned event);
 bool step_story(StoryCursor *cursor, const StoryProgram *program,

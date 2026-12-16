@@ -12,6 +12,8 @@ extern const uint16_t sky_colors[2][16], text_colors[8][4];
 extern const uint8_t attack_symbols[8][4], defense_symbols[8][4], card_frame[6][4];
 extern const SuitSymbol suit_symbols[7];
 
+extern const uint16_t road_colors[2][8];
+bool load_snake_way(uint8_t road[11][8][8], uint8_t goku[17][8][8]);
 bool load_sky_tiles(uint8_t tiles[SKY_TILES][8][8]);
 bool load_battle_sky(BattleImage *image);
 bool battle_card_tiles(uint16_t tiles[6][4], BattleCard card);

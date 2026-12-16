@@ -42,5 +42,6 @@ unsigned field_location(void) {
   if(game.building >= 0) return 16 + game.building;
   if(game.objects.map == 2) return 2;
   if(game.chapter.active) return 4;
+  if(game.objects.map == 7) return 6;
   return game.objects.map == 3 ? 5 : 0;
 }

@@ -85,7 +85,9 @@ static void describe_battle(const FieldBattle *b, char line[48]) {
     case VICTORY: snprintf(line, 48, "VICTORY   +%u EXP   Z RETURN", battle->rewards.experience); return;
     case ENEMY_FLED: strcpy(line, "ENEMIES FLED   Z RETURN"); return;
     case PARTY_ESCAPED: strcpy(line, "ESCAPED   Z RETURN"); return;
-    case DEFEAT: strcpy(line, "DEFEAT   Z RESTART"); return;
+    case DEFEAT:
+      strcpy(line, battle->group == 29 ? "TRAINING ENDED   Z RETURN" : "DEFEAT   Z RESTART");
+      return;
     case TAKING_TURNS: strcpy(line, "Z NEXT TURN"); return;
     case NEED_CARDS: strcpy(line, "Z DRAW CARDS"); return;
     default: break;
@@ -392,6 +394,52 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static bool paint_snake_way(const FieldGame *game, FieldScreen screen, ActorFrame *frame) {
+  SpriteTile road[11], goku[17];
+  if(!load_snake_way(road, goku)) return false;
+  ConversationView border = {0};
+  if(!draw_window(&border.page, 3, 3, 26, 17, true)) return false;
+  for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+    for(unsigned x = 0; x < FIELD_WIDTH; x++)
+      color_pixel(screen[y][x], 4 | (6<<5) | (10<<10));
+  paint_page(game, screen, &border);
+
+  /* The path moves twice as fast as the clouds. */
+  unsigned tick = game->tick;
+  for(unsigned y = 30; y < 154; y++) {
+    unsigned row = (y-20)/8, line = (y-20)%8;
+    for(unsigned x = 29; x < 227; x++) {
+      unsigned color = road_colors[1][5];
+      if(row >= 9 && row <= 12) {
+        unsigned ink = road[row-8][line][(x-2*tick)&7];
+        /* In this scene each opaque road shade is dimmed by 12 per channel. */
+        if(ink) color = road_colors[0][(row >= 11 ? 4 : 0)+ink] - 12*(1+32+1024);
+      } else if(row >= 14) {
+        static const unsigned clouds[3][4] = {{5,5,5,5},{6,7,6,7},{9,8,8,9}};
+        unsigned col = ((x-tick)/8)%4, px = (x-tick)%8;
+        if((row == 14 && col%2) || (row == 16 && col < 2)) px = 7-px;
+        unsigned ink = road[clouds[row-14][col]][line][px];
+        if(ink) color = road_colors[1][ink];
+      }
+      color_pixel(screen[y][x], color);
+    }
+  }
+  unsigned left = 100+(tick/16)%2, top = 58-(tick/8)%2;
+  for(unsigned tile = 0; tile < 17; tile++) {
+    unsigned dx = tile < 2 ? 1-tile : 7-(tile-2)%8;
+    unsigned dy = tile < 2 ? 0 : 1+(tile-2)/8;
+    for(unsigned y = 0; y < 8; y++)
+      for(unsigned x = 0; x < 8; x++) {
+        unsigned ink = goku[tile][y][7-x];
+        if(ink) color_pixel(screen[top+8*dy+y][left+8*dx+x], fighter_colors[COLORS_GOKU][ink]);
+      }
+  }
+  static const SpritePart halves[] = {{0,0,63,9},{8,0,63,73}};
+  const ActorPose halo = {halves,2,false};
+  draw_pose(frame, &halo, left-1, top-14, 0, true, FIELD_HEIGHT, false);
+  return true;
+}
+
 /* The poses and camera positions are sampled at the dialogue stops.
  * The original moves the cast between these stops. */
 static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
@@ -407,7 +455,9 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   ActorFrame frame = {0};
-  if(script == 87) {
+  if(script == 88) {
+    if(!paint_snake_way(game, screen, &frame)) return false;
+  } else if(script == 87) {
     static const SpritePart tiles[] = {
       {0,0,99,0x2d}, {-8,0,98,0x2d}, {0,-8,97,0x2d}, {-8,-8,96,0x2d}
     };

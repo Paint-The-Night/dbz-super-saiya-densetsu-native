@@ -133,6 +133,39 @@ bool begin_group_encounter(Encounter *b, BattleRules rules, const FieldParty *pa
   return true;
 }
 
+/* Event 4 uses the normal formation's card and position, then substitutes
+ * the training partner before initiative and technique selection. */
+bool begin_sparring(Encounter *battle, BattleRules rules, const FieldParty *party,
+                    const EnemyFormation *formation, const StoryBattleState *state,
+                    const StoryCursor *story, RandomStreams *rng) {
+  if(!battle || battle->phase != NO_BATTLE || !party || !formation || !state ||
+     !story || !story->awaitingBattle || story->event != 4 || story->group != 29 ||
+     !rng || !rules.catalog || !rules.catalog->types) return false;
+  EnemyParty enemies = {0};
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) enemies.slots[i].type = party->enemyTypes[i];
+  RandomStreams rolls = *rng;
+  if(!prepare_enemy_party(&enemies, formation, rules.catalog, &rolls) ||
+     enemies.count != 1 || !load_story_opponent(&enemies.slots[0], state) ||
+     !begin_encounter(battle, rules, story->group, party->heroes, &enemies, &party->hand))
+    return false;
+  battle->storyEscape = story->escape;
+  *rng = rolls;
+  return true;
+}
+
+bool finish_sparring(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
+                     RandomStreams *rng, uint8_t phase) {
+  if(!battle || battle->group != 29 || !party || !rng || !deck ||
+     (battle->phase != DEFEAT && battle->phase != PARTY_ESCAPED && battle->phase != VICTORY))
+    return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) party->heroes[i] = battle->heroes[i];
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) party->enemyTypes[i] = battle->enemies.slots[i].type;
+  party->hand = battle->hand;
+  refill_hand(&party->hand, deck, rng, phase);
+  battle->phase = NO_BATTLE;
+  return true;
+}
+
 static void start_opening(Encounter *b, bool allowOpening, bool allowPower, RandomStreams *rng) {
   uint32_t partyPower, enemyPower;
   team_power(b, &partyPower, &enemyPower);

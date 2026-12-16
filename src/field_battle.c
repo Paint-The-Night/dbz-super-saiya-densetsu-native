@@ -19,6 +19,10 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(!begin_group_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
                               b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
     b->encounter.storyEscape = ESCAPE_BLOCKED;
+  } else if(game->event.active && game->event.cursor.event == 4) {
+    if(group != 29 || !begin_sparring(&b->encounter, battle_rules(&b->rules), &b->party,
+                                     &b->rules.groups[group], &b->story, &game->event.cursor,
+                                     &b->rng)) return false;
   } else if(game->event.active && game->event.cursor.awaitingBattle) {
     if(!begin_story_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
                               b->rules.groups, REV1_GROUPS, &game->event.cursor, true, &b->rng))
@@ -95,6 +99,11 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     if(battle->phase == NEED_CARDS) {
       b->resolved = b->canUndo = false;
       return deal_next_round(battle, &b->rules.deck, &b->rng, 0, game->tick);
+    }
+    if(game->event.active && game->event.cursor.event == 4) {
+      bool won = battle->phase == VICTORY;
+      return finish_sparring(battle, &b->party, &b->rules.deck, &b->rng, game->tick) &&
+             resolve_story_battle(&game->event.cursor, won);
     }
     if(battle->phase == DEFEAT) return start_field_game(game);
     BattlePhase outcome = battle->phase;

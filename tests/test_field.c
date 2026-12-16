@@ -229,6 +229,88 @@ static void test_field_recovery(void) {
   CHECK(game.inventory.cards[1].type == 25 && game.inventory.cards[1].attributes == 210);
 }
 
+static void walk_to(FieldGame *game, Facing direction, unsigned y) {
+  for(unsigned i = 0; i < 512 && game->field.player.position.y != y; i++)
+    CHECK(step_field_game(game, (FieldControls){.direction=direction}));
+  CHECK(game->field.player.position.y == y);
+}
+
+static void spar_with_piccolo(FieldGame *game, bool escape) {
+  static FieldScreen screen;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls wait = {.direction=FACE_NONE};
+  FieldBattle *b = &game->battle;
+  Encounter *fight = &b->encounter;
+  Hero *gohan = b->party.heroes;
+  Hero piccolo = b->party.saved[2];
+  unsigned hp = piccolo.hp, ki = piccolo.ki;
+  CHECK(!game->flags[0]);
+  for(unsigned visit = 0; visit < 100; visit++) {
+    walk_to(game, FACE_UP, 52);
+    CHECK(step_field_game(game, confirm));
+    CHECK(game->talk.visible && game->talk.cursor.script == 169);
+    for(unsigned tick = 0; tick < 60 && fight->phase == NO_BATTLE; tick++)
+      CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+    CHECK(fight->phase == ENTER_COMMANDS && fight->group == 29 && game->event.cursor.event == 4);
+    CHECK(fight->enemies.slots[0].type == F_PICCOLO && fight->enemies.slots[0].hp == hp);
+    CHECK(fight->enemies.slots[0].ki == ki && fight->enemies.slots[0].power == piccolo.power);
+    CHECK(render_field_game(game, screen));
+    if(escape && !visit) {
+      CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.escape=true}));
+      CHECK(fight->phase == PARTY_ESCAPED);
+    } else {
+      for(unsigned i = 0; i < 600 && fight->phase < VICTORY; i++)
+        CHECK(step_field_game(game, fight->phase == ENTER_COMMANDS
+              ? (FieldControls){.direction=FACE_NONE,.autoFight=true} : confirm));
+      CHECK(fight->phase == VICTORY || fight->phase == DEFEAT);
+    }
+    BattlePhase outcome = fight->phase;
+    hp = fight->enemies.slots[0].hp;
+    ki = fight->enemies.slots[0].ki;
+    CHECK(step_field_game(game, confirm));
+    unsigned last = 0, pages = 0;
+    static const unsigned scripts[] = {170,171,117,88,118};
+    for(unsigned tick = 0; tick < 120 && game->event.active; tick++) {
+      CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+      if(game->talk.visible && last != game->talk.cursor.script) {
+        last = game->talk.cursor.script;
+        CHECK(pages < 5 && last == scripts[pages++]);
+        if(last == 88) {
+          CHECK(render_field_game(game, screen));
+          uint8_t path[32][FIELD_WIDTH][3];
+          memcpy(path, screen+92, sizeof path);
+          CHECK(step_field_game(game, wait) && render_field_game(game, screen));
+          CHECK(memcmp(path, screen+92, sizeof path));
+          for(unsigned y = 0; y < 32; y++)
+            CHECK(!memcmp(path[y]+40, screen[92+y]+42, 160*3));
+        }
+        CHECK(render_field_game(game, screen));
+      }
+    }
+    CHECK(!game->event.active && fight->phase == NO_BATTLE);
+    if(outcome == VICTORY) {
+      CHECK(pages == 5 && game->objects.map == 7 && gohan->type == F_GOKU && gohan->hp);
+      CHECK(game->field.player.position.x == 112 && game->field.player.position.y == 128);
+      CHECK(game->inventory.count == 1 && game->inventory.cards[0].type == CARD_PICCOLO);
+      CHECK(b->party.saved[1].level == 9 && b->party.saved[2].hp == piccolo.hp);
+      CHECK(render_field_game(game, screen));
+      return;
+    }
+    CHECK(!pages && game->objects.map == 3 && b->attempts == visit+1);
+    CHECK(b->story.savedOpponent.hp == hp && b->party.saved[2].hp == piccolo.hp);
+    if(outcome == DEFEAT) {
+      CHECK(gohan->hp == 6 && gohan->type == F_GOHAN);
+      CHECK(step_field_game(game, confirm) && game->talk.cursor.script == 299);
+      while(game->talk.visible) CHECK(step_field_game(game, confirm));
+      walk_to(game, FACE_DOWN, 380);
+      CHECK(step_field_game(game, confirm) && game->talk.cursor.script == 95);
+      CHECK(step_field_game(game, confirm));
+      CHECK(gohan->hp == gohan->maxHp && gohan->ki == gohan->maxKi);
+    }
+  }
+  CHECK(false);
+}
+
 static void test_raditz_routes(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -283,6 +365,7 @@ static void test_raditz_routes(void) {
       CHECK(game.field.player.position.x == 632 && game.field.player.position.y == 648);
       CHECK(game.field.camera.position.x == 504 && game.field.camera.position.y == 528);
     }
+    game.flags[0] |= 7; /* Earlier Kame House gifts use the same local bits. */
     Encounter *fight = &battle->encounter;
     CHECK(fight->phase == ENTER_COMMANDS && fight->group == 5);
     CHECK(fight->enemies.slots[0].type == F_RADITZ && fight->enemies.slots[0].hp == 200);
@@ -373,6 +456,7 @@ static void test_raditz_routes(void) {
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.leave=true}));
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_DOWN}));
     CHECK(game.field.player.position.y > 56 && render_field_game(&game, screen));
+    spar_with_piccolo(&game, approach);
   }
 }
 

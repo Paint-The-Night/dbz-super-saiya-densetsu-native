@@ -1337,6 +1337,11 @@ static void test_accuracy(void) {
 }
 
 static void test_raditz(void) {
+  uint8_t flags[32];
+  for(unsigned i = 0; i < sizeof flags; i++) flags[i] = ram[0x170+i] = i+1;
+  run(0x03ef1a);
+  reset_chapter_flags(flags);
+  CHECK(!memcmp(flags, ram+0x170, sizeof flags));
   memset(ram, 0, sizeof ram);
   ram[0xea3] = 5;
   for(unsigned phase = 0; phase <= 3; phase++) {
