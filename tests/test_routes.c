@@ -306,8 +306,19 @@ static void test_late_group_selection(void) {
     CHECK(play_turn(&b, &rng, (TurnInput){.blockReactions=true}, &result));
     CHECK(result.actor.side == ALLY_TURN && result.target == i);
     CHECK(result.moreTargets == (i+1 < ENEMY_SLOTS));
+    CHECK(result.disableTurns == 2 && b.enemyStatus[i].kind == GROUP_DISABLE);
+    CHECK(b.enemies.slots[i].hp == party.slots[i].hp);
     CHECK(b.heroes[0].ki == (result.moreTargets ? 30 : 20));
   }
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    TurnResult result;
+    CHECK(play_turn(&b, &rng, (TurnInput){0}, &result));
+    CHECK(result.skipped && result.actor.side == ENEMY_TURN);
+    CHECK(b.enemyStatus[result.actor.slot].turnsLeft == 1);
+  }
+  TurnResult end;
+  CHECK(play_turn(&b, &rng, (TurnInput){0}, &end) && b.phase == NEED_CARDS);
+  CHECK(b.heroes[0].hp == 100);
 }
 
 /* Use the original AI for the three half-HP cases and the defense boost.
@@ -357,6 +368,34 @@ static void test_enemy_effects(void) {
   }
 }
 
+/* Use the first victory route's opponent with a different card choice. */
+static void test_disable_first_enemy(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  EnemyParty party = {0};
+  RandomStreams rng = {0x5869, 0x7fcd};
+  CHECK(prepare_enemy_party(&party, &assets.groups[0], &assets.catalog, &rng));
+  Hero heroes[ALLY_SLOTS] = {{.active=true, .level=1, .power=450, .hp=100, .maxHp=100,
+                             .ki=12, .maxKi=12}};
+  PlayerHand hand = {.count=1, .cards={{6,2,5}}};
+  for(unsigned sample = 0; sample < 4; sample++) {
+    Encounter b;
+    CHECK(begin_encounter(&b, battle_rules(&assets), 0, heroes, &party, &hand));
+    CHECK(battle_confirm(&b, 0) && battle_confirm(&b, 0));
+    CHECK(battle_confirm(&b, 2) && battle_confirm(&b, b.menu.cursor));
+    TurnResult result;
+    TurnInput input = {.effect=sample, .blockReactions=true};
+    CHECK(play_turn(&b, &rng, input, &result));
+    CHECK(result.move.id == 4 && b.heroes[0].ki == 6);
+    CHECK(result.disableTurns == (sample < 2 ? sample+1 : 0));
+    CHECK(b.enemies.slots[0].hp == 45 && b.phase == TAKING_TURNS);
+    CHECK(play_turn(&b, &rng, input, &result));
+    CHECK(result.actor.side == ENEMY_TURN && result.skipped == (sample < 2));
+    CHECK(play_turn(&b, &rng, input, &result) && b.phase == NEED_CARDS);
+    CHECK(b.enemyStatus[0].active == (sample == 1));
+  }
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 6);
@@ -371,6 +410,7 @@ int main(int argc, char **argv) {
   test_flight_path(&assets.map, argv[5], FOLLOW_UP_ROUTE);
   test_late_group_selection();
   test_enemy_effects();
+  test_disable_first_enemy();
   test_charged_rounds(1, 69);
   test_charged_rounds(1, 70);
   test_charged_rounds(5, 210);

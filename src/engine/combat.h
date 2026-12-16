@@ -148,6 +148,22 @@ typedef struct {
   uint8_t grade;
 } DamageRoll;
 
+typedef enum {
+  NO_DISABLE, POWER_DISABLE, SINGLE_DISABLE, GROUP_DISABLE, HIT_DISABLE
+} DisableKind;
+
+typedef struct {
+  DisableKind kind;
+  uint8_t turnsLeft;
+  bool active;
+} TurnStatus;
+
+/* Return the duration inflicted by this hit, before stacking. */
+unsigned disable_target(TurnStatus *status, unsigned move, const Accuracy *attack,
+                        unsigned sample, uint8_t *score, DamageRoll *roll);
+bool skip_disabled_turn(TurnStatus *status);
+void finish_status_round(TurnStatus *status);
+
 /* Check the final grade after any action-specific overrides. */
 typedef enum { ATTACK_MISSED, GRADE_ZERO, NO_DAMAGE, DEAL_DAMAGE } Impact;
 Impact classify_impact(unsigned score, DamageRoll roll);

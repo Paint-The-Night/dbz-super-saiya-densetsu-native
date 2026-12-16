@@ -688,6 +688,34 @@ in nine hero slots. Five synthetic battles use the Rev 1 move tables
 with reactions disabled. The type 48 case supplies the Ki drain move
 index directly. These effects have no full-scene replay yet.
 
+### Lost turns
+
+The five disabling moves replace the initial HP hit. A separate
+follow-up can still damage the target. The engine uses the sample in
+`TurnInput.effect` to compute the duration and reports it in
+`TurnResult.disableTurns`. A failed attempt leaves an existing effect
+alone. A second application of the same kind extends the timer up to
+127 turns. A different kind replaces it ($05:A90D).
+
+| Move | Duration in skipped actions |
+|---|---|
+| $04, $1F | One if the low two bits are zero. Two if they equal one and the attacker's effective power is at least the target's. Otherwise zero. |
+| $1A | Same success test, always one on success. |
+| $22 | Two if the low two bits are zero, otherwise one. Each target has its own sample. |
+| $31 | Zero on a miss. On a hit, one for an even sample or two for an odd sample. |
+
+At $05:85BB a disabled fighter loses the selected action before the
+group sequence or Ki payment starts. The result has `skipped` set.
+The fighter remains disabled for accuracy and counter checks until
+$05:9768 clears exhausted timers at the round boundary. The kind is
+stored separately. The defense calculation for techniques checks the
+last kind for $22 and $31 even when the timer has just expired.
+
+Direct ROM tests compare 20,480 applications and 258 timer transitions
+across both sides. Encounter tests check a canceled group strike,
+recovery in the next round and the first opponent's response to all
+four samples for move $04.
+
 ## Accuracy and additional attacks
 
 `hit_score` models $05:B5E3. It reads the current random value without
@@ -800,8 +828,8 @@ automatic targeting keeps that choice.
 
 The ROM tests compare 576 move and flag combinations and all 542
 nonempty target layouts. The portable tests use synthetic commands,
-including move $22 against formation 17. Full animation timing and
-move-specific effects for that formation have yet to be verified.
+including move $22 against formation 17. All five enemies keep their
+HP and skip their next action. This setup has no full animation replay yet.
 
 ### Battle loop
 

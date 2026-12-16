@@ -17,6 +17,10 @@ typedef struct BattleCheck {
   uint8_t commandFlags[ENEMY_SLOTS];
   bool planning;
   unsigned plans;
+  TurnStatus status;
+  unsigned statusTarget, statusIndex, statusChecks, lostTurns;
+  uint8_t statusScore, statusGrade;
+  bool checkingStatus;
   Turn turn;
   RandomStreams turnRng;
   bool choosing;

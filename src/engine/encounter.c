@@ -418,9 +418,19 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   unsigned type = enemyActs ? enemy->type : hero->type;
   const MoveList *moves = &b->rules.moves[type];
   PlannedMove order = enemyActs ? b->orders.enemies[foe] : b->orders.heroes[ally];
-  if(order.transform && order.move.id != 0x33) return false;
   out->move = order.move;
   Initiative *turn = enemyActs ? &b->round.enemies[foe] : &b->round.allies[ally];
+  TurnStatus *acting = enemyActs ? &b->enemyStatus[foe] : &b->heroStatus[ally];
+  TurnStatus *target = enemyActs ? &b->heroStatus[ally] : &b->enemyStatus[foe];
+  /* The game has selected a target but has not started a group strike. */
+  if(skip_disabled_turn(acting)) {
+    out->skipped = true;
+    out->moreTargets = false;
+    turn->state = ALREADY_ACTED;
+    out->hit.hp = enemyActs ? hero->hp : enemy->hp;
+    return true;
+  }
+  if(order.transform && order.move.id != 0x33) return false;
   if(!out->moreTargets) turn->state = ALREADY_ACTED;
   if(!enemyActs && out->move.id == 0x33) {
     if(hero->path || hero->type != 0x39 || !valid_type(&b->rules, 0x3a)) return false;
@@ -452,9 +462,12 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   };
   strike.attacker.strength = out->move.strength;
   strike.halveDefense = out->move.id == 0x21;
+  strike.weakenDefense = out->move.id &&
+    (target->kind == GROUP_DISABLE || target->kind == HIT_DISABLE);
   out->accuracy = (Accuracy){
     .attacker=strike.attacker, .target=strike.target, .attackNumber=strike.attackNumber,
-    .parameter=out->move.parameter, .targetRating=enemyActs ? hero->rating : enemy->rating
+    .targetDisabled=target->active, .parameter=out->move.parameter,
+    .targetRating=enemyActs ? hero->rating : enemy->rating
   };
   out->score = hit_score(&out->accuracy, input.accuracy);
   out->damage = calculate_damage(&strike);
@@ -463,6 +476,10 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   uint16_t *targetHp = enemyActs ? &hero->hp : &enemy->hp;
   out->hit.hp = *targetHp;
   switch(out->move.id) {
+    case 0x04: case 0x1a: case 0x1f: case 0x22: case 0x31:
+      out->disableTurns = disable_target(target, out->move.id, &out->accuracy,
+                                         input.effect, &out->score, &out->damage);
+      break;
     case 0x25:
       out->bolsteredSlot = bolster_enemy(&b->enemies, rng);
       if(out->bolsteredSlot == ENEMY_SLOTS) return false;
@@ -533,8 +550,11 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
   TurnResult out = {.actor=b.pendingActor};
   if(out.actor.side == ROUND_OVER) {
     out.actor = next_turn(&b.round, &rolls);
-    if(out.actor.side == ROUND_OVER) b.phase = NEED_CARDS;
-    else if(!start_action(&b, out.actor, &rolls)) return false;
+    if(out.actor.side == ROUND_OVER) {
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) finish_status_round(&b.heroStatus[i]);
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++) finish_status_round(&b.enemyStatus[i]);
+      b.phase = NEED_CARDS;
+    } else if(!start_action(&b, out.actor, &rolls)) return false;
   }
   if(out.actor.side != ROUND_OVER) {
     if(!resolve_turn(&b, input, &rolls, &out)) return false;

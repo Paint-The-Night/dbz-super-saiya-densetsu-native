@@ -43,6 +43,7 @@ typedef struct {
   bool autoHeroes, marked[ALLY_SLOTS];
   uint8_t previousMask, lookupFamily;
   bool powerRaised[ENEMY_SLOTS], defenseLowered[ALLY_SLOTS];
+  TurnStatus heroStatus[ALLY_SLOTS], enemyStatus[ENEMY_SLOTS];
   AttackSequence sequence;
   Turn pendingActor;
   TargetList targets;
@@ -65,7 +66,8 @@ typedef struct {
 typedef struct {
   Turn actor;
   unsigned target;
-  bool moreTargets;
+  bool moreTargets, skipped;
+  unsigned disableTurns;
   ResolvedMove move;
   ChargeEffect charge;
   bool transformed, restoredBaseForm;

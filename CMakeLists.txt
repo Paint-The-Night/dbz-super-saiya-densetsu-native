@@ -141,6 +141,10 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
       "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_scenes.py"
       --binary $<TARGET_FILE:dbz-port> --rom "${DBZ_TEST_ROM}" --only ja_follow_up)
     set_tests_properties(follow_up_equivalence PROPERTIES LABELS "extended;gameplay" TIMEOUT 300)
+    add_test(NAME disable_equivalence COMMAND ${Python3_EXECUTABLE}
+      "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_scenes.py"
+      --binary $<TARGET_FILE:dbz-port> --rom "${DBZ_TEST_ROM}" --only ja_disable)
+    set_tests_properties(disable_equivalence PROPERTIES LABELS "extended;gameplay" TIMEOUT 300)
     add_test(NAME technique_equivalence COMMAND ${Python3_EXECUTABLE}
       "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_scenes.py"
       --binary $<TARGET_FILE:dbz-port> --rom "${DBZ_TEST_ROM}" --only ja_technique)

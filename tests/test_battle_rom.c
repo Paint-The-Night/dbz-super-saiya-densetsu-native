@@ -619,6 +619,81 @@ static void run_effect(unsigned pc, unsigned action, unsigned stop) {
   CHECK(false);
 }
 
+static unsigned status_byte(TurnStatus s) {
+  return s.active ? 128 + s.turnsLeft : 0;
+}
+
+static void test_disable_moves(void) {
+  static const unsigned moves[] = {4,0x1f,0x1a,0x22,0x31};
+  static const uint8_t kinds[] = {0,1,2,4,8};
+  for(unsigned index = 0; index < 5; index++) {
+    unsigned move = moves[index], action = move+0x1f;
+    for(unsigned i = 0; i < 4096; i++) {
+      memset(ram, 0, sizeof ram);
+      bool enemy = i & 1;
+      unsigned actor = enemy ? 0x1440 : 0x1400;
+      unsigned target = enemy ? 0x1400 : 0x1440;
+      unsigned slot = (i/2) % (enemy ? ALLY_SLOTS : ENEMY_SLOTS);
+      unsigned effect = 0x152d + (enemy ? 0 : ALLY_SLOTS) + slot;
+      ram[0x14c2] = enemy;
+      put24(enemy ? 0x14c3 : 0x14c5, slot*32);
+      ram[actor+18] = move;
+      Accuracy attack = {0};
+      attack.attacker.power = 300 + 50*(i/8%5);
+      attack.target.power = 400;
+      attack.attacker.schoolBonusAllowed = attack.target.schoolBonusAllowed = true;
+      attack.attacker.card.suit = ram[actor+22] = i/16%2;
+      attack.target.card.suit = ram[target+22] = i/32%2;
+      put24(actor+7, attack.attacker.power);
+      put24(target+7, attack.target.power);
+      TurnStatus state = {.kind=(DisableKind)(i/64%5), .active=(i&512)!=0};
+      if(state.active) state.turnsLeft = (i&1024) ? 126 : (i/11)%4;
+      ram[effect] = kinds[state.kind];
+      ram[target+25] = status_byte(state);
+      unsigned sample = ram[0x2f] = i/2%4;
+      uint8_t score = ram[0x14cc] = i/128%4;
+      DamageRoll roll = {.grade=i/256%5};
+      ram[0x14cd] = roll.grade;
+      if(move == 4 || move == 0x1f || move == 0x1a)
+        run_effect(0xa291, action, move == 0x1a ? 0xa2bd : 0xa2ab);
+      run(0x05bdaf);
+      run_effect(0xa581, action, move == 0x22 ? 0xa907 : 0xa8e9);
+      disable_target(&state, move, &attack, sample, &score, &roll);
+      CHECK(score == ram[0x14cc] && roll.grade == ram[0x14cd]);
+      CHECK(kinds[state.kind] == ram[effect]);
+      CHECK(status_byte(state) == ram[target+25]);
+    }
+  }
+}
+
+static void test_disabled_turns(void) {
+  for(unsigned side = 0; side < 2; side++) {
+    for(unsigned value = 0; value <= 128; value++) {
+      memset(ram, 0, sizeof ram);
+      ram[0x14c2] = side;
+      unsigned actor = side ? 0x1440 : 0x1400;
+      unsigned roster = side ? 0xe00 : 0xb00;
+      TurnStatus status = {.active=value != 0, .turnsLeft=value ? value-1 : 0};
+      ram[actor+25] = status_byte(status);
+      run_effect(0x85bb, 0, value ? 0x85c9 : 0x85d3);
+      CHECK(skip_disabled_turn(&status) == (value != 0));
+      CHECK(status_byte(status) == ram[actor+25]);
+      if(value) {
+        /* Scene $55 marks the skipped action before the Ki payment. */
+        ram[actor+5] = 100;
+        ram[roster+18] = 0x12;
+        run_effect(0x8821, 0, 0x8829);
+        run_effect(0x9caf, 0, 0x9d4a);
+        CHECK(ram[actor+5] == 100);
+      }
+      ram[roster+25] = ram[actor+25];
+      run_effect(0x9768, 0, 0x9796);
+      finish_status_round(&status);
+      CHECK(status_byte(status) == ram[roster+25]);
+    }
+  }
+}
+
 static void test_hp_transfer(void) {
   static const uint16_t amounts[] = {0,1,2,3,4,7,8,255,1024,1025,65535};
   for(unsigned i = 0; i < 2*2*5*11; i++) {
@@ -1318,6 +1393,8 @@ int main(int argc, char **argv) {
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets, rom));
   test_defense_reduction();
+  test_disabled_turns();
+  test_disable_moves();
   test_hp_transfer();
   test_enemy_boosts();
   test_auto_targets();

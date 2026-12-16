@@ -127,6 +127,41 @@ static Fighter fighter(const BattleAssets *assets, const uint8_t *p) {
   };
 }
 
+static unsigned status_timer(TurnStatus status) {
+  return status.active ? 128 + status.turnsLeft : 0;
+}
+
+static void predict_status(BattleCheck *c, const uint8_t *ram, unsigned site) {
+  unsigned action = ram[0xb7];
+  /* Power-based moves sample the roll during accuracy calculation.
+   * The two other moves sample it later in the effect script. */
+  if(site == 0x05a291) {
+    if(action != 0x23 && action != 0x3e && action != 0x39) return;
+  } else if(action != 0x41 && action != 0x50) return;
+  bool enemy = ram[0x14c2] & 1;
+  unsigned slot = word(ram + (enemy ? 0x14c3 : 0x14c5))/32;
+  if(slot >= (enemy ? ALLY_SLOTS : ENEMY_SLOTS)) {
+    c->skipped++;
+    return;
+  }
+  c->statusTarget = enemy ? 0x1400 : 0x1440;
+  c->statusIndex = 0x152d + (enemy ? 0 : ALLY_SLOTS) + slot;
+  const uint8_t *target = ram + c->statusTarget;
+  Accuracy attack = {.attacker=fighter(&c->assets, ram + (enemy ? 0x1440 : 0x1400)),
+                     .target=fighter(&c->assets, target)};
+  unsigned kind = ram[c->statusIndex];
+  c->status = (TurnStatus){
+    .kind=kind == 1 ? POWER_DISABLE : kind == 2 ? SINGLE_DISABLE :
+          kind == 4 ? GROUP_DISABLE : kind == 8 ? HIT_DISABLE : NO_DISABLE,
+    .active=target[25]&128, .turnsLeft=target[25]&127
+  };
+  c->statusScore = ram[0x14cc];
+  DamageRoll roll = {.grade=ram[0x14cd]};
+  disable_target(&c->status, action-0x1f, &attack, ram[0x2f], &c->statusScore, &roll);
+  c->statusGrade = roll.grade;
+  c->checkingStatus = true;
+}
+
 static bool predict_exchange(BattleCheck *c, const uint8_t *ram, unsigned site) {
   bool enemy = ram[0x14c2] & 1;
   const uint8_t *a = ram + (enemy ? 0x1440 : 0x1400);
@@ -357,6 +392,22 @@ static void predict_ki(BattleCheck *c, const uint8_t *ram) {
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type, unsigned y) {
   switch(site) {
+    case 0x05a291: case 0x05a581:
+      if(mapped) predict_status(c, ram, site);
+      break;
+    case 0x05a8e9: case 0x05a907: {
+      if(!c->checkingStatus) return;
+      static const uint8_t kinds[] = {0,1,2,4,8};
+      c->failed |= ram[c->statusIndex] != kinds[c->status.kind] ||
+                   ram[c->statusTarget+25] != status_timer(c->status) ||
+                   ram[0x14cc] != c->statusScore || ram[0x14cd] != c->statusGrade;
+      c->checkingStatus = false;
+      c->statusChecks++;
+      break;
+    }
+    case 0x0585c9:
+      c->lostTurns++;
+      break;
     case 0x0580c1:
       c->orders.ready = false;
       if(!mapped || !predict_orders(c, ram)) c->skipped++;

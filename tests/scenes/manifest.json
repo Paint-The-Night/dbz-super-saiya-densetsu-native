@@ -169,6 +169,29 @@
       "notes": "A four-frame delay gives the first hero a follow-up strike."
     },
     {
+      "id": "ja_disable",
+      "mode": "verify",
+      "lang": "ja",
+      "frames": 6000,
+      "inputs": "tests/disable.inputs",
+      "verify": true,
+      "extended": true,
+      "expected_counts": {
+        "round_move_checks": 1,
+        "initiative_checks": 4,
+        "accuracy_checks": 2,
+        "damage_checks": 2,
+        "hit_checks": 1,
+        "status_checks": 1,
+        "lost_turns": 1,
+        "ki_checks": 3,
+        "ki_spent": 6,
+        "defeat_checks": 0,
+        "battle_skipped": 0
+      },
+      "notes": "Disable the first enemy with move $04 and reach round two."
+    },
+    {
       "id": "ja_technique",
       "mode": "verify",
       "lang": "ja",

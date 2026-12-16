@@ -275,7 +275,48 @@ static void test_shared_defense_limit(void) {
   }
 }
 
+static void test_lost_turn(void) {
+  Hero heroes[ALLY_SLOTS] = {hero};
+  heroes[0].ki = heroes[0].maxKi = 20;
+  EnemyParty party = {.count=2, .slots={rival,rival}};
+  MoveList list[] = {moves[0], moves[1]};
+  list[0].count = 2;
+  list[0].entries[1] = (BattleMove){0x12,16,4,6};
+  uint8_t prices[KI_COST_COUNT] = {[0x12]=6};
+  BattleRules custom = rules;
+  custom.moves = list;
+  custom.kiCosts = prices;
+  PlayerHand hand = {.count=1, .cards={{7,2,5}}};
+  Encounter b;
+  CHECK(begin_encounter(&b, custom, 0, heroes, &party, &hand));
+  b.heroStatus[0] = (TurnStatus){.kind=SINGLE_DISABLE, .turnsLeft=1, .active=true};
+  confirm_default(&b);
+  RandomStreams rng = {0};
+  TurnResult result;
+  TurnInput input = {.blockReactions=true};
+  CHECK(play_turn(&b, &rng, input, &result));
+  CHECK(result.skipped && !result.moreTargets && !result.followedUp);
+  CHECK(b.heroes[0].ki == 20 && !b.sequence.count);
+  CHECK(b.heroStatus[0].active && !b.heroStatus[0].turnsLeft);
+  for(unsigned i = 0; i < 2; i++) {
+    CHECK(play_turn(&b, &rng, input, &result));
+    CHECK(result.actor.side == ENEMY_TURN && !result.skipped);
+    CHECK(result.accuracy.targetDisabled && result.score == 1);
+  }
+  CHECK(play_turn(&b, &rng, input, &result) && b.phase == NEED_CARDS);
+  CHECK(!b.heroStatus[0].active);
+  BattleCard cards[ENEMY_SLOTS] = {rival.card, rival.card};
+  CHECK(begin_round(&b, &hand, cards));
+  confirm_default(&b);
+  for(unsigned i = 0; i < 2; i++) {
+    CHECK(play_turn(&b, &rng, input, &result));
+    CHECK(!result.skipped && result.actor.side == ALLY_TURN && result.target == i);
+    CHECK(b.heroes[0].ki == (i ? 14 : 20));
+  }
+}
+
 int main(void) {
+  test_lost_turn();
   test_shared_defense_limit();
   test_group_attack();
   test_enemy_group();

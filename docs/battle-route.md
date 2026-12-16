@@ -46,10 +46,30 @@ sequence. The technique deals 69 damage on frame 4,452. The first
 hero pays two Ki on frame 4,849. The replay checks one hit, one
 defeat, the Ki deduction and the same seven-point experience award.
 
+## Disabling an enemy
+
+Run the fight through the first round and back to card selection.
+
+```sh
+python3 tools/run_scenes.py --binary build/dbz-port --rom "$DBZ_ROM" --only ja_disable
+```
+
+In `tests/disable.inputs`, two down presses choose the third technique
+(move $04). The second target confirmation arrives on frame 4,233.
+Moving that confirmation and the remaining presses one frame earlier
+makes the technique miss. The successful route spends six Ki, applies
+one status effect and leaves the enemy alive. It loses its action.
+
+The desktop verifier predicts the effect from the fighters and random
+sample before the attack, then checks the effect kind, remaining turns,
+hit score and grade after the animation. The report records one
+`status_checks` comparison and one observed `lost_turns` event.
+The timed game still controls animation and round transitions.
+
 ## Other outcomes
 
 The 5,700-frame `ja_flight_event` scene starts north 13 frames earlier
-and the enemy flees. Keep all four paths for regression testing. The game
+and the enemy flees. Keep all five paths for regression testing. The game
 still executes the original timed combat code. The engine predicts
 battle setup, damage, HP, Ki and rewards at routine boundaries. The
 [portable victory test](portable.md#two-hit-victory-in-portable-c) checks

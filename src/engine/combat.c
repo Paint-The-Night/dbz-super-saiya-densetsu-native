@@ -383,6 +383,58 @@ bool can_counter(const Exchange *e, uint16_t roll) {
   return (roll & 3) < chance;
 }
 
+unsigned disable_target(TurnStatus *status, unsigned move, const Accuracy *attack,
+                        unsigned sample, uint8_t *score, DamageRoll *roll) {
+  DisableKind kind;
+  unsigned duration;
+  switch(move) {
+    case 0x04:
+    case 0x1f:
+    case 0x1a: {
+      bool stronger = effective_power(&attack->attacker) >= effective_power(&attack->target);
+      unsigned draw = sample % 4;
+      duration = draw == 0 ? 1 : draw == 1 && stronger ? 2 : 0;
+      kind = POWER_DISABLE;
+      if(move == 0x1a) {
+        kind = SINGLE_DISABLE;
+        if(duration) duration = 1;
+      }
+      *score = duration ? 2 : 0;
+      roll->grade = duration ? 2 : move == 0x04 ? 0 : 1;
+      break;
+    }
+    case 0x22:
+      kind = GROUP_DISABLE;
+      duration = sample % 4 == 0 ? 2 : 1;
+      if(!roll->grade) roll->grade = 1;
+      break;
+    case 0x31:
+      kind = HIT_DISABLE;
+      duration = *score ? 1 + sample % 2 : 0;
+      roll->grade = duration ? 2 : 0;
+      break;
+    default: return 0;
+  }
+  if(!duration) return 0;
+  unsigned total = duration;
+  if(status->kind == kind) total += status->turnsLeft;
+  status->kind = kind;
+  status->turnsLeft = total > 127 ? 127 : total;
+  status->active = true;
+  return duration;
+}
+
+bool skip_disabled_turn(TurnStatus *status) {
+  if(!status->active) return false;
+  if(status->turnsLeft) status->turnsLeft--;
+  return true;
+}
+
+void finish_status_round(TurnStatus *status) {
+  /* The separate effect type survives the timer cleanup. */
+  if(!status->turnsLeft) status->active = false;
+}
+
 Impact classify_impact(unsigned score, DamageRoll roll) {
   if(!score) return ATTACK_MISSED;
   if(!roll.grade) return GRADE_ZERO;

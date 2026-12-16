@@ -166,10 +166,12 @@ build/dbz-port --rom "$DBZ_ROM" \
 
 The [battle replays](docs/battle-route.md) compare ordinary attacks, a follow-up
 and a technique that costs two Ki. All three victories award seven
-experience points. With extended tests enabled, run them from reset.
+experience points. A fourth fight uses a disabling technique and reaches
+round two after the enemy loses its turn. With extended tests enabled,
+run these fights from reset.
 
 ```sh
-ctest --test-dir build -R '(victory|technique|follow_up)_equivalence' --output-on-failure
+ctest --test-dir build -R '(victory|technique|follow_up|disable)_equivalence' --output-on-failure
 ```
 
 For caller diagnosis, `DBZ_DISABLE_NATIVE_AT=BB:AAAA` forces one native entry
@@ -259,7 +261,7 @@ must pass differential tests before it is included in a replay.
 
 ## Roadmap
 
-1. Capture and verify the first real battle route.
+1. Extend the portable battle loop through multiple rounds using recorded inputs.
 2. Recover the remaining NMI, initialization, menu, map, and battle routines.
 3. Extend replay coverage through progression, saving, endings, and every major
    gameplay subsystem.
