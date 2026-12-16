@@ -1,8 +1,8 @@
 #ifndef BATTLE_ASSETS_H
 #define BATTLE_ASSETS_H
 #include "engine/encounter.h"
+#include "engine/roster.h"
 
-enum { REV1_GROUPS = 112, REV1_ENEMIES = 105 };
 typedef struct {
   TrainingOpponents training;
   EnemyFormation groups[REV1_GROUPS];

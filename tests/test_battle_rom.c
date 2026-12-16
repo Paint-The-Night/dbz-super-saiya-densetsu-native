@@ -981,6 +981,10 @@ static void test_move_tables(void) {
   unsigned entries = 0;
   for(type = 0; type < REV1_ENEMIES; type++) {
     const MoveList *moves = &check.assets.moves[type];
+    const uint8_t *pointer = rom + 0x18fb5 + 2*rom[0x1903d+type];
+    const uint8_t *cycle = rom + 0x10000 + pointer[0] + 256*pointer[1];
+    for(unsigned i = 0; i < MOVE_CYCLE; i++)
+      CHECK(moves->cycle[i] == (cycle[i] == 255 ? 0 : cycle[i]));
     for(unsigned ki = 0; ki <= 256; ki++) {
       ram[0x1e] = ki;
       ram[0x1f] = ki >> 8;

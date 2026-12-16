@@ -1,3 +1,4 @@
+#include "roster.h"
 #include "tactics.h"
 
 bool boosted_power(const PowerBoostTable *table, unsigned level, unsigned rank,
@@ -36,40 +37,43 @@ static unsigned select_move(const TacticalView *v, TacticalMemory *m, RandomStre
   bool halfHp = v->enemyHp <= v->enemyMaxHp / 2;
   static const uint8_t choices[] = {0x39, 0x30, 0x23, 0x31, 0x32};
   switch(v->type) {
-    case 2: case 24: case 31: case 34: case 35: case 36: case 99: case 103:
+    case F_RADITZ: case F_CUI: case F_ZARBONCHANGED:
+    case F_NAIL: case F_TSUMURI: case F_MAIMA: case F_FRIEZA99: case F_NAIL103:
       return 0x39;
-    case 4: case 16: case 17: case 76: case 77: case 79: return 2;
-    case 5: return 0x40;
-    case 6: return (uint8_t)v->enemyHp < 20 ? 13 : KEEP_MOVE;
-    case 7: return (uint8_t)v->enemyHp < 50 ? 13 : KEEP_MOVE;
-    case 8: return odd ? 0x10 : 0x3b;
-    case 10: case 65: return v->enemyCount >= 4 ? 0x12 : KEEP_MOVE;
-    case 11: case 68: case 71: return hero->hp <= hero->maxHp / 10 ? 0x14 : KEEP_MOVE;
-    case 13: case 70: case 73: return hero->hp > hero->maxHp / 10 ? 0x1b : KEEP_MOVE;
-    case 14: return odd ? 0x39 : 0x1c;
-    case 15:
+    case F_KYUKONMAN: case F_GOHAN16: case F_VEGETA17:
+    case F_GOHAN76: case F_GOHAN77: case F_VEGETA79: return 2;
+    case F_COPYMAN: return 0x40;
+    case F_SAIBAMAN: return (uint8_t)v->enemyHp < 20 ? 13 : KEEP_MOVE;
+    case F_TENNENMAN: return (uint8_t)v->enemyHp < 50 ? 13 : KEEP_MOVE;
+    case F_JINKOMAN: return odd ? 0x10 : 0x3b;
+    case F_KRILLIN: case F_KRILLIN65: return v->enemyCount >= 4 ? 0x12 : KEEP_MOVE;
+    case F_TIEN: case F_TIEN68: case F_TIEN71: return hero->hp <= hero->maxHp / 10 ? 0x14 : KEEP_MOVE;
+    case F_CHIAOTZU: case F_CHIAOTZU70: case F_CHIAOTZU73: return hero->hp > hero->maxHp / 10 ? 0x1b : KEEP_MOVE;
+    case F_NAPPA: return odd ? 0x39 : 0x1c;
+    case F_VEGETA:
       for(unsigned i = 0; i < v->heroCount; i++)
         if(v->heroes[i].active && v->heroes[i].marked) return 0x13;
       return v->ki < 50 ? 0x1e : KEEP_MOVE;
-    case 18: case 21: case 25: case 28: case 32: case 52: return 0x38;
-    case 19: return 0x3b;
-    case 20: return 0x1c;
-    case 22: return 0x1f;
-    case 23: case 44: return 3;
-    case 26: return 0x1a;
-    case 33: return odd ? 0x3f : 0x1f;
-    case 38: return odd ? 0x23 : 0x24;
-    case 39: return odd ? 0x1a : 0x25;
-    case 41: return odd ? 2 : 0x1c;
-    case 42: return 10;
-    case 45: return 0x2a;
-    case 47: case 51: {
-      unsigned mask = v->type == 51 ? v->previousMask : 128u >> v->slot;
+    case F_APPULE: case F_BANAN: case F_GURIN:
+    case F_GOMAN: case F_AVOCADO: case F_KINGKAI: return 0x38;
+    case F_LEMON: return 0x3b;
+    case F_ORLEN: return 0x1c;
+    case F_GUREPPU: return 0x1f;
+    case F_PEACH: case F_MARIGAN: return 3;
+    case F_STROCK: return 0x1a;
+    case F_MANDARIN: return odd ? 0x3f : 0x1f;
+    case F_ZERA: return odd ? 0x23 : 0x24;
+    case F_PURIN: return odd ? 0x1a : 0x25;
+    case F_AASU: return odd ? 2 : 0x1c;
+    case F_SOFUTO: return 10;
+    case F_JAN: return 0x2a;
+    case F_PANIRA: case F_RAKUTO: {
+      unsigned mask = v->type == F_RAKUTO ? v->previousMask : 128u >> v->slot;
       return first_check(&m->specialUsed, mask) && halfHp ? 0x2c : KEEP_MOVE;
     }
-    case 49: case 98: return halfHp ? 0x2e : KEEP_MOVE;
-    case 50: return halfHp ? 0x2f : KEEP_MOVE;
-    case 56:
+    case F_GINYU: case F_GINYU98: return halfHp ? 0x2e : KEEP_MOVE;
+    case F_MIRUGA: return halfHp ? 0x2f : KEEP_MOVE;
+    case F_FRIEZA4:
       for(unsigned i = 0; i < ALLY_SLOTS; i++) {
         const TacticalHero *ally = &v->heroes[i];
         if(!ally->active) continue;
@@ -81,17 +85,17 @@ static unsigned select_move(const TacticalView *v, TacticalMemory *m, RandomStre
       }
       do { next_random(&rng->first); } while((rng->first & 7) >= 5);
       return choices[rng->first & 7];
-    case 57: return outpowered(v) ? 0x33 : KEEP_MOVE;
-    case 58:
+    case F_GOKU57: return outpowered(v) ? 0x33 : KEEP_MOVE;
+    case F_GOKU58:
       if(!m->charging) return outpowered(v) ? 0x35 : KEEP_MOVE;
       return odd && m->chargeCount >= 5 ? 0x36 : 0x35;
-    case 60: case 64:
+    case F_GOKU60: case F_KRILLIN64:
       for(unsigned i = 0; i < ALLY_SLOTS; i++)
         if(v->heroes[i].marked) return 0x13;
       return v->ki < 60 && first_check(&m->recoveryUsed, 128u >> v->slot) ? 0x1d : KEEP_MOVE;
-    case 74: case 75: case 80:
+    case F_VEGETA74: case F_VEGETA75: case F_VEGETA80:
       return low_resources(hero, v->ki, &m->thresholdsChecked) ? 0x1d : KEEP_MOVE;
-    case 82: case 84: case 97: case 104:
+    case F_UNKNOWN82: case F_CARGO: case F_DENDE: case F_FRIEZA104:
       return choices[rng->first & 3];
     default: return KEEP_MOVE;
   }
@@ -103,7 +107,7 @@ MoveOverride choose_override(const TacticalView *v, TacticalMemory *m,
   if(v->priorFamily) result.family = v->priorFamily;
   if(v->slot >= ALLY_SLOTS || v->heroCount > ALLY_SLOTS) return result;
   unsigned family = select_move(v, m, rng);
-  if(v->type == 47) result.nextMask = 128u >> v->slot;
+  if(v->type == F_PANIRA) result.nextMask = 128u >> v->slot;
   if(family == KEEP_MOVE) return result;
   MoveVariant variant = attack_variant(family, v->attackRank);
   unsigned id = variant.id;
@@ -113,7 +117,7 @@ MoveOverride choose_override(const TacticalView *v, TacticalMemory *m,
     result.transform = true;
     m->surcharge = true;
   }
-  if(v->type == 58) {
+  if(v->type == F_GOKU58) {
     bool wasCharging = m->charging;
     bool enough = wasCharging ? (uint8_t)v->ki >= costs[id] + 10 : v->ki >= costs[id];
     m->charging = enough;

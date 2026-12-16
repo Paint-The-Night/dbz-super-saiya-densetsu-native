@@ -1,3 +1,4 @@
+#include "engine/roster.h"
 #include "engine/tactics.h"
 #include "engine/growth.h"
 #include "engine/combat.h"
@@ -27,6 +28,24 @@ static void test_enemy_drawing(void) {
   CHECK(!paint_enemy(&map, &shape, corner, 2));
   CHECK(!compose_enemy(&(EnemyShape){0}, &sprite));
   CHECK(!compose_enemy(&(EnemyShape){.width=9, .height=9}, &sprite));
+}
+
+static void test_roster(void) {
+  CHECK(fighter_stats[F_RADITZ].power == 1500 && fighter_stats[F_RADITZ].experience == 250);
+  CHECK(fighter_stats[F_FRIEZA4].hp == 2000 && fighter_stats[F_FRIEZA4].power == 3000000);
+  CHECK(standard_groups[1].type[0] == EMPTY_ENEMY && standard_groups[1].type[1] == F_KAIWAREMAN);
+  for(unsigned i = 0; i < REV1_GROUPS; i++)
+    for(unsigned j = 0; j < ENEMY_SLOTS; j++) {
+      unsigned id = standard_groups[i].type[j];
+      CHECK(id == EMPTY_ENEMY || id < REV1_ENEMIES);
+    }
+  MoveList moves;
+  CHECK(!standard_moves(&moves, REV1_ENEMIES));
+  for(unsigned i = 0; i < REV1_ENEMIES; i++) CHECK(standard_moves(&moves, i));
+  CHECK(fighter_techniques(F_PICCOLO61) == fighter_techniques(F_GOKU60));
+  CHECK(standard_moves(&moves, F_GOKU) && moves.count == 6);
+  CHECK(moves.entries[3].id == 255 && moves.entries[3].kiCost == 22);
+  CHECK(moves.entries[5].strength == 24 && moves.entries[5].kiCost == 8);
 }
 
 static void test_standard_growth(void) {
@@ -364,6 +383,7 @@ int main(void) {
   test_player_hand();
   test_accuracy();
   test_combat();
+  test_roster();
   test_standard_growth();
   test_progression();
   test_enemy_drawing();

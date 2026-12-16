@@ -1505,6 +1505,13 @@ or verify a rebuilt cartridge.
 
 ## Battle setup
 
+[roster.c](../src/engine/roster.c) defines the 105 fighter records,
+power variation and 112 formations. The names in [roster.h](../src/engine/roster.h)
+are working transliterations of the Japanese display names. Record 82
+has no readable name in the roster and remains unidentified. The
+formation arrays retain empty slots because the position affects
+layout and random draws.
+
 The normal encounter path in `src/engine/battle.c` takes a formation,
 an enemy catalog and two random streams. Call `prepare_enemy_party` with
 a zeroed party for the first encounter and reuse it for later encounters.
@@ -1664,8 +1671,16 @@ They also compare dealing, discarding and refilling for every position
 in hands of one through five cards. Desktop verification checks all five
 opening draws and the two replacement draws on the victory route.
 
-The 105 pointers at $02:B7D2 select move lists. A count precedes the
-IDs, one parameter per move and two bytes per strength entry. The
+[techniques.c](../src/engine/techniques.c) defines 103 move lists.
+The 105 pointers at $02:B7D2 select those lists. Records 60 and 61
+share a list, as do 82 and 83. Cycle selection stays independent of
+list ownership. The 17 cycles at $03:8FD7 end at $FF. The engine
+restarts a completed cycle and uses a basic attack for an empty cycle. The Ki table has 72 entries.
+A placeholder move ID of $FF indexes beyond this table, so the engine
+preserves the observed cost of 22 for those entries.
+
+Each list starts with a count and the move IDs, followed by one
+parameter and a two-byte strength value per move. The
 parameter and strength routines at $03:8808 and $03:881D are checked for
 all 390 entries. The latter reads only the first strength byte. Move
 zero is first in every list. The second strength byte and the meaning

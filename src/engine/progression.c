@@ -1,3 +1,4 @@
+#include "roster.h"
 #include "growth.h"
 #include "progression.h"
 
@@ -28,7 +29,7 @@ const Level *hero_level(const GrowthPath paths[GROWTH_PATHS], unsigned path, uns
 
 bool refresh_hero_rating(Hero *hero, const GrowthPath paths[GROWTH_PATHS]) {
   if(!hero || !paths || hero->path >= GROWTH_PATHS) return false;
-  if(hero->type == 0x54) {
+  if(hero->type == F_CARGO) {
     hero->rating = 1;
     return true;
   }
@@ -69,7 +70,7 @@ bool create_hero(Hero *hero, const GrowthPath paths[GROWTH_PATHS], const EnemyCa
 }
 
 GrowthResult award_experience(Hero *hero, const GrowthPath paths[GROWTH_PATHS], uint32_t amount) {
-  if(!hero->active || hero->type == 0x4a) return NO_LEVEL_CHANGE;
+  if(!hero->active || hero->type == F_VEGETA74) return NO_LEVEL_CHANGE;
   if(hero->path >= GROWTH_PATHS) return INVALID_GROWTH;
   const GrowthPath *path = &paths[hero->path];
   if(path->maximum > MAX_LEVEL || path->minimum > path->maximum) return INVALID_GROWTH;

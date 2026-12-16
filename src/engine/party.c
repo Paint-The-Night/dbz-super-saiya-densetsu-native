@@ -1,3 +1,4 @@
+#include "roster.h"
 #include "growth.h"
 #include "encounter.h"
 
@@ -251,12 +252,12 @@ bool train_story_reserves(StoryBattleState *state, FieldParty *party, BattleRule
     return false;
   Hero *mentor = &next.saved[PATH_PICCOLO];
   if(!mentor->active || !mentor->level) return false;
-  mentor->type = 61;
+  mentor->type = F_PICCOLO61;
   next.previousCount = 0;
   for(unsigned path = PATH_KRILLIN; path <= PATH_CHIAOTZU; path++)
     if(!hero_available(&next.saved[path])) next.previousOrder[next.previousCount++] = path;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
-  static const uint8_t forms[] = {65,68,69,70};
+  static const uint8_t forms[] = {F_KRILLIN65, F_TIEN68, F_YAMCHA69, F_CHIAOTZU70};
   for(unsigned i = 0; i < next.previousCount; i++) {
     unsigned path = next.previousOrder[i];
     Hero *hero = &next.heroes[i];
@@ -305,7 +306,7 @@ bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, u
   if(cue.op == STORY_ADD_GUEST) {
     unsigned slot = 0;
     while(slot+1 < ALLY_SLOTS && party->heroes[slot].active) slot++;
-    party->heroes[slot] = (Hero){.active=true,.path=PATH_GUEST,.type=84,.rating=1,
+    party->heroes[slot] = (Hero){.active=true,.path=PATH_GUEST,.type=F_CARGO,.rating=1,
                                 .hp=51,.maxHp=51,.ki=6,.maxKi=6};
     return true;
   }

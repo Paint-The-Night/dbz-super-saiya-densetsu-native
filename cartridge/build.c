@@ -1,5 +1,5 @@
 #include "engine/growth.h"
-#include "engine/battle.h"
+#include "engine/roster.h"
 #include "rom.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -111,8 +111,72 @@ static bool pack_growth(GrowthTables *out) {
   return cursor == sizeof out->records;
 }
 
+typedef struct {
+  uint8_t variation[16], stats[REV1_ENEMIES*14], moves[0x13f0b-0x137d2];
+  uint8_t groups[REV1_GROUPS*ENEMY_SLOTS], patterns[MOVE_PATTERNS*(2+MOVE_CYCLE)];
+} RosterTables;
+
+static bool pack_roster(RosterTables *out) {
+  for(unsigned i = 0; i < 8; i++) put_word(out->variation + 2*i, power_variation[i]);
+  for(unsigned i = 0; i < REV1_GROUPS; i++) {
+    for(unsigned j = 0; j < ENEMY_SLOTS; j++) {
+      unsigned id = standard_groups[i].type[j];
+      if(id != EMPTY_ENEMY && id >= REV1_ENEMIES) return false;
+      out->groups[i*ENEMY_SLOTS+j] = id;
+    }
+  }
+  for(unsigned i = 0; i < MOVE_PATTERNS; i++) {
+    unsigned offset = 2*MOVE_PATTERNS + i*MOVE_CYCLE;
+    put_word(out->patterns + 2*i, 0x8fb5 + offset);
+    memcpy(out->patterns + offset, move_patterns[i], MOVE_CYCLE);
+  }
+
+  size_t cursor = 2*REV1_ENEMIES;
+  for(unsigned i = 0; i < REV1_ENEMIES; i++) {
+    const FighterStats *stats = &fighter_stats[i];
+    if(stats->power > 0xffffff || stats->experience > 0xffffff) return false;
+    uint8_t *p = out->stats + 14*i;
+    p[0] = stats->school;
+    p[1] = stats->level;
+    put_word(p+2, stats->hp);
+    put_long(p+4, stats->power);
+    put_word(p+7, stats->ki);
+    p[9] = stats->defense;
+    p[10] = stats->rating;
+    put_long(p+11, stats->experience);
+
+    MoveList resolved;
+    if(!standard_moves(&resolved, i)) return false;
+    unsigned owner = technique_owner(i);
+    uint8_t *pointer = out->moves + 2*i;
+    if(owner < i) {
+      memcpy(pointer, out->moves + 2*owner, 2);
+      continue;
+    }
+    const TechniqueSet *set = fighter_techniques(i);
+    unsigned count = set->count;
+    if(owner != i || cursor + 1 + 4*count > sizeof out->moves) return false;
+    put_word(pointer, 0xb7d2 + cursor);
+    out->moves[cursor++] = count;
+    /* The cartridge stores parallel arrays for IDs, parameters and strengths. */
+    for(unsigned j = 0; j < count; j++) {
+      Technique move = set->moves[j];
+      out->moves[cursor+j] = move.id;
+      out->moves[cursor+count+j] = move.parameter;
+      put_word(out->moves + cursor + 2*count + 2*j, move.strength);
+    }
+    cursor += 4*count;
+  }
+  return cursor == sizeof out->moves;
+}
+
 static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *linked) {
   PlayerDeck deck = standard_player_deck();
+  RosterTables roster;
+  if(!pack_roster(&roster)) {
+    fprintf(stderr, "Fighter data no longer fits the Rev 1 layout\n");
+    return 0;
+  }
   GrowthTables growth;
   if(!pack_growth(&growth)) {
     fprintf(stderr, "Character levels no longer fit the Rev 1 layout\n");
@@ -130,10 +194,17 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {RANKS, sizeof deck.ranks, deck.ranks},
     {0xc584, sizeof support_attributes, support_attributes},
     {0xcb8b, sizeof support_prices, support_prices},
+    {0xf7f2, sizeof roster.variation, roster.variation},
     {HERO_NAMES, sizeof tables.heroes, tables.heroes},
     {NAME_TABLE, sizeof tables.names, tables.names},
+    {0x13214, sizeof roster.stats, roster.stats},
+    {0x137d2, sizeof roster.moves, roster.moves},
+    {0x13f0b, sizeof roster.groups, roster.groups},
     {GROWTH, sizeof growth.records, growth.records},
     {0x1850e, sizeof growth.limits, growth.limits},
+    {0x1884b, sizeof technique_costs, technique_costs},
+    {0x18fb5, sizeof roster.patterns, roster.patterns},
+    {0x1903d, sizeof fighter_pattern, fighter_pattern},
     {SHOPS, sizeof tables.shops, tables.shops},
     {0x1f04f, sizeof training_sessions, training_sessions}
   };

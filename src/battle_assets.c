@@ -48,45 +48,19 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
   }
   memcpy(assets->boosts.factors, rom + 0xe8e7b, sizeof assets->boosts.factors);
   assets->deck = standard_player_deck();
-  memcpy(assets->kiCosts, rom + 0x1884b, sizeof assets->kiCosts);
+  memcpy(assets->kiCosts, technique_costs, sizeof assets->kiCosts);
   memcpy(assets->identities, rom + 0x68200, sizeof assets->identities);
   memcpy(assets->growth, standard_growth, sizeof assets->growth);
   assets->catalog = (EnemyCatalog){.types = assets->types, .typeCount = REV1_ENEMIES};
-  for(unsigned i = 0; i < 8; i++)
-    assets->catalog.variation[i] = word(rom + 0xf7f2 + i * 2);
-  for(unsigned i = 0; i < REV1_GROUPS; i++) {
-    for(unsigned j = 0; j < ENEMY_SLOTS; j++) {
-      uint8_t type = rom[0x13f0b + ENEMY_SLOTS * i + j];
-      if(type != EMPTY_ENEMY && type >= REV1_ENEMIES) return false;
-      assets->groups[i].type[j] = type;
-    }
-  }
+  memcpy(assets->catalog.variation, power_variation, sizeof power_variation);
+  memcpy(assets->groups, standard_groups, sizeof standard_groups);
   for(unsigned i = 0; i < REV1_ENEMIES; i++) {
+    if(!standard_moves(&assets->moves[i], i)) return false;
+    /* Only out-of-list technique searches still depend on adjacent ROM data. */
     unsigned moves = 0x020000 + word(rom + 0x137d2 + 2*i);
-    const uint8_t *list = lorom_span(rom, moves, 1);
-    if(!list || !list[0] || list[0] > MAX_MOVES ||
-       !lorom_span(rom, moves, 4 * list[0] + 1)) return false;
-    MoveList *set = &assets->moves[i];
-    set->count = list[0];
     if(!load_move_extras(&assets->extras[i], rom, moves)) return false;
-    set->extras = &assets->extras[i];
-    unsigned pattern = rom[0x1903d + i];
-    if(pattern > 16) return false;
-    unsigned sequence = 0x030000 + word(rom + 0x18fb5 + 2*pattern);
-    const uint8_t *cycle = lorom_span(rom, sequence, MOVE_CYCLE);
-    if(!cycle) return false;
-    for(unsigned j = 0; j < MOVE_CYCLE; j++) {
-      set->cycle[j] = cycle[j] == 0xff ? 0 : cycle[j];
-      if(set->cycle[j] >= set->count) return false;
-    }
-    for(unsigned j = 0; j < set->count; j++) {
-      /* Rev 1 reads only the first byte of each two-byte strength entry. */
-      set->entries[j] = (BattleMove){
-        .id=list[1+j], .kiCost=rom[0x1884b + list[1+j]],
-        .parameter=list[1+set->count+j], .strength=list[1+2*set->count+2*j]
-      };
-    }
-    const uint8_t *p = rom + 0x13214 + i * 14;
+    assets->moves[i].extras = &assets->extras[i];
+    const FighterStats *stats = &fighter_stats[i];
     static const TargetRule strategies[] = {
       TARGET_RANDOM, TARGET_RANDOM, TARGET_FRONT, TARGET_RANDOM,
       TARGET_HIGH_HP, TARGET_STRONGEST, TARGET_RANDOM, TARGET_LOW_HP,
@@ -98,9 +72,9 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
     *type = (EnemyType){
       .identity=assets->identities[i] & 127,
       .targeting={strategies[targetProfile & 15], strategies[targetProfile >> 4]},
-      .school=p[0], .level=p[1], .hp=word(p+2), .power=word(p+4) + 65536u*p[6],
-      .ki=word(p+7), .defense=p[9], .rating=p[10],
-      .experience=word(p+11) + 65536u*p[13], .noSchoolBonus=(assets->identities[i]&128)!=0
+      .school=stats->school, .level=stats->level, .hp=stats->hp, .power=stats->power,
+      .ki=stats->ki, .defense=stats->defense, .rating=stats->rating,
+      .experience=stats->experience, .noSchoolBonus=(assets->identities[i]&128)!=0
     };
     const uint8_t *anchor = rom + 0xfd79 + 2 * i;
     type->anchor = (EnemyPosition){anchor[0], anchor[1]};

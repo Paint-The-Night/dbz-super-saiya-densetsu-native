@@ -1,10 +1,11 @@
+#include "roster.h"
 #include "growth.h"
 
 /* Recruitment takes power and Ki directly from the initial row.
  * Subsequent levels add those columns to the hero's existing totals.
  * Keep all stored rows, even those above the ordinary experience cap. */
 const GrowthPath standard_growth[GROWTH_PATHS] = {
-  [PATH_GOKU] = {.heroType=0x00, .maximum=47, .levels={
+  [PATH_GOKU] = {.heroType=F_GOKU, .maximum=47, .levels={
     /* Level    Total XP    Power    HP   Ki  Rating */
     [ 1-1] = {       0,     416,   80,  12,  1},
     [ 2-1] = {      70,      84,   88,   4,  1},
@@ -55,7 +56,7 @@ const GrowthPath standard_growth[GROWTH_PATHS] = {
     [47-1] = {  170000,   40000,  745,   2,  8},
     [48-1] = { 3370000, 4999999,  800, 189, 12},
   }},
-  [PATH_GOHAN] = {.heroType=0x09, .maximum=48, .levels={
+  [PATH_GOHAN] = {.heroType=F_GOHAN, .maximum=48, .levels={
     /* Level    Total XP    Power    HP   Ki  Rating */
     [ 1-1] = {       0,     250,   35,   6,  1},
     [ 2-1] = {     121,      50,   39,   2,  1},
@@ -106,7 +107,7 @@ const GrowthPath standard_growth[GROWTH_PATHS] = {
     [47-1] = {  175000,   49695,  665,   2,  8},
     [48-1] = {  385000,  758250,  680,   5,  9},
   }},
-  [PATH_PICCOLO] = {.heroType=0x01, .maximum=47, .formLevel=48, .levels={
+  [PATH_PICCOLO] = {.heroType=F_PICCOLO, .maximum=47, .formLevel=48, .levels={
     /* Level    Total XP    Power    HP   Ki  Rating */
     [ 1-1] = {       0,     408,   77,  12,  1},
     [ 2-1] = {      80,      82,   84,   3,  1},
@@ -157,7 +158,7 @@ const GrowthPath standard_growth[GROWTH_PATHS] = {
     [47-1] = {  560000,    5000,  687,   2,  7},
     [48-1] = { 5100000, 1900000,  710, 124, 10},
   }},
-  [PATH_KRILLIN] = {.heroType=0x0a, .maximum=48, .levels={
+  [PATH_KRILLIN] = {.heroType=F_KRILLIN, .maximum=48, .levels={
     /* Level    Total XP    Power    HP   Ki  Rating */
     [ 1-1] = {       0,     206,   78,  12,  1},
     [ 2-1] = {      56,     267,   99,  13,  1},
@@ -208,7 +209,7 @@ const GrowthPath standard_growth[GROWTH_PATHS] = {
     [47-1] = {  180000,   36126,  619,   2,  6},
     [48-1] = {  400000,  785000,  650,  18,  8},
   }},
-  [PATH_TIEN] = {.heroType=0x0b, .maximum=48, .levels={
+  [PATH_TIEN] = {.heroType=F_TIEN, .maximum=48, .levels={
     /* Level    Total XP    Power    HP   Ki  Rating */
     [ 1-1] = {       0,     250,   85,  20,  1},
     [ 2-1] = {      50,     367,  107,  21,  1},
@@ -259,7 +260,7 @@ const GrowthPath standard_growth[GROWTH_PATHS] = {
     [47-1] = {  180556,   40500,  630,   2,  6},
     [48-1] = {  403700,  762000,  668,  26,  8},
   }},
-  [PATH_YAMCHA] = {.heroType=0x0c, .maximum=48, .levels={
+  [PATH_YAMCHA] = {.heroType=F_YAMCHA, .maximum=48, .levels={
     /* Level    Total XP    Power    HP   Ki  Rating */
     [ 1-1] = {       0,     177,   80,  12,  1},
     [ 2-1] = {      58,     278,  100,  13,  1},
@@ -310,7 +311,7 @@ const GrowthPath standard_growth[GROWTH_PATHS] = {
     [47-1] = {  182000,   32200,  609,   2,  6},
     [48-1] = {  415000,  770000,  620,  11,  8},
   }},
-  [PATH_CHIAOTZU] = {.heroType=0x0d, .maximum=48, .levels={
+  [PATH_CHIAOTZU] = {.heroType=F_CHIAOTZU, .maximum=48, .levels={
     /* Level    Total XP    Power    HP   Ki  Rating */
     [ 1-1] = {       0,     165,   70,   8,  1},
     [ 2-1] = {      62,     210,   78,   9,  1},
@@ -361,7 +362,7 @@ const GrowthPath standard_growth[GROWTH_PATHS] = {
     [47-1] = {  185000,   10100,  578,   2,  5},
     [48-1] = {  430000,  672000,  600,  22,  7},
   }},
-  [PATH_VEGETA] = {.heroType=0x50, .minimum=17, .maximum=47, .levels={
+  [PATH_VEGETA] = {.heroType=F_VEGETA80, .minimum=17, .maximum=47, .levels={
     /* Level    Total XP    Power    HP   Ki  Rating */
     [17-1] = {   21592,   24000,  250,  58,  3},
     [18-1] = {   25910,    2400,  265,   3,  3},
@@ -396,10 +397,10 @@ const GrowthPath standard_growth[GROWTH_PATHS] = {
     [47-1] = {  185190,  347164,  700,   5,  8},
     [48-1] = {  900000, 5000000, 1200, 250,  8},
   }},
-  [PATH_NAIL] = {.heroType=0x22, .fixedStats=true},
-  [PATH_TSUMURI] = {.heroType=0x23, .fixedStats=true},
-  [PATH_MAIMA] = {.heroType=0x24, .fixedStats=true},
-  [PATH_DENDE] = {.heroType=0x61, .maximum=3, .levels={
+  [PATH_NAIL] = {.heroType=F_NAIL, .fixedStats=true},
+  [PATH_TSUMURI] = {.heroType=F_TSUMURI, .fixedStats=true},
+  [PATH_MAIMA] = {.heroType=F_MAIMA, .fixedStats=true},
+  [PATH_DENDE] = {.heroType=F_DENDE, .maximum=3, .levels={
     /* Level    Total XP    Power    HP   Ki  Rating */
     [ 1-1] = {       0,      10,   55,  10,  0},
     [ 2-1] = {    9999,       0,   55,   0,  0},
