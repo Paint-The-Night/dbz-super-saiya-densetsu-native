@@ -83,7 +83,13 @@ static void describe_battle(const FieldBattle *b, char line[48]) {
   }
   switch(menu->step) {
     case CHOOSE_HERO:
-      strcpy(line, battle->hand.count == HAND_SIZE ? "SELECT HERO   A AUTO   R RUN" : "SELECT NEXT HERO");
+      if(battle->raditz.gohanPending && battle->raditz.phase == RADITZ_FREE)
+        strcpy(line, "Z GOKU GRABS RADITZ   A AUTO");
+      else if(battle->raditz.phase == RADITZ_HELD)
+        strcpy(line, "RADITZ HELD   SELECT PICCOLO   A AUTO");
+      else if(battle->raditz.phase == GOKU_COMMITTED)
+        strcpy(line, "SELECT PICCOLO");
+      else strcpy(line, battle->hand.count == HAND_SIZE ? "SELECT HERO   A AUTO   R RUN" : "SELECT NEXT HERO");
       break;
     case CHOOSE_CARD: {
       BattleCard card = battle->hand.cards[menu->cursor];
@@ -158,7 +164,15 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     const TurnResult *t = &b->last;
     const char *name = t->actor.side == ENEMY_TURN ? "ENEMY" :
                        battle->heroes[t->actor.slot].type ? "PICCOLO" : "GOKU";
-    if(t->skipped) snprintf(line, sizeof line, "%s   TURN SKIPPED", name);
+    if(t->gohanAttack) strcpy(line, "GOHAN CHARGES AT RADITZ");
+    else if(t->grabbed) strcpy(line, "GOKU GRABS RADITZ");
+    else if(t->gokuFell) strcpy(line, t->hit.defeated && !t->struggle ? "RADITZ AND GOKU FALL" : "GOKU FALLS");
+    else if(t->struggle) snprintf(line, sizeof line, "RADITZ STRUGGLES   GOKU LOSES %u HP", t->damage.damage);
+    else if(t->sharedDamage) snprintf(line, sizeof line, "RADITZ LOSES %u HP   GOKU LOSES %u HP",
+                                      t->damage.damage, t->sharedDamage);
+    else if(t->skipped) snprintf(line, sizeof line, "%s   TURN SKIPPED", name);
+    else if(battle->group == 5 && t->actor.side == ALLY_TURN &&
+            classify_impact(t->score, t->damage) != DEAL_DAMAGE) strcpy(line, "RADITZ TAKES NO DAMAGE");
     else if(t->countered || t->followedUp)
       snprintf(line, sizeof line, "%s   %u DAMAGE   %s %u", name, t->damage.damage,
                t->countered ? "COUNTER" : "FOLLOW UP", t->reactionDamage.damage);
@@ -354,6 +368,10 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
     if(support_menu_traits(type, fighting, fighting ? battle->group : 0) & CARD_LOCKED)
       description = "NOT AVAILABLE HERE";
     else if(type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) action = draw_hand_item(&panel, game, type);
+    else if(type == CARD_STORY_GOHAN) {
+      description = "GOHAN DISTRACTS RADITZ";
+      action = "Z USE   X RETURN";
+    }
     else if(!description) description = "EFFECT NOT IMPLEMENTED";
     else if(game->bag.mode == BAG_RECOVER) action = "RECOVERING";
     else if(choosing) action = "ARROWS SELECT HERO   Z USE   X BACK";

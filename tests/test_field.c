@@ -293,6 +293,59 @@ static void test_raditz_routes(void) {
     }
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.escape=true}));
     CHECK(battle->failedEscape && fight->phase == ENTER_COMMANDS);
+    if(!approach) {
+      Encounter alone = *fight;
+      RandomStreams rng = battle->rng;
+      CHECK(battle_auto(&alone, NULL, &rng, 0));
+      for(unsigned i = 0; i < 6 && alone.phase == TAKING_TURNS; i++) {
+        TurnResult turn;
+        CHECK(play_turn(&alone, &rng, (TurnInput){0}, &turn));
+        CHECK(alone.enemies.slots[0].hp == 200);
+      }
+      CHECK(alone.phase == NEED_CARDS);
+      CHECK(give_support_card(&game.inventory, support_attributes, CARD_STORY_GOHAN, 0) == SUPPORT_ADDED);
+    }
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.cards=true}));
+    CHECK(game.bag.mode == BAG_BROWSE && render_field_game(&game, screen));
+    CHECK(step_field_game(&game, confirm));
+    CHECK(!game.inventory.count && game.bag.mode == BAG_CLOSED && fight->raditz.gohanPending);
+    CHECK(!call_gohan(fight));
+    unsigned ki = fight->heroes[0].ki;
+    if(approach) {
+      CHECK(step_field_game(&game, confirm));
+      CHECK(fight->raditz.phase == GOKU_COMMITTED && fight->hand.count == HAND_SIZE);
+      CHECK(fight->menu.cursor == 1 && step_field_game(&game, confirm));
+      fight->hand.cards[0] = (BattleCard){8,8,7};
+      CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
+    } else CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.autoFight=true}));
+    CHECK(battle->last.gohanAttack && battle->last.move.id == 0x3d);
+    CHECK(fight->hand.count == HAND_SIZE-1 && fight->enemies.slots[0].hp == 200);
+    CHECK(render_field_game(&game, screen));
+    for(unsigned i = 0; i < 6 && fight->phase == TAKING_TURNS; i++) {
+      CHECK(step_field_game(&game, confirm) && !battle->last.gohanAttack);
+    }
+    CHECK(fight->phase == ENTER_COMMANDS && fight->raditz.phase == RADITZ_HELD);
+    CHECK(fight->heroes[0].ki == ki && fight->menu.cursor == 1);
+    Encounter broken = *fight;
+    RandomStreams rng = battle->rng;
+    broken.heroes[0].hp = 1;
+    CHECK(battle_auto(&broken, NULL, &rng, 0));
+    broken.round.allies[1].state = ALREADY_ACTED;
+    TurnResult struggle;
+    CHECK(play_turn(&broken, &rng, (TurnInput){.accuracy=7}, &struggle));
+    CHECK(struggle.struggle && struggle.damage.damage == 11 && struggle.gokuFell);
+    CHECK(broken.raditz.phase == HOLD_BROKEN && broken.phase == DEFEAT);
+    if(approach) {
+      fight->hand.cards[0] = (BattleCard){8,8,5};
+      CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
+      CHECK(fight->menu.step == CHOOSE_TECHNIQUE);
+      CHECK(step_field_game(&game, (FieldControls){.direction=FACE_DOWN}));
+      CHECK(fight->menu.cursor == 1 && step_field_game(&game, confirm));
+      if(fight->phase == ENTER_COMMANDS) CHECK(step_field_game(&game, confirm));
+      if(battle->last.struggle) CHECK(step_field_game(&game, confirm));
+      CHECK(battle->last.move.id == 9 && battle->last.gokuFell && fight->heroes[0].hp == 0);
+      CHECK(battle->last.damage.damage == 65535 && fight->phase == VICTORY);
+    }
     for(unsigned i = 0; i < 300 && fight->phase < VICTORY; i++) {
       bool autoFight = fight->phase == ENTER_COMMANDS;
       CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,

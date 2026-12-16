@@ -41,6 +41,8 @@ static bool selectable(const Encounter *battle, unsigned cursor) {
   const CommandMenu *menu = &battle->menu;
   switch(menu->step) {
     case CHOOSE_HERO:
+      if(battle->raditz.gohanPending && battle->raditz.phase == RADITZ_FREE)
+        return cursor == battle->raditz.goku;
       return cursor < ALLY_SLOTS && menu->heroes[cursor].available &&
              battle->round.allies[cursor].state == UNCOMMITTED;
     case CHOOSE_CARD: return cursor < battle->hand.count;

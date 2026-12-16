@@ -587,6 +587,13 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     if(!controls.interact || (support_menu_traits(type, fighting, fighting ? battle->group : 0)
                               & CARD_LOCKED)) return true;
+    if(type == CARD_STORY_GOHAN) {
+      if(!call_gohan(battle)) return true;
+      if(!consume_bag_item(game)) return false;
+      game->bag.mode = BAG_CLOSED;
+      game->battle.canUndo = game->battle.failedEscape = game->battle.rejected = false;
+      return true;
+    }
     if(type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) {
       *change = (HandChange){.type=type,.slot=HAND_SIZE-1};
       if(select_hand_target(change, hand, 1)) game->bag.mode = BAG_HAND;

@@ -26,6 +26,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:C584–C5AB | 00C584–00C5AB | 40 | Support card properties |
 | $01:CB8B–CBB2 | 00CB8B–00CBB2 | 40 | Support card prices |
 | $01:CCB4–CCC3 | 00CCB4–00CCC3 | 16 | Text origins by bank |
+| $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
 | $01:F7F2–F801 | 00F7F2–00F801 | 16 | Enemy power variation |
 | $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
 | $01:FCA7–FD0F | 00FCA7–00FD0F | 105 | Fighter size classes |
@@ -82,7 +83,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:F0E9–F162 | 01F0E9–01F162 | 122 | 61 outdoor event pairs |
 | $03:F163–F246 | 01F163–01F246 | 228 | field_events.s, map dispatch and Earth level check |
 | $03:F7A4–F7F8 | 01F7A4–01F7F8 | 85 | room_entry.s, room events and outdoor dispatch |
+| $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
+| $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
+| $05:AC03–AC25 | 02AC03–02AC25 | 35 | raditz.s, prepare Goku’s hold |
+| $05:B9D3–BA03 | 02B9D3–02BA03 | 49 | raditz.s, adjust impact against Raditz |
 | $05:C273–C290 | 02C273–02C290 | 30 | Fade-in masks |
 | $05:C293–C2B0 | 02C293–02C2B0 | 30 | Fade-out masks |
 | $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
@@ -138,7 +143,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 2,216 bytes of assembled code and local tables, 60
+The output contains 2,381 bytes of assembled code and local tables, 60
 header and vector bytes, and 252,365 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

@@ -1336,6 +1336,46 @@ static void test_accuracy(void) {
   CHECK(check.accuracyChecks == 32768 && check.followUps == 32768 && check.counters == 32768);
 }
 
+static void test_raditz(void) {
+  memset(ram, 0, sizeof ram);
+  ram[0xea3] = 5;
+  for(unsigned phase = 0; phase <= 3; phase++) {
+    ram[0x14e8] = phase;
+    for(unsigned grade = 0; grade <= 4; grade++) {
+      ram[0x14cd] = grade;
+      run_effect(0xb9d3, 0, phase == 3 ? 0xba03 : 0xba02);
+      CHECK(ram[0x14cd] == raditz_grade(phase, grade));
+    }
+  }
+  for(unsigned sample = 0; sample < 256; sample++) {
+    ram[0x2f] = sample;
+    run_effect(0x924b, 0, 0x925c);
+    CHECK(ram[0x14cf] == struggle_damage(sample));
+  }
+  static const unsigned amounts[] = {0,1,2,3,127,255,256,511,65535,65536,0xffffff};
+  for(unsigned i = 0; i < sizeof amounts / sizeof *amounts; i++) {
+    put24(0x14cf, amounts[i]);
+    run_effect(0x8a62, 0, 0x8a7f);
+    CHECK(shared_damage(amounts[i]) == ram[0x14cf] + 256u*ram[0x14d0] + 65536u*ram[0x14d1]);
+  }
+  ram[0x14e8] = 2;
+  put24(0x14cf, 0);
+  run_effect(0xa394, 0x28, 0xa3ad);
+  CHECK(ram[0x14cc] == 3 && ram[0x14cd] == 3 && ram[0x14cf] == 255 && ram[0x14d0] == 255);
+
+  memset(ram, 0, sizeof ram);
+  ram[0xc35] = 0x20;
+  run_effect(0x84e5, 0, 0x854a);
+  CHECK(ram[0xc35] == 0x30 && ram[0xc42] == 0x40 && ram[0x1412] == 0x3d);
+  run_effect(0x84e5, 0, 0x850f);
+  ram[0xc42] = 0xe0;
+  ram[0xb00] = 0xc0;
+  run_effect(0xac03, 0, 0xac24);
+  CHECK(ram[0x14e8] == GOKU_COMMITTED && ram[0xb12] == 0x3c);
+  run_effect(0xa8d4, 0x5b, 0xa907);
+  CHECK(ram[0x14e8] == RADITZ_HELD);
+}
+
 static void test_damage(void) {
   static const unsigned powers[] = {0,1,10,338,408,416,6000,40000,800000,7000000,0xffffff};
   for(unsigned i = 0; i < 16384; i++) {
@@ -2386,6 +2426,7 @@ int main(int argc, char **argv) {
   test_accuracy();
   test_impacts();
   test_damage();
+  test_raditz();
   test_ki_drain();
   test_hits();
   test_turns();

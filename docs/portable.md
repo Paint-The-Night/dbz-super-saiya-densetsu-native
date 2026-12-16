@@ -1005,8 +1005,27 @@ The host presents these tile maps.
 The inventory menu recalculates permissions on each visit. The test
 compares all 40 card types in both menu contexts against $01:C535 for
 groups 4, 5 and 6. The story Gohan card is protected and available in
-battle only for group 5. The player displays the permission change
-but leaves the card in the bag pending its combat sequence.
+battle only for group 5. Using it consumes the card and queues one
+guest attack before ordinary initiative. Goku can commit to the hold
+without spending a hand card or Ki. Auto commits him on the player's
+behalf. This shortcut and Goku's initial initiative with an empty card
+remain provisional. The field player uses brief English messages for
+these actions and omits the animation and original menu delays.
+
+The group 5 damage adjustment at $05:B9D3 applies to normal attacks,
+follow-ups and counters against Raditz. Before the hold it strips all
+but the low bit of the impact grade, preventing HP loss. During the
+hold, attacks connect and grades of 2 or more become 3. Raditz's
+struggle costs Goku 4–11 HP. A damaging hit that leaves Raditz alive
+costs Goku half the damage rounded down, with a minimum of 1 HP.
+Special Beam Cannon sets the hit score and grade to 3 and the low
+damage word to $FFFF. Defeating Raditz during the hold takes Goku
+down too. This is the exception to Earth's usual defeat condition.
+
+The CPU tests exercise the guest dispatch, grab, grade adjustment,
+struggle, shared damage and beam routines separately. Field tests
+exercise both approaches to the fight, including the loss of Goku
+during the hold. Full turn timing has yet to be compared to a replay.
 
 ### Field recovery cards
 

@@ -24,8 +24,16 @@ typedef struct {
 } RoundOrders;
 
 typedef enum { NO_BATTLE, ENTER_COMMANDS, TAKING_TURNS, NEED_CARDS, VICTORY, DEFEAT, ENEMY_FLED, PARTY_ESCAPED } BattlePhase;
+typedef enum { RADITZ_FREE, GOKU_COMMITTED, RADITZ_HELD, HOLD_BROKEN } RaditzPhase;
+typedef struct {
+  RaditzPhase phase;
+  bool gohanPending;
+  unsigned goku;
+} RaditzFight;
+
 typedef struct {
   BattleRules rules;
+  RaditzFight raditz;
   BattlePhase phase;
   BattleOpening opening;
   EscapeRule storyEscape;
@@ -71,6 +79,8 @@ typedef struct {
   Turn actor;
   unsigned target;
   bool moreTargets, skipped;
+  bool gohanAttack, grabbed, struggle, gokuFell;
+  unsigned sharedDamage;
   unsigned disableTurns;
   ResolvedMove move;
   ChargeEffect charge;
@@ -240,6 +250,10 @@ bool begin_round(Encounter *battle, const PlayerHand *hand, const BattleCard car
 bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, uint8_t phase);
 /* Accept the low-Ki prompt to abandon a held charge and pick a new card. */
 bool cancel_charge(Encounter *battle);
+bool call_gohan(Encounter *battle);
+unsigned raditz_grade(RaditzPhase phase, unsigned grade);
+unsigned struggle_damage(uint16_t sample);
+unsigned shared_damage(unsigned amount);
 bool battle_confirm(Encounter *battle, unsigned cursor);
 /* Optional preview after commands. The first turn also prepares orders
  * if needed. Repeating this call does not consume additional draws. */

@@ -141,3 +141,103 @@ separatePortraits:
 @done:
     rtl
 .assert * = $03ba3a, error, "portrait separation size changed"
+
+.segment "GOHAN_CARD"
+.org $01ec9d
+useGohan:
+    lda $0c35
+    ora #$20
+    sta $0c35
+    jsl $01eb73
+    rtl
+
+.segment "GOHAN_ATTACK"
+.org $0584e5
+checkGohan:
+    lda $0c35
+    and #$30
+    cmp #$20
+    bne nextGuest
+    ora #$10
+    sta $0c35
+    lda $0c42
+    ora #$40
+    sta $0c42
+    ldx #31
+@copy:
+    lda f:$1d9502,x
+    sta $1400,x
+    dex
+    bpl @copy
+    lda #2
+    ldy #66
+    bra $05854a
+nextGuest:
+
+.segment "BEAM"
+.org $05a394
+checkBeam:
+    cmp #$28
+    bne otherTechnique
+    lda $14e8
+    cmp #2
+    bne otherTechnique
+    lda #3
+    sta $14cc
+    sta $14cd
+    ldy #$ffff
+    sty $14cf
+    rts
+otherTechnique:
+
+.segment "GRAB"
+.org $05ac03
+prepareHold:
+    lda $14e8
+    bne @done
+    lda $0c42
+    bpl @return
+    lda #0
+    jsr $ae95
+    bne @return
+    lda #$3c
+    sta $0b12,y
+    lda $0c42
+    ora #8
+    sta $0c42
+    inc $14e8
+@return:
+    rts
+@done:
+    rts
+
+.segment "RADITZ_GRADE"
+.org $05b9d3
+adjustImpact:
+    lda $0ea3
+    cmp #5
+    bne @done
+    lda $14c2
+    lsr
+    bcs @done
+    lda $14e8
+    cmp #2
+    bne @free
+    lda $14cd
+    cmp #2
+    bcs @damage
+    lda #1
+    bra @save
+@damage:
+    lda #3
+    bra @save
+@free:
+    bcs @done
+    lda $14cd
+    and #1
+@save:
+    sta $10
+    sta $14cd
+    rtl
+@done:
+    rtl

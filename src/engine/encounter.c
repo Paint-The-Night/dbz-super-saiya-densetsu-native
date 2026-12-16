@@ -7,6 +7,38 @@ static bool valid_type(const BattleRules *rules, unsigned type) {
   return count && count <= MAX_MOVES;
 }
 
+/* The card queues one guest attack. Goku's subsequent command costs
+ * neither a card nor Ki. Keep his slot across the following rounds. */
+bool call_gohan(Encounter *b) {
+  if(b->group != 5 || b->phase != ENTER_COMMANDS || b->menu.step != CHOOSE_HERO ||
+     b->raditz.gohanPending || b->raditz.phase != RADITZ_FREE) return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(b->round.allies[i].state != UNCOMMITTED) return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(!hero_available(&b->heroes[i]) || b->heroes[i].path != PATH_GOKU) continue;
+    b->raditz = (RaditzFight){.gohanPending=true,.goku=i};
+    b->menu.cursor = i;
+    return true;
+  }
+  return false;
+}
+
+static void commit_grab(Encounter *b) {
+  unsigned slot = b->raditz.goku;
+  b->round.allies[slot] = (Initiative){.rating=b->heroes[slot].rating,.state=READY_TO_ACT};
+  b->raditz.phase = GOKU_COMMITTED;
+  start_commands(&b->menu, &b->round, &b->hand);
+  if(b->menu.step == COMMANDS_DONE) b->phase = TAKING_TURNS;
+}
+
+unsigned raditz_grade(RaditzPhase phase, unsigned grade) {
+  if(phase == RADITZ_HELD) return grade < 2 ? 1 : 3;
+  return phase == HOLD_BROKEN ? grade : grade & 1;
+}
+
+unsigned struggle_damage(uint16_t sample) { return 4 + (sample & 7); }
+unsigned shared_damage(unsigned amount) { return amount < 2 ? 1 : amount / 2; }
+
 static void open_commands(Encounter *b) {
   b->orders = (RoundOrders){0};
   b->sequence = (AttackSequence){0};
@@ -20,6 +52,7 @@ static void open_commands(Encounter *b) {
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &b->heroes[i];
     if(!hero_available(hero)) continue;
+    if(b->raditz.phase == RADITZ_HELD && i == b->raditz.goku) continue;
     b->menu.heroes[i] = (CommandHero){
       .available=true, .rating=hero->rating, .school=b->rules.catalog->types[hero->type].school,
       .moves=&b->rules.moves[hero->type], .ki=hero->ki, .path=hero->path
@@ -205,6 +238,7 @@ bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, 
   Encounter b = *battle;
   for(unsigned i = 0; i < ALLY_SLOTS; i++)
     if(b.round.allies[i].state != UNCOMMITTED) return false;
+  if(b.raditz.gohanPending) commit_grab(&b);
   if(b.menu.charge.active) {
     unsigned slot = b.menu.charge.hero;
     b.round.allies[slot] = (Initiative){b.menu.charge.card, b.heroes[slot].rating, READY_TO_ACT};
@@ -262,6 +296,11 @@ bool cancel_charge(Encounter *b) {
 
 bool battle_confirm(Encounter *b, unsigned cursor) {
   if(b->phase != ENTER_COMMANDS) return false;
+  if(b->raditz.gohanPending && b->raditz.phase == RADITZ_FREE) {
+    if(cursor != b->raditz.goku) return false;
+    commit_grab(b);
+    return true;
+  }
   CommandMenu menu = b->menu;
   menu.cursor = cursor;
   if(!confirm_command(&menu, &b->round, &b->hand, &b->enemies)) return false;
@@ -280,6 +319,10 @@ bool battle_confirm(Encounter *b, unsigned cursor) {
  * changes must not influence decisions already made for slower actors. */
 static bool prepare_move(Encounter *b, TacticalView *view, bool enemyActs,
                          unsigned slot, RandomStreams *rng, PlannedMove *out) {
+  if(!enemyActs && b->raditz.phase == GOKU_COMMITTED && slot == b->raditz.goku) {
+    out->move.id = 0x3c;
+    return true;
+  }
   const Hero *hero = &b->heroes[slot];
   const Enemy *enemy = slot < ENEMY_SLOTS ? &b->enemies.slots[slot] : NULL;
   BattleCard card = enemyActs ? enemy->card : b->round.allies[slot].card;
@@ -353,6 +396,12 @@ bool prepare_round_moves(Encounter *battle, RandomStreams *rng) {
 static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
   if(hero) {
     b->round.allies[slot].state = UNCOMMITTED;
+    /* Earth requires both heroes until Raditz is defeated. */
+    if(b->group == 5 && (b->heroes[slot].path == PATH_GOKU ||
+                         b->heroes[slot].path == PATH_PICCOLO)) {
+      b->phase = DEFEAT;
+      return true;
+    }
     for(unsigned i = 0; i < ALLY_SLOTS; i++)
       if(hero_available(&b->heroes[i])) return true;
     b->phase = DEFEAT;
@@ -503,6 +552,11 @@ static bool start_action(Encounter *b, Turn actor, RandomStreams *rng) {
   bool automatic = enemy ? b->plans[i].autoTarget : b->menu.targets[i] == AUTO_TARGET;
   b->nextTarget = 0;
   b->pendingActor = actor;
+  if((enemy && b->raditz.phase == RADITZ_HELD) ||
+     (!enemy && b->raditz.phase == GOKU_COMMITTED && i == b->raditz.goku)) {
+    b->targets = (TargetList){.count=1,.slots={enemy ? b->raditz.goku : 0}};
+    return true;
+  }
   if(targets_party(automatic, actor.side, type, order->move.id)) {
     b->targets = group_targets(&b->round, actor.side);
     return b->targets.count != 0;
@@ -554,6 +608,24 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   Initiative *turn = enemyActs ? &b->round.enemies[foe] : &b->round.allies[ally];
   TurnStatus *acting = enemyActs ? &b->enemyStatus[foe] : &b->heroStatus[ally];
   TurnStatus *target = enemyActs ? &b->heroStatus[ally] : &b->enemyStatus[foe];
+  if(enemyActs && b->raditz.phase == RADITZ_HELD) {
+    out->struggle = true;
+    turn->state = ALREADY_ACTED;
+    out->damage = (DamageRoll){struggle_damage(input.accuracy), 3};
+    out->score = 1;
+    out->hit = damage_target(&hero->hp, (HitRules){0}, 1, out->damage);
+    if(!out->hit.defeated) return true;
+    b->raditz.phase = HOLD_BROKEN;
+    out->gokuFell = true;
+    return finish_defeat(b, true, ally);
+  }
+  if(!enemyActs && b->raditz.phase == GOKU_COMMITTED && ally == b->raditz.goku) {
+    turn->state = ALREADY_ACTED;
+    b->raditz.phase = RADITZ_HELD;
+    out->grabbed = true;
+    out->hit.hp = enemy->hp;
+    return true;
+  }
   /* The game has selected a target but has not started a group strike. */
   if(skip_disabled_turn(acting)) {
     out->skipped = true;
@@ -598,11 +670,19 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     (target->kind == GROUP_DISABLE || target->kind == HIT_DISABLE);
   out->accuracy = (Accuracy){
     .attacker=strike.attacker, .target=strike.target, .attackNumber=strike.attackNumber,
+    .forced=b->raditz.phase == RADITZ_HELD,
     .targetDisabled=target->active, .parameter=out->move.parameter,
     .targetRating=enemyActs ? hero->rating : enemy->rating
   };
   out->score = hit_score(&out->accuracy, input.accuracy);
   out->damage = calculate_damage(&strike);
+  if(!enemyActs && b->group == 5) {
+    out->damage.grade = raditz_grade(b->raditz.phase, out->damage.grade);
+    if(b->raditz.phase == RADITZ_HELD && out->move.id == 9) {
+      out->score = 3;
+      out->damage = (DamageRoll){65535, 3};
+    }
+  }
   HitRules foeRules = enemy_hit_rules(enemy->type, b->group, false);
   HitRules rules = enemyActs ? (HitRules){0} : foeRules;
   uint16_t *targetHp = enemyActs ? &hero->hp : &enemy->hp;
@@ -644,6 +724,25 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
       break;
   }
   if(!out->moreTargets) pay_move_cost(b, hero, enemy, out);
+  if(!enemyActs && b->raditz.phase == RADITZ_HELD) {
+    Hero *goku = &b->heroes[b->raditz.goku];
+    if(out->hit.defeated) {
+      goku->hp = 0;
+      out->gokuFell = true;
+      return finish_defeat(b, false, foe);
+    }
+    if(classify_impact(out->score, out->damage) == DEAL_DAMAGE) {
+      out->sharedDamage = shared_damage(out->damage.damage);
+      if(out->sharedDamage >= goku->hp) {
+        goku->hp = 0;
+        b->raditz.phase = HOLD_BROKEN;
+        out->gokuFell = true;
+        return finish_defeat(b, true, b->raditz.goku);
+      }
+      goku->hp -= out->sharedDamage;
+    }
+    return true;
+  }
   if(out->hit.defeated) return finish_defeat(b, enemyActs, out->target);
 
   Exchange e = {
@@ -657,6 +756,8 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   if(follow.extraAttack) {
     out->followedUp = true;
     out->reactionDamage = follow_up_damage(&b->sequence, strike, moves->entries[0].strength);
+    if(!enemyActs && b->group == 5)
+      out->reactionDamage.grade = raditz_grade(b->raditz.phase, out->reactionDamage.grade);
     out->reactionHit = damage_target(targetHp, rules, follow.score, out->reactionDamage);
     if(out->reactionHit.defeated) return finish_defeat(b, enemyActs, out->target);
   } else if(can_counter(&e, input.counter)) {
@@ -667,6 +768,8 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     };
     counter.attacker.strength = b->rules.moves[enemyActs ? hero->type : enemy->type].entries[0].strength;
     out->reactionDamage = calculate_damage(&counter);
+    if(enemyActs && b->group == 5)
+      out->reactionDamage.grade = raditz_grade(b->raditz.phase, out->reactionDamage.grade);
     out->reactionHit = damage_target(enemyActs ? &enemy->hp : &hero->hp,
                                     enemyActs ? foeRules : (HitRules){0}, 1, out->reactionDamage);
     if(out->reactionHit.defeated) return finish_defeat(b, !enemyActs, actor);
@@ -679,6 +782,14 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
   Encounter b = *battle;
   RandomStreams rolls = *rng;
   if(!b.orders.ready && !plan_moves(&b, &rolls)) return false;
+  if(b.raditz.gohanPending) {
+    b.raditz.gohanPending = false;
+    *result = (TurnResult){.actor={ALLY_TURN,b.raditz.goku},.gohanAttack=true,
+                           .move={.id=0x3d},.hit={.hp=b.enemies.slots[0].hp}};
+    *battle = b;
+    *rng = rolls;
+    return true;
+  }
   TurnResult out = {.actor=b.pendingActor};
   if(out.actor.side == ROUND_OVER) {
     out.actor = next_turn(&b.round, &rolls);
