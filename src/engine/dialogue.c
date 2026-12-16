@@ -610,15 +610,7 @@ ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsign
         return (ActionResult){.effect=ACTION_CONTINUE};
       return (ActionResult){.effect=ACTION_REDIRECT, .script=state->opening == POWER_OPENING ? 11 : 12};
     case ENEMY_RETREAT:
-      if(!state->heroes || !state->basePowers) return invalid;
-      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-        const Hero *hero = &state->heroes[i];
-        if(hero->active && hero->hp && hero->path >= GROWTH_PATHS) return invalid;
-      }
-      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-        Hero *hero = &state->heroes[i];
-        if(hero->active && hero->hp) hero->power = state->basePowers[hero->path];
-      }
+      if(!restore_party_power(state->heroes, state->basePowers)) return invalid;
       return (ActionResult){.effect=ACTION_ENEMY_FLED};
     case START_STORY_BATTLE: return (ActionResult){.effect=ACTION_START_BATTLE};
     case RESUME_EVENT: return (ActionResult){.effect=ACTION_RESUME_EVENT};

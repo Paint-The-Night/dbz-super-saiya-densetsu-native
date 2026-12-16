@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 65 calls to 52
+Every command now decodes. The test separately counts 53 calls to 45
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -512,7 +512,8 @@ cursor moves, B cancels with script 330. The Ki option opens script 64.
 `choose_trainee` wraps across a three-by-three grid and accepts living
 heroes on paths 0 through 7. It returns the slot for event 79.
 
-Pass the chosen slot to `begin_ki_training`. Event 79 records living
+At the `STORY_KI_EXERCISE` cue, pass the chosen slot to
+`begin_ki_training`. The cue supplies the transition state and music. Event 79 records living
 heroes in slot order and saves each occupied slot by growth path,
 including fallen heroes. Only the trainee remains, in slot zero.
 After the exercise, `finish_ki_training` saves the updated trainee
@@ -969,6 +970,29 @@ these coordinates at $00:8CBD after the separate tile upload camera
 has finished loading the map.
 
 ### Story parties
+
+Keep one `StoryBattleState` across related battles. Call
+`save_party_power` before temporary boosts. It records living heroes
+by growth path so changes to slot order are safe. Fallen heroes and
+empty slots leave the saved values alone. Give `apply_story_battle_state`
+the return-leader cue to fill the first free slot and save that hero's
+power. A full party remains unchanged. The restore-power cue and the
+enemy retreat dialogue action share `restore_party_power`.
+
+Event 4 takes its first opponent from the saved hero on growth path 2.
+Pass the select and save cues to `apply_story_battle_state`. Supply the
+current first enemy for the save cue. At the opening of each attempt,
+`load_story_opponent` applies the saved stats to the first enemy while
+retaining the formation's card and position. Damage persists between
+attempts independently of the saved party. Pass the revive and form
+reset cues to `apply_story_party`. A defeated leader returns with six HP.
+Transient battle commands are outside the field roster.
+
+The ROM comparisons exercise all 512 slot occupancy patterns, including
+full parties, rotating slot order and fallen heroes. The two-visit route
+test supplies the damage, loss and victory to check the rematch branch
+and the level award independently of combat timing. The host still
+has to run the fights and their presentation.
 
 Use `recruit_hero` for a new member and `enter_story_map` for the roster
 portion of a story transition. The script command at $03:B1E3 searches

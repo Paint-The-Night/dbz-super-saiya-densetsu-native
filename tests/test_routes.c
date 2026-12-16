@@ -71,10 +71,7 @@ static void test_first_party(const BattleAssets *assets, FieldParty *field, unsi
   /* Run the introduction through the power opening's retreat message.
    * The field still holds each hero's power before the battle. */
   uint32_t powers[GROWTH_PATHS] = {0};
-  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-    const Hero *hero = &field->heroes[i];
-    if(hero->active) powers[hero->path] = hero->power;
-  }
+  CHECK(save_party_power(powers, field->heroes));
   DialogueState state = {.heroes=b.heroes,.opening=b.opening,.basePowers=powers};
   DialogueCursor cursor = {0};
   DialogueCue cue;
@@ -1171,6 +1168,60 @@ static void test_gravity_route(void) {
   CHECK(leader.level > 1 && total == 6320);
 }
 
+/* Event 4 takes two visits. The fixture supplies damage and battle
+ * outcomes to check what the story preserves between fights. */
+static void test_rematch(void) {
+  StoryAssets data;
+  BattleAssets assets;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom));
+  StoryProgram program = story_program(&data);
+  BattleRules rules = battle_rules(&assets);
+  FieldParty party = {0};
+  CHECK(recruit_hero(&party, rules, 1, 5) == 0);
+  CHECK(create_hero(&party.saved[2], rules.growth, rules.catalog, 2, 4));
+  unsigned initialHp = party.saved[2].hp;
+  uint8_t flags[STORY_BYTES] = {0}, count = 1;
+  StoryBattleState state = {0};
+  unsigned selections = 0, fights = 0;
+  for(unsigned visit = 0; visit < 2; visit++) {
+    StoryCursor story;
+    CHECK(begin_story(&story, &program, 4));
+    Enemy opponent = {0};
+    for(unsigned i = 0; i < 50 && !story.ended; i++) {
+      StoryCommand cue;
+      CHECK(step_story(&story, &program, flags, &cue));
+      switch(cue.op) {
+        case STORY_SELECT_OPPONENT:
+          CHECK(apply_story_battle_state(&state, &party, cue, &count, NULL));
+          selections++;
+          break;
+        case STORY_BATTLE:
+          CHECK(story.group == 29 && story.variant == 3);
+          CHECK(load_story_opponent(&opponent, &state));
+          CHECK(opponent.hp == (visit ? 3 : initialHp));
+          CHECK(opponent.power == party.saved[2].power);
+          if(!visit) party.heroes[0].hp = 0;
+          opponent.hp = visit ? 0 : 3;
+          CHECK(resolve_story_battle(&story, visit != 0));
+          fights++;
+          break;
+        case STORY_REVIVE_LEADER: case STORY_TRAIN_HERO:
+          CHECK(apply_story_party(&party, rules, cue, &count));
+          break;
+        case STORY_SAVE_OPPONENT:
+          CHECK(apply_story_battle_state(&state, &party, cue, &count, &opponent));
+          break;
+        case STORY_SCENE: CHECK(false); break;
+        default: break;
+      }
+    }
+    CHECK(story.ended && party.saved[2].hp == initialHp);
+    if(!visit) CHECK(party.heroes[0].hp == 6 && story.attempts == 1);
+  }
+  CHECK(selections == 1 && fights == 2 && party.heroes[0].level == 9);
+}
+
 static void test_room_and_cast(void) {
   StoryAssets data;
   ActorAssets art;
@@ -1717,6 +1768,7 @@ int main(int argc, char **argv) {
   test_training_scene();
   test_story_conditions();
   test_room_and_cast();
+  test_rematch();
   test_saiyan_branches();
   test_scene_battle();
   test_dialogue_choices();

@@ -17,8 +17,8 @@ static unsigned dividend, quotient, factor, product, entry, type, first, second;
 static uint8_t read_byte(void *bus, uint32_t address) {
   (void)bus;
   unsigned offset = address & 65535;
-  if(offset < 8192 || (address >= 0x7e2800 && address < 0x7e2a00) ||
-     (address >= 0x7e4d00 && address < 0x7e4e20)) return ram[offset];
+  if(offset < 8192 || (address >= 0x7e2800 && address < 0x7e2b20) ||
+     (address >= 0x7e4c00 && address < 0x7e4e20)) return ram[offset];
   if(offset == 0x4214) return quotient;
   if(offset == 0x4215) return quotient >> 8;
   if(offset == 0x4216) return product;
@@ -29,7 +29,7 @@ static uint8_t read_byte(void *bus, uint32_t address) {
 
 static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
-  if(address >= 0x7e2800 && address < 0x7e2a00) ram[address & 65535] = value;
+  if(address >= 0x7e2800 && address < 0x7e2b20) ram[address & 65535] = value;
   else if(address >= 0x7e4000 && address < 0x7e5300) ram[address & 65535] = value;
   else if(address < 8192) ram[address] = value;
   else if(address == 0x4202) factor = value;
@@ -1675,6 +1675,93 @@ static void test_gravity_training(void) {
   }
 }
 
+static void check_saved_power(const StoryBattleState *state) {
+  for(unsigned path = 0; path < GROWTH_PATHS; path++) {
+    const uint8_t *bytes = ram+0x4c00+3*path;
+    CHECK(state->basePowers[path] == bytes[0]+256u*bytes[1]+65536u*bytes[2]);
+  }
+}
+
+static void test_story_battle_state(void) {
+  StoryAssets assets;
+  CHECK(load_story_assets(&assets, rom, 0x100000));
+  StoryCommand cues[STORY_OP_COUNT] = {0};
+  for(unsigned i = 0; i < REV1_COMMANDS; i++) {
+    StoryCommand cmd = assets.commands[i];
+    cues[cmd.op] = cmd;
+  }
+  BattleRules rules = battle_rules(&check.assets);
+  for(type = 0; type < 1u<<ALLY_SLOTS; type++) {
+    memset(ram, 0, sizeof ram);
+    StoryBattleState state = {0};
+    FieldParty party = {0};
+    uint8_t count = 0;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      if(!(type & (1u<<i))) continue;
+      Hero hero = {.active=true,.path=i+1,.type=i+10,.hp=(i+type)%3 ? 230+i : 0,
+                   .power=0x710000+2397*i+type,.ki=31,.level=14,.maxHp=250};
+      party.heroes[i] = hero;
+      put_member(0xb00+32*i, hero);
+      count++;
+    }
+    ram[0x1bb] = count;
+    for(unsigned i = 0; i < GROWTH_PATHS; i++) {
+      state.basePowers[i] = 0xabcdef-i;
+      put24(0x4c00+3*i, state.basePowers[i]);
+    }
+    run(0x01fe4b);
+    CHECK(save_party_power(state.basePowers, party.heroes));
+    check_saved_power(&state);
+    party.saved[0] = (Hero){.active=true,.hp=217,.path=0,.power=0x912345,.type=41};
+    put_member(0x2800, party.saved[0]);
+    run(0x03c8a7);
+    CHECK(apply_story_battle_state(&state, &party, cues[STORY_RETURN_LEADER], &count, NULL));
+    CHECK(ram[0x1bb] == count);
+    check_saved_power(&state);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+
+    /* Rotate the roster and perturb every occupied slot, including casualties. */
+    Hero firstHero = party.heroes[0];
+    for(unsigned i = 1; i < ALLY_SLOTS; i++) party.heroes[i-1] = party.heroes[i];
+    party.heroes[ALLY_SLOTS-1] = firstHero;
+    memset(ram+0xb00, 0, 32*ALLY_SLOTS);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      Hero *hero = &party.heroes[i];
+      if(hero->active) hero->power = 0x111111+i;
+      put_member(0xb00+32*i, *hero);
+    }
+    run(0x03d2ab);
+    CHECK(apply_story_battle_state(&state, &party, cues[STORY_RESTORE_POWER], &count, NULL));
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+    run(0x03d2d0);
+    CHECK(apply_story_party(&party, rules, cues[STORY_RESET_FORM], &count));
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+
+    party.saved[2] = (Hero){.active=true,.path=2,.hp=type+1,.power=0x876543,.level=8,.ki=42};
+    put_member(0x2840, party.saved[2]);
+    run(0x03ba3a);
+    CHECK(apply_story_battle_state(&state, &party, cues[STORY_SELECT_OPPONENT], &count, NULL));
+    compare_member(0x2b00, state.savedOpponent);
+    party.saved[2].hp = 0;
+    put_member(0x2840, party.saved[2]);
+    Enemy opponent = {0};
+    run(0x03d633);
+    CHECK(load_story_opponent(&opponent, &state));
+    CHECK(opponent.hp == ram[0xe03]+256u*ram[0xe04]);
+    opponent.hp = ram[0xe03] = 1+type%32;
+    ram[0xe04] = 0;
+    opponent.ki = ram[0xe05] = 6;
+    run(0x03ba44);
+    CHECK(apply_story_battle_state(&state, &party, cues[STORY_SAVE_OPPONENT], &count, &opponent));
+    compare_member(0x2b00, state.savedOpponent);
+    if(party.heroes[0].active) {
+      run(0x03ba59);
+      CHECK(apply_story_party(&party, rules, cues[STORY_REVIVE_LEADER], &count));
+      compare_member(0xb00, party.heroes[0]);
+    }
+  }
+}
+
 static void test_story_party(void) {
   BattleRules rules = battle_rules(&check.assets);
   for(type = 0; type < (1u << ALLY_SLOTS); type++) {
@@ -1817,6 +1904,7 @@ int main(int argc, char **argv) {
   test_ki_exercise();
   test_new_party();
   test_story_party();
+  test_story_battle_state();
   test_gravity_training();
   test_defense_reduction();
   test_disabled_turns();

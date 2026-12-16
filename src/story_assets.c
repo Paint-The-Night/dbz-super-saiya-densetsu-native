@@ -107,6 +107,9 @@ static StoryCommand scene_command(unsigned scene) {
     [9] = {.op=STORY_TAKE_OFF},
     [10] = {.op=STORY_LAND},
     [11] = {.op=STORY_ABOVE_PLAYER,.value=19},
+    [15] = {.op=STORY_SELECT_OPPONENT,.value=2},
+    [16] = {.op=STORY_SAVE_OPPONENT},
+    [17] = {.op=STORY_REVIVE_LEADER,.value=6},
     [18] = {.op=STORY_FIXED_BATTLE},
     [22] = {.op=STORY_REPLACE_KIND,.value=40,.detail=39},
     [23] = {.op=STORY_REMOVE_KIND,.value=39,.detail=1},
@@ -125,6 +128,7 @@ static StoryCommand scene_command(unsigned scene) {
     [55] = {.op=STORY_TRANSITION,.value=6,.detail=0x82},
     [56] = {.op=STORY_TRAIN_HERO},
     [57] = {.op=STORY_SET_RETURN_VIEW,.position={448,528}},
+    [62] = {.op=STORY_RETURN_LEADER},
     [71] = {.op=STORY_CHECK_PROGRESS},
     [73] = {.op=STORY_MOVE_GUEST_BACK,.value=12},
     [75] = {.op=STORY_TIMED_TRAINING,.value=132},
@@ -135,6 +139,7 @@ static StoryCommand scene_command(unsigned scene) {
     [81] = {.op=STORY_GRAVITY_WIN},
     [82] = {.op=STORY_GRAVITY_REWARD},
     [83] = {.op=STORY_GRAVITY_REMAINING},
+    [87] = {.op=STORY_KI_EXERCISE,.value=16,.detail=132},
     [90] = {.op=STORY_REMOVE_HERO},
     [92] = {.op=STORY_SAVE_FIELD_ART},
     [93] = {.op=STORY_CENTER_RETURN_VIEW},
@@ -148,6 +153,8 @@ static StoryCommand scene_command(unsigned scene) {
     [104] = {.op=STORY_REMOVE_DRAGON_BALLS},
     [105] = {.op=STORY_SAVE_WALKERS},
     [106] = {.op=STORY_CHECK_CARD,.value=23},
+    [107] = {.op=STORY_RESTORE_POWER},
+    [109] = {.op=STORY_RESET_FORM,.value=1,.detail=66},
   };
   if(scene < sizeof scenes/sizeof *scenes && scenes[scene].op != STORY_UNKNOWN)
     return scenes[scene];

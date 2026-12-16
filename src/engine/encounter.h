@@ -146,6 +146,19 @@ bool begin_story_encounter(Encounter *battle, BattleRules rules, const FieldPart
                            const EnemyFormation *groups, size_t count,
                            const StoryCursor *story, bool allowOpening, RandomStreams *rng);
 
+/* Event 4 selects a saved hero once. Each fight updates this separate
+ * copy so a rematch retains damage without changing the party save. */
+typedef struct {
+  Hero savedOpponent;
+  uint32_t basePowers[GROWTH_PATHS];
+} StoryBattleState;
+
+bool save_party_power(uint32_t powers[GROWTH_PATHS], const Hero heroes[ALLY_SLOTS]);
+bool restore_party_power(Hero heroes[ALLY_SLOTS], const uint32_t powers[GROWTH_PATHS]);
+bool load_story_opponent(Enemy *enemy, const StoryBattleState *state);
+bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
+                              StoryCommand cue, uint8_t *count, const Enemy *opponent);
+
 /* Apply a recruitment, removal or training cue. */
 bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, uint8_t *count);
 

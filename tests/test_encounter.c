@@ -330,6 +330,22 @@ static void test_lost_turn(void) {
   }
 }
 
+static void test_saved_power(void) {
+  uint32_t powers[GROWTH_PATHS] = {12, 41};
+  Hero heroes[ALLY_SLOTS] = {
+    {.active=true,.hp=100,.path=0,.power=25},
+    {.active=true,.hp=0,.path=1,.power=50},
+    {.active=true,.hp=1,.path=GROWTH_PATHS,.power=100}
+  };
+  CHECK(!save_party_power(powers, heroes) && powers[0] == 12);
+  CHECK(!restore_party_power(heroes, powers) && heroes[0].power == 25);
+  heroes[2].active = false;
+  CHECK(save_party_power(powers, heroes) && powers[0] == 25 && powers[1] == 41);
+  heroes[0].power = 51;
+  CHECK(restore_party_power(heroes, powers));
+  CHECK(heroes[0].power == 25 && heroes[1].power == 50 && heroes[2].power == 100);
+}
+
 static void test_field_party(void) {
   Encounter b = {.rules=rules, .phase=VICTORY};
   b.heroes[0] = (Hero){.active=true, .path=2, .power=300};
@@ -488,6 +504,7 @@ int main(void) {
   test_story_maps();
   test_ki_training();
   test_escape_menu();
+  test_saved_power();
   test_field_party();
   test_lost_turn();
   test_shared_defense_limit();

@@ -77,8 +77,8 @@ include world movement and screen positions. The tests compare 35 transitions
 frame by frame. [Scripted movement](docs/portable.md#scripted-movement)
 handles camera scrolling, takeoff and landing. The Earth map preview
 uses the same sprite graphics loader as story events.
-The decoder recognizes all 1,389 story commands. Of these, 65 still
-call 52 distinct scene handlers through the host. The standalone engine
+The decoder recognizes all 1,389 story commands. Of these, 53 still
+call 45 distinct scene handlers through the host. The standalone engine
 cannot yet play the whole story. [Battle introductions and gravity training](docs/portable.md#battle-introductions)
 have separate checks against the original routines.
 

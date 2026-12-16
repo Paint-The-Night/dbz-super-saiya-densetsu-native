@@ -56,12 +56,107 @@ bool snapshot_party(FieldParty *party, bool keepOrder) {
   return true;
 }
 
+static bool valid_power_paths(const Hero heroes[ALLY_SLOTS]) {
+  if(!heroes) return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &heroes[i];
+    if(hero->active && hero->hp && hero->path >= GROWTH_PATHS) return false;
+  }
+  return true;
+}
+
+bool save_party_power(uint32_t powers[GROWTH_PATHS], const Hero heroes[ALLY_SLOTS]) {
+  if(!powers || !valid_power_paths(heroes)) return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &heroes[i];
+    if(hero->active && hero->hp) powers[hero->path] = hero->power;
+  }
+  return true;
+}
+
+bool restore_party_power(Hero heroes[ALLY_SLOTS], const uint32_t powers[GROWTH_PATHS]) {
+  if(!powers || !valid_power_paths(heroes)) return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero *hero = &heroes[i];
+    if(hero->active && hero->hp) hero->power = powers[hero->path];
+  }
+  return true;
+}
+
+bool load_story_opponent(Enemy *enemy, const StoryBattleState *state) {
+  if(!enemy || !state || !state->savedOpponent.active) return false;
+  const Hero *saved = &state->savedOpponent;
+  /* Keep the formation's position and card. */
+  enemy->present = true;
+  enemy->type = saved->type;
+  enemy->level = saved->level;
+  enemy->hp = saved->hp;
+  enemy->ki = saved->ki;
+  enemy->power = saved->power;
+  enemy->maxHp = saved->maxHp;
+  enemy->maxKi = saved->maxKi;
+  enemy->rating = saved->rating;
+  return true;
+}
+
+bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
+                              StoryCommand cue, uint8_t *count, const Enemy *opponent) {
+  if(!state || !party) return false;
+  switch(cue.op) {
+    case STORY_SELECT_OPPONENT:
+      if(cue.value >= GROWTH_PATHS) return false;
+      state->savedOpponent = party->saved[cue.value];
+      break;
+    case STORY_SAVE_OPPONENT:
+      if(!opponent) return false;
+      /* The battle setup at $03:D633 replaces the path field with 1.
+       * This record is only used for rematches, never for recruitment. */
+      state->savedOpponent = (Hero){
+        .active=opponent->present,.type=opponent->type,.path=1,.level=opponent->level,
+        .hp=opponent->hp,.ki=opponent->ki,.power=opponent->power,
+        .maxHp=opponent->maxHp,.maxKi=opponent->maxKi,.rating=opponent->rating
+      };
+      break;
+    case STORY_RETURN_LEADER: {
+      if(!count) return false;
+      unsigned slot = 0;
+      while(slot < ALLY_SLOTS && party->heroes[slot].active) slot++;
+      if(slot == ALLY_SLOTS) return true;
+      Hero leader = party->saved[0];
+      if(!leader.active || leader.path >= GROWTH_PATHS) return false;
+      party->heroes[slot] = leader;
+      state->basePowers[leader.path] = leader.power;
+      (*count)++;
+      break;
+    }
+    case STORY_RESTORE_POWER:
+      return restore_party_power(party->heroes, state->basePowers);
+    default: return false;
+  }
+  return true;
+}
+
 bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, uint8_t *count) {
   if(!party || !count) return false;
   FieldParty next = *party;
   unsigned path = cue.value;
+  if(cue.op == STORY_REVIVE_LEADER) {
+    party->heroes[0].active = true;
+    if(!party->heroes[0].hp) party->heroes[0].hp = cue.value;
+    return true;
+  }
   if(cue.op != STORY_SAVE_ORDER && path >= GROWTH_PATHS) return false;
   switch(cue.op) {
+    case STORY_RESET_FORM:
+      /* Field heroes keep no transient turn flags. Only the first
+       * living hero on this path changes form. */
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        Hero *hero = &next.heroes[i];
+        if(!hero->active || !hero->hp || hero->path != path) continue;
+        hero->type = cue.detail;
+        break;
+      }
+      break;
     case STORY_RECRUIT:
       if(recruit_hero(&next, rules, path, cue.detail) == ALLY_SLOTS) return false;
       (*count)++;

@@ -614,6 +614,21 @@ static void test_story_commands(void) {
           run(0x03ac41);
           CHECK(!ram[0x1da]);
           break;
+        case STORY_KI_EXERCISE: {
+          FieldParty party = {0};
+          unsigned slot = trial ? 7 : 0;
+          ram[0x7b9] = 32*slot;
+          ram[0xb00+32*slot] = 192;
+          ram[0xb03+32*slot] = 19;
+          ram[0xb1c+32*slot] = 3;
+          party.heroes[slot] = (Hero){.active=true,.hp=19,.path=3};
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(begin_ki_training(&party, slot));
+          CHECK(ram[0x24] == cue.value && ram[0x25] == 3 && ram[0x716] == 0xa1);
+          CHECK(ram[0x1306] == cue.detail && ram[0xb1c] == party.heroes[0].path);
+          break;
+        }
         case STORY_ENTER_BUILDING: case STORY_EXIT_BUILDING: {
           DialogueState view = {.indoors=trial,.contactKind=7};
           ram[0x1a1] = trial*128;
@@ -1068,7 +1083,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 65 && handlers == 52);
+  CHECK(scenes == 53 && handlers == 45);
   printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }
