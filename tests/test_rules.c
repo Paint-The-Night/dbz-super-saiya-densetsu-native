@@ -1,6 +1,7 @@
 #include "engine/text.h"
 #include "engine/actors.h"
 #include "engine/dialogue.h"
+#include "engine/shop.h"
 #include "engine/interaction.h"
 #include "engine/random.h"
 #include "engine/graphics.h"
@@ -142,6 +143,23 @@ int main(void) {
   CHECK(find_search_object(&search, scenery) == 3);
   scenery[3].occupied = false;
   CHECK(find_search_object(&search, scenery) == WORLD_SLOTS);
+
+  CardShop shop = {.stock={.count=2, .cards={{3,128},{7,132}}}, .price={[3]=10,[7]=4}};
+  SupportInventory bag = {0};
+  DialogueState customer = {.inventory=&bag, .balance=9};
+  CHECK(buy_card(&customer, &shop, 2) == TRADE_INVALID);
+  CHECK(buy_card(&customer, &shop, 0) == NOT_ENOUGH_CREDITS);
+  CHECK(!bag.count && customer.balance == 9);
+  CHECK(buy_card(&customer, &shop, 1) == BOUGHT_CARD);
+  CHECK(sell_card(&customer, &shop, 0) == PROTECTED_CARD);
+  CHECK(customer.balance == 5 && bag.count == 1 && bag.cards[0].type == 7);
+  customer.balance = 998;
+  bag.cards[0].attributes = 128;
+  CHECK(sell_card(&customer, &shop, 0) == SOLD_LAST_CARD);
+  CHECK(!bag.count && customer.balance == 999);
+  CHECK(move_shop_cursor(5, 7, 1u<<PAD_DOWN) == 6);
+  CHECK(move_shop_cursor(5, 6, 1u<<PAD_DOWN) == 5);
+  CHECK(move_shop_cursor(6, 7, 1u<<PAD_UP) == 4);
 
   DialogueBook book = {0};
   book.speakers[0] = (Conversation){.count=2, .replies={

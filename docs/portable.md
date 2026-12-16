@@ -138,7 +138,7 @@ until it reaches text, an effect for the host or the end. A text cue
 can then be passed to `dialogue_message`. Check `cursor.ended` after
 processing each result. Some actions end a conversation early.
 
-The portable rules cover 76 of the 103 action requests in the sequential
+The portable rules cover 81 of the 103 action requests in the sequential
 script scan. These are occurrences in the script data, not a measure
 of gameplay completion. The remaining actions return `ACTION_UNHANDLED`
 with the action number and the cursor positioned after that request.
@@ -163,6 +163,8 @@ and handles the transition into training.
 | 5 | Change the searched object to its open appearance and continue |
 | 6 | Request training or continue to the refusal message |
 | 7 | Redirect to script 66 if the balance covers the doubled eight-bit stake |
+| 8, 10 | Request a balance display or refresh after a trade |
+| 9 | Select the shop inventory or the player's cards, or leave with B |
 | 11 | Redirect to script 28 or 27 |
 | 12 | Append a card and close, or pause for a discard when full |
 | 13, 14 | Refill HP and Ki for living heroes, request a fade or flash and then resume |
@@ -206,6 +208,35 @@ The CPU tests exercise 13,440 Talk cases with different flags, hero
 and item states, facing directions and counter positions. They also
 scan all 368 field scripts against $01:D37A and $01:CF3A, checking
 685 message pointers, 103 action requests and the end markers.
+
+### Support-card shops
+
+Call `load_card_shop` with the building number to load the merchant's
+stock and all 40 prices. The loader bounds the lookup at $03:982F to
+34 buildings and follows their shared stock lists. Custom shops can
+supply a `CardShop` directly.
+
+Script 27 shows the balance and asks whether to buy or sell.
+`answer_dialogue` returns `ACTION_BUY` or `ACTION_SELL` and ends that
+cursor. B continues to the merchant's farewell. Selling with no cards
+redirects to script 366. At 999 credits the prompt stays open when the
+player chooses to sell. Use `move_shop_cursor` with the stock count
+for purchases or inventory count for sales. It returns an absolute
+slot across pages of three rows with two columns each.
+
+Pass the selected slot to `buy_card` or `sell_card`. The result gives
+the next script number unless it is `TRADE_INVALID`. Purchases check
+capacity before funds. Successful purchases copy the complete stock
+entry. For script 81, use `shop_price_digits` to fill the three bytes
+of insert $F8. Sales reject protected cards and cap the balance at
+999. The C function closes the inventory gap immediately. The original
+finishes that step during the following prompt. The host handles
+the menu graphics, sounds, and timing of further purchases or sales.
+
+The CPU tests check 330 listings, 1,320 purchase attempts, 160 sale
+attempts, 128 buy/sell prompts and 4,800 cursor movements. A portable
+route visits building 7, buys card 1, lays out the receipt, and sells
+the last card to recover the initial 30 credits.
 
 ### Searching the field
 

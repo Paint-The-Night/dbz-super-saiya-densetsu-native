@@ -278,6 +278,129 @@ static void test_search(void) {
   }
 }
 
+static void test_shop_prompt(void) {
+  for(unsigned trial = 0; trial < 128; trial++) {
+    memset(ram, 0, sizeof ram);
+    SupportInventory bag = {.count=trial&32 ? 2 : 0};
+    DialogueState state = {.inventory=&bag, .balance=trial&64 ? 999 : 998};
+    ram[0x1b2] = bag.count;
+    ram[0x1b4] = state.balance;
+    ram[0x1b5] = state.balance >> 8;
+    ram[0x1bd] = 7;
+    ram[0x734] = trial&1;
+    ram[0x47] = trial&2 ? 128 : 0;
+    ram[0x48] = (trial&4 ? 128 : 0) | (trial&8 ? 8 : 0) | (trial&16 ? 4 : 0);
+    unsigned pressed = (trial&2 ? 1u<<PAD_A : 0) | (trial&4 ? 1u<<PAD_B : 0) |
+                       (trial&8 ? 1u<<PAD_UP : 0) | (trial&16 ? 1u<<PAD_DOWN : 0);
+    DialogueCursor cursor = {.script=27, .choice={9,trial&1}};
+    CHECK(run_action(&state, 27, 9).effect == ACTION_CHOICE);
+    ActionResult result = answer_dialogue(&cursor, &state, pressed);
+    if(ram[0x7af] == 129) {
+      CHECK(cursor.ended && result.effect == (ram[0x7b0] == 5 ? ACTION_BUY : ACTION_SELL));
+    } else if(ram[0x72d]) {
+      CHECK(result.effect == ACTION_REDIRECT && cursor.script == 366);
+    } else if(ram[0x72e]) {
+      CHECK(result.effect == ACTION_CHOICE && cursor.choice.row == ram[0x734]);
+    } else CHECK(result.effect == ACTION_CONTINUE && !cursor.ended);
+  }
+}
+
+static void test_shops(void) {
+  CardShop shop;
+  unsigned shops = 0, listings = 0;
+  for(unsigned building = 0; building < 160; building++) {
+    source = building;
+    if(!load_card_shop(&shop, rom, building)) continue;
+    shops++;
+    memset(ram, 0, sizeof ram);
+    ram[0x1bd] = building;
+    run(0x0397c5);
+    CHECK(shop.stock.count == ram[0x2261]);
+    for(unsigned i = 0; i < shop.stock.count; i++) {
+      SupportCard card = shop.stock.cards[i];
+      CHECK(card.type == ram[0x2220+2*i] && card.attributes == ram[0x2221+2*i]);
+      listings++;
+      unsigned price = shop.price[card.type];
+      for(unsigned trial = 0; trial < 4; trial++) {
+        memset(ram, 0, 8192);
+        SupportInventory bag = {.count=trial == 3 ? 24 : trial == 2 ? 23 : 0};
+        DialogueState state = {.inventory=&bag, .balance=trial == 2 ? 999 : trial == 1 ? price : price-1};
+        ram[0x1b2] = bag.count;
+        ram[0x1b4] = state.balance;
+        ram[0x1b5] = state.balance >> 8;
+        ram[0xd7c] = card.type;
+        ram[0xc3f] = i;
+        run(0x03a914);
+        TradeResult result = buy_card(&state, &shop, i);
+        CHECK(result == ram[0x72c]);
+        CHECK(state.balance == ram[0x1b4]+256u*ram[0x1b5]);
+        CHECK(bag.count == ram[0x1b2]);
+        if(result != NO_CARD_SPACE) {
+          uint8_t digits[3];
+          shop_price_digits(digits, price);
+          CHECK(!memcmp(digits, ram+0x1610, sizeof digits));
+        }
+        if(result == BOUGHT_CARD) {
+          CHECK(bag.cards[bag.count-1].type == ram[0xfe + 2*bag.count]);
+          CHECK(bag.cards[bag.count-1].attributes == ram[0xff+2*bag.count]);
+        }
+      }
+    }
+  }
+  CHECK(shops == 34 && listings == 330);
+  for(unsigned type = 0; type < SUPPORT_TYPES; type++) {
+    source = type;
+    for(unsigned trial = 0; trial < 4; trial++) {
+      memset(ram, 0, sizeof ram);
+      SupportInventory bag = {.count=trial ? 5 : 1};
+      DialogueState state = {.inventory=&bag, .balance=trial == 2 ? 998 : 0};
+      unsigned slot = trial == 3 ? 4 : trial ? 2 : 0;
+      for(unsigned i = 0; i < bag.count; i++) {
+        unsigned id = i == slot ? type : i;
+        bag.cards[i] = (SupportCard){id,support_attributes(rom)[id]};
+        ram[0x100+2*i] = ram[0x2220+2*i] = id;
+        ram[0x101+2*i] = ram[0x2221+2*i] = bag.cards[i].attributes;
+      }
+      ram[0x1b2] = ram[0x2261] = bag.count;
+      ram[0x1b4] = state.balance;
+      ram[0x1b5] = state.balance >> 8;
+      ram[0xd7c] = type;
+      ram[0xc3f] = ram[0xd62] = slot;
+      run(0x03a758);
+      TradeResult result = sell_card(&state, &shop, slot);
+      CHECK(result == ram[0x72c]);
+      CHECK(state.balance == ram[0x1b4]+256u*ram[0x1b5]);
+      CHECK(bag.count == ram[0x1b2]);
+      /* The original defers closing the gap until the next prompt.
+       * Run that confirmation before comparing the compacted slots. */
+      if(result == SOLD_CARD) run(0x03a899);
+      for(unsigned i = 0; i < bag.count; i++) {
+        CHECK(bag.cards[i].type == ram[0x100+2*i]);
+        CHECK(bag.cards[i].attributes == ram[0x101+2*i]);
+      }
+    }
+  }
+}
+
+static void test_shop_cursor(void) {
+  for(unsigned count = 1; count <= SUPPORT_CAPACITY; count++) {
+    for(unsigned slot = 0; slot < count; slot++) {
+      for(unsigned pad = 0; pad < 16; pad++) {
+        source = count*65536 + slot*256 + pad;
+        ram[0x2261] = count;
+        ram[0xc3f] = slot;
+        ram[0xd62] = slot%6;
+        ram[0xd63] = slot/6;
+        ram[0x48] = pad;
+        run(0x03aa92);
+        unsigned pressed = (pad&1 ? 1u<<PAD_RIGHT : 0) | (pad&2 ? 1u<<PAD_LEFT : 0) |
+                           (pad&4 ? 1u<<PAD_DOWN : 0) | (pad&8 ? 1u<<PAD_UP : 0);
+        CHECK(move_shop_cursor(slot, count, pressed) == ram[0xd62]+6u*ram[0xd63]);
+      }
+    }
+  }
+}
+
 static void test_training(void) {
   for(unsigned stake = 0; stake < 256; stake++) {
     for(unsigned credits = 0; credits < 3; credits++) {
@@ -627,6 +750,9 @@ int main(int argc, char **argv) {
   test_dialogue_actions();
   test_choices();
   test_training();
+  test_shop_cursor();
+  test_shops();
+  test_shop_prompt();
   test_search();
   test_search_terrain();
   test_card_removal();

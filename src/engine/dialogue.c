@@ -193,7 +193,9 @@ ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsign
   const ActionResult invalid = {.effect=ACTION_INVALID};
   SupportInventory *inventory = state->inventory;
   switch(action) {
-    case CONFIRM_TRAINING: case CHOOSE_GRAVITY:
+    case SHOW_BALANCE: case SHOW_SHOP_RESULT:
+      return (ActionResult){.effect=ACTION_BALANCE};
+    case CHOOSE_TRADE: case CONFIRM_TRAINING: case CHOOSE_GRAVITY:
     case CONFIRM_OFFER: case CHOOSE_SERVICE: case CONFIRM_MAP_EVENT:
     case ACKNOWLEDGE: case CONFIRM_FLAG_3: case CONFIRM_HEALING:
       return (ActionResult){.effect=ACTION_CHOICE};
@@ -283,6 +285,10 @@ ActionResult choose_reply(DialogueChoice *choice, DialogueState *state, unsigned
     state->scene = 91+row;
   }
   if(!confirm) {
+    if(choice->action == CHOOSE_TRADE && cancel) {
+      *choice = (DialogueChoice){0};
+      return (ActionResult){.effect=ACTION_CONTINUE};
+    }
     bool cancellable = choice->action == CONFIRM_TRAINING || choice->action == CONFIRM_HEALING;
     if(!cancellable || !cancel) {
       choice->row = row;
@@ -306,6 +312,18 @@ ActionResult choose_reply(DialogueChoice *choice, DialogueState *state, unsigned
       else result.effect = ACTION_TRAIN;
       break;
     case CHOOSE_GRAVITY: break;
+    case CHOOSE_TRADE:
+      if(!second) result.effect = ACTION_BUY;
+      else if(state->balance >= 999) {
+        choice->row = row;
+        return (ActionResult){.effect=ACTION_CHOICE};
+      } else if(!state->inventory) return invalid;
+      else if(state->inventory->count) result.effect = ACTION_SELL;
+      else {
+        result.effect = ACTION_REDIRECT;
+        result.script = 366;
+      }
+      break;
     case CHOOSE_SERVICE:
       result.effect = ACTION_REDIRECT;
       result.script = second ? 27 : 28;

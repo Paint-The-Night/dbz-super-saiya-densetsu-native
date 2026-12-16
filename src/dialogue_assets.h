@@ -2,6 +2,7 @@
 #define DIALOGUE_ASSETS_H
 #include "engine/actors.h"
 #include "engine/dialogue.h"
+#include "engine/shop.h"
 #include "engine/text.h"
 
 enum { FIELD_SCRIPTS = 368 };
@@ -24,6 +25,7 @@ typedef struct {
  * can redirect playback. This reads the next sequential request. */
 bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor, const uint8_t *rom);
 const uint8_t *support_attributes(const uint8_t *rom);
+bool load_card_shop(CardShop *shop, const uint8_t *rom, unsigned building);
 bool load_text_font(TextFont *font, const uint8_t *rom);
 bool dialogue_message(TextMessage *out, const DialogueCue *cue, unsigned bank, const uint8_t *rom);
 bool dialogue_insert(TextSpan *out, const uint8_t *rom, uint16_t token);

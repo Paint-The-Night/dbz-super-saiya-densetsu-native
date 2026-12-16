@@ -194,8 +194,32 @@ ActionResult answer_dialogue(DialogueCursor *cursor, DialogueState *state, unsig
   ActionResult result = choose_reply(&cursor->choice, state, pressed);
   if(result.effect == ACTION_REDIRECT)
     *cursor = (DialogueCursor){.script=result.script};
-  else if(result.effect == ACTION_CLOSE || result.effect == ACTION_TRAIN || result.effect == ACTION_EVENT ||
+  else if(result.effect == ACTION_BUY || result.effect == ACTION_SELL ||
+          result.effect == ACTION_CLOSE || result.effect == ACTION_TRAIN || result.effect == ACTION_EVENT ||
           (result.effect == ACTION_HEAL_FADE && result.event))
     cursor->ended = true;
   return result;
+}
+
+bool load_card_shop(CardShop *shop, const uint8_t *rom, unsigned building) {
+  /* $03:97C5 looks up the building, then follows a bank-local list
+   * of card types. Several shops share a stock list. */
+  unsigned index = 0;
+  while(index < 34 && rom[0x1982f+index] != building) index++;
+  if(index == 34) return false;
+  unsigned start = word(rom+0x19851+2*index);
+  if(start < 0x9895 || start >= 0x994c) return false;
+  CardShop result = {0};
+  for(unsigned i = 0; i < SUPPORT_TYPES; i++) result.price[i] = rom[0xcb8b+i];
+  for(unsigned p = start; p < 0x994c; p++) {
+    unsigned type = rom[0x10000+p];
+    if(type == 255) {
+      if(!result.stock.count) return false;
+      *shop = result;
+      return true;
+    }
+    if(type >= SUPPORT_TYPES || result.stock.count == SUPPORT_CAPACITY) return false;
+    result.stock.cards[result.stock.count++] = (SupportCard){type,support_attributes(rom)[type]};
+  }
+  return false;
 }

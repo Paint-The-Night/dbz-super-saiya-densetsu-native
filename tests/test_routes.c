@@ -672,6 +672,48 @@ static void test_first_house(void) {
   CHECK(field.player.position.x == 2188 && field.player.position.y == 2692);
 }
 
+static void test_card_shop(void) {
+  CardShop shop;
+  CHECK(!load_card_shop(&shop, rom, 0));
+  CHECK(load_card_shop(&shop, rom, 7) && shop.stock.count == 10);
+  SupportInventory bag = {0};
+  DialogueState state = {.inventory=&bag, .balance=30};
+  DialogueCursor cursor = {.script=27};
+  DialogueCue cue;
+  ActionResult result;
+  for(unsigned visit = 0; visit < 2; visit++) {
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_BALANCE);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 72);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_CHOICE);
+    unsigned pressed = (1u<<PAD_A) | (visit ? 1u<<PAD_DOWN : 0);
+    result = answer_dialogue(&cursor, &state, pressed);
+    CHECK(cursor.ended && result.effect == (visit ? ACTION_SELL : ACTION_BUY));
+    if(visit) break;
+    unsigned slot = move_shop_cursor(0, shop.stock.count, 1u<<PAD_RIGHT);
+    CHECK(shop.stock.cards[slot].type == 1);
+    TradeResult sale = buy_card(&state, &shop, slot);
+    CHECK(sale == BOUGHT_CARD && bag.count == 1 && state.balance == 24);
+    cursor = (DialogueCursor){.script=sale};
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 74);
+    TextMessage receipt;
+    CHECK(dialogue_message(&receipt, &cue, cursor.bank, rom));
+    uint8_t digits[3];
+    shop_price_digits(digits, shop.price[bag.cards[0].type]);
+    TextSpan inserts[6] = {[2]={digits,3}};
+    TextPage page;
+    size_t offset = 0;
+    CHECK(layout_text(&page, receipt, &offset, inserts) == TEXT_FINISHED);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_BALANCE);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 76);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_BALANCE);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 79);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended);
+    cursor = (DialogueCursor){.script=27};
+  }
+  CHECK(sell_card(&state, &shop, 0) == SOLD_LAST_CARD);
+  CHECK(!bag.count && state.balance == 30);
+}
+
 static void test_search_rewards(void) {
   DialogueBook book;
   CHECK(load_dialogue_book(&book, rom));
@@ -782,7 +824,7 @@ static void test_dialogue_playback(void) {
       if(result.effect != ACTION_UNHANDLED) handled++;
     }
   }
-  CHECK(requests == 103 && handled == 76);
+  CHECK(requests == 103 && handled == 81);
 
   const uint8_t *attributes = support_attributes(rom);
   for(unsigned trade = 0; trade < 2; trade++) {
@@ -904,6 +946,7 @@ int main(int argc, char **argv) {
   test_dialogue_playback();
   test_dialogue_choices();
   test_search_rewards();
+  test_card_shop();
   test_late_group_selection();
   test_enemy_effects();
   test_disable_first_enemy();

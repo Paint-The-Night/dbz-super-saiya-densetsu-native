@@ -56,6 +56,8 @@ The first conversation awards a support card. The script player also
 handles branching prompts, card exchanges, party healing, payouts,
 gravity selection and field event requests. The [Search command](docs/portable.md#searching-the-field)
 finds hidden cards and credits and tracks which rewards were taken.
+The [shop rules](docs/portable.md#support-card-shops) cover all 34
+merchants, their stock, and buying and selling support cards.
 To preview the
 [Japanese text and portraits](docs/portable.md#japanese-text-and-support-cards),
 run `build-engine/dbz-dialogue "$DBZ_ROM" 19 first-house.ppm 4019`.
