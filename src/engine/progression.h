@@ -17,7 +17,8 @@ typedef struct {
   uint8_t rating;
 } Level;
 typedef struct {
-  uint8_t minimum, maximum;
+  uint8_t minimum, maximum, heroType;
+  bool fixedStats;
   Level levels[MAX_LEVEL];
 } GrowthPath;
 
@@ -27,6 +28,12 @@ typedef struct {
   uint32_t experience, power;
   uint16_t hp, maxHp, ki, maxKi;
 } Hero;
+
+/* Create a new party member from the requested level's row. A recruit
+ * starts with full HP and Ki. Existing saves use their stored totals. */
+bool create_hero(Hero *hero, const GrowthPath paths[GROWTH_PATHS], const EnemyCatalog *catalog,
+                 unsigned path, unsigned level);
+const Level *hero_level(const GrowthPath paths[GROWTH_PATHS], unsigned path, unsigned level);
 
 typedef enum { INVALID_GROWTH, NO_LEVEL_CHANGE, LEVEL_UP } GrowthResult;
 /* Each eligible hero receives the full award. Level entries are indexed

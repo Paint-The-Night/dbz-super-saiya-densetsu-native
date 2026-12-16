@@ -98,6 +98,9 @@ typedef struct {
   PlayerHand hand;
 } FieldParty;
 
+/* Deal the opening hand from reset and build the two starting heroes. */
+bool new_game_party(FieldParty *party, BattleRules rules, const PlayerDeck *deck);
+
 /* Start a normal field battle using the group selected by tick_field.
  * The opening roll can end it immediately with ENEMY_FLED.
  * Initialize the encounter to zero once, then reuse it after return_to_field. */

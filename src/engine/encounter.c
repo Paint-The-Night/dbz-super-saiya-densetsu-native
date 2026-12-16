@@ -64,6 +64,17 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
   return true;
 }
 
+bool new_game_party(FieldParty *party, BattleRules rules, const PlayerDeck *deck) {
+  if(!party || !deck) return false;
+  FieldParty start = {0};
+  RandomStreams opening = {0};
+  refill_hand(&start.hand, deck, &opening, 0);
+  if(!create_hero(&start.heroes[0], rules.growth, rules.catalog, 0, 1) ||
+     !create_hero(&start.heroes[1], rules.growth, rules.catalog, 2, 1)) return false;
+  *party = start;
+  return true;
+}
+
 static void team_power(const Encounter *b, uint32_t *partyPower, uint32_t *enemyPower) {
   Combatants heroes = {0}, enemies = {0};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
@@ -143,8 +154,9 @@ bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
     } else {
       const GrowthPath *path = &b->rules.growth[hero.path];
       if(hero.level < path->minimum) hero.level = path->minimum;
-      if(!hero.level || hero.level > path->maximum || hero.level > MAX_LEVEL) return false;
-      hero.rating = path->levels[hero.level-1].rating;
+      const Level *level = hero_level(b->rules.growth, hero.path, hero.level);
+      if(!level) return false;
+      hero.rating = level->rating;
     }
     next.heroes[slot++] = hero;
   }

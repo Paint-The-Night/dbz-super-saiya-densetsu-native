@@ -91,6 +91,8 @@
       "expected_counts": {
         "escape_checks": 4,
         "escape_penalty_checks": 3,
+        "hero_creation_checks": 2,
+        "new_party_checks": 1,
         "party_return_checks": 1,
         "enemy_retreats": 0,
         "player_card_checks": 5,
@@ -114,6 +116,8 @@
       "expected_counts": {
         "opening_script_checks": 1,
         "enemy_retreats": 1,
+        "hero_creation_checks": 2,
+        "new_party_checks": 1,
         "party_return_checks": 1,
         "actor_checks": 3644,
         "actor_occupied": 573,
@@ -188,6 +192,8 @@
         "damage_checks": 2,
         "hit_checks": 2,
         "experience_checks": 9,
+        "hero_creation_checks": 2,
+        "new_party_checks": 1,
         "party_return_checks": 1,
         "ki_checks": 1,
         "ki_spent": 0,
@@ -230,6 +236,8 @@
         "ki_spent": 6,
         "defeat_checks": 1,
         "experience_checks": 9,
+        "hero_creation_checks": 2,
+        "new_party_checks": 1,
         "party_return_checks": 1,
         "last_defeat_total": 7,
         "battle_skipped": 0
@@ -255,6 +263,8 @@
         "damage_checks": 1,
         "hit_checks": 1,
         "experience_checks": 9,
+        "hero_creation_checks": 2,
+        "new_party_checks": 1,
         "party_return_checks": 1,
         "ki_checks": 1,
         "ki_spent": 2,
@@ -294,6 +304,8 @@
         "damage_checks": 2,
         "hit_checks": 2,
         "experience_checks": 9,
+        "hero_creation_checks": 2,
+        "new_party_checks": 1,
         "party_return_checks": 1,
         "battle_skipped": 0
       },

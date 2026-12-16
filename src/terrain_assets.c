@@ -45,9 +45,33 @@ bool load_terrain(TerrainAssets *assets, const uint8_t *rom, const uint8_t *desc
   return true;
 }
 
+/* $00:92FB computes the scroll restored at $00:8CBD after the
+ * initial tile uploads. At the last page the low byte is cleared. */
+static unsigned arrival_scroll(unsigned position, unsigned center, unsigned pages) {
+  unsigned scroll = position > center ? position - center : 0;
+  return scroll / 256 + 1 >= pages ? scroll - scroll % 256 : scroll;
+}
+
+bool start_overworld(FieldState *state, const Terrain *map, const uint8_t *rom) {
+  /* The arrival table is indexed by map at $06:FCDF. */
+  WorldPoint start = {word(rom + 0x37cdf), word(rom + 0x37ce1)};
+  if(start.x / 256 >= map->width || start.y / 256 >= map->height) return false;
+  *state = (FieldState){
+    .player = {.position=start, .speed={1,1}, .facing=FACE_DOWN, .course=FACE_NONE},
+    .camera.position={arrival_scroll(start.x, 128, map->width),
+                      arrival_scroll(start.y, 120, map->height)}
+  };
+  return true;
+}
+
 bool load_overworld(TerrainAssets *assets, TerrainArt *art, const uint8_t *rom) {
-  /* Map descriptor and palette phase from the flight replay. */
-  const uint8_t world[] = {11,9,0x60,0xf3,6,0xb0,0xef,9};
+  /* $00:8E26 reads width and height before the layout bytes.
+   * The outdoor tileset at $09:EFB0 is selected at $00:8C25. */
+  unsigned header = word(rom + 0x372de);
+  const uint8_t *size = lorom_span(rom, 0x060000 + header, 2);
+  if(!size || header > 0xfffd) return false;
+  unsigned layout = header + 2;
+  const uint8_t world[] = {size[1],size[0],layout & 255,layout >> 8,6,0xb0,0xef,9};
   const unsigned palettes[] = {0x65100, 0x65120, 0x651c0, 0x65160};
   if(!load_terrain(assets, rom, world)) return false;
 

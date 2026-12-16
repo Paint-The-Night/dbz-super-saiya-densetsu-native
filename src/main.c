@@ -388,6 +388,7 @@ int main(int argc,char **argv) {
   fprintf(report,"\"last_defeat_total\":%u,", battle.lastDefeatTotal);
   fprintf(report,"\"reward_start_checks\":%u,\"defeat_checks\":%u,\"experience_checks\":%u,",
           battle.rewardStarts, battle.defeats, battle.awards);
+  fprintf(report,"\"hero_creation_checks\":%u,\"new_party_checks\":%u,", battle.recruits, battle.newParties);
   fprintf(report,"\"party_return_checks\":%u,", battle.returns);
   fprintf(report,"\"enemy_backdrop_checks\":%u,", battle.backdrops);
   fprintf(report,"\"enemy_position_checks\":%u,\"enemy_sprite_checks\":%u,",

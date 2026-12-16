@@ -434,9 +434,48 @@ static bool same_return(const BattleCheck *c, const uint8_t *ram) {
   return same_streams(c->fieldRng, ram);
 }
 
+static bool same_starting_party(const BattleAssets *assets, const uint8_t *ram) {
+  FieldParty party;
+  if(!new_game_party(&party, battle_rules(assets), &assets->deck) || ram[0x1bb] != 2)
+    return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const uint8_t *p = ram + 0xb00 + 32*i;
+    if(party.heroes[i].active) {
+      if(!same_hero(&party.heroes[i], read_hero(p))) return false;
+    } else if(p[0] & 0xc0) return false;
+  }
+  for(unsigned i = 0; i < HAND_SIZE; i++) {
+    const uint8_t *p = ram + 0x140 + 6*i;
+    if((p[0] & 128) || !same_card(party.hand.cards[i], p+3)) return false;
+  }
+  return true;
+}
+
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type, unsigned y) {
   switch(site) {
+    case 0x03b203:
+      c->creatingHero = mapped && create_hero(&c->recruit, c->assets.growth,
+                                              &c->assets.catalog, ram[0x10], ram[0x11]);
+      if(!c->creatingHero) c->skipped++;
+      break;
+    case 0x03b25f: {
+      if(!c->creatingHero) return;
+      c->creatingHero = false;
+      if(y >= 32*ALLY_SLOTS || y % 32) { c->failed = true; return; }
+      const uint8_t *p = ram + 0xb00 + y;
+      const EnemyType *stats = &c->assets.types[c->recruit.type];
+      c->failed |= !same_hero(&c->recruit, read_hero(p)) || p[0] != 0xc0 ||
+                   p[23] != stats->defense || p[27] != stats->school;
+      c->recruits++;
+      break;
+    }
+    case 0x03eab2:
+      if(ram[0x1a0] != 0) return;
+      if(!mapped) { c->skipped++; return; }
+      c->failed |= !same_starting_party(&c->assets, ram);
+      c->newParties++;
+      break;
     case 0x06e85c:
       if(c->exitPhase == NO_BATTLE) return;
       c->returning = mapped && predict_return(c, ram);

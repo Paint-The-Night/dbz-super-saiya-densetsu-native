@@ -16,6 +16,40 @@ bool count_defeat(BattleRewards *rewards, const EnemyCatalog *catalog, unsigned 
   return true;
 }
 
+const Level *hero_level(const GrowthPath paths[GROWTH_PATHS], unsigned path, unsigned level) {
+  if(!paths || path >= GROWTH_PATHS || !level || level > MAX_LEVEL) return NULL;
+  /* The fixed-stat recruits share the first experience table but cannot
+   * gain levels. Their advancement cap is zero. */
+  const GrowthPath *table = paths[path].fixedStats ? &paths[0] : &paths[path];
+  if(level > table->maximum) return NULL;
+  return &table->levels[level-1];
+}
+
+bool create_hero(Hero *hero, const GrowthPath paths[GROWTH_PATHS], const EnemyCatalog *catalog,
+                 unsigned path, unsigned level) {
+  if(!hero || !paths || !catalog || !catalog->types || path >= GROWTH_PATHS) return false;
+  const GrowthPath *growth = &paths[path];
+  if(growth->heroType >= catalog->typeCount) return false;
+  if(level < growth->minimum) level = growth->minimum;
+  const Level *row = hero_level(paths, path, level);
+  if(!row) return false;
+  Hero recruit = {.active=true, .type=growth->heroType, .path=path, .level=level,
+                  .power=row->powerGain, .rating=row->rating, .experience=row->experience,
+                  .maxHp=row->maxHp, .maxKi=row->kiGain};
+  if(growth->fixedStats) {
+    const EnemyType *stats = &catalog->types[recruit.type];
+    recruit.level = stats->level;
+    recruit.power = stats->power;
+    recruit.rating = stats->rating;
+    recruit.maxHp = stats->hp;
+    recruit.maxKi = stats->ki;
+  }
+  recruit.hp = recruit.maxHp;
+  recruit.ki = recruit.maxKi;
+  *hero = recruit;
+  return true;
+}
+
 GrowthResult award_experience(Hero *hero, const GrowthPath paths[GROWTH_PATHS], uint32_t amount) {
   if(!hero->active || hero->type == 0x4a) return NO_LEVEL_CHANGE;
   if(hero->path >= GROWTH_PATHS) return INVALID_GROWTH;

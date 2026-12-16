@@ -15,36 +15,22 @@ static void check_card(BattleCard actual, BattleCard expected) {
 }
 
 static void starting_party(FieldParty *field, const BattleAssets *assets) {
-  RandomStreams opening = {0};
-  refill_hand(&field->hand, &assets->deck, &opening, 0);
-  CHECK(opening.first == 0x7f27 && opening.second == 0x33dd);
-  field->heroes[0] = (Hero){.active=true, .level=1};
-  field->heroes[1] = (Hero){.active=true, .type=1, .path=2, .level=1};
-  for(unsigned i = 0; i < 2; i++) {
-    Hero *hero = &field->heroes[i];
-    const Level *start = &assets->growth[hero->path].levels[0];
-    hero->power = start->powerGain;
-    hero->hp = hero->maxHp = start->maxHp;
-    hero->ki = hero->maxKi = start->kiGain;
-    hero->rating = start->rating;
-  }
+  CHECK(new_game_party(field, battle_rules(assets), &assets->deck));
+  CHECK(field->heroes[0].power == 416 && field->heroes[1].power == 408);
+  CHECK(field->hand.count == HAND_SIZE);
 }
 
 /* The scene change between field and combat advances both random
  * streams. Seed from the first instruction at $01:F692, then let the
  * portable engine consume all the draws through the enemy retreat at $01:F90E. */
-static void test_first_party(unsigned group) {
-  BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
-  FieldParty field = {0};
-  starting_party(&field, &assets);
+static void test_first_party(const BattleAssets *assets, FieldParty *field, unsigned group) {
   Encounter b = {0};
   RandomStreams rng = {0x0fa8, 0x8c5f};
-  CHECK(begin_field_encounter(&b, battle_rules(&assets), &field, assets.groups,
+  CHECK(begin_field_encounter(&b, battle_rules(assets), field, assets->groups,
                               REV1_GROUPS, group, &rng));
   CHECK(b.phase == ENEMY_FLED && b.opening == POWER_OPENING);
   CHECK(!battle_confirm(&b, 0) && !b.rewards.experience);
-  PlayerHand original = field.hand;
+  PlayerHand original = field->hand;
   EnemyParty party = b.enemies;
   CHECK(party.count == 1 && party.layout == 0);
   const Enemy *enemy = &party.slots[0];
@@ -52,7 +38,7 @@ static void test_first_party(unsigned group) {
   CHECK(enemy->hp == 55 && enemy->ki == 24 && enemy->power == 326);
   CHECK(enemy->position.x == 128 && enemy->position.y == 152);
   EnemySprite sprite;
-  CHECK(compose_enemy(&assets.types[enemy->type].shape, &sprite));
+  CHECK(compose_enemy(&assets->types[enemy->type].shape, &sprite));
   CHECK(sprite.count == 14 && sprite.pieces[0].x == 0 && sprite.pieces[0].y == -16);
   /* Enemy silhouette isolated from frames 4,750 and 4,850. */
   static BattleImage image;
@@ -60,7 +46,7 @@ static void test_first_party(unsigned group) {
   EnemyArt art[ENEMY_SLOTS] = {0};
   CHECK(load_enemy_art(&art[0], rom, enemy->type));
   memset(&image, 0xff, sizeof image);
-  CHECK(draw_enemy_party(&image, &party, &assets.catalog, art));
+  CHECK(draw_enemy_party(&image, &party, &assets->catalog, art));
   for(unsigned y = 0; y < BATTLE_HEIGHT; y++) {
     for(unsigned x = 0; x < BATTLE_WIDTH; x++) {
       unsigned index = 2 * (BATTLE_WIDTH * y + x);
@@ -79,12 +65,12 @@ static void test_first_party(unsigned group) {
           card.suit == cards[i].suit);
   }
   CHECK(rng.first == 0xf983 && rng.second == 0x9305);
-  CHECK(return_to_field(&b, &field, &assets.deck, &rng, 0));
-  CHECK(b.phase == NO_BATTLE && field.heroes[0].hp == 80 && field.heroes[1].hp == 77);
-  CHECK(field.heroes[0].ki == 12 && !field.heroes[0].experience);
-  CHECK(field.heroes[1].ki == 12 && !field.heroes[1].experience);
-  CHECK(field.hand.count == HAND_SIZE && rng.first == 0xf983 && rng.second == 0x9305);
-  for(unsigned i = 0; i < HAND_SIZE; i++) check_card(field.hand.cards[i], original.cards[i]);
+  CHECK(return_to_field(&b, field, &assets->deck, &rng, 0));
+  CHECK(b.phase == NO_BATTLE && field->heroes[0].hp == 80 && field->heroes[1].hp == 77);
+  CHECK(field->heroes[0].ki == 12 && !field->heroes[0].experience);
+  CHECK(field->heroes[1].ki == 12 && !field->heroes[1].experience);
+  CHECK(field->hand.count == HAND_SIZE && rng.first == 0xf983 && rng.second == 0x9305);
+  for(unsigned i = 0; i < HAND_SIZE; i++) check_card(field->hand.cards[i], original.cards[i]);
 }
 
 typedef enum { RETREAT_ROUTE, BASIC_ROUTE, TECHNIQUE_ROUTE, FOLLOW_UP_ROUTE, DISABLE_ROUTE, ESCAPE_ROUTE } BattleRoute;
@@ -189,16 +175,13 @@ static void replay_escape(Encounter *b, FieldParty *field, const PlayerDeck *dec
   for(unsigned i = 0; i < HAND_SIZE; i++) check_card(field->hand.cards[i], weakened[i]);
 }
 
-static void test_battle_route(unsigned group, const unsigned *pressed, BattleRoute route,
-                              FieldParty *field) {
+static void test_battle_route(const BattleAssets *assets, FieldParty *field, unsigned group,
+                              const unsigned *pressed, BattleRoute route) {
   bool technique = route == TECHNIQUE_ROUTE;
-  BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
-  starting_party(field, &assets);
   Encounter battle = {0};
   RandomStreams rng = {0x5869, 0x7fcd};
   CHECK(group == 0);
-  CHECK(begin_field_encounter(&battle, battle_rules(&assets), field, assets.groups,
+  CHECK(begin_field_encounter(&battle, battle_rules(assets), field, assets->groups,
                               REV1_GROUPS, group, &rng));
   CHECK(battle.opening == STANDARD_OPENING);
   CHECK(rng.first == 0x8641 && rng.second == 0x3503);
@@ -208,12 +191,12 @@ static void test_battle_route(unsigned group, const unsigned *pressed, BattleRou
   check_card(enemy->card, (BattleCard){1,2,4});
   CHECK(!battle.plans[0].moveIndex && !battle.plans[0].autoTarget);
   if(route == ESCAPE_ROUTE) {
-    replay_escape(&battle, field, &assets.deck, pressed);
+    replay_escape(&battle, field, &assets->deck, pressed);
     return;
   }
   replay_commands(&battle, pressed, 3978, 4289);
   if(route == DISABLE_ROUTE) {
-    replay_disable(&battle, field, &assets.deck, pressed);
+    replay_disable(&battle, field, &assets->deck, pressed);
     return;
   }
   CommandMenu *menu = &battle.menu;
@@ -241,13 +224,11 @@ static void test_battle_route(unsigned group, const unsigned *pressed, BattleRou
   for(unsigned i = 0; i < 2; i++) CHECK(battle.heroes[i].experience == 7);
 }
 
-static void test_second_encounter(const FieldParty *field, unsigned group) {
-  BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
+static void test_second_encounter(const BattleAssets *assets, const FieldParty *field, unsigned group) {
   Encounter b = {0};
   RandomStreams rng = {0x54cc,0x4b25};
   CHECK(group == 0 && field->enemyTypes[0] == 3);
-  CHECK(begin_field_encounter(&b, battle_rules(&assets), field, assets.groups,
+  CHECK(begin_field_encounter(&b, battle_rules(assets), field, assets->groups,
                               REV1_GROUPS, group, &rng));
   CHECK(b.opening == STANDARD_OPENING);
   CHECK(rng.first == 0x04d7 && rng.second == 0xad9b);
@@ -276,10 +257,12 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
     pressed[frame] |= mask;
   }
   fclose(script);
-  FieldState state = {
-    .player = {.position = {2160,2688}, .speed = {1,1}, .facing = FACE_DOWN, .course = FACE_NONE},
-    .camera.position = {2032,2560}
-  };
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  FieldParty field;
+  starting_party(&field, &assets);
+  FieldState state;
+  CHECK(start_overworld(&state, map, rom));
   FieldObjects objects = {0};
   EncounterZone zone;
   EncounterRegions regions;
@@ -289,7 +272,6 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
   uint8_t extra = 0;
   enter_region(&state.clock, region, &state.player, &extra);
   unsigned rows = 0, steps = 0, ticks = 0, encounters = 0, animation = 0;
-  FieldParty field = {0};
   uint8_t trace[833 * 8], timing[833 * 5];
   /* The opening, first menu and battle are external to the field loop.
    * Each resumes with a different frame counter. */
@@ -326,17 +308,17 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
         CHECK(!strcmp(hash, "f1e44df3063826a7f60fc34c35fc60e1c9ce61008255ddebde49c5897ca53c94"));
         dbz_sha256(timing, ticks * 5, hash);
         CHECK(!strcmp(hash, "75db6d416053ef9bd28f8d60ca7ec6c3441799955770cf749b44bb334d4a21f9"));
-        test_second_encounter(&field, result.group);
+        test_second_encounter(&assets, &field, result.group);
         return;
       }
       if(route == RETREAT_ROUTE) {
         CHECK(frame == 3540 && result.group == 3);
-        test_first_party(result.group);
+        test_first_party(&assets, &field, result.group);
         frame = 5124;
         counter = 237;
       } else {
         CHECK(frame == 3314);
-        test_battle_route(result.group, pressed, route, &field);
+        test_battle_route(&assets, &field, result.group, pressed, route);
         if(route == ESCAPE_ROUTE) {
           frame = 4640;
           counter = 68;

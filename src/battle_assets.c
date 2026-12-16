@@ -42,6 +42,11 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
   for(unsigned i = 0; i < GROWTH_PATHS; i++) {
     GrowthPath *path = &assets->growth[i];
     *path = (GrowthPath){.minimum = i == 7 ? 17 : 0, .maximum = rom[0x1850e + i]};
+    /* Twelve recruitment identities precede code at $00:8AF1. Path
+     * twelve has a growth pointer but no corresponding identity. */
+    path->heroType = i < 12 ? rom[0xae5+i] : EMPTY_ENEMY;
+    if(i < 12 && path->heroType >= REV1_ENEMIES) return false;
+    path->fixedStats = i >= 8 && i <= 10;
     if(path->maximum > MAX_LEVEL) return false;
     unsigned address = 0x020000 + word(rom + 0x1413b + 2*i);
     const uint8_t *p = lorom_span(rom, address, 11 * path->maximum);

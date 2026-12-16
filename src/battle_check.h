@@ -5,6 +5,9 @@
 
 typedef struct BattleCheck {
   BattleAssets assets;
+  Hero recruit;
+  bool creatingHero;
+  unsigned recruits, newParties;
   FieldParty field;
   RandomStreams fieldRng;
   BattlePhase exitPhase;

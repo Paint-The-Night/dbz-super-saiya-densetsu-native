@@ -264,12 +264,44 @@ one of eight encounter groups in the zone table at $02:D6EA. Scripted
 encounter overrides, battle execution and menu rendering remain outside
 this API.
 
+### Starting a new game
+
+Use `new_game_party` with the loaded battle rules and player deck.
+The five-card deal starts with both random streams and the phase at
+zero, as at reset ($01:C236). The roster comes from $03:EA95. It
+creates two level-one heroes on paths 0 and 2 with powers 416 and 408,
+HP 80 and 77, and 12 Ki each. The caller can use `create_hero` for
+individual recruits or a different opening roster.
+
+The recruitment routine at $03:B203 clears previous power and Ki before
+applying a single level row at $00:89B8. This makes a higher-level
+recruit's starting power and Ki equal to that row's gains. Advancing
+an existing hero through those levels adds the gains cumulatively.
+Path 7 starts at a minimum of level 17. Paths 8 through 10 take their
+experience from the shared first table and replace their other stats
+from the corresponding character records at $00:8A69. The type list
+at $00:8AE5 holds twelve entries. The thirteenth growth pointer has
+no recruitment type and cannot create a hero.
+
+The CPU test compares 4,725 recruitment cases across nine reused slots,
+including the fixed-stat paths. Each recorded field route also requires
+two `hero_creation_checks` and one `new_party_checks` comparison
+covering the complete starting roster and all five cards.
+
+`load_overworld` reads the map-zero dimensions and layout from the
+table at $06:F2DE. `start_overworld` reads the arrival point from
+$06:FCDF. The gameplay camera is centered 128 pixels horizontally and
+120 vertically, then clipped at the last page by $00:92FB. At the
+opening location (2160, 2688) this gives (2032, 2560). The game restores
+these coordinates at $00:8CBD after the separate tile upload camera
+has finished loading the map.
+
 ### Flight replay
 
 `test_flight_path` consumes button presses from `tests/flight-event.inputs`
 and carries the player and camera through 833 field updates in C. The
-fixture supplies the starting position, scene resume frames and clock
-values for the opening, menus and battle. It uses an empty object list
+fixture supplies scene resume frames and clock values for the opening,
+menus and battle. The starting position comes from the map data. It uses an empty object list
 because no object alters this path. It reads the two downward menu
 presses and confirmation, then runs the 59-tick takeoff. A single up
 press starts flight. The fourth encounter check while moving selects
@@ -1034,8 +1066,8 @@ compaction remain outside the portable exit.
 
 ### Starting another encounter
 
-For a new game, populate the initial heroes and deal the starting hand
-into a zeroed `FieldParty`. Initialize `Encounter` to zero. After
+Use `new_game_party` to initialize the roster and hand once at reset.
+Initialize `Encounter` to zero. After
 `tick_field` reports `ENCOUNTER_DUE`, pass the selected group index,
 formation table and its length to `begin_field_encounter`. Supply the
 random streams at formation setup. The function prepares enemies, deals

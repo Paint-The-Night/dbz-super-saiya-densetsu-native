@@ -45,9 +45,9 @@ static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 
 static CommandStep prompt;
 static bool missingFamily;
-static void run(unsigned routine) {
+static void run_with_x(unsigned routine, uint16_t x) {
   entry = routine;
-  Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle, .a=type,
+  Cpu cpu = {.x=x, .read=read_byte, .write=write_byte, .idle=idle, .a=type,
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=0x1ff, .mf=true, .i=true};
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
   for(unsigned i = 0; i < limit; i++) {
@@ -105,6 +105,10 @@ static void run(unsigned routine) {
     lakesnes_cpu_runOpcode(&cpu);
   }
   CHECK(false);
+}
+
+static void run(unsigned routine) {
+  run_with_x(routine, 0);
 }
 
 static void seed(unsigned a, unsigned b) {
@@ -1470,6 +1474,44 @@ static void test_escape_penalties(void) {
   CHECK(check.penalties == before + 2048);
 }
 
+static void test_new_party(void) {
+  memset(ram, 0, sizeof ram);
+  run(0x01c236);
+  run(0x03ea95);
+  CHECK(check.newParties == 1 && check.recruits == 2);
+  unsigned trials = 0;
+  for(type = 0; type < 12; type++) {
+    const GrowthPath *path = &check.assets.growth[type];
+    unsigned levels = path->fixedStats ? check.assets.growth[0].maximum : path->maximum;
+    for(unsigned level = 1; level <= levels; level++) {
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        memset(ram, 0, sizeof ram);
+        /* A new recruit replaces old totals even in a reused slot. */
+        memset(ram + 0xb00 + 32*i, 0xa5, 32);
+        ram[0x10] = type;
+        ram[0x11] = level;
+        run_with_x(0x03b203, 32*i);
+        CHECK(ram[0xb1c+32*i] == type);
+        trials++;
+      }
+    }
+  }
+  CHECK(trials == 4725 && check.recruits == trials + 2);
+
+  /* $03:C30B requests path 8 at level 36. The template supplies level
+   * 25, but the experience lookup still uses the requested level. */
+  memset(ram, 0, sizeof ram);
+  ram[0x10] = 8;
+  ram[0x11] = 36;
+  run(0x03b203);
+  CHECK(check.recruit.level == 25 && check.recruit.hp == 375 && check.recruit.ki == 100);
+  CHECK(check.recruit.experience == check.assets.growth[0].levels[35].experience);
+  ram[0x1bb] = 1;
+  check.exitPhase = VICTORY;
+  run(0x06e835);
+  CHECK(check.field.heroes[0].rating == check.assets.growth[0].levels[24].rating);
+}
+
 static void test_party_return(void) {
   unsigned before = check.returns;
   for(unsigned mask = 1; mask < (1u << ALLY_SLOTS); mask++) {
@@ -1509,6 +1551,7 @@ int main(int argc, char **argv) {
   CHECK(argc == 2);
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets, rom));
+  test_new_party();
   test_defense_reduction();
   test_disabled_turns();
   test_disable_moves();

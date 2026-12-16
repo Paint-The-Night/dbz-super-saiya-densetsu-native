@@ -397,7 +397,36 @@ static void test_escape_menu(void) {
   CHECK(rng.first == 123 && rng.second == 456);
 }
 
+static void test_new_game(void) {
+  GrowthPath paths[GROWTH_PATHS] = {
+    [0]={.maximum=2, .levels={{.maxHp=70, .kiGain=13, .powerGain=400},
+                              {.maxHp=90, .kiGain=4, .powerGain=35, .experience=250}}},
+    [2]={.maximum=1, .heroType=1, .levels={{.maxHp=55, .kiGain=10, .powerGain=300}}}
+  };
+  BattleRules custom = rules;
+  custom.growth = paths;
+  PlayerDeck deck;
+  for(unsigned i = 0; i < CARD_WEIGHTS; i++) deck.ranks[i] = 3;
+  FieldParty field = {.fallen={[1]={.active=true}}, .enemyTypes={1,1}};
+  CHECK(new_game_party(&field, custom, &deck));
+  CHECK(field.heroes[0].hp == 70 && field.heroes[0].ki == 13);
+  CHECK(field.heroes[1].type == 1 && field.heroes[1].power == 300);
+  CHECK(!field.heroes[2].active && !field.fallen[1].active && !field.enemyTypes[0]);
+  CHECK(field.hand.count == HAND_SIZE && field.hand.cards[4].defense == 3);
+  Hero recruit;
+  CHECK(create_hero(&recruit, paths, &catalog, 0, 2));
+  CHECK(recruit.power == 35 && recruit.maxKi == 4 && recruit.experience == 250);
+  CHECK(!create_hero(&recruit, paths, &catalog, 0, 3));
+  CHECK(!create_hero(&recruit, paths, &catalog, GROWTH_PATHS, 1));
+  CHECK(recruit.hp == 90 && recruit.ki == 4);
+  paths[2].heroType = 2;
+  field.heroes[0].hp = 42;
+  CHECK(!new_game_party(&field, custom, &deck));
+  CHECK(field.heroes[0].hp == 42);
+}
+
 int main(void) {
+  test_new_game();
   test_escape_menu();
   test_field_party();
   test_lost_turn();

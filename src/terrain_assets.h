@@ -12,6 +12,8 @@ typedef struct {
  * Descriptor contains height, width, layout address and tile set address. */
 bool load_terrain(TerrainAssets *assets, const uint8_t *rom, const uint8_t *descriptor);
 
+/* Map zero's initial player and camera, before the first field input. */
+bool start_overworld(FieldState *state, const Terrain *map, const uint8_t *rom);
 bool load_overworld(TerrainAssets *assets, TerrainArt *art, const uint8_t *rom);
 
 enum { MAP_COUNT = 48, EXIT_CAPACITY = 17 };
