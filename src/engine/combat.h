@@ -42,6 +42,9 @@ typedef struct {
 /* Returns true when exhaustion restores the fighter's base form. */
 bool spend_ki(KiState *state, KiCharge charge);
 
+typedef struct { uint8_t id, offset; } MoveVariant;
+MoveVariant attack_variant(uint8_t id, unsigned attackRank);
+
 typedef struct { uint8_t id, parameter, strength; } ResolvedMove;
 bool resolve_move(const MoveList *moves, unsigned index, unsigned attackRank,
                   bool move35Active, unsigned move35Count, ResolvedMove *result);

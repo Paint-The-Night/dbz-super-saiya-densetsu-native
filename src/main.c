@@ -376,6 +376,7 @@ int main(int argc,char **argv) {
   fprintf(report,"\"world_checks\":%u,\"world_skipped\":%u,",
           actors.world_checked,actors.world_skipped);
   fprintf(report,"\"player_card_checks\":%u,", battle.playerDraws);
+  fprintf(report,"\"tactics_checks\":%u,", battle.decisions);
   fprintf(report,"\"enemy_command_checks\":%u,", battle.plans);
   fprintf(report,"\"ki_checks\":%u,\"ki_spent\":%u,", battle.charges, battle.kiSpent);
   fprintf(report,"\"initiative_checks\":%u,", battle.turns);

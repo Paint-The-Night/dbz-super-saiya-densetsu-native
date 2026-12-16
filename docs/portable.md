@@ -480,11 +480,39 @@ and strength from the following hidden rows. Move $35 has a separate
 counter-based upgrade. Tests compare 7,200 combinations of move,
 attack rank and counter state against the original routines.
 
-These functions cover command entry and the initial move selection.
-The host still runs the later AI overrides, special effects and
-animation scripts. The victory route uses basic attacks.
-Technique comparisons run the original routines directly with
-controlled party data.
+### Fighter tactics
+
+After the initial choice, $03:89F2 can replace a technique. The
+`choose_override` function in `src/engine/tactics.c` dispatches by
+fighter type. It reads the party, attack rank and available Ki. Keep
+`TacticalMemory` across calls within a battle. Some fighters use up
+their opportunity even if the attempted replacement fails.
+
+- Type 47 checks half HP once per slot. Type 51 reuses the previous
+  mask supplied by the caller. Types 74, 75 and 80 test Ki and HP
+  thresholds in order, using only the low bytes for HP.
+- Type 56 checks the party before drawing from five moves. A draw
+  outside the range consumes another value from the first random
+  stream. Most other choices reuse the current random value.
+- Types 57 and 58 compare power against all five enemy records.
+  Type 58 also tracks a charging move. Continuing requires ten
+  extra Ki and uses the low byte of available Ki.
+
+`finish_move` uses the executed ID and the parameter and strength
+from the chosen family. An existing variant can preserve its family
+when the AI selects a different ID. If the family is missing, the
+function returns false. The original lookup can read past the end
+of the list in that case. It is unclear whether this occurs in play.
+
+Desktop verification reports `tactics_checks` at the override routine.
+The existing victory routes do not take that branch. Direct tests
+compare 1,024 deterministic combinations for each of 105 types
+against the ROM, including the returned ID, state and random streams.
+Another 4,384 cases run the enclosing hero and enemy routines with
+full enemy HP and 80 Ki. They check the final ID, parameter and
+strength. These tests exclude basic-only lists and the separate
+enemy path for transformed types $39 and $3A. The host still handles
+combat dispatch, special effects and animation scripts.
 
 ## Ki after an attack
 

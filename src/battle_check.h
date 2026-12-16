@@ -2,9 +2,15 @@
 #define BATTLE_CHECK_H
 #include "battle_assets.h"
 #include "engine/combat.h"
+#include "engine/tactics.h"
 
 typedef struct BattleCheck {
   BattleAssets assets;
+  TacticalMemory tactics;
+  MoveOverride decision;
+  RandomStreams decisionRng;
+  bool deciding;
+  unsigned decisions, decisionActor, decisionType;
   EnemyCommand commands[ENEMY_SLOTS];
   uint8_t commandFlags[ENEMY_SLOTS];
   bool planning;

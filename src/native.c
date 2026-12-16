@@ -1380,6 +1380,7 @@ void cpu_runOpcode(Cpu *cpu) {
     if(active->battle_check && ((site >= 0x01f611 && site <= 0x01f90e) ||
        site == 0x01f4b6 || site == 0x01f4e8 || site == 0x01f525 ||
        site == 0x059caf || site == 0x059d4a ||
+       site == 0x0389f2 || site == 0x038a02 || site == 0x038a07 ||
        site == 0x038f5f || site == 0x038fa0 ||
        site == 0x05b20e || site == 0x05b2b8 ||
        site == 0x01c257 || site == 0x01c28d ||

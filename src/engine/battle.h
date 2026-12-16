@@ -28,7 +28,7 @@ typedef struct {
 typedef struct { uint8_t type[ENEMY_SLOTS]; } EnemyFormation;
 typedef struct { uint8_t attack, defense, suit; } BattleCard;
 
-enum { MAX_MOVES = 9, MOVE_CYCLE = 6 };
+enum { MAX_MOVES = 9, MOVE_CYCLE = 6, KI_COST_COUNT = 72 };
 typedef struct {
   uint8_t id, parameter, strength, kiCost;
 } BattleMove;

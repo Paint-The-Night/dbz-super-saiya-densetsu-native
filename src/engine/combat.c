@@ -85,11 +85,7 @@ EnemyCommand plan_enemy_command(const MoveList *moves, const Enemy *enemy, uint8
   return command;
 }
 
-bool resolve_move(const MoveList *moves, unsigned index, unsigned attackRank,
-                  bool move35Active, unsigned move35Count, ResolvedMove *result) {
-  if(!moves || moves->count > MAX_MOVES || index >= moves->count) return false;
-  unsigned id = moves->entries[index].id;
-  if(id == 0xff) return false;
+MoveVariant attack_variant(uint8_t id, unsigned attackRank) {
   /* A selectable move can reserve one or two following rows for stronger
    * variants. Those rows hold the parameters, not the actual move IDs. */
   if(id >= 0x38 && id <= 0x3e) {
@@ -98,9 +94,20 @@ bool resolve_move(const MoveList *moves, unsigned index, unsigned attackRank,
     };
     unsigned tier = id == 0x39 || id == 0x3a
         ? (attackRank >= 4) + (attackRank >= 7) : attackRank >= 6;
-    id = variants[id-0x38][tier];
-    index += tier;
-  } else if(id == 0x35 && move35Active && move35Count >= 5) {
+    return (MoveVariant){variants[id-0x38][tier], tier};
+  }
+  return (MoveVariant){id, 0};
+}
+
+bool resolve_move(const MoveList *moves, unsigned index, unsigned attackRank,
+                  bool move35Active, unsigned move35Count, ResolvedMove *result) {
+  if(!moves || moves->count > MAX_MOVES || index >= moves->count) return false;
+  unsigned id = moves->entries[index].id;
+  if(id == 0xff) return false;
+  MoveVariant variant = attack_variant(id, attackRank);
+  id = variant.id;
+  index += variant.offset;
+  if(id == 0x35 && move35Active && move35Count >= 5) {
     id = 0x36;
     index++;
   }

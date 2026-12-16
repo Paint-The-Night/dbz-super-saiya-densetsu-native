@@ -65,6 +65,7 @@ The portable library contains [input and menu handling](src/engine/input.h),
 [movement and collisions](src/engine/movement.h), [flight and encounters](src/engine/flight.h),
 [enemy parties, cards, battle openings and drawing](src/engine/battle.h),
 [battle commands, techniques, initiative, damage and hit resolution](src/engine/combat.h),
+[fighter tactics and move overrides](src/engine/tactics.h),
 [experience and level gains](src/engine/progression.h), [map exits](src/engine/world.h),
 [actor animation and world drawing](src/engine/actors.h),
 [object and character interaction](src/engine/interaction.h), [graphics decompression and

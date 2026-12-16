@@ -1,3 +1,4 @@
+#include "engine/tactics.h"
 #include "engine/progression.h"
 #include "engine/combat.h"
 #include <stdio.h>
@@ -113,6 +114,54 @@ static void test_combat(void) {
   CHECK(calculate_damage(&strike).damage == 0xffffff);
 }
 
+static void test_tactics(void) {
+  uint8_t costs[KI_COST_COUNT] = {[10]=6, [0x35]=30, [0x36]=30};
+  TacticalView v = {.type=2, .attackRank=7, .ki=6};
+  TacticalMemory memory = {0};
+  RandomStreams rng = {1, 0};
+  MoveOverride move = choose_override(&v, &memory, costs, &rng);
+  CHECK(move.family == 0x39 && move.id == 10);
+  v.ki--;
+  CHECK(choose_override(&v, &memory, costs, &rng).id == KEEP_MOVE);
+
+  /* A direct replacement can retain the family of the original card. */
+  MoveList moves = {.count=3, .entries={{0,0,4,0},{0x38,2,10,4},{255,3,12,0}}};
+  v.type = 7;
+  v.priorFamily = 0x38;
+  v.enemyHp = 12;
+  move = choose_override(&v, &memory, costs, &rng);
+  ResolvedMove result;
+  CHECK(finish_move(&moves, 1, move, &v, &memory, &result));
+  CHECK(result.id == 13 && result.parameter == 2 && result.strength == 10);
+  v.priorFamily = 0;
+  move = choose_override(&v, &memory, costs, &rng);
+  CHECK(!finish_move(&moves, 1, move, &v, &memory, &result));
+
+  /* The half-HP opportunity is spent even when the first check fails. */
+  v.type = 47;
+  v.enemyMaxHp = 100;
+  v.enemyHp = 51;
+  CHECK(choose_override(&v, &memory, costs, &rng).id == KEEP_MOVE);
+  v.enemyHp = 50;
+  CHECK(choose_override(&v, &memory, costs, &rng).id == KEEP_MOVE);
+  v.slot = 1;
+  CHECK(choose_override(&v, &memory, costs, &rng).id == 0x2c);
+
+  v.type = 58;
+  v.ki = 40;
+  memory.charging = true;
+  memory.chargeCount = 4;
+  CHECK(choose_override(&v, &memory, costs, &rng).id == 0x35);
+  CHECK(!memory.continuing && memory.chargeCount == 4);
+  memory.chargeCount++;
+  CHECK(choose_override(&v, &memory, costs, &rng).id == 0x36);
+  CHECK(memory.continuing);
+  v.ki--;
+  CHECK(choose_override(&v, &memory, costs, &rng).id == KEEP_MOVE);
+  CHECK(!memory.charging && !memory.chargeCount);
+  CHECK(rng.first == 1 && !rng.second);
+}
+
 static void test_ki(void) {
   KiState state = {.ki=14, .nextSurcharge=true, .type=0x3a, .power=5000};
   KiCharge charge = {.firstHero=true, .moveId=1, .cost=2, .basePower=2500};
@@ -204,6 +253,7 @@ static void test_round(void) {
 
 int main(void) {
   test_round();
+  test_tactics();
   test_ki();
   test_techniques();
   test_player_hand();

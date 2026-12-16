@@ -300,6 +300,103 @@ static void check_hand(const PlayerHand *hand) {
   }
 }
 
+static unsigned sample(unsigned limit) {
+  static uint32_t state = 17;
+  state = state * 1664525u + 1013904223u;
+  return (state >> 8) % limit;
+}
+
+static void test_tactics(void) {
+  entry = 0x0389f2;
+  for(type = 0; type < REV1_ENEMIES; type++) {
+    for(unsigned n = 0; n < 1024; n++) {
+      memset(ram, 0, sizeof ram);
+      unsigned slot = sample(ENEMY_SLOTS);
+      seed(sample(65536), 321);
+      ram[0x1bb] = 1 + sample(ALLY_SLOTS);
+      ram[0xea0] = sample(ENEMY_SLOTS+1);
+      ram[0] = 1 + sample(8);
+      ram[0x10] = sample(256);
+      put24(0x1e, sample(70) + (n%4 == 0 ? 256 : 0));
+      ram[0x10c1] = sample(256);
+      ram[0x10c2] = sample(256);
+      ram[0x10c3] = sample(16)*16;
+      if(sample(2)) ram[0xc37] = 128 + sample(16) + 64*(n%2);
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        unsigned p = 0xb00 + 32*i;
+        ram[p] = sample(4) ? 0xc0 : 0;
+        if(!sample(15)) ram[p] |= 2;
+        ram[p+1] = type;
+        put24(p+3, sample(320));
+        put24(p+7, sample(0x20000));
+        put24(p+10, sample(512));
+        put24(p+12, sample(600));
+        ram[p+27] = sample(5) ? 2 : 6;
+        ram[p+28] = sample(2);
+      }
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+        unsigned p = 0xe00 + 32*i;
+        put24(p+3, sample(400));
+        put24(p+7, sample(0x20000));
+        put24(p+10, sample(600));
+      }
+      Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle, .a=type, .y=32*slot,
+                 .k=3, .pc=0x89f2, .sp=0x1ff, .mf=true, .i=true};
+      for(unsigned step = 0; ; step++) {
+        CHECK(step < 2000);
+        observe_battle(&check, (cpu.k<<16) | cpu.pc, ram, true, cpu.a, cpu.y);
+        CHECK(!check.failed && !check.skipped);
+        if(cpu.sp == 0x1ff && read_byte(NULL, 0x30000+cpu.pc) == 0x6b) break;
+        lakesnes_cpu_runOpcode(&cpu);
+      }
+    }
+  }
+  CHECK(check.decisions == REV1_ENEMIES * 1024);
+}
+
+static void test_move_overrides(void) {
+  unsigned comparisons = 0;
+  for(type = 0; type < REV1_ENEMIES; type++) {
+    const MoveList *moves = &check.assets.moves[type];
+    if(moves->count == 1) continue; /* No selectable technique. */
+    for(unsigned index = 0; index < moves->count; index++) {
+      if(moves->entries[index].id == 255) continue;
+      for(unsigned rank = 1; rank <= 8; rank++) {
+        for(unsigned side = 0; side < 2; side++) {
+          /* The two transformed heroes have a separate enemy-only path. */
+          if(side && (type == 0x39 || type == 0x3a)) continue;
+          memset(ram, 0, sizeof ram);
+          unsigned actor = side ? 0xe00 : 0xb00;
+          ram[0xe03] = ram[0xe0a] = 100;
+          ram[actor+1] = type;
+          ram[actor+5] = 80;
+          ram[actor+18] = index;
+          ram[actor+20] = rank;
+          ram[actor+22] = 5;
+          ram[0xd81] = 128;
+          ram[0x1bb] = 1;
+          ram[0xea0] = 1;
+          seed(rank, 123);
+          TacticalView view = {.type=type, .ki=80, .heroCount=1, .enemyCount=1,
+                               .enemyHp=100, .enemyMaxHp=100, .attackRank=rank};
+          unsigned family = moves->entries[index].id;
+          if(family >= 0x38 && family <= 0x3e) view.priorFamily = family;
+          TacticalMemory memory = {0};
+          RandomStreams rng = {rank, 123};
+          MoveOverride choice = choose_override(&view, &memory, check.assets.kiCosts, &rng);
+          ResolvedMove action;
+          CHECK(finish_move(moves, index, choice, &view, &memory, &action));
+          run(side ? 0x03911b : 0x0390c8);
+          CHECK(ram[actor+18] == action.id);
+          CHECK(ram[actor+29] == action.parameter && ram[actor+30] == action.strength);
+          comparisons++;
+        }
+      }
+    }
+  }
+  CHECK(comparisons == 4384);
+}
+
 static void test_ki(void) {
   const unsigned amounts[] = {0, 1, 2, 9, 10, 11, 12, 20, 30, 255, 256, 65535};
   for(unsigned side = 0; side < 3; side++) {
@@ -630,6 +727,8 @@ int main(int argc, char **argv) {
     run(0x01f4b6);
   }
   CHECK(check.backdrops == 92 + 46);
+  test_tactics();
+  test_move_overrides();
   test_openings();
   test_substitution();
   test_experience();

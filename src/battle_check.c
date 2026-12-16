@@ -194,6 +194,46 @@ static bool predict_enemy_commands(BattleCheck *c, const uint8_t *ram) {
   return true;
 }
 
+static bool predict_override(BattleCheck *c, const uint8_t *ram, unsigned type, unsigned y) {
+  if(type >= REV1_ENEMIES || y%32 || y >= ALLY_SLOTS*32 || ram[0x1bb] > ALLY_SLOTS)
+    return false;
+  TacticalView view = {
+    .type=type, .slot=y/32, .heroCount=ram[0x1bb], .enemyCount=ram[0xea0],
+    .ki=word(ram+0x1e), .attackRank=ram[0], .priorFamily=(ram[0xd84]&128) ? ram[0xd84]&127 : 0,
+    .previousMask=ram[0x10],
+    .enemyHp=word(ram+0xe03+y), .enemyMaxHp=word(ram+0xe0a+y)
+  };
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++)
+    view.enemyPower[i] = triple(ram+0xe07+32*i);
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const uint8_t *p = ram + 0xb00 + 32*i;
+    view.heroes[i] = (TacticalHero){
+      .hp=word(p+3), .power=triple(p+7), .maxHp=word(p+10), .maxKi=word(p+12),
+      .path=p[28], .school=p[27], .active=(p[0]&0xc0)==0xc0, .marked=(p[0]&2)!=0
+    };
+  }
+  c->tactics = (TacticalMemory){
+    .specialUsed=ram[0x10c1], .recoveryUsed=ram[0x10c2], .thresholdsChecked=ram[0x10c3],
+    .surcharge=ram[0xc36]&128, .charging=ram[0xc37]&128,
+    .continuing=ram[0xc37]&64, .chargeCount=ram[0xc37]&15
+  };
+  c->decisionRng = streams(ram);
+  c->decision = choose_override(&view, &c->tactics, c->assets.kiCosts, &c->decisionRng);
+  c->decisionActor = 0xb01 + y;
+  c->decisionType = c->decision.transform ? 0x3a : ram[c->decisionActor];
+  return true;
+}
+
+static bool same_override(const BattleCheck *c, const uint8_t *ram, unsigned id) {
+  const TacticalMemory *m = &c->tactics;
+  return id == c->decision.id && (id == KEEP_MOVE || ram[0xd84] == c->decision.family) &&
+         ram[c->decisionActor] == c->decisionType && same_streams(c->decisionRng, ram) &&
+         ram[0x10c1] == m->specialUsed && ram[0x10c2] == m->recoveryUsed &&
+         ram[0x10c3] == m->thresholdsChecked && !!(ram[0xc36]&128) == m->surcharge &&
+         !!(ram[0xc37]&128) == m->charging && !!(ram[0xc37]&64) == m->continuing &&
+         (ram[0xc37]&15) == m->chargeCount;
+}
+
 static void predict_ki(BattleCheck *c, const uint8_t *ram) {
   bool enemy = ram[0x14c2] & 1;
   c->kiAddress = enemy ? 0x1440 : 0x1400;
@@ -229,6 +269,16 @@ static void predict_ki(BattleCheck *c, const uint8_t *ram) {
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type, unsigned y) {
   switch(site) {
+    case 0x0389f2:
+      c->deciding = mapped && predict_override(c, ram, type, y);
+      if(!c->deciding) c->skipped++;
+      break;
+    case 0x038a02: case 0x038a07:
+      if(!c->deciding) return;
+      c->failed |= !same_override(c, ram, type);
+      c->decisions++;
+      c->deciding = false;
+      break;
     case 0x059caf:
       if(mapped) predict_ki(c, ram);
       else c->skipped++;
