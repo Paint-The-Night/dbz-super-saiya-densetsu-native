@@ -1,6 +1,6 @@
 #ifndef ENGINE_DIALOGUE_H
 #define ENGINE_DIALOGUE_H
-#include "progression.h"
+#include "encounter.h"
 #include "input.h"
 #include "interaction.h"
 
@@ -62,6 +62,14 @@ typedef struct {
   uint8_t scene, map, acceptanceFlag, quantity;
   uint8_t stake, trainingAccess, gravity, sessionsLeft, trainingMatch;
   uint16_t prize;
+  BattleOpening opening;
+  bool suppressOpening;
+  const uint32_t *basePowers; /* GROWTH_PATHS entries for enemy retreat. */
+  SupportInventory *rescueCards;
+  uint8_t *rescueFlags; /* Byte 4 of the story flags, containing flag 32. */
+  FieldParty *fieldParty; /* Action 50 also needs the saved roster. */
+  uint8_t partyCount;
+  WorldPoint position, camera, savedPosition, savedCamera;
   uint8_t *flags; /* Same four story bytes used by talk_to_character. */
 } DialogueState;
 
@@ -113,6 +121,10 @@ SearchResult search_terrain(const InteractionQuery *query, unsigned surface,
 
 /* Action numbers in the field script data. */
 typedef enum {
+  BATTLE_INTRO = 0,
+  REFRESH_WINDOW = 1,
+  CHECK_OPENING = 2,
+  ENEMY_RETREAT = 3,
   CONFIRM_OFFER = 4,
   OPEN_SEARCH_OBJECT = 5,
   CONFIRM_TRAINING = 6,
@@ -124,6 +136,7 @@ typedef enum {
   GIVE_SUPPORT_CARD = 12,
   HEAL_WITH_FADE = 13,
   HEAL_WITH_FLASH = 14,
+  START_STORY_BATTLE = 15,
   START_EVENT_5 = 16,
   START_SCRIPT_EVENT = 17,
   HIDE_COMPANIONS = 18,
@@ -133,10 +146,17 @@ typedef enum {
   TRADE_CARD_32 = 22,
   START_EVENT_20 = 23,
   START_EVENT_21 = 24,
+  CONFIRM_RESCUE = 25,
+  RESUME_EVENT = 26,
+  CONFIRM_MEDICAL_MACHINE = 27,
   CONFIRM_MAP_EVENT = 28,
   ACKNOWLEDGE = 29,
   START_EVENT_60 = 30,
   CONFIRM_FLAG_3 = 31,
+  FRIEZA_TRANSFORM = 32,
+  RESTORE_FIELD_VIEW = 33,
+  RESUME_FIELD = 34,
+  CHANGE_LEADER_FORM = 36,
   CONFIRM_HEALING = 37,
   START_EVENT_70 = 38,
   CONSUME_SELECTED_CARD = 39,
@@ -147,7 +167,10 @@ typedef enum {
   CHECK_TRAINING = 44,
   CHOOSE_GRAVITY = 45,
   INITIAL_GRAVITY = 46,
+  PLAY_TIMED_SOUND = 47,
+  PLAY_SOUND = 48,
   COMPLETE_BATTLE_TRAINING = 49,
+  SAVE_STORY_PARTY = 50,
   END_FLIGHT = 51
 } DialogueAction;
 
@@ -155,10 +178,13 @@ typedef enum {
   ACTION_UNHANDLED, ACTION_INVALID, ACTION_CONTINUE, ACTION_CLOSE,
   ACTION_REPLACE_CARD, ACTION_HEAL_FADE, ACTION_HEAL_FLASH,
   ACTION_EVENT, ACTION_HIDE_COMPANIONS, ACTION_LAND, ACTION_CHOICE, ACTION_REDIRECT, ACTION_TRAIN,
-  ACTION_BALANCE, ACTION_BUY, ACTION_SELL, ACTION_NEXT_MATCH, ACTION_EXIT_TRAINING
+  ACTION_BALANCE, ACTION_BUY, ACTION_SELL, ACTION_NEXT_MATCH, ACTION_EXIT_TRAINING,
+  ACTION_BATTLE_INTRO, ACTION_REFRESH_WINDOW, ACTION_ENEMY_FLED, ACTION_START_BATTLE,
+  ACTION_RESUME_EVENT, ACTION_CANCEL_EVENT, ACTION_TRANSFORM, ACTION_RESUME_FIELD, ACTION_SOUND
 } DialogueEffect;
 typedef struct {
   DialogueEffect effect;
+  uint8_t sound, delay, nextSound;
   uint8_t event;
   uint16_t script;
 } ActionResult;

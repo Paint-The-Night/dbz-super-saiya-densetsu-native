@@ -52,9 +52,10 @@ and checks movement against the corresponding collision tables.
 uses story flags to place scenery and characters. The portable tests
 walk to the first house, draw the occupants and select
 [first and repeat dialogue](docs/portable.md#field-dialogue).
-The first conversation awards a support card. The script player also
-handles branching prompts, card exchanges, party healing, payouts,
-gravity selection and field event requests. The [Search command](docs/portable.md#searching-the-field)
+The first conversation awards a support card. The C script player recognizes
+all 103 action requests across the 368 field scripts. Tests run each script
+in isolation with both prompt preferences. The host still supplies story
+state and runs the requested scenes. The [Search command](docs/portable.md#searching-the-field)
 finds hidden cards and credits and tracks which rewards were taken.
 The [shop rules](docs/portable.md#support-card-shops) cover all 34
 merchants, their stock, and buying and selling support cards.

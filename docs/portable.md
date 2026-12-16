@@ -138,11 +138,13 @@ until it reaches text, an effect for the host or the end. A text cue
 can then be passed to `dialogue_message`. Check `cursor.ended` after
 processing each result. Some actions end a conversation early.
 
-The portable rules cover 84 of the 103 action requests in the sequential
-script scan. These are occurrences in the script data, not a measure
-of gameplay completion. The remaining actions return `ACTION_UNHANDLED`
-with the action number and the cursor positioned after that request.
-The host must handle them before continuing.
+The C player recognizes all 103 action occurrences across 368 field
+scripts. A route test starts each script twice, choosing the first
+option on one run and the second on the other. Each run reaches a
+stop or a handoff to the host. These tests supply party and story
+state directly. They establish script coverage. A full story replay
+is still needed to verify when each script runs and how scenes join.
+Unknown action numbers return `ACTION_UNHANDLED`.
 
 On `ACTION_CHOICE`, pause playback and pass newly pressed button bits
 to `answer_dialogue` once per frame. Use the same mask as `input_tick`
@@ -159,6 +161,9 @@ and handles the transition into training.
 
 | Action | Effect |
 | --- | --- |
+| 0, 1 | Request battle introduction or text window refresh and continue |
+| 2 | Redirect to script 11 on retreat or 12 on a rare opening unless suppressed |
+| 3 | Restore living heroes' base powers and report enemy retreat |
 | 4 | Accept and set the optional story flag in `acceptanceFlag`, or decline and close |
 | 5 | Change the searched object to its open appearance and continue |
 | 6 | Request training or continue to the refusal message |
@@ -168,13 +173,20 @@ and handles the transition into training.
 | 11 | Redirect to script 28 or 27 |
 | 12 | Append a card and close, or pause for a discard when full |
 | 13, 14 | Refill HP and Ki for living heroes, request a fade or flash and then resume |
+| 15 | Request the battle transition and close |
 | 16, 17, 19, 23, 24, 30, 38 | End the conversation and request a field event |
 | 18 | Request that the host hide the three companion sprites and close |
 | 20 | Add the pending payout using 16-bit addition and cap the result at 999 |
 | 21, 22 | Remove the first card of type 9 or 32 if present and continue |
+| 25 | Check rescue cards, save the inventory on success or set flag 32 |
+| 26 | Close the window and resume the current event |
+| 27 | Resume or cancel the medical machine event |
 | 28 | Trigger the event for the current map minus two, or close |
 | 29 | Resume after either answer |
 | 31 | Set story flag 3 on the second answer |
+| 32 | Request Frieza's transformation in scene 89 |
+| 33, 34 | Resume the field, restoring saved player and camera coordinates for 33 |
+| 36 | Change the leader to type $39, whose school is zero |
 | 37 | Heal and request event 68 after the fade, or continue |
 | 39 | Consume the selected card, set story flag 14 and continue |
 | 40, 41 | Request event 71 after opening the object, or event 74 without opening it |
@@ -182,6 +194,8 @@ and handles the transition into training.
 | 43, 49 | Leave battle training after taking the prize or winning ten matches |
 | 44 | Redirect to script 334 if training is unavailable |
 | 45, 46 | Select gravity and initialize the display to 10× respectively |
+| 47, 48 | Request a timed sound pair or a single sound |
+| 50 | Remove the first card of type 20 and save the party by growth path |
 | 51 | Request that the host clear flight mode and continue |
 
 The CPU tests check 3,584 binary prompt cases, all ten gravity rows
@@ -191,6 +205,26 @@ paths in script 29, and the gravity prompt in script 293. The
 `trainingAccess` field preserves the service marker cleared by the
 decline or failure paths. Its wider role outside these scripts remains
 unverified.
+
+For script 0, pass the encounter's `opening` and any suppression flag.
+On retreat, script 11 uses the pre-battle `basePowers` indexed by growth
+path. The host verifier calls the same C opening rule during replays.
+
+In script 194 pass a spare inventory in `rescueCards` and point
+`rescueFlags` at byte four of the field story flags. Accepting with a
+card of type 0–4, 8, 14 or 15 copies the whole inventory. Declining
+or lacking a suitable card sets flag 32. The original loop examines
+the first slot even at count zero. Keep unused slots zero-initialized.
+
+Script 78 takes a `fieldParty` and the story's `partyCount`. A count
+of one preserves the previous roster order. For other counts,
+`snapshot_party` records living heroes in slot order. It saves fallen
+heroes as well and leaves the current party in place.
+
+For `ACTION_SOUND`, send the first command, wait `delay` script updates
+and send `nextSound` if nonzero. Script 341 requests $11 followed by $91
+after 97 updates. Scripts 224 and 225 request $92. Continue reading
+after the sound. For `ACTION_TRANSFORM`, the host uses effect 26.
 
 Action 17 starts events 6 through 9 for scripts 108 through 111.
 The decoder also handles action 38, which is present in the dispatch

@@ -35,16 +35,23 @@ static bool train(Hero *hero, BattleRules rules, unsigned target) {
   return true;
 }
 
-static bool save_party(FieldParty *party, bool keepOrder) {
+bool snapshot_party(FieldParty *party, bool keepOrder) {
+  if(!party) return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(party->heroes[i].active && party->heroes[i].path >= GROWTH_PATHS) return false;
   if(!keepOrder) party->previousCount = 0;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero hero = party->heroes[i];
     if(!hero.active) continue;
-    if(hero.path >= GROWTH_PATHS) return false;
     party->saved[hero.path] = hero;
     if(!keepOrder && hero.hp) party->previousOrder[party->previousCount++] = hero.path;
-    party->heroes[i] = (Hero){0};
   }
+  return true;
+}
+
+static bool save_party(FieldParty *party, bool keepOrder) {
+  if(!snapshot_party(party, keepOrder)) return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) party->heroes[i] = (Hero){0};
   return true;
 }
 

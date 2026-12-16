@@ -117,9 +117,26 @@ int main(void) {
   CHECK(give_support_card(&inventory, attributes, 26, 5) == SUPPORT_ADDED);
   CHECK(inventory.count == 1 && inventory.cards[0].attributes == 0x84);
 
+  FieldParty roster = {0};
+  roster.heroes[0] = (Hero){.active=true,.hp=25,.power=300};
+  roster.heroes[1] = (Hero){.active=true,.hp=10,.path=GROWTH_PATHS};
+  SupportInventory supplies = {.cards={{20,128},{7,128},{20,129}},.count=3};
+  DialogueState scene = {.fieldParty=&roster,.heroes=roster.heroes,.inventory=&supplies,
+                         .basePowers=(uint32_t[GROWTH_PATHS]){500},.partyCount=2};
+  CHECK(apply_dialogue_action(&scene, 78, SAVE_STORY_PARTY, NULL).effect == ACTION_INVALID);
+  CHECK(supplies.count == 3 && !roster.previousCount && !roster.saved[0].active);
+  CHECK(apply_dialogue_action(&scene, 11, ENEMY_RETREAT, NULL).effect == ACTION_INVALID);
+  CHECK(roster.heroes[0].power == 300);
+  roster.heroes[1].path = 2;
+  CHECK(apply_dialogue_action(&scene, 78, SAVE_STORY_PARTY, NULL).effect == ACTION_CONTINUE);
+  CHECK(supplies.count == 2 && supplies.cards[0].type == 7 && supplies.cards[1].attributes == 129);
+  CHECK(roster.previousCount == 2 && roster.saved[2].hp == 10 && roster.heroes[1].hp == 10);
+  CHECK(apply_dialogue_action(&scene, 11, ENEMY_RETREAT, NULL).effect == ACTION_ENEMY_FLED);
+  CHECK(roster.heroes[0].power == 500 && roster.saved[0].power == 300);
+
   uint8_t story[4] = {0};
   DialogueState dialogue = {.inventory=&inventory, .flags=story};
-  CHECK(apply_dialogue_action(&dialogue, 0, 0, attributes).effect == ACTION_UNHANDLED);
+  CHECK(apply_dialogue_action(&dialogue, 0, 52, attributes).effect == ACTION_UNHANDLED);
   CHECK(apply_dialogue_action(&dialogue, 28, 13, attributes).effect == ACTION_INVALID);
   CHECK(apply_dialogue_action(&dialogue, 107, 17, attributes).effect == ACTION_INVALID);
   dialogue.selectedCard = 1;

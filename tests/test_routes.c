@@ -67,6 +67,25 @@ static void test_first_party(const BattleAssets *assets, FieldParty *field, unsi
     CHECK(card.attack == cards[i].attack && card.defense == cards[i].defense &&
           card.suit == cards[i].suit);
   }
+  /* Run the introduction through the power opening's retreat message.
+   * The field still holds each hero's power before the battle. */
+  uint32_t powers[GROWTH_PATHS] = {0};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &field->heroes[i];
+    if(hero->active) powers[hero->path] = hero->power;
+  }
+  DialogueState state = {.heroes=b.heroes,.opening=b.opening,.basePowers=powers};
+  DialogueCursor cursor = {0};
+  DialogueCue cue;
+  ActionResult result;
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 88);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_BATTLE_INTRO);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 89);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_REDIRECT);
+  CHECK(cursor.script == 11);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 236);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_ENEMY_FLED);
+  CHECK(cursor.ended && b.phase == ENEMY_FLED);
   CHECK(rng.first == 0xf983 && rng.second == 0x9305);
   CHECK(return_to_field(&b, field, &assets->deck, &rng, 0));
   CHECK(b.phase == NO_BATTLE && field->heroes[0].hp == 80 && field->heroes[1].hp == 77);
@@ -940,6 +959,46 @@ static void test_dialogue_choices(void) {
   CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended && state.gravity == 100);
 }
 
+/* Drive the cursor across each script with both prompt preferences.
+ * This checks control flow in isolation, independently of story reachability. */
+static void test_script_paths(void) {
+  for(unsigned script = 0; script < FIELD_SCRIPTS; script++) {
+    for(unsigned second = 0; second < 2; second++) {
+      FieldParty field = {0};
+      field.heroes[0] = (Hero){.active=true,.hp=50,.maxHp=80,.path=0};
+      uint32_t power[GROWTH_PATHS] = {416};
+      uint8_t flags[STORY_BYTES] = {0};
+      SupportInventory cards = {.cards={{4,128},{20,128}},.count=2}, backup = {0};
+      WorldObject object = {.occupied=true};
+      DialogueState state = {.fieldParty=&field,.heroes=field.heroes,.flags=flags,
+        .basePowers=power,.rescueFlags=flags+4,.rescueCards=&backup,.inventory=&cards,
+        .searched=&object,.offer=0x4019,.stake=10,.balance=second ? 10 : 30,
+        .trainingMatch=1,.sessionsLeft=2,.map=8,.opening=second ? RARE_OPENING : POWER_OPENING};
+      DialogueCursor cursor = {.script=script};
+      ActionResult result = {0};
+      for(unsigned step = 0; !cursor.ended && step < 64; step++) {
+        DialogueCue cue;
+        CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+        if(result.effect == ACTION_CHOICE) {
+          unsigned buttons = (1u<<PAD_A) | (second ? 1u<<PAD_DOWN : 0);
+          result = answer_dialogue(&cursor, &state, buttons);
+        }
+        CHECK(result.effect != ACTION_UNHANDLED && result.effect != ACTION_INVALID);
+      }
+      CHECK(cursor.ended);
+      if(script == 0) CHECK(cursor.script == (second ? 12u : 11u));
+      if(script == 11 || (!script && !second)) {
+        CHECK(result.effect == ACTION_ENEMY_FLED && field.heroes[0].power == 416);
+      }
+      if(script == 78) CHECK(cards.count == 1 && field.saved[0].hp == 50);
+      if(script == 194) CHECK(second ? flags[4] == 1 : backup.count == 2);
+      if(script == 212) CHECK(result.effect == (second ? ACTION_CANCEL_EVENT : ACTION_RESUME_EVENT));
+      if(script == 276) CHECK(state.scene == 89 && result.effect == ACTION_TRANSFORM);
+      if(script == 290) CHECK(field.heroes[0].type == 0x39);
+    }
+  }
+}
+
 static void test_dialogue_playback(void) {
   /* Scan the action vocabulary independently of branches and stops.
    * Supply valid inputs for each request in isolation. */
@@ -954,6 +1013,7 @@ static void test_dialogue_playback(void) {
       Hero party[ALLY_SLOTS] = {0};
       uint8_t flags[4] = {0};
       DialogueState state = {.inventory=&inventory, .heroes=party, .flags=flags, .offer=0x4019,
+                             .fieldParty=&(FieldParty){0}, .basePowers=(uint32_t[GROWTH_PATHS]){0},
                              .searched=&(WorldObject){.occupied=true}};
       ActionResult result = apply_dialogue_action(&state, script, cue.value, support_attributes(rom));
       CHECK(result.effect != ACTION_INVALID);
@@ -961,7 +1021,7 @@ static void test_dialogue_playback(void) {
       if(result.effect != ACTION_UNHANDLED) handled++;
     }
   }
-  CHECK(requests == 103 && handled == 84);
+  CHECK(requests == 103 && handled == 103);
 
   const uint8_t *attributes = support_attributes(rom);
   for(unsigned trade = 0; trade < 2; trade++) {
@@ -1081,6 +1141,7 @@ int main(int argc, char **argv) {
   test_map_changes();
   test_first_house();
   test_dialogue_playback();
+  test_script_paths();
   test_dialogue_choices();
   test_search_rewards();
   test_card_shop();

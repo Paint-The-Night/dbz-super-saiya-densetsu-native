@@ -106,6 +106,10 @@ bool new_game_party(FieldParty *party, BattleRules rules, const PlayerDeck *deck
  * A full roster replaces its leader, as in the script handler. */
 unsigned recruit_hero(FieldParty *party, BattleRules rules, unsigned path, unsigned level);
 
+/* Save occupied heroes by path without removing them from the field.
+ * Preserve the earlier order during solo sequences. */
+bool snapshot_party(FieldParty *party, bool keepOrder);
+
 /* Event 79 puts the selected hero alone in slot zero. On return,
  * restore the living roster in its original order with the trainee's
  * updated stats. Both transitions leave invalid parties untouched. */

@@ -1,4 +1,5 @@
 #include "battle_check.h"
+#include "engine/dialogue.h"
 
 static unsigned word(const uint8_t *p) { return p[0] + 256u * p[1]; }
 static unsigned triple(const uint8_t *p) { return word(p) + 65536u*p[2]; }
@@ -708,15 +709,17 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
       c->painting = false;
       c->backdrops++;
       break;
-    case 0x01d4d5:
+    case 0x01d4d5: {
       if(!mapped) { c->skipped++; return; }
+      DialogueState state = {
+        .suppressOpening=ram[0xea2]&32,
+        .opening=ram[0xea2]&128 ? POWER_OPENING : ram[0xea2]&64 ? RARE_OPENING : STANDARD_OPENING
+      };
+      ActionResult result = apply_dialogue_action(&state, 0, CHECK_OPENING, NULL);
       c->checkingScript = true;
-      c->openingScript = 0;
-      if(!(ram[0xea2] & 32)) {
-        if(ram[0xea2] & 128) c->openingScript = 11;
-        else if(ram[0xea2] & 64) c->openingScript = 12;
-      }
+      c->openingScript = result.script;
       break;
+    }
     case 0x01d4fe:
       if(!c->checkingScript) return;
       c->checkingScript = false;

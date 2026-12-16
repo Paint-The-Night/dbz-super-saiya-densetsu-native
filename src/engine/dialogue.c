@@ -325,12 +325,57 @@ ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsign
   const ActionResult invalid = {.effect=ACTION_INVALID};
   SupportInventory *inventory = state->inventory;
   switch(action) {
+    case BATTLE_INTRO: return (ActionResult){.effect=ACTION_BATTLE_INTRO};
+    case REFRESH_WINDOW: return (ActionResult){.effect=ACTION_REFRESH_WINDOW};
+    case CHECK_OPENING:
+      if(state->suppressOpening || state->opening == STANDARD_OPENING)
+        return (ActionResult){.effect=ACTION_CONTINUE};
+      return (ActionResult){.effect=ACTION_REDIRECT, .script=state->opening == POWER_OPENING ? 11 : 12};
+    case ENEMY_RETREAT:
+      if(!state->heroes || !state->basePowers) return invalid;
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        const Hero *hero = &state->heroes[i];
+        if(hero->active && hero->hp && hero->path >= GROWTH_PATHS) return invalid;
+      }
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        Hero *hero = &state->heroes[i];
+        if(hero->active && hero->hp) hero->power = state->basePowers[hero->path];
+      }
+      return (ActionResult){.effect=ACTION_ENEMY_FLED};
+    case START_STORY_BATTLE: return (ActionResult){.effect=ACTION_START_BATTLE};
+    case RESUME_EVENT: return (ActionResult){.effect=ACTION_RESUME_EVENT};
+    case FRIEZA_TRANSFORM:
+      state->scene = 89;
+      return (ActionResult){.effect=ACTION_TRANSFORM};
+    case RESTORE_FIELD_VIEW:
+      state->position = state->savedPosition;
+      state->camera = state->savedCamera;
+      return (ActionResult){.effect=ACTION_RESUME_FIELD};
+    case RESUME_FIELD: return (ActionResult){.effect=ACTION_RESUME_FIELD};
+    case CHANGE_LEADER_FORM:
+      if(!state->heroes) return invalid;
+      state->heroes[0].type = 0x39;
+      return (ActionResult){.effect=ACTION_CONTINUE};
+    case PLAY_TIMED_SOUND:
+      return (ActionResult){.effect=ACTION_SOUND,.sound=0x11,.delay=97,.nextSound=0x91};
+    case PLAY_SOUND: return (ActionResult){.effect=ACTION_SOUND,.sound=0x92};
+    case SAVE_STORY_PARTY:
+      if(!inventory || inventory->count > SUPPORT_CAPACITY ||
+         !snapshot_party(state->fieldParty, state->partyCount == 1)) return invalid;
+      for(unsigned i = 0; i < inventory->count; i++) {
+        if(inventory->cards[i].type == 20) {
+          discard_support_card(inventory, i);
+          break;
+        }
+      }
+      return (ActionResult){.effect=ACTION_CONTINUE};
     case END_BATTLE_TRAINING: case COMPLETE_BATTLE_TRAINING:
       state->trainingAccess = 0;
       return (ActionResult){.effect=ACTION_EXIT_TRAINING};
     case SHOW_BALANCE: case SHOW_SHOP_RESULT:
       return (ActionResult){.effect=ACTION_BALANCE};
     case CHOOSE_NEXT_MATCH: case CHOOSE_TRADE: case CONFIRM_TRAINING: case CHOOSE_GRAVITY:
+    case CONFIRM_RESCUE: case CONFIRM_MEDICAL_MACHINE:
     case CONFIRM_OFFER: case CHOOSE_SERVICE: case CONFIRM_MAP_EVENT:
     case ACKNOWLEDGE: case CONFIRM_FLAG_3: case CONFIRM_HEALING:
       return (ActionResult){.effect=ACTION_CHOICE};
@@ -470,6 +515,34 @@ ActionResult choose_reply(DialogueChoice *choice, DialogueState *state, unsigned
     case CHOOSE_SERVICE:
       result.effect = ACTION_REDIRECT;
       result.script = second ? 27 : 28;
+      break;
+    case CONFIRM_RESCUE: {
+      SupportInventory *cards = state->inventory;
+      if(!second && (!cards || cards->count > SUPPORT_CAPACITY)) return invalid;
+      bool available = false;
+      if(!second) {
+        /* The ROM tests the first slot even with an empty inventory. */
+        unsigned slots = cards->count ? cards->count : 1;
+        for(unsigned i = 0; i < slots; i++) {
+          unsigned type = cards->cards[i].type;
+          if(type < 5 || type == 8 || type == 14 || type == 15) {
+            available = true;
+            break;
+          }
+        }
+      }
+      if(available) {
+        if(!state->rescueCards) return invalid;
+        *state->rescueCards = *cards;
+      } else {
+        if(!state->rescueFlags) return invalid;
+        *state->rescueFlags |= 1;
+      }
+      result.effect = ACTION_CLOSE;
+      break;
+    }
+    case CONFIRM_MEDICAL_MACHINE:
+      result.effect = second ? ACTION_CANCEL_EVENT : ACTION_RESUME_EVENT;
       break;
     case CONFIRM_MAP_EVENT:
       result.effect = second ? ACTION_CLOSE : ACTION_EVENT;

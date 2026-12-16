@@ -201,6 +201,136 @@ static ActionResult run_action(DialogueState *state, unsigned script, unsigned a
   return apply_dialogue_action(state, script, action, support_attributes(rom));
 }
 
+static void test_story_actions(void) {
+  for(unsigned flags = 0; flags < 256; flags++) {
+    memset(ram, 0, sizeof ram);
+    ram[0xea2] = flags;
+    DialogueState state = {.suppressOpening=flags & 32,
+      .opening=flags&128 ? POWER_OPENING : flags&64 ? RARE_OPENING : STANDARD_OPENING};
+    CHECK(run_action(&state, 0, 0).effect == ACTION_BATTLE_INTRO);
+    CHECK(ram[0xea1] == 128 && ram[0xd74] == 128 && !ram[0x72e]);
+    ActionResult result = run_action(&state, 0, 2);
+    CHECK(result.effect == (ram[0x72c] ? ACTION_REDIRECT : ACTION_CONTINUE));
+    CHECK(result.script == ram[0x72c]);
+    if(result.script == 11) {
+      Hero heroes[ALLY_SLOTS] = {0};
+      uint32_t powers[GROWTH_PATHS] = {0};
+      state.heroes = heroes;
+      state.basePowers = powers;
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        unsigned path = (i+flags)%GROWTH_PATHS;
+        heroes[i] = (Hero){.active=true,.path=path,.hp=(flags>>(i%5))&1};
+        ram[0xb00+32*i] = heroes[i].hp ? 192 : 128;
+        ram[0xb1c+32*i] = path;
+        powers[path] = 0x123400+path;
+        ram[0x4c00+3*path] = path;
+        ram[0x4c01+3*path] = 0x34;
+        ram[0x4c02+3*path] = 0x12;
+      }
+      CHECK(run_action(&state, 11, 3).effect == ACTION_ENEMY_FLED);
+      CHECK(ram[0x15fa] == 129 && !ram[0x71b]);
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        const uint8_t *p = ram + 0xb07 + 32*i;
+        CHECK(heroes[i].power == p[0]+256u*p[1]+65536u*p[2]);
+      }
+    }
+  }
+  memset(ram, 0, sizeof ram);
+  Hero heroes[ALLY_SLOTS] = {0};
+  DialogueState state = {.heroes=heroes,.savedPosition={514,772},.savedCamera={1030,1287}};
+  CHECK(run_action(&state, 7, 1).effect == ACTION_REFRESH_WINDOW);
+  CHECK(ram[0xd01] == 27 && ram[0xd75] == 144 && !ram[0x72e]);
+  CHECK(run_action(&state, 97, 15).effect == ACTION_START_BATTLE);
+  CHECK(ram[0x24] == 132 && ram[0x25] == 2 && !ram[0x71b]);
+  CHECK(run_action(&state, 209, 26).effect == ACTION_RESUME_EVENT);
+  CHECK(!ram[0x25] && !ram[0x71b]);
+  CHECK(run_action(&state, 276, 32).effect == ACTION_TRANSFORM);
+  CHECK(state.scene == ram[0xea3] && ram[0x121f] == 26 && ram[0x24] == 7);
+  for(unsigned action = 33; action <= 34; action++) {
+    static const uint8_t saved[] = {2,2,4,3,6,4,7,5};
+    memcpy(ram+0x1657, saved, sizeof saved);
+    memset(ram+0x1a6, 0, 8);
+    state.position = state.camera = (WorldPoint){0};
+    CHECK(run_action(&state, action == 33 ? 277 : 274, action).effect == ACTION_RESUME_FIELD);
+    CHECK(state.position.x == ram[0x1aa]+256u*ram[0x1ab]);
+    CHECK(state.position.y == ram[0x1ac]+256u*ram[0x1ad]);
+    CHECK(state.camera.x == ram[0x1a6]+256u*ram[0x1a7]);
+    CHECK(state.camera.y == ram[0x1a8]+256u*ram[0x1a9]);
+    CHECK(!ram[0x24] && ram[0x25] == 3 && !ram[0x71b]);
+  }
+  CHECK(run_action(&state, 290, 36).effect == ACTION_CONTINUE);
+  CHECK(heroes[0].type == ram[0xb01] && ram[0x71b]);
+  memset(ram, 0, sizeof ram);
+  ActionResult sound = run_action(&state, 341, 47);
+  CHECK(sound.effect == ACTION_SOUND && sound.sound == ram[0x1309]);
+  unsigned delay = 0;
+  while(ram[0x72e] && delay < 128) {
+    run(0x01d433);
+    delay++;
+  }
+  CHECK(delay == sound.delay && ram[0x130a] == sound.nextSound && !ram[0x72e]);
+  sound = run_action(&state, 224, 48);
+  CHECK(sound.effect == ACTION_SOUND && sound.sound == ram[0x130b]);
+}
+
+static void test_story_cards(void) {
+  for(unsigned type = 0; type < SUPPORT_TYPES; type++) {
+    for(unsigned n = 0; n <= SUPPORT_CAPACITY; n++) {
+      for(unsigned second = 0; second < 2; second++) {
+        memset(ram, 0, 0x3000);
+        SupportInventory cards = {.count=n}, backup = {0};
+        uint8_t flags = ram[0x174] = 0x5a;
+        DialogueState state = {.inventory=&cards,.rescueCards=&backup,.rescueFlags=&flags};
+        ram[0x1b2] = n;
+        for(unsigned i = 0; i < n; i++) {
+          cards.cards[i] = (SupportCard){i+1 == n ? type : 7, 128+i};
+          ram[0x100+2*i] = cards.cards[i].type;
+          ram[0x101+2*i] = cards.cards[i].attributes;
+        }
+        ram[0x47] = 128;
+        ram[0x734] = second;
+        CHECK(run_action(&state, 194, 25).effect == ACTION_CHOICE);
+        DialogueChoice choice = {CONFIRM_RESCUE,second};
+        CHECK(choose_reply(&choice, &state, 1u<<PAD_A).effect == ACTION_CLOSE);
+        CHECK(flags == ram[0x174]);
+        CHECK(backup.count == ram[0x2261]);
+        for(unsigned i = 0; i < backup.count; i++) {
+          CHECK(backup.cards[i].type == ram[0x2220+2*i]);
+          CHECK(backup.cards[i].attributes == ram[0x2221+2*i]);
+        }
+        FieldParty party = {0};
+        state.fieldParty = &party;
+        state.partyCount = ram[0x1bb] = 1+second;
+        party.previousOrder[0] = ram[0x190] = 5;
+        party.previousCount = 1;
+        ram[0x191] = 255;
+        for(unsigned i = 0; i < 2; i++) {
+          party.heroes[i] = (Hero){.active=true,.hp=20+i,.path=2+i};
+          ram[0xb00+32*i] = 192;
+          ram[0xb03+32*i] = 20+i;
+          ram[0xb1c+32*i] = 2+i;
+        }
+        CHECK(run_action(&state, 78, 50).effect == ACTION_CONTINUE);
+        CHECK(cards.count == ram[0x1b2]);
+        CHECK(!memcmp(party.previousOrder, ram+0x190, party.previousCount));
+        CHECK(ram[0x190+party.previousCount] == 255);
+        for(unsigned i = 0; i < 2; i++)
+          CHECK(party.saved[2+i].hp == ram[0x2843+32*i] && party.heroes[i].hp == ram[0xb03+32*i]);
+      }
+    }
+  }
+  for(unsigned row = 0; row < 2; row++) {
+    memset(ram, 0, 8192);
+    DialogueState state = {0};
+    ram[0x1648] = ram[0x47] = 128;
+    ram[0x734] = row;
+    CHECK(run_action(&state, 212, 27).effect == ACTION_CHOICE);
+    DialogueChoice choice = {CONFIRM_MEDICAL_MACHINE,row};
+    ActionResult result = choose_reply(&choice, &state, 1u<<PAD_A);
+    CHECK(result.effect == (ram[0x1648] ? ACTION_RESUME_EVENT : ACTION_CANCEL_EVENT));
+  }
+}
+
 static void test_search_terrain(void) {
   static const unsigned positions[] = {0,83,84,99,100,103,104,111,112,127,128,255};
   static const unsigned rooms[] = {40,59,NO_DIALOGUE};
@@ -959,6 +1089,8 @@ int main(int argc, char **argv) {
   test_text();
   test_support_cards();
   test_dialogue_actions();
+  test_story_actions();
+  test_story_cards();
   test_choices();
   test_training();
   test_ki_party();

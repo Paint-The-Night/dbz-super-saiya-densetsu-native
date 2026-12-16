@@ -166,6 +166,18 @@ bool load_portrait(Portrait *out, const uint8_t *rom, unsigned speaker) {
   return true;
 }
 
+static bool ends_dialogue(ActionResult result) {
+  switch(result.effect) {
+    case ACTION_CLOSE: case ACTION_EVENT: case ACTION_HIDE_COMPANIONS:
+    case ACTION_ENEMY_FLED: case ACTION_START_BATTLE: case ACTION_RESUME_EVENT:
+    case ACTION_CANCEL_EVENT: case ACTION_RESUME_FIELD: case ACTION_TRANSFORM:
+    case ACTION_EXIT_TRAINING: case ACTION_NEXT_MATCH: case ACTION_TRAIN:
+    case ACTION_BUY: case ACTION_SELL: return true;
+    case ACTION_HEAL_FADE: return result.event != 0;
+    default: return false;
+  }
+}
+
 bool advance_dialogue(DialogueCue *cue, ActionResult *result, DialogueCursor *cursor,
                       DialogueState *state, const uint8_t *rom) {
   *result = (ActionResult){.effect=ACTION_CONTINUE};
@@ -182,8 +194,7 @@ bool advance_dialogue(DialogueCue *cue, ActionResult *result, DialogueCursor *cu
         *cursor = next;
         continue;
       }
-      if(result->effect == ACTION_EXIT_TRAINING || result->effect == ACTION_CLOSE || result->effect == ACTION_EVENT ||
-         result->effect == ACTION_HIDE_COMPANIONS) next.ended = true;
+      if(ends_dialogue(*result)) next.ended = true;
     }
     *cursor = next;
     return true;
@@ -194,10 +205,7 @@ ActionResult answer_dialogue(DialogueCursor *cursor, DialogueState *state, unsig
   ActionResult result = choose_reply(&cursor->choice, state, pressed);
   if(result.effect == ACTION_REDIRECT)
     *cursor = (DialogueCursor){.script=result.script};
-  else if(result.effect == ACTION_NEXT_MATCH || result.effect == ACTION_BUY || result.effect == ACTION_SELL ||
-          result.effect == ACTION_CLOSE || result.effect == ACTION_TRAIN || result.effect == ACTION_EVENT ||
-          (result.effect == ACTION_HEAL_FADE && result.event))
-    cursor->ended = true;
+  else if(ends_dialogue(result)) cursor->ended = true;
   return result;
 }
 
