@@ -60,7 +60,7 @@ static bool same_stats(const EnemyParty *party, const uint8_t *ram) {
   return true;
 }
 
-static void predict_opening(BattleCheck *c, const uint8_t *ram) {
+static void read_team_power(BattleCheck *c, const uint8_t *ram) {
   Combatants allies = {0}, enemies = {0};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const uint8_t *p = ram + 0xb00 + 32 * i;
@@ -72,6 +72,10 @@ static void predict_opening(BattleCheck *c, const uint8_t *ram) {
   }
   c->allies = average_power(&allies);
   c->enemies = average_power(&enemies);
+}
+
+static void predict_opening(BattleCheck *c, const uint8_t *ram) {
+  read_team_power(c, ram);
   c->rng = streams(ram);
   c->openingFlags = ram[0xea2] & 63;
   BattleOpening result = roll_opening(c->allies, c->enemies, !(ram[0x1ae] & 128),
@@ -391,7 +395,7 @@ static void predict_ki(BattleCheck *c, const uint8_t *ram) {
 
 static bool predict_return(BattleCheck *c, const uint8_t *ram) {
   if((ram[0x1648] & 128) && ram[0x1d8] == 4) return false;
-  Encounter b = {.phase=VICTORY, .rules=battle_rules(&c->assets)};
+  Encounter b = {.phase=c->exitPhase, .rules=battle_rules(&c->assets)};
   read_slots(&b.enemies, ram, 0x40);
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const uint8_t *p = ram + 0xb00 + 32*i;
@@ -434,9 +438,9 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type, unsigned y) {
   switch(site) {
     case 0x06e85c:
-      if(!c->awarded) return;
-      c->awarded = false;
+      if(c->exitPhase == NO_BATTLE) return;
       c->returning = mapped && predict_return(c, ram);
+      c->exitPhase = NO_BATTLE;
       if(!c->returning) c->skipped++;
       break;
     case 0x06e8ed:
@@ -616,7 +620,7 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
       c->failed |= !same_hero(&c->hero, read_hero(ram + 0xb00 + c->heroOffset)) ||
                    ram[0x1f] != (c->growth == LEVEL_UP ? 128 : 0);
       c->awards++;
-      c->awarded = true;
+      c->exitPhase = VICTORY;
       c->awarding = false;
       break;
     case 0x01f611:
@@ -660,6 +664,46 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
           c->failed |= c->backdrop.tiles[y][x] != word(ram + 0x4000 + 2*(y*BACKDROP_SIDE+x));
       c->painting = false;
       c->backdrops++;
+      break;
+    case 0x01d4d5:
+      if(!mapped) { c->skipped++; return; }
+      c->checkingScript = true;
+      c->openingScript = 0;
+      if(!(ram[0xea2] & 32)) {
+        if(ram[0xea2] & 128) c->openingScript = 11;
+        else if(ram[0xea2] & 64) c->openingScript = 12;
+      }
+      break;
+    case 0x01d4fe:
+      if(!c->checkingScript) return;
+      c->checkingScript = false;
+      c->failed |= ram[0x72e] != 0;
+      if(c->openingScript) {
+        c->failed |= word(ram+0x72c) != c->openingScript || word(ram+0x72a) ||
+                     ram[0x71b] != 128;
+      }
+      if(c->openingScript == 11) {
+        c->exitPhase = ENEMY_FLED;
+        c->retreats++;
+      }
+      c->openingScripts++;
+      break;
+    case 0x01ad04: {
+      if(!mapped) { c->skipped++; return; }
+      read_team_power(c, ram);
+      c->escapeRng = streams(ram);
+      EscapeRule rule = ram[0xc41] & 64 ? ESCAPE_BLOCKED :
+                        ram[0xc41] & 32 ? ESCAPE_GUARANTEED : ESCAPE_NORMAL;
+      BattleOpening opening = ram[0xea2] & 64 ? RARE_OPENING : STANDARD_OPENING;
+      c->escaped = roll_escape(c->allies, c->enemies, opening, rule, &c->escapeRng);
+      c->escaping = true;
+      break;
+    }
+    case 0x01ad2b:
+      if(!c->escaping) return;
+      c->failed |= y != (c->escaped ? 13u : 14u) || !same_streams(c->escapeRng, ram);
+      c->escaping = false;
+      c->escapeChecks++;
       break;
     case 0x01f871:
       if(mapped) predict_opening(c, ram);

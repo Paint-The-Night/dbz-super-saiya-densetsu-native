@@ -63,6 +63,19 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
   return true;
 }
 
+static BattleOpening field_opening(const Encounter *b, RandomStreams *rng) {
+  Combatants heroes = {0}, enemies = {0};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &b->heroes[i];
+    if(hero->active && hero->hp) heroes.power[heroes.count++] = hero->power;
+  }
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    const Enemy *enemy = &b->enemies.slots[i];
+    if(enemy->present) enemies.power[enemies.count++] = enemy->power;
+  }
+  return roll_opening(average_power(&heroes), average_power(&enemies), true, true, rng);
+}
+
 bool begin_field_encounter(Encounter *b, BattleRules rules, const FieldParty *party,
                            const EnemyFormation *groups, size_t count, unsigned group,
                            RandomStreams *rng) {
@@ -73,13 +86,15 @@ bool begin_field_encounter(Encounter *b, BattleRules rules, const FieldParty *pa
   RandomStreams rolls = *rng;
   if(!prepare_enemy_party(&enemies, &groups[group], rules.catalog, &rolls) ||
      !begin_encounter(b, rules, group, party->heroes, &enemies, &party->hand)) return false;
+  b->opening = field_opening(b, &rolls);
+  if(b->opening == POWER_OPENING) b->phase = ENEMY_FLED;
   *rng = rolls;
   return true;
 }
 
 bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
                      RandomStreams *rng, uint8_t phase) {
-  if(b->phase != VICTORY || !party || !deck || !rng || !b->rules.growth ||
+  if((b->phase != VICTORY && b->phase != ENEMY_FLED) || !party || !deck || !rng || !b->rules.growth ||
      b->hand.count > HAND_SIZE) return false;
   FieldParty next = {.hand=b->hand};
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) next.enemyTypes[i] = b->enemies.slots[i].type;

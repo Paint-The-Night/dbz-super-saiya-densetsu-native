@@ -152,16 +152,34 @@ static unsigned opening_threshold(uint32_t allies, uint32_t enemies) {
   return at_least(allies / 5, enemies) ? 30 : 40;
 }
 
+/* The cartridge discards values 101 through 127 before comparing. */
+static unsigned draw_percent(RandomStreams *rng) {
+  unsigned draw;
+  do {
+    draw = next_random(&rng->first) % 128;
+  } while(draw > 100);
+  return draw;
+}
+
 BattleOpening roll_opening(uint32_t allies, uint32_t enemies, bool enabled,
                            bool allowPower, RandomStreams *rng) {
   if(!enabled) return STANDARD_OPENING;
   if(rng->first % 32 == 31) return RARE_OPENING;
   if(!allowPower) return STANDARD_OPENING;
-  unsigned draw;
-  do {
-    draw = next_random(&rng->first) % 128;
-  } while(draw > 100);
-  return draw < opening_threshold(allies, enemies) ? POWER_OPENING : STANDARD_OPENING;
+  return draw_percent(rng) < opening_threshold(allies, enemies) ? POWER_OPENING : STANDARD_OPENING;
+}
+
+bool roll_escape(uint32_t allies, uint32_t enemies, BattleOpening opening,
+                 EscapeRule rule, RandomStreams *rng) {
+  if(rule == ESCAPE_BLOCKED) return false;
+  if(rule == ESCAPE_GUARANTEED || opening == RARE_OPENING) return true;
+  unsigned threshold = 25;
+  if(at_least(allies, enemies)) {
+    if(!at_least(allies, 2 * enemies)) threshold = 40;
+    else if(!at_least(allies, 4 * enemies)) threshold = 50;
+    else threshold = 77;
+  }
+  return draw_percent(rng) < threshold;
 }
 
 bool position_enemies(EnemyParty *party, const EnemyCatalog *catalog) {

@@ -89,6 +89,9 @@
       "verify": true,
       "extended": true,
       "expected_counts": {
+        "opening_script_checks": 1,
+        "enemy_retreats": 1,
+        "party_return_checks": 1,
         "actor_checks": 3644,
         "actor_occupied": 573,
         "actor_skipped": 0,
@@ -152,6 +155,8 @@
       "verify": true,
       "extended": true,
       "expected_counts": {
+        "opening_script_checks": 1,
+        "enemy_retreats": 0,
         "round_move_checks": 1,
         "initiative_checks": 1,
         "accuracy_checks": 1,
@@ -178,6 +183,8 @@
       "verify": true,
       "extended": true,
       "expected_counts": {
+        "opening_script_checks": 1,
+        "enemy_retreats": 0,
         "round_move_checks": 2,
         "enemy_command_checks": 2,
         "enemy_hand_checks": 3,
@@ -215,6 +222,8 @@
       "verify": true,
       "extended": true,
       "expected_counts": {
+        "opening_script_checks": 1,
+        "enemy_retreats": 0,
         "round_move_checks": 1,
         "initiative_checks": 1,
         "accuracy_checks": 1,
@@ -241,6 +250,8 @@
       "verify": true,
       "extended": true,
       "expected_counts": {
+        "opening_script_checks": 1,
+        "enemy_retreats": 0,
         "formation_checks": 1,
         "enemy_stat_checks": 1,
         "enemy_card_checks": 5,

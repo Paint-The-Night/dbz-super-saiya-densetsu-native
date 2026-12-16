@@ -82,7 +82,10 @@ The second fight starts with zero accumulated rewards. The report's
 ## Other outcomes
 
 The 5,700-frame `ja_flight_event` scene starts north 13 frames earlier
-and the enemy flees. Keep all five paths for regression testing. The game
+and the enemy flees. The standalone test follows the formation and card
+draws through the retreat roll and field return. The desktop report
+requires one enemy retreat, one party return and zero commands or hits.
+The game
 still executes the original timed combat code. The engine predicts
 battle setup, damage, HP, Ki and rewards at routine boundaries. The
 [portable victory test](portable.md#two-hit-victory-in-portable-c) checks

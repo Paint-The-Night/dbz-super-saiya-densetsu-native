@@ -7,7 +7,8 @@ typedef struct BattleCheck {
   BattleAssets assets;
   FieldParty field;
   RandomStreams fieldRng;
-  bool awarded, returning;
+  BattlePhase exitPhase;
+  bool returning;
   unsigned returns;
   RoundOrders orders;
   RandomStreams orderRng;
@@ -49,7 +50,10 @@ typedef struct BattleCheck {
   unsigned heroOffset, rewardStarts, defeats, awards;
   bool starting, scoring, awarding;
   bool opening, comparePower;
-  unsigned openings;
+  unsigned openings, openingScripts, retreats, escapeChecks;
+  bool checkingScript, escaping, escaped;
+  uint16_t openingScript;
+  RandomStreams escapeRng;
   uint32_t allies, enemies;
   uint8_t openingFlags;
   EnemyParty party;

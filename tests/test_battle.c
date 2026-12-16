@@ -314,7 +314,26 @@ static void test_round(void) {
   CHECK(next_turn(&round, &rng).side == ROUND_OVER && rng.first == 0);
 }
 
+static void test_escape(void) {
+  const unsigned power[] = {99,100,199,200,399,400};
+  const unsigned threshold[] = {25,40,40,50,50,77};
+  for(unsigned i = 0; i < sizeof power / sizeof *power; i++) {
+    for(unsigned seed = 0; seed < 128; seed++) {
+      RandomStreams rng = {seed, 77};
+      bool success = roll_escape(power[i], 100, STANDARD_OPENING, ESCAPE_NORMAL, &rng);
+      CHECK(rng.first % 128 <= 100 && rng.second == 77);
+      CHECK(success == (rng.first % 128 < threshold[i]));
+    }
+  }
+  RandomStreams rng = {100,1234};
+  CHECK(roll_escape(1, 999, RARE_OPENING, ESCAPE_NORMAL, &rng));
+  CHECK(!roll_escape(1, 999, RARE_OPENING, ESCAPE_BLOCKED, &rng));
+  CHECK(roll_escape(1, 999, STANDARD_OPENING, ESCAPE_GUARANTEED, &rng));
+  CHECK(rng.first == 100 && rng.second == 1234);
+}
+
 int main(void) {
+  test_escape();
   test_round();
   test_charge();
   test_tactics();

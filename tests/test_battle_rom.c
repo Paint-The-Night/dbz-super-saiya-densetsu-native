@@ -80,6 +80,7 @@ static void run(unsigned routine) {
               pc, ram[0], ram[1], ram[2], check.card.attack, check.card.defense, check.card.suit);
     }
     CHECK(!check.failed && !check.skipped);
+    if(entry == 0x01ad04 && pc == 0x01ad2b) return;
     if(entry == 0x019fbc && (pc == 0x01a052 || pc == 0x019f50 || pc == 0x019d4c)) return;
     if(entry == 0x019cfc && pc == 0x019d4c) return;
     if(entry == 0x019ecb && (pc == 0x019fa4 || pc == 0x019f50 || pc == 0x019d4c)) return;
@@ -1439,8 +1440,13 @@ static void test_openings(void) {
     run(0x01f871);
     CHECK((ram[0xea2] >> 6) < 3);
     results[ram[0xea2] >> 6]++;
+    run(0x01d4d5);
+    ram[0xc41] = (i / 32 % 4) * 32;
+    run(0x01ad04);
   }
   CHECK(check.openings == 8192 && results[0] && results[1] && results[2]);
+  CHECK(check.openingScripts == 8192 && check.retreats == results[2]);
+  CHECK(check.escapeChecks == 8192);
 }
 
 static void test_party_return(void) {
@@ -1471,7 +1477,7 @@ static void test_party_return(void) {
       card[4] = 8-i;
       card[5] = i;
     }
-    check.awarded = true;
+    check.exitPhase = VICTORY;
     run(0x06e835);
     CHECK(check.returns == before + mask);
   }

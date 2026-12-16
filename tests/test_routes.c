@@ -9,16 +9,43 @@
 static uint8_t *rom;
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "line %d: %s\n", __LINE__, #expr); exit(1); } } while(0)
 
+static void check_card(BattleCard actual, BattleCard expected) {
+  CHECK(actual.attack == expected.attack && actual.defense == expected.defense &&
+        actual.suit == expected.suit);
+}
+
+static void starting_party(FieldParty *field, const BattleAssets *assets) {
+  RandomStreams opening = {0};
+  refill_hand(&field->hand, &assets->deck, &opening, 0);
+  CHECK(opening.first == 0x7f27 && opening.second == 0x33dd);
+  field->heroes[0] = (Hero){.active=true, .level=1};
+  field->heroes[1] = (Hero){.active=true, .type=1, .path=2, .level=1};
+  for(unsigned i = 0; i < 2; i++) {
+    Hero *hero = &field->heroes[i];
+    const Level *start = &assets->growth[hero->path].levels[0];
+    hero->power = start->powerGain;
+    hero->hp = hero->maxHp = start->maxHp;
+    hero->ki = hero->maxKi = start->kiGain;
+    hero->rating = start->rating;
+  }
+}
+
 /* The scene change between field and combat advances both random
  * streams. Seed from the first instruction at $01:F692, then let the
- * portable engine consume all the draws through $01:F83C. */
+ * portable engine consume all the draws through the enemy retreat at $01:F90E. */
 static void test_first_party(unsigned group) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets, rom));
-  EnemyParty party = {0};
+  FieldParty field = {0};
+  starting_party(&field, &assets);
+  Encounter b = {0};
   RandomStreams rng = {0x0fa8, 0x8c5f};
-  CHECK(group < REV1_GROUPS);
-  CHECK(prepare_enemy_party(&party, &assets.groups[group], &assets.catalog, &rng));
+  CHECK(begin_field_encounter(&b, battle_rules(&assets), &field, assets.groups,
+                              REV1_GROUPS, group, &rng));
+  CHECK(b.phase == ENEMY_FLED && b.opening == POWER_OPENING);
+  CHECK(!battle_confirm(&b, 0) && !b.rewards.experience);
+  PlayerHand original = field.hand;
+  EnemyParty party = b.enemies;
   CHECK(party.count == 1 && party.layout == 0);
   const Enemy *enemy = &party.slots[0];
   CHECK(enemy->present && enemy->type == 4 && enemy->level == 2 && enemy->school == 3);
@@ -51,7 +78,13 @@ static void test_first_party(unsigned group) {
     CHECK(card.attack == cards[i].attack && card.defense == cards[i].defense &&
           card.suit == cards[i].suit);
   }
-  CHECK(rng.first == 0x984a && rng.second == 0x9305);
+  CHECK(rng.first == 0xf983 && rng.second == 0x9305);
+  CHECK(return_to_field(&b, &field, &assets.deck, &rng, 0));
+  CHECK(b.phase == NO_BATTLE && field.heroes[0].hp == 80 && field.heroes[1].hp == 77);
+  CHECK(field.heroes[0].ki == 12 && !field.heroes[0].experience);
+  CHECK(field.heroes[1].ki == 12 && !field.heroes[1].experience);
+  CHECK(field.hand.count == HAND_SIZE && rng.first == 0xf983 && rng.second == 0x9305);
+  for(unsigned i = 0; i < HAND_SIZE; i++) check_card(field.hand.cards[i], original.cards[i]);
 }
 
 typedef enum { ESCAPE_ROUTE, BASIC_ROUTE, TECHNIQUE_ROUTE, FOLLOW_UP_ROUTE, DISABLE_ROUTE } BattleRoute;
@@ -72,11 +105,6 @@ static void replay_commands(Encounter *b, const unsigned *pressed, unsigned star
     if(menu->step == CHOOSE_HERO) frame += menu->moveIndices[menu->hero] ? 49 : 71;
   }
   CHECK(b->phase == TAKING_TURNS && b->hand.count == 3);
-}
-
-static void check_card(BattleCard actual, BattleCard expected) {
-  CHECK(actual.attack == expected.attack && actual.defense == expected.defense &&
-        actual.suit == expected.suit);
 }
 
 /* The replay supplies random samples at animation boundaries. Both hands
@@ -132,25 +160,14 @@ static void test_victory(unsigned group, const unsigned *pressed, BattleRoute ro
   bool technique = route == TECHNIQUE_ROUTE;
   BattleAssets assets;
   CHECK(load_battle_assets(&assets, rom));
-  RandomStreams opening = {0};
-  refill_hand(&field->hand, &assets.deck, &opening, 0);
-  CHECK(opening.first == 0x7f27 && opening.second == 0x33dd);
-  field->heroes[0] = (Hero){.active=true, .level=1};
-  field->heroes[1] = (Hero){.active=true, .type=1, .path=2, .level=1};
-  for(unsigned i = 0; i < 2; i++) {
-    Hero *hero = &field->heroes[i];
-    const Level *start = &assets.growth[hero->path].levels[0];
-    hero->power = start->powerGain;
-    hero->hp = hero->maxHp = start->maxHp;
-    hero->ki = hero->maxKi = start->kiGain;
-    hero->rating = start->rating;
-  }
+  starting_party(field, &assets);
   Encounter battle = {0};
   RandomStreams rng = {0x5869, 0x7fcd};
   CHECK(group == 0);
   CHECK(begin_field_encounter(&battle, battle_rules(&assets), field, assets.groups,
                               REV1_GROUPS, group, &rng));
-  CHECK(rng.first == 0x2413 && rng.second == 0x3503);
+  CHECK(battle.opening == STANDARD_OPENING);
+  CHECK(rng.first == 0x8641 && rng.second == 0x3503);
   Enemy *enemy = &battle.enemies.slots[0];
   CHECK(battle.enemies.count == 1 && enemy->present && enemy->type == 3);
   CHECK(enemy->hp == 45 && enemy->power == 338 && enemy->defense == 20);
@@ -194,7 +211,8 @@ static void test_second_encounter(const FieldParty *field, unsigned group) {
   CHECK(group == 0 && field->enemyTypes[0] == 3);
   CHECK(begin_field_encounter(&b, battle_rules(&assets), field, assets.groups,
                               REV1_GROUPS, group, &rng));
-  CHECK(rng.first == 0x9a8e && rng.second == 0xad9b);
+  CHECK(b.opening == STANDARD_OPENING);
+  CHECK(rng.first == 0x04d7 && rng.second == 0xad9b);
   CHECK(b.phase == ENTER_COMMANDS && !b.rewards.experience);
   CHECK(b.heroes[0].hp == 80 && b.heroes[0].ki == 6 && b.heroes[0].experience == 7);
   CHECK(b.heroes[1].hp == 77 && b.heroes[1].ki == 12 && b.heroes[1].experience == 7);

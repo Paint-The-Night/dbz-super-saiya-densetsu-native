@@ -22,10 +22,11 @@ typedef struct {
   bool ready;
 } RoundOrders;
 
-typedef enum { NO_BATTLE, ENTER_COMMANDS, TAKING_TURNS, NEED_CARDS, VICTORY, DEFEAT } BattlePhase;
+typedef enum { NO_BATTLE, ENTER_COMMANDS, TAKING_TURNS, NEED_CARDS, VICTORY, DEFEAT, ENEMY_FLED } BattlePhase;
 typedef struct {
   BattleRules rules;
   BattlePhase phase;
+  BattleOpening opening;
   unsigned group;
   Hero heroes[ALLY_SLOTS];
   EnemyParty enemies;
@@ -97,12 +98,13 @@ typedef struct {
 } FieldParty;
 
 /* Start a normal field battle using the group selected by tick_field.
+ * The opening roll can end it immediately with ENEMY_FLED.
  * Initialize the encounter to zero once, then reuse it after return_to_field. */
 bool begin_field_encounter(Encounter *battle, BattleRules rules, const FieldParty *party,
                            const EnemyFormation *groups, size_t count, unsigned group,
                            RandomStreams *rng);
 
-/* Ordinary victory. Preserve previously fallen heroes in the supplied field
+/* Ordinary victory or enemy retreat. Preserve previously fallen heroes in the supplied field
  * party. The caller supplies the random streams and phase at the final deal. */
 bool return_to_field(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
                      RandomStreams *rng, uint8_t phase);

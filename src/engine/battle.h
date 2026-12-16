@@ -146,12 +146,18 @@ typedef struct {
   unsigned count;
 } Combatants;
 
+/* A rare opening catches the enemy off guard. A successful power
+ * comparison makes the enemy flee before the party chooses commands. */
 typedef enum { STANDARD_OPENING, RARE_OPENING, POWER_OPENING } BattleOpening;
+typedef enum { ESCAPE_NORMAL, ESCAPE_BLOCKED, ESCAPE_GUARANTEED } EscapeRule;
 
 /* Empty or oversized teams return the division-by-zero sentinel 0xffffff. */
 uint32_t average_power(const Combatants *team);
 BattleOpening roll_opening(uint32_t allies, uint32_t enemies, bool enabled,
                            bool allowPower, RandomStreams *rng);
+/* Resolve the player's escape choice. Script overrides take precedence. */
+bool roll_escape(uint32_t allies, uint32_t enemies, BattleOpening opening,
+                 EscapeRule rule, RandomStreams *rng);
 enum { BATTLE_WIDTH = 256, BATTLE_HEIGHT = 224 };
 typedef struct { uint16_t color[BATTLE_HEIGHT][BATTLE_WIDTH]; } BattleImage;
 /* Overlay the initial standing poses onto a caller-provided BGR555 image. */

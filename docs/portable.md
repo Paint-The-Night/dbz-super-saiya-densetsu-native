@@ -273,9 +273,9 @@ values for the opening, menus and battle. It uses an empty object list
 because no object alters this path. It reads the two downward menu
 presses and confirmation, then runs the 59-tick takeoff. A single up
 press starts flight. The fourth encounter check while moving selects
-group 3 at frame 3,540. The fixture hands that result to the pause
-routine and checks enemy preparation before skipping combat. It no longer sets the flight speed or
-injects a stop at a predetermined field update.
+group 3 at frame 3,540. The C engine rolls the enemy retreat during
+formation setup and returns the unchanged hand to the field. The replay
+supplies the end of the dialogue and resumes the encounter clock.
 
 The 361 movement steps and 178 row updates reproduce the original
 trajectory. The reference digest covers player X, player Y, camera X
@@ -312,20 +312,40 @@ can defer dealing, so the individual steps are also callable separately.
 - $01:F871 can select a rare opening directly from the first seed.
   Otherwise it can compare the two teams' mean powers and roll against
   a threshold of 10, 20, 30 or 40 out of 101. The original compares the
-  low 16 bits first. The opening names describe how the two flags at
-  $0EA2 are selected. Their downstream effects still need verification.
+  low 16 bits first. At $01:D4D5 the game selects the opening dialogue.
+  In ordinary battles a successful power roll selects script $0B
+  (the enemy flees). A rare roll selects $0C (the enemy is off guard).
+  The latter still leads to commands. The special script flag $20
+  suppresses both messages.
 
 The standalone field test uses the group selected at frame 3,540. It
 supplies the observed seeds 0FA8 and 8C5F at battle entry on frame 3,713.
-It checks the single type 4 enemy, all five cards and the resulting
-984A and 9305 seeds. The intervening dialogue and elapsed frame timing
-still come from the reference replay.
+The single type 4 enemy and all five cards leave seeds $984A and $9305.
+The opening advances the first stream to $F983, giving a draw of 3.
+The enemy flees. The field party keeps its cards, HP, Ki and experience.
+The replay still supplies dialogue timing.
 
 `battle_setup_equivalence` runs the cartridge routines in the reference
 CPU. It compares 224 formations and hands, 434 stat initializations,
 860,160 individual draws covering every type and relevant seed combination,
-and 8,192 opening cases. Desktop verification also checks these results
+and 8,192 cases each for opening selection, dialogue dispatch and
+player escape. Desktop verification also checks these results
 at routine boundaries while the timed game code remains in control.
+
+### Player escape
+
+The player's escape choice uses a separate roll. At $01:AD04 the game
+checks for a blocked escape and then a guaranteed escape. Otherwise
+$03:80BA allows escape without a draw against an off-guard enemy. For
+a normal attempt, `roll_escape` compares the team's average power to
+one, two and four times the enemy average using the same low-word-first
+comparison as the opening. The four success thresholds are 25, 40, 50
+and 77 out of 101. The first random stream discards draws above 100.
+
+The CPU test compares the selected script ($0D on success, $0E on
+failure) and both random streams at $01:AD2B. The function resolves
+the choice only. The field replay exercises an enemy retreat. It does
+not yet play through a player escape menu or a failed escape penalty.
 
 ### Enemy placement and drawing
 
@@ -857,7 +877,7 @@ readers and executes no cartridge instructions.
    with the chosen cards. Enemy move cycle positions carry over. On `VICTORY`
    the heroes already have their experience and level gains. On `DEFEAT`
    no rewards are distributed.
-5. After ordinary victories call `return_to_field` with a persistent
+5. After ordinary victories or enemy retreats call `return_to_field` with a persistent
    `FieldParty` initialized to zero for a new game. Pass it to
    `begin_field_encounter` for the next group. The completed battle enters
    `NO_BATTLE`, preventing a second refill.
@@ -869,7 +889,8 @@ when the fighter cannot afford that move still stops before execution.
 See `tests/test_encounter.c`
 for synthetic battles and `tests/test_routes.c` for recorded inputs.
 The latter supplies scene delays, encounter seeds and reaction samples
-from the reference runs. It skips the escape sequence on the flight route.
+from the reference runs. On the flight route, `ENEMY_FLED` ends the
+encounter before any command or experience award.
 
 ### Dealing a second round
 
@@ -1001,8 +1022,9 @@ For a new game, populate the initial heroes and deal the starting hand
 into a zeroed `FieldParty`. Initialize `Encounter` to zero. After
 `tick_field` reports `ENCOUNTER_DUE`, pass the selected group index,
 formation table and its length to `begin_field_encounter`. Supply the
-random streams at formation setup. The function prepares enemies and
-opens commands together. It leaves the streams and encounter unchanged
+random streams at formation setup. The function prepares enemies, deals
+their cards and rolls the opening. Inspect `battle.phase` for
+`ENTER_COMMANDS` or `ENEMY_FLED`. It leaves the streams and encounter unchanged
 if either operation fails. Scripted parties can still use
 `begin_encounter` directly.
 

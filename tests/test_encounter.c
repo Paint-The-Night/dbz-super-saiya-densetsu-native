@@ -356,12 +356,16 @@ static void test_field_party(void) {
   BattleRules custom = rules;
   custom.catalog = &opponents;
   const EnemyFormation group = {{1,EMPTY_ENEMY,EMPTY_ENEMY,EMPTY_ENEMY,EMPTY_ENEMY}};
+  /* One power roll and five cards leave the first stream at 1311,
+   * selecting the off-guard opening without another draw. */
+  rng.first = 21;
   RandomStreams before = rng;
   CHECK(!begin_field_encounter(&b, custom, &field, &group, 1, 1, &rng));
   CHECK(!begin_field_encounter(&b, custom, &field, &group, 1, 0, &rng));
   CHECK(rng.first == before.first && rng.second == before.second && b.phase == NO_BATTLE);
   profiles[1].hp = 70;
   CHECK(begin_field_encounter(&b, custom, &field, &group, 1, 0, &rng));
+  CHECK(b.opening == RARE_OPENING && rng.first == 1311);
   CHECK(!b.enemies.slots[3].present && b.enemies.slots[3].card.attack == 8);
   CHECK(b.enemies.slots[2].card.attack == 0 && b.enemies.count == 1);
   CHECK(!begin_field_encounter(&b, custom, &field, &group, 1, 0, &rng));

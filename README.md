@@ -50,8 +50,8 @@ The [battle loop](src/engine/encounter.h) runs four of these routes
 through victory. After the two-round fight the replay
 [returns to the field](docs/portable.md#return-to-the-field), flies east
 and takes the same heroes and cards into a second encounter.
-The fifth checks flight and encounter setup, then
-resumes after a scripted escape. These tests run without an emulator
+On the fifth route the engine rolls an enemy retreat and resumes flight
+without awarding experience. These tests run without an emulator
 and use [recorded timing and random samples](docs/portable.md#battle-loop).
 
 ```sh

@@ -1378,6 +1378,7 @@ void cpu_runOpcode(Cpu *cpu) {
     unsigned site = pc & 0x7fffff;
     bool mapped = !cpu->dp && ((cpu->db & 0x7f) < 0x40 || cpu->db == 0x7e);
     if(active->battle_check && ((site >= 0x01f611 && site <= 0x01f90e) ||
+       site == 0x01d4d5 || site == 0x01d4fe || site == 0x01ad04 || site == 0x01ad2b ||
        site == 0x01f4b6 || site == 0x01f4e8 || site == 0x01f525 ||
        site == 0x059caf || site == 0x059d4a ||
        site == 0x0389f2 || site == 0x038a02 || site == 0x038a07 ||
