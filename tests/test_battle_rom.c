@@ -1,4 +1,5 @@
 #include "engine/dialogue.h"
+#include "story_assets.h"
 #include "engine/encounter.h"
 #include "battle_check.h"
 #include "native.h"
@@ -1632,6 +1633,48 @@ static void test_ki_exercise(void) {
   }
 }
 
+static void test_gravity_training(void) {
+  StoryAssets assets;
+  CHECK(load_story_assets(&assets, rom, 0x100000));
+  for(type = 0; type < 1024; type++) {
+    memset(ram, 0, sizeof ram);
+    Hero leader = {.active=true,.maxHp=type,.hp=(type/10)*3+type%2};
+    put_member(0xb00, leader);
+    uint8_t flags[32] = {0};
+    flags[1] = ram[0x171] = 0xad;
+    run(0x03ccd4);
+    check_training_hp(&leader, flags);
+    CHECK(flags[1] == ram[0x171]);
+  }
+  for(type = 0; type < 12; type++) {
+    for(first = 1; first <= check.assets.growth[0].maximum; first++) {
+      memset(ram, 0, sizeof ram);
+      Hero hero;
+      CHECK(create_hero(&hero, check.assets.growth, &check.assets.catalog, 0, first));
+      put_member(0xb00, hero);
+      GravityLog log = {0};
+      uint8_t flags[32] = {0};
+      StoryCursor story = {0};
+      for(unsigned n = 0; n < 10; n++) {
+        if(n == 5) flags[0] = ram[0x170] = 2;
+        unsigned row = type < 10 ? type : (first+type*n+n)%10;
+        CHECK(select_gravity(&story, 10*(row+1)) && story.group == 91+row);
+        ram[0x1651] = row;
+        ram[0x164c] = story.gravityGoal = n < 5 ? 5 : 10;
+        run(0x03cd10);
+        CHECK(record_gravity_win(&log, &story, flags));
+        CHECK(!memcmp(ram+0x136, log.wins, GRAVITY_ROWS));
+        CHECK(!memcmp(ram+0x170, flags, sizeof flags));
+      }
+      CHECK(!record_gravity_win(&log, &story, flags));
+      run(0x03cd2e);
+      CHECK(award_gravity_training(&story, &log, assets.gravityRewards, &hero, check.assets.growth));
+      compare_member(0xb00, hero);
+      CHECK(!memcmp(ram+0x1610, story.number, 3));
+    }
+  }
+}
+
 static void test_story_party(void) {
   BattleRules rules = battle_rules(&check.assets);
   for(type = 0; type < (1u << ALLY_SLOTS); type++) {
@@ -1766,6 +1809,7 @@ int main(int argc, char **argv) {
   test_ki_exercise();
   test_new_party();
   test_story_party();
+  test_gravity_training();
   test_defense_reduction();
   test_disabled_turns();
   test_disable_moves();

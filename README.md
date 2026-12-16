@@ -77,8 +77,10 @@ include world movement and screen positions. The tests compare 35 transitions
 frame by frame. [Scripted movement](docs/portable.md#scripted-movement)
 handles camera scrolling, takeoff and landing. The Earth map preview
 uses the same sprite graphics loader as story events.
-Of 1,389 story commands, 40 still stop at an unresolved
-instruction. Recognized scene cues can still require host implementation.
+The decoder recognizes all 1,389 story commands. Of these, 124 still
+call 84 distinct scene handlers through the host. The standalone engine
+cannot yet play the whole story. [Battle introductions and gravity training](docs/portable.md#battle-introductions)
+have separate checks against the original routines.
 
 The [story party code](docs/portable.md#story-parties) recruits heroes,
 saves and restores their stats, and selects the roster for each of the

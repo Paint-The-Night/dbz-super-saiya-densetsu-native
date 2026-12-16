@@ -41,6 +41,21 @@ static StoryCommand assignment(unsigned field, unsigned value) {
       c.op = STORY_SET_NUMBER_DIGIT;
       c.detail = field-0x1610;
       break;
+    /* $03:ACD7 clears the command phase after every instruction.
+     * The explicit clear in event 17 has no additional effect. */
+    case 0x1da: if(!value) c.op = STORY_NOOP; break;
+    case 0x725: if(!value) c.op = STORY_RESET_TEXT_TIMER; break;
+    case 0xea1: if(!value) c.op = STORY_HIDE_ENEMIES; break;
+    case 0x164f: if(!value) c.op = STORY_HIDE_OBJECT_ON_RETURN; break;
+    case 0x165f: c.op = STORY_FIELD_STAGE; break;
+    case 0x15e8: c.op = STORY_BATTLE_ANIMATION; break;
+    case 0x1651: if(!value) c.op = STORY_RESET_GRAVITY; break;
+    case 0x1652: c.op = STORY_RESTORE_BEFORE_BATTLE; c.value = !!(value&128); break;
+    case 0x1661: c.op = STORY_BATTLE_STAGE; break;
+    case 0x1662: c.op = STORY_INTERLUDE; break;
+    case 0x1663: if(!value) c.op = STORY_RESET_INTERLUDE_PART; break;
+    case 0x1664: c.op = STORY_SKIP_INTRO; c.value = !!(value&128); break;
+    case 0x1665: c.op = STORY_INTRO_VARIANT; break;
     case 0x164b: c.op = STORY_BATTLE_VARIANT; break;
     case 0x164c: c.op = STORY_HERO_PATH; break;
     case 0x164d: c.op = STORY_LEVEL_GAIN; break;
@@ -118,6 +133,14 @@ static StoryCommand decode(const uint8_t *p) {
       if(arg == 10) return (StoryCommand){.op=STORY_LAND};
       if(arg == 18) return (StoryCommand){.op=STORY_FIXED_BATTLE};
       if(arg == 56) return (StoryCommand){.op=STORY_TRAIN_HERO};
+      if(arg == 24) return (StoryCommand){.op=STORY_REMOVE_KIND};
+      if(arg == 28) return (StoryCommand){.op=STORY_CAPTURE_VIEW};
+      if(arg == 31) return (StoryCommand){.op=STORY_MERGE_FLAGS,.detail=19};
+      if(arg == 55) return (StoryCommand){.op=STORY_TRANSITION,.value=6};
+      if(arg == 80) return (StoryCommand){.op=STORY_CHECK_TRAINING_HP};
+      if(arg == 81) return (StoryCommand){.op=STORY_GRAVITY_WIN};
+      if(arg == 82) return (StoryCommand){.op=STORY_GRAVITY_REWARD};
+      if(arg == 83) return (StoryCommand){.op=STORY_GRAVITY_REMAINING};
       if(arg == 90) return (StoryCommand){.op=STORY_REMOVE_HERO};
       return (StoryCommand){.op=STORY_SCENE,.value=arg};
     case 28: return (StoryCommand){.op=STORY_RECRUIT,.value=arg,.detail=p[2]};
@@ -169,6 +192,8 @@ static bool load_paths(StoryAssets *assets, const uint8_t *rom) {
 
 bool load_story_assets(StoryAssets *assets, const uint8_t *rom, size_t size) {
   if(!assets || !rom || size < BANK+0xe035 || !load_paths(assets, rom)) return false;
+  for(unsigned i = 0; i < GRAVITY_ROWS; i++)
+    assets->gravityRewards[i] = word(rom+0x1cdb1+2*i);
   /* $05:C20D counts down before applying a repeated two-byte mask. */
   for(unsigned direction = 0; direction < 2; direction++) {
     for(unsigned frame = 0; frame < STORY_FADE_FRAMES; frame++) {
@@ -187,6 +212,16 @@ bool load_story_assets(StoryAssets *assets, const uint8_t *rom, size_t size) {
     assets->offsets[i] = offset;
     indices[offset-FIRST] = i+1;
     assets->commands[i] = decode(p);
+    /* A shared operand has three different consumers. Retain the
+     * meaning selected by the following scene or the map return. */
+    if(*p == 19 && word(p+1) == 0x164f && offset+6 <= LIMIT) {
+      if(p[4] == 27 && p[5] == 24)
+        assets->commands[i] = (StoryCommand){.op=STORY_SELECT_KIND,.value=p[3]};
+      else if(p[4] == 27 && p[5] == 31)
+        assets->commands[i] = (StoryCommand){.op=STORY_SELECT_FLAGS,.value=p[3]};
+      else if(p[4] == 12 && p[5] == 24)
+        assets->commands[i] = (StoryCommand){.op=STORY_HIDE_OBJECT_ON_RETURN,.value=!!(p[3]&128)};
+    }
     offset += lengths[*p];
   }
   if(offset != LIMIT) return false;
@@ -197,6 +232,10 @@ bool load_story_assets(StoryAssets *assets, const uint8_t *rom, size_t size) {
   }
   for(unsigned i = 0; i < REV1_COMMANDS; i++) {
     StoryCommand *c = &assets->commands[i];
+    /* Scene 81 reads the win target from the same parameter used by
+     * the party scenes for a growth path. */
+    if(c->op == STORY_HERO_PATH && i+1 < REV1_COMMANDS &&
+       assets->commands[i+1].op == STORY_GRAVITY_WIN) c->op = STORY_GRAVITY_GOAL;
     if((c->op == STORY_WALK || c->op == STORY_WALK_WITH_SCROLL) && c->value >= REV1_PATHS) return false;
     if(c->op == STORY_MOVE_ACTOR && c->detail >= REV1_PATHS) return false;
     if(c->op == STORY_DIALOGUE && c->value >= FIELD_SCRIPTS) return false;

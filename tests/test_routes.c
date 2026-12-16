@@ -1042,6 +1042,116 @@ static void test_scene_battle(void) {
   CHECK(cursor.ended && lines && transitions == 2 && !cast.actors[0].present && flags[3] == 32);
 }
 
+/* Follow the event across repeated visits. Battle results are supplied
+ * at the script boundary so the test isolates the training rules. */
+static void test_gravity_route(void) {
+  StoryAssets story;
+  BattleAssets assets;
+  CHECK(load_story_assets(&story, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom));
+  StoryProgram program = story_program(&story);
+  Hero leader;
+  CHECK(create_hero(&leader, assets.growth, &assets.catalog, 0, 1));
+  uint32_t initial = leader.experience, total = 0;
+  GravityLog log = {0};
+  uint8_t flags[STORY_BYTES] = {0};
+  DialogueState state = {.flags=flags,.heroes=&leader};
+  for(unsigned visit = 0; visit <= 10; visit++) {
+    unsigned wins = visit ? visit-1 : 0;
+    if(wins == 5) flags[0] = 2;
+    StoryCursor cursor;
+    CHECK(begin_story(&cursor, &program, 69));
+    unsigned battles = 0, awards = 0, transitions = 0;
+    for(unsigned step = 0; step < 30 && !cursor.ended; step++) {
+      StoryCommand cue;
+      CHECK(step_story(&cursor, &program, flags, &cue));
+      switch(cue.op) {
+        case STORY_GRAVITY_REMAINING:
+          CHECK(cursor.number[0] == (wins ? 138-wins : 129));
+          CHECK(cursor.number[1] == (wins ? 255 : 128));
+          break;
+        case STORY_DIALOGUE: {
+          CHECK(cue.value == 293 || (cue.value == 341 && awards == 1));
+          DialogueCursor text = {.script=cue.value};
+          while(!text.ended) {
+            DialogueCue line;
+            ActionResult result;
+            CHECK(advance_dialogue(&line, &result, &text, &state, rom));
+            if(result.effect == ACTION_CHOICE) {
+              for(unsigned n = 0; n < wins; n++)
+                CHECK(answer_dialogue(&text, &state, 1u<<PAD_DOWN).effect == ACTION_CHOICE);
+              CHECK(answer_dialogue(&text, &state, 1u<<PAD_A).effect == ACTION_CONTINUE);
+              CHECK(select_gravity(&cursor, state.gravity));
+            } else if(result.effect == ACTION_SOUND) CHECK(cue.value == 341 && line.value == PLAY_TIMED_SOUND);
+            else CHECK(result.effect == ACTION_CONTINUE || result.effect == ACTION_CLOSE);
+          }
+          break;
+        }
+        case STORY_TRAINING_BATTLE:
+          CHECK(cursor.group == 91+wins);
+          CHECK(resolve_story_battle(&cursor, visit != 0));
+          battles++;
+          break;
+        case STORY_GRAVITY_WIN:
+          CHECK(cursor.gravityGoal == (wins < 5 ? 5 : 10));
+          CHECK(record_gravity_win(&log, &cursor, flags));
+          total += story.gravityRewards[wins];
+          break;
+        case STORY_GRAVITY_REWARD:
+          CHECK(award_gravity_training(&cursor, &log, story.gravityRewards, &leader, assets.growth));
+          CHECK(cursor.number[2] == 255 && leader.experience == initial+total);
+          awards++;
+          break;
+        case STORY_SET_MAP: case STORY_LEAVE_ROOM: case STORY_RESET_TRAINING:
+          CHECK(apply_story_view(&state, cue));
+          break;
+        case STORY_TRANSITION:
+          CHECK(cue.value == 6 && state.map == (visit == 5 ? 1 : 16));
+          transitions++;
+          break;
+        case STORY_RESET_GRAVITY: case STORY_SET_GROUP: case STORY_GRAVITY_GOAL:
+        case STORY_IF_FLAG: case STORY_CLEAR_WINDOW: case STORY_KEEP_WINDOW: case STORY_END: break;
+        default: CHECK(false);
+      }
+    }
+    CHECK(cursor.ended && battles == 1 && flags[16] == visit);
+    CHECK(transitions == (visit == 5 || visit == 10) && awards == (visit == 10));
+  }
+  CHECK(leader.level > 1 && total == 6320);
+}
+
+/* Check stage and dialogue selection independently of timing, presentation
+ * and the mid-battle events which normally change flags during play. */
+static void test_saiyan_branches(void) {
+  StoryAssets data;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  StoryProgram program = story_program(&data);
+  unsigned stages = 0;
+  for(unsigned trial = 0; trial < 128; trial++) {
+    uint8_t flags[STORY_BYTES] = {0};
+    flags[0] = trial;
+    StoryCursor story;
+    CHECK(begin_story(&story, &program, 17));
+    unsigned battles = 0;
+    for(unsigned step = 0; step < 200 && !story.ended; step++) {
+      StoryCommand cue;
+      CHECK(step_story(&story, &program, flags, &cue));
+      if(cue.op != STORY_BATTLE) continue;
+      BattleIntro intro;
+      CHECK(select_battle_intro(&intro, &story, NULL));
+      CHECK(story.escape == ESCAPE_BLOCKED && story.suppressOpening);
+      CHECK(story.battleStage < 12);
+      stages |= 1u<<story.battleStage;
+      if(!battles) CHECK(story.battleStage == 1 && story.group == 18 && intro.script == 0);
+      if(story.battleStage == 10) CHECK(story.group == 21 && intro.script == NO_DIALOGUE);
+      CHECK(resolve_story_battle(&story, true));
+      battles++;
+    }
+    CHECK(story.ended && battles >= 4 && story.battleStage == 10 && (flags[1]&1));
+  }
+  CHECK(stages == ((1u<<1)|(1u<<2)|(1u<<3)|(1u<<4)|(1u<<5)|(1u<<8)|(1u<<10)));
+}
+
 static void test_scripted_flight(void) {
   StoryAssets story;
   CHECK(load_story_assets(&story, rom, 0x100000));
@@ -1424,6 +1534,8 @@ int main(int argc, char **argv) {
   test_rescue_event();
   test_recruitment_events();
   test_scripted_flight();
+  test_gravity_route();
+  test_saiyan_branches();
   test_scene_battle();
   test_dialogue_choices();
   test_search_rewards();

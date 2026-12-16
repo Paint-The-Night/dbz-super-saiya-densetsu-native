@@ -60,7 +60,8 @@ typedef struct {
   uint16_t offer, balance, reward;
   unsigned selectedCard;
   uint8_t scene, map, acceptanceFlag, quantity;
-  bool indoors;
+  bool indoors, enemiesVisible;
+  uint8_t textTimer;
   uint8_t building, contactKind, zone, battleCount, battleMode;
   uint8_t stake, trainingAccess, gravity, sessionsLeft, trainingMatch;
   uint16_t prize;
@@ -75,8 +76,32 @@ typedef struct {
   uint8_t *flags; /* Same four story bytes used by talk_to_character. */
 } DialogueState;
 
+typedef enum { INTRO_HOLD, INTRO_ADVANCE, INTRO_RESTART, INTRO_SKIP } IntroProgress;
+typedef struct {
+  uint16_t script; /* NO_DIALOGUE when no window opens. */
+  IntroProgress progress;
+  bool drawWindow;
+} BattleIntro;
+
+/* Pass NULL for an ordinary encounter. A few story events also use the
+ * party roster or update the first name insert and animation selection. */
+bool select_battle_intro(BattleIntro *out, StoryCursor *story, const Hero heroes[ALLY_SLOTS]);
+
 /* Apply event changes to the same arrival and camera used by dialogue. */
 bool apply_story_view(DialogueState *state, StoryCommand cue);
+void capture_story_view(DialogueState *state, const FieldState *field);
+
+enum { GRAVITY_ROWS = 10 };
+typedef struct { uint8_t wins[GRAVITY_ROWS]; } GravityLog;
+
+/* Keep the log and story flags across visits. The menu supplies the
+ * selected multiplier and the event sets the five or ten win target. */
+bool select_gravity(StoryCursor *story, unsigned multiplier);
+bool record_gravity_win(GravityLog *log, const StoryCursor *story, uint8_t flags[32]);
+bool award_gravity_training(StoryCursor *story, const GravityLog *log,
+                            const uint16_t rewards[GRAVITY_ROWS], Hero *leader,
+                            const GrowthPath paths[GROWTH_PATHS]);
+void check_training_hp(const Hero *leader, uint8_t flags[32]);
 
 /* Script 63. Return the next script or NO_DIALOGUE while choosing. */
 uint16_t choose_training(DialogueState *state, unsigned *row, unsigned pressed);

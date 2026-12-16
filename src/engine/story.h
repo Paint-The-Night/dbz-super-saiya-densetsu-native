@@ -29,7 +29,14 @@ typedef enum {
   STORY_LOCK_CAMERA, STORY_LEAVE_ROOM, STORY_CLEAR_OBJECT, STORY_CLEAR_CONTACT,
   STORY_RESET_ZONE, STORY_RESET_BATTLE_COUNT, STORY_RESET_BATTLE_MODE,
   STORY_PLAYER_ART, STORY_FIELD_ART, STORY_OVERRIDE_PLAYER, STORY_PLAYER_KIND,
-  STORY_TAKE_OFF, STORY_LAND, STORY_OP_COUNT
+  STORY_TAKE_OFF, STORY_LAND, STORY_BATTLE_STAGE, STORY_INTERLUDE,
+  STORY_RESET_INTERLUDE_PART, STORY_SKIP_INTRO, STORY_INTRO_VARIANT,
+  STORY_BATTLE_ANIMATION, STORY_RESTORE_BEFORE_BATTLE,
+  STORY_RESET_GRAVITY, STORY_GRAVITY_GOAL, STORY_GRAVITY_WIN,
+  STORY_GRAVITY_REWARD, STORY_GRAVITY_REMAINING, STORY_CHECK_TRAINING_HP,
+  STORY_SELECT_KIND, STORY_REMOVE_KIND, STORY_SELECT_FLAGS, STORY_MERGE_FLAGS,
+  STORY_HIDE_OBJECT_ON_RETURN, STORY_FIELD_STAGE, STORY_RESET_TEXT_TIMER,
+  STORY_HIDE_ENEMIES, STORY_CAPTURE_VIEW, STORY_NOOP, STORY_OP_COUNT
 } StoryOp;
 
 typedef struct {
@@ -54,6 +61,11 @@ typedef struct {
   EscapeRule escape;
   bool suppressOpening, cameraLocked;
   uint8_t group, variant, heroPath, levelGain, attempts;
+  uint8_t battleStage, interlude, interludePart, introVariant, battleAnimation;
+  bool skipIntro, restoreBeforeBattle;
+  uint8_t gravityRow, gravityGoal;
+  uint8_t selectedKind, flagMask, fieldStage;
+  bool hideObjectOnReturn;
   uint8_t number[3];
   uint16_t inserts[3];
 } StoryCursor;
@@ -138,6 +150,10 @@ typedef struct {
  * ends the scene's world-space drawing pass, even if later slots exist. */
 bool apply_cast_command(StoryCast *cast, StoryCommand cue);
 bool tick_cast(StoryCast *cast, const StoryPath *path);
+
+/* Apply the event-specific changes after loading the destination map. */
+bool stage_story_field(const StoryCursor *story, FieldState *field,
+                       FieldObjects *objects, StoryCast *cast);
 
 /* Advance one scene update after the movement command is initialized.
  * Loading a segment and changing direction each take their own updates. */

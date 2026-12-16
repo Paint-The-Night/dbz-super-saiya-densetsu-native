@@ -7,11 +7,11 @@ bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQ
     field->objects[cue.value].occupied = false;
     return true;
   }
-  if(cue.op == STORY_REMOVE_ACTOR) {
+  if(cue.op == STORY_REMOVE_ACTOR || cue.op == STORY_REMOVE_KIND) {
     for(unsigned i = 0; i < WALKER_SLOTS; i++) {
       if(field->walkers[i].occupied && field->walkers[i].kind == cue.value) {
         field->walkers[i].occupied = false;
-        break;
+        if(cue.op == STORY_REMOVE_ACTOR) break;
       }
     }
     return true;
@@ -72,6 +72,35 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
     case STORY_WALK: case STORY_MOVE_ACTOR:
       next.cameraLocked = false;
       break;
+    case STORY_SELECT_KIND: next.selectedKind = value; break;
+    case STORY_REMOVE_KIND: command.value = next.selectedKind; break;
+    case STORY_SELECT_FLAGS: next.flagMask = value; break;
+    case STORY_MERGE_FLAGS:
+      if(command.detail >= 32) return false;
+      flags[command.detail] |= next.flagMask;
+      break;
+    case STORY_HIDE_OBJECT_ON_RETURN: next.hideObjectOnReturn = value != 0; break;
+    case STORY_FIELD_STAGE: next.fieldStage = value; break;
+    case STORY_RESET_GRAVITY: next.gravityRow = 0; break;
+    case STORY_GRAVITY_GOAL: next.gravityGoal = value; break;
+    case STORY_GRAVITY_REMAINING:
+      if(flags[16] > 10) return false;
+      if(flags[16]) {
+        next.number[0] = 128 + 10-flags[16];
+        next.number[1] = 255;
+      } else {
+        next.number[0] = 129;
+        next.number[1] = 128;
+        next.number[2] = 255;
+      }
+      break;
+    case STORY_BATTLE_STAGE: next.battleStage = value; break;
+    case STORY_INTERLUDE: next.interlude = value; break;
+    case STORY_RESET_INTERLUDE_PART: next.interludePart = 0; break;
+    case STORY_SKIP_INTRO: next.skipIntro = value != 0; break;
+    case STORY_INTRO_VARIANT: next.introVariant = value; break;
+    case STORY_BATTLE_ANIMATION: next.battleAnimation = value; break;
+    case STORY_RESTORE_BEFORE_BATTLE: next.restoreBeforeBattle = value != 0; break;
     case STORY_FIXED_BATTLE:
       next.escape = ESCAPE_BLOCKED;
       next.suppressOpening = true;
@@ -290,4 +319,20 @@ bool apply_appearance(FieldAppearance *look, StoryCommand cue) {
     default: return false;
   }
   return true;
+}
+
+bool stage_story_field(const StoryCursor *story, FieldState *field,
+                       FieldObjects *objects, StoryCast *cast) {
+  if(!story || !field || !objects || !cast) return false;
+  if(story->event == 26 && objects->map == 9) {
+    if(story->hideObjectOnReturn) objects->objects[22].occupied = false;
+    return true;
+  }
+  if(story->event == 52 && story->fieldStage == 4) {
+    cast->actors[0] = (SceneActor){.present=true,.kind=41,.motion={.position={1920,864}}};
+    field->camera.position = (WorldPoint){1792,768};
+    field->player.position = (WorldPoint){1920,888};
+    return true;
+  }
+  return false;
 }

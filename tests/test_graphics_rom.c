@@ -19,7 +19,7 @@ static const unsigned sources[] = {
   0x1ca57a, 0x1ca5a6, 0x1ca688, 0x1ca724, 0x1ca742
 };
 static uint8_t *rom, ram[0x20000];
-static bool cleared;
+static bool cleared, introWindow;
 static uint8_t spriteTiles[FIELD_SPRITE_BYTES], transfer[7];
 static unsigned tileAddress;
 static TerrainUpdate cameraUpdate;
@@ -77,6 +77,7 @@ static void run(unsigned entry) {
   ram[0x200] = 0xff;
   ram[0x201] = 0x8f;
   for(unsigned step = 0; step < 1000000; step++) {
+    if(cpu.k == 3 && cpu.pc == 0xb7f4) introWindow = true;
     if(cpu.k == 6 && cpu.pc == 0xedad) cameraUpdate = UPDATE_COLUMN;
     if(cpu.k == 6 && cpu.pc == 0xedb2) cameraUpdate = UPDATE_ROW;
     if(entry == 0x00877e && cpu.k == 0 && cpu.pc == 0x87d0) return;
@@ -292,6 +293,9 @@ static void compare_story_view(StoryCommand cue) {
   write_point(0x1a6, view.camera);
   write_point(0x1657, view.savedArrival);
   write_point(0x165b, view.savedCamera);
+  view.enemiesVisible = true;
+  view.textTimer = ram[0x725] = 7;
+  ram[0xea1] = 128;
   ram[0x1a0] = view.map;
   ram[0x1a1] = 128;
   ram[0x1bd] = view.building;
@@ -311,6 +315,7 @@ static void compare_story_view(StoryCommand cue) {
   CHECK(ram[0x1ae] == view.battleMode && ram[0x1b0] == view.battleCount);
   CHECK(ram[0x1d6] == view.trainingAccess && ram[0x1e4] == view.sessionsLeft);
   CHECK(ram[0xd53] == view.reward);
+  CHECK(view.textTimer == ram[0x725] && view.enemiesVisible == !!ram[0xea1]);
 }
 
 static void compare_story_walk(const StoryPath *path, bool follow) {
@@ -411,6 +416,50 @@ static void test_field_appearance(void) {
   }
 }
 
+static void test_battle_intros(void) {
+  static const uint8_t groups[] = {0,81,84,89,103,104,107};
+  BattleIntro intro;
+  for(unsigned event = 0; event <= 80; event++) {
+    unsigned stages = event == 17 ? 12 : event == 63 ? 5 : 1;
+    for(unsigned stage = 0; stage < stages; stage++) {
+      for(unsigned sample = 0; sample < 12; sample++) {
+        for(unsigned g = 0; g < sizeof groups; g++) {
+          source = event*65536+stage*256+sample;
+          memset(ram, 0, 8192);
+          StoryCursor story = {.event=event,.battleStage=stage,.group=groups[g],
+            .skipIntro=sample&1,.interlude=sample&2 ? 128 : 0,.introVariant=sample&1 ? 128 : 0};
+          Hero party[ALLY_SLOTS] = {0};
+          unsigned slot = sample%3 == 0 ? 0 : ALLY_SLOTS-1;
+          party[0].type = ram[0xb01] = 35;
+          party[slot].active = sample%3 != 0;
+          party[slot].hp = sample%3 == 2;
+          party[slot].path = ram[0xb1c+32*slot] = event == 54 ? 7 : 11;
+          ram[0xb00+32*slot] = party[slot].active ? (party[slot].hp ? 192 : 128) : 0;
+          ram[0x1648] = event < 80 ? 128 : 0;
+          ram[0x1d8] = event;
+          ram[0xea3] = story.group;
+          ram[0x1661] = stage;
+          ram[0x1662] = story.interlude;
+          ram[0x1664] = story.skipIntro ? 128 : 0;
+          ram[0x1665] = story.introVariant;
+          ram[0xd60] = 3;
+          introWindow = false;
+          run(0x01abdd);
+          CHECK(select_battle_intro(&intro, event < 80 ? &story : NULL, party));
+          unsigned script = ram[0x71b] ? ram[0x72c]+256u*ram[0x72d] : NO_DIALOGUE;
+          CHECK(intro.script == script && intro.drawWindow == introWindow);
+          CHECK(ram[0x25] == (intro.progress == INTRO_SKIP ? 5 : 0));
+          CHECK(ram[0xd60] == (intro.progress == INTRO_ADVANCE ? 4 : intro.progress == INTRO_RESTART ? 1 : 3));
+          CHECK(story.battleAnimation == ram[0x15e8] && story.introVariant == ram[0x1665]);
+          CHECK(story.inserts[0] == ram[0x1640]+256u*ram[0x1641]);
+        }
+      }
+    }
+  }
+  StoryCursor invalid = {.event=80};
+  CHECK(!select_battle_intro(&intro, &invalid, NULL));
+}
+
 static void test_story_commands(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
@@ -432,11 +481,18 @@ static void test_story_commands(void) {
     CHECK(begin_story(&cursor, &program, source));
     CHECK(ram[0xa7] == 6 && story_offset() == data.offsets[cursor.next]);
   }
-  unsigned branches = 0, dialogs = 0, battles = 0, unknown = 0;
+  unsigned branches = 0, dialogs = 0, battles = 0, unknown = 0, scenes = 0, handlers = 0;
+  bool seen[256] = {0};
   for(unsigned i = 0; i < REV1_COMMANDS; i++) {
     source = data.offsets[i];
     StoryCommand command = data.commands[i];
     if(command.op == STORY_UNKNOWN) unknown++;
+    if(command.op == STORY_SCENE) {
+      scenes++;
+      CHECK(command.value < 256);
+      if(!seen[command.value]) handlers++;
+      seen[command.value] = true;
+    }
     for(unsigned trial = 0; trial < 2; trial++) {
       memset(ram, 0, 8192);
       run(0x03ac41);
@@ -447,6 +503,7 @@ static void test_story_commands(void) {
       CHECK(story_offset() == source+1 && ram[0x1d9] == rom[0x28000+source]);
       uint8_t flags[32];
       memset(flags, trial ? 255 : 0, sizeof flags);
+      if(command.op == STORY_GRAVITY_REMAINING) flags[16] = trial*5;
       memcpy(ram+0x170, flags, sizeof flags);
       cursor = (StoryCursor){.next=i};
       StoryCommand cue;
@@ -473,6 +530,82 @@ static void test_story_commands(void) {
           CHECK(look.replacement == (ram[0x1d4]&7));
           break;
         }
+        case STORY_NOOP:
+          run(0x03ac41);
+          CHECK(!ram[0x1da]);
+          break;
+        case STORY_CAPTURE_VIEW: {
+          FieldState field = {.player={.position={1100,800}},.camera={.position={970,670}}};
+          DialogueState view = {0};
+          write_point(0x1a2, field.player.position);
+          write_point(0x33, field.camera.position);
+          run(0x03ac41);
+          run(0x03ac41);
+          capture_story_view(&view, &field);
+          CHECK(same_point(0x1aa, view.arrival) && same_point(0x1a6, view.camera));
+          break;
+        }
+        case STORY_SELECT_KIND: case STORY_SELECT_FLAGS:
+          run(0x03ac41);
+          CHECK((cue.op == STORY_SELECT_KIND ? cursor.selectedKind : cursor.flagMask) == ram[0x164f]);
+          break;
+        case STORY_REMOVE_KIND: case STORY_MERGE_FLAGS: {
+          CHECK(i > 0);
+          cursor.next = i-1;
+          CHECK(step_story(&cursor, &program, flags, &cue));
+          ram[0x164f] = cue.value;
+          CHECK(step_story(&cursor, &program, flags, &cue));
+          FieldObjects field = {0};
+          for(unsigned slot = 0; slot < WALKER_SLOTS; slot++) {
+            field.walkers[slot] = (WorldObject){.occupied=true,.kind=4+slot%3};
+            ram[0x1180+7*slot] = 128+field.walkers[slot].kind;
+          }
+          run(0x03ac41);
+          run(0x03ac41);
+          if(cue.op == STORY_REMOVE_KIND) CHECK(apply_story_actor(&field, cue, NULL));
+          for(unsigned slot = 0; slot < WALKER_SLOTS; slot++)
+            CHECK(field.walkers[slot].occupied == !!ram[0x1180+7*slot]);
+          CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+          break;
+        }
+        case STORY_HIDE_OBJECT_ON_RETURN: case STORY_FIELD_STAGE: {
+          FieldState field = {0};
+          FieldObjects objects = {.map=9};
+          StoryCast cast = {0};
+          run(0x03ac41);
+          if(cue.op == STORY_HIDE_OBJECT_ON_RETURN) {
+            cursor.event = ram[0x1d8] = 26;
+            ram[0x1648] = 128;
+            ram[0x1084] = 128;
+            objects.objects[22].occupied = true;
+            run(0x03d3b9);
+            CHECK(stage_story_field(&cursor, &field, &objects, &cast));
+            CHECK(objects.objects[22].occupied == !!ram[0x1084]);
+          } else {
+            cursor.event = 52;
+            run(0x03f884);
+            CHECK(stage_story_field(&cursor, &field, &objects, &cast));
+            CHECK(same_point(0x33, field.camera.position) && same_point(0x1a2, field.player.position));
+            CHECK(cast.actors[0].kind == (ram[0x1671]&63));
+            CHECK(same_point(0x1673, cast.actors[0].motion.position));
+          }
+          break;
+        }
+        case STORY_RESET_GRAVITY: case STORY_GRAVITY_GOAL: case STORY_GRAVITY_REMAINING:
+          run(0x03ac41);
+          if(cue.op == STORY_GRAVITY_REMAINING) run(0x03ac41);
+          CHECK(cursor.gravityRow == ram[0x1651] && cursor.gravityGoal == ram[0x164c]);
+          CHECK(!memcmp(cursor.number, ram+0x1610, 3));
+          break;
+        case STORY_BATTLE_STAGE: case STORY_INTERLUDE: case STORY_RESET_INTERLUDE_PART:
+        case STORY_SKIP_INTRO: case STORY_INTRO_VARIANT: case STORY_BATTLE_ANIMATION:
+        case STORY_RESTORE_BEFORE_BATTLE:
+          run(0x03ac41);
+          CHECK(cursor.battleStage == ram[0x1661] && cursor.interlude == ram[0x1662]);
+          CHECK(cursor.interludePart == ram[0x1663] && cursor.skipIntro == !!ram[0x1664]);
+          CHECK(cursor.introVariant == ram[0x1665] && cursor.battleAnimation == ram[0x15e8]);
+          CHECK(cursor.restoreBeforeBattle == !!ram[0x1652]);
+          break;
         case STORY_TAKE_OFF: case STORY_LAND:
           compare_story_flight(cue, trial);
           break;
@@ -492,6 +625,7 @@ static void test_story_commands(void) {
           CHECK(apply_story_actor(&field, cue, NULL) && field.objects[0].occupied == !!ram[0x1000]);
           break;
         }
+        case STORY_RESET_TEXT_TIMER: case STORY_HIDE_ENEMIES:
         case STORY_SAVE_VIEW: case STORY_RESTORE_VIEW: case STORY_MAP_CHANGE:
         case STORY_SET_MAP: case STORY_SET_BUILDING: case STORY_LEAVE_ROOM:
         case STORY_CLEAR_CONTACT: case STORY_RESET_ZONE: case STORY_RESET_BATTLE_MODE:
@@ -631,6 +765,7 @@ static void test_story_commands(void) {
           break;
         case STORY_TRANSITION:
           run(0x03ac41);
+          if(rom[0x28000+source] == 27) run(0x03ac41);
           CHECK((ram[0x24]&127) == cue.value);
           break;
         case STORY_RESTORE_HERO: {
@@ -690,7 +825,9 @@ static void test_story_commands(void) {
   }
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
-  CHECK(unknown == 40);
+  CHECK(!unknown);
+  CHECK(scenes == 124 && handlers == 84);
+  printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }
 
@@ -701,7 +838,7 @@ static void test_story_actions(void) {
     DialogueState state = {.suppressOpening=flags & 32,
       .opening=flags&128 ? POWER_OPENING : flags&64 ? RARE_OPENING : STANDARD_OPENING};
     CHECK(run_action(&state, 0, 0).effect == ACTION_BATTLE_INTRO);
-    CHECK(ram[0xea1] == 128 && ram[0xd74] == 128 && !ram[0x72e]);
+    CHECK(state.enemiesVisible && ram[0xea1] == 128 && ram[0xd74] == 128 && !ram[0x72e]);
     ActionResult result = run_action(&state, 0, 2);
     CHECK(result.effect == (ram[0x72c] ? ACTION_REDIRECT : ACTION_CONTINUE));
     CHECK(result.script == ram[0x72c]);
@@ -1583,6 +1720,7 @@ int main(int argc, char **argv) {
   test_support_cards();
   test_dialogue_actions();
   test_field_appearance();
+  test_battle_intros();
   test_story_commands();
   test_story_actions();
   test_story_cards();

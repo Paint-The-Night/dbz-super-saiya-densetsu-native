@@ -1,10 +1,11 @@
 #ifndef STORY_ASSETS_H
 #define STORY_ASSETS_H
-#include "engine/story.h"
+#include "engine/dialogue.h"
 
 enum { REV1_EVENTS = 83, REV1_PATHS = 16, REV1_COMMANDS = 1389 };
 typedef struct {
   StoryFade fade;
+  uint16_t gravityRewards[GRAVITY_ROWS];
   StoryPath paths[REV1_PATHS];
   StoryCommand commands[REV1_COMMANDS];
   uint16_t entries[REV1_EVENTS];

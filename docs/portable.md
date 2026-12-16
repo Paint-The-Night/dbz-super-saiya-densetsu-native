@@ -109,10 +109,13 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Currently 40 commands stop at `STORY_UNKNOWN`. These include scene
-parameters whose meanings still need tracing. The other commands
-either change the story state or request work from the host. A
-recognized cue alone does not verify its animation or scene execution.
+Every command now decodes. The test separately counts 124 calls to 84
+distinct scene routines still emitted as generic `STORY_SCENE` requests.
+These require host work, as do presentation cues for sound, timing and
+transitions. The explicit phase clear in event 17 decodes as a no-op
+because the original dispatcher at $03:ACD7 clears the phase on every
+completed command. Unrecognized instructions in a new program still
+stop at `STORY_UNKNOWN`.
 
 ### Running an event
 
@@ -167,6 +170,40 @@ path. The original loop at $03:851B adds the script amount plus one
 level, limited by the path's cap. Scene 90 saves occupied slots before
 removing the first living match and closing the gap. Saving slot order
 alone records living heroes without overwriting the saved stats.
+
+### Battle introductions
+
+Call `select_battle_intro` with the story cursor and the current heroes.
+Pass a null cursor for an ordinary encounter. The result describes the
+window, script and whether the introduction holds, advances, restarts
+at step one or skips ahead. The original dispatch table at $03:DAB0
+has 80 entries. Events 80–82 have no entries and are rejected here.
+
+The comparison runs 8,064 cases at $01:ABDD. It checks the selected
+script, progression, window request, animation and first name insert.
+Event 54 looks for a living hero on path 7. Event 63 checks occupied
+slots for path 11 even when the hero has fallen. The event 17 route
+runs 128 initial flag combinations with victories supplied at the battle
+boundary. It reaches stages 1, 2, 3, 4, 5, 8 and 10. It does not simulate
+the timed interludes or changes to flags during combat.
+
+### Gravity training
+
+Keep a `GravityLog` and the same 32 flag bytes across visits to event
+69. After script 293 confirms the multiplier, pass it to `select_gravity`
+before starting the training battle. Settings 10× through 100× select
+groups 91 through 100. Call `record_gravity_win` only on the win cue.
+The script sets the goal at five wins for the first phase and ten for
+the second. It tracks the total in flag byte 16 and wins by multiplier
+in the log. On the reward cue, `award_gravity_training` uses the ten
+experience values at $03:CDB1, updates the leader and supplies the two
+digits of the resulting level.
+
+CPU tests check the tally and reward for 12 win distributions at each
+of 47 starting levels. The event route exercises one loss and ten wins,
+one per setting, for 6,320 experience. It supplies battle results and
+the phase change between wins five and six. Separate tests compare
+the health gate in events 67 and 76 at 1,024 maximum HP values.
 
 ### Scripted movement
 

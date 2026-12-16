@@ -188,9 +188,110 @@ static void heal_party(Hero heroes[ALLY_SLOTS]) {
   }
 }
 
+static bool has_intro_hero(const Hero *heroes, unsigned path, bool living) {
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(heroes[i].active && heroes[i].path == path && (!living || heroes[i].hp)) return true;
+  return false;
+}
+
+/* The Saiyan battles share one event. Two interludes can supply their
+ * own dialogue, in which case the battle skips its usual introduction. */
+static bool saiyan_intro(BattleIntro *intro, const StoryCursor *story) {
+  switch(story->battleStage) {
+    case 0: case 2: case 3:
+      if(story->skipIntro) break;
+      intro->script = 152;
+      intro->drawWindow = true;
+      return true;
+    case 4: case 5:
+      if(story->interlude & 128) break;
+      intro->script = 153;
+      intro->drawWindow = true;
+      return true;
+    case 1: case 8: return true;
+    case 6: case 7: break;
+    case 9: case 10: case 11:
+      *intro = (BattleIntro){NO_DIALOGUE, INTRO_HOLD, false};
+      return true;
+    default: return false;
+  }
+  *intro = (BattleIntro){NO_DIALOGUE, INTRO_SKIP, false};
+  return true;
+}
+
+bool select_battle_intro(BattleIntro *out, StoryCursor *story, const Hero heroes[ALLY_SLOTS]) {
+  if(!out) return false;
+  BattleIntro intro = {.script=0,.progress=INTRO_ADVANCE};
+  if(!story || story->ended) {
+    *out = intro;
+    return true;
+  }
+  switch(story->event) {
+    case 1:
+      intro.script = story->introVariant & 128 ? 168 : 96;
+      story->introVariant = 0;
+      break;
+    case 2: intro = (BattleIntro){NO_DIALOGUE, INTRO_HOLD, false}; break;
+    case 17:
+      if(!saiyan_intro(&intro, story)) return false;
+      break;
+    case 23: intro.script = 202; break;
+    case 46: intro.script = 236; break;
+    case 50:
+      if(story->group != 81) intro.script = story->group < 104 ? 363 : 364;
+      break;
+    case 54:
+      if(!heroes) return false;
+      intro.script = has_intro_hero(heroes, 7, true) ? 252 : 367;
+      story->battleAnimation = 26;
+      break;
+    case 58:
+      if(story->group == 84) intro.script = 271;
+      break;
+    case 62:
+      if(story->group == 84) intro.script = 276;
+      break;
+    case 63:
+      intro.progress = INTRO_RESTART;
+      switch(story->battleStage) {
+        case 0: intro = (BattleIntro){279, INTRO_HOLD, false}; break;
+        case 1: intro.script = 280; break;
+        case 2:
+          if(!heroes) return false;
+          intro.script = has_intro_hero(heroes, 11, false) ? 281 : NO_DIALOGUE;
+          break;
+        case 3: case 4: intro = (BattleIntro){NO_DIALOGUE, INTRO_HOLD, false}; break;
+        default: return false;
+      }
+      break;
+    case 66:
+      intro.script = 285;
+      story->battleAnimation = 26;
+      break;
+    case 73: intro = (BattleIntro){297, INTRO_RESTART, false}; break;
+    case 75:
+      if(!heroes) return false;
+      story->inserts[0] = 0x8000 + heroes[0].type;
+      intro = (BattleIntro){333, INTRO_RESTART, false};
+      break;
+    default:
+      if(story->event >= 80) return false;
+      break;
+  }
+  *out = intro;
+  return true;
+}
+
+void capture_story_view(DialogueState *state, const FieldState *field) {
+  state->arrival = field->player.position;
+  state->camera = field->camera.position;
+}
+
 bool apply_story_view(DialogueState *state, StoryCommand cue) {
   if(!state) return false;
   switch(cue.op) {
+    case STORY_RESET_TEXT_TIMER: state->textTimer = 0; break;
+    case STORY_HIDE_ENEMIES: state->enemiesVisible = false; break;
     case STORY_SAVE_VIEW:
       state->savedArrival = state->arrival;
       state->savedCamera = state->camera;
@@ -217,6 +318,44 @@ bool apply_story_view(DialogueState *state, StoryCommand cue) {
     default: return false;
   }
   return true;
+}
+
+bool select_gravity(StoryCursor *story, unsigned multiplier) {
+  if(!story || multiplier < 10 || multiplier > 100 || multiplier%10) return false;
+  story->gravityRow = multiplier/10-1;
+  story->group = 91+story->gravityRow;
+  return true;
+}
+
+bool record_gravity_win(GravityLog *log, const StoryCursor *story, uint8_t flags[32]) {
+  if(!log || !story || !flags || story->gravityRow >= GRAVITY_ROWS ||
+     !story->gravityGoal || story->gravityGoal > 10 || flags[16] >= 10) return false;
+  log->wins[story->gravityRow]++;
+  if(++flags[16] >= story->gravityGoal) flags[0] |= 1;
+  return true;
+}
+
+bool award_gravity_training(StoryCursor *story, const GravityLog *log,
+                            const uint16_t rewards[GRAVITY_ROWS], Hero *leader,
+                            const GrowthPath paths[GROWTH_PATHS]) {
+  if(!story || !log || !rewards || !leader || !leader->active || !paths) return false;
+  uint16_t experience = 0;
+  for(unsigned i = 0; i < GRAVITY_ROWS; i++)
+    experience += log->wins[i] * rewards[i];
+  Hero next = *leader;
+  if(award_experience(&next, paths, experience) == INVALID_GROWTH) return false;
+  *leader = next;
+  story->number[0] = 128 + leader->level/10;
+  story->number[1] = 128 + leader->level%10;
+  story->number[2] = 255;
+  return true;
+}
+
+void check_training_hp(const Hero *leader, uint8_t flags[32]) {
+  /* The multiplier receives only the low byte of the truncated quotient. */
+  unsigned threshold = 3*((leader->maxHp/10)%256);
+  if(leader->hp > threshold) flags[1] |= 1;
+  else flags[1] &= ~1u;
 }
 
 uint16_t choose_training(DialogueState *state, unsigned *row, unsigned pressed) {
@@ -356,7 +495,9 @@ ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsign
   const ActionResult invalid = {.effect=ACTION_INVALID};
   SupportInventory *inventory = state->inventory;
   switch(action) {
-    case BATTLE_INTRO: return (ActionResult){.effect=ACTION_BATTLE_INTRO};
+    case BATTLE_INTRO:
+      state->enemiesVisible = true;
+      return (ActionResult){.effect=ACTION_BATTLE_INTRO};
     case REFRESH_WINDOW: return (ActionResult){.effect=ACTION_REFRESH_WINDOW};
     case CHECK_OPENING:
       if(state->suppressOpening || state->opening == STANDARD_OPENING)
