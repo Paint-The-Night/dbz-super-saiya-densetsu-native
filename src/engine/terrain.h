@@ -23,6 +23,7 @@ typedef struct {
   unsigned width, height;
   const uint8_t *layout;
   const TerrainPage *pages;
+  bool indoors;
 } Terrain;
 
 typedef struct {

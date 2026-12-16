@@ -12,7 +12,7 @@ typedef struct {
 typedef struct {
   bool blocked, stopFlight, enter;
   unsigned probes;
-  uint8_t surface;
+  uint8_t surface, event;
 } TerrainContact;
 
 /* D-pad priority is right, left, down, up. */

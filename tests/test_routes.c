@@ -583,6 +583,56 @@ static void test_story_rosters(void) {
   CHECK(battle.heroes[5].path == 7 && battle.heroes[5].hp == field.heroes[5].maxHp);
 }
 
+static void test_map_changes(void) {
+  static TerrainAssets assets;
+  FieldState field;
+  Arrival arrival;
+  MapExits gates;
+  CHECK(story_arrival(&arrival, rom, 0));
+  CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
+  CHECK(gates.count == 2 && field.player.position.x == 2160);
+  const MapExit *exitPoint = find_exit((WorldPoint){856,864}, gates.entries, gates.count);
+  CHECK(exitPoint);
+  Travel travel = {0};
+  take_exit(&travel, exitPoint, 0);
+  arrival = (Arrival){travel.map, travel.arrival, FACE_DOWN};
+  CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
+  CHECK(travel.map == 2 && field.player.position.x == 1152 && field.player.position.y == 1240);
+  CHECK(field.camera.position.x == 1024 && field.camera.position.y == 1024);
+  exitPoint = find_exit((WorldPoint){1152,1257}, gates.entries, gates.count);
+  CHECK(exitPoint);
+  take_exit(&travel, exitPoint, 0);
+  arrival = (Arrival){travel.map, travel.arrival, FACE_DOWN};
+  CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
+  CHECK(!travel.map && field.player.position.x == 856 && field.player.position.y == 880);
+
+  CHECK(building_arrival(&arrival, rom, 0, FACE_UP, false));
+  CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
+  CHECK(!gates.count && assets.map.indoors && field.player.facing == FACE_UP);
+  CHECK(field.player.position.x == 128 && field.player.position.y == 168);
+  CHECK(building_return(&arrival, rom, 0));
+  CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
+  CHECK(!assets.map.indoors && gates.count == 2 && field.player.position.x == 2188);
+  CHECK(field.player.position.y == 2692 && field.camera.position.y == 2560);
+
+  unsigned transitions = 0;
+  for(unsigned map = 0; map < MAP_COUNT; map++) {
+    MapExits source;
+    CHECK(load_exits(&source, rom, map));
+    for(unsigned i = 0; i < source.count; i++) {
+      for(unsigned flags = 0; flags < 256; flags += 32) {
+        travel = (Travel){.map=map};
+        take_exit(&travel, &source.entries[i], flags);
+        arrival = (Arrival){travel.map, travel.arrival, FACE_DOWN};
+        CHECK(load_arrival(&assets, &field, &gates, rom, arrival, flags));
+        CHECK(field.player.position.x == travel.arrival.x && field.player.position.y == travel.arrival.y);
+        transitions++;
+      }
+    }
+  }
+  CHECK(transitions == 576);
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 8);
@@ -598,6 +648,7 @@ int main(int argc, char **argv) {
   test_flight_path(&assets.map, argv[6], DISABLE_ROUTE);
   test_flight_path(&assets.map, argv[7], ESCAPE_ROUTE);
   test_story_rosters();
+  test_map_changes();
   test_late_group_selection();
   test_enemy_effects();
   test_disable_first_enemy();

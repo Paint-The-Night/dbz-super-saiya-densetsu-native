@@ -17,9 +17,9 @@ static bool decode_page(TerrainPage *page, const uint8_t *rom, unsigned id, unsi
       const uint8_t *pair = lorom_span(rom, atlas + 2 * tile, 2);
       if(!pair) return false;
       page->tiles[y][x] = 256u * pair[0] + pair[1];
-      /* Only the overworld collision table is verified. Other atlases
-       * remain available for graphics, with movement disabled. */
-      const uint8_t *rule = atlas == 0x09efb0 ? lorom_span(rom, 0x06e035 + tile, 1) : NULL;
+      const uint8_t *rule = NULL;
+      if(atlas == 0x09efb0) rule = lorom_span(rom, 0x06e035 + tile, 1);
+      if(atlas == 0x08fa00) rule = lorom_span(rom, 0x06e575 + tile, 1);
       page->collision[y][x] = rule ? *rule : FLIGHT_BARRIER;
     }
   }
@@ -32,48 +32,94 @@ bool load_terrain(TerrainAssets *assets, const uint8_t *rom, const uint8_t *desc
   unsigned h = descriptor[0], w = descriptor[1];
   const uint8_t *ids = lorom_span(rom, lorom_pointer(descriptor + 2), w * h);
   if(!w || !h || !ids) return false;
+  unsigned atlas = lorom_pointer(descriptor + 5);
   bool seen[128] = {false};
   for(unsigned i = 0; i < w * h; i++) {
     unsigned id = ids[i];
     if(id >= 128) return false;
-    if(!seen[id] && !decode_page(&assets->pages[id], rom, id, lorom_pointer(descriptor + 5)))
+    if(!seen[id] && !decode_page(&assets->pages[id], rom, id, atlas))
       return false;
     seen[id] = true;
   }
-  assets->map = (Terrain){w, h, ids, assets->pages};
+  assets->map = (Terrain){w, h, ids, assets->pages, atlas == 0x08fa00};
   memcpy(assets->key, descriptor, 8);
   return true;
 }
 
-/* $00:92FB computes the scroll restored at $00:8CBD after the
- * initial tile uploads. At the last page the low byte is cleared. */
-static unsigned arrival_scroll(unsigned position, unsigned center, unsigned pages) {
-  unsigned scroll = position > center ? position - center : 0;
-  return scroll / 256 + 1 >= pages ? scroll - scroll % 256 : scroll;
+static bool load_layout(TerrainAssets *assets, const uint8_t *rom, unsigned map,
+                        const Arrival *arrival) {
+  if(map >= MAP_COUNT + ROOM_LAYOUTS) return false;
+  unsigned header = word(rom + 0x372de + 2 * map);
+  const uint8_t *size = lorom_span(rom, 0x060000 + header, 2);
+  if(!size || header > 0xfffd) return false;
+  if(arrival && (arrival->position.x / 256 >= size[0] ||
+                 arrival->position.y / 256 >= size[1])) return false;
+  unsigned layout = header + 2;
+  unsigned atlas = map < MAP_COUNT ? 0x09efb0 : 0x08fa00;
+  const uint8_t descriptor[] = {size[1],size[0],layout & 255,layout >> 8,6,
+                                atlas & 255,(atlas >> 8) & 255,atlas >> 16};
+  return load_terrain(assets, rom, descriptor);
 }
 
-bool start_overworld(FieldState *state, const Terrain *map, const uint8_t *rom) {
-  /* The arrival table is indexed by map at $06:FCDF. */
-  WorldPoint start = {word(rom + 0x37cdf), word(rom + 0x37ce1)};
-  if(start.x / 256 >= map->width || start.y / 256 >= map->height) return false;
-  *state = (FieldState){
-    .player = {.position=start, .speed={1,1}, .facing=FACE_DOWN, .course=FACE_NONE},
-    .camera.position={arrival_scroll(start.x, 128, map->width),
-                      arrival_scroll(start.y, 120, map->height)}
-  };
+bool load_field_map(TerrainAssets *assets, const uint8_t *rom, unsigned map) {
+  return load_layout(assets, rom, map, NULL);
+}
+
+bool story_arrival(Arrival *out, const uint8_t *rom, unsigned map) {
+  if(map >= 32) return false;
+  const uint8_t *p = rom + 0x37cdf + 4 * map;
+  *out = (Arrival){map, {word(p), word(p+2)}, FACE_DOWN};
   return true;
 }
 
+bool building_arrival(Arrival *out, const uint8_t *rom, unsigned building,
+                      Facing facing, bool eventActive) {
+  if(building >= BUILDING_COUNT) return false;
+  unsigned kind = rom[0x16629 + 5 * building] & 31;
+  unsigned layout = rom[0x163fb + kind];
+  if(layout >= ROOM_LAYOUTS) return false;
+  WorldPoint position = {128,168};
+  if(building == 50) position.y = 120;
+  if(building == 158 || building == 159) {
+    facing = FACE_DOWN;
+    if(building == 159) position = (WorldPoint){76,112};
+    else position = eventActive ? (WorldPoint){128,142} : (WorldPoint){80,128};
+  }
+  *out = (Arrival){MAP_COUNT + layout, position, facing};
+  return true;
+}
+
+bool building_return(Arrival *out, const uint8_t *rom, unsigned building) {
+  if(building >= BUILDING_COUNT) return false;
+  unsigned map = rom[0x3798d + building];
+  if(map >= MAP_COUNT) return false;
+  const uint8_t *p = rom + 0x16629 + 5 * building;
+  *out = (Arrival){map, {word(p+1), word(p+3)+16}, FACE_DOWN};
+  return true;
+}
+
+bool load_arrival(TerrainAssets *assets, FieldState *field, MapExits *exits,
+                  const uint8_t *rom, Arrival arrival, uint8_t storyFlags) {
+  unsigned map = arrival.map;
+  MapExits gates = {0};
+  if(map < MAP_COUNT) {
+    if(!load_exits(&gates, rom, map)) return false;
+    map = map_variant(map, storyFlags);
+  }
+  if((unsigned)arrival.facing > FACE_RIGHT || !load_layout(assets, rom, map, &arrival) ||
+     !start_field(field, &assets->map, arrival.position, arrival.facing)) return false;
+  *exits = gates;
+  return true;
+}
+
+bool start_overworld(FieldState *state, const Terrain *map, const uint8_t *rom) {
+  Arrival start;
+  return story_arrival(&start, rom, 0) && start_field(state, map, start.position, start.facing);
+}
+
 bool load_overworld(TerrainAssets *assets, TerrainArt *art, const uint8_t *rom) {
-  /* $00:8E26 reads width and height before the layout bytes.
-   * The outdoor tileset at $09:EFB0 is selected at $00:8C25. */
-  unsigned header = word(rom + 0x372de);
-  const uint8_t *size = lorom_span(rom, 0x060000 + header, 2);
-  if(!size || header > 0xfffd) return false;
-  unsigned layout = header + 2;
-  const uint8_t world[] = {size[1],size[0],layout & 255,layout >> 8,6,0xb0,0xef,9};
   const unsigned palettes[] = {0x65100, 0x65120, 0x651c0, 0x65160};
-  if(!load_terrain(assets, rom, world)) return false;
+  if(!load_field_map(assets, rom, 0)) return false;
 
   enum { TILE_COUNT = 432, BYTES_PER_TILE = 32 };
   uint8_t planes[TILE_COUNT * BYTES_PER_TILE];

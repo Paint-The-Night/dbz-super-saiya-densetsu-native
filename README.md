@@ -45,6 +45,10 @@ cmake --build build-engine
 ctest --test-dir build-engine --output-on-failure
 ```
 
+The [field loader](docs/portable.md#field-and-building-arrivals) reads
+48 field layouts and 16 indoor layouts, places heroes at entrances,
+and checks movement against the corresponding collision tables.
+
 The [story party code](docs/portable.md#story-parties) recruits heroes,
 saves and restores their stats, and selects the roster for each of the
 32 story map entries. A separate test carries a party through four

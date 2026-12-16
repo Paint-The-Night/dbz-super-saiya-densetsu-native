@@ -45,6 +45,8 @@ typedef struct {
   uint8_t surface;
 } FieldState;
 
+bool start_field(FieldState *state, const Terrain *map, WorldPoint start, Facing facing);
+
 typedef struct {
   Facing direction;
   bool action;

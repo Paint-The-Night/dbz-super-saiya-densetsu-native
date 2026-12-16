@@ -211,9 +211,10 @@ or column upload. The camera can move up to four pixels per axis even
 when the player stands still. The returned contact and terrain flags tell
 the caller which scene or event to start.
 
-The Rev 1 adapter currently supports collision data for the overworld
-atlas at $09:EFB0. Other atlases can be drawn but movement is disabled
-there. The host continues to run the original control flow. Desktop
+The Rev 1 adapter pairs the field atlas at $09:EFB0 with collision
+rules at $06:E035 and the room atlas at $08:FA00 with rules at
+$06:E575. Unknown atlases default to blocked terrain.
+The host continues to run the original control flow. Desktop
 verification predicts the player and camera at field entry, then compares
 them before sprite drawing. The 5,700-frame replay checks 833 complete
 field updates with zero terrain skips. It loads two exit lists and tests
@@ -234,6 +235,40 @@ unmodified Rev 1 routines.
 - 11,264 camera updates, including edge clamps and diagonal movement
 - 48 map entries with eight story flag combinations each, plus 10,368
   exit checks that include 2,261 transitions
+
+### Field and building arrivals
+
+`load_arrival` loads an exit list and terrain, then starts a fresh
+walking state with the camera centered and clipped to the map.
+For a normal exit pass the map and coordinates returned by `take_exit`.
+For a story change use `story_arrival`. Run `enter_story_map` only
+when the story calls for a party change. Ordinary travel keeps the party.
+
+The 64 layout pointers at $06:F2DE cover 48 field maps and 16 room
+layouts. The 160 records at $02:E629 store building kinds and positions.
+`building_arrival` uses the kind table at $02:E3FB to select a room
+and applies the placement rules from $02:D97D. Buildings 50, 158 and
+159 have special positions. The event branch for building 158 assumes
+the upper byte of the incoming Y coordinate is zero, as it only writes
+the low byte. `building_return` reads the parent map at $06:F98D and
+places the player 16 pixels below the building. The event $48 relocation
+at $00:92C7 is separate from this ordinary return.
+
+Five raw points fall outside their specified layouts. They are the
+story starts for maps 15 and 18 and returns from buildings 9 through 11.
+The decoding functions expose the original values. `start_field` rejects
+out-of-bounds points. The use of these records during play is unresolved.
+
+Indoor surfaces $40, $42, $43 and $45 block walking and request events
+$1B, $2B, $45 and $4D respectively. Surfaces $41 and $44 only block.
+`tick_field` exposes the request as a `CONTACT_EVENT`. Script execution,
+saving a suspended event, room art and palette selection remain outside
+this path.
+
+The CPU test checks 32 story starts, 1,280 room entries, 160 ordinary
+returns and all 16,384 room tiles, including 30 event tiles. The C route
+test loads all 72 exit destinations with eight story flag combinations,
+travels from map 0 to map 2 and back, and enters and leaves building 0.
 
 ## Flight and encounters
 

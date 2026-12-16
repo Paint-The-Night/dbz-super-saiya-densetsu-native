@@ -153,7 +153,7 @@ FieldResult tick_field(FieldState *state, const Terrain *map, const FieldObjects
   bool walking = input.direction != FACE_NONE;
   bool canEncounter = zone && !result.step.ground.enter && result.step.contact.kind != CONTACT_MAP &&
                       result.step.contact.kind != CONTACT_OBJECT;
-  result.encounter = advance_encounter(&state->clock, player, walking, frame, canEncounter, false);
+  result.encounter = advance_encounter(&state->clock, player, walking, frame, canEncounter, map->indoors);
   if(result.encounter == ENCOUNTER_DUE) result.group = encounter_group(zone, frame);
   return result;
 }
@@ -179,4 +179,22 @@ void enter_region(EncounterClock *clock, const EncounterRegion *region, const Pl
   clock->pressure = region->pressure;
   if(clock->pressure && player->flying)
     clock->pressure += player->speed.x == 4 ? 2 : 1;
+}
+
+/* $00:92FB computes the scroll restored at $00:8CBD after the
+ * initial tile uploads. At the last page the low byte is cleared. */
+static unsigned arrival_scroll(unsigned position, unsigned center, unsigned pages) {
+  unsigned scroll = position > center ? position - center : 0;
+  return scroll / 256 + 1 >= pages ? scroll - scroll % 256 : scroll;
+}
+
+bool start_field(FieldState *state, const Terrain *map, WorldPoint start, Facing facing) {
+  if((unsigned)facing > FACE_RIGHT) return false;
+  if(start.x / 256 >= map->width || start.y / 256 >= map->height) return false;
+  *state = (FieldState){
+    .player = {.position=start, .speed={1,1}, .facing=facing, .course=FACE_NONE},
+    .camera.position={arrival_scroll(start.x, 128, map->width),
+                      arrival_scroll(start.y, 120, map->height)}
+  };
+  return true;
 }

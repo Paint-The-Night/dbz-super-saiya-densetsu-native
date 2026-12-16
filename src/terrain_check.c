@@ -198,8 +198,9 @@ static PlayerMotion read_player(const uint8_t *ram) {
   };
 }
 
-static bool overworld(const uint8_t *ram) {
-  return !(ram[0x1a1] & 128) && word(ram + 0x707) == 0xefb0 && ram[0x709] == 9;
+static bool known_terrain(const uint8_t *ram) {
+  if(ram[0x1a1] & 128) return word(ram + 0x707) == 0xfa00 && ram[0x709] == 8;
+  return word(ram + 0x707) == 0xefb0 && ram[0x709] == 9;
 }
 
 static Facing player_input(const uint8_t *ram) {
@@ -208,7 +209,7 @@ static Facing player_input(const uint8_t *ram) {
 
 void predict_field(TerrainCheck *c, const uint8_t *rom, const uint8_t *ram,
                    const FieldObjects *objects) {
-  if(!overworld(ram) || ram[0xd59] > FACE_RIGHT || !load_terrain(&c->assets, rom, ram + 0x702)) {
+  if(!known_terrain(ram) || ram[0xd59] > FACE_RIGHT || !load_terrain(&c->assets, rom, ram + 0x702)) {
     c->skipped++;
     return;
   }
@@ -251,7 +252,7 @@ void observe_motion(TerrainCheck *c, unsigned pc, const uint8_t *rom,
         c->scrollFlags = moved ? rom[0x83a0 + c->player.facing] : 0;
         c->stepping = true;
       } else {
-        if(!overworld(ram) || !load_terrain(&c->assets, rom, ram + 0x702)) {
+        if(!known_terrain(ram) || !load_terrain(&c->assets, rom, ram + 0x702)) {
           c->skipped++;
           return;
         }
@@ -283,6 +284,8 @@ void observe_motion(TerrainCheck *c, unsigned pc, const uint8_t *rom,
       c->failed |= c->contact.blocked != carry || c->contact.surface != ram[0xd88] ||
         c->contact.probes != c->probes ||
         (c->player.stopped || c->contact.stopFlight) != ((ram[0x1bc] & 32) != 0);
+      if(c->contact.event)
+        c->failed |= ram[0x1648] != 128 || ram[0x1d8] != c->contact.event;
       if(c->contact.enter)
         c->failed |= ram[0x24] != 5 || ram[0x25] != 3 || ram[0x716] != 0xa1 ||
                      ram[0x1306] != 0x84 || ram[0x1308] != 0;

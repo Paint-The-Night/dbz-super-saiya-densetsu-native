@@ -7,7 +7,7 @@
 static void test_field(void) {
   static TerrainPage page;
   const uint8_t ids[4] = {0};
-  Terrain map = {2,2,ids,&page};
+  Terrain map = {2,2,ids,&page,false};
   FieldObjects scene = {0};
   PlayerMotion player = {.position = {192,160}, .speed = {3,4}, .course = FACE_NONE};
   FollowCamera camera = {.position = {64,40}};
@@ -50,6 +50,32 @@ static void test_field(void) {
   CHECK(travel.previous == 22 && travel.map == 11 && travel.saved == 7);
   CHECK(travel.arrival.x == 32 && travel.arrival.y == 40);
   CHECK(map_variant(12, 128) == 26 && map_variant(13, 64) == 27 && map_variant(15, 32) == 8);
+}
+
+static void test_room(void) {
+  static TerrainPage page;
+  const uint8_t layout[] = {0};
+  Terrain room = {1,1,layout,&page,true};
+  FieldState state;
+  CHECK(start_field(&state, &room, (WorldPoint){128,168}, FACE_RIGHT));
+  CHECK(!start_field(&state, &room, (WorldPoint){256,168}, FACE_RIGHT));
+  CHECK(!state.camera.position.x && !state.camera.position.y);
+  FieldObjects objects = {0};
+  EncounterZone zone = {0};
+  state.clock.pressure = 15;
+  page.collision[21][17] = 0x43;
+  FieldResult result = tick_field(&state, &room, &objects, (FieldInput){.direction=FACE_RIGHT},
+                                  &zone, 0);
+  CHECK(result.step.ground.blocked && !result.step.moved && state.player.position.x == 128);
+  CHECK(result.step.contact.kind == CONTACT_EVENT && result.step.contact.target == 0x45);
+  CHECK(result.encounter == NO_ENCOUNTER && state.clock.countdown == 59);
+  page.collision[21][17] = 0x41;
+  CHECK(check_ground(&room, &state.player, false).blocked);
+  CHECK(!check_ground(&room, &state.player, false).event);
+  CHECK(!check_ground(&room, &state.player, true).blocked);
+  page.collision[21][17] = 0x40;
+  room.indoors = false;
+  CHECK(!check_ground(&room, &state.player, false).event);
 }
 
 static void test_flight(void) {
@@ -111,13 +137,14 @@ static void test_flight(void) {
 int main(void) {
   test_flight();
   test_field();
+  test_room();
   TerrainPage pages[2];
   for(unsigned p = 0; p < 2; p++)
     for(unsigned y = 0; y < 32; y++)
       for(unsigned x = 0; x < 32; x++)
         pages[p].tiles[y][x] = 1 + p * 1024 + y * 32 + x;
   const uint8_t layout[] = {0,1,1,0,1,0};
-  Terrain map = {3,2,layout,pages};
+  Terrain map = {3,2,layout,pages,false};
   CHECK(terrain_tile(&map,(WorldPoint){255,255}) == 1024);
   CHECK(terrain_tile(&map,(WorldPoint){256,255}) == 2017);
   CHECK(!terrain_tile(&map,(WorldPoint){768,0}));

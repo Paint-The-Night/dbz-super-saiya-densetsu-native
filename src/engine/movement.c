@@ -74,6 +74,10 @@ static void probe(const Terrain *map, WorldPoint at, Facing facing, bool flying,
   } else if(rule == ENTRANCE) {
     contact->enter = !flying;
     contact->blocked = flying;
+  } else if(rule >= 0x40 && rule <= 0x45) {
+    static const uint8_t events[] = {0x1b,0,0x2b,0x45,0,0x4d};
+    contact->blocked = !ignoreObstacles;
+    if(map->indoors && contact->blocked) contact->event = events[rule-0x40];
   } else if(rule == WALK_BARRIER) {
     contact->blocked = !ignoreObstacles;
   }
@@ -104,6 +108,8 @@ FieldStep update_field(PlayerMotion *player, FollowCamera *camera, const Terrain
   if(input != FACE_NONE) player->facing = input;
   step.ground = check_ground(map, player, objects->ignoreObstacles || player->flying);
   if(step.ground.stopFlight) player->stopped = true;
+  if(step.ground.event)
+    step.contact = (Contact){.kind=CONTACT_EVENT, .target=step.ground.event};
   if(step.ground.blocked) return step;
 
   InteractionQuery query = {player->position, player->facing, objects->map, player->flying, action};

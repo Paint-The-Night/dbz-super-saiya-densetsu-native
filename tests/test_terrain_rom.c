@@ -348,6 +348,115 @@ static void test_flight(void) {
          flight->animations, flight->controls, flight->ticks, flight->groups);
 }
 
+static unsigned call_map(unsigned entry) {
+  Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
+             .k=entry >> 16, .pc=(uint16_t)entry, .sp=0x1ff, .mf=true, .i=true};
+  for(unsigned i = 0; i < 1000; i++) {
+    unsigned pc = (cpu.k << 16) + cpu.pc;
+    if(pc == 0x00939b || (cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x6b))
+      return cpu.a & 255;
+    lakesnes_cpu_runOpcode(&cpu);
+  }
+  CHECK(false);
+  return 0;
+}
+
+static bool matches_point(unsigned address, WorldPoint p) {
+  return p.x == ram[address]+256u*ram[address+1] &&
+         p.y == ram[address+2]+256u*ram[address+3];
+}
+
+static bool check_arrival(Arrival arrival) {
+  CHECK(ram[0x1a0] == arrival.map && matches_point(0x1aa, arrival.position));
+  CHECK(load_field_map(&check.assets, rom, arrival.map));
+  const Terrain *map = &check.assets.map;
+  CHECK(map->width == ram[0x703] && map->height == ram[0x702]);
+  FieldState field;
+  if(!start_field(&field, map, arrival.position, arrival.facing)) return false;
+  CHECK(matches_point(0x1a6, field.camera.position));
+  return true;
+}
+
+static void test_arrivals(void) {
+  Arrival arrival;
+  unsigned outside = 0;
+  for(x = 0; x < 32; x++) {
+    memset(ram, 0, sizeof ram);
+    ram[0x1a0] = x;
+    call_map(0x00933a);
+    CHECK(story_arrival(&arrival, rom, x));
+    if(!check_arrival(arrival)) {
+      CHECK(x == 15 || x == 18);
+      outside++;
+    }
+  }
+  CHECK(outside == 2 && !story_arrival(&arrival, rom, 32));
+
+  for(x = 0; x < BUILDING_COUNT; x++) {
+    for(y = 0; y < 8; y++) {
+      memset(ram, 0, sizeof ram);
+      ram[0x1bd] = x;
+      ram[0x1648] = (y & 4) ? 128 : 0;
+      ram[0xd59] = y & 3;
+      CHECK(building_arrival(&arrival, rom, x, y & 3, y & 4));
+      CHECK(call_map(0x008d2b) == arrival.map);
+      call_map(0x02d97d);
+      CHECK(matches_point(0x1a2, arrival.position) && ram[0xd59] == arrival.facing);
+    }
+    ram[0x1a1] = 128;
+    ram[0x1648] = 0;
+    call_map(0x00929c);
+    CHECK(building_return(&arrival, rom, x));
+    if(!check_arrival(arrival)) {
+      CHECK(x >= 9 && x <= 11);
+      outside++;
+    }
+  }
+  CHECK(outside == 5);
+  CHECK(!building_return(&arrival, rom, BUILDING_COUNT));
+  CHECK(!building_arrival(&arrival, rom, BUILDING_COUNT, FACE_DOWN, false));
+}
+
+static void test_layouts(void) {
+  bool seen[256] = {0};
+  unsigned events = 0;
+  for(unsigned id = 0; id < MAP_COUNT+ROOM_LAYOUTS; id++) {
+    memset(ram, 0, sizeof ram);
+    ram[0x1a0] = id;
+    call_map(0x008e26);
+    CHECK(load_field_map(&check.assets, rom, id));
+    CHECK(!memcmp(check.assets.key, ram+0x702, 5));
+    memcpy(ram+0x707, check.assets.key+5, 3);
+    ram[0x1a1] = id >= MAP_COUNT ? 128 : 0;
+    const Terrain *map = &check.assets.map;
+    for(y = 0; y < map->height*256; y += 256) {
+      for(x = 0; x < map->width*256; x += 256) {
+        point(0);
+        run(0xf089, 0xf14c);
+      }
+    }
+    if(id < MAP_COUNT) continue;
+    for(y = 4; y < 256; y += 8) {
+      for(x = 4; x < 256; x += 8) {
+        ram[0xd59] = x < 128 ? FACE_LEFT : FACE_RIGHT;
+        ram[0x1a2] = x < 128 ? x+8 : x-8;
+        ram[0x1a4] = y;
+        ram[0x1d8] = ram[0x1648] = 0;
+        run_world(0x8481);
+        CHECK(check.contact.event == ram[0x1d8]);
+        seen[check.contact.surface] = true;
+        if(check.contact.event) {
+          events++;
+        }
+      }
+    }
+  }
+  for(unsigned rule = 0x40; rule <= 0x45; rule++) CHECK(seen[rule]);
+  CHECK(!load_field_map(&check.assets, rom, MAP_COUNT+ROOM_LAYOUTS));
+  CHECK(events == 30);
+  printf("Indoor event tiles: %u\n", events);
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 2);
@@ -407,5 +516,7 @@ int main(int argc, char **argv) {
   test_field();
   test_landing();
   test_flight();
+  test_arrivals();
+  test_layouts();
   free(rom);
 }
