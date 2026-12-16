@@ -2,6 +2,7 @@
 #define DIALOGUE_ASSETS_H
 #include "engine/portraits.h"
 #include "engine/messages.h"
+#include "engine/names.h"
 #include "engine/shop.h"
 #include "engine/text.h"
 
@@ -23,7 +24,6 @@ typedef struct {
 bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor);
 /* Keep storage alive for the lifetime of the returned TextMessage. */
 bool dialogue_message(TextMessage *out, const DialogueCue *cue, unsigned bank, MessageBuffer *storage);
-bool dialogue_insert(TextSpan *out, const uint8_t *rom, uint16_t token);
 
 /* Read up to the next message, presentation effect or host action.
  * A full inventory leaves the award pending for retry after replacement. */

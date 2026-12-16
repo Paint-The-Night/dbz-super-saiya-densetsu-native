@@ -1,4 +1,5 @@
 #include "messages.h"
+#include "names.h"
 #include <string.h>
 #include "messages.inc"
 #include "message_glyphs.inc"
@@ -58,6 +59,28 @@ static bool tag(MessageBuffer *out, const char **source) {
          (kind == FACE || append(out, kind == RIGHT_FACE ? 128 : 0));
 }
 
+static unsigned glyph_code(const char *text) {
+  /* The inventory font uses $E8 for the scouter A. Each printable
+   * character in the game alphabet occupies three UTF-8 bytes. */
+  unsigned code = 0;
+  while(code < 256 && strncmp(text, glyphs[code], 3)) code++;
+  return code;
+}
+
+bool encode_name(TextSpan *span, uint8_t *out, size_t capacity, const char *name) {
+  if(!span || !out || !name || !*name) return false;
+  size_t count = 0;
+  while(*name) {
+    if(count == capacity) return false;
+    unsigned code = *name == ' ' ? 1 : glyph_code(name);
+    if(code >= 256) return false;
+    out[count++] = code;
+    name += code == 1 ? 1 : 3;
+  }
+  *span = (TextSpan){out,count};
+  return true;
+}
+
 bool encode_message(MessageBuffer *out, const char *text) {
   if(!out || !text) return false;
   out->size = 0;
@@ -68,9 +91,7 @@ bool encode_message(MessageBuffer *out, const char *text) {
     } else if(*text == ' ' || *text == '\n') {
       if(!append(out, *text++ == ' ' ? 1 : 0xff)) return false;
     } else {
-      /* Each printable character in this alphabet occupies three UTF-8 bytes. */
-      unsigned code = 0;
-      while(code < 256 && strncmp(text, glyphs[code], 3)) code++;
+      unsigned code = glyph_code(text);
       if(code == 256 || !append(out, code)) return false;
       text += 3;
     }

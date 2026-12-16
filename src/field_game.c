@@ -23,15 +23,14 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
          load_player_poses(game->poses, game->look.playerKind);
 }
 
-bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
-  if(!game || !rom || size != 0x100000) return false;
+bool start_field_game(FieldGame *game) {
+  if(!game) return false;
   memset(game, 0, sizeof *game);
-  game->rom = rom;
   game->training.sessionsLeft = training_sessions[0];
   game->training.heroes = game->battle.party.heroes;
   Arrival start;
   FieldBattle *battle = &game->battle;
-  if(!load_battle_assets(&battle->rules, rom) ||
+  if(!load_battle_assets(&battle->rules) ||
      !new_game_party(&battle->party, battle_rules(&battle->rules), &battle->rules.deck) ||
      !load_battle_sky(&battle->backdrop)) return false;
   for(unsigned i = 0; i < 2; i++)
@@ -158,7 +157,7 @@ static bool talk_nearby(FieldGame *game) {
     if(!token) continue;
     if((token & 0xc000) == 0x4000 && (token & 127) < SUPPORT_TYPES)
       talk->inserts[5-i] = game->cardNames.names[token & 127];
-    else if(!dialogue_insert(&talk->inserts[5-i], game->rom, token)) return false;
+    else if(!dialogue_insert(&talk->inserts[5-i], &talk->names[i], token)) return false;
   }
   return show_page(game);
 }

@@ -9,11 +9,21 @@ sprites from earlier drawing passes. Vacant slots do nothing.
 
 `src/field_game.c` owns the connection between input, field movement,
 building arrivals, conversations and inventory. The field, menus and
-battle renderer live in `src/field_render.c`. The ROM image must
-stay in memory while the game runs. The terrain pages and pose lists
-also reference storage inside `FieldGame`, so allocate it once in place.
+battle renderer live in `src/field_render.c`. Allocate `FieldGame` once in place and
+call `start_field_game(&game)`. The terrain pages, move lists and pose
+lists reference storage inside that instance. All gameplay data for
+this route comes from C. Defeat starts a fresh session.
 The SDL frontend in `src/field_main.c` supplies one `FieldControls` per
 update and presents a 256 by 240 RGB image. Its 60 Hz clock is approximate.
+
+The offline browser player compiles the same C files to WebAssembly.
+`src/field_web.c` accepts held, pressed and released buttons and
+converts the RGB frame to RGBA. The HTML file embeds the module and
+runs it at 60 updates per second while active. The browser and SDL
+versions share the field simulation. Run `tests/field_web.mjs` with
+Node and the built HTML path to compare four frame hashes, advance
+the first conversation and complete a battle. The native field tests
+in `tests/test_field.c` run without a test ROM.
 
 The Earth background uses the same loader as `dbz-overworld`. Indoors,
 $00:8C64 requests the 217 tiles at $08:BF20. The room palette pointer
@@ -1027,8 +1037,8 @@ walks to the counter and opens script 27. It browses both pages, cancels
 a purchase, buys the second card for six credits and sells it back.
 Separate checks cover rejected sales, insufficient credits and a full bag.
 
-The card names come from the C catalog. Portraits, dialogue scripts,
-font and cursor artwork still come from the ROM.
+The card names, portraits, dialogue scripts, font and cursor artwork
+come from the C engine.
 The six-slot grid reuses the card offer window. The English price
 confirmation, credit display and timing of follow-up prompts are
 provisional. The balance and inventory change on confirmation.
@@ -1103,8 +1113,10 @@ build-engine/dbz-dialogue --script 63 training-menu.ppm
 ```
 
 Neither preview needs a ROM. The optional token `4019` selects support
-card 25 in hexadecimal. For other name tables, supply the Rev 1 path
-in place of `--script`. The first PPM stacks six pages in reading order. Each page keeps the original
+card 25 in hexadecimal. [The name tables](../src/engine/names.inc) also support fighter names
+(starting at $8000), move and training names ($2000) and three short
+labels ($1000). The optional legacy ROM argument only validates the
+input file. Both forms render using the C tables. The first PPM stacks six pages in reading order. Each page keeps the original
 horizontal positions, with a tile of padding above and below. The preview
 uses palette 1 at $08:DD4C and fills gaps with its paper color. It uses
 two dots for unspecified dynamic values. It omits the window,
@@ -1130,7 +1142,8 @@ end of the message. Pass the updated offset back after a page break.
 It preserves gaps and places kana marks one tile above the base glyph.
 Portrait IDs and sides are returned separately. Tokens $F6–$FB consume
 the caller's six optional strings. `dialogue_insert` resolves the named
-strings for $F9–$FB. Codes $E0–$E7 do not occur as commands in the
+strings for $F9–$FB in a caller-owned `NameBuffer`. Keep a separate
+buffer for each active substitution. Codes $E0–$E7 do not occur as commands in the
 tested field messages and are unsupported.
 
 `load_text_font` expands the 384 two-plane tiles at $08:8000.
@@ -1932,8 +1945,13 @@ at $03:8808 and $03:881D also wrap their offsets at 256. For a list of
 length `n` and zero-based row `r` they read offsets `1 + n + r` and
 `1 + 2 * (n + r)` from the list's count byte.
 
-`load_battle_assets` bounds the search to the current ROM bank and
-stores the first match for each family in `MoveExtras`. The extra
+`load_battle_assets` builds `MoveExtras` without reading a ROM.
+[The compatibility adapter](../src/rev1_battle.c) uses the cartridge
+writer's technique, formation and growth tables. It searches backwards
+once, retaining the closest match after each fighter's count byte.
+For the two non-technique queries $9B and $D9 whose first matches
+can lie beyond these tables, it preserves the observed positions in
+bank $02. The engine itself receives ordinary parameter pairs. The extra
 two tiers cover a rejected override advancing the row beyond the
 last move. The engine checks normal entries first. Custom lists can
 leave `extras` null and reject missing families or supply their own

@@ -2303,7 +2303,7 @@ int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 2);
   rom = dbz_read_rom(argv[1], &size);
-  CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets, rom));
+  CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets));
   test_ki_exercise();
   test_new_party();
   test_story_party();

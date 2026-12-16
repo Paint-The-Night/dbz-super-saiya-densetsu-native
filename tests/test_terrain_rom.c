@@ -473,6 +473,25 @@ static void test_population(void) {
   CHECK(!load_room_objects(&objects, BUILDING_COUNT, ram));
 }
 
+static void test_dialogue_names(void) {
+  static const struct { unsigned token, count, table; } sets[] = {
+    {0x8000, REV1_ENEMIES, 0x12ce8}, {0x4000, SUPPORT_TYPES, 0x130d9},
+    {0x2000, NAMED_TECHNIQUES, 0x12ea6}, {0x1000, LABEL_NAMES, 0x13204}
+  };
+  NameBuffer storage;
+  TextSpan name;
+  for(x = 0; x < sizeof sets / sizeof *sets; x++) {
+    for(y = 0; y < sets[x].count; y++) {
+      const uint8_t *p = rom+sets[x].table+2*y;
+      const uint8_t *original = rom+0x8000+p[0]+256u*p[1];
+      CHECK(dialogue_insert(&name, &storage, sets[x].token+y));
+      CHECK(name.size == original[0] && !memcmp(name.data, original+1, name.size));
+    }
+    CHECK(!dialogue_insert(&name, &storage, sets[x].token+sets[x].count));
+  }
+  CHECK(!dialogue_insert(&name, &storage, 0));
+}
+
 static void test_cues(void) {
   unsigned messages = 0, actions = 0;
   for(x = 0; x < FIELD_SCRIPTS; x++) {
@@ -719,6 +738,7 @@ int main(int argc, char **argv) {
   test_field();
   test_landing();
   test_flight();
+  test_dialogue_names();
   test_cues();
   test_talk();
   test_population();

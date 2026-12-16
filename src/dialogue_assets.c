@@ -1,7 +1,4 @@
 #include "dialogue_assets.h"
-#include "lorom.h"
-
-static unsigned word(const uint8_t *p) { return p[0] + 256u*p[1]; }
 
 bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor) {
   if(cursor->choice.action || cursor->ended || cursor->script >= FIELD_SCRIPTS) return false;
@@ -37,22 +34,6 @@ bool dialogue_message(TextMessage *out, const DialogueCue *cue, unsigned bank, M
     .source={storage->bytes, storage->size},
     .column=origin.column, .row=origin.row, .pairedPortrait=bank == 1
   };
-  return true;
-}
-
-bool dialogue_insert(TextSpan *out, const uint8_t *rom, uint16_t token) {
-  unsigned table;
-  if(token & 0x8000) table = 0x2ace8;
-  else if(token & 0x4000) table = 0x2b0d9;
-  else if(token & 0x2000) table = 0x2aea6;
-  else if(token & 0x1000) table = 0x2b204;
-  else return false;
-  const uint8_t *entry = lorom_span(rom, table + 2*(token & 127), 2);
-  if(!entry) return false;
-  unsigned address = 0x20000 + word(entry);
-  const uint8_t *data = lorom_span(rom, address, 1);
-  if(!data || *data > TEXT_COLUMNS || !lorom_span(rom, address, 1+*data)) return false;
-  *out = (TextSpan){data+1,*data};
   return true;
 }
 

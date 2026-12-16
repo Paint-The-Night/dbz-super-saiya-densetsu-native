@@ -84,7 +84,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       b->resolved = b->canUndo = false;
       return deal_next_round(battle, &b->rules.deck, &b->rng, 0, game->tick);
     }
-    if(battle->phase == DEFEAT) return start_field_game(game, game->rom, 0x100000);
+    if(battle->phase == DEFEAT) return start_field_game(game);
     BattlePhase outcome = battle->phase;
     if(!return_to_field(battle, &b->party, &b->rules.deck, &b->rng, game->tick)) return false;
     if(game->training.trainingMatch) return finish_field_training(game, outcome);

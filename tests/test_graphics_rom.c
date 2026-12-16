@@ -151,7 +151,7 @@ static void test_enemy_art(void) {
 
 static void test_formations(void) {
   BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   memset(ram, 0, sizeof ram);
   ram[0x1d6] = 0x40;
   for(unsigned building = 0; building < 256; building++) {
@@ -1222,7 +1222,7 @@ static void test_story_commands(void) {
           static BattleAssets assets;
           EnemyArt art;
           EnemySprite sprite;
-          CHECK(load_battle_assets(&assets, rom));
+          CHECK(load_battle_assets(&assets));
           CHECK(load_story_enemy(&art, &sprite, &assets, cue));
           memset(ram+0x10000, 255, ENEMY_SLOTS);
           memset(ram+0x5000, 0xff, 256);
@@ -2175,7 +2175,7 @@ static void test_recovery_cards(void) {
 
 static void test_battle_recovery(void) {
   BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   const unsigned cards[] = {0,1,2,3,4,8};
   const unsigned paths[] = {0,1,2,7};
   for(unsigned p = 0; p < 4; p++) {
@@ -2252,7 +2252,7 @@ static void test_battle_recovery(void) {
 
 static void test_hand_items(void) {
   BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   for(unsigned type = 10; type <= 13; type++) {
     for(unsigned trial = 0; trial < 80; trial++) {
       source = type*256+trial;
@@ -2881,6 +2881,7 @@ static void test_text(void) {
       ram[0x71b] = 1;
       run(0x01cc62);
       TextSpan inserts[6];
+      NameBuffer names[3];
       for(unsigned i = 0; i < 3; i++) {
         uint8_t *p = ram+0x1630-16*i;
         p[0] = 0x84;
@@ -2889,7 +2890,7 @@ static void test_text(void) {
         inserts[i] = (TextSpan){p,2};
         ram[0x1644-2*i] = 25;
         ram[0x1645-2*i] = 64;
-        CHECK(dialogue_insert(&inserts[i+3], rom, 0x4019));
+        CHECK(dialogue_insert(&inserts[i+3], &names[i], 0x4019));
       }
       size_t offset = 0;
       TextStatus status;

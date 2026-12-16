@@ -1,5 +1,5 @@
 #include "art.h"
-#include "engine/growth.h"
+#include "rev1_battle.h"
 #include "engine/profiles.h"
 #include "rom.h"
 #include <stdio.h>
@@ -9,7 +9,7 @@
 /* Headerless LoROM file offsets. Only the linker sections are read from
  * sections.bin. The C sections below have no access to the input image. */
 enum { HEADER = 0x7fc0, CHECKSUM = HEADER+28, RANKS = 0xc28e,
-       HERO_NAMES = 0x12bbe, NAME_TABLE = 0x130d9, GROWTH = 0x1413b, SHOPS = 0x1982f };
+       HERO_NAMES = 0x12bbe, NAME_TABLE = 0x130d9, SHOPS = 0x1982f };
 
 static void put_word(uint8_t *out, unsigned value) {
   out[0] = value;
@@ -73,102 +73,6 @@ static bool pack_shops(CardTables *out) {
     put_word(out->shops+MERCHANT_COUNT+2*i, address[merchants[i].list]);
   }
   return cursor == sizeof out->shops;
-}
-
-static void put_long(uint8_t *out, uint32_t value) {
-  put_word(out, value);
-  out[2] = value >> 16;
-}
-
-typedef struct {
-  uint8_t identities[PATH_GUEST], limits[GROWTH_PATHS], records[0x151f6-GROWTH];
-} GrowthTables;
-
-static bool pack_growth(GrowthTables *out) {
-  const unsigned base = 0xc13b;
-  size_t cursor = 2*GROWTH_PATHS;
-  for(unsigned i = 0; i < GROWTH_PATHS; i++) {
-    const GrowthPath *path = &standard_growth[i];
-    if(i < PATH_GUEST) out->identities[i] = path->heroType;
-    out->limits[i] = path->maximum;
-    /* The cartridge stores full tables even for the three heroes capped
-     * at 47. Fixed allies and the story guest point back to Goku. */
-    unsigned count = i <= PATH_VEGETA ? MAX_LEVEL : i == PATH_DENDE ? 3 : 0;
-    if(path->maximum > count || path->formLevel > count ||
-       cursor + 11*count > sizeof out->records) return false;
-    put_word(out->records + 2*i, base + (count ? cursor : 2*GROWTH_PATHS));
-    for(unsigned j = 0; j < count; j++) {
-      const Level *row = &path->levels[j];
-      if(row->powerGain > 0xffffff || row->experience > 0xffffff) return false;
-      uint8_t *p = out->records + cursor;
-      put_long(p, row->powerGain);
-      put_long(p+3, row->experience);
-      put_word(p+6, row->maxHp);
-      put_word(p+8, row->kiGain);
-      p[10] = row->rating;
-      cursor += 11;
-    }
-  }
-  return cursor == sizeof out->records;
-}
-
-typedef struct {
-  uint8_t variation[16], stats[REV1_ENEMIES*14], moves[0x13f0b-0x137d2];
-  uint8_t groups[REV1_GROUPS*ENEMY_SLOTS], patterns[MOVE_PATTERNS*(2+MOVE_CYCLE)];
-} RosterTables;
-
-static bool pack_roster(RosterTables *out) {
-  for(unsigned i = 0; i < 8; i++) put_word(out->variation + 2*i, power_variation[i]);
-  for(unsigned i = 0; i < REV1_GROUPS; i++) {
-    for(unsigned j = 0; j < ENEMY_SLOTS; j++) {
-      unsigned id = standard_groups[i].type[j];
-      if(id != EMPTY_ENEMY && id >= REV1_ENEMIES) return false;
-      out->groups[i*ENEMY_SLOTS+j] = id;
-    }
-  }
-  for(unsigned i = 0; i < MOVE_PATTERNS; i++) {
-    unsigned offset = 2*MOVE_PATTERNS + i*MOVE_CYCLE;
-    put_word(out->patterns + 2*i, 0x8fb5 + offset);
-    memcpy(out->patterns + offset, move_patterns[i], MOVE_CYCLE);
-  }
-
-  size_t cursor = 2*REV1_ENEMIES;
-  for(unsigned i = 0; i < REV1_ENEMIES; i++) {
-    const FighterStats *stats = &fighter_stats[i];
-    if(stats->power > 0xffffff || stats->experience > 0xffffff) return false;
-    uint8_t *p = out->stats + 14*i;
-    p[0] = stats->school;
-    p[1] = stats->level;
-    put_word(p+2, stats->hp);
-    put_long(p+4, stats->power);
-    put_word(p+7, stats->ki);
-    p[9] = stats->defense;
-    p[10] = stats->rating;
-    put_long(p+11, stats->experience);
-
-    MoveList resolved;
-    if(!standard_moves(&resolved, i)) return false;
-    unsigned owner = technique_owner(i);
-    uint8_t *pointer = out->moves + 2*i;
-    if(owner < i) {
-      memcpy(pointer, out->moves + 2*owner, 2);
-      continue;
-    }
-    const TechniqueSet *set = fighter_techniques(i);
-    unsigned count = set->count;
-    if(owner != i || cursor + 1 + 4*count > sizeof out->moves) return false;
-    put_word(pointer, 0xb7d2 + cursor);
-    out->moves[cursor++] = count;
-    /* The cartridge stores parallel arrays for IDs, parameters and strengths. */
-    for(unsigned j = 0; j < count; j++) {
-      Technique move = set->moves[j];
-      out->moves[cursor+j] = move.id;
-      out->moves[cursor+count+j] = move.parameter;
-      put_word(out->moves + cursor + 2*count + 2*j, move.strength);
-    }
-    cursor += 4*count;
-  }
-  return cursor == sizeof out->moves;
 }
 
 typedef struct {
@@ -283,7 +187,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe8e7b, sizeof profiles.boosts, profiles.boosts}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
-  Section sections[FIXED_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS];
+  Section sections[FIXED_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS];
   memcpy(sections, fixed, sizeof fixed);
   size_t artCount = pack_sprite_sections(sections+FIXED_COUNT);
   if(!artCount) {
@@ -333,6 +237,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     return 0;
   }
   artCount += MESSAGE_SECTIONS;
+  if(!pack_actor_names(sections+FIXED_COUNT+artCount)) {
+    fprintf(stderr, "Cannot encode fighter and technique names\n");
+    return 0;
+  }
+  artCount += NAME_SECTIONS;
   qsort(sections, FIXED_COUNT+artCount, sizeof *sections, by_offset);
   size_t cursor = 0, assembled = 0, generated = 0;
   for(unsigned i = 0; i < FIXED_COUNT+artCount; i++) {

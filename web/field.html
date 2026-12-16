@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Super Saiya Densetsu · Earth</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#203453,#0b1120 70%);color:#fff;font:15px/1.45 system-ui,sans-serif}
+main{width:min(96vw,calc(88vh * 16 / 15 + 340px),1150px);display:grid;grid-template-columns:1fr 300px;gap:26px;padding:14px;align-items:center}
+canvas{display:block;width:100%;image-rendering:pixelated;background:#060c17;border-radius:3px;box-shadow:0 0 0 5px #080d17,0 0 0 6px #5b7596,0 12px 50px #0008}
+aside{display:grid;gap:14px}h1{font-size:26px;line-height:1.15;margin:0;letter-spacing:-1px}
+small,output{font:bold 12px/1.4 monospace;color:#ffc865;letter-spacing:1.4px;text-transform:uppercase}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+button{font:600 14px system-ui;background:#243654;color:#f6f9ff;border:1px solid #49688b;border-radius:9px;min-height:44px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+button.on,button:active{background:#ffd377;color:#152441}
+button:focus-visible{outline:3px solid #ffe099}
+#controls{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 auto;width:74%}
+#pad button{font-size:21px}
+#pad button:first-child{grid-column:2}
+#pad button:nth-child(2){grid-column:1}
+kbd{font:700 13px monospace;margin-right:7px;color:#ffd377}
+button.on kbd{color:inherit}
+p{margin:0;color:#bccbe0;font-size:14px}
+footer{border-top:1px solid #40506a;padding-top:12px}
+footer button{padding:0 15px;min-height:36px;background:transparent}
+#hint{min-height:4.4em}
+@media(max-width:760px),(max-height:570px) and (orientation:portrait){
+ main{width:min(98vw,520px);grid-template-columns:1fr;gap:15px;padding:10px}
+ aside{gap:10px}h1,small{display:none}#controls{grid-template-columns:repeat(4,1fr);gap:4px}
+ #pad{width:62%;gap:4px}#pad button{min-height:39px}kbd{display:none}#hint{min-height:0}
+ button{font-size:13px}canvas{max-height:53vh;width:auto;max-width:100%;margin:auto}
+}
+</style>
+<main>
+<canvas width="256" height="240" aria-label="Earth field player"></canvas>
+<aside>
+<small>Portable C · Earth route</small>
+<h1>Super Saiya Densetsu</h1>
+<header><output id="place">Loading</output><output id="status" role="status"></output></header>
+<div id="pad" aria-label="Move">
+<button data-bit="1" aria-label="Up">↑</button>
+<button data-bit="4" aria-label="Left">←</button>
+<button data-bit="2" aria-label="Down">↓</button>
+<button data-bit="8" aria-label="Right">→</button>
+</div>
+<div id="controls">
+<button data-bit="16"><kbd>Z</kbd>Confirm</button><button data-bit="32"><kbd>X</kbd>Back</button>
+<button data-bit="128"><kbd>F</kbd>Fly</button><button data-bit="1024"><kbd>Shift</kbd>Boost</button>
+<button data-bit="64"><kbd>C</kbd>Cards</button><button data-bit="256"><kbd>A</kbd>Auto</button>
+<button data-bit="512"><kbd>R</kbd>Escape</button><button id="pause">Pause</button>
+</div>
+<p id="hint"></p>
+<footer><p>Early build · No saves</p><button id="restart">Restart</button></footer>
+</aside>
+</main>
+<script>
+'use strict';
+const bytes=Uint8Array.from(atob('FIELD_WASM_BASE64'),c=>c.charCodeAt(0));
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d',{alpha:false});
+const el=id=>document.getElementById(id);
+const keys={ArrowUp:1,ArrowDown:2,ArrowLeft:4,ArrowRight:8,KeyZ:16,Space:16,Enter:16,
+  KeyX:32,Backspace:32,KeyC:64,KeyF:128,KeyA:256,KeyR:512,ShiftLeft:1024,ShiftRight:1024};
+const buttons=[...document.querySelectorAll('[data-bit]')], inputs=new Map();
+let api, held=0, pressed=0, released=0, paused=false, last=0, credit=0, place=-1;
+function updateInput(id,bit){
+  if(bit && !paused) inputs.set(id,bit); else inputs.delete(id);
+  let next=0;
+  for(const b of inputs.values()) next|=b;
+  pressed|=next & ~held; released|=held & ~next; held=next;
+  for(const b of buttons) b.classList.toggle('on',!!(held & Number(b.dataset.bit)));
+}
+function pause(value){
+  paused=value; inputs.clear(); updateInput(null,0); pressed=0;
+  el('pause').textContent=value?'Resume':'Pause';
+  el('status').textContent=value?'Paused':'';
+  last=0; credit=0;
+}
+for(const button of buttons){
+  button.onpointerdown=e=>{
+    e.preventDefault();button.setPointerCapture(e.pointerId);
+    updateInput(e.pointerId,Number(button.dataset.bit));
+  };
+  button.onlostpointercapture=e=>updateInput(e.pointerId,0);
+  button.oncontextmenu=e=>e.preventDefault();
+}
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.code==='Escape'){if(!e.repeat)pause(!paused);return}
+  if(!keys[e.code])return;
+  if(e.target.tagName==='BUTTON' && (e.code==='Enter'||e.code==='Space'))return;
+  e.preventDefault();if(!e.repeat)updateInput(e.code,keys[e.code]);
+});
+addEventListener('keyup',e=>updateInput(e.code,0));
+addEventListener('blur',()=>pause(true));
+el('pause').onclick=()=>pause(!paused);
+el('restart').onclick=()=>{
+  if(api && confirm('Restart on Earth? All progress in this session will be lost.')){
+    pause(false);released=0;start();
+  }
+};
+function draw(){
+  const address=api.field_draw();
+  if(!address)throw Error('Drawing failed');
+  const pixels=new Uint8ClampedArray(api.memory.buffer,address,256*240*4);
+  ctx.putImageData(new ImageData(pixels,256,240),0,0);
+  const next=api.field_location();
+  if(next===place)return;
+  place=next;
+  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',16:'Kame House',23:'Card shop',24:'Training'})[place]||'Building';
+  el('hint').textContent=({
+    0:'Walk down a little, then right to the door. Face up and confirm to enter. Fly north for a battle. Back stops flight.',
+    1:'Choose a hero and a card, or use Auto at the first hero prompt. Confirm advances each action.',
+    2:'Face a chest and confirm to search. Walk through either end of the cave to return.',
+    24:'Speak across the counter. The top choice is Battle Training. The lower choice is Ki Training.',
+    23:'Talk at the counter. Choose the upper option to buy, or the lower option to sell.'
+  })[place]||'Face each person and confirm to talk. Confirm again to advance dialogue. Back returns to Earth.';
+}
+function start(){
+  if(!api.field_start())throw Error('Setup failed');
+  draw();
+}
+function fail(error){pause(true);el('status').textContent='Stopped';el('hint').textContent=error.message;console.error(error)}
+function frame(now){
+  if(!paused){
+    credit+=last?Math.min(now-last,100):0;last=now;
+    let changed=false;
+    while(credit>=1000/60){
+      if(!api.field_step(held,pressed,released))return fail(Error('Field update failed. Reload the page to restart.'));
+      credit-=1000/60;pressed=released=0;changed=true;
+    }
+    if(changed)draw();
+  }
+  requestAnimationFrame(frame);
+}
+WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:{
+  random_get(address,length){
+    crypto.getRandomValues(new Uint8Array(api.memory.buffer,address,length));return 0;
+  }
+}}).then(({instance})=>{
+  api=instance.exports;api._initialize();start();requestAnimationFrame(frame);
+}).catch(fail);
+</script>
+</html>

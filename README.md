@@ -1,29 +1,30 @@
-# DBZ Super Saiya Densetsu — Native Port Research
+# Super Saiya Densetsu in portable C
 
-An evidence-driven reconstruction of **Dragon Ball Z: Super Saiya Densetsu**
-(Japanese Rev 1) for portable C, starting with a native macOS build.
+The goal is to reconstruct the Japanese Rev 1 game as readable, editable C.
+The [standalone Earth route](#play-the-standalone-earth-route) runs from
+source alone. It includes field exploration, conversations, a cave, shops,
+training and card battles. Full story progression is still in development.
 
-> This repository does **not** contain the commercial game ROM, extracted game
-> assets, save files, or generated ROM data. You must supply a legally obtained,
-> unmodified copy locally. The project accepts only the verified Japanese Rev 1
-> ROM and checks its SHA-256 before use. Language (JP/EN) is a **native C**
-> i18n setting (`src/i18n.*`); both languages boot the same clean Rev 1 image.
-> There is **no** runtime IPS/ROM patching. See [docs/i18n.md](docs/i18n.md).
+The repository includes reconstructed game data, graphics and Japanese
+text. It contains no complete ROM. The full-game reference host,
+differential tests and [cartridge rebuild](#partial-cartridge-rebuild)
+require your local unmodified Rev 1 image. The reference host checks
+its SHA-256 and supports [Japanese and English](docs/i18n.md).
 
-## What exists today
+## Full-game reference host
 
-The project is a working hybrid prototype. A pinned SNES hardware core interprets
+`dbz-port` is a working hybrid prototype. A pinned SNES hardware core interprets
 the unrecovered game code while verified C replacements run at fixed original
 addresses. The replacements preserve CPU flags, bus accesses, timing, and
 interrupt sampling, so they can run safely beside the interpreter.
 
-The current reconstruction covers:
+The hybrid host includes these C replacements.
 
-- reset setup and forced-blank control;
-- both random-number streams;
-- automatic controller polling and newly pressed-button detection;
-- background scroll writes;
-- sprite, palette, and queued VRAM uploads;
+- reset setup and forced-blank control
+- both random-number streams
+- automatic controller polling and newly pressed-button detection
+- background scroll writes
+- sprite, palette, and queued VRAM uploads
 - unused-sprite hiding and palette-shadow clearing.
 
 The native host provides an SDL2 window, keyboard input, audio, battery saves,
@@ -38,14 +39,14 @@ and elimination of the remaining interpreter fallback are still unfinished.
 ### Play the standalone Earth route
 
 `dbz-field` runs the reconstructed C field loop with SDL2 for input and
-display. It reads data from a local Japanese Rev 1 ROM. It links no
-SNES emulator. Install the SDL2 development package, then build with
+display. It needs neither a ROM nor an emulator. Install the SDL2
+development package, then build with
 CMake 3.20 or later.
 
 ```sh
 cmake -S . -B build-field -DDBZ_ENGINE_ONLY=ON -DDBZ_FIELD_PLAYER=ON
 cmake --build build-field --target dbz-field
-build-field/dbz-field "$DBZ_ROM"
+build-field/dbz-field
 ```
 
 | Key | Action |
@@ -111,6 +112,22 @@ card effects, battle animations, audio, saves, other worlds and automatic story
 progression are still missing. Locations beyond Kame House can require
 unconnected scenes or services.
 See [field player checks](docs/portable.md#standalone-field-player).
+
+### Offline browser player
+
+The same field loop can run in a single HTML file with keyboard and
+touch controls. Build with Zig 0.13 on your PATH, Python 3 and CMake.
+Open `build-field-web/dbz-field.html` locally. Progress lasts until
+you restart or reload. Use Pause or Esc to pause the game.
+
+```sh
+cmake -S . -B build-field-web -DDBZ_ENGINE_ONLY=ON -DDBZ_FIELD_WEB=ON
+cmake --build build-field-web --target dbz-field-web
+```
+
+To compare the embedded WebAssembly renderer against the native frame
+checks and play through a battle, run
+`node tests/field_web.mjs build-field-web/dbz-field.html`.
 
 ### Portable engine
 
@@ -263,7 +280,7 @@ compares terrain, sprites, interactions, battle setup, planned moves, turn order
 follow-ups, counters, damage, HP, Ki and experience with the running game. The original timed
 code still drives gameplay. See [portable C verification](docs/portable.md)
 for the exact comparisons and their limits.
-The playable host still requires the ROM. A separate [partial cartridge
+The reference host still requires the ROM. A separate [partial cartridge
 rebuild](#partial-cartridge-rebuild) checks the original machine code and data.
 
 Keep portable rules in `src/engine` with explicit state and named inputs. Keep
@@ -288,7 +305,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**248,353 bytes come from source.** The build copies 800,223 bytes from
+**249,438 bytes come from source.** The build copies 799,138 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

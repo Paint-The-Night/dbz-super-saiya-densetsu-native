@@ -1,0 +1,43 @@
+#include "field_game.h"
+
+/* WebAssembly entry points. The browser supplies one button sample
+ * per update and copies RGBA pixels directly into an ImageData. */
+static FieldGame game;
+static FieldScreen screen;
+static uint8_t pixels[FIELD_HEIGHT][FIELD_WIDTH][4];
+
+enum {
+  UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, CONFIRM = 16, CANCEL = 32,
+  CARDS = 64, FLIGHT = 128, AUTO = 256, ESCAPE = 512, BOOST = 1024
+};
+
+uint8_t *field_draw(void) {
+  if(!render_field_game(&game, screen)) return NULL;
+  for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+    for(unsigned x = 0; x < FIELD_WIDTH; x++) {
+      for(unsigned i = 0; i < 3; i++) pixels[y][x][i] = screen[y][x][i];
+      pixels[y][x][3] = 255;
+    }
+  return &pixels[0][0][0];
+}
+
+int field_start(void) {
+  return start_field_game(&game);
+}
+
+int field_step(unsigned held, unsigned pressed, unsigned released) {
+  unsigned direction = held | pressed;
+  FieldControls input = {
+    .direction=direction_pressed(direction & RIGHT, direction & LEFT, direction & DOWN, direction & UP),
+    .interact=pressed & CONFIRM, .leave=pressed & CANCEL, .cards=pressed & CARDS,
+    .toggleFlight=pressed & FLIGHT, .autoFight=pressed & AUTO, .escape=pressed & ESCAPE,
+    .flight={.stop=pressed & CANCEL,.boost=pressed & BOOST,.slow=released & BOOST}
+  };
+  return step_field_game(&game, input);
+}
+
+unsigned field_location(void) {
+  if(game.battle.encounter.phase != NO_BATTLE) return 1;
+  if(game.building >= 0) return 16 + game.building;
+  return game.objects.map == 2 ? 2 : 0;
+}

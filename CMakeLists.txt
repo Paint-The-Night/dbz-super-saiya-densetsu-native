@@ -12,8 +12,9 @@ endif()
 option(DBZ_ENGINE_ONLY "Build the portable engine and its tests alone" OFF)
 enable_testing()
 add_library(dbz_engine STATIC
+  src/rev1_battle.c
   src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
-  src/engine/interaction.c src/engine/story.c src/engine/scenes.c src/engine/chase.c src/engine/dialogue.c src/engine/conversations.c src/engine/messages.c src/engine/shop.c src/engine/support.c src/engine/recovery.c src/engine/text.c src/engine/terrain.c src/engine/landscape.c src/engine/scenery.c src/engine/field_art.c src/engine/world.c
+  src/engine/interaction.c src/engine/story.c src/engine/scenes.c src/engine/chase.c src/engine/dialogue.c src/engine/conversations.c src/engine/messages.c src/engine/names.c src/engine/shop.c src/engine/support.c src/engine/recovery.c src/engine/text.c src/engine/terrain.c src/engine/landscape.c src/engine/scenery.c src/engine/field_art.c src/engine/world.c
   src/engine/cast.c src/engine/residents.c src/engine/travel.c
   src/engine/movement.c src/engine/flight.c
   src/engine/battle.c src/engine/encounter.c src/engine/party.c src/engine/combat.c src/engine/tactics.c src/engine/progression.c src/engine/growth.c
@@ -59,6 +60,11 @@ add_test(NAME engine_battle COMMAND test-battle-rules)
 add_executable(test-encounter tests/test_encounter.c)
 target_link_libraries(test-encounter PRIVATE dbz_engine)
 add_test(NAME engine_encounter COMMAND test-encounter)
+set(FIELD_SOURCES src/field_game.c src/field_battle.c src/field_render.c src/battle_assets.c
+  src/terrain_assets.c src/dialogue_assets.c)
+add_executable(test-field tests/test_field.c src/rom.c ${FIELD_SOURCES})
+target_link_libraries(test-field PRIVATE dbz_engine)
+add_test(NAME engine_field COMMAND test-field)
 set(DBZ_TEST_ROM "" CACHE FILEPATH "Local unmodified Japanese Rev 1 ROM used by differential tests")
 if(NOT DBZ_TEST_ROM AND DEFINED ENV{DBZ_ROM})
   set(DBZ_TEST_ROM "$ENV{DBZ_ROM}")
@@ -70,7 +76,7 @@ if(NOT DBZ_TEST_ROM)
   endif()
 endif()
 if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}" AND NOT EMSCRIPTEN)
-  add_executable(test-routes tests/test_routes.c src/field_game.c src/field_battle.c src/field_render.c src/rom.c src/terrain_assets.c
+  add_executable(test-routes tests/test_routes.c src/rom.c src/terrain_assets.c
     src/dialogue_assets.c src/story_assets.c src/actor_assets.c src/battle_assets.c)
   target_link_libraries(test-routes PRIVATE dbz_engine)
   add_test(NAME engine_routes COMMAND test-routes "${DBZ_TEST_ROM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight-event.inputs"
@@ -83,10 +89,25 @@ if(DBZ_CARTRIDGE)
   add_subdirectory(cartridge)
 endif()
 option(DBZ_FIELD_PLAYER "Build the standalone SDL field player" OFF)
+option(DBZ_FIELD_WEB "Build a self-contained Earth route with Zig and Python" OFF)
+if(DBZ_FIELD_WEB)
+  find_program(ZIG_EXECUTABLE zig REQUIRED)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  get_target_property(ENGINE_SOURCES dbz_engine SOURCES)
+  set(FIELD_WASM "${CMAKE_CURRENT_BINARY_DIR}/field.wasm")
+  add_custom_target(dbz-field-web
+    COMMAND "${ZIG_EXECUTABLE}" cc -target wasm32-wasi -mexec-model=reactor
+      -O2 -g0 -std=c11 -Isrc -Wl,-z,stack-size=1048576
+      -Wl,--export=field_start -Wl,--export=field_step -Wl,--export=field_draw
+      -Wl,--export=field_location src/field_web.c ${FIELD_SOURCES} ${ENGINE_SOURCES}
+      -o "${FIELD_WASM}"
+    COMMAND "${Python3_EXECUTABLE}" tools/embed-field.py "${FIELD_WASM}"
+      "${CMAKE_CURRENT_BINARY_DIR}/dbz-field.html"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" VERBATIM)
+endif()
 if(DBZ_FIELD_PLAYER)
   find_package(SDL2 CONFIG REQUIRED)
-  add_executable(dbz-field src/field_main.c src/field_game.c src/field_battle.c src/field_render.c src/battle_assets.c src/rom.c
-    src/terrain_assets.c src/dialogue_assets.c)
+  add_executable(dbz-field src/field_main.c ${FIELD_SOURCES})
   target_link_libraries(dbz-field PRIVATE dbz_engine SDL2::SDL2)
   target_compile_definitions(dbz-field PRIVATE SDL_MAIN_HANDLED)
 endif()

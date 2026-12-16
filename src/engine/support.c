@@ -1,7 +1,7 @@
 #include "support.h"
-#include <string.h>
+#include "names.h"
 
-static const char *const japanese_names[SUPPORT_TYPES] = {
+const char *const card_names[SUPPORT_TYPES] = {
   [FULL_HP_CARD] = "かみさま",
   [HP_50_CARD] = "かめせんにん",
   [HP_25_CARD] = "ブルマ",
@@ -44,39 +44,11 @@ static const char *const japanese_names[SUPPORT_TYPES] = {
   [CARD_SEVEN_STAR] = "７しんちゅう",
 };
 
-/* The inventory font uses a different byte for the scouter A than the
- * normal alphabet. Each source character here is three bytes in UTF-8. */
-static const struct { char kana[4]; uint8_t code; } alphabet[] = {
-  {"い",0x05}, {"う",0x06}, {"お",0x08}, {"か",0x09}, {"き",0x0a}, {"く",0x0b},
-  {"さ",0x0e}, {"し",0x0f}, {"せ",0x11}, {"ち",0x14}, {"つ",0x15}, {"と",0x17},
-  {"な",0x18}, {"に",0x19}, {"ま",0x22}, {"み",0x23}, {"め",0x25}, {"ら",0x2a},
-  {"ろ",0x2e}, {"ん",0x31}, {"ゃ",0x38}, {"ゅ",0x39}, {"ょ",0x3a}, {"ー",0x43},
-  {"ア",0x44}, {"イ",0x45}, {"ウ",0x46}, {"エ",0x47}, {"オ",0x48}, {"カ",0x49},
-  {"ク",0x4b}, {"コ",0x4d}, {"サ",0x4e}, {"シ",0x4f}, {"ス",0x50}, {"タ",0x53},
-  {"チ",0x54}, {"ハ",0x5d}, {"マ",0x62}, {"ミ",0x63}, {"メ",0x65}, {"ヤ",0x67},
-  {"ラ",0x6a}, {"リ",0x6b}, {"ル",0x6c}, {"レ",0x6d}, {"ロ",0x6e}, {"ン",0x71},
-  {"ェ",0x75}, {"ッ",0x77}, {"１",0x81}, {"２",0x82}, {"３",0x83}, {"４",0x84},
-  {"５",0x85}, {"６",0x86}, {"７",0x87}, {"Ｂ",0x8c}, {"じ",0xa6}, {"だ",0xaa},
-  {"ぶ",0xb6}, {"ガ",0xb9}, {"ゴ",0xbd}, {"ジ",0xbf}, {"ダ",0xc3}, {"ド",0xc7},
-  {"バ",0xcd}, {"ブ",0xcf}, {"ベ",0xd0}, {"ピ",0xd8}, {"プ",0xd9}, {"ポ",0xdb},
-  {"Ａ",0xe8},
-};
-
 bool encode_card_names(CardNames *storage) {
   if(!storage) return false;
-  for(unsigned i = 0; i < SUPPORT_TYPES; i++) {
-    const char *name = japanese_names[i];
-    if(!name) return false;
-    size_t bytes = strlen(name);
-    if(!bytes || bytes%3 || bytes > 3*CARD_NAME_LENGTH) return false;
-    for(size_t j = 0; j < bytes/3; j++) {
-      unsigned k = 0;
-      while(k < sizeof alphabet/sizeof *alphabet && memcmp(name+3*j, alphabet[k].kana, 3)) k++;
-      if(k == sizeof alphabet/sizeof *alphabet) return false;
-      storage->glyphs[i][j] = alphabet[k].code;
-    }
-    storage->names[i] = (TextSpan){storage->glyphs[i],bytes/3};
-  }
+  for(unsigned i = 0; i < SUPPORT_TYPES; i++)
+    if(!encode_name(&storage->names[i], storage->glyphs[i], CARD_NAME_LENGTH, card_names[i]))
+      return false;
   return true;
 }
 

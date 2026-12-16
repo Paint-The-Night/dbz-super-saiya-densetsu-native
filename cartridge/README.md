@@ -36,7 +36,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:A284–A58E | 012284–01258E | 779 | 152 palette pointers, 152 portrait pointers and 19 face selection bytes |
 | $02:A597–AA93 | 012597–012A93 | 1,277 | 105 shape pointers and 26 standing layouts |
 | $02:ABBE–ABC5 | 012BBE–012BC5 | 8 | Shared Goku and Gohan names |
+| $02:ABC6–AC01 | 012BC6–012C01 | 60 | Party names and credit label |
+| $02:ACE8–AEA5 | 012CE8–012EA5 | 446 | 105 fighter pointers and remaining names |
+| $02:AEA6–B0D8 | 012EA6–0130D8 | 563 | 69 technique and training pointers and names |
 | $02:B0D9–B203 | 0130D9–013203 | 299 | Card name pointers and length-prefixed text |
+| $02:B204–B213 | 013204–013213 | 16 | Label pointers and two pronouns |
 | $02:B214–B7D1 | 013214–0137D1 | 1,470 | Fighter stats and rewards |
 | $02:B7D2–BF0A | 0137D2–013F0A | 1,849 | Technique pointers and lists |
 | $02:BF0B–C13A | 013F0B–01413A | 560 | Five slots for each of 112 formations |
@@ -119,7 +123,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 1,447 bytes of assembled code and local tables, 60
-header and vector bytes, and 246,846 bytes produced by C. The same definitions drive the
+header and vector bytes, and 247,931 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

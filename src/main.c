@@ -188,7 +188,7 @@ int main(int argc,char **argv) {
     load_interactions(&actors.interaction, rom);
     execution.actor_check = &actors;
     execution.terrain_check = &terrain;
-    if(!load_battle_assets(&battle.assets, rom)) die("Invalid battle tables");
+    if(!load_battle_assets(&battle.assets)) die("Invalid battle tables");
     execution.battle_check = &battle;
   }
   free(rom);

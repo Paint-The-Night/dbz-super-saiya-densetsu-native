@@ -15,6 +15,7 @@ typedef struct {
   TextMessage message;
   MessageBuffer encoded;
   TextSpan inserts[6];
+  NameBuffer names[2];
   size_t offset;
   TextPage page;
   Portrait face;
@@ -49,7 +50,6 @@ typedef struct {
 } FieldBattle;
 
 typedef struct {
-  const uint8_t *rom;
   FieldBattle battle;
   TerrainAssets terrain;
   MapExits exits;
@@ -80,8 +80,8 @@ typedef struct {
   int building;
 } FieldGame;
 
-/* Keep the validated image and game in place for the entire session. */
-bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size);
+/* Keep the game in place for the entire session. */
+bool start_field_game(FieldGame *game);
 typedef struct {
   Facing direction;
   bool interact, leave, toggleFlight, autoFight, escape, cards;

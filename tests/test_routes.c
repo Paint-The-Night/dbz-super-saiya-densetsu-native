@@ -279,7 +279,7 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
   }
   fclose(script);
   BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   FieldParty field;
   starting_party(&field, &assets);
   FieldState state;
@@ -402,7 +402,7 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
  * and hold the second card across rounds until release or cancellation. */
 static void test_charged_rounds(unsigned releaseAt, unsigned initialKi) {
   BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   BattleRules rules = battle_rules(&assets);
   Hero heroes[ALLY_SLOTS] = {{.active=true, .type=0x39, .level=11, .hp=5000, .maxHp=5000,
                               .power=450, .ki=initialKi, .maxKi=initialKi}};
@@ -467,7 +467,7 @@ static void test_charged_rounds(unsigned releaseAt, unsigned initialKi) {
  * type 37 move list. Move $22 still prompts for a single target. */
 static void test_late_group_selection(void) {
   BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   EnemyParty party = {0};
   RandomStreams rng = {0x5869, 0x7fcd};
   CHECK(prepare_enemy_party(&party, &assets.groups[17], &assets.catalog, &rng));
@@ -508,7 +508,7 @@ static void test_late_group_selection(void) {
  * For the drain, start the move cycle on the Ki technique. */
 static void test_enemy_effects(void) {
   BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   BattleRules rules = battle_rules(&assets);
   Hero heroes[ALLY_SLOTS] = {{.active=true, .hp=407, .maxHp=407, .power=350,
                              .ki=100, .maxKi=100, .level=1}};
@@ -554,7 +554,7 @@ static void test_enemy_effects(void) {
 /* Use the first victory route's opponent with a different card choice. */
 static void test_disable_first_enemy(void) {
   BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   EnemyParty party = {0};
   RandomStreams rng = {0x5869, 0x7fcd};
   CHECK(prepare_enemy_party(&party, &assets.groups[0], &assets.catalog, &rng));
@@ -582,7 +582,7 @@ static void test_disable_first_enemy(void) {
 /* Exercise successive roster changes directly, without dialogue or travel. */
 static void test_story_rosters(void) {
   BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   BattleRules rules = battle_rules(&assets);
   FieldParty field;
   starting_party(&field, &assets);
@@ -604,508 +604,6 @@ static void test_story_rosters(void) {
   RandomStreams rng = {0x0fa8, 0x8c5f};
   CHECK(begin_field_encounter(&battle, rules, &field, assets.groups, REV1_GROUPS, 0, &rng));
   CHECK(battle.heroes[5].path == 7 && battle.heroes[5].hp == field.heroes[5].maxHp);
-}
-
-/* Snapshots of the portable renderer. The CPU tests independently verify
- * the pose, window and sprite data used to assemble these frames. */
-static void check_screen(const FieldGame *game, const char *expected) {
-  static FieldScreen screen;
-  char digest[65];
-  CHECK(render_field_game(game, screen));
-  dbz_sha256(&screen[0][0][0], sizeof screen, digest);
-  CHECK(!strcmp(digest, expected));
-}
-
-static void visit_trainer(FieldGame *game, unsigned credits) {
-  CHECK(start_field_game(game, rom, 0x100000));
-  Arrival door;
-  CHECK(building_return(&door, 8));
-  game->balance = credits;
-  game->field.player.position = door.position;
-  game->field.player.facing = FACE_UP;
-  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
-  CHECK(step_field_game(game, confirm) && game->building == 8);
-  CHECK(game->objects.walkers[0].id == 15);
-  for(unsigned i = 0; i < 64; i++)
-    CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP}));
-  CHECK(game->field.player.position.y == 115);
-  /* Fix the input timing sample for the two consecutive wins below. */
-  game->battle.rng = (RandomStreams){0};
-  advance_wait(&game->battle.rng);
-  CHECK(step_field_game(game, confirm) && game->talk.cursor.script == 29);
-  CHECK(step_field_game(game, confirm) && game->talk.prompt == TRAIN_OFFER);
-  CHECK(step_field_game(game, confirm) && game->talk.prompt == TRAIN_MENU);
-}
-
-static void test_field_training(void) {
-  static FieldGame game;
-  static FieldScreen screen;
-  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
-  FieldControls down = {.direction=FACE_DOWN};
-  FieldControls cancel = {.direction=FACE_NONE,.leave=true};
-  visit_trainer(&game, 0);
-  CHECK(step_field_game(&game, cancel) && game.talk.cursor.script == 330);
-  CHECK(step_field_game(&game, confirm) && !game.talk.visible);
-  visit_trainer(&game, 19);
-  for(unsigned i = 0; i < 5; i++) CHECK(step_field_game(&game, confirm));
-  CHECK(!game.talk.visible && game.balance == 19 && game.training.sessionsLeft == 10);
-  visit_trainer(&game, 40);
-  for(unsigned i = 0; i < 4; i++) CHECK(step_field_game(&game, confirm));
-  CHECK(game.talk.prompt == TRAIN_CONFIRM && render_field_game(&game, screen));
-  CHECK(step_field_game(&game, confirm) && game.balance == 30);
-  for(unsigned match = 1; match <= 2; match++) {
-    CHECK(game.training.trainingMatch == match && game.training.sessionsLeft == 9);
-    for(unsigned i = 0; i < 100 && game.battle.encounter.phase != NO_BATTLE; i++) {
-      bool autoFight = game.battle.encounter.phase == ENTER_COMMANDS;
-      CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,
-                                                 .autoFight=autoFight,.interact=!autoFight}));
-    }
-    CHECK(game.talk.visible && game.talk.cursor.script == 331);
-    CHECK(step_field_game(&game, confirm) && game.talk.prompt == TRAIN_AGAIN);
-    CHECK(render_field_game(&game, screen));
-    if(match == 2) CHECK(step_field_game(&game, down));
-    else CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE}));
-    CHECK(step_field_game(&game, confirm));
-  }
-  CHECK(step_field_game(&game, confirm) && !game.talk.visible);
-  CHECK(game.balance == 50 && game.training.trainingMatch == 0 && game.building == 8);
-  CHECK(step_field_game(&game, cancel) && game.building == -1 && game.training.sessionsLeft == 9);
-
-  visit_trainer(&game, 20);
-  for(unsigned i = 0; i < 5; i++) CHECK(step_field_game(&game, confirm));
-  CHECK(game.balance == 10 && game.training.trainingMatch == 1);
-  /* Wait for a successful escape roll. */
-  for(unsigned i = 0; i < 4; i++) CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE}));
-  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.escape=true}));
-  CHECK(game.battle.encounter.phase == PARTY_ESCAPED);
-  CHECK(step_field_game(&game, confirm) && game.balance == 0 && !game.training.trainingMatch);
-  CHECK(game.building == 8 && game.training.sessionsLeft == 9);
-  game.training.sessionsLeft = 0;
-  CHECK(step_field_game(&game, confirm) && game.talk.cursor.script == 334);
-  CHECK(step_field_game(&game, confirm) && !game.talk.visible);
-
-  for(unsigned low = 0; low < 2; low++) {
-    visit_trainer(&game, 0);
-    Hero *heroes = game.battle.party.heroes;
-    if(low) heroes[1].ki = 0;
-    unsigned maximum = heroes[1].maxKi, current = heroes[1].ki;
-    CHECK(step_field_game(&game, down) && step_field_game(&game, confirm));
-    CHECK(game.talk.prompt == TRAIN_HERO && render_field_game(&game, screen));
-    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
-    CHECK(step_field_game(&game, confirm) && game.talk.prompt == TRAIN_EXERCISE);
-    CHECK(heroes[0].type == 1 && !heroes[1].active);
-    if(!low) {
-      for(unsigned i = 0; i < KI_EXERCISE_FRAMES; i++)
-        CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.interact=i%6==0}));
-      CHECK(game.talk.exercise.stage == KI_GAINED && game.talk.exercise.presses == 50);
-    } else CHECK(game.talk.exercise.stage == KI_TOO_LOW);
-    CHECK(render_field_game(&game, screen));
-    CHECK(step_field_game(&game, confirm) && !game.talk.visible);
-    CHECK(heroes[0].type == 0 && heroes[1].type == 1 && game.training.sessionsLeft == 9+low);
-    CHECK(heroes[1].maxKi == maximum+(low ? 0 : 5));
-    CHECK(heroes[1].ki == current-(low ? 0 : maximum/2));
-  }
-}
-
-static void visit_card_shop(FieldGame *game, unsigned credits) {
-  CHECK(start_field_game(game, rom, 0x100000));
-  Arrival door;
-  CHECK(building_return(&door, 7));
-  game->balance = credits;
-  game->field.player.position = door.position;
-  game->field.player.facing = FACE_UP;
-  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
-  CHECK(step_field_game(game, confirm) && game->building == 7);
-  for(unsigned i = 0; i < 64; i++)
-    CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP}));
-  CHECK(step_field_game(game, confirm) && game->talk.prompt == SHOP_TRADE);
-  CHECK(game->talk.cursor.script == 27 && game->shop.stock.count == 10);
-}
-
-static void test_field_shop(void) {
-  static FieldGame game;
-  static FieldScreen screen;
-  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
-  FieldControls down = {.direction=FACE_DOWN}, idle = {.direction=FACE_NONE};
-  FieldControls cancel = {.direction=FACE_NONE,.leave=true};
-  visit_card_shop(&game, 40);
-  CHECK(render_field_game(&game, screen));
-  CHECK(step_field_game(&game, confirm) && game.talk.prompt == SHOP_LIST);
-  for(unsigned i = 0; i < 3; i++) {
-    CHECK(step_field_game(&game, down) && step_field_game(&game, down));
-    CHECK(step_field_game(&game, idle));
-  }
-  CHECK(game.talk.cardSlot == 6 && render_field_game(&game, screen));
-  CHECK(step_field_game(&game, cancel) && game.talk.prompt == SHOP_TRADE);
-  CHECK(step_field_game(&game, confirm) && game.talk.cardSlot == 0);
-  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
-  CHECK(step_field_game(&game, confirm) && game.talk.prompt == SHOP_CONFIRM);
-  CHECK(render_field_game(&game, screen));
-  CHECK(step_field_game(&game, cancel) && game.talk.prompt == SHOP_LIST);
-  CHECK(game.balance == 40 && !game.inventory.count);
-  CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
-  CHECK(game.talk.cursor.script == BOUGHT_CARD && game.balance == 34);
-  CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == 1);
-  CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
-  CHECK(game.talk.prompt == SHOP_MORE && render_field_game(&game, screen));
-  CHECK(step_field_game(&game, confirm) && game.talk.prompt == SHOP_LIST);
-  CHECK(step_field_game(&game, cancel) && game.talk.prompt == SHOP_TRADE);
-  CHECK(step_field_game(&game, down) && step_field_game(&game, confirm));
-  CHECK(game.talk.selling && game.talk.prompt == SHOP_LIST);
-  CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
-  CHECK(game.talk.prompt == SHOP_TRADE && game.balance == 40 && !game.inventory.count);
-  CHECK(step_field_game(&game, down) && step_field_game(&game, confirm));
-  CHECK(game.talk.cursor.script == 366 && game.talk.visible);
-  CHECK(step_field_game(&game, confirm) && !game.talk.visible);
-  CHECK(step_field_game(&game, cancel) && game.building == -1 && game.balance == 40);
-
-  for(unsigned i = 0; i < 3; i++) {
-    visit_card_shop(&game, 0);
-    if(i == 1) game.inventory.count = SUPPORT_CAPACITY;
-    if(i == 2) {
-      game.inventory.count = 1;
-      game.inventory.cards[0] = (SupportCard){25,4};
-      CHECK(step_field_game(&game, down));
-    }
-    SupportInventory before = game.inventory;
-    CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
-    CHECK(step_field_game(&game, confirm) && render_field_game(&game, screen));
-    CHECK(game.talk.cursor.script == (i == 0 ? NOT_ENOUGH_CREDITS : i == 1 ? NO_CARD_SPACE : PROTECTED_CARD));
-    CHECK(!game.balance && !memcmp(&game.inventory, &before, sizeof before));
-  }
-}
-
-static void test_field_recovery(void) {
-  static FieldGame game;
-  static FieldScreen screen;
-  FieldControls open = {.direction=FACE_NONE,.cards=true};
-  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
-  FieldControls back = {.direction=FACE_NONE,.leave=true};
-  FieldControls right = {.direction=FACE_RIGHT};
-  visit_card_shop(&game, 40);
-  CHECK(step_field_game(&game, confirm) && step_field_game(&game, right));
-  for(unsigned i = 0; i < 4; i++) CHECK(step_field_game(&game, confirm));
-  CHECK(game.talk.prompt == SHOP_MORE && game.inventory.count == 1);
-  CHECK(step_field_game(&game, back) && step_field_game(&game, confirm));
-  CHECK(step_field_game(&game, back) && game.building == -1);
-  unsigned tick = game.tick;
-  CHECK(step_field_game(&game, open) && render_field_game(&game, screen));
-  CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_BROWSE);
-  CHECK(game.inventory.count == 1);
-  Hero *heroes = game.battle.party.heroes;
-  heroes[0].hp = 3;
-  heroes[1].hp = 1;
-  CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_TARGET);
-  CHECK(step_field_game(&game, right) && game.bag.hero == 1);
-  CHECK(step_field_game(&game, back) && game.inventory.count == 1 && heroes[1].hp == 1);
-  CHECK(step_field_game(&game, confirm) && game.bag.hero == 0);
-  CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_RECOVER);
-  for(unsigned i = 1; i <= 5; i++) {
-    CHECK(step_field_game(&game, back) && render_field_game(&game, screen));
-    CHECK(heroes[0].hp == (i == 5 ? 53 : 3+11*i) && heroes[1].hp == 1);
-    CHECK(game.inventory.count == (i < 5));
-  }
-  CHECK(game.tick == tick && game.bag.mode == BAG_BROWSE && game.balance == 34);
-  CHECK(step_field_game(&game, back) && game.bag.mode == BAG_CLOSED);
-
-  game.inventory = (SupportInventory){.count=3,.cards={{23,68},{8,200},{25,210}}};
-  heroes[0].hp = 0;
-  heroes[1].ki = 0;
-  CHECK(step_field_game(&game, open) && step_field_game(&game, confirm));
-  CHECK(game.bag.mode == BAG_BROWSE && game.inventory.count == 3);
-  CHECK(step_field_game(&game, right) && step_field_game(&game, confirm));
-  CHECK(game.bag.mode == BAG_TARGET && game.bag.hero == 1);
-  CHECK(step_field_game(&game, confirm));
-  for(unsigned n = 0; n < 10 && game.bag.mode == BAG_RECOVER; n++)
-    CHECK(step_field_game(&game, confirm));
-  CHECK(heroes[1].hp == heroes[1].maxHp && heroes[1].ki == heroes[1].maxKi);
-  CHECK(!heroes[0].hp && game.inventory.count == 2 && game.bag.slot == 1);
-  CHECK(game.inventory.cards[1].type == 25 && game.inventory.cards[1].attributes == 210);
-}
-
-static void test_cave_player(void) {
-  static FieldGame game;
-  static FieldScreen screen;
-  CHECK(start_field_game(&game, rom, 0x100000));
-  PlayerMotion *player = &game.field.player;
-  FieldControls talk = {.direction=FACE_NONE,.interact=true};
-  const WorldPoint earth[] = {{856,880},{800,784}}, cave[] = {{1152,1240},{640,32}};
-  const WorldPoint chests[] = {{344,616},{264,1032},{256,280}};
-  const unsigned rewards[] = {REDRAW_CARD, MAX_ATTACK_CARD, CARD_FLIGHT};
-  for(unsigned entrance = 0; entrance < 2; entrance++) {
-    player->position = earth[entrance];
-    game.field.clock.countdown = 255;
-    for(unsigned i = 0; i < 8+entrance; i++)
-      CHECK(step_field_game(&game, (FieldControls){.direction=entrance ? FACE_DOWN : FACE_UP}));
-    CHECK(game.objects.map == 2 && game.building == -1 && game.battle.zoneId == 1);
-    CHECK(game.battle.zone.groups[0] == 1 && game.battle.zone.groups[7] == 4);
-    CHECK(player->position.x == cave[entrance].x && player->position.y == cave[entrance].y);
-    CHECK(render_field_game(&game, screen));
-    game.field.clock.countdown = 255;
-    for(unsigned i = 0; i < 3; i++) {
-      player->position = chests[i];
-      player->facing = FACE_UP;
-      CHECK(step_field_game(&game, talk) && game.talk.visible);
-      CHECK(game.talk.cursor.script == (entrance ? 6u : 56u));
-      CHECK(game.talk.searched->kind == 16 && render_field_game(&game, screen));
-      CHECK(step_field_game(&game, talk) && !game.talk.visible);
-      CHECK(game.inventory.count == (entrance ? 3 : i+1));
-      CHECK(game.inventory.cards[i].type == rewards[i]);
-    }
-    player->position = (WorldPoint){1200,832};
-    CHECK(step_field_game(&game, talk) && game.talk.visible);
-    CHECK(step_field_game(&game, talk) && game.talk.prompt == SEARCH_OFFER);
-    CHECK(render_field_game(&game, screen));
-    if(!entrance) {
-      CHECK(step_field_game(&game, (FieldControls){.direction=FACE_DOWN,.interact=true}));
-      CHECK(!game.talk.visible && game.inventory.count == 3);
-    } else {
-      game.inventory.count = SUPPORT_CAPACITY;
-      game.inventory.cards[0].attributes |= CARD_PROTECTED;
-      game.inventory.cards[1].attributes = 0;
-      for(unsigned i = 0; i < 3; i++) CHECK(step_field_game(&game, talk) && game.talk.visible);
-      CHECK(game.talk.prompt == REPLACE_CARD && render_field_game(&game, screen));
-      CHECK(step_field_game(&game, talk) && game.talk.visible);
-      CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
-      CHECK(step_field_game(&game, talk) && !game.talk.visible);
-      CHECK(game.inventory.count == SUPPORT_CAPACITY && game.inventory.cards[0].type == REDRAW_CARD);
-      CHECK(game.inventory.cards[SUPPORT_CAPACITY-1].type == HP_50_CARD);
-    }
-    player->position = cave[entrance];
-    for(unsigned i = 0; i < 17-entrance; i++)
-      CHECK(step_field_game(&game, (FieldControls){.direction=entrance ? FACE_UP : FACE_DOWN}));
-    CHECK(game.objects.map == 0 && game.battle.zoneId == 3 && game.battle.zone.groups[0] == 10);
-    CHECK(player->position.x == earth[entrance].x && player->position.y == earth[entrance].y);
-    CHECK(render_field_game(&game, screen));
-  }
-}
-
-static void test_field_player(void) {
-  static FieldGame game;
-  CHECK(start_field_game(&game, rom, 0x100000));
-  check_screen(&game, "98b76bbdb01d5a85fe382c3cf0f951342e721b9c0cb6a39b2dac93404744b629");
-  for(unsigned i = 0; i < 32; i++)
-    CHECK(step_field_game(&game, (FieldControls){.direction=i < 4 ? FACE_DOWN : FACE_RIGHT}));
-  FieldControls talk = {.direction=FACE_NONE,.interact=true};
-  for(unsigned visit = 0; visit < 2; visit++) {
-    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_UP,.interact=true}));
-    CHECK(game.building == 0);
-    if(!visit) check_screen(&game, "a77471f8f0d22912363f97d5d76681c2f99156d3374fc3e04b4c8ad4cff5f699");
-    for(unsigned i = 0; i < 41; i++)
-      CHECK(step_field_game(&game, (FieldControls){.direction=i < 9 ? FACE_LEFT : FACE_UP}));
-    CHECK(step_field_game(&game, talk));
-    CHECK(game.talk.visible && game.talk.cursor.script == (visit ? 21u : 19u));
-    if(!visit) check_screen(&game, "9311b5aeb5b87e3d6294960cc570c839df7bfbe5e29bb129c2e35ca5d474e3fd");
-    unsigned pages = 0;
-    while(game.talk.visible) {
-      CHECK(++pages <= 6);
-      CHECK(step_field_game(&game, talk));
-    }
-    CHECK(visit || pages == 6);
-    CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == 25);
-    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.leave=true}));
-    CHECK(game.building == -1 && game.field.player.position.x == 2188);
-  }
-  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_UP,.interact=true}));
-  for(unsigned slot = 1; slot <= 2; slot++) {
-    game.field.player.position = game.objects.walkers[slot].position;
-    game.field.player.position.y += 16;
-    game.field.player.facing = FACE_UP;
-    CHECK(step_field_game(&game, talk) && game.talk.visible);
-    CHECK(game.talk.cursor.script == 16+slot);
-    for(unsigned i = 0; i < 6 && game.talk.visible; i++) CHECK(step_field_game(&game, talk));
-    CHECK(!game.talk.visible && game.balance == 40);
-  }
-  CHECK(game.inventory.count == 2 && game.inventory.cards[1].type == 23);
-  CHECK(start_field_game(&game, rom, 0x100000));
-  for(unsigned i = 0; i <= 120; i++)
-    CHECK(step_field_game(&game, (FieldControls){.direction=i > 72 ? FACE_LEFT : FACE_NONE,
-                                                .toggleFlight=i == 0}));
-  CHECK(game.field.player.flying && game.field.player.position.x == 2064);
-  check_screen(&game, "99dc3d005db208b5448bd131d1f7cd8a211e4cf5db66b797df9dd3f62d8b4de4");
-  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.flight.stop=true}));
-  CHECK(game.field.player.stopped);
-}
-
-static void test_hand_items(void) {
-  static FieldGame game;
-  static FieldScreen screen;
-  FieldControls open = {.direction=FACE_NONE,.cards=true};
-  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
-  FieldControls back = {.direction=FACE_NONE,.leave=true};
-  FieldControls right = {.direction=FACE_RIGHT};
-  for(unsigned fighting = 0; fighting < 2; fighting++) {
-    for(unsigned type = MAX_ATTACK_CARD; type <= REDRAW_CARD; type++) {
-      CHECK(start_field_game(&game, rom, 0x100000));
-      game.inventory = (SupportInventory){.count=2,.cards={{type,208},{25,210}}};
-      PlayerHand *field = &game.battle.party.hand;
-      for(unsigned i = 0; i < HAND_SIZE; i++) field->cards[i] = (BattleCard){8,8,5};
-      if(fighting) CHECK(start_field_battle(&game, 0));
-      PlayerHand *hand = fighting ? &game.battle.encounter.hand : field;
-      CHECK(step_field_game(&game, open) && game.bag.mode == BAG_BROWSE);
-      if(type != REDRAW_CARD) {
-        CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_BROWSE);
-        CHECK(game.inventory.count == 2);
-      }
-      hand->cards[1] = hand->cards[4] = (BattleCard){1,2,3};
-      CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_HAND);
-      CHECK(step_field_game(&game, back) && game.bag.mode == BAG_BROWSE);
-      CHECK(game.inventory.count == 2);
-      CHECK(step_field_game(&game, confirm) && step_field_game(&game, right));
-      CHECK(game.bag.change.slot == (type == REDRAW_CARD ? 0u : 4u));
-      CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_CHANGING_HAND);
-      for(unsigned i = 0; game.bag.mode == BAG_CHANGING_HAND; i++) {
-        CHECK(i < 256 && game.inventory.count == 2);
-        if(i%16 == 0) CHECK(render_field_game(&game, screen));
-        CHECK(step_field_game(&game, back));
-      }
-      CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == 25);
-      if(type == REDRAW_CARD) {
-        CHECK(hand->count == HAND_SIZE);
-        CHECK(hand->cards[0].attack != 8 || hand->cards[0].defense != 8 || hand->cards[0].suit != 5);
-      } else {
-        check_card(hand->cards[1], (BattleCard){1,2,3});
-        check_card(hand->cards[4], (BattleCard){type == MAX_ATTACK_CARD ? 8 : 1,
-          type == MAX_DEFENSE_CARD ? 8 : 2, type == TECHNIQUE_CARD ? 5 : 3});
-      }
-      CHECK(step_field_game(&game, back) && game.bag.mode == BAG_CLOSED);
-      if(fighting) {
-        CHECK(game.battle.encounter.phase == ENTER_COMMANDS);
-        check_card(field->cards[0], (BattleCard){8,8,5});
-      } else {
-        CHECK(start_field_battle(&game, 0));
-        for(unsigned i = 0; i < HAND_SIZE; i++)
-          check_card(game.battle.encounter.hand.cards[i], hand->cards[i]);
-      }
-    }
-  }
-}
-
-static void test_battle_items(void) {
-  static FieldGame game;
-  static FieldScreen screen;
-  FieldControls open = {.direction=FACE_NONE,.cards=true};
-  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
-  FieldControls back = {.direction=FACE_NONE,.leave=true};
-  CHECK(start_field_game(&game, rom, 0x100000));
-  game.inventory = (SupportInventory){.count=1,.cards={{FULL_HP_CARD,200}}};
-  Hero *field = game.battle.party.heroes;
-  field[0].hp = 5;
-  field[0].ki = 0;
-  CHECK(start_field_battle(&game, 0));
-  Encounter *battle = &game.battle.encounter;
-  Hero *goku = &battle->heroes[0];
-  PlayerHand hand = battle->hand;
-  CHECK(step_field_game(&game, open) && game.bag.mode == BAG_BROWSE);
-  CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_TARGET);
-  CHECK(step_field_game(&game, back) && goku->maxHp == 80 && goku->hp == 5);
-  CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
-  CHECK(game.bag.mode == BAG_RECOVER && goku->maxHp == 88 && goku->level == 1);
-  for(unsigned i = 0; i < 14; i++) {
-    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE}));
-    CHECK(render_field_game(&game, screen));
-  }
-  CHECK(game.bag.mode == BAG_BROWSE && game.inventory.count == 0);
-  CHECK(goku->level == 2 && goku->hp == 88 && goku->ki == 16);
-  CHECK(battle->basePower == goku->power && battle->menu.heroes[0].rating == goku->rating);
-  CHECK(battle->menu.heroes[0].ki == 16 && field[0].hp == 5);
-  CHECK(step_field_game(&game, back) && battle->phase == ENTER_COMMANDS);
-  CHECK(battle->hand.count == hand.count);
-  for(unsigned i = 0; i < hand.count; i++) check_card(battle->hand.cards[i], hand.cards[i]);
-  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.autoFight=true}));
-  CHECK(battle->phase == VICTORY && step_field_game(&game, confirm));
-  CHECK(field[0].level == 2 && field[0].hp == 88 && field[0].ki == 16);
-
-  CHECK(start_field_game(&game, rom, 0x100000) && start_field_battle(&game, 0));
-  CHECK(step_field_game(&game, confirm) && battle->menu.step == CHOOSE_CARD);
-  CHECK(step_field_game(&game, open) && game.bag.mode == BAG_CLOSED);
-  visit_trainer(&game, 40);
-  for(unsigned i = 0; i < 5; i++) CHECK(step_field_game(&game, confirm));
-  CHECK(game.training.trainingMatch && battle->phase == ENTER_COMMANDS);
-  CHECK(step_field_game(&game, open) && game.bag.mode == BAG_CLOSED);
-}
-
-static void test_field_battles(void) {
-  static FieldGame game;
-  static FieldScreen screen;
-  CHECK(start_field_game(&game, rom, 0x100000));
-  FieldBattle *state = &game.battle;
-  Encounter *fight = &state->encounter;
-
-  /* Reconstructed independently from BG2 in victory.inputs frame 4080.
-   * Hash the first 22 rows of tiles as little-endian RGB555 pixels. */
-  static uint8_t pixels[176*256*2];
-  for(unsigned y = 0; y < 176; y++)
-    for(unsigned x = 0; x < 256; x++) {
-      unsigned color = state->backdrop.color[y][x];
-      pixels[2*(256*y+x)] = color;
-      pixels[2*(256*y+x)+1] = color>>8;
-    }
-  char digest[65];
-  dbz_sha256(pixels, sizeof pixels, digest);
-  CHECK(!strcmp(digest, "ac1e75b1c69c94d5d7d1cd613b80690263078d8d06c028648f9831113fcfb1c2"));
-  uint16_t tiles[6][4];
-  CHECK(battle_card_tiles(tiles, state->party.hand.cards[0]));
-  for(unsigned y = 0; y < 6; y++)
-    for(unsigned x = 0; x < 4; x++) {
-      pixels[8*y+2*x] = tiles[y][x];
-      pixels[8*y+2*x+1] = tiles[y][x]>>8;
-    }
-  dbz_sha256(pixels, 48, digest);
-  CHECK(!strcmp(digest, "797bafcaedb0edd0598aedf001e73cb811931df684138ceb041333131d1d3862"));
-  CHECK(!battle_card_tiles(tiles, (BattleCard){0}));
-
-  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
-  for(unsigned tick = 0; tick < 194; tick++) {
-    CHECK(fight->phase == NO_BATTLE);
-    CHECK(step_field_game(&game, (FieldControls){.direction=tick > 72 ? FACE_UP : FACE_NONE,
-                                                .toggleFlight=tick == 0}));
-  }
-  CHECK(fight->phase == ENTER_COMMANDS && fight->group == 0);
-  CHECK(game.field.player.position.y == 2446 && fight->enemies.slots[0].hp == 45);
-  CHECK(render_field_game(&game, screen));
-  unsigned experience = state->party.heroes[0].experience;
-  CHECK(step_field_game(&game, confirm) && fight->menu.step == CHOOSE_CARD);
-  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
-  CHECK(fight->menu.cursor == 1);
-  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.leave=true}));
-  CHECK(fight->menu.step == CHOOSE_HERO && fight->hand.count == HAND_SIZE);
-  for(unsigned step = 0; step < 24 && fight->phase != VICTORY; step++) {
-    CHECK(step_field_game(&game, confirm));
-    CHECK(render_field_game(&game, screen));
-  }
-  CHECK(fight->phase == VICTORY && fight->rewards.experience == 7);
-  CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
-  CHECK(game.field.player.flying && game.field.player.stopped && game.field.player.position.y == 2446);
-  CHECK(state->party.heroes[0].experience == experience+7 && state->party.hand.count == HAND_SIZE);
-
-  CHECK(start_field_game(&game, rom, 0x100000));
-  FieldParty initial = state->party;
-  unsigned victories = 0, retreats = 0, escapes = 0, failures = 0;
-  static const unsigned groups[] = {0,1,2,3,4,10,11,12};
-  for(unsigned i = 0; i < sizeof groups/sizeof groups[0]; i++) {
-    for(unsigned seed = 0; seed < 64; seed++) {
-      state->party = initial;
-      state->rng = (RandomStreams){seed*1001,seed*373};
-      CHECK(start_field_battle(&game, groups[i]));
-      CHECK(render_field_game(&game, screen));
-      if(seed%4 == 0 && fight->phase == ENTER_COMMANDS) {
-        CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.escape=true}));
-        if(state->failedEscape) failures++;
-      }
-      for(unsigned step = 0; step < 180 && fight->phase < VICTORY; step++) {
-        FieldControls action = confirm;
-        action.autoFight = fight->phase == ENTER_COMMANDS;
-        CHECK(step_field_game(&game, action));
-      }
-      if(fight->phase == VICTORY) victories++;
-      else if(fight->phase == PARTY_ESCAPED) escapes++;
-      else if(fight->phase == ENEMY_FLED) retreats++;
-      else CHECK(fight->phase == DEFEAT);
-      CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
-    }
-  }
-  CHECK(victories && retreats && escapes && failures);
 }
 
 static void test_first_house(void) {
@@ -1162,7 +660,8 @@ static void test_first_house(void) {
   DialogueCursor cursor = {.script=reply.script};
   DialogueCue cue;
   TextSpan inserts[6] = {0};
-  CHECK(dialogue_insert(&inserts[5], rom, reply.inserts[0]));
+  NameBuffer name;
+  CHECK(dialogue_insert(&inserts[5], &name, reply.inserts[0]));
   unsigned pages = 0;
   const unsigned lines[] = {2,4,3,3};
   for(unsigned i = 0; i < 4; i++) {
@@ -1198,7 +697,7 @@ static void test_ki_route(void) {
   static const unsigned gains[] = {0,0,1,1,2,2,3,3,5,5,0,3};
   static const unsigned costs[] = {10,10,20,20,30,30,40,40,50,50,10,40};
   BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   for(unsigned i = 0; i < sizeof scores / sizeof *scores; i++) {
     FieldParty party;
     starting_party(&party, &assets);
@@ -1233,7 +732,7 @@ static void test_ki_route(void) {
 static void test_training_opponents(void) {
   BattleAssets assets;
   FieldParty party;
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   starting_party(&party, &assets);
   BattleRules rules = battle_rules(&assets);
   for(unsigned row = 0; row <= TRAINING_HOUSES; row++) {
@@ -1282,7 +781,7 @@ static void test_battle_training(void) {
   CHECK(talk_to_character(&reply, &book, &query, field.walkers, false, (TalkContext){0}, flags));
   CHECK(reply.requestService && reply.script == 29);
   BattleAssets assets;
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   for(unsigned stop = 1; stop <= 10; stop++) {
     FieldParty party;
     starting_party(&party, &assets);
@@ -1473,7 +972,7 @@ static void test_scene_battle(void) {
   BattleAssets assets;
   ActorAssets art;
   CHECK(load_story_assets(&story, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   CHECK(load_actor_assets(&art));
   StoryProgram program = story_program(&story);
   StoryCursor cursor;
@@ -1549,7 +1048,7 @@ static void test_training_scene(void) {
   StoryAssets data;
   BattleAssets assets;
   CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   StoryProgram program = story_program(&data);
   for(unsigned trial = 0; trial < 8; trial++) {
     uint8_t flags[STORY_BYTES] = {0}, count = 1;
@@ -1618,7 +1117,7 @@ static void test_gravity_route(void) {
   StoryAssets story;
   BattleAssets assets;
   CHECK(load_story_assets(&story, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   StoryProgram program = story_program(&story);
   Hero leader;
   CHECK(create_hero(&leader, assets.growth, &assets.catalog, 0, 1));
@@ -1694,7 +1193,7 @@ static void test_field_casualties(void) {
   StoryAssets data;
   BattleAssets assets;
   CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   StoryProgram program = story_program(&data);
   StoryCursor cursor;
   StoryCommand cue;
@@ -1728,7 +1227,7 @@ static void test_battle_handoffs(void) {
   StoryAssets data;
   BattleAssets assets;
   CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   StoryProgram program = story_program(&data);
   BattleRules rules = battle_rules(&assets);
   for(unsigned trial = 0; trial < 2; trial++) {
@@ -1783,7 +1282,7 @@ static void test_rematch(void) {
   StoryAssets data;
   BattleAssets assets;
   CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   StoryProgram program = story_program(&data);
   BattleRules rules = battle_rules(&assets);
   FieldParty party = {0};
@@ -1837,7 +1336,7 @@ static void test_temporary_party(void) {
   StoryAssets data;
   BattleAssets assets;
   CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   StoryProgram program = story_program(&data);
   BattleRules rules = battle_rules(&assets);
   const unsigned paths[] = {3,5,4,6};
@@ -1904,7 +1403,7 @@ static void test_offer_route(void) {
   CardNames storage;
   const TextSpan *names = storage.names;
   CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom) && encode_card_names(&storage));
+  CHECK(load_battle_assets(&assets) && encode_card_names(&storage));
   StoryProgram program = story_program(&data);
   StoryCursor cursor;
   FieldParty party;
@@ -1957,7 +1456,7 @@ static void test_guest_event(void) {
   StoryAssets data;
   BattleAssets assets;
   CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   StoryProgram program = story_program(&data);
   FieldParty party;
   starting_party(&party, &assets);
@@ -2012,7 +1511,7 @@ static void test_party_training(void) {
   StoryAssets data;
   BattleAssets assets;
   CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   StoryProgram program = story_program(&data);
   BattleRules rules = battle_rules(&assets);
   for(unsigned present = 0; present < 2; present++) {
@@ -2048,7 +1547,7 @@ static void test_reserve_training(void) {
   StoryAssets data;
   BattleAssets assets;
   CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   StoryProgram program = story_program(&data);
   BattleRules rules = battle_rules(&assets);
   FieldParty party = {0};
@@ -2530,7 +2029,7 @@ static void test_recruitment_events(void) {
   StoryAssets story;
   BattleAssets assets;
   CHECK(load_story_assets(&story, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   StoryProgram program = story_program(&story);
   BattleRules rules = battle_rules(&assets);
   FieldParty party = {0};
@@ -2587,7 +2086,7 @@ static void test_rescue_event(void) {
   StoryAssets story;
   BattleAssets assets;
   CHECK(load_story_assets(&story, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_battle_assets(&assets));
   StoryProgram program = story_program(&story);
   for(unsigned victory = 0; victory < 2; victory++) {
     FieldParty party;
@@ -2862,14 +2361,6 @@ int main(int argc, char **argv) {
   test_flight_path(&assets.map, argv[7], ESCAPE_ROUTE);
   test_story_rosters();
   test_map_changes();
-  test_cave_player();
-  test_field_player();
-  test_field_training();
-  test_field_shop();
-  test_field_recovery();
-  test_field_battles();
-  test_hand_items();
-  test_battle_items();
   test_first_house();
   test_dialogue_playback();
   test_script_paths();

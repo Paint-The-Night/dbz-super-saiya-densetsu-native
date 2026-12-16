@@ -1,8 +1,6 @@
 #include "field_game.h"
-#include "rom.h"
 #include <SDL.h>
 #include <stdio.h>
-#include <stdlib.h>
 
 static const char fieldTitle[] =
   "Earth  |  Arrows move   Z talk / enter   C cards   F fly / land   X stop / leave   Esc quit";
@@ -58,15 +56,15 @@ static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SD
 }
 
 int main(int argc, char **argv) {
-  if(argc != 2) {
-    fprintf(stderr, "Usage: dbz-field rev1.sfc\n");
+  /* The previous command accepted a ROM path. Old launchers can
+   * still pass it, but the field player opens no cartridge file. */
+  if(argc > 2) {
+    fprintf(stderr, "Usage: %s\n", argv[0]);
     return 1;
   }
-  size_t size;
-  uint8_t *rom = dbz_read_rom(argv[1], &size);
   static FieldGame game;
-  if(!rom || !start_field_game(&game, rom, size)) {
-    free(rom);
+  if(!start_field_game(&game)) {
+    fprintf(stderr, "Cannot initialize field data\n");
     return 1;
   }
   SDL_SetMainReady();
@@ -89,6 +87,5 @@ int main(int argc, char **argv) {
   if(renderer) SDL_DestroyRenderer(renderer);
   if(window) SDL_DestroyWindow(window);
   SDL_Quit();
-  free(rom);
   return ok ? 0 : 1;
 }

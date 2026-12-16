@@ -47,17 +47,14 @@ static unsigned print_page(FILE *file, const TextFont *font, const TextPage *pag
   return height;
 }
 
-static unsigned preview(FILE *file, const uint8_t *rom, const TextFont *font, unsigned script,
+static unsigned preview(FILE *file, const TextFont *font, unsigned script,
                         unsigned token) {
   DialogueCursor cursor = {.script=script};
   static const uint8_t placeholder[] = {0x7d,0x7d};
   TextSpan insert[6];
   for(unsigned i = 0; i < 6; i++) insert[i] = (TextSpan){placeholder,sizeof placeholder};
-  CardNames cards;
-  if((token & 0xf000) == 0x4000 && (token & 127) < SUPPORT_TYPES) {
-    if(!encode_card_names(&cards)) return 0;
-    insert[5] = cards.names[token & 127];
-  } else if(token && (!rom || !dialogue_insert(&insert[5], rom, token))) return 0;
+  NameBuffer name;
+  if(token && !dialogue_insert(&insert[5], &name, token)) return 0;
   unsigned height = 0;
   while(!cursor.ended) {
     DialogueCue cue;
@@ -97,12 +94,12 @@ int main(int argc, char **argv) {
   bool standalone = !strcmp(argv[1], "--script");
   uint8_t *rom = standalone ? NULL : dbz_read_rom(argv[1], &size);
   TextFont font;
-  unsigned height = (standalone || rom) && load_text_font(&font) ? preview(NULL, rom, &font, script, token) : 0;
+  unsigned height = (standalone || rom) && load_text_font(&font) ? preview(NULL, &font, script, token) : 0;
   FILE *out = height ? fopen(argv[3], "wbx") : NULL;
   bool ok = out && fprintf(out, "P6\n256 %u\n255\n", height) > 0 &&
-            preview(out, rom, &font, script, token) == height;
+            preview(out, &font, script, token) == height;
   if(out && fclose(out)) ok = false;
-  if(!height) fprintf(stderr, "No text pages decoded. Check the script and insert. Other name tables require Rev 1.\n");
+  if(!height) fprintf(stderr, "No text pages decoded. Check the script and insert.\n");
   else if(!ok) fprintf(stderr, "Cannot write new file %s\n", argv[3]);
   free(rom);
   return ok ? 0 : 1;

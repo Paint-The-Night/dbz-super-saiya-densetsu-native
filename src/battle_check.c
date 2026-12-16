@@ -124,11 +124,19 @@ static bool same_sprite(const EnemySprite *sprite, const uint8_t *data) {
   return *data == 0x80;
 }
 
+/* The checker also observes inactive slots with masked IDs 105–127.
+ * Their adjacent bytes all permit the school bonus and none identifies
+ * Goku or Gohan. Keep that behavior without indexing past the roster. */
+static bool has_identity(const BattleAssets *assets, uint8_t id, unsigned identity) {
+  unsigned type = id & 127;
+  return type < REV1_ENEMIES && assets->types[type].identity == identity;
+}
+
 static Fighter fighter(const BattleAssets *assets, const uint8_t *p) {
   return (Fighter){
     .power=triple(p+7), .maxHp=word(p+10), .card={p[20], p[21], p[22]},
     .school=p[27], .strength=p[30], .defense=p[23],
-    .schoolBonusAllowed=!(assets->identities[p[1] & 127] & 128)
+    .schoolBonusAllowed=(p[1] & 127) >= REV1_ENEMIES || !assets->types[p[1] & 127].noSchoolBonus
   };
 }
 
@@ -219,7 +227,7 @@ static bool predict_damage(BattleCheck *c, const uint8_t *ram, bool doubled) {
     .attacker=fighter(&c->assets, attacker), .target=fighter(&c->assets, target),
     .attackNumber=ram[0x14df], .bonus=ram[0x14d3], .useDefenseCard=ram[0x14c2] & 2,
     .doubleStrength=!enemyAttacks && (ram[0x14ea] & 64) &&
-                    (c->assets.identities[attacker[1] & 127] & 127) == 9,
+                    has_identity(&c->assets, attacker[1], 9),
     .halveDefense=modified && attacker[18] == 0x21,
     .weakenDefense=modified && (status & 12), .doubleDamage=doubled
   };
@@ -387,7 +395,7 @@ static void predict_ki(BattleCheck *c, const uint8_t *ram) {
     return;
   }
   KiCharge charge = {
-    .firstHero=!enemy && !(c->assets.identities[actor[1]&127]&127),
+    .firstHero=!enemy && has_identity(&c->assets, actor[1], 0),
     .moveId=id, .cost=c->assets.kiCosts[id],
     .basePower=triple(ram+0x1eb)
   };

@@ -36,6 +36,7 @@ typedef struct {
 } CardNames;
 
 /* Keep storage in place while the spans are in use. */
+extern const char *const card_names[SUPPORT_TYPES];
 bool encode_card_names(CardNames *storage);
 static inline bool rescue_card(unsigned type) {
   return type <= KI_10_CARD || type == FULL_RECOVERY_CARD ||
