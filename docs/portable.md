@@ -34,6 +34,37 @@ steers west and stops. Four hashes guard the portable renderer against
 changes. They are snapshots of its own output. Full-frame comparisons
 to the original console are still pending.
 
+### Field battles
+
+The field player loads the Earth regions and starts the pressure clock
+on field entry and after a fight. `tick_field` supplies the formation
+when an encounter is due. `src/field_battle.c` hands that formation to
+`begin_field_encounter`. Each manual selection uses `battle_confirm`.
+The other options use `battle_auto` or `battle_escape`. The player
+can undo the current hero's selection before the last command starts
+the turn sequence. Each confirmation resolves one target. When the
+round ends, `deal_next_round` supplies both hands. The field resumes
+through `return_to_field`, with flight paused at the encounter point.
+
+The portable host takes one wait sample per field update and while
+waiting for battle input. It draws effect and reaction samples in a
+fixed order and supplies zero animation waits at the next deal. These
+choices allow interactive play before the animation timeline is
+recovered. They can change encounters, damage and cards compared with
+an original session. The host uses the sky scene for all Earth fights,
+draws the two starting heroes and restarts the field demo on defeat.
+
+The background uses 439 tiles at $09:83FA, the map at $0A:E1D0 and
+palettes at $08:DF84. The first 22 rows and the first card's 24 tile
+words have independent hashes from video memory at frame 4080 of
+`victory.inputs`. Rank and suit tiles come from the tables beginning
+at $02:DC62. The compact menu uses English labels and a new layout.
+The tests check a flight into combat, a change of selection, an undo,
+a manual victory for seven experience points and a return to the same
+coordinates. Another 512 encounters cover eight Earth formations and
+64 seed pairs per formation, including automatic commands, both escape
+outcomes and enemy retreats.
+
 ## Actor drawing
 
 `draw_actors` visits eight slots in order and appends visible sprites. Shared

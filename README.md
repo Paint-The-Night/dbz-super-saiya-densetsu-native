@@ -50,11 +50,13 @@ build-field/dbz-field "$DBZ_ROM"
 
 | Key | Action |
 | --- | --- |
-| Arrows | Walk or steer |
-| Z, Space or Enter | Enter a building, talk or advance one page |
+| Arrows | Walk, steer or change battle selection |
+| Z, Space or Enter | Enter, talk, advance text, confirm or step through combat |
 | F | Take off or land on clear ground |
 | Shift | Speed up during flight |
-| X or Backspace | Stop flying in place or leave a room |
+| X or Backspace | Stop flying, leave a room or undo a pending hero selection |
+| A | Assign the whole round automatically before choosing a hero |
+| R | Attempt to escape before choosing a hero |
 | Esc | Quit |
 
 Start on the island beside Kame House. Walk a few pixels down and
@@ -62,10 +64,16 @@ then right to the door. Face up and press Z. Speak to the three
 occupants to collect two support cards and 40 credits. The route
 remembers gifts when you return during the same session.
 
-This build is a playable slice of Earth. It starts after the opening,
-uses Japanese text, and has no saves, audio, menus, encounters, world
-transitions or automatic story progression. The Kame House route is
-tested. Other locations can require unconnected scenes or services.
+Press F outdoors and fly north for a random encounter. Choose a hero,
+then a card, then the indicated technique or target. Press Z to advance
+through the turns and return to the field. Victory preserves experience,
+remaining HP and Ki, and the refilled hand. Defeat restarts this demo.
+
+This slice starts on Earth after the opening. Field text is Japanese.
+The English command panel and turn timing are provisional. Support card
+use, battle animations, audio, saves, other worlds and automatic story
+progression are still missing. Locations beyond Kame House can require
+unconnected scenes or services.
 See [field player checks](docs/portable.md#standalone-field-player).
 
 ### Portable engine

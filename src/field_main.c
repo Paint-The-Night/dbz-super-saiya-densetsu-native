@@ -4,10 +4,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-static bool play(FieldGame *game, SDL_Renderer *renderer, SDL_Texture *texture) {
+static const char fieldTitle[] =
+  "Earth  |  Arrows move   Z talk / enter   F fly / land   X stop / leave   Esc quit";
+
+static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SDL_Texture *texture) {
   static FieldScreen screen;
   Uint64 frequency = SDL_GetPerformanceFrequency();
   Uint64 next = SDL_GetPerformanceCounter();
+  bool inBattle = false;
   FieldControls controls = {0};
   for(;;) {
     SDL_Event event;
@@ -20,6 +24,8 @@ static bool play(FieldGame *game, SDL_Renderer *renderer, SDL_Texture *texture) 
         case SDLK_ESCAPE: return true;
         case SDLK_SPACE: case SDLK_RETURN: case SDLK_z: controls.interact = true; break;
         case SDLK_BACKSPACE: case SDLK_x: controls.leave = controls.flight.stop = true; break;
+        case SDLK_a: controls.autoFight = true; break;
+        case SDLK_r: controls.escape = true; break;
         case SDLK_f: controls.toggleFlight = true; break;
         case SDLK_LSHIFT: case SDLK_RSHIFT: controls.flight.boost = true; break;
       }
@@ -39,6 +45,11 @@ static bool play(FieldGame *game, SDL_Renderer *renderer, SDL_Texture *texture) 
       return false;
     }
     controls = (FieldControls){0};
+    if(inBattle != (game->battle.encounter.phase != NO_BATTLE)) {
+      inBattle = !inBattle;
+      SDL_SetWindowTitle(window, inBattle ?
+        "Battle  |  Arrows select   Z confirm   X back   A auto   R run" : fieldTitle);
+    }
     if(SDL_UpdateTexture(texture, NULL, screen, sizeof screen[0]) ||
        SDL_RenderClear(renderer) || SDL_RenderCopy(renderer, texture, NULL, NULL)) return false;
     SDL_RenderPresent(renderer);
@@ -63,7 +74,7 @@ int main(int argc, char **argv) {
   SDL_Texture *texture = NULL;
   if(!SDL_Init(SDL_INIT_VIDEO)) {
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
-    window = SDL_CreateWindow("Earth  |  Arrows move   Z talk / enter   F fly / land   X stop / leave   Esc quit",
+    window = SDL_CreateWindow(fieldTitle,
       SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, FIELD_WIDTH*3, FIELD_HEIGHT*3,
       SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if(window) renderer = SDL_CreateRenderer(window, -1, 0);
@@ -71,7 +82,7 @@ int main(int argc, char **argv) {
       texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING,
                                   FIELD_WIDTH, FIELD_HEIGHT);
   }
-  bool ok = texture && play(&game, renderer, texture);
+  bool ok = texture && play(&game, window, renderer, texture);
   if(!ok) fprintf(stderr, "Field player stopped. %s\n", SDL_GetError());
   if(texture) SDL_DestroyTexture(texture);
   if(renderer) SDL_DestroyRenderer(renderer);

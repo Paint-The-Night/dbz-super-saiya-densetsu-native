@@ -1,6 +1,7 @@
 #ifndef FIELD_GAME_H
 #define FIELD_GAME_H
 #include "actor_assets.h"
+#include "battle_assets.h"
 #include "dialogue_assets.h"
 #include "object_assets.h"
 
@@ -21,7 +22,24 @@ typedef struct {
 } ConversationView;
 
 typedef struct {
+  BattleAssets rules;
+  FieldParty party;
+  Encounter encounter, beforeSelection;
+  EncounterRegions regions;
+  EncounterZone zone;
+  RandomStreams rng;
+  unsigned zoneId;
+  TurnResult last;
+  bool resolved, canUndo, rejected, failedEscape;
+  Facing held;
+  BattleImage backdrop;
+  EnemyArt art[ENEMY_SLOTS];
+  Portrait portraits[2];
+} FieldBattle;
+
+typedef struct {
   const uint8_t *rom;
+  FieldBattle battle;
   TerrainAssets terrain;
   TerrainArt background;
   ActorAssets actors;
@@ -45,9 +63,13 @@ typedef struct {
 bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size);
 typedef struct {
   Facing direction;
-  bool interact, leave, toggleFlight;
+  bool interact, leave, toggleFlight, autoFight, escape;
   FlightInput flight;
 } FieldControls;
 bool step_field_game(FieldGame *game, FieldControls controls);
 bool render_field_game(const FieldGame *game, FieldScreen screen);
+bool enter_battle_region(FieldGame *game);
+bool start_field_battle(FieldGame *game, unsigned group);
+bool step_field_battle(FieldGame *game, FieldControls controls);
+bool render_field_battle(const FieldGame *game, FieldScreen screen);
 #endif

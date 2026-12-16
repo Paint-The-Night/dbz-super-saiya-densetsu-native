@@ -83,6 +83,9 @@ typedef struct {
   unsigned cursor, hero, card;
 } CommandMenu;
 
+/* Convert left-to-right display order to an enemy slot. */
+unsigned enemy_at_column(unsigned column);
+
 /* Technique rows omit the basic attack and hidden entries. Returns
  * zero for a missing row. The result indexes the original move list. */
 unsigned technique_index(const MoveList *moves, unsigned row);

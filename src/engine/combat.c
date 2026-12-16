@@ -194,11 +194,14 @@ TargetList group_targets(const BattleRound *round, TurnSide attacker) {
   return targets;
 }
 
-static const unsigned enemy_columns[ENEMY_SLOTS] = {3, 1, 0, 2, 4};
+unsigned enemy_at_column(unsigned column) {
+  static const unsigned slots[ENEMY_SLOTS] = {3, 1, 0, 2, 4};
+  return column < ENEMY_SLOTS ? slots[column] : ENEMY_SLOTS;
+}
 
 static bool choose_target(CommandMenu *menu, const EnemyParty *party) {
   for(unsigned column = 0; column < ENEMY_SLOTS; column++) {
-    if(party->slots[enemy_columns[column]].present) {
+    if(party->slots[enemy_at_column(column)].present) {
       menu->cursor = column;
       menu->step = CHOOSE_TARGET;
       return true;
@@ -280,8 +283,8 @@ bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
     }
     menu->pendingMove = index;
   } else if(menu->step == CHOOSE_TARGET) {
-    if(cursor >= ENEMY_SLOTS || !party->slots[enemy_columns[cursor]].present) return false;
-    target = enemy_columns[cursor];
+    if(cursor >= ENEMY_SLOTS || !party->slots[enemy_at_column(cursor)].present) return false;
+    target = enemy_at_column(cursor);
   } else if(menu->step != CONFIRM_AUTO || cursor != 0) return false;
 
   BattleCard card;

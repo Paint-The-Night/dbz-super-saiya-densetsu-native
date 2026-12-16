@@ -22,4 +22,6 @@ BattleRules battle_rules(const BattleAssets *assets);
 bool load_enemy_art(EnemyArt *art, const uint8_t *rom, unsigned type);
 bool load_story_enemy(EnemyArt *art, EnemySprite *sprite, const BattleAssets *assets,
                       const uint8_t *rom, StoryCommand cue);
+bool load_battle_sky(BattleImage *image, const uint8_t *rom);
+bool battle_card_tiles(uint16_t tiles[6][4], const uint8_t *rom, BattleCard card);
 #endif

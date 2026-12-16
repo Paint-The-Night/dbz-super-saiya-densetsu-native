@@ -15,6 +15,7 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
        !load_field_objects(&game->objects, rom, start.map, game->flags)) return false;
   }
   game->building = building;
+  if(!indoors && !enter_battle_region(game)) return false;
   game->tick = 0;
   game->pose = 4 + 2*(start.facing == FACE_RIGHT ? FACE_LEFT : start.facing);
   return select_field_appearance(&game->look, rom, start.map, building, NULL, false) &&
@@ -27,6 +28,12 @@ bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
   memset(game, 0, sizeof *game);
   game->rom = rom;
   Arrival start;
+  FieldBattle *battle = &game->battle;
+  if(!load_battle_assets(&battle->rules, rom) ||
+     !new_game_party(&battle->party, battle_rules(&battle->rules), &battle->rules.deck) ||
+     !load_regions(&battle->regions, rom, 0) || !load_battle_sky(&battle->backdrop, rom)) return false;
+  for(unsigned i = 0; i < 2; i++)
+    if(!load_portrait(&battle->portraits[i], rom, i)) return false;
   return load_actor_assets(&game->actors, rom, size) && load_text_font(&game->font, rom) &&
          load_dialogue_book(&game->book, rom) && story_arrival(&start, rom, 0) &&
          arrive(game, start, -1);
@@ -93,6 +100,8 @@ static bool talk_nearby(FieldGame *game) {
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
+  if(game->battle.encounter.phase != NO_BATTLE) return step_field_battle(game, controls);
+  advance_wait(&game->battle.rng);
   if(game->talk.visible) return !controls.interact || show_page(game);
   FieldState *field = &game->field;
   game->tick++;
@@ -109,8 +118,10 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(controls.leave && game->building >= 0)
     return building_return(&start, game->rom, game->building) && arrive(game, start, -1);
   FieldInput input = {.direction=held,.action=controls.interact,.flight=controls.flight};
+  const EncounterZone *zone = game->building < 0 && game->battle.zoneId ? &game->battle.zone : NULL;
   FieldResult update = tick_field(&game->field, &game->terrain.map, &game->objects,
-                                  input, NULL, game->tick);
+                                  input, zone, game->tick);
+  if(update.encounter == ENCOUNTER_DUE) return start_field_battle(game, update.group);
   Facing facing = game->field.player.facing;
   unsigned direction = facing == FACE_RIGHT ? FACE_LEFT : facing;
   unsigned phase = (game->tick/8)%2;
@@ -181,6 +192,7 @@ static void paint_page(const FieldGame *game, FieldScreen screen) {
 }
 
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
+  if(game->battle.encounter.phase != NO_BATTLE) return render_field_battle(game, screen);
   WorldPoint camera = game->field.camera.position;
   for(unsigned y = 0; y < FIELD_HEIGHT; y++)
     terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},

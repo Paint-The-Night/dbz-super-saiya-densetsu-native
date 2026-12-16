@@ -663,6 +663,89 @@ static void test_field_player(void) {
   CHECK(game.field.player.stopped);
 }
 
+static void test_field_battles(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  CHECK(start_field_game(&game, rom, 0x100000));
+  FieldBattle *state = &game.battle;
+  Encounter *fight = &state->encounter;
+
+  /* Reconstructed independently from BG2 in victory.inputs frame 4080.
+   * Hash the first 22 rows of tiles as little-endian RGB555 pixels. */
+  static uint8_t pixels[176*256*2];
+  for(unsigned y = 0; y < 176; y++)
+    for(unsigned x = 0; x < 256; x++) {
+      unsigned color = state->backdrop.color[y][x];
+      pixels[2*(256*y+x)] = color;
+      pixels[2*(256*y+x)+1] = color>>8;
+    }
+  char digest[65];
+  dbz_sha256(pixels, sizeof pixels, digest);
+  CHECK(!strcmp(digest, "ac1e75b1c69c94d5d7d1cd613b80690263078d8d06c028648f9831113fcfb1c2"));
+  uint16_t tiles[6][4];
+  CHECK(battle_card_tiles(tiles, rom, state->party.hand.cards[0]));
+  for(unsigned y = 0; y < 6; y++)
+    for(unsigned x = 0; x < 4; x++) {
+      pixels[8*y+2*x] = tiles[y][x];
+      pixels[8*y+2*x+1] = tiles[y][x]>>8;
+    }
+  dbz_sha256(pixels, 48, digest);
+  CHECK(!strcmp(digest, "797bafcaedb0edd0598aedf001e73cb811931df684138ceb041333131d1d3862"));
+  CHECK(!battle_card_tiles(tiles, rom, (BattleCard){0}));
+
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  for(unsigned tick = 0; tick < 194; tick++) {
+    CHECK(fight->phase == NO_BATTLE);
+    CHECK(step_field_game(&game, (FieldControls){.direction=tick > 72 ? FACE_UP : FACE_NONE,
+                                                .toggleFlight=tick == 0}));
+  }
+  CHECK(fight->phase == ENTER_COMMANDS && fight->group == 0);
+  CHECK(game.field.player.position.y == 2446 && fight->enemies.slots[0].hp == 45);
+  CHECK(render_field_game(&game, screen));
+  unsigned experience = state->party.heroes[0].experience;
+  CHECK(step_field_game(&game, confirm) && fight->menu.step == CHOOSE_CARD);
+  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
+  CHECK(fight->menu.cursor == 1);
+  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(fight->menu.step == CHOOSE_HERO && fight->hand.count == HAND_SIZE);
+  for(unsigned step = 0; step < 24 && fight->phase != VICTORY; step++) {
+    CHECK(step_field_game(&game, confirm));
+    CHECK(render_field_game(&game, screen));
+  }
+  CHECK(fight->phase == VICTORY && fight->rewards.experience == 7);
+  CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
+  CHECK(game.field.player.flying && game.field.player.stopped && game.field.player.position.y == 2446);
+  CHECK(state->party.heroes[0].experience == experience+7 && state->party.hand.count == HAND_SIZE);
+
+  CHECK(start_field_game(&game, rom, 0x100000));
+  FieldParty initial = state->party;
+  unsigned victories = 0, retreats = 0, escapes = 0, failures = 0;
+  static const unsigned groups[] = {0,1,2,3,4,10,11,12};
+  for(unsigned i = 0; i < sizeof groups/sizeof groups[0]; i++) {
+    for(unsigned seed = 0; seed < 64; seed++) {
+      state->party = initial;
+      state->rng = (RandomStreams){seed*1001,seed*373};
+      CHECK(start_field_battle(&game, groups[i]));
+      CHECK(render_field_game(&game, screen));
+      if(seed%4 == 0 && fight->phase == ENTER_COMMANDS) {
+        CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.escape=true}));
+        if(state->failedEscape) failures++;
+      }
+      for(unsigned step = 0; step < 180 && fight->phase < VICTORY; step++) {
+        FieldControls action = confirm;
+        action.autoFight = fight->phase == ENTER_COMMANDS;
+        CHECK(step_field_game(&game, action));
+      }
+      if(fight->phase == VICTORY) victories++;
+      else if(fight->phase == PARTY_ESCAPED) escapes++;
+      else if(fight->phase == ENEMY_FLED) retreats++;
+      else CHECK(fight->phase == DEFEAT);
+      CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
+    }
+  }
+  CHECK(victories && retreats && escapes && failures);
+}
+
 static void test_first_house(void) {
   static TerrainAssets terrain;
   static ActorAssets art;
@@ -2415,6 +2498,7 @@ int main(int argc, char **argv) {
   test_story_rosters();
   test_map_changes();
   test_field_player();
+  test_field_battles();
   test_first_house();
   test_dialogue_playback();
   test_script_paths();
