@@ -155,6 +155,23 @@ typedef struct {
   uint32_t basePowers[GROWTH_PATHS];
 } StoryBattleState;
 
+/* Event 17 stages a separate team for the other half of the battle.
+ * The incoming roster and the departing team have independent counts. */
+typedef struct {
+  Hero incoming[ALLY_SLOTS], departing[ALLY_SLOTS];
+  uint8_t incomingCount, departingCount;
+  WorldPoint position, arrival;
+} StoryRoster;
+
+bool swap_story_roster(StoryRoster *roster, FieldParty *party, uint8_t *count,
+                       const uint32_t powers[GROWTH_PATHS], WorldPoint position,
+                       WorldPoint arrival);
+bool prepare_solo_battle(FieldParty *party, BattleRules rules, uint8_t *count);
+bool prepare_reinforcements(StoryBattleState *state, FieldParty *party, uint8_t *count,
+                            const uint8_t *order, unsigned size);
+bool begin_reinforced_encounter(Encounter *battle, BattleRules rules, const FieldParty *party,
+                                const StoryCursor *story, const Enemy *previous,
+                                RandomStreams *rng);
 bool train_story_reserves(StoryBattleState *state, FieldParty *party, BattleRules rules);
 bool save_party_power(uint32_t powers[GROWTH_PATHS], const Hero heroes[ALLY_SLOTS]);
 bool restore_party_power(Hero heroes[ALLY_SLOTS], const uint32_t powers[GROWTH_PATHS]);

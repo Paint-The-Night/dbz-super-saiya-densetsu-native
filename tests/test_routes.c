@@ -1185,6 +1185,59 @@ static void test_gravity_route(void) {
   CHECK(leader.level > 1 && total == 6320);
 }
 
+static void test_battle_handoffs(void) {
+  StoryAssets data;
+  BattleAssets assets;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom));
+  StoryProgram program = story_program(&data);
+  BattleRules rules = battle_rules(&assets);
+  for(unsigned trial = 0; trial < 2; trial++) {
+    StoryCursor story;
+    FieldParty party;
+    starting_party(&party, &assets);
+    uint8_t flags[STORY_BYTES] = {0}, count = 2;
+    CHECK(begin_story(&story, &program, trial ? 64 : 52));
+    RandomStreams rng = {0x8321,0x7125};
+    Encounter battle = {0};
+    bool started = false;
+    for(unsigned i = 0; i < 100 && !story.ended; i++) {
+      StoryCommand cue;
+      CHECK(step_story(&story, &program, flags, &cue));
+      if(!story.awaitingBattle) continue;
+      CHECK(!started && story.escape == ESCAPE_BLOCKED);
+      if(trial) {
+        CHECK(cue.op == STORY_REINFORCEMENTS);
+        StoryBattleState state = {0};
+        uint8_t order[] = {2};
+        CHECK(!prepare_reinforcements(&state, &party, &count, order, ALLY_SLOTS));
+        CHECK(prepare_reinforcements(&state, &party, &count, order, 1));
+        Enemy previous = {.hp=490,.maxHp=1300};
+        CHECK(begin_reinforced_encounter(&battle, rules, &party, &story, &previous, &rng));
+        CHECK(battle.group == 86 && battle.enemies.slots[0].type == 56);
+        CHECK(battle.enemies.slots[0].hp == 490 && battle.enemies.slots[0].maxHp == 1300);
+        CHECK(count == 2 && battle.heroes[0].path == 0 && battle.heroes[1].path == 2);
+        CHECK(resolve_story_battle(&story, true));
+      } else {
+        CHECK(cue.op == STORY_SOLO_BATTLE);
+        CHECK(prepare_solo_battle(&party, rules, &count));
+        CHECK(begin_story_encounter(&battle, rules, &party, assets.groups, REV1_GROUPS,
+                                    &story, false, &rng));
+        CHECK(count == 1 && battle.heroes[0].path == 8 && !battle.heroes[1].active);
+        CHECK(battle.group == 87 && battle.enemies.slots[0].type == 78);
+        DialogueState view = {0};
+        FieldState field = {0};
+        CHECK(finish_solo_battle(&story, &view, &field, cue));
+        CHECK(story.fieldStage == 3 && view.arrival.x == 640 && view.arrival.y == 1144);
+      }
+      CHECK(battle.phase == ENTER_COMMANDS && battle.storyEscape == ESCAPE_BLOCKED);
+      started = true;
+      if(!trial) break;
+    }
+    CHECK(started && !story.awaitingBattle && (!trial || story.ended));
+  }
+}
+
 /* Event 4 takes two visits. The fixture supplies damage and battle
  * outcomes to check what the story preserves between fights. */
 static void test_rematch(void) {
@@ -2230,6 +2283,7 @@ int main(int argc, char **argv) {
   test_temporary_party();
   test_offer_route();
   test_guest_event();
+  test_battle_handoffs();
   test_rematch();
   test_saiyan_branches();
   test_scene_battle();

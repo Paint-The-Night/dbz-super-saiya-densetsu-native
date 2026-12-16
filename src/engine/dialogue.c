@@ -927,3 +927,16 @@ bool begin_fly_in(GroupScene *scene, StoryCast *cast, SupportInventory *cards, S
   *scene = (GroupScene){.active=true};
   return true;
 }
+
+bool finish_solo_battle(StoryCursor *story, DialogueState *view, FieldState *field,
+                        StoryCommand cue) {
+  if(!story || !view || !field || cue.op != STORY_SOLO_BATTLE ||
+     !resolve_story_battle(story, true)) return false;
+  field->camera.position = cue.position;
+  view->arrival = (WorldPoint){cue.position.x+128,cue.position.y+120};
+  field->player.position = view->arrival;
+  view->travelMode = 0;
+  story->fieldStage = 3;
+  story->variant = 4;
+  return true;
+}

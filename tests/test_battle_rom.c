@@ -1683,6 +1683,127 @@ static void check_saved_power(const StoryBattleState *state) {
   }
 }
 
+static void test_story_handoffs(void) {
+  StoryAssets data;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  StoryProgram program = story_program(&data);
+  unsigned indices[STORY_OP_COUNT] = {0};
+  for(unsigned i = 0; i < REV1_COMMANDS; i++) indices[data.commands[i].op] = i;
+  BattleRules rules = battle_rules(&check.assets);
+  for(type = 0; type < 512; type++) {
+    FieldParty party = {0};
+    uint32_t powers[GROWTH_PATHS] = {0};
+    StoryRoster roster = {.incomingCount=2};
+    uint8_t count = 0;
+    memset(ram, 0, sizeof ram);
+    for(unsigned i = 0; i < 2; i++) {
+      roster.incoming[i] = (Hero){.active=true,.hp=29,.type=4+i,.path=3+i};
+      put_member(0x29a0+32*i, roster.incoming[i]);
+    }
+    ram[0x2ac0] = roster.incomingCount;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      if(!(type & (1u<<i))) continue;
+      unsigned path = (type+i)%ALLY_SLOTS;
+      static const uint8_t forms[] = {0,16,17,77};
+      Hero hero = {.type=forms[i%4],.path=path,.active=true,
+                   .hp=(type+i)%5 ? 150 : 0,.power=1200+i};
+      party.heroes[i] = hero;
+      put_member(0xb00+32*i, hero);
+      powers[path] = 0x123456+i;
+      put24(0x4c00+3*path, powers[path]);
+      count++;
+    }
+    ram[0x170] = type&32;
+    ram[0x1bb] = count;
+    put24(0x1a2,500);
+    put24(0x1a4,720);
+    put24(0x1aa,660);
+    put24(0x1ac,810);
+    run(0x03b89a);
+    CHECK(swap_story_roster(&roster, &party, &count, type&32 ? powers : NULL,
+                            (WorldPoint){500,720}, (WorldPoint){660,810}));
+    CHECK(count == ram[0x1bb] && roster.departingCount == ram[0x3b20]);
+    CHECK(roster.position.x == ram[0x2af0]+256*ram[0x2af1]);
+    CHECK(roster.position.y == ram[0x2af2]+256*ram[0x2af3]);
+    CHECK(roster.arrival.x == ram[0x2af4]+256*ram[0x2af5]);
+    CHECK(roster.arrival.y == ram[0x2af6]+256*ram[0x2af7]);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      compare_member(0xb00+32*i, party.heroes[i]);
+      compare_member(0x3a00+32*i, roster.departing[i]);
+    }
+    for(unsigned i = 0; i < GROWTH_PATHS; i++) compare_member(0x2800+32*i, party.saved[i]);
+  }
+  for(type = 0; type < 18; type++) {
+    memset(ram, 0, sizeof ram);
+    StoryOp op = type < 9 ? STORY_SOLO_BATTLE : STORY_REINFORCEMENTS;
+    uint8_t flags[32] = {0}, count = 1;
+    StoryCursor cursor = {.next=indices[op],.battleStage=3,.variant=2};
+    StoryCommand cue;
+    CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == op && cursor.awaitingBattle);
+    StoryBattleState state = {0};
+    FieldParty party = {.hand={.count=HAND_SIZE}};
+    unsigned size = type%9;
+    uint8_t order[ALLY_SLOTS];
+    for(unsigned j = 0; j <= size; j++) {
+      Hero hero = {.active=true,.type=j,.path=j,.hp=30+j,.maxHp=100,.power=500+j,.level=1};
+      party.saved[j] = hero;
+      put_member(0x2800+32*j, hero);
+      if(j) ram[0x2aa0+j-1] = order[j-1] = j;
+    }
+    ram[0x2aa0+size] = 255;
+    party.heroes[0] = party.saved[0];
+    party.heroes[0].power = 0x450123;
+    put_member(0xb00, party.heroes[0]);
+    ram[0x1661] = 3;
+    ram[0x164b] = 2;
+    if(op == STORY_SOLO_BATTLE) {
+      run(0x03c2f2);
+      CHECK(prepare_solo_battle(&party, rules, &count));
+      CHECK(ram[0x1669] && ram[0x164b] == cursor.variant);
+      run(0x03c2f2);
+      CHECK(ram[0x1669] && ram[0x716] == cue.detail);
+      ram[0x716] = 0;
+      ram[0x15fa] = 128;
+      run(0x03c2f2);
+      FieldState field = {0};
+      DialogueState view = {.travelMode=16};
+      CHECK(finish_solo_battle(&cursor, &view, &field, cue));
+      CHECK(!ram[0x1669] && !ram[0x15fa] && cursor.fieldStage == ram[0x165f]);
+      CHECK(field.camera.position.x == ram[0x33]+256*ram[0x34]);
+      CHECK(field.camera.position.y == ram[0x35]+256*ram[0x36]);
+      CHECK(field.player.position.x == ram[0x1a2]+256*ram[0x1a3]);
+      CHECK(field.player.position.y == ram[0x1a4]+256*ram[0x1a5]);
+      CHECK(!memcmp(ram+0x1aa,ram+0x1a2,4) && ram[0x1bc] == view.travelMode);
+    } else {
+      Enemy previous = {.hp=540+size,.maxHp=1180};
+      put24(0x2b03,previous.hp);
+      put24(0x2b0a,previous.maxHp);
+      ram[0xe00] = 0xc0;
+      seed(0xfff0+size,0xab00+size);
+      RandomStreams rng = {first,second};
+      run(0x03c7d1);
+      FieldAppearance look = {.replacement=3};
+      CHECK(apply_appearance(&look, cue));
+      CHECK(look.overridePlayer == !!(ram[0x1d4]&128) && look.replacement == (ram[0x1d4]&7));
+      CHECK(look.savedFieldArt == ram[0x1d5]);
+      CHECK(prepare_reinforcements(&state, &party, &count, order, size));
+      CHECK(count == ram[0xd9a] && ram[0x716] == cue.detail);
+      check_saved_power(&state);
+      Encounter battle = {0};
+      CHECK(begin_reinforced_encounter(&battle, rules, &party, &cursor, &previous, &rng));
+      Enemy enemy = battle.enemies.slots[0];
+      CHECK(enemy.type == ram[0xe01] && enemy.level == ram[0xe02]);
+      CHECK(enemy.hp == ram[0xe03]+256*ram[0xe04] && enemy.maxHp == ram[0xe0a]+256*ram[0xe0b]);
+      CHECK(enemy.power == ram[0xe07]+256u*ram[0xe08]+65536u*ram[0xe09]);
+      CHECK(resolve_story_battle(&cursor, true));
+    }
+    CHECK(count == ram[0x1bb] && cursor.group == ram[0xea3] && ram[0x24] == 2);
+    CHECK(cursor.battleStage == ram[0x1661] && cursor.variant == ram[0x164b]);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+    for(unsigned i = 0; i < GROWTH_PATHS; i++) compare_member(0x2800+32*i, party.saved[i]);
+  }
+}
+
 static void test_story_battle_state(void) {
   StoryAssets assets;
   CHECK(load_story_assets(&assets, rom, 0x100000));
@@ -2177,5 +2298,6 @@ int main(int argc, char **argv) {
   test_enemy_commands();
   test_ki();
   test_party_return();
+  test_story_handoffs();
   free(rom);
 }

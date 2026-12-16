@@ -528,3 +528,68 @@ bool new_game_party(FieldParty *party, BattleRules rules, const PlayerDeck *deck
   *party = start;
   return true;
 }
+
+bool swap_story_roster(StoryRoster *roster, FieldParty *party, uint8_t *count,
+                       const uint32_t powers[GROWTH_PATHS], WorldPoint position,
+                       WorldPoint arrival) {
+  if(!party || !roster || !count || roster->incomingCount > ALLY_SLOTS) return false;
+  FieldParty next = *party;
+  if(powers && !restore_party_power(next.heroes, powers)) return false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero *hero = &next.heroes[i];
+    switch(hero->type) {
+      case 16: hero->type = 9; break;
+      case 17: hero->type = 15; break;
+      case 77: hero->type = 66; break;
+    }
+  }
+  if(!snapshot_party(&next, true)) return false;
+  roster->position = position;
+  roster->arrival = arrival;
+  roster->departingCount = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero hero = next.heroes[i];
+    if(!hero_available(&hero)) continue;
+    /* A living Goku replaces the incoming team. The other fighters
+     * stay together in their original order on the departing side. */
+    if(!hero.path) {
+      roster->incoming[0] = hero;
+      roster->incomingCount = 1;
+      for(unsigned j = 1; j < ALLY_SLOTS; j++) roster->incoming[j] = (Hero){0};
+      continue;
+    }
+    roster->departing[roster->departingCount++] = hero;
+  }
+  for(unsigned i = roster->departingCount; i < ALLY_SLOTS; i++)
+    roster->departing[i] = (Hero){0};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = roster->incoming[i];
+  *party = next;
+  *count = roster->incomingCount;
+  return true;
+}
+
+bool prepare_solo_battle(FieldParty *party, BattleRules rules, uint8_t *count) {
+  if(!party || !count) return false;
+  FieldParty next = *party;
+  if(!save_party(&next, true) ||
+     !create_hero(&next.heroes[0], rules.growth, rules.catalog, 8, 36)) return false;
+  *party = next;
+  *count = 1;
+  return true;
+}
+
+bool prepare_reinforcements(StoryBattleState *state, FieldParty *party, uint8_t *count,
+                            const uint8_t *order, unsigned size) {
+  if(!state || !party || !count || size >= ALLY_SLOTS || (size && !order)) return false;
+  FieldParty next = *party;
+  if(!save_party(&next, true) || !next.saved[0].active) return false;
+  next.heroes[0] = next.saved[0];
+  for(unsigned i = 0; i < size; i++) {
+    if(order[i] >= GROWTH_PATHS || !next.saved[order[i]].active) return false;
+    next.heroes[i+1] = next.saved[order[i]];
+  }
+  if(!save_party_power(state->basePowers, next.heroes)) return false;
+  *party = next;
+  *count = size+1;
+  return true;
+}

@@ -213,6 +213,16 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
       if(command.detail >= 32 || value > 255) return false;
       flags[command.detail] = value;
       break;
+    case STORY_SOLO_BATTLE: case STORY_REINFORCEMENTS:
+      if(next.next >= program->count) return false;
+      next.group = value;
+      if(command.op == STORY_REINFORCEMENTS) {
+        next.variant = 4;
+        next.battleStage++;
+      }
+      next.awaitingBattle = true;
+      next.victory = next.next;
+      break;
     case STORY_SIDE_BATTLE:
       if(next.next >= program->count) return false;
       next.escape = ESCAPE_GUARANTEED;
@@ -449,6 +459,11 @@ bool tick_palette_flash(PaletteFlash *flash, uint16_t colors[FLASH_COLORS]) {
 bool apply_appearance(FieldAppearance *look, StoryCommand cue) {
   if(!look || cue.value > 255) return false;
   switch(cue.op) {
+    case STORY_REINFORCEMENTS:
+      look->overridePlayer = true;
+      look->replacement = 0;
+      look->savedFieldArt = 22;
+      break;
     case STORY_SAVE_FIELD_ART:
       look->savedFieldArt = look->fieldArt;
       look->playerArt = look->replacement = 0;

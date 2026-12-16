@@ -698,3 +698,26 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
   *result = out;
   return true;
 }
+
+/* Event 64 rebuilds enemy 56 from its catalog entry and rolls fresh
+ * power. Only current and maximum HP carry across the party change. */
+bool begin_reinforced_encounter(Encounter *battle, BattleRules rules, const FieldParty *party,
+                                const StoryCursor *story, const Enemy *previous,
+                                RandomStreams *rng) {
+  if(!battle || battle->phase != NO_BATTLE || !story || !story->awaitingBattle ||
+     !party || !previous || !rng || !rules.catalog || !rules.catalog->types) return false;
+  EnemyParty enemies = {.count=1};
+  enemies.slots[0] = (Enemy){.present=true,.type=56};
+  for(unsigned i = 1; i < ENEMY_SLOTS; i++) enemies.slots[i].type = party->enemyTypes[i];
+  RandomStreams rolls = *rng;
+  if(!initialize_enemies(&enemies, rules.catalog, &rolls)) return false;
+  enemies.slots[0].hp = previous->hp;
+  enemies.slots[0].maxHp = previous->maxHp;
+  if(!deal_enemy_cards(&enemies, rules.catalog, &rolls) ||
+     !position_enemies(&enemies, rules.catalog) ||
+     !begin_encounter(battle, rules, story->group, party->heroes, &enemies, &party->hand))
+    return false;
+  battle->storyEscape = story->escape;
+  *rng = rolls;
+  return true;
+}

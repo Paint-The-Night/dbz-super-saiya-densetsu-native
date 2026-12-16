@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 11 calls to 10
+Every command now decodes. The test separately counts 8 calls to 7
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -157,6 +157,32 @@ Call `prepare_side_battle` with the alternate portrait setting to choose
 variant 0 or 4. The host plays music 132 and starts the transition to
 state 2. After either battle result, call `resolve_story_battle` and
 `apply_story_view` to resume the event and clear travel mode.
+
+### Battle roster changes
+
+In event 17, supply the incoming team and count in `StoryRoster`.
+Call `swap_story_roster` with saved powers when flag 5 is set, otherwise
+pass NULL for powers. The routine restores base forms and saves every
+occupied fighter by growth path. It copies living teammates in order
+to the departing side. A living Goku takes the incoming side alone.
+The two parties retain separate counts. The ROM test compares the
+rosters, saved heroes and return positions for 512 input combinations.
+
+Event 52 calls `prepare_solo_battle` before starting group 87. It saves
+the active party without replacing the marching order, then creates
+the fixed-stat fighter on path 8 using experience row 36. Start the
+fight with `begin_story_encounter`. Once the host transition finishes,
+`finish_solo_battle` resumes playback, positions the player at (640, 1144)
+and sets field stage 3.
+
+Event 64 switches to group 86. Pass the previously stored ally order
+to `prepare_reinforcements` and the prior opponent to
+`begin_reinforced_encounter`. The leader goes first. The game records
+the returning fighters' base powers, resets the opponent to type 56 and
+carries over both current and maximum HP. Use `apply_appearance` to
+restore the player graphics override. The host still controls transition
+timing. The route tests enter both command menus and supply the battle
+results. They do not replay these fights from reset.
 
 ### Story conditions
 
