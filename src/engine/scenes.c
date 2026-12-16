@@ -1,4 +1,6 @@
 #include "story.h"
+#include "growth.h"
+#include "scenery.h"
 
 /* The original places each spark relative to the same object. At the
  * world boundaries, wrapping one coordinate shifts the next by one. */
@@ -225,4 +227,66 @@ void tick_diagonal_pass(DiagonalPass *scene, StoryCast *cast, StoryWalk *player)
       scene->passes++;
     }
   }
+}
+
+/* The east tunnel starts a rolling boulder. On impact even a withdrawn
+ * party member takes damage. Only empty slots and Cargo are skipped. */
+static void boulder_damage(Hero heroes[ALLY_SLOTS]) {
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero *hero = &heroes[i];
+    if(!hero->active || hero->path == PATH_GUEST) continue;
+    unsigned hp = hero->hp - hero->hp/4;
+    hero->hp = hp < 6 || hp >= 32768 ? 6 : hp;
+  }
+}
+
+void tick_cave_boulder(CaveBoulder *rock, WorldPoint player, unsigned tick,
+                       Hero heroes[ALLY_SLOTS], uint8_t flags[32]) {
+  const unsigned corridor = 1408, start = 1024, safe = 1160, entrance = 1280;
+  if(rock->phase == BOULDER_IDLE) {
+    if(player.x >= 1280 && player.y < entrance && !(flags[2]&16)) {
+      rock->phase = BOULDER_START;
+      rock->pose = 0;
+      rock->y = start;
+    }
+    return;
+  }
+  if(rock->phase == BOULDER_START) {
+    rock->phase = BOULDER_ROLL;
+    return;
+  }
+  if(rock->phase == BOULDER_RECOVER) {
+    if(rock->delay) {
+      rock->delay--;
+      return;
+    }
+    rock->phase = BOULDER_IDLE;
+    if(player.y < safe) flags[2] |= 16;
+    else if(player.y < entrance) {
+      rock->phase = BOULDER_START;
+      rock->y = start;
+    }
+    return;
+  }
+  SceneryKind bounds = scenery_kinds[28];
+  if(rock->phase == BOULDER_ROLL &&
+     (uint16_t)(corridor-player.x+bounds.halfWidth) < 2*bounds.halfWidth &&
+     (uint16_t)(rock->y-player.y+bounds.halfHeight) < 2*bounds.halfHeight) {
+    rock->phase = BOULDER_HIT;
+    boulder_damage(heroes);
+  }
+  /* Speed is one and a half pixels per update. Preserve the fraction
+   * on a retry, including when the last whole step was discarded. */
+  unsigned previous = rock->y;
+  unsigned distance = rock->fraction + 384;
+  rock->fraction = distance%256;
+  rock->y += distance/256;
+  rock->pose = (tick/4)%4;
+  if(rock->phase == BOULDER_ROLL && player.y < safe) flags[2] |= 16;
+  if(rock->y <= player.y+160) return;
+  if(rock->phase == BOULDER_HIT) {
+    rock->phase = BOULDER_RECOVER;
+    rock->delay = 1;
+    rock->y = previous;
+  } else rock->phase = BOULDER_IDLE;
 }

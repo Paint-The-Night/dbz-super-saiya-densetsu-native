@@ -84,6 +84,7 @@ typedef struct {
 
 typedef struct {
   FieldEvent event;
+  CaveBoulder boulder;
   FieldBattle battle;
   struct {
     Chase race;

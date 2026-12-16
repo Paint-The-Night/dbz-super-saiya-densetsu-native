@@ -685,14 +685,23 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   WorldPoint position = game->field.animating ? game->field.animation.sprite : p->position;
   int lift = game->look.playerKind == 1 ? 8 : 12;
   if(!game->field.animating && p->flying) lift = 36 - (game->tick/8)%2;
-  if(!rescue)
+  if(game->boulder.phase != BOULDER_IDLE) {
+    StoryCast cast = {0};
+    cast.actors[0] = (SceneActor){.present=true,.kind=56,.fixed=true,.pose=game->boulder.pose,
+                                  .motion.position={1408,game->boulder.y}};
+    if(game->boulder.phase == BOULDER_HIT)
+      cast.actors[1] = (SceneActor){.present=true,.kind=57,.primaryTiles=true,.motion.position=position};
+    if(!draw_story_cast(&frame, &game->actors, &cast, camera, game->tick, false)) return false;
+  }
+  if(!rescue && game->boulder.phase != BOULDER_HIT)
     draw_pose(&frame, &game->poses[game->pose], position.x-camera.x, position.y-camera.y-lift,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
   if(game->field.animating || (p->flying && (p->stopped || game->tick%2)))
     draw_pose(&frame, &game->poses[0], p->position.x-camera.x, p->position.y-camera.y,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
   if((game->event.burst.active || game->event.passing ||
-      ((game->event.cursor.event == 17 || game->event.cursor.event == 19) &&
+      ((game->event.cursor.event == 17 || game->event.cursor.event == 19 ||
+        game->event.cursor.event == 25) &&
        game->event.cast.actors[0].present)) &&
      !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, false))
     return false;

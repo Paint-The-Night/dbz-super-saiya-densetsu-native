@@ -2,7 +2,7 @@
 
 The goal is to reconstruct the Japanese Rev 1 game as readable, editable C.
 The [standalone Earth route](#play-the-standalone-earth-route) runs from
-source alone. It includes field exploration, conversations, a cave, shops,
+source alone. It includes field exploration, conversations, caves, shops,
 training and card battles. Full story progression is still in development.
 
 The repository includes reconstructed game data, graphics and Japanese
@@ -156,7 +156,16 @@ Rev 1 replaces the first member with Dende. The player preserves this
 behavior. Advance the dialogue with Z. When the countdown appears,
 use the arrows to dodge Dodoria’s shots. You can fly diagonally.
 A perfect escape earns the Grand Elder card. The party lands at
-(2688, 2680) in the southeast. Later events are still in development.
+(2688, 2680) in the southeast.
+
+The six-star Dragon Ball is in the southwestern cave. Walk north from
+(560, 2212) to enter. Take the western passages south, cross the long
+southern corridor and go north past the rolling boulder. Follow the
+right wall around the rockfall. Touch the ball at (1408, 384), then
+continue north to leave. If you already defeated Cui on the surface
+near (592, 1336), you can leave safely. Otherwise he ambushes you
+outside. Escape is available only in the first encounter. Later
+events are still in development.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -387,7 +396,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**273,117 bytes come from source.** The build copies 775,459 bytes from
+**273,608 bytes come from source.** The build copies 774,968 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

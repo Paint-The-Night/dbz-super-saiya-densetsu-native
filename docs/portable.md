@@ -442,7 +442,7 @@ The map 9 village triggers on foot at 808 ≤ x < 960 and 256 ≤ y < 400
 while flag 7 is clear. The tests compare 1,536 combinations of flags
 and boundary positions with $03:F3A1, including the later event 25
 and 26 requests and the repeating signal outside the ship area. The
-player currently dispatches event 22 from this routine.
+player dispatches events 22 and 25. The ship transition remains pending.
 
 The player recruits Dende and moves Cargo behind him if there is
 space. A Rev 1 check with all nine slots occupied showed Dende in
@@ -798,6 +798,37 @@ of an unsuitable card, acceptance of a Ki card and the Dragon Ball
 reward. In the other order script 207 leads directly to event 21
 and script 208. Both routes check the nine occupied slots, Cargo’s
 position behind the new recruits and the pair’s absence on reload.
+
+### Cui and the six-star Dragon Ball
+
+Cui is at (592, 1336) on map 9 until flag 30 hides him. Event 23
+plays battle intro 202 with group 36 and allows guaranteed escape.
+Victory sets flags 29 and 30. Rescuing Dende before the fight sets
+only the latter of these flags. On map 10, touch the ball from the
+south at (1408, 400). Event 24 gives card 38 through script 203,
+sets flags 0 and 30 and removes the ball. Returning to map 9 with
+flag 29 clear triggers event 25. Cui appears at (588, 2212),
+speaks through script 206 and blocks escape from group 36.
+
+The east tunnel starts a rock at (1408, 1024) when X reaches 1280
+or more and Y falls below 1280. The rock advances 1½ pixels per
+frame. The collision box uses scenery kind 28. Damage subtracts
+one quarter of current HP rounded down, with six HP remaining at
+minimum. Empty slots and the guest path are exempt. Crossing north
+of Y 1160 clears the hazard once the rock passes. The CPU test
+compares 14,560 updates across seven lanes and four paths, including
+edge contacts, retry, retreat, HP changes and the fractional step.
+
+The field test places the player near the surface encounter and
+entrance. It then walks the cave from door to door with random
+encounters suppressed. Three routes cover a surface victory, escape
+and a visit after Dende’s rescue. They use level 35 combat fixtures.
+One avoids all damage by waiting at (1380, 1208) and using the
+second recess at (1380, 1167). The others exercise impact and retry.
+The animation uses the field clock. Exact timing across menus and
+random battles has not been compared with the console.
+
+### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15
 `replace_screen_leader` overwrites slot 0 in one update. The test

@@ -23,6 +23,7 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
   }
   if(building == 7 && !load_card_shop(&game->shop, building)) return false;
   game->building = building;
+  game->boulder = (CaveBoulder){0};
   if(indoors && room_entry_event(building, game->flags) == 0 && !start_event(game, 0))
     return false;
   if(!indoors && !enter_battle_region(game)) return false;
@@ -368,10 +369,12 @@ static bool step_field_event(FieldGame *game) {
   FieldLossRule rule;
   if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
   switch(cue.op) {
+    case STORY_SELECT_KIND: return true;
+    case STORY_PLACE_ACTOR:
     case STORY_CLEAR_SCENE_ACTOR: case STORY_SHARED_PALETTE: return apply_cast_command(&event->cast, cue);
     case STORY_DIAGONAL_PASS: event->passing = true; return true;
-    case STORY_REFRESH_FIELD_CAST:
-      return refresh_walkers(&game->objects, -1, game->flags) &&
+    case STORY_REFRESH_FIELD_CAST: case STORY_REFRESH_ROOM_CAST:
+      return refresh_walkers(&game->objects, game->building, game->flags) &&
              load_field_palettes(game->sprites.palettes, game->look);
     case STORY_CHECK_CARD:
       return apply_story_condition(&(DialogueState){.inventory=&game->inventory}, cue, game->flags);
@@ -460,7 +463,7 @@ static bool step_field_event(FieldGame *game) {
       }
       if(!start_field_battle(game, event->cursor.group)) return false;
       switch(event->cursor.event) {
-        case 1: case 17: case 73: return show_fight_intro(game);
+        case 1: case 17: case 23: case 73: return show_fight_intro(game);
         default: return true;
       }
     case STORY_HIDE_ENEMIES:
@@ -975,7 +978,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->pursuit.active) return step_pursuit(game, controls);
   bool fighting = game->battle.encounter.phase != NO_BATTLE;
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
-     (game->event.cursor.event == 17 || game->event.cursor.event == 73))
+     (game->event.cursor.event == 17 || game->event.cursor.event == 23 || game->event.cursor.event == 73))
     game->event.intro.active = false;
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
@@ -985,6 +988,11 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->talk.visible) return !controls.interact || show_page(game);
   if(game->event.active && (!fighting || game->event.intro.active)) return step_field_event(game);
   FieldState *field = &game->field;
+  if(game->boulder.phase == BOULDER_HIT || game->boulder.phase == BOULDER_RECOVER) {
+    tick_cave_boulder(&game->boulder, field->player.position, ++game->tick,
+                       game->battle.party.heroes, game->flags);
+    return true;
+  }
   if(game->bag.mode != BAG_CLOSED) return step_bag(game, controls);
   if(controls.cards && (fighting || !field->animating)) {
     game->bag.mode = BAG_BROWSE;
@@ -993,7 +1001,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return true;
   }
   game->tick++;
-  if(!field->animating && controls.toggleFlight && game->building < 0) {
+  if(!field->animating && controls.toggleFlight && game->building < 0 && game->objects.map != 10) {
     field->animation.pose = game->pose;
     select_flight(field, &game->objects);
   }
@@ -1014,13 +1022,26 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     if(gate) {
       Travel route = {.map=game->objects.map};
       take_exit(&route, gate, game->flags[19]);
-      start = (Arrival){route.map, route.arrival, field->player.facing};
+      Facing facing = game->objects.map == 10 || route.map == 10 ? FACE_DOWN : field->player.facing;
+      start = (Arrival){route.map, route.arrival, facing};
       return arrive(game, start, -1);
     }
   }
-  if(game->objects.map == 9 && game->building < 0 && !field->player.flying &&
-     !(game->flags[0]&128) && namek_field_event(field->player.position, game->flags, 0).event == 22)
-    return start_event(game, 22);
+  if(game->objects.map == 10 && game->building < 0) {
+    if(update.step.walker && update.step.contact.kind == CONTACT_EVENT &&
+       update.step.contact.target == 24) return start_event(game, 24);
+    tick_cave_boulder(&game->boulder, field->player.position, game->tick,
+                       game->battle.party.heroes, game->flags);
+  }
+  if(game->objects.map == 9 && game->building < 0 && !field->player.flying) {
+    if(update.step.walker && update.step.contact.kind == CONTACT_EVENT &&
+       update.step.contact.target == 23) return start_event(game, 23);
+    /* Preview the trigger without committing the pending ship transition. */
+    uint8_t flags[STORY_BYTES];
+    memcpy(flags, game->flags, sizeof flags);
+    NamekTrigger trigger = namek_field_event(field->player.position, flags, 0);
+    if(trigger.event == 22 || trigger.event == 25) return start_event(game, trigger.event);
+  }
   if(game->objects.map == 5 && update.step.contact.kind == CONTACT_EVENT &&
      update.step.contact.target == 73) {
     pause_flight(&field->player);

@@ -2,7 +2,7 @@
 #define ENGINE_STORY_H
 
 #include "flight.h"
-#include "battle.h"
+#include "progression.h"
 
 /* Commands use indices into the decoded program. No ROM addresses or
  * processor state are needed to write a new story. */
@@ -296,4 +296,13 @@ typedef struct {
 } NamekTrigger;
 
 NamekTrigger namek_field_event(WorldPoint position, uint8_t flags[32], uint8_t timer);
+
+typedef struct {
+  enum { BOULDER_IDLE, BOULDER_START, BOULDER_ROLL, BOULDER_HIT, BOULDER_RECOVER } phase;
+  uint16_t y;
+  uint8_t fraction, pose, delay;
+} CaveBoulder;
+
+void tick_cave_boulder(CaveBoulder *rock, WorldPoint player, unsigned tick,
+                       Hero heroes[ALLY_SLOTS], uint8_t flags[32]);
 #endif

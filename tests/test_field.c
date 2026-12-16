@@ -1,4 +1,5 @@
 #include "engine/roster.h"
+#include "engine/growth.h"
 #include "field_game.h"
 #include "rom.h"
 #include <stdio.h>
@@ -668,6 +669,143 @@ static void rescue_dende(FieldGame *game, bool dodge) {
   CHECK(step_field_game(game, wait) && !game->event.active);
 }
 
+static void face_cui(FieldGame *game, unsigned event, bool escape) {
+  static FieldScreen screen;
+  const FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  Encounter *fight = &game->battle.encounter;
+  bool intro = false, fought = false;
+  for(unsigned i = 0; i < 600 && game->event.active; i++) {
+    CHECK(game->event.cursor.event == event);
+    FieldControls input = {.direction=FACE_NONE};
+    if(game->talk.visible) {
+      CHECK(game->talk.cursor.script == (event == 23 ? 202 : 206));
+      intro = true;
+      input = confirm;
+    } else if(fight->phase != NO_BATTLE) {
+      CHECK(fight->group == 36 && fight->enemies.slots[0].type == F_CUI);
+      CHECK(fight->storyEscape == (event == 23 ? ESCAPE_GUARANTEED : ESCAPE_BLOCKED));
+      fought = true;
+      input = confirm;
+      if(fight->phase == ENTER_COMMANDS) {
+        input.interact = false;
+        input.autoFight = !escape;
+        input.escape = escape;
+      }
+      CHECK(fight->phase != DEFEAT);
+    }
+    CHECK(step_field_game(game, input));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(intro && fought && !game->event.active);
+  CHECK((game->flags[3]&96) == (escape ? 0 : 96));
+  CHECK(!game->event.cast.actors[0].present);
+}
+
+/* Walk the actual cave corridors. Suppress random encounters only. */
+static void cave_walk(FieldGame *game, const WorldPoint route[], unsigned count) {
+  for(unsigned i = 0; i < count; i++) {
+    WorldPoint goal = route[i];
+    for(unsigned j = 0; j < 1000; j++) {
+      WorldPoint p = game->field.player.position;
+      if(p.x == goal.x && p.y == goal.y) break;
+      Facing d = p.x < goal.x ? FACE_RIGHT : p.x > goal.x ? FACE_LEFT :
+                 p.y < goal.y ? FACE_DOWN : FACE_UP;
+      game->field.clock.countdown = 255;
+      CHECK(step_field_game(game, (FieldControls){.direction=d}));
+      CHECK(game->objects.map == 10 && !game->event.active);
+    }
+    CHECK(game->field.player.position.x == goal.x && game->field.player.position.y == goal.y);
+  }
+}
+
+static void six_star_cave(FieldGame *game, bool escape) {
+  static FieldScreen screen;
+  const FieldControls up = {.direction=FACE_UP}, wait = {.direction=FACE_NONE};
+  if(game->bag.mode != BAG_CLOSED)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.leave=true}));
+  /* Raise the party for the combat test without relying on random encounters. */
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero *hero = &game->battle.party.heroes[i];
+    if(!hero->active || hero->path >= PATH_DENDE) continue;
+    StoryCommand train = {.op=STORY_TRAIN_HERO,.value=hero->path,.detail=35-hero->level};
+    CHECK(apply_story_party(&game->battle.party, battle_rules(&game->battle.rules),
+                            train, &game->event.partyCount));
+  }
+  bool afterRescue = game->flags[0]&128;
+  if(!afterRescue) {
+    game->field.player.position = (WorldPoint){592,1352};
+    game->field.camera.position = (WorldPoint){464,1232};
+    game->field.clock.countdown = 255;
+    for(unsigned i = 0; i < 8 && !game->event.active; i++) CHECK(step_field_game(game, up));
+    CHECK(game->event.active);
+    face_cui(game, 23, escape);
+  } else CHECK(game->flags[3]&64);
+  game->field.player.position = (WorldPoint){560,2212};
+  game->field.camera.position = (WorldPoint){432,2092};
+  for(unsigned i = 0; i < 8 && game->objects.map == 9; i++) CHECK(step_field_game(game, up));
+  CHECK(game->objects.map == 10 && game->field.player.position.x == 896);
+  CHECK(game->field.player.position.y == 32 && game->field.player.facing == FACE_DOWN);
+  CHECK(render_field_game(game, screen));
+  game->field.clock.countdown = 255;
+  static const WorldPoint west[] = {
+    {896,256},{640,256},{640,620},{620,620},{620,640},{404,640},
+    {404,660},{384,660},{384,876},{404,876},{404,896},{620,896},
+    {620,916},{640,916},{640,1104},{628,1104},{628,1520},
+    {640,1520},{1408,1520},{1408,1280}
+  };
+  cave_walk(game, west, sizeof west / sizeof west[0]);
+  unsigned hp = game->battle.party.heroes[0].hp;
+  CHECK(step_field_game(game, up) && game->boulder.phase == BOULDER_START);
+  if(afterRescue) {
+    /* Shelter against the west wall while the rock passes. */
+    cave_walk(game, (WorldPoint[]){{1408,1208},{1380,1208}}, 2);
+    for(unsigned i = 0; i < 200 && game->boulder.phase != BOULDER_IDLE; i++)
+      CHECK(step_field_game(game, wait));
+    CHECK(game->boulder.phase == BOULDER_IDLE);
+    cave_walk(game, (WorldPoint[]){{1396,1208},{1396,1167},{1380,1167},{1380,1159}}, 4);
+  } else {
+    for(unsigned i = 0; i < 220 && game->boulder.phase != BOULDER_HIT; i++) {
+      CHECK(step_field_game(game, wait));
+      if(i%12 == 0) CHECK(render_field_game(game, screen));
+    }
+    CHECK(game->boulder.phase == BOULDER_HIT && render_field_game(game, screen));
+    CHECK(game->battle.party.heroes[0].hp == hp-hp/4);
+    for(unsigned i = 0; i < 140 && game->boulder.phase != BOULDER_START; i++)
+      CHECK(step_field_game(game, wait));
+    CHECK(game->boulder.phase == BOULDER_START);
+    for(unsigned i = 0; i < 380 && !(game->flags[2]&16); i++)
+      CHECK(step_field_game(game, up));
+  }
+  CHECK(game->flags[2]&16);
+  for(unsigned i = 0; i < 225 && game->boulder.phase != BOULDER_IDLE; i++)
+    CHECK(step_field_game(game, wait));
+  CHECK(game->boulder.phase == BOULDER_IDLE);
+  if(afterRescue) {
+    CHECK(game->battle.party.heroes[0].hp == hp);
+    cave_walk(game, (WorldPoint[]){{1408,1159}}, 1);
+  }
+  static const WorldPoint east[] = {
+    {1408,976},{1540,976},{1540,771},{1536,771},{1536,763},
+    {1416,763},{1416,400},{1408,400}
+  };
+  cave_walk(game, east, sizeof east / sizeof east[0]);
+  unsigned cards = game->inventory.count;
+  for(unsigned i = 0; i < 8 && !game->event.active; i++) CHECK(step_field_game(game, up));
+  CHECK(game->event.active && game->event.cursor.event == 24);
+  for(unsigned i = 0; i < 40 && game->event.active; i++) {
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.interact=game->talk.visible}));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(!game->event.active && game->inventory.count == cards+1);
+  CHECK(game->inventory.cards[cards].type == CARD_SIX_STAR && !game->objects.walkers[0].occupied);
+  cave_walk(game, (WorldPoint[]){{1408,17}}, 1);
+  CHECK(step_field_game(game, up) && game->objects.map == 9);
+  CHECK(game->field.player.position.x == 560 && game->field.player.position.y == 2216);
+  CHECK(step_field_game(game, wait) && game->event.active == escape);
+  if(escape) face_cui(game, 25, false);
+  CHECK(step_field_game(game, wait) && !game->event.active);
+}
+
 static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
   static FieldGame backup;
   static FieldScreen screen;
@@ -752,6 +890,14 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
       CHECK(game->bag.mode == BAG_BROWSE && render_field_game(game, screen));
       if(delay == 8 || delay == 16) meet_namekians(game, delay == 16);
       if(delay == 0 || delay == 4 || delay == 16) rescue_dende(game, delay == 4);
+      if(delay == 4) six_star_cave(game, true);
+      if(delay == 32) {
+        static FieldGame landing;
+        landing = *game;
+        six_star_cave(game, false);
+        *game = landing;
+        six_star_cave(game, true);
+      }
       *game = backup;
       return;
     }

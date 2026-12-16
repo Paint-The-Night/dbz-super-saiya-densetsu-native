@@ -33,6 +33,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
   else if(address >= 0x7e3a00 && address <= 0x7e3b20) ram[address & 65535] = value;
   else if(address >= 0x7e4000 && address < 0x7e5300) ram[address & 65535] = value;
   else if(address < 8192) ram[address] = value;
+  else if(address == 0x2132 && entry == 0x03f612) CHECK(value == 0xe0);
   else if(address == 0x4202) factor = value;
   else if(address == 0x4203) product = factor * value;
   else if(address == 0x4204) dividend = value;
@@ -2317,6 +2318,51 @@ static void test_story_party(void) {
 
 /* Exercise the actual map 9 entry, including the support-card search
  * and the five-slot dialogue scan after Goku leaves the marching order. */
+static void test_cave_boulder(void) {
+  static const unsigned steps[] = {0x03f44b,0x03f608,0x03f612,0x03f6a6,0x03f70b};
+  static const unsigned lanes[] = {1279,1280,1380,1381,1408,1436,1437};
+  for(unsigned lane = 0; lane < sizeof lanes / sizeof lanes[0]; lane++) {
+    for(unsigned path = 0; path < 4; path++) {
+      memset(ram, 0, sizeof ram);
+      CaveBoulder rock = {0};
+      uint8_t flags[32] = {0};
+      Hero heroes[ALLY_SLOTS] = {0};
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        Hero h = {.active=i != 3,.hp=i*i*8,.path=i == 6 ? 12 : i};
+        heroes[i] = h;
+        ram[0xb00+32*i] = h.active ? 128 : 0;
+        ram[0xb03+32*i] = h.hp;
+        ram[0xb04+32*i] = h.hp>>8;
+        ram[0xb1c+32*i] = h.path;
+      }
+      for(unsigned tick = 0; tick < 520; tick++) {
+        unsigned y = 1279;
+        if(path == 1 && tick < 160) y -= tick;
+        if(path == 2 && tick > 180) y = 1280;
+        if(path == 3) y = 1159;
+        WorldPoint player = {lanes[lane],y};
+        ram[0x1a2] = player.x;
+        ram[0x1a3] = player.x>>8;
+        ram[0x1a4] = player.y;
+        ram[0x1a5] = player.y>>8;
+        ram[0x4f] = tick;
+        run(steps[rock.phase]);
+        tick_cave_boulder(&rock, player, tick, heroes, flags);
+        CHECK((rock.phase != BOULDER_IDLE) == (ram[0x25] == 6));
+        if(rock.phase != BOULDER_IDLE) {
+          CHECK((unsigned)rock.phase == ram[0x1da]+1u);
+          CHECK(rock.y == ram[0x1675]+256*ram[0x1676]);
+          CHECK(rock.pose == (ram[0x1677]&3));
+        }
+        CHECK(rock.fraction == ram[0x164d] && flags[2] == ram[0x172]);
+        CHECK(rock.delay == ram[0x1649]);
+        for(unsigned i = 0; i < ALLY_SLOTS; i++)
+          CHECK(heroes[i].hp == ram[0xb03+32*i]+256*ram[0xb04+32*i]);
+      }
+    }
+  }
+}
+
 static void test_namek_triggers(void) {
   static const WorldPoint edges[] = {
     {807,256},{808,256},{959,399},{960,399},{808,255},{959,400},
@@ -2514,6 +2560,7 @@ int main(int argc, char **argv) {
   test_goku_return_time();
   test_namek_arrival();
   test_namek_triggers();
+  test_cave_boulder();
   test_raditz();
   test_ki_drain();
   test_hits();

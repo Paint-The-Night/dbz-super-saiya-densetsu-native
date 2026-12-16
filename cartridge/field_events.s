@@ -220,3 +220,243 @@ namekEvents:
 @return:
     rtl
 .assert * = $03f44b, error, "Namek events size changed"
+
+.segment "CAVE_TRIGGER"
+.org $03f44b
+.a8
+.i16
+caveTrigger:
+    lda $01a3
+    cmp #5
+    bcc @done
+    rep #$20
+    lda $01a4
+    cmp #1280
+    sep #$20
+    bcs @done
+    lda $0172
+    and #$10
+    bne @done
+    lda #56
+    sta $1672
+    ora #$80
+    sta $1671
+    lda #0
+    sta $1677
+    ldy #1408
+    sty $1673
+    ldy #1024
+    sty $1675
+    lda #6
+    sta $25
+    stz $01da
+@done:
+    rtl
+.assert * = $03f488, error, "cave trigger size changed"
+
+.segment "BOULDER"
+.org $03f5f6
+.a8
+.i16
+boulder:
+    jsl $03b588
+    lda $01da
+    jsr $8000
+    .word .loword(startRoll), .loword(roll), .loword(hit), .loword(recover)
+startRoll:
+    ldy #$0180
+    sty $164b
+    inc $01da
+    rtl
+roll:
+    lda #$e0
+    sta $2132
+    jsl testContact
+    bcs @move
+    jsl crush
+@move:
+    jsl descend
+    jsl checkPass
+    rtl
+descend:
+    lda $4f
+    lsr
+    lsr
+    and #3
+    ora #$80
+    sta $1677
+    stz $164e
+    stz $164f
+    rep #$20
+    lda $164d
+    clc
+    adc $164b
+    sta $164d
+    lda $1675
+    clc
+    adc $164e
+    sta $1675
+    sep #$20
+    rtl
+testContact:
+    lda #28
+    ldx #0
+    jsl $039752
+    rep #$20
+    lda $1673,x
+    sec
+    sbc $01a2
+    clc
+    adc $04
+    cmp $14
+    bcs @done
+    lda $1675,x
+    sec
+    sbc $01a4
+    clc
+    adc $06
+    cmp $16
+    bcs @done
+@done:
+    sep #$20
+    rtl
+crush:
+    lda $01bc
+    ora #$10
+    sta $01bc
+    lda #$b9
+    sta $1678
+    ldy $01a2
+    sty $167a
+    ldy $01a4
+    sty $167c
+    lda #$40
+    sta $167e
+    lda #2
+    sta $01da
+    jsl damageParty
+    rtl
+hit:
+    ldy $1675
+    jsl descend
+    jsl impactPose
+    rep #$20
+    lda $01a4
+    clc
+    adc #160
+    cmp $1675
+    sep #$20
+    bcs @done
+    sty $1675
+    inc $01da
+    lda #1
+    sta $1649
+    lda $01bc
+    and #$ef
+    sta $01bc
+    stz $1678
+@done:
+    rtl
+checkPass:
+    lda $01bc
+    and #$10
+    bne @done
+    ldy $01a4
+    cpy #1160
+    bcs @distance
+    jsl markPassed
+@distance:
+    rep #$20
+    lda $01a4
+    clc
+    adc #160
+    cmp $1675
+    sep #$20
+    bcs @done
+    lda $0172
+    and #$10
+    beq @reset
+    jmp .loword(clearBoulder)
+@reset:
+    stz $25
+    stz $01da
+@done:
+    rtl
+recover:
+    jsl impactPose
+    dec $1649
+    bpl @done
+    stz $1649
+    stz $01da
+    ldy $01a4
+    cpy #1160
+    bcs @south
+    jmp .loword(clearBoulder)
+@south:
+    ldy $01a4
+    cpy #1280
+    bcc @retry
+    stz $01da
+    stz $25
+    rtl
+@retry:
+    cpy #1152
+    bcc clearBoulder
+    ldy #1408
+    sty $1673
+    ldy #1024
+    sty $1675
+@done:
+    rtl
+clearBoulder:
+    lda $01bc
+    and #$ef
+    sta $01bc
+    stz $25
+    stz $1671
+    stz $1678
+markPassed:
+    lda $0172
+    ora #$10
+    sta $0172
+    rtl
+impactPose:
+    lda $1649
+    asl
+    asl
+    asl
+    asl
+    and #1
+    ora #$40
+    sta $167e
+    rtl
+damageParty:
+    ldy #0
+@next:
+    lda $0b00,y
+    bpl @skip
+    lda $0b1c,y
+    cmp #12
+    beq @skip
+    rep #$20
+    lda $0b03,y
+    lsr
+    lsr
+    sta $00
+    lda $0b03,y
+    sec
+    sbc $00
+    bmi @minimum
+    cmp #6
+    bcs @save
+@minimum:
+    lda #6
+@save:
+    sta $0b03,y
+    sep #$20
+@skip:
+    jsl $008af1
+    cpy #$0120
+    bcc @next
+    rtl
+.assert * = $03f7a4, error, "boulder size changed"
