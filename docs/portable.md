@@ -601,6 +601,36 @@ checks both calculations and both HP changes. The escape replay expects
 zero of each. The accuracy, follow-up and counter decisions are
 verified separately from the damage formula.
 
+### Battle loop
+
+`src/engine/encounter.c` owns the combat state for ordinary single-target
+damage actions. The caller supplies card draws, enemy target choices and
+animation-dependent samples. The desktop game still uses the timed battle
+code. The standalone `engine_routes` test links the C engine and asset
+readers and executes no cartridge instructions.
+
+1. Call `begin_encounter` with a prepared party, hero slots and a dealt
+   hand. It copies the roster and cards. Keep the catalog, move list for
+   each type, Ki costs and growth paths alive throughout the encounter.
+2. In `ENTER_COMMANDS`, inspect `menu.step` and pass a cursor position
+   to `battle_confirm`. Only a committed command consumes a card.
+3. In `TAKING_TURNS`, call `play_turn` with the initiative streams and
+   a `TurnInput`. The engine chooses the actor, resolves a target, applies
+   the attack and any reaction, and charges Ki. A failed turn leaves the
+   encounter, streams and result untouched.
+4. On `NEED_CARDS`, pass the replenished hand and enemy cards to
+   `begin_round`. Enemy move cycle positions carry over. On `VICTORY`
+   the heroes already have their experience and level gains. On `DEFEAT`
+   no rewards are distributed.
+
+Use this loop only for ordinary attacks and damaging techniques with
+one target. It does not dispatch special effects, transformations,
+multi-target moves or fighter-specific tactical overrides. The caller
+must keep those actions out of this path. See `tests/test_encounter.c`
+for synthetic battles and `tests/test_routes.c` for recorded inputs.
+The latter supplies scene delays, encounter seeds and reaction samples
+from the reference runs. It skips the escape sequence on the flight route.
+
 ### Two-hit victory in portable C
 
 The second field test uses `tests/victory.inputs` and stops flight at the
@@ -613,7 +643,7 @@ player hand from the opening seeds. Starting at frame 3,978 it processes
 A presses from the input file, allowing 72 frames between a confirmed
 command and the next hero menu. The first hero confirms automatic
 targeting. The second selects the center column. Both resolve to slot
-zero. Initiative puts the two heroes ahead of the enemy. The test
+zero. Initiative puts the two heroes ahead of the enemy. The engine
 uses each hero's basic move and calculates both damage amounts.
 
 | Strike | Effective power | Attack factor | Defense factor | Damage | HP left |
@@ -621,7 +651,7 @@ uses each hero's basic move and calculates both damage amounts.
 | First | 520 | 36 | 12 | 37 | 8 |
 | Second | 408 | 32 | 10 | 31 | 0 |
 
-The C test records the defeat and distributes seven experience points
+The battle loop records the defeat and distributes seven experience points
 to each hero. It executes no CPU instructions from the cartridge during
 this sequence. The test still uses scene timing fixtures and excludes
 cursor movement, combat animation and the battle-to-field transition.

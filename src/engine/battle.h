@@ -66,6 +66,7 @@ typedef struct {
   uint32_t power;
   uint8_t defense, rating;
   uint32_t experience;
+  bool noSchoolBonus;
   CardProfile cards;
   EnemyPosition positions[ENEMY_SLOTS];
   EnemyPosition anchor;

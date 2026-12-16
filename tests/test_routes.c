@@ -1,0 +1,231 @@
+#include "battle_assets.h"
+#include "engine/encounter.h"
+#include "terrain_assets.h"
+#include "rom.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static uint8_t *rom;
+#define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "line %d: %s\n", __LINE__, #expr); exit(1); } } while(0)
+
+/* The scene change between field and combat advances both random
+ * streams. Seed from the first instruction at $01:F692, then let the
+ * portable engine consume all the draws through $01:F83C. */
+static void test_first_party(unsigned group) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  EnemyParty party = {0};
+  RandomStreams rng = {0x0fa8, 0x8c5f};
+  CHECK(group < REV1_GROUPS);
+  CHECK(prepare_enemy_party(&party, &assets.groups[group], &assets.catalog, &rng));
+  CHECK(party.count == 1 && party.layout == 0);
+  const Enemy *enemy = &party.slots[0];
+  CHECK(enemy->present && enemy->type == 4 && enemy->level == 2 && enemy->school == 3);
+  CHECK(enemy->hp == 55 && enemy->ki == 24 && enemy->power == 326);
+  CHECK(enemy->position.x == 128 && enemy->position.y == 152);
+  EnemySprite sprite;
+  CHECK(compose_enemy(&assets.types[enemy->type].shape, &sprite));
+  CHECK(sprite.count == 14 && sprite.pieces[0].x == 0 && sprite.pieces[0].y == -16);
+  /* Enemy silhouette isolated from frames 4,750 and 4,850. */
+  static BattleImage image;
+  static uint8_t pixels[BATTLE_HEIGHT * BATTLE_WIDTH * 2];
+  EnemyArt art[ENEMY_SLOTS] = {0};
+  CHECK(load_enemy_art(&art[0], rom, enemy->type));
+  memset(&image, 0xff, sizeof image);
+  CHECK(draw_enemy_party(&image, &party, &assets.catalog, art));
+  for(unsigned y = 0; y < BATTLE_HEIGHT; y++) {
+    for(unsigned x = 0; x < BATTLE_WIDTH; x++) {
+      unsigned index = 2 * (BATTLE_WIDTH * y + x);
+      unsigned color = image.color[y][x];
+      pixels[index] = color;
+      pixels[index+1] = color >> 8;
+    }
+  }
+  char digest[65];
+  dbz_sha256(pixels, sizeof pixels, digest);
+  CHECK(!strcmp(digest, "be1c62ceb3e863b76c7745a4ca4d7f2f100cd574232171fd662a3bb4f9b547a7"));
+  const BattleCard cards[] = {{4,2,6}, {6,5,4}, {2,3,2}, {2,4,0}, {3,2,5}};
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    BattleCard card = party.slots[i].card;
+    CHECK(card.attack == cards[i].attack && card.defense == cards[i].defense &&
+          card.suit == cards[i].suit);
+  }
+  CHECK(rng.first == 0x984a && rng.second == 0x9305);
+}
+
+typedef enum { ESCAPE_ROUTE, BASIC_ROUTE, TECHNIQUE_ROUTE, FOLLOW_UP_ROUTE } BattleRoute;
+
+static void test_victory(unsigned group, const unsigned *pressed, BattleRoute route) {
+  bool technique = route == TECHNIQUE_ROUTE;
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  EnemyParty party = {0};
+  RandomStreams rng = {0x5869, 0x7fcd};
+  CHECK(group == 0);
+  CHECK(prepare_enemy_party(&party, &assets.groups[group], &assets.catalog, &rng));
+  CHECK(rng.first == 0x2413 && rng.second == 0x3503);
+  Enemy *enemy = &party.slots[0];
+  CHECK(party.count == 1 && enemy->present && enemy->type == 3);
+  CHECK(enemy->hp == 45 && enemy->power == 338 && enemy->defense == 20);
+  CHECK(enemy->card.attack == 1 && enemy->card.defense == 2 && enemy->card.suit == 4);
+  RandomStreams opening = {0};
+  PlayerHand hand = {0};
+  refill_hand(&hand, &assets.deck, &opening, 0);
+  CHECK(opening.first == 0x7f27 && opening.second == 0x33dd);
+  Hero heroes[ALLY_SLOTS] = {{.active=true, .level=1}, {.active=true, .type=1, .path=2, .level=1}};
+  for(unsigned i = 0; i < 2; i++) {
+    Hero *hero = &heroes[i];
+    const Level *start = &assets.growth[hero->path].levels[0];
+    hero->power = start->powerGain;
+    hero->hp = hero->maxHp = start->maxHp;
+    hero->ki = hero->maxKi = start->kiGain;
+    hero->rating = start->rating;
+  }
+  Encounter battle;
+  BattleRules rules = {&assets.catalog, assets.moves, assets.kiCosts, assets.growth};
+  CHECK(begin_encounter(&battle, rules, group, heroes, &party, &hand));
+  CHECK(!battle.plans[0].moveIndex && !battle.plans[0].autoTarget);
+  CommandMenu *menu = &battle.menu;
+  /* Only the input window and the delay between commands use scene timing. */
+  for(unsigned frame = 3978; frame <= 4289 && battle.phase == ENTER_COMMANDS; frame++) {
+    if(pressed[frame] & 0x80) {
+      CHECK(menu->step == CHOOSE_CARD && menu->cursor + 1 < battle.hand.count);
+      menu->cursor++;
+    }
+    if(!(pressed[frame] & 0x100)) continue;
+    CHECK(battle_confirm(&battle, menu->cursor));
+    if(menu->step == CHOOSE_HERO) frame += menu->moveIndices[menu->hero] ? 49 : 71;
+  }
+  CHECK(battle.phase == TAKING_TURNS && battle.hand.count == 3);
+  CHECK(menu->targets[0] == (technique ? 0 : AUTO_TARGET) && menu->targets[1] == 0);
+  unsigned attacks = 0;
+  while(battle.phase == TAKING_TURNS) {
+    unsigned i = attacks++;
+    CHECK(i < 2);
+    TurnInput input = {.accuracy=rng.first, .followUp=route == FOLLOW_UP_ROUTE ? 0xe5 : 0x11,
+                       .counter=0xf9};
+    TurnResult turn;
+    CHECK(play_turn(&battle, &rng, input, &turn));
+    CHECK(turn.actor.side == ALLY_TURN && turn.actor.slot == i && turn.target == 0);
+    CHECK(turn.move.id == (technique ? 1 : 0));
+    for(unsigned sample = 0; sample < 16; sample++) CHECK(hit_score(&turn.accuracy, sample) == 3);
+    CHECK(turn.score == 3 && turn.damage.damage == (technique ? 69 : i ? 31 : 37));
+    CHECK(turn.hit.hp == (technique || i ? 0 : 8) && turn.hit.defeated == (technique || i == 1));
+    CHECK(!turn.countered && turn.followedUp == (route == FOLLOW_UP_ROUTE));
+    if(turn.followedUp) CHECK(turn.reactionDamage.damage == 89 && turn.reactionHit.defeated);
+  }
+  CHECK(battle.phase == VICTORY && battle.enemies.count == 0);
+  CHECK(attacks == (route == BASIC_ROUTE ? 2 : 1));
+  CHECK(battle.heroes[0].ki == (technique ? 10 : 12));
+  CHECK(battle.rewards.experience == 7);
+  for(unsigned i = 0; i < 2; i++) CHECK(battle.heroes[i].experience == 7);
+}
+
+/* Replay field controls between the menu and battle sequences. The
+ * interpreter supplies neither player state nor encounter timing. */
+static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute route) {
+  unsigned pressed[6001] = {0}, frame, duration, mask;
+  FILE *script = fopen(inputs, "r");
+  CHECK(script);
+  char line[256];
+  while(fgets(line, sizeof line, script)) {
+    if(line[0] == '#') continue;
+    CHECK(sscanf(line, "%u %u %x", &frame, &duration, &mask) == 3);
+    CHECK(frame < 6001 && duration);
+    pressed[frame] |= mask;
+  }
+  fclose(script);
+  FieldState state = {
+    .player = {.position = {2160,2688}, .speed = {1,1}, .facing = FACE_DOWN, .course = FACE_NONE},
+    .camera.position = {2032,2560}
+  };
+  FieldObjects objects = {0};
+  EncounterZone zone;
+  EncounterRegions regions;
+  CHECK(load_regions(&regions, rom, objects.map));
+  const EncounterRegion *region = find_region(regions.entries, regions.count, state.camera.position);
+  CHECK(region && load_encounter_zone(&zone, rom, objects.map, region->zone));
+  uint8_t extra = 0;
+  enter_region(&state.clock, region, &state.player, &extra);
+  unsigned rows = 0, steps = 0, ticks = 0, encounters = 0, animation = 0;
+  uint8_t trace[833 * 8];
+  /* The opening, first menu and battle are external to the field loop.
+   * Each resumes with a different frame counter. */
+  frame = 1735;
+  uint8_t counter = 23;
+  while(frame < 6001) {
+    CHECK(ticks < 833);
+    uint16_t points[] = {state.player.position.x, state.player.position.y,
+                         state.camera.position.x, state.camera.position.y};
+    for(unsigned i = 0; i < 4; i++) {
+      trace[ticks * 8 + 2 * i] = points[i];
+      trace[ticks * 8 + 2 * i + 1] = points[i] >> 8;
+    }
+    ticks++;
+    unsigned pad = pressed[frame];
+    FieldInput input = {.direction = direction_pressed(pad & 128, pad & 64, pad & 32, pad & 16)};
+    FieldResult result = tick_field(&state, map, &objects, input, &zone, counter);
+    steps += result.step.moved;
+    rows += result.step.update == UPDATE_ROW;
+    if(result.encounter == ENCOUNTER_DUE) {
+      if(route != ESCAPE_ROUTE) {
+        CHECK(animation == 59 && !encounters);
+        test_victory(result.group, pressed, route);
+        return;
+      }
+      CHECK(frame == 3540 && result.group == 3 && !encounters);
+      test_first_party(result.group);
+      encounters++;
+      pause_flight(&state.player);
+      frame = 5124;
+      counter = 237;
+      continue;
+    }
+    if(pad & 256) {
+      if(encounters) break;
+      if(frame == 1800) {
+        frame = 2412;
+        counter = 4;
+        continue;
+      }
+      unsigned selection = 0;
+      while(++frame < 6001 && !(pressed[frame] & 256))
+        if(pressed[frame] & 32) selection++;
+      CHECK(selection == 2 && frame < 6001);
+      CHECK(select_flight(&state, &objects));
+      /* Menu confirmation begins an animation on the following frame. */
+      counter = 64;
+      do {
+        frame++;
+        counter++;
+        CHECK(++animation < 80);
+      } while(tick_flight(&state, animation % 2 == 0));
+      frame++;
+      counter++;
+    }
+    frame++;
+    counter++;
+  }
+  CHECK(route == ESCAPE_ROUTE);
+  CHECK(ticks == 833 && animation == 59 && encounters == 1);
+  CHECK(rows == 178 && steps == 361 && state.player.stopped);
+  char hash[65];
+  dbz_sha256(trace, sizeof trace, hash);
+  CHECK(!strcmp(hash, "5143af083434f1ee219c7d2c05548fdea7501424cda658313b7eea0af324bf56"));
+}
+
+int main(int argc, char **argv) {
+  size_t size;
+  CHECK(argc == 6);
+  rom = dbz_read_rom(argv[1], &size);
+  CHECK(rom && size == 0x100000);
+  static TerrainAssets assets;
+  static TerrainArt art;
+  CHECK(load_overworld(&assets, &art, rom));
+  test_flight_path(&assets.map, argv[2], ESCAPE_ROUTE);
+  test_flight_path(&assets.map, argv[3], BASIC_ROUTE);
+  test_flight_path(&assets.map, argv[4], TECHNIQUE_ROUTE);
+  test_flight_path(&assets.map, argv[5], FOLLOW_UP_ROUTE);
+  free(rom);
+}

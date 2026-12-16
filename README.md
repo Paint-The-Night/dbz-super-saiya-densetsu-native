@@ -45,6 +45,18 @@ cmake --build build-engine
 ctest --test-dir build-engine --output-on-failure
 ```
 
+For the four recorded field routes, configure with a local Rev 1 image.
+The [battle loop](src/engine/encounter.h) runs three of these routes
+through victory. The fourth checks flight and encounter setup, then
+resumes after a scripted escape. These tests run without an emulator
+and use [recorded timing and random samples](docs/portable.md#battle-loop).
+
+```sh
+cmake -S . -B build-engine -DDBZ_ENGINE_ONLY=ON -DDBZ_TEST_ROM="$DBZ_ROM"
+cmake --build build-engine
+ctest --test-dir build-engine -R engine_routes --output-on-failure
+```
+
 The standalone renderer can draw the 2,304 × 2,816 overworld from a local
 Rev 1 image. It creates a new PPM file and leaves existing files alone.
 

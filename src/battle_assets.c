@@ -61,7 +61,7 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
     *type = (EnemyType){
       .school=p[0], .level=p[1], .hp=word(p+2), .power=word(p+4) + 65536u*p[6],
       .ki=word(p+7), .defense=p[9], .rating=p[10],
-      .experience=word(p+11) + 65536u*p[13]
+      .experience=word(p+11) + 65536u*p[13], .noSchoolBonus=(assets->identities[i]&128)!=0
     };
     const uint8_t *anchor = rom + 0xfd79 + 2 * i;
     type->anchor = (EnemyPosition){anchor[0], anchor[1]};

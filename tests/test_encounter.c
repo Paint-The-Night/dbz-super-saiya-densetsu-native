@@ -1,0 +1,148 @@
+#include "engine/encounter.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+#define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "line %d: %s\n", __LINE__, #expr); exit(1); } } while(0)
+
+static const EnemyType types[] = {
+  {.school=1, .defense=20}, {.school=2, .defense=20, .experience=7}
+};
+static const EnemyCatalog catalog = {.types=types, .typeCount=2};
+static const MoveList moves[] = {
+  {.count=1, .entries={{0,16,4,0}}},
+  {.count=1, .entries={{0,16,4,0}}}
+};
+static const uint8_t costs[KI_COST_COUNT] = {0};
+static const GrowthPath growth[GROWTH_PATHS] = {
+  {.minimum=1, .maximum=2, .levels={[1]={.experience=14, .maxHp=110, .powerGain=20}}}
+};
+static const BattleRules rules = {&catalog, moves, costs, growth};
+static const Hero hero = {.active=true, .hp=100, .maxHp=100, .power=400, .level=1};
+static const Enemy rival = {
+  .present=true, .type=1, .hp=100, .maxHp=100, .power=400, .level=1,
+  .school=2, .defense=20, .card={1,2,3}
+};
+
+static void confirm_default(Encounter *battle) {
+  CHECK(battle->menu.step == CHOOSE_HERO);
+  for(unsigned i = 0; i < 3; i++) CHECK(battle_confirm(battle, battle->menu.cursor));
+}
+
+static void test_retarget_and_growth(void) {
+  Hero heroes[ALLY_SLOTS] = {[0]=hero, [3]=hero};
+  EnemyParty party = {.count=2, .slots={[1]=rival,[4]=rival}};
+  party.slots[1].hp = party.slots[4].hp = 1;
+  PlayerHand hand = {.count=2, .cards={{6,2,3},{5,2,3}}};
+  Encounter battle;
+  CHECK(begin_encounter(&battle, rules, 0, heroes, &party, &hand));
+  CHECK(!battle_confirm(&battle, 8) && battle.menu.cursor == 0);
+  confirm_default(&battle);
+  confirm_default(&battle);
+  CHECK(battle.menu.targets[0] == 1 && battle.menu.targets[3] == 1);
+  TurnResult result;
+  RandomStreams rng = {0};
+  CHECK(play_turn(&battle, &rng, (TurnInput){0}, &result));
+  CHECK(result.actor.slot == 0 && result.target == 1 && result.hit.defeated);
+  CHECK(!battle.enemies.slots[1].present && battle.enemies.count == 1);
+  CHECK(battle.rewards.experience == 7 && !battle.heroes[0].experience);
+  CHECK(play_turn(&battle, &rng, (TurnInput){0}, &result));
+  CHECK(result.actor.slot == 3 && result.target == 4 && battle.phase == VICTORY);
+  CHECK(battle.heroes[0].experience == 14 && battle.heroes[3].experience == 14);
+  CHECK(battle.heroes[3].level == 2 && battle.heroes[3].power == 420);
+  CHECK(!play_turn(&battle, &rng, (TurnInput){0}, &result));
+  CHECK(battle.heroes[0].experience == 14);
+  CHECK(heroes[0].level == 1 && party.count == 2 && hand.count == 2);
+}
+
+static void test_enemy_turn(void) {
+  Hero heroes[ALLY_SLOTS] = {[2]=hero};
+  heroes[2].hp = 1;
+  EnemyParty party = {.count=1, .slots={[4]=rival}};
+  party.slots[4].card.attack = 7;
+  PlayerHand hand = {.count=1, .cards={{2,2,3}}};
+  Encounter battle;
+  CHECK(begin_encounter(&battle, rules, 0, heroes, &party, &hand));
+  confirm_default(&battle);
+  TurnResult result = {.target=99};
+  RandomStreams rng = {0};
+  CHECK(!play_turn(&battle, &rng, (TurnInput){.enemyTarget=0}, &result));
+  CHECK(result.target == 99 && battle.round.enemies[4].state == READY_TO_ACT);
+  CHECK(play_turn(&battle, &rng, (TurnInput){.enemyTarget=2}, &result));
+  CHECK(result.actor.side == ENEMY_TURN && result.actor.slot == 4 && result.target == 2);
+  CHECK(battle.phase == DEFEAT && battle.heroes[2].hp == 0);
+  CHECK(!battle.rewards.experience);
+}
+
+static void test_next_round(void) {
+  Hero heroes[ALLY_SLOTS] = {hero};
+  EnemyParty party = {.count=1, .slots={rival}};
+  PlayerHand hand = {.count=1, .cards={{5,2,3}}};
+  Encounter battle;
+  CHECK(begin_encounter(&battle, rules, 0, heroes, &party, &hand));
+  confirm_default(&battle);
+  TurnResult result;
+  TurnInput input = {.blockReactions=true};
+  RandomStreams rng = {0};
+  CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ALLY_TURN);
+  CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ENEMY_TURN);
+  CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ROUND_OVER);
+  CHECK(battle.phase == NEED_CARDS && !battle.hand.count);
+  BattleCard cards[ENEMY_SLOTS] = {{8,2,3}};
+  uint16_t hp = battle.enemies.slots[0].hp;
+  CHECK(hp < rival.hp && begin_round(&battle, &hand, cards));
+  CHECK(battle.phase == ENTER_COMMANDS && battle.enemies.slots[0].hp == hp);
+  confirm_default(&battle);
+  CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ENEMY_TURN);
+}
+
+static void test_counter(void) {
+  Hero heroes[ALLY_SLOTS] = {hero};
+  heroes[0].power = heroes[0].hp = 1;
+  EnemyParty party = {.count=1, .slots={rival}};
+  PlayerHand hand = {.count=1, .cards={{5,2,3}}};
+  MoveList attacks[] = {moves[0], moves[1]};
+  attacks[0].entries[0].parameter = 0;
+  BattleRules custom = rules;
+  custom.moves = attacks;
+  Encounter battle;
+  CHECK(begin_encounter(&battle, custom, 0, heroes, &party, &hand));
+  confirm_default(&battle);
+  TurnResult result;
+  RandomStreams rng = {0};
+  TurnInput input = {.accuracy=15, .followUp=31, .counter=0};
+  CHECK(play_turn(&battle, &rng, input, &result));
+  CHECK(!result.score && result.hit.hp == rival.hp && result.countered);
+  CHECK(result.reactionHit.defeated && battle.phase == DEFEAT);
+  CHECK(!battle.heroes[0].hp && battle.enemies.count == 1);
+}
+
+static void test_failed_reward(void) {
+  Hero heroes[ALLY_SLOTS] = {hero, hero};
+  EnemyParty party = {.count=1, .slots={rival}};
+  party.slots[0].hp = 1;
+  PlayerHand hand = {.count=2, .cards={{5,2,3},{5,2,3}}};
+  GrowthPath paths[GROWTH_PATHS] = {{.minimum=2, .maximum=1}};
+  BattleRules custom = rules;
+  custom.growth = paths;
+  Encounter battle;
+  CHECK(begin_encounter(&battle, custom, 0, heroes, &party, &hand));
+  confirm_default(&battle);
+  confirm_default(&battle);
+  TurnResult result = {.target=99};
+  RandomStreams rng = {0};
+  CHECK(!play_turn(&battle, &rng, (TurnInput){0}, &result));
+  CHECK(result.target == 99 && !rng.first && !battle.rewards.experience);
+  CHECK(battle.enemies.count == 1 && battle.enemies.slots[0].hp == 1);
+  CHECK(battle.phase == TAKING_TURNS);
+  paths[0] = growth[0];
+  CHECK(play_turn(&battle, &rng, (TurnInput){0}, &result));
+  CHECK(rng.first && battle.phase == VICTORY && battle.heroes[1].experience == 7);
+}
+
+int main(void) {
+  test_counter();
+  test_failed_reward();
+  test_retarget_and_growth();
+  test_enemy_turn();
+  test_next_round();
+}
