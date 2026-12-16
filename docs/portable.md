@@ -130,6 +130,39 @@ borrows the encoded message from the local image. The reader follows
 the sequential path. It does not execute actions, interpret choices,
 render glyphs or manage the timing of the text box.
 
+For playback, use `advance_dialogue` with the same cursor. Supply the
+party, inventory and story flags through `DialogueState`. Set `offer`
+from the first named insert, `scene` from the current story scene and
+`reward` from the pending payout. The player runs immediate actions
+until it reaches text, an effect for the host or the end. A text cue
+can then be passed to `dialogue_message`. Check `cursor.ended` after
+processing each result. Some actions end a conversation early.
+
+The portable rules cover 55 of the 103 action requests in the sequential
+script scan. These are occurrences in the script data, not a measure
+of gameplay completion. The remaining actions return `ACTION_UNHANDLED`
+with the action number and the cursor positioned after that request.
+The host must handle them before continuing. This includes choices
+that can redirect a script.
+
+| Action | Effect |
+| --- | --- |
+| 12 | Append a card and close, or pause for a discard when full |
+| 13, 14 | Refill HP and Ki for living heroes, request a fade or flash and then resume |
+| 16, 17, 19, 23, 24, 30, 38 | End the conversation and request a field event |
+| 18 | Request that the host hide the three companion sprites and close |
+| 20 | Add the pending payout using 16-bit addition and cap the result at 999 |
+| 21, 22 | Remove the first card of type 9 or 32 if present and continue |
+| 39 | Consume the selected card, set story flag 14 and continue |
+| 51 | Request that the host clear flight mode and continue |
+
+Action 17 starts events 6 through 9 for scripts 108 through 111.
+The decoder also handles action 38, which is present in the dispatch
+table but absent from those 368 scripts. The host owns visual timing,
+event execution and the replacement menu. For `ACTION_REPLACE_CARD`,
+call `discard_support_card` on a valid zero-based slot and retry playback
+at the unchanged cursor. The pending card is appended once.
+
 The first-house test walks up to the first occupant and asks twice.
 The first talk sets flag 0 and selects script 19, which requests
 messages 2, 4 and 3 from bank selector 2, then message 3 from selector
@@ -193,7 +226,11 @@ Action 12 at $01:D6D5 calls $01:C671 to append a support card.
 case for card 26 in scene 5. A full inventory returns `SUPPORT_FULL`
 without changing any card. The caller still handles the replacement
 menu. The CPU tests compare all 40 card types at sizes 0–24 in two
-scenes, including all occupied and vacant slots.
+scenes, including all occupied and vacant slots. They also compare
+950 removal cases, 1,000 payouts and both healing effects across all
+512 combinations of living party slots. The engine route tests play
+through scripts 39 and 180 with full inventories, exercise the retry
+path in script 19 and resume dialogue after healing in script 28.
 
 ## Contacts and event selection
 

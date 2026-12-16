@@ -156,3 +156,25 @@ bool load_portrait(Portrait *out, const uint8_t *rom, unsigned speaker) {
   }
   return true;
 }
+
+bool advance_dialogue(DialogueCue *cue, ActionResult *result, DialogueCursor *cursor,
+                      DialogueState *state, const uint8_t *rom) {
+  *result = (ActionResult){ACTION_CONTINUE,0};
+  for(;;) {
+    DialogueCursor next = *cursor;
+    if(!next_dialogue_cue(cue, &next, rom)) return false;
+    if(cue->kind == DIALOGUE_ACTION) {
+      *result = apply_dialogue_action(state, next.script, cue->value, support_attributes(rom));
+      if(result->effect == ACTION_INVALID) return false;
+      if(result->effect == ACTION_REPLACE_CARD) return true;
+      if(result->effect == ACTION_CONTINUE) {
+        *cursor = next;
+        continue;
+      }
+      if(result->effect == ACTION_CLOSE || result->effect == ACTION_EVENT ||
+         result->effect == ACTION_HIDE_COMPANIONS) next.ended = true;
+    }
+    *cursor = next;
+    return true;
+  }
+}

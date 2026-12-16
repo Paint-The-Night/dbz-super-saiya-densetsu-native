@@ -82,3 +82,71 @@ SupportResult give_support_card(SupportInventory *inventory, const uint8_t attri
   inventory->cards[inventory->count++] = (SupportCard){type, traits};
   return SUPPORT_ADDED;
 }
+
+bool discard_support_card(SupportInventory *inventory, unsigned slot) {
+  if(!inventory || inventory->count > SUPPORT_CAPACITY || slot >= inventory->count) return false;
+  for(unsigned i = slot + 1; i < inventory->count; i++)
+    inventory->cards[i-1] = inventory->cards[i];
+  inventory->cards[--inventory->count] = (SupportCard){0};
+  return true;
+}
+
+static void heal_party(Hero heroes[ALLY_SLOTS]) {
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero *hero = &heroes[i];
+    if(!hero->active || !hero->hp) continue;
+    hero->hp = hero->maxHp;
+    hero->ki = hero->maxKi;
+  }
+}
+
+ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsigned action,
+                                   const uint8_t attributes[SUPPORT_TYPES]) {
+  const ActionResult invalid = {ACTION_INVALID,0};
+  SupportInventory *inventory = state->inventory;
+  switch(action) {
+    case GIVE_SUPPORT_CARD:
+      if(!inventory || !attributes) return invalid;
+      switch(give_support_card(inventory, attributes, state->offer & 255, state->scene)) {
+        case SUPPORT_ADDED: return (ActionResult){ACTION_CLOSE,0};
+        case SUPPORT_FULL: return (ActionResult){ACTION_REPLACE_CARD,0};
+        default: return invalid;
+      }
+    case HEAL_WITH_FADE: case HEAL_WITH_FLASH:
+      if(!state->heroes) return invalid;
+      heal_party(state->heroes);
+      return (ActionResult){action == HEAL_WITH_FADE ? ACTION_HEAL_FADE : ACTION_HEAL_FLASH,0};
+    case START_EVENT_5: return (ActionResult){ACTION_EVENT,5};
+    case START_SCRIPT_EVENT:
+      if(script < 108 || script > 111) return invalid;
+      return (ActionResult){ACTION_EVENT,script-102};
+    case HIDE_COMPANIONS: return (ActionResult){ACTION_HIDE_COMPANIONS,0};
+    case START_EVENT_4: return (ActionResult){ACTION_EVENT,4};
+    case PAY_REWARD: {
+      uint16_t total = state->balance + state->reward;
+      state->balance = total > 999 ? 999 : total;
+      return (ActionResult){ACTION_CLOSE,0};
+    }
+    case TRADE_CARD_9: case TRADE_CARD_32: {
+      if(!inventory || inventory->count > SUPPORT_CAPACITY) return invalid;
+      unsigned type = action == TRADE_CARD_9 ? 9 : 32;
+      for(unsigned i = 0; i < inventory->count; i++) {
+        if(inventory->cards[i].type == type) {
+          discard_support_card(inventory, i);
+          break;
+        }
+      }
+      return (ActionResult){ACTION_CONTINUE,0};
+    }
+    case START_EVENT_20: return (ActionResult){ACTION_EVENT,20};
+    case START_EVENT_21: return (ActionResult){ACTION_EVENT,21};
+    case START_EVENT_60: return (ActionResult){ACTION_EVENT,60};
+    case START_EVENT_70: return (ActionResult){ACTION_EVENT,70};
+    case CONSUME_SELECTED_CARD:
+      if(!state->flags || !discard_support_card(inventory, state->selectedCard)) return invalid;
+      state->flags[1] |= 1u << 6;
+      return (ActionResult){ACTION_CONTINUE,0};
+    case END_FLIGHT: return (ActionResult){ACTION_LAND,0};
+    default: return (ActionResult){ACTION_UNHANDLED,0};
+  }
+}

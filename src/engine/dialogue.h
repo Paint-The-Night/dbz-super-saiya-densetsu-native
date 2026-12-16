@@ -1,5 +1,6 @@
 #ifndef ENGINE_DIALOGUE_H
 #define ENGINE_DIALOGUE_H
+#include "progression.h"
 #include "interaction.h"
 
 enum { DIALOGUE_SPEAKERS = 103, MAX_REPLIES = 6, NO_DIALOGUE = 65535 };
@@ -34,7 +35,7 @@ typedef struct {
 bool talk_to_character(TalkResult *out, const DialogueBook *book, const InteractionQuery *query,
                        const WorldObject walkers[WALKER_SLOTS], bool acrossCounter,
                        TalkContext context, uint8_t flags[4]);
-enum { SUPPORT_TYPES = 40, SUPPORT_CAPACITY = 24, GIVE_SUPPORT_CARD = 12 };
+enum { SUPPORT_TYPES = 40, SUPPORT_CAPACITY = 24 };
 typedef struct { uint8_t type, attributes; } SupportCard;
 typedef struct {
   SupportCard cards[SUPPORT_CAPACITY];
@@ -44,4 +45,50 @@ typedef enum { INVALID_SUPPORT_CARD, SUPPORT_FULL, SUPPORT_ADDED } SupportResult
 
 SupportResult give_support_card(SupportInventory *inventory, const uint8_t attributes[SUPPORT_TYPES],
                                 unsigned type, unsigned scene);
+
+bool discard_support_card(SupportInventory *inventory, unsigned slot);
+
+/* Borrow the party and inventory from the field. Only actions that use
+ * them require those pointers. The offer is the first named insert. */
+typedef struct {
+  Hero *heroes; /* ALLY_SLOTS */
+  SupportInventory *inventory;
+  uint16_t offer, balance, reward;
+  unsigned selectedCard;
+  uint8_t scene;
+  uint8_t *flags; /* Same four story bytes used by talk_to_character. */
+} DialogueState;
+
+/* Action numbers in the field script data. */
+typedef enum {
+  GIVE_SUPPORT_CARD = 12,
+  HEAL_WITH_FADE = 13,
+  HEAL_WITH_FLASH = 14,
+  START_EVENT_5 = 16,
+  START_SCRIPT_EVENT = 17,
+  HIDE_COMPANIONS = 18,
+  START_EVENT_4 = 19,
+  PAY_REWARD = 20,
+  TRADE_CARD_9 = 21,
+  TRADE_CARD_32 = 22,
+  START_EVENT_20 = 23,
+  START_EVENT_21 = 24,
+  START_EVENT_60 = 30,
+  START_EVENT_70 = 38,
+  CONSUME_SELECTED_CARD = 39,
+  END_FLIGHT = 51
+} DialogueAction;
+
+typedef enum {
+  ACTION_UNHANDLED, ACTION_INVALID, ACTION_CONTINUE, ACTION_CLOSE,
+  ACTION_REPLACE_CARD, ACTION_HEAL_FADE, ACTION_HEAL_FLASH,
+  ACTION_EVENT, ACTION_HIDE_COMPANIONS, ACTION_LAND
+} DialogueEffect;
+typedef struct {
+  DialogueEffect effect;
+  uint8_t event;
+} ActionResult;
+
+ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsigned action,
+                                   const uint8_t attributes[SUPPORT_TYPES]);
 #endif

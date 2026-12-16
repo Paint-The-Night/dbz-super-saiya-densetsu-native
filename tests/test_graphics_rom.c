@@ -38,6 +38,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
     case 0x4202: factor = value; break;
     case 0x4203: product = factor * value; break;
     case 0x2115: break;
+    case 0x2131: CHECK(value == 0x22); break;
     case 0x2181: port = value; break;
     case 0x2182: port |= (unsigned)value << 8; break;
     case 0x2183: port |= (unsigned)(value & 1) << 16; break;
@@ -170,6 +171,102 @@ static void compare_text_page(const TextPage *page, TextStatus status, const Tex
     }
   }
   ram[0x71b] = 1;
+}
+
+static ActionResult run_action(DialogueState *state, unsigned script, unsigned action) {
+  source = action;
+  ram[0x72c] = script;
+  ram[0x72d] = script >> 8;
+  ram[0x72e] = action | 128;
+  run(0x01d433);
+  return apply_dialogue_action(state, script, action, support_attributes(rom));
+}
+
+static void test_dialogue_actions(void) {
+  static const unsigned events[][2] = {
+    {32,16},{108,17},{109,17},{110,17},{111,17},{169,19},
+    {191,23},{192,23},{193,24},{207,24},{262,30},{315,30},{316,30},{0,38}
+  };
+  DialogueState state = {0};
+  for(unsigned i = 0; i < sizeof events / sizeof *events; i++) {
+    memset(ram, 0, 8192);
+    ActionResult result = run_action(&state, events[i][0], events[i][1]);
+    CHECK(result.effect == ACTION_EVENT && result.event == ram[0x1d8]);
+    CHECK(ram[0x1648] == 128 && !ram[0x72e] && !ram[0x71b]);
+  }
+  memset(ram, 0, 8192);
+  ram[0xd04] = ram[0xd08] = ram[0xd0c] = 128;
+  CHECK(run_action(&state, 96, 18).effect == ACTION_HIDE_COMPANIONS);
+  CHECK(!ram[0xd04] && !ram[0xd08] && !ram[0xd0c]);
+  ram[0x1bc] = 33;
+  CHECK(run_action(&state, 134, 51).effect == ACTION_LAND);
+  CHECK(!ram[0x1bc] && ram[0x71b] == 128);
+  for(unsigned balance = 0; balance <= 999; balance++) {
+    state.balance = balance;
+    state.reward = balance % 3 == 0 ? 65535 : balance % 3 == 1 ? 1 : 300;
+    ram[0x1b4] = balance;
+    ram[0x1b5] = balance >> 8;
+    ram[0xd53] = state.reward;
+    ram[0xd54] = state.reward >> 8;
+    CHECK(run_action(&state, 17, 20).effect == ACTION_CLOSE);
+    CHECK(state.balance == ram[0x1b4] + 256u*ram[0x1b5]);
+  }
+  for(unsigned action = 13; action <= 14; action++) {
+    for(unsigned mask = 0; mask < 1u << ALLY_SLOTS; mask++) {
+      memset(ram, 0, 8192);
+      Hero heroes[ALLY_SLOTS];
+      state.heroes = heroes;
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        bool alive = mask & (1u<<i);
+        heroes[i] = (Hero){.active=alive || i%2, .hp=alive ? 1 : 0, .ki=7,
+                           .maxHp=512+i, .maxKi=256+i};
+        uint8_t *p = ram+0xb00+32*i;
+        p[0] = alive ? 0xc0 : i%2 ? 128 : 0;
+        p[3] = heroes[i].hp;
+        p[5] = 7;
+        p[10] = p[12] = i;
+        p[11] = 2;
+        p[13] = 1;
+      }
+      ActionResult result = run_action(&state, action == 13 ? 28 : 95, action);
+      CHECK(result.effect == (action == 13 ? ACTION_HEAL_FADE : ACTION_HEAL_FLASH));
+      CHECK(ram[0x725] == (action == 13 ? 64 : 96));
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        const uint8_t *p = ram+0xb00+32*i;
+        CHECK(heroes[i].hp == p[3]+256u*p[4] && heroes[i].ki == p[5]+256u*p[6]);
+      }
+    }
+  }
+}
+
+static void test_card_removal(void) {
+  static const unsigned actions[] = {21,22,39};
+  for(unsigned a = 0; a < 3; a++) {
+    for(unsigned n = 0; n <= SUPPORT_CAPACITY; n++) {
+      for(unsigned slot = 0; slot <= n; slot++) {
+        if(a == 2 && slot == n) continue;
+        memset(ram, 0, sizeof ram);
+        SupportInventory inventory = {.count=n};
+        DialogueState state = {.inventory=&inventory, .selectedCard=slot, .flags=(uint8_t[4]){0,9}};
+        ram[0x171] = 9;
+        ram[0x2262] = 2*slot;
+        ram[0x1b2] = n;
+        for(unsigned i = 0; i < n; i++) {
+          unsigned type = i == slot || i == slot+2 ? (a ? 32 : 9) : i%8;
+          inventory.cards[i] = (SupportCard){type,128+i};
+          ram[0x100+2*i] = type;
+          ram[0x101+2*i] = 128+i;
+        }
+        CHECK(run_action(&state, a == 0 ? 39 : a == 1 ? 180 : 62, actions[a]).effect == ACTION_CONTINUE);
+        CHECK(!memcmp(state.flags, ram+0x170, 4));
+        CHECK(inventory.count == ram[0x1b2] && ram[0x71b] == 128);
+        for(unsigned i = 0; i < SUPPORT_CAPACITY; i++) {
+          CHECK(inventory.cards[i].type == ram[0x100+2*i]);
+          CHECK(inventory.cards[i].attributes == ram[0x101+2*i]);
+        }
+      }
+    }
+  }
 }
 
 static void test_support_cards(void) {
@@ -330,6 +427,8 @@ int main(int argc, char **argv) {
   test_portraits();
   test_text();
   test_support_cards();
+  test_dialogue_actions();
+  test_card_removal();
   test_enemy_art();
   test_formations();
   free(rom);

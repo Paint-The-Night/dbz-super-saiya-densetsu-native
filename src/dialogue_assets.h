@@ -33,4 +33,9 @@ typedef struct {
   uint8_t pixels[PORTRAIT_SIZE][PORTRAIT_SIZE]; /* Index zero is transparent. */
 } Portrait;
 bool load_portrait(Portrait *out, const uint8_t *rom, unsigned speaker);
+
+/* Read up to the next message, presentation effect or host action.
+ * A full inventory leaves the award pending for retry after replacement. */
+bool advance_dialogue(DialogueCue *cue, ActionResult *result, DialogueCursor *cursor,
+                      DialogueState *state, const uint8_t *rom);
 #endif

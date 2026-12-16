@@ -102,6 +102,23 @@ int main(void) {
   CHECK(give_support_card(&inventory, attributes, 26, 5) == SUPPORT_ADDED);
   CHECK(inventory.count == 1 && inventory.cards[0].attributes == 0x84);
 
+  uint8_t story[4] = {0};
+  DialogueState dialogue = {.inventory=&inventory, .flags=story};
+  CHECK(apply_dialogue_action(&dialogue, 0, 0, attributes).effect == ACTION_UNHANDLED);
+  CHECK(apply_dialogue_action(&dialogue, 28, 13, attributes).effect == ACTION_INVALID);
+  CHECK(apply_dialogue_action(&dialogue, 107, 17, attributes).effect == ACTION_INVALID);
+  dialogue.selectedCard = 1;
+  CHECK(apply_dialogue_action(&dialogue, 62, 39, attributes).effect == ACTION_INVALID);
+  CHECK(inventory.count == 1 && !story[1]);
+  dialogue.selectedCard = 0;
+  CHECK(apply_dialogue_action(&dialogue, 62, 39, attributes).effect == ACTION_CONTINUE);
+  CHECK(!inventory.count && story[1] == 64);
+  CHECK(!discard_support_card(&inventory, 0));
+  dialogue.balance = 980;
+  dialogue.reward = 50;
+  CHECK(apply_dialogue_action(&dialogue, 17, 20, attributes).effect == ACTION_CLOSE);
+  CHECK(dialogue.balance == 999);
+
   DialogueBook book = {0};
   book.speakers[0] = (Conversation){.count=2, .replies={
     {.forbidden=1, .setFlags=1, .script=19}, {.required=1, .script=21}

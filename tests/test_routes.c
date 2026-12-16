@@ -636,6 +636,9 @@ static void test_first_house(void) {
   TalkResult reply;
   CHECK(talk_to_character(&reply, &book, &query, objects.walkers, false, (TalkContext){0}, flags));
   CHECK(reply.script == 19 && reply.inserts[0] == 0x4019 && flags[0] == 1);
+  SupportInventory inventory = {0};
+  DialogueState state = {.inventory=&inventory, .offer=reply.inserts[0], .flags=flags};
+  ActionResult result;
   DialogueCursor cursor = {.script=reply.script};
   DialogueCue cue;
   TextSpan inserts[6] = {0};
@@ -643,7 +646,7 @@ static void test_first_house(void) {
   unsigned pages = 0;
   const unsigned lines[] = {2,4,3,3};
   for(unsigned i = 0; i < 4; i++) {
-    CHECK(next_dialogue_cue(&cue, &cursor, rom));
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
     CHECK(cue.kind == DIALOGUE_TEXT && cue.text && cue.value == lines[i]);
     CHECK(cursor.bank == (i == 3 ? 3u : 2u));
     TextMessage message;
@@ -658,17 +661,87 @@ static void test_first_house(void) {
     } while(status == TEXT_NEXT_PAGE);
   }
   CHECK(pages == 6);
-  CHECK(next_dialogue_cue(&cue, &cursor, rom) && cue.kind == DIALOGUE_ACTION &&
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.kind == DIALOGUE_ACTION &&
         cue.value == GIVE_SUPPORT_CARD);
-  SupportInventory inventory = {0};
-  CHECK(give_support_card(&inventory, support_attributes(rom), reply.inserts[0]&255, 0) == SUPPORT_ADDED);
+  CHECK(result.effect == ACTION_CLOSE && cursor.ended);
   CHECK(inventory.count == 1 && inventory.cards[0].type == 25 && inventory.cards[0].attributes == 0xd2);
-  CHECK(next_dialogue_cue(&cue, &cursor, rom) && cue.kind == DIALOGUE_END);
   CHECK(talk_to_character(&reply, &book, &query, objects.walkers, false, (TalkContext){0}, flags));
   CHECK(reply.script == 21 && flags[0] == 1);
   CHECK(building_return(&arrival, rom, contact.target));
   CHECK(load_arrival(&terrain, &field, &exits, rom, arrival, 0));
   CHECK(field.player.position.x == 2188 && field.player.position.y == 2692);
+}
+
+static void test_dialogue_playback(void) {
+  /* Scan the action vocabulary independently of branches and stops.
+   * Supply valid inputs for each request in isolation. */
+  unsigned handled = 0, requests = 0;
+  for(unsigned script = 0; script < FIELD_SCRIPTS; script++) {
+    DialogueCursor scan = {.script=script};
+    while(!scan.ended) {
+      DialogueCue cue;
+      CHECK(next_dialogue_cue(&cue, &scan, rom));
+      if(cue.kind != DIALOGUE_ACTION) continue;
+      SupportInventory inventory = {.cards={{9,0x88}}, .count=1};
+      Hero party[ALLY_SLOTS] = {0};
+      uint8_t flags[4] = {0};
+      DialogueState state = {.inventory=&inventory, .heroes=party, .flags=flags, .offer=0x4019};
+      ActionResult result = apply_dialogue_action(&state, script, cue.value, support_attributes(rom));
+      CHECK(result.effect != ACTION_INVALID);
+      requests++;
+      if(result.effect != ACTION_UNHANDLED) handled++;
+    }
+  }
+  CHECK(requests == 103 && handled == 55);
+
+  const uint8_t *attributes = support_attributes(rom);
+  for(unsigned trade = 0; trade < 2; trade++) {
+    SupportInventory inventory = {0};
+    unsigned old = trade ? 32 : 9, offered = trade ? 9 : 32;
+    for(unsigned i = 0; i < SUPPORT_CAPACITY; i++)
+      CHECK(give_support_card(&inventory, attributes, i == 4 ? old : i%4, 0) == SUPPORT_ADDED);
+    DialogueState state = {.inventory=&inventory, .offer=0x4000+offered};
+    DialogueCursor cursor = {.script=trade ? 180 : 39};
+    DialogueCue cue;
+    ActionResult result;
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(cue.kind == DIALOGUE_TEXT && cursor.bank == 2 && inventory.count == SUPPORT_CAPACITY);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(cue.kind == DIALOGUE_TEXT && cursor.bank == 3 && inventory.count == SUPPORT_CAPACITY-1);
+    CHECK(inventory.cards[4].type == 1);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(result.effect == ACTION_CLOSE && cursor.ended && inventory.count == SUPPORT_CAPACITY);
+    CHECK(inventory.cards[SUPPORT_CAPACITY-1].type == offered);
+
+    cursor = (DialogueCursor){.script=19};
+    state.offer = 0x4019;
+    for(unsigned i = 0; i < 4; i++) {
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+      CHECK(cue.kind == DIALOGUE_TEXT);
+    }
+    unsigned position = cursor.position;
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(result.effect == ACTION_REPLACE_CARD && cursor.position == position && !cursor.ended);
+    CHECK(!discard_support_card(&inventory, SUPPORT_CAPACITY));
+    CHECK(discard_support_card(&inventory, 0));
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(result.effect == ACTION_CLOSE && cursor.ended && inventory.count == SUPPORT_CAPACITY);
+    CHECK(inventory.cards[0].type == 1 && inventory.cards[SUPPORT_CAPACITY-1].type == 25);
+    CHECK(!advance_dialogue(&cue, &result, &cursor, &state, rom));
+  }
+  Hero heroes[ALLY_SLOTS] = {{.active=true, .hp=1, .maxHp=500, .maxKi=30}};
+  DialogueState state = {.heroes=heroes};
+  DialogueCursor cursor = {.script=28};
+  DialogueCue cue;
+  ActionResult result;
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 84);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+  CHECK(result.effect == ACTION_HEAL_FADE && heroes[0].hp == 500 && heroes[0].ki == 30);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 85);
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended);
+  cursor = (DialogueCursor){.script=108};
+  CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended);
+  CHECK(result.effect == ACTION_EVENT && result.event == 6);
 }
 
 static void test_map_changes(void) {
@@ -738,6 +811,7 @@ int main(int argc, char **argv) {
   test_story_rosters();
   test_map_changes();
   test_first_house();
+  test_dialogue_playback();
   test_late_group_selection();
   test_enemy_effects();
   test_disable_first_enemy();
