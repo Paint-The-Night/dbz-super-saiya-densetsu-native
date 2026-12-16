@@ -23,7 +23,7 @@ typedef struct {
   bool more, visible;
   uint16_t offer, reward;
   WorldObject *searched;
-  uint8_t digits[3], amount[3], acceptanceFlag;
+  uint8_t digits[3], amount[3], quantity, acceptanceFlag;
   enum { READING, SEARCH_OFFER, REPLACE_CARD, TRAIN_OFFER, TRAIN_MENU, TRAIN_CONFIRM, TRAIN_AGAIN,
          TRAIN_HERO, TRAIN_EXERCISE, SHOP_TRADE, SHOP_LIST, SHOP_CONFIRM, SHOP_MORE } prompt;
   unsigned selection;
@@ -50,6 +50,17 @@ typedef struct {
 } FieldBattle;
 
 typedef struct {
+  StoryCursor cursor;
+  StoryCast cast;
+  StoryBurst burst;
+  FieldDamage damage;
+  unsigned object;
+  uint8_t amount, partyCount;
+  bool active;
+} FieldEvent;
+
+typedef struct {
+  FieldEvent event;
   FieldBattle battle;
   TerrainAssets terrain;
   MapExits exits;

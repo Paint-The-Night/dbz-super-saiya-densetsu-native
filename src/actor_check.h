@@ -1,6 +1,6 @@
 #ifndef ACTOR_CHECK_H
 #define ACTOR_CHECK_H
-#include "actor_assets.h"
+#include "engine/cast.h"
 #include "interaction_check.h"
 
 typedef struct ActorCheck {

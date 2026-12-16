@@ -1,5 +1,5 @@
 #include "dialogue_assets.h"
-#include "actor_assets.h"
+#include "engine/cast.h"
 #include "interaction_check.h"
 #include "native.h"
 #include "rom.h"

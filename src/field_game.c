@@ -1,4 +1,5 @@
 #include "field_game.h"
+#include "story_assets.h"
 #include "engine/input.h"
 #include <string.h>
 
@@ -57,6 +58,13 @@ static bool show_page(FieldGame *game) {
       return true;
     }
     game->balance = active->balance;
+    if(result.effect == ACTION_EVENT && result.event == 74 && talk->searched) {
+      StoryProgram program = story_program(&rev1_story);
+      game->event = (FieldEvent){.active=true,.amount=talk->quantity,
+        .object=talk->searched-game->objects.objects};
+      talk->visible = false;
+      return begin_story(&game->event.cursor, &program, result.event);
+    }
     if(result.effect == ACTION_REPLACE_CARD) {
       talk->prompt = REPLACE_CARD;
       talk->cardSlot = 0;
@@ -121,6 +129,51 @@ static bool show_page(FieldGame *game) {
   return !talk->page.portrait || load_portrait(&talk->face, talk->placement.speaker);
 }
 
+/* The search rolls its amount once. The message and the later damage
+ * command must see the same value even if a player waits at the prompt. */
+static bool step_search_event(FieldGame *game) {
+  FieldEvent *event = &game->event;
+  ConversationView *talk = &game->talk;
+  FieldBattle *battle = &game->battle;
+  if(event->burst.active) {
+    tick_burst(&event->burst, &event->cast, &game->objects, game->tick++,
+               game->look.playerKind, event->cursor.variant);
+    return true;
+  }
+  if(event->damage.active) {
+    if(tick_field_damage(&event->damage, &event->cursor, &battle->party,
+                         &event->partyCount, false)) {
+      *talk = (ConversationView){.cursor.script=event->damage.message};
+      return dialogue_insert(&talk->inserts[5], &talk->names[0], event->cursor.inserts[0]) &&
+             show_page(game);
+    }
+    if(!event->damage.active && event->damage.gameOver) return start_field_game(game);
+    return true;
+  }
+  StoryProgram program = story_program(&rev1_story);
+  StoryCommand cue;
+  FieldLossRule rule;
+  if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
+  switch(cue.op) {
+    case STORY_TRAINING_BURST:
+      return begin_burst(&event->burst, cue.op, &event->cast, &game->objects, event->object);
+    case STORY_DIALOGUE:
+      *talk = (ConversationView){.cursor.script=cue.value};
+      talk->inserts[2] = (TextSpan){talk->digits,training_digits(talk->digits, event->amount)};
+      return show_page(game);
+    case STORY_FIELD_DAMAGE:
+      event->partyCount = 0;
+      for(unsigned i = 0; i < ALLY_SLOTS; i++)
+        if(battle->party.heroes[i].active) event->partyCount++;
+      return field_loss_rule(&rule, game->objects.map, game->building, 0) &&
+        begin_field_damage(&event->damage, &battle->party, event->amount, cue, rule,
+                           NULL, &battle->encounter.enemies, &battle->rules.catalog, 0);
+    case STORY_CHANGE_EVENT: case STORY_CLEAR_WINDOW: return true;
+    case STORY_END: event->active = false; return true;
+    default: return false;
+  }
+}
+
 static bool talk_nearby(FieldGame *game) {
   PlayerMotion *p = &game->field.player;
   InteractionQuery query = {.position=p->position,.facing=p->facing,.map=game->objects.map};
@@ -133,7 +186,7 @@ static bool talk_nearby(FieldGame *game) {
     ConversationView *talk = &game->talk;
     *talk = (ConversationView){.cursor.script=script, .offer=state.offer, .reward=state.reward,
                                .searched=state.searched, .held=FACE_NONE,
-                               .acceptanceFlag=state.acceptanceFlag};
+                               .quantity=state.quantity, .acceptanceFlag=state.acceptanceFlag};
     if(state.offer && (state.offer & 255) < SUPPORT_TYPES)
       talk->inserts[5] = game->cardNames.names[state.offer & 255];
     if(state.quantity)
@@ -442,6 +495,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   advance_wait(&game->battle.rng);
   if(game->talk.visible && game->talk.prompt != READING) return step_prompt(game, controls);
   if(game->talk.visible) return !controls.interact || show_page(game);
+  if(game->event.active) return step_search_event(game);
   FieldState *field = &game->field;
   if(game->bag.mode != BAG_CLOSED) return step_bag(game, controls);
   if(controls.cards && (fighting || !field->animating)) {

@@ -1,0 +1,210 @@
+#include "art.h"
+#include "story_assets.h"
+#include "engine/chase.h"
+#include "engine/conversations.h"
+#include <string.h>
+#include "story_codes.inc"
+
+enum { DIRECTORY = 0xd109, PATHS = 0xdfae, END = 0xe035 };
+
+static void word(uint8_t *out, unsigned n) {
+  out[0] = n;
+  out[1] = n >> 8;
+}
+
+static unsigned assignment(uint8_t *p, StoryCommand c) {
+  unsigned field = assignment_fields[c.op], v = c.value;
+  if(!field) return 0;
+  switch(c.op) {
+    case STORY_SET_FLAGS: case STORY_SET_INSERT_BYTE: case STORY_SET_NUMBER_DIGIT:
+      field += c.detail;
+      break;
+    case STORY_SET_ACTOR: field += 7*c.detail; break;
+    case STORY_CLEAR_SCENE_ACTOR: field += 7*v; v = 0; break;
+    case STORY_TRANSITION: v |= 128; break;
+    case STORY_ESCAPE_RULE:
+      v = v == ESCAPE_BLOCKED ? 64 : v == ESCAPE_GUARANTEED ? 32 : 0;
+      break;
+    case STORY_OPENING_RULE: v *= 32; break;
+    case STORY_OVERRIDE_PLAYER: v |= c.detail*128; break;
+    case STORY_HIDE_OBJECT_ON_RETURN: case STORY_LOCK_CAMERA:
+    case STORY_SKIP_INTRO: case STORY_RESTORE_BEFORE_BATTLE: v *= 128; break;
+    default: break;
+  }
+  if(v > 255) return 0;
+  p[0] = v ? 19 : 26;
+  word(p+1, field);
+  p[3] = v;
+  return v ? 4 : 3;
+}
+
+static unsigned scene(uint8_t *p, StoryCommand c) {
+  for(unsigned i = 0; i < sizeof scenes/sizeof *scenes; i++) {
+    StoryCommand s = scenes[i];
+    if(s.op != c.op || s.value != c.value || s.detail != c.detail ||
+       s.position.x != c.position.x || s.position.y != c.position.y ||
+       s.target != c.target) continue;
+    p[0] = 27;
+    p[1] = i;
+    return 2;
+  }
+  return 0;
+}
+
+/* Branch addresses are filled in on the second pass. */
+static unsigned command(uint8_t p[7], StoryCommand c, const uint16_t *addresses) {
+  static const uint8_t simple[STORY_OP_COUNT] = {
+    [STORY_END]=1, [STORY_CLEAR_WINDOW]=22, [STORY_SAVE_VIEW]=34,
+    [STORY_RESTORE_VIEW]=35, [STORY_KEEP_WINDOW]=45, [STORY_SAVE_ORDER]=49
+  };
+  static const uint8_t single[STORY_OP_COUNT] = {
+    [STORY_SOUND]=6, [STORY_MUSIC]=7, [STORY_SET_FLAG]=12, [STORY_CLEAR_FLAG]=13,
+    [STORY_DELAY]=16, [STORY_WALK]=23, [STORY_WALK_WITH_SCROLL]=39,
+    [STORY_EFFECT]=41, [STORY_REMOVE_ACTOR]=42, [STORY_RESTORE_HERO]=43,
+    [STORY_CHANGE_EVENT]=46
+  };
+  unsigned v = c.value, d = c.detail;
+  if(!c.op || (unsigned)c.op >= STORY_OP_COUNT) return 0;
+  if(simple[c.op]) { p[0] = simple[c.op]; return 1; }
+  if(single[c.op]) {
+    if(v > 255 && !(c.op == STORY_DELAY && v == 256)) return 0;
+    p[0] = single[c.op]; p[1] = v;
+    return 2;
+  }
+  switch(c.op) {
+    case STORY_PLACE_ACTOR:
+      p[0] = 3; p[1] = v; word(p+2, c.position.x); word(p+4, c.position.y);
+      return 6;
+    case STORY_MOVE_ACTOR: case STORY_RECRUIT:
+      p[0] = c.op == STORY_MOVE_ACTOR ? 4 : 28; p[1] = v; p[2] = d;
+      return 3;
+    case STORY_DIALOGUE:
+      if(v >= FIELD_SCRIPTS) return 0;
+      p[0] = 5; word(p+1, v); return 3;
+    case STORY_IF_FLAG: case STORY_BATTLE: case STORY_JUMP:
+    case STORY_CALL: case STORY_TRAINING_BATTLE: {
+      if(c.target >= REV1_COMMANDS) return 0;
+      unsigned target = addresses[c.target];
+      if(c.op == STORY_IF_FLAG) {
+        p[0] = 11; p[1] = v; word(p+2, target); return 4;
+      }
+      if(c.op == STORY_BATTLE) {
+        p[0] = 17; p[1] = v; p[2] = d; word(p+3, target); return 5;
+      }
+      p[0] = c.op == STORY_JUMP ? 18 : c.op == STORY_TRAINING_BATTLE ? 48 : v ? 37 : 31;
+      word(p+1, target);
+      return 3;
+    }
+    case STORY_SHOW_SCREEN_ACTOR:
+      p[0] = 14; p[1] = v; p[2] = 0xa1 | (d<<1);
+      word(p+3, 0x1000+128*c.target); p[5] = c.position.y; p[6] = c.position.x;
+      return 7;
+    case STORY_INSERT:
+      p[0] = 29; p[1] = d; p[2] = v >> 8; p[3] = v; return 4;
+    case STORY_LOAD_BACKDROP:
+      p[0] = 30; p[1] = v; p[2] = d; p[3] = c.target; return 4;
+    case STORY_RETURN: p[0] = v ? 38 : 32; return 1;
+    case STORY_TRANSITION:
+      if(d) return scene(p, c);
+      if(v == 2) { p[0] = 33; p[1] = v; return 2; }
+      return assignment(p, c);
+    case STORY_ACTOR_ART: case STORY_SCREEN_EFFECT:
+      p[0] = c.op == STORY_ACTOR_ART ? 36 : 40;
+      p[1] = d == FADE_OUT ? 143 : 15; p[2] = v;
+      return c.op == STORY_ACTOR_ART ? 3 : 2;
+    case STORY_MAP_CHANGE:
+      p[0] = 44; p[1] = d; p[2] = v;
+      word(p+3, c.position.x); word(p+5, c.position.y); return 7;
+    case STORY_INCREMENT_ATTEMPTS: p[0] = 47; word(p+1, 0x1b6); return 3;
+    default: return assignment_fields[c.op] ? assignment(p, c) : scene(p, c);
+  }
+}
+
+static bool pack_program(uint8_t *out) {
+  uint16_t addresses[REV1_COMMANDS] = {0};
+  for(unsigned pass = 0; pass < 2; pass++) {
+    unsigned pos = 2*REV1_EVENTS;
+    for(unsigned i = 0; i < REV1_COMMANDS; i++) {
+      StoryCommand cue = rev1_story.commands[i];
+      uint8_t code[7];
+      addresses[i] = DIRECTORY+pos;
+      unsigned size = command(code, cue, addresses);
+      if(!size || pos+size > PATHS-DIRECTORY) return false;
+      if(pass && cue.op == STORY_REJOIN_OPENING &&
+         addresses[cue.target] != addresses[i]+size+12) return false;
+      memcpy(out+pos, code, size);
+      pos += size;
+    }
+    if(pos != PATHS-DIRECTORY) return false;
+  }
+  for(unsigned i = 0; i < REV1_EVENTS; i++) {
+    if(rev1_story.entries[i] >= REV1_COMMANDS) return false;
+    word(out+2*i, addresses[rev1_story.entries[i]]);
+  }
+  unsigned pos = PATHS-DIRECTORY+2*REV1_PATHS;
+  for(unsigned i = 0; i < REV1_PATHS; i++) {
+    const StoryPath *path = &rev1_story.paths[i];
+    if(!path->count || path->count > STORY_PATH_SEGMENTS ||
+       pos+3*path->count >= END-DIRECTORY) return false;
+    word(out+(PATHS-DIRECTORY)+2*i, DIRECTORY+pos);
+    for(unsigned j = 0; j < path->count; j++) {
+      StorySegment step = path->segments[j];
+      if(!step.duration || step.duration > 255 || step.direction > FACE_RIGHT) return false;
+      out[pos++] = step.direction;
+      out[pos++] = step.speed;
+      out[pos++] = step.duration;
+    }
+    out[pos++] = 255;
+  }
+  return pos == END-DIRECTORY;
+}
+
+static bool pack_chase(Section *out) {
+  const ChaseArt *art = &dodoria_chase;
+  /* The final two pattern bands overlap code. Leave that routine intact. */
+  out[0] = (Section){0x4259, 20, art->patterns};
+  static uint8_t panel[6*14*2+3*66], shots[6+3*66];
+  size_t n = 0, m = 6;
+  for(unsigned y = 0; y < 6; y++)
+    for(unsigned x = 0; x < 14; x++, n += 2) word(panel+n, art->panel[y][x]);
+  const unsigned order[] = {1,2,0,3,4,5};
+  for(unsigned i = 0; i < CHASE_POSES; i++) {
+    unsigned id = order[i];
+    ActorPose pose = {art->parts[id], art->counts[id], art->large[id]};
+    if(pose.count > 16) return false;
+    if(i >= 3) word(shots+2*(i-3), 0xfa73+m);
+    size_t bytes = pack_pose(i < 3 ? panel+n : shots+m, &pose);
+    if(!bytes) return false;
+    if(i < 3) n += bytes;
+    else m += bytes;
+  }
+  out[1] = (Section){0x4413, n, panel};
+  out[2] = (Section){0x7a73, m, shots};
+  return n == 326 && m == 68;
+}
+
+bool pack_story(Section out[STORY_SECTIONS]) {
+  static uint8_t program[END-DIRECTORY], powers[3*PICCOLO_POWER_ROWS], rewards[2*GRAVITY_ROWS];
+  static uint8_t loss[32], masks[2][2*STORY_FADE_FRAMES];
+  if(!pack_program(program)) return false;
+  for(unsigned i = 0; i < PICCOLO_POWER_ROWS; i++) {
+    unsigned value = rev1_story.piccoloPowers[i];
+    word(powers+3*i, value);
+    powers[3*i+2] = value >> 16;
+  }
+  for(unsigned i = 0; i < GRAVITY_ROWS; i++) word(rewards+2*i, rev1_story.gravityRewards[i]);
+  for(unsigned i = 0; i < 32; i++) {
+    if((unsigned)field_loss_rules[i] >= sizeof loss_codes) return false;
+    loss[i] = loss_codes[field_loss_rules[i]];
+  }
+  for(unsigned d = 0; d < 2; d++)
+    for(unsigned i = 0; i < STORY_FADE_FRAMES; i++)
+      memset(masks[d]+2*i, rev1_story.fade.masks[d][STORY_FADE_FRAMES-1-i], 2);
+  out[0] = (Section){0x1c5ba, sizeof powers, powers};
+  out[1] = (Section){0x1cdb1, sizeof rewards, rewards};
+  out[2] = (Section){0x2a15f, sizeof loss, loss};
+  out[3] = (Section){0x2c273, sizeof masks[0], masks[FADE_IN]};
+  out[4] = (Section){0x2c293, sizeof masks[0], masks[FADE_OUT]};
+  out[5] = (Section){0x35109, sizeof program, program};
+  return pack_chase(out+6);
+}

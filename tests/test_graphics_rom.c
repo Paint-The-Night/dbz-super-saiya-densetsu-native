@@ -1,3 +1,4 @@
+#include "engine/chase.h"
 #include "engine/recovery.h"
 #include "story_assets.h"
 #include "engine/residents.h"
@@ -706,10 +707,8 @@ static void compare_chase_return(unsigned hits, unsigned trial) {
 }
 
 static void compare_chase(unsigned trial) {
-  ChaseArt art;
   Chase race;
   RandomStreams rng = {.first=trial == 6 ? 0 : trial*3333};
-  CHECK(load_chase_art(&art, rom, 0x100000));
   begin_chase(&race);
   memset(ram, 0, sizeof ram);
   ram[0x2f] = rng.first;
@@ -734,7 +733,7 @@ static void compare_chase(unsigned trial) {
     run(0x00c120);
     timer = ram[0x73]+256u*ram[0x74];
     castCheck.expected = (ActorFrame){0};
-    CHECK(tick_chase(&race, &art, &rng, held, &castCheck.expected));
+    CHECK(tick_chase(&race, &dodoria_chase, &rng, held, &castCheck.expected));
     CHECK(race.player.x == ram[0x75]+256u*ram[0x76] && race.player.y == ram[0x77]);
     CHECK(race.opponent.x == ram[0x78]+256u*ram[0x79] && race.opponent.y == ram[0x7a]);
     CHECK(race.shotX == ram[0x7b] && race.shotY == ram[0x7c]);
@@ -753,41 +752,55 @@ static void compare_chase(unsigned trial) {
     check_actors(&castCheck, ram);
     CHECK(!castCheck.failed);
   }
-  CHECK(!tick_chase(&race, &art, &rng, 0, NULL));
+  CHECK(!tick_chase(&race, &dodoria_chase, &rng, 0, NULL));
   static const unsigned expectedHits[] = {23,11,13,9,13,14,0};
   CHECK(race.hits == expectedHits[trial]);
   compare_chase_return(race.hits, trial);
 }
 
 static void test_story_commands(void) {
-  StoryAssets data;
-  CHECK(load_story_assets(&data, rom, 0x100000));
+  /* Find instruction boundaries independently in the reference image. */
+  static const uint8_t lengths[] = {
+    0,1,0,6,3,3,2,2,0,0,0,4,2,2,7,0,2,5,3,4,
+    0,0,1,2,0,0,3,2,3,4,4,3,1,2,1,1,3,3,1,2,
+    2,2,2,2,7,1,2,3,3,1
+  };
+  uint16_t offsets[REV1_COMMANDS];
+  unsigned pos = 0xd1af;
+  for(unsigned i = 0; i < REV1_COMMANDS; i++) {
+    CHECK(pos < 0xdfae);
+    unsigned op = rom[0x28000+pos];
+    CHECK(op < sizeof lengths && lengths[op]);
+    offsets[i] = pos;
+    pos += lengths[op];
+  }
+  CHECK(pos == 0xdfae);
   for(unsigned trial = 0; trial < 7; trial++) compare_chase(trial);
   for(unsigned hits = 0; hits < 32; hits++)
     for(unsigned sample = 0; sample < 128; sample++) compare_chase_return(hits, sample);
-  test_story_motion(&data);
+  test_story_motion(&rev1_story);
   for(source = 0; source < REV1_PATHS; source++) {
     memset(ram, 0, 8192);
     ram[0x1d9] = 39;
     ram[0x1da] = 1;
     ram[0x164c] = source;
-    compare_story_walk(&data.paths[source], true);
+    compare_story_walk(&rev1_story.paths[source], true);
   }
   CHECK(load_actor_assets(&castCheck.assets));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   StoryCursor cursor;
   for(source = 0; source < REV1_EVENTS; source++) {
     memset(ram, 0, 8192);
     ram[0x1d8] = source;
     run(0x03ac41);
     CHECK(begin_story(&cursor, &program, source));
-    CHECK(ram[0xa7] == 6 && story_offset() == data.offsets[cursor.next]);
+    CHECK(ram[0xa7] == 6 && story_offset() == offsets[cursor.next]);
   }
   unsigned branches = 0, dialogs = 0, battles = 0, unknown = 0, scenes = 0, handlers = 0;
   bool seen[256] = {0};
   for(unsigned i = 0; i < REV1_COMMANDS; i++) {
-    source = data.offsets[i];
-    StoryCommand command = data.commands[i];
+    source = offsets[i];
+    StoryCommand command = rev1_story.commands[i];
     switch(command.op) {
       case STORY_RECORD_MAP: case STORY_CHECK_MEMBER: case STORY_CHECK_PROGRESS:
       case STORY_COUNT_WIN: case STORY_TRADE_PAIR: case STORY_REMOVE_DRAGON_BALLS:
@@ -1298,7 +1311,7 @@ static void test_story_commands(void) {
         }
         case STORY_END_SIDE_EVENT: {
           ram[0x7be] = 6+trial;
-          unsigned saved = data.offsets[program.entries[6+trial]] - (source-offset);
+          unsigned saved = offsets[program.entries[6+trial]] - (source-offset);
           ram[0x7c0] = saved;
           ram[0x7c1] = saved>>8;
           ram[0xc41] = 64;
@@ -1306,7 +1319,7 @@ static void test_story_commands(void) {
           run(0x03ac41);
           run(0x03ac41);
           CHECK(cursor.ended && !(ram[0x1648]&128) && !ram[0x1d9]);
-          CHECK(cursor.event == ram[0x1d8] && story_offset() == data.offsets[cursor.next]);
+          CHECK(cursor.event == ram[0x1d8] && story_offset() == offsets[cursor.next]);
           CHECK(cursor.escape == ESCAPE_NORMAL && !cursor.suppressOpening);
           CHECK(!ram[0xc41] && !ram[0xea2] && ram[0x25] == 1);
           continue;
@@ -1660,7 +1673,7 @@ static void test_story_commands(void) {
           break;
         case STORY_WALK_WITH_SCROLL: case STORY_WALK:
           CHECK(!cursor.cameraLocked);
-          compare_story_walk(&data.paths[cue.value], cue.op == STORY_WALK_WITH_SCROLL);
+          compare_story_walk(&rev1_story.paths[cue.value], cue.op == STORY_WALK_WITH_SCROLL);
           break;
         case STORY_CLEAR_OBJECT: {
           FieldObjects field = {0};
@@ -1682,7 +1695,7 @@ static void test_story_commands(void) {
           run(0x03ac41);
           if(cue.op == STORY_CALL) {
             unsigned slot = 0x1653 + 2u*cue.value;
-            CHECK(ram[slot]+256u*ram[slot+1]+data.offsets[0] == data.offsets[cursor.returns[cue.value]]);
+            CHECK(ram[slot]+256u*ram[slot+1]+offsets[0] == offsets[cursor.returns[cue.value]]);
           }
           branches++;
           break;
@@ -1721,11 +1734,11 @@ static void test_story_commands(void) {
           if(cue.op == STORY_SCREEN_EFFECT)
             for(unsigned k = 0; k < 2048; k++) tiles[k] = ram[0x10000+k] = k*13+trial;
           CHECK(load_story_art(&art, cue, tiles, sizeof tiles));
-          CHECK(!tick_story_art(&art, &data.fade, output, art.length-1) && !art.frame);
+          CHECK(!tick_story_art(&art, &rev1_story.fade, output, art.length-1) && !art.frame);
           for(unsigned step = 0; step < STORY_FADE_FRAMES; step++) {
             memset(ram+0x800, 0, 256);
             run(0x03ac41);
-            CHECK(tick_story_art(&art, &data.fade, output, sizeof output));
+            CHECK(tick_story_art(&art, &rev1_story.fade, output, sizeof output));
             unsigned transfer = 0x800+ram[0x15e9]+256u*ram[0x15ea];
             CHECK(transfer < 0x900);
             const uint8_t *job = ram+transfer;
@@ -1735,7 +1748,7 @@ static void test_story_commands(void) {
             CHECK(buffer <= sizeof ram-art.length && !memcmp(output, ram+buffer, art.length));
             CHECK(!!(ram[0x1648]&64) == (art.frame == STORY_FADE_FRAMES));
           }
-          CHECK(!tick_story_art(&art, &data.fade, output, sizeof output));
+          CHECK(!tick_story_art(&art, &rev1_story.fade, output, sizeof output));
           break;
         }
         case STORY_SHARED_PALETTE: case STORY_HIDE_SCREEN_ACTOR: case STORY_CLEAR_SCENE_ACTOR: {
@@ -1797,7 +1810,7 @@ static void test_story_commands(void) {
           CHECK(ram[0x164b] == 7*cue.value && ram[0x164c] == cue.detail);
           for(unsigned tick = 0; cast.walking && tick < 1600; tick++) {
             run(0x03ac41);
-            CHECK(tick_cast(&cast, &data.paths[cue.detail]));
+            CHECK(tick_cast(&cast, &rev1_story.paths[cue.detail]));
             CHECK(cast.walking == !(ram[0x1648]&64));
             compare_cast(&cast, (WorldPoint){0}, tick+16*trial, false);
           }
@@ -1867,7 +1880,7 @@ static void test_story_commands(void) {
           break;
         default: continue;
       }
-      CHECK(cursor.next < REV1_COMMANDS && story_offset() == data.offsets[cursor.next]);
+      CHECK(cursor.next < REV1_COMMANDS && story_offset() == offsets[cursor.next]);
     }
   }
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);

@@ -1,8 +1,9 @@
+#include "engine/chase.h"
 #include "field_game.h"
 #include "story_assets.h"
 #include "dialogue_assets.h"
 #include "engine/residents.h"
-#include "actor_assets.h"
+#include "engine/cast.h"
 #include "battle_assets.h"
 #include "engine/encounter.h"
 #include "terrain_assets.h"
@@ -11,7 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-static uint8_t *rom;
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "line %d: %s\n", __LINE__, #expr); exit(1); } } while(0)
 
 static void check_card(BattleCard actual, BattleCard expected) {
@@ -968,13 +968,11 @@ static void test_dialogue_choices(void) {
 /* Event 25 has a visible actor on the field before the fight. Its victory
  * branch fades the actor away, vacates the slot and sets flag 29. */
 static void test_scene_battle(void) {
-  StoryAssets story;
   BattleAssets assets;
   ActorAssets art;
-  CHECK(load_story_assets(&story, rom, 0x100000));
   CHECK(load_battle_assets(&assets));
   CHECK(load_actor_assets(&art));
-  StoryProgram program = story_program(&story);
+  StoryProgram program = story_program(&rev1_story);
   StoryCursor cursor;
   CHECK(begin_story(&cursor, &program, 25));
   StoryCast cast = {0};
@@ -1006,7 +1004,7 @@ static void test_scene_battle(void) {
         CHECK(load_story_art(&block, cue, tiles, sizeof tiles));
         CHECK(block.length == sizeof tiles && block.direction == (transitions ? FADE_OUT : FADE_IN));
         for(unsigned frame = 0; frame < STORY_FADE_FRAMES; frame++)
-          CHECK(tick_story_art(&block, &story.fade, output, sizeof output));
+          CHECK(tick_story_art(&block, &rev1_story.fade, output, sizeof output));
         if(!transitions) CHECK(!memcmp(output, tiles, sizeof tiles));
         else for(unsigned i = 0; i < sizeof output; i++) CHECK(output[i] == 0);
         transitions++;
@@ -1045,11 +1043,9 @@ static void test_scene_battle(void) {
 
 /* Event 60 branches on prior visits and the presence of path two. */
 static void test_training_scene(void) {
-  StoryAssets data;
   BattleAssets assets;
-  CHECK(load_story_assets(&data, rom, 0x100000));
   CHECK(load_battle_assets(&assets));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   for(unsigned trial = 0; trial < 8; trial++) {
     uint8_t flags[STORY_BYTES] = {0}, count = 1;
     if(trial < 4) flags[0] = 8;
@@ -1114,11 +1110,9 @@ static void test_training_scene(void) {
 /* Follow the event across repeated visits. Battle results are supplied
  * at the script boundary so the test isolates the training rules. */
 static void test_gravity_route(void) {
-  StoryAssets story;
   BattleAssets assets;
-  CHECK(load_story_assets(&story, rom, 0x100000));
   CHECK(load_battle_assets(&assets));
-  StoryProgram program = story_program(&story);
+  StoryProgram program = story_program(&rev1_story);
   Hero leader;
   CHECK(create_hero(&leader, assets.growth, &assets.catalog, 0, 1));
   uint32_t initial = leader.experience, total = 0;
@@ -1164,10 +1158,10 @@ static void test_gravity_route(void) {
         case STORY_GRAVITY_WIN:
           CHECK(cursor.gravityGoal == (wins < 5 ? 5 : 10));
           CHECK(record_gravity_win(&log, &cursor, flags));
-          total += story.gravityRewards[wins];
+          total += rev1_story.gravityRewards[wins];
           break;
         case STORY_GRAVITY_REWARD:
-          CHECK(award_gravity_training(&cursor, &log, story.gravityRewards, &leader, assets.growth));
+          CHECK(award_gravity_training(&cursor, &log, rev1_story.gravityRewards, &leader, assets.growth));
           CHECK(cursor.number[2] == 255 && leader.experience == initial+total);
           awards++;
           break;
@@ -1190,11 +1184,9 @@ static void test_gravity_route(void) {
 }
 
 static void test_field_casualties(void) {
-  StoryAssets data;
   BattleAssets assets;
-  CHECK(load_story_assets(&data, rom, 0x100000));
   CHECK(load_battle_assets(&assets));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   StoryCursor cursor;
   StoryCommand cue;
   uint8_t flags[STORY_BYTES] = {0}, count = 2;
@@ -1206,7 +1198,7 @@ static void test_field_casualties(void) {
   party.heroes[1].hp = 12;
   EnemyParty enemies = {0};
   FieldLossRule rule;
-  CHECK(field_loss_rule(&rule, rom, 0, -1, 0));
+  CHECK(field_loss_rule(&rule, 0, -1, 0));
   FieldDamage damage;
   CHECK(begin_field_damage(&damage, &party, 6, cue, rule, NULL, &enemies, &assets.catalog, 0));
   CHECK(tick_field_damage(&damage, &cursor, &party, &count, false));
@@ -1219,16 +1211,14 @@ static void test_field_casualties(void) {
   CHECK(party.saved[0].active && !party.saved[0].hp);
   CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_CLEAR_WINDOW);
   CHECK(step_story(&cursor, &program, flags, &cue) && cursor.ended);
-  CHECK(!regroup_piccolo(&party, battle_rules(&assets), &count, NULL, 0, data.piccoloPowers));
+  CHECK(!regroup_piccolo(&party, battle_rules(&assets), &count, NULL, 0, rev1_story.piccoloPowers));
   CHECK(count == 1 && party.heroes[0].hp == 6);
 }
 
 static void test_battle_handoffs(void) {
-  StoryAssets data;
   BattleAssets assets;
-  CHECK(load_story_assets(&data, rom, 0x100000));
   CHECK(load_battle_assets(&assets));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   BattleRules rules = battle_rules(&assets);
   for(unsigned trial = 0; trial < 2; trial++) {
     StoryCursor story;
@@ -1279,11 +1269,9 @@ static void test_battle_handoffs(void) {
 /* Event 4 takes two visits. The fixture supplies damage and battle
  * outcomes to check what the story preserves between fights. */
 static void test_rematch(void) {
-  StoryAssets data;
   BattleAssets assets;
-  CHECK(load_story_assets(&data, rom, 0x100000));
   CHECK(load_battle_assets(&assets));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   BattleRules rules = battle_rules(&assets);
   FieldParty party = {0};
   CHECK(recruit_hero(&party, rules, 1, 5) == 0);
@@ -1333,11 +1321,9 @@ static void test_rematch(void) {
 /* Event 73 gives the missing recruits one battle before event 17.
  * Exercise both flag layouts and every subset of the four fighters. */
 static void test_temporary_party(void) {
-  StoryAssets data;
   BattleAssets assets;
-  CHECK(load_story_assets(&data, rom, 0x100000));
   CHECK(load_battle_assets(&assets));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   BattleRules rules = battle_rules(&assets);
   const unsigned paths[] = {3,5,4,6};
   for(unsigned trial = 0; trial < 32; trial++) {
@@ -1398,13 +1384,11 @@ static void test_temporary_party(void) {
 }
 
 static void test_offer_route(void) {
-  StoryAssets data;
   BattleAssets assets;
   CardNames storage;
   const TextSpan *names = storage.names;
-  CHECK(load_story_assets(&data, rom, 0x100000));
   CHECK(load_battle_assets(&assets) && encode_card_names(&storage));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   StoryCursor cursor;
   FieldParty party;
   starting_party(&party, &assets);
@@ -1453,11 +1437,9 @@ static void test_offer_route(void) {
 }
 
 static void test_guest_event(void) {
-  StoryAssets data;
   BattleAssets assets;
-  CHECK(load_story_assets(&data, rom, 0x100000));
   CHECK(load_battle_assets(&assets));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   FieldParty party;
   starting_party(&party, &assets);
   StoryCursor cursor;
@@ -1508,11 +1490,9 @@ static void test_guest_event(void) {
 }
 
 static void test_party_training(void) {
-  StoryAssets data;
   BattleAssets assets;
-  CHECK(load_story_assets(&data, rom, 0x100000));
   CHECK(load_battle_assets(&assets));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   BattleRules rules = battle_rules(&assets);
   for(unsigned present = 0; present < 2; present++) {
     FieldParty party = {0};
@@ -1544,11 +1524,9 @@ static void test_party_training(void) {
 }
 
 static void test_reserve_training(void) {
-  StoryAssets data;
   BattleAssets assets;
-  CHECK(load_story_assets(&data, rom, 0x100000));
   CHECK(load_battle_assets(&assets));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   BattleRules rules = battle_rules(&assets);
   FieldParty party = {0};
   StoryBattleState state = {0};
@@ -1585,9 +1563,7 @@ static void test_reserve_training(void) {
 }
 
 static void test_burst_event(void) {
-  StoryAssets data;
-  CHECK(load_story_assets(&data, rom, 0x100000));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   StoryCursor cursor;
   StoryCommand cue;
   uint8_t flags[STORY_BYTES] = {0};
@@ -1616,9 +1592,7 @@ static void test_burst_event(void) {
 }
 
 static void test_side_battle(void) {
-  StoryAssets data;
-  CHECK(load_story_assets(&data, rom, 0x100000));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   uint8_t flags[STORY_BYTES] = {0};
   for(unsigned trial = 0; trial < 4; trial++) {
     StoryCursor cursor;
@@ -1643,11 +1617,9 @@ static void test_side_battle(void) {
 }
 
 static void test_opening_rejoin(void) {
-  StoryAssets data;
   ActorAssets assets;
-  CHECK(load_story_assets(&data, rom, 0x100000));
   CHECK(load_actor_assets(&assets));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   uint8_t flags[STORY_BYTES] = {0};
   StoryCursor cursor;
   StoryCommand cue;
@@ -1683,11 +1655,7 @@ static void test_opening_rejoin(void) {
 }
 
 static void test_chase(void) {
-  StoryAssets data;
-  ChaseArt art;
-  CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_chase_art(&art, rom, 0x100000));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   for(unsigned dodge = 0; dodge < 2; dodge++) {
     StoryCursor story;
     StoryCommand cue;
@@ -1706,7 +1674,7 @@ static void test_chase(void) {
     for(unsigned i = 0; i < CHASE_FRAMES; i++) {
       unsigned vertical = ((i+111)/180)%2 ? PAD_DOWN : PAD_UP;
       unsigned held = dodge ? (1u<<PAD_RIGHT) | (1u<<vertical) : 0;
-      CHECK(tick_chase(&race, &art, &rng, held, NULL));
+      CHECK(tick_chase(&race, &dodoria_chase, &rng, held, NULL));
     }
     CHECK(race.hits == (dodge ? 0 : 23));
     CHECK(finish_chase(&race, &view, flags, NULL, NULL));
@@ -1742,9 +1710,7 @@ static void test_story_approach(void) {
 }
 
 static void test_group_movement(void) {
-  StoryAssets data;
-  CHECK(load_story_assets(&data, rom, 0x100000));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   StoryCursor cursor;
   StoryCommand cue;
   uint8_t flags[STORY_BYTES] = {0};
@@ -1791,9 +1757,7 @@ static void test_group_movement(void) {
 }
 
 static void test_room_routes(void) {
-  StoryAssets data;
-  CHECK(load_story_assets(&data, rom, 0x100000));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   uint8_t flags[STORY_BYTES] = {0};
   StoryCursor cursor;
   StoryCommand cue;
@@ -1826,11 +1790,9 @@ static void test_room_routes(void) {
 }
 
 static void test_room_and_cast(void) {
-  StoryAssets data;
   ActorAssets art;
-  CHECK(load_story_assets(&data, rom, 0x100000));
   CHECK(load_actor_assets(&art));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   uint8_t flags[STORY_BYTES] = {8};
   StoryCursor cursor;
   StoryCommand cue;
@@ -1885,9 +1847,7 @@ static void test_room_and_cast(void) {
 /* Run complete scripts with persistent state across visits. The timed
  * exercises below supply the battle outcome at the story boundary. */
 static void test_story_conditions(void) {
-  StoryAssets data;
-  CHECK(load_story_assets(&data, rom, 0x100000));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   StoryCursor cursor;
   StoryCommand cue;
   DialogueState state = {0};
@@ -1956,9 +1916,7 @@ static void test_story_conditions(void) {
 /* Check stage and dialogue selection independently of timing, presentation
  * and the mid-battle events which normally change flags during play. */
 static void test_saiyan_branches(void) {
-  StoryAssets data;
-  CHECK(load_story_assets(&data, rom, 0x100000));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   unsigned stages = 0;
   for(unsigned trial = 0; trial < 128; trial++) {
     uint8_t flags[STORY_BYTES] = {0};
@@ -1986,9 +1944,7 @@ static void test_saiyan_branches(void) {
 }
 
 static void test_scripted_flight(void) {
-  StoryAssets story;
-  CHECK(load_story_assets(&story, rom, 0x100000));
-  StoryProgram program = story_program(&story);
+  StoryProgram program = story_program(&rev1_story);
   StoryCursor cursor;
   CHECK(begin_story(&cursor, &program, 53));
   FieldState field = {0};
@@ -2010,7 +1966,7 @@ static void test_scripted_flight(void) {
       case STORY_WALK: {
         CHECK(field.player.flying && cue.value == 12);
         StoryWalk walk = {.motion={.position=field.player.position,.facing=field.player.facing}};
-        while(!walk.motion.done) CHECK(tick_story_walk(&walk, &story.paths[cue.value], NULL, NULL, frame++));
+        while(!walk.motion.done) CHECK(tick_story_walk(&walk, &rev1_story.paths[cue.value], NULL, NULL, frame++));
         field.player.position = walk.motion.position;
         field.player.facing = walk.motion.facing;
         field.animation.pose = walk.pose;
@@ -2026,11 +1982,9 @@ static void test_scripted_flight(void) {
 }
 
 static void test_recruitment_events(void) {
-  StoryAssets story;
   BattleAssets assets;
-  CHECK(load_story_assets(&story, rom, 0x100000));
   CHECK(load_battle_assets(&assets));
-  StoryProgram program = story_program(&story);
+  StoryProgram program = story_program(&rev1_story);
   BattleRules rules = battle_rules(&assets);
   FieldParty party = {0};
   uint8_t count = 0, flags[STORY_BYTES] = {0};
@@ -2083,11 +2037,9 @@ static void test_recruitment_events(void) {
 
 /* Mr. Popo's rescue. Check the locked Run command and the victory reward. */
 static void test_rescue_event(void) {
-  StoryAssets story;
   BattleAssets assets;
-  CHECK(load_story_assets(&story, rom, 0x100000));
   CHECK(load_battle_assets(&assets));
-  StoryProgram program = story_program(&story);
+  StoryProgram program = story_program(&rev1_story);
   for(unsigned victory = 0; victory < 2; victory++) {
     FieldParty party;
     starting_party(&party, &assets);
@@ -2125,7 +2077,7 @@ static void test_rescue_event(void) {
           StoryWalk walk = {.motion={.position={100,100}}};
           CHECK(command.value == 14);
           for(unsigned frame = 0; !walk.motion.done; frame++)
-            CHECK(tick_story_walk(&walk, &story.paths[command.value], NULL, NULL, frame));
+            CHECK(tick_story_walk(&walk, &rev1_story.paths[command.value], NULL, NULL, frame));
           CHECK(walk.motion.position.x == 100 && walk.motion.position.y == 115);
           break;
         }
@@ -2166,7 +2118,7 @@ static void test_rescue_event(void) {
           CHECK(load_story_art(&art, command, tiles, sizeof tiles));
           CHECK(art.destination == 0x3400 && art.length == sizeof tiles);
           while(art.frame < STORY_FADE_FRAMES)
-            CHECK(tick_story_art(&art, &story.fade, output, sizeof output));
+            CHECK(tick_story_art(&art, &rev1_story.fade, output, sizeof output));
           break;
         }
         case STORY_TRAVEL_MODE: CHECK(command.value == 16); break;
@@ -2346,19 +2298,16 @@ static void test_map_changes(void) {
 }
 
 int main(int argc, char **argv) {
-  size_t size;
-  CHECK(argc == 8);
-  rom = dbz_read_rom(argv[1], &size);
-  CHECK(rom && size == 0x100000);
+  CHECK(argc == 7);
   static TerrainAssets assets;
   static TerrainArt art;
   CHECK(load_overworld(&assets, &art));
-  test_flight_path(&assets.map, argv[2], RETREAT_ROUTE);
-  test_flight_path(&assets.map, argv[3], BASIC_ROUTE);
-  test_flight_path(&assets.map, argv[4], TECHNIQUE_ROUTE);
-  test_flight_path(&assets.map, argv[5], FOLLOW_UP_ROUTE);
-  test_flight_path(&assets.map, argv[6], DISABLE_ROUTE);
-  test_flight_path(&assets.map, argv[7], ESCAPE_ROUTE);
+  test_flight_path(&assets.map, argv[1], RETREAT_ROUTE);
+  test_flight_path(&assets.map, argv[2], BASIC_ROUTE);
+  test_flight_path(&assets.map, argv[3], TECHNIQUE_ROUTE);
+  test_flight_path(&assets.map, argv[4], FOLLOW_UP_ROUTE);
+  test_flight_path(&assets.map, argv[5], DISABLE_ROUTE);
+  test_flight_path(&assets.map, argv[6], ESCAPE_ROUTE);
   test_story_rosters();
   test_map_changes();
   test_first_house();
@@ -2400,5 +2349,4 @@ int main(int argc, char **argv) {
   test_charged_rounds(1, 69);
   test_charged_rounds(1, 70);
   test_charged_rounds(5, 210);
-  free(rom);
 }

@@ -1,5 +1,6 @@
 #include "growth.h"
 #include "chase.h"
+#include "chase_art.inc"
 #include <string.h>
 
 enum { CONTROL_START = 384, RETREAT = 3400, FADE_START = 3528 };

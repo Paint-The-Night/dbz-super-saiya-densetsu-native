@@ -1639,8 +1639,6 @@ static void test_ki_exercise(void) {
 }
 
 static void test_gravity_training(void) {
-  StoryAssets assets;
-  CHECK(load_story_assets(&assets, rom, 0x100000));
   for(type = 0; type < 1024; type++) {
     memset(ram, 0, sizeof ram);
     Hero leader = {.active=true,.maxHp=type,.hp=(type/10)*3+type%2};
@@ -1673,7 +1671,7 @@ static void test_gravity_training(void) {
       }
       CHECK(!record_gravity_win(&log, &story, flags));
       run(0x03cd2e);
-      CHECK(award_gravity_training(&story, &log, assets.gravityRewards, &hero, check.assets.growth));
+      CHECK(award_gravity_training(&story, &log, rev1_story.gravityRewards, &hero, check.assets.growth));
       compare_member(0xb00, hero);
       CHECK(!memcmp(ram+0x1610, story.number, 3));
     }
@@ -1688,12 +1686,10 @@ static void check_saved_power(const StoryBattleState *state) {
 }
 
 static void test_regroup_and_damage(void) {
-  StoryAssets data;
-  CHECK(load_story_assets(&data, rom, 0x100000));
   StoryCommand regroup = {0}, hit = {0};
   for(unsigned i = 0; i < REV1_COMMANDS; i++) {
-    if(data.commands[i].op == STORY_REGROUP_PICCOLO) regroup = data.commands[i];
-    if(data.commands[i].op == STORY_FIELD_DAMAGE) hit = data.commands[i];
+    if(rev1_story.commands[i].op == STORY_REGROUP_PICCOLO) regroup = rev1_story.commands[i];
+    if(rev1_story.commands[i].op == STORY_FIELD_DAMAGE) hit = rev1_story.commands[i];
   }
   BattleRules rules = battle_rules(&check.assets);
   for(type = 0; type < 64; type++) {
@@ -1721,7 +1717,7 @@ static void test_regroup_and_damage(void) {
     FieldAppearance look = {.fieldArt=7};
     ram[0x1d3] = 7;
     run(0x03c522);
-    CHECK(regroup_piccolo(&party, rules, &count, paths, size, data.piccoloPowers));
+    CHECK(regroup_piccolo(&party, rules, &count, paths, size, rev1_story.piccoloPowers));
     CHECK(apply_appearance(&look, regroup) && look.savedFieldArt == ram[0x1d5]);
     CHECK(look.overridePlayer && ram[0x1d4] == 128+look.replacement);
     CHECK(count == ram[0x1bb] && party.previousCount == count);
@@ -1743,7 +1739,7 @@ static void test_regroup_and_damage(void) {
     ram[0x1bd] = building >= 0 ? building : 0;
     ram[0xea3] = group;
     FieldLossRule rule;
-    CHECK(field_loss_rule(&rule, rom, area%32, building, group));
+    CHECK(field_loss_rule(&rule, area%32, building, group));
     for(unsigned i = 0; i < 2; i++) {
       enemies.slots[i].present = !!(mask & (1u<<i));
       enemies.slots[i].type = 35+i;
@@ -1792,11 +1788,9 @@ static void test_regroup_and_damage(void) {
 }
 
 static void test_story_handoffs(void) {
-  StoryAssets data;
-  CHECK(load_story_assets(&data, rom, 0x100000));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   unsigned indices[STORY_OP_COUNT] = {0};
-  for(unsigned i = 0; i < REV1_COMMANDS; i++) indices[data.commands[i].op] = i;
+  for(unsigned i = 0; i < REV1_COMMANDS; i++) indices[rev1_story.commands[i].op] = i;
   BattleRules rules = battle_rules(&check.assets);
   for(type = 0; type < 512; type++) {
     FieldParty party = {0};
@@ -1913,11 +1907,9 @@ static void test_story_handoffs(void) {
 }
 
 static void test_story_battle_state(void) {
-  StoryAssets assets;
-  CHECK(load_story_assets(&assets, rom, 0x100000));
   StoryCommand cues[STORY_OP_COUNT] = {0};
   for(unsigned i = 0; i < REV1_COMMANDS; i++) {
-    StoryCommand cmd = assets.commands[i];
+    StoryCommand cmd = rev1_story.commands[i];
     cues[cmd.op] = cmd;
   }
   BattleRules rules = battle_rules(&check.assets);
@@ -2001,11 +1993,9 @@ static void compare_roster(const FieldParty *party, uint8_t count) {
 }
 
 static void test_story_forms(void) {
-  StoryAssets data;
-  CHECK(load_story_assets(&data, rom, 0x100000));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   unsigned index[STORY_OP_COUNT] = {0};
-  for(unsigned i = 0; i < REV1_COMMANDS; i++) index[data.commands[i].op] = i;
+  for(unsigned i = 0; i < REV1_COMMANDS; i++) index[rev1_story.commands[i].op] = i;
   BattleRules rules = battle_rules(&check.assets);
   for(type = 0; type < 48; type++) {
     for(first = 0; first < 3; first++) {
@@ -2038,7 +2028,7 @@ static void test_story_forms(void) {
       }
     }
   }
-  CHECK(data.commands[index[STORY_TRAIN_RESERVES]].op == STORY_TRAIN_RESERVES);
+  CHECK(rev1_story.commands[index[STORY_TRAIN_RESERVES]].op == STORY_TRAIN_RESERVES);
   for(type = 0; type < 16; type++) {
     for(first = 1; first <= 47; first++) {
       memset(ram, 0, sizeof ram);
@@ -2066,11 +2056,9 @@ static void test_story_forms(void) {
 }
 
 static void test_story_roster_changes(void) {
-  StoryAssets data;
-  CHECK(load_story_assets(&data, rom, 0x100000));
-  StoryProgram program = story_program(&data);
+  StoryProgram program = story_program(&rev1_story);
   unsigned index[STORY_OP_COUNT] = {0};
-  for(unsigned i = 0; i < REV1_COMMANDS; i++) index[data.commands[i].op] = i;
+  for(unsigned i = 0; i < REV1_COMMANDS; i++) index[rev1_story.commands[i].op] = i;
   for(type = 0; type < 24; type++) {
     memset(ram, 0, sizeof ram);
     FieldParty party = {0};
@@ -2084,7 +2072,7 @@ static void test_story_roster_changes(void) {
       party.heroes[count] = guest;
       put_member(0xb00+32*count, guest);
     }
-    StoryCommand pair = data.commands[index[STORY_RECRUIT_PAIR]];
+    StoryCommand pair = rev1_story.commands[index[STORY_RECRUIT_PAIR]];
     CHECK(pair.op == STORY_RECRUIT_PAIR);
     bool fits = count+2 < ALLY_SLOTS;
     CHECK(apply_story_party(&party, battle_rules(&check.assets), pair, &count) == fits);
@@ -2148,7 +2136,7 @@ static void test_story_roster_changes(void) {
           ram[0xb00+32*i] = 128;
         }
         run(0x03cb59);
-        CHECK(apply_story_party(&party, (BattleRules){0}, data.commands[index[STORY_RECALL_PARTY]], &count));
+        CHECK(apply_story_party(&party, (BattleRules){0}, rev1_story.commands[index[STORY_RECALL_PARTY]], &count));
         for(unsigned path = 3; path <= 6; path++)
           CHECK(hero_available(&party.saved[path]) == !!(ram[0x2800+32*path]&64));
       } else {

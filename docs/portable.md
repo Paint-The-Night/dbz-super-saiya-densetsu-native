@@ -214,14 +214,20 @@ dialogue and calls the ordinary return routine directly.
 
 The story program links field interactions to dialogue, movement, battles
 and scene changes. It is separate from the 368 dialogue scripts. The
-Rev 1 adapter in `src/story_assets.c` reads the 83 event entries at
-$06:D109. Several entries share a starting point. It walks the command
-stream from $06:D1AF to $06:DFAD and converts branch destinations into
-indices. It rejects destinations inside an operand, out-of-range paths
-and invalid dialogue IDs.
+83 event entries in `src/story_assets.c` index the commands in
+`src/engine/story_commands.inc`. Several entries share a starting
+point. Branches refer to command indices. The cartridge builder in
+`cartridge/story.c` computes instruction lengths before writing branch
+destinations, the event directory at $06:D109 and 16 movement paths.
+
+The field player follows event 74 when the player accepts the trap in
+the Earth cave. The search chooses the damage once. Four sparks animate
+for 128 ticks, then script 300 displays the amount. Event 70 applies
+that same amount and calls script 294 for each fallen hero. The player
+restarts on defeat. Flag 6 prevents a second hit on a repeat search.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command decodes. The tests reject any generic `STORY_SCENE`
+Every command has a named operation. The tests reject any generic `STORY_SCENE`
 request in Rev 1. A host still has to play each cue and handle audio,
 timing and transitions. The explicit phase clear in event 17 decodes as a no-op
 because the original dispatcher at $03:ACD7 clears the phase on every
@@ -405,9 +411,9 @@ the health gate in events 67 and 76 at 1,024 maximum HP values.
 
 ### Event 22 chase
 
-The story calls routine 88 after message 347. For `STORY_CHASE`, load
-the sprite layouts, attack patterns, motion offsets and panel with
-`load_chase_art`. Start with `begin_chase` and supply held directions
+The story calls routine 88 after message 347. For `STORY_CHASE`,
+`dodoria_chase` supplies the sprite layouts, attack patterns, motion
+offsets and panel. Start with `begin_chase` and supply held directions
 to `tick_chase` for 3,543 frames. The player enters from the right on
 frame 64 and takes control on frame 384. From frame 448 the opponent
 tracks the player's height every fourth frame and charges one shot at
@@ -2246,8 +2252,8 @@ HP and skip their next action. This setup has no full animation replay yet.
 `src/engine/encounter.c` owns the combat state for single-target and group
 damage actions, disabling techniques, power boosts and held charges.
 The caller supplies the starting hand and animation-dependent samples.
-The desktop game still uses the timed battle code. The standalone `engine_routes` test links the C engine and asset
-readers and executes no cartridge instructions.
+The desktop game still uses the timed battle code. The standalone `engine_routes` test uses the C engine and
+compiled assets. It needs no cartridge image.
 
 1. Call `begin_encounter` with a prepared party, hero slots and a dealt
    hand. It copies the roster and cards. Keep the catalog, move list for

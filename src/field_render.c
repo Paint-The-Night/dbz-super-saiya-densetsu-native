@@ -393,6 +393,9 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(game->field.animating || (p->flying && (p->stopped || game->tick%2)))
     draw_pose(&frame, &game->poses[0], p->position.x-camera.x, p->position.y-camera.y,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
+  if(game->event.burst.active &&
+     !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, false))
+    return false;
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
                          game->tick)) return false;
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);

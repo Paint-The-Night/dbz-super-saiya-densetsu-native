@@ -12,6 +12,8 @@ typedef struct {
   bool large[CHASE_POSES];
 } ChaseArt;
 
+extern const ChaseArt dodoria_chase;
+
 typedef struct {
   unsigned frame;
   WorldPoint player, opponent;

@@ -228,6 +228,62 @@ static void test_field_recovery(void) {
   CHECK(game.inventory.cards[1].type == 25 && game.inventory.cards[1].attributes == 210);
 }
 
+static void test_cave_trap(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls talk = {.direction=FACE_NONE,.interact=true};
+  FieldControls wait = {.direction=FACE_NONE};
+  for(unsigned fatal = 0; fatal < 2; fatal++) {
+    CHECK(start_field_game(&game));
+    PlayerMotion *player = &game.field.player;
+    player->position = (WorldPoint){856,880};
+    game.field.clock.countdown = 255;
+    for(unsigned i = 0; i < 8; i++)
+      CHECK(step_field_game(&game, (FieldControls){.direction=FACE_UP}));
+    CHECK(game.objects.map == 2);
+    player->position = (WorldPoint){692,736};
+    player->facing = FACE_UP;
+    game.field.camera.position = (WorldPoint){564,624};
+    Hero *heroes = game.battle.party.heroes;
+    if(fatal) heroes[0].hp = 6;
+    unsigned hp[] = {heroes[0].hp,heroes[1].hp};
+    CHECK(step_field_game(&game, talk) && game.talk.cursor.script == 54);
+    unsigned amount = game.talk.quantity;
+    CHECK(amount >= 10 && amount <= 50);
+    CHECK(step_field_game(&game, talk) && game.talk.prompt == SEARCH_OFFER);
+    for(unsigned i = 0; i < 12; i++) CHECK(step_field_game(&game, wait));
+    CHECK(step_field_game(&game, talk) && step_field_game(&game, talk));
+    CHECK(game.event.active && game.event.amount == amount && !game.talk.visible);
+    CHECK(step_field_game(&game, wait) && game.event.burst.active);
+    for(unsigned i = 0; i < 128; i++) {
+      CHECK(game.event.burst.elapsed == i);
+      CHECK(step_field_game(&game, wait));
+      if(i < 8) {
+        static FieldScreen background;
+        CHECK(render_field_game(&game, screen));
+        game.event.burst.active = false;
+        CHECK(render_field_game(&game, background));
+        game.event.burst.active = true;
+        CHECK(memcmp(screen, background, sizeof screen) != 0);
+      }
+    }
+    CHECK(!game.event.burst.active && heroes[0].hp == hp[0]);
+    CHECK(step_field_game(&game, wait) && game.talk.visible && game.talk.cursor.script == 300);
+    CHECK(render_field_game(&game, screen) && step_field_game(&game, talk));
+    CHECK(step_field_game(&game, wait) && game.event.cursor.event == 70);
+    CHECK(step_field_game(&game, wait) && heroes[1].hp == hp[1]-amount);
+    CHECK(heroes[0].hp == (fatal ? 0 : hp[0]-amount));
+    if(fatal) {
+      CHECK(step_field_game(&game, wait) && game.talk.visible && game.talk.cursor.script == 294);
+      CHECK(render_field_game(&game, screen) && step_field_game(&game, talk));
+    }
+    for(unsigned i = 0; i < 5 && game.event.active; i++) CHECK(step_field_game(&game, wait));
+    CHECK(!game.event.active && !game.talk.visible);
+    if(fatal) CHECK(game.objects.map == 0 && heroes[0].hp > 6);
+    else CHECK(step_field_game(&game, talk) && game.talk.cursor.script == 57);
+  }
+}
+
 static void test_cave_player(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -515,6 +571,7 @@ static void test_field_battles(void) {
 
 int main(void) {
   test_cave_player();
+  test_cave_trap();
   test_field_player();
   test_field_training();
   test_field_shop();

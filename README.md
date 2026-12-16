@@ -76,6 +76,8 @@ walk up from (856, 880) or down from (800, 784). To return, reverse
 direction through the passage. Face a chest and press Z to search.
 Opened chests stay open for the session. If the bag is full, select
 an unprotected card and press Z to discard it, or X to decline the gift.
+At (692, 736), face up and search. Accepting triggers a one-time trap
+that deals 10 to 50 damage to each starting hero. Declining leaves it armed.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -179,7 +181,8 @@ include world movement and screen positions. The tests compare 35 transitions
 frame by frame. [Scripted movement](docs/portable.md#scripted-movement)
 handles camera scrolling, takeoff and landing. The Earth map preview
 uses the same sprite graphics loader as story events.
-All 1,389 story commands now decode without generic scene requests.
+All 83 story entries now use [1,389 commands](src/engine/story_commands.inc)
+defined in C. The standalone player handles a subset of these events.
 The [event 22 chase](docs/portable.md#event-22-chase) has frame comparisons
 and two playable outcomes in the engine tests. The standalone engine
 still needs a game loop that connects these commands to the display,
@@ -191,7 +194,7 @@ saves and restores their stats, and selects the roster for each of the
 32 story map entries. A separate test carries a party through four
 roster changes and into battle without running the story scripts.
 
-For the six recorded field routes, configure with a local Rev 1 image.
+All six recorded field routes run without a ROM.
 Each replay [starts a new game](docs/portable.md#starting-a-new-game)
 with the original roster, opening hand, map location and camera.
 The [battle loop](src/engine/encounter.h) runs four of these routes
@@ -205,7 +208,7 @@ These tests run without an emulator
 and use [recorded timing and random samples](docs/portable.md#battle-loop).
 
 ```sh
-cmake -S . -B build-engine -DDBZ_ENGINE_ONLY=ON -DDBZ_TEST_ROM="$DBZ_ROM"
+cmake -S . -B build-engine -DDBZ_ENGINE_ONLY=ON
 cmake --build build-engine
 ctest --test-dir build-engine -R engine_routes --output-on-failure
 ```
@@ -305,7 +308,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**249,438 bytes come from source.** The build copies 799,138 bytes from
+**253,872 bytes come from source.** The build copies 794,704 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

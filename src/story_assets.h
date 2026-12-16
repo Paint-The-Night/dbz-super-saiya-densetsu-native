@@ -10,11 +10,11 @@ typedef struct {
   StoryPath paths[REV1_PATHS];
   StoryCommand commands[REV1_COMMANDS];
   uint16_t entries[REV1_EVENTS];
-  uint16_t offsets[REV1_COMMANDS]; /* Bank offsets for differential tests. */
 } StoryAssets;
 
-bool field_loss_rule(FieldLossRule *out, const uint8_t *rom, unsigned map, int building,
+extern const StoryAssets rev1_story;
+extern const FieldLossRule field_loss_rules[32];
+bool field_loss_rule(FieldLossRule *out, unsigned map, int building,
                      unsigned group);
-bool load_story_assets(StoryAssets *assets, const uint8_t *rom, size_t size);
 StoryProgram story_program(const StoryAssets *assets);
 #endif

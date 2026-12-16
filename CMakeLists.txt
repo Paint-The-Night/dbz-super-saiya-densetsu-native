@@ -12,7 +12,7 @@ endif()
 option(DBZ_ENGINE_ONLY "Build the portable engine and its tests alone" OFF)
 enable_testing()
 add_library(dbz_engine STATIC
-  src/rev1_battle.c
+  src/rev1_battle.c src/story_assets.c
   src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
   src/engine/interaction.c src/engine/story.c src/engine/scenes.c src/engine/chase.c src/engine/dialogue.c src/engine/conversations.c src/engine/messages.c src/engine/names.c src/engine/shop.c src/engine/support.c src/engine/recovery.c src/engine/text.c src/engine/terrain.c src/engine/landscape.c src/engine/scenery.c src/engine/field_art.c src/engine/world.c
   src/engine/cast.c src/engine/residents.c src/engine/travel.c
@@ -75,11 +75,11 @@ if(NOT DBZ_TEST_ROM)
     set(DBZ_TEST_ROM "${DBZ_DEFAULT_ROM}")
   endif()
 endif()
-if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}" AND NOT EMSCRIPTEN)
+if(NOT EMSCRIPTEN)
   add_executable(test-routes tests/test_routes.c src/rom.c src/terrain_assets.c
-    src/dialogue_assets.c src/story_assets.c src/actor_assets.c src/battle_assets.c)
+    src/dialogue_assets.c src/battle_assets.c)
   target_link_libraries(test-routes PRIVATE dbz_engine)
-  add_test(NAME engine_routes COMMAND test-routes "${DBZ_TEST_ROM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight-event.inputs"
+  add_test(NAME engine_routes COMMAND test-routes "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight-event.inputs"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/victory.inputs" "${CMAKE_CURRENT_SOURCE_DIR}/tests/technique.inputs"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/follow-up.inputs" "${CMAKE_CURRENT_SOURCE_DIR}/tests/disable.inputs"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/escape.inputs")
@@ -122,9 +122,9 @@ file(GLOB LAKE_SOURCES CONFIGURE_DEPENDS ${LAKE}/*.c)
 list(REMOVE_ITEM LAKE_SOURCES ${LAKE}/cpu.c)
 set(DBZ_CORE_SOURCES
   src/battle_assets.c src/battle_check.c
-  src/flight_check.c src/terrain_assets.c src/dialogue_assets.c src/story_assets.c
+  src/flight_check.c src/terrain_assets.c src/dialogue_assets.c
   src/terrain_check.c src/interaction_check.c
-  src/actor_check.c src/actor_assets.c src/native.c src/rom.c src/i18n.c
+  src/actor_check.c src/native.c src/rom.c src/i18n.c
   src/text_script.c src/checkpoint.c src/menu_ext.c)
 add_library(dbz_core STATIC ${LAKE_SOURCES} $<TARGET_OBJECTS:lakesnes_cpu> ${DBZ_CORE_SOURCES})
 target_link_libraries(dbz_core PUBLIC dbz_engine)

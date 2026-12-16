@@ -4,7 +4,7 @@
 
 All ranges are inclusive. The linker emits the six assembly sections
 without gaps. The C builder writes fighter, move, formation,
-growth, card, shop and training tables, graphics and landscapes
+growth, card, shop and training tables, story events, graphics and landscapes
 and calculates the header checksum. It takes every remaining range from the validated
 local cartridge. Only the following regions count toward reconstruction.
 
@@ -15,6 +15,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:86A0–86C7 | 0006A0–0006C7 | 40 | display.s, sprite hiding and palette clear |
 | $00:8887–88AD | 000887–0008AD | 39 | display.s, VRAM fill |
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
+| $00:C259–C26C | 004259–00426C | 20 | Dodoria chase attack patterns |
+| $00:C413–C558 | 004413–004558 | 326 | Chase panel and three character poses |
+| $00:FA73–FAB6 | 007A73–007AB6 | 68 | Chase projectile pointers and poses |
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:83A0–83A3 | 0083A0–0083A3 | 4 | Directional camera flags |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
@@ -68,9 +71,15 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:9AA8–9AE5 | 019AA8–019AE5 | 62 | Scenery collision bounds |
 | $03:9DF1–9FD6 | 019DF1–019FD6 | 486 | Speaker pointers and 39 reply trees |
 | $03:A24B–A3A7 | 01A24B–01A3A7 | 349 | Search pointers and 28 reply trees |
+| $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
+| $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
 | $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |
 | $03:F0E9–F162 | 01F0E9–01F162 | 122 | 61 outdoor event pairs |
+| $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
+| $05:C273–C290 | 02C273–02C290 | 30 | Fade-in masks |
+| $05:C293–C2B0 | 02C293–02C2B0 | 30 | Fade-out masks |
 | $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
+| $06:D109–E034 | 035109–036034 | 3,884 | 83 event pointers, 1,389 commands and 16 paths |
 | $06:E035–E53E | 036035–03653E | 1,290 | Outdoor surfaces |
 | $06:E555–E55E | 036555–03655E | 10 | Last outdoor surface row |
 | $06:E575–E7FE | 036575–0367FE | 650 | Room surfaces |
@@ -123,7 +132,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 1,447 bytes of assembled code and local tables, 60
-header and vector bytes, and 247,931 bytes produced by C. The same definitions drive the
+header and vector bytes, and 252,365 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
