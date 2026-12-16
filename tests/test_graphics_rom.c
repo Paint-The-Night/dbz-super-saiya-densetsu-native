@@ -401,6 +401,90 @@ static void test_shop_cursor(void) {
   }
 }
 
+static void check_training_number(unsigned address, unsigned credits) {
+  uint8_t digits[3];
+  unsigned n = training_digits(digits, credits);
+  CHECK(n && !memcmp(ram+address, digits, n) && ram[address+n] == 255);
+}
+
+static void test_battle_training(void) {
+  for(unsigned map = 0; map < 32; map++) {
+    ram[0x1a0] = map;
+    run(0x03f040);
+    CHECK(ram[0x1e4] == training_sessions(rom, map));
+  }
+  for(unsigned level = 0; level <= MAX_LEVEL; level++) {
+    for(unsigned slot = 0; slot < ALLY_SLOTS; slot++) {
+      source = level*256+slot;
+      memset(ram, 0, 8192);
+      Hero heroes[ALLY_SLOTS] = {0};
+      unsigned fallen = (slot+1)%ALLY_SLOTS;
+      heroes[fallen] = (Hero){.active=true,.level=MAX_LEVEL};
+      ram[0xb00+32*fallen] = 128;
+      ram[0xb02+32*fallen] = MAX_LEVEL;
+      if(level) {
+        heroes[slot] = (Hero){.active=true,.hp=1,.level=level};
+        ram[0xb00+32*slot] = 192;
+        ram[0xb02+32*slot] = level;
+      }
+      run(0x03a587);
+      unsigned fee = training_fee(heroes);
+      CHECK(fee == ram[0x10c6]);
+      check_training_number(0x1610, fee);
+      check_training_number(0x1620, 2*fee);
+    }
+  }
+  for(unsigned fee = 10; fee <= 50; fee += 10) {
+    for(unsigned match = 1; match <= 10; match++) {
+      for(unsigned trial = 0; trial < 4; trial++) {
+        source = fee*65536+match*256+trial;
+        memset(ram, 0, 8192);
+        DialogueState state = {.stake=fee,.balance=trial&1 ? 999 : 2*fee,
+                               .trainingAccess=64,.sessionsLeft=3};
+        ram[0x1d6] = 64;
+        ram[0x1e4] = state.sessionsLeft;
+        ram[0x10c6] = fee;
+        ram[0x1b4] = state.balance;
+        ram[0x1b5] = state.balance >> 8;
+        ram[0x47] = 128;
+        run(0x03a66b);
+        CHECK(enter_battle_training(&state));
+        CHECK(ram[0x1d8] == 75 && state.sessionsLeft == ram[0x1e4]);
+        CHECK(state.trainingMatch == ram[0x10c5]);
+        CHECK(state.balance == ram[0x1b4]+256u*ram[0x1b5]);
+        if(trial == 0) {
+          run(0x01988c);
+          CHECK(flee_battle_training(&state));
+          CHECK(state.balance == ram[0x1b4]+256u*ram[0x1b5] && state.balance == 0);
+          continue;
+        }
+        state.trainingMatch = ram[0x10c5] = match;
+        unsigned script = win_training_match(&state);
+        if(match == 10) {
+          CHECK(script == 332);
+          run(0x03a636);
+        } else {
+          CHECK(script == 331);
+          ram[0x734] = trial == 1 ? 0 : 1;
+          DialogueChoice choice = {42,ram[0x734]};
+          CHECK(run_action(&state, script, 42).effect == ACTION_CHOICE);
+          ActionResult answer = choose_reply(&choice, &state, 1u<<PAD_A);
+          if(trial == 1) {
+            CHECK(answer.effect == ACTION_NEXT_MATCH);
+            CHECK(state.trainingMatch == ram[0x10c5] && !state.prize);
+            continue;
+          }
+          CHECK(answer.effect == ACTION_CONTINUE);
+        }
+        CHECK(state.balance == ram[0x1b4]+256u*ram[0x1b5]);
+        check_training_number(0x1620, state.prize);
+        CHECK(run_action(&state, script, match == 10 ? 49 : 43).effect == ACTION_EXIT_TRAINING);
+        CHECK(!ram[0x1d6] && !state.trainingAccess);
+      }
+    }
+  }
+}
+
 static void test_training(void) {
   for(unsigned stake = 0; stake < 256; stake++) {
     for(unsigned credits = 0; credits < 3; credits++) {
@@ -417,7 +501,7 @@ static void test_training(void) {
   }
   for(unsigned available = 0; available < 2; available++) {
     memset(ram, 0, 8192);
-    DialogueState state = {.trainingAvailable=available, .trainingAccess=128};
+    DialogueState state = {.sessionsLeft=available, .trainingAccess=128};
     ram[0x1e4] = available;
     ram[0x1d6] = 128;
     ActionResult result = run_action(&state, 29, 44);
@@ -750,6 +834,7 @@ int main(int argc, char **argv) {
   test_dialogue_actions();
   test_choices();
   test_training();
+  test_battle_training();
   test_shop_cursor();
   test_shops();
   test_shop_prompt();

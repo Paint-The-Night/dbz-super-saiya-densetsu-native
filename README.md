@@ -58,6 +58,8 @@ gravity selection and field event requests. The [Search command](docs/portable.m
 finds hidden cards and credits and tracks which rewards were taken.
 The [shop rules](docs/portable.md#support-card-shops) cover all 34
 merchants, their stock, and buying and selling support cards.
+[Battle training](docs/portable.md#battle-training) includes entry fees,
+the choice to continue and payouts after one to ten wins.
 To preview the
 [Japanese text and portraits](docs/portable.md#japanese-text-and-support-cards),
 run `build-engine/dbz-dialogue "$DBZ_ROM" 19 first-house.ppm 4019`.

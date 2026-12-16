@@ -672,6 +672,63 @@ static void test_first_house(void) {
   CHECK(field.player.position.x == 2188 && field.player.position.y == 2692);
 }
 
+static void test_battle_training(void) {
+  DialogueBook book;
+  FieldObjects field;
+  uint8_t flags[STORY_BYTES] = {0};
+  CHECK(load_dialogue_book(&book, rom));
+  CHECK(load_field_objects(&field, rom, 0, flags));
+  unsigned slot = 0;
+  while(slot < WORLD_SLOTS && field.objects[slot].id != 8) slot++;
+  CHECK(slot < WORLD_SLOTS && field.objects[slot].occupied);
+  CHECK(load_room_objects(&field, rom, 8, flags));
+  slot = 0;
+  while(slot < WALKER_SLOTS && field.walkers[slot].id != 15) slot++;
+  CHECK(slot < WALKER_SLOTS);
+  InteractionQuery query = {.position=field.walkers[slot].position,.facing=FACE_UP};
+  query.position.y += 8;
+  TalkResult reply;
+  CHECK(talk_to_character(&reply, &book, &query, field.walkers, false, (TalkContext){0}, flags));
+  CHECK(reply.requestService && reply.script == 29);
+  Hero heroes[ALLY_SLOTS] = {{.active=true,.hp=1,.level=10}};
+  for(unsigned stop = 1; stop <= 10; stop++) {
+    DialogueState state = {.heroes=heroes, .sessionsLeft=training_sessions(rom, 0),
+                           .balance=20, .stake=training_fee(heroes)};
+    DialogueCursor cursor = {.script=reply.script};
+    DialogueCue cue;
+    ActionResult result;
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.kind == DIALOGUE_TEXT);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_CHOICE);
+    CHECK(answer_dialogue(&cursor, &state, 1u<<PAD_A).effect == ACTION_TRAIN);
+
+    /* The service menu supplies the battle training selection. */
+    cursor = (DialogueCursor){.script=65};
+    for(unsigned i = 0; i < 3; i++)
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 153+i);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.script == 66);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 157);
+    CHECK(enter_battle_training(&state) && state.sessionsLeft == 9 && state.balance == 10);
+    CHECK(!enter_battle_training(&state));
+
+    /* Supply a win at the battle boundary, then play the actual script. */
+    for(unsigned match = 1; match <= stop; match++) {
+      cursor = (DialogueCursor){.script=win_training_match(&state)};
+      CHECK(cursor.script == (match == 10 ? 332u : 331u));
+      if(match == 10) break;
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.value == 317);
+      CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && result.effect == ACTION_CHOICE);
+      unsigned pressed = (1u<<PAD_A) | (match == stop ? 1u<<PAD_DOWN : 0);
+      result = answer_dialogue(&cursor, &state, pressed);
+      if(match < stop) CHECK(result.effect == ACTION_NEXT_MATCH && cursor.ended);
+      else CHECK(result.effect == ACTION_CONTINUE && !cursor.ended);
+    }
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cue.kind == DIALOGUE_TEXT);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended);
+    CHECK(result.effect == ACTION_EXIT_TRAINING && state.balance == 20+5*stop);
+    CHECK(win_training_match(&state) == NO_DIALOGUE && !flee_battle_training(&state));
+  }
+}
+
 static void test_card_shop(void) {
   CardShop shop;
   CHECK(!load_card_shop(&shop, rom, 0));
@@ -778,7 +835,7 @@ static void test_dialogue_choices(void) {
     CHECK(cue.value == (accept ? 84 : 8) && cursor.bank == 2);
 
     cursor = (DialogueCursor){.script=29};
-    state.trainingAvailable = accept;
+    state.sessionsLeft = accept;
     CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
     if(accept) {
       CHECK(cue.kind == DIALOGUE_TEXT && cue.value == 37);
@@ -824,7 +881,7 @@ static void test_dialogue_playback(void) {
       if(result.effect != ACTION_UNHANDLED) handled++;
     }
   }
-  CHECK(requests == 103 && handled == 81);
+  CHECK(requests == 103 && handled == 84);
 
   const uint8_t *attributes = support_attributes(rom);
   for(unsigned trade = 0; trade < 2; trade++) {
@@ -947,6 +1004,7 @@ int main(int argc, char **argv) {
   test_dialogue_choices();
   test_search_rewards();
   test_card_shop();
+  test_battle_training();
   test_late_group_selection();
   test_enemy_effects();
   test_disable_first_enemy();

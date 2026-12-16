@@ -60,10 +60,18 @@ typedef struct {
   uint16_t offer, balance, reward;
   unsigned selectedCard;
   uint8_t scene, map, acceptanceFlag, quantity;
-  uint8_t stake, trainingAccess, gravity;
-  bool trainingAvailable;
+  uint8_t stake, trainingAccess, gravity, sessionsLeft, trainingMatch;
+  uint16_t prize;
   uint8_t *flags; /* Same four story bytes used by talk_to_character. */
 } DialogueState;
+
+/* Battle training. A win returns the next script, with the tenth win
+ * paying out automatically. Earlier wins offer a choice in script 331. */
+uint8_t training_fee(const Hero heroes[ALLY_SLOTS]);
+unsigned training_digits(uint8_t digits[3], unsigned credits);
+bool enter_battle_training(DialogueState *state);
+uint16_t win_training_match(DialogueState *state);
+bool flee_battle_training(DialogueState *state);
 
 /* Returns NO_DIALOGUE on a miss so the caller can check special terrain. */
 uint16_t search_scenery(DialogueState *state, const DialogueBook *book,
@@ -110,9 +118,12 @@ typedef enum {
   CONSUME_SELECTED_CARD = 39,
   OPEN_AND_START_EVENT = 40,
   SEARCH_EVENT = 41,
+  CHOOSE_NEXT_MATCH = 42,
+  END_BATTLE_TRAINING = 43,
   CHECK_TRAINING = 44,
   CHOOSE_GRAVITY = 45,
   INITIAL_GRAVITY = 46,
+  COMPLETE_BATTLE_TRAINING = 49,
   END_FLIGHT = 51
 } DialogueAction;
 
@@ -120,7 +131,7 @@ typedef enum {
   ACTION_UNHANDLED, ACTION_INVALID, ACTION_CONTINUE, ACTION_CLOSE,
   ACTION_REPLACE_CARD, ACTION_HEAL_FADE, ACTION_HEAL_FLASH,
   ACTION_EVENT, ACTION_HIDE_COMPANIONS, ACTION_LAND, ACTION_CHOICE, ACTION_REDIRECT, ACTION_TRAIN,
-  ACTION_BALANCE, ACTION_BUY, ACTION_SELL
+  ACTION_BALANCE, ACTION_BUY, ACTION_SELL, ACTION_NEXT_MATCH, ACTION_EXIT_TRAINING
 } DialogueEffect;
 typedef struct {
   DialogueEffect effect;

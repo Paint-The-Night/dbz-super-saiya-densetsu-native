@@ -138,7 +138,7 @@ until it reaches text, an effect for the host or the end. A text cue
 can then be passed to `dialogue_message`. Check `cursor.ended` after
 processing each result. Some actions end a conversation early.
 
-The portable rules cover 81 of the 103 action requests in the sequential
+The portable rules cover 84 of the 103 action requests in the sequential
 script scan. These are occurrences in the script data, not a measure
 of gameplay completion. The remaining actions return `ACTION_UNHANDLED`
 with the action number and the cursor positioned after that request.
@@ -178,6 +178,8 @@ and handles the transition into training.
 | 37 | Heal and request event 68 after the fade, or continue |
 | 39 | Consume the selected card, set story flag 14 and continue |
 | 40, 41 | Request event 71 after opening the object, or event 74 without opening it |
+| 42 | Continue battle training or take the current prize |
+| 43, 49 | Leave battle training after taking the prize or winning ten matches |
 | 44 | Redirect to script 334 if training is unavailable |
 | 45, 46 | Select gravity and initialize the display to 10× respectively |
 | 51 | Request that the host clear flight mode and continue |
@@ -208,6 +210,34 @@ The CPU tests exercise 13,440 Talk cases with different flags, hero
 and item states, facing directions and counter positions. They also
 scan all 368 field scripts against $01:D37A and $01:CF3A, checking
 685 message pointers, 103 action requests and the end markers.
+
+### Battle training
+
+The first option in script 63 is バトルしゅぎょう (battle training).
+The second is きあいしゅぎょう (Ki training). Script 65 explains
+the credit requirement, the ban on support cards, permission to use
+special moves and the extra charge for fleeing. Building 8 on map 0
+has a trainer who starts script 29. Accepting leads to the service
+menu. The host supplies the selection of battle training.
+
+Use `training_sessions` when initializing a story map. The 32 entries
+at $03:F04F give the available sessions. Set `stake` from `training_fee`
+using the highest level among living party members. The fee starts at
+10 credits and increases by 10 at levels 11, 21, 31 and 41. Script 65
+checks that the balance covers twice the fee and redirects to 66 if
+it does. On confirmation, `enter_battle_training` spends one session
+and one fee. `flee_battle_training` charges the additional fee. These
+functions model the credit changes, leaving the host to report the
+battle outcome. The extra deduction at $01:988C is tested in isolation.
+The defeat path has not been traced through to completion.
+
+Pass each win to `win_training_match`. Script 331 offers another match
+or pays the fee plus half the fee for each win. Win ten triggers
+script 332 and automatic payout. The credit balance caps at 999.
+`training_digits` formats the entry fee for insert $F8 and the required
+balance or prize for $F7. The route tests supply the match outcomes
+for each possible stopping point. They check dialogue and accounting
+without simulating the training opponents or enforcing combat rules.
 
 ### Support-card shops
 

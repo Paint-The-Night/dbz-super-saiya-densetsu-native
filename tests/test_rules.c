@@ -161,6 +161,14 @@ int main(void) {
   CHECK(move_shop_cursor(5, 6, 1u<<PAD_DOWN) == 5);
   CHECK(move_shop_cursor(6, 7, 1u<<PAD_UP) == 4);
 
+  Hero trainees[ALLY_SLOTS] = {{.active=true,.level=21,.hp=100}, {.active=true,.level=48}};
+  DialogueState training = {.stake=training_fee(trainees),.balance=59,.sessionsLeft=2};
+  CHECK(training.stake == 30 && !enter_battle_training(&training));
+  training.balance = 60;
+  CHECK(enter_battle_training(&training) && training.balance == 30);
+  CHECK(flee_battle_training(&training) && !training.balance && training.sessionsLeft == 1);
+  CHECK(!flee_battle_training(&training));
+
   DialogueBook book = {0};
   book.speakers[0] = (Conversation){.count=2, .replies={
     {.forbidden=1, .setFlags=1, .script=19}, {.required=1, .script=21}

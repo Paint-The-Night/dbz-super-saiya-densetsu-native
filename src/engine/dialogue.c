@@ -188,14 +188,66 @@ static void heal_party(Hero heroes[ALLY_SLOTS]) {
   }
 }
 
+uint8_t training_fee(const Hero heroes[ALLY_SLOTS]) {
+  unsigned highest = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(heroes[i].active && heroes[i].hp && heroes[i].level > highest) highest = heroes[i].level;
+  if(highest > 40) return 50;
+  return highest ? 10*((highest+9)/10) : 10;
+}
+
+unsigned training_digits(uint8_t digits[3], unsigned credits) {
+  if(credits > 999) return 0;
+  unsigned n = 0;
+  if(credits >= 100) digits[n++] = 0x80 + credits/100;
+  digits[n++] = 0x80 + credits/10%10;
+  digits[n++] = 0x80 + credits%10;
+  return n;
+}
+
+bool enter_battle_training(DialogueState *state) {
+  if(!state->sessionsLeft || !state->stake || state->trainingMatch ||
+     state->balance < 2u*state->stake) return false;
+  state->balance -= state->stake;
+  state->sessionsLeft--;
+  state->trainingMatch = 1;
+  state->prize = 0;
+  return true;
+}
+
+static void collect_training_prize(DialogueState *state) {
+  state->prize = state->stake + state->trainingMatch*state->stake/2;
+  unsigned total = state->balance + state->prize;
+  state->balance = total > 999 ? 999 : total;
+  state->trainingMatch = 0;
+}
+
+uint16_t win_training_match(DialogueState *state) {
+  if(!state->trainingMatch || state->trainingMatch > 10) return NO_DIALOGUE;
+  if(state->trainingMatch < 10) return 331;
+  collect_training_prize(state);
+  return 332;
+}
+
+bool flee_battle_training(DialogueState *state) {
+  if(!state->trainingMatch || state->balance < state->stake) return false;
+  state->balance -= state->stake;
+  state->trainingAccess = 0;
+  state->trainingMatch = 0;
+  return true;
+}
+
 ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsigned action,
                                    const uint8_t attributes[SUPPORT_TYPES]) {
   const ActionResult invalid = {.effect=ACTION_INVALID};
   SupportInventory *inventory = state->inventory;
   switch(action) {
+    case END_BATTLE_TRAINING: case COMPLETE_BATTLE_TRAINING:
+      state->trainingAccess = 0;
+      return (ActionResult){.effect=ACTION_EXIT_TRAINING};
     case SHOW_BALANCE: case SHOW_SHOP_RESULT:
       return (ActionResult){.effect=ACTION_BALANCE};
-    case CHOOSE_TRADE: case CONFIRM_TRAINING: case CHOOSE_GRAVITY:
+    case CHOOSE_NEXT_MATCH: case CHOOSE_TRADE: case CONFIRM_TRAINING: case CHOOSE_GRAVITY:
     case CONFIRM_OFFER: case CHOOSE_SERVICE: case CONFIRM_MAP_EVENT:
     case ACKNOWLEDGE: case CONFIRM_FLAG_3: case CONFIRM_HEALING:
       return (ActionResult){.effect=ACTION_CHOICE};
@@ -211,7 +263,7 @@ ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsign
       state->trainingAccess = 0;
       return (ActionResult){.effect=ACTION_CONTINUE};
     case CHECK_TRAINING:
-      if(state->trainingAvailable) return (ActionResult){.effect=ACTION_CONTINUE};
+      if(state->sessionsLeft) return (ActionResult){.effect=ACTION_CONTINUE};
       state->trainingAccess = 0;
       return (ActionResult){.effect=ACTION_REDIRECT, .script=334};
     case INITIAL_GRAVITY:
@@ -312,6 +364,14 @@ ActionResult choose_reply(DialogueChoice *choice, DialogueState *state, unsigned
       else result.effect = ACTION_TRAIN;
       break;
     case CHOOSE_GRAVITY: break;
+    case CHOOSE_NEXT_MATCH:
+      if(!state->trainingMatch || state->trainingMatch >= 10 || state->prize) return invalid;
+      if(second) collect_training_prize(state);
+      else {
+        state->trainingMatch++;
+        result.effect = ACTION_NEXT_MATCH;
+      }
+      break;
     case CHOOSE_TRADE:
       if(!second) result.effect = ACTION_BUY;
       else if(state->balance >= 999) {
