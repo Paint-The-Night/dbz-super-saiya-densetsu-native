@@ -119,17 +119,22 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       }
       return true;
     }
-    if(game->event.active && (game->event.cursor.event == 4 || game->event.cursor.event == 67)) {
+    if(game->event.active && (game->event.cursor.event == 4 || game->event.cursor.event == 67 ||
+                              game->event.cursor.event == 73)) {
       bool won = battle->phase == VICTORY;
-      return finish_sparring(battle, &b->party, &b->rules.deck, &b->rng, game->tick) &&
+      return finish_temporary_battle(battle, &b->party, &b->rules.deck, &b->rng, game->tick) &&
              resolve_story_battle(&game->event.cursor, won);
     }
     if(battle->phase == DEFEAT) return start_field_game(game);
     BattlePhase outcome = battle->phase;
     if(!return_to_field(battle, &b->party, &b->rules.deck, &b->rng, game->tick)) return false;
     if(game->training.trainingMatch) return finish_field_training(game, outcome);
-    if(game->event.active && game->event.cursor.awaitingBattle)
+    if(game->event.active && game->event.cursor.awaitingBattle) {
+      game->event.partyCount = 0;
+      for(unsigned i = 0; i < ALLY_SLOTS; i++)
+        if(b->party.heroes[i].active) game->event.partyCount++;
       return resolve_story_battle(&game->event.cursor, outcome == VICTORY);
+    }
     pause_flight(&game->field.player);
     return enter_battle_region(game);
   }

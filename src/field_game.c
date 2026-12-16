@@ -1,11 +1,14 @@
 #include "field_game.h"
 #include "story_assets.h"
+#include "engine/growth.h"
 #include "engine/input.h"
 #include <string.h>
 
 static bool start_event(FieldGame *game, unsigned id) {
   StoryProgram program = story_program(&rev1_story);
   game->event = (FieldEvent){.active=true};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(game->battle.party.heroes[i].active) game->event.partyCount++;
   return begin_story(&game->event.cursor, &program, id);
 }
 
@@ -72,15 +75,12 @@ static bool show_page(FieldGame *game) {
     if(result.effect == ACTION_EVENT && game->objects.map == 5 &&
        result.event >= 6 && result.event <= 9) {
       if(!start_event(game, result.event)) return false;
-      for(unsigned i = 0; i < ALLY_SLOTS; i++)
-        if(game->battle.party.heroes[i].active) game->event.partyCount++;
       talk->visible = false;
       return true;
     }
     if(result.effect == ACTION_EVENT && result.event == 4) {
       if(!start_event(game, 4)) return false;
       game->event.cursor.attempts = game->battle.attempts;
-      game->event.partyCount = 1;
       talk->visible = false;
       return true;
     }
@@ -167,23 +167,46 @@ static bool layout_page(FieldGame *game) {
   return !talk->page.portrait || load_portrait(&talk->face, talk->placement.speaker);
 }
 
+static bool land_on_namek(FieldGame *game) {
+  FieldBattle *battle = &game->battle;
+  FieldParty *party = &battle->party;
+  StoryRoster *roster = &game->event.roster;
+  if(!snapshot_party(party, true)) return false;
+  memcpy(party->heroes, roster->departing, sizeof party->heroes);
+  Arrival start;
+  int count = enter_story_map(party, battle_rules(&battle->rules), 9, false);
+  if(count < 0 || !story_arrival(&start, 9)) return false;
+  /* The landing dialogue tests only the first five slots, even with
+   * six survivors. A sixth fighter still joins the playable team. */
+  reset_chapter_flags(game->flags);
+  for(int i = 0; i < count && i < 5; i++)
+    game->flags[0] |= 1u << party->heroes[i].path;
+  game->chapter.active = false;
+  game->training.sessionsLeft = training_sessions[9];
+  start.facing = FACE_UP;
+  return (!count || load_portrait(&battle->portraits[0], party->heroes[0].type)) &&
+         arrive(game, start, -1) && start_event(game, 18);
+}
+
 /* Narration leads into a scene, then the next narration. The fourth
  * scene uses battle text directly instead of field dialogue scripts. */
 static bool advance_chapter(FieldGame *game) {
   static const uint8_t scripts[][4] = {
-    [1]={71,72,73}, [2]={87}, [3]={74,75}, [6]={68}, [8]={86}, [20]={88}
+    [1]={71,72,73}, [2]={87}, [3]={74,75}, [5]={140}, [6]={68},
+    [7]={77,78,79}, [8]={86}, [9]={89}, [20]={88}
   };
   unsigned index = game->chapter.index;
   if(index >= NARRATION_COUNT) return false;
   const Narration *part = &narrations[index];
+  unsigned direct = game->chapter.directScene;
   ConversationView *talk = &game->talk;
-  if(!game->chapter.narrating && !game->chapter.line) {
+  if(!direct && !game->chapter.narrating && !game->chapter.line) {
     game->chapter.narrating = true;
     *talk = (ConversationView){.cursor.script=part->script};
     return show_page(game);
   }
   game->chapter.narrating = false;
-  if(part->mode == RETURN_TO_FIELD) {
+  if(!direct && part->mode == RETURN_TO_FIELD) {
     Arrival start;
     FieldBattle *b = &game->battle;
     if(!story_arrival(&start, part->map) ||
@@ -200,15 +223,13 @@ static bool advance_chapter(FieldGame *game) {
     game->chapter.active = game->event.active = false;
     if(!arrive(game, start, -1)) return false;
     if(part->map != 5) return true;
-    if(!load_portrait(&b->portraits[1], F_PICCOLO) || !start_event(game, 78)) return false;
-    game->event.partyCount = 2;
-    return true;
+    return load_portrait(&b->portraits[1], F_PICCOLO) && start_event(game, 78);
   }
-  unsigned scene = part->scene;
-  if(part->mode != PLAY_SCENE || scene >= sizeof scripts / sizeof scripts[0] ||
+  unsigned scene = direct ? direct : part->scene;
+  if((!direct && part->mode != PLAY_SCENE) || scene >= sizeof scripts / sizeof scripts[0] ||
      (scene != 4 && !scripts[scene][0])) return false;
   unsigned line = game->chapter.line++;
-  if(part->scene == 4 && line < 4) {
+  if(scene == 4 && line < 4) {
     unsigned id = 158+line;
     *talk = (ConversationView){.cursor={.bank=1,.ended=true}};
     DialogueCue cue = {.kind=DIALOGUE_TEXT,.value=id,.text=message_text(1,id)};
@@ -216,7 +237,16 @@ static bool advance_chapter(FieldGame *game) {
   }
   unsigned script = scene == 4 ? 0 : scripts[scene][line];
   if(script) {
-    if(!line && scene != 8 && scene != 6) {
+    if(script == 79) {
+      Arrival start;
+      if(!story_arrival(&start, 7) || !arrive(game, start, -1)) return false;
+    } else if(scene == 9 || scene == 5) {
+      if(!select_field_appearance(&game->look, 9, -1, NULL, false) ||
+         !load_field_sprites(&game->sprites, game->look)) return false;
+    } else if(!line && scene == 7) {
+      game->look = (FieldAppearance){.fieldArt=9};
+      if(!load_field_sprites(&game->sprites, game->look)) return false;
+    } else if(!line && scene != 8 && scene != 6) {
       game->look = (FieldAppearance){.playerArt=scene == 20 ? 0 : 2,
                                      .fieldArt=scene == 20 ? 8 : scene == 2 ? 9 : 5};
       if(!load_field_sprites(&game->sprites, game->look)) return false;
@@ -224,15 +254,18 @@ static bool advance_chapter(FieldGame *game) {
     *talk = (ConversationView){.cursor.script=script};
     return show_page(game);
   }
+  if(scene == 5) return land_on_namek(game);
+  game->chapter.directScene = 0;
   /* The traced return skips narration 8 (map 20) after Shenron. */
   game->chapter.index += scene == 8 ? 2 : 1;
   game->chapter.line = 0;
   return advance_chapter(game);
 }
 
-static bool show_raditz_intro(FieldGame *game) {
+static bool show_fight_intro(FieldGame *game) {
   BattleIntro intro;
   if(!select_battle_intro(&intro, &game->event.cursor, game->battle.party.heroes)) return false;
+  if(intro.script == NO_DIALOGUE || !intro.script) return true;
   game->event.intro.active = game->event.intro.enemies = true;
   game->talk = (ConversationView){.cursor.script=intro.script};
   return show_page(game);
@@ -284,9 +317,25 @@ static bool step_field_event(FieldGame *game) {
     game->tick++;
     return true;
   }
+  if(game->field.animating) {
+    tick_story_flight(&game->field, game->tick++ & 1);
+    game->pose = game->field.animation.pose;
+    return true;
+  }
+  if(event->passing) {
+    tick_diagonal_pass(&event->pass, &event->cast, &event->walk);
+    if(event->pass.done) {
+      game->field.player.facing = event->walk.motion.facing;
+      game->pose = event->walk.pose;
+      event->passing = false;
+    }
+    game->tick++;
+    return true;
+  }
   if(event->walking) {
     StoryWalk *walk = &event->walk;
-    if(!tick_story_walk(walk, &rev1_story.paths[event->path], NULL, NULL, game->tick++))
+    if(!tick_story_walk(walk, &rev1_story.paths[event->path], &game->field.camera,
+                        &game->terrain.map, game->tick++))
       return false;
     game->field.player.position = walk->motion.position;
     game->field.player.facing = walk->motion.facing;
@@ -314,6 +363,13 @@ static bool step_field_event(FieldGame *game) {
   FieldLossRule rule;
   if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
   switch(cue.op) {
+    case STORY_SHARED_PALETTE: return apply_cast_command(&event->cast, cue);
+    case STORY_DIAGONAL_PASS: event->passing = true; return true;
+    case STORY_REFRESH_FIELD_CAST:
+      return refresh_walkers(&game->objects, -1, game->flags) &&
+             load_field_palettes(game->sprites.palettes, game->look);
+    case STORY_CHECK_CARD:
+      return apply_story_condition(&(DialogueState){.inventory=&game->inventory}, cue, game->flags);
     case STORY_FACE_PLAYER: {
       const PlayerMotion *player = &game->field.player;
       InteractionQuery query = {.position=player->position,.facing=player->facing,.map=game->objects.map};
@@ -328,10 +384,17 @@ static bool step_field_event(FieldGame *game) {
     case STORY_DELAY: event->delay = cue.value; return true;
     case STORY_ACTOR_ART:
       return load_story_art(&event->art, cue, event->tiles, sizeof event->tiles);
-    case STORY_WALK:
+    case STORY_TAKE_OFF: case STORY_LAND:
+      game->field.animation.pose = game->pose;
+      return begin_story_flight(&game->field, cue);
+    case STORY_PLAYER_POSE: game->pose = cue.value; return true;
+    case STORY_ABOVE_PLAYER:
+      return place_above_player(&event->cast, cue, game->field.player.position);
+    case STORY_WALK_WITH_SCROLL: case STORY_WALK:
       if(cue.value >= REV1_PATHS) return false;
       event->walk = (StoryWalk){.motion={.position=game->field.player.position,
-        .facing=game->field.player.facing},.pose=game->pose};
+        .facing=game->field.player.facing},.pose=game->pose,
+        .follow=cue.op == STORY_WALK_WITH_SCROLL};
       event->path = cue.value;
       event->walking = true;
       return true;
@@ -342,6 +405,16 @@ static bool step_field_event(FieldGame *game) {
     case STORY_SELECT_OPPONENT: case STORY_SAVE_OPPONENT:
       return apply_story_battle_state(&battle->story, &battle->party, cue, &event->partyCount,
                                       &battle->encounter.enemies.slots[0]);
+    case STORY_SWAP_ROSTER: {
+      WorldPoint position = game->field.player.position;
+      event->roster.incoming[0] = battle->party.saved[PATH_GOKU];
+      event->roster.incomingCount = 1;
+      return swap_story_roster(&event->roster, &battle->party, &event->partyCount,
+                               game->flags[0]&32 ? battle->story.basePowers : NULL,
+                               position, game->field.camera.position) &&
+             load_portrait(&battle->portraits[0], battle->party.heroes[0].type);
+    }
+    case STORY_SELECT_FIGHTERS: case STORY_RECALL_PARTY:
     case STORY_RECRUIT:
     case STORY_REVIVE_LEADER: case STORY_TRAIN_HERO:
       return apply_story_party(&battle->party, battle_rules(&battle->rules), cue, &event->partyCount);
@@ -363,19 +436,42 @@ static bool step_field_event(FieldGame *game) {
              show_page(game);
     case STORY_COUNT_WIN:
       return apply_story_condition(&game->training, cue, game->flags);
-    case STORY_RESET_TRAINING:
+    case STORY_RESET_SESSIONS: case STORY_RESET_TRAINING:
       return apply_story_view(&game->training, cue);
     case STORY_TRAINING_BATTLE:
     case STORY_BATTLE:
+      if(event->cursor.event == 17) {
+        /* Repack the walkers after the four recruit flags have been set.
+         * Vegeta and Nappa occupy slots zero and one in the next scene. */
+        if(event->cursor.battleStage == 1 &&
+           !refresh_walkers(&game->objects, -1, game->flags)) return false;
+        event->intro.active = event->intro.enemies = false;
+        event->cast = (StoryCast){0};
+      }
       if(!start_field_battle(game, event->cursor.group)) return false;
-      return event->cursor.event != 1 || show_raditz_intro(game);
+      switch(event->cursor.event) {
+        case 1: case 17: case 73: return show_fight_intro(game);
+        default: return true;
+      }
+    case STORY_HIDE_ENEMIES:
+      event->intro.active = event->intro.enemies = false;
+      event->cast = (StoryCast){0};
+      return true;
+    case STORY_INTERLUDE:
+      event->delay = 8;
+      return true;
+    /* The field camera stays parked during the separate battle view. */
+    case STORY_SAVE_VIEW: case STORY_RESTORE_VIEW: case STORY_LOCK_CAMERA:
+    case STORY_CHECK_PROGRESS: case STORY_SET_FLAGS: case STORY_BATTLE_STAGE:
+    case STORY_DIALOGUE_FRAME: case STORY_RESET_INTERLUDE_PART: case STORY_RESET_TEXT_TIMER:
+    case STORY_RESET_FLIGHT_PHASE: case STORY_SOUND: case STORY_NOOP:
     case STORY_SET_GROUP: case STORY_BATTLE_VARIANT: case STORY_INTRO_VARIANT:
       return true;
     case STORY_CALL: case STORY_RETURN: case STORY_RESTORE_BEFORE_BATTLE:
     case STORY_SKIP_INTRO:
       return true;
     case STORY_LOAD_BACKDROP:
-      if(event->cursor.event != 10 || event->cursor.group != 107) return false;
+      if(event->cursor.group != 107) return false;
       event->intro.active = true;
       return load_enemy_art(&battle->art[0], F_GOKU);
     case STORY_SHOW_SCREEN_ACTOR:
@@ -385,7 +481,8 @@ static bool step_field_event(FieldGame *game) {
       return replace_screen_leader(&event->cast, &game->actors, cue) &&
              load_screen_tiles(event->intro.sprites.tiles, cue, 0);
     case STORY_TRANSITION:
-      if(event->cursor.event == 10) {
+      if(event->cursor.event == 10 || event->cursor.event == 17) {
+        event->cast = (StoryCast){0};
         event->intro.active = false;
         return load_field_sprites(&game->sprites, game->look) &&
                load_player_poses(game->poses, game->look.playerKind);
@@ -413,16 +510,25 @@ static bool step_field_event(FieldGame *game) {
       game->pose = 6;
       event->cursor.awaitingBattle = true;
       event->cursor.victory = event->cursor.next;
-      return show_raditz_intro(game);
+      return show_fight_intro(game);
     }
     case STORY_PLAYER_ART: case STORY_OVERRIDE_PLAYER: case STORY_PLAYER_KIND:
       return apply_appearance(&game->look, cue);
     case STORY_FIELD_ART:
       return apply_appearance(&game->look, cue) && load_field_sprites(&game->sprites, game->look);
     case STORY_EFFECT:
-      if(cue.value != 1 && cue.value != 20 && cue.value != 8) return false;
+      switch(cue.value) {
+        case 1: game->chapter.index = 0; break;
+        case 20: game->chapter.index = 5; break;
+        case 8: game->chapter.index = 7; break;
+        case 7:
+          /* Vegeta's retreat precedes narration 124 without a title page. */
+          game->chapter.directScene = 7;
+          game->chapter.index = 11;
+          break;
+        default: return false;
+      }
       game->chapter.active = true;
-      game->chapter.index = cue.value == 8 ? 7 : cue.value == 20 ? 5 : 0;
       game->chapter.line = 0;
       game->chapter.narrating = false;
       return load_portrait(&game->chapter.kami, PORTRAIT_ELDER) &&
@@ -442,9 +548,6 @@ static bool step_field_event(FieldGame *game) {
         talk->inserts[2] = (TextSpan){talk->digits,training_digits(talk->digits, event->amount)};
       return show_page(game);
     case STORY_FIELD_DAMAGE:
-      event->partyCount = 0;
-      for(unsigned i = 0; i < ALLY_SLOTS; i++)
-        if(battle->party.heroes[i].active) event->partyCount++;
       return field_loss_rule(&rule, game->objects.map, game->building, 0) &&
         begin_field_damage(&event->damage, &battle->party, event->amount, cue, rule,
                            NULL, &battle->encounter.enemies, &battle->rules.catalog, 0);
@@ -789,6 +892,9 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
   bool fighting = game->battle.encounter.phase != NO_BATTLE;
+  if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
+     (game->event.cursor.event == 17 || game->event.cursor.event == 73))
+    game->event.intro.active = false;
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
   advance_wait(&game->battle.rng);
@@ -829,6 +935,12 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       start = (Arrival){route.map, route.arrival, field->player.facing};
       return arrive(game, start, -1);
     }
+  }
+  if(game->objects.map == 5 && update.step.contact.kind == CONTACT_EVENT &&
+     update.step.contact.target == 73) {
+    pause_flight(&field->player);
+    return save_party_power(game->battle.story.basePowers, game->battle.party.heroes) &&
+           start_event(game, 73);
   }
   if(update.step.walker && update.step.contact.kind == CONTACT_EVENT &&
      (update.step.contact.target == 1 || update.step.contact.target == 3))

@@ -510,6 +510,99 @@ static void recruit_on_earth(FieldGame *game, bool approachTien) {
   CHECK(step_field_game(game, confirm) && fight->phase == NO_BATTLE);
 }
 
+static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
+  static FieldGame backup;
+  static FieldScreen screen;
+  backup = *game;
+  Encounter *fight = &game->battle.encounter;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls wait = {.direction=FACE_NONE};
+  game->flags[0] = delay;
+  if(delay == 32) game->inventory.cards[0].type = CARD_DRAGON_RADAR;
+  game->field.player.position = (WorldPoint){1280,1120};
+  game->field.camera.position = (WorldPoint){1184,972};
+  for(unsigned i = 0; i < 32 && !game->event.active; i++)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_RIGHT}));
+  CHECK(game->event.active && game->event.cursor.event == 73);
+  unsigned waves = 0, lastStage = 255, scene = 0;
+  unsigned survivors = 0;
+  uint8_t order[ALLY_SLOTS] = {0};
+  const unsigned scripts[] = {77,78,79,124,89,125,140};
+  bool ambush = false, returned = false, fallback = false;
+  for(unsigned tick = 0; tick < 1800; tick++) {
+    FieldControls action = game->talk.visible || fight->phase != NO_BATTLE ? confirm : wait;
+    if(game->talk.visible) {
+      unsigned script = game->talk.cursor.script;
+      if(script == 144) returned = true;
+      if(scene < sizeof scripts / sizeof scripts[0] && script == scripts[scene]) scene++;
+    }
+    if(fight->phase == ENTER_COMMANDS && !game->talk.visible) {
+      unsigned stage = game->event.cursor.battleStage;
+      action = (FieldControls){.direction=FACE_NONE,.autoFight=true};
+      if(stage != lastStage) {
+        lastStage = stage;
+        CHECK(fight->storyEscape == ESCAPE_BLOCKED);
+        if(game->event.cursor.event == 73) {
+          CHECK(missing && !ambush && fight->group == 20);
+          CHECK(game->event.partyCount == 4 && fight->heroes[0].type == F_KRILLIN);
+          ambush = true;
+        } else {
+          CHECK(missing == ambush);
+          CHECK(fight->group == (waves < 3 ? 18+waves : 21));
+          if(!waves) {
+            CHECK(game->event.partyCount == (missing ? 2u : 6u)+!delay);
+            CHECK(fight->heroes[0].type == F_GOHAN && fight->heroes[1].type == F_PICCOLO);
+          }
+          if(stage == 10) {
+            CHECK(waves == (delay == 32 ? 4 : 3));
+            CHECK(game->event.partyCount == 1 && fight->heroes[0].type == F_GOKU57);
+            survivors = game->event.roster.departingCount;
+            for(unsigned i = 0; i < survivors; i++) order[i] = game->event.roster.departing[i].path;
+            CHECK(returned == (delay && delay != 32));
+          } else {
+            CHECK(returned == ((delay == 1 && waves >= 1) ||
+                               ((delay == 2 || delay == 4) && waves >= 2)));
+          }
+          waves++;
+          /* Exercise the full combat loop for early Goku and the second
+           * wave arrival. Inject wins for the weaker late teams. */
+          if(delay >= 8 || (stage == 10 && missing)) {
+            fight->phase = VICTORY;
+            action = confirm;
+          }
+        }
+      }
+    }
+    if(fight->phase == DEFEAT && game->event.cursor.event == 17) {
+      CHECK((delay == 1 || delay == 2) && lastStage == 10);
+      CHECK(delay != 2 || fallback);
+      CHECK(step_field_game(game, confirm) && game->objects.map == 0);
+      *game = backup;
+      return;
+    }
+    if(game->objects.map == 9 && !game->event.active) {
+      CHECK(scene == sizeof scripts / sizeof scripts[0]);
+      CHECK(game->field.player.position.x == 384 && game->field.player.position.y == 880);
+      CHECK(game->field.player.facing == FACE_RIGHT && game->event.pass.passes == 2);
+      CHECK(game->flags[0] == 64 && (game->flags[3]&128));
+      CHECK(game->inventory.count == backup.inventory.count+(delay != 32));
+      unsigned slot = delay == 32 ? 0 : game->inventory.count-1;
+      CHECK(game->inventory.cards[slot].type == CARD_DRAGON_RADAR);
+      CHECK(survivors && game->event.partyCount == survivors);
+      for(unsigned i = 0; i < survivors; i++) CHECK(game->battle.party.heroes[i].path == order[i]);
+      CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.cards=true}));
+      CHECK(game->bag.mode == BAG_BROWSE && render_field_game(game, screen));
+      *game = backup;
+      return;
+    }
+    CHECK(step_field_game(game, action));
+    const TurnResult *turn = &game->battle.last;
+    if(turn->transformed && turn->move.id != 0x33) fallback = true;
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(false);
+}
+
 static void test_raditz_routes(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -656,7 +749,10 @@ static void test_raditz_routes(void) {
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_DOWN}));
     CHECK(game.field.player.position.y > 56 && render_field_game(&game, screen));
     spar_with_piccolo(&game, approach);
+    invade_earth(&game, approach ? 0 : 1, true);
     recruit_on_earth(&game, approach);
+    if(approach) invade_earth(&game, 0, false);
+    else for(unsigned mask = 1; mask <= 32; mask *= 2) invade_earth(&game, mask, false);
   }
 }
 

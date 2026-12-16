@@ -153,14 +153,15 @@ bool begin_sparring(Encounter *battle, BattleRules rules, const FieldParty *part
   return true;
 }
 
-bool finish_sparring(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
-                     RandomStreams *rng, uint8_t phase) {
-  if(!battle || (battle->group != 29 && battle->group != 26 && battle->group != 27) || !party || !rng || !deck ||
+bool finish_temporary_battle(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
+                             RandomStreams *rng, uint8_t phase) {
+  if(!battle || (battle->group != 20 && battle->group != 29 &&
+                 battle->group != 26 && battle->group != 27) || !party || !rng || !deck ||
      (battle->phase != DEFEAT && battle->phase != PARTY_ESCAPED && battle->phase != VICTORY))
     return false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) party->heroes[i] = battle->heroes[i];
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) party->enemyTypes[i] = battle->enemies.slots[i].type;
-  if(battle->group != 29 && !party->heroes[0].hp) party->heroes[0].hp = 6;
+  if((battle->group == 26 || battle->group == 27) && !party->heroes[0].hp) party->heroes[0].hp = 6;
   party->hand = battle->hand;
   refill_hand(&party->hand, deck, rng, phase);
   battle->phase = NO_BATTLE;
@@ -681,9 +682,11 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     out->hit.hp = enemyActs ? hero->hp : enemy->hp;
     return true;
   }
-  if(order.transform && order.move.id != 0x33) return false;
   if(!out->moreTargets) turn->state = ALREADY_ACTED;
-  if(!enemyActs && out->move.id == 0x33) {
+  /* Auto requests Kaioken before it checks Ki. When the replacement
+   * costs too much the fighter still changes form, then uses the move
+   * that was already selected. */
+  if(!enemyActs && (order.transform || out->move.id == 0x33)) {
     if(hero->path || hero->type != 0x39 || !valid_type(&b->rules, 0x3a)) return false;
     b->basePower = hero->power;
     if(!boosted_power(b->rules.boosts, hero->level, turn->card.attack,
@@ -691,8 +694,11 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     hero->type = 0x3a;
     b->tactics.surcharge = true;
     out->transformed = true;
-    pay_move_cost(b, hero, enemy, out);
-    return true;
+    if(out->move.id == 0x33) {
+      pay_move_cost(b, hero, enemy, out);
+      return true;
+    }
+    player.power = hero->power;
   }
   if(out->move.id == 0x35 || out->move.id == 0x36) {
     if(enemyActs || hero->path != PATH_GOKU) return false;

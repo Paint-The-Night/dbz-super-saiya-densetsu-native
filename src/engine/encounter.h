@@ -220,10 +220,10 @@ bool load_story_opponent(Enemy *enemy, const StoryBattleState *state);
 bool begin_sparring(Encounter *battle, BattleRules rules, const FieldParty *party,
                     const EnemyFormation *formation, const StoryBattleState *state,
                     const StoryCursor *story, RandomStreams *rng);
-/* The party stays intact even after defeat. Event 4 handles revival
+/* Keep slots intact for the recall after Nappa. Event 4 handles revival
  * through its script. King Kai’s training revives the leader here. */
-bool finish_sparring(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
-                     RandomStreams *rng, uint8_t phase);
+bool finish_temporary_battle(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
+                             RandomStreams *rng, uint8_t phase);
 bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
                               StoryCommand cue, uint8_t *count, const Enemy *opponent);
 

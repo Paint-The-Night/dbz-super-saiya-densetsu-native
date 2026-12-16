@@ -723,8 +723,40 @@ exercise both paths. With flag 33, event 78 switches to event 10.
 Scripts 142–145 show Goku, replace Gohan’s portrait and restore the
 saved leader to the first free slot before field control resumes.
 The C scene uses a sky backdrop with the original standing pose.
-The other branch leaves Gohan and Piccolo together. The subsequent
-delayed appearances have yet to be connected.
+The other branch leaves Gohan and Piccolo together until event 17.
+
+In the standalone player, contact with Nappa or Vegeta starts event 73.
+In a Rev 1 run from the west, contact occurred at (1289, 1120). With
+all recruits present the game switched to event 17, script 146 and
+group 18. With none recruited, it instead loaded Krillin, Yamcha,
+Tien and Chiaotzu for group 20 with script 297. Keep the temporary
+slots intact through defeat so the recall can restore the field team.
+Script 345 introduces the main battle in that case.
+
+| Training count | When Goku joins |
+| --- | --- |
+| 0–15 | On the field before recruitment |
+| 16–17 | After the lone Saibaman |
+| 18–24 | After the five Saibamen |
+| 25–45 | After Nappa |
+| 46–255 | For the solo battle after the team faces Vegeta |
+
+The field tests set each arrival flag in turn. Two runs use Auto through
+Vegeta and reach Namek. Separate runs exercise defeat and restart.
+The three latest returns use injected victories to check progression,
+as do the solo fights in the two tests without recruits. Event 17 plays
+path 2 between takeoff and landing. Interludes use short waits while
+the original battle animations and camera changes remain pending.
+
+After the solo win, scene 7 runs scripts 77–79 before narration 124,
+scene 9, narration 125 and scene 5. The C player uses still poses and
+the smaller field ship. It restores the departing survivors on map 9
+and runs event 18. Two Rev 1 runs changed the marching order before
+scene 7. With paths 1, 2, 3, 5, 4, 6 the membership byte was $3E and
+the game played scripts 184 and 187. Putting path 6 third and path 3
+last gave $76 and scripts 185 and 303. Both parties had six heroes.
+Only the first five slots contribute to dialogue selection. After
+two diagonal passes, script 94 supplies a missing Dragon Radar.
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15
 `replace_screen_leader` overwrites slot 0 in one update. The test
@@ -2437,8 +2469,10 @@ compiled assets. It needs no cartridge image.
 
 The caller must keep other special effects and
 battle animations outside this loop. The engine supports the path-zero
-transformation through move $33. The AI branch that changes form even
-when the fighter cannot afford that move still stops before execution.
+transformation through move $33. When Auto requests Kaioken before the Ki check
+and cannot pay, the portable loop applies the form change and executes
+the original move. The field test exercises this fallback against Vegeta.
+The exact damage timing on this path still needs a cartridge comparison.
 See `tests/test_encounter.c`
 for synthetic battles and `tests/test_routes.c` for recorded inputs.
 The latter supplies scene delays, encounter seeds and reaction samples

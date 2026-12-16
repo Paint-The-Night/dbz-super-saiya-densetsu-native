@@ -114,7 +114,7 @@ attempt. After three wins, spar with him and speak to him again to
 learn Kaioken and the Spirit Bomb. The current route continues through
 Shenron’s wish and the Saiyans’ arrival. Goku can rejoin immediately
 if you finish training in fewer than 16 counts. Each gravity round
-and each sparring match costs one count. His later arrivals are pending.
+and each sparring match costs one count. Longer training delays his return until the battles below.
 
 Back on Earth, land and press Z facing the other fighters. You can
 recruit them in any order. These coordinates are in map pixels.
@@ -127,8 +127,16 @@ recruit them in any order. These coordinates are in map pixels.
 
 All four join at level 8. Press C to check the party. In battle,
 choose who acts with the five cards in your hand. Auto assigns
-cards to the strongest available fighters. The later story battles
-are still in development.
+cards to the strongest available fighters.
+
+Head north from Tien toward Nappa (1312, 1120) and Vegeta (1324, 1144).
+Land to the west and walk right toward Nappa. If you missed any of the
+four recruits, they face Nappa separately before control returns to
+your team. Fight one Saibaman, then five, then Nappa. With especially
+long training, your team faces Vegeta too. Goku fights Vegeta alone
+after the flight. Confirm the story pages to reach Namek. Your surviving
+companions land at (384, 880). The route currently ends with the two
+passing pods, the Dragon Radar and free movement on the landing map.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -161,7 +169,7 @@ Press Z after the result to return to the room.
 
 This slice starts on Earth after the opening. Field text is Japanese.
 The English command panel and turn timing are provisional. Other support
-card effects, battle animations, audio, saves, other worlds and full story
+card effects, battle animations, audio, saves, later Namek events and full story
 progression are still missing. Locations beyond Kame House can require
 unconnected scenes or services.
 See [field player checks](docs/portable.md#standalone-field-player).

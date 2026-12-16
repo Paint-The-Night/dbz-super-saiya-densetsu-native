@@ -55,6 +55,9 @@ typedef struct {
   StoryCursor cursor;
   TimedTraining gravity;
   unsigned rounds;
+  StoryRoster roster;
+  DiagonalPass pass;
+  bool passing;
   StoryCast cast;
   StoryBurst burst;
   StoryWalk walk;
@@ -107,7 +110,7 @@ typedef struct {
   unsigned tick, pose;
   struct {
     bool active, narrating;
-    unsigned index, line;
+    unsigned index, line, directScene;
     Portrait kami, popo;
   } chapter;
   int building;

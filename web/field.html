@@ -107,7 +107,7 @@ function draw(){
   const next=api.field_location();
   if(next===place)return;
   place=next;
-  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
+  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',9:'Namek',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
   el('hint').textContent=({
     0:'Walk down a little, then right to the door. Face up and confirm to enter. Fly north for a battle. Back stops flight.',
     1:'Choose a hero and a card, or use Auto at the first hero prompt. Confirm advances each action.',
@@ -117,7 +117,8 @@ function draw(){
     5:'Walk up to Piccolo and confirm with at least 14 HP to train. His damage carries over between attempts.',
     6:'Talk to King Kai to train. Visit his house to the right to recover. Speak to him again after each victory.',
     7:'Select a card and confirm. Reduce gravity to zero HP within the round limit. Confirm to advance each action.',
-    8:'Head south to Krillin, southeast to Yamcha, then farther south to Tien and Chiaotzu. Land and talk to each group to recruit them.',
+    8:'Recruit Krillin, Yamcha, Tien and Chiaotzu. Approach Nappa from the west, north of Tien, to start the battles.',
+    9:'Confirm to finish the landing scene. You can explore Namek here. Later story events are still in development.',
     37:'Talk across the counter to recover HP and Ki. Back returns to King Kai’s planet.',
     20:'Confirm to advance the conversation. Win the fight to rescue Mr. Popo, then finish talking to receive the Gohan card.',
     24:'Speak across the counter. The top choice is Battle Training. The lower choice is Ki Training.',

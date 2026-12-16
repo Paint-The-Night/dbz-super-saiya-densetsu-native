@@ -150,7 +150,9 @@ static void describe_battle(const FieldBattle *b, char line[48]) {
         strcpy(line, "RADITZ HELD   SELECT PICCOLO   A AUTO");
       else if(battle->raditz.phase == GOKU_COMMITTED)
         strcpy(line, "SELECT PICCOLO");
-      else strcpy(line, battle->hand.count == HAND_SIZE ? "SELECT HERO   A AUTO   R RUN" : "SELECT NEXT HERO");
+      else if(battle->hand.count != HAND_SIZE) strcpy(line, "SELECT NEXT HERO");
+      else strcpy(line, battle->storyEscape == ESCAPE_BLOCKED ?
+                  "SELECT HERO   A AUTO" : "SELECT HERO   A AUTO   R RUN");
       break;
     case CHOOSE_CARD: {
       BattleCard card = battle->hand.cards[menu->cursor];
@@ -229,6 +231,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   describe_battle(b, line);
   if(battle->phase == DEFEAT && (gravity || battle->group == 27))
     strcpy(line, gravity && battle->heroes[0].hp ? "TIME UP   Z RETURN" : "TRAINING ENDED   Z RETURN");
+  if(battle->phase == DEFEAT && game->event.active && game->event.cursor.event == 73)
+    strcpy(line, "DEFEAT   Z RETURN");
   line[40] = 0;
   box(&image, 0, 57, 256, 15, NAVY);
   print_line(&image, 128-3*strlen(line), 61, WHITE, line);
@@ -251,7 +255,9 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
       snprintf(line, sizeof line, "%s   %u DAMAGE   %s %u", name, t->damage.damage,
                t->countered ? "COUNTER" : "FOLLOW UP", t->reactionDamage.damage);
     else snprintf(line, sizeof line, "%s   %u DAMAGE", name, t->damage.damage);
-    line[40] = 0;
+    if(battle->phase == DEFEAT && game->event.active && game->event.cursor.event == 73)
+    strcpy(line, "DEFEAT   Z RETURN");
+  line[40] = 0;
     box(&image, 0, 72, 256, 13, NAVY);
     print_line(&image, 128-3*strlen(line), 74, GOLD, line);
   }
@@ -519,7 +525,24 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   ActorFrame frame = {0};
-  if(script == 86 || script == 68) {
+  if(script == 77 || script == 78 || script == 79) {
+    WorldPoint camera = script == 79 ? (WorldPoint){0,0} : (WorldPoint){768,768};
+    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+      terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
+                       FIELD_WIDTH, &screen[y][0][0]);
+    if(script == 79) {
+      if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
+                             game->tick)) return false;
+    } else {
+      draw_pose(&frame, actor_shape(PLAYER_0_06), 112, 124, 0, false, FIELD_HEIGHT, false);
+      draw_pose(&frame, actor_shape(script == 77 ? WALKER_19_0 : WALKER_19_2),
+                script == 77 ? 112 : 136, 96, 0, true, FIELD_HEIGHT, false);
+    }
+  } else if(script == 89 || script == 140) {
+    /* Use the field ship while the separate space panorama is pending. */
+    StoryCast ship = {.scenery={{.occupied=true,.kind=24,.position={128,114}}}};
+    if(!draw_story_cast(&frame, &game->actors, &ship, (WorldPoint){0}, 0, false)) return false;
+  } else if(script == 86 || script == 68) {
     BattleImage panel = {0};
     if(script == 86) {
       Portrait dragon;
@@ -571,14 +594,14 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     const FieldEvent *event = &game->event;
     const FieldBattle *battle = &game->battle;
     BattleImage image = battle->backdrop;
-    if(event->cursor.event == 10) {
+    if(event->cursor.group == 107) {
       memmove(image.color, image.color+48, 168*sizeof image.color[0]);
       box(&image, 0, 168, BATTLE_WIDTH, 56, 4 | (6<<5) | (10<<10));
     }
     if(event->intro.enemies) {
       const EnemyParty *actors = &battle->encounter.enemies;
       EnemyParty arrival = {0};
-      if(event->cursor.event == 10) {
+      if(event->cursor.group == 107) {
         arrival.slots[0] = (Enemy){.present=true,.type=F_GOKU,.position={128,132}};
         actors = &arrival;
       }
@@ -622,7 +645,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(game->field.animating || (p->flying && (p->stopped || game->tick%2)))
     draw_pose(&frame, &game->poses[0], p->position.x-camera.x, p->position.y-camera.y,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
-  if(game->event.burst.active &&
+  if((game->event.burst.active || game->event.passing ||
+      (game->event.cursor.event == 17 && game->event.cast.actors[0].present)) &&
      !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, false))
     return false;
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},

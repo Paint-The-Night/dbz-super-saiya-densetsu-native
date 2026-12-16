@@ -37,6 +37,7 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
 }
 
 unsigned field_location(void) {
+  if(game.event.intro.active && game.objects.map == 5) return 8;
   if(game.event.intro.active) return game.event.cursor.event == 10 ? 4 : 3;
   if(game.battle.encounter.phase != NO_BATTLE) return game.battle.encounter.group == 26 ? 7 : 1;
   if(game.building >= 0) return 16 + game.building;
@@ -44,5 +45,6 @@ unsigned field_location(void) {
   if(game.chapter.active) return 4;
   if(game.objects.map == 7) return 6;
   if(game.objects.map == 5) return 8;
+  if(game.objects.map == 9) return 9;
   return game.objects.map == 3 ? 5 : 0;
 }
