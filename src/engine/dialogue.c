@@ -182,7 +182,7 @@ bool discard_support_card(SupportInventory *inventory, unsigned slot) {
 static void heal_party(Hero heroes[ALLY_SLOTS]) {
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero *hero = &heroes[i];
-    if(!hero->active || !hero->hp) continue;
+    if(!hero_available(hero)) continue;
     hero->hp = hero->maxHp;
     hero->ki = hero->maxKi;
   }
@@ -190,7 +190,7 @@ static void heal_party(Hero heroes[ALLY_SLOTS]) {
 
 static bool has_intro_hero(const Hero *heroes, unsigned path, bool living) {
   for(unsigned i = 0; i < ALLY_SLOTS; i++)
-    if(heroes[i].active && heroes[i].path == path && (!living || heroes[i].hp)) return true;
+    if(heroes[i].active && heroes[i].path == path && (!living || hero_available(&heroes[i]))) return true;
   return false;
 }
 
@@ -327,7 +327,7 @@ bool apply_story_condition(DialogueState *state, StoryCommand cue, uint8_t flags
     if(!state->heroes || cue.target >= 256) return false;
     for(unsigned i = 0; i < ALLY_SLOTS; i++) {
       const Hero *hero = &state->heroes[i];
-      if(hero->active && hero->path == cue.value && (!cue.detail || hero->hp)) {
+      if(hero->active && hero->path == cue.value && (!cue.detail || hero_available(hero))) {
         flags[cue.target/8] |= 1u<<(cue.target%8);
         return true;
       }
@@ -492,7 +492,7 @@ TraineeResult choose_trainee(DialogueState *state, unsigned *slot, unsigned pres
   *slot = 3*y+x;
   if(pressed & (1u<<PAD_A)) {
     const Hero *hero = &state->heroes[*slot];
-    if(!hero->active || !hero->hp || hero->path >= 8) return INVALID_TRAINEE;
+    if(!hero_available(hero) || hero->path >= 8) return INVALID_TRAINEE;
     state->trainingAccess = 0x60;
     return START_KI;
   }
@@ -513,7 +513,7 @@ static unsigned ki_tier(unsigned presses) {
 bool start_ki_exercise(KiExercise *exercise, const DialogueState *state) {
   if(!state->heroes || !state->sessionsLeft || exercise->stage != KI_NOT_STARTED) return false;
   const Hero *hero = state->heroes;
-  if(!hero->active || !hero->hp || hero->path >= 8) return false;
+  if(!hero_available(hero) || hero->path >= 8) return false;
   *exercise = (KiExercise){.stage=hero->ki < hero->maxKi/2 ? KI_TOO_LOW : KI_RUNNING};
   return true;
 }
@@ -537,7 +537,7 @@ bool resolve_ki_exercise(KiExercise *exercise, DialogueState *state) {
   static const uint8_t gain[] = {0,1,2,3,5};
   /* The cost uses the old maximum. A miss still costs ten percent. */
   unsigned cost = (unsigned)hero->maxKi * (tier+1) / 10;
-  if(!hero->active || !hero->hp || hero->path >= 8 || hero->ki < cost) return false;
+  if(!hero_available(hero) || hero->path >= 8 || hero->ki < cost) return false;
   exercise->stage = tier ? KI_GAINED : KI_MISSED;
   exercise->gain = gain[tier];
   exercise->spent = cost;
@@ -550,7 +550,7 @@ bool resolve_ki_exercise(KiExercise *exercise, DialogueState *state) {
 uint8_t training_fee(const Hero heroes[ALLY_SLOTS]) {
   unsigned highest = 0;
   for(unsigned i = 0; i < ALLY_SLOTS; i++)
-    if(heroes[i].active && heroes[i].hp && heroes[i].level > highest) highest = heroes[i].level;
+    if(hero_available(&heroes[i]) && heroes[i].level > highest) highest = heroes[i].level;
   if(highest > 40) return 50;
   return highest ? 10*((highest+9)/10) : 10;
 }

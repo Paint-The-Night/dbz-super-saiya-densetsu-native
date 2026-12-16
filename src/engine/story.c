@@ -106,6 +106,9 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
     case STORY_WALK: case STORY_MOVE_ACTOR:
       next.cameraLocked = false;
       break;
+    case STORY_SELECT_FIGHTERS:
+      command.value = (flags[4]&8) ? (flags[3]>>1)&15 : flags[2]&15;
+      break;
     case STORY_FLANK_PLAYER:
       next.inserts[0] = (flags[3]&16) ? 0x802e : 0x802b;
       break;
@@ -300,6 +303,13 @@ bool tick_story_walk(StoryWalk *walk, const StoryPath *path, FollowCamera *camer
     static const uint8_t poses[] = {4,6,8,8};
     walk->pose = poses[walk->motion.facing] + ((frame/4)&1);
   }
+  return true;
+}
+
+bool place_story_guest(StoryCast *cast, Facing facing) {
+  if(!cast || cast->walking || (unsigned)facing >= FACE_NONE) return false;
+  WorldPoint position = facing == FACE_UP ? (WorldPoint){104,88} : (WorldPoint){116,100};
+  cast->actors[0] = (SceneActor){.present=true,.kind=41,.motion={.position=position}};
   return true;
 }
 

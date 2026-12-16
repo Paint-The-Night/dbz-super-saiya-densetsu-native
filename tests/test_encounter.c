@@ -31,6 +31,8 @@ static void confirm_default(Encounter *battle) {
 static void test_retarget_and_growth(void) {
   Hero heroes[ALLY_SLOTS] = {[0]=hero, [1]=hero, [3]=hero};
   heroes[1].hp = 0;
+  heroes[2] = hero;
+  heroes[2].withdrawn = true;
   EnemyParty party = {.count=2, .slots={[1]=rival,[4]=rival}};
   party.slots[1].hp = party.slots[4].hp = 1;
   PlayerHand hand = {.count=2, .cards={{6,2,3},{5,2,3}}};
@@ -50,6 +52,8 @@ static void test_retarget_and_growth(void) {
   CHECK(result.actor.slot == 3 && result.target == 4 && battle.phase == VICTORY);
   CHECK(battle.heroes[0].experience == 14 && battle.heroes[3].experience == 14);
   CHECK(!battle.heroes[1].experience && !battle.heroes[1].hp);
+  CHECK(!battle.heroes[2].experience && battle.heroes[2].hp == 100);
+  CHECK(!battle.menu.heroes[2].available);
   CHECK(battle.heroes[3].level == 2 && battle.heroes[3].power == 420);
   CHECK(!play_turn(&battle, &rng, (TurnInput){0}, &result));
   CHECK(battle.heroes[0].experience == 14);

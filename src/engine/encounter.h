@@ -150,6 +150,8 @@ bool begin_story_encounter(Encounter *battle, BattleRules rules, const FieldPart
  * copy so a rematch retains damage without changing the party save. */
 typedef struct {
   Hero savedOpponent;
+  Hero reserves[ALLY_SLOTS];
+  unsigned reserveCount;
   uint32_t basePowers[GROWTH_PATHS];
 } StoryBattleState;
 

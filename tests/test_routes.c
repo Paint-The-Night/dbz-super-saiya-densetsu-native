@@ -1039,8 +1039,6 @@ static void test_scene_battle(void) {
   CHECK(cursor.ended && lines && transitions == 2 && !cast.actors[0].present && flags[3] == 32);
 }
 
-/* Follow the event across repeated visits. Battle results are supplied
- * at the script boundary so the test isolates the training rules. */
 /* Event 60 branches on prior visits and the presence of path two. */
 static void test_training_scene(void) {
   StoryAssets data;
@@ -1092,6 +1090,8 @@ static void test_training_scene(void) {
   }
 }
 
+/* Follow the event across repeated visits. Battle results are supplied
+ * at the script boundary so the test isolates the training rules. */
 static void test_gravity_route(void) {
   StoryAssets story;
   BattleAssets assets;
@@ -1220,6 +1220,128 @@ static void test_rematch(void) {
     if(!visit) CHECK(party.heroes[0].hp == 6 && story.attempts == 1);
   }
   CHECK(selections == 1 && fights == 2 && party.heroes[0].level == 9);
+}
+
+/* Event 73 gives the missing recruits one battle before event 17.
+ * Exercise both flag layouts and every subset of the four fighters. */
+static void test_temporary_party(void) {
+  StoryAssets data;
+  BattleAssets assets;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom));
+  StoryProgram program = story_program(&data);
+  BattleRules rules = battle_rules(&assets);
+  const unsigned paths[] = {3,5,4,6};
+  for(unsigned trial = 0; trial < 32; trial++) {
+    FieldParty party;
+    starting_party(&party, &assets);
+    for(unsigned i = 0; i < 4; i++) {
+      unsigned path = paths[i];
+      CHECK(create_hero(&party.saved[path], assets.growth, &assets.catalog, path, 9));
+    }
+    uint8_t flags[STORY_BYTES] = {0}, count = 2;
+    unsigned mask = trial&15;
+    if(trial < 16) flags[2] = mask;
+    else {
+      flags[4] = 8;
+      flags[3] = 32+2*mask;
+    }
+    StoryCursor story;
+    CHECK(begin_story(&story, &program, 73));
+    unsigned battles = 0;
+    for(unsigned i = 0; i < 32 && story.event == 73; i++) {
+      StoryCommand cue;
+      CHECK(step_story(&story, &program, flags, &cue));
+      switch(cue.op) {
+        case STORY_SELECT_FIGHTERS: {
+          CHECK(cue.value == mask && apply_story_party(&party, rules, cue, &count));
+          unsigned slot = 0;
+          for(unsigned j = 0; j < 4; j++)
+            if(!(mask & (1u<<j))) CHECK(party.heroes[slot++].path == paths[j]);
+          CHECK(count == slot);
+          break;
+        }
+        case STORY_BATTLE: {
+          Encounter battle = {0};
+          RandomStreams rng = {0x5869,0x7fcd};
+          CHECK(story.group == 20 && story.escape == ESCAPE_BLOCKED);
+          CHECK(begin_story_encounter(&battle, rules, &party, assets.groups,
+                                      REV1_GROUPS, &story, true, &rng));
+          play_auto_rounds(&battle, &assets.deck, &rng);
+          CHECK(battle.phase == DEFEAT || battle.phase == VICTORY);
+          CHECK(resolve_story_battle(&story, battle.phase == VICTORY));
+          for(unsigned j = 0; j < count; j++) party.heroes[j] = battle.heroes[j];
+          battles++;
+          break;
+        }
+        case STORY_RECALL_PARTY:
+          CHECK(apply_story_party(&party, rules, cue, &count));
+          for(unsigned j = 0; j < 4; j++)
+            CHECK(hero_available(&party.saved[paths[j]]) == !!(mask & (1u<<j)));
+          break;
+        case STORY_CHECK_PROGRESS: case STORY_SET_FLAG: case STORY_IF_FLAG:
+        case STORY_FIXED_BATTLE: case STORY_DELAY: case STORY_CHANGE_EVENT: break;
+        default: CHECK(false);
+      }
+    }
+    CHECK(story.event == 17 && battles == (mask != 15));
+    CHECK(count == 2 && party.heroes[0].path == 0 && party.heroes[1].path == 2);
+  }
+}
+
+static void test_guest_event(void) {
+  StoryAssets data;
+  BattleAssets assets;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom));
+  StoryProgram program = story_program(&data);
+  FieldParty party;
+  starting_party(&party, &assets);
+  StoryCursor cursor;
+  StoryCast cast = {0};
+  uint8_t flags[STORY_BYTES] = {0}, count = 2;
+  CHECK(begin_story(&cursor, &program, 19));
+  unsigned lastMessage = 0;
+  for(unsigned step = 0; !cursor.ended && step < 40; step++) {
+    StoryCommand cue;
+    CHECK(step_story(&cursor, &program, flags, &cue));
+    switch(cue.op) {
+      case STORY_ADD_GUEST:
+        CHECK(apply_story_party(&party, battle_rules(&assets), cue, &count));
+        CHECK(place_story_guest(&cast, FACE_UP));
+        CHECK(cast.actors[0].present && cast.actors[0].motion.position.y == 88);
+        break;
+      case STORY_CLEAR_SCENE_ACTOR: CHECK(apply_cast_command(&cast, cue)); break;
+      case STORY_DIALOGUE: lastMessage = cue.value; break;
+      case STORY_SET_FLAG: case STORY_IF_FLAG: case STORY_DELAY: case STORY_JUMP:
+      case STORY_CLEAR_WINDOW: case STORY_ACTOR_ART: case STORY_END: break;
+      default: CHECK(false);
+    }
+  }
+  CHECK(cursor.ended && lastMessage == 189 && !cast.actors[0].present);
+  CHECK(party.heroes[2].path == 12 && party.heroes[2].hp == 51 && count == 2);
+  party.heroes[2].hp = 23;
+  party.heroes[2].ki = 4;
+  FieldObjects objects = {0};
+  objects.walkers[0] = (WorldObject){.occupied=true,.kind=39};
+  CHECK(begin_story(&cursor, &program, 21));
+  for(unsigned step = 0; !cursor.ended && step < 40; step++) {
+    StoryCommand cue;
+    CHECK(step_story(&cursor, &program, flags, &cue));
+    switch(cue.op) {
+      case STORY_RECRUIT_PAIR:
+        CHECK(apply_story_party(&party, battle_rules(&assets), cue, &count));
+        break;
+      case STORY_REMOVE_KIND: CHECK(apply_story_actor(&objects, cue, NULL)); break;
+      case STORY_DIALOGUE: lastMessage = cue.value; break;
+      case STORY_SET_FLAG: case STORY_IF_FLAG: case STORY_SET_INSERT_BYTE:
+      case STORY_SET_NUMBER_DIGIT: case STORY_END: break;
+      default: CHECK(false);
+    }
+  }
+  CHECK(cursor.ended && lastMessage == 208 && !objects.walkers[0].occupied);
+  CHECK(count == 4 && party.heroes[2].path == 9 && party.heroes[3].path == 10);
+  CHECK(party.heroes[4].path == 12 && party.heroes[4].hp == 23 && party.heroes[4].ki == 4);
 }
 
 static void test_room_and_cast(void) {
@@ -1768,6 +1890,8 @@ int main(int argc, char **argv) {
   test_training_scene();
   test_story_conditions();
   test_room_and_cast();
+  test_temporary_party();
+  test_guest_event();
   test_rematch();
   test_saiyan_branches();
   test_scene_battle();

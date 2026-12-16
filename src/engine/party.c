@@ -11,6 +11,7 @@ unsigned recruit_hero(FieldParty *party, BattleRules rules, unsigned path, unsig
 }
 
 static void heal(Hero *hero) {
+  hero->withdrawn = false;
   hero->hp = hero->maxHp;
   hero->ki = hero->maxKi;
 }
@@ -39,7 +40,7 @@ static void save_order(FieldParty *party) {
   party->previousCount = 0;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero hero = party->heroes[i];
-    if(hero.active && hero.hp) party->previousOrder[party->previousCount++] = hero.path;
+    if(hero_available(&hero)) party->previousOrder[party->previousCount++] = hero.path;
   }
 }
 
@@ -60,7 +61,7 @@ static bool valid_power_paths(const Hero heroes[ALLY_SLOTS]) {
   if(!heroes) return false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &heroes[i];
-    if(hero->active && hero->hp && hero->path >= GROWTH_PATHS) return false;
+    if(hero_available(hero) && hero->path >= GROWTH_PATHS) return false;
   }
   return true;
 }
@@ -69,7 +70,7 @@ bool save_party_power(uint32_t powers[GROWTH_PATHS], const Hero heroes[ALLY_SLOT
   if(!powers || !valid_power_paths(heroes)) return false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &heroes[i];
-    if(hero->active && hero->hp) powers[hero->path] = hero->power;
+    if(hero_available(hero)) powers[hero->path] = hero->power;
   }
   return true;
 }
@@ -78,7 +79,7 @@ bool restore_party_power(Hero heroes[ALLY_SLOTS], const uint32_t powers[GROWTH_P
   if(!powers || !valid_power_paths(heroes)) return false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero *hero = &heroes[i];
-    if(hero->active && hero->hp) hero->power = powers[hero->path];
+    if(hero_available(hero)) hero->power = powers[hero->path];
   }
   return true;
 }
@@ -99,10 +100,68 @@ bool load_story_opponent(Enemy *enemy, const StoryBattleState *state) {
   return true;
 }
 
+/* The two regrouping scenes scan the same priority list. One swaps
+ * Piccolo into the lead first. The other excludes everyone who was
+ * already in the original marching order. */
+static bool gather_allies(StoryBattleState *state, FieldParty *party,
+                          bool lead, uint8_t *count) {
+  static const uint8_t priority[] = {1,3,4,5,6,7,11};
+  FieldParty next = *party;
+  if(!snapshot_party(&next, false)) return false;
+  unsigned index = 0;
+  while(index < next.previousCount && next.previousOrder[index] != 2) index++;
+  unsigned size = 0;
+  if(lead) {
+    if(index == next.previousCount) return false;
+    next.previousOrder[index] = next.previousOrder[0];
+    next.previousOrder[0] = 2;
+    for(unsigned i = 0; i < next.previousCount; i++)
+      next.heroes[i] = next.saved[next.previousOrder[i]];
+    size = 1;
+  } else {
+    if(index < next.previousCount) state->basePowers[2] = next.saved[2].power;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
+  }
+  for(unsigned i = 0; i < sizeof priority; i++) {
+    unsigned path = priority[i];
+    Hero hero = next.saved[path];
+    if(!hero_available(&hero)) continue;
+    if(!lead) {
+      unsigned j = 0;
+      while(j < next.previousCount && next.previousOrder[j] != path) j++;
+      if(j < next.previousCount) continue;
+    }
+    next.heroes[size++] = hero;
+  }
+  *count = size;
+  *party = next;
+  return true;
+}
+
+static bool solo_leader(StoryBattleState *state, FieldParty *party, uint8_t *count) {
+  if(!snapshot_party(party, false)) return false;
+  state->reserveCount = 0;
+  Hero leader = {0};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero hero = party->heroes[i];
+    party->heroes[i] = (Hero){0};
+    if(!hero_available(&hero)) continue;
+    if(!hero.path) leader = hero;
+    else state->reserves[state->reserveCount++] = hero;
+  }
+  party->heroes[0] = leader;
+  *count = leader.active;
+  return true;
+}
+
 bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
                               StoryCommand cue, uint8_t *count, const Enemy *opponent) {
   if(!state || !party) return false;
   switch(cue.op) {
+    case STORY_SOLO_LEADER:
+      return count && solo_leader(state, party, count);
+    case STORY_LEAD_WITH_PICCOLO: case STORY_GATHER_ALLIES:
+      return count && gather_allies(state, party, cue.op == STORY_LEAD_WITH_PICCOLO, count);
     case STORY_SELECT_OPPONENT:
       if(cue.value >= GROWTH_PATHS) return false;
       state->savedOpponent = party->saved[cue.value];
@@ -136,12 +195,65 @@ bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
   return true;
 }
 
+static int restore_order(FieldParty *party, bool omitLeader);
+
 bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, uint8_t *count) {
   if(!party || !count) return false;
   FieldParty next = *party;
   unsigned path = cue.value;
+  if(cue.op == STORY_RECRUIT_PAIR) {
+    unsigned slot = 0;
+    while(slot < ALLY_SLOTS && hero_available(&party->heroes[slot]) &&
+          party->heroes[slot].path != 12) slot++;
+    if(slot == ALLY_SLOTS) return true;
+    /* Insert ahead of the guest. The original assumes three free
+     * records starting here. Reject an invalid custom party safely. */
+    if(slot+2 >= ALLY_SLOTS) return false;
+    next.heroes[slot+2] = party->heroes[slot];
+    for(unsigned i = 0; i < 2; i++) {
+      Hero *hero = &next.heroes[slot+i];
+      if(!create_hero(hero, rules.growth, rules.catalog, 9+i, 1)) return false;
+      hero->experience = 0;
+    }
+    *party = next;
+    *count += 2;
+    return true;
+  }
+  if(cue.op == STORY_ADD_GUEST) {
+    unsigned slot = 0;
+    while(slot+1 < ALLY_SLOTS && party->heroes[slot].active) slot++;
+    party->heroes[slot] = (Hero){.active=true,.path=12,.type=84,.rating=1,
+                                .hp=51,.maxHp=51,.ki=6,.maxKi=6};
+    return true;
+  }
+  if(cue.op == STORY_SELECT_FIGHTERS) {
+    static const uint8_t paths[] = {3,5,4,6};
+    if(cue.value > 15 || !snapshot_party(&next, false)) return false;
+    unsigned size = 0;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
+    for(unsigned i = 0; i < sizeof paths; i++) {
+      if(cue.value & (1u<<i)) continue;
+      Hero hero = next.saved[paths[i]];
+      hero.path = paths[i];
+      next.heroes[size++] = hero;
+    }
+    *party = next;
+    *count = size;
+    return true;
+  }
+  if(cue.op == STORY_RECALL_PARTY) {
+    for(unsigned i = 0; i < 4 && next.heroes[i].active; i++) next.heroes[i].withdrawn = true;
+    if(!snapshot_party(&next, true)) return false;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
+    int size = restore_order(&next, false);
+    if(size < 0) return false;
+    *party = next;
+    *count = size;
+    return true;
+  }
   if(cue.op == STORY_REVIVE_LEADER) {
     party->heroes[0].active = true;
+    party->heroes[0].withdrawn = false;
     if(!party->heroes[0].hp) party->heroes[0].hp = cue.value;
     return true;
   }
@@ -152,7 +264,7 @@ bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, u
        * living hero on this path changes form. */
       for(unsigned i = 0; i < ALLY_SLOTS; i++) {
         Hero *hero = &next.heroes[i];
-        if(!hero->active || !hero->hp || hero->path != path) continue;
+        if(!hero_available(hero) || hero->path != path) continue;
         hero->type = cue.detail;
         break;
       }
@@ -197,7 +309,7 @@ bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, u
       if(!snapshot_party(&next, true)) return false;
       for(unsigned i = 0; i < ALLY_SLOTS; i++) {
         Hero hero = next.heroes[i];
-        if(!hero.active || !hero.hp || hero.path != path) continue;
+        if(!hero_available(&hero) || hero.path != path) continue;
         for(unsigned j = i+1; j < ALLY_SLOTS; j++) next.heroes[j-1] = next.heroes[j];
         next.heroes[ALLY_SLOTS-1] = (Hero){0};
         if(path != 12) (*count)--;
@@ -236,7 +348,7 @@ static int restore_order(FieldParty *party, bool omitLeader) {
 bool begin_ki_training(FieldParty *party, unsigned slot) {
   if(!party || slot >= ALLY_SLOTS) return false;
   const Hero trainee = party->heroes[slot];
-  if(!trainee.active || !trainee.hp || trainee.path >= 8) return false;
+  if(!hero_available(&trainee) || trainee.path >= 8) return false;
   FieldParty next = *party;
   if(!save_party(&next, false)) return false;
   next.heroes[0] = next.saved[trainee.path];
@@ -296,7 +408,7 @@ static int assemble_party(FieldParty *party, BattleRules rules, unsigned map, bo
       unsigned count = 0;
       for(unsigned i = 0; i < sizeof paths; i++) {
         Hero hero = saved[paths[i]];
-        if(!hero.active || !hero.hp) continue;
+        if(!hero_available(&hero)) continue;
         heroes[count] = hero;
         if(paths[i] != 12) count++;
       }

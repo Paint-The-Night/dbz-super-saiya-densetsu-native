@@ -14,11 +14,11 @@ static void open_commands(Encounter *b) {
   b->round = (BattleRound){0};
   HeldCharge held = b->menu.charge;
   held.active = held.active && b->tactics.charging && held.hero < ALLY_SLOTS &&
-                b->heroes[held.hero].active && b->heroes[held.hero].hp;
+                hero_available(&b->heroes[held.hero]);
   b->menu = (CommandMenu){.charge=held, .pathZeroSurcharge=b->tactics.surcharge};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &b->heroes[i];
-    if(!hero->active || !hero->hp) continue;
+    if(!hero_available(hero)) continue;
     b->menu.heroes[i] = (CommandHero){
       .available=true, .rating=hero->rating, .school=b->rules.catalog->types[hero->type].school,
       .moves=&b->rules.moves[hero->type], .ki=hero->ki, .path=hero->path
@@ -49,7 +49,7 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
       b.basePower = heroes[i].power;
       if(heroes[i].type == 0x3a) b.surchargeDue = b.tactics.surcharge = true;
     }
-    if(heroes[i].hp) living++;
+    if(hero_available(&heroes[i])) living++;
   }
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *enemy = &enemies->slots[i];
@@ -68,7 +68,7 @@ static void team_power(const Encounter *b, uint32_t *partyPower, uint32_t *enemy
   Combatants heroes = {0}, enemies = {0};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &b->heroes[i];
-    if(hero->active && hero->hp) heroes.power[heroes.count++] = hero->power;
+    if(hero_available(hero)) heroes.power[heroes.count++] = hero->power;
   }
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *enemy = &b->enemies.slots[i];
@@ -164,7 +164,7 @@ bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
     }
     if(hero.path >= GROWTH_PATHS) return false;
     if(hero.type == 0x3a) hero.type = 0x39;
-    if(!hero.hp) {
+    if(!hero_available(&hero)) {
       next.saved[hero.path] = hero;
       continue;
     }
@@ -232,7 +232,7 @@ bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, 
    * shared cards ran out before reaching that slot. */
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &b.heroes[i];
-    if(!hero->active || hero->path != 7) continue;
+    if(!hero_available(hero) || hero->path != 7) continue;
     if(hero->type == 0x4a && b.round.allies[i].state == UNCOMMITTED) {
       if(!deck || !rng) return false;
       BattleCard card = draw_player_card(deck, rng, phase);
@@ -331,7 +331,7 @@ static bool plan_moves(Encounter *b, RandomStreams *rng) {
     if(!hero->active) continue;
     view.heroCount = i + 1;
     view.heroes[i] = (TacticalHero){
-      .active=hero->hp != 0, .marked=b->marked[i], .path=hero->path,
+      .active=hero_available(hero), .marked=b->marked[i], .path=hero->path,
       .school=b->rules.catalog->types[hero->type].school, .power=hero->power,
       .hp=hero->hp, .maxHp=hero->maxHp, .maxKi=hero->maxKi
     };
@@ -361,7 +361,7 @@ static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
   if(hero) {
     b->round.allies[slot].state = UNCOMMITTED;
     for(unsigned i = 0; i < ALLY_SLOTS; i++)
-      if(b->heroes[i].active && b->heroes[i].hp) return true;
+      if(hero_available(&b->heroes[i])) return true;
     b->phase = DEFEAT;
     return true;
   }
@@ -370,7 +370,7 @@ static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
   b->round.enemies[slot].state = UNCOMMITTED;
   if(--b->enemies.count) return true;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-    if(!b->heroes[i].hp) continue;
+    if(!hero_available(&b->heroes[i])) continue;
     if(award_experience(&b->heroes[i], b->rules.growth, b->rewards.experience) == INVALID_GROWTH)
       return false;
   }
@@ -542,7 +542,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   if(ally >= ALLY_SLOTS || foe >= ENEMY_SLOTS) return false;
   Hero *hero = &b->heroes[ally];
   Enemy *enemy = &b->enemies.slots[foe];
-  if(!hero->active || !hero->hp || !enemy->present) return false;
+  if(!hero_available(hero) || !enemy->present) return false;
 
   const EnemyType *stats = &b->rules.catalog->types[hero->type];
   Fighter player = {

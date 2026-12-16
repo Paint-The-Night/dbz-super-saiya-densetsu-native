@@ -48,7 +48,9 @@ typedef enum {
   STORY_FREEZE_CAST, STORY_CLEAR_FROZEN_CAST, STORY_RESUME_WALKERS,
   STORY_SELECT_OPPONENT, STORY_SAVE_OPPONENT, STORY_REVIVE_LEADER,
   STORY_RETURN_LEADER, STORY_KI_EXERCISE, STORY_RESTORE_POWER,
-  STORY_RESET_FORM, STORY_OP_COUNT
+  STORY_RESET_FORM, STORY_ADD_GUEST, STORY_RECRUIT_PAIR, STORY_SOLO_LEADER,
+  STORY_LEAD_WITH_PICCOLO, STORY_GATHER_ALLIES, STORY_SELECT_FIGHTERS,
+  STORY_RECALL_PARTY, STORY_OP_COUNT
 } StoryOp;
 
 typedef struct {
@@ -177,6 +179,7 @@ typedef struct {
 
 /* Paths and actor art are supplied by the host. The first clear slot
  * ends the scene's world-space drawing pass, even if later slots exist. */
+bool place_story_guest(StoryCast *cast, Facing facing);
 bool place_above_player(StoryCast *cast, StoryCommand cue, WorldPoint player);
 bool apply_cast_command(StoryCast *cast, StoryCommand cue);
 bool tick_cast(StoryCast *cast, const StoryPath *path);

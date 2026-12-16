@@ -614,6 +614,21 @@ static void test_story_commands(void) {
           run(0x03ac41);
           CHECK(!ram[0x1da]);
           break;
+        case STORY_ADD_GUEST: {
+          StoryCast cast = {0};
+          FieldParty party = {0};
+          uint8_t count = ram[0x1bb] = 2;
+          ram[0xd59] = trial;
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(apply_story_party(&party, (BattleRules){0}, cue, &count));
+          CHECK(place_story_guest(&cast, trial));
+          CHECK(count == ram[0x1bb] && ram[0xb01] == party.heroes[0].type);
+          CHECK((ram[0x1671]&63) == cast.actors[0].kind);
+          CHECK(same_point(0x1673, cast.actors[0].motion.position));
+          compare_cast(&cast, (WorldPoint){0}, trial*16, false);
+          break;
+        }
         case STORY_KI_EXERCISE: {
           FieldParty party = {0};
           unsigned slot = trial ? 7 : 0;
@@ -1083,7 +1098,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 53 && handlers == 45);
+  CHECK(scenes == 45 && handlers == 38);
   printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }

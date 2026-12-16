@@ -27,7 +27,13 @@ typedef struct {
   uint8_t type, path, level, rating;
   uint32_t experience, power;
   uint16_t hp, maxHp, ki, maxKi;
+  /* Story events can withdraw a fighter without draining their HP. */
+  bool withdrawn;
 } Hero;
+
+static inline bool hero_available(const Hero *hero) {
+  return hero->active && hero->hp && !hero->withdrawn;
+}
 
 /* Create a new party member from the requested level's row. A recruit
  * starts with full HP and Ki. Existing saves use their stored totals. */

@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 53 calls to 45
+Every command now decodes. The test separately counts 45 calls to 38
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -993,6 +993,35 @@ full parties, rotating slot order and fallen heroes. The two-visit route
 test supplies the damage, loss and victory to check the rematch branch
 and the level award independently of combat timing. The host still
 has to run the fights and their presentation.
+
+#### Temporary teams
+
+Use `hero_available` for checks that require a living participant.
+An occupied slot can hold a fallen hero or a hero whom an event has
+withdrawn with HP remaining. Withdrawn heroes keep their stats and
+cannot receive combat orders or victory experience.
+
+| Event | C behavior |
+| --- | --- |
+| 19 | `STORY_ADD_GUEST` fills the first free slot with the path 12 guest. The party count stays unchanged. `place_story_guest` uses the player's facing for the scene position. |
+| 21 | `STORY_RECRUIT_PAIR` inserts paths 9 and 10 ahead of the guest. Both start with fixed stats and zero experience. |
+| 50 | `STORY_SOLO_LEADER` saves the living order, leaves Goku alone and keeps the other living members in `StoryBattleState.reserves`. |
+| 55 | `STORY_GATHER_ALLIES` records Piccolo's current power and selects available allies who were outside the previous lineup. |
+| 57 | `STORY_LEAD_WITH_PICCOLO` swaps Piccolo into the lead and adds available allies in the same priority order as event 55. |
+| 73 | `STORY_SELECT_FIGHTERS` chooses from growth paths 3, 5, 4 and 6. `STORY_RECALL_PARTY` withdraws the temporary team and restores the previous order. |
+
+Pass the guest, paired recruitment, selection and recall cues to `apply_story_party`. The
+other three use `apply_story_battle_state` with the current count.
+The paired recruitment needs three consecutive slots for the recruits
+and displaced character. If a custom roster would place the displaced
+character past the end, the function fails without changing the party.
+The comparison against the ROM covers the active slots, reserve stats,
+marching order and count. The event 73 route starts with a two-member
+party and four level-nine candidates. It tries both flag layouts and
+all 16 subsets, runs 30 automatic battles with fixed random inputs and
+checks both cases that skip the battle. It stops at entry to event 17.
+
+#### Map rosters
 
 Use `recruit_hero` for a new member and `enter_story_map` for the roster
 portion of a story transition. The script command at $03:B1E3 searches
