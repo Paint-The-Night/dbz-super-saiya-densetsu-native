@@ -3,54 +3,6 @@
 
 static unsigned word(const uint8_t *p) { return p[0] + 256u*p[1]; }
 
-/* Expand the speaker and scenery branches into reply conditions.
- * Visited flags apply only along the branch that sets them. */
-static bool read_replies(Conversation *out, const uint8_t *rom, unsigned start,
-                         unsigned offset, Reply path, unsigned depth) {
-  unsigned limit = start < 0x19fd7 ? 0x19fd7 : 0x1a3a8;
-  if(offset >= limit || depth > 12) return false;
-  unsigned command = rom[offset];
-  uint32_t flag = UINT32_C(1) << (command & 31);
-  if(command & 128) {
-    if(offset+3 > limit) return false;
-    path.acceptanceFlag = command & 31;
-    unsigned target = 0x10000 + word(rom+offset+1);
-    if(target <= offset || target-start > 255) return false;
-    if(!(path.setFlags & flag)) {
-      Reply unset = path;
-      unset.forbidden |= flag;
-      if(!read_replies(out, rom, start, offset+3, unset, depth+1)) return false;
-      path.required |= flag;
-    }
-    return read_replies(out, rom, start, target, path, depth+1);
-  }
-  if(command & 64) {
-    path.setFlags |= flag;
-    return read_replies(out, rom, start, offset+1, path, depth+1);
-  }
-  if(command != 32 || offset+3 > limit || out->count == MAX_REPLIES) return false;
-  path.script = word(rom+offset+1);
-  out->replies[out->count++] = path;
-  return true;
-}
-
-bool load_dialogue_book(DialogueBook *book, const uint8_t *rom) {
-  for(unsigned i = 0; i < DIALOGUE_SPEAKERS; i++) {
-    unsigned start = 0x10000 + word(rom+0x19df1+2*i);
-    if(start < 0x19ec1 || start >= 0x19fd7) return false;
-    Conversation *speaker = &book->speakers[i];
-    *speaker = (Conversation){0};
-    if(!read_replies(speaker, rom, start, start, (Reply){0}, 0)) return false;
-  }
-  for(unsigned i = 0; i < SEARCH_OBJECTS; i++) {
-    unsigned start = 0x10000 + word(rom+0x1a24b+2*i);
-    if(start < 0x1a2b1 || start >= 0x1a3a8) return false;
-    book->scenery[i] = (Conversation){0};
-    if(!read_replies(&book->scenery[i], rom, start, start, (Reply){0}, 0)) return false;
-  }
-  return true;
-}
-
 static const uint8_t *message(const uint8_t *rom, unsigned bank, unsigned index) {
   static const unsigned sizes[] = {42,338,366,167,9,2,2,16};
   if(bank >= sizeof sizes / sizeof *sizes || index >= sizes[bank]) return NULL;
@@ -62,27 +14,23 @@ static const uint8_t *message(const uint8_t *rom, unsigned bank, unsigned index)
 
 bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor, const uint8_t *rom) {
   if(cursor->choice.action || cursor->ended || cursor->script >= FIELD_SCRIPTS) return false;
-  unsigned start = word(rom + 0x38000 + 2*cursor->script);
-  if(start < 0x82e0 || start >= 0x8f16 || cursor->position >= (0x8f16-start)/2) return false;
-  unsigned offset = 0x30000 + start + 2*cursor->position;
-  unsigned code = word(rom+offset);
   DialogueCursor next = *cursor;
-  next.position++;
-  if((code >> 12) == 13) {
-    next.bank = code & 255;
-    if(next.bank >= 8 || offset+4 > 0x38f16) return false;
-    code = word(rom+offset+2);
-    next.position++;
+  ScriptStep step;
+  if(!script_step(&step, next.script, next.position++)) return false;
+  if(step.kind == SELECT_BANK) {
+    next.bank = step.value;
+    if(next.bank >= TEXT_BANKS || !script_step(&step, next.script, next.position++)) return false;
   }
-  if(code == 0xffff) {
+  if(step.kind == END_SCRIPT) {
     next.ended = true;
     *cue = (DialogueCue){.kind=DIALOGUE_END};
-  } else if((code >> 12) == 14) {
-    *cue = (DialogueCue){.kind=DIALOGUE_ACTION, .value=code & 0xfff};
+  } else if(step.kind == RUN_ACTION) {
+    *cue = (DialogueCue){.kind=DIALOGUE_ACTION, .value=step.value};
   } else {
-    const uint8_t *text = message(rom, next.bank, code);
+    if(step.kind != MESSAGE_LINE || !rom) return false;
+    const uint8_t *text = message(rom, next.bank, step.value);
     if(!text) return false;
-    *cue = (DialogueCue){.kind=DIALOGUE_TEXT, .value=code, .text=text};
+    *cue = (DialogueCue){.kind=DIALOGUE_TEXT, .value=step.value, .text=text};
   }
   *cursor = next;
   return true;
@@ -92,12 +40,11 @@ bool dialogue_message(TextMessage *out, const DialogueCue *cue, unsigned bank, c
   if(cue->kind != DIALOGUE_TEXT || bank >= 8 || !cue->text) return false;
   if(cue->text != message(rom, bank, cue->value)) return false;
   if(bank == 7 && cue->value >= 8) return false;
-  unsigned origin = bank == 7 ? word(rom + 0x38f06 + 2*cue->value)
-                              : word(rom + 0xccb4 + 2*bank);
+  TextOrigin origin = bank == 7 ? special_origins[cue->value] : message_origins[bank];
   size_t remaining = 32768 - ((size_t)(cue->text-rom) % 32768);
   *out = (TextMessage){
     .source={cue->text, remaining < 256 ? remaining : 256},
-    .column=origin/2%32, .row=origin/64, .pairedPortrait=bank == 1
+    .column=origin.column, .row=origin.row, .pairedPortrait=bank == 1
   };
   return true;
 }

@@ -518,7 +518,7 @@ static void test_cues(void) {
 
 static void test_talk(void) {
   DialogueBook book;
-  CHECK(load_dialogue_book(&book, rom));
+  CHECK(load_dialogue_book(&book));
   InteractionCheck tables = {0};
   load_interactions(&tables, rom);
   for(x = 0; x < 105; x++) {

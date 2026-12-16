@@ -1,7 +1,7 @@
 #include "engine/story.h"
 #include "engine/text.h"
 #include "engine/actors.h"
-#include "engine/dialogue.h"
+#include "engine/conversations.h"
 #include "engine/shop.h"
 #include "engine/interaction.h"
 #include "engine/random.h"
@@ -111,7 +111,35 @@ static int test_story(void) {
   return 0;
 }
 
+static int test_conversations(void) {
+  DialogueBook book;
+  CHECK(!load_dialogue_book(NULL) && load_dialogue_book(&book));
+  CHECK(book.speakers[0].count == 2 && book.speakers[0].replies[0].script == 19);
+  CHECK(book.speakers[0].replies[0].setFlags == 1 && book.speakers[0].replies[1].script == 21);
+  CHECK(book.speakers[95].count == 6 && book.speakers[96].count == 6);
+  CHECK(book.scenery[186-FIRST_SEARCH_OBJECT].replies[0].script == 56);
+  unsigned lines = 0, actions = 0;
+  ScriptStep step;
+  for(unsigned i = 0; i < FIELD_SCRIPTS; i++) {
+    unsigned pos = 0;
+    do {
+      CHECK(script_step(&step, i, pos++));
+      if(step.kind == SELECT_BANK) CHECK(step.value < TEXT_BANKS);
+      if(step.kind == MESSAGE_LINE) lines++;
+      if(step.kind == RUN_ACTION) actions++;
+    } while(step.kind != END_SCRIPT);
+    CHECK(!script_step(&step, i, pos));
+  }
+  CHECK(lines == 685 && actions == 103);
+  CHECK(!script_step(&step, FIELD_SCRIPTS, 0));
+  CHECK(field_script(108) == field_script(111));
+  CHECK(script_step(&step, 109, 0) && step.kind == RUN_ACTION && step.value == START_SCRIPT_EVENT);
+  CHECK(script_step(&step, 109, 1) && step.kind == SELECT_BANK && step.value == 3);
+  return 0;
+}
+
 int main(void) {
+  CHECK(!test_conversations());
   CardNames catalog;
   CHECK(encode_card_names(&catalog));
   CHECK(catalog.names[CARD_GOKU].size == 3);

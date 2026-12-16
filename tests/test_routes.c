@@ -1141,7 +1141,7 @@ static void test_first_house(void) {
   view.camera = field.camera.position;
   CHECK(draw_field_objects(&frame, &art, &objects, view, 16) && frame.count);
   DialogueBook book;
-  CHECK(load_dialogue_book(&book, rom));
+  CHECK(load_dialogue_book(&book));
   for(unsigned i = 0; i < 9; i++) {
     FieldInput left = {.direction=FACE_LEFT};
     CHECK(tick_field(&field, &terrain.map, &objects, left, NULL, i).step.moved);
@@ -1266,7 +1266,7 @@ static void test_battle_training(void) {
   DialogueBook book;
   FieldObjects field;
   uint8_t flags[STORY_BYTES] = {0};
-  CHECK(load_dialogue_book(&book, rom));
+  CHECK(load_dialogue_book(&book));
   CHECK(load_field_objects(&field, 0, flags));
   unsigned slot = 0;
   while(slot < WORLD_SLOTS && field.objects[slot].id != 8) slot++;
@@ -1377,7 +1377,7 @@ static void test_card_shop(void) {
 
 static void test_search_rewards(void) {
   DialogueBook book;
-  CHECK(load_dialogue_book(&book, rom));
+  CHECK(load_dialogue_book(&book));
   for(unsigned credit = 0; credit < 2; credit++) {
     unsigned map = credit ? 10 : 2;
     unsigned id = credit ? 194 : 186;

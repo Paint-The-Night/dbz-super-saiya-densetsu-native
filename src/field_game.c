@@ -38,7 +38,7 @@ bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
     if(!load_portrait(&battle->portraits[i], i)) return false;
   return encode_card_names(&game->cardNames) &&
          load_actor_assets(&game->actors) && load_text_font(&game->font) &&
-         load_dialogue_book(&game->book, rom) && story_arrival(&start, 0) &&
+         load_dialogue_book(&game->book) && story_arrival(&start, 0) &&
          arrive(game, start, -1);
 }
 

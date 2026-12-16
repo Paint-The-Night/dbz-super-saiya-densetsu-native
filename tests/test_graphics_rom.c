@@ -2045,7 +2045,7 @@ static void test_search_terrain(void) {
 
 static void test_search(void) {
   DialogueBook book;
-  CHECK(load_dialogue_book(&book, rom));
+  CHECK(load_dialogue_book(&book));
   for(unsigned id = 160; id <= 210; id++) {
     for(unsigned trial = 0; trial < 128; trial++) {
       source = id*256 + trial;

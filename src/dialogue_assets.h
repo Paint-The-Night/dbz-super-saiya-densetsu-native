@@ -1,12 +1,9 @@
 #ifndef DIALOGUE_ASSETS_H
 #define DIALOGUE_ASSETS_H
 #include "engine/portraits.h"
-#include "engine/dialogue.h"
+#include "engine/conversations.h"
 #include "engine/shop.h"
 #include "engine/text.h"
-
-enum { FIELD_SCRIPTS = 368 };
-bool load_dialogue_book(DialogueBook *book, const uint8_t *rom);
 
 typedef enum { DIALOGUE_TEXT, DIALOGUE_ACTION, DIALOGUE_END } CueKind;
 typedef struct {

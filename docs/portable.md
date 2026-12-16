@@ -660,8 +660,20 @@ output separately from full-screen playback.
 
 ## Field dialogue
 
-Call `load_dialogue_book` once for the local Rev 1 image. The loader
-expands the forward branches at $03:9EC1 into lists of possible replies.
+Call `load_dialogue_book` once. It expands the branches in
+[replies.inc](../src/engine/replies.inc) for 103 speakers and 51 searchable
+objects. The final speaker pointer is preserved for cartridge builds.
+To change a first-visit gift, find the speaker's rule via `speaker_index`.
+For example, speaker 0 uses `FirstVisit(0, 19, 21)`. This sets flag 0
+and runs script 19 on the first visit, then runs script 21 on later visits.
+
+[Scripts](../src/engine/scripts.inc) use bank selectors, message numbers
+and named actions. `script_step` works without a ROM. Scripts 108–111
+share an event command that uses the caller's script number. A sequential
+read then reaches script 112, matching the original table layout.
+The cartridge builder writes branch targets and script pointers from
+the same definitions. Japanese message bytes still come from the image.
+
 Each reply names the flags that must be set or clear, flags to set
 on selection and a script number. The engine can use a custom
 `DialogueBook` without ROM addresses or an interpreter.

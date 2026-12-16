@@ -11,6 +11,8 @@ typedef struct {
 /* One section per compressed block and palette, two per standing pose,
  * plus the two shared tables. */
 enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + 2*SHEET_COUNT + 2 };
+enum { CONVERSATION_SECTIONS = 4 };
+bool pack_conversations(Section out[CONVERSATION_SECTIONS]);
 enum { TRAVEL_SECTIONS = 7 };
 bool pack_travel(Section out[TRAVEL_SECTIONS]);
 enum { MAX_CAST_SECTIONS = 220 };
