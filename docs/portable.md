@@ -613,8 +613,9 @@ growth path. Goku at level 5 or Piccolo at level 4 is sufficient.
 The CPU test covers 4,096 combinations of levels, flags, slot order
 and availability. For an absent fighter it uses zero in the byte
 immediately after the roster that the cartridge consults on a miss.
-This trigger and the following screen scene are tested separately
-from the standalone field player.
+The field player checks this condition on foot on Earth. Direct
+contact starts event 1. Event 2 starts with the warning in script
+167 and uses a different introduction to the same group 5 battle.
 
 Event 2 prepares a pair of screen actors with `load_opening_pair`.
 Call `load_screen_tiles` on each of the first two updates and
@@ -624,6 +625,16 @@ visible together and cross the screen at one pixel per update for
 phase 2. After the fade and enemy display, `STORY_REJOIN_OPENING`
 selects the same command as a victory in event 1. Apply the return
 view, face up, reset the menu and return to field phase 2.
+
+The standalone player uses script 96 for direct contact and 168 for
+the alternate arrival. It uses the battle sky as a provisional backdrop
+and applies the fade masks to the standing enemy. Event 1 explicitly
+blocks escape. The player also blocks escape on the alternate route
+pending a timed comparison of its battle setup. The field tests give
+each hero 2,400 XP, check both introductions, win with Auto, then
+follow the shared sprite fade and removal. At the request for scene 1
+the player records the pending scene and allows further exploration
+on Earth. The subsequent chapter transition is still missing.
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15
 `replace_screen_leader` overwrites slot 0 in one update. The test
@@ -988,6 +999,14 @@ voiced kana, page arrows and blinking cursor. It tests each card type on
 its own and navigates inventories of 17 and 24 cards. Events 11, 13 and
 17 also use `draw_story_frame` to prepare the lower dialogue window.
 The host presents these tile maps.
+
+### Support card permissions
+
+The inventory menu recalculates permissions on each visit. The test
+compares all 40 card types in both menu contexts against $01:C535 for
+groups 4, 5 and 6. The story Gohan card is protected and available in
+battle only for group 5. The player displays the permission change
+but leaves the card in the bag pending its combat sequence.
 
 ### Field recovery cards
 

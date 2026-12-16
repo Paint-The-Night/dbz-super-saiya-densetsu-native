@@ -229,6 +229,84 @@ static void test_field_recovery(void) {
   CHECK(game.inventory.cards[1].type == 25 && game.inventory.cards[1].attributes == 210);
 }
 
+static void test_raditz_routes(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls wait = {.direction=FACE_NONE};
+  for(unsigned approach = 0; approach < 2; approach++) {
+    CHECK(start_field_game(&game));
+    FieldBattle *battle = &game.battle;
+    for(unsigned i = 0; i < 2; i++)
+      CHECK(award_experience(&battle->party.heroes[i], battle->rules.growth, 2400) == LEVEL_UP);
+    game.field.clock.countdown = 255;
+    if(approach) {
+      game.flags[0] |= 8;
+      CHECK(give_support_card(&game.inventory, support_attributes, CARD_STORY_GOHAN, 0) == SUPPORT_ADDED);
+      CHECK(step_field_game(&game, wait));
+    } else {
+      game.field.player.position = (WorldPoint){632,652};
+      game.field.camera.position = (WorldPoint){504,532};
+      for(unsigned i = 0; i < 12 && !game.event.active; i++)
+        CHECK(step_field_game(&game, (FieldControls){.direction=FACE_UP}));
+    }
+    CHECK(game.event.active && game.event.cursor.event == 1+approach);
+    unsigned warning = 0, pages = 0, moves = 0;
+    for(unsigned i = 0; i < 170; i++) {
+      if(battle->encounter.phase != NO_BATTLE && !game.event.intro.active) break;
+      CHECK(render_field_game(&game, screen));
+      if(game.event.intro.separating) {
+        moves++;
+        if(moves == 50) {
+          static FieldScreen sky;
+          game.event.cast.visible[1] = false;
+          CHECK(render_field_game(&game, sky));
+          game.event.cast.visible[1] = true;
+          CHECK(memcmp(screen, sky, sizeof screen) != 0);
+        }
+      }
+      if(game.talk.visible) {
+        if(game.talk.cursor.script == 167) warning++;
+        else {
+          CHECK(game.talk.cursor.script == (approach ? 168 : 96));
+          CHECK(game.talk.message.pairedPortrait && game.talk.page.portrait);
+          pages++;
+        }
+      }
+      CHECK(step_field_game(&game, game.talk.visible ? confirm : wait));
+    }
+    CHECK(warning == 2*approach && pages == (approach ? 6u : 9u));
+    CHECK(moves == 94*approach && game.event.intro.fadeFrame == STORY_FADE_FRAMES*approach);
+    CHECK(game.event.cursor.event == 1 && game.event.cursor.awaitingBattle);
+    if(approach) {
+      CHECK(game.flags[1] & 8);
+      CHECK(game.field.player.position.x == 632 && game.field.player.position.y == 648);
+      CHECK(game.field.camera.position.x == 504 && game.field.camera.position.y == 528);
+    }
+    Encounter *fight = &battle->encounter;
+    CHECK(fight->phase == ENTER_COMMANDS && fight->group == 5);
+    CHECK(fight->enemies.slots[0].type == F_RADITZ && fight->enemies.slots[0].hp == 200);
+    if(approach) {
+      CHECK(!memcmp(&battle->art[0], &game.event.intro.original, sizeof(EnemyArt)));
+      CHECK(support_menu_traits(CARD_STORY_GOHAN, true, fight->group) == (CARD_BATTLE|CARD_PROTECTED));
+      CHECK(support_menu_traits(CARD_STORY_GOHAN, true, 14) & CARD_LOCKED);
+    }
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.escape=true}));
+    CHECK(battle->failedEscape && fight->phase == ENTER_COMMANDS);
+    for(unsigned i = 0; i < 300 && fight->phase < VICTORY; i++) {
+      bool autoFight = fight->phase == ENTER_COMMANDS;
+      CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,
+                            .autoFight=autoFight,.interact=!autoFight}));
+    }
+    CHECK(fight->phase == VICTORY && step_field_game(&game, confirm));
+    for(unsigned i = 0; i < 90 && game.event.active; i++) {
+      CHECK(step_field_game(&game, wait) && render_field_game(&game, screen));
+    }
+    CHECK(!game.event.active && !game.objects.walkers[0].occupied && game.pendingScene == 1);
+    CHECK(step_field_game(&game, wait) && !game.event.active);
+  }
+}
+
 static void test_popo_rescue(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -701,6 +779,7 @@ int main(void) {
   test_cave_trap();
   test_cave_impostor();
   test_popo_rescue();
+  test_raditz_routes();
   test_field_player();
   test_field_training();
   test_field_shop();

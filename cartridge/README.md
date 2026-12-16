@@ -2,7 +2,7 @@
 
 [Build instructions](../README.md#partial-cartridge-rebuild)
 
-All ranges are inclusive. The linker emits the ten assembly sections
+All ranges are inclusive. The linker emits the twelve assembly sections
 without gaps. The C builder writes fighter, move, formation,
 growth, card, shop and training tables, story events, graphics and landscapes
 and calculates the header checksum. It takes every remaining range from the validated
@@ -22,6 +22,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:83A0–83A3 | 0083A0–0083A3 | 4 | Directional camera flags |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
+| $01:C535–C583 | 00C535–00C583 | 79 | raditz.s, inventory permissions by encounter and menu |
 | $01:C584–C5AB | 00C584–00C5AB | 40 | Support card properties |
 | $01:CB8B–CBB2 | 00CB8B–00CBB2 | 40 | Support card prices |
 | $01:CCB4–CCC3 | 00CCB4–00CCC3 | 16 | Text origins by bank |
@@ -71,6 +72,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:9AA8–9AE5 | 019AA8–019AE5 | 62 | Scenery collision bounds |
 | $03:9DF1–9FD6 | 019DF1–019FD6 | 486 | Speaker pointers and 39 reply trees |
 | $03:A24B–A3A7 | 01A24B–01A3A7 | 349 | Search pointers and 28 reply trees |
+| $03:B969–BA39 | 01B969–01BA39 | 209 | raditz.s, return position and portrait crossing |
 | $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
 | $03:F021–F04E | 01F021–01F04E | 46 | field_events.s, party lookup and training session reset |
@@ -136,7 +138,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 1,928 bytes of assembled code and local tables, 60
+The output contains 2,216 bytes of assembled code and local tables, 60
 header and vector bytes, and 252,365 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

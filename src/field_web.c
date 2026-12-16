@@ -37,7 +37,9 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
 }
 
 unsigned field_location(void) {
+  if(game.event.intro.active) return 3;
   if(game.battle.encounter.phase != NO_BATTLE) return 1;
   if(game.building >= 0) return 16 + game.building;
-  return game.objects.map == 2 ? 2 : 0;
+  if(game.objects.map == 2) return 2;
+  return game.pendingScene == 1 ? 4 : 0;
 }

@@ -1,6 +1,19 @@
 #include "support.h"
 #include "names.h"
 
+uint8_t support_traits(const uint8_t attributes[SUPPORT_TYPES], unsigned type, unsigned group) {
+  if(type >= SUPPORT_TYPES) return CARD_LOCKED;
+  if(type == CARD_STORY_GOHAN && group == 5) return CARD_BATTLE | CARD_PROTECTED;
+  return attributes[type];
+}
+
+uint8_t support_menu_traits(unsigned type, bool fighting, unsigned group) {
+  uint8_t traits = support_traits(support_attributes, type, group);
+  unsigned usage = traits & (CARD_FIELD | CARD_BATTLE);
+  if(usage == (fighting ? CARD_FIELD : CARD_BATTLE)) traits |= CARD_LOCKED;
+  return traits;
+}
+
 const char *const card_names[SUPPORT_TYPES] = {
   [FULL_HP_CARD] = "かみさま",
   [HP_50_CARD] = "かめせんにん",

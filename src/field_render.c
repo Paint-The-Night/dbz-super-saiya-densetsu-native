@@ -350,7 +350,10 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
     paint_page(game, screen, &view);
     unsigned type = cards->cards[slot].type;
     description = card_description(type);
-    if(type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) action = draw_hand_item(&panel, game, type);
+    bool fighting = battle->phase != NO_BATTLE;
+    if(support_menu_traits(type, fighting, fighting ? battle->group : 0) & CARD_LOCKED)
+      description = "NOT AVAILABLE HERE";
+    else if(type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) action = draw_hand_item(&panel, game, type);
     else if(!description) description = "EFFECT NOT IMPLEMENTED";
     else if(game->bag.mode == BAG_RECOVER) action = "RECOVERING";
     else if(choosing) action = "ARROWS SELECT HERO   Z USE   X BACK";
@@ -368,6 +371,26 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
 }
 
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
+  if(game->event.intro.active) {
+    const FieldEvent *event = &game->event;
+    const FieldBattle *battle = &game->battle;
+    BattleImage image = battle->backdrop;
+    if(event->intro.enemies &&
+       !draw_enemy_party(&image, &battle->encounter.enemies, &battle->rules.catalog, battle->art))
+      return false;
+    memset(screen, 0, sizeof(FieldScreen));
+    paint_panel(screen, &image, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
+    if(event->cast.visible[1]) {
+      ActorFrame frame = {0};
+      if(!draw_story_cast(&frame, &game->actors, &event->cast, (WorldPoint){0}, game->tick, false))
+        return false;
+      FieldSpriteArt sprites = event->intro.sprites;
+      memcpy(sprites.palettes, frame.palettes, sizeof sprites.palettes);
+      paint_field_sprites(screen, FIELD_HEIGHT, &sprites, &frame);
+    }
+    if(game->talk.visible) paint_page(game, screen, &game->talk);
+    return true;
+  }
   if(game->battle.encounter.phase != NO_BATTLE) {
     if(game->bag.mode == BAG_CLOSED) return render_field_battle(game, screen);
     BattleImage sky = game->battle.backdrop;

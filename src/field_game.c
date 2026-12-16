@@ -20,6 +20,10 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
        !load_regions(&game->battle.regions, start.map) ||
        !load_field_objects(&game->objects, start.map, game->flags)) return false;
   }
+  /* Until scene 1 can take the party to the next chapter, allow Earth
+   * exploration without spawning the defeated boss again. */
+  if(game->pendingScene == 1 && !indoors && start.map == 0)
+    game->objects.walkers[0].occupied = false;
   if(building == 7 && !load_card_shop(&game->shop, building)) return false;
   game->building = building;
   if(indoors && room_entry_event(building, game->flags) == 0 && !start_event(game, 0))
@@ -70,6 +74,11 @@ static bool show_page(FieldGame *game) {
       if(!start_event(game, result.event)) return false;
       game->event.amount = talk->quantity;
       game->event.object = talk->searched-game->objects.objects;
+      talk->visible = false;
+      return true;
+    }
+    if(result.effect == ACTION_HIDE_COMPANIONS && game->event.intro.active) {
+      game->event.intro.active = false;
       talk->visible = false;
       return true;
     }
@@ -137,12 +146,45 @@ static bool show_page(FieldGame *game) {
   return !talk->page.portrait || load_portrait(&talk->face, talk->placement.speaker);
 }
 
+static bool show_raditz_intro(FieldGame *game) {
+  BattleIntro intro;
+  if(!select_battle_intro(&intro, &game->event.cursor, game->battle.party.heroes)) return false;
+  game->event.intro.active = game->event.intro.enemies = true;
+  game->talk = (ConversationView){.cursor.script=intro.script};
+  return show_page(game);
+}
+
+static bool advance_arrival(FieldGame *game) {
+  FieldEvent *event = &game->event;
+  if(event->intro.separating) {
+    unsigned frame = event->intro.separation.frame;
+    StoryCommand pair = {.op=STORY_SEPARATE_PAIR};
+    if(frame < 2 && !load_screen_tiles(event->intro.sprites.tiles, pair, frame)) return false;
+    tick_screen_separation(&event->intro.separation, &event->cast, event->intro.pair);
+    event->intro.separating = !event->intro.separation.done;
+  } else {
+    /* Applying the same bit mask to each tile plane selects whole
+     * columns in the decoded sprite. Work from the intact image. */
+    EnemyArt *art = &game->battle.art[0];
+    unsigned mask = rev1_story.fade.masks[FADE_IN][event->intro.fadeFrame++];
+    for(unsigned tile = 0; tile < art->count; tile++)
+      for(unsigned y = 0; y < 8; y++)
+        for(unsigned x = 0; x < 8; x++)
+          art->pixels[tile][y][x] = mask & (128u >> x) ?
+            event->intro.original.pixels[tile][y][x] : 0;
+    event->intro.fading = event->intro.fadeFrame < STORY_FADE_FRAMES;
+  }
+  game->tick++;
+  return true;
+}
+
 /* Dialogue and battle take control until dismissed. Movement, fades and
  * delays advance here while ordinary field input is suspended. */
 static bool step_field_event(FieldGame *game) {
   FieldEvent *event = &game->event;
   ConversationView *talk = &game->talk;
   FieldBattle *battle = &game->battle;
+  if(event->intro.separating || event->intro.fading) return advance_arrival(game);
   if(event->delay) {
     event->delay--;
     game->tick++;
@@ -202,7 +244,43 @@ static bool step_field_event(FieldGame *game) {
       event->path = cue.value;
       event->walking = true;
       return true;
-    case STORY_BATTLE: return start_field_battle(game, event->cursor.group);
+    case STORY_CLEAR_PORTRAIT:
+      talk->page.portrait = false;
+      return true;
+    case STORY_BATTLE:
+      if(!start_field_battle(game, event->cursor.group)) return false;
+      return event->cursor.event != 1 || show_raditz_intro(game);
+    case STORY_SET_GROUP: case STORY_BATTLE_VARIANT: case STORY_INTRO_VARIANT:
+      return true;
+    case STORY_TRANSITION:
+      if(cue.value != 2 || event->cursor.event != 2) return false;
+      event->intro.active = true;
+      return start_field_battle(game, event->cursor.group);
+    case STORY_SEPARATE_PAIR:
+      event->intro.separating = true;
+      return load_opening_pair(event->intro.pair, &game->actors);
+    case STORY_SCREEN_EFFECT:
+      if(cue.detail != FADE_IN) return false;
+      event->intro.fading = event->intro.enemies = true;
+      event->intro.original = battle->art[0];
+      return advance_arrival(game);
+    case STORY_SHOW_ENEMIES:
+      event->intro.enemies = true;
+      return true;
+    case STORY_REJOIN_OPENING: {
+      DialogueState view = {0};
+      if(!apply_story_view(&view, cue)) return false;
+      game->field.camera.position = view.camera;
+      game->field.player.position = view.arrival;
+      game->field.player.facing = cue.detail;
+      game->pose = 6;
+      event->cursor.awaitingBattle = true;
+      event->cursor.victory = event->cursor.next;
+      return show_raditz_intro(game);
+    }
+    case STORY_EFFECT:
+      game->pendingScene = cue.value;
+      return true;
     case STORY_TRAVEL_MODE: return cue.value == 16; /* Ground battle transition. */
     case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_INSERT: case STORY_FIXED_BATTLE:
       return true; /* Applied by step_story. */
@@ -507,7 +585,8 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       game->bag.slot = move_shop_cursor(game->bag.slot, cards->count, 1u<<buttons[direction]);
       return true;
     }
-    if(!controls.interact) return true;
+    if(!controls.interact || (support_menu_traits(type, fighting, fighting ? battle->group : 0)
+                              & CARD_LOCKED)) return true;
     if(type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) {
       *change = (HandChange){.type=type,.slot=HAND_SIZE-1};
       if(select_hand_target(change, hand, 1)) game->bag.mode = BAG_HAND;
@@ -546,12 +625,12 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
   bool fighting = game->battle.encounter.phase != NO_BATTLE;
-  if(fighting && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
+  if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
   advance_wait(&game->battle.rng);
   if(game->talk.visible && game->talk.prompt != READING) return step_prompt(game, controls);
   if(game->talk.visible) return !controls.interact || show_page(game);
-  if(!fighting && game->event.active) return step_field_event(game);
+  if(game->event.active && (!fighting || game->event.intro.active)) return step_field_event(game);
   FieldState *field = &game->field;
   if(game->bag.mode != BAG_CLOSED) return step_bag(game, controls);
   if(controls.cards && (fighting || !field->animating)) {
@@ -587,8 +666,11 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     }
   }
   if(update.step.walker && update.step.contact.kind == CONTACT_EVENT &&
-     update.step.contact.target == 3)
+     (update.step.contact.target == 1 || update.step.contact.target == 3))
     return start_event(game, update.step.contact.target);
+  if(game->building < 0 && game->objects.map == 0 && !field->player.flying &&
+     !game->pendingScene && update.step.contact.kind != CONTACT_OBJECT &&
+     raditz_approaches(&game->battle.party, game->flags)) return start_event(game, 2);
   if(update.encounter == ENCOUNTER_DUE) return start_field_battle(game, update.group);
   Facing facing = game->field.player.facing;
   unsigned direction = facing == FACE_RIGHT ? FACE_LEFT : facing;

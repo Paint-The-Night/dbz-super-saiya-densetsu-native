@@ -2806,6 +2806,26 @@ static void test_card_removal(void) {
 }
 
 static void test_support_cards(void) {
+  for(unsigned group = 4; group <= 6; group++) {
+    for(unsigned fighting = 0; fighting < 2; fighting++) {
+      for(source = 0; source < SUPPORT_TYPES; source++) {
+        memset(ram, 0, 8192);
+        ram[0xea3] = group;
+        ram[0x61] = fighting;
+        ram[0x1b2] = SUPPORT_CAPACITY;
+        for(unsigned i = 0; i < SUPPORT_CAPACITY; i++) {
+          ram[0x100+2*i] = (source+i)%SUPPORT_TYPES;
+          ram[0x101+2*i] = 255;
+        }
+        run(0x01c535);
+        for(unsigned i = 0; i < SUPPORT_CAPACITY; i++) {
+          unsigned type = (source+i)%SUPPORT_TYPES;
+          CHECK(ram[0x100+2*i] == type);
+          CHECK(ram[0x101+2*i] == support_menu_traits(type, fighting, group));
+        }
+      }
+    }
+  }
   const uint8_t *attributes = support_attributes;
   for(unsigned scene = 4; scene <= 5; scene++) {
     for(source = 0; source < SUPPORT_TYPES; source++) {

@@ -54,6 +54,14 @@ typedef struct {
   StoryCast cast;
   StoryBurst burst;
   StoryWalk walk;
+  struct {
+    bool active, separating, fading, enemies;
+    ScreenSeparation separation;
+    Actor pair[2];
+    FieldSpriteArt sprites;
+    unsigned fadeFrame;
+    EnemyArt original;
+  } intro;
   StoryArt art;
   uint8_t tiles[2048];
   unsigned delay, path;
@@ -93,6 +101,7 @@ typedef struct {
   uint16_t balance;
   uint8_t flags[STORY_BYTES];
   unsigned tick, pose;
+  unsigned pendingScene;
   int building;
 } FieldGame;
 

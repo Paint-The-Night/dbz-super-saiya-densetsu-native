@@ -166,7 +166,7 @@ SupportResult give_support_card(SupportInventory *inventory, const uint8_t attri
                                 unsigned type, unsigned scene) {
   if(type >= SUPPORT_TYPES || inventory->count > SUPPORT_CAPACITY) return INVALID_SUPPORT_CARD;
   if(inventory->count == SUPPORT_CAPACITY) return SUPPORT_FULL;
-  uint8_t traits = type == CARD_STORY_GOHAN && scene == 5 ? CARD_BATTLE | CARD_PROTECTED : attributes[type];
+  uint8_t traits = support_traits(attributes, type, scene);
   inventory->cards[inventory->count++] = (SupportCard){type, traits};
   return SUPPORT_ADDED;
 }

@@ -44,6 +44,9 @@ static inline bool rescue_card(unsigned type) {
 }
 
 extern const uint8_t support_attributes[SUPPORT_TYPES];
+/* The current encounter can change permissions without changing the card. */
+uint8_t support_traits(const uint8_t attributes[SUPPORT_TYPES], unsigned type, unsigned group);
+uint8_t support_menu_traits(unsigned type, bool fighting, unsigned group);
 extern const uint8_t support_prices[SUPPORT_TYPES];
 enum { TRAINING_MAPS = 32 };
 extern const uint8_t training_sessions[TRAINING_MAPS];
