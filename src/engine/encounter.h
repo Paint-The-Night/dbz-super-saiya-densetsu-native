@@ -88,6 +88,17 @@ typedef struct {
 bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
                      const Hero heroes[ALLY_SLOTS], const EnemyParty *enemies,
                      const PlayerHand *hand);
+typedef struct {
+  Hero heroes[ALLY_SLOTS];
+  Hero fallen[GROWTH_PATHS];
+  PlayerHand hand;
+} FieldParty;
+
+/* Ordinary victory. Preserve previously fallen heroes in the supplied field
+ * party. The caller supplies the random streams and phase at the final deal. */
+bool return_to_field(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
+                     RandomStreams *rng, uint8_t phase);
+
 /* At NEED_CARDS, deal the enemies first. The host supplies the delay
  * in wait iterations before the player refill and the phase at refill. */
 bool deal_next_round(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng,

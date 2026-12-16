@@ -115,6 +115,16 @@ static void replay_disable(Encounter *b, const PlayerDeck *deck, const unsigned 
   CHECK(turn.hit.defeated && turn.damage.damage == 34 && b->phase == VICTORY);
   CHECK(b->rewards.experience == 7 && b->heroes[0].ki == 6);
   CHECK(b->heroes[0].experience == 7 && b->heroes[1].experience == 7);
+
+  FieldParty field = {0};
+  rng = (RandomStreams){0x91f6,0x7343};
+  CHECK(return_to_field(b, &field, deck, &rng, 0xe6));
+  CHECK(b->phase == NO_BATTLE && field.heroes[0].ki == 6);
+  CHECK(field.heroes[0].experience == 7 && field.heroes[1].experience == 7);
+  const BattleCard restored[] = {{8,8,0},{1,3,2},{4,7,4},{8,1,1},{4,5,3}};
+  CHECK(field.hand.count == HAND_SIZE && rng.first == 0x63f2 && rng.second == 0x41f1);
+  for(unsigned i = 0; i < HAND_SIZE; i++) check_card(field.hand.cards[i], restored[i]);
+  CHECK(!return_to_field(b, &field, deck, &rng, 0xe6));
 }
 
 static void test_victory(unsigned group, const unsigned *pressed, BattleRoute route) {

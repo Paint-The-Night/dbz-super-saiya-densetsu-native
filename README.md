@@ -47,7 +47,9 @@ ctest --test-dir build-engine --output-on-failure
 
 For the five recorded field routes, configure with a local Rev 1 image.
 The [battle loop](src/engine/encounter.h) runs four of these routes
-through victory. The fifth checks flight and encounter setup, then
+through victory. The two-round fight also checks the party and hand
+[on return to the field](docs/portable.md#return-to-the-field).
+The fifth checks flight and encounter setup, then
 resumes after a scripted escape. These tests run without an emulator
 and use [recorded timing and random samples](docs/portable.md#battle-loop).
 

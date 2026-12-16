@@ -389,9 +389,61 @@ static void predict_ki(BattleCheck *c, const uint8_t *ram) {
   c->kiReset = spend_ki(&c->kiState, charge);
 }
 
+static bool predict_return(BattleCheck *c, const uint8_t *ram) {
+  if((ram[0x1648] & 128) && ram[0x1d8] == 4) return false;
+  Encounter b = {.phase=VICTORY, .rules=battle_rules(&c->assets)};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const uint8_t *p = ram + 0xb00 + 32*i;
+    b.heroes[i] = read_hero(p);
+    b.heroes[i].active = (p[0] & 0xc0) != 0;
+  }
+  for(unsigned i = 0; i < HAND_SIZE; i++) {
+    const uint8_t *p = ram + 0x140 + 6*i;
+    if(p[0] & 128) continue;
+    if(i != b.hand.count) return false;
+    b.hand.cards[b.hand.count++] = (BattleCard){p[3],p[4],p[5]};
+  }
+  c->field = (FieldParty){0};
+  c->fieldRng = streams(ram);
+  return return_to_field(&b, &c->field, &c->assets.deck, &c->fieldRng, ram[0x51]);
+}
+
+static bool same_return(const BattleCheck *c, const uint8_t *ram) {
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const uint8_t *p = ram + 0xb00 + 32*i;
+    const Hero *hero = &c->field.heroes[i];
+    if(hero->active ? !same_hero(hero, read_hero(p)) : (p[0] & 0xc0)) return false;
+    if(p[18] || p[19] || p[25]) return false;
+  }
+  for(unsigned i = 0; i < GROWTH_PATHS; i++) {
+    if(!c->field.fallen[i].active) continue;
+    const uint8_t *p = ram + 0x2800 + 32*i;
+    Hero saved = read_hero(p);
+    saved.active = (p[0] & 0xc0) == 0x80;
+    if(!same_hero(&c->field.fallen[i], saved)) return false;
+  }
+  for(unsigned i = 0; i < HAND_SIZE; i++) {
+    const uint8_t *p = ram + 0x140 + 6*i;
+    if((p[0] & 0xa0) || !same_card(c->field.hand.cards[i], p+3)) return false;
+  }
+  return same_streams(c->fieldRng, ram);
+}
+
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type, unsigned y) {
   switch(site) {
+    case 0x06e85c:
+      if(!c->awarded) return;
+      c->awarded = false;
+      c->returning = mapped && predict_return(c, ram);
+      if(!c->returning) c->skipped++;
+      break;
+    case 0x06e8ed:
+      if(!c->returning) return;
+      c->failed |= !same_return(c, ram);
+      c->returns++;
+      c->returning = false;
+      break;
     case 0x05a291: case 0x05a581:
       if(mapped) predict_status(c, ram, site);
       break;
@@ -562,6 +614,7 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
       c->failed |= !same_hero(&c->hero, read_hero(ram + 0xb00 + c->heroOffset)) ||
                    ram[0x1f] != (c->growth == LEVEL_UP ? 128 : 0);
       c->awards++;
+      c->awarded = true;
       c->awarding = false;
       break;
     case 0x01f611:

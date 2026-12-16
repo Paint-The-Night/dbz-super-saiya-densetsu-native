@@ -857,6 +857,10 @@ readers and executes no cartridge instructions.
    with the chosen cards. Enemy move cycle positions carry over. On `VICTORY`
    the heroes already have their experience and level gains. On `DEFEAT`
    no rewards are distributed.
+5. After ordinary victories call `return_to_field` with a persistent
+   `FieldParty` initialized to zero for a new game. Pass its heroes and
+   hand to the next `begin_encounter`. The completed battle enters
+   `NO_BATTLE`, preventing a second refill.
 
 The caller must keep other special effects and
 battle animations outside this loop. The engine supports the path-zero
@@ -953,7 +957,7 @@ seeds. The separate desktop replay runs the timed sequence from reset.
   battle total. Each `count_defeat` at $1D:8C33 adds the last three bytes
   of the corresponding 14-byte enemy record, wrapping at 24 bits. Use
   the recorded roster even if the current slot has since changed.
-- $05:8FAE checks each of nine hero slots. Active heroes other than type
+- $05:8FAE checks each of nine hero slots. Living heroes other than type
   $4A receive the full award. $03:841E then checks for level gains.
   The 13 paths use caps at $03:850E and pointers at $02:C13B. Each
   11-byte entry gives power gained, required total experience, maximum
@@ -966,3 +970,27 @@ seeds. The separate desktop replay runs the timed sequence from reset.
 The reference CPU tests cover 525 reward rosters, 1,050 additions and
 5,616 hero updates across the paths and levels. Special event bonuses,
 item drops and reward dialogue remain outside these functions.
+
+## Return to the field
+
+The ordinary exit at $06:E85C restores ratings from the current level
+after rewards. Type $54 gets rating 1. Form $3A becomes $39 and the
+exit keeps the power value present at that point. The first guest of
+type $4A leaves an empty slot. At $03:EF29 the game saves each fallen
+hero by growth path and shifts later slots forward for each casualty.
+An existing gap stays in the sequence. In C, a fallen hero has an
+occupied record (`active`) with zero HP. Battle orders, temporary
+defense changes and turn timers stay outside the field party.
+
+During the two-round replay, three cards remain after the final attack.
+The last deal starts with seeds $91F6 and $7343 at phase $E6. It adds
+cards (8,1,1) and (4,5,3), leaving the streams at $63F2 and $41F1.
+The host supplies these starting samples while the reward animation
+still runs on the timed game.
+
+The ROM test exercises 511 nonempty survival masks across nine slots.
+The desktop verifier checks the roster, newly saved casualties, hand
+and both random streams at $06:E8ED. The four victory recordings each
+require one `party_return_checks` comparison. Scripted guest arrivals
+before this routine and the special scene that bypasses party
+compaction remain outside the portable exit.

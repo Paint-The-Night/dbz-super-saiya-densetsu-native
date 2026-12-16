@@ -5,6 +5,10 @@
 
 typedef struct BattleCheck {
   BattleAssets assets;
+  FieldParty field;
+  RandomStreams fieldRng;
+  bool awarded, returning;
+  unsigned returns;
   RoundOrders orders;
   RandomStreams orderRng;
   unsigned rounds;

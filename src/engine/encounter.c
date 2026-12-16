@@ -63,6 +63,48 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
   return true;
 }
 
+bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
+                     RandomStreams *rng, uint8_t phase) {
+  if(b->phase != VICTORY || !party || !deck || !rng || !b->rules.growth ||
+     b->hand.count > HAND_SIZE) return false;
+  FieldParty next = {.hand=b->hand};
+  for(unsigned i = 0; i < GROWTH_PATHS; i++) next.fallen[i] = party->fallen[i];
+  unsigned slot = 0;
+  bool guestLeft = false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero hero = b->heroes[i];
+    /* Guest removal clears a slot before the game compacts casualties. */
+    if(hero.type == 0x4a && !guestLeft) {
+      guestLeft = true;
+      slot++;
+      continue;
+    }
+    if(!hero.active) {
+      slot++;
+      continue;
+    }
+    if(hero.path >= GROWTH_PATHS) return false;
+    if(hero.type == 0x3a) hero.type = 0x39;
+    if(!hero.hp) {
+      next.fallen[hero.path] = hero;
+      continue;
+    }
+    if(hero.type == 0x54) {
+      hero.rating = 1;
+    } else {
+      const GrowthPath *path = &b->rules.growth[hero.path];
+      if(hero.level < path->minimum) hero.level = path->minimum;
+      if(!hero.level || hero.level > path->maximum || hero.level > MAX_LEVEL) return false;
+      hero.rating = path->levels[hero.level-1].rating;
+    }
+    next.heroes[slot++] = hero;
+  }
+  refill_hand(&next.hand, deck, rng, phase);
+  *party = next;
+  b->phase = NO_BATTLE;
+  return true;
+}
+
 bool deal_next_round(Encounter *b, const PlayerDeck *deck, RandomStreams *rng,
                      unsigned waits, uint8_t phase) {
   if(b->phase != NEED_CARDS || !deck || !rng || b->hand.count > HAND_SIZE) return false;
@@ -247,9 +289,11 @@ static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
   b->enemies.slots[slot].present = false;
   b->round.enemies[slot].state = UNCOMMITTED;
   if(--b->enemies.count) return true;
-  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(!b->heroes[i].hp) continue;
     if(award_experience(&b->heroes[i], b->rules.growth, b->rewards.experience) == INVALID_GROWTH)
       return false;
+  }
   b->phase = VICTORY;
   return true;
 }

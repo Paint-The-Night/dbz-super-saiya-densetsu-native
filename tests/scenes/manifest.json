@@ -160,6 +160,7 @@
         "damage_checks": 2,
         "hit_checks": 2,
         "experience_checks": 9,
+        "party_return_checks": 1,
         "ki_checks": 1,
         "ki_spent": 0,
         "defeat_checks": 1,
@@ -191,6 +192,7 @@
         "ki_spent": 6,
         "defeat_checks": 1,
         "experience_checks": 9,
+        "party_return_checks": 1,
         "last_defeat_total": 7,
         "battle_skipped": 0
       },
@@ -213,6 +215,7 @@
         "damage_checks": 1,
         "hit_checks": 1,
         "experience_checks": 9,
+        "party_return_checks": 1,
         "ki_checks": 1,
         "ki_spent": 2,
         "defeat_checks": 1,
@@ -249,6 +252,7 @@
         "damage_checks": 2,
         "hit_checks": 2,
         "experience_checks": 9,
+        "party_return_checks": 1,
         "battle_skipped": 0
       },
       "notes": "Northward flight through victory, experience distribution and return to the field."

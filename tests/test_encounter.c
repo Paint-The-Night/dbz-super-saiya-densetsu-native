@@ -29,7 +29,8 @@ static void confirm_default(Encounter *battle) {
 }
 
 static void test_retarget_and_growth(void) {
-  Hero heroes[ALLY_SLOTS] = {[0]=hero, [3]=hero};
+  Hero heroes[ALLY_SLOTS] = {[0]=hero, [1]=hero, [3]=hero};
+  heroes[1].hp = 0;
   EnemyParty party = {.count=2, .slots={[1]=rival,[4]=rival}};
   party.slots[1].hp = party.slots[4].hp = 1;
   PlayerHand hand = {.count=2, .cards={{6,2,3},{5,2,3}}};
@@ -48,6 +49,7 @@ static void test_retarget_and_growth(void) {
   CHECK(play_turn(&battle, &rng, (TurnInput){0}, &result));
   CHECK(result.actor.slot == 3 && result.target == 4 && battle.phase == VICTORY);
   CHECK(battle.heroes[0].experience == 14 && battle.heroes[3].experience == 14);
+  CHECK(!battle.heroes[1].experience && !battle.heroes[1].hp);
   CHECK(battle.heroes[3].level == 2 && battle.heroes[3].power == 420);
   CHECK(!play_turn(&battle, &rng, (TurnInput){0}, &result));
   CHECK(battle.heroes[0].experience == 14);
@@ -328,7 +330,33 @@ static void test_lost_turn(void) {
   }
 }
 
+static void test_field_party(void) {
+  Encounter b = {.rules=rules, .phase=VICTORY};
+  b.heroes[0] = (Hero){.active=true, .path=2, .power=300};
+  b.heroes[1] = (Hero){.active=true, .type=0x4a, .hp=12};
+  b.heroes[2] = hero;
+  b.heroes[2].level = 3;
+  FieldParty field = {.fallen={[1]={.active=true, .power=230}}};
+  RandomStreams rng = {12,37};
+  PlayerDeck deck;
+  for(unsigned i = 0; i < CARD_WEIGHTS; i++) deck.ranks[i] = 4;
+  CHECK(!return_to_field(&b, &field, &deck, &rng, 0));
+  CHECK(b.phase == VICTORY && !field.fallen[2].active && !field.hand.count);
+  CHECK(rng.first == 12 && rng.second == 37);
+  b.heroes[2].level = 2;
+  CHECK(return_to_field(&b, &field, &deck, &rng, 0));
+  CHECK(field.fallen[1].power == 230 && field.fallen[2].power == 300);
+  CHECK(!field.heroes[0].active && field.heroes[1].level == 2);
+  CHECK(!field.heroes[2].active && field.hand.count == HAND_SIZE);
+
+  EnemyParty party = {.count=1, .slots={rival}};
+  CHECK(begin_encounter(&b, rules, 0, field.heroes, &party, &field.hand));
+  CHECK(b.phase == ENTER_COMMANDS && b.heroes[1].level == 2 && !b.rewards.experience);
+  CHECK(!return_to_field(&b, &field, &deck, &rng, 0));
+}
+
 int main(void) {
+  test_field_party();
   test_lost_turn();
   test_shared_defense_limit();
   test_group_attack();

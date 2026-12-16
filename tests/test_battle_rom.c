@@ -15,7 +15,8 @@ static unsigned dividend, quotient, factor, product, entry, type, first, second;
 static uint8_t read_byte(void *bus, uint32_t address) {
   (void)bus;
   unsigned offset = address & 65535;
-  if(offset < 8192) return ram[offset];
+  if(offset < 8192 || (address >= 0x7e2800 && address < 0x7e2a00) ||
+     (address >= 0x7e4d00 && address < 0x7e4e20)) return ram[offset];
   if(offset == 0x4214) return quotient;
   if(offset == 0x4215) return quotient >> 8;
   if(offset == 0x4216) return product;
@@ -26,7 +27,8 @@ static uint8_t read_byte(void *bus, uint32_t address) {
 
 static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
-  if(address >= 0x7e4000 && address < 0x7e5300) ram[address & 65535] = value;
+  if(address >= 0x7e2800 && address < 0x7e2a00) ram[address & 65535] = value;
+  else if(address >= 0x7e4000 && address < 0x7e5300) ram[address & 65535] = value;
   else if(address < 8192) ram[address] = value;
   else if(address == 0x4202) factor = value;
   else if(address == 0x4203) product = factor * value;
@@ -1397,7 +1399,7 @@ static void test_experience(void) {
     for(unsigned level = 1; level <= MAX_LEVEL; level++) {
       unsigned threshold = level < path->maximum ? path->levels[level].experience : 100;
       unsigned amounts[] = {0, threshold-1, threshold, threshold+1, 1000000,
-                            0x800000,0xffffff,0,0};
+                            0x800000,0xffffff,1000000,1000000};
       for(unsigned k = 0; k < sizeof amounts / sizeof *amounts; k++) {
         memset(ram, 0, sizeof ram);
         unsigned offset = 32 * k;
@@ -1439,6 +1441,40 @@ static void test_openings(void) {
     results[ram[0xea2] >> 6]++;
   }
   CHECK(check.openings == 8192 && results[0] && results[1] && results[2]);
+}
+
+static void test_party_return(void) {
+  unsigned before = check.returns;
+  for(unsigned mask = 1; mask < (1u << ALLY_SLOTS); mask++) {
+    memset(ram, 0, sizeof ram);
+    seed(mask*107 % 65536, mask*53);
+    ram[0x51] = mask;
+    ram[0x1bb] = ALLY_SLOTS;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      uint8_t *p = ram + 0xb00 + 32*i;
+      bool alive = mask & (1u << i);
+      p[0] = alive ? 0xf8 : 0xb8;
+      p[1] = i == 0 ? 0x3a : i == 8 ? 0x54 : i;
+      if(i == 4 && (mask & 1)) p[1] = 0x4a;
+      p[2] = 1 + (mask+i)%47;
+      p[3] = alive ? i+1 : 0;
+      p[5] = mask+i;
+      p[7] = i+17;
+      p[14] = 255;
+      p[18] = p[19] = p[25] = 42;
+      p[28] = i;
+    }
+    for(unsigned i = 0; i < HAND_SIZE; i++) {
+      uint8_t *card = ram + 0x140 + 6*i;
+      card[0] = i < mask%(HAND_SIZE+1) ? 32 : 160;
+      card[3] = i+1;
+      card[4] = 8-i;
+      card[5] = i;
+    }
+    check.awarded = true;
+    run(0x06e835);
+    CHECK(check.returns == before + mask);
+  }
 }
 
 int main(int argc, char **argv) {
@@ -1539,5 +1575,6 @@ int main(int argc, char **argv) {
   test_techniques();
   test_enemy_commands();
   test_ki();
+  test_party_return();
   free(rom);
 }
