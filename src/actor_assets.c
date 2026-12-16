@@ -121,6 +121,30 @@ bool draw_field_objects(ActorFrame *frame, const ActorAssets *assets, const Fiel
   return false;
 }
 
+static Actor screen_actor(const ActorAssets *assets, unsigned palette, unsigned index,
+                          unsigned pose, WorldPoint position) {
+  return (Actor){
+    .palette=&assets->palettes[palette], .paletteIndex=index,
+    .pose={assets->parts[pose], PARTS_PER_POSE, assets->large[pose]},
+    .alternateTiles=true, .x=position.x, .y=position.y
+  };
+}
+
+bool load_opening_pair(Actor pair[2], const ActorAssets *assets) {
+  if(!pair || !assets) return false;
+  pair[0] = screen_actor(assets, 0, 5, 0, (WorldPoint){192,112});
+  pair[1] = screen_actor(assets, 1, 4, 1, (WorldPoint){64,112});
+  return true;
+}
+
+bool replace_screen_leader(StoryCast *cast, const ActorAssets *assets, StoryCommand cue) {
+  if(!cast || !assets || cue.op != STORY_REPLACE_SCREEN_LEADER ||
+     cue.position.x > 255 || cue.position.y > 255) return false;
+  cast->screen[0] = screen_actor(assets, 0, 0, 2, cue.position);
+  cast->visible[0] = true;
+  return true;
+}
+
 bool show_screen_actor(StoryCast *cast, const ActorAssets *assets, StoryCommand cue) {
   if(!cast || !assets || cue.op != STORY_SHOW_SCREEN_ACTOR || cue.value >= ACTOR_PALETTES ||
      cue.target >= POSE_COUNT || cue.detail >= ACTOR_SLOTS ||
@@ -128,11 +152,7 @@ bool show_screen_actor(StoryCast *cast, const ActorAssets *assets, StoryCommand 
   unsigned slot = 0;
   while(slot < ACTOR_SLOTS && cast->visible[slot]) slot++;
   if(slot == ACTOR_SLOTS) return false;
-  cast->screen[slot] = (Actor){
-    .palette=&assets->palettes[cue.value], .paletteIndex=cue.detail,
-    .pose={assets->parts[cue.target], PARTS_PER_POSE, assets->large[cue.target]},
-    .alternateTiles=true, .x=cue.position.x, .y=cue.position.y
-  };
+  cast->screen[slot] = screen_actor(assets, cue.value, cue.detail, cue.target, cue.position);
   cast->visible[slot] = true;
   return true;
 }
@@ -220,6 +240,34 @@ static bool load_sprite_set(FieldSpriteArt *art, const uint8_t *rom, unsigned se
     memcpy(art->tiles+destination, unpacked+start, count);
   }
   return false;
+}
+
+/* Each screen character occupies one half of two consecutive tile rows.
+ * The source half is selected per character, independently of the slot. */
+bool load_screen_tiles(uint8_t tiles[FIELD_SPRITE_BYTES], const uint8_t *rom,
+                       StoryCommand cue, unsigned step) {
+  if(!tiles || !rom) return false;
+  unsigned id, dest;
+  if(cue.op == STORY_SEPARATE_PAIR && step < 2) {
+    id = step;
+    dest = 0x2000+step*256;
+  } else if(cue.op == STORY_REPLACE_SCREEN_LEADER && !step) {
+    id = 0;
+    dest = 0x2400;
+  } else if(cue.op == STORY_SHOW_SCREEN_ACTOR && !step && cue.target < 2) {
+    id = cue.value;
+    dest = 0x2000+cue.target*256;
+  } else return false;
+  if(id >= 16) return false;
+  unsigned address = lorom_pointer(rom+0x123b4+3*id);
+  const uint8_t *block = lorom_span(rom, address, 2);
+  uint8_t data[1024];
+  if(!block || unpack_graphics(block, 65536-(address & 65535), data, sizeof data) != sizeof data ||
+     !interleave_tiles(data, sizeof data)) return false;
+  unsigned start = rom[0x1257c+id/8] & (1u << (id%8)) ? 256 : 0;
+  for(unsigned row = 0; row < 2; row++)
+    memcpy(tiles+dest+512*row, data+start+512*row, 256);
+  return true;
 }
 
 bool load_field_palettes(Palette out[ACTOR_SLOTS], const uint8_t *rom, FieldAppearance look) {

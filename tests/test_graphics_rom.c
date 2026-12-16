@@ -513,6 +513,22 @@ static void compare_condition(StoryProgram program, unsigned index, unsigned tri
   }
 }
 
+static void compare_screen_tiles(StoryCommand cue, unsigned step) {
+  uint8_t expected[FIELD_SPRITE_BYTES], actual[FIELD_SPRITE_BYTES];
+  memset(expected, 0x35, sizeof expected);
+  memset(actual, 0x35, sizeof actual);
+  for(unsigned i = 0; i < 2; i++) {
+    const uint8_t *job = ram+0x800+8*i;
+    unsigned dest = 2*(job[1]+256*job[2]);
+    unsigned from = job[3]+256*job[4];
+    CHECK(job[0] == 128 && job[5] == 0x7e && job[6] == 0 && job[7] == 1);
+    CHECK(dest+256 <= sizeof expected);
+    memcpy(expected+dest, ram+from, 256);
+  }
+  CHECK(load_screen_tiles(actual, rom, cue, step));
+  CHECK(!memcmp(expected, actual, sizeof expected));
+}
+
 static void test_story_commands(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
@@ -794,6 +810,58 @@ static void test_story_commands(void) {
                 }
             }
           }
+          break;
+        }
+        case STORY_REJOIN_OPENING: {
+          DialogueState view = {0};
+          ram[0x164b] = 9;
+          ram[0xd67] = ram[0xd7d] = ram[0xd7e] = 255;
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(apply_story_view(&view, cue));
+          CHECK(cursor.event == ram[0x1d8] && cursor.variant == ram[0x164b]);
+          CHECK(same_point(0x1aa, view.arrival) && same_point(0x1a6, view.camera));
+          CHECK(cue.detail == ram[0xd59] && ram[0x25] == 2);
+          CHECK(!ram[0xd67] && !ram[0xd7d] && !ram[0xd7e]);
+          break;
+        }
+        case STORY_SEPARATE_PAIR: {
+          StoryCast cast = {.sharedPalette=3};
+          ScreenSeparation sequence = {0};
+          Actor pair[2];
+          ram[0xd85] = 3;
+          if(trial) {
+            const uint8_t record[] = {0xa1,9,200,32};
+            memcpy(ram+0xd00, record, 4);
+            cast.visible[0] = true;
+            CHECK(decode_actor(&cast.screen[0], &castCheck.assets, record, 0));
+          }
+          CHECK(load_opening_pair(pair, &castCheck.assets));
+          run(0x03ac41);
+          while(!sequence.done) {
+            unsigned frame = sequence.frame;
+            CHECK(frame < 94);
+            run(0x03ac41);
+            if(frame < 2) compare_screen_tiles(cue, frame);
+            tick_screen_separation(&sequence, &cast, pair);
+            CHECK(sequence.done == !ram[0x1669]);
+            for(unsigned j = 1; j <= 2 && j <= sequence.frame; j++) {
+              CHECK(cast.visible[j] == !!(ram[0xd00+4*j]&128));
+              CHECK(cast.screen[j].x == ram[0xd03+4*j] && cast.screen[j].y == ram[0xd02+4*j]);
+            }
+            compare_cast(&cast, (WorldPoint){0}, frame, trial);
+          }
+          CHECK(sequence.frame == 94 && ram[0x27] == 2);
+          break;
+        }
+        case STORY_REPLACE_SCREEN_LEADER: {
+          StoryCast cast = {0};
+          run(0x03ac41);
+          run(0x03ac41);
+          compare_screen_tiles(cue, 0);
+          CHECK(replace_screen_leader(&cast, &castCheck.assets, cue));
+          CHECK(ram[0x1669] == 0x51);
+          compare_cast(&cast, (WorldPoint){0}, 0, trial);
           break;
         }
         case STORY_END_SIDE_EVENT: {
@@ -1265,6 +1333,7 @@ static void test_story_commands(void) {
           run(0x03ac41);
           CHECK(ram[0x1da] == 1);
           run(0x03ac41);
+          compare_screen_tiles(cue, 0);
           CHECK(show_screen_actor(&cast, &castCheck.assets, cue));
           CHECK(cast.visible[trial] && cue.target == ram[0xd40+trial]);
           compare_cast(&cast, (WorldPoint){0}, 0, trial);
@@ -1372,7 +1441,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 21 && handlers == 18);
+  CHECK(scenes == 18 && handlers == 15);
   printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }

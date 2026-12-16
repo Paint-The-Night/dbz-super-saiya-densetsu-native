@@ -108,6 +108,8 @@ static StoryCommand scene_command(unsigned scene) {
     [9] = {.op=STORY_TAKE_OFF},
     [10] = {.op=STORY_LAND},
     [11] = {.op=STORY_ABOVE_PLAYER,.value=19},
+    [13] = {.op=STORY_REJOIN_OPENING,.value=1,.detail=FACE_UP,.position={504,528}},
+    [14] = {.op=STORY_SEPARATE_PAIR},
     [15] = {.op=STORY_SELECT_OPPONENT,.value=2},
     [16] = {.op=STORY_SAVE_OPPONENT},
     [17] = {.op=STORY_REVIVE_LEADER,.value=6},
@@ -161,6 +163,7 @@ static StoryCommand scene_command(unsigned scene) {
     [83] = {.op=STORY_GRAVITY_REMAINING},
     [84] = {.op=STORY_ROOM_FORK,.value=127,.detail=0xa1},
     [85] = {.op=STORY_CHECK_SURVIVORS},
+    [86] = {.op=STORY_REPLACE_SCREEN_LEADER,.position={32,200}},
     [87] = {.op=STORY_KI_EXERCISE,.value=16,.detail=132},
     [89] = {.op=STORY_END_SIDE_EVENT},
     [90] = {.op=STORY_REMOVE_HERO},
@@ -314,7 +317,11 @@ bool load_story_assets(StoryAssets *assets, const uint8_t *rom, size_t size) {
     if(c->op == STORY_MOVE_ACTOR && c->detail >= REV1_PATHS) return false;
     if(c->op == STORY_DIALOGUE && c->value >= FIELD_SCRIPTS) return false;
     if(c->op == STORY_CHANGE_EVENT && c->value >= REV1_EVENTS) return false;
-    if(c->op == STORY_BATTLE || c->op == STORY_TRAINING_BATTLE || c->op == STORY_JUMP ||
+    /* $03:B969 skips twelve bytes after the scene operand to enter
+     * event 1 at the same command as its battle victory branch. */
+    if(c->op == STORY_REJOIN_OPENING) c->target = assets->offsets[i]+2+12;
+    if(c->op == STORY_REJOIN_OPENING || c->op == STORY_BATTLE ||
+       c->op == STORY_TRAINING_BATTLE || c->op == STORY_JUMP ||
        c->op == STORY_CALL || c->op == STORY_IF_FLAG) {
       unsigned dest = c->target;
       if(dest < FIRST || dest >= LIMIT || !indices[dest-FIRST]) return false;

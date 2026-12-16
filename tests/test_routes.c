@@ -1496,6 +1496,46 @@ static void test_side_battle(void) {
   }
 }
 
+static void test_opening_rejoin(void) {
+  StoryAssets data;
+  ActorAssets assets;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  CHECK(load_actor_assets(&assets, rom, 0x100000));
+  StoryProgram program = story_program(&data);
+  uint8_t flags[STORY_BYTES] = {0};
+  StoryCursor cursor;
+  StoryCommand cue;
+  CHECK(begin_story(&cursor, &program, 1));
+  for(unsigned i = 0; i < 3; i++) CHECK(step_story(&cursor, &program, flags, &cue));
+  CHECK(cue.op == STORY_BATTLE && resolve_story_battle(&cursor, true));
+  unsigned afterBattle = cursor.next;
+
+  CHECK(begin_story(&cursor, &program, 2));
+  DialogueState view = {0};
+  StoryCast cast = {0};
+  uint8_t tiles[FIELD_SPRITE_BYTES] = {0};
+  ScreenSeparation sequence = {0};
+  for(unsigned i = 0; i < 16 && cursor.event == 2; i++) {
+    CHECK(step_story(&cursor, &program, flags, &cue));
+    CHECK(cue.op != STORY_SCENE && cue.op != STORY_BATTLE);
+    if(cue.op == STORY_SEPARATE_PAIR) {
+      Actor pair[2];
+      CHECK(load_opening_pair(pair, &assets));
+      for(unsigned frame = 0; frame < 94; frame++) {
+        if(frame < 2) CHECK(load_screen_tiles(tiles, rom, cue, frame));
+        tick_screen_separation(&sequence, &cast, pair);
+      }
+      CHECK(cast.screen[1].x == 64 && cast.screen[2].x == 192);
+      CHECK(!load_screen_tiles(tiles, rom, cue, 2));
+    }
+    if(cue.op == STORY_REJOIN_OPENING || cue.op == STORY_SHOW_ENEMIES)
+      CHECK(apply_story_view(&view, cue));
+  }
+  CHECK(sequence.done && view.enemiesVisible && view.arrival.x == 632 && view.arrival.y == 648);
+  CHECK(cursor.event == 1 && cursor.next == afterBattle && !cursor.variant);
+  CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_DELAY && cue.value == 16);
+}
+
 static void test_room_routes(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
@@ -2080,6 +2120,7 @@ int main(int argc, char **argv) {
   test_story_conditions();
   test_burst_event();
   test_side_battle();
+  test_opening_rejoin();
   test_room_routes();
   test_room_and_cast();
   test_temporary_party();

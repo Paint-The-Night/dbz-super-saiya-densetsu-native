@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 21 calls to 18
+Every command now decodes. The test separately counts 18 calls to 15
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -333,6 +333,21 @@ The Earth building preview uses this loader and keeps its original
 image checksum.
 
 ### Scene characters and fades
+
+Event 2 prepares a pair of screen actors with `load_opening_pair`.
+Call `load_screen_tiles` on each of the first two updates and
+`tick_screen_separation` on all 94 updates. Slots 1 and 2 become
+visible together and cross the screen at one pixel per update for
+80 updates, then four pixels per update for 12. The host resumes
+phase 2. After the fade and enemy display, `STORY_REJOIN_OPENING`
+selects the same command as a victory in event 1. Apply the return
+view, face up, reset the menu and return to field phase 2.
+
+Single screen actors use step 0 of `load_screen_tiles`. In event 15
+`replace_screen_leader` overwrites slot 0 in one update. The test
+compares both 256-byte transfers against the original queue, including
+which half of the decompressed image each actor uses. The rest of the
+tile buffer stays intact.
 
 Events 26, 71 and 74 use `begin_burst` and 128 calls to `tick_burst`.
 The outer pair of sparks uses the field clock. The inner pair starts

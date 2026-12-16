@@ -388,6 +388,7 @@ bool apply_story_view(DialogueState *state, StoryCommand cue) {
       state->camera = state->savedCamera;
       break;
     case STORY_TRAVEL_MODE: state->travelMode = cue.value; break;
+    case STORY_REJOIN_OPENING:
     case STORY_STAGE_PAIR: case STORY_SET_RETURN_VIEW: case STORY_MAP_CHANGE:
       if(cue.op == STORY_STAGE_PAIR) state->travelMode = cue.value;
       if(cue.op == STORY_MAP_CHANGE) state->map = cue.value;

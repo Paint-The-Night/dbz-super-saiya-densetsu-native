@@ -23,6 +23,8 @@ typedef struct {
 bool load_actor_assets(ActorAssets *assets, const uint8_t *rom, size_t size);
 bool decode_actor(Actor *actor, const ActorAssets *assets, const uint8_t record[4],
                   uint8_t pose);
+bool load_opening_pair(Actor pair[2], const ActorAssets *assets);
+bool replace_screen_leader(StoryCast *cast, const ActorAssets *assets, StoryCommand cue);
 bool show_screen_actor(StoryCast *cast, const ActorAssets *assets, StoryCommand cue);
 bool draw_story_cast(ActorFrame *frame, const ActorAssets *assets, const StoryCast *cast,
                      WorldPoint camera, unsigned tick, bool sharePalette);
@@ -35,6 +37,10 @@ typedef struct {
   uint8_t tiles[FIELD_SPRITE_BYTES];
   Palette palettes[ACTOR_SLOTS];
 } FieldSpriteArt;
+
+/* Load steps 0 and 1 for the opening pair, step 0 for a single actor. */
+bool load_screen_tiles(uint8_t tiles[FIELD_SPRITE_BYTES], const uint8_t *rom,
+                       StoryCommand cue, unsigned step);
 
 /* Pass -1 outdoors and a building ID indoors. A null event selects ordinary
  * travel. Initialize the destination to zero before loading the first sets.

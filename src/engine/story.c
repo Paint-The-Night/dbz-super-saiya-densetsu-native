@@ -252,6 +252,12 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
       next.inserts[slot] = (next.inserts[slot] & ~(255u<<shift)) | (value<<shift);
       break;
     }
+    case STORY_REJOIN_OPENING:
+      if(value >= program->eventCount || command.target >= program->count) return false;
+      next.event = value;
+      next.next = command.target;
+      next.variant = 0;
+      break;
     case STORY_CHANGE_EVENT:
       if(!program->entries || value >= program->eventCount ||
          program->entries[value] >= program->count) return false;

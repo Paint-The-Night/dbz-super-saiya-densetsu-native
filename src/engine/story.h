@@ -57,7 +57,9 @@ typedef enum {
   STORY_ASCEND_TO_ROOM, STORY_LOCKED_ARRIVAL, STORY_RETURN_TO_MAP,
   STORY_ROOM_FORK, STORY_END_SIDE_EVENT,
   STORY_SHOW_ENEMIES, STORY_REFRESH_ROOM_CAST, STORY_REFRESH_FIELD_CAST,
-  STORY_CHECK_SURVIVORS, STORY_SIDE_BATTLE, STORY_OP_COUNT
+  STORY_CHECK_SURVIVORS, STORY_SIDE_BATTLE,
+  STORY_REJOIN_OPENING, STORY_SEPARATE_PAIR, STORY_REPLACE_SCREEN_LEADER,
+  STORY_OP_COUNT
 } StoryOp;
 
 typedef struct {
@@ -221,6 +223,15 @@ typedef struct {
  * the window closes. True requests another copy with new inserts. */
 bool begin_story_lines(StoryLines *lines, StoryCommand cue, StoryCursor *story, StoryCast *cast);
 bool next_story_line(StoryLines *lines, StoryCursor *story);
+
+typedef struct {
+  unsigned frame;
+  bool done;
+} ScreenSeparation;
+
+/* Start with a zeroed sequence and two prepared actors. The first two
+ * updates stage slots 1 and 2. Both become visible on the third. */
+void tick_screen_separation(ScreenSeparation *sequence, StoryCast *cast, const Actor pair[2]);
 
 /* Paths and actor art are supplied by the host. The first clear slot
  * ends the scene's world-space drawing pass, even if later slots exist. */

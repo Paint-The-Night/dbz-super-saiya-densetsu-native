@@ -105,3 +105,17 @@ bool next_story_line(StoryLines *lines, StoryCursor *story) {
   story->number[0]++;
   return true;
 }
+
+void tick_screen_separation(ScreenSeparation *sequence, StoryCast *cast, const Actor pair[2]) {
+  if(!sequence || !cast || !pair || sequence->done) return;
+  unsigned frame = sequence->frame++;
+  if(frame < 2) {
+    cast->screen[1+frame] = pair[frame];
+    return;
+  }
+  cast->visible[1] = cast->visible[2] = true;
+  unsigned speed = frame < 82 ? 1 : 4;
+  cast->screen[1].x -= speed;
+  cast->screen[2].x += speed;
+  sequence->done = cast->screen[2].x >= 192;
+}
