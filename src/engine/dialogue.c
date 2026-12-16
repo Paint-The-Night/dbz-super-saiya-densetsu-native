@@ -188,6 +188,50 @@ static void heal_party(Hero heroes[ALLY_SLOTS]) {
   }
 }
 
+void tick_healing_scene(HealingScene *scene, WorldPoint *player, WorldObject *platform,
+                        Hero heroes[ALLY_SLOTS], bool fading) {
+  scene->sound = scene->transition = 0;
+  switch(scene->phase) {
+    case LOWER_PLATFORM: {
+      player->x = (player->x & 0xff00) | 128;
+      uint8_t height = platform->position.y + 1;
+      platform->position.y = (platform->position.y & 0xff00) | height;
+      if(height >= 88) {
+        scene->sound = 145;
+        scene->delay = 65;
+        scene->phase = WAIT_BEFORE_HEAL;
+      }
+      break;
+    }
+    case WAIT_BEFORE_HEAL:
+      if(!--scene->delay) scene->phase = HEAL_FADE_OUT;
+      break;
+    case HEAL_FADE_OUT:
+      scene->transition = 0x81;
+      scene->phase = RESTORE_PARTY;
+      break;
+    case RESTORE_PARTY:
+      if(fading) break;
+      heal_party(heroes);
+      scene->delay = 65;
+      scene->phase = WAIT_AFTER_HEAL;
+      break;
+    case WAIT_AFTER_HEAL:
+      if(!--scene->delay) scene->phase = HEAL_FADE_IN;
+      break;
+    case HEAL_FADE_IN:
+      platform->position.y = (platform->position.y & 0xff00) | 48;
+      player->y = 168;
+      scene->transition = 0x41;
+      scene->phase = LEAVE_PLATFORM;
+      break;
+    case LEAVE_PLATFORM:
+      if(!fading) scene->phase = HEALING_DONE;
+      break;
+    case HEALING_DONE: break;
+  }
+}
+
 static bool has_intro_hero(const Hero *heroes, unsigned path, bool living) {
   for(unsigned i = 0; i < ALLY_SLOTS; i++)
     if(heroes[i].active && heroes[i].path == path && (!living || hero_available(&heroes[i]))) return true;

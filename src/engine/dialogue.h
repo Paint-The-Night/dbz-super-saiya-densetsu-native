@@ -77,6 +77,17 @@ typedef struct {
   uint8_t *flags; /* Same four story bytes used by talk_to_character. */
 } DialogueState;
 
+typedef struct {
+  enum { LOWER_PLATFORM, WAIT_BEFORE_HEAL, HEAL_FADE_OUT, RESTORE_PARTY,
+         WAIT_AFTER_HEAL, HEAL_FADE_IN, LEAVE_PLATFORM, HEALING_DONE } phase;
+  unsigned delay;
+  uint8_t sound, transition;
+} HealingScene;
+
+/* Tick from zero initialization. The host reports when each fade ends. */
+void tick_healing_scene(HealingScene *scene, WorldPoint *player, WorldObject *platform,
+                        Hero heroes[ALLY_SLOTS], bool fading);
+
 typedef enum { INTRO_HOLD, INTRO_ADVANCE, INTRO_RESTART, INTRO_SKIP } IntroProgress;
 typedef struct {
   uint16_t script; /* NO_DIALOGUE when no window opens. */

@@ -192,3 +192,11 @@ bool load_enemy_art(EnemyArt *art, const uint8_t *rom, unsigned type) {
     decode_tile_4bpp(tiles + 32*i, art->pixels[i]);
   return true;
 }
+
+bool load_story_enemy(EnemyArt *art, EnemySprite *sprite, const BattleAssets *assets,
+                      const uint8_t *rom, StoryCommand cue) {
+  if(!art || !sprite || !assets || !rom || cue.op != STORY_ENEMY_ART ||
+     cue.value >= REV1_ENEMIES) return false;
+  return compose_enemy(&assets->types[cue.value].shape, sprite) &&
+         load_enemy_art(art, rom, cue.value);
+}

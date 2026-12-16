@@ -160,6 +160,15 @@ bool show_screen_actor(StoryCast *cast, const ActorAssets *assets, StoryCommand 
 bool draw_story_cast(ActorFrame *frame, const ActorAssets *assets, const StoryCast *cast,
                      WorldPoint camera, unsigned tick, bool sharePalette) {
   if(!frame || !assets || !cast) return false;
+  WorldActor scenery[WORLD_SLOTS] = {0};
+  ActorPose poses[4];
+  for(unsigned i = 0; i < 4 && cast->scenery[i].occupied; i++) {
+    unsigned kind = cast->scenery[i].kind;
+    if(kind >= WORLD_POSES) return false;
+    poses[i] = (ActorPose){assets->worldParts[kind], assets->worldCounts[kind],
+                           assets->worldLarge[kind]};
+    scenery[i] = (WorldActor){cast->scenery[i].position, &poses[i]};
+  }
   Walker walkers[WALKER_SLOTS] = {0};
   for(unsigned i = 0; i < SCENE_ACTORS; i++) {
     const SceneActor *actor = &cast->actors[i];
@@ -174,6 +183,7 @@ bool draw_story_cast(ActorFrame *frame, const ActorAssets *assets, const StoryCa
     frame->count = start;
     return false;
   }
+  draw_world(frame, scenery, (WorldView){.camera=camera});
   const Actor *slots[ACTOR_SLOTS] = {0};
   for(unsigned i = 0; i < ACTOR_SLOTS; i++)
     if(cast->visible[i]) slots[i] = &cast->screen[i];

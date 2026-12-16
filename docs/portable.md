@@ -109,10 +109,9 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 5 calls to 5
-distinct scene routines still emitted as generic `STORY_SCENE` requests.
-These require host work, as do presentation cues for sound, timing and
-transitions. The explicit phase clear in event 17 decodes as a no-op
+Every command now decodes. The only remaining generic `STORY_SCENE`
+request is routine 88 in event 22. The host handles this minigame and
+presentation cues for sound, timing and transitions. The explicit phase clear in event 17 decodes as a no-op
 because the original dispatcher at $03:ACD7 clears the phase on every
 completed command. Unrecognized instructions in a new program still
 stop at `STORY_UNKNOWN`.
@@ -292,7 +291,36 @@ one per setting, for 6,320 experience. It supplies battle results and
 the phase change between wins five and six. Separate tests compare
 the health gate in events 67 and 76 at 1,024 maximum HP values.
 
+### Story effects and healing
+
+In event 18, `tick_diagonal_pass` sends scenery sprite 22 across the
+screen twice. Each pass takes 67 movement ticks after its sound cue.
+The two passes start 32 pixels apart on both axes. The sprite disappears
+on the last movement tick and the player faces right one tick after
+the second pass. The tests compare both positions and the sprite list
+at two camera locations against $03:BA7C and $03:B625.
+
+Event 27 moves the first field object down to room height 88. Run
+`tick_healing_scene` with the current fade status. The host starts
+each requested transition once. The game waits 65 ticks before fading
+out, heals living party members when the fade completes, then waits
+65 more ticks before returning the object to height 48 and the player
+to height 168. The comparison includes a low-byte wrap and checks
+each party member's HP and Ki throughout the sequence.
+
+Event 51 uses `load_story_enemy` to prepare the standing art for enemy
+type 5 outside combat. It reuses the battle graphics decoder and shape
+table. Tests compare the tiles, colors and sprite pieces to $03:C232.
+
 ### Scripted movement
+
+Event 63 computes its path from the current position. Pass the
+`STORY_WALK_TO_POINT` destination to `approach_path` and call
+`tick_approach` until the player stops. Each axis takes whole steps
+of four pixels, first toward X 2176 and then toward Y 2688. Any
+remainder stays in the final position. The player faces up and leaves
+travel mode. Tests compare both directions against $03:C727, including
+a horizontal leg longer than 255 ticks.
 
 The 16 paths at $06:DFAE each contain up to five segments. For
 `STORY_WALK` or `STORY_WALK_WITH_SCROLL`, use `value` as the path number.

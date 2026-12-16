@@ -199,3 +199,30 @@ void tick_scatter(GroupScene *scene, StoryCast *cast, WorldPoint *camera, unsign
     scene->active = false;
   }
 }
+
+void tick_diagonal_pass(DiagonalPass *scene, StoryCast *cast, StoryWalk *player) {
+  scene->sound = 0;
+  if(scene->done) return;
+  WorldObject *sprite = &cast->scenery[0];
+  if(scene->passes == 2) {
+    player->motion.facing = FACE_RIGHT;
+    player->pose = 8;
+    scene->done = true;
+  } else if(!scene->steps) {
+    sprite->occupied = true;
+    sprite->kind = 22;
+    sprite->position = scene->passes ? (WorldPoint){256,768} : (WorldPoint){288,736};
+    scene->sound = 16;
+    scene->steps = 67;
+  } else {
+    /* The second position advances even when the slot is empty. */
+    for(unsigned i = 0; i < 2; i++) {
+      cast->scenery[i].position.x += 4;
+      cast->scenery[i].position.y += 4;
+    }
+    if(!--scene->steps) {
+      sprite->occupied = false;
+      scene->passes++;
+    }
+  }
+}

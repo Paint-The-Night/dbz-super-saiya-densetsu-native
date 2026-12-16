@@ -1677,6 +1677,28 @@ static void test_opening_rejoin(void) {
   CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_DELAY && cue.value == 16);
 }
 
+static void test_story_approach(void) {
+  static TerrainAssets terrain;
+  CHECK(load_field_map(&terrain, rom, 9));
+  WorldPoint goal = {2176,2688};
+  for(unsigned i = 0; i < 8; i++) {
+    WorldPoint start = {goal.x+i,goal.y-i};
+    StoryPath path = approach_path(start, goal);
+    StoryWalk player = {.motion={.position=start}};
+    FollowCamera camera = {.position={2048,2568}};
+    uint8_t mode = 128;
+    unsigned ticks = 0;
+    while(!player.motion.done) {
+      CHECK(ticks < 8);
+      CHECK(tick_approach(&player, &path, &camera, &terrain.map, ticks, &mode));
+      ticks++;
+    }
+    CHECK(ticks == 5+2*(i/4) && mode == 0);
+    CHECK(player.motion.position.x == goal.x+i%4 && player.motion.position.y == goal.y-i%4);
+    CHECK(player.motion.facing == FACE_UP && player.pose == 6);
+  }
+}
+
 static void test_group_movement(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
@@ -2311,6 +2333,7 @@ int main(int argc, char **argv) {
   test_burst_event();
   test_side_battle();
   test_opening_rejoin();
+  test_story_approach();
   test_group_movement();
   test_room_routes();
   test_room_and_cast();

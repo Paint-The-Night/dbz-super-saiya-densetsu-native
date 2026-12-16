@@ -20,4 +20,6 @@ typedef struct {
 bool load_battle_assets(BattleAssets *assets, const uint8_t *rom);
 BattleRules battle_rules(const BattleAssets *assets);
 bool load_enemy_art(EnemyArt *art, const uint8_t *rom, unsigned type);
+bool load_story_enemy(EnemyArt *art, EnemySprite *sprite, const BattleAssets *assets,
+                      const uint8_t *rom, StoryCommand cue);
 #endif

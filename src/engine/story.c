@@ -352,6 +352,32 @@ bool tick_story_walk(StoryWalk *walk, const StoryPath *path, FollowCamera *camer
   return true;
 }
 
+static StorySegment approach_axis(int delta, Facing positive, Facing negative) {
+  unsigned distance = delta < 0 ? -delta : delta;
+  /* Discard fractional steps. The last tick ends the segment without moving. */
+  return (StorySegment){delta < 0 ? negative : positive, 4, distance/4 + 1};
+}
+
+StoryPath approach_path(WorldPoint start, WorldPoint goal) {
+  return (StoryPath){.count=2, .segments={
+    approach_axis(goal.x-start.x, FACE_RIGHT, FACE_LEFT),
+    approach_axis(goal.y-start.y, FACE_DOWN, FACE_UP)
+  }};
+}
+
+bool tick_approach(StoryWalk *walk, const StoryPath *path, FollowCamera *camera,
+                   const Terrain *map, unsigned frame, uint8_t *travelMode) {
+  if(!walk || !travelMode) return false;
+  walk->follow = walk->motion.ticks > 1;
+  if(!tick_story_walk(walk, path, camera, map, frame)) return false;
+  if(walk->motion.done) {
+    *travelMode = 0;
+    walk->motion.facing = FACE_UP;
+    walk->pose = 6;
+  }
+  return true;
+}
+
 bool place_story_guest(StoryCast *cast, Facing facing) {
   if(!cast || cast->walking || (unsigned)facing >= FACE_NONE) return false;
   WorldPoint position = facing == FACE_UP ? (WorldPoint){104,88} : (WorldPoint){116,100};

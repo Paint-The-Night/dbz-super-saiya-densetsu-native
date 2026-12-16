@@ -63,6 +63,9 @@ typedef enum {
   STORY_DIALOGUE_FRAME, STORY_OFFER_CARD,
   STORY_SWAP_ROSTER, STORY_SOLO_BATTLE, STORY_REINFORCEMENTS,
   STORY_REGROUP_PICCOLO, STORY_FIELD_DAMAGE,
+  STORY_DIAGONAL_PASS, STORY_HEALING_SCENE,
+  STORY_WALK_TO_POINT,
+  STORY_ENEMY_ART,
   STORY_OP_COUNT
 } StoryOp;
 
@@ -116,7 +119,7 @@ bool check_story_survivors(const EnemyParty *enemies, uint8_t flags[32]);
 bool resolve_story_battle(StoryCursor *cursor, bool victory);
 
 enum { STORY_PATH_SEGMENTS = 5 };
-typedef struct { Facing direction; uint8_t speed, duration; } StorySegment;
+typedef struct { Facing direction; uint8_t speed; uint16_t duration; } StorySegment;
 typedef struct { StorySegment segments[STORY_PATH_SEGMENTS]; unsigned count; } StoryPath;
 typedef struct {
   WorldPoint position;
@@ -131,6 +134,12 @@ typedef struct {
   TerrainUpdate update;
   bool follow;
 } StoryWalk;
+
+/* Event 63 starts with the current player position, pose and facing.
+ * Call tick_approach until motion.done becomes true. */
+StoryPath approach_path(WorldPoint start, WorldPoint goal);
+bool tick_approach(StoryWalk *walk, const StoryPath *path, FollowCamera *camera,
+                   const Terrain *map, unsigned frame, uint8_t *travelMode);
 
 /* Scripted flight skips the input and landing-clearance checks. */
 bool begin_story_flight(FieldState *field, StoryCommand cue);
@@ -187,6 +196,7 @@ typedef struct {
 } SceneActor;
 
 typedef struct {
+  WorldObject scenery[4];
   SceneActor actors[SCENE_ACTORS];
   unsigned moving;
   bool walking;
@@ -194,6 +204,14 @@ typedef struct {
   bool visible[ACTOR_SLOTS];
   uint8_t sharedPalette, backgroundShade;
 } StoryCast;
+
+typedef struct {
+  unsigned passes, steps;
+  uint8_t sound;
+  bool done;
+} DiagonalPass;
+
+void tick_diagonal_pass(DiagonalPass *scene, StoryCast *cast, StoryWalk *player);
 
 typedef struct {
   StoryOp op;

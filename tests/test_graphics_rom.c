@@ -25,13 +25,15 @@ static unsigned colorSource, colorMode, fixedColor;
 static uint8_t spriteTiles[FIELD_SPRITE_BYTES], transfer[7];
 static unsigned tileAddress;
 static TerrainUpdate cameraUpdate;
-static unsigned port, source, factor, product;
+static unsigned port, source, factor, product, dividend, quotient;
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "%06x line %d: %s\n", source, __LINE__, #expr); exit(1); } } while(0)
 
 static uint8_t read_byte(void *bus, uint32_t address) {
   (void)bus;
   if(address >= 0x7e0000 && address < 0x800000) return ram[address - 0x7e0000];
   unsigned offset = address & 65535;
+  if(offset == 0x4214) return quotient;
+  if(offset == 0x4215) return quotient >> 8;
   if(offset == 0x4216) return product;
   if(offset == 0x4217) return product >> 8;
   if(offset < 0x2000) return ram[offset];
@@ -46,6 +48,13 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
   else switch(address & 65535) {
     case 0x4202: factor = value; break;
     case 0x4203: product = factor * value; break;
+    case 0x4204: dividend = value; break;
+    case 0x4205: dividend |= 256u*value; break;
+    case 0x4206:
+      CHECK(value);
+      quotient = dividend/value;
+      product = dividend%value;
+      break;
     case 0x2115: break;
     case 0x2116: tileAddress = value; break;
     case 0x2117: tileAddress += 256u*value; break;
@@ -979,6 +988,121 @@ static void test_story_commands(void) {
           CHECK(!ram[0x7b4] && ram[0xd66] == 7);
           break;
         }
+        case STORY_DIAGONAL_PASS: {
+          StoryCast cast = {0};
+          StoryWalk player = {0};
+          DiagonalPass scene = {0};
+          WorldPoint camera = trial ? (WorldPoint){348,832} : (WorldPoint){216,704};
+          cast.scenery[1].position = (WorldPoint){65530,65534};
+          write_point(0x16b9, cast.scenery[1].position);
+          run(0x03ac41);
+          for(unsigned tick = 0; !scene.done; tick++) {
+            CHECK(tick < 137);
+            memset(ram+0x1309, 0, 8);
+            run(0x03ac41);
+            tick_diagonal_pass(&scene, &cast, &player);
+            CHECK(scene.done == !ram[0x1669] && scene.sound == ram[0x1309]);
+            CHECK(ram[0x16b1] == (cast.scenery[0].occupied ? 0xc0+cast.scenery[0].kind : 0));
+            CHECK(same_point(0x16b3, cast.scenery[0].position));
+            CHECK(same_point(0x16b9, cast.scenery[1].position));
+            CHECK(player.motion.facing == ram[0xd59] && player.pose == ram[0x1e3]);
+            write_point(0x33, camera);
+            ram[0x55] = ram[0x56] = ram[0x715] = 0;
+            memset(ram+0x300, 0, 0x320);
+            castCheck.expected = (ActorFrame){0};
+            CHECK(draw_story_cast(&castCheck.expected, &castCheck.assets, &cast, camera, tick, false));
+            run(0x03b625);
+            castCheck.pending = true;
+            check_actors(&castCheck, ram);
+            CHECK(!castCheck.failed);
+          }
+          break;
+        }
+        case STORY_HEALING_SCENE: {
+          HealingScene scene = {0};
+          WorldPoint player = {530,695};
+          WorldObject platform = {.position={82,trial ? 511 : 48}};
+          Hero heroes[ALLY_SLOTS] = {0};
+          for(unsigned j = 0; j < ALLY_SLOTS; j++) {
+            unsigned p = 0xb00+32*j;
+            heroes[j] = (Hero){.active=j%3!=0,.hp=j%3==1,.maxHp=450+j,.maxKi=280+j};
+            ram[p] = j%3 == 0 ? 0 : j%3 == 1 ? 192 : 128;
+            ram[p+3] = heroes[j].hp;
+            write_point(p+10, (WorldPoint){heroes[j].maxHp,heroes[j].maxKi});
+          }
+          write_point(0x1a2, player);
+          write_point(0x1002, platform.position);
+          run(0x03ac41);
+          unsigned wait = 0;
+          while(scene.phase != HEALING_DONE) {
+            CHECK(++wait < 300);
+            if(wait%7 == 0) ram[0x716] = 0;
+            bool fading = ram[0x716] != 0;
+            memset(ram+0x1309, 0, 8);
+            run(0x03ac41);
+            tick_healing_scene(&scene, &player, &platform, heroes, fading);
+            CHECK((scene.phase == HEALING_DONE) == !ram[0x1669]);
+            CHECK(scene.sound == ram[0x1309]);
+            if(!fading) CHECK(scene.transition == ram[0x716]);
+            CHECK(same_point(0x1a2, player) && same_point(0x1002, platform.position));
+            for(unsigned j = 0; j < ALLY_SLOTS; j++)
+              CHECK(same_point(0xb03+32*j, (WorldPoint){heroes[j].hp,heroes[j].ki}));
+          }
+          break;
+        }
+        case STORY_WALK_TO_POINT: {
+          static TerrainAssets terrain;
+          CHECK(load_field_map(&terrain, rom, 9));
+          memcpy(ram+0x702, terrain.key, 8);
+          WorldPoint start = trial ? (WorldPoint){2481,2862} : (WorldPoint){931,2420};
+          StoryPath path = approach_path(start, cue.position);
+          StoryWalk walk = {.motion={.position=start,.facing=FACE_UP}};
+          FollowCamera camera = {.position={start.x-128,start.y-120}};
+          uint8_t mode = ram[0x1bc] = 128;
+          ram[0xd59] = walk.motion.facing;
+          write_point(0x1a2, start);
+          write_point(0x33, camera.position);
+          run(0x03ac41);
+          for(unsigned tick = 0; !walk.motion.done; tick++) {
+            CHECK(tick < 500);
+            memset(ram+0x800, 0, 512);
+            ram[0x4f] = tick;
+            cameraUpdate = KEEP_TILES;
+            run(0x03ac41);
+            CHECK(tick_approach(&walk, &path, &camera, &terrain.map, tick, &mode));
+            CHECK(same_point(0x1a2, walk.motion.position) && walk.motion.facing == ram[0xd59]);
+            CHECK(walk.update == cameraUpdate);
+            CHECK(walk.pose == ram[0x1e3] && same_point(0x33, camera.position));
+            CHECK(walk.motion.done == !ram[0x1669] && mode == ram[0x1bc]);
+          }
+          break;
+        }
+        case STORY_ENEMY_ART: {
+          static BattleAssets assets;
+          EnemyArt art;
+          EnemySprite sprite;
+          CHECK(load_battle_assets(&assets, rom));
+          CHECK(load_story_enemy(&art, &sprite, &assets, rom, cue));
+          memset(ram+0x10000, 255, ENEMY_SLOTS);
+          memset(ram+0x5000, 0xff, 256);
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(ram[0xe01] == cue.value && sprite.count > 0);
+          CHECK(!ram[0x5000] && ram[0x5001+4*sprite.count] == 128);
+          for(unsigned j = 0; j < sprite.count; j++) {
+            const uint8_t *piece = ram+0x5001+4*j;
+            CHECK(piece[0] == (uint8_t)sprite.pieces[j].y && piece[1] == sprite.pieces[j].tile);
+            CHECK(piece[2] == 0x30 && piece[3] == (uint8_t)sprite.pieces[j].x);
+          }
+          for(unsigned j = 0; j < 16; j++)
+            CHECK(art.colors[j] == ram[0x320+2*j]+256u*ram[0x321+2*j]);
+          for(unsigned j = 0; j < art.count; j++) {
+            uint8_t pixels[8][8];
+            decode_tile_4bpp(ram+0x10000+32*j, pixels);
+            CHECK(!memcmp(pixels, art.pixels[j], sizeof pixels));
+          }
+          break;
+        }
         case STORY_REJOIN_OPENING: {
           DialogueState view = {0};
           ram[0x164b] = 9;
@@ -1608,8 +1732,8 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 5 && handlers == 5);
-  printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
+  CHECK(scenes == 1 && handlers == 1);
+  printf("Host scene calls: %u, distinct handlers: %u\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }
 
