@@ -1,7 +1,7 @@
 #ifndef ENGINE_STORY_H
 #define ENGINE_STORY_H
 
-#include "movement.h"
+#include "flight.h"
 #include "battle.h"
 
 /* Commands use indices into the decoded program. No ROM addresses or
@@ -25,7 +25,11 @@ typedef enum {
   STORY_LOAD_BACKDROP, STORY_TRAINING_BATTLE, STORY_INCREMENT_ATTEMPTS,
   STORY_TRANSITION, STORY_PREPARE_TRANSITION, STORY_SCENE_ART,
   STORY_FACE_PLAYER, STORY_SCREEN_EFFECT, STORY_SHOW_SCREEN_ACTOR,
-  STORY_HIDE_SCREEN_ACTOR, STORY_SHARED_PALETTE, STORY_OP_COUNT
+  STORY_HIDE_SCREEN_ACTOR, STORY_SHARED_PALETTE,
+  STORY_LOCK_CAMERA, STORY_LEAVE_ROOM, STORY_CLEAR_OBJECT, STORY_CLEAR_CONTACT,
+  STORY_RESET_ZONE, STORY_RESET_BATTLE_COUNT, STORY_RESET_BATTLE_MODE,
+  STORY_PLAYER_ART, STORY_FIELD_ART, STORY_OVERRIDE_PLAYER, STORY_PLAYER_KIND,
+  STORY_TAKE_OFF, STORY_LAND, STORY_OP_COUNT
 } StoryOp;
 
 typedef struct {
@@ -48,7 +52,7 @@ typedef struct {
   bool hasReturn[2], ended, awaitingBattle;
   unsigned victory;
   EscapeRule escape;
-  bool suppressOpening;
+  bool suppressOpening, cameraLocked;
   uint8_t group, variant, heroPath, levelGain, attempts;
   uint8_t number[3];
   uint16_t inserts[3];
@@ -74,6 +78,29 @@ typedef struct {
   unsigned segment, ticks;
   bool moving, done;
 } StoryMotion;
+
+typedef struct {
+  StoryMotion motion;
+  uint8_t pose;
+  TerrainUpdate update;
+  bool follow;
+} StoryWalk;
+
+/* Scripted flight skips the input and landing-clearance checks. */
+bool begin_story_flight(FieldState *field, StoryCommand cue);
+bool tick_story_flight(FieldState *field, bool oddFrame);
+
+/* Supply a camera and terrain bounds only when follow is enabled. */
+bool tick_story_walk(StoryWalk *walk, const StoryPath *path, FollowCamera *camera,
+                     const Terrain *map, unsigned frame);
+
+typedef struct {
+  uint8_t playerArt, fieldArt, playerKind;
+  bool overridePlayer;
+  uint8_t replacement;
+} FieldAppearance;
+
+bool apply_appearance(FieldAppearance *look, StoryCommand cue);
 
 enum { STORY_FADE_FRAMES = 15 };
 typedef enum { FADE_OUT, FADE_IN } FadeDirection;

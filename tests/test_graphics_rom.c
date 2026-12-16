@@ -1,5 +1,6 @@
 #include "story_assets.h"
 #include "actor_check.h"
+#include "terrain_assets.h"
 #include "dialogue_assets.h"
 #include "engine/graphics.h"
 #include "battle_assets.h"
@@ -19,6 +20,9 @@ static const unsigned sources[] = {
 };
 static uint8_t *rom, ram[0x20000];
 static bool cleared;
+static uint8_t spriteTiles[FIELD_SPRITE_BYTES], transfer[7];
+static unsigned tileAddress;
+static TerrainUpdate cameraUpdate;
 static unsigned port, source, factor, product;
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "%06x line %d: %s\n", source, __LINE__, #expr); exit(1); } } while(0)
 
@@ -41,6 +45,19 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
     case 0x4202: factor = value; break;
     case 0x4203: product = factor * value; break;
     case 0x2115: break;
+    case 0x2116: tileAddress = value; break;
+    case 0x2117: tileAddress += 256u*value; break;
+    case 0x4300: case 0x4301: case 0x4302: case 0x4303:
+    case 0x4304: case 0x4305: case 0x4306:
+      transfer[address-0x4300] = value;
+      break;
+    case 0x420b: {
+      CHECK(value == 1 && transfer[0] == 1 && transfer[1] == 0x18 && transfer[4] == 0x7e);
+      unsigned start = transfer[2]+256u*transfer[3], length = transfer[5]+256u*transfer[6];
+      CHECK(start+length <= sizeof ram && 2*tileAddress+length <= sizeof spriteTiles);
+      memcpy(spriteTiles+2*tileAddress, ram+start, length);
+      break;
+    }
     case 0x2131: CHECK(value == 0x22); break;
     case 0x2132: CHECK(value == 0xe0); cleared = true; break;
     case 0x2181: port = value; break;
@@ -60,6 +77,9 @@ static void run(unsigned entry) {
   ram[0x200] = 0xff;
   ram[0x201] = 0x8f;
   for(unsigned step = 0; step < 1000000; step++) {
+    if(cpu.k == 6 && cpu.pc == 0xedad) cameraUpdate = UPDATE_COLUMN;
+    if(cpu.k == 6 && cpu.pc == 0xedb2) cameraUpdate = UPDATE_ROW;
+    if(entry == 0x00877e && cpu.k == 0 && cpu.pc == 0x87d0) return;
     lakesnes_cpu_runOpcode(&cpu);
     if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == 0x202) return;
   }
@@ -251,10 +271,157 @@ static void compare_cast(const StoryCast *cast, WorldPoint camera, unsigned tick
   CHECK(!castCheck.failed);
 }
 
+static void write_point(unsigned offset, WorldPoint point) {
+  ram[offset] = point.x;
+  ram[offset+1] = point.x>>8;
+  ram[offset+2] = point.y;
+  ram[offset+3] = point.y>>8;
+}
+
+static bool same_point(unsigned offset, WorldPoint point) {
+  return point.x == ram[offset]+256u*ram[offset+1] &&
+         point.y == ram[offset+2]+256u*ram[offset+3];
+}
+
+static void compare_story_view(StoryCommand cue) {
+  DialogueState view = {.arrival={1100,720},.camera={972,600},
+    .savedArrival={260,360},.savedCamera={132,240},.map=7,.building=13,
+    .indoors=true,.contactKind=4,.zone=7,.battleMode=128,.battleCount=3,
+    .trainingAccess=64,.sessionsLeft=3,.reward=30};
+  write_point(0x1aa, view.arrival);
+  write_point(0x1a6, view.camera);
+  write_point(0x1657, view.savedArrival);
+  write_point(0x165b, view.savedCamera);
+  ram[0x1a0] = view.map;
+  ram[0x1a1] = 128;
+  ram[0x1bd] = view.building;
+  ram[0xd87] = view.contactKind;
+  ram[0xd8b] = view.zone;
+  ram[0x1ae] = view.battleMode;
+  ram[0x1b0] = view.battleCount;
+  ram[0x1d6] = view.trainingAccess;
+  ram[0x1e4] = view.sessionsLeft;
+  ram[0xd53] = view.reward;
+  run(0x03ac41);
+  CHECK(apply_story_view(&view, cue));
+  CHECK(same_point(0x1aa, view.arrival) && same_point(0x1a6, view.camera));
+  CHECK(same_point(0x1657, view.savedArrival) && same_point(0x165b, view.savedCamera));
+  CHECK(ram[0x1a0] == view.map && ram[0x1bd] == view.building && !!ram[0x1a1] == view.indoors);
+  CHECK(ram[0xd87] == view.contactKind && ram[0xd8b] == view.zone);
+  CHECK(ram[0x1ae] == view.battleMode && ram[0x1b0] == view.battleCount);
+  CHECK(ram[0x1d6] == view.trainingAccess && ram[0x1e4] == view.sessionsLeft);
+  CHECK(ram[0xd53] == view.reward);
+}
+
+static void compare_story_walk(const StoryPath *path, bool follow) {
+  static TerrainAssets terrain;
+  CHECK(load_field_map(&terrain, rom, 0));
+  memcpy(ram+0x702, terrain.key, 8);
+  StoryWalk walk = {.motion={.position={1152,1144},.facing=FACE_LEFT},.follow=follow};
+  FollowCamera camera = {.position={1024,1024}};
+  ram[0xd59] = walk.motion.facing;
+  write_point(0x1a2, walk.motion.position);
+  write_point(0x33, camera.position);
+  if(!ram[0x1da]) run(0x03ac41);
+  for(unsigned tick = 0; !walk.motion.done && tick < 1600; tick++) {
+    memset(ram+0x800, 0, 512);
+    ram[0x4f] = tick;
+    cameraUpdate = KEEP_TILES;
+    run(0x03ac41);
+    CHECK(tick_story_walk(&walk, path, &camera, &terrain.map, tick));
+    CHECK(same_point(0x1a2, walk.motion.position) && walk.motion.facing == ram[0xd59]);
+    CHECK(walk.update == cameraUpdate);
+    CHECK(walk.pose == ram[0x1e3] && same_point(0x33, camera.position));
+    CHECK(walk.motion.done == !!(ram[0x1648]&64));
+  }
+  CHECK(walk.motion.done && !ram[0x1db]);
+}
+
+static void compare_story_flight(StoryCommand cue, unsigned trial) {
+  bool landing = cue.op == STORY_LAND;
+  FieldState field = {0};
+  field.player.position = (WorldPoint){300,720};
+  field.player.facing = (source+trial)%4;
+  field.player.flying = landing;
+  field.clock.pressure = trial ? 15 : 2;
+  ram[0x1bc] = landing ? 0xc1 : 0x80;
+  ram[0xd8a] = field.clock.pressure;
+  ram[0xd59] = field.player.facing;
+  write_point(0x1a2, field.player.position);
+  run(0x03ac41);
+  CHECK(begin_story_flight(&field, cue));
+  CHECK(!begin_story_flight(&field, cue));
+  for(unsigned tick = 0; field.animating && tick < 100; tick++) {
+    ram[0x4f] = tick+trial;
+    run(0x03ac41);
+    CHECK(tick_story_flight(&field, ram[0x4f]&1) == !!(ram[0x1669]&128));
+    CHECK(same_point(0xd5a, field.animation.sprite));
+    CHECK(ram[0x1e3] == field.animation.pose && ram[0xd8a] == field.clock.pressure);
+    CHECK(ram[0x59] == field.animation.delay);
+  }
+  CHECK(!field.animating && !ram[0xd68] && (ram[0x1648]&64));
+  CHECK(field.player.flying == !!(ram[0x1bc]&1) && field.player.stopped == !!(ram[0x1bc]&32));
+  CHECK(same_point(0xd55, field.player.speed));
+}
+
+static void test_field_appearance(void) {
+  for(source = 0; source < MAP_COUNT+BUILDING_COUNT; source++) {
+    int building = source < MAP_COUNT ? -1 : (int)source-MAP_COUNT;
+    for(unsigned flags = 0; flags < 16; flags++) {
+      memset(ram, 0, 8192);
+      FieldAppearance look = {.playerArt=1,.playerKind=1,.fieldArt=12,
+                              .overridePlayer=flags&1,.replacement=2};
+      StoryCursor cursor = {.event=flags&4 ? 72 : 25};
+      ram[0x1d2] = ram[0x1e2] = 1;
+      ram[0x1d3] = 12;
+      ram[0x1d4] = look.overridePlayer ? 130 : 0;
+      ram[0x1d7] = flags&2 ? 128 : 0;
+      ram[0x1d8] = cursor.event;
+      ram[0x1648] = flags&8 ? 128 : 0;
+      ram[0x1a1] = building >= 0 ? 128 : 0;
+      ram[0x1a0] = source%MAP_COUNT;
+      ram[0x1bd] = building >= 0 ? building : 0;
+      run(0x00877e);
+      CHECK(select_field_appearance(&look, rom, source%MAP_COUNT, building, flags&8 ? &cursor : NULL, flags&2));
+      CHECK(look.playerArt == ram[0x1d2] && look.fieldArt == ram[0x1d3] && look.playerKind == ram[0x1e2]);
+    }
+  }
+  FieldAppearance invalid = {0};
+  CHECK(!select_field_appearance(&invalid, rom, MAP_COUNT, -1, NULL, false));
+  CHECK(!select_field_appearance(&invalid, rom, 0, BUILDING_COUNT, NULL, false));
+  FieldSpriteArt art = {0};
+  invalid.fieldArt = FIELD_ART_SETS;
+  CHECK(!load_field_sprites(&art, rom, invalid));
+  memset(spriteTiles, 0x5a, sizeof spriteTiles);
+  memset(art.tiles, 0x5a, sizeof art.tiles);
+  for(source = 0; source < FIELD_ART_SETS; source++) {
+    memset(ram, 0, sizeof ram);
+    FieldAppearance look = {.playerArt=source%3,.fieldArt=source};
+    ram[0x1d2] = look.playerArt;
+    ram[0x1d3] = look.fieldArt;
+    run(0x0087d0);
+    run(0x008921);
+    CHECK(load_field_sprites(&art, rom, look));
+    CHECK(!memcmp(art.tiles, spriteTiles, sizeof spriteTiles));
+    for(unsigned i = 0; i < ACTOR_SLOTS; i++)
+      for(unsigned j = 0; j < PALETTE_COLORS; j++) {
+        unsigned p = 0x300+32*i+2*j;
+        CHECK(art.palettes[i].colors[j] == ram[p]+256u*ram[p+1]);
+      }
+  }
+}
+
 static void test_story_commands(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
   test_story_motion(&data);
+  for(source = 0; source < REV1_PATHS; source++) {
+    memset(ram, 0, 8192);
+    ram[0x1d9] = 39;
+    ram[0x1da] = 1;
+    ram[0x164c] = source;
+    compare_story_walk(&data.paths[source], true);
+  }
   CHECK(load_actor_assets(&castCheck.assets, rom, 0x100000));
   StoryProgram program = story_program(&data);
   StoryCursor cursor;
@@ -291,8 +458,47 @@ static void test_story_commands(void) {
         cursor.returns[command.value] = 0;
         cursor.hasReturn[command.value] = true;
       }
+      if(command.op == STORY_WALK_WITH_SCROLL && trial) {
+        cursor.cameraLocked = true;
+        ram[0x1db] = 128;
+      }
       CHECK(step_story(&cursor, &program, flags, &cue));
       switch(cue.op) {
+        case STORY_PLAYER_ART: case STORY_FIELD_ART: case STORY_PLAYER_KIND: case STORY_OVERRIDE_PLAYER: {
+          FieldAppearance look = {0};
+          run(0x03ac41);
+          CHECK(apply_appearance(&look, cue));
+          CHECK(look.playerArt == ram[0x1d2] && look.fieldArt == ram[0x1d3]);
+          CHECK(look.playerKind == ram[0x1e2] && look.overridePlayer == !!(ram[0x1d4]&128));
+          CHECK(look.replacement == (ram[0x1d4]&7));
+          break;
+        }
+        case STORY_TAKE_OFF: case STORY_LAND:
+          compare_story_flight(cue, trial);
+          break;
+        case STORY_LOCK_CAMERA:
+          run(0x03ac41);
+          CHECK(cursor.cameraLocked == !!ram[0x1db]);
+          break;
+        case STORY_WALK_WITH_SCROLL: case STORY_WALK:
+          CHECK(!cursor.cameraLocked);
+          compare_story_walk(&data.paths[cue.value], cue.op == STORY_WALK_WITH_SCROLL);
+          break;
+        case STORY_CLEAR_OBJECT: {
+          FieldObjects field = {0};
+          field.objects[0].occupied = true;
+          ram[0x1000] = 128;
+          run(0x03ac41);
+          CHECK(apply_story_actor(&field, cue, NULL) && field.objects[0].occupied == !!ram[0x1000]);
+          break;
+        }
+        case STORY_SAVE_VIEW: case STORY_RESTORE_VIEW: case STORY_MAP_CHANGE:
+        case STORY_SET_MAP: case STORY_SET_BUILDING: case STORY_LEAVE_ROOM:
+        case STORY_CLEAR_CONTACT: case STORY_RESET_ZONE: case STORY_RESET_BATTLE_MODE:
+        case STORY_RESET_BATTLE_COUNT: case STORY_RESET_TRAINING:
+        case STORY_RESET_SESSIONS: case STORY_SET_REWARD:
+          compare_story_view(cue);
+          break;
         case STORY_IF_FLAG: case STORY_JUMP: case STORY_CALL: case STORY_RETURN:
           run(0x03ac41);
           if(cue.op == STORY_CALL) {
@@ -484,7 +690,7 @@ static void test_story_commands(void) {
   }
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
-  CHECK(unknown == 64);
+  CHECK(unknown == 40);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }
 
@@ -1376,6 +1582,7 @@ int main(int argc, char **argv) {
   test_text();
   test_support_cards();
   test_dialogue_actions();
+  test_field_appearance();
   test_story_commands();
   test_story_actions();
   test_story_cards();

@@ -60,6 +60,8 @@ typedef struct {
   uint16_t offer, balance, reward;
   unsigned selectedCard;
   uint8_t scene, map, acceptanceFlag, quantity;
+  bool indoors;
+  uint8_t building, contactKind, zone, battleCount, battleMode;
   uint8_t stake, trainingAccess, gravity, sessionsLeft, trainingMatch;
   uint16_t prize;
   BattleOpening opening;
@@ -72,6 +74,9 @@ typedef struct {
   WorldPoint arrival, camera, savedArrival, savedCamera;
   uint8_t *flags; /* Same four story bytes used by talk_to_character. */
 } DialogueState;
+
+/* Apply event changes to the same arrival and camera used by dialogue. */
+bool apply_story_view(DialogueState *state, StoryCommand cue);
 
 /* Script 63. Return the next script or NO_DIALOGUE while choosing. */
 uint16_t choose_training(DialogueState *state, unsigned *row, unsigned pressed);

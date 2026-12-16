@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Currently 64 commands stop at `STORY_UNKNOWN`. These include scene
+Currently 40 commands stop at `STORY_UNKNOWN`. These include scene
 parameters whose meanings still need tracing. The other commands
 either change the story state or request work from the host. A
 recognized cue alone does not verify its animation or scene execution.
@@ -172,12 +172,48 @@ alone records living heroes without overwriting the saved stats.
 
 The 16 paths at $06:DFAE each contain up to five segments. For
 `STORY_WALK` or `STORY_WALK_WITH_SCROLL`, use `value` as the path number.
+Initialize `StoryWalk.motion` with the current position and facing.
+Set `follow` for the scrolling cue. A camera lock changes the next
+scrolling walk into a fixed-camera walk when the cursor emits the cue.
+Call `tick_story_walk` until `motion.done`. Supply the camera and map for
+scrolling walks. The camera follows the position before the player moves
+and can catch up on the last update when the player stops. The return
+state includes the current pose and any row or column refresh.
+
 For `STORY_MOVE_ACTOR`, `value` selects the actor and `detail` the path.
-Initialize `StoryMotion` with the current position and facing. Call
-`tick_story_motion` until `done`. The player stops when the counter reaches
-zero. A scene actor takes one more step. Tests compare positions, facing
-and completion against the CPU for every update on all 16 paths in both
-modes. The host supplies the camera position.
+A scene actor takes one more step than a player. The CPU comparisons
+cover all 16 paths for both kinds of movement, including the camera,
+tile refresh choice and player poses for scrolling walks.
+
+Scenes 9 and 10 use the flight animation directly. Start with
+`begin_story_flight` and call `tick_story_flight` each frame while
+`animating` is true. Scripted takeoff finishes in moving flight. The
+tests run event 53 from a fixed position through takeoff, a 192-pixel
+upward flight on path 12 and landing. Individual command comparisons
+check the animation against the original routines with both frame
+parities at the start.
+
+### Field changes and sprite sets
+
+Pass view commands to `apply_story_view` with the dialogue state.
+The save and restore commands share the arrival and camera positions
+used by dialogue. Both map changes in event 52 specify the camera's
+upper left corner. The arrival point is 128 pixels right and 120 pixels
+down. Loading the new map remains a host operation.
+
+Use `apply_appearance` for changes to the player and field graphics.
+`select_field_appearance` chooses the active sets using the map, building,
+current event and player override. Event 72 uses ordinary travel rules.
+`load_field_sprites` expands the two sets in sequence, preserving untouched
+tiles. The field supplies the first four palettes and the player supplies
+the last four. Five block descriptors select a slice of a larger sheet
+after decompression.
+
+Tests compare 3,328 selections across 48 maps and 160 buildings. They
+also run the original graphics transfers and palette copies for all 24
+sets and compare the resulting 16 KiB of sprite tiles and 128 colors.
+The Earth building preview uses this loader and keeps its original
+image checksum.
 
 ### Scene characters and fades
 

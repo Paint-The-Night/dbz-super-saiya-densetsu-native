@@ -1,4 +1,7 @@
 #include "actor_assets.h"
+#include "engine/graphics.h"
+#include "terrain_assets.h"
+#include <string.h>
 
 static unsigned word(const uint8_t *p) {
   return p[0] + 256u * p[1];
@@ -152,5 +155,100 @@ bool draw_story_cast(ActorFrame *frame, const ActorAssets *assets, const StoryCa
   for(unsigned i = 0; i < ACTOR_SLOTS; i++)
     if(cast->visible[i]) slots[i] = &cast->screen[i];
   draw_actors(frame, slots, sharePalette, cast->sharedPalette);
+  return true;
+}
+
+bool select_field_appearance(FieldAppearance *look, const uint8_t *rom, unsigned map,
+                             int building, const StoryCursor *event, bool keepPlayer) {
+  if(!look || !rom) return false;
+  FieldAppearance next = *look;
+  bool indoors = building >= 0;
+  bool scripted = event && !event->ended && event->event != 72;
+  /* $00:877E keeps scripted sets unless an override requests a reload.
+   * Event 72 uses the ordinary field selection path. */
+  bool replace = next.overridePlayer && (scripted || (!indoors && !keepPlayer));
+  if(replace) next.playerArt = next.playerKind = next.replacement;
+  if(!scripted || replace) {
+    if(indoors) {
+      if(building >= BUILDING_COUNT) return false;
+      next.fieldArt = rom[0x104e4+building];
+    } else {
+      if(map >= MAP_COUNT) return false;
+      if(!replace && !keepPlayer) next.playerArt = next.playerKind = rom[0x10484+2*map];
+      next.fieldArt = rom[0x10485+2*map];
+    }
+  }
+  if(next.playerArt >= FIELD_ART_SETS || next.fieldArt >= FIELD_ART_SETS) return false;
+  *look = next;
+  return true;
+}
+
+static size_t sprite_block(const uint8_t *rom, unsigned id, uint8_t *tiles,
+                           size_t capacity, unsigned *destination) {
+  if(id >= 43) return 0;
+  const uint8_t *entry = rom+0x103c4+4*id;
+  unsigned offset = word(entry);
+  const uint8_t *block = lorom_span(rom, 0x0f0000 + offset, 2);
+  if(!block) return 0;
+  size_t length = unpack_graphics(block, 65536-offset, tiles, capacity);
+  if(!length || !interleave_tiles(tiles, length)) return 0;
+  *destination = 2*word(entry+2);
+  return length;
+}
+
+static bool load_sprite_set(FieldSpriteArt *art, const uint8_t *rom, unsigned set) {
+  if(set >= FIELD_ART_SETS) return false;
+  unsigned list = word(rom+0x10302+2*set);
+  if(list < 0x8332 || list >= 0x83c4) return false;
+  uint8_t unpacked[0x11a0];
+  for(; list < 0x83c4; list++) {
+    unsigned id = rom[0x8000+list];
+    if(id == 255) return true;
+    unsigned destination;
+    size_t length = sprite_block(rom, id, unpacked, sizeof unpacked, &destination);
+    if(!length) return false;
+    size_t start = 0, count = length;
+    /* The final five records reuse a subrange of a larger sprite sheet. */
+    if(id >= 38) {
+      const uint8_t *slice = rom+0x10470+4*(id-38);
+      count = word(slice);
+      start = word(slice+2);
+    }
+    if(!count || start+count > length || destination+count > sizeof art->tiles) return false;
+    memcpy(art->tiles+destination, unpacked+start, count);
+  }
+  return false;
+}
+
+bool load_field_sprites(FieldSpriteArt *out, const uint8_t *rom, FieldAppearance look) {
+  if(!out || !rom) return false;
+  FieldSpriteArt art = *out;
+  if(!load_sprite_set(&art, rom, look.playerArt) || !load_sprite_set(&art, rom, look.fieldArt))
+    return false;
+  for(unsigned i = 0; i < ACTOR_SLOTS; i++) {
+    unsigned set = i < 4 ? look.fieldArt : look.playerArt;
+    unsigned address = lorom_pointer(rom+0x37945+3*set);
+    const uint8_t *colors = lorom_span(rom, address, 32*(i+1));
+    if(!colors) return false;
+    for(unsigned j = 0; j < PALETTE_COLORS; j++)
+      art.palettes[i].colors[j] = word(colors+32*i+2*j);
+  }
+  *out = art;
+  return true;
+}
+
+bool load_story_art(StoryArt *art, StoryCommand cue, const uint8_t *rom, size_t size,
+                    uint8_t *tiles, size_t capacity) {
+  if(!art || !tiles || cue.detail > FADE_IN) return false;
+  if(cue.op == STORY_SCREEN_EFFECT) {
+    if(capacity < 2048) return false;
+    *art = (StoryArt){.source=tiles,.length=2048,.destination=0x820,.direction=cue.detail};
+    return true;
+  }
+  if(!rom || size != 0x100000 || cue.op != STORY_ACTOR_ART || cue.value > 34) return false;
+  unsigned dest;
+  size_t length = sprite_block(rom, cue.value, tiles, capacity, &dest);
+  if(!length || dest+length > 65536) return false;
+  *art = (StoryArt){.source=tiles,.length=length,.destination=dest,.direction=cue.detail};
   return true;
 }

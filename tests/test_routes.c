@@ -1042,6 +1042,46 @@ static void test_scene_battle(void) {
   CHECK(cursor.ended && lines && transitions == 2 && !cast.actors[0].present && flags[3] == 32);
 }
 
+static void test_scripted_flight(void) {
+  StoryAssets story;
+  CHECK(load_story_assets(&story, rom, 0x100000));
+  StoryProgram program = story_program(&story);
+  StoryCursor cursor;
+  CHECK(begin_story(&cursor, &program, 53));
+  FieldState field = {0};
+  field.player.position = (WorldPoint){400,400};
+  field.player.facing = FACE_DOWN;
+  field.clock.pressure = 5;
+  uint8_t flags[STORY_BYTES] = {0};
+  unsigned frame = 0, flights = 0;
+  for(unsigned step = 0; step < 10 && !cursor.ended; step++) {
+    StoryCommand cue;
+    CHECK(step_story(&cursor, &program, flags, &cue));
+    switch(cue.op) {
+      case STORY_TAKE_OFF: case STORY_LAND:
+        CHECK(begin_story_flight(&field, cue));
+        while(field.animating && frame < 256) tick_story_flight(&field, frame++&1);
+        CHECK(!field.animating && field.player.flying == (flights == 0));
+        flights++;
+        break;
+      case STORY_WALK: {
+        CHECK(field.player.flying && cue.value == 12);
+        StoryWalk walk = {.motion={.position=field.player.position,.facing=field.player.facing}};
+        while(!walk.motion.done) CHECK(tick_story_walk(&walk, &story.paths[cue.value], NULL, NULL, frame++));
+        field.player.position = walk.motion.position;
+        field.player.facing = walk.motion.facing;
+        field.animation.pose = walk.pose;
+        break;
+      }
+      case STORY_SET_FLAG: case STORY_END: break;
+      default: CHECK(false);
+    }
+  }
+  CHECK(cursor.ended && flags[3] == 12 && flights == 2 && !field.player.flying);
+  CHECK(field.player.position.x == 400 && field.player.position.y == 208);
+  CHECK(field.player.facing == FACE_UP && field.clock.pressure == 1);
+}
+
 static void test_recruitment_events(void) {
   StoryAssets story;
   BattleAssets assets;
@@ -1139,10 +1179,11 @@ static void test_rescue_event(void) {
           break;
         }
         case STORY_WALK: {
-          StoryMotion motion = {.position={100,100}};
+          StoryWalk walk = {.motion={.position={100,100}}};
           CHECK(command.value == 14);
-          while(!motion.done) CHECK(tick_story_motion(&motion, &story.paths[command.value], false));
-          CHECK(motion.position.x == 100 && motion.position.y == 115);
+          for(unsigned frame = 0; !walk.motion.done; frame++)
+            CHECK(tick_story_walk(&walk, &story.paths[command.value], NULL, NULL, frame));
+          CHECK(walk.motion.position.x == 100 && walk.motion.position.y == 115);
           break;
         }
         case STORY_BATTLE: {
@@ -1382,6 +1423,7 @@ int main(int argc, char **argv) {
   test_script_paths();
   test_rescue_event();
   test_recruitment_events();
+  test_scripted_flight();
   test_scene_battle();
   test_dialogue_choices();
   test_search_rewards();

@@ -16,18 +16,15 @@ typedef struct {
 } Buildings;
 
 static bool load_buildings(Buildings *out, const uint8_t *rom, size_t size) {
-  uint8_t tiles[61*32];
+  FieldAppearance look = {0};
+  FieldSpriteArt art = {0};
   if(!load_actor_assets(&out->actors, rom, size) ||
-     !load_field_objects(&out->field, rom, 0, (uint8_t[STORY_BYTES]){0})) return false;
-  if(unpack_graphics(rom+0x7ab95, 0x80000-0x7ab95, tiles, 48*32) != 48*32 ||
-     unpack_graphics(rom+0x7af50, 0x80000-0x7af50, tiles+48*32, 13*32) != 13*32 ||
-     !interleave_tiles(tiles, sizeof tiles)) return false;
-  for(unsigned i = 0; i < 61; i++) decode_tile_4bpp(tiles+32*i, out->tiles[i]);
-  for(unsigned i = 0; i < 2; i++) {
-    const uint8_t *colors = rom + (i ? 0x8ed20 : 0x45c00);
-    for(unsigned c = 0; c < 16; c++)
-      out->palettes[i].colors[c] = colors[2*c] + 256u*colors[2*c+1];
-  }
+     !load_field_objects(&out->field, rom, 0, (uint8_t[STORY_BYTES]){0}) ||
+     !select_field_appearance(&look, rom, 0, -1, NULL, false) ||
+     !load_field_sprites(&art, rom, look)) return false;
+  /* Building tiles start in the second sprite page. */
+  for(unsigned i = 0; i < 61; i++) decode_tile_4bpp(art.tiles+8192+32*i, out->tiles[i]);
+  memcpy(out->palettes, art.palettes, sizeof out->palettes);
   return true;
 }
 

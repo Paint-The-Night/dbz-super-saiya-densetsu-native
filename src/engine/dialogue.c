@@ -188,6 +188,37 @@ static void heal_party(Hero heroes[ALLY_SLOTS]) {
   }
 }
 
+bool apply_story_view(DialogueState *state, StoryCommand cue) {
+  if(!state) return false;
+  switch(cue.op) {
+    case STORY_SAVE_VIEW:
+      state->savedArrival = state->arrival;
+      state->savedCamera = state->camera;
+      break;
+    case STORY_RESTORE_VIEW:
+      state->arrival = state->savedArrival;
+      state->camera = state->savedCamera;
+      break;
+    case STORY_MAP_CHANGE:
+      state->camera = cue.position;
+      state->arrival = (WorldPoint){cue.position.x+128, cue.position.y+120};
+      state->map = cue.value;
+      break;
+    case STORY_SET_MAP: state->map = cue.value; break;
+    case STORY_SET_BUILDING: state->building = cue.value; break;
+    case STORY_LEAVE_ROOM: state->indoors = false; break;
+    case STORY_CLEAR_CONTACT: state->contactKind = 0; break;
+    case STORY_RESET_ZONE: state->zone = 0; break;
+    case STORY_RESET_BATTLE_MODE: state->battleMode = 0; break;
+    case STORY_RESET_BATTLE_COUNT: state->battleCount = 0; break;
+    case STORY_RESET_TRAINING: state->trainingAccess = 0; break;
+    case STORY_RESET_SESSIONS: state->sessionsLeft = 0; break;
+    case STORY_SET_REWARD: state->reward = cue.value; break;
+    default: return false;
+  }
+  return true;
+}
+
 uint16_t choose_training(DialogueState *state, unsigned *row, unsigned pressed) {
   if(*row > 1) return NO_DIALOGUE;
   if(pressed & ((1u<<PAD_DOWN) | (1u<<PAD_UP))) *row ^= 1;

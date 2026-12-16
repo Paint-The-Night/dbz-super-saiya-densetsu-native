@@ -2,6 +2,11 @@
 
 bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQuery *player) {
   if(!field) return false;
+  if(cue.op == STORY_CLEAR_OBJECT) {
+    if(cue.value >= WORLD_SLOTS) return false;
+    field->objects[cue.value].occupied = false;
+    return true;
+  }
   if(cue.op == STORY_REMOVE_ACTOR) {
     for(unsigned i = 0; i < WALKER_SLOTS; i++) {
       if(field->walkers[i].occupied && field->walkers[i].kind == cue.value) {
@@ -58,6 +63,14 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
       next.ended = true;
       next.escape = ESCAPE_NORMAL;
       next.suppressOpening = false;
+      break;
+    case STORY_LOCK_CAMERA: next.cameraLocked = value != 0; break;
+    case STORY_WALK_WITH_SCROLL:
+      if(next.cameraLocked) command.op = STORY_WALK;
+      next.cameraLocked = false;
+      break;
+    case STORY_WALK: case STORY_MOVE_ACTOR:
+      next.cameraLocked = false;
       break;
     case STORY_FIXED_BATTLE:
       next.escape = ESCAPE_BLOCKED;
@@ -172,6 +185,45 @@ bool tick_story_motion(StoryMotion *motion, const StoryPath *path, bool actor) {
   return true;
 }
 
+bool begin_story_flight(FieldState *field, StoryCommand cue) {
+  if(!field || field->animating || (unsigned)field->player.facing >= FACE_NONE ||
+     (cue.op != STORY_TAKE_OFF && cue.op != STORY_LAND)) return false;
+  field->animation = (FlightAnimation){
+    .action=cue.op == STORY_TAKE_OFF ? TAKE_OFF : LAND, .pose=field->animation.pose
+  };
+  field->animating = true;
+  return true;
+}
+
+bool tick_story_flight(FieldState *field, bool oddFrame) {
+  if(!field || !field->animating) return false;
+  bool active = tick_flight(field, oddFrame);
+  /* Scene 9 finishes in moving flight. Manual takeoff waits for input. */
+  if(!active && field->player.flying) field->player.stopped = false;
+  return active;
+}
+
+bool tick_story_walk(StoryWalk *walk, const StoryPath *path, FollowCamera *camera,
+                     const Terrain *map, unsigned frame) {
+  if(!walk || (unsigned)walk->motion.facing >= FACE_NONE ||
+     (walk->follow && (!camera || !map || !map->width || !map->height))) return false;
+  StoryMotion before = walk->motion;
+  if(!tick_story_motion(&walk->motion, path, false)) return false;
+  walk->update = KEEP_TILES;
+  if(before.moving && walk->follow) {
+    *camera = (FollowCamera){.position=camera->position,
+      .loadWest=before.facing == FACE_LEFT,
+      .columnFirst=before.facing == FACE_LEFT || before.facing == FACE_RIGHT};
+    walk->update = follow_player(camera, map, before.position);
+  }
+  if(before.moving && before.ticks > 1) {
+    /* Left and right use the same pair of poses, mirrored by the renderer. */
+    static const uint8_t poses[] = {4,6,8,8};
+    walk->pose = poses[walk->motion.facing] + ((frame/4)&1);
+  }
+  return true;
+}
+
 bool apply_cast_command(StoryCast *cast, StoryCommand cue) {
   if(!cast || cast->walking) return false;
   unsigned slot = cue.value;
@@ -222,5 +274,20 @@ bool tick_story_art(StoryArt *art, const StoryFade *fade, uint8_t *out, size_t c
      art->frame >= STORY_FADE_FRAMES || (unsigned)art->direction > FADE_IN) return false;
   uint8_t mask = fade->masks[art->direction][art->frame++];
   for(size_t i = 0; i < art->length; i++) out[i] = art->source[i] & mask;
+  return true;
+}
+
+bool apply_appearance(FieldAppearance *look, StoryCommand cue) {
+  if(!look || cue.value > 255) return false;
+  switch(cue.op) {
+    case STORY_PLAYER_ART: look->playerArt = cue.value; break;
+    case STORY_FIELD_ART: look->fieldArt = cue.value; break;
+    case STORY_PLAYER_KIND: look->playerKind = cue.value; break;
+    case STORY_OVERRIDE_PLAYER:
+      look->overridePlayer = cue.detail != 0;
+      look->replacement = cue.value;
+      break;
+    default: return false;
+  }
   return true;
 }

@@ -33,6 +33,48 @@ static int test_cast(void) {
   return 0;
 }
 
+static int test_camera_cut(void) {
+  const StoryCommand commands[] = {
+    {.op=STORY_SAVE_VIEW},
+    {.op=STORY_MAP_CHANGE,.value=5,.position={80,72}},
+    {.op=STORY_LOCK_CAMERA,.value=1},
+    {.op=STORY_WALK_WITH_SCROLL},
+    {.op=STORY_WALK_WITH_SCROLL},
+    {.op=STORY_RESTORE_VIEW}
+  };
+  const uint16_t entries[] = {0};
+  StoryProgram program = {commands,6,entries,1};
+  StoryCursor cursor;
+  StoryCommand cue;
+  uint8_t flags[32] = {0};
+  DialogueState state = {.arrival={300,320},.camera={172,200}};
+  CHECK(begin_story(&cursor, &program, 0));
+  for(unsigned i = 0; i < 2; i++) {
+    CHECK(step_story(&cursor, &program, flags, &cue));
+    CHECK(apply_story_view(&state, cue));
+  }
+  CHECK(state.map == 5 && state.arrival.x == 208 && state.arrival.y == 192);
+  CHECK(step_story(&cursor, &program, flags, &cue) && cursor.cameraLocked);
+  FollowCamera camera = {.position=state.camera};
+  Terrain map = {.width=2,.height=2};
+  StoryPath path = {.segments={{FACE_RIGHT,2,4}},.count=1};
+  for(unsigned i = 0; i < 2; i++) {
+    CHECK(step_story(&cursor, &program, flags, &cue) && !cursor.cameraLocked);
+    StoryWalk walk = {.motion={.position=state.arrival},.follow=cue.op == STORY_WALK_WITH_SCROLL};
+    CHECK(walk.follow == (i == 1));
+    for(unsigned frame = 0; frame < 6; frame++)
+      CHECK(tick_story_walk(&walk, &path, &camera, &map, frame));
+    CHECK(walk.motion.done && walk.motion.position.x == state.arrival.x+6);
+    state.arrival = walk.motion.position;
+    state.camera = camera.position;
+    CHECK(camera.position.x == (i ? 92 : 80));
+  }
+  CHECK(step_story(&cursor, &program, flags, &cue) && apply_story_view(&state, cue));
+  CHECK(state.arrival.x == 300 && state.arrival.y == 320);
+  CHECK(state.camera.x == 172 && state.camera.y == 200 && state.map == 5);
+  return 0;
+}
+
 static int test_story(void) {
   StoryCommand commands[] = {
     {.op=STORY_CALL,.target=3},
@@ -72,6 +114,7 @@ static int test_story(void) {
 int main(void) {
   CHECK(!test_story());
   CHECK(!test_cast());
+  CHECK(!test_camera_cut());
   Hero trainee = {.active=true,.hp=1,.ki=49,.maxKi=101};
   DialogueState kiState = {.heroes=&trainee,.sessionsLeft=2};
   KiExercise exercise = {0};

@@ -1,7 +1,5 @@
 #include "story_assets.h"
 #include "dialogue_assets.h"
-#include "engine/graphics.h"
-#include "lorom.h"
 
 enum { EVENT_TABLE = 0x35109, FIRST = 0xd1af, LIMIT = 0xdfae, BANK = 0x28000 };
 static unsigned word(const uint8_t *p) { return p[0] + 256u*p[1]; }
@@ -50,6 +48,21 @@ static StoryCommand assignment(unsigned field, unsigned value) {
       c.op = STORY_CLEAR_SCENE_ACTOR;
       c.value = (field-0x1671)/7;
       break;
+    case 0x1d2: c.op = STORY_PLAYER_ART; break;
+    case 0x1d3: c.op = STORY_FIELD_ART; break;
+    case 0x1d4:
+      c.op = STORY_OVERRIDE_PLAYER;
+      c.detail = !!(value&128);
+      c.value = value&7;
+      break;
+    case 0x1e2: c.op = STORY_PLAYER_KIND; break;
+    case 0x1db: c.op = STORY_LOCK_CAMERA; c.value = !!(value&128); break;
+    case 0x1a1: if(!value) c.op = STORY_LEAVE_ROOM; break;
+    case 0x1ae: if(!value) c.op = STORY_RESET_BATTLE_MODE; break;
+    case 0x1b0: if(!value) c.op = STORY_RESET_BATTLE_COUNT; break;
+    case 0xd87: if(!value) c.op = STORY_CLEAR_CONTACT; break;
+    case 0xd8b: if(!value) c.op = STORY_RESET_ZONE; break;
+    case 0x1000: if(!value) c.op = STORY_CLEAR_OBJECT; break;
     case 0x1a0: c.op = STORY_SET_MAP; break;
     case 0x1bc: c.op = STORY_TRAVEL_MODE; break;
     case 0x1bd: c.op = STORY_SET_BUILDING; break;
@@ -101,6 +114,8 @@ static StoryCommand decode(const uint8_t *p) {
     case 26: return assignment(word(p+1), 0);
     case 27:
       if(arg == 0) return (StoryCommand){.op=STORY_FACE_PLAYER};
+      if(arg == 9) return (StoryCommand){.op=STORY_TAKE_OFF};
+      if(arg == 10) return (StoryCommand){.op=STORY_LAND};
       if(arg == 18) return (StoryCommand){.op=STORY_FIXED_BATTLE};
       if(arg == 56) return (StoryCommand){.op=STORY_TRAIN_HERO};
       if(arg == 90) return (StoryCommand){.op=STORY_REMOVE_HERO};
@@ -149,26 +164,6 @@ static bool load_paths(StoryAssets *assets, const uint8_t *rom) {
     }
     if(p == 0xe035 || !path->count) return false;
   }
-  return true;
-}
-
-bool load_story_art(StoryArt *art, StoryCommand cue, const uint8_t *rom, size_t size,
-                    uint8_t *tiles, size_t capacity) {
-  if(!art || !tiles || cue.detail > FADE_IN) return false;
-  if(cue.op == STORY_SCREEN_EFFECT) {
-    if(capacity < 2048) return false;
-    *art = (StoryArt){.source=tiles,.length=2048,.destination=0x820,.direction=cue.detail};
-    return true;
-  }
-  if(!rom || size != 0x100000 || cue.op != STORY_ACTOR_ART || cue.value > 34) return false;
-  const uint8_t *entry = rom+0x103c4+4*cue.value;
-  unsigned offset = word(entry);
-  const uint8_t *block = lorom_span(rom, 0x0f0000 + offset, 2);
-  if(!block) return false;
-  size_t length = unpack_graphics(block, 65536-offset, tiles, capacity);
-  unsigned dest = 2*word(entry+2);
-  if(!length || dest+length > 65536 || !interleave_tiles(tiles, length)) return false;
-  *art = (StoryArt){.source=tiles,.length=length,.destination=dest,.direction=cue.detail};
   return true;
 }
 
