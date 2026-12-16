@@ -1,3 +1,4 @@
+#include "engine/story.h"
 #include "engine/text.h"
 #include "engine/actors.h"
 #include "engine/dialogue.h"
@@ -10,7 +11,44 @@
 
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "line %d: %s\n", __LINE__, #expr); return 1; } } while(0)
 
+static int test_story(void) {
+  StoryCommand commands[] = {
+    {.op=STORY_CALL,.target=3},
+    {.op=STORY_IF_FLAG,.value=42,.target=6},
+    {.op=STORY_UNKNOWN},
+    {.op=STORY_SET_FLAG,.value=42},
+    {.op=STORY_RETURN},
+    {.op=STORY_UNKNOWN},
+    {.op=STORY_BATTLE,.value=7,.target=8},
+    {.op=STORY_UNKNOWN},
+    {.op=STORY_CHANGE_EVENT,.value=1},
+    {.op=STORY_END}
+  };
+  const uint16_t entries[] = {0,9};
+  StoryProgram program = {commands,10,entries,2};
+  StoryCursor cursor;
+  StoryCommand cue;
+  uint8_t flags[32] = {0};
+  CHECK(!begin_story(&cursor, &program, 2));
+  CHECK(begin_story(&cursor, &program, 0));
+  for(unsigned i = 0; i < 5; i++) CHECK(step_story(&cursor, &program, flags, &cue));
+  CHECK(flags[5] == 4 && cue.op == STORY_BATTLE && cursor.awaitingBattle);
+  CHECK(!step_story(&cursor, &program, flags, &cue));
+  StoryCursor lost = cursor;
+  CHECK(resolve_story_battle(&lost, false));
+  CHECK(!step_story(&lost, &program, flags, &cue) && lost.next == 7);
+  CHECK(resolve_story_battle(&cursor, true));
+  CHECK(step_story(&cursor, &program, flags, &cue) && cursor.event == 1);
+  CHECK(step_story(&cursor, &program, flags, &cue) && cursor.ended);
+  CHECK(!step_story(&cursor, &program, flags, &cue));
+  commands[0].target = 10;
+  CHECK(begin_story(&cursor, &program, 0));
+  CHECK(!step_story(&cursor, &program, flags, &cue) && !cursor.next);
+  return 0;
+}
+
 int main(void) {
+  CHECK(!test_story());
   Hero trainee = {.active=true,.hp=1,.ki=49,.maxKi=101};
   DialogueState kiState = {.heroes=&trainee,.sessionsLeft=2};
   KiExercise exercise = {0};

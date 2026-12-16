@@ -1,0 +1,15 @@
+#ifndef STORY_ASSETS_H
+#define STORY_ASSETS_H
+#include "engine/story.h"
+
+enum { REV1_EVENTS = 83, REV1_PATHS = 16, REV1_COMMANDS = 1389 };
+typedef struct {
+  StoryPath paths[REV1_PATHS];
+  StoryCommand commands[REV1_COMMANDS];
+  uint16_t entries[REV1_EVENTS];
+  uint16_t offsets[REV1_COMMANDS]; /* Bank offsets for differential tests. */
+} StoryAssets;
+
+bool load_story_assets(StoryAssets *assets, const uint8_t *rom, size_t size);
+StoryProgram story_program(const StoryAssets *assets);
+#endif

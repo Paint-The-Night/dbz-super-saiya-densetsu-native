@@ -98,6 +98,62 @@ frame comparisons. The portable route test walks four pixels down and
 enters building 0, draws the interior with its three occupants, selects
 dialogue and calls the ordinary return routine directly.
 
+## Story events
+
+The story program links field interactions to dialogue, movement, battles
+and scene changes. It is separate from the 368 dialogue scripts. The
+Rev 1 adapter in `src/story_assets.c` reads the 83 event entries at
+$06:D109. Several entries share a starting point. It walks the command
+stream from $06:D1AF to $06:DFAD and converts branch destinations into
+indices. It rejects destinations inside an operand, out-of-range paths
+and invalid dialogue IDs.
+
+The stream contains 1,389 commands, including 177 dialogue calls.
+Currently 160 commands stop at `STORY_UNKNOWN`. These include scene
+parameters whose meanings still need tracing. The other commands
+either change the story state or request work from the host. A
+recognized cue alone does not verify its animation or scene execution.
+
+### Running an event
+
+Load `StoryAssets` and keep it alive while using the borrowed
+`story_program`. A new story can instead supply its own array of
+`StoryCommand` and an array of entry indices. See `test_story` in
+`tests/test_rules.c` for a ROM-independent example.
+
+1. Pass the event number to `begin_story`. Keep the same 32 story
+   flag bytes used for field object placement.
+2. Call `step_story` for one command. It handles flag tests and changes,
+   jumps, two independent return slots, event transfers and text inserts.
+   An unsupported command leaves the cursor in place. Check `ended`
+   after each successful step.
+3. Run host cues before advancing. A dialogue cue's `value` selects
+   the script. The first insert supplies the offer for card awards.
+   For recruitment, `value` selects a growth path and `detail` the level.
+4. A battle cue supplies the group in `value` and a scene parameter in
+   `detail`. The cursor pauses until `resolve_story_battle` receives
+   the result. Victory takes the target branch. Escaping falls through.
+   Game-over handling remains with the host.
+
+The CPU comparisons check every entry and command fetch, both outcomes
+of the 93 flag branches and 32 battle branches, dialogue calls, delays,
+text inserts, jumps, calls and returns. The Mr. Popo rescue test runs
+event 0 with dialogue scripts 24 and 25, a walk and group 8. It uses
+fixed random samples and tests escape with the starting party and victory
+with a level-five party. Escape clears flag 3. Victory preserves it and
+awards card 26. The route checks presentation cues without playing them.
+
+### Scripted movement
+
+The 16 paths at $06:DFAE each contain up to five segments. For
+`STORY_WALK` or `STORY_WALK_WITH_SCROLL`, use `value` as the path number.
+For `STORY_MOVE_ACTOR`, `value` selects the actor and `detail` the path.
+Initialize `StoryMotion` with the current position and facing. Call
+`tick_story_motion` until `done`. The player stops when the counter reaches
+zero. A scene actor takes one more step. Tests compare positions, facing
+and completion against the CPU for every update on all 16 paths in both
+modes. Scrolling and sprite drawing remain host responsibilities.
+
 ## Field dialogue
 
 Call `load_dialogue_book` once for the local Rev 1 image. The loader
@@ -185,7 +241,7 @@ and handles the transition into training.
 | 29 | Resume after either answer |
 | 31 | Set story flag 3 on the second answer |
 | 32 | Request Frieza's transformation in scene 89 |
-| 33, 34 | Resume the field, restoring saved player and camera coordinates for 33 |
+| 33, 34 | Resume the field, restoring saved arrival and camera coordinates for 33 |
 | 36 | Change the leader to type $39, whose school is zero |
 | 37 | Heal and request event 68 after the fade, or continue |
 | 39 | Consume the selected card, set story flag 14 and continue |

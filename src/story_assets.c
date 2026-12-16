@@ -1,0 +1,139 @@
+#include "story_assets.h"
+#include "dialogue_assets.h"
+
+enum { EVENT_TABLE = 0x35109, FIRST = 0xd1af, LIMIT = 0xdfae, BANK = 0x28000 };
+static unsigned word(const uint8_t *p) { return p[0] + 256u*p[1]; }
+
+/* $03:AC4C dispatches the original byte codes. Zero lengths reject
+ * unused opcodes whose boundaries are unknown. */
+static const uint8_t lengths[] = {
+  0,1,0,6,3,3,2,2,0,0,0,4,2,2,7,0,2,5,3,4,
+  0,0,1,2,0,0,3,2,3,4,4,3,1,2,1,1,3,3,1,2,
+  2,2,2,2,7,1,2,3,3,1
+};
+
+StoryProgram story_program(const StoryAssets *assets) {
+  return (StoryProgram){assets->commands, REV1_COMMANDS, assets->entries, REV1_EVENTS};
+}
+
+/* Decode known assignments at the asset boundary. Never treat a script
+ * destination as an address in the portable engine. */
+static StoryCommand assignment(unsigned field, unsigned value) {
+  StoryCommand c = {.value=value};
+  if(field >= 0x170 && field < 0x190) {
+    c.op = STORY_SET_FLAGS;
+    c.detail = field - 0x170;
+  } else if(field >= 0x1640 && field <= 0x1645) {
+    c.op = STORY_SET_INSERT_BYTE;
+    c.detail = field - 0x1640;
+  } else switch(field) {
+    case 0x1a0: c.op = STORY_SET_MAP; break;
+    case 0x1bc: c.op = STORY_TRAVEL_MODE; break;
+    case 0x1bd: c.op = STORY_SET_BUILDING; break;
+    case 0x1d6: if(!value) c.op = STORY_RESET_TRAINING; break;
+    case 0x1e4: if(!value) c.op = STORY_RESET_SESSIONS; break;
+    case 0xc41: c.op = STORY_ESCAPE_RULE; break;
+    case 0xd53: c.op = STORY_SET_REWARD; break;
+    case 0xd59: c.op = STORY_FACE; break;
+    case 0xea2: c.op = STORY_OPENING_RULE; break;
+    case 0xea3: c.op = STORY_SET_GROUP; break;
+    case 0x1180: case 0x1187: case 0x119c:
+      c.op = STORY_SET_ACTOR;
+      c.detail = (field-0x1180)/7;
+      break;
+  }
+  return c;
+}
+
+static StoryCommand decode(const uint8_t *p) {
+  unsigned arg = lengths[*p] > 1 ? p[1] : 0;
+  switch(*p) {
+    case 1: return (StoryCommand){.op=STORY_END};
+    case 3: return (StoryCommand){.op=STORY_PLACE_ACTOR,.value=arg,.position={word(p+2),word(p+4)}};
+    case 4: return (StoryCommand){.op=STORY_MOVE_ACTOR,.value=arg,.detail=p[2]};
+    case 5: return (StoryCommand){.op=STORY_DIALOGUE,.value=word(p+1)};
+    case 6: return (StoryCommand){.op=STORY_SOUND,.value=arg};
+    case 7: return (StoryCommand){.op=STORY_MUSIC,.value=arg};
+    case 11: return (StoryCommand){.op=STORY_IF_FLAG,.value=arg,.target=word(p+2)};
+    case 12: return (StoryCommand){.op=STORY_SET_FLAG,.value=arg};
+    case 13: return (StoryCommand){.op=STORY_CLEAR_FLAG,.value=arg};
+    case 16: return (StoryCommand){.op=STORY_DELAY,.value=arg ? arg : 256};
+    case 17: return (StoryCommand){.op=STORY_BATTLE,.value=arg,.detail=p[2],.target=word(p+3)};
+    case 18: return (StoryCommand){.op=STORY_JUMP,.target=word(p+1)};
+    case 19: return assignment(word(p+1), p[3]);
+    case 22: return (StoryCommand){.op=STORY_CLEAR_WINDOW};
+    case 23: return (StoryCommand){.op=STORY_WALK,.value=arg};
+    case 26: return assignment(word(p+1), 0);
+    case 27: return (StoryCommand){.op=STORY_SCENE,.value=arg};
+    case 28: return (StoryCommand){.op=STORY_RECRUIT,.value=arg,.detail=p[2]};
+    case 29: return (StoryCommand){.op=STORY_INSERT,.detail=arg,.value=256u*p[2]+p[3]};
+    case 31: case 37: return (StoryCommand){.op=STORY_CALL,.value=*p==37,.target=word(p+1)};
+    case 32: case 38: return (StoryCommand){.op=STORY_RETURN,.value=*p==38};
+    case 34: return (StoryCommand){.op=STORY_SAVE_VIEW};
+    case 35: return (StoryCommand){.op=STORY_RESTORE_VIEW};
+    case 36: return (StoryCommand){.op=STORY_ACTOR_ART,.value=arg,.detail=p[2]};
+    case 39: return (StoryCommand){.op=STORY_WALK_WITH_SCROLL,.value=arg};
+    case 41: return (StoryCommand){.op=STORY_EFFECT,.value=arg};
+    case 42: return (StoryCommand){.op=STORY_REMOVE_ACTOR,.value=arg};
+    case 43: return (StoryCommand){.op=STORY_RESTORE_HERO,.value=arg};
+    case 44: return (StoryCommand){.op=STORY_MAP_CHANGE,.value=p[2],.detail=arg,
+                                  .position={word(p+3),word(p+5)}};
+    case 45: return (StoryCommand){.op=STORY_KEEP_WINDOW};
+    case 46: return (StoryCommand){.op=STORY_CHANGE_EVENT,.value=arg};
+    case 49: return (StoryCommand){.op=STORY_SAVE_ORDER};
+    default: return (StoryCommand){.op=STORY_UNKNOWN};
+  }
+}
+
+static bool load_paths(StoryAssets *assets, const uint8_t *rom) {
+  for(unsigned i = 0; i < REV1_PATHS; i++) {
+    unsigned p = word(rom+BANK+LIMIT+2*i);
+    if(p < 0xdfce || p >= 0xe035) return false;
+    StoryPath *path = &assets->paths[i];
+    path->count = 0;
+    while(p < 0xe035 && rom[BANK+p] != 255) {
+      if(p+3 > 0xe035 || path->count >= STORY_PATH_SEGMENTS) return false;
+      const uint8_t *data = rom+BANK+p;
+      if(data[0] > FACE_RIGHT || !data[2]) return false;
+      path->segments[path->count++] = (StorySegment){data[0],data[1],data[2]};
+      p += 3;
+    }
+    if(p == 0xe035 || !path->count) return false;
+  }
+  return true;
+}
+
+bool load_story_assets(StoryAssets *assets, const uint8_t *rom, size_t size) {
+  if(!assets || !rom || size < BANK+0xe035 || !load_paths(assets, rom)) return false;
+  uint16_t indices[LIMIT-FIRST] = {0};
+  unsigned offset = FIRST;
+  for(unsigned i = 0; i < REV1_COMMANDS; i++) {
+    if(offset >= LIMIT) return false;
+    const uint8_t *p = rom+BANK+offset;
+    if(*p >= sizeof lengths || !lengths[*p] || offset+lengths[*p] > LIMIT) return false;
+    assets->offsets[i] = offset;
+    indices[offset-FIRST] = i+1;
+    assets->commands[i] = decode(p);
+    offset += lengths[*p];
+  }
+  if(offset != LIMIT) return false;
+  for(unsigned i = 0; i < REV1_EVENTS; i++) {
+    unsigned start = word(rom+EVENT_TABLE+2*i);
+    if(start < FIRST || start >= LIMIT || !indices[start-FIRST]) return false;
+    assets->entries[i] = indices[start-FIRST]-1;
+  }
+  for(unsigned i = 0; i < REV1_COMMANDS; i++) {
+    StoryCommand *c = &assets->commands[i];
+    if((c->op == STORY_WALK || c->op == STORY_WALK_WITH_SCROLL) && c->value >= REV1_PATHS) return false;
+    if(c->op == STORY_MOVE_ACTOR && c->detail >= REV1_PATHS) return false;
+    if(c->op == STORY_DIALOGUE && c->value >= FIELD_SCRIPTS) return false;
+    if(c->op == STORY_CHANGE_EVENT && c->value >= REV1_EVENTS) return false;
+    if(c->op == STORY_BATTLE || c->op == STORY_JUMP ||
+       c->op == STORY_CALL || c->op == STORY_IF_FLAG) {
+      unsigned dest = c->target;
+      if(dest < FIRST || dest >= LIMIT || !indices[dest-FIRST]) return false;
+      c->target = indices[dest-FIRST]-1;
+    }
+  }
+  return true;
+}

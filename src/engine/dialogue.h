@@ -69,7 +69,7 @@ typedef struct {
   uint8_t *rescueFlags; /* Byte 4 of the story flags, containing flag 32. */
   FieldParty *fieldParty; /* Action 50 also needs the saved roster. */
   uint8_t partyCount;
-  WorldPoint position, camera, savedPosition, savedCamera;
+  WorldPoint arrival, camera, savedArrival, savedCamera;
   uint8_t *flags; /* Same four story bytes used by talk_to_character. */
 } DialogueState;
 

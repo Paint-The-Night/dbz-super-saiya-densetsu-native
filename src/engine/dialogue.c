@@ -348,7 +348,7 @@ ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsign
       state->scene = 89;
       return (ActionResult){.effect=ACTION_TRANSFORM};
     case RESTORE_FIELD_VIEW:
-      state->position = state->savedPosition;
+      state->arrival = state->savedArrival;
       state->camera = state->savedCamera;
       return (ActionResult){.effect=ACTION_RESUME_FIELD};
     case RESUME_FIELD: return (ActionResult){.effect=ACTION_RESUME_FIELD};

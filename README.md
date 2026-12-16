@@ -68,6 +68,11 @@ To preview the
 [Japanese text and portraits](docs/portable.md#japanese-text-and-support-cards),
 run `build-engine/dbz-dialogue "$DBZ_ROM" 19 first-house.ppm 4019`.
 
+The [story event player](docs/portable.md#story-events) decodes the 83
+event entries and checks branches, movement and battle outcomes. The
+Mr. Popo rescue test runs from conversation through combat to the reward.
+Of 1,389 story commands, 160 still stop at an unresolved instruction.
+
 The [story party code](docs/portable.md#story-parties) recruits heroes,
 saves and restores their stats, and selects the roster for each of the
 32 story map entries. A separate test carries a party through four

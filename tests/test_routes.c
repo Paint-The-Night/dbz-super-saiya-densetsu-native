@@ -1,3 +1,4 @@
+#include "story_assets.h"
 #include "dialogue_assets.h"
 #include "object_assets.h"
 #include "actor_assets.h"
@@ -749,6 +750,18 @@ static void test_training_opponents(void) {
   }
 }
 
+static void play_auto_rounds(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng) {
+  for(unsigned round = 0; round < 12 && battle->phase == ENTER_COMMANDS; round++) {
+    CHECK(battle_auto(battle, deck, rng, 0));
+    for(unsigned turn = 0; turn < 32 && battle->phase == TAKING_TURNS; turn++) {
+      TurnResult result;
+      TurnInput input = {.accuracy=rng->first,.followUp=0xe5,.counter=0xf9};
+      CHECK(play_turn(battle, rng, input, &result));
+    }
+    if(battle->phase == NEED_CARDS) CHECK(deal_next_round(battle, deck, rng, 0, 0));
+  }
+}
+
 static void test_battle_training(void) {
   DialogueBook book;
   FieldObjects field;
@@ -800,15 +813,7 @@ static void test_battle_training(void) {
       CHECK(group == 0);
       CHECK(begin_group_encounter(&battle, battle_rules(&assets), &party, assets.groups,
                                   REV1_GROUPS, group, &rng));
-      for(unsigned round = 0; round < 10 && battle.phase == ENTER_COMMANDS; round++) {
-        CHECK(battle_auto(&battle, &assets.deck, &rng, 0));
-        for(unsigned turn = 0; turn < 16 && battle.phase == TAKING_TURNS; turn++) {
-          TurnResult resolved;
-          TurnInput input = {.accuracy=rng.first, .followUp=0xe5, .counter=0xf9};
-          CHECK(play_turn(&battle, &rng, input, &resolved));
-        }
-        if(battle.phase == NEED_CARDS) CHECK(deal_next_round(&battle, &assets.deck, &rng, 0, 0));
-      }
+      play_auto_rounds(&battle, &assets.deck, &rng);
       CHECK(battle.phase == VICTORY);
       CHECK(return_to_field(&battle, &party, &assets.deck, &rng, 0));
       cursor = (DialogueCursor){.script=win_training_match(&state)};
@@ -957,6 +962,88 @@ static void test_dialogue_choices(void) {
   CHECK(state.gravity == 100 && state.scene == 100);
   CHECK(answer_dialogue(&cursor, &state, (1u<<PAD_DOWN)|(1u<<PAD_A)).effect == ACTION_CONTINUE);
   CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended && state.gravity == 100);
+}
+
+/* Mr. Popo's rescue. Exercise both the retreat and victory branches
+ * with fixed host samples and a leveled party on the victory route. */
+static void test_rescue_event(void) {
+  StoryAssets story;
+  BattleAssets assets;
+  CHECK(load_story_assets(&story, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom));
+  StoryProgram program = story_program(&story);
+  for(unsigned victory = 0; victory < 2; victory++) {
+    FieldParty party;
+    starting_party(&party, &assets);
+    if(victory) {
+      for(unsigned i = 0; i < 2; i++)
+        CHECK(create_hero(&party.heroes[i], assets.growth, &assets.catalog, i ? 2 : 0, 5));
+    }
+    StoryCursor cursor;
+    CHECK(begin_story(&cursor, &program, 0));
+    SupportInventory cards = {0};
+    uint8_t flags[STORY_BYTES] = {0};
+    DialogueState state = {.heroes=party.heroes,.inventory=&cards,.flags=flags};
+    unsigned dialogs = 0, battles = 0, waits = 0;
+    for(unsigned step = 0; step < 20 && !cursor.ended; step++) {
+      StoryCommand command;
+      CHECK(step_story(&cursor, &program, flags, &command));
+      switch(command.op) {
+        case STORY_DIALOGUE: {
+          CHECK(command.value == 24+dialogs);
+          DialogueCursor text = {.script=command.value};
+          state.offer = cursor.inserts[0];
+          unsigned messages = 0;
+          while(!text.ended) {
+            DialogueCue cue;
+            ActionResult result;
+            CHECK(advance_dialogue(&cue, &result, &text, &state, rom));
+            CHECK(result.effect == ACTION_CONTINUE || result.effect == ACTION_CLOSE);
+            if(cue.kind == DIALOGUE_TEXT) messages++;
+          }
+          CHECK(messages == (dialogs ? 3u : 1u));
+          dialogs++;
+          break;
+        }
+        case STORY_WALK: {
+          StoryMotion motion = {.position={100,100}};
+          CHECK(command.value == 14);
+          while(!motion.done) CHECK(tick_story_motion(&motion, &story.paths[command.value], false));
+          CHECK(motion.position.x == 100 && motion.position.y == 115);
+          break;
+        }
+        case STORY_BATTLE: {
+          CHECK(flags[0] == 8 && command.value == 8 && !command.detail);
+          Encounter battle = {0};
+          RandomStreams rng = {0x5869,0x7fcd};
+          CHECK(begin_group_encounter(&battle, battle_rules(&assets), &party, assets.groups,
+                                      REV1_GROUPS, command.value, &rng));
+          CHECK(battle.enemies.count == 4 && battle.phase == ENTER_COMMANDS);
+          if(!victory) {
+            rng.first = 0; /* Sample at the Run command. */
+            CHECK(battle_escape(&battle, ESCAPE_NORMAL, &rng) == ESCAPE_SUCCEEDED);
+          } else {
+            play_auto_rounds(&battle, &assets.deck, &rng);
+          }
+          CHECK(battle.phase == (victory ? VICTORY : PARTY_ESCAPED));
+          CHECK(resolve_story_battle(&cursor, battle.phase == VICTORY));
+          CHECK(return_to_field(&battle, &party, &assets.deck, &rng, 0));
+          battles++;
+          break;
+        }
+        case STORY_DELAY: waits += command.value; break;
+        case STORY_SCENE: CHECK(command.value == 18); break;
+        case STORY_ACTOR_ART: CHECK(command.value == 0x8f && command.detail == 7); break;
+        case STORY_TRAVEL_MODE: CHECK(command.value == 16); break;
+        case STORY_INSERT: CHECK(cursor.inserts[0] == 0x501a); break;
+        case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_CLEAR_WINDOW: case STORY_END: break;
+        default: CHECK(false);
+      }
+    }
+    CHECK(cursor.ended && dialogs == 1+victory && battles == 1 && waits == 32);
+    CHECK(cards.count == victory && flags[0] == (victory ? 8 : 0));
+    if(victory) CHECK(cards.cards[0].type == 26);
+  }
 }
 
 /* Drive the cursor across each script with both prompt preferences.
@@ -1142,6 +1229,7 @@ int main(int argc, char **argv) {
   test_first_house();
   test_dialogue_playback();
   test_script_paths();
+  test_rescue_event();
   test_dialogue_choices();
   test_search_rewards();
   test_card_shop();

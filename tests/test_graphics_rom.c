@@ -1,3 +1,4 @@
+#include "story_assets.h"
 #include "dialogue_assets.h"
 #include "engine/graphics.h"
 #include "battle_assets.h"
@@ -201,6 +202,124 @@ static ActionResult run_action(DialogueState *state, unsigned script, unsigned a
   return apply_dialogue_action(state, script, action, support_attributes(rom));
 }
 
+static unsigned story_offset(void) {
+  return ram[0xa5]+256u*ram[0xa6]+ram[0x1dc]+256u*ram[0x1dd];
+}
+
+static void test_story_motion(const StoryAssets *data) {
+  for(unsigned actor = 0; actor < 2; actor++) {
+    for(source = 0; source < REV1_PATHS; source++) {
+      memset(ram, 0, 8192);
+      ram[0x1d9] = actor ? 4 : 23;
+      ram[0x1da] = 1;
+      ram[0x164c] = source;
+      unsigned base = actor ? 0x1673 : 0x1a2;
+      ram[base] = 11;
+      ram[base+2] = 29;
+      StoryMotion motion = {.position={11,29}};
+      for(unsigned tick = 0; !motion.done && tick < 1600; tick++) {
+        run(0x03ac41);
+        CHECK(tick_story_motion(&motion, &data->paths[source], actor));
+        CHECK(motion.done == !!(ram[0x1648]&64));
+        CHECK(motion.position.x == ram[base]+256u*ram[base+1]);
+        CHECK(motion.position.y == ram[base+2]+256u*ram[base+3]);
+        CHECK((unsigned)motion.facing == (actor ? ram[0x1677]/2 : ram[0xd59]));
+      }
+      CHECK(motion.done);
+    }
+  }
+}
+
+static void test_story_commands(void) {
+  StoryAssets data;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  test_story_motion(&data);
+  StoryProgram program = story_program(&data);
+  StoryCursor cursor;
+  for(source = 0; source < REV1_EVENTS; source++) {
+    memset(ram, 0, 8192);
+    ram[0x1d8] = source;
+    run(0x03ac41);
+    CHECK(begin_story(&cursor, &program, source));
+    CHECK(ram[0xa7] == 6 && story_offset() == data.offsets[cursor.next]);
+  }
+  unsigned branches = 0, dialogs = 0, battles = 0, unknown = 0;
+  for(unsigned i = 0; i < REV1_COMMANDS; i++) {
+    source = data.offsets[i];
+    StoryCommand command = data.commands[i];
+    if(command.op == STORY_UNKNOWN) unknown++;
+    for(unsigned trial = 0; trial < 2; trial++) {
+      memset(ram, 0, 8192);
+      run(0x03ac41);
+      unsigned offset = source - story_offset();
+      ram[0x1dc] = offset;
+      ram[0x1dd] = offset>>8;
+      run(0x03ac0b);
+      CHECK(story_offset() == source+1 && ram[0x1d9] == rom[0x28000+source]);
+      uint8_t flags[32];
+      memset(flags, trial ? 255 : 0, sizeof flags);
+      memcpy(ram+0x170, flags, sizeof flags);
+      cursor = (StoryCursor){.next=i};
+      StoryCommand cue;
+      if(command.op == STORY_UNKNOWN) {
+        CHECK(!step_story(&cursor, &program, flags, &cue) && cursor.next == i);
+        continue;
+      }
+      if(command.op == STORY_RETURN) {
+        cursor.returns[command.value] = 0;
+        cursor.hasReturn[command.value] = true;
+      }
+      CHECK(step_story(&cursor, &program, flags, &cue));
+      switch(cue.op) {
+        case STORY_IF_FLAG: case STORY_JUMP: case STORY_CALL: case STORY_RETURN:
+          run(0x03ac41);
+          if(cue.op == STORY_CALL) {
+            unsigned slot = 0x1653 + 2u*cue.value;
+            CHECK(ram[slot]+256u*ram[slot+1]+data.offsets[0] == data.offsets[cursor.returns[cue.value]]);
+          }
+          branches++;
+          break;
+        case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_SET_FLAGS:
+          run(0x03ac41);
+          CHECK(!memcmp(ram+0x170, flags, sizeof flags));
+          break;
+        case STORY_DIALOGUE:
+          run(0x03ac41);
+          CHECK(ram[0x72c]+256u*ram[0x72d] == cue.value);
+          dialogs++;
+          break;
+        case STORY_INSERT: case STORY_SET_INSERT_BYTE:
+          run(0x03ac41);
+          for(unsigned n = 0; n < 3; n++)
+            CHECK(cursor.inserts[n] == ram[0x1640+n*2]+256u*ram[0x1641+n*2]);
+          break;
+        case STORY_DELAY:
+          run(0x03ac41);
+          CHECK(ram[0x164b] == cue.value);
+          break;
+        case STORY_BATTLE:
+          /* Resume after the battle transition has consumed group and variant. */
+          ram[0x1da] = 1;
+          offset += 3;
+          ram[0x1dc] = offset;
+          ram[0x1dd] = offset>>8;
+          ram[0x15fa] = trial ? 128 : 129;
+          run(0x03ac41);
+          CHECK(!step_story(&cursor, &program, flags, &cue));
+          CHECK(resolve_story_battle(&cursor, trial));
+          CHECK(!resolve_story_battle(&cursor, trial));
+          battles++;
+          break;
+        default: continue;
+      }
+      CHECK(cursor.next < REV1_COMMANDS && story_offset() == data.offsets[cursor.next]);
+    }
+  }
+  CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 64);
+  CHECK(unknown == 160);
+  printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
+}
+
 static void test_story_actions(void) {
   for(unsigned flags = 0; flags < 256; flags++) {
     memset(ram, 0, sizeof ram);
@@ -237,7 +356,7 @@ static void test_story_actions(void) {
   }
   memset(ram, 0, sizeof ram);
   Hero heroes[ALLY_SLOTS] = {0};
-  DialogueState state = {.heroes=heroes,.savedPosition={514,772},.savedCamera={1030,1287}};
+  DialogueState state = {.heroes=heroes,.savedArrival={514,772},.savedCamera={1030,1287}};
   CHECK(run_action(&state, 7, 1).effect == ACTION_REFRESH_WINDOW);
   CHECK(ram[0xd01] == 27 && ram[0xd75] == 144 && !ram[0x72e]);
   CHECK(run_action(&state, 97, 15).effect == ACTION_START_BATTLE);
@@ -250,10 +369,10 @@ static void test_story_actions(void) {
     static const uint8_t saved[] = {2,2,4,3,6,4,7,5};
     memcpy(ram+0x1657, saved, sizeof saved);
     memset(ram+0x1a6, 0, 8);
-    state.position = state.camera = (WorldPoint){0};
+    state.arrival = state.camera = (WorldPoint){0};
     CHECK(run_action(&state, action == 33 ? 277 : 274, action).effect == ACTION_RESUME_FIELD);
-    CHECK(state.position.x == ram[0x1aa]+256u*ram[0x1ab]);
-    CHECK(state.position.y == ram[0x1ac]+256u*ram[0x1ad]);
+    CHECK(state.arrival.x == ram[0x1aa]+256u*ram[0x1ab]);
+    CHECK(state.arrival.y == ram[0x1ac]+256u*ram[0x1ad]);
     CHECK(state.camera.x == ram[0x1a6]+256u*ram[0x1a7]);
     CHECK(state.camera.y == ram[0x1a8]+256u*ram[0x1a9]);
     CHECK(!ram[0x24] && ram[0x25] == 3 && !ram[0x71b]);
@@ -1089,6 +1208,7 @@ int main(int argc, char **argv) {
   test_text();
   test_support_cards();
   test_dialogue_actions();
+  test_story_commands();
   test_story_actions();
   test_story_cards();
   test_choices();
