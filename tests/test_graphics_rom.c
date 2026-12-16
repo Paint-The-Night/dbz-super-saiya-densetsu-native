@@ -19,6 +19,7 @@ static const unsigned sources[] = {
   0x0fb171, 0x0fd70b, 0x128afc, 0x13ea49, 0x168000, 0x168367, 0x16f1e8,
   0x1ca57a, 0x1ca5a6, 0x1ca688, 0x1ca724, 0x1ca742
 };
+static unsigned chasePad;
 static uint8_t *rom, ram[0x20000];
 static bool cleared, introWindow;
 static unsigned colorSource, colorMode, fixedColor;
@@ -32,6 +33,8 @@ static uint8_t read_byte(void *bus, uint32_t address) {
   (void)bus;
   if(address >= 0x7e0000 && address < 0x800000) return ram[address - 0x7e0000];
   unsigned offset = address & 65535;
+  if(offset == 0x4212 || offset == 0x4218 || offset == 0x421a || offset == 0x421b) return 0;
+  if(offset == 0x4219) return chasePad;
   if(offset == 0x4214) return quotient;
   if(offset == 0x4215) return quotient >> 8;
   if(offset == 0x4216) return product;
@@ -85,10 +88,15 @@ static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 static void run(unsigned entry) {
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
              .pc=(uint16_t)entry, .k=entry >> 16, .sp=0x1ff, .mf=true, .i=true};
+  if(entry == 0x00c120) cpu.x = ram[0x73]+256u*ram[0x74];
   if(entry == 0x01cfb2) cpu.y = ram[0x71d];
   ram[0x200] = 0xff;
   ram[0x201] = 0x8f;
   for(unsigned step = 0; step < 1000000; step++) {
+    if(entry == 0x00c120 && !cpu.k && (cpu.pc == 0xc11d || cpu.pc == 0xbb98)) {
+      CHECK((cpu.pc == 0xbb98) == (source == CHASE_FRAMES));
+      return;
+    }
     if(cpu.k == 3 && cpu.pc == 0xb7f4) introWindow = true;
     if(cpu.k == 6 && cpu.pc == 0xedad) cameraUpdate = UPDATE_COLUMN;
     if(cpu.k == 6 && cpu.pc == 0xedb2) cameraUpdate = UPDATE_ROW;
@@ -621,9 +629,95 @@ static void compare_offer(unsigned trial) {
   }
 }
 
+static void compare_chase_return(unsigned hits, unsigned trial) {
+  Chase race = {.frame=CHASE_FRAMES,.hits=hits};
+  Hero party[ALLY_SLOTS] = {0};
+  DialogueState view = {.heroes=party,.travelMode=16};
+  uint8_t flags[32] = {0};
+  memset(ram, 0, sizeof ram);
+  ram[0x7f] = hits;
+  ram[0x1bc] = view.travelMode;
+  ram[0x172] = flags[2] = 64;
+  ram[0x183] = flags[19] = 16;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    unsigned base = 0xb00+32*i;
+    bool living = (i+trial)%5 != 0;
+    unsigned hp = living ? 1+(trial*31+97*i)%1200 : 0;
+    if(i == 0 && trial == 1) hp = 320;
+    party[i] = (Hero){.active=true,.hp=hp,.level=12,.path=12,.ki=12};
+    ram[base] = living ? 192 : 128;
+    ram[base+2] = ram[base+28] = 12;
+    write_point(base+3, (WorldPoint){hp,12});
+  }
+  run(0x03ced8);
+  CHECK(finish_chase(&race, &view, flags, NULL, NULL));
+  CHECK(same_point(0x1a6, view.camera) && same_point(0x1aa, view.arrival));
+  CHECK(ram[0x1bc] == view.travelMode && ram[0x24] == 128 && ram[0x1306] == 132);
+  CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    CHECK(same_point(0xb03+32*i, (WorldPoint){party[i].hp,party[i].ki}));
+}
+
+static void compare_chase(unsigned trial) {
+  ChaseArt art;
+  Chase race;
+  RandomStreams rng = {.first=trial == 6 ? 0 : trial*3333};
+  CHECK(load_chase_art(&art, rom, 0x100000));
+  begin_chase(&race);
+  memset(ram, 0, sizeof ram);
+  ram[0x2f] = rng.first;
+  ram[0x30] = rng.first>>8;
+  ram[0x81] = 255;
+  ram[0x77] = ram[0x7a] = 64;
+  ram[0x75] = ram[0x78] = 32;
+  ram[0x76] = ram[0x79] = 1;
+  unsigned timer = 0;
+  for(unsigned frame = 1; frame <= CHASE_FRAMES; frame++) {
+    source = frame;
+    unsigned buttons = trial ? ((frame/(trial*5)) ^ (frame/73)) & 15 : 0;
+    if(trial == 6) buttons = 1 | (((frame+110)/180)%2 ? 4 : 8);
+    unsigned held = 0;
+    for(unsigned i = 0; i < 4; i++) if(buttons & (1u<<i)) held |= 1u<<(PAD_RIGHT-i);
+    chasePad = buttons;
+    ram[0x55] = ram[0x56] = 0;
+    memset(ram+0x1309, 0, 8);
+    timer++;
+    ram[0x73] = timer;
+    ram[0x74] = timer>>8;
+    run(0x00c120);
+    timer = ram[0x73]+256u*ram[0x74];
+    castCheck.expected = (ActorFrame){0};
+    CHECK(tick_chase(&race, &art, &rng, held, &castCheck.expected));
+    CHECK(race.player.x == ram[0x75]+256u*ram[0x76] && race.player.y == ram[0x77]);
+    CHECK(race.opponent.x == ram[0x78]+256u*ram[0x79] && race.opponent.y == ram[0x7a]);
+    CHECK(race.shotX == ram[0x7b] && race.shotY == ram[0x7c]);
+    CHECK(race.pattern == ram[0x7d] && race.age == ram[0x7e] && race.hits == ram[0x7f]);
+    CHECK(race.brightness == ram[0x29]);
+    CHECK(race.nearScroll == ram[0x3b]+256u*ram[0x3c]);
+    CHECK(race.farScroll == ram[0x3f]+256u*ram[0x40]);
+    CHECK(rng.first == ram[0x2f]+256u*ram[0x30]);
+    CHECK((race.sounds[0] ? race.sounds[0] : race.sounds[1]) == ram[0x1309]);
+    for(unsigned row = 0; row < 32; row++)
+      for(unsigned col = 0; col < 32; col++) {
+        unsigned offset = 0x3000 + 64*row + 2*col;
+        CHECK(race.panel.tiles[row][col] == ram[offset]+256u*ram[offset+1]);
+      }
+    castCheck.pending = true;
+    check_actors(&castCheck, ram);
+    CHECK(!castCheck.failed);
+  }
+  CHECK(!tick_chase(&race, &art, &rng, 0, NULL));
+  static const unsigned expectedHits[] = {23,11,13,9,13,14,0};
+  CHECK(race.hits == expectedHits[trial]);
+  compare_chase_return(race.hits, trial);
+}
+
 static void test_story_commands(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
+  for(unsigned trial = 0; trial < 7; trial++) compare_chase(trial);
+  for(unsigned hits = 0; hits < 32; hits++)
+    for(unsigned sample = 0; sample < 128; sample++) compare_chase_return(hits, sample);
   test_story_motion(&data);
   for(source = 0; source < REV1_PATHS; source++) {
     memset(ram, 0, 8192);
@@ -1732,7 +1826,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 1 && handlers == 1);
+  CHECK(!scenes && !handlers);
   printf("Host scene calls: %u, distinct handlers: %u\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }

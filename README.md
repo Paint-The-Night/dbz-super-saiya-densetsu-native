@@ -77,9 +77,11 @@ include world movement and screen positions. The tests compare 35 transitions
 frame by frame. [Scripted movement](docs/portable.md#scripted-movement)
 handles camera scrolling, takeoff and landing. The Earth map preview
 uses the same sprite graphics loader as story events.
-The decoder recognizes all 1,389 story commands. One call in event 22
-still uses the generic scene handler for a minigame. The standalone engine
-cannot yet play the whole story. [Battle introductions and gravity training](docs/portable.md#battle-introductions)
+All 1,389 story commands now decode without generic scene requests.
+The [event 22 chase](docs/portable.md#event-22-chase) has frame comparisons
+and two playable outcomes in the engine tests. The standalone engine
+still needs a game loop that connects these commands to the display,
+sound and transitions before it can play the whole story. [Battle introductions and gravity training](docs/portable.md#battle-introductions)
 have separate checks against the original routines.
 
 The [story party code](docs/portable.md#story-parties) recruits heroes,

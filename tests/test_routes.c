@@ -1677,6 +1677,43 @@ static void test_opening_rejoin(void) {
   CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_DELAY && cue.value == 16);
 }
 
+static void test_chase(void) {
+  StoryAssets data;
+  ChaseArt art;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  CHECK(load_chase_art(&art, rom, 0x100000));
+  StoryProgram program = story_program(&data);
+  for(unsigned dodge = 0; dodge < 2; dodge++) {
+    StoryCursor story;
+    StoryCommand cue;
+    uint8_t flags[32] = {0};
+    CHECK(begin_story(&story, &program, 22));
+    while(story.next < program.count && program.commands[story.next].op != STORY_CHASE)
+      story.next++;
+    CHECK(step_story(&story, &program, flags, &cue));
+    CHECK(cue.op == STORY_CHASE && cue.value == 128 && cue.detail == 132);
+    Hero heroes[ALLY_SLOTS] = {{.active=true,.hp=100},{.active=true,.hp=0}};
+    DialogueState view = {.heroes=heroes,.travelMode=16};
+    Chase race;
+    RandomStreams rng = {0};
+    begin_chase(&race);
+    CHECK(!finish_chase(&race, &view, flags, NULL, NULL));
+    for(unsigned i = 0; i < CHASE_FRAMES; i++) {
+      unsigned vertical = ((i+111)/180)%2 ? PAD_DOWN : PAD_UP;
+      unsigned held = dodge ? (1u<<PAD_RIGHT) | (1u<<vertical) : 0;
+      CHECK(tick_chase(&race, &art, &rng, held, NULL));
+    }
+    CHECK(race.hits == (dodge ? 0 : 23));
+    CHECK(finish_chase(&race, &view, flags, NULL, NULL));
+    CHECK(heroes[0].hp == (dodge ? 100 : 6) && !heroes[1].hp);
+    CHECK(!view.travelMode && (flags[19]&2));
+    CHECK(step_story(&story, &program, flags, &cue) && cue.op == STORY_IF_FLAG);
+    for(unsigned i = 0; i < 3 && cue.op != STORY_DIALOGUE; i++)
+      CHECK(step_story(&story, &program, flags, &cue));
+    CHECK(cue.op == STORY_DIALOGUE && cue.value == (dodge ? 348 : 349));
+  }
+}
+
 static void test_story_approach(void) {
   static TerrainAssets terrain;
   CHECK(load_field_map(&terrain, rom, 9));
@@ -2333,6 +2370,7 @@ int main(int argc, char **argv) {
   test_burst_event();
   test_side_battle();
   test_opening_rejoin();
+  test_chase();
   test_story_approach();
   test_group_movement();
   test_room_routes();

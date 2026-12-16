@@ -2,6 +2,7 @@
 #define ACTOR_ASSETS_H
 #include "actor_palette.h"
 #include "engine/story.h"
+#include "engine/chase.h"
 #include <stddef.h>
 
 enum { POSE_COUNT = 16, PARTS_PER_POSE = 4 };
@@ -18,6 +19,8 @@ typedef struct {
   bool large[POSE_COUNT];
   Palette palettes[ACTOR_PALETTES];
 } ActorAssets;
+
+bool load_chase_art(ChaseArt *art, const uint8_t *rom, size_t size);
 
 /* Decode the Rev 1 actor tables once in their final location. Do not move the struct. Keep assets alive while actors use them. */
 bool load_actor_assets(ActorAssets *assets, const uint8_t *rom, size_t size);

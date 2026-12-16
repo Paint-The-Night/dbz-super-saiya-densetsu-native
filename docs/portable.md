@@ -109,9 +109,9 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The only remaining generic `STORY_SCENE`
-request is routine 88 in event 22. The host handles this minigame and
-presentation cues for sound, timing and transitions. The explicit phase clear in event 17 decodes as a no-op
+Every command decodes. The tests reject any generic `STORY_SCENE`
+request in Rev 1. A host still has to play each cue and handle audio,
+timing and transitions. The explicit phase clear in event 17 decodes as a no-op
 because the original dispatcher at $03:ACD7 clears the phase on every
 completed command. Unrecognized instructions in a new program still
 stop at `STORY_UNKNOWN`.
@@ -290,6 +290,42 @@ of 47 starting levels. The event route exercises one loss and ten wins,
 one per setting, for 6,320 experience. It supplies battle results and
 the phase change between wins five and six. Separate tests compare
 the health gate in events 67 and 76 at 1,024 maximum HP values.
+
+### Event 22 chase
+
+The story calls routine 88 after message 347. For `STORY_CHASE`, load
+the sprite layouts, attack patterns, motion offsets and panel with
+`load_chase_art`. Start with `begin_chase` and supply held directions
+to `tick_chase` for 3,543 frames. The player enters from the right on
+frame 64 and takes control on frame 384. From frame 448 the opponent
+tracks the player's height every fourth frame and charges one shot at
+a time. The shot moves before the player does. The opponent retreats
+on frame 3,400. The final 16 frames use the exit animation clock.
+
+The attack selector at $00:C1EA indexes beyond the 20 nominal entries
+in the last two bands. The asset loader preserves the eight following
+bytes as data. The portable loop emits sprite pieces, two scrolling
+offsets, a tile panel, brightness and sound requests. The host still
+handles background graphics setup, frame transfers and audio playback.
+
+Call `finish_chase` once on return. With no hits, flag 19 selects
+message 348. Otherwise message 349 follows and each living hero loses
+at least one HP per hit, with six HP as the lower bound. The exemption
+check at $03:CF26 uses total damage as an offset from the first hero's
+path field. The default lookup resolves known roster fields and treats
+unmodeled bytes as zero. A host can provide `ChaseExemption` to account
+for other data. Both outcomes set flag 153 and return to (2688, 2680).
+The cue's detail requests music 132 and its value requests transition 128.
+
+Seven runs compare 24,801 updates against the original loop starting
+at $00:C120. The test supplies the frame counter and controller input
+and compares sprite lists, panel tiles, scroll, brightness, sound cues,
+hits and the random stream. A further 4,096 cases check the party and
+map return at $03:CED8. The standalone route starts at the chase cue
+and checks both dialogue branches with the first random seed set to
+zero. No input gives 23 hits. Holding right while alternating up and
+down every 180 frames, starting 111 frames into the first up interval,
+avoids all hits for this seed.
 
 ### Story effects and healing
 

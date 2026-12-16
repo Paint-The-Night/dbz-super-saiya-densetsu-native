@@ -1,0 +1,35 @@
+#ifndef ENGINE_CHASE_H
+#define ENGINE_CHASE_H
+#include "dialogue.h"
+#include "text.h"
+
+enum { CHASE_FRAMES = 3543, CHASE_PATTERNS = 28, CHASE_POSES = 6 };
+typedef struct {
+  uint8_t patterns[CHASE_PATTERNS], bob[128];
+  uint16_t panel[6][14];
+  SpritePart parts[CHASE_POSES][16];
+  unsigned counts[CHASE_POSES];
+  bool large[CHASE_POSES];
+} ChaseArt;
+
+typedef struct {
+  unsigned frame;
+  WorldPoint player, opponent;
+  uint8_t shotX, shotY, pattern, age, hits, brightness;
+  uint8_t sounds[2];
+  uint16_t nearScroll, farScroll;
+  TextPage panel;
+} Chase;
+
+void begin_chase(Chase *race);
+/* One frame, including entry and exit fades. Held buttons use Button indices.
+ * Supply an empty sprite frame for drawing, or NULL for simulation alone. */
+bool tick_chase(Chase *race, const ChaseArt *art, RandomStreams *rng, unsigned held,
+                ActorFrame *sprites);
+
+/* The original indexes the party by damage when checking for an exemption.
+ * A host with extra saved fields can supply their values for that lookup. */
+typedef bool (*ChaseExemption)(const Hero *heroes, unsigned damage, void *context);
+bool finish_chase(const Chase *race, DialogueState *view, uint8_t flags[32],
+                  ChaseExemption exempt, void *context);
+#endif

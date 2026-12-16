@@ -322,3 +322,21 @@ bool load_story_art(StoryArt *art, StoryCommand cue, const uint8_t *rom, size_t 
   *art = (StoryArt){.source=tiles,.length=length,.destination=dest,.direction=cue.detail};
   return true;
 }
+
+bool load_chase_art(ChaseArt *art, const uint8_t *rom, size_t size) {
+  if(!art || !rom || size != 0x100000) return false;
+  /* The last two bands extend into the bytes following the pattern table. */
+  memcpy(art->patterns, rom+0x4259, sizeof art->patterns);
+  for(unsigned i = 0; i < 128; i++)
+    art->bob[i] = i < 64 ? rom[0x201fe + 2*i] >> 6 : 0;
+  for(unsigned y = 0; y < 6; y++)
+    for(unsigned x = 0; x < 14; x++)
+      art->panel[y][x] = word(rom+0x4413+2*(14*y+x));
+  const unsigned poses[] = {0xc53b,0xc4bb,0xc4f9,
+    word(rom+0x7a73),word(rom+0x7a75),word(rom+0x7a77)};
+  for(unsigned i = 0; i < CHASE_POSES; i++) {
+    art->counts[i] = load_pose(rom, poses[i], art->parts[i], 16, &art->large[i]);
+    if(!art->counts[i]) return false;
+  }
+  return true;
+}

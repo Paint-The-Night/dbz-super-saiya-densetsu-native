@@ -179,6 +179,7 @@ static StoryCommand scene_command(unsigned scene) {
     [85] = {.op=STORY_CHECK_SURVIVORS},
     [86] = {.op=STORY_REPLACE_SCREEN_LEADER,.position={32,200}},
     [87] = {.op=STORY_KI_EXERCISE,.value=16,.detail=132},
+    [88] = {.op=STORY_CHASE,.value=128,.detail=132},
     [89] = {.op=STORY_END_SIDE_EVENT},
     [90] = {.op=STORY_REMOVE_HERO},
     [91] = {.op=STORY_TRAIN_PARTY,.value=2},
