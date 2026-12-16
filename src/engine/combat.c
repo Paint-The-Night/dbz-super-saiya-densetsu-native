@@ -99,24 +99,6 @@ MoveVariant attack_variant(uint8_t id, unsigned attackRank) {
   return (MoveVariant){id, 0};
 }
 
-bool resolve_move(const MoveList *moves, unsigned index, unsigned attackRank,
-                  bool move35Active, unsigned move35Count, ResolvedMove *result) {
-  if(!moves || moves->count > MAX_MOVES || index >= moves->count) return false;
-  unsigned id = moves->entries[index].id;
-  if(id == 0xff) return false;
-  MoveVariant variant = attack_variant(id, attackRank);
-  id = variant.id;
-  index += variant.offset;
-  if(id == 0x35 && move35Active && move35Count >= 5) {
-    id = 0x36;
-    index++;
-  }
-  if(index >= moves->count) return false;
-  const BattleMove *move = &moves->entries[index];
-  *result = (ResolvedMove){id, move->parameter, move->strength};
-  return true;
-}
-
 unsigned technique_index(const MoveList *moves, unsigned row) {
   if(!moves || moves->count > MAX_MOVES) return 0;
   for(unsigned i = 1; i < moves->count; i++) {

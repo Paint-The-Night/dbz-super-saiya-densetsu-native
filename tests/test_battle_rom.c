@@ -47,18 +47,16 @@ static void run(unsigned routine) {
   entry = routine;
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle, .a=type,
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=0x1ff, .mf=true, .i=true};
-  for(unsigned i = 0; i < 40000; i++) {
+  unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
+  for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
     if(pc == 0x038838 && (entry == 0x0390a6 || entry == 0x039105)) {
-      /* Stop the reference lookup before it scans beyond the move list. */
+      /* Count off-list lookups but let the original search finish. */
       unsigned list = ram[0x1a] + 256u*ram[0x1b] + 65536u*ram[0x1c];
       unsigned count = read_byte(NULL, list);
       unsigned row = 1;
       while(row <= count && read_byte(NULL, list+row) != ram[0x10]) row++;
-      if(row > count) {
-        missingFamily = true;
-        return;
-      }
+      if(row > count) missingFamily = true;
     }
     observe_battle(&check, pc, ram, true, cpu.a, cpu.y);
     if(check.failed) {
@@ -379,7 +377,7 @@ static void test_round_orders(void) {
   const BattleAssets *assets = &check.assets;
   BattleRules rules = {&assets->catalog, assets->moves, assets->kiCosts, assets->growth};
   const unsigned kinds[][5] = {{56, 47, 51, 2, 2}, {56, 47, 51, 4, 10}, {56, 47, 51, 57, 58}};
-  unsigned rejected = 0;
+  unsigned offList = 0;
   for(unsigned trial = 0; trial < 3072; trial++) {
     unsigned party = trial / 1024, n = trial % 1024;
     memset(ram, 0, sizeof ram);
@@ -420,18 +418,13 @@ static void test_round_orders(void) {
     }
     seed(n, 123);
     RandomStreams rng = {n, 123};
-    bool prepared = prepare_round_moves(&b, &rng);
+    CHECK(prepare_round_moves(&b, &rng));
     unsigned before = check.rounds;
-    if(prepared) observe_battle(&check, 0x0580c1, ram, true, 0, 0);
+    observe_battle(&check, 0x0580c1, ram, true, 0, 0);
     missingFamily = false;
     run(0x0390a6);
-    if(!missingFamily) run(0x039105);
-    CHECK(prepared == !missingFamily);
-    if(!prepared) {
-      CHECK(!b.orders.ready && rng.first == n);
-      rejected++;
-      continue;
-    }
+    run(0x039105);
+    offList += missingFamily;
     observe_battle(&check, 0x0580c9, ram, true, 0, 0);
     CHECK(!check.failed && check.rounds == before + 1);
     for(unsigned i = 0; i < 2; i++) check_order(&b.orders.heroes[i], 0xb00 + i*32);
@@ -442,25 +435,51 @@ static void test_round_orders(void) {
     RandomStreams saved = rng;
     CHECK(prepare_round_moves(&b, &rng) && saved.first == rng.first);
   }
-  CHECK(rejected == 584);
+  CHECK(offList == 584);
 }
 
-static void test_move_overrides(void) {
-  unsigned comparisons = 0;
+static void test_family_search(void) {
+  memset(ram, 0, sizeof ram);
   for(type = 0; type < REV1_ENEMIES; type++) {
     const MoveList *moves = &check.assets.moves[type];
-    if(moves->count == 1) continue; /* No selectable technique. */
+    run(0x038752);
+    for(unsigned family = 0; family < 256; family++) {
+      ram[0x10] = family;
+      run(0x038838);
+      MoveOverride choice = {.id=1, .family=family};
+      ResolvedMove move;
+      CHECK(finish_move(moves, 0, choice, NULL, NULL, &move));
+      run(0x038808);
+      CHECK(move.id == 1 && ram[0] == move.parameter);
+      run(0x03881d);
+      CHECK(ram[0] == move.strength);
+    }
+    for(unsigned i = 0; i < 2; i++) {
+      ram[0xd83] = moves->count + i;
+      MoveParameters extra = moves->extras->extraTiers[i];
+      run(0x038808);
+      CHECK(extra.available && ram[0] == extra.parameter);
+      run(0x03881d);
+      CHECK(ram[0] == extra.strength);
+    }
+  }
+}
+
+static void test_move_overrides(unsigned ki) {
+  const BattleAssets *assets = &check.assets;
+  BattleRules rules = {&assets->catalog, assets->moves, assets->kiCosts, assets->growth};
+  unsigned comparisons = 0;
+  for(type = 0; type < REV1_ENEMIES; type++) {
+    const MoveList *moves = &assets->moves[type];
     for(unsigned index = 0; index < moves->count; index++) {
       if(moves->entries[index].id == 255) continue;
       for(unsigned rank = 1; rank <= 8; rank++) {
         for(unsigned side = 0; side < 2; side++) {
-          /* The two transformed heroes have a separate enemy-only path. */
-          if(side && (type == 0x39 || type == 0x3a)) continue;
           memset(ram, 0, sizeof ram);
           unsigned actor = side ? 0xe00 : 0xb00;
           ram[0xe03] = ram[0xe0a] = 100;
           ram[actor+1] = type;
-          ram[actor+5] = 80;
+          ram[actor+5] = ki;
           ram[actor+18] = index;
           ram[actor+20] = rank;
           ram[actor+22] = 5;
@@ -468,24 +487,32 @@ static void test_move_overrides(void) {
           ram[0x1bb] = 1;
           ram[0xea0] = 1;
           seed(rank, 123);
-          TacticalView view = {.type=type, .ki=80, .heroCount=1, .enemyCount=1,
-                               .enemyHp=100, .enemyMaxHp=100, .attackRank=rank};
-          unsigned family = moves->entries[index].id;
-          if(family >= 0x38 && family <= 0x3e) view.priorFamily = family;
-          TacticalMemory memory = {0};
+          Encounter battle = {.rules=rules, .phase=TAKING_TURNS, .autoHeroes=true};
+          Initiative turn = {{rank,0,5},0,READY_TO_ACT};
+          battle.enemies.count = 1;
+          battle.enemies.slots[0] = (Enemy){.present=true, .hp=100, .maxHp=100};
+          ram[actor+24] = 128;
+          if(side) {
+            battle.enemies.slots[0].type = type;
+            battle.enemies.slots[0].ki = ki;
+            battle.enemies.slots[0].card = turn.card;
+            battle.plans[0].moveIndex = index;
+            battle.round.enemies[0] = turn;
+          } else {
+            battle.heroes[0] = (Hero){.active=true, .type=type, .ki=ki};
+            battle.menu.moveIndices[0] = index;
+            battle.round.allies[0] = turn;
+          }
           RandomStreams rng = {rank, 123};
-          MoveOverride choice = choose_override(&view, &memory, check.assets.kiCosts, &rng);
-          ResolvedMove action;
-          CHECK(finish_move(moves, index, choice, &view, &memory, &action));
+          CHECK(prepare_round_moves(&battle, &rng));
           run(side ? 0x03911b : 0x0390c8);
-          CHECK(ram[actor+18] == action.id);
-          CHECK(ram[actor+29] == action.parameter && ram[actor+30] == action.strength);
+          check_order(side ? battle.orders.enemies : battle.orders.heroes, actor);
           comparisons++;
         }
       }
     }
   }
-  CHECK(comparisons == 4384);
+  CHECK(comparisons == 4800);
 }
 
 static void test_ki(void) {
@@ -873,7 +900,10 @@ int main(int argc, char **argv) {
   }
   CHECK(check.backdrops == 92 + 46);
   test_tactics();
-  test_move_overrides();
+  test_move_overrides(80);
+  test_move_overrides(0);
+  test_move_overrides(3);
+  test_family_search();
   test_round_orders();
   test_openings();
   test_substitution();

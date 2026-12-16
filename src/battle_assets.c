@@ -5,6 +5,30 @@
 
 static unsigned word(const uint8_t *p) { return p[0] + 256u * p[1]; }
 
+/* $03:8808 and $03:881D compute byte offsets even when the search
+ * at $03:8838 advances by more than 255 rows. */
+static MoveParameters read_parameters(const uint8_t *list, unsigned row) {
+  uint8_t parameter = 1 + list[0] + row;
+  uint8_t strength = 1 + 2 * (list[0] + row);
+  return (MoveParameters){list[parameter], list[strength], true};
+}
+
+/* Bound the original first-match search to the containing ROM bank.
+ * Decode once so the battle loop never needs the original byte layout. */
+static bool load_move_extras(MoveExtras *extras, const uint8_t *rom, unsigned address) {
+  unsigned length = 65536 - (address & 65535);
+  const uint8_t *list = lorom_span(rom, address, length);
+  if(!list || length < 256) return false;
+  *extras = (MoveExtras){0};
+  for(unsigned i = 0; i < 2; i++)
+    extras->extraTiers[i] = read_parameters(list, list[0] + i);
+  for(unsigned i = 1; i < length; i++) {
+    MoveParameters *entry = &extras->families[list[i]];
+    if(!entry->available) *entry = read_parameters(list, i-1);
+  }
+  return true;
+}
+
 bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
   memcpy(assets->deck.ranks, rom + 0xc28e, sizeof assets->deck.ranks);
   memcpy(assets->kiCosts, rom + 0x1884b, sizeof assets->kiCosts);
@@ -40,6 +64,8 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
        !lorom_span(rom, moves, 4 * list[0] + 1)) return false;
     MoveList *set = &assets->moves[i];
     set->count = list[0];
+    if(!load_move_extras(&assets->extras[i], rom, moves)) return false;
+    set->extras = &assets->extras[i];
     unsigned pattern = rom[0x1903d + i];
     if(pattern > 16) return false;
     unsigned sequence = 0x030000 + word(rom + 0x18fb5 + 2*pattern);

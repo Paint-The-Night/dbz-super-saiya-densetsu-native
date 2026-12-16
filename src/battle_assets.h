@@ -10,10 +10,11 @@ typedef struct {
   PlayerDeck deck;
   uint8_t identities[128], kiCosts[KI_COST_COUNT];
   MoveList moves[REV1_ENEMIES];
+  MoveExtras extras[REV1_ENEMIES];
   GrowthPath growth[GROWTH_PATHS];
 } BattleAssets;
 
-/* Decode the validated image in place. The catalog references types. */
+/* Decode the validated image in place. The catalog and move lists reference storage inside assets. */
 bool load_battle_assets(BattleAssets *assets, const uint8_t *rom);
 bool load_enemy_art(EnemyArt *art, const uint8_t *rom, unsigned type);
 #endif

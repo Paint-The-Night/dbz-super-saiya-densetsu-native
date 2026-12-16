@@ -500,19 +500,33 @@ their opportunity even if the attempted replacement fails.
 
 `finish_move` uses the executed ID and the parameter and strength
 from the chosen family. An existing variant can preserve its family
-when the AI selects a different ID. If the family is missing, the
-function returns false. The original lookup can read past the end
-of the list in that case. It is unclear whether this occurs in play.
+when the AI selects a different ID.
+
+The Rev 1 family search at $03:8838 starts at the first move and
+continues until it finds a matching byte. A missing family can match
+bytes in the following tables. The search position advances past 255,
+but the row number wraps at 256. The parameter and strength readers
+at $03:8808 and $03:881D also wrap their offsets at 256. For a list of
+length `n` and zero-based row `r` they read offsets `1 + n + r` and
+`1 + 2 * (n + r)` from the list's count byte.
+
+`load_battle_assets` bounds the search to the current ROM bank and
+stores the first match for each family in `MoveExtras`. The extra
+two tiers cover a rejected override advancing the row beyond the
+last move. The engine checks normal entries first. Custom lists can
+leave `extras` null and reject missing families or supply their own
+parameter pairs. These extra rows never appear in technique menus.
 
 Desktop verification reports `tactics_checks` at the override routine.
 The existing victory routes do not take that branch. Direct tests
 compare 1,024 deterministic combinations for each of 105 types
 against the ROM, including the returned ID, state and random streams.
-Another 4,384 cases run the enclosing hero and enemy routines with
-full enemy HP and 80 Ki. They check the final ID, parameter and
-strength. These tests exclude basic-only lists and the separate
-enemy path for transformed types $39 and $3A. The host still handles
-combat dispatch, special effects and animation scripts.
+The family search test compares all 26,880 type and family pairs plus
+210 extra tiers. Another 14,400 cases run the hero and enemy routines
+with full enemy HP and 0, 3 or 80 Ki. They check the final ID,
+parameter, strength and group flag, including basic-only lists and
+the enemy path for transformed types $39 and $3A. The host still
+handles combat dispatch, special effects and animation scripts.
 
 ### Choosing moves for the whole round
 
@@ -537,11 +551,11 @@ reuse the previous family lookup. Some other choices share state too.
 
 The ROM comparison in `test_round_orders` covers three synthetic
 lineups of two heroes and five enemies across 1,024 cases each.
-In 2,488 rounds the selected IDs, accuracy parameters, strengths,
+In all 3,072 rounds the selected IDs, accuracy parameters, strengths,
 group flags, shared family, special-use mask and random streams agree.
 In 584 rounds the reference lookup requests a family absent from
-the fighter's list. The test stops before that scan, and requires C
-to reject the same round without committing decisions or random draws.
+the fighter's list. The test runs the original search to completion
+and compares these rounds using the same checks as the others.
 These synthetic cases do not establish how often that can occur in play.
 
 Desktop verification records `round_move_checks`. It predicts the

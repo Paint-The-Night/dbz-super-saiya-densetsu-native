@@ -127,24 +127,41 @@ MoveOverride choose_override(const TacticalView *v, TacticalMemory *m,
   return result;
 }
 
+static bool resolve_tier(const MoveList *moves, unsigned index, unsigned attackRank,
+                         bool charging, unsigned chargeCount, unsigned rejectedOffset,
+                         ResolvedMove *result) {
+  if(!moves || moves->count > MAX_MOVES || index >= moves->count) return false;
+  unsigned family = moves->entries[index].id;
+  if(family == 0xff) return false;
+  MoveVariant variant = attack_variant(family, attackRank);
+  if(family == 0x35 && charging && chargeCount >= 5) variant = (MoveVariant){0x36, 1};
+
+  unsigned row = index + variant.offset;
+  if(row >= moves->count) return false;
+  row += rejectedOffset;
+  if(row < moves->count) {
+    const BattleMove *move = &moves->entries[row];
+    *result = (ResolvedMove){variant.id, move->parameter, move->strength};
+  } else {
+    if(!moves->extras || row - moves->count >= 2) return false;
+    MoveParameters extra = moves->extras->extraTiers[row - moves->count];
+    if(!extra.available) return false;
+    *result = (ResolvedMove){variant.id, extra.parameter, extra.strength};
+  }
+  return true;
+}
+
+bool resolve_move(const MoveList *moves, unsigned index, unsigned attackRank,
+                  bool move35Active, unsigned move35Count, ResolvedMove *result) {
+  return resolve_tier(moves, index, attackRank, move35Active, move35Count, 0, result);
+}
+
 bool finish_move(const MoveList *moves, unsigned index, MoveOverride decision,
                  const TacticalView *view, const TacticalMemory *memory,
                  ResolvedMove *move) {
-  if(decision.id == KEEP_MOVE) {
-    ResolvedMove original;
-    if(!resolve_move(moves, index, view->attackRank, memory->charging, memory->chargeCount,
-                     &original)) return false;
-    if(decision.rejectedOffset) {
-      unsigned family = moves->entries[index].id;
-      unsigned row = index + attack_variant(family, view->attackRank).offset +
-                     (family == 0x35 && original.id == 0x36) + decision.rejectedOffset;
-      if(row >= moves->count) return false;
-      original.parameter = moves->entries[row].parameter;
-      original.strength = moves->entries[row].strength;
-    }
-    *move = original;
-    return true;
-  }
+  if(decision.id == KEEP_MOVE)
+    return resolve_tier(moves, index, view->attackRank, memory->charging, memory->chargeCount,
+                        decision.rejectedOffset, move);
   if(!moves || moves->count > MAX_MOVES) return false;
   for(unsigned i = 0; i < moves->count; i++) {
     const BattleMove *row = &moves->entries[i];
@@ -153,5 +170,9 @@ bool finish_move(const MoveList *moves, unsigned index, MoveOverride decision,
       return true;
     }
   }
-  return false;
+  if(!moves->extras) return false;
+  MoveParameters extra = moves->extras->families[decision.family];
+  if(!extra.available) return false;
+  *move = (ResolvedMove){decision.id, extra.parameter, extra.strength};
+  return true;
 }

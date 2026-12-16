@@ -32,10 +32,22 @@ enum { MAX_MOVES = 9, MOVE_CYCLE = 6, KI_COST_COUNT = 72 };
 typedef struct {
   uint8_t id, parameter, strength, kiCost;
 } BattleMove;
+/* Optional parameters for family lookups outside the selectable list.
+ * Custom move sets can leave this table unset. */
+typedef struct {
+  uint8_t parameter, strength;
+  bool available;
+} MoveParameters;
+typedef struct {
+  MoveParameters families[256];
+  MoveParameters extraTiers[2];
+} MoveExtras;
+
 typedef struct {
   unsigned count;
   BattleMove entries[MAX_MOVES];
   uint8_t cycle[MOVE_CYCLE];
+  const MoveExtras *extras;
 } MoveList;
 
 bool can_use_technique(const MoveList *moves, uint16_t ki);
