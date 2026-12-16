@@ -1469,6 +1469,41 @@ static void test_burst_event(void) {
   CHECK(cursor.event == 70 && cursor.next == program.entries[70]);
 }
 
+static void test_room_routes(void) {
+  StoryAssets data;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  StoryProgram program = story_program(&data);
+  uint8_t flags[STORY_BYTES] = {0};
+  StoryCursor cursor;
+  StoryCommand cue;
+  for(unsigned right = 0; right < 2; right++) {
+    DialogueState view = {.building=48};
+    WorldPoint player = {127+right,78};
+    flags[2] = 128;
+    CHECK(begin_story(&cursor, &program, 77));
+    CHECK(step_story(&cursor, &program, flags, &cue));
+    CHECK(choose_story_room(&view, &cursor, &player, flags, cue));
+    if(!right) {
+      CHECK(cursor.ended && flags[18] == 48 && (flags[17]&1));
+      CHECK(view.building == 127 && view.contactKind == 12);
+    } else {
+      CHECK(!cursor.ended && player.y == 80 && !flags[2]);
+      CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_IF_FLAG);
+      CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_DIALOGUE);
+      CHECK(cue.value == 342);
+    }
+  }
+
+  unsigned saved = cursor.next;
+  CHECK(begin_side_event(&cursor, &program, 79));
+  CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_WALK);
+  CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_TRAVEL_MODE);
+  CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_KI_EXERCISE);
+  CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_END_SIDE_EVENT);
+  CHECK(cursor.ended && cursor.event == 77 && cursor.next == saved);
+  CHECK(!step_story(&cursor, &program, flags, &cue));
+}
+
 static void test_room_and_cast(void) {
   StoryAssets data;
   ActorAssets art;
@@ -2017,6 +2052,7 @@ int main(int argc, char **argv) {
   test_reserve_training();
   test_story_conditions();
   test_burst_event();
+  test_room_routes();
   test_room_and_cast();
   test_temporary_party();
   test_guest_event();

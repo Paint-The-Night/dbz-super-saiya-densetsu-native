@@ -88,6 +88,29 @@ typedef struct {
  * party roster or update the first name insert and animation selection. */
 bool select_battle_intro(BattleIntro *out, StoryCursor *story, const Hero heroes[ALLY_SLOTS]);
 
+typedef struct {
+  WorldPoint sprite;
+  uint8_t pose, building;
+  bool ascending;
+} RoomAscent;
+
+bool begin_room_ascent(RoomAscent *ascent, DialogueState *view, PlayerMotion *player,
+                       StoryCommand cue);
+/* True requests the transition. Resume the event after it finishes. */
+bool tick_room_ascent(RoomAscent *ascent, DialogueState *view);
+
+typedef struct {
+  WorldPoint position, camera;
+  uint8_t previousMap, savedMap;
+  bool resetCamera;
+} FieldReturn;
+
+bool restore_field_map(DialogueState *view, const FieldReturn *origin);
+bool lock_story_arrival(DialogueState *view, StoryCursor *story,
+                        FieldAppearance *look, StoryCommand cue);
+bool choose_story_room(DialogueState *view, StoryCursor *story, WorldPoint *player,
+                       uint8_t flags[32], StoryCommand cue);
+
 /* Apply event changes to the same arrival and camera used by dialogue. */
 /* Pass the full persistent flag array. A membership test uses the
  * active roster, including fallen heroes only when detail is zero. */

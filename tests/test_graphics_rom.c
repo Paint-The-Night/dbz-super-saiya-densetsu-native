@@ -567,6 +567,12 @@ static void test_story_commands(void) {
       if(command.op == STORY_DISMISS_WALKERS) flags[0] = 0;
       memcpy(ram+0x170, flags, sizeof flags);
       cursor = (StoryCursor){.next=i};
+      if(command.op == STORY_END_SIDE_EVENT) {
+        cursor.parentEvent = 6+trial;
+        cursor.parentNext = program.entries[cursor.parentEvent];
+        cursor.escape = ESCAPE_BLOCKED;
+        cursor.suppressOpening = true;
+      }
       if(command.op == STORY_DISMISS_WALKERS)
         cursor.levelGain = ram[0x164d] = 3+trial;
       StoryCommand cue;
@@ -701,6 +707,102 @@ static void test_story_commands(void) {
             CHECK(same_point(0x1673, cast.actors[0].motion.position));
             compare_cast(&cast, (WorldPoint){800,1860}, trial*16, false);
           }
+          break;
+        }
+        case STORY_END_SIDE_EVENT: {
+          ram[0x7be] = 6+trial;
+          unsigned saved = data.offsets[program.entries[6+trial]] - (source-offset);
+          ram[0x7c0] = saved;
+          ram[0x7c1] = saved>>8;
+          ram[0xc41] = 64;
+          ram[0xea2] = 32;
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(cursor.ended && !(ram[0x1648]&128) && !ram[0x1d9]);
+          CHECK(cursor.event == ram[0x1d8] && story_offset() == data.offsets[cursor.next]);
+          CHECK(cursor.escape == ESCAPE_NORMAL && !cursor.suppressOpening);
+          CHECK(!ram[0xc41] && !ram[0xea2] && ram[0x25] == 1);
+          continue;
+        }
+        case STORY_ASCEND_TO_ROOM: {
+          DialogueState view = {.travelMode=0x47};
+          PlayerMotion player = {.position={250,trial ? 512 : 672}};
+          RoomAscent ascent;
+          write_point(0x1a2, player.position);
+          ram[0x1bc] = view.travelMode;
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(begin_room_ascent(&ascent, &view, &player, cue));
+          CHECK(view.travelMode == ram[0x1bc] && ascent.pose == ram[0x1e3]);
+          CHECK(player.facing == ram[0xd59]);
+          for(unsigned tick = 0; ascent.ascending; tick++) {
+            CHECK(tick < 256 && same_point(0xd5a, ascent.sprite));
+            run(0x03ac41);
+            CHECK(tick_room_ascent(&ascent, &view) == (ram[0x716] == cue.detail));
+            CHECK(same_point(0xd5a, ascent.sprite) && same_point(0x1a2, player.position));
+            CHECK(view.building == ram[0x1bd] && view.indoors == !!ram[0x1a1]);
+          }
+          run(0x03ac41);
+          CHECK(ram[0x1669] && ram[0x25] == 3 && !ram[0x24]);
+          ram[0x716] = 0;
+          run(0x03ac41);
+          CHECK(!ram[0x1669]);
+          break;
+        }
+        case STORY_LOCKED_ARRIVAL: {
+          DialogueState view = {0};
+          FieldAppearance look = {0};
+          run(0x03ac41);
+          run(0x03ac41);
+          ram[0x24] = trial*127;
+          run(0x03ac41);
+          CHECK(ram[0x716] == cue.detail && ram[0x1669] && !ram[0x1a0]);
+          ram[0x24] |= 128;
+          run(0x03ac41);
+          CHECK(lock_story_arrival(&view, &cursor, &look, cue));
+          CHECK(!ram[0x1669] && view.map == ram[0x1a0] && look.fieldArt == ram[0x1d3]);
+          CHECK(cursor.cameraLocked == !!(ram[0x1db]&128));
+          CHECK(same_point(0x1aa, view.arrival) && same_point(0x1a6, view.camera));
+          break;
+        }
+        case STORY_RETURN_TO_MAP: {
+          run(0x03ac41);
+          ram[0x1a1] = trial*128;
+          run(0x03ac41);
+          CHECK(ram[0x716] == cue.detail && ram[0x24] == trial*5);
+          run(0x03ac41);
+          CHECK(ram[0x1669]);
+          ram[0x716] = 0;
+          for(unsigned sample = 0; sample < 48*4; sample++) {
+            DialogueState view = {.map=sample%48};
+            FieldReturn origin = {.previousMap=5,.savedMap=sample/48%2 ? 19 : 6,
+              .position={320,780},.camera={192,660},.resetCamera=sample >= 96};
+            ram[0x1a0] = view.map;
+            ram[0x1e5] = origin.previousMap;
+            ram[0x1f0] = origin.savedMap;
+            ram[0x1e7] = origin.resetCamera*2;
+            write_point(0x1c0, origin.position);
+            write_point(0x1c8, origin.camera);
+            ram[0x1669] = 129;
+            run(sample+1 == 48*4 ? 0x03ac41 : 0x03ca2d);
+            CHECK(restore_field_map(&view, &origin));
+            CHECK(!ram[0x1669] && view.map == ram[0x1a0]);
+            CHECK(same_point(0x1aa, view.arrival) && same_point(0x1a6, view.camera));
+          }
+          break;
+        }
+        case STORY_ROOM_FORK: {
+          WorldPoint player = {trial ? 384 : 383,511};
+          DialogueState view = {.building=36};
+          write_point(0x1a2, player);
+          ram[0x1bd] = view.building;
+          ram[0x1648] = 128;
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(choose_story_room(&view, &cursor, &player, flags, cue));
+          CHECK(view.contactKind == ram[0xd87] && view.building == ram[0x1bd]);
+          CHECK(same_point(0x1a2, player) && !memcmp(flags, ram+0x170, sizeof flags));
+          CHECK(cursor.ended == !(ram[0x1648]&128) && cursor.ended == (ram[0x716] == cue.detail));
           break;
         }
         case STORY_COUNT_LINES: case STORY_GUEST_LINE: {
@@ -1183,7 +1285,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 35 && handlers == 28);
+  CHECK(scenes == 27 && handlers == 23);
   printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }

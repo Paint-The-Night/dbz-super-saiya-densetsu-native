@@ -74,6 +74,16 @@ bool begin_story(StoryCursor *cursor, const StoryProgram *program, unsigned even
   return true;
 }
 
+bool begin_side_event(StoryCursor *cursor, const StoryProgram *program, unsigned event) {
+  if(!cursor) return false;
+  StoryCursor side;
+  if(!begin_story(&side, program, event)) return false;
+  side.parentEvent = cursor->event;
+  side.parentNext = cursor->next;
+  *cursor = side;
+  return true;
+}
+
 bool resolve_story_battle(StoryCursor *cursor, bool victory) {
   if(!cursor || !cursor->awaitingBattle) return false;
   if(victory) cursor->next = cursor->victory;
@@ -92,6 +102,10 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
   unsigned value = command.value;
   switch(command.op) {
     case STORY_UNKNOWN: return false;
+    case STORY_END_SIDE_EVENT:
+      next.event = next.parentEvent;
+      next.next = next.parentNext;
+      /* fall through */
     case STORY_EXIT_BUILDING:
     case STORY_END:
       next.ended = true;

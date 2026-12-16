@@ -838,3 +838,68 @@ ActionResult choose_reply(DialogueChoice *choice, DialogueState *state, unsigned
   *choice = (DialogueChoice){0};
   return result;
 }
+
+bool begin_room_ascent(RoomAscent *ascent, DialogueState *view, PlayerMotion *player,
+                       StoryCommand cue) {
+  if(!ascent || !view || !player || cue.op != STORY_ASCEND_TO_ROOM) return false;
+  *ascent = (RoomAscent){.sprite=player->position,.pose=6,.building=cue.value,.ascending=true};
+  view->travelMode = (view->travelMode & 0xf0) | 2;
+  player->facing = FACE_UP;
+  return true;
+}
+
+bool tick_room_ascent(RoomAscent *ascent, DialogueState *view) {
+  if(!ascent || !view || !ascent->ascending) return false;
+  /* The sprite wraps inside its current 256-pixel strip. */
+  uint8_t y = ascent->sprite.y - 1;
+  ascent->sprite.y = (ascent->sprite.y & 0xff00) | y;
+  if(y >= 4) return false;
+  ascent->ascending = false;
+  view->indoors = true;
+  view->building = ascent->building;
+  return true;
+}
+
+bool restore_field_map(DialogueState *view, const FieldReturn *origin) {
+  if(!view || !origin) return false;
+  switch(view->map) {
+    case 8: case 15: case 12: case 26: case 19: case 34:
+      view->map = origin->savedMap;
+      view->camera = view->map == 19 ? (WorldPoint){0,256} : (WorldPoint){1536,1280};
+      view->arrival = (WorldPoint){view->camera.x+128,view->camera.y+224};
+      break;
+    default:
+      if(view->map >= 32 && view->map < 48) view->map = origin->previousMap;
+      view->arrival = origin->position;
+      view->camera = origin->resetCamera ? (WorldPoint){0} : origin->camera;
+      break;
+  }
+  return true;
+}
+
+bool lock_story_arrival(DialogueState *view, StoryCursor *story,
+                        FieldAppearance *look, StoryCommand cue) {
+  if(!view || !story || !look || cue.op != STORY_LOCKED_ARRIVAL) return false;
+  view->map = cue.value;
+  view->arrival = cue.position;
+  view->camera = (WorldPoint){cue.position.x-128,cue.position.y-128};
+  story->cameraLocked = true;
+  look->fieldArt = 17;
+  return true;
+}
+
+bool choose_story_room(DialogueState *view, StoryCursor *story, WorldPoint *player,
+                       uint8_t flags[32], StoryCommand cue) {
+  if(!view || !story || !player || !flags || cue.op != STORY_ROOM_FORK) return false;
+  if(player->x & 128) {
+    flags[2] &= 127;
+    player->y = (player->y & 0xff00) | (uint8_t)(player->y+2);
+  } else {
+    flags[17] |= 1;
+    flags[18] = view->building;
+    view->building = cue.value;
+    view->contactKind = 12;
+    story->ended = true;
+  }
+  return true;
+}

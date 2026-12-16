@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 35 calls to 28
+Every command now decodes. The test separately counts 27 calls to 23
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -143,6 +143,12 @@ Load `StoryAssets` and keep it alive while using the borrowed
    The cursor pauses until `resolve_story_battle` receives a result.
    Victory takes the target branch. Other results fall through. A failed
    Run leaves the battle active. The host handles game over.
+
+Use `begin_side_event` with an initialized cursor when a field action
+interrupts the current script. Events 27, 72, 75 and 79 can end with
+`STORY_END_SIDE_EVENT`. This restores the saved event and command index,
+clears the battle restrictions and ends playback. It does not immediately
+execute the saved command. Only one interrupted event is stored.
 
 ### Story conditions
 
@@ -259,6 +265,21 @@ The save and restore commands share the arrival and camera positions
 used by dialogue. Both map changes in event 52 specify the camera's
 upper left corner. The arrival point is 128 pixels right and 120 pixels
 down. Loading the new map remains a host operation.
+
+Event 42 uses `begin_room_ascent` followed by `tick_room_ascent`.
+Only the sprite rises. When the tick returns true, start the transition
+into room 50 and wait for it to finish. In event 46, call
+`lock_story_arrival` when the transition signals readiness. The camera
+sits 128 pixels above and left of the arrival point on map 16.
+
+Event 72 starts a transition to state 5 indoors or 0 outside. Call
+`restore_field_map` after it finishes. Maps 8, 12, 15, 19, 26 and 34
+use the saved map with a fixed landing point. Other maps in the range
+32–47 return to the previous map. The ROM test checks all 48 maps with
+two saved destinations, both camera reset settings and both indoor states.
+Event 77 uses `choose_story_room`. On the left it saves the room number
+and ends the event with a transition into building 127. On the right it
+moves the player down two pixels and clears flag 23 before testing it.
 
 For `STORY_CENTER_RETURN_VIEW`, call `center_return_view` with the
 player position. This computes a new camera position even if the player

@@ -53,7 +53,9 @@ typedef enum {
   STORY_RECALL_PARTY, STORY_TRAIN_PARTY, STORY_FUSE_PICCOLO,
   STORY_TRAIN_RESERVES, STORY_FIELD_BURST, STORY_OBJECT_BURST,
   STORY_TRAINING_BURST, STORY_RAISE_WALKER, STORY_FLICKER_WALKER,
-  STORY_COUNT_LINES, STORY_GUEST_LINE, STORY_OP_COUNT
+  STORY_COUNT_LINES, STORY_GUEST_LINE,
+  STORY_ASCEND_TO_ROOM, STORY_LOCKED_ARRIVAL, STORY_RETURN_TO_MAP,
+  STORY_ROOM_FORK, STORY_END_SIDE_EVENT, STORY_OP_COUNT
 } StoryOp;
 
 typedef struct {
@@ -72,6 +74,7 @@ typedef struct {
 
 typedef struct {
   unsigned event, next;
+  unsigned parentEvent, parentNext;
   unsigned returns[2];
   bool hasReturn[2], ended, awaitingBattle;
   unsigned victory;
@@ -97,6 +100,7 @@ bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQ
  * another. A battle requires an explicit result. Unknown instructions
  * leave the cursor at the unsupported command. */
 bool begin_story(StoryCursor *cursor, const StoryProgram *program, unsigned event);
+bool begin_side_event(StoryCursor *cursor, const StoryProgram *program, unsigned event);
 bool step_story(StoryCursor *cursor, const StoryProgram *program,
                 uint8_t flags[32], StoryCommand *cue);
 bool resolve_story_battle(StoryCursor *cursor, bool victory);
