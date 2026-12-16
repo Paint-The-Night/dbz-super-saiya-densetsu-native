@@ -1384,6 +1384,9 @@ void cpu_runOpcode(Cpu *cpu) {
        site == 0x038f5f || site == 0x038fa0 ||
        site == 0x05b20e || site == 0x05b2b8 ||
        site == 0x01c257 || site == 0x01c28d ||
+       site == 0x05b5e3 || site == 0x05b5f6 || site == 0x05b62b || site == 0x05b654 ||
+       site == 0x05ba8b || site == 0x05bab1 || site == 0x05bb51 ||
+       site == 0x05bbf1 || site == 0x05bc5a ||
        site == 0x05b7fc || site == 0x05b801 || site == 0x05b9bd ||
        site == 0x05a46b || site == 0x05a483 || site == 0x05a4a7 || site == 0x05a4ac ||
        site == 0x059701 || site == 0x059767 || site == 0x1d8c33 || site == 0x1d8c66 ||

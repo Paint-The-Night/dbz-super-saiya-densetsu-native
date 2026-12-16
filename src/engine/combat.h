@@ -89,6 +89,29 @@ typedef struct {
   bool schoolBonusAllowed;
 } Fighter;
 
+/* These checks sample the current random value without advancing it. */
+typedef struct {
+  Fighter attacker, target;
+  uint8_t attackNumber, parameter, targetRating;
+  bool forced, targetDisabled, openingAdvantage;
+} Accuracy;
+
+uint8_t hit_score(const Accuracy *attack, uint16_t roll);
+
+typedef struct {
+  Accuracy attack;
+  uint8_t action, attackerLevel, targetLevel, attackerRating, score, grade;
+  bool countering, blocked, retryOnMiss, restricted;
+} Exchange;
+
+typedef struct {
+  uint8_t score;
+  bool extraAttack;
+} FollowUp;
+
+FollowUp check_follow_up(const Exchange *exchange, uint16_t roll);
+bool can_counter(const Exchange *exchange, uint16_t roll);
+
 typedef struct {
   bool targetsHero;
   unsigned slot;
@@ -109,7 +132,14 @@ typedef struct {
   uint8_t grade;
 } DamageRoll;
 
+/* Check the final grade after any action-specific overrides. */
+typedef enum { ATTACK_MISSED, GRADE_ZERO, NO_DAMAGE, DEAL_DAMAGE } Impact;
+Impact classify_impact(unsigned score, DamageRoll roll);
+
 DamageRoll calculate_damage(const Strike *strike);
+/* Normal extra strike against the same target. The original action's
+ * technique-specific defense modifiers do not carry over. */
+DamageRoll follow_up_damage(AttackSequence *sequence, Strike attack, uint8_t basicStrength);
 
 typedef struct {
   uint16_t hp;

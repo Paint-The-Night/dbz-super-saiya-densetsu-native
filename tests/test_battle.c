@@ -80,6 +80,39 @@ static void test_player_hand(void) {
   CHECK(hand.count == 5 && hand.cards[0].suit == 3);
 }
 
+static void test_accuracy(void) {
+  Accuracy a = {
+    .attacker={.power=500, .card.attack=5, .schoolBonusAllowed=true},
+    .target={.power=501, .card.attack=5, .schoolBonusAllowed=true},
+    .attackNumber=1, .parameter=10, .targetRating=6
+  };
+  CHECK(hit_score(&a, 4) == 2 && hit_score(&a, 5) == 0);
+  a.target.card.attack = 6;
+  CHECK(hit_score(&a, 0) == 0);
+  a.attackNumber++;
+  CHECK(hit_score(&a, 0) == 2);
+  a.parameter = 255;
+  CHECK(hit_score(&a, 15) == 3);
+  a.forced = true;
+  CHECK(hit_score(&a, 15) == 1);
+  a.forced = false;
+  Exchange e = {.attack=a, .score=2, .grade=1};
+  CHECK(can_counter(&e, 0) && !can_counter(&e, 1));
+  e.attack.attacker.power++;
+  CHECK(can_counter(&e, 1) && !can_counter(&e, 2));
+  e.grade = 2;
+  CHECK(!can_counter(&e, 0));
+  e.retryOnMiss = true;
+  CHECK(!check_follow_up(&e, 0).score);
+  e.score = 0;
+  FollowUp retry = check_follow_up(&e, 0);
+  CHECK(retry.score == 2 && !retry.extraAttack);
+  e.retryOnMiss = false;
+  e.attack.targetDisabled = true;
+  CHECK(!can_counter(&e, 0) && hit_score(&e.attack, 0) == 1);
+  CHECK(check_follow_up(&e, 4).extraAttack && !check_follow_up(&e, 5).extraAttack);
+}
+
 static void test_combat(void) {
   /* The two strikes from victory.inputs, starting at 45 HP. */
   AttackSequence sequence = {0};
@@ -91,6 +124,10 @@ static void test_combat(void) {
   };
   DamageRoll roll = calculate_damage(&strike);
   CHECK(roll.damage == 37 && roll.grade == 4);
+  CHECK(classify_impact(0, roll) == ATTACK_MISSED);
+  CHECK(classify_impact(3, roll) == DEAL_DAMAGE);
+  AttackSequence extra = sequence;
+  CHECK(follow_up_damage(&extra, strike, 4).damage == 89 && extra.count == 2);
   HitResult hit = apply_hit(45, roll.damage, (HitRules){0});
   CHECK(hit.hp == 8 && !hit.defeated);
 
@@ -257,6 +294,7 @@ int main(void) {
   test_ki();
   test_techniques();
   test_player_hand();
+  test_accuracy();
   test_combat();
   test_progression();
   test_enemy_drawing();

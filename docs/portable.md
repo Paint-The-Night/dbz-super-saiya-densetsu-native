@@ -535,6 +535,38 @@ also checks the updated party record and preserved move ID. Desktop
 verification compares Ki, type, power and mode changes. The report
 tracks how often this check ran and the total Ki actually spent.
 
+## Accuracy and additional attacks
+
+`hit_score` models $05:B5E3. It reads the current random value without
+advancing either stream. In an ordinary exchange, the game awards
+one point for each of these comparisons.
+
+- The attack rank reaches the target's attack rank reduced by the
+  consecutive attack count, floored at zero and increased by one.
+  Both rank eights count as ten stars.
+- The attacker's effective power matches or exceeds the target's.
+- The move parameter minus the target's rating reaches the low four
+  bits of the random value. This subtraction wraps at eight bits.
+  A parameter of 255 awards two points instead.
+
+A total below two becomes zero. Forced hits return one directly.
+A separate flag replaces the first two comparisons with one point.
+The desktop adapter checks the result before the game calculates
+damage or runs action-specific overrides.
+
+`check_follow_up` at $05:BA8B considers the action, level difference,
+attacker rating and attack rank. The ordinary check uses five random
+bits, with a four-bit roll for actions $2F and $43. A separate retry
+path repeats just the move-parameter test after a miss. A retry
+does not set the extra-attack flag.
+
+`can_counter` at $05:BBF1 rules out counters after a successful hit
+with grade two or better. Eligible counters compare the low two
+random bits against one or two depending on effective power.
+A successful counter swaps the attacking side and uses the defense
+card. Direct ROM tests compare all three decisions and their flag
+changes over 32,768 generated exchanges.
+
 ## Damage and hit resolution
 
 The portable rules in `src/engine/combat.c` take combatants, two cards,
@@ -554,7 +586,11 @@ two active records at $1400 and $1440 during verification.
    defense after dividing that defense by eight (sixteen for $05:B7FC).
    The cartridge uses a 40-bit dividend and caps the result at 24 bits.
    The reported grade is the value at $05:B9BD before scene overrides.
-4. `apply_hit` follows $05:A46B. A protected target ignores the damage
+4. `classify_impact` follows $05:A446. A zero hit score, grade zero,
+   grade one or zero damage prevents HP loss. The first two cases
+   select distinct responses even when the damage calculation returned
+   a positive amount. Tests compare 125 combinations against the ROM.
+5. `apply_hit` follows $05:A46B. A protected target ignores the damage
    and still undergoes a threshold check. Group $51 can leave the enemy
    alive at one HP. Four types can end a fight with positive HP. The
    caller handles defeat animations, roster changes and rewards.
@@ -562,9 +598,8 @@ two active records at $1400 and $1440 during verification.
 The reference CPU tests cover 10,752 target changes and repeats across
 all 14 slots, 16,384 damage cases and 4,160 HP changes. The victory replay
 checks both calculations and both HP changes. The escape replay expects
-zero of each. The tests cover the damage path after the game decides to
-apply a hit. Move selection, avoidance and follow-up effects remain
-separate from this formula.
+zero of each. The accuracy, follow-up and counter decisions are
+verified separately from the damage formula.
 
 ### Two-hit victory in portable C
 
@@ -591,6 +626,22 @@ to each hero. It executes no CPU instructions from the cartridge during
 this sequence. The test still uses scene timing fixtures and excludes
 cursor movement, combat animation and the battle-to-field transition.
 
+### Follow-up victory
+
+`tests/follow-up.inputs` delays the target confirmation at frame 4,232
+and all later A presses by four frames. The same opening attack leaves
+eight HP. The first hero now follows up before the next turn, using
+the basic attack strength, the second consecutive attack against the
+same target and the doubled damage calculation. The portable
+`follow_up_damage` function produces the same 89 damage as the ROM.
+
+The portable tests check all 16 possible accuracy samples for every
+initial strike on these routes. Each scores three. Animation timing
+still determines the later random samples. The standalone combat
+test uses the observed follow-up samples $11 and $E5 for the ordinary
+and delayed routes respectively, and $F9 for the ordinary counter
+check. The desktop replays derive those values during execution.
+
 ### One-hit technique victory
 
 `tests/technique.inputs` adds two right presses on frames 4,018 and
@@ -602,7 +653,7 @@ that turn. Move 1 has strength 6. The C calculation yields 69 damage
 against the same 45 HP enemy, and payment reduces the hero's Ki from
 12 to 10. Both heroes earn seven experience points.
 
-The portable test derives both victories from the card draws and
+The portable test derives all three victories from the card draws and
 input files. It still uses recorded menu delays and battle-entry
 seeds. The separate desktop replay runs the timed sequence from reset.
 

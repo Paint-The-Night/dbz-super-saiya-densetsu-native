@@ -269,7 +269,10 @@ static void test_first_party(unsigned group) {
   CHECK(rng.first == 0x984a && rng.second == 0x9305);
 }
 
-static void test_victory(unsigned group, const unsigned *pressed, bool technique) {
+typedef enum { ESCAPE_ROUTE, BASIC_ROUTE, TECHNIQUE_ROUTE, FOLLOW_UP_ROUTE } BattleRoute;
+
+static void test_victory(unsigned group, const unsigned *pressed, BattleRoute route) {
+  bool technique = route == TECHNIQUE_ROUTE;
   BattleAssets assets;
   CHECK(load_battle_assets(&assets, rom));
   EnemyParty party = {0};
@@ -347,7 +350,15 @@ static void test_victory(unsigned group, const unsigned *pressed, bool technique
                .schoolBonusAllowed=true, .card=enemy->card, .defense=enemy->defense},
       .attackNumber=record_target(&sequence, false, target)
     };
+    Accuracy accuracy = {
+      .attacker=strike.attacker, .target=strike.target, .attackNumber=strike.attackNumber,
+      .parameter=action.parameter, .targetRating=enemy->rating
+    };
+    /* The three victory routes hit for every possible accuracy sample. */
+    for(unsigned sample = 0; sample < 16; sample++) CHECK(hit_score(&accuracy, sample) == 3);
+    unsigned score = hit_score(&accuracy, rng.first);
     DamageRoll roll = calculate_damage(&strike);
+    CHECK(classify_impact(score, roll) == DEAL_DAMAGE);
     CHECK(roll.damage == (technique ? 69 : i ? 31 : 37));
     HitResult hit = apply_hit(enemy->hp, roll.damage, enemy_hit_rules(enemy->type, group, false));
     CHECK(hit.hp == (technique || i ? 0 : 8) && hit.defeated == (technique || i == 1));
@@ -356,10 +367,27 @@ static void test_victory(unsigned group, const unsigned *pressed, bool technique
                        .firstHero=hero->path==0, .moveId=action.id};
     CHECK(!spend_ki(&state, charge));
     hero->ki = state.ki;
+    if(!hit.defeated) {
+      Exchange exchange = {
+        .attack=accuracy, .attackerLevel=hero->level, .targetLevel=enemy->level,
+        .attackerRating=hero->rating, .score=score, .grade=roll.grade
+      };
+      /* Animation timing supplies these later samples. */
+      FollowUp follow = check_follow_up(&exchange, route == FOLLOW_UP_ROUTE ? 0xe5 : 0x11);
+      CHECK(follow.extraAttack == (route == FOLLOW_UP_ROUTE));
+      if(follow.extraAttack) {
+        roll = follow_up_damage(&sequence, strike, assets.moves[hero->type].entries[0].strength);
+        CHECK(roll.damage == 89 && classify_impact(follow.score, roll) == DEAL_DAMAGE);
+        hit = apply_hit(hit.hp, roll.damage, enemy_hit_rules(enemy->type, group, false));
+        CHECK(hit.defeated && !hit.hp);
+      } else {
+        CHECK(!can_counter(&exchange, 0xf9));
+      }
+    }
     enemy->hp = hit.hp;
     if(hit.defeated) CHECK(count_defeat(&rewards, &assets.catalog, target));
   }
-  CHECK(attacks == (technique ? 1 : 2));
+  CHECK(attacks == (route == BASIC_ROUTE ? 2 : 1));
   CHECK(heroes[0].ki == (technique ? 10 : 12));
   CHECK(rewards.experience == 7);
   for(unsigned i = 0; i < 2; i++) {
@@ -370,7 +398,7 @@ static void test_victory(unsigned group, const unsigned *pressed, bool technique
 
 /* Replay field controls between the menu and battle sequences. The
  * interpreter supplies neither player state nor encounter timing. */
-static void test_flight_path(const Terrain *map, const char *inputs, bool victory, bool technique) {
+static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute route) {
   unsigned pressed[6001] = {0}, frame, duration, mask;
   FILE *script = fopen(inputs, "r");
   CHECK(script);
@@ -415,9 +443,9 @@ static void test_flight_path(const Terrain *map, const char *inputs, bool victor
     steps += result.step.moved;
     rows += result.step.update == UPDATE_ROW;
     if(result.encounter == ENCOUNTER_DUE) {
-      if(victory) {
+      if(route != ESCAPE_ROUTE) {
         CHECK(animation == 59 && !encounters);
-        test_victory(result.group, pressed, technique);
+        test_victory(result.group, pressed, route);
         return;
       }
       CHECK(frame == 3540 && result.group == 3 && !encounters);
@@ -453,7 +481,7 @@ static void test_flight_path(const Terrain *map, const char *inputs, bool victor
     frame++;
     counter++;
   }
-  CHECK(!victory);
+  CHECK(route == ESCAPE_ROUTE);
   CHECK(ticks == 833 && animation == 59 && encounters == 1);
   CHECK(rows == 178 && steps == 361 && state.player.stopped);
   char hash[65];
@@ -589,7 +617,7 @@ static void test_flight(void) {
 
 int main(int argc, char **argv) {
   size_t size;
-  CHECK(argc == 5);
+  CHECK(argc == 6);
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000);
   /* Descriptor observed on the overworld in flight-event.inputs. */
@@ -639,9 +667,10 @@ int main(int argc, char **argv) {
   /* The camera tests stopped before the initial fill. Start a fresh pass. */
   memset(&check, 0, sizeof check);
   CHECK(load_overworld(&check.assets, &art, rom));
-  test_flight_path(&check.assets.map, argv[2], false, false);
-  test_flight_path(&check.assets.map, argv[3], true, false);
-  test_flight_path(&check.assets.map, argv[4], true, true);
+  test_flight_path(&check.assets.map, argv[2], ESCAPE_ROUTE);
+  test_flight_path(&check.assets.map, argv[3], BASIC_ROUTE);
+  test_flight_path(&check.assets.map, argv[4], TECHNIQUE_ROUTE);
+  test_flight_path(&check.assets.map, argv[5], FOLLOW_UP_ROUTE);
   test_movement();
   test_collision();
   test_follow();

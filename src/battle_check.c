@@ -127,6 +127,46 @@ static Fighter fighter(const BattleAssets *assets, const uint8_t *p) {
   };
 }
 
+static bool predict_exchange(BattleCheck *c, const uint8_t *ram, unsigned site) {
+  bool enemy = ram[0x14c2] & 1;
+  const uint8_t *a = ram + (enemy ? 0x1440 : 0x1400);
+  const uint8_t *t = ram + (enemy ? 0x1400 : 0x1440);
+  c->exchangeFlags = ram[0x14c2];
+  c->effectFlags = ram[0x14c7];
+  Exchange e = {
+    .attack={.attacker=fighter(&c->assets, a), .target=fighter(&c->assets, t),
+             .parameter=a[29], .targetRating=t[14], .attackNumber=ram[0x14df],
+             .forced=ram[0x14e8]==2, .targetDisabled=t[25]&128,
+             .openingAdvantage=ram[0x14c2]&4},
+    .action=ram[0xb7], .attackerLevel=a[2], .targetLevel=t[2], .attackerRating=a[14],
+    .score=ram[0x14cc], .grade=ram[0x14cd], .countering=ram[0x14c2]&2,
+    .blocked=ram[0x14c7]&8, .retryOnMiss=ram[0x1527]&32, .restricted=ram[0x1528]&128
+  };
+  if(site == 0x05b5e3 && e.countering && !e.attack.forced && !e.attack.targetDisabled) {
+    if(a[1] >= REV1_ENEMIES) return false;
+    e.attack.parameter = c->assets.moves[a[1]].entries[0].parameter;
+  }
+  unsigned roll = word(ram+0x2f);
+  if(site == 0x05b5e3) {
+    c->score = hit_score(&e.attack, roll);
+  } else if(site == 0x05ba8b) {
+    FollowUp result = check_follow_up(&e, roll);
+    c->score = result.score;
+    if(result.extraAttack) {
+      c->exchangeFlags |= 8;
+      c->effectFlags &= ~64;
+    }
+  } else {
+    c->score = can_counter(&e, roll);
+    if(c->score) {
+      c->exchangeFlags ^= 3;
+      c->effectFlags &= ~64;
+    }
+  }
+  c->exchangeSite = site;
+  return true;
+}
+
 static bool predict_damage(BattleCheck *c, const uint8_t *ram, bool doubled) {
   bool enemyAttacks = ram[0x14c2] & 1;
   const uint8_t *attacker = ram + (enemyAttacks ? 0x1440 : 0x1400);
@@ -334,6 +374,19 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
       c->failed |= !same_card(c->playerCard, ram+0x10) || !same_streams(c->playerRng, ram);
       c->playerDraws++;
       c->playerDrawing = false;
+      break;
+    case 0x05b5e3: case 0x05ba8b: case 0x05bbf1:
+      if(!mapped || !predict_exchange(c, ram, site)) c->skipped++;
+      break;
+    case 0x05b5f6: case 0x05b62b: case 0x05b654:
+    case 0x05bab1: case 0x05bb51: case 0x05bc5a:
+      if(!c->exchangeSite || (site == 0x05b654 && c->exchangeSite != 0x05ba8b)) return;
+      c->failed |= c->score != ram[16] || c->exchangeFlags != ram[0x14c2] ||
+                   c->effectFlags != ram[0x14c7];
+      if(c->exchangeSite == 0x05b5e3) c->accuracyChecks++;
+      else if(c->exchangeSite == 0x05ba8b) c->followUps++;
+      else c->counters++;
+      c->exchangeSite = 0;
       break;
     case 0x05b7fc: case 0x05b801:
       c->rolling = mapped && predict_damage(c, ram, site == 0x05b7fc);

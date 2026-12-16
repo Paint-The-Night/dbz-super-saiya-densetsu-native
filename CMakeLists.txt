@@ -109,7 +109,8 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
   add_executable(test-terrain-rom tests/test_terrain_rom.c)
   target_link_libraries(test-terrain-rom PRIVATE dbz_core)
   add_test(NAME terrain_equivalence COMMAND test-terrain-rom "${DBZ_TEST_ROM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight-event.inputs"
-    "${CMAKE_CURRENT_SOURCE_DIR}/tests/victory.inputs" "${CMAKE_CURRENT_SOURCE_DIR}/tests/technique.inputs")
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/victory.inputs" "${CMAKE_CURRENT_SOURCE_DIR}/tests/technique.inputs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/follow-up.inputs")
   add_executable(test-graphics-rom tests/test_graphics_rom.c)
   target_link_libraries(test-graphics-rom PRIVATE dbz_core)
   add_test(NAME graphics_equivalence COMMAND test-graphics-rom "${DBZ_TEST_ROM}")
@@ -128,6 +129,10 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
       "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_scenes.py"
       --binary $<TARGET_FILE:dbz-port> --rom "${DBZ_TEST_ROM}" --only ja_flight_event)
     set_tests_properties(flight_equivalence PROPERTIES LABELS "extended;gameplay" TIMEOUT 300)
+    add_test(NAME follow_up_equivalence COMMAND ${Python3_EXECUTABLE}
+      "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_scenes.py"
+      --binary $<TARGET_FILE:dbz-port> --rom "${DBZ_TEST_ROM}" --only ja_follow_up)
+    set_tests_properties(follow_up_equivalence PROPERTIES LABELS "extended;gameplay" TIMEOUT 300)
     add_test(NAME technique_equivalence COMMAND ${Python3_EXECUTABLE}
       "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_scenes.py"
       --binary $<TARGET_FILE:dbz-port> --rom "${DBZ_TEST_ROM}" --only ja_technique)

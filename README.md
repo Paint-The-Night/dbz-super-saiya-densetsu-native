@@ -72,8 +72,8 @@ The portable library contains [input and menu handling](src/engine/input.h),
 tile layout](src/engine/graphics.h) and [random streams and effect setup](src/engine/random.h).
 The desktop and browser hosts share keyboard mapping and button updates.
 The browser also uses timed presses and menu decisions. Desktop `--verify`
-compares terrain, sprites, interactions, battle setup, turn order, damage, HP and
-experience with the running game. The original timed
+compares terrain, sprites, interactions, battle setup, turn order, accuracy,
+follow-ups, counters, damage, HP, Ki and experience with the running game. The original timed
 code still drives gameplay. See [portable C verification](docs/portable.md)
 for the exact comparisons and their limits.
 The playable host still requires the ROM. No build target emits an SNES cartridge image.
@@ -147,12 +147,12 @@ build/dbz-port --rom "$DBZ_ROM" \
   --dump-dir artifacts/replay
 ```
 
-The [battle replays](docs/battle-route.md) compare two ordinary attacks
-with a single technique that costs two Ki. Both victories award seven
-experience points. With extended tests enabled, run both from reset.
+The [battle replays](docs/battle-route.md) compare ordinary attacks, a follow-up
+and a technique that costs two Ki. All three victories award seven
+experience points. With extended tests enabled, run them from reset.
 
 ```sh
-ctest --test-dir build -R '(victory|technique)_equivalence' --output-on-failure
+ctest --test-dir build -R '(victory|technique|follow_up)_equivalence' --output-on-failure
 ```
 
 For caller diagnosis, `DBZ_DISABLE_NATIVE_AT=BB:AAAA` forces one native entry

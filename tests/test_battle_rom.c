@@ -49,6 +49,8 @@ static void run(unsigned routine) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
     observe_battle(&check, pc, ram, true, cpu.a, cpu.y);
     if(check.failed) {
+      fprintf(stderr, "score %u/%u flags %x/%x effects %x/%x action %x\n",
+              ram[16],check.score,ram[0x14c2],check.exchangeFlags,ram[0x14c7],check.effectFlags,ram[0xb7]);
       fprintf(stderr, "damage %u/%u grade %u/%u hp %u/%u defeated %u\n",
               ram[0x14cf]+256u*ram[0x14d0]+65536u*ram[0x14d1],check.roll.damage,
               ram[0x14cd],check.roll.grade,
@@ -539,6 +541,60 @@ static void test_targets(void) {
   }
 }
 
+static void test_impacts(void) {
+  const unsigned amounts[] = {0, 1, 256, 65536, 0xffffff};
+  for(unsigned score = 0; score <= 4; score++) {
+    for(unsigned grade = 0; grade <= 4; grade++) {
+      for(unsigned i = 0; i < sizeof amounts / sizeof *amounts; i++) {
+        entry = 0x05a446;
+        Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
+                   .k=5, .pc=0xa446, .sp=0x1ff, .mf=true, .i=true};
+        ram[0x14cc] = score;
+        ram[0x14cd] = grade;
+        put24(0x14cf, amounts[i]);
+        for(unsigned step = 0; cpu.pc != 0xa46a && cpu.pc != 0xa46b; step++) {
+          CHECK(step < 24);
+          lakesnes_cpu_runOpcode(&cpu);
+        }
+        Impact result = classify_impact(score, (DamageRoll){amounts[i], grade});
+        CHECK((cpu.pc == 0xa46b) == (result == DEAL_DAMAGE));
+        CHECK(cpu.y == (result == ATTACK_MISSED ? 4 : result == GRADE_ZERO ? 7 : 3));
+      }
+    }
+  }
+}
+
+static void test_accuracy(void) {
+  for(unsigned i = 0; i < 32768; i++) {
+    memset(ram, 0, sizeof ram);
+    seed(sample(65536), 0);
+    ram[0x14c2] = sample(16);
+    ram[0x14c7] = sample(4) ? 64 : 8;
+    ram[0x14df] = sample(10);
+    ram[0x14e8] = sample(12) ? 0 : 2;
+    ram[0x14cc] = sample(4);
+    ram[0x14cd] = sample(5);
+    ram[0x1527] = sample(4) ? 0 : 32;
+    ram[0x1528] = sample(4) ? 0 : 128;
+    ram[0xb7] = i % 128;
+    for(unsigned p = 0x1400; p <= 0x1440; p += 64) {
+      ram[p+1] = sample(REV1_ENEMIES);
+      ram[p+2] = sample(50);
+      put24(p+7, sample(0x1000000));
+      ram[p+14] = sample(32);
+      ram[p+20] = 1+sample(8);
+      ram[p+22] = sample(8);
+      ram[p+25] = sample(8) ? 0 : 128;
+      ram[p+27] = sample(8);
+      ram[p+29] = sample(8) ? sample(30) : 255;
+    }
+    run(0x05b5e3);
+    run(0x05ba8b);
+    run(0x05bbf1);
+  }
+  CHECK(check.accuracyChecks == 32768 && check.followUps == 32768 && check.counters == 32768);
+}
+
 static void test_damage(void) {
   static const unsigned powers[] = {0,1,10,338,408,416,6000,40000,800000,7000000,0xffffff};
   for(unsigned i = 0; i < 16384; i++) {
@@ -735,6 +791,8 @@ int main(int argc, char **argv) {
   test_move_tables();
   test_player_cards();
   test_targets();
+  test_accuracy();
+  test_impacts();
   test_damage();
   test_hits();
   test_turns();

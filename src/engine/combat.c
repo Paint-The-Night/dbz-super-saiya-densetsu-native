@@ -254,6 +254,79 @@ static unsigned stars(unsigned rank) {
   return rank == 8 ? 10 : rank;
 }
 
+static unsigned accuracy_points(const Accuracy *attack, uint16_t roll) {
+  if(attack->parameter == 255) return 2;
+  /* Subtraction wraps before the comparison, including at negative margins. */
+  uint8_t margin = attack->parameter - attack->targetRating;
+  return margin >= (roll & 15);
+}
+
+uint8_t hit_score(const Accuracy *attack, uint16_t roll) {
+  if(attack->forced || attack->targetDisabled) return 1;
+  unsigned score = 1;
+  if(!attack->openingAdvantage) {
+    unsigned rank = stars(attack->target.card.attack);
+    unsigned threshold = 1 + (rank > attack->attackNumber ? rank - attack->attackNumber : 0);
+    score = stars(attack->attacker.card.attack) >= threshold;
+    if(effective_power(&attack->attacker) >= effective_power(&attack->target)) score++;
+  }
+  score += accuracy_points(attack, roll);
+  return score >= 2 ? score : 0;
+}
+
+FollowUp check_follow_up(const Exchange *e, uint16_t roll) {
+  FollowUp none = {0};
+  if(e->attack.forced || e->countering || e->blocked) return none;
+  if(e->restricted) {
+    if(e->score && !e->grade) return none;
+  } else {
+    if(e->retryOnMiss) {
+      if(e->score) return none;
+      return (FollowUp){accuracy_points(&e->attack, roll), false};
+    }
+    switch(e->action) {
+      case 0x2a: case 0x5f: case 0x2c: case 0x3a: case 0x3d:
+      case 0x5a: case 0x48: case 0x4b: case 0x4d: case 0x59:
+        return none;
+    }
+  }
+  if(!e->attack.attacker.schoolBonusAllowed) return none;
+  if(e->action != 0x51) {
+    uint8_t chance = 10 + e->attackerLevel + e->attackerRating - stars(e->attack.attacker.card.attack);
+    if(chance <= e->targetLevel) return none;
+    chance -= e->targetLevel;
+    if(chance > 24) chance = 24;
+    unsigned range = e->action == 0x2f || e->action == 0x43 ? 16 : 32;
+    if(roll % range >= chance) return none;
+  }
+  return (FollowUp){1, true};
+}
+
+bool can_counter(const Exchange *e, uint16_t roll) {
+  const Accuracy *attack = &e->attack;
+  if(e->countering || e->blocked || attack->forced || attack->targetDisabled ||
+     (e->score && e->grade >= 2) ||
+     e->action >= 0x20 || !attack->target.schoolBonusAllowed) return false;
+  unsigned chance = effective_power(&attack->attacker) >= effective_power(&attack->target) ? 2 : 1;
+  return (roll & 3) < chance;
+}
+
+Impact classify_impact(unsigned score, DamageRoll roll) {
+  if(!score) return ATTACK_MISSED;
+  if(!roll.grade) return GRADE_ZERO;
+  if(roll.grade == 1 || !roll.damage) return NO_DAMAGE;
+  return DEAL_DAMAGE;
+}
+
+DamageRoll follow_up_damage(AttackSequence *sequence, Strike attack, uint8_t basicStrength) {
+  attack.attackNumber = record_target(sequence, sequence->targetsHero, sequence->slot);
+  attack.doubleDamage = true;
+  attack.attacker.strength = basicStrength;
+  attack.halveDefense = false;
+  attack.weakenDefense = false;
+  return calculate_damage(&attack);
+}
+
 static unsigned attack_factor(const Strike *strike) {
   const Fighter *attacker = &strike->attacker;
   unsigned rank = strike->useDefenseCard ? attacker->card.defense : attacker->card.attack;

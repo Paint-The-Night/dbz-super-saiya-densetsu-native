@@ -380,6 +380,8 @@ int main(int argc,char **argv) {
   fprintf(report,"\"enemy_command_checks\":%u,", battle.plans);
   fprintf(report,"\"ki_checks\":%u,\"ki_spent\":%u,", battle.charges, battle.kiSpent);
   fprintf(report,"\"initiative_checks\":%u,", battle.turns);
+  fprintf(report,"\"accuracy_checks\":%u,\"follow_up_checks\":%u,\"counter_checks\":%u,",
+          battle.accuracyChecks, battle.followUps, battle.counters);
   fprintf(report,"\"damage_checks\":%u,\"hit_checks\":%u,", battle.rolls, battle.hits);
   fprintf(report,"\"last_defeat_total\":%u,", battle.rewards.experience);
   fprintf(report,"\"reward_start_checks\":%u,\"defeat_checks\":%u,\"experience_checks\":%u,",
