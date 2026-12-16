@@ -11,13 +11,15 @@ typedef struct {
 /* One section per compressed block and palette, two per standing pose,
  * plus the two shared tables. */
 enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + 2*SHEET_COUNT + 2 };
+enum { TRAVEL_SECTIONS = 7 };
+bool pack_travel(Section out[TRAVEL_SECTIONS]);
 enum { MAX_CAST_SECTIONS = 220 };
 size_t pack_pose(uint8_t *out, const ActorPose *pose);
 size_t pack_cast(Section *out);
 enum { MAX_FIELD_SECTIONS = 160 };
 size_t pack_field_art(Section *out);
 enum { SCREEN_SECTIONS = 6, MAX_PORTRAIT_SECTIONS = 192 };
-enum { LANDSCAPE_SECTIONS = 14 + TERRAIN_PALETTES };
+enum { LANDSCAPE_SECTIONS = 15 + ROOM_SCHEMES + OUTDOOR_SCHEMES };
 bool pack_landscapes(Section out[LANDSCAPE_SECTIONS]);
 size_t compress_tiles(SpriteTile *tiles, unsigned count, unsigned planes, uint8_t *output);
 size_t pack_portrait_sections(Section *sections);

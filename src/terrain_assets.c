@@ -32,19 +32,12 @@ bool load_field_map(TerrainAssets *assets, unsigned map) {
   return true;
 }
 
-bool story_arrival(Arrival *out, const uint8_t *rom, unsigned map) {
-  if(map >= 32) return false;
-  const uint8_t *p = rom + 0x37cdf + 4 * map;
-  *out = (Arrival){map, {word(p), word(p+2)}, FACE_DOWN};
-  return true;
-}
-
 bool load_arrival(TerrainAssets *assets, FieldState *field, MapExits *exits,
-                  const uint8_t *rom, Arrival arrival, uint8_t storyFlags) {
+                  Arrival arrival, uint8_t storyFlags) {
   unsigned map = arrival.map;
   MapExits gates = {0};
   if(map < MAP_COUNT) {
-    if(!load_exits(&gates, rom, map)) return false;
+    if(!load_exits(&gates, map)) return false;
     map = map_variant(map, storyFlags);
   }
   if((unsigned)arrival.facing > FACE_RIGHT || map >= LAYOUT_IDS ||
@@ -56,9 +49,9 @@ bool load_arrival(TerrainAssets *assets, FieldState *field, MapExits *exits,
   return true;
 }
 
-bool start_overworld(FieldState *state, const Terrain *map, const uint8_t *rom) {
+bool start_overworld(FieldState *state, const Terrain *map) {
   Arrival start;
-  return story_arrival(&start, rom, 0) && start_field(state, map, start.position, start.facing);
+  return story_arrival(&start, 0) && start_field(state, map, start.position, start.facing);
 }
 
 bool load_overworld(TerrainAssets *assets, TerrainArt *art) {
@@ -79,38 +72,6 @@ bool decode_exits(MapExits *out, const uint8_t *data, size_t size) {
     };
     data += 10;
     size -= 10;
-  }
-  return false;
-}
-
-bool load_exits(MapExits *out, const uint8_t *rom, unsigned map) {
-  if(map >= MAP_COUNT) return false;
-  unsigned address = word(rom + 0x37a2d + map * 2);
-  if(address < 0x8000) return false;
-  return decode_exits(out, rom + 0x28000 + address, 0x10000 - address);
-}
-
-bool load_encounter_zone(EncounterZone *out, const uint8_t *rom, unsigned map, unsigned zone) {
-  if(map >= MAP_COUNT || !zone || zone > 3) return false;
-  unsigned base = word(rom + 0x156ea + 2 * map);
-  unsigned offset = base + 8 * (zone - 1);
-  if(base < 0x8000 || offset > 0xfff8) return false;
-  memcpy(out->groups, rom + 0x8000 + offset, 8);
-  return true;
-}
-
-bool load_regions(EncounterRegions *out, const uint8_t *rom, unsigned map) {
-  if(map >= MAP_COUNT) return false;
-  unsigned address = word(rom + 0x154a4 + map * 2);
-  out->count = 0;
-  while(address >= 0xd504 && address < 0xd62a) {
-    const uint8_t *p = rom + 0x8000 + address;
-    if(p[0] == 255) return true;
-    if(out->count == 8 || address + 5 > 0xd62a || p[4] > 3) return false;
-    out->entries[out->count++] = (EncounterRegion){
-      p[0], p[1], p[2], p[3], p[4], rom[0x1562a + 4 * map + p[4]]
-    };
-    address += 5;
   }
   return false;
 }

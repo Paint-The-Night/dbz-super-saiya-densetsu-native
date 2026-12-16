@@ -37,11 +37,11 @@ static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 static void run(unsigned entry, unsigned stop) {
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
              .k=6, .pc=entry, .sp=0x1ff, .mf=true, .i=true};
-  observe_terrain(&check, entry, rom, ram, true);
+  observe_terrain(&check, entry, ram, true);
   for(unsigned step = 0; step < 10000; step++) {
     lakesnes_cpu_runOpcode(&cpu);
     if(cpu.k == 6 && (cpu.pc == stop || (entry == 0xf089 && cpu.pc == 0xf088))) {
-      observe_terrain(&check, cpu.pc, rom, ram, true);
+      observe_terrain(&check, cpu.pc, ram, true);
       CHECK(!check.failed && !check.skipped);
       return;
     }
@@ -62,9 +62,9 @@ static void run_world(unsigned entry) {
              .k=6, .pc=entry, .sp=0x1ff, .mf=true, .i=true};
   if(entry < 0x8700) cpu.k = 1;
   for(unsigned step = 0; step < 10000; step++) {
-    if(cpu.k == 1) observe_motion(&check, cpu.pc, rom, ram, true, cpu.c);
+    if(cpu.k == 1) observe_motion(&check, cpu.pc, ram, true, cpu.c);
     if(cpu.k == 6 && cpu.pc >= 0xec12 && cpu.pc <= 0xf1eb)
-      observe_terrain(&check, cpu.pc, rom, ram, true);
+      observe_terrain(&check, cpu.pc, ram, true);
     if(check.failed || check.skipped) {
       fprintf(stderr, "entry %04x pc %04x facing %u rule %02x/%02x blocked %u/%u probes %u/%u\n",
               entry, cpu.pc, ram[0xd59], ram[0xd88], check.contact.surface, cpu.c,
@@ -212,7 +212,7 @@ static void test_field(void) {
       if(cpu.k == 0 && cpu.pc == 0x978c) break;
       if(cpu.k == 6 && cpu.pc >= 0xed69 && cpu.pc <= 0xf1eb) {
         followed |= cpu.pc == 0xed69;
-        observe_terrain(&check, cpu.pc, rom, ram, true);
+        observe_terrain(&check, cpu.pc, ram, true);
       }
       lakesnes_cpu_runOpcode(&cpu);
     }
@@ -263,7 +263,7 @@ static void flight_call(unsigned entry) {
   FlightCheck *flight = &check.flight;
   for(unsigned i = 0; i < 500; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
-    observe_flight(flight, pc, rom, ram, true);
+    observe_flight(flight, pc, ram, true);
     if(flight->failed || flight->skipped) {
       fprintf(stderr,"entry %06x pc %06x phase %d/%u pose %u/%u pressure %u/%u delay %u/%u\n",
               entry, pc, flight->animation.phase, ram[0xd68], flight->animation.pose, ram[0x1e3],
@@ -326,7 +326,7 @@ static void test_flight(void) {
 
   for(unsigned map = 0; map < MAP_COUNT; map++) {
     EncounterRegions regions;
-    CHECK(load_regions(&regions, rom, map));
+    CHECK(load_regions(&regions, map));
     ram[0x1a0] = map;
     for(unsigned i = 0; i < 256; i++) {
       ram[0x34] = i % 16;
@@ -584,13 +584,13 @@ static void test_arrivals(void) {
     memset(ram, 0, sizeof ram);
     ram[0x1a0] = x;
     call_map(0x00933a);
-    CHECK(story_arrival(&arrival, rom, x));
+    CHECK(story_arrival(&arrival, x));
     if(!check_arrival(arrival)) {
       CHECK(x == 15 || x == 18);
       outside++;
     }
   }
-  CHECK(outside == 2 && !story_arrival(&arrival, rom, 32));
+  CHECK(outside == 2 && !story_arrival(&arrival, 32));
 
   for(x = 0; x < BUILDING_COUNT; x++) {
     for(y = 0; y < 8; y++) {

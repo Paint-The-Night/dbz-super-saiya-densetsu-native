@@ -8,7 +8,7 @@ bool enter_battle_region(FieldGame *game) {
   if(!region) return true;
   uint8_t reinforcements = 0;
   enter_region(&game->field.clock, region, &game->field.player, &reinforcements);
-  return !b->zoneId || load_encounter_zone(&b->zone, game->rom, 0, b->zoneId);
+  return !b->zoneId || load_encounter_zone(&b->zone, game->objects.map, b->zoneId);
 }
 
 bool start_field_battle(FieldGame *game, unsigned group) {

@@ -70,6 +70,12 @@ then a card, then the indicated technique or target. Press Z to advance
 through the turns and return to the field. Victory preserves experience,
 remaining HP and Ki, and the refilled hand. Defeat restarts this demo.
 
+Two openings northwest of the shop lead into the same cave. Land and
+walk up from (856, 880) or down from (800, 784). To return, reverse
+direction through the passage. Face a chest and press Z to search.
+Opened chests stay open for the session. If the bag is full, select
+an unprotected card and press Z to discard it, or X to decline the gift.
+
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
 and the lower choice sells them. Use the arrows to browse, including
@@ -184,8 +190,9 @@ The same test also runs three synthetic battles through the
 They exercise the Ki cost across turns, cancellation and restoration
 of the original power when Ki runs out.
 
-The standalone renderer draws the 2,304 × 2,816 Earth background and all
-16 interiors without a ROM. Room numbers 0 through 15 select layouts,
+The standalone renderer draws 48 field backgrounds and 16 interiors
+without a ROM. Use `--map` with IDs 0 through 47. Earth is map 0 and
+the cave is map 2. Room numbers 0 through 15 select layouts,
 so several buildings may share a room. Use `--building` with an ID from
 0 to 159 to include the initial occupants and furniture. The preview
 leaves the player out and clears all story flags. The outdoor overlay
@@ -193,6 +200,7 @@ uses the nine starting buildings. Choose new PPM files for output.
 
 ```sh
 build-engine/dbz-overworld map.ppm
+build-engine/dbz-overworld --map 2 cave.ppm
 build-engine/dbz-overworld --room 7 room.ppm
 build-engine/dbz-overworld --building 8 trainer.ppm
 build-engine/dbz-overworld earth.ppm --buildings
@@ -272,7 +280,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**201,327 bytes come from source.** The build copies 847,249 bytes from
+**204,319 bytes come from source.** The build copies 844,257 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

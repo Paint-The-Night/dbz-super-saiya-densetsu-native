@@ -16,6 +16,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:8887–88AD | 000887–0008AD | 39 | display.s, VRAM fill |
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
+| $01:83A0–83A3 | 0083A0–0083A3 | 4 | Directional camera flags |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
 | $01:C584–C5AB | 00C584–00C5AB | 40 | Support card properties |
@@ -39,6 +40,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:B7D2–BF0A | 0137D2–013F0A | 1,849 | Technique pointers and lists |
 | $02:BF0B–C13A | 013F0B–01413A | 560 | Five slots for each of 112 formations |
 | $02:C13B–D1F5 | 01413B–0151F5 | 4,283 | Growth pointers and 387 level records |
+| $02:D4A4–D518 | 0154A4–015518 | 117 | Encounter region pointers and regions |
+| $02:D51A–D547 | 01551A–015547 | 46 | Encounter regions |
+| $02:D549–D811 | 015549–015811 | 713 | Regions, pressure, pointers and 25 encounter rows |
 | $02:D8A5–D914 | 0158A5–015914 | 112 | training.s, group selection with 12 building IDs from C |
 | $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
 | $02:DC62–DD51 | 015C62–015D51 | 240 | Card ranks, suits and frame |
@@ -63,9 +67,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $06:E575–E7FE | 036575–0367FE | 650 | Room surfaces |
 | $06:E815–E81E | 036815–03681E | 10 | Last room surface row |
 | $06:F1EE–F875 | 0371EE–037875 | 1,672 | Page and layout pointers, dimensions and page grids |
-| $06:F906–F935 | 037906–037935 | 48 | Room palette pointers |
+| $06:F876–F935 | 037876–037935 | 192 | Outdoor and room palette pointers |
 | $06:F945–F98C | 037945–03798C | 72 | Field palette pointers |
 | $06:F98D–FA2C | 03798D–037A2C | 160 | Outdoor return map by building |
+| $06:FA2D–FABA | 037A2D–037ABA | 142 | Exit pointers and lists |
+| $06:FADB–FBBC | 037ADB–037BBC | 226 | Exit lists |
+| $06:FBBF–FD5E | 037BBF–037D5E | 416 | Exit lists and 32 story starts |
 | $08:8000–8D17 | 040000–040D17 | 3,352 | 384 compressed text and interface tiles |
 | $08:8D4C–BF1E | 040D4C–043F1E | 12,755 | 432 compressed Earth tiles |
 | $08:BF20–CB6F | 043F20–044B6F | 3,152 | 217 compressed room tiles |
@@ -83,7 +90,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0B:8000–FFFF | 058000–05FFFF | 32,768 | 64 outdoor pages |
 | $0C:8000–C3FF | 060000–0643FF | 17,408 | 21 outdoor and 13 indoor pages |
 | $0C:C600–C9FF | 064600–0649FF | 1,024 | Two indoor pages |
-| Multiple ranges in $0C | landscape.c | 1,024 | Seven room color schemes and four Earth palettes |
+| Multiple ranges in $0C | landscape.c | 2,208 | Seven room and ten outdoor color schemes plus one animation palette |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
@@ -105,7 +112,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 1,447 bytes of assembled code and local tables, 60
-header and vector bytes, and 199,820 bytes produced by C. The same definitions drive the
+header and vector bytes, and 202,812 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

@@ -2,31 +2,7 @@ const uint8_t room_schemes[ROOM_LAYOUTS] = {
   6, 0, 0, 0, 0, 1, 1, 2, 2, 5, 4, 0, 0, 5, 5, 3
 };
 
-const uint16_t terrain_colors[TERRAIN_PALETTES][16] = {
-  { /* Earth */
-    RGB( 3, 9,23), RGB(27,31,20), RGB(22,29,14), RGB(16,25,11),
-    RGB( 9,23, 6), RGB( 8,20, 9), RGB(31,28,20), RGB(29,23,13),
-    RGB(24,18,10), RGB(21,13, 0), RGB(16, 9, 0), RGB( 6, 4, 2),
-    RGB( 2,20, 6), RGB( 2,15, 6), RGB( 2,13, 4), RGB( 1,10, 2),
-  },
-  { /* Earth */
-    RGB( 3, 9,23), RGB(27,31,20), RGB(22,29,14), RGB(16,25,11),
-    RGB( 9,23, 6), RGB( 8,20, 9), RGB(31,28,20), RGB(29,23,13),
-    RGB(24,18,10), RGB(21,13, 0), RGB(16, 9, 0), RGB(11,23, 7),
-    RGB( 6, 1, 0), RGB( 8,21, 5), RGB( 4,15, 6), RGB( 3, 8, 4),
-  },
-  { /* Earth */
-    RGB( 3, 9,23), RGB(12,22,31), RGB(22,29,14), RGB(16,25,11),
-    RGB( 9,23, 6), RGB( 8,20, 9), RGB(31,28,20), RGB(29,23,13),
-    RGB(24,18,10), RGB(21,13, 0), RGB(16, 9, 0), RGB(23,27,30),
-    RGB(28,30,31), RGB(12,22,31), RGB(23,27,30), RGB( 3, 9,23),
-  },
-  { /* Earth */
-    RGB( 3, 9,23), RGB(27,31,20), RGB(22,29,14), RGB(16,25,11),
-    RGB( 9,23, 6), RGB( 8,20, 9), RGB(31,29,18), RGB(29,25,13),
-    RGB(24,20,10), RGB(21,16, 0), RGB(16,12, 0), RGB( 6, 4, 2),
-    RGB( 2,20, 6), RGB( 2,15, 6), RGB( 2,13, 4), RGB( 1,10, 2),
-  },
+const uint16_t room_colors[4*ROOM_SCHEMES][16] = {
   { /* Room scheme 0 */
     RGB(21, 0, 0), RGB( 0, 0, 0), RGB( 0, 6,15), RGB( 0, 5, 9),
     RGB(27,29,29), RGB(21,23,23), RGB(18,20,20), RGB(13,15,15),
@@ -195,4 +171,12 @@ const uint16_t terrain_colors[TERRAIN_PALETTES][16] = {
     RGB( 0, 0, 0), RGB( 0, 0, 0), RGB( 0, 0, 0), RGB( 0, 0, 0),
     RGB( 0, 0, 0), RGB( 0, 0, 0), RGB( 0, 0, 0), RGB( 0, 0, 0),
   },
+};
+
+/* Palette 4 during the starting Earth replay. */
+const uint16_t earth_phase[16] = {
+  RGB( 3, 9,23), RGB(12,22,31), RGB(22,29,14), RGB(16,25,11),
+  RGB( 9,23, 6), RGB( 8,20, 9), RGB(31,28,20), RGB(29,23,13),
+  RGB(24,18,10), RGB(21,13, 0), RGB(16, 9, 0), RGB(23,27,30),
+  RGB(28,30,31), RGB(12,22,31), RGB(23,27,30), RGB( 3, 9,23),
 };

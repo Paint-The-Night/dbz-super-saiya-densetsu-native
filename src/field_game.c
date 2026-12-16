@@ -3,15 +3,14 @@
 #include <string.h>
 
 static bool arrive(FieldGame *game, Arrival start, int building) {
-  const uint8_t *rom = game->rom;
-  MapExits exits;
   bool indoors = building >= 0;
-  if(!load_arrival(&game->terrain, &game->field, &exits, rom, start, 0)) return false;
+  if(!load_arrival(&game->terrain, &game->field, &game->exits, start, game->flags[19])) return false;
   if(indoors) {
     if(!load_room_art(&game->background, start.map) ||
        !load_room_objects(&game->objects, building, game->flags)) return false;
   } else {
-    if(start.map || !load_earth_art(&game->background) ||
+    if(!load_outdoor_art(&game->background, start.map) ||
+       !load_regions(&game->battle.regions, start.map) ||
        !load_field_objects(&game->objects, start.map, game->flags)) return false;
   }
   if(building == 7 && !load_card_shop(&game->shop, building)) return false;
@@ -34,12 +33,12 @@ bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
   FieldBattle *battle = &game->battle;
   if(!load_battle_assets(&battle->rules, rom) ||
      !new_game_party(&battle->party, battle_rules(&battle->rules), &battle->rules.deck) ||
-     !load_regions(&battle->regions, rom, 0) || !load_battle_sky(&battle->backdrop)) return false;
+     !load_battle_sky(&battle->backdrop)) return false;
   for(unsigned i = 0; i < 2; i++)
     if(!load_portrait(&battle->portraits[i], i)) return false;
   return encode_card_names(&game->cardNames) &&
          load_actor_assets(&game->actors) && load_text_font(&game->font) &&
-         load_dialogue_book(&game->book, rom) && story_arrival(&start, rom, 0) &&
+         load_dialogue_book(&game->book, rom) && story_arrival(&start, 0) &&
          arrive(game, start, -1);
 }
 
@@ -47,7 +46,7 @@ static bool show_page(FieldGame *game) {
   ConversationView *talk = &game->talk;
   while(!talk->more) {
     DialogueState state = {.inventory=&game->inventory,.flags=game->flags,.offer=talk->offer,
-      .balance=game->balance,.reward=talk->reward,
+      .balance=game->balance,.reward=talk->reward,.searched=talk->searched,
       .indoors=game->building >= 0,.building=game->building,.map=game->objects.map};
     ActionResult result;
     DialogueCue cue;
@@ -59,6 +58,15 @@ static bool show_page(FieldGame *game) {
       return true;
     }
     game->balance = active->balance;
+    if(result.effect == ACTION_REPLACE_CARD) {
+      talk->prompt = REPLACE_CARD;
+      talk->cardSlot = 0;
+      return true;
+    }
+    if(talk->searched && result.effect == ACTION_CHOICE && talk->cursor.choice.action == CONFIRM_OFFER) {
+      talk->prompt = SEARCH_OFFER;
+      return true;
+    }
     if(game->building == 7 && result.effect == ACTION_BALANCE) continue;
     if(trainer) {
       if(result.effect == ACTION_REDIRECT) continue;
@@ -119,6 +127,22 @@ static bool show_page(FieldGame *game) {
 static bool talk_nearby(FieldGame *game) {
   PlayerMotion *p = &game->field.player;
   InteractionQuery query = {.position=p->position,.facing=p->facing,.map=game->objects.map};
+  if(game->building < 0 && find_search_object(&query, game->objects.objects) != WORLD_SLOTS) {
+    DialogueState state = {.inventory=&game->inventory, .flags=game->flags,
+                           .balance=game->balance, .map=game->objects.map};
+    unsigned script = search_scenery(&state, &game->book, &query, game->objects.objects,
+                                     game->battle.rng.first & 255);
+    if(script == NO_DIALOGUE) return true;
+    ConversationView *talk = &game->talk;
+    *talk = (ConversationView){.cursor.script=script, .offer=state.offer, .reward=state.reward,
+                               .searched=state.searched, .held=FACE_NONE,
+                               .acceptanceFlag=state.acceptanceFlag};
+    if(state.offer && (state.offer & 255) < SUPPORT_TYPES)
+      talk->inserts[5] = game->cardNames.names[state.offer & 255];
+    if(state.quantity)
+      talk->inserts[2] = (TextSpan){talk->digits,training_digits(talk->digits, state.quantity)};
+    return show_page(game);
+  }
   TalkResult reply;
   if(!talk_to_character(&reply, &game->book, &query, game->objects.walkers,
                         game->building == 7 || game->building == 8,
@@ -240,6 +264,25 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
   if(controls.leave) pressed |= 1u<<PAD_B;
   if(game->building == 7) return step_shop(game, pressed);
   switch(talk->prompt) {
+    case REPLACE_CARD: {
+      SupportInventory *bag = &game->inventory;
+      if(controls.leave) {
+        talk->visible = false;
+        return true;
+      }
+      talk->cardSlot = move_shop_cursor(talk->cardSlot, bag->count, pressed);
+      if(!controls.interact || (bag->cards[talk->cardSlot].attributes & CARD_PROTECTED)) return true;
+      if(!discard_support_card(bag, talk->cardSlot)) return false;
+      talk->prompt = READING;
+      return show_page(game);
+    }
+    case SEARCH_OFFER: {
+      DialogueState search = {.flags=game->flags, .acceptanceFlag=talk->acceptanceFlag};
+      ActionResult reply = answer_dialogue(&talk->cursor, &search, pressed);
+      if(reply.effect == ACTION_CHOICE) return true;
+      talk->prompt = READING;
+      return show_page(game);
+    }
     case TRAIN_OFFER: case TRAIN_AGAIN: {
       ActionResult reply = answer_dialogue(&talk->cursor, state, pressed);
       game->balance = state->balance;
@@ -427,6 +470,15 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   const EncounterZone *zone = game->building < 0 && game->battle.zoneId ? &game->battle.zone : NULL;
   FieldResult update = tick_field(&game->field, &game->terrain.map, &game->objects,
                                   input, zone, game->tick);
+  if(!field->player.flying && game->building < 0) {
+    const MapExit *gate = find_exit(field->player.position, game->exits.entries, game->exits.count);
+    if(gate) {
+      Travel route = {.map=game->objects.map};
+      take_exit(&route, gate, game->flags[19]);
+      start = (Arrival){route.map, route.arrival, field->player.facing};
+      return arrive(game, start, -1);
+    }
+  }
   if(update.encounter == ENCOUNTER_DUE) return start_field_battle(game, update.group);
   Facing facing = game->field.player.facing;
   unsigned direction = facing == FACE_RIGHT ? FACE_LEFT : facing;

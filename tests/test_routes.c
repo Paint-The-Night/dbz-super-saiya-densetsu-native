@@ -283,15 +283,15 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
   FieldParty field;
   starting_party(&field, &assets);
   FieldState state;
-  CHECK(start_overworld(&state, map, rom));
+  CHECK(start_overworld(&state, map));
   FieldObjects objects;
   const uint8_t flags[STORY_BYTES] = {0};
   CHECK(load_field_objects(&objects, 0, flags));
   EncounterZone zone;
   EncounterRegions regions;
-  CHECK(load_regions(&regions, rom, objects.map));
+  CHECK(load_regions(&regions, objects.map));
   const EncounterRegion *region = find_region(regions.entries, regions.count, state.camera.position);
-  CHECK(region && load_encounter_zone(&zone, rom, objects.map, region->zone));
+  CHECK(region && load_encounter_zone(&zone, objects.map, region->zone));
   uint8_t extra = 0;
   enter_region(&state.clock, region, &state.player, &extra);
   unsigned rows = 0, steps = 0, ticks = 0, encounters = 0, animation = 0;
@@ -353,7 +353,7 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
       encounters++;
       pause_flight(&state.player);
       region = find_region(regions.entries, regions.count, state.camera.position);
-      CHECK(region && load_encounter_zone(&zone, rom, objects.map, region->zone));
+      CHECK(region && load_encounter_zone(&zone, objects.map, region->zone));
       enter_region(&state.clock, region, &state.player, &extra);
       continue;
     }
@@ -823,6 +823,63 @@ static void test_field_recovery(void) {
   CHECK(game.inventory.cards[1].type == 25 && game.inventory.cards[1].attributes == 210);
 }
 
+static void test_cave_player(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  CHECK(start_field_game(&game, rom, 0x100000));
+  PlayerMotion *player = &game.field.player;
+  FieldControls talk = {.direction=FACE_NONE,.interact=true};
+  const WorldPoint earth[] = {{856,880},{800,784}}, cave[] = {{1152,1240},{640,32}};
+  const WorldPoint chests[] = {{344,616},{264,1032},{256,280}};
+  const unsigned rewards[] = {REDRAW_CARD, MAX_ATTACK_CARD, CARD_FLIGHT};
+  for(unsigned entrance = 0; entrance < 2; entrance++) {
+    player->position = earth[entrance];
+    game.field.clock.countdown = 255;
+    for(unsigned i = 0; i < 8+entrance; i++)
+      CHECK(step_field_game(&game, (FieldControls){.direction=entrance ? FACE_DOWN : FACE_UP}));
+    CHECK(game.objects.map == 2 && game.building == -1 && game.battle.zoneId == 1);
+    CHECK(game.battle.zone.groups[0] == 1 && game.battle.zone.groups[7] == 4);
+    CHECK(player->position.x == cave[entrance].x && player->position.y == cave[entrance].y);
+    CHECK(render_field_game(&game, screen));
+    game.field.clock.countdown = 255;
+    for(unsigned i = 0; i < 3; i++) {
+      player->position = chests[i];
+      player->facing = FACE_UP;
+      CHECK(step_field_game(&game, talk) && game.talk.visible);
+      CHECK(game.talk.cursor.script == (entrance ? 6u : 56u));
+      CHECK(game.talk.searched->kind == 16 && render_field_game(&game, screen));
+      CHECK(step_field_game(&game, talk) && !game.talk.visible);
+      CHECK(game.inventory.count == (entrance ? 3 : i+1));
+      CHECK(game.inventory.cards[i].type == rewards[i]);
+    }
+    player->position = (WorldPoint){1200,832};
+    CHECK(step_field_game(&game, talk) && game.talk.visible);
+    CHECK(step_field_game(&game, talk) && game.talk.prompt == SEARCH_OFFER);
+    CHECK(render_field_game(&game, screen));
+    if(!entrance) {
+      CHECK(step_field_game(&game, (FieldControls){.direction=FACE_DOWN,.interact=true}));
+      CHECK(!game.talk.visible && game.inventory.count == 3);
+    } else {
+      game.inventory.count = SUPPORT_CAPACITY;
+      game.inventory.cards[0].attributes |= CARD_PROTECTED;
+      game.inventory.cards[1].attributes = 0;
+      for(unsigned i = 0; i < 3; i++) CHECK(step_field_game(&game, talk) && game.talk.visible);
+      CHECK(game.talk.prompt == REPLACE_CARD && render_field_game(&game, screen));
+      CHECK(step_field_game(&game, talk) && game.talk.visible);
+      CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
+      CHECK(step_field_game(&game, talk) && !game.talk.visible);
+      CHECK(game.inventory.count == SUPPORT_CAPACITY && game.inventory.cards[0].type == REDRAW_CARD);
+      CHECK(game.inventory.cards[SUPPORT_CAPACITY-1].type == HP_50_CARD);
+    }
+    player->position = cave[entrance];
+    for(unsigned i = 0; i < 17-entrance; i++)
+      CHECK(step_field_game(&game, (FieldControls){.direction=entrance ? FACE_UP : FACE_DOWN}));
+    CHECK(game.objects.map == 0 && game.battle.zoneId == 3 && game.battle.zone.groups[0] == 10);
+    CHECK(player->position.x == earth[entrance].x && player->position.y == earth[entrance].y);
+    CHECK(render_field_game(&game, screen));
+  }
+}
+
 static void test_field_player(void) {
   static FieldGame game;
   CHECK(start_field_game(&game, rom, 0x100000));
@@ -1060,8 +1117,8 @@ static void test_first_house(void) {
   uint8_t flags[STORY_BYTES] = {0};
   Arrival arrival;
   MapExits exits;
-  CHECK(story_arrival(&arrival, rom, 0));
-  CHECK(load_arrival(&terrain, &field, &exits, rom, arrival, 0));
+  CHECK(story_arrival(&arrival, 0));
+  CHECK(load_arrival(&terrain, &field, &exits, arrival, 0));
   CHECK(load_field_objects(&objects, arrival.map, flags));
   ActorFrame frame = {0};
   WorldView view = {.camera=field.camera.position, .bottom=240};
@@ -1077,7 +1134,7 @@ static void test_first_house(void) {
   Contact contact = step.step.contact;
   CHECK(!step.step.moved && contact.kind == CONTACT_OBJECT && contact.target == 0);
   CHECK(building_arrival(&arrival, contact.target, field.player.facing, false));
-  CHECK(load_arrival(&terrain, &field, &exits, rom, arrival, 0));
+  CHECK(load_arrival(&terrain, &field, &exits, arrival, 0));
   CHECK(load_room_objects(&objects, contact.target, flags));
   CHECK(objects.map == arrival.map && objects.walkers[2].occupied && !objects.walkers[3].occupied);
   frame.count = 0;
@@ -1131,7 +1188,7 @@ static void test_first_house(void) {
   CHECK(talk_to_character(&reply, &book, &query, objects.walkers, false, (TalkContext){0}, flags));
   CHECK(reply.script == 21 && flags[0] == 1);
   CHECK(building_return(&arrival, contact.target));
-  CHECK(load_arrival(&terrain, &field, &exits, rom, arrival, 0));
+  CHECK(load_arrival(&terrain, &field, &exits, arrival, 0));
   CHECK(field.player.position.x == 2188 && field.player.position.y == 2692);
 }
 
@@ -2742,43 +2799,43 @@ static void test_map_changes(void) {
   FieldState field;
   Arrival arrival;
   MapExits gates;
-  CHECK(story_arrival(&arrival, rom, 0));
-  CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
+  CHECK(story_arrival(&arrival, 0));
+  CHECK(load_arrival(&assets, &field, &gates, arrival, 0));
   CHECK(gates.count == 2 && field.player.position.x == 2160);
   const MapExit *exitPoint = find_exit((WorldPoint){856,864}, gates.entries, gates.count);
   CHECK(exitPoint);
   Travel travel = {0};
   take_exit(&travel, exitPoint, 0);
   arrival = (Arrival){travel.map, travel.arrival, FACE_DOWN};
-  CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
+  CHECK(load_arrival(&assets, &field, &gates, arrival, 0));
   CHECK(travel.map == 2 && field.player.position.x == 1152 && field.player.position.y == 1240);
   CHECK(field.camera.position.x == 1024 && field.camera.position.y == 1024);
   exitPoint = find_exit((WorldPoint){1152,1257}, gates.entries, gates.count);
   CHECK(exitPoint);
   take_exit(&travel, exitPoint, 0);
   arrival = (Arrival){travel.map, travel.arrival, FACE_DOWN};
-  CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
+  CHECK(load_arrival(&assets, &field, &gates, arrival, 0));
   CHECK(!travel.map && field.player.position.x == 856 && field.player.position.y == 880);
 
   CHECK(building_arrival(&arrival, 0, FACE_UP, false));
-  CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
+  CHECK(load_arrival(&assets, &field, &gates, arrival, 0));
   CHECK(!gates.count && assets.map.indoors && field.player.facing == FACE_UP);
   CHECK(field.player.position.x == 128 && field.player.position.y == 168);
   CHECK(building_return(&arrival, 0));
-  CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
+  CHECK(load_arrival(&assets, &field, &gates, arrival, 0));
   CHECK(!assets.map.indoors && gates.count == 2 && field.player.position.x == 2188);
   CHECK(field.player.position.y == 2692 && field.camera.position.y == 2560);
 
   unsigned transitions = 0;
   for(unsigned map = 0; map < MAP_COUNT; map++) {
     MapExits source;
-    CHECK(load_exits(&source, rom, map));
+    CHECK(load_exits(&source, map));
     for(unsigned i = 0; i < source.count; i++) {
       for(unsigned flags = 0; flags < 256; flags += 32) {
         travel = (Travel){.map=map};
         take_exit(&travel, &source.entries[i], flags);
         arrival = (Arrival){travel.map, travel.arrival, FACE_DOWN};
-        CHECK(load_arrival(&assets, &field, &gates, rom, arrival, flags));
+        CHECK(load_arrival(&assets, &field, &gates, arrival, flags));
         CHECK(field.player.position.x == travel.arrival.x && field.player.position.y == travel.arrival.y);
         transitions++;
       }
@@ -2803,6 +2860,7 @@ int main(int argc, char **argv) {
   test_flight_path(&assets.map, argv[7], ESCAPE_ROUTE);
   test_story_rosters();
   test_map_changes();
+  test_cave_player();
   test_field_player();
   test_field_training();
   test_field_shop();

@@ -13,6 +13,7 @@
 
 #define RGB(r,g,b) ((r) | ((g)<<5) | ((b)<<10))
 #include "terrain_colors.inc"
+#include "outdoor_colors.inc"
 
 static const char *const earth_rows[][8] = {
 #include "earth_tiles.inc"
@@ -58,21 +59,25 @@ bool build_landscape(Terrain *map, TerrainPage pages[PAGE_IDS], unsigned id) {
   return true;
 }
 
-static bool load_art(TerrainArt *art, unsigned scheme) {
-  if(!art || scheme > ROOM_SCHEMES) return false;
+bool load_outdoor_art(TerrainArt *art, unsigned map) {
+  if(!art || map >= MAP_COUNT || outdoor_schemes[map] >= OUTDOOR_SCHEMES) return false;
   memset(art, 0, sizeof *art);
-  memcpy(art->colors+2, terrain_colors+4*scheme, 4*sizeof art->colors[0]);
-  if(scheme) {
-    for(unsigned i = 2; i < 6; i++) art->colors[i][0] = 0;
-    return load_strips(art->pixels, ROOM_TILES, 16, room_rows, sizeof room_rows / sizeof *room_rows);
-  }
+  unsigned scheme = outdoor_schemes[map];
+  memcpy(art->colors+2, outdoor_colors[scheme], sizeof outdoor_colors[scheme]);
+  if(!scheme) memcpy(art->colors[4], earth_phase, sizeof earth_phase);
   return load_strips(art->pixels, EARTH_TILES, 16, earth_rows, sizeof earth_rows / sizeof *earth_rows);
 }
 
 bool load_earth_art(TerrainArt *art) {
-  return load_art(art, 0);
+  return load_outdoor_art(art, 0);
 }
 
 bool load_room_art(TerrainArt *art, unsigned map) {
-  return map >= MAP_COUNT && map < LAYOUT_IDS && load_art(art, 1+room_schemes[map-MAP_COUNT]);
+  if(!art || map < MAP_COUNT || map >= LAYOUT_IDS) return false;
+  unsigned scheme = room_schemes[map-MAP_COUNT];
+  if(scheme >= ROOM_SCHEMES) return false;
+  memset(art, 0, sizeof *art);
+  memcpy(art->colors+2, room_colors+4*scheme, 4*sizeof art->colors[0]);
+  for(unsigned i = 2; i < 6; i++) art->colors[i][0] = 0;
+  return load_strips(art->pixels, ROOM_TILES, 16, room_rows, sizeof room_rows / sizeof *room_rows);
 }

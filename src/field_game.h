@@ -20,8 +20,9 @@ typedef struct {
   PortraitPlacement placement;
   bool more, visible;
   uint16_t offer, reward;
-  uint8_t digits[3], amount[3];
-  enum { READING, TRAIN_OFFER, TRAIN_MENU, TRAIN_CONFIRM, TRAIN_AGAIN,
+  WorldObject *searched;
+  uint8_t digits[3], amount[3], acceptanceFlag;
+  enum { READING, SEARCH_OFFER, REPLACE_CARD, TRAIN_OFFER, TRAIN_MENU, TRAIN_CONFIRM, TRAIN_AGAIN,
          TRAIN_HERO, TRAIN_EXERCISE, SHOP_TRADE, SHOP_LIST, SHOP_CONFIRM, SHOP_MORE } prompt;
   unsigned selection;
   Facing held;
@@ -50,6 +51,7 @@ typedef struct {
   const uint8_t *rom;
   FieldBattle battle;
   TerrainAssets terrain;
+  MapExits exits;
   TerrainArt background;
   ActorAssets actors;
   FieldSpriteArt sprites;

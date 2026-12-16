@@ -178,13 +178,14 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
-static void draw_training_menu(const FieldGame *game, FieldScreen screen) {
+static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
   const ConversationView *talk = &game->talk;
   const DialogueState *state = &game->training;
   BattleImage panel;
   char line[64];
   box(&panel, 0, 0, 240, 62, NAVY);
-  snprintf(line, sizeof line, "CREDITS %u     SESSIONS %u", game->balance, state->sessionsLeft);
+  if(talk->prompt == SEARCH_OFFER) snprintf(line, sizeof line, "SEARCH");
+  else snprintf(line, sizeof line, "CREDITS %u     SESSIONS %u", game->balance, state->sessionsLeft);
   print_line(&panel, 8, 5, CREAM, line);
   if(talk->prompt == TRAIN_EXERCISE) {
     const KiExercise *ki = &talk->exercise;
@@ -397,12 +398,24 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(game->talk.visible) {
-    if(game->building == 7) {
+    if(game->talk.prompt == REPLACE_CARD) {
+      ConversationView view = {0};
+      unsigned slot = game->talk.cardSlot;
+      if(!draw_card_offer(&view.page, game->cardNames.names, &game->inventory, slot)) return false;
+      view.page.tiles[4+2*(slot%6/2)][7+9*(slot%2)] = 0x2927;
+      paint_page(game, screen, &view);
+      BattleImage panel;
+      box(&panel, 0, 0, 240, 36, NAVY);
+      print_line(&panel, 8, 5, CREAM, "BAG FULL   X DECLINE NEW CARD");
+      bool locked = game->inventory.cards[slot].attributes & CARD_PROTECTED;
+      print_line(&panel, 8, 20, GOLD, locked ? "PROTECTED CARD" : "Z DISCARD SELECTED CARD");
+      paint_panel(screen, &panel, 8, 178, 240, 36);
+    } else if(game->building == 7) {
       if(!paint_shop(game, screen)) return false;
       draw_shop_status(game, screen);
     } else {
       if(game->talk.prompt != TRAIN_EXERCISE) paint_page(game, screen, &game->talk);
-      if(game->talk.prompt != READING) draw_training_menu(game, screen);
+      if(game->talk.prompt != READING) draw_dialogue_menu(game, screen);
     }
   }
   return true;

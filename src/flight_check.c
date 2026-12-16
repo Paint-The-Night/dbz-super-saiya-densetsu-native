@@ -66,7 +66,7 @@ static void predict_controls(FlightCheck *c, const uint8_t *r) {
   c->controlling = true;
 }
 
-void observe_flight(FlightCheck *c, unsigned site, const uint8_t *rom, const uint8_t *r,
+void observe_flight(FlightCheck *c, unsigned site, const uint8_t *r,
                     bool mapped) {
   switch(site) {
     case 0x0189c7: case 0x018f81:
@@ -107,7 +107,7 @@ void observe_flight(FlightCheck *c, unsigned site, const uint8_t *rom, const uin
       break;
     case 0x02d38b: {
       EncounterRegions regions;
-      if(!mapped || !load_regions(&regions, rom, r[0x1a0])) { c->skipped++; return; }
+      if(!mapped || !load_regions(&regions, r[0x1a0])) { c->skipped++; return; }
       const EncounterRegion *region = find_region(regions.entries, regions.count, point(r + 0x33));
       c->zone = region ? region->zone : r[0xd8b];
       c->clock = (EncounterClock){r[0xd8a], r[0xaa]};
@@ -130,7 +130,7 @@ void observe_flight(FlightCheck *c, unsigned site, const uint8_t *rom, const uin
       break;
     case 0x02d34a: {
       EncounterZone zone;
-      if(!mapped || !load_encounter_zone(&zone, rom, r[0x1a0], r[0xd8b])) {
+      if(!mapped || !load_encounter_zone(&zone, r[0x1a0], r[0xd8b])) {
         c->skipped++;
         return;
       }

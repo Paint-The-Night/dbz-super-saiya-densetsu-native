@@ -15,6 +15,6 @@ typedef struct {
   unsigned animations, controls, ticks, due, groups, pauses, skipped;
 } FlightCheck;
 
-void observe_flight(FlightCheck *c, unsigned site, const uint8_t *rom, const uint8_t *ram,
+void observe_flight(FlightCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped);
 #endif

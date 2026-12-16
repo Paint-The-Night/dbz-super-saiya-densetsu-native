@@ -1,3 +1,4 @@
+#include "engine/travel.h"
 #include "engine/flight.h"
 #include "engine/cast.h"
 #include "engine/residents.h"
@@ -208,7 +209,27 @@ static void test_residents(void) {
   CHECK(trainer.walkers[0].occupied && trainer.walkers[0].position.y == 87);
 }
 
+static void test_travel(void) {
+  Arrival start;
+  MapExits gates;
+  EncounterRegions areas;
+  EncounterZone zone;
+  for(unsigned map = 0; map < MAP_COUNT; map++) {
+    CHECK(story_arrival(&start, map) == (map < STORY_MAPS));
+    CHECK(load_exits(&gates, map) && load_regions(&areas, map));
+    for(unsigned i = 0; i < gates.count; i++) CHECK(gates.entries[i].destination < MAP_COUNT);
+    for(unsigned i = 0; i < areas.count; i++) {
+      unsigned id = areas.entries[i].zone;
+      CHECK(load_encounter_zone(&zone, map, id) == (id != 0));
+    }
+  }
+  CHECK(!load_regions(&areas, MAP_COUNT) && !load_exits(&gates, MAP_COUNT));
+  CHECK(!load_encounter_zone(&zone, 0, 4) && !load_encounter_zone(&zone, MAP_COUNT, 1));
+  CHECK(load_encounter_zone(&zone, 2, 1) && zone.groups[0] == 1 && zone.groups[7] == 4);
+}
+
 int main(void) {
+  test_travel();
   test_residents();
   test_scenery();
   test_landscapes();

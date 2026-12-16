@@ -27,12 +27,12 @@ static bool same_exits(const MapExits *a, const MapExits *b) {
   return true;
 }
 
-static void observe_travel(TerrainCheck *c, unsigned pc, const uint8_t *rom,
+static void observe_travel(TerrainCheck *c, unsigned pc,
                            const uint8_t *ram, bool mapped) {
   MapExits active;
   switch(pc) {
     case 0xec12:
-      c->loading = mapped && load_exits(&c->exits, rom, ram[0x1a0]);
+      c->loading = mapped && load_exits(&c->exits, ram[0x1a0]);
       if(!c->loading) { c->skipped++; return; }
       c->variant = map_variant(ram[0x1a0], ram[0x183]);
       break;
@@ -101,10 +101,10 @@ static void check_move(TerrainCheck *c, const uint8_t *ram, unsigned pc) {
   c->moves++;
 }
 
-void observe_terrain(TerrainCheck *c, unsigned pc, const uint8_t *rom,
+void observe_terrain(TerrainCheck *c, unsigned pc,
                      const uint8_t *ram, bool mapped) {
   if(pc < 0xed69) {
-    observe_travel(c, pc, rom, ram, mapped);
+    observe_travel(c, pc, ram, mapped);
     return;
   }
   const Terrain *map = &c->assets.map;
@@ -234,7 +234,7 @@ void check_field(TerrainCheck *c, const uint8_t *ram) {
   c->fields++;
 }
 
-void observe_motion(TerrainCheck *c, unsigned pc, const uint8_t *rom,
+void observe_motion(TerrainCheck *c, unsigned pc,
                     const uint8_t *ram, bool mapped, bool carry) {
   switch(pc) {
     case 0x8401: case 0x82e3: case 0x8481: {
@@ -249,7 +249,7 @@ void observe_motion(TerrainCheck *c, unsigned pc, const uint8_t *rom,
         Terrain bounds = {.width = ram[0x703], .height = ram[0x702]};
         c->course = c->player.flying && pad ? pad : ram[0xd5e];
         bool moved = advance_player(&c->player, &bounds, input);
-        c->scrollFlags = moved ? rom[0x83a0 + c->player.facing] : 0;
+        c->scrollFlags = moved ? scroll_flags[c->player.facing] : 0;
         c->stepping = true;
       } else {
         if(!known_terrain(ram) || !load_terrain(&c->assets, ram + 0x702)) {

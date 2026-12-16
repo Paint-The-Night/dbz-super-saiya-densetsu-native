@@ -1235,11 +1235,13 @@ Neither build emits a SNES ROM.
 
 ## Overworld terrain
 
-The standalone `dbz-overworld` executable renders Earth and the 16 room
+The standalone `dbz-overworld` executable renders all 48 field and 16 room
 backgrounds without reading a ROM. The engine builds all 48 outdoor
 layouts and 16 rooms from the same map data as the cartridge builder.
-Outdoor art here covers the starting Earth scene. Other outdoor scenes
-can have different tiles and colors.
+Use `--map 2 cave.ppm` for the cave. The field maps share 432 tiles and
+select ten base color schemes in `outdoor_colors.inc`. Scheme zero
+uses a fixed water animation frame in the viewer. Cartridge packing
+preserves the original base colors and separate animation data.
 
 To edit a map, follow its entry in `src/engine/layouts.inc` to a grid
 of page IDs. In `map_pages.inc`, `page_sources` resolves shared IDs.
@@ -1306,6 +1308,20 @@ verification predicts the player and camera at field entry, then compares
 them before sprite drawing. The 5,700-frame replay checks 833 complete
 field updates with zero terrain skips. It loads two exit lists and tests
 833 potential exits without changing maps.
+
+The portable [travel tables](../src/engine/travel_data.inc) supply 32 story
+starts, 30 exit lists and 23 encounter region lists. Maps sharing a
+region list can still select different pressure values and enemies.
+Zone zero disables encounters. Other zones select one of 25 rows of
+eight enemy groups. Some unused pointers are just past the final row.
+
+The standalone route checks exits on foot after movement. The tests
+place the player on each approach and walk into map 2 and back using
+directional input. They reposition the player beside the chests to
+check the three rewards and revisit them after reloading the map.
+The full bag prompt is provisional. The search at (692, 720) still
+lacks the event 74 sequence in the player, and cave battles still
+use the sky background.
 
 Exit tables are selected before the story-dependent map variant. The
 five opening shapes and the first-match rule are in `src/engine/world.c`.
@@ -1412,8 +1428,8 @@ two `hero_creation_checks` and one `new_party_checks` comparison
 covering the complete starting roster and all five cards.
 
 `load_overworld` uses layout zero. The cartridge builder writes the
-layout pointers at $06:F2DE. `start_overworld` reads the arrival point from
-$06:FCDF. The gameplay camera is centered 128 pixels horizontally and
+layout pointers at $06:F2DE. `start_overworld` uses `story_arrival` with map zero.
+The builder writes those points at $06:FCDF. The gameplay camera is centered 128 pixels horizontally and
 120 vertically, then clipped at the last page by $00:92FB. At the
 opening location (2160, 2688) this gives (2032, 2560). The game restores
 these coordinates at $00:8CBD after the separate tile upload camera

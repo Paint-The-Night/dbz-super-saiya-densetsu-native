@@ -1,7 +1,7 @@
 #ifndef TERRAIN_ASSETS_H
 #define TERRAIN_ASSETS_H
 #include "engine/flight.h"
-#include "engine/scenery.h"
+#include "engine/travel.h"
 
 typedef struct {
   Terrain map;
@@ -14,19 +14,12 @@ typedef struct {
 bool load_terrain(TerrainAssets *assets, const uint8_t *descriptor);
 
 /* Map zero's initial player and camera, before the first field input. */
-bool start_overworld(FieldState *state, const Terrain *map, const uint8_t *rom);
+bool start_overworld(FieldState *state, const Terrain *map);
 bool load_overworld(TerrainAssets *assets, TerrainArt *art);
 
-enum { EXIT_CAPACITY = 17 };
 bool load_field_map(TerrainAssets *assets, unsigned map);
-bool story_arrival(Arrival *out, const uint8_t *rom, unsigned map);
-typedef struct { MapExit entries[EXIT_CAPACITY]; unsigned count; } MapExits;
 /* Select the original exit list before applying story-dependent layout changes. */
 bool load_arrival(TerrainAssets *assets, FieldState *field, MapExits *exits,
-                  const uint8_t *rom, Arrival arrival, uint8_t storyFlags);
+                  Arrival arrival, uint8_t storyFlags);
 bool decode_exits(MapExits *out, const uint8_t *data, size_t size);
-bool load_exits(MapExits *out, const uint8_t *rom, unsigned map);
-typedef struct { EncounterRegion entries[8]; unsigned count; } EncounterRegions;
-bool load_regions(EncounterRegions *out, const uint8_t *rom, unsigned map);
-bool load_encounter_zone(EncounterZone *out, const uint8_t *rom, unsigned map, unsigned zone);
 #endif

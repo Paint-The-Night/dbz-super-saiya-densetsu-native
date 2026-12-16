@@ -90,7 +90,7 @@ static bool pack_atlas(Section *out, Atlas *atlas, bool indoors) {
 bool pack_landscapes(Section out[LANDSCAPE_SECTIONS]) {
   static Atlas outside, inside;
   static uint8_t earth[PACKED_CAPACITY(EARTH_TILES*32)], rooms[PACKED_CAPACITY(ROOM_TILES*32)];
-  static uint8_t colors[TERRAIN_PALETTES][32], pointers[ROOM_LAYOUTS*3];
+  static uint8_t colors[ROOM_SCHEMES+OUTDOOR_SCHEMES][128], pointers[LAYOUT_IDS*3], phase[32];
   if(!pack_maps(out) || !pack_atlas(out+3, &outside, false) ||
      !pack_atlas(out+7, &inside, true)) return false;
   TerrainArt art;
@@ -103,17 +103,21 @@ bool pack_landscapes(Section out[LANDSCAPE_SECTIONS]) {
   if(!length) return false;
   out[12] = (Section){0x43f20, length, rooms};
 
-  const unsigned phase[] = {0x65100, 0x65120, 0x651c0, 0x65160};
-  for(unsigned i = 0; i < TERRAIN_PALETTES; i++) {
-    unsigned address = i < 4 ? phase[i] : 0x64a00 + ((i-4)/4)*256 + (i%4)*32;
-    for(unsigned j = 0; j < 16; j++) word(colors[i]+2*j, terrain_colors[i][j]);
-    out[13+i] = (Section){address, 32, colors[i]};
+  for(unsigned i = 0; i < ROOM_SCHEMES+OUTDOOR_SCHEMES; i++) {
+    for(unsigned p = 0; p < 4; p++) {
+      const uint16_t *palette = i < ROOM_SCHEMES ? room_colors[4*i+p] : outdoor_colors[i-ROOM_SCHEMES][p];
+      for(unsigned j = 0; j < 16; j++) word(colors[i]+32*p+2*j, palette[j]);
+    }
+    out[13+i] = (Section){0x64a00+256*i, 128, colors[i]};
   }
-  for(unsigned i = 0; i < ROOM_LAYOUTS; i++) {
-    if(room_schemes[i] >= ROOM_SCHEMES) return false;
-    word(pointers+3*i, 0xca00+room_schemes[i]*256);
+  for(unsigned i = 0; i < LAYOUT_IDS; i++) {
+    unsigned scheme = i < MAP_COUNT ? ROOM_SCHEMES+outdoor_schemes[i] : room_schemes[i-MAP_COUNT];
+    if(scheme >= ROOM_SCHEMES+OUTDOOR_SCHEMES) return false;
+    word(pointers+3*i, 0xca00+scheme*256);
     pointers[3*i+2] = 12;
   }
-  out[13+TERRAIN_PALETTES] = (Section){0x37906, sizeof pointers, pointers};
+  for(unsigned i = 0; i < 16; i++) word(phase+2*i, earth_phase[i]);
+  out[LANDSCAPE_SECTIONS-2] = (Section){0x37876, sizeof pointers, pointers};
+  out[LANDSCAPE_SECTIONS-1] = (Section){0x651c0, sizeof phase, phase};
   return true;
 }

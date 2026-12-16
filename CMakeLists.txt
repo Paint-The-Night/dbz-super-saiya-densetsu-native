@@ -14,7 +14,7 @@ enable_testing()
 add_library(dbz_engine STATIC
   src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
   src/engine/interaction.c src/engine/story.c src/engine/scenes.c src/engine/chase.c src/engine/dialogue.c src/engine/shop.c src/engine/support.c src/engine/recovery.c src/engine/text.c src/engine/terrain.c src/engine/landscape.c src/engine/scenery.c src/engine/field_art.c src/engine/world.c
-  src/engine/cast.c src/engine/residents.c
+  src/engine/cast.c src/engine/residents.c src/engine/travel.c
   src/engine/movement.c src/engine/flight.c
   src/engine/battle.c src/engine/encounter.c src/engine/party.c src/engine/combat.c src/engine/tactics.c src/engine/progression.c src/engine/growth.c
   src/engine/roster.c src/engine/techniques.c src/engine/profiles.c src/engine/sprites.c src/engine/battle_screen.c src/engine/portraits.c)

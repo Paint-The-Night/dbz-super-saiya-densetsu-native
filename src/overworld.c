@@ -79,9 +79,10 @@ static bool building_preview(uint8_t screen[256][256][3], unsigned id) {
 int main(int argc, char **argv) {
   bool interior = argc == 4 && !strcmp(argv[1], "--building");
   bool buildings = !interior && (argc == 3 || argc == 4) && !strcmp(argv[argc-1], "--buildings");
+  bool outdoor = argc == 4 && !strcmp(argv[1], "--map");
   bool room = argc == 4 && !strcmp(argv[1], "--room");
-  if(argc != 2 && argc != 3 && !buildings && !room && !interior) {
-    fprintf(stderr, "Usage: dbz-overworld map.ppm [--buildings]\n       dbz-overworld --room 0..15 room.ppm\n       dbz-overworld --building 0..159 interior.ppm\n       dbz-overworld rev1.sfc map.ppm [--buildings]\n");
+  if(argc != 2 && argc != 3 && !buildings && !room && !outdoor && !interior) {
+    fprintf(stderr, "Usage: dbz-overworld map.ppm [--buildings]\n       dbz-overworld --map 0..47 map.ppm\n       dbz-overworld --room 0..15 room.ppm\n       dbz-overworld --building 0..159 interior.ppm\n       dbz-overworld rev1.sfc map.ppm [--buildings]\n");
     return 1;
   }
   if(interior) {
@@ -100,13 +101,21 @@ int main(int argc, char **argv) {
     return ok ? 0 : 1;
   }
   size_t size = 0;
-  bool withRom = !room && argc == (buildings ? 4 : 3);
+  bool withRom = !room && !outdoor && argc == (buildings ? 4 : 3);
   uint8_t *rom = withRom ? dbz_read_rom(argv[1], &size) : NULL;
-  const char *path = room ? argv[3] : withRom ? argv[2] : argv[1];
+  const char *path = (room || outdoor) ? argv[3] : withRom ? argv[2] : argv[1];
   static TerrainAssets assets;
   static TerrainArt art;
   static Buildings houses;
-  if(room) {
+  if(outdoor) {
+    char *end;
+    long id = strtol(argv[2], &end, 10);
+    if(end == argv[2] || *end || id < 0 || id >= MAP_COUNT ||
+       !load_field_map(&assets, id) || !load_outdoor_art(&art, id)) {
+      fprintf(stderr, "Expected a map number from 0 to 47\n");
+      return 1;
+    }
+  } else if(room) {
     char *end;
     long id = strtol(argv[2], &end, 10);
     if(end == argv[2] || *end || id < 0 || id >= ROOM_LAYOUTS ||
