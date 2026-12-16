@@ -268,16 +268,35 @@ static void pay_move_cost(Encounter *b, Hero *hero, Enemy *enemy, TurnResult *ou
   }
 }
 
+static bool start_action(Encounter *b, Turn actor, unsigned enemyTarget) {
+  bool enemy = actor.side == ENEMY_TURN;
+  unsigned i = actor.slot;
+  unsigned type = enemy ? b->enemies.slots[i].type : b->heroes[i].type;
+  unsigned move = enemy ? b->orders.enemies[i].move.id : b->orders.heroes[i].move.id;
+  bool automatic = enemy ? b->plans[i].autoTarget : b->menu.targets[i] == AUTO_TARGET;
+  b->nextTarget = 0;
+  b->pendingActor = actor;
+  if(targets_party(automatic, actor.side, type, move)) {
+    b->targets = group_targets(&b->round, actor.side);
+    return b->targets.count != 0;
+  }
+  unsigned slot = enemy ? enemyTarget : resolve_target(&b->enemies, b->menu.targets[i]);
+  if(slot >= (enemy ? ALLY_SLOTS : ENEMY_SLOTS)) return false;
+  b->targets = (TargetList){.count=1, .slots={slot}};
+  return true;
+}
+
 static bool resolve_turn(Encounter *b, TurnInput input, TurnResult *out) {
   bool enemyActs = out->actor.side == ENEMY_TURN;
   unsigned actor = out->actor.slot;
-  unsigned ally = enemyActs ? input.enemyTarget : actor;
-  unsigned foe = enemyActs ? actor : resolve_target(&b->enemies, b->menu.targets[actor]);
+  out->target = b->targets.slots[b->nextTarget++];
+  out->moreTargets = b->nextTarget < b->targets.count;
+  unsigned ally = enemyActs ? out->target : actor;
+  unsigned foe = enemyActs ? actor : out->target;
   if(ally >= ALLY_SLOTS || foe >= ENEMY_SLOTS) return false;
   Hero *hero = &b->heroes[ally];
   Enemy *enemy = &b->enemies.slots[foe];
   if(!hero->active || !hero->hp || !enemy->present) return false;
-  out->target = enemyActs ? ally : foe;
 
   const EnemyType *stats = &b->rules.catalog->types[hero->type];
   Fighter player = {
@@ -291,10 +310,10 @@ static bool resolve_turn(Encounter *b, TurnInput input, TurnResult *out) {
   unsigned type = enemyActs ? enemy->type : hero->type;
   const MoveList *moves = &b->rules.moves[type];
   PlannedMove order = enemyActs ? b->orders.enemies[foe] : b->orders.heroes[ally];
-  if(order.groupAttack || (order.transform && order.move.id != 0x33)) return false;
+  if(order.transform && order.move.id != 0x33) return false;
   out->move = order.move;
   Initiative *turn = enemyActs ? &b->round.enemies[foe] : &b->round.allies[ally];
-  turn->state = ALREADY_ACTED;
+  if(!out->moreTargets) turn->state = ALREADY_ACTED;
   if(!enemyActs && out->move.id == 0x33) {
     if(hero->path || hero->type != 0x39 || !valid_type(&b->rules, 0x3a)) return false;
     b->basePower = hero->power;
@@ -334,7 +353,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, TurnResult *out) {
   HitRules rules = enemyActs ? (HitRules){0} : foeRules;
   uint16_t *targetHp = enemyActs ? &hero->hp : &enemy->hp;
   out->hit = damage_target(targetHp, rules, out->score, out->damage);
-  pay_move_cost(b, hero, enemy, out);
+  if(!out->moreTargets) pay_move_cost(b, hero, enemy, out);
   if(out->hit.defeated) return finish_defeat(b, enemyActs, out->target);
 
   Exchange e = {
@@ -369,9 +388,18 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
   Encounter b = *battle;
   RandomStreams rolls = *rng;
   if(!b.orders.ready && !plan_moves(&b, &rolls)) return false;
-  TurnResult out = {.actor=next_turn(&b.round, &rolls)};
-  if(out.actor.side == ROUND_OVER) b.phase = NEED_CARDS;
-  else if(!resolve_turn(&b, input, &out)) return false;
+  TurnResult out = {.actor=b.pendingActor};
+  if(out.actor.side == ROUND_OVER) {
+    out.actor = next_turn(&b.round, &rolls);
+    if(out.actor.side == ROUND_OVER) b.phase = NEED_CARDS;
+    else if(!start_action(&b, out.actor, input.enemyTarget)) return false;
+  }
+  if(out.actor.side != ROUND_OVER) {
+    if(!resolve_turn(&b, input, &out)) return false;
+    if(b.phase != TAKING_TURNS || (out.countered && out.reactionHit.defeated))
+      out.moreTargets = false;
+    if(!out.moreTargets) b.pendingActor = (Turn){0};
+  }
   *battle = b;
   *rng = rolls;
   *result = out;

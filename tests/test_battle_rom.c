@@ -58,6 +58,10 @@ static void run(unsigned routine) {
       while(row <= count && read_byte(NULL, list+row) != ram[0x10]) row++;
       if(row > count) missingFamily = true;
     }
+    if(entry == 0x05b19d && pc == 0x05b1f8) return;
+    if(entry == 0x05ae3d && pc == 0x05ae84) return;
+    if(entry == 0x05aa2a && pc == 0x05aa84) return;
+    if(entry == 0x059c81 && pc == 0x059caf) return;
     observe_battle(&check, pc, ram, true, cpu.a, cpu.y);
     if(check.failed) {
       fprintf(stderr, "score %u/%u flags %x/%x effects %x/%x action %x\n",
@@ -840,6 +844,57 @@ static void test_player_cards(void) {
   }
 }
 
+static void test_group_targets(void) {
+  for(unsigned enemy = 0; enemy < 2; enemy++) {
+    TurnSide side = enemy ? ENEMY_TURN : ALLY_TURN;
+    unsigned actor = enemy ? 0xe00 : 0xb00;
+    for(type = 0x26; type <= 0x27; type++) {
+      for(unsigned move = 0; move < KI_COST_COUNT; move++) {
+        for(unsigned automatic = 0; automatic < 2; automatic++) {
+          memset(ram, 0, sizeof ram);
+          ram[actor] = 0xc0;
+          ram[actor+1] = type;
+          ram[actor+18] = move;
+          ram[actor+24] = 0x80 | (automatic ? 8 : 0);
+          run(0x05b19d);
+          CHECK(!!(ram[actor+24] & 8) == targets_party(automatic, side, type, move));
+        }
+      }
+    }
+    unsigned count = enemy ? ALLY_SLOTS : ENEMY_SLOTS;
+    unsigned offset = enemy ? 0x14c3 : 0x14c5;
+    unsigned command = enemy ? 0x1458 : 0x1418;
+    for(unsigned mask = 1; mask < (1u << count); mask++) {
+      memset(ram, 0, sizeof ram);
+      BattleRound round = {0};
+      ram[0x14c2] = enemy;
+      ram[command] = 0x88;
+      for(unsigned i = 0; i < count; i++) {
+        bool active = mask & (1u << i);
+        unsigned slot = (enemy ? 0xb00 : 0xe00) + i*32;
+        ram[slot] = active || (enemy && i%2) ? 0x40 : 0;
+        ram[slot+24] = active ? 0x80 : 0;
+        if(active) (enemy ? round.allies : round.enemies)[i].state =
+          i%2 ? READY_TO_ACT : ALREADY_ACTED;
+      }
+      TargetList targets = group_targets(&round, side);
+      run(enemy ? 0x05ae3d : 0x05adc7);
+      run(0x05aa2a);
+      CHECK(targets.count == ram[0x1f]);
+      CHECK(!!(ram[command] & 8) == (targets.count > 1));
+      CHECK(!!(ram[0x14c7] & 4) == (targets.count > 1));
+      for(unsigned i = 0; i < targets.count; i++) {
+        CHECK(ram[offset] + 256u*ram[offset+1] == 32u*targets.slots[i]);
+        bool more = i+1 < targets.count;
+        run(0x059c81);
+        CHECK(!!(ram[0x14c7] & 4) == more);
+        run(0x05bd3b);
+        CHECK(ram[0x10] == more);
+      }
+    }
+  }
+}
+
 static void test_targets(void) {
   for(unsigned i = 0; i < ALLY_SLOTS + ENEMY_SLOTS; i++) {
     bool hero = i < ALLY_SLOTS;
@@ -1122,6 +1177,7 @@ int main(int argc, char **argv) {
   test_move_tables();
   test_player_cards();
   test_targets();
+  test_group_targets();
   test_accuracy();
   test_impacts();
   test_damage();

@@ -280,6 +280,36 @@ static void test_charged_rounds(unsigned releaseAt, unsigned initialKi) {
   }
 }
 
+/* Synthetic command using the cartridge's five-enemy formation and
+ * type 37 move list. Move $22 still prompts for a single target. */
+static void test_late_group_selection(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  EnemyParty party = {0};
+  RandomStreams rng = {0x5869, 0x7fcd};
+  CHECK(prepare_enemy_party(&party, &assets.groups[17], &assets.catalog, &rng));
+  CHECK(party.count == ENEMY_SLOTS);
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++)
+    party.slots[i].card = (BattleCard){1,2,3};
+  Hero heroes[ALLY_SLOTS] = {{.active=true, .type=37, .level=1, .power=500,
+                             .hp=100, .maxHp=100, .ki=30, .maxKi=30}};
+  PlayerHand hand = {.count=1, .cards={{8,2,5}}};
+  Encounter b;
+  CHECK(begin_encounter(&b, battle_rules(&assets), 17, heroes, &party, &hand));
+  CHECK(battle_confirm(&b, 0) && battle_confirm(&b, 0));
+  CHECK(b.menu.step == CHOOSE_TECHNIQUE && battle_confirm(&b, 2));
+  CHECK(b.menu.step == CHOOSE_TARGET && battle_confirm(&b, 4));
+  CHECK(b.menu.targets[0] == 4 && prepare_round_moves(&b, &rng));
+  CHECK(!b.orders.heroes[0].groupAttack && b.orders.heroes[0].move.id == 0x22);
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    TurnResult result;
+    CHECK(play_turn(&b, &rng, (TurnInput){.blockReactions=true}, &result));
+    CHECK(result.actor.side == ALLY_TURN && result.target == i);
+    CHECK(result.moreTargets == (i+1 < ENEMY_SLOTS));
+    CHECK(b.heroes[0].ki == (result.moreTargets ? 30 : 20));
+  }
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 6);
@@ -292,6 +322,7 @@ int main(int argc, char **argv) {
   test_flight_path(&assets.map, argv[3], BASIC_ROUTE);
   test_flight_path(&assets.map, argv[4], TECHNIQUE_ROUTE);
   test_flight_path(&assets.map, argv[5], FOLLOW_UP_ROUTE);
+  test_late_group_selection();
   test_charged_rounds(1, 69);
   test_charged_rounds(1, 70);
   test_charged_rounds(5, 210);

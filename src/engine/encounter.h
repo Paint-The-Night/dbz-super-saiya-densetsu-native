@@ -43,6 +43,9 @@ typedef struct {
   bool autoHeroes, marked[ALLY_SLOTS];
   uint8_t previousMask, lookupFamily;
   AttackSequence sequence;
+  Turn pendingActor;
+  TargetList targets;
+  unsigned nextTarget;
   BattleRewards rewards;
 } Encounter;
 
@@ -58,6 +61,7 @@ typedef struct {
 typedef struct {
   Turn actor;
   unsigned target;
+  bool moreTargets;
   ResolvedMove move;
   ChargeEffect charge;
   bool transformed, restoredBaseForm;
@@ -85,7 +89,8 @@ bool battle_confirm(Encounter *battle, unsigned cursor);
 /* Optional preview after commands. The first turn also prepares orders
  * if needed. Repeating this call does not consume additional draws. */
 bool prepare_round_moves(Encounter *battle, RandomStreams *rng);
-/* Resolve an ordinary single-target turn, power boost or charge. On error, the
+/* Resolve one target, power boost or charge. While moreTargets is true,
+ * supply fresh samples for the same actor on the next call. On error, the
  * encounter, initiative seeds and output stay unchanged. */
 bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResult *result);
 #endif

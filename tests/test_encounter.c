@@ -191,7 +191,71 @@ static void test_auto(void) {
   CHECK(battle.hand.count == 2);
 }
 
+static void test_group_attack(void) {
+  Hero heroes[ALLY_SLOTS] = {hero};
+  heroes[0].maxKi = heroes[0].ki = 20;
+  EnemyParty party = {.count=2, .slots={[1]=rival,[4]=rival}};
+  party.slots[1].hp = party.slots[4].hp = 1;
+  MoveList list[] = {moves[0], moves[1]};
+  list[0].count = 2;
+  list[0].entries[1] = (BattleMove){0x12,16,4,6};
+  uint8_t prices[KI_COST_COUNT] = {[0x12]=6};
+  BattleRules custom = rules;
+  custom.moves = list;
+  custom.kiCosts = prices;
+  for(unsigned technique = 0; technique < 2; technique++) {
+    /* Leveling refills Ki. Keep the technique case below the threshold. */
+    GrowthPath paths[GROWTH_PATHS] = {growth[0]};
+    if(technique) paths[0].levels[1].experience++;
+    custom.growth = paths;
+    PlayerHand hand = {.count=1, .cards={{6,2,technique ? 5 : 1}}};
+    Encounter battle;
+    CHECK(begin_encounter(&battle, custom, 0, heroes, &party, &hand));
+    confirm_default(&battle);
+    TurnResult result;
+    RandomStreams rng = {0};
+    TurnInput input = {.blockReactions=true};
+    CHECK(play_turn(&battle, &rng, input, &result));
+    CHECK(result.target == 1 && result.hit.defeated && result.moreTargets);
+    CHECK(result.move.id == (technique ? 0x12 : 0));
+    CHECK(battle.heroes[0].ki == 20 && battle.rewards.experience == 7);
+    CHECK(battle.phase == TAKING_TURNS && !battle.heroes[0].experience);
+    RandomStreams before = rng;
+    CHECK(play_turn(&battle, &rng, input, &result));
+    CHECK(before.first == rng.first && before.second == rng.second);
+    CHECK(result.target == 4 && result.hit.defeated && !result.moreTargets);
+    CHECK(result.actor.side == ALLY_TURN && result.actor.slot == 0);
+    CHECK(battle.heroes[0].ki == (technique ? 14 : 20));
+    CHECK(battle.phase == VICTORY && battle.heroes[0].experience == 14);
+    CHECK(battle.heroes[0].level == (technique ? 1 : 2));
+  }
+}
+
+static void test_enemy_group(void) {
+  Hero heroes[ALLY_SLOTS] = {[1]=hero, [4]=hero, [8]=hero};
+  EnemyParty party = {.count=1, .slots={[3]=rival}};
+  party.slots[3].card = (BattleCard){6,2,2};
+  PlayerHand hand = {.count=2, .cards={{7,2,3},{3,2,3}}};
+  Encounter battle;
+  CHECK(begin_encounter(&battle, rules, 0, heroes, &party, &hand));
+  confirm_default(&battle);
+  CHECK(battle_confirm(&battle, 8) && battle_confirm(&battle, 0));
+  CHECK(battle_confirm(&battle, battle.menu.cursor));
+  TurnResult result;
+  RandomStreams rng = {0};
+  TurnInput input = {.enemyTarget=4, .blockReactions=true};
+  CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ALLY_TURN);
+  CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ENEMY_TURN);
+  CHECK(result.target == 1 && result.moreTargets);
+  CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ENEMY_TURN);
+  CHECK(result.target == 8 && !result.moreTargets);
+  CHECK(battle.heroes[4].hp == hero.hp && battle.round.enemies[3].state == ALREADY_ACTED);
+  CHECK(play_turn(&battle, &rng, input, &result) && result.actor.slot == 8);
+}
+
 int main(void) {
+  test_group_attack();
+  test_enemy_group();
   test_auto();
   test_enemy_tactics();
   test_counter();

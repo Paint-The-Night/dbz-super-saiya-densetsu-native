@@ -176,6 +176,24 @@ static bool auto_technique(unsigned id) {
   return id == 0x12 || id == 0x1c || id == 0x23 || id == 0x27;
 }
 
+/* The battle script expands the set of group moves after planning. */
+bool targets_party(bool automatic, TurnSide side, unsigned type, unsigned move) {
+  return automatic || auto_technique(move) || move == 0x22 ||
+         (side == ENEMY_TURN && type == 0x27 && move == 0x1a);
+}
+
+TargetList group_targets(const BattleRound *round, TurnSide attacker) {
+  TargetList targets = {0};
+  bool enemy = attacker == ENEMY_TURN;
+  const Initiative *slots = enemy ? round->allies : round->enemies;
+  unsigned count = enemy ? ALLY_SLOTS : ENEMY_SLOTS;
+  /* Every present enemy participates. Heroes need a committed card,
+   * including heroes who already used theirs this round. */
+  for(unsigned i = 0; i < count; i++)
+    if(slots[i].state != UNCOMMITTED) targets.slots[targets.count++] = i;
+  return targets;
+}
+
 static const unsigned enemy_columns[ENEMY_SLOTS] = {3, 1, 0, 2, 4};
 
 static bool choose_target(CommandMenu *menu, const EnemyParty *party) {

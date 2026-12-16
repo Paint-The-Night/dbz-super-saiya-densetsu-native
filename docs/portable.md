@@ -575,9 +575,9 @@ reuse the previous family lookup. Some other choices share state too.
 - Type 51 inherits the previous affordability check or family lookup
   as its mask. Supply `previousMask` when the first choice depends on
   an earlier scene. A tiered family can carry into the next selection.
-- Moves $12, $1C, $23 and $27 set a group flag. The engine reports
-  these and requests to transform in the planned orders. Group
-  attacks stop before single-target resolution.
+- Moves $12, $1C, $23 and $27 set a group flag in the planned orders.
+  The engine also reports requests to transform. Further targeting
+  decisions happen when the attack starts.
 
 The ROM comparison in `test_round_orders` covers three synthetic
 lineups of two heroes and five enemies across 1,024 cases each.
@@ -727,9 +727,29 @@ checks both calculations and both HP changes. The escape replay expects
 zero of each. The accuracy, follow-up and counter decisions are
 verified separately from the damage formula.
 
+### Group attacks
+
+At $05:B19D the game checks the resolved move again. Move $22 joins
+the group moves even if the player just selected an individual target.
+Enemy type $27 also does this with move $1A. A card already marked for
+automatic targeting keeps that choice.
+
+- $05:ADC7 and $05:AE3D find the first eligible opponent. All present
+  enemies qualify. Heroes need a committed card, even after acting.
+- $05:AA2A counts opponents. A single opponent takes an ordinary attack.
+  With multiple targets, $05:BD3B advances in ascending slot order
+  without wrapping. Initiative stays with the attacker.
+- $05:9C81 checks for remaining opponents before the Ki payment at
+  $05:9CAF. Each target receives a separate hit check.
+
+The ROM tests compare 576 move and flag combinations and all 542
+nonempty target layouts. The portable tests use synthetic commands,
+including move $22 against formation 17. Full animation timing and
+move-specific effects for that formation have yet to be verified.
+
 ### Battle loop
 
-`src/engine/encounter.c` owns the combat state for ordinary single-target
+`src/engine/encounter.c` owns the combat state for single-target and group
 damage actions, the power boost and held charges. The caller supplies card draws, enemy target choices and
 animation-dependent samples. The desktop game still uses the timed battle
 code. The standalone `engine_routes` test links the C engine and asset
@@ -745,14 +765,15 @@ readers and executes no cartridge instructions.
    the orders. Otherwise the first turn prepares them. Repeated previews
    reuse the choices. Call `play_turn` with the random streams and
    a `TurnInput`. The engine chooses the actor, resolves a target, applies
-   the attack and any reaction, and charges Ki. A failed turn leaves the
-   encounter, streams and result untouched.
+   the attack and any reaction, and charges Ki on the final target.
+   While `result.moreTargets` is true, call again with fresh samples.
+   A failed call leaves the encounter, streams and result untouched.
 4. On `NEED_CARDS`, pass the replenished hand and enemy cards to
    `begin_round`. Enemy move cycle positions carry over. On `VICTORY`
    the heroes already have their experience and level gains. On `DEFEAT`
    no rewards are distributed.
 
-The caller must keep other special effects, multi-target moves and
+The caller must keep other special effects and
 battle animations outside this loop. The engine supports the path-zero
 transformation through move $33. The AI branch that changes form even
 when the fighter cannot afford that move still stops before execution.

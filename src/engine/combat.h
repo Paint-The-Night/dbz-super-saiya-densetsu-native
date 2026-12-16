@@ -18,6 +18,13 @@ typedef struct { TurnSide side; unsigned slot; } Turn;
 Turn next_turn(const BattleRound *round, RandomStreams *rng);
 
 typedef struct {
+  unsigned count;
+  uint8_t slots[ALLY_SLOTS];
+} TargetList;
+bool targets_party(bool automatic, TurnSide side, unsigned type, unsigned move);
+TargetList group_targets(const BattleRound *round, TurnSide attacker);
+
+typedef struct {
   uint8_t moveIndex, nextPosition;
   bool autoTarget;
 } EnemyCommand;
