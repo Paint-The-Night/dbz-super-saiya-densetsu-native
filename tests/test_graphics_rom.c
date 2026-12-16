@@ -16,6 +16,7 @@ static const unsigned sources[] = {
   0x1ca57a, 0x1ca5a6, 0x1ca688, 0x1ca724, 0x1ca742
 };
 static uint8_t *rom, ram[0x20000];
+static bool cleared;
 static unsigned port, source, factor, product;
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "%06x line %d: %s\n", source, __LINE__, #expr); exit(1); } } while(0)
 
@@ -39,6 +40,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
     case 0x4203: product = factor * value; break;
     case 0x2115: break;
     case 0x2131: CHECK(value == 0x22); break;
+    case 0x2132: CHECK(value == 0xe0); cleared = true; break;
     case 0x2181: port = value; break;
     case 0x2182: port |= (unsigned)value << 8; break;
     case 0x2183: port |= (unsigned)(value & 1) << 16; break;
@@ -180,6 +182,100 @@ static ActionResult run_action(DialogueState *state, unsigned script, unsigned a
   ram[0x72e] = action | 128;
   run(0x01d433);
   return apply_dialogue_action(state, script, action, support_attributes(rom));
+}
+
+static void test_search_terrain(void) {
+  static const unsigned positions[] = {0,83,84,99,100,103,104,111,112,127,128,255};
+  static const unsigned rooms[] = {40,59,NO_DIALOGUE};
+  for(unsigned i = 0; i < 12; i++)
+    for(unsigned j = 0; j < 12; j++)
+      for(unsigned trial = 0; trial < 144; trial++) {
+        source = i*4096+j*256+trial;
+        unsigned room = rooms[trial/4%3];
+        unsigned surface = trial/12%3 == 0 ? 0x40 : trial/12%3 == 1 ? 0x41 : 0;
+        InteractionQuery query = {.position={positions[i]+(trial/36 == 2 ? 1536 : 1792),positions[j]},
+                                  .map=trial/36 ? 12 : 1, .facing=trial%4};
+        memset(ram, 0, 8192);
+        ram[0x1a0] = query.map;
+        ram[0x1a1] = room == NO_DIALOGUE ? 0 : 128;
+        ram[0x1a2] = positions[i];
+        ram[0x1a3] = query.position.x >> 8;
+        ram[0x1a4] = positions[j];
+        ram[0x1bd] = room;
+        ram[0xd59] = query.facing;
+        ram[0xd88] = surface;
+        if(trial/36 == 3) ram[0x170] = ram[0x172] = 255;
+        SearchResult result = search_terrain(&query, surface, room, ram+0x170);
+        /* Enter after the ground probe, with its surface filled in. */
+        cleared = false;
+        run(0x03a024);
+        if(!ram[0x71b] && !ram[0x1648]) run(0x03a072);
+        CHECK(result.clearColor == cleared);
+        CHECK(result.event == ram[0x1d8]);
+        CHECK(result.script == (ram[0x1648] ? NO_DIALOGUE : ram[0x71b] ? ram[0x72c] : 6));
+      }
+}
+
+static void test_search(void) {
+  DialogueBook book;
+  CHECK(load_dialogue_book(&book, rom));
+  for(unsigned id = 160; id <= 210; id++) {
+    for(unsigned trial = 0; trial < 128; trial++) {
+      source = id*256 + trial;
+      memset(ram, 0, 0x2300);
+      InteractionQuery query = {.position={2,3}, .facing=trial%4};
+      WorldObject objects[WORLD_SLOTS] = {0};
+      unsigned slot = trial % WORLD_SLOTS;
+      uint32_t story = trial < 32 ? UINT32_C(1)<<trial :
+                       trial == 32 ? 0 : trial == 33 ? UINT32_MAX : trial * UINT32_C(2654435761);
+      uint8_t flags[4];
+      for(unsigned i = 0; i < 4; i++) flags[i] = ram[0x170+i] = story >> (8*i);
+      ram[0x1a2] = 2;
+      ram[0x1a4] = 3;
+      ram[0xd59] = query.facing;
+      ram[0x2f] = trial;
+      ram[0x2262] = 255;
+      unsigned count = trial%5;
+      ram[0x1b2] = count;
+      SupportInventory inventory = {.count=count};
+      for(unsigned i = 0; i < count; i++) {
+        unsigned type = (trial&4) || i < trial%3 ? 32+i : i;
+        inventory.cards[i] = (SupportCard){type,support_attributes(rom)[type]};
+        ram[0x100+2*i] = type;
+        ram[0x101+2*i] = inventory.cards[i].attributes;
+      }
+      WorldObject *object = &objects[slot];
+      *object = (WorldObject){.id=id, .occupied=true, .kind=id<184 ? 17 : 15};
+      uint8_t *record = ram+0x1000+6*slot;
+      record[0] = 128+object->kind;
+      record[1] = id;
+      DialogueState state = {.inventory=&inventory, .flags=flags};
+      unsigned script = search_scenery(&state, &book, &query, objects, trial);
+      run(0x039fd7);
+      CHECK(state.searched == object && 6*slot == ram[0x2264]);
+      CHECK(script == ram[0x72c]+256u*ram[0x72d]);
+      CHECK(!memcmp(flags, ram+0x170, 4));
+      CHECK(state.acceptanceFlag == ram[0x7ad]);
+      CHECK(state.offer == ram[0x1640]+256u*ram[0x1641]);
+      CHECK(state.quantity == ram[0x1651]+ram[0xd53]);
+      CHECK(state.reward == ram[0xd53]);
+      CHECK((state.selectedCard == SUPPORT_CAPACITY ? 255 : 2*state.selectedCard) == ram[0x2262]);
+      if(script == 62) {
+        CHECK(run_action(&state, script, 39).effect == ACTION_CONTINUE);
+        CHECK(inventory.count == ram[0x1b2]);
+        CHECK(!memcmp(flags, ram+0x170, 4));
+        for(unsigned i = 0; i < inventory.count; i++)
+          CHECK(inventory.cards[i].type == ram[0x100+2*i]);
+      }
+      if(script == 56 || script == 60 || script == 298 || script == 61 || script == 54) {
+        unsigned action = script == 61 ? 40 : script == 54 ? 41 : 5;
+        ActionResult result = run_action(&state, script, action);
+        CHECK(object->kind == (record[0]&31));
+        CHECK(result.event == ram[0x1d8]);
+        CHECK((result.effect == ACTION_CONTINUE) == (ram[0x71b] == 128));
+      }
+    }
+  }
 }
 
 static void test_training(void) {
@@ -531,6 +627,8 @@ int main(int argc, char **argv) {
   test_dialogue_actions();
   test_choices();
   test_training();
+  test_search();
+  test_search_terrain();
   test_card_removal();
   test_enemy_art();
   test_formations();

@@ -78,3 +78,15 @@ unsigned find_speaker(const InteractionQuery *query, const WorldObject walkers[W
   }
   return first_overlap(&search, walkers, WALKER_SLOTS);
 }
+
+unsigned find_search_object(const InteractionQuery *query, const WorldObject objects[WORLD_SLOTS]) {
+  WorldPoint probe = probe_point(query->position, query->facing);
+  for(unsigned i = 0; i < WORLD_SLOTS; i++) {
+    const WorldObject *object = &objects[i];
+    if(!object->occupied || object->id < FIRST_SEARCH_OBJECT ||
+       object->id >= FIRST_SEARCH_OBJECT + SEARCH_OBJECTS) continue;
+    if(in_range(object->position.x, probe.x, 12) &&
+       in_range(object->position.y, probe.y, 12)) return i;
+  }
+  return WORLD_SLOTS;
+}

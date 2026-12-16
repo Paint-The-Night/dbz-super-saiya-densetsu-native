@@ -672,6 +672,37 @@ static void test_first_house(void) {
   CHECK(field.player.position.x == 2188 && field.player.position.y == 2692);
 }
 
+static void test_search_rewards(void) {
+  DialogueBook book;
+  CHECK(load_dialogue_book(&book, rom));
+  for(unsigned credit = 0; credit < 2; credit++) {
+    unsigned map = credit ? 10 : 2;
+    unsigned id = credit ? 194 : 186;
+    uint8_t flags[STORY_BYTES] = {0};
+    FieldObjects field;
+    CHECK(load_field_objects(&field, rom, map, flags));
+    unsigned slot = 0;
+    while(slot < WORLD_SLOTS && field.objects[slot].id != id) slot++;
+    CHECK(slot < WORLD_SLOTS && field.objects[slot].kind == 15);
+    InteractionQuery query = {.position=field.objects[slot].position, .facing=FACE_UP};
+    query.position.y += 16;
+    SupportInventory inventory = {0};
+    DialogueState state = {.inventory=&inventory, .flags=flags, .balance=20};
+    DialogueCursor cursor = {.script=search_scenery(&state, &book, &query, field.objects, 0)};
+    CHECK(cursor.script == (credit ? 60 : 56) && state.searched == &field.objects[slot]);
+    ActionResult result;
+    DialogueCue cue;
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom));
+    CHECK(field.objects[slot].kind == 16 && cue.kind == DIALOGUE_TEXT);
+    CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended);
+    if(credit) CHECK(state.balance == 60 && inventory.count == 0);
+    else CHECK(inventory.count == 1 && inventory.cards[0].type == 22);
+    CHECK(load_field_objects(&field, rom, map, flags));
+    CHECK(field.objects[slot].kind == 16);
+    CHECK(search_scenery(&state, &book, &query, field.objects, 0) == 6);
+  }
+}
+
 static void test_dialogue_choices(void) {
   for(unsigned accept = 0; accept < 2; accept++) {
     uint8_t flags[4] = {0};
@@ -743,14 +774,15 @@ static void test_dialogue_playback(void) {
       SupportInventory inventory = {.cards={{9,0x88}}, .count=1};
       Hero party[ALLY_SLOTS] = {0};
       uint8_t flags[4] = {0};
-      DialogueState state = {.inventory=&inventory, .heroes=party, .flags=flags, .offer=0x4019};
+      DialogueState state = {.inventory=&inventory, .heroes=party, .flags=flags, .offer=0x4019,
+                             .searched=&(WorldObject){.occupied=true}};
       ActionResult result = apply_dialogue_action(&state, script, cue.value, support_attributes(rom));
       CHECK(result.effect != ACTION_INVALID);
       requests++;
       if(result.effect != ACTION_UNHANDLED) handled++;
     }
   }
-  CHECK(requests == 103 && handled == 71);
+  CHECK(requests == 103 && handled == 76);
 
   const uint8_t *attributes = support_attributes(rom);
   for(unsigned trade = 0; trade < 2; trade++) {
@@ -871,6 +903,7 @@ int main(int argc, char **argv) {
   test_first_house();
   test_dialogue_playback();
   test_dialogue_choices();
+  test_search_rewards();
   test_late_group_selection();
   test_enemy_effects();
   test_disable_first_enemy();

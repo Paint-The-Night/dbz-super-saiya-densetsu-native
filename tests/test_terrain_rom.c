@@ -563,6 +563,7 @@ static void test_talk(void) {
       clearedColor = false;
       call_map(0x039ae8);
       CHECK(result.clearColor == clearedColor);
+      CHECK(result.acceptanceFlag == ram[0x7ad]);
       CHECK(!memcmp(flags, ram+0x170, sizeof flags));
       CHECK(matches_point(0x1a2, query.position));
       CHECK((result.script != NO_DIALOGUE) == (ram[0x71b] == 128));

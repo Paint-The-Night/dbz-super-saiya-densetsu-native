@@ -8,6 +8,7 @@ enum { DIALOGUE_SPEAKERS = 103, MAX_REPLIES = 6, NO_DIALOGUE = 65535 };
 typedef struct {
   uint32_t required, forbidden, setFlags;
   uint16_t script;
+  uint8_t acceptanceFlag;
 } Reply;
 
 typedef struct {
@@ -17,6 +18,7 @@ typedef struct {
 
 typedef struct {
   Conversation speakers[DIALOGUE_SPEAKERS];
+  Conversation scenery[SEARCH_OBJECTS];
 } DialogueBook;
 
 typedef struct {
@@ -27,7 +29,7 @@ typedef struct {
 typedef struct {
   unsigned slot;
   uint16_t script, inserts[2];
-  uint8_t event;
+  uint8_t event, acceptanceFlag;
   bool showQuantity, requestService, clearColor;
 } TalkResult;
 
@@ -54,17 +56,33 @@ bool discard_support_card(SupportInventory *inventory, unsigned slot);
 typedef struct {
   Hero *heroes; /* ALLY_SLOTS */
   SupportInventory *inventory;
+  WorldObject *searched; /* Keep the field loaded while the script runs. */
   uint16_t offer, balance, reward;
   unsigned selectedCard;
-  uint8_t scene, map, acceptanceFlag;
+  uint8_t scene, map, acceptanceFlag, quantity;
   uint8_t stake, trainingAccess, gravity;
   bool trainingAvailable;
   uint8_t *flags; /* Same four story bytes used by talk_to_character. */
 } DialogueState;
 
+/* Returns NO_DIALOGUE on a miss so the caller can check special terrain. */
+uint16_t search_scenery(DialogueState *state, const DialogueBook *book,
+                        const InteractionQuery *query, WorldObject objects[WORLD_SLOTS],
+                        uint8_t randomByte);
+
+typedef struct {
+  uint16_t script;
+  uint8_t event;
+  bool clearColor;
+} SearchResult;
+/* Pass the surface from check_ground and NO_DIALOGUE outside buildings. */
+SearchResult search_terrain(const InteractionQuery *query, unsigned surface,
+                            unsigned building, const uint8_t flags[4]);
+
 /* Action numbers in the field script data. */
 typedef enum {
   CONFIRM_OFFER = 4,
+  OPEN_SEARCH_OBJECT = 5,
   CONFIRM_TRAINING = 6,
   CHECK_STAKE = 7,
   CHOOSE_SERVICE = 11,
@@ -87,6 +105,8 @@ typedef enum {
   CONFIRM_HEALING = 37,
   START_EVENT_70 = 38,
   CONSUME_SELECTED_CARD = 39,
+  OPEN_AND_START_EVENT = 40,
+  SEARCH_EVENT = 41,
   CHECK_TRAINING = 44,
   CHOOSE_GRAVITY = 45,
   INITIAL_GRAVITY = 46,

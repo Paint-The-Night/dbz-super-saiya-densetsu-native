@@ -138,7 +138,7 @@ until it reaches text, an effect for the host or the end. A text cue
 can then be passed to `dialogue_message`. Check `cursor.ended` after
 processing each result. Some actions end a conversation early.
 
-The portable rules cover 71 of the 103 action requests in the sequential
+The portable rules cover 76 of the 103 action requests in the sequential
 script scan. These are occurrences in the script data, not a measure
 of gameplay completion. The remaining actions return `ACTION_UNHANDLED`
 with the action number and the cursor positioned after that request.
@@ -160,6 +160,7 @@ and handles the transition into training.
 | Action | Effect |
 | --- | --- |
 | 4 | Accept and set the optional story flag in `acceptanceFlag`, or decline and close |
+| 5 | Change the searched object to its open appearance and continue |
 | 6 | Request training or continue to the refusal message |
 | 7 | Redirect to script 66 if the balance covers the doubled eight-bit stake |
 | 11 | Redirect to script 28 or 27 |
@@ -174,6 +175,7 @@ and handles the transition into training.
 | 31 | Set story flag 3 on the second answer |
 | 37 | Heal and request event 68 after the fade, or continue |
 | 39 | Consume the selected card, set story flag 14 and continue |
+| 40, 41 | Request event 71 after opening the object, or event 74 without opening it |
 | 44 | Redirect to script 334 if training is unavailable |
 | 45, 46 | Select gravity and initialize the display to 10× respectively |
 | 51 | Request that the host clear flight mode and continue |
@@ -204,6 +206,36 @@ The CPU tests exercise 13,440 Talk cases with different flags, hero
 and item states, facing directions and counter positions. They also
 scan all 368 field scripts against $01:D37A and $01:CF3A, checking
 685 message pointers, 103 action requests and the end markers.
+
+### Searching the field
+
+`search_scenery` implements the object path of $03:9FD7. Pass the
+player's position and facing, the current scenery array, the dialogue
+book and the random byte used for quantity selection. Objects 160–210
+use a fixed search area extending from −12 through +11 on each axis
+around the facing probe. Earlier occupied slots take priority.
+The script can update the object in place, so keep that array loaded
+through playback. Use the same story flags when reloading the map.
+
+The returned script starts a normal dialogue cursor. The search fills
+in the named card, amount, optional acceptance flag and selected slot
+on `DialogueState`. For a conversation with a person, copy the
+`acceptanceFlag` from `TalkResult` instead. Object 171 selects the
+first card without attribute bit 2. The original checks slot zero
+even with an empty inventory. With cleared slots this offers card
+zero, and confirming sets the flag while the count stays zero.
+
+On a miss, call `search_terrain` with the surface from `check_ground`
+and the building number, or `NO_DIALOGUE` outdoors. The special cases
+include map 12 and buildings 40 and 59. A result can request a field
+event or supply a script such as the default empty search, script 6.
+
+The tests compare 6,528 object searches with $03:9FD7 and 20,736
+surface and room cases with the routines following the ground probe.
+Two portable routes search object 186 on map 2 and object 194 on map
+10. They collect card 22 and 40 credits respectively, reload the
+maps with the updated flags and verify that a second search returns
+script 6.
 
 ### Japanese text and support cards
 

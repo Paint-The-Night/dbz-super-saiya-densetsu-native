@@ -38,6 +38,106 @@ static uint32_t prepare_reply(unsigned id, TalkContext context, uint32_t flags, 
   return flags;
 }
 
+static uint32_t story_bits(const uint8_t flags[4]) {
+  uint32_t story = 0;
+  for(unsigned i = 0; i < 4; i++) story |= (uint32_t)flags[i] << (8*i);
+  return story;
+}
+
+static const Reply *select_reply(const Conversation *conversation, uint32_t story, uint8_t flags[4]) {
+  if(conversation->count > MAX_REPLIES) return NULL;
+  for(unsigned i = 0; i < conversation->count; i++) {
+    const Reply *reply = &conversation->replies[i];
+    if((story & reply->required) != reply->required || (story & reply->forbidden)) continue;
+    story |= reply->setFlags;
+    for(unsigned j = 0; j < 4; j++) flags[j] = story >> (8*j);
+    return reply;
+  }
+  return NULL;
+}
+
+uint16_t search_scenery(DialogueState *state, const DialogueBook *book,
+                        const InteractionQuery *query, WorldObject objects[WORLD_SLOTS],
+                        uint8_t randomByte) {
+  unsigned slot = find_search_object(query, objects);
+  if(slot == WORLD_SLOTS || !state->flags) return NO_DIALOGUE;
+  unsigned id = objects[slot].id;
+  uint32_t story = story_bits(state->flags);
+  DialogueState next = *state;
+  next.searched = &objects[slot];
+  next.offer = next.quantity = next.reward = 0;
+  next.selectedCard = SUPPORT_CAPACITY;
+  switch(id) {
+    case 160: case 165: next.offer = 0x4001; break;
+    case 161: case 163: case 168: case 172:
+    case 195: case 198: case 201: case 204: case 208: {
+      static const uint8_t quantities[] = {10,10,10,20,20,30,40,50};
+      next.quantity = quantities[randomByte % 8];
+      break;
+    }
+    case 167: case 173: case 192: next.offer = 0x400e; break;
+    case 170: next.offer = 0x4012; break;
+    case 171: {
+      const SupportInventory *inventory = state->inventory;
+      if(!inventory || inventory->count > SUPPORT_CAPACITY) return NO_DIALOGUE;
+      /* The original checks slot zero before testing the count. An
+       * empty inventory therefore offers card zero from a cleared slot. */
+      if(!inventory->count) {
+        next.offer = 0x4000;
+        next.selectedCard = 0;
+        break;
+      }
+      for(unsigned i = 0; i < inventory->count; i++) {
+        if(inventory->cards[i].attributes & 4) continue;
+        next.offer = 0x4000 + inventory->cards[i].type;
+        next.selectedCard = i;
+        break;
+      }
+      if(next.selectedCard == SUPPORT_CAPACITY) story |= 1u<<14;
+      break;
+    }
+    case 184: next.offer = 0x400d; break;
+    case 185: next.offer = 0x400a; break;
+    case 186: case 188: case 206: next.offer = 0x4016; break;
+    case 187: next.offer = 0x4005; break;
+    case 189: case 197: case 203: next.offer = 0x4008; break;
+    case 193: next.offer = 0x4000; break;
+    case 194: next.quantity = next.reward = 40; break;
+    case 199: case 207: next.offer = 0x4007; break;
+    case 200: next.offer = 0x401c; break;
+    case 202: next.offer = 0x400c; break;
+    case 205: next.offer = 0x4011; break;
+    case 209: next.offer = 0x401d; break;
+    case 210: next.offer = 0x4006; break;
+  }
+  const Reply *reply = select_reply(&book->scenery[id-FIRST_SEARCH_OBJECT], story, state->flags);
+  if(!reply) return NO_DIALOGUE;
+  next.acceptanceFlag = reply->acceptanceFlag;
+  *state = next;
+  return reply->script;
+}
+
+SearchResult search_terrain(const InteractionQuery *query, unsigned surface,
+                            unsigned building, const uint8_t flags[4]) {
+  if(surface == 0x40) {
+    if(query->map != 12) return (SearchResult){.script=95};
+    if(query->position.x/256 != 7)
+      return (SearchResult){.script=NO_DIALOGUE, .event=32, .clearColor=true};
+    if(!(flags[2]&1))
+      return (SearchResult){.script=NO_DIALOGUE, .event=31, .clearColor=true};
+    return (SearchResult){.script=95};
+  }
+  unsigned x = query->position.x % 256, y = query->position.y % 256;
+  if(building == 40 && !(flags[0]&8)) {
+    bool right = query->facing == FACE_RIGHT && x >= 104 && x < 112 && y >= 84 && y < 100;
+    bool up = query->facing == FACE_UP && x >= 112 && x < 128 && y < 100;
+    if(right || up) return (SearchResult){.script=NO_DIALOGUE, .event=19};
+  }
+  if(building == 59 && x >= 128 && surface == 0x41 && !(flags[2]&64))
+    return (SearchResult){.script=NO_DIALOGUE, .event=30};
+  return (SearchResult){.script=6};
+}
+
 bool talk_to_character(TalkResult *out, const DialogueBook *book, const InteractionQuery *query,
                        const WorldObject walkers[WALKER_SLOTS], bool acrossCounter,
                        TalkContext context, uint8_t flags[4]) {
@@ -51,23 +151,11 @@ bool talk_to_character(TalkResult *out, const DialogueBook *book, const Interact
       result.event = id == 103 ? 0x43 : 0x4c;
     } else {
       if(id >= DIALOGUE_SPEAKERS) return false;
-      const Conversation *conversation = &book->speakers[id];
-      if(conversation->count > MAX_REPLIES) return false;
-      uint32_t story = 0;
-      for(unsigned i = 0; i < 4; i++) story |= (uint32_t)flags[i] << (8*i);
-      story = prepare_reply(id, context, story, &result);
-      unsigned index = 0;
-      while(index < conversation->count) {
-        const Reply *reply = &conversation->replies[index];
-        if((story & reply->required) == reply->required && !(story & reply->forbidden)) {
-          result.script = reply->script;
-          story |= reply->setFlags;
-          break;
-        }
-        index++;
-      }
-      if(index == conversation->count) return false;
-      for(unsigned i = 0; i < 4; i++) flags[i] = story >> (8*i);
+      uint32_t story = prepare_reply(id, context, story_bits(flags), &result);
+      const Reply *reply = select_reply(&book->speakers[id], story, flags);
+      if(!reply) return false;
+      result.script = reply->script;
+      result.acceptanceFlag = reply->acceptanceFlag;
     }
   }
   *out = result;
@@ -109,6 +197,12 @@ ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsign
     case CONFIRM_OFFER: case CHOOSE_SERVICE: case CONFIRM_MAP_EVENT:
     case ACKNOWLEDGE: case CONFIRM_FLAG_3: case CONFIRM_HEALING:
       return (ActionResult){.effect=ACTION_CHOICE};
+    case OPEN_SEARCH_OBJECT: case OPEN_AND_START_EVENT:
+      if(!state->searched || !state->searched->occupied) return invalid;
+      state->searched->kind = 16;
+      if(action == OPEN_AND_START_EVENT) return (ActionResult){.effect=ACTION_EVENT, .event=71};
+      return (ActionResult){.effect=ACTION_CONTINUE};
+    case SEARCH_EVENT: return (ActionResult){.effect=ACTION_EVENT, .event=74};
     case CHECK_STAKE:
       if(state->balance >= (uint8_t)(state->stake*2))
         return (ActionResult){.effect=ACTION_REDIRECT, .script=66};
@@ -159,7 +253,10 @@ ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsign
     case START_EVENT_60: return (ActionResult){.effect=ACTION_EVENT, .event=60};
     case START_EVENT_70: return (ActionResult){.effect=ACTION_EVENT, .event=70};
     case CONSUME_SELECTED_CARD:
-      if(!state->flags || !discard_support_card(inventory, state->selectedCard)) return invalid;
+      if(!state->flags || !inventory) return invalid;
+      if(!discard_support_card(inventory, state->selectedCard) &&
+         !(state->searched && state->searched->id == 171 && !inventory->count &&
+           !state->selectedCard)) return invalid;
       state->flags[1] |= 1u << 6;
       return (ActionResult){.effect=ACTION_CONTINUE};
     case END_FLIGHT: return (ActionResult){.effect=ACTION_LAND};

@@ -42,4 +42,6 @@ bool landing_clear(WorldPoint position, const WorldObject objects[WORLD_SLOTS],
                    const WorldObject walkers[WALKER_SLOTS]);
 unsigned find_speaker(const InteractionQuery *query, const WorldObject walkers[WALKER_SLOTS],
                       bool acrossCounter);
+enum { FIRST_SEARCH_OBJECT = 160, SEARCH_OBJECTS = 51 };
+unsigned find_search_object(const InteractionQuery *query, const WorldObject objects[WORLD_SLOTS]);
 #endif

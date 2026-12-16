@@ -54,7 +54,8 @@ walk to the first house, draw the occupants and select
 [first and repeat dialogue](docs/portable.md#field-dialogue).
 The first conversation awards a support card. The script player also
 handles branching prompts, card exchanges, party healing, payouts,
-gravity selection and field event requests.
+gravity selection and field event requests. The [Search command](docs/portable.md#searching-the-field)
+finds hidden cards and credits and tracks which rewards were taken.
 To preview the
 [Japanese text and portraits](docs/portable.md#japanese-text-and-support-cards),
 run `build-engine/dbz-dialogue "$DBZ_ROM" 19 first-house.ppm 4019`.

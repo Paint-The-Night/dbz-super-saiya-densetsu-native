@@ -131,6 +131,18 @@ int main(void) {
   CHECK(choose_reply(&question, &dialogue, 1u<<PAD_DOWN).effect == ACTION_CHOICE);
   CHECK(question.row == 0 && dialogue.gravity == 10);
 
+  WorldObject scenery[WORLD_SLOTS] = {
+    {.occupied=true, .id=159}, {.occupied=true, .id=211},
+    {.occupied=true, .id=160, .position={65524,11}},
+    {.occupied=true, .id=210, .position={0,0}}
+  };
+  InteractionQuery search = {.position={0,8}, .facing=FACE_UP};
+  CHECK(find_search_object(&search, scenery) == 2);
+  scenery[2].position.y = 12;
+  CHECK(find_search_object(&search, scenery) == 3);
+  scenery[3].occupied = false;
+  CHECK(find_search_object(&search, scenery) == WORLD_SLOTS);
+
   DialogueBook book = {0};
   book.speakers[0] = (Conversation){.count=2, .replies={
     {.forbidden=1, .setFlags=1, .script=19}, {.required=1, .script=21}
