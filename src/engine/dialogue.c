@@ -287,6 +287,80 @@ void capture_story_view(DialogueState *state, const FieldState *field) {
   state->camera = field->camera.position;
 }
 
+static unsigned find_card(const SupportInventory *inventory, unsigned type) {
+  for(unsigned i = 0; i < inventory->count; i++)
+    if(inventory->cards[i].type == type) return i;
+  return inventory->count;
+}
+
+static bool record_map(DialogueState *state, uint8_t flags[32]) {
+  uint8_t *recent = state->recentMaps;
+  recent[2] = recent[1];
+  recent[1] = recent[0];
+  recent[0] = state->map;
+  /* Rebuild flags 35..41 before dropping the oldest duplicate. */
+  flags[4] &= 7;
+  flags[5] &= 252;
+  for(unsigned i = 0; i < 3; i++) {
+    unsigned map = recent[i];
+    if(map) flags[map/8] |= 1u<<(map%8);
+  }
+  if(recent[0] == recent[2]) recent[2] = 0;
+  else if(recent[0] == recent[1]) recent[1] = 0;
+  else if(recent[1] == recent[2]) recent[2] = 0;
+  for(unsigned i = 0; i < 3; i++)
+    if(recent[i] != 36 && recent[i] != 38 && recent[i] != 41) return true;
+  flags[0] |= 1;
+  flags[19] |= 64;
+  return true;
+}
+
+bool apply_story_condition(DialogueState *state, StoryCommand cue, uint8_t flags[32]) {
+  if(!state || !flags) return false;
+  if(cue.op == STORY_RECORD_MAP) return record_map(state, flags);
+  if(cue.op == STORY_CHECK_MEMBER) {
+    if(!state->heroes || cue.target >= 256) return false;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      const Hero *hero = &state->heroes[i];
+      if(hero->active && hero->path == cue.value && (!cue.detail || hero->hp)) {
+        flags[cue.target/8] |= 1u<<(cue.target%8);
+        return true;
+      }
+    }
+    /* Only the path-three query clears a previous success on failure. */
+    if(cue.target == 24) flags[3] &= ~1u;
+    return true;
+  }
+  if(cue.op == STORY_COUNT_WIN) {
+    if(++state->trainingWins >= 3) flags[0] |= 1;
+    return true;
+  }
+  SupportInventory *cards = state->inventory;
+  if(!cards || cards->count > SUPPORT_CAPACITY) return false;
+  switch(cue.op) {
+    case STORY_TRADE_PAIR:
+      if(find_card(cards, 16) < cards->count && find_card(cards, 17) < cards->count) {
+        discard_support_card(cards, find_card(cards, 16));
+        discard_support_card(cards, find_card(cards, 17));
+        flags[2] |= 16;
+      }
+      break;
+    case STORY_REMOVE_DRAGON_BALLS:
+      for(unsigned type = 33; type <= 39; type++) {
+        unsigned slot = find_card(cards, type);
+        if(slot < cards->count) discard_support_card(cards, slot);
+      }
+      if(state->battleRound >= 6) flags[0] |= 1;
+      break;
+    case STORY_CHECK_CARD:
+      if(find_card(cards, cue.value) < cards->count) flags[0] |= 1;
+      else flags[0] &= ~1u;
+      break;
+    default: return false;
+  }
+  return true;
+}
+
 bool apply_story_view(DialogueState *state, StoryCommand cue) {
   if(!state) return false;
   switch(cue.op) {
@@ -317,6 +391,23 @@ bool apply_story_view(DialogueState *state, StoryCommand cue) {
     case STORY_SET_REWARD: state->reward = cue.value; break;
     default: return false;
   }
+  return true;
+}
+
+bool prepare_timed_training(TimedTraining *out, StoryCursor *story,
+                            const DialogueState *state, unsigned playerKind, StoryCommand cue) {
+  static const uint8_t limits[] = {10,6,3};
+  if(!out || !story || !state || cue.op != STORY_TIMED_TRAINING ||
+     state->trainingWins >= sizeof limits) return false;
+  unsigned limit = limits[state->trainingWins];
+  story->group = 26;
+  story->variant = 1;
+  story->inserts[0] = playerKind ? 0x8001 : 0x8000;
+  unsigned n = 0;
+  if(limit >= 10) story->number[n++] = 129;
+  story->number[n++] = 128+limit%10;
+  story->number[n] = 255;
+  *out = (TimedTraining){.roundLimit=limit,.maximum={129,128,255},.music=cue.value};
   return true;
 }
 

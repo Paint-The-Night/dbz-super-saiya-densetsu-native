@@ -460,6 +460,56 @@ static void test_battle_intros(void) {
   CHECK(!select_battle_intro(&intro, &invalid, NULL));
 }
 
+static void compare_condition(StoryProgram program, unsigned index, unsigned trial) {
+  memset(ram, 0, sizeof ram);
+  uint8_t flags[32];
+  memset(flags, trial&1 ? 255 : 0, sizeof flags);
+  flags[2] = trial/2;
+  flags[3] = trial/4;
+  memcpy(ram+0x170, flags, sizeof flags);
+  Hero heroes[ALLY_SLOTS] = {0};
+  SupportInventory cards = {0};
+  DialogueState state = {.heroes=heroes,.inventory=&cards};
+  state.battleRound = ram[0x1652] = trial%12;
+  state.map = ram[0x1a0] = 35+trial%7;
+  state.recentMaps[0] = ram[0x1e8] = 35+trial/7%7;
+  state.recentMaps[1] = ram[0x1e9] = 35+trial/49%7;
+  unsigned slot = trial%ALLY_SLOTS, path = program.commands[index].value;
+  if(trial&2) {
+    heroes[slot] = (Hero){.active=true,.path=path,.hp=trial&4};
+    ram[0xb00+32*slot] = trial&4 ? 192 : 128;
+    ram[0xb1c+32*slot] = path;
+  }
+  static const uint8_t types[] = {17,16,23,33,34,35,36,37,38,39,4,16,12,33};
+  for(unsigned i = 0; i < sizeof types; i++) {
+    if(!(trial & (1u<<(i%9)))) continue;
+    unsigned j = cards.count++;
+    cards.cards[j] = (SupportCard){types[i],128+i};
+    ram[0x100+2*j] = types[i];
+    ram[0x101+2*j] = 128+i;
+  }
+  ram[0x1b2] = cards.count;
+  StoryCursor cursor = {.next=index,.inserts={0x50ff}};
+  ram[0x1db] = state.trainingWins = trial%5;
+  ram[0x1640] = 255;
+  ram[0x1641] = 0x50;
+  StoryCommand cue;
+  CHECK(step_story(&cursor, &program, flags, &cue));
+  unsigned table = 0x1b6a8+2*rom[0x28000+source+1];
+  run(0x030000+rom[table]+256*rom[table+1]);
+  if(cue.op != STORY_CHECK_PROGRESS)
+    CHECK(apply_story_condition(&state, cue, flags));
+  CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+  CHECK(!memcmp(state.recentMaps, ram+0x1e8, 3));
+  CHECK(state.trainingWins == ram[0x1db]);
+  CHECK(cursor.inserts[0] == ram[0x1640]+256*ram[0x1641]);
+  CHECK(cards.count == ram[0x1b2]);
+  for(unsigned i = 0; i < SUPPORT_CAPACITY; i++) {
+    CHECK(cards.cards[i].type == ram[0x100+2*i]);
+    CHECK(cards.cards[i].attributes == ram[0x101+2*i]);
+  }
+}
+
 static void test_story_commands(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
@@ -486,6 +536,14 @@ static void test_story_commands(void) {
   for(unsigned i = 0; i < REV1_COMMANDS; i++) {
     source = data.offsets[i];
     StoryCommand command = data.commands[i];
+    switch(command.op) {
+      case STORY_RECORD_MAP: case STORY_CHECK_MEMBER: case STORY_CHECK_PROGRESS:
+      case STORY_COUNT_WIN: case STORY_TRADE_PAIR: case STORY_REMOVE_DRAGON_BALLS:
+      case STORY_CHECK_CARD:
+        for(unsigned sample = 0; sample < 512; sample++) compare_condition(program, i, sample);
+        break;
+      default: break;
+    }
     if(command.op == STORY_UNKNOWN) unknown++;
     if(command.op == STORY_SCENE) {
       scenes++;
@@ -530,6 +588,23 @@ static void test_story_commands(void) {
           CHECK(look.replacement == (ram[0x1d4]&7));
           break;
         }
+        case STORY_TIMED_TRAINING:
+          for(unsigned win = 0; win < 3; win++) {
+            ram[0x1db] = win;
+            ram[0x1e2] = trial;
+            run(0x03cbff);
+            TimedTraining result;
+            DialogueState state = {.trainingWins=win};
+            CHECK(prepare_timed_training(&result, &cursor, &state, trial, cue));
+            CHECK(ram[0x164b] == cursor.variant && ram[0xea3] == cursor.group);
+            CHECK(ram[0x1640]+256*ram[0x1641] == cursor.inserts[0]);
+            CHECK(ram[0x7b7] == result.roundLimit && ram[0x1306] == result.music);
+            CHECK(!memcmp(cursor.number, ram+0x1610, 3));
+            CHECK(!memcmp(result.maximum, ram+0x1620, 3));
+          }
+          run(0x03ac41);
+          run(0x03ac41);
+          break;
         case STORY_NOOP:
           run(0x03ac41);
           CHECK(!ram[0x1da]);
@@ -549,7 +624,25 @@ static void test_story_commands(void) {
           run(0x03ac41);
           CHECK((cue.op == STORY_SELECT_KIND ? cursor.selectedKind : cursor.flagMask) == ram[0x164f]);
           break;
-        case STORY_REMOVE_KIND: case STORY_MERGE_FLAGS: {
+        case STORY_CLEAR_WALKERS: case STORY_REPLACE_KIND: case STORY_REMOVE_KIND:
+          if(cue.op != STORY_REMOVE_KIND || cue.detail) {
+            FieldObjects field = {0};
+            for(unsigned j = 0; j < WALKER_SLOTS; j++) {
+              uint8_t kind = cue.value+1-j%2;
+              field.walkers[j] = (WorldObject){.occupied=true,.kind=kind};
+              ram[0x1180+7*j] = 128+kind;
+            }
+            run(0x03ac41);
+            run(0x03ac41);
+            CHECK(apply_story_actor(&field, cue, NULL));
+            for(unsigned j = 0; j < WALKER_SLOTS; j++) {
+              WorldObject walker = field.walkers[j];
+              CHECK((walker.occupied ? 128+walker.kind : 0) == ram[0x1180+7*j]);
+            }
+            break;
+          }
+          /* fall through */
+        case STORY_MERGE_FLAGS: {
           CHECK(i > 0);
           cursor.next = i-1;
           CHECK(step_story(&cursor, &program, flags, &cue));
@@ -826,7 +919,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 124 && handlers == 84);
+  CHECK(scenes == 93 && handlers == 68);
   printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }

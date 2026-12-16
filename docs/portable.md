@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 124 calls to 84
+Every command now decodes. The test separately counts 93 calls to 68
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -143,6 +143,28 @@ Load `StoryAssets` and keep it alive while using the borrowed
    The cursor pauses until `resolve_story_battle` receives a result.
    Victory takes the target branch. Other results fall through. A failed
    Run leaves the battle active. The host handles game over.
+
+### Story conditions
+
+Keep the same `DialogueState` and 32 flag bytes across visits. Pass
+`STORY_RECORD_MAP`, `STORY_CHECK_MEMBER`, `STORY_COUNT_WIN`,
+`STORY_TRADE_PAIR`, `STORY_REMOVE_DRAGON_BALLS` and `STORY_CHECK_CARD`
+to `apply_story_condition` before the next branch. Supply the current
+roster and inventory through the borrowed pointers. For the Dragon Ball
+removal scene set `battleRound` to the saved round counter.
+
+Events 33 through 39 retain three map IDs and clear a duplicate after
+updating the flags. Visiting maps 36, 38 and 41 in any order within
+three visits sets flags 0 and 158. Event 65 consumes one copy each of
+cards 16 and 17 when both are present. A missing card leaves the other
+in place. The party checks distinguish an occupied slot from a living hero.
+
+For events 67 and 76, start each series with zero `trainingWins`. Call
+`prepare_timed_training` for the setup cue. It selects group 26, variant
+1 and the dialogue inserts. The host receives the music and a round
+limit of 10, 6 or 3 depending on wins. The route tests supply a loss
+and three victories for each event. The CPU tests compare the setup
+and win conditions separately. The timed fights still need a full replay.
 
 The CPU comparisons check every entry and command fetch, both outcomes
 of the 93 flag branches and 36 battle branches, dialogue calls, delays,

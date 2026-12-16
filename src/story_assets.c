@@ -99,6 +99,45 @@ static StoryCommand assignment(unsigned field, unsigned value) {
   return c;
 }
 
+/* Entries in the scene dispatch table at $03:B6A8. */
+static StoryCommand scene_command(unsigned scene) {
+  static const StoryCommand scenes[] = {
+    [0] = {.op=STORY_FACE_PLAYER},
+    [9] = {.op=STORY_TAKE_OFF},
+    [10] = {.op=STORY_LAND},
+    [18] = {.op=STORY_FIXED_BATTLE},
+    [22] = {.op=STORY_REPLACE_KIND,.value=40,.detail=39},
+    [23] = {.op=STORY_REMOVE_KIND,.value=39,.detail=1},
+    [24] = {.op=STORY_REMOVE_KIND},
+    [28] = {.op=STORY_CAPTURE_VIEW},
+    [29] = {.op=STORY_REMOVE_KIND,.value=4,.detail=1},
+    [31] = {.op=STORY_MERGE_FLAGS,.detail=19},
+    [32] = {.op=STORY_RECORD_MAP},
+    [42] = {.op=STORY_SNAPSHOT_PARTY},
+    [45] = {.op=STORY_CLEAR_WALKERS},
+    [51] = {.op=STORY_CHECK_MEMBER,.value=2,.target=1},
+    [55] = {.op=STORY_TRANSITION,.value=6},
+    [56] = {.op=STORY_TRAIN_HERO},
+    [71] = {.op=STORY_CHECK_PROGRESS},
+    [73] = {.op=STORY_MOVE_GUEST_BACK,.value=12},
+    [75] = {.op=STORY_TIMED_TRAINING,.value=132},
+    [76] = {.op=STORY_CHECK_MEMBER,.value=5,.target=33,.detail=1},
+    [77] = {.op=STORY_CHECK_MEMBER,.value=3,.target=24,.detail=1},
+    [79] = {.op=STORY_COUNT_WIN},
+    [80] = {.op=STORY_CHECK_TRAINING_HP},
+    [81] = {.op=STORY_GRAVITY_WIN},
+    [82] = {.op=STORY_GRAVITY_REWARD},
+    [83] = {.op=STORY_GRAVITY_REMAINING},
+    [90] = {.op=STORY_REMOVE_HERO},
+    [100] = {.op=STORY_TRADE_PAIR},
+    [104] = {.op=STORY_REMOVE_DRAGON_BALLS},
+    [106] = {.op=STORY_CHECK_CARD,.value=23},
+  };
+  if(scene < sizeof scenes/sizeof *scenes && scenes[scene].op != STORY_UNKNOWN)
+    return scenes[scene];
+  return (StoryCommand){.op=STORY_SCENE,.value=scene};
+}
+
 static StoryCommand decode(const uint8_t *p) {
   unsigned arg = lengths[*p] > 1 ? p[1] : 0;
   switch(*p) {
@@ -127,22 +166,7 @@ static StoryCommand decode(const uint8_t *p) {
     case 22: return (StoryCommand){.op=STORY_CLEAR_WINDOW};
     case 23: return (StoryCommand){.op=STORY_WALK,.value=arg};
     case 26: return assignment(word(p+1), 0);
-    case 27:
-      if(arg == 0) return (StoryCommand){.op=STORY_FACE_PLAYER};
-      if(arg == 9) return (StoryCommand){.op=STORY_TAKE_OFF};
-      if(arg == 10) return (StoryCommand){.op=STORY_LAND};
-      if(arg == 18) return (StoryCommand){.op=STORY_FIXED_BATTLE};
-      if(arg == 56) return (StoryCommand){.op=STORY_TRAIN_HERO};
-      if(arg == 24) return (StoryCommand){.op=STORY_REMOVE_KIND};
-      if(arg == 28) return (StoryCommand){.op=STORY_CAPTURE_VIEW};
-      if(arg == 31) return (StoryCommand){.op=STORY_MERGE_FLAGS,.detail=19};
-      if(arg == 55) return (StoryCommand){.op=STORY_TRANSITION,.value=6};
-      if(arg == 80) return (StoryCommand){.op=STORY_CHECK_TRAINING_HP};
-      if(arg == 81) return (StoryCommand){.op=STORY_GRAVITY_WIN};
-      if(arg == 82) return (StoryCommand){.op=STORY_GRAVITY_REWARD};
-      if(arg == 83) return (StoryCommand){.op=STORY_GRAVITY_REMAINING};
-      if(arg == 90) return (StoryCommand){.op=STORY_REMOVE_HERO};
-      return (StoryCommand){.op=STORY_SCENE,.value=arg};
+    case 27: return scene_command(arg);
     case 28: return (StoryCommand){.op=STORY_RECRUIT,.value=arg,.detail=p[2]};
     case 29: return (StoryCommand){.op=STORY_INSERT,.detail=arg,.value=256u*p[2]+p[3]};
     case 30: return (StoryCommand){.op=STORY_LOAD_BACKDROP,.value=arg,.detail=p[2],.target=p[3]};

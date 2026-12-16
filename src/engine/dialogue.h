@@ -62,6 +62,7 @@ typedef struct {
   uint8_t scene, map, acceptanceFlag, quantity;
   bool indoors, enemiesVisible;
   uint8_t textTimer;
+  uint8_t recentMaps[3], battleRound, trainingWins;
   uint8_t building, contactKind, zone, battleCount, battleMode;
   uint8_t stake, trainingAccess, gravity, sessionsLeft, trainingMatch;
   uint16_t prize;
@@ -88,11 +89,21 @@ typedef struct {
 bool select_battle_intro(BattleIntro *out, StoryCursor *story, const Hero heroes[ALLY_SLOTS]);
 
 /* Apply event changes to the same arrival and camera used by dialogue. */
+/* Pass the full persistent flag array. A membership test uses the
+ * active roster, including fallen heroes only when detail is zero. */
+bool apply_story_condition(DialogueState *state, StoryCommand cue, uint8_t flags[32]);
 bool apply_story_view(DialogueState *state, StoryCommand cue);
 void capture_story_view(DialogueState *state, const FieldState *field);
 
 enum { GRAVITY_ROWS = 10 };
 typedef struct { uint8_t wins[GRAVITY_ROWS]; } GravityLog;
+
+typedef struct {
+  uint8_t roundLimit, maximum[3], music;
+} TimedTraining;
+
+bool prepare_timed_training(TimedTraining *out, StoryCursor *story,
+                            const DialogueState *state, unsigned playerKind, StoryCommand cue);
 
 /* Keep the log and story flags across visits. The menu supplies the
  * selected multiplier and the event sets the five or ten win target. */

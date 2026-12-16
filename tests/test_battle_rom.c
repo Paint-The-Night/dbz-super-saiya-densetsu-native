@@ -1710,6 +1710,14 @@ static void test_story_party(void) {
         if(i == 1 && (first&2)) party.heroes[i].hp = 0;
         put_member(0xb00+32*i, party.heroes[i]);
       }
+      run(0x03c229);
+      CHECK(apply_story_party(&party, rules, (StoryCommand){.op=STORY_SNAPSHOT_PARTY}, &count));
+      for(unsigned i = 0; i < GROWTH_PATHS; i++) compare_member(0x2800+32*i, party.saved[i]);
+      run(0x03cbc8);
+      StoryCommand reorder = {.op=STORY_MOVE_GUEST_BACK,.value=12};
+      CHECK(apply_story_party(&party, rules, reorder, &count));
+      CHECK(!memcmp(ram+0x190, party.previousOrder, party.previousCount));
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
       run(0x03e4d1);
       CHECK(apply_story_party(&party, rules, (StoryCommand){.op=STORY_SAVE_ORDER}, &count));
       CHECK(!memcmp(ram+0x190, party.previousOrder, party.previousCount));

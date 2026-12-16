@@ -1120,6 +1120,77 @@ static void test_gravity_route(void) {
   CHECK(leader.level > 1 && total == 6320);
 }
 
+/* Run complete scripts with persistent state across visits. The timed
+ * exercises below supply the battle outcome at the story boundary. */
+static void test_story_conditions(void) {
+  StoryAssets data;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  StoryProgram program = story_program(&data);
+  StoryCursor cursor;
+  StoryCommand cue;
+  DialogueState state = {0};
+  uint8_t flags[STORY_BYTES] = {0};
+  const unsigned maps[] = {36,38,36,36,41,38};
+  for(unsigned i = 0; i < sizeof maps/sizeof *maps; i++) {
+    state.map = maps[i];
+    CHECK(begin_story(&cursor, &program, state.map-2));
+    while(!cursor.ended) {
+      CHECK(step_story(&cursor, &program, flags, &cue));
+      if(cue.op == STORY_RECORD_MAP) CHECK(apply_story_condition(&state, cue, flags));
+    }
+    CHECK(!!(flags[19]&64) == (i == 5));
+    CHECK(!!(flags[0]&1) == (i == 5));
+  }
+
+  SupportInventory cards = {.cards={{17,128},{4,129},{16,130},{16,131}},.count=4};
+  state.inventory = &cards;
+  memset(flags, 0, sizeof flags);
+  const unsigned messages[] = {284,358,359,360};
+  unsigned message = 0;
+  for(unsigned visit = 0; visit < 3; visit++) {
+    CHECK(begin_story(&cursor, &program, 65));
+    while(!cursor.ended) {
+      CHECK(step_story(&cursor, &program, flags, &cue));
+      if(cue.op == STORY_TRADE_PAIR) CHECK(apply_story_condition(&state, cue, flags));
+      if(cue.op == STORY_DIALOGUE) CHECK(message < 4 && cue.value == messages[message++]);
+    }
+  }
+  CHECK(message == 4 && cards.count == 2 && cards.cards[0].type == 4);
+  CHECK(cards.cards[1].type == 16 && cards.cards[1].attributes == 131);
+
+  for(unsigned path = 0; path < 2; path++) {
+    memset(flags, 0, sizeof flags);
+    state.trainingWins = 0;
+    for(unsigned visit = 0; visit < 4; visit++) {
+      CHECK(begin_story(&cursor, &program, path ? 76 : 67));
+      unsigned battles = 0;
+      while(!cursor.ended) {
+        CHECK(step_story(&cursor, &program, flags, &cue));
+        switch(cue.op) {
+          case STORY_CHECK_TRAINING_HP:
+            check_training_hp(&(Hero){.hp=90,.maxHp=100}, flags);
+            break;
+          case STORY_TIMED_TRAINING: {
+            TimedTraining training;
+            CHECK(prepare_timed_training(&training, &cursor, &state, path, cue));
+            CHECK(training.roundLimit == (visit < 2 ? 10 : visit == 2 ? 6 : 3));
+            break;
+          }
+          case STORY_TRAINING_BATTLE:
+            CHECK(cursor.group == 26 && cursor.variant == 1);
+            CHECK(resolve_story_battle(&cursor, visit != 0));
+            battles++;
+            break;
+          case STORY_COUNT_WIN: CHECK(apply_story_condition(&state, cue, flags)); break;
+          case STORY_SCENE: CHECK(false); break;
+          default: break;
+        }
+      }
+      CHECK(battles == 1 && state.trainingWins == visit && !!(flags[0]&1) == (visit == 3));
+    }
+  }
+}
+
 /* Check stage and dialogue selection independently of timing, presentation
  * and the mid-battle events which normally change flags during play. */
 static void test_saiyan_branches(void) {
@@ -1535,6 +1606,7 @@ int main(int argc, char **argv) {
   test_recruitment_events();
   test_scripted_flight();
   test_gravity_route();
+  test_story_conditions();
   test_saiyan_branches();
   test_scene_battle();
   test_dialogue_choices();

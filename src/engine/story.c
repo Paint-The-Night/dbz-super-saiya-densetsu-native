@@ -7,6 +7,14 @@ bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQ
     field->objects[cue.value].occupied = false;
     return true;
   }
+  if(cue.op == STORY_CLEAR_WALKERS || cue.op == STORY_REPLACE_KIND) {
+    for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+      WorldObject *walker = &field->walkers[i];
+      if(cue.op == STORY_CLEAR_WALKERS) walker->occupied = false;
+      else if(walker->occupied && walker->kind == cue.value) walker->kind = cue.detail;
+    }
+    return true;
+  }
   if(cue.op == STORY_REMOVE_ACTOR || cue.op == STORY_REMOVE_KIND) {
     for(unsigned i = 0; i < WALKER_SLOTS; i++) {
       if(field->walkers[i].occupied && field->walkers[i].kind == cue.value) {
@@ -73,7 +81,16 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
       next.cameraLocked = false;
       break;
     case STORY_SELECT_KIND: next.selectedKind = value; break;
-    case STORY_REMOVE_KIND: command.value = next.selectedKind; break;
+    case STORY_REMOVE_KIND:
+      if(!command.detail) command.value = next.selectedKind;
+      break;
+    case STORY_CHECK_PROGRESS:
+      if((flags[3]&32) ? (flags[3]&30) == 30 : (flags[2]&15) == 15)
+        flags[3] |= 1;
+      break;
+    case STORY_CHECK_CARD:
+      next.inserts[0] = (next.inserts[0]&0xff00) | value;
+      break;
     case STORY_SELECT_FLAGS: next.flagMask = value; break;
     case STORY_MERGE_FLAGS:
       if(command.detail >= 32) return false;

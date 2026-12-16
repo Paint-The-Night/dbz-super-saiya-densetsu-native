@@ -74,6 +74,19 @@ bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, u
       (*count)++;
       break;
     }
+    case STORY_SNAPSHOT_PARTY:
+      return snapshot_party(party, false);
+    case STORY_MOVE_GUEST_BACK:
+      if(!snapshot_party(&next, false)) return false;
+      for(unsigned i = 0; i+1 < next.previousCount; i++) {
+        if(next.previousOrder[i] != path) continue;
+        next.previousOrder[i] = next.previousOrder[i+1];
+        next.previousOrder[i+1] = path;
+        for(unsigned j = 0; j < next.previousCount; j++)
+          next.heroes[j] = next.saved[next.previousOrder[j]];
+        break;
+      }
+      break;
     case STORY_SAVE_ORDER:
       save_order(&next);
       break;
