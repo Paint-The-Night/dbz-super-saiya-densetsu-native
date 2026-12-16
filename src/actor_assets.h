@@ -5,6 +5,7 @@
 #include "engine/chase.h"
 #include <stddef.h>
 
+enum { PLAYER_POSES = 25 };
 enum { POSE_COUNT = 16, PARTS_PER_POSE = 4 };
 enum { WORLD_POSES = 31, WORLD_PART_LIMIT = 60 };
 enum { WALKER_TYPES = 58, WALKER_POSES = 197 };
@@ -20,6 +21,8 @@ typedef struct {
   Palette palettes[ACTOR_PALETTES];
 } ActorAssets;
 
+bool load_player_poses(ActorPose poses[PLAYER_POSES], SpritePart parts[PLAYER_POSES][WORLD_PART_LIMIT], const uint8_t *rom,
+                        unsigned kind);
 bool load_chase_art(ChaseArt *art, const uint8_t *rom, size_t size);
 
 /* Decode the Rev 1 actor tables once in their final location. Do not move the struct. Keep assets alive while actors use them. */

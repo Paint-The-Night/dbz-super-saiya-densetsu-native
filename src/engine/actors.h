@@ -38,6 +38,9 @@ typedef struct {
   unsigned count;
 } ActorFrame;
 
+void draw_pose(ActorFrame *frame, const ActorPose *pose, int originX, int originY,
+               unsigned palette, bool alternateTiles, int bottom, bool mirror);
+
 /* A null slot is vacant. A shared palette overrides the destination index
  * for all active actors. Later slots overwrite earlier colors. */
 void draw_actors(ActorFrame *frame, const Actor *slots[ACTOR_SLOTS],

@@ -185,3 +185,17 @@ bool load_regions(EncounterRegions *out, const uint8_t *rom, unsigned map) {
   }
   return false;
 }
+
+bool load_room_art(TerrainArt *art, const uint8_t *rom, unsigned map) {
+  if(map < MAP_COUNT || map >= MAP_COUNT+ROOM_LAYOUTS) return false;
+  const uint8_t *palette = lorom_span(rom, lorom_pointer(rom+0x37876+3*map), 128);
+  uint8_t planes[217*32];
+  if(!palette || unpack_graphics(rom+0x43f20, 0x40e0, planes, sizeof planes) != sizeof planes ||
+     !interleave_tiles(planes, sizeof planes)) return false;
+  memset(art, 0, sizeof *art);
+  for(unsigned i = 0; i < 64; i++)
+    art->colors[2+i/16][i%16] = i%16 ? word(palette+2*i) : 0;
+  for(unsigned i = 0; i < sizeof planes/32; i++)
+    decode_tile_4bpp(planes+32*i, art->pixels[i]);
+  return true;
+}

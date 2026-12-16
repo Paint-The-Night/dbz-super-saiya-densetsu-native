@@ -5,8 +5,8 @@ static int wrapped_delta(uint16_t value, uint16_t origin) {
   return delta < 32768 ? (int)delta : (int)delta - 65536;
 }
 
-static void draw_pose(ActorFrame *frame, const ActorPose *pose, int originX, int originY,
-                      unsigned palette, bool alternateTiles, int bottom, bool mirror) {
+void draw_pose(ActorFrame *frame, const ActorPose *pose, int originX, int originY,
+               unsigned palette, bool alternateTiles, int bottom, bool mirror) {
   for(unsigned i = 0; i < pose->count && frame->count < SPRITE_LIMIT; i++) {
     const SpritePart *part = &pose->parts[i];
     int y = originY + part->dy;

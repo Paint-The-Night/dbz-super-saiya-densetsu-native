@@ -15,6 +15,7 @@ bool load_terrain(TerrainAssets *assets, const uint8_t *rom, const uint8_t *desc
 /* Map zero's initial player and camera, before the first field input. */
 bool start_overworld(FieldState *state, const Terrain *map, const uint8_t *rom);
 bool load_overworld(TerrainAssets *assets, TerrainArt *art, const uint8_t *rom);
+bool load_room_art(TerrainArt *art, const uint8_t *rom, unsigned map);
 
 enum { MAP_COUNT = 48, ROOM_LAYOUTS = 16, BUILDING_COUNT = 160, EXIT_CAPACITY = 17 };
 typedef struct { unsigned map; WorldPoint position; Facing facing; } Arrival;

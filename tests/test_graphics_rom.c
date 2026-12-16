@@ -629,6 +629,44 @@ static void compare_offer(unsigned trial) {
   }
 }
 
+static void test_field_drawing(void) {
+  for(unsigned window = 8; window <= 9; window++) {
+    TextPage page = {0};
+    memset(ram, 0, sizeof ram);
+    ram[0xd66] = window;
+    run(0x01b72b);
+    CHECK(draw_window(&page, 2, window == 8 ? 18 : 21, 28, window == 8 ? 12 : 8, false));
+    compare_menu(&page);
+  }
+  ActorPose poses[PLAYER_POSES];
+  SpritePart parts[PLAYER_POSES][WORLD_PART_LIMIT];
+  CHECK(load_player_poses(poses, parts, rom, 0));
+  for(unsigned facing = 0; facing < 4; facing++) {
+    for(unsigned tick = 0; tick < 16; tick++) {
+      for(unsigned mode = 0; mode < 3; mode++) {
+        memset(ram, 0, 8192);
+        ram[0xd59] = facing;
+        ram[0x44] = 8 >> facing;
+        ram[0x4f] = tick;
+        ram[0x1bc] = mode == 2 ? 0xa1 : mode == 1 ? 0x81 : 0;
+        write_point(0x1a2, (WorldPoint){2160,2688});
+        write_point(0x33, (WorldPoint){2032,2560});
+        run(mode ? 0x01816f : 0x018000);
+        unsigned dir = facing == FACE_RIGHT ? FACE_LEFT : facing;
+        unsigned pose = mode == 2 ? 10+3*dir : mode == 1 ? 19+2*dir : 4+2*dir;
+        pose += tick/8;
+        CHECK(ram[0x1e3] == pose);
+        castCheck.expected = (ActorFrame){0};
+        draw_pose(&castCheck.expected, &poses[pose], 128, mode ? 92+tick/8 : 116,
+                  0, false, 240, facing == FACE_RIGHT);
+        castCheck.pending = true;
+        check_actors(&castCheck, ram);
+        CHECK(!castCheck.failed);
+      }
+    }
+  }
+}
+
 static void compare_chase_return(unsigned hits, unsigned trial) {
   Chase race = {.frame=CHASE_FRAMES,.hits=hits};
   Hero party[ALLY_SLOTS] = {0};
@@ -2724,6 +2762,7 @@ int main(int argc, char **argv) {
   test_dialogue_actions();
   test_field_appearance();
   test_battle_intros();
+  test_field_drawing();
   test_story_commands();
   test_story_actions();
   test_story_cards();

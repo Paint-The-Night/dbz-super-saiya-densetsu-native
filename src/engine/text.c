@@ -97,19 +97,26 @@ bool write_card_name(TextPage *page, unsigned x, unsigned y, TextSpan name) {
   return true;
 }
 
-void draw_text_box(TextPage *page, unsigned top, bool preserveInterior) {
-  if(!page || top > TEXT_ROWS-8) return;
+bool draw_window(TextPage *page, unsigned left, unsigned top, unsigned width, unsigned height,
+                 bool preserveInterior) {
+  if(!page || width < 2 || height < 2 || width > TEXT_COLUMNS || height > TEXT_ROWS ||
+     left > TEXT_COLUMNS-width || top > TEXT_ROWS-height) return false;
   static const uint16_t tiles[3][3] = {
     {0x2832,0x2833,0x2834}, {0x2835,0x2801,0x2836}, {0x283b,0x283c,0x283d}
   };
-  for(unsigned y = 0; y < 8; y++) {
-    unsigned row = y == 0 ? 0 : y == 7 ? 2 : 1;
-    for(unsigned x = 0; x < 20; x++) {
-      unsigned col = x == 0 ? 0 : x == 19 ? 2 : 1;
+  for(unsigned y = 0; y < height; y++) {
+    unsigned row = y == 0 ? 0 : y+1 == height ? 2 : 1;
+    for(unsigned x = 0; x < width; x++) {
+      unsigned col = x == 0 ? 0 : x+1 == width ? 2 : 1;
       if(!preserveInterior || row != 1 || col != 1)
-        page->tiles[top+y][6+x] = tiles[row][col];
+        page->tiles[top+y][left+x] = tiles[row][col];
     }
   }
+  return true;
+}
+
+void draw_text_box(TextPage *page, unsigned top, bool preserveInterior) {
+  draw_window(page, 6, top, 20, 8, preserveInterior);
 }
 
 void draw_story_frame(TextPage *page, bool preserveInterior) {

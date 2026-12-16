@@ -35,6 +35,39 @@ dialogue, and battle commands and animations. Reconstruction now also includes
 scene and actor updates and substantial battle routines. Full-game progression
 and elimination of the remaining interpreter fallback are still unfinished.
 
+### Play the standalone Earth route
+
+`dbz-field` runs the reconstructed C field loop with SDL2 for input and
+display. It reads data from a local Japanese Rev 1 ROM. It links no
+SNES emulator. Install the SDL2 development package, then build with
+CMake 3.20 or later.
+
+```sh
+cmake -S . -B build-field -DDBZ_ENGINE_ONLY=ON -DDBZ_FIELD_PLAYER=ON
+cmake --build build-field --target dbz-field
+build-field/dbz-field "$DBZ_ROM"
+```
+
+| Key | Action |
+| --- | --- |
+| Arrows | Walk or steer |
+| Z, Space or Enter | Enter a building, talk or advance one page |
+| F | Take off or land on clear ground |
+| Shift | Speed up during flight |
+| X or Backspace | Stop flying in place or leave a room |
+| Esc | Quit |
+
+Start on the island beside Kame House. Walk a few pixels down and
+then right to the door. Face up and press Z. Speak to the three
+occupants to collect two support cards and 40 credits. The route
+remembers gifts when you return during the same session.
+
+This build is a playable slice of Earth. It starts after the opening,
+uses Japanese text, and has no saves, audio, menus, encounters, world
+transitions or automatic story progression. The Kame House route is
+tested. Other locations can require unconnected scenes or services.
+See [field player checks](docs/portable.md#standalone-field-player).
+
 ### Portable engine
 
 Build and test the C11 library independently of the ROM, LakeSnes, SDL and Python.

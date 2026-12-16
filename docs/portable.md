@@ -5,6 +5,35 @@ describes the tiles and their offsets. An actor supplies its pose, position
 and palette. The caller owns the output frame, which can already contain
 sprites from earlier drawing passes. Vacant slots do nothing.
 
+## Standalone field player
+
+`src/field_game.c` owns the connection between input, field movement,
+building arrivals, conversations, inventory and drawing. The image must
+stay in memory while the game runs. The terrain pages and pose lists
+also reference storage inside `FieldGame`, so allocate it once in place.
+The SDL frontend in `src/field_main.c` supplies one `FieldControls` per
+update and presents a 256 by 240 RGB image. Its 60 Hz clock is approximate.
+
+The Earth background uses the same loader as `dbz-overworld`. Indoors,
+$00:8C64 requests the 217 tiles at $08:BF20. The room palette pointer
+comes from $06:F876 plus three times the layout index. Sprite palettes
+and tiles change with the building. The player uses the pose pointers
+at $02:8000, with a separate shadow during takeoff and flight. The
+software compositor draws the terrain, sprites and dialogue in order.
+It approximates layer priority and flight shadows. It has no scanline
+sprite limits or color effects.
+
+The graphics comparison checks 192 walking, hovering and flight poses
+against $01:8000 and $01:816F. It also checks dialogue windows 8 and 9
+against $01:B72B. The portable test drives the player from the starting
+position into building 0, through six dialogue pages, out and back.
+The repeat conversation selects script 21 and leaves card 25 in the
+inventory. The test then places the player beside the other two occupants
+to check a 40-credit payment and card 23. A separate run takes off,
+steers west and stops. Four hashes guard the portable renderer against
+changes. They are snapshots of its own output. Full-frame comparisons
+to the original console are still pending.
+
 ## Actor drawing
 
 `draw_actors` visits eight slots in order and appends visible sprites. Shared

@@ -1,0 +1,82 @@
+#include "field_game.h"
+#include "rom.h"
+#include <SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static bool play(FieldGame *game, SDL_Renderer *renderer, SDL_Texture *texture) {
+  static FieldScreen screen;
+  Uint64 frequency = SDL_GetPerformanceFrequency();
+  Uint64 next = SDL_GetPerformanceCounter();
+  FieldControls controls = {0};
+  for(;;) {
+    SDL_Event event;
+    while(SDL_PollEvent(&event)) {
+      if(event.type == SDL_QUIT) return true;
+      if(event.type == SDL_KEYUP && (event.key.keysym.sym == SDLK_LSHIFT ||
+                                     event.key.keysym.sym == SDLK_RSHIFT)) controls.flight.slow = true;
+      if(event.type != SDL_KEYDOWN || event.key.repeat) continue;
+      switch(event.key.keysym.sym) {
+        case SDLK_ESCAPE: return true;
+        case SDLK_SPACE: case SDLK_RETURN: case SDLK_z: controls.interact = true; break;
+        case SDLK_BACKSPACE: case SDLK_x: controls.leave = controls.flight.stop = true; break;
+        case SDLK_f: controls.toggleFlight = true; break;
+        case SDLK_LSHIFT: case SDLK_RSHIFT: controls.flight.boost = true; break;
+      }
+    }
+    Uint64 now = SDL_GetPerformanceCounter();
+    if(now < next) {
+      SDL_Delay(1);
+      continue;
+    }
+    if(now-next > frequency/4) next = now;
+    next += frequency/60;
+    const Uint8 *keys = SDL_GetKeyboardState(NULL);
+    controls.direction = direction_pressed(keys[SDL_SCANCODE_RIGHT], keys[SDL_SCANCODE_LEFT],
+                                    keys[SDL_SCANCODE_DOWN], keys[SDL_SCANCODE_UP]);
+    if(!step_field_game(game, controls) || !render_field_game(game, screen)) {
+      fprintf(stderr, "Field update failed in building %d at frame %u\n", game->building, game->tick);
+      return false;
+    }
+    controls = (FieldControls){0};
+    if(SDL_UpdateTexture(texture, NULL, screen, sizeof screen[0]) ||
+       SDL_RenderClear(renderer) || SDL_RenderCopy(renderer, texture, NULL, NULL)) return false;
+    SDL_RenderPresent(renderer);
+  }
+}
+
+int main(int argc, char **argv) {
+  if(argc != 2) {
+    fprintf(stderr, "Usage: dbz-field rev1.sfc\n");
+    return 1;
+  }
+  size_t size;
+  uint8_t *rom = dbz_read_rom(argv[1], &size);
+  static FieldGame game;
+  if(!rom || !start_field_game(&game, rom, size)) {
+    free(rom);
+    return 1;
+  }
+  SDL_SetMainReady();
+  SDL_Window *window = NULL;
+  SDL_Renderer *renderer = NULL;
+  SDL_Texture *texture = NULL;
+  if(!SDL_Init(SDL_INIT_VIDEO)) {
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
+    window = SDL_CreateWindow("Earth  |  Arrows move   Z talk / enter   F fly / land   X stop / leave   Esc quit",
+      SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, FIELD_WIDTH*3, FIELD_HEIGHT*3,
+      SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    if(window) renderer = SDL_CreateRenderer(window, -1, 0);
+    if(renderer && !SDL_RenderSetLogicalSize(renderer, FIELD_WIDTH, FIELD_HEIGHT))
+      texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING,
+                                  FIELD_WIDTH, FIELD_HEIGHT);
+  }
+  bool ok = texture && play(&game, renderer, texture);
+  if(!ok) fprintf(stderr, "Field player stopped. %s\n", SDL_GetError());
+  if(texture) SDL_DestroyTexture(texture);
+  if(renderer) SDL_DestroyRenderer(renderer);
+  if(window) SDL_DestroyWindow(window);
+  SDL_Quit();
+  free(rom);
+  return ok ? 0 : 1;
+}

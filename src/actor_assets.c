@@ -340,3 +340,18 @@ bool load_chase_art(ChaseArt *art, const uint8_t *rom, size_t size) {
   }
   return true;
 }
+
+bool load_player_poses(ActorPose poses[PLAYER_POSES], SpritePart parts[PLAYER_POSES][WORLD_PART_LIMIT], const uint8_t *rom,
+                        unsigned kind) {
+  if(kind >= 23) return false;
+  const uint8_t *bank = rom+0x10000;
+  unsigned table = word(bank+2*kind);
+  if(table < 0x8000 || table > 65536-2*PLAYER_POSES) return false;
+  for(unsigned i = 0; i < PLAYER_POSES; i++) {
+    unsigned address = word(bank+(table-0x8000)+2*i);
+    poses[i].parts = parts[i];
+    poses[i].count = load_pose(bank, address, parts[i], WORLD_PART_LIMIT, &poses[i].large);
+    if(!poses[i].count) return false;
+  }
+  return true;
+}

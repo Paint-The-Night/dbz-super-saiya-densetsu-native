@@ -1,3 +1,4 @@
+#include "field_game.h"
 #include "story_assets.h"
 #include "dialogue_assets.h"
 #include "object_assets.h"
@@ -603,6 +604,63 @@ static void test_story_rosters(void) {
   RandomStreams rng = {0x0fa8, 0x8c5f};
   CHECK(begin_field_encounter(&battle, rules, &field, assets.groups, REV1_GROUPS, 0, &rng));
   CHECK(battle.heroes[5].path == 7 && battle.heroes[5].hp == field.heroes[5].maxHp);
+}
+
+/* Snapshots of the portable renderer. The CPU tests independently verify
+ * the pose, window and sprite data used to assemble these frames. */
+static void check_screen(const FieldGame *game, const char *expected) {
+  static FieldScreen screen;
+  char digest[65];
+  CHECK(render_field_game(game, screen));
+  dbz_sha256(&screen[0][0][0], sizeof screen, digest);
+  CHECK(!strcmp(digest, expected));
+}
+
+static void test_field_player(void) {
+  static FieldGame game;
+  CHECK(start_field_game(&game, rom, 0x100000));
+  check_screen(&game, "98b76bbdb01d5a85fe382c3cf0f951342e721b9c0cb6a39b2dac93404744b629");
+  for(unsigned i = 0; i < 32; i++)
+    CHECK(step_field_game(&game, (FieldControls){.direction=i < 4 ? FACE_DOWN : FACE_RIGHT}));
+  FieldControls talk = {.direction=FACE_NONE,.interact=true};
+  for(unsigned visit = 0; visit < 2; visit++) {
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_UP,.interact=true}));
+    CHECK(game.building == 0);
+    if(!visit) check_screen(&game, "a77471f8f0d22912363f97d5d76681c2f99156d3374fc3e04b4c8ad4cff5f699");
+    for(unsigned i = 0; i < 41; i++)
+      CHECK(step_field_game(&game, (FieldControls){.direction=i < 9 ? FACE_LEFT : FACE_UP}));
+    CHECK(step_field_game(&game, talk));
+    CHECK(game.talk.visible && game.talk.cursor.script == (visit ? 21u : 19u));
+    if(!visit) check_screen(&game, "9311b5aeb5b87e3d6294960cc570c839df7bfbe5e29bb129c2e35ca5d474e3fd");
+    unsigned pages = 0;
+    while(game.talk.visible) {
+      CHECK(++pages <= 6);
+      CHECK(step_field_game(&game, talk));
+    }
+    CHECK(visit || pages == 6);
+    CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == 25);
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.leave=true}));
+    CHECK(game.building == -1 && game.field.player.position.x == 2188);
+  }
+  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_UP,.interact=true}));
+  for(unsigned slot = 1; slot <= 2; slot++) {
+    game.field.player.position = game.objects.walkers[slot].position;
+    game.field.player.position.y += 16;
+    game.field.player.facing = FACE_UP;
+    CHECK(step_field_game(&game, talk) && game.talk.visible);
+    CHECK(game.talk.cursor.script == 16+slot);
+    for(unsigned i = 0; i < 6 && game.talk.visible; i++) CHECK(step_field_game(&game, talk));
+    CHECK(!game.talk.visible && game.balance == 40);
+  }
+  CHECK(game.inventory.count == 2 && game.inventory.cards[1].type == 23);
+  CHECK(start_field_game(&game, rom, 0x100000));
+  for(unsigned i = 0; i <= 120; i++)
+    CHECK(step_field_game(&game, (FieldControls){.direction=i > 72 ? FACE_LEFT : FACE_NONE,
+                                                .toggleFlight=i == 0}));
+  CHECK(game.field.player.flying && game.field.player.position.x == 2064);
+  check_screen(&game, "99dc3d005db208b5448bd131d1f7cd8a211e4cf5db66b797df9dd3f62d8b4de4");
+  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.flight.stop=true}));
+  CHECK(game.field.player.stopped);
 }
 
 static void test_first_house(void) {
@@ -2356,6 +2414,7 @@ int main(int argc, char **argv) {
   test_flight_path(&assets.map, argv[7], ESCAPE_ROUTE);
   test_story_rosters();
   test_map_changes();
+  test_field_player();
   test_first_house();
   test_dialogue_playback();
   test_script_paths();
