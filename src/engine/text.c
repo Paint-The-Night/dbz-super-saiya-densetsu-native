@@ -80,3 +80,11 @@ void draw_text_row(uint8_t pixels[TEXT_COLUMNS*8], const TextFont *font,
       pixels[8*x+i] = tile && tile < FONT_TILES ? font->pixels[tile][y%8][i] : 0;
   }
 }
+
+PortraitPlacement place_portrait(const TextPage *page, bool paired, unsigned map,
+                                 bool alternate) {
+  unsigned speaker = page->speaker;
+  if(map == 48 && alternate && speaker == 0x74) speaker = 0x93;
+  if(paired) return (PortraitPlacement){speaker, page->side & 128 ? 208 : 16, 184};
+  return (PortraitPlacement){speaker, 32, 160};
+}

@@ -55,13 +55,8 @@ bool load_actor_assets(ActorAssets *assets, const uint8_t *rom, size_t size) {
 
   /* Three entry points into one pointer list. The opening selects index
    * 0x83 from the first base, beyond the second base. */
-  for(unsigned i = 0; i < ACTOR_PALETTES; i++) {
-    unsigned address = word(bank2 + 0x2284 + 2*i);
-    if(address < 0x8000 || address > 0xffe0) return false;
-    const uint8_t *colors = rom + 9 * 0x8000 + (address - 0x8000);
-    for(unsigned j = 0; j < PALETTE_COLORS; j++)
-      assets->palettes[i].colors[j] = word(colors + 2*j);
-  }
+  for(unsigned i = 0; i < ACTOR_PALETTES; i++)
+    if(!actor_palette(&assets->palettes[i], rom, i)) return false;
   return true;
 }
 

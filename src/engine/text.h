@@ -28,4 +28,9 @@ TextStatus layout_text(TextPage *page, TextMessage message, size_t *offset,
                        const TextSpan substitutions[6]);
 void draw_text_row(uint8_t pixels[TEXT_COLUMNS*8], const TextFont *font,
                    const TextPage *page, unsigned y);
+
+typedef struct { unsigned speaker, x, y; } PortraitPlacement;
+/* Top left in text-layer coordinates, before cropping for display. */
+PortraitPlacement place_portrait(const TextPage *page, bool paired, unsigned map,
+                                 bool alternate);
 #endif

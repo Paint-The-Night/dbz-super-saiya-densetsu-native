@@ -1,9 +1,10 @@
 #ifndef ACTOR_ASSETS_H
 #define ACTOR_ASSETS_H
+#include "actor_palette.h"
 #include "engine/movement.h"
 #include <stddef.h>
 
-enum { POSE_COUNT = 16, PARTS_PER_POSE = 4, ACTOR_PALETTES = 152 };
+enum { POSE_COUNT = 16, PARTS_PER_POSE = 4 };
 enum { WORLD_POSES = 31, WORLD_PART_LIMIT = 60 };
 enum { WALKER_TYPES = 58, WALKER_POSES = 197 };
 typedef struct {

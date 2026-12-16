@@ -3,10 +3,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* Stack the text layers, keeping horizontal placement and one tile of
- * padding above and below each page. Portraits run on another layer. */
+/* Stack the pages, keeping horizontal placement and one tile of
+ * padding above and below each page. */
 static unsigned print_page(FILE *file, const TextFont *font, const TextPage *page,
-                           const uint8_t *palette) {
+                           const uint8_t *palette, PortraitPlacement at,
+                           const Portrait *face) {
   unsigned first = TEXT_ROWS, last = 0;
   for(unsigned y = 0; y < TEXT_ROWS; y++) {
     for(unsigned x = 0; x < TEXT_COLUMNS; x++) {
@@ -15,15 +16,25 @@ static unsigned print_page(FILE *file, const TextFont *font, const TextPage *pag
       last = y;
     }
   }
+  if(face) {
+    unsigned bottom = (at.y+PORTRAIT_SIZE-1)/8;
+    if(at.y/8 < first) first = at.y/8;
+    if(bottom > last) last = bottom;
+  }
   if(first == TEXT_ROWS) return 0;
   unsigned height = (last-first+3)*8;
   if(!file) return height;
   for(unsigned y = 0; y < height; y++) {
     uint8_t pixels[256], rgb[256*3];
-    draw_text_row(pixels, font, page, first*8+y-8);
+    unsigned line = first*8+y-8;
+    draw_text_row(pixels, font, page, line);
     for(unsigned x = 0; x < 256; x++) {
       unsigned index = pixels[x] ? pixels[x] : 1;
       unsigned color = palette[2*index] + 256u*palette[2*index+1];
+      if(face && line-at.y < PORTRAIT_SIZE && x-at.x < PORTRAIT_SIZE) {
+        unsigned ink = face->pixels[line-at.y][x-at.x];
+        if(ink) color = face->palette.colors[ink];
+      }
       for(unsigned c = 0; c < 3; c++) {
         unsigned value = (color >> (5*c)) & 31;
         rgb[3*x+c] = (value << 3) | (value >> 2);
@@ -54,7 +65,11 @@ static unsigned preview(FILE *file, const uint8_t *rom, const TextFont *font, un
       TextPage page;
       status = layout_text(&page, message, &offset, insert);
       if(status == TEXT_INVALID) return 0;
-      unsigned rows = print_page(file, font, &page, rom+0x45d4c);
+      PortraitPlacement at = place_portrait(&page, message.pairedPortrait, 0, false);
+      Portrait face;
+      if(page.portrait && !load_portrait(&face, rom, at.speaker)) return 0;
+      unsigned rows = print_page(file, font, &page, rom+0x45d4c, at,
+                                 page.portrait ? &face : NULL);
       if(!rows && file && ferror(file)) return 0;
       height += rows;
     } while(status == TEXT_NEXT_PAGE);

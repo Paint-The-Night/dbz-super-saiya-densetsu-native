@@ -155,7 +155,7 @@ build-engine/dbz-dialogue "$DBZ_ROM" 19 first-house.ppm 4019
 The PPM stacks six pages in reading order. Each page keeps the original
 horizontal positions, with a tile of padding above and below. The preview
 uses palette 1 at $08:DD4C and fills gaps with its paper color. It uses
-two dots for unspecified dynamic values. It omits the window, portraits,
+two dots for unspecified dynamic values. It omits the window,
 timing, menu branches and action execution. Choose a new output filename
 each time.
 
@@ -177,6 +177,16 @@ then runs the text positioning, glyph and insertion routines for
 prompt positions and pixels. The test uses sample numbers and card
 25 for dynamic strings. It isolates the text layer from portrait
 frame drawing.
+
+For pages with a portrait, call `place_portrait` with the message format,
+map and alternate story flag. The preview uses the default appearance.
+Map 48 can substitute speaker $93 for $74. The paired format places a
+single face on the requested side. `load_portrait` returns a 32×32 image
+and 16 colors. Index zero is transparent. Each compressed block holds
+two faces, with the top and bottom tile rows of each 16×16 quadrant
+stored in separate strips. The graphics test compares all 152 entries
+with the original palette loader, pose and queued graphics at $01:C987.
+The preview draws only faces requested on the current page.
 
 Action 12 at $01:D6D5 calls $01:C671 to append a support card.
 `give_support_card` uses the attributes at $01:C584 with the special

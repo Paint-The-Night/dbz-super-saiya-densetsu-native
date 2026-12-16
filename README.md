@@ -53,7 +53,7 @@ uses story flags to place scenery and characters. The portable tests
 walk to the first house, draw the occupants and select
 [first and repeat dialogue](docs/portable.md#field-dialogue).
 The first conversation awards a support card. To preview the
-[Japanese text](docs/portable.md#japanese-text-and-support-cards),
+[Japanese text and portraits](docs/portable.md#japanese-text-and-support-cards),
 run `build-engine/dbz-dialogue "$DBZ_ROM" 19 first-house.ppm 4019`.
 
 The [story party code](docs/portable.md#story-parties) recruits heroes,

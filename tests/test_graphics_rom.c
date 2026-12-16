@@ -134,7 +134,9 @@ static void compare_text_page(const TextPage *page, TextStatus status, const Tex
     unsigned mode = ram[0x71b]&15;
     if(mode == 4) {
       portrait = true;
-      CHECK(page->speaker == ram[0xd01]);
+      PortraitPlacement placement = place_portrait(page, ram[0x733] == 1, 0, false);
+      CHECK(placement.speaker == ram[0xd01]);
+      CHECK(placement.x + 16 == ram[0xd03] && placement.y + 16 == ram[0xd02]);
       if(ram[0x733] == 1) {
         CHECK(page->side == ram[0x7b6]);
         /* The paired portrait draws a separate frame on this layer. */
@@ -196,6 +198,56 @@ static void test_support_cards(void) {
       }
     }
   }
+}
+
+static void test_portraits(void) {
+  Portrait portrait;
+  for(source = 0; source < 152; source++) {
+    CHECK(load_portrait(&portrait, rom, source));
+    memset(ram, 0, sizeof ram);
+    ram[4] = source;
+    run(0x01c8ab);
+    for(unsigned i = 0; i < 16; i++)
+      CHECK(portrait.palette.colors[i] == ram[0x300+2*i] + 256u*ram[0x301+2*i]);
+
+    ram[0xd01] = source;
+    ram[0xd75] = 0xa0;
+    ram[0xd7b] = 14;
+    run(0x01c987);
+    CHECK(ram[0xd40] == 14);
+    /* Follow the original pose and both queued transfers. Read the
+     * four planes directly, with no shared C tile decoding. */
+    unsigned pose = read_byte(NULL, 0x02a280) + 256u*read_byte(NULL, 0x02a281);
+    for(unsigned part = 0; part < 4; part++) {
+      unsigned address = 0x20000 + pose + 1 + 4*part;
+      unsigned top = 16 + (int8_t)read_byte(NULL, address);
+      unsigned left = 16 + (int8_t)read_byte(NULL, address+3);
+      unsigned tile = read_byte(NULL, address+1) - 0xe0;
+      CHECK(top <= 16 && left <= 16 && tile <= 6);
+      for(unsigned y = 0; y < 16; y++) {
+        const uint8_t *transfer = ram + 0x800 + (y/8)*8;
+        CHECK(transfer[0] == 128 && transfer[5] == 0x7e && transfer[7] == 1);
+        unsigned base = transfer[3] + 256u*transfer[4];
+        CHECK(base >= 0x9000 && base <= 0x9300);
+        for(unsigned x = 0; x < 16; x++) {
+          const uint8_t *row = ram + base + (tile+x/8)*32 + (y%8)*2;
+          unsigned bit = 128u >> (x%8);
+          unsigned color = !!(row[0]&bit) + 2*!!(row[1]&bit)
+                         + 4*!!(row[16]&bit) + 8*!!(row[17]&bit);
+          CHECK(portrait.pixels[top+y][left+x] == color);
+        }
+      }
+    }
+    for(unsigned alternate = 0; alternate < 2; alternate++) {
+      ram[0xd01] = source;
+      ram[0x1a0] = 48;
+      ram[0x1e7] = alternate;
+      run(0x01d320);
+      TextPage page = {.speaker=source};
+      CHECK(place_portrait(&page, false, 48, alternate).speaker == ram[0xd01]);
+    }
+  }
+  CHECK(!load_portrait(&portrait, rom, 152));
 }
 
 static void test_text(void) {
@@ -275,6 +327,7 @@ int main(int argc, char **argv) {
       CHECK(!memcmp(expected, tiles, length));
     }
   }
+  test_portraits();
   test_text();
   test_support_cards();
   test_enemy_art();
