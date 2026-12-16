@@ -1,0 +1,80 @@
+#include "dialogue_assets.h"
+#include "lorom.h"
+
+static unsigned word(const uint8_t *p) { return p[0] + 256u*p[1]; }
+
+/* Expand the forward branches at $03:9EC1 into reply conditions.
+ * Visited flags apply only along the branch that sets them. */
+static bool read_replies(Conversation *out, const uint8_t *rom, unsigned start,
+                         unsigned offset, Reply path, unsigned depth) {
+  if(offset < 0x19ec1 || offset >= 0x19fd7 || depth > 12) return false;
+  unsigned command = rom[offset];
+  uint32_t flag = UINT32_C(1) << (command & 31);
+  if(command & 128) {
+    if(offset+3 > 0x19fd7) return false;
+    unsigned target = 0x10000 + word(rom+offset+1);
+    if(target <= offset || target-start > 255) return false;
+    if(!(path.setFlags & flag)) {
+      Reply unset = path;
+      unset.forbidden |= flag;
+      if(!read_replies(out, rom, start, offset+3, unset, depth+1)) return false;
+      path.required |= flag;
+    }
+    return read_replies(out, rom, start, target, path, depth+1);
+  }
+  if(command & 64) {
+    path.setFlags |= flag;
+    return read_replies(out, rom, start, offset+1, path, depth+1);
+  }
+  if(command != 32 || offset+3 > 0x19fd7 || out->count == MAX_REPLIES) return false;
+  path.script = word(rom+offset+1);
+  out->replies[out->count++] = path;
+  return true;
+}
+
+bool load_dialogue_book(DialogueBook *book, const uint8_t *rom) {
+  for(unsigned i = 0; i < DIALOGUE_SPEAKERS; i++) {
+    unsigned start = 0x10000 + word(rom+0x19df1+2*i);
+    Conversation *speaker = &book->speakers[i];
+    *speaker = (Conversation){0};
+    if(!read_replies(speaker, rom, start, start, (Reply){0}, 0)) return false;
+  }
+  return true;
+}
+
+static const uint8_t *message(const uint8_t *rom, unsigned bank, unsigned index) {
+  static const unsigned sizes[] = {42,338,366,167,9,2,2,16};
+  if(bank >= sizeof sizes / sizeof *sizes || index >= sizes[bank]) return NULL;
+  unsigned table = lorom_pointer(rom + 0x38f16 + 3*bank);
+  const uint8_t *entry = lorom_span(rom, table, 2*(index+1));
+  if(!entry) return NULL;
+  return lorom_span(rom, (table & 0xff0000) + word(entry+2*index), 1);
+}
+
+bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor, const uint8_t *rom) {
+  if(cursor->ended || cursor->script >= FIELD_SCRIPTS) return false;
+  unsigned start = word(rom + 0x38000 + 2*cursor->script);
+  if(start < 0x82e0 || start >= 0x8f16 || cursor->position >= (0x8f16-start)/2) return false;
+  unsigned offset = 0x30000 + start + 2*cursor->position;
+  unsigned code = word(rom+offset);
+  DialogueCursor next = *cursor;
+  next.position++;
+  if((code >> 12) == 13) {
+    next.bank = code & 255;
+    if(next.bank >= 8 || offset+4 > 0x38f16) return false;
+    code = word(rom+offset+2);
+    next.position++;
+  }
+  if(code == 0xffff) {
+    next.ended = true;
+    *cue = (DialogueCue){.kind=DIALOGUE_END};
+  } else if((code >> 12) == 14) {
+    *cue = (DialogueCue){.kind=DIALOGUE_ACTION, .value=code & 0xfff};
+  } else {
+    const uint8_t *text = message(rom, next.bank, code);
+    if(!text) return false;
+    *cue = (DialogueCue){.kind=DIALOGUE_TEXT, .value=code, .text=text};
+  }
+  *cursor = next;
+  return true;
+}

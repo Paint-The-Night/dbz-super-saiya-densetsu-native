@@ -50,7 +50,8 @@ The [field loader](docs/portable.md#field-and-building-arrivals) reads
 and checks movement against the corresponding collision tables.
 [Object loading](docs/portable.md#loading-buildings-and-characters)
 uses story flags to place scenery and characters. The portable tests
-walk to the first house and draw the occupants inside.
+walk to the first house, draw the occupants and select
+[first and repeat dialogue](docs/portable.md#field-dialogue).
 
 The [story party code](docs/portable.md#story-parties) recruits heroes,
 saves and restores their stats, and selects the roster for each of the

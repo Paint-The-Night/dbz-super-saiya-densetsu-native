@@ -63,3 +63,18 @@ bool landing_clear(WorldPoint position, const WorldObject objects[WORLD_SLOTS],
   InteractionQuery query = {.position = position, .facing = FACE_NONE};
   return first_overlap(&query, walkers, WALKER_SLOTS) == WALKER_SLOTS;
 }
+
+unsigned find_speaker(const InteractionQuery *query, const WorldObject walkers[WALKER_SLOTS],
+                      bool acrossCounter) {
+  InteractionQuery search = *query;
+  if(acrossCounter) {
+    switch(search.facing) {
+      case FACE_DOWN: search.position.y += 16; break;
+      case FACE_UP: search.position.y -= 16; break;
+      case FACE_LEFT: search.position.x -= 16; break;
+      case FACE_RIGHT: search.position.x += 16; break;
+      case FACE_NONE: break;
+    }
+  }
+  return first_overlap(&search, walkers, WALKER_SLOTS);
+}

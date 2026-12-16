@@ -1,4 +1,5 @@
 #include "engine/actors.h"
+#include "engine/dialogue.h"
 #include "engine/interaction.h"
 #include "engine/random.h"
 #include "engine/graphics.h"
@@ -70,6 +71,27 @@ int main(void) {
   CHECK(find_contact(&query, objects).kind == CONTACT_BLOCKED);
   query.disabled = true;
   CHECK(find_contact(&query, objects).kind == CONTACT_NONE);
+
+  DialogueBook book = {0};
+  book.speakers[0] = (Conversation){.count=2, .replies={
+    {.forbidden=1, .setFlags=1, .script=19}, {.required=1, .script=21}
+  }};
+  WorldObject people[WALKER_SLOTS] = {
+    {.occupied=true, .position={120,76}, .halfWidth=8, .halfHeight=8}
+  };
+  query = (InteractionQuery){.position={120,100}, .facing=FACE_UP};
+  uint8_t flags[4] = {0};
+  TalkResult reply;
+  TalkContext context = {0};
+  CHECK(talk_to_character(&reply, &book, &query, people, false, context, flags));
+  CHECK(reply.script == 49 && !flags[0]);
+  CHECK(talk_to_character(&reply, &book, &query, people, true, context, flags));
+  CHECK(reply.script == 19 && flags[0] == 1);
+  CHECK(talk_to_character(&reply, &book, &query, people, true, context, flags));
+  CHECK(reply.script == 21);
+  people[0].id = 104;
+  CHECK(!talk_to_character(&reply, &book, &query, people, true, context, flags));
+  CHECK(reply.script == 21 && flags[0] == 1);
 
   ActorPose poses[2] = {{parts, 1, false}, {parts+1, 1, false}};
   Walker walkers[WALKER_SLOTS] = {0};

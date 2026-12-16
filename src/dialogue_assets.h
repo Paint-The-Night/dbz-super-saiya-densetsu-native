@@ -1,0 +1,23 @@
+#ifndef DIALOGUE_ASSETS_H
+#define DIALOGUE_ASSETS_H
+#include "engine/dialogue.h"
+
+enum { FIELD_SCRIPTS = 368 };
+bool load_dialogue_book(DialogueBook *book, const uint8_t *rom);
+
+typedef enum { DIALOGUE_TEXT, DIALOGUE_ACTION, DIALOGUE_END } CueKind;
+typedef struct {
+  CueKind kind;
+  uint16_t value;
+  const uint8_t *text; /* Encoded Japanese message, borrowed from the image. */
+} DialogueCue;
+
+typedef struct {
+  unsigned script, position, bank;
+  bool ended;
+} DialogueCursor;
+
+/* Start with just the selected script number. A menu or other action
+ * can redirect playback. This reads the next sequential request. */
+bool next_dialogue_cue(DialogueCue *cue, DialogueCursor *cursor, const uint8_t *rom);
+#endif

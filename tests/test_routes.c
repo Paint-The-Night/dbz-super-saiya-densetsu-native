@@ -1,3 +1,4 @@
+#include "dialogue_assets.h"
 #include "object_assets.h"
 #include "actor_assets.h"
 #include "battle_assets.h"
@@ -593,7 +594,7 @@ static void test_first_house(void) {
   CHECK(load_actor_assets(&art, rom, 0x100000));
   FieldState field;
   FieldObjects objects;
-  const uint8_t flags[STORY_BYTES] = {0};
+  uint8_t flags[STORY_BYTES] = {0};
   Arrival arrival;
   MapExits exits;
   CHECK(story_arrival(&arrival, rom, 0));
@@ -619,6 +620,34 @@ static void test_first_house(void) {
   frame.count = 0;
   view.camera = field.camera.position;
   CHECK(draw_field_objects(&frame, &art, &objects, view, 16) && frame.count);
+  DialogueBook book;
+  CHECK(load_dialogue_book(&book, rom));
+  for(unsigned i = 0; i < 9; i++) {
+    FieldInput left = {.direction=FACE_LEFT};
+    CHECK(tick_field(&field, &terrain.map, &objects, left, NULL, i).step.moved);
+  }
+  for(unsigned i = 0; i < 32; i++) {
+    FieldInput up = {.direction=FACE_UP};
+    step = tick_field(&field, &terrain.map, &objects, up, NULL, i);
+    if(!step.step.moved) break;
+  }
+  CHECK(step.step.walker && step.step.contact.slot == 0);
+  InteractionQuery query = {.position=field.player.position, .facing=field.player.facing};
+  TalkResult reply;
+  CHECK(talk_to_character(&reply, &book, &query, objects.walkers, false, (TalkContext){0}, flags));
+  CHECK(reply.script == 19 && reply.inserts[0] == 0x4019 && flags[0] == 1);
+  DialogueCursor cursor = {.script=reply.script};
+  DialogueCue cue;
+  const unsigned lines[] = {2,4,3,3};
+  for(unsigned i = 0; i < 4; i++) {
+    CHECK(next_dialogue_cue(&cue, &cursor, rom));
+    CHECK(cue.kind == DIALOGUE_TEXT && cue.text && cue.value == lines[i]);
+    CHECK(cursor.bank == (i == 3 ? 3u : 2u));
+  }
+  CHECK(next_dialogue_cue(&cue, &cursor, rom) && cue.kind == DIALOGUE_ACTION && cue.value == 12);
+  CHECK(next_dialogue_cue(&cue, &cursor, rom) && cue.kind == DIALOGUE_END);
+  CHECK(talk_to_character(&reply, &book, &query, objects.walkers, false, (TalkContext){0}, flags));
+  CHECK(reply.script == 21 && flags[0] == 1);
   CHECK(building_return(&arrival, rom, contact.target));
   CHECK(load_arrival(&terrain, &field, &exits, rom, arrival, 0));
   CHECK(field.player.position.x == 2188 && field.player.position.y == 2692);

@@ -40,4 +40,6 @@ Contact find_walker_contact(const InteractionQuery *query,
                             const WalkerEvent events[WALKER_SLOTS], bool eventBusy);
 bool landing_clear(WorldPoint position, const WorldObject objects[WORLD_SLOTS],
                    const WorldObject walkers[WALKER_SLOTS]);
+unsigned find_speaker(const InteractionQuery *query, const WorldObject walkers[WALKER_SLOTS],
+                      bool acrossCounter);
 #endif

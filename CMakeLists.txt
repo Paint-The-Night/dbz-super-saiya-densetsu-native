@@ -13,7 +13,8 @@ option(DBZ_ENGINE_ONLY "Build the portable engine and its tests alone" OFF)
 enable_testing()
 add_library(dbz_engine STATIC
   src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
-  src/engine/interaction.c src/engine/terrain.c src/engine/world.c src/engine/movement.c src/engine/flight.c
+  src/engine/interaction.c src/engine/dialogue.c src/engine/terrain.c src/engine/world.c
+  src/engine/movement.c src/engine/flight.c
   src/engine/battle.c src/engine/encounter.c src/engine/party.c src/engine/combat.c src/engine/tactics.c src/engine/progression.c)
 target_include_directories(dbz_engine PUBLIC src)
 add_executable(test-engine tests/test_engine.c)
@@ -48,7 +49,8 @@ if(NOT DBZ_TEST_ROM)
   endif()
 endif()
 if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}" AND NOT EMSCRIPTEN)
-  add_executable(test-routes tests/test_routes.c src/rom.c src/terrain_assets.c src/object_assets.c src/actor_assets.c src/battle_assets.c)
+  add_executable(test-routes tests/test_routes.c src/rom.c src/terrain_assets.c src/object_assets.c
+    src/dialogue_assets.c src/actor_assets.c src/battle_assets.c)
   target_link_libraries(test-routes PRIVATE dbz_engine)
   add_test(NAME engine_routes COMMAND test-routes "${DBZ_TEST_ROM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight-event.inputs"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/victory.inputs" "${CMAKE_CURRENT_SOURCE_DIR}/tests/technique.inputs"
@@ -66,7 +68,8 @@ file(GLOB LAKE_SOURCES CONFIGURE_DEPENDS ${LAKE}/*.c)
 list(REMOVE_ITEM LAKE_SOURCES ${LAKE}/cpu.c)
 set(DBZ_CORE_SOURCES
   src/battle_assets.c src/battle_check.c
-  src/flight_check.c src/terrain_assets.c src/object_assets.c src/terrain_check.c src/interaction_check.c
+  src/flight_check.c src/terrain_assets.c src/object_assets.c src/dialogue_assets.c
+  src/terrain_check.c src/interaction_check.c
   src/actor_check.c src/actor_assets.c src/native.c src/rom.c src/i18n.c
   src/text_script.c src/checkpoint.c src/menu_ext.c)
 add_library(dbz_core STATIC ${LAKE_SOURCES} $<TARGET_OBJECTS:lakesnes_cpu> ${DBZ_CORE_SOURCES})

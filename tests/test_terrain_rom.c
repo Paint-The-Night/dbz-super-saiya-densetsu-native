@@ -1,3 +1,4 @@
+#include "dialogue_assets.h"
 #include "actor_assets.h"
 #include "interaction_check.h"
 #include "native.h"
@@ -8,6 +9,7 @@
 
 static uint8_t *rom, ram[8192];
 static unsigned factor, product, x, y;
+static bool clearedColor;
 static TerrainCheck check;
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "x=%u y=%u line %d: %s\n", x, y, __LINE__, #expr); exit(1); } } while(0)
 
@@ -24,7 +26,7 @@ static uint8_t read_byte(void *bus, uint32_t address) {
 static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
   if(address < sizeof ram) ram[address] = value;
-  else if(address == 0x2132) CHECK(value == 0xe0);
+  else if(address == 0x2132) { CHECK(value == 0xe0); clearedColor = true; }
   else if(address == 0x4202) factor = value;
   else if(address == 0x4203) product = factor * value;
   else CHECK(false);
@@ -471,6 +473,109 @@ static void test_population(void) {
   CHECK(!load_room_objects(&objects, rom, BUILDING_COUNT, ram));
 }
 
+static void test_cues(void) {
+  unsigned messages = 0, actions = 0;
+  for(x = 0; x < FIELD_SCRIPTS; x++) {
+    memset(ram, 0, sizeof ram);
+    ram[0x739] = 128;
+    ram[0x73a] = 7;
+    ram[0x72c] = x;
+    ram[0x72d] = x >> 8;
+    DialogueCursor cursor = {.script=x};
+    for(y = 0; y < 64; y++) {
+      DialogueCue cue;
+      CHECK(next_dialogue_cue(&cue, &cursor, rom));
+      call_map(0x01d37a);
+      CHECK(cursor.position == ram[0x72a]+256u*ram[0x72b]);
+      CHECK(cursor.bank == ram[0x733]);
+      unsigned code = ram[0x12]+256u*ram[0x13];
+      if(cue.kind == DIALOGUE_END) {
+        CHECK(code == 0xf000);
+        CHECK(!next_dialogue_cue(&cue, &cursor, rom));
+        break;
+      }
+      if(cue.kind == DIALOGUE_ACTION) {
+        CHECK(code == 0xe000);
+        /* Re-read an action after a bank change so the CPU exposes
+         * the complete command word in the ordinary command path. */
+        if(ram[0x11] == 0xd0) {
+          ram[0x72a]--;
+          call_map(0x01d37a);
+        }
+        CHECK(0xe000u + cue.value == ram[0x10]+256u*ram[0x11]);
+        actions++;
+        continue;
+      }
+      CHECK(!code && cue.value == ram[0x723]+256u*ram[0x724]);
+      call_map(0x01cf3a);
+      CHECK(cue.text == rom + ram[2]*32768 + ram[0]+256u*ram[1]-32768);
+      messages++;
+    }
+    CHECK(y < 64);
+  }
+  CHECK(messages == 685 && actions == 103);
+}
+
+static void test_talk(void) {
+  DialogueBook book;
+  CHECK(load_dialogue_book(&book, rom));
+  InteractionCheck tables = {0};
+  load_interactions(&tables, rom);
+  for(x = 0; x < 105; x++) {
+    unsigned speaker = x == 104 ? 108 : x;
+    for(y = 0; y < 128; y++) {
+      memset(ram, 0, sizeof ram);
+      uint32_t bits = y < 32 ? UINT32_C(1)<<y : y == 32 ? 0 :
+                      y == 33 ? UINT32_MAX : y * UINT32_C(2654435761);
+      for(unsigned i = 0; i < 4; i++) ram[0x170+i] = bits >> (8*i);
+      uint8_t flags[4];
+      memcpy(flags, ram+0x170, sizeof flags);
+      ram[0x1a1] = 128;
+      ram[0x1b2] = 2;
+      ram[0x100] = (y&1) ? 9 : 1;
+      ram[0xb03] = (y&2) ? 14 : 13;
+      TalkContext context = {.hasItem9=y&1, .leaderHp=ram[0xb03]};
+      for(unsigned i = 0; i < 3; i++) {
+        if(!(y & (4u<<i))) continue;
+        unsigned path = i ? i+10 : 5;
+        ram[0xb00+32*i] = 0xc0;
+        ram[0xb1c+32*i] = path;
+        context.presentPaths |= 1u << path;
+      }
+      Facing facing = y%4;
+      ram[0xd59] = facing;
+      ram[0x1a2] = ram[0x1a4] = 128;
+      bool counter = y & 8;
+      ram[0xd88] = counter ? 0x44 : 0;
+      unsigned slot = y%WALKER_SLOTS;
+      uint8_t *p = ram + 0x1180 + 7*slot;
+      p[0] = 128;
+      p[1] = speaker;
+      int distance = counter ? 16 : 0;
+      p[2] = 128 + (facing == FACE_RIGHT ? 4+distance : facing == FACE_LEFT ? -4-distance : 0);
+      p[4] = 128 + (facing == FACE_DOWN ? 4+distance : facing == FACE_UP ? -8-distance : 0);
+      if(y >= 120) p[2] = 32;
+      InteractionQuery query = {.position={128,128}, .facing=facing};
+      FieldObjects objects = read_field_objects(&tables, ram);
+      TalkResult result;
+      CHECK(talk_to_character(&result, &book, &query, objects.walkers, counter, context, flags));
+      CHECK(result.slot == (y >= 120 ? WALKER_SLOTS : slot));
+      clearedColor = false;
+      call_map(0x039ae8);
+      CHECK(result.clearColor == clearedColor);
+      CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+      CHECK(matches_point(0x1a2, query.position));
+      CHECK((result.script != NO_DIALOGUE) == (ram[0x71b] == 128));
+      if(result.script != NO_DIALOGUE) CHECK(result.script == ram[0x72c]+256u*ram[0x72d]);
+      CHECK(result.event == ram[0x1d8] && (result.event != 0) == (ram[0x1648] == 128));
+      CHECK(matches_point(0x1640, (WorldPoint){result.inserts[0],result.inserts[1]}));
+      CHECK(result.showQuantity == (ram[0x1610] == 0x84 && ram[0x1611] == 128 &&
+                                    ram[0x1612] == 255 && ram[0xd53] == 40));
+      CHECK(result.requestService == (ram[0x1d6] == 64 && ram[0x725] == 1));
+    }
+  }
+}
+
 static void test_arrivals(void) {
   Arrival arrival;
   unsigned outside = 0;
@@ -610,6 +715,8 @@ int main(int argc, char **argv) {
   test_field();
   test_landing();
   test_flight();
+  test_cues();
+  test_talk();
   test_population();
   test_arrivals();
   test_layouts();

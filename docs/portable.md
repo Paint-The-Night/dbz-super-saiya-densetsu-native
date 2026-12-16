@@ -95,8 +95,51 @@ set. It checks 7,072 populations and compares the sprite lists for two
 animation phases with all flags clear and all flags set, giving 832
 frame comparisons. The portable route test walks four pixels down and
 28 right from the opening position, faces up, uses the action button,
-enters building 0, draws the interior with its three occupants, then
-calls the ordinary return routine directly.
+enters building 0, draws the interior with its three occupants, selects
+dialogue and calls the ordinary return routine directly.
+
+## Field dialogue
+
+Call `load_dialogue_book` once for the local Rev 1 image. The loader
+expands the forward branches at $03:9EC1 into lists of possible replies.
+Each reply names the flags that must be set or clear, flags to set
+on selection and a script number. The engine can use a custom
+`DialogueBook` without ROM addresses or an interpreter.
+
+`talk_to_character` models the Talk command at $03:9AE8. It uses the
+first character in reach, extending the search by 16 pixels across
+a counter (surface $44). Pass the low four bytes of the same flag
+array used for character placement and a `TalkContext` containing
+the present party paths, leader HP and possession of item 9. Talking
+with nobody in reach selects script 49. Speaker IDs 0–102 use the
+reply table. IDs 103 and 108 request events directly. Other IDs
+outside the verified table return false.
+
+The result includes script selection, two optional text substitutions,
+an event number and requests for additional scene effects. The names
+`showQuantity` and `requestService` are provisional. They represent
+the setup at $03:9CFD and $03:9D26. The CPU tests compare their output
+values. The engine leaves the associated UI and scene transitions to
+the host. Automatic events from walking into characters are handled
+separately by `find_walker_contact`.
+
+For a selected script, initialize a `DialogueCursor` with the script
+number and zero the other fields. Each call to `next_dialogue_cue`
+returns a message, an action or the end of the script. A text cue
+borrows the encoded message from the local image. The reader follows
+the sequential path. It does not execute actions, interpret choices,
+render glyphs or manage the timing of the text box.
+
+The first-house test walks up to the first occupant and asks twice.
+The first talk sets flag 0 and selects script 19, which requests
+messages 2, 4 and 3 from bank selector 2, then message 3 from selector
+3 and action 12. The second talk selects script 21. The test calls
+the second selection directly without executing action 12.
+
+The CPU tests exercise 13,440 Talk cases with different flags, hero
+and item states, facing directions and counter positions. They also
+scan all 368 field scripts against $01:D37A and $01:CF3A, checking
+685 message pointers, 103 action requests and the end markers.
 
 ## Contacts and event selection
 
