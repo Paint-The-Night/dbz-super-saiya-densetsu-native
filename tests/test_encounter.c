@@ -91,6 +91,7 @@ static void test_next_round(void) {
   uint16_t hp = battle.enemies.slots[0].hp;
   CHECK(hp < rival.hp && begin_round(&battle, &hand, cards));
   CHECK(battle.phase == ENTER_COMMANDS && battle.enemies.slots[0].hp == hp);
+  CHECK(!battle.orders.ready);
   confirm_default(&battle);
   CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ENEMY_TURN);
 }
@@ -139,7 +140,35 @@ static void test_failed_reward(void) {
   CHECK(rng.first && battle.phase == VICTORY && battle.heroes[1].experience == 7);
 }
 
+static void test_enemy_tactics(void) {
+  EnemyType fighters[5] = {[0]=types[0], [4]=types[1]};
+  EnemyCatalog roster = {.types=fighters, .typeCount=5};
+  MoveList attacks[5] = {[0]=moves[0], [4]={.count=2, .entries={{0,16,4,0},{2,20,6,4}}}};
+  const uint8_t prices[KI_COST_COUNT] = {[2]=4};
+  BattleRules custom = {&roster, attacks, prices, growth};
+  Hero heroes[ALLY_SLOTS] = {hero};
+  EnemyParty party = {.count=1, .slots={rival}};
+  party.slots[0].type = 4;
+  party.slots[0].card = (BattleCard){7,2,5};
+  PlayerHand hand = {.count=1, .cards={{2,2,3}}};
+  for(unsigned ki = 3; ki <= 4; ki++) {
+    party.slots[0].ki = ki;
+    Encounter battle;
+    CHECK(begin_encounter(&battle, custom, 0, heroes, &party, &hand));
+    CHECK(!battle.plans[0].moveIndex);
+    confirm_default(&battle);
+    RandomStreams rng = {0};
+    CHECK(prepare_round_moves(&battle, &rng));
+    CHECK(battle.orders.enemies[0].move.id == (ki == 4 ? 2 : 0));
+    TurnResult turn;
+    CHECK(play_turn(&battle, &rng, (TurnInput){.blockReactions=true}, &turn));
+    CHECK(turn.actor.side == ENEMY_TURN && turn.move.strength == (ki == 4 ? 6 : 4));
+    CHECK(battle.enemies.slots[0].ki == (ki == 4 ? 0 : 3));
+  }
+}
+
 int main(void) {
+  test_enemy_tactics();
   test_counter();
   test_failed_reward();
   test_retarget_and_growth();

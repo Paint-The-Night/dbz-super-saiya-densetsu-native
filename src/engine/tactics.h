@@ -33,6 +33,8 @@ typedef struct {
 typedef struct {
   uint8_t id, family;
   bool transform;
+  /* Type 51 inherits the last affordability check or family lookup. */
+  uint8_t nextMask, rejectedOffset;
 } MoveOverride;
 
 /* A rejected override can still use a one-time opportunity. A family

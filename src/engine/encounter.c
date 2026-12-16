@@ -7,6 +7,7 @@ static bool valid_type(const BattleRules *rules, unsigned type) {
 }
 
 static void open_commands(Encounter *b) {
+  b->orders = (RoundOrders){0};
   b->round = (BattleRound){0};
   b->menu = (CommandMenu){0};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
@@ -71,6 +72,80 @@ bool battle_confirm(Encounter *b, unsigned cursor) {
   return true;
 }
 
+/* A round commits every move before initiative. Later damage and Ki
+ * changes must not influence decisions already made for slower actors. */
+static bool prepare_move(Encounter *b, TacticalView *view, bool enemyActs,
+                         unsigned slot, RandomStreams *rng, PlannedMove *out) {
+  const Hero *hero = &b->heroes[slot];
+  const Enemy *enemy = slot < ENEMY_SLOTS ? &b->enemies.slots[slot] : NULL;
+  BattleCard card = enemyActs ? enemy->card : b->round.allies[slot].card;
+  unsigned index = enemyActs ? b->plans[slot].moveIndex : b->menu.moveIndices[slot];
+  if(!enemyActs && card.suit != 5) index = 0;
+  view->slot = slot;
+  view->type = enemyActs ? enemy->type : hero->type;
+  view->ki = enemyActs ? enemy->ki : hero->ki;
+  view->attackRank = card.attack;
+  view->enemyHp = enemy ? enemy->hp : 0;
+  view->enemyMaxHp = enemy ? enemy->maxHp : 0;
+  const MoveList *moves = &b->rules.moves[view->type];
+  if(index >= moves->count) return false;
+  unsigned family = moves->entries[index].id;
+  /* A tiered move leaves its family pending until the next override.
+   * A declined override also sets the pending bit (KEEP_MOVE is 255). */
+  if(family >= 0x38 && family <= 0x3e) b->lookupFamily = family | 128;
+  view->priorFamily = b->lookupFamily & 128 ? b->lookupFamily & 127 : 0;
+  MoveOverride decision = {KEEP_MOVE, KEEP_MOVE, false, view->previousMask, 0};
+  if(card.suit == 5 && (enemyActs || b->autoHeroes)) {
+    if(enemyActs && (view->type == 0x39 || view->type == 0x3a)) {
+      decision = (MoveOverride){.family=b->lookupFamily, .nextMask=b->lookupFamily};
+    } else {
+      decision = choose_override(view, &b->tactics, b->rules.kiCosts, rng);
+      b->lookupFamily = decision.family;
+    }
+    view->previousMask = decision.nextMask;
+  }
+  if(!finish_move(moves, index, decision, view, &b->tactics, &out->move) ||
+     out->move.id >= KI_COST_COUNT) return false;
+  out->transform = decision.transform;
+  unsigned id = out->move.id;
+  out->groupAttack = id == 0x12 || id == 0x1c || id == 0x23 || id == 0x27;
+  return true;
+}
+
+static bool plan_moves(Encounter *b, RandomStreams *rng) {
+  TacticalView view = {.enemyCount=b->enemies.count, .previousMask=b->previousMask};
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) view.enemyPower[i] = b->enemies.slots[i].power;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &b->heroes[i];
+    if(!hero->active) continue;
+    view.heroCount = i + 1;
+    view.heroes[i] = (TacticalHero){
+      .active=hero->hp != 0, .marked=b->marked[i], .path=hero->path,
+      .school=b->rules.catalog->types[hero->type].school, .power=hero->power,
+      .hp=hero->hp, .maxHp=hero->maxHp, .maxKi=hero->maxKi
+    };
+  }
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(b->round.allies[i].state == READY_TO_ACT &&
+       !prepare_move(b, &view, false, i, rng, &b->orders.heroes[i])) return false;
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++)
+    if(b->round.enemies[i].state == READY_TO_ACT &&
+       !prepare_move(b, &view, true, i, rng, &b->orders.enemies[i])) return false;
+  b->orders.ready = true;
+  return true;
+}
+
+bool prepare_round_moves(Encounter *battle, RandomStreams *rng) {
+  if(battle->phase != TAKING_TURNS) return false;
+  if(battle->orders.ready) return true;
+  Encounter b = *battle;
+  RandomStreams rolls = *rng;
+  if(!plan_moves(&b, &rolls)) return false;
+  *battle = b;
+  *rng = rolls;
+  return true;
+}
+
 static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
   if(hero) {
     b->round.allies[slot].state = UNCOMMITTED;
@@ -122,10 +197,10 @@ static bool resolve_turn(Encounter *b, TurnInput input, TurnResult *out) {
     .attackNumber=record_target(&b->sequence, enemyActs, out->target)
   };
   unsigned type = enemyActs ? enemy->type : hero->type;
-  unsigned index = enemyActs ? b->plans[foe].moveIndex : b->menu.moveIndices[ally];
   const MoveList *moves = &b->rules.moves[type];
-  if(!resolve_move(moves, index, strike.attacker.card.attack, false, 0, &out->move) ||
-     out->move.id >= KI_COST_COUNT) return false;
+  PlannedMove order = enemyActs ? b->orders.enemies[foe] : b->orders.heroes[ally];
+  if(order.groupAttack || order.transform) return false;
+  out->move = order.move;
   strike.attacker.strength = out->move.strength;
   out->accuracy = (Accuracy){
     .attacker=strike.attacker, .target=strike.target, .attackNumber=strike.attackNumber,
@@ -178,6 +253,7 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
   if(battle->phase != TAKING_TURNS) return false;
   Encounter b = *battle;
   RandomStreams rolls = *rng;
+  if(!b.orders.ready && !plan_moves(&b, &rolls)) return false;
   TurnResult out = {.actor=next_turn(&b.round, &rolls)};
   if(out.actor.side == ROUND_OVER) b.phase = NEED_CARDS;
   else if(!resolve_turn(&b, input, &out)) return false;

@@ -234,6 +234,58 @@ static bool predict_enemy_commands(BattleCheck *c, const uint8_t *ram) {
   return true;
 }
 
+static TacticalMemory read_tactics(const uint8_t *ram) {
+  return (TacticalMemory){
+    .specialUsed=ram[0x10c1], .recoveryUsed=ram[0x10c2], .thresholdsChecked=ram[0x10c3],
+    .surcharge=ram[0xc36]&128, .charging=ram[0xc37]&128,
+    .continuing=ram[0xc37]&64, .chargeCount=ram[0xc37]&15
+  };
+}
+
+static bool predict_orders(BattleCheck *c, const uint8_t *ram) {
+  Encounter battle = {
+    .rules={&c->assets.catalog, c->assets.moves, c->assets.kiCosts, c->assets.growth},
+    .phase=TAKING_TURNS, .tactics=read_tactics(ram), .autoHeroes=ram[0xd81]&128,
+    .previousMask=ram[0x10], .lookupFamily=ram[0xd84]
+  };
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const uint8_t *p = ram + 0xb00 + 32*i;
+    battle.heroes[i] = read_hero(p);
+    battle.marked[i] = p[0]&2;
+    if((battle.heroes[i].active || (p[24]&128)) && p[1] >= REV1_ENEMIES) return false;
+    if(!(p[24]&128)) continue;
+    battle.round.allies[i] = read_initiative(p, true);
+    battle.round.allies[i].state = READY_TO_ACT;
+    battle.menu.moveIndices[i] = p[18];
+  }
+  battle.enemies.count = ram[0xea0];
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    const uint8_t *p = ram + 0xe00 + 32*i;
+    battle.enemies.slots[i] = (Enemy){
+      .type=p[1], .hp=word(p+3), .maxHp=word(p+10), .ki=word(p+5),
+      .power=triple(p+7), .card={p[20], p[21], p[22]}
+    };
+    if(!(p[24]&128)) continue;
+    if(p[1] >= REV1_ENEMIES) return false;
+    battle.round.enemies[i].state = READY_TO_ACT;
+    battle.plans[i].moveIndex = p[18];
+  }
+  c->orderRng = streams(ram);
+  if(!prepare_round_moves(&battle, &c->orderRng)) return false;
+  c->orders = battle.orders;
+  return true;
+}
+
+static bool same_orders(const PlannedMove *orders, unsigned count, const uint8_t *p) {
+  for(unsigned i = 0; i < count; i++, p += 32) {
+    if(!(p[24]&128)) continue;
+    ResolvedMove move = orders[i].move;
+    if(p[18] != move.id || p[29] != move.parameter || p[30] != move.strength ||
+       (orders[i].groupAttack && !(p[24]&8))) return false;
+  }
+  return true;
+}
+
 static bool predict_override(BattleCheck *c, const uint8_t *ram, unsigned type, unsigned y) {
   if(type >= REV1_ENEMIES || y%32 || y >= ALLY_SLOTS*32 || ram[0x1bb] > ALLY_SLOTS)
     return false;
@@ -252,11 +304,7 @@ static bool predict_override(BattleCheck *c, const uint8_t *ram, unsigned type, 
       .path=p[28], .school=p[27], .active=(p[0]&0xc0)==0xc0, .marked=(p[0]&2)!=0
     };
   }
-  c->tactics = (TacticalMemory){
-    .specialUsed=ram[0x10c1], .recoveryUsed=ram[0x10c2], .thresholdsChecked=ram[0x10c3],
-    .surcharge=ram[0xc36]&128, .charging=ram[0xc37]&128,
-    .continuing=ram[0xc37]&64, .chargeCount=ram[0xc37]&15
-  };
+  c->tactics = read_tactics(ram);
   c->decisionRng = streams(ram);
   c->decision = choose_override(&view, &c->tactics, c->assets.kiCosts, &c->decisionRng);
   c->decisionActor = 0xb01 + y;
@@ -309,6 +357,18 @@ static void predict_ki(BattleCheck *c, const uint8_t *ram) {
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type, unsigned y) {
   switch(site) {
+    case 0x0580c1:
+      c->orders.ready = false;
+      if(!mapped || !predict_orders(c, ram)) c->skipped++;
+      break;
+    case 0x0580c9:
+      if(!c->orders.ready) return;
+      c->failed |= !same_orders(c->orders.heroes, ALLY_SLOTS, ram+0xb00) ||
+                   !same_orders(c->orders.enemies, ENEMY_SLOTS, ram+0xe00) ||
+                   !same_streams(c->orderRng, ram);
+      c->rounds++;
+      c->orders.ready = false;
+      break;
     case 0x0389f2:
       c->deciding = mapped && predict_override(c, ram, type, y);
       if(!c->deciding) c->skipped++;

@@ -1,7 +1,7 @@
 #ifndef ENGINE_ENCOUNTER_H
 #define ENGINE_ENCOUNTER_H
 #include "progression.h"
-#include "combat.h"
+#include "tactics.h"
 
 /* The catalog and parallel move lists must outlive the encounter. */
 typedef struct {
@@ -10,6 +10,16 @@ typedef struct {
   const uint8_t *kiCosts;
   const GrowthPath *growth;
 } BattleRules;
+
+typedef struct {
+  ResolvedMove move;
+  bool groupAttack, transform;
+} PlannedMove;
+
+typedef struct {
+  PlannedMove heroes[ALLY_SLOTS], enemies[ENEMY_SLOTS];
+  bool ready;
+} RoundOrders;
 
 typedef enum { NO_BATTLE, ENTER_COMMANDS, TAKING_TURNS, NEED_CARDS, VICTORY, DEFEAT } BattlePhase;
 typedef struct {
@@ -22,6 +32,10 @@ typedef struct {
   BattleRound round;
   CommandMenu menu;
   EnemyCommand plans[ENEMY_SLOTS];
+  RoundOrders orders;
+  TacticalMemory tactics;
+  bool autoHeroes, marked[ALLY_SLOTS];
+  uint8_t previousMask, lookupFamily;
   AttackSequence sequence;
   BattleRewards rewards;
 } Encounter;
@@ -55,6 +69,9 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
                      const PlayerHand *hand);
 bool begin_round(Encounter *battle, const PlayerHand *hand, const BattleCard cards[ENEMY_SLOTS]);
 bool battle_confirm(Encounter *battle, unsigned cursor);
+/* Optional preview after commands. The first turn also prepares orders
+ * if needed. Repeating this call does not consume additional draws. */
+bool prepare_round_moves(Encounter *battle, RandomStreams *rng);
 /* Resolve one ordinary single-target turn. On invalid input, the entire
  * encounter, initiative seeds and output stay unchanged. */
 bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResult *result);

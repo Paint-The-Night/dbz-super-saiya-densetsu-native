@@ -84,7 +84,7 @@ The portable library contains [input and menu handling](src/engine/input.h),
 tile layout](src/engine/graphics.h) and [random streams and effect setup](src/engine/random.h).
 The desktop and browser hosts share keyboard mapping and button updates.
 The browser also uses timed presses and menu decisions. Desktop `--verify`
-compares terrain, sprites, interactions, battle setup, turn order, accuracy,
+compares terrain, sprites, interactions, battle setup, planned moves, turn order, accuracy,
 follow-ups, counters, damage, HP, Ki and experience with the running game. The original timed
 code still drives gameplay. See [portable C verification](docs/portable.md)
 for the exact comparisons and their limits.

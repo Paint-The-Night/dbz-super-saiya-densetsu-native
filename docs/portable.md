@@ -514,6 +514,40 @@ strength. These tests exclude basic-only lists and the separate
 enemy path for transformed types $39 and $3A. The host still handles
 combat dispatch, special effects and animation scripts.
 
+### Choosing moves for the whole round
+
+At $05:80C1 the game calls $03:90A6 for heroes, followed by $03:9105
+for enemies. `prepare_round_moves` processes committed fighters in that
+order, from the lowest slot upwards. Every actor chooses before the first
+initiative comparison. The decisions persist even when a faster fighter
+changes the HP or Ki that informed a choice.
+
+Suit 5 permits an override for enemies. Heroes also require automatic
+control (`autoHeroes`). Enemy types $39 and $3A select move zero and
+reuse the previous family lookup. Some other choices share state too.
+
+- A failed Ki check can keep the original ID after the attack rank
+  has already advanced the strength and accuracy rows.
+- Type 51 inherits the previous affordability check or family lookup
+  as its mask. Supply `previousMask` when the first choice depends on
+  an earlier scene. A tiered family can carry into the next selection.
+- Moves $12, $1C, $23 and $27 set a group flag. The engine reports
+  these and requests to transform in the planned orders. Ordinary
+  single-target execution stops before applying either effect.
+
+The ROM comparison in `test_round_orders` covers three synthetic
+lineups of two heroes and five enemies across 1,024 cases each.
+In 2,488 rounds the selected IDs, accuracy parameters, strengths,
+group flags, shared family, special-use mask and random streams agree.
+In 584 rounds the reference lookup requests a family absent from
+the fighter's list. The test stops before that scan, and requires C
+to reject the same round without committing decisions or random draws.
+These synthetic cases do not establish how often that can occur in play.
+
+Desktop verification records `round_move_checks`. It predicts the
+orders at $05:80C1 from the live roster and committed cards, then
+checks the resulting moves and random streams at $05:80C9.
+
 ## Ki after an attack
 
 `spend_ki` models the payment at $05:9CAF through $05:9D4A. The
@@ -614,7 +648,9 @@ readers and executes no cartridge instructions.
    each type, Ki costs and growth paths alive throughout the encounter.
 2. In `ENTER_COMMANDS`, inspect `menu.step` and pass a cursor position
    to `battle_confirm`. Only a committed command consumes a card.
-3. In `TAKING_TURNS`, call `play_turn` with the initiative streams and
+3. In `TAKING_TURNS`, optionally call `prepare_round_moves` to inspect
+   the orders. Otherwise the first turn prepares them. Repeated previews
+   reuse the choices. Call `play_turn` with the random streams and
    a `TurnInput`. The engine chooses the actor, resolves a target, applies
    the attack and any reaction, and charges Ki. A failed turn leaves the
    encounter, streams and result untouched.
@@ -625,7 +661,7 @@ readers and executes no cartridge instructions.
 
 Use this loop only for ordinary attacks and damaging techniques with
 one target. It does not dispatch special effects, transformations,
-multi-target moves or fighter-specific tactical overrides. The caller
+multi-target moves or battle animations. The caller
 must keep those actions out of this path. See `tests/test_encounter.c`
 for synthetic battles and `tests/test_routes.c` for recorded inputs.
 The latter supplies scene delays, encounter seeds and reaction samples

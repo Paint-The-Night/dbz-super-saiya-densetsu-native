@@ -1,11 +1,13 @@
 #ifndef BATTLE_CHECK_H
 #define BATTLE_CHECK_H
 #include "battle_assets.h"
-#include "engine/combat.h"
-#include "engine/tactics.h"
+#include "engine/encounter.h"
 
 typedef struct BattleCheck {
   BattleAssets assets;
+  RoundOrders orders;
+  RandomStreams orderRng;
+  unsigned rounds;
   TacticalMemory tactics;
   MoveOverride decision;
   RandomStreams decisionRng;

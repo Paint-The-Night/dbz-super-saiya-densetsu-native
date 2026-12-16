@@ -1,3 +1,4 @@
+#include "engine/encounter.h"
 #include "battle_check.h"
 #include "native.h"
 #include "rom.h"
@@ -41,12 +42,24 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
 static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 
 static CommandStep prompt;
+static bool missingFamily;
 static void run(unsigned routine) {
   entry = routine;
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle, .a=type,
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=0x1ff, .mf=true, .i=true};
   for(unsigned i = 0; i < 40000; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(pc == 0x038838 && (entry == 0x0390a6 || entry == 0x039105)) {
+      /* Stop the reference lookup before it scans beyond the move list. */
+      unsigned list = ram[0x1a] + 256u*ram[0x1b] + 65536u*ram[0x1c];
+      unsigned count = read_byte(NULL, list);
+      unsigned row = 1;
+      while(row <= count && read_byte(NULL, list+row) != ram[0x10]) row++;
+      if(row > count) {
+        missingFamily = true;
+        return;
+      }
+    }
     observe_battle(&check, pc, ram, true, cpu.a, cpu.y);
     if(check.failed) {
       fprintf(stderr, "score %u/%u flags %x/%x effects %x/%x action %x\n",
@@ -354,6 +367,82 @@ static void test_tactics(void) {
     }
   }
   CHECK(check.decisions == REV1_ENEMIES * 1024);
+}
+
+static void check_order(const PlannedMove *order, unsigned actor) {
+  CHECK(ram[actor+18] == order->move.id);
+  CHECK(ram[actor+29] == order->move.parameter && ram[actor+30] == order->move.strength);
+  CHECK(!!(ram[actor+24] & 8) == order->groupAttack);
+}
+
+static void test_round_orders(void) {
+  const BattleAssets *assets = &check.assets;
+  BattleRules rules = {&assets->catalog, assets->moves, assets->kiCosts, assets->growth};
+  const unsigned kinds[][5] = {{56, 47, 51, 2, 2}, {56, 47, 51, 4, 10}, {56, 47, 51, 57, 58}};
+  unsigned rejected = 0;
+  for(unsigned trial = 0; trial < 3072; trial++) {
+    unsigned party = trial / 1024, n = trial % 1024;
+    memset(ram, 0, sizeof ram);
+    Encounter b = {.phase=TAKING_TURNS, .rules=rules, .autoHeroes=n&1};
+    ram[0xd81] = b.autoHeroes ? 128 : 0;
+    ram[0x1bb] = 2;
+    ram[0xea0] = b.enemies.count = ENEMY_SLOTS;
+    for(unsigned i = 0; i < 2 + ENEMY_SLOTS; i++) {
+      bool enemy = i >= 2;
+      unsigned slot = enemy ? i-2 : i;
+      type = enemy ? kinds[party][slot] : i ? 2 : 56;
+      unsigned actor = (enemy ? 0xe00 : 0xb00) + slot*32;
+      unsigned hp = n & 2 ? 50 : 51;
+      unsigned ki = n & 4 ? 80 : 3;
+      unsigned rank = 1 + ((n / 8 + i) % 8);
+      unsigned suit = n & (64u << (i%4)) ? 5 : 3;
+      place(actor, 400);
+      ram[actor+1] = type;
+      ram[actor+3] = hp;
+      ram[actor+5] = ki;
+      ram[actor+10] = 100;
+      ram[actor+18] = 0;
+      ram[actor+20] = rank;
+      ram[actor+22] = suit;
+      ram[actor+24] = 128;
+      ram[actor+27] = assets->types[type].school;
+      ram[actor+28] = 1;
+      Initiative ready = {{rank,0,suit},0,READY_TO_ACT};
+      if(enemy) {
+        b.enemies.slots[slot] = (Enemy){.present=true, .type=type, .card=ready.card,
+          .hp=hp, .maxHp=100, .ki=ki, .power=400};
+        b.round.enemies[slot] = ready;
+      } else {
+        b.heroes[slot] = (Hero){.active=true, .type=type, .hp=hp, .maxHp=100,
+          .ki=ki, .path=1, .power=400};
+        b.round.allies[slot] = ready;
+      }
+    }
+    seed(n, 123);
+    RandomStreams rng = {n, 123};
+    bool prepared = prepare_round_moves(&b, &rng);
+    unsigned before = check.rounds;
+    if(prepared) observe_battle(&check, 0x0580c1, ram, true, 0, 0);
+    missingFamily = false;
+    run(0x0390a6);
+    if(!missingFamily) run(0x039105);
+    CHECK(prepared == !missingFamily);
+    if(!prepared) {
+      CHECK(!b.orders.ready && rng.first == n);
+      rejected++;
+      continue;
+    }
+    observe_battle(&check, 0x0580c9, ram, true, 0, 0);
+    CHECK(!check.failed && check.rounds == before + 1);
+    for(unsigned i = 0; i < 2; i++) check_order(&b.orders.heroes[i], 0xb00 + i*32);
+    for(unsigned i = 0; i < ENEMY_SLOTS; i++) check_order(&b.orders.enemies[i], 0xe00 + i*32);
+    CHECK(rng.first == ram[0x2f]+256u*ram[0x30] && rng.second == ram[0x31]+256u*ram[0x32]);
+    CHECK(b.tactics.specialUsed == ram[0x10c1]);
+    CHECK(b.lookupFamily == ram[0xd84]);
+    RandomStreams saved = rng;
+    CHECK(prepare_round_moves(&b, &rng) && saved.first == rng.first);
+  }
+  CHECK(rejected == 584);
 }
 
 static void test_move_overrides(void) {
@@ -785,6 +874,7 @@ int main(int argc, char **argv) {
   CHECK(check.backdrops == 92 + 46);
   test_tactics();
   test_move_overrides();
+  test_round_orders();
   test_openings();
   test_substitution();
   test_experience();

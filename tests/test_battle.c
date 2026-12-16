@@ -159,7 +159,13 @@ static void test_tactics(void) {
   MoveOverride move = choose_override(&v, &memory, costs, &rng);
   CHECK(move.family == 0x39 && move.id == 10);
   v.ki--;
-  CHECK(choose_override(&v, &memory, costs, &rng).id == KEEP_MOVE);
+  move = choose_override(&v, &memory, costs, &rng);
+  CHECK(move.id == KEEP_MOVE && move.nextMask == 10 && move.rejectedOffset == 2);
+  MoveList tiers = {.count=4, .entries={{0,16,4,0},{0x39,14,12,4},{255,14,14,0},{255,14,26,0}}};
+  ResolvedMove basic;
+  CHECK(finish_move(&tiers, 0, move, &v, &memory, &basic));
+  CHECK(!basic.id && basic.parameter == 14 && basic.strength == 14);
+  CHECK(!finish_move(&tiers, 1, move, &v, &memory, &basic));
 
   /* A direct replacement can retain the family of the original card. */
   MoveList moves = {.count=3, .entries={{0,0,4,0},{0x38,2,10,4},{255,3,12,0}}};

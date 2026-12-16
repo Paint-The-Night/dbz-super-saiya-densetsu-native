@@ -90,11 +90,16 @@ static unsigned select_move(const TacticalView *v, TacticalMemory *m, RandomStre
 
 MoveOverride choose_override(const TacticalView *v, TacticalMemory *m,
                              const uint8_t costs[KI_COST_COUNT], RandomStreams *rng) {
-  MoveOverride result = {KEEP_MOVE, KEEP_MOVE, false};
+  MoveOverride result = {KEEP_MOVE, KEEP_MOVE, false, v->previousMask, 0};
+  if(v->priorFamily) result.family = v->priorFamily;
   if(v->slot >= ALLY_SLOTS || v->heroCount > ALLY_SLOTS) return result;
   unsigned family = select_move(v, m, rng);
+  if(v->type == 47) result.nextMask = 128u >> v->slot;
   if(family == KEEP_MOVE) return result;
-  unsigned id = attack_variant(family, v->attackRank).id;
+  MoveVariant variant = attack_variant(family, v->attackRank);
+  unsigned id = variant.id;
+  if(family != id) result.family = family;
+  result.nextMask = id;
   if(id == 0x33) {
     result.transform = true;
     m->surcharge = true;
@@ -110,17 +115,36 @@ MoveOverride choose_override(const TacticalView *v, TacticalMemory *m,
       m->continuing = true;
     }
     if(!enough) return result;
-  } else if(v->ki < costs[id]) return result;
+  } else if(v->ki < costs[id]) {
+    /* The tier selection already advanced the parameter and strength
+     * lookup before the Ki check rejected the replacement. */
+    result.rejectedOffset = variant.offset;
+    return result;
+  }
   result.id = id;
   result.family = v->priorFamily && family == id ? v->priorFamily : family;
+  result.nextMask = result.family;
   return result;
 }
 
 bool finish_move(const MoveList *moves, unsigned index, MoveOverride decision,
                  const TacticalView *view, const TacticalMemory *memory,
                  ResolvedMove *move) {
-  if(decision.id == KEEP_MOVE)
-    return resolve_move(moves, index, view->attackRank, memory->charging, memory->chargeCount, move);
+  if(decision.id == KEEP_MOVE) {
+    ResolvedMove original;
+    if(!resolve_move(moves, index, view->attackRank, memory->charging, memory->chargeCount,
+                     &original)) return false;
+    if(decision.rejectedOffset) {
+      unsigned family = moves->entries[index].id;
+      unsigned row = index + attack_variant(family, view->attackRank).offset +
+                     (family == 0x35 && original.id == 0x36) + decision.rejectedOffset;
+      if(row >= moves->count) return false;
+      original.parameter = moves->entries[row].parameter;
+      original.strength = moves->entries[row].strength;
+    }
+    *move = original;
+    return true;
+  }
   if(!moves || moves->count > MAX_MOVES) return false;
   for(unsigned i = 0; i < moves->count; i++) {
     const BattleMove *row = &moves->entries[i];

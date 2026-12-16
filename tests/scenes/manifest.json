@@ -110,6 +110,7 @@
         "flight_skipped": 0,
         "player_card_checks": 5,
         "enemy_command_checks": 0,
+        "round_move_checks": 0,
         "initiative_checks": 0,
         "accuracy_checks": 0,
         "follow_up_checks": 0,
@@ -151,6 +152,7 @@
       "verify": true,
       "extended": true,
       "expected_counts": {
+        "round_move_checks": 1,
         "initiative_checks": 1,
         "accuracy_checks": 1,
         "follow_up_checks": 1,
@@ -175,6 +177,7 @@
       "verify": true,
       "extended": true,
       "expected_counts": {
+        "round_move_checks": 1,
         "initiative_checks": 1,
         "accuracy_checks": 1,
         "follow_up_checks": 0,
@@ -208,6 +211,7 @@
         "last_defeat_total": 7,
         "player_card_checks": 7,
         "enemy_command_checks": 1,
+        "round_move_checks": 1,
         "initiative_checks": 2,
         "ki_checks": 2,
         "ki_spent": 0,
