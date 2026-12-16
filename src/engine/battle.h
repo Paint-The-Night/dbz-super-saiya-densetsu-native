@@ -61,6 +61,22 @@ typedef struct {
 
 BattleCard draw_player_card(const PlayerDeck *deck, RandomStreams *rng, uint8_t phase);
 void refill_hand(PlayerHand *hand, const PlayerDeck *deck, RandomStreams *rng, uint8_t phase);
+
+typedef enum {
+  MAX_ATTACK_CARD = 10, MAX_DEFENSE_CARD = 11, TECHNIQUE_CARD = 12, REDRAW_CARD = 13
+} HandItem;
+
+typedef struct {
+  unsigned type, slot, elapsed;
+} HandChange;
+
+bool can_change_hand(const PlayerHand *hand, unsigned type, unsigned slot);
+bool hand_card_hidden(const HandChange *change, unsigned slot);
+/* Call once per update after confirming a valid target. Return true after
+ * the reveal delay, when the support item can be removed. */
+bool tick_hand_change(HandChange *change, PlayerHand *hand, const PlayerDeck *deck,
+                      RandomStreams *rng, uint8_t phase);
+
 bool play_card(PlayerHand *hand, unsigned index, BattleCard *played);
 
 typedef enum {

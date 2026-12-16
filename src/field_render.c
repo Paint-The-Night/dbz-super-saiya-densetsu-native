@@ -61,10 +61,10 @@ static void draw_portrait(BattleImage *image, const Portrait *face, unsigned x) 
 }
 
 static void draw_card(BattleImage *image, const FieldGame *game, BattleCard card,
-                      unsigned left, bool selected) {
+                      unsigned left, unsigned baseline, bool selected) {
   uint16_t tiles[6][4];
   if(!battle_card_tiles(tiles, game->rom, card)) return;
-  unsigned top = selected ? 170 : 174;
+  unsigned top = selected ? baseline-4 : baseline;
   if(selected) box(image, left-2, top-2, 36, 52, GOLD);
   for(unsigned y = 0; y < 48; y++) {
     for(unsigned x = 0; x < 32; x++) {
@@ -180,7 +180,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   for(unsigned i = 0; i < battle->hand.count; i++) {
     bool selected = entering && menu->step != CHOOSE_HERO &&
                     (menu->step == CHOOSE_CARD ? menu->cursor : menu->card) == i;
-    draw_card(&image, game, battle->hand.cards[i], 16+48*i, selected);
+    draw_card(&image, game, battle->hand.cards[i], 16+48*i, 174, selected);
   }
   memset(screen, 0, sizeof(FieldScreen));
   paint_panel(screen, &image, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
@@ -328,6 +328,10 @@ static bool paint_shop(const FieldGame *game, FieldScreen screen) {
 
 static const char *card_description(unsigned type) {
   switch(type) {
+    case MAX_ATTACK_CARD: return "SET ATTACK TO 8";
+    case MAX_DEFENSE_CARD: return "SET DEFENSE TO 8";
+    case TECHNIQUE_CARD: return "CHANGE SUIT TO TECHNIQUE";
+    case REDRAW_CARD: return "REDRAW ALL FIVE CARDS";
     case FULL_HP_CARD: return "RESTORE ALL HP";
     case HP_50_CARD: return "RESTORE 50 HP";
     case HP_25_CARD: return "RESTORE 25 HP";
@@ -336,6 +340,30 @@ static const char *card_description(unsigned type) {
     case FULL_RECOVERY_CARD: return "RESTORE ALL HP AND KI";
     default: return NULL;
   }
+}
+
+static const char *draw_hand_item(BattleImage *panel, const FieldGame *game, unsigned type) {
+  const Encounter *battle = &game->battle.encounter;
+  const PlayerHand *hand = battle->phase == NO_BATTLE ? &game->battle.party.hand : &battle->hand;
+  bool picking = game->bag.mode == BAG_HAND;
+  bool changing = game->bag.mode == BAG_CHANGING_HAND;
+  bool available = false;
+  box(panel, 0, 0, FIELD_WIDTH, 56, NAVY);
+  for(unsigned i = 0; i < hand->count; i++) {
+    if(can_change_hand(hand, type, i)) available = true;
+    unsigned x = 16+48*i;
+    if(changing && hand_card_hidden(&game->bag.change, i)) {
+      box(panel, x, 6, 32, 48, CREAM);
+      box(panel, x+2, 8, 28, 44, RED);
+    } else {
+      bool selected = (picking || changing) && (type == REDRAW_CARD || i == game->bag.change.slot);
+      draw_card(panel, game, hand->cards[i], x, 6, selected);
+    }
+  }
+  if(changing) return "APPLYING CARD";
+  if(!available) return "NO VALID TARGET   X RETURN";
+  if(!picking) return type == REDRAW_CARD ? "Z REVIEW HAND   X RETURN" : "Z CHOOSE CARD   X RETURN";
+  return type == REDRAW_CARD ? "Z REDRAW   X BACK" : "ARROWS SELECT CARD   Z USE   X BACK";
 }
 
 static bool paint_bag(const FieldGame *game, FieldScreen screen) {
@@ -360,7 +388,8 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
     paint_page(game, screen, &view);
     unsigned type = cards->cards[slot].type;
     description = card_description(type);
-    if(!description) description = "EFFECT NOT IMPLEMENTED";
+    if(type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) action = draw_hand_item(&panel, game, type);
+    else if(!description) description = "EFFECT NOT IMPLEMENTED";
     else if(game->bag.mode == BAG_RECOVER) action = "RECOVERING";
     else if(choosing) action = "ARROWS SELECT HERO   Z USE   X BACK";
     else {

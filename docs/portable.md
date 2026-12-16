@@ -936,6 +936,32 @@ level 2 and returning to the field after victory. The host currently
 resumes command selection without spending a turn. Full menu timing
 and integration with later transformations still need verification.
 
+### Support cards that change the hand
+
+Use the same inventory on the field or before committing a battle
+command. The field hand carries into the next encounter. In combat,
+the item acts on the active hand. The host skips ineligible targets
+and consumes one item when the effect completes.
+
+| Item | Effect | Update of change | Total updates |
+| --- | --- | --- | --- |
+| 10 | Set attack to 8 | 128 | 224 |
+| 11 | Set defense to 8 | 96 | 192 |
+| 12 | Set suit to technique (5) | 96 | 192 |
+| 13 | Replace all five cards | 96 | 256 |
+
+The timing starts on the first update after confirmation. The redraw
+hides one card every 16 updates starting at update 16 and reveals each
+128 updates later. The host draws a temporary red back for hidden cards.
+
+The ROM test enters $01:DBDC for 80 trials per effect. It checks
+rejection when the selected value is already set. On accepted uses it
+compares all five cards, their hidden flags, both random streams and
+the completion state after every update. The standalone host supplies
+its own input timing and phase, so a live redraw can differ from one
+in the original game. The route tests supply all four items directly
+and check cancellation, consumption and hand selection in both modes.
+
 ### Support-card shops
 
 The standalone Earth route connects building 7 to speaker 14 across

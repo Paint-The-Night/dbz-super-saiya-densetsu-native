@@ -870,6 +870,60 @@ static void test_field_player(void) {
   CHECK(game.field.player.stopped);
 }
 
+static void test_hand_items(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  FieldControls right = {.direction=FACE_RIGHT};
+  for(unsigned fighting = 0; fighting < 2; fighting++) {
+    for(unsigned type = MAX_ATTACK_CARD; type <= REDRAW_CARD; type++) {
+      CHECK(start_field_game(&game, rom, 0x100000));
+      game.inventory = (SupportInventory){.count=2,.cards={{type,208},{25,210}}};
+      PlayerHand *field = &game.battle.party.hand;
+      for(unsigned i = 0; i < HAND_SIZE; i++) field->cards[i] = (BattleCard){8,8,5};
+      if(fighting) CHECK(start_field_battle(&game, 0));
+      PlayerHand *hand = fighting ? &game.battle.encounter.hand : field;
+      CHECK(step_field_game(&game, open) && game.bag.mode == BAG_BROWSE);
+      if(type != REDRAW_CARD) {
+        CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_BROWSE);
+        CHECK(game.inventory.count == 2);
+      }
+      hand->cards[1] = hand->cards[4] = (BattleCard){1,2,3};
+      CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_HAND);
+      CHECK(step_field_game(&game, back) && game.bag.mode == BAG_BROWSE);
+      CHECK(game.inventory.count == 2);
+      CHECK(step_field_game(&game, confirm) && step_field_game(&game, right));
+      CHECK(game.bag.change.slot == (type == REDRAW_CARD ? 0u : 4u));
+      CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_CHANGING_HAND);
+      for(unsigned i = 0; game.bag.mode == BAG_CHANGING_HAND; i++) {
+        CHECK(i < 256 && game.inventory.count == 2);
+        if(i%16 == 0) CHECK(render_field_game(&game, screen));
+        CHECK(step_field_game(&game, back));
+      }
+      CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == 25);
+      if(type == REDRAW_CARD) {
+        CHECK(hand->count == HAND_SIZE);
+        CHECK(hand->cards[0].attack != 8 || hand->cards[0].defense != 8 || hand->cards[0].suit != 5);
+      } else {
+        check_card(hand->cards[1], (BattleCard){1,2,3});
+        check_card(hand->cards[4], (BattleCard){type == MAX_ATTACK_CARD ? 8 : 1,
+          type == MAX_DEFENSE_CARD ? 8 : 2, type == TECHNIQUE_CARD ? 5 : 3});
+      }
+      CHECK(step_field_game(&game, back) && game.bag.mode == BAG_CLOSED);
+      if(fighting) {
+        CHECK(game.battle.encounter.phase == ENTER_COMMANDS);
+        check_card(field->cards[0], (BattleCard){8,8,5});
+      } else {
+        CHECK(start_field_battle(&game, 0));
+        for(unsigned i = 0; i < HAND_SIZE; i++)
+          check_card(game.battle.encounter.hand.cards[i], hand->cards[i]);
+      }
+    }
+  }
+}
+
 static void test_battle_items(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -2753,6 +2807,7 @@ int main(int argc, char **argv) {
   test_field_shop();
   test_field_recovery();
   test_field_battles();
+  test_hand_items();
   test_battle_items();
   test_first_house();
   test_dialogue_playback();

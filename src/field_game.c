@@ -287,12 +287,37 @@ static bool can_open_battle_bag(const FieldGame *game) {
   return true;
 }
 
+static bool consume_bag_item(FieldGame *game) {
+  if(!discard_support_card(&game->inventory, game->bag.slot)) return false;
+  if(game->bag.slot && game->bag.slot >= game->inventory.count) game->bag.slot--;
+  game->bag.mode = BAG_BROWSE;
+  return true;
+}
+
+static bool select_hand_target(HandChange *change, const PlayerHand *hand, unsigned step) {
+  for(unsigned i = 1; i <= HAND_SIZE; i++) {
+    unsigned slot = (change->slot+i*step)%HAND_SIZE;
+    if(can_change_hand(hand, change->type, slot)) {
+      change->slot = slot;
+      return true;
+    }
+  }
+  return false;
+}
+
 static bool step_bag(FieldGame *game, FieldControls controls) {
   Encounter *battle = &game->battle.encounter;
   bool fighting = battle->phase != NO_BATTLE;
   Hero *heroes = fighting ? battle->heroes : game->battle.party.heroes;
   BattleRecovery *recovery = &game->bag.recovery;
   SupportInventory *cards = &game->inventory;
+  PlayerHand *hand = fighting ? &battle->hand : &game->battle.party.hand;
+  HandChange *change = &game->bag.change;
+  if(game->bag.mode == BAG_CHANGING_HAND) {
+    if(!tick_hand_change(change, hand, &game->battle.rules.deck, &game->battle.rng, game->tick))
+      return true;
+    return consume_bag_item(game);
+  }
   if(game->bag.mode == BAG_RECOVER) {
     unsigned target = game->bag.hero;
     Hero *hero = &heroes[target];
@@ -303,13 +328,11 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       battle->menu.heroes[target].rating = hero->rating;
       if(!hero->path && recovery->growth) battle->basePower = hero->power;
     }
-    if(!discard_support_card(cards, game->bag.slot)) return false;
-    if(game->bag.slot && game->bag.slot >= cards->count) game->bag.slot--;
-    game->bag.mode = BAG_BROWSE;
-    return true;
+    return consume_bag_item(game);
   }
   if(controls.cards || controls.leave) {
-    game->bag.mode = !controls.cards && game->bag.mode == BAG_TARGET ? BAG_BROWSE : BAG_CLOSED;
+    bool picking = game->bag.mode == BAG_TARGET || game->bag.mode == BAG_HAND;
+    game->bag.mode = !controls.cards && picking ? BAG_BROWSE : BAG_CLOSED;
     return true;
   }
   if(!cards->count) return true;
@@ -317,6 +340,14 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
   bool moved = direction != FACE_NONE && direction != game->bag.held;
   game->bag.held = direction;
   unsigned type = cards->cards[game->bag.slot].type;
+  if(game->bag.mode == BAG_HAND) {
+    if(moved && type != REDRAW_CARD) {
+      unsigned step = direction == FACE_UP || direction == FACE_LEFT ? HAND_SIZE-1 : 1;
+      select_hand_target(change, hand, step);
+    }
+    if(controls.interact) game->bag.mode = BAG_CHANGING_HAND;
+    return true;
+  }
   if(game->bag.mode == BAG_BROWSE) {
     if(moved) {
       static const unsigned buttons[] = {PAD_DOWN,PAD_UP,PAD_LEFT,PAD_RIGHT};
@@ -324,6 +355,11 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       return true;
     }
     if(!controls.interact) return true;
+    if(type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) {
+      *change = (HandChange){.type=type,.slot=HAND_SIZE-1};
+      if(select_hand_target(change, hand, 1)) game->bag.mode = BAG_HAND;
+      return true;
+    }
     for(unsigned i = 0; i < ALLY_SLOTS; i++) {
       if(plan_recovery(&recovery->goal, type, &heroes[i])) {
         game->bag.hero = i;

@@ -65,10 +65,11 @@ typedef struct {
   TextSpan cardNames[SUPPORT_TYPES];
   SupportInventory inventory;
   struct {
-    enum { BAG_CLOSED, BAG_BROWSE, BAG_TARGET, BAG_RECOVER } mode;
+    enum { BAG_CLOSED, BAG_BROWSE, BAG_TARGET, BAG_RECOVER, BAG_HAND, BAG_CHANGING_HAND } mode;
     unsigned slot, hero;
     Facing held;
     BattleRecovery recovery;
+    HandChange change;
   } bag;
   uint16_t balance;
   uint8_t flags[STORY_BYTES];

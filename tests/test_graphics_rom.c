@@ -2244,6 +2244,55 @@ static void test_battle_recovery(void) {
   }
 }
 
+static void test_hand_items(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  for(unsigned type = 10; type <= 13; type++) {
+    for(unsigned trial = 0; trial < 80; trial++) {
+      source = type*256+trial;
+      memset(ram, 0, sizeof ram);
+      unsigned slot = type == 13 ? 0 : trial%HAND_SIZE;
+      ram[0x73b] = 128;
+      ram[0xd7c] = type;
+      ram[0xd62] = slot;
+      ram[0xd66] = 0x1d;
+      ram[0x61] = trial&1;
+      ram[0x51] = trial;
+      RandomStreams rng = {trial*817u,65535-trial*661u};
+      write_point(0x2f, (WorldPoint){rng.first,rng.second});
+      PlayerHand hand = {.count=HAND_SIZE};
+      for(unsigned i = 0; i < HAND_SIZE; i++) {
+        uint8_t *p = ram+0x143+6*i;
+        p[0] = 1+(trial+i)%8;
+        p[1] = 1+(trial+2*i)%8;
+        p[2] = (trial+3*i)%7;
+        hand.cards[i] = (BattleCard){p[0],p[1],p[2]};
+      }
+      if(!can_change_hand(&hand, type, slot)) {
+        run(0x01dbdc);
+        CHECK(!ram[0x73b] && ram[0xd68] == 10);
+        continue;
+      }
+      HandChange change = {.type=type,.slot=slot};
+      for(unsigned frame = 0; ; frame++) {
+        CHECK(frame < 260);
+        run(0x01dbdc);
+        bool done = tick_hand_change(&change, &hand, &assets.deck, &rng, trial);
+        CHECK(done == (ram[0x73c] == (type == 13 ? 4 : 2)));
+        CHECK(rng.first == ram[0x2f]+256u*ram[0x30]);
+        CHECK(rng.second == ram[0x31]+256u*ram[0x32]);
+        for(unsigned i = 0; i < HAND_SIZE; i++) {
+          const uint8_t *p = ram+0x143+6*i;
+          BattleCard card = hand.cards[i];
+          CHECK(hand_card_hidden(&change, i) == !!(ram[0x140+6*i]&64));
+          CHECK(p[0] == card.attack && p[1] == card.defense && p[2] == card.suit);
+        }
+        if(done) break;
+      }
+    }
+  }
+}
+
 static void test_shops(void) {
   CardShop shop;
   unsigned shops = 0, listings = 0;
@@ -2894,6 +2943,7 @@ int main(int argc, char **argv) {
   test_battle_training();
   test_card_offers();
   test_shop_cursor();
+  test_hand_items();
   test_shops();
   test_recovery_cards();
   test_battle_recovery();

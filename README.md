@@ -81,9 +81,15 @@ Press C on the field or before choosing the first hero in a normal
 battle to see your cards and party stats. Training forbids card use.
 Select a recovery card with the arrows and press Z. Choose a living
 hero who needs recovery and press Z again. X cancels before use.
-Six cards restore HP, Ki or both. Other cards remain in your inventory.
+Six cards restore HP, Ki or both.
 In combat, try a full HP recovery card when Goku has 1–5 HP. He can
 gain a level. Press X after recovery to return to battle commands.
+
+Four more support cards modify your hand. They can set attack to 8,
+set defense to 8, change a card to the technique suit or redraw the
+whole hand. The Earth shop sells the defense and redraw cards on its
+second page. Select the item with Z, use the arrows to choose an
+eligible card, then press Z again to confirm. X cancels before use.
 
 For training, fly northwest to the white dome near the northern coast
 at (660, 356). Land, enter and walk straight up to the counter. Press Z
