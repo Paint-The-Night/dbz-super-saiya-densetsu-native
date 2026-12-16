@@ -707,6 +707,74 @@ static void test_field_training(void) {
   }
 }
 
+static void visit_card_shop(FieldGame *game, unsigned credits) {
+  CHECK(start_field_game(game, rom, 0x100000));
+  Arrival door;
+  CHECK(building_return(&door, rom, 7));
+  game->balance = credits;
+  game->field.player.position = door.position;
+  game->field.player.facing = FACE_UP;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  CHECK(step_field_game(game, confirm) && game->building == 7);
+  for(unsigned i = 0; i < 64; i++)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP}));
+  CHECK(step_field_game(game, confirm) && game->talk.prompt == SHOP_TRADE);
+  CHECK(game->talk.cursor.script == 27 && game->shop.stock.count == 10);
+}
+
+static void test_field_shop(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls down = {.direction=FACE_DOWN}, idle = {.direction=FACE_NONE};
+  FieldControls cancel = {.direction=FACE_NONE,.leave=true};
+  visit_card_shop(&game, 40);
+  CHECK(render_field_game(&game, screen));
+  CHECK(step_field_game(&game, confirm) && game.talk.prompt == SHOP_LIST);
+  for(unsigned i = 0; i < 3; i++) {
+    CHECK(step_field_game(&game, down) && step_field_game(&game, down));
+    CHECK(step_field_game(&game, idle));
+  }
+  CHECK(game.talk.cardSlot == 6 && render_field_game(&game, screen));
+  CHECK(step_field_game(&game, cancel) && game.talk.prompt == SHOP_TRADE);
+  CHECK(step_field_game(&game, confirm) && game.talk.cardSlot == 0);
+  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
+  CHECK(step_field_game(&game, confirm) && game.talk.prompt == SHOP_CONFIRM);
+  CHECK(render_field_game(&game, screen));
+  CHECK(step_field_game(&game, cancel) && game.talk.prompt == SHOP_LIST);
+  CHECK(game.balance == 40 && !game.inventory.count);
+  CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
+  CHECK(game.talk.cursor.script == BOUGHT_CARD && game.balance == 34);
+  CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == 1);
+  CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
+  CHECK(game.talk.prompt == SHOP_MORE && render_field_game(&game, screen));
+  CHECK(step_field_game(&game, confirm) && game.talk.prompt == SHOP_LIST);
+  CHECK(step_field_game(&game, cancel) && game.talk.prompt == SHOP_TRADE);
+  CHECK(step_field_game(&game, down) && step_field_game(&game, confirm));
+  CHECK(game.talk.selling && game.talk.prompt == SHOP_LIST);
+  CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
+  CHECK(game.talk.prompt == SHOP_TRADE && game.balance == 40 && !game.inventory.count);
+  CHECK(step_field_game(&game, down) && step_field_game(&game, confirm));
+  CHECK(game.talk.cursor.script == 366 && game.talk.visible);
+  CHECK(step_field_game(&game, confirm) && !game.talk.visible);
+  CHECK(step_field_game(&game, cancel) && game.building == -1 && game.balance == 40);
+
+  for(unsigned i = 0; i < 3; i++) {
+    visit_card_shop(&game, 0);
+    if(i == 1) game.inventory.count = SUPPORT_CAPACITY;
+    if(i == 2) {
+      game.inventory.count = 1;
+      game.inventory.cards[0] = (SupportCard){25,4};
+      CHECK(step_field_game(&game, down));
+    }
+    SupportInventory before = game.inventory;
+    CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
+    CHECK(step_field_game(&game, confirm) && render_field_game(&game, screen));
+    CHECK(game.talk.cursor.script == (i == 0 ? NOT_ENOUGH_CREDITS : i == 1 ? NO_CARD_SPACE : PROTECTED_CARD));
+    CHECK(!game.balance && !memcmp(&game.inventory, &before, sizeof before));
+  }
+}
+
 static void test_field_player(void) {
   static FieldGame game;
   CHECK(start_field_game(&game, rom, 0x100000));
@@ -2590,6 +2658,7 @@ int main(int argc, char **argv) {
   test_map_changes();
   test_field_player();
   test_field_training();
+  test_field_shop();
   test_field_battles();
   test_first_house();
   test_dialogue_playback();

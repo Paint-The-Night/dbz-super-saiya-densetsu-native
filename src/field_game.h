@@ -20,10 +20,12 @@ typedef struct {
   uint16_t offer, reward;
   uint8_t digits[3], amount[3];
   enum { READING, TRAIN_OFFER, TRAIN_MENU, TRAIN_CONFIRM, TRAIN_AGAIN,
-         TRAIN_HERO, TRAIN_EXERCISE } prompt;
+         TRAIN_HERO, TRAIN_EXERCISE, SHOP_TRADE, SHOP_LIST, SHOP_CONFIRM, SHOP_MORE } prompt;
   unsigned selection;
   Facing held;
   KiExercise exercise;
+  bool selling;
+  unsigned cardSlot;
 } ConversationView;
 
 typedef struct {
@@ -58,6 +60,8 @@ typedef struct {
   TextFont font;
   ConversationView talk;
   DialogueState training;
+  CardShop shop;
+  TextSpan cardNames[SUPPORT_TYPES];
   SupportInventory inventory;
   uint16_t balance;
   uint8_t flags[STORY_BYTES];
@@ -75,9 +79,7 @@ typedef struct {
 bool step_field_game(FieldGame *game, FieldControls controls);
 bool render_field_game(const FieldGame *game, FieldScreen screen);
 bool finish_field_training(FieldGame *game, BattlePhase outcome);
-void draw_training_menu(const FieldGame *game, FieldScreen screen);
 bool enter_battle_region(FieldGame *game);
 bool start_field_battle(FieldGame *game, unsigned group);
 bool step_field_battle(FieldGame *game, FieldControls controls);
-bool render_field_battle(const FieldGame *game, FieldScreen screen);
 #endif

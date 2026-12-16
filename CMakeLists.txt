@@ -54,7 +54,7 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}" AND NOT EMSCRIPTEN)
   add_test(NAME earth_buildings COMMAND ${CMAKE_COMMAND}
     -DPROGRAM=$<TARGET_FILE:dbz-overworld> "-DROM=${DBZ_TEST_ROM}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/earth_buildings.cmake")
-  add_executable(test-routes tests/test_routes.c src/field_game.c src/field_battle.c src/rom.c src/terrain_assets.c src/object_assets.c
+  add_executable(test-routes tests/test_routes.c src/field_game.c src/field_battle.c src/field_render.c src/rom.c src/terrain_assets.c src/object_assets.c
     src/dialogue_assets.c src/story_assets.c src/actor_assets.c src/battle_assets.c)
   target_link_libraries(test-routes PRIVATE dbz_engine)
   add_test(NAME engine_routes COMMAND test-routes "${DBZ_TEST_ROM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight-event.inputs"
@@ -65,7 +65,7 @@ endif()
 option(DBZ_FIELD_PLAYER "Build the standalone SDL field player" OFF)
 if(DBZ_FIELD_PLAYER)
   find_package(SDL2 CONFIG REQUIRED)
-  add_executable(dbz-field src/field_main.c src/field_game.c src/field_battle.c src/battle_assets.c src/actor_assets.c src/rom.c
+  add_executable(dbz-field src/field_main.c src/field_game.c src/field_battle.c src/field_render.c src/battle_assets.c src/actor_assets.c src/rom.c
     src/terrain_assets.c src/object_assets.c src/dialogue_assets.c)
   target_link_libraries(dbz-field PRIVATE dbz_engine SDL2::SDL2)
   target_compile_definitions(dbz-field PRIVATE SDL_MAIN_HANDLED)

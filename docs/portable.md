@@ -8,7 +8,8 @@ sprites from earlier drawing passes. Vacant slots do nothing.
 ## Standalone field player
 
 `src/field_game.c` owns the connection between input, field movement,
-building arrivals, conversations, inventory and drawing. The image must
+building arrivals, conversations and inventory. The field, menus and
+battle renderer live in `src/field_render.c`. The ROM image must
 stay in memory while the game runs. The terrain pages and pose lists
 also reference storage inside `FieldGame`, so allocate it once in place.
 The SDL frontend in `src/field_main.c` supplies one `FieldControls` per
@@ -887,6 +888,17 @@ its own and navigates inventories of 17 and 24 cards. Events 11, 13 and
 The host presents these tile maps.
 
 ### Support-card shops
+
+The standalone Earth route connects building 7 to speaker 14 across
+the counter. The field test starts outside at (708, 1116), enters,
+walks to the counter and opens script 27. It browses both pages, cancels
+a purchase, buys the second card for six credits and sells it back.
+Separate checks cover rejected sales, insufficient credits and a full bag.
+
+Card names, portrait, text and the cursor glyph come from the ROM.
+The six-slot grid reuses the card offer window. The English price
+confirmation, credit display and timing of follow-up prompts are
+provisional. The balance and inventory change on confirmation.
 
 Call `load_card_shop` with the building number to load the merchant's
 stock and all 40 prices. The loader bounds the lookup at $03:982F to

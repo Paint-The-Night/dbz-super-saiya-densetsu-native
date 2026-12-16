@@ -1,5 +1,4 @@
 #include "field_game.h"
-#include "engine/graphics.h"
 #include "engine/input.h"
 #include <string.h>
 
@@ -15,6 +14,8 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
     if(start.map || !load_overworld(&game->terrain, &game->background, rom) ||
        !load_field_objects(&game->objects, rom, start.map, game->flags)) return false;
   }
+  if(building == 7 && (!load_card_shop(&game->shop, rom, building) ||
+                       !load_card_names(game->cardNames, rom))) return false;
   game->building = building;
   if(!indoors && !enter_battle_region(game)) return false;
   game->tick = 0;
@@ -58,6 +59,7 @@ static bool show_page(FieldGame *game) {
       return true;
     }
     game->balance = active->balance;
+    if(game->building == 7 && result.effect == ACTION_BALANCE) continue;
     if(trainer) {
       if(result.effect == ACTION_REDIRECT) continue;
       if(result.effect == ACTION_CHOICE) {
@@ -100,6 +102,16 @@ static bool show_page(FieldGame *game) {
       case 66: talk->prompt = TRAIN_CONFIRM; break;
     }
   }
+  if(game->building == 7 && status == TEXT_PROMPT) {
+    if(talk->cursor.script == 27) {
+      DialogueCue cue;
+      ActionResult result;
+      DialogueState state = {.inventory=&game->inventory,.balance=game->balance};
+      if(!advance_dialogue(&cue, &result, &talk->cursor, &state, game->rom) ||
+         result.effect != ACTION_CHOICE || talk->cursor.choice.action != CHOOSE_TRADE) return false;
+      talk->prompt = SHOP_TRADE;
+    } else talk->prompt = SHOP_MORE;
+  }
   talk->placement = place_portrait(&talk->page, talk->message.pairedPortrait, game->objects.map, false);
   return !talk->page.portrait || load_portrait(&talk->face, game->rom, talk->placement.speaker);
 }
@@ -108,10 +120,11 @@ static bool talk_nearby(FieldGame *game) {
   PlayerMotion *p = &game->field.player;
   InteractionQuery query = {.position=p->position,.facing=p->facing,.map=game->objects.map};
   TalkResult reply;
-  if(!talk_to_character(&reply, &game->book, &query, game->objects.walkers, game->building == 8,
+  if(!talk_to_character(&reply, &game->book, &query, game->objects.walkers,
+                        game->building == 7 || game->building == 8,
                         (TalkContext){0}, game->flags) || reply.script == NO_DIALOGUE) return true;
   ConversationView *talk = &game->talk;
-  *talk = (ConversationView){.cursor.script=reply.script,.offer=reply.inserts[0]};
+  *talk = (ConversationView){.cursor.script=reply.script,.offer=reply.inserts[0],.held=FACE_NONE};
   if(reply.showQuantity) {
     /* Speaker 1 prepares a forty-credit gift at $03:9CFD. */
     talk->reward = 40;
@@ -148,7 +161,69 @@ bool finish_field_training(FieldGame *game, BattlePhase outcome) {
   return script != NO_DIALOGUE && trainer_script(game, script);
 }
 
-static bool step_training(FieldGame *game, FieldControls controls) {
+static const SupportInventory *shop_cards(const FieldGame *game) {
+  return game->talk.selling ? &game->inventory : &game->shop.stock;
+}
+
+static bool shop_script(FieldGame *game, unsigned script) {
+  ConversationView *talk = &game->talk;
+  talk->cursor = (DialogueCursor){.script=script};
+  talk->prompt = READING;
+  talk->selection = 0;
+  talk->more = false;
+  return show_page(game);
+}
+
+static bool step_shop(FieldGame *game, unsigned pressed) {
+  ConversationView *talk = &game->talk;
+  DialogueState state = {.inventory=&game->inventory,.balance=game->balance};
+  bool cancel = pressed & (1u<<PAD_B), confirm = pressed & (1u<<PAD_A);
+  if(talk->prompt == SHOP_TRADE) {
+    ActionResult reply = answer_dialogue(&talk->cursor, &state, pressed);
+    if(reply.effect == ACTION_CHOICE) return true;
+    if(reply.effect == ACTION_BUY || reply.effect == ACTION_SELL) {
+      talk->selling = reply.effect == ACTION_SELL;
+      talk->cardSlot = 0;
+      talk->prompt = SHOP_LIST;
+      return true;
+    }
+    talk->prompt = READING;
+    return show_page(game);
+  }
+  if(talk->prompt == SHOP_LIST) {
+    if(cancel) return shop_script(game, 27);
+    talk->cardSlot = move_shop_cursor(talk->cardSlot, shop_cards(game)->count, pressed);
+    if(confirm) talk->prompt = SHOP_CONFIRM;
+    return true;
+  }
+  if(pressed & ((1u<<PAD_UP)|(1u<<PAD_DOWN))) talk->selection ^= 1;
+  if(!confirm && !cancel) return true;
+  bool yes = confirm && !talk->selection;
+  talk->selection = 0;
+  if(talk->prompt == SHOP_MORE) {
+    if(!yes) return shop_script(game, 76);
+    if(talk->selling && state.balance == 999) return shop_script(game, 27);
+    if(talk->cardSlot >= shop_cards(game)->count) talk->cardSlot = 0;
+    talk->prompt = SHOP_LIST;
+    return true;
+  }
+  if(!yes) {
+    talk->prompt = SHOP_LIST;
+    return true;
+  }
+  TradeResult result = talk->selling ? sell_card(&state, &game->shop, talk->cardSlot)
+                                     : buy_card(&state, &game->shop, talk->cardSlot);
+  if(result == TRADE_INVALID) return false;
+  if(result == BOUGHT_CARD) {
+    unsigned type = game->shop.stock.cards[talk->cardSlot].type;
+    shop_price_digits(talk->digits, game->shop.price[type]);
+    talk->inserts[2] = (TextSpan){talk->digits,3};
+  }
+  game->balance = state.balance;
+  return shop_script(game, result);
+}
+
+static bool step_prompt(FieldGame *game, FieldControls controls) {
   ConversationView *talk = &game->talk;
   DialogueState *state = &game->training;
   FieldParty *party = &game->battle.party;
@@ -159,6 +234,7 @@ static bool step_training(FieldGame *game, FieldControls controls) {
   talk->held = controls.direction;
   if(controls.interact) pressed |= 1u<<PAD_A;
   if(controls.leave) pressed |= 1u<<PAD_B;
+  if(game->building == 7) return step_shop(game, pressed);
   switch(talk->prompt) {
     case TRAIN_OFFER: case TRAIN_AGAIN: {
       ActionResult reply = answer_dialogue(&talk->cursor, state, pressed);
@@ -207,7 +283,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(!game || (unsigned)held > FACE_NONE) return false;
   if(game->battle.encounter.phase != NO_BATTLE) return step_field_battle(game, controls);
   advance_wait(&game->battle.rng);
-  if(game->talk.visible && game->talk.prompt != READING) return step_training(game, controls);
+  if(game->talk.visible && game->talk.prompt != READING) return step_prompt(game, controls);
   if(game->talk.visible) return !controls.interact || show_page(game);
   FieldState *field = &game->field;
   game->tick++;
@@ -245,80 +321,4 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return arrive(game, start, contact.target);
   }
   return talk_nearby(game);
-}
-
-static void color_pixel(uint8_t pixel[3], unsigned color) {
-  for(unsigned c = 0; c < 3; c++, color >>= 5) {
-    unsigned value = color & 31;
-    pixel[c] = (value << 3) | (value >> 2);
-  }
-}
-
-static void paint_sprite(FieldScreen screen, const FieldSpriteArt *art, Sprite sprite) {
-  const Palette *palette = &art->palettes[(sprite.attributes >> 1) & 7];
-  unsigned size = sprite.large ? 16 : 8;
-  unsigned base = (sprite.attributes & 1) * 256;
-  for(unsigned ty = 0; ty < size; ty += 8) {
-    for(unsigned tx = 0; tx < size; tx += 8) {
-      unsigned tile = (sprite.tile + 16*(ty/8) + tx/8) % 256;
-      uint8_t pixels[8][8];
-      decode_tile_4bpp(art->tiles+32*(base+tile), pixels);
-      for(unsigned y = 0; y < 8; y++) {
-        unsigned row = sprite.y + (sprite.attributes & 128 ? size-1-ty-y : ty+y);
-        if(row >= FIELD_HEIGHT) continue;
-        for(unsigned x = 0; x < 8; x++) {
-          unsigned col = sprite.x + (sprite.attributes & 64 ? size-1-tx-x : tx+x);
-          if(col < FIELD_WIDTH && pixels[y][x])
-            color_pixel(screen[row][col], palette->colors[pixels[y][x]]);
-        }
-      }
-    }
-  }
-}
-
-static void paint_page(const FieldGame *game, FieldScreen screen) {
-  const ConversationView *talk = &game->talk;
-  PortraitPlacement at = talk->placement;
-  for(unsigned y = 0; y < FIELD_HEIGHT; y++) {
-    uint8_t pixels[FIELD_WIDTH];
-    draw_text_row(pixels, &game->font, &talk->page, y);
-    for(unsigned x = 0; x < FIELD_WIDTH; x++) {
-      if(talk->page.tiles[y/8][x/8]) {
-        unsigned index = pixels[x] ? pixels[x] : 1;
-        unsigned palette = (talk->page.tiles[y/8][x/8] >> 10) & 7;
-        const uint8_t *color = game->rom+0x45d44+8*palette+2*index;
-        color_pixel(screen[y][x], color[0]+256u*color[1]);
-      }
-      if(talk->page.portrait && y-at.y < PORTRAIT_SIZE && x-at.x < PORTRAIT_SIZE) {
-        unsigned ink = talk->face.pixels[y-at.y][x-at.x];
-        if(ink) color_pixel(screen[y][x], talk->face.palette.colors[ink]);
-      }
-    }
-  }
-}
-
-bool render_field_game(const FieldGame *game, FieldScreen screen) {
-  if(game->battle.encounter.phase != NO_BATTLE) return render_field_battle(game, screen);
-  WorldPoint camera = game->field.camera.position;
-  for(unsigned y = 0; y < FIELD_HEIGHT; y++)
-    terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
-                     FIELD_WIDTH, &screen[y][0][0]);
-  ActorFrame frame = {0};
-  const PlayerMotion *p = &game->field.player;
-  WorldPoint position = game->field.animating ? game->field.animation.sprite : p->position;
-  int lift = game->look.playerKind == 1 ? 8 : 12;
-  if(!game->field.animating && p->flying) lift = 36 - (game->tick/8)%2;
-  draw_pose(&frame, &game->poses[game->pose], position.x-camera.x, position.y-camera.y-lift,
-            0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
-  if(game->field.animating || (p->flying && (p->stopped || game->tick%2)))
-    draw_pose(&frame, &game->poses[0], p->position.x-camera.x, p->position.y-camera.y,
-              0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
-  if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
-                         game->tick)) return false;
-  while(frame.count) paint_sprite(screen, &game->sprites, frame.sprites[--frame.count]);
-  if(game->talk.visible) {
-    if(game->talk.prompt != TRAIN_EXERCISE) paint_page(game, screen);
-    if(game->talk.prompt != READING) draw_training_menu(game, screen);
-  }
-  return true;
 }

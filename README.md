@@ -69,6 +69,13 @@ then a card, then the indicated technique or target. Press Z to advance
 through the turns and return to the field. Victory preserves experience,
 remaining HP and Ki, and the refilled hand. Defeat restarts this demo.
 
+The card shop is west of Kame House. Enter from (708, 1116), walk
+straight up to the counter and press Z. The upper choice buys cards
+and the lower choice sells them. Use the arrows to browse, including
+Down past the third row to see the next page. Z selects a card and
+Z again confirms the price. X backs out. The shop shares your credits
+and inventory with the rest of the route.
+
 For training, fly northwest to the white dome near the northern coast
 at (660, 356). Land, enter and walk straight up to the counter. Press Z
 to speak, use Up or Down to choose and press Z to confirm. Battle
