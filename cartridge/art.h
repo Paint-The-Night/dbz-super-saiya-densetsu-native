@@ -1,0 +1,14 @@
+#ifndef CARTRIDGE_ART_H
+#define CARTRIDGE_ART_H
+#include "engine/sprites.h"
+
+typedef struct {
+  size_t start, length;
+  const uint8_t *data;
+} Section;
+
+/* One section per compressed block and palette, two per standing pose,
+ * plus the two shared tables. */
+enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + 2*SHEET_COUNT + 2 };
+size_t pack_sprite_sections(Section *sections);
+#endif

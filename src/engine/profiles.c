@@ -1,3 +1,4 @@
+#include "sprites.h"
 #include "profiles.h"
 #include <string.h>
 
@@ -179,6 +180,8 @@ bool standard_fighter(EnemyType *out, unsigned id) {
     .noSchoolBonus=id == F_GOHAN16 || id == F_VEGETA17 || id == F_GOHAN76 ||
                    id == F_GOHAN77 || id == F_VEGETA79
   };
+  if(fighter_sprites[id].shape >= SHAPE_COUNT) return false;
+  result.shape = fighter_shapes[fighter_sprites[id].shape];
   result.cards.rule = profile->suit;
   if(!enemy_ranks(profile->attack, result.cards.attack) ||
      !enemy_ranks(profile->defense, result.cards.defense)) return false;

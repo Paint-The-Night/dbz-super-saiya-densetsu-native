@@ -16,7 +16,7 @@ add_library(dbz_engine STATIC
   src/engine/interaction.c src/engine/story.c src/engine/scenes.c src/engine/chase.c src/engine/dialogue.c src/engine/shop.c src/engine/support.c src/engine/recovery.c src/engine/text.c src/engine/terrain.c src/engine/world.c
   src/engine/movement.c src/engine/flight.c
   src/engine/battle.c src/engine/encounter.c src/engine/party.c src/engine/combat.c src/engine/tactics.c src/engine/progression.c src/engine/growth.c
-  src/engine/roster.c src/engine/techniques.c src/engine/profiles.c)
+  src/engine/roster.c src/engine/techniques.c src/engine/profiles.c src/engine/sprites.c)
 target_include_directories(dbz_engine PUBLIC src)
 add_executable(test-engine tests/test_engine.c)
 target_link_libraries(test-engine PRIVATE dbz_engine)
@@ -32,7 +32,7 @@ if(NOT EMSCRIPTEN)
   target_link_libraries(dbz-dialogue PRIVATE dbz_engine)
   add_executable(dbz-overworld src/overworld.c src/rom.c src/terrain_assets.c src/object_assets.c src/actor_assets.c)
   target_link_libraries(dbz-overworld PRIVATE dbz_engine)
-  add_executable(dbz-formation src/formation.c src/rom.c src/battle_assets.c)
+  add_executable(dbz-formation src/formation.c)
   target_link_libraries(dbz-formation PRIVATE dbz_engine)
 endif()
 add_executable(test-battle-rules tests/test_battle.c)

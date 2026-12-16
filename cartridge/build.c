@@ -1,3 +1,4 @@
+#include "art.h"
 #include "engine/growth.h"
 #include "engine/profiles.h"
 #include "rom.h"
@@ -6,7 +7,7 @@
 #include <string.h>
 
 /* Headerless LoROM file offsets. Only the linker sections are read from
- * sections.bin. The C tables below have no access to the input image. */
+ * sections.bin. The C sections below have no access to the input image. */
 enum { HEADER = 0x7fc0, CHECKSUM = HEADER+28, RANKS = 0xc28e,
        HERO_NAMES = 0x12bbe, NAME_TABLE = 0x130d9, GROWTH = 0x1413b, SHOPS = 0x1982f };
 
@@ -222,6 +223,11 @@ static bool pack_profiles(ProfileTables *out) {
   return true;
 }
 
+static int by_offset(const void *left, const void *right) {
+  const Section *a = left, *b = right;
+  return (a->start > b->start) - (a->start < b->start);
+}
+
 static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *linked) {
   PlayerDeck deck = standard_player_deck();
   ProfileTables profiles;
@@ -244,7 +250,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     fprintf(stderr, "Support cards no longer fit the Rev 1 layout\n");
     return 0;
   }
-  const struct { size_t start, length; const uint8_t *data; } sections[] = {
+  const Section fixed[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
     {0x0ae5, sizeof growth.identities, growth.identities},
     {HEADER, 64, NULL}, {0xc236, 0x58, NULL},
@@ -276,10 +282,22 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe8d70, sizeof enemy_suits, enemy_suits},
     {0xe8e7b, sizeof profiles.boosts, profiles.boosts}
   };
+  enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
+  Section sections[FIXED_COUNT + MAX_ART_SECTIONS];
+  memcpy(sections, fixed, sizeof fixed);
+  size_t artCount = pack_sprite_sections(sections+FIXED_COUNT);
+  if(!artCount) {
+    fprintf(stderr, "Cannot encode fighter sprites\n");
+    return 0;
+  }
+  qsort(sections, FIXED_COUNT+artCount, sizeof *sections, by_offset);
   size_t cursor = 0, assembled = 0, generated = 0;
-  for(unsigned i = 0; i < sizeof sections / sizeof sections[0]; i++) {
+  for(unsigned i = 0; i < FIXED_COUNT+artCount; i++) {
     size_t start = sections[i].start, length = sections[i].length;
-    if(start < cursor || start >= size || length > size-start) return 0;
+    if(start < cursor || start >= size || length > size-start) {
+      fprintf(stderr, "Overlapping or out-of-range section at 0x%06zx\n", start);
+      return 0;
+    }
     memcpy(image+cursor, original+cursor, start-cursor);
     if(sections[i].data) {
       memcpy(image+start, sections[i].data, length);
@@ -333,7 +351,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     return 0;
   }
   printf("Partial rebuild of %zu bytes\n", size);
-  printf("  %zu assembled code, 60 header and vectors, 4 checksum, %zu C tables\n",
+  printf("  %zu assembled code, 60 header and vectors, 4 checksum, %zu C tables and graphics\n",
          assembled-64, generated);
   printf("  %zu reconstructed, %zu copied from Rev 1\n",
          assembled+generated, size-assembled-generated);

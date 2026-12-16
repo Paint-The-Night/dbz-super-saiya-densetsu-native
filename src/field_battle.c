@@ -20,7 +20,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
                              b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *foe = &b->encounter.enemies.slots[i];
-    if(foe->present && !load_enemy_art(&b->art[i], game->rom, foe->type)) return false;
+    if(foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
   }
   b->held = game->field.player.facing;
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;

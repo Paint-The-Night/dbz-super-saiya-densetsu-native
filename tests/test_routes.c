@@ -49,7 +49,7 @@ static void test_first_party(const BattleAssets *assets, FieldParty *field, unsi
   static BattleImage image;
   static uint8_t pixels[BATTLE_HEIGHT * BATTLE_WIDTH * 2];
   EnemyArt art[ENEMY_SLOTS] = {0};
-  CHECK(load_enemy_art(&art[0], rom, enemy->type));
+  CHECK(load_enemy_art(&art[0], enemy->type));
   memset(&image, 0xff, sizeof image);
   CHECK(draw_enemy_party(&image, &party, &assets->catalog, art));
   for(unsigned y = 0; y < BATTLE_HEIGHT; y++) {

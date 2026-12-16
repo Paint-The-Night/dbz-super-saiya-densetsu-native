@@ -24,6 +24,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
 | $01:FCA7–FD0F | 00FCA7–00FD0F | 105 | Fighter size classes |
 | $01:FD79–FE4A | 00FD79–00FE4A | 210 | Fighter anchors |
+| $02:A597–AA93 | 012597–012A93 | 1,277 | 105 shape pointers and 26 standing layouts |
 | $02:ABBE–ABC5 | 012BBE–012BC5 | 8 | Shared Goku and Gohan names |
 | $02:B0D9–B203 | 0130D9–013203 | 299 | Card name pointers and length-prefixed text |
 | $02:B214–B7D1 | 013214–0137D1 | 1,470 | Fighter stats and rewards |
@@ -44,12 +45,30 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
 | $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
 | $1D:8E7B–8FAA | 0E8E7B–0E8FAA | 304 | Power boost factors by level and rank |
+| $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
+| Multiple banks | sprite_addresses.inc | 1,888 | 59 fighter palettes |
+| Multiple banks | sprite_addresses.inc | 84 | 28 standing pose pointers |
+| Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
+| Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 1,447 bytes of assembled code and local tables, 60
-header and vector bytes, and 10,677 bytes produced by C. The same definitions drive the
+header and vector bytes, and 31,685 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+The sprite builder in [art.c](art.c) reads indexed pixel rows from the
+engine. It separates the four bit planes and compresses each block with
+an 18-byte lookahead. A binary search tree for each initial byte resolves
+ties by retaining the first longest match. Inserting the zero-filled
+prefixes in order and replacing full matches preserves the exact
+distances in the original bitstream. All 114 blocks are shorter than
+the history window. This encoder is scoped to those blocks.
+
+The [address map](sprite_addresses.inc) locates the scattered sections.
+The builder sorts them with the fixed sections before filling the gaps
+from the original image. It rejects overlaps, then compares the whole
+result, including every compressed byte, against Rev 1.
 
 The training selector uses immediate comparisons. The assembler puts a
 house index in each operand. The builder checks the opcodes and indices

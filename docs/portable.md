@@ -1602,8 +1602,8 @@ differ because the game draws the party on two layers.
   centers the rest around the middle tile. Even dimensions round down
   after division by two. Each original 256-byte sprite list has space
   for a header, 63 four-byte pieces and a terminator.
-- The last two slots have tile origins. The asset reader converts byte
-  offsets into column and row on a 32 × 32 tilemap. `paint_enemy` chooses
+- The last two slots have tile origins. The C layout stores column
+  and row on a 32 × 32 tilemap. `paint_enemy` chooses
   a tile bank and palette for each slot and preserves the previous
   contents of transparent cells.
 
@@ -1619,13 +1619,24 @@ The replay checks that the empty background slots leave the tilemap intact.
 
 ### Standing enemy graphics
 
-`load_enemy_art` reads a palette and graphics index from $1E:CB06. The
-graphics table at $15:8060 points to a list of poses. Entry 23 selects
-a sequence of compressed tile blocks in one bank. The loader expands
-and interleaves these blocks and shares the four-plane pixel decoder
-with the overworld renderer. The graphics test compares decoded pixels
-and palette entries to $05:BE54 and $01:FA86 for 91 types in all five
-slots. Type 83 has a shape but the standing sequence contains no blocks.
+`load_enemy_art` now needs only a fighter ID. The portable viewer uses
+[editable pixel rows](../src/engine/fighter_tiles.inc) and
+[standing poses, tile maps and palettes](../src/engine/sprites.c).
+Each row uses a period for transparency, digits 1–9 and letters A–F
+for palette indices, and a space between tiles. Each block has eight
+rows. The shape uses zero-based tile numbers in the concatenated
+blocks. A GAP leaves the destination untouched. Colors are five-bit
+red, green and blue values.
+
+In Rev 1, $1E:CB06 selects a palette and graphics sheet. The table at
+$15:8060 points to pose lists. Entry 23 selects a sequence of compressed
+tile blocks in one bank. The graphics test compares all decoded pixels
+and palette entries to $05:BE54 and $01:FA86 for 91 types across five
+slots. Of those, 86 have layouts fully covered by the standing tiles.
+Records 16, 17, 76, 77 and 79 reference tiles 32–39 and 48–55 outside
+that sequence. Their additional tile source remains unresolved.
+Yajirobe has a shape but no usable standing sequence. The other 13
+records have no standing shape.
 
 `draw_enemy_party` composites the tilemap and sprite lists over a supplied
 256 × 224 image. For sprites, $01:FA1A subtracts the anchor at $01:FD79

@@ -1,3 +1,4 @@
+#include "engine/sprites.h"
 #include "engine/profiles.h"
 #include "engine/tactics.h"
 #include "engine/growth.h"
@@ -28,6 +29,35 @@ static void test_enemy_drawing(void) {
   CHECK(!paint_enemy(&map, &shape, corner, 2));
   CHECK(!compose_enemy(&(EnemyShape){0}, &sprite));
   CHECK(!compose_enemy(&(EnemyShape){.width=9, .height=9}, &sprite));
+}
+
+static void test_sprites(void) {
+  unsigned count = 0;
+  for(unsigned i = 0; i < REV1_ENEMIES; i++) {
+    EnemyType fighter;
+    EnemyArt art;
+    CHECK(standard_fighter(&fighter, i));
+    bool loaded = load_enemy_art(&art, i);
+    CHECK(loaded == (fighter.shape.width && i != F_YAJIROBE));
+    if(!loaded) continue;
+    count++;
+    EnemySprite sprite;
+    CHECK(compose_enemy(&fighter.shape, &sprite));
+    /* Five special forms use tiles from outside the standing sequence.
+     * Preserve their actual tile numbers so we can detect a missing bank. */
+    if(i == F_GOHAN16 || i == F_VEGETA17 || i == F_GOHAN76 || i == F_GOHAN77 || i == F_VEGETA79) {
+      CHECK(sprite.count == 16 && art.count < 32);
+      for(unsigned j = 0; j < 16; j++)
+        CHECK(sprite.pieces[j].tile == 32 + (j/4%2)*16 + (j/8)*4 + j%4);
+    } else {
+      for(unsigned j = 0; j < sprite.count; j++) CHECK(sprite.pieces[j].tile < art.count);
+    }
+  }
+  CHECK(count == 91);
+  SpriteTile tiles[MAX_BLOCK_TILES];
+  CHECK(!read_sprite_block(TILE_BLOCK_COUNT, tiles, MAX_BLOCK_TILES));
+  CHECK(!read_sprite_block(TILES_GOKU_1, tiles, 2));
+  CHECK(read_sprite_block(TILES_GOKU_1, tiles, 3) == 3);
 }
 
 static void test_profiles(void) {
@@ -405,6 +435,7 @@ int main(void) {
   test_player_hand();
   test_accuracy();
   test_combat();
+  test_sprites();
   test_profiles();
   test_roster();
   test_standard_growth();

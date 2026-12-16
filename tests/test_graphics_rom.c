@@ -115,7 +115,7 @@ static void test_enemy_art(void) {
   unsigned loaded = 0;
   for(source = 0; source < REV1_ENEMIES; source++) {
     EnemyArt art;
-    if(!load_enemy_art(&art, rom, source)) {
+    if(!load_enemy_art(&art, source)) {
       CHECK(source == 83 || (source >= 84 && source <= 95) || source == 97);
       continue;
     }
@@ -174,7 +174,7 @@ static void test_formations(void) {
     bool available = source != 26 && (source < 90 || source > 100);
     for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
       const Enemy *enemy = &party.slots[i];
-      if(enemy->present) CHECK(load_enemy_art(&art[i], rom, enemy->type) == available);
+      if(enemy->present) CHECK(load_enemy_art(&art[i], enemy->type) == available);
     }
     CHECK(draw_enemy_party(&image, &party, &assets.catalog, art) == available);
     if(!available) {
@@ -182,7 +182,7 @@ static void test_formations(void) {
         EnemyParty lineup;
         CHECK(make_enemy_lineup(&lineup, &party, &assets.catalog,
                                 pose ? SUBSTITUTE_ONE : SUBSTITUTE_ZERO));
-        CHECK(load_enemy_art(&art[0], rom, lineup.slots[0].type));
+        CHECK(load_enemy_art(&art[0], lineup.slots[0].type));
         CHECK(draw_enemy_party(&image, &lineup, &assets.catalog, art));
         CHECK(party.slots[0].type == assets.groups[source].type[0]);
       }
@@ -1219,7 +1219,7 @@ static void test_story_commands(void) {
           EnemyArt art;
           EnemySprite sprite;
           CHECK(load_battle_assets(&assets, rom));
-          CHECK(load_story_enemy(&art, &sprite, &assets, rom, cue));
+          CHECK(load_story_enemy(&art, &sprite, &assets, cue));
           memset(ram+0x10000, 255, ENEMY_SLOTS);
           memset(ram+0x5000, 0xff, 256);
           run(0x03ac41);

@@ -58,61 +58,16 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
     EnemyType *type = &assets->types[i];
     if(!standard_fighter(type, i)) return false;
     assets->identities[i] = type->identity | (type->noSchoolBonus ? 128 : 0);
-    unsigned address = word(rom + 0x12597 + 2 * i);
-    if(address) {
-      if(address < 0x8000 || address > 0xfffe) return false;
-      const uint8_t *shape = rom + 0x8000 + address;
-      unsigned length = shape[0] * shape[1];
-      if(!length || shape[0] > SHAPE_SIDE || shape[1] > SHAPE_SIDE ||
-         address + 2 + length > 0x10000) return false;
-      type->shape.width = shape[0];
-      type->shape.height = shape[1];
-      memcpy(type->shape.tiles, shape + 2, length);
-    }
   }
-  return true;
-}
-
-bool load_enemy_art(EnemyArt *art, const uint8_t *rom, unsigned type) {
-  art->count = 0;
-  if(type >= REV1_ENEMIES) return false;
-  const uint8_t *entry = rom + 0xf4b06 + 4 * type;
-  const uint8_t *palette = lorom_span(rom, lorom_pointer(entry), 32);
-  if(!palette) return false;
-
-  /* The standing pose is animation entry 23. Its list of compressed
-   * blocks uses 16-bit addresses relative to the list's own bank. */
-  unsigned poses = lorom_pointer(rom + 0xa8060 + 6 * entry[3]);
-  const uint8_t *table = lorom_span(rom, poses, 24 * 3);
-  if(!table) return false;
-  unsigned list = lorom_pointer(table + 23 * 3);
-  uint8_t tiles[64 * 32];
-  size_t used = 0;
-  for(;; list += 2) {
-    const uint8_t *item = lorom_span(rom, list, 2);
-    if(!item) return false;
-    unsigned offset = word(item);
-    if(!offset) break;
-    const uint8_t *block = lorom_span(rom, (list & 0xff0000) + offset, 2);
-    if(!block) return false;
-    size_t length = unpack_graphics(block, 65536 - offset, tiles + used, sizeof tiles - used);
-    if(!length || !interleave_tiles(tiles + used, length)) return false;
-    used += length;
-  }
-  if(!used || used % 32) return false;
-  for(unsigned i = 0; i < 16; i++) art->colors[i] = word(palette + 2*i);
-  art->count = used / 32;
-  for(unsigned i = 0; i < art->count; i++)
-    decode_tile_4bpp(tiles + 32*i, art->pixels[i]);
   return true;
 }
 
 bool load_story_enemy(EnemyArt *art, EnemySprite *sprite, const BattleAssets *assets,
-                      const uint8_t *rom, StoryCommand cue) {
-  if(!art || !sprite || !assets || !rom || cue.op != STORY_ENEMY_ART ||
+                      StoryCommand cue) {
+  if(!art || !sprite || !assets || cue.op != STORY_ENEMY_ART ||
      cue.value >= REV1_ENEMIES) return false;
   return compose_enemy(&assets->types[cue.value].shape, sprite) &&
-         load_enemy_art(art, rom, cue.value);
+         load_enemy_art(art, cue.value);
 }
 
 bool load_battle_sky(BattleImage *image, const uint8_t *rom) {

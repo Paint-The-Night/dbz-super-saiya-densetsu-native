@@ -190,15 +190,23 @@ Rev 1 image. It creates a new PPM file and leaves existing files alone.
 ```sh
 build-engine/dbz-overworld "$DBZ_ROM" map.ppm
 build-engine/dbz-overworld "$DBZ_ROM" earth.ppm --buildings
-build-engine/dbz-formation "$DBZ_ROM" 17 formation.ppm
-build-engine/dbz-formation "$DBZ_ROM" 26 special.ppm --pose=0
+```
+
+The formation viewer builds and runs without a ROM or emulator.
+
+```sh
+build-engine/dbz-formation 17 formation.ppm
+build-engine/dbz-formation 26 special.ppm --pose=0
 ```
 
 The formation tool draws standing enemies on a solid background. Group 3
 is the first flight encounter and group 17 uses all five slots. Groups 26
 and 90 through 100 lack standard standing graphics. Use the special scene
 option `--pose=0` or `--pose=1` to supply the first slot's appearance.
-The same group can look different depending on the scene.
+The same group can look different depending on the scene. To change
+the art, edit [palette-indexed tiles](src/engine/fighter_tiles.inc)
+and [fighter layouts and colors](src/engine/sprites.c), then rebuild
+the viewer. The cartridge verification target requires unmodified data.
 
 The portable library contains [input and menu handling](src/engine/input.h),
 [terrain rendering and camera movement](src/engine/terrain.h),
@@ -241,7 +249,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**12,184 bytes come from source.** The build copies 1,036,392 bytes from
+**33,192 bytes come from source.** The build copies 1,015,384 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
