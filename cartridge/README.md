@@ -1,0 +1,34 @@
+# Japanese Rev 1 cartridge source map
+
+[Build instructions](../README.md#partial-cartridge-rebuild)
+
+All ranges are inclusive. The linker emits the five assembly sections
+without gaps. The C builder fills the rank table and calculates the
+header checksum. It takes every remaining range from the validated
+local cartridge. Only the following regions count toward reconstruction.
+
+| SNES address | File offset | Bytes | Source |
+| --- | --- | ---: | --- |
+| $00:8000–83CB | 000000–0003CB | 972 | startup.s, reset, interrupts, randomness, input and DMA |
+| $00:83CC–849B | 0003CC–00049B | 208 | display.s, fade and mosaic |
+| $00:86A0–86C7 | 0006A0–0006C7 | 40 | display.s, sprite hiding and palette clear |
+| $00:8887–88AD | 000887–0008AD | 39 | display.s, VRAM fill |
+| $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
+| $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
+| $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
+
+The output contains 1,347 bytes of assembled code and local tables, 60
+header and vector bytes, and 36 bytes produced by C. The rank frequencies
+also drive the portable engine. Host C functions such as draw_player_card
+and next_random express the gameplay rules. Their cartridge counterparts
+preserve the original instruction choices and addressing modes.
+
+The builder compares the complete result before opening an output file.
+A mismatch reports the first differing file offset outside the checksum.
+The CMake target stages the verified output before replacing the previous
+build. A failed build may leave the previous successful image in place.
+
+The cartridge test builds from plain and headered inputs, checks the
+output hashes and refuses to overwrite the input. It replaces the first
+instruction with a NOP to verify that an incorrect assembly fails even
+when its length is correct. It also tests missing and extra section bytes.

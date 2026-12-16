@@ -13,3 +13,4 @@ build-*/
 dist/
 build-web/
 web/dist/
+*.sfc.new

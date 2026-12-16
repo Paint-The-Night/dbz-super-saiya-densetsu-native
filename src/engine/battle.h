@@ -59,6 +59,7 @@ typedef struct {
   unsigned count;
 } PlayerHand;
 
+PlayerDeck standard_player_deck(void);
 BattleCard draw_player_card(const PlayerDeck *deck, RandomStreams *rng, uint8_t phase);
 void refill_hand(PlayerHand *hand, const PlayerDeck *deck, RandomStreams *rng, uint8_t phase);
 

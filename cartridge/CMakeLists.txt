@@ -1,0 +1,30 @@
+find_program(CA65 ca65 REQUIRED)
+find_program(LD65 ld65 REQUIRED)
+if(NOT EXISTS "${DBZ_TEST_ROM}")
+  message(FATAL_ERROR "Set DBZ_TEST_ROM to the local Japanese Rev 1 image")
+endif()
+
+add_executable(dbz-rebuild build.c ../src/rom.c)
+target_link_libraries(dbz-rebuild PRIVATE dbz_engine)
+add_custom_command(OUTPUT sections.bin
+  COMMAND "${CA65}" "${CMAKE_CURRENT_SOURCE_DIR}/startup.s" -o startup.o
+  COMMAND "${LD65}" -C "${CMAKE_CURRENT_SOURCE_DIR}/rev1.cfg" -o sections.bin startup.o
+  DEPENDS startup.s display.s hand.s rev1.cfg
+  BYPRODUCTS startup.o VERBATIM)
+add_custom_target(cartridge-sections ALL DEPENDS sections.bin)
+
+# Validate in a fresh file before replacing the last verified build.
+set(image "${CMAKE_CURRENT_BINARY_DIR}/rev1.sfc")
+file(REAL_PATH "${DBZ_TEST_ROM}" original)
+file(REAL_PATH "${image}" destination)
+if(original STREQUAL destination)
+  message(FATAL_ERROR "Keep the original image outside the cartridge output path")
+endif()
+add_custom_target(cartridge
+  COMMAND dbz-rebuild "${DBZ_TEST_ROM}" sections.bin "${image}.new"
+  COMMAND "${CMAKE_COMMAND}" -E rename "${image}.new" "${image}"
+  DEPENDS dbz-rebuild cartridge-sections VERBATIM)
+add_test(NAME cartridge_rebuild COMMAND "${CMAKE_COMMAND}"
+  "-DBUILDER=$<TARGET_FILE:dbz-rebuild>" "-DROM=${DBZ_TEST_ROM}"
+  "-DCA65=${CA65}" "-DLD65=${LD65}"
+  -P "${CMAKE_CURRENT_SOURCE_DIR}/test.cmake")

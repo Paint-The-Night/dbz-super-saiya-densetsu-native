@@ -216,14 +216,36 @@ compares terrain, sprites, interactions, battle setup, planned moves, turn order
 follow-ups, counters, damage, HP, Ki and experience with the running game. The original timed
 code still drives gameplay. See [portable C verification](docs/portable.md)
 for the exact comparisons and their limits.
-The playable host still requires the ROM. No build target emits an SNES cartridge image.
+The playable host still requires the ROM. A separate [partial cartridge
+rebuild](#partial-cartridge-rebuild) checks the original machine code and data.
 
 Keep portable rules in `src/engine` with explicit state and named inputs. Keep
 SDL events, CPU registers, address mappings and timing in the host or reference
 implementation. Test each rule independently, then compare integrated replays
 against the reference before retiring the old path. A matching replay establishes
-behaviour on that route only. A byte-identical rebuild would require a separate
-cartridge build and comparison with the original image.
+behaviour on that route only.
+
+### Partial cartridge rebuild
+
+Install a C11 compiler, CMake 3.20+ and the cc65 package (ca65 and ld65).
+Set `DBZ_ROM` to the original Japanese Rev 1 file. Run these commands
+from the project root.
+
+```sh
+cmake -S . -B build-cart -DDBZ_ENGINE_ONLY=ON -DDBZ_CARTRIDGE=ON -DDBZ_TEST_ROM="$DBZ_ROM"
+cmake --build build-cart --target cartridge
+ctest --test-dir build-cart -R cartridge_rebuild --output-on-failure
+```
+
+The build writes `build-cart/cartridge/rev1.sfc` after verifying the
+complete 1 MiB image against the unmodified ROM and its known SHA-256.
+A 512-byte copier header on the input is accepted and omitted on output.
+
+**1,443 bytes come from source.** The build copies 1,047,133 bytes from
+the supplied image. Matching the full hash therefore establishes only a
+partial reconstruction. The portable C gameplay engine runs separately
+on the host. This target uses 65816 assembly for the original cartridge
+instructions. See [the cartridge source map](cartridge/README.md).
 
 ### Research inventory
 

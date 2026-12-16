@@ -46,7 +46,7 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
     }
   }
   memcpy(assets->boosts.factors, rom + 0xe8e7b, sizeof assets->boosts.factors);
-  memcpy(assets->deck.ranks, rom + 0xc28e, sizeof assets->deck.ranks);
+  assets->deck = standard_player_deck();
   memcpy(assets->kiCosts, rom + 0x1884b, sizeof assets->kiCosts);
   memcpy(assets->identities, rom + 0x68200, sizeof assets->identities);
   for(unsigned i = 0; i < GROWTH_PATHS; i++) {

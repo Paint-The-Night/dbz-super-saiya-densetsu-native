@@ -1,5 +1,15 @@
 #include "battle.h"
 
+PlayerDeck standard_player_deck(void) {
+  /* Symmetric probabilities for ranks 1 through 8, out of 32 rolls. */
+  static const unsigned weights[] = {3,4,4,5,5,4,4,3};
+  PlayerDeck deck;
+  unsigned roll = 0;
+  for(unsigned rank = 1; rank <= 8; rank++)
+    for(unsigned n = 0; n < weights[rank-1]; n++) deck.ranks[roll++] = rank;
+  return deck;
+}
+
 BattleCard draw_player_card(const PlayerDeck *deck, RandomStreams *rng, uint8_t phase) {
   BattleCard card;
   card.attack = deck->ranks[next_random(&rng->first) % CARD_WEIGHTS];
