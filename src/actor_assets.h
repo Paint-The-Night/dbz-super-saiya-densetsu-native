@@ -1,7 +1,7 @@
 #ifndef ACTOR_ASSETS_H
 #define ACTOR_ASSETS_H
 #include "actor_palette.h"
-#include "engine/movement.h"
+#include "engine/story.h"
 #include <stddef.h>
 
 enum { POSE_COUNT = 16, PARTS_PER_POSE = 4 };
@@ -23,6 +23,9 @@ typedef struct {
 bool load_actor_assets(ActorAssets *assets, const uint8_t *rom, size_t size);
 bool decode_actor(Actor *actor, const ActorAssets *assets, const uint8_t record[4],
                   uint8_t pose);
+bool show_screen_actor(StoryCast *cast, const ActorAssets *assets, StoryCommand cue);
+bool draw_story_cast(ActorFrame *frame, const ActorAssets *assets, const StoryCast *cast,
+                     WorldPoint camera, unsigned tick, bool sharePalette);
 /* Append scenery and animated characters in field drawing order. */
 bool draw_field_objects(ActorFrame *frame, const ActorAssets *assets, const FieldObjects *field,
                         WorldView view, unsigned tick);

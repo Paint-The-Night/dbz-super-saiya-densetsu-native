@@ -24,7 +24,8 @@ typedef enum {
   STORY_SET_NUMBER_DIGIT, STORY_RESET_RESULT, STORY_RESET_FLIGHT_PHASE,
   STORY_LOAD_BACKDROP, STORY_TRAINING_BATTLE, STORY_INCREMENT_ATTEMPTS,
   STORY_TRANSITION, STORY_PREPARE_TRANSITION, STORY_SCENE_ART,
-  STORY_FACE_PLAYER, STORY_SCREEN_EFFECT, STORY_OP_COUNT
+  STORY_FACE_PLAYER, STORY_SCREEN_EFFECT, STORY_SHOW_SCREEN_ACTOR,
+  STORY_HIDE_SCREEN_ACTOR, STORY_SHARED_PALETTE, STORY_OP_COUNT
 } StoryOp;
 
 typedef struct {
@@ -73,6 +74,43 @@ typedef struct {
   unsigned segment, ticks;
   bool moving, done;
 } StoryMotion;
+
+enum { STORY_FADE_FRAMES = 15 };
+typedef enum { FADE_OUT, FADE_IN } FadeDirection;
+typedef struct {
+  uint8_t masks[2][STORY_FADE_FRAMES];
+} StoryFade;
+typedef struct {
+  const uint8_t *source;
+  size_t length;
+  unsigned destination; /* Byte offset in graphics memory. */
+  FadeDirection direction;
+  unsigned frame;
+} StoryArt;
+
+/* The source stays intact across all 15 steps. Output must be disjoint. */
+bool tick_story_art(StoryArt *art, const StoryFade *fade, uint8_t *out, size_t capacity);
+
+enum { SCENE_ACTORS = 7 };
+typedef struct {
+  bool present;
+  uint8_t kind;
+  StoryMotion motion;
+} SceneActor;
+
+typedef struct {
+  SceneActor actors[SCENE_ACTORS];
+  unsigned moving;
+  bool walking;
+  Actor screen[ACTOR_SLOTS];
+  bool visible[ACTOR_SLOTS];
+  uint8_t sharedPalette;
+} StoryCast;
+
+/* Paths and actor art are supplied by the host. The first clear slot
+ * ends the scene's world-space drawing pass, even if later slots exist. */
+bool apply_cast_command(StoryCast *cast, StoryCommand cue);
+bool tick_cast(StoryCast *cast, const StoryPath *path);
 
 /* Advance one scene update after the movement command is initialized.
  * Loading a segment and changing direction each take their own updates. */

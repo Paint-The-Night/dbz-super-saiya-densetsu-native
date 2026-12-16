@@ -1,5 +1,7 @@
 #include "story_assets.h"
 #include "dialogue_assets.h"
+#include "engine/graphics.h"
+#include "lorom.h"
 
 enum { EVENT_TABLE = 0x35109, FIRST = 0xd1af, LIMIT = 0xdfae, BANK = 0x28000 };
 static unsigned word(const uint8_t *p) { return p[0] + 256u*p[1]; }
@@ -30,6 +32,8 @@ static StoryCommand assignment(unsigned field, unsigned value) {
     case 0x24: c.op = STORY_TRANSITION; c.value &= 127; break;
     case 0x1e3: c.op = STORY_PLAYER_POSE; break;
     case 0x7b5: c.op = STORY_CLEAR_PORTRAIT; break;
+    case 0xd00: if(!value) c.op = STORY_HIDE_SCREEN_ACTOR; break;
+    case 0xd85: c.op = STORY_SHARED_PALETTE; break;
     case 0xd68: c.op = STORY_RESET_FLIGHT_PHASE; break;
     case 0x1186: c.op = STORY_ACTOR_FRAME; break;
     case 0x121f: c.op = STORY_PREPARE_TRANSITION; break;
@@ -79,6 +83,15 @@ static StoryCommand decode(const uint8_t *p) {
     case 11: return (StoryCommand){.op=STORY_IF_FLAG,.value=arg,.target=word(p+2)};
     case 12: return (StoryCommand){.op=STORY_SET_FLAG,.value=arg};
     case 13: return (StoryCommand){.op=STORY_CLEAR_FLAG,.value=arg};
+    case 14: {
+      /* The Rev 1 scenes use the first art table and alternate tiles.
+       * Each pose takes 128 words in the sprite tile area. */
+      unsigned tiles = word(p+3);
+      if((p[2]&0xf1) != 0xa1 || tiles < 0x1000 || tiles >= 0x1800 || tiles%128)
+        return (StoryCommand){.op=STORY_UNKNOWN};
+      return (StoryCommand){.op=STORY_SHOW_SCREEN_ACTOR,.value=arg,.detail=(p[2]>>1)&7,
+                            .target=(tiles-0x1000)/128,.position={p[6],p[5]}};
+    }
     case 16: return (StoryCommand){.op=STORY_DELAY,.value=arg ? arg : 256};
     case 17: return (StoryCommand){.op=STORY_BATTLE,.value=arg,.detail=p[2],.target=word(p+3)};
     case 18: return (StoryCommand){.op=STORY_JUMP,.target=word(p+1)};
@@ -96,7 +109,10 @@ static StoryCommand decode(const uint8_t *p) {
     case 29: return (StoryCommand){.op=STORY_INSERT,.detail=arg,.value=256u*p[2]+p[3]};
     case 30: return (StoryCommand){.op=STORY_LOAD_BACKDROP,.value=arg,.detail=p[2],.target=p[3]};
     case 33: return (StoryCommand){.op=STORY_TRANSITION,.value=arg};
-    case 40: return (StoryCommand){.op=STORY_SCREEN_EFFECT,.value=arg};
+    case 36: case 40:
+      if(arg != 15 && arg != 143) return (StoryCommand){.op=STORY_UNKNOWN};
+      return (StoryCommand){.op=*p == 36 ? STORY_ACTOR_ART : STORY_SCREEN_EFFECT,
+                            .value=*p == 36 ? p[2] : 0,.detail=arg == 143 ? FADE_OUT : FADE_IN};
     case 47:
       if(word(p+1) == 0x1b6) return (StoryCommand){.op=STORY_INCREMENT_ATTEMPTS};
       return (StoryCommand){.op=STORY_UNKNOWN};
@@ -105,7 +121,6 @@ static StoryCommand decode(const uint8_t *p) {
     case 32: case 38: return (StoryCommand){.op=STORY_RETURN,.value=*p==38};
     case 34: return (StoryCommand){.op=STORY_SAVE_VIEW};
     case 35: return (StoryCommand){.op=STORY_RESTORE_VIEW};
-    case 36: return (StoryCommand){.op=STORY_ACTOR_ART,.value=arg,.detail=p[2]};
     case 39: return (StoryCommand){.op=STORY_WALK_WITH_SCROLL,.value=arg};
     case 41: return (StoryCommand){.op=STORY_EFFECT,.value=arg};
     case 42: return (StoryCommand){.op=STORY_REMOVE_ACTOR,.value=arg};
@@ -137,8 +152,37 @@ static bool load_paths(StoryAssets *assets, const uint8_t *rom) {
   return true;
 }
 
+bool load_story_art(StoryArt *art, StoryCommand cue, const uint8_t *rom, size_t size,
+                    uint8_t *tiles, size_t capacity) {
+  if(!art || !tiles || cue.detail > FADE_IN) return false;
+  if(cue.op == STORY_SCREEN_EFFECT) {
+    if(capacity < 2048) return false;
+    *art = (StoryArt){.source=tiles,.length=2048,.destination=0x820,.direction=cue.detail};
+    return true;
+  }
+  if(!rom || size != 0x100000 || cue.op != STORY_ACTOR_ART || cue.value > 34) return false;
+  const uint8_t *entry = rom+0x103c4+4*cue.value;
+  unsigned offset = word(entry);
+  const uint8_t *block = lorom_span(rom, 0x0f0000 + offset, 2);
+  if(!block) return false;
+  size_t length = unpack_graphics(block, 65536-offset, tiles, capacity);
+  unsigned dest = 2*word(entry+2);
+  if(!length || dest+length > 65536 || !interleave_tiles(tiles, length)) return false;
+  *art = (StoryArt){.source=tiles,.length=length,.destination=dest,.direction=cue.detail};
+  return true;
+}
+
 bool load_story_assets(StoryAssets *assets, const uint8_t *rom, size_t size) {
   if(!assets || !rom || size < BANK+0xe035 || !load_paths(assets, rom)) return false;
+  /* $05:C20D counts down before applying a repeated two-byte mask. */
+  for(unsigned direction = 0; direction < 2; direction++) {
+    for(unsigned frame = 0; frame < STORY_FADE_FRAMES; frame++) {
+      unsigned index = (direction == FADE_OUT ? 16 : 0) + STORY_FADE_FRAMES-1-frame;
+      const uint8_t *mask = rom+0x2c273+2*index;
+      if(mask[0] != mask[1]) return false;
+      assets->fade.masks[direction][frame] = mask[0];
+    }
+  }
   uint16_t indices[LIMIT-FIRST] = {0};
   unsigned offset = FIRST;
   for(unsigned i = 0; i < REV1_COMMANDS; i++) {

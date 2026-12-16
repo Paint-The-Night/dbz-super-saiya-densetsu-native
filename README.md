@@ -72,7 +72,9 @@ The [story event player](docs/portable.md#story-events) decodes the 83
 event entries and checks branches, movement and battle outcomes. The
 Mr. Popo rescue test runs from conversation through combat to the reward.
 Three Earth recruitment events now run through dialogue, party changes
-and a map reload. Of 1,389 story commands, 77 still stop at an unresolved
+and a map reload. [Scene characters and fades](docs/portable.md#scene-characters-and-fades)
+include world movement and screen positions. The tests compare 35 transitions
+frame by frame. Of 1,389 story commands, 64 still stop at an unresolved
 instruction. Recognized scene cues can still require host implementation.
 
 The [story party code](docs/portable.md#story-parties) recruits heroes,

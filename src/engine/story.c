@@ -171,3 +171,56 @@ bool tick_story_motion(StoryMotion *motion, const StoryPath *path, bool actor) {
   }
   return true;
 }
+
+bool apply_cast_command(StoryCast *cast, StoryCommand cue) {
+  if(!cast || cast->walking) return false;
+  unsigned slot = cue.value;
+  switch(cue.op) {
+    case STORY_PLACE_ACTOR:
+      if(cue.value > 63) return false;
+      slot = 0;
+      while(slot < SCENE_ACTORS && cast->actors[slot].present) slot++;
+      if(slot == SCENE_ACTORS) return false;
+      cast->actors[slot] = (SceneActor){.present=true,.kind=cue.value,
+                                      .motion={.position=cue.position}};
+      break;
+    case STORY_CLEAR_SCENE_ACTOR:
+      if(slot >= SCENE_ACTORS) return false;
+      cast->actors[slot].present = false;
+      break;
+    case STORY_MOVE_ACTOR: {
+      if(slot >= SCENE_ACTORS || !cast->actors[slot].present) return false;
+      StoryMotion *motion = &cast->actors[slot].motion;
+      *motion = (StoryMotion){.position=motion->position,.facing=motion->facing};
+      cast->moving = slot;
+      cast->walking = true;
+      break;
+    }
+    case STORY_HIDE_SCREEN_ACTOR:
+      if(slot >= ACTOR_SLOTS) return false;
+      cast->visible[slot] = false;
+      break;
+    case STORY_SHARED_PALETTE:
+      if(cue.value >= ACTOR_SLOTS) return false;
+      cast->sharedPalette = cue.value;
+      break;
+    default: return false;
+  }
+  return true;
+}
+
+bool tick_cast(StoryCast *cast, const StoryPath *path) {
+  if(!cast || !cast->walking || cast->moving >= SCENE_ACTORS) return false;
+  StoryMotion *motion = &cast->actors[cast->moving].motion;
+  if(!tick_story_motion(motion, path, true)) return false;
+  cast->walking = !motion->done;
+  return true;
+}
+
+bool tick_story_art(StoryArt *art, const StoryFade *fade, uint8_t *out, size_t capacity) {
+  if(!art || !fade || !out || !art->source || !art->length || capacity < art->length ||
+     art->frame >= STORY_FADE_FRAMES || (unsigned)art->direction > FADE_IN) return false;
+  uint8_t mask = fade->masks[art->direction][art->frame++];
+  for(size_t i = 0; i < art->length; i++) out[i] = art->source[i] & mask;
+  return true;
+}

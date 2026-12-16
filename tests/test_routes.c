@@ -964,6 +964,84 @@ static void test_dialogue_choices(void) {
   CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended && state.gravity == 100);
 }
 
+/* Event 25 has a visible actor on the field before the fight. Its victory
+ * branch fades the actor away, vacates the slot and sets flag 29. */
+static void test_scene_battle(void) {
+  StoryAssets story;
+  BattleAssets assets;
+  ActorAssets art;
+  CHECK(load_story_assets(&story, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom));
+  CHECK(load_actor_assets(&art, rom, 0x100000));
+  StoryProgram program = story_program(&story);
+  StoryCursor cursor;
+  CHECK(begin_story(&cursor, &program, 25));
+  StoryCast cast = {0};
+  WorldPoint camera = {460,2084};
+  FieldParty party;
+  starting_party(&party, &assets);
+  uint8_t count = 2;
+  for(unsigned i = 0; i < 2; i++) {
+    StoryCommand train = {.op=STORY_TRAIN_HERO,.value=party.heroes[i].path,.detail=33};
+    CHECK(apply_story_party(&party, battle_rules(&assets), train, &count));
+  }
+  uint8_t flags[STORY_BYTES] = {0};
+  DialogueState state = {.heroes=party.heroes,.flags=flags};
+  unsigned transitions = 0, lines = 0;
+  for(unsigned step = 0; step < 20 && !cursor.ended; step++) {
+    StoryCommand cue;
+    CHECK(step_story(&cursor, &program, flags, &cue));
+    switch(cue.op) {
+      case STORY_PLACE_ACTOR: case STORY_CLEAR_SCENE_ACTOR: {
+        CHECK(apply_cast_command(&cast, cue));
+        ActorFrame frame = {0};
+        CHECK(draw_story_cast(&frame, &art, &cast, camera, 0, false));
+        CHECK((frame.count > 0) == (cue.op == STORY_PLACE_ACTOR));
+        break;
+      }
+      case STORY_ACTOR_ART: {
+        StoryArt block;
+        uint8_t tiles[320], output[320];
+        CHECK(load_story_art(&block, cue, rom, 0x100000, tiles, sizeof tiles));
+        CHECK(block.length == sizeof tiles && block.direction == (transitions ? FADE_OUT : FADE_IN));
+        for(unsigned frame = 0; frame < STORY_FADE_FRAMES; frame++)
+          CHECK(tick_story_art(&block, &story.fade, output, sizeof output));
+        if(!transitions) CHECK(!memcmp(output, tiles, sizeof tiles));
+        else for(unsigned i = 0; i < sizeof output; i++) CHECK(output[i] == 0);
+        transitions++;
+        break;
+      }
+      case STORY_DIALOGUE: {
+        CHECK(cue.value == 206);
+        DialogueCursor text = {.script=cue.value};
+        while(!text.ended) {
+          DialogueCue line;
+          ActionResult result;
+          CHECK(advance_dialogue(&line, &result, &text, &state, rom));
+          CHECK(result.effect == ACTION_CONTINUE || result.effect == ACTION_CLOSE);
+          if(line.kind == DIALOGUE_TEXT) lines++;
+        }
+        break;
+      }
+      case STORY_BATTLE: {
+        Encounter battle = {0};
+        RandomStreams rng = {0x5869,0x7fcd};
+        CHECK(cursor.group == 36 && cursor.variant == 4 && cursor.escape == ESCAPE_BLOCKED);
+        CHECK(begin_story_encounter(&battle, battle_rules(&assets), &party, assets.groups,
+                                    REV1_GROUPS, &cursor, true, &rng));
+        play_auto_rounds(&battle, &assets.deck, &rng);
+        CHECK(battle.phase == VICTORY && resolve_story_battle(&cursor, true));
+        CHECK(return_to_field(&battle, &party, &assets.deck, &rng, 0));
+        break;
+      }
+      case STORY_FIXED_BATTLE: case STORY_DELAY: case STORY_KEEP_WINDOW:
+      case STORY_SET_FLAG: case STORY_END: break;
+      default: CHECK(false);
+    }
+  }
+  CHECK(cursor.ended && lines && transitions == 2 && !cast.actors[0].present && flags[3] == 32);
+}
+
 static void test_recruitment_events(void) {
   StoryAssets story;
   BattleAssets assets;
@@ -1097,7 +1175,16 @@ static void test_rescue_event(void) {
         }
         case STORY_DELAY: waits += command.value; break;
         case STORY_FIXED_BATTLE: CHECK(cursor.escape == ESCAPE_BLOCKED && cursor.suppressOpening); break;
-        case STORY_ACTOR_ART: CHECK(command.value == 0x8f && command.detail == 7); break;
+        case STORY_ACTOR_ART: {
+          CHECK(command.value == 7 && command.detail == FADE_OUT);
+          StoryArt art;
+          uint8_t tiles[512], output[512];
+          CHECK(load_story_art(&art, command, rom, 0x100000, tiles, sizeof tiles));
+          CHECK(art.destination == 0x3400 && art.length == sizeof tiles);
+          while(art.frame < STORY_FADE_FRAMES)
+            CHECK(tick_story_art(&art, &story.fade, output, sizeof output));
+          break;
+        }
         case STORY_TRAVEL_MODE: CHECK(command.value == 16); break;
         case STORY_INSERT: CHECK(cursor.inserts[0] == 0x501a); break;
         case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_CLEAR_WINDOW: case STORY_END: break;
@@ -1295,6 +1382,7 @@ int main(int argc, char **argv) {
   test_script_paths();
   test_rescue_event();
   test_recruitment_events();
+  test_scene_battle();
   test_dialogue_choices();
   test_search_rewards();
   test_card_shop();

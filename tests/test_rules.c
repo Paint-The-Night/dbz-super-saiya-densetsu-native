@@ -11,6 +11,28 @@
 
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "line %d: %s\n", __LINE__, #expr); return 1; } } while(0)
 
+static int test_cast(void) {
+  StoryCast cast = {0};
+  StoryCommand place = {.op=STORY_PLACE_ACTOR,.value=3,.position={42,18}};
+  StoryCommand remove = {.op=STORY_CLEAR_SCENE_ACTOR,.value=0};
+  StoryCommand walk = {.op=STORY_MOVE_ACTOR,.value=0};
+  CHECK(!apply_cast_command(&cast, walk));
+  for(unsigned i = 0; i < SCENE_ACTORS; i++) CHECK(apply_cast_command(&cast, place));
+  CHECK(!apply_cast_command(&cast, place));
+  CHECK(apply_cast_command(&cast, walk));
+  CHECK(!apply_cast_command(&cast, remove));
+  StoryPath path = {.segments={{FACE_LEFT,2,3}},.count=1};
+  for(unsigned tick = 0; tick < 6; tick++) CHECK(tick_cast(&cast, &path));
+  CHECK(!cast.walking && !tick_cast(&cast, &path));
+  CHECK(cast.actors[0].motion.position.x == 36 && cast.actors[1].motion.position.x == 42);
+  CHECK(apply_cast_command(&cast, remove));
+  place.value = 4;
+  CHECK(apply_cast_command(&cast, place));
+  CHECK(cast.actors[0].kind == 4 && cast.actors[0].motion.position.x == 42);
+  CHECK(!cast.actors[0].motion.done && cast.actors[0].motion.facing == FACE_DOWN);
+  return 0;
+}
+
 static int test_story(void) {
   StoryCommand commands[] = {
     {.op=STORY_CALL,.target=3},
@@ -49,6 +71,7 @@ static int test_story(void) {
 
 int main(void) {
   CHECK(!test_story());
+  CHECK(!test_cast());
   Hero trainee = {.active=true,.hp=1,.ki=49,.maxKi=101};
   DialogueState kiState = {.heroes=&trainee,.sessionsLeft=2};
   KiExercise exercise = {0};

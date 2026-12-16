@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Currently 77 commands stop at `STORY_UNKNOWN`. These include scene
+Currently 64 commands stop at `STORY_UNKNOWN`. These include scene
 parameters whose meanings still need tracing. The other commands
 either change the story state or request work from the host. A
 recognized cue alone does not verify its animation or scene execution.
@@ -177,7 +177,41 @@ Initialize `StoryMotion` with the current position and facing. Call
 `tick_story_motion` until `done`. The player stops when the counter reaches
 zero. A scene actor takes one more step. Tests compare positions, facing
 and completion against the CPU for every update on all 16 paths in both
-modes. Scrolling and sprite drawing remain host responsibilities.
+modes. The host supplies the camera position.
+
+### Scene characters and fades
+
+Keep a zero-initialized `StoryCast` while playing the event. World
+characters occupy seven slots. Pass placement, movement and clearing
+commands to `apply_cast_command`. Placement takes the first free slot.
+For movement, call `tick_cast` with the selected path until `walking`
+clears. The original drawing routine at $03:B588 stops at the first
+vacancy, even if a later slot is occupied.
+
+Screen characters use a separate set of eight slots. Pass the show cue
+to `show_screen_actor` with the loaded actor assets. The cue names a
+palette, pose and screen position. The assets must remain alive. Pass
+hide and shared palette commands to `apply_cast_command`. Call
+`draw_story_cast` to append both sets of sprites to an actor frame.
+Tests compare positions, attributes, tiles, sizes and palette changes
+against the original drawing routines. Screen placement tests include
+an existing character and shared palette selection.
+
+For an actor art cue, `load_story_art` reads the compressed block
+identified by the table at $02:83C4 and interleaves its tile planes.
+For a screen effect, pass the current 2,048-byte screen block instead.
+Keep the source intact. Each call to `tick_story_art` writes one frame
+to a separate buffer using the masks at $05:C273. The host copies the
+result to the byte offset in `destination`. The CPU comparison checks
+the destination, length and every output byte on all 15 frames of
+31 actor art commands and four screen effects.
+
+The event 25 route starts with two heroes trained to level 35 and
+a fixed camera. It places a character, fades in the graphics, runs
+dialogue 206 and fights group 36. Victory fades the graphics out,
+clears the character and sets flag 29. The test supplies random samples
+and skips the presentation delay. It checks event logic and sprite
+output separately from full-screen playback.
 
 ## Field dialogue
 

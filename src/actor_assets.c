@@ -81,6 +81,15 @@ bool decode_actor(Actor *actor, const ActorAssets *assets, const uint8_t record[
   return true;
 }
 
+static bool make_walker(Walker *walker, const ActorAssets *assets, unsigned kind,
+                        WorldPoint position, unsigned frame) {
+  if(kind >= WALKER_TYPES) return false;
+  unsigned first = assets->walkerStart[kind];
+  *walker = (Walker){.position=position, .poses=assets->walkerPoses+first,
+                     .poseCount=assets->walkerStart[kind+1]-first, .frame=frame};
+  return true;
+}
+
 bool draw_field_objects(ActorFrame *frame, const ActorAssets *assets, const FieldObjects *field,
                         WorldView view, unsigned tick) {
   WorldActor scenery[WORLD_SLOTS] = {0};
@@ -98,17 +107,50 @@ bool draw_field_objects(ActorFrame *frame, const ActorAssets *assets, const Fiel
   for(unsigned i = 0; i < WALKER_SLOTS; i++) {
     const WorldObject *actor = &field->walkers[i];
     if(!actor->occupied) continue;
-    unsigned kind = actor->kind;
-    if(kind >= WALKER_TYPES) return false;
-    unsigned first = assets->walkerStart[kind];
-    walkers[i] = (Walker){
-      .position=actor->position, .poses=&assets->walkerPoses[first],
-      .poseCount=assets->walkerStart[kind+1] - first, .frame=field->walkerFrames[i]
-    };
+    if(!make_walker(&walkers[i], assets, actor->kind, actor->position, field->walkerFrames[i]))
+      return false;
   }
   unsigned start = frame->count;
   draw_world(frame, scenery, view);
   if(draw_walkers(frame, walkers, view.camera, tick)) return true;
   frame->count = start;
   return false;
+}
+
+bool show_screen_actor(StoryCast *cast, const ActorAssets *assets, StoryCommand cue) {
+  if(!cast || !assets || cue.op != STORY_SHOW_SCREEN_ACTOR || cue.value >= ACTOR_PALETTES ||
+     cue.target >= POSE_COUNT || cue.detail >= ACTOR_SLOTS ||
+     cue.position.x > 255 || cue.position.y > 255) return false;
+  unsigned slot = 0;
+  while(slot < ACTOR_SLOTS && cast->visible[slot]) slot++;
+  if(slot == ACTOR_SLOTS) return false;
+  cast->screen[slot] = (Actor){
+    .palette=&assets->palettes[cue.value], .paletteIndex=cue.detail,
+    .pose={assets->parts[cue.target], PARTS_PER_POSE, assets->large[cue.target]},
+    .alternateTiles=true, .x=cue.position.x, .y=cue.position.y
+  };
+  cast->visible[slot] = true;
+  return true;
+}
+
+bool draw_story_cast(ActorFrame *frame, const ActorAssets *assets, const StoryCast *cast,
+                     WorldPoint camera, unsigned tick, bool sharePalette) {
+  if(!frame || !assets || !cast) return false;
+  Walker walkers[WALKER_SLOTS] = {0};
+  for(unsigned i = 0; i < SCENE_ACTORS; i++) {
+    const SceneActor *actor = &cast->actors[i];
+    if(!actor->present) break;
+    if(!make_walker(&walkers[i], assets, actor->kind, actor->motion.position,
+                    2u*actor->motion.facing)) return false;
+  }
+  unsigned start = frame->count;
+  if(!draw_walkers(frame, walkers, camera, tick)) {
+    frame->count = start;
+    return false;
+  }
+  const Actor *slots[ACTOR_SLOTS] = {0};
+  for(unsigned i = 0; i < ACTOR_SLOTS; i++)
+    if(cast->visible[i]) slots[i] = &cast->screen[i];
+  draw_actors(frame, slots, sharePalette, cast->sharedPalette);
+  return true;
 }

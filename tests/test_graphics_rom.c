@@ -1,4 +1,5 @@
 #include "story_assets.h"
+#include "actor_check.h"
 #include "dialogue_assets.h"
 #include "engine/graphics.h"
 #include "battle_assets.h"
@@ -230,10 +231,31 @@ static void test_story_motion(const StoryAssets *data) {
   }
 }
 
+static ActorCheck castCheck;
+
+static void compare_cast(const StoryCast *cast, WorldPoint camera, unsigned tick, bool share) {
+  memset(ram+0x300, 0, 0x320);
+  ram[0x55] = ram[0x56] = ram[0x715] = 0;
+  ram[0x61] = !share;
+  ram[0x33] = camera.x;
+  ram[0x34] = camera.x>>8;
+  ram[0x35] = camera.y;
+  ram[0x36] = camera.y>>8;
+  ram[0x4f] = tick;
+  castCheck.expected = (ActorFrame){0};
+  CHECK(draw_story_cast(&castCheck.expected, &castCheck.assets, cast, camera, tick, share));
+  run(0x03b588);
+  run(0x0098d5);
+  castCheck.pending = true;
+  check_actors(&castCheck, ram);
+  CHECK(!castCheck.failed);
+}
+
 static void test_story_commands(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
   test_story_motion(&data);
+  CHECK(load_actor_assets(&castCheck.assets, rom, 0x100000));
   StoryProgram program = story_program(&data);
   StoryCursor cursor;
   for(source = 0; source < REV1_EVENTS; source++) {
@@ -308,6 +330,94 @@ static void test_story_commands(void) {
           CHECK(cursor.heroPath == ram[0x164c] && cursor.levelGain == ram[0x164d]);
           CHECK(cursor.attempts == ram[0x1b6] && !memcmp(cursor.number, ram+0x1610, 3));
           break;
+        case STORY_ACTOR_ART: case STORY_SCREEN_EFFECT: {
+          uint8_t tiles[4096], output[4096];
+          StoryArt art;
+          if(cue.op == STORY_SCREEN_EFFECT)
+            for(unsigned k = 0; k < 2048; k++) tiles[k] = ram[0x10000+k] = k*13+trial;
+          CHECK(load_story_art(&art, cue, rom, 0x100000, tiles, sizeof tiles));
+          CHECK(!tick_story_art(&art, &data.fade, output, art.length-1) && !art.frame);
+          for(unsigned step = 0; step < STORY_FADE_FRAMES; step++) {
+            memset(ram+0x800, 0, 256);
+            run(0x03ac41);
+            CHECK(tick_story_art(&art, &data.fade, output, sizeof output));
+            unsigned transfer = 0x800+ram[0x15e9]+256u*ram[0x15ea];
+            CHECK(transfer < 0x900);
+            const uint8_t *job = ram+transfer;
+            CHECK(art.destination == 2*(job[1]+256u*job[2]));
+            CHECK(art.length == job[6]+256u*job[7]);
+            unsigned buffer = job[3]+256u*job[4]+65536u*(job[5]-0x7e);
+            CHECK(buffer <= sizeof ram-art.length && !memcmp(output, ram+buffer, art.length));
+            CHECK(!!(ram[0x1648]&64) == (art.frame == STORY_FADE_FRAMES));
+          }
+          CHECK(!tick_story_art(&art, &data.fade, output, sizeof output));
+          break;
+        }
+        case STORY_SHARED_PALETTE: case STORY_HIDE_SCREEN_ACTOR: case STORY_CLEAR_SCENE_ACTOR: {
+          StoryCast cast = {0};
+          cast.visible[0] = true;
+          ram[0xd00] = 0x80;
+          for(unsigned slot = 0; slot < 2; slot++) {
+            cast.actors[slot].present = true;
+            ram[0x1671+7*slot] = 0x80;
+          }
+          run(0x03ac41);
+          CHECK(apply_cast_command(&cast, cue));
+          CHECK(cast.sharedPalette == ram[0xd85] && cast.visible[0] == !!ram[0xd00]);
+          CHECK(cast.actors[0].present == !!ram[0x1671] && cast.actors[1].present == !!ram[0x1678]);
+          break;
+        }
+        case STORY_SHOW_SCREEN_ACTOR: {
+          StoryCast cast = {.sharedPalette=3};
+          ram[0xd85] = 3;
+          if(trial) {
+            /* Keep a previously occupied slot ahead of the new one. */
+            cast.visible[0] = true;
+            const uint8_t record[] = {0xa1,9,200,32};
+            memcpy(ram+0xd00, record, 4);
+            CHECK(decode_actor(&cast.screen[0], &castCheck.assets, record, 0));
+          }
+          run(0x03ac41);
+          CHECK(ram[0x1da] == 1);
+          run(0x03ac41);
+          CHECK(show_screen_actor(&cast, &castCheck.assets, cue));
+          CHECK(cast.visible[trial] && cue.target == ram[0xd40+trial]);
+          compare_cast(&cast, (WorldPoint){0}, 0, trial);
+          break;
+        }
+        case STORY_PLACE_ACTOR: {
+          StoryCast cast = {0};
+          run(0x03ac41);
+          CHECK(apply_cast_command(&cast, cue));
+          CHECK(cast.actors[0].kind == ram[0x1672]);
+          WorldPoint camera = {cue.position.x-100, cue.position.y-80};
+          compare_cast(&cast, camera, trial*16, false);
+          break;
+        }
+        case STORY_MOVE_ACTOR: {
+          StoryCast cast = {0};
+          for(unsigned slot = 0; slot <= cue.value; slot++) {
+            static const uint8_t kinds[] = {39,14,7};
+            CHECK(slot < sizeof kinds);
+            StoryCommand place = {.op=STORY_PLACE_ACTOR,.value=kinds[slot],.position={120,120}};
+            CHECK(apply_cast_command(&cast, place));
+            uint8_t *record = ram+0x1671+7*slot;
+            record[0] = 128+kinds[slot];
+            record[1] = kinds[slot];
+            record[2] = record[4] = 120;
+          }
+          CHECK(apply_cast_command(&cast, cue));
+          run(0x03ac41);
+          CHECK(ram[0x164b] == 7*cue.value && ram[0x164c] == cue.detail);
+          for(unsigned tick = 0; cast.walking && tick < 1600; tick++) {
+            run(0x03ac41);
+            CHECK(tick_cast(&cast, &data.paths[cue.detail]));
+            CHECK(cast.walking == !(ram[0x1648]&64));
+            compare_cast(&cast, (WorldPoint){0}, tick+16*trial, false);
+          }
+          CHECK(!cast.walking);
+          break;
+        }
         case STORY_LOAD_BACKDROP:
           run(0x03ac41);
           CHECK(ram[0x121b] == cue.value && ram[0x121c] == cue.detail && ram[0x121e] == cue.target);
@@ -374,7 +484,7 @@ static void test_story_commands(void) {
   }
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
-  CHECK(unknown == 77);
+  CHECK(unknown == 64);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }
 
