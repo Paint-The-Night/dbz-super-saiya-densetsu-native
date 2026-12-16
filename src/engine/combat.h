@@ -77,6 +77,9 @@ void start_commands(CommandMenu *menu, const BattleRound *round, const PlayerHan
 bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
                      const EnemyParty *party);
 
+bool assign_auto_card(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
+                      unsigned slot, uint8_t *position);
+
 /* Ordinary attacks search forward from the chosen slot, wrapping once.
  * Returns ENEMY_SLOTS when no opponents remain. */
 unsigned resolve_target(const EnemyParty *party, unsigned target);

@@ -58,6 +58,27 @@ bool can_use_technique(const MoveList *moves, uint16_t ki) {
   return false;
 }
 
+static uint8_t cycle_technique(const MoveList *moves, uint16_t ki, uint8_t *nextPosition) {
+  if(!moves->cycle[0]) {
+    (*nextPosition)++;
+    return 0;
+  }
+  /* Each rejected move advances the pattern. The original allows 17
+   * attempts before falling back to the basic attack. */
+  uint8_t position = *nextPosition;
+  for(unsigned attempt = 0; attempt < 17; attempt++) {
+    if(position >= MOVE_CYCLE || !moves->cycle[position]) position = 0;
+    unsigned index = moves->cycle[position++];
+    if(index >= moves->count) return 0;
+    if(moves->entries[index].kiCost <= ki) {
+      *nextPosition = position;
+      return index;
+    }
+  }
+  *nextPosition = position + 1;
+  return 0;
+}
+
 EnemyCommand plan_enemy_command(const MoveList *moves, const Enemy *enemy, uint8_t position) {
   EnemyCommand command = {.nextPosition=position};
   if(enemy->card.suit != 5) {
@@ -65,24 +86,66 @@ EnemyCommand plan_enemy_command(const MoveList *moves, const Enemy *enemy, uint8
     return command;
   }
   if(!can_use_technique(moves, enemy->ki)) return command;
-  if(!moves->cycle[0]) {
-    command.nextPosition++;
-    return command;
-  }
-  /* Each rejected move advances the pattern. The original allows 17
-   * attempts before falling back to the basic attack. */
-  for(unsigned attempt = 0; attempt < 17; attempt++) {
-    if(position >= MOVE_CYCLE || !moves->cycle[position]) position = 0;
-    unsigned index = moves->cycle[position++];
-    if(index >= moves->count) return command;
-    if(moves->entries[index].kiCost <= enemy->ki) {
-      command.moveIndex = index;
-      command.nextPosition = position;
-      return command;
+  command.moveIndex = cycle_technique(moves, enemy->ki, &command.nextPosition);
+  return command;
+}
+
+/* Ties go to the last card examined, even for the defense fallback. */
+static unsigned best_card(const PlayerHand *hand, int suit, bool defense) {
+  unsigned best = HAND_SIZE, score = 0;
+  for(unsigned i = 0; i < hand->count; i++) {
+    BattleCard card = hand->cards[i];
+    if(suit >= 0 && card.suit != suit) continue;
+    unsigned rank = defense ? card.defense : card.attack;
+    if(rank >= score) {
+      score = rank;
+      best = i;
     }
   }
-  command.nextPosition = position + 1;
-  return command;
+  return best;
+}
+
+static unsigned basic_card(const PlayerHand *hand, unsigned school) {
+  unsigned own = best_card(hand, school, false);
+  if(own != HAND_SIZE) {
+    if(hand->cards[own].attack < 5)
+      for(unsigned i = 0; i < hand->count; i++)
+        if(hand->cards[i].attack >= 5) return i;
+    return own;
+  }
+  unsigned attack = best_card(hand, -1, false);
+  if(hand->cards[attack].attack >= 4) return attack;
+  unsigned defense = best_card(hand, -1, true);
+  return hand->cards[defense].defense >= 4 ? defense : attack;
+}
+
+bool assign_auto_card(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
+                      unsigned slot, uint8_t *position) {
+  if(!hand->count || hand->count > HAND_SIZE || slot >= ALLY_SLOTS ||
+     !menu->heroes[slot].available || round->allies[slot].state != UNCOMMITTED) return false;
+  const CommandHero *hero = &menu->heroes[slot];
+  unsigned index = best_card(hand, 5, false);
+  unsigned moveIndex = 0;
+  bool basic = index == HAND_SIZE;
+  if(!basic) {
+    if(can_use_technique(hero->moves, hero->ki)) {
+      moveIndex = cycle_technique(hero->moves, hero->ki, position);
+      basic = !moveIndex;
+    } else {
+      /* Without Ki the original keeps the technique card only if every
+       * remaining card has suit five. */
+      basic = false;
+      for(unsigned i = 0; i < hand->count; i++)
+        if(hand->cards[i].suit != 5) basic = true;
+    }
+  }
+  if(basic) index = basic_card(hand, hero->school);
+  BattleCard card;
+  if(!play_card(hand, index, &card)) return false;
+  round->allies[slot] = (Initiative){card, hero->rating, READY_TO_ACT};
+  menu->targets[slot] = basic && card.suit == hero->school ? AUTO_TARGET : 0;
+  menu->moveIndices[slot] = moveIndex;
+  return true;
 }
 
 MoveVariant attack_variant(uint8_t id, unsigned attackRank) {

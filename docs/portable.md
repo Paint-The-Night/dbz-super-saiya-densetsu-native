@@ -460,6 +460,36 @@ and animation.
   side, slot and both random streams for 32,768 cases. Desktop
   verification repeats these checks at each turn decision.
 
+### Automatic hero commands
+
+Call `battle_auto` at a fresh hero prompt to assign the entire round.
+The automatic branch of $03:812D picks the strongest remaining hero
+first. Equal power favors the earlier slot. Card rank ties favor the
+last matching card. The comparison takes place before each discard,
+so the next hero sees the reduced hand.
+
+- Try the strongest suit-five card first. The technique cycle uses
+  the same affordability and retry rules as the enemy cycle. Each
+  hero keeps a separate position across rounds. When no technique is
+  affordable, a hand containing only suit-five cards uses the best
+  attack rank. A mixed hand falls through to basic card selection.
+- Prefer a card matching the hero's school. If its attack is below
+  five, the first card with at least five attack takes priority.
+  Without a school match, use the highest attack unless it is below
+  four and the best defense reaches four.
+- After the shared cards run out, $03:8243 can deal a separate card
+  to the path-seven guest of type $4A. Supply the deck, streams and
+  draw phase for this case. Paths 11 and 12 return their cards in
+  slot order after all assignments.
+
+`test_auto_commands` compares 20,000 generated parties of one to
+nine heroes against the ROM, starting with five cards. It checks each
+committed card, move index, targeting flag, cycle position, the remaining
+hand and both random streams. The test includes guest draws and returned
+cards. It starts at a clean menu and excludes a charge carried into
+the round. Manual commands and automatic commands share the subsequent
+move planning and initiative steps.
+
 ### Enemy commands and move variants
 
 `plan_enemy_command` follows $03:8F5F. A matching school on an
@@ -662,6 +692,7 @@ readers and executes no cartridge instructions.
    each type, Ki costs and growth paths alive throughout the encounter.
 2. In `ENTER_COMMANDS`, inspect `menu.step` and pass a cursor position
    to `battle_confirm`. Only a committed command consumes a card.
+   For automatic selection, call `battle_auto` before any confirmations.
 3. In `TAKING_TURNS`, optionally call `prepare_round_moves` to inspect
    the orders. Otherwise the first turn prepares them. Repeated previews
    reuse the choices. Call `play_turn` with the random streams and

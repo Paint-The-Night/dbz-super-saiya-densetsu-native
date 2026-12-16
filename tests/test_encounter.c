@@ -167,7 +167,32 @@ static void test_enemy_tactics(void) {
   }
 }
 
+static void test_auto(void) {
+  Hero heroes[ALLY_SLOTS] = {[0]=hero, [2]=hero, [4]=hero};
+  heroes[2].power++;
+  heroes[4].path = 11;
+  EnemyParty party = {.count=1, .slots={rival}};
+  PlayerHand hand = {.count=3, .cards={{1,8,3},{4,2,1},{7,3,4}}};
+  Encounter battle;
+  CHECK(begin_encounter(&battle, rules, 0, heroes, &party, &hand));
+  CHECK(battle_auto(&battle, NULL, NULL, 0));
+  CHECK(battle.phase == TAKING_TURNS && battle.autoHeroes && battle.hand.count == 1);
+  CHECK(battle.round.allies[2].card.attack == 7 && battle.menu.targets[2] == 0);
+  CHECK(battle.round.allies[0].card.attack == 4 && battle.menu.targets[0] == AUTO_TARGET);
+  CHECK(battle.round.allies[4].state == UNCOMMITTED && battle.hand.cards[0].defense == 8);
+  CHECK(!battle_auto(&battle, NULL, NULL, 0));
+  TurnResult turn;
+  RandomStreams rng = {0};
+  CHECK(play_turn(&battle, &rng, (TurnInput){.blockReactions=true}, &turn));
+  CHECK(turn.actor.side == ALLY_TURN && turn.actor.slot == 2);
+  CHECK(begin_encounter(&battle, rules, 0, heroes, &party, &hand));
+  confirm_default(&battle);
+  CHECK(!battle_auto(&battle, NULL, NULL, 0));
+  CHECK(battle.hand.count == 2);
+}
+
 int main(void) {
+  test_auto();
   test_enemy_tactics();
   test_counter();
   test_failed_reward();

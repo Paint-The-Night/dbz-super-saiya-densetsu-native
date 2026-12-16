@@ -438,6 +438,77 @@ static void test_round_orders(void) {
   CHECK(offList == 584);
 }
 
+static void test_auto_commands(void) {
+  const BattleAssets *assets = &check.assets;
+  BattleRules rules = {&assets->catalog, assets->moves, assets->kiCosts, assets->growth};
+  unsigned initialDraws = check.playerDraws;
+  unsigned guestDraws = 0, returned = 0;
+  for(unsigned n = 0; n < 20000; n++) {
+    memset(ram, 0, sizeof ram);
+    unsigned count = 1 + n % ALLY_SLOTS;
+    ram[0xd81] = 128;
+    ram[0x1bb] = count;
+    Hero heroes[ALLY_SLOTS] = {0};
+    EnemyParty party = {.count=1, .slots={{.type=3, .present=true, .hp=120}}};
+    PlayerHand hand = {.count=HAND_SIZE};
+    for(unsigned i = 0; i < HAND_SIZE; i++) {
+      uint8_t *p = ram + 0x140 + 6*i;
+      p[3] = 1 + sample(8);
+      p[4] = 1 + sample(8);
+      p[5] = n%5 == 0 ? 5 : sample(7);
+      hand.cards[i] = (BattleCard){p[3],p[4],p[5]};
+    }
+    for(unsigned i = 0; i < count; i++) {
+      unsigned address = 0xb00 + i*32;
+      uint8_t *p = ram + address;
+      type = sample(REV1_ENEMIES);
+      unsigned power = n%3 ? sample(100000) : 400;
+      if(n >= 10000 && i == 7) {
+        type = 0x4a;
+        power = 1;
+      }
+      place(address, power);
+      p[1] = type;
+      p[3] = 100;
+      p[5] = sample(32);
+      p[19] = sample(8);
+      p[27] = assets->types[type].school;
+      p[28] = n < 10000 ? i % 7 : i == 7 ? 7 : i % 3 == 0 ? 11 + i%2 : i;
+      heroes[i] = (Hero){.active=true, .type=type, .hp=100, .ki=p[5], .power=power, .path=p[28]};
+    }
+    Encounter battle;
+    CHECK(begin_encounter(&battle, rules, 0, heroes, &party, &hand));
+    for(unsigned i = 0; i < count; i++) battle.heroCycles[i] = ram[0xb13+i*32];
+    seed(n, n*3);
+    ram[0x51] = n;
+    RandomStreams rng = {n, n*3};
+    CHECK(battle_auto(&battle, &assets->deck, &rng, ram[0x51]));
+    run(0x03812d);
+    CHECK(rng.first == ram[0x2f]+256u*ram[0x30] && rng.second == ram[0x31]+256u*ram[0x32]);
+    guestDraws += rng.first != n;
+    unsigned used = 0;
+    for(unsigned i = 0; i < HAND_SIZE; i++) used += !!(ram[0x140+6*i]&128);
+    CHECK(battle.hand.count + used == HAND_SIZE);
+    CHECK(used <= ram[0xc3a]);
+    returned += ram[0xc3a] - used;
+    for(unsigned i = 0; i < count; i++) {
+      const uint8_t *p = ram + 0xb00 + i*32;
+      Initiative order = battle.round.allies[i];
+      CHECK((order.state == READY_TO_ACT) == !!(p[24]&128));
+      if(order.state != READY_TO_ACT) continue;
+      CHECK(order.card.attack == p[20] && order.card.defense == p[21] && order.card.suit == p[22]);
+      CHECK(battle.menu.moveIndices[i] == p[18] && battle.heroCycles[i] == p[19]);
+      CHECK((battle.menu.targets[i] == AUTO_TARGET) == !!(p[24]&8));
+    }
+    for(unsigned i = 0; i < battle.hand.count; i++) {
+      const uint8_t *p = ram + 0x143 + 6*i;
+      BattleCard card = battle.hand.cards[i];
+      CHECK(card.attack == p[0] && card.defense == p[1] && card.suit == p[2]);
+    }
+  }
+  CHECK(guestDraws && returned && check.playerDraws == initialDraws + guestDraws);
+}
+
 static void test_family_search(void) {
   memset(ram, 0, sizeof ram);
   for(type = 0; type < REV1_ENEMIES; type++) {
@@ -595,6 +666,7 @@ static void test_move_tables(void) {
 }
 
 static void test_player_cards(void) {
+  unsigned initialDraws = check.playerDraws;
   memset(ram, 0, sizeof ram);
   /* Suit retries and the borrow depend on all 16 first-stream bits.
    * The second stream affects only the defense index. */
@@ -605,7 +677,7 @@ static void test_player_cards(void) {
       run(0x01c257);
     }
   }
-  CHECK(check.playerDraws == 8 * 65536);
+  CHECK(check.playerDraws == initialDraws + 8 * 65536);
   for(unsigned phase = 0; phase < 8; phase++) {
     for(unsigned selected = 0; selected < HAND_SIZE; selected++) {
       for(unsigned count = selected+1; count <= HAND_SIZE; count++) {
@@ -903,6 +975,7 @@ int main(int argc, char **argv) {
   test_move_overrides(80);
   test_move_overrides(0);
   test_move_overrides(3);
+  test_auto_commands();
   test_family_search();
   test_round_orders();
   test_openings();

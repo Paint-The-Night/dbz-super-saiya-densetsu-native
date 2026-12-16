@@ -31,6 +31,7 @@ typedef struct {
   PlayerHand hand;
   BattleRound round;
   CommandMenu menu;
+  uint8_t heroCycles[ALLY_SLOTS];
   EnemyCommand plans[ENEMY_SLOTS];
   RoundOrders orders;
   TacticalMemory tactics;
@@ -68,6 +69,9 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
                      const Hero heroes[ALLY_SLOTS], const EnemyParty *enemies,
                      const PlayerHand *hand);
 bool begin_round(Encounter *battle, const PlayerHand *hand, const BattleCard cards[ENEMY_SLOTS]);
+/* Assign cards from a fresh command menu in descending power order.
+ * Only a guest without a card needs a deck, random streams and phase. */
+bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, uint8_t phase);
 bool battle_confirm(Encounter *battle, unsigned cursor);
 /* Optional preview after commands. The first turn also prepares orders
  * if needed. Repeating this call does not consume additional draws. */

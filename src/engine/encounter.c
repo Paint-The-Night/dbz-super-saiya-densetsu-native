@@ -8,6 +8,7 @@ static bool valid_type(const BattleRules *rules, unsigned type) {
 
 static void open_commands(Encounter *b) {
   b->orders = (RoundOrders){0};
+  b->autoHeroes = false;
   b->round = (BattleRound){0};
   b->menu = (CommandMenu){0};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
@@ -59,6 +60,49 @@ bool begin_round(Encounter *b, const PlayerHand *hand, const BattleCard cards[EN
   b->hand = *hand;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) b->enemies.slots[i].card = cards[i];
   open_commands(b);
+  return true;
+}
+
+bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, uint8_t phase) {
+  if(battle->phase != ENTER_COMMANDS || battle->menu.step != CHOOSE_HERO) return false;
+  Encounter b = *battle;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(b.round.allies[i].state != UNCOMMITTED) return false;
+  while(b.hand.count) {
+    unsigned best = ALLY_SLOTS;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      if(!b.menu.heroes[i].available || b.round.allies[i].state != UNCOMMITTED) continue;
+      /* The comparison tests the sign of the 24-bit power difference. */
+      if(best == ALLY_SLOTS || ((b.heroes[best].power - b.heroes[i].power) & 0x800000))
+        best = i;
+    }
+    if(best == ALLY_SLOTS) break;
+    if(!assign_auto_card(&b.menu, &b.round, &b.hand, best, &b.heroCycles[best])) return false;
+  }
+  /* The guest on path seven receives a separate draw if the five
+   * shared cards ran out before reaching that slot. */
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &b.heroes[i];
+    if(!hero->active || hero->path != 7) continue;
+    if(hero->type == 0x4a && b.round.allies[i].state == UNCOMMITTED) {
+      if(!deck || !rng) return false;
+      BattleCard card = draw_player_card(deck, rng, phase);
+      b.round.allies[i] = (Initiative){card, hero->rating, READY_TO_ACT};
+    }
+    break;
+  }
+  /* Paths eleven and twelve give their cards back in slot order
+   * after selection. The other heroes keep their original choices. */
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Initiative *turn = &b.round.allies[i];
+    if(b.heroes[i].path < 11 || turn->state != READY_TO_ACT) continue;
+    b.hand.cards[b.hand.count++] = turn->card;
+    turn->state = UNCOMMITTED;
+  }
+  b.menu.step = COMMANDS_DONE;
+  b.autoHeroes = true;
+  b.phase = TAKING_TURNS;
+  *battle = b;
   return true;
 }
 
