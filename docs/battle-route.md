@@ -48,7 +48,7 @@ defeat, the Ki deduction and the same seven-point experience award.
 
 ## Disabling an enemy
 
-Run the fight through the first round and back to card selection.
+Run the 7,500-frame fight from reset through the second round and victory.
 
 ```sh
 python3 tools/run_scenes.py --binary build/dbz-port --rom "$DBZ_ROM" --only ja_disable
@@ -58,7 +58,12 @@ In `tests/disable.inputs`, two down presses choose the third technique
 (move $04). The second target confirmation arrives on frame 4,233.
 Moving that confirmation and the remaining presses one frame earlier
 makes the technique miss. The successful route spends six Ki, applies
-one status effect and leaves the enemy alive. It loses its action.
+one status effect and leaves the enemy with 11 HP. It loses its action.
+
+The player keeps three cards and draws two more. Starting at frame
+6,025, the recorded confirmations finish assigning the two remaining
+commands. The second hero acts first and deals 34 damage. The battle
+ends with seven experience points for each hero and a return to the field.
 
 The desktop verifier predicts the effect from the fighters and random
 sample before the attack, then checks the effect kind, remaining turns,
@@ -73,7 +78,7 @@ and the enemy flees. Keep all five paths for regression testing. The game
 still executes the original timed combat code. The engine predicts
 battle setup, damage, HP, Ki and rewards at routine boundaries. The
 [portable victory test](portable.md#two-hit-victory-in-portable-c) checks
-all three victories without emulating combat.
+all four victories without emulating combat.
 
 ## Opening checkpoint route
 

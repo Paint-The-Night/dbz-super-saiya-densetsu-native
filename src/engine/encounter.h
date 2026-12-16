@@ -84,11 +84,15 @@ typedef struct {
   HitResult reactionHit;
 } TurnResult;
 
-/* Begin with occupied slots, initialized stats and cards already dealt.
- * Supply a fresh hand and enemy cards between rounds. */
+/* Begin with occupied slots, initialized stats and cards already dealt. */
 bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
                      const Hero heroes[ALLY_SLOTS], const EnemyParty *enemies,
                      const PlayerHand *hand);
+/* At NEED_CARDS, deal the enemies first. The host supplies the delay
+ * in wait iterations before the player refill and the phase at refill. */
+bool deal_next_round(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng,
+                     unsigned waits, uint8_t phase);
+/* Alternatively supply a scripted hand and enemy cards. */
 bool begin_round(Encounter *battle, const PlayerHand *hand, const BattleCard cards[ENEMY_SLOTS]);
 /* Assign cards from a fresh command menu in descending power order.
  * Only a guest without a card needs a deck, random streams and phase. */

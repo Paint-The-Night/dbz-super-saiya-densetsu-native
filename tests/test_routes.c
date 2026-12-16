@@ -54,7 +54,68 @@ static void test_first_party(unsigned group) {
   CHECK(rng.first == 0x984a && rng.second == 0x9305);
 }
 
-typedef enum { ESCAPE_ROUTE, BASIC_ROUTE, TECHNIQUE_ROUTE, FOLLOW_UP_ROUTE } BattleRoute;
+typedef enum { ESCAPE_ROUTE, BASIC_ROUTE, TECHNIQUE_ROUTE, FOLLOW_UP_ROUTE, DISABLE_ROUTE } BattleRoute;
+
+static void replay_commands(Encounter *b, const unsigned *pressed, unsigned start, unsigned end) {
+  CommandMenu *menu = &b->menu;
+  for(unsigned frame = start; frame <= end && b->phase == ENTER_COMMANDS; frame++) {
+    if(pressed[frame] & 0x80) {
+      CHECK(menu->step == CHOOSE_CARD && menu->cursor + 1 < b->hand.count);
+      menu->cursor++;
+    }
+    if(pressed[frame] & 0x20) {
+      CHECK(menu->step == CHOOSE_TECHNIQUE);
+      menu->cursor++;
+    }
+    if(!(pressed[frame] & 0x100)) continue;
+    CHECK(battle_confirm(b, menu->cursor));
+    if(menu->step == CHOOSE_HERO) frame += menu->moveIndices[menu->hero] ? 49 : 71;
+  }
+  CHECK(b->phase == TAKING_TURNS && b->hand.count == 3);
+}
+
+static void check_card(BattleCard actual, BattleCard expected) {
+  CHECK(actual.attack == expected.attack && actual.defense == expected.defense &&
+        actual.suit == expected.suit);
+}
+
+/* The replay supplies random samples at animation boundaries. Both hands
+ * for round two come from a single pair of seeds at the end of round one. */
+static void replay_disable(Encounter *b, const PlayerDeck *deck, const unsigned *pressed) {
+  RandomStreams rng = {0x09fa,0x9b99};
+  TurnResult turn;
+  TurnInput disable = {.accuracy=0xb5, .effect=0xb5, .followUp=0xa5, .counter=0xab};
+  CHECK(play_turn(b, &rng, disable, &turn));
+  CHECK(turn.actor.side == ALLY_TURN && turn.actor.slot == 0 && turn.move.id == 4);
+  CHECK(turn.disableTurns == 2 && !turn.followedUp && turn.hit.hp == 45);
+  CHECK(b->heroes[0].ki == 6);
+  TurnInput strike = {.accuracy=0xa1, .followUp=0xf7, .counter=0x9f};
+  CHECK(play_turn(b, &rng, strike, &turn));
+  CHECK(turn.actor.slot == 1 && turn.score == 1 && turn.accuracy.targetDisabled);
+  CHECK(turn.damage.damage == 34 && turn.hit.hp == 11);
+  rng = (RandomStreams){0xfd47,0x88bf};
+  CHECK(play_turn(b, &rng, (TurnInput){0}, &turn));
+  CHECK(turn.actor.side == ENEMY_TURN && turn.skipped && rng.first == 0xbc55);
+  rng = (RandomStreams){0xfb9c,0x61d1};
+  CHECK(play_turn(b, &rng, (TurnInput){0}, &turn) && b->phase == NEED_CARDS);
+  CHECK(b->enemyStatus[0].turnsLeft == 1 && b->enemies.slots[0].hp == 11);
+
+  CHECK(deal_next_round(b, deck, &rng, 11574, 0x29));
+  CHECK(rng.first == 0x565c && rng.second == 0x3979);
+  const BattleCard foes[] = {{4,1,3},{1,7,6},{7,1,4},{6,6,2},{3,8,0}};
+  const BattleCard hand[] = {{4,2,3},{7,7,6},{8,8,0},{1,3,2},{4,7,4}};
+  CHECK(b->hand.count == HAND_SIZE);
+  for(unsigned i = 0; i < HAND_SIZE; i++) check_card(b->hand.cards[i], hand[i]);
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) check_card(b->enemies.slots[i].card, foes[i]);
+  replay_commands(b, pressed, 5865, 6185);
+  CHECK(b->round.allies[0].card.attack == 4 && b->round.allies[1].card.attack == 7);
+  CHECK(play_turn(b, &rng, (TurnInput){.accuracy=0x2f}, &turn));
+  CHECK(turn.actor.side == ALLY_TURN && turn.actor.slot == 1);
+  CHECK(turn.accuracy.attackNumber == 1 && turn.accuracy.targetDisabled);
+  CHECK(turn.hit.defeated && turn.damage.damage == 34 && b->phase == VICTORY);
+  CHECK(b->rewards.experience == 7 && b->heroes[0].ki == 6);
+  CHECK(b->heroes[0].experience == 7 && b->heroes[1].experience == 7);
+}
 
 static void test_victory(unsigned group, const unsigned *pressed, BattleRoute route) {
   bool technique = route == TECHNIQUE_ROUTE;
@@ -86,18 +147,12 @@ static void test_victory(unsigned group, const unsigned *pressed, BattleRoute ro
   BattleRules rules = battle_rules(&assets);
   CHECK(begin_encounter(&battle, rules, group, heroes, &party, &hand));
   CHECK(!battle.plans[0].moveIndex && !battle.plans[0].autoTarget);
-  CommandMenu *menu = &battle.menu;
-  /* Only the input window and the delay between commands use scene timing. */
-  for(unsigned frame = 3978; frame <= 4289 && battle.phase == ENTER_COMMANDS; frame++) {
-    if(pressed[frame] & 0x80) {
-      CHECK(menu->step == CHOOSE_CARD && menu->cursor + 1 < battle.hand.count);
-      menu->cursor++;
-    }
-    if(!(pressed[frame] & 0x100)) continue;
-    CHECK(battle_confirm(&battle, menu->cursor));
-    if(menu->step == CHOOSE_HERO) frame += menu->moveIndices[menu->hero] ? 49 : 71;
+  replay_commands(&battle, pressed, 3978, 4289);
+  if(route == DISABLE_ROUTE) {
+    replay_disable(&battle, &assets.deck, pressed);
+    return;
   }
-  CHECK(battle.phase == TAKING_TURNS && battle.hand.count == 3);
+  CommandMenu *menu = &battle.menu;
   CHECK(menu->targets[0] == (technique ? 0 : AUTO_TARGET) && menu->targets[1] == 0);
   unsigned attacks = 0;
   while(battle.phase == TAKING_TURNS) {
@@ -125,14 +180,14 @@ static void test_victory(unsigned group, const unsigned *pressed, BattleRoute ro
 /* Replay field controls between the menu and battle sequences. The
  * interpreter supplies neither player state nor encounter timing. */
 static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute route) {
-  unsigned pressed[6001] = {0}, frame, duration, mask;
+  unsigned pressed[7501] = {0}, frame, duration, mask;
   FILE *script = fopen(inputs, "r");
   CHECK(script);
   char line[256];
   while(fgets(line, sizeof line, script)) {
     if(line[0] == '#') continue;
     CHECK(sscanf(line, "%u %u %x", &frame, &duration, &mask) == 3);
-    CHECK(frame < 6001 && duration);
+    CHECK(frame < 7501 && duration);
     pressed[frame] |= mask;
   }
   fclose(script);
@@ -398,7 +453,7 @@ static void test_disable_first_enemy(void) {
 
 int main(int argc, char **argv) {
   size_t size;
-  CHECK(argc == 6);
+  CHECK(argc == 7);
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000);
   static TerrainAssets assets;
@@ -408,6 +463,7 @@ int main(int argc, char **argv) {
   test_flight_path(&assets.map, argv[3], BASIC_ROUTE);
   test_flight_path(&assets.map, argv[4], TECHNIQUE_ROUTE);
   test_flight_path(&assets.map, argv[5], FOLLOW_UP_ROUTE);
+  test_flight_path(&assets.map, argv[6], DISABLE_ROUTE);
   test_late_group_selection();
   test_enemy_effects();
   test_disable_first_enemy();

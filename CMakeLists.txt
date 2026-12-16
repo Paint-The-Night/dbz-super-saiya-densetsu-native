@@ -52,7 +52,7 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}" AND NOT EMSCRIPTEN)
   target_link_libraries(test-routes PRIVATE dbz_engine)
   add_test(NAME engine_routes COMMAND test-routes "${DBZ_TEST_ROM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight-event.inputs"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/victory.inputs" "${CMAKE_CURRENT_SOURCE_DIR}/tests/technique.inputs"
-    "${CMAKE_CURRENT_SOURCE_DIR}/tests/follow-up.inputs")
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/follow-up.inputs" "${CMAKE_CURRENT_SOURCE_DIR}/tests/disable.inputs")
 endif()
 if(DBZ_ENGINE_ONLY)
   return()

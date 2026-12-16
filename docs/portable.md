@@ -834,9 +834,9 @@ HP and skip their next action. This setup has no full animation replay yet.
 ### Battle loop
 
 `src/engine/encounter.c` owns the combat state for single-target and group
-damage actions, the power boost and held charges. The caller supplies
-card draws and animation-dependent samples. The desktop game still uses the timed battle
-code. The standalone `engine_routes` test links the C engine and asset
+damage actions, disabling techniques, power boosts and held charges.
+The caller supplies the starting hand and animation-dependent samples.
+The desktop game still uses the timed battle code. The standalone `engine_routes` test links the C engine and asset
 readers and executes no cartridge instructions.
 
 1. Call `begin_encounter` with a prepared party, hero slots and a dealt
@@ -852,8 +852,9 @@ readers and executes no cartridge instructions.
    the attack and any reaction, and charges Ki on the final target.
    While `result.moreTargets` is true, call again with fresh samples.
    A failed call leaves the encounter, streams and result untouched.
-4. On `NEED_CARDS`, pass the replenished hand and enemy cards to
-   `begin_round`. Enemy move cycle positions carry over. On `VICTORY`
+4. On `NEED_CARDS`, call `deal_next_round` with the deck, random streams,
+   presentation delay and phase. For scripted hands, use `begin_round`
+   with the chosen cards. Enemy move cycle positions carry over. On `VICTORY`
    the heroes already have their experience and level gains. On `DEFEAT`
    no rewards are distributed.
 
@@ -865,6 +866,30 @@ See `tests/test_encounter.c`
 for synthetic battles and `tests/test_routes.c` for recorded inputs.
 The latter supplies scene delays, encounter seeds and reaction samples
 from the reference runs. It skips the escape sequence on the flight route.
+
+### Dealing a second round
+
+At $00:9083 the game calls $01:F802 to draw all five enemy cards,
+including vacant slots. After the scene delay, $01:C2AE fills empty
+player slots in order. In the portable engine `waits` counts complete
+iterations of `advance_wait` between the deals. Use zero for an immediate
+transition. The phase is the value at the player refill. A failed deal
+leaves the cards and random streams unchanged. At $05:80E5 the game
+resets the consecutive attack count for the new round.
+
+The ROM tests compare both hands and both random streams for 5,040
+combinations of enemy types, retained hand sizes and phases. The tests
+also cover rejection draws and delays of zero through eight iterations.
+
+The two-round route uses `tests/disable.inputs`. Move $04 costs six Ki
+and disables the enemy for two turns. The next hero deals 34 damage,
+leaving 11 HP. The enemy loses one turn and remains disabled in round
+two. At the end of round one, seeds $FB9C and $61D1 produce the five
+enemy cards. After 11,574 recorded wait iterations the player draws
+two more cards at phase $29. The test checks every card, confirms the
+next commands and verifies the second hero's 34 damage and the award
+of seven experience points. The timing values are replay fixtures.
+The portable engine does not yet simulate the intervening animation.
 
 ### Two-hit victory in portable C
 

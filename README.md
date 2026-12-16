@@ -45,9 +45,9 @@ cmake --build build-engine
 ctest --test-dir build-engine --output-on-failure
 ```
 
-For the four recorded field routes, configure with a local Rev 1 image.
-The [battle loop](src/engine/encounter.h) runs three of these routes
-through victory. The fourth checks flight and encounter setup, then
+For the five recorded field routes, configure with a local Rev 1 image.
+The [battle loop](src/engine/encounter.h) runs four of these routes
+through victory. The fifth checks flight and encounter setup, then
 resumes after a scripted escape. These tests run without an emulator
 and use [recorded timing and random samples](docs/portable.md#battle-loop).
 
@@ -165,9 +165,9 @@ build/dbz-port --rom "$DBZ_ROM" \
 ```
 
 The [battle replays](docs/battle-route.md) compare ordinary attacks, a follow-up
-and a technique that costs two Ki. All three victories award seven
-experience points. A fourth fight uses a disabling technique and reaches
-round two after the enemy loses its turn. With extended tests enabled,
+and a technique that costs two Ki. The fourth fight uses a disabling
+technique and ends in round two after the enemy loses its turn. All four
+victories award seven experience points. With extended tests enabled,
 run these fights from reset.
 
 ```sh
@@ -261,7 +261,7 @@ must pass differential tests before it is included in a replay.
 
 ## Roadmap
 
-1. Extend the portable battle loop through multiple rounds using recorded inputs.
+1. Recover the animation timing that drives battle draws and reactions.
 2. Recover the remaining NMI, initialization, menu, map, and battle routines.
 3. Extend replay coverage through progression, saving, endings, and every major
    gameplay subsystem.

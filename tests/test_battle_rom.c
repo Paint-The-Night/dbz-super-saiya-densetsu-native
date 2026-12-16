@@ -1045,6 +1045,60 @@ static void test_player_cards(void) {
   }
 }
 
+/* Match the ordinary round change with stale types in vacant slots.
+ * Only the presentation delay between the two deals is supplied. */
+static void test_redeal(void) {
+  for(type = 0; type < REV1_ENEMIES; type++) {
+    for(unsigned kept = 0; kept <= HAND_SIZE; kept++) {
+      for(unsigned phase = 0; phase < 8; phase++) {
+        memset(ram, 0, sizeof ram);
+        Encounter b = {.phase=NEED_CARDS, .rules=battle_rules(&check.assets)};
+        b.heroes[0] = (Hero){.active=true, .hp=1};
+        b.hand.count = kept;
+        for(unsigned i = 0; i < HAND_SIZE; i++) {
+          uint8_t *card = ram+0x140+6*i;
+          card[0] = i < kept ? 0 : 128;
+          b.hand.cards[i] = (BattleCard){1+i,8-i,i};
+          card[3] = 1+i;
+          card[4] = 8-i;
+          card[5] = i;
+        }
+        for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+          Enemy *enemy = &b.enemies.slots[i];
+          enemy->type = ram[0xe01+32*i] = (type+i)%REV1_ENEMIES;
+          enemy->present = i == 0 || (type & (1u << i));
+          if(enemy->present) {
+            ram[0xe00+32*i] = 0x40;
+            b.enemies.count++;
+            enemy->hp = 100;
+          }
+        }
+        seed(type*503 + kept, phase*197 + type);
+        RandomStreams rng = {first,second};
+        unsigned waits = (type+kept+phase)%9;
+        CHECK(deal_next_round(&b, &check.assets.deck, &rng, waits, phase));
+        CHECK(b.phase == ENTER_COMMANDS && b.hand.count == HAND_SIZE);
+        run(0x01f802);
+        for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+          BattleCard card = b.enemies.slots[i].card;
+          const uint8_t *p = ram+0xe14+32*i;
+          CHECK(card.attack == p[0] && card.defense == p[1] && card.suit == p[2]);
+        }
+        for(unsigned i = 0; i < waits; i++) {
+          run(0x0082a3);
+          run(0x0082b5);
+          run(0x0082b5);
+        }
+        ram[0x51] = phase;
+        ram[0xc3e] = 128;
+        run(0x01c2ae);
+        check_hand(&b.hand);
+        CHECK(rng.first == ram[0x2f]+256u*ram[0x30] && rng.second == ram[0x31]+256u*ram[0x32]);
+      }
+    }
+  }
+}
+
 static void test_hero_targets(void) {
   Encounter battle = {.rules=battle_rules(&check.assets)};
   for(type = 0; type < REV1_ENEMIES; type++) {
@@ -1472,6 +1526,7 @@ int main(int argc, char **argv) {
   test_experience();
   test_move_tables();
   test_player_cards();
+  test_redeal();
   test_targets();
   test_group_targets();
   test_accuracy();

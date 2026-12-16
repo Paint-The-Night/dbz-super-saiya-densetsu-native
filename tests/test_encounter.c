@@ -86,6 +86,19 @@ static void test_next_round(void) {
   CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ENEMY_TURN);
   CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ROUND_OVER);
   CHECK(battle.phase == NEED_CARDS && !battle.hand.count);
+  Encounter ordinary = battle;
+  RandomStreams before = rng;
+  PlayerDeck deck = {0};
+  /* A bad type late in the draw cannot consume earlier cards or seeds. */
+  ordinary.enemies.slots[4].type = EMPTY_ENEMY;
+  CHECK(!deal_next_round(&ordinary, &deck, &rng, 5, 1));
+  CHECK(ordinary.phase == NEED_CARDS && !ordinary.hand.count);
+  CHECK(ordinary.enemies.slots[0].card.attack == rival.card.attack);
+  CHECK(before.first == rng.first && before.second == rng.second);
+  ordinary.enemies.slots[4].type = 0;
+  CHECK(deal_next_round(&ordinary, &deck, &rng, 5, 1));
+  CHECK(ordinary.hand.count == HAND_SIZE && !ordinary.sequence.count);
+  CHECK(!deal_next_round(&ordinary, &deck, &rng, 5, 1));
   BattleCard cards[ENEMY_SLOTS] = {{8,2,3}};
   uint16_t hp = battle.enemies.slots[0].hp;
   CHECK(hp < rival.hp && begin_round(&battle, &hand, cards));

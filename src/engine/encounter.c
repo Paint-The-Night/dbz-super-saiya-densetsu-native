@@ -8,6 +8,7 @@ static bool valid_type(const BattleRules *rules, unsigned type) {
 
 static void open_commands(Encounter *b) {
   b->orders = (RoundOrders){0};
+  b->sequence = (AttackSequence){0};
   b->autoHeroes = false;
   b->round = (BattleRound){0};
   HeldCharge held = b->menu.charge;
@@ -59,6 +60,20 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
   begin_rewards(&b.rewards, enemies);
   open_commands(&b);
   *battle = b;
+  return true;
+}
+
+bool deal_next_round(Encounter *b, const PlayerDeck *deck, RandomStreams *rng,
+                     unsigned waits, uint8_t phase) {
+  if(b->phase != NEED_CARDS || !deck || !rng || b->hand.count > HAND_SIZE) return false;
+  EnemyParty party = b->enemies;
+  RandomStreams rolls = *rng;
+  if(!deal_enemy_cards(&party, b->rules.catalog, &rolls)) return false;
+  for(unsigned i = 0; i < waits; i++) advance_wait(&rolls);
+  refill_hand(&b->hand, deck, &rolls, phase);
+  b->enemies = party;
+  *rng = rolls;
+  open_commands(b);
   return true;
 }
 
