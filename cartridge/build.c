@@ -1,3 +1,4 @@
+#include "engine/growth.h"
 #include "engine/battle.h"
 #include "rom.h"
 #include <stdio.h>
@@ -7,7 +8,7 @@
 /* Headerless LoROM file offsets. Only the linker sections are read from
  * sections.bin. The C tables below have no access to the input image. */
 enum { HEADER = 0x7fc0, CHECKSUM = HEADER+28, RANKS = 0xc28e,
-       HERO_NAMES = 0x12bbe, NAME_TABLE = 0x130d9, SHOPS = 0x1982f };
+       HERO_NAMES = 0x12bbe, NAME_TABLE = 0x130d9, GROWTH = 0x1413b, SHOPS = 0x1982f };
 
 static void put_word(uint8_t *out, unsigned value) {
   out[0] = value;
@@ -73,8 +74,50 @@ static bool pack_shops(CardTables *out) {
   return cursor == sizeof out->shops;
 }
 
+static void put_long(uint8_t *out, uint32_t value) {
+  put_word(out, value);
+  out[2] = value >> 16;
+}
+
+typedef struct {
+  uint8_t identities[PATH_GUEST], limits[GROWTH_PATHS], records[0x151f6-GROWTH];
+} GrowthTables;
+
+static bool pack_growth(GrowthTables *out) {
+  const unsigned base = 0xc13b;
+  size_t cursor = 2*GROWTH_PATHS;
+  for(unsigned i = 0; i < GROWTH_PATHS; i++) {
+    const GrowthPath *path = &standard_growth[i];
+    if(i < PATH_GUEST) out->identities[i] = path->heroType;
+    out->limits[i] = path->maximum;
+    /* The cartridge stores full tables even for the three heroes capped
+     * at 47. Fixed allies and the story guest point back to Goku. */
+    unsigned count = i <= PATH_VEGETA ? MAX_LEVEL : i == PATH_DENDE ? 3 : 0;
+    if(path->maximum > count || path->formLevel > count ||
+       cursor + 11*count > sizeof out->records) return false;
+    put_word(out->records + 2*i, base + (count ? cursor : 2*GROWTH_PATHS));
+    for(unsigned j = 0; j < count; j++) {
+      const Level *row = &path->levels[j];
+      if(row->powerGain > 0xffffff || row->experience > 0xffffff) return false;
+      uint8_t *p = out->records + cursor;
+      put_long(p, row->powerGain);
+      put_long(p+3, row->experience);
+      put_word(p+6, row->maxHp);
+      put_word(p+8, row->kiGain);
+      p[10] = row->rating;
+      cursor += 11;
+    }
+  }
+  return cursor == sizeof out->records;
+}
+
 static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *linked) {
   PlayerDeck deck = standard_player_deck();
+  GrowthTables growth;
+  if(!pack_growth(&growth)) {
+    fprintf(stderr, "Character levels no longer fit the Rev 1 layout\n");
+    return 0;
+  }
   CardTables tables;
   if(!pack_names(&tables) || !pack_shops(&tables)) {
     fprintf(stderr, "Support cards no longer fit the Rev 1 layout\n");
@@ -82,12 +125,15 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   }
   const struct { size_t start, length; const uint8_t *data; } sections[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
+    {0x0ae5, sizeof growth.identities, growth.identities},
     {HEADER, 64, NULL}, {0xc236, 0x58, NULL},
     {RANKS, sizeof deck.ranks, deck.ranks},
     {0xc584, sizeof support_attributes, support_attributes},
     {0xcb8b, sizeof support_prices, support_prices},
     {HERO_NAMES, sizeof tables.heroes, tables.heroes},
     {NAME_TABLE, sizeof tables.names, tables.names},
+    {GROWTH, sizeof growth.records, growth.records},
+    {0x1850e, sizeof growth.limits, growth.limits},
     {SHOPS, sizeof tables.shops, tables.shops},
     {0x1f04f, sizeof training_sessions, training_sessions}
   };

@@ -1,5 +1,5 @@
 #include "engine/tactics.h"
-#include "engine/progression.h"
+#include "engine/growth.h"
 #include "engine/combat.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +27,28 @@ static void test_enemy_drawing(void) {
   CHECK(!paint_enemy(&map, &shape, corner, 2));
   CHECK(!compose_enemy(&(EnemyShape){0}, &sprite));
   CHECK(!compose_enemy(&(EnemyShape){.width=9, .height=9}, &sprite));
+}
+
+static void test_standard_growth(void) {
+  EnemyType types[0x62] = {0};
+  EnemyCatalog catalog = {.types=types, .typeCount=0x62};
+  Hero hero;
+  CHECK(create_hero(&hero, standard_growth, &catalog, PATH_GOKU, 1));
+  CHECK(award_experience(&hero, standard_growth, 69) == NO_LEVEL_CHANGE);
+  CHECK(award_experience(&hero, standard_growth, 1) == LEVEL_UP);
+  CHECK(hero.level == 2 && hero.power == 500 && hero.hp == 88 && hero.ki == 16);
+  CHECK(create_hero(&hero, standard_growth, &catalog, PATH_VEGETA, 1));
+  CHECK(hero.level == 17 && hero.power == 24000 && hero.experience == 21592);
+  CHECK(!hero_level(standard_growth, PATH_VEGETA, 48));
+  CHECK(!hero_level(standard_growth, PATH_GOKU, 48));
+  CHECK(create_hero(&hero, standard_growth, &catalog, PATH_PICCOLO, 47));
+  CHECK(award_experience(&hero, standard_growth, 5100000) == NO_LEVEL_CHANGE);
+  CHECK(hero.level == 47);
+  hero.level = 48;
+  CHECK(refresh_hero_rating(&hero, standard_growth) && hero.rating == 10);
+  CHECK(hero_level(standard_growth, PATH_NAIL, 1) == hero_level(standard_growth, PATH_GOKU, 1));
+  CHECK(!hero_level(standard_growth, PATH_DENDE, 4));
+  CHECK(!create_hero(&hero, standard_growth, &catalog, PATH_GUEST, 1));
 }
 
 static void test_progression(void) {
@@ -342,6 +364,7 @@ int main(void) {
   test_player_hand();
   test_accuracy();
   test_combat();
+  test_standard_growth();
   test_progression();
   test_enemy_drawing();
   EnemyType types[2] = {{.hp=120, .ki=9, .power=441, .level=3, .school=1},

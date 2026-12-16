@@ -1,3 +1,4 @@
+#include "engine/growth.h"
 #include "battle_assets.h"
 #include "engine/graphics.h"
 #include "lorom.h"
@@ -49,29 +50,7 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
   assets->deck = standard_player_deck();
   memcpy(assets->kiCosts, rom + 0x1884b, sizeof assets->kiCosts);
   memcpy(assets->identities, rom + 0x68200, sizeof assets->identities);
-  for(unsigned i = 0; i < GROWTH_PATHS; i++) {
-    GrowthPath *path = &assets->growth[i];
-    *path = (GrowthPath){.minimum = i == 7 ? 17 : 0, .maximum = rom[0x1850e + i]};
-    /* Twelve recruitment identities precede code at $00:8AF1. Path
-     * twelve has a growth pointer but no corresponding identity. */
-    path->heroType = i < 12 ? rom[0xae5+i] : EMPTY_ENEMY;
-    if(i < 12 && path->heroType >= REV1_ENEMIES) return false;
-    path->fixedStats = i >= 8 && i <= 10;
-    if(path->maximum > MAX_LEVEL) return false;
-    unsigned address = 0x020000 + word(rom + 0x1413b + 2*i);
-    /* Scene 102 reads Piccolo's final row directly even though normal
-     * growth stops one level earlier. */
-    if(i == 2) path->formLevel = 48;
-    unsigned rows = path->formLevel ? path->formLevel : path->maximum;
-    const uint8_t *p = lorom_span(rom, address, 11 * rows);
-    if(!p) return false;
-    for(unsigned j = 0; j < rows; j++, p += 11) {
-      path->levels[j] = (Level){
-        .powerGain=word(p) + 65536u*p[2], .experience=word(p+3) + 65536u*p[5],
-        .maxHp=word(p+6), .kiGain=word(p+8), .rating=p[10]
-      };
-    }
-  }
+  memcpy(assets->growth, standard_growth, sizeof assets->growth);
   assets->catalog = (EnemyCatalog){.types = assets->types, .typeCount = REV1_ENEMIES};
   for(unsigned i = 0; i < 8; i++)
     assets->catalog.variation[i] = word(rom + 0xf7f2 + i * 2);

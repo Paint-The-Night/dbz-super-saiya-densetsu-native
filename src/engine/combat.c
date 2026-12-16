@@ -1,3 +1,4 @@
+#include "growth.h"
 #include "combat.h"
 
 static bool has_priority(Initiative candidate, Initiative best, RandomStreams *rng) {
@@ -263,7 +264,7 @@ bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
     if(!index || menu->card >= hand->count) return false;
     BattleMove move = hero.moves->entries[index];
     unsigned cost = move.kiCost;
-    if(hero.path == 0 && menu->pathZeroSurcharge) cost += 10;
+    if(hero.path == PATH_GOKU && menu->pathZeroSurcharge) cost += 10;
     if(hero.ki < cost) return false;
 
     /* Some moves commit immediately, without a second confirmation. */

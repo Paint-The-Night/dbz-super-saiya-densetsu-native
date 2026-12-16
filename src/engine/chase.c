@@ -1,3 +1,4 @@
+#include "growth.h"
 #include "chase.h"
 #include <string.h>
 
@@ -159,7 +160,7 @@ static bool party_exemption(const Hero *heroes, unsigned damage) {
     case 12: case 13: return (uint8_t)(hero->maxKi >> (8*(field-12))) == 12;
     case 14: return hero->rating == 12;
     case 15: case 16: case 17: return (uint8_t)(hero->experience >> (8*(field-15))) == 12;
-    case 28: return hero->path == 12;
+    case 28: return hero->path == PATH_GUEST;
     default: return false;
   }
 }

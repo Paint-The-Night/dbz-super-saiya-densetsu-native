@@ -3,7 +3,7 @@
 [Build instructions](../README.md#partial-cartridge-rebuild)
 
 All ranges are inclusive. The linker emits the five assembly sections
-without gaps. The C builder writes the card, shop and training tables
+without gaps. The C builder writes the growth, card, shop and training tables
 and calculates the header checksum. It takes every remaining range from the validated
 local cartridge. Only the following regions count toward reconstruction.
 
@@ -13,6 +13,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:83CC–849B | 0003CC–00049B | 208 | display.s, fade and mosaic |
 | $00:86A0–86C7 | 0006A0–0006C7 | 40 | display.s, sprite hiding and palette clear |
 | $00:8887–88AD | 000887–0008AD | 39 | display.s, VRAM fill |
+| $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
@@ -20,12 +21,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:CB8B–CBB2 | 00CB8B–00CBB2 | 40 | Support card prices |
 | $02:ABBE–ABC5 | 012BBE–012BC5 | 8 | Shared Goku and Gohan names |
 | $02:B0D9–B203 | 0130D9–013203 | 299 | Card name pointers and length-prefixed text |
+| $02:C13B–D1F5 | 01413B–0151F5 | 4,283 | Growth pointers and 387 level records |
+| $03:850E–851A | 01850E–01851A | 13 | Experience level caps |
 | $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |
 | $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |
 
 The output contains 1,347 bytes of assembled code and local tables, 60
-header and vector bytes, and 740 bytes produced by C. The rank frequencies,
-card definitions, merchant lists and training limits also drive the
+header and vector bytes, and 5,048 bytes produced by C. The rank frequencies,
+growth paths, card definitions, merchant lists and training limits also drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

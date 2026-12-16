@@ -1,3 +1,4 @@
+#include "growth.h"
 #include "recovery.h"
 
 static uint16_t restore(unsigned value, unsigned amount, unsigned limit) {
@@ -36,7 +37,7 @@ bool begin_battle_recovery(BattleRecovery *effect, unsigned type, Hero *hero,
   if(!plan_recovery(&goal, type, hero)) return false;
   *effect = (BattleRecovery){.goal=goal};
   if((type != FULL_HP_CARD && type != FULL_RECOVERY_CARD) || hero->hp >= 6 ||
-     (hero->path != 0 && hero->path != 1 && hero->path != 7)) return true;
+     (hero->path != PATH_GOKU && hero->path != PATH_GOHAN && hero->path != PATH_VEGETA)) return true;
 
   /* $01:DCD3 leaves the recovery scene enabled at the level cap. */
   const Level *next = hero_level(paths, hero->path, hero->level+1);

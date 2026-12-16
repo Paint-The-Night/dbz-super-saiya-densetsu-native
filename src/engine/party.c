@@ -1,3 +1,4 @@
+#include "growth.h"
 #include "encounter.h"
 
 unsigned recruit_hero(FieldParty *party, BattleRules rules, unsigned path, unsigned level) {
@@ -105,21 +106,23 @@ bool load_story_opponent(Enemy *enemy, const StoryBattleState *state) {
  * already in the original marching order. */
 static bool gather_allies(StoryBattleState *state, FieldParty *party,
                           bool lead, uint8_t *count) {
-  static const uint8_t priority[] = {1,3,4,5,6,7,11};
+  static const uint8_t priority[] = {
+    PATH_GOHAN, PATH_KRILLIN, PATH_TIEN, PATH_YAMCHA, PATH_CHIAOTZU, PATH_VEGETA, PATH_DENDE
+  };
   FieldParty next = *party;
   if(!snapshot_party(&next, false)) return false;
   unsigned index = 0;
-  while(index < next.previousCount && next.previousOrder[index] != 2) index++;
+  while(index < next.previousCount && next.previousOrder[index] != PATH_PICCOLO) index++;
   unsigned size = 0;
   if(lead) {
     if(index == next.previousCount) return false;
     next.previousOrder[index] = next.previousOrder[0];
-    next.previousOrder[0] = 2;
+    next.previousOrder[0] = PATH_PICCOLO;
     for(unsigned i = 0; i < next.previousCount; i++)
       next.heroes[i] = next.saved[next.previousOrder[i]];
     size = 1;
   } else {
-    if(index < next.previousCount) state->basePowers[2] = next.saved[2].power;
+    if(index < next.previousCount) state->basePowers[PATH_PICCOLO] = next.saved[PATH_PICCOLO].power;
     for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
   }
   for(unsigned i = 0; i < sizeof priority; i++) {
@@ -146,7 +149,7 @@ static bool solo_leader(StoryBattleState *state, FieldParty *party, uint8_t *cou
     Hero hero = party->heroes[i];
     party->heroes[i] = (Hero){0};
     if(!hero_available(&hero)) continue;
-    if(!hero.path) leader = hero;
+    if(hero.path == PATH_GOKU) leader = hero;
     else state->reserves[state->reserveCount++] = hero;
   }
   party->heroes[0] = leader;
@@ -181,7 +184,7 @@ bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
       unsigned slot = 0;
       while(slot < ALLY_SLOTS && party->heroes[slot].active) slot++;
       if(slot == ALLY_SLOTS) return true;
-      Hero leader = party->saved[0];
+      Hero leader = party->saved[PATH_GOKU];
       if(!leader.active || leader.path >= GROWTH_PATHS) return false;
       party->heroes[slot] = leader;
       state->basePowers[leader.path] = leader.power;
@@ -211,7 +214,7 @@ static bool train_party(FieldParty *party, BattleRules rules, unsigned gain) {
   static const uint8_t forms[] = {0,66,0,67,71,72,73};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero *hero = &party->heroes[i];
-    if(!hero->active || hero->path == 8 || hero->path >= 11) continue;
+    if(!hero->active || hero->path == PATH_NAIL || hero->path >= PATH_DENDE) continue;
     if(hero->path >= sizeof forms) return false;
     hero->type = forms[hero->path];
     bool withdrawn = !hero_available(hero);
@@ -246,11 +249,11 @@ bool train_story_reserves(StoryBattleState *state, FieldParty *party, BattleRule
   StoryBattleState training = *state;
   if(!save_party_power(training.basePowers, next.heroes) || !snapshot_party(&next, true))
     return false;
-  Hero *mentor = &next.saved[2];
+  Hero *mentor = &next.saved[PATH_PICCOLO];
   if(!mentor->active || !mentor->level) return false;
   mentor->type = 61;
   next.previousCount = 0;
-  for(unsigned path = 3; path <= 6; path++)
+  for(unsigned path = PATH_KRILLIN; path <= PATH_CHIAOTZU; path++)
     if(!hero_available(&next.saved[path])) next.previousOrder[next.previousCount++] = path;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
   static const uint8_t forms[] = {65,68,69,70};
@@ -260,7 +263,7 @@ bool train_story_reserves(StoryBattleState *state, FieldParty *party, BattleRule
     *hero = next.saved[path];
     if(!hero->active) continue;
     if(hero->path != path) return false;
-    hero->type = forms[path-3];
+    hero->type = forms[path-PATH_KRILLIN];
     if(!train(hero, rules, mentor->level-1)) return false;
     hero->withdrawn = true;
   }
@@ -284,7 +287,7 @@ bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, u
   if(cue.op == STORY_RECRUIT_PAIR) {
     unsigned slot = 0;
     while(slot < ALLY_SLOTS && hero_available(&party->heroes[slot]) &&
-          party->heroes[slot].path != 12) slot++;
+          party->heroes[slot].path != PATH_GUEST) slot++;
     if(slot == ALLY_SLOTS) return true;
     /* Insert ahead of the guest. The original assumes three free
      * records starting here. Reject an invalid custom party safely. */
@@ -292,7 +295,7 @@ bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, u
     next.heroes[slot+2] = party->heroes[slot];
     for(unsigned i = 0; i < 2; i++) {
       Hero *hero = &next.heroes[slot+i];
-      if(!create_hero(hero, rules.growth, rules.catalog, 9+i, 1)) return false;
+      if(!create_hero(hero, rules.growth, rules.catalog, PATH_TSUMURI+i, 1)) return false;
       hero->experience = 0;
     }
     *party = next;
@@ -302,12 +305,12 @@ bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, u
   if(cue.op == STORY_ADD_GUEST) {
     unsigned slot = 0;
     while(slot+1 < ALLY_SLOTS && party->heroes[slot].active) slot++;
-    party->heroes[slot] = (Hero){.active=true,.path=12,.type=84,.rating=1,
+    party->heroes[slot] = (Hero){.active=true,.path=PATH_GUEST,.type=84,.rating=1,
                                 .hp=51,.maxHp=51,.ki=6,.maxKi=6};
     return true;
   }
   if(cue.op == STORY_SELECT_FIGHTERS) {
-    static const uint8_t paths[] = {3,5,4,6};
+    static const uint8_t paths[] = {PATH_KRILLIN, PATH_YAMCHA, PATH_TIEN, PATH_CHIAOTZU};
     if(cue.value > 15 || !snapshot_party(&next, false)) return false;
     unsigned size = 0;
     for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
@@ -392,7 +395,7 @@ bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, u
         if(!hero_available(&hero) || hero.path != path) continue;
         for(unsigned j = i+1; j < ALLY_SLOTS; j++) next.heroes[j-1] = next.heroes[j];
         next.heroes[ALLY_SLOTS-1] = (Hero){0};
-        if(path != 12) (*count)--;
+        if(path != PATH_GUEST) (*count)--;
         break;
       }
       break;
@@ -428,7 +431,7 @@ static int restore_order(FieldParty *party, bool omitLeader) {
 bool begin_ki_training(FieldParty *party, unsigned slot) {
   if(!party || slot >= ALLY_SLOTS) return false;
   const Hero trainee = party->heroes[slot];
-  if(!hero_available(&trainee) || trainee.path >= 8) return false;
+  if(!hero_available(&trainee) || trainee.path > PATH_VEGETA) return false;
   FieldParty next = *party;
   if(!save_party(&next, false)) return false;
   next.heroes[0] = next.saved[trainee.path];
@@ -437,7 +440,7 @@ bool begin_ki_training(FieldParty *party, unsigned slot) {
 }
 
 bool finish_ki_training(FieldParty *party) {
-  if(!party || !party->heroes[0].active || party->heroes[0].path >= 8 ||
+  if(!party || !party->heroes[0].active || party->heroes[0].path > PATH_VEGETA ||
      !party->previousCount || party->previousCount > ALLY_SLOTS) return false;
   for(unsigned i = 1; i < ALLY_SLOTS; i++)
     if(party->heroes[i].active) return false;
@@ -455,11 +458,12 @@ static int assemble_party(FieldParty *party, BattleRules rules, unsigned map, bo
   Hero *saved = party->saved, *heroes = party->heroes;
   switch(map) {
     case 0: case 2:
-      if(recruit_hero(party, rules, 0, 1) != 0 || recruit_hero(party, rules, 2, 1) != 1)
+      if(recruit_hero(party, rules, PATH_GOKU, 1) != 0 ||
+         recruit_hero(party, rules, PATH_PICCOLO, 1) != 1)
         return -1;
       return 2;
     case 1: case 7: case 18: case 19: case 20: {
-      unsigned path = map == 1 ? 2 : 0;
+      unsigned path = map == 1 ? PATH_PICCOLO : PATH_GOKU;
       if(!saved[path].active) return -1;
       heroes[0] = saved[path];
       if(map <= 7) heal(heroes);
@@ -468,15 +472,15 @@ static int assemble_party(FieldParty *party, BattleRules rules, unsigned map, bo
       return 1;
     }
     case 3:
-      if(recruit_hero(party, rules, 1, 5) != 0) return -1;
-      heal(&saved[2]);
+      if(recruit_hero(party, rules, PATH_GOHAN, 5) != 0) return -1;
+      heal(&saved[PATH_PICCOLO]);
       return 1;
     case 5:
-      for(unsigned path = 3; path <= 6; path++)
+      for(unsigned path = PATH_KRILLIN; path <= PATH_CHIAOTZU; path++)
         if(!create_hero(&saved[path], rules.growth, rules.catalog, path, 9)) return -1;
-      if(!saved[1].active || !saved[2].active) return -1;
-      heroes[0] = saved[1];
-      heroes[1] = saved[2];
+      if(!saved[PATH_GOHAN].active || !saved[PATH_PICCOLO].active) return -1;
+      heroes[0] = saved[PATH_GOHAN];
+      heroes[1] = saved[PATH_PICCOLO];
       heal(&heroes[0]);
       heal(&heroes[1]);
       if(!train(&heroes[1], rules, 7)) return -1;
@@ -552,7 +556,7 @@ bool swap_story_roster(StoryRoster *roster, FieldParty *party, uint8_t *count,
     if(!hero_available(&hero)) continue;
     /* A living Goku replaces the incoming team. The other fighters
      * stay together in their original order on the departing side. */
-    if(!hero.path) {
+    if(hero.path == PATH_GOKU) {
       roster->incoming[0] = hero;
       roster->incomingCount = 1;
       for(unsigned j = 1; j < ALLY_SLOTS; j++) roster->incoming[j] = (Hero){0};
@@ -572,7 +576,7 @@ bool prepare_solo_battle(FieldParty *party, BattleRules rules, uint8_t *count) {
   if(!party || !count) return false;
   FieldParty next = *party;
   if(!save_party(&next, true) ||
-     !create_hero(&next.heroes[0], rules.growth, rules.catalog, 8, 36)) return false;
+     !create_hero(&next.heroes[0], rules.growth, rules.catalog, PATH_NAIL, 36)) return false;
   *party = next;
   *count = 1;
   return true;
@@ -582,8 +586,8 @@ bool prepare_reinforcements(StoryBattleState *state, FieldParty *party, uint8_t 
                             const uint8_t *order, unsigned size) {
   if(!state || !party || !count || size >= ALLY_SLOTS || (size && !order)) return false;
   FieldParty next = *party;
-  if(!save_party(&next, true) || !next.saved[0].active) return false;
-  next.heroes[0] = next.saved[0];
+  if(!save_party(&next, true) || !next.saved[PATH_GOKU].active) return false;
+  next.heroes[0] = next.saved[PATH_GOKU];
   for(unsigned i = 0; i < size; i++) {
     if(order[i] >= GROWTH_PATHS || !next.saved[order[i]].active) return false;
     next.heroes[i+1] = next.saved[order[i]];
@@ -601,7 +605,7 @@ bool regroup_piccolo(FieldParty *party, BattleRules rules, uint8_t *count,
   FieldParty next = *party;
   if(!save_party(&next, true)) return false;
   next.previousCount = size+1;
-  next.previousOrder[0] = 2;
+  next.previousOrder[0] = PATH_PICCOLO;
   for(unsigned i = 0; i < size; i++) next.previousOrder[i+1] = companions[i];
   for(unsigned i = 0; i <= size; i++) {
     unsigned path = next.previousOrder[i];
@@ -679,10 +683,10 @@ bool begin_field_damage(FieldDamage *damage, FieldParty *party, unsigned amount,
   }
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero *hero = &party->heroes[i];
-    if(!hero->active || hero->path == 12) continue;
+    if(!hero->active || hero->path == PATH_GUEST) continue;
     uint16_t left = hero->hp-amount;
     if(left >= 6 && left <= INT16_MAX) hero->hp = left;
-    else if(hero->path == 11) {
+    else if(hero->path == PATH_DENDE) {
       if(!hero->hp) hero->withdrawn = true;
       hero->hp = 6;
     }

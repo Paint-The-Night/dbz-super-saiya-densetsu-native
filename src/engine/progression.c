@@ -1,3 +1,4 @@
+#include "growth.h"
 #include "progression.h"
 
 void begin_rewards(BattleRewards *rewards, const EnemyParty *party) {
@@ -20,7 +21,7 @@ const Level *hero_level(const GrowthPath paths[GROWTH_PATHS], unsigned path, uns
   if(!paths || path >= GROWTH_PATHS || !level || level > MAX_LEVEL) return NULL;
   /* The fixed-stat recruits share the first experience table but cannot
    * gain levels. Their advancement cap is zero. */
-  const GrowthPath *table = paths[path].fixedStats ? &paths[0] : &paths[path];
+  const GrowthPath *table = paths[path].fixedStats ? &paths[PATH_GOKU] : &paths[path];
   if(level > table->maximum) return NULL;
   return &table->levels[level-1];
 }

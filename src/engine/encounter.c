@@ -1,3 +1,4 @@
+#include "growth.h"
 #include "encounter.h"
 
 static bool valid_type(const BattleRules *rules, unsigned type) {
@@ -224,7 +225,7 @@ bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, 
    * shared cards ran out before reaching that slot. */
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &b.heroes[i];
-    if(!hero_available(hero) || hero->path != 7) continue;
+    if(!hero_available(hero) || hero->path != PATH_VEGETA) continue;
     if(hero->type == 0x4a && b.round.allies[i].state == UNCOMMITTED) {
       if(!deck || !rng) return false;
       BattleCard card = draw_player_card(deck, rng, phase);
@@ -379,7 +380,7 @@ static HitResult damage_target(uint16_t *hp, HitRules rules, unsigned score, Dam
 
 static void pay_move_cost(Encounter *b, Hero *hero, Enemy *enemy, TurnResult *out) {
   bool allyActs = out->actor.side == ALLY_TURN;
-  bool first = allyActs && hero->path == 0;
+  bool first = allyActs && hero->path == PATH_GOKU;
   KiState state = {
     .ki=allyActs ? hero->ki : enemy->ki, .type=hero->type, .power=hero->power,
     .surcharge=b->surchargeDue, .nextSurcharge=b->tactics.surcharge
@@ -575,7 +576,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     return true;
   }
   if(out->move.id == 0x35 || out->move.id == 0x36) {
-    if(enemyActs || hero->path != 0) return false;
+    if(enemyActs || hero->path != PATH_GOKU) return false;
     out->charge = apply_charge(&b->tactics, out->move.id);
   }
   if(out->charge == BUILD_CHARGE) {

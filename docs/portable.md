@@ -2203,6 +2203,15 @@ seeds. The separate desktop replay runs the timed sequence from reset.
 
 ## Experience and growth
 
+The portable engine and cartridge builder share the level definitions
+in [growth.c](../src/engine/growth.c). The cartridge stores 48 rows
+each for Goku through Vegeta and three for Dende. Vegeta's first 16
+rows are zero. Goku, Piccolo and Vegeta stop gaining levels at 47,
+although all three have a populated row 48. Scene 102 reads Piccolo's
+last row directly. Nail, Tsumuri and Maima take fixed stats from the
+enemy catalog. They share Goku's table pointer with the story guest,
+who has no recruitment identity.
+
 - `begin_rewards` at $05:9701 snapshots occupied enemy IDs and clears the
   battle total. Each `count_defeat` at $1D:8C33 adds the last three bytes
   of the corresponding 14-byte enemy record, wrapping at 24 bits. Use
