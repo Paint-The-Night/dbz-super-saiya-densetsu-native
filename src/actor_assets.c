@@ -112,6 +112,7 @@ bool draw_field_objects(ActorFrame *frame, const ActorAssets *assets, const Fiel
     if(!actor->occupied) continue;
     if(!make_walker(&walkers[i], assets, actor->kind, actor->position, field->walkerFrames[i]))
       return false;
+    walkers[i].fixed = field->fixedWalkers[i];
   }
   unsigned start = frame->count;
   draw_world(frame, scenery, view);
@@ -144,7 +145,8 @@ bool draw_story_cast(ActorFrame *frame, const ActorAssets *assets, const StoryCa
     const SceneActor *actor = &cast->actors[i];
     if(!actor->present) break;
     if(!make_walker(&walkers[i], assets, actor->kind, actor->motion.position,
-                    2u*actor->motion.facing)) return false;
+                    actor->fixed ? actor->pose : 2u*actor->motion.facing)) return false;
+    walkers[i].fixed = actor->fixed;
   }
   unsigned start = frame->count;
   if(!draw_walkers(frame, walkers, camera, tick)) {

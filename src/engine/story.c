@@ -8,6 +8,17 @@ bool save_story_walkers(StoryCursor *cursor, const FieldObjects *field) {
 
 bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQuery *player) {
   if(!field) return false;
+  if(cue.op == STORY_FREEZE_CAST || cue.op == STORY_RESUME_WALKERS) {
+    for(unsigned i = 0; i < 6; i++) field->fixedWalkers[i] = cue.op == STORY_FREEZE_CAST;
+    return true;
+  }
+  if(cue.op == STORY_CLEAR_FROZEN_CAST) {
+    for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+      WorldObject *walker = &field->walkers[i];
+      if(walker->kind == cue.value || walker->kind == cue.detail) walker->occupied = false;
+    }
+    return true;
+  }
   if(cue.op == STORY_FLANK_PLAYER) {
     if(!player) return false;
     WorldPoint p = player->position;
@@ -81,6 +92,7 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
   unsigned value = command.value;
   switch(command.op) {
     case STORY_UNKNOWN: return false;
+    case STORY_EXIT_BUILDING:
     case STORY_END:
       next.ended = true;
       next.escape = ESCAPE_NORMAL;
@@ -291,10 +303,29 @@ bool tick_story_walk(StoryWalk *walk, const StoryPath *path, FollowCamera *camer
   return true;
 }
 
+bool place_above_player(StoryCast *cast, StoryCommand cue, WorldPoint player) {
+  if(!cast || cast->walking || cue.op != STORY_ABOVE_PLAYER || cue.value > 63) return false;
+  cast->actors[0] = (SceneActor){.present=true,.kind=cue.value,
+                                .motion={.position={player.x,player.y-40}}};
+  return true;
+}
+
 bool apply_cast_command(StoryCast *cast, StoryCommand cue) {
   if(!cast || cast->walking) return false;
   unsigned slot = cue.value;
   switch(cue.op) {
+    case STORY_RESUME_WALKERS:
+      cast->backgroundShade = 0;
+      break;
+    case STORY_FREEZE_CAST:
+      if(cue.value > 63) return false;
+      cast->backgroundShade = 12;
+      cast->actors[0] = (SceneActor){.present=true,.kind=cue.value,.fixed=true,
+                                    .pose=cue.detail,.motion={.position=cue.position}};
+      break;
+    case STORY_CLEAR_FROZEN_CAST:
+      cast->actors[0].present = false;
+      break;
     case STORY_STAGE_PAIR:
       cast->actors[0] = (SceneActor){.present=true,.kind=29,.motion={.position={656,1104}}};
       cast->actors[1] = (SceneActor){.present=true,.kind=39,.motion={.position={624,1136}}};

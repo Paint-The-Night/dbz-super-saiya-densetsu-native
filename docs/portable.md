@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 71 calls to 58
+Every command now decodes. The test separately counts 65 calls to 52
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -272,6 +272,11 @@ For a scene transition, `value` selects the next state. A nonzero
 `detail` supplies the transition effect for phase three. The host
 still performs the transition.
 
+Events 43 and 44 select building 63. Pass both building cues to
+`apply_story_view`, even when the exit cue ends the event. Entry sets
+the indoor flag. Exit requests the return transition and sets contact
+kind 3. The indoor flag stays set until the host changes rooms.
+
 Use `apply_appearance` for changes to the player and field graphics.
 `select_field_appearance` chooses the active sets using the map, building,
 current event and player override. Event 72 uses ordinary travel rules.
@@ -294,6 +299,17 @@ commands to `apply_cast_command`. Placement takes the first free slot.
 For movement, call `tick_cast` with the selected path until `walking`
 clears. The original drawing routine at $03:B588 stops at the first
 vacancy, even if a later slot is occupied.
+
+Event 17 uses `place_above_player` to put an actor 40 pixels above the
+player. Event 47 sends the freeze, resume and clear cues to both
+`apply_story_actor` and `apply_cast_command`. Freeze holds the first
+six field walkers and places a separate scene actor at (900, 1968).
+The host subtracts `backgroundShade` from each color channel of the
+second background layer. Resume removes the shade and restarts field
+animation while the scene actor keeps pose 3. Clear removes that actor
+and field walkers of kinds 32 and 54. The route test compares rendered
+tiles in slots five and six on both animation phases, then supplies a
+victory for the subsequent fight.
 
 Events 49 and 50 position two walkers eight pixels to either side of
 the player and 24 pixels above. Pass the flanking cue and player query

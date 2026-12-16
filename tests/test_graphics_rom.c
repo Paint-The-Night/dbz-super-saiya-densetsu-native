@@ -20,6 +20,7 @@ static const unsigned sources[] = {
 };
 static uint8_t *rom, ram[0x20000];
 static bool cleared, introWindow;
+static unsigned colorSource, colorMode, fixedColor;
 static uint8_t spriteTiles[FIELD_SPRITE_BYTES], transfer[7];
 static unsigned tileAddress;
 static TerrainUpdate cameraUpdate;
@@ -58,8 +59,9 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
       memcpy(spriteTiles+2*tileAddress, ram+start, length);
       break;
     }
-    case 0x2131: CHECK(value == 0x22); break;
-    case 0x2132: CHECK(value == 0xe0); cleared = true; break;
+    case 0x2130: colorSource = value; break;
+    case 0x2131: CHECK(value == 0x22 || value == 0x82); colorMode = value; break;
+    case 0x2132: CHECK(value == 0xe0 || value == 0xec); fixedColor = value; cleared = true; break;
     case 0x2181: port = value; break;
     case 0x2182: port |= (unsigned)value << 8; break;
     case 0x2183: port |= (unsigned)(value & 1) << 16; break;
@@ -612,6 +614,65 @@ static void test_story_commands(void) {
           run(0x03ac41);
           CHECK(!ram[0x1da]);
           break;
+        case STORY_ENTER_BUILDING: case STORY_EXIT_BUILDING: {
+          DialogueState view = {.indoors=trial,.contactKind=7};
+          ram[0x1a1] = trial*128;
+          ram[0xd87] = 7;
+          ram[0x1648] = 128;
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(apply_story_view(&view, cue));
+          CHECK(ram[0x24] == cursor.ended && ram[0x25] == 3 && ram[0x716] == cue.detail);
+          CHECK(view.indoors == !!ram[0x1a1] && ram[0x1bd] == view.building);
+          CHECK(view.contactKind == ram[0xd87]);
+          CHECK(cursor.ended == !(ram[0x1648]&128));
+          break;
+        }
+        case STORY_ABOVE_PLAYER: {
+          WorldPoint player = {500,trial ? 10 : 720};
+          StoryCast cast = {0};
+          write_point(0x1a2, player);
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(place_above_player(&cast, cue, player));
+          CHECK(ram[0x1672] == cast.actors[0].kind);
+          CHECK(same_point(0x1673, cast.actors[0].motion.position));
+          compare_cast(&cast, (WorldPoint){player.x-128,player.y-120}, trial*16, false);
+          break;
+        }
+        case STORY_FREEZE_CAST: case STORY_CLEAR_FROZEN_CAST: case STORY_RESUME_WALKERS: {
+          FieldObjects field = {0};
+          StoryCast cast = {.backgroundShade=12};
+          colorSource = fixedColor = 255;
+          colorMode = 0;
+          ram[0x1671] = 128+54;
+          cast.actors[0] = (SceneActor){.present=true,.kind=54};
+          for(unsigned j = 0; j < WALKER_SLOTS; j++) {
+            uint8_t kind = j%3 == 0 ? 32 : j%3 == 1 ? 54 : 7;
+            field.walkers[j] = (WorldObject){.occupied=true,.kind=kind};
+            field.fixedWalkers[j] = trial;
+            field.walkerFrames[j] = j%4;
+            ram[0x1180+7*j] = 128+kind;
+            ram[0x1186+7*j] = 128*trial+j%4;
+          }
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(apply_story_actor(&field, cue, NULL) && apply_cast_command(&cast, cue));
+          for(unsigned j = 0; j < WALKER_SLOTS; j++) {
+            CHECK(!!ram[0x1180+7*j] == field.walkers[j].occupied);
+            CHECK(ram[0x1186+7*j] == field.walkerFrames[j]+128*field.fixedWalkers[j]);
+          }
+          CHECK(!!ram[0x1671] == cast.actors[0].present);
+          if(cue.op != STORY_CLEAR_FROZEN_CAST)
+            CHECK(colorSource == 0 && fixedColor == 0xe0+cast.backgroundShade);
+          if(cue.op == STORY_FREEZE_CAST) {
+            CHECK(colorMode == 0x82 && cast.actors[0].fixed);
+            CHECK(ram[0x1677] == 128+cast.actors[0].pose);
+            CHECK(same_point(0x1673, cast.actors[0].motion.position));
+            compare_cast(&cast, (WorldPoint){800,1860}, trial*16, false);
+          }
+          break;
+        }
         case STORY_FLASH_PALETTE: {
           PaletteFlash flash;
           uint16_t colors[FLASH_COLORS];
@@ -1007,7 +1068,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 71 && handlers == 58);
+  CHECK(scenes == 65 && handlers == 52);
   printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }
@@ -1165,10 +1226,13 @@ static void test_search_terrain(void) {
         if(trial/36 == 3) ram[0x170] = ram[0x172] = 255;
         SearchResult result = search_terrain(&query, surface, room, ram+0x170);
         /* Enter after the ground probe, with its surface filled in. */
+        colorMode = 0;
         cleared = false;
         run(0x03a024);
         if(!ram[0x71b] && !ram[0x1648]) run(0x03a072);
         CHECK(result.clearColor == cleared);
+        if(cleared) CHECK(fixedColor == 0xe0);
+        CHECK(!colorMode || colorMode == 0x22);
         CHECK(result.event == ram[0x1d8]);
         CHECK(result.script == (ram[0x1648] ? NO_DIALOGUE : ram[0x71b] ? ram[0x72c] : 6));
       }

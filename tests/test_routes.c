@@ -1171,6 +1171,63 @@ static void test_gravity_route(void) {
   CHECK(leader.level > 1 && total == 6320);
 }
 
+static void test_room_and_cast(void) {
+  StoryAssets data;
+  ActorAssets art;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  CHECK(load_actor_assets(&art, rom, 0x100000));
+  StoryProgram program = story_program(&data);
+  uint8_t flags[STORY_BYTES] = {8};
+  StoryCursor cursor;
+  StoryCommand cue;
+  DialogueState view = {0};
+  for(unsigned event = 43; event <= 44; event++) {
+    CHECK(begin_story(&cursor, &program, event));
+    unsigned lines = 0;
+    while(!cursor.ended) {
+      CHECK(step_story(&cursor, &program, flags, &cue));
+      if(cue.op == STORY_ENTER_BUILDING || cue.op == STORY_EXIT_BUILDING)
+        CHECK(apply_story_view(&view, cue));
+      if(cue.op == STORY_DIALOGUE) {
+        CHECK(cue.value == 231);
+        lines++;
+      }
+    }
+    CHECK(view.indoors && view.building == 63);
+    CHECK(lines == event-43 && view.contactKind == (event == 44 ? 3 : 0));
+  }
+
+  /* Two identical walkers straddle the six-slot animation boundary. */
+  FieldObjects field = {0};
+  StoryCast cast = {0};
+  for(unsigned i = 5; i <= 6; i++)
+    field.walkers[i] = (WorldObject){.occupied=true,.kind=32,.position={80+i*16,90}};
+  CHECK(begin_story(&cursor, &program, 47));
+  unsigned stages = 0;
+  for(unsigned i = 0; !cursor.ended && i < 60; i++) {
+    CHECK(step_story(&cursor, &program, flags, &cue));
+    if(cue.op == STORY_BATTLE) {
+      CHECK(cursor.group == 77 && cursor.variant == 4);
+      CHECK(resolve_story_battle(&cursor, true));
+    }
+    if(cue.op != STORY_FREEZE_CAST && cue.op != STORY_CLEAR_FROZEN_CAST &&
+       cue.op != STORY_RESUME_WALKERS) continue;
+    CHECK(apply_cast_command(&cast, cue) && apply_story_actor(&field, cue, NULL));
+    stages++;
+    ActorFrame first = {0}, second = {0};
+    CHECK(draw_field_objects(&first, &art, &field, (WorldView){0}, 0));
+    CHECK(draw_field_objects(&second, &art, &field, (WorldView){0}, WALKER_PERIOD));
+    CHECK(first.count == second.count);
+    if(stages < 3) {
+      CHECK(first.count >= 2 && cast.actors[0].present);
+      CHECK((first.sprites[0].tile == second.sprites[0].tile) == (stages == 1));
+      unsigned last = first.count-1;
+      CHECK(first.sprites[last].tile != second.sprites[last].tile);
+    } else CHECK(!first.count && !cast.actors[0].present);
+  }
+  CHECK(cursor.ended && stages == 3 && !cast.backgroundShade);
+}
+
 /* Run complete scripts with persistent state across visits. The timed
  * exercises below supply the battle outcome at the story boundary. */
 static void test_story_conditions(void) {
@@ -1659,6 +1716,7 @@ int main(int argc, char **argv) {
   test_gravity_route();
   test_training_scene();
   test_story_conditions();
+  test_room_and_cast();
   test_saiyan_branches();
   test_scene_battle();
   test_dialogue_choices();

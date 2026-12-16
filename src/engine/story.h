@@ -43,7 +43,10 @@ typedef enum {
   STORY_REMOVE_DRAGON_BALLS, STORY_CHECK_CARD,
   STORY_FLANK_PLAYER, STORY_SET_RETURN_VIEW, STORY_SAVE_FIELD_ART,
   STORY_CENTER_RETURN_VIEW, STORY_DISMISS_WALKERS, STORY_STAGE_PAIR,
-  STORY_FLASH_PALETTE, STORY_SAVE_WALKERS, STORY_OP_COUNT
+  STORY_FLASH_PALETTE, STORY_SAVE_WALKERS,
+  STORY_ABOVE_PLAYER, STORY_ENTER_BUILDING, STORY_EXIT_BUILDING,
+  STORY_FREEZE_CAST, STORY_CLEAR_FROZEN_CAST, STORY_RESUME_WALKERS,
+  STORY_OP_COUNT
 } StoryOp;
 
 typedef struct {
@@ -157,6 +160,8 @@ typedef struct {
   bool present;
   uint8_t kind;
   StoryMotion motion;
+  bool fixed;
+  uint8_t pose;
 } SceneActor;
 
 typedef struct {
@@ -165,11 +170,12 @@ typedef struct {
   bool walking;
   Actor screen[ACTOR_SLOTS];
   bool visible[ACTOR_SLOTS];
-  uint8_t sharedPalette;
+  uint8_t sharedPalette, backgroundShade;
 } StoryCast;
 
 /* Paths and actor art are supplied by the host. The first clear slot
  * ends the scene's world-space drawing pass, even if later slots exist. */
+bool place_above_player(StoryCast *cast, StoryCommand cue, WorldPoint player);
 bool apply_cast_command(StoryCast *cast, StoryCommand cue);
 bool tick_cast(StoryCast *cast, const StoryPath *path);
 

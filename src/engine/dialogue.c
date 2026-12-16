@@ -387,6 +387,14 @@ bool apply_story_view(DialogueState *state, StoryCommand cue) {
       state->arrival = (WorldPoint){cue.position.x+128, cue.position.y+120};
       break;
     case STORY_SET_MAP: state->map = cue.value; break;
+    case STORY_ENTER_BUILDING:
+      state->building = cue.value;
+      state->indoors = true;
+      break;
+    case STORY_EXIT_BUILDING:
+      state->building = cue.value;
+      state->contactKind = 3;
+      break;
     case STORY_SET_BUILDING: state->building = cue.value; break;
     case STORY_LEAVE_ROOM: state->indoors = false; break;
     case STORY_CLEAR_CONTACT: state->contactKind = 0; break;
