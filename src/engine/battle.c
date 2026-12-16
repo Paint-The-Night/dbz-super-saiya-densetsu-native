@@ -146,6 +146,20 @@ bool position_enemies(EnemyParty *party, const EnemyCatalog *catalog) {
   return true;
 }
 
+bool make_enemy_lineup(EnemyParty *display, const EnemyParty *party,
+                       const EnemyCatalog *catalog, EnemyAppearance appearance) {
+  EnemyParty lineup = *party;
+  switch(appearance) {
+    case ORIGINAL_POSE: break;
+    case SUBSTITUTE_ZERO: lineup.slots[0].type = 0; break;
+    case SUBSTITUTE_ONE: lineup.slots[0].type = 1; break;
+    default: return false;
+  }
+  if(!position_enemies(&lineup, catalog)) return false;
+  *display = lineup;
+  return true;
+}
+
 bool compose_enemy(const EnemyShape *shape, EnemySprite *sprite) {
   if(!shape->width || !shape->height ||
      shape->width > SHAPE_SIDE || shape->height > SHAPE_SIDE) return false;

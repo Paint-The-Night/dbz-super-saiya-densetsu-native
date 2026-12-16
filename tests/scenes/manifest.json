@@ -113,6 +113,7 @@
         "enemy_sprite_checks": 1,
         "enemy_backdrop_checks": 1,
         "enemy_stat_checks": 1,
+        "reward_start_checks": 1,
         "enemy_card_checks": 5,
         "enemy_hand_checks": 1,
         "battle_opening_checks": 1,
@@ -132,6 +133,27 @@
         "terrain_skipped": 0
       },
       "notes": "Takeoff, flight and event dialogue from reset with actor output comparisons."
+    },
+    {
+      "id": "ja_victory",
+      "mode": "verify",
+      "lang": "ja",
+      "frames": 6000,
+      "inputs": "tests/victory.inputs",
+      "verify": true,
+      "extended": true,
+      "expected_counts": {
+        "formation_checks": 1,
+        "enemy_stat_checks": 1,
+        "enemy_card_checks": 5,
+        "battle_opening_checks": 1,
+        "reward_start_checks": 1,
+        "defeat_checks": 1,
+        "last_defeat_total": 7,
+        "experience_checks": 9,
+        "battle_skipped": 0
+      },
+      "notes": "Northward flight through victory, experience distribution and return to the field."
     },
     {
       "id": "ja_battle_route",

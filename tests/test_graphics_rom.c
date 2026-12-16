@@ -105,6 +105,16 @@ static void test_formations(void) {
       if(enemy->present) CHECK(load_enemy_art(&art[i], rom, enemy->type) == available);
     }
     CHECK(draw_enemy_party(&image, &party, &assets.catalog, art) == available);
+    if(!available) {
+      for(unsigned pose = 0; pose < 2; pose++) {
+        EnemyParty lineup;
+        CHECK(make_enemy_lineup(&lineup, &party, &assets.catalog,
+                                pose ? SUBSTITUTE_ONE : SUBSTITUTE_ZERO));
+        CHECK(load_enemy_art(&art[0], rom, lineup.slots[0].type));
+        CHECK(draw_enemy_party(&image, &lineup, &assets.catalog, art));
+        CHECK(party.slots[0].type == assets.groups[source].type[0]);
+      }
+    }
   }
 }
 

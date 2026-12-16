@@ -47,6 +47,7 @@ static void run(unsigned routine) {
               pc, ram[0], ram[1], ram[2], check.card.attack, check.card.defense, check.card.suit);
     }
     CHECK(!check.failed && !check.skipped);
+    if(entry == 0x058fae && pc == 0x058fe1) return;
     if(entry == 0x01f4b6 && pc == 0x01f525) return;
     if(cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x6b) return;
     lakesnes_cpu_runOpcode(&cpu);
@@ -68,6 +69,80 @@ static void place(unsigned offset, unsigned power) {
   ram[offset + 7] = power;
   ram[offset + 8] = power >> 8;
   ram[offset + 9] = power >> 16;
+}
+
+static void test_substitution(void) {
+  for(unsigned group = 0; group < REV1_GROUPS; group++) {
+    EnemyParty party = {0}, lineup;
+    arrange_enemies(&party, &check.assets.groups[group]);
+    for(unsigned flag = 0; flag < 256; flag++) {
+      CHECK(make_enemy_lineup(&lineup, &party, &check.assets.catalog,
+                              flag ? SUBSTITUTE_ONE : SUBSTITUTE_ZERO));
+      Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
+                 .pc=0x965a, .sp=0x1ff, .mf=true, .i=true};
+      ram[0x1e2] = flag;
+      ram[0xe01] = party.slots[0].type;
+      for(unsigned i = 0; i < 8 && cpu.pc != 0x9668; i++) lakesnes_cpu_runOpcode(&cpu);
+      CHECK(cpu.pc == 0x9668 && ram[0xe01] == lineup.slots[0].type);
+      /* The intervening drawing call is tested separately. */
+      cpu.pc = 0x966c;
+      lakesnes_cpu_runOpcode(&cpu);
+      lakesnes_cpu_runOpcode(&cpu);
+      CHECK(cpu.pc == 0x9670 && ram[0xe01] == party.slots[0].type && cpu.sp == 0x1ff);
+    }
+  }
+}
+
+static void put24(unsigned offset, unsigned value) {
+  ram[offset] = value;
+  ram[offset+1] = value >> 8;
+  ram[offset+2] = value >> 16;
+}
+
+static void test_experience(void) {
+  for(type = 0; type < REV1_ENEMIES; type++) {
+    for(unsigned slot = 0; slot < ENEMY_SLOTS; slot++) {
+      memset(ram, 0, sizeof ram);
+      ram[0xe00 + 32*slot] = 0x40;
+      ram[0xe01 + 32*slot] = type;
+      ram[0x14c5] = 32 * slot;
+      put24(0x14f3, 0xdeadbe);
+      run(0x059701);
+      run(0x1d8c33);
+      put24(0x14f3, 0xfffffe);
+      run(0x1d8c33);
+    }
+  }
+  CHECK(check.rewardStarts == 525 && check.defeats == 1050);
+  unsigned trials = 0;
+  for(type = 0; type < GROWTH_PATHS; type++) {
+    const GrowthPath *path = &check.assets.growth[type];
+    for(unsigned level = 1; level <= MAX_LEVEL; level++) {
+      unsigned threshold = level < path->maximum ? path->levels[level].experience : 100;
+      unsigned amounts[] = {0, threshold-1, threshold, threshold+1, 1000000,
+                            0x800000,0xffffff,0,0};
+      for(unsigned k = 0; k < sizeof amounts / sizeof *amounts; k++) {
+        memset(ram, 0, sizeof ram);
+        unsigned offset = 32 * k;
+        ram[0x14f9] = offset;
+        ram[0x14fa] = offset >> 8;
+        unsigned hero = 0xb00 + offset;
+        ram[hero] = k == 7 ? 0x80 : 0xc0;
+        ram[hero+1] = k == 8 ? 0x4a : 0;
+        ram[hero+2] = level;
+        ram[hero+28] = type;
+        ram[hero+12] = 19;
+        put24(hero+7, 0xfffffe);
+        put24(hero+15, k >= 6 ? 100 : 0);
+        put24(0x14f3, amounts[k]);
+        first = level;
+        second = k;
+        run(0x058fae);
+        trials++;
+      }
+    }
+  }
+  CHECK(check.awards == trials);
 }
 
 static void test_openings(void) {
@@ -153,5 +228,7 @@ int main(int argc, char **argv) {
   }
   CHECK(check.backdrops == 92 + 46);
   test_openings();
+  test_substitution();
+  test_experience();
   free(rom);
 }

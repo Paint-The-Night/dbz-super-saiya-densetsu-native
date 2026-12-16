@@ -42,6 +42,7 @@ typedef struct {
   uint16_t hp, ki;
   uint32_t power;
   uint8_t attribute, rating;
+  uint32_t experience;
   CardProfile cards;
   EnemyPosition positions[ENEMY_SLOTS];
   EnemyPosition anchor;
@@ -76,6 +77,11 @@ BattleCard draw_enemy_card(const EnemyType *type, RandomStreams *rng);
 bool deal_enemy_cards(EnemyParty *party, const EnemyCatalog *catalog, RandomStreams *rng);
 
 bool position_enemies(EnemyParty *party, const EnemyCatalog *catalog);
+typedef enum { ORIGINAL_POSE, SUBSTITUTE_ZERO, SUBSTITUTE_ONE } EnemyAppearance;
+/* Special scenes replace only the first displayed type. Combat IDs stay intact. */
+bool make_enemy_lineup(EnemyParty *display, const EnemyParty *party,
+                       const EnemyCatalog *catalog, EnemyAppearance appearance);
+
 /* First three slots use centered sprite pieces. The last two use backgrounds.
  * A missing shape or an oversized sprite returns false. */
 bool compose_enemy(const EnemyShape *shape, EnemySprite *sprite);

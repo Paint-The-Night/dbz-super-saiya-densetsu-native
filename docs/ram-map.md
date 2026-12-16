@@ -687,3 +687,15 @@ Menu closed → A. Mid-play CONTROLS: primary = party **Controls** row (engine
 ext, index 5); chrome **Controls** remains an optional shortcut. Both call
 `dbz_web_open_controls_menu` and update `dbz-controls` live without reboot.
 Party **Text** is normal write→A (not hijacked). No host-drawn sticker row.
+
+### Battle experience
+
+| WRAM | Meaning | Observed routines |
+|---|---|---|
+| $17C1–$17C5 | Enemy type IDs at battle start, $FF for empty slots | $05:9701, $1D:8C33 |
+| $14C5–$14C6 | Enemy record offset, 32 bytes per slot | $1D:8C33 |
+| $14F3–$14F5 | Accumulated battle experience, little-endian | $05:9701, $1D:8C33, $05:8FAE |
+| $14F9–$14FA | Party record offset during distribution | $05:8FAE |
+| $0B0F–$0B11,Y | Hero experience, little-endian | $05:8FAE, $03:841E |
+| $0B1C,Y | Growth path index | $03:84D4, $03:84EE |
+| $001F | Level gain indicator during distribution | $05:8FAE, $03:841E |

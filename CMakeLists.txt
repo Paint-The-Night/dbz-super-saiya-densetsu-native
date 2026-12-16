@@ -14,7 +14,7 @@ enable_testing()
 add_library(dbz_engine STATIC
   src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
   src/engine/interaction.c src/engine/terrain.c src/engine/world.c src/engine/movement.c src/engine/flight.c
-  src/engine/battle.c)
+  src/engine/battle.c src/engine/progression.c)
 target_include_directories(dbz_engine PUBLIC src)
 add_executable(test-engine tests/test_engine.c)
 target_link_libraries(test-engine PRIVATE dbz_engine)
@@ -127,6 +127,10 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
       "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_scenes.py"
       --binary $<TARGET_FILE:dbz-port> --rom "${DBZ_TEST_ROM}" --only ja_flight_event)
     set_tests_properties(flight_equivalence PROPERTIES LABELS "extended;gameplay" TIMEOUT 300)
+    add_test(NAME victory_equivalence COMMAND ${Python3_EXECUTABLE}
+      "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_scenes.py"
+      --binary $<TARGET_FILE:dbz-port> --rom "${DBZ_TEST_ROM}" --only ja_victory)
+    set_tests_properties(victory_equivalence PROPERTIES LABELS "extended;gameplay" TIMEOUT 300)
     add_test(NAME battle_equivalence COMMAND ${Python3_EXECUTABLE}
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_battle.py" $<TARGET_FILE:dbz-port> "${DBZ_TEST_ROM}")
     set_tests_properties(battle_equivalence PROPERTIES LABELS "extended;gameplay" TIMEOUT 300)

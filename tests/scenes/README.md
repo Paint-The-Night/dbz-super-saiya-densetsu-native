@@ -35,3 +35,7 @@ Default CTest (`scene_regression`) runs non-`extended` scenes when a test ROM is
 With `DBZ_EXTENDED_TESTS=ON`, `flight_equivalence` also checks that the
 5,700-frame replay reaches three drawing passes and both interaction scans without skipping comparisons.
 `expected_counts` in the manifest pins these observed call counts.
+
+The extended `victory_equivalence` test runs `ja_victory` from reset for
+6,000 frames. It checks a single defeat, seven experience points and all
+nine party slots. See [battle replays](../../docs/battle-route.md).

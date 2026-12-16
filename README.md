@@ -51,16 +51,19 @@ Rev 1 image. It creates a new PPM file and leaves existing files alone.
 ```sh
 build-engine/dbz-overworld "$DBZ_ROM" map.ppm
 build-engine/dbz-formation "$DBZ_ROM" 17 formation.ppm
+build-engine/dbz-formation "$DBZ_ROM" 26 special.ppm --pose=0
 ```
 
 The formation tool draws standing enemies on a solid background. Group 3
 is the first flight encounter and group 17 uses all five slots. Groups 26
-and 90 through 100 lack standard standing graphics.
+and 90 through 100 lack standard standing graphics. Use the special scene
+option `--pose=0` or `--pose=1` to supply the first slot's appearance.
+The same group can look different depending on the scene.
 
 The portable library contains [input and menu handling](src/engine/input.h),
 [terrain rendering and camera movement](src/engine/terrain.h),
 [movement and collisions](src/engine/movement.h), [flight and encounters](src/engine/flight.h),
-[enemy parties, cards, battle openings and drawing](src/engine/battle.h), [map exits](src/engine/world.h),
+[enemy parties, cards, battle openings and drawing](src/engine/battle.h), [experience and level gains](src/engine/progression.h), [map exits](src/engine/world.h),
 [actor animation and world drawing](src/engine/actors.h),
 [object and character interaction](src/engine/interaction.h), [graphics decompression and
 tile layout](src/engine/graphics.h) and [random streams and effect setup](src/engine/random.h).
@@ -139,6 +142,11 @@ build/dbz-port --rom "$DBZ_ROM" \
   --inputs tests/flight-event.inputs \
   --dump-dir artifacts/replay
 ```
+
+For a complete fight and the seven-point experience award, use the
+[6,000-frame victory replay](docs/battle-route.md) or run
+`ctest --test-dir build -R victory_equivalence --output-on-failure`
+with the extended tests enabled.
 
 For caller diagnosis, `DBZ_DISABLE_NATIVE_AT=BB:AAAA` forces one native entry
 point back through the reference interpreter while leaving other replacements

@@ -1,4 +1,31 @@
-# First verified battle route
+# Battle replays
+
+## Victory and experience
+
+To exercise an entire fight from reset, run the 6,000-frame victory scene.
+
+```sh
+python3 tools/run_scenes.py --binary build/dbz-port --rom "$DBZ_ROM" --only ja_victory
+```
+
+`tests/victory.inputs` flies north starting on frame 3,193 and presses
+A every 32 frames from frame 3,880. Both fighters attack. The scene
+checks one enemy defeat, a total of seven experience points and all
+nine party slots before returning to the field. At frame 5,650 the
+reward is visible in the dialogue. To reproduce the screenshot, run
+
+```sh
+mkdir -p artifacts/victory
+build/dbz-port --headless --verify --rom "$DBZ_ROM" --frames 6000 \
+  --inputs tests/victory.inputs --capture-every 5650 --dump-dir artifacts/victory
+```
+
+The 5,700-frame `ja_flight_event` scene starts north 13 frames earlier
+and the enemy flees. Keep both paths for regression testing. The game
+still executes the original timed combat code. The engine predicts
+battle setup and reward results at routine boundaries.
+
+## Opening checkpoint route
 
 The opening checkpoint can be driven into the first encounter and battle
 interface without distributing a ROM. Starting from
@@ -27,7 +54,7 @@ route (starting frame, duration in frames, hexadecimal button mask):
 ```
 
 This selects **Fly**, holds Up through the map segment, advances the
-Tenshinhan encounter, and reaches the battle command and animation screens.
+encounter dialogue and exercises the battle interface.
 The 1,800-frame replay was checked against the reference interpreter with
 state, video, and audio hashes matching on every frame. The route is therefore
 an integration target for native battle-logic reconstruction.

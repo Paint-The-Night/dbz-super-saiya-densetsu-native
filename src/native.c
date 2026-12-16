@@ -1379,7 +1379,8 @@ void cpu_runOpcode(Cpu *cpu) {
     bool mapped = !cpu->dp && ((cpu->db & 0x7f) < 0x40 || cpu->db == 0x7e);
     if(active->battle_check && ((site >= 0x01f611 && site <= 0x01f90e) ||
        site == 0x01f4b6 || site == 0x01f4e8 || site == 0x01f525 ||
-       site == 0x0594a1 || site == 0x059569))
+       site == 0x059701 || site == 0x059767 || site == 0x1d8c33 || site == 0x1d8c66 ||
+       site == 0x058fae || site == 0x058fe1 || site == 0x0594a1 || site == 0x059569))
       observe_battle(active->battle_check, site, snes->ram, mapped, cpu->a);
     if(active->terrain_check && ((site >= 0x0180a2 && site <= 0x01901f) ||
        (site >= 0x02d1f6 && site <= 0x02d424) || site == 0x008ff1 || site == 0x008fff))

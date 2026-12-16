@@ -1,4 +1,4 @@
-#include "engine/battle.h"
+#include "engine/progression.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,7 +27,42 @@ static void test_enemy_drawing(void) {
   CHECK(!compose_enemy(&(EnemyShape){.width=9, .height=9}, &sprite));
 }
 
+static void test_progression(void) {
+  EnemyType types[] = {{.experience=50}, {.experience=75}};
+  EnemyCatalog catalog = {.types=types, .typeCount=2};
+  EnemyParty party = {0};
+  party.slots[1] = (Enemy){.present=true, .type=0};
+  party.slots[4] = (Enemy){.present=true, .type=1};
+  BattleRewards rewards;
+  begin_rewards(&rewards, &party);
+  /* Later changes to the live enemies do not replace the battle roster. */
+  party.slots[1].type = 1;
+  CHECK(!count_defeat(&rewards, &catalog, 0));
+  CHECK(!count_defeat(&rewards, &catalog, ENEMY_SLOTS));
+  CHECK(count_defeat(&rewards, &catalog, 1) && rewards.experience == 50);
+  CHECK(count_defeat(&rewards, &catalog, 4) && rewards.experience == 125);
+
+  GrowthPath paths[GROWTH_PATHS] = {{.maximum=3, .levels={
+    {0}, {.experience=70, .powerGain=84, .maxHp=88, .kiGain=4, .rating=1},
+    {.experience=310, .powerGain=98, .maxHp=97, .kiGain=4, .rating=2}
+  }}};
+  Hero hero = {.active=true, .level=1, .power=416, .hp=1, .maxHp=80, .maxKi=12};
+  CHECK(award_experience(&hero, paths, 69) == NO_LEVEL_CHANGE && hero.hp == 1);
+  CHECK(award_experience(&hero, paths, 241) == LEVEL_UP);
+  CHECK(hero.experience == 310 && hero.level == 3 && hero.power == 598);
+  CHECK(hero.hp == 97 && hero.maxHp == 97 && hero.ki == 20 && hero.maxKi == 20);
+  CHECK(hero.rating == 2);
+  CHECK(award_experience(&hero, paths, rewards.experience) == NO_LEVEL_CHANGE);
+  CHECK(hero.experience == 435 && hero.level == 3);
+  hero.active = false;
+  CHECK(award_experience(&hero, paths, 1) == NO_LEVEL_CHANGE && hero.experience == 435);
+  hero.active = true;
+  hero.path = GROWTH_PATHS;
+  CHECK(award_experience(&hero, paths, 1) == INVALID_GROWTH && hero.experience == 435);
+}
+
 int main(void) {
+  test_progression();
   test_enemy_drawing();
   EnemyType types[2] = {{.hp=120, .ki=9, .power=441, .level=3, .school=1},
                         {.hp=999, .power=6000000, .school=2}};

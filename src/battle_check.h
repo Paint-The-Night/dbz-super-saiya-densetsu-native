@@ -4,6 +4,11 @@
 
 typedef struct BattleCheck {
   BattleAssets assets;
+  BattleRewards rewards;
+  Hero hero;
+  GrowthResult growth;
+  unsigned heroOffset, rewardStarts, defeats, awards;
+  bool starting, scoring, awarding;
   bool opening, comparePower;
   unsigned openings;
   uint32_t allies, enemies;

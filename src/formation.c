@@ -2,26 +2,31 @@
 #include "rom.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
-static bool render(BattleImage *image, const uint8_t *rom, unsigned group) {
+static bool render(BattleImage *image, const uint8_t *rom, unsigned group, EnemyAppearance appearance) {
   BattleAssets assets;
-  EnemyParty party = {0};
+  EnemyParty party = {0}, lineup;
   EnemyArt art[ENEMY_SLOTS] = {0};
   if(!load_battle_assets(&assets, rom)) return false;
   arrange_enemies(&party, &assets.groups[group]);
-  if(!party.count || !position_enemies(&party, &assets.catalog)) return false;
+  if(!party.count || !make_enemy_lineup(&lineup, &party, &assets.catalog, appearance)) return false;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
-    const Enemy *enemy = &party.slots[i];
+    const Enemy *enemy = &lineup.slots[i];
     if(enemy->present && !load_enemy_art(&art[i], rom, enemy->type)) return false;
   }
-  return draw_enemy_party(image, &party, &assets.catalog, art);
+  return draw_enemy_party(image, &lineup, &assets.catalog, art);
 }
 
 int main(int argc, char **argv) {
   char *end = NULL;
-  unsigned long group = argc == 4 ? strtoul(argv[2], &end, 10) : REV1_GROUPS;
-  if(group >= REV1_GROUPS || end == argv[2] || *end) {
-    fprintf(stderr, "Usage: dbz-formation rev1.sfc group-number output.ppm\n");
+  EnemyAppearance appearance = ORIGINAL_POSE;
+  if(argc == 5 && !strcmp(argv[4], "--pose=0")) appearance = SUBSTITUTE_ZERO;
+  if(argc == 5 && !strcmp(argv[4], "--pose=1")) appearance = SUBSTITUTE_ONE;
+  bool valid = argc == 4 || appearance != ORIGINAL_POSE;
+  unsigned long group = valid ? strtoul(argv[2], &end, 10) : REV1_GROUPS;
+  if(!valid || group >= REV1_GROUPS || end == argv[2] || *end) {
+    fprintf(stderr, "Usage: dbz-formation rev1.sfc group-number output.ppm [--pose=0|--pose=1]\n");
     return 1;
   }
   size_t size;
@@ -29,7 +34,7 @@ int main(int argc, char **argv) {
   static BattleImage image;
   for(unsigned y = 0; y < BATTLE_HEIGHT; y++)
     for(unsigned x = 0; x < BATTLE_WIDTH; x++) image.color[y][x] = 0x20c4;
-  bool ok = rom && render(&image, rom, group);
+  bool ok = rom && render(&image, rom, group, appearance);
   free(rom);
   if(!ok) {
     fprintf(stderr, "Cannot draw group %lu from this image\n", group);

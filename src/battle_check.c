@@ -1,6 +1,23 @@
 #include "battle_check.h"
 
 static unsigned word(const uint8_t *p) { return p[0] + 256u * p[1]; }
+static unsigned triple(const uint8_t *p) { return word(p) + 65536u*p[2]; }
+
+static Hero read_hero(const uint8_t *p) {
+  return (Hero){
+    .active=(p[0] & 0x40) != 0, .type=p[1], .level=p[2], .path=p[28],
+    .hp=word(p+3), .ki=word(p+5), .power=triple(p+7), .maxHp=word(p+10),
+    .maxKi=word(p+12), .rating=p[14], .experience=triple(p+15)
+  };
+}
+
+static bool same_hero(const Hero *a, Hero b) {
+  return a->type == b.type && a->active == b.active && a->path == b.path &&
+         a->level == b.level && a->rating == b.rating && a->experience == b.experience &&
+         a->hp == b.hp && a->maxHp == b.maxHp && a->ki == b.ki && a->maxKi == b.maxKi &&
+         a->power == b.power;
+}
+
 static RandomStreams streams(const uint8_t *ram) {
   return (RandomStreams){word(ram + 0x2f), word(ram + 0x31)};
 }
@@ -11,10 +28,10 @@ static bool same_card(BattleCard card, const uint8_t *p) {
   return card.attack == p[0] && card.defense == p[1] && card.suit == p[2];
 }
 
-static void read_slots(EnemyParty *party, const uint8_t *ram) {
+static void read_slots(EnemyParty *party, const uint8_t *ram, unsigned mask) {
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const uint8_t *p = ram + 0xe00 + i * 32;
-    party->slots[i].present = p[0] != 0;
+    party->slots[i].present = (p[0] & mask) != 0;
     party->slots[i].type = p[1];
   }
 }
@@ -105,11 +122,53 @@ static bool same_sprite(const EnemySprite *sprite, const uint8_t *data) {
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type) {
   switch(site) {
+    case 0x059701:
+      if(!mapped) { c->skipped++; return; }
+      read_slots(&c->party, ram, 0x40);
+      begin_rewards(&c->rewards, &c->party);
+      c->starting = true;
+      break;
+    case 0x059767:
+      if(!c->starting) return;
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++)
+        c->failed |= c->rewards.opponents.type[i] != ram[0x17c1+i];
+      c->failed |= c->rewards.experience != triple(ram + 0x14f3);
+      c->rewardStarts++;
+      c->starting = false;
+      break;
+    case 0x1d8c33:
+      if(!mapped) { c->skipped++; return; }
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++)
+        c->rewards.opponents.type[i] = ram[0x17c1+i];
+      c->rewards.experience = triple(ram + 0x14f3);
+      c->scoring = count_defeat(&c->rewards, &c->assets.catalog, word(ram+0x14c5) / 32);
+      if(!c->scoring) c->skipped++;
+      break;
+    case 0x1d8c66:
+      if(!c->scoring) return;
+      c->failed |= c->rewards.experience != triple(ram + 0x14f3);
+      c->defeats++;
+      c->scoring = false;
+      break;
+    case 0x058fae:
+      if(!mapped) { c->skipped++; return; }
+      c->heroOffset = word(ram + 0x14f9);
+      if(c->heroOffset >= ALLY_SLOTS * 32) return;
+      c->hero = read_hero(ram + 0xb00 + c->heroOffset);
+      c->growth = award_experience(&c->hero, c->assets.growth, triple(ram + 0x14f3));
+      c->awarding = c->growth != INVALID_GROWTH;
+      if(!c->awarding) c->skipped++;
+      break;
+    case 0x058fe1:
+      if(!c->awarding) return;
+      c->failed |= !same_hero(&c->hero, read_hero(ram + 0xb00 + c->heroOffset)) ||
+                   ram[0x1f] != (c->growth == LEVEL_UP ? 128 : 0);
+      c->awards++;
+      c->awarding = false;
+      break;
     case 0x01f611:
       if(!mapped) { c->skipped++; return; }
-      read_slots(&c->party, ram);
-      for(unsigned i = 0; i < ENEMY_SLOTS; i++)
-        c->party.slots[i].present = (ram[0xe00 + 32*i] & 0x40) != 0;
+      read_slots(&c->party, ram, 0x40);
       c->positioning = position_enemies(&c->party, &c->assets.catalog);
       if(!c->positioning) c->skipped++;
       break;
@@ -164,7 +223,7 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
       break;
     case 0x01f692:
       if(!mapped || ram[0xea3] >= REV1_GROUPS) { c->skipped++; return; }
-      read_slots(&c->party, ram);
+      read_slots(&c->party, ram, 0xff);
       arrange_enemies(&c->party, &c->assets.groups[ram[0xea3]]);
       c->forming = true;
       break;
@@ -176,7 +235,7 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
       break;
     case 0x01f719:
       if(!mapped) { c->skipped++; return; }
-      read_slots(&c->party, ram);
+      read_slots(&c->party, ram, 0xff);
       c->rng = streams(ram);
       c->initializing = initialize_enemies(&c->party, &c->assets.catalog, &c->rng);
       if(!c->initializing) c->skipped++;
@@ -190,7 +249,7 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
     case 0x01f802:
       if(!mapped) { c->skipped++; return; }
       if(ram[0xd9b] & 128) return; /* deferred draw */
-      read_slots(&c->party, ram);
+      read_slots(&c->party, ram, 0xff);
       c->rng = streams(ram);
       c->dealing = deal_enemy_cards(&c->party, &c->assets.catalog, &c->rng);
       if(!c->dealing) c->skipped++;

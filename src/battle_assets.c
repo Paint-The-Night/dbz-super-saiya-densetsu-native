@@ -6,6 +6,20 @@
 static unsigned word(const uint8_t *p) { return p[0] + 256u * p[1]; }
 
 bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
+  for(unsigned i = 0; i < GROWTH_PATHS; i++) {
+    GrowthPath *path = &assets->growth[i];
+    *path = (GrowthPath){.minimum = i == 7 ? 17 : 0, .maximum = rom[0x1850e + i]};
+    if(path->maximum > MAX_LEVEL) return false;
+    unsigned address = 0x020000 + word(rom + 0x1413b + 2*i);
+    const uint8_t *p = lorom_span(rom, address, 11 * path->maximum);
+    if(!p) return false;
+    for(unsigned j = 0; j < path->maximum; j++, p += 11) {
+      path->levels[j] = (Level){
+        .powerGain=word(p) + 65536u*p[2], .experience=word(p+3) + 65536u*p[5],
+        .maxHp=word(p+6), .kiGain=word(p+8), .rating=p[10]
+      };
+    }
+  }
   assets->catalog = (EnemyCatalog){.types = assets->types, .typeCount = REV1_ENEMIES};
   for(unsigned i = 0; i < 8; i++)
     assets->catalog.variation[i] = word(rom + 0xf7f2 + i * 2);
@@ -21,7 +35,8 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
     EnemyType *type = &assets->types[i];
     *type = (EnemyType){
       .school=p[0], .level=p[1], .hp=word(p+2), .power=word(p+4) + 65536u*p[6],
-      .ki=word(p+7), .attribute=p[9], .rating=p[10]
+      .ki=word(p+7), .attribute=p[9], .rating=p[10],
+      .experience=word(p+11) + 65536u*p[13]
     };
     const uint8_t *anchor = rom + 0xfd79 + 2 * i;
     type->anchor = (EnemyPosition){anchor[0], anchor[1]};

@@ -378,3 +378,40 @@ all other pixels. The test hashes the same image drawn in C. This checks
 colors, transparency and final placement for group 3. Other formations
 have component checks and rendering tests, with final layering still
 to be checked against additional captures.
+
+### Special scene appearance
+
+At $00:965A, the scene saves the first enemy's type and selects type 0
+when $01E2 is zero or type 1 otherwise. It calls the drawing routine at
+$01:F4B2 and restores the original type. The branch at $00:9158 uses
+this path when the high bit of $01D6 is set. The group number alone
+does not determine which scene runs.
+
+`make_enemy_lineup` builds a display copy of the party. The standalone
+formation viewer accepts `--pose=0` or `--pose=1` to exercise these choices.
+The ordinary pose works for 100 groups. Groups 26 and 90 through 100 have
+no standard shape and both special poses can be drawn for each of them.
+Tests exercise the save, substitution and restore instructions for all
+112 groups and 256 flag values, skipping the nested drawing call in this
+test. The drawing tests exercise both choices independently. Which story
+events actually use each choice remains to be traced.
+
+## Experience and growth
+
+- `begin_rewards` at $05:9701 snapshots occupied enemy IDs and clears the
+  battle total. Each `count_defeat` at $1D:8C33 adds the last three bytes
+  of the corresponding 14-byte enemy record, wrapping at 24 bits. Use
+  the recorded roster even if the current slot has since changed.
+- $05:8FAE checks each of nine hero slots. Active heroes other than type
+  $4A receive the full award. $03:841E then checks for level gains.
+  The 13 paths use caps at $03:850E and pointers at $02:C13B. Each
+  11-byte entry gives power gained, required total experience, maximum
+  HP, Ki gained and a rating. Path 7 has a minimum lookup level of 17.
+- `award_experience` can process multiple levels in one call. Power and
+  maximum Ki accumulate, maximum HP and rating are replaced, and HP and
+  Ki refill. The threshold comparison uses the sign of a 24-bit
+  difference, which matters for large or wrapped experience totals.
+
+The reference CPU tests cover 525 reward rosters, 1,050 additions and
+5,616 hero updates across the paths and levels. Special event bonuses,
+item drops and reward dialogue remain outside these functions.
