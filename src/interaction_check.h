@@ -1,13 +1,13 @@
 #ifndef INTERACTION_CHECK_H
 #define INTERACTION_CHECK_H
-#include "engine/movement.h"
+#include "object_assets.h"
 
 typedef struct {
   uint8_t map, object, kind, event, eventFlag, state, mode, scene, command, argument;
 } InteractionState;
 
 typedef struct {
-  uint8_t bounds[64][2], walkerBounds[64][2], events[61][2];
+  uint8_t bounds[64][2], walkerBounds[64][2], events[FIELD_CHARACTERS][2];
   InteractionState expected;
   Contact contact;
   bool pending, failed, walker;

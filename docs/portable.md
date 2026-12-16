@@ -72,6 +72,32 @@ for the tile width. The portable renderer shares the existing sprite list
 and clipping limits. Tests cover 4,096 layouts plus 256 comparisons of the
 timed host with the original instructions and bus operations.
 
+## Loading buildings and characters
+
+Use `load_field_objects` with a field map index or `load_room_objects`
+with the building ID and the 32 flag bytes starting at $0170. The
+outdoor object lists at $02:E4C8 refer to five-byte records at $02:E629.
+The game can change kind 15 to kind 16 or clear its slot when a story
+flag is set. Characters use separate lists and close gaps when hidden.
+Room occupants depend on the building even when multiple buildings use
+the same floor plan.
+
+The resulting `FieldObjects` supplies positions, bounds and interactions
+to `tick_field`. Pass it to `draw_field_objects` with the loaded actor
+assets, current view and animation tick. The renderer appends scenery
+and animated characters to a single sprite list in ROM drawing order.
+This covers their initial placement. Subsequent scripts can move actors
+and change their animation.
+
+The CPU test compares all 48 field maps and 160 buildings with each
+of the first 32 flags set individually, all flags clear and all flags
+set. It checks 7,072 populations and compares the sprite lists for two
+animation phases with all flags clear and all flags set, giving 832
+frame comparisons. The portable route test walks four pixels down and
+28 right from the opening position, faces up, uses the action button,
+enters building 0, draws the interior with its three occupants, then
+calls the ordinary return routine directly.
+
 ## Contacts and event selection
 
 The portable interaction rules in `src/engine/interaction.c` operate on
@@ -84,13 +110,17 @@ The earliest overlapping slot wins, including a slot whose action is blocked.
   without pressing the action button. Other outcomes include a blocked
   attempt, selecting the object's ID and starting event 44 on map 11.
 - `find_walker_contact` scans the 16 animated characters. The Rev 1 adapter
-  decodes 61 event records at $03:F0E9. The first byte can disable the entry,
+  reads 61 event pairs beginning at $03:F0E9. For character IDs 61–71
+  the original lookup continues into the bytes of the following routine.
+  The adapter reproduces those eleven reads from the supplied image.
+  The first byte can disable the entry,
   allow it unconditionally or suppress it when a flag has already been set.
   An already active event can also prevent a new one from starting.
 
 The tests compare the carry returned to the caller and ten state bytes
 covering the target, map, event, scene and command. They run 16,384 object
-queries and 4,096 character queries against the original ROM. The separate
+queries and 4,096 character queries against the original ROM, plus all
+72 character IDs with flags clear and set. The separate
 timing tests compare 256 scans through the selected action boundary.
 Names such as map and event describe observed uses. The tests do not prove
 that a selected script runs to completion.
@@ -257,7 +287,8 @@ at $00:92C7 is separate from this ordinary return.
 Five raw points fall outside their specified layouts. They are the
 story starts for maps 15 and 18 and returns from buildings 9 through 11.
 The decoding functions expose the original values. `start_field` rejects
-out-of-bounds points. The use of these records during play is unresolved.
+out-of-bounds points. No field or interior object list includes buildings
+9–11. Scripted access and the two unusual story starts remain unresolved.
 
 Indoor surfaces $40, $42, $43 and $45 block walking and request events
 $1B, $2B, $45 and $4D respectively. Surfaces $41 and $44 only block.
@@ -378,8 +409,8 @@ not distinguish a forced presence flag on a zero-HP hero.
 `test_flight_path` consumes button presses from `tests/flight-event.inputs`
 and carries the player and camera through 833 field updates in C. The
 fixture supplies scene resume frames and clock values for the opening,
-menus and battle. The starting position comes from the map data. It uses an empty object list
-because no object alters this path. It reads the two downward menu
+menus and battle. The starting position, scenery and characters come
+from map zero with the story flags clear. It reads the two downward menu
 presses and confirmation, then runs the 59-tick takeoff. A single up
 press starts flight. The fourth encounter check while moving selects
 group 3 at frame 3,540. The C engine rolls the enemy retreat during

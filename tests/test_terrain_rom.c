@@ -1,3 +1,4 @@
+#include "actor_assets.h"
 #include "interaction_check.h"
 #include "native.h"
 #include "rom.h"
@@ -351,7 +352,7 @@ static void test_flight(void) {
 static unsigned call_map(unsigned entry) {
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=0x1ff, .mf=true, .i=true};
-  for(unsigned i = 0; i < 1000; i++) {
+  for(unsigned i = 0; i < 5000; i++) {
     unsigned pc = (cpu.k << 16) + cpu.pc;
     if(pc == 0x00939b || (cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x6b))
       return cpu.a & 255;
@@ -375,6 +376,99 @@ static bool check_arrival(Arrival arrival) {
   if(!start_field(&field, map, arrival.position, arrival.facing)) return false;
   CHECK(matches_point(0x1a6, field.camera.position));
   return true;
+}
+
+static void check_object(WorldObject actual, WorldObject expected) {
+  CHECK(actual.occupied == expected.occupied);
+  if(!actual.occupied) return;
+  CHECK(actual.id == expected.id && actual.passive == expected.passive);
+  CHECK(actual.position.x == expected.position.x && actual.position.y == expected.position.y);
+  CHECK(actual.halfWidth == expected.halfWidth && actual.halfHeight == expected.halfHeight);
+}
+
+static void compare_population_sprites(const FieldObjects *objects, const ActorAssets *art) {
+  WorldView view = {.bottom=240};
+  if(x < MAP_COUNT) {
+    const WorldObject *focus = objects->walkers[0].occupied ? objects->walkers : objects->objects;
+    if(focus->occupied) {
+      view.camera.x = focus->position.x > 128 ? focus->position.x-128 : 0;
+      view.camera.y = focus->position.y > 120 ? focus->position.y-120 : 0;
+    }
+  }
+  ram[0x33] = view.camera.x;
+  ram[0x34] = view.camera.x >> 8;
+  ram[0x35] = view.camera.y;
+  ram[0x36] = view.camera.y >> 8;
+  for(unsigned phase = 0; phase < 2; phase++) {
+    ram[0x55] = ram[0x56] = 0;
+    memset(ram+0x600, 0, 32);
+    ram[0x4f] = 16*phase;
+    ActorFrame frame = {0};
+    CHECK(draw_field_objects(&frame, art, objects, view, ram[0x4f]));
+    call_map(0x039158);
+    call_map(0x0394a7);
+    CHECK(4*frame.count == ram[0x55]+256u*ram[0x56]);
+    for(unsigned i = 0; i < frame.count; i++) {
+      const uint8_t *p = ram + 0x400 + 4*i;
+      unsigned high = (ram[0x600+i/4] >> (2*(i%4))) & 3;
+      Sprite sprite = frame.sprites[i];
+      CHECK(sprite.x == p[0] - ((high&1) ? 256 : 0) && sprite.y == p[1]);
+      CHECK(sprite.tile == p[2] && sprite.attributes == p[3] && sprite.large == !!(high&2));
+    }
+  }
+}
+
+static void test_population(void) {
+  static ActorAssets art;
+  CHECK(load_actor_assets(&art, rom, 0x100000));
+  InteractionCheck tables = {0};
+  load_interactions(&tables, rom);
+  bool listed[256] = {0};
+  FieldObjects objects;
+  for(x = 0; x < MAP_COUNT + BUILDING_COUNT; x++) {
+    bool indoors = x >= MAP_COUNT;
+    for(y = 0; y < 34; y++) {
+      uint32_t bits = y < 32 ? UINT32_C(1) << y : y == 32 ? 0 : UINT32_MAX;
+      memset(ram, 0, sizeof ram);
+      uint8_t flags[STORY_BYTES] = {0};
+      if(y == 33) memset(flags, 255, sizeof flags);
+      for(unsigned i = 0; i < 4; i++) flags[i] = bits >> (8*i);
+      memcpy(ram+0x170, flags, sizeof flags);
+      if(indoors) {
+        unsigned building = x-MAP_COUNT;
+        CHECK(load_room_objects(&objects, rom, building, flags));
+        ram[0x1a1] = 128;
+        ram[0x1bd] = building;
+        ram[0xd87] = rom[0x16629 + 5*building] & 31;
+        ram[0x1a0] = call_map(0x008d2b);
+      } else {
+        CHECK(load_field_objects(&objects, rom, x, flags));
+        ram[0x1a0] = x;
+      }
+      call_map(indoors ? 0x039336 : 0x0393fa);
+      call_map(0x0391fc);
+      if(y >= 32) compare_population_sprites(&objects, &art);
+      FieldObjects cpu = read_field_objects(&tables, ram);
+      CHECK(objects.map == cpu.map && objects.eventBusy == cpu.eventBusy);
+      for(unsigned i = 0; i < WORLD_SLOTS; i++) {
+        check_object(objects.objects[i], cpu.objects[i]);
+        if(!cpu.objects[i].occupied) continue;
+        CHECK(objects.objects[i].kind == cpu.objects[i].kind);
+        listed[cpu.objects[i].id] = true;
+      }
+      for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+        check_object(objects.walkers[i], cpu.walkers[i]);
+        if(!cpu.walkers[i].occupied) continue;
+        CHECK(objects.walkers[i].kind == (ram[0x1180+7*i] & 63));
+        CHECK(objects.walkerFrames[i] == ram[0x1186+7*i]);
+        CHECK(objects.events[i].enabled == cpu.events[i].enabled);
+        CHECK(objects.events[i].event == cpu.events[i].event);
+      }
+    }
+  }
+  CHECK(listed[8] && !listed[9] && !listed[10] && !listed[11] && listed[12]);
+  CHECK(!load_field_objects(&objects, rom, MAP_COUNT, ram));
+  CHECK(!load_room_objects(&objects, rom, BUILDING_COUNT, ram));
 }
 
 static void test_arrivals(void) {
@@ -516,6 +610,7 @@ int main(int argc, char **argv) {
   test_field();
   test_landing();
   test_flight();
+  test_population();
   test_arrivals();
   test_layouts();
   free(rom);

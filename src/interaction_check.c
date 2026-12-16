@@ -33,15 +33,12 @@ static void read_walker_slots(const InteractionCheck *check, const uint8_t *ram,
     const uint8_t *record = ram + 0x1180 + 7*i;
     unsigned index = record[0] & 63;
     slots[i] = (WorldObject){
-      .occupied = (record[0] & 128) != 0, .id = record[1], .position = position(record+2),
+      .occupied = (record[0] & 128) != 0, .kind=index, .id = record[1], .position = position(record+2),
       .halfWidth = check->walkerBounds[index][0], .halfHeight = check->walkerBounds[index][1]
     };
     unsigned entry = record[1] - 0x30u;
-    if(entry >= 61) continue;
-    unsigned flag = check->events[entry][0];
-    events[i].event = check->events[entry][1];
-    events[i].enabled = flag == 0xff ||
-      (flag != 0xfe && !(ram[0x170 + flag/8] & (1u << (flag%8))));
+    if(entry >= FIELD_CHARACTERS) continue;
+    events[i] = decode_walker_event(check->events[entry], ram + 0x170);
   }
 }
 
@@ -54,7 +51,7 @@ void predict_walker_contact(InteractionCheck *check, const uint8_t *ram) {
   check->contact = find_walker_contact(&query, slots, events, busy);
   check->walker = true;
   check->pending = true;
-  if(check->contact.kind != CONTACT_NONE && slots[check->contact.slot].id - 0x30u >= 61) {
+  if(check->contact.kind != CONTACT_NONE && slots[check->contact.slot].id - 0x30u >= FIELD_CHARACTERS) {
     check->pending = false;
     check->walkerSkipped++;
     return;
@@ -129,6 +126,7 @@ FieldObjects read_field_objects(const InteractionCheck *check, const uint8_t *ra
     .ignoreObstacles = ram[0x1bc] & 15
   };
   read_walker_slots(check, ram, field.walkers, field.events);
+  for(unsigned i = 0; i < WALKER_SLOTS; i++) field.walkerFrames[i] = ram[0x1186 + 7*i] & 127;
   read_world_slots(check, ram, field.objects);
   return field;
 }

@@ -23,6 +23,7 @@ bool advance_player(PlayerMotion *player, const Terrain *map, Facing input);
 typedef struct {
   WorldObject objects[WORLD_SLOTS], walkers[WALKER_SLOTS];
   WalkerEvent events[WALKER_SLOTS];
+  uint8_t walkerFrames[WALKER_SLOTS];
   uint8_t map;
   bool eventBusy, ignoreObstacles;
 } FieldObjects;

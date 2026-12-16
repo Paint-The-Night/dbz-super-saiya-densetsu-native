@@ -115,6 +115,19 @@ static void compare_contacts(void) {
     CHECK(!contact.failed);
   }
   CHECK(contact.walkerChecked == 4096);
+  for(trial = 0; trial < 2*FIELD_CHARACTERS; trial++) {
+    memset(ram, 0, sizeof ram);
+    if(trial & 1) memset(ram+0x170, 255, STORY_BYTES);
+    ram[0x1180] = 128;
+    ram[0x1181] = 48 + trial/2;
+    place(ram+0x1182, 0, 4);
+    predict_walker_contact(&contact, ram);
+    CHECK(contact.pending && contact.contact.kind != CONTACT_NONE);
+    bool carry = run_original(3, 0x953e);
+    check_contact(&contact, ram, carry);
+    CHECK(!contact.failed);
+  }
+  CHECK(contact.walkerChecked == 4096 + 2*FIELD_CHARACTERS);
 }
 
 int main(int argc, char **argv) {

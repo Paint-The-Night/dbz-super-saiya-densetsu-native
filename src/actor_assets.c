@@ -85,3 +85,35 @@ bool decode_actor(Actor *actor, const ActorAssets *assets, const uint8_t record[
   };
   return true;
 }
+
+bool draw_field_objects(ActorFrame *frame, const ActorAssets *assets, const FieldObjects *field,
+                        WorldView view, unsigned tick) {
+  WorldActor scenery[WORLD_SLOTS] = {0};
+  ActorPose poses[WORLD_SLOTS];
+  Walker walkers[WALKER_SLOTS] = {0};
+  for(unsigned i = 0; i < WORLD_SLOTS; i++) {
+    const WorldObject *object = &field->objects[i];
+    if(!object->occupied) continue;
+    unsigned kind = object->kind;
+    if(kind >= WORLD_POSES) return false;
+    poses[i] = (ActorPose){assets->worldParts[kind], assets->worldCounts[kind],
+                           assets->worldLarge[kind]};
+    scenery[i] = (WorldActor){object->position, &poses[i]};
+  }
+  for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+    const WorldObject *actor = &field->walkers[i];
+    if(!actor->occupied) continue;
+    unsigned kind = actor->kind;
+    if(kind >= WALKER_TYPES) return false;
+    unsigned first = assets->walkerStart[kind];
+    walkers[i] = (Walker){
+      .position=actor->position, .poses=&assets->walkerPoses[first],
+      .poseCount=assets->walkerStart[kind+1] - first, .frame=field->walkerFrames[i]
+    };
+  }
+  unsigned start = frame->count;
+  draw_world(frame, scenery, view);
+  if(draw_walkers(frame, walkers, view.camera, tick)) return true;
+  frame->count = start;
+  return false;
+}

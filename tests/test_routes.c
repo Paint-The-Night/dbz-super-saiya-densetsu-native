@@ -1,3 +1,5 @@
+#include "object_assets.h"
+#include "actor_assets.h"
 #include "battle_assets.h"
 #include "engine/encounter.h"
 #include "terrain_assets.h"
@@ -263,7 +265,9 @@ static void test_flight_path(const Terrain *map, const char *inputs, BattleRoute
   starting_party(&field, &assets);
   FieldState state;
   CHECK(start_overworld(&state, map, rom));
-  FieldObjects objects = {0};
+  FieldObjects objects;
+  const uint8_t flags[STORY_BYTES] = {0};
+  CHECK(load_field_objects(&objects, rom, 0, flags));
   EncounterZone zone;
   EncounterRegions regions;
   CHECK(load_regions(&regions, rom, objects.map));
@@ -583,6 +587,43 @@ static void test_story_rosters(void) {
   CHECK(battle.heroes[5].path == 7 && battle.heroes[5].hp == field.heroes[5].maxHp);
 }
 
+static void test_first_house(void) {
+  static TerrainAssets terrain;
+  static ActorAssets art;
+  CHECK(load_actor_assets(&art, rom, 0x100000));
+  FieldState field;
+  FieldObjects objects;
+  const uint8_t flags[STORY_BYTES] = {0};
+  Arrival arrival;
+  MapExits exits;
+  CHECK(story_arrival(&arrival, rom, 0));
+  CHECK(load_arrival(&terrain, &field, &exits, rom, arrival, 0));
+  CHECK(load_field_objects(&objects, rom, arrival.map, flags));
+  ActorFrame frame = {0};
+  WorldView view = {.camera=field.camera.position, .bottom=240};
+  CHECK(draw_field_objects(&frame, &art, &objects, view, 0) && frame.count);
+  for(unsigned i = 0; i < 32; i++) {
+    FieldInput input = {.direction=i < 4 ? FACE_DOWN : FACE_RIGHT};
+    FieldResult step = tick_field(&field, &terrain.map, &objects, input, NULL, i);
+    CHECK(step.step.moved);
+  }
+  CHECK(field.player.position.x == 2188 && field.player.position.y == 2692);
+  FieldInput interact = {.direction=FACE_UP, .action=true};
+  FieldResult step = tick_field(&field, &terrain.map, &objects, interact, NULL, 32);
+  Contact contact = step.step.contact;
+  CHECK(!step.step.moved && contact.kind == CONTACT_OBJECT && contact.target == 0);
+  CHECK(building_arrival(&arrival, rom, contact.target, field.player.facing, false));
+  CHECK(load_arrival(&terrain, &field, &exits, rom, arrival, 0));
+  CHECK(load_room_objects(&objects, rom, contact.target, flags));
+  CHECK(objects.map == arrival.map && objects.walkers[2].occupied && !objects.walkers[3].occupied);
+  frame.count = 0;
+  view.camera = field.camera.position;
+  CHECK(draw_field_objects(&frame, &art, &objects, view, 16) && frame.count);
+  CHECK(building_return(&arrival, rom, contact.target));
+  CHECK(load_arrival(&terrain, &field, &exits, rom, arrival, 0));
+  CHECK(field.player.position.x == 2188 && field.player.position.y == 2692);
+}
+
 static void test_map_changes(void) {
   static TerrainAssets assets;
   FieldState field;
@@ -649,6 +690,7 @@ int main(int argc, char **argv) {
   test_flight_path(&assets.map, argv[7], ESCAPE_ROUTE);
   test_story_rosters();
   test_map_changes();
+  test_first_house();
   test_late_group_selection();
   test_enemy_effects();
   test_disable_first_enemy();
