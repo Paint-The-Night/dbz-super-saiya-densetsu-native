@@ -2,24 +2,24 @@
 
 static uint32_t prepare_reply(unsigned id, TalkContext context, uint32_t flags, TalkResult *out) {
   switch(id) {
-    case 0: out->inserts[0] = 0x4019; break;
+    case 0: out->inserts[0] = 0x4000 | CARD_TURTLE; break;
     case 1: out->showQuantity = true; break;
-    case 2: out->inserts[0] = 0x5017; break;
-    case 9: out->inserts[0] = 0x501a; break;
+    case 2: out->inserts[0] = 0x5000 | CARD_DRAGON_RADAR; break;
+    case 9: out->inserts[0] = 0x5000 | CARD_STORY_GOHAN; break;
     case 15: case 26: case 30: out->requestService = true; break;
     case 17: case 18: case 19: case 20:
       if(!(context.presentPaths & (1u<<5)) && (flags & (UINT32_C(1)<<17))) flags |= UINT32_C(1)<<21;
       else flags &= ~(UINT32_C(1)<<21);
-      out->inserts[0] = 0x4004;
+      out->inserts[0] = 0x4000 | KI_10_CARD;
       break;
     case 21:
       if(context.hasItem9) flags |= 1u<<13;
-      out->inserts[0] = 0x4020;
+      out->inserts[0] = 0x4000 | CARD_STORY_FROG;
       break;
-    case 25: out->inserts[0] = 0x4004; break;
-    case 31: out->inserts[0] = 0x401d; break;
+    case 25: out->inserts[0] = 0x4000 | KI_10_CARD; break;
+    case 31: out->inserts[0] = 0x4000 | CARD_PICCOLO; break;
     case 32: case 33: case 34: case 35: case 36: case 37: case 38: case 40:
-      out->inserts[0] = 0x4012;
+      out->inserts[0] = 0x4000 | CARD_YAJIROBE;
       break;
     case 41: out->event = 0x41; break;
     case 56:
@@ -68,27 +68,27 @@ uint16_t search_scenery(DialogueState *state, const DialogueBook *book,
   next.offer = next.quantity = next.reward = 0;
   next.selectedCard = SUPPORT_CAPACITY;
   switch(id) {
-    case 160: case 165: next.offer = 0x4001; break;
+    case 160: case 165: next.offer = 0x4000 | HP_50_CARD; break;
     case 161: case 163: case 168: case 172:
     case 195: case 198: case 201: case 204: case 208: {
       static const uint8_t quantities[] = {10,10,10,20,20,30,40,50};
       next.quantity = quantities[randomByte % 8];
       break;
     }
-    case 167: case 173: case 192: next.offer = 0x400e; break;
-    case 170: next.offer = 0x4012; break;
+    case 167: case 173: case 192: next.offer = 0x4000 | CARD_SHENRON; break;
+    case 170: next.offer = 0x4000 | CARD_YAJIROBE; break;
     case 171: {
       const SupportInventory *inventory = state->inventory;
       if(!inventory || inventory->count > SUPPORT_CAPACITY) return NO_DIALOGUE;
       /* The original checks slot zero before testing the count. An
        * empty inventory therefore offers card zero from a cleared slot. */
       if(!inventory->count) {
-        next.offer = 0x4000;
+        next.offer = 0x4000 | FULL_HP_CARD;
         next.selectedCard = 0;
         break;
       }
       for(unsigned i = 0; i < inventory->count; i++) {
-        if(inventory->cards[i].attributes & 4) continue;
+        if(inventory->cards[i].attributes & CARD_PROTECTED) continue;
         next.offer = 0x4000 + inventory->cards[i].type;
         next.selectedCard = i;
         break;
@@ -96,19 +96,19 @@ uint16_t search_scenery(DialogueState *state, const DialogueBook *book,
       if(next.selectedCard == SUPPORT_CAPACITY) story |= 1u<<14;
       break;
     }
-    case 184: next.offer = 0x400d; break;
-    case 185: next.offer = 0x400a; break;
-    case 186: case 188: case 206: next.offer = 0x4016; break;
-    case 187: next.offer = 0x4005; break;
-    case 189: case 197: case 203: next.offer = 0x4008; break;
-    case 193: next.offer = 0x4000; break;
+    case 184: next.offer = 0x4000 | REDRAW_CARD; break;
+    case 185: next.offer = 0x4000 | MAX_ATTACK_CARD; break;
+    case 186: case 188: case 206: next.offer = 0x4000 | CARD_FLIGHT; break;
+    case 187: next.offer = 0x4000 | CARD_KING_KAI; break;
+    case 189: case 197: case 203: next.offer = 0x4000 | FULL_RECOVERY_CARD; break;
+    case 193: next.offer = 0x4000 | FULL_HP_CARD; break;
     case 194: next.quantity = next.reward = 40; break;
-    case 199: case 207: next.offer = 0x4007; break;
-    case 200: next.offer = 0x401c; break;
-    case 202: next.offer = 0x400c; break;
-    case 205: next.offer = 0x4011; break;
-    case 209: next.offer = 0x401d; break;
-    case 210: next.offer = 0x4006; break;
+    case 199: case 207: next.offer = 0x4000 | CARD_GRANDPA; break;
+    case 200: next.offer = 0x4000 | CARD_GOKU; break;
+    case 202: next.offer = 0x4000 | TECHNIQUE_CARD; break;
+    case 205: next.offer = 0x4000 | CARD_SCOUTER_B; break;
+    case 209: next.offer = 0x4000 | CARD_PICCOLO; break;
+    case 210: next.offer = 0x4000 | CARD_GRAND_ELDER; break;
   }
   const Reply *reply = select_reply(&book->scenery[id-FIRST_SEARCH_OBJECT], story, state->flags);
   if(!reply) return NO_DIALOGUE;
@@ -166,7 +166,7 @@ SupportResult give_support_card(SupportInventory *inventory, const uint8_t attri
                                 unsigned type, unsigned scene) {
   if(type >= SUPPORT_TYPES || inventory->count > SUPPORT_CAPACITY) return INVALID_SUPPORT_CARD;
   if(inventory->count == SUPPORT_CAPACITY) return SUPPORT_FULL;
-  uint8_t traits = type == 26 && scene == 5 ? 0x84 : attributes[type];
+  uint8_t traits = type == CARD_STORY_GOHAN && scene == 5 ? CARD_BATTLE | CARD_PROTECTED : attributes[type];
   inventory->cards[inventory->count++] = (SupportCard){type, traits};
   return SUPPORT_ADDED;
 }
@@ -388,14 +388,14 @@ bool apply_story_condition(DialogueState *state, StoryCommand cue, uint8_t flags
   if(!cards || cards->count > SUPPORT_CAPACITY) return false;
   switch(cue.op) {
     case STORY_TRADE_PAIR:
-      if(find_card(cards, 16) < cards->count && find_card(cards, 17) < cards->count) {
-        discard_support_card(cards, find_card(cards, 16));
-        discard_support_card(cards, find_card(cards, 17));
+      if(find_card(cards, CARD_SCOUTER_A) < cards->count && find_card(cards, CARD_SCOUTER_B) < cards->count) {
+        discard_support_card(cards, find_card(cards, CARD_SCOUTER_A));
+        discard_support_card(cards, find_card(cards, CARD_SCOUTER_B));
         flags[2] |= 16;
       }
       break;
     case STORY_REMOVE_DRAGON_BALLS:
-      for(unsigned type = 33; type <= 39; type++) {
+      for(unsigned type = CARD_ONE_STAR; type <= CARD_SEVEN_STAR; type++) {
         unsigned slot = find_card(cards, type);
         if(slot < cards->count) discard_support_card(cards, slot);
       }
@@ -686,7 +686,7 @@ ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsign
       if(!inventory || inventory->count > SUPPORT_CAPACITY ||
          !snapshot_party(state->fieldParty, state->partyCount == 1)) return invalid;
       for(unsigned i = 0; i < inventory->count; i++) {
-        if(inventory->cards[i].type == 20) {
+        if(inventory->cards[i].type == CARD_TAIL) {
           discard_support_card(inventory, i);
           break;
         }
@@ -744,7 +744,7 @@ ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsign
     }
     case TRADE_CARD_9: case TRADE_CARD_32: {
       if(!inventory || inventory->count > SUPPORT_CAPACITY) return invalid;
-      unsigned type = action == TRADE_CARD_9 ? 9 : 32;
+      unsigned type = action == TRADE_CARD_9 ? CARD_LAUNCH : CARD_STORY_FROG;
       for(unsigned i = 0; i < inventory->count; i++) {
         if(inventory->cards[i].type == type) {
           discard_support_card(inventory, i);
@@ -848,7 +848,7 @@ ActionResult choose_reply(DialogueChoice *choice, DialogueState *state, unsigned
         unsigned slots = cards->count ? cards->count : 1;
         for(unsigned i = 0; i < slots; i++) {
           unsigned type = cards->cards[i].type;
-          if(type < 5 || type == 8 || type == 14 || type == 15) {
+          if(rescue_card(type)) {
             available = true;
             break;
           }

@@ -1146,7 +1146,7 @@ static void test_ki_route(void) {
     starting_party(&party, &assets);
     Hero leader = party.heroes[0];
     Hero trainee = party.heroes[1];
-    DialogueState state = {.heroes=party.heroes, .sessionsLeft=training_sessions(rom, 0)};
+    DialogueState state = {.heroes=party.heroes, .sessionsLeft=training_sessions[0]};
     unsigned row = 0, slot = 0;
     CHECK(choose_training(&state, &row, (1u<<PAD_DOWN) | (1u<<PAD_A)) == 64);
     CHECK(choose_trainee(&state, &slot, (1u<<PAD_RIGHT) | (1u<<PAD_A)) == START_KI);
@@ -1228,7 +1228,7 @@ static void test_battle_training(void) {
   for(unsigned stop = 1; stop <= 10; stop++) {
     FieldParty party;
     starting_party(&party, &assets);
-    DialogueState state = {.heroes=party.heroes, .sessionsLeft=training_sessions(rom, 0),
+    DialogueState state = {.heroes=party.heroes, .sessionsLeft=training_sessions[0],
                            .balance=20};
     DialogueCursor cursor = {.script=reply.script};
     DialogueCue cue;
@@ -1278,8 +1278,8 @@ static void test_battle_training(void) {
 
 static void test_card_shop(void) {
   CardShop shop;
-  CHECK(!load_card_shop(&shop, rom, 0));
-  CHECK(load_card_shop(&shop, rom, 7) && shop.stock.count == 10);
+  CHECK(!load_card_shop(&shop, 0));
+  CHECK(load_card_shop(&shop, 7) && shop.stock.count == 10);
   SupportInventory bag = {0};
   DialogueState state = {.inventory=&bag, .balance=30};
   DialogueCursor cursor = {.script=27};
@@ -1842,9 +1842,10 @@ static void test_temporary_party(void) {
 static void test_offer_route(void) {
   StoryAssets data;
   BattleAssets assets;
-  TextSpan names[SUPPORT_TYPES];
+  CardNames storage;
+  const TextSpan *names = storage.names;
   CHECK(load_story_assets(&data, rom, 0x100000));
-  CHECK(load_battle_assets(&assets, rom) && load_card_names(names, rom));
+  CHECK(load_battle_assets(&assets, rom) && encode_card_names(&storage));
   StoryProgram program = story_program(&data);
   StoryCursor cursor;
   FieldParty party;
@@ -2678,7 +2679,7 @@ static void test_dialogue_playback(void) {
       DialogueState state = {.inventory=&inventory, .heroes=party, .flags=flags, .offer=0x4019,
                              .fieldParty=&(FieldParty){0}, .basePowers=(uint32_t[GROWTH_PATHS]){0},
                              .searched=&(WorldObject){.occupied=true}};
-      ActionResult result = apply_dialogue_action(&state, script, cue.value, support_attributes(rom));
+      ActionResult result = apply_dialogue_action(&state, script, cue.value, support_attributes);
       CHECK(result.effect != ACTION_INVALID);
       requests++;
       if(result.effect != ACTION_UNHANDLED) handled++;
@@ -2686,7 +2687,7 @@ static void test_dialogue_playback(void) {
   }
   CHECK(requests == 103 && handled == 103);
 
-  const uint8_t *attributes = support_attributes(rom);
+  const uint8_t *attributes = support_attributes;
   for(unsigned trade = 0; trade < 2; trade++) {
     SupportInventory inventory = {0};
     unsigned old = trade ? 32 : 9, offered = trade ? 9 : 32;

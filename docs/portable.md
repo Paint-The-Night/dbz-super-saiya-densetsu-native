@@ -871,8 +871,8 @@ party changes still need a full training replay for verification.
 ### Offering a card in event 21
 
 On the branch following message 194, pause the event at
-`STORY_OFFER_CARD`. Load the 40 Japanese card names with
-`load_card_names`, start a zeroed `CardOffer` and call
+`STORY_OFFER_CARD`. Encode the 40 Japanese card names with
+`encode_card_names`, start a zeroed `CardOffer` and call
 `draw_card_offer` with the current support inventory. Pass new button
 presses and the field frame to `tick_card_offer`. The cursor navigates
 six cards per page using the shop rules. A takes priority over movement.
@@ -970,14 +970,16 @@ walks to the counter and opens script 27. It browses both pages, cancels
 a purchase, buys the second card for six credits and sells it back.
 Separate checks cover rejected sales, insufficient credits and a full bag.
 
-Card names, portrait, text and the cursor glyph come from the ROM.
+The card names come from the C catalog. Portraits, dialogue scripts,
+font and cursor artwork still come from the ROM.
 The six-slot grid reuses the card offer window. The English price
 confirmation, credit display and timing of follow-up prompts are
 provisional. The balance and inventory change on confirmation.
 
 Call `load_card_shop` with the building number to load the merchant's
-stock and all 40 prices. The loader bounds the lookup at $03:982F to
-34 buildings and follows their shared stock lists. Custom shops can
+stock and all 40 prices. The engine uses 34 buildings and
+17 shared lists in `src/engine/support.c`. The cartridge builder writes
+that same catalog at $03:982F. Custom shops can
 supply a `CardShop` directly.
 
 Script 27 shows the balance and asks whether to buy or sell.
@@ -1079,7 +1081,7 @@ with the original palette loader, pose and queued graphics at $01:C987.
 The preview draws only faces requested on the current page.
 
 Action 12 at $01:D6D5 calls $01:C671 to append a support card.
-`give_support_card` uses the attributes at $01:C584 with the special
+`give_support_card` uses the C attributes matching $01:C584 with the special
 case for card 26 in scene 5. A full inventory returns `SUPPORT_FULL`
 without changing any card. The caller still handles the replacement
 menu. The CPU tests compare all 40 card types at sizes 0–24 in two

@@ -1,5 +1,24 @@
 #include "shop.h"
 
+bool load_card_shop(CardShop *shop, unsigned building) {
+  for(unsigned i = 0; i < MERCHANT_COUNT; i++) {
+    if(merchants[i].building != building) continue;
+    if(merchants[i].list >= STOCK_LISTS) return false;
+    const StockList *list = &stock_lists[merchants[i].list];
+    if(!list->count || list->count > SUPPORT_CAPACITY) return false;
+    CardShop result = {.stock.count=list->count};
+    for(unsigned j = 0; j < SUPPORT_TYPES; j++) result.price[j] = support_prices[j];
+    for(unsigned j = 0; j < list->count; j++) {
+      unsigned type = list->types[j];
+      if(type >= SUPPORT_TYPES) return false;
+      result.stock.cards[j] = (SupportCard){type,support_attributes[type]};
+    }
+    *shop = result;
+    return true;
+  }
+  return false;
+}
+
 TradeResult buy_card(DialogueState *player, const CardShop *shop, unsigned slot) {
   SupportInventory *bag = player->inventory;
   if(!bag || bag->count > SUPPORT_CAPACITY || shop->stock.count > SUPPORT_CAPACITY ||
@@ -20,7 +39,7 @@ TradeResult sell_card(DialogueState *player, const CardShop *shop, unsigned slot
     return TRADE_INVALID;
   SupportCard card = bag->cards[slot];
   if(card.type >= SUPPORT_TYPES) return TRADE_INVALID;
-  if(card.attributes & 4) return PROTECTED_CARD;
+  if(card.attributes & CARD_PROTECTED) return PROTECTED_CARD;
   unsigned total = player->balance + shop->price[card.type];
   player->balance = total > 999 ? 999 : total;
   discard_support_card(bag, slot);
@@ -72,7 +91,7 @@ bool tick_card_offer(CardOffer *offer, SupportInventory *inventory, unsigned pre
   offer->sound = 0;
   if(pressed & (1u<<PAD_A)) {
     unsigned type = inventory->cards[offer->slot].type;
-    if(type < 5 || type == 8 || type == 14 || type == 15) {
+    if(rescue_card(type)) {
       offer->sound = 3;
       offer->accepted = discard_support_card(inventory, offer->slot);
     } else offer->sound = 2;

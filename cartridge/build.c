@@ -4,40 +4,115 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* File offsets in a headerless LoROM. The linker concatenates these
- * ranges without padding. The rank table follows the hand routine. */
-enum { STARTUP_END = 0x049c, HEADER = 0x7fc0, CHECKSUM = HEADER+28,
-       HAND = 0xc236, RANKS = 0xc28e, RANKS_END = RANKS+CARD_WEIGHTS };
+/* Headerless LoROM file offsets. Only the linker sections are read from
+ * sections.bin. The C tables below have no access to the input image. */
+enum { HEADER = 0x7fc0, CHECKSUM = HEADER+28, RANKS = 0xc28e,
+       HERO_NAMES = 0x12bbe, NAME_TABLE = 0x130d9, SHOPS = 0x1982f };
 
 static void put_word(uint8_t *out, unsigned value) {
   out[0] = value;
   out[1] = value >> 8;
 }
 
-static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *linked) {
-  static const struct { size_t start, end; } sections[] = {
-    {0, STARTUP_END}, {0x06a0, 0x06c8}, {0x0887, 0x08ae},
-    {HEADER, 0x8000}, {HAND, RANKS}
-  };
-  size_t cursor = 0, assembled = 0;
-  for(unsigned i = 0; i < sizeof sections / sizeof sections[0]; i++) {
-    size_t start = sections[i].start, end = sections[i].end;
-    if(start < cursor || end <= start || end > size) return 0;
-    memcpy(image+cursor, original+cursor, start-cursor);
-    if(fread(image+start, 1, end-start, linked) != end-start) {
-      fprintf(stderr, "Incomplete linked section at 0x%06zx\n", start);
-      return 0;
+typedef struct {
+  uint8_t heroes[8], names[0x13204-NAME_TABLE], shops[0x1994c-SHOPS];
+} CardTables;
+
+static bool pack_names(CardTables *out) {
+  CardNames storage;
+  if(!encode_card_names(&storage)) return false;
+  size_t cursor = 2*SUPPORT_TYPES, shared = 0;
+  for(unsigned i = 0; i < SUPPORT_TYPES; i++) {
+    TextSpan name = storage.names[i];
+    uint8_t *pointer = out->names+2*i;
+    /* Goku and Gohan borrow the party name records. The two frog
+     * items share one record. The two Launch records remain separate. */
+    if(i == CARD_GOHAN || i == CARD_STORY_FROG) {
+      unsigned alias = i == CARD_GOHAN ? CARD_STORY_GOHAN : CARD_FROG;
+      if(name.size != storage.names[alias].size ||
+         memcmp(name.data, storage.names[alias].data, name.size)) return false;
+      memcpy(pointer, out->names+2*alias, 2);
+      continue;
     }
-    assembled += end-start;
-    cursor = end;
+    uint8_t *record;
+    if(i == CARD_GOKU || i == CARD_STORY_GOHAN) {
+      size_t offset = i == CARD_GOKU ? 0 : 4;
+      if(name.size != 3) return false;
+      record = out->heroes+offset;
+      put_word(pointer, HERO_NAMES-0x8000+offset);
+      shared += 4;
+    } else {
+      if(cursor+1+name.size > sizeof out->names) return false;
+      record = out->names+cursor;
+      put_word(pointer, NAME_TABLE-0x8000+cursor);
+      cursor += 1+name.size;
+    }
+    record[0] = name.size;
+    memcpy(record+1, name.data, name.size);
   }
-  if(fgetc(linked) != EOF || ferror(linked) || cursor != RANKS || size < RANKS_END) {
+  return cursor == sizeof out->names && shared == sizeof out->heroes;
+}
+
+static bool pack_shops(CardTables *out) {
+  size_t cursor = MERCHANT_COUNT*3;
+  unsigned address[STOCK_LISTS];
+  for(unsigned i = 0; i < STOCK_LISTS; i++) {
+    const StockList *stock = &stock_lists[i];
+    if(!stock->count || stock->count > SUPPORT_CAPACITY ||
+       cursor+stock->count+1 > sizeof out->shops) return false;
+    address[i] = SHOPS-0x10000+cursor;
+    memcpy(out->shops+cursor, stock->types, stock->count);
+    cursor += stock->count;
+    out->shops[cursor++] = 255;
+  }
+  for(unsigned i = 0; i < MERCHANT_COUNT; i++) {
+    if(merchants[i].list >= STOCK_LISTS) return false;
+    out->shops[i] = merchants[i].building;
+    put_word(out->shops+MERCHANT_COUNT+2*i, address[merchants[i].list]);
+  }
+  return cursor == sizeof out->shops;
+}
+
+static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *linked) {
+  PlayerDeck deck = standard_player_deck();
+  CardTables tables;
+  if(!pack_names(&tables) || !pack_shops(&tables)) {
+    fprintf(stderr, "Support cards no longer fit the Rev 1 layout\n");
+    return 0;
+  }
+  const struct { size_t start, length; const uint8_t *data; } sections[] = {
+    {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
+    {HEADER, 64, NULL}, {0xc236, 0x58, NULL},
+    {RANKS, sizeof deck.ranks, deck.ranks},
+    {0xc584, sizeof support_attributes, support_attributes},
+    {0xcb8b, sizeof support_prices, support_prices},
+    {HERO_NAMES, sizeof tables.heroes, tables.heroes},
+    {NAME_TABLE, sizeof tables.names, tables.names},
+    {SHOPS, sizeof tables.shops, tables.shops},
+    {0x1f04f, sizeof training_sessions, training_sessions}
+  };
+  size_t cursor = 0, assembled = 0, generated = 0;
+  for(unsigned i = 0; i < sizeof sections / sizeof sections[0]; i++) {
+    size_t start = sections[i].start, length = sections[i].length;
+    if(start < cursor || start >= size || length > size-start) return 0;
+    memcpy(image+cursor, original+cursor, start-cursor);
+    if(sections[i].data) {
+      memcpy(image+start, sections[i].data, length);
+      generated += length;
+    } else {
+      if(fread(image+start, 1, length, linked) != length) {
+        fprintf(stderr, "Incomplete linked section at 0x%06zx\n", start);
+        return 0;
+      }
+      assembled += length;
+    }
+    cursor = start+length;
+  }
+  if(fgetc(linked) != EOF || ferror(linked)) {
     fprintf(stderr, "Unexpected linked section layout\n");
     return 0;
   }
-  PlayerDeck deck = standard_player_deck();
-  memcpy(image+RANKS, deck.ranks, CARD_WEIGHTS);
-  memcpy(image+RANKS_END, original+RANKS_END, size-RANKS_END);
+  memcpy(image+cursor, original+cursor, size-cursor);
 
   /* Each checksum/complement byte pair contributes 255 to the sum. */
   unsigned sum = 510;
@@ -60,10 +135,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     return 0;
   }
   printf("Partial rebuild of %zu bytes\n", size);
-  printf("  %zu assembled code, 60 header and vectors, 4 checksum, %d C rank table\n",
-         assembled-64, CARD_WEIGHTS);
+  printf("  %zu assembled code, 60 header and vectors, 4 checksum, %zu C tables\n",
+         assembled-64, generated);
   printf("  %zu reconstructed, %zu copied from Rev 1\n",
-         assembled+CARD_WEIGHTS, size-assembled-CARD_WEIGHTS);
+         assembled+generated, size-assembled-generated);
   printf("Verified byte for byte, SHA-256 %s\n", hash);
   return 1;
 }

@@ -1,0 +1,55 @@
+#ifndef ENGINE_SUPPORT_H
+#define ENGINE_SUPPORT_H
+#include "text.h"
+
+/* Rev 1 inventory order. Some story versions share a display name. */
+typedef enum {
+  FULL_HP_CARD, HP_50_CARD, HP_25_CARD, FULL_KI_CARD,
+  KI_10_CARD, CARD_KING_KAI, CARD_GRAND_ELDER, CARD_GRANDPA,
+  FULL_RECOVERY_CARD, CARD_LAUNCH, MAX_ATTACK_CARD, MAX_DEFENSE_CARD,
+  TECHNIQUE_CARD, REDRAW_CARD, CARD_SHENRON, CARD_PORUNGA,
+  CARD_SCOUTER_A, CARD_SCOUTER_B, CARD_YAJIROBE, CARD_VEGETA,
+  CARD_TAIL, CARD_BUBBLES, CARD_FLIGHT, CARD_DRAGON_RADAR,
+  CARD_FROG, CARD_TURTLE, CARD_STORY_GOHAN, CARD_STORY_LAUNCH,
+  CARD_GOKU, CARD_PICCOLO, CARD_SAIBAMAN, CARD_GOHAN,
+  CARD_STORY_FROG, CARD_ONE_STAR, CARD_TWO_STAR, CARD_THREE_STAR,
+  CARD_FOUR_STAR, CARD_FIVE_STAR, CARD_SIX_STAR, CARD_SEVEN_STAR,
+  SUPPORT_TYPES
+} SupportType;
+
+enum {
+  CARD_LOCKED = 1, CARD_GROUP = 2, CARD_PROTECTED = 4,
+  CARD_HERO_TARGET = 8, CARD_HAND_TARGET = 16, CARD_STORY = 32,
+  CARD_FIELD = 64, CARD_BATTLE = 128
+};
+
+enum { SUPPORT_CAPACITY = 24, CARD_NAME_LENGTH = 8 };
+typedef struct { uint8_t type, attributes; } SupportCard;
+typedef struct {
+  SupportCard cards[SUPPORT_CAPACITY];
+  unsigned count;
+} SupportInventory;
+
+typedef struct {
+  uint8_t glyphs[SUPPORT_TYPES][CARD_NAME_LENGTH];
+  TextSpan names[SUPPORT_TYPES];
+} CardNames;
+
+/* Keep storage in place while the spans are in use. */
+bool encode_card_names(CardNames *storage);
+static inline bool rescue_card(unsigned type) {
+  return type <= KI_10_CARD || type == FULL_RECOVERY_CARD ||
+         type == CARD_SHENRON || type == CARD_PORUNGA;
+}
+
+extern const uint8_t support_attributes[SUPPORT_TYPES];
+extern const uint8_t support_prices[SUPPORT_TYPES];
+enum { TRAINING_MAPS = 32 };
+extern const uint8_t training_sessions[TRAINING_MAPS];
+
+enum { MERCHANT_COUNT = 34, STOCK_LISTS = 17 };
+typedef struct { uint8_t building, list; } Merchant;
+typedef struct { uint8_t types[SUPPORT_CAPACITY]; unsigned count; } StockList;
+extern const Merchant merchants[MERCHANT_COUNT];
+extern const StockList stock_lists[STOCK_LISTS];
+#endif

@@ -136,10 +136,6 @@ bool load_text_font(TextFont *font, const uint8_t *rom) {
   return true;
 }
 
-const uint8_t *support_attributes(const uint8_t *rom) {
-  return rom + 0xc584;
-}
-
 bool load_portrait(Portrait *out, const uint8_t *rom, unsigned speaker) {
   if(!actor_palette(&out->palette, rom, speaker)) return false;
   unsigned address = lorom_pointer(rom + 0x123b4 + 3*speaker);
@@ -185,7 +181,7 @@ bool advance_dialogue(DialogueCue *cue, ActionResult *result, DialogueCursor *cu
     DialogueCursor next = *cursor;
     if(!next_dialogue_cue(cue, &next, rom)) return false;
     if(cue->kind == DIALOGUE_ACTION) {
-      *result = apply_dialogue_action(state, next.script, cue->value, support_attributes(rom));
+      *result = apply_dialogue_action(state, next.script, cue->value, support_attributes);
       if(result->effect == ACTION_INVALID) return false;
       if(result->effect == ACTION_REDIRECT) next = (DialogueCursor){.script=result->script};
       if(result->effect == ACTION_CHOICE) next.choice.action = cue->value;
@@ -207,43 +203,4 @@ ActionResult answer_dialogue(DialogueCursor *cursor, DialogueState *state, unsig
     *cursor = (DialogueCursor){.script=result.script};
   else if(ends_dialogue(result)) cursor->ended = true;
   return result;
-}
-
-bool load_card_shop(CardShop *shop, const uint8_t *rom, unsigned building) {
-  /* $03:97C5 looks up the building, then follows a bank-local list
-   * of card types. Several shops share a stock list. */
-  unsigned index = 0;
-  while(index < 34 && rom[0x1982f+index] != building) index++;
-  if(index == 34) return false;
-  unsigned start = word(rom+0x19851+2*index);
-  if(start < 0x9895 || start >= 0x994c) return false;
-  CardShop result = {0};
-  for(unsigned i = 0; i < SUPPORT_TYPES; i++) result.price[i] = rom[0xcb8b+i];
-  for(unsigned p = start; p < 0x994c; p++) {
-    unsigned type = rom[0x10000+p];
-    if(type == 255) {
-      if(!result.stock.count) return false;
-      *shop = result;
-      return true;
-    }
-    if(type >= SUPPORT_TYPES || result.stock.count == SUPPORT_CAPACITY) return false;
-    result.stock.cards[result.stock.count++] = (SupportCard){type,support_attributes(rom)[type]};
-  }
-  return false;
-}
-
-unsigned training_sessions(const uint8_t *rom, unsigned map) {
-  return map < 32 ? rom[0x1f04f+map] : 0;
-}
-
-bool load_card_names(TextSpan names[SUPPORT_TYPES], const uint8_t *rom) {
-  if(!names || !rom) return false;
-  for(unsigned i = 0; i < SUPPORT_TYPES; i++) {
-    unsigned address = 0x020000 + word(rom+0x130d9+2*i);
-    const uint8_t *record = lorom_span(rom, address, 1);
-    if(!record || !record[0] || record[0] > 8 || !lorom_span(rom, address, 1+record[0]))
-      return false;
-    names[i] = (TextSpan){record+1,record[0]};
-  }
-  return true;
 }

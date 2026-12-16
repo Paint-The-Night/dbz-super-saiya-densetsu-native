@@ -14,7 +14,7 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
     if(start.map || !load_overworld(&game->terrain, &game->background, rom) ||
        !load_field_objects(&game->objects, rom, start.map, game->flags)) return false;
   }
-  if(building == 7 && !load_card_shop(&game->shop, rom, building)) return false;
+  if(building == 7 && !load_card_shop(&game->shop, building)) return false;
   game->building = building;
   if(!indoors && !enter_battle_region(game)) return false;
   game->tick = 0;
@@ -28,7 +28,7 @@ bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
   if(!game || !rom || size != 0x100000) return false;
   memset(game, 0, sizeof *game);
   game->rom = rom;
-  game->training.sessionsLeft = training_sessions(rom, 0);
+  game->training.sessionsLeft = training_sessions[0];
   game->training.heroes = game->battle.party.heroes;
   Arrival start;
   FieldBattle *battle = &game->battle;
@@ -37,7 +37,7 @@ bool start_field_game(FieldGame *game, const uint8_t *rom, size_t size) {
      !load_regions(&battle->regions, rom, 0) || !load_battle_sky(&battle->backdrop, rom)) return false;
   for(unsigned i = 0; i < 2; i++)
     if(!load_portrait(&battle->portraits[i], rom, i)) return false;
-  return load_card_names(game->cardNames, rom) &&
+  return encode_card_names(&game->cardNames) &&
          load_actor_assets(&game->actors, rom, size) && load_text_font(&game->font, rom) &&
          load_dialogue_book(&game->book, rom) && story_arrival(&start, rom, 0) &&
          arrive(game, start, -1);
@@ -131,9 +131,13 @@ static bool talk_nearby(FieldGame *game) {
     unsigned length = training_digits(talk->digits, talk->reward);
     talk->inserts[2] = (TextSpan){talk->digits,length};
   }
-  for(unsigned i = 0; i < 2; i++)
-    if(reply.inserts[i] && !dialogue_insert(&talk->inserts[5-i], game->rom, reply.inserts[i]))
-      return false;
+  for(unsigned i = 0; i < 2; i++) {
+    unsigned token = reply.inserts[i];
+    if(!token) continue;
+    if((token & 0xc000) == 0x4000 && (token & 127) < SUPPORT_TYPES)
+      talk->inserts[5-i] = game->cardNames.names[token & 127];
+    else if(!dialogue_insert(&talk->inserts[5-i], game->rom, token)) return false;
+  }
   return show_page(game);
 }
 

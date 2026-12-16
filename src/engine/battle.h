@@ -1,6 +1,7 @@
 #ifndef ENGINE_BATTLE_H
 #define ENGINE_BATTLE_H
 #include "random.h"
+#include "support.h"
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -62,10 +63,6 @@ typedef struct {
 PlayerDeck standard_player_deck(void);
 BattleCard draw_player_card(const PlayerDeck *deck, RandomStreams *rng, uint8_t phase);
 void refill_hand(PlayerHand *hand, const PlayerDeck *deck, RandomStreams *rng, uint8_t phase);
-
-typedef enum {
-  MAX_ATTACK_CARD = 10, MAX_DEFENSE_CARD = 11, TECHNIQUE_CARD = 12, REDRAW_CARD = 13
-} HandItem;
 
 typedef struct {
   unsigned type, slot, elapsed;

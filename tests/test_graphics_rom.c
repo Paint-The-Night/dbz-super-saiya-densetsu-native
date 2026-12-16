@@ -244,7 +244,7 @@ static ActionResult run_action(DialogueState *state, unsigned script, unsigned a
   ram[0x72d] = script >> 8;
   ram[0x72e] = action | 128;
   run(0x01d433);
-  return apply_dialogue_action(state, script, action, support_attributes(rom));
+  return apply_dialogue_action(state, script, action, support_attributes);
 }
 
 static unsigned story_offset(void) {
@@ -560,8 +560,9 @@ static void compare_menu(const TextPage *page) {
 }
 
 static void test_card_offers(void) {
-  TextSpan names[SUPPORT_TYPES];
-  CHECK(load_card_names(names, rom));
+  CardNames storage;
+  const TextSpan *names = storage.names;
+  CHECK(encode_card_names(&storage));
   for(unsigned type = 0; type < SUPPORT_TYPES; type++) {
     memset(ram, 0, sizeof ram);
     source = type;
@@ -585,8 +586,9 @@ static void test_card_offers(void) {
 }
 
 static void compare_offer(unsigned trial) {
-  TextSpan names[SUPPORT_TYPES];
-  CHECK(load_card_names(names, rom));
+  CardNames storage;
+  const TextSpan *names = storage.names;
+  CHECK(encode_card_names(&storage));
   SupportInventory cards = {.count=trial ? 24 : 17};
   for(unsigned i = 0; i < cards.count; i++) {
     unsigned id = trial ? (i == 3 ? 8 : i+16) : i;
@@ -2061,7 +2063,7 @@ static void test_search(void) {
       SupportInventory inventory = {.count=count};
       for(unsigned i = 0; i < count; i++) {
         unsigned type = (trial&4) || i < trial%3 ? 32+i : i;
-        inventory.cards[i] = (SupportCard){type,support_attributes(rom)[type]};
+        inventory.cards[i] = (SupportCard){type,support_attributes[type]};
         ram[0x100+2*i] = type;
         ram[0x101+2*i] = inventory.cards[i].attributes;
       }
@@ -2298,7 +2300,7 @@ static void test_shops(void) {
   unsigned shops = 0, listings = 0;
   for(unsigned building = 0; building < 160; building++) {
     source = building;
-    if(!load_card_shop(&shop, rom, building)) continue;
+    if(!load_card_shop(&shop, building)) continue;
     shops++;
     memset(ram, 0, sizeof ram);
     ram[0x1bd] = building;
@@ -2345,7 +2347,7 @@ static void test_shops(void) {
       unsigned slot = trial == 3 ? 4 : trial ? 2 : 0;
       for(unsigned i = 0; i < bag.count; i++) {
         unsigned id = i == slot ? type : i;
-        bag.cards[i] = (SupportCard){id,support_attributes(rom)[id]};
+        bag.cards[i] = (SupportCard){id,support_attributes[id]};
         ram[0x100+2*i] = ram[0x2220+2*i] = id;
         ram[0x101+2*i] = ram[0x2221+2*i] = bag.cards[i].attributes;
       }
@@ -2509,7 +2511,7 @@ static void test_battle_training(void) {
   for(unsigned map = 0; map < 32; map++) {
     ram[0x1a0] = map;
     run(0x03f040);
-    CHECK(ram[0x1e4] == training_sessions(rom, map));
+    CHECK(ram[0x1e4] == training_sessions[map]);
   }
   for(unsigned level = 0; level <= MAX_LEVEL; level++) {
     for(unsigned slot = 0; slot < ALLY_SLOTS; slot++) {
@@ -2772,7 +2774,7 @@ static void test_card_removal(void) {
 }
 
 static void test_support_cards(void) {
-  const uint8_t *attributes = support_attributes(rom);
+  const uint8_t *attributes = support_attributes;
   for(unsigned scene = 4; scene <= 5; scene++) {
     for(source = 0; source < SUPPORT_TYPES; source++) {
       for(unsigned count = 0; count <= SUPPORT_CAPACITY; count++) {

@@ -3,8 +3,8 @@
 [Build instructions](../README.md#partial-cartridge-rebuild)
 
 All ranges are inclusive. The linker emits the five assembly sections
-without gaps. The C builder fills the rank table and calculates the
-header checksum. It takes every remaining range from the validated
+without gaps. The C builder writes the card, shop and training tables
+and calculates the header checksum. It takes every remaining range from the validated
 local cartridge. Only the following regions count toward reconstruction.
 
 | SNES address | File offset | Bytes | Source |
@@ -16,12 +16,27 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
+| $01:C584–C5AB | 00C584–00C5AB | 40 | Support card properties |
+| $01:CB8B–CBB2 | 00CB8B–00CBB2 | 40 | Support card prices |
+| $02:ABBE–ABC5 | 012BBE–012BC5 | 8 | Shared Goku and Gohan names |
+| $02:B0D9–B203 | 0130D9–013203 | 299 | Card name pointers and length-prefixed text |
+| $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |
+| $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |
 
 The output contains 1,347 bytes of assembled code and local tables, 60
-header and vector bytes, and 36 bytes produced by C. The rank frequencies
-also drive the portable engine. Host C functions such as draw_player_card
+header and vector bytes, and 740 bytes produced by C. The rank frequencies,
+card definitions, merchant lists and training limits also drive the
+portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+The C catalog in `src/engine/support.c` stores Japanese names as UTF-8.
+The encoder handles the inventory alphabet, including the special A
+in Scouter A. The cartridge builder packs the names and computes their
+bank-local pointers. Goku and Gohan share text with the hero table.
+Both frog items share a name record. The two Launch records have the
+same text but occupy separate locations. Each shop points to one of
+17 stock lists shared among 34 merchants.
 
 The builder compares the complete result before opening an output file.
 A mismatch reports the first differing file offset outside the checksum.

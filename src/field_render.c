@@ -319,7 +319,7 @@ static bool paint_shop(const FieldGame *game, FieldScreen screen) {
   if(view.prompt == SHOP_LIST || view.prompt == SHOP_CONFIRM) {
     const SupportInventory *cards = view.selling ? &game->inventory : &game->shop.stock;
     *page = (TextPage){0};
-    if(!draw_card_offer(page, game->cardNames, cards, view.cardSlot)) return false;
+    if(!draw_card_offer(page, game->cardNames.names, cards, view.cardSlot)) return false;
     page->tiles[4+2*(view.cardSlot%6/2)][7+9*(view.cardSlot%2)] = 0x2927;
   }
   paint_page(game, screen, &view);
@@ -383,7 +383,7 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   const char *action = "X RETURN";
   if(cards->count) {
     ConversationView view = {0};
-    if(!draw_card_offer(&view.page, game->cardNames, cards, slot)) return false;
+    if(!draw_card_offer(&view.page, game->cardNames.names, cards, slot)) return false;
     view.page.tiles[4+2*(slot%6/2)][7+9*(slot%2)] = 0x2927;
     paint_page(game, screen, &view);
     unsigned type = cards->cards[slot].type;

@@ -112,6 +112,25 @@ static int test_story(void) {
 }
 
 int main(void) {
+  CardNames catalog;
+  CHECK(encode_card_names(&catalog));
+  CHECK(catalog.names[CARD_GOKU].size == 3);
+  unsigned listings = 0;
+  for(unsigned i = 0; i < MERCHANT_COUNT; i++) {
+    CardShop merchant;
+    CHECK(load_card_shop(&merchant, merchants[i].building));
+    CHECK(merchant.stock.count > 0 && merchant.stock.count <= SUPPORT_CAPACITY);
+    CHECK(i == 0 || merchants[i].building > merchants[i-1].building);
+    for(unsigned j = 0; j < merchant.stock.count; j++) {
+      SupportCard item = merchant.stock.cards[j];
+      CHECK(merchant.price[item.type] > 0 && merchant.price[item.type] < 255);
+      CHECK(catalog.names[item.type].size && item.attributes == support_attributes[item.type]);
+      listings++;
+    }
+  }
+  CHECK(listings == 330 && training_sessions[0] == 10);
+  CHECK(support_attributes[CARD_DRAGON_RADAR] & CARD_PROTECTED);
+
   CHECK(!test_story());
   CHECK(!test_cast());
   CHECK(!test_camera_cut());

@@ -62,7 +62,7 @@ typedef struct {
   ConversationView talk;
   DialogueState training;
   CardShop shop;
-  TextSpan cardNames[SUPPORT_TYPES];
+  CardNames cardNames;
   SupportInventory inventory;
   struct {
     enum { BAG_CLOSED, BAG_BROWSE, BAG_TARGET, BAG_RECOVER, BAG_HAND, BAG_CHANGING_HAND } mode;

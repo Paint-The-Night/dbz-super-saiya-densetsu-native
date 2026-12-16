@@ -8,6 +8,8 @@ typedef struct {
   uint8_t price[SUPPORT_TYPES];
 } CardShop;
 
+bool load_card_shop(CardShop *shop, unsigned building);
+
 typedef struct {
   unsigned slot;
   uint8_t sound;
