@@ -106,6 +106,12 @@ bool new_game_party(FieldParty *party, BattleRules rules, const PlayerDeck *deck
  * A full roster replaces its leader, as in the script handler. */
 unsigned recruit_hero(FieldParty *party, BattleRules rules, unsigned path, unsigned level);
 
+/* Event 79 puts the selected hero alone in slot zero. On return,
+ * restore the living roster in its original order with the trainee's
+ * updated stats. Both transitions leave invalid parties untouched. */
+bool begin_ki_training(FieldParty *party, unsigned slot);
+bool finish_ki_training(FieldParty *party);
+
 /* Apply the party changes for a story map. The late solo sequence checks
  * whether training is already complete. Return the script's party count,
  * or -1 without changing the party if required data is missing. */

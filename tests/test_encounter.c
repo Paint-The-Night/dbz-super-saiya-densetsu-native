@@ -458,9 +458,35 @@ static void test_story_maps(void) {
   CHECK(party.heroes[0].path == 4 && party.heroes[1].path == 12);
 }
 
+static void test_ki_training(void) {
+  FieldParty party = {0};
+  party.heroes[0] = (Hero){.active=true,.hp=15,.path=2};
+  party.heroes[2] = (Hero){.active=true,.path=4};
+  party.heroes[3] = (Hero){.active=true,.hp=9,.path=8};
+  party.heroes[7] = (Hero){.active=true,.hp=45,.path=7,.ki=10};
+  CHECK(!begin_ki_training(&party, ALLY_SLOTS));
+  CHECK(!begin_ki_training(&party, 1));
+  CHECK(!begin_ki_training(&party, 2));
+  CHECK(!begin_ki_training(&party, 3));
+  CHECK(!finish_ki_training(&party));
+  CHECK(begin_ki_training(&party, 7));
+  CHECK(party.heroes[0].path == 7 && party.heroes[0].ki == 10);
+  CHECK(party.saved[4].active && !party.saved[4].hp);
+  party.heroes[0].ki = 20;
+  party.previousOrder[1] = GROWTH_PATHS;
+  CHECK(!finish_ki_training(&party));
+  CHECK(party.heroes[0].ki == 20 && party.saved[7].ki == 10);
+  party.previousOrder[1] = 8;
+  CHECK(finish_ki_training(&party));
+  CHECK(party.heroes[0].path == 2 && party.heroes[1].path == 8);
+  CHECK(party.heroes[2].path == 7 && party.heroes[2].ki == 20);
+  CHECK(!party.heroes[3].active && !party.heroes[7].active);
+}
+
 int main(void) {
   test_new_game();
   test_story_maps();
+  test_ki_training();
   test_escape_menu();
   test_field_party();
   test_lost_turn();

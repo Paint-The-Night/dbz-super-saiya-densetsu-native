@@ -225,8 +225,19 @@ has a trainer who starts script 29. Accepting leads to the service
 menu. Pass button presses to `choose_training`. A confirms after the
 cursor moves, B cancels with script 330. The Ki option opens script 64.
 `choose_trainee` wraps across a three-by-three grid and accepts living
-heroes on paths 0 through 7. It returns the slot for event 79. The Ki
-exercise itself still runs in the original game.
+heroes on paths 0 through 7. It returns the slot for event 79.
+
+Pass the chosen slot to `begin_ki_training`. Event 79 records living
+heroes in slot order and saves each occupied slot by growth path,
+including fallen heroes. Only the trainee remains, in slot zero.
+After the exercise, `finish_ki_training` saves the updated trainee
+and restores the previously living heroes without gaps. The exercise
+itself still runs in the original game.
+
+The ROM test compares both transitions against $03:CE92 and $03:A6CB
+for every slot, eligible path and combination of living teammates.
+It changes Ki between calls to verify persistence. That test value
+is independent of the reward rules.
 
 Use `training_sessions` when initializing a story map. The 32 entries
 at $03:F04F give the available sessions. The battle option sets the fee via `training_fee`

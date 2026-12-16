@@ -418,6 +418,57 @@ static void test_shop_cursor(void) {
   }
 }
 
+static void test_ki_party(void) {
+  for(unsigned slot = 0; slot < ALLY_SLOTS; slot++) {
+    for(unsigned path = 0; path < 8; path++) {
+      for(unsigned mask = 0; mask < 256; mask++) {
+        source = slot*65536 + path*256 + mask;
+        memset(ram, 0, 0x2a00);
+        FieldParty party = {0};
+        unsigned other = 0;
+        for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+          unsigned id = path;
+          bool alive = true;
+          if(i != slot) {
+            alive = (mask >> other) & 1;
+            id = other + (other >= path);
+            other++;
+            if(!alive && i%2) continue;
+          }
+          Hero hero = {.active=true,.path=id,.hp=alive ? 100+i : 0,.ki=10+i};
+          party.heroes[i] = hero;
+          uint8_t *record = ram + 0xb00 + 32*i;
+          record[0] = alive ? 192 : 128;
+          record[3] = hero.hp;
+          record[5] = hero.ki;
+          record[28] = id;
+        }
+        ram[0x7b9] = 32*slot;
+        ram[0x7ba] = (32*slot)>>8;
+        ram[0x1d6] = 0x60;
+        run(0x03ce92);
+        CHECK(begin_ki_training(&party, slot));
+        CHECK(party.heroes[0].path == ram[0xb1c] && party.heroes[0].hp == ram[0xb03]);
+        for(unsigned i = 1; i < ALLY_SLOTS; i++)
+          CHECK(!party.heroes[i].active && !ram[0xb00+32*i]);
+        CHECK(!memcmp(party.previousOrder, ram+0x190, party.previousCount));
+        CHECK(ram[0x190+party.previousCount] == 255);
+        for(unsigned i = 0; i < ALLY_SLOTS; i++)
+          CHECK(party.saved[i].hp == ram[0x2803+32*i] && party.saved[i].ki == ram[0x2805+32*i]);
+        party.heroes[0].ki = ram[0xb05] = 37;
+        run(0x03a6cb);
+        CHECK(finish_ki_training(&party));
+        for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+          const Hero *hero = &party.heroes[i];
+          const uint8_t *record = ram + 0xb00 + 32*i;
+          CHECK(hero->active == !!record[0] && hero->path == record[28]);
+          CHECK(hero->hp == record[3] && hero->ki == record[5]);
+        }
+      }
+    }
+  }
+}
+
 static void test_training_menu(void) {
   for(unsigned start = 0; start < ALLY_SLOTS; start++) {
     for(unsigned buttons = 0; buttons < 64; buttons++) {
@@ -910,6 +961,7 @@ int main(int argc, char **argv) {
   test_dialogue_actions();
   test_choices();
   test_training();
+  test_ki_party();
   test_training_menu();
   test_battle_training();
   test_shop_cursor();

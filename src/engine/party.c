@@ -65,6 +65,32 @@ static int restore_order(FieldParty *party, bool omitLeader) {
   return count;
 }
 
+bool begin_ki_training(FieldParty *party, unsigned slot) {
+  if(!party || slot >= ALLY_SLOTS) return false;
+  const Hero trainee = party->heroes[slot];
+  if(!trainee.active || !trainee.hp || trainee.path >= 8) return false;
+  FieldParty next = *party;
+  if(!save_party(&next, false)) return false;
+  next.heroes[0] = next.saved[trainee.path];
+  *party = next;
+  return true;
+}
+
+bool finish_ki_training(FieldParty *party) {
+  if(!party || !party->heroes[0].active || party->heroes[0].path >= 8 ||
+     !party->previousCount || party->previousCount > ALLY_SLOTS) return false;
+  for(unsigned i = 1; i < ALLY_SLOTS; i++)
+    if(party->heroes[i].active) return false;
+  unsigned index = 0;
+  while(index < party->previousCount && party->previousOrder[index] != party->heroes[0].path)
+    index++;
+  if(index == party->previousCount) return false;
+  FieldParty next = *party;
+  if(!save_party(&next, true) || restore_order(&next, false) < 0) return false;
+  *party = next;
+  return true;
+}
+
 static int assemble_party(FieldParty *party, BattleRules rules, unsigned map, bool trained) {
   Hero *saved = party->saved, *heroes = party->heroes;
   switch(map) {
