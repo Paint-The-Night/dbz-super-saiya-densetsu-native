@@ -213,6 +213,10 @@ scan all 368 field scripts against $01:D37A and $01:CF3A, checking
 
 ### Battle training
 
+On the opening Earth map, fly northwest from Kame House to the mountains
+near the northern coast. The white dome with two antennae at (660, 356)
+is building 8. Talk to the trainer inside and accept the offer to train.
+
 The first option in script 63 is バトルしゅぎょう (battle training).
 The second is きあいしゅぎょう (Ki training). Script 65 explains
 the credit requirement, the ban on support cards, permission to use
@@ -456,7 +460,9 @@ layout of reusable 256-pixel pages. Each page contains 16 × 16 cells. A
 cell selects four tiles from an atlas. The renderer reads a typed map and
 432 unpacked tile patterns, applies horizontal and vertical flips and draws
 RGB scanlines. Its four active palettes use the phase seen on frame 5,700
-of the flight replay. This is a static terrain layer. Sprites, other layers,
+of the flight replay. By default the output is static terrain. Use
+`--buildings` to overlay the nine starting buildings using their field
+positions, sprite parts and two palettes. Moving sprites, other layers,
 palette animation, color blending and brightness changes are outside its scope.
 
 `tests/test_terrain_rom.c` checks all 101,376 tile positions against the

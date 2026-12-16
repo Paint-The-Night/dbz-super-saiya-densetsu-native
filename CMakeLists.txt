@@ -29,7 +29,7 @@ add_test(NAME engine_terrain COMMAND test-terrain)
 if(NOT EMSCRIPTEN)
   add_executable(dbz-dialogue src/dialogue_preview.c src/rom.c src/dialogue_assets.c)
   target_link_libraries(dbz-dialogue PRIVATE dbz_engine)
-  add_executable(dbz-overworld src/overworld.c src/rom.c src/terrain_assets.c)
+  add_executable(dbz-overworld src/overworld.c src/rom.c src/terrain_assets.c src/object_assets.c src/actor_assets.c)
   target_link_libraries(dbz-overworld PRIVATE dbz_engine)
   add_executable(dbz-formation src/formation.c src/rom.c src/battle_assets.c)
   target_link_libraries(dbz-formation PRIVATE dbz_engine)
@@ -51,6 +51,9 @@ if(NOT DBZ_TEST_ROM)
   endif()
 endif()
 if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}" AND NOT EMSCRIPTEN)
+  add_test(NAME earth_buildings COMMAND ${CMAKE_COMMAND}
+    -DPROGRAM=$<TARGET_FILE:dbz-overworld> "-DROM=${DBZ_TEST_ROM}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/earth_buildings.cmake")
   add_executable(test-routes tests/test_routes.c src/rom.c src/terrain_assets.c src/object_assets.c
     src/dialogue_assets.c src/actor_assets.c src/battle_assets.c)
   target_link_libraries(test-routes PRIVATE dbz_engine)

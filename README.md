@@ -98,6 +98,7 @@ Rev 1 image. It creates a new PPM file and leaves existing files alone.
 
 ```sh
 build-engine/dbz-overworld "$DBZ_ROM" map.ppm
+build-engine/dbz-overworld "$DBZ_ROM" earth.ppm --buildings
 build-engine/dbz-formation "$DBZ_ROM" 17 formation.ppm
 build-engine/dbz-formation "$DBZ_ROM" 26 special.ppm --pose=0
 ```
