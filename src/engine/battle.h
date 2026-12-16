@@ -72,7 +72,15 @@ typedef struct {
   SuitRule rule;
 } CardProfile;
 
+typedef enum {
+  TARGET_RANDOM, TARGET_FRONT, TARGET_HIGH_HP, TARGET_LOW_HP,
+  TARGET_STRONGEST, TARGET_WEAKEST, TARGET_LEADER, TARGET_FORM_NINE,
+  TARGET_STRONGER
+} TargetRule;
+
 typedef struct {
+  uint8_t identity;
+  TargetRule targeting[2];
   uint8_t school, level;
   uint16_t hp, ki;
   uint32_t power;

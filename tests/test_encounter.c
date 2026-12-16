@@ -65,9 +65,8 @@ static void test_enemy_turn(void) {
   confirm_default(&battle);
   TurnResult result = {.target=99};
   RandomStreams rng = {0};
-  CHECK(!play_turn(&battle, &rng, (TurnInput){.enemyTarget=0}, &result));
-  CHECK(result.target == 99 && battle.round.enemies[4].state == READY_TO_ACT);
-  CHECK(play_turn(&battle, &rng, (TurnInput){.enemyTarget=2}, &result));
+  CHECK(play_turn(&battle, &rng, (TurnInput){0}, &result));
+  CHECK(rng.first == 102 && !rng.second);
   CHECK(result.actor.side == ENEMY_TURN && result.actor.slot == 4 && result.target == 2);
   CHECK(battle.phase == DEFEAT && battle.heroes[2].hp == 0);
   CHECK(!battle.rewards.experience);
@@ -171,7 +170,7 @@ static void test_auto(void) {
   Hero heroes[ALLY_SLOTS] = {[0]=hero, [2]=hero, [4]=hero};
   heroes[2].power++;
   heroes[4].path = 11;
-  EnemyParty party = {.count=1, .slots={rival}};
+  EnemyParty party = {.count=2, .slots={[1]=rival, [4]=rival}};
   PlayerHand hand = {.count=3, .cards={{1,8,3},{4,2,1},{7,3,4}}};
   Encounter battle;
   CHECK(begin_encounter(&battle, rules, 0, heroes, &party, &hand));
@@ -182,9 +181,10 @@ static void test_auto(void) {
   CHECK(battle.round.allies[4].state == UNCOMMITTED && battle.hand.cards[0].defense == 8);
   CHECK(!battle_auto(&battle, NULL, NULL, 0));
   TurnResult turn;
-  RandomStreams rng = {0};
+  RandomStreams rng = {.first=1};
   CHECK(play_turn(&battle, &rng, (TurnInput){.blockReactions=true}, &turn));
   CHECK(turn.actor.side == ALLY_TURN && turn.actor.slot == 2);
+  CHECK(turn.target == 4 && !turn.moreTargets && rng.first == 127);
   CHECK(begin_encounter(&battle, rules, 0, heroes, &party, &hand));
   confirm_default(&battle);
   CHECK(!battle_auto(&battle, NULL, NULL, 0));
@@ -243,7 +243,7 @@ static void test_enemy_group(void) {
   CHECK(battle_confirm(&battle, battle.menu.cursor));
   TurnResult result;
   RandomStreams rng = {0};
-  TurnInput input = {.enemyTarget=4, .blockReactions=true};
+  TurnInput input = {.blockReactions=true};
   CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ALLY_TURN);
   CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ENEMY_TURN);
   CHECK(result.target == 1 && result.moreTargets);

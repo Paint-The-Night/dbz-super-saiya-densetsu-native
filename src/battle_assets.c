@@ -89,8 +89,17 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
       };
     }
     const uint8_t *p = rom + 0x13214 + i * 14;
+    static const TargetRule strategies[] = {
+      TARGET_RANDOM, TARGET_RANDOM, TARGET_FRONT, TARGET_RANDOM,
+      TARGET_HIGH_HP, TARGET_STRONGEST, TARGET_RANDOM, TARGET_LOW_HP,
+      TARGET_WEAKEST, TARGET_LEADER, TARGET_FORM_NINE, TARGET_STRONGER
+    };
+    unsigned targetProfile = rom[0x68370+i];
+    if((targetProfile & 15) >= 12 || (targetProfile >> 4) >= 12) return false;
     EnemyType *type = &assets->types[i];
     *type = (EnemyType){
+      .identity=assets->identities[i] & 127,
+      .targeting={strategies[targetProfile & 15], strategies[targetProfile >> 4]},
       .school=p[0], .level=p[1], .hp=word(p+2), .power=word(p+4) + 65536u*p[6],
       .ki=word(p+7), .defense=p[9], .rating=p[10],
       .experience=word(p+11) + 65536u*p[13], .noSchoolBonus=(assets->identities[i]&128)!=0

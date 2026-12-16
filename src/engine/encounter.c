@@ -268,19 +268,116 @@ static void pay_move_cost(Encounter *b, Hero *hero, Enemy *enemy, TurnResult *ou
   }
 }
 
-static bool start_action(Encounter *b, Turn actor, unsigned enemyTarget) {
+/* Cumulative weights for up to five committed heroes. The next four
+ * rows in Rev 1 begin above 31, always selecting the first hero. */
+static unsigned front_target(unsigned count, unsigned roll) {
+  static const unsigned limits[][5] = {
+    {32}, {19,32}, {14,24,32}, {12,21,28,32}, {10,18,24,28,32}
+  };
+  if(count > 5) return 0;
+  unsigned i = 0;
+  while(roll >= limits[count-1][i]) i++;
+  return i;
+}
+
+static unsigned target_value(const Encounter *b, bool hero, unsigned slot, TargetRule rule) {
+  const Hero *ally = &b->heroes[slot];
+  const Enemy *enemy = hero ? NULL : &b->enemies.slots[slot];
+  if(rule == TARGET_HIGH_HP || rule == TARGET_LOW_HP) {
+    /* Rev 1 compares the low byte of HP, breaking ties by level. */
+    unsigned hp = hero ? ally->hp : enemy->hp;
+    unsigned level = hero ? ally->level : enemy->level;
+    return (hp % 256) * 256 + level;
+  }
+  return hero ? ally->power : enemy->power;
+}
+
+static unsigned fallback_move(BattleCard card) {
+  if(card.suit != 5) return 0;
+  if(card.attack < 4) return 2;
+  return card.attack < 7 ? 3 : 10;
+}
+
+unsigned choose_ai_target(const Encounter *b, Turn actor, uint8_t *move, RandomStreams *rng) {
+  TargetList targets = group_targets(&b->round, actor.side);
+  if(!targets.count) return ALLY_SLOTS;
+  const EnemyType *types = b->rules.catalog->types;
+  bool enemy = actor.side == ENEMY_TURN;
+  unsigned i = actor.slot;
+  const Enemy *foe = enemy ? &b->enemies.slots[i] : NULL;
+  unsigned type = enemy ? foe->type : b->heroes[i].type;
+  /* Type $53 skips the strategy draw even in automatic mode. */
+  if(!enemy && type == 0x53) return targets.slots[0];
+  unsigned coin = (next_random(&rng->first) >> 6) & 1;
+  TargetRule rule = types[type].targeting[coin];
+
+  switch(rule) {
+    case TARGET_RANDOM: break;
+    case TARGET_FRONT:
+      return targets.slots[front_target(targets.count, next_random(&rng->first) & 31)];
+    case TARGET_LEADER:
+    case TARGET_FORM_NINE: {
+      if(!enemy) break;
+      unsigned identity = rule == TARGET_LEADER ? 0 : 9;
+      for(unsigned j = 0; j < targets.count; j++) {
+        unsigned slot = targets.slots[j];
+        const EnemyType *hero = &types[b->heroes[slot].type];
+        if(hero->identity != identity) continue;
+        if(identity == 0 || hero->noSchoolBonus) return slot;
+        /* Only the first identity match is tested for the alternate form. */
+        break;
+      }
+      break;
+    }
+    case TARGET_STRONGER:
+      if(!enemy) {
+        *move = fallback_move(b->round.allies[i].card);
+        break;
+      }
+      if(*move != 0x2e) break;
+      if(foe->card.attack == 9) return targets.slots[0];
+      /* fall through */
+    case TARGET_HIGH_HP:
+    case TARGET_LOW_HP:
+    case TARGET_STRONGEST:
+    case TARGET_WEAKEST: {
+      bool low = rule == TARGET_LOW_HP || rule == TARGET_WEAKEST;
+      unsigned best = low ? 0xffffff : 0;
+      if(rule == TARGET_STRONGER) best = foe->power;
+      unsigned choice = ALLY_SLOTS;
+      for(unsigned j = 0; j < targets.count; j++) {
+        unsigned slot = targets.slots[j];
+        unsigned value = target_value(b, enemy, slot, rule);
+        if(low ? value < best : value > best) {
+          best = value;
+          choice = slot;
+        }
+      }
+      if(choice != ALLY_SLOTS) return choice;
+      if(rule != TARGET_STRONGER) return targets.slots[0];
+      *move = fallback_move(foe->card);
+      break;
+    }
+  }
+  unsigned index = (next_random(&rng->first) & 255) % targets.count;
+  return targets.slots[index];
+}
+
+static bool start_action(Encounter *b, Turn actor, RandomStreams *rng) {
   bool enemy = actor.side == ENEMY_TURN;
   unsigned i = actor.slot;
   unsigned type = enemy ? b->enemies.slots[i].type : b->heroes[i].type;
-  unsigned move = enemy ? b->orders.enemies[i].move.id : b->orders.heroes[i].move.id;
+  PlannedMove *order = enemy ? &b->orders.enemies[i] : &b->orders.heroes[i];
   bool automatic = enemy ? b->plans[i].autoTarget : b->menu.targets[i] == AUTO_TARGET;
   b->nextTarget = 0;
   b->pendingActor = actor;
-  if(targets_party(automatic, actor.side, type, move)) {
+  if(targets_party(automatic, actor.side, type, order->move.id)) {
     b->targets = group_targets(&b->round, actor.side);
     return b->targets.count != 0;
   }
-  unsigned slot = enemy ? enemyTarget : resolve_target(&b->enemies, b->menu.targets[i]);
+  unsigned slot = enemy || b->autoHeroes
+    ? choose_ai_target(b, actor, &order->move.id, rng)
+    : resolve_target(&b->enemies, b->menu.targets[i]);
   if(slot >= (enemy ? ALLY_SLOTS : ENEMY_SLOTS)) return false;
   b->targets = (TargetList){.count=1, .slots={slot}};
   return true;
@@ -392,7 +489,7 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
   if(out.actor.side == ROUND_OVER) {
     out.actor = next_turn(&b.round, &rolls);
     if(out.actor.side == ROUND_OVER) b.phase = NEED_CARDS;
-    else if(!start_action(&b, out.actor, input.enemyTarget)) return false;
+    else if(!start_action(&b, out.actor, &rolls)) return false;
   }
   if(out.actor.side != ROUND_OVER) {
     if(!resolve_turn(&b, input, &out)) return false;

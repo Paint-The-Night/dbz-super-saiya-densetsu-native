@@ -49,10 +49,13 @@ typedef struct {
   BattleRewards rewards;
 } Encounter;
 
-/* The host supplies decisions and random samples made at separate points
- * in the animation. Enemy targets are hero slot numbers. */
+/* Single-target AI. Move $2E may change if no hero is stronger.
+ * Returns ALLY_SLOTS when no eligible target remains. */
+unsigned choose_ai_target(const Encounter *battle, Turn actor,
+                          uint8_t *move, RandomStreams *rng);
+
+/* The host supplies random samples made at separate points in the animation. */
 typedef struct {
-  unsigned enemyTarget;
   uint16_t accuracy, followUp, counter;
   uint8_t action;
   bool blockReactions;

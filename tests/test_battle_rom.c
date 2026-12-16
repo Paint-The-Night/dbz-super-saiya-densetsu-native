@@ -844,6 +844,94 @@ static void test_player_cards(void) {
   }
 }
 
+static void test_hero_targets(void) {
+  Encounter battle = {.rules=battle_rules(&check.assets)};
+  for(type = 0; type < REV1_ENEMIES; type++) {
+    for(unsigned mask = 1; mask < (1u << ALLY_SLOTS); mask++) {
+      memset(ram, 0, sizeof ram);
+      ram[0x14c2] = 1;
+      ram[0x1441] = type;
+      Enemy enemy = {.type=type, .power=(mask % 4)*50000,
+                     .card={1 + mask%9, 1, mask%3 ? 5 : 3}};
+      battle.enemies.slots[0] = enemy;
+      ram[0x1454] = enemy.card.attack;
+      ram[0x1456] = enemy.card.suit;
+      put24(0x1447, enemy.power);
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        bool committed = mask & (1u << i);
+        battle.round.allies[i].state = !committed ? UNCOMMITTED :
+                                        i%2 ? ALREADY_ACTED : READY_TO_ACT;
+        Hero *hero = &battle.heroes[i];
+        static const unsigned forms[] = {2, 9, 16, 57, 0, 76, 4, 7, 3};
+        hero->type = forms[(i+mask)%ALLY_SLOTS];
+        hero->level = 1 + (mask+i)%40;
+        hero->hp = 1 + (mask + 256*i + 77*(i%3))%1000;
+        hero->power = 1 + ((mask + 47*i)%7)*20000;
+        unsigned p = 0xb00+32*i;
+        ram[p] = committed || i%2 ? 0xc0 : 0;
+        ram[p+1] = hero->type;
+        ram[p+2] = hero->level;
+        put24(p+3, hero->hp);
+        put24(p+7, hero->power);
+        ram[p+24] = committed ? 128 : 0;
+      }
+      for(unsigned option = 0; option < 2; option++) {
+        uint8_t move = ram[0x1452] = mask%5 ? 0x2e : 0;
+        RandomStreams rng = {mask+64*option, 0x3456};
+        seed(rng.first, rng.second);
+        unsigned chosen = choose_ai_target(&battle, (Turn){ENEMY_TURN,0}, &move, &rng);
+        run(0x05ae3d);
+        if(chosen*32 != ram[0x14c3] + 256u*ram[0x14c4])
+          fprintf(stderr, "mask %x target %u expected %u move %u/%u\n", mask, chosen,
+                  (ram[0x14c3]+256u*ram[0x14c4])/32, move, ram[0x1452]);
+        CHECK(chosen*32 == ram[0x14c3] + 256u*ram[0x14c4]);
+        CHECK(move == ram[0x1452]);
+        CHECK(rng.first == ram[0x2f] + 256u*ram[0x30]);
+        CHECK(rng.second == ram[0x31] + 256u*ram[0x32]);
+      }
+    }
+  }
+}
+
+static void test_auto_targets(void) {
+  Encounter battle = {.rules=battle_rules(&check.assets)};
+  for(type = 0; type < REV1_ENEMIES; type++) {
+    for(unsigned mask = 1; mask < (1u << ENEMY_SLOTS); mask++) {
+      memset(ram, 0, sizeof ram);
+      ram[0xd81] = 128;
+      battle.heroes[0].type = ram[0x1401] = type;
+      battle.round.allies[0].card.attack = ram[0x1414] = 1+mask%8;
+      battle.round.allies[0].card.suit = ram[0x1416] = mask%2 ? 5 : 2;
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+        if(!(mask & (1u << i))) {
+          battle.round.enemies[i].state = UNCOMMITTED;
+          continue;
+        }
+        battle.round.enemies[i].state = READY_TO_ACT;
+        Enemy *enemy = &battle.enemies.slots[i];
+        unsigned p = 0xe00+32*i;
+        ram[p] = 0x40;
+        enemy->level = ram[p+2] = 1+i;
+        enemy->hp = 1000 - i*123;
+        enemy->power = (i+1)*65537;
+        put24(p+3, enemy->hp);
+        put24(p+7, enemy->power);
+      }
+      for(unsigned option = 0; option < 2; option++) {
+        uint8_t move = ram[0x1412] = 1;
+        RandomStreams rng = {mask+64*option, 0x3456};
+        seed(rng.first, rng.second);
+        unsigned chosen = choose_ai_target(&battle, (Turn){ALLY_TURN,0}, &move, &rng);
+        run(0x05adc7);
+        CHECK(chosen*32 == ram[0x14c5] + 256u*ram[0x14c6]);
+        CHECK(move == ram[0x1412]);
+        CHECK(rng.first == ram[0x2f] + 256u*ram[0x30]);
+        CHECK(rng.second == ram[0x31] + 256u*ram[0x32]);
+      }
+    }
+  }
+}
+
 static void test_group_targets(void) {
   for(unsigned enemy = 0; enemy < 2; enemy++) {
     TurnSide side = enemy ? ENEMY_TURN : ALLY_TURN;
@@ -1103,6 +1191,8 @@ int main(int argc, char **argv) {
   CHECK(argc == 2);
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets, rom));
+  test_auto_targets();
+  test_hero_targets();
   for(type = 0; type < REV1_GROUPS; type++) {
     for(unsigned parity = 0; parity < 2; parity++) {
       memset(ram, 0, sizeof ram);

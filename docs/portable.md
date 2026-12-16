@@ -727,6 +727,35 @@ checks both calculations and both HP changes. The escape replay expects
 zero of each. The accuracy, follow-up and counter decisions are
 verified separately from the damage formula.
 
+### Single-target AI
+
+The encounter chooses targets for enemies and for heroes in automatic
+mode. Manual commands keep the player's selection. Type $53 under
+automatic control goes straight to the first present enemy.
+
+At $05:B2B9, bit 6 of a draw from the first random stream chooses
+one of two strategies per type from $0D:8370. The asset reader converts
+the original numbers to named rules. Targets use the same eligibility
+criteria as group attacks.
+
+- Random selection uses the low byte of a second draw modulo the
+  number of eligible opponents. Front-weighted selection uses five
+  bits instead. With five opponents the weights are 10, 8, 6, 4, 4.
+- Power comparisons use all 24 bits. The HP comparison reads a word
+  starting at the level field, so only the low byte of HP counts and
+  level breaks ties. Equal comparisons keep the earlier slot.
+- Some enemies seek identity zero or the alternate form of identity
+  nine. A failed identity check falls back to a random choice.
+- Move $2E can seek the strongest hero above the enemy's own power.
+  Without one, the move ID changes based on the card before the random
+  choice. Attack rank nine takes the first eligible hero directly.
+
+The ROM tests exercise $05:AE3D and $05:ADC7 with all 105 types,
+both strategy choices and every nonempty eligibility mask. They compare
+the target, final move ID and both random streams in 113,820 cases.
+These checks cover selection. Special move effects still need separate
+verification.
+
 ### Group attacks
 
 At $05:B19D the game checks the resolved move again. Move $22 joins
@@ -750,8 +779,8 @@ move-specific effects for that formation have yet to be verified.
 ### Battle loop
 
 `src/engine/encounter.c` owns the combat state for single-target and group
-damage actions, the power boost and held charges. The caller supplies card draws, enemy target choices and
-animation-dependent samples. The desktop game still uses the timed battle
+damage actions, the power boost and held charges. The caller supplies
+card draws and animation-dependent samples. The desktop game still uses the timed battle
 code. The standalone `engine_routes` test links the C engine and asset
 readers and executes no cartridge instructions.
 
