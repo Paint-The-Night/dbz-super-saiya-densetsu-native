@@ -104,8 +104,16 @@ Piccolo. You need at least 14 HP to challenge him. If you lose,
 walk south until you reach the green spring. Face it and press Z
 to heal, then head north for a rematch. Piccolo keeps his damage
 between attempts. Winning earns his card. Confirm the dialogue to
-follow Goku along Snake Way and reach King Kai’s planet. The next
-training sequence is still in development.
+follow Goku along Snake Way and reach King Kai’s planet.
+
+Walk right 16 pixels and up 32 to speak to King Kai. Select a card and
+press Z to attack gravity. Reduce its 50 HP to zero within 10 rounds,
+then 6, then 3. Each time you need to recover, walk to the house on
+the right and talk across the counter. Return to King Kai for each
+attempt. After three wins, spar with him and speak to him again to
+learn Kaioken and the Spirit Bomb. The current route continues through
+Shenron’s wish and the Saiyans’ arrival. It ends on Earth with Gohan
+and Piccolo. The later story battles are still in development.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards

@@ -155,11 +155,12 @@ bool begin_sparring(Encounter *battle, BattleRules rules, const FieldParty *part
 
 bool finish_sparring(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
                      RandomStreams *rng, uint8_t phase) {
-  if(!battle || battle->group != 29 || !party || !rng || !deck ||
+  if(!battle || (battle->group != 29 && battle->group != 26 && battle->group != 27) || !party || !rng || !deck ||
      (battle->phase != DEFEAT && battle->phase != PARTY_ESCAPED && battle->phase != VICTORY))
     return false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) party->heroes[i] = battle->heroes[i];
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) party->enemyTypes[i] = battle->enemies.slots[i].type;
+  if(battle->group != 29 && !party->heroes[0].hp) party->heroes[0].hp = 6;
   party->hand = battle->hand;
   refill_hand(&party->hand, deck, rng, phase);
   battle->phase = NO_BATTLE;
@@ -324,6 +325,19 @@ bool cancel_charge(Encounter *b) {
   b->menu.charge = (HeldCharge){0};
   start_commands(&b->menu, &b->round, &b->hand);
   if(b->menu.step == COMMANDS_DONE) b->phase = TAKING_TURNS;
+  return true;
+}
+
+/* Gravity takes a single card. Even a technique card uses the basic
+ * strike, without the hero, technique or target prompts. */
+bool choose_gravity_card(Encounter *b, unsigned index) {
+  if(!b || b->group != 26 || b->phase != ENTER_COMMANDS ||
+     !hero_available(b->heroes) || !b->enemies.slots[0].present) return false;
+  BattleCard card;
+  if(!play_card(&b->hand, index, &card)) return false;
+  b->round.allies[0] = (Initiative){card, b->heroes[0].rating, READY_TO_ACT};
+  b->menu.step = COMMANDS_DONE;
+  b->phase = TAKING_TURNS;
   return true;
 }
 
@@ -697,6 +711,9 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     .attacker=enemyActs ? opponent : player, .target=enemyActs ? player : opponent,
     .attackNumber=record_target(&b->sequence, enemyActs, out->target)
   };
+  /* Gravity duels leave the target count at zero. Even a one-star
+   * defense card keeps its full rank on the opening strike. */
+  if(b->group == 26) strike.attackNumber = 0;
   strike.attacker.strength = out->move.strength;
   strike.halveDefense = out->move.id == 0x21;
   strike.weakenDefense = out->move.id &&
@@ -708,6 +725,12 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     .targetRating=enemyActs ? hero->rating : enemy->rating
   };
   out->score = hit_score(&out->accuracy, input.accuracy);
+  if(b->group == 26) {
+    /* $05:899C latches a shared strength bonus on the first miss.
+     * It survives the next card deal, even when the other side acts. */
+    if(!out->score) b->gravityBonus = true;
+    strike.bonus = b->gravityBonus;
+  }
   out->damage = calculate_damage(&strike);
   if(!enemyActs && b->group == 5) {
     out->damage.grade = raditz_grade(b->raditz.phase, out->damage.grade);

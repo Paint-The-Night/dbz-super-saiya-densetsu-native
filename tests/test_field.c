@@ -235,6 +235,125 @@ static void walk_to(FieldGame *game, Facing direction, unsigned y) {
   CHECK(game->field.player.position.y == y);
 }
 
+static void recover_at_kais_house(FieldGame *game) {
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  Hero *goku = game->battle.party.heroes;
+  walk_to(game, FACE_DOWN, 112);
+  for(unsigned i = 0; i < 68; i++) CHECK(step_field_game(game, (FieldControls){.direction=FACE_RIGHT}));
+  walk_to(game, FACE_UP, 102);
+  CHECK(step_field_game(game, confirm));
+  CHECK(game->building == 21);
+  walk_to(game, FACE_UP, 118);
+  CHECK(step_field_game(game, confirm));
+  CHECK(game->talk.visible && game->talk.cursor.script == 40);
+  while(game->talk.visible) CHECK(step_field_game(game, confirm));
+  CHECK(goku->hp == goku->maxHp && goku->ki == goku->maxKi);
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(game->building < 0 && game->objects.map == 7);
+  walk_to(game, FACE_DOWN, 112);
+  for(unsigned i = 0; i < 68; i++) CHECK(step_field_game(game, (FieldControls){.direction=FACE_LEFT}));
+  walk_to(game, FACE_UP, 96);
+  CHECK(game->field.player.position.x == 128);
+}
+
+/* First strike from the captured map 7 gravity battle. */
+static void check_gravity_strike(const FieldBattle *battle) {
+  Encounter fight = battle->encounter;
+  RandomStreams rng = battle->rng;
+  fight.heroes[0].power = 3150;
+  fight.heroes[0].level = 8;
+  fight.heroes[0].rating = 4;
+  fight.hand.cards[0] = (BattleCard){5,5,1};
+  fight.enemies.slots[0].card = (BattleCard){3,1,5};
+  fight.round.enemies[0].card = fight.enemies.slots[0].card;
+  CHECK(!choose_gravity_card(&fight, HAND_SIZE));
+  CHECK(choose_gravity_card(&fight, 0));
+  TurnResult turn;
+  CHECK(play_turn(&fight, &rng, (TurnInput){.blockReactions=true}, &turn));
+  CHECK(turn.actor.side == ALLY_TURN && turn.damage.damage == 9 && fight.enemies.slots[0].hp == 41);
+  CHECK(play_turn(&fight, &rng, (TurnInput){.accuracy=15,.blockReactions=true}, &turn));
+  CHECK(turn.actor.side == ENEMY_TURN && !turn.score && fight.gravityBonus);
+  CHECK(turn.damage.damage == 14);
+  CHECK(play_turn(&fight, &rng, (TurnInput){0}, &turn) && fight.phase == NEED_CARDS);
+  PlayerHand hand = {.count=1,.cards={{8,4,5}}};
+  BattleCard gravity[ENEMY_SLOTS] = {{1,3,3}};
+  CHECK(begin_round(&fight, &hand, gravity) && choose_gravity_card(&fight, 0));
+  CHECK(play_turn(&fight, &rng, (TurnInput){.blockReactions=true}, &turn));
+  CHECK(turn.actor.side == ALLY_TURN && turn.damage.damage == 13 && fight.enemies.slots[0].hp == 28);
+}
+
+static void train_with_kai(FieldGame *game) {
+  static FieldScreen screen;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls wait = {.direction=FACE_NONE};
+  Encounter *fight = &game->battle.encounter;
+  Hero *goku = game->battle.party.heroes;
+  for(unsigned i = 0; i < 16; i++)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_RIGHT}));
+  walk_to(game, FACE_UP, 96);
+  CHECK(game->field.player.position.x == 128);
+  for(unsigned visit = 0; visit < 100; visit++) {
+    CHECK(step_field_game(game, confirm));
+    CHECK(game->event.active && game->event.cursor.event == 67);
+    unsigned wins = game->training.trainingWins;
+    for(unsigned tick = 0; tick < 80 && game->event.active && fight->phase == NO_BATTLE; tick++) {
+      CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+      if(game->talk.visible) CHECK(render_field_game(game, screen));
+    }
+    CHECK(fight->phase == ENTER_COMMANDS);
+    if(wins < 3) {
+      CHECK(fight->group == 26 && fight->menu.step == CHOOSE_CARD);
+      if(!visit) check_gravity_strike(&game->battle);
+      CHECK(game->event.gravity.roundLimit == (wins == 0 ? 10 : wins == 1 ? 6 : 3));
+    } else CHECK(fight->group == 27);
+    for(unsigned tick = 0; tick < 200 && fight->phase < VICTORY; tick++) {
+      CHECK(render_field_game(game, screen));
+      CHECK(step_field_game(game, fight->phase == ENTER_COMMANDS
+            ? (FieldControls){.direction=FACE_NONE,.autoFight=true} : confirm));
+    }
+    CHECK(fight->phase == VICTORY || fight->phase == DEFEAT);
+    bool won = fight->phase == VICTORY;
+    if(wins < 3 && !won && fight->heroes[0].hp)
+      CHECK(game->event.rounds == game->event.gravity.roundLimit);
+    uint16_t remaining = fight->heroes[0].hp;
+    CHECK(step_field_game(game, confirm));
+    CHECK(goku->hp == (remaining ? remaining : 6));
+    for(unsigned tick = 0; tick < 20 && game->event.active; tick++)
+      CHECK(step_field_game(game, wait));
+    CHECK(!game->event.active && fight->phase == NO_BATTLE);
+    if(wins == 3 && won) {
+      CHECK((game->flags[0]&15) == 15);
+      CHECK(step_field_game(game, confirm));
+      static const unsigned scripts[] = {290,119,86,121,68,122,344};
+      unsigned seen = 0, last = 0;
+      for(unsigned tick = 0; tick < 120 && game->event.active; tick++) {
+        CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+        if(game->talk.visible && game->talk.cursor.script != last) {
+          last = game->talk.cursor.script;
+          CHECK(seen < 7 && scripts[seen++] == last);
+          CHECK(render_field_game(game, screen));
+        }
+      }
+      CHECK(seen == 7 && !game->event.active && game->objects.map == 5);
+      CHECK(game->battle.party.saved[0].type == F_GOKU57);
+      CHECK(goku->type == F_GOHAN && goku[1].type == F_PICCOLO);
+      return;
+    }
+    CHECK(game->training.trainingWins == wins+(won && wins < 3));
+    if(goku->hp <= 3*(goku->maxHp/10)) {
+      CHECK(step_field_game(game, confirm));
+      bool refused = false;
+      for(unsigned tick = 0; tick < 50 && game->event.active; tick++) {
+        CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+        if(game->talk.visible && game->talk.cursor.script == 339) refused = true;
+      }
+      CHECK(refused && !game->event.active && fight->phase == NO_BATTLE);
+    }
+    recover_at_kais_house(game);
+  }
+  CHECK(false);
+}
+
 static void spar_with_piccolo(FieldGame *game, bool escape) {
   static FieldScreen screen;
   FieldControls confirm = {.direction=FACE_NONE,.interact=true};
@@ -293,6 +412,7 @@ static void spar_with_piccolo(FieldGame *game, bool escape) {
       CHECK(game->field.player.position.x == 112 && game->field.player.position.y == 128);
       CHECK(game->inventory.count == 1 && game->inventory.cards[0].type == CARD_PICCOLO);
       CHECK(b->party.saved[1].level == 9 && b->party.saved[2].hp == piccolo.hp);
+      train_with_kai(game);
       CHECK(render_field_game(game, screen));
       return;
     }

@@ -141,7 +141,21 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
   BattleImage image = b->backdrop;
-  if(!draw_enemy_party(&image, &battle->enemies, &b->rules.catalog, b->art)) return false;
+  bool gravity = battle->group == 26;
+  if(gravity) {
+    EnemyParty pose = {0};
+    pose.slots[0] = (Enemy){.type=F_GOKU,.present=true,.position={128,128}};
+    if(!draw_enemy_party(&image, &pose, &b->rules.catalog, b->art)) return false;
+    char info[32];
+    box(&image, 130, 5, 122, 46, NAVY);
+    draw_portrait(&image, &b->portraits[1], 135, 12);
+    print_line(&image, 171, 11, GOLD, "GRAVITY");
+    snprintf(info, sizeof info, "HP %u/50", battle->enemies.slots[0].hp);
+    print_line(&image, 171, 24, WHITE, info);
+    unsigned limit = game->event.gravity.roundLimit;
+    snprintf(info, sizeof info, "ROUND %u/%u", game->event.rounds < limit ? game->event.rounds+1 : limit, limit);
+    print_line(&image, 171, 36, WHITE, info);
+  } else if(!draw_enemy_party(&image, &battle->enemies, &b->rules.catalog, b->art)) return false;
   const CommandMenu *menu = &battle->menu;
   bool entering = battle->phase == ENTER_COMMANDS;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
@@ -151,7 +165,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   }
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *enemy = &battle->enemies.slots[i];
-    if(!enemy->present || !enemy->maxHp) continue;
+    if(gravity || !enemy->present || !enemy->maxHp) continue;
     int x = enemy->position.x, y = enemy->position.y;
     if(i >= SPRITE_SLOTS) {
       EnemyShape shape = b->rules.types[enemy->type].shape;
@@ -166,12 +180,14 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   }
   char line[48];
   describe_battle(b, line);
+  if(battle->phase == DEFEAT && (gravity || battle->group == 27))
+    strcpy(line, gravity && battle->heroes[0].hp ? "TIME UP   Z RETURN" : "TRAINING ENDED   Z RETURN");
   line[40] = 0;
   box(&image, 0, 57, 256, 15, NAVY);
   print_line(&image, 128-3*strlen(line), 61, WHITE, line);
   if(b->resolved) {
     const TurnResult *t = &b->last;
-    const char *name = t->actor.side == ENEMY_TURN ? "ENEMY" :
+    const char *name = t->actor.side == ENEMY_TURN ? (gravity ? "GRAVITY" : "ENEMY") :
                        hero_name(&battle->heroes[t->actor.slot]);
     if(t->gohanAttack) strcpy(line, "GOHAN CHARGES AT RADITZ");
     else if(t->grabbed) strcpy(line, "GOKU GRABS RADITZ");
@@ -180,6 +196,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     else if(t->sharedDamage) snprintf(line, sizeof line, "RADITZ LOSES %u HP   GOKU LOSES %u HP",
                                       t->damage.damage, t->sharedDamage);
     else if(t->skipped) snprintf(line, sizeof line, "%s   TURN SKIPPED", name);
+    else if(gravity && classify_impact(t->score, t->damage) != DEAL_DAMAGE)
+      snprintf(line, sizeof line, "%s   MISS", name);
     else if(battle->group == 5 && t->actor.side == ALLY_TURN &&
             classify_impact(t->score, t->damage) != DEAL_DAMAGE) strcpy(line, "RADITZ TAKES NO DAMAGE");
     else if(t->countered || t->followedUp)
@@ -455,7 +473,20 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   ActorFrame frame = {0};
-  if(script == 88) {
+  if(script == 86 || script == 68) {
+    BattleImage panel = {0};
+    if(script == 86) {
+      Portrait dragon;
+      if(!load_portrait(&dragon, PORTRAIT_SHENRON)) return false;
+      draw_portrait(&panel, &dragon, 60, 92);
+    } else {
+      Portrait vegeta, nappa;
+      if(!load_portrait(&vegeta, F_VEGETA) || !load_portrait(&nappa, F_NAPPA)) return false;
+      draw_portrait(&panel, &vegeta, 80, 60);
+      draw_portrait(&panel, &nappa, 144, 60);
+    }
+    paint_panel(screen, &panel, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
+  } else if(script == 88) {
     if(!paint_snake_way(game, screen, &frame)) return false;
   } else if(script == 87) {
     static const SpritePart tiles[] = {

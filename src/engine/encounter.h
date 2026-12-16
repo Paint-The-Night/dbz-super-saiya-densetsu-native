@@ -38,6 +38,7 @@ typedef struct {
   BattleOpening opening;
   EscapeRule storyEscape;
   bool escapeLocked;
+  bool gravityBonus;
   unsigned group;
   Hero heroes[ALLY_SLOTS];
   EnemyParty enemies;
@@ -219,8 +220,8 @@ bool load_story_opponent(Enemy *enemy, const StoryBattleState *state);
 bool begin_sparring(Encounter *battle, BattleRules rules, const FieldParty *party,
                     const EnemyFormation *formation, const StoryBattleState *state,
                     const StoryCursor *story, RandomStreams *rng);
-/* The party stays intact even after defeat. The next script command
- * revives the leader before the player regains control. */
+/* The party stays intact even after defeat. Event 4 handles revival
+ * through its script. King Kai’s training revives the leader here. */
 bool finish_sparring(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
                      RandomStreams *rng, uint8_t phase);
 bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
@@ -261,6 +262,7 @@ bool call_gohan(Encounter *battle);
 unsigned raditz_grade(RaditzPhase phase, unsigned grade);
 unsigned struggle_damage(uint16_t sample);
 unsigned shared_damage(unsigned amount);
+bool choose_gravity_card(Encounter *battle, unsigned index);
 bool battle_confirm(Encounter *battle, unsigned cursor);
 /* Optional preview after commands. The first turn also prepares orders
  * if needed. Repeating this call does not consume additional draws. */

@@ -651,8 +651,7 @@ narration 0, then alternates the following scenes and narrations.
 
 The cartridge reads five tables at $04:D937. The CPU comparison
 checks all 32 entries for script, mode, scene, map and event, including
-values that keep the old destination. The C player uses the first
-seven entries. It displays the original Japanese text and portraits
+values that keep the old destination. The C player uses entries 0 through 7, 9 and 10. It displays the original Japanese text and portraits
 with static poses sampled at dialogue stops. Motion, transitions,
 the star field and the airborne training animation are still missing.
 
@@ -671,6 +670,37 @@ field sprites. The layout follows a capture of scene 20. The bobbing
 and scroll phase are approximate. Narration 6 opens script 118 and
 returns control to Goku on map 7. The original zoom is missing.
 The transition clears the first 16 bytes of story flags per $03:EF1A.
+
+### King Kai’s planet
+
+On map 7, the speaker at (128, 80) starts event 67. The integration
+test walks from (112, 128) to (128, 96), faces north and speaks to
+him. Scripts 286 and 287 use separate first and repeat greetings.
+The HP check precedes each match. Script 339 refuses a tired Goku.
+Building 21 uses script 40 across the counter to restore HP and Ki.
+
+Script 301 displays Goku’s name and the round limit. Group 26 uses
+one card per round with no technique or target menu. In a Rev 1 trace,
+a level-eight Goku with 3,150 BP used a 5/5 card of his own school
+against a 3/1 card. Gravity fell from 50 HP to 41. The return strike missed. At
+$05:899C the first miss set a shared bonus that survived the card
+deal. A later 8/4 card dealt 13 damage against a 1/3 card. The
+strike test checks both hits and the miss. The fight ended
+with Goku at level nine. A separate trace with HP reduced to one
+showed six HP after defeat. Event 67 preserves the win count on a
+loss or timeout. The portable game uses the standard strike and
+initiative rules and a temporary sky backdrop. Random draws and
+animation timing have not been synchronized to that trace.
+
+After three gravity wins, scripts 288 and 289 lead to group 27. A
+victory sets flag 3. Talk again for script 290, which changes Goku
+to fighter 57. A trace starting with the four local flags set followed
+scripts 119, 86, 121, 68 and 122 before returning to map 5. The C
+player follows this route and starts event 78 with script 344. It
+uses portraits in place of the large Shenron and landing animations.
+The alternate return via map 20 and the next event 10 battle sequence
+are still pending. Both Raditz routes test the gravity rounds, house
+visits, sparring, form change and return to Gohan and Piccolo.
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15
 `replace_screen_leader` overwrites slot 0 in one update. The test

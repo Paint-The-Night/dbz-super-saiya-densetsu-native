@@ -19,6 +19,14 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(!begin_group_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
                               b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
     b->encounter.storyEscape = ESCAPE_BLOCKED;
+  } else if(game->event.active && game->event.cursor.event == 67) {
+    if(!begin_story_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
+                              b->rules.groups, REV1_GROUPS, &game->event.cursor, false, &b->rng))
+      return false;
+    if(group == 26) {
+      b->encounter.menu.step = CHOOSE_CARD;
+      if(!load_enemy_art(&b->art[0], F_GOKU) || !load_portrait(&b->portraits[1], F_GRAVITY1)) return false;
+    }
   } else if(game->event.active && game->event.cursor.event == 4) {
     if(group != 29 || !begin_sparring(&b->encounter, battle_rules(&b->rules), &b->party,
                                      &b->rules.groups[group], &b->story, &game->event.cursor,
@@ -34,7 +42,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
                              b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *foe = &b->encounter.enemies.slots[i];
-    if(foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
+    if(group != 26 && foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
   }
   b->held = game->field.player.facing;
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
@@ -74,7 +82,7 @@ static void move_cursor(Encounter *battle, Facing key) {
 static bool execute_turn(FieldBattle *b) {
   /* Sample the two streams in a fixed order until the animation clock
    * can supply the individual impact and reaction timings. */
-  TurnInput input = {.accuracy=b->rng.first};
+  TurnInput input = {.accuracy=b->rng.first, .blockReactions=b->encounter.group == 26};
   input.effect = next_random(&b->rng.second);
   input.followUp = next_random(&b->rng.first);
   input.counter = next_random(&b->rng.second);
@@ -98,9 +106,15 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     }
     if(battle->phase == NEED_CARDS) {
       b->resolved = b->canUndo = false;
-      return deal_next_round(battle, &b->rules.deck, &b->rng, 0, game->tick);
+      if(battle->group == 26 && ++game->event.rounds >= game->event.gravity.roundLimit) {
+        battle->phase = DEFEAT;
+        return true;
+      }
+      if(!deal_next_round(battle, &b->rules.deck, &b->rng, 0, game->tick)) return false;
+      if(battle->group == 26) battle->menu.step = CHOOSE_CARD;
+      return true;
     }
-    if(game->event.active && game->event.cursor.event == 4) {
+    if(game->event.active && (game->event.cursor.event == 4 || game->event.cursor.event == 67)) {
       bool won = battle->phase == VICTORY;
       return finish_sparring(battle, &b->party, &b->rules.deck, &b->rng, game->tick) &&
              resolve_story_battle(&game->event.cursor, won);
@@ -122,6 +136,16 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     *battle = b->beforeSelection;
     b->canUndo = false;
     return true;
+  }
+  if(battle->group == 26) {
+    if(moved) move_cursor(battle, controls.direction);
+    if(!controls.interact && !controls.autoFight) return true;
+    if(controls.autoFight) {
+      for(unsigned i = 0; i < battle->hand.count; i++)
+        if(battle->hand.cards[i].attack > battle->hand.cards[battle->menu.cursor].attack)
+          battle->menu.cursor = i;
+    }
+    return choose_gravity_card(battle, battle->menu.cursor) && execute_turn(b);
   }
   if(controls.escape) {
     EscapeResult result = battle_escape(battle, ESCAPE_NORMAL, &b->rng);

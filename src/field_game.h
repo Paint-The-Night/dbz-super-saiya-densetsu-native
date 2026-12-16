@@ -53,6 +53,8 @@ typedef struct {
 
 typedef struct {
   StoryCursor cursor;
+  TimedTraining gravity;
+  unsigned rounds;
   StoryCast cast;
   StoryBurst burst;
   StoryWalk walk;
