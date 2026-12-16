@@ -352,11 +352,27 @@ static void test_raditz_routes(void) {
                             .autoFight=autoFight,.interact=!autoFight}));
     }
     CHECK(fight->phase == VICTORY && step_field_game(&game, confirm));
-    for(unsigned i = 0; i < 90 && game.event.active; i++) {
-      CHECK(step_field_game(&game, wait) && render_field_game(&game, screen));
+    static const unsigned scripts[] = {112,71,72,73,113,87,114,74,75,115,0,0,0,0,116};
+    unsigned seen = 0;
+    for(unsigned i = 0; i < 170 && game.event.active; i++) {
+      bool reading = game.talk.visible;
+      CHECK(step_field_game(&game, reading ? confirm : wait) && render_field_game(&game, screen));
+      if(!reading && game.talk.visible) {
+        CHECK(seen < sizeof scripts / sizeof *scripts && game.talk.cursor.script == scripts[seen]);
+        seen++;
+      }
     }
-    CHECK(!game.event.active && !game.objects.walkers[0].occupied && game.pendingScene == 1);
+    CHECK(seen == sizeof scripts / sizeof *scripts && !game.event.active && !game.chapter.active);
+    CHECK(game.objects.map == 3 && game.field.player.position.x == 128 && game.field.player.position.y == 56);
+    CHECK(game.look.playerKind == 1 && battle->party.heroes[0].type == F_GOHAN);
+    CHECK(battle->party.heroes[0].level == 5 && !battle->party.heroes[1].active);
+    CHECK(battle->party.saved[2].type == F_PICCOLO && battle->party.saved[2].hp == battle->party.saved[2].maxHp);
     CHECK(step_field_game(&game, wait) && !game.event.active);
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.cards=true}));
+    CHECK(game.bag.mode == BAG_BROWSE && render_field_game(&game, screen));
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.leave=true}));
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_DOWN}));
+    CHECK(game.field.player.position.y > 56 && render_field_game(&game, screen));
   }
 }
 

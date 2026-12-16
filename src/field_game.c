@@ -20,10 +20,6 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
        !load_regions(&game->battle.regions, start.map) ||
        !load_field_objects(&game->objects, start.map, game->flags)) return false;
   }
-  /* Until scene 1 can take the party to the next chapter, allow Earth
-   * exploration without spawning the defeated boss again. */
-  if(game->pendingScene == 1 && !indoors && start.map == 0)
-    game->objects.walkers[0].occupied = false;
   if(building == 7 && !load_card_shop(&game->shop, building)) return false;
   game->building = building;
   if(indoors && room_entry_event(building, game->flags) == 0 && !start_event(game, 0))
@@ -53,6 +49,8 @@ bool start_field_game(FieldGame *game) {
          load_dialogue_book(&game->book) && story_arrival(&start, 0) &&
          arrive(game, start, -1);
 }
+
+static bool layout_page(FieldGame *game);
 
 static bool show_page(FieldGame *game) {
   ConversationView *talk = &game->talk;
@@ -110,6 +108,11 @@ static bool show_page(FieldGame *game) {
     talk->offset = 0;
     break;
   }
+  return layout_page(game);
+}
+
+static bool layout_page(FieldGame *game) {
+  ConversationView *talk = &game->talk;
   TextStatus status = layout_text(&talk->page, talk->message, &talk->offset, talk->inserts);
   if(status == TEXT_INVALID) return false;
   if(talk->cursor.bank >= 1 && talk->cursor.bank <= 3) {
@@ -144,6 +147,52 @@ static bool show_page(FieldGame *game) {
   }
   talk->placement = place_portrait(&talk->page, talk->message.pairedPortrait, game->objects.map, false);
   return !talk->page.portrait || load_portrait(&talk->face, talk->placement.speaker);
+}
+
+/* Narration leads into a scene, then the next narration. The fourth
+ * scene uses battle text directly instead of field dialogue scripts. */
+static bool advance_chapter(FieldGame *game) {
+  static const uint8_t scripts[][4] = {{71,72,73}, {87}, {74,75}};
+  unsigned index = game->chapter.index;
+  if(index >= NARRATION_COUNT) return false;
+  const Narration *part = &narrations[index];
+  ConversationView *talk = &game->talk;
+  if(!game->chapter.narrating && !game->chapter.line) {
+    game->chapter.narrating = true;
+    *talk = (ConversationView){.cursor.script=part->script};
+    return show_page(game);
+  }
+  game->chapter.narrating = false;
+  if(part->mode == RETURN_TO_FIELD) {
+    Arrival start;
+    FieldBattle *b = &game->battle;
+    if(!story_arrival(&start, part->map) ||
+       enter_story_map(&b->party, battle_rules(&b->rules), part->map, false) != 1 ||
+       !load_portrait(&b->portraits[0], b->party.heroes[0].type)) return false;
+    game->training.sessionsLeft = training_sessions[part->map];
+    game->chapter.active = game->event.active = false;
+    return arrive(game, start, -1);
+  }
+  if(part->mode != PLAY_SCENE || !part->scene || part->scene > 4) return false;
+  unsigned line = game->chapter.line++;
+  if(part->scene == 4 && line < 4) {
+    unsigned id = 158+line;
+    *talk = (ConversationView){.cursor={.bank=1,.ended=true}};
+    DialogueCue cue = {.kind=DIALOGUE_TEXT,.value=id,.text=message_text(1,id)};
+    return dialogue_message(&talk->message, &cue, 1, &talk->encoded) && layout_page(game);
+  }
+  unsigned script = part->scene == 4 ? 0 : scripts[part->scene-1][line];
+  if(script) {
+    if(!line) {
+      game->look = (FieldAppearance){.playerArt=2,.fieldArt=part->scene == 2 ? 9 : 5};
+      if(!load_field_sprites(&game->sprites, game->look)) return false;
+    }
+    *talk = (ConversationView){.cursor.script=script};
+    return show_page(game);
+  }
+  game->chapter.index++;
+  game->chapter.line = 0;
+  return advance_chapter(game);
 }
 
 static bool show_raditz_intro(FieldGame *game) {
@@ -184,6 +233,7 @@ static bool step_field_event(FieldGame *game) {
   FieldEvent *event = &game->event;
   ConversationView *talk = &game->talk;
   FieldBattle *battle = &game->battle;
+  if(game->chapter.active) return advance_chapter(game);
   if(event->intro.separating || event->intro.fading) return advance_arrival(game);
   if(event->delay) {
     event->delay--;
@@ -279,8 +329,12 @@ static bool step_field_event(FieldGame *game) {
       return show_raditz_intro(game);
     }
     case STORY_EFFECT:
-      game->pendingScene = cue.value;
-      return true;
+      if(cue.value != 1) return false;
+      game->chapter.active = true;
+      game->chapter.index = game->chapter.line = 0;
+      game->chapter.narrating = false;
+      return load_portrait(&game->chapter.kami, PORTRAIT_ELDER) &&
+             load_portrait(&game->chapter.popo, PORTRAIT_POPO) && advance_chapter(game);
     case STORY_TRAVEL_MODE: return cue.value == 16; /* Ground battle transition. */
     case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_INSERT: case STORY_FIXED_BATTLE:
       return true; /* Applied by step_story. */
@@ -676,7 +730,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
      (update.step.contact.target == 1 || update.step.contact.target == 3))
     return start_event(game, update.step.contact.target);
   if(game->building < 0 && game->objects.map == 0 && !field->player.flying &&
-     !game->pendingScene && update.step.contact.kind != CONTACT_OBJECT &&
+     update.step.contact.kind != CONTACT_OBJECT &&
      raditz_approaches(&game->battle.party, game->flags)) return start_event(game, 2);
   if(update.encounter == ENCOUNTER_DUE) return start_field_battle(game, update.group);
   Facing facing = game->field.player.facing;

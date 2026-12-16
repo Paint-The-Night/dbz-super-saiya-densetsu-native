@@ -38,25 +38,34 @@ static void box(BattleImage *image, unsigned x, unsigned y, unsigned w, unsigned
     for(unsigned col = x; col < x+w; col++) image->color[row][col] = color;
 }
 
-static void draw_hero(BattleImage *image, const Hero *hero, bool selected) {
-  unsigned x = hero->type == 0 ? 4 : 130;
+static const char *hero_name(const Hero *hero) {
+  if(hero->type == F_GOHAN) return "GOHAN";
+  return hero->type == F_PICCOLO ? "PICCOLO" : "GOKU";
+}
+
+static void draw_portrait(BattleImage *image, const Portrait *face, unsigned x, unsigned top);
+
+static void draw_hero(BattleImage *image, const FieldBattle *battle, const Hero *hero, bool selected) {
+  if(!hero->active || (hero->type > F_PICCOLO && hero->type != F_GOHAN)) return;
+  unsigned x = hero->type == F_PICCOLO ? 130 : 4;
   char line[32];
   box(image, x, 5, 122, 46, NAVY);
   box(image, x+1, 6, 120, 44, selected ? GOLD : RED);
   box(image, x+3, 8, 116, 40, CREAM);
-  snprintf(line, sizeof line, "%s LV %u", hero->type ? "PICCOLO" : "GOKU", hero->level);
+  snprintf(line, sizeof line, "%s LV %u", hero_name(hero), hero->level);
   print_line(image, x+42, 12, RED, line);
   snprintf(line, sizeof line, "HP %u/%u", hero->hp, hero->maxHp);
   print_line(image, x+42, 25, NAVY, line);
   snprintf(line, sizeof line, "KI %u/%u", hero->ki, hero->maxKi);
   print_line(image, x+42, 36, NAVY, line);
+  draw_portrait(image, &battle->portraits[hero->type == F_PICCOLO], x+6, 12);
 }
 
-static void draw_portrait(BattleImage *image, const Portrait *face, unsigned x) {
+static void draw_portrait(BattleImage *image, const Portrait *face, unsigned x, unsigned top) {
   for(unsigned y = 0; y < PORTRAIT_SIZE; y++)
     for(unsigned i = 0; i < PORTRAIT_SIZE; i++) {
       unsigned ink = face->pixels[y][i];
-      if(ink) image->color[y+12][x+i] = face->palette.colors[ink];
+      if(ink) image->color[y+top][x+i] = face->palette.colors[ink];
     }
 }
 
@@ -135,10 +144,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   bool entering = battle->phase == ENTER_COMMANDS;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &battle->heroes[i];
-    if(!hero->active || hero->type > 1) continue;
     bool selected = entering && (menu->step == CHOOSE_HERO ? menu->cursor : menu->hero) == i;
-    draw_hero(&image, hero, selected);
-    draw_portrait(&image, &b->portraits[hero->type], hero->type ? 136 : 10);
+    draw_hero(&image, b, hero, selected);
   }
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *enemy = &battle->enemies.slots[i];
@@ -163,7 +170,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   if(b->resolved) {
     const TurnResult *t = &b->last;
     const char *name = t->actor.side == ENEMY_TURN ? "ENEMY" :
-                       battle->heroes[t->actor.slot].type ? "PICCOLO" : "GOKU";
+                       hero_name(&battle->heroes[t->actor.slot]);
     if(t->gohanAttack) strcpy(line, "GOHAN CHARGES AT RADITZ");
     else if(t->grabbed) strcpy(line, "GOKU GRABS RADITZ");
     else if(t->gokuFell) strcpy(line, t->hit.defeated && !t->struggle ? "RADITZ AND GOKU FALL" : "GOKU FALLS");
@@ -217,7 +224,7 @@ static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
     for(unsigned i = 0; i < ALLY_SLOTS; i++) {
       const Hero *hero = &state->heroes[i];
       print_line(&panel, 8+76*(i%3), 20+14*(i/3), talk->selection == i ? GOLD : WHITE,
-                 hero_available(hero) ? (hero->type ? "PICCOLO" : "GOKU") : "EMPTY");
+                 hero_available(hero) ? (hero_name(hero)) : "EMPTY");
     }
   } else {
     unsigned row = talk->selection;
@@ -350,11 +357,8 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   bool choosing = game->bag.mode != BAG_BROWSE;
   BattleImage panel;
   box(&panel, 0, 0, FIELD_WIDTH, 94, NAVY);
-  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-    if(!heroes[i].active || heroes[i].type > 1) continue;
-    draw_hero(&panel, &heroes[i], choosing && i == game->bag.hero);
-    draw_portrait(&panel, &game->battle.portraits[heroes[i].type], heroes[i].type ? 136 : 10);
-  }
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    draw_hero(&panel, &game->battle, &heroes[i], choosing && i == game->bag.hero);
   const char *description = "NO SUPPORT CARDS";
   const char *action = "X RETURN";
   if(cards->count) {
@@ -388,7 +392,54 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+/* The poses and camera positions are sampled at the dialogue stops.
+ * The original moves the cast between these stops. */
+static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
+  unsigned script = game->talk.cursor.script;
+  memset(screen, 0, sizeof(FieldScreen));
+  /* Keep the previous image for the update between consecutive lines. */
+  if(!game->chapter.narrating && !script) {
+    BattleImage sky = game->battle.backdrop;
+    draw_portrait(&sky, &game->chapter.kami, 16, 168);
+    draw_portrait(&sky, &game->chapter.popo, 208, 168);
+    paint_panel(screen, &sky, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
+    paint_page(game, screen, &game->talk);
+    return true;
+  }
+  ActorFrame frame = {0};
+  if(script == 87) {
+    static const SpritePart tiles[] = {
+      {0,0,99,0x2d}, {-8,0,98,0x2d}, {0,-8,97,0x2d}, {-8,-8,96,0x2d}
+    };
+    const ActorPose pod = {tiles,4,false};
+    draw_pose(&frame, &pod, 108, 96, 0, true, FIELD_HEIGHT, false);
+    draw_pose(&frame, &pod, 128, 112, 0, true, FIELD_HEIGHT, false);
+  } else if(!game->chapter.narrating) {
+    bool clearing = script >= 74;
+    WorldPoint camera = clearing ? (WorldPoint){768,1280} : (WorldPoint){512,576};
+    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+      terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
+                       FIELD_WIDTH, &screen[y][0][0]);
+    if(script == 71 || script == 74)
+      draw_pose(&frame, actor_shape(PLAYER_2_08), clearing ? 120 : 96, 124, 0, false, FIELD_HEIGHT, true);
+    if(script == 72)
+      draw_pose(&frame, actor_shape(PLAYER_2_23), 144, 100, 0, false, FIELD_HEIGHT, true);
+    if(script != 73)
+      draw_pose(&frame, actor_shape(script == 74 || script == 72 ? WALKER_50_0 : WALKER_50_1),
+                script == 72 ? 192 : 136, script == 72 ? 108 : 128, 0, true, FIELD_HEIGHT, false);
+    if(!clearing) {
+      draw_pose(&frame, actor_shape(WALKER_20_2), 160, 132, 0, true, FIELD_HEIGHT, script == 73);
+      draw_pose(&frame, actor_shape(WALKER_14_0), 144, 124, 0, true, FIELD_HEIGHT, false);
+      draw_pose(&frame, actor_shape(WALKER_13_0), 128, script == 71 ? 104 : 117, 0, true, FIELD_HEIGHT, false);
+    }
+  }
+  paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
+  paint_page(game, screen, &game->talk);
+  return true;
+}
+
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
+  if(game->chapter.active) return paint_chapter(game, screen);
   if(game->event.intro.active) {
     const FieldEvent *event = &game->event;
     const FieldBattle *battle = &game->battle;

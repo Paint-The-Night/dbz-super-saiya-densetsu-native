@@ -101,7 +101,11 @@ typedef struct {
   uint16_t balance;
   uint8_t flags[STORY_BYTES];
   unsigned tick, pose;
-  unsigned pendingScene;
+  struct {
+    bool active, narrating;
+    unsigned index, line;
+    Portrait kami, popo;
+  } chapter;
   int building;
 } FieldGame;
 

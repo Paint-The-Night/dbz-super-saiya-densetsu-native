@@ -73,6 +73,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:9AA8–9AE5 | 019AA8–019AE5 | 62 | Scenery collision bounds |
 | $03:9DF1–9FD6 | 019DF1–019FD6 | 486 | Speaker pointers and 39 reply trees |
 | $03:A24B–A3A7 | 01A24B–01A3A7 | 349 | Search pointers and 28 reply trees |
+| $03:B45D–B47B | 01B45D–01B47B | 31 | chapters.s, story scene request |
 | $03:B969–BA39 | 01B969–01BA39 | 209 | raditz.s, return position and portrait crossing |
 | $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
@@ -83,6 +84,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:F0E9–F162 | 01F0E9–01F162 | 122 | 61 outdoor event pairs |
 | $03:F163–F246 | 01F163–01F246 | 228 | field_events.s, map dispatch and Earth level check |
 | $03:F7A4–F7F8 | 01F7A4–01F7F8 | 85 | room_entry.s, room events and outdoor dispatch |
+| $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
+| $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
 | $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
@@ -143,8 +146,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 2,381 bytes of assembled code and local tables, 60
-header and vector bytes, and 252,365 bytes produced by C. The same definitions drive the
+The output contains 2,566 bytes of assembled code and local tables, 60
+header and vector bytes, and 252,557 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

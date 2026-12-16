@@ -210,5 +210,15 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   out[3] = (Section){0x2c273, sizeof masks[0], masks[FADE_IN]};
   out[4] = (Section){0x2c293, sizeof masks[0], masks[FADE_OUT]};
   out[5] = (Section){0x35109, sizeof program, program};
-  return pack_chase(out+6);
+  static uint8_t narration[6*NARRATION_COUNT];
+  for(unsigned i = 0; i < NARRATION_COUNT; i++) {
+    const Narration *line = &narrations[i];
+    word(narration+2*i, line->script);
+    narration[2*NARRATION_COUNT+i] = line->mode;
+    narration[3*NARRATION_COUNT+i] = line->scene;
+    narration[4*NARRATION_COUNT+i] = line->map;
+    narration[5*NARRATION_COUNT+i] = line->event;
+  }
+  out[6] = (Section){0x25937, sizeof narration, narration};
+  return pack_chase(out+7);
 }

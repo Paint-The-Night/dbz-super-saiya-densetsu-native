@@ -11,7 +11,7 @@ typedef struct {
 /* One section per compressed block and palette, two per standing pose,
  * plus the two shared tables. */
 enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + 2*SHEET_COUNT + 2 };
-enum { STORY_SECTIONS = 9 };
+enum { STORY_SECTIONS = 10 };
 bool pack_story(Section out[STORY_SECTIONS]);
 enum { NAME_SECTIONS = 4 };
 bool pack_actor_names(Section out[NAME_SECTIONS]);

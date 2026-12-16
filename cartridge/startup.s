@@ -413,3 +413,4 @@ uploadFrame:
 .include "walker_event.s"
 .include "room_entry.s"
 .include "raditz.s"
+.include "chapters.s"

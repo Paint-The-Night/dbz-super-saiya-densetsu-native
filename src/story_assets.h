@@ -13,6 +13,13 @@ typedef struct {
 } StoryAssets;
 
 extern const StoryAssets rev1_story;
+
+enum { NARRATION_COUNT = 32, KEEP_CURRENT = 255, RETURN_TO_FIELD = 6, PLAY_SCENE = 7 };
+typedef struct {
+  uint16_t script;
+  uint8_t mode, scene, map, event;
+} Narration;
+extern const Narration narrations[NARRATION_COUNT];
 extern const FieldLossRule field_loss_rules[32];
 bool field_loss_rule(FieldLossRule *out, unsigned map, int building,
                      unsigned group);

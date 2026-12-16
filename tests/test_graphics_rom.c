@@ -96,6 +96,7 @@ static void run(unsigned entry) {
   ram[0x200] = 0xff;
   ram[0x201] = 0x8f;
   for(unsigned step = 0; step < 1000000; step++) {
+    if(entry == 0x04d89d && cpu.k == 4 && cpu.pc == 0xd8db) return;
     if(entry == 0x05c8c5 && cpu.k == 5 && (cpu.pc == 0xc8e0 || cpu.pc == 0xc8f3)) return;
     if(entry == 0x00c120 && !cpu.k && (cpu.pc == 0xc11d || cpu.pc == 0xbb98)) {
       CHECK((cpu.pc == 0xbb98) == (source == CHASE_FRAMES));
@@ -2960,6 +2961,20 @@ int main(int argc, char **argv) {
   size_t size;
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom);
+  for(unsigned i = 0; i < NARRATION_COUNT; i++) {
+    const Narration *line = &narrations[i];
+    ram[0x1228] = i;
+    ram[0x121f] = 11;
+    ram[0x1a0] = 13;
+    ram[0x1d8] = 15;
+    ram[0x1229] = 1;
+    run(0x04d89d);
+    CHECK(ram[0x72c]+256u*ram[0x72d] == line->script && ram[0x121e] == line->mode);
+    CHECK(ram[0x121f] == (line->scene == KEEP_CURRENT ? 11 : line->scene));
+    CHECK(ram[0x1a0] == (line->map == KEEP_CURRENT ? 13 : line->map));
+    CHECK(ram[0x1d8] == (line->event == KEEP_CURRENT ? 15 : line->event));
+    CHECK(!ram[0x1229]);
+  }
   uint8_t expected[0x7000];
   for(unsigned i = 0; i < sizeof sources / sizeof *sources; i++) {
     source = sources[i];

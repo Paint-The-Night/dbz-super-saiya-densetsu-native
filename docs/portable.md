@@ -631,10 +631,35 @@ the alternate arrival. It uses the battle sky as a provisional backdrop
 and applies the fade masks to the standing enemy. Event 1 explicitly
 blocks escape. The player also blocks escape on the alternate route
 pending a timed comparison of its battle setup. The field tests give
-each hero 2,400 XP, check both introductions, win with Auto, then
-follow the shared sprite fade and removal. At the request for scene 1
-the player records the pending scene and allows further exploration
-on Earth. The subsequent chapter transition is still missing.
+each hero 2,400 XP, check both introductions, win through Auto or
+manual commands, then follow the shared sprite fade and removal.
+
+### From Raditz to Gohan
+
+Story command 41 at $03:B45D requests a scene. In event 1 it starts
+scene 1. The ROM trace began at the scene request using an Earth
+field save and repeated confirm input. The scene player first runs
+narration 0, then alternates the following scenes and narrations.
+
+| Scene | Dialogue scripts or battle messages | Following narration script |
+| --- | --- | --- |
+| Before scene 1 | — | 112 |
+| Piccolo takes Gohan | 71, 72, 73 | 113 |
+| Vegeta and Nappa in space | 87 | 114 |
+| Gohan in the wilderness | 74, 75 | 115 |
+| Kami and Mr. Popo | Bank 1 messages 158 through 161 | 116 |
+
+The cartridge reads five tables at $04:D937. The CPU comparison
+checks all 32 entries for script, mode, scene, map and event, including
+values that keep the old destination. The C player uses the first
+five entries. It displays the original Japanese text and portraits
+with static poses sampled at dialogue stops. Motion, transitions,
+the star field and the airborne training animation are still missing.
+
+Narration 4 selects map 3. Both routes test Gohan's level, the initial
+position (128, 56), the saved Piccolo's recovery, walking and opening
+the bag. Event 4's rematch rules have separate tests and are not yet
+connected to this field map.
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15
 `replace_screen_leader` overwrites slot 0 in one update. The test
