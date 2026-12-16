@@ -269,7 +269,7 @@ static void test_first_party(unsigned group) {
   CHECK(rng.first == 0x984a && rng.second == 0x9305);
 }
 
-/* The scene transition supplies the seeds. The player card choices and
+/* The scene transition supplies the seeds. The player selection indices and
  * order are fixtures until the command menu and initiative are recovered. */
 static void test_victory(unsigned group) {
   BattleAssets assets;
@@ -286,7 +286,10 @@ static void test_victory(unsigned group) {
   BattleRewards rewards;
   begin_rewards(&rewards, &party);
   AttackSequence sequence = {0};
-  const BattleCard cards[] = {{5,5,1}, {4,2,3}};
+  RandomStreams opening = {0};
+  PlayerHand hand = {0};
+  refill_hand(&hand, &assets.deck, &opening, 0);
+  CHECK(opening.first == 0x7f27 && opening.second == 0x33dd);
   Hero heroes[] = {{.active=true, .level=1}, {.active=true, .type=1, .path=2, .level=1}};
   for(unsigned i = 0; i < 2; i++) {
     Hero *hero = &heroes[i];
@@ -294,9 +297,12 @@ static void test_victory(unsigned group) {
     hero->power = start->powerGain;
     hero->hp = hero->maxHp = start->maxHp;
     hero->ki = hero->maxKi = start->kiGain;
+    BattleCard played;
+    CHECK(play_card(&hand, 0, &played));
     Strike strike = {
       .attacker={.power=hero->power, .school=assets.types[hero->type].school,
-                 .schoolBonusAllowed=true, .card=cards[i], .strength=4},
+                 .schoolBonusAllowed=true, .card=played,
+                 .strength=assets.moves[hero->type].entries[0].strength},
       .target={.power=enemy->power, .maxHp=enemy->maxHp, .school=enemy->school,
                .schoolBonusAllowed=true, .card=enemy->card, .defense=enemy->defense},
       .attackNumber=record_target(&sequence, false, 0)

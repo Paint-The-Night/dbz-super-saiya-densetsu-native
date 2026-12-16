@@ -5,6 +5,10 @@
 
 typedef struct BattleCheck {
   BattleAssets assets;
+  BattleCard playerCard;
+  RandomStreams playerRng;
+  bool playerDrawing;
+  unsigned playerDraws;
   DamageRoll roll;
   HitResult hit;
   bool rolling, applying;

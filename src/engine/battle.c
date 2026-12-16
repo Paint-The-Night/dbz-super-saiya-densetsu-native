@@ -1,5 +1,33 @@
 #include "battle.h"
 
+BattleCard draw_player_card(const PlayerDeck *deck, RandomStreams *rng, uint8_t phase) {
+  BattleCard card;
+  card.attack = deck->ranks[next_random(&rng->first) % CARD_WEIGHTS];
+  card.defense = deck->ranks[next_random(&rng->second) % CARD_WEIGHTS];
+  do {
+    /* The suit subtraction includes a borrow unless adding 17 wrapped
+     * the first stream. A rejected suit consumes only this stream. */
+    uint16_t roll = next_random(&rng->first);
+    unsigned borrow = roll >= RANDOM_INCREMENT;
+    card.suit = (phase - roll - borrow) & 7;
+  } while(card.suit == 7);
+  return card;
+}
+
+void refill_hand(PlayerHand *hand, const PlayerDeck *deck, RandomStreams *rng, uint8_t phase) {
+  while(hand->count < HAND_SIZE)
+    hand->cards[hand->count++] = draw_player_card(deck, rng, phase);
+}
+
+bool play_card(PlayerHand *hand, unsigned index, BattleCard *played) {
+  if(hand->count > HAND_SIZE || index >= hand->count) return false;
+  *played = hand->cards[index];
+  hand->count--;
+  for(unsigned i = index; i < hand->count; i++)
+    hand->cards[i] = hand->cards[i+1];
+  return true;
+}
+
 void arrange_enemies(EnemyParty *party, const EnemyFormation *formation) {
   party->count = 0;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {

@@ -396,6 +396,32 @@ Tests exercise the save, substitution and restore instructions for all
 test. The drawing tests exercise both choices independently. Which story
 events actually use each choice remains to be traced.
 
+## Player cards and moves
+
+`draw_player_card` models $01:C257. Attack uses the first random stream
+and defense uses the second, both indexing the weights at $01:C28E.
+The suit uses another draw from the first stream and the phase at
+$0051. Subtract the draw from the phase and subtract one more unless
+the random generator's final addition wrapped. Keep the low three bits
+and repeat just the suit draw on seven.
+
+`refill_hand` deals up to five cards. The initial hand uses phase zero
+and two zero seeds. `play_card` removes a selected card and shifts the
+rest left. These functions cover the ordinary packed hand. The host
+still handles cursor positions, animation flags and special redraws.
+
+The tests exercise every first-stream seed at each of eight phases.
+They also compare dealing, discarding and refilling for every position
+in hands of one through five cards. Desktop verification checks all five
+opening draws and the two replacement draws on the victory route.
+
+The 105 pointers at $02:B7D2 select move lists. A count precedes the
+IDs, one parameter per move and two bytes per strength entry. The
+parameter and strength routines at $03:8808 and $03:881D are checked for
+all 390 entries. The latter reads only the first strength byte. Move
+zero is first in every list. The second strength byte and the meaning
+of the parameter still need investigation.
+
 ## Damage and hit resolution
 
 The portable rules in `src/engine/combat.c` take combatants, two cards,
@@ -406,8 +432,8 @@ two active records at $1400 and $1440 during verification.
    and slot increments the count even if a different fighter attacks.
 2. `calculate_damage` ($05:B801 and $05:B7FC) raises eligible fighters'
    power by one quarter for a matching school or suit 7. The encoded
-   rank 8 counts as ten stars. The attack factor uses four plus the
-   attack rank times the strike strength. The defense factor uses five
+   rank 8 counts as ten stars. Multiply the strike strength
+   by the attack rank plus four. The defense factor uses five
    plus the remaining defense stars after subtracting the attack count,
    multiplied by defense and divided by ten. Integer divisions truncate.
 3. Add the attacker's effective power to its scaled attack, then subtract
@@ -433,9 +459,11 @@ The second field test uses `tests/victory.inputs` and stops flight at the
 first encounter. It passes the selected group directly to
 `prepare_enemy_party`, using observed battle-entry seeds 5869 and 7FCD.
 The party has a single type 3 enemy with 45 HP, 338 power and defense 20.
-Its card comes from the enemy draw routine. The fixture supplies player
-cards, turn order and strike strength. The heroes' starting stats come
-from the first level of growth paths 0 and 2.
+Its card comes from the enemy draw routine. The heroes' starting stats
+come from the first level of growth paths 0 and 2. The test deals the
+player hand from the opening seeds, chooses the first card for each hero
+in the observed order and reads strength from each hero's first move.
+No player card values or damage results are injected.
 
 | Strike | Effective power | Attack factor | Defense factor | Damage | HP left |
 |---|---:|---:|---:|---:|---:|

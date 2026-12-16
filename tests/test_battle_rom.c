@@ -60,6 +60,7 @@ static void run(unsigned routine) {
               pc, ram[0], ram[1], ram[2], check.card.attack, check.card.defense, check.card.suit);
     }
     CHECK(!check.failed && !check.skipped);
+    if(entry == 0x06e88b && pc == 0x06e8b8) return;
     if(entry == 0x05b760 && (pc == 0x05b77c || pc == 0x05b788)) return;
     if(entry == 0x05a46b && (pc == 0x05a483 || pc == 0x05a4a7 || pc == 0x05a4ac)) return;
     if(entry == 0x058fae && pc == 0x058fe1) return;
@@ -112,6 +113,74 @@ static void put24(unsigned offset, unsigned value) {
   ram[offset] = value;
   ram[offset+1] = value >> 8;
   ram[offset+2] = value >> 16;
+}
+
+static void check_hand(const PlayerHand *hand) {
+  for(unsigned i = 0; i < HAND_SIZE; i++) {
+    const uint8_t *p = ram + 0x140 + 6*i;
+    CHECK((p[0] < 128) == (i < hand->count));
+    if(i < hand->count) {
+      BattleCard card = hand->cards[i];
+      CHECK(p[3] == card.attack && p[4] == card.defense && p[5] == card.suit);
+    }
+  }
+}
+
+static void test_move_tables(void) {
+  unsigned entries = 0;
+  for(type = 0; type < REV1_ENEMIES; type++) {
+    const MoveList *moves = &check.assets.moves[type];
+    run(0x038752);
+    CHECK(moves->entries[0].id == 0);
+    for(unsigned i = 0; i < moves->count; i++) {
+      ram[0xd83] = i;
+      run(0x038808);
+      CHECK(ram[0] == moves->entries[i].parameter);
+      run(0x03881d);
+      CHECK(ram[0] == moves->entries[i].strength);
+      entries++;
+    }
+  }
+  CHECK(entries == 390);
+}
+
+static void test_player_cards(void) {
+  memset(ram, 0, sizeof ram);
+  /* Suit retries and the borrow depend on all 16 first-stream bits.
+   * The second stream affects only the defense index. */
+  for(unsigned phase = 0; phase < 8; phase++) {
+    ram[0x51] = phase;
+    for(unsigned a = 0; a < 65536; a++) {
+      seed(a, a/32);
+      run(0x01c257);
+    }
+  }
+  CHECK(check.playerDraws == 8 * 65536);
+  for(unsigned phase = 0; phase < 8; phase++) {
+    for(unsigned selected = 0; selected < HAND_SIZE; selected++) {
+      for(unsigned count = selected+1; count <= HAND_SIZE; count++) {
+        memset(ram, 0, sizeof ram);
+        ram[0x51] = phase;
+        seed(phase * 17, selected * 3);
+        RandomStreams rng = {first, second};
+        PlayerHand hand = {0};
+        refill_hand(&hand, &check.assets.deck, &rng, phase);
+        run(0x01c236);
+        check_hand(&hand);
+        hand.count = count;
+        for(unsigned i = count; i < HAND_SIZE; i++) ram[0x140 + 6*i] = 128;
+        ram[0x140 + 6*selected] = 128;
+        BattleCard played;
+        CHECK(play_card(&hand, selected, &played));
+        run(0x01c2ae);
+        check_hand(&hand);
+        refill_hand(&hand, &check.assets.deck, &rng, phase);
+        run(0x06e88b);
+        check_hand(&hand);
+        CHECK(rng.first == ram[0x2f]+256u*ram[0x30] && rng.second == ram[0x31]+256u*ram[0x32]);
+      }
+    }
+  }
 }
 
 static void test_targets(void) {
@@ -329,6 +398,8 @@ int main(int argc, char **argv) {
   test_openings();
   test_substitution();
   test_experience();
+  test_move_tables();
+  test_player_cards();
   test_targets();
   test_damage();
   test_hits();

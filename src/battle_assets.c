@@ -6,6 +6,7 @@
 static unsigned word(const uint8_t *p) { return p[0] + 256u * p[1]; }
 
 bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
+  memcpy(assets->deck.ranks, rom + 0xc28e, sizeof assets->deck.ranks);
   memcpy(assets->identities, rom + 0x68200, sizeof assets->identities);
   for(unsigned i = 0; i < GROWTH_PATHS; i++) {
     GrowthPath *path = &assets->growth[i];
@@ -34,8 +35,16 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
   for(unsigned i = 0; i < REV1_ENEMIES; i++) {
     unsigned moves = 0x020000 + word(rom + 0x137d2 + 2*i);
     const uint8_t *list = lorom_span(rom, moves, 1);
-    if(!list || !lorom_span(rom, moves, 2 * list[0] + 2)) return false;
-    assets->alternateStrength[i] = list[2 * list[0] + 1];
+    if(!list || !list[0] || list[0] > REV1_MOVES ||
+       !lorom_span(rom, moves, 4 * list[0] + 1)) return false;
+    MoveList *set = &assets->moves[i];
+    set->count = list[0];
+    for(unsigned j = 0; j < set->count; j++) {
+      /* Rev 1 reads only the first byte of each two-byte strength entry. */
+      set->entries[j] = (BattleMove){
+        .id=list[1+j], .parameter=list[1+set->count+j], .strength=list[1+2*set->count+2*j]
+      };
+    }
     const uint8_t *p = rom + 0x13214 + i * 14;
     EnemyType *type = &assets->types[i];
     *type = (EnemyType){

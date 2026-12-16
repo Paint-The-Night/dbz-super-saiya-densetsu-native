@@ -2,12 +2,21 @@
 #define BATTLE_ASSETS_H
 #include "engine/progression.h"
 
-enum { REV1_GROUPS = 112, REV1_ENEMIES = 105 };
+enum { REV1_GROUPS = 112, REV1_ENEMIES = 105, REV1_MOVES = 9 };
+typedef struct {
+  uint8_t id, parameter, strength;
+} BattleMove;
+typedef struct {
+  unsigned count;
+  BattleMove entries[REV1_MOVES];
+} MoveList;
 typedef struct {
   EnemyFormation groups[REV1_GROUPS];
   EnemyType types[REV1_ENEMIES];
   EnemyCatalog catalog;
-  uint8_t identities[128], alternateStrength[REV1_ENEMIES];
+  PlayerDeck deck;
+  uint8_t identities[128];
+  MoveList moves[REV1_ENEMIES];
   GrowthPath growth[GROWTH_PATHS];
 } BattleAssets;
 

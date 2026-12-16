@@ -712,3 +712,13 @@ Party **Text** is normal write→A (not hijacked). No host-drawn sticker row.
 | $14CF–$14D1 | 24-bit damage | $05:B9B2, $05:BE04 |
 | $14D3 | Added twice to strike strength | $05:BB8A |
 | $1700 bits 0–1 | Protection for active hero and enemy respectively | $05:BDDC |
+
+### Player hand
+
+| WRAM | Meaning | Observed routines |
+|---|---|---|
+| $0140 + 6 per card | Five hand slots. Bit 7 marks a spent or vacant card | $01:9D23, $01:C2AE, $06:E88B |
+| $0143–$0145 + 6 per card | Attack, defense and suit | $01:C236, $01:9D23 |
+| $0051 | Phase used in the player suit roll | $01:C257 |
+| $0D83 | Index in the current fighter's move list | $03:8838, $03:8808, $03:881D |
+| $0B1D / $0B1E,Y | Selected move parameter and strength | $03:89E3 |

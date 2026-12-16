@@ -28,6 +28,17 @@ typedef struct {
 typedef struct { uint8_t type[ENEMY_SLOTS]; } EnemyFormation;
 typedef struct { uint8_t attack, defense, suit; } BattleCard;
 
+enum { HAND_SIZE = 5 };
+typedef struct { uint8_t ranks[CARD_WEIGHTS]; } PlayerDeck;
+typedef struct {
+  BattleCard cards[HAND_SIZE];
+  unsigned count;
+} PlayerHand;
+
+BattleCard draw_player_card(const PlayerDeck *deck, RandomStreams *rng, uint8_t phase);
+void refill_hand(PlayerHand *hand, const PlayerDeck *deck, RandomStreams *rng, uint8_t phase);
+bool play_card(PlayerHand *hand, unsigned index, BattleCard *played);
+
 typedef enum {
   ANY_SUIT, RARE_FIVE, FAVOR_FIVE, AVOID_OWN, FAVOR_OWN, OWN_OR_FIVE
 } SuitRule;

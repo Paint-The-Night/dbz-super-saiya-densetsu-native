@@ -10,8 +10,8 @@ python3 tools/run_scenes.py --binary build/dbz-port --rom "$DBZ_ROM" --only ja_v
 
 `tests/victory.inputs` flies north starting on frame 3,193 and presses
 A every 32 frames from frame 3,880. Both fighters attack. The scene
-checks two damage calculations, both HP changes, one enemy defeat,
-a total of seven experience points and all
+checks seven player card draws, two damage calculations, both HP
+changes, one enemy defeat, a total of seven experience points and all
 nine party slots before returning to the field. At frame 5,650 the
 reward is visible in the dialogue. To reproduce the screenshot, run
 

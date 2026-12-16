@@ -62,6 +62,23 @@ static void test_progression(void) {
   CHECK(award_experience(&hero, paths, 1) == INVALID_GROWTH && hero.experience == 435);
 }
 
+static void test_player_hand(void) {
+  PlayerDeck deck;
+  for(unsigned i = 0; i < CARD_WEIGHTS; i++) deck.ranks[i] = i;
+  RandomStreams rng = {0};
+  PlayerHand hand = {0};
+  BattleCard card;
+  CHECK(!play_card(&hand, 0, &card));
+  refill_hand(&hand, &deck, &rng, 0);
+  CHECK(hand.count == 5 && rng.first == 0x7f27 && rng.second == 0x33dd);
+  CHECK(!play_card(&hand, 5, &card));
+  CHECK(play_card(&hand, 0, &card));
+  CHECK(card.attack == 17 && card.defense == 17 && card.suit == 1);
+  CHECK(hand.count == 4 && hand.cards[0].suit == 3);
+  refill_hand(&hand, &deck, &rng, 0);
+  CHECK(hand.count == 5 && hand.cards[0].suit == 3);
+}
+
 static void test_combat(void) {
   /* The two strikes from victory.inputs, starting at 45 HP. */
   AttackSequence sequence = {0};
@@ -97,6 +114,7 @@ static void test_combat(void) {
 }
 
 int main(void) {
+  test_player_hand();
   test_combat();
   test_progression();
   test_enemy_drawing();

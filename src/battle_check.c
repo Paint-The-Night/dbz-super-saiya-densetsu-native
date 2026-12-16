@@ -145,7 +145,7 @@ static bool predict_damage(BattleCheck *c, const uint8_t *ram, bool doubled) {
   };
   if(ram[0x14c2] & 10) {
     if(attacker[1] >= REV1_ENEMIES) return false;
-    strike.attacker.strength = c->assets.alternateStrength[attacker[1]];
+    strike.attacker.strength = c->assets.moves[attacker[1]].entries[0].strength;
   }
   c->roll = calculate_damage(&strike);
   return true;
@@ -165,6 +165,18 @@ static void predict_hit(BattleCheck *c, const uint8_t *ram) {
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type) {
   switch(site) {
+    case 0x01c257:
+      if(!mapped) { c->skipped++; return; }
+      c->playerRng = streams(ram);
+      c->playerCard = draw_player_card(&c->assets.deck, &c->playerRng, ram[0x51]);
+      c->playerDrawing = true;
+      break;
+    case 0x01c28d:
+      if(!c->playerDrawing) return;
+      c->failed |= !same_card(c->playerCard, ram+0x10) || !same_streams(c->playerRng, ram);
+      c->playerDraws++;
+      c->playerDrawing = false;
+      break;
     case 0x05b7fc: case 0x05b801:
       c->rolling = mapped && predict_damage(c, ram, site == 0x05b7fc);
       if(!c->rolling) c->skipped++;
