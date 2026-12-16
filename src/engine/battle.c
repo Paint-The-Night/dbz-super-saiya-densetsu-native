@@ -38,7 +38,7 @@ bool initialize_enemies(EnemyParty *party, const EnemyCatalog *catalog, RandomSt
     enemy->level = type->level;
     enemy->hp = enemy->maxHp = type->hp;
     enemy->ki = enemy->maxKi = type->ki;
-    enemy->attribute = type->attribute;
+    enemy->defense = type->defense;
     enemy->rating = type->rating;
     enemy->power = roll_power(type->power, catalog->variation, rng);
   }

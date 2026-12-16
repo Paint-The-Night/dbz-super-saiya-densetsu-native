@@ -6,7 +6,7 @@
 
 static uint8_t *rom, ram[0x5300];
 static BattleCheck check;
-static unsigned factor, product, entry, type, first, second;
+static unsigned dividend, quotient, factor, product, entry, type, first, second;
 #define CHECK(expr) do { if(!(expr)) { \
   fprintf(stderr, "entry %06x type %u seeds %u/%u line %d: %s\n", \
           entry, type, first, second, __LINE__, #expr); exit(1); } } while(0)
@@ -15,6 +15,8 @@ static uint8_t read_byte(void *bus, uint32_t address) {
   (void)bus;
   unsigned offset = address & 65535;
   if(offset < 8192) return ram[offset];
+  if(offset == 0x4214) return quotient;
+  if(offset == 0x4215) return quotient >> 8;
   if(offset == 0x4216) return product;
   if(offset == 0x4217) return product >> 8;
   CHECK(offset >= 0x8000 && address < 0x200000);
@@ -27,7 +29,13 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
   else if(address < 8192) ram[address] = value;
   else if(address == 0x4202) factor = value;
   else if(address == 0x4203) product = factor * value;
-  else CHECK(false);
+  else if(address == 0x4204) dividend = value;
+  else if(address == 0x4205) dividend |= 256u * value;
+  else if(address == 0x4206) {
+    CHECK(value != 0);
+    quotient = dividend / value;
+    product = dividend % value;
+  } else { fprintf(stderr,"unexpected write %x=%x\n",address,value); CHECK(false); }
 }
 
 static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
@@ -40,6 +48,11 @@ static void run(unsigned routine) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
     observe_battle(&check, pc, ram, true, cpu.a);
     if(check.failed) {
+      fprintf(stderr, "damage %u/%u grade %u/%u hp %u/%u defeated %u\n",
+              ram[0x14cf]+256u*ram[0x14d0]+65536u*ram[0x14d1],check.roll.damage,
+              ram[0x14cd],check.roll.grade,
+              ram[check.targetAddress+3]+256u*ram[check.targetAddress+4],
+              check.hit.hp,check.hit.defeated);
       fprintf(stderr, "flags %02x/%02x allies %u/%u enemies %u/%u\n",ram[0xea2],check.openingFlags,
               ram[99]+256*ram[100]+65536*ram[101],check.allies,
               ram[103]+256*ram[104]+65536*ram[105],check.enemies);
@@ -47,6 +60,8 @@ static void run(unsigned routine) {
               pc, ram[0], ram[1], ram[2], check.card.attack, check.card.defense, check.card.suit);
     }
     CHECK(!check.failed && !check.skipped);
+    if(entry == 0x05b760 && (pc == 0x05b77c || pc == 0x05b788)) return;
+    if(entry == 0x05a46b && (pc == 0x05a483 || pc == 0x05a4a7 || pc == 0x05a4ac)) return;
     if(entry == 0x058fae && pc == 0x058fe1) return;
     if(entry == 0x01f4b6 && pc == 0x01f525) return;
     if(cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x6b) return;
@@ -97,6 +112,90 @@ static void put24(unsigned offset, unsigned value) {
   ram[offset] = value;
   ram[offset+1] = value >> 8;
   ram[offset+2] = value >> 16;
+}
+
+static void test_targets(void) {
+  for(unsigned i = 0; i < ALLY_SLOTS + ENEMY_SLOTS; i++) {
+    bool hero = i < ALLY_SLOTS;
+    unsigned slot = hero ? i : i - ALLY_SLOTS;
+    for(unsigned count = 0; count < 256; count++) {
+      for(unsigned change = 0; change < 3; change++) {
+        AttackSequence seq = {.targetsHero=hero, .slot=slot, .count=count};
+        bool nextHero = change == 1 ? !hero : hero;
+        unsigned nextSlot = (slot + (change == 2)) % (nextHero ? ALLY_SLOTS : ENEMY_SLOTS);
+        ram[0x14dc] = hero;
+        ram[0x14dd] = slot * 32;
+        ram[0x14de] = slot / 8;
+        ram[0x14df] = count;
+        ram[0x14c2] = nextHero;
+        ram[0x14c3] = ram[0x14c5] = nextSlot * 32;
+        ram[0x14c4] = ram[0x14c6] = nextSlot / 8;
+        run(0x05b760);
+        CHECK(record_target(&seq, nextHero, nextSlot) == ram[0x14df]);
+        CHECK(seq.targetsHero == ram[0x14dc] && 32*seq.slot == ram[0x14dd]+256u*ram[0x14de]);
+      }
+    }
+  }
+}
+
+static void test_damage(void) {
+  static const unsigned powers[] = {0,1,10,338,408,416,6000,40000,800000,7000000,0xffffff};
+  for(unsigned i = 0; i < 16384; i++) {
+    memset(ram, 0, sizeof ram);
+    type = i % REV1_ENEMIES;
+    first = i;
+    ram[0x14c2] = i & 11;
+    ram[0x14c7] = i & 64;
+    ram[0x14ea] = i & 128 ? 64 : 0;
+    ram[0x14d3] = i / 11 % 8;
+    ram[0x14df] = i / 17 % 9;
+    ram[0x152d] = ram[0x1536] = i & 32 ? 4 : 0;
+    unsigned attacker = i & 1 ? 0x1440 : 0x1400;
+    unsigned target = i & 1 ? 0x1400 : 0x1440;
+    ram[attacker+1] = type;
+    ram[target+1] = (i/5) % REV1_ENEMIES;
+    put24(attacker+7, powers[i/7 % 11]);
+    put24(target+7, powers[i/11 % 11]);
+    ram[target+10] = 1 + i % 250;
+    ram[attacker+18] = i & 16 ? 0x21 : 0;
+    ram[attacker+20] = i/3 % 9;
+    ram[attacker+21] = i/9 % 9;
+    ram[target+21] = i/29 % 9;
+    ram[attacker+22] = i/13 % 8;
+    ram[target+22] = i/31 % 8;
+    ram[attacker+30] = i/23 % 43;
+    ram[target+23] = i/19 % 70;
+    run(i & 4 ? 0x05b7fc : 0x05b801);
+  }
+  CHECK(check.rolls == 16384);
+}
+
+static void test_hits(void) {
+  static const unsigned targets[] = {3,0x35,0x36,0x37,0x1e};
+  static const unsigned amounts[] = {0,1,7,8,30,31,37,299,300,301,65535,65536,0xffffff};
+  unsigned trials = 0;
+  for(unsigned i = 0; i < 320; i++) {
+    for(unsigned k = 0; k < sizeof amounts / sizeof *amounts; k++) {
+      memset(ram, 0, sizeof ram);
+      first = i;
+      second = amounts[k];
+      type = targets[i/64];
+      ram[0x14c2] = i & 1;
+      ram[0x1700] = i/2 % 4;
+      ram[0xea3] = i & 8 ? 0x51 : 0;
+      ram[0x15f1] = i & 16 ? 2 : 0;
+      ram[0x14e8] = 2; /* avoid the animation upload */
+      ram[0x17c1] = type;
+      unsigned target = i & 1 ? 0x1400 : 0x1440;
+      ram[target] = 0xc0;
+      ram[target+1] = type;
+      put24(target+3, i & 32 ? 310 : 8);
+      put24(0x14cf, amounts[k]);
+      run(0x05a46b);
+      trials++;
+    }
+  }
+  CHECK(check.hits == trials);
 }
 
 static void test_experience(void) {
@@ -230,5 +329,8 @@ int main(int argc, char **argv) {
   test_openings();
   test_substitution();
   test_experience();
+  test_targets();
+  test_damage();
+  test_hits();
   free(rom);
 }

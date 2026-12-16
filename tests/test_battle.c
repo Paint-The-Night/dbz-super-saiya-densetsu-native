@@ -1,4 +1,5 @@
 #include "engine/progression.h"
+#include "engine/combat.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -61,7 +62,42 @@ static void test_progression(void) {
   CHECK(award_experience(&hero, paths, 1) == INVALID_GROWTH && hero.experience == 435);
 }
 
+static void test_combat(void) {
+  /* The two strikes from victory.inputs, starting at 45 HP. */
+  AttackSequence sequence = {0};
+  Strike strike = {
+    .attacker={.power=416, .card={5,5,1}, .school=1, .strength=4, .schoolBonusAllowed=true},
+    .target={.power=338, .card={1,2,4}, .school=3, .defense=20,
+             .schoolBonusAllowed=true, .maxHp=45},
+    .attackNumber=record_target(&sequence, false, 0)
+  };
+  DamageRoll roll = calculate_damage(&strike);
+  CHECK(roll.damage == 37 && roll.grade == 4);
+  HitResult hit = apply_hit(45, roll.damage, (HitRules){0});
+  CHECK(hit.hp == 8 && !hit.defeated);
+
+  strike.attacker = (Fighter){.power=408, .card={4,2,3}, .school=2,
+                              .strength=4, .schoolBonusAllowed=true};
+  strike.attackNumber = record_target(&sequence, false, 0);
+  roll = calculate_damage(&strike);
+  CHECK(roll.damage == 31 && roll.grade == 3);
+  hit = apply_hit(hit.hp, roll.damage, (HitRules){0});
+  CHECK(hit.hp == 0 && hit.defeated);
+  CHECK(record_target(&sequence, true, 0) == 1);
+  CHECK(record_target(&sequence, true, 0) == 2);
+  CHECK(record_target(&sequence, true, 1) == 1);
+
+  CHECK(apply_hit(45, 100, (HitRules){.protectedTarget=true}).hp == 45);
+  CHECK(apply_hit(45, 45, enemy_hit_rules(3, 0x51, false)).hp == 1);
+  hit = apply_hit(45, 20, enemy_hit_rules(0x1e, 0, false));
+  CHECK(hit.hp == 30 && hit.defeated);
+  CHECK(apply_hit(30, 0, (HitRules){.protectedTarget=true, .defeatThreshold=30}).defeated);
+  strike.target.defense = 0;
+  CHECK(calculate_damage(&strike).damage == 0xffffff);
+}
+
 int main(void) {
+  test_combat();
   test_progression();
   test_enemy_drawing();
   EnemyType types[2] = {{.hp=120, .ki=9, .power=441, .level=3, .school=1},

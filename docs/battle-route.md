@@ -10,7 +10,8 @@ python3 tools/run_scenes.py --binary build/dbz-port --rom "$DBZ_ROM" --only ja_v
 
 `tests/victory.inputs` flies north starting on frame 3,193 and presses
 A every 32 frames from frame 3,880. Both fighters attack. The scene
-checks one enemy defeat, a total of seven experience points and all
+checks two damage calculations, both HP changes, one enemy defeat,
+a total of seven experience points and all
 nine party slots before returning to the field. At frame 5,650 the
 reward is visible in the dialogue. To reproduce the screenshot, run
 
@@ -23,7 +24,9 @@ build/dbz-port --headless --verify --rom "$DBZ_ROM" --frames 6000 \
 The 5,700-frame `ja_flight_event` scene starts north 13 frames earlier
 and the enemy flees. Keep both paths for regression testing. The game
 still executes the original timed combat code. The engine predicts
-battle setup and reward results at routine boundaries.
+battle setup, damage, HP and rewards at routine boundaries. The
+[portable victory test](portable.md#two-hit-victory-in-portable-c) checks
+the same two strikes without emulating combat.
 
 ## Opening checkpoint route
 

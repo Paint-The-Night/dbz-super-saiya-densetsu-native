@@ -108,6 +108,8 @@
         "region_checks": 16,
         "pause_checks": 1,
         "flight_skipped": 0,
+        "damage_checks": 0,
+        "hit_checks": 0,
         "formation_checks": 1,
         "enemy_position_checks": 1,
         "enemy_sprite_checks": 1,
@@ -150,6 +152,8 @@
         "reward_start_checks": 1,
         "defeat_checks": 1,
         "last_defeat_total": 7,
+        "damage_checks": 2,
+        "hit_checks": 2,
         "experience_checks": 9,
         "battle_skipped": 0
       },

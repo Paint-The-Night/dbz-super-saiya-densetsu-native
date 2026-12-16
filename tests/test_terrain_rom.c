@@ -1,4 +1,5 @@
 #include "battle_assets.h"
+#include "engine/combat.h"
 #include "interaction_check.h"
 #include "native.h"
 #include "rom.h"
@@ -268,17 +269,63 @@ static void test_first_party(unsigned group) {
   CHECK(rng.first == 0x984a && rng.second == 0x9305);
 }
 
+/* The scene transition supplies the seeds. The player card choices and
+ * order are fixtures until the command menu and initiative are recovered. */
+static void test_victory(unsigned group) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets, rom));
+  EnemyParty party = {0};
+  RandomStreams rng = {0x5869, 0x7fcd};
+  CHECK(group == 0);
+  CHECK(prepare_enemy_party(&party, &assets.groups[group], &assets.catalog, &rng));
+  CHECK(rng.first == 0x2413 && rng.second == 0x3503);
+  Enemy *enemy = &party.slots[0];
+  CHECK(party.count == 1 && enemy->present && enemy->type == 3);
+  CHECK(enemy->hp == 45 && enemy->power == 338 && enemy->defense == 20);
+  CHECK(enemy->card.attack == 1 && enemy->card.defense == 2 && enemy->card.suit == 4);
+  BattleRewards rewards;
+  begin_rewards(&rewards, &party);
+  AttackSequence sequence = {0};
+  const BattleCard cards[] = {{5,5,1}, {4,2,3}};
+  Hero heroes[] = {{.active=true, .level=1}, {.active=true, .type=1, .path=2, .level=1}};
+  for(unsigned i = 0; i < 2; i++) {
+    Hero *hero = &heroes[i];
+    const Level *start = &assets.growth[hero->path].levels[0];
+    hero->power = start->powerGain;
+    hero->hp = hero->maxHp = start->maxHp;
+    hero->ki = hero->maxKi = start->kiGain;
+    Strike strike = {
+      .attacker={.power=hero->power, .school=assets.types[hero->type].school,
+                 .schoolBonusAllowed=true, .card=cards[i], .strength=4},
+      .target={.power=enemy->power, .maxHp=enemy->maxHp, .school=enemy->school,
+               .schoolBonusAllowed=true, .card=enemy->card, .defense=enemy->defense},
+      .attackNumber=record_target(&sequence, false, 0)
+    };
+    DamageRoll roll = calculate_damage(&strike);
+    CHECK(roll.damage == (i ? 31 : 37));
+    HitResult hit = apply_hit(enemy->hp, roll.damage, enemy_hit_rules(enemy->type, group, false));
+    CHECK(hit.hp == (i ? 0 : 8) && hit.defeated == (i == 1));
+    enemy->hp = hit.hp;
+    if(hit.defeated) CHECK(count_defeat(&rewards, &assets.catalog, 0));
+  }
+  CHECK(rewards.experience == 7);
+  for(unsigned i = 0; i < 2; i++) {
+    CHECK(award_experience(&heroes[i], assets.growth, rewards.experience) == NO_LEVEL_CHANGE);
+    CHECK(heroes[i].experience == 7);
+  }
+}
+
 /* Replay field controls between the menu and battle sequences. The
  * interpreter supplies neither player state nor encounter timing. */
-static void test_flight_path(const Terrain *map, const char *inputs) {
-  unsigned pressed[5701] = {0}, frame, duration, mask;
+static void test_flight_path(const Terrain *map, const char *inputs, bool victory) {
+  unsigned pressed[6001] = {0}, frame, duration, mask;
   FILE *script = fopen(inputs, "r");
   CHECK(script);
   char line[256];
   while(fgets(line, sizeof line, script)) {
     if(line[0] == '#') continue;
     CHECK(sscanf(line, "%u %u %x", &frame, &duration, &mask) == 3);
-    CHECK(frame < 5701 && duration);
+    CHECK(frame < 6001 && duration);
     pressed[frame] |= mask;
   }
   fclose(script);
@@ -300,7 +347,7 @@ static void test_flight_path(const Terrain *map, const char *inputs) {
    * Each resumes with a different frame counter. */
   frame = 1735;
   uint8_t counter = 23;
-  while(frame < 5701) {
+  while(frame < 6001) {
     CHECK(ticks < 833);
     uint16_t points[] = {state.player.position.x, state.player.position.y,
                          state.camera.position.x, state.camera.position.y};
@@ -315,6 +362,11 @@ static void test_flight_path(const Terrain *map, const char *inputs) {
     steps += result.step.moved;
     rows += result.step.update == UPDATE_ROW;
     if(result.encounter == ENCOUNTER_DUE) {
+      if(victory) {
+        CHECK(animation == 59 && !encounters);
+        test_victory(result.group);
+        return;
+      }
       CHECK(frame == 3540 && result.group == 3 && !encounters);
       test_first_party(result.group);
       encounters++;
@@ -331,9 +383,9 @@ static void test_flight_path(const Terrain *map, const char *inputs) {
         continue;
       }
       unsigned selection = 0;
-      while(++frame < 5701 && !(pressed[frame] & 256))
+      while(++frame < 6001 && !(pressed[frame] & 256))
         if(pressed[frame] & 32) selection++;
-      CHECK(selection == 2 && frame < 5701);
+      CHECK(selection == 2 && frame < 6001);
       CHECK(select_flight(&state, &objects));
       /* Menu confirmation begins an animation on the following frame. */
       counter = 64;
@@ -348,6 +400,7 @@ static void test_flight_path(const Terrain *map, const char *inputs) {
     frame++;
     counter++;
   }
+  CHECK(!victory);
   CHECK(ticks == 833 && animation == 59 && encounters == 1);
   CHECK(rows == 178 && steps == 361 && state.player.stopped);
   char hash[65];
@@ -483,7 +536,7 @@ static void test_flight(void) {
 
 int main(int argc, char **argv) {
   size_t size;
-  CHECK(argc == 3);
+  CHECK(argc == 4);
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000);
   /* Descriptor observed on the overworld in flight-event.inputs. */
@@ -533,7 +586,8 @@ int main(int argc, char **argv) {
   /* The camera tests stopped before the initial fill. Start a fresh pass. */
   memset(&check, 0, sizeof check);
   CHECK(load_overworld(&check.assets, &art, rom));
-  test_flight_path(&check.assets.map, argv[2]);
+  test_flight_path(&check.assets.map, argv[2], false);
+  test_flight_path(&check.assets.map, argv[3], true);
   test_movement();
   test_collision();
   test_follow();

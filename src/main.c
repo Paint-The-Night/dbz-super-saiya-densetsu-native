@@ -375,6 +375,7 @@ int main(int argc,char **argv) {
           actors.checked,actors.occupied,actors.skipped);
   fprintf(report,"\"world_checks\":%u,\"world_skipped\":%u,",
           actors.world_checked,actors.world_skipped);
+  fprintf(report,"\"damage_checks\":%u,\"hit_checks\":%u,", battle.rolls, battle.hits);
   fprintf(report,"\"last_defeat_total\":%u,", battle.rewards.experience);
   fprintf(report,"\"reward_start_checks\":%u,\"defeat_checks\":%u,\"experience_checks\":%u,",
           battle.rewardStarts, battle.defeats, battle.awards);

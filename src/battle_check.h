@@ -1,9 +1,14 @@
 #ifndef BATTLE_CHECK_H
 #define BATTLE_CHECK_H
 #include "battle_assets.h"
+#include "engine/combat.h"
 
 typedef struct BattleCheck {
   BattleAssets assets;
+  DamageRoll roll;
+  HitResult hit;
+  bool rolling, applying;
+  unsigned rolls, hits, targetAddress;
   BattleRewards rewards;
   Hero hero;
   GrowthResult growth;

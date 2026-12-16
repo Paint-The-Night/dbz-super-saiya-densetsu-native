@@ -699,3 +699,16 @@ Party **Text** is normal write→A (not hijacked). No host-drawn sticker row.
 | $0B0F–$0B11,Y | Hero experience, little-endian | $05:8FAE, $03:841E |
 | $0B1C,Y | Growth path index | $03:84D4, $03:84EE |
 | $001F | Level gain indicator during distribution | $05:8FAE, $03:841E |
+
+### Damage and HP
+
+| WRAM | Meaning | Observed routines |
+|---|---|---|
+| $1400 / $1440 | Active hero and enemy records | $05:B6B2, $05:B6C0 |
+| $14C2 bit 0 | Enemy attacking when set | $05:B760 |
+| $14DC / $14DD–$14DE | Previous target side and record offset | $05:B760 |
+| $14DF | Attack count against that target | $05:B760, $05:B791 |
+| $14CD | Damage grade before scene adjustments | $05:B99C |
+| $14CF–$14D1 | 24-bit damage | $05:B9B2, $05:BE04 |
+| $14D3 | Added twice to strike strength | $05:BB8A |
+| $1700 bits 0–1 | Protection for active hero and enemy respectively | $05:BDDC |

@@ -54,7 +54,7 @@ static bool same_stats(const EnemyParty *party, const uint8_t *ram) {
     const uint8_t *p = ram + 0xe00 + i * 32;
     if(p[2] != enemy->level || word(p + 3) != enemy->hp || word(p + 5) != enemy->ki ||
        word(p + 7) + 65536u * p[9] != enemy->power || word(p + 10) != enemy->maxHp ||
-       word(p + 12) != enemy->maxKi || p[14] != enemy->rating || p[23] != enemy->attribute ||
+       word(p + 12) != enemy->maxKi || p[14] != enemy->rating || p[23] != enemy->defense ||
        p[27] != enemy->school) return false;
   }
   return true;
@@ -119,9 +119,73 @@ static bool same_sprite(const EnemySprite *sprite, const uint8_t *data) {
   return *data == 0x80;
 }
 
+static Fighter fighter(const BattleAssets *assets, const uint8_t *p) {
+  return (Fighter){
+    .power=triple(p+7), .maxHp=word(p+10), .card={p[20], p[21], p[22]},
+    .school=p[27], .strength=p[30], .defense=p[23],
+    .schoolBonusAllowed=!(assets->identities[p[1] & 127] & 128)
+  };
+}
+
+static bool predict_damage(BattleCheck *c, const uint8_t *ram, bool doubled) {
+  bool enemyAttacks = ram[0x14c2] & 1;
+  const uint8_t *attacker = ram + (enemyAttacks ? 0x1440 : 0x1400);
+  const uint8_t *target = ram + (enemyAttacks ? 0x1400 : 0x1440);
+  unsigned slot = word(ram + (enemyAttacks ? 0x14c3 : 0x14c5)) / 32;
+  if(slot >= (enemyAttacks ? ALLY_SLOTS : ENEMY_SLOTS)) return false;
+  unsigned status = ram[0x152d + (enemyAttacks ? 0 : ALLY_SLOTS) + slot];
+  bool modified = ram[0x14c7] & 64;
+  Strike strike = {
+    .attacker=fighter(&c->assets, attacker), .target=fighter(&c->assets, target),
+    .attackNumber=ram[0x14df], .bonus=ram[0x14d3], .useDefenseCard=ram[0x14c2] & 2,
+    .doubleStrength=!enemyAttacks && (ram[0x14ea] & 64) &&
+                    (c->assets.identities[attacker[1] & 127] & 127) == 9,
+    .halveDefense=modified && attacker[18] == 0x21,
+    .weakenDefense=modified && (status & 12), .doubleDamage=doubled
+  };
+  if(ram[0x14c2] & 10) {
+    if(attacker[1] >= REV1_ENEMIES) return false;
+    strike.attacker.strength = c->assets.alternateStrength[attacker[1]];
+  }
+  c->roll = calculate_damage(&strike);
+  return true;
+}
+
+static void predict_hit(BattleCheck *c, const uint8_t *ram) {
+  bool targetIsEnemy = !(ram[0x14c2] & 1);
+  c->targetAddress = targetIsEnemy ? 0x1440 : 0x1400;
+  const uint8_t *target = ram + c->targetAddress;
+  HitRules rules = {0};
+  if(targetIsEnemy) rules = enemy_hit_rules(target[1], ram[0xea3], ram[0x15f1] == 2);
+  rules.protectedTarget = ram[0x1700] & (targetIsEnemy ? 2 : 1);
+  c->hit = apply_hit(word(target+3), triple(ram+0x14cf), rules);
+  c->applying = true;
+}
+
 void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
                     bool mapped, uint8_t type) {
   switch(site) {
+    case 0x05b7fc: case 0x05b801:
+      c->rolling = mapped && predict_damage(c, ram, site == 0x05b7fc);
+      if(!c->rolling) c->skipped++;
+      break;
+    case 0x05b9bd:
+      if(!c->rolling) return;
+      c->failed |= c->roll.damage != triple(ram+0x14cf) || c->roll.grade != ram[0x14cd];
+      c->rolls++;
+      c->rolling = false;
+      break;
+    case 0x05a46b:
+      if(mapped) predict_hit(c, ram);
+      else c->skipped++;
+      break;
+    case 0x05a483: case 0x05a4a7: case 0x05a4ac:
+      if(!c->applying) return;
+      c->failed |= c->hit.hp != word(ram+c->targetAddress+3) ||
+                   c->hit.defeated != !(ram[c->targetAddress] & 64);
+      c->hits++;
+      c->applying = false;
+      break;
     case 0x059701:
       if(!mapped) { c->skipped++; return; }
       read_slots(&c->party, ram, 0x40);

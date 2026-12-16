@@ -41,7 +41,7 @@ typedef struct {
   uint8_t school, level;
   uint16_t hp, ki;
   uint32_t power;
-  uint8_t attribute, rating;
+  uint8_t defense, rating;
   uint32_t experience;
   CardProfile cards;
   EnemyPosition positions[ENEMY_SLOTS];
@@ -51,7 +51,7 @@ typedef struct {
 
 typedef struct {
   bool present;
-  uint8_t type, level, school, attribute, rating;
+  uint8_t type, level, school, defense, rating;
   uint16_t hp, maxHp, ki, maxKi;
   uint32_t power;
   BattleCard card;

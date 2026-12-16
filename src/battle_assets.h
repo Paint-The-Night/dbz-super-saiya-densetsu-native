@@ -7,6 +7,7 @@ typedef struct {
   EnemyFormation groups[REV1_GROUPS];
   EnemyType types[REV1_ENEMIES];
   EnemyCatalog catalog;
+  uint8_t identities[128], alternateStrength[REV1_ENEMIES];
   GrowthPath growth[GROWTH_PATHS];
 } BattleAssets;
 

@@ -6,6 +6,7 @@
 static unsigned word(const uint8_t *p) { return p[0] + 256u * p[1]; }
 
 bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
+  memcpy(assets->identities, rom + 0x68200, sizeof assets->identities);
   for(unsigned i = 0; i < GROWTH_PATHS; i++) {
     GrowthPath *path = &assets->growth[i];
     *path = (GrowthPath){.minimum = i == 7 ? 17 : 0, .maximum = rom[0x1850e + i]};
@@ -31,11 +32,15 @@ bool load_battle_assets(BattleAssets *assets, const uint8_t *rom) {
     }
   }
   for(unsigned i = 0; i < REV1_ENEMIES; i++) {
+    unsigned moves = 0x020000 + word(rom + 0x137d2 + 2*i);
+    const uint8_t *list = lorom_span(rom, moves, 1);
+    if(!list || !lorom_span(rom, moves, 2 * list[0] + 2)) return false;
+    assets->alternateStrength[i] = list[2 * list[0] + 1];
     const uint8_t *p = rom + 0x13214 + i * 14;
     EnemyType *type = &assets->types[i];
     *type = (EnemyType){
       .school=p[0], .level=p[1], .hp=word(p+2), .power=word(p+4) + 65536u*p[6],
-      .ki=word(p+7), .attribute=p[9], .rating=p[10],
+      .ki=word(p+7), .defense=p[9], .rating=p[10],
       .experience=word(p+11) + 65536u*p[13]
     };
     const uint8_t *anchor = rom + 0xfd79 + 2 * i;

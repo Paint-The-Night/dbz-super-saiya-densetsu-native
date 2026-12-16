@@ -301,8 +301,8 @@ can defer dealing, so the individual steps are also callable separately.
 
 - $01:F692 selects a layout based on the number of enemies and whether
   the second slot is occupied. The 112 formations start at $02:BF0B.
-- $01:F719 reads 14-byte records at $02:B214. The names of the attribute
-  and rating fields are provisional. The final three bytes are unused
+- $01:F719 reads 14-byte records at $02:B214. Byte 9 supplies defense. The role
+  of the rating at byte 10 is still provisional. The final three bytes are unused
   by this step. For battle power, the game subtracts the two low packed
   decimal digits as a binary number, then adds or subtracts a variation
   from $01:F7F2. A base of 441 can produce 441 − 65 − 50 = 326.
@@ -395,6 +395,57 @@ Tests exercise the save, substitution and restore instructions for all
 112 groups and 256 flag values, skipping the nested drawing call in this
 test. The drawing tests exercise both choices independently. Which story
 events actually use each choice remains to be traced.
+
+## Damage and hit resolution
+
+The portable rules in `src/engine/combat.c` take combatants, two cards,
+attack modifiers and encounter rules. The host supplies them from the
+two active records at $1400 and $1440 during verification.
+
+1. `record_target` ($05:B760) starts at one. Repeating the same side
+   and slot increments the count even if a different fighter attacks.
+2. `calculate_damage` ($05:B801 and $05:B7FC) raises eligible fighters'
+   power by one quarter for a matching school or suit 7. The encoded
+   rank 8 counts as ten stars. The attack factor uses four plus the
+   attack rank times the strike strength. The defense factor uses five
+   plus the remaining defense stars after subtracting the attack count,
+   multiplied by defense and divided by ten. Integer divisions truncate.
+3. Add the attacker's effective power to its scaled attack, then subtract
+   the target's effective power. Divide this value by the target's scaled
+   defense after dividing that defense by eight (sixteen for $05:B7FC).
+   The cartridge uses a 40-bit dividend and caps the result at 24 bits.
+   The reported grade is the value at $05:B9BD before scene overrides.
+4. `apply_hit` follows $05:A46B. A protected target ignores the damage
+   and still undergoes a threshold check. Group $51 can leave the enemy
+   alive at one HP. Four types can end a fight with positive HP. The
+   caller handles defeat animations, roster changes and rewards.
+
+The reference CPU tests cover 10,752 target changes and repeats across
+all 14 slots, 16,384 damage cases and 4,160 HP changes. The victory replay
+checks both calculations and both HP changes. The escape replay expects
+zero of each. The tests cover the damage path after the game decides to
+apply a hit. Move selection, avoidance and follow-up effects remain
+separate from this formula.
+
+### Two-hit victory in portable C
+
+The second field test uses `tests/victory.inputs` and stops flight at the
+first encounter. It passes the selected group directly to
+`prepare_enemy_party`, using observed battle-entry seeds 5869 and 7FCD.
+The party has a single type 3 enemy with 45 HP, 338 power and defense 20.
+Its card comes from the enemy draw routine. The fixture supplies player
+cards, turn order and strike strength. The heroes' starting stats come
+from the first level of growth paths 0 and 2.
+
+| Strike | Effective power | Attack factor | Defense factor | Damage | HP left |
+|---|---:|---:|---:|---:|---:|
+| First | 520 | 36 | 12 | 37 | 8 |
+| Second | 408 | 32 | 10 | 31 | 0 |
+
+The C test records the defeat and distributes seven experience points
+to each hero. It executes no CPU instructions from the cartridge during
+this sequence. The test still uses scene timing fixtures and excludes
+the command UI, combat animation and battle-to-field transition.
 
 ## Experience and growth
 

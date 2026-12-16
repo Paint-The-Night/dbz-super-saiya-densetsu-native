@@ -14,7 +14,7 @@ enable_testing()
 add_library(dbz_engine STATIC
   src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
   src/engine/interaction.c src/engine/terrain.c src/engine/world.c src/engine/movement.c src/engine/flight.c
-  src/engine/battle.c src/engine/progression.c)
+  src/engine/battle.c src/engine/combat.c src/engine/progression.c)
 target_include_directories(dbz_engine PUBLIC src)
 add_executable(test-engine tests/test_engine.c)
 target_link_libraries(test-engine PRIVATE dbz_engine)
@@ -108,7 +108,8 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
   add_test(NAME battle_setup_equivalence COMMAND test-battle-rom "${DBZ_TEST_ROM}")
   add_executable(test-terrain-rom tests/test_terrain_rom.c)
   target_link_libraries(test-terrain-rom PRIVATE dbz_core)
-  add_test(NAME terrain_equivalence COMMAND test-terrain-rom "${DBZ_TEST_ROM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight-event.inputs")
+  add_test(NAME terrain_equivalence COMMAND test-terrain-rom "${DBZ_TEST_ROM}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight-event.inputs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/victory.inputs")
   add_executable(test-graphics-rom tests/test_graphics_rom.c)
   target_link_libraries(test-graphics-rom PRIVATE dbz_core)
   add_test(NAME graphics_equivalence COMMAND test-graphics-rom "${DBZ_TEST_ROM}")
