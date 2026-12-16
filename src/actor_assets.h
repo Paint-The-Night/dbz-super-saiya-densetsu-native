@@ -41,6 +41,7 @@ typedef struct {
  * Subsequent loads preserve tiles outside the new lists. */
 bool select_field_appearance(FieldAppearance *look, const uint8_t *rom, unsigned map,
                              int building, const StoryCursor *event, bool keepPlayer);
+bool load_field_palettes(Palette out[ACTOR_SLOTS], const uint8_t *rom, FieldAppearance look);
 bool load_field_sprites(FieldSpriteArt *out, const uint8_t *rom, FieldAppearance look);
 
 /* For actor art, supply scratch space. For a screen effect, supply the

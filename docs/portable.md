@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 27 calls to 23
+Every command now decodes. The test separately counts 21 calls to 18
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -149,6 +149,14 @@ interrupts the current script. Events 27, 72, 75 and 79 can end with
 `STORY_END_SIDE_EVENT`. This restores the saved event and command index,
 clears the battle restrictions and ends playback. It does not immediately
 execute the saved command. Only one interrupted event is stored.
+
+Event 75 starts a battle using the current opponent group. Set the group
+on the side event cursor before entering combat. `STORY_SIDE_BATTLE`
+keeps the opening suppressed and changes the escape rule to guaranteed.
+Call `prepare_side_battle` with the alternate portrait setting to choose
+variant 0 or 4. The host plays music 132 and starts the transition to
+state 2. After either battle result, call `resolve_story_battle` and
+`apply_story_view` to resume the event and clear travel mode.
 
 ### Story conditions
 
@@ -280,6 +288,18 @@ two saved destinations, both camera reset settings and both indoor states.
 Event 77 uses `choose_story_room`. On the left it saves the room number
 and ends the event with a transition into building 127. On the right it
 moves the player down two pixels and clears flag 23 before testing it.
+
+Event 23 refreshes characters inside a building. Event 18 refreshes
+outdoor characters and reloads the eight sprite palettes. Call
+`refresh_walkers` with a building ID indoors or -1 outside. Scenery
+changes survive the refresh. Use `load_field_palettes` for event 18
+to preserve sprite tiles. Event 48 calls `check_story_survivors` first.
+A living second enemy clears flag 29. Otherwise a living third enemy
+clears flag 28. Refresh outdoor characters only if the check returns true.
+
+In events 2 and 15, `STORY_SHOW_ENEMIES` makes the enemy display visible
+through `apply_story_view`. The host must also upload 2,048 bytes of
+prepared enemy graphics. The ROM test checks the queued transfer.
 
 For `STORY_CENTER_RETURN_VIEW`, call `center_return_view` with the
 player position. This computes a new camera position even if the player

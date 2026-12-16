@@ -1,4 +1,5 @@
 #include "story_assets.h"
+#include "object_assets.h"
 #include "actor_check.h"
 #include "terrain_assets.h"
 #include "dialogue_assets.h"
@@ -709,6 +710,92 @@ static void test_story_commands(void) {
           }
           break;
         }
+        case STORY_SHOW_ENEMIES: {
+          DialogueState view = {0};
+          ram[0x800] = trial*128;
+          ram[0xd74] = 1;
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(apply_story_view(&view, cue));
+          CHECK(view.enemiesVisible == !!(ram[0xea1]&128) && !ram[0xd74]);
+          unsigned entry = 0x800+8*trial;
+          CHECK(ram[entry] == 128 && ram[entry+2] == 0x68 && ram[entry+4] == 0x40);
+          CHECK(ram[entry+5] == 0x7e && cue.value == ram[entry+6]+256*ram[entry+7]);
+          break;
+        }
+        case STORY_SIDE_BATTLE: {
+          DialogueState view = {.travelMode=16};
+          ram[0x1bc] = view.travelMode;
+          ram[0x1e7] = trial;
+          ram[0xc41] = 64;
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(prepare_side_battle(&cursor, trial));
+          CHECK(cursor.escape == ESCAPE_GUARANTEED && ram[0xc41] == 32);
+          CHECK(cursor.variant == ram[0x164b] && ram[0x1306] == cue.detail);
+          CHECK(ram[0x24] == cue.value && ram[0x25] == 3 && ram[0x716] == 0xa1);
+          CHECK(!step_story(&cursor, &program, flags, &cue));
+          run(0x03ac41);
+          CHECK(resolve_story_battle(&cursor, trial));
+          CHECK(apply_story_view(&view, cue) && view.travelMode == ram[0x1bc]);
+          CHECK(!ram[0x1669] && !cursor.awaitingBattle);
+          break;
+        }
+        case STORY_CHECK_SURVIVORS: case STORY_REFRESH_ROOM_CAST: case STORY_REFRESH_FIELD_CAST: {
+          bool indoors = cue.op == STORY_REFRESH_ROOM_CAST;
+          unsigned cases = indoors ? BUILDING_COUNT : MAP_COUNT;
+          for(unsigned sample = 0; sample < cases; sample++) {
+            FieldObjects field = {.map=indoors ? 0 : sample,.ignoreObstacles=true};
+            field.objects[0] = (WorldObject){.occupied=true,.kind=30};
+            field.walkers[0] = (WorldObject){.occupied=true,.kind=5};
+            ram[0x1180] = 133;
+            memset(ram+0x1181, 0, WALKER_SLOTS*7-1);
+            ram[0x1a0] = field.map;
+            ram[0x1a1] = indoors ? 128 : 0;
+            ram[0x1bd] = sample;
+            ram[0x1d2] = trial+1;
+            ram[0x1d3] = sample%FIELD_ART_SETS;
+            memset(flags, trial ? 255 : 0, sizeof flags);
+            memcpy(ram+0x170, flags, sizeof flags);
+            bool refresh = true;
+            if(cue.op == STORY_CHECK_SURVIVORS) {
+              EnemyParty enemies = {0};
+              enemies.slots[1].hp = (sample&1) ? 256 : 0;
+              enemies.slots[2].hp = (sample&2) ? 1 : 0;
+              ram[0xe24] = enemies.slots[1].hp>>8;
+              ram[0xe43] = enemies.slots[2].hp;
+              refresh = check_story_survivors(&enemies, flags);
+            }
+            if(sample+1 == cases) {
+              run(0x03ac41);
+              run(0x03ac41);
+            } else {
+              run(indoors ? 0x03bf58 : cue.op == STORY_CHECK_SURVIVORS ? 0x03ce25 : 0x03d116);
+            }
+            CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+            if(refresh) CHECK(refresh_walkers(&field, rom, indoors ? (int)sample : -1, flags));
+            CHECK(field.objects[0].occupied && field.objects[0].kind == 30 && field.ignoreObstacles);
+            for(unsigned j = 0; j < WALKER_SLOTS; j++) {
+              unsigned slot = 0x1180+7*j;
+              WorldObject actor = field.walkers[j];
+              CHECK(actor.occupied == !!(ram[slot]&128));
+              if(!actor.occupied) continue;
+              CHECK(actor.kind == (ram[slot]&63) && actor.id == ram[slot+1]);
+              CHECK(same_point(slot+2, actor.position) && field.walkerFrames[j] == ram[slot+6]);
+            }
+            if(cue.op == STORY_REFRESH_FIELD_CAST) {
+              FieldAppearance look = {.playerArt=trial+1,.fieldArt=sample%FIELD_ART_SETS};
+              Palette palettes[ACTOR_SLOTS];
+              CHECK(load_field_palettes(palettes, rom, look));
+              for(unsigned j = 0; j < ACTOR_SLOTS; j++)
+                for(unsigned k = 0; k < PALETTE_COLORS; k++) {
+                  unsigned p = 0x300+32*j+2*k;
+                  CHECK(palettes[j].colors[k] == ram[p]+256*ram[p+1]);
+                }
+            }
+          }
+          break;
+        }
         case STORY_END_SIDE_EVENT: {
           ram[0x7be] = 6+trial;
           unsigned saved = data.offsets[program.entries[6+trial]] - (source-offset);
@@ -1285,7 +1372,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 27 && handlers == 23);
+  CHECK(scenes == 21 && handlers == 18);
   printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }

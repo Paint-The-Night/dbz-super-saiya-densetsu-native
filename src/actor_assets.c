@@ -222,19 +222,28 @@ static bool load_sprite_set(FieldSpriteArt *art, const uint8_t *rom, unsigned se
   return false;
 }
 
-bool load_field_sprites(FieldSpriteArt *out, const uint8_t *rom, FieldAppearance look) {
-  if(!out || !rom) return false;
-  FieldSpriteArt art = *out;
-  if(!load_sprite_set(&art, rom, look.playerArt) || !load_sprite_set(&art, rom, look.fieldArt))
+bool load_field_palettes(Palette out[ACTOR_SLOTS], const uint8_t *rom, FieldAppearance look) {
+  if(!out || !rom || look.playerArt >= FIELD_ART_SETS || look.fieldArt >= FIELD_ART_SETS)
     return false;
+  Palette palettes[ACTOR_SLOTS];
   for(unsigned i = 0; i < ACTOR_SLOTS; i++) {
     unsigned set = i < 4 ? look.fieldArt : look.playerArt;
     unsigned address = lorom_pointer(rom+0x37945+3*set);
     const uint8_t *colors = lorom_span(rom, address, 32*(i+1));
     if(!colors) return false;
     for(unsigned j = 0; j < PALETTE_COLORS; j++)
-      art.palettes[i].colors[j] = word(colors+32*i+2*j);
+      palettes[i].colors[j] = word(colors+32*i+2*j);
   }
+  for(unsigned i = 0; i < ACTOR_SLOTS; i++) out[i] = palettes[i];
+  return true;
+}
+
+bool load_field_sprites(FieldSpriteArt *out, const uint8_t *rom, FieldAppearance look) {
+  if(!out || !rom) return false;
+  FieldSpriteArt art = *out;
+  if(!load_sprite_set(&art, rom, look.playerArt) || !load_sprite_set(&art, rom, look.fieldArt))
+    return false;
+  if(!load_field_palettes(art.palettes, rom, look)) return false;
   *out = art;
   return true;
 }

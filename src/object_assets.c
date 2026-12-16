@@ -86,6 +86,22 @@ static bool load_characters(FieldObjects *field, const uint8_t *rom, unsigned li
   return ids[WALKER_SLOTS] == 255;
 }
 
+bool refresh_walkers(FieldObjects *field, const uint8_t *rom, int building,
+                     const uint8_t flags[STORY_BYTES]) {
+  if(!field || !rom || !flags || building < -1 || building >= BUILDING_COUNT) return false;
+  if(building < 0 && field->map >= MAP_COUNT) return false;
+  FieldObjects next = {0};
+  unsigned list = building < 0 ? field->map : (unsigned)building;
+  if(!load_characters(&next, rom, list, flags, building >= 0)) return false;
+  for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+    field->walkers[i] = next.walkers[i];
+    field->events[i] = next.events[i];
+    field->walkerFrames[i] = next.walkerFrames[i];
+    field->fixedWalkers[i] = next.fixedWalkers[i];
+  }
+  return true;
+}
+
 bool load_field_objects(FieldObjects *out, const uint8_t *rom, unsigned map,
                         const uint8_t flags[STORY_BYTES]) {
   if(map >= MAP_COUNT) return false;

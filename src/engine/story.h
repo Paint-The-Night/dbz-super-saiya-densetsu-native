@@ -55,7 +55,9 @@ typedef enum {
   STORY_TRAINING_BURST, STORY_RAISE_WALKER, STORY_FLICKER_WALKER,
   STORY_COUNT_LINES, STORY_GUEST_LINE,
   STORY_ASCEND_TO_ROOM, STORY_LOCKED_ARRIVAL, STORY_RETURN_TO_MAP,
-  STORY_ROOM_FORK, STORY_END_SIDE_EVENT, STORY_OP_COUNT
+  STORY_ROOM_FORK, STORY_END_SIDE_EVENT,
+  STORY_SHOW_ENEMIES, STORY_REFRESH_ROOM_CAST, STORY_REFRESH_FIELD_CAST,
+  STORY_CHECK_SURVIVORS, STORY_SIDE_BATTLE, STORY_OP_COUNT
 } StoryOp;
 
 typedef struct {
@@ -103,6 +105,8 @@ bool begin_story(StoryCursor *cursor, const StoryProgram *program, unsigned even
 bool begin_side_event(StoryCursor *cursor, const StoryProgram *program, unsigned event);
 bool step_story(StoryCursor *cursor, const StoryProgram *program,
                 uint8_t flags[32], StoryCommand *cue);
+/* A survivor in the second or third enemy slot triggers a field refresh. */
+bool check_story_survivors(const EnemyParty *enemies, uint8_t flags[32]);
 bool resolve_story_battle(StoryCursor *cursor, bool victory);
 
 enum { STORY_PATH_SEGMENTS = 5 };

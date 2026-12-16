@@ -1469,6 +1469,33 @@ static void test_burst_event(void) {
   CHECK(cursor.event == 70 && cursor.next == program.entries[70]);
 }
 
+static void test_side_battle(void) {
+  StoryAssets data;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  StoryProgram program = story_program(&data);
+  uint8_t flags[STORY_BYTES] = {0};
+  for(unsigned trial = 0; trial < 4; trial++) {
+    StoryCursor cursor;
+    StoryCommand cue;
+    DialogueState view = {0};
+    CHECK(begin_story(&cursor, &program, 48));
+    CHECK(begin_side_event(&cursor, &program, 75));
+    CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_WALK);
+    CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_TRAVEL_MODE);
+    CHECK(apply_story_view(&view, cue) && view.travelMode == 16);
+    CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_FIXED_BATTLE);
+    CHECK(cursor.escape == ESCAPE_BLOCKED);
+    CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_SIDE_BATTLE);
+    CHECK(cursor.escape == ESCAPE_GUARANTEED && cursor.suppressOpening);
+    CHECK(prepare_side_battle(&cursor, trial&1) && cursor.variant == 4*(trial&1));
+    CHECK(resolve_story_battle(&cursor, trial&2));
+    CHECK(apply_story_view(&view, cue) && !view.travelMode);
+    CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == STORY_END_SIDE_EVENT);
+    CHECK(cursor.ended && cursor.event == 48 && cursor.next == program.entries[48]);
+    CHECK(cursor.escape == ESCAPE_NORMAL && !cursor.suppressOpening);
+  }
+}
+
 static void test_room_routes(void) {
   StoryAssets data;
   CHECK(load_story_assets(&data, rom, 0x100000));
@@ -2052,6 +2079,7 @@ int main(int argc, char **argv) {
   test_reserve_training();
   test_story_conditions();
   test_burst_event();
+  test_side_battle();
   test_room_routes();
   test_room_and_cast();
   test_temporary_party();

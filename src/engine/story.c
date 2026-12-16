@@ -84,6 +84,15 @@ bool begin_side_event(StoryCursor *cursor, const StoryProgram *program, unsigned
   return true;
 }
 
+bool check_story_survivors(const EnemyParty *enemies, uint8_t flags[32]) {
+  if(!enemies || !flags) return false;
+  /* The second slot wins ties. The original tests HP alone. */
+  if(enemies->slots[1].hp) flags[3] &= ~32u;
+  else if(enemies->slots[2].hp) flags[3] &= ~16u;
+  else return false;
+  return true;
+}
+
 bool resolve_story_battle(StoryCursor *cursor, bool victory) {
   if(!cursor || !cursor->awaitingBattle) return false;
   if(victory) cursor->next = cursor->victory;
@@ -203,6 +212,12 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
     case STORY_SET_FLAGS:
       if(command.detail >= 32 || value > 255) return false;
       flags[command.detail] = value;
+      break;
+    case STORY_SIDE_BATTLE:
+      if(next.next >= program->count) return false;
+      next.escape = ESCAPE_GUARANTEED;
+      next.awaitingBattle = true;
+      next.victory = next.next;
       break;
     case STORY_BATTLE: case STORY_TRAINING_BATTLE:
       if(command.op == STORY_BATTLE) {

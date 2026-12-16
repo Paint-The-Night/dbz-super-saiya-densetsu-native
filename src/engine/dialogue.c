@@ -366,10 +366,18 @@ bool apply_story_condition(DialogueState *state, StoryCommand cue, uint8_t flags
   return true;
 }
 
+bool prepare_side_battle(StoryCursor *story, bool alternate) {
+  if(!story || !story->awaitingBattle || story->escape != ESCAPE_GUARANTEED) return false;
+  story->variant = alternate ? 4 : 0;
+  return true;
+}
+
 bool apply_story_view(DialogueState *state, StoryCommand cue) {
   if(!state) return false;
   switch(cue.op) {
     case STORY_RESET_TEXT_TIMER: state->textTimer = 0; break;
+    case STORY_SIDE_BATTLE: state->travelMode = 0; break;
+    case STORY_SHOW_ENEMIES: state->enemiesVisible = true; break;
     case STORY_HIDE_ENEMIES: state->enemiesVisible = false; break;
     case STORY_SAVE_VIEW:
       state->savedArrival = state->arrival;
