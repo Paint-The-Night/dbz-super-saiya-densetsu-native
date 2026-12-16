@@ -190,6 +190,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x1eb23, 0x30, NULL},
     {0x1ebc9, 0x58, NULL},
     {0x1ec63, 0x85, NULL},
+    {0x1ee2a, 0x49, NULL},
     {0x1ef1a, 0xf, NULL},
     {0x1effd, 0x24, NULL},
     {0x1f021, 0x2e, NULL},

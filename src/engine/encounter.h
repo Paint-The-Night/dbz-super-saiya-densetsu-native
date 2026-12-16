@@ -135,6 +135,7 @@ bool finish_ki_training(FieldParty *party);
 /* Apply the party changes for a story map. The late solo sequence checks
  * whether training is already complete. Return the script's party count,
  * or -1 without changing the party if required data is missing. */
+bool board_capsule(FieldParty *party, BattleRules rules, uint8_t flags[32]);
 int enter_story_map(FieldParty *party, BattleRules rules, unsigned map, bool trained);
 
 enum { TRAINING_HOUSES = 12, TRAINING_CHOICES = 8 };

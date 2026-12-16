@@ -189,6 +189,21 @@ static bool land_on_namek(FieldGame *game) {
          arrive(game, start, -1) && start_event(game, 18);
 }
 
+static bool enter_capsule(FieldGame *game) {
+  FieldBattle *battle = &game->battle;
+  Arrival room;
+  reset_chapter_flags(game->flags);
+  game->chapter.active = false;
+  game->chapter.directScene = 0;
+  game->training.trainingWins = 0;
+  game->look = (FieldAppearance){.playerKind=outdoor_art[20].player,
+                                 .playerArt=outdoor_art[20].player};
+  return board_capsule(&battle->party, battle_rules(&battle->rules), game->flags) &&
+         load_portrait(&battle->portraits[0], battle->party.heroes[0].type) &&
+         building_arrival(&room, 159, FACE_DOWN, true) && arrive(game, room, 159) &&
+         start_event(game, 80);
+}
+
 /* Narration leads into a scene, then the next narration. The fourth
  * scene uses battle text directly instead of field dialogue scripts. */
 static bool advance_chapter(FieldGame *game) {
@@ -206,6 +221,7 @@ static bool advance_chapter(FieldGame *game) {
     *talk = (ConversationView){.cursor.script=part->script};
     return show_page(game);
   }
+  if(game->chapter.narrating && direct == 21) return enter_capsule(game);
   game->chapter.narrating = false;
   if(!direct && part->mode == RETURN_TO_FIELD) {
     Arrival start;
@@ -338,6 +354,10 @@ static bool step_field_event(FieldGame *game) {
     game->tick++;
     return true;
   }
+  if(event->cast.walking) {
+    game->tick++;
+    return tick_cast(&event->cast, &rev1_story.paths[event->path]);
+  }
   if(event->walking) {
     StoryWalk *walk = &event->walk;
     if(!tick_story_walk(walk, &rev1_story.paths[event->path], &game->field.camera,
@@ -369,7 +389,16 @@ static bool step_field_event(FieldGame *game) {
   FieldLossRule rule;
   if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
   switch(cue.op) {
-    case STORY_SELECT_KIND: return true;
+    case STORY_SELECT_KIND: case STORY_HIDE_OBJECT_ON_RETURN:
+    case STORY_BATTLE_ANIMATION: return true;
+    case STORY_CHECK_MEMBER:
+      return apply_story_condition(&(DialogueState){.heroes=battle->party.heroes}, cue, game->flags);
+    case STORY_MOVE_ACTOR:
+      if(cue.detail >= REV1_PATHS) return false;
+      event->path = cue.detail;
+      return apply_cast_command(&event->cast, cue);
+    case STORY_PREPARE_TRANSITION: event->nextScene = cue.value; return true;
+    case STORY_SET_MAP: event->nextMap = cue.value; return true;
     case STORY_PLACE_ACTOR:
     case STORY_CLEAR_SCENE_ACTOR: case STORY_SHARED_PALETTE: return apply_cast_command(&event->cast, cue);
     case STORY_DIAGONAL_PASS: event->passing = true; return true;
@@ -494,6 +523,16 @@ static bool step_field_event(FieldGame *game) {
       return replace_screen_leader(&event->cast, &game->actors, cue) &&
              load_screen_tiles(event->intro.sprites.tiles, cue, 0);
     case STORY_TRANSITION:
+      if(event->cursor.event == 26) {
+        if(cue.value == 16) return true;
+        if(cue.value != 7 || event->nextScene != 21 || event->nextMap != 20) return false;
+        game->chapter.index = 14;
+        game->chapter.directScene = event->nextScene;
+        game->chapter.active = game->chapter.narrating = true;
+        game->tick = 0;
+        *talk = (ConversationView){.cursor.script=narrations[14].script};
+        return show_page(game);
+      }
       if(event->cursor.event == 10 || event->cursor.event == 17) {
         event->cast = (StoryCast){0};
         event->intro.active = false;
@@ -569,7 +608,7 @@ static bool step_field_event(FieldGame *game) {
     case STORY_TRAVEL_MODE: return cue.value == 16; /* Ground battle transition. */
     case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_INSERT: case STORY_FIXED_BATTLE:
       return true; /* Applied by step_story. */
-    case STORY_TRAINING_BURST:
+    case STORY_FIELD_BURST: case STORY_TRAINING_BURST:
       return begin_burst(&event->burst, cue.op, &event->cast, &game->objects, event->object);
     case STORY_OFFER_CARD:
       *talk = (ConversationView){.visible=true,.prompt=RESCUE_CARD,.held=FACE_NONE};
@@ -983,7 +1022,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
   advance_wait(&game->battle.rng);
-  if(game->chapter.active && game->talk.cursor.script == 88) game->tick++;
+  if(game->chapter.active && (game->talk.cursor.script == 88 || game->chapter.directScene == 21))
+    game->tick++;
   if(game->talk.visible && game->talk.prompt != READING) return step_prompt(game, controls);
   if(game->talk.visible) return !controls.interact || show_page(game);
   if(game->event.active && (!fighting || game->event.intro.active)) return step_field_event(game);
@@ -1011,7 +1051,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return true;
   }
   Arrival start;
-  if(controls.leave && game->building >= 0)
+  if(controls.leave && game->building >= 0 && game->building != 159)
     return building_return(&start, game->building) && arrive(game, start, -1);
   FieldInput input = {.direction=held,.action=controls.interact,.flight=controls.flight};
   const EncounterZone *zone = game->building < 0 && game->battle.zoneId ? &game->battle.zone : NULL;
@@ -1036,11 +1076,9 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->objects.map == 9 && game->building < 0 && !field->player.flying) {
     if(update.step.walker && update.step.contact.kind == CONTACT_EVENT &&
        update.step.contact.target == 23) return start_event(game, 23);
-    /* Preview the trigger without committing the pending ship transition. */
-    uint8_t flags[STORY_BYTES];
-    memcpy(flags, game->flags, sizeof flags);
-    NamekTrigger trigger = namek_field_event(field->player.position, flags, 0);
-    if(trigger.event == 22 || trigger.event == 25) return start_event(game, trigger.event);
+    NamekTrigger trigger = namek_field_event(field->player.position, game->flags, game->signalTimer);
+    game->signalTimer = trigger.timer;
+    if(trigger.event) return start_event(game, trigger.event);
   }
   if(game->objects.map == 5 && update.step.contact.kind == CONTACT_EVENT &&
      update.step.contact.target == 73) {
@@ -1063,7 +1101,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return true;
   }
   if(held != FACE_NONE) game->pose = 4 + 2*direction + phase;
-  if(game->building >= 0 && update.step.ground.enter && held == FACE_DOWN)
+  if(game->building >= 0 && game->building != 159 && update.step.ground.enter && held == FACE_DOWN)
     return building_return(&start, game->building) && arrive(game, start, -1);
   if(!controls.interact) return true;
   Contact contact = update.step.contact;

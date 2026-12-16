@@ -530,13 +530,16 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   ActorFrame frame = {0};
-  if(script == 99 || script == 100) {
+  if(script == 99 || script == 100 || script == 126) {
+    unsigned top = script == 126 ? 3 : 2;
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x], text_colors[7][3]);
-    if(!draw_village_scene(screen)) return false;
+    if(script == 126) {
+      if(!draw_capsule_scene(screen, game->tick)) return false;
+    } else if(!draw_village_scene(screen)) return false;
     ConversationView border = {0};
-    if(!draw_window(&border.page, 6, 2, 20, 16, false)) return false;
-    for(unsigned y = 16; y < 144; y++) {
+    if(!draw_window(&border.page, 6, top, 20, 16, false)) return false;
+    for(unsigned y = top*8; y < top*8+128; y++) {
       uint8_t pixels[FIELD_WIDTH];
       draw_text_row(pixels, &game->font, &border.page, y);
       for(unsigned x = 48; x < 208; x++)
@@ -701,7 +704,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
   if((game->event.burst.active || game->event.passing ||
       ((game->event.cursor.event == 17 || game->event.cursor.event == 19 ||
-        game->event.cursor.event == 25) &&
+        game->event.cursor.event == 25 || game->event.cursor.event == 26) &&
        game->event.cast.actors[0].present)) &&
      !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, false))
     return false;

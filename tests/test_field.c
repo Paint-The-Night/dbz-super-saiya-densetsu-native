@@ -806,6 +806,50 @@ static void six_star_cave(FieldGame *game, bool escape) {
   CHECK(step_field_game(game, wait) && !game->event.active);
 }
 
+static void return_to_ship(FieldGame *game, bool yamcha) {
+  static FieldScreen screen;
+  const FieldControls wait = {.direction=FACE_NONE};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero *hero = &game->battle.party.heroes[i];
+    if(hero->active && hero->path == 5) hero->withdrawn = !yamcha;
+  }
+  game->field.player.position = (WorldPoint){336,916};
+  game->field.camera.position = (WorldPoint){208,800};
+  game->field.clock.countdown = 255;
+  CHECK(step_field_game(game, wait));
+  CHECK(game->event.active && game->event.cursor.event == 26);
+  const unsigned scripts[] = {yamcha ? 210u : 304u,211,350,126,351};
+  unsigned pages = 0, last = 0;
+  bool fought = false;
+  for(unsigned i = 0; i < 2400 && game->event.active; i++) {
+    Encounter *fight = &game->battle.encounter;
+    FieldControls input = wait;
+    if(game->talk.visible) {
+      unsigned script = game->talk.cursor.script;
+      if(script != last) {
+        CHECK(pages < 5 && script == scripts[pages]);
+        if(!pages) CHECK(game->event.burst.elapsed == 128 && !game->objects.objects[22].occupied);
+        pages++;
+        last = script;
+      }
+      input.interact = script != 126 || game->tick >= 240;
+    } else if(fight->phase != NO_BATTLE) {
+      CHECK(fight->group == 37 && fight->enemies.slots[0].type == F_DODORIA);
+      CHECK(fight->storyEscape == ESCAPE_BLOCKED && fight->phase != DEFEAT);
+      fought = true;
+      input.autoFight = fight->phase == ENTER_COMMANDS;
+      input.interact = !input.autoFight;
+    }
+    CHECK(step_field_game(game, input));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(fought && pages == 5 && !game->event.active);
+  CHECK(game->objects.map == 62 && game->building == 159);
+  CHECK(game->field.player.position.x == 76 && game->field.player.position.y == 112);
+  Hero hero = game->battle.party.heroes[0];
+  CHECK(hero.type == F_GOKU57 && hero.level == 14 && !game->battle.party.heroes[1].active);
+}
+
 static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
   static FieldGame backup;
   static FieldScreen screen;
@@ -890,7 +934,21 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
       CHECK(game->bag.mode == BAG_BROWSE && render_field_game(game, screen));
       if(delay == 8 || delay == 16) meet_namekians(game, delay == 16);
       if(delay == 0 || delay == 4 || delay == 16) rescue_dende(game, delay == 4);
-      if(delay == 4) six_star_cave(game, true);
+      if(delay == 4 || delay == 16) six_star_cave(game, true);
+      if(delay == 4) {
+        /* The six-star ball and Dende alone do not unlock the ship. */
+        game->field.player.position = (WorldPoint){336,916};
+        game->field.camera.position = (WorldPoint){208,800};
+        CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE}));
+        CHECK(!game->event.active && !(game->flags[3]&1));
+      }
+      if(delay == 16) {
+        static FieldGame ready;
+        ready = *game;
+        return_to_ship(game, true);
+        *game = ready;
+        return_to_ship(game, false);
+      }
       if(delay == 32) {
         static FieldGame landing;
         landing = *game;

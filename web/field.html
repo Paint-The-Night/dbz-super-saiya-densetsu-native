@@ -107,7 +107,7 @@ function draw(){
   const next=api.field_location();
   if(next===place)return;
   place=next;
-  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',9:'Namek',10:'Dodoria',11:'Namek cave',12:'Namek cave',13:'Namek',56:'Damaged house',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
+  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',9:'Namek',10:'Dodoria',11:'Namek cave',12:'Namek cave',13:'Namek',14:'Namek',175:'Goku’s ship',56:'Damaged house',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
   el('hint').textContent=({
     0:'Walk down a little, then right to the door. Face up and confirm to enter. Fly north for a battle. Back stops flight.',
     1:'Choose a hero and a card, or use Auto at the first hero prompt. Confirm advances each action.',
@@ -123,6 +123,8 @@ function draw(){
     11:'Take the western tunnels south. Cross the long southern passage, then go north and stay clear of the rolling boulder.',
     12:'Continue north past the Dragon Ball to exit. If Cui is still alive, prepare for a battle outside.',
     13:'Find the cave entrance in the southwest, south of the damaged house. Land in front of it and walk north.',
+    14:'Return to the ship on the northwest coast. Land beside it to face Dodoria.',
+    175:'Advance the briefing with Z. The current story ends in the training room.',
     56:'Walk left around the table. Face the left jar by the cracked wall and confirm to search.',
     37:'Talk across the counter to recover HP and Ki. Back returns to King Kai’s planet.',
     20:'Confirm to advance the conversation. Win the fight to rescue Mr. Popo, then finish talking to receive the Gohan card.',

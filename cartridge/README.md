@@ -86,6 +86,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:EB23–EB52 | 01EB23–01EB52 | 48 | sparring.s, start Gohan at level 5 and heal Piccolo |
 | $03:EBC9–EC20 | 01EBC9–01EC20 | 88 | arrival.s, schedule Goku’s return and start event 78 |
 | $03:EC63–ECE7 | 01EC63–01ECE7 | 133 | arrival.s, restore the Namek team and start event 18 |
+| $03:EE2A–EE72 | 01EE2A–01EE72 | 73 | arrival.s, restore Goku and start event 80 |
 | $03:EF1A–EF28 | 01EF1A–01EF28 | 15 | sparring.s, clear chapter flags |
 | $03:EFFD–F020 | 01EFFD–01F020 | 36 | arrival.s, clear field and enemy teams |
 | $03:F021–F04E | 01F021–01F04E | 46 | field_events.s, party lookup and training session reset |
@@ -127,6 +128,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $08:BF20–CB6F | 043F20–044B6F | 3,152 | 217 compressed room tiles |
 | $08:DC00–DCFF | 045C00–045CFF | 256 | Field palette scheme 22 |
 | $08:DD44–DD83 | 045D44–045D83 | 64 | Text and card palettes |
+| $08:DD84–DDC3 | 045D84–045DC3 | 64 | Launch sky colors |
 | $08:DE84–DEC3 | 045E84–045EC3 | 64 | Namek sky colors |
 | $08:DF84–DFC3 | 045F84–045FC3 | 64 | Sky palettes |
 | $08:E9C4–EA03 | 0469C4–046A03 | 64 | Zarbon and Dodoria colors |
@@ -143,6 +145,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0A:839C–84FB | 05039C–0504FB | 352 | Upper sky |
 | $0A:86DA–890D | 0506DA–05090D | 564 | Sky, left |
 | $0A:890E–8B16 | 05090E–050B16 | 521 | Sky, right |
+| $0A:D200–D3B6 | 055200–0553B6 | 439 | Launch sky layout |
 | $0A:D9B7–DAE5 | 0559B7–055AE5 | 303 | Namek village sky layout |
 | $0A:E1D0–E3D6 | 0561D0–0563D6 | 519 | Compressed sky map |
 | $0A:F610–F88A | 057610–05788A | 635 | 31 Dodoria and party tiles |
@@ -164,8 +167,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $11:E400–E43F | 08E400–08E43F | 64 | Shoreline colors |
 | $11:E640–E67F | 08E640–08E67F | 64 | Cloud colors |
 | $11:EA00–FFFF | 08EA00–08FFFF | 5,632 | Field palette schemes 0–21 |
+| $13:AE64–B98D | 09AE64–09B98D | 2,858 | 169 capsule ship tiles |
 | $13:C87D–D1B9 | 09C87D–09D1B9 | 2,365 | Frieza and hover pod tiles |
 | $13:E542–E561 | 09E542–09E561 | 32 | Frieza and hover pod colors |
+| $13:E582–E5A1 | 09E582–09E5A1 | 32 | Star colors
+| $13:E5A2–E7BC | 09E5A2–09E7BC | 539 | 27 star tiles |
 | $13:E92A–E9C8 | 09E92A–09E9C8 | 159 | Snake Way and cloud tiles |
 | $13:E9C9–EA48 | 09E9C9–09EA48 | 128 | Snake Way palettes |
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
@@ -180,8 +186,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 3,822 bytes of assembled code and local tables, 60
-header and vector bytes, and 269,726 bytes produced by C. The same definitions drive the
+The output contains 3,895 bytes of assembled code and local tables, 60
+header and vector bytes, and 273,658 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

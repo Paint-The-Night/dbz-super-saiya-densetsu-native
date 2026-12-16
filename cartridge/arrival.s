@@ -250,3 +250,39 @@ landOnNamek:
     sta $01d3
     rtl
 .assert * = $03ece8, error, "Namek arrival size changed"
+
+.segment "CAPSULE_ARRIVAL"
+.org $03ee2a
+.a8
+.i16
+boardCapsule:
+    stz $0c3e
+    stz $01e2
+    stz $01d2
+    lda #13
+    sta $01d3
+    jsl clearFieldTeam
+    lda #$c0
+    sta f:$7e2800
+    ldy #0
+    tya
+    jsl $03e461
+    inc $01bb
+    lda $0180
+    beq @firstVisit
+    lda $0170
+    ora #2
+    sta $0170
+    bra @greeting
+@firstVisit:
+    lda #13
+    sec
+    sbc $0b02
+    sta $164d
+    stz $164c
+    jsl $03c64a
+@greeting:
+    lda #80
+    jsl $03f7de
+    rtl
+.assert * = $03ee73, error, "capsule arrival size changed"

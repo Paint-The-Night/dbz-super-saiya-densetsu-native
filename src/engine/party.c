@@ -546,6 +546,16 @@ int enter_story_map(FieldParty *party, BattleRules rules, unsigned map, bool tra
   return count;
 }
 
+bool board_capsule(FieldParty *party, BattleRules rules, uint8_t flags[32]) {
+  if(!party || !flags) return false;
+  FieldParty next = *party;
+  next.saved[PATH_GOKU].withdrawn = false;
+  if(enter_story_map(&next, rules, 20, flags[16] != 0) != 1) return false;
+  if(flags[16]) flags[0] |= 2;
+  *party = next;
+  return true;
+}
+
 bool new_game_party(FieldParty *party, BattleRules rules, const PlayerDeck *deck) {
   if(!party || !deck) return false;
   FieldParty start = {0};

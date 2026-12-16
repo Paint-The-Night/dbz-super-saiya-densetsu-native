@@ -74,7 +74,7 @@ typedef struct {
   } intro;
   StoryArt art;
   uint8_t tiles[2048];
-  unsigned delay, path;
+  unsigned delay, path, nextScene, nextMap;
   bool walking;
   FieldDamage damage;
   unsigned object;
@@ -116,7 +116,7 @@ typedef struct {
     HandChange change;
   } bag;
   uint16_t balance;
-  uint8_t flags[STORY_BYTES];
+  uint8_t flags[STORY_BYTES], signalTimer;
   unsigned tick, pose;
   struct {
     bool active, narrating;

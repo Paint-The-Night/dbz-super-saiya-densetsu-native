@@ -1,3 +1,4 @@
+#include "engine/roster.h"
 #include "engine/dialogue.h"
 #include "story_assets.h"
 #include "engine/encounter.h"
@@ -2391,6 +2392,26 @@ static void test_namek_triggers(void) {
   }
 }
 
+static void test_capsule_arrival(void) {
+  BattleRules rules = battle_rules(&check.assets);
+  for(unsigned wins = 0; wins <= 10; wins++) {
+    for(unsigned level = wins ? 14 : 1; level <= (wins ? 20u : 13u); level++) {
+      memset(ram, 0, sizeof ram);
+      FieldParty party = {0};
+      uint8_t flags[32] = {0};
+      CHECK(create_hero(&party.saved[0], rules.growth, rules.catalog, 0, level));
+      party.saved[0].type = F_GOKU57;
+      put_member(0x2800, party.saved[0]);
+      ram[0x180] = flags[16] = wins;
+      run(0x03ee2a);
+      CHECK(board_capsule(&party, rules, flags));
+      compare_member(0xb00, party.heroes[0]);
+      CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+      CHECK(ram[0x1bb] == 1 && ram[0x1d8] == 80 && ram[0x1648] == 128);
+    }
+  }
+}
+
 static void test_namek_arrival(void) {
   for(unsigned mask = 0; mask < (1u << ALLY_SLOTS); mask++) {
     for(unsigned radar = 0; radar < 2; radar++) {
@@ -2558,6 +2579,7 @@ int main(int argc, char **argv) {
   test_impacts();
   test_damage();
   test_goku_return_time();
+  test_capsule_arrival();
   test_namek_arrival();
   test_namek_triggers();
   test_cave_boulder();

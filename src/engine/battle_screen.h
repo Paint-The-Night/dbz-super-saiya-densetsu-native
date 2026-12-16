@@ -19,4 +19,11 @@ bool load_battle_sky(BattleImage *image);
 bool battle_card_tiles(uint16_t tiles[6][4], BattleCard card);
 bool draw_battle_card(BattleImage *image, const TextFont *font, BattleCard card,
                       unsigned left, unsigned top, uint16_t background);
+
+typedef struct {
+  uint8_t ship[169][8][8], stars[27][8][8];
+} CapsuleTiles;
+extern const uint16_t starColors[16], launchColors[32], launchSky[32][32];
+bool load_capsule_tiles(CapsuleTiles *tiles);
+bool draw_capsule_scene(uint8_t screen[][256][3], unsigned tick);
 #endif

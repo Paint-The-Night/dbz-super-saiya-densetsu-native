@@ -235,6 +235,26 @@ static bool pack_village(Section *out) {
   return out[0].length && out[1].length && out[2].length;
 }
 
+static bool pack_capsule(Section *out) {
+  static CapsuleTiles tiles;
+  static uint8_t ship[PACKED_CAPACITY(169*32)], stars[PACKED_CAPACITY(27*32)];
+  static uint8_t sky[PACKED_CAPACITY(2048)], colors[96];
+  if(!load_capsule_tiles(&tiles)) return false;
+  uint8_t page[2048];
+  for(unsigned y = 0; y < 32; y++)
+    for(unsigned x = 0; x < 32; x++) word(page+64*y+2*x, launchSky[y][x]);
+  for(unsigned i = 0; i < 16; i++) {
+    word(colors+2*i, starColors[i]);
+  }
+  for(unsigned i = 0; i < 32; i++) word(colors+32+2*i, launchColors[i]);
+  out[0] = (Section){0x9ae64, compress_tiles(tiles.ship, 169, 4, ship), ship};
+  out[1] = (Section){0x9e5a2, compress_tiles(tiles.stars, 27, 4, stars), stars};
+  out[2] = (Section){0x55200, pack_graphics(page, sizeof page, sky), sky};
+  out[3] = (Section){0x9e582, 32, colors};
+  out[4] = (Section){0x45d84, 64, colors+32};
+  return out[0].length && out[1].length && out[2].length;
+}
+
 bool pack_story(Section out[STORY_SECTIONS]) {
   static uint8_t program[END-DIRECTORY], powers[3*PICCOLO_POWER_ROWS], rewards[2*GRAVITY_ROWS];
   static uint8_t loss[32], masks[2][2*STORY_FADE_FRAMES];
@@ -276,5 +296,6 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   for(unsigned i = 0; i < 2; i++)
     for(unsigned j = 0; j < 8; j++) word(colors[i]+2*j, road_colors[i][j]);
   out[9] = (Section){0x9e9c9, sizeof colors, &colors[0][0]};
-  return pack_chase(out+10) && pack_pursuit(out+13) && pack_village(out+25);
+  return pack_chase(out+10) && pack_pursuit(out+13) && pack_village(out+25) &&
+         pack_capsule(out+31);
 }

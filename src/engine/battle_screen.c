@@ -1,4 +1,6 @@
 #include "battle_screen.h"
+#include "field_art.h"
+#include "actors.h"
 #include "graphics.h"
 #include <string.h>
 
@@ -283,4 +285,48 @@ const uint16_t road_colors[2][8] = {
 bool load_snake_way(uint8_t road[11][8][8], uint8_t goku[17][8][8]) {
   return road && goku && load_strips(road, 11, 4, snake_way, 2) &&
          load_strips(goku, 17, 16, flying_goku, 3);
+}
+
+#define RGB(r,g,b) ((r) | ((g)<<5) | ((b)<<10))
+#include "capsule_tiles.inc"
+#undef RGB
+
+bool load_capsule_tiles(CapsuleTiles *tiles) {
+  return load_strips(tiles->ship, 169, 16, capsuleRows, 22) &&
+         load_strips(tiles->stars, 27, 16, starRows, 4);
+}
+
+/* Scene 21. Keep the capsule centered as the city drops away. */
+bool draw_capsule_scene(uint8_t screen[][256][3], unsigned tick) {
+  CapsuleTiles tiles;
+  uint8_t sky[SKY_TILES][8][8];
+  if(!load_capsule_tiles(&tiles) || (tick < 192 && !load_sky_tiles(sky))) return false;
+  for(unsigned y = 24; y < 152; y++) {
+    for(unsigned x = 48; x < 208; x++) {
+      unsigned color;
+      if(tick < 192) {
+        unsigned v = (y+128-2*tick/3)%256;
+        unsigned cell = launchSky[v/8][x/8];
+        unsigned u = (x&7) ^ (cell&0x4000 ? 7 : 0);
+        unsigned ink = (cell&1023) < SKY_TILES ? sky[cell&1023][v%8][u] : 0;
+        color = launchColors[((cell>>10)&1)*16+ink];
+      } else {
+        unsigned t = tick-192;
+        unsigned near = (y-t)%256, far = (y-t/3)%256;
+        unsigned ink = tiles.stars[nearStars[near/8][x/8]][near%8][x%8];
+        if(!ink) ink = tiles.stars[distantStars[far/8][x/8]][far%8][x%8];
+        color = starColors[ink];
+      }
+      color_pixel(screen[y][x], color);
+    }
+  }
+  for(unsigned i = 0; i < sizeof capsule / sizeof capsule[0]; i++) {
+    const SpritePart *part = &capsule[i];
+    for(unsigned y = 0; y < 8; y++)
+      for(unsigned x = 0; x < 8; x++) {
+        unsigned ink = tiles.ship[part->tile][y][x];
+        if(ink) color_pixel(screen[97+part->dy+y][134+part->dx+x], field_colors[13][2].colors[ink]);
+      }
+  }
+  return true;
 }

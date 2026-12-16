@@ -164,8 +164,13 @@ southern corridor and go north past the rolling boulder. Follow the
 right wall around the rockfall. Touch the ball at (1408, 384), then
 continue north to leave. If you already defeated Cui on the surface
 near (592, 1336), you can leave safely. Otherwise he ambushes you
-outside. Escape is available only in the first encounter. Later
-events are still in development.
+outside. Escape is available only in the first encounter.
+
+After finding Cargo, meeting Tsumuri and Maima, rescuing Dende and
+getting the six-star ball, return to your ship on Namek. Land near
+(336, 916) to face Dodoria. You cannot flee this fight. Victory
+switches the story to Goku. The current route ends after his briefing
+in the ship’s training room.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -396,7 +401,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**273,608 bytes come from source.** The build copies 774,968 bytes from
+**277,613 bytes come from source.** The build copies 770,963 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

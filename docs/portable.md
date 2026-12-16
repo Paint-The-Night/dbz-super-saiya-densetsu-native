@@ -442,7 +442,7 @@ The map 9 village triggers on foot at 808 ≤ x < 960 and 256 ≤ y < 400
 while flag 7 is clear. The tests compare 1,536 combinations of flags
 and boundary positions with $03:F3A1, including the later event 25
 and 26 requests and the repeating signal outside the ship area. The
-player dispatches events 22 and 25. The ship transition remains pending.
+player dispatches all three events. The signal has no audio yet.
 
 The player recruits Dende and moves Cargo behind him if there is
 space. A Rev 1 check with all nine slots occupied showed Dende in
@@ -827,6 +827,25 @@ One avoids all damage by waiting at (1380, 1208) and using the
 second recess at (1380, 1167). The others exercise impact and retry.
 The animation uses the field clock. Exact timing across menus and
 random battles has not been compared with the console.
+
+### Return to the ship
+
+On foot on map 9, flags 0, 3, 7 and 27 unlock the rectangle
+312 ≤ X < 360 and 872 ≤ Y < 920. Event 26 sets flag 24, removes
+object 22 at the end of a 128-tick burst and checks for Yamcha.
+His availability selects script 210 or 304. Group 37 blocks escape.
+After victory, scripts 211 and 350 bracket the visitor’s descent.
+Path 4 takes the player offscreen. Scene 21 shows script 126 over
+a launch sky and two scrolling star layers. Motion and fades are
+approximate. The intermediate battle animation is omitted.
+
+Map 20 restores Goku alone, then places him in building 159 on map
+62 at (76, 112), facing down. Event 80 gives his briefing. The CPU
+test compares arrival at $03:EE2A for 13 starting levels and 70
+return combinations. The field test visits the ship after the cave
+with and without the earlier village events, then checks both Yamcha
+branches through the briefing. It places the party by the ship and
+uses the same boosted combat levels as the cave test.
 
 ### Screen actors
 
