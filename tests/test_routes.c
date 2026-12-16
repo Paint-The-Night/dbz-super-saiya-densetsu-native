@@ -1044,6 +1044,57 @@ static void test_scene_battle(void) {
 
 /* Follow the event across repeated visits. Battle results are supplied
  * at the script boundary so the test isolates the training rules. */
+/* Event 60 branches on prior visits and the presence of path two. */
+static void test_training_scene(void) {
+  StoryAssets data;
+  BattleAssets assets;
+  CHECK(load_story_assets(&data, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom));
+  StoryProgram program = story_program(&data);
+  for(unsigned trial = 0; trial < 4; trial++) {
+    uint8_t flags[STORY_BYTES] = {8}, count = 1;
+    flags[2] = trial&1;
+    flags[19] = trial&2 ? 4 : 0;
+    FieldParty party = {0};
+    CHECK(recruit_hero(&party, battle_rules(&assets), 2, 1) == 0);
+    DialogueState view = {.heroes=party.heroes};
+    FieldObjects field = {0};
+    field.walkers[0] = (WorldObject){.occupied=true,.kind=39};
+    field.walkers[1] = (WorldObject){.occupied=true,.kind=40};
+    StoryCursor cursor;
+    CHECK(begin_story(&cursor, &program, 60));
+    unsigned uploads = 0, lastMessage = 0;
+    for(unsigned i = 0; !cursor.ended && i < 80; i++) {
+      StoryCommand cue;
+      CHECK(step_story(&cursor, &program, flags, &cue));
+      switch(cue.op) {
+        case STORY_CENTER_RETURN_VIEW: center_return_view(&view, (WorldPoint){650,730}); break;
+        case STORY_CHECK_MEMBER: CHECK(apply_story_condition(&view, cue, flags)); break;
+        case STORY_TRAIN_HERO:
+          CHECK(apply_story_party(&party, battle_rules(&assets), cue, &count));
+          break;
+        case STORY_FLASH_PALETTE: {
+          PaletteFlash flash;
+          uint16_t colors[FLASH_COLORS] = {1234};
+          begin_palette_flash(&flash, colors);
+          while(flash.active) uploads += tick_palette_flash(&flash, colors);
+          CHECK(colors[0] == 1234);
+          break;
+        }
+        case STORY_DISMISS_WALKERS: CHECK(apply_story_actor(&field, cue, NULL)); break;
+        case STORY_DIALOGUE: lastMessage = cue.value; break;
+        case STORY_SCENE: CHECK(false); break;
+        default: break;
+      }
+    }
+    CHECK(cursor.ended && lastMessage == 270 && uploads == 28);
+    CHECK(view.camera.x == 522 && view.camera.y == 610);
+    CHECK(!field.walkers[0].occupied && field.walkers[1].occupied);
+    CHECK(party.heroes[0].level == (trial&1 ? 4 : 6));
+    CHECK(!!(flags[0]&128) == (trial == 2));
+  }
+}
+
 static void test_gravity_route(void) {
   StoryAssets story;
   BattleAssets assets;
@@ -1606,6 +1657,7 @@ int main(int argc, char **argv) {
   test_recruitment_events();
   test_scripted_flight();
   test_gravity_route();
+  test_training_scene();
   test_story_conditions();
   test_saiyan_branches();
   test_scene_battle();

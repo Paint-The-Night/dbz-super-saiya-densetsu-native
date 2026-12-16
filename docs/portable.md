@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Every command now decodes. The test separately counts 93 calls to 68
+Every command now decodes. The test separately counts 71 calls to 58
 distinct scene routines still emitted as generic `STORY_SCENE` requests.
 These require host work, as do presentation cues for sound, timing and
 transitions. The explicit phase clear in event 17 decodes as a no-op
@@ -260,6 +260,18 @@ used by dialogue. Both map changes in event 52 specify the camera's
 upper left corner. The arrival point is 128 pixels right and 120 pixels
 down. Loading the new map remains a host operation.
 
+For `STORY_CENTER_RETURN_VIEW`, call `center_return_view` with the
+player position. This computes a new camera position even if the player
+has moved away from the screen center. `capture_story_view` preserves
+the current camera instead. Both use 16-bit coordinates. For the
+`STORY_STAGE_PAIR` cue in event 52, call both `apply_story_view` and
+`apply_cast_command`. The first sets the return position and travel
+mode. The second places the two characters in slots zero and one.
+
+For a scene transition, `value` selects the next state. A nonzero
+`detail` supplies the transition effect for phase three. The host
+still performs the transition.
+
 Use `apply_appearance` for changes to the player and field graphics.
 `select_field_appearance` chooses the active sets using the map, building,
 current event and player override. Event 72 uses ordinary travel rules.
@@ -282,6 +294,19 @@ commands to `apply_cast_command`. Placement takes the first free slot.
 For movement, call `tick_cast` with the selected path until `walking`
 clears. The original drawing routine at $03:B588 stops at the first
 vacancy, even if a later slot is occupied.
+
+Events 49 and 50 position two walkers eight pixels to either side of
+the player and 24 pixels above. Pass the flanking cue and player query
+to `apply_story_actor`. Call `save_story_walkers` at the later save cue.
+The event cursor retains both positions.
+
+For the white flash in event 60, pass the current 64 colors to
+`begin_palette_flash` and call `tick_palette_flash` while active. The
+game requests 28 palette uploads over 112 frames. One more tick restores
+the original buffer without an upload. The CPU test checks every color
+and upload request. The route test exercises the two training amounts,
+the story flag that depends on the larger award, and walker removal.
+It supplies the party and prior visit flags at the start of the event.
 
 Screen characters use a separate set of eight slots. Pass the show cue
 to `show_screen_actor` with the loaded actor assets. The cue names a

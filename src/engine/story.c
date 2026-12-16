@@ -1,7 +1,20 @@
 #include "story.h"
 
+bool save_story_walkers(StoryCursor *cursor, const FieldObjects *field) {
+  if(!cursor || !field) return false;
+  for(unsigned i = 0; i < 2; i++) cursor->savedWalkers[i] = field->walkers[i].position;
+  return true;
+}
+
 bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQuery *player) {
   if(!field) return false;
+  if(cue.op == STORY_FLANK_PLAYER) {
+    if(!player) return false;
+    WorldPoint p = player->position;
+    field->walkers[0].position = (WorldPoint){p.x-8,p.y-24};
+    field->walkers[1].position = (WorldPoint){p.x+8,p.y-24};
+    return true;
+  }
   if(cue.op == STORY_CLEAR_OBJECT) {
     if(cue.value >= WORLD_SLOTS) return false;
     field->objects[cue.value].occupied = false;
@@ -15,7 +28,8 @@ bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQ
     }
     return true;
   }
-  if(cue.op == STORY_REMOVE_ACTOR || cue.op == STORY_REMOVE_KIND) {
+  if(cue.op == STORY_REMOVE_ACTOR || cue.op == STORY_REMOVE_KIND ||
+     cue.op == STORY_DISMISS_WALKERS) {
     for(unsigned i = 0; i < WALKER_SLOTS; i++) {
       if(field->walkers[i].occupied && field->walkers[i].kind == cue.value) {
         field->walkers[i].occupied = false;
@@ -79,6 +93,13 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
       break;
     case STORY_WALK: case STORY_MOVE_ACTOR:
       next.cameraLocked = false;
+      break;
+    case STORY_FLANK_PLAYER:
+      next.inserts[0] = (flags[3]&16) ? 0x802e : 0x802b;
+      break;
+    case STORY_SET_RETURN_VIEW: flags[19] |= 4; break;
+    case STORY_DISMISS_WALKERS:
+      if((flags[19]&4) && next.levelGain >= 4) flags[0] |= 128;
       break;
     case STORY_SELECT_KIND: next.selectedKind = value; break;
     case STORY_REMOVE_KIND:
@@ -274,6 +295,10 @@ bool apply_cast_command(StoryCast *cast, StoryCommand cue) {
   if(!cast || cast->walking) return false;
   unsigned slot = cue.value;
   switch(cue.op) {
+    case STORY_STAGE_PAIR:
+      cast->actors[0] = (SceneActor){.present=true,.kind=29,.motion={.position={656,1104}}};
+      cast->actors[1] = (SceneActor){.present=true,.kind=39,.motion={.position={624,1136}}};
+      break;
     case STORY_PLACE_ACTOR:
       if(cue.value > 63) return false;
       slot = 0;
@@ -323,9 +348,35 @@ bool tick_story_art(StoryArt *art, const StoryFade *fade, uint8_t *out, size_t c
   return true;
 }
 
+void begin_palette_flash(PaletteFlash *flash, const uint16_t colors[FLASH_COLORS]) {
+  flash->active = true;
+  flash->remaining = FLASH_FRAMES;
+  for(unsigned i = 0; i < FLASH_COLORS; i++) flash->original[i] = colors[i];
+}
+
+bool tick_palette_flash(PaletteFlash *flash, uint16_t colors[FLASH_COLORS]) {
+  if(!flash->active) return false;
+  if(!flash->remaining) {
+    flash->active = false;
+    for(unsigned i = 0; i < FLASH_COLORS; i++) colors[i] = flash->original[i];
+    return false;
+  }
+  flash->remaining--;
+  if(flash->remaining%4) return false;
+  bool white = flash->remaining%8 == 0;
+  for(unsigned i = 0; i < FLASH_COLORS; i++)
+    colors[i] = white ? 0x7fff : flash->original[i];
+  return true;
+}
+
 bool apply_appearance(FieldAppearance *look, StoryCommand cue) {
   if(!look || cue.value > 255) return false;
   switch(cue.op) {
+    case STORY_SAVE_FIELD_ART:
+      look->savedFieldArt = look->fieldArt;
+      look->playerArt = look->replacement = 0;
+      look->overridePlayer = true;
+      break;
     case STORY_PLAYER_ART: look->playerArt = cue.value; break;
     case STORY_FIELD_ART: look->fieldArt = cue.value; break;
     case STORY_PLAYER_KIND: look->playerKind = cue.value; break;

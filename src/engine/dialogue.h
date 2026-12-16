@@ -62,7 +62,7 @@ typedef struct {
   uint8_t scene, map, acceptanceFlag, quantity;
   bool indoors, enemiesVisible;
   uint8_t textTimer;
-  uint8_t recentMaps[3], battleRound, trainingWins;
+  uint8_t recentMaps[3], battleRound, trainingWins, travelMode;
   uint8_t building, contactKind, zone, battleCount, battleMode;
   uint8_t stake, trainingAccess, gravity, sessionsLeft, trainingMatch;
   uint16_t prize;
@@ -93,6 +93,7 @@ bool select_battle_intro(BattleIntro *out, StoryCursor *story, const Hero heroes
  * active roster, including fallen heroes only when detail is zero. */
 bool apply_story_condition(DialogueState *state, StoryCommand cue, uint8_t flags[32]);
 bool apply_story_view(DialogueState *state, StoryCommand cue);
+void center_return_view(DialogueState *state, WorldPoint player);
 void capture_story_view(DialogueState *state, const FieldState *field);
 
 enum { GRAVITY_ROWS = 10 };

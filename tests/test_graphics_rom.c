@@ -314,7 +314,7 @@ static void compare_story_view(StoryCommand cue) {
   CHECK(ram[0xd87] == view.contactKind && ram[0xd8b] == view.zone);
   CHECK(ram[0x1ae] == view.battleMode && ram[0x1b0] == view.battleCount);
   CHECK(ram[0x1d6] == view.trainingAccess && ram[0x1e4] == view.sessionsLeft);
-  CHECK(ram[0xd53] == view.reward);
+  CHECK(ram[0xd53] == view.reward && ram[0x1bc] == view.travelMode);
   CHECK(view.textTimer == ram[0x725] && view.enemiesVisible == !!ram[0xea1]);
 }
 
@@ -562,8 +562,11 @@ static void test_story_commands(void) {
       uint8_t flags[32];
       memset(flags, trial ? 255 : 0, sizeof flags);
       if(command.op == STORY_GRAVITY_REMAINING) flags[16] = trial*5;
+      if(command.op == STORY_DISMISS_WALKERS) flags[0] = 0;
       memcpy(ram+0x170, flags, sizeof flags);
       cursor = (StoryCursor){.next=i};
+      if(command.op == STORY_DISMISS_WALKERS)
+        cursor.levelGain = ram[0x164d] = 3+trial;
       StoryCommand cue;
       if(command.op == STORY_UNKNOWN) {
         CHECK(!step_story(&cursor, &program, flags, &cue) && cursor.next == i);
@@ -609,6 +612,90 @@ static void test_story_commands(void) {
           run(0x03ac41);
           CHECK(!ram[0x1da]);
           break;
+        case STORY_FLASH_PALETTE: {
+          PaletteFlash flash;
+          uint16_t colors[FLASH_COLORS];
+          for(unsigned j = 0; j < FLASH_COLORS; j++) {
+            colors[j] = j*501+trial;
+            ram[0x240+2*j] = colors[j];
+            ram[0x241+2*j] = colors[j]>>8;
+          }
+          run(0x03ac41);
+          run(0x03ac41);
+          begin_palette_flash(&flash, colors);
+          for(unsigned frame = 0; frame <= FLASH_FRAMES; frame++) {
+            unsigned before = ram[0x715];
+            run(0x03ac41);
+            CHECK(tick_palette_flash(&flash, colors) == (ram[0x715] != before));
+            CHECK(flash.remaining == ram[0x1649] && flash.active == !!ram[0x1669]);
+            for(unsigned j = 0; j < FLASH_COLORS; j++)
+              CHECK(colors[j] == ram[0x240+2*j]+256*ram[0x241+2*j]);
+          }
+          CHECK(!flash.active && ram[0x715] == 28);
+          break;
+        }
+        case STORY_SAVE_FIELD_ART: {
+          FieldAppearance look = {.fieldArt=9+trial,.playerArt=7,.replacement=5};
+          ram[0x1d3] = look.fieldArt;
+          ram[0x1d2] = look.playerArt;
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(apply_appearance(&look, cue));
+          CHECK(look.playerArt == ram[0x1d2] && look.fieldArt == ram[0x1d3]);
+          CHECK(look.overridePlayer && 128+look.replacement == ram[0x1d4]);
+          CHECK(look.savedFieldArt == ram[0x1d5]);
+          break;
+        }
+        case STORY_FLANK_PLAYER: case STORY_SAVE_WALKERS: case STORY_DISMISS_WALKERS: {
+          FieldObjects field = {0};
+          InteractionQuery player = {.position=trial ? (WorldPoint){6,17} : (WorldPoint){630,740}};
+          write_point(0x1a2, player.position);
+          for(unsigned j = 0; j < WALKER_SLOTS; j++) {
+            WorldObject *walker = &field.walkers[j];
+            walker->position = (WorldPoint){300+16*j,460-j};
+            walker->occupied = true;
+            walker->kind = 39+j%2;
+            ram[0x1180+7*j] = 128+walker->kind;
+            write_point(0x1182+7*j, walker->position);
+          }
+          run(0x03ac41);
+          run(0x03ac41);
+          if(cue.op == STORY_SAVE_WALKERS) {
+            CHECK(save_story_walkers(&cursor, &field));
+            for(unsigned j = 0; j < 2; j++) CHECK(same_point(0x2ae0+4*j, cursor.savedWalkers[j]));
+          } else CHECK(apply_story_actor(&field, cue, &player));
+          for(unsigned j = 0; j < WALKER_SLOTS; j++) {
+            CHECK(same_point(0x1182+7*j, field.walkers[j].position));
+            CHECK(field.walkers[j].occupied == !!ram[0x1180+7*j]);
+          }
+          CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+          CHECK(cursor.inserts[0] == ram[0x1640]+256*ram[0x1641]);
+          break;
+        }
+        case STORY_STAGE_PAIR: case STORY_SET_RETURN_VIEW: case STORY_CENTER_RETURN_VIEW: {
+          DialogueState view = {0};
+          WorldPoint player = trial ? (WorldPoint){65,70} : (WorldPoint){1440,818};
+          write_point(0x1a2, player);
+          run(0x03ac41);
+          run(0x03ac41);
+          if(cue.op == STORY_CENTER_RETURN_VIEW) center_return_view(&view, player);
+          else CHECK(apply_story_view(&view, cue));
+          if(cue.op == STORY_STAGE_PAIR) {
+            StoryCast cast = {0};
+            CHECK(apply_cast_command(&cast, cue));
+            for(unsigned j = 0; j < 2; j++) {
+              SceneActor actor = cast.actors[j];
+              CHECK(actor.present && ram[0x1671+7*j] == 128+actor.kind);
+              CHECK(same_point(0x1673+7*j, actor.motion.position));
+              CHECK(ram[0x1677+7*j] == 2*actor.motion.facing);
+            }
+            compare_cast(&cast, view.camera, trial*16, false);
+          }
+          CHECK(view.travelMode == ram[0x1bc]);
+          CHECK(same_point(0x1aa, view.arrival) && same_point(0x1a6, view.camera));
+          CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+          break;
+        }
         case STORY_CAPTURE_VIEW: {
           FieldState field = {.player={.position={1100,800}},.camera={.position={970,670}}};
           DialogueState view = {0};
@@ -718,7 +805,7 @@ static void test_story_commands(void) {
           CHECK(apply_story_actor(&field, cue, NULL) && field.objects[0].occupied == !!ram[0x1000]);
           break;
         }
-        case STORY_RESET_TEXT_TIMER: case STORY_HIDE_ENEMIES:
+        case STORY_TRAVEL_MODE: case STORY_RESET_TEXT_TIMER: case STORY_HIDE_ENEMIES:
         case STORY_SAVE_VIEW: case STORY_RESTORE_VIEW: case STORY_MAP_CHANGE:
         case STORY_SET_MAP: case STORY_SET_BUILDING: case STORY_LEAVE_ROOM:
         case STORY_CLEAR_CONTACT: case STORY_RESET_ZONE: case STORY_RESET_BATTLE_MODE:
@@ -860,6 +947,7 @@ static void test_story_commands(void) {
           run(0x03ac41);
           if(rom[0x28000+source] == 27) run(0x03ac41);
           CHECK((ram[0x24]&127) == cue.value);
+          if(cue.detail) CHECK(ram[0x716] == cue.detail && ram[0x25] == 3);
           break;
         case STORY_RESTORE_HERO: {
           FieldParty party = {0};
@@ -919,7 +1007,7 @@ static void test_story_commands(void) {
   CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
 
   CHECK(!unknown);
-  CHECK(scenes == 93 && handlers == 68);
+  CHECK(scenes == 71 && handlers == 58);
   printf("Host scene calls: %u across %u handlers\n", scenes, handlers);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }

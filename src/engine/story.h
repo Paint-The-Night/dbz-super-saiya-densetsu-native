@@ -40,7 +40,10 @@ typedef enum {
   STORY_REPLACE_KIND, STORY_CLEAR_WALKERS, STORY_RECORD_MAP,
   STORY_SNAPSHOT_PARTY, STORY_MOVE_GUEST_BACK, STORY_CHECK_MEMBER,
   STORY_CHECK_PROGRESS, STORY_TIMED_TRAINING, STORY_COUNT_WIN, STORY_TRADE_PAIR,
-  STORY_REMOVE_DRAGON_BALLS, STORY_CHECK_CARD, STORY_OP_COUNT
+  STORY_REMOVE_DRAGON_BALLS, STORY_CHECK_CARD,
+  STORY_FLANK_PLAYER, STORY_SET_RETURN_VIEW, STORY_SAVE_FIELD_ART,
+  STORY_CENTER_RETURN_VIEW, STORY_DISMISS_WALKERS, STORY_STAGE_PAIR,
+  STORY_FLASH_PALETTE, STORY_SAVE_WALKERS, STORY_OP_COUNT
 } StoryOp;
 
 typedef struct {
@@ -72,9 +75,12 @@ typedef struct {
   bool hideObjectOnReturn;
   uint8_t number[3];
   uint16_t inserts[3];
+  WorldPoint savedWalkers[2];
 } StoryCursor;
 
-/* Only the face-player cue requires a player query. */
+/* Facing and flanking use the player query. Saving positions also
+ * needs the event cursor, so it has a separate entry point. */
+bool save_story_walkers(StoryCursor *cursor, const FieldObjects *field);
 bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQuery *player);
 
 /* Fetch one command per call. The host runs each cue before requesting
@@ -111,12 +117,24 @@ bool tick_story_walk(StoryWalk *walk, const StoryPath *path, FollowCamera *camer
                      const Terrain *map, unsigned frame);
 
 typedef struct {
-  uint8_t playerArt, fieldArt, playerKind;
+  uint8_t playerArt, fieldArt, playerKind, savedFieldArt;
   bool overridePlayer;
   uint8_t replacement;
 } FieldAppearance;
 
 bool apply_appearance(FieldAppearance *look, StoryCommand cue);
+
+enum { FLASH_COLORS = 64, FLASH_FRAMES = 112 };
+typedef struct {
+  uint16_t original[FLASH_COLORS];
+  unsigned remaining;
+  bool active;
+} PaletteFlash;
+
+/* Tick while active. True requests a palette upload. The last tick
+ * restores the original colors in memory without another upload. */
+void begin_palette_flash(PaletteFlash *flash, const uint16_t colors[FLASH_COLORS]);
+bool tick_palette_flash(PaletteFlash *flash, uint16_t colors[FLASH_COLORS]);
 
 enum { STORY_FADE_FRAMES = 15 };
 typedef enum { FADE_OUT, FADE_IN } FadeDirection;

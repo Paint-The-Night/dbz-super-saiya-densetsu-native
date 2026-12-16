@@ -103,6 +103,7 @@ static StoryCommand assignment(unsigned field, unsigned value) {
 static StoryCommand scene_command(unsigned scene) {
   static const StoryCommand scenes[] = {
     [0] = {.op=STORY_FACE_PLAYER},
+    [7] = {.op=STORY_TRANSITION,.detail=0xa1},
     [9] = {.op=STORY_TAKE_OFF},
     [10] = {.op=STORY_LAND},
     [18] = {.op=STORY_FIXED_BATTLE},
@@ -113,11 +114,14 @@ static StoryCommand scene_command(unsigned scene) {
     [29] = {.op=STORY_REMOVE_KIND,.value=4,.detail=1},
     [31] = {.op=STORY_MERGE_FLAGS,.detail=19},
     [32] = {.op=STORY_RECORD_MAP},
+    [40] = {.op=STORY_FLANK_PLAYER},
     [42] = {.op=STORY_SNAPSHOT_PARTY},
     [45] = {.op=STORY_CLEAR_WALKERS},
+    [47] = {.op=STORY_TRANSITION,.value=8,.detail=0x82},
     [51] = {.op=STORY_CHECK_MEMBER,.value=2,.target=1},
-    [55] = {.op=STORY_TRANSITION,.value=6},
+    [55] = {.op=STORY_TRANSITION,.value=6,.detail=0x82},
     [56] = {.op=STORY_TRAIN_HERO},
+    [57] = {.op=STORY_SET_RETURN_VIEW,.position={448,528}},
     [71] = {.op=STORY_CHECK_PROGRESS},
     [73] = {.op=STORY_MOVE_GUEST_BACK,.value=12},
     [75] = {.op=STORY_TIMED_TRAINING,.value=132},
@@ -129,8 +133,14 @@ static StoryCommand scene_command(unsigned scene) {
     [82] = {.op=STORY_GRAVITY_REWARD},
     [83] = {.op=STORY_GRAVITY_REMAINING},
     [90] = {.op=STORY_REMOVE_HERO},
+    [92] = {.op=STORY_SAVE_FIELD_ART},
+    [93] = {.op=STORY_CENTER_RETURN_VIEW},
+    [94] = {.op=STORY_DISMISS_WALKERS,.value=39},
+    [98] = {.op=STORY_STAGE_PAIR,.position={512,1024},.value=16},
     [100] = {.op=STORY_TRADE_PAIR},
+    [101] = {.op=STORY_FLASH_PALETTE},
     [104] = {.op=STORY_REMOVE_DRAGON_BALLS},
+    [105] = {.op=STORY_SAVE_WALKERS},
     [106] = {.op=STORY_CHECK_CARD,.value=23},
   };
   if(scene < sizeof scenes/sizeof *scenes && scenes[scene].op != STORY_UNKNOWN)

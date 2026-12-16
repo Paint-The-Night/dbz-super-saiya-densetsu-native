@@ -282,6 +282,11 @@ bool select_battle_intro(BattleIntro *out, StoryCursor *story, const Hero heroes
   return true;
 }
 
+void center_return_view(DialogueState *state, WorldPoint player) {
+  state->arrival = player;
+  state->camera = (WorldPoint){player.x-128,player.y-120};
+}
+
 void capture_story_view(DialogueState *state, const FieldState *field) {
   state->arrival = field->player.position;
   state->camera = field->camera.position;
@@ -374,10 +379,12 @@ bool apply_story_view(DialogueState *state, StoryCommand cue) {
       state->arrival = state->savedArrival;
       state->camera = state->savedCamera;
       break;
-    case STORY_MAP_CHANGE:
+    case STORY_TRAVEL_MODE: state->travelMode = cue.value; break;
+    case STORY_STAGE_PAIR: case STORY_SET_RETURN_VIEW: case STORY_MAP_CHANGE:
+      if(cue.op == STORY_STAGE_PAIR) state->travelMode = cue.value;
+      if(cue.op == STORY_MAP_CHANGE) state->map = cue.value;
       state->camera = cue.position;
       state->arrival = (WorldPoint){cue.position.x+128, cue.position.y+120};
-      state->map = cue.value;
       break;
     case STORY_SET_MAP: state->map = cue.value; break;
     case STORY_SET_BUILDING: state->building = cue.value; break;
