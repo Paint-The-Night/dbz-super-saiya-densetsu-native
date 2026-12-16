@@ -283,7 +283,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe8e7b, sizeof profiles.boosts, profiles.boosts}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
-  Section sections[FIXED_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS];
+  Section sections[FIXED_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS];
   memcpy(sections, fixed, sizeof fixed);
   size_t artCount = pack_sprite_sections(sections+FIXED_COUNT);
   if(!artCount) {
@@ -301,6 +301,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     return 0;
   }
   artCount += portraits;
+  if(!pack_landscapes(sections+FIXED_COUNT+artCount)) {
+    fprintf(stderr, "Cannot encode landscapes\n");
+    return 0;
+  }
+  artCount += LANDSCAPE_SECTIONS;
   qsort(sections, FIXED_COUNT+artCount, sizeof *sections, by_offset);
   size_t cursor = 0, assembled = 0, generated = 0;
   for(unsigned i = 0; i < FIXED_COUNT+artCount; i++) {

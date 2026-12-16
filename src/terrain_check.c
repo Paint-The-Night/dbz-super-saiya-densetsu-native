@@ -117,7 +117,7 @@ void observe_terrain(TerrainCheck *c, unsigned pc, const uint8_t *rom,
       if(c->following) check_move(c, ram, pc);
       break;
     case 0xf089: case 0xef11: case 0xef9b: case 0xf14d:
-      if(!mapped || !load_terrain(&c->assets, rom, ram + 0x702)) {
+      if(!mapped || !load_terrain(&c->assets, ram + 0x702)) {
         c->skipped++;
         return;
       }
@@ -207,9 +207,9 @@ static Facing player_input(const uint8_t *ram) {
   return direction(ram[ram[0x1bc] & 1 ? 0x48 : 0x44]);
 }
 
-void predict_field(TerrainCheck *c, const uint8_t *rom, const uint8_t *ram,
+void predict_field(TerrainCheck *c, const uint8_t *ram,
                    const FieldObjects *objects) {
-  if(!known_terrain(ram) || ram[0xd59] > FACE_RIGHT || !load_terrain(&c->assets, rom, ram + 0x702)) {
+  if(!known_terrain(ram) || ram[0xd59] > FACE_RIGHT || !load_terrain(&c->assets, ram + 0x702)) {
     c->skipped++;
     return;
   }
@@ -252,7 +252,7 @@ void observe_motion(TerrainCheck *c, unsigned pc, const uint8_t *rom,
         c->scrollFlags = moved ? rom[0x83a0 + c->player.facing] : 0;
         c->stepping = true;
       } else {
-        if(!known_terrain(ram) || !load_terrain(&c->assets, rom, ram + 0x702)) {
+        if(!known_terrain(ram) || !load_terrain(&c->assets, ram + 0x702)) {
           c->skipped++;
           return;
         }

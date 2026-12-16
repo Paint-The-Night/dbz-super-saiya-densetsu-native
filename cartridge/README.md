@@ -4,7 +4,7 @@
 
 All ranges are inclusive. The linker emits the six assembly sections
 without gaps. The C builder writes fighter, move, formation,
-growth, card, shop and training tables
+growth, card, shop and training tables, graphics and landscapes
 and calculates the header checksum. It takes every remaining range from the validated
 local cartridge. Only the following regions count toward reconstruction.
 
@@ -41,13 +41,29 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:903D–90A5 | 01903D–0190A5 | 105 | Fighter cycle selections |
 | $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |
 | $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |
+| $06:E035–E53E | 036035–03653E | 1,290 | Outdoor surfaces |
+| $06:E555–E55E | 036555–03655E | 10 | Last outdoor surface row |
+| $06:E575–E7FE | 036575–0367FE | 650 | Room surfaces |
+| $06:E815–E81E | 036815–03681E | 10 | Last room surface row |
+| $06:F1EE–F875 | 0371EE–037875 | 1,672 | Page and layout pointers, dimensions and page grids |
+| $06:F906–F935 | 037906–037935 | 48 | Room palette pointers |
 | $08:8000–8D17 | 040000–040D17 | 3,352 | 384 compressed text and interface tiles |
+| $08:8D4C–BF1E | 040D4C–043F1E | 12,755 | 432 compressed Earth tiles |
+| $08:BF20–CB6F | 043F20–044B6F | 3,152 | 217 compressed room tiles |
 | $08:DD44–DD83 | 045D44–045D83 | 64 | Text and card palettes |
 | $08:DF84–DFC3 | 045F84–045FC3 | 64 | Sky palettes |
+| $08:FA00–FF13 | 047A00–047F13 | 1,300 | Room atlas |
+| $08:FF40–FF53 | 047F40–047F53 | 20 | Last room atlas row |
 | $09:83FA–AA79 | 0483FA–04AA79 | 9,856 | 439 compressed scenery tiles |
 | Multiple ranges in $09 | portrait_addresses.inc | 2,496 | 78 shared actor palettes |
 | $09:E600–EFA6 | 04E600–04EFA6 | 2,471 | Three portrait pairs |
+| $09:EFB0–F9C3 | 04EFB0–04F9C3 | 2,580 | Outdoor atlas |
+| $09:F9F0–FA03 | 04F9F0–04FA03 | 20 | Last outdoor atlas row |
 | $0A:E1D0–E3D6 | 0561D0–0563D6 | 519 | Compressed sky map |
+| $0B:8000–FFFF | 058000–05FFFF | 32,768 | 64 outdoor pages |
+| $0C:8000–C3FF | 060000–0643FF | 17,408 | 21 outdoor and 13 indoor pages |
+| $0C:C600–C9FF | 064600–0649FF | 1,024 | Two indoor pages |
+| Multiple ranges in $0C | landscape.c | 1,024 | Seven room color schemes and four Earth palettes |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
@@ -63,10 +79,15 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 1,447 bytes of assembled code and local tables, 60
-header and vector bytes, and 84,107 bytes produced by C. The same definitions drive the
+header and vector bytes, and 159,838 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+[Landscape packing](landscape.c) reconstructs 120 page pointers from
+100 shared pages. Slot 98 at $0C:C400 has no pointer and is left out.
+The two atlas tables end with five cells each. Their short final rows
+leave gaps in both the tile and surface tables.
 
 [Portrait packing](portraits.c) groups 76 drawings into 39 pairs with
 two empty slots. Each record selects a palette in bank $09, a 24-bit

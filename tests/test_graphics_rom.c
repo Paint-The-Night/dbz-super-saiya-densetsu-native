@@ -348,7 +348,7 @@ static void compare_story_view(StoryCommand cue) {
 
 static void compare_story_walk(const StoryPath *path, bool follow) {
   static TerrainAssets terrain;
-  CHECK(load_field_map(&terrain, rom, 0));
+  CHECK(load_field_map(&terrain, 0));
   memcpy(ram+0x702, terrain.key, 8);
   StoryWalk walk = {.motion={.position={1152,1144},.facing=FACE_LEFT},.follow=follow};
   FollowCamera camera = {.position={1024,1024}};
@@ -1194,7 +1194,7 @@ static void test_story_commands(void) {
         }
         case STORY_WALK_TO_POINT: {
           static TerrainAssets terrain;
-          CHECK(load_field_map(&terrain, rom, 9));
+          CHECK(load_field_map(&terrain, 9));
           memcpy(ram+0x702, terrain.key, 8);
           WorldPoint start = trial ? (WorldPoint){2481,2862} : (WorldPoint){931,2420};
           StoryPath path = approach_path(start, cue.position);

@@ -1411,7 +1411,7 @@ void cpu_runOpcode(Cpu *cpu) {
       case 0x00976e:
         if(active->terrain_check && mapped) {
           FieldObjects objects = read_field_objects(&check->interaction, snes->ram);
-          predict_field(active->terrain_check, snes->cart->rom, snes->ram, &objects);
+          predict_field(active->terrain_check, snes->ram, &objects);
         }
         break;
       case 0x00978c:

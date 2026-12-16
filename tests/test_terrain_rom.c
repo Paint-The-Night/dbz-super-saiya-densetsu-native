@@ -200,7 +200,7 @@ static void test_field(void) {
     y -= 116 + trial % 9;
     point(0x33);
     FieldObjects objects = read_field_objects(&tables, ram);
-    predict_field(&check, rom, ram, &objects);
+    predict_field(&check, ram, &objects);
     CHECK(check.fieldPending);
     blocked += check.expectedStep.ground.blocked;
     contacts += check.expectedStep.contact.kind != CONTACT_NONE;
@@ -371,7 +371,7 @@ static bool matches_point(unsigned address, WorldPoint p) {
 
 static bool check_arrival(Arrival arrival) {
   CHECK(ram[0x1a0] == arrival.map && matches_point(0x1aa, arrival.position));
-  CHECK(load_field_map(&check.assets, rom, arrival.map));
+  CHECK(load_field_map(&check.assets, arrival.map));
   const Terrain *map = &check.assets.map;
   CHECK(map->width == ram[0x703] && map->height == ram[0x702]);
   FieldState field;
@@ -624,7 +624,7 @@ static void test_layouts(void) {
     memset(ram, 0, sizeof ram);
     ram[0x1a0] = id;
     call_map(0x008e26);
-    CHECK(load_field_map(&check.assets, rom, id));
+    CHECK(load_field_map(&check.assets, id));
     CHECK(!memcmp(check.assets.key, ram+0x702, 5));
     memcpy(ram+0x707, check.assets.key+5, 3);
     ram[0x1a1] = id >= MAP_COUNT ? 128 : 0;
@@ -652,7 +652,7 @@ static void test_layouts(void) {
     }
   }
   for(unsigned rule = 0x40; rule <= 0x45; rule++) CHECK(seen[rule]);
-  CHECK(!load_field_map(&check.assets, rom, MAP_COUNT+ROOM_LAYOUTS));
+  CHECK(!load_field_map(&check.assets, MAP_COUNT+ROOM_LAYOUTS));
   CHECK(events == 30);
   printf("Indoor event tiles: %u\n", events);
 }
@@ -694,7 +694,7 @@ int main(int argc, char **argv) {
   /* Full-brightness background reference from the original tile routine
    * and LakeSnes BG2 with graphics and colors at flight frame 5700. */
   static TerrainArt art;
-  CHECK(load_overworld(&check.assets, &art, rom));
+  CHECK(load_overworld(&check.assets, &art));
   const Terrain *map = &check.assets.map;
   CHECK(map->width == 9 && map->height == 11);
   size_t bytes = 2304 * 2816 * 3;
@@ -708,7 +708,7 @@ int main(int argc, char **argv) {
   free(rgb);
   /* The camera tests stopped before the initial fill. Start a fresh pass. */
   memset(&check, 0, sizeof check);
-  CHECK(load_overworld(&check.assets, &art, rom));
+  CHECK(load_overworld(&check.assets, &art));
   test_movement();
   test_collision();
   test_follow();

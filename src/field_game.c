@@ -8,10 +8,10 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
   bool indoors = building >= 0;
   if(!load_arrival(&game->terrain, &game->field, &exits, rom, start, 0)) return false;
   if(indoors) {
-    if(!load_room_art(&game->background, rom, start.map) ||
+    if(!load_room_art(&game->background, start.map) ||
        !load_room_objects(&game->objects, rom, building, game->flags)) return false;
   } else {
-    if(start.map || !load_overworld(&game->terrain, &game->background, rom) ||
+    if(start.map || !load_earth_art(&game->background) ||
        !load_field_objects(&game->objects, rom, start.map, game->flags)) return false;
   }
   if(building == 7 && !load_card_shop(&game->shop, building)) return false;

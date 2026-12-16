@@ -1,68 +1,35 @@
 #include "terrain_assets.h"
-#include "engine/graphics.h"
+#include "layout_address.h"
 #include <string.h>
 #include "lorom.h"
 
 static unsigned word(const uint8_t *p) { return p[0] + 256u * p[1]; }
-static bool decode_page(TerrainPage *page, const uint8_t *rom, unsigned id, unsigned atlas) {
-  unsigned address = word(rom + 0x371ee + id * 2) * 256;
-  const uint8_t *cells = lorom_span(rom, address, 512);
-  if(!cells) return false;
-  for(unsigned y = 0; y < 32; y++) {
-    for(unsigned x = 0; x < 32; x++) {
-      unsigned cell = word(cells + 2 * (16 * (y / 2) + x / 2));
-      /* Each 16x16 cell selects the top left of a 2x2 tile block.
-       * The atlas stores attribute bytes before tile numbers. */
-      unsigned tile = (cell & 0x3fde) + 32 * (y % 2) + x % 2;
-      const uint8_t *pair = lorom_span(rom, atlas + 2 * tile, 2);
-      if(!pair) return false;
-      page->tiles[y][x] = 256u * pair[0] + pair[1];
-      const uint8_t *rule = NULL;
-      if(atlas == 0x09efb0) rule = lorom_span(rom, 0x06e035 + tile, 1);
-      if(atlas == 0x08fa00) rule = lorom_span(rom, 0x06e575 + tile, 1);
-      page->collision[y][x] = rule ? *rule : FLIGHT_BARRIER;
-    }
-  }
-  return true;
-}
 
-bool load_terrain(TerrainAssets *assets, const uint8_t *rom, const uint8_t *descriptor) {
+bool load_terrain(TerrainAssets *assets, const uint8_t *descriptor) {
   if(assets->map.layout && !memcmp(assets->key, descriptor, 8)) return true;
-  assets->map.layout = NULL;
-  unsigned h = descriptor[0], w = descriptor[1];
-  const uint8_t *ids = lorom_span(rom, lorom_pointer(descriptor + 2), w * h);
-  if(!w || !h || !ids) return false;
-  unsigned atlas = lorom_pointer(descriptor + 5);
-  bool seen[128] = {false};
-  for(unsigned i = 0; i < w * h; i++) {
-    unsigned id = ids[i];
-    if(id >= 128) return false;
-    if(!seen[id] && !decode_page(&assets->pages[id], rom, id, atlas))
-      return false;
-    seen[id] = true;
+  unsigned address = lorom_pointer(descriptor+2);
+  unsigned atlas = lorom_pointer(descriptor+5);
+  for(unsigned id = 0; id < LAYOUT_IDS; id++) {
+    if(layout_sources[id] != id || address != 0x060002 + layout_address(id)) continue;
+    if(atlas != (id >= MAP_COUNT ? 0x08fa00u : 0x09efb0u) ||
+       descriptor[0] != layouts[id].height || descriptor[1] != layouts[id].width) return false;
+    return load_field_map(assets, id);
   }
-  assets->map = (Terrain){w, h, ids, assets->pages, atlas == 0x08fa00};
-  memcpy(assets->key, descriptor, 8);
+  return false;
+}
+
+bool load_field_map(TerrainAssets *assets, unsigned map) {
+  if(map >= LAYOUT_IDS) return false;
+  assets->map.layout = NULL;
+  if(!build_landscape(&assets->map, assets->pages, map)) return false;
+  /* The emulator adapter compares the current layout with the live descriptor.
+   * Preserve the address of the page list for those comparisons. */
+  unsigned address = layout_address(map)+2;
+  unsigned atlas = assets->map.indoors ? 0x08fa00 : 0x09efb0;
+  const uint8_t key[] = {assets->map.height, assets->map.width, address & 255,
+                         address >> 8, 6, atlas & 255, (atlas >> 8) & 255, atlas >> 16};
+  memcpy(assets->key, key, sizeof key);
   return true;
-}
-
-static bool load_layout(TerrainAssets *assets, const uint8_t *rom, unsigned map,
-                        const Arrival *arrival) {
-  if(map >= MAP_COUNT + ROOM_LAYOUTS) return false;
-  unsigned header = word(rom + 0x372de + 2 * map);
-  const uint8_t *size = lorom_span(rom, 0x060000 + header, 2);
-  if(!size || header > 0xfffd) return false;
-  if(arrival && (arrival->position.x / 256 >= size[0] ||
-                 arrival->position.y / 256 >= size[1])) return false;
-  unsigned layout = header + 2;
-  unsigned atlas = map < MAP_COUNT ? 0x09efb0 : 0x08fa00;
-  const uint8_t descriptor[] = {size[1],size[0],layout & 255,layout >> 8,6,
-                                atlas & 255,(atlas >> 8) & 255,atlas >> 16};
-  return load_terrain(assets, rom, descriptor);
-}
-
-bool load_field_map(TerrainAssets *assets, const uint8_t *rom, unsigned map) {
-  return load_layout(assets, rom, map, NULL);
 }
 
 bool story_arrival(Arrival *out, const uint8_t *rom, unsigned map) {
@@ -106,8 +73,11 @@ bool load_arrival(TerrainAssets *assets, FieldState *field, MapExits *exits,
     if(!load_exits(&gates, rom, map)) return false;
     map = map_variant(map, storyFlags);
   }
-  if((unsigned)arrival.facing > FACE_RIGHT || !load_layout(assets, rom, map, &arrival) ||
-     !start_field(field, &assets->map, arrival.position, arrival.facing)) return false;
+  if((unsigned)arrival.facing > FACE_RIGHT || map >= LAYOUT_IDS ||
+     layout_sources[map] >= LAYOUT_IDS) return false;
+  const MapLayout *layout = &layouts[layout_sources[map]];
+  if(arrival.position.x / 256 >= layout->width || arrival.position.y / 256 >= layout->height ||
+     !load_field_map(assets, map) || !start_field(field, &assets->map, arrival.position, arrival.facing)) return false;
   *exits = gates;
   return true;
 }
@@ -117,23 +87,8 @@ bool start_overworld(FieldState *state, const Terrain *map, const uint8_t *rom) 
   return story_arrival(&start, rom, 0) && start_field(state, map, start.position, start.facing);
 }
 
-bool load_overworld(TerrainAssets *assets, TerrainArt *art, const uint8_t *rom) {
-  const unsigned palettes[] = {0x65100, 0x65120, 0x651c0, 0x65160};
-  if(!load_field_map(assets, rom, 0)) return false;
-
-  enum { TILE_COUNT = 432, BYTES_PER_TILE = 32 };
-  uint8_t planes[TILE_COUNT * BYTES_PER_TILE];
-  if(unpack_graphics(rom + 0x40d4c, 0x8000 - 0xd4c, planes, sizeof planes) != sizeof planes ||
-     !interleave_tiles(planes, sizeof planes)) return false;
-
-  memset(art, 0, sizeof *art);
-  for(unsigned p = 0; p < 4; p++)
-    for(unsigned i = 0; i < 16; i++)
-      art->colors[p + 2][i] = word(rom + palettes[p] + 2 * i);
-
-  for(unsigned i = 0; i < TILE_COUNT; i++)
-    decode_tile_4bpp(planes + i * BYTES_PER_TILE, art->pixels[i]);
-  return true;
+bool load_overworld(TerrainAssets *assets, TerrainArt *art) {
+  return load_field_map(assets, 0) && load_earth_art(art);
 }
 
 bool decode_exits(MapExits *out, const uint8_t *data, size_t size) {
@@ -184,18 +139,4 @@ bool load_regions(EncounterRegions *out, const uint8_t *rom, unsigned map) {
     address += 5;
   }
   return false;
-}
-
-bool load_room_art(TerrainArt *art, const uint8_t *rom, unsigned map) {
-  if(map < MAP_COUNT || map >= MAP_COUNT+ROOM_LAYOUTS) return false;
-  const uint8_t *palette = lorom_span(rom, lorom_pointer(rom+0x37876+3*map), 128);
-  uint8_t planes[217*32];
-  if(!palette || unpack_graphics(rom+0x43f20, 0x40e0, planes, sizeof planes) != sizeof planes ||
-     !interleave_tiles(planes, sizeof planes)) return false;
-  memset(art, 0, sizeof *art);
-  for(unsigned i = 0; i < 64; i++)
-    art->colors[2+i/16][i%16] = i%16 ? word(palette+2*i) : 0;
-  for(unsigned i = 0; i < sizeof planes/32; i++)
-    decode_tile_4bpp(planes+32*i, art->pixels[i]);
-  return true;
 }

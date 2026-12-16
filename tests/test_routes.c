@@ -2163,7 +2163,7 @@ static void test_chase(void) {
 
 static void test_story_approach(void) {
   static TerrainAssets terrain;
-  CHECK(load_field_map(&terrain, rom, 9));
+  CHECK(load_field_map(&terrain, 9));
   WorldPoint goal = {2176,2688};
   for(unsigned i = 0; i < 8; i++) {
     WorldPoint start = {goal.x+i,goal.y-i};
@@ -2794,7 +2794,7 @@ int main(int argc, char **argv) {
   CHECK(rom && size == 0x100000);
   static TerrainAssets assets;
   static TerrainArt art;
-  CHECK(load_overworld(&assets, &art, rom));
+  CHECK(load_overworld(&assets, &art));
   test_flight_path(&assets.map, argv[2], RETREAT_ROUTE);
   test_flight_path(&assets.map, argv[3], BASIC_ROUTE);
   test_flight_path(&assets.map, argv[4], TECHNIQUE_ROUTE);

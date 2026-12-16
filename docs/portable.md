@@ -1199,9 +1199,22 @@ Neither build emits a SNES ROM.
 
 ## Overworld terrain
 
-The standalone `dbz-overworld` executable uses only C11, the ROM reader,
-asset decoding and the portable engine. The Rev 1 adapter decodes a 9 × 11
-layout of reusable 256-pixel pages. Each page contains 16 × 16 cells. A
+The standalone `dbz-overworld` executable renders Earth and the 16 room
+backgrounds without reading a ROM. The engine builds all 48 outdoor
+layouts and 16 rooms from the same map data as the cartridge builder.
+Outdoor art here covers the starting Earth scene. Other outdoor scenes
+can have different tiles and colors.
+
+To edit a map, follow its entry in `src/engine/layouts.inc` to a grid
+of page IDs. In `map_pages.inc`, `page_sources` resolves shared IDs.
+Each number in a page selects one cell in `landscapes.inc`. The four
+parts of a cell are ordered top left, top right, bottom left, bottom
+right. Each part specifies a tile, palette, flip and surface rule.
+Edit pixels in `earth_tiles.inc` or `room_tiles.inc` and RGB values in
+`terrain_colors.inc`. The room loader clears color zero in each active
+palette while preserving the source colors for cartridge packing.
+
+Earth uses a 9 × 11 layout of reusable 256-pixel pages. Each page contains 16 × 16 cells. A
 cell selects four tiles from an atlas. The renderer reads a typed map and
 432 unpacked tile patterns, applies horizontal and vertical flips and draws
 RGB scanlines. Its four active palettes use the phase seen on frame 5,700
@@ -1251,7 +1264,7 @@ the caller which scene or event to start.
 
 The Rev 1 adapter pairs the field atlas at $09:EFB0 with collision
 rules at $06:E035 and the room atlas at $08:FA00 with rules at
-$06:E575. Unknown atlases default to blocked terrain.
+$06:E575. The verifier rejects descriptors that do not match a known layout and atlas.
 The host continues to run the original control flow. Desktop
 verification predicts the player and camera at field entry, then compares
 them before sprite drawing. The 5,700-frame replay checks 833 complete
@@ -1362,8 +1375,8 @@ including the fixed-stat paths. Each recorded field route also requires
 two `hero_creation_checks` and one `new_party_checks` comparison
 covering the complete starting roster and all five cards.
 
-`load_overworld` reads the map-zero dimensions and layout from the
-table at $06:F2DE. `start_overworld` reads the arrival point from
+`load_overworld` uses layout zero. The cartridge builder writes the
+layout pointers at $06:F2DE. `start_overworld` reads the arrival point from
 $06:FCDF. The gameplay camera is centered 128 pixels horizontally and
 120 vertically, then clipped at the last page by $00:92FB. At the
 opening location (2160, 2688) this gives (2032, 2560). The game restores

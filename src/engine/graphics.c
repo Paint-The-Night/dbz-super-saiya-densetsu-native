@@ -78,3 +78,14 @@ unsigned read_tile_strip(const char *const rows[8], uint8_t (*tiles)[8][8],
   }
   return count;
 }
+
+bool load_strips(uint8_t (*tiles)[8][8], unsigned count, unsigned colors,
+                 const char *const rows[][8], unsigned strips) {
+  unsigned used = 0;
+  for(unsigned i = 0; i < strips; i++) {
+    unsigned n = read_tile_strip(rows[i], tiles+used, count-used, colors);
+    if(!n) return false;
+    used += n;
+  }
+  return used == count;
+}

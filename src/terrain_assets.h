@@ -1,25 +1,25 @@
 #ifndef TERRAIN_ASSETS_H
 #define TERRAIN_ASSETS_H
 #include "engine/flight.h"
+#include "engine/landscape.h"
 
 typedef struct {
   Terrain map;
-  TerrainPage pages[128];
+  TerrainPage pages[PAGE_IDS];
   uint8_t key[8];
 } TerrainAssets;
 
-/* Zero-initialize in place and use one image per instance. The validated 1 MiB Rev 1 image must outlive the decoded map.
+/* Zero-initialize in place. Resolve an emulator descriptor against the engine maps.
  * Descriptor contains height, width, layout address and tile set address. */
-bool load_terrain(TerrainAssets *assets, const uint8_t *rom, const uint8_t *descriptor);
+bool load_terrain(TerrainAssets *assets, const uint8_t *descriptor);
 
 /* Map zero's initial player and camera, before the first field input. */
 bool start_overworld(FieldState *state, const Terrain *map, const uint8_t *rom);
-bool load_overworld(TerrainAssets *assets, TerrainArt *art, const uint8_t *rom);
-bool load_room_art(TerrainArt *art, const uint8_t *rom, unsigned map);
+bool load_overworld(TerrainAssets *assets, TerrainArt *art);
 
-enum { MAP_COUNT = 48, ROOM_LAYOUTS = 16, BUILDING_COUNT = 160, EXIT_CAPACITY = 17 };
+enum { BUILDING_COUNT = 160, EXIT_CAPACITY = 17 };
 typedef struct { unsigned map; WorldPoint position; Facing facing; } Arrival;
-bool load_field_map(TerrainAssets *assets, const uint8_t *rom, unsigned map);
+bool load_field_map(TerrainAssets *assets, unsigned map);
 bool story_arrival(Arrival *out, const uint8_t *rom, unsigned map);
 bool building_arrival(Arrival *out, const uint8_t *rom, unsigned building,
                       Facing facing, bool eventActive);

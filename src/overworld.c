@@ -55,17 +55,28 @@ static void draw_buildings(uint8_t *line, unsigned width, unsigned y, const Buil
 
 int main(int argc, char **argv) {
   bool buildings = argc == 4 && !strcmp(argv[3], "--buildings");
-  if(argc != 3 && !buildings) {
-    fprintf(stderr, "Usage: dbz-overworld rev1.sfc map.ppm [--buildings]\n");
+  bool room = argc == 4 && !strcmp(argv[1], "--room");
+  if(argc != 2 && argc != 3 && !buildings && !room) {
+    fprintf(stderr, "Usage: dbz-overworld map.ppm\n       dbz-overworld --room 0..15 room.ppm\n       dbz-overworld rev1.sfc map.ppm [--buildings]\n");
     return 1;
   }
-  size_t size;
-  uint8_t *rom = dbz_read_rom(argv[1], &size);
+  size_t size = 0;
+  bool withRom = buildings || argc == 3;
+  uint8_t *rom = withRom ? dbz_read_rom(argv[1], &size) : NULL;
+  const char *path = room ? argv[3] : withRom ? argv[2] : argv[1];
   static TerrainAssets assets;
   static TerrainArt art;
   static Buildings houses;
-  if(!rom || !load_overworld(&assets, &art, rom) ||
-     (buildings && !load_buildings(&houses, rom, size))) {
+  if(room) {
+    char *end;
+    long id = strtol(argv[2], &end, 10);
+    if(end == argv[2] || *end || id < 0 || id >= ROOM_LAYOUTS ||
+       !load_field_map(&assets, MAP_COUNT+id) || !load_room_art(&art, MAP_COUNT+id)) {
+      fprintf(stderr, "Expected a room number from 0 to 15\n");
+      return 1;
+    }
+  } else if((withRom && !rom) || !load_overworld(&assets, &art) ||
+            (buildings && !load_buildings(&houses, rom, size))) {
     fprintf(stderr, "Cannot decode Japanese Rev 1 overworld\n");
     free(rom);
     return 1;
@@ -73,7 +84,7 @@ int main(int argc, char **argv) {
 
   unsigned width = assets.map.width * 256, height = assets.map.height * 256;
   uint8_t *line = malloc(3 * width);
-  FILE *out = line ? fopen(argv[2], "wbx") : NULL;
+  FILE *out = line ? fopen(path, "wbx") : NULL;
   bool ok = out && fprintf(out, "P6\n%u %u\n255\n", width, height) > 0;
   for(unsigned y = 0; ok && y < height; y++) {
     terrain_scanline(&assets.map, &art, (WorldPoint){0,y}, width, line);
@@ -81,7 +92,7 @@ int main(int argc, char **argv) {
     ok = fwrite(line, 3, width, out) == width;
   }
   if(out && fclose(out)) ok = false;
-  if(!ok) fprintf(stderr, "Cannot write new file %s\n", argv[2]);
+  if(!ok) fprintf(stderr, "Cannot write new file %s\n", path);
   free(line);
   free(rom);
   return ok ? 0 : 1;

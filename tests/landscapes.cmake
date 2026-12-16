@@ -1,0 +1,12 @@
+function(check_background name expected)
+  set(path "${CMAKE_CURRENT_BINARY_DIR}/${name}.ppm")
+  execute_process(COMMAND "${PROGRAM}" ${ARGN} "${path}" COMMAND_ERROR_IS_FATAL ANY)
+  file(SHA256 "${path}" digest)
+  file(REMOVE "${path}")
+  if(NOT digest STREQUAL expected)
+    message(FATAL_ERROR "Unexpected ${name} background (${digest})")
+  endif()
+endfunction()
+
+check_background(earth c43b252cdf55acc0d3e9ba5e22a412abbbc89b2c1777acc904daf23d56e8c6ec)
+check_background(room0 ba5a115f8da90ab058a32047af71542e8062554c6466ca4a9017df80fdb769d0 --room 0)

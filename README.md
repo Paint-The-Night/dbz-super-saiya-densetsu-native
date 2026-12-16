@@ -184,11 +184,14 @@ The same test also runs three synthetic battles through the
 They exercise the Ki cost across turns, cancellation and restoration
 of the original power when Ki runs out.
 
-The standalone renderer can draw the 2,304 × 2,816 overworld from a local
-Rev 1 image. It creates a new PPM file and leaves existing files alone.
+The standalone renderer draws the 2,304 × 2,816 Earth background and all
+16 interiors without a ROM. Room numbers 0 through 15 select layouts,
+so several buildings may share a room. The optional building overlay
+still requires a local Rev 1 image. Choose new PPM files for output.
 
 ```sh
-build-engine/dbz-overworld "$DBZ_ROM" map.ppm
+build-engine/dbz-overworld map.ppm
+build-engine/dbz-overworld --room 7 room.ppm
 build-engine/dbz-overworld "$DBZ_ROM" earth.ppm --buildings
 ```
 
@@ -266,7 +269,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**85,614 bytes come from source.** The build copies 962,962 bytes from
+**161,345 bytes come from source.** The build copies 887,231 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

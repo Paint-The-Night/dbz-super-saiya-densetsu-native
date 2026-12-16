@@ -14,7 +14,7 @@ static void write16(uint8_t *p, unsigned value) {
   p[1] = value >> 8;
 }
 
-static size_t compress_tiles(SpriteTile *tiles, unsigned count, unsigned planes, uint8_t *output) {
+size_t compress_tiles(SpriteTile *tiles, unsigned count, unsigned planes, uint8_t *output) {
   uint8_t data[SKY_TILES*32] = {0};
   if(!count || count > SKY_TILES || (planes != 2 && planes != 4)) return 0;
   /* The game interleaves planes after expanding a block. */

@@ -37,7 +37,7 @@ void observe_terrain(TerrainCheck *check, unsigned pc, const uint8_t *rom,
                      const uint8_t *ram, bool mapped);
 void observe_motion(TerrainCheck *check, unsigned pc, const uint8_t *rom,
                     const uint8_t *ram, bool mapped, bool carry);
-void predict_field(TerrainCheck *check, const uint8_t *rom, const uint8_t *ram,
+void predict_field(TerrainCheck *check, const uint8_t *ram,
                    const FieldObjects *objects);
 void check_field(TerrainCheck *check, const uint8_t *ram);
 #endif

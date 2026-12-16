@@ -1,4 +1,5 @@
 #include "engine/flight.h"
+#include "engine/landscape.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -134,7 +135,30 @@ static void test_flight(void) {
   CHECK(!remaining && state.clock.countdown == 91);
 }
 
+static void test_landscapes(void) {
+  static TerrainPage pages[PAGE_IDS];
+  static TerrainArt art;
+  Terrain map;
+  for(unsigned id = 0; id < LAYOUT_IDS; id++) {
+    CHECK(build_landscape(&map, pages, id));
+    CHECK(map.indoors == (id >= MAP_COUNT));
+    CHECK(map.layout == layouts[layout_sources[id]].pages);
+    if(map.indoors) CHECK(load_room_art(&art, id));
+    for(unsigned i = 0; i < map.width*map.height; i++) {
+      const TerrainPage *page = &map.pages[map.layout[i]];
+      for(unsigned y = 0; y < PAGE_TILES; y++)
+        for(unsigned x = 0; x < PAGE_TILES; x++)
+          CHECK((page->tiles[y][x] & 1023) < (map.indoors ? ROOM_TILES : EARTH_TILES));
+    }
+  }
+  CHECK(!build_landscape(&map, pages, LAYOUT_IDS));
+  CHECK(!load_room_art(&art, 0) && !load_room_art(&art, LAYOUT_IDS));
+  CHECK(build_landscape(&map, pages, 0) && map.width == 9 && map.height == 11);
+  CHECK(load_earth_art(&art));
+}
+
 int main(void) {
+  test_landscapes();
   test_flight();
   test_field();
   test_room();

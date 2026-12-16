@@ -10,17 +10,6 @@ static const char *const font_rows[][8] = {
 #include "font_tiles.inc"
 };
 
-static bool load_strips(uint8_t (*tiles)[8][8], unsigned count, unsigned colors,
-                        const char *const rows[][8], unsigned strips) {
-  unsigned used = 0;
-  for(unsigned i = 0; i < strips; i++) {
-    unsigned n = read_tile_strip(rows[i], tiles+used, count-used, colors);
-    if(!n) return false;
-    used += n;
-  }
-  return used == count;
-}
-
 bool load_text_font(TextFont *font) {
   return font && load_strips(font->pixels, FONT_TILES, 4, font_rows,
                              sizeof font_rows / sizeof font_rows[0]);
