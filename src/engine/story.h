@@ -1,7 +1,8 @@
 #ifndef ENGINE_STORY_H
 #define ENGINE_STORY_H
 
-#include "world.h"
+#include "movement.h"
+#include "battle.h"
 
 /* Commands use indices into the decoded program. No ROM addresses or
  * processor state are needed to write a new story. */
@@ -16,7 +17,14 @@ typedef enum {
   STORY_SET_MAP, STORY_ESCAPE_RULE, STORY_OPENING_RULE, STORY_SET_ACTOR,
   STORY_RESET_TRAINING, STORY_RESET_SESSIONS, STORY_SET_INSERT_BYTE,
   STORY_SET_FLAGS, STORY_SET_REWARD, STORY_SET_BUILDING, STORY_FACE,
-  STORY_PLACE_ACTOR, STORY_MOVE_ACTOR, STORY_MAP_CHANGE
+  STORY_PLACE_ACTOR, STORY_MOVE_ACTOR, STORY_MAP_CHANGE,
+  STORY_FIXED_BATTLE, STORY_TRAIN_HERO, STORY_REMOVE_HERO,
+  STORY_HERO_PATH, STORY_LEVEL_GAIN, STORY_BATTLE_VARIANT, STORY_PLAYER_POSE,
+  STORY_CLEAR_PORTRAIT, STORY_CLEAR_SCENE_ACTOR, STORY_ACTOR_FRAME,
+  STORY_SET_NUMBER_DIGIT, STORY_RESET_RESULT, STORY_RESET_FLIGHT_PHASE,
+  STORY_LOAD_BACKDROP, STORY_TRAINING_BATTLE, STORY_INCREMENT_ATTEMPTS,
+  STORY_TRANSITION, STORY_PREPARE_TRANSITION, STORY_SCENE_ART,
+  STORY_FACE_PLAYER, STORY_SCREEN_EFFECT, STORY_OP_COUNT
 } StoryOp;
 
 typedef struct {
@@ -38,8 +46,15 @@ typedef struct {
   unsigned returns[2];
   bool hasReturn[2], ended, awaitingBattle;
   unsigned victory;
+  EscapeRule escape;
+  bool suppressOpening;
+  uint8_t group, variant, heroPath, levelGain, attempts;
+  uint8_t number[3];
   uint16_t inserts[3];
 } StoryCursor;
+
+/* Only the face-player cue requires a player query. */
+bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQuery *player);
 
 /* Fetch one command per call. The host runs each cue before requesting
  * another. A battle requires an explicit result. Unknown instructions

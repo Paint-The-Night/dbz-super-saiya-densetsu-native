@@ -1646,10 +1646,46 @@ static void test_story_party(void) {
     unsigned oldCount = ram[0x1bb];
     ram[0x10] = 3;
     ram[0x11] = 9;
-    unsigned slot = recruit_hero(&party, rules, 3, 9);
+    uint8_t count = oldCount;
+    StoryCommand cue = {.op=STORY_RECRUIT,.value=3,.detail=9};
+    CHECK(apply_story_party(&party, rules, cue, &count));
     run(0x03b1e3);
-    CHECK(slot < ALLY_SLOTS && ram[0x1bb] == oldCount+1);
+    CHECK(count == oldCount+1 && ram[0x1bb] == count);
     for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+  }
+
+  for(type = 0; type < GROWTH_PATHS; type++) {
+    for(first = 0; first < 8; first++) {
+      memset(ram, 0, sizeof ram);
+      FieldParty party = {0};
+      uint8_t count = ram[0x1bb] = 3;
+      for(unsigned i = 0; i < 3; i++) {
+        unsigned path = (type+i)%GROWTH_PATHS;
+        unsigned level = (first&1) && rules.growth[path].maximum ? rules.growth[path].maximum : 1;
+        if(path == 12) party.heroes[i] = (Hero){.active=true,.path=12,.hp=10,.level=1};
+        else CHECK(recruit_hero(&party, rules, path, level) == i);
+        if(i == 1 && (first&2)) party.heroes[i].hp = 0;
+        put_member(0xb00+32*i, party.heroes[i]);
+      }
+      run(0x03e4d1);
+      CHECK(apply_story_party(&party, rules, (StoryCommand){.op=STORY_SAVE_ORDER}, &count));
+      CHECK(!memcmp(ram+0x190, party.previousOrder, party.previousCount));
+      CHECK(ram[0x190+party.previousCount] == 255);
+      unsigned path = ram[0x164c] = (type+1)%GROWTH_PATHS;
+      if(first&4) {
+        StoryCommand cue = {.op=STORY_REMOVE_HERO,.value=path};
+        run(0x03cf8c);
+        CHECK(apply_story_party(&party, rules, cue, &count));
+        for(unsigned i = 0; i < GROWTH_PATHS; i++) compare_member(0x2800+32*i, party.saved[i]);
+      } else {
+        ram[0x164d] = first ? 20 : 2;
+        StoryCommand cue = {.op=STORY_TRAIN_HERO,.value=path,.detail=ram[0x164d]};
+        run(0x03c64a);
+        CHECK(apply_story_party(&party, rules, cue, &count));
+      }
+      CHECK(ram[0x1bb] == count);
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+    }
   }
 
   for(type = 0; type < 32; type++) {

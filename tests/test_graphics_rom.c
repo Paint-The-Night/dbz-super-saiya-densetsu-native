@@ -297,12 +297,69 @@ static void test_story_commands(void) {
           run(0x03ac41);
           CHECK(ram[0x164b] == cue.value);
           break;
-        case STORY_BATTLE:
-          /* Resume after the battle transition has consumed group and variant. */
-          ram[0x1da] = 1;
-          offset += 3;
-          ram[0x1dc] = offset;
-          ram[0x1dd] = offset>>8;
+        case STORY_ESCAPE_RULE: case STORY_OPENING_RULE: case STORY_HERO_PATH:
+        case STORY_LEVEL_GAIN: case STORY_BATTLE_VARIANT: case STORY_SET_GROUP:
+        case STORY_SET_NUMBER_DIGIT: case STORY_INCREMENT_ATTEMPTS:
+          run(0x03ac41);
+          CHECK(cursor.escape == (ram[0xc41]&64 ? ESCAPE_BLOCKED :
+                                  ram[0xc41]&32 ? ESCAPE_GUARANTEED : ESCAPE_NORMAL));
+          CHECK(cursor.suppressOpening == !!(ram[0xea2]&32));
+          CHECK(cursor.group == ram[0xea3] && cursor.variant == ram[0x164b]);
+          CHECK(cursor.heroPath == ram[0x164c] && cursor.levelGain == ram[0x164d]);
+          CHECK(cursor.attempts == ram[0x1b6] && !memcmp(cursor.number, ram+0x1610, 3));
+          break;
+        case STORY_LOAD_BACKDROP:
+          run(0x03ac41);
+          CHECK(ram[0x121b] == cue.value && ram[0x121c] == cue.detail && ram[0x121e] == cue.target);
+          CHECK(ram[0x24] == 0x8c);
+          break;
+        case STORY_TRANSITION:
+          run(0x03ac41);
+          CHECK((ram[0x24]&127) == cue.value);
+          break;
+        case STORY_RESTORE_HERO: {
+          FieldParty party = {0};
+          uint8_t count = ram[0x1bb] = trial;
+          if(trial) {
+            party.heroes[0].active = true;
+            ram[0xb00] = 0xc0;
+          }
+          unsigned path = cue.value;
+          CHECK(path < GROWTH_PATHS);
+          party.saved[path] = (Hero){.active=true,.path=path,.level=13,.hp=100};
+          unsigned record = 0x2800+32*path;
+          ram[record] = 0xc0;
+          ram[record+28] = path;
+          ram[record+2] = 13;
+          ram[record+3] = 100;
+          run(0x03ac41);
+          CHECK(apply_story_party(&party, (BattleRules){0}, cue, &count));
+          CHECK(count == trial+1 && count == ram[0x1bb]);
+          Hero restored = party.heroes[trial];
+          CHECK(restored.active && restored.level == ram[0xb02+32*trial]);
+          CHECK(restored.path == ram[0xb1c+32*trial] && restored.hp == ram[0xb03+32*trial]);
+          break;
+        }
+        case STORY_FIXED_BATTLE:
+          run(0x03ac41);
+          run(0x03ac41);
+          CHECK(ram[0xea2] == 32 && ram[0xc41] == 64);
+          CHECK(cursor.suppressOpening && cursor.escape == ESCAPE_BLOCKED);
+          break;
+        case STORY_BATTLE: case STORY_TRAINING_BATTLE:
+          ram[0x1648] = 128;
+          if(trial) {
+            ram[0xea2] = 32;
+            ram[0xc41] = 64;
+          }
+          run(0x03ac41);
+          CHECK(ram[0x1da] == 1 && ram[0x24] == (cue.op == STORY_BATTLE ? 2 : 15));
+          CHECK(ram[0xea3] == cursor.group && ram[0x164b] == cursor.variant);
+          CHECK(ram[0xea2] == 32*trial && ram[0xc41] == 64*trial);
+          if(trial) {
+            run(0x01ad04);
+            CHECK(ram[0x72c] == 14 && ram[0xc41] == 0xc0);
+          }
           ram[0x15fa] = trial ? 128 : 129;
           run(0x03ac41);
           CHECK(!step_story(&cursor, &program, flags, &cue));
@@ -315,8 +372,9 @@ static void test_story_commands(void) {
       CHECK(cursor.next < REV1_COMMANDS && story_offset() == data.offsets[cursor.next]);
     }
   }
-  CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 64);
-  CHECK(unknown == 160);
+  CHECK(branches == 2*(93+62+6+3) && dialogs == 354 && battles == 72);
+
+  CHECK(unknown == 77);
   printf("Story commands: %u, unresolved: %u\n", REV1_COMMANDS, unknown);
 }
 

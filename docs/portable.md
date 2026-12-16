@@ -109,7 +109,7 @@ indices. It rejects destinations inside an operand, out-of-range paths
 and invalid dialogue IDs.
 
 The stream contains 1,389 commands, including 177 dialogue calls.
-Currently 160 commands stop at `STORY_UNKNOWN`. These include scene
+Currently 77 commands stop at `STORY_UNKNOWN`. These include scene
 parameters whose meanings still need tracing. The other commands
 either change the story state or request work from the host. A
 recognized cue alone does not verify its animation or scene execution.
@@ -129,19 +129,44 @@ Load `StoryAssets` and keep it alive while using the borrowed
    after each successful step.
 3. Run host cues before advancing. A dialogue cue's `value` selects
    the script. The first insert supplies the offer for card awards.
-   For recruitment, `value` selects a growth path and `detail` the level.
-4. A battle cue supplies the group in `value` and a scene parameter in
-   `detail`. The cursor pauses until `resolve_story_battle` receives
-   the result. Victory takes the target branch. Escaping falls through.
-   Game-over handling remains with the host.
+   Pass facing, frame and removal cues to `apply_story_actor`. Pass
+   recruitment, training, removal, restoration and party order cues to
+   `apply_story_party`, along with the game's party count. This count
+   can differ from occupied slots. Removing growth path 12 leaves it
+   unchanged.
+4. Start a pending battle with `begin_story_encounter`. The regular
+   command supplies a group and variant. The training command uses the
+   existing selection, which the host must supply for a dynamic opponent.
+   The cursor pauses until `resolve_story_battle` receives a result.
+   Victory takes the target branch. Other results fall through. A failed
+   Run leaves the battle active. The host handles game over.
 
 The CPU comparisons check every entry and command fetch, both outcomes
-of the 93 flag branches and 32 battle branches, dialogue calls, delays,
-text inserts, jumps, calls and returns. The Mr. Popo rescue test runs
-event 0 with dialogue scripts 24 and 25, a walk and group 8. It uses
-fixed random samples and tests escape with the starting party and victory
-with a level-five party. Escape clears flag 3. Victory preserves it and
-awards card 26. The route checks presentation cues without playing them.
+of the 93 flag branches and 36 battle branches, dialogue calls, delays,
+text inserts, jumps, calls and returns. They check scene 18 at $03:BA71,
+the battle transition request and the Run decision at $01:AD04 in
+isolation. A full timed story replay still needs the intervening scene
+and animation work.
+
+In the Mr. Popo rescue, event 0 calls dialogue 24, sets flag 3 and
+requests scene 18. That scene blocks escape and suppresses the opening
+based on relative power. The route test checks that Run weakens the
+hand without taking a random sample or ending group 8's battle. A
+separate injected non-win result exercises the script's flag cleanup.
+A level-five party wins the fight, keeps flag 3 and receives card 26
+through dialogue 25.
+
+On map 5, the tests start events 5, 7 and 8 with the player next to
+each speaker. The last pair turns together. The scripts remove four
+walkers, set flags 16–19 and recruit paths 3, 5, 4 and 6 at level 8.
+Reloading the map checks that the four original walkers stay hidden.
+These tests start at the event entry points and use an empty roster.
+
+Scene 56 trains the first occupied slot matching the selected growth
+path. The original loop at $03:851B adds the script amount plus one
+level, limited by the path's cap. Scene 90 saves occupied slots before
+removing the first living match and closing the gap. Saving slot order
+alone records living heroes without overwriting the saved stats.
 
 ### Scripted movement
 

@@ -27,15 +27,37 @@ static StoryCommand assignment(unsigned field, unsigned value) {
     c.op = STORY_SET_INSERT_BYTE;
     c.detail = field - 0x1640;
   } else switch(field) {
+    case 0x24: c.op = STORY_TRANSITION; c.value &= 127; break;
+    case 0x1e3: c.op = STORY_PLAYER_POSE; break;
+    case 0x7b5: c.op = STORY_CLEAR_PORTRAIT; break;
+    case 0xd68: c.op = STORY_RESET_FLIGHT_PHASE; break;
+    case 0x1186: c.op = STORY_ACTOR_FRAME; break;
+    case 0x121f: c.op = STORY_PREPARE_TRANSITION; break;
+    case 0x1228: c.op = STORY_SCENE_ART; break;
+    case 0x15fa: c.op = STORY_RESET_RESULT; break;
+    case 0x1610: case 0x1611: case 0x1612:
+      c.op = STORY_SET_NUMBER_DIGIT;
+      c.detail = field-0x1610;
+      break;
+    case 0x164b: c.op = STORY_BATTLE_VARIANT; break;
+    case 0x164c: c.op = STORY_HERO_PATH; break;
+    case 0x164d: c.op = STORY_LEVEL_GAIN; break;
+    case 0x1671: case 0x1678:
+      c.op = STORY_CLEAR_SCENE_ACTOR;
+      c.value = (field-0x1671)/7;
+      break;
     case 0x1a0: c.op = STORY_SET_MAP; break;
     case 0x1bc: c.op = STORY_TRAVEL_MODE; break;
     case 0x1bd: c.op = STORY_SET_BUILDING; break;
     case 0x1d6: if(!value) c.op = STORY_RESET_TRAINING; break;
     case 0x1e4: if(!value) c.op = STORY_RESET_SESSIONS; break;
-    case 0xc41: c.op = STORY_ESCAPE_RULE; break;
+    case 0xc41:
+      c.op = STORY_ESCAPE_RULE;
+      c.value = value & 64 ? ESCAPE_BLOCKED : value & 32 ? ESCAPE_GUARANTEED : ESCAPE_NORMAL;
+      break;
     case 0xd53: c.op = STORY_SET_REWARD; break;
     case 0xd59: c.op = STORY_FACE; break;
-    case 0xea2: c.op = STORY_OPENING_RULE; break;
+    case 0xea2: c.op = STORY_OPENING_RULE; c.value = !!(value & 32); break;
     case 0xea3: c.op = STORY_SET_GROUP; break;
     case 0x1180: case 0x1187: case 0x119c:
       c.op = STORY_SET_ACTOR;
@@ -64,9 +86,21 @@ static StoryCommand decode(const uint8_t *p) {
     case 22: return (StoryCommand){.op=STORY_CLEAR_WINDOW};
     case 23: return (StoryCommand){.op=STORY_WALK,.value=arg};
     case 26: return assignment(word(p+1), 0);
-    case 27: return (StoryCommand){.op=STORY_SCENE,.value=arg};
+    case 27:
+      if(arg == 0) return (StoryCommand){.op=STORY_FACE_PLAYER};
+      if(arg == 18) return (StoryCommand){.op=STORY_FIXED_BATTLE};
+      if(arg == 56) return (StoryCommand){.op=STORY_TRAIN_HERO};
+      if(arg == 90) return (StoryCommand){.op=STORY_REMOVE_HERO};
+      return (StoryCommand){.op=STORY_SCENE,.value=arg};
     case 28: return (StoryCommand){.op=STORY_RECRUIT,.value=arg,.detail=p[2]};
     case 29: return (StoryCommand){.op=STORY_INSERT,.detail=arg,.value=256u*p[2]+p[3]};
+    case 30: return (StoryCommand){.op=STORY_LOAD_BACKDROP,.value=arg,.detail=p[2],.target=p[3]};
+    case 33: return (StoryCommand){.op=STORY_TRANSITION,.value=arg};
+    case 40: return (StoryCommand){.op=STORY_SCREEN_EFFECT,.value=arg};
+    case 47:
+      if(word(p+1) == 0x1b6) return (StoryCommand){.op=STORY_INCREMENT_ATTEMPTS};
+      return (StoryCommand){.op=STORY_UNKNOWN};
+    case 48: return (StoryCommand){.op=STORY_TRAINING_BATTLE,.target=word(p+1)};
     case 31: case 37: return (StoryCommand){.op=STORY_CALL,.value=*p==37,.target=word(p+1)};
     case 32: case 38: return (StoryCommand){.op=STORY_RETURN,.value=*p==38};
     case 34: return (StoryCommand){.op=STORY_SAVE_VIEW};
@@ -128,7 +162,7 @@ bool load_story_assets(StoryAssets *assets, const uint8_t *rom, size_t size) {
     if(c->op == STORY_MOVE_ACTOR && c->detail >= REV1_PATHS) return false;
     if(c->op == STORY_DIALOGUE && c->value >= FIELD_SCRIPTS) return false;
     if(c->op == STORY_CHANGE_EVENT && c->value >= REV1_EVENTS) return false;
-    if(c->op == STORY_BATTLE || c->op == STORY_JUMP ||
+    if(c->op == STORY_BATTLE || c->op == STORY_TRAINING_BATTLE || c->op == STORY_JUMP ||
        c->op == STORY_CALL || c->op == STORY_IF_FLAG) {
       unsigned dest = c->target;
       if(dest < FIRST || dest >= LIMIT || !indices[dest-FIRST]) return false;

@@ -1,5 +1,34 @@
 #include "story.h"
 
+bool apply_story_actor(FieldObjects *field, StoryCommand cue, const InteractionQuery *player) {
+  if(!field) return false;
+  if(cue.op == STORY_REMOVE_ACTOR) {
+    for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+      if(field->walkers[i].occupied && field->walkers[i].kind == cue.value) {
+        field->walkers[i].occupied = false;
+        break;
+      }
+    }
+    return true;
+  }
+  if(cue.op == STORY_ACTOR_FRAME) {
+    field->walkerFrames[0] = cue.value;
+    return true;
+  }
+  if(cue.op != STORY_FACE_PLAYER || !player || (unsigned)player->facing >= FACE_NONE) return false;
+  unsigned slot = find_speaker(player, field->walkers, false);
+  if(slot == WALKER_SLOTS) return false;
+  static const uint8_t towardPlayer[] = {2,0,6,4};
+  uint8_t frame = towardPlayer[player->facing];
+  field->walkerFrames[slot] = frame;
+  /* The paired recruits turn together, whichever one was approached. */
+  if(field->walkers[slot].kind == 22 && slot+1 < WALKER_SLOTS)
+    field->walkerFrames[slot+1] = frame;
+  if(field->walkers[slot].kind == 23 && slot)
+    field->walkerFrames[slot-1] = frame;
+  return true;
+}
+
 bool begin_story(StoryCursor *cursor, const StoryProgram *program, unsigned event) {
   if(!cursor || !program || !program->commands || !program->entries ||
      event >= program->eventCount || program->entries[event] >= program->count) return false;
@@ -19,13 +48,39 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
   if(!cursor || !program || !program->commands || !flags || !cue || cursor->ended ||
      cursor->awaitingBattle || cursor->next >= program->count) return false;
   StoryCommand command = program->commands[cursor->next];
-  if((unsigned)command.op > STORY_MAP_CHANGE) return false;
+  if((unsigned)command.op >= STORY_OP_COUNT) return false;
   StoryCursor next = *cursor;
   next.next++;
   unsigned value = command.value;
   switch(command.op) {
     case STORY_UNKNOWN: return false;
-    case STORY_END: next.ended = true; break;
+    case STORY_END:
+      next.ended = true;
+      next.escape = ESCAPE_NORMAL;
+      next.suppressOpening = false;
+      break;
+    case STORY_FIXED_BATTLE:
+      next.escape = ESCAPE_BLOCKED;
+      next.suppressOpening = true;
+      break;
+    case STORY_ESCAPE_RULE:
+      if(value > ESCAPE_GUARANTEED) return false;
+      next.escape = (EscapeRule)value;
+      break;
+    case STORY_OPENING_RULE: next.suppressOpening = value != 0; break;
+    case STORY_SET_GROUP: next.group = value; break;
+    case STORY_BATTLE_VARIANT: next.variant = value; break;
+    case STORY_HERO_PATH: next.heroPath = value; break;
+    case STORY_LEVEL_GAIN: next.levelGain = value; break;
+    case STORY_INCREMENT_ATTEMPTS: next.attempts++; break;
+    case STORY_TRAIN_HERO: case STORY_REMOVE_HERO:
+      command.value = next.heroPath;
+      command.detail = next.levelGain;
+      break;
+    case STORY_SET_NUMBER_DIGIT:
+      if(command.detail >= sizeof next.number) return false;
+      next.number[command.detail] = value;
+      break;
     case STORY_IF_FLAG:
       if(value >= 256 || command.target >= program->count) return false;
       if(flags[value/8] & (1u<<(value%8))) next.next = command.target;
@@ -39,7 +94,11 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
       if(command.detail >= 32 || value > 255) return false;
       flags[command.detail] = value;
       break;
-    case STORY_BATTLE:
+    case STORY_BATTLE: case STORY_TRAINING_BATTLE:
+      if(command.op == STORY_BATTLE) {
+        next.group = value;
+        next.variant = command.detail;
+      }
       if(command.target >= program->count) return false;
       next.awaitingBattle = true;
       next.victory = command.target;

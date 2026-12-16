@@ -35,17 +35,70 @@ static bool train(Hero *hero, BattleRules rules, unsigned target) {
   return true;
 }
 
+static void save_order(FieldParty *party) {
+  party->previousCount = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero hero = party->heroes[i];
+    if(hero.active && hero.hp) party->previousOrder[party->previousCount++] = hero.path;
+  }
+}
+
 bool snapshot_party(FieldParty *party, bool keepOrder) {
   if(!party) return false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++)
     if(party->heroes[i].active && party->heroes[i].path >= GROWTH_PATHS) return false;
-  if(!keepOrder) party->previousCount = 0;
+  if(!keepOrder) save_order(party);
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero hero = party->heroes[i];
     if(!hero.active) continue;
     party->saved[hero.path] = hero;
-    if(!keepOrder && hero.hp) party->previousOrder[party->previousCount++] = hero.path;
   }
+  return true;
+}
+
+bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, uint8_t *count) {
+  if(!party || !count) return false;
+  FieldParty next = *party;
+  unsigned path = cue.value;
+  if(cue.op != STORY_SAVE_ORDER && path >= GROWTH_PATHS) return false;
+  switch(cue.op) {
+    case STORY_RECRUIT:
+      if(recruit_hero(&next, rules, path, cue.detail) == ALLY_SLOTS) return false;
+      (*count)++;
+      break;
+    case STORY_RESTORE_HERO: {
+      unsigned slot = 0;
+      while(slot < ALLY_SLOTS && next.heroes[slot].active) slot++;
+      if(slot == ALLY_SLOTS || !next.saved[path].active) return false;
+      next.heroes[slot] = next.saved[path];
+      (*count)++;
+      break;
+    }
+    case STORY_SAVE_ORDER:
+      save_order(&next);
+      break;
+    case STORY_TRAIN_HERO:
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        Hero *hero = &next.heroes[i];
+        if(!hero->active || hero->path != path) continue;
+        if(!train(hero, rules, hero->level + cue.detail)) return false;
+        break;
+      }
+      break;
+    case STORY_REMOVE_HERO:
+      if(!snapshot_party(&next, true)) return false;
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        Hero hero = next.heroes[i];
+        if(!hero.active || !hero.hp || hero.path != path) continue;
+        for(unsigned j = i+1; j < ALLY_SLOTS; j++) next.heroes[j-1] = next.heroes[j];
+        next.heroes[ALLY_SLOTS-1] = (Hero){0};
+        if(path != 12) (*count)--;
+        break;
+      }
+      break;
+    default: return false;
+  }
+  *party = next;
   return true;
 }
 

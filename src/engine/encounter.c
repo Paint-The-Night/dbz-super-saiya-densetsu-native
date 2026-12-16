@@ -99,14 +99,28 @@ bool begin_group_encounter(Encounter *b, BattleRules rules, const FieldParty *pa
   return true;
 }
 
+static void start_opening(Encounter *b, bool allowOpening, bool allowPower, RandomStreams *rng) {
+  uint32_t partyPower, enemyPower;
+  team_power(b, &partyPower, &enemyPower);
+  b->opening = roll_opening(partyPower, enemyPower, allowOpening, allowPower, rng);
+  if(b->opening == POWER_OPENING) b->phase = ENEMY_FLED;
+}
+
 bool begin_field_encounter(Encounter *b, BattleRules rules, const FieldParty *party,
                            const EnemyFormation *groups, size_t count, unsigned group,
                            RandomStreams *rng) {
   if(!begin_group_encounter(b, rules, party, groups, count, group, rng)) return false;
-  uint32_t partyPower, enemyPower;
-  team_power(b, &partyPower, &enemyPower);
-  b->opening = roll_opening(partyPower, enemyPower, true, true, rng);
-  if(b->opening == POWER_OPENING) b->phase = ENEMY_FLED;
+  start_opening(b, true, true, rng);
+  return true;
+}
+
+bool begin_story_encounter(Encounter *b, BattleRules rules, const FieldParty *party,
+                           const EnemyFormation *groups, size_t count,
+                           const StoryCursor *story, bool allowOpening, RandomStreams *rng) {
+  if(!story || !story->awaitingBattle ||
+     !begin_group_encounter(b, rules, party, groups, count, story->group, rng)) return false;
+  b->storyEscape = story->escape;
+  start_opening(b, allowOpening, !story->suppressOpening, rng);
   return true;
 }
 
@@ -117,6 +131,7 @@ EscapeResult battle_escape(Encounter *b, EscapeRule rule, RandomStreams *rng) {
     if(b->round.allies[i].state != UNCOMMITTED) return ESCAPE_UNAVAILABLE;
   uint32_t partyPower, enemyPower;
   team_power(b, &partyPower, &enemyPower);
+  if(b->storyEscape != ESCAPE_NORMAL) rule = b->storyEscape;
   if(roll_escape(partyPower, enemyPower, b->opening, rule, rng)) {
     b->phase = PARTY_ESCAPED;
     return ESCAPE_SUCCEEDED;

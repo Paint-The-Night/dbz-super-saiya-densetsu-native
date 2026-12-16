@@ -964,8 +964,63 @@ static void test_dialogue_choices(void) {
   CHECK(advance_dialogue(&cue, &result, &cursor, &state, rom) && cursor.ended && state.gravity == 100);
 }
 
-/* Mr. Popo's rescue. Exercise both the retreat and victory branches
- * with fixed host samples and a leveled party on the victory route. */
+static void test_recruitment_events(void) {
+  StoryAssets story;
+  BattleAssets assets;
+  CHECK(load_story_assets(&story, rom, 0x100000));
+  CHECK(load_battle_assets(&assets, rom));
+  StoryProgram program = story_program(&story);
+  BattleRules rules = battle_rules(&assets);
+  FieldParty party = {0};
+  uint8_t count = 0, flags[STORY_BYTES] = {0};
+  FieldObjects field;
+  CHECK(load_field_objects(&field, rom, 5, flags));
+  SupportInventory cards = {0};
+  DialogueState state = {.heroes=party.heroes,.inventory=&cards,.flags=flags,.map=5};
+  static const unsigned events[] = {5,7,8};
+  for(unsigned i = 0; i < 3; i++) {
+    StoryCursor cursor;
+    CHECK(begin_story(&cursor, &program, events[i]));
+    CHECK(field.walkers[i].occupied && field.walkers[i].kind == 20+i);
+    InteractionQuery player = {.position=field.walkers[i].position,.facing=FACE_DOWN};
+    player.position.y -= 4;
+    for(unsigned step = 0; step < 20 && !cursor.ended; step++) {
+      StoryCommand cue;
+      CHECK(step_story(&cursor, &program, flags, &cue));
+      switch(cue.op) {
+        case STORY_FACE_PLAYER: case STORY_REMOVE_ACTOR:
+          CHECK(apply_story_actor(&field, cue, &player));
+          break;
+        case STORY_RECRUIT:
+          CHECK(apply_story_party(&party, rules, cue, &count));
+          break;
+        case STORY_DIALOGUE: {
+          DialogueCursor text = {.script=cue.value};
+          state.offer = cursor.inserts[0];
+          while(!text.ended) {
+            DialogueCue line;
+            ActionResult result;
+            CHECK(advance_dialogue(&line, &result, &text, &state, rom));
+            CHECK(result.effect == ACTION_CONTINUE || result.effect == ACTION_CLOSE);
+          }
+          break;
+        }
+        case STORY_KEEP_WINDOW: case STORY_SET_FLAG: case STORY_INSERT: case STORY_END: break;
+        default: CHECK(false);
+      }
+    }
+    CHECK(cursor.ended && !field.walkers[i].occupied && field.walkerFrames[i] == 2);
+  }
+  CHECK(count == 4 && flags[2] == 15 && !field.walkers[3].occupied && field.walkerFrames[3] == 2);
+  static const unsigned paths[] = {3,5,4,6};
+  for(unsigned i = 0; i < 4; i++)
+    CHECK(party.heroes[i].path == paths[i] && party.heroes[i].level == 8);
+  CHECK(load_field_objects(&field, rom, 5, flags));
+  for(unsigned i = 0; i < WALKER_SLOTS; i++)
+    CHECK(!field.walkers[i].occupied || field.walkers[i].id < 50 || field.walkers[i].id > 53);
+}
+
+/* Mr. Popo's rescue. Check the locked Run command and the victory reward. */
 static void test_rescue_event(void) {
   StoryAssets story;
   BattleAssets assets;
@@ -1016,23 +1071,32 @@ static void test_rescue_event(void) {
           CHECK(flags[0] == 8 && command.value == 8 && !command.detail);
           Encounter battle = {0};
           RandomStreams rng = {0x5869,0x7fcd};
-          CHECK(begin_group_encounter(&battle, battle_rules(&assets), &party, assets.groups,
-                                      REV1_GROUPS, command.value, &rng));
+          CHECK(begin_story_encounter(&battle, battle_rules(&assets), &party, assets.groups,
+                                      REV1_GROUPS, &cursor, true, &rng));
           CHECK(battle.enemies.count == 4 && battle.phase == ENTER_COMMANDS);
+          CHECK(battle.storyEscape == ESCAPE_BLOCKED && battle.opening != POWER_OPENING);
           if(!victory) {
-            rng.first = 0; /* Sample at the Run command. */
-            CHECK(battle_escape(&battle, ESCAPE_NORMAL, &rng) == ESCAPE_SUCCEEDED);
+            RandomStreams before = rng;
+            CHECK(battle_escape(&battle, ESCAPE_NORMAL, &rng) == ESCAPE_FAILED);
+            CHECK(battle.phase == ENTER_COMMANDS && cursor.awaitingBattle);
+            for(unsigned i = 0; i < HAND_SIZE; i++) {
+              BattleCard old = party.hand.cards[i], now = battle.hand.cards[i];
+              CHECK(now.attack == old.attack - (old.attack > 1));
+              CHECK(now.defense == old.defense - (old.defense > 1));
+            }
+            CHECK(before.first == rng.first && before.second == rng.second);
+            /* Inject the non-win result separately to test the script's fallback. */
+            CHECK(resolve_story_battle(&cursor, false));
           } else {
             play_auto_rounds(&battle, &assets.deck, &rng);
+            CHECK(battle.phase == VICTORY && resolve_story_battle(&cursor, true));
+            CHECK(return_to_field(&battle, &party, &assets.deck, &rng, 0));
           }
-          CHECK(battle.phase == (victory ? VICTORY : PARTY_ESCAPED));
-          CHECK(resolve_story_battle(&cursor, battle.phase == VICTORY));
-          CHECK(return_to_field(&battle, &party, &assets.deck, &rng, 0));
           battles++;
           break;
         }
         case STORY_DELAY: waits += command.value; break;
-        case STORY_SCENE: CHECK(command.value == 18); break;
+        case STORY_FIXED_BATTLE: CHECK(cursor.escape == ESCAPE_BLOCKED && cursor.suppressOpening); break;
         case STORY_ACTOR_ART: CHECK(command.value == 0x8f && command.detail == 7); break;
         case STORY_TRAVEL_MODE: CHECK(command.value == 16); break;
         case STORY_INSERT: CHECK(cursor.inserts[0] == 0x501a); break;
@@ -1230,6 +1294,7 @@ int main(int argc, char **argv) {
   test_dialogue_playback();
   test_script_paths();
   test_rescue_event();
+  test_recruitment_events();
   test_dialogue_choices();
   test_search_rewards();
   test_card_shop();

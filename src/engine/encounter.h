@@ -1,6 +1,7 @@
 #ifndef ENGINE_ENCOUNTER_H
 #define ENGINE_ENCOUNTER_H
 #include "progression.h"
+#include "story.h"
 #include "tactics.h"
 
 /* All borrowed tables must outlive the encounter. Only move $33 needs boosts. */
@@ -27,6 +28,7 @@ typedef struct {
   BattleRules rules;
   BattlePhase phase;
   BattleOpening opening;
+  EscapeRule storyEscape;
   bool escapeLocked;
   unsigned group;
   Hero heroes[ALLY_SLOTS];
@@ -137,6 +139,15 @@ unsigned training_group(const TrainingOpponents *opponents, uint8_t building,
 bool begin_group_encounter(Encounter *b, BattleRules rules, const FieldParty *party,
                            const EnemyFormation *groups, size_t count, unsigned group,
                            RandomStreams *rng);
+
+/* Start a pending story battle. Opening rolls can be disabled by
+ * field state, independently of the event's opening restrictions. */
+bool begin_story_encounter(Encounter *battle, BattleRules rules, const FieldParty *party,
+                           const EnemyFormation *groups, size_t count,
+                           const StoryCursor *story, bool allowOpening, RandomStreams *rng);
+
+/* Apply a recruitment, removal or training cue. */
+bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, uint8_t *count);
 
 /* Start a normal field battle using the group selected by tick_field.
  * The opening roll can end it immediately with ENEMY_FLED.
