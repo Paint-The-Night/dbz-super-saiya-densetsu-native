@@ -1,6 +1,5 @@
-#include "actor_assets.h"
+#include "engine/field_art.h"
 #include "engine/graphics.h"
-#include "object_assets.h"
 #include "rom.h"
 #include "terrain_assets.h"
 
@@ -11,17 +10,15 @@
 typedef struct {
   uint8_t tiles[61][8][8];
   Palette palettes[2];
-  ActorAssets actors;
   FieldObjects field;
 } Buildings;
 
-static bool load_buildings(Buildings *out, const uint8_t *rom, size_t size) {
+static bool load_buildings(Buildings *out) {
   FieldAppearance look = {0};
   FieldSpriteArt art = {0};
-  if(!load_actor_assets(&out->actors, rom, size) ||
-     !load_field_objects(&out->field, rom, 0, (uint8_t[STORY_BYTES]){0}) ||
-     !select_field_appearance(&look, rom, 0, -1, NULL, false) ||
-     !load_field_sprites(&art, rom, look)) return false;
+  if(!load_scenery(&out->field, 0, (uint8_t[STORY_BYTES]){0}) ||
+     !select_field_appearance(&look, 0, -1, NULL, false) ||
+     !load_field_sprites(&art, look)) return false;
   /* Building tiles start in the second sprite page. */
   for(unsigned i = 0; i < 61; i++) decode_tile_4bpp(art.tiles+8192+32*i, out->tiles[i]);
   memcpy(out->palettes, art.palettes, sizeof out->palettes);
@@ -33,9 +30,9 @@ static void draw_buildings(uint8_t *line, unsigned width, unsigned y, const Buil
     const WorldObject *object = &art->field.objects[i];
     if(!object->occupied || object->id >= BUILDING_COUNT) continue;
     unsigned kind = object->kind;
-    if(kind >= WORLD_POSES || art->actors.worldLarge[kind]) continue;
-    for(unsigned j = art->actors.worldCounts[kind]; j-- > 0;) {
-      SpritePart part = art->actors.worldParts[kind][j];
+    if(kind >= WORLD_POSES || scenery_poses[kind].large) continue;
+    for(unsigned j = scenery_poses[kind].count; j-- > 0;) {
+      SpritePart part = scenery_poses[kind].parts[j];
       unsigned row = y - (object->position.y + part.dy);
       unsigned palette = (part.attributes >> 1) & 7;
       if(row >= 8 || part.tile >= 61 || palette >= 2) continue;
@@ -54,14 +51,14 @@ static void draw_buildings(uint8_t *line, unsigned width, unsigned y, const Buil
 }
 
 int main(int argc, char **argv) {
-  bool buildings = argc == 4 && !strcmp(argv[3], "--buildings");
+  bool buildings = (argc == 3 || argc == 4) && !strcmp(argv[argc-1], "--buildings");
   bool room = argc == 4 && !strcmp(argv[1], "--room");
   if(argc != 2 && argc != 3 && !buildings && !room) {
-    fprintf(stderr, "Usage: dbz-overworld map.ppm\n       dbz-overworld --room 0..15 room.ppm\n       dbz-overworld rev1.sfc map.ppm [--buildings]\n");
+    fprintf(stderr, "Usage: dbz-overworld map.ppm [--buildings]\n       dbz-overworld --room 0..15 room.ppm\n       dbz-overworld rev1.sfc map.ppm [--buildings]\n");
     return 1;
   }
   size_t size = 0;
-  bool withRom = buildings || argc == 3;
+  bool withRom = !room && argc == (buildings ? 4 : 3);
   uint8_t *rom = withRom ? dbz_read_rom(argv[1], &size) : NULL;
   const char *path = room ? argv[3] : withRom ? argv[2] : argv[1];
   static TerrainAssets assets;
@@ -76,7 +73,7 @@ int main(int argc, char **argv) {
       return 1;
     }
   } else if((withRom && !rom) || !load_overworld(&assets, &art) ||
-            (buildings && !load_buildings(&houses, rom, size))) {
+            (buildings && !load_buildings(&houses))) {
     fprintf(stderr, "Cannot decode Japanese Rev 1 overworld\n");
     free(rom);
     return 1;

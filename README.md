@@ -186,13 +186,13 @@ of the original power when Ki runs out.
 
 The standalone renderer draws the 2,304 × 2,816 Earth background and all
 16 interiors without a ROM. Room numbers 0 through 15 select layouts,
-so several buildings may share a room. The optional building overlay
-still requires a local Rev 1 image. Choose new PPM files for output.
+so several buildings may share a room. The building overlay uses the
+starting locations and sprite art from C. Choose new PPM files for output.
 
 ```sh
 build-engine/dbz-overworld map.ppm
 build-engine/dbz-overworld --room 7 room.ppm
-build-engine/dbz-overworld "$DBZ_ROM" earth.ppm --buildings
+build-engine/dbz-overworld earth.ppm --buildings
 ```
 
 The formation viewer builds and runs without a ROM or emulator.
@@ -269,7 +269,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**161,345 bytes come from source.** The build copies 887,231 bytes from
+**193,279 bytes come from source.** The build copies 855,297 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

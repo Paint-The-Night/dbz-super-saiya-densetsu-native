@@ -1,5 +1,5 @@
 set(map "${CMAKE_CURRENT_BINARY_DIR}/earth-buildings.ppm")
-execute_process(COMMAND "${PROGRAM}" "${ROM}" "${map}" --buildings
+execute_process(COMMAND "${PROGRAM}" "${map}" --buildings
                 COMMAND_ERROR_IS_FATAL ANY)
 file(SHA256 "${map}" digest)
 file(REMOVE "${map}")

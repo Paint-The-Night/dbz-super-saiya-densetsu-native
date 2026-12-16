@@ -13,7 +13,7 @@ option(DBZ_ENGINE_ONLY "Build the portable engine and its tests alone" OFF)
 enable_testing()
 add_library(dbz_engine STATIC
   src/engine/input.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
-  src/engine/interaction.c src/engine/story.c src/engine/scenes.c src/engine/chase.c src/engine/dialogue.c src/engine/shop.c src/engine/support.c src/engine/recovery.c src/engine/text.c src/engine/terrain.c src/engine/landscape.c src/engine/world.c
+  src/engine/interaction.c src/engine/story.c src/engine/scenes.c src/engine/chase.c src/engine/dialogue.c src/engine/shop.c src/engine/support.c src/engine/recovery.c src/engine/text.c src/engine/terrain.c src/engine/landscape.c src/engine/scenery.c src/engine/field_art.c src/engine/world.c
   src/engine/movement.c src/engine/flight.c
   src/engine/battle.c src/engine/encounter.c src/engine/party.c src/engine/combat.c src/engine/tactics.c src/engine/progression.c src/engine/growth.c
   src/engine/roster.c src/engine/techniques.c src/engine/profiles.c src/engine/sprites.c src/engine/battle_screen.c src/engine/portraits.c)
@@ -38,11 +38,14 @@ if(NOT EMSCRIPTEN)
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/androids")
   add_executable(dbz-dialogue src/dialogue_preview.c src/rom.c src/dialogue_assets.c)
   target_link_libraries(dbz-dialogue PRIVATE dbz_engine)
-  add_executable(dbz-overworld src/overworld.c src/rom.c src/terrain_assets.c src/object_assets.c src/actor_assets.c)
+  add_executable(dbz-overworld src/overworld.c src/rom.c src/terrain_assets.c)
   target_link_libraries(dbz-overworld PRIVATE dbz_engine)
   add_test(NAME engine_backgrounds COMMAND ${CMAKE_COMMAND}
     -DPROGRAM=$<TARGET_FILE:dbz-overworld>
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/landscapes.cmake")
+  add_test(NAME earth_buildings COMMAND ${CMAKE_COMMAND}
+    -DPROGRAM=$<TARGET_FILE:dbz-overworld>
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/earth_buildings.cmake")
   add_executable(dbz-formation src/formation.c)
   target_link_libraries(dbz-formation PRIVATE dbz_engine)
 endif()
@@ -63,9 +66,6 @@ if(NOT DBZ_TEST_ROM)
   endif()
 endif()
 if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}" AND NOT EMSCRIPTEN)
-  add_test(NAME earth_buildings COMMAND ${CMAKE_COMMAND}
-    -DPROGRAM=$<TARGET_FILE:dbz-overworld> "-DROM=${DBZ_TEST_ROM}"
-    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/earth_buildings.cmake")
   add_executable(test-routes tests/test_routes.c src/field_game.c src/field_battle.c src/field_render.c src/rom.c src/terrain_assets.c src/object_assets.c
     src/dialogue_assets.c src/story_assets.c src/actor_assets.c src/battle_assets.c)
   target_link_libraries(test-routes PRIVATE dbz_engine)

@@ -144,6 +144,15 @@ timed host with the original instructions and bus operations.
 
 ## Loading buildings and characters
 
+The engine keeps 231 building and scenery records in
+[`scenery_data.inc`](../src/engine/scenery_data.inc). To relocate a
+building, edit its center and outdoor return map, then check the scene
+lists for both maps. The usual exit is 16 pixels south of the center.
+The first 160 IDs are buildings. Each kind selects collision bounds,
+a room layout and a [sprite pose](../src/engine/scenery_poses.inc).
+For example, building 8 uses kind 2 at (660, 356) on map zero.
+Its room layout is shared with the card shop at building 7.
+
 Use `load_field_objects` with a field map index or `load_room_objects`
 with the building ID and the 32 flag bytes starting at $0170. The
 outdoor object lists at $02:E4C8 refer to five-byte records at $02:E629.
@@ -506,10 +515,14 @@ kind 3. The indoor flag stays set until the host changes rooms.
 Use `apply_appearance` for changes to the player and field graphics.
 `select_field_appearance` chooses the active sets using the map, building,
 current event and player override. Event 72 uses ordinary travel rules.
-`load_field_sprites` expands the two sets in sequence, preserving untouched
-tiles. The field supplies the first four palettes and the player supplies
-the last four. Five block descriptors select a slice of a larger sheet
-after decompression.
+`load_field_sprites` applies the player set followed by the field set,
+preserving untouched tiles. Each [transfer](../src/engine/field_sets.inc)
+selects a sheet, destination tile, first source tile and tile count.
+The last five transfers use part of a larger sheet. Edit the 38 source
+sheets in [field_tiles.inc](../src/engine/field_tiles.inc). The field
+supplies the first four palettes and the player supplies the last four
+from [field_colors.inc](../src/engine/field_colors.inc). All 24 sets
+are available without a ROM.
 
 Tests compare 3,328 selections across 48 maps and 160 buildings. They
 also run the original graphics transfers and palette copies for all 24

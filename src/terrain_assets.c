@@ -39,11 +39,11 @@ bool story_arrival(Arrival *out, const uint8_t *rom, unsigned map) {
   return true;
 }
 
-bool building_arrival(Arrival *out, const uint8_t *rom, unsigned building,
+bool building_arrival(Arrival *out, unsigned building,
                       Facing facing, bool eventActive) {
   if(building >= BUILDING_COUNT) return false;
-  unsigned kind = rom[0x16629 + 5 * building] & 31;
-  unsigned layout = rom[0x163fb + kind];
+  unsigned kind = scenery_records[building].kind;
+  unsigned layout = scenery_kinds[kind].room;
   if(layout >= ROOM_LAYOUTS) return false;
   WorldPoint position = {128,168};
   if(building == 50) position.y = 120;
@@ -56,12 +56,13 @@ bool building_arrival(Arrival *out, const uint8_t *rom, unsigned building,
   return true;
 }
 
-bool building_return(Arrival *out, const uint8_t *rom, unsigned building) {
+bool building_return(Arrival *out, unsigned building) {
   if(building >= BUILDING_COUNT) return false;
-  unsigned map = rom[0x3798d + building];
+  unsigned map = scenery_records[building].returnMap;
   if(map >= MAP_COUNT) return false;
-  const uint8_t *p = rom + 0x16629 + 5 * building;
-  *out = (Arrival){map, {word(p+1), word(p+3)+16}, FACE_DOWN};
+  WorldPoint door = scenery_records[building].position;
+  door.y += 16;
+  *out = (Arrival){map, door, FACE_DOWN};
   return true;
 }
 

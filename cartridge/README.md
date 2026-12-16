@@ -24,6 +24,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
 | $01:FCA7–FD0F | 00FCA7–00FD0F | 105 | Fighter size classes |
 | $01:FD79–FE4A | 00FD79–00FE4A | 210 | Fighter anchors |
+| $02:802E–806B | 01002E–01006B | 62 | Scenery pose pointers |
+| $02:8302–8583 | 010302–010583 | 642 | Sprite set lists, sheet transfers, slices and scene choices |
+| Multiple ranges in $02 | scenery_addresses.inc | 1,216 | 26 shared scenery poses |
 | $02:A284–A58E | 012284–01258E | 779 | 152 palette pointers, 152 portrait pointers and 19 face selection bytes |
 | $02:A597–AA93 | 012597–012A93 | 1,277 | 105 shape pointers and 26 standing layouts |
 | $02:ABBE–ABC5 | 012BBE–012BC5 | 8 | Shared Goku and Gohan names |
@@ -35,11 +38,16 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:D8A5–D914 | 0158A5–015914 | 112 | training.s, group selection with 12 building IDs from C |
 | $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
 | $02:DC62–DD51 | 015C62–015D51 | 240 | Card ranks, suits and frame |
+| $02:E3FB–E419 | 0163FB–016419 | 31 | Room layout by scenery kind |
+| $02:E4C8–E610 | 0164C8–016610 | 329 | Scenery pointers and lists |
+| $02:E613–EAAB | 016613–016AAB | 1,177 | Remaining lists and 231 scenery records |
 | $03:850E–851A | 01850E–01851A | 13 | Experience level caps |
 | $03:884B–8892 | 01884B–018892 | 72 | Ki costs |
 | $03:8FB5–903C | 018FB5–01903C | 136 | Cycle pointers and 17 move cycles |
 | $03:903D–90A5 | 01903D–0190A5 | 105 | Fighter cycle selections |
+| $03:92AF–92C9 | 0192AF–0192C9 | 27 | Scenery change flags |
 | $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |
+| $03:9AA8–9AE5 | 019AA8–019AE5 | 62 | Scenery collision bounds |
 | $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |
 | $06:E035–E53E | 036035–03653E | 1,290 | Outdoor surfaces |
 | $06:E555–E55E | 036555–03655E | 10 | Last outdoor surface row |
@@ -47,9 +55,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $06:E815–E81E | 036815–03681E | 10 | Last room surface row |
 | $06:F1EE–F875 | 0371EE–037875 | 1,672 | Page and layout pointers, dimensions and page grids |
 | $06:F906–F935 | 037906–037935 | 48 | Room palette pointers |
+| $06:F945–F98C | 037945–03798C | 72 | Field palette pointers |
+| $06:F98D–FA2C | 03798D–037A2C | 160 | Outdoor return map by building |
 | $08:8000–8D17 | 040000–040D17 | 3,352 | 384 compressed text and interface tiles |
 | $08:8D4C–BF1E | 040D4C–043F1E | 12,755 | 432 compressed Earth tiles |
 | $08:BF20–CB6F | 043F20–044B6F | 3,152 | 217 compressed room tiles |
+| $08:DC00–DCFF | 045C00–045CFF | 256 | Field palette scheme 22 |
 | $08:DD44–DD83 | 045D44–045D83 | 64 | Text and card palettes |
 | $08:DF84–DFC3 | 045F84–045FC3 | 64 | Sky palettes |
 | $08:FA00–FF13 | 047A00–047F13 | 1,300 | Room atlas |
@@ -67,6 +78,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
+| $0F:8000–9F51 | 078000–079F51 | 8,018 | Field sheets 0–5 |
+| $0F:9F59–A22C | 079F59–07A22C | 724 | Field sheets 6–7 |
+| $0F:A241–B5C1 | 07A241–07B5C1 | 4,993 | Field sheets 8–17 |
+| $0F:B5D5–C8C9 | 07B5D5–07C8C9 | 4,853 | Field sheets 18–28 |
+| $0F:C8CF–D72E | 07C8CF–07D72E | 3,680 | Field sheets 29–37 |
+| $11:EA00–FFFF | 08EA00–08FFFF | 5,632 | Field palette schemes 0–21 |
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
 | $16:872A–FF46 | 0B072A–0B7F46 | 30,749 | 34 portrait pairs |
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
@@ -79,10 +96,16 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 1,447 bytes of assembled code and local tables, 60
-header and vector bytes, and 159,838 bytes produced by C. The same definitions drive the
+header and vector bytes, and 191,772 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+[Field graphics packing](field_art.c) encodes 1,020 tiles. Sheet 6
+ends with a literal zero at $0F:A0E2. That byte also starts the length
+word of sheet 7. The builder checks equality and emits it once. Four
+gaps between compressed sheets and two unreferenced bytes at $02:E611
+remain outside the source count.
 
 [Landscape packing](landscape.c) reconstructs 120 page pointers from
 100 shared pages. Slot 98 at $0C:C400 has no pointer and is left out.

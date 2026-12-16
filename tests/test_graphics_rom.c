@@ -415,16 +415,16 @@ static void test_field_appearance(void) {
       ram[0x1a0] = source%MAP_COUNT;
       ram[0x1bd] = building >= 0 ? building : 0;
       run(0x00877e);
-      CHECK(select_field_appearance(&look, rom, source%MAP_COUNT, building, flags&8 ? &cursor : NULL, flags&2));
+      CHECK(select_field_appearance(&look, source%MAP_COUNT, building, flags&8 ? &cursor : NULL, flags&2));
       CHECK(look.playerArt == ram[0x1d2] && look.fieldArt == ram[0x1d3] && look.playerKind == ram[0x1e2]);
     }
   }
   FieldAppearance invalid = {0};
-  CHECK(!select_field_appearance(&invalid, rom, MAP_COUNT, -1, NULL, false));
-  CHECK(!select_field_appearance(&invalid, rom, 0, BUILDING_COUNT, NULL, false));
+  CHECK(!select_field_appearance(&invalid, MAP_COUNT, -1, NULL, false));
+  CHECK(!select_field_appearance(&invalid, 0, BUILDING_COUNT, NULL, false));
   FieldSpriteArt art = {0};
   invalid.fieldArt = FIELD_ART_SETS;
-  CHECK(!load_field_sprites(&art, rom, invalid));
+  CHECK(!load_field_sprites(&art, invalid));
   memset(spriteTiles, 0x5a, sizeof spriteTiles);
   memset(art.tiles, 0x5a, sizeof art.tiles);
   for(source = 0; source < FIELD_ART_SETS; source++) {
@@ -434,7 +434,7 @@ static void test_field_appearance(void) {
     ram[0x1d3] = look.fieldArt;
     run(0x0087d0);
     run(0x008921);
-    CHECK(load_field_sprites(&art, rom, look));
+    CHECK(load_field_sprites(&art, look));
     CHECK(!memcmp(art.tiles, spriteTiles, sizeof spriteTiles));
     for(unsigned i = 0; i < ACTOR_SLOTS; i++)
       for(unsigned j = 0; j < PALETTE_COLORS; j++) {
@@ -1036,7 +1036,7 @@ static void test_story_commands(void) {
             if(cue.op == STORY_REFRESH_FIELD_CAST) {
               FieldAppearance look = {.playerArt=trial+1,.fieldArt=sample%FIELD_ART_SETS};
               Palette palettes[ACTOR_SLOTS];
-              CHECK(load_field_palettes(palettes, rom, look));
+              CHECK(load_field_palettes(palettes, look));
               for(unsigned j = 0; j < ACTOR_SLOTS; j++)
                 for(unsigned k = 0; k < PALETTE_COLORS; k++) {
                   unsigned p = 0x300+32*j+2*k;
@@ -1721,7 +1721,7 @@ static void test_story_commands(void) {
           StoryArt art;
           if(cue.op == STORY_SCREEN_EFFECT)
             for(unsigned k = 0; k < 2048; k++) tiles[k] = ram[0x10000+k] = k*13+trial;
-          CHECK(load_story_art(&art, cue, rom, 0x100000, tiles, sizeof tiles));
+          CHECK(load_story_art(&art, cue, tiles, sizeof tiles));
           CHECK(!tick_story_art(&art, &data.fade, output, art.length-1) && !art.frame);
           for(unsigned step = 0; step < STORY_FADE_FRAMES; step++) {
             memset(ram+0x800, 0, 256);

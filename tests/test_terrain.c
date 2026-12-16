@@ -1,5 +1,5 @@
 #include "engine/flight.h"
-#include "engine/landscape.h"
+#include "engine/field_art.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -157,7 +157,33 @@ static void test_landscapes(void) {
   CHECK(load_earth_art(&art));
 }
 
+static void test_scenery(void) {
+  FieldObjects field = {0};
+  uint8_t flags[STORY_BYTES] = {0};
+  for(unsigned i = 0; i < SCENERY_LISTS; i++) CHECK(load_scenery(&field, i, flags));
+  CHECK(!load_scenery(&field, SCENERY_LISTS, flags));
+  CHECK(load_scenery(&field, 0, flags));
+  const WorldObject *trainer = &field.objects[8];
+  CHECK(trainer->occupied && trainer->kind == 2 && trainer->id == 8);
+  CHECK(trainer->position.x == 660 && trainer->position.y == 356);
+  CHECK(scenery_kinds[trainer->kind].room == 0);
+  for(unsigned id = 0; id < BUILDING_COUNT; id++) {
+    CHECK(scenery_records[id].returnMap < MAP_COUNT);
+    CHECK(scenery_records[id].kind < WORLD_POSES);
+    CHECK(scenery_kinds[scenery_records[id].kind].room < ROOM_LAYOUTS);
+  }
+  FieldSpriteArt art = {0};
+  for(unsigned i = 0; i < FIELD_ART_SETS; i++) {
+    FieldAppearance look = {.fieldArt=i, .playerArt=0};
+    CHECK(load_field_sprites(&art, look));
+    CHECK(art.palettes[0].colors[1] == field_colors[field_scheme[i]][0].colors[1]);
+    CHECK(art.palettes[7].colors[1] == field_colors[0][7].colors[1]);
+  }
+  CHECK(!load_field_sprites(&art, (FieldAppearance){.fieldArt=FIELD_ART_SETS}));
+}
+
 int main(void) {
+  test_scenery();
   test_landscapes();
   test_flight();
   test_field();

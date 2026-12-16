@@ -19,8 +19,8 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
   if(!indoors && !enter_battle_region(game)) return false;
   game->tick = 0;
   game->pose = 4 + 2*(start.facing == FACE_RIGHT ? FACE_LEFT : start.facing);
-  return select_field_appearance(&game->look, rom, start.map, building, NULL, false) &&
-         load_field_sprites(&game->sprites, rom, game->look) &&
+  return select_field_appearance(&game->look, start.map, building, NULL, false) &&
+         load_field_sprites(&game->sprites, game->look) &&
          load_player_poses(game->poses, game->parts, rom, game->look.playerKind);
 }
 
@@ -422,7 +422,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   }
   Arrival start;
   if(controls.leave && game->building >= 0)
-    return building_return(&start, game->rom, game->building) && arrive(game, start, -1);
+    return building_return(&start, game->building) && arrive(game, start, -1);
   FieldInput input = {.direction=held,.action=controls.interact,.flight=controls.flight};
   const EncounterZone *zone = game->building < 0 && game->battle.zoneId ? &game->battle.zone : NULL;
   FieldResult update = tick_field(&game->field, &game->terrain.map, &game->objects,
@@ -437,11 +437,11 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   }
   if(held != FACE_NONE) game->pose = 4 + 2*direction + phase;
   if(game->building >= 0 && update.step.ground.enter && held == FACE_DOWN)
-    return building_return(&start, game->rom, game->building) && arrive(game, start, -1);
+    return building_return(&start, game->building) && arrive(game, start, -1);
   if(!controls.interact) return true;
   Contact contact = update.step.contact;
   if(game->building < 0 && contact.kind == CONTACT_OBJECT) {
-    if(!building_arrival(&start, game->rom, contact.target, facing, false)) return false;
+    if(!building_arrival(&start, contact.target, facing, false)) return false;
     return arrive(game, start, contact.target);
   }
   return talk_nearby(game);

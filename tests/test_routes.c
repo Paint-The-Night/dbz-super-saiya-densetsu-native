@@ -619,7 +619,7 @@ static void check_screen(const FieldGame *game, const char *expected) {
 static void visit_trainer(FieldGame *game, unsigned credits) {
   CHECK(start_field_game(game, rom, 0x100000));
   Arrival door;
-  CHECK(building_return(&door, rom, 8));
+  CHECK(building_return(&door, 8));
   game->balance = credits;
   game->field.player.position = door.position;
   game->field.player.facing = FACE_UP;
@@ -710,7 +710,7 @@ static void test_field_training(void) {
 static void visit_card_shop(FieldGame *game, unsigned credits) {
   CHECK(start_field_game(game, rom, 0x100000));
   Arrival door;
-  CHECK(building_return(&door, rom, 7));
+  CHECK(building_return(&door, 7));
   game->balance = credits;
   game->field.player.position = door.position;
   game->field.player.facing = FACE_UP;
@@ -1076,7 +1076,7 @@ static void test_first_house(void) {
   FieldResult step = tick_field(&field, &terrain.map, &objects, interact, NULL, 32);
   Contact contact = step.step.contact;
   CHECK(!step.step.moved && contact.kind == CONTACT_OBJECT && contact.target == 0);
-  CHECK(building_arrival(&arrival, rom, contact.target, field.player.facing, false));
+  CHECK(building_arrival(&arrival, contact.target, field.player.facing, false));
   CHECK(load_arrival(&terrain, &field, &exits, rom, arrival, 0));
   CHECK(load_room_objects(&objects, rom, contact.target, flags));
   CHECK(objects.map == arrival.map && objects.walkers[2].occupied && !objects.walkers[3].occupied);
@@ -1130,7 +1130,7 @@ static void test_first_house(void) {
   CHECK(inventory.count == 1 && inventory.cards[0].type == 25 && inventory.cards[0].attributes == 0xd2);
   CHECK(talk_to_character(&reply, &book, &query, objects.walkers, false, (TalkContext){0}, flags));
   CHECK(reply.script == 21 && flags[0] == 1);
-  CHECK(building_return(&arrival, rom, contact.target));
+  CHECK(building_return(&arrival, contact.target));
   CHECK(load_arrival(&terrain, &field, &exits, rom, arrival, 0));
   CHECK(field.player.position.x == 2188 && field.player.position.y == 2692);
 }
@@ -1445,7 +1445,7 @@ static void test_scene_battle(void) {
       case STORY_ACTOR_ART: {
         StoryArt block;
         uint8_t tiles[320], output[320];
-        CHECK(load_story_art(&block, cue, rom, 0x100000, tiles, sizeof tiles));
+        CHECK(load_story_art(&block, cue, tiles, sizeof tiles));
         CHECK(block.length == sizeof tiles && block.direction == (transitions ? FADE_OUT : FADE_IN));
         for(unsigned frame = 0; frame < STORY_FADE_FRAMES; frame++)
           CHECK(tick_story_art(&block, &story.fade, output, sizeof output));
@@ -2605,7 +2605,7 @@ static void test_rescue_event(void) {
           CHECK(command.value == 7 && command.detail == FADE_OUT);
           StoryArt art;
           uint8_t tiles[512], output[512];
-          CHECK(load_story_art(&art, command, rom, 0x100000, tiles, sizeof tiles));
+          CHECK(load_story_art(&art, command, tiles, sizeof tiles));
           CHECK(art.destination == 0x3400 && art.length == sizeof tiles);
           while(art.frame < STORY_FADE_FRAMES)
             CHECK(tick_story_art(&art, &story.fade, output, sizeof output));
@@ -2760,11 +2760,11 @@ static void test_map_changes(void) {
   CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
   CHECK(!travel.map && field.player.position.x == 856 && field.player.position.y == 880);
 
-  CHECK(building_arrival(&arrival, rom, 0, FACE_UP, false));
+  CHECK(building_arrival(&arrival, 0, FACE_UP, false));
   CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
   CHECK(!gates.count && assets.map.indoors && field.player.facing == FACE_UP);
   CHECK(field.player.position.x == 128 && field.player.position.y == 168);
-  CHECK(building_return(&arrival, rom, 0));
+  CHECK(building_return(&arrival, 0));
   CHECK(load_arrival(&assets, &field, &gates, rom, arrival, 0));
   CHECK(!assets.map.indoors && gates.count == 2 && field.player.position.x == 2188);
   CHECK(field.player.position.y == 2692 && field.camera.position.y == 2560);

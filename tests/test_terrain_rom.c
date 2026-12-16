@@ -598,7 +598,7 @@ static void test_arrivals(void) {
       ram[0x1bd] = x;
       ram[0x1648] = (y & 4) ? 128 : 0;
       ram[0xd59] = y & 3;
-      CHECK(building_arrival(&arrival, rom, x, y & 3, y & 4));
+      CHECK(building_arrival(&arrival, x, y & 3, y & 4));
       CHECK(call_map(0x008d2b) == arrival.map);
       call_map(0x02d97d);
       CHECK(matches_point(0x1a2, arrival.position) && ram[0xd59] == arrival.facing);
@@ -606,15 +606,15 @@ static void test_arrivals(void) {
     ram[0x1a1] = 128;
     ram[0x1648] = 0;
     call_map(0x00929c);
-    CHECK(building_return(&arrival, rom, x));
+    CHECK(building_return(&arrival, x));
     if(!check_arrival(arrival)) {
       CHECK(x >= 9 && x <= 11);
       outside++;
     }
   }
   CHECK(outside == 5);
-  CHECK(!building_return(&arrival, rom, BUILDING_COUNT));
-  CHECK(!building_arrival(&arrival, rom, BUILDING_COUNT, FACE_DOWN, false));
+  CHECK(!building_return(&arrival, BUILDING_COUNT));
+  CHECK(!building_arrival(&arrival, BUILDING_COUNT, FACE_DOWN, false));
 }
 
 static void test_layouts(void) {

@@ -1,7 +1,7 @@
 #ifndef TERRAIN_ASSETS_H
 #define TERRAIN_ASSETS_H
 #include "engine/flight.h"
-#include "engine/landscape.h"
+#include "engine/scenery.h"
 
 typedef struct {
   Terrain map;
@@ -17,14 +17,14 @@ bool load_terrain(TerrainAssets *assets, const uint8_t *descriptor);
 bool start_overworld(FieldState *state, const Terrain *map, const uint8_t *rom);
 bool load_overworld(TerrainAssets *assets, TerrainArt *art);
 
-enum { BUILDING_COUNT = 160, EXIT_CAPACITY = 17 };
+enum { EXIT_CAPACITY = 17 };
 typedef struct { unsigned map; WorldPoint position; Facing facing; } Arrival;
 bool load_field_map(TerrainAssets *assets, unsigned map);
 bool story_arrival(Arrival *out, const uint8_t *rom, unsigned map);
-bool building_arrival(Arrival *out, const uint8_t *rom, unsigned building,
+bool building_arrival(Arrival *out, unsigned building,
                       Facing facing, bool eventActive);
 /* Ordinary return through the door. Scripted relocations supply their own coordinates. */
-bool building_return(Arrival *out, const uint8_t *rom, unsigned building);
+bool building_return(Arrival *out, unsigned building);
 
 typedef struct { MapExit entries[EXIT_CAPACITY]; unsigned count; } MapExits;
 /* Select the original exit list before applying story-dependent layout changes. */

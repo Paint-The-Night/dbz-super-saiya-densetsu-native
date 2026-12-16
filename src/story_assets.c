@@ -1,4 +1,5 @@
 #include "story_assets.h"
+#include "engine/scenery.h"
 #include "dialogue_assets.h"
 
 enum { EVENT_TABLE = 0x35109, FIRST = 0xd1af, LIMIT = 0xdfae, BANK = 0x28000 };
@@ -352,12 +353,12 @@ bool load_story_assets(StoryAssets *assets, const uint8_t *rom, size_t size) {
 
 bool field_loss_rule(FieldLossRule *out, const uint8_t *rom, unsigned map, int building,
                      unsigned group) {
-  if(!out || !rom || building < -1 || building >= 160) return false;
+  if(!out || !rom || building < -1 || building >= BUILDING_COUNT) return false;
   if(group == 38) {
     *out = LOSS_GROUP_38;
     return true;
   }
-  if(building >= 0) map = rom[0x3798d+building]&31;
+  if(building >= 0) map = scenery_records[building].returnMap;
   if(map >= 32) return false;
   switch(rom[0x2a15f+map]) {
     case 0: *out = LOSS_NO_READY_HERO; break;

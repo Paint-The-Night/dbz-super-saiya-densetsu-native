@@ -49,7 +49,6 @@ void predict_walkers(ActorCheck *check, const uint8_t *ram) {
 
 void predict_world(ActorCheck *check, const uint8_t *ram) {
   WorldActor slots[WORLD_SLOTS] = {0};
-  ActorPose poses[WORLD_SLOTS];
   unsigned offset = word(ram + 0x55);
   check->pending = false;
   if(offset % 4 || offset > 4 * SPRITE_LIMIT) {
@@ -65,9 +64,7 @@ void predict_world(ActorCheck *check, const uint8_t *ram) {
       check->world_skipped++;
       return;
     }
-    poses[i] = (ActorPose){check->assets.worldParts[id], check->assets.worldCounts[id],
-                           check->assets.worldLarge[id]};
-    slots[i] = (WorldActor){{word(record+2), word(record+4)}, &poses[i]};
+    slots[i] = (WorldActor){{word(record+2), word(record+4)}, &scenery_poses[id]};
   }
   WorldView view = {{word(ram+0x33), word(ram+0x35)}, (ram[0x1e7] & 0x80) != 0, ram[0x0e]};
   draw_world(frame, slots, view);

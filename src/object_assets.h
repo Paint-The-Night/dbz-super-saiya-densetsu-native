@@ -2,7 +2,7 @@
 #define OBJECT_ASSETS_H
 #include "terrain_assets.h"
 
-enum { STORY_BYTES = 32, FIELD_CHARACTERS = 72 };
+enum { FIELD_CHARACTERS = 72 };
 WalkerEvent decode_walker_event(const uint8_t pair[2], const uint8_t flags[STORY_BYTES]);
 /* Rebuild walkers without undoing changes to scenery or field controls.
  * Pass -1 for the current outdoor map, otherwise use the building ID. */

@@ -11,6 +11,8 @@ typedef struct {
 /* One section per compressed block and palette, two per standing pose,
  * plus the two shared tables. */
 enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + 2*SHEET_COUNT + 2 };
+enum { MAX_FIELD_SECTIONS = 160 };
+size_t pack_field_art(Section *out);
 enum { SCREEN_SECTIONS = 6, MAX_PORTRAIT_SECTIONS = 192 };
 enum { LANDSCAPE_SECTIONS = 14 + TERRAIN_PALETTES };
 bool pack_landscapes(Section out[LANDSCAPE_SECTIONS]);
