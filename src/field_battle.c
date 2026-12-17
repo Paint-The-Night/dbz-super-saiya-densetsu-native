@@ -538,6 +538,28 @@ static bool accelerate_message(FieldGame *game, unsigned now) {
   return false;
 }
 
+/* Age zero is the first frame of sky after the attack announcement.
+ * Stop commands for a projectile that has already been replaced must
+ * leave the newer sound playing. */
+static SoundCue barrage_sound(Impact outcome, unsigned age) {
+  if(age >= 79 && age <= 202 && (age-79)%41 == 0) return CUE_BARRAGE_CAST;
+  if(age == 296 || age == 419) return CUE_BARRAGE_FLIGHT;
+  if(age == 415) return CUE_STOP;
+  if(outcome == ATTACK_MISSED) {
+    if(age == 479 || age == 543 || age == 621) return CUE_STOP;
+    if(age == 483 || age == 547) return CUE_BARRAGE_FLIGHT;
+    if(age == 574) return CUE_DODGE;
+  } else if(outcome == GRADE_ZERO) {
+    if(age == 446 || age == 528 || age == 610) return CUE_DEFLECT;
+    if(age == 501 || age == 583) return CUE_BARRAGE_FLIGHT;
+  } else {
+    if(age == 448 || age == 525 || age == 600) return CUE_STOP;
+    if(age == 495 || age == 572) return CUE_BARRAGE_FLIGHT;
+    if(age == 609) return CUE_BEAM_HIT;
+  }
+  return CUE_SILENT;
+}
+
 bool step_field_battle(FieldGame *game, FieldControls controls) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
@@ -558,15 +580,21 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     }
     if(controls.interact && !controls.leave && accelerate_message(game,game->tick)) return true;
     if(controls.interact || controls.leave) {
-      if(!b->melee.barrage && (b->beamFrames || b->beamFlightFrames))
+      if(b->beamFrames || b->beamFlightFrames || b->flareFrames)
         game->soundCue = CUE_STOP;
       bool next = b->beamFlightFrames && continues_after_shockwave(b);
       clear_animations(b);
       if(next) return after_shockwave(game);
     } else if(b->introFrames) b->introFrames--;
-    else if(b->flareFrames) b->flareFrames--;
-    else if(b->beamFrames) {
+    else if(b->flareFrames) {
+      b->flareFrames--;
+      if(solar_flare_duration(&b->melee,b->last.disableTurns != 0)-b->flareFrames == 87)
+        game->soundCue = CUE_SOLAR_FLARE;
+    } else if(b->beamFrames) {
       b->beamFrames--;
+      if(b->melee.barrage)
+        game->soundCue = barrage_sound(b->melee.beamImpact,
+                          barrage_duration(b->melee.beamImpact)-b->beamFrames);
       if(b->melee.shockwave && SHOCKWAVE_FRAMES-b->beamFrames == 108)
         game->soundCue = CUE_SHOCK_CHARGE;
       if(!b->melee.shockwave && !b->melee.barrage) {
@@ -579,7 +607,10 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       }
     } else if(b->beamFlightFrames) {
       unsigned age = beam_flight_duration(&b->melee)-b->beamFlightFrames+1;
-      if(!b->melee.barrage && !b->melee.shockwave) {
+      if(b->melee.barrage) {
+        game->soundCue = barrage_sound(b->melee.beamImpact,
+                          barrage_duration(b->melee.beamImpact)+age);
+      } else if(!b->melee.shockwave) {
         if(age == 91) game->soundCue = CUE_STOP;
         if(age == 118 && b->melee.beamImpact == DEAL_DAMAGE) game->soundCue = CUE_BEAM_HIT;
       } else if(b->melee.shockwave) {

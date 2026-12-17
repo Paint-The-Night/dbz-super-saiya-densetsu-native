@@ -73,14 +73,14 @@ static unsigned beam_time(unsigned ticks) {
 }
 
 typedef struct {
-  unsigned note, tuning;
+  unsigned note, tuning, tune;
   const SoundEvent *slide;
 } PitchSlide;
 
 static unsigned beam_step(const PitchSlide *bend, unsigned frame) {
   const SoundEvent *slide = bend->slide;
   unsigned tick = frame*70/SOUND_RATE;
-  int value = bend->note*256;
+  int value = bend->note*256+bend->tune;
   if(slide && slide->b && tick > slide->a) {
     unsigned elapsed = tick-slide->a;
     if(elapsed > slide->b) elapsed = slide->b;
@@ -265,7 +265,8 @@ static void impact(SoundClip *clip) {
  * rising and falling slides from the score, including partial notes
  * cut short by the stop commands on frames 4751 and 4915. */
 static void beam_melody(SoundClip *clip, SoundCue cue) {
-  EffectCursor cursor = {.part=effect_part(1,cue,0)};
+  EffectCursor cursor = {.part=effect_part(1,cue,cue == CUE_DEFLECT)};
+  unsigned tune = 0, fade = 0, target = 0;
   const Instrument *sound = NULL;
   SampleVoice voice;
   uint8_t encoded[2048];
@@ -280,25 +281,39 @@ static void beam_melody(SoundClip *clip, SoundCue cue) {
          !start_sample(&voice,sound,encoded,sizeof encoded)) return;
     }
     if(event->action == SOUND_VOLUME) volume = event->a;
+    if(event->action == SOUND_TUNE) tune = event->a;
+    if(event->action == SOUND_FADE) {
+      fade = beam_time(event->a);
+      target = event->b;
+    }
     if(event->action != SOUND_NOTE || !sound) continue;
     unsigned start = beam_time(tick+offset);
     if(start >= clip->frames) break;
     const SoundEvent *next = cursor.next < cursor.part->count ?
                              cursor.part->events+cursor.next : NULL;
-    PitchSlide bend = {event->a,sound->tuning,
+    PitchSlide bend = {event->a,sound->tuning,tune,
                        next && next->action == SOUND_SLIDE ? next : NULL};
     if(next && next->action == SOUND_LOOP) offset++;
     unsigned end = beam_time(cursor.tick+offset);
     if(end > clip->frames) end = clip->frames;
-    play_note(clip->pcm+start,end-start,0,effect_level(volume,cursor.velocity,10),
-              0,start,voice,&bend);
+    unsigned gain = effect_level(fade ? target : volume,cursor.velocity,10);
+    play_note(clip->pcm+start,end-start,0,gain,0,start,voice,&bend);
+    if(fade && gain) {
+      for(unsigned i = start; i < end && i-start < fade; i++) {
+        unsigned age = i-start;
+        unsigned level = (volume*(fade-age)+target*age)/fade;
+        clip->pcm[i] = clip->pcm[i]*(int)effect_level(level,cursor.velocity,10)/(int)gain;
+      }
+    }
   }
 }
 
 /* Beam flight adds a second voice to the melody. The explosion uses
  * the same noise presets and sustains the last drum across two ties. */
 static void beam_noise(SoundClip *clip, SoundCue cue) {
-  EffectCursor cursor = {.part=effect_part(1,cue,cue == CUE_BEAM_FLIGHT)};
+  unsigned voice = cue == CUE_BEAM_FLIGHT || cue == CUE_BARRAGE_CAST;
+  EffectCursor cursor = {.part=effect_part(1,cue,voice)};
+  unsigned pan = 10;
   Noise noise = {0x4000,1};
   unsigned volume = 0, offset = 0, fade = 0, origin = 0;
   uint32_t tick;
@@ -309,6 +324,7 @@ static void beam_noise(SoundClip *clip, SoundCue cue) {
       fade = beam_time(event->a);
       origin = beam_time(tick);
     }
+    if(event->action == SOUND_PAN) pan = event->a;
     if(event->action != SOUND_DRUM && event->action != SOUND_TIE) continue;
     unsigned start = beam_time(tick+offset);
     if(start >= clip->frames) break;
@@ -324,7 +340,13 @@ static void beam_noise(SoundClip *clip, SoundCue cue) {
     for(unsigned i = start; i < end; i++) {
       unsigned level = volume;
       if(fade) level = i-origin < fade ? volume*(fade-(i-origin))/fade : 0;
-      int gain = effect_level(level,cursor.velocity,10);
+      /* Downmix the original left and right levels for the mono host. */
+      int gain = (effect_level(level,cursor.velocity,pan)+
+                  effect_level(level,cursor.velocity,20-pan))/2;
+      if(cue == CUE_SOLAR_FLARE && end-i <= beam_time(2)) {
+        unsigned release = beam_time(2)-(end-i);
+        gain = release >= 256 ? 0 : gain*(256-(int)release)/256;
+      }
       int mixed = clip->pcm[i]+((noise_sample(&noise,i)*gain)>>7);
       clip->pcm[i] = mixed < -32768 ? -32768 : mixed > 32767 ? 32767 : mixed;
     }
@@ -333,13 +355,27 @@ static void beam_noise(SoundClip *clip, SoundCue cue) {
 
 void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
   clip->frames = 0;
-  if(bank == 1 && (cue == CUE_BEAM_ORB || cue == CUE_BEAM_FLIGHT || cue == CUE_BEAM_HIT)) {
-    clip->frames = cue == CUE_BEAM_HIT ? beam_time(288) :
-                   (cue == CUE_BEAM_ORB ? 66 : 161)*SOUND_RATE/60;
-    memset(clip->pcm,0,clip->frames*sizeof *clip->pcm);
-    if(cue != CUE_BEAM_HIT) beam_melody(clip,cue);
-    if(cue != CUE_BEAM_ORB) beam_noise(clip,cue);
-    return;
+  if(bank == 1) {
+    /* Bound looping scores by the longest interval before the game
+     * replaces or stops them. Finite scores end on their last beat. */
+    switch(cue) {
+      case CUE_BEAM_ORB: clip->frames = 66*SOUND_RATE/60; break;
+      case CUE_BEAM_FLIGHT: clip->frames = 161*SOUND_RATE/60; break;
+      case CUE_BEAM_HIT: clip->frames = beam_time(288); break;
+      case CUE_BARRAGE_CAST: clip->frames = beam_time(192); break;
+      case CUE_BARRAGE_FLIGHT: clip->frames = 119*SOUND_RATE/60; break;
+      case CUE_DEFLECT: clip->frames = beam_time(192); break;
+      case CUE_DODGE: clip->frames = beam_time(30); break;
+      case CUE_SOLAR_FLARE: clip->frames = beam_time(115); break;
+      default: break;
+    }
+    if(clip->frames) {
+      memset(clip->pcm,0,clip->frames*sizeof *clip->pcm);
+      if(cue == CUE_BEAM_ORB || cue == CUE_BEAM_FLIGHT ||
+         cue == CUE_DODGE || cue == CUE_DEFLECT) beam_melody(clip,cue);
+      if(cue != CUE_BEAM_ORB && cue != CUE_DODGE) beam_noise(clip,cue);
+      return;
+    }
   }
   if(bank == 1 && cue == CUE_SHOCK_CHARGE) {
     charge(clip);

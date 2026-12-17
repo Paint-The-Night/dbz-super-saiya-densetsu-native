@@ -3307,6 +3307,13 @@ static void check_solar_flare(FieldGame *game) {
 
   check_sequence(game,133,"ccd3dfc8c42de750675f933ce91bc12c9f8f48e25535c6d5dc98b7d1c5fe8296");
   CHECK(battle->last.move.id == 4 && battle->last.disableTurns == 2);
+  trial = *game;
+  for(unsigned frame = 4470; frame < 4617; frame++) {
+    CHECK(step_field_game(&trial,(FieldControls){.direction=FACE_NONE}));
+    CHECK(trial.soundCue == (frame == 4556 ? CUE_SOLAR_FLARE : CUE_SILENT));
+  }
+  CHECK(step_field_game(&trial,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(trial.soundCue == CUE_STOP);
   CHECK(battle->rng.first == 0x00b5 && battle->rng.second == 0xd76b);
   CHECK(fight->enemyStatus[0].active && fight->enemyStatus[0].turnsLeft == 2);
   CHECK(fight->heroes[0].ki == 6 && fight->enemies.slots[0].hp == 45);
@@ -3323,6 +3330,44 @@ static void check_solar_flare(FieldGame *game) {
   CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.interact=true}));
   CHECK(battle->last.attackerType == F_PICCOLO && battle->last.damage.damage == 34);
   CHECK(fight->enemies.slots[0].hp == 11);
+}
+
+/* Frames in the four Rev 1 captures, measured from the same sky
+ * frame at 4466. A targeted stop after a later sound has taken over
+ * leaves that sound alone and produces no new playback event. */
+static void check_barrage_sounds(const FieldGame *cast) {
+  typedef struct { unsigned frame; SoundCue sound; } Cue;
+  static const Cue common[] = {
+    {4545,CUE_BARRAGE_CAST},{4586,CUE_BARRAGE_CAST},{4627,CUE_BARRAGE_CAST},
+    {4668,CUE_BARRAGE_CAST},{4762,CUE_BARRAGE_FLIGHT},{4881,CUE_STOP},
+    {4885,CUE_BARRAGE_FLIGHT}
+  };
+  static const Cue hit[] = {
+    {4914,CUE_STOP},{4961,CUE_BARRAGE_FLIGHT},{4991,CUE_STOP},
+    {5038,CUE_BARRAGE_FLIGHT},{5066,CUE_STOP},{5075,CUE_BEAM_HIT},{0}
+  };
+  static const Cue dodge[] = {
+    {4945,CUE_STOP},{4949,CUE_BARRAGE_FLIGHT},{5009,CUE_STOP},
+    {5013,CUE_BARRAGE_FLIGHT},{5040,CUE_DODGE},{5087,CUE_STOP},{0}
+  };
+  static const Cue deflect[] = {
+    {4912,CUE_DEFLECT},{4967,CUE_BARRAGE_FLIGHT},{4994,CUE_DEFLECT},
+    {5049,CUE_BARRAGE_FLIGHT},{5076,CUE_DEFLECT},{0}
+  };
+  static FieldGame replay;
+  replay = *cast;
+  Impact outcome = replay.battle.melee.beamImpact;
+  const Cue *next = outcome == ATTACK_MISSED ? dodge : outcome == GRADE_ZERO ? deflect : hit;
+  unsigned index = 0;
+  for(unsigned frame = 4467; frame <= 5090; frame++) {
+    CHECK(step_field_game(&replay,(FieldControls){.direction=FACE_NONE}));
+    SoundCue expected = CUE_SILENT;
+    if(index < sizeof common/sizeof common[0] && frame == common[index].frame)
+      expected = common[index++].sound;
+    if(frame == next->frame) expected = (next++)->sound;
+    CHECK(replay.soundCue == expected);
+  }
+  CHECK(!next->frame && index == sizeof common/sizeof common[0]);
 }
 
 /* Isolate the three defensive animations using the same command
@@ -3357,6 +3402,7 @@ static void check_technique_defenses(const FieldGame *cast) {
     if(rapid) b->beamFrames = barrage_duration(b->melee.beamImpact);
     b->beamFlightFrames = beam_flight_duration(&b->melee);
     CHECK(b->beamFrames+b->beamFlightFrames == cases[i].frames);
+    if(rapid) check_barrage_sounds(&trial);
     check_sequence(&trial,cases[i].frames,cases[i].digest);
     CHECK(!b->beamFrames && !b->beamFlightFrames && !b->victory.count);
     CHECK(!memcmp(&b->rng,&cast->battle.rng,sizeof b->rng));
@@ -3383,6 +3429,7 @@ static void check_energy_barrage(FieldGame *game) {
   CHECK(skipped.battle.last.score == 2 && skipped.battle.last.damage.damage == 206);
   check_sequence_input(game,130,57,"531e5d298fe467761e4e165272707f59bc7a1a75e7357720065205b97f5a23c0");
   CHECK(b->last.move.id == 3 && b->beamFrames == BARRAGE_FRAMES);
+  check_barrage_sounds(game);
   CHECK(b->last.score == 3 && b->last.damage.damage == 206 && b->last.damage.grade == 4);
   check_technique_defenses(game);
   CHECK(b->encounter.heroes[0].ki == 8 && b->last.hit.defeated);

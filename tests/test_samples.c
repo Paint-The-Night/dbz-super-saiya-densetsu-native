@@ -95,16 +95,23 @@ int main(void) {
   /* Regression fingerprints of the portable mix. The shared noise
    * generator starts at a known phase, independently of music. */
   static const SoundCue cues[] = {
-    CUE_SHOCK_CHARGE,CUE_SHOCK_HIT,CUE_BEAM_ORB,CUE_BEAM_FLIGHT,CUE_BEAM_HIT
+    CUE_SHOCK_CHARGE,CUE_SHOCK_HIT,CUE_BEAM_ORB,CUE_BEAM_FLIGHT,CUE_BEAM_HIT,
+    CUE_DODGE,CUE_BARRAGE_FLIGHT,CUE_DEFLECT,CUE_BARRAGE_CAST,CUE_SOLAR_FLARE
   };
-  static const unsigned lengths[] = {81600,14506,35200,85866,131657};
+  static const unsigned lengths[] = {81600,14506,35200,85866,131657,
+                                     13714,63466,87771,87771,52571};
   static uint8_t mix[2*CLIP_CAPACITY];
   static const char *const mixes[] = {
     "c30a7afc2bddc4e56664353c74acb294088ebdb44268401aad9e4a8625936929",
     "0ccf0afbf8aa5fdd3a217eacd685aa18e4c988e8ce294454aec8db972458f148",
     "597b0b762e912c73a4312a5a855fac1b3404a3445b1ad76f2081429fc6a8dccd",
     "ee01fc06cc207e1eb6932c8153b6c410d1d7c7b04b3a9042a55e3b199435c72f",
-    "a147a850be980ff6ef2331a5f148cf34839a8244b63e93bc3d47d26ff81b9337"
+    "a147a850be980ff6ef2331a5f148cf34839a8244b63e93bc3d47d26ff81b9337",
+    "80785e3dd8249308db5cf2a0b351789ab9868d6cdb96601967b574493ebc9761",
+    "efc90e17d5e02402c2e009630061f0a36ffe0ef6c00eb54c9050d5971982bb5d",
+    "2d1aeda23385c6534a9a7630dc4850ae14adfc52260ac36d38be22159f0f9492",
+    "d64882c881892ca32d78e687d5a71a61b6c4a7afaa771a68cdc4ac88faf9f160",
+    "a8c9c0011e0b1bd459130270a1ff34af832e2e8dd5beb2a1e7b573e34b9537b7"
   };
   for(unsigned i = 0; i < sizeof cues/sizeof *cues; i++) {
     render_sound(&clip,1,cues[i]);

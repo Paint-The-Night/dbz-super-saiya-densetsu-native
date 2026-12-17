@@ -3,8 +3,10 @@
 #include <stdint.h>
 
 enum { SOUND_RATE = 32000, CLIP_CAPACITY = 5*SOUND_RATE };
-typedef enum { CUE_SILENT, CUE_MOVE, CUE_CONFIRM, CUE_RESCUE,
+typedef enum { CUE_SILENT, CUE_MOVE, CUE_CONFIRM, CUE_RESCUE, CUE_DODGE,
                CUE_SHOCK_CHARGE = 7, CUE_SHOCK_HIT = 8,
+               CUE_BARRAGE_FLIGHT = 18, CUE_DEFLECT = 20,
+               CUE_BARRAGE_CAST = 21, CUE_SOLAR_FLARE = 24,
                CUE_BEAM_HIT = 30, CUE_BEAM_ORB = 46, CUE_BEAM_FLIGHT = 49,
                CUE_STOP = 128 } SoundCue;
 typedef struct {

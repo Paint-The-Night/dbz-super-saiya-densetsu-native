@@ -465,6 +465,20 @@ The renderer approximates this battle’s tempo at 70 ticks per second.
 The sample test compares the first 1,024 frames of the orb against the
 isolated original driver. Later slides and noise timing can differ.
 
+For the rapid-fire attack, omit frame 4062 from `tests/disable.inputs`.
+Command 21 plays on frames 4545, 4586, 4627 and 4668. On a damaging
+hit, command 18 plays during frames 4762–4880, 4885–4913, 4961–4990
+and 5038–5065. Command 30 starts the explosion on frame 5075.
+The late stop for command 18 leaves the explosion playing. A grade-zero
+defense uses command 20 on frames 4912, 4994 and 5076. A miss uses
+command 4 on frame 5040. The field tests check these branches relative
+to the first frame of sky. The mono player replaces the previous effect
+when the next one starts, so overlapping sounds can end early.
+
+The unmodified `tests/disable.inputs` replay triggers Taiyōken.
+Command 24 starts on frame 4556, one frame before the rays appear.
+The sample hashes for these effects check the C renderer for regressions.
+
 The [encoder](../src/engine/samples.c) tests all four BRR predictors
 against each group of 16 PCM values. It chooses the largest exact
 power-of-two scale whose residuals fit signed four-bit integers,
