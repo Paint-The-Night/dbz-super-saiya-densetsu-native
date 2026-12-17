@@ -2914,6 +2914,27 @@ static void test_follow_up_art(void) {
   CHECK(!render_follow_up(screen,FLY_GOKU,FOLLOW_UP_FRAMES));
 }
 
+/* Action zero, grade two, frames 4661–4686. Keep the target alive
+ * and change the damage at $14CF before the message starts. */
+static void test_damage_digits(void) {
+  static const unsigned values[] = {4,37,543,1234};
+  static FieldScreen screen;
+  static TextFont font;
+  uint8_t hashes[4*26*64+1];
+  unsigned offset = 0;
+  char digest[65];
+  CHECK(load_text_font(&font));
+  for(unsigned i = 0; i < 4; i++) {
+    for(unsigned j = 0; j < 26; j++) {
+      CHECK(damage_panel(screen,&font,F_KAIWAREMAN,values[i],106+j,32,true,false));
+      dbz_sha256(&screen[168][0][0],72*sizeof screen[0],(char *)hashes+offset);
+      offset += 64;
+    }
+  }
+  dbz_sha256(hashes,offset,digest);
+  CHECK(!strcmp(digest,"419a03cd556ca7e8110b0da1aa03f138e05e4d756185aa450d501c8a1a0afdd7"));
+}
+
 /* Replay the Earth water and cliff landings with a different target on each side.
  * Keep damage at 37 and replay the confirm pulses. */
 static void test_falling_fighters(void) {
@@ -4605,6 +4626,7 @@ int main(void) {
   test_follow_up_art();
   test_melee_panel();
   test_impact_art();
+  test_damage_digits();
   test_falling_fighters();
   test_field_battles();
   test_hand_items();

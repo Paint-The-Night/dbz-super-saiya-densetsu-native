@@ -1112,7 +1112,7 @@ static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const 
   return true;
 }
 
-static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, unsigned age, unsigned fastAge, bool followUp) {
+static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, unsigned age, unsigned fastAge) {
   NameBuffer storage;
   TextSpan name;
   if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
@@ -1147,16 +1147,12 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
     return true;
   }
 
-  /* A follow-up always leaves a single space before the number.
-   * Ordinary damage uses at least three columns including padding. */
+  /* The space after は is fixed, even for one or four digits. */
   unsigned divisor = 1;
   while(damage/divisor >= 10) divisor *= 10;
   bool fastNumber = delay+2 >= fastAge;
-  if(followUp || divisor < 100) {
-    column++;
-    if(delay < fastAge) delay++;
-  }
-  if(!followUp && divisor < 10) column++, delay++;
+  column++;
+  if(delay < fastAge) delay++;
   while(divisor && column < 24) {
     if(age < ++delay) return true;
     if(fastNumber && divisor > 1) delay--;
@@ -1273,7 +1269,7 @@ bool rush_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
                        unsigned damage, bool reverse, unsigned age, bool message) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(message && age >= 8 && !damage_message(&page,target,damage,age-8,32,true)) return false;
+  if(message && age >= 8 && !damage_message(&page,target,damage,age-8,32)) return false;
   return draw_result(screen,font,&page,target,true,reverse);
 }
 
@@ -1283,7 +1279,7 @@ bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(tick >= 106 && message &&
-     !damage_message(&page,fighter,damage,tick-106,fastAge,false)) return false;
+     !damage_message(&page,fighter,damage,tick-106,fastAge)) return false;
   return draw_result(screen,font,&page,fighter,tick >= 98,allyTarget);
 }
 

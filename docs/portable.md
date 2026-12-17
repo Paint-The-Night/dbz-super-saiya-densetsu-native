@@ -100,9 +100,8 @@ alternates the bright and dim gradients. The cartridge writer packs
 the same nine bands into four overlapping groups per palette at
 $10:82BD. It uses the renderer’s streak positions and lengths to rebuild
 the 22-row tilemap at $17:86AC, including the row behind the panel.
-The normal damage panel pads the number to three columns.
-The follow-up leaves one space before the number and types one
-digit per frame. When the defender falls, the sprite flashes and
+Both ordinary strikes and follow-ups leave one space before the
+damage value. At normal speed one digit appears per frame. When the defender falls, the sprite flashes and
 loses alternating columns while the portrait stays in view.
 
 The field test checks all 229 frames of Goku’s rush and knockout
@@ -126,6 +125,17 @@ camera moves in the other direction. All 3,352 frames in these twelve
 replays matched. Other fighters’ timing still needs checking. Watching
 or skipping the shots consumes no combat rolls. The results panel
 still handles counters.
+
+To reproduce a counter in the Japanese ROM, replay
+`tests/follow-up.inputs` and change the first hit’s grade at $14CD
+from four to one when the CPU reaches $05:B9BD. Supply 31 for the
+random read at $05:BB37 to prevent a follow-up, then zero at
+$05:BC40 to allow a counter. On frame 4750 the game flips both low
+bits of $14C2, exchanging sides and preventing a second counter.
+Kaiwareman announces the counter and uses action zero for four damage.
+From frame 4848 the top 168 rows match the existing grade-two air
+combo for 263 frames. The announcement and transition back to the
+turn order still need to be integrated.
 
 The portable player handles all 16 basic attacks on a miss, a block
 at grade zero or one, and a hit at grade two, three or four. Actions 14 and 15 share a kick with different
