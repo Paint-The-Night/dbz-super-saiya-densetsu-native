@@ -86,10 +86,10 @@ of `tests/follow-up.inputs`. A second test checks seven frames per style against
 made by changing the selected style before the original animation loads.
 The angle table determines the direction of entry and how far the attacker
 turns. Seven styles use black speed lines against the bright background.
-The battle results panel still handles unimplemented hit grades and counters.
+The battle results panel still handles most blocks and counters.
 
-The portable player handles all 16 action numbers in the grade-four
-basic attack table. Actions 14 and 15 share a kick with different
+The portable player handles all 16 basic attacks on a miss and at
+damage grades two, three and four. Actions 14 and 15 share a kick with different
 backgrounds. The comparisons below cover individual shots, with the
 action and landscape set explicitly in most replays. Timing between
 shots and action selection during normal play still need verification.
@@ -252,9 +252,28 @@ Use the four land stages in both directions, setting $14CD to 2
 or 3 at $05:B9BD. Start action 1 in flight and the other four on
 the ground. Keep damage at 37. The grade-three double strike ends
 two frames earlier to stop before the transition. The 80 replays
-cover 29,088 frames. Together with the attacks above, the player
-handles 14 of 16 basic actions at both grades. Actions 8 and 13
-still use the results panel at these grades.
+cover 29,088 frames.
+
+For action 13 the second hit sends the defender sideways just above
+the ground. Grade two slows the last four steps as the defender
+recovers. At grade three the defender spins a little longer and
+stops in the recoil pose. Select action 13 in flight over the same
+four land stages and set $14CD to 2 or 3 at $05:B9BD. The 16 replays
+cover 432 frames each, including the cleared damage message.
+
+For action 8 start on the ground and include King Kai’s planet.
+The target falls back into view after the attack above the clouds.
+At grade two the defender rights themselves while the camera slows.
+At grade three the target stays upside down as the ground shakes.
+The camera and shadow move one frame apart. The timing of the
+scroll writes depends on the landscape and the attack direction.
+
+At grade two the comparison runs for 554 frames when Goku attacks
+on Earth or Namek and 540 when Kaiwareman attacks or the fight is
+on King Kai’s planet. Grade three runs for 568 frames in both
+directions. The 20 launch replays and 16 action 13 replays total
+18,048 frames. Both sets hold damage at 37. Other fighters and
+input timings still need verification.
 
 Actions 0, 5 and 14 finish with the defender shaking in midair.
 Action 0 starts like the sideways kick in action 4. Action 5 uses

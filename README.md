@@ -91,8 +91,8 @@ can dodge upward and reappear above the clouds. From the ground,
 the camera follows the climb past the horizon, including outside
 King Kai’s house.
 
-At damage grades two and three the player shows 14 of the 16 basic
-attacks, including the airborne chase and double strike. On a light
+All 16 basic attacks now have animations for misses and for hits
+at damage grades two, three and four. On a light
 hit, the defender slows down and turns upright. A harder flying kick
 leaves the defender shaking over the ground or high above the sea
 while the damage appears below. The fighters
@@ -106,8 +106,8 @@ double strike misses, the attacker races past as the defender
 escapes upward. When these attacks
 end in midair, the camera stays with the defender as the damage
 appears. A downward strike
-can lead to a second blow just above the ground that sends the target
-into a cliff. A rising kick sends the defender above the clouds. In
+can lead to a second blow just above the ground. After a lighter
+blow, the defender stops in view. A heavy one sends them into a cliff. A rising kick sends the defender above the clouds. In
 one variation, you see the damage there. In another, the fight continues. The attacker vanishes, reappears beside
 the target and knocks them back down. This combination also plays on
 King Kai’s planet. The camera follows the falling fighter toward the

@@ -3091,7 +3091,11 @@ static void test_field_battles(void) {
   CHECK(melee_move(16,true,4) == MELEE_MOVES);
   for(unsigned action = 0; action < 16; action++) {
     CHECK(melee_is_dodge(melee_move(action,false,4)));
-    CHECK(melee_move(action,true,4) != MELEE_MOVES);
+    for(unsigned grade = 2; grade <= 4; grade++) {
+      MeleeMove move = melee_move(action,true,grade);
+      CHECK(move != MELEE_MOVES && !melee_is_dodge(move));
+      if(grade < 4) CHECK(!melee_has_landing(move));
+    }
   }
   static const struct { unsigned action; MeleeMove move; } sharedHits[] = {
     {0,AIR_COMBO}, {2,AIR_CHASE}, {5,CLIMBING_STRIKE}, {7,RISING_KICK}, {9,AIR_CHARGE},
@@ -3720,11 +3724,11 @@ static void test_field_battles(void) {
   };
   state->melee.damage = 37;
   RandomStreams beforeMelee = state->rng;
-  /* The descending combo starts in flight. The other four actions
-   * start on land. Each finishes above the same four landscapes. */
+  /* The descending combo and drop start in flight. The other attacks
+   * start on land. Only the launch also occurs on King Kai’s planet. */
   static const struct {
     unsigned action, grade, frames;
-    const char *digests[8];
+    const char *digests[10];
   } landHits[] = {
     {6,2,438,{
       "b571e7342d4c7b99423419f5bcc6f980372f3c6af6e0a10d1257450e16185965",
@@ -3826,20 +3830,68 @@ static void test_field_battles(void) {
       "d8427fe988f68af67cfc0488d6fbe97d9843e24dca770bddeacf2ea3a793ab7c",
       "8a6f95cab3913ddfda4ee5a88c1fcff80bb3408ece78372d2867c886b9987db4",
     }},
+    {13,2,432,{
+      "729ca9c4935d6c9684eee643683c7c47dc0196bc90351557d520ac59840fdcf4",
+      "d2aca2bb4bee3a689f0d827c3350a4a9554c557d06618e0694780e5f4b64704c",
+      "a5f6cb16c28bf4c91a1de9d15b878364e22e594c248af27290c2c3fd21614246",
+      "28ed5b9913d34dff08f285307ff50213504ebdd73aa3ff9c9be9ea8b3eef0e03",
+      "a9fd92908952294678098d3df883974fca9bbe7957baa170bbe63ccf8b6f1ee6",
+      "0e8ba8a7a7bc86a6a7af41177209381016149f1f5fffbc611c174fc9bace9a40",
+      "f179751b2227c540a91acb5907c7abaa90fc030d1257244ba161a5290cf66155",
+      "aac067e729e84e3f329c62e7735501f2a6d707b34efe757ea7cf240efa2f5810",
+    }},
+    {8,2,554,{
+      "8967773ef673e3fd9ff53f2bca03b52391f0b6d0f3fb816001fd00f33215cda9",
+      "cdaaeda156187415de77510cbd9755fd3413c4289b39001c35625e313d0f2886",
+      "e92c13ff120abadd41f7d5e65722a2c0a4bf172a3947a073e2a0f6525e24d3ab",
+      "6203f673347a872f14f8c4da39bb6c291d10b17ac03743178578da1f179bb7bf",
+      "2cc26b089f0c351010d2cd2a8306ff924d49c902810c2019887d543428ddb992",
+      "d8297340a47ec09d791825137b673bec08e21d9bd7c9c7c5ee98575678cb8c62",
+      "32ded671ebf9e5b9bffda419d689ef9d8358cdb21a6090e5ac5ee2887a189914",
+      "6e966332a99d8a36e274a9be5d57c342d6fda5e6eac88452b43350fa914e2795",
+      "b47dae3293dfe925c4318d16bfa4f16d2be7ec5cadfc158af2fbaf22f7c4b317",
+      "b45e2ba279b117a474c16515e63b4e35a77dd1a29afd98abbbb5c47fcc051f07",
+    }},
+    {13,3,432,{
+      "11a41ca9038ceb3a0c0134a8d4fe16c7fe8ab3cee65bf8364dfdfb4b6edbd9b1",
+      "5f8b5425723aa84513693c369902a7cfbeb571edf5d4ae4d3a14c37f8ae08f09",
+      "539740ca086fe33678556fcd6ffb33a322eacef8dfe20cc5bd5cb2f1489bd5ec",
+      "cac52e9d1628eb385805c705e888f9abeac7cad2bf65450258303e585612ab3f",
+      "c5c0eaac4adb5dbaa63593f6276b04d3c77373f35ac13ea2a0bbda7f562d944b",
+      "4ec4b7d65df0f29a52c86393059e771f72f7f9c0f0413873c74ce78f1577d5e9",
+      "ebf8a574387668994a68685a156a49c19ba2bc5000537641e8e34509815be0c7",
+      "0156c18e1f81082e27f58505bf59cc5856c8d336890ef784350306e72656017f",
+    }},
+    {8,3,568,{
+      "afcf90ce0bd2287787cc6654690a05538eb82512ff8ff907d4a9534167f372ed",
+      "9214842cde0cf211c435d3f2e8928b52fb945e51856db71e1b3e209917fc0c18",
+      "a25b81a12dd0a47242a62f43a6272a93f23fd34550ac97d441b838407907b40d",
+      "9a9b070004e641148aa94ba51a3143b78be832baf969d54c5b4e13d71b1dbda6",
+      "058d6bc3113f6a603b8816469796334908e97597130258d276f91d2aa2753780",
+      "2808619899473b8fbb6824ef2e5e38ab06a79e6c51b46c1ce518806dd98297d4",
+      "c8f65e945598d5a400fa253900386d47e8c02bafde0e63155b03f433ba2614ae",
+      "77900c4402e74d5e6aee299c8dbda8a0b5fe6e38872dec609ad9ef382db18ef2",
+      "afca2e63f162e712dfd9f9a605cf2113ee9b192be0515eebe0aed75b042c6dc9",
+      "df10edb25f95ed0c2d982efbd8976cf8643f7090d382027d7ea7f8600f6da929",
+    }},
   };
   for(unsigned i = 0; i < sizeof landHits/sizeof landHits[0]; i++) {
     unsigned action = landHits[i].action;
     state->melee.grade = landHits[i].grade;
     state->melee.move = melee_move(action,true,state->melee.grade);
-    state->melee.grounded = action != 1;
+    state->melee.grounded = action != 1 && action != 13;
+    unsigned stages = action == 8 ? 5 : 4;
     CHECK(!melee_has_landing(state->melee.move));
     state->impactFrames = 0;
-    for(unsigned j = 0; j < 8; j++) {
-      state->melee.enemyAttacks = j >= 4;
-      state->melee.stage = landStages[j%4];
+    for(unsigned j = 0; j < 2*stages; j++) {
+      state->melee.enemyAttacks = j >= stages;
+      state->melee.stage = landStages[j%stages];
       CHECK(can_draw_melee(&state->melee));
       state->meleeFrames = melee_duration(&state->melee);
-      CHECK(state->meleeFrames == landHits[i].frames);
+      unsigned duration = landHits[i].frames;
+      if(action == 8 && state->melee.grade == 2 && (state->melee.enemyAttacks || state->melee.stage == KAI_HOUSE_STAGE))
+        duration = 540;
+      CHECK(state->meleeFrames == duration);
       check_sequence(&game,state->meleeFrames,landHits[i].digests[j]);
       CHECK(!state->meleeFrames && !state->impactFrames);
       CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));

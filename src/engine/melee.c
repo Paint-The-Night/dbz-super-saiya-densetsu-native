@@ -108,6 +108,8 @@ MeleeMove melee_move(unsigned action, bool hit, unsigned grade) {
   /* Grade two recovers upright. Grades three and four share the recoil. */
   if(grade == 2 || grade == 3) {
     switch(move) {
+      case DROP_STRIKE: return DROP_COMBO;
+      case SKY_LAUNCH: return LAUNCH_COMBO;
       case DESCENDING_STRIKE: return DESCENDING_COMBO;
       case SIDE_KICK: return AIR_COMBO;
       case CHASE_STRIKE: return AIR_CHASE;
@@ -177,7 +179,7 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 }
 
 bool melee_has_landing(MeleeMove move) {
-  return !melee_is_dodge(move) && move != GUARDED_STRIKE && move != RECOVERING_FALL && move != SHORT_FALL &&
+  return move != DROP_COMBO && move != LAUNCH_COMBO && !melee_is_dodge(move) && move != GUARDED_STRIKE && move != RECOVERING_FALL && move != SHORT_FALL &&
          move != FLYING_KICK && move != RISING_KICK && move != CLIMBING_STRIKE &&
          move != DESCENDING_COMBO && move != AIR_COMBO && move != AIR_CHASE && move != AIR_CHARGE && move != AIR_DOUBLE_STRIKE;
 }
@@ -221,6 +223,11 @@ unsigned melee_duration(const MeleeScene *scene) {
   if(scene && (scene->move == CLIMBING_STRIKE || scene->move == DESCENDING_COMBO)) return CLIMB_FRAMES;
   if(scene && scene->move == RISING_KICK) return 340;
   if(scene && scene->move == FLYING_KICK) return 180;
+  if(scene && scene->move == DROP_COMBO) return DROP_COMBO_FRAMES;
+  if(scene && scene->move == LAUNCH_COMBO) {
+    if(scene->grade == 3) return 568;
+    return scene->enemyAttacks || scene->stage == KAI_HOUSE_STAGE ? 540 : 554;
+  }
   if(scene && scene->move == DROP_STRIKE) return drop_duration(scene->enemyAttacks);
   if(scene && scene->move == BODY_CHARGE) return 271+scene->enemyAttacks;
   if(scene && scene->move == DOUBLE_STRIKE) return 341;
@@ -235,12 +242,15 @@ bool can_draw_melee(const MeleeScene *scene) {
   uint16_t card[6][4];
   if(!scene || (unsigned)scene->move >= MELEE_MOVES) return false;
   bool kai = (scene->grounded && melee_is_dodge(scene->move) && !pursuit_dodge(scene->move)) ||
-             scene->move == SKY_LAUNCH || scene->move == RISING_KICK || scene->move == CLIMBING_STRIKE;
+             scene->move == SKY_LAUNCH || scene->move == LAUNCH_COMBO ||
+             scene->move == RISING_KICK || scene->move == CLIMBING_STRIKE;
   if((unsigned)scene->stage >= (kai ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
      !battle_card_tiles(card,scene->heroCard) || !battle_card_tiles(card,scene->enemyCard)) return false;
   unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
   MeleeMove path = pursuit_path(scene->move);
+  if(path == DROP_COMBO) path = DROP_STRIKE;
+  if(path == LAUNCH_COMBO) path = SKY_LAUNCH;
   if(path == RECOVERING_FALL || path == SHORT_FALL) path = DOWNWARD_STRIKE;
   return supports_poses(actor,path,true,false) && supports_poses(target,path,false,pursuit_dodge(scene->move));
 }
@@ -937,6 +947,27 @@ static bool status_panel(uint8_t screen[][256][3], const TextFont *font, const M
   return status_portraits(screen,s);
 }
 
+/* The last half turn after a launch leaves the defender farther to
+ * the right than a direct downward strike. */
+static bool finish_launch(uint8_t screen[][256][3], const ChaseTiles *tiles,
+                          const LandingTiles *landing, const TextFont *font,
+                          const MeleeScene *scene, unsigned age) {
+  bool ally = scene->enemyAttacks, recover = scene->grade == 2;
+  bool kai = scene->stage == KAI_HOUSE_STAGE;
+  unsigned target = ally ? scene->hero : scene->enemy;
+  if(!draw_launch_landing(screen,tiles,landing,scene->stage,recover,ally,age)) return false;
+  bool inverted = age >= 2 && (!recover || age < 7);
+  unsigned slot = age < 2 || (recover && age < 7) ? 3 : recover && age >= 12 ? 0 : 4;
+  MeleePose pose = {slot,136,113,!inverted,inverted,false};
+  if(!draw_melee_pose(screen,target,ally,pose)) return false;
+  unsigned start = recover ? 22 : 46;
+  if(age < start) return status_panel(screen,font,scene);
+  unsigned fast = recover ? (ally || kai ? 0 : 32) : 6+ally+kai;
+  unsigned clear = recover ? (ally ? 101 : kai ? 103 : 116) : (ally ? 128+kai : 130);
+  if(!damage_panel(screen,font,target,scene->damage,age-start+97,fast,age < clear,ally)) return false;
+  return age != start || status_portraits(screen,scene);
+}
+
 static bool finish_short_fall(uint8_t screen[][256][3], const ChaseTiles *tiles,
                               const LandingTiles *landing, const TextFont *font,
                               const MeleeScene *scene, unsigned tick, unsigned age) {
@@ -1046,6 +1077,15 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     path.move = pursuit_path(scene->move);
     scene = &path;
   }
+  if(scene->move == DROP_COMBO) {
+    path.move = DROP_STRIKE;
+    scene = &path;
+  } else if(scene->move == LAUNCH_COMBO) {
+    path.move = SKY_LAUNCH;
+    unsigned cut = melee_duration(&path);
+    if(tick >= cut) return finish_launch(screen,tiles,landing,font,scene,tick-cut);
+    scene = &path;
+  }
   if(scene->move == RECOVERING_FALL || scene->move == SHORT_FALL) {
     path.move = DOWNWARD_STRIKE;
     unsigned cut = melee_duration(&path);
@@ -1074,14 +1114,14 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     } else {
       /* The launch camera uses the same climb starting at frame 174. */
       unsigned climb = tick < 36 ? 0 : tick < 64 ? 174+tick-36 : 202;
-      if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,false,climb)) return false;
+      if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,false,climb,false)) return false;
     }
   } else if(scene->move == GUARDED_STRIKE) {
     if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,0)) return false;
   } else if(scene->move == RISING_KICK) {
     if(tick < 217) {
       if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,true)) return false;
-    } else if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,true,202)) return false;
+    } else if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,true,202,false)) return false;
   } else if(scene->move == FLYING_KICK) {
     if(scene->grounded) {
       if(!draw_ground_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,scene->grade == 2)) return false;
@@ -1090,7 +1130,7 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
       if(!draw_pursuit_view(screen,tiles,scene->stage,scroll,scroll,false)) return false;
     }
   } else if(scene->move == DROP_STRIKE) {
-    if(!draw_drop_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick)) return false;
+    if(!draw_drop_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,scene->grade)) return false;
   } else if(pursuit) {
     bool chase = scene->move == CHASE_STRIKE;
     bool recover = stopInAir && scene->grade == 2;
@@ -1125,7 +1165,8 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     if(scene->grounded && tick < 231) {
       if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,false)) return false;
       if(tick >= 175) return status_panel(screen,font,scene);
-    } else if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,scene->grounded,launchTick)) return false;
+    } else if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,scene->grounded,launchTick,
+                                scene->grade == 2 || scene->grade == 3)) return false;
   } else {
     unsigned pan = tick < exchange_duration(scene) ? 0 : tick-exchange_duration(scene)+1;
     if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,pan)) return false;
@@ -1157,7 +1198,11 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     } else if(scene->move == FLYING_KICK) {
       if(!flying_kick_actor(screen,fighter,striking,reverse,tick,scene->grade == 2)) return false;
     } else if(scene->move == DROP_STRIKE && tick >= 147) {
-      if(!drop_actor(screen,fighter,striking,reverse,tick)) return false;
+      if(!striking && drop_stopped(tick,reverse,scene->grade)) {
+        unsigned slot = scene->grade == 2 ? 0 : 3;
+        int x = drop_stop_position(tick,reverse,scene->grade);
+        if(!paint_pose(screen,fighter,slot,x,113,true,false,reverse,15)) return false;
+      } else if(!drop_actor(screen,fighter,striking,reverse,tick)) return false;
     } else if(pursuit) {
       if(!draw_melee_pose(screen,fighter,reverse,poses[side])) return false;
     } else if(airborne) {
@@ -1241,6 +1286,11 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
       return tick != start || status_portraits(screen,scene);
     }
   } else if(scene->move == DROP_STRIKE && tick >= 147) {
+    unsigned start = 334+3*reverse;
+    if(tick >= start) {
+      if(!damage_panel(screen,font,target,scene->damage,tick-start+97,21-2*reverse,tick < 426,reverse)) return false;
+      return tick != start || status_portraits(screen,scene);
+    }
     bool first = tick < 252u+reverse;
     unsigned hit = first ? 153-reverse : 252+reverse;
     if(tick >= hit && tick < hit+16) {

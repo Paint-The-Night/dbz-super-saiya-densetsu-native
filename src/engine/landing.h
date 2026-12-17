@@ -64,9 +64,14 @@ static inline int sideways_displacement(int age) {
  * the cliff. The camera cuts 34 frames before the end in both shots. */
 static inline unsigned drop_duration(bool reverse) { return reverse ? 325 : 322; }
 static inline unsigned drop_cut(bool reverse) { return drop_duration(reverse)-34; }
+enum { DROP_COMBO_FRAMES = 432 };
+static inline bool drop_stopped(unsigned tick, bool reverse, unsigned grade) {
+  return (grade == 2 && tick >= 320u+3*reverse) || (grade == 3 && tick >= 324u+reverse);
+}
+int drop_stop_position(unsigned tick, bool reverse, unsigned grade);
 int drop_displacement(unsigned tick, bool reverse);
 bool draw_drop_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                    LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick);
+                    LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick, unsigned grade);
 /* Once the defender stops, shake two pixels every other frame. */
 static inline int recoil_position(unsigned age, bool reverse) {
   int shake = age < 18 && age%4 < 2 ? 2 : 0;
@@ -103,9 +108,11 @@ bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const La
                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse,
                      unsigned tick, unsigned jump, bool launch, bool kickRun, unsigned run);
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                      LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick);
+                      LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick, bool shortLanding);
 
 typedef enum { RECOVER_ABOVE_GROUND, HIT_GROUND, HIT_WATER } FallResult;
+bool draw_launch_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                         LandingStage stage, bool recover, bool ally, unsigned age);
 bool draw_short_fall(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                      LandingStage stage, FallResult result, bool allyTarget, unsigned age);
 

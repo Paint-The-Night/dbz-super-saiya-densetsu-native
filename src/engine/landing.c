@@ -382,8 +382,12 @@ int drop_displacement(unsigned tick, bool reverse) {
   return -167+9*(((int)tick-cut)/2);
 }
 
+int drop_stop_position(unsigned tick, bool reverse, unsigned grade) {
+  return grade == 2 ? recovery_position(tick-319-3*reverse,reverse) : 122;
+}
+
 static void drop_shadow(uint8_t screen[][256][3], const LandingTiles *tiles, unsigned fighter,
-                        bool hero, bool reverse, unsigned tick) {
+                        bool hero, bool reverse, unsigned tick, unsigned grade) {
   unsigned sheet = fall_sheet(fighter);
   int time = (int)tick-reverse;
   bool moving = hero == reverse;
@@ -394,18 +398,22 @@ static void drop_shadow(uint8_t screen[][256][3], const LandingTiles *tiles, uns
   if(!wide_shadow(sheet,fighter)) width -= 16;
   int center = hero ? 112 : 144;
   if(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU) center -= 2;
-  if(moving) center += (hero ? -1 : 1)*drop_displacement(tick,reverse);
+  if(moving) {
+    int shift = drop_stopped(tick,reverse,grade) ? drop_stop_position(tick,reverse,grade)-136
+                                                : drop_displacement(tick,reverse);
+    center += hero ? -shift : shift;
+  }
   draw_shadow(screen,tiles,center-width/2,top-16+fighter_layouts[fighter].anchor.y,width);
 }
 
 bool draw_drop_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                    LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick) {
+                    LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick, unsigned grade) {
   if(!screen || !coast || !tiles || (unsigned)stage >= KAI_HOUSE_STAGE ||
-     tick >= drop_duration(reverse)) return false;
+     tick >= (grade == 2 || grade == 3 ? DROP_COMBO_FRAMES : drop_duration(reverse))) return false;
   for(unsigned y = 0; y < 168; y++)
     paint_landscape_row(screen,y,coast,&stages[stage],coast->shore,drop_row(tick,y,reverse));
-  drop_shadow(screen,tiles,hero,true,reverse,tick);
-  drop_shadow(screen,tiles,enemy,false,reverse,tick);
+  drop_shadow(screen,tiles,hero,true,reverse,tick,grade);
+  drop_shadow(screen,tiles,enemy,false,reverse,tick,grade);
   return true;
 }
 
@@ -664,14 +672,15 @@ bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const La
 }
 
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                      LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick) {
+                      LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick, bool shortLanding) {
   if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES ||
      tick >= LAUNCH_FRAMES || target >= REV1_ENEMIES) return false;
   const LandingArt *art = &stages[stage];
   bool kai = stage == KAI_HOUSE_STAGE;
-  /* Only a launch already above King Kai's planet has different
-   * split lines. The longer climb synchronizes all five land stages. */
+  /* A shorter landing changes two scroll writes on the way down.
+   * The rock and house scenes retain the heavy-hit timing. */
   bool kaiSky = kai && !grounded;
+  bool earlySplit = shortLanding && !kai && stage != NAMEK_ROCK_STAGE;
   /* Rise at full speed, hold above the clouds, then descend at half speed. */
   unsigned cloud = tick < 174 ? 172 : tick < 202 ? 172-6*(tick-173) :
                    tick < 292 ? 0 : 6*((tick-292)/2+1);
@@ -692,7 +701,8 @@ bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const L
         else if(y < groundLine) near = (y+256-86+(15*(step-1)+1)/2)%256;
         if(y == 45 && (step == 6 || (!kaiSky && step == 7))) near = y+1;
         if(y == 44 && (kaiSky ? step == 0 : step == 8)) skyLeft = 249;
-        if(!kaiSky && step == 9 && y == 47) far = 1+y;
+        if(earlySplit && step == 1 && y == 44) skyLeft = 249;
+        if(!kaiSky && !earlySplit && step == 9 && y == 47) far = 1+y;
       }
     }
     LandscapeRow row = {256,near,skyLeft,far%256,far < 256};
@@ -771,6 +781,52 @@ static LandscapeRow recovery_row(unsigned age, unsigned y, bool ally) {
 
 static bool ground_bounce(unsigned age) {
   return age >= 5 && age < 33 && (age-5)%8 < 4;
+}
+
+static int launch_shake(unsigned age, bool ally, bool kai) {
+  unsigned start = kai ? (ally ? 4 : 7) : 6+ally;
+  if(age < start || age >= start+28 || (age-start)%8 >= 4) return 0;
+  return kai && !ally ? -2 : 2;
+}
+
+bool draw_launch_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                         LandingStage stage, bool recover, bool ally, unsigned age) {
+  if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES) return false;
+  bool kai = stage == KAI_HOUSE_STAGE;
+  int shake = recover ? 0 : launch_shake(age,ally,kai);
+  for(unsigned y = 0; y < 168; y++) {
+    LandscapeRow row;
+    if(recover) {
+      row = recovery_row(age,y,ally);
+      if(!age || (ally && age == 1 && y < 54)) row.groundY = (y+256-11)%256;
+      if(ally && age == 1 && y >= 54 && y < 59) row.skyY = (y+334)%256;
+      if(!ally && age == 4 && y == 97) row.skyY = y+1;
+      if(ally && kai && y == 108) {
+        if(age == 3) row.skyY = y+1;
+        if(age == 4) row.skyX = 249;
+      }
+    } else {
+      bool first = !age || (ally && age == 1 && y < 53);
+      unsigned sky = first ? 332 : age < 3 ? 338 : 344;
+      row = (LandscapeRow){256,(y+256-(first ? 11 : 8)+shake)%256,256,(y+sky+shake)%256,false};
+      if(ally && !kai && age == 1 && y == 52) row.groundX = 1;
+    }
+    paint_landscape_row(screen,y,coast,&stages[stage],kai ? tiles->lawn : coast->shore,row);
+  }
+  unsigned width = age < 2 ? 16 : 32;
+  unsigned top = age < 2 ? 141 : 134;
+  if(recover) {
+    if(age == 3) top = 136;
+    if(age >= 5) top = age < 7 ? 131 : age == 7 ? 129 : 126;
+    if(age >= 7) width = ally ? 40 : 48;
+  } else if(age >= 3) {
+    int bounce = launch_shake(age-1,ally,kai);
+    top = 131-bounce;
+    if(bounce > 0) width = ally ? 40 : 48;
+  }
+  if(ally) width += 16;
+  draw_shadow(screen,tiles,(ally ? 110 : 144)-width/2,top+8*ally,width);
+  return true;
 }
 
 bool draw_short_fall(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
