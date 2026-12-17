@@ -211,7 +211,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   if(b->victory.count) {
     const VictorySequence *v = &b->victory;
     victory_backdrop(screen,v->afterRush);
-    if(!victory_panel(screen,&game->font,v->pages[v->index],v->elapsed,v->start,v->fast,v->afterRush ? 12 : 1,
+    if(!victory_panel(screen,&game->font,v->pages[v->index],v->elapsed,v->start,v->fast,v->blink,
+                      v->index ? v->pages[v->index-1].hero : v->pages[0].hero,
                       !v->fade || v->elapsed < v->fade)) return false;
     if(v->fade && v->elapsed >= v->fade) {
       unsigned brightness = v->fade+14-v->elapsed;

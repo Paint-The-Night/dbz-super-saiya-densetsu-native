@@ -2939,25 +2939,31 @@ static void check_sequence(FieldGame *game, unsigned frames, const char *expecte
   check_sequence_input(game,frames,0,expected);
 }
 
-/* Continue from the last frame of the guard close-up. The ROM runs
- * use 89 damage for the knockout and 19 for the surviving target. */
 /* Replay the final knockout tick with the reference reward seed.
  * Group 104 is substituted at the drop routine to exercise all slots. */
 static void check_victory(const FieldGame *won, bool rush) {
   static const struct {
     unsigned group, sample, held, cards, frames;
-    bool level;
+    unsigned gokuXP, piccoloXP, piccoloSlot;
     const char *digest;
   } cases[] = {
-    {0,83,0,1,215,false,"3d79435aa276ddf202e819835ec9b8b387ebeff29de3aa3ed17f0b8c2b3b9592"},
-    {0,15,0,0,151,false,"33ae7ebd9de51865d49e4980a732959f4adbfabd4a4037246ed9dc7cff683999"},
-    {0,83,0,1,277,true,"48192970be71131381d86d5aac5d3487098ae85766157f0d579e23b8c0aec648"},
-    {0,83,0,1,120,false,"51351ec37e44660d8684f13306a9554f75f74de214b9ca6b6ba649fe1366b96b"},
-    {0,83,24,0,151,false,"33ae7ebd9de51865d49e4980a732959f4adbfabd4a4037246ed9dc7cff683999"},
-    {104,83,0,3,343,false,"31f492f41e489aa5f637ab75398faf550676a4e2af86a023574628352dcb8857"},
-    {104,83,23,1,215,false,"209731a8c74404550eddc0aac9d4e6dc4e4da881bcba190c41da13366ec8a943"},
-    {104,83,22,2,279,false,"c65e39565afc091a74f1aafaa576555b9098e131e8a9192de35e13541cc49e85"},
-    {104,83,0,3,150,false,NULL}
+    {0,83,0,1,215,0,0,1,"3d79435aa276ddf202e819835ec9b8b387ebeff29de3aa3ed17f0b8c2b3b9592"},
+    {0,15,0,0,151,0,0,1,"33ae7ebd9de51865d49e4980a732959f4adbfabd4a4037246ed9dc7cff683999"},
+    {0,83,0,1,277,65,0,1,"48192970be71131381d86d5aac5d3487098ae85766157f0d579e23b8c0aec648"},
+    {0,83,0,1,120,0,0,1,"51351ec37e44660d8684f13306a9554f75f74de214b9ca6b6ba649fe1366b96b"},
+    {0,83,24,0,151,0,0,1,"33ae7ebd9de51865d49e4980a732959f4adbfabd4a4037246ed9dc7cff683999"},
+    {104,83,0,3,343,0,0,1,"31f492f41e489aa5f637ab75398faf550676a4e2af86a023574628352dcb8857"},
+    {104,83,23,1,215,0,0,1,"209731a8c74404550eddc0aac9d4e6dc4e4da881bcba190c41da13366ec8a943"},
+    {104,83,22,2,279,0,0,1,"c65e39565afc091a74f1aafaa576555b9098e131e8a9192de35e13541cc49e85"},
+    {104,83,0,3,150,0,0,1,NULL},
+    {0,83,0,1,340,65,75,1,"5721b799c17769ffc20dd80690f5f348a5e8ce3dc0140e17cf419dda920ab60d"},
+    {0,83,0,1,276,0,75,1,"8a9f39f4501ba9efd148405ff0e37059f7e7bc8480e84ca6e85880ef97f634c1"},
+    {0,15,0,0,276,65,75,1,"c63e02ba9e6e72fa1b0d8e5f0e938f4bfbf6193f225e61d3d4711c835dc5690d"},
+    {0,83,0,1,340,321,331,1,"329866db4a446313a5a9c6cd32ef5e399219c783544bf8e6099439356eb21a4d"},
+    {0,83,0,1,339,65,75,2,"ef5cf5f10647d2f0c58c73f20d09e0881edbe0a4a77a27835a1d5605476ba938"},
+    {0,83,0,1,273,0,75,4,"a473b53d556fb84535f757e1d30e23c1d5712a7e9b396f025c336154d240cb81"},
+    {0,15,0,0,269,65,75,8,"456b4bfb01aa7ba599a8af3a776e5af5cdcbfc4942a47b51eea74f122bd7d544"},
+    {0,83,0,1,333,321,331,8,"f47d8e14101f83d9b05abad223bb593f0dd542c03d70211dc1ca8f7f2d07cdaa"},
   };
   static FieldGame game;
   static FieldScreen screen;
@@ -2970,10 +2976,25 @@ static void check_victory(const FieldGame *won, bool rush) {
     else b->beamFlightFrames = 1;
     b->encounter.group = cases[i].group;
     b->rng.first = cases[i].sample;
-    if(cases[i].level) b->encounter.heroes[0].level = 2;
+    unsigned slot = cases[i].piccoloSlot;
+    if(slot != 1) {
+      b->party.heroes[slot] = b->party.heroes[1];
+      b->encounter.heroes[slot] = b->encounter.heroes[1];
+      b->party.heroes[1] = b->encounter.heroes[1] = (Hero){0};
+    }
+    unsigned levels = 0;
+    for(unsigned member = 0; member < 2; member++) {
+      unsigned j = member ? slot : 0;
+      unsigned xp = member ? cases[i].piccoloXP : cases[i].gokuXP;
+      if(!xp) continue;
+      Hero *hero = &b->encounter.heroes[j];
+      hero->experience = xp;
+      CHECK(award_experience(hero,b->rules.growth,b->encounter.rewards.experience) == LEVEL_UP);
+      levels++;
+    }
     unsigned held = game.inventory.count = cases[i].held;
     CHECK(step_field_game(&game,(FieldControls){0}));
-    CHECK(b->victory.count == 2+cases[i].cards+cases[i].level);
+    CHECK(b->victory.count == 2+cases[i].cards+levels);
     uint8_t hashes[343*64+1];
     for(unsigned j = 0; j < cases[i].frames; j++) {
       CHECK(render_field_game(&game,screen));
@@ -2994,12 +3015,16 @@ static void check_victory(const FieldGame *won, bool rush) {
     }
     CHECK(b->encounter.phase == NO_BATTLE && !b->victory.count);
     CHECK(game.inventory.count == held+cases[i].cards);
+    if(cases[i].gokuXP) CHECK(b->party.heroes[0].experience == cases[i].gokuXP+7);
+    if(cases[i].piccoloXP) CHECK(b->party.heroes[slot].experience == cases[i].piccoloXP+7);
     static const unsigned rematch[] = {FULL_HP_CARD,MAX_ATTACK_CARD,MAX_DEFENSE_CARD};
     for(unsigned j = 0; j < cases[i].cards; j++)
       CHECK(game.inventory.cards[held+j].type == (cases[i].group ? rematch[j] : HP_25_CARD));
   }
 }
 
+/* Continue from the last frame of the guard close-up. The ROM runs
+ * use 89 damage for the knockout and 19 for the surviving target. */
 static void check_beam_rush(const FieldGame *afterCloseUp) {
   static FieldGame trial;
   for(unsigned i = 0; i < 3; i++) {

@@ -413,9 +413,36 @@ black bring the continuous comparison from frame 4340 to 5871 to
 
 Additional rush comparisons cover 120 frames waiting for input, 151
 frames with a failed card roll and 277 frames with Goku reaching
-level two. The last capture starts Goku at 65 experience. The display
-test supplies his resulting level. The engine checks growth separately.
-The return to the map still uses the field player's transition.
+level two. Set Goku to 65 experience and Piccolo to 75 just before
+frame 5657 to see both reach level two. The test runs the C growth
+routine with the seven-point reward and checks both totals after the
+return. This comparison runs through frame 5996, or 1,657 consecutive
+frames including the attack. The return to the map still uses the
+field player's transition.
+
+The loop at $05:8FAE visits all nine party slots, one per frame. A
+level gain pauses the scan until the player dismisses the message.
+The portrait tiles switch to the new hero one frame before the
+palette changes. Empty slots before the next hero delay the message.
+Empty slots after the last hero delay the fade. Each announcement
+shifts the arrow clock by one frame.
+
+| Starting XP for Goku and Piccolo | Piccolo slot, counting from zero | Card | Victory frames |
+|---|---:|---|---:|
+| 65 and 75 | 1 | Bulma | 340 |
+| 0 and 75 | 1 | Bulma | 276 |
+| 65 and 75 | 1 | None | 276 |
+| 321 and 331 | 1 | Bulma | 340 |
+| 65 and 75 | 2 | Bulma | 339 |
+| 0 and 75 | 4 | Bulma | 273 |
+| 65 and 75 | 8 | None | 269 |
+| 321 and 331 | 8 | Bulma | 333 |
+
+The last four captures move Piccolo's 32-byte battle record from
+$0B20 to the indicated slot. The higher XP trials force both fighters
+from level one to level three to check that only the final level is
+announced. The no-card trials set the low nibble of $2F to 15 at
+$05:B131.
 
 #### Group attacks
 

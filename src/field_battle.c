@@ -340,20 +340,21 @@ static void start_victory(FieldGame *game, bool afterRush) {
   }
   if(!living) return;
   VictorySequence *v = &b->victory;
-  *v = (VictorySequence){.afterRush=afterRush,.start=9,.fast=UINT32_MAX};
-  v->pages[v->count++] = (VictoryPage){living == 1 ? SOLO_WIN : TEAM_WIN,leader,0};
-  v->pages[v->count++] = (VictoryPage){EXPERIENCE_WON,leader,battle->rewards.experience};
+  *v = (VictorySequence){.afterRush=afterRush,.start=9,.fast=UINT32_MAX,
+                         .blink=afterRush ? 12u : 1u};
+  v->pages[v->count++] = (VictoryPage){living == 1 ? SOLO_WIN : TEAM_WIN,leader,0,0};
+  v->pages[v->count++] = (VictoryPage){EXPERIENCE_WON,leader,battle->rewards.experience,0};
   v->pending = victory_cards(battle->group,b->rng.first);
   unsigned held = game->inventory.count;
   for(unsigned i = 0; i < CARD_DROP_SLOTS && held < SUPPORT_CAPACITY; i++)
     if(v->pending.cards[i] < SUPPORT_TYPES) {
-      v->pages[v->count++] = (VictoryPage){CARD_WON,leader,v->pending.cards[i]};
+      v->pages[v->count++] = (VictoryPage){CARD_WON,leader,v->pending.cards[i],0};
       held++;
     }
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &battle->heroes[i];
     if(hero_available(hero) && hero->level > b->party.heroes[i].level)
-      v->pages[v->count++] = (VictoryPage){LEVEL_REACHED,hero->type,hero->level};
+      v->pages[v->count++] = (VictoryPage){LEVEL_REACHED,hero->type,hero->level,i};
   }
 }
 
@@ -370,10 +371,16 @@ static bool advance_victory(FieldGame *game, bool confirm) {
       v->fast = UINT32_MAX;
       if(v->index+1 == v->count) {
         v->start = UINT32_MAX;
-        v->fade = tick + (page.line == LEVEL_REACHED ? 17 : 19);
+        v->fade = tick + (page.line == LEVEL_REACHED ? 17-page.slot : 19);
       } else {
-        unsigned next = v->pages[++v->index].line;
-        v->start = tick + (next == EXPERIENCE_WON ? 18 : next == CARD_WON ? 17 : 21);
+        VictoryPage next = v->pages[++v->index];
+        if(next.line == LEVEL_REACHED) {
+          /* $05:8FAE scans one slot per frame, resuming after the
+           * last announcement even when the next slot is empty. */
+          unsigned scan = page.line == LEVEL_REACHED ? 19-page.slot : 21;
+          v->start = tick + scan + next.slot;
+          v->blink = (v->blink+1)%16;
+        } else v->start = tick + (next.line == EXPERIENCE_WON ? 18 : 17);
       }
     }
   } else if(confirm && tick >= v->start) {

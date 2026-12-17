@@ -1146,13 +1146,18 @@ unsigned result_message_frames(unsigned fighter, unsigned damage, bool dodge, un
   return hit_message(&page,fighter,damage,dodge,0,fast);
 }
 
-static bool panel_portrait(uint8_t screen[][256][3], unsigned fighter, bool allyTarget) {
+static bool draw_face(uint8_t screen[][256][3], unsigned fighter, unsigned palette, bool allyTarget) {
   Portrait face;
   if(!load_portrait(&face,fighter)) return false;
+  if(palette != fighter && !actor_palette(&face.palette,palette)) return false;
   for(unsigned y = 0; y < 32; y++)
     for(unsigned x = 0; x < 32; x++)
       color_pixel(screen[176+y][(allyTarget ? 16 : 208)+x],face.palette.colors[face.pixels[y][x]]);
   return true;
+}
+
+static bool panel_portrait(uint8_t screen[][256][3], unsigned fighter, bool allyTarget) {
+  return draw_face(screen,fighter,fighter,allyTarget);
 }
 
 static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const TextPage *page,
@@ -1281,17 +1286,26 @@ unsigned victory_frames(VictoryPage line, unsigned fast) {
 }
 
 bool victory_panel(uint8_t screen[][256][3], const TextFont *font, VictoryPage line,
-                   unsigned elapsed, unsigned start, unsigned fast, unsigned blink, bool portrait) {
+                   unsigned elapsed, unsigned start, unsigned fast, unsigned blink,
+                   unsigned previousHero, bool portrait) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(elapsed >= start) {
     unsigned age = elapsed-start;
     unsigned frames = print_victory(&page,line,age,fast);
     if(!frames) return false;
-    if(line.line == LEVEL_REACHED) blink++;
     unsigned phase = (elapsed+16-blink)%16;
-    if(age+1 >= frames+phase%8 && page.promptColumn < TEXT_COLUMNS)
+    /* Level messages release the prompt on the tick after the
+     * final glyph, even when it falls on a blink boundary. */
+    unsigned ready = frames - (line.line != LEVEL_REACHED);
+    if(age >= ready+phase%8 && page.promptColumn < TEXT_COLUMNS)
       page.tiles[page.promptRow][page.promptColumn] = phase < 8 ? 0x292a : 0x2929;
+  }
+  if(line.line == LEVEL_REACHED && portrait && elapsed+11 <= start && start != UINT32_MAX) {
+    /* The portrait tiles change one frame before the palette. */
+    unsigned face = elapsed+11 == start ? line.hero : previousHero;
+    return draw_result(screen,font,&page,line.hero,false,true) &&
+           draw_face(screen,face,previousHero,true);
   }
   return draw_result(screen,font,&page,line.hero,portrait,true);
 }
