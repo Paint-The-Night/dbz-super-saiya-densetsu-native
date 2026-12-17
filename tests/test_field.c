@@ -3229,6 +3229,46 @@ static void test_field_battles(void) {
     "9c8810db7f0bf291ec92c68659c75eff12c795f9134ee249fe3c3ab882e22872",
     "fcf4bbfc15d5b0bedd2ecac0b0b99394e768119024a54bd709eea8f1a1c5d680",
   };
+  static const char *const climbingDigests[] = {
+    "28d266ce6cb4b892cb186b65a4d9cd9ce874d1ac42a88ff85acd110498acd19c",
+    "689a0b59f5fde95ad214302cd44b9965314a3ba13fb261bc83445828890b3dc8",
+    "ea0b446000027935def01a87e4e799c6d983ae69fa812ac28da7f7f97e53f9b4",
+    "bcf47b5926f2ebb8cd4f1721672455cef5d8e396bb2f78ec9b4c60d214c92ab7",
+    "f63b4f7c0fd41ae5e25ba1740d435e48b7cc33f9bcf93e75e4d3111b2da0646b",
+    "9967ee9f54f6a62c15eee5c889441f591c525873310d28325897613386cf63db",
+    "aa192fa739a9eafb0ba915dcd9a6a2d82b906caa8bb07d8ff2e1cf4c07b2abe1",
+    "6a9a8afbb9fa5b0233fa3a47c844f52c7f8703030648e2fea5c1b78d76764147",
+    "7679534f7d6401ac4707a835bb407ffc1404680103ca0de1bb3398ae24c221af",
+    "b86080e312224058b44f279b1824f2af507e57504dbcaf88aca16042003ceffe",
+  };
+  static const char *const airComboDigests[] = {
+    "0a40b6c37eaf1c408b2fad82627a16f3e94ff56bff55ea15111d69d960cb7491",
+    "61f027fa08f3dae1cf4f385809bead1c36df4172bca999552d39e870ee45e727",
+    "ad4909b5094e73c62e109c05e408d5dc2888480ecba36df7cf58f23ef1011623",
+    "6afe1e1159d9acec556ce857a543736fe2ed8ab10d06dd12b5da6759d3f04bea",
+    "7226315d43d69253aa4a540e38f1d7e10b3d27cba4efec7d3b73a47fa220d8d8",
+    "6afe1e1159d9acec556ce857a543736fe2ed8ab10d06dd12b5da6759d3f04bea",
+    "a44bb5396f395d3d070ddba47a23f7c96b5b9f5f001805aa47b200b77d3b4498",
+    "f9455ec8ad98dfe352f16773410a339cf861ddc887f94428ffb72cd92cf40f97",
+    "c9156f6efe3cfdce8092ec4081c30e193b038b6a738db42204a23ed9223266fb",
+    "1f5be207f972c28a6383707443939b2a48727f55b96922b4f9ce5062b1a21bd0",
+    "35ba0bd2b95876fb96e3ac575be3486caca68ca8da7c400c2b1b2ecf5475d8ee",
+    "1f5be207f972c28a6383707443939b2a48727f55b96922b4f9ce5062b1a21bd0",
+  };
+  static const char *const airKickDigests[] = {
+    "cc6e69a620a9bbf805dde58d638cdb2e681ed00f2146cf76f2f7ad2b802c5d13",
+    "894bc4e35139aa7b39a929903d61cd5eccdf5e415941fcf26df6531e508997a1",
+    "bcfe07350c5c9b46b2d3a3e8fbe49ee648d0b5e255ae9025ec7a2b2aff3a4013",
+    "7aa58d288c59db9d1873cc67b6591e2a25b400c91c8716f55dfb9b2d20423cdd",
+    "bd5cf72f16150514e113cc29e451bba6ee491d0ffb54af4be3b55977edf8c22e",
+    "7aa58d288c59db9d1873cc67b6591e2a25b400c91c8716f55dfb9b2d20423cdd",
+    "3419964db2d67c37aec6d198dd82447c896dd9c134c1cc9cb584a3a09b54f11e",
+    "dd2045db6834738cf7d1ee1d4d44cce583cfd4c5aa3644fdcaa30b06db52e412",
+    "0f460e42c445b722ca0b5f0d78d026ccfcad29551b6e08a6258565c413b7e1d4",
+    "852bf069eb355f1b939edda2cfe89188abd6a5a90922f967bdf4f021577b065d",
+    "ed5428c45eaee10b52036e130257243d5a2100784b9f19c76e4ceeefe8856e92",
+    "852bf069eb355f1b939edda2cfe89188abd6a5a90922f967bdf4f021577b065d",
+  };
   static const char *const risingDigests[] = {
     "785ee230c0c157344daf14ffe0fd9f36fcacf154730708770de9ada90605c04b",
     "603459319ae5c52e8384f293868fcc9c828aab0754d443bf9fd94843777dcd61",
@@ -3271,6 +3311,9 @@ static void test_field_battles(void) {
     {DROP_STRIKE,{322,325},4,dropDigests,false},
     {FLYING_KICK,{180,180},4,flyingDigests,true},
     {DOUBLE_STRIKE,{341,341},4,doubleDigests,false},
+    {AIR_COMBO,{278,278},6,airComboDigests,false},
+    {CLIMBING_STRIKE,{280,280},5,climbingDigests,true},
+    {FLYING_KICK,{180,180},6,airKickDigests,false},
     {RISING_KICK,{340,340},5,risingDigests,true},
     {SKY_LAUNCH,{431,431},5,groundLaunch,true},
     {SIDE_KICK,{156,156},4,groundKick,true},
@@ -3283,7 +3326,8 @@ static void test_field_battles(void) {
   for(unsigned i = 0; i < sizeof moves/sizeof moves[0]; i++) {
     state->melee.move = moves[i].move;
     state->melee.grounded = moves[i].grounded;
-    bool hasLanding = moves[i].move != FLYING_KICK && moves[i].move != RISING_KICK;
+    bool hasLanding = moves[i].move != FLYING_KICK && moves[i].move != RISING_KICK &&
+                      moves[i].move != CLIMBING_STRIKE && moves[i].move != AIR_COMBO;
     state->impactFrames = hasLanding ? IMPACT_FRAMES : 0;
     for(unsigned j = 0; j < 2*moves[i].stages; j++) {
       unsigned stage = j%moves[i].stages;
@@ -3434,7 +3478,8 @@ static void test_field_battles(void) {
                  state->melee.move == BODY_CHARGE || state->melee.move == DROP_STRIKE));
           CHECK(state->meleeFrames == melee_duration(&state->melee));
           CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
-          if(state->melee.move == FLYING_KICK || state->melee.move == RISING_KICK) {
+          if(state->melee.move == FLYING_KICK || state->melee.move == RISING_KICK ||
+             state->melee.move == CLIMBING_STRIKE || state->melee.move == AIR_COMBO) {
             CHECK(!state->impactFrames && !state->landingFrames);
             CHECK(state->melee.damage == state->last.damage.damage);
             CHECK(step_field_game(&game,(FieldControls){.leave=true}));

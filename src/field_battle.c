@@ -117,12 +117,12 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   if(map->indoors || x >= map->width || y >= map->height) return;
 
   /* These kicks have their own damage panel and skip the landing. */
-  bool kick = action == 7 || action == 15;
+  bool kick = action == 0 || action == 5 || action == 7 || action == 14 || action == 15;
   ImpactView view = b->impact.view;
   if(kick) {
-    if(field == EARTH_FIELD) view = EARTH_LAND;
-    else if(field == NAMEK_FIELD) view = NAMEK_LAND;
-    else if(field == KAI_FIELD && action == 7) view = KAI_PLANET;
+    if(field == EARTH_FIELD) view = surface == SEA_CELL ? EARTH_WATER : EARTH_LAND;
+    else if(field == NAMEK_FIELD) view = surface == SEA_CELL ? NAMEK_WATER : NAMEK_LAND;
+    else if(field == KAI_FIELD && (action == 5 || action == 7)) view = KAI_PLANET;
   }
   if(view == IMPACT_VIEWS) return;
   b->landingStage = landing_stage(view,map->layout[y*map->width+x]);
@@ -143,16 +143,18 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   }
   MeleeMove move;
   switch(action) {
+    case 0: move = AIR_COMBO; break;
     case 1: move = DESCENDING_STRIKE; break;
     case 3: move = DOWNWARD_STRIKE; break;
     case 4: move = SIDE_KICK; break;
+    case 5: move = CLIMBING_STRIKE; break;
     case 6: move = CHASE_STRIKE; break;
     case 7: move = RISING_KICK; break;
     case 8: move = SKY_LAUNCH; break;
     case 10: move = BODY_CHARGE; break;
     case 12: move = DOUBLE_STRIKE; break;
     case 13: move = DROP_STRIKE; break;
-    case 15: move = FLYING_KICK; break;
+    case 14: case 15: move = FLYING_KICK; break;
     default: return;
   }
   b->melee = (MeleeScene){

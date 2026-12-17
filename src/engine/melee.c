@@ -65,7 +65,9 @@ const ContactOffset contact_offsets[CONTACT_SETS][CONTACT_POINTS] = {
 
 static const Combination *opening(MeleeMove move) {
   switch(move) {
+    case AIR_COMBO:
     case SIDE_KICK: return &combinations[0];
+    case CLIMBING_STRIKE:
     case DESCENDING_STRIKE: return &combinations[1];
     case CHASE_STRIKE: return &combinations[2];
     case DOUBLE_STRIKE: return &combinations[4];
@@ -91,8 +93,8 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking) {
       needed[striking ? step.attack : step.guard] = true;
     }
     if(striking) {
-      if(move == SIDE_KICK) needed[12] = true;
-      else if(move == DESCENDING_STRIKE || move == CHASE_STRIKE) needed[6] = true;
+      if(move == SIDE_KICK || move == AIR_COMBO) needed[12] = true;
+      else if(move == DESCENDING_STRIKE || move == CLIMBING_STRIKE || move == CHASE_STRIKE) needed[6] = true;
       else if(move == DOUBLE_STRIKE) needed[2] = needed[16] = true;
       else needed[14] = needed[15] = true;
     }
@@ -111,6 +113,8 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 }
 
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && scene->move == AIR_COMBO) return CLIMB_FRAMES-2;
+  if(scene && scene->move == CLIMBING_STRIKE) return CLIMB_FRAMES;
   if(scene && scene->move == RISING_KICK) return 340;
   if(scene && scene->move == FLYING_KICK) return 180;
   if(scene && scene->move == DROP_STRIKE) return drop_duration(scene->enemyAttacks);
@@ -125,8 +129,9 @@ unsigned melee_duration(const MeleeScene *scene) {
 
 bool can_draw_melee(const MeleeScene *scene) {
   uint16_t card[6][4];
-  if(!scene || (unsigned)scene->move > RISING_KICK ||
-     (unsigned)scene->stage >= (scene->move == SKY_LAUNCH || scene->move == RISING_KICK ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
+  if(!scene || (unsigned)scene->move >= MELEE_MOVES) return false;
+  bool kai = scene->move == SKY_LAUNCH || scene->move == RISING_KICK || scene->move == CLIMBING_STRIKE;
+  if((unsigned)scene->stage >= (kai ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
      !battle_card_tiles(card,scene->heroCard) || !battle_card_tiles(card,scene->enemyCard)) return false;
   unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
@@ -190,21 +195,27 @@ static bool draw_melee_pose(uint8_t screen[][256][3], unsigned fighter, bool rev
       pose.y-(pose.tumble ? 8 : 0),pose.flip,pose.tumble,reverse,15);
 }
 
+static bool sideways_attack(MeleeMove move) {
+  return move == SIDE_KICK || move == DESCENDING_STRIKE || move == CLIMBING_STRIKE || move == AIR_COMBO;
+}
+
 static MeleePose approach_actor(bool striking, bool reverse, unsigned tick, MeleeMove move) {
   unsigned slot = opening_pose(move,striking,tick);
   bool tumble = false;
   int gap = tick < 3 ? 48 : tick < 10 ? 6*(10-(int)tick) : 0;
   int left = striking ? 112-gap : 136+gap;
   int top = 113;
-  if(move == SIDE_KICK || move == DESCENDING_STRIKE) {
-    bool low = move == DESCENDING_STRIKE;
+  if(sideways_attack(move)) {
+    bool low = move == DESCENDING_STRIKE || move == CLIMBING_STRIKE;
     int age = (int)tick-(low ? 120 : 118);
     if(striking) {
       if(age >= 21) return (MeleePose){.hidden=true};
       if(age >= -4) slot = low ? 6 : 12;
     } else {
       if(age >= -6) slot = age < 0 ? 0 : age < 5 ? 4 : 3;
-      left += sideways_displacement(age);
+      if((move == CLIMBING_STRIKE || move == AIR_COMBO) && age >= 39)
+        left = recoil_position(age-39,reverse);
+      else left += sideways_displacement(age);
     }
   } else if(move == DOWNWARD_STRIKE || move == DROP_STRIKE || move == SKY_LAUNCH) {
     if(striking) {
@@ -261,8 +272,8 @@ static void spark(uint8_t screen[][256][3], unsigned tick, unsigned target, bool
     }
     start += step.delay+2;
   }
-  bool sideways = move == SIDE_KICK || move == DESCENDING_STRIKE;
-  unsigned final = move == SIDE_KICK ? 114 : move == DESCENDING_STRIKE ? 116 : 160;
+  bool sideways = sideways_attack(move);
+  unsigned final = !sideways ? 160 : move == SIDE_KICK || move == AIR_COMBO ? 114 : 116;
   bool finish = move != CHASE_STRIKE && move != DOUBLE_STRIKE && tick >= final;
   if(finish) {
     point = sideways ? 7 : 9;
@@ -792,7 +803,7 @@ static bool status_panel(uint8_t screen[][256][3], const TextFont *font, const M
 
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
-  if(!scene || (unsigned)scene->move > RISING_KICK || !tiles || !font || !screen ||
+  if(!scene || (unsigned)scene->move >= MELEE_MOVES || !tiles || !font || !screen ||
      tick >= melee_duration(scene)) return false;
   bool reverse = scene->enemyAttacks;
   unsigned target = reverse ? scene->hero : scene->enemy;
@@ -801,20 +812,27 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   /* A launch from the ground has a longer camera climb. Both shots
    * resume the same fighter motion once the clouds stop scrolling. */
   unsigned launchTick = scene->grounded && tick >= 231 ? tick-GROUND_RISE_FRAMES : tick;
-  bool kick = scene->move == SIDE_KICK || scene->move == DESCENDING_STRIKE;
   if(scene->move == RISING_KICK) {
     if(tick < 217) {
       if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,true)) return false;
     } else if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,true,202)) return false;
   } else if(scene->move == FLYING_KICK) {
-    if(!draw_ground_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick)) return false;
+    if(scene->grounded) {
+      if(!draw_ground_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick)) return false;
+    } else {
+      int scroll = tick < 33u+reverse ? 256 : 352;
+      if(!draw_pursuit_view(screen,tiles,scene->stage,scroll,scroll,false)) return false;
+    }
   } else if(scene->move == DROP_STRIKE) {
     if(!draw_drop_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick)) return false;
   } else if(pursuit) {
     if(!pursuit_view(screen,tiles,landing,scene,tick,poses)) return false;
-  } else if(kick) {
+  } else if(sideways_attack(scene->move)) {
+    KickCamera camera = scene->move == DESCENDING_STRIKE ? KICK_DESCENT :
+                        scene->move == CLIMBING_STRIKE ? KICK_CLIMB :
+                        scene->move == AIR_COMBO ? KICK_AIR : KICK_LEVEL;
     if(!draw_kick_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,
-                       reverse,scene->move == DESCENDING_STRIKE,scene->grounded,tick)) return false;
+                       reverse,camera,scene->grounded,tick)) return false;
   } else if(scene->move == SKY_LAUNCH) {
     if(scene->grounded && tick < 231) {
       if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,false)) return false;
@@ -841,6 +859,17 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     } else if(airborne) {
       if(!launch_actor(screen,fighter,striking,reverse,launchTick)) return false;
     } else if(!draw_melee_pose(screen,fighter,reverse,approach_actor(striking,reverse,tick,scene->move))) return false;
+  }
+  if(scene->move == CLIMBING_STRIKE || scene->move == AIR_COMBO) {
+    bool kai = scene->stage == KAI_HOUSE_STAGE;
+    bool climbing = scene->move == CLIMBING_STRIKE;
+    unsigned start = climbing ? 189 : 187;
+    unsigned clear = climbing ? (reverse ? 271+kai : 273) : (reverse ? 270 : 272);
+    unsigned fastAge = (climbing ? 6 : 8)+reverse+kai;
+    if(tick >= start) {
+      if(!damage_panel(screen,font,target,scene->damage,tick-start+97,fastAge,tick < clear,reverse)) return false;
+      return tick != start || status_portraits(screen,scene);
+    }
   }
   if(airborne) launch_effects(screen,target,reverse,launchTick);
   else if(scene->move == RISING_KICK && tick >= 146) {

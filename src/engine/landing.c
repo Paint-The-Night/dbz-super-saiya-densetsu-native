@@ -418,12 +418,11 @@ int kick_position(bool striking, bool reverse, unsigned tick) {
   int time = (int)tick-reverse;
   if(time < 35) return 184+sideways_displacement(time-21);
   if(time < 53) return -31+9*(time-35);
-  int shake = time < 71 && (time-53)%4 < 2 ? 2 : 0;
-  return 122+(reverse ? -shake : shake);
+  return recoil_position(time-53,reverse);
 }
 
-void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
-                   unsigned fighter, bool enemy, bool reverse, int x, unsigned height) {
+static void elevated_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
+                   unsigned fighter, bool enemy, bool reverse, int x, unsigned height, unsigned rise) {
   unsigned sheet = fall_sheet(fighter);
   if(sheet >= SHEET_COUNT) return;
   int size = (wide_shadow(sheet,fighter) ? 4 : 3)-(int)height;
@@ -431,7 +430,12 @@ void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
   int width = size == 4 ? 56 : 16*size;
   int center = (reverse ? 248-x : x)+(enemy ? 8 : 0);
   if(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU) center -= 2;
-  draw_shadow(screen,tiles,center-width/2,109+fighter_layouts[fighter].anchor.y,width);
+  draw_shadow(screen,tiles,center-width/2,109+rise+fighter_layouts[fighter].anchor.y,width);
+}
+
+void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
+                   unsigned fighter, bool enemy, bool reverse, int x, unsigned height) {
+  elevated_shadow(screen,tiles,fighter,enemy,reverse,x,height,0);
 }
 
 bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
@@ -463,12 +467,58 @@ bool draw_pursuit_view(uint8_t screen[][256][3], const ChaseTiles *coast,
   return true;
 }
 
+/* The camera climbs during the exchange. A pose change can delay a
+ * scroll update by a frame. The first 23 steps still show the ground. */
+static LandscapeRow climb_row(unsigned tick, unsigned y, bool reverse, LandingStage stage) {
+  static const unsigned pauses[] = {32,34,41,43,53,55,62,64,71,73,80,82};
+  static const unsigned split[2][27] = {
+    {144,140,140,140,134,134,134,129,129,0,42,0,168,135,135,135,139,139,0,45,0,125,121,126,126,126,126},
+    {48,138,140,140,134,134,134,129,129,0,117,0,51,128,129,129,134,134,0,168,0,37,127,133,133,133,133}
+  };
+  unsigned step = tick < 22 ? 0 : tick-22;
+  for(unsigned i = 0; i < sizeof pauses/sizeof pauses[0]; i++) step -= tick >= pauses[i];
+  unsigned left = 256, skyLeft = 256, near = 256;
+  bool shortGround = false, shortSky = false;
+  if(tick == 49) near = (y+256-87)%256;
+  if(tick < 49) {
+    bool kai = stage == KAI_HOUSE_STAGE;
+    unsigned line = tick < 22 ? 0 : split[reverse][tick-22];
+    if(kai && reverse && tick == 43) line++;
+    if(line && y >= line) step++;
+    unsigned ground = step;
+    /* On the line before the split the two layers can disagree.
+     * A partial scroll write can also select a different sky page. */
+    if(line && y+1 == line) {
+      if(reverse) {
+        shortGround = (tick == 25 && !kai && stage != NAMEK_SHORE_STAGE) || tick == 29 ||
+                      (tick == 30 && stage != NAMEK_SHORE_STAGE) || (tick == 32 && !kai) || (tick == 38 && kai);
+        if(tick == 39 && !kai) left = 1;
+        if(tick >= 45 || (kai && tick == 43)) ground++;
+        if(tick >= 45 && (tick != 47 || kai)) skyLeft = 249;
+      } else {
+        shortGround = tick == 24 || tick == 25 || tick == 45 || tick == 47 || tick == 48 ||
+                      (kai && (tick == 29 || tick == 46));
+        if(tick == 22 || tick == 23 || (tick >= 36 && tick <= 39)) ground++;
+        if(kai && tick == 22) skyLeft = 249;
+        if(tick == 35) left = 1;
+        shortSky = tick == 36 || tick == 37;
+      }
+    }
+    near = (y+256-(ground ? (15*ground+5)/4 : 0))%256;
+  }
+  unsigned far = y+(tick >= 91 ? 172 : 344-3*step);
+  bool upper = far < 256 || (shortSky && tick == 37);
+  return (LandscapeRow){left,shortGround ? y+1 : near,skyLeft,shortSky ? y+1 : far%256,upper};
+}
+
 bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                     LandingStage stage, unsigned hero, unsigned enemy, bool allyTarget,
-                    bool descending, bool grounded, unsigned tick) {
-  if(!screen || !coast || (unsigned)stage >= KAI_HOUSE_STAGE ||
-     tick >= KICK_FRAMES+2u*descending || ((descending || grounded) && !tiles)) return false;
-  unsigned cut = descending ? 139 : 137;
+                    KickCamera camera, bool grounded, unsigned tick) {
+  bool descending = camera == KICK_DESCENT, climbing = camera == KICK_CLIMB;
+  if(!screen || !coast || (unsigned)stage >= (climbing ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
+     tick >= (climbing ? CLIMB_FRAMES : camera == KICK_AIR ? CLIMB_FRAMES-2 : KICK_FRAMES+2u*descending) ||
+     ((descending || climbing || grounded) && !tiles)) return false;
+  unsigned cut = climbing || descending ? 139 : 137;
   int step = tick <= cut+1 ? 0 : tick >= cut+17 ? 16 : (int)(tick-cut-1);
   int direction = allyTarget ? -1 : 1;
   for(unsigned y = 0; y < 168; y++) {
@@ -476,14 +526,23 @@ bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
     if(descending) {
       if(tick < 85) row = descent_row(tick,y,allyTarget,stage);
       else row = (LandscapeRow){256,(y+254)%256,256,(y+344-(tick == 85))%256,false};
-    } else if(grounded) row = (LandscapeRow){256,y,256,(y+344)%256,false};
+    } else if(climbing) row = climb_row(tick,y,allyTarget,stage);
+    else if(grounded) row = (LandscapeRow){256,y,256,(y+344)%256,false};
     if(tick >= cut) {
       row.groundX = 352+direction*4*step;
       row.skyX = 352+direction*2*step;
     }
-    paint_landscape_row(screen,y,coast,&stages[stage],coast->shore,row);
+    paint_landscape_row(screen,y,coast,&stages[stage],stage == KAI_HOUSE_STAGE ? tiles->lawn : coast->shore,row);
   }
-  if(descending) {
+  if(climbing) {
+    if(tick >= 33) return true;
+    int gap = tick < 3 ? 48 : tick < 10 ? 6*(10-(int)tick) : 0;
+    unsigned step = tick < 24 ? 0 : tick < 32 ? tick-23 : 8;
+    unsigned rise = step ? (15*step+5)/4 : 0;
+    unsigned height = (tick >= 25)+(tick >= 27)+(tick >= 30);
+    elevated_shadow(screen,tiles,hero,false,false,112-gap,height,rise);
+    elevated_shadow(screen,tiles,enemy,true,false,136+gap,height,rise);
+  } else if(descending) {
     fighter_shadow(screen,tiles,hero,true,allyTarget,tick);
     fighter_shadow(screen,tiles,enemy,false,!allyTarget,tick);
   } else if(grounded) {

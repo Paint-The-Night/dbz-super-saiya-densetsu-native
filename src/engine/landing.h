@@ -67,6 +67,12 @@ static inline unsigned drop_cut(bool reverse) { return drop_duration(reverse)-34
 int drop_displacement(unsigned tick, bool reverse);
 bool draw_drop_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                     LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick);
+/* Once the defender stops, shake two pixels every other frame. */
+static inline int recoil_position(unsigned age, bool reverse) {
+  int shake = age < 18 && age%4 < 2 ? 2 : 0;
+  return 122+(reverse ? -shake : shake);
+}
+
 int kick_position(bool striking, bool reverse, unsigned tick);
 bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick);
@@ -74,10 +80,11 @@ void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
                    unsigned fighter, bool enemy, bool reverse, int x, unsigned height);
 bool draw_pursuit_view(uint8_t screen[][256][3], const ChaseTiles *coast,
                       LandingStage stage, int scroll, int ground, bool grounded);
+typedef enum { KICK_LEVEL, KICK_DESCENT, KICK_CLIMB, KICK_AIR } KickCamera;
 bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                     LandingStage stage, unsigned hero, unsigned enemy, bool allyTarget,
-                    bool descending, bool grounded, unsigned tick);
-enum { KICK_FRAMES = 156, LAUNCH_FRAMES = 402, GROUND_RISE_FRAMES = 29, AIRBORNE_PAN_FRAMES = 27 };
+                    KickCamera camera, bool grounded, unsigned tick);
+enum { KICK_FRAMES = 156, CLIMB_FRAMES = 280, LAUNCH_FRAMES = 402, GROUND_RISE_FRAMES = 29, AIRBORNE_PAN_FRAMES = 27 };
 bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick,
                       bool quick);

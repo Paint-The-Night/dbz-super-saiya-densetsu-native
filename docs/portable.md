@@ -116,6 +116,19 @@ replay matches 214 frames from 4481–4694. Another test
 varies the two cards and HP readings after frame 4340 and checks
 the bottom 72 lines of frame 4495 for all 46 Kaiwareman HP readings.
 
+Actions 0, 5 and 14 finish with the defender shaking in midair.
+Action 0 starts like the sideways kick in action 4. Action 5 uses
+the same exchange as action 1 as the fighters rise. The camera starts
+on the ground, pauses during the exchange and ends above
+the clouds. The sky can change tiles partway across a scanline.
+Action 14 is the airborne version of the single kick in action 15.
+
+Select 0 or 14 in the six action 3 settings, or use the grounded
+action 8 setup below and select 5. The field test checks both
+directions through the cleared damage message. Action 0 takes 278
+frames, action 5 takes 280 and action 14 takes 180. Together these
+replays cover 8,296 frames.
+
 Action 7 uses the same paired exchange as action 8. Its rising kick
 sends the defender above the clouds in a single blow. The camera moves
 eight pixels per frame against the clouds and ten against the ground.
@@ -195,7 +208,7 @@ to the damage message. The scene ends here without a cliff or landing.
 For this test keep the low bit of $17D2 clear when read, then select 15
 in the four land settings. The field test compares the first 180 frames
 in each direction through the cleared message, 1,440 frames in all.
-The original controlled replays for actions 1, 3, 4, 6, 10, 12 and 13 start with the flight flag set.
+The original controlled replays for actions 0, 1, 3, 4, 6, 10, 12, 13 and 14 start with the flight flag set.
 The field test also repeats actions 4, 6, 10 and 12 with $17D2 clear.
 These 8,800 grounded frames cover both attack directions. The
 foreground scrolls twice as fast as the clouds between cuts. Sprites
@@ -216,7 +229,7 @@ The full frame comparisons cover Goku and Kaiwareman. Fighters with
 the required poses reuse the same timings and use their own sheet’s
 contact offsets. Their timing and the game's choice of combinations
 remain unverified. The player uses all five paired scripts across
-eight actions. The body charge and flying kick skip the paired exchange.
+ten actions. The body charge and flying kick skip the paired exchange.
 
 A separate roster check confirms which offsets the game reads. In the
 Earth plains replay for action 1, replace $1441 and $1460 after frame
