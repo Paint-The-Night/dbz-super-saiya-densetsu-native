@@ -17,8 +17,8 @@ static void test_attack_panels(void) {
   CHECK(load_text_font(&font));
   for(unsigned actor = 0; actor < REV1_ENEMIES; actor++)
     for(unsigned move = 1; move < TECHNIQUE_LINES; move++)
-      CHECK(attack_panel(screen,&font,technique_lines[move],actor,F_PICCOLO,20,actor == F_GOKU));
-  CHECK(attack_panel(screen,&font,GATHER,F_GOKU58,F_RADITZ,0,true));
+      CHECK(draw_attack_panel(screen,&font,(AttackPanel){technique_lines[move],actor,F_PICCOLO,20,actor == F_GOKU,0},100));
+  CHECK(draw_attack_panel(screen,&font,(AttackPanel){GATHER,F_GOKU58,F_RADITZ,0,true,0},100));
 }
 
 static void test_enemy_drawing(void) {

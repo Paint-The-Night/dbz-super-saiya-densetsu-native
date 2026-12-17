@@ -320,8 +320,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
    * announcement in the card area while waiting for confirmation. */
   const TurnResult *t = &b->last;
   if(b->resolved && !entering && t->move.id && t->announcement)
-    return attack_panel(screen,&game->font,t->announcement,t->attackerType,
-                        t->defenderType,t->factor,t->actor.side == ALLY_TURN);
+    return draw_attack_panel(screen,&game->font,b->attackPanel,game->tick-b->attackStart);
   return true;
 }
 

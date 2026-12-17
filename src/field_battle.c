@@ -209,6 +209,9 @@ static bool execute_turn(FieldGame *game) {
   if(b->encounter.phase == BODY_CHANGED &&
      !load_enemy_art(&b->art[0], b->encounter.enemies.slots[0].type)) return false;
   b->resolved = b->last.actor.side != ROUND_OVER;
+  b->attackStart = game->tick;
+  b->attackPanel = (AttackPanel){b->last.announcement,b->last.attackerType,
+    b->last.defenderType,b->last.factor,b->last.actor.side == ALLY_TURN,0};
   /* The spin is selected later at contact. Until the animation wait
    * loop runs, the effect sample approximates that separate draw. */
   queue_impact(game,input.effect,&health);
@@ -276,6 +279,9 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     else if(b->rushFrames) b->rushFrames--;
     else b->counterFrames--;
     if(!controls.interact) return true;
+  } else if(controls.interact && !controls.leave && b->resolved && b->last.move.id &&
+            b->attackPanel.line && accelerate_attack_panel(&b->attackPanel,game->tick-b->attackStart)) {
+    return true;
   }
   if(!controls.interact && !controls.autoFight && !controls.escape) advance_wait(&b->rng);
   bool moved = controls.direction != FACE_NONE && controls.direction != b->held;

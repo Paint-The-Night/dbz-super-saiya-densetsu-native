@@ -1146,6 +1146,15 @@ unsigned result_message_frames(unsigned fighter, unsigned damage, bool dodge, un
   return hit_message(&page,fighter,damage,dodge,0,fast);
 }
 
+static bool panel_portrait(uint8_t screen[][256][3], unsigned fighter, bool allyTarget) {
+  Portrait face;
+  if(!load_portrait(&face,fighter)) return false;
+  for(unsigned y = 0; y < 32; y++)
+    for(unsigned x = 0; x < 32; x++)
+      color_pixel(screen[176+y][(allyTarget ? 16 : 208)+x],face.palette.colors[face.pixels[y][x]]);
+  return true;
+}
+
 static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const TextPage *page,
                         unsigned fighter, bool portrait, bool allyTarget) {
   for(unsigned y = 168; y < 240; y++) {
@@ -1156,22 +1165,52 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
       color_pixel(screen[y][x],row[x] ? text_colors[palette][row[x]] : text_colors[7][3]);
     }
   }
-  if(portrait) {
-    Portrait face;
-    if(!load_portrait(&face,fighter)) return false;
-    for(unsigned y = 0; y < 32; y++)
-      for(unsigned x = 0; x < 32; x++)
-        color_pixel(screen[176+y][(allyTarget ? 16 : 208)+x],face.palette.colors[face.pixels[y][x]]);
-  }
+  return !portrait || panel_portrait(screen,fighter,allyTarget);
+}
+
+/* Time starts when the battle window opens. On the paired shot the
+ * printer runs behind the camera cut. A leading name costs one extra
+ * step. Kaioken instead pauses for two frames after its factor. */
+static unsigned attack_text_start(unsigned line) {
+  return line == 14 ? 29 : 53;
+}
+
+static unsigned attack_text_age(unsigned line, unsigned tick) {
+  unsigned age = tick-attack_text_start(line);
+  if(line != 14) return age + (line == 182 || line == 183 ? 7 : 6);
+  if(age >= 12) return age-2;
+  return age >= 9 ? 8 : age;
+}
+
+bool accelerate_attack_panel(AttackPanel *panel, unsigned tick) {
+  if(panel->confirmTick || tick < attack_text_start(panel->line)) return false;
+  TextPage page = {0};
+  unsigned duration = battle_message(&page,panel->line,panel->actor,panel->target,
+                                     panel->factor,0,UINT32_MAX);
+  if(attack_text_age(panel->line,tick)+1 >= duration) return false;
+  panel->confirmTick = tick+2;
   return true;
 }
 
-bool attack_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line,
-                  unsigned actor, unsigned target, unsigned factor, bool ally) {
+bool draw_attack_panel(uint8_t screen[][256][3], const TextFont *font,
+                       AttackPanel panel, unsigned tick) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(!battle_message(&page,line,actor,target,factor,UINT32_MAX,UINT32_MAX)) return false;
-  return draw_result(screen,font,&page,actor,true,ally);
+  bool solo = panel.line == 14;
+  bool gathering = panel.line == 182;
+  unsigned start = attack_text_start(panel.line);
+  if(tick >= start) {
+    unsigned age = attack_text_age(panel.line,tick);
+    unsigned fast = UINT32_MAX;
+    if(panel.confirmTick >= start) {
+      fast = panel.confirmTick-start;
+      if(!solo) fast += attack_text_age(panel.line,start);
+    }
+    if(!battle_message(&page,panel.line,panel.actor,panel.target,panel.factor,age,fast)) return false;
+  }
+  unsigned arrival = solo ? 11 : gathering ? 5 : 13;
+  if(!draw_result(screen,font,&page,panel.actor,tick >= arrival,panel.ally)) return false;
+  return solo || tick < 13 || panel_portrait(screen,panel.target,!panel.ally);
 }
 
 unsigned counter_announcement_frames(unsigned actor, unsigned fast) {

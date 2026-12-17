@@ -251,11 +251,29 @@ currently supplies ordinary status, so special status wording can differ.
 A technique replaces the basic line. Kaioken and Kaioken Kamehameha
 insert the saved factor. Goku gathering energy takes precedence over
 the move name and uses line 182. Releasing uses line 16 or, at five
-charges, 183. The player displays technique announcements with the
-attacker portrait on the result screen. Matching the original animation
-and printer timing, and showing the opening line for basic attacks,
-remain separate work. For encounters starting in form $3A, callers
-can provide the earlier Kaioken factor in `Encounter.boostFactor`.
+charges, 183. For encounters starting in form $3A, callers can provide
+the earlier Kaioken factor in `Encounter.boostFactor`.
+
+The portable player prints technique text on the result screen. With
+the opening of the text box as frame zero, both portraits normally
+appear on frame 13. Gathering energy brings Goku in on frame 5.
+Kaioken shows only Goku, starting on frame 11. Its text begins on
+frame 29. In the paired shot, several glyphs appear together on frame
+53. Confirm during printing speeds up the text two frames later.
+Holding confirm before the shot has no effect on the original printer.
+The player still allows skipping ahead before printing starts.
+
+For the panel test, replay `tests/follow-up.inputs` and at $05:AA84
+on frame 4340 set $1412 to 0, 5, $33, $34, $35, $35 or $36. For
+$34 set $01EF to 3. For the two $35 cases set $0C37 to $80 and $C2.
+Compare the bottom 72 rows from frames 4340 through 4439 inclusive.
+Each pair compares an input run and a no-input control after frame
+4337. Run the original 32-frame confirm cadence, a single press on
+4394 (4373 for Kaioken), then a held button starting at 4341.
+All 4,200 panel frames match. These checks isolate the text window.
+The upper scene, other fighter timings and the transition to the
+strike still need verification. The basic attack line is tested in
+isolation while the field player still opens directly on the melee.
 
 The ROM tests compare 8,192 basic selections and 5,460 combinations
 of move, fighter, side and charge state. The route test checks the

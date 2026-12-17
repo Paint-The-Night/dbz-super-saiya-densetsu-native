@@ -2929,6 +2929,37 @@ static void check_sequence(FieldGame *game, unsigned frames, const char *expecte
   check_sequence_input(game,frames,0,expected);
 }
 
+/* First hundred panel frames starting at 4340 of follow-up.inputs.
+ * Compare two confirm timings, no input and an early held button. */
+static void test_attack_text(void) {
+  static const unsigned lines[] = {149,13,14,15,182,16,183};
+  static uint8_t hashes[14*100*64+1];
+  static FieldScreen screen;
+  TextFont font;
+  CHECK(load_text_font(&font));
+  const char *expected[] = {
+    "f7acdbf57d07d5168e33f3f78538d53b13ff88b8283b00d099525109b5584d92",
+    "c0986eae3dee75f03e211ec733d711d33f62701417cadef1f6bc98c3e0b03307",
+    "3249ae78f5abd6228d894451133fd8b5f384a9156f39cc3060258ae4e3d86379"
+  };
+  for(unsigned run = 0; run < 3; run++) {
+    unsigned offset = 0;
+    for(unsigned i = 0; i < 14; i++) {
+      AttackPanel panel = {lines[i/2],F_GOKU,F_KAIWAREMAN,i/2 == 2 ? 2 : 3,true,0};
+      unsigned press = run == 0 ? 56 : run == 1 ? (i == 4 ? 33 : 54) : 1;
+      for(unsigned tick = 0; tick < 100; tick++) {
+        if(!(i%2) && tick == press) accelerate_attack_panel(&panel,tick);
+        CHECK(draw_attack_panel(screen,&font,panel,tick));
+        dbz_sha256(&screen[168][0][0],72*sizeof screen[0],(char *)hashes+offset);
+        offset += 64;
+      }
+    }
+    char digest[65];
+    dbz_sha256(hashes,offset,digest);
+    CHECK(!strcmp(digest,expected[run]));
+  }
+}
+
 /* Vary the style at the start of the follow-up in tests/follow-up.inputs.
  * Exercise both streak colors, the pulse and the final bank. */
 static void test_follow_up_art(void) {
@@ -4946,6 +4977,7 @@ int main(void) {
   test_field_training();
   test_field_shop();
   test_field_recovery();
+  test_attack_text();
   test_follow_up_art();
   test_melee_panel();
   test_impact_art();
