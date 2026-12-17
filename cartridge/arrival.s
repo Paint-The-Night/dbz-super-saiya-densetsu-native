@@ -359,3 +359,81 @@ restoreNamekParty:
     stz $1648
     rtl
 .assert * = $03ed9c, error, "Namek return size changed"
+
+; Restore Gohan's party and schedule Goku's arrival after gravity training.
+.segment "GINYU_ARRIVAL"
+.org $03ed9c
+.a8
+.i16
+meetGinyuForce:
+    lda #15
+    sta $121f
+    lda #7
+    sta a:$0024
+    lda #1
+    sta $01e2
+    sta $01d2
+    lda #17
+    sta $01d3
+restoreGinyuParty:
+    ldy #0
+    sty $20
+@member:
+    lda #0
+    xba
+    ldx $20
+    lda f:ginyuPaths,x
+    cmp #$ff
+    beq @schedule
+    sta $00
+    lda #0
+    xba
+    lda $00
+    rep #$20
+    .repeat 5
+        asl
+    .endrepeat
+    tax
+    sep #$20
+    lda f:$7e2800,x
+    bpl @skip
+    lda $00
+    jsl $03e461
+    inc $01bb
+@skip:
+    jsl $008af1
+    inc $20
+    bra @member
+@schedule:
+    lda #$b8
+    sta $0173
+    lda f:$7e2802
+    cmp #34
+    bcc @first
+    cmp #36
+    bcs @third
+    lda #2
+    bra @mark
+@first:
+    lda #1
+    bra @mark
+@third:
+    lda #4
+@mark:
+    sta $11
+    lda $0172
+    ora $11
+    sta $0172
+    lda #33
+@remove:
+    pha
+    jsl $01c69b
+    pla
+    inc
+    cmp #41
+    bcc @remove
+    rtl
+ginyuPaths:
+    .byte 1,3,4,5,6,7,$ff
+    jmp .loword(restoreGinyuParty)
+.assert * = $03ee2a, error, "Ginyu arrival size changed"

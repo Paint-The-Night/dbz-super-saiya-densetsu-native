@@ -1243,6 +1243,52 @@ static void piccolos_training(FieldGame *game) {
   }
 }
 
+static void face_ginyu(FieldGame *game) {
+  static FieldGame checkpoint;
+  static FieldScreen screen;
+  CHECK(game->chapter.active && game->flags[3] == 0xb8 && (game->flags[2]&7) == 2);
+  checkpoint = *game;
+  for(int early = 1; early >= 0; early--) {
+    *game = checkpoint;
+    if(early) game->flags[2] ^= 3;
+    bool fought = false;
+    unsigned last = 0, pages = 0, frozen = 0;
+    static const unsigned scripts[] = {132,150,197,198,199,200,201,105,355,356,357,159,160,365};
+    for(unsigned i = 0; i < 1500 && game->event.active; i++) {
+      FieldControls input = {.direction=FACE_NONE,.interact=true};
+      if(game->talk.visible && last != game->talk.cursor.script) {
+        last = game->talk.cursor.script;
+        CHECK(pages < sizeof scripts / sizeof scripts[0] && last == scripts[pages]);
+        pages++;
+      }
+      if(game->event.cast.backgroundShade) {
+        const SceneActor *balls = &game->event.cast.actors[0];
+        CHECK(balls->present && balls->motion.position.x == 900 && balls->motion.position.y == 1968);
+        frozen++;
+      }
+      Encounter *fight = &game->battle.encounter;
+      if(fight->phase != NO_BATTLE) {
+        if(!fought) {
+          CHECK(fight->storyEscape == ESCAPE_BLOCKED && fight->enemies.count == 2);
+          CHECK(fight->group == 77);
+          CHECK(fight->enemies.slots[1].type == F_RECOOME && fight->enemies.slots[2].type == F_GULDO);
+          CHECK(fight->heroes[6].active == early);
+          fought = true;
+        }
+        CHECK(fight->phase != DEFEAT);
+        input.autoFight = fight->phase == ENTER_COMMANDS;
+        input.interact = !input.autoFight;
+      }
+      CHECK(step_field_game(game, input));
+      CHECK(render_field_game(game, screen));
+    }
+    CHECK(fought && !game->event.active && pages == (early ? 14 : 11));
+    CHECK(frozen == 34 && game->flags[3] == 0x30 && (game->flags[2]&0xf8) == 0xf8);
+    CHECK(game->objects.walkers[0].id == 79 && game->objects.walkers[1].id == 80);
+    CHECK(game->battle.party.heroes[6].active == early);
+  }
+}
+
 static void ship_training(FieldGame *game, bool second) {
   static FieldScreen screen;
   const FieldControls confirm = {.direction=FACE_NONE,.interact=true};
@@ -1283,7 +1329,7 @@ static void ship_training(FieldGame *game, bool second) {
     }
     CHECK(render_field_game(game, screen));
     bool fought = false;
-    for(unsigned i = 0; i < 500 && game->event.active; i++) {
+    for(unsigned i = 0; i < 500 && game->event.active && !game->chapter.active; i++) {
       Encounter *fight = &game->battle.encounter;
       FieldControls input = confirm;
       if(game->talk.visible && game->talk.cursor.script == 341) reward = true;
@@ -1300,7 +1346,7 @@ static void ship_training(FieldGame *game, bool second) {
       CHECK(step_field_game(game, input));
       CHECK(render_field_game(game, screen));
     }
-    CHECK(fought && !game->event.active);
+    CHECK(fought && (!game->event.active || (second && visit == 10 && game->chapter.active)));
     CHECK(game->flags[16] == visit && game->gravityLog.wins[0] == visit);
     if(visit < goal) {
       CHECK(game->building == 158 && game->field.player.position.y == 142);
@@ -1398,6 +1444,7 @@ static void return_to_ship(FieldGame *game, bool yamcha) {
     grand_elder(game, true, true);
     face_zarbon(game);
     ship_training(game, true);
+    face_ginyu(game);
     return;
   }
   CHECK(step_field_game(game, up));

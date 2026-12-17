@@ -18,7 +18,7 @@ static unsigned dividend, quotient, factor, product, entry, type, first, second;
 static uint8_t read_byte(void *bus, uint32_t address) {
   (void)bus;
   unsigned offset = address & 65535;
-  if(offset < 8192 || (address >= 0x7e2800 && address < 0x7e2b20) ||
+  if(offset < 8192 || (address >= 0x7e2800 && address < 0x7e2bd2) ||
      (address >= 0x7e4c00 && address < 0x7e4e20)) return ram[offset];
   if(offset == 0x4214) return quotient;
   if(offset == 0x4215) return quotient >> 8;
@@ -30,7 +30,7 @@ static uint8_t read_byte(void *bus, uint32_t address) {
 
 static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
-  if(address >= 0x7e2800 && address < 0x7e2b20) ram[address & 65535] = value;
+  if(address >= 0x7e2800 && address < 0x7e2bd2) ram[address & 65535] = value;
   else if(address >= 0x7e3a00 && address <= 0x7e3b20) ram[address & 65535] = value;
   else if(address >= 0x7e4000 && address < 0x7e5300) ram[address & 65535] = value;
   else if(address < 8192) ram[address] = value;
@@ -2430,6 +2430,43 @@ static void test_namek_return(void) {
   }
 }
 
+static void test_ginyu_arrival(void) {
+  const unsigned paths[] = {1,3,4,5,6,7};
+  for(unsigned mask = 0; mask < 64; mask++) {
+    for(unsigned level = 33; level <= 36; level++) {
+      memset(ram, 0, sizeof ram);
+      FieldParty party = {0};
+      uint8_t flags[32] = {0};
+      ram[0x2802] = level;
+      for(unsigned i = 0; i < 6; i++) {
+        if(!(mask & (1u<<i))) continue;
+        Hero hero = {.active=true,.type=66+i,.path=paths[i],.hp=50,.level=19,.power=2300};
+        party.saved[paths[i]] = hero;
+        put_member(0x2800+32*paths[i], hero);
+      }
+      SupportInventory cards = {0};
+      for(unsigned i = 0; i < 9; i++) {
+        if(i && i < 7 && !(mask & (1u<<(i-1)))) continue;
+        unsigned type = !i ? CARD_GOKU : i == 8 ? CARD_PICCOLO : CARD_ONE_STAR+i-1;
+        ram[0x100+2*cards.count] = type;
+        ram[0x101+2*cards.count] = 128+i;
+        cards.cards[cards.count++] = (SupportCard){type,128+i};
+      }
+      ram[0x1b2] = cards.count;
+      run(0x03ed9c);
+      CHECK(enter_story_map(&party, battle_rules(&check.assets), 16, false) == ram[0x1bb]);
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+      prepare_ginyu_force(flags, level, &cards);
+      CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+      CHECK(cards.count == ram[0x1b2] && cards.count == 2);
+      for(unsigned i = 0; i < cards.count; i++) {
+        CHECK(cards.cards[i].type == ram[0x100+2*i]);
+        CHECK(cards.cards[i].attributes == ram[0x101+2*i]);
+      }
+    }
+  }
+}
+
 static void test_capsule_arrival(void) {
   BattleRules rules = battle_rules(&check.assets);
   for(unsigned wins = 0; wins <= 10; wins++) {
@@ -2618,6 +2655,7 @@ int main(int argc, char **argv) {
   test_damage();
   test_goku_return_time();
   test_namek_return();
+  test_ginyu_arrival();
   test_capsule_arrival();
   test_namek_arrival();
   test_namek_triggers();

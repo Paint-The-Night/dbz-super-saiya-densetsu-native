@@ -342,6 +342,19 @@ static unsigned find_card(const SupportInventory *inventory, unsigned type) {
   return inventory->count;
 }
 
+static void remove_dragon_balls(SupportInventory *cards) {
+  for(unsigned type = CARD_ONE_STAR; type <= CARD_SEVEN_STAR; type++) {
+    unsigned slot = find_card(cards, type);
+    if(slot < cards->count) discard_support_card(cards, slot);
+  }
+}
+
+void prepare_ginyu_force(uint8_t flags[32], unsigned gokuLevel, SupportInventory *cards) {
+  flags[3] = 0xb8;
+  flags[2] |= gokuLevel < 34 ? 1 : gokuLevel < 36 ? 2 : 4;
+  remove_dragon_balls(cards);
+}
+
 void set_landing_flags(uint8_t flags[32], const Hero heroes[ALLY_SLOTS],
                        const SupportInventory *cards) {
   if(find_card(cards, CARD_DRAGON_RADAR) < cards->count) flags[0] = 1;
@@ -404,10 +417,7 @@ bool apply_story_condition(DialogueState *state, StoryCommand cue, uint8_t flags
       }
       break;
     case STORY_REMOVE_DRAGON_BALLS:
-      for(unsigned type = CARD_ONE_STAR; type <= CARD_SEVEN_STAR; type++) {
-        unsigned slot = find_card(cards, type);
-        if(slot < cards->count) discard_support_card(cards, slot);
-      }
+      remove_dragon_balls(cards);
       if(state->battleRound >= 6) flags[0] |= 1;
       break;
     case STORY_CHECK_CARD:

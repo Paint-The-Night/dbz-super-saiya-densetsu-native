@@ -1,6 +1,7 @@
 #include "field_game.h"
 #include "engine/graphics.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* The standalone player uses short English prompts while the original
@@ -529,6 +530,28 @@ static bool paint_snake_way(const FieldGame *game, FieldScreen screen, ActorFram
 
 /* The poses and camera positions are sampled at the dialogue stops.
  * The original moves the cast between these stops. */
+#include "engine/ginyu_art.inc"
+
+static void paint_introduction(FieldScreen screen, unsigned member, unsigned tick) {
+  /* The original zooms a single plane behind the white action lines. */
+  unsigned scale = tick < 48 ? 16+tick : 64;
+  for(int y = 0; y < FIELD_HEIGHT; y++) {
+    for(int x = 0; x < FIELD_WIDTH; x++) {
+      int dx = abs(x-128), dy = abs(y-120);
+      int u = 64+(x-128)*64/(int)scale, v = 56+(y-120)*64/(int)scale;
+      unsigned ink = 0;
+      if(u >= 0 && u < 136 && v >= 0 && v < 88) {
+        char digit = introductions[member].pixels[v][u];
+        ink = digit <= '9' ? digit-'0' : digit-'a'+10;
+      }
+      int far = dx > dy ? dx : dy, near = dx > dy ? dy : dx;
+      bool streak = far > 62+(int)((tick/4+near/8)%3)*12 &&
+                    (near == 4 || near == 10 || near == far || near == far/2 || near == far/2-6);
+      color_pixel(screen[y][x], streak ? 0x7fff : introductions[member].colors[ink]);
+    }
+  }
+}
+
 static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   unsigned script = game->talk.cursor.script;
   memset(screen, 0, sizeof(FieldScreen));
@@ -542,20 +565,34 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   ActorFrame frame = {0};
-  if(script == 205) {
+  if(script >= 197 && script <= 201) {
+    paint_introduction(screen, script-197, game->tick);
+  } else if(script == 105 || script == 160) {
+    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x], text_colors[7][3]);
+    if(script == 105) {
+      for(unsigned y = 0; y < 120; y++)
+        for(unsigned x = 0; x < 192; x++)
+          color_pixel(screen[y+28][x+32], formationColors[formationPixels[y][x]-35]);
+    } else {
+      for(unsigned y = 0; y < 240; y++)
+        for(unsigned x = 0; x < 256; x++)
+          color_pixel(screen[y][x], landingColors[landingPixels[y][x]-35]);
+    }
+  } else if(script == 205) {
     BattleImage image = game->battle.backdrop;
     EnemyParty cast = {0};
     cast.slots[0] = (Enemy){.present=true,.type=F_VEGETA,.position={64,96}};
     cast.slots[1] = (Enemy){.present=true,.type=F_ZARBON,.position={192,96}};
     if(!draw_enemy_party(&image, &cast, &game->battle.rules.catalog, game->battle.art)) return false;
     paint_panel(screen, &image, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
-  } else if(script == 99 || script == 100 || script == 120 || script == 126) {
-    bool capsule = script == 120 || script == 126;
+  } else if(script == 99 || script == 100 || script == 120 || script == 126 || script == 159) {
+    bool capsule = script == 120 || script == 126 || script == 159;
     unsigned top = capsule ? 3 : 2;
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x], text_colors[7][3]);
     if(capsule) {
-      if(!draw_capsule_scene(screen, game->tick)) return false;
+      if(!draw_capsule_scene(screen, script == 159 ? 192+game->tick : game->tick)) return false;
     } else if(!draw_village_scene(screen)) return false;
     ConversationView border = {0};
     if(!draw_window(&border.page, 6, top, 20, 16, false)) return false;
@@ -565,12 +602,13 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
       for(unsigned x = 48; x < 208; x++)
         if(pixels[x] > 1) color_pixel(screen[y][x], text_colors[2][pixels[x]]);
     }
-  } else if(script == 77 || script == 78 || script == 79) {
-    WorldPoint camera = script == 79 ? (WorldPoint){0,0} : (WorldPoint){768,768};
+  } else if(script == 77 || script == 78 || script == 79 || script == 150) {
+    WorldPoint camera = script == 150 ? (WorldPoint){776,1880} :
+                        script == 79 ? (WorldPoint){0,0} : (WorldPoint){768,768};
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
                        FIELD_WIDTH, &screen[y][0][0]);
-    if(script == 79) {
+    if(script == 79 || script == 150) {
       if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
                              game->tick)) return false;
     } else {
@@ -722,6 +760,15 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     draw_pose(&frame, &game->poses[game->event.lift.ascending ? game->event.lift.pose : game->pose],
               position.x-camera.x, position.y-camera.y-lift,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
+  if(game->event.active && game->event.cast.backgroundShade) {
+    unsigned shade = game->event.cast.backgroundShade*8;
+    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++)
+        for(unsigned c = 0; c < 3; c++) {
+          uint8_t *channel = &screen[y][x][c];
+          *channel = *channel > shade ? *channel-shade : 0;
+        }
+  }
   if(game->field.animating || (p->flying && (p->stopped || game->tick%2)))
     draw_pose(&frame, &game->poses[0], p->position.x-camera.x, p->position.y-camera.y,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
@@ -729,7 +776,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
       ((game->event.cursor.event == 31 || game->event.cursor.event == 32 ||
         game->event.cursor.event == 17 || game->event.cursor.event == 19 ||
         game->event.cursor.event == 25 || game->event.cursor.event == 26 ||
-        game->event.cursor.event == 28 || game->event.cursor.event == 46) &&
+        game->event.cursor.event == 28 || game->event.cursor.event == 46 ||
+        game->event.cursor.event == 47) &&
        game->event.cast.actors[0].present)) &&
      !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, false))
     return false;

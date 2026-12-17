@@ -981,6 +981,25 @@ Goku’s new level in script 341. At 10× throughout, the test reaches
 level 34 with 55,015 XP, including the 700 XP bonus. Map 16 restores
 the saved party with Vegeta in slot six.
 
+### Ginyu Force arrival
+
+After the tenth gravity win, $03:ED9C restores Gohan’s party, removes
+one copy of each Dragon Ball and schedules Goku using his saved level.
+Levels below 34 select flag 16, levels 34 and 35 select flag 17, and
+levels 36 and above select flag 18. The ROM comparison checks all 64
+optional party combinations at each of levels 33 through 36.
+
+Narration 132 leads into scene 15 and event 47. The field test plays
+both branches from the same post-training state by changing the arrival
+flag. It checks the dialogue order, the Dragon Balls at (900, 1968),
+the extra landing scene and party slot on early arrival, and the two
+enemies in group 77. The 32-tick pause between freezing and resuming
+the walkers spans 34 field updates including script dispatch.
+
+The introduction uses indexed artwork from the Rev 1 video memory
+during scenes 15 and 16. The zoom, action lines and timing are
+approximate. The group pose and landing use fixed poses.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15

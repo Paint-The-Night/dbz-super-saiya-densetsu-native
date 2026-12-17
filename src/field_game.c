@@ -261,9 +261,10 @@ static bool return_to_namek(FieldGame *game) {
 /* Narration leads into a scene, then the next narration. The fourth
  * scene uses battle text directly instead of field dialogue scripts. */
 static bool advance_chapter(FieldGame *game) {
-  static const uint8_t scripts[][4] = {
+  static const uint8_t scripts[][8] = {
     [1]={71,72,73}, [2]={87}, [3]={74,75}, [5]={140}, [6]={68},
-    [7]={77,78,79}, [8]={86}, [9]={89}, [10]={99,100}, [11]={205}, [20]={88}
+    [7]={77,78,79}, [8]={86}, [9]={89}, [10]={99,100}, [11]={205}, [20]={88},
+    [15]={150,197,198,199,200,201,105}, [16]={159,160}
   };
   unsigned index = game->chapter.index;
   if(index >= NARRATION_COUNT) return false;
@@ -273,7 +274,7 @@ static bool advance_chapter(FieldGame *game) {
   if(!direct && !game->chapter.narrating && !game->chapter.line) {
     game->chapter.narrating = true;
     *talk = (ConversationView){.cursor.script=part->script};
-    if(part->script == 130 && !dialogue_insert(&talk->inserts[5], &talk->names[0], 0x8000 | F_GOHAN))
+    if((part->script == 130 || part->script == 132) && !dialogue_insert(&talk->inserts[5], &talk->names[0], 0x8000 | F_GOHAN))
       return false;
     return show_page(game);
   }
@@ -311,7 +312,9 @@ static bool advance_chapter(FieldGame *game) {
   }
   unsigned script = scene == 4 ? 0 : scripts[scene][line];
   if(script) {
-    if(script == 205) {
+    if(scene == 15 || scene == 16) {
+      game->tick = 0;
+    } else if(script == 205) {
       if(!load_enemy_art(&game->battle.art[0], F_VEGETA) ||
          !load_enemy_art(&game->battle.art[1], F_ZARBON)) return false;
     } else if(script == 79) {
@@ -333,7 +336,14 @@ static bool advance_chapter(FieldGame *game) {
   }
   if(scene == 5) return land_on_namek(game);
   game->chapter.directScene = 0;
-  if(scene == 10) {
+  if(scene == 15) {
+    game->chapter.active = false;
+    game->chapter.line = 0;
+    game->field.player.facing = FACE_UP;
+    game->pose = 6;
+    return start_event(game, 47);
+  }
+  if(scene == 10 || scene == 16) {
     game->chapter.active = false;
     game->chapter.line = 0;
     return true;
@@ -537,6 +547,11 @@ static bool step_field_event(FieldGame *game) {
              load_field_palettes(game->sprites.palettes, game->look);
     case STORY_CHECK_CARD:
       return apply_story_condition(&(DialogueState){.inventory=&game->inventory}, cue, game->flags);
+    case STORY_FREEZE_CAST: case STORY_RESUME_WALKERS: case STORY_CLEAR_FROZEN_CAST:
+      return apply_story_actor(&game->objects, cue, NULL) && apply_cast_command(&event->cast, cue);
+    case STORY_FACE:
+      game->field.player.facing = cue.value;
+      return true;
     case STORY_FACE_PLAYER: {
       const PlayerMotion *player = &game->field.player;
       InteractionQuery query = {.position=player->position,.facing=player->facing,.map=game->objects.map};
@@ -587,7 +602,7 @@ static bool step_field_event(FieldGame *game) {
     case STORY_TRAIN_RESERVES:
       return train_story_reserves(&battle->story, &battle->party, battle_rules(&battle->rules));
     case STORY_REMOVE_HERO: case STORY_TRAIN_PARTY:
-    case STORY_RECRUIT_PAIR:
+    case STORY_RESTORE_HERO: case STORY_RECRUIT_PAIR:
     case STORY_SELECT_FIGHTERS: case STORY_RECALL_PARTY:
     case STORY_RECRUIT: case STORY_MOVE_GUEST_BACK:
     case STORY_REVIVE_LEADER: case STORY_TRAIN_HERO:
@@ -695,8 +710,17 @@ static bool step_field_event(FieldGame *game) {
         event->active = false;
         reset_chapter_flags(game->flags);
         int count = enter_story_map(&battle->party, battle_rules(&battle->rules), map, false);
-        return count > 0 && load_portrait(&battle->portraits[0], battle->party.heroes[0].type) &&
-               story_arrival(&start, map) && arrive(game, start, -1);
+        if(count <= 0 || !load_portrait(&battle->portraits[0], battle->party.heroes[0].type) ||
+           !story_arrival(&start, map)) return false;
+        if(map == 16)
+          prepare_ginyu_force(game->flags, battle->party.saved[PATH_GOKU].level, &game->inventory);
+        if(!arrive(game, start, -1)) return false;
+        if(map == 1) return true;
+        event->active = game->chapter.active = true;
+        game->chapter.index = 20;
+        game->chapter.narrating = false;
+        game->chapter.line = game->chapter.directScene = 0;
+        return advance_chapter(game);
       }
       if(event->cursor.event == 26) {
         if(cue.value == 16) return true;
@@ -739,7 +763,7 @@ static bool step_field_event(FieldGame *game) {
       event->cursor.victory = event->cursor.next;
       return show_fight_intro(game);
     }
-    case STORY_PLAYER_ART: case STORY_OVERRIDE_PLAYER: case STORY_PLAYER_KIND:
+    case STORY_SAVE_FIELD_ART: case STORY_PLAYER_ART: case STORY_OVERRIDE_PLAYER: case STORY_PLAYER_KIND:
       return apply_appearance(&game->look, cue);
     case STORY_FIELD_ART:
       return apply_appearance(&game->look, cue) && load_field_sprites(&game->sprites, game->look);
@@ -766,7 +790,7 @@ static bool step_field_event(FieldGame *game) {
       switch(cue.value) {
         case 1: game->chapter.index = 0; break;
         case 20: game->chapter.index = 5; break;
-        case 10: game->chapter.directScene = 10; break;
+        case 10: case 16: game->chapter.directScene = cue.value; break;
         case 8: game->chapter.index = 7; break;
         case 11: game->chapter.index = 17; break;
         case 7:
@@ -821,7 +845,8 @@ static bool step_field_event(FieldGame *game) {
     case STORY_CHANGE_EVENT: case STORY_CLEAR_WINDOW: return true;
     case STORY_END:
       event->active = false;
-      if(event->cursor.event == 41) return refresh_walkers(&game->objects, -1, game->flags);
+      if(event->cursor.event == 41 || event->cursor.event == 47)
+        return refresh_walkers(&game->objects, -1, game->flags);
       return game->building < 0 || refresh_walkers(&game->objects, game->building, game->flags);
     default: return false;
   }
@@ -1239,7 +1264,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return step_field_battle(game, controls);
   advance_wait(&game->battle.rng);
   if(game->chapter.active && (game->talk.cursor.script == 88 || game->talk.cursor.script == 120 ||
-                              game->chapter.directScene == 21))
+                              (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
+                              game->talk.cursor.script == 159 || game->chapter.directScene == 21))
     game->tick++;
   if(game->talk.visible && game->talk.prompt != READING) return step_prompt(game, controls);
   if(game->talk.visible) return !controls.interact || show_page(game);
