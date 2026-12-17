@@ -122,6 +122,20 @@ replay matches 214 frames from 4481–4694. Another test
 varies the two cards and HP readings after frame 4340 and checks
 the bottom 72 lines of frame 4495 for all 46 Kaiwareman HP readings.
 
+For a miss, set the hit score at $14CC to zero at $05:B9BD. The
+defender jumps nine pixels per frame and disappears above the screen.
+The camera follows at six pixels per frame. The defender reappears
+one group of columns at a time, and a message reports the dodge.
+The field test checks 178 frames per replay in both directions on
+the same six landscapes, 2,136 frames in total.
+
+When the hit score is positive but the grade is zero or one, action 3
+ends with both fighters backing away. The guard moves first and the
+attacker follows two frames later. The message says the defender took
+no damage. Set $14CD to 0 or 1 at $05:B9BD for the same replays.
+Both grades matched the same 264 frames in each direction on each
+of six landscapes. The field test keeps one set of 12 digests.
+
 Action 3 also has two lighter outcomes. Both share the opening and
 downward pan with grade four. At grade two the camera slows as the
 defender turns upright, just clear of the ground. At grade three the

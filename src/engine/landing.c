@@ -968,6 +968,19 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
   if(age < delay) return true;
   page->tiles[24][column++] = 0x241d; /* は */
 
+  if(!damage) {
+    /* ダメージを うけていない！！ */
+    if(age < delay+2) return true;
+    unsigned count = age-delay-1;
+    static const uint8_t damageText[] = {0xc3,0x65,0x43,0xbf,0x30};
+    static const uint8_t avoided[] = {6,12,22,5,24,5};
+    if(!write_card_name(page,10,26,(TextSpan){damageText,count < 5 ? count : 5})) return false;
+    if(count > 5 && !write_card_name(page,16,26,(TextSpan){avoided,count < 11 ? count-5 : 6})) return false;
+    if(count >= 12) page->tiles[26][22] = 0x2551;
+    if(count >= 13) page->tiles[26][23] = 0x2551;
+    return true;
+  }
+
   /* The damage occupies at least three columns, including leading spaces. */
   unsigned divisor = 1;
   while(damage/divisor >= 10) divisor *= 10;
@@ -999,22 +1012,17 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
   return true;
 }
 
-bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
-                         unsigned fighter, unsigned damage, unsigned tick,
-                         unsigned fastAge, bool message, bool allyTarget) {
-  TextPage page = {0};
-  draw_text_box(&page,22,false);
-  if(tick >= 106 && message &&
-     !damage_message(&page,fighter,damage,tick-106,fastAge)) return false;
+static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const TextPage *page,
+                        unsigned fighter, bool portrait, bool allyTarget) {
   for(unsigned y = 168; y < 240; y++) {
     uint8_t row[256];
-    draw_text_row(row,font,&page,y+8);
+    draw_text_row(row,font,page,y+8);
     for(unsigned x = 0; x < 256; x++) {
-      unsigned palette = (page.tiles[y/8+1][x/8]>>10)&7;
+      unsigned palette = (page->tiles[y/8+1][x/8]>>10)&7;
       color_pixel(screen[y][x],row[x] ? text_colors[palette][row[x]] : text_colors[7][3]);
     }
   }
-  if(tick >= 98) {
+  if(portrait) {
     Portrait face;
     if(!load_portrait(&face,fighter)) return false;
     for(unsigned y = 0; y < 32; y++)
@@ -1022,6 +1030,45 @@ bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
         color_pixel(screen[176+y][(allyTarget ? 16 : 208)+x],face.palette.colors[face.pixels[y][x]]);
   }
   return true;
+}
+
+bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
+                         unsigned fighter, unsigned damage, unsigned tick,
+                         unsigned fastAge, bool message, bool allyTarget) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(tick >= 106 && message &&
+     !damage_message(&page,fighter,damage,tick-106,fastAge)) return false;
+  return draw_result(screen,font,&page,fighter,tick >= 98,allyTarget);
+}
+
+bool dodge_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
+                 unsigned tick, bool allyTarget) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(tick >= 99 && tick < 172) {
+    NameBuffer storage;
+    TextSpan name;
+    if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
+    unsigned age = tick-99;
+    unsigned start = name.size+3;
+    if(age >= name.size+1) page.tiles[24][8+name.size] = 0x241d;
+    if(age < name.size) name.size = age+1;
+    if(!write_card_name(&page,8,24,name)) return false;
+    if(age >= start) {
+      /* コウゲキを かわした！！ */
+      static const uint8_t attack[] = {0x4d,0x46,0xbc,0x4a,0x30};
+      static const uint8_t dodged[] = {9,47,15,19};
+      unsigned count = age-start+1;
+      unsigned fast = 108+allyTarget;
+      if(tick >= fast) count += 2*(tick-fast+1);
+      if(!write_card_name(&page,12,26,(TextSpan){attack,count < 5 ? count : 5})) return false;
+      if(count > 5 && !write_card_name(&page,18,26,(TextSpan){dodged,count < 9 ? count-5 : 4})) return false;
+      if(count >= 10) page.tiles[26][22] = 0x2551;
+      if(count >= 11) page.tiles[26][23] = 0x2551;
+    }
+  }
+  return draw_result(screen,font,&page,fighter,tick >= 88,allyTarget);
 }
 
 bool draw_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
