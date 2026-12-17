@@ -148,13 +148,19 @@ then the attacker follows six pixels across and one and a half pixels
 up per step. The camera cuts twice before the cliff. The field test
 checks 331 frames per landscape when Goku attacks and 332 in reverse.
 
+Action 10 starts with a retreat and a running start. The camera
+tracks the first pass at six pixels per frame, then cuts back to the
+defender for the collision. The aura trails behind on both passes.
+Select 10 in the same four land replays. The test checks 271 frames
+on each landscape and 272 in reverse, 2,172 frames in total.
+
 Action 12 uses the fifth combination. The first blow sends the target
 spinning across the screen. The attacker rushes back for the second
 hit. The aura uses tiles 81–109 of the combat effect sheet in
 `src/engine/melee_art.inc`. The lower half reflects the upper half.
 The trail grows two tiles at a time, and the three palette phases slow
 to half speed as the attacker stops. The field test compares all 341
-frames per landscape in each direction. Both actions use the same
+frames per landscape in each direction. Actions 6 and 12 use the same
 controlled land replays as actions 1 and 4, with 6 or 12 selected at
 the action read. Together they add 5,380 frames.
 
@@ -164,12 +170,14 @@ and 79 use gold. For a separate color check, replace $1401, $1420 and
 the sheet at $1434 after frame 4741 of action 12 on the Earth plain.
 The second ink in the aura matched palette entry 34 in frames
 4744–4746 for all 82 attacking fighters with the required poses.
+For action 10, change those entries after frame 4574. Frames 4577–4579
+matched for all 85 eligible attackers.
 
 The full frame comparisons cover Goku and Kaiwareman. Fighters with
 the required poses reuse the same timings and use their own sheet’s
 contact offsets. Their timing and the game's choice of combinations
 remain unverified. The player uses all five paired scripts across
-these six actions.
+six actions. The seventh, the body charge, skips the paired exchange.
 
 A separate roster check confirms which offsets the game reads. In the
 Earth plains replay for action 1, replace $1441 and $1460 after frame

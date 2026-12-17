@@ -87,7 +87,8 @@ strike can knock a fighter straight down or send them sideways into
 a cliff. In one combination the fighters descend together and their
 shadows grow as they near the ground. Longer attacks can send a fighter
 chasing an opponent through the clouds or rushing back for a second
-hit in a flashing gold, blue or violet aura. Another combination launches
+hit in a flashing gold, blue or violet aura. In a body charge the attacker
+backs away to build speed, then rams the defender. Another combination launches
 the target above the clouds. The attacker vanishes, reappears beside
 the target and knocks them back down. This combination also plays on
 King Kai’s planet. The camera follows the falling fighter toward the

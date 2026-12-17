@@ -133,6 +133,7 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
         case 4: move = SIDE_KICK; break;
         case 6: move = CHASE_STRIKE; break;
         case 8: move = SKY_LAUNCH; break;
+        case 10: move = BODY_CHARGE; break;
         case 12: move = DOUBLE_STRIKE; break;
         default: return;
       }

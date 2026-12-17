@@ -3148,6 +3148,16 @@ static void test_field_battles(void) {
     "b254c07e4af5079645f108a6a1209f7e11888120a833642a9e8a1df74a2a44e3",
     "26005af2d0ec5d329ad694f5be0e21a2bba41bc5f00d76b3a3856c11dd2e8211",
   };
+  static const char *const chargeDigests[] = {
+    "77390ce0fb00ac1ebff507ab572d15dac1b1cb2255f37eeed4a86efaa021994d",
+    "6c3032200b511a23df1841a72477275cbda4b56c7ba033cec56b8c169fa8607c",
+    "025042d915a6f39cc677c9b3ae8a664708ba76170b92c91d3aeb7c208ee7bf40",
+    "6c3032200b511a23df1841a72477275cbda4b56c7ba033cec56b8c169fa8607c",
+    "97005254a59f4089e9cc5533c96d90eef291c638aab13029a2004f00f9574b41",
+    "b7e4402cd3e6dc355bea7bcb9e09ff82fb300575501c2e108a5deb7eca46e9db",
+    "eda0b7fa52985aa85909fae0c4427309ba6c1ea6da258795ced5f064d83a86cb",
+    "b7e4402cd3e6dc355bea7bcb9e09ff82fb300575501c2e108a5deb7eca46e9db",
+  };
   static const char *const doubleDigests[] = {
     "e3cbc68361f8df4ede4894bba5c8c2150c55935242a8bec594f208e9ec0f809e",
     "d64929bfa9aace301d3ecfb887409453732d3888412f88f6fffea7d3152a7529",
@@ -3171,6 +3181,7 @@ static void test_field_battles(void) {
     {SIDE_KICK,{156,156},4,kickDigests},
     {DESCENDING_STRIKE,{158,158},4,descendingDigests},
     {CHASE_STRIKE,{331,332},4,chaseDigests},
+    {BODY_CHARGE,{271,272},4,chargeDigests},
     {DOUBLE_STRIKE,{341,341},4,doubleDigests}
   };
   RandomStreams beforeMelee = state->rng;
@@ -3320,7 +3331,8 @@ static void test_field_battles(void) {
           CHECK(state->melee.stage == state->landingStage && can_draw_melee(&state->melee));
           CHECK(cliff_impact(state->impact.view) ==
                 (state->melee.move == SIDE_KICK || state->melee.move == DESCENDING_STRIKE ||
-                 state->melee.move == CHASE_STRIKE || state->melee.move == DOUBLE_STRIKE));
+                 state->melee.move == CHASE_STRIKE || state->melee.move == DOUBLE_STRIKE ||
+                 state->melee.move == BODY_CHARGE));
           CHECK(state->meleeFrames == melee_duration(&state->melee));
           CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
           exchanges++;
