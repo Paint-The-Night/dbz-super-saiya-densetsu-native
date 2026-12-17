@@ -29,7 +29,19 @@ function step(direction = 0, pressed = 0) {
 
 assert.ok(api.field_title());
 assert.equal(api.field_location(), 206);
-for(let i = 0; i < 560; i++) step();
+let samples = 0, stereo = false;
+for(let i = 0; i < 560; i++) {
+  step();
+  if(i >= 60) continue;
+  const addr = api.field_audio();
+  assert.ok(addr);
+  const count = api.field_audio_frames();
+  const pcm = new Int16Array(api.memory.buffer,addr,count*2);
+  samples += count;
+  stereo ||= pcm.some((v,j)=>!(j%2) && v !== pcm[j+1]);
+}
+assert.equal(samples,32000);
+assert.ok(stereo);
 frame('907288f41e9ac72c6e48d7e32dc1ecb8c115939f65a888bca94f9e2f6645bd88');
 step(0, 16);
 assert.equal(api.field_location(), 204);
@@ -46,8 +58,8 @@ step(0, 16);
 assert.equal(api.field_location(), 205);
 const cue = api.field_audio();
 assert.ok(cue);
-assert.equal(api.field_audio_frames(),8960);
-assert.deepEqual([...new Int16Array(api.memory.buffer,cue+14,4)],[5122,5349,3849,3541]);
+assert.ok([533,534].includes(api.field_audio_frames()));
+assert.ok(new Int16Array(api.memory.buffer,cue,2*api.field_audio_frames()).some(v=>v));
 assert.equal(api.field_audio(),0);
 for(let i = 0; i < 170; i++) step();
 frame('875224dbb168882bf79f888edd5cc8f3b1bb744a2cbf24cc2540b1a5bb95b089');
@@ -90,7 +102,9 @@ storage.fill(0);
 assert.ok(api.field_title());
 assert.equal(api.field_load(0),0);
 storage.set(saved);
+step();
 assert.ok(api.field_load(1));
+assert.equal(api.field_audio(),0);
 frame('735c11a315ed64d4285f0a58f5d01afa8fcffd08fbf4350ddf394cc92b34fcf4');
 storage[0x100] ^= 1;
 assert.equal(api.field_slot(0),2);

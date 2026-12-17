@@ -320,3 +320,100 @@ upload:
     rtl
 .assert * = $048674, error, "sound driver size changed"
 .endscope
+
+; Return to the current map. Bit 3 selects the alternate sound bank.
+; The room flag takes priority over the outdoor environment flags.
+.segment "FIELD_THEME"
+.org $008d4e
+.a8
+.i16
+.scope MapMusic
+environment = $01e7
+selectTheme:
+    lda environment
+    and #8
+    bne @alternate
+    lda #0
+    bra @check
+@alternate:
+    lda #2
+@check:
+    cmp Sound::bank
+    beq @room
+    ora #$80
+    sta Sound::bank
+    jsl Sound::refreshBank
+@room:
+    lda $01a1
+    bpl @outside
+    lda environment
+    lsr
+    bcs @namekRoom
+    lda #4
+    bra @play
+@namekRoom:
+    lda #10
+    bra @play
+@outside:
+    lda environment
+    asl
+    bcs @cave
+    asl
+    asl
+    asl
+    bcs @special
+    asl
+    bcs @otherBank
+    asl
+    asl
+    bcs @kai
+    asl
+    bcs @namek
+    lda #3
+@play:
+    jsl Sound::request
+    rtl
+@cave:
+    lda #7
+    bra @play
+@kai:
+    lda #9
+    bra @play
+@namek:
+    lda #12
+    bra @play
+@otherBank:
+    lda #6
+    bra @play
+@special:
+    lda #5
+    bra @play
+.assert * = $008dac, error, "field music size changed"
+
+.segment "BATTLE_THEME"
+.org $009037
+; Inline portion of encounter setup. Event 64 takes precedence over
+; the King Kai environment. All three themes use bank B.
+battleTheme:
+    lda #$82
+    sta Sound::bank
+    jsl Sound::refreshBank
+    lda $1648
+    bpl @location
+    lda $01d8
+    cmp #64
+    bne @location
+    lda #6
+    bra @play
+@location:
+    lda environment
+    and #2
+    beq @ordinary
+    lda #7
+    bra @play
+@ordinary:
+    lda #1
+@play:
+    jsl Sound::request
+.assert * = $009061, error, "battle music size changed"
+.endscope

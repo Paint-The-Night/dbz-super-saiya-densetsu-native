@@ -1,4 +1,4 @@
-#include "field_game.h"
+#include "field_audio.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <errno.h>
@@ -9,7 +9,7 @@ static const char openingTitle[] =
 static const char fieldTitle[] =
   "Earth  |  Arrows move   Z talk / enter   C cards   F fly / land   1–3 slot   F5 save   F9 load";
 
-static const char *access_slot(FieldGame *game, unsigned slot, bool save) {
+static const char *access_slot(FieldGame *game, unsigned slot, bool save, bool *loaded) {
   char *directory = SDL_GetPrefPath("Paint-The-Night","dbz-field");
   if(!directory) return "Cannot open save directory";
   char path[4096], temp[4096];
@@ -32,6 +32,7 @@ static const char *access_slot(FieldGame *game, unsigned slot, bool save) {
   if(!save) {
     if(status == SAVE_ABSENT) return "Empty";
     if(!load_field(game,&battery,slot)) return "Cannot load this slot";
+    *loaded = true;
     return status == SAVE_BACKUP ? "Restored from backup" : "Loaded";
   }
   if(!save_field(game,&battery,slot)) return "Finish the action and save outdoors";
@@ -47,6 +48,7 @@ static const char *access_slot(FieldGame *game, unsigned slot, bool save) {
 
 static bool play(FieldGame *game, SDL_AudioDeviceID audio, SDL_Window *window, SDL_Renderer *renderer, SDL_Texture *texture) {
   static FieldScreen screen;
+  static FieldAudio mix;
   Uint64 frequency = SDL_GetPerformanceFrequency();
   Uint64 next = SDL_GetPerformanceCounter();
   bool inBattle = false, opening = game->opening != PLAYING;
@@ -65,8 +67,12 @@ static bool play(FieldGame *game, SDL_AudioDeviceID audio, SDL_Window *window, S
         const char *message = "F5 save / F9 load";
         if(key >= SDLK_1 && key <= SDLK_3) slot = key-SDLK_1;
         else {
-          message = access_slot(game,slot,key == SDLK_F5);
-          if(audio) SDL_ClearQueuedAudio(audio);
+          bool loaded = false;
+          message = access_slot(game,slot,key == SDLK_F5,&loaded);
+          if(audio && loaded) {
+            SDL_ClearQueuedAudio(audio);
+            memset(&mix,0,sizeof mix);
+          }
           controls = (FieldControls){0};
           opening = game->opening != PLAYING;
           inBattle = game->battle.encounter.phase != NO_BATTLE;
@@ -104,12 +110,17 @@ static bool play(FieldGame *game, SDL_AudioDeviceID audio, SDL_Window *window, S
       fprintf(stderr, "Field update failed in building %d at frame %u\n", game->building, game->tick);
       return false;
     }
-    if(audio && game->soundCue) {
-      static SoundPlayer player;
-      const SoundClip *clip = play_sound(&player,game->battle.encounter.phase != NO_BATTLE,
-                                         game->soundCue,game->tick);
-      SDL_ClearQueuedAudio(audio);
-      if(clip->frames) SDL_QueueAudio(audio,clip->pcm,clip->frames*sizeof *clip->pcm);
+    if(audio) {
+      mix_field_audio(&mix,game);
+      /* Buffer two ticks on startup or after an underrun. Bound
+       * latency when the system audio clock runs behind the game. */
+      unsigned queued = SDL_GetQueuedAudioSize(audio);
+      if(!queued) {
+        static const int16_t silence[2*AUDIO_BLOCK][2] = {{0}};
+        SDL_QueueAudio(audio,silence,sizeof silence);
+      }
+      if(queued < 6*AUDIO_BLOCK*sizeof mix.pcm[0])
+        SDL_QueueAudio(audio,mix.pcm,mix.frames*sizeof mix.pcm[0]);
     }
     controls = (FieldControls){0};
     if((noticeUntil && SDL_TICKS_PASSED(SDL_GetTicks(),noticeUntil)) ||
@@ -154,7 +165,7 @@ int main(int argc, char **argv) {
   }
   SDL_AudioDeviceID audio = 0;
   if(texture && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
-    SDL_AudioSpec spec = {.freq=SOUND_RATE,.format=AUDIO_S16SYS,.channels=1,.samples=512};
+    SDL_AudioSpec spec = {.freq=SOUND_RATE,.format=AUDIO_S16SYS,.channels=2,.samples=512};
     audio = SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
     if(audio) SDL_PauseAudioDevice(audio,0);
   }

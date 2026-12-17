@@ -211,6 +211,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   const Section fixed[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
     {0x0ae5, sizeof growth.identities, growth.identities},
+    {0x0d4e, 0x5e, NULL}, {0x1037, 0x2a, NULL},
     {0x16a9, 0x3e, NULL}, {0x1728, sizeof closing_roles, closing_roles},
     {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
     {HEADER, 64, NULL}, {0xb317, 0x1c, NULL},

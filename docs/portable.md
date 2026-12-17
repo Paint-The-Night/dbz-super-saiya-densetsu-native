@@ -65,6 +65,45 @@ steers west and stops. Four hashes guard the portable renderer against
 changes. They are snapshots of its own output. Full-frame comparisons
 to the original console are still pending.
 
+
+### Music selection
+
+Both players call `mix_field_audio` once per game update. At 60 updates
+per second, successive stereo blocks contain 533, 533 and 534 sample
+frames for a total of 32,000 per second. A track continues across scene
+changes that select the same music. Effects use a separate clock so a
+rush can continue under an impact even when the animation timer resets.
+Mute advances the score. Pausing discards queued browser audio, and
+loading a save or restarting resets playback.
+
+The cartridge chooses outdoor and indoor music at $00:8D4E and battle
+music at $00:9037. The C player looks up the map outside a room to
+identify its region. It switches to victory music when the rewards
+appear, since the damage calculation can finish well before the last hit
+is shown.
+
+The table records changes on sound port 0 during a Rev 1 replay of
+`tests/follow-up.inputs`. Frame numbers are reference observations.
+The C player uses scene state so different inputs can change the timing.
+
+| Cartridge frame | Cue |
+| ---: | --- |
+| 189 | A1, opening and title |
+| 629 | A2, Raditz arrives |
+| 1595 | $83, fade |
+| 1704 | A3, Earth |
+| 3315 | A13, encounter |
+| 3496 | B1, battle |
+| 5399 | B2, victory |
+| 5535 | $84, fade |
+| 5711 | A3, Earth again |
+
+In `tests/escape.inputs`, the game requests the fade at frame 4432
+and resumes A3 at 4609 without playing B2. The portable player cuts
+between tracks and skips cartridge bank transfer delays. Some shorter
+encounters skip the introduction or rewards. Scripted scenes and the
+ending still have missing cues. Echo and pitch envelopes are absent.
+
 ### Field battles
 
 The field player loads the Earth regions and starts the pressure clock

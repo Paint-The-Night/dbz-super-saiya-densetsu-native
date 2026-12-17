@@ -26,7 +26,8 @@ p{margin:0;color:#bccbe0;font-size:14px}
 select{background:#13233c;color:white;border:1px solid #49688b;border-radius:9px;padding:5px;font:600 14px system-ui}
 #notice{font-size:13px}
 footer{border-top:1px solid #40506a;padding-top:12px}
-footer button{padding:0 15px;min-height:36px;background:transparent}
+footer button,#sound{padding:0 12px;min-height:36px;background:transparent}
+#sound{white-space:nowrap;margin-left:auto}
 #hint{min-height:4.4em}
 @media(max-width:760px),(max-height:570px) and (orientation:portrait){
  main{width:min(98vw,520px);grid-template-columns:1fr;gap:15px;padding:10px}
@@ -38,7 +39,7 @@ footer button{padding:0 15px;min-height:36px;background:transparent}
 <main>
 <canvas width="256" height="240" aria-label="Earth field player"></canvas>
 <aside>
-<small>Portable C · Earth route</small>
+<header><small>Portable C · Earth route</small><button id="sound">Enable sound</button></header>
 <h1>Super Saiya Densetsu</h1>
 <header><output id="place">Loading</output><output id="status" role="status"></output></header>
 <div id="pad" aria-label="Move">
@@ -70,29 +71,51 @@ const keys={ArrowUp:1,ArrowDown:2,ArrowLeft:4,ArrowRight:8,KeyZ:16,Space:16,Ente
   KeyX:32,Backspace:32,KeyC:64,KeyF:128,KeyA:256,KeyR:512,ShiftLeft:1024,ShiftRight:1024};
 const buttons=[...document.querySelectorAll('[data-bit]')], inputs=new Map();
 let api, held=0, pressed=0, released=0, paused=false, last=0, credit=0, place=-1;
-let audio, playing;
+let audio, muted=false, nextAudioTime=0;
+const scheduled=new Set();
+function clearSound(){
+  for(const source of scheduled)source.stop();
+  scheduled.clear();
+  nextAudioTime=0;
+}
 function enableAudio(){
-  if(!globalThis.AudioContext)return;
+  if(muted||!globalThis.AudioContext)return;
   try{
     audio ??= new AudioContext();
     if(audio.state==='suspended')audio.resume().catch(()=>{});
+    el('sound').textContent='Mute';
   }catch{audio=null}
 }
-function playCue(){
-  if(!audio)return;
+el('sound').onclick=()=>{
+  muted=!!audio&&!muted;
+  if(muted){
+    clearSound();
+    el('sound').textContent='Unmute';
+  }else enableAudio();
+};
+function playBlock(){
+  if(!audio||muted||audio.state==='suspended')return;
   const address=api.field_audio();
   if(!address)return;
   const length=api.field_audio_frames();
-  if(!length){playing?.stop();playing=null;return}
-  const pcm=new Int16Array(api.memory.buffer,address,length);
-  const clip=audio.createBuffer(1,length,32000);
-  const channel=clip.getChannelData(0);
-  for(let i=0;i<length;i++)channel[i]=pcm[i]/32768;
-  playing?.stop();
-  playing=audio.createBufferSource();
-  playing.buffer=clip;
-  playing.connect(audio.destination);
-  playing.start();
+  const pcm=new Int16Array(api.memory.buffer,address,2*length);
+  const block=audio.createBuffer(2,length,32000);
+  for(let side=0;side<2;side++){
+    const channel=block.getChannelData(side);
+    for(let i=0;i<length;i++)channel[i]=pcm[2*i+side]/32768;
+  }
+  const source=audio.createBufferSource();
+  source.buffer=block;
+  source.connect(audio.destination);
+  source.onended=()=>scheduled.delete(source);
+  const now=audio.currentTime;
+  if(!nextAudioTime||nextAudioTime<now||nextAudioTime>now+0.2){
+    clearSound();
+    nextAudioTime=now+0.05;
+  }
+  scheduled.add(source);
+  source.start(nextAudioTime);
+  nextAudioTime+=length/32000;
 }
 function updateInput(id,bit){
   if(bit && !paused)enableAudio();
@@ -103,7 +126,7 @@ function updateInput(id,bit){
   for(const b of buttons) b.classList.toggle('on',!!(held & Number(b.dataset.bit)));
 }
 function pause(value){
-  playing?.stop();playing=null;
+  clearSound();
   paused=value; inputs.clear(); updateInput(null,0); pressed=0;
   el('pause').textContent=value?'Resume':'Pause';
   el('status').textContent=value?'Paused':'';
@@ -251,7 +274,7 @@ function frame(now){
     let changed=false;
     while(credit>=1000/60){
       if(!api.field_step(held,pressed,released))return fail(Error('Field update failed. Reload the page to restart.'));
-      playCue();
+      playBlock();
       credit-=1000/60;pressed=released=0;changed=true;
     }
     if(changed)draw();

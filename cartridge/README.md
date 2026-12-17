@@ -15,6 +15,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:86A0–86C7 | 0006A0–0006C7 | 40 | display.s, sprite hiding and palette clear |
 | $00:8887–88AD | 000887–0008AD | 39 | display.s, VRAM fill |
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
+| $00:8D4E–8DAB | 000D4E–000DAB | 94 | sound.s, field and room music selection |
+| $00:9037–9060 | 001037–001060 | 42 | sound.s, battle music selection |
 | $00:96A9–96E6 | 0016A9–0016E6 | 62 | field_events.s, select the survivors and test Goku’s form |
 | $00:9728–972F | 001728–00172F | 8 | Flight roles by growth path |
 | $00:AE6A–AED2 | 002E6A–002ED2 | 105 | Three title credit lines, start prompt and blank prompt |
@@ -400,7 +402,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 17,733 bytes of assembled code and local tables, 60
+The output contains 17,869 bytes of assembled code and local tables, 60
 header and vector bytes, four checksum bytes and 715,066 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
@@ -472,7 +474,7 @@ confirmation variants and 1,024 frames of the rescue cue with voice 7 of the ori
 time. These frames cover the attack and initial sustain. The renderer
 uses 75 ticks per second and a one-tick release window. The original
 driver schedules changes around other work, so later note boundaries
-and release timing can differ. No music or echo is mixed in.
+and release timing can differ. The isolated effect tests omit music and echo.
 
 The [melee player](../src/engine/melee.c) starts impact sounds three
 frames before the corresponding combination flashes. The cartridge

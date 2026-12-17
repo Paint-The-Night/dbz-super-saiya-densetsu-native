@@ -426,7 +426,7 @@ Press Z after the result to return to the room.
 
 The opening leads to Kame House on Earth. Field text is Japanese.
 The English command panel and turn timing are provisional. Other support
-card effects, most battle animations, music, most effects and some story events are still missing. Locations beyond Kame House can require
+card effects, most battle animations, some music cues, most effects and some story events are still missing. Locations beyond Kame House can require
 unconnected scenes or services.
 See [field player checks](docs/portable.md#standalone-field-player).
 
@@ -435,7 +435,8 @@ See [field player checks](docs/portable.md#standalone-field-player).
 The same field loop can run in a single HTML file with keyboard and
 touch controls. Build with Zig 0.13 on your PATH, Python 3 and CMake.
 Open `build-field-web/dbz-field.html` locally. Use Pause or Esc to pause.
-The browser stores three slots in local storage. Keep the same browser
+Select Enable sound or use a game control to start audio. Mute keeps the
+music in sync with play. The browser stores three slots in local storage. Keep the same browser
 profile and file location. Moving the HTML file, clearing site data or
 using private browsing can make the saves unavailable. The player reports
 a storage error if the browser blocks saving. Restart leaves saves intact.
@@ -447,7 +448,8 @@ cmake --build build-field-web --target dbz-field-web
 
 To compare the embedded WebAssembly renderer against the native frame
 checks and play through a battle, run
-`node tests/field_web.mjs build-field-web/dbz-field.html`.
+`node tests/field_web.mjs build-field-web/dbz-field.html`. Check stereo playback
+and pause controls with `node tests/field_audio_web.mjs build-field-web/dbz-field.html`.
 
 ### Portable engine
 
@@ -602,9 +604,10 @@ build-engine/dbz-samples music B 1 20 battle.wav
 The [music player](src/engine/music_audio.c) reads the same
 [bank A](src/engine/music_a.inc) and [bank B](src/engine/music_b.inc)
 scores that rebuild the cartridge. Slides, vibrato and envelopes are
-approximate. The player omits echo and pitch envelopes. These previews
-are available in the sample tool while in-game track selection remains
-unfinished.
+approximate. The player omits echo and pitch envelopes. The browser and Linux
+players use these arrangements during the opening, travel, encounters
+and victory. See [music selection](docs/portable.md#music-selection)
+for timing and remaining gaps.
 
 The [effect sequencer](src/engine/effects.c)
 provides timed notes and controls for 61 sound effects across both banks.
@@ -622,9 +625,8 @@ sounds. A guarded downward strike stops after the fifth contact.
 Chases, charges and double strikes follow the contact sounds through
 the camera cuts. A charge can keep rushing under a dodge or block.
 On a cliff hit the dive and the landing each have their own crash.
-The player mixes in mono. Outside the rush, new effects can interrupt
-earlier ones.
-Automatic music playback and most other effects are still missing.
+Effects play in the center of the stereo mix. Outside the rush, new
+effects can interrupt earlier ones. Many actions still lack sound cues.
 See the [effect renderer](src/engine/effect_audio.c),
 [waveforms](src/engine/waveforms.inc), [sample player](src/engine/samples.c)
 and [cartridge audio layout](cartridge/README.md#instrument-banks).
@@ -699,7 +701,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**732,863 bytes come from source.** The build copies 315,713 bytes from
+**732,999 bytes come from source.** The build copies 315,577 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

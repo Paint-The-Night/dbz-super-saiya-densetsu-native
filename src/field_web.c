@@ -1,9 +1,17 @@
-#include "field_game.h"
+#include "field_audio.h"
+#include <string.h>
 #include "engine/ending.h"
 
 /* WebAssembly entry points. The browser supplies one button sample
  * per update and copies RGBA pixels directly into an ImageData. */
 static FieldGame game;
+static FieldAudio audio;
+static bool audioReady;
+
+static void reset_audio(void) {
+  memset(&audio,0,sizeof audio);
+  audioReady = false;
+}
 static FieldScreen screen;
 static uint8_t pixels[FIELD_HEIGHT][FIELD_WIDTH][4];
 
@@ -23,10 +31,12 @@ uint8_t *field_draw(void) {
 }
 
 int field_title(void) {
+  reset_audio();
   return start_title(&game);
 }
 
 int field_start(void) {
+  reset_audio();
   return start_field_game(&game);
 }
 
@@ -39,19 +49,19 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
     .toggleFlight=pressed & FLIGHT, .autoFight=pressed & AUTO, .escape=pressed & ESCAPE,
     .flight={.stop=pressed & CANCEL,.boost=pressed & BOOST,.slow=released & BOOST}
   };
-  return step_field_game(&game, input);
+  if(!step_field_game(&game,input)) return false;
+  mix_field_audio(&audio,&game);
+  audioReady = true;
+  return true;
 }
-
-static SoundPlayer player;
 
 const int16_t *field_audio(void) {
-  if(!game.soundCue) return NULL;
-  play_sound(&player,game.battle.encounter.phase != NO_BATTLE,game.soundCue,game.tick);
-  game.soundCue = CUE_SILENT;
-  return player.output.pcm;
+  if(!audioReady) return NULL;
+  audioReady = false;
+  return audio.pcm[0];
 }
 
-unsigned field_audio_frames(void) { return player.output.frames; }
+unsigned field_audio_frames(void) { return audio.frames; }
 
 unsigned field_location(void) {
   if(game.opening == TITLE_RECAP) return 207;
@@ -114,5 +124,9 @@ unsigned field_location(void) {
 static Battery battery;
 uint8_t *field_battery(void) { return battery.bytes; }
 int field_save(unsigned slot) { return save_field(&game,&battery,slot); }
-int field_load(unsigned slot) { return load_field(&game,&battery,slot); }
+int field_load(unsigned slot) {
+  if(!load_field(&game,&battery,slot)) return false;
+  reset_audio();
+  return true;
+}
 int field_slot(unsigned slot) { return read_save(&battery,slot,NULL); }
