@@ -15,6 +15,10 @@
 #include "dialogue_assets.h"
 #include "engine/residents.h"
 
+enum {
+  MAP_RELOAD_FRAMES = 160, MAP_FADE_FRAMES = 15,
+  MAP_RETURN_FRAMES = MAP_RELOAD_FRAMES + MAP_FADE_FRAMES + 15
+};
 enum { FIELD_WIDTH = 256, FIELD_HEIGHT = 240 };
 typedef uint8_t FieldScreen[FIELD_HEIGHT][FIELD_WIDTH][3];
 
@@ -165,7 +169,8 @@ typedef struct {
   bool ending;
   uint8_t endingCast;
   unsigned endingTick;
-  unsigned tick, pose, frame;
+  unsigned tick, pose, frame, returnFrame;
+  Facing returnHeld;
   struct {
     bool active, narrating;
     unsigned index, line, directScene;

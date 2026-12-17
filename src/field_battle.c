@@ -534,6 +534,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     CardDrops drops = b->victory.count ? b->victory.pending : victory_cards(battle->group,b->rng.first);
     if(!return_to_field(battle, &b->party, &b->rules.deck, &b->rng, game->tick)) return false;
     if(reward) collect_cards(game,&drops,CARD_DROP_SLOTS);
+    if(b->victory.count && !controls.leave) game->returnFrame = 1;
     b->victory = (VictorySequence){0};
     if(battle->group == 111 && game->endingTick == VEGETA_DUEL_TICK) {
       game->ending = true;

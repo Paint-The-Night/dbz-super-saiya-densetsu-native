@@ -139,6 +139,9 @@ the turn. Victory preserves experience, remaining HP and Ki, and the
 refilled hand. Field battles and standard story fights can also award
 support cards. Skipping the messages keeps the rewards. Leave room
 in the 24-card inventory because excess battle drops are lost.
+After an animated Kamehameha victory, the screen stays black for
+about 2.7 seconds before the map fades in. X skips the wait. Release
+and press a direction again to resume flight.
 Defeat restarts this demo.
 
 Two openings northwest of the shop lead into the same cave. Land and
@@ -624,7 +627,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**643,442 bytes come from source.** The build copies 405,134 bytes from
+**643,474 bytes come from source.** The build copies 405,102 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

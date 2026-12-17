@@ -902,6 +902,12 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     paint_panel(screen, &sky, 0, 8, BATTLE_WIDTH, 130);
     return paint_bag(game, screen);
   }
+  if(game->returnFrame && game->returnFrame <= MAP_RELOAD_FRAMES) {
+    memset(screen,0,sizeof(FieldScreen));
+    return true;
+  }
+  unsigned age = game->returnFrame ? game->returnFrame-1-MAP_RELOAD_FRAMES : 0;
+  unsigned brightness = game->returnFrame && age < MAP_FADE_FRAMES ? age+1 : 15;
   WorldPoint camera = game->field.camera.position;
   bool rescue = game->event.active && game->event.cursor.event == 22 &&
                 (game->talk.cursor.script == 346 || game->talk.cursor.script == 347);
@@ -909,12 +915,24 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   for(unsigned y = 0; y < FIELD_HEIGHT; y++)
     terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
                      FIELD_WIDTH, &screen[y][0][0]);
+  if(game->returnFrame) {
+    /* The terrain mosaic shrinks from 15 pixels to one. Sprites
+     * share the brightness ramp but stay at full resolution. */
+    memset(screen[0],0,sizeof screen[0]);
+    unsigned block = 16-brightness;
+    if(block > 1)
+      for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+        for(unsigned x = 0; x < FIELD_WIDTH; x++)
+          for(unsigned c = 0; c < 3; c++)
+            screen[y][x][c] = screen[y-(y-1)%block][x-x%block][c];
+  }
   ActorFrame frame = {0};
   const PlayerMotion *p = &game->field.player;
   WorldPoint position = game->field.animating ? game->field.animation.sprite : p->position;
   if(game->event.lift.ascending) position = game->event.lift.sprite;
   int lift = game->look.playerKind == 1 ? 8 : 12;
   if(!game->field.animating && p->flying) lift = 36 - (game->tick/8)%2;
+  if(game->returnFrame && p->flying) lift = 35-age/8%2;
   if(game->boulder.phase != BOULDER_IDLE) {
     StoryCast cast = {0};
     cast.actors[0] = (SceneActor){.present=true,.kind=56,.fixed=true,.pose=game->boulder.pose,
@@ -940,7 +958,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
         }
   }
   if(game->field.animating || (p->flying && (p->stopped || game->tick%2)))
-    draw_pose(&frame, &game->poses[0], p->position.x-camera.x, p->position.y-camera.y,
+    draw_pose(&frame, &game->poses[0], p->position.x-camera.x, p->position.y-camera.y+(game->returnFrame ? 9 : 0),
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
   if((game->event.burst.active || game->event.passing ||
       ((game->event.cursor.event == 31 || game->event.cursor.event == 32 ||
@@ -954,6 +972,10 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
                          game->tick)) return false;
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
+  if(brightness < 15)
+    for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++)
+        for(unsigned c = 0; c < 3; c++) screen[y][x][c] = screen[y][x][c]*brightness/15;
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(game->talk.visible) {
     if(game->talk.prompt == RESCUE_CARD) {

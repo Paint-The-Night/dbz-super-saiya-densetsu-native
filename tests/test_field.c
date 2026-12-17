@@ -2939,6 +2939,39 @@ static void check_sequence(FieldGame *game, unsigned frames, const char *expecte
   check_sequence_input(game,frames,0,expected);
 }
 
+/* The menu-selected encounter starts one two-pixel flight step
+ * south of the ROM trace. Align the test camera and player together. */
+static void check_map_return(const FieldGame *won) {
+  static FieldGame game;
+  static FieldScreen screen;
+  static uint8_t hashes[278*64+1];
+  char digest[65];
+  CHECK(won->returnFrame == 1 && won->field.player.stopped);
+  game = *won;
+  game.field.player.position.y = 2444;
+  game.field.camera.position.y = 2324;
+  CHECK(game.field.player.position.x == 2160 && game.field.camera.position.x == 2032);
+  for(unsigned j = 0; j < 278; j++) {
+    CHECK(render_field_game(&game,screen));
+    dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*j);
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}));
+    CHECK(game.field.player.position.y == 2444 && game.field.player.stopped);
+  }
+  dbz_sha256(hashes,278*64,digest);
+  CHECK(!strcmp(digest,"aa8c07c0589d4b9d5a89f9e85102729c80cd3886f1cbea4c101e6d2e75d11aeb"));
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}));
+  CHECK(!game.returnFrame && !game.field.player.stopped && game.field.player.position.y == 2442);
+  game = *won;
+  for(unsigned j = 1; j < MAP_RETURN_FRAMES; j++)
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}));
+  CHECK(!game.returnFrame && game.field.player.position.y == won->field.player.position.y-2);
+  game = *won;
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(!game.returnFrame && game.field.player.stopped);
+}
+
 /* Replay the final knockout tick with the reference reward seed.
  * Group 104 is substituted at the drop routine to exercise all slots. */
 static void check_victory(const FieldGame *won, bool rush) {
@@ -3014,6 +3047,7 @@ static void check_victory(const FieldGame *won, bool rush) {
       CHECK(step_field_game(&game,(FieldControls){.leave=true}));
     }
     CHECK(b->encounter.phase == NO_BATTLE && !b->victory.count);
+    if(rush && !i) check_map_return(&game);
     CHECK(game.inventory.count == held+cases[i].cards);
     if(cases[i].gokuXP) CHECK(b->party.heroes[0].experience == cases[i].gokuXP+7);
     if(cases[i].piccoloXP) CHECK(b->party.heroes[slot].experience == cases[i].piccoloXP+7);

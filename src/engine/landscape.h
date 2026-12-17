@@ -17,7 +17,8 @@ extern const uint8_t layout_sources[LAYOUT_IDS], page_sources[PAGE_IDS];
 extern const MapLayout layouts[LAYOUT_IDS];
 extern const MapPage map_pages[PAGE_IDS];
 extern const uint8_t room_schemes[ROOM_LAYOUTS];
-extern const uint16_t room_colors[4*ROOM_SCHEMES][16], earth_phase[16];
+extern const uint16_t room_colors[4*ROOM_SCHEMES][16], earth_phase[2][16];
+void animate_earth_water(TerrainArt *art, unsigned frame);
 extern const uint8_t outdoor_schemes[MAP_COUNT];
 extern const uint16_t outdoor_colors[OUTDOOR_SCHEMES][4][16];
 

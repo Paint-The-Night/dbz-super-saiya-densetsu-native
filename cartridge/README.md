@@ -274,7 +274,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0B:8000–FFFF | 058000–05FFFF | 32,768 | 64 outdoor pages |
 | $0C:8000–C3FF | 060000–0643FF | 17,408 | 21 outdoor and 13 indoor pages |
 | $0C:C600–C9FF | 064600–0649FF | 1,024 | Two indoor pages |
-| Multiple ranges in $0C | landscape.c | 2,208 | Seven room and ten outdoor color schemes plus one animation palette |
+| Multiple ranges in $0C | landscape.c | 2,240 | Seven room and ten outdoor color schemes plus two Earth water palettes |
 | $0C:DB00–E152 | 065B00–066152 | 1,619 | 136 four-bit smoke tiles |
 | $0C:E194–E49F | 066194–06649F | 780 | 92 energy effect tiles |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
@@ -368,7 +368,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The output contains 16,781 bytes of assembled code and local tables, 60
-header and vector bytes, and 626,601 bytes produced by C. The same definitions drive the
+header and vector bytes, and 626,633 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

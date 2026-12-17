@@ -417,8 +417,8 @@ level two. Set Goku to 65 experience and Piccolo to 75 just before
 frame 5657 to see both reach level two. The test runs the C growth
 routine with the seven-point reward and checks both totals after the
 return. This comparison runs through frame 5996, or 1,657 consecutive
-frames including the attack. The return to the map still uses the
-field player's transition.
+frames including the attack. The return sequence below follows
+the final black frame.
 
 The loop at $05:8FAE visits all nine party slots, one per frame. A
 level gain pauses the scan until the player dismisses the message.
@@ -443,6 +443,29 @@ $0B20 to the indicated slot. The higher XP trials force both fighters
 from level one to level three to check that only the final level is
 announced. The no-card trials set the low nibble of $2F to 15 at
 $05:B131.
+
+#### Returning to the sea after victory
+
+After the animated victory, frame 5997 begins 160 more black frames.
+In the two-hero trace the map reappears at 6157. Terrain mosaic blocks
+shrink from 15 pixels to one over 15 frames as brightness rises.
+The sprites brighten without mosaic. Goku hovers facing north with
+his shadow fixed over the water. The C player accepts X to skip the
+wait. Battles that use the summary screen still return directly.
+
+The return test compares 278 frames through frame 6274. For the normal
+seven-XP run without level gains, the same frames start at 5872.
+The test supplies the captured player position (2160, 2444) and
+camera (2032, 2324). Selecting the attack through the portable menu
+puts the encounter two pixels farther south. The comparison covers
+the return rendering independently of this difference.
+
+To test control timing, hold Up starting at successive offsets after
+the victory. In the no-level run, presses through frame 6061 leave
+Goku hovering. The first accepted press is 6062. A direction held
+through the wait needs a fresh press. The test covers the input
+boundary and the first movement step. It does not compare the
+subsequent moving camera or random streams.
 
 #### Group attacks
 
@@ -2944,8 +2967,11 @@ backgrounds without reading a ROM. The engine builds all 48 outdoor
 layouts and 16 rooms from the same map data as the cartridge builder.
 Use `--map 2 cave.ppm` for the cave. The field maps share 432 tiles and
 select ten base color schemes in `outdoor_colors.inc`. Scheme zero
-uses a fixed water animation frame in the viewer. Cartridge packing
-preserves the original base colors and separate animation data.
+uses a fixed water animation frame in the standalone viewer. The
+field player cycles Earth palette 4 while returning from an animated
+victory and hovering. The four eight-frame phases select the base
+palette, $0C:D1C0, $0C:D1E0 and $0C:D1C0 again. Cartridge packing
+preserves both animation palettes along with the original base colors.
 
 To edit a map, follow its entry in `src/engine/layouts.inc` to a grid
 of page IDs. In `map_pages.inc`, `page_sources` resolves shared IDs.

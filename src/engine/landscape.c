@@ -64,8 +64,13 @@ bool load_outdoor_art(TerrainArt *art, unsigned map) {
   memset(art, 0, sizeof *art);
   unsigned scheme = outdoor_schemes[map];
   memcpy(art->colors+2, outdoor_colors[scheme], sizeof outdoor_colors[scheme]);
-  if(!scheme) memcpy(art->colors[4], earth_phase, sizeof earth_phase);
+  if(!scheme) animate_earth_water(art,8);
   return load_strips(art->pixels, EARTH_TILES, 16, earth_rows, sizeof earth_rows / sizeof *earth_rows);
+}
+
+void animate_earth_water(TerrainArt *art, unsigned frame) {
+  const uint16_t *cycle[] = {outdoor_colors[0][2],earth_phase[0],earth_phase[1],earth_phase[0]};
+  memcpy(art->colors[4],cycle[frame/8%4],sizeof art->colors[4]);
 }
 
 bool load_earth_art(TerrainArt *art) {

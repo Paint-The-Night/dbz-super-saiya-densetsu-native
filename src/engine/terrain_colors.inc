@@ -173,10 +173,19 @@ const uint16_t room_colors[4*ROOM_SCHEMES][16] = {
   },
 };
 
-/* Palette 4 during the starting Earth replay. */
-const uint16_t earth_phase[16] = {
-  RGB( 3, 9,23), RGB(12,22,31), RGB(22,29,14), RGB(16,25,11),
-  RGB( 9,23, 6), RGB( 8,20, 9), RGB(31,28,20), RGB(29,23,13),
-  RGB(24,18,10), RGB(21,13, 0), RGB(16, 9, 0), RGB(23,27,30),
-  RGB(28,30,31), RGB(12,22,31), RGB(23,27,30), RGB( 3, 9,23),
+/* Earth water. Between these two highlight patterns the game
+ * also displays the base palette from outdoor_colors. */
+const uint16_t earth_phase[2][16] = {
+  {
+    RGB( 3, 9,23), RGB(12,22,31), RGB(22,29,14), RGB(16,25,11),
+    RGB( 9,23, 6), RGB( 8,20, 9), RGB(31,28,20), RGB(29,23,13),
+    RGB(24,18,10), RGB(21,13, 0), RGB(16, 9, 0), RGB(23,27,30),
+    RGB(28,30,31), RGB(12,22,31), RGB(23,27,30), RGB( 3, 9,23),
+  },
+  {
+    RGB( 3, 9,23), RGB(23,27,30), RGB(22,29,14), RGB(16,25,11),
+    RGB( 9,23, 6), RGB( 8,20, 9), RGB(31,28,20), RGB(29,23,13),
+    RGB(24,18,10), RGB(21,13, 0), RGB(16, 9, 0), RGB(23,27,30),
+    RGB(28,30,31), RGB(12,22,31), RGB(23,27,30), RGB( 3, 9,23),
+  },
 };

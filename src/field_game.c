@@ -1581,6 +1581,33 @@ static bool step_pursuit(FieldGame *game, FieldControls controls) {
   return true;
 }
 
+/* Field counters are paused during the black screen. The palette
+ * and player restart together, before the first accepted direction. */
+static bool step_map_return(FieldGame *game, FieldControls controls) {
+  unsigned elapsed = game->returnFrame;
+  bool water = game->objects.map < MAP_COUNT && !outdoor_schemes[game->objects.map];
+  PlayerMotion *player = &game->field.player;
+  if(elapsed < MAP_RETURN_FRAMES) game->returnHeld = controls.direction;
+  bool steer = controls.direction != FACE_NONE && controls.direction != game->returnHeld;
+  bool resume = steer || controls.interact || controls.toggleFlight || controls.cards ||
+                controls.flight.slow || controls.flight.boost;
+  if(controls.leave || (elapsed >= MAP_RETURN_FRAMES && (resume || !player->flying))) {
+    if(water) animate_earth_water(&game->background,8);
+    game->returnFrame = 0;
+    return false;
+  }
+  if(controls.direction == FACE_NONE) game->returnHeld = FACE_NONE;
+  game->returnFrame++;
+  if(elapsed < MAP_RELOAD_FRAMES) return true;
+  unsigned age = elapsed-MAP_RELOAD_FRAMES;
+  if(water && age%8 == 0) animate_earth_water(&game->background,age);
+  advance_wait(&game->battle.rng);
+  game->tick++;
+  unsigned direction = player->facing == FACE_RIGHT ? FACE_LEFT : player->facing;
+  game->pose = player->flying ? 10+3*direction+age/8%2 : 4+2*direction;
+  return true;
+}
+
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
@@ -1603,6 +1630,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return true;
   }
   game->frame++;
+  if(game->returnFrame && step_map_return(game,controls)) return true;
   if(game->pursuit.active) return step_pursuit(game, controls);
   bool fighting = game->battle.encounter.phase != NO_BATTLE;
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
