@@ -91,6 +91,9 @@ enum { KICK_FRAMES = 156, CLIMB_FRAMES = 280, LAUNCH_FRAMES = 402, GROUND_RISE_F
 bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick,
                       bool quick);
+bool draw_pursuit_rise(uint8_t screen[][256][3], const ChaseTiles *coast, LandingStage stage,
+                       unsigned skyX, unsigned groundX, bool grounded, bool chase,
+                       bool reverse, int time);
 bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse,
                      unsigned tick, unsigned jump, bool launch, bool kickRun, unsigned run);

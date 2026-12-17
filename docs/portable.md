@@ -152,6 +152,23 @@ flight flag clear. Action 14 lasts 179 frames and action 15 lasts 208.
 Both take one frame longer when the enemy attacks. These 3,822 frames
 include the reappearance and the cleared message.
 
+All 16 basic attacks now have a miss animation. For a missed chase,
+body charge or double strike, use actions 2, 9 and 11 in flight or
+6, 10 and 12 on the ground. The opening matches the corresponding
+hit until the defender jumps. The camera starts to climb 18 frames
+later as the attacker passes underneath.
+
+| Miss | Frames in flight | Frames from the ground |
+| --- | ---: | ---: |
+| Chase | 454 | 472 |
+| Body charge | 367 | 396 |
+| Double strike | 455 | 472 |
+
+These timings cover Goku and Kaiwareman in both attack directions.
+The six airborne and four ground landscapes give 60 controlled ROM
+replays totaling 26,032 frames. Timing for other fighters still
+needs verification.
+
 When the hit score is positive but the grade is zero or one, action 3
 ends with both fighters backing away. The guard moves first and the
 attacker follows two frames later. The message says the defender took

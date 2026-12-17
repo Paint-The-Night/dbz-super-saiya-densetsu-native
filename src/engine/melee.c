@@ -75,12 +75,16 @@ static const Combination *opening(MeleeMove move) {
   }
 }
 
-bool melee_is_dodge(MeleeMove move) {
-  return move == UPWARD_DODGE || move == RISING_KICK_DODGE || move == LAUNCH_DODGE ||
-         move == DROP_DODGE || move == FLYING_KICK_DODGE;
+static bool pursuit_dodge(MeleeMove move) {
+  return move == CHASE_DODGE || move == CHARGE_DODGE || move == DOUBLE_DODGE;
 }
 
-static bool supports_poses(unsigned fighter, MeleeMove move, bool striking) {
+bool melee_is_dodge(MeleeMove move) {
+  return move == UPWARD_DODGE || move == RISING_KICK_DODGE || move == LAUNCH_DODGE ||
+         move == DROP_DODGE || move == FLYING_KICK_DODGE || pursuit_dodge(move);
+}
+
+static bool supports_poses(unsigned fighter, MeleeMove move, bool striking, bool evading) {
   if(fighter >= REV1_ENEMIES || !fighter_sprites[fighter].colors ||
      fighter_stats[fighter].school >= COUNT(suit_symbols)) return false;
   unsigned sheet = fighter_sprites[fighter].sheet;
@@ -113,6 +117,7 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking) {
     }
   }
   if(!striking && !melee_is_dodge(move) && move != GUARDED_STRIKE) needed[0] = needed[3] = needed[4] = true;
+  if(evading) needed[10] = needed[11] = true;
   for(unsigned slot = 0; slot < SHEET_SLOTS; slot++) {
     if(!needed[slot]) continue;
     const PoseLayout *layout = fighter_pose_layout(sheet,slot);
@@ -133,9 +138,9 @@ bool melee_has_landing(MeleeMove move) {
 
 /* The pursuit and its camera cuts are shared up to the cliff transition. */
 static MeleeMove pursuit_path(MeleeMove move) {
-  if(move == AIR_CHASE) return CHASE_STRIKE;
-  if(move == AIR_CHARGE) return BODY_CHARGE;
-  if(move == AIR_DOUBLE_STRIKE) return DOUBLE_STRIKE;
+  if(move == AIR_CHASE || move == CHASE_DODGE) return CHASE_STRIKE;
+  if(move == AIR_CHARGE || move == CHARGE_DODGE) return BODY_CHARGE;
+  if(move == AIR_DOUBLE_STRIKE || move == DOUBLE_DODGE) return DOUBLE_STRIKE;
   return move;
 }
 
@@ -145,6 +150,9 @@ static FallResult fall_result(const MeleeScene *scene) {
 }
 
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && scene->move == CHASE_DODGE) return scene->grounded ? 472 : 454;
+  if(scene && scene->move == CHARGE_DODGE) return scene->grounded ? 396 : 367;
+  if(scene && scene->move == DOUBLE_DODGE) return scene->grounded ? 472 : 455;
   if(scene && melee_is_dodge(scene->move)) return 178+(scene->grounded ? GROUND_RISE_FRAMES : 0)+
     (scene->move == FLYING_KICK_DODGE ? 1+scene->enemyAttacks : 0);
   if(scene && scene->move == GUARDED_STRIKE) return 264;
@@ -170,7 +178,7 @@ unsigned melee_duration(const MeleeScene *scene) {
 bool can_draw_melee(const MeleeScene *scene) {
   uint16_t card[6][4];
   if(!scene || (unsigned)scene->move >= MELEE_MOVES) return false;
-  bool kai = (scene->grounded && melee_is_dodge(scene->move)) ||
+  bool kai = (scene->grounded && melee_is_dodge(scene->move) && !pursuit_dodge(scene->move)) ||
              scene->move == SKY_LAUNCH || scene->move == RISING_KICK || scene->move == CLIMBING_STRIKE;
   if((unsigned)scene->stage >= (kai ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
      !battle_card_tiles(card,scene->heroCard) || !battle_card_tiles(card,scene->enemyCard)) return false;
@@ -178,7 +186,7 @@ bool can_draw_melee(const MeleeScene *scene) {
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
   MeleeMove path = pursuit_path(scene->move);
   if(path == RECOVERING_FALL || path == SHORT_FALL) path = DOWNWARD_STRIKE;
-  return supports_poses(actor,path,true) && supports_poses(target,path,false);
+  return supports_poses(actor,path,true,false) && supports_poses(target,path,false,pursuit_dodge(scene->move));
 }
 
 static bool paint_pose(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
@@ -891,6 +899,77 @@ static bool finish_short_fall(uint8_t screen[][256][3], const ChaseTiles *tiles,
   return age != start || status_portraits(screen,scene);
 }
 
+/* The defender reappears above the clouds two frames per phase.
+ * Each bit selects one column in a repeating group of four. */
+static unsigned returning_columns(unsigned age, bool reverse, bool secondStrike) {
+  static const unsigned stripes[] = {0,8,0,10,0,10,0,10,5,10,5,10,15,10};
+  unsigned phase = age/2;
+  if(phase >= COUNT(stripes)) return 15;
+  if(phase == 1) return secondStrike ? 1 : reverse ? 2 : 8;
+  unsigned mask = stripes[phase];
+  if(secondStrike && (mask == 5 || mask == 10)) mask ^= 15;
+  return mask;
+}
+
+/* A missed charge continues past the target. The two pauses in
+ * the approach also stop the palette cycle and trail extension. */
+static void passing_aura(uint8_t screen[][256][3], unsigned actor, bool reverse,
+                         unsigned tick, int jump, int position) {
+  int front = position+47;
+  unsigned phase = tick-173-reverse-(jump >= -6)-(jump >= -1);
+  int width = (front+10)/16*16;
+  if(tick == 197 || tick == 205 || (!reverse && (tick == 198 || tick == 207))) width -= 16;
+  rush_aura(screen,actor,reverse,phase,front,width);
+}
+
+static bool evade_pursuit(uint8_t screen[][256][3], const ChaseTiles *coast,
+                          const LandingTiles *tiles, const TextFont *font,
+                          const MeleeScene *scene, unsigned tick) {
+  bool reverse = scene->enemyAttacks, grounded = scene->grounded;
+  bool chase = scene->move == CHASE_DODGE, charge = scene->move == CHARGE_DODGE;
+  unsigned actor = reverse ? scene->enemy : scene->hero;
+  unsigned target = reverse ? scene->hero : scene->enemy;
+  /* The camera starts climbing 18 frames after the defender jumps. */
+  int cut = chase ? 304+reverse : charge ? 217+reverse : 305;
+  int time = (int)tick-cut;
+  int targetX = chase ? 144 : charge ? 184 : 185;
+  int sky = chase ? 352 : charge ? charge_scroll(cut,reverse) : double_strike_scroll(cut,reverse);
+  int ground = 2*sky-(charge ? 544 : 352);
+  if(!draw_pursuit_rise(screen,coast,scene->stage,sky,ground,grounded,chase,reverse,time)) return false;
+
+  if(time < 0) {
+    int jump = time+18;
+    int steps = jump+(jump < -1)+(jump < -6)+reverse;
+    int actorX = chase ? 116 : (charge ? 193 : 184)+9*steps;
+    if(grounded) {
+      if(!tiles) return false;
+      if(jump <= 0) ground_shadow(screen,tiles,target,!reverse,reverse,targetX,jump == 0 ? 3 : 0);
+      ground_shadow(screen,tiles,actor,reverse,reverse,actorX,0);
+    }
+    if(charge && tick < 212) passing_aura(screen,actor,reverse,tick,jump,actorX);
+    bool windingUp = chase && jump == -1 && !reverse;
+    unsigned strike = chase ? (windingUp ? 9 : 6) : 2;
+    int actorY = chase ? (windingUp ? 112 : 110-reverse)+grounded : 113-(charge && !grounded);
+    unsigned guard = jump < -5 ? 0 : jump < 0 ? 10 : 11;
+    int targetY = jump < -5 ? 113 : jump < 0 ? 116-reverse-2*(chase && !grounded) : 87-9*jump;
+    for(unsigned side = 0; side < 2; side++) {
+      if(side != reverse) {
+        if(!paint_pose(screen,actor,strike,actorX,actorY,false,false,reverse,15)) return false;
+      } else if(!paint_pose(screen,target,guard,targetX,targetY,true,false,reverse,15)) return false;
+    }
+  }
+  int aboveClouds = time-(grounded ? GROUND_RISE_FRAMES : 0);
+  if(aboveClouds >= 30) {
+    unsigned mask = returning_columns(aboveClouds-30,reverse,scene->move == DOUBLE_DODGE);
+    if(!paint_pose(screen,target,10,targetX,116-reverse,true,false,reverse,mask)) return false;
+  }
+  if(aboveClouds < 50) return status_panel(screen,font,scene);
+  bool quick = grounded && !charge;
+  unsigned clear = quick ? 168-2*reverse : 180-3*reverse;
+  if(!dodge_panel(screen,font,target,aboveClouds+36,reverse,quick ? 99 : 130,clear)) return false;
+  return aboveClouds >= 52 || status_portraits(screen,scene);
+}
+
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
   if(!scene || (unsigned)scene->move >= MELEE_MOVES || !tiles || !font || !screen ||
@@ -899,6 +978,13 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   unsigned target = reverse ? scene->hero : scene->enemy;
   MeleePose poses[2];
   MeleeScene path = *scene;
+  if(pursuit_dodge(scene->move)) {
+    unsigned split = scene->move == CHASE_DODGE ? 285+reverse :
+                     scene->move == CHARGE_DODGE ? 193+reverse : 280-reverse;
+    if(tick >= split) return evade_pursuit(screen,tiles,landing,font,scene,tick);
+    path.move = pursuit_path(scene->move);
+    scene = &path;
+  }
   if(scene->move == RECOVERING_FALL || scene->move == SHORT_FALL) {
     path.move = DOWNWARD_STRIKE;
     unsigned cut = melee_duration(&path);
@@ -983,10 +1069,7 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
         if(!draw_melee_pose(screen,fighter,reverse,pose)) return false;
       }
     } else if(melee_is_dodge(scene->move) && !striking && tick >= 66 && tick < 94) {
-      /* The defender returns in alternating columns above the clouds. */
-      static const unsigned stripes[] = {0,8,0,10,0,10,0,10,5,10,5,10,15,10};
-      unsigned phase = (tick-66)/2;
-      unsigned mask = reverse && phase == 1 ? 2 : stripes[phase];
+      unsigned mask = returning_columns(tick-66,reverse,false);
       int left = scene->move == FLYING_KICK_DODGE ? 184 : 136;
       if(!paint_pose(screen,fighter,10,left,116-reverse,true,false,reverse,mask)) return false;
     } else if(scene->move == RISING_KICK && tick >= 146) {

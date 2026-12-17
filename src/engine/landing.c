@@ -583,6 +583,30 @@ bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const L
   return true;
 }
 
+/* The chase scrolls the ground out of view. The faster rushes
+ * drop the ground layer as soon as the sky starts moving. */
+bool draw_pursuit_rise(uint8_t screen[][256][3], const ChaseTiles *coast, LandingStage stage,
+                       unsigned skyX, unsigned groundX, bool grounded, bool chase,
+                       bool reverse, int time) {
+  if(!screen || !coast || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
+  unsigned step = time < 0 ? 0 : time+1;
+  bool split = grounded && chase && time >= -1 && time <= 9;
+  static const bool early[] = {1,1,0,1,0,1,1,1,1,0,0};
+  for(unsigned y = 0; y < 168; y++) {
+    unsigned sky = step+(split && y >= 80);
+    unsigned climb = step+(split && y >= 80u-reverse);
+    unsigned near = 256;
+    if(grounded && (chase || time < 0) && climb <= 11)
+      near = (256+y-15*climb/2-(climb != 0))%256;
+    if(split && y == 79 && (reverse ? time == 9 : early[time+1])) near = y+1;
+    unsigned offset = grounded ? 344 : 172;
+    unsigned far = y+(offset > 6*sky ? offset-6*sky : 0);
+    LandscapeRow row = {groundX%512,near,skyX%512,far%256,far < 256};
+    paint_landscape_row(screen,y,coast,&stages[stage],coast->shore,row);
+  }
+  return true;
+}
+
 bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse,
                      unsigned tick, unsigned jump, bool launch, bool kickRun, unsigned run) {
@@ -1089,16 +1113,19 @@ bool dodge_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighte
     TextSpan name;
     if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
     unsigned age = tick-99;
-    unsigned start = name.size+3;
-    if(age >= name.size+1) page.tiles[24][8+name.size] = 0x241d;
-    if(age < name.size) name.size = age+1;
+    bool quick = fast <= 99;
+    unsigned start = quick ? name.size/2+2 : name.size+3;
+    unsigned visible = (age+1)*(quick ? 2 : 1);
+    if(age >= start-(quick ? 1 : 2)) page.tiles[24][8+name.size] = 0x241d;
+    if(visible < name.size) name.size = visible;
     if(!write_card_name(&page,8,24,name)) return false;
     if(age >= start) {
       /* コウゲキを かわした！！ */
       static const uint8_t attack[] = {0x4d,0x46,0xbc,0x4a,0x30};
       static const uint8_t dodged[] = {9,47,15,19};
       unsigned count = age-start+1;
-      if(tick >= fast) count += 2*(tick-fast+1);
+      if(quick) count *= 3;
+      else if(tick >= fast) count += 2*(tick-fast+1);
       if(!write_card_name(&page,12,26,(TextSpan){attack,count < 5 ? count : 5})) return false;
       if(count > 5 && !write_card_name(&page,18,26,(TextSpan){dodged,count < 9 ? count-5 : 4})) return false;
       if(count >= 10) page.tiles[26][22] = 0x2551;
