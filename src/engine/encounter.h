@@ -314,6 +314,8 @@ bool battle_confirm(Encounter *battle, unsigned cursor);
 /* Optional preview after commands. The first turn also prepares orders
  * if needed. Repeating this call does not consume additional draws. */
 bool prepare_round_moves(Encounter *battle, RandomStreams *rng);
+/* Redraw one fighter's command after charging the previous action. */
+bool prepare_repeat_move(Encounter *battle, Turn acting, RandomStreams *rng);
 /* Resolve one target, power boost or charge. While moreTargets is true,
  * supply fresh samples for the same actor on the next call. On error, the
  * encounter, initiative seeds and output stay unchanged. */

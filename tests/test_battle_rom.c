@@ -70,7 +70,8 @@ static void run_with_x(unsigned routine, uint16_t x) {
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
-    if((entry == 0x05ac26 || entry == 0x05acde) && cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
+    if((entry == 0x05ac26 || entry == 0x05acde || entry == 0x05a056 || entry == 0x05a0c6) &&
+       cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
     if(entry == 0x059f07 && (pc == 0x059fa8 || pc == 0x05a056 || pc == 0x05a0c6)) return;
     if(entry == 0x05860a) {
       if(pc == 0x058651) return;
@@ -1871,6 +1872,57 @@ static void test_gohan_reaction(void) {
           }
 }
 
+/* Replay a replacement draw all the way through technique selection.
+ * Include manual commands as well as both sides of Auto. */
+static void test_repeat_moves(void) {
+  BattleRules rules = battle_rules(&check.assets);
+  for(type = 0; type < REV1_ENEMIES; type++)
+    for(unsigned mode = 0; mode < 3; mode++)
+      for(unsigned n = 0; n < 128; n++) {
+        bool enemy = mode == 2;
+        unsigned actor = enemy ? 0xe00 : 0xb00;
+        unsigned ki = n < 32 ? 0 : n < 64 ? 3 : 80;
+        unsigned position = n%8 == 7 ? 255 : n%8;
+        memset(ram,0,sizeof ram);
+        place(actor,400);
+        ram[actor+1] = type;
+        ram[actor+3] = ram[actor+10] = 100;
+        ram[actor+5] = ki;
+        ram[actor+19] = position;
+        ram[actor+24] = 0xc0;
+        ram[actor+27] = rules.catalog->types[type].school;
+        ram[0xd81] = mode ? 128 : 0;
+        ram[0x1bb] = ram[0xea0] = 1;
+        seed(n*37,n*11+23);
+        RandomStreams rng = {first,second};
+        Encounter b = {.rules=rules,.phase=TAKING_TURNS,.autoHeroes=mode != 0};
+        b.enemies.count = 1;
+        if(enemy) {
+          b.enemies.slots[0] = (Enemy){.present=true,.type=type,.hp=100,.maxHp=100,.ki=ki,.power=400};
+          b.orders.enemySpent[0] = 4;
+          b.plans[0].nextPosition = position;
+        } else {
+          b.heroes[0] = (Hero){.active=true,.type=type,.hp=100,.maxHp=100,.ki=ki,.power=400};
+          b.orders.allySpent[0] = 4;
+          b.heroCycles[0] = position;
+        }
+        Turn turn = {enemy ? ENEMY_TURN : ALLY_TURN,0};
+        CHECK(prepare_repeat_move(&b,turn,&rng));
+        run(enemy ? 0x05a0c6 : 0x05a056);
+        Initiative ready = enemy ? b.round.enemies[0] : b.round.allies[0];
+        const PlannedMove *order = enemy ? b.orders.enemies : b.orders.heroes;
+        bool group = enemy ? b.plans[0].autoTarget : b.menu.targets[0] == AUTO_TARGET;
+        CHECK(ready.state == READY_TO_ACT);
+        CHECK(ready.card.attack == ram[actor+20] && ready.card.defense == ram[actor+21]);
+        CHECK(ready.card.suit == ram[actor+22]);
+        CHECK((enemy ? b.plans[0].nextPosition : b.heroCycles[0]) == ram[actor+19]);
+        CHECK(order->move.id == ram[actor+18]);
+        CHECK(order->move.parameter == ram[actor+29] && order->move.strength == ram[actor+30]);
+        CHECK(ram[actor+24] == (group || order->groupAttack ? 0xcf : 0xc7));
+        CHECK(rng.first == ram[0x2f]+256u*ram[0x30] && rng.second == ram[0x31]+256u*ram[0x32]);
+      }
+}
+
 static void test_action_cost(void) {
   for(type = 0; type < REV1_ENEMIES; type++)
     for(unsigned enemy = 0; enemy < 2; enemy++)
@@ -3309,6 +3361,7 @@ int main(int argc, char **argv) {
   test_gohan_reaction();
   test_vegeta_reaction();
   test_action_cost();
+  test_repeat_moves();
   test_technique_bonus();
   test_damage();
   test_goku_return_time();

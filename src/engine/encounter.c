@@ -435,7 +435,7 @@ static bool prepare_move(Encounter *b, TacticalView *view, bool enemyActs,
   if(family >= 0x38 && family <= 0x3e) b->lookupFamily = family | 128;
   view->priorFamily = b->lookupFamily & 128 ? b->lookupFamily & 127 : 0;
   MoveOverride decision = {KEEP_MOVE, KEEP_MOVE, false, view->previousMask, 0};
-  if(card.suit == 5 && (enemyActs || b->autoHeroes || b->orders.allySpent[slot])) {
+  if(card.suit == 5 && (enemyActs || b->autoHeroes)) {
     if(enemyActs && (view->type == 0x39 || view->type == 0x3a)) {
       decision = (MoveOverride){.family=b->lookupFamily, .nextMask=b->lookupFamily};
     } else {
@@ -1076,6 +1076,16 @@ static bool finish_action(Encounter *b, const TurnResult *out, bool blocked, Ran
     return true;
   }
   *spent += cost;
+  return prepare_repeat_move(b,out->actor,rng);
+}
+
+bool prepare_repeat_move(Encounter *b, Turn acting, RandomStreams *rng) {
+  bool enemy = acting.side == ENEMY_TURN;
+  unsigned i = acting.slot;
+  if(acting.side == ROUND_OVER || i >= (enemy ? ENEMY_SLOTS : ALLY_SLOTS)) return false;
+  Initiative *turn = enemy ? &b->round.enemies[i] : &b->round.allies[i];
+  unsigned type = enemy ? b->enemies.slots[i].type : b->heroes[i].type;
+  const EnemyType *fighter = &b->rules.catalog->types[type];
   turn->state = READY_TO_ACT;
   turn->card = draw_enemy_card(fighter,rng);
   const MoveList *moves = &b->rules.moves[type];

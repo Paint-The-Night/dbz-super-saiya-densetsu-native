@@ -90,9 +90,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:ED17–EE7D | 016D17–016E7D | 359 | Occupant pointers and first room lists |
 | $02:EE80–EF4D | 016E80–016F4D | 206 | Remaining room lists, records and visibility flags |
 | $03:850E–851A | 01850E–01851A | 13 | Experience level caps |
+| $03:8752–884A | 018752–01884A | 249 | techniques.s, menu rows, Ki checks, move parameters and family lookup |
 | $03:884B–8892 | 01884B–018892 | 72 | Ki costs |
+| $03:8893–89F1 | 018893–0189F1 | 351 | techniques.s, select attack tiers and apply tactical choices |
+| $03:8E7B–8FB4 | 018E7B–018FB4 | 314 | techniques.s, cycle affordable moves and prepare enemy commands |
 | $03:8FB5–903C | 018FB5–01903C | 136 | Cycle pointers and 17 move cycles |
 | $03:903D–90A5 | 01903D–0190A5 | 105 | Fighter cycle selections |
+| $03:90A6–9157 | 0190A6–019157 | 178 | techniques.s, resolve hero and enemy orders and mark group attacks |
 | $03:92AF–92C9 | 0192AF–0192C9 | 27 | Scenery change flags |
 | $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |
 | $03:9A28–9AA7 | 019A28–019AA7 | 128 | Walker collision bounds |
@@ -339,7 +343,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 12,900 bytes of assembled code and local tables, 60
+The output contains 13,992 bytes of assembled code and local tables, 60
 header and vector bytes, and 613,452 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

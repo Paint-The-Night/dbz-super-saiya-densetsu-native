@@ -3751,15 +3751,27 @@ outlasts this reduced cost. Disabled fighters spend the full seven.
 The CPU comparison checks 53,760 combinations of fighter, side,
 status, random sample and prior cost through the command update.
 A separate encounter test follows five actions through initiative
-and verifies both totals reset next round. The field player still
-samples the random streams on its own clock. Exact animation timing
-and the full sequence of repeat technique choices need further
-comparison with the cartridge.
+and verifies both totals reset next round.
+
+For a replacement technique card, the game advances the fighter’s
+move cycle and checks available Ki. The manual setting still applies.
+The hero keeps the selected cycle entry in manual mode. In Auto,
+$03:89B3 can replace it with a tactical choice. Both modes choose
+a fresh target for a single-target repeat using target code seven.
+
+The CPU test runs $05:A056 and $05:A0C6 through the return from
+move planning. It checks 105 forms in manual hero, automatic hero
+and enemy mode with 128 samples each. All 40,320 cases compare the
+replacement card, cycle position, resolved move, parameter, strength,
+target mode and both random streams. These comparisons start at the
+draw itself. The field player's animation clock can still produce
+different starting samples during live play.
 
 ### Single-target AI
 
 The encounter chooses targets for enemies and for heroes in automatic
-mode. Manual commands keep the player's selection. Type $53 under
+mode. Manual commands keep the player's selection for the initial
+action. Type $53 under
 automatic control goes straight to the first present enemy.
 
 At $05:B2B9, bit 6 of a draw from the first random stream chooses
