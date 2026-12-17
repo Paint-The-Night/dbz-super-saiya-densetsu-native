@@ -234,6 +234,31 @@ static bool execute_turn(FieldGame *game) {
   return true;
 }
 
+/* Only the visible shot accepts input. Preserve its current frame
+ * when the faster printer shortens the remaining time. */
+static bool accelerate_message(FieldBattle *b) {
+  if(b->meleeFrames) {
+    unsigned tick = melee_duration(&b->melee)-b->meleeFrames+1;
+    if(!accelerate_kick_message(&b->melee,tick)) return false;
+    b->meleeFrames = melee_duration(&b->melee)-tick;
+    return true;
+  }
+  if(b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
+  if(b->rushFrames) {
+    unsigned tick = follow_rush_duration(&b->rush)-b->rushFrames+1;
+    if(!accelerate_rush_message(&b->rush,tick)) return false;
+    b->rushFrames = follow_rush_duration(&b->rush)-tick;
+    return true;
+  }
+  if(b->counterFrames) {
+    unsigned tick = counter_duration(&b->counter)-b->counterFrames+1;
+    if(!accelerate_counter_message(&b->counter,tick)) return false;
+    b->counterFrames = counter_duration(&b->counter)-tick;
+    return true;
+  }
+  return false;
+}
+
 bool step_field_battle(FieldGame *game, FieldControls controls) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
@@ -241,22 +266,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
   if(b->meleeFrames || b->impactFrames || b->landingFrames || b->closeUpFrames || b->rushFrames || b->counterFrames) {
-    if(b->meleeFrames && controls.interact && !controls.leave) {
-      unsigned tick = melee_duration(&b->melee)-b->meleeFrames+1;
-      if(accelerate_kick_message(&b->melee,tick)) {
-        /* Shorten the remaining hold without skipping animation frames. */
-        b->meleeFrames = melee_duration(&b->melee)-tick;
-        return true;
-      }
-    }
-    if(b->rushFrames && !b->meleeFrames && !b->impactFrames && !b->landingFrames &&
-       !b->closeUpFrames && controls.interact && !controls.leave) {
-      unsigned tick = follow_rush_duration(&b->rush)-b->rushFrames+1;
-      if(accelerate_rush_message(&b->rush,tick)) {
-        b->rushFrames = follow_rush_duration(&b->rush)-tick;
-        return true;
-      }
-    }
+    if(controls.interact && !controls.leave && accelerate_message(b)) return true;
     if(controls.interact || controls.leave) clear_animations(b);
     else if(b->meleeFrames) b->meleeFrames--;
     else if(b->impactFrames) b->impactFrames--;

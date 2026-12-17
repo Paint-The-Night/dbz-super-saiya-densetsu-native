@@ -4438,23 +4438,55 @@ static void test_field_battles(void) {
    * and $14CF to the grade and damage before the announcement. */
   static const struct {
     bool enemy;
-    unsigned grade, damage, frames;
+    unsigned grade, damage, frames, announcement, result;
     const char *digest;
   } counters[] = {
-    {true, 0, 0,305,"98752b7968fe13129391ca96bee3e241b1f20e5df1472afe24d439e9bc26e28b"},
-    {false,0, 0,290,"4cfa7c1b950f44b3446236229516a3f201a09835cbf4be742dce969f4cae78af"},
-    {true, 1, 0,302,"63f021401a27aab1397b2036bfbbe166c4e332e76591b0b3d2780319c25e82fe"},
-    {false,1, 0,289,"c059b3653a8fab993d9574d6f0fca51ce11e7687f6a838d7a79a745517b01422"},
-    {true, 4,39,367,"759e00c62baa425cda6f6f5c72ee7b76d6ee476912a9ef0687b3c895eb3fdf05"},
-    {false,4,39,354,"a880e000fadf3e106a27772cb1486f9402da5d0e114b510e8c06c1ad6a90348c"},
-    {true, 2, 4,343,"26e59ad70dba9eaaff36651bc0df75d56f10f9b581e6e5fea869acc02ba7178f"},
-    {false,2, 5,345,"1edafb74b6925ef8f66b8fe1e5b02f985ef34d5c9fa614217aaa360ed4d6cacc"},
-    {true, 3,37,367,"63a83c8e2efa584d3603244173ca48a4e67fc8db18a47778f4663af0f4c55e40"},
-    {false,3,37,354,"586552847738515d2fb3927ba284e7bcab0c109b7aac78c2bb400ef8ec620f76"},
-    {true, 2,99,350,"8cead3c996d33f537d413c476ea9ce96fb597c6ca1d89e429795db0a517d7cfc"},
-    {false,2,99,315,"5b8a307011eb08cb42cd0a84bda7693c3fef1447a0870b8f6dfc45dbaa6b798a"},
-    {true, 4,99,373,"750c1ac35602990dc89f58063c5b534ade564cfa99a440869f8b561139d4a342"},
-    {false,4,99,315,"c4c5e90f266b8f5b58eaf10e9af219fb2cd09e9fe8889b82aa4bc28362ddc001"}
+    {true,0,0,305,0,0,"98752b7968fe13129391ca96bee3e241b1f20e5df1472afe24d439e9bc26e28b"},
+    {false,0,0,290,0,208,"4cfa7c1b950f44b3446236229516a3f201a09835cbf4be742dce969f4cae78af"},
+    {true,1,0,302,0,0,"63f021401a27aab1397b2036bfbbe166c4e332e76591b0b3d2780319c25e82fe"},
+    {false,1,0,289,0,208,"c059b3653a8fab993d9574d6f0fca51ce11e7687f6a838d7a79a745517b01422"},
+    {true,4,39,367,0,0,"759e00c62baa425cda6f6f5c72ee7b76d6ee476912a9ef0687b3c895eb3fdf05"},
+    {false,4,39,354,0,272,"a880e000fadf3e106a27772cb1486f9402da5d0e114b510e8c06c1ad6a90348c"},
+    {true,2,4,343,0,268,"26e59ad70dba9eaaff36651bc0df75d56f10f9b581e6e5fea869acc02ba7178f"},
+    {false,2,5,345,0,272,"1edafb74b6925ef8f66b8fe1e5b02f985ef34d5c9fa614217aaa360ed4d6cacc"},
+    {true,3,37,367,0,0,"63a83c8e2efa584d3603244173ca48a4e67fc8db18a47778f4663af0f4c55e40"},
+    {false,3,37,354,0,272,"586552847738515d2fb3927ba284e7bcab0c109b7aac78c2bb400ef8ec620f76"},
+    {true,2,99,350,0,0,"8cead3c996d33f537d413c476ea9ce96fb597c6ca1d89e429795db0a517d7cfc"},
+    {false,2,99,315,0,0,"5b8a307011eb08cb42cd0a84bda7693c3fef1447a0870b8f6dfc45dbaa6b798a"},
+    {true,4,99,373,0,0,"750c1ac35602990dc89f58063c5b534ade564cfa99a440869f8b561139d4a342"},
+    {false,4,99,315,0,0,"c4c5e90f266b8f5b58eaf10e9af219fb2cd09e9fe8889b82aa4bc28362ddc001"},
+    /* Normal speed, confirm on the first frame, or confirm three
+     * frames after the result starts. End at the page switch. */
+    {false,0,0,305,0,0,"2f1cfab27c811aa91750d34d454f68b062f4355e2264600d12fcf65eb3cd3c47"},
+    {false,1,0,302,0,0,"4280d5d7d69451ce5babb85c8f1bef24e4d4545f77d22e47c886700634de7808"},
+    {false,2,5,349,0,0,"7161f99fcdd3f90070b94a99c6308ec4ae96c1fc74abdb6721e1bab8c9f51b6e"},
+    {false,4,39,367,0,0,"1209146ea9cbd841eafc4577dde646a4068e9054f82464285cd9841b904195b6"},
+    {false,0,0,302,1,0,"9764823ef223be2d1fab4999b3406becc76f022eca52a0f3885d8aef9696e93c"},
+    {false,1,0,299,1,0,"caa3bb1f6ba16598b4e2a375701d4806196bd9a66fb50f225ddfb96c313bb719"},
+    {false,2,5,346,1,0,"cfade6054004c3b1943d01223c6697797090d2db6f848dddb0f111900ee706fc"},
+    {false,4,39,364,1,0,"86474212d72970053c14eee1f2eb1ab1647c414db1f1867dbd8d5777cb0bac1b"},
+    {false,0,0,292,0,213,"33d99499b9e2d7a2ad7c6f947fc6b44c4c37d79b61819d3168425ca960dd8abd"},
+    {false,1,0,291,0,213,"ebc0b23042f5cf32df68128b7953d669de718f41a8a116fdadd52edf753d2d58"},
+    {false,2,5,338,0,259,"0e0ac7d21520bfebc847db0f61db9d8b15e45bb7d694302f8d546257a96c33bf"},
+    {false,4,39,356,0,276,"17b474e622c5aeb6e494b7deffd75a459fb47bdf2dc9f61761d30f28345e0a10"},
+    {true,2,4,349,0,0,"361663df6401a1e6e9046cdc7f758b62dc0256bfdf6b1536aa1ada4813464a2e"},
+    {true,0,0,300,1,0,"2a2c6ce36923f232446435938e6dabbabec221e13efb92b390a2671da6453016"},
+    {true,1,0,297,1,0,"b886b361c66bffcfb14e6ec0469236d788427111bfe52241c6c2d03b73adb620"},
+    {true,2,4,344,1,0,"4a7a42fb9d692685be3b2a57584ace6601d730ff4fb15042109aa6cdd4614f28"},
+    {true,4,39,362,1,0,"2b43e631dca8f760a285fbb8190ee584f9da7f80852a281eeeb0ea43ce015df9"},
+    {true,0,0,294,0,216,"7302e19c20beae1355318bca1001d05399807f080b7e4af69bb5b25e49e89051"},
+    {true,1,0,293,0,216,"38d927fdec22dc5bf7a68508482f4ca42790c3cc72e00296c784762d70cf4dd6"},
+    {true,2,4,340,0,262,"b9b2e8fbfe9ad26101a72e801feca75b7f3acf5b3743b2d76c428bd887dae859"},
+    {true,4,39,358,0,279,"d804b1ecc04f6630515334ec131d9afdb469c742d7790d1d862a0d1fb21622c4"},
+    /* Confirm during both messages, relative to the earlier strike. */
+    {false,0,0,289,1,210,"c2df71450a84c79012dfc6f7cc7f1445de938496dff482629fe955b2bda29e9c"},
+    {false,1,0,288,1,210,"63fbc39237c8ed01b3b1ec6561b75908d80c856bda9fa335557f6fcfd69bfe53"},
+    {false,2,5,335,1,256,"54936376ced4534a3a1c4ebe3050cde3c73773a6193dab80518138eaae29a445"},
+    {false,4,39,353,1,273,"cb115e3b7f4a959b1a86f3cd1617914bbb31a22878345b67abb2a4df7ec9f2cb"},
+    {true,0,0,289,1,211,"ac506981dc008b097287bdd93718d26b690f8a3a945b34e8ea505b4391517b25"},
+    {true,1,0,288,1,211,"bb458b4e26d61c4b99066499751c0b8b33188926a64421d0d5e435ebfc38cc85"},
+    {true,2,4,335,1,257,"541db9e3ed82b18601a9e1aa826cc2297beb3a2442be2fa336b1b4a05cf61734"},
+    {true,4,39,353,1,274,"a60374164d363137543a7f406a9cd2eb641ed1d4d2b3c7f54b17409e6907b60d"},
   };
   for(unsigned i = 0; i < sizeof counters/sizeof counters[0]; i++) {
     state->counter = (MeleeScene){
@@ -4464,8 +4496,12 @@ static void test_field_battles(void) {
       .damage=counters[i].damage, .enemyAttacks=counters[i].enemy, .defeated=counters[i].damage == 99
     };
     state->counterFrames = counter_duration(&state->counter);
-    CHECK(state->counterFrames == counters[i].frames);
-    check_sequence(&game,state->counterFrames,counters[i].digest);
+    CHECK(state->counterFrames >= counters[i].frames);
+    check_sequence_presses(&game,counters[i].frames,counters[i].announcement,counters[i].result,
+                           counters[i].digest);
+    CHECK(state->counter.counterAnnouncementTick == counters[i].announcement);
+    CHECK(state->counter.confirmTick == counters[i].result);
+    CHECK(counter_duration(&state->counter) == counters[i].frames);
     CHECK(!state->counterFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
     CHECK(!draw_counter(screen,&game.pursuit.tiles,&state->landing,&game.font,&state->counter,counters[i].frames));
   }

@@ -1,6 +1,5 @@
 #include "melee.h"
 #include "flyers.h"
-#include "names.h"
 #include "battle_screen.h"
 #include "graphics.h"
 #include "melee_art.inc"
@@ -1686,45 +1685,69 @@ static unsigned fade_columns(unsigned step, bool odd, unsigned last) {
 /* After a block or miss the defender can answer with action zero.
  * Skip the sprite reload and start when both fighters are visible. */
 typedef struct {
-  unsigned message, confirm, frames;
+  unsigned intro, message, fast, frames;
 } CounterTiming;
 
+/* Five printer frames have elapsed when the camera returns. */
+static unsigned counter_intro_speed(const MeleeScene *scene) {
+  return scene->counterAnnouncementTick ? scene->counterAnnouncementTick+5+2 : 32;
+}
+
 static CounterTiming counter_timing(const MeleeScene *scene) {
-  /* Timing is relative to the strike. The stronger blow delays the
-   * text by seventeen frames, so confirm reaches a different line. */
-  bool enemy = scene->enemyAttacks;
+  if(!scene || scene->grade > 4 || scene->move != melee_move(0,true,scene->grade))
+    return (CounterTiming){0};
+  unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
+  unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
+  unsigned announcement = counter_announcement_frames(actor,counter_intro_speed(scene));
+  if(!announcement) return (CounterTiming){0};
+  unsigned intro = announcement+64;
+  unsigned message = scene->grade < 2 ? 124 : scene->grade == 2 ? 170 : 187;
   if(scene->defeated) {
-    bool light = scene->grade == 2;
-    return (CounterTiming){light ? 170 : 187,0,enemy ? (light ? 270 : 293) : 238};
+    unsigned fade = scene->enemyAttacks ? (scene->grade == 2 ? 270 : 293) : 238;
+    return (CounterTiming){intro,message,0,intro+fade};
   }
-  if(!scene->grade) return (CounterTiming){124,enemy ? 32 : 0,enemy ? 225 : 213};
-  if(scene->grade == 1) return (CounterTiming){124,enemy ? 32 : 0,enemy ? 222 : 212};
-  if(scene->grade == 2) return (CounterTiming){170,enemy ? 11 : 18,enemy ? 263 : 268};
-  return (CounterTiming){187,enemy ? 32 : 1,enemy ? 287 : 277};
+  unsigned start = intro+message+9;
+  unsigned fast = fast_age(start,scene->confirmTick);
+  unsigned damage = scene->grade == 1 ? 0 : scene->damage;
+  unsigned frames = scene->grade ? result_message_frames(target,damage,false,fast) :
+                                   cancellation_frames(target,fast);
+  /* Hold the completed result for sixty frames, then clear for nine. */
+  return (CounterTiming){intro,message,fast,frames ? start+frames+69 : 0};
+}
+
+bool accelerate_counter_message(MeleeScene *scene, unsigned tick) {
+  if(!scene || !tick) return false;
+  CounterTiming timing = counter_timing(scene);
+  if(!timing.frames) return false;
+  if(tick+69 < timing.intro) {
+    if(scene->counterAnnouncementTick) return false;
+    scene->counterAnnouncementTick = tick;
+    return true;
+  }
+  if(scene->defeated || scene->confirmTick || tick+3 < timing.intro+timing.message+9 ||
+     tick+69 >= timing.frames) return false;
+  scene->confirmTick = tick;
+  return true;
 }
 
 unsigned counter_duration(const MeleeScene *scene) {
-  if(!scene || scene->grade > 4 || scene->move != melee_move(0,true,scene->grade)) return 0;
-  NameBuffer storage;
-  TextSpan name;
-  unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
-  if(!dialogue_insert(&name,&storage,0x8000|actor)) return 0;
-  return 74+name.size+counter_timing(scene).frames;
+  return counter_timing(scene).frames;
 }
 
 bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                   const TextFont *font, const MeleeScene *scene, unsigned tick) {
-  unsigned duration = counter_duration(scene);
-  if(tick >= duration) return false;
   CounterTiming timing = counter_timing(scene);
-  unsigned intro = duration-timing.frames;
+  unsigned duration = timing.frames;
+  if(tick >= duration) return false;
+  unsigned intro = timing.intro;
   unsigned strike = tick < intro ? 0 : tick-intro;
   /* Hold the last pose until the message has cleared. */
   unsigned hold = melee_duration(scene)-1;
   if(!draw_melee(screen,tiles,landing,font,scene,strike > hold ? hold : strike)) return false;
   if(tick < intro) {
     unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
-    return counter_panel(screen,font,actor,tick,intro) && status_portraits(screen,scene);
+    return counter_panel(screen,font,actor,tick,intro,counter_intro_speed(scene)) &&
+           status_portraits(screen,scene);
   }
   if(strike <= timing.message) return true;
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
@@ -1740,9 +1763,9 @@ bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landi
     return counter_defeat_panel(screen,font,target,reverse,light,age,tick+9 < duration);
   }
   if(!scene->grade)
-    return cancel_attack_panel(screen,font,target,strike-timing.message,scene->enemyAttacks,tick+9 < duration);
+    return cancel_attack_panel(screen,font,target,strike-timing.message,scene->enemyAttacks,timing.fast,tick+9 < duration);
   return damage_panel(screen,font,target,scene->grade == 1 ? 0 : scene->damage,
-                      strike-timing.message+97,timing.confirm,tick+9 < duration,scene->enemyAttacks);
+                      strike-timing.message+97,timing.fast,tick+9 < duration,scene->enemyAttacks);
 }
 
 /* Speed lines advance sixteen pixels per step. Each cut resets the

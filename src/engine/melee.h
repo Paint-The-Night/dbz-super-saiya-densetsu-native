@@ -54,7 +54,8 @@ typedef struct {
   bool defeated, powerStrike;
   unsigned cameraOffset; /* Relative to the first shot on the 512-pixel map. */
   bool groupKick;
-  unsigned confirmTick;  /* First confirm while printing group damage, zero if none. */
+  unsigned confirmTick;  /* First confirm during the result, zero if none. */
+  unsigned counterAnnouncementTick;
 } MeleeScene;
 
 /* MELEE_MOVES means the outcome has no reconstructed animation yet. */
@@ -74,6 +75,7 @@ bool accelerate_rush_message(FollowRush *rush, unsigned tick);
 unsigned follow_rush_duration(const FollowRush *rush);
 bool can_draw_follow_rush(unsigned actor, unsigned target);
 bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, const FollowRush *rush, unsigned tick);
+bool accelerate_counter_message(MeleeScene *scene, unsigned tick);
 unsigned counter_duration(const MeleeScene *scene);
 bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                   const TextFont *font, const MeleeScene *scene, unsigned tick);

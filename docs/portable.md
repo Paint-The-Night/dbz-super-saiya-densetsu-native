@@ -188,10 +188,30 @@ and 315 when Goku counters. At grade four they last 373 and 315
 frames respectively. Stop before the screen fades or the next
 message replaces the knockout panel.
 
-All 4,669 frames matched in the fourteen coastal replays. The field test
-also checks that skipping a queued counter preserves the resolved
-battle and random streams. Other pairs, landscapes and input timing
-still need comparisons.
+The engine times the counter from the announcement and result text.
+Five printer frames have elapsed when both fighters return. Confirm
+on the first step after they appear to bring the strike forward by
+three frames for Goku or five for Kaiwareman. The result starts nine
+frames after its panel opens. The printer holds the completed result
+for 60 frames and the camera switches nine frames after it clears.
+
+The table below gives the total frames with no further input, with
+confirmation on the first step, three frames after the first result
+glyph, or at both points. The second press follows the shifted strike.
+Damage values match the earlier grade table.
+
+| Grade | No input | Announcement only, Goku / Kaiwareman | Result only, Goku / Kaiwareman | Both |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 305 | 302 / 300 | 292 / 294 | 289 |
+| 1 | 302 | 299 / 297 | 291 / 293 | 288 |
+| 2 | 349 | 346 / 344 | 338 / 340 | 335 |
+| 4 | 367 | 364 / 362 | 356 / 358 | 353 |
+
+All 14,047 frames matched in 43 distinct coastal replays, including
+the earlier fixed input sequence and knockouts. The field test also
+checks that skipping a queued counter preserves the resolved battle
+and random streams. Knockout fades still use fixed timings. Other
+pairs and landscapes need comparisons.
 
 #### Selecting a basic attack
 

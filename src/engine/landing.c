@@ -1172,19 +1172,28 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
   return true;
 }
 
-/* Message 343. The defender cancels the attack with a burst of ki.
- * In this replay confirm accelerates the party member’s counter. */
+unsigned counter_announcement_frames(unsigned actor, unsigned fast) {
+  TextPage page = {0};
+  return battle_message(&page,COUNTER,actor,0,0,0,fast);
+}
+
+unsigned cancellation_frames(unsigned fighter, unsigned fast) {
+  TextPage page = {0};
+  return battle_message(&page,CANCEL,0,fighter,0,0,fast);
+}
+
+/* Message 343. The defender cancels the attack with a burst of ki. */
 bool cancel_attack_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
-                         unsigned tick, bool allyTarget, bool message) {
+                         unsigned tick, bool allyTarget, unsigned fast, bool message) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(message && tick >= 9 &&
-     !battle_message(&page,CANCEL,0,fighter,0,tick-9,allyTarget ? 32 : 0)) return false;
+     !battle_message(&page,CANCEL,0,fighter,0,tick-9,fast)) return false;
   return draw_result(screen,font,&page,fighter,true,allyTarget);
 }
 
 bool counter_panel(uint8_t screen[][256][3], const TextFont *font, unsigned actor,
-                   unsigned tick, unsigned duration) {
+                   unsigned tick, unsigned duration, unsigned fast) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(tick+9 < duration) {
@@ -1194,7 +1203,7 @@ bool counter_panel(uint8_t screen[][256][3], const TextFont *font, unsigned acto
     /* The counter resumes with five glyphs visible. Skip one printer
      * frame after the cut once the attacker's name is complete. */
     unsigned age = tick+4+(tick && tick+5 > name.size);
-    if(!battle_message(&page,COUNTER,actor,0,0,age,32)) return false;
+    if(!battle_message(&page,COUNTER,actor,0,0,age,fast)) return false;
   }
   return draw_result(screen,font,&page,actor,false,false);
 }

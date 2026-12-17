@@ -132,9 +132,9 @@ a close-up first. Kaiwareman goes straight into the rush. The message
 box shows the damage if the defender survives. A defeated fighter
 flashes and disappears as the knockout message appears. These
 sequences contain bright flashes. X skips the animations and Z advances
-the turn. During a group kick or follow-up rush, tap Z to speed up
-a message as it prints. A rush lets you speed up the announcement
-and damage separately. A second tap during the same message advances
+the turn. During a group kick, follow-up rush or counterattack, tap Z
+to speed up a message as it prints. Rushes and counters let you speed up
+the announcement and damage separately. A second tap during the same message advances
 the turn. Victory preserves experience, remaining HP and Ki, and the
 refilled hand. Defeat restarts this demo.
 
