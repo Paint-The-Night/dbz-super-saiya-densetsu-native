@@ -111,6 +111,7 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 }
 
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && scene->move == RISING_KICK) return 340;
   if(scene && scene->move == FLYING_KICK) return 180;
   if(scene && scene->move == DROP_STRIKE) return drop_duration(scene->enemyAttacks);
   if(scene && scene->move == BODY_CHARGE) return 271+scene->enemyAttacks;
@@ -124,8 +125,8 @@ unsigned melee_duration(const MeleeScene *scene) {
 
 bool can_draw_melee(const MeleeScene *scene) {
   uint16_t card[6][4];
-  if(!scene || (unsigned)scene->move > FLYING_KICK ||
-     (unsigned)scene->stage >= (scene->move == SKY_LAUNCH ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
+  if(!scene || (unsigned)scene->move > RISING_KICK ||
+     (unsigned)scene->stage >= (scene->move == SKY_LAUNCH || scene->move == RISING_KICK ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
      !battle_card_tiles(card,scene->heroCard) || !battle_card_tiles(card,scene->enemyCard)) return false;
   unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
@@ -428,6 +429,21 @@ static bool drop_actor(uint8_t screen[][256][3], unsigned fighter, bool striking
   }
   unsigned phase = tick < cut ? (tick-252-reverse)/2 : (tick-cut)/2+2+reverse;
   return draw_melee_pose(screen,fighter,reverse,spinning_target(136+drop_displacement(tick,reverse),phase));
+}
+
+static bool rising_kick_actor(uint8_t screen[][256][3], unsigned fighter, bool striking,
+                              bool reverse, unsigned tick) {
+  if(striking) {
+    if(tick >= 175) return true;
+    unsigned slot = tick < 154 ? 17 : 16;
+    return paint_pose(screen,fighter,slot,112,slot == 17 ? 115+reverse : 113,false,false,reverse,15);
+  }
+  if(tick < 152)
+    return draw_melee_pose(screen,fighter,reverse,approach_actor(false,reverse,tick,RISING_KICK));
+  if(tick < 172) return launch_actor(screen,fighter,false,reverse,tick-1);
+  if(tick < 225) return true;
+  int y = tick >= 233 ? 106 : 178-9*(int)(tick-225);
+  return paint_pose(screen,fighter,4,136,y,true,false,reverse,15);
 }
 
 static bool flying_kick_actor(uint8_t screen[][256][3], unsigned fighter, bool striking,
@@ -776,7 +792,7 @@ static bool status_panel(uint8_t screen[][256][3], const TextFont *font, const M
 
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
-  if(!scene || (unsigned)scene->move > FLYING_KICK || !tiles || !font || !screen ||
+  if(!scene || (unsigned)scene->move > RISING_KICK || !tiles || !font || !screen ||
      tick >= melee_duration(scene)) return false;
   bool reverse = scene->enemyAttacks;
   unsigned target = reverse ? scene->hero : scene->enemy;
@@ -786,7 +802,11 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
    * resume the same fighter motion once the clouds stop scrolling. */
   unsigned launchTick = scene->grounded && tick >= 231 ? tick-GROUND_RISE_FRAMES : tick;
   bool kick = scene->move == SIDE_KICK || scene->move == DESCENDING_STRIKE;
-  if(scene->move == FLYING_KICK) {
+  if(scene->move == RISING_KICK) {
+    if(tick < 217) {
+      if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,true)) return false;
+    } else if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,true,202)) return false;
+  } else if(scene->move == FLYING_KICK) {
     if(!draw_ground_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick)) return false;
   } else if(scene->move == DROP_STRIKE) {
     if(!draw_drop_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick)) return false;
@@ -797,7 +817,7 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
                        reverse,scene->move == DESCENDING_STRIKE,scene->grounded,tick)) return false;
   } else if(scene->move == SKY_LAUNCH) {
     if(scene->grounded && tick < 231) {
-      if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick)) return false;
+      if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,false)) return false;
       if(tick >= 175) return status_panel(screen,font,scene);
     } else if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,scene->grounded,launchTick)) return false;
   } else {
@@ -810,7 +830,9 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   for(unsigned side = 0; side < 2; side++) {
     unsigned fighter = side ? scene->hero : scene->enemy;
     bool striking = side ? !reverse : reverse;
-    if(scene->move == FLYING_KICK) {
+    if(scene->move == RISING_KICK && tick >= 146) {
+      if(!rising_kick_actor(screen,fighter,striking,reverse,tick)) return false;
+    } else if(scene->move == FLYING_KICK) {
       if(!flying_kick_actor(screen,fighter,striking,reverse,tick)) return false;
     } else if(scene->move == DROP_STRIKE && tick >= 147) {
       if(!drop_actor(screen,fighter,striking,reverse,tick)) return false;
@@ -821,7 +843,16 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     } else if(!draw_melee_pose(screen,fighter,reverse,approach_actor(striking,reverse,tick,scene->move))) return false;
   }
   if(airborne) launch_effects(screen,target,reverse,launchTick);
-  else if(scene->move == FLYING_KICK) {
+  else if(scene->move == RISING_KICK && tick >= 146) {
+    if(tick >= 154 && tick < 162) launch_effects(screen,target,reverse,tick-1);
+    if(tick >= 244) {
+      bool kai = scene->stage == KAI_HOUSE_STAGE;
+      unsigned fastAge = 15+reverse+kai;
+      unsigned clear = reverse && !kai ? 331 : 332;
+      if(!damage_panel(screen,font,target,scene->damage,tick-147,fastAge,tick < clear,reverse)) return false;
+      return tick != 244 || status_portraits(screen,scene);
+    }
+  } else if(scene->move == FLYING_KICK) {
     unsigned age = tick-16-reverse;
     if(age < 10) contact_flash(screen,target,reverse,7,192,113,age%5 == 1 || age%5 == 2);
     /* Both portraits survive the first frame of the panel change. */

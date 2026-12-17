@@ -91,8 +91,8 @@ chasing an opponent across the landscape or rushing back for a second
 hit in a flashing gold, blue or violet aura. In a body charge the attacker
 backs away to build speed, then rams the defender. A downward strike
 can lead to a second blow just above the ground that sends the target
-into a cliff. Another combination launches
-the target above the clouds. The attacker vanishes, reappears beside
+into a cliff. A rising kick sends the defender above the clouds. In
+one variation, you see the damage there. In another, the fight continues. The attacker vanishes, reappears beside
 the target and knocks them back down. This combination also plays on
 King Kai’s planet. The camera follows the falling fighter toward the
 ground. An extra attack can trigger a fighter close-up. These

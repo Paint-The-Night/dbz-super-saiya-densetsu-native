@@ -495,27 +495,32 @@ bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
   return true;
 }
 
-/* The near layer moves down seven and a half pixels per step until
- * the ground leaves the picture. The clouds continue at six pixels. */
+/* The rising kick moves the near layer ten pixels per step and the
+ * clouds eight. The longer launch moves both at three quarters speed. */
 bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick) {
-  if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES || tick >= 231) return false;
+                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick,
+                      bool quick) {
+  if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES ||
+     tick >= (quick ? 217u : 231u)) return false;
   for(unsigned y = 0; y < 168; y++) {
-    unsigned step = tick < 174 ? 0 : tick-173;
+    unsigned start = quick ? 174 : 173;
+    unsigned step = tick < start ? 0 : tick-start;
     unsigned line = tick == 173 && !reverse ? 114 : 77;
-    bool split = tick >= 173 && tick <= 183;
+    bool split = tick >= start && tick <= (quick ? 181u : 183u);
     unsigned climb = step+(split && y >= line);
     unsigned sky = step+(split && y >= line+!reverse);
-    unsigned near = climb <= 11 ? (256+y-15*climb/2-(climb != 0))%256 : 256;
-    unsigned far = 344-6*sky+y;
+    unsigned distance = quick ? 10*climb : 15*climb/2;
+    unsigned near = distance <= 82 ? (256+y-distance-(climb != 0))%256 : 256;
+    unsigned far = 344-(quick ? 8 : 6)*sky+y;
     LandscapeRow row = {256,near,256,far%256,far < 256};
     paint_landscape_row(screen,y,coast,&stages[stage],stage == KAI_HOUSE_STAGE ? tiles->lawn : coast->shore,row);
   }
   int gap = tick < 3 ? 48 : tick < 10 ? 6*(10-(int)tick) : 0;
-  if(tick < 175u-reverse)
+  if(tick < 175u-(!quick && reverse))
     ground_shadow(screen,tiles,reverse ? enemy : hero,reverse,reverse,112-gap,0);
-  if(tick < 159)
-    ground_shadow(screen,tiles,reverse ? hero : enemy,!reverse,reverse,136+gap,tick > 155 ? tick-155 : 0);
+  unsigned rise = quick ? 156 : 155;
+  if(tick < rise+4)
+    ground_shadow(screen,tiles,reverse ? hero : enemy,!reverse,reverse,136+gap,tick > rise ? tick-rise : 0);
   return true;
 }
 

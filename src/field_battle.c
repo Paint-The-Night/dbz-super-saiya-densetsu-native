@@ -116,10 +116,14 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   unsigned x = position.x/256, y = position.y/256;
   if(map->indoors || x >= map->width || y >= map->height) return;
 
-  /* A flying kick ends on the battlefield. Its damage panel replaces
-   * the cards without a camera dive or separate landing sequence. */
-  bool kick = action == 15 && (field == EARTH_FIELD || field == NAMEK_FIELD);
-  ImpactView view = kick ? (field == EARTH_FIELD ? EARTH_LAND : NAMEK_LAND) : b->impact.view;
+  /* These kicks have their own damage panel and skip the landing. */
+  bool kick = action == 7 || action == 15;
+  ImpactView view = b->impact.view;
+  if(kick) {
+    if(field == EARTH_FIELD) view = EARTH_LAND;
+    else if(field == NAMEK_FIELD) view = NAMEK_LAND;
+    else if(field == KAI_FIELD && action == 7) view = KAI_PLANET;
+  }
   if(view == IMPACT_VIEWS) return;
   b->landingStage = landing_stage(view,map->layout[y*map->width+x]);
   if(b->landingStage == LANDING_STAGES || !load_chase_tiles(&game->pursuit.tiles) ||
@@ -143,6 +147,7 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
     case 3: move = DOWNWARD_STRIKE; break;
     case 4: move = SIDE_KICK; break;
     case 6: move = CHASE_STRIKE; break;
+    case 7: move = RISING_KICK; break;
     case 8: move = SKY_LAUNCH; break;
     case 10: move = BODY_CHARGE; break;
     case 12: move = DOUBLE_STRIKE; break;

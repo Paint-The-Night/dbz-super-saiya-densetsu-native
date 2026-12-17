@@ -3229,6 +3229,18 @@ static void test_field_battles(void) {
     "9c8810db7f0bf291ec92c68659c75eff12c795f9134ee249fe3c3ab882e22872",
     "fcf4bbfc15d5b0bedd2ecac0b0b99394e768119024a54bd709eea8f1a1c5d680",
   };
+  static const char *const risingDigests[] = {
+    "785ee230c0c157344daf14ffe0fd9f36fcacf154730708770de9ada90605c04b",
+    "603459319ae5c52e8384f293868fcc9c828aab0754d443bf9fd94843777dcd61",
+    "1551bf7fa533e644451c4105683c52593764690a65e8edd62e044a707ee5694e",
+    "99206432e2a8327a3bedba44e35b0592c628078468e72e4e3fcf9f35c4cf95d1",
+    "5345af7301c57bca9f70956af986de70ce70435c79325ff855c6327a5919a0bc",
+    "bcb1d5fef9a57b96f72662e49f6d59192cb97fe1542268bdea5c67be2a5ab2b8",
+    "268e3ab6a126e1dbf072499a84b6b02efdb1ef9da68088be61e9a41de90df2a4",
+    "e06678f6a7d9ff55ce7c6dbce2aa0e2b139278d583bb9f9f74c6efeec94425ac",
+    "0c97eab441c2555edbca7adea1b0c7fb0c922c43326202bf991b93dada019774",
+    "4bf5a67c0a4b92ed105e997ceab7d861e53979dc717af2dd396fbceeceb33ce4",
+  };
   static const char *const groundLaunch[] = {
     "8e1a9ae07d5f3597504295325e47ee29e03a4c943e740d6e5fe7ff4029b35853",
     "d26e67c5ec897ded5167b2ee0ca900b9467b0fb269536d4f47b7e8980b7ed8ea",
@@ -3259,6 +3271,7 @@ static void test_field_battles(void) {
     {DROP_STRIKE,{322,325},4,dropDigests,false},
     {FLYING_KICK,{180,180},4,flyingDigests,true},
     {DOUBLE_STRIKE,{341,341},4,doubleDigests,false},
+    {RISING_KICK,{340,340},5,risingDigests,true},
     {SKY_LAUNCH,{431,431},5,groundLaunch,true},
     {SIDE_KICK,{156,156},4,groundKick,true},
     {CHASE_STRIKE,{331,332},4,groundChase,true},
@@ -3270,6 +3283,8 @@ static void test_field_battles(void) {
   for(unsigned i = 0; i < sizeof moves/sizeof moves[0]; i++) {
     state->melee.move = moves[i].move;
     state->melee.grounded = moves[i].grounded;
+    bool hasLanding = moves[i].move != FLYING_KICK && moves[i].move != RISING_KICK;
+    state->impactFrames = hasLanding ? IMPACT_FRAMES : 0;
     for(unsigned j = 0; j < 2*moves[i].stages; j++) {
       unsigned stage = j%moves[i].stages;
       state->melee.enemyAttacks = j >= moves[i].stages;
@@ -3278,7 +3293,7 @@ static void test_field_battles(void) {
       state->meleeFrames = melee_duration(&state->melee);
       CHECK(state->meleeFrames == moves[i].duration[state->melee.enemyAttacks]);
       check_sequence(&game,state->meleeFrames,moves[i].digests[j]);
-      CHECK(!state->meleeFrames && state->impactFrames == IMPACT_FRAMES);
+      CHECK(!state->meleeFrames && state->impactFrames == (hasLanding ? IMPACT_FRAMES : 0));
       CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
     }
   }
@@ -3419,7 +3434,7 @@ static void test_field_battles(void) {
                  state->melee.move == BODY_CHARGE || state->melee.move == DROP_STRIKE));
           CHECK(state->meleeFrames == melee_duration(&state->melee));
           CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
-          if(state->melee.move == FLYING_KICK) {
+          if(state->melee.move == FLYING_KICK || state->melee.move == RISING_KICK) {
             CHECK(!state->impactFrames && !state->landingFrames);
             CHECK(state->melee.damage == state->last.damage.damage);
             CHECK(step_field_game(&game,(FieldControls){.leave=true}));

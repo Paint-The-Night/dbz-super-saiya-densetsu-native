@@ -79,7 +79,8 @@ bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
                     bool descending, bool grounded, unsigned tick);
 enum { KICK_FRAMES = 156, LAUNCH_FRAMES = 402, GROUND_RISE_FRAMES = 29, AIRBORNE_PAN_FRAMES = 27 };
 bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick);
+                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick,
+                      bool quick);
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick);
 

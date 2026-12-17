@@ -116,6 +116,15 @@ replay matches 214 frames from 4481–4694. Another test
 varies the two cards and HP readings after frame 4340 and checks
 the bottom 72 lines of frame 4495 for all 46 Kaiwareman HP readings.
 
+Action 7 uses the same paired exchange as action 8. Its rising kick
+sends the defender above the clouds in a single blow. The camera moves
+eight pixels per frame against the clouds and ten against the ground.
+The defender holds the recoil pose as the cards give way to the damage
+message. To reproduce this test use the grounded action 8 setup below
+and select 7. The field test checks 340 frames through the cleared
+message for each direction on five stages, 3,400 frames in total.
+The test ends before the transition to the next combatant.
+
 Action 8 shares the first 147 frames of action 3. The attacker launches
 the opponent upward, then fades back into view in alternating columns.
 The second strike sends the opponent spinning toward the ground. The
@@ -207,7 +216,7 @@ The full frame comparisons cover Goku and Kaiwareman. Fighters with
 the required poses reuse the same timings and use their own sheet’s
 contact offsets. Their timing and the game's choice of combinations
 remain unverified. The player uses all five paired scripts across
-seven actions. The body charge and flying kick skip the paired exchange.
+eight actions. The body charge and flying kick skip the paired exchange.
 
 A separate roster check confirms which offsets the game reads. In the
 Earth plains replay for action 1, replace $1441 and $1460 after frame
