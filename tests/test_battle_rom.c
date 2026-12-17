@@ -386,6 +386,24 @@ static unsigned sample(unsigned limit) {
   return (state >> 8) % limit;
 }
 
+static void check_tactic(unsigned slot) {
+  Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle, .a=type, .y=32*slot,
+             .k=3, .pc=0x89f2, .sp=0x1ff, .mf=true, .i=true};
+  for(unsigned step = 0; ; step++) {
+    CHECK(step < 2000);
+    observe_battle(&check, (cpu.k<<16) | cpu.pc, ram, true, cpu.a, cpu.y);
+    CHECK(!check.failed && !check.skipped);
+    if(cpu.sp == 0x1ff && read_byte(NULL, 0x30000+cpu.pc) == 0x6b) {
+      /* On success the caller copies the selected family before looking
+       * up its row. A declined choice leaves the last comparison in place. */
+      unsigned mask = check.decision.id == KEEP_MOVE ? ram[0x10] : ram[0xd84];
+      CHECK(check.decision.nextMask == mask);
+      break;
+    }
+    lakesnes_cpu_runOpcode(&cpu);
+  }
+}
+
 static void test_tactics(void) {
   entry = 0x0389f2;
   for(type = 0; type < REV1_ENEMIES; type++) {
@@ -420,18 +438,29 @@ static void test_tactics(void) {
         put24(p+7, sample(0x20000));
         put24(p+10, sample(600));
       }
-      Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle, .a=type, .y=32*slot,
-                 .k=3, .pc=0x89f2, .sp=0x1ff, .mf=true, .i=true};
-      for(unsigned step = 0; ; step++) {
-        CHECK(step < 2000);
-        observe_battle(&check, (cpu.k<<16) | cpu.pc, ram, true, cpu.a, cpu.y);
-        CHECK(!check.failed && !check.skipped);
-        if(cpu.sp == 0x1ff && read_byte(NULL, 0x30000+cpu.pc) == 0x6b) break;
-        lakesnes_cpu_runOpcode(&cpu);
-      }
+      check_tactic(slot);
     }
   }
   CHECK(check.decisions == REV1_ENEMIES * 1024);
+
+  /* Recovery shares the enemy slot-mask lookup, including for heroes
+   * beyond the fifth position. Exercise all history bits at the Ki cutoff. */
+  const unsigned forms[] = {F_GOKU60,F_KRILLIN64};
+  for(unsigned form = 0; form < 2; form++)
+    for(unsigned slot = 0; slot < ALLY_SLOTS; slot++)
+      for(unsigned used = 0; used < 256; used++)
+        for(unsigned ki = 59; ki <= 60; ki++) {
+          type = forms[form];
+          memset(ram,0,sizeof ram);
+          seed(slot,used);
+          ram[0x1bb] = ALLY_SLOTS;
+          ram[0xb00+32*slot] = 0xc0;
+          ram[0xb01+32*slot] = type;
+          ram[0x10c2] = used;
+          ram[0x1e] = ki;
+          check_tactic(slot);
+        }
+  CHECK(check.decisions == REV1_ENEMIES*1024 + 2*ALLY_SLOTS*256*2);
 }
 
 static void check_order(const PlannedMove *order, unsigned actor) {
@@ -443,9 +472,14 @@ static void check_order(const PlannedMove *order, unsigned actor) {
 static void test_round_orders(void) {
   const BattleAssets *assets = &check.assets;
   BattleRules rules = battle_rules(assets);
-  const unsigned kinds[][5] = {{56, 47, 51, 2, 2}, {56, 47, 51, 4, 10}, {56, 47, 51, 57, 58}};
+  /* The last lineup puts Rakuto immediately after two hero decisions.
+   * Even a declined technique can affect his one-time power boost. */
+  const unsigned kinds[][7] = {
+    {56,2, 56,47,51,2,2}, {56,2, 56,47,51,4,10}, {56,2, 56,47,51,57,58},
+    {F_TIEN,F_GOKU60, F_RAKUTO,F_GULDO,F_RECOOME,F_DODORIA,F_ZARBON}
+  };
   unsigned offList = 0;
-  for(unsigned trial = 0; trial < 3072; trial++) {
+  for(unsigned trial = 0; trial < 1024*sizeof kinds/sizeof kinds[0]; trial++) {
     unsigned party = trial / 1024, n = trial % 1024;
     memset(ram, 0, sizeof ram);
     Encounter b = {.phase=TAKING_TURNS, .rules=rules, .autoHeroes=n&1};
@@ -455,7 +489,7 @@ static void test_round_orders(void) {
     for(unsigned i = 0; i < 2 + ENEMY_SLOTS; i++) {
       bool enemy = i >= 2;
       unsigned slot = enemy ? i-2 : i;
-      type = enemy ? kinds[party][slot] : i ? 2 : 56;
+      type = kinds[party][i];
       unsigned actor = (enemy ? 0xe00 : 0xb00) + slot*32;
       unsigned hp = n & 2 ? 50 : 51;
       unsigned ki = n & 4 ? 80 : 3;
@@ -502,7 +536,7 @@ static void test_round_orders(void) {
     RandomStreams saved = rng;
     CHECK(prepare_round_moves(&b, &rng) && saved.first == rng.first);
   }
-  CHECK(offList == 584);
+  CHECK(offList == 616);
 }
 
 static void test_auto_commands(void) {

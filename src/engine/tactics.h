@@ -42,7 +42,7 @@ ChargeEffect apply_charge(TacticalMemory *memory, unsigned moveId);
 typedef struct {
   uint8_t id, family;
   bool transform;
-  /* Type 51 inherits the last affordability check or family lookup. */
+  /* Rakuto uses the last comparison or family lookup as his mask. */
   uint8_t nextMask, rejectedOffset;
 } MoveOverride;
 

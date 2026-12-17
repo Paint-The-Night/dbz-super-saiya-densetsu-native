@@ -93,6 +93,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:8752–884A | 018752–01884A | 249 | techniques.s, menu rows, Ki checks, move parameters and family lookup |
 | $03:884B–8892 | 01884B–018892 | 72 | Ki costs |
 | $03:8893–89F1 | 018893–0189F1 | 351 | techniques.s, select attack tiers and apply tactical choices |
+| $03:89F2–8E7A | 0189F2–018E7A | 1,161 | techniques.s, 105 fighter strategies, tier choices and Ki checks |
 | $03:8E7B–8FB4 | 018E7B–018FB4 | 314 | techniques.s, cycle affordable moves and prepare enemy commands |
 | $03:8FB5–903C | 018FB5–01903C | 136 | Cycle pointers and 17 move cycles |
 | $03:903D–90A5 | 01903D–0190A5 | 105 | Fighter cycle selections |
@@ -343,7 +344,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 13,992 bytes of assembled code and local tables, 60
+The output contains 15,153 bytes of assembled code and local tables, 60
 header and vector bytes, and 613,452 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

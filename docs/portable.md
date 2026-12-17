@@ -3384,6 +3384,12 @@ their opportunity even if the attempted replacement fails.
 - Type 47 checks half HP once per slot. Type 51 reuses the previous
   mask supplied by the caller. Types 74, 75 and 80 test Ki and HP
   thresholds in order, using only the low bytes for HP.
+- Types 60 and 64 check recovery below 60 Ki. They use the same
+  five slot masks as Panira. In slots six through nine the cartridge
+  reads the next four bytes of code as masks ($A9, $38, $4C, $E8).
+  Any overlap with an earlier use blocks the attempt. The C engine
+  stores all nine values explicitly so this behavior is independent
+  of the code layout.
 - Type 56 checks the party before drawing from five moves. A draw
   outside the range consumes another value from the first random
   stream. Most other choices reuse the current random value.
@@ -3418,7 +3424,9 @@ parameter pairs. These extra rows never appear in technique menus.
 Desktop verification reports `tactics_checks` at the override routine.
 The existing victory routes do not take that branch. Direct tests
 compare 1,024 deterministic combinations for each of 105 types
-against the ROM, including the returned ID, state and random streams.
+against the ROM, including the returned ID, state, next mask and
+random streams. Another 9,216 checks cover recovery at 59 and 60 Ki
+for both forms, all nine slots and all 256 prior recovery masks.
 The family search test compares all 26,880 type and family pairs plus
 210 extra tiers. Another 14,400 cases run the hero and enemy routines
 with full enemy HP and 0, 3 or 80 Ki. They check the final ID,
@@ -3440,18 +3448,20 @@ reuse the previous family lookup. Some other choices share state too.
 
 - A failed Ki check can keep the original ID after the attack rank
   has already advanced the strength and accuracy rows.
-- Type 51 inherits the previous affordability check or family lookup
-  as its mask. Supply `previousMask` when the first choice depends on
+- Rakuto (type 51) uses the last comparison or family lookup as
+  his mask. Even when a fighter keeps the original move, Tien and
+  Chiaotzu leave the HP divisor 10, and types 60 and 64 leave their
+  slot mask. Supply `previousMask` when the first choice depends on
   an earlier scene. A tiered family can carry into the next selection.
 - Moves $12, $1C, $23 and $27 set a group flag in the planned orders.
   The engine also reports requests to transform. Further targeting
   decisions happen when the attack starts.
 
-The ROM comparison in `test_round_orders` covers three synthetic
+The ROM comparison in `test_round_orders` covers four synthetic
 lineups of two heroes and five enemies across 1,024 cases each.
-In all 3,072 rounds the selected IDs, accuracy parameters, strengths,
+In all 4,096 rounds the selected IDs, accuracy parameters, strengths,
 group flags, shared family, special-use mask and random streams agree.
-In 584 rounds the reference lookup requests a family absent from
+In 616 rounds the reference lookup requests a family absent from
 the fighter's list. The test runs the original search to completion
 and compares these rounds using the same checks as the others.
 These synthetic cases do not establish how often that can occur in play.

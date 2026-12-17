@@ -16,6 +16,16 @@ static bool outpowered(const TacticalView *v) {
   return false;
 }
 
+/* $03:8BBA indexes a five-entry enemy table even for the nine hero
+ * slots. Preserve the four overlapping masks read past its end in Rev 1.
+ * An overlap with any previously used bit blocks the whole attempt. */
+static uint8_t special_mask(unsigned slot) {
+  static const uint8_t masks[ALLY_SLOTS] = {
+    0x80, 0x40, 0x20, 0x10, 0x08, 0xa9, 0x38, 0x4c, 0xe8
+  };
+  return masks[slot];
+}
+
 static bool first_check(uint8_t *used, uint8_t mask) {
   if(*used & mask) return false;
   *used |= mask;
@@ -31,7 +41,10 @@ static bool low_resources(const TacticalHero *hero, unsigned ki, uint8_t *checke
   return first_check(checked, 16) && (uint8_t)hero->hp <= (uint8_t)hero->maxHp / 2;
 }
 
-static unsigned select_move(const TacticalView *v, TacticalMemory *m, RandomStreams *rng) {
+/* Rakuto inherits the last comparison even if the preceding fighter
+ * declined its override. Return that value alongside the chosen move. */
+static unsigned select_move(const TacticalView *v, TacticalMemory *m,
+                            RandomStreams *rng, uint8_t *nextMask) {
   const TacticalHero *hero = &v->heroes[v->slot];
   bool odd = rng->first & 1;
   bool halfHp = v->enemyHp <= v->enemyMaxHp / 2;
@@ -47,8 +60,12 @@ static unsigned select_move(const TacticalView *v, TacticalMemory *m, RandomStre
     case F_TENNENMAN: return (uint8_t)v->enemyHp < 50 ? 13 : KEEP_MOVE;
     case F_JINKOMAN: return odd ? 0x10 : 0x3b;
     case F_KRILLIN: case F_KRILLIN65: return v->enemyCount >= 4 ? 0x12 : KEEP_MOVE;
-    case F_TIEN: case F_TIEN68: case F_TIEN71: return hero->hp <= hero->maxHp / 10 ? 0x14 : KEEP_MOVE;
-    case F_CHIAOTZU: case F_CHIAOTZU70: case F_CHIAOTZU73: return hero->hp > hero->maxHp / 10 ? 0x1b : KEEP_MOVE;
+    case F_TIEN: case F_TIEN68: case F_TIEN71:
+      *nextMask = 10;
+      return hero->hp <= hero->maxHp / 10 ? 0x14 : KEEP_MOVE;
+    case F_CHIAOTZU: case F_CHIAOTZU70: case F_CHIAOTZU73:
+      *nextMask = 10;
+      return hero->hp > hero->maxHp / 10 ? 0x1b : KEEP_MOVE;
     case F_NAPPA: return odd ? 0x39 : 0x1c;
     case F_VEGETA:
       for(unsigned i = 0; i < v->heroCount; i++)
@@ -67,10 +84,9 @@ static unsigned select_move(const TacticalView *v, TacticalMemory *m, RandomStre
     case F_AASU: return odd ? 2 : 0x1c;
     case F_SOFUTO: return 10;
     case F_JAN: return 0x2a;
-    case F_PANIRA: case F_RAKUTO: {
-      unsigned mask = v->type == F_RAKUTO ? v->previousMask : 128u >> v->slot;
-      return first_check(&m->specialUsed, mask) && halfHp ? 0x2c : KEEP_MOVE;
-    }
+    case F_PANIRA: case F_RAKUTO:
+      if(v->type == F_PANIRA) *nextMask = special_mask(v->slot);
+      return first_check(&m->specialUsed, *nextMask) && halfHp ? 0x2c : KEEP_MOVE;
     case F_GINYU: case F_GINYU98: return halfHp ? 0x2e : KEEP_MOVE;
     case F_MIRUGA: return halfHp ? 0x2f : KEEP_MOVE;
     case F_FRIEZA4:
@@ -90,9 +106,10 @@ static unsigned select_move(const TacticalView *v, TacticalMemory *m, RandomStre
       if(!m->charging) return outpowered(v) ? 0x35 : KEEP_MOVE;
       return odd && m->chargeCount >= 5 ? 0x36 : 0x35;
     case F_GOKU60: case F_KRILLIN64:
+      *nextMask = special_mask(v->slot);
       for(unsigned i = 0; i < ALLY_SLOTS; i++)
         if(v->heroes[i].marked) return 0x13;
-      return v->ki < 60 && first_check(&m->recoveryUsed, 128u >> v->slot) ? 0x1d : KEEP_MOVE;
+      return v->ki < 60 && first_check(&m->recoveryUsed, *nextMask) ? 0x1d : KEEP_MOVE;
     case F_VEGETA74: case F_VEGETA75: case F_VEGETA80:
       return low_resources(hero, v->ki, &m->thresholdsChecked) ? 0x1d : KEEP_MOVE;
     case F_UNKNOWN82: case F_CARGO: case F_DENDE: case F_FRIEZA104:
@@ -106,8 +123,7 @@ MoveOverride choose_override(const TacticalView *v, TacticalMemory *m,
   MoveOverride result = {KEEP_MOVE, KEEP_MOVE, false, v->previousMask, 0};
   if(v->priorFamily) result.family = v->priorFamily;
   if(v->slot >= ALLY_SLOTS || v->heroCount > ALLY_SLOTS) return result;
-  unsigned family = select_move(v, m, rng);
-  if(v->type == F_PANIRA) result.nextMask = 128u >> v->slot;
+  unsigned family = select_move(v, m, rng, &result.nextMask);
   if(family == KEEP_MOVE) return result;
   MoveVariant variant = attack_variant(family, v->attackRank);
   unsigned id = variant.id;

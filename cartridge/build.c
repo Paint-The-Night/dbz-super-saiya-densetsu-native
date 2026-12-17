@@ -219,6 +219,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x18752, 0xf9, NULL},
     {0x1884b, sizeof technique_costs, technique_costs},
     {0x18893, 0x15f, NULL},
+    {0x189f2, 0x489, NULL},
     {0x18e7b, 0x13a, NULL},
     {0x18fb5, sizeof roster.patterns, roster.patterns},
     {0x1903d, sizeof fighter_pattern, fighter_pattern},
