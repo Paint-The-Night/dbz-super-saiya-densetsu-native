@@ -117,12 +117,13 @@ bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const L
 typedef enum { RECOVER_ABOVE_GROUND, HIT_GROUND, HIT_WATER } FallResult;
 bool draw_launch_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                          LandingStage stage, bool recover, bool ally, unsigned age);
+typedef enum { OPENING_VIEW, REUSED_VIEW, FAST_REUSED_VIEW } AttackView;
 bool draw_short_fall(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                     LandingStage stage, FallResult result, bool allyTarget, unsigned age);
+                     LandingStage stage, FallResult result, bool allyTarget, unsigned age, unsigned offset, AttackView view);
 
 /* Frame zero holds the combat view. Frames 1 through 27 follow the target. */
 bool draw_airborne_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                        LandingStage stage, unsigned target, bool allyTarget, unsigned frame);
+                        LandingStage stage, unsigned target, bool allyTarget, unsigned frame, unsigned offset, AttackView view);
 
 bool draw_cliff(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                 const TextFont *font, LandingStage stage, unsigned fighter, bool allyTarget,
@@ -141,7 +142,7 @@ unsigned cancellation_frames(unsigned fighter, unsigned fast);
 bool cancel_attack_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
                          unsigned tick, bool allyTarget, unsigned fast, bool message);
 unsigned beam_defeat_frames(unsigned target, unsigned fast);
-typedef enum { BEAM_PROMPT, SHOCKWAVE_PROMPT, BARRAGE_PROMPT } DefeatPrompt;
+typedef enum { BEAM_PROMPT, SHOCKWAVE_PROMPT, BARRAGE_PROMPT, SPLASH_PROMPT } DefeatPrompt;
 bool beam_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
                        unsigned age, unsigned fast, bool message, DefeatPrompt prompt);
 bool counter_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
@@ -155,7 +156,7 @@ typedef struct {
   bool ally;
   unsigned confirmTick; /* First frame of faster printing, zero for normal speed. */
 } AttackPanel;
-enum { ATTACK_WINDOW_CLEAR = 14 };
+enum { NEXT_ATTACK = 93, ATTACK_WINDOW_CLEAR = 14 };
 unsigned attack_intro_duration(AttackPanel panel);
 bool accelerate_attack_panel(AttackPanel *panel, unsigned tick);
 bool draw_attack_panel(uint8_t screen[][256][3], const TextFont *font,

@@ -66,6 +66,7 @@ typedef struct {
   unsigned grade;
   bool defeated, powerStrike;
   unsigned cameraOffset; /* Relative to the first shot on the 512-pixel map. */
+  AttackView view;
   bool groupKick;
   unsigned confirmTick;  /* First confirm during the result, zero if none. */
   unsigned counterAnnouncementTick;
@@ -100,7 +101,7 @@ bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landi
                   const TextFont *font, const MeleeScene *scene, unsigned tick);
 bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
                        const LandingTiles *landing, const TextFont *font, LandingStage stage,
-                       bool grounded, AttackPanel panel, unsigned tick, bool clearText);
+                       bool grounded, AttackPanel panel, unsigned tick, bool clearText, unsigned offset);
 enum { KAMEHAMEHA_FRAMES = 357, SHOCKWAVE_FRAMES = 203, BARRAGE_FRAMES = 650 };
 unsigned barrage_duration(Impact impact);
 bool draw_energy_barrage(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
@@ -114,6 +115,7 @@ bool draw_shockwave(uint8_t screen[][256][3], const TextFont *font, LandingStage
 bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
                      LandingStage stage, AttackPanel panel, unsigned tick);
 unsigned beam_flight_duration(const MeleeScene *scene);
+bool advance_splash_defeat(MeleeScene *scene, unsigned *remaining, bool confirm);
 bool advance_beam_flight(MeleeScene *scene, unsigned *remaining, bool confirm);
 bool can_draw_beam_flight(const MeleeScene *scene);
 bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
@@ -121,6 +123,6 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
 bool can_draw_melee(const MeleeScene *scene);
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick);
-typedef enum { BEAM_VICTORY, RUSH_VICTORY, SHOCKWAVE_VICTORY, BARRAGE_VICTORY } VictoryBackdrop;
+typedef enum { BEAM_VICTORY, RUSH_VICTORY, SHOCKWAVE_VICTORY, BARRAGE_VICTORY, SPLASH_VICTORY } VictoryBackdrop;
 void victory_backdrop(uint8_t screen[][256][3], VictoryBackdrop backdrop);
 #endif

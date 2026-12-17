@@ -3431,6 +3431,31 @@ static void check_technique_cursor(const FieldGame *start, bool disable) {
   else check_energy_barrage(&game);
 }
 
+/* Piccolo follows Goku without another command. The two ROM captures
+ * differ only in the confirm presses after the Shōgekiha message. */
+static void check_piccolo_dive(FieldGame *game) {
+  FieldBattle *b = &game->battle;
+  CHECK(!b->beamFlightFrames && !b->closeUpFrames && b->last.attackerType == F_PICCOLO);
+  CHECK(b->attackPanel.line == NEXT_ATTACK && b->melee.move == SHORT_FALL);
+  CHECK(b->last.score == 3 && b->last.damage.damage == 34 && b->last.damage.grade == 3);
+  CHECK(b->melee.enemyHp == 30 && b->last.hit.defeated && b->encounter.phase == VICTORY);
+  CHECK(b->rng.first == 0x77a2 && b->rng.second == 0x8a99);
+  static FieldGame waiting;
+  waiting = *game;
+  check_sequence(&waiting,504,"87137f76d09ac6acff2309855ab08d7512753061a5c5889330a7836342e1d367");
+  check_sequence(&waiting,602,"8587386c5ba256287a957f93ef445c2346922b644a51503908d654b5bcfd43ac");
+  CHECK(waiting.battle.meleeFrames && !waiting.battle.victory.count);
+  check_sequence_presses(game,457,41,457,"2e712c75380ef3f7b94557d18bd3d8bce20fecde365722fc5d260f495170d05b");
+  check_sequence_presses(game,64,32,64,"9da830dbcf98d63a08e5c874a81f04e1a6880ac5571cbb78a00a482b606c8ed1");
+  CHECK(b->victory.count == 3 && b->victory.backdrop == SPLASH_VICTORY);
+  check_sequence_presses(game,64,32,64,"52172dfdd6908c1984da0c8fd77ff862d50e0e4383dd31b81cab4c157253236a");
+  check_sequence_presses(game,64,32,64,"c2e2f34564a5b25eaaca82fecba5f1acb34185c4f944da43b8e905d550dedfdb");
+  check_sequence_input(game,68,32,"d741664dd2ebc44d1ade02655c70e72436dc22f0f931942e8d605b2872a20be2");
+  CHECK(game->inventory.count == 1 && game->inventory.cards[0].type == 2);
+  CHECK(b->encounter.phase == NO_BATTLE);
+  check_sequence(game,389,"e9315c66634067437ebd7f37994f29488efc3b08b0a138b021d9d376957f56e2");
+}
+
 /* Give Kaiwareman 99 HP before combat so he survives the first 69
  * damage. Change only the first stream at technique setup. The ROM
  * handles both follow-up rolls and the resulting rewards itself. */
@@ -3450,8 +3475,17 @@ static void check_shockwave_chain(const FieldGame *command, bool rush) {
   CHECK(b->last.followedUp == rush && b->melee.beamFollowUp == rush);
   if(!rush) {
     CHECK(b->rng.first == 0x4d61 && b->rng.second == 0xa6b3);
+    static FieldGame skipped;
+    skipped = game;
+    CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.leave=true}));
     check_sequence_input(&game,427,340,"8012c9313b21e7545cc9c7ca62d99311d93fb2429bee98fd0255a0dc8b4038ca");
-    CHECK(!b->beamFlightFrames && !b->closeUpFrames && b->encounter.phase == TAKING_TURNS);
+    CHECK(skipped.battle.last.attackerType == F_PICCOLO && skipped.battle.last.hit.defeated);
+    CHECK(!memcmp(&skipped.battle.rng,&b->rng,sizeof b->rng));
+    CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.leave=true}));
+    CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.interact=true}));
+    check_piccolo_dive(&game);
+    CHECK(!memcmp(&skipped.inventory,&game.inventory,sizeof game.inventory));
+    CHECK(!memcmp(skipped.battle.party.heroes,b->party.heroes,sizeof b->party.heroes));
     return;
   }
   CHECK(b->last.reactionDamage.damage == 110 && b->last.reactionHit.defeated);
@@ -3703,7 +3737,7 @@ static void test_attack_intro(void) {
           CHECK(frames == (plain ? 137 : 142));
         }
         CHECK(draw_attack_intro(screen,&coast,&landing,&font,stage,ground,panel,tick,
-                                tick+ATTACK_WINDOW_CLEAR >= frames));
+                                tick+ATTACK_WINDOW_CLEAR >= frames,0));
         dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+offset);
         offset += 64;
       }

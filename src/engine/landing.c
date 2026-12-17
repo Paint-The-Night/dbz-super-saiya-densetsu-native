@@ -233,7 +233,7 @@ static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
  * The clouds move six pixels per step. The ground enters later and
  * moves fifteen pixels every two steps. The scroll can change mid-frame. */
 bool draw_airborne_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                        LandingStage stage, unsigned target, bool allyTarget, unsigned frame) {
+                        LandingStage stage, unsigned target, bool allyTarget, unsigned frame, unsigned offset, AttackView view) {
   if(!screen || !coast || (unsigned)stage >= KAI_HOUSE_STAGE || frame > AIRBORNE_PAN_FRAMES)
     return false;
   const LandingArt *art = &stages[stage];
@@ -271,12 +271,15 @@ bool draw_airborne_view(uint8_t screen[][256][3], const ChaseTiles *coast, const
       if(tick == 17 || tick == 23 || tick == 24) skyLeft = 249;
     }
     if(!allyTarget && y == 91) {
-      if(tick == 17 || tick == 24) near = y+1;
+      if(view == OPENING_VIEW && (tick == 17 || tick == 24)) near = y+1;
+      if((view == FAST_REUSED_VIEW && tick == 16) ||
+         (view == REUSED_VIEW && (tick == 22 || tick == 23))) near = y+6;
       if(tick == 25) groundLeft = 1;
     }
     if(!allyTarget && tick == 26 && y == 94) skyLeft = 249;
     unsigned far = cloud+y;
-    LandscapeRow row = {groundLeft,near,skyLeft,far%256,far < 256};
+    /* The near layer scrolls twice as far as the cloud layer. */
+    LandscapeRow row = {(groundLeft+2*offset)%512,near,(skyLeft+offset)%512,far%256,far < 256};
     paint_landscape_row(screen,y,coast,art,coast->shore,row);
   }
   if(!frame) return true;
@@ -765,9 +768,25 @@ static unsigned kai_dust(unsigned tick, bool allyTarget) {
 }
 
 static void draw_debris(uint8_t screen[][256][3], const LandingTiles *tiles,
-                        const LandingArt *art, unsigned tick, bool allyTarget) {
+                        const LandingArt *art, unsigned tick, bool allyTarget, AttackView view) {
   unsigned phase = tick >= 57 ? 3 : (tick-27)/10;
   unsigned palette = art->ground == kaiEast ? kai_dust(tick,allyTarget) : effect_palette(tick);
+  /* The previous turn leaves the color cycle running. A shortened
+   * announcement brings the spray into its rapid cycle two ticks earlier. */
+  if(view == REUSED_VIEW && tick < 96) {
+    if(tick >= 66) palette = (3+(tick-66)/2)%4;
+    else if(tick >= 64) palette = 2;
+    else if(tick >= 55) palette = 1;
+    else if(tick >= 47) palette = 0;
+    else if(tick >= 44) palette = 3;
+    else palette = 2;
+  } else if(view == FAST_REUSED_VIEW && tick < 96) {
+    if(tick >= 64) palette = (3+(tick-64)/2)%4;
+    else if(tick >= 55) palette = 2;
+    else if(tick >= 47) palette = 1;
+    else if(tick >= 44) palette = 0;
+    else if(tick >= 35) palette = 3;
+  }
   const uint16_t *colors = art->effectPalette+4*palette;
   bool cloud = phase && art->effectPalette == dustColors;
   unsigned width = cloud ? 96 : 40, top = cloud ? 16 : 40, height = cloud ? 152 : 120;
@@ -857,13 +876,16 @@ bool draw_launch_landing(uint8_t screen[][256][3], const ChaseTiles *coast, cons
 }
 
 bool draw_short_fall(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                     LandingStage stage, FallResult result, bool ally, unsigned age) {
+                     LandingStage stage, FallResult result, bool ally, unsigned age, unsigned offset, AttackView view) {
   if(!screen || !coast || !tiles || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
   const LandingArt *art = &stages[stage];
   bool water = result == HIT_WATER;
   bool recover = result == RECOVER_ABOVE_GROUND;
   bool shake = water ? (age >= 18 && age < 29) || (age >= 41 && age < 51) ||
                        (age >= 55 && age < 59) || (age >= 63 && age < 67) : ground_bounce(age);
+  if(water && view == REUSED_VIEW)
+    shake = (age >= 21 && age < 38) || (age >= 49 && age < 53) ||
+            (age >= 57 && age < 61) || (age >= 65 && age < 69);
   for(unsigned y = 0; y < 168; y++) {
     LandscapeRow row;
     if(recover) row = recovery_row(age,y,ally);
@@ -871,13 +893,14 @@ bool draw_short_fall(uint8_t screen[][256][3], const ChaseTiles *coast, const La
       bool first = !age && y < (ally ? 109u : 97u);
       unsigned sky = first ? 332 : age < (water ? 8u : 2u) ? 338 : 344;
       unsigned line = y+2*shake;
-      row = (LandscapeRow){256,(line+256-(first ? 13 : 8))%256,256,(line+sky)%256,false};
+      unsigned left = (256+offset)%512;
+      row = (LandscapeRow){(256+2*offset)%512,(line+256-(first ? 13 : 8))%256,left,(line+sky)%256,false};
     }
     paint_landscape_row(screen,y,coast,art,coast->shore,row);
   }
   if(water && age >= 9) {
     /* The fighter disappears two frames before the spray rises. */
-    if(age >= 11) draw_debris(screen,tiles,art,age+16,ally);
+    if(age >= 11) draw_debris(screen,tiles,art,age+16,ally,view);
     return true;
   }
   unsigned width = 32, top = 136;
@@ -1187,19 +1210,33 @@ static unsigned attack_text_age(unsigned line, unsigned tick) {
   return age >= 9 ? 8 : age;
 }
 
+/* On the next turn an early press can speed up the leading name
+ * before the first visible line of text. */
+static unsigned attack_fast_age(AttackPanel panel) {
+  unsigned start = attack_text_start(panel.line);
+  if(panel.confirmTick < start) return UINT32_MAX;
+  if(panel.line == NEXT_ATTACK && panel.confirmTick == start) return 2;
+  return panel.confirmTick-start+attack_text_age(panel.line,start);
+}
+
 /* The paired introduction holds the printed line for one second.
  * Basic attacks then show an empty window until the cards arrive. */
 unsigned attack_intro_duration(AttackPanel panel) {
   TextPage page = {0};
   unsigned start = attack_text_start(panel.line);
   unsigned lead = attack_text_age(panel.line,start);
-  unsigned fast = panel.confirmTick < start ? UINT32_MAX : panel.confirmTick-start+lead;
+  unsigned fast = attack_fast_age(panel);
   unsigned duration = battle_message(&page,panel.line,panel.actor,panel.target,panel.factor,0,fast);
   return duration ? start-lead+duration+60+ATTACK_WINDOW_CLEAR : 0;
 }
 
 bool accelerate_attack_panel(AttackPanel *panel, unsigned tick) {
-  if(panel->confirmTick || tick < attack_text_start(panel->line)) return false;
+  if(panel->confirmTick) return false;
+  if(tick < attack_text_start(panel->line)) {
+    if(panel->line != NEXT_ATTACK) return false;
+    panel->confirmTick = attack_text_start(panel->line);
+    return true;
+  }
   TextPage page = {0};
   unsigned duration = battle_message(&page,panel->line,panel->actor,panel->target,
                                      panel->factor,0,UINT32_MAX);
@@ -1217,8 +1254,7 @@ bool draw_attack_panel(uint8_t screen[][256][3], const TextFont *font,
   unsigned start = attack_text_start(panel.line);
   if(!clearText && tick >= start) {
     unsigned age = attack_text_age(panel.line,tick);
-    unsigned fast = UINT32_MAX;
-    if(panel.confirmTick >= start) fast = panel.confirmTick-start+attack_text_age(panel.line,start);
+    unsigned fast = attack_fast_age(panel);
     if(!battle_message(&page,panel.line,panel.actor,panel.target,panel.factor,age,fast)) return false;
   }
   unsigned arrival = solo ? 11 : gathering ? 5 : 13;
@@ -1326,8 +1362,13 @@ bool beam_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
     unsigned frames = battle_message(&page,ENEMY_LOST,0,target,0,printed,fast);
     if(!frames) return false;
     unsigned blink = prompt == SHOCKWAVE_PROMPT ? 38 : 37;
+    bool firstDown = prompt == BEAM_PROMPT;
+    if(prompt == SPLASH_PROMPT) {
+      firstDown = fast != UINT32_MAX;
+      blink = firstDown ? 36 : 46;
+    }
     if(age >= blink && printed+1-(age-blink)%8 >= frames && page.promptColumn < TEXT_COLUMNS)
-      page.tiles[page.promptRow][page.promptColumn] = ((age-blink)%16 < 8) == (prompt == BEAM_PROMPT) ? 0x2929 : 0x292a;
+      page.tiles[page.promptRow][page.promptColumn] = ((age-blink)%16 < 8) == firstDown ? 0x2929 : 0x292a;
   }
   return draw_result(screen,font,&page,target,age != 0,false);
 }
@@ -1429,7 +1470,7 @@ bool draw_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const Landi
                            : camera_start(fighter,sheet,allyTarget);
   draw_landscape(screen,coast,art,kai ? tiles->lawn : coast->shore,tick,camera);
   if(tick <= 24 && !draw_fall(screen,tiles,fighter,sheet,allyTarget,tick)) return false;
-  if(tick >= 27) draw_debris(screen,tiles,art,tick,allyTarget);
+  if(tick >= 27) draw_debris(screen,tiles,art,tick,allyTarget,OPENING_VIEW);
   unsigned confirm = kai ? 2+allyTarget : allyTarget ? 12 : 14;
   return damage_panel(screen,font,fighter,damage,tick,confirm-delay,message,allyTarget);
 }

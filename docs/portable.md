@@ -3436,9 +3436,43 @@ On the rush route, replay `tests/technique.inputs` through frame 5416
 and release the buttons. The reward roll on frame 5297 follows 31,332
 waits and one draw from each stream. $989D and $C3C8 give no card.
 The 1,433 frames include the two victory pages, fade and return to
-flight. The shorter replay stops before Piccolo acts. The player uses
+flight. The player uses
 the measured delays for airborne Shōgekiha over the Earth sea. Other
 enemies, message lengths and button timings can change these delays.
+
+#### Passing the attack to Piccolo
+
+The 24-draw variation continues without a new command. Piccolo
+takes the next turn against Kaiwareman at 30 HP. Message 93 says
+Piccolo continues the attack. The clouds retain the final scroll
+of Shōgekiha’s speed lines, 58 steps of 16 pixels. The near layer
+moves twice as far. After wrapping on the 512-pixel map the clouds
+start at x = 160 and the islands at x = 64.
+
+For the faster replay, use `tests/technique.inputs` through frame
+5576. The engine selects action 3, the downward strike. Its 34 damage
+at grade three ends the battle. These samples come from the ROM.
+
+| Frame | Event | First stream | Second stream |
+| ---: | --- | --- | --- |
+| 4900 | $05:AF84 selects the action | $162D | $CB4B |
+| 5022 | $05:B5E3 checks accuracy | $F1A8 | $C845 |
+| 5457 | $05:B131 awards Bulma | $77A2 | $8A99 |
+
+The three intervals from Goku’s follow-up check are 1,540, 5,731
+and 23,918 effective waits. The player resolves the card before
+playback so skipping either attack preserves the result. The test
+checks both heroes and the inventory after skipping.
+
+For the slower replay, release all buttons after frame 4808. The
+unaccelerated announcement adds 14 frames. The sea shakes at
+different points during the splash. The game waits at the knockout
+prompt, where the arrow alternates every eight frames. Both replays
+compare every frame from 4895 through 6000. Only the faster one
+continues through the reward and back to flight. The measured
+random timing is specific to that faster route.
+
+#### Defensive reactions
 
 Three more Shōgekiha replays start at frame 4468. Each includes
 the same 203-frame cast, then follows Kaiwareman until the first

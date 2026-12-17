@@ -261,7 +261,7 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
   b->introFrames = intro_duration(b);
 }
 
-static bool execute_turn(FieldGame *game) {
+static bool execute_turn(FieldGame *game, bool afterShockwave) {
   FieldBattle *b = &game->battle;
   /* Sample the two streams in a fixed order until the animation clock
    * can supply the individual impact and reaction timings. */
@@ -276,6 +276,7 @@ static bool execute_turn(FieldGame *game) {
      * Resolve the interval up front so skipping the scene keeps the result. */
     if(input.field == EARTH_FIELD && input.surface == SEA_CELL && input.flying) {
       input.diveWaits = 44483-1;
+      if(afterShockwave) input.diveAccuracyWaits = 5731;
       /* $05:B7AC to $05:AF84, then to the hit check at $05:B5E3. */
       input.shockwaveWaits = 220+4912;
       input.shockwaveFollowWaits = 22542;
@@ -402,7 +403,11 @@ static void start_victory(FieldGame *game, bool afterRush) {
   if(!living) return;
   VictorySequence *v = &b->victory;
   *v = (VictorySequence){.start=9,.fast=UINT32_MAX};
-  if(afterRush) {
+  if(b->melee.move == SHORT_FALL && b->melee.defeated && !afterRush) {
+    leader = b->melee.hero;
+    v->backdrop = SPLASH_VICTORY;
+    v->blink = 2;
+  } else if(afterRush) {
     v->backdrop = RUSH_VICTORY;
     v->blink = b->rush.source == AFTER_SHOCKWAVE ? 7 : b->rush.source == AFTER_MELEE ? 11 : 12;
   } else {
@@ -460,6 +465,34 @@ static bool advance_victory(FieldGame *game, bool confirm) {
   return false;
 }
 
+static bool continues_after_shockwave(const FieldBattle *b) {
+  return b->melee.shockwave && !b->melee.beamFollowUp && !b->counterFrames &&
+         b->melee.beamImpact == DEAL_DAMAGE && b->encounter.phase == TAKING_TURNS;
+}
+
+/* The result window closes straight into the next turn. The clouds
+ * retain the last horizontal position of the speed lines. */
+static bool after_shockwave(FieldGame *game) {
+  FieldBattle *b = &game->battle;
+  bool coast = b->melee.stage == EARTH_SEA_STAGE && game->field.player.flying;
+  if(coast) advance_waits(&b->rng,1540-1);
+  if(!execute_turn(game,true)) return false;
+  if(b->introFrames && b->meleeFrames && b->last.actor.side == ALLY_TURN) {
+    b->melee.cameraOffset = (58*16)%512;
+    b->melee.view = REUSED_VIEW;
+    if(!b->attackPanel.line) b->attackPanel.line = b->last.announcement = NEXT_ATTACK;
+    b->attackStart--;
+    b->introFrames = intro_duration(b)-1;
+    if(coast && b->melee.move == SHORT_FALL && b->last.hit.defeated && ordinary_win(game)) {
+      b->melee.defeated = true;
+      b->meleeFrames = melee_duration(&b->melee);
+      /* Accuracy at $05:B5E3 to the drop at $05:B131. */
+      advance_waits(&b->rng,23918);
+    }
+  }
+  return true;
+}
+
 static bool advance_finisher(FieldGame *game, bool rush, bool confirm) {
   FieldBattle *b = &game->battle;
   if(rush) {
@@ -468,6 +501,8 @@ static bool advance_finisher(FieldGame *game, bool rush, bool confirm) {
   } else {
     if(!advance_beam_flight(&b->melee,&b->beamFlightFrames,confirm)) return false;
     if(!b->beamFlightFrames && b->melee.defeated) start_victory(game,false);
+    else if(!b->beamFlightFrames && continues_after_shockwave(b))
+      return after_shockwave(game);
   }
   return true;
 }
@@ -479,6 +514,7 @@ static bool accelerate_message(FieldGame *game, unsigned now) {
   if(b->introFrames) {
     unsigned tick = now-b->attackStart;
     if(!accelerate_attack_panel(&b->attackPanel,tick)) return false;
+    if(b->melee.view == REUSED_VIEW) b->melee.view = FAST_REUSED_VIEW;
     b->introFrames = intro_duration(b)-tick;
     return true;
   }
@@ -515,9 +551,17 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
   if(b->introFrames || b->flareFrames || b->beamFrames || b->beamFlightFrames || b->meleeFrames || b->impactFrames || b->landingFrames ||
      b->closeUpFrames || b->rushFrames || b->counterFrames) {
+    if(!b->introFrames && b->meleeFrames && b->melee.defeated && !controls.leave &&
+       advance_splash_defeat(&b->melee,&b->meleeFrames,controls.interact)) {
+      if(!b->meleeFrames) start_victory(game,false);
+      return true;
+    }
     if(controls.interact && !controls.leave && accelerate_message(game,game->tick)) return true;
-    if(controls.interact || controls.leave) clear_animations(b);
-    else if(b->introFrames) b->introFrames--;
+    if(controls.interact || controls.leave) {
+      bool next = b->beamFlightFrames && continues_after_shockwave(b);
+      clear_animations(b);
+      if(next) return after_shockwave(game);
+    } else if(b->introFrames) b->introFrames--;
     else if(b->flareFrames) b->flareFrames--;
     else if(b->beamFrames) b->beamFrames--;
     else if(b->beamFlightFrames) return advance_finisher(game,false,false);
@@ -549,7 +593,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   if(battle->phase != ENTER_COMMANDS) {
     if(!controls.interact) return true;
     if(battle->phase == TAKING_TURNS) {
-      if(!execute_turn(game)) return false;
+      if(!execute_turn(game,false)) return false;
       if(battle->phase != NEED_CARDS) return true;
     }
     if(battle->phase == NEED_CARDS) {
@@ -676,7 +720,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
         if(battle->hand.cards[i].attack > battle->hand.cards[battle->menu.cursor].attack)
           battle->menu.cursor = i;
     }
-    return choose_gravity_card(battle, battle->menu.cursor) && execute_turn(game);
+    return choose_gravity_card(battle, battle->menu.cursor) && execute_turn(game,false);
   }
   if(controls.escape) {
     EscapeResult result = battle_escape(battle, ESCAPE_NORMAL, &b->rng);
@@ -725,6 +769,6 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       return true;
     }
   }
-  if(battle->phase == TAKING_TURNS) return execute_turn(game);
+  if(battle->phase == TAKING_TURNS) return execute_turn(game,false);
   return true;
 }

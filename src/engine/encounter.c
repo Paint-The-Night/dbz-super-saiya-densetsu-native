@@ -984,6 +984,10 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     if(barrage) next_random(&rng->second);
     advance_wait(rng); /* Keep the field player's pre-sampled wait. */
   }
+  if(input.diveAccuracyWaits && !out->move.id && out->basicAction == 3) {
+    advance_waits(rng,input.diveAccuracyWaits);
+    input.accuracy = rng->first;
+  }
   out->score = hit_score(&out->accuracy, input.accuracy);
   if(gravity_group(b->group)) {
     /* $05:899C latches a shared strength bonus on the first miss.
@@ -1083,7 +1087,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     .attackerRating=turn->rating, .blocked=input.blockReactions
   };
   if(input.diveWaits && e.action == 3 && e.score && e.grade == 4) {
-    advance_waits(rng,input.diveWaits);
+    advance_waits(rng,input.diveWaits > input.diveAccuracyWaits ? input.diveWaits-input.diveAccuracyWaits : 0);
     input.followUp = rng->first;
   }
   if(shockwave && input.shockwaveFollowWaits && e.score && e.grade >= 2) {

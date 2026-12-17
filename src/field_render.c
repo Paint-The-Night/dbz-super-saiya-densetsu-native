@@ -210,7 +210,10 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const Encounter *battle = &b->encounter;
   if(b->victory.count) {
     const VictorySequence *v = &b->victory;
-    victory_backdrop(screen,v->backdrop);
+    if(v->backdrop == SPLASH_VICTORY) {
+      if(!draw_short_fall(screen,&game->pursuit.tiles,&b->landing,b->melee.stage,
+                          HIT_WATER,false,81,b->melee.cameraOffset,b->melee.view)) return false;
+    } else victory_backdrop(screen,v->backdrop);
     if(!victory_panel(screen,&game->font,v->pages[v->index],v->elapsed,v->start,v->fast,v->blink,
                       v->index ? v->pages[v->index-1].hero : v->pages[0].hero,
                       !v->fade || v->elapsed < v->fade)) return false;
@@ -226,7 +229,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   if(b->introFrames)
     return draw_attack_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
                              !game->field.player.flying,b->attackPanel,game->tick-b->attackStart,
-                             b->meleeFrames && b->introFrames <= ATTACK_WINDOW_CLEAR);
+                             b->meleeFrames && b->introFrames <= ATTACK_WINDOW_CLEAR,b->melee.cameraOffset);
   if(b->flareFrames)
     return draw_solar_flare(screen,&game->font,&b->melee,b->attackPanel,b->last.disableTurns != 0,b->flareFrames);
   if(b->beamFrames && b->melee.barrage)

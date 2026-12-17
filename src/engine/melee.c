@@ -304,6 +304,9 @@ bool accelerate_kick_message(MeleeScene *scene, unsigned tick) {
   return true;
 }
 
+enum { SPLASH_RESULT = 294 };
+static unsigned defeat_fast_age(unsigned confirm, unsigned start);
+
 unsigned melee_duration(const MeleeScene *scene) {
   if(scene && scene->groupKick) return kick_clear(scene)+10;
   if(scene && pursuit_guard(scene->move)) return pursuit_guard_duration(scene);
@@ -327,7 +330,10 @@ unsigned melee_duration(const MeleeScene *scene) {
     return scene->move == GUARDED_COMBO || scene->move == GUARDED_SIDE_KICK ? 212 : 214;
   }
   if(scene && scene->move == RECOVERING_FALL) return 336;
-  if(scene && scene->move == SHORT_FALL) return fall_result(scene) == HIT_WATER ? 396 : 346;
+  if(scene && scene->move == SHORT_FALL) {
+    if(scene->defeated) return scene->dismissTick ? scene->dismissTick+13 : SPLASH_RESULT+62;
+    return (fall_result(scene) == HIT_WATER ? 396 : 346)+(scene->view != OPENING_VIEW);
+  }
   if(scene && scene->grade == 2) {
     switch(scene->move) {
       case AIR_CHASE: return 438;
@@ -1051,13 +1057,15 @@ static bool status_portraits(uint8_t screen[][256][3], const MeleeScene *s) {
  * Poses stay fixed until the cards replace the announcement. */
 bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
                        const LandingTiles *landing, const TextFont *font, LandingStage stage,
-                       bool grounded, AttackPanel panel, unsigned tick, bool clearText) {
+                       bool grounded, AttackPanel panel, unsigned tick, bool clearText, unsigned offset) {
   if(!screen || !tiles || !font || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
   if(tick < 10) {
     unsigned sky = stage == EARTH_SEA_STAGE || stage == EARTH_PLAIN_STAGE
                    ? coastalSkyColors[0] : skyColors[0];
     for(unsigned y = 0; y < 168; y++)
       for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],y ? sky : 0);
+  } else if(offset && !grounded) {
+    if(!draw_pursuit_view(screen,tiles,stage,256+offset,256+offset,false)) return false;
   } else if(!draw_retreat_view(screen,tiles,landing,stage,grounded,false)) return false;
   if(tick >= 13) {
     unsigned phase = (tick-13)/3;
@@ -1069,8 +1077,10 @@ bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
       ground_shadow(screen,landing,hero,false,false,64,0);
       ground_shadow(screen,landing,enemy,true,false,184,0);
     }
+    unsigned arrival = mask;
+    if(offset) arrival = !phase ? 4 : mask == 5 || mask == 10 ? 15-mask : mask;
     if(!paint_pose(screen,enemy,5,184,113,true,false,false,phase ? mask : 8) ||
-       !paint_pose(screen,hero,5,64,113,false,false,false,mask)) return false;
+       !paint_pose(screen,hero,5,64,113,false,false,false,arrival)) return false;
   }
   return draw_attack_panel(screen,font,panel,tick,clearText);
 }
@@ -1155,7 +1165,7 @@ static bool finish_short_fall(uint8_t screen[][256][3], const ChaseTiles *tiles,
   bool ally = scene->enemyAttacks;
   unsigned target = ally ? scene->hero : scene->enemy;
   FallResult result = fall_result(scene);
-  if(!draw_short_fall(screen,tiles,landing,scene->stage,result,ally,age)) return false;
+  if(!draw_short_fall(screen,tiles,landing,scene->stage,result,ally,age,scene->cameraOffset,scene->view)) return false;
   bool water = result == HIT_WATER;
   bool recover = result == RECOVER_ABOVE_GROUND;
   if(!water || age < 9) {
@@ -1166,6 +1176,12 @@ static bool finish_short_fall(uint8_t screen[][256][3], const ChaseTiles *tiles,
   }
   unsigned start = recover ? 22 : water ? 81 : 45;
   if(age < start) return status_panel(screen,font,scene);
+  if(scene->defeated && water) {
+    unsigned fast = defeat_fast_age(scene->confirmTick,SPLASH_RESULT+30);
+    bool message = !scene->dismissTick || tick+(scene->view != OPENING_VIEW) < scene->dismissTick+2;
+    if(!beam_defeat_panel(screen,font,target,age-start,fast,message,SPLASH_PROMPT)) return false;
+    return age != start || status_portraits(screen,scene);
+  }
   unsigned fastAge = (recover ? 23 : water ? 28 : 2)-ally;
   unsigned clear = recover ? 328-ally : water ? 387-ally : 339;
   if(!damage_panel(screen,font,target,scene->damage,age-start+97,fastAge,tick < clear,ally)) return false;
@@ -1349,7 +1365,7 @@ static bool guarded_drop(uint8_t screen[][256][3], const ChaseTiles *tiles, cons
   unsigned time = tick-2*reverse;
   unsigned slot = time < 152 || time >= 173 ? 0 : time < 157 || time >= 168 ? 4 : 3;
   bool inverted = slot == 3;
-  if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,0)) return false;
+  if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,0,0,OPENING_VIEW)) return false;
   MeleePose attacker = {tick < 152 ? 14 : 15,112,tick < 152 ? 113 : 115+reverse,false,false,false};
   MeleePose defender = {slot,136,113,!inverted,inverted,false};
   if(!draw_melee_pose(screen,actor,reverse,attacker) || !draw_melee_pose(screen,target,reverse,defender)) return false;
@@ -1470,6 +1486,8 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     scene = &path;
   }
   if(scene->move == RECOVERING_FALL || scene->move == SHORT_FALL) {
+    /* The second fighter holds the windup for one extra frame. */
+    if(scene->view != OPENING_VIEW && tick >= 160) tick--;
     path.move = DOWNWARD_STRIKE;
     unsigned cut = melee_duration(&path);
     if(tick >= cut) return finish_short_fall(screen,tiles,landing,font,scene,tick,tick-cut);
@@ -1505,7 +1523,7 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
       if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,false,climb,false,scene->cameraOffset)) return false;
     }
   } else if(scene->move == GUARDED_STRIKE) {
-    if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,0)) return false;
+    if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,0,0,OPENING_VIEW)) return false;
   } else if(scene->move == RISING_KICK) {
     if(tick < 217) {
       if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,true)) return false;
@@ -1557,7 +1575,7 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
                                 scene->grade == 2 || scene->grade == 3,0)) return false;
   } else {
     unsigned pan = tick < exchange_duration(scene) ? 0 : tick-exchange_duration(scene)+1;
-    if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,pan)) return false;
+    if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,pan,scene->cameraOffset,scene->view)) return false;
     if(pan) return status_panel(screen,font,scene);
   }
   /* Party sprites win overlaps. */
@@ -2252,6 +2270,18 @@ static void advance_defeat(unsigned enemy, unsigned start, unsigned tick,
     *dismiss = tick;
   else if(!*speedUp && tick >= start-18 && (tick >= start-1 || (start-tick)%2 == 0))
     *speedUp = tick;
+}
+
+bool advance_splash_defeat(MeleeScene *scene, unsigned *remaining, bool confirm) {
+  if(!scene || !remaining || !*remaining || scene->move != SHORT_FALL || !scene->defeated) return false;
+  unsigned duration = melee_duration(scene);
+  if(*remaining > duration) return false;
+  unsigned tick = duration-*remaining+1;
+  if(confirm && tick < SPLASH_RESULT) return false;
+  if(confirm) advance_defeat(scene->enemy,SPLASH_RESULT+30,tick,&scene->confirmTick,&scene->dismissTick);
+  if(!scene->dismissTick && tick == duration) tick -= 16;
+  *remaining = melee_duration(scene)-tick;
+  return true;
 }
 
 static unsigned impact_result(const MeleeScene *scene) {

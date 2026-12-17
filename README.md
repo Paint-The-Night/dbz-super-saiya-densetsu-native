@@ -97,6 +97,11 @@ or deflect either of Goku’s first two techniques. A hit can also deal
 zero damage. Watch the enemy recover after two flashes from Shōgekiha
 or emerge from the rapid-fire explosion unharmed.
 
+If Shōgekiha hits and the enemy survives without a follow-up rush,
+the next turn starts automatically. On the coast, Piccolo can finish
+the fight by knocking the enemy into the sea. His portrait stays
+beside the victory messages while the spray hangs in the air.
+
 **These attacks contain rapid flashes.** Press X during the introduction
 to skip the animation. Press Z to advance through the turns and return
 to the field. On Earth and Namek, a heavy

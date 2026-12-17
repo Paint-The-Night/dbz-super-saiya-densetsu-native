@@ -102,6 +102,7 @@ typedef struct {
   unsigned shockwaveFollowWaits; /* From the hit check to the follow-up roll. */
   unsigned barrageWaits; /* Delay from the strength bonus to the accuracy roll. */
   unsigned flareWaits; /* Elapsed waits before Taiyōken checks accuracy. */
+  unsigned diveAccuracyWaits; /* From action selection to the hit check after Shōgekiha. */
   unsigned diveWaits; /* Extra wait iterations before testing a heavy dive follow-up. */
   bool blockReactions;
   uint8_t frame;
