@@ -169,6 +169,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:8B36–8B4C | 028B36–028B4C | 23 | reactions.s, skip reactions for group attacks |
 | $05:8DAE–8DC3 | 028DAE–028DC3 | 22 | reactions.s, resume the attack or end the turn after Gohan’s message |
 | $05:8E38–8E73 | 028E38–028E73 | 60 | training.s, ship victory and level display |
+| $05:95F6–9625 | 0295F6–029625 | 48 | reactions.s, select impact sound by attacker pose and frame parity |
 | $05:96D7–96EC | 0296D7–0296EC | 22 | reactions.s, advance to the next fighter slot |
 | $05:9701–97C8 | 029701–0297C8 | 200 | reactions.s, reset battle state, record initial enemies and expire turn effects |
 | $05:9C57–9C80 | 029C57–029C80 | 42 | reactions.s, restore the acting side after counters |
@@ -394,7 +395,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 17,131 bytes of assembled code and local tables, 60
+The output contains 17,179 bytes of assembled code and local tables, 60
 header and vector bytes, four checksum bytes and 691,929 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
@@ -442,6 +443,24 @@ time. These frames cover the attack and initial sustain. The renderer
 uses 75 ticks per second and a one-tick release window. The original
 driver schedules changes around other work, so later note boundaries
 and release timing can differ. No music or echo is mixed in.
+
+The [melee player](../src/engine/melee.c) starts impact sounds three
+frames before the corresponding combination flashes. The cartridge
+routine at $05:95F6 reads the attacker's preceding pose. Poses 6, 7 and
+15 select command 28, while 12, 13 and 16 select command 29. Other
+poses use the low bit of $4F. The C player derives that phase from the
+first frame of the follow-up replay. Other battle start times may
+reverse the alternating sounds. Command 28 ends with a descending
+slide on instrument 9. Command 29 also plays during Shōgekiha.
+
+To reproduce the timing test, use the [attack overrides](../docs/portable.md#timing-of-a-single-attack)
+on actions 0, 1, 3, 4, 5, 7, 8, 13, 14, 15, 19 and 20 in that order.
+Clear the flight flag for 15 and 20. Test grades 0, 2, 4 and a miss,
+each on offense then defense. Record commands 4, 28 and 29 at $2141
+over the first 178 frames of each shot, padding shorter shots with
+silence. The 96 shots contain 336 starts. The field test hashes one
+byte per frame, with zero for silence. Pursuits and later camera cuts
+still need separate sound comparisons.
 
 The Shōgekiha replay in `tests/technique.inputs` sends battle commands
 7, $87, 8 and 29 on frames 4576, 4729, 4731 and 4732. The player stops

@@ -84,6 +84,61 @@ static const Combination *opening(MeleeMove move) {
   }
 }
 
+/* Rev 1 $05:95F6 reads the pose still on screen when the guard
+ * starts a contact. The new attack pose hasn't been loaded yet. */
+static SoundCue strike_sound(unsigned pose, bool oddFrame) {
+  switch(pose) {
+    case 6: case 7: case 15: return CUE_STRIKE;
+    case 12: case 13: case 16: return CUE_HEAVY_STRIKE;
+    default: return oddFrame ? CUE_HEAVY_STRIKE : CUE_STRIKE;
+  }
+}
+
+SoundCue melee_sound(const MeleeScene *scene, unsigned tick) {
+  MeleeMove move = scene->move;
+  unsigned finish;
+  SoundCue last;
+  switch(move) {
+    case FLYING_KICK_DODGE: return tick == 16u+scene->enemyAttacks ? CUE_DODGE : CUE_SILENT;
+    case DROP_DODGE: return tick == 15 ? CUE_DODGE : CUE_SILENT;
+    case UPWARD_DODGE: case RISING_KICK_DODGE: case LAUNCH_DODGE:
+      return tick == 14 ? CUE_DODGE : CUE_SILENT;
+    case FLYING_KICK: case GUARDED_KICK:
+      if(tick != 14u+scene->enemyAttacks) return CUE_SILENT;
+      return scene->powerStrike ? CUE_STRIKE : CUE_HEAVY_STRIKE;
+    case SIDE_KICK: case AIR_COMBO: case GUARDED_SIDE_KICK: case GUARDED_COMBO:
+      finish = 111; last = CUE_HEAVY_STRIKE; break;
+    case DESCENDING_STRIKE: case DESCENDING_COMBO: case CLIMBING_STRIKE:
+    case GUARDED_DESCENT: case GUARDED_CLIMB:
+      finish = 113; last = CUE_STRIKE; break;
+    case RISING_KICK: case GUARDED_RISE:
+      finish = 151; last = CUE_HEAVY_STRIKE; break;
+    case SKY_LAUNCH: case LAUNCH_COMBO: case GUARDED_LAUNCH:
+      finish = 150; last = CUE_HEAVY_STRIKE; break;
+    case DROP_STRIKE: case DROP_COMBO: case GUARDED_DROP:
+      finish = 149; last = CUE_STRIKE; break;
+    case DOWNWARD_STRIKE: case SHORT_FALL: case RECOVERING_FALL: case GUARDED_STRIKE:
+      finish = 157; last = CUE_STRIKE; break;
+    default: return CUE_SILENT;
+  }
+  if(tick == finish && (!melee_is_guard(move) || move == GUARDED_DROP || move == GUARDED_LAUNCH))
+    return last;
+
+  /* The audio command leads the spark by three frames. In the
+   * follow-up replay the enemy starts one frame earlier, reversing
+   * the phase of the alternating strikes. */
+  const Combination *sequence = opening(move);
+  unsigned start = 12-3, pose = 9;
+  for(unsigned i = 0; i < sequence->count && start <= tick; i++) {
+    MeleeStep step = sequence->steps[i];
+    if(start == tick && step.contact)
+      return strike_sound(pose,(tick+scene->enemyAttacks)&1);
+    start += step.delay+2;
+    pose = step.attack;
+  }
+  return CUE_SILENT;
+}
+
 MeleeMove melee_move(unsigned action, bool hit, unsigned grade) {
   /* Basic attack numbers index the Rev 1 action table. */
   static const struct { MeleeMove strike, miss; } moves[] = {

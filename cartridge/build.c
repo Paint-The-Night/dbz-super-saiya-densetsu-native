@@ -295,6 +295,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x28b36, 0x17, NULL},
     {0x28dae, 0x16, NULL},
     {0x28e38, 0x3c, NULL},
+    {0x295f6, 0x30, NULL},
     {0x296d7, 0x16, NULL},
     {0x29701, 0xc8, NULL},
     {0x29c57, 0x136, NULL},

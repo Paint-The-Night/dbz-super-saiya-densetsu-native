@@ -1,5 +1,6 @@
 #ifndef ENGINE_MELEE_H
 #define ENGINE_MELEE_H
+#include "effect_audio.h"
 #include "combat.h"
 #include "landing.h"
 #include "sprites.h"
@@ -82,6 +83,7 @@ bool melee_is_dodge(MeleeMove move);
 bool melee_has_landing(MeleeMove move);
 bool accelerate_kick_message(MeleeScene *scene, unsigned tick);
 unsigned next_kick_offset(const MeleeScene *scene);
+SoundCue melee_sound(const MeleeScene *scene, unsigned tick);
 unsigned melee_duration(const MeleeScene *scene);
 typedef enum { AFTER_MELEE, AFTER_KAMEHAMEHA, AFTER_SHOCKWAVE } RushSource;
 typedef struct {

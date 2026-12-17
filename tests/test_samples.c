@@ -96,10 +96,11 @@ int main(void) {
    * generator starts at a known phase, independently of music. */
   static const SoundCue cues[] = {
     CUE_SHOCK_CHARGE,CUE_SHOCK_HIT,CUE_BEAM_ORB,CUE_BEAM_FLIGHT,CUE_BEAM_HIT,
-    CUE_DODGE,CUE_BARRAGE_FLIGHT,CUE_DEFLECT,CUE_BARRAGE_CAST,CUE_SOLAR_FLARE
+    CUE_DODGE,CUE_BARRAGE_FLIGHT,CUE_DEFLECT,CUE_BARRAGE_CAST,CUE_SOLAR_FLARE,
+    CUE_STRIKE,CUE_HEAVY_STRIKE
   };
   static const unsigned lengths[] = {81600,14506,35200,85866,131657,
-                                     13714,63466,87771,87771,52571};
+                                     13714,63466,87771,87771,52571,10664,6393};
   static uint8_t mix[2*CLIP_CAPACITY];
   static const char *const mixes[] = {
     "c30a7afc2bddc4e56664353c74acb294088ebdb44268401aad9e4a8625936929",
@@ -111,7 +112,9 @@ int main(void) {
     "efc90e17d5e02402c2e009630061f0a36ffe0ef6c00eb54c9050d5971982bb5d",
     "2d1aeda23385c6534a9a7630dc4850ae14adfc52260ac36d38be22159f0f9492",
     "d64882c881892ca32d78e687d5a71a61b6c4a7afaa771a68cdc4ac88faf9f160",
-    "a8c9c0011e0b1bd459130270a1ff34af832e2e8dd5beb2a1e7b573e34b9537b7"
+    "a8c9c0011e0b1bd459130270a1ff34af832e2e8dd5beb2a1e7b573e34b9537b7",
+    "94843d89194911558b36dc2ad4a817d6c69ab29f7b001e52b9ae94b4f5fc7a5e",
+    "da2dd0625a78c0d13d0a245b1308fef7837beaee195c899a3c71e2371b76c68b"
   };
   for(unsigned i = 0; i < sizeof cues/sizeof *cues; i++) {
     render_sound(&clip,1,cues[i]);

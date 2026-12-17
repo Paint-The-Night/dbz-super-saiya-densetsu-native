@@ -600,6 +600,8 @@ damaging hit. Kamehameha plays a rising orb sound, a descending beam
 and a fading explosion on a damaging hit. The rapid-fire attack plays
 four casts and follows the projectiles through hits, deflections and
 dodges. Taiyōken starts its alternating tones one frame before the rays.
+Basic punches, kicks and several combos now play impact and dodge
+sounds. A guarded downward strike stops after the fifth contact.
 The player mixes in mono. A new effect can interrupt an earlier one.
 Music and most other effects are still missing.
 See the [effect renderer](src/engine/effect_audio.c),
@@ -676,7 +678,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**709,124 bytes come from source.** The build copies 339,452 bytes from
+**709,172 bytes come from source.** The build copies 339,404 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

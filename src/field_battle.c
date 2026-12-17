@@ -620,6 +620,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       return advance_finisher(game,false,false);
     } else if(b->sceneLoadFrames) b->sceneLoadFrames--;
     else if(b->meleeFrames) {
+      game->soundCue = melee_sound(&b->melee,melee_duration(&b->melee)-b->meleeFrames+1);
       /* The coastal dive switches into Mode 7 and then reloads the
        * beach. Both switches blank the screen while art transfers. */
       if(!--b->meleeFrames && b->impactFrames && b->landingFrames && b->impact.view == EARTH_WATER)

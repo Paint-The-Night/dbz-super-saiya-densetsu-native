@@ -3765,6 +3765,41 @@ static void test_kamehameha(void) {
 
 /* One uninterrupted run from frame 4340 through 4693. Confirm
  * during printing changes the duration without consuming a roll. */
+/* The first 178 frames of each shot in the follow-up replay.
+ * Keep the full timeline, including silence, so extra hits fail too. */
+static void check_melee_sounds(const FieldGame *start) {
+  static const unsigned actions[] = {0,1,3,4,5,7,8,13,14,15,19,20};
+  static const unsigned grades[] = {0,2,4,5}; /* 5 denotes a miss */
+  static FieldGame replay;
+  uint8_t commands[12*4*2*178] = {0};
+  unsigned count = 0;
+  for(unsigned a = 0; a < 12; a++) {
+    unsigned action = actions[a];
+    for(unsigned g = 0; g < 4; g++) {
+      for(unsigned enemy = 0; enemy < 2; enemy++) {
+        replay = *start;
+        FieldBattle *battle = &replay.battle;
+        MeleeScene *scene = &battle->melee;
+        battle->introFrames = 0;
+        scene->enemyAttacks = enemy;
+        scene->grounded = action == 15 || action == 20;
+        scene->powerStrike = action >= 19;
+        scene->grade = grades[g] == 5 ? 0 : grades[g];
+        scene->move = melee_move(action,grades[g] != 5,scene->grade);
+        battle->meleeFrames = melee_duration(scene);
+        for(unsigned tick = 1; tick < 178 && battle->meleeFrames > 1; tick++) {
+          CHECK(step_field_game(&replay,(FieldControls){.direction=FACE_NONE}));
+          commands[count+tick] = replay.soundCue;
+        }
+        count += 178;
+      }
+    }
+  }
+  char digest[65];
+  dbz_sha256(commands,count,digest);
+  CHECK(!strcmp(digest,"f8b21f931725696d653abc601d42dfb14f108a8dde41f29ce9ddf2ed935b8205"));
+}
+
 static void test_attack_transition(void) {
   static FieldGame game;
   CHECK(start_field_game(&game));
@@ -3779,6 +3814,7 @@ static void test_attack_transition(void) {
     .enemyCard={1,2,4},.hp=80,.ki=12,.power=416,.enemyHp=45,.enemyMaxHp=45,
     .move=DOWNWARD_STRIKE,.stage=EARTH_SEA_STAGE,.grade=4,.damage=37};
   b->meleeFrames = melee_duration(&b->melee);
+  check_melee_sounds(&game);
   RandomStreams rolls = b->rng;
   check_sequence_input(&game,354,56,"13a534d4e03466ded23cec38b6b8683299f61d1edca3770b217f55add83567b0");
   CHECK(!b->introFrames && !b->meleeFrames && !memcmp(&rolls,&b->rng,sizeof rolls));

@@ -22,6 +22,39 @@ enemyOffset = $14c5
 heroes = $0b00
 enemies = $0e00
 
+; The attacker still holds the preceding pose when contact begins.
+; Ignore the facing bit. Other poses alternate with the frame clock.
+.segment "STRIKE_SOUND"
+.org $0595f6
+strikeSound:
+    jsr .loword(attacker)
+    lda $0021,y
+    and #$7f
+    cmp #6
+    beq @strike
+    cmp #7
+    beq @strike
+    cmp #15
+    beq @strike
+    cmp #12
+    beq @heavy
+    cmp #13
+    beq @heavy
+    cmp #16
+    beq @heavy
+    lda $4f
+    lsr
+    bcc @strike
+@heavy:
+    lda #29
+    bra @play
+@strike:
+    lda #28
+@play:
+    jsl $0485b6
+    rts
+.assert * = $059626, error, "strike sound size changed"
+
 .segment "NEXT_SLOT"
 .org $0596d7
 nextSlotX:

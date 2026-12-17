@@ -117,10 +117,10 @@ static void play_note(int16_t *output, unsigned length, unsigned step,
   }
 }
 
-/* Shōgekiha uses the battle song's percussion base. Drums 0..2
+/* Combat uses the battle song's percussion base. Drums 0..2
  * are recordings, and the following sixteen are noise presets.
  * All noise voices share one clock and one 15-bit shift register. */
-enum { BATTLE_DRUM_BASE = 11, IMPACT_OVERLAY = 29, HIT_FRAMES = 34*SOUND_RATE/75 };
+enum { BATTLE_DRUM_BASE = 11, HIT_FRAMES = 34*SOUND_RATE/75 };
 
 typedef struct {
   uint16_t bits;
@@ -217,8 +217,12 @@ static void begin_impact_note(ImpactPart *part, int16_t *tone, unsigned now) {
       uint8_t encoded[2048];
       if(!encode_sample(sound,encoded,sizeof encoded) ||
          !start_sample(&voice,sound,encoded,sizeof encoded)) break;
+      const EffectCursor *cursor = &part->cursor;
+      const SoundEvent *next = cursor->next < cursor->part->count ?
+                               cursor->part->events+cursor->next : NULL;
+      PitchSlide bend = {event->a,sound->tuning,0,next};
       play_note(tone+now,part->next-now,pitch(event->a,0,sound->tuning),
-                part->level,0,now,voice,NULL);
+                part->level,0,now,voice,next && next->action == SOUND_SLIDE ? &bend : NULL);
     }
     return;
   }
@@ -228,26 +232,33 @@ static void begin_impact_note(ImpactPart *part, int16_t *tone, unsigned now) {
 /* Effect 8 starts on voices 7 and 6. One video frame later the game
  * overlays effect 29 on voice 5. The latest noise command sets the
  * frequency used by all active noise voices. */
-static void impact(SoundClip *clip) {
-  ImpactPart parts[] = {
-    {.cursor.part=effect_part(1,CUE_SHOCK_HIT,0)},
-    {.cursor.part=effect_part(1,CUE_SHOCK_HIT,1)},
-    {.cursor.part=effect_part(1,IMPACT_OVERLAY,0),.next=SOUND_RATE/60}
-  };
+static void impact(SoundClip *clip, SoundCue cue) {
+  ImpactPart parts[3] = {{.cursor.part=effect_part(1,cue,0)}};
+  unsigned voices = 1;
+  if(cue == CUE_SHOCK_HIT) {
+    parts[1].cursor.part = effect_part(1,cue,1);
+    parts[2].cursor.part = effect_part(1,CUE_HEAVY_STRIKE,0);
+    parts[2].next = SOUND_RATE/60;
+    voices = 3;
+  }
   int16_t tones[3][HIT_FRAMES] = {{0}};
   Noise noise = {0x4000,1};
   for(unsigned i = 0; i < HIT_FRAMES; i++) {
     int sum = 0;
-    for(unsigned v = 0; v < 3; v++) {
+    for(unsigned v = 0; v < voices; v++) {
       ImpactPart *part = parts+v;
       if(!part->finished && i == part->next) {
         begin_impact_note(part,tones[v],i);
         if(part->period) noise.period = part->period;
       }
+      if(voices == 1 && part->finished) {
+        clip->frames = i;
+        return;
+      }
       sum += tones[v][i];
     }
     int sample = noise_sample(&noise,i);
-    for(unsigned v = 0; v < 3; v++) {
+    for(unsigned v = 0; v < voices; v++) {
       ImpactPart *part = parts+v;
       if(!part->period) continue;
       unsigned age = i-part->start;
@@ -381,8 +392,8 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
     charge(clip);
     return;
   }
-  if(bank == 1 && cue == CUE_SHOCK_HIT) {
-    impact(clip);
+  if(bank == 1 && (cue == CUE_SHOCK_HIT || cue == CUE_STRIKE || cue == CUE_HEAVY_STRIKE)) {
+    impact(clip,cue);
     return;
   }
   /* Bank B uses slot 3 for a looping battle effect. */
