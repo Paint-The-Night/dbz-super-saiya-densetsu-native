@@ -86,27 +86,44 @@ of `tests/follow-up.inputs`. A second test checks seven frames per style against
 made by changing the selected style before the original animation loads.
 The angle table determines the direction of entry and how far the attacker
 turns. Seven styles use black speed lines against the bright background.
-After the 86-frame close-up, a party member’s basic follow-up at grade
-two or higher continues into a second shot if both fighters have the
-required poses. The attacker crosses the screen twice. On the second
-pass the defender reacts, slides out of view and reappears on the
-other side. The scenery uses a repeating gradient with horizontal
-streaks. The attacker's aura and both sprites use the same art as the
-regular attacks. The text panel inserts the current fighters’ names.
+For basic follow-ups at grade two or higher, the attacker crosses
+the screen twice. On the second pass the defender slides out of
+view, reappears and shakes in place. Fighters such as Kaiwareman
+start directly on this shot. Their portraits stay in the message
+panel. Fighters such as Goku get an 86-frame close-up first. The
+player omits the blank interval while the cartridge loads the shot.
 
-The field test compares all 229 frames of Goku’s rush and knockout
-against frames 5172–5400 of `tests/follow-up.inputs`. It also checks
-the 180-frame opening through the recoil. In a second ROM replay,
-setting the defender’s HP at $1443 to 200 before the follow-up damage
-was applied left 111 HP and produced the same 180 frames. The portable
-player then returns to the results panel for a surviving opponent.
-The knockout adds a flashing fade, the opponent’s portrait and a
-defeat message. Watching or skipping consumes no combat rolls.
+The low nibble of the fighter effect at $1D:95CD selects red, blue,
+violet or green speed lines. The high nibble selects the aura. The
+renderer scrolls horizontal streaks sixteen pixels per step and
+alternates the bright and dim gradients. The cartridge writer packs
+the same nine bands into four overlapping groups per palette at
+$10:82BD. The normal damage panel pads the number to three columns.
+The follow-up leaves one space before the number and types one
+digit per frame. When the defender falls, the sprite flashes and
+loses alternating columns while the portrait stays in view.
 
-The player omits the blank loading interval after the close-up.
-Timing for other fighter pairs remains unverified. Enemy follow-ups
-still end at the close-up because their rush uses a different palette
-and camera timing. The battle results panel still handles counters.
+The field test checks all 229 frames of Goku’s rush and knockout
+against frames 5172–5400 of `tests/follow-up.inputs`. The following
+controlled variants use the same inputs. To change the damage, set
+both current HP words ($1403 and $1443) to 2047, then set the damage
+word at $14CF before the defender stops shaking. The test covers 7,
+89, 543 and 1234 damage.
+
+| Attacker and target | Surviving defender | Knockout |
+| --- | ---: | ---: |
+| Goku against Kaiwareman | 282–285 frames | 229 frames |
+| Kaiwareman against Goku | 280–283 frames | 287 frames |
+| Goku on the enemy side against Kaiwareman | 286 frames at 1234 damage | 290 frames |
+
+To reverse the attack, change $14C2 from 8 to 9 on the first read at
+$05:B6B8 after the follow-up succeeds. Swap $1402–141F with $1442–145F.
+For the last row, also swap the identities at $1401 and $1441 and the
+sprite IDs at $1420 and $1460. This keeps Goku’s close-up while the
+camera moves in the other direction. All 3,352 frames in these twelve
+replays matched. Other fighters’ timing still needs checking. Watching
+or skipping the shots consumes no combat rolls. The results panel
+still handles counters.
 
 The portable player handles all 16 basic attacks on a miss, a block
 at grade zero or one, and a hit at grade two, three or four. Actions 14 and 15 share a kick with different

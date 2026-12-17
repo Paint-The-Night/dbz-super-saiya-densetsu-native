@@ -244,5 +244,21 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
     choices[i] = 16*fighter_effects[i].rush+fighter_effects[i].accent;
   out[21] = (Section){0x809fd,sizeof cycles,(const uint8_t *)cycles};
   out[22] = (Section){0xe95cd,sizeof choices,choices};
+  /* Each pair of gradients stores both bright palettes before the
+   * dim ones. Adjacent four-color groups share their boundary band. */
+  static uint8_t gradients[RUSH_GRADIENTS][2][32];
+  static const uint8_t order[4][3] = {{0,1,2},{4,3,2},{4,5,6},{8,7,6}};
+  for(unsigned i = 0; i < RUSH_GRADIENTS; i++) {
+    const RushGradient *g = &rush_gradients[i];
+    for(unsigned dim = 0; dim < 2; dim++) {
+      uint8_t *palette = gradients[i/2*2+dim][i%2];
+      for(unsigned group = 0; group < 4; group++) {
+        word(palette+8*group,g->streak);
+        for(unsigned j = 0; j < 3; j++)
+          word(palette+8*group+2+2*j,g->bands[dim][order[group][j]]);
+      }
+    }
+  }
+  out[23] = (Section){0x802bd,sizeof gradients,(const uint8_t *)gradients};
   return out[20].length && pack_combinations(out+18);
 }

@@ -116,11 +116,12 @@ blow, the defender stops in view. A heavy one sends them into a cliff. A rising 
 one variation, you see the damage there. In another, the fight continues. The attacker vanishes, reappears beside
 the target and knocks them back down. This combination also plays on
 King Kai’s planet. The camera follows the falling fighter toward the
-ground. An extra attack can trigger a fighter close-up. In a party
-member’s basic follow-up, the attacker can fly past the camera and
-rush back through red speed lines. A defeated opponent flashes and
-disappears as the Japanese knockout message appears. These sequences
-contain bright flashes. X skips the animations and Z advances
+ground. On a follow-up, the attacker can fly past the camera and
+rush back through red, blue, violet or green speed lines. Goku gets
+a close-up first. Kaiwareman goes straight into the rush. The message
+box shows the damage if the defender survives. A defeated fighter
+flashes and disappears as the knockout message appears. These
+sequences contain bright flashes. X skips the animations and Z advances
 the turn. Victory preserves experience,
 remaining HP and Ki, and the refilled hand. Defeat restarts this demo.
 
@@ -607,7 +608,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**619,380 bytes come from source.** The build copies 429,196 bytes from
+**619,636 bytes come from source.** The build copies 428,940 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

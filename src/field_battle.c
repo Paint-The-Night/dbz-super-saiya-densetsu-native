@@ -192,17 +192,15 @@ static bool execute_turn(FieldGame *game) {
     unsigned fighter = actor.side == ALLY_TURN ? b->encounter.heroes[actor.slot].type :
                                                 b->encounter.enemies.slots[actor.slot].type;
     b->closeUp = battle_flyer(fighter);
-    if(b->closeUp != FLYER_COUNT) {
-      b->closeUpFrames = FOLLOW_UP_FRAMES;
-      /* The enemy rush has its own camera and palette timing. */
-      unsigned slot = b->last.target;
-      if(!action && actor.side == ALLY_TURN && b->last.reactionDamage.grade >= 2 && slot < ENEMY_SLOTS) {
-        unsigned target = b->encounter.enemies.slots[slot].type;
-        if(can_draw_follow_rush(fighter,target)) {
-          b->rushActor = fighter;
-          b->rushTarget = target;
-          b->rushFrames = b->last.reactionHit.defeated ? FOLLOW_KO_FRAMES : FOLLOW_RUSH_FRAMES;
-        }
+    if(b->closeUp != FLYER_COUNT) b->closeUpFrames = FOLLOW_UP_FRAMES;
+    /* Fighters without a close-up start directly on the rushing shot. */
+    unsigned slot = b->last.target;
+    bool enemy = actor.side == ENEMY_TURN;
+    if(!action && b->last.reactionDamage.grade >= 2 && slot < (enemy ? ALLY_SLOTS : ENEMY_SLOTS)) {
+      unsigned target = enemy ? b->encounter.heroes[slot].type : b->encounter.enemies.slots[slot].type;
+      if(can_draw_follow_rush(fighter,target)) {
+        b->rush = (FollowRush){fighter,target,b->last.reactionDamage.damage,enemy,b->last.reactionHit.defeated};
+        b->rushFrames = follow_rush_duration(&b->rush);
       }
     }
   }

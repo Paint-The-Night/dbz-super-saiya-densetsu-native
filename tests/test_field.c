@@ -4326,25 +4326,38 @@ static void test_field_battles(void) {
   state->allyTarget = false;
   state->impact.view = EARTH_WATER;
   state->last.damage.damage = 0;
-  /* The second pass starts after Goku's close-up. Compare the flight
-   * separately from the knockout so either outcome can end the shot. */
+  /* Follow-up rushes in both directions, including the position and
+   * timing of one through four damage digits and both knockout messages. */
   CHECK(can_draw_follow_rush(F_GOKU,F_KAIWAREMAN));
   CHECK(!can_draw_follow_rush(REV1_ENEMIES,F_KAIWAREMAN));
   CHECK(!can_draw_follow_rush(F_GOKU,REV1_ENEMIES));
-  TurnResult beforeRush = state->last;
-  state->last.actor.side = ALLY_TURN;
-  state->rushActor = F_GOKU;
-  state->rushTarget = F_KAIWAREMAN;
-  state->last.reactionHit.defeated = false;
-  state->rushFrames = FOLLOW_RUSH_FRAMES;
-  check_sequence(&game,FOLLOW_RUSH_FRAMES,
-    "200e295cdd2fe63c550972f623b6c0b8a6b84883bbec8835cf6bf156c43a1281");
-  state->last.reactionHit.defeated = true;
-  state->rushFrames = FOLLOW_KO_FRAMES;
-  check_sequence(&game,FOLLOW_KO_FRAMES,
-    "2bcade265befbe44ec4db9fa6fe9aa4ea7cf495ba1f7855f9d3ec1f51d364e87");
-  CHECK(!state->rushFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
-  state->last = beforeRush;
+  static const struct {
+    unsigned actor, target, damage, frames;
+    bool reverse, defeated;
+    const char *digest;
+  } rushes[] = {
+    {F_GOKU,F_KAIWAREMAN,7,282,false,false,"7b5616bc8d902f15dd7300dccca8f507fe2301e14a5311cc1737aa62bc9a5379"},
+    {F_GOKU,F_KAIWAREMAN,89,283,false,false,"0e02009f69eebad74b5220cf6f9305ab9fb84abadf59385a898a8be35ea53eaa"},
+    {F_GOKU,F_KAIWAREMAN,543,284,false,false,"e56b1dc17c1a50bdc19f9027432946463ee706368fc5735fca46db17a3185381"},
+    {F_GOKU,F_KAIWAREMAN,1234,285,false,false,"0819a995c8d5a6e2f433ae2bf174178834325c38bb429faae338f7329117865b"},
+    {F_GOKU,F_KAIWAREMAN,89,229,false,true,"2bcade265befbe44ec4db9fa6fe9aa4ea7cf495ba1f7855f9d3ec1f51d364e87"},
+    {F_KAIWAREMAN,F_GOKU,7,280,true,false,"1d797e7eae8257ff1ed8ef420f28c13335e9673094a7867f0a9518edf972e9d6"},
+    {F_KAIWAREMAN,F_GOKU,89,281,true,false,"fef29a308a123b377c0ac0ae98041827a354e89aa9ef5a6f1377602cf3f1f526"},
+    {F_KAIWAREMAN,F_GOKU,543,282,true,false,"a9464e5c4b35ab4e21ed63c453599ed09dae010bcfb8eb07363ed259f5ff3a68"},
+    {F_KAIWAREMAN,F_GOKU,1234,283,true,false,"95ffaf8c944ff97d7adad91a82146f05d28da16df6e62b484c5252e5ba9e36c0"},
+    {F_KAIWAREMAN,F_GOKU,74,287,true,true,"30b7b87483140e485a8f29889afa56020a5516a065f0a3a4e5b428a0a638b5aa"},
+    /* Swap the fighter IDs as well to keep the close-up on an enemy rush. */
+    {F_GOKU,F_KAIWAREMAN,1234,286,true,false,"a9202a47a67593394d11bc7c7294165f81475f72ee3e2221871362b8edac15ac"},
+    {F_GOKU,F_KAIWAREMAN,74,290,true,true,"597d52dcff1a466b6c0ada22ff3907c34ff15d72c48049a16ecc95c8ad1e8982"},
+  };
+  for(unsigned i = 0; i < sizeof rushes/sizeof rushes[0]; i++) {
+    state->rush = (FollowRush){rushes[i].actor,rushes[i].target,rushes[i].damage,
+                               rushes[i].reverse,rushes[i].defeated};
+    state->rushFrames = follow_rush_duration(&state->rush);
+    CHECK(state->rushFrames == rushes[i].frames);
+    check_sequence(&game,state->rushFrames,rushes[i].digest);
+    CHECK(!state->rushFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
+  }
   unsigned experience = state->party.heroes[0].experience;
   CHECK(step_field_game(&game, confirm) && fight->menu.step == CHOOSE_CARD);
   CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
@@ -4387,6 +4400,14 @@ static void test_field_battles(void) {
         FieldControls action = confirm;
         action.autoFight = fight->phase == ENTER_COMMANDS;
         CHECK(step_field_game(&game, action));
+        if(state->rushFrames) {
+          CHECK(state->last.followedUp && !state->last.move.id);
+          CHECK(state->rush.enemyAttacks == (state->last.actor.side == ENEMY_TURN));
+          CHECK(state->rush.damage == state->last.reactionDamage.damage);
+          CHECK(state->rush.defeated == state->last.reactionHit.defeated);
+          CHECK(state->rushFrames == follow_rush_duration(&state->rush));
+          CHECK((state->closeUpFrames != 0) == (battle_flyer(state->rush.actor) != FLYER_COUNT));
+        }
         if(state->meleeFrames) {
           CHECK(state->melee.grounded == !game.field.player.flying);
           CHECK(state->melee.stage == state->landingStage && can_draw_melee(&state->melee));
@@ -4462,7 +4483,7 @@ static void test_field_battles(void) {
             check_sequence(&game,FOLLOW_UP_FRAMES,
               "810cdc614909c819b45ebbe4e94c07c24277eb28f8d5f61faf06ff67d505730d");
             if(state->rushFrames) {
-              CHECK(state->rushActor == F_GOKU && render_field_game(&game,screen));
+              CHECK(state->rush.actor == F_GOKU && render_field_game(&game,screen));
               CHECK(step_field_game(&game,(FieldControls){.leave=true}));
             }
           } else CHECK(step_field_game(&game,(FieldControls){.leave=true}));

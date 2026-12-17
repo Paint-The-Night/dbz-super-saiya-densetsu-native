@@ -20,6 +20,12 @@ extern const ContactOffset contact_offsets[CONTACT_SETS][CONTACT_POINTS];
 typedef enum { GOLD_AURA, BLUE_AURA, VIOLET_AURA, AURA_COLORS } AuraColor;
 typedef struct { AuraColor rush; uint8_t accent; } FighterEffects;
 extern const FighterEffects fighter_effects[SHEET_COUNT-1];
+enum { RUSH_GRADIENTS = 4, RUSH_BANDS = 9 };
+typedef struct {
+  uint16_t streak;
+  uint16_t bands[2][RUSH_BANDS];
+} RushGradient;
+extern const RushGradient rush_gradients[RUSH_GRADIENTS];
 extern const uint16_t rush_colors[AURA_COLORS][3][4];
 
 typedef enum {
@@ -51,10 +57,13 @@ bool melee_is_guard(MeleeMove move);
 bool melee_is_dodge(MeleeMove move);
 bool melee_has_landing(MeleeMove move);
 unsigned melee_duration(const MeleeScene *scene);
-enum { FOLLOW_RUSH_FRAMES = 180, FOLLOW_KO_FRAMES = 229 };
+typedef struct {
+  unsigned actor, target, damage;
+  bool enemyAttacks, defeated;
+} FollowRush;
+unsigned follow_rush_duration(const FollowRush *rush);
 bool can_draw_follow_rush(unsigned actor, unsigned target);
-bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, unsigned actor, unsigned target,
-                      bool reverse, unsigned tick);
+bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, const FollowRush *rush, unsigned tick);
 bool can_draw_melee(const MeleeScene *scene);
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick);

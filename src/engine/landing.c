@@ -1112,7 +1112,7 @@ static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const 
   return true;
 }
 
-static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, unsigned age, unsigned fastAge) {
+static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, unsigned age, unsigned fastAge, bool followUp) {
   NameBuffer storage;
   TextSpan name;
   if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
@@ -1147,15 +1147,16 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
     return true;
   }
 
-  /* The damage occupies at least three columns, including leading spaces. */
+  /* A follow-up always leaves a single space before the number.
+   * Ordinary damage uses at least three columns including padding. */
   unsigned divisor = 1;
   while(damage/divisor >= 10) divisor *= 10;
   bool fastNumber = delay+2 >= fastAge;
-  if(divisor < 100) {
+  if(followUp || divisor < 100) {
     column++;
     if(delay < fastAge) delay++;
   }
-  if(divisor < 10) column++, delay++;
+  if(!followUp && divisor < 10) column++, delay++;
   while(divisor && column < 24) {
     if(age < ++delay) return true;
     if(fastNumber && divisor > 1) delay--;
@@ -1201,26 +1202,29 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
 /* The first line types the attacking fighter's name at normal speed.
  * The defender's name and the last phrase accelerate on the next line. */
 bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned actor,
-                       unsigned target, bool reverse, unsigned tick) {
+                       unsigned target, bool reverse, bool direct, unsigned tick) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(tick >= 19 && tick < 98) {
+  if(tick >= 19 && tick < (direct ? 95u : 98u)) {
     NameBuffer storage;
     TextSpan name;
     unsigned age = tick-19;
     if(!dialogue_insert(&name,&storage,0x8000|actor) || name.size > 8) return false;
     unsigned end = 8+name.size;
-    if(name.size > age+1) name.size = age+1;
+    unsigned visible = age+1+(direct && age >= 2 ? age-1 : 0);
+    unsigned delay = direct ? 2+name.size/2 : name.size+1;
+    if(name.size > visible) name.size = visible;
     if(!write_card_name(&page,8,24,name)) return false;
-    if(age+8 > end) {
+    if(age >= delay) {
       static const uint8_t again[] = {0x0e,0x2a,0x19}; /* さらに */
-      unsigned count = age+8-end;
+      unsigned count = (age-delay+1)*(direct ? 3 : 1);
       page.tiles[24][end] = 0x2409;
       page.tiles[23][end] = 0x2440;
       if(count > 1 && !write_card_name(&page,end+2,24,(TextSpan){again,count < 4 ? count-1 : 3})) return false;
     }
-    if(age >= end-2) {
-      unsigned time = age-(end-2);
+    unsigned second = delay+(direct ? 3 : 5);
+    if(age >= second) {
+      unsigned time = age-second;
       if(!dialogue_insert(&name,&storage,0x8000|target) || name.size > 8) return false;
       unsigned column = 8+name.size, delay = name.size/2+1;
       if(name.size > 2*(time+1)) name.size = 2*(time+1);
@@ -1234,7 +1238,23 @@ bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
       }
     }
   }
-  if(tick >= 209 && tick < 218) {
+  if(reverse && tick) tick--;
+  if(reverse && tick >= 209 && tick < (direct ? 275u : 279u)) {
+    /* は やられてしまった！！ */
+    static const uint8_t lost[] = {0x27,0x2a,0x2d,0x16,0x0f,0x22,0x37,0x13};
+    NameBuffer storage;
+    TextSpan name;
+    if(!dialogue_insert(&name,&storage,0x8000|target) || name.size > 8 ||
+       !write_card_name(&page,8,24,name)) return false;
+    page.tiles[24][8+name.size] = 0x241d;
+    unsigned age = tick-209;
+    unsigned visible = direct ? age+2 : age < 2 ? 0 : age-1;
+    if(direct && age >= 3) visible += 2*(age-2);
+    if(!direct && age >= 8) visible += 2;
+    if(!write_card_name(&page,14,26,(TextSpan){lost,visible < 8 ? visible : 8})) return false;
+    if(visible >= 9) page.tiles[26][22] = 0x2551;
+    if(visible >= 10) page.tiles[26][23] = 0x2551;
+  } else if(!reverse && tick >= 209 && tick < 218) {
     static const uint8_t defeated[] = {0x27,0x37,0x15,0x0c,0x13}; /* やっつけた */
     NameBuffer storage;
     TextSpan name;
@@ -1249,13 +1269,21 @@ bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
   return draw_result(screen,font,&page,target,tick >= 180,reverse);
 }
 
+bool rush_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
+                       unsigned damage, bool reverse, unsigned age, bool message) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(message && age >= 8 && !damage_message(&page,target,damage,age-8,32,true)) return false;
+  return draw_result(screen,font,&page,target,true,reverse);
+}
+
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
                          unsigned fastAge, bool message, bool allyTarget) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(tick >= 106 && message &&
-     !damage_message(&page,fighter,damage,tick-106,fastAge)) return false;
+     !damage_message(&page,fighter,damage,tick-106,fastAge,false)) return false;
   return draw_result(screen,font,&page,fighter,tick >= 98,allyTarget);
 }
 
