@@ -667,6 +667,76 @@ static void draw_debris(uint8_t screen[][256][3], const LandingTiles *tiles,
     }
 }
 
+/* A light blow slows the camera to two pixels per step in the sky
+ * and five pixels every two steps on the ground. The last updates
+ * take effect partway down the screen. */
+static LandscapeRow recovery_row(unsigned age, unsigned y, bool ally) {
+  unsigned step;
+  switch(age) {
+    case 0: step = 0; break;
+    case 1: step = !ally || y >= 59; break;
+    case 2: step = 1+(y >= (ally ? 103u : 91u)); break;
+    case 3: case 4: step = age-1+(y >= (ally ? 108u : 97u)); break;
+    case 5: step = 4; break;
+    case 6: step = 4+(!ally || y >= 57); break;
+    case 7: step = 5; break;
+    default: step = 6; break;
+  }
+  unsigned ground = step >= 5 ? 10 : step ? (step-1)*5/2 : 0;
+  unsigned sky = 332+2*step;
+  if(ally && y == 108 && (age == 3 || age == 4)) sky -= 2;
+  if(!ally && y == 97 && age == 3) sky = 1;
+  return (LandscapeRow){256,(y+256-13+ground)%256,256,(y+sky)%256,false};
+}
+
+static bool ground_bounce(unsigned age) {
+  return age >= 5 && age < 33 && (age-5)%8 < 4;
+}
+
+bool draw_short_fall(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                     LandingStage stage, FallResult result, bool ally, unsigned age) {
+  if(!screen || !coast || !tiles || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
+  const LandingArt *art = &stages[stage];
+  bool water = result == HIT_WATER;
+  bool recover = result == RECOVER_ABOVE_GROUND;
+  bool shake = water ? (age >= 18 && age < 29) || (age >= 41 && age < 51) ||
+                       (age >= 55 && age < 59) || (age >= 63 && age < 67) : ground_bounce(age);
+  for(unsigned y = 0; y < 168; y++) {
+    LandscapeRow row;
+    if(recover) row = recovery_row(age,y,ally);
+    else {
+      bool first = !age && y < (ally ? 109u : 97u);
+      unsigned sky = first ? 332 : age < (water ? 8u : 2u) ? 338 : 344;
+      unsigned line = y+2*shake;
+      row = (LandscapeRow){256,(line+256-(first ? 13 : 8))%256,256,(line+sky)%256,false};
+    }
+    paint_landscape_row(screen,y,coast,art,coast->shore,row);
+  }
+  if(water && age >= 9) {
+    /* The fighter disappears two frames before the spray rises. */
+    if(age >= 11) draw_debris(screen,tiles,art,age+16,ally);
+    return true;
+  }
+  unsigned width = 32, top = 136;
+  if(!age || (recover && age == 1)) {
+    width = 16;
+    top = 144;
+  } else if(recover) {
+    if(age >= 7) width = ally ? 40 : 48;
+    if(age >= 4) top = age == 4 ? 134 : age < 7 ? 131 : age == 7 ? 129 : 126;
+  } else if(water) {
+    if(age == 8) top = 131;
+  } else if(age >= 2) {
+    /* The shadow follows the landscape one frame later. */
+    bool bounce = ground_bounce(age-1);
+    top = bounce ? 129 : 131;
+    if(bounce) width = ally ? 40 : 48;
+  }
+  if(ally) width += 16;
+  draw_shadow(screen,tiles,128-2*ally-width/2,top+8*ally,width);
+  return true;
+}
+
 typedef struct { int x, y; unsigned tile; } RockPiece;
 typedef struct {
   int x, y, dx, dy, start, count;

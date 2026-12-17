@@ -122,6 +122,21 @@ replay matches 214 frames from 4481–4694. Another test
 varies the two cards and HP readings after frame 4340 and checks
 the bottom 72 lines of frame 4495 for all 46 Kaiwareman HP readings.
 
+Action 3 also has two lighter outcomes. Both share the opening and
+downward pan with grade four. At grade two the camera slows as the
+defender turns upright, just clear of the ground. At grade three the
+defender stays upside down on land as the ground shakes. Over water
+the fighter vanishes two frames before the spray rises. Neither
+outcome uses the separate 97-frame camera dive.
+
+To reproduce these comparisons use the six action 3 landscapes above.
+At $05:B9BD change the first grade of 4 at $14CD to 2 or 3. Leave the
+damage amount at 37 to isolate the animation. The field test checks
+336 frames at grade two, then 346 on land or 396 over water at grade
+three. Both attack directions together cover 8,384 frames through the
+cleared message. The shadow sizes and text timing are based on this
+Goku and Kaiwareman exchange.
+
 Actions 0, 5 and 14 finish with the defender shaking in midair.
 Action 0 starts like the sideways kick in action 4. Action 5 uses
 the same exchange as action 1 as the fighters rise. The camera starts

@@ -113,7 +113,8 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 }
 
 bool melee_has_landing(MeleeMove move) {
-  return move != FLYING_KICK && move != RISING_KICK && move != CLIMBING_STRIKE &&
+  return move != RECOVERING_FALL && move != SHORT_FALL &&
+         move != FLYING_KICK && move != RISING_KICK && move != CLIMBING_STRIKE &&
          move != AIR_COMBO && move != AIR_CHASE && move != AIR_CHARGE && move != AIR_DOUBLE_STRIKE;
 }
 
@@ -125,7 +126,14 @@ static MeleeMove pursuit_path(MeleeMove move) {
   return move;
 }
 
+static FallResult fall_result(const MeleeScene *scene) {
+  if(scene->move == RECOVERING_FALL) return RECOVER_ABOVE_GROUND;
+  return scene->stage == EARTH_SEA_STAGE || scene->stage == NAMEK_SEA_STAGE ? HIT_WATER : HIT_GROUND;
+}
+
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && scene->move == RECOVERING_FALL) return 336;
+  if(scene && scene->move == SHORT_FALL) return fall_result(scene) == HIT_WATER ? 396 : 346;
   if(scene && scene->move == AIR_CHASE) return 460;
   if(scene && scene->move == AIR_CHARGE) return 376;
   if(scene && scene->move == AIR_DOUBLE_STRIKE) return 444;
@@ -152,6 +160,7 @@ bool can_draw_melee(const MeleeScene *scene) {
   unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
   MeleeMove path = pursuit_path(scene->move);
+  if(path == RECOVERING_FALL || path == SHORT_FALL) path = DOWNWARD_STRIKE;
   return supports_poses(actor,path,true) && supports_poses(target,path,false);
 }
 
@@ -818,6 +827,29 @@ static bool status_panel(uint8_t screen[][256][3], const TextFont *font, const M
   return status_portraits(screen,s);
 }
 
+static bool finish_short_fall(uint8_t screen[][256][3], const ChaseTiles *tiles,
+                              const LandingTiles *landing, const TextFont *font,
+                              const MeleeScene *scene, unsigned tick, unsigned age) {
+  bool ally = scene->enemyAttacks;
+  unsigned target = ally ? scene->hero : scene->enemy;
+  FallResult result = fall_result(scene);
+  if(!draw_short_fall(screen,tiles,landing,scene->stage,result,ally,age)) return false;
+  bool water = result == HIT_WATER;
+  bool recover = result == RECOVER_ABOVE_GROUND;
+  if(!water || age < 9) {
+    bool upsideDown = !recover || age < 7;
+    unsigned slot = !recover || age < 2 ? 4 : age < 7 ? 3 : age < 12 ? 4 : 0;
+    MeleePose pose = {slot,120,113,!upsideDown,upsideDown,false};
+    if(!draw_melee_pose(screen,target,ally,pose)) return false;
+  }
+  unsigned start = recover ? 22 : water ? 81 : 45;
+  if(age < start) return status_panel(screen,font,scene);
+  unsigned fastAge = (recover ? 23 : water ? 28 : 2)-ally;
+  unsigned clear = recover ? 328-ally : water ? 387-ally : 339;
+  if(!damage_panel(screen,font,target,scene->damage,age-start+97,fastAge,tick < clear,ally)) return false;
+  return age != start || status_portraits(screen,scene);
+}
+
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
   if(!scene || (unsigned)scene->move >= MELEE_MOVES || !tiles || !font || !screen ||
@@ -826,6 +858,12 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   unsigned target = reverse ? scene->hero : scene->enemy;
   MeleePose poses[2];
   MeleeScene path = *scene;
+  if(scene->move == RECOVERING_FALL || scene->move == SHORT_FALL) {
+    path.move = DOWNWARD_STRIKE;
+    unsigned cut = melee_duration(&path);
+    if(tick >= cut) return finish_short_fall(screen,tiles,landing,font,scene,tick,tick-cut);
+    scene = &path;
+  }
   path.move = pursuit_path(scene->move);
   bool stopInAir = path.move != scene->move;
   if(stopInAir) scene = &path;

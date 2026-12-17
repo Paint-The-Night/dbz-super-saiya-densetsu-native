@@ -3269,6 +3269,34 @@ static void test_field_battles(void) {
     "ed5428c45eaee10b52036e130257243d5a2100784b9f19c76e4ceeefe8856e92",
     "852bf069eb355f1b939edda2cfe89188abd6a5a90922f967bdf4f021577b065d",
   };
+  static const char *const recoveryDigests[] = {
+    "02f81490400c6969496a2effe23fb99e394f32f2b184a3524036c130f6f3e75f",
+    "4789058edf0e3da191b93253f6704c7ab648d9df517f50f18217f7863a2a27b6",
+    "da734db2ab93a274ba7b6198042ecf5b46abf2032ad33ecf7a1ed572e5d13c48",
+    "6bad99ede4db9298dd5067fd0a180b701580ea62cefda91bd0afd8abd44271e6",
+    "d414a27a23f069e36e5a4310a7f966ae4efa585d44470180f3a7b94e1acfb1fb",
+    "d70af3d51428d7cd40c7f4262628b4b13fbd84a9855f9bc60d95670f7d560df6",
+    "6499fc977355f1f0cd995fd7879bd704a3082dd3a2bde6cb279704e973b4a889",
+    "e7bb56561b584395165cd6e5698572fc922c0d4f6a26680496ea438c3a43f7b6",
+    "4519355bba9711f6194dcfe3c8c2a66938b17eb66d4faa69d160513872a38ecc",
+    "fcdb9643dbd1008404189028e2822383a19d63726f7e1edbe3e2a8b557c84c6f",
+    "dbce7593a76a6affa0442c8c8a2daee4185585c7d455e2d2d73dc0c3af6837f0",
+    "0909e1cb1758f40f51cc5bfffc8a3f26f803f2c37208eeb9b76f85ce3a272077",
+  };
+  static const char *const shortFallDigests[] = {
+    "28abc38c22bcf7005f781df9a98b3c4b976b79655c21168fc18d0f010de5e1e2",
+    "1663ab18afd7dfe1045b7b3464f85f4a32ed0534948169f2d7ae989673c71d54",
+    "6eec893b61ffdd19f1e84be9614fa73c5f30aefabdb7cfb81081b4249c61d91e",
+    "950759d5a6538f6cc562819ea91e7a6c0b601c8dae961500e55c33494567db8a",
+    "5dd219cddd74336556a68e9d40c4a3038eacd7845a533b85ec0eb67aa56aa911",
+    "4a9e83ec15971f62cfa961423915d09beb7dd4e9c2632e0857cf3c28b6f48353",
+    "c5d4703375dfcb5a118691726022640d8171a8d79773d230739d83bd3786de48",
+    "bc31cf00e15cd960e6ca5af7f68713d89e2b45fdd36d9149d0307da064c1f754",
+    "d4278e3e324cf38959cbd55228f378071d6acfe506a3924893a6b1d880ccd36d",
+    "39143af674472abfd0fe4102b348c1ccf763e061427b57fb6bf2682a52ff5dc1",
+    "a71c29d334ff02c37a6ab2f5415c1e0e16957a9ad9f194281af4e06ca06c3d45",
+    "e5cf16d76487cc2ca8c5af86da5366d3a8d957bb97d9db422a3083d393e1677e",
+  };
   static const char *const airChaseDigests[] = {
     "0e5e744034bf989b9876964affc60fd8d7fc46a717764eb47b0004da73ab1e2c",
     "8195ab73573af649e9036c1e8a8035d8dca2ebef567446b8f97671831ad738e7",
@@ -3356,6 +3384,8 @@ static void test_field_battles(void) {
     {AIR_COMBO,{278,278},6,airComboDigests,false},
     {CLIMBING_STRIKE,{280,280},5,climbingDigests,true},
     {FLYING_KICK,{180,180},6,airKickDigests,false},
+    {RECOVERING_FALL,{336,336},6,recoveryDigests,false},
+    {SHORT_FALL,{346,346},6,shortFallDigests,false},
     {AIR_CHASE,{460,460},6,airChaseDigests,false},
     {AIR_CHARGE,{376,376},6,airChargeDigests,false},
     {AIR_DOUBLE_STRIKE,{444,444},6,airDoubleDigests,false},
@@ -3379,7 +3409,10 @@ static void test_field_battles(void) {
       state->melee.stage = moves[i].stages <= 5 ? landStages[stage] : (LandingStage)stage;
       CHECK(can_draw_melee(&state->melee));
       state->meleeFrames = melee_duration(&state->melee);
-      CHECK(state->meleeFrames == moves[i].duration[state->melee.enemyAttacks]);
+      unsigned duration = moves[i].duration[state->melee.enemyAttacks];
+      if(moves[i].move == SHORT_FALL && (stage == EARTH_SEA_STAGE || stage == NAMEK_SEA_STAGE))
+        duration = 396;
+      CHECK(state->meleeFrames == duration);
       check_sequence(&game,state->meleeFrames,moves[i].digests[j]);
       CHECK(!state->meleeFrames && state->impactFrames == (hasLanding ? IMPACT_FRAMES : 0));
       CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));

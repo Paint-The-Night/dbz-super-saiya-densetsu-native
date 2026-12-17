@@ -84,7 +84,8 @@ Press F outdoors and fly north for a random encounter. Choose a hero,
 then a card, then the indicated technique or target. Press Z to advance
 through the turns and return to the field. On Earth and Namek, a heavy
 strike can knock a fighter straight down or send them sideways into
-a cliff. A flying kick can leave the defender shaking over the ground
+a cliff. After a lighter downward strike, the defender can recover in
+midair, bounce on land or disappear in a splash. A flying kick can leave the defender shaking over the ground
 or high above the sea while the damage appears below. The fighters
 can also trade blows as they climb from the ground into the clouds.
 In the descending combination their

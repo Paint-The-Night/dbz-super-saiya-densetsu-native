@@ -91,6 +91,10 @@ bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const L
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick);
 
+typedef enum { RECOVER_ABOVE_GROUND, HIT_GROUND, HIT_WATER } FallResult;
+bool draw_short_fall(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                     LandingStage stage, FallResult result, bool allyTarget, unsigned age);
+
 /* Frame zero holds the combat view. Frames 1 through 27 follow the target. */
 bool draw_airborne_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                         LandingStage stage, unsigned target, bool allyTarget, unsigned frame);

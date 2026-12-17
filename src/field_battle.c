@@ -99,7 +99,7 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
   Turn actor = b->last.actor;
-  if(!b->resolved || b->last.move.id || !b->last.score || b->last.damage.grade != 4 ||
+  if(!b->resolved || b->last.move.id || !b->last.score || b->last.damage.grade < 2 ||
      game->building >= 0 || game->objects.map >= MAP_COUNT || gravity_group(battle->group)) return;
   BattleField field = battleFields[game->objects.map];
   BattleSurface surface = battle_surface(&game->terrain.map,game->field.player.position);
@@ -108,7 +108,10 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   const Initiative *turn = ally ? &battle->round.allies[actor.slot] : &battle->round.enemies[actor.slot];
   unsigned action = basic_action(field,surface,level,turn->card.attack,
                                  game->field.player.flying,sample);
-  b->impact = impact_scene(field,surface,action,sample%2 != 0);
+  unsigned grade = b->last.damage.grade;
+  if(grade != 4 && action != 3) return;
+  b->impact = grade == 4 ? impact_scene(field,surface,action,sample%2 != 0)
+                         : (ImpactScene){IMPACT_VIEWS,STRAIGHT_DOWN};
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
   if(b->last.target >= (ally ? ENEMY_SLOTS : ALLY_SLOTS)) return;
   const Terrain *map = &game->terrain.map;
@@ -125,6 +128,8 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   };
   if(action >= sizeof moves/sizeof moves[0]) return;
   MeleeMove move = moves[action];
+  if(grade == 2) move = RECOVERING_FALL;
+  if(grade == 3) move = SHORT_FALL;
   ImpactView view = b->impact.view;
   if(!melee_has_landing(move)) {
     if(field == EARTH_FIELD) view = surface == SEA_CELL ? EARTH_WATER : EARTH_LAND;
