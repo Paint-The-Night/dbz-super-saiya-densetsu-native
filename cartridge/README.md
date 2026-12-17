@@ -17,13 +17,20 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
 | $00:96A9–96E6 | 0016A9–0016E6 | 62 | field_events.s, select the survivors and test Goku’s form |
 | $00:9728–972F | 001728–00172F | 8 | Flight roles by growth path |
-| $00:AF13–AF52 | 002F13–002F52 | 64 | Flying Nimbus and cloud palettes |
+| $00:AE6A–AED2 | 002E6A–002ED2 | 105 | Three title credit lines, start prompt and blank prompt |
+| $00:AED3–AF12 | 002ED3–002F12 | 64 | Dim and bright logo colors |
+| $00:AF13–AF44 | 002F13–002F44 | 50 | Flying Nimbus and cloud palettes |
+| $00:AF45–AF7E | 002F45–002F7E | 58 | Subtitle, spark and Dragon Ball palettes |
 | $00:BD87–C089 | 003D87–004089 | 771 | Five ending passages, including Vegeta’s challenge |
 | $00:C259–C26C | 004259–00426C | 20 | Dodoria chase attack patterns |
 | $00:C3D3–C412 | 0043D3–004412 | 64 | Dodoria and party flight colors |
 | $00:C413–C558 | 004413–004558 | 326 | Chase panel and three character poses |
+| $00:C7DA–D13A | 0047DA–00513A | 2,401 | 253 compressed title logo tiles |
 | $00:D13B–D6BF | 00513B–0056BF | 1,413 | Goku and Gohan on the Flying Nimbus |
 | $00:D6C0–DF38 | 0056C0–005F38 | 2,169 | Six cloud sizes |
+| $00:DF39–E749 | 005F39–006749 | 2,065 | Two-bit title font, including 112 tiles shared with the ending |
+| $00:E74A–EA08 | 00674A–006A08 | 703 | Shine, sparks and ten Dragon Balls |
+| $00:EB97–EE96 | 006B97–006E96 | 768 | Logo layout |
 | $00:EE97–EFE2 | 006E97–006FE2 | 332 | Flying Nimbus tile layout |
 | $00:FA73–FAB6 | 007A73–007AB6 | 68 | Chase projectile pointers and poses |
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
@@ -175,6 +182,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0A:D200–D3B6 | 055200–0553B6 | 439 | Launch sky layout |
 | $0A:D9B7–DAE5 | 0559B7–055AE5 | 303 | Namek village sky layout |
 | $0A:E1D0–E3D6 | 0561D0–0563D6 | 519 | Compressed sky map |
+| $0A:E400–ECE8 | 056400–056CE8 | 2,281 | Japanese subtitle and blank tile |
 | $0A:F0A0–F602 | 0570A0–057602 | 1,379 | Fifteen compressed credit pages |
 | $0A:F610–F88A | 057610–05788A | 635 | 31 Dodoria and party tiles |
 | $0B:8000–FFFF | 058000–05FFFF | 32,768 | 64 outdoor pages |
@@ -215,10 +223,17 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 279,922 bytes produced by C. The same definitions drive the
+header and vector bytes, and 288,353 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+[Title packing](title.c) reads the same [artwork](../src/engine/title_art.inc)
+and [lettering](../src/engine/title.c) as the player. The logo uses a
+fixed layout with repeated cells. Editing one of those cells requires
+the same change at every occurrence of that tile. The cloud palette
+ends at its ninth color. The following seven entries belong to the
+subtitle and are emitted once.
 
 [Opening graphics](nimbus.c) use the same [indexed artwork](../src/nimbus_art.inc)
 as the standalone player. The builder deduplicates the riders into 64 tiles
@@ -256,6 +271,9 @@ ties by retaining the first longest match. Inserting the zero-filled
 prefixes in order and replacing full matches preserves the exact
 distances in the original bitstream. When an old node expires, the
 rightmost node of its left subtree replaces it if it has two children.
+After the first 4 KiB, the final lookahead contains bytes from the previous
+lap of the ring buffer. They decide which matching distance wins before
+the last token is shortened. This affects the last two bytes of the logo.
 The compression test exercises four data patterns up to 65,535 bytes,
 including lengths on both sides of the history window boundary.
 

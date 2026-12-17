@@ -14,6 +14,13 @@ static bool round_trip(size_t length) {
 
 int main(void) {
   if(pack_graphics(data, 0, packed) || pack_graphics(data, 65536, packed)) return 1;
+  /* When the 4 KiB buffer wraps, the first byte breaks the tie for
+   * the final nine zeroes. Rev 1 chooses distance 9 instead of 1. */
+  data[0] = 1;
+  if(pack_graphics(data,4096,packed) != 488 || packed[486] != 0x96 || packed[487]) {
+    fprintf(stderr, "Final graphics match lost the wrapped lookahead\n");
+    return 1;
+  }
   const size_t lengths[] = {1, 2, 3, 8, 17, 18, 19, 4077, 4078, 4079, 4096, 14048, UINT16_MAX};
   for(unsigned mode = 0; mode < 4; mode++) {
     uint32_t state = 1;

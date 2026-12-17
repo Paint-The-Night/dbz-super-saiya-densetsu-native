@@ -3,16 +3,6 @@
 #include "../src/nimbus_art.inc"
 #include <string.h>
 
-static bool read_tile(SpriteTile tile, const char *pixels, unsigned stride) {
-  for(unsigned y = 0; y < 8; y++)
-    for(unsigned x = 0; x < 8; x++) {
-      char ink = pixels[y*stride+x];
-      if(ink != '.' && (ink < 'A' || ink > 'O')) return false;
-      tile[y][x] = ink == '.' ? 0 : ink-'A'+1;
-    }
-  return true;
-}
-
 /* The map stores each row as two 32-tile screens. The riders straddle
  * the seam. Repeated tiles share their first slot, including blank 0. */
 static bool riders(SpriteTile tiles[64], uint8_t map[2048]) {
@@ -20,7 +10,7 @@ static bool riders(SpriteTile tiles[64], uint8_t map[2048]) {
   for(unsigned row = 0; row < 11; row++)
     for(unsigned column = 0; column < 9; column++) {
       SpriteTile tile = {0};
-      if(!read_tile(tile,&nimbus[row*8][column*8],sizeof nimbus[0])) return false;
+      if(!read_indexed_tile(tile,&nimbus[row*8][column*8],sizeof nimbus[0])) return false;
       unsigned id = 0;
       while(id < used && memcmp(tiles[id],tile,sizeof tile)) id++;
       if(id == used) {
@@ -50,7 +40,7 @@ static bool clouds(SpriteTile tiles[160]) {
         for(unsigned dy = 0; dy < 2; dy++)
           for(unsigned dx = 0; dx < 2; dx++) {
             const char *pixels = art[i].pixels+(y+8*dy)*(size+1)+x+8*dx;
-            if(!read_tile(tiles[first+dy*16+dx],pixels,size+1)) return false;
+            if(!read_indexed_tile(tiles[first+dy*16+dx],pixels,size+1)) return false;
           }
       }
   }
@@ -58,12 +48,12 @@ static bool clouds(SpriteTile tiles[160]) {
 }
 
 bool pack_nimbus(Section out[NIMBUS_SECTIONS]) {
-  static uint8_t colors[64], actors[PACKED_CAPACITY(2048)];
+  static uint8_t colors[50], actors[PACKED_CAPACITY(2048)];
   static uint8_t sky[PACKED_CAPACITY(5120)], layout[PACKED_CAPACITY(2048)];
   SpriteTile actorTiles[64] = {0}, cloudTiles[160] = {0};
   uint8_t map[2048] = {0};
   if(!riders(actorTiles,map) || !clouds(cloudTiles)) return false;
-  for(unsigned i = 0; i < 32; i++) {
+  for(unsigned i = 0; i < sizeof colors/2; i++) {
     uint16_t color = i < 16 ? nimbusPalette[i] : cloudPalette[i-16];
     colors[i*2] = color;
     colors[i*2+1] = color>>8;

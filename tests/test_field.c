@@ -2975,24 +2975,29 @@ static void test_field_battles(void) {
   CHECK(victories && retreats && escapes && failures);
 }
 
-/* With no controller input the cartridge displays the cloud flight and
- * logo projection on frames 190 through 1214. Hash the sequence of
- * lowercase RGB frame digests so the test needs no external image files. */
-static void test_cloud_flight(void) {
-  static FieldGame game;
+/* Hash the sequence of lowercase RGB frame digests so the test needs
+ * no external image files. Both ranges are from a boot without input. */
+static void check_sequence(FieldGame *game, unsigned frames, const char *expected) {
   static FieldScreen screen;
   static uint8_t hashes[1025*64+1];
   char digest[65];
-  CHECK(start_title(&game));
-  for(unsigned tick = 0; tick < 1025; tick++) {
-    CHECK(game.opening == CLOUD_FLIGHT);
-    CHECK(render_field_game(&game,screen));
+  CHECK(frames <= 1025);
+  for(unsigned tick = 0; tick < frames; tick++) {
+    CHECK(render_field_game(game,screen));
     dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*tick);
-    CHECK(step_field_game(&game,(FieldControls){0}));
+    CHECK(step_field_game(game,(FieldControls){0}));
   }
-  dbz_sha256(hashes,sizeof hashes-1,digest);
-  CHECK(!strcmp(digest,"e261bb16427bca709e6e7b61992bfecadecc08ca59c5998e1256dad36ffdee8a"));
+  dbz_sha256(hashes,frames*64,digest);
+  CHECK(!strcmp(digest,expected));
+}
+
+static void test_cloud_flight(void) {
+  static FieldGame game;
+  CHECK(start_title(&game) && game.opening == CLOUD_FLIGHT);
+  /* Frames 190–1214, then 1215–1726 up to the idle demo transition. */
+  check_sequence(&game,1025,"e261bb16427bca709e6e7b61992bfecadecc08ca59c5998e1256dad36ffdee8a");
   CHECK(game.opening == TITLE_SCREEN && !game.openingTick);
+  check_sequence(&game,512,"2741cc9dac91d56612b0f9c1739869133515c2f07c2ba48c031b3482cba32e9f");
 }
 
 /* Cartridge captures with tests/start-game.inputs, skipping the flight. */

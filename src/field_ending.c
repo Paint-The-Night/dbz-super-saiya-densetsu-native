@@ -1,5 +1,6 @@
 #include "field_game.h"
 #include "engine/ending.h"
+#include "engine/title.h"
 #include "engine/graphics.h"
 #include <string.h>
 #include "ending_art.inc"
@@ -75,8 +76,8 @@ static bool captions(const FieldGame *game, FieldScreen screen, unsigned tick) {
       unsigned cell = text.tiles[y/8][x/8];
       unsigned tile = cell&255;
       if(tile <= 1) continue;
-      unsigned ink = closingFont[tile][0][0] ?
-        (unsigned)(closingFont[tile][y%8][x%8]-'0') : game->font.pixels[tile][y%8][x%8];
+      unsigned ink = tile >= 0x90 ? (unsigned)(titleFont[tile][y%8][x%8]-'0') :
+        tile == 0x8a ? (unsigned)(creditGlyph[y%8][x%8]-'0') : game->font.pixels[tile][y%8][x%8];
       color_pixel(screen[y][x], colors[(cell>>10)&3][ink]);
     }
   }

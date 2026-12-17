@@ -20,9 +20,13 @@ update and presents a 256 by 240 RGB image. Its 60 Hz clock is approximate.
 The player opens with Goku and Gohan on the Flying Nimbus. The cloud
 paths use the same sine table as the ending and a separate random seed.
 The logo rises from the horizon using a depth calculation per scanline.
-The native test compares all 1,025 frames before the title animation
-against a digest from the original game without controller input.
-Confirm skips the flight. The title waits for input without the idle demo. `src/field_opening.c` animates separate logo layers,
+The native test compares the first 1,025 visible frames and the next
+512 title frames against two digests from the game without controller
+input. This covers frames 190–1726, through the last prompt blink
+before the idle demo transition. Confirm skips the flight. The player
+waits for input on the title without starting the demo.
+
+`src/field_opening.c` animates separate logo layers,
 projects Raditz with interpolated scale and rotation, and draws messages
 692–694 with the shared font and portraits. Confirm advances the current
 scene immediately. Back skips to Earth. The original display sometimes

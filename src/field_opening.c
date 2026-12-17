@@ -1,11 +1,12 @@
 #include "field_strip.h"
 #include "engine/ending.h"
+#include "engine/title.h"
 #include "engine/random.h"
 #include "nimbus_art.inc"
 #include <string.h>
 
 typedef struct { uint8_t x, y, mask; } Streak;
-typedef struct { uint8_t tick, x, y, cell; } Spark;
+typedef struct { uint8_t tick, x, y, cell; bool flipX, flipY; } Spark;
 typedef struct { int tick, scale, tilt, centerX, panX, panY; } FlightPose;
 #include "opening_art.inc"
 
@@ -71,30 +72,49 @@ void step_opening(FieldGame *game, FieldControls controls) {
   }
 }
 
-static void title(FieldScreen screen, unsigned tick) {
-  paint_strip(screen,33,16,sizeof logo[0]-1,COUNT(logo),(const char *)logo,
-              tick < 32 ? unlitColors : logoColors);
+static void title_line(FieldScreen screen, int top, const uint8_t *line, unsigned width) {
+  for(unsigned i = 0; i < width; i++)
+    for(int y = 0; y < 8 && top+y < FIELD_HEIGHT; y++)
+      for(int x = 0; x < 8; x++) {
+        char ink = titleFont[line[i]][y][x];
+        if(ink != '0') color_pixel(screen[top+y][40+i*8+x],ink == '3' ? 32767 : 31744);
+      }
+}
+
+static bool title(FieldScreen screen, unsigned tick) {
+  TitleText text;
+  if(!title_text(&text)) return false;
+  paint_strip(screen,33,16,sizeof titleLogo[0]-1,COUNT(titleLogo),(const char *)titleLogo,
+              (tick < 32 ? titleDim : titleBright)+1);
   /* Ten separate balls fan out from a single point at the left edge. */
   for(int i = 9; i >= 0; i--) {
-    int step = tick < 32 ? (int)tick/4 : 8;
-    int left = step == 8 ? 48+16*i : -8+(56+16*i)*step*10/72;
-    int top = step == 8 ? 129 : 201-10*step;
+    /* Every fourth frame gives each successive ball a one-pixel lead. */
+    int rise = 10*(int)(tick/4) + (tick%4 == 3 ? i : 0);
+    if(rise > 72) rise = 72;
+    int left = -8+(56+16*i)*rise/72;
+    int top = 201-rise;
     for(int y = 0; y < 16; y++)
-      paint_strip(screen,left,top+y,16,1,&balls[y][16*i],ballsColors);
+      paint_strip(screen,left,top+y,16,1,&titleBalls[y][16*i],titleSpriteColors+1);
   }
   for(unsigned i = COUNT(spark); i > 0; i--) {
     Spark s = spark[i-1];
-    if(s.tick == tick) paint_strip(screen,s.x,s.y,8,8,shine[s.cell*8],shineColors);
+    if(s.tick != tick) continue;
+    for(int y = 0; y < 8; y++)
+      for(int x = 0; x < 8; x++) {
+        char ink = titleShine[s.cell][s.flipY ? 7-y : y][s.flipX ? 7-x : x];
+        if(ink != '.') color_pixel(screen[s.y+y][s.x+x],titleSpriteColors[ink-'A'+1]);
+      }
   }
   if(tick > 57) {
     int left = tick < 85 ? 256-8*((int)tick-57) : tick < 91 ? 41+(int)tick-85 : 47;
-    PAINT(subtitle,left,144);
+    paint_strip(screen,left,144,160,40,(const char *)titleSubtitle,titleSubtitleColors+1);
   }
   if(tick >= 90) {
     int top = tick < 146 ? 240-((int)tick-90) : 184;
-    PAINT(copyright,40,top);
+    for(int i = 0; i < 3; i++) title_line(screen,top+16*i,text.credits[i],TITLE_CREDIT_WIDTH);
   }
-  if(tick >= 146 && !(tick&8)) PAINT(pushStart,40,112);
+  if(tick >= 146 && !(tick&8)) title_line(screen,112,text.prompt,TITLE_PROMPT_WIDTH);
+  return true;
 }
 
 static void speed_lines(FieldScreen screen, unsigned tick) {
@@ -215,7 +235,7 @@ static void rising_logo(FieldScreen screen, int tick) {
     int depth = 64+(y-169)*pitch/16;
     if(depth <= 0) continue;
     project_row(screen,y,16384/depth,0,-128,pan-pivot,95,pivot-80,
-                199,109,(const char *)logo,unlitColors);
+                199,109,(const char *)titleLogo,titleDim+1);
   }
 }
 
@@ -285,7 +305,7 @@ bool render_opening(const FieldGame *game, FieldScreen screen) {
       if(tick) riders(screen,tick-1);
       memset(screen[0],0,sizeof screen[0]);
     } else rising_logo(screen,(int)tick-761);
-  } else if(logoScene) title(screen,tick);
+  } else if(logoScene) return title(screen,tick);
   else {
     if(game->opening != RADITZ_DEPARTS)
       speed_lines(screen,tick + (game->opening == OPENING_STORY ? 0 : 6));

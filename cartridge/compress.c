@@ -73,6 +73,11 @@ size_t pack_graphics(const uint8_t *data, size_t length, uint8_t *output) {
   memcpy(dict->bytes+LOOKAHEAD, data, length);
   output[0] = length;
   output[1] = length>>8;
+  /* At EOF the unfilled lookahead retains the previous lap of the
+   * 4 KiB ring. These bytes break ties before the final match is
+   * shortened to the actual number of bytes left in the input. */
+  if(length >= WINDOW+LOOKAHEAD)
+    memcpy(dict->bytes+LOOKAHEAD+length, data+length-(WINDOW+LOOKAHEAD), LOOKAHEAD);
   unsigned cursor = 0;
   size_t used = 2;
   for(unsigned i = LOOKAHEAD; i > 0; i--) insert(dict, i-1);

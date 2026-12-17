@@ -14,6 +14,16 @@ static void write16(uint8_t *p, unsigned value) {
   p[1] = value >> 8;
 }
 
+bool read_indexed_tile(SpriteTile tile, const char *pixels, unsigned stride) {
+  for(unsigned y = 0; y < 8; y++)
+    for(unsigned x = 0; x < 8; x++) {
+      char ink = pixels[y*stride+x];
+      if(ink != '.' && (ink < 'A' || ink > 'O')) return false;
+      tile[y][x] = ink == '.' ? 0 : ink-'A'+1;
+    }
+  return true;
+}
+
 size_t compress_tiles(SpriteTile *tiles, unsigned count, unsigned planes, uint8_t *output) {
   uint8_t data[SKY_TILES*32] = {0};
   if(!count || count > SKY_TILES || (planes != 2 && planes != 4)) return 0;
