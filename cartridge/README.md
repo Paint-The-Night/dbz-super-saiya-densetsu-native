@@ -151,10 +151,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $04:DA58–DE9E | 025A58–025E9E | 1,095 | Flight tile layouts |
-| $05:844E–847A | 02844E–02847A | 45 | reactions.s, continue an unfinished group attack |
+| $05:8403–849E | 028403–02849E | 156 | reactions.s, round announcements, group continuation and Vegeta’s first strike |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
 | $05:8560–8583 | 028560–028583 | 36 | reactions.s, switch both background pages for the next pair |
 | $05:860A–865C | 02860A–02865C | 83 | reactions.s, trigger fear or hidden power on Gohan’s turn |
+| $05:86C0–86DD | 0286C0–0286DD | 30 | reactions.s, queue the first strike message |
 | $05:871D–8729 | 02871D–028729 | 13 | reactions.s, clear the effect slots |
 | $05:8B36–8B4C | 028B36–028B4C | 23 | reactions.s, skip reactions for group attacks |
 | $05:8DAE–8DC3 | 028DAE–028DC3 | 22 | reactions.s, resume the attack or end the turn after Gohan’s message |
@@ -167,6 +168,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:AA2A–AA83 | 02AA2A–02AA83 | 90 | reactions.s, start or continue a group attack |
 | $05:AC03–AC25 | 02AC03–02AC25 | 35 | raditz.s, prepare Goku’s hold |
 | $05:AC26–ACDD | 02AC26–02ACDD | 184 | reactions.s, check Gohan’s level, enemy power and party HP |
+| $05:ACDE–AD8F | 02ACDE–02AD8F | 178 | reactions.s, Vegeta’s refusal, shield and priority check |
+| $05:AD95–AD9C | 02AD95–02AD9C | 8 | reactions.s, Vegeta’s choices by frame |
 | $05:AD9D–ADC6 | 02AD9D–02ADC6 | 42 | reactions.s, load the actor and reuse a selected group target |
 | $05:ADC7–AE94 | 02ADC7–02AE94 | 206 | reactions.s, resolve the target and load the active fighters |
 | $05:AE95–AED6 | 02AE95–02AED6 | 66 | reactions.s, find a fighter by base identity on either side |
@@ -331,7 +334,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 12,168 bytes of assembled code and local tables, 60
+The output contains 12,495 bytes of assembled code and local tables, 60
 header and vector bytes, and 613,375 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

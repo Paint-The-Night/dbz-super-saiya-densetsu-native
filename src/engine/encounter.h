@@ -21,6 +21,7 @@ typedef struct {
 typedef enum { GOHAN_NONE, GOHAN_FEAR, GOHAN_POWER } GohanReaction;
 
 typedef struct {
+  bool vegetaChecked;
   GohanReaction gohan;
   PlannedMove heroes[ALLY_SLOTS], enemies[ENEMY_SLOTS];
   bool ready;
@@ -37,6 +38,7 @@ typedef struct {
 typedef struct {
   BattleRules rules;
   RaditzFight raditz;
+  bool vegetaUsed;
   GohanReaction gohan; /* Reaction already used in this encounter. */
   BattlePhase phase;
   BattleOpening opening;
@@ -84,12 +86,22 @@ typedef struct {
   uint16_t accuracy, effect, followUp, counter;
   uint8_t action; /* Basic attack animation. Techniques select their own action. */
   bool blockReactions;
+  uint8_t frame;
 } TurnInput;
+
+typedef enum { VEGETA_NORMAL, VEGETA_REFUSES, VEGETA_FIRST, VEGETA_SHIELD } VegetaAction;
+typedef struct {
+  VegetaAction action;
+  unsigned slot, shield;
+} VegetaReaction;
+
+VegetaReaction check_vegeta(Encounter *battle, unsigned frame, uint16_t sample);
 
 typedef struct {
   Turn actor;
   unsigned target;
   bool moreTargets, skipped;
+  VegetaReaction vegeta;
   bool gohanAttack, grabbed, struggle, gokuFell;
   GohanReaction gohan; /* Announcement on this turn only. */
   unsigned sharedDamage;

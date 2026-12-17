@@ -456,6 +456,49 @@ static GohanReaction plan_gohan_reaction(const Encounter *b) {
   return GOHAN_NONE;
 }
 
+/* $05:ACDE runs after move planning, before initiative breaks ties.
+ * Refusing can recur. First strike has one opportunity per encounter. */
+VegetaReaction check_vegeta(Encounter *b, unsigned frame, uint16_t sample) {
+  VegetaReaction none = {0};
+  if(b->orders.vegetaChecked) return none;
+  b->orders.vegetaChecked = true;
+  unsigned slot = 0;
+  for(; slot < ALLY_SLOTS; slot++) {
+    const Hero *hero = &b->heroes[slot];
+    if(hero_available(hero) && b->rules.catalog->types[hero->type].identity == F_VEGETA) break;
+  }
+  if(slot == ALLY_SLOTS || b->heroes[slot].type != F_VEGETA80) return none;
+  Initiative *turn = &b->round.allies[slot];
+  if(turn->state == UNCOMMITTED) return none;
+  unsigned phase = frame & 7;
+  if(phase % 3 != 0) {
+    if(b->vegetaUsed) return none;
+    b->vegetaUsed = true;
+    /* Phase four consumes the opportunity without granting priority. */
+    if(phase == 4) return none;
+    return (VegetaReaction){VEGETA_FIRST,slot,0};
+  }
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(i == slot || !hero_available(&b->heroes[i]) || b->round.allies[i].state == UNCOMMITTED)
+      continue;
+    turn->state = UNCOMMITTED;
+    return (VegetaReaction){VEGETA_REFUSES,slot,0};
+  }
+
+  /* The only committed hero cannot simply drop his card. */
+  unsigned start = (sample >> 5) & 3;
+  for(unsigned n = 0; n < ALLY_SLOTS; n++) {
+    unsigned i = (start+n)%ALLY_SLOTS;
+    if(i == slot || !hero_available(&b->heroes[i]) || b->heroes[i].path >= 11) continue;
+    b->round.allies[i].state = ALREADY_ACTED;
+    b->round.allies[i].card = turn->card;
+    turn->state = UNCOMMITTED;
+    return (VegetaReaction){VEGETA_SHIELD,slot,i};
+  }
+  /* The original loops forever if a custom party has no eligible shield. */
+  return none;
+}
+
 static bool plan_moves(Encounter *b, RandomStreams *rng) {
   TacticalView view = {.enemyCount=b->enemies.count, .previousMask=b->previousMask};
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) view.enemyPower[i] = b->enemies.slots[i].power;
@@ -1003,7 +1046,18 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
   }
   TurnResult out = {.actor=b.pendingActor};
   if(out.actor.side == ROUND_OVER) {
-    out.actor = next_turn(&b.round, &rolls);
+    out.vegeta = check_vegeta(&b, input.frame, rolls.first);
+    if(out.vegeta.action == VEGETA_NORMAL) out.actor = next_turn(&b.round, &rolls);
+    else {
+      out.actor = (Turn){ALLY_TURN,out.vegeta.slot};
+      if(out.vegeta.action != VEGETA_FIRST) {
+        out.skipped = true;
+        *battle = b;
+        *rng = rolls;
+        *result = out;
+        return true;
+      }
+    }
     if(out.actor.side == ROUND_OVER) {
       for(unsigned i = 0; i < ALLY_SLOTS; i++) finish_status_round(&b.heroStatus[i]);
       for(unsigned i = 0; i < ENEMY_SLOTS; i++) finish_status_round(&b.enemyStatus[i]);

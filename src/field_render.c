@@ -287,6 +287,11 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     else if(t->gohan == GOHAN_FEAR) strcpy(line, "GOHAN IS TOO SCARED TO ATTACK");
     else if(t->gohan == GOHAN_POWER)
       snprintf(line, sizeof line, "GOHAN UNLEASHES HIS POWER   %u DAMAGE", t->damage.damage);
+    else if(t->vegeta.action == VEGETA_REFUSES) strcpy(line, "VEGETA DOESN'T FEEL LIKE FIGHTING");
+    else if(t->vegeta.action == VEGETA_SHIELD)
+      snprintf(line, sizeof line, "VEGETA USES %s AS A SHIELD", hero_name(&battle->heroes[t->vegeta.shield]));
+    else if(t->vegeta.action == VEGETA_FIRST)
+      snprintf(line, sizeof line, "VEGETA STRIKES FIRST   %u DAMAGE", t->damage.damage);
     else if(t->skipped) snprintf(line, sizeof line, "%s   TURN SKIPPED", name);
     else if(gravity && classify_impact(t->score, t->damage) != DEAL_DAMAGE)
       snprintf(line, sizeof line, "%s   MISS", name);

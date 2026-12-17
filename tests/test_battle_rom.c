@@ -70,7 +70,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
-    if(entry == 0x05ac26 && cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
+    if((entry == 0x05ac26 || entry == 0x05acde) && cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
     if(entry == 0x05860a) {
       if(pc == 0x058651) return;
       if(pc == 0x0593a9) {
@@ -1870,6 +1870,54 @@ static void test_gohan_reaction(void) {
           }
 }
 
+static void test_vegeta_reaction(void) {
+  BattleRules rules = battle_rules(&check.assets);
+  for(unsigned slot = 0; slot < ALLY_SLOTS; slot++)
+    for(unsigned frame = 0; frame < 8; frame++)
+      for(unsigned start = 0; start < 4; start++)
+        for(unsigned mode = 0; mode < 7; mode++) {
+          memset(ram,0,sizeof ram);
+          Encounter b = {.rules=rules,.vegetaUsed=mode == 1};
+          ram[0x14ed] = b.vegetaUsed ? 0x83 : 0;
+          ram[0x4f] = frame;
+          ram[0x2f] = 32*start;
+          for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+            bool vegeta = slot == i;
+            unsigned path = vegeta ? PATH_VEGETA : mode == 5 && i < 5 ? 11 : PATH_GOKU;
+            bool active = vegeta || mode != 6 || i == (slot+8)%ALLY_SLOTS;
+            unsigned form = vegeta ? (mode == 2 ? F_VEGETA79 : F_VEGETA80) : F_GOKU;
+            b.heroes[i] = (Hero){.active=active,.hp=30,.path=path,.type=form};
+            unsigned p = 0xb00+32*i;
+            put_member(p,b.heroes[i]);
+            if(!active || (vegeta ? mode == 3 : mode == 4)) continue;
+            b.round.allies[i] = (Initiative){{i+1,3,2},0,READY_TO_ACT};
+            ram[p+24] = 0x80;
+            ram[p+20] = i+1;
+            ram[p+21] = 3;
+            ram[p+22] = 2;
+          }
+          VegetaReaction v = check_vegeta(&b,frame,ram[0x2f]);
+          run(0x05acde);
+          CHECK(b.vegetaUsed == !!ram[0x14ed]);
+          VegetaAction action = ram[0x14eb] == 0x80 ? VEGETA_REFUSES :
+                                ram[0x14eb] == 0x83 ? VEGETA_SHIELD :
+                                ram[0x14ed] == 0x81 ? VEGETA_FIRST : VEGETA_NORMAL;
+          CHECK(v.action == action);
+          if(action != VEGETA_NORMAL) CHECK(v.slot == slot);
+          if(action == VEGETA_SHIELD) {
+            CHECK(b.heroes[v.shield].type == ram[0x14ec]);
+            CHECK(ram[0xb18+32*v.shield] == 0xf0);
+          }
+          for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+            Initiative t = b.round.allies[i];
+            unsigned p = 0xb00+32*i;
+            CHECK(ram[p+24] == (t.state == UNCOMMITTED ? 0 : t.state == READY_TO_ACT ? 0x80 : 0xf0));
+            CHECK(ram[p+20] == t.card.attack && ram[p+21] == t.card.defense && ram[p+22] == t.card.suit);
+          }
+          CHECK(check_vegeta(&b,frame,0).action == VEGETA_NORMAL);
+        }
+}
+
 static void compare_member(unsigned p, Hero hero) {
   const uint8_t *record = ram+p;
   CHECK(hero.active == ((record[0]&0xc0) != 0));
@@ -3231,6 +3279,7 @@ int main(int argc, char **argv) {
   test_damage_arithmetic();
   test_amount_text();
   test_gohan_reaction();
+  test_vegeta_reaction();
   test_technique_bonus();
   test_damage();
   test_goku_return_time();

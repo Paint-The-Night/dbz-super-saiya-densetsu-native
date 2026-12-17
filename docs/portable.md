@@ -3693,6 +3693,34 @@ test follows each outcome through a second round. The portable
 battle panel reports the reaction in English. The original message
 animation is still pending.
 
+### Vegeta’s opening decision
+
+After Gohan’s check, $05:ACDE looks for the first available Vegeta.
+Only form $50 with a committed card takes this branch. The low three
+bits of the frame counter select the outcome.
+
+| Frame modulo 8 | Decision |
+|---|---|
+| 0, 3, 6 | Refuse if another living hero has a card. Otherwise use an ally as a shield. |
+| 1, 2, 5, 7 | Strike before normal initiative if the opportunity is still available. |
+| 4 | Spend the opportunity and keep normal initiative. |
+
+Refusal and shield checks can recur in later rounds. For a shield,
+bits 5 and 6 of the first random stream choose the starting slot
+without advancing the stream. The search wraps past slot eight and
+skips Vegeta, unavailable heroes and paths 11 or higher. Vegeta
+drops his command. The shield inherits his card as an already spent
+turn and becomes a valid enemy target. With no eligible shield the
+portable engine keeps the ordinary turn after one complete scan.
+The cartridge scan has no exit for this case.
+
+The CPU test compares 2,016 cases across the nine slots, eight
+frame phases, four search origins and seven party or command states.
+The turn tests check target selection and priority against a faster
+enemy. The field player samples its own clock and shows English
+summaries for lines $E8 through $EA. Exact timing of the Japanese
+announcements and later repeat attacks still needs verification.
+
 ### Single-target AI
 
 The encounter chooses targets for enemies and for heroes in automatic

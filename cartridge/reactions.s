@@ -428,9 +428,46 @@ groupMove:
 @done:
     rts
 
-; After each hit keep only group mode, then look for another target.
 .segment "CONTINUE_GROUP"
-.org $05844e
+.org $058403
+roundReactions:
+    jsr .loword(checkGohan)
+    jsr .loword(checkVegeta)
+    ldy #$e8
+    lda vegetaChoice
+    cmp #$80
+    beq @announce
+    cmp #$83
+    bne @resume
+    iny
+@announce:
+    jsl $0593a9
+    lda shieldType
+    sta $1642
+    lda #$80
+    sta $1643
+    jsr $9886
+    lda #$14
+    sta $ab
+    rep #$20
+    lda $08
+    clc
+    adc #heroes
+    tax
+    sep #$20
+    jsr $c1d9
+    sta $153b
+@resume:
+    jsl $1d8b46
+    lda #5
+    sta $b6
+    lda #$ff
+    sta $ac
+    inc $ab
+    rtl
+.assert * = $05844e, error, "round reaction size changed"
+
+; After each hit keep only group mode, then look for another target.
 continueGroup:
     stz $14e4
     stz $1506
@@ -450,7 +487,24 @@ continueGroup:
     sta $03
     jmp .loword(beginShot)
 @newAction:
-@special = $05849f
+    lda vegetaState
+    cmp #$81
+    bne @special
+    inc vegetaState
+    stz $03
+    ldy #0
+@scan:
+    lda heroes+1,y
+    jsr .loword(fighterType)
+    cmp #vegetaType
+    bne @next
+    jmp .loword(beginShot)
+@next:
+    jsr .loword(nextSlot)
+    cpy #9*32
+    bcc @scan
+@special:
+.assert * = $05849f, error, "first strike size changed"
 
 ; Flip the high bit of each 512-pixel background coordinate before
 ; loading the next pair. This preserves the previous shot's pan.
@@ -1718,6 +1772,121 @@ checkGohan:
     sta gohanState
     rts
 .assert * = $05acde, error, "Gohan check size changed"
+
+; Only the guest in form $50 rolls this choice. Refusal can happen
+; repeatedly. Only the other choices set the encounter latch.
+vegetaChoice = $14eb
+shieldType = $14ec
+vegetaState = $14ed
+vegetaType = 15
+checkVegeta:
+    stz vegetaChoice
+    lda #vegetaType
+    jsr .loword(findHero)
+    bne @done
+    lda heroes+1,y
+    cmp #$50
+    bne @done
+    lda heroes+24,y
+    bpl @done
+    sty $08
+    lda #0
+    xba
+    lda $4f
+    and #7
+    tax
+    lda f:vegetaOptions,x
+    sta vegetaChoice
+    cmp #$80
+    beq @refuse
+    lda vegetaState
+    bmi @done
+    lda #$80
+    sta vegetaState
+    lda $4f
+    and #3
+    beq @done
+    inc vegetaState
+    rts
+@refuse:
+    ldy #heroes
+    sty $00
+    stz $02
+    ldy #0
+    jsl countTargets
+    lda result
+    cmp #2
+    bcc @shield
+    ldx $08
+    lda #0
+    sta heroes+24,x
+@done:
+    rts
+@shield:
+    lda #0
+    xba
+    lda random
+    and #$60
+    tay
+    ldx $08
+@scan:
+    cpy $08
+    beq @next
+    lda heroes,y
+    and #$40
+    beq @next
+    lda heroes+28,y
+    cmp #11
+    bcs @next
+    lda heroes+1,y
+    sta shieldType
+    lda #$f0
+    sta heroes+24,y
+    rep #$20
+    lda heroes+20,x
+    sta heroes+20,y
+    sep #$20
+    lda heroes+22,x
+    sta heroes+22,y
+    lda heroes+26,x
+    sta heroes+26,y
+    lda #0
+    sta heroes+24,x
+    bra @announce
+@next:
+    jsr .loword(nextSlot)
+    cpy #9*32
+    bcc @scan
+    ldy #0
+    bra @scan
+@announce:
+    lda #$83
+    sta vegetaChoice
+    rts
+.assert * = $05ad90, error, "Vegeta check size changed"
+
+.segment "VEGETA_OPTIONS"
+.org $05ad95
+vegetaOptions:
+    .byte $80,$81,$82,$80,$81,$82,$80,$81
+
+.segment "VEGETA_MESSAGE"
+.org $0586c0
+vegetaMessage:
+    lda vegetaState
+    cmp #$82
+    bne @done
+    inc vegetaState
+    ldy $14e0
+    bne @queue
+    ldy #$ea
+    sty $14e0
+    bra @done
+@queue:
+    ldy #$ea
+    jsl $0593a9
+@done:
+.assert * = $0586de, error, "Vegeta message size changed"
 
 .segment "FIND_FIGHTER"
 .org $05ae95

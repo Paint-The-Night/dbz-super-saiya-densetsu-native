@@ -187,7 +187,7 @@ static bool execute_turn(FieldGame *game) {
   FieldBattle *b = &game->battle;
   /* Sample the two streams in a fixed order until the animation clock
    * can supply the individual impact and reaction timings. */
-  TurnInput input = {.accuracy=b->rng.first, .blockReactions=gravity_group(b->encounter.group)};
+  TurnInput input = {.frame=game->tick, .accuracy=b->rng.first, .blockReactions=gravity_group(b->encounter.group)};
   input.effect = next_random(&b->rng.second);
   input.followUp = next_random(&b->rng.first);
   input.counter = next_random(&b->rng.second);

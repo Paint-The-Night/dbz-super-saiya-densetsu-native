@@ -1,4 +1,5 @@
 #include "engine/encounter.h"
+#include "engine/growth.h"
 #include "engine/roster.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -156,6 +157,46 @@ static void test_gohan_turns(void) {
       CHECK(play_turn(&battle,&rng,input,&result) && result.actor.side == ENEMY_TURN);
       CHECK(play_turn(&battle,&rng,input,&result) && result.actor.side == ROUND_OVER);
     }
+  }
+}
+
+static void test_vegeta_turns(void) {
+  EnemyType fighters[F_VEGETA80+1] = {types[0],types[1],[F_VEGETA80]=types[0]};
+  fighters[F_VEGETA80].identity = F_VEGETA;
+  MoveList techniques[F_VEGETA80+1] = {moves[0],moves[1],[F_VEGETA80]=moves[0]};
+  EnemyCatalog roster = {.types=fighters,.typeCount=F_VEGETA80+1};
+  BattleRules custom = rules;
+  custom.catalog = &roster;
+  custom.moves = techniques;
+  EnemyParty party = {.count=1,.slots={rival}};
+  party.slots[0].card.attack = 7;
+  Hero heroes[ALLY_SLOTS] = {hero,hero};
+  heroes[0].type = F_VEGETA80;
+  heroes[0].path = PATH_VEGETA;
+  for(unsigned mode = 0; mode < 5; mode++) {
+    PlayerHand hand = {.count=mode == 1 ? 2 : 1,.cards={{2,2,3},{3,3,3}}};
+    Encounter b;
+    RandomStreams rng = {0};
+    heroes[1].active = mode != 4;
+    CHECK(begin_encounter(&b,custom,0,heroes,&party,&hand));
+    confirm_default(&b);
+    if(mode == 1) confirm_default(&b);
+    TurnInput input = {.blockReactions=true,.frame=mode == 2 ? 1 : mode == 3 ? 4 : 0};
+    TurnResult t;
+    CHECK(play_turn(&b,&rng,input,&t));
+    if(mode < 2) {
+      CHECK(t.skipped && t.actor.side == ALLY_TURN && !b.sequence.count);
+      CHECK(t.vegeta.action == (mode ? VEGETA_REFUSES : VEGETA_SHIELD));
+      CHECK(b.round.allies[0].state == UNCOMMITTED);
+      CHECK(b.round.allies[1].state == (mode ? READY_TO_ACT : ALREADY_ACTED));
+      CHECK(play_turn(&b,&rng,input,&t) && t.actor.side == ENEMY_TURN && t.target == 1);
+    } else if(mode == 2) {
+      CHECK(t.vegeta.action == VEGETA_FIRST && t.actor.side == ALLY_TURN && b.vegetaUsed);
+      CHECK(play_turn(&b,&rng,input,&t) && t.actor.side == ENEMY_TURN);
+    } else {
+      CHECK(t.actor.side == ENEMY_TURN && t.target == 0 && b.vegetaUsed == (mode == 3));
+    }
+    CHECK(t.vegeta.action == VEGETA_NORMAL);
   }
 }
 
@@ -615,6 +656,7 @@ int main(void) {
   test_auto();
   test_enemy_tactics();
   test_gohan_turns();
+  test_vegeta_turns();
   test_technique_strength();
   test_counter();
   test_failed_reward();

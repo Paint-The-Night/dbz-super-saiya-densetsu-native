@@ -1987,6 +1987,9 @@ static void face_second_pair(FieldGame *game) {
     for(unsigned i = 0; i < 80 && !game->event.active; i++)
       CHECK(step_field_game(game, (FieldControls){.direction=route ? FACE_NONE : FACE_UP}));
     CHECK(game->event.active && game->event.cursor.event == (route ? 49 : 48));
+    /* Vary the first command frame to cover all three survivor flags
+     * with Vegeta's round-opening decisions enabled. */
+    unsigned wait = route == 1 ? 1 : 3;
     bool fought = false, flanked = false, arrival = false;
     for(unsigned i = 0; i < 1200 && game->event.active; i++) {
       FieldControls input = {.direction=FACE_NONE,.interact=true};
@@ -1995,6 +1998,11 @@ static void face_second_pair(FieldGame *game) {
       Encounter *fight = &game->battle.encounter;
       if(fight->phase != NO_BATTLE) {
         CHECK(fight->group == 78 && fight->storyEscape == ESCAPE_BLOCKED);
+        if(fight->phase == ENTER_COMMANDS && wait) {
+          wait--;
+          CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE}));
+          continue;
+        }
         CHECK(fight->enemies.slots[1].type == F_JEICE && fight->enemies.slots[2].type == F_BURTER);
         CHECK(fight->heroes[6].active && fight->heroes[6].path == PATH_GOKU);
         CHECK(fight->phase != DEFEAT);
