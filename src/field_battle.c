@@ -127,6 +127,7 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
     if(field == EARTH_FIELD) view = surface == SEA_CELL ? EARTH_WATER : EARTH_LAND;
     else if(field == NAMEK_FIELD) view = surface == SEA_CELL ? NAMEK_WATER : NAMEK_LAND;
     else if(field == KAI_FIELD && (move == CLIMBING_STRIKE || move == RISING_KICK ||
+                                   move == GUARDED_CLIMB || move == GUARDED_RISE ||
                                    move == LAUNCH_COMBO || melee_is_dodge(move))) view = KAI_PLANET;
   }
   if(view == IMPACT_VIEWS) return;

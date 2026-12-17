@@ -3927,6 +3927,125 @@ static void test_field_battles(void) {
       CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
     }
   }
+  /* Grade zero can shift individual scroll writes during the climb and descent.
+   * Repeat only the traces whose reference pixels change between grades. */
+  static const struct {
+    unsigned action, grade, frames, stages;
+    const char *digests[12];
+  } blocks[] = {
+    {13,1,279,4,{
+      "138373219e61cb6f569abdef3c3680c5e3ebc59a31d701460dc6c9f75de7708a",
+      "7b901436b7750c20115cd1b18688d8f99d0797a4cb77ffd626a5c39455e5a606",
+      "d27ff65f18002eda25e0166ecfc50528d901971688e9e9f5c052f2a19448f3a6",
+      "7b901436b7750c20115cd1b18688d8f99d0797a4cb77ffd626a5c39455e5a606",
+      "c16b6dc5cd1d65ca88ada5b3d682f1786cc0e4140e1d2092251e846fa747e855",
+      "52d822f44fa36877fc715df9499c5743707bc9d0481dbf15b8c544f7bc492471",
+      "552a18f4e0f671d6c732c49e45c3f9fdc674df8fd29537f746bbfa7702ef73c0",
+      "52d822f44fa36877fc715df9499c5743707bc9d0481dbf15b8c544f7bc492471",
+    }},
+    {0,1,212,6,{
+      "8bc53a8d8484530faef94f859170b169dd31417555757313ef8b0eae9924f9be",
+      "84ab9ec3c809e4550146e4e5cdc4304a0e14cdb37da91f00503d0b7fc0b8fae2",
+      "d641553b4816c7d762e2baaf515959b678f9f6c56684b2386c633c0194d3625d",
+      "161684a35766aa587e554e5abc3f0314f37f334b9813db68da3ef3f8c12caf03",
+      "d641553b4816c7d762e2baaf515959b678f9f6c56684b2386c633c0194d3625d",
+      "161684a35766aa587e554e5abc3f0314f37f334b9813db68da3ef3f8c12caf03",
+      "fe8ae0a9da7455e9ff61d8f80bf7f3c4698e2ef579e19953ab00b83b0b1054d6",
+      "8c9d6d788bb2f3e2355f025db8ccadd0afc0f7eb4c9227373d7099911a0e31a7",
+      "5a8136a188dc2db9ee76dd6aaea9375b9b1ca99d5c0574282d846b32ae9a2cfc",
+      "10a5fd594bc8a96c86fc509e4bb9795449065f938b78022a86560dc8829e8914",
+      "5a8136a188dc2db9ee76dd6aaea9375b9b1ca99d5c0574282d846b32ae9a2cfc",
+      "10a5fd594bc8a96c86fc509e4bb9795449065f938b78022a86560dc8829e8914",
+    }},
+    {4,1,212,4,{
+      "defb90e45d2b1ec2645409a2001e264e35e490c9433f8cc4a77965457a6343ad",
+      "381f992c24cff25d8831f04002279ea3f496c15711af70c596130ef47e8043ee",
+      "6f28daa97733391097b17397b77575c49b409d2d03982a7216befca4b143a58b",
+      "d939da6615e10df564d60e751c7d4ac4ff767a89e796a8ed499d2f06db4da412",
+      "54b2ca618d82ad1d51697701551c341bfbdab9da2ac217647aa699fecb6bf9f2",
+      "6580e7d11b3927d7720f70e8ab35abb7268cd53a05bbfd11cf169757b8a087c2",
+      "3ba716b1fd23f4d8bacc57ac86867da89f3fd12f3634254fef9af47592bb8218",
+      "40bcd29e4ec3218ebd360d8410b80300bbd521eac1346c9e27d21d493c998f0f",
+    }},
+    {5,1,214,5,{
+      "c2fabd10f3054a0be93ba0002af03c571426e58098095839bd510c2cac7342f9",
+      "d8f22d8ab6ea175be2833c494069b364bda30c19c4c37450df920232745b5b24",
+      "73229b297e913a0fb4a1d5a1bdd98b6c3761a1dcbd7bc25ebaa82728193061b4",
+      "0d4b68f1531c6ba95f1ec1b6b65392cc956773b06d9eabc536462a244eb4eb3e",
+      "ddbd508288973275a026045923e1b9c48cac1863dd7e8e05410806c73d61f959",
+      "75660e90f8f5eaaf7a9b36b3b93b9bd666139d8ea0658fc7412a2901f19ad44a",
+      "f506050c47037ee7688bd5920f9cd586ef8651b6e379b25fb8390c680b96d6ad",
+      "e1323375dc54ba756a1ffd16f8792d875c82974ffdde8e4eca98ce6a985a3a7e",
+      "f0716ca5807168d098e891c1bb037f9bb61992a31367de945ccb5b85d992d618",
+      "c86871039d679912c4dc34b2b9755d0a9622205a8656deac9f3a42fe2f4c3bda",
+    }},
+    {1,1,214,4,{
+      "f254289fc926b7ca1bb4066371ecc93f074246d425551abfd657537b421fefd9",
+      "19dc0c4b5a904b4316498a20f1a748f13f327d7b37ad1c41ada38196fdeae296",
+      "7180049e7f9767be3f8f4643f5dafffb0439e392b481de07021f5dafea9dfdc0",
+      "941799a82b983eb4100eef9e6fc275e1d41d49cbd406de28d35ac7468175860a",
+      "17f0b26e5b00ddb38e7e0e72c447b0f1e0fbd9a4d78cf16549d6b9ffaaf6995d",
+      "aa03b701c313597e8078c6de2a393d655ce032a0b0b34bc45da54fcb160aa941",
+      "a88197e7e9e697a2e3dbfd6d6f06971a7416eb3cc68d2859252dd4a18eb165cb",
+      "d7ede7c4eb21835b4ceae2e8a497b54459137659dfafd94e5045698bb3d04168",
+    }},
+    {7,1,246,5,{
+      "eb592de01e7ab07ba7d9f0c037ed91253ca99b0c1cdc1f76c6b533468c9a76eb",
+      "1802db828eb92ffc40ca6c5bc057fd0c6a7f12a8f87905e41f3b2517899faada",
+      "de74fb91816009b38e64f762e42583b606a7f1a6adc6562b19e2a5255c5ce5d6",
+      "b99d1073a99e4a0ba19604bcc48821b05d84a88a2ac00b0db2a507d8e1650135",
+      "3bd6ba50657c1567190366236a2bc7915106d8132eba68dcec1d24f7e62993ea",
+      "578762e14c1fde22814bfb265b882ff35dd463b3f83008efd5c8cc05c6dcddbc",
+      "43c0cf138682c8c49116bd1969090693e618cde1bb2d04ed66e9268dae9afcb3",
+      "da9d86bbfff940544e87671b7ec0ed084805e494381a4f473b256afa9e13a70e",
+      "f71f78932ba7f7d7035b1a6833acd3bc2337f33bfed20f53caec8dbc9e5b0dc0",
+      "cb03f53ab00853389eb8620983d49572aa5b7dee68165193be4e3fc702939a0c",
+    }},
+    {5,0,214,5,{
+      "19ed949acd51850d89a0ff7a4b9f615877368e0e5815122807d82c25d3fe8cd3",
+      "df02ce1ab31148bc8462b7a15a5ea2480254d6924b6eb0b88204f3be280e864e",
+      "b23cb33d24da5af4264b1387bb17ce9db43b7276b3c1c1318550e6c9e06574dd",
+      "f5ffdef050ec1ffab49af97b6b06c751e9974f443845558bb91f02df6b60e375",
+      NULL,
+      "cfda729b61fef0d6a3e5e04b089e23af679d929a4a741d7ceaf9b771dae1f1a1",
+      NULL,
+      "142f38a56564d5921cfce86745f397c4a54935d6b7f7951e279cca8f8957dd4f",
+      "d30ce13719895b7cdbd4ce36fa79d4bb6290974e710bff6fdba039fbb7437ab4",
+      "9379926d57b8bb8265ecb718322aff5053ce62c83c2e48094349d160b62995f0",
+    }},
+    {1,0,214,4,{
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      "81f6e592303dde42db87088310ac303252b221bcfb4be1f65329084ee9de6705",
+      "cf90a1895e5f551e65022c3fb20733689b8271b4ddc2be71915e5bbbaaf412b6",
+      NULL,
+    }},
+  };
+  for(unsigned i = 0; i < sizeof blocks/sizeof blocks[0]; i++) {
+    unsigned action = blocks[i].action, stages = blocks[i].stages;
+    state->melee.grade = blocks[i].grade;
+    state->melee.move = melee_move(action,true,state->melee.grade);
+    CHECK(state->melee.move == melee_move(action,true,0));
+    CHECK(melee_is_guard(state->melee.move));
+    CHECK(!melee_has_landing(state->melee.move));
+    state->melee.grounded = action != 0 && action != 1 && action != 13;
+    state->impactFrames = 0;
+    for(unsigned j = 0; j < 2*stages; j++) {
+      if(!blocks[i].digests[j]) continue;
+      state->melee.enemyAttacks = j >= stages;
+      state->melee.stage = stages <= 5 ? landStages[j%stages] : (LandingStage)(j%stages);
+      CHECK(can_draw_melee(&state->melee));
+      state->meleeFrames = melee_duration(&state->melee);
+      bool earlyCut = action == 13 && state->melee.enemyAttacks && state->melee.stage == EARTH_PLAIN_STAGE;
+      CHECK(state->meleeFrames == (earlyCut ? 277 : blocks[i].frames));
+      check_sequence(&game,state->meleeFrames,blocks[i].digests[j]);
+      CHECK(!state->meleeFrames && !state->impactFrames);
+      CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
+    }
+  }
   for(unsigned i = 0; i < sizeof moves/sizeof moves[0]; i++) {
     state->melee.move = moves[i].move;
     state->melee.grounded = moves[i].grounded;

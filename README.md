@@ -86,14 +86,17 @@ through the turns and return to the field. On Earth and Namek, a heavy
 strike can knock a fighter straight down or send them sideways into
 a cliff. After a lighter downward strike, the defender can recover in
 midair, bounce on land or disappear in a splash. If the defender
-blocks the downward strike, both fighters pull back. When a flying kick
-is blocked, only the defender slides back. On a miss, the defender
+blocks the downward strike, both fighters pull back. After a blocked
+combination they drift apart in the air or hop backward on land.
+When a flying kick is blocked, only the defender slides back.
+On a miss, the defender
 can dodge upward and reappear above the clouds. From the ground,
 the camera follows the climb past the horizon, including outside
 King Kai’s house.
 
 All 16 basic attacks now have animations for misses and for hits
-at damage grades two, three and four. On a light
+at damage grades two, three and four. Nine also have block
+animations for grades zero and one. On a light
 hit, the defender slows down and turns upright. A harder flying kick
 leaves the defender shaking over the ground or high above the sea
 while the damage appears below. The fighters

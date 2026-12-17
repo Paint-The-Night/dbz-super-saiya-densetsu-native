@@ -188,6 +188,36 @@ air and four land stages in both directions give 20 replays of 120
 frames each. The two grades matched across all 4,800 frames, so the
 field test stores one set of digests for both grades.
 
+Five more attacks end with both fighters pulling back on a block.
+The defender moves two frames before the attacker. The camera follows
+the exchange until the block, so the final position determines whether
+they hop apart or drift backward. A blocked climbing strike ends in
+the air even though the fighters started on the ground.
+
+| Action | Start | Retreat | Stages | Frames |
+| --- | --- | --- | ---: | ---: |
+| 0 Air combination | Air | Air | 6 | 212 |
+| 4 Side kick | Ground | Ground | 4 | 212 |
+| 5 Climbing strike | Ground | Air | 5 | 214 |
+| 1 Descending strike | Air | Ground | 4 | 214 |
+| 7 Rising kick | Ground | Ground | 5 | 246 |
+
+Use the same grade override as for the flying kick. Keep the original
+damage value of 37 to isolate the animation. Both grades display the
+no-damage message. With Goku and Kaiwareman each attacking once per
+stage and grade, all 21,104 frames across 96 replays matched the ROM.
+Ten of the 48 pairs differ in the timing of background scroll writes
+during the climb or descent. The field test stores all 48 grade-one
+sequences and the ten distinct grade-zero sequences. Other fighters
+still need timing checks.
+
+For action 13 the attacker holds the first downward blow. The defender
+flips in place, then turns upright before the message appears. The
+camera stays in the air. Use the four land stages with flight enabled.
+The next scene first appears at frame 279, or 277 when Kaiwareman
+attacks on the Earth plain. Both block grades matched across all
+4,460 frames of these 16 replays.
+
 Action 3 also has two lighter outcomes. Both share the opening and
 downward pan with grade four. At grade two the camera slows as the
 defender turns upright, just clear of the ground. At grade three the

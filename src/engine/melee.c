@@ -65,8 +65,12 @@ const ContactOffset contact_offsets[CONTACT_SETS][CONTACT_POINTS] = {
 
 static const Combination *opening(MeleeMove move) {
   switch(move) {
+    case GUARDED_COMBO:
+    case GUARDED_SIDE_KICK:
     case AIR_COMBO:
     case SIDE_KICK: return &combinations[0];
+    case GUARDED_DESCENT:
+    case GUARDED_CLIMB:
     case CLIMBING_STRIKE:
     case DESCENDING_COMBO:
     case DESCENDING_STRIKE: return &combinations[1];
@@ -100,9 +104,20 @@ MeleeMove melee_move(unsigned action, bool hit, unsigned grade) {
   if(!hit) return moves[action].miss;
   MeleeMove move = moves[action].strike;
   if(grade == 4) return move;
-  if(grade < 2 && move == FLYING_KICK) return GUARDED_KICK;
+  if(grade < 2) {
+    switch(move) {
+      case FLYING_KICK: return GUARDED_KICK;
+      case DOWNWARD_STRIKE: return GUARDED_STRIKE;
+      case DROP_STRIKE: return GUARDED_DROP;
+      case AIR_COMBO: return GUARDED_COMBO;
+      case DESCENDING_STRIKE: return GUARDED_DESCENT;
+      case SIDE_KICK: return GUARDED_SIDE_KICK;
+      case CLIMBING_STRIKE: return GUARDED_CLIMB;
+      case RISING_KICK: return GUARDED_RISE;
+      default: return MELEE_MOVES;
+    }
+  }
   if(move == DOWNWARD_STRIKE) {
-    if(grade < 2) return GUARDED_STRIKE;
     if(grade == 2) return RECOVERING_FALL;
     if(grade == 3) return SHORT_FALL;
   }
@@ -128,8 +143,13 @@ static bool pursuit_dodge(MeleeMove move) {
   return move == CHASE_DODGE || move == CHARGE_DODGE || move == DOUBLE_DODGE;
 }
 
+static bool guard_retreat(MeleeMove move) {
+  return move == GUARDED_COMBO || move == GUARDED_SIDE_KICK || move == GUARDED_DESCENT ||
+         move == GUARDED_CLIMB || move == GUARDED_RISE;
+}
+
 bool melee_is_guard(MeleeMove move) {
-  return move == GUARDED_STRIKE || move == GUARDED_KICK;
+  return move == GUARDED_STRIKE || move == GUARDED_KICK || move == GUARDED_DROP || guard_retreat(move);
 }
 
 bool melee_is_dodge(MeleeMove move) {
@@ -159,13 +179,15 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking, bool
     needed[9] = needed[10] = needed[2] = striking;
   } else {
     needed[9] = true;
-    if(move == GUARDED_STRIKE) needed[10] = true;
+    if(melee_is_guard(move)) needed[10] = true;
+    if(move == GUARDED_SIDE_KICK || move == GUARDED_DESCENT || move == GUARDED_RISE)
+      needed[8] = true;
     const Combination *sequence = opening(move);
     for(unsigned i = 0; i < sequence->count; i++) {
       MeleeStep step = sequence->steps[i];
       needed[striking ? step.attack : step.guard] = true;
     }
-    if(striking && move != GUARDED_STRIKE) {
+    if(striking && !melee_is_guard(move)) {
       if(move == SIDE_KICK || move == AIR_COMBO) needed[12] = true;
       else if(move == DESCENDING_STRIKE || move == DESCENDING_COMBO || move == CLIMBING_STRIKE || move == CHASE_STRIKE) needed[6] = true;
       else if(move == DOUBLE_STRIKE) needed[2] = needed[16] = true;
@@ -213,6 +235,12 @@ unsigned melee_duration(const MeleeScene *scene) {
     (scene->move == FLYING_KICK_DODGE ? 1+scene->enemyAttacks : 0);
   if(scene && scene->move == GUARDED_STRIKE) return 264;
   if(scene && scene->move == GUARDED_KICK) return 120;
+  if(scene && scene->move == GUARDED_DROP)
+    return scene->enemyAttacks && scene->stage == EARTH_PLAIN_STAGE ? 277 : 279;
+  if(scene && guard_retreat(scene->move)) {
+    if(scene->move == GUARDED_RISE) return 246;
+    return scene->move == GUARDED_COMBO || scene->move == GUARDED_SIDE_KICK ? 212 : 214;
+  }
   if(scene && scene->move == RECOVERING_FALL) return 336;
   if(scene && scene->move == SHORT_FALL) return fall_result(scene) == HIT_WATER ? 396 : 346;
   if(scene && scene->grade == 2) {
@@ -251,6 +279,7 @@ bool can_draw_melee(const MeleeScene *scene) {
   uint16_t card[6][4];
   if(!scene || (unsigned)scene->move >= MELEE_MOVES) return false;
   bool kai = (scene->grounded && melee_is_dodge(scene->move) && !pursuit_dodge(scene->move)) ||
+             scene->move == GUARDED_RISE || scene->move == GUARDED_CLIMB ||
              scene->move == SKY_LAUNCH || scene->move == LAUNCH_COMBO ||
              scene->move == RISING_KICK || scene->move == CLIMBING_STRIKE;
   if((unsigned)scene->stage >= (kai ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
@@ -258,7 +287,7 @@ bool can_draw_melee(const MeleeScene *scene) {
   unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
   MeleeMove path = pursuit_path(scene->move);
-  if(path == DROP_COMBO) path = DROP_STRIKE;
+  if(path == DROP_COMBO || path == GUARDED_DROP) path = DROP_STRIKE;
   if(path == LAUNCH_COMBO) path = SKY_LAUNCH;
   if(path == RECOVERING_FALL || path == SHORT_FALL) path = DOWNWARD_STRIKE;
   return supports_poses(actor,path,true,false) && supports_poses(target,path,false,pursuit_dodge(scene->move));
@@ -1101,6 +1130,92 @@ static bool guarded_kick(uint8_t screen[][256][3], const ChaseTiles *tiles,
   return tick != start || status_portraits(screen,scene);
 }
 
+/* On land both fighters hop backward. The defender starts two frames
+ * earlier. The pauses keep the fighters in step as they touch down. */
+static MeleePose retreat_pose(bool striking, bool hero, bool land, bool descent,
+                              unsigned age, unsigned *height) {
+  static const uint8_t hops[2][12] = {
+    {1,1,2,3,3,4,4,5,6,7,8,9}, {1,2,2,3,3,4,5,6,7,8,9,9}
+  };
+  int step, y = 113, offset = hero ? 2 : 3;
+  unsigned slot;
+  if(land) {
+    step = age < 12 ? hops[striking][age] : 9;
+    int lift = step < 4 ? step : step < 7 ? 3 : 9-step;
+    slot = step < 4 ? 10 : 8;
+    y += (slot == 10 ? offset : -offset)-6*lift;
+    *height = lift == 3 ? 2 : lift > (descent ? 0 : 1);
+  } else {
+    step = age >= 8 ? 8 : age+1-(age >= (striking ? 7u : 1u));
+    slot = age < 10 ? 10 : 5;
+    if(slot == 10) y += offset;
+  }
+  return (MeleePose){slot,striking ? 112-6*step : 136+6*step,y,!striking,false,false};
+}
+
+static bool draw_guard_retreat(uint8_t screen[][256][3], const ChaseTiles *tiles,
+                               const LandingTiles *landing, const TextFont *font,
+                               const MeleeScene *scene, unsigned tick) {
+  bool reverse = scene->enemyAttacks, kai = scene->stage == KAI_HOUSE_STAGE;
+  bool descent = scene->move == GUARDED_DESCENT, climb = scene->move == GUARDED_CLIMB;
+  bool rise = scene->move == GUARDED_RISE;
+  bool land = descent || rise || scene->move == GUARDED_SIDE_KICK;
+  unsigned start = rise ? 145 : descent || climb ? 114 : 112;
+  unsigned target = reverse ? scene->hero : scene->enemy;
+  if(!landing) return false;
+  /* Before the block, keep the original camera and shadows. */
+  if(tick < start && (climb || descent)) {
+    KickCamera camera = descent ? KICK_DESCENT : scene->grade ? KICK_CLIMB_LIGHT : KICK_CLIMB;
+    if(!draw_kick_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,
+                       reverse,camera,scene->grounded,tick,scene->grade)) return false;
+  } else if(tick < start && rise) {
+    if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,true)) return false;
+  } else if(!draw_retreat_view(screen,tiles,landing,scene->stage,land,descent)) return false;
+
+  for(unsigned side = 0; side < 2; side++) {
+    bool striking = side != reverse;
+    unsigned fighter = side ? scene->hero : scene->enemy;
+    unsigned first = start+2*striking, height = 0;
+    MeleePose pose = tick < first ? approach_actor(striking,reverse,tick,scene->move)
+                                 : retreat_pose(striking,side,land,descent,tick-first,&height);
+    if(land && (tick >= start || (!descent && !rise)))
+      elevated_shadow(screen,landing,fighter,!side,reverse,pose.x,height,descent ? 2 : 0);
+    if(!draw_melee_pose(screen,fighter,reverse,pose)) return false;
+  }
+  unsigned message = start+12+land;
+  if(tick < message) {
+    if(tick < start) spark(screen,tick,target,reverse,scene->move);
+    return status_panel(screen,font,scene);
+  }
+  unsigned fast = rise || climb ? 5+reverse+kai : descent ? 4+2*reverse : 7+(!land && reverse);
+  unsigned clear = message+82-reverse-descent-((rise || climb) && !kai);
+  if(!damage_panel(screen,font,target,0,tick-message+97,fast,tick < clear,reverse)) return false;
+  return tick != message || status_portraits(screen,scene);
+}
+
+/* A blocked drop stops at the first blow. The defender turns upside
+ * down in place and recovers without the camera following a fall. */
+static bool guarded_drop(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
+                         const TextFont *font, const MeleeScene *scene, unsigned tick) {
+  bool reverse = scene->enemyAttacks;
+  unsigned target = reverse ? scene->hero : scene->enemy;
+  unsigned actor = reverse ? scene->enemy : scene->hero;
+  unsigned time = tick-2*reverse;
+  unsigned slot = time < 152 || time >= 173 ? 0 : time < 157 || time >= 168 ? 4 : 3;
+  bool inverted = slot == 3;
+  if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,0)) return false;
+  MeleePose attacker = {tick < 152 ? 14 : 15,112,tick < 152 ? 113 : 115+reverse,false,false,false};
+  MeleePose defender = {slot,136,113,!inverted,inverted,false};
+  if(!draw_melee_pose(screen,actor,reverse,attacker) || !draw_melee_pose(screen,target,reverse,defender)) return false;
+  if(time < 183) {
+    if(tick >= 152 && tick < 161u+reverse)
+      spark(screen,tick+8,target,reverse,DROP_STRIKE);
+    return status_panel(screen,font,scene);
+  }
+  if(!damage_panel(screen,font,target,0,time-183+97,12-reverse,tick < 268,reverse)) return false;
+  return time != 183 || status_portraits(screen,scene);
+}
+
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
   if(!scene || (unsigned)scene->move >= MELEE_MOVES || !tiles || !font || !screen ||
@@ -1108,6 +1223,7 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   bool reverse = scene->enemyAttacks;
   unsigned target = reverse ? scene->hero : scene->enemy;
   MeleePose poses[2];
+  if(guard_retreat(scene->move)) return draw_guard_retreat(screen,tiles,landing,font,scene,tick);
   if(scene->move == GUARDED_KICK) return guarded_kick(screen,tiles,landing,font,scene,tick);
   MeleeScene path = *scene;
   if(pursuit_dodge(scene->move)) {
@@ -1117,7 +1233,8 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     path.move = pursuit_path(scene->move);
     scene = &path;
   }
-  if(scene->move == DROP_COMBO) {
+  if(scene->move == GUARDED_DROP && tick >= 147) return guarded_drop(screen,tiles,landing,font,scene,tick);
+  if(scene->move == DROP_COMBO || scene->move == GUARDED_DROP) {
     path.move = DROP_STRIKE;
     scene = &path;
   } else if(scene->move == LAUNCH_COMBO) {
