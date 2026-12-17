@@ -1243,6 +1243,78 @@ static void piccolos_training(FieldGame *game) {
   }
 }
 
+static void face_frieza(FieldGame *game, bool vegeta) {
+  static FieldScreen screen;
+  FieldParty *party = &game->battle.party;
+  if(!vegeta) {
+    for(unsigned i = 0; i < ALLY_SLOTS; i++)
+      if(party->heroes[i].path == PATH_VEGETA) party->heroes[i].hp = 0;
+  }
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.toggleFlight=true}));
+  for(unsigned i = 0; i < 1600 && !game->event.active; i++) {
+    WorldPoint at = game->field.player.position;
+    game->field.clock.countdown = 255;
+    FieldControls input = {.direction=FACE_NONE};
+    if(!game->field.animating) {
+      if(at.y > 1200) input.direction = at.x < 1152 ? FACE_RIGHT : FACE_UP;
+      else if(at.x > 896) input.direction = FACE_LEFT;
+      else if(at.y > 580 || !game->field.player.flying) input.direction = FACE_UP;
+      else input.toggleFlight = true;
+    }
+    CHECK(step_field_game(game, input));
+  }
+  CHECK(game->event.active && game->event.cursor.event == 54);
+  CHECK(!game->field.player.flying);
+  bool intro = false, fought = false, piccolo = false;
+  static FieldGame beforeFight;
+  for(unsigned i = 0; i < 600 && game->event.active; i++) {
+    FieldControls input = {.direction=FACE_NONE,.interact=true};
+    Encounter *fight = &game->battle.encounter;
+    if(game->talk.visible) {
+      if(game->event.cursor.event == 54) {
+        CHECK(game->talk.cursor.script == (vegeta ? 252 : 367));
+        intro = true;
+      }
+      if(game->talk.cursor.script == 257) piccolo = true;
+    } else if(fight->phase != NO_BATTLE) {
+      CHECK(fight->group == 83 && fight->storyEscape == ESCAPE_BLOCKED);
+      CHECK(fight->enemies.slots[0].type == F_FRIEZA1);
+      if(!fought) {
+        beforeFight = *game;
+        CHECK(fight->enemies.slots[0].hp == 500);
+        /* A weak Gohan falls before his companions. */
+        fight->heroes[0].hp = 1;
+        for(unsigned j = 0; j < 100 && fight->phase != DEFEAT; j++) {
+          bool autoFight = fight->phase == ENTER_COMMANDS;
+          CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.autoFight=autoFight,
+                                                     .interact=!autoFight}));
+        }
+        CHECK(fight->phase == DEFEAT && !fight->heroes[0].hp);
+        *game = beforeFight;
+        /* Match the boosted party used in the Rev 1 victory trace. */
+        for(unsigned j = 0; j < ALLY_SLOTS; j++)
+          if(fight->heroes[j].path < PATH_DENDE) fight->heroes[j].power = 1300000;
+      }
+      CHECK(fight->phase != DEFEAT);
+
+      fought = true;
+      input.autoFight = fight->phase == ENTER_COMMANDS;
+      input.interact = !input.autoFight;
+    }
+    CHECK(step_field_game(game, input));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(intro && fought && piccolo && !game->event.active);
+  CHECK(game->field.player.position.x == 2240 && game->field.player.position.y == 1256);
+  CHECK(party->heroes[0].path == PATH_PICCOLO && hero_available(&party->heroes[0]));
+  CHECK(game->look.overridePlayer && game->look.playerKind == 2);
+  CHECK(story_party_count(party) == (vegeta ? 1 : 2));
+  if(!vegeta) {
+    CHECK(party->heroes[1].path == PATH_KRILLIN && hero_available(&party->heroes[1]));
+    CHECK(party->heroes[1].hp == party->heroes[1].maxHp);
+  }
+}
+
 static void summon_porunga(FieldGame *game) {
   static FieldScreen screen;
   static FieldGame checkpoint;
@@ -1251,6 +1323,12 @@ static void summon_porunga(FieldGame *game) {
   checkpoint = *game;
   for(unsigned trial = 0; trial < 3; trial++) {
     *game = checkpoint;
+    if(trial == 2) {
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        Hero *member = &game->battle.party.heroes[i];
+        if(member->path == PATH_KRILLIN) member->hp = 0;
+      }
+    }
     bool duel = false, wish = false, landing = false, choice = false;
     unsigned last = 0;
     for(unsigned i = 0; i < 2200 && game->event.active; i++) {
@@ -1281,10 +1359,11 @@ static void summon_porunga(FieldGame *game) {
     CHECK(game->objects.map == 22 && game->field.player.position.x == 1136 &&
           game->field.player.position.y == 2480 && !game->field.player.flying);
     CHECK(game->battle.party.heroes[0].path == PATH_GOHAN);
-    CHECK(game->battle.party.heroes[6].path == PATH_DENDE);
+    CHECK(game->battle.party.heroes[trial == 2 ? 5 : 6].path == PATH_DENDE);
     CHECK(game->inventory.count == checkpoint.inventory.count-7+(trial != 0));
     if(trial) CHECK(game->inventory.cards[game->inventory.count-1].type ==
                     (trial == 1 ? CARD_PORUNGA : CARD_TAIL));
+    if(trial) face_frieza(game, trial == 1);
   }
 }
 

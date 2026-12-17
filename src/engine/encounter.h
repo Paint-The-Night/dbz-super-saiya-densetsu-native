@@ -189,6 +189,10 @@ bool swap_story_roster(StoryRoster *roster, FieldParty *party, uint8_t *count,
                        const uint32_t powers[GROWTH_PATHS], WorldPoint position,
                        WorldPoint arrival);
 enum { PICCOLO_FIRST_LEVEL = 33, PICCOLO_POWER_ROWS = 8 };
+/* Capture the five possible companions before the first Frieza battle.
+ * Fighters who fall in that battle stay with Gohan. */
+uint8_t prepare_frieza_arrival(const FieldParty *party, uint8_t flags[32], uint8_t companions[5]);
+
 /* Apply after the ordinary battle return. Companions exclude Piccolo. */
 bool regroup_piccolo(FieldParty *party, BattleRules rules, uint8_t *count,
                      const uint8_t *companions, unsigned size,

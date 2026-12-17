@@ -1,4 +1,5 @@
 #include "field_game.h"
+#include "engine/growth.h"
 
 bool enter_battle_region(FieldGame *game) {
   FieldBattle *b = &game->battle;
@@ -82,7 +83,8 @@ static void move_cursor(Encounter *battle, Facing key) {
   }
 }
 
-static bool execute_turn(FieldBattle *b) {
+static bool execute_turn(FieldGame *game) {
+  FieldBattle *b = &game->battle;
   /* Sample the two streams in a fixed order until the animation clock
    * can supply the individual impact and reaction timings. */
   TurnInput input = {.accuracy=b->rng.first, .blockReactions=gravity_group(b->encounter.group)};
@@ -90,6 +92,16 @@ static bool execute_turn(FieldBattle *b) {
   input.followUp = next_random(&b->rng.first);
   input.counter = next_random(&b->rng.second);
   if(!play_turn(&b->encounter, &b->rng, input, &b->last)) return false;
+  /* On Namek the loss of either story lead ends the fight even
+   * when a noncombatant such as Dende is still alive. */
+  if(game->objects.map == 22 && game->building < 0) {
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      const Hero *hero = &b->encounter.heroes[i];
+      if((hero->path == PATH_GOHAN || hero->path == PATH_PICCOLO) &&
+         hero_available(&b->party.heroes[i]) && !hero_available(hero))
+        b->encounter.phase = DEFEAT;
+    }
+  }
   if(b->encounter.phase == BODY_CHANGED &&
      !load_enemy_art(&b->art[0], b->encounter.enemies.slots[0].type)) return false;
   b->resolved = b->last.actor.side != ROUND_OVER;
@@ -106,7 +118,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   if(battle->phase != ENTER_COMMANDS) {
     if(!controls.interact) return true;
     if(battle->phase == TAKING_TURNS) {
-      if(!execute_turn(b)) return false;
+      if(!execute_turn(game)) return false;
       if(battle->phase != NEED_CARDS) return true;
     }
     if(battle->phase == NEED_CARDS) {
@@ -198,7 +210,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
         if(battle->hand.cards[i].attack > battle->hand.cards[battle->menu.cursor].attack)
           battle->menu.cursor = i;
     }
-    return choose_gravity_card(battle, battle->menu.cursor) && execute_turn(b);
+    return choose_gravity_card(battle, battle->menu.cursor) && execute_turn(game);
   }
   if(controls.escape) {
     EscapeResult result = battle_escape(battle, ESCAPE_NORMAL, &b->rng);
@@ -216,6 +228,6 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     }
     b->rejected = !cancel_charge(battle) && !battle_confirm(battle, battle->menu.cursor);
   }
-  if(battle->phase == TAKING_TURNS) return execute_turn(b);
+  if(battle->phase == TAKING_TURNS) return execute_turn(game);
   return true;
 }

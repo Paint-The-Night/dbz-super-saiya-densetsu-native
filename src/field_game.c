@@ -358,7 +358,7 @@ static bool advance_chapter(FieldGame *game) {
     if(!story_arrival(&start, 22) ||
        enter_story_map(&battle->party, battle_rules(&battle->rules), 22, false) <= 0) return false;
     reset_chapter_flags(game->flags);
-    game->flags[3] = game->flags[19]&1 ? 0x2e : 0x0e;
+    battle->piccoloAllyCount = prepare_frieza_arrival(&battle->party, game->flags, battle->piccoloAllies);
     game->chapter.active = game->event.active = false;
     game->chapter.directScene = 0;
     start.position.y += 192;
@@ -740,6 +740,13 @@ static bool step_field_event(FieldGame *game) {
              apply_story_party(&battle->party, battle_rules(&battle->rules), cue, &event->partyCount);
     case STORY_TRAIN_RESERVES:
       return train_story_reserves(&battle->story, &battle->party, battle_rules(&battle->rules));
+    case STORY_RESTORE_POWER:
+      return apply_story_battle_state(&battle->story, &battle->party, cue, &event->partyCount, NULL);
+    case STORY_REGROUP_PICCOLO:
+      return regroup_piccolo(&battle->party, battle_rules(&battle->rules), &event->partyCount,
+                             battle->piccoloAllies, battle->piccoloAllyCount, rev1_story.piccoloPowers) &&
+             apply_appearance(&game->look, cue);
+    case STORY_RESET_FORM:
     case STORY_REMOVE_HERO: case STORY_TRAIN_PARTY:
     case STORY_SAVE_ORDER: case STORY_SNAPSHOT_PARTY: case STORY_RESTORE_HERO: case STORY_RECRUIT_PAIR:
     case STORY_SELECT_FIGHTERS: case STORY_RECALL_PARTY:
@@ -793,9 +800,11 @@ static bool step_field_event(FieldGame *game) {
         event->intro.active = event->intro.enemies = false;
         event->cast = (StoryCast){0};
       }
+      if(event->cursor.event == 54 &&
+         !save_party_power(battle->story.basePowers, battle->party.heroes)) return false;
       if(!start_field_battle(game, event->cursor.group)) return false;
       switch(event->cursor.event) {
-        case 1: case 17: case 23: case 73: return show_fight_intro(game);
+        case 1: case 17: case 23: case 54: case 73: return show_fight_intro(game);
         default: return true;
       }
     case STORY_HIDE_ENEMIES:
@@ -1023,6 +1032,15 @@ static bool step_field_event(FieldGame *game) {
     case STORY_CHANGE_EVENT: case STORY_CLEAR_WINDOW: return true;
     case STORY_END:
       event->active = false;
+      if(event->cursor.event == 54) {
+        /* Before the second form, control switches to Piccolo on eastern Namek. */
+        if(!start_event(game, 56) ||
+           !arrive(game, (Arrival){22,{2240,1256},FACE_DOWN}, -1)) return false;
+        game->look.playerArt = game->look.playerKind = PATH_PICCOLO;
+        *talk = (ConversationView){.cursor.script=134};
+        return load_field_sprites(&game->sprites, game->look) &&
+               load_player_poses(game->poses, game->look.playerKind) && show_page(game);
+      }
       if(event->cursor.event == 41 || event->cursor.event == 47)
         return refresh_walkers(&game->objects, -1, game->flags);
       return game->building < 0 || refresh_walkers(&game->objects, game->building, game->flags);
@@ -1443,7 +1461,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   bool fighting = game->battle.encounter.phase != NO_BATTLE;
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
      (game->event.cursor.event == 17 || game->event.cursor.event == 23 ||
-      game->event.cursor.event == 46 || game->event.cursor.event == 73))
+      game->event.cursor.event == 46 || game->event.cursor.event == 54 || game->event.cursor.event == 73))
     game->event.intro.active = false;
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
@@ -1535,7 +1553,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return start_event(game, 41);
   if(update.step.walker && update.step.contact.kind == CONTACT_EVENT) {
     unsigned target = update.step.contact.target;
-    if(target == 24 || target == 29 || target == 40 || target == 51) return start_event(game, target);
+    if(target == 24 || target == 29 || target == 40 || target == 51 || target == 54) return start_event(game, target);
   }
   if(game->objects.map == 10 && game->building < 0) {
     tick_cave_boulder(&game->boulder, field->player.position, game->tick,

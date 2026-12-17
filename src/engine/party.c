@@ -655,6 +655,17 @@ bool prepare_reinforcements(StoryBattleState *state, FieldParty *party, uint8_t 
   return true;
 }
 
+uint8_t prepare_frieza_arrival(const FieldParty *party, uint8_t flags[32], uint8_t companions[5]) {
+  uint8_t count = 0;
+  for(unsigned path = PATH_KRILLIN; path <= PATH_VEGETA; path++) {
+    const Hero *hero = &party->saved[path];
+    if(hero->active && !hero_available(hero)) companions[count++] = path;
+  }
+  flags[2] = 0;
+  flags[3] = flags[19]&1 ? 0x2e : 0x0e;
+  return count;
+}
+
 bool regroup_piccolo(FieldParty *party, BattleRules rules, uint8_t *count,
                      const uint8_t *companions, unsigned size,
                      const uint32_t powers[PICCOLO_POWER_ROWS]) {

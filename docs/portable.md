@@ -1067,6 +1067,29 @@ with flag 25 has not been replayed end to end. Scene 18 uses indexed
 art from the dragon’s dialogue pose. The summoning effects, cast
 positions and battle scenery are still simplified.
 
+### Frieza’s first form and Piccolo’s return
+
+At the landing, $03:EE74 records fallen fighters on paths 3 through
+7. The ROM test compares the restored party, flags and companion list
+for all 32 combinations with both values of flag 152. Event 54 starts
+by contacting Frieza near (896, 548). The battle introduction uses
+script 252 with a living Vegeta and 367 otherwise. On map 22 the loss
+of Gohan or Piccolo ends combat even if Dende is still present.
+
+After group 83 falls the original switches to group 84, shows script
+134 and changes control to Piccolo before the next fight. Event 56
+restores the party’s original power, resets Gohan’s form and shows
+script 257. Piccolo starts at (2240, 1256) with the companions recorded
+at the landing. Their HP and Ki are restored. Piccolo’s field power
+comes from the eight level entries starting at level 33.
+
+The comparison trace placed the party south of Frieza, reduced his HP
+and used a party boosted in an earlier fight. The field test flies from the landing,
+avoids the ridge, lands and walks up to Frieza with random encounters
+suppressed. It checks a loss with Gohan at 1 HP and then boosts allied
+power for a victory against the normal 500 HP opponent. Difficulty
+with ordinary stats remains unverified. The battle animation and transition to group 84 are simplified.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15

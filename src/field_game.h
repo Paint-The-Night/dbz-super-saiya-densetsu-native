@@ -41,6 +41,7 @@ typedef struct {
   FieldParty party;
   StoryBattleState story;
   uint8_t attempts, trainingTime;
+  uint8_t piccoloAllies[5], piccoloAllyCount;
   Encounter encounter, beforeSelection;
   EncounterRegions regions;
   EncounterZone zone;

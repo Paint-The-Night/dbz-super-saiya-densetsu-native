@@ -247,7 +247,11 @@ north exit at (384, 16).
 During Nail’s duel with Frieza, reaching round six unlocks a third
 wish. Use Up or Down to choose the Porunga card (top) or the Tail
 card (bottom) and press Z. Losing the duel still advances the story.
-The playable route currently ends after the party lands at (1136, 2480).
+After landing at (1136, 2480), fly slightly east to x=1152, then
+north to y=1200. Turn west to x=896 and continue north to y=580.
+Land and walk north toward Frieza. Keep Gohan alive through the fight and
+advance the dialogue with Z. The current route ends when you take
+control of Piccolo on eastern Namek at (2240, 1256).
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
