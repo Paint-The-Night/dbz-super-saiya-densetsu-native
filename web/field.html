@@ -107,7 +107,7 @@ function draw(){
   const next=api.field_location();
   if(next===place)return;
   place=next;
-  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',9:'Namek',10:'Dodoria',11:'Namek cave',12:'Namek cave',13:'Namek',14:'Namek',15:'Piccolo',176:'Namek',177:'Springs',178:'Switch cave',179:'Switch room',180:'West passage',181:'Nail',182:'West passage',183:'Namek cave',184:'Namek',185:'Namek',186:'Zarbon',187:'Namek',191:'Namek',192:'Namek',193:'Dragon Ball cave',194:'Dragon Ball cave',195:'Namek',196:'Piccolo',197:'Namek',198:'Guards',199:'Namek',200:'Frieza',201:'Namek',188:'Namek cave',189:'West passage',190:'Springs',79:'Lift',66:'Grand Elder',38:'King Kai’s house',174:'Gravity room',175:'Goku’s ship',56:'Damaged house',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
+  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',9:'Namek',10:'Dodoria',11:'Namek cave',12:'Namek cave',13:'Namek',14:'Namek',15:'Piccolo',176:'Namek',177:'Springs',178:'Switch cave',179:'Switch room',180:'West passage',181:'Nail',182:'West passage',183:'Namek cave',184:'Namek',185:'Namek',186:'Zarbon',187:'Namek',191:'Namek',192:'Namek',193:'Dragon Ball cave',194:'Dragon Ball cave',195:'Namek',196:'Piccolo',197:'Namek',198:'Guards',199:'Namek',200:'Frieza',201:'Namek',202:'Goku',188:'Namek cave',189:'West passage',190:'Springs',79:'Lift',66:'Grand Elder',38:'King Kai’s house',174:'Gravity room',175:'Goku’s ship',56:'Damaged house',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
   el('hint').textContent=({
     0:'Walk down a little, then right to the door. Face up and confirm to enter. Fly north for a battle. Back stops flight.',
     1:'Choose a hero and a card, or use Auto at the first hero prompt. Confirm advances each action.',
@@ -149,8 +149,9 @@ function draw(){
     197:'Fly northeast to the Namekians at (1656, 1152). Land just south of them and talk facing north.',
     198:'Fly around the western ridge and land at (1636, 1440). Walk north toward the guards.',
     199:'Keep moving and fighting on Namek. Frieza interrupts after three to five ordinary battles. The fourth interruption leads to the showdown.',
-    200:'Press Z through the dialogue. The party travels to the island automatically.',
+    200:'Press Z to advance the showdown dialogue.',
     201:'The current route ends after the fourth-form battle.',
+    202:'Fly south to y=1278, west to x=1546, south to y=1388, west to x=1530, south to y=1528, east to x=1660, south to y=2560, then east to x=2048.',
     188:'Walk north through the tunnel to the western passage.',
     189:'Take the corridor around the south wall, then head north past Aprico’s former post and leave at (640, 16).',
     190:'From the western spring, head east through the cave and take the south exit at (1664, 1513).',

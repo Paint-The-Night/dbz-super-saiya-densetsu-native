@@ -106,6 +106,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:F44B–F487 | 01F44B–01F487 | 61 | field_events.s, eastern cave tunnel trigger |
 | $03:F488–F4AC | 01F488–01F4AC | 37 | field_events.s, start Nail’s farewell or reset the switch history |
 | $03:F4AE–F55F | 01F4AE–01F55F | 178 | field_events.s, Ginyu Force pursuit and ship encounter |
+| $03:F561–F582 | 01F561–01F582 | 34 | field_events.s, Goku reaches the battle on the island |
 | $03:F583–F5F5 | 01F583–01F5F5 | 115 | field_events.s, trigger Nail’s encounter, the lift and the Grand Elder |
 | $03:F5F6–F7A3 | 01F5F6–01F7A3 | 430 | field_events.s, boulder motion, collision, damage and recovery |
 | $03:F7A4–F7F8 | 01F7A4–01F7F8 | 85 | room_entry.s, room events and outdoor dispatch |
@@ -201,7 +202,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 5,558 bytes of assembled code and local tables, 60
+The output contains 5,592 bytes of assembled code and local tables, 60
 header and vector bytes, and 273,658 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

@@ -299,6 +299,8 @@ typedef struct { uint8_t battles, interceptions; } FriezaPursuit;
 /* Called for ordinary encounter rolls, before starting the selected group. */
 unsigned frieza_encounter(FriezaPursuit *pursuit, unsigned map, uint8_t flags[32], unsigned frame);
 
+bool goku_reaches_frieza(WorldPoint p, const uint8_t flags[32]);
+
 NamekTrigger ginyu_field_event(WorldPoint p, uint8_t flags[32], bool flying, bool animating, bool busy);
 NamekTrigger namek_field_event(WorldPoint position, uint8_t flags[32], uint8_t timer);
 

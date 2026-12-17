@@ -123,6 +123,10 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     }
     if(battle->phase == NEED_CARDS) {
       b->resolved = b->canUndo = false;
+      /* $03:E190 interrupts the fourth form at counter four. */
+      if(game->event.active && game->event.cursor.event == 63 &&
+         ++game->event.rounds == 4 && battle->group == 110)
+        return start_goku_recovery(game);
       if(battle->group == 87 && game->event.rounds < 255) game->event.rounds++;
       if(battle->group == 26 && ++game->event.rounds >= game->event.gravity.roundLimit) {
         battle->phase = DEFEAT;
@@ -179,6 +183,9 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     if(game->event.active && game->event.cursor.awaitingBattle) {
       game->event.partyCount = story_party_count(&b->party);
       if(game->event.cursor.event == 63 && battle->group == 85 && outcome == VICTORY) {
+        /* The transformation clears the old round count before the
+         * first deal against the fourth form increments it. */
+        game->event.rounds = 1;
         game->event.cursor.battleStage = 2;
         game->event.cursor.group = 110;
         if(!show_fight_intro(game)) return false;

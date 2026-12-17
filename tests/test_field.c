@@ -1244,7 +1244,7 @@ static void piccolos_training(FieldGame *game) {
 }
 
 /* Move at the normal two pixels per frame, suppressing random encounters. */
-static void fly_route(FieldGame *game, const WorldPoint *path, unsigned count) {
+static void fly_to(FieldGame *game, const WorldPoint *path, unsigned count) {
   FieldControls toggle = {.direction=FACE_NONE,.toggleFlight=true};
   CHECK(step_field_game(game, toggle));
   for(unsigned leg = 0; leg < count; leg++) {
@@ -1259,13 +1259,68 @@ static void fly_route(FieldGame *game, const WorldPoint *path, unsigned count) {
     }
     CHECK(game->field.player.position.x == goal.x && game->field.player.position.y == goal.y);
   }
+}
+
+static void fly_route(FieldGame *game, const WorldPoint *path, unsigned count) {
+  fly_to(game, path, count);
+  FieldControls toggle = {.direction=FACE_NONE,.toggleFlight=true};
   CHECK(step_field_game(game, toggle));
   for(unsigned i = 0; i < 120 && game->field.animating; i++)
     CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE}));
   CHECK(!game->field.animating && !game->field.player.flying);
 }
 
+static void bring_goku_back(FieldGame *game) {
+  static FieldScreen screen;
+  FieldBattle *battle = &game->battle;
+  Encounter *fight = &battle->encounter;
+  CHECK(fight->group == 110 && fight->phase == ENTER_COMMANDS && game->event.rounds == 1);
+  /* Keep both sides alive until the switch. Leave Frieza wounded. */
+  for(unsigned i = 0; i < 300 && !game->chapter.active; i++) {
+    fight->enemies.slots[0].hp = 1500;
+    for(unsigned j = 0; j < ALLY_SLOTS; j++)
+      if(hero_available(&fight->heroes[j])) fight->heroes[j].hp = fight->heroes[j].maxHp;
+    bool choose = fight->phase == ENTER_COMMANDS;
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.autoFight=choose,.interact=!choose}));
+  }
+  CHECK(game->chapter.active && game->talk.cursor.script == 135 && fight->phase == NO_BATTLE);
+  CHECK(battle->waitingFrieza.hp == 1500 && (game->flags[1]&1));
+  bool chamber = false;
+  for(unsigned i = 0; i < 50 && game->chapter.active; i++) {
+    if(game->talk.cursor.script == 102) chamber = true;
+    CHECK(render_field_game(game, screen));
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.interact=true}));
+  }
+  CHECK(chamber && !game->event.active && !game->chapter.active);
+  Hero goku = battle->party.heroes[0];
+  CHECK(goku.path == PATH_GOKU && goku.level == 47 && goku.hp == goku.maxHp);
+  CHECK(!battle->party.heroes[1].active && battle->party.previousCount >= 1);
+  CHECK(game->field.player.position.x == 1968 && game->field.player.position.y == 864);
+  const WorldPoint island[] = {{1968,1278},{1546,1278},{1546,1388},{1530,1388},
+                               {1530,1528},{1660,1528},{1660,2560},{2048,2560}};
+  fly_to(game, island, POINT_COUNT(island));
+  CHECK(game->event.active && game->event.cursor.event == 64);
+  bool reunion = false, joined = false;
+  for(unsigned i = 0; i < 600 && game->event.active; i++) {
+    if(game->talk.visible && game->talk.cursor.script == 282) reunion = true;
+    bool choose = fight->phase == ENTER_COMMANDS;
+    if(choose && !joined) {
+      CHECK(reunion && fight->group == 86 && fight->heroes[0].path == PATH_GOKU);
+      CHECK(fight->enemies.slots[0].hp == 1500 && fight->enemies.slots[0].type == F_FRIEZA4);
+      for(unsigned j = 0; j < battle->party.previousCount; j++) {
+        CHECK(fight->heroes[j+1].path == battle->party.previousOrder[j]);
+        fight->heroes[j+1].power = 3000000;
+      }
+      joined = true;
+    }
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.autoFight=choose,.interact=!choose}));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(joined && !game->event.active && !(game->flags[1]&1));
+}
+
 static void pursue_frieza(FieldGame *game) {
+  static FieldGame fourthForm;
   static FieldScreen screen;
   FieldBattle *battle = &game->battle;
   Encounter *fight = &battle->encounter;
@@ -1310,6 +1365,10 @@ static void pursue_frieza(FieldGame *game) {
         if(fight->group != last) {
           CHECK(fight->group == (visit < 4 ? 89u : last == 85 ? 110u : 85u));
           last = fight->group;
+          if(last == 110) {
+            fourthForm = *game;
+            fight->enemies.slots[0].hp = 1;
+          }
           for(unsigned j = 0; j < ALLY_SLOTS; j++) {
             if(last == 110) CHECK(fight->heroes[j].path != PATH_DENDE);
             if(fight->heroes[j].path < PATH_DENDE) fight->heroes[j].power = 3000000;
@@ -1329,6 +1388,8 @@ static void pursue_frieza(FieldGame *game) {
   WorldPoint end = game->field.player.position;
   CHECK(abs(end.x-2176) < 4 && abs(end.y-2688) < 4);
   CHECK(game->field.player.facing == FACE_UP && !(game->flags[2]&0xc0));
+  *game = fourthForm;
+  bring_goku_back(game);
 }
 
 static void challenge_guards(FieldGame *game) {

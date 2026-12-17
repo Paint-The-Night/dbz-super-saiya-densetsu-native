@@ -283,7 +283,8 @@ static bool advance_chapter(FieldGame *game) {
   static const uint8_t scripts[][8] = {
     [1]={71,72,73}, [2]={87}, [3]={74,75}, [5]={140}, [6]={68},
     [7]={77,78,79}, [8]={86}, [9]={89}, [10]={99,100}, [11]={205}, [20]={88},
-    [15]={150,197,198,199,200,201,105}, [16]={159,160}, [17]={163,164,165}, [18]={172,173,175,176}
+    [15]={150,197,198,199,200,201,105}, [16]={159,160}, [17]={163,164,165}, [18]={172,173,175,176},
+    [25]={102}
   };
   unsigned index = game->chapter.index;
   if(index >= NARRATION_COUNT) return false;
@@ -336,9 +337,9 @@ static bool advance_chapter(FieldGame *game) {
     if(scene == 18) {
       game->tick = 0;
       if(script == 176 && !load_enemy_art(&game->battle.art[0], F_VEGETA80)) return false;
-    } else if(scene == 17) {
+    } else if(scene == 17 || scene == 25) {
       game->tick = 0;
-      if(script == 164) {
+      if(script == 164 || script == 102) {
         if(!load_field_map(&game->terrain, 55) || !load_room_art(&game->background, 55)) return false;
         for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
       } else if(script == 165) {
@@ -380,6 +381,12 @@ static bool advance_chapter(FieldGame *game) {
     start.facing = FACE_UP;
     return arrive(game, start, -1) && start_event(game, 53);
   }
+  if(scene == 25) {
+    game->chapter.active = game->event.active = false;
+    game->look.overridePlayer = true;
+    game->look.replacement = PATH_GOKU;
+    return arrive(game, (Arrival){24,{1968,864},FACE_DOWN}, -1);
+  }
   if(scene == 5) return land_on_namek(game);
   game->chapter.directScene = 0;
   if(scene == 15) {
@@ -405,6 +412,25 @@ static bool advance_chapter(FieldGame *game) {
   /* The traced return skips narration 8 (map 20) after Shenron. */
   game->chapter.index += scene == 8 ? 2 : 1;
   game->chapter.line = 0;
+  return advance_chapter(game);
+}
+
+bool start_goku_recovery(FieldGame *game) {
+  FieldBattle *battle = &game->battle;
+  Encounter *fight = &battle->encounter;
+  memcpy(battle->party.heroes, fight->heroes, sizeof fight->heroes);
+  if(!recover_goku(&battle->party, battle_rules(&battle->rules))) return false;
+  battle->waitingFrieza = fight->enemies.slots[0];
+  battle->party.hand = fight->hand;
+  refill_hand(&battle->party.hand, &battle->rules.deck, &battle->rng, game->tick);
+  fight->phase = NO_BATTLE;
+  battle->frieza.battles = 0;
+  game->flags[1] |= 1;
+  game->event = (FieldEvent){.active=true};
+  game->chapter.active = true;
+  game->chapter.index = 23;
+  game->chapter.directScene = game->chapter.line = 0;
+  game->chapter.narrating = false;
   return advance_chapter(game);
 }
 
@@ -871,6 +897,17 @@ static bool step_field_event(FieldGame *game) {
     case STORY_CALL: case STORY_RETURN: case STORY_RESTORE_BEFORE_BATTLE:
     case STORY_SKIP_INTRO:
       return true;
+    case STORY_REINFORCEMENTS: {
+      FieldParty *party = &battle->party;
+      event->intro.active = false;
+      battle->resolved = battle->canUndo = battle->rejected = battle->failedEscape = false;
+      return prepare_reinforcements(&battle->story, party, &event->partyCount,
+                                    party->previousOrder, party->previousCount) &&
+             apply_appearance(&game->look, cue) &&
+             begin_reinforced_encounter(&battle->encounter, battle_rules(&battle->rules), party,
+                                        &event->cursor, &battle->waitingFrieza, &battle->rng) &&
+             load_enemy_art(&battle->art[0], F_FRIEZA4);
+    }
     case STORY_LOAD_BACKDROP:
       if(event->cursor.event == 46) {
         /* The backdrop command starts the fight after Vegeta joins.
@@ -1103,6 +1140,7 @@ static bool step_field_event(FieldGame *game) {
     case STORY_CHANGE_EVENT: case STORY_CLEAR_WINDOW: return true;
     case STORY_END:
       event->active = false;
+      if(event->cursor.event == 64) game->flags[1] &= 0xfe;
       if(event->cursor.event == 55 && event->nextScene == 26) return start_event(game, 58);
       if(event->cursor.event == 54) {
         /* Before the second form, control switches to Piccolo on eastern Namek. */
@@ -1631,6 +1669,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       return arrive(game, start, -1);
     }
   }
+  if(map == 24 && game->building < 0 && goku_reaches_frieza(at, game->flags))
+    return start_event(game, 64);
   /* $03:F583 tests the party's Y coordinate at the chamber entrance. */
   if(map == 34 && !(game->flags[0]&8) && field->player.position.y < 200)
     return start_event(game, 41);

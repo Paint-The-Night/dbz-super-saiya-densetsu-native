@@ -47,6 +47,7 @@ typedef struct {
   EncounterZone zone;
   RandomStreams rng;
   FriezaPursuit frieza;
+  Enemy waitingFrieza;
   unsigned zoneId;
   TurnResult last;
   bool resolved, canUndo, rejected, failedEscape;
@@ -149,6 +150,7 @@ bool step_field_game(FieldGame *game, FieldControls controls);
 bool render_field_game(const FieldGame *game, FieldScreen screen);
 bool finish_field_training(FieldGame *game, BattlePhase outcome);
 bool enter_battle_region(FieldGame *game);
+bool start_goku_recovery(FieldGame *game);
 bool show_fight_intro(FieldGame *game);
 bool start_field_battle(FieldGame *game, unsigned group);
 bool step_field_battle(FieldGame *game, FieldControls controls);

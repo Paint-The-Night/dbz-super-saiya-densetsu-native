@@ -639,6 +639,19 @@ bool prepare_solo_battle(FieldParty *party, BattleRules rules, uint8_t *count) {
   return true;
 }
 
+/* Save the survivors in field order before switching to Goku alone.
+ * The reunion reads this order even after intervening field battles. */
+bool recover_goku(FieldParty *party, BattleRules rules) {
+  FieldParty next = *party;
+  if(!save_party(&next, false) || next.previousCount >= ALLY_SLOTS) return false;
+  Hero goku = next.saved[PATH_GOKU];
+  if(!goku.active || goku.path != PATH_GOKU || !train(&goku, rules, 46)) return false;
+  heal(&goku);
+  next.heroes[0] = goku;
+  *party = next;
+  return true;
+}
+
 bool prepare_reinforcements(StoryBattleState *state, FieldParty *party, uint8_t *count,
                             const uint8_t *order, unsigned size) {
   if(!state || !party || !count || size >= ALLY_SLOTS || (size && !order)) return false;

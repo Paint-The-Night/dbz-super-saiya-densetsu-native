@@ -860,3 +860,28 @@ friezaEncounters:
     clc
     rtl
 .assert * = $02d314, error, "Frieza encounter selector size changed"
+
+; The map dispatcher has selected Namek. Check the high bytes of
+; both world coordinates to catch Goku anywhere on the island page.
+.segment "GOKU_REUNION"
+.org $03f561
+.a8
+.i16
+gokuReunion:
+    lda $0171
+    lsr
+    bcc @away
+    lda $01a3
+    cmp #8
+    bne @away
+    lda $01a5
+    cmp #10
+    bne @away
+    lda #64
+    jsl $03f7de
+    stz $01d9
+    stz $1661
+@away:
+    rtl
+    rtl
+.assert * = $03f583, error, "Goku reunion trigger size changed"

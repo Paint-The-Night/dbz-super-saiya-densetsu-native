@@ -608,9 +608,9 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
                                       .motion.position={128,146}};
     if(!draw_story_cast(&frame, &game->actors, &cast, (WorldPoint){0}, 0, false)) return false;
     draw_pose(&frame, &game->poses[4], 132, 108, 0, false, FIELD_HEIGHT, false);
-  } else if(script >= 163 && script <= 165) {
+  } else if(script == 102 || (script >= 163 && script <= 165)) {
     bool corridor = script == 163 && !game->talk.visible && game->tick;
-    WorldPoint camera = corridor || script == 164 ? (WorldPoint){0,0} : (WorldPoint){1856,776};
+    WorldPoint camera = corridor || script == 164 || script == 102 ? (WorldPoint){0,0} : (WorldPoint){1856,776};
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
                        FIELD_WIDTH, &screen[y][0][0]);
@@ -621,11 +621,12 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
       draw_carried_goku(screen, x-16, y-15);
       return true;
     }
-    if(script == 164) {
+    if(script == 164 || script == 102) {
+      unsigned lift = script == 102 && !game->talk.more ? 24 : 0;
       for(unsigned y = 0; y < 104; y++)
         for(unsigned x = 0; x < 64; x++) {
           char ink = chamberPixels[y][x];
-          if(ink != '.') color_pixel(screen[52+y][96+x], chamberColors[ink-'A']);
+          if(ink != '.') color_pixel(screen[52+y-lift][96+x], chamberColors[ink-'A']);
         }
     } else {
       if(!draw_field_objects(&frame, &game->actors, &game->objects,

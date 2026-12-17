@@ -220,6 +220,7 @@ bool tick_field_damage(FieldDamage *damage, StoryCursor *story, FieldParty *part
                        uint8_t *count, bool dialogueBusy);
 
 bool prepare_solo_battle(FieldParty *party, BattleRules rules, uint8_t *count);
+bool recover_goku(FieldParty *party, BattleRules rules);
 bool prepare_reinforcements(StoryBattleState *state, FieldParty *party, uint8_t *count,
                             const uint8_t *order, unsigned size);
 bool begin_reinforced_encounter(Encounter *battle, BattleRules rules, const FieldParty *party,

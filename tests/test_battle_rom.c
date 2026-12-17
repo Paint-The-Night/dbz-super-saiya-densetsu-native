@@ -2575,6 +2575,26 @@ static void test_second_form_return(void) {
 }
 
 static void test_frieza_encounters(void) {
+  static const WorldPoint island[] = {
+    {2047,2688},{2048,2688},{2303,2688},{2304,2688},
+    {2176,2559},{2176,2560},{2176,2815},{2176,2816}
+  };
+  for(unsigned active = 0; active < 2; active++)
+    for(unsigned i = 0; i < sizeof island / sizeof *island; i++) {
+      memset(ram, 0, sizeof ram);
+      WorldPoint p = island[i];
+      ram[0x171] = 0xfe | active;
+      ram[0x1a2] = p.x;
+      ram[0x1a3] = p.x>>8;
+      ram[0x1a4] = p.y;
+      ram[0x1a5] = p.y>>8;
+      ram[0x1d9] = ram[0x1661] = 3;
+      bool reached = goku_reaches_frieza(p, ram+0x170);
+      run(0x03f561);
+      CHECK(ram[0x1d8] == (reached ? 64 : 0));
+      CHECK(ram[0x1d9] == (reached ? 0 : 3) && ram[0x1661] == ram[0x1d9]);
+    }
+
   for(unsigned map = 22; map <= 24; map++)
     for(unsigned battles = 0; battles <= 6; battles++)
       for(unsigned seen = 0; seen < 4; seen++)

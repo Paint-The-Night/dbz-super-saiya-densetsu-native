@@ -574,6 +574,11 @@ unsigned frieza_encounter(FriezaPursuit *pursuit, unsigned map, uint8_t flags[32
   return 0;
 }
 
+/* $03:F561 checks the entire island page, even during flight. */
+bool goku_reaches_frieza(WorldPoint p, const uint8_t flags[32]) {
+  return (flags[1]&1) && p.x/256 == 8 && p.y/256 == 10;
+}
+
 NamekTrigger ginyu_field_event(WorldPoint p, uint8_t flags[32], bool flying, bool animating, bool busy) {
   if((flags[3]&128) && (flags[4]&4)) {
     if((flags[3]&4) && !busy) return (NamekTrigger){.event=52,.actor=17};
