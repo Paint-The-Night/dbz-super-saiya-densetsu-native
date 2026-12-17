@@ -158,6 +158,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:C293–C2B0 | 02C293–02C2B0 | 30 | Fade-out masks |
 | $05:C93A–C95A | 02C93A–02C95A | 33 | training.s, fetch next level threshold |
 | $05:D28D–D305 | 02D28D–02D305 | 121 | ginyu.s, exchange combatants during Body Change |
+| $05:DFC2–DFE2 | 02DFC2–02DFE2 | 33 | Contact offset set for each fighter sheet |
 | $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
 | $06:D109–E034 | 035109–036034 | 3,884 | 83 event pointers, 1,389 commands and 16 paths |
 | $06:E035–E53E | 036035–03653E | 1,290 | Outdoor surfaces |
@@ -274,6 +275,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
 | $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
 | $1D:8E7B–8FAA | 0E8E7B–0E8FAA | 304 | Power boost factors by level and rank |
+| $1D:8FEC–908B | 0E8FEC–0E908B | 160 | Eight sets of ten contact positions |
+| $1D:908C–9182 | 0E908C–0E9182 | 247 | Five attack scripts and pointers |
+| $1D:9183–92B1 | 0E9183–0E92B1 | 303 | Five guard scripts with contact cues and pointers |
 | $1D:9568–95A7 | 0E9568–0E95A7 | 64 | Attack patterns by level and rank |
 | $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
@@ -284,10 +288,16 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 610,638 bytes produced by C. The same definitions drive the
+header and vector bytes, and 611,381 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+[Melee packing](flyers.c) splits each step in the [C combinations](../src/engine/melee.c)
+into attack and guard commands. Both sides change pose and wait for the
+same interval. The guard script also selects the contact point for
+each flash. The builder calculates each script pointer as it writes the
+commands and includes the final stop byte of each list.
 
 [Title packing](title.c) reads the same [artwork](../src/engine/title_art.inc)
 and [lettering](../src/engine/title.c) as the player. The logo uses a

@@ -3118,26 +3118,57 @@ static void test_field_battles(void) {
     "0cf62437cbfb2b90488836c413ef31bd90c564f6f7bc88a4166266b022aebe74",
     "e69fc0075165edd6aab41b7d2288a2b8db99c722e17401738e1d24ba1bf38ed0",
   };
+  static const char *const kickDigests[] = {
+    "a91b3a142543b5233a8e5e3cebc45596878b9700bfddc3d479722be021a72e07",
+    "9cfe52ea4d74ce265d07e8f8aa3b56b7251d33518fe2ec69dae1e34380d47f93",
+    "b4e49120b6fba5533117290155142e5dd825712541042217aaaf3916cca94424",
+    "9cfe52ea4d74ce265d07e8f8aa3b56b7251d33518fe2ec69dae1e34380d47f93",
+    "4b58e6fca88374c2795cb4d82d581591351405d25c22d2596b67c46884bf5d01",
+    "72fab37b243292f97bf47039b0734034565932ea88259f0b81831c1bde371193",
+    "029f2dd1ef9e79909e5b13b9b7c7e504b20884f6d697814738e500c5d8cfc4bf",
+    "72fab37b243292f97bf47039b0734034565932ea88259f0b81831c1bde371193",
+  };
+  static const char *const descendingDigests[] = {
+    "9318682712db9df9e3b3cf89b56bac5da4b34fe7f1ac5316e5649c4d113a275c",
+    "abe20caa857f8f82d165d445a94d4cbd20ab86b477b6572b8620fe57d153ed23",
+    "5af454047247bc1ffdcb7eb1d5dd39d7c41c089d39e2b0cb5717317d06d7b7a2",
+    "1dfac10d947febfdcc498c53668929bdbe9f000562293b69b6bfde8c35196de4",
+    "7c6805818b14090a0f57c582dca2cbf2be7f09530882fcef96368906fd4d7c73",
+    "5e197fa83fd99c935c8ac7965bc0637458865e6acdb941138ee81f5d9f3fc76b",
+    "4344e799b604c63e034c0634360f51b3d8fbb80fe247078e166763f5da10cc32",
+    "520ad0df7e1885c3b6b9a442614a758edc1532b8ed14fcb3677fd322854c13a9",
+  };
+  static const LandingStage cliffStages[] = {
+    EARTH_PLAIN_STAGE, NAMEK_SHORE_STAGE, NAMEK_HILL_STAGE, NAMEK_ROCK_STAGE
+  };
+  static const struct {
+    MeleeMove move;
+    unsigned duration[2], stages;
+    const char *const *digests;
+  } moves[] = {
+    {DOWNWARD_STRIKE,{212,214},KAI_HOUSE_STAGE,meleeDigests},
+    {SKY_LAUNCH,{402,402},LANDING_STAGES,launchDigests},
+    {SIDE_KICK,{156,156},4,kickDigests},
+    {DESCENDING_STRIKE,{158,158},4,descendingDigests}
+  };
   RandomStreams beforeMelee = state->rng;
-  for(unsigned variant = 0; variant < 4; variant++) {
-    unsigned side = variant%2;
-    state->melee.enemyAttacks = side != 0;
-    state->melee.launch = variant >= 2;
-    unsigned stages = state->melee.launch ? LANDING_STAGES : KAI_HOUSE_STAGE;
-    const char *const *digests = state->melee.launch ? launchDigests : meleeDigests;
-    for(unsigned stage = EARTH_SEA_STAGE; stage < stages; stage++) {
-      state->melee.stage = stage;
+  for(unsigned i = 0; i < sizeof moves/sizeof moves[0]; i++) {
+    state->melee.move = moves[i].move;
+    for(unsigned j = 0; j < 2*moves[i].stages; j++) {
+      unsigned stage = j%moves[i].stages;
+      state->melee.enemyAttacks = j >= moves[i].stages;
+      state->melee.stage = moves[i].stages == 4 ? cliffStages[stage] : (LandingStage)stage;
       CHECK(can_draw_melee(&state->melee));
       state->meleeFrames = melee_duration(&state->melee);
-      CHECK(state->meleeFrames == (state->melee.launch ? 402 : side ? 214 : 212));
-      check_sequence(&game,state->meleeFrames,digests[side*stages+stage]);
+      CHECK(state->meleeFrames == moves[i].duration[state->melee.enemyAttacks]);
+      check_sequence(&game,state->meleeFrames,moves[i].digests[j]);
       CHECK(!state->meleeFrames && state->impactFrames == IMPACT_FRAMES);
       CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
     }
   }
   CHECK(!draw_melee(screen,&game.pursuit.tiles,&state->landing,&game.font,&state->melee,
                     melee_duration(&state->melee)));
-  state->melee.launch = false;
+  state->melee.move = DOWNWARD_STRIKE;
   state->melee.stage = KAI_HOUSE_STAGE;
   CHECK(!can_draw_melee(&state->melee));
   state->melee.stage = EARTH_SEA_STAGE;
@@ -3264,7 +3295,9 @@ static void test_field_battles(void) {
         action.autoFight = fight->phase == ENTER_COMMANDS;
         CHECK(step_field_game(&game, action));
         if(state->meleeFrames) {
-          CHECK(state->melee.stage == state->landingStage && (state->melee.launch || state->melee.stage < KAI_HOUSE_STAGE));
+          CHECK(state->melee.stage == state->landingStage && can_draw_melee(&state->melee));
+          CHECK(cliff_impact(state->impact.view) ==
+                (state->melee.move == SIDE_KICK || state->melee.move == DESCENDING_STRIKE));
           CHECK(state->meleeFrames == melee_duration(&state->melee));
           CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
           exchanges++;

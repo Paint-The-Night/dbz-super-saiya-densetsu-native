@@ -6,38 +6,87 @@
 #include "sprites.h"
 #include <string.h>
 
-/* Pose changes are independent. A guard or recoil can lead the incoming
- * kick by two frames. Offsets are relative to the two contact positions. */
-typedef struct {
-  unsigned start, slot;
-  int dx, dy;
-} PoseChange;
-
-static const PoseChange attacker[] = {
-  {0,5,0,0}, {3,9,0,0}, {14,10,0,1},
-  {27,12,1,0}, {36,10,0,1}, {49,13,0,1}, {58,10,0,1},
-  {71,12,1,0}, {80,10,0,1}, {93,16,0,0}, {102,17,0,1},
-  {114,16,0,0}, {123,9,0,0}, {135,8,0,-1}, {151,14,0,0}, {160,15,0,1}
-};
-static const PoseChange defender[] = {
-  {0,5,0,0}, {3,9,0,0}, {12,8,0,-1}, {25,9,0,0}, {34,10,0,1},
-  {47,9,0,0}, {56,8,0,-1}, {69,9,0,0}, {78,10,0,1},
-  {91,17,0,1}, {100,10,0,1}, {112,18,0,0}, {121,10,0,1},
-  {133,8,0,-1}, {145,0,0,0}, {160,4,0,0}, {165,3,0,0}, {170,4,0,0}
-};
-
 #define COUNT(a) (sizeof(a)/sizeof((a)[0]))
 
-static bool supports_poses(unsigned fighter, const PoseChange *poses, unsigned count) {
+/* One row in the cartridge's attack and guard lists becomes one step.
+ * Each pair of pose changes takes two frames in addition to the delay. */
+static const MeleeStep sideKick[] = {
+  {7,5,7,4}, {9,10,11,0}, {6,8,7,3}, {7,9,7,5}, {6,10,7,2}, {10,8,13,0}, {7,9,7,6},
+  {10,8,13,0}, {8,5,8,0},
+};
+static const MeleeStep descent[] = {
+  {6,8,7,1}, {9,9,10,0}, {6,10,7,3}, {9,5,10,0}, {7,9,7,4}, {6,10,7,2}, {7,9,7,6},
+  {8,8,10,0}, {7,9,7,5}, {10,5,8,0},
+};
+static const MeleeStep longFlurry[] = {
+  {6,8,7,0}, {9,5,11,0}, {7,9,7,6}, {9,5,11,0}, {6,8,7,2}, {9,5,7,0}, {10,10,13,0},
+  {12,17,9,7}, {10,9,13,0}, {13,5,9,6}, {10,8,13,0}, {12,17,9,8}, {10,5,13,0},
+  {8,9,8,0},
+};
+static const MeleeStep uppercut[] = {
+  {10,8,11,0}, {12,9,7,5}, {10,10,11,0}, {13,9,7,6}, {10,8,11,0}, {12,9,7,4},
+  {10,10,11,0}, {16,17,7,7}, {17,10,10,0}, {16,18,7,8}, {9,10,10,0}, {8,8,8,0},
+};
+static const MeleeStep mixedFlurry[] = {
+  {10,10,10,0}, {12,17,7,8}, {9,10,10,0}, {16,18,7,7}, {9,10,10,0}, {13,9,7,6},
+  {9,9,10,0}, {6,8,7,3}, {7,9,7,4}, {6,8,7,1}, {8,5,10,0}, {7,9,7,5}, {10,5,8,0},
+};
+
+const Combination combinations[COMBINATIONS] = {
+  {sideKick,COUNT(sideKick)},
+  {descent,COUNT(descent)},
+  {longFlurry,COUNT(longFlurry)},
+  {uppercut,COUNT(uppercut)},
+  {mixedFlurry,COUNT(mixedFlurry)},
+};
+
+const uint8_t contact_sets[SHEET_COUNT] = {
+  [SHEET_GOKU]=7, [SHEET_PICCOLO]=7, [SHEET_RADITZ]=7, [SHEET_KAIWAREMAN]=3,
+  [SHEET_GOHAN]=3, [SHEET_KRILLIN]=3, [SHEET_TIEN]=7, [SHEET_YAMCHA]=7, [SHEET_CHIAOTZU]=3,
+  [SHEET_NAPPA]=2, [SHEET_VEGETA]=4, [SHEET_APPULE]=4, [SHEET_BANAN]=7, [SHEET_CUI]=4,
+  [SHEET_DODORIA]=7, [SHEET_ZARBON]=7, [SHEET_ZARBONCHANGED]=7, [SHEET_NAIL]=7,
+  [SHEET_GULDO]=5, [SHEET_RECOOME]=0, [SHEET_BURTER]=0, [SHEET_JEICE]=4, [SHEET_GINYU]=2,
+  [SHEET_KINGKAI]=5, [SHEET_FRIEZA1]=5, [SHEET_FRIEZA2]=1, [SHEET_FRIEZA3]=1,
+  [SHEET_FRIEZA4]=6, [SHEET_28]=0, [SHEET_YAJIROBE]=0, [SHEET_DENDE]=0, [SHEET_GOHAN16]=0,
+  [SHEET_VEGETA17]=0,
+};
+
+const ContactOffset contact_offsets[CONTACT_SETS][CONTACT_POINTS] = {
+  {{16,23}, {17,14}, {15,4}, {23,16}, {24,7}, {22,-3}, {20,8}, {21,-7}, {0,36}, {16,0}},
+  {{15,24}, {18,14}, {13,6}, {21,21}, {21,11}, {21,1}, {15,8}, {17,-6}, {0,36}, {16,0}},
+  {{15,26}, {18,17}, {16,6}, {20,20}, {23,12}, {20,3}, {16,9}, {16,-4}, {8,28}, {12,0}},
+  {{14,14}, {18,8}, {15,2}, {14,14}, {16,6}, {14,0}, {9,7}, {12,-4}, {0,20}, {10,0}},
+  {{9,13}, {10,8}, {11,1}, {12,12}, {14,4}, {12,-4}, {8,9}, {9,-2}, {0,24}, {12,0}},
+  {{8,17}, {11,8}, {8,-4}, {15,12}, {17,4}, {13,-6}, {12,8}, {10,-4}, {0,24}, {10,0}},
+  {{9,18}, {12,12}, {12,2}, {14,12}, {16,4}, {13,-2}, {9,7}, {10,-4}, {0,24}, {10,0}},
+  {{14,23}, {17,12}, {15,3}, {16,12}, {20,3}, {14,-4}, {9,7}, {10,-2}, {0,24}, {12,0}},
+};
+
+static const Combination *opening(MeleeMove move) {
+  switch(move) {
+    case SIDE_KICK: return &combinations[0];
+    case DESCENDING_STRIKE: return &combinations[1];
+    default: return &combinations[3];
+  }
+}
+
+static bool supports_poses(unsigned fighter, MeleeMove move, bool striking) {
   if(fighter >= REV1_ENEMIES || !fighter_sprites[fighter].colors ||
      fighter_stats[fighter].school >= COUNT(suit_symbols)) return false;
   unsigned sheet = fighter_sprites[fighter].sheet;
   SpriteTile tiles[MAX_POSE_TILES];
-  bool checked[SHEET_SLOTS] = {false};
-  for(unsigned i = 0; i < count; i++) {
-    unsigned slot = poses[i].slot;
-    if(checked[slot]) continue;
-    checked[slot] = true;
+  bool needed[SHEET_SLOTS] = {[5]=true,[9]=true};
+  const Combination *sequence = opening(move);
+  for(unsigned i = 0; i < sequence->count; i++) {
+    MeleeStep step = sequence->steps[i];
+    needed[striking ? step.attack : step.guard] = true;
+  }
+  if(!striking) needed[0] = needed[3] = needed[4] = true;
+  else if(move == SIDE_KICK) needed[12] = true;
+  else if(move == DESCENDING_STRIKE) needed[6] = true;
+  else needed[14] = needed[15] = true;
+  for(unsigned slot = 0; slot < SHEET_SLOTS; slot++) {
+    if(!needed[slot]) continue;
     const PoseLayout *layout = fighter_pose_layout(sheet,slot);
     if(!layout || read_fighter_pose(sheet,slot,tiles,MAX_POSE_TILES) != layout->count) return false;
   }
@@ -49,16 +98,20 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 }
 
 unsigned melee_duration(const MeleeScene *scene) {
-  if(scene && scene->launch) return LAUNCH_FRAMES;
+  if(scene && scene->move == DESCENDING_STRIKE) return KICK_FRAMES+2;
+  if(scene && scene->move == SIDE_KICK) return KICK_FRAMES;
+  if(scene && scene->move == SKY_LAUNCH) return LAUNCH_FRAMES;
   return scene ? exchange_duration(scene)+AIRBORNE_PAN_FRAMES : 0;
 }
 
 bool can_draw_melee(const MeleeScene *scene) {
   uint16_t card[6][4];
-  return scene && (unsigned)scene->stage < (scene->launch ? LANDING_STAGES : KAI_HOUSE_STAGE) &&
-    battle_card_tiles(card,scene->heroCard) && battle_card_tiles(card,scene->enemyCard)
-    && supports_poses(scene->enemyAttacks ? scene->enemy : scene->hero,attacker,COUNT(attacker))
-    && supports_poses(scene->enemyAttacks ? scene->hero : scene->enemy,defender,COUNT(defender));
+  if(!scene || (unsigned)scene->move > DESCENDING_STRIKE ||
+     (unsigned)scene->stage >= (scene->move == SKY_LAUNCH ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
+     !battle_card_tiles(card,scene->heroCard) || !battle_card_tiles(card,scene->enemyCard)) return false;
+  unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
+  unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
+  return supports_poses(actor,scene->move,true) && supports_poses(target,scene->move,false);
 }
 
 static bool paint_pose(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
@@ -87,26 +140,56 @@ static bool paint_pose(uint8_t screen[][256][3], unsigned fighter, unsigned slot
   return true;
 }
 
+/* The guard leads the strike by two frames. Each fighter holds the
+ * final pose of the combination until the finishing move takes over. */
+static unsigned opening_pose(MeleeMove move, bool striking, unsigned tick) {
+  if(tick < 3) return 5;
+  unsigned start = striking ? 14 : 12;
+  if(tick < start) return 9;
+  const Combination *sequence = opening(move);
+  unsigned slot = 9;
+  for(unsigned i = 0; i < sequence->count && start <= tick; i++) {
+    MeleeStep step = sequence->steps[i];
+    slot = striking ? step.attack : step.guard;
+    start += step.delay+2;
+  }
+  return slot;
+}
+
 static bool approach_actor(uint8_t screen[][256][3], unsigned fighter, bool striking,
-                       bool reverse, unsigned tick) {
-  if(fighter >= REV1_ENEMIES) return false;
-  /* The opposite transfer order holds the party member's guard
-   * for two extra frames while the enemy finishes the downswing. */
-  if(reverse && !striking && tick >= 160) tick -= 2;
-  const PoseChange *pose = striking ? attacker : defender;
-  unsigned count = striking ? COUNT(attacker) : COUNT(defender);
-  for(unsigned i = 1; i < count && pose[1].start <= tick; i++) pose++;
+                           bool reverse, unsigned tick, MeleeMove move) {
+  unsigned slot = opening_pose(move,striking,tick);
+  bool tumble = false;
   int gap = tick < 3 ? 48 : tick < 10 ? 6*(10-(int)tick) : 0;
-  bool tumble = !striking && tick >= 165;
-  bool flip = !striking && !tumble;
-  /* The right fighter shifts by three pixels on the wind-up,
-   * while the left fighter shifts by two. */
-  bool right = reverse == striking;
-  int step = right ? 3 : 2;
-  int left = (striking ? 112-gap : tumble ? 144 : 136+gap)+pose->dx*step;
-  int top = (tumble ? 105 : 113)+pose->dy*step;
-  if(!striking && tick >= 170) top += 9*(tick-169);
-  return paint_pose(screen,fighter,pose->slot,left,top,flip,tumble,reverse,15);
+  int left = striking ? 112-gap : 136+gap;
+  int top = 113;
+  if(move == SIDE_KICK || move == DESCENDING_STRIKE) {
+    bool low = move == DESCENDING_STRIKE;
+    int age = (int)tick-(low ? 120 : 118);
+    if(striking) {
+      if(age >= 21) return true;
+      if(age >= -4) slot = low ? 6 : 12;
+    } else {
+      if(age >= -6) slot = age < 0 ? 0 : age < 5 ? 4 : 3;
+      left += sideways_displacement(age);
+    }
+  } else if(striking) {
+    if(tick >= 151) slot = tick < 160 ? 14 : 15;
+  } else {
+    if(reverse && tick >= 160) tick -= 2;
+    if(tick >= 145) slot = tick < 160 ? 0 : tick < 165 ? 4 : tick < 170 ? 3 : 4;
+    tumble = tick >= 165;
+    if(tumble) {
+      left += 8;
+      top -= 8;
+      if(tick >= 170) top += 9*(tick-169);
+    }
+  }
+  int windup = reverse == striking ? 3 : 2;
+  if(slot == 12) left += windup;
+  if(slot == 6 || slot == 8) top -= windup;
+  if(slot == 7 || slot == 10 || slot == 13 || slot == 15 || slot == 17) top += windup;
+  return paint_pose(screen,fighter,slot,left,top,!striking && !tumble,tumble,reverse,15);
 }
 
 static void flash(uint8_t screen[][256][3], unsigned centerX, unsigned centerY, bool burst) {
@@ -127,23 +210,38 @@ static void flash(uint8_t screen[][256][3], unsigned centerX, unsigned centerY, 
     }
 }
 
-static void spark(uint8_t screen[][256][3], unsigned tick, bool reverse) {
-  static const struct { unsigned start, x, y, reverseX, reverseY; } blows[] = {
-    {25,128,107,132,110}, {47,130,113,126,117}, {69,130,99,128,101},
-    {91,135,106,121,106}, {112,132,117,122,115}, {160,144,93,112,89}
-  };
-  for(unsigned i = 0; i < COUNT(blows); i++) {
-    if(tick < blows[i].start) break;
-    unsigned age = tick-blows[i].start;
-    bool finish = blows[i].start == 160;
-    if(age >= (finish ? 10u : 11u)) continue;
-    unsigned centerX = reverse ? blows[i].reverseX : blows[i].x;
-    unsigned centerY = reverse ? blows[i].reverseY : blows[i].y;
-    bool burst = finish && reverse ? (age == 2 || age == 3 || age == 7 || age == 8) :
-                 finish ? (age == 1 || age == 2 || age == 6 || age == 7) :
-                          (age == 2 || age == 3 || (age >= 6 && age < 9));
-    flash(screen,centerX,centerY,burst);
+static void contact_flash(uint8_t screen[][256][3], unsigned target, bool reverse,
+                          unsigned point, unsigned top, bool burst) {
+  if(target >= REV1_ENEMIES || !point || point > CONTACT_POINTS) return;
+  unsigned sheet = fighter_sprites[target].sheet;
+  ContactOffset offset = contact_offsets[contact_sets[sheet]][point-1];
+  flash(screen,reverse ? 112+offset.x : 144-offset.x,top-offset.y,burst);
+}
+
+static void spark(uint8_t screen[][256][3], unsigned tick, unsigned target, bool reverse, MeleeMove move) {
+  unsigned start = 12, point = 0, age = 0;
+  const Combination *sequence = opening(move);
+  for(unsigned i = 0; i < sequence->count && start <= tick; i++) {
+    MeleeStep step = sequence->steps[i];
+    if(step.contact) {
+      point = step.contact;
+      age = tick-start;
+    }
+    start += step.delay+2;
   }
+  bool sideways = move == SIDE_KICK || move == DESCENDING_STRIKE;
+  unsigned final = move == SIDE_KICK ? 114 : move == DESCENDING_STRIKE ? 116 : 160;
+  bool finish = tick >= final;
+  if(finish) {
+    point = sideways ? 7 : 9;
+    age = tick-final;
+  }
+  if(!point || age >= (finish ? 10u : 11u)) return;
+  bool burst = finish && sideways ? (age >= 1 && age <= 3) || (age >= 6 && age <= 8) :
+               finish && reverse ? (age == 2 || age == 3 || age == 7 || age == 8) :
+               finish ? (age == 1 || age == 2 || age == 6 || age == 7) :
+                        (age == 2 || age == 3 || (age >= 6 && age < 9));
+  contact_flash(screen,target,reverse,point,113,burst);
 }
 
 /* The attacking fighter flickers into view one group of columns at a time. */
@@ -189,9 +287,9 @@ static bool launch_actor(uint8_t screen[][256][3], unsigned fighter, bool striki
                     inverted ? y-8 : y,!inverted,inverted,reverse,15);
 }
 
-static void launch_effects(uint8_t screen[][256][3], bool reverse, unsigned tick) {
+static void launch_effects(uint8_t screen[][256][3], unsigned target, bool reverse, unsigned tick) {
   if(tick >= 153 && tick < 161)
-    flash(screen,reverse ? 121 : 135,106,tick%4 >= 2);
+    contact_flash(screen,target,reverse,7,113,tick%4 >= 2);
   if(tick >= 219 && tick < 235) {
     static const char surprise[16][17] = {
       "........*.......", "...*..*****..*..", "....*********...", "*..****S*****.*.",
@@ -207,7 +305,7 @@ static void launch_effects(uint8_t screen[][256][3], bool reverse, unsigned tick
   unsigned hit = reverse ? 260 : 262;
   if(tick >= hit && tick < hit+20) {
     unsigned age = tick-hit;
-    flash(screen,reverse ? 112 : 144,reverse ? 82 : 86,
+    contact_flash(screen,target,reverse,9,106,
           (age >= 3 && age <= 8) || (age >= 14 && age <= 17));
   }
 }
@@ -294,26 +392,31 @@ static bool status_panel(uint8_t screen[][256][3], const TextFont *font, const M
 
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
-  if(!scene || !tiles || !font || !screen || tick >= melee_duration(scene)) return false;
+  if(!scene || (unsigned)scene->move > DESCENDING_STRIKE || !tiles || !font || !screen ||
+     tick >= melee_duration(scene)) return false;
   bool reverse = scene->enemyAttacks;
   unsigned target = reverse ? scene->hero : scene->enemy;
-  if(scene->launch) {
+  bool kick = scene->move == SIDE_KICK || scene->move == DESCENDING_STRIKE;
+  if(kick) {
+    if(!draw_kick_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,
+                       reverse,scene->move == DESCENDING_STRIKE,tick)) return false;
+  } else if(scene->move == SKY_LAUNCH) {
     if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,tick)) return false;
   } else {
     unsigned pan = tick < exchange_duration(scene) ? 0 : tick-exchange_duration(scene)+1;
     if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,pan)) return false;
     if(pan) return status_panel(screen,font,scene);
   }
-  /* Both exchanges open with the same combination. Party sprites win overlaps. */
-  bool airborne = scene->launch && tick >= 147;
+  /* Party sprites win overlaps. */
+  bool airborne = scene->move == SKY_LAUNCH && tick >= 147;
   for(unsigned side = 0; side < 2; side++) {
     unsigned fighter = side ? scene->hero : scene->enemy;
     bool striking = side ? !reverse : reverse;
     if(airborne) {
       if(!launch_actor(screen,fighter,striking,reverse,tick)) return false;
-    } else if(!approach_actor(screen,fighter,striking,reverse,tick)) return false;
+    } else if(!approach_actor(screen,fighter,striking,reverse,tick,scene->move)) return false;
   }
-  if(airborne) launch_effects(screen,reverse,tick);
-  else spark(screen,tick,reverse);
+  if(airborne) launch_effects(screen,target,reverse,tick);
+  else spark(screen,tick,target,reverse,scene->move);
   return status_panel(screen,font,scene);
 }

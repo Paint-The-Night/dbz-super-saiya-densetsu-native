@@ -2,6 +2,7 @@
 #include "compress.h"
 #include "engine/flyers.h"
 #include "engine/impact.h"
+#include "engine/melee.h"
 #include "engine/roster.h"
 #include <string.h>
 
@@ -128,6 +129,49 @@ bool pack_flyers(Section out[FLYER_SECTIONS]) {
 
 /* The aerial landscapes use the same compression and pointer format
  * as the attackers. Only the low byte of each map cell reaches VRAM. */
+/* The cartridge stores the two sides separately, each preceded by five
+ * local pointers. Only the guard stream issues contact flashes. */
+static bool pack_combinations(Section *out) {
+  enum { SHOW_POSE = 3, WAIT = 1, CONTACT = 0x22, END = 0 };
+  static uint8_t data[0x92b2-0x8fec];
+  size_t at = 0;
+  for(unsigned i = 0; i < CONTACT_SETS; i++) {
+    for(unsigned j = 0; j < CONTACT_POINTS; j++) {
+      ContactOffset point = contact_offsets[i][j];
+      data[at++] = point.x;
+      data[at++] = (uint8_t)point.y;
+    }
+  }
+  for(unsigned guard = 0; guard < 2; guard++) {
+    size_t directory = at;
+    at += 2*COMBINATIONS;
+    if(at > sizeof data) return false;
+    for(unsigned i = 0; i < COMBINATIONS; i++) {
+      const Combination *combo = &combinations[i];
+      word(data+directory+2*i,0x8fec+at);
+      for(unsigned j = 0; j < combo->count; j++) {
+        MeleeStep step = combo->steps[j];
+        bool spark = guard && step.contact;
+        if(at+(spark ? 6 : 4) >= sizeof data || step.contact > CONTACT_POINTS) return false;
+        if(spark) {
+          data[at++] = CONTACT;
+          data[at++] = step.contact;
+        }
+        data[at++] = SHOW_POSE;
+        data[at++] = guard ? step.guard : step.attack;
+        data[at++] = WAIT;
+        data[at++] = step.delay;
+      }
+      if(at >= sizeof data) return false;
+      data[at++] = END;
+    }
+  }
+  if(at != sizeof data) return false;
+  out[0] = (Section){0x2dfc2,sizeof contact_sets,contact_sets};
+  out[1] = (Section){0xe8fec,sizeof data,data};
+  return true;
+}
+
 bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   static uint8_t sheets[3][PACKED_CAPACITY(189*32)], maps[5][PACKED_CAPACITY(2048)];
   static uint8_t pointers[8*3], palettePointers[5*3], selections[3][2*IMPACT_VIEWS];
@@ -185,5 +229,5 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   out[15] = (Section){0x1641b,sizeof fields,fields};
   out[16] = (Section){0xe9568,sizeof attackPatterns,(const uint8_t *)attackPatterns};
   out[17] = (Section){0xe95a9,sizeof attackActions,(const uint8_t *)attackActions};
-  return true;
+  return pack_combinations(out+18);
 }

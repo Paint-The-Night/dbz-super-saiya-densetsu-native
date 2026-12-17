@@ -53,7 +53,17 @@ extern const uint16_t kaiEast[21][32];
 extern const uint16_t kaiGroundColors[32];
 extern const uint16_t kaiSkyColors[32];
 
-enum { LAUNCH_FRAMES = 402, AIRBORNE_PAN_FRAMES = 27 };
+/* Both cliff approaches pause for a pose change after four steps.
+ * The second shot picks up the target just beyond the opposite edge. */
+static inline int sideways_displacement(int age) {
+  if(age < 0) return 0;
+  return age < 21 ? 9*(age+1-(age >= 4)) : 9*(age-37)-23;
+}
+
+bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                    LandingStage stage, unsigned hero, unsigned enemy, bool allyTarget,
+                    bool descending, unsigned tick);
+enum { KICK_FRAMES = 156, LAUNCH_FRAMES = 402, AIRBORNE_PAN_FRAMES = 27 };
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned target, bool allyTarget, unsigned tick);
 

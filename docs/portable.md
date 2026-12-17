@@ -89,9 +89,12 @@ turns. Seven styles use black speed lines against the bright background.
 Most ordinary strikes and counters still use the battle results panel.
 
 For a grade-four basic hit with action 3 on Earth or Namek, the player
-shows an airborne exchange before the camera dives. The two pose sequences
-in `src/engine/melee.c` describe the approach, guards, kicks and downward
-strike. A separate set of timings places six contact flashes. The hero
+shows an airborne exchange before the camera dives. The five combinations
+in `src/engine/melee.c` pair the two fighters’ poses with a shared delay
+and an optional contact point. The guard starts two frames before the
+strike. A sheet index selects one of eight sets of contact offsets.
+The original routines at $05:DEE4 and $05:DEEA read the two scripts
+separately. The player uses the paired steps directly. The hero
 draws in front of the opponent even when defending. The attacker's card
 overlaps the defender's card. The display uses health from before the
 strike, including when the follow-up has already ended the fight.
@@ -128,10 +131,32 @@ frame on Earth and Namek is 4482 or 4481 for the reverse attack. On
 King Kai’s planet each starts one frame earlier. These controlled
 comparisons include combinations that normal action selection can skip.
 
-These comparisons cover Goku and Kaiwareman. Other fighters reuse
-the same timing and spark positions when their sheets support every
-required pose. Their timing and the game's choice of combinations
-remain unverified.
+Actions 1 and 4 send the target sideways into a cliff. Action 4 stays
+above the clouds. In action 1 the fighters descend while trading blows.
+The camera follows the target from the opposite edge after a cut.
+Both the fighter and shadow pause for one frame during the pose change.
+The foreground scrolls twice as fast as the clouds during the sideways pan.
+
+To reproduce the field test, use the same four land settings as action 3,
+and select 1 or 4 on the action read. The test checks 158 frames for
+action 1 and 156 for action 4 in each direction on every landscape,
+starting at 4482 or 4481 for the reverse shot. These 2,512 frames end
+before the camera dive.
+
+The full frame comparisons cover Goku and Kaiwareman. Fighters with
+the required poses reuse the same timings and use their own sheet’s
+contact offsets. Their timing and the game's choice of combinations
+remain unverified. The player currently uses three of the five paired
+scripts for these four actions.
+
+A separate roster check confirms which offsets the game reads. In the
+Earth plains replay for action 1, replace $1441 and $1460 after frame
+4347 with each of the 91 combatant IDs. At frame 4510 the sheet at
+$1474 agreed with the C sheet for every target. Through frame 4530
+the original code read 111 horizontal offsets at $05:DF8E. All matched
+$1D:8FEC plus twenty bytes per set and two bytes per point, with
+contact numbers starting at one. This check covers the coordinate
+lookup only.
 
 The 33 entries in the fighter directory select 31 sets of tile data.
 The alternate Gohan and Vegeta entries share their base sheets. In
