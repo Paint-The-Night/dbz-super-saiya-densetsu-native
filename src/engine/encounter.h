@@ -70,6 +70,7 @@ typedef struct {
   TurnStatus heroStatus[ALLY_SLOTS], enemyStatus[ENEMY_SLOTS];
   AttackSequence sequence;
   Turn pendingActor;
+  ResolvedMove activeMove; /* Targeting can replace the attack without changing its price. */
   TargetList targets;
   unsigned nextTarget;
   BattleRewards rewards;

@@ -46,7 +46,28 @@ nextSlot:
     rts
 
 .segment "END_GROUP"
-.org $059c81
+; A counter temporarily reverses the active pair. Restore the original
+; acting side before counting remaining targets and paying Ki.
+.org $059c57
+finishExchange:
+    lda #$80
+    sta $1420
+    sta $1460
+    sta $1421
+    sta $1461
+    stz $1570
+    stz action
+    lda flags
+    and #2
+    beq :+
+    lda flags
+    eor #1
+    sta flags
+:
+    lda flags
+    and #1
+    sta flags
+.assert * = $059c81, error, "exchange cleanup size changed"
 finishTarget:
     lda effects
     and #4
@@ -68,6 +89,276 @@ finishTarget:
     and #$fb
     sta effects
 @done:
+
+; A group command pays once, after the last defender. Look up the
+; selected move in the roster even if targeting changed the attack.
+savedPower = $01eb
+surchargeDue = $01ee
+boostFactor = $01ef
+kaioken = $0c36
+spiritCharge = $0c37
+payKi:
+    lda effects
+    and #$0d
+    beq @pay
+    jmp .loword(writePair)
+@pay:
+    stz $08
+    stz $09
+    lda flags
+    and #1
+    bne @enemy
+    jsr .loword(attacker)
+    lda $0001,y
+    jsr .loword(fighterType)
+    cmp #0
+    bne @hero
+    ldx heroOffset
+    lda heroes+18,x
+    cmp #$3c
+    beq writePair
+    lda surchargeDue
+    pha
+    lda kaioken
+    sta surchargeDue
+    pla
+    bpl @hero
+    lda #10
+    sta $08
+@hero:
+    ldx heroOffset
+    lda heroes+18,x
+    bra @subtract
+@enemy:
+    ldx enemyOffset
+    lda enemies+18,x
+@subtract:
+    jsl $0387b7
+    jsr .loword(attacker)
+    rep #$20
+    lda $00
+    clc
+    adc $08
+    sta $00
+    lda $0005,y
+    sec
+    sbc $00
+    beq @empty
+    bcs @store
+@empty:
+    sep #$20
+    lda $0001,y
+    jsr .loword(fighterType)
+    cmp #0
+    bne @zero
+    lda $08
+    beq @zero
+    stz kaioken
+    stz surchargeDue
+    stz spiritCharge
+    lda #$39
+    sta $0001,y
+    lda savedPower+2
+    sta $0009,y
+    rep #$20
+    lda savedPower
+    sta $0007,y
+@zero:
+    rep #$20
+    .a16
+    lda #0
+@store:
+    sta $0005,y
+    sep #$20
+    .a8
+
+; The temporary guest has no hero record to update. Preserve each
+; roster's original command while copying the other 31 bytes back.
+.macro writeFighter offset, roster, active
+    .local copy
+    ldx offset
+    lda roster+18,x
+    pha
+    ldy #0
+copy:
+    lda active,y
+    sta roster,x
+    inx
+    iny
+    cpy #32
+    bcc copy
+    pla
+    ldx offset
+    sta roster+18,x
+.endmacro
+writePair:
+    lda $1401
+    cmp #$53
+    beq writeOpponent
+    writeFighter heroOffset, heroes, $1400
+writeOpponent:
+    writeFighter enemyOffset, enemies, $1440
+.assert * = $059d8d, error, "Ki payment size changed"
+
+.segment "CHARGE_ACTION"
+.org $058887
+chooseAction:
+    lda f:$058205
+    cmp #$ff
+    beq @normal
+    jsr $c98f
+    bra @message
+@normal:
+    jsr $aed7
+    lda a:action
+    cmp #$5a
+    beq @message
+    cmp #$6b
+    beq @message
+    cmp #$70
+    bcs @message
+    jsr .loword(attacker)
+    lda $0012,y
+    beq @message
+    clc
+    adc #$1f
+    cmp #$54
+    bne @play
+    bit spiritCharge
+    bvs @play
+    lda #$59
+@play:
+    jsr $c98f
+@message:
+    lda #2
+    sta $b6
+    ldy $14e0
+    jsl $0593a9
+    stz $ac
+    lda $ab
+    and #$7f
+    inc
+    sta $ab
+.assert * = $0588d3, error, "charge selection size changed"
+
+.segment "CHARGE_EFFECT"
+.org $05a87b
+applyKaioken:
+    cmp #$52
+    bne applyCharge
+    lda #3
+    sta $b6
+    lda #$3a
+    sta $0001,y
+    lda #$80
+    sta kaioken
+    ldx #0
+    ldy #$ffff
+    jmp $a907
+applyCharge:
+    cmp #$54
+    beq @check
+    cmp #$55
+    beq @clear
+    cmp #$59
+    beq @build
+    bne @other
+@check:
+    bit spiritCharge
+    bvc @build
+@clear:
+    stz spiritCharge
+    rts
+@build:
+    ldx #0
+    ldy #$ffff
+    lda #3
+    sta $b6
+    inc spiritCharge
+    jmp $a907
+@other:
+.assert * = $05a8bd, error, "charge effect size changed"
+
+.segment "BOOST_POWER"
+.org $05ab60
+; Start from the saved base if a boost has already been applied.
+; The factor row saturates at zero for levels below eleven.
+boostPower:
+    lda boostFactor
+    beq @rank
+    rep #$20
+    lda savedPower
+    sta $0007,y
+    sep #$20
+    lda savedPower+2
+    sta $0009,y
+@rank:
+    lda $0014,y
+    dec
+    sta $00
+    stz $01
+    lda #0
+    xba
+    lda $0002,y
+    sec
+    sbc #11
+    bcs :+
+    lda #0
+:
+    rep #$20
+    asl
+    asl
+    asl
+    ora $00
+    tax
+    sep #$20
+    lda f:$1d8e7b,x
+    sta boostFactor
+    pha
+    jsr .loword(formatFactor)
+    pla
+    sta dividend+3
+    stz dividend+4
+    jsr .loword(attacker)
+    rep #$20
+    lda $0007,y
+    sta savedPower
+    sta dividend
+    sep #$20
+    lda $0009,y
+    sta savedPower+2
+    sta dividend+2
+    jsl multiply24by16
+    jsr .loword(attacker)
+    rep #$20
+    lsr product+2
+    ror product
+    lda $0007,y
+    clc
+    adc product
+    sta $0007,y
+    sep #$20
+    lda $0009,y
+    adc product+2
+    sta $0009,y
+    rts
+formatFactor:
+    lda boostFactor
+    sta $00
+    stz $01
+    stz $02
+    jsl formatAmount
+    rts
+defenderHp:
+    jsr .loword(defender)
+    lda $0000,y
+    and #$40
+    beq @done
+    lda $0003,y
+    ora $0004,y
+@done:
+    rtl
+.assert * = $05ac03, error, "power boost size changed"
 
 .segment "BEGIN_GROUP"
 .org $05aa2a

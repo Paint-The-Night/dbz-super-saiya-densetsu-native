@@ -908,20 +908,30 @@ static void test_boost(void) {
       for(unsigned i = 0; i < sizeof powers/sizeof *powers; i++) {
         memset(ram, 0, sizeof ram);
         ram[0x1402] = level;
-        ram[0x1414] = rank;
         put24(0x1407, powers[i]);
         Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle, .k=5, .pc=0xab60,
                    .y=0x1400, .sp=0x1ff, .mf=true, .i=true};
-        for(unsigned step = 0; step < 500 && cpu.pc != 0xabe3; step++) {
-          /* Skip decimal text formatting of the factor. */
-          if(cpu.k == 5 && cpu.pc == 0xab9c) cpu.pc = 0xab9f;
-          lakesnes_cpu_runOpcode(&cpu);
+        /* A second rank uses the saved base, even when the previous
+         * multiplication wrapped at 24 bits. Include the text insert. */
+        for(unsigned pass = 0; pass < 2; pass++) {
+          unsigned attack = pass ? 9-rank : rank;
+          ram[0x1414] = attack;
+          cpu.pc = 0xab60;
+          cpu.y = 0x1400;
+          for(unsigned step = 0; step < 1000 && cpu.pc != 0xabe3; step++)
+            lakesnes_cpu_runOpcode(&cpu);
+          CHECK(cpu.k == 5 && cpu.pc == 0xabe3);
+          uint32_t power;
+          CHECK(boosted_power(&check.assets.boosts, level, attack, powers[i], &power));
+          CHECK(power == ram[0x1407] + 256u*ram[0x1408] + 65536u*ram[0x1409]);
+          CHECK(powers[i] == ram[0x1eb] + 256u*ram[0x1ec] + 65536u*ram[0x1ed]);
+          unsigned row = level > 11 ? level-11 : 0;
+          unsigned boost = check.assets.boosts.factors[row][attack-1];
+          uint8_t digits[8];
+          TextSpan expected = amount_text(digits,boost);
+          CHECK(ram[0x1ef] == boost && !memcmp(ram+0x1610,expected.data,expected.size));
+          CHECK(ram[0x1610+expected.size] == 255);
         }
-        CHECK(cpu.k == 5 && cpu.pc == 0xabe3);
-        uint32_t power;
-        CHECK(boosted_power(&check.assets.boosts, level, rank, powers[i], &power));
-        CHECK(power == ram[0x1407] + 256u*ram[0x1408] + 65536u*ram[0x1409]);
-        CHECK(powers[i] == ram[0x1eb] + 256u*ram[0x1ec] + 65536u*ram[0x1ed]);
         /* Run the corresponding form-change effect through its state writes. */
         cpu.pc = 0xa87b;
         cpu.a = 0x52;
@@ -1021,10 +1031,51 @@ static void test_charge_effect(void) {
   }
 }
 
+/* A failed body exchange changes the active move to an energy wave.
+ * Payment still looks up the command held by the party record. */
+static void test_exchange_cost(void) {
+  BattleRules rules = battle_rules(&check.assets);
+  for(unsigned rank = 1; rank <= 8; rank++) {
+    memset(ram,0,sizeof ram);
+    type = F_GINYU;
+    ram[0x14c2] = 1;
+    ram[0x1441] = ram[0xe01] = type;
+    ram[0x1445] = 40;
+    ram[0x1452] = ram[0xe12] = 0x2e;
+    ram[0x1454] = rank;
+    ram[0x1456] = 5;
+    put24(0x1447,800);
+    place(0xb00,350);
+    ram[0xb18] = 128;
+    seed(0,0);
+    run(0x05ae3d);
+    unsigned replacement = ram[0x1452];
+    CHECK(replacement == (rank < 4 ? 2 : rank < 7 ? 3 : 10));
+    run(0x059caf);
+    CHECK(ram[0xe12] == 0x2e && ram[0xe05] == 40);
+
+    Hero heroes[ALLY_SLOTS] = {{.active=true,.hp=4000,.maxHp=4000,.power=350,.level=1}};
+    PlayerHand hand = {.count=1,.cards={{1,1,3}}};
+    EnemyParty party = {.count=1,.slots={{.present=true,.type=F_GINYU,.hp=50,.maxHp=100,
+      .ki=40,.maxKi=40,.power=800,.card={rank,8,5}}}};
+    Encounter b;
+    CHECK(begin_encounter(&b,rules,0,heroes,&party,&hand));
+    while(b.phase == ENTER_COMMANDS) CHECK(battle_confirm(&b,b.menu.cursor));
+    RandomStreams rng = {0};
+    CHECK(prepare_round_moves(&b,&rng));
+    CHECK(b.orders.enemies[0].move.id == 0x2e);
+    TurnResult result;
+    CHECK(play_turn(&b,&rng,(TurnInput){.blockReactions=true},&result));
+    CHECK(result.actor.side == ENEMY_TURN && result.move.id == replacement);
+    CHECK(b.enemies.slots[0].ki == ram[0xe05]);
+    CHECK(b.orders.enemies[0].move.id == ram[0xe12]);
+  }
+}
+
 static void test_ki(void) {
   const unsigned amounts[] = {0, 1, 2, 9, 10, 11, 12, 20, 30, 255, 256, 65535};
   for(unsigned side = 0; side < 3; side++) {
-    for(unsigned flags = 0; flags < 16; flags++) {
+    for(unsigned flags = 0; flags < 64; flags++) {
       for(unsigned move = 0; move < 72; move++) {
         for(unsigned i = 0; i < sizeof amounts/sizeof *amounts; i++) {
           memset(ram, 0, sizeof ram);
@@ -1053,7 +1104,7 @@ static void test_ki(void) {
       }
     }
   }
-  CHECK(check.charges == 41472);
+  CHECK(check.charges == 165888);
 }
 
 static void test_move_tables(void) {
@@ -3465,6 +3516,7 @@ int main(int argc, char **argv) {
   test_techniques();
   test_enemy_commands();
   test_ki();
+  test_exchange_cost();
   test_party_return();
   test_regroup_and_damage();
   test_story_handoffs();

@@ -3478,15 +3478,22 @@ party record. The cost comes from the 72-byte table at $03:884B.
 The game subtracts it from the active fighter's Ki and clamps the
 result to zero. Some follow-up paths bypass payment.
 
-The first hero has an additional rule. The previous turn's mode
-determines whether this attack costs ten extra Ki. The newly selected
-mode takes effect for the next payment. Move $3C skips both the
-payment and mode update for that hero. Running out of Ki while paying
-the surcharge restores type $39 and the saved power and clears the
-active and pending modes. The name of this effect remains unconfirmed.
+The roster keeps the selected command while the active fighter
+can use a replacement attack. For example, when Ginyu cannot find a
+stronger target for Body Change he fires an energy wave. The game
+charges zero Ki for the selected Body Change. The replacement wave
+would normally cost four. The CPU and encounter tests compare the
+two move IDs and remaining Ki at all eight attack ranks.
 
-The ROM tests cover 41,472 cases across three attacker configurations,
-72 move IDs, 16 flag combinations and 12 starting amounts. The test
+Goku’s base identity determines eligibility for the Kaioken surcharge.
+The previous turn's mode determines whether this attack costs ten
+extra Ki. The newly selected mode takes effect for the next payment.
+Move $3C skips both the payment and mode update for Goku. Running
+out of Ki while paying the surcharge restores type $39 and the saved
+power and clears the active and pending modes.
+
+The ROM tests cover 165,888 cases across three attacker configurations,
+72 move IDs, 64 flag combinations and 12 starting amounts. The test
 also checks the updated party record and preserved move ID. Desktop
 verification compares Ki, type, power and mode changes. The report
 tracks how often this check ran and the total Ki actually spent.
@@ -3530,9 +3537,10 @@ strength entries are 30 and 50. Each use costs 20 Ki plus the
 10 Ki surcharge while transformed. Exhaustion during payment restores
 the saved power and form $39.
 
-The ROM tests compare 3,072 power calculations, 558 menu choices and
-24 charge effects. They skip number formatting, sounds and animation
-scripts. The engine-only tests combine these rules in three synthetic
+The ROM tests compare 6,144 power calculations and their on-screen
+factor digits, 558 menu choices and 24 charge effects. Each power
+case applies a second rank to check that the boost uses the saved
+base power. The tests skip sounds and animation scripts. The engine-only tests combine these rules in three synthetic
 battles using the Rev 1 tables. The tests start at 450 power, transform
 to 1,125 power, and cover low-Ki cancellation, early release with
 exhaustion and release after five charges. These scenarios have no

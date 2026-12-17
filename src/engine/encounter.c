@@ -625,13 +625,15 @@ static HitResult damage_target(uint16_t *hp, HitRules rules, unsigned score, Dam
 
 static void pay_move_cost(Encounter *b, Hero *hero, Enemy *enemy, TurnResult *out) {
   bool allyActs = out->actor.side == ALLY_TURN;
-  bool first = allyActs && hero->path == PATH_GOKU;
+  bool first = allyActs && b->rules.catalog->types[hero->type].identity == F_GOKU;
+  unsigned slot = out->actor.slot;
+  unsigned selected = allyActs ? b->orders.heroes[slot].move.id : b->orders.enemies[slot].move.id;
   KiState state = {
     .ki=allyActs ? hero->ki : enemy->ki, .type=hero->type, .power=hero->power,
     .surcharge=b->surchargeDue, .nextSurcharge=b->tactics.surcharge
   };
-  KiCharge payment = {.firstHero=first, .moveId=out->move.id,
-                      .cost=b->rules.kiCosts[out->move.id], .basePower=b->basePower};
+  KiCharge payment = {.firstHero=first, .moveId=selected,
+                      .cost=b->rules.kiCosts[selected], .basePower=b->basePower};
   out->restoredBaseForm = spend_ki(&state, payment);
   if(allyActs) hero->ki = state.ki;
   else enemy->ki = state.ki;
@@ -750,7 +752,7 @@ static bool start_action(Encounter *b, Turn actor, RandomStreams *rng) {
   bool enemy = actor.side == ENEMY_TURN;
   unsigned i = actor.slot;
   unsigned type = enemy ? b->enemies.slots[i].type : b->heroes[i].type;
-  PlannedMove *order = enemy ? &b->orders.enemies[i] : &b->orders.heroes[i];
+  b->activeMove = enemy ? b->orders.enemies[i].move : b->orders.heroes[i].move;
   bool automatic = enemy ? b->plans[i].autoTarget : b->menu.targets[i] == AUTO_TARGET;
   b->nextTarget = 0;
   b->pendingActor = actor;
@@ -759,12 +761,12 @@ static bool start_action(Encounter *b, Turn actor, RandomStreams *rng) {
     b->targets = (TargetList){.count=1,.slots={enemy ? b->raditz.goku : 0}};
     return true;
   }
-  if(targets_party(automatic, actor.side, type, order->move.id)) {
+  if(targets_party(automatic, actor.side, type, b->activeMove.id)) {
     b->targets = group_targets(&b->round, actor.side);
     return b->targets.count != 0;
   }
   unsigned slot = enemy || b->autoHeroes || b->orders.allySpent[i]
-    ? choose_ai_target(b, actor, &order->move.id, rng)
+    ? choose_ai_target(b, actor, &b->activeMove.id, rng)
     : resolve_target(&b->enemies, b->menu.targets[i]);
   if(slot >= (enemy ? ALLY_SLOTS : ENEMY_SLOTS)) return false;
   b->targets = (TargetList){.count=1, .slots={slot}};
@@ -840,7 +842,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   unsigned type = enemyActs ? enemy->type : hero->type;
   const MoveList *moves = &b->rules.moves[type];
   PlannedMove order = enemyActs ? b->orders.enemies[foe] : b->orders.heroes[ally];
-  out->move = order.move;
+  out->move = b->activeMove;
   Initiative *turn = enemyActs ? &b->round.enemies[foe] : &b->round.allies[ally];
   TurnStatus *acting = enemyActs ? &b->enemyStatus[foe] : &b->heroStatus[ally];
   TurnStatus *target = enemyActs ? &b->heroStatus[ally] : &b->enemyStatus[foe];

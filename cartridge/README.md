@@ -162,19 +162,24 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:860A–865C | 02860A–02865C | 83 | reactions.s, trigger fear or hidden power on Gohan’s turn |
 | $05:86C0–86DD | 0286C0–0286DD | 30 | reactions.s, queue the first strike message |
 | $05:871D–8729 | 02871D–028729 | 13 | reactions.s, clear the effect slots |
+| $05:8887–88D2 | 028887–0288D2 | 76 | reactions.s, select technique animation and Spirit Bomb charge or release |
 | $05:8B36–8B4C | 028B36–028B4C | 23 | reactions.s, skip reactions for group attacks |
 | $05:8DAE–8DC3 | 028DAE–028DC3 | 22 | reactions.s, resume the attack or end the turn after Gohan’s message |
 | $05:8E38–8E73 | 028E38–028E73 | 60 | training.s, ship victory and level display |
 | $05:96D7–96EC | 0296D7–0296EC | 22 | reactions.s, advance to the next fighter slot |
 | $05:9701–97C8 | 029701–0297C8 | 200 | reactions.s, reset battle state, record initial enemies and expire turn effects |
+| $05:9C57–9C80 | 029C57–029C80 | 42 | reactions.s, restore the acting side after counters |
 | $05:9C81–9CAE | 029C81–029CAE | 46 | reactions.s, clear group mode after the last strike |
+| $05:9CAF–9D8C | 029CAF–029D8C | 222 | reactions.s, pay Ki, expire Kaioken and write back both fighters |
 | $05:9F07–9FA7 | 029F07–029FA7 | 161 | reactions.s, choose action cost and check for a redraw |
 | $05:A02A–A03D | 02A02A–02A03D | 20 | reactions.s, saturate spent points at seven |
 | $05:A03E–A055 | 02A03E–02A055 | 24 | Action costs by rate and random sample |
 | $05:A056–A135 | 02A056–02A135 | 224 | reactions.s, draw and plan a repeat action for either side |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
 | $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
+| $05:A87B–A8BC | 02A87B–02A8BC | 66 | reactions.s, apply Kaioken and Spirit Bomb charge effects |
 | $05:AA2A–AA83 | 02AA2A–02AA83 | 90 | reactions.s, start or continue a group attack |
+| $05:AB60–AC02 | 02AB60–02AC02 | 163 | reactions.s, boost base power, format the factor and check defender HP |
 | $05:AC03–AC25 | 02AC03–02AC25 | 35 | raditz.s, prepare Goku’s hold |
 | $05:AC26–ACDD | 02AC26–02ACDD | 184 | reactions.s, check Gohan’s level, enemy power and party HP |
 | $05:ACDE–AD8F | 02ACDE–02AD8F | 178 | reactions.s, Vegeta’s refusal, shield and priority check |
@@ -348,7 +353,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 15,992 bytes of assembled code and local tables, 60
+The output contains 16,561 bytes of assembled code and local tables, 60
 header and vector bytes, and 613,492 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
