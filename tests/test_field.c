@@ -3138,6 +3138,26 @@ static void test_field_battles(void) {
     "4344e799b604c63e034c0634360f51b3d8fbb80fe247078e166763f5da10cc32",
     "520ad0df7e1885c3b6b9a442614a758edc1532b8ed14fcb3677fd322854c13a9",
   };
+  static const char *const chaseDigests[] = {
+    "8ca995c2a929b0e3e81ff8567372cfc41a31ee6edc869b52d16b93bf738e7983",
+    "c432db3dd5db6a790c8b9136ce01a7a08a1cbed57a9ec52190cb0b0973afc1f0",
+    "cc0089f713b9d9e51759e630c6c7e15fe7622bc8602fa71dff2c41b060458e65",
+    "c432db3dd5db6a790c8b9136ce01a7a08a1cbed57a9ec52190cb0b0973afc1f0",
+    "27e273367c8c843cb86568ce9a9c7d8e27afea1a196fac0fdcb08b4a1de5d9b1",
+    "26005af2d0ec5d329ad694f5be0e21a2bba41bc5f00d76b3a3856c11dd2e8211",
+    "b254c07e4af5079645f108a6a1209f7e11888120a833642a9e8a1df74a2a44e3",
+    "26005af2d0ec5d329ad694f5be0e21a2bba41bc5f00d76b3a3856c11dd2e8211",
+  };
+  static const char *const doubleDigests[] = {
+    "e3cbc68361f8df4ede4894bba5c8c2150c55935242a8bec594f208e9ec0f809e",
+    "d64929bfa9aace301d3ecfb887409453732d3888412f88f6fffea7d3152a7529",
+    "ea03445c5ddbe4c9f6b2bca7a0599eecf2924d6981774e66c64064ab73c39aef",
+    "d64929bfa9aace301d3ecfb887409453732d3888412f88f6fffea7d3152a7529",
+    "3a350983abd4ace57cdac58e96b700c0e8d59c3688041df913e01d0722eaa1ff",
+    "e597b449c7b45843388fa7a6b59605ce68fbace3ae58beb05b13367c13c62ab7",
+    "e02f0a2d54ec749d87a1702abf2a54a07c9a75bb5ff8745b778d0b5a01414785",
+    "e597b449c7b45843388fa7a6b59605ce68fbace3ae58beb05b13367c13c62ab7",
+  };
   static const LandingStage cliffStages[] = {
     EARTH_PLAIN_STAGE, NAMEK_SHORE_STAGE, NAMEK_HILL_STAGE, NAMEK_ROCK_STAGE
   };
@@ -3149,7 +3169,9 @@ static void test_field_battles(void) {
     {DOWNWARD_STRIKE,{212,214},KAI_HOUSE_STAGE,meleeDigests},
     {SKY_LAUNCH,{402,402},LANDING_STAGES,launchDigests},
     {SIDE_KICK,{156,156},4,kickDigests},
-    {DESCENDING_STRIKE,{158,158},4,descendingDigests}
+    {DESCENDING_STRIKE,{158,158},4,descendingDigests},
+    {CHASE_STRIKE,{331,332},4,chaseDigests},
+    {DOUBLE_STRIKE,{341,341},4,doubleDigests}
   };
   RandomStreams beforeMelee = state->rng;
   for(unsigned i = 0; i < sizeof moves/sizeof moves[0]; i++) {
@@ -3297,7 +3319,8 @@ static void test_field_battles(void) {
         if(state->meleeFrames) {
           CHECK(state->melee.stage == state->landingStage && can_draw_melee(&state->melee));
           CHECK(cliff_impact(state->impact.view) ==
-                (state->melee.move == SIDE_KICK || state->melee.move == DESCENDING_STRIKE));
+                (state->melee.move == SIDE_KICK || state->melee.move == DESCENDING_STRIKE ||
+                 state->melee.move == CHASE_STRIKE || state->melee.move == DOUBLE_STRIKE));
           CHECK(state->meleeFrames == melee_duration(&state->melee));
           CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
           exchanges++;

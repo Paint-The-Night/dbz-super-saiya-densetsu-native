@@ -4,6 +4,9 @@
 #include "landing.h"
 #include "sprites.h"
 
+enum { MELEE_EFFECT_TILES = 110 };
+extern const char meleeEffects[MELEE_EFFECT_TILES][8][9];
+
 /* The two fighters share each delay. A zero contact means no flash. */
 typedef struct { uint8_t attack, guard, delay, contact; } MeleeStep;
 typedef struct { const MeleeStep *steps; unsigned count; } Combination;
@@ -13,7 +16,13 @@ extern const Combination combinations[COMBINATIONS];
 extern const uint8_t contact_sets[SHEET_COUNT];
 extern const ContactOffset contact_offsets[CONTACT_SETS][CONTACT_POINTS];
 
-typedef enum { DOWNWARD_STRIKE, SKY_LAUNCH, SIDE_KICK, DESCENDING_STRIKE } MeleeMove;
+/* The last Vegeta sheet uses a roster override instead of a table entry. */
+typedef enum { GOLD_AURA, BLUE_AURA, VIOLET_AURA, AURA_COLORS } AuraColor;
+typedef struct { AuraColor rush; uint8_t accent; } FighterEffects;
+extern const FighterEffects fighter_effects[SHEET_COUNT-1];
+extern const uint16_t rush_colors[AURA_COLORS][3][4];
+
+typedef enum { DOWNWARD_STRIKE, SKY_LAUNCH, SIDE_KICK, DESCENDING_STRIKE, CHASE_STRIKE, DOUBLE_STRIKE } MeleeMove;
 typedef struct {
   unsigned hero, enemy;
   BattleCard heroCard, enemyCard;

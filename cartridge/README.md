@@ -221,6 +221,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
+| $0E:A1F0–A6EA | 0721F0–0726EA | 1,275 | 110 two-bit combat effect tiles, including the rush aura |
 | $0E:BAC3–C57B | 073AC3–07457B | 2,745 | 288 spray and debris tiles |
 | $0E:D7B5–DDC5 | 0757B5–075DC5 | 1,553 | 136 cliff base tiles |
 | $0E:DDC6–E4F1 | 075DC6–0764F1 | 1,836 | 188 rock and fragment tiles |
@@ -232,6 +233,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $10:87BD–87DC | 0807BD–0807DC | 32 | Dust cloud palettes |
 | $10:87DD–87FC | 0807DD–0807FC | 32 | Namek spray palettes |
 | $10:87FD–881C | 0807FD–08081C | 32 | Earth spray palettes |
+| $10:89FD–8A5C | 0809FD–080A5C | 96 | Gold, blue and violet rush palette cycles |
 | $10:8A5D–8A64 | 080A5D–080A64 | 8 | Cliff base colors |
 | $10:8A7D–8A9C | 080A7D–080A9C | 32 | Earth rock palette |
 | $10:8A9D–8ABC | 080A9D–080ABC | 32 | Namek rock palette |
@@ -280,6 +282,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:9183–92B1 | 0E9183–0E92B1 | 303 | Five guard scripts with contact cues and pointers |
 | $1D:9568–95A7 | 0E9568–0E95A7 | 64 | Attack patterns by level and rank |
 | $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |
+| $1D:95CD–95EC | 0E95CD–0E95EC | 32 | Effect colors by fighter sheet |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
 | Multiple banks | offset_addresses.inc | 1,582 | 791 pointers to sequential layouts |
 | Multiple banks | offset_addresses.inc | 30,453 | 615 lists of relative tile positions |
@@ -288,7 +291,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 611,381 bytes produced by C. The same definitions drive the
+header and vector bytes, and 612,784 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

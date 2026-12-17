@@ -143,11 +143,33 @@ action 1 and 156 for action 4 in each direction on every landscape,
 starting at 4482 or 4481 for the reverse shot. These 2,512 frames end
 before the camera dive.
 
+Action 6 uses the third combination. The target retreats diagonally,
+then the attacker follows six pixels across and one and a half pixels
+up per step. The camera cuts twice before the cliff. The field test
+checks 331 frames per landscape when Goku attacks and 332 in reverse.
+
+Action 12 uses the fifth combination. The first blow sends the target
+spinning across the screen. The attacker rushes back for the second
+hit. The aura uses tiles 81–109 of the combat effect sheet in
+`src/engine/melee_art.inc`. The lower half reflects the upper half.
+The trail grows two tiles at a time, and the three palette phases slow
+to half speed as the attacker stops. The field test compares all 341
+frames per landscape in each direction. Both actions use the same
+controlled land replays as actions 1 and 4, with 6 or 12 selected at
+the action read. Together they add 5,380 frames.
+
+The rush palette comes from the upper half of the effect selection
+byte at $1D:95CD indexed by fighter sheet. The two Vegeta entries 75
+and 79 use gold. For a separate color check, replace $1401, $1420 and
+the sheet at $1434 after frame 4741 of action 12 on the Earth plain.
+The second ink in the aura matched palette entry 34 in frames
+4744–4746 for all 82 attacking fighters with the required poses.
+
 The full frame comparisons cover Goku and Kaiwareman. Fighters with
 the required poses reuse the same timings and use their own sheet’s
 contact offsets. Their timing and the game's choice of combinations
-remain unverified. The player currently uses three of the five paired
-scripts for these four actions.
+remain unverified. The player uses all five paired scripts across
+these six actions.
 
 A separate roster check confirms which offsets the game reads. In the
 Earth plains replay for action 1, replace $1441 and $1460 after frame

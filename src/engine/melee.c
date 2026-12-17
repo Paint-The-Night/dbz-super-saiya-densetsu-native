@@ -1,6 +1,7 @@
 #include "melee.h"
 #include "battle_screen.h"
 #include "graphics.h"
+#include "melee_art.inc"
 #include "landing.h"
 #include "portraits.h"
 #include "sprites.h"
@@ -66,6 +67,8 @@ static const Combination *opening(MeleeMove move) {
   switch(move) {
     case SIDE_KICK: return &combinations[0];
     case DESCENDING_STRIKE: return &combinations[1];
+    case CHASE_STRIKE: return &combinations[2];
+    case DOUBLE_STRIKE: return &combinations[4];
     default: return &combinations[3];
   }
 }
@@ -83,7 +86,8 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking) {
   }
   if(!striking) needed[0] = needed[3] = needed[4] = true;
   else if(move == SIDE_KICK) needed[12] = true;
-  else if(move == DESCENDING_STRIKE) needed[6] = true;
+  else if(move == DESCENDING_STRIKE || move == CHASE_STRIKE) needed[6] = true;
+  else if(move == DOUBLE_STRIKE) needed[2] = needed[16] = true;
   else needed[14] = needed[15] = true;
   for(unsigned slot = 0; slot < SHEET_SLOTS; slot++) {
     if(!needed[slot]) continue;
@@ -98,6 +102,8 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 }
 
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && scene->move == DOUBLE_STRIKE) return 341;
+  if(scene && scene->move == CHASE_STRIKE) return 331+scene->enemyAttacks;
   if(scene && scene->move == DESCENDING_STRIKE) return KICK_FRAMES+2;
   if(scene && scene->move == SIDE_KICK) return KICK_FRAMES;
   if(scene && scene->move == SKY_LAUNCH) return LAUNCH_FRAMES;
@@ -106,7 +112,7 @@ unsigned melee_duration(const MeleeScene *scene) {
 
 bool can_draw_melee(const MeleeScene *scene) {
   uint16_t card[6][4];
-  if(!scene || (unsigned)scene->move > DESCENDING_STRIKE ||
+  if(!scene || (unsigned)scene->move > DOUBLE_STRIKE ||
      (unsigned)scene->stage >= (scene->move == SKY_LAUNCH ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
      !battle_card_tiles(card,scene->heroCard) || !battle_card_tiles(card,scene->enemyCard)) return false;
   unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
@@ -173,16 +179,18 @@ static bool approach_actor(uint8_t screen[][256][3], unsigned fighter, bool stri
       if(age >= -6) slot = age < 0 ? 0 : age < 5 ? 4 : 3;
       left += sideways_displacement(age);
     }
-  } else if(striking) {
-    if(tick >= 151) slot = tick < 160 ? 14 : 15;
-  } else {
-    if(reverse && tick >= 160) tick -= 2;
-    if(tick >= 145) slot = tick < 160 ? 0 : tick < 165 ? 4 : tick < 170 ? 3 : 4;
-    tumble = tick >= 165;
-    if(tumble) {
-      left += 8;
-      top -= 8;
-      if(tick >= 170) top += 9*(tick-169);
+  } else if(move == DOWNWARD_STRIKE || move == SKY_LAUNCH) {
+    if(striking) {
+      if(tick >= 151) slot = tick < 160 ? 14 : 15;
+    } else {
+      if(reverse && tick >= 160) tick -= 2;
+      if(tick >= 145) slot = tick < 160 ? 0 : tick < 165 ? 4 : tick < 170 ? 3 : 4;
+      tumble = tick >= 165;
+      if(tumble) {
+        left += 8;
+        top -= 8;
+        if(tick >= 170) top += 9*(tick-169);
+      }
     }
   }
   int windup = reverse == striking ? 3 : 2;
@@ -211,37 +219,39 @@ static void flash(uint8_t screen[][256][3], unsigned centerX, unsigned centerY, 
 }
 
 static void contact_flash(uint8_t screen[][256][3], unsigned target, bool reverse,
-                          unsigned point, unsigned top, bool burst) {
+                          unsigned point, unsigned center, unsigned top, bool burst) {
   if(target >= REV1_ENEMIES || !point || point > CONTACT_POINTS) return;
   unsigned sheet = fighter_sprites[target].sheet;
   ContactOffset offset = contact_offsets[contact_sets[sheet]][point-1];
-  flash(screen,reverse ? 112+offset.x : 144-offset.x,top-offset.y,burst);
+  flash(screen,reverse ? 256-center+offset.x : center-offset.x,top-offset.y,burst);
 }
 
 static void spark(uint8_t screen[][256][3], unsigned tick, unsigned target, bool reverse, MeleeMove move) {
   unsigned start = 12, point = 0, age = 0;
+  bool shortFlash = false;
   const Combination *sequence = opening(move);
   for(unsigned i = 0; i < sequence->count && start <= tick; i++) {
     MeleeStep step = sequence->steps[i];
     if(step.contact) {
       point = step.contact;
+      shortFlash = step.delay == 9;
       age = tick-start;
     }
     start += step.delay+2;
   }
   bool sideways = move == SIDE_KICK || move == DESCENDING_STRIKE;
   unsigned final = move == SIDE_KICK ? 114 : move == DESCENDING_STRIKE ? 116 : 160;
-  bool finish = tick >= final;
+  bool finish = move != CHASE_STRIKE && move != DOUBLE_STRIKE && tick >= final;
   if(finish) {
     point = sideways ? 7 : 9;
     age = tick-final;
   }
-  if(!point || age >= (finish ? 10u : 11u)) return;
+  if(!point || age >= (finish ? 10u : shortFlash ? 9u : 11u)) return;
   bool burst = finish && sideways ? (age >= 1 && age <= 3) || (age >= 6 && age <= 8) :
                finish && reverse ? (age == 2 || age == 3 || age == 7 || age == 8) :
                finish ? (age == 1 || age == 2 || age == 6 || age == 7) :
-                        (age == 2 || age == 3 || (age >= 6 && age < 9));
-  contact_flash(screen,target,reverse,point,113,burst);
+                        (age == 2 || age == 3 || (age >= 6 && age < (shortFlash ? 8u : 9u)));
+  contact_flash(screen,target,reverse,point,144,113,burst);
 }
 
 /* The attacking fighter flickers into view one group of columns at a time. */
@@ -287,9 +297,191 @@ static bool launch_actor(uint8_t screen[][256][3], unsigned fighter, bool striki
                     inverted ? y-8 : y,!inverted,inverted,reverse,15);
 }
 
+/* The target breaks away first. Across the cut both fighters climb
+ * three pixels for every twelve pixels of horizontal travel. */
+static bool chase_actor(uint8_t screen[][256][3], unsigned fighter, bool striking,
+                        bool reverse, unsigned tick) {
+  int x, y;
+  unsigned slot;
+  int t = tick;
+  if(striking) {
+    if(t < 181) return approach_actor(screen,fighter,true,reverse,tick,CHASE_STRIKE);
+    if(t < 203) {
+      x = 112;
+      y = 113;
+      slot = 9;
+    } else if(t < 232+reverse) {
+      int step = t-202;
+      x = 112+6*step;
+      y = 111-reverse-(3*step+1)/2;
+      slot = 8;
+    } else if(t < 248) return true;
+    else if(t < 280) {
+      int step = t-248-(t >= 269+reverse);
+      if(step > 29) step = 29;
+      x = -58+6*step;
+      y = 153-reverse-3*step/2;
+      slot = step < 2 ? 10 : 8;
+    } else {
+      if(t >= 314+reverse) return true;
+      x = 116;
+      y = t < 285 ? 112 : 110-reverse;
+      slot = t < 285 ? 9 : 6;
+    }
+  } else if(t < 185) {
+    int step = t-178-(t >= 180)-(t >= 184);
+    x = 136+(9*step+reverse)/2;
+    y = 116-reverse;
+    slot = 10;
+  } else if(t < 233+reverse) {
+    int step = t-184-(t >= 202);
+    x = 154+6*step;
+    y = 116-reverse-(3*step+1)/2;
+    slot = 17;
+  } else if(t < 288+reverse) {
+    int step = t-233-reverse;
+    if(step > 35) step = 35;
+    x = -66+6*step;
+    y = 166-reverse-3*step/2;
+    slot = t < 270+reverse ? 17 : 10;
+  } else {
+    int age = t-293-reverse;
+    x = (age < 21 ? 144 : 136)+sideways_displacement(age);
+    y = 111;
+    slot = age < 0 ? 0 : age < 5 ? 4 : 3;
+  }
+  return paint_pose(screen,fighter,slot,x,y,!striking,false,reverse,15);
+}
+
+/* The second blow catches the defender after a full turn through the
+ * next shot. A half turn switches between horizontal and vertical flip. */
+static bool spinning_target(uint8_t screen[][256][3], unsigned fighter, bool reverse,
+                            int left, unsigned phase) {
+  bool inverted = phase%8 < 4;
+  return paint_pose(screen,fighter,phase%4 < 2 ? 3 : 4,left+(inverted ? 8 : 0),
+                    inverted ? 105 : 113,!inverted,inverted,reverse,15);
+}
+
+static bool double_strike_actor(uint8_t screen[][256][3], unsigned fighter, bool striking,
+                                bool reverse, unsigned tick) {
+  int t = tick;
+  if(striking) {
+    if(t < 150) return approach_actor(screen,fighter,true,reverse,tick,DOUBLE_STRIKE);
+    if(t < (reverse ? 184 : 186)) return paint_pose(screen,fighter,16,112,113,false,false,reverse,15);
+    if(t < 262-reverse || t >= 308) return true;
+    int x = 175-9*(284-t-reverse);
+    return paint_pose(screen,fighter,2,x < 175 ? x : 175,113,false,false,reverse,15);
+  }
+  if(t < 186) {
+    unsigned step = tick < 148 ? 0 : (tick-148)/2;
+    return spinning_target(screen,fighter,reverse,145+9*step,step);
+  }
+  if(t >= 236 && t < 286)
+    return paint_pose(screen,fighter,0,185,113,true,false,reverse,15);
+  if(t >= 286 && t < 308) {
+    unsigned step = (tick-286)/2;
+    return spinning_target(screen,fighter,reverse,194+9*step,step);
+  }
+  if(t >= 339) return paint_pose(screen,fighter,4,t == 339 ? 110 : 116,113,true,false,reverse,15);
+  unsigned step = (tick-(tick < 236 ? 186 : 308))/2;
+  return spinning_target(screen,fighter,reverse,-31+9*(int)step,step+3);
+}
+
+static int double_strike_scroll(unsigned tick, bool reverse) {
+  int dir = reverse ? -3 : 3;
+  if(tick < 184) return 256;
+  if(tick < 234) return 352+dir*(int)((tick-184)/2);
+  int left = 352+dir*25;
+  if(tick < 306) return left;
+  return left+96+dir*(tick < 338 ? (int)((tick-306)/2) : 16);
+}
+
+const FighterEffects fighter_effects[SHEET_COUNT-1] = {
+  [SHEET_GOKU] = {GOLD_AURA,0},
+  [SHEET_PICCOLO] = {GOLD_AURA,3},
+  [SHEET_RADITZ] = {GOLD_AURA,1},
+  [SHEET_KAIWAREMAN] = {VIOLET_AURA,2},
+  [SHEET_GOHAN] = {GOLD_AURA,0},
+  [SHEET_KRILLIN] = {GOLD_AURA,0},
+  [SHEET_TIEN] = {GOLD_AURA,0},
+  [SHEET_YAMCHA] = {GOLD_AURA,0},
+  [SHEET_CHIAOTZU] = {GOLD_AURA,0},
+  [SHEET_NAPPA] = {GOLD_AURA,1},
+  [SHEET_VEGETA] = {GOLD_AURA,1},
+  [SHEET_APPULE] = {VIOLET_AURA,2},
+  [SHEET_BANAN] = {VIOLET_AURA,2},
+  [SHEET_CUI] = {BLUE_AURA,1},
+  [SHEET_DODORIA] = {VIOLET_AURA,2},
+  [SHEET_ZARBON] = {BLUE_AURA,3},
+  [SHEET_ZARBONCHANGED] = {BLUE_AURA,3},
+  [SHEET_NAIL] = {GOLD_AURA,3},
+  [SHEET_GULDO] = {BLUE_AURA,1},
+  [SHEET_RECOOME] = {GOLD_AURA,0},
+  [SHEET_BURTER] = {BLUE_AURA,1},
+  [SHEET_JEICE] = {GOLD_AURA,0},
+  [SHEET_GINYU] = {VIOLET_AURA,2},
+  [SHEET_KINGKAI] = {GOLD_AURA,0},
+  [SHEET_FRIEZA1] = {VIOLET_AURA,2},
+  [SHEET_FRIEZA2] = {VIOLET_AURA,2},
+  [SHEET_FRIEZA3] = {VIOLET_AURA,2},
+  [SHEET_FRIEZA4] = {VIOLET_AURA,2},
+  [SHEET_28] = {VIOLET_AURA,2},
+  [SHEET_YAJIROBE] = {VIOLET_AURA,2},
+  [SHEET_DENDE] = {VIOLET_AURA,2},
+  [SHEET_GOHAN16] = {VIOLET_AURA,2},
+};
+
+const uint16_t rush_colors[AURA_COLORS][3][4] = {
+  [GOLD_AURA] = {{0,0x7fff,0x0bbf,0x023f}, {0,0x7fff,0x02bf,0x017f}, {0,0x7fff,0x00df,0x0019}},
+  [BLUE_AURA] = {{0,0x7fff,0x7feb,0x7e20}, {0,0x7fff,0x7dc2,0x5400}, {0,0x7fff,0x4400,0x2800}},
+  [VIOLET_AURA] = {{0,0x7fff,0x7e9b,0x7413}, {0,0x7fff,0x7515,0x480c}, {0,0x7fff,0x3009,0x2005}}
+};
+
+/* The upper half of the rush follows the fighter. Mirror it below the
+ * flight path and extend its last column to the trailing screen edge. */
+static void rush_aura(uint8_t screen[][256][3], unsigned fighter, bool reverse, unsigned tick) {
+  if(tick < 262u-reverse || tick >= 306) return;
+  if(fighter >= REV1_ENEMIES) return;
+  unsigned sheet = fighter_sprites[fighter].sheet;
+  AuraColor aura = GOLD_AURA;
+  if(fighter != F_VEGETA75 && fighter != F_VEGETA79 && sheet < COUNT(fighter_effects))
+    aura = fighter_effects[sheet].rush;
+  static const uint8_t upper[4][15] = {
+    {  0, 0, 0, 0,81,82,83,84,85,86,87,  0,  0,  0,  0},
+    {  0, 0,88,89,90,91,92,93,94,95,96, 97,  0,  0,  0},
+    {  0,98,99,100,1, 1, 1, 1, 1, 1,101,102,103,104,  0},
+    {  0,105,1, 1, 1, 1, 1, 1, 1, 1,  1,106,107,108,109}
+  };
+  /* The three colors cycle every frame during entry, then every other
+   * frame. The trail grows two tiles at a time as the fighter stops. */
+  unsigned clock = tick < 284 ? tick : 284+(tick-284)/2;
+  const uint16_t *palette = rush_colors[aura][(clock-reverse)%3];
+  int age = (int)tick+reverse-262;
+  int shift = age < 22 ? 151-9*age : -47;
+  int width = tick < 280 ? 176 : age < 20 ? 192 : age < 22 ? 208 : 224;
+  for(unsigned y = 0; y < 64; y++)
+    for(int x = 0; x < 256; x++) {
+      int u = 175-x-shift;
+      if(u < 0 || u >= width) continue;
+      unsigned v = y < 32 ? y : 63-y;
+      unsigned tile = upper[v/8][u < 120 ? u/8 : 14];
+      char ink = meleeEffects[tile][v%8][u%8];
+      if(ink != '.') color_pixel(screen[80+y][reverse ? 255-x : x],palette[ink-'A'+1]);
+    }
+}
+
+static void double_strike_flash(uint8_t screen[][256][3], unsigned target, bool reverse, unsigned tick) {
+  if(tick < 150) return;
+  unsigned age = tick < 286 ? tick-150 : tick-286;
+  if(age >= 16) return;
+  bool burst = (age >= 2 && age <= 5) || (age >= 10 && age <= 13);
+  if(tick < 286) contact_flash(screen,target,reverse,7,reverse ? 162 : 153,113,burst);
+  else contact_flash(screen,target,reverse,10,193,113,burst);
+}
+
 static void launch_effects(uint8_t screen[][256][3], unsigned target, bool reverse, unsigned tick) {
   if(tick >= 153 && tick < 161)
-    contact_flash(screen,target,reverse,7,113,tick%4 >= 2);
+    contact_flash(screen,target,reverse,7,144,113,tick%4 >= 2);
   if(tick >= 219 && tick < 235) {
     static const char surprise[16][17] = {
       "........*.......", "...*..*****..*..", "....*********...", "*..****S*****.*.",
@@ -305,7 +497,7 @@ static void launch_effects(uint8_t screen[][256][3], unsigned target, bool rever
   unsigned hit = reverse ? 260 : 262;
   if(tick >= hit && tick < hit+20) {
     unsigned age = tick-hit;
-    contact_flash(screen,target,reverse,9,106,
+    contact_flash(screen,target,reverse,9,144,106,
           (age >= 3 && age <= 8) || (age >= 14 && age <= 17));
   }
 }
@@ -392,12 +584,20 @@ static bool status_panel(uint8_t screen[][256][3], const TextFont *font, const M
 
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
-  if(!scene || (unsigned)scene->move > DESCENDING_STRIKE || !tiles || !font || !screen ||
+  if(!scene || (unsigned)scene->move > DOUBLE_STRIKE || !tiles || !font || !screen ||
      tick >= melee_duration(scene)) return false;
   bool reverse = scene->enemyAttacks;
   unsigned target = reverse ? scene->hero : scene->enemy;
   bool kick = scene->move == SIDE_KICK || scene->move == DESCENDING_STRIKE;
-  if(kick) {
+  if(scene->move == DOUBLE_STRIKE) {
+    if(!draw_pursuit_sky(screen,tiles,scene->stage,double_strike_scroll(tick,reverse))) return false;
+    rush_aura(screen,reverse ? scene->enemy : scene->hero,reverse,tick);
+  } else if(scene->move == CHASE_STRIKE) {
+    int time = (int)tick-reverse;
+    int pan = time <= 313 ? 0 : time >= 329 ? 16 : time-313;
+    int scroll = time < 232 ? 256 : time < 312 ? 352 : 448+(reverse ? -2 : 2)*pan;
+    if(!draw_pursuit_sky(screen,tiles,scene->stage,scroll)) return false;
+  } else if(kick) {
     if(!draw_kick_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,
                        reverse,scene->move == DESCENDING_STRIKE,tick)) return false;
   } else if(scene->move == SKY_LAUNCH) {
@@ -412,11 +612,21 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   for(unsigned side = 0; side < 2; side++) {
     unsigned fighter = side ? scene->hero : scene->enemy;
     bool striking = side ? !reverse : reverse;
-    if(airborne) {
+    if(scene->move == DOUBLE_STRIKE && tick >= 147) {
+      if(!double_strike_actor(screen,fighter,striking,reverse,tick)) return false;
+    } else if(scene->move == CHASE_STRIKE && tick >= 179) {
+      if(!chase_actor(screen,fighter,striking,reverse,tick)) return false;
+    } else if(airborne) {
       if(!launch_actor(screen,fighter,striking,reverse,tick)) return false;
     } else if(!approach_actor(screen,fighter,striking,reverse,tick,scene->move)) return false;
   }
   if(airborne) launch_effects(screen,target,reverse,tick);
-  else spark(screen,tick,target,reverse,scene->move);
+  else if(scene->move == DOUBLE_STRIKE && tick >= 147) {
+    double_strike_flash(screen,target,reverse,tick);
+  } else if(scene->move == CHASE_STRIKE && tick >= 288u+reverse) {
+    unsigned age = tick-288-reverse;
+    if(age < 10) contact_flash(screen,target,reverse,5,152,111,
+                       age == 1 || age == 2 || age == 6 || age == 7);
+  } else spark(screen,tick,target,reverse,scene->move);
   return status_panel(screen,font,scene);
 }

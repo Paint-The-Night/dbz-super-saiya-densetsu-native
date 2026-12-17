@@ -126,14 +126,23 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
       b->allyTarget = !ally;
       b->fallingFighter = fighter;
       b->landingFrames = duration;
-      if(action == 1 || action == 4 || action == 8 || (action == 3 && b->landingStage < KAI_HOUSE_STAGE)) {
+      MeleeMove move;
+      switch(action) {
+        case 1: move = DESCENDING_STRIKE; break;
+        case 3: move = DOWNWARD_STRIKE; break;
+        case 4: move = SIDE_KICK; break;
+        case 6: move = CHASE_STRIKE; break;
+        case 8: move = SKY_LAUNCH; break;
+        case 12: move = DOUBLE_STRIKE; break;
+        default: return;
+      }
+      if(move == SKY_LAUNCH || b->landingStage < KAI_HOUSE_STAGE) {
         unsigned player = ally ? actor.slot : b->last.target;
         unsigned opponent = ally ? b->last.target : actor.slot;
         const Hero *hero = &battle->heroes[player];
         const Enemy *enemy = &battle->enemies.slots[opponent];
         b->melee = (MeleeScene){
-          .move=action == 1 ? DESCENDING_STRIKE : action == 4 ? SIDE_KICK :
-                action == 8 ? SKY_LAUNCH : DOWNWARD_STRIKE,
+          .move=move,
           .hero=hero->type, .enemy=enemy->type, .enemyAttacks=!ally, .stage=b->landingStage,
           .heroCard=battle->round.allies[player].card,
           .enemyCard=battle->round.enemies[opponent].card,

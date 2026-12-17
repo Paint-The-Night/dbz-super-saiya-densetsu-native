@@ -340,6 +340,17 @@ static void fighter_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
   draw_shadow(screen,tiles,center-width/2,top-22+fighter_layouts[fighter].anchor.y,width);
 }
 
+bool draw_pursuit_sky(uint8_t screen[][256][3], const ChaseTiles *coast,
+                      LandingStage stage, int scroll) {
+  if(!screen || !coast || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
+  for(unsigned y = 0; y < 168; y++) {
+    unsigned far = y+172;
+    LandscapeRow row = {256,256,(unsigned)scroll%512,far%256,far < 256};
+    paint_landscape_row(screen,y,coast,&stages[stage],coast->shore,row);
+  }
+  return true;
+}
+
 bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                     LandingStage stage, unsigned hero, unsigned enemy, bool allyTarget,
                     bool descending, unsigned tick) {

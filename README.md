@@ -85,7 +85,9 @@ then a card, then the indicated technique or target. Press Z to advance
 through the turns and return to the field. On Earth and Namek, a heavy
 strike can knock a fighter straight down or send them sideways into
 a cliff. In one combination the fighters descend together and their
-shadows grow as they near the ground. Another combination launches
+shadows grow as they near the ground. Longer attacks can send a fighter
+chasing an opponent through the clouds or rushing back for a second
+hit in a flashing gold, blue or violet aura. Another combination launches
 the target above the clouds. The attacker vanishes, reappears beside
 the target and knocks them back down. This combination also plays on
 King Kai’s planet. The camera follows the falling fighter toward the
@@ -577,7 +579,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**617,977 bytes come from source.** The build copies 430,599 bytes from
+**619,380 bytes come from source.** The build copies 429,196 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

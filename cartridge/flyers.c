@@ -229,5 +229,20 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   out[15] = (Section){0x1641b,sizeof fields,fields};
   out[16] = (Section){0xe9568,sizeof attackPatterns,(const uint8_t *)attackPatterns};
   out[17] = (Section){0xe95a9,sizeof attackActions,(const uint8_t *)attackActions};
-  return pack_combinations(out+18);
+  SpriteTile tiles[MELEE_EFFECT_TILES];
+  static uint8_t effects[PACKED_CAPACITY(MELEE_EFFECT_TILES*16)];
+  for(unsigned i = 0; i < MELEE_EFFECT_TILES; i++)
+    if(!read_indexed_tile(tiles[i],(const char *)meleeEffects[i],9)) return false;
+  out[20] = (Section){0x721f0,compress_tiles(tiles,MELEE_EFFECT_TILES,2,effects),effects};
+  /* Each cycle occupies three four-color palettes and a blank fourth. */
+  static uint8_t cycles[AURA_COLORS][32], choices[SHEET_COUNT-1];
+  for(unsigned i = 0; i < AURA_COLORS; i++)
+    for(unsigned phase = 0; phase < 3; phase++)
+      for(unsigned ink = 0; ink < 4; ink++)
+        word(cycles[i]+8*phase+2*ink,rush_colors[i][phase][ink]);
+  for(unsigned i = 0; i < SHEET_COUNT-1; i++)
+    choices[i] = 16*fighter_effects[i].rush+fighter_effects[i].accent;
+  out[21] = (Section){0x809fd,sizeof cycles,(const uint8_t *)cycles};
+  out[22] = (Section){0xe95cd,sizeof choices,choices};
+  return out[20].length && pack_combinations(out+18);
 }
