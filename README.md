@@ -178,7 +178,15 @@ with Up or Down, then confirm. Pick a battle card and press Z to play it.
 Unlike King Kai’s timed exercises, this training has no round limit.
 R quits at card selection without using a session. Losing all HP ends
 the game. Each victory adds two levels. After five victories, control
-switches to Piccolo at King Kai’s. The current story route ends there.
+switches to Piccolo at King Kai’s.
+
+As Piccolo, talk to King Kai just above the starting point. Win the
+three gravity exercises in 10, 6 and 3 rounds respectively. Recover
+at the house to the right when needed. Talk to King Kai again to
+fight Nappa and Raditz together. After winning, speak to him once
+more to finish training. Advance the Vegeta and Zarbon scene with Z.
+Control returns to Gohan on Namek at (2696, 2688). The current story
+route ends after the conversation there.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -409,7 +417,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**277,706 bytes come from source.** The build copies 770,870 bytes from
+**277,879 bytes come from source.** The build copies 770,697 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

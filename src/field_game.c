@@ -222,12 +222,34 @@ static bool enter_capsule(FieldGame *game) {
          start_event(game, 80);
 }
 
+static bool return_to_namek(FieldGame *game) {
+  FieldBattle *battle = &game->battle;
+  Arrival start;
+  if(!story_arrival(&start, 11) ||
+     enter_story_map(&battle->party, battle_rules(&battle->rules), 11, false) < 1)
+    return false;
+  reset_chapter_flags(game->flags);
+  game->chapter.active = false;
+  game->training.sessionsLeft = training_sessions[11];
+  start.facing = FACE_UP;
+  if(!arrive(game, start, -1)) return false;
+  game->objects.objects[0].occupied = false; /* Bulma’s capsule house has yet to appear. */
+  game->objects.walkers[0].occupied = false;
+  /* Path 6 flies in from below the fixed camera before landing. */
+  game->field.player.position.y += 192;
+  game->field.player.flying = true;
+  if(!load_portrait(&battle->portraits[0], battle->party.heroes[0].type) ||
+     !start_event(game, 28)) return false;
+  namek_farewell(&battle->party, &game->event.cursor, game->flags);
+  return true;
+}
+
 /* Narration leads into a scene, then the next narration. The fourth
  * scene uses battle text directly instead of field dialogue scripts. */
 static bool advance_chapter(FieldGame *game) {
   static const uint8_t scripts[][4] = {
     [1]={71,72,73}, [2]={87}, [3]={74,75}, [5]={140}, [6]={68},
-    [7]={77,78,79}, [8]={86}, [9]={89}, [10]={99,100}, [20]={88}
+    [7]={77,78,79}, [8]={86}, [9]={89}, [10]={99,100}, [11]={205}, [20]={88}
   };
   unsigned index = game->chapter.index;
   if(index >= NARRATION_COUNT) return false;
@@ -237,6 +259,8 @@ static bool advance_chapter(FieldGame *game) {
   if(!direct && !game->chapter.narrating && !game->chapter.line) {
     game->chapter.narrating = true;
     *talk = (ConversationView){.cursor.script=part->script};
+    if(part->script == 130 && !dialogue_insert(&talk->inserts[5], &talk->names[0], 0x8000 | F_GOHAN))
+      return false;
     return show_page(game);
   }
   if(game->chapter.narrating && direct == 21) return enter_capsule(game);
@@ -262,8 +286,9 @@ static bool advance_chapter(FieldGame *game) {
   }
   unsigned scene = direct ? direct : part->scene;
   if((!direct && part->mode != PLAY_SCENE) || scene >= sizeof scripts / sizeof scripts[0] ||
-     (scene != 4 && !scripts[scene][0])) return false;
+     (scene != 4 && scene != 12 && !scripts[scene][0])) return false;
   unsigned line = game->chapter.line++;
+  if(scene == 12) return return_to_namek(game);
   if(scene == 4 && line < 4) {
     unsigned id = 158+line;
     *talk = (ConversationView){.cursor={.bank=1,.ended=true}};
@@ -272,7 +297,10 @@ static bool advance_chapter(FieldGame *game) {
   }
   unsigned script = scene == 4 ? 0 : scripts[scene][line];
   if(script) {
-    if(script == 79) {
+    if(script == 205) {
+      if(!load_enemy_art(&game->battle.art[0], F_VEGETA) ||
+         !load_enemy_art(&game->battle.art[1], F_ZARBON)) return false;
+    } else if(script == 79) {
       Arrival start;
       if(!story_arrival(&start, 7) || !arrive(game, start, -1)) return false;
     } else if(scene == 9 || scene == 5) {
@@ -472,6 +500,8 @@ static bool step_field_event(FieldGame *game) {
     case STORY_ADD_GUEST:
       return place_story_guest(&event->cast, game->field.player.facing) &&
              apply_story_party(&battle->party, battle_rules(&battle->rules), cue, &event->partyCount);
+    case STORY_TRAIN_RESERVES:
+      return train_story_reserves(&battle->story, &battle->party, battle_rules(&battle->rules));
     case STORY_RECRUIT_PAIR:
     case STORY_SELECT_FIGHTERS: case STORY_RECALL_PARTY:
     case STORY_RECRUIT: case STORY_MOVE_GUEST_BACK:
@@ -627,6 +657,7 @@ static bool step_field_event(FieldGame *game) {
         case 20: game->chapter.index = 5; break;
         case 10: game->chapter.directScene = 10; break;
         case 8: game->chapter.index = 7; break;
+        case 11: game->chapter.index = 17; break;
         case 7:
           /* Vegeta's retreat precedes narration 124 without a title page. */
           game->chapter.directScene = 7;
@@ -650,8 +681,13 @@ static bool step_field_event(FieldGame *game) {
              tick_card_offer(&talk->rescue, &game->inventory, 0, 0, &talk->page, game->cardNames.names);
     case STORY_DIALOGUE:
       *talk = (ConversationView){.cursor.script=cue.value,.offer=event->cursor.inserts[0],.held=FACE_NONE};
-      if(event->cursor.event == 67) {
-        if(!dialogue_insert(&talk->inserts[5], &talk->names[0], 0x8000)) return false;
+      if(event->cursor.event == 28) {
+        for(unsigned i = 0; i < 2; i++)
+          if(!dialogue_insert(&talk->inserts[5-i], &talk->names[i], event->cursor.inserts[i]))
+            return false;
+      } else if(event->cursor.event == 67 || event->cursor.event == 76) {
+        unsigned name = event->cursor.event == 76 ? F_PICCOLO : F_GOKU;
+        if(!dialogue_insert(&talk->inserts[5], &talk->names[0], 0x8000 | name)) return false;
       } else if(talk->offer && (talk->offer & 255) < SUPPORT_TYPES)
         talk->inserts[5] = game->cardNames.names[talk->offer & 255];
       if(event->cursor.event == 21)
@@ -705,9 +741,9 @@ static bool talk_nearby(FieldGame *game) {
     if(hero_available(hero)) context.presentPaths |= 1u << hero->path;
   }
   if(!talk_to_character(&reply, &game->book, &query, game->objects.walkers,
-                        game->building == 7 || game->building == 8 || game->building == 21,
+                        game->building == 7 || game->building == 8 || game->building == 21 || game->building == 22,
                         context, game->flags)) return true;
-  if(reply.event == 67) return start_event(game, reply.event);
+  if(reply.event == 67 || reply.event == 76) return start_event(game, reply.event);
   if(reply.script == NO_DIALOGUE) return true;
   ConversationView *talk = &game->talk;
   *talk = (ConversationView){.cursor.script=reply.script,.offer=reply.inserts[0],.held=FACE_NONE};

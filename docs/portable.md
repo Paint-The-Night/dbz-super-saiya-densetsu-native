@@ -868,6 +868,29 @@ The player uses a temporary battle sky, direct card selection and
 abbreviated transitions. The recovery robot and second visit remain
 unconnected.
 
+### Piccolo’s training and the return to Namek
+
+Speaker 108 on map 1 triggers event 76. Piccolo follows the same
+10, 6 and 3 round limits as Goku, with his own dialogue and art.
+Script 339 refuses a session at low HP. Building 22 provides recovery.
+Group 82 contains Nappa and Raditz. Escape allows another attempt.
+A reference trace forced the post-gravity flag and lowered Piccolo’s
+HP and power during the fight. Defeat returned him with six HP.
+After victory, talking to King Kai triggers script 338, trains
+Piccolo and the absent allies, then starts narration 129.
+
+The C player shows script 205 with Vegeta and Zarbon on the temporary
+battle background. It skips their flight and animated fight. After
+narration 130, event 28 brings the party in from below the camera
+and lands at (2696, 2688) on map 11. The CPU test checks all 512
+combinations of nine saved paths at $03:ECEF, including guest placement,
+party count, name slots and story flags. Krillin selects script 305
+or 308. Tsumuri and Maima select 216, 306, 307 or no farewell. The
+field test checks all eight combinations from the last talk with
+King Kai through script 215. It restores the saved Piccolo to level
+eight before the switch, undoing the earlier Earth combat fixture.
+Map 1 starts him at level 14 with 230 HP as in the reference trace.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15

@@ -19,7 +19,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(!begin_group_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
                               b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
     b->encounter.storyEscape = ESCAPE_BLOCKED;
-  } else if(game->event.active && (game->event.cursor.event == 67 || game->event.cursor.event == 69)) {
+  } else if(game->event.active && (king_kai_training(group) || gravity_group(group))) {
     if(!begin_story_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
                               b->rules.groups, REV1_GROUPS, &game->event.cursor, false, &b->rng))
       return false;
@@ -27,7 +27,8 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(game->event.cursor.event == 67) b->trainingTime++;
     if(gravity_group(group)) {
       b->encounter.menu.step = CHOOSE_CARD;
-      if(!load_enemy_art(&b->art[0], F_GOKU) || !load_portrait(&b->portraits[1], F_GRAVITY1)) return false;
+      unsigned actor = game->event.cursor.event == 76 ? F_PICCOLO : F_GOKU;
+      if(!load_enemy_art(&b->art[0], actor) || !load_portrait(&b->portraits[1], F_GRAVITY1)) return false;
     }
   } else if(game->event.active && game->event.cursor.event == 4) {
     if(group != 29 || !begin_sparring(&b->encounter, battle_rules(&b->rules), &b->party,
@@ -114,14 +115,16 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       }
       if(!deal_next_round(battle, &b->rules.deck, &b->rng, 0, game->tick)) return false;
       if(gravity_group(battle->group)) {
-        if(battle->group == 26) b->trainingTime++;
+        if(game->event.cursor.event == 67) b->trainingTime++;
         battle->menu.step = CHOOSE_CARD;
       }
       return true;
     }
-    if(battle->phase == DEFEAT && game->event.cursor.event == 69) return start_field_game(game);
+    if(battle->phase == DEFEAT && game->event.active && game->event.cursor.event == 69)
+      return start_field_game(game);
     if(game->event.active && (game->event.cursor.event == 4 || game->event.cursor.event == 67 ||
-                              game->event.cursor.event == 73 || game->event.cursor.event == 69)) {
+                              game->event.cursor.event == 76 || game->event.cursor.event == 73 ||
+                              game->event.cursor.event == 69)) {
       bool won = battle->phase == VICTORY;
       if(game->event.cursor.event == 69) {
         Arrival room;

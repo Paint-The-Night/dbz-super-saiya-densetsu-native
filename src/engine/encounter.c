@@ -153,16 +153,21 @@ bool begin_sparring(Encounter *battle, BattleRules rules, const FieldParty *part
   return true;
 }
 
+bool king_kai_training(unsigned group) {
+  return group == 26 || group == 27 || group == 82;
+}
+
 bool finish_temporary_battle(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
                              RandomStreams *rng, uint8_t phase) {
-  if(!battle || (battle->group != 20 && battle->group != 29 &&
-                 !gravity_group(battle->group) && battle->group != 27) || !party || !rng || !deck ||
-     (battle->phase != DEFEAT && battle->phase != PARTY_ESCAPED && battle->phase != VICTORY))
-    return false;
-  if(battle->phase == DEFEAT && battle->group >= 91) return false;
+  if(!battle || !party || !rng || !deck) return false;
+  bool kai = king_kai_training(battle->group);
+  bool ship = !kai && gravity_group(battle->group);
+  if(!kai && !ship && battle->group != 20 && battle->group != 29) return false;
+  if(battle->phase != VICTORY && battle->phase != PARTY_ESCAPED &&
+     (battle->phase != DEFEAT || ship)) return false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) party->heroes[i] = battle->heroes[i];
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) party->enemyTypes[i] = battle->enemies.slots[i].type;
-  if((battle->group == 26 || battle->group == 27) && !party->heroes[0].hp) party->heroes[0].hp = 6;
+  if(kai && !party->heroes[0].hp) party->heroes[0].hp = 6;
   party->hand = battle->hand;
   refill_hand(&party->hand, deck, rng, phase);
   battle->phase = NO_BATTLE;

@@ -200,7 +200,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   bool gravity = gravity_group(battle->group);
   if(gravity) {
     EnemyParty pose = {0};
-    pose.slots[0] = (Enemy){.type=F_GOKU,.present=true,.position={128,128}};
+    unsigned actor = battle->heroes[0].type == F_PICCOLO ? F_PICCOLO : F_GOKU;
+    pose.slots[0] = (Enemy){.type=actor,.present=true,.position={128,128}};
     if(!draw_enemy_party(&image, &pose, &b->rules.catalog, b->art)) return false;
     char info[32];
     box(&image, 130, 5, 122, 46, NAVY);
@@ -234,7 +235,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   }
   char line[48];
   describe_battle(b, line);
-  if(battle->phase == DEFEAT && (battle->group == 26 || battle->group == 27))
+  if(battle->phase == DEFEAT && king_kai_training(battle->group))
     strcpy(line, gravity && battle->heroes[0].hp ? "TIME UP   Z RETURN" : "TRAINING ENDED   Z RETURN");
   if(battle->phase == DEFEAT && game->event.active && game->event.cursor.event == 73)
     strcpy(line, "DEFEAT   Z RETURN");
@@ -536,7 +537,14 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   ActorFrame frame = {0};
-  if(script == 99 || script == 100 || script == 126) {
+  if(script == 205) {
+    BattleImage image = game->battle.backdrop;
+    EnemyParty cast = {0};
+    cast.slots[0] = (Enemy){.present=true,.type=F_VEGETA,.position={64,96}};
+    cast.slots[1] = (Enemy){.present=true,.type=F_ZARBON,.position={192,96}};
+    if(!draw_enemy_party(&image, &cast, &game->battle.rules.catalog, game->battle.art)) return false;
+    paint_panel(screen, &image, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
+  } else if(script == 99 || script == 100 || script == 126) {
     unsigned top = script == 126 ? 3 : 2;
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x], text_colors[7][3]);
@@ -710,7 +718,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
   if((game->event.burst.active || game->event.passing ||
       ((game->event.cursor.event == 17 || game->event.cursor.event == 19 ||
-        game->event.cursor.event == 25 || game->event.cursor.event == 26) &&
+        game->event.cursor.event == 25 || game->event.cursor.event == 26 ||
+        game->event.cursor.event == 28) &&
        game->event.cast.actors[0].present)) &&
      !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, false))
     return false;

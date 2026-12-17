@@ -2405,6 +2405,31 @@ static void test_namek_triggers(void) {
   }
 }
 
+static void test_namek_return(void) {
+  static const unsigned paths[] = {1,3,4,5,6,9,10,11,12};
+  for(unsigned mask = 0; mask < 512; mask++) {
+    memset(ram, 0, sizeof ram);
+    FieldParty party = {0};
+    uint8_t flags[32] = {0};
+    StoryCursor story = {0};
+    for(unsigned i = 0; i < 9; i++) {
+      unsigned path = paths[i];
+      Hero hero = {.active=true,.withdrawn=!(mask & (1u<<i)),.type=path+1,
+                   .path=path,.hp=50,.level=9,.power=2300};
+      party.saved[path] = hero;
+      put_member(0x2800+32*path, hero);
+    }
+    run(0x03ecef);
+    CHECK(enter_story_map(&party, battle_rules(&check.assets), 11, false) == ram[0x1bb]);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+    namek_farewell(&party, &story, flags);
+    CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+    for(unsigned i = 0; i < 2; i++)
+      CHECK(story.inserts[i] == ram[0x1640+2*i]+256*ram[0x1641+2*i]);
+    CHECK(ram[0x1d8] == 28 && ram[0x1648] == 128 && ram[0xd59] == FACE_UP);
+  }
+}
+
 static void test_capsule_arrival(void) {
   BattleRules rules = battle_rules(&check.assets);
   for(unsigned wins = 0; wins <= 10; wins++) {
@@ -2592,6 +2617,7 @@ int main(int argc, char **argv) {
   test_impacts();
   test_damage();
   test_goku_return_time();
+  test_namek_return();
   test_capsule_arrival();
   test_namek_arrival();
   test_namek_triggers();

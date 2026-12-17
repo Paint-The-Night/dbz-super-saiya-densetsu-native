@@ -135,6 +135,7 @@ bool finish_ki_training(FieldParty *party);
 /* Apply the party changes for a story map. The late solo sequence checks
  * whether training is already complete. Return the script's party count,
  * or -1 without changing the party if required data is missing. */
+void namek_farewell(const FieldParty *party, StoryCursor *story, uint8_t flags[32]);
 bool board_capsule(FieldParty *party, BattleRules rules, uint8_t flags[32]);
 int enter_story_map(FieldParty *party, BattleRules rules, unsigned map, bool trained);
 
@@ -266,6 +267,7 @@ bool call_gohan(Encounter *battle);
 unsigned raditz_grade(RaditzPhase phase, unsigned grade);
 unsigned struggle_damage(uint16_t sample);
 unsigned shared_damage(unsigned amount);
+bool king_kai_training(unsigned group);
 bool gravity_group(unsigned group);
 bool advance_ship_training(Hero *hero, const GrowthPath paths[GROWTH_PATHS]);
 bool choose_gravity_card(Encounter *battle, unsigned index);

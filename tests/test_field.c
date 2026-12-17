@@ -238,19 +238,19 @@ static void walk_to(FieldGame *game, Facing direction, unsigned y) {
 
 static void recover_at_kais_house(FieldGame *game) {
   FieldControls confirm = {.direction=FACE_NONE,.interact=true};
-  Hero *goku = game->battle.party.heroes;
+  Hero *leader = game->battle.party.heroes;
   walk_to(game, FACE_DOWN, 112);
   for(unsigned i = 0; i < 68; i++) CHECK(step_field_game(game, (FieldControls){.direction=FACE_RIGHT}));
   walk_to(game, FACE_UP, 102);
   CHECK(step_field_game(game, confirm));
-  CHECK(game->building == 21);
+  CHECK(game->building == (leader->type == F_PICCOLO ? 22 : 21));
   walk_to(game, FACE_UP, 118);
   CHECK(step_field_game(game, confirm));
   CHECK(game->talk.visible && game->talk.cursor.script == 40);
   while(game->talk.visible) CHECK(step_field_game(game, confirm));
-  CHECK(goku->hp == goku->maxHp && goku->ki == goku->maxKi);
+  CHECK(leader->hp == leader->maxHp && leader->ki == leader->maxKi);
   CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.leave=true}));
-  CHECK(game->building < 0 && game->objects.map == 7);
+  CHECK(game->building < 0 && game->objects.map == (leader->type == F_PICCOLO ? 1 : 7));
   walk_to(game, FACE_DOWN, 112);
   for(unsigned i = 0; i < 68; i++) CHECK(step_field_game(game, (FieldControls){.direction=FACE_LEFT}));
   walk_to(game, FACE_UP, 96);
@@ -806,6 +806,75 @@ static void six_star_cave(FieldGame *game, bool escape) {
   CHECK(step_field_game(game, wait) && !game->event.active);
 }
 
+static void piccolos_training(FieldGame *game) {
+  static FieldScreen screen;
+  const FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  const FieldControls wait = {.direction=FACE_NONE};
+  Encounter *fight = &game->battle.encounter;
+  for(unsigned i = 0; i < 16; i++)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_RIGHT}));
+  walk_to(game, FACE_UP, 96);
+  game->battle.party.heroes[0].hp = 1;
+  CHECK(step_field_game(game, confirm));
+  bool refused = false;
+  for(unsigned i = 0; i < 80 && game->event.active; i++) {
+    CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+    if(game->talk.visible && game->talk.cursor.script == 339) refused = true;
+  }
+  CHECK(refused && !game->event.active);
+  recover_at_kais_house(game);
+  bool escaped = false;
+  for(unsigned visit = 0; visit < 25 && !(game->flags[0]&2); visit++) {
+    CHECK(step_field_game(game, confirm));
+    CHECK(game->event.active && game->event.cursor.event == 76);
+    bool duel = game->training.trainingWins == 3;
+    for(unsigned tick = 0; tick < 80 && game->event.active && fight->phase == NO_BATTLE; tick++)
+      CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+    CHECK(fight->phase == ENTER_COMMANDS && fight->group == (duel ? 82 : 26));
+    if(duel) CHECK(fight->enemies.count == 2 && fight->storyEscape == ESCAPE_GUARANTEED);
+    for(unsigned tick = 0; tick < 200 && game->event.active; tick++) {
+      FieldControls input = confirm;
+      if(fight->phase == ENTER_COMMANDS) {
+        input.interact = false;
+        input.escape = duel && !escaped;
+        input.autoFight = !input.escape;
+      }
+      if(fight->phase == PARTY_ESCAPED) escaped = true;
+      CHECK(step_field_game(game, input) && render_field_game(game, screen));
+    }
+    CHECK(!game->event.active);
+    if(game->battle.party.heroes[0].hp <= 3*(game->battle.party.heroes[0].maxHp/10))
+      recover_at_kais_house(game);
+  }
+  CHECK(escaped && (game->flags[0]&3) == 3);
+  static FieldGame beforeFarewell;
+  beforeFarewell = *game;
+  for(unsigned mask = 0; mask < 8; mask++) {
+    *game = beforeFarewell;
+    FieldParty *party = &game->battle.party;
+    party->saved[PATH_KRILLIN].withdrawn = !(mask&4);
+    party->saved[PATH_TSUMURI].withdrawn = !(mask&1);
+    party->saved[PATH_MAIMA].withdrawn = !(mask&2);
+    const unsigned goodbye[] = {215,216,306,307};
+    const unsigned pages[] = {338,129,205,130,213,mask&4 ? 305u : 308u,214,goodbye[mask&3],215};
+    unsigned last = 0, seen = 0;
+    CHECK(step_field_game(game, confirm));
+    for(unsigned tick = 0; tick < 700 && game->event.active; tick++) {
+      if(game->talk.visible && last != game->talk.cursor.script) {
+        last = game->talk.cursor.script;
+        CHECK(seen < 9 && pages[seen++] == last);
+      }
+      CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+      if(tick%8 == 0 || game->talk.visible) CHECK(render_field_game(game, screen));
+    }
+    CHECK(!game->event.active && last == 215 && game->objects.map == 11);
+    CHECK(seen == (mask&3 ? 9u : 8u));
+    CHECK(game->field.player.position.x == 2696 && game->field.player.position.y == 2688);
+    CHECK(!game->field.player.flying && party->saved[PATH_PICCOLO].type == F_PICCOLO61);
+    CHECK((game->flags[3]&7) == ((mask&3)<<1 | (mask>>2)));
+  }
+}
+
 static void ship_training(FieldGame *game) {
   static FieldScreen screen;
   const FieldControls confirm = {.direction=FACE_NONE,.interact=true};
@@ -926,7 +995,14 @@ static void return_to_ship(FieldGame *game, bool yamcha) {
   CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.leave=true}));
   CHECK(game->building == 158);
   if(yamcha) {
+    /* Undo the boosted Earth fixture so Piccolo reaches the same level
+     * as the original training trace when the field switches to map 1. */
+    FieldBattle *battle = &game->battle;
+    CHECK(create_hero(&battle->party.saved[PATH_PICCOLO], battle->rules.growth,
+                      &battle->rules.catalog, PATH_PICCOLO, 8));
     ship_training(game);
+    CHECK(battle->party.heroes[0].level == 14 && battle->party.heroes[0].hp == 230);
+    piccolos_training(game);
     return;
   }
   CHECK(step_field_game(game, up));

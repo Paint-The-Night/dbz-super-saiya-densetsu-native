@@ -286,3 +286,76 @@ boardCapsule:
     jsl $03f7de
     rtl
 .assert * = $03ee73, error, "capsule arrival size changed"
+
+.segment "NAMEK_RETURN"
+.org $03ecef
+.a8
+.i16
+returnToNamek:
+    ldy #0
+    sty $20
+@member:
+    lda #0
+    xba
+    ldx $20
+    lda f:pathsOnNamek,x
+    cmp #$ff
+    beq @names
+    sta $10
+    lda #0
+    xba
+    lda $10
+    rep #$20
+    .repeat 5
+        asl
+    .endrepeat
+    tax
+    sep #$20
+    lda f:$7e2800,x
+    cmp #$c0
+    bcc @skip
+    lda $10
+    jsl $03e461
+    lda $10
+    cmp #12
+    beq @skip
+    inc $01bb
+    jsl $008af1
+@skip:
+    inc $20
+    bra @member
+@names:
+    lda #$52
+    sta $1640
+    sta $1642
+    lda #$80
+    sta $1641
+    sta $1643
+    .repeat 2, ally
+        lda f:$7e2920+32*ally
+        cmp #$c0
+        bcc :+
+        lda $0173
+        ora #(2 << ally)
+        sta $0173
+        lda #1
+        sta $0170
+        lda #35+ally
+        sta $1640+2*ally
+        lda #$80
+        sta $1641+2*ally
+:
+    .endrepeat
+    lda #$80
+    sta $1648
+    lda #28
+    sta $01d8
+    jmp $ecd4
+pathsOnNamek:
+    .byte 1,3,4,5,6,11,12,$ff
+
+restoreNamekParty:
+    jsl returnToNamek
+    stz $1648
+    rtl
+.assert * = $03ed9c, error, "Namek return size changed"

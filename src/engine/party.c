@@ -546,6 +546,17 @@ int enter_story_map(FieldParty *party, BattleRules rules, unsigned map, bool tra
   return count;
 }
 
+void namek_farewell(const FieldParty *party, StoryCursor *story, uint8_t flags[32]) {
+  for(unsigned i = 0; i < 2; i++) {
+    bool present = hero_available(&party->saved[PATH_TSUMURI+i]);
+    story->inserts[i] = 0x8000 | (present ? F_TSUMURI+i : F_UNKNOWN82);
+    if(present) {
+      flags[0] = 1;
+      flags[3] |= 2u << i;
+    }
+  }
+}
+
 bool board_capsule(FieldParty *party, BattleRules rules, uint8_t flags[32]) {
   if(!party || !flags) return false;
   FieldParty next = *party;

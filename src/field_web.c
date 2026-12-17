@@ -43,9 +43,10 @@ unsigned field_location(void) {
   if(game.event.intro.active) return game.event.cursor.event == 10 ? 4 : 3;
   if(game.battle.encounter.phase != NO_BATTLE) return gravity_group(game.battle.encounter.group) ? 7 : 1;
   if(game.building >= 0) return 16 + game.building;
-  if(game.objects.map == 1) return 15;
   if(game.objects.map == 2) return 2;
   if(game.chapter.active) return 4;
+  if(game.objects.map == 1) return 15;
+  if(game.objects.map == 11) return 176;
   if(game.objects.map == 7) return 6;
   if(game.objects.map == 5) return 8;
   if(game.objects.map == 10) return game.flags[0]&1 ? 12 : 11;
