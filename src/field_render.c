@@ -224,6 +224,9 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     return render_follow_up(screen,b->closeUp,FOLLOW_UP_FRAMES-b->closeUpFrames);
   if(b->rushFrames)
     return draw_follow_rush(screen,&game->font,&b->rush,follow_rush_duration(&b->rush)-b->rushFrames);
+  if(b->counterFrames)
+    return draw_counter(screen,&game->pursuit.tiles,&b->landing,&game->font,&b->counter,
+                        counter_duration(&b->counter)-b->counterFrames);
   BattleImage image = b->backdrop;
   bool gravity = gravity_group(battle->group);
   if(gravity) {

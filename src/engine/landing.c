@@ -1195,6 +1195,68 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
   return true;
 }
 
+/* Message 343. The defender cancels the attack with a burst of ki.
+ * In this replay confirm accelerates the party member’s counter. */
+bool cancel_attack_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
+                         unsigned tick, bool allyTarget, bool message) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(message && tick >= 9) {
+    NameBuffer storage;
+    TextSpan name;
+    if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
+    unsigned age = tick-9, column = 8+name.size;
+    unsigned delay = allyTarget ? name.size+1 : name.size/2+1;
+    unsigned visible = (age+1)*(allyTarget ? 1 : 2);
+    if(name.size > visible) name.size = visible;
+    if(!write_card_name(&page,8,24,name)) return false;
+    if(age >= delay) {
+      page.tiles[24][column] = 0x241d;
+      static const uint8_t spirit[] = {10,4,5,0xad}; /* きあいで */
+      unsigned count = allyTarget ? age-delay : 2+3*(age-delay);
+      if(count && !write_card_name(&page,column+2,24,(TextSpan){spirit,count < 4 ? count : 4})) return false;
+    }
+    unsigned second = delay+(allyTarget ? 6 : 2);
+    if(age >= second) {
+      static const uint8_t attack[] = {0x4d,0x46,0xbc,0x4a,0x30};
+      static const uint8_t canceled[] = {9,10,12,15,19};
+      unsigned count = (age-second+1)*(allyTarget ? 1 : 3);
+      if(!write_card_name(&page,11,26,(TextSpan){attack,count < 5 ? count : 5})) return false;
+      if(count > 5 && !write_card_name(&page,17,26,(TextSpan){canceled,count < 10 ? count-5 : 5})) return false;
+      if(count >= 11) page.tiles[26][22] = 0x2551;
+      if(count >= 12) page.tiles[26][23] = 0x2551;
+    }
+  }
+  return draw_result(screen,font,&page,fighter,true,allyTarget);
+}
+
+bool counter_panel(uint8_t screen[][256][3], const TextFont *font, unsigned actor,
+                   unsigned tick, unsigned duration) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(tick+9 < duration) {
+    NameBuffer storage;
+    TextSpan name;
+    if(!dialogue_insert(&name,&storage,0x8000|actor) || name.size > 8) return false;
+    /* The first five characters are already visible when the fighters
+     * return. Message 423 continues with の ハンゲキだ！！ */
+    unsigned column = 8+name.size;
+    unsigned visible = tick+5;
+    if(name.size > visible) name.size = visible;
+    if(!write_card_name(&page,8,24,name)) return false;
+    if(visible > column-8) page.tiles[24][column] = 0x241c;
+    unsigned start = column > 11 ? column-11 : 0;
+    if(tick && tick >= start) {
+      static const uint8_t counter[] = {0x5d,0x71,0xbc,0x4a,0xaa};
+      unsigned count = tick-start+1;
+      if(!write_card_name(&page,column+2,24,(TextSpan){counter,count < 5 ? count : 5})) return false;
+      if(count > 5) page.tiles[24][column+7] = 0x2551;
+      if(count > 6) page.tiles[24][column+8] = 0x2551;
+    }
+  }
+  return draw_result(screen,font,&page,actor,false,false);
+}
+
 /* The first line types the attacking fighter's name at normal speed.
  * The defender's name and the last phrase accelerate on the next line. */
 bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned actor,

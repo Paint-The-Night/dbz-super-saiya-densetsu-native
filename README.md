@@ -116,7 +116,11 @@ blow, the defender stops in view. A heavy one sends them into a cliff. A rising 
 one variation, you see the damage there. In another, the fight continues. The attacker vanishes, reappears beside
 the target and knocks them back down. This combination also plays on
 King Kai’s planet. The camera follows the falling fighter toward the
-ground. On a follow-up, the attacker can fly past the camera and
+ground. After a miss or a block the defender can counterattack.
+Both portraits stay in view as the Japanese announcement appears.
+If the target survives, the return strike plays out and the game
+shows the damage, block or ki cancellation. Knockout counters still
+go directly to the result. On a follow-up, the attacker can fly past the camera and
 rush back through red, blue, violet or green speed lines. Goku gets
 a close-up first. Kaiwareman goes straight into the rush. The message
 box shows the damage if the defender survives. A defeated fighter

@@ -18,6 +18,11 @@ bool enter_battle_region(FieldGame *game) {
   return !b->zoneId || load_encounter_zone(&b->zone, game->objects.map, b->zoneId);
 }
 
+static void clear_animations(FieldBattle *battle) {
+  battle->meleeFrames = battle->impactFrames = battle->landingFrames = 0;
+  battle->closeUpFrames = battle->rushFrames = battle->counterFrames = 0;
+}
+
 bool start_field_battle(FieldGame *game, unsigned group) {
   FieldBattle *b = &game->battle;
   if(group == 111 || game->event.intro.active) {
@@ -55,7 +60,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(!gravity_group(group) && foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
   }
   b->held = game->field.player.facing;
-  b->meleeFrames = b->impactFrames = b->landingFrames = b->closeUpFrames = b->rushFrames = 0;
+  clear_animations(b);
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
   return true;
 }
@@ -155,7 +160,18 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
     .hp=health->allies[player], .ki=hero->ki, .power=hero->power,
     .enemyHp=health->opponents[opponent], .enemyMaxHp=enemy->maxHp
   };
-  if(can_draw_melee(&b->melee)) b->meleeFrames = melee_duration(&b->melee);
+  if(!can_draw_melee(&b->melee)) return;
+  b->meleeFrames = melee_duration(&b->melee);
+  /* A miss or guard leaves both health bars unchanged. Keep the cards
+   * on their original sides while the defender takes the initiative. */
+  if(b->last.countered && !b->last.reactionHit.defeated) {
+    b->counter = b->melee;
+    b->counter.enemyAttacks = ally;
+    b->counter.grade = b->last.reactionDamage.grade;
+    b->counter.move = melee_move(0,true,b->counter.grade);
+    b->counter.damage = b->last.reactionDamage.damage;
+    if(can_draw_melee(&b->counter)) b->counterFrames = counter_duration(&b->counter);
+  }
 }
 
 static bool execute_turn(FieldGame *game) {
@@ -213,13 +229,14 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   game->tick++;
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
-  if(b->meleeFrames || b->impactFrames || b->landingFrames || b->closeUpFrames || b->rushFrames) {
-    if(controls.interact || controls.leave) b->meleeFrames = b->impactFrames = b->landingFrames = b->closeUpFrames = b->rushFrames = 0;
+  if(b->meleeFrames || b->impactFrames || b->landingFrames || b->closeUpFrames || b->rushFrames || b->counterFrames) {
+    if(controls.interact || controls.leave) clear_animations(b);
     else if(b->meleeFrames) b->meleeFrames--;
     else if(b->impactFrames) b->impactFrames--;
     else if(b->landingFrames) b->landingFrames--;
     else if(b->closeUpFrames) b->closeUpFrames--;
-    else b->rushFrames--;
+    else if(b->rushFrames) b->rushFrames--;
+    else b->counterFrames--;
     if(!controls.interact) return true;
   }
   if(!controls.interact && !controls.autoFight && !controls.escape) advance_wait(&b->rng);

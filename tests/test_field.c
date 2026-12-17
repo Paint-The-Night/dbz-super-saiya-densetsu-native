@@ -4379,6 +4379,37 @@ static void test_field_battles(void) {
     check_sequence(&game,state->rushFrames,rushes[i].digest);
     CHECK(!state->rushFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
   }
+  /* Replay both sides of the counter after a guarded hit. Set $14CD
+   * and $14CF to the grade and damage before the announcement. */
+  static const struct {
+    bool enemy;
+    unsigned grade, damage, frames;
+    const char *digest;
+  } counters[] = {
+    {true, 0, 0,305,"98752b7968fe13129391ca96bee3e241b1f20e5df1472afe24d439e9bc26e28b"},
+    {false,0, 0,290,"4cfa7c1b950f44b3446236229516a3f201a09835cbf4be742dce969f4cae78af"},
+    {true, 1, 0,302,"63f021401a27aab1397b2036bfbbe166c4e332e76591b0b3d2780319c25e82fe"},
+    {false,1, 0,289,"c059b3653a8fab993d9574d6f0fca51ce11e7687f6a838d7a79a745517b01422"},
+    {true, 4,39,367,"759e00c62baa425cda6f6f5c72ee7b76d6ee476912a9ef0687b3c895eb3fdf05"},
+    {false,4,39,354,"a880e000fadf3e106a27772cb1486f9402da5d0e114b510e8c06c1ad6a90348c"},
+    {true, 2, 4,343,"26e59ad70dba9eaaff36651bc0df75d56f10f9b581e6e5fea869acc02ba7178f"},
+    {false,2, 5,345,"1edafb74b6925ef8f66b8fe1e5b02f985ef34d5c9fa614217aaa360ed4d6cacc"},
+    {true, 3,37,367,"63a83c8e2efa584d3603244173ca48a4e67fc8db18a47778f4663af0f4c55e40"},
+    {false,3,37,354,"586552847738515d2fb3927ba284e7bcab0c109b7aac78c2bb400ef8ec620f76"}
+  };
+  for(unsigned i = 0; i < sizeof counters/sizeof counters[0]; i++) {
+    state->counter = (MeleeScene){
+      .hero=F_GOKU, .enemy=F_KAIWAREMAN, .heroCard={5,5,1}, .enemyCard={1,2,4},
+      .hp=80, .ki=12, .power=416, .enemyHp=45, .enemyMaxHp=45,
+      .stage=EARTH_SEA_STAGE, .move=melee_move(0,true,counters[i].grade), .grade=counters[i].grade,
+      .damage=counters[i].damage, .enemyAttacks=counters[i].enemy
+    };
+    state->counterFrames = counter_duration(&state->counter);
+    CHECK(state->counterFrames == counters[i].frames);
+    check_sequence(&game,state->counterFrames,counters[i].digest);
+    CHECK(!state->counterFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
+    CHECK(!draw_counter(screen,&game.pursuit.tiles,&state->landing,&game.font,&state->counter,counters[i].frames));
+  }
   unsigned experience = state->party.heroes[0].experience;
   CHECK(step_field_game(&game, confirm) && fight->menu.step == CHOOSE_CARD);
   CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
@@ -4399,7 +4430,7 @@ static void test_field_battles(void) {
   WorldPoint land = game.field.player.position;
   unsigned victories = 0, retreats = 0, escapes = 0, failures = 0;
   bool partyCliff = false, partyWater = false;
-  unsigned exchanges = 0;
+  unsigned exchanges = 0, replies = 0;
   static const unsigned groups[] = {0,1,2,3,4,10,11,12};
   for(unsigned i = 0; i < sizeof groups/sizeof groups[0]; i++) {
     for(unsigned seed = 0; seed < 64; seed++) {
@@ -4421,6 +4452,24 @@ static void test_field_battles(void) {
         FieldControls action = confirm;
         action.autoFight = fight->phase == ENTER_COMMANDS;
         CHECK(step_field_game(&game, action));
+        if(state->counterFrames) {
+          CHECK(state->last.countered && !state->last.reactionHit.defeated);
+          CHECK(state->meleeFrames && !state->rushFrames && !state->closeUpFrames);
+          CHECK(state->counter.enemyAttacks != state->melee.enemyAttacks);
+          CHECK(state->counter.damage == state->last.reactionDamage.damage);
+          CHECK(state->counterFrames == counter_duration(&state->counter));
+          if(!replies++) {
+            Encounter before;
+            memcpy(&before,fight,sizeof before);
+            RandomStreams rolls = state->rng;
+            unsigned frames = state->counterFrames;
+            while(state->meleeFrames) CHECK(step_field_game(&game,(FieldControls){0}));
+            CHECK(state->counterFrames == frames && render_field_game(&game,screen));
+            CHECK(step_field_game(&game,(FieldControls){.leave=true}));
+            CHECK(!state->counterFrames && !memcmp(&before,fight,sizeof before));
+            CHECK(!memcmp(&rolls,&state->rng,sizeof rolls));
+          }
+        }
         if(state->rushFrames) {
           CHECK(state->last.followedUp && !state->last.move.id);
           CHECK(state->rush.enemyAttacks == (state->last.actor.side == ENEMY_TURN));
@@ -4444,7 +4493,7 @@ static void test_field_battles(void) {
             CHECK(!state->impactFrames && !state->landingFrames);
             CHECK(state->melee.damage == state->last.damage.damage);
             CHECK(step_field_game(&game,(FieldControls){.leave=true}));
-            CHECK(!state->meleeFrames && !state->closeUpFrames);
+            CHECK(!state->meleeFrames && !state->closeUpFrames && !state->counterFrames);
           }
           exchanges++;
         }
@@ -4520,7 +4569,7 @@ static void test_field_battles(void) {
       CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
     }
   }
-  CHECK(partyCliff && partyWater && exchanges);
+  CHECK(partyCliff && partyWater && exchanges && replies);
   CHECK(victories && retreats && escapes && failures && impacts && landings[0] && combinations && checked == 2);
 }
 

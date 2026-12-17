@@ -123,8 +123,20 @@ For the last row, also swap the identities at $1401 and $1441 and the
 sprite IDs at $1420 and $1460. This keeps Goku’s close-up while the
 camera moves in the other direction. All 3,352 frames in these twelve
 replays matched. Other fighters’ timing still needs checking. Watching
-or skipping the shots consumes no combat rolls. The results panel
-still handles counters.
+or skipping the shots consumes no combat rolls.
+
+#### Counterattacks
+
+When the first strike misses or the defender blocks, the defender
+can counter with action zero. Keep both cards and the original HP
+display in place. Swap the attacking side and use the counter’s
+damage grade to select the animation. The player starts with both
+fighters visible again, skipping the sprite reload. Message 423
+announces the counter, then the fighters close the gap. Grade zero
+shows message 343, where the defender cancels the attack with ki.
+Grade one uses the ordinary no-damage message. The last pose holds
+until the damage text clears. Knockouts still go to the result
+without this animation.
 
 To reproduce a counter in the Japanese ROM, replay
 `tests/follow-up.inputs` and change the first hit’s grade at $14CD
@@ -133,9 +145,24 @@ random read at $05:BB37 to prevent a follow-up, then zero at
 $05:BC40 to allow a counter. On frame 4750 the game flips both low
 bits of $14C2, exchanging sides and preventing a second counter.
 Kaiwareman announces the counter and uses action zero for four damage.
-From frame 4848 the top 168 rows match the existing grade-two air
-combo for 263 frames. The announcement and transition back to the
-turn order still need to be integrated.
+The comparison starts at frame 4768. The strike begins at frame 4848.
+For Goku’s counter, at the initial action table read in $1D:95A9–95CC
+set bit zero of $14C2, swap $1402–141F with $1442–145F and keep action
+three. Start comparing at frame 4764. For the other grades set $14CD
+and $14CF on frame 4751, before the announcement appears.
+
+| Grade | Damage, Kaiwareman / Goku countering | Kaiwareman frames | Goku frames |
+| ---: | ---: | ---: | ---: |
+| 0 | 0 / 0 | 305 | 290 |
+| 1 | 0 / 0 | 302 | 289 |
+| 2 | 4 / 5 | 343 | 345 |
+| 3 | 37 / 37 | 367 | 354 |
+| 4 | 39 / 39 | 367 | 354 |
+
+All 3,316 frames matched in the ten coastal replays. The field test
+also checks that skipping a queued counter preserves the resolved
+battle and random streams. Other pairs, landscapes and input timing
+still need comparisons.
 
 The portable player handles all 16 basic attacks on a miss, a block
 at grade zero or one, and a hit at grade two, three or four. Actions 14 and 15 share a kick with different

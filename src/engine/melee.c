@@ -1618,6 +1618,53 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   return status_panel(screen,font,scene);
 }
 
+/* After a block or miss the defender can answer with action zero.
+ * Skip the sprite reload and start when both fighters are visible. */
+typedef struct {
+  unsigned message, confirm, frames;
+} CounterTiming;
+
+static CounterTiming counter_timing(const MeleeScene *scene) {
+  /* Timing is relative to the strike. The stronger blow delays the
+   * text by seventeen frames, so confirm reaches a different line. */
+  bool enemy = scene->enemyAttacks;
+  if(!scene->grade) return (CounterTiming){124,enemy ? 32 : 0,enemy ? 225 : 213};
+  if(scene->grade == 1) return (CounterTiming){124,enemy ? 32 : 0,enemy ? 222 : 212};
+  if(scene->grade == 2) return (CounterTiming){170,enemy ? 11 : 18,enemy ? 263 : 268};
+  return (CounterTiming){187,enemy ? 32 : 1,enemy ? 287 : 277};
+}
+
+unsigned counter_duration(const MeleeScene *scene) {
+  if(!scene || scene->grade > 4 || scene->move != melee_move(0,true,scene->grade)) return 0;
+  NameBuffer storage;
+  TextSpan name;
+  unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
+  if(!dialogue_insert(&name,&storage,0x8000|actor)) return 0;
+  return 74+name.size+counter_timing(scene).frames;
+}
+
+bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
+                  const TextFont *font, const MeleeScene *scene, unsigned tick) {
+  unsigned duration = counter_duration(scene);
+  if(tick >= duration) return false;
+  CounterTiming timing = counter_timing(scene);
+  unsigned intro = duration-timing.frames;
+  unsigned strike = tick < intro ? 0 : tick-intro;
+  /* Hold the last pose until the message has cleared. */
+  unsigned hold = melee_duration(scene)-1;
+  if(!draw_melee(screen,tiles,landing,font,scene,strike > hold ? hold : strike)) return false;
+  if(tick < intro) {
+    unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
+    return counter_panel(screen,font,actor,tick,intro) && status_portraits(screen,scene);
+  }
+  if(strike <= timing.message) return true;
+  unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
+  if(!scene->grade)
+    return cancel_attack_panel(screen,font,target,strike-timing.message,scene->enemyAttacks,tick+9 < duration);
+  return damage_panel(screen,font,target,scene->grade == 1 ? 0 : scene->damage,
+                      strike-timing.message+97,timing.confirm,tick+9 < duration,scene->enemyAttacks);
+}
+
 /* Speed lines advance sixteen pixels per step. Each cut resets the
  * horizontal position. Loading a pose occasionally holds the scroll. */
 static unsigned rush_scroll(unsigned tick, bool reverse) {

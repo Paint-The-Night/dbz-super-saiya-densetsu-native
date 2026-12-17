@@ -68,6 +68,8 @@ typedef struct {
   unsigned closeUpFrames;
   FollowRush rush;
   unsigned rushFrames;
+  MeleeScene counter;
+  unsigned counterFrames;
   bool resolved, canUndo, rejected, failedEscape;
   Facing held;
   BattleImage backdrop;
