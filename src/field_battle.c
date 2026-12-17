@@ -137,6 +137,7 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
       case RISING_KICK: move = RISING_KICK_DODGE; break;
       case SKY_LAUNCH: move = LAUNCH_DODGE; break;
       case DROP_STRIKE: move = DROP_DODGE; break;
+      case FLYING_KICK: move = FLYING_KICK_DODGE; break;
       default: return;
     }
   } else if(grade < 2) move = GUARDED_STRIKE;

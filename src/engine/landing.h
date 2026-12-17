@@ -74,6 +74,9 @@ static inline int recoil_position(unsigned age, bool reverse) {
 }
 
 int kick_position(bool striking, bool reverse, unsigned tick);
+static inline int missed_kick_position(unsigned tick, bool reverse) {
+  return kick_position(true,reverse,tick >= 14 ? tick-1 : tick);
+}
 bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick);
 void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
@@ -90,7 +93,7 @@ bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const L
                       bool quick);
 bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse,
-                     unsigned tick, unsigned jump, bool launch);
+                     unsigned tick, unsigned jump, bool launch, bool kickRun, unsigned run);
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick);
 
@@ -109,7 +112,7 @@ unsigned cliff_duration(unsigned fighter, bool allyTarget);
 unsigned landing_duration(LandingStage stage, unsigned fighter, bool allyTarget);
 bool load_landing_tiles(LandingTiles *tiles);
 bool dodge_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
-                 unsigned tick, bool allyTarget, unsigned delay);
+                 unsigned tick, bool allyTarget, unsigned fast, unsigned clear);
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
                          unsigned fastAge, bool message, bool allyTarget);

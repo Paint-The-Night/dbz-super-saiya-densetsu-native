@@ -145,6 +145,13 @@ scenery partway across the screen. The tests compare 207 frames
 per direction and landscape. Actions 4 and 5 share the same digests.
 The four sets of controlled replays total 8,280 frames.
 
+When the single flying kick misses, the attacker pauses briefly and
+the defender jumps straight up from the starting position. Select 14
+in the six airborne replays or 15 on the four land stages with the
+flight flag clear. Action 14 lasts 179 frames and action 15 lasts 208.
+Both take one frame longer when the enemy attacks. These 3,822 frames
+include the reappearance and the cleared message.
+
 When the hit score is positive but the grade is zero or one, action 3
 ends with both fighters backing away. The guard moves first and the
 attacker follows two frames later. The message says the defender took

@@ -3329,6 +3329,30 @@ static void test_field_battles(void) {
     "64605103b99fea81f1578076b8fd3c8fb4674cefac81cfcdb792856feacfe09a",
     "ebb7b19db4a924910206831e37f6a7a470956b52c8a1c974c713e46c63943be2",
   };
+  static const char *const airKickDodgeDigests[] = {
+    "84ae3876d01bdfe631920a496c4d566ec44beb1baf2270d276f35cb65e27320e",
+    "4139b05761e52abcf4cc9edd1f6e92036fcfcb20dc564412f8731c4f61bbfe2c",
+    "2e8a44009076535ad12d15152344e9af17a0abc2f454aa3b52c248bc4c31e74b",
+    "f7971bd37b372b45420f9db1487f5c3bac4651cb4370715dc7157470366256cd",
+    "2e8a44009076535ad12d15152344e9af17a0abc2f454aa3b52c248bc4c31e74b",
+    "f7971bd37b372b45420f9db1487f5c3bac4651cb4370715dc7157470366256cd",
+    "a20d50b552b63ad95610ef5ab915c3479cc34f7b5a6f1ffd1a56e2a6a859f9fb",
+    "3c4309b4a171105918d7b198651b754dc9c72e5330b0e5dbb1c5bad905799b34",
+    "9f3e431e3e971f343728ea4489c4ad4fa52fc42cb25235ef61716b29f4f36361",
+    "7cd3eec2182a3807f97a5797b19c1394504a3edc68030ae7692acca425d3c8a9",
+    "9f3e431e3e971f343728ea4489c4ad4fa52fc42cb25235ef61716b29f4f36361",
+    "7cd3eec2182a3807f97a5797b19c1394504a3edc68030ae7692acca425d3c8a9",
+  };
+  static const char *const groundKickDodgeDigests[] = {
+    "002740fde95d1c5d1427b9ade99d189ce07ccb979fe6051ee978a244d92f7105",
+    "82b0fed6020ed0f34ef51d0ec2e3aa5ae469cc7fa7a4cb5d4c36c2340c5006dc",
+    "dc8a860dccfbbae6a438ae8c36c97d4394f3bf91b59699d111a4e9e64eda1dc1",
+    "091b6a6ae2432a93d0aaa04be0a6b7d87cc2d0e70523f03e86c0e18ce1290591",
+    "5ee5ba25c11bb4f19b7dc565d00e3ac35decc303212ad4720ee0020a1a1588fd",
+    "bbcac70c789fe987508c013019ef8d4877ae51c1ff153772dfec235f6def69cd",
+    "a8f9626857c7563a1cc43a15601355f763c0b01ae918b370a0794bca2d4a97cd",
+    "64cb29e34e096fcd0a4c03c653270488e374ad4b46b848c6d42c674a8ca62485",
+  };
   static const char *const guardedDigests[] = {
     "9da46a42a039a30ffd7e5889dab0f5eb216068f5fe0d4b72ac786a4c2d3fad37",
     "c035e193dc953f76bc974f9dabce7277069e7357533a4c15f5981456a908425a",
@@ -3463,6 +3487,8 @@ static void test_field_battles(void) {
     {RISING_KICK_DODGE,{207,207},5,riseDodgeDigests,true},
     {LAUNCH_DODGE,{207,207},5,launchDodgeDigests,true},
     {DROP_DODGE,{178,178},4,dropDodgeDigests,false},
+    {FLYING_KICK_DODGE,{179,180},6,airKickDodgeDigests,false},
+    {FLYING_KICK_DODGE,{208,209},4,groundKickDodgeDigests,true},
     {GUARDED_STRIKE,{264,264},6,guardedDigests,false},
     {RECOVERING_FALL,{336,336},6,recoveryDigests,false},
     {SHORT_FALL,{346,346},6,shortFallDigests,false},
