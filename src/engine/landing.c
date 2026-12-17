@@ -340,6 +340,73 @@ static void fighter_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
   draw_shadow(screen,tiles,center-width/2,top-22+fighter_layouts[fighter].anchor.y,width);
 }
 
+/* Follow the fall in half-speed steps. The reverse shot's scroll writes
+ * arrive partway down the screen as the ground comes into view. */
+static LandscapeRow drop_row(int tick, unsigned y, bool reverse) {
+  int time = tick-reverse;
+  unsigned left = tick >= (int)drop_cut(reverse)-2 ? 352 : 256;
+  unsigned skyLeft = left;
+  int sky = 172, ground = 0;
+  if(time >= 183 && time < 214) sky += 6*((time-181)/2);
+  if(time >= 214 && time < 231) {
+    int step = (time-214)/2;
+    unsigned split = step == 0 ? 42 : 46-(step+1)/2;
+    bool late = reverse && time%2 == 0;
+    int nearStep = step-(late && y < split);
+    if(nearStep >= 0 && !(reverse && time == 214)) ground = -88+15*nearStep/2;
+    sky = 274+6*(step-(late && y < split+(step > 0 && step < 7)));
+  }
+  if(time >= 231) {
+    ground = -28;
+    sky = 320;
+    if(time >= 232+reverse) { ground = -23; sky = 326; }
+    if(time >= 235) {
+      if(time > 235 || !reverse || y >= 78) ground = -16;
+      if(time > 235 || y >= (reverse ? 79 : 2)) sky = 332;
+      if(time == 235 && reverse && y == 78) skyLeft = 249;
+    }
+    if(time > 237 || (time == 237 && y >= (reverse ? 74 : 14))) ground = -8;
+    if(time > 237 || (time == 237 && y >= (reverse ? 74 : 15))) sky = 338;
+    if(time >= 240) sky = 344;
+  }
+  return (LandscapeRow){left,ground ? (256+y+ground)%256 : 256,skyLeft,(y+sky)%256,y+sky < 256};
+}
+
+int drop_displacement(unsigned tick, bool reverse) {
+  int age = (int)tick-252-reverse;
+  int cut = drop_cut(reverse);
+  if(age < 0) return 0;
+  if((int)tick < cut) return 9*(age/2+!reverse);
+  return -167+9*(((int)tick-cut)/2);
+}
+
+static void drop_shadow(uint8_t screen[][256][3], const LandingTiles *tiles, unsigned fighter,
+                        bool hero, bool reverse, unsigned tick) {
+  unsigned sheet = fall_sheet(fighter);
+  int time = (int)tick-reverse;
+  bool moving = hero == reverse;
+  if(time < (reverse ? 234 : 236) || sheet >= SHEET_COUNT) return;
+  if(!moving && tick >= drop_cut(reverse)) return;
+  int top = time < 236 ? 153 : time < 238 ? 148 : time < 240 ? 141 : 133;
+  int width = time < 236 ? 16 : time < 240 ? 32 : 48;
+  if(!wide_shadow(sheet,fighter)) width -= 16;
+  int center = hero ? 112 : 144;
+  if(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU) center -= 2;
+  if(moving) center += (hero ? -1 : 1)*drop_displacement(tick,reverse);
+  draw_shadow(screen,tiles,center-width/2,top-16+fighter_layouts[fighter].anchor.y,width);
+}
+
+bool draw_drop_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                    LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick) {
+  if(!screen || !coast || !tiles || (unsigned)stage >= KAI_HOUSE_STAGE ||
+     tick >= drop_duration(reverse)) return false;
+  for(unsigned y = 0; y < 168; y++)
+    paint_landscape_row(screen,y,coast,&stages[stage],coast->shore,drop_row(tick,y,reverse));
+  drop_shadow(screen,tiles,hero,true,reverse,tick);
+  drop_shadow(screen,tiles,enemy,false,reverse,tick);
+  return true;
+}
+
 bool draw_pursuit_sky(uint8_t screen[][256][3], const ChaseTiles *coast,
                       LandingStage stage, int scroll) {
   if(!screen || !coast || (unsigned)stage >= KAI_HOUSE_STAGE) return false;

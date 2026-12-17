@@ -164,6 +164,14 @@ frames per landscape in each direction. Actions 6 and 12 use the same
 controlled land replays as actions 1 and 4, with 6 or 12 selected at
 the action read. Together they add 5,380 frames.
 
+Action 13 opens with the same exchange as action 3. After the first
+downward blow, the camera follows the tumbling defender. The attacker
+reappears just above the ground for a second blow toward the cliff.
+The fighter and shadow share the same horizontal displacement across
+the cut. To check this replay, select 13 in the same four land settings.
+The field test compares all 322 frames per landscape and 325 in reverse,
+2,588 frames in total.
+
 The rush palette comes from the upper half of the effect selection
 byte at $1D:95CD indexed by fighter sheet. The two Vegeta entries 75
 and 79 use gold. For a separate color check, replace $1401, $1420 and
@@ -177,7 +185,7 @@ The full frame comparisons cover Goku and Kaiwareman. Fighters with
 the required poses reuse the same timings and use their own sheet’s
 contact offsets. Their timing and the game's choice of combinations
 remain unverified. The player uses all five paired scripts across
-six actions. The seventh, the body charge, skips the paired exchange.
+seven actions. The body charge skips the paired exchange.
 
 A separate roster check confirms which offsets the game reads. In the
 Earth plains replay for action 1, replace $1441 and $1460 after frame

@@ -60,6 +60,13 @@ static inline int sideways_displacement(int age) {
   return age < 21 ? 9*(age+1-(age >= 4)) : 9*(age-37)-23;
 }
 
+/* In the reverse shot the target takes three frames longer to reach
+ * the cliff. The camera cuts 34 frames before the end in both shots. */
+static inline unsigned drop_duration(bool reverse) { return reverse ? 325 : 322; }
+static inline unsigned drop_cut(bool reverse) { return drop_duration(reverse)-34; }
+int drop_displacement(unsigned tick, bool reverse);
+bool draw_drop_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                    LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick);
 bool draw_pursuit_sky(uint8_t screen[][256][3], const ChaseTiles *coast,
                       LandingStage stage, int scroll);
 bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,

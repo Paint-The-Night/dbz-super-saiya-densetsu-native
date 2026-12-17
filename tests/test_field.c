@@ -3158,6 +3158,16 @@ static void test_field_battles(void) {
     "eda0b7fa52985aa85909fae0c4427309ba6c1ea6da258795ced5f064d83a86cb",
     "b7e4402cd3e6dc355bea7bcb9e09ff82fb300575501c2e108a5deb7eca46e9db",
   };
+  static const char *const dropDigests[] = {
+    "7d0add99a190d7d8767c46c1717342cdff61f57d0a9b74709a05f305419e4759",
+    "8dd2b9ccd6af4ec7848a2be683742739cc9aef152bba2c55ec4fd8d28a1f2e6b",
+    "a022a70904841d2ae7bc6f6211ddb0b353b589ab595d8809b3a5b70bc2d3a672",
+    "aebc63f2c25cfef7dfb2babc2889597c3e367125c5e631efe8a2e9ab5e382a13",
+    "3a1502c6da302398687a2d425302e9837f407ee48a07a58e637bdc79021f8797",
+    "f77a5eb333aec22324b42051bfd0019e1189e5a9829993814d2fb0fc92bcbd84",
+    "b6f936ebb3932f8a53282bc41640075d91d2e1d218a36888aa56630297b1ab92",
+    "73fe1045c69c72befa1f3d65601930b800d6cdde6a142324ab65a031056e0909",
+  };
   static const char *const doubleDigests[] = {
     "e3cbc68361f8df4ede4894bba5c8c2150c55935242a8bec594f208e9ec0f809e",
     "d64929bfa9aace301d3ecfb887409453732d3888412f88f6fffea7d3152a7529",
@@ -3182,6 +3192,7 @@ static void test_field_battles(void) {
     {DESCENDING_STRIKE,{158,158},4,descendingDigests},
     {CHASE_STRIKE,{331,332},4,chaseDigests},
     {BODY_CHARGE,{271,272},4,chargeDigests},
+    {DROP_STRIKE,{322,325},4,dropDigests},
     {DOUBLE_STRIKE,{341,341},4,doubleDigests}
   };
   RandomStreams beforeMelee = state->rng;
@@ -3332,7 +3343,7 @@ static void test_field_battles(void) {
           CHECK(cliff_impact(state->impact.view) ==
                 (state->melee.move == SIDE_KICK || state->melee.move == DESCENDING_STRIKE ||
                  state->melee.move == CHASE_STRIKE || state->melee.move == DOUBLE_STRIKE ||
-                 state->melee.move == BODY_CHARGE));
+                 state->melee.move == BODY_CHARGE || state->melee.move == DROP_STRIKE));
           CHECK(state->meleeFrames == melee_duration(&state->melee));
           CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
           exchanges++;

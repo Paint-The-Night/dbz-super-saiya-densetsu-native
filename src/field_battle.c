@@ -135,6 +135,7 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
         case 8: move = SKY_LAUNCH; break;
         case 10: move = BODY_CHARGE; break;
         case 12: move = DOUBLE_STRIKE; break;
+        case 13: move = DROP_STRIKE; break;
         default: return;
       }
       if(move == SKY_LAUNCH || b->landingStage < KAI_HOUSE_STAGE) {
