@@ -1106,8 +1106,12 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
 
   if(!damage) {
     /* ダメージを うけていない！！ */
-    if(age < delay+2) return true;
-    unsigned count = age-delay-1;
+    /* With confirm held, the first phrase starts one frame sooner
+     * and three characters arrive on each frame. */
+    unsigned start = delay+1+(fastAge > delay+1);
+    if(age < start) return true;
+    unsigned count = age-start+1;
+    if(age >= fastAge) count += 2*(age-(fastAge > start ? fastAge : start)+1);
     static const uint8_t damageText[] = {0xc3,0x65,0x43,0xbf,0x30};
     static const uint8_t avoided[] = {6,12,22,5,24,5};
     if(!write_card_name(page,10,26,(TextSpan){damageText,count < 5 ? count : 5})) return false;

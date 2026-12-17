@@ -3087,6 +3087,10 @@ static void test_field_battles(void) {
   CHECK(melee_move(strike,true,2) == RECOVERING_FALL);
   CHECK(melee_move(strike,true,3) == SHORT_FALL);
   CHECK(melee_move(strike,true,4) == DOWNWARD_STRIKE);
+  for(unsigned action = 14; action <= 15; action++) {
+    CHECK(melee_move(action,true,0) == GUARDED_KICK);
+    CHECK(melee_move(action,true,1) == GUARDED_KICK);
+  }
   CHECK(melee_move(16,false,0) == MELEE_MOVES);
   CHECK(melee_move(16,true,4) == MELEE_MOVES);
   for(unsigned action = 0; action < 16; action++) {
@@ -3463,6 +3467,30 @@ static void test_field_battles(void) {
     "9afa54b770f505eb2583d9bc2349f1a8e94d518fd84eb292cb1840f64074deae",
     "3c1836e331bf341736931002ec9aeb7b8c0ce1423252597b4673a13da3cc6ef7",
   };
+  static const char *const airKickGuard[] = {
+    "03e03461517886296ef0a9af5865fcb7695db7fc34e1db198028d00c4d201ef0",
+    "b61aea41e18343a634719a287d0a148f54c380daf9d2d8d950bae975ef50dbdd",
+    "d82a43e19d06be691bf6d7d97cce9477f8d456901e048d2531b66f4d1bc186b3",
+    "75c4f3d642eccecdc5f0cd90cdeadf65be3a5f019b763a519a5406622bd51c89",
+    "d82a43e19d06be691bf6d7d97cce9477f8d456901e048d2531b66f4d1bc186b3",
+    "75c4f3d642eccecdc5f0cd90cdeadf65be3a5f019b763a519a5406622bd51c89",
+    "0e6b42e2e9f28e03f7d369c456bed49f91e8e7ef4a12793bf86e76b4798aeed7",
+    "e470a90f1ffc717c3234267a286d605db0a80ef2734706a2ab3e936490c3b367",
+    "1dc899417687cdb401c0839e45a388bc5ec5f210aad488a28711426707e1516f",
+    "80699e25cb0146d856d952b8326ff3bd306837a4db1cbb85f2c0aa7332d8ae58",
+    "1dc899417687cdb401c0839e45a388bc5ec5f210aad488a28711426707e1516f",
+    "80699e25cb0146d856d952b8326ff3bd306837a4db1cbb85f2c0aa7332d8ae58",
+  };
+  static const char *const groundKickGuard[] = {
+    "de67a68a5f8e36e6296d730b72edb5eae90bac915566df4d3bbeda864ab8131a",
+    "39d5d980ec43c759c2e580cf6e7cb8e60c13d77c590054c8e85efc031c6c3e36",
+    "43d35d9138046c9d5d1e070c1b18937d52527831299f0881899cce00e5571e5b",
+    "d090a84fb8b835955ff463e8b772ff0503b9a424f0d12423f7c69fdb463edadc",
+    "d1dd5ac5e86f09c64ab2fd702aa6654e7bdcd6de95ae35211e259049202afc86",
+    "076eb39851187115a157e7e78df6b72d4dafdee9085a963cb0df3d6e34e4136d",
+    "121e363694a5569052e8bb7353a51da5f0fd04213486e912e0c43579c9448d91",
+    "f44a773795c21400a19cb06c0443ed7177cef35f3bd25b01ead9b283a366cf58",
+  };
   static const char *const guardedDigests[] = {
     "9da46a42a039a30ffd7e5889dab0f5eb216068f5fe0d4b72ac786a4c2d3fad37",
     "c035e193dc953f76bc974f9dabce7277069e7357533a4c15f5981456a908425a",
@@ -3710,6 +3738,8 @@ static void test_field_battles(void) {
     {DOUBLE_DODGE,{455,455},6,airDoubleMiss,false},
     {DOUBLE_DODGE,{472,472},4,groundDoubleMiss,true},
     {GUARDED_STRIKE,{264,264},6,guardedDigests,false},
+    {GUARDED_KICK,{120,120},6,airKickGuard,false},
+    {GUARDED_KICK,{120,120},4,groundKickGuard,true},
     {RECOVERING_FALL,{336,336},6,recoveryDigests,false},
     {SHORT_FALL,{346,346},6,shortFallDigests,false},
     {AIR_CHASE,{460,460},6,airChaseDigests,false},
@@ -3904,7 +3934,7 @@ static void test_field_battles(void) {
     state->impactFrames = hasLanding ? IMPACT_FRAMES : 0;
     for(unsigned j = 0; j < 2*moves[i].stages; j++) {
       unsigned stage = j%moves[i].stages;
-      state->melee.grade = 4;
+      state->melee.grade = melee_is_guard(moves[i].move) ? 1 : 4;
       state->melee.enemyAttacks = j >= moves[i].stages;
       state->melee.stage = moves[i].stages <= 5 ? landStages[stage] : (LandingStage)stage;
       CHECK(can_draw_melee(&state->melee));
@@ -4081,7 +4111,7 @@ static void test_field_battles(void) {
           CHECK(state->meleeFrames == melee_duration(&state->melee));
           CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
           CHECK(melee_is_dodge(state->melee.move) == !state->last.score);
-          CHECK((state->melee.move == GUARDED_STRIKE) == (state->last.score && state->last.damage.grade < 2));
+          CHECK(melee_is_guard(state->melee.move) == (state->last.score && state->last.damage.grade < 2));
           if(!melee_has_landing(state->melee.move)) {
             CHECK(!state->impactFrames && !state->landingFrames);
             CHECK(state->melee.damage == state->last.damage.damage);

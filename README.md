@@ -86,7 +86,8 @@ through the turns and return to the field. On Earth and Namek, a heavy
 strike can knock a fighter straight down or send them sideways into
 a cliff. After a lighter downward strike, the defender can recover in
 midair, bounce on land or disappear in a splash. If the defender
-blocks the attack, both fighters pull back. On a miss, the defender
+blocks the downward strike, both fighters pull back. When a flying kick
+is blocked, only the defender slides back. On a miss, the defender
 can dodge upward and reappear above the clouds. From the ground,
 the camera follows the climb past the horizon, including outside
 King Kai’s house.

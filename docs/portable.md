@@ -176,6 +176,18 @@ no damage. Set $14CD to 0 or 1 at $05:B9BD for the same replays.
 Both grades matched the same 264 frames in each direction on each
 of six landscapes. The field test keeps one set of 12 digests.
 
+A blocked flying kick holds the attacker in the extended pose.
+The defender remains upright and slides back 18 pixels in four steps.
+The shadow follows those steps on land. The contact flash ends one
+frame earlier than on a hit, and the no-damage message starts while
+the kick is still extended.
+
+Select action 14 in flight or 15 on the ground, with a positive hit
+score and $14CD set to 0 or 1 at $05:B9BD. For each grade the six
+air and four land stages in both directions give 20 replays of 120
+frames each. The two grades matched across all 4,800 frames, so the
+field test stores one set of digests for both grades.
+
 Action 3 also has two lighter outcomes. Both share the opening and
 downward pan with grade four. At grade two the camera slows as the
 defender turns upright, just clear of the ground. At grade three the

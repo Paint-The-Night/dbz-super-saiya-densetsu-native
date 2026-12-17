@@ -100,6 +100,7 @@ MeleeMove melee_move(unsigned action, bool hit, unsigned grade) {
   if(!hit) return moves[action].miss;
   MeleeMove move = moves[action].strike;
   if(grade == 4) return move;
+  if(grade < 2 && move == FLYING_KICK) return GUARDED_KICK;
   if(move == DOWNWARD_STRIKE) {
     if(grade < 2) return GUARDED_STRIKE;
     if(grade == 2) return RECOVERING_FALL;
@@ -127,6 +128,10 @@ static bool pursuit_dodge(MeleeMove move) {
   return move == CHASE_DODGE || move == CHARGE_DODGE || move == DOUBLE_DODGE;
 }
 
+bool melee_is_guard(MeleeMove move) {
+  return move == GUARDED_STRIKE || move == GUARDED_KICK;
+}
+
 bool melee_is_dodge(MeleeMove move) {
   return move == UPWARD_DODGE || move == RISING_KICK_DODGE || move == LAUNCH_DODGE ||
          move == DROP_DODGE || move == FLYING_KICK_DODGE || pursuit_dodge(move);
@@ -145,6 +150,9 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking, bool
       needed[6] = striking;
     }
     needed[10] = needed[11] = !striking;
+  } else if(move == GUARDED_KICK) {
+    needed[8] = needed[12] = striking;
+    needed[0] = !striking;
   } else if(move == FLYING_KICK) {
     needed[8] = needed[12] = striking;
   } else if(move == BODY_CHARGE) {
@@ -164,7 +172,7 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking, bool
       else needed[14] = needed[15] = true;
     }
   }
-  if(!striking && !melee_is_dodge(move) && move != GUARDED_STRIKE) needed[0] = needed[3] = needed[4] = true;
+  if(!striking && !melee_is_dodge(move) && !melee_is_guard(move)) needed[0] = needed[3] = needed[4] = true;
   if(evading) needed[10] = needed[11] = true;
   for(unsigned slot = 0; slot < SHEET_SLOTS; slot++) {
     if(!needed[slot]) continue;
@@ -179,7 +187,7 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 }
 
 bool melee_has_landing(MeleeMove move) {
-  return move != DROP_COMBO && move != LAUNCH_COMBO && !melee_is_dodge(move) && move != GUARDED_STRIKE && move != RECOVERING_FALL && move != SHORT_FALL &&
+  return move != DROP_COMBO && move != LAUNCH_COMBO && !melee_is_dodge(move) && !melee_is_guard(move) && move != RECOVERING_FALL && move != SHORT_FALL &&
          move != FLYING_KICK && move != RISING_KICK && move != CLIMBING_STRIKE &&
          move != DESCENDING_COMBO && move != AIR_COMBO && move != AIR_CHASE && move != AIR_CHARGE && move != AIR_DOUBLE_STRIKE;
 }
@@ -204,6 +212,7 @@ unsigned melee_duration(const MeleeScene *scene) {
   if(scene && melee_is_dodge(scene->move)) return 178+(scene->grounded ? GROUND_RISE_FRAMES : 0)+
     (scene->move == FLYING_KICK_DODGE ? 1+scene->enemyAttacks : 0);
   if(scene && scene->move == GUARDED_STRIKE) return 264;
+  if(scene && scene->move == GUARDED_KICK) return 120;
   if(scene && scene->move == RECOVERING_FALL) return 336;
   if(scene && scene->move == SHORT_FALL) return fall_result(scene) == HIT_WATER ? 396 : 346;
   if(scene && scene->grade == 2) {
@@ -1062,6 +1071,36 @@ static bool evade_pursuit(uint8_t screen[][256][3], const ChaseTiles *coast,
   return aboveClouds >= 52 || status_portraits(screen,scene);
 }
 
+/* A blocked kick holds the attacker in place. The defender slides
+ * back 18 pixels, with the same rounding as a light hit. */
+static bool guarded_kick(uint8_t screen[][256][3], const ChaseTiles *tiles,
+                         const LandingTiles *landing, const TextFont *font,
+                         const MeleeScene *scene, unsigned tick) {
+  bool reverse = scene->enemyAttacks;
+  unsigned target = reverse ? scene->hero : scene->enemy;
+  unsigned attacker = reverse ? scene->enemy : scene->hero;
+  if(scene->grounded && !landing) return false;
+  if(!draw_pursuit_view(screen,tiles,scene->stage,256,256,scene->grounded)) return false;
+  unsigned slide = tick > 20u+reverse ? tick-20-reverse : 0;
+  int guardX = 80+recovery_position(slide,reverse);
+  unsigned approach = tick < 15 ? tick : 15;
+  if(scene->grounded) {
+    ground_shadow(screen,landing,attacker,reverse,reverse,kick_position(true,reverse,approach,false),0);
+    ground_shadow(screen,landing,target,!reverse,reverse,guardX,0);
+  }
+  for(unsigned side = 0; side < 2; side++) {
+    if(side != reverse) {
+      if(!flying_kick_actor(screen,attacker,true,reverse,approach,false)) return false;
+    } else if(!paint_pose(screen,target,slide ? 0 : 5,guardX,113,true,false,reverse,15)) return false;
+  }
+  unsigned age = tick-16-reverse;
+  if(age < 9) contact_flash(screen,target,reverse,7,192,113,age%5 == 1 || age%5 == 2);
+  unsigned start = 35+reverse;
+  if(tick < start) return status_panel(screen,font,scene);
+  if(!damage_panel(screen,font,target,0,tick-start+97,0,tick < 114u-reverse,reverse)) return false;
+  return tick != start || status_portraits(screen,scene);
+}
+
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
   if(!scene || (unsigned)scene->move >= MELEE_MOVES || !tiles || !font || !screen ||
@@ -1069,6 +1108,7 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   bool reverse = scene->enemyAttacks;
   unsigned target = reverse ? scene->hero : scene->enemy;
   MeleePose poses[2];
+  if(scene->move == GUARDED_KICK) return guarded_kick(screen,tiles,landing,font,scene,tick);
   MeleeScene path = *scene;
   if(pursuit_dodge(scene->move)) {
     unsigned split = scene->move == CHASE_DODGE ? 285+reverse :
