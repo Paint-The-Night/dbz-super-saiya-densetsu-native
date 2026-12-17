@@ -19,7 +19,7 @@ bool enter_battle_region(FieldGame *game) {
 }
 
 static void clear_animations(FieldBattle *battle) {
-  battle->introFrames = battle->beamFrames = battle->beamFlightFrames = 0;
+  battle->introFrames = battle->flareFrames = battle->beamFrames = battle->beamFlightFrames = 0;
   battle->meleeFrames = battle->impactFrames = battle->landingFrames = 0;
   battle->sceneLoadFrames = 0;
   battle->closeUpFrames = battle->rushFrames = battle->counterFrames = 0;
@@ -188,8 +188,9 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
 static unsigned intro_duration(const FieldBattle *b) {
   unsigned duration = attack_intro_duration(b->attackPanel);
   /* After the hold, Kamehameha takes eight frames, Shōgekiha
-   * twelve and melee fourteen before the next shot. */
-  if(duration && b->beamFrames) duration = duration-ATTACK_WINDOW_CLEAR+(b->melee.shockwave ? 12 : 8);
+   * and Taiyōken twelve and melee fourteen before the next shot. */
+  if(duration && (b->beamFrames || b->flareFrames))
+    duration = duration-ATTACK_WINDOW_CLEAR+(b->melee.shockwave || b->flareFrames ? 12 : 8);
   return duration;
 }
 
@@ -224,8 +225,9 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
     if(b->landingStage >= KAI_HOUSE_STAGE || !load_chase_tiles(&game->pursuit.tiles) ||
        !load_landing_tiles(&b->landing)) return;
     bool shockwave = b->last.move.id == 1;
-    if(panel->ally && (shockwave || b->last.move.id == 5) && fighter_sprites[panel->actor].sheet == SHEET_GOKU) {
-      b->beamFrames = shockwave ? SHOCKWAVE_FRAMES : KAMEHAMEHA_FRAMES;
+    bool flare = b->last.move.id == 4;
+    if(panel->ally && (shockwave || flare || b->last.move.id == 5) &&
+       fighter_sprites[panel->actor].sheet == SHEET_GOKU) {
       Impact outcome = classify_impact(b->last.score,b->last.damage);
       unsigned player = b->last.actor.slot, opponent = b->last.target;
       b->melee = (MeleeScene){
@@ -237,9 +239,16 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
         .grade=b->last.damage.grade, .damage=outcome == DEAL_DAMAGE ? b->last.damage.damage : 0,
         .defeated=b->last.hit.defeated
       };
-      if((!shockwave || outcome == DEAL_DAMAGE) && can_draw_beam_flight(&b->melee)) {
-        b->melee.beamFollowUp = b->last.followedUp;
-        b->beamFlightFrames = beam_flight_duration(&b->melee);
+      if(flare) {
+        unsigned sheet = fighter_sprites[panel->target].sheet;
+        if(fighter_pose_layout(sheet,0) && fighter_pose_layout(sheet,3) && fighter_pose_layout(sheet,4))
+          b->flareFrames = solar_flare_duration(&b->melee,b->last.disableTurns != 0);
+      } else {
+        b->beamFrames = shockwave ? SHOCKWAVE_FRAMES : KAMEHAMEHA_FRAMES;
+        if((!shockwave || outcome == DEAL_DAMAGE) && can_draw_beam_flight(&b->melee)) {
+          b->melee.beamFollowUp = b->last.followedUp;
+          b->beamFlightFrames = beam_flight_duration(&b->melee);
+        }
       }
     }
   }
@@ -255,11 +264,14 @@ static bool execute_turn(FieldGame *game) {
     input.field = battleFields[game->objects.map];
     input.surface = battle_surface(&game->terrain.map,game->field.player.position);
     input.flying = game->field.player.flying;
-    /* The coastal kick takes about 44,483 first-stream draws from
-     * action selection to the reaction. The first is taken below.
+    /* From action selection to the reaction the coastal kick takes
+     * about 44,483 first-stream draws and Taiyōken takes 4,912.
+     * The first draw is taken below.
      * Resolve the interval up front so skipping the scene keeps the result. */
-    if(input.field == EARTH_FIELD && input.surface == SEA_CELL && input.flying)
+    if(input.field == EARTH_FIELD && input.surface == SEA_CELL && input.flying) {
       input.diveWaits = 44483-1;
+      input.flareWaits = 4912-1;
+    }
   }
   input.effect = next_random(&b->rng.second);
   input.followUp = next_random(&b->rng.first);
@@ -451,6 +463,7 @@ static bool accelerate_message(FieldGame *game, unsigned now) {
     b->meleeFrames = melee_duration(&b->melee)-tick;
     return true;
   }
+  if(b->flareFrames) return accelerate_solar_flare(&b->melee,b->last.disableTurns != 0,&b->flareFrames);
   if(b->beamFrames) return false;
   if(b->beamFlightFrames) return advance_finisher(game,false,true);
   if(b->sceneLoadFrames || b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
@@ -475,11 +488,12 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   }
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
-  if(b->introFrames || b->beamFrames || b->beamFlightFrames || b->meleeFrames || b->impactFrames || b->landingFrames ||
+  if(b->introFrames || b->flareFrames || b->beamFrames || b->beamFlightFrames || b->meleeFrames || b->impactFrames || b->landingFrames ||
      b->closeUpFrames || b->rushFrames || b->counterFrames) {
     if(controls.interact && !controls.leave && accelerate_message(game,game->tick)) return true;
     if(controls.interact || controls.leave) clear_animations(b);
     else if(b->introFrames) b->introFrames--;
+    else if(b->flareFrames) b->flareFrames--;
     else if(b->beamFrames) b->beamFrames--;
     else if(b->beamFlightFrames) return advance_finisher(game,false,false);
     else if(b->sceneLoadFrames) b->sceneLoadFrames--;

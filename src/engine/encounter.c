@@ -995,6 +995,13 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   out->hit.hp = *targetHp;
   switch(out->move.id) {
     case 0x04: case 0x1a: case 0x1f: case 0x22: case 0x31:
+      /* Power-based effects test the first stream at $05:A291.
+       * A partial wait contributes one extra second-stream draw. */
+      if(out->move.id == 4 && input.flareWaits) {
+        advance_waits(rng,input.flareWaits);
+        next_random(&rng->second);
+        input.effect = rng->first;
+      }
       out->disableTurns = disable_target(target, out->move.id, &out->accuracy,
                                          input.effect, &out->score, &out->damage);
       break;

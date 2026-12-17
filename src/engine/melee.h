@@ -8,6 +8,8 @@ enum { DIAGONAL_TILES = 28, BEAM_TILES = 246, PROJECTILE_TILES = 157 };
 enum { BURST_TILES = 238, RADIAL_TILES = 374, SMOKE_TILES = 136 };
 extern const char smokeTiles[SMOKE_TILES][8][9];
 extern const char burstTiles[BURST_TILES][8][9], radialTiles[RADIAL_TILES][8][9];
+enum { RADIAL_RED, RADIAL_VIOLET, RADIAL_GREEN, RADIAL_BLUE, RADIAL_PALETTES };
+uint16_t radial_ink(unsigned palette, unsigned phase, unsigned ink);
 extern const uint16_t radialMap[704], raysMap[744], largeBurstMap[744];
 extern const char projectileTiles[PROJECTILE_TILES][8][9];
 extern const char diagonalTiles[DIAGONAL_TILES][8][9], beamTiles[BEAM_TILES][8][9];
@@ -98,6 +100,10 @@ bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
                        const LandingTiles *landing, const TextFont *font, LandingStage stage,
                        bool grounded, AttackPanel panel, unsigned tick, bool clearText);
 enum { KAMEHAMEHA_FRAMES = 357, SHOCKWAVE_FRAMES = 203 };
+unsigned solar_flare_duration(const MeleeScene *scene, bool blinded);
+bool accelerate_solar_flare(MeleeScene *scene, bool blinded, unsigned *remaining);
+bool draw_solar_flare(uint8_t screen[][256][3], const TextFont *font, const MeleeScene *scene,
+                      AttackPanel panel, bool blinded, unsigned remaining);
 bool draw_shockwave(uint8_t screen[][256][3], const TextFont *font, LandingStage stage,
                     AttackPanel panel, unsigned tick);
 bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,

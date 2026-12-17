@@ -227,6 +227,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     return draw_attack_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
                              !game->field.player.flying,b->attackPanel,game->tick-b->attackStart,
                              b->meleeFrames && b->introFrames <= ATTACK_WINDOW_CLEAR);
+  if(b->flareFrames)
+    return draw_solar_flare(screen,&game->font,&b->melee,b->attackPanel,b->last.disableTurns != 0,b->flareFrames);
   if(b->beamFrames && b->melee.shockwave)
     return draw_shockwave(screen,&game->font,b->landingStage,b->attackPanel,SHOCKWAVE_FRAMES-b->beamFrames);
   if(b->beamFrames)

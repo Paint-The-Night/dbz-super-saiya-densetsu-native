@@ -1117,7 +1117,7 @@ static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const 
  * for damage. The same editable lines feed the cartridge and player. */
 enum {
   HIT = 1, LOST = 2, GUARD = 3, DODGE = 4, FOLLOW = 5, CANCEL = 7,
-  COUNTER = 87, ENEMY_LOST = 103
+  BLINDED = 11, NO_EFFECT = 12, COUNTER = 87, ENEMY_LOST = 103
 };
 
 static unsigned battle_message(TextPage *page, unsigned index, unsigned actor, unsigned fighter,
@@ -1379,6 +1379,20 @@ bool rush_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
   draw_text_box(&page,22,false);
   if(message && age >= 8 && !hit_message(&page,target,damage,false,age-8,fast)) return false;
   return draw_result(screen,font,&page,target,true,reverse);
+}
+
+unsigned flare_message_frames(unsigned fighter, bool blinded, unsigned fast) {
+  TextPage page = {0};
+  return battle_message(&page,blinded ? BLINDED : NO_EFFECT,0,fighter,0,0,fast);
+}
+
+bool flare_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
+                 bool blinded, unsigned tick, unsigned fast, bool message) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(tick >= 9 && message &&
+     !battle_message(&page,blinded ? BLINDED : NO_EFFECT,0,fighter,0,tick-9,fast)) return false;
+  return draw_result(screen,font,&page,fighter,tick != 0,false);
 }
 
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,

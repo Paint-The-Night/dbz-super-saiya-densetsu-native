@@ -275,7 +275,7 @@ All 4,200 panel frames match. These checks isolate the text window.
 The field player now opens single-target melee and paired techniques
 on Earth and Namek with both fighters in the scene. Group attacks
 and King Kai's planet still use the previous entry path. Solo Kaioken
-uses the result screen. Goku's Shōgekiha and Kamehameha continue
+uses the result screen. Goku's Shōgekiha, Taiyōken and Kamehameha continue
 into their casting animations. Other techniques return to the result
 screen after the introduction.
 
@@ -308,6 +308,47 @@ factor and held card through release. The battle tests exercise the
 Japanese panel with all 105 fighters and 64 nonzero move indices.
 When a repeat turn draws a fresh card, the field player bases the
 completed strike's animation and both displayed cards on the saved strike.
+
+#### Taiyōken
+
+**This sequence contains rapid flashes.** X skips the animation and
+keeps the same Ki cost, status and random state.
+
+On the coastal route in `tests/disable.inputs`, select Goku's third
+technique. The comparison covers all 1,703 frames from 3102 through
+4804, including the approach over water and both heroes' commands.
+
+| Frame | First visible change |
+| ---: | --- |
+| 4337 | The attack introduction begins |
+| 4469 | The background clears to sky |
+| 4496 | Horizontal speed lines appear |
+| 4498 | Goku appears |
+| 4557 | Four shades of red cycle around the radial pattern |
+| 4617 | The gold and white flash begins |
+| 4629 | The target flinches against white and violet |
+| 4668 | Vertical streaks appear behind the target |
+| 4700 | The result window opens |
+| 4709 | The first text appears |
+| 4792 | The scene clears to violet |
+
+Pressing Z at 4713 shortens the cast and result sequence from 345
+frames to 336. Both versions match Rev 1. Goku spends 6 Ki and
+Kaiwareman keeps all 45 HP but loses two turns. The next command
+lets Piccolo deal 34 damage. The test checks that 11 HP remain.
+The pixel comparison ends before Piccolo's attack.
+
+To isolate resistance, a separate reference run sets the two low
+bits of the first random stream at $05:A291. The C test changes
+those bits before resolving the turn. The target stays upright,
+the game prints the no-effect message and Goku still pays 6 Ki.
+All 336 frames match this modified reference.
+
+The replay supplies measured waits during flight and command entry.
+For this airborne battle over water the first stream advances 4,912
+times from action selection to the effect check. The second stream
+advances 9,824 times over the same interval. The interactive player estimates wait times,
+so selecting the same card alone does not guarantee this outcome.
 
 #### Kamehameha
 
@@ -4308,7 +4349,8 @@ enemy cards. After 11,574 recorded wait iterations the player draws
 two more cards at phase $29. The test checks every card, confirms the
 next commands and verifies the second hero's 34 damage and the award
 of seven experience points. The timing values are replay fixtures.
-The portable engine does not yet simulate the intervening animation.
+The field player reproduces [the first cast](#taiyōken). The full
+two-round test still supplies the timing between attacks.
 
 ### Two-hit victory in portable C
 

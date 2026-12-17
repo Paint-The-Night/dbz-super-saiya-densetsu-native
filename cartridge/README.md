@@ -296,6 +296,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0F:B5D5–C8C9 | 07B5D5–07C8C9 | 4,853 | Field sheets 18–28 |
 | $0F:C8CF–D72E | 07C8CF–07D72E | 3,680 | Field sheets 29–37 |
 | $10:82BD–83BC | 0802BD–0803BC | 256 | Four follow-up speed-line gradients and their dim phases |
+| $10:83BD–843C | 0803BD–08043C | 128 | Red, violet, green and blue radial palette cycles |
 | $10:87BD–87DC | 0807BD–0807DC | 32 | Dust cloud palettes |
 | $10:87DD–87FC | 0807DD–0807FC | 32 | Namek spray palettes |
 | $10:87FD–881C | 0807FD–08081C | 32 | Earth spray palettes |

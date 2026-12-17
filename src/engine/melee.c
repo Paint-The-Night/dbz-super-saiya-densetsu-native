@@ -2040,10 +2040,22 @@ static unsigned burst_phase(unsigned tick) {
   return phase%4;
 }
 
+uint16_t radial_ink(unsigned palette, unsigned phase, unsigned ink) {
+  static const uint16_t colors[RADIAL_PALETTES][4] = {
+    {0x0010,0x029f,0x015f,0x001f},
+    {0x340a,0x7ebf,0x7d59,0x7c13},
+    {0x01a5,0x5ff7,0x2bf6,0x17e8},
+    {0x2863,0x7ed0,0x7e10,0x7ca8}
+  };
+  phase %= 4;
+  /* The last violet phase has one extra step of green in Rev 1. */
+  if(palette == RADIAL_VIOLET && phase == 3 && ink == 1) return 0x7d79;
+  return colors[palette][(ink+4-phase)%4];
+}
+
 static unsigned radial_color(unsigned x, unsigned y, unsigned phase) {
-  static const unsigned colors[] = {0x0010,0x029f,0x015f,0x001f};
   unsigned ink = beam_ink(radialTiles,radialMap[y/8*32+x/8],x,y);
-  return colors[(ink+4-phase)%4];
+  return radial_ink(RADIAL_RED,phase,ink);
 }
 
 static void beam_burst(uint8_t screen[][256][3], unsigned tick, unsigned phase) {
@@ -2322,6 +2334,76 @@ static bool beam_cancel(uint8_t screen[][256][3], unsigned enemy, unsigned tick)
   }
   int shake = tick >= 124 && tick < 142 && tick%4 < 2 ? 2 : 0;
   return paint_pose(screen,enemy,0,118+shake,96,true,false,false,15);
+}
+
+/* Taiyōken switches to the status cards one frame after the flash.
+ * The target alternates its ready and recoil poses every five frames. */
+enum { FLARE_RAYS = 88, FLARE_FLASH = 148, FLARE_TARGET = 160,
+       FLARE_LINES = 199, FLARE_RESULT = 231, FLARE_TEXT = FLARE_RESULT+9,
+       FLARE_EXIT = 13 };
+
+unsigned solar_flare_duration(const MeleeScene *scene, bool blinded) {
+  unsigned fast = fast_age(FLARE_TEXT,scene->confirmTick);
+  unsigned frames = flare_message_frames(scene->enemy,blinded,fast);
+  return frames ? FLARE_TEXT+frames+60+11+FLARE_EXIT : 0;
+}
+
+bool accelerate_solar_flare(MeleeScene *scene, bool blinded, unsigned *remaining) {
+  if(!scene || !remaining || !*remaining || scene->confirmTick) return false;
+  unsigned duration = solar_flare_duration(scene,blinded);
+  if(*remaining > duration) return false;
+  unsigned tick = duration-*remaining+1;
+  if(tick+3 < FLARE_TEXT || tick+60+11+FLARE_EXIT >= duration) return false;
+  scene->confirmTick = tick;
+  *remaining = solar_flare_duration(scene,blinded)-tick;
+  return true;
+}
+
+bool draw_solar_flare(uint8_t screen[][256][3], const TextFont *font, const MeleeScene *scene,
+                      AttackPanel panel, bool blinded, unsigned remaining) {
+  if(!screen || !font || !scene || !remaining) return false;
+  unsigned duration = solar_flare_duration(scene,blinded);
+  if(remaining > duration) return false;
+  unsigned tick = duration-remaining;
+  memset(screen[0],0,sizeof screen[0]);
+  if(tick < 27) {
+    unsigned sky = scene->stage == EARTH_SEA_STAGE || scene->stage == EARTH_PLAIN_STAGE ?
+                   coastalSkyColors[0] : skyColors[0];
+    horizontal_lines(screen,&rush_gradients[0],0,false,sky);
+  } else if(tick < FLARE_RAYS) {
+    unsigned step = tick < 29 ? 0 : tick-28;
+    horizontal_lines(screen,&rush_gradients[0],256-16*step,!step || (step-1)%8 >= 4,0);
+  } else if(tick < FLARE_FLASH) {
+    unsigned phase = (tick-FLARE_RAYS+3)/2%4;
+    for(unsigned y = 1; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],radial_color(x,y,phase));
+  } else if(tick < FLARE_LINES) {
+    unsigned color = 0x029f;
+    if(tick >= FLARE_TARGET-2) {
+      bool white = tick < 192 && (tick-157)%10 < 5;
+      color = white ? 0x7fff : 0x4ccc;
+    }
+    horizontal_lines(screen,&rush_gradients[0],0,false,color);
+  } else if(remaining > FLARE_EXIT) {
+    unsigned step = tick < FLARE_LINES+2 ? 0 : tick-FLARE_LINES-1;
+    bool dim = step < 30 && (!step || (step-1)%8 >= 4);
+    if(!vertical_lines(screen,-10*(int)step,dim)) return false;
+  } else horizontal_lines(screen,&rush_gradients[0],0,false,rush_gradients[0].streak);
+
+  if(tick >= 29 && tick < FLARE_FLASH+2 &&
+     !paint_pose(screen,scene->hero,23,128,96,false,false,false,15)) return false;
+  if(tick >= FLARE_TARGET && remaining > FLARE_EXIT) {
+    unsigned age = tick-FLARE_TARGET;
+    unsigned pose = blinded ? 3 : 0;
+    if(age < 41) pose = age < 30 && age/5%2 ? 0 : 4;
+    if(!paint_pose(screen,scene->enemy,pose,120,96,true,false,false,15)) return false;
+  }
+  if(tick <= FLARE_FLASH) return draw_attack_panel(screen,font,panel,UINT32_MAX,false);
+  if(tick < FLARE_RESULT) return status_panel(screen,font,scene);
+  if(remaining < FLARE_EXIT) return flare_panel(screen,font,scene->enemy,blinded,0,0,false);
+  if(!flare_panel(screen,font,scene->enemy,blinded,tick-FLARE_RESULT,
+                  fast_age(FLARE_TEXT,scene->confirmTick),remaining > FLARE_EXIT+11)) return false;
+  return tick != FLARE_RESULT || status_portraits(screen,scene);
 }
 
 /* Shōgekiha clears the battlefield while loading the speed lines.

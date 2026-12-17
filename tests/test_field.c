@@ -3279,6 +3279,49 @@ static void check_cursor_motion(FieldGame *game, unsigned start, unsigned end, F
   CHECK(!strcmp(digest,expected));
 }
 
+/* Follow disable.inputs through the result message, then play
+ * Piccolo's command against the same enemy. */
+static void check_solar_flare(FieldGame *game) {
+  FieldBattle *battle = &game->battle;
+  Encounter *fight = &battle->encounter;
+  check_sequence_presses(game,64,1,33,"5ece76df4ef9626668fbaf702294f674744c14e1abae813ab3f4f78da162c43a");
+  check_sequence_input(game,105,2,"1848c8628567951c61b658de38bf42ab8850cfe3e0a23ae8f646347093393dc3");
+  /* Four directional presses account for four of the 222,924 draws
+   * in the first stream. The second stops one draw short. */
+  advance_waits(&battle->rng,222919);
+  next_random(&battle->rng.first);
+  next_random(&battle->rng.second);
+  CHECK(battle->rng.first == 0x3ea5 && battle->rng.second == 0x0e72);
+  static FieldGame trial;
+  trial = *game;
+  /* The second capture sets the low two bits at $05:A291. The 4912
+   * draws preserve these bits, so vary them before resolving the turn. */
+  trial.battle.rng.first |= 3;
+  check_sequence(&trial,133,"ccd3dfc8c42de750675f933ce91bc12c9f8f48e25535c6d5dc98b7d1c5fe8296");
+  CHECK(!trial.battle.last.disableTurns && !trial.battle.encounter.enemyStatus[0].active);
+  check_sequence_input(&trial,336,244,"22df965fba2951fc93f7e15f8b128a0727a9ca16084bd4cf38d2b3177d66bc38");
+  CHECK(!trial.battle.flareFrames && trial.battle.encounter.heroes[0].ki == 6);
+
+  check_sequence(game,133,"ccd3dfc8c42de750675f933ce91bc12c9f8f48e25535c6d5dc98b7d1c5fe8296");
+  CHECK(battle->last.move.id == 4 && battle->last.disableTurns == 2);
+  CHECK(battle->rng.first == 0x00b5 && battle->rng.second == 0xd76b);
+  CHECK(fight->enemyStatus[0].active && fight->enemyStatus[0].turnsLeft == 2);
+  CHECK(fight->heroes[0].ki == 6 && fight->enemies.slots[0].hp == 45);
+  trial = *game;
+  CHECK(step_field_game(&trial,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(!trial.battle.flareFrames && !memcmp(&trial.battle.encounter,fight,sizeof *fight));
+  CHECK(!memcmp(&trial.battle.rng,&battle->rng,sizeof battle->rng));
+  trial = *game;
+  check_sequence(&trial,345,"b1e71a9057b16cebb917ade4c9b536422d170b43643ec73e7d6455ee3de06305");
+  CHECK(!trial.battle.flareFrames);
+  check_sequence_input(game,336,244,"11af3dfc9c4b3aa528127be7fda2b27998aa44badff172457ef60576213b8847");
+  CHECK(!battle->flareFrames && !memcmp(&trial.battle.rng,&battle->rng,sizeof battle->rng));
+  CHECK(!memcmp(&trial.battle.encounter,fight,sizeof *fight));
+  CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+  CHECK(battle->last.attackerType == F_PICCOLO && battle->last.damage.damage == 34);
+  CHECK(fight->enemies.slots[0].hp == 11);
+}
+
 /* disable.inputs selects Taiyōken. Omit the second down press to
  * select the four-Ki energy attack instead. */
 static void check_technique_cursor(const FieldGame *start, bool disable) {
@@ -3294,6 +3337,7 @@ static void check_technique_cursor(const FieldGame *start, bool disable) {
   check_sequence_presses(&game,64,1,33,
     disable ? "da8ea58ec39bc8a5d0e80fe159c7ce47e23f21832f115ee886d1298f79e2ad57" :
               "1aea91bac43d6cd80768c29e1acba7a9a42a115ced216814e8848aef240395bf");
+  if(disable) check_solar_flare(&game);
 }
 
 /* Replay the two right presses in technique.inputs. The first arrives

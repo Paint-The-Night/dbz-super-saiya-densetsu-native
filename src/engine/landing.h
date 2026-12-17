@@ -160,6 +160,9 @@ bool accelerate_attack_panel(AttackPanel *panel, unsigned tick);
 bool draw_attack_panel(uint8_t screen[][256][3], const TextFont *font,
                        AttackPanel panel, unsigned tick, bool clearText);
 unsigned result_message_frames(unsigned fighter, unsigned damage, bool dodge, unsigned fast);
+unsigned flare_message_frames(unsigned fighter, bool blinded, unsigned fast);
+bool flare_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
+                 bool blinded, unsigned tick, unsigned fast, bool message);
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
                          unsigned fastAge, bool message, bool allyTarget);

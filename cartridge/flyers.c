@@ -336,6 +336,12 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   for(unsigned i = 0; i < SMOKE_TILES; i++)
     if(!read_indexed_tile(beam[i],(const char *)smokeTiles[i],9)) return false;
   out[34] = (Section){0x65b00,compress_tiles(beam,SMOKE_TILES,4,smoke),smoke};
+  static uint8_t radialCycles[RADIAL_PALETTES][32];
+  for(unsigned i = 0; i < RADIAL_PALETTES; i++)
+    for(unsigned phase = 0; phase < 4; phase++)
+      for(unsigned ink = 0; ink < 4; ink++)
+        word(radialCycles[i]+8*phase+2*ink,radial_ink(i,phase,ink));
+  out[35] = (Section){0x803bd,sizeof radialCycles,(const uint8_t *)radialCycles};
   return out[34].length && out[29].length && out[30].length && out[25].length && out[26].length && out[27].length && out[28].length &&
          out[24].length && out[20].length && pack_combinations(out+18);
 }
