@@ -77,13 +77,18 @@ static void test_sprites(void) {
 
 static void test_fighter_poses(void) {
   SpriteTile tiles[MAX_POSE_TILES];
-  unsigned slots = 0, largest = 0;
+  unsigned slots = 0, largest = 0, layouts = 0;
   bool seen[DRAWING_COUNT] = {false};
   for(unsigned sheet = 0; sheet < SHEET_COUNT; sheet++) {
     if(sheet != base_fighter_sheet(sheet)) continue;
     for(unsigned slot = 0; slot < SHEET_SLOTS; slot++) {
       unsigned drawing = fighter_sheets[sheet][slot];
       unsigned size = read_fighter_pose(sheet,slot,tiles,MAX_POSE_TILES);
+      const PoseLayout *layout = fighter_pose_layout(sheet,slot);
+      if(layout) {
+        CHECK(drawing && layout->count && layout->count <= MAX_POSE_TILES);
+        layouts++;
+      }
       if(!drawing) {
         CHECK(!size);
         continue;
@@ -95,7 +100,11 @@ static void test_fighter_poses(void) {
       if(size > largest) largest = size;
     }
   }
-  CHECK(slots == 847 && largest == 69);
+  CHECK(slots == 847 && largest == 69 && layouts == 819);
+  CHECK(!fighter_pose_layout(SHEET_GOKU,37));
+  CHECK(!fighter_pose_layout(SHEET_COUNT,0));
+  CHECK(!fighter_pose_layout(SHEET_NAIL,28));
+  CHECK(fighter_pose_layout(SHEET_NAIL,3) == fighter_pose_layout(SHEET_PICCOLO,3));
   for(unsigned i = 1; i < DRAWING_COUNT; i++) CHECK(seen[i]);
   CHECK(!read_fighter_pose(SHEET_COUNT,0,tiles,MAX_POSE_TILES));
   CHECK(!read_fighter_pose(SHEET_GOKU,SHEET_SLOTS,tiles,MAX_POSE_TILES));

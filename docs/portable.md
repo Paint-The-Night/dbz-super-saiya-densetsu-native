@@ -96,7 +96,16 @@ drawing in `fighter_poses.inc` names one or more blocks in tile order.
 Goku’s flight on Snake Way uses slot 2. Slots 26 through 32 share his
 turn in the opening recap. The graphics test compares each decoded tile
 with the corresponding pixels from the original sheet directory.
-The animation scripts still determine which slots to show and when.
+The directory also names a layout table for each sheet. Nail uses
+Piccolo’s positions. In 819 slots the game stores a sequential layout,
+starting with the highest tile number and ending with tile zero. The
+engine reads these in drawing order as signed horizontal and vertical
+offsets from the fighter’s position. The two heavy hit sequences reflect
+these offsets vertically around the falling origin (128, 98) or horizontally
+around the cliff origin (122, 113). The graphics test compares the offsets
+with the ROM. Mixed layouts, explicit tile references and animation
+commands still need work. Some slots supply a different number of tiles
+than their layout uses, so the preview skips them.
 
 Grade-four basic hits can trigger a 97-frame camera dive before the
 follow-up. `src/engine/impact.c` selects a view from the current map,
@@ -150,8 +159,7 @@ Entry four of each fighter sheet selects the falling drawing. Piccolo
 and Nail share the first block, while Appule and Cui share the second.
 The 28 drawings cover 91 fighter records, including forms and recolors.
 The first camera movement can begin partway down the screen. Its scanline
-and the extra frame needed for some poses are stored with the tile
-positions in `src/engine/landing_art.inc`.
+and the extra frame needed for some poses are stored in `src/engine/landing_art.inc`.
 
 The field test checks all 193 frames of Kaiwareman taking 37 damage
 against frames 4855–5047 of the same recording. To check each landscape,

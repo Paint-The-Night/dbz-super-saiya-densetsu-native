@@ -2972,6 +2972,18 @@ static void test_pose_sheets(void) {
     for(unsigned slot = 0; slot < SHEET_SLOTS; slot++) {
       unsigned count = read_fighter_pose(sheet,slot,tiles,MAX_POSE_TILES);
       if(!count) continue;
+      const PoseLayout *layout = fighter_pose_layout(sheet,slot);
+      if(layout) {
+        source = pose_pointer(0xa8063+6*sheet)+2*slot;
+        unsigned start = (source & ~32767u)+(pose_word(source)&32767);
+        CHECK(rom[start] == 0x82 && rom[start+1]+1u == layout->count);
+        for(unsigned i = 0; i < layout->count; i++) {
+          unsigned at = start+2*(layout->count-i);
+          CHECK(rom[at] == (uint8_t)layout->tiles[i].y);
+          CHECK(rom[at+1] == (uint8_t)layout->tiles[i].x);
+        }
+        CHECK(rom[start+2+layout->count*2] == 0x80);
+      }
       source = table + slot*3;
       unsigned list = pose_pointer(source), used = 0;
       bool indirect = pose_word(list) >= 32768;

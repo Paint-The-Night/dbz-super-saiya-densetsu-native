@@ -277,12 +277,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:9568–95A7 | 0E9568–0E95A7 | 64 | Attack patterns by level and rank |
 | $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
+| Multiple banks | offset_addresses.inc | 1,582 | 791 pointers to sequential layouts |
+| Multiple banks | offset_addresses.inc | 30,453 | 615 lists of relative tile positions |
 | Multiple banks | sprite_addresses.inc | 1,888 | 59 fighter palettes |
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 578,603 bytes produced by C. The same definitions drive the
+header and vector bytes, and 610,638 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

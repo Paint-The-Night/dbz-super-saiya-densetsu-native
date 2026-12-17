@@ -123,6 +123,25 @@ const uint16_t fighter_sheets[SHEET_COUNT][SHEET_SLOTS] = {
 #include "fighter_sheets.inc"
 };
 
+const PoseLayout pose_layouts[POSE_LAYOUT_COUNT] = {
+#define LAYOUT(name, count, ...) [name] = {count, {__VA_ARGS__}},
+#include "pose_offsets.inc"
+#undef LAYOUT
+};
+
+const uint16_t pose_indices[SHEET_COUNT][SHEET_SLOTS] = {
+#include "pose_layouts.inc"
+};
+
+const PoseLayout *fighter_pose_layout(unsigned sheet, unsigned slot) {
+  if(sheet >= SHEET_COUNT || slot >= SHEET_SLOTS) return NULL;
+  sheet = base_fighter_sheet(sheet);
+  if(!fighter_sheets[sheet][slot]) return NULL;
+  if(sheet == SHEET_NAIL) sheet = SHEET_PICCOLO;
+  unsigned index = pose_indices[sheet][slot];
+  return index && index < POSE_LAYOUT_COUNT ? &pose_layouts[index] : NULL;
+}
+
 /* Tile numbers index the concatenated blocks in the standing pose. */
 #define GAP EMPTY_TILE
 const EnemyShape fighter_shapes[SHAPE_COUNT] = {

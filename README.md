@@ -480,6 +480,7 @@ The formation viewer builds and runs without a ROM or emulator.
 build-engine/dbz-formation 17 formation.ppm
 build-engine/dbz-formation 17 battle.ppm --battle
 build-engine/dbz-formation 26 special.ppm --pose=0
+build-engine/dbz-formation 0 goku-kick.ppm --action=12
 ```
 
 The default view draws standing enemies on a solid background. Add
@@ -492,6 +493,13 @@ The same group can look different depending on the scene. To change
 the art, edit [palette-indexed tiles](src/engine/fighter_tiles.inc)
 and [fighter layouts and colors](src/engine/sprites.c), then rebuild
 the viewer. The cartridge verification target requires unmodified data.
+
+With `--action=N`, the first argument is a fighter ID and N is the slot
+on that fighter’s animation sheet. For example, slot 12 shows Goku kicking.
+The viewer accepts sequential layouts with exactly one position per
+supplied tile. It reports an error for slots it cannot draw independently.
+See [the sheet index](src/engine/fighter_sheets.inc), [tile blocks](src/engine/action_tiles.inc)
+and [relative positions](src/engine/pose_offsets.inc).
 
 The portrait tool also runs without a ROM. Use a speaker ID from 0 to
 151 or supply your own 32×32 tiles and palette. Choose new output paths.
@@ -563,7 +571,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**585,199 bytes come from source.** The build copies 463,377 bytes from
+**617,234 bytes come from source.** The build copies 431,342 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

@@ -35,13 +35,43 @@ static bool show_opening_hand(BattleImage *image) {
   return true;
 }
 
+/* A drawing can rely on tiles loaded by a previous animation step.
+ * Only preview layouts that use exactly the supplied tile strip. */
+static bool show_action(BattleImage *image, unsigned fighter, unsigned slot) {
+  FighterSprite sprite = fighter_sprites[fighter];
+  const PoseLayout *layout = fighter_pose_layout(sprite.sheet,slot);
+  if(!sprite.colors || !layout) return false;
+  SpriteTile tiles[MAX_POSE_TILES];
+  if(read_fighter_pose(sprite.sheet,slot,tiles,MAX_POSE_TILES) != layout->count) return false;
+  for(unsigned i = 0; i < layout->count; i++) {
+    int left = BATTLE_WIDTH/2+layout->tiles[i].x;
+    int top = BATTLE_HEIGHT/2+layout->tiles[i].y;
+    if(left < 0 || left+8 > BATTLE_WIDTH || top < 0 || top+8 > BATTLE_HEIGHT) return false;
+    for(unsigned y = 0; y < 8; y++)
+      for(unsigned x = 0; x < 8; x++) {
+        unsigned ink = tiles[i][y][x];
+        if(ink) image->color[top+y][left+x] = fighter_colors[sprite.colors][ink];
+      }
+  }
+  return true;
+}
+
 int main(int argc, char **argv) {
   char *end = NULL;
   EnemyAppearance appearance = ORIGINAL_POSE;
   bool battle = false;
+  unsigned action = SHEET_SLOTS;
   while(argc > 1 && !strncmp(argv[argc-1], "--", 2)) {
     const char *arg = argv[--argc];
     if(!battle && !strcmp(arg, "--battle")) battle = true;
+    else if(action == SHEET_SLOTS && !strncmp(arg,"--action=",9)) {
+      unsigned long slot = strtoul(arg+9,&end,10);
+      if(end == arg+9 || *end || slot >= SHEET_SLOTS) {
+        fprintf(stderr,"Invalid action slot %s\n",arg+9);
+        return 1;
+      }
+      action = slot;
+    }
     else if(appearance == ORIGINAL_POSE && !strcmp(arg, "--pose=0")) appearance = SUBSTITUTE_ZERO;
     else if(appearance == ORIGINAL_POSE && !strcmp(arg, "--pose=1")) appearance = SUBSTITUTE_ONE;
     else {
@@ -52,17 +82,22 @@ int main(int argc, char **argv) {
   /* Accept the previous command line with a leading ROM path. */
   int arg = argc == 4 ? 2 : 1;
   unsigned long group = argc == arg+2 ? strtoul(argv[arg], &end, 10) : REV1_GROUPS;
-  if(group >= REV1_GROUPS || end == argv[arg] || *end) {
-    fprintf(stderr, "Usage: dbz-formation group-number output.ppm [--battle] [--pose=0|--pose=1]\n");
+  bool single = action < SHEET_SLOTS;
+  if((single && appearance != ORIGINAL_POSE) || group >= (single ? REV1_ENEMIES : REV1_GROUPS) ||
+     end == argv[arg] || *end) {
+    fprintf(stderr, "Usage: dbz-formation group-number output.ppm [--battle] [--pose=0|--pose=1]\n"
+                    "       dbz-formation fighter-number output.ppm --action=slot [--battle]\n");
     return 1;
   }
   static BattleImage image;
   for(unsigned y = 0; y < BATTLE_HEIGHT; y++)
     for(unsigned x = 0; x < BATTLE_WIDTH; x++) image.color[y][x] = 0x20c4;
-  bool ok = (!battle || load_battle_sky(&image)) && render(&image, group, appearance) &&
+  bool ok = (!battle || load_battle_sky(&image)) &&
+            (single ? show_action(&image,group,action) : render(&image,group,appearance)) &&
             (!battle || show_opening_hand(&image));
   if(!ok) {
-    fprintf(stderr, "Cannot draw group %lu with this pose\n", group);
+    if(single) fprintf(stderr,"Cannot draw fighter %lu slot %u independently\n",group,action);
+    else fprintf(stderr, "Cannot draw group %lu with this pose\n", group);
     return 1;
   }
   FILE *out = fopen(argv[arg+1], "wbx");

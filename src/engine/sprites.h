@@ -302,6 +302,22 @@ enum {
 };
 typedef struct { unsigned shape, colors, sheet; } FighterSprite;
 typedef struct { unsigned count, blocks[MAX_POSE_BLOCKS]; } FighterPose;
+enum {
+  NO_LAYOUT,
+#define LAYOUT(name, ...) name,
+#include "pose_offsets.inc"
+#undef LAYOUT
+  POSE_LAYOUT_COUNT
+};
+typedef struct { int8_t x, y; } PoseOffset;
+typedef struct {
+  unsigned count;
+  PoseOffset tiles[MAX_POSE_TILES];
+} PoseLayout;
+extern const PoseLayout pose_layouts[POSE_LAYOUT_COUNT];
+extern const uint16_t pose_indices[SHEET_COUNT][SHEET_SLOTS];
+const PoseLayout *fighter_pose_layout(unsigned sheet, unsigned slot);
+
 typedef uint8_t SpriteTile[8][8];
 
 extern const FighterSprite fighter_sprites[REV1_ENEMIES];

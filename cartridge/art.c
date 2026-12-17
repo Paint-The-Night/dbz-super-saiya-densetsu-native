@@ -6,6 +6,7 @@
 /* The original cartridge places the blocks in several banks. The game
  * engine itself uses only the names in sprites.h. */
 #include "sprite_addresses.inc"
+#include "offset_addresses.inc"
 
 enum { MAX_RAW = MAX_BLOCK_TILES*32, MAX_PACKED = PACKED_CAPACITY(MAX_RAW) };
 
@@ -129,6 +130,34 @@ size_t pack_sprite_sections(Section *sections) {
     sections[count++] = section(tiles,size,pointers[i]);
   }
   sections[count++] = section(0x158060,sizeof directory,directory);
+
+  /* Sequential layouts store the last tile first, as (y,x) pairs.
+   * Explicit tile numbers and mixed layouts are separate formats. */
+  static uint8_t positions[POSE_LAYOUT_COUNT][3+2*MAX_POSE_TILES];
+  static uint8_t links[SHEET_COUNT][SHEET_SLOTS][2];
+  for(unsigned i = 1; i < POSE_LAYOUT_COUNT; i++) {
+    const PoseLayout *layout = &pose_layouts[i];
+    if(!layout->count || layout->count > MAX_POSE_TILES) return 0;
+    uint8_t *bytes = positions[i];
+    bytes[0] = 0x82;
+    bytes[1] = layout->count-1;
+    for(unsigned j = 0; j < layout->count; j++) {
+      PoseOffset point = layout->tiles[layout->count-1-j];
+      bytes[2+2*j] = point.y;
+      bytes[3+2*j] = point.x;
+    }
+    bytes[2+2*layout->count] = 0x80;
+    sections[count++] = section(offset_address[i],3+2*layout->count,bytes);
+  }
+  for(unsigned i = 0; i < SHEET_COUNT; i++)
+    for(unsigned j = 0; j < SHEET_SLOTS; j++) {
+      unsigned id = pose_indices[i][j];
+      if(!id) continue;
+      if(id >= POSE_LAYOUT_COUNT || (offset_address[id]>>16) != (layout_address[i]>>16))
+        return 0;
+      write16(links[i][j],offset_address[id]);
+      sections[count++] = section(layout_address[i]+2*j,2,links[i][j]);
+    }
   return count;
 }
 

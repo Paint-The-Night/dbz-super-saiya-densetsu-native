@@ -9,10 +9,9 @@
 /* Larger drawings can delay the camera move by a frame. scrollLine
  * is the first scanline using the new shoreline position. */
 typedef struct {
-  unsigned count, delay, scrollLine, allyDelay, allyScrollLine;
+  unsigned delay, scrollLine, allyDelay, allyScrollLine;
   bool wideShadow;
-  EnemyPosition tiles[MAX_BLOCK_TILES];
-} FallLayout;
+} FallTiming;
 #include "landing_art.inc"
 
 typedef struct {
@@ -55,7 +54,7 @@ static unsigned fall_sheet(unsigned fighter) {
 }
 
 static unsigned fall_delay(unsigned sheet, bool allyTarget, bool kai) {
-  const FallLayout *layout = &fallLayouts[sheet];
+  const FallTiming *layout = &fallTiming[sheet];
   if(allyTarget) return layout->allyDelay;
   if(kai && (sheet == SHEET_PICCOLO || sheet == SHEET_NAIL || sheet == SHEET_TIEN)) return 1;
   return layout->delay;
@@ -64,7 +63,7 @@ static unsigned fall_delay(unsigned sheet, bool allyTarget, bool kai) {
 unsigned landing_duration(LandingStage stage, unsigned fighter, bool allyTarget) {
   if((unsigned)stage >= LANDING_STAGES) return 0;
   unsigned sheet = fall_sheet(fighter);
-  if(sheet >= SHEET_COUNT || !fallLayouts[sheet].count) return 0;
+  if(sheet >= SHEET_COUNT || !fighter_pose_layout(sheet,POSE_FALL)) return 0;
   NameBuffer storage;
   TextSpan name;
   if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return 0;
@@ -93,7 +92,7 @@ typedef struct {
 } CameraStart;
 
 static CameraStart camera_start(unsigned fighter, unsigned sheet, bool allyTarget) {
-  const FallLayout *layout = &fallLayouts[sheet];
+  const FallTiming *layout = &fallTiming[sheet];
   if(!allyTarget) {
     unsigned line = fighter == F_GOHAN102 ? 108 : layout->scrollLine;
     return (CameraStart){.groundLine=line,.skyLine=line+!layout->delay};
@@ -123,7 +122,7 @@ static CameraStart kai_camera(unsigned fighter, unsigned sheet, bool allyTarget)
     start.skyLine = start.groundLine + (sheet == SHEET_TIEN || sheet == SHEET_VEGETA ||
                     start.skyShift || (sheet == SHEET_NAIL && fighter != F_MAIMA));
   } else {
-    if(fall_delay(sheet,false,true) && !fallLayouts[sheet].delay) start.groundLine = 1;
+    if(fall_delay(sheet,false,true) && !fallTiming[sheet].delay) start.groundLine = 1;
     start.skyLine = start.groundLine + (sheet == SHEET_GOHAN ||
                     sheet == SHEET_RECOOME || sheet == SHEET_BURTER);
     start.groundStep = (sheet == SHEET_RADITZ && fighter != F_RADITZ96) || sheet == SHEET_NAPPA;
@@ -164,16 +163,16 @@ static void draw_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
 
 /* Alternate roster entries can keep the drawing but change its shadow. */
 static bool wide_shadow(unsigned sheet, unsigned fighter) {
-  return fallLayouts[sheet].wideShadow || fighter == F_FRIEZA78 ||
+  return fallTiming[sheet].wideShadow || fighter == F_FRIEZA78 ||
          fighter == F_FRIEZA99 || fighter == F_GOHAN102;
 }
 
 static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
                       unsigned fighter, unsigned sheet, bool allyTarget, int tick) {
-  const FallLayout *layout = &fallLayouts[sheet];
+  const PoseLayout *layout = fighter_pose_layout(sheet,POSE_FALL);
   const uint16_t *colors = fighter_colors[fighter_sprites[fighter].colors];
-  SpriteTile pixels[MAX_BLOCK_TILES];
-  if(read_fighter_pose(sheet,POSE_FALL,pixels,MAX_BLOCK_TILES) < layout->count) return false;
+  SpriteTile pixels[MAX_POSE_TILES];
+  if(!layout || read_fighter_pose(sheet,POSE_FALL,pixels,MAX_POSE_TILES) < layout->count) return false;
   bool wide = wide_shadow(sheet,fighter);
   if(tick >= 17 || (wide && tick == 16)) {
     unsigned width = tick == 16 ? 16 : wide ? 48 : 32;
@@ -188,7 +187,9 @@ static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
   }
   int drop = tick < 17 ? 9*(tick-17) : tick == 24 ? 7 : 0;
   for(unsigned i = 0; i < layout->count; i++) {
-    int top = layout->tiles[i].y+drop;
+    int top = 98-layout->tiles[i].y+drop;
+    int left = 128+layout->tiles[i].x;
+    if(top+8 > BATTLE_HEIGHT || left < 0 || left+8 > BATTLE_WIDTH) return false;
     /* The entry pass omits tiles starting above the visible area.
      * Later passes allow a tile to straddle the edge. */
     if(tick < 6 && top <= 0) continue;
@@ -196,7 +197,7 @@ static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
       if(top+y <= 0) continue;
       for(unsigned x = 0; x < 8; x++) {
         unsigned ink = pixels[i][7-y][x];
-        unsigned column = layout->tiles[i].x+x;
+        unsigned column = left+x;
         if(ink) color_pixel(screen[top+y][allyTarget ? 255-column : column],colors[ink]);
       }
     }
@@ -253,10 +254,8 @@ typedef struct {
 } Boulder;
 typedef struct { int x, y, dx, dy; unsigned tile; } Chip;
 typedef struct {
-  unsigned count;
   int delay, allyDelay;
-  EnemyPosition parts[MAX_BLOCK_TILES];
-} CrashPose;
+} CrashTiming;
 #include "cliff_art.inc"
 
 /* Extra display frames during the pan and rock bursts, grouped by
@@ -286,14 +285,14 @@ static unsigned crash_phase(unsigned tick, int delay, bool early) {
 }
 
 static int crash_delay(unsigned fighter, unsigned sheet, bool allyTarget) {
-  if(allyTarget) return crashLayouts[sheet].allyDelay;
+  if(allyTarget) return crashTiming[sheet].allyDelay;
   if(fighter == F_FRIEZA78 || fighter == F_FRIEZA99) return 2;
-  return crashLayouts[sheet].delay;
+  return crashTiming[sheet].delay;
 }
 
 unsigned cliff_duration(unsigned fighter, bool allyTarget) {
   unsigned sheet = fall_sheet(fighter);
-  if(sheet >= SHEET_COUNT || !crashLayouts[sheet].count) return 0;
+  if(sheet >= SHEET_COUNT || !fighter_pose_layout(sheet,POSE_CRASH)) return 0;
   NameBuffer storage;
   TextSpan name;
   if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return 0;
@@ -407,7 +406,7 @@ static void scatter_rocks(uint8_t screen[][256][3], const CliffTiles *tiles,
 
 static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                        const LandingArt *art, unsigned fighter, unsigned sheet, bool allyTarget, int tick) {
-  const CrashPose *layout = &crashLayouts[sheet];
+  const PoseLayout *layout = fighter_pose_layout(sheet,POSE_CRASH);
   const uint16_t *colors = fighter_colors[fighter_sprites[fighter].colors];
   const CliffTiles *cliff = &tiles->cliff;
   /* Pan toward the cliff, then shake by one step every four frames. */
@@ -441,17 +440,19 @@ static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const 
       int column = view.wall+(allyTarget ? 255-x : x);
       if(ink && column >= 0 && column < 256) color_pixel(screen[y][column],cliffBaseColors[ink]);
     }
-  SpriteTile pixels[MAX_BLOCK_TILES];
-  if(read_fighter_pose(sheet,POSE_CRASH,pixels,MAX_BLOCK_TILES) < layout->count) return false;
+  SpriteTile pixels[MAX_POSE_TILES];
+  if(!layout || read_fighter_pose(sheet,POSE_CRASH,pixels,MAX_POSE_TILES) < layout->count) return false;
   for(unsigned i = 0; i < layout->count; i++) {
-    int x = layout->parts[i].x+shift;
+    int x = 122-layout->tiles[i].x+shift;
+    int row = 113+layout->tiles[i].y;
+    if(row < 0 || row+8 > (int)sizeof view.strips) return false;
     if(allyTarget) x = 248-x;
     if(x > -8 && x < 256)
-      for(unsigned y = 0; y < 8; y++) view.strips[layout->parts[i].y+y]++;
+      for(unsigned y = 0; y < 8; y++) view.strips[row+y]++;
     for(int y = 0; y < 8; y++)
       for(int u = 0; u < 8; u++) {
         unsigned ink = pixels[i][y][allyTarget ? u : 7-u];
-        if(ink && x+u >= 0 && x+u < 256) color_pixel(screen[layout->parts[i].y+y][x+u],colors[ink]);
+        if(ink && x+u >= 0 && x+u < 256) color_pixel(screen[row+y][x+u],colors[ink]);
       }
   }
   if(tick >= 9 && tick < 80) {
