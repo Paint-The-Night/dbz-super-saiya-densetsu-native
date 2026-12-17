@@ -10,6 +10,10 @@ static bool start_event(FieldGame *game, unsigned id) {
   return begin_story(&game->event.cursor, &program, id);
 }
 
+static bool ship_deck(int building) {
+  return building == 158 || building == 159;
+}
+
 static bool arrive(FieldGame *game, Arrival start, int building) {
   bool indoors = building >= 0;
   if(!load_arrival(&game->terrain, &game->field, &game->exits, start, game->flags[19])) return false;
@@ -20,6 +24,10 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
     if(!load_outdoor_art(&game->background, start.map) ||
        !load_regions(&game->battle.regions, start.map) ||
        !load_field_objects(&game->objects, start.map, game->flags)) return false;
+  }
+  if(ship_deck(building)) {
+    /* The ship retains the green backdrop from the Namek field palette. */
+    for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
   }
   if(building == 7 && !load_card_shop(&game->shop, building)) return false;
   game->building = building;
@@ -64,7 +72,7 @@ static bool show_page(FieldGame *game) {
     ActionResult result;
     DialogueCue cue;
     bool trainer = game->building == 8;
-    DialogueState *active = trainer ? &game->training : &state;
+    DialogueState *active = (trainer || game->building == 158) ? &game->training : &state;
     active->balance = game->balance;
     if(talk->cursor.ended || !advance_dialogue(&cue, &result, &talk->cursor, active)) {
       talk->visible = false;
@@ -96,6 +104,10 @@ static bool show_page(FieldGame *game) {
       talk->visible = false;
       return true;
     }
+    if(result.effect == ACTION_CHOICE && talk->cursor.choice.action == CHOOSE_GRAVITY) {
+      talk->prompt = GRAVITY_SELECT;
+      return true;
+    }
     if(result.effect == ACTION_REPLACE_CARD) {
       talk->prompt = REPLACE_CARD;
       talk->cardSlot = 0;
@@ -123,6 +135,12 @@ static bool show_page(FieldGame *game) {
     if(cue.kind != DIALOGUE_TEXT) {
       talk->visible = false;
       return true;
+    }
+    if(talk->cursor.script == 293 && game->building == 158) {
+      if(active->gravity)
+        talk->inserts[2] = (TextSpan){talk->digits, training_digits(talk->digits, active->gravity)};
+      else
+        talk->inserts[2] = (TextSpan){game->event.cursor.number, game->flags[16] ? 1 : 2};
     }
     if(!dialogue_message(&talk->message, &cue, talk->cursor.bank, &talk->encoded)) return false;
     talk->offset = 0;
@@ -476,6 +494,13 @@ static bool step_field_event(FieldGame *game) {
       talk->inserts[2] = (TextSpan){event->cursor.number,event->gravity.roundLimit >= 10 ? 2 : 1};
       return dialogue_insert(&talk->inserts[5], &talk->names[0], event->cursor.inserts[0]) &&
              show_page(game);
+    case STORY_RESET_GRAVITY:
+      game->training.gravity = 0;
+      return true;
+    case STORY_GRAVITY_REMAINING: case STORY_GRAVITY_GOAL: case STORY_LEAVE_ROOM:
+      return true;
+    case STORY_GRAVITY_WIN:
+      return record_gravity_win(&game->gravityLog, &event->cursor, game->flags);
     case STORY_COUNT_WIN:
       return apply_story_condition(&game->training, cue, game->flags);
     case STORY_RESET_SESSIONS: case STORY_RESET_TRAINING:
@@ -523,6 +548,15 @@ static bool step_field_event(FieldGame *game) {
       return replace_screen_leader(&event->cast, &game->actors, cue) &&
              load_screen_tiles(event->intro.sprites.tiles, cue, 0);
     case STORY_TRANSITION:
+      if(event->cursor.event == 69) {
+        Arrival start;
+        if(cue.value != 6 || event->nextMap != 1) return false;
+        event->active = false;
+        reset_chapter_flags(game->flags);
+        return enter_story_map(&battle->party, battle_rules(&battle->rules), 1, false) == 1 &&
+               load_portrait(&battle->portraits[0], battle->party.heroes[0].type) &&
+               story_arrival(&start, 1) && arrive(game, start, -1);
+      }
       if(event->cursor.event == 26) {
         if(cue.value == 16) return true;
         if(cue.value != 7 || event->nextScene != 21 || event->nextMap != 20) return false;
@@ -820,6 +854,18 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
                           &talk->page, game->cardNames.names)) return false;
       talk->visible = !talk->rescue.accepted;
       return true;
+    case GRAVITY_SELECT: {
+      ActionResult reply = answer_dialogue(&talk->cursor, state, pressed);
+      if(reply.effect == ACTION_CHOICE) {
+        talk->offset = 0;
+        talk->inserts[2] = (TextSpan){talk->digits, training_digits(talk->digits, state->gravity)};
+        return layout_page(game);
+      }
+      if(reply.effect != ACTION_CONTINUE || !select_gravity(&game->event.cursor, state->gravity))
+        return false;
+      talk->prompt = READING;
+      return show_page(game);
+    }
     case SEARCH_OFFER: {
       DialogueState search = {.flags=game->flags, .acceptanceFlag=talk->acceptanceFlag};
       ActionResult reply = answer_dialogue(&talk->cursor, &search, pressed);
@@ -871,7 +917,7 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
 
 static bool can_open_battle_bag(const FieldGame *game) {
   const Encounter *battle = &game->battle.encounter;
-  if(game->training.trainingMatch || battle->group == 26 || battle->phase != ENTER_COMMANDS ||
+  if(game->training.trainingMatch || gravity_group(battle->group) || battle->phase != ENTER_COMMANDS ||
      battle->menu.step != CHOOSE_HERO || battle->hand.count != HAND_SIZE) return false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++)
     if(battle->round.allies[i].state != UNCOMMITTED) return false;
@@ -1051,12 +1097,19 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return true;
   }
   Arrival start;
-  if(controls.leave && game->building >= 0 && game->building != 159)
+  if(controls.leave && game->building >= 0 && !ship_deck(game->building))
     return building_return(&start, game->building) && arrive(game, start, -1);
   FieldInput input = {.direction=held,.action=controls.interact,.flight=controls.flight};
   const EncounterZone *zone = game->building < 0 && game->battle.zoneId ? &game->battle.zone : NULL;
   FieldResult update = tick_field(&game->field, &game->terrain.map, &game->objects,
                                   input, zone, game->tick);
+  if(game->building == 158 && update.step.ground.event == 69 && held != FACE_NONE)
+    return start_event(game, 69);
+  if(ship_deck(game->building) && update.step.contact.kind == CONTACT_MAP) {
+    /* Maps 20 and 21 immediately load their associated rooms. */
+    int deck = update.step.contact.target == 21 ? 158 : 159;
+    return building_arrival(&start, deck, FACE_DOWN, false) && arrive(game, start, deck);
+  }
   if(!field->player.flying && game->building < 0) {
     const MapExit *gate = find_exit(field->player.position, game->exits.entries, game->exits.count);
     if(gate) {
@@ -1101,7 +1154,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return true;
   }
   if(held != FACE_NONE) game->pose = 4 + 2*direction + phase;
-  if(game->building >= 0 && game->building != 159 && update.step.ground.enter && held == FACE_DOWN)
+  if(game->building >= 0 && !ship_deck(game->building) && update.step.ground.enter && held == FACE_DOWN)
     return building_return(&start, game->building) && arrive(game, start, -1);
   if(!controls.interact) return true;
   Contact contact = update.step.contact;

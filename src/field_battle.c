@@ -19,13 +19,13 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(!begin_group_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
                               b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
     b->encounter.storyEscape = ESCAPE_BLOCKED;
-  } else if(game->event.active && game->event.cursor.event == 67) {
+  } else if(game->event.active && (game->event.cursor.event == 67 || game->event.cursor.event == 69)) {
     if(!begin_story_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
                               b->rules.groups, REV1_GROUPS, &game->event.cursor, false, &b->rng))
       return false;
     /* Gravity counts each round. A duel counts once on entry. */
-    b->trainingTime++;
-    if(group == 26) {
+    if(game->event.cursor.event == 67) b->trainingTime++;
+    if(gravity_group(group)) {
       b->encounter.menu.step = CHOOSE_CARD;
       if(!load_enemy_art(&b->art[0], F_GOKU) || !load_portrait(&b->portraits[1], F_GRAVITY1)) return false;
     }
@@ -44,7 +44,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
                              b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *foe = &b->encounter.enemies.slots[i];
-    if(group != 26 && foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
+    if(!gravity_group(group) && foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
   }
   b->held = game->field.player.facing;
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
@@ -84,7 +84,7 @@ static void move_cursor(Encounter *battle, Facing key) {
 static bool execute_turn(FieldBattle *b) {
   /* Sample the two streams in a fixed order until the animation clock
    * can supply the individual impact and reaction timings. */
-  TurnInput input = {.accuracy=b->rng.first, .blockReactions=b->encounter.group == 26};
+  TurnInput input = {.accuracy=b->rng.first, .blockReactions=gravity_group(b->encounter.group)};
   input.effect = next_random(&b->rng.second);
   input.followUp = next_random(&b->rng.first);
   input.counter = next_random(&b->rng.second);
@@ -113,15 +113,23 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
         return true;
       }
       if(!deal_next_round(battle, &b->rules.deck, &b->rng, 0, game->tick)) return false;
-      if(battle->group == 26) {
-        b->trainingTime++;
+      if(gravity_group(battle->group)) {
+        if(battle->group == 26) b->trainingTime++;
         battle->menu.step = CHOOSE_CARD;
       }
       return true;
     }
+    if(battle->phase == DEFEAT && game->event.cursor.event == 69) return start_field_game(game);
     if(game->event.active && (game->event.cursor.event == 4 || game->event.cursor.event == 67 ||
-                              game->event.cursor.event == 73)) {
+                              game->event.cursor.event == 73 || game->event.cursor.event == 69)) {
       bool won = battle->phase == VICTORY;
+      if(game->event.cursor.event == 69) {
+        Arrival room;
+        if(!building_arrival(&room, 158, FACE_DOWN, true)) return false;
+        game->field.player.position = room.position;
+        game->field.player.facing = room.facing;
+        game->pose = 4;
+      }
       return finish_temporary_battle(battle, &b->party, &b->rules.deck, &b->rng, game->tick) &&
              resolve_story_battle(&game->event.cursor, won);
     }
@@ -145,7 +153,11 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     b->canUndo = false;
     return true;
   }
-  if(battle->group == 26) {
+  if(gravity_group(battle->group)) {
+    if(controls.escape && battle->group != 26) {
+      battle->phase = PARTY_ESCAPED;
+      return true;
+    }
     if(moved) move_cursor(battle, controls.direction);
     if(!controls.interact && !controls.autoFight) return true;
     if(controls.autoFight) {

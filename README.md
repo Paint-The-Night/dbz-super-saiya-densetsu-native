@@ -169,8 +169,16 @@ outside. Escape is available only in the first encounter.
 After finding Cargo, meeting Tsumuri and Maima, rescuing Dende and
 getting the six-star ball, return to your ship on Namek. Land near
 (336, 916) to face Dodoria. You cannot flee this fight. Victory
-switches the story to Goku. The current route ends after his briefing
-in the ship’s training room.
+switches the story to Goku.
+
+After the briefing, walk up the ladder and release Up as soon as you
+change decks. Walk down, then right to stand below the central machine.
+Walk up into its base. Advance the dialogue with Z, choose 10× to 100×
+with Up or Down, then confirm. Pick a battle card and press Z to play it.
+Unlike King Kai’s timed exercises, this training has no round limit.
+R quits at card selection without using a session. Losing all HP ends
+the game. Each victory adds two levels. After five victories, control
+switches to Piccolo at King Kai’s. The current story route ends there.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -401,7 +409,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**277,613 bytes come from source.** The build copies 770,963 bytes from
+**277,706 bytes come from source.** The build copies 770,870 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

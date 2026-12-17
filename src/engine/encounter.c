@@ -156,9 +156,10 @@ bool begin_sparring(Encounter *battle, BattleRules rules, const FieldParty *part
 bool finish_temporary_battle(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
                              RandomStreams *rng, uint8_t phase) {
   if(!battle || (battle->group != 20 && battle->group != 29 &&
-                 battle->group != 26 && battle->group != 27) || !party || !rng || !deck ||
+                 !gravity_group(battle->group) && battle->group != 27) || !party || !rng || !deck ||
      (battle->phase != DEFEAT && battle->phase != PARTY_ESCAPED && battle->phase != VICTORY))
     return false;
+  if(battle->phase == DEFEAT && battle->group >= 91) return false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) party->heroes[i] = battle->heroes[i];
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) party->enemyTypes[i] = battle->enemies.slots[i].type;
   if((battle->group == 26 || battle->group == 27) && !party->heroes[0].hp) party->heroes[0].hp = 6;
@@ -331,8 +332,24 @@ bool cancel_charge(Encounter *b) {
 
 /* Gravity takes a single card. Even a technique card uses the basic
  * strike, without the hero, technique or target prompts. */
+bool gravity_group(unsigned group) {
+  return group == 26 || (group >= 91 && group <= 100);
+}
+
+/* $05:8E42 sets experience to the threshold two levels ahead, then
+ * applies both level gains through the ordinary growth routine. */
+bool advance_ship_training(Hero *hero, const GrowthPath paths[GROWTH_PATHS]) {
+  if(!hero || !hero->active || hero->path != PATH_GOKU || !paths) return false;
+  unsigned target = hero->level + 2;
+  if(target > paths[PATH_GOKU].maximum) target = paths[PATH_GOKU].maximum;
+  const Level *level = hero_level(paths, PATH_GOKU, target);
+  if(!level) return false;
+  hero->experience = level->experience;
+  return award_experience(hero, paths, 0) != INVALID_GROWTH;
+}
+
 bool choose_gravity_card(Encounter *b, unsigned index) {
-  if(!b || b->group != 26 || b->phase != ENTER_COMMANDS ||
+  if(!b || !gravity_group(b->group) || b->phase != ENTER_COMMANDS ||
      !hero_available(b->heroes) || !b->enemies.slots[0].present) return false;
   BattleCard card;
   if(!play_card(&b->hand, index, &card)) return false;
@@ -459,6 +476,11 @@ static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
   b->enemies.slots[slot].present = false;
   b->round.enemies[slot].state = UNCOMMITTED;
   if(--b->enemies.count) return true;
+  if(gravity_group(b->group) && b->group != 26) {
+    if(!advance_ship_training(&b->heroes[0], b->rules.growth)) return false;
+    b->phase = VICTORY;
+    return true;
+  }
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     if(!hero_available(&b->heroes[i])) continue;
     if(award_experience(&b->heroes[i], b->rules.growth, b->rewards.experience) == INVALID_GROWTH)
@@ -719,7 +741,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   };
   /* Gravity duels leave the target count at zero. Even a one-star
    * defense card keeps its full rank on the opening strike. */
-  if(b->group == 26) strike.attackNumber = 0;
+  if(gravity_group(b->group)) strike.attackNumber = 0;
   strike.attacker.strength = out->move.strength;
   strike.halveDefense = out->move.id == 0x21;
   strike.weakenDefense = out->move.id &&
@@ -731,7 +753,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     .targetRating=enemyActs ? hero->rating : enemy->rating
   };
   out->score = hit_score(&out->accuracy, input.accuracy);
-  if(b->group == 26) {
+  if(gravity_group(b->group)) {
     /* $05:899C latches a shared strength bonus on the first miss.
      * It survives the next card deal, even when the other side acts. */
     if(!out->score) b->gravityBonus = true;

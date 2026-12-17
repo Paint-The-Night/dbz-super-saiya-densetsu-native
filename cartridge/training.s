@@ -34,3 +34,55 @@ chooseTrainingGroup:
     rtl
 trainingGroups:
 .assert * = $02d915, error, "training selector size changed"
+
+; See advance_ship_training in src/engine/encounter.c.
+.segment "SHIP_LEVELS"
+.org $058e38
+.a8
+.i16
+shipVictory:
+    lda $01e7
+    and #2
+    bne @ordinaryRewards
+    ldx #0
+    jsr .loword(nextThreshold)
+    jsr .loword(nextThreshold)
+    ; Restore the previous level before applying both growth rows.
+    dec $0b02
+    dec $0b02
+    ldy #0
+    jsl $03841e
+    lda $0b02
+    sta $00
+    stz $01
+    stz $02
+    jsl $1c8044
+    ldy #101
+    jsl $0593a9
+    lda #5
+    sta $ac
+    lda #3
+    jsl $0485a1
+    rtl
+@ordinaryRewards:
+.assert * = $058e74, error, "Ship level award size changed"
+
+.segment "NEXT_THRESHOLD"
+.org $05c93a
+nextThreshold:
+    jsl $0385d6
+    lda $0b02,x
+    jsl $0385c7
+    iny
+    iny
+    iny
+    lda [$00],y
+    sta $0b0f,x
+    iny
+    rep #$20
+    lda [$00],y
+    sta $0b10,x
+    sep #$20
+    inc $0b02,x
+    rts
+.assert * = $05c95b, error, "Growth threshold size changed"

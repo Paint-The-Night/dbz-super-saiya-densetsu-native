@@ -806,6 +806,73 @@ static void six_star_cave(FieldGame *game, bool escape) {
   CHECK(step_field_game(game, wait) && !game->event.active);
 }
 
+static void ship_training(FieldGame *game) {
+  static FieldScreen screen;
+  const FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  const FieldControls up = {.direction=FACE_UP};
+  for(unsigned i = 0; i < 14; i++) CHECK(step_field_game(game, (FieldControls){.direction=FACE_DOWN}));
+  for(unsigned i = 0; i < 48; i++) CHECK(step_field_game(game, (FieldControls){.direction=FACE_RIGHT}));
+  for(unsigned visit = 0; visit < 6; visit++) {
+    for(unsigned i = 0; i < 8 && !game->event.active; i++) CHECK(step_field_game(game, up));
+    CHECK(game->field.player.position.x == 128 && game->field.player.position.y == 139);
+    CHECK(game->event.active && game->event.cursor.event == 69);
+    for(unsigned i = 0; i < 30 && game->talk.prompt != GRAVITY_SELECT; i++)
+      CHECK(step_field_game(game, confirm));
+    CHECK(game->talk.prompt == GRAVITY_SELECT && game->training.gravity == 10);
+    if(!visit) {
+      for(unsigned row = 1; row <= 10; row++) {
+        CHECK(step_field_game(game, (FieldControls){.direction=FACE_DOWN}));
+        CHECK(game->training.gravity == 10*(1+row%10));
+        CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE}));
+        static FieldGame selection;
+        selection = *game;
+        Encounter *fight = &game->battle.encounter;
+        for(unsigned step = 0; step < 10 && fight->phase == NO_BATTLE; step++)
+          CHECK(step_field_game(game, confirm));
+        CHECK(fight->phase == ENTER_COMMANDS && fight->group == 91+row%10);
+        CHECK(fight->enemies.slots[0].type == F_GRAVITY2+row%10);
+        CHECK(render_field_game(game, screen));
+        if(row == 9) {
+          fight->heroes[0].hp = 0;
+          fight->phase = DEFEAT;
+          CHECK(step_field_game(game, confirm));
+          CHECK(game->objects.map == 0 && game->battle.party.heroes[0].level == 1);
+        }
+        *game = selection;
+      }
+      CHECK(step_field_game(game, up) && game->training.gravity == 100);
+    }
+    CHECK(render_field_game(game, screen));
+    bool fought = false;
+    for(unsigned i = 0; i < 500 && game->event.active; i++) {
+      Encounter *fight = &game->battle.encounter;
+      FieldControls input = confirm;
+      if(fight->phase != NO_BATTLE) {
+        CHECK(fight->group == (visit ? 91 : 100));
+        fought = true;
+        if(fight->phase == ENTER_COMMANDS) {
+          input.interact = false;
+          input.escape = !visit;
+          input.autoFight = visit != 0;
+        }
+        CHECK(fight->phase != DEFEAT);
+      }
+      CHECK(step_field_game(game, input));
+      CHECK(render_field_game(game, screen));
+    }
+    CHECK(fought && !game->event.active);
+    CHECK(game->flags[16] == visit && game->gravityLog.wins[0] == visit);
+    if(visit < 5) {
+      CHECK(game->building == 158 && game->field.player.position.y == 142);
+      CHECK(game->battle.party.heroes[0].level == 14+2*visit);
+    }
+  }
+  CHECK(game->battle.party.saved[PATH_GOKU].level == 24);
+  CHECK(game->objects.map == 1 && game->building < 0);
+  CHECK(game->field.player.position.x == 112 && game->field.player.position.y == 128);
+  CHECK(game->battle.party.heroes[0].type == F_PICCOLO);
+}
+
 static void return_to_ship(FieldGame *game, bool yamcha) {
   static FieldScreen screen;
   const FieldControls wait = {.direction=FACE_NONE};
@@ -848,6 +915,22 @@ static void return_to_ship(FieldGame *game, bool yamcha) {
   CHECK(game->field.player.position.x == 76 && game->field.player.position.y == 112);
   Hero hero = game->battle.party.heroes[0];
   CHECK(hero.type == F_GOKU57 && hero.level == 14 && !game->battle.party.heroes[1].active);
+  const FieldControls up = {.direction=FACE_UP};
+  for(unsigned i = 0; i < 9; i++) {
+    CHECK(game->building == 159);
+    CHECK(step_field_game(game, up));
+  }
+  CHECK(game->building == 158 && game->objects.map == 61);
+  CHECK(game->field.player.position.x == 80 && game->field.player.position.y == 128);
+  CHECK(render_field_game(game, screen));
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(game->building == 158);
+  if(yamcha) {
+    ship_training(game);
+    return;
+  }
+  CHECK(step_field_game(game, up));
+  CHECK(game->building == 159 && game->objects.map == 62);
 }
 
 static void invade_earth(FieldGame *game, unsigned delay, bool missing) {

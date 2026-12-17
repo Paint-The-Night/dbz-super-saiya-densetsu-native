@@ -847,6 +847,27 @@ with and without the earlier village events, then checks both Yamcha
 branches through the briefing. It places the party by the ship and
 uses the same boosted combat levels as the cave test.
 
+### Capsule gravity room
+
+The ladder connects buildings 159 and 158 through maps 21 and 20.
+The first arrival upstairs is at (80, 128). Approaching the central
+machine from below at (128, 139) starts event 69. Script 293 offers
+ten multipliers. Each selects a separate enemy in groups 91–100.
+Returning from a session places Goku at (128, 142), facing down.
+The first five wins take Goku from level 14 to 24. The fifth sends
+control to Piccolo on map 1 at (112, 128).
+
+The CPU test runs $05:8E3F through $05:8E54 for ten starting levels
+and compares the whole hero record. The cartridge sets experience to
+the threshold two levels ahead, restores the old level and applies
+the growth rows. A separate trace with reduced HP and power ended
+in game over. The field test starts all ten groups, checks defeat,
+quits at 100× and wins five sessions at 10×. The reference trace
+for the switch to Piccolo started with four wins and reduced enemy HP.
+The player uses a temporary battle sky, direct card selection and
+abbreviated transitions. The recovery robot and second visit remain
+unconnected.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15

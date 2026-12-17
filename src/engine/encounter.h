@@ -266,6 +266,8 @@ bool call_gohan(Encounter *battle);
 unsigned raditz_grade(RaditzPhase phase, unsigned grade);
 unsigned struggle_damage(uint16_t sample);
 unsigned shared_damage(unsigned amount);
+bool gravity_group(unsigned group);
+bool advance_ship_training(Hero *hero, const GrowthPath paths[GROWTH_PATHS]);
 bool choose_gravity_card(Encounter *battle, unsigned index);
 bool battle_confirm(Encounter *battle, unsigned cursor);
 /* Optional preview after commands. The first turn also prepares orders

@@ -102,12 +102,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
+| $05:8E38–8E73 | 028E38–028E73 | 60 | training.s, ship victory and level display |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
 | $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
 | $05:AC03–AC25 | 02AC03–02AC25 | 35 | raditz.s, prepare Goku’s hold |
 | $05:B9D3–BA03 | 02B9D3–02BA03 | 49 | raditz.s, adjust impact against Raditz |
 | $05:C273–C290 | 02C273–02C290 | 30 | Fade-in masks |
 | $05:C293–C2B0 | 02C293–02C2B0 | 30 | Fade-out masks |
+| $05:C93A–C95A | 02C93A–02C95A | 33 | training.s, fetch next level threshold |
 | $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
 | $06:D109–E034 | 035109–036034 | 3,884 | 83 event pointers, 1,389 commands and 16 paths |
 | $06:E035–E53E | 036035–03653E | 1,290 | Outdoor surfaces |
@@ -186,7 +188,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 3,895 bytes of assembled code and local tables, 60
+The output contains 3,988 bytes of assembled code and local tables, 60
 header and vector bytes, and 273,658 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

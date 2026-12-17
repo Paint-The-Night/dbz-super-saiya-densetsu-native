@@ -71,6 +71,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
       ram[0x25] = 1;
       return;
     }
+    if(entry == 0x058e3f && pc == 0x058e55) return;
     if(entry == 0x05cc25 && cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x60) return;
     if((entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7) && pc == 0x05ca90) return;
     if(entry == 0x05d168 && pc == 0x05d1c1) return;
@@ -1703,6 +1704,18 @@ static void test_ki_exercise(void) {
 }
 
 static void test_gravity_training(void) {
+  for(unsigned level = 14; level <= 32; level += 2) {
+    memset(ram, 0, sizeof ram);
+    Hero goku;
+    CHECK(create_hero(&goku, check.assets.growth, &check.assets.catalog, 0, level));
+    goku.type = F_GOKU57;
+    goku.hp = 1;
+    goku.ki = 0;
+    put_member(0xb00, goku);
+    run(0x058e3f);
+    CHECK(advance_ship_training(&goku, check.assets.growth));
+    compare_member(0xb00, goku);
+  }
   for(type = 0; type < 1024; type++) {
     memset(ram, 0, sizeof ram);
     Hero leader = {.active=true,.maxHp=type,.hp=(type/10)*3+type%2};

@@ -197,7 +197,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
   BattleImage image = b->backdrop;
-  bool gravity = battle->group == 26;
+  bool gravity = gravity_group(battle->group);
   if(gravity) {
     EnemyParty pose = {0};
     pose.slots[0] = (Enemy){.type=F_GOKU,.present=true,.position={128,128}};
@@ -206,10 +206,11 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     box(&image, 130, 5, 122, 46, NAVY);
     draw_portrait(&image, &b->portraits[1], 135, 12);
     print_line(&image, 171, 11, GOLD, "GRAVITY");
-    snprintf(info, sizeof info, "HP %u/50", battle->enemies.slots[0].hp);
+    snprintf(info, sizeof info, "HP %u/%u", battle->enemies.slots[0].hp, battle->enemies.slots[0].maxHp);
     print_line(&image, 171, 24, WHITE, info);
     unsigned limit = game->event.gravity.roundLimit;
-    snprintf(info, sizeof info, "ROUND %u/%u", game->event.rounds < limit ? game->event.rounds+1 : limit, limit);
+    if(limit) snprintf(info, sizeof info, "ROUND %u/%u", game->event.rounds < limit ? game->event.rounds+1 : limit, limit);
+    else snprintf(info, sizeof info, "%uX  WIN %u/5", game->training.gravity, game->flags[16]);
     print_line(&image, 171, 36, WHITE, info);
   } else if(!draw_enemy_party(&image, &battle->enemies, &b->rules.catalog, b->art)) return false;
   const CommandMenu *menu = &battle->menu;
@@ -233,7 +234,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   }
   char line[48];
   describe_battle(b, line);
-  if(battle->phase == DEFEAT && (gravity || battle->group == 27))
+  if(battle->phase == DEFEAT && (battle->group == 26 || battle->group == 27))
     strcpy(line, gravity && battle->heroes[0].hp ? "TIME UP   Z RETURN" : "TRAINING ENDED   Z RETURN");
   if(battle->phase == DEFEAT && game->event.active && game->event.cursor.event == 73)
     strcpy(line, "DEFEAT   Z RETURN");
@@ -259,9 +260,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
       snprintf(line, sizeof line, "%s   %u DAMAGE   %s %u", name, t->damage.damage,
                t->countered ? "COUNTER" : "FOLLOW UP", t->reactionDamage.damage);
     else snprintf(line, sizeof line, "%s   %u DAMAGE", name, t->damage.damage);
-    if(battle->phase == DEFEAT && game->event.active && game->event.cursor.event == 73)
-    strcpy(line, "DEFEAT   Z RETURN");
-  line[40] = 0;
+    line[40] = 0;
     box(&image, 0, 72, 256, 13, NAVY);
     print_line(&image, 128-3*strlen(line), 74, GOLD, line);
   }
@@ -282,6 +281,13 @@ static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
   BattleImage panel;
   char line[64];
   box(&panel, 0, 0, 240, 62, NAVY);
+  if(talk->prompt == GRAVITY_SELECT) {
+    snprintf(line, sizeof line, "GRAVITY %uX    WINS %u/5", state->gravity, game->flags[16]);
+    print_line(&panel, 8, 12, GOLD, line);
+    print_line(&panel, 8, 34, WHITE, "UP DOWN SELECT     Z BEGIN");
+    paint_panel(screen, &panel, 8, 8, 240, 62);
+    return;
+  }
   if(talk->prompt == RESCUE_OFFER) strcpy(line, "OFFER A RECOVERY CARD");
   else if(talk->prompt == SEARCH_OFFER) snprintf(line, sizeof line, "SEARCH");
   else snprintf(line, sizeof line, "CREDITS %u     SESSIONS %u", game->balance, state->sessionsLeft);
