@@ -12,6 +12,8 @@ typedef enum { FIRST_STREAM, SECOND_STREAM } RandomStream;
 enum { DRAWS_PER_WAIT = 3 };
 extern const RandomStream wait_order[DRAWS_PER_WAIT];
 void advance_wait(RandomStreams *streams);
+/* Advance whole iterations of the frame wait without drawing each sample. */
+void advance_waits(RandomStreams *streams, unsigned count);
 
 /* The timing adapter observes the wrapped product before the increment. */
 static inline uint16_t random_product(uint16_t seed) {

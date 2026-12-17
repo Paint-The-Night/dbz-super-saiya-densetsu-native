@@ -571,8 +571,9 @@ the intervals between shots still need comparisons.
 | Allow a follow-up | 5047 | $76E5 |
 
 The portable player resolves the turn before showing the animation.
-It still approximates the spin with the effect roll. The timing of
-later draws and the intervals between shots need more work.
+For the spin it samples the low bit of the first stream after resolving
+the turn. The ROM samples that bit at contact. The two agree in this
+replay. Timing on other attacks still needs checking.
 
 For the punch tests, set the action at $05:AF84 on frame 4346 to
 19 or 20. Clear the low bit of $17D2 for the grounded shot. To
@@ -1091,14 +1092,16 @@ and the camera shake follows the same direction on both sides. The
 battle test boosts Kaiwareman’s power for two seeds to exercise both
 the cliff and water sequences without changing the game’s roster.
 
-The portable player uses the existing effect roll for basic attack
-selection and spin direction. The cartridge samples these at different
-times. The animation can therefore occur on a different turn. Special
-attack overrides remain incomplete.
+The portable player selects a basic attack before the animation begins.
+The cartridge samples the first stream again for the dive at contact.
+This difference can change the spin direction. Special attack overrides
+remain incomplete.
 
-The portable host takes one wait sample per field update and while
-waiting for battle input. It draws effect and reaction samples in a
-fixed order and supplies zero animation waits at the next deal. These
+The portable host normally takes one wait sample per field update.
+It accounts separately for the airborne Earth encounter transition
+described under [First flight from Kame House](#first-flight-from-kame-house).
+It draws effect and reaction samples in a fixed order and supplies
+zero animation waits at the next deal. These
 choices allow interactive play before the animation timeline is
 recovered. They can change encounters, damage and cards compared with
 an original session. The host uses the sky scene for all Earth fights,
@@ -3151,10 +3154,11 @@ battle. For a westward comparison, replace the north input with
 `3114 180 040` and compare frame 3163 before and after a save.
 The takeoff menu is outside the picture comparison.
 
-The next 619 frames cover the alert and enemy reveal. Together the
-two tests check 833 consecutive pictures from 3102 through 3934.
-The Earth flight entrance runs only for standard openings on map
-zero. The other openings retain the field player's existing menus.
+The next 619 frames cover the alert and enemy reveal. The timed replay
+continues through both heroes' commands, Goku's kick, the ocean dive
+and the damage text. It compares 1,946 consecutive RGB pictures from
+3102 through 5047. The Earth flight entrance runs only for standard
+openings on map zero. Other openings retain the compact commands.
 
 | Frame | Action or change |
 |---|---|
@@ -3166,7 +3170,39 @@ zero. The other openings retain the field player's existing menus.
 | 3892 | Show Kaiwareman in his formation slot |
 | 3900 | Message 89 starts printing |
 | 3912 | Confirm the enemy announcement |
-| 3935 | Hand control to the portable battle menu |
+| 3935 | Show party stats, commands and the live hand |
+| 3944, 3976 | Choose Fight, then Manual |
+| 4008, 4040, 4072 | Choose Goku, play his matching card and confirm the group attack |
+| 4083–4147 | Remove the played card and slide the hand left |
+| 4168, 4200, 4236 | Choose Piccolo, his card and the center target |
+| 4340–4481 | Show the attack announcement with a press at 4396 |
+| 4482–4693 | Goku attacks Kaiwareman |
+| 4694–4726 | Blank screen while loading the dive |
+| 4727–4823 | Spin toward the ocean |
+| 4824–4854 | Blank screen while loading the coast |
+| 4855–5047 | Splash and 37 damage, leaving 8 HP |
+
+The ROM repeatedly advances the first random stream once and the
+second twice in the frame wait at $00:80CE. The 32 frames before
+loading the encounter consumed 8,485 iterations on both flights.
+The loader then left the streams unchanged until enemy setup at
+$01:F719 on frame 3489. The field player advances this interval
+before rolling power and dealing cards. Skipping the entrance
+therefore keeps the same deal. Other flight paths may vary.
+
+To isolate that interval, the replay starts with the two random
+states sampled at takeoff and accounts for the interrupted wait.
+It supplies the effective wait counts for ascent, hover and movement
+in `sample_flight_clock`. The regular flight deals attack 1, defense 2
+and suit 4. Delaying north by one frame deals attack 1, defense 1
+and suit 3. Both checks include the two stream states after setup.
+
+For the attack comparison the test advances the equivalent of 224,713
+waits between the opening roll and action selection. Both streams
+then match the original values at $05:AF84. The C combat rules choose
+the action and calculate damage. The interactive player still estimates
+movement and menu waits, so repeating these inputs can give other
+cards or attacks. The replay stops before the follow-up decision.
 
 For a second comparison, keep the same flight inputs and replace
 all later presses with `3560 2 100`. The test checks 420 frames
@@ -4233,7 +4269,25 @@ initial strike on these routes. Each scores three. Animation timing
 still determines the later random samples. The standalone combat
 test uses the observed follow-up samples $11 and $E5 for the ordinary
 and delayed routes respectively, and $F9 for the ordinary counter
-check. The desktop replays derive those values during execution.
+check. The first stream at the four decisions below explains the
+different follow-up outcomes. Goku needs a roll below six out of
+32. The low five bits give 17 on the earlier route and 5 on the
+delayed route.
+
+| Decision | victory.inputs frame | First stream | follow-up.inputs frame | First stream |
+|---|---:|---:|---:|---:|
+| Action selection | 4342 | $EF23 | 4346 | $19CE |
+| Accuracy | 4471 | $268C | 4475 | $873A |
+| Dive spin | 4689 | $E6A6 | 4693 | $0A25 |
+| Follow-up | 5043 | $4211 | 5047 | $76E5 |
+
+The first stream takes 17,283 steps from action selection to the
+spin on both routes. From action selection to the follow-up it takes
+44,482 steps on the earlier route and 44,483 on the delayed route.
+These counts describe the two captures. Other actions and message
+speeds can take different amounts of time.
+
+The desktop replays derive these samples during execution.
 
 ### One-hit technique victory
 

@@ -235,6 +235,10 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   if(b->meleeFrames)
     return draw_melee(screen,&game->pursuit.tiles,&b->landing,&game->font,&b->melee,
                       melee_duration(&b->melee)-b->meleeFrames);
+  if(b->sceneLoadFrames) {
+    memset(screen,0,sizeof(FieldScreen));
+    return true;
+  }
   if(b->impactFrames) return render_impact(screen,b->impact,IMPACT_FRAMES-b->impactFrames);
   if(b->landingFrames && cliff_impact(b->impact.view))
     return draw_cliff(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,

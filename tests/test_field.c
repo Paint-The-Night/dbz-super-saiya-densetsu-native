@@ -2786,27 +2786,45 @@ static void test_cave_player(void) {
 /* tests/follow-up.inputs. Takeoff begins at frame 3042 and the
  * first northward step is at 3194. The picture follows the field
  * update by one frame, through the last scroll before the fight. */
-static void fly_to_kaiwareman(FieldGame *game) {
+/* Timing input from the frame wait in follow-up.inputs. At takeoff
+ * the second stream has one draw left. Count the completed iterations
+ * during ascent, hover and movement, less one per field update already
+ * supplied by the host. No card ranks or battle draws are injected. */
+static void sample_flight_clock(RandomStreams *rng, unsigned tick, bool later) {
+  if(!tick) {
+    *rng = (RandomStreams){0x05b1,0xf0dc};
+    next_random(&rng->second);
+  }
+  if(tick == 59) advance_waits(rng,14673-60);
+  if(tick == 151) advance_waits(rng,21343-92);
+  if(tick == 273) advance_waits(rng,(later ? 23481 : 23507)-122);
+}
+
+typedef enum { HOST_CLOCK, ROM_CLOCK, ROM_LATE_START } FlightClock;
+static void fly_to_kaiwareman(FieldGame *game, FlightClock clock) {
+  unsigned firstStep = clock == ROM_LATE_START ? 153 : 152;
   static FieldScreen screen;
   uint8_t hashes[214*64+1];
   char digest[65];
   CHECK(start_field_game(game));
   for(unsigned tick = 0; tick < 274; tick++) {
     CHECK(game->battle.encounter.phase == NO_BATTLE);
-    CHECK(step_field_game(game,(FieldControls){.direction=tick >= 152 ? FACE_UP : FACE_NONE,
+    if(clock != HOST_CLOCK) sample_flight_clock(&game->battle.rng,tick,clock == ROM_LATE_START);
+    CHECK(step_field_game(game,(FieldControls){.direction=tick >= firstStep ? FACE_UP : FACE_NONE,
                                                 .toggleFlight=tick == 0}));
-    unsigned steps = tick < 152 ? 0 : tick-151;
+    unsigned steps = tick < firstStep ? 0 : tick-firstStep+1;
     unsigned y = 2688-2*steps;
     CHECK(game->field.player.position.y == y && game->field.player.position.x == 2160);
     CHECK(game->field.camera.position.y == (y > 2680 ? 2560 : y-120));
     CHECK(game->field.camera.position.x == 2032);
-    CHECK(game->field.clock.pressure == (steps < 2 ? 2 : 3));
-    if(tick >= 59 && tick < 273) {
+    CHECK(game->field.clock.pressure == (steps < (clock == ROM_LATE_START ? 1u : 2u) ? 2 : 3));
+    if(clock != ROM_LATE_START && tick >= 59 && tick < 273) {
       CHECK(render_field_game(game,screen));
       dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*(tick-59));
     }
   }
   CHECK(game->battle.encounter.phase == ENTER_COMMANDS && game->battle.encounter.group == 0);
+  if(clock == ROM_LATE_START) return;
   dbz_sha256(hashes,214*64,digest);
   CHECK(!strcmp(digest,"2c7abb7e8c971b9709b67eb2749ae2ed0b2882323ef0180138d0569868bf4c4b"));
 }
@@ -3202,17 +3220,44 @@ static void check_manual_round(const FieldGame *start) {
   CHECK(game.battle.prompt.step == PICK_FIGHTER && fight->menu.cursor == 1);
   check_sequence_presses(&game,68,1,33,"8e1bc8dcde639a69908163a6f6ff8bf1e7389c0744e1c2d270dce2b3f5f840bd");
   CHECK(game.battle.prompt.step == PICK_TARGET && fight->menu.cursor == 2);
-  check_sequence_input(&game,105,1,"48d1f80f9f8a53f1b36901ce6da3d4aeeafca6407cb3614c77c79af445555cc9");
-  CHECK(!game.battle.prompt.step && fight->hand.count == 3 && fight->menu.targets[1] == 0);
-  CHECK(game.battle.last.attackerType == F_GOKU && !game.battle.last.move.id);
-  check_sequence_input(&game,142,56,"8d0d6b61c6a91fc98753cef95b96b80b5cb4a4c202b7012af77d628827b7b2c3");
+  check_sequence_input(&game,104,1,"b32cf662453198372135a4ada56de95c18b6ad54ef3875dafe9108c5de1908c5");
+  CHECK(fight->hand.count == 3 && fight->menu.targets[1] == 0);
+  /* The host resolves the action at the next step. Replay the elapsed
+   * waits from the opening roll to action selection at $05:AF84. */
+  advance_waits(&game.battle.rng,224713);
+  CHECK(game.battle.rng.first == 0x19ce && game.battle.rng.second == 0x3ae1);
+  check_sequence_input(&game,143,57,"cb7dd7f725fa60e618c5a166f1cd507fb8ea3f15557517d5d2d7f92c32e1a801");
+  CHECK(!game.battle.prompt.step && game.battle.last.attackerType == F_GOKU && !game.battle.last.move.id);
+  check_sequence(&game,212,"43e2fad43add8b5d42e7f1b97d7eb34a1fbc2f62ddfbe8e384b39913deeaf91c");
+  CHECK(game.battle.sceneLoadFrames == 33 && game.battle.last.damage.damage == 37);
+  check_sequence(&game,354,"172778623badd0ed05cbc47692b8692f0fc7240ef84c47e3644048871de583c9");
+  CHECK(!game.battle.sceneLoadFrames && !game.battle.landingFrames);
+}
+
+/* The ROM started both flights with the same wait interrupted during
+ * takeoff. The variant holds still for one extra frame before heading
+ * north. The clocks and deals are from $00:80EB and $01:F83C. */
+static void check_flight_deal(bool later) {
+  static FieldGame game;
+  fly_to_kaiwareman(&game,later ? ROM_LATE_START : ROM_CLOCK);
+  CHECK(game.battle.arrival.active && game.field.player.position.y == (later ? 2446 : 2444));
+  BattleCard card = game.battle.encounter.enemies.slots[0].card;
+  CHECK(card.attack == 1 && card.defense == (later ? 1 : 2) && card.suit == (later ? 3 : 4));
+  /* Includes the opening roll following the five enemy cards. */
+  CHECK(game.battle.rng.first == (later ? 0x144b : 0x8641));
+  CHECK(game.battle.rng.second == (later ? 0x4307 : 0x3503));
+  if(later) return;
+  check_encounter_arrival(&game);
+  check_sequence_presses(&game,47,9,41,"bc716215ac62c620986e0c2e21f7a764e23579646bfcfadc697b1a9293a0ddc9");
+  check_sequence_input(&game,58,26,"4eeaf447ccc537e07a309a126f2b1668333af7fb0192c0398f4c65cb93e2dda9");
+  check_manual_round(&game);
 }
 
 /* Select the technique through the field menu. The ROM captures replace
  * the move at $05:AA84, before it selects the corresponding line. */
 static void test_kamehameha(void) {
   static FieldGame game;
-  fly_to_kaiwareman(&game);
+  fly_to_kaiwareman(&game,HOST_CLOCK);
   check_encounter_arrival(&game);
   check_battle_options(&game);
   check_sequence_presses(&game,47,9,41,"bc716215ac62c620986e0c2e21f7a764e23579646bfcfadc697b1a9293a0ddc9");
@@ -3221,7 +3266,6 @@ static void test_kamehameha(void) {
   Encounter *fight = &b->encounter;
   FieldControls confirm = {.direction=FACE_NONE,.interact=true};
   CHECK(fight->menu.step == CHOOSE_CARD && b->prompt.step == PICK_CARD);
-  check_manual_round(&game);
   static FieldGame undo;
   undo = game;
   CHECK(step_field_game(&undo,(FieldControls){.direction=FACE_NONE,.leave=true}));
@@ -5254,9 +5298,14 @@ static void test_field_battles(void) {
             for(unsigned tick = 0; tick < melee; tick++)
               CHECK(step_field_game(&game,(FieldControls){0}));
             CHECK(!state->meleeFrames && state->impactFrames == IMPACT_FRAMES);
-            for(unsigned tick = 0; tick < IMPACT_FRAMES; tick++)
+            bool coast = state->landingFrames && state->impact.view == EARTH_WATER;
+            CHECK(state->sceneLoadFrames == (coast ? 33u : 0u));
+            unsigned dive = state->sceneLoadFrames+IMPACT_FRAMES;
+            for(unsigned tick = 0; tick < dive; tick++)
               CHECK(step_field_game(&game,(FieldControls){0}));
             CHECK(!state->impactFrames && state->closeUpFrames == queued);
+            CHECK(state->sceneLoadFrames == (coast ? 31u : 0u));
+            while(state->sceneLoadFrames) CHECK(step_field_game(&game,(FieldControls){0}));
             if(state->landingFrames) {
               if(state->allyTarget && state->impact.view == EARTH_CLIFF) partyCliff = true;
               if(state->allyTarget && state->impact.view == EARTH_WATER) partyWater = true;
@@ -5278,6 +5327,10 @@ static void test_field_battles(void) {
         }
         if(state->closeUpFrames && state->closeUp == FLY_GOKU && checked < 2) {
           CHECK(state->last.followedUp && state->closeUpFrames == FOLLOW_UP_FRAMES);
+          /* A technique may still be announcing the attack when its
+           * follow-up is queued. Start the comparison at the close-up. */
+          while(state->introFrames) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+          CHECK(state->closeUpFrames == FOLLOW_UP_FRAMES);
           Encounter before;
           memcpy(&before,fight,sizeof before);
           RandomStreams rolls = state->rng;
@@ -5318,7 +5371,7 @@ static void check_sequence_presses(FieldGame *game, unsigned frames, unsigned fi
   for(unsigned tick = 0; tick < frames; tick++) {
     CHECK(render_field_game(game,screen));
     dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*tick);
-    CHECK(step_field_game(game,(FieldControls){.interact=tick+1 == first || tick+1 == second}));
+    CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.interact=tick+1 == first || tick+1 == second}));
   }
   dbz_sha256(hashes,frames*64,digest);
   if(strcmp(digest,expected)) fprintf(stderr,"Expected sequence %s, got %s\n",expected,digest);
@@ -5408,6 +5461,8 @@ int main(void) {
   test_field_training();
   test_field_shop();
   test_field_recovery();
+  check_flight_deal(false);
+  check_flight_deal(true);
   test_kamehameha();
   test_attack_transition();
   test_attack_intro();

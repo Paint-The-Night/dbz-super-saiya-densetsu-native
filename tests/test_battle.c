@@ -487,7 +487,18 @@ static void test_escape(void) {
   CHECK(rng.first == 100 && rng.second == 1234);
 }
 
+static void test_wait_clock(void) {
+  static const unsigned lengths[] = {0,1,2,3,8,255,8485,65535,65536,65537};
+  RandomStreams slow = {0x5a7d,0xffff}, fast = slow;
+  for(unsigned i = 0; i < sizeof lengths/sizeof *lengths; i++) {
+    for(unsigned j = 0; j < lengths[i]; j++) advance_wait(&slow);
+    advance_waits(&fast,lengths[i]);
+    CHECK(fast.first == slow.first && fast.second == slow.second);
+  }
+}
+
 int main(void) {
+  test_wait_clock();
   test_escape();
   test_round();
   test_charge();

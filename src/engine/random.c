@@ -15,6 +15,19 @@ void advance_wait(RandomStreams *streams) {
     next_random(wait_order[i] == FIRST_STREAM ? &streams->first : &streams->second);
 }
 
+/* Compose the affine random step by repeated squaring. The second
+ * stream gets two draws for each draw on the first stream. */
+void advance_waits(RandomStreams *streams, unsigned count) {
+  uint32_t factor = random_product(1), increment = RANDOM_INCREMENT;
+  while(count) {
+    if(count & 1) streams->first = factor*streams->first+increment;
+    increment = (factor+1)*increment;
+    factor *= factor;
+    if(count & 1) streams->second = factor*streams->second+increment;
+    count >>= 1;
+  }
+}
+
 /* The two 16-position bands have a 16-position gap between them. */
 static unsigned band_offset(uint16_t roll) {
   return roll & 0x2f;

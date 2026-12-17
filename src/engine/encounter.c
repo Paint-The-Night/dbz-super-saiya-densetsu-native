@@ -281,7 +281,7 @@ bool deal_next_round(Encounter *b, const PlayerDeck *deck, RandomStreams *rng,
   EnemyParty party = b->enemies;
   RandomStreams rolls = *rng;
   if(!deal_enemy_cards(&party, b->rules.catalog, &rolls)) return false;
-  for(unsigned i = 0; i < waits; i++) advance_wait(&rolls);
+  advance_waits(&rolls,waits);
   refill_hand(&b->hand, deck, &rolls, phase);
   b->enemies = party;
   *rng = rolls;

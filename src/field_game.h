@@ -81,7 +81,7 @@ typedef struct {
   MeleeScene melee;
   unsigned basicAction, meleeFrames;
   ImpactScene impact;
-  unsigned impactFrames;
+  unsigned impactFrames, sceneLoadFrames;
   LandingTiles landing;
   LandingStage landingStage;
   unsigned landingFrames, fallingFighter;

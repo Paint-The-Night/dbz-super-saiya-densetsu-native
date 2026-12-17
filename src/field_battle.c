@@ -21,6 +21,7 @@ bool enter_battle_region(FieldGame *game) {
 static void clear_animations(FieldBattle *battle) {
   battle->introFrames = battle->beamFrames = battle->beamFlightFrames = 0;
   battle->meleeFrames = battle->impactFrames = battle->landingFrames = 0;
+  battle->sceneLoadFrames = 0;
   battle->closeUpFrames = battle->rushFrames = battle->counterFrames = 0;
 }
 
@@ -105,7 +106,7 @@ typedef struct {
   uint32_t power[ALLY_SLOTS];
 } StartingHealth;
 
-static void queue_impact(FieldGame *game, unsigned spinRoll, const StartingHealth *health) {
+static void queue_impact(FieldGame *game, const StartingHealth *health) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
   Turn actor = b->last.actor;
@@ -129,7 +130,9 @@ static void queue_impact(FieldGame *game, unsigned spinRoll, const StartingHealt
   bool heavy = b->last.score && grade == 4;
   MeleeMove move = melee_move(action,b->last.score != 0,grade);
   if(move == MELEE_MOVES) return;
-  b->impact = heavy && melee_has_landing(move) ? impact_scene(field,surface,action,spinRoll%2 != 0)
+  /* The dive samples the low bit of the first stream at contact.
+   * The host still resolves the entire attack before animating it. */
+  b->impact = heavy && melee_has_landing(move) ? impact_scene(field,surface,action,b->rng.first%2 != 0)
                     : (ImpactScene){IMPACT_VIEWS,STRAIGHT_DOWN};
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
   if(b->last.target >= (ally ? ENEMY_SLOTS : ALLY_SLOTS)) return;
@@ -279,10 +282,8 @@ static bool execute_turn(FieldGame *game) {
   b->attackStart = game->tick;
   b->attackPanel = (AttackPanel){b->last.announcement,b->last.attackerType,
     b->last.defenderType,b->last.factor,b->last.actor.side == ALLY_TURN,0};
-  /* The spin is selected later at contact. Until the animation wait
-   * loop runs, the effect sample approximates that separate draw. */
   b->melee.beamFollowUp = false;
-  queue_impact(game,input.effect,&health);
+  queue_impact(game,&health);
   queue_intro(game,&health);
   /* $05:8BA4 sends the attacking fighter to the close-up on a follow-up.
    * Actions $51, $36 and $37 take separate animation paths. */
@@ -452,9 +453,16 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     else if(b->introFrames) b->introFrames--;
     else if(b->beamFrames) b->beamFrames--;
     else if(b->beamFlightFrames) return advance_finisher(game,false,false);
-    else if(b->meleeFrames) b->meleeFrames--;
-    else if(b->impactFrames) b->impactFrames--;
-    else if(b->landingFrames) b->landingFrames--;
+    else if(b->sceneLoadFrames) b->sceneLoadFrames--;
+    else if(b->meleeFrames) {
+      /* The coastal dive switches into Mode 7 and then reloads the
+       * beach. Both switches blank the screen while art transfers. */
+      if(!--b->meleeFrames && b->impactFrames && b->landingFrames && b->impact.view == EARTH_WATER)
+        b->sceneLoadFrames = 33;
+    } else if(b->impactFrames) {
+      if(!--b->impactFrames && b->landingFrames && b->impact.view == EARTH_WATER)
+        b->sceneLoadFrames = 31;
+    } else if(b->landingFrames) b->landingFrames--;
     else if(b->closeUpFrames) b->closeUpFrames--;
     else if(b->rushFrames) return advance_finisher(game,true,false);
     else b->counterFrames--;

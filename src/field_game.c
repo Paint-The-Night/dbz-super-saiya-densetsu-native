@@ -1882,8 +1882,14 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       unsigned event = frieza_encounter(&game->battle.frieza, map, game->flags, game->frame);
       if(event) return start_event(game, event);
     }
+    bool airborneEarth = map == 0 && field->player.flying;
+    /* During the 32-frame transition the field wait keeps running.
+     * Both northbound flight traces measured 8,485 iterations before
+     * the loader took over. Loading itself consumes no wait draws.
+     * Account for this before setup so skipping the view is harmless. */
+    if(airborneEarth) advance_waits(&game->battle.rng,8485);
     if(!start_field_battle(game, update.group)) return false;
-    if(map == 0 && field->player.flying && game->battle.encounter.opening == STANDARD_OPENING) {
+    if(airborneEarth && game->battle.encounter.opening == STANDARD_OPENING) {
       game->battle.arrival.active = true;
       animate_earth_water(&game->background,flight_art_frame(game));
     }
