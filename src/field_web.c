@@ -39,7 +39,7 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
 }
 
 unsigned field_location(void) {
-  if(game.ending) return game.endingTick >= END_TITLE_TICK ? 203 : 201;
+  if(game.ending) return game.endingTick >= ending_duration(game.endingCast) ? 203 : 201;
   if(game.pursuit.active) return 10;
   if(game.event.active && game.event.cursor.event == 46 &&
      (game.event.intro.active || game.battle.encounter.phase == NO_BATTLE)) return 186;

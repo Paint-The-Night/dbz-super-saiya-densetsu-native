@@ -1,5 +1,6 @@
 #include "field_game.h"
 #include "engine/growth.h"
+#include "engine/ending.h"
 
 bool enter_battle_region(FieldGame *game) {
   FieldBattle *b = &game->battle;
@@ -19,7 +20,7 @@ bool enter_battle_region(FieldGame *game) {
 
 bool start_field_battle(FieldGame *game, unsigned group) {
   FieldBattle *b = &game->battle;
-  if(game->event.intro.active) {
+  if(group == 111 || game->event.intro.active) {
     /* The alternate approach enters battle through a screen transition,
      * bypassing the ordinary encounter roll. */
     if(!begin_group_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
@@ -184,6 +185,11 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     if(battle->phase == DEFEAT) return start_field_game(game);
     BattlePhase outcome = battle->phase;
     if(!return_to_field(battle, &b->party, &b->rules.deck, &b->rng, game->tick)) return false;
+    if(battle->group == 111 && game->endingTick == VEGETA_DUEL_TICK) {
+      game->ending = true;
+      game->endingTick = HOMECOMING_TICK;
+      return true;
+    }
     if(game->training.trainingMatch) return finish_field_training(game, outcome);
     if(game->event.active && game->event.cursor.awaitingBattle) {
       game->event.partyCount = story_party_count(&b->party);

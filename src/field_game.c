@@ -1575,8 +1575,17 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
   if(game->ending) {
-    if(game->endingTick < END_TITLE_TICK) game->endingTick++;
-    else if(controls.interact) return start_field_game(game);
+    if(game->endingTick < ending_duration(game->endingCast)) {
+      game->endingTick++;
+      if(game->endingTick == VEGETA_DUEL_TICK) {
+        FieldBattle *battle = &game->battle;
+        uint8_t count = story_party_count(&battle->party);
+        StoryCommand leave = {.op=STORY_REMOVE_HERO,.value=PATH_VEGETA};
+        if(!apply_story_party(&battle->party, battle_rules(&battle->rules), leave, &count) ||
+           !start_field_battle(game, 111)) return false;
+        game->ending = false;
+      }
+    } else if(controls.interact) return start_field_game(game);
     return true;
   }
   game->frame++;

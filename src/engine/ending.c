@@ -109,13 +109,11 @@ bool draw_credits(CreditPage tiles, unsigned page) {
 
 /* One character every eight ticks. A second line break holds the
  * finished page for 128 ticks before the next passage starts. */
-bool victory_caption(TextPage *page, unsigned tick) {
+bool ending_caption(TextPage *page, EndingPassage passage, unsigned elapsed) {
   uint8_t bytes[384];
-  size_t n = encode_ending(bytes, sizeof bytes-1, ENDING_VICTORY);
+  size_t n = encode_ending(bytes, sizeof bytes-1, passage);
   if(!page || !n) return false;
   memset(page, 0, sizeof *page);
-  if(tick < 256) return true;
-  unsigned elapsed = tick-256;
   size_t start = 0;
   for(size_t i = 0; i < n; i++) {
     if(bytes[i] != 255 || (bytes[i+1] && bytes[i+1] != 255)) continue;

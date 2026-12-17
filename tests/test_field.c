@@ -1310,7 +1310,7 @@ static void check_ending(FieldGame *game) {
   for(unsigned i = 0; i < POINT_COUNT(frames); i++) {
     while(game->endingTick < frames[i].tick) {
       TextPage text;
-      CHECK(victory_caption(&text, game->endingTick));
+      if(game->endingTick >= 256) CHECK(ending_caption(&text, ENDING_VICTORY, game->endingTick-256));
       CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE}));
     }
     check_screen(game, frames[i].digest);
@@ -1351,6 +1351,57 @@ static void check_super_saiyan(const FieldGame *original) {
   }
   CHECK(game.ending && !!(game.endingCast&VEGETA_CHALLENGE) == vegeta);
   CHECK(game.battle.party.heroes[0].type == F_GOKU59);
+  if(!vegeta) return;
+  /* The reference recording enabled the full cast. Restore the actual
+   * party mask before playing through the duel. */
+  static const struct { unsigned tick; const char *digest; } frames[] = {
+    { 8161,"36c51aed5711722cceb5fdb72c0f39af83ffdf9ee32452c7eeca8b295fc944ae"},
+    { 8761,"51e985842ed110de80f39a255b927e9f5dc98aec54bb874c7c8085cd596e170d"},
+    { 9461,"f1b7f083e9ef3ea9f835178a1802d49947e8aca22d12c432a599030333f2ed20"},
+    {10161,"cba337b9f32b61691572580b3c265c0a4a426782b4e0483828f94d653d144c65"},
+    {10761,"5b762255fa1b9748b6aee7cfc82fe078ab8aef96b0b53383fcc9654148bc3890"},
+    {10961,"2ad7fd79df083bf4b99ee31ce85ccb6cbfb75db9beba677f7953e2896a72bc96"},
+    {11490,"c2deb5d2607003579a77b4bc13debe25b62b3fe707b0f2f9e8feafcab933ed13"},
+    {11790,"71a305624b4fdd09339b71072b1f3af6455be51ff9fb59bd16156df2d435f6bc"},
+    {11890,"220c116093ebe9710db9018832ac1a9f78e444dc5a3447f0d34d8a220df6419e"},
+    {12890,"3ebda3a08257e451545d99e38c30d061424331c9bb789d5f51067cdec3ad2f5b"},
+    {13190,"66414b760c69dc5d2ff8cae07c6be2c319fe5db0a2b54834e68be9ef8757a05f"},
+    {13490,"270b49130805ee3545c9a78cab39211a4b018add78fb47781481e9116b483e0f"},
+    {13890,"b1b9f5e90020ad7f8f38ad20e22fabe0af9d5aa7fdeef6f290e053f2cabc8c66"},
+  };
+  uint8_t cast = game.endingCast;
+  game.endingCast = 0xff;
+  for(unsigned i = 0; i < POINT_COUNT(frames); i++) {
+    game.endingTick = frames[i].tick;
+    check_screen(&game, frames[i].digest);
+  }
+  game.endingCast = cast;
+  game.endingTick = 0;
+  static FieldScreen screen;
+  while(game.ending) {
+    CHECK(game.endingTick < VEGETA_DUEL_TICK);
+    if(game.endingTick >= STANDOFF_TICK && !(game.endingTick%16))
+      CHECK(render_field_game(&game, screen));
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE}));
+  }
+  CHECK(fight->group == 111 && fight->phase == ENTER_COMMANDS);
+  CHECK(fight->enemies.slots[0].type == F_VEGETA75 && fight->storyEscape == ESCAPE_BLOCKED);
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    CHECK(!hero_available(&fight->heroes[i]) || fight->heroes[i].path != PATH_VEGETA);
+  CHECK(render_field_game(&game, screen));
+  fight->enemies.slots[0].power = fight->enemies.slots[0].hp = 1;
+  for(unsigned i = 0; i < 150 && !game.ending; i++) {
+    bool choose = fight->phase == ENTER_COMMANDS;
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.autoFight=choose,.interact=!choose}));
+  }
+  CHECK(game.ending && game.endingTick == HOMECOMING_TICK);
+  while(game.endingTick < RETURN_TITLE_TICK) {
+    if(!(game.endingTick%16)) CHECK(render_field_game(&game, screen));
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE}));
+  }
+  check_screen(&game, "293b4770b9f59f499286fa568dc1a22b00c77d2ddbc16581a4531d40af13d9c0");
+  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.interact=true}));
+  CHECK(!game.ending && game.objects.map == 0);
 }
 
 static void bring_goku_back(FieldGame *game) {

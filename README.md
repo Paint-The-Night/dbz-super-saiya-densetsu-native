@@ -294,9 +294,11 @@ In the reunited party’s fight with Frieza, Goku can turn Super Saiyan
 at level 47 if another fighter falls while Goku is still standing.
 He reaches level 48 with 800 HP, 189 Ki and 4,999,999 battle power.
 
-After victory, the standard epilogue plays automatically, followed by
-15 staff pages and the end title. Press Z at the title to start over.
-The alternate Vegeta ending is still in development.
+After victory, the epilogue and 15 staff pages play automatically.
+If Goku is Super Saiyan and Vegeta survives, keep watching after the
+credits. Vegeta leaves the party and challenges the remaining fighters.
+Defeat him to see the Capsule ship return to Kame House. Both endings
+let you press Z at the end title to start over.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards

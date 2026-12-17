@@ -15,11 +15,19 @@ typedef enum {
   ENDING_PASSAGES
 } EndingPassage;
 
-enum { END_TITLE_TICK = 8300 };
+enum {
+  STANDOFF_TICK = 8000, END_TITLE_TICK = 8300,
+  VEGETA_DUEL_TICK = 11229, HOMECOMING_TICK = 11230,
+  RETURN_TITLE_TICK = HOMECOMING_TICK + 2965
+};
+
+static inline unsigned ending_duration(uint8_t cast) {
+  return cast&VEGETA_CHALLENGE ? RETURN_TITLE_TICK : END_TITLE_TICK;
+}
 enum { CREDIT_PAGES = 15, CREDIT_ROWS = 8, CREDIT_COLUMNS = 24 };
 typedef uint16_t CreditPage[CREDIT_ROWS][CREDIT_COLUMNS];
 size_t encode_ending(uint8_t *out, size_t capacity, EndingPassage passage);
 bool draw_credits(CreditPage tiles, unsigned page);
 extern const uint8_t ending_arc[128];
-bool victory_caption(TextPage *page, unsigned tick);
+bool ending_caption(TextPage *page, EndingPassage passage, unsigned elapsed);
 #endif

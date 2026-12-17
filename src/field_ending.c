@@ -3,14 +3,17 @@
 #include "engine/graphics.h"
 #include <string.h>
 #include "ending_art.inc"
+#include "homecoming_art.inc"
 
 static void paint_strip(FieldScreen screen, int left, int top, unsigned width, unsigned height,
                         const char *pixels, const uint16_t *colors) {
   for(unsigned y = 0; y < height; y++, pixels += width+1) {
+    int dy = top+(int)y;
+    if(dy < 0 || dy >= FIELD_HEIGHT) continue;
     for(unsigned x = 0; x < width; x++) {
       int dx = left+(int)x;
       if(dx >= 0 && dx < FIELD_WIDTH && pixels[x] != '.')
-        color_pixel(screen[top+y][dx], colors[pixels[x]-'A']);
+        color_pixel(screen[dy][dx], colors[pixels[x]-'A']);
     }
   }
 }
@@ -63,10 +66,18 @@ static bool captions(const FieldGame *game, FieldScreen screen, unsigned tick) {
   static const uint16_t colors[][4] = {
     {0,0,0xc7f,0x7fff}, {0,0,0x7e8f,0x7fb7}, {0}, {0,0,0x3f3,0x288}
   };
-  if(tick < 256 || tick >= 7680) return true;
   TextPage text = {0};
-  if(tick < 3840) {
-    if(!victory_caption(&text, tick)) return false;
+  if(tick >= HOMECOMING_TICK) {
+    unsigned age = tick-HOMECOMING_TICK;
+    if(age < 108) return true;
+    EndingPassage passage = age < 864 ? ENDING_FAREWELL : age < 1780 ? ENDING_RIVALS : ENDING_PEACE;
+    unsigned start = age < 864 ? 108 : age < 1780 ? 864 : 1780;
+    if(!ending_caption(&text, passage, age-start)) return false;
+  } else if(tick >= 8160) {
+    if(!ending_caption(&text, ENDING_CHALLENGE, tick-8160)) return false;
+  } else if(tick < 256 || tick >= 7680) return true;
+  else if(tick < 3840) {
+    if(!ending_caption(&text, ENDING_VICTORY, tick-256)) return false;
   } else {
     CreditPage page;
     if(!draw_credits(page, (tick-3840)/256)) return false;
@@ -86,24 +97,109 @@ static bool captions(const FieldGame *game, FieldScreen screen, unsigned tick) {
   return true;
 }
 
+static void standoff(FieldScreen screen, unsigned tick, unsigned shift, uint8_t cast) {
+  if(cast&HOME_GOKU) PAINT(hoverGoku,101-(int)shift,41+bob(tick+16)/2);
+  if(cast&HOME_GOHAN) PAINT(hoverGohan,96-(int)shift,63+bob(tick));
+  int y = 48+bob(tick+70)/2;
+  if(tick >= 10368) PAINT(goldVegeta,251-(int)shift,y);
+  else PAINT(hoverVegeta,251-(int)shift,y);
+}
+
+/* The star field wraps at the edge of the 256-pixel screen.
+ * Each wrap advances the row deterministically until the original
+ * random timing is available. */
+static void star_field(FieldScreen screen, unsigned elapsed) {
+  static const uint16_t colors[] = {0x7fff,0x7f64,0x7de4};
+  static const struct { uint8_t x, y, speed, tile; } stars[] = {
+    {154,177,4,3}, {132,203,3,2}, {255,32,2,1}, {137,27,1,0},
+    {146,158,4,5}, {188,29,3,4}, {119,13,2,3}, {65,161,1,2},
+    {138,63,4,1}, {244,232,3,0}, {239,78,2,5}, {130,100,4,3},
+    {44,230,3,2}, {103,35,2,1}, {177,84,1,0}
+  };
+  for(unsigned i = 0; i < sizeof stars/sizeof *stars; i++) {
+    unsigned distance = stars[i].x + elapsed*stars[i].speed/2;
+    unsigned left = (distance+3)%256;
+    unsigned top = (stars[i].y+4+97*(distance/256))%256;
+    unsigned width = stars[i].tile < 3 ? 2 : 1;
+    for(unsigned y = top; y < top+width; y++)
+      for(unsigned x = left; x < left+width; x++)
+        if(x >= 53 && x < 203 && y >= 29 && y < 147)
+          color_pixel(screen[y][x], colors[stars[i].tile%3]);
+  }
+}
+
+static void homecoming(FieldScreen screen, int age) {
+  if(age >= 1638 && age < 1778) {
+    PAINT(distantIsland,24,16);
+    int top = 7+(age-1638)/4;
+    unsigned clipped = top < 21 ? 21-top : 0;
+    paint_strip(screen,64,top+(int)clipped,16,16-clipped,capsuleDistant[clipped],
+                capsuleDistantColors);
+    return;
+  }
+  bool earth = age >= 1778;
+  if(age < 850 || earth) {
+    int scroll = earth ? age-1883 : 664-age;
+    if(scroll > 109) scroll = 109;
+    if(scroll < (earth ? -3 : -28)) scroll = earth ? -3 : -28;
+    for(int y = 29; y < 147; y++)
+      for(int x = 0; x < 150; x++) {
+        uint16_t ink = earth ? earthSkyColors[earthSky[y+scroll][x]-'A']
+                             : namekSkyColors[namekSky[y+scroll][x]-'A'];
+        color_pixel(screen[y][53+x], ink);
+      }
+    if(age < 364 || age >= 2339) PAINT(capsuleParked,88,65);
+    else {
+      if(scroll >= 85) PAINT(landingShadow,95,(earth ? 232 : 231)-scroll);
+      if(age < 588 || age >= 1891) {
+        PAINT(capsuleLift,96,earth && age < 2000 ? 67 : 65);
+      } else if(age < 620 || age >= 1859) {
+        PAINT(capsuleGear,96,earth ? age-1814 : 65);
+      } else {
+        int rise = earth ? 1879-age : 2*(age-693);
+        if(rise < 0) rise = 0;
+        if(rise < 100) PAINT(capsuleFlight,96,65-rise);
+      }
+    }
+  } else {
+    star_field(screen, age-850);
+    PAINT(capsuleFlight,96,65);
+  }
+  for(int y = 0; y < 24; y++) memset(screen[y],0,sizeof screen[y]);
+  for(int y = 152; y < 160; y++) memset(screen[y],0,sizeof screen[y]);
+  PAINT(shipFrame,48,24);
+}
+
 bool render_ending(const FieldGame *game, FieldScreen screen) {
   memset(screen, 0, sizeof(FieldScreen));
   unsigned tick = game->endingTick;
-  if(tick >= END_TITLE_TICK) {
+  if(tick >= ending_duration(game->endingCast)) {
     PAINT(endTitle,24,88);
     return true;
   }
-  if(tick >= 8206) return true;
+  if(tick >= HOMECOMING_TICK) {
+    unsigned age = tick-HOMECOMING_TICK;
+    if(age >= 2805) return true;
+    homecoming(screen, age);
+    return captions(game, screen, tick);
+  }
+  bool challenge = (game->endingCast&VEGETA_CHALLENGE) && tick >= STANDOFF_TICK;
+  if(!challenge && tick >= 8206) return true;
+  unsigned shift = tick > 8062 ? (tick-8062)/2 : 0;
+  if(shift > 48) shift = 48;
   unsigned extra = tick > 7936 ? tick-7936+1 : 0;
+  unsigned foreground = challenge ? 126+shift : 2*tick+extra;
+  unsigned background = challenge ? 319+shift : tick+extra;
   for(unsigned y = 0; y < 126; y++)
     for(unsigned x = 29; x < 227; x++) {
-      char near = coast[y][(x+2*tick+extra)%512];
-      char far = horizon[y][(x+tick+extra)%512];
+      char near = coast[y][(x+foreground)%512];
+      char far = horizon[y][(x+background)%512];
       unsigned color = near != '.' ? coastColors[near-'A'] :
                        far != '.' ? horizonColors[far-'A'] : 0x0fa8;
       color_pixel(screen[29+y][x], color);
     }
-  fly_home(screen, tick, game->endingCast);
+  if(challenge) standoff(screen, tick, shift, game->endingCast);
+  else fly_home(screen, tick, game->endingCast);
   for(unsigned y = 29; y < 155; y++) {
     memset(screen[y], 0, 24*3);
     memset(&screen[y][232], 0, 24*3);

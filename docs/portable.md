@@ -1145,13 +1145,22 @@ the transformation animation. The field test lowers ally HP and power
 to provoke a casualty and weakens Frieza after the transformation.
 It checks the resulting cast with and without Vegeta in the party.
 
-### Standard ending and staff credits
+### Endings and staff credits
 
 Events 63 and 64 can both reach the epilogue. At victory, the party
 determines which characters fly past during the credits. The selector
 test compares all 256 party masks with both Goku forms against the
-routine at $00:96A9. The portable player currently shows the standard
-end card even if the selector enables Vegeta’s challenge.
+routine at $00:96A9. Super Saiyan Goku and a surviving Vegeta trigger
+the alternate route at the end of the roll. Vegeta leaves the party,
+then the player fights his Super Saiyan form in group 111. Escape is
+blocked. Victory starts the flight home from Namek.
+
+The field test runs through the challenge with weakened enemies, checks
+that Vegeta cannot fight on both sides and verifies the restart. It also
+checks 13 frames against a reference recording with the full cast enabled.
+The ship uses separate poses for flight, landing gear and the parked
+craft. The stars follow deterministic paths and the original palette
+fades are incomplete.
 
 The player scrolls the scenery and draws the cast from indexed art.
 The cartridge builder encodes the five Japanese passages and compresses
