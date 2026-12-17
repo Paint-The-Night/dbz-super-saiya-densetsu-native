@@ -1,4 +1,7 @@
 #include "field_strip.h"
+#include "engine/ending.h"
+#include "engine/random.h"
+#include "nimbus_art.inc"
 #include <string.h>
 
 typedef struct { uint8_t x, y, mask; } Streak;
@@ -22,7 +25,7 @@ static FlightPose interpolate(const FlightPose *path, unsigned tick) {
 
 bool start_title(FieldGame *game) {
   if(!start_field_game(game)) return false;
-  game->opening = TITLE_SCREEN;
+  game->opening = CLOUD_FLIGHT;
   return true;
 }
 
@@ -33,6 +36,12 @@ void step_opening(FieldGame *game, FieldControls controls) {
   }
   game->openingTick++;
   switch(game->opening) {
+    case CLOUD_FLIGHT:
+      if(controls.interact || game->openingTick >= 1025) {
+        game->opening = TITLE_SCREEN;
+        game->openingTick = 0;
+      }
+      break;
     case TITLE_SCREEN:
       if(controls.interact) {
         game->opening = RADITZ_ARRIVES;
@@ -104,20 +113,109 @@ static void speed_lines(FieldScreen screen, unsigned tick) {
   }
 }
 
-/* Rotate and zoom around a moving focal point. The SNES rounds each
- * scanline's starting position down to a quarter pixel. */
+/* Sample a plane using the console's quarter-pixel scanline rounding.
+ * The horizontal and vertical offsets are relative to the pivot. */
+static void project_row(FieldScreen screen, int y, int scale, int tilt, int h, int v,
+                        int originX, int originY, int width, int height,
+                        const char *art, const uint16_t *colors) {
+  int u = originX*256 + ((scale*h)&~63) + ((tilt*y)&~63) + ((tilt*v)&~63);
+  int w = originY*256 + ((-tilt*h)&~63) + ((scale*y)&~63) + ((scale*v)&~63);
+  for(int x = 0; x < FIELD_WIDTH; x++, u += scale, w -= tilt) {
+    if(u < 0 || w < 0 || u >= width*256 || w >= height*256) continue;
+    char ink = art[(w/256)*(width+1)+u/256];
+    if(ink != '.') color_pixel(screen[y][x],colors[ink-'A']);
+  }
+}
+
 static void fly_in(FieldScreen screen, FlightPose pose) {
-  int a = pose.scale, b = pose.tilt;
   int cx = pose.centerX, cy = 256-cx;
-  int h = pose.panX-cx, v = pose.panY-cy;
-  for(int y = 1; y < FIELD_HEIGHT; y++) {
-    int u = (cx-90)*256 + ((a*h)&~63) + ((b*y)&~63) + ((b*v)&~63);
-    int w = (cy-88)*256 + ((-b*h)&~63) + ((a*y)&~63) + ((a*v)&~63);
-    for(int x = 0; x < FIELD_WIDTH; x++, u += a, w -= b) {
-      if(u < 0 || w < 0 || u >= 90*256 || w >= 49*256) continue;
-      char ink = raditz[w/256][u/256];
-      if(ink != '.') color_pixel(screen[y][x],raditzColors[ink-'A']);
+  for(int y = 1; y < FIELD_HEIGHT; y++)
+    project_row(screen,y,pose.scale,pose.tilt,pose.panX-cx,pose.panY-cy,
+                cx-90,cy-88,90,49,(const char *)raditz,raditzColors);
+}
+
+static int sine(unsigned angle) {
+  int value = ending_arc[angle&127];
+  return angle&128 ? -value : value;
+}
+
+/* Omit entire 16-pixel sprite rows that start above the display. */
+static void cloud_strip(FieldScreen screen, int x, int y, int size,
+                        const char *pixels, const uint16_t *colors) {
+  if(y < 1) {
+    int skip = (1-y+15)/16*16;
+    if(skip >= size) return;
+    paint_strip(screen,x,y+skip,size,size-skip,pixels+skip*(size+1),colors);
+    return;
+  }
+  paint_strip(screen,x,y,size,size,pixels,colors);
+}
+
+#define CLOUD(art,x,y) cloud_strip(screen,x,y,COUNT(art),(const char *)art,art##Colors)
+
+/* A cloud appears every four frames, with a rest after every fifth
+ * launch. Its angle comes from the low byte of the opening random stream. */
+static void clouds(FieldScreen screen, unsigned tick, bool extraUpdate) {
+  if(tick < 8) return;
+  unsigned elapsed = tick-8;
+  uint16_t seed = 148;
+  for(unsigned launch = 0; launch <= elapsed/4 && launch < 173; launch++) {
+    if(launch%6 == 5) continue;
+    unsigned angle = (uint8_t)-seed;
+    next_random(&seed);
+    unsigned age = elapsed-4*launch;
+    if(age >= 12) continue;
+    /* A held update when the riders arrive and a double update when
+     * they leave affect only clouds that are already in flight. */
+    int motion = (int)age;
+    unsigned born = 8+4*launch;
+    if(tick >= 509 && born < 509) {
+      motion--;
+    } else if(extraUpdate && born < 573) motion++;
+    int radius = 120-8*motion;
+    int x = 128+sine(angle+64)*radius/256;
+    int y = 121+sine(angle)*radius/256;
+    switch(age/2) {
+      case 0: CLOUD(cloud0,x-32,y-32); break;
+      case 1: CLOUD(cloud1,x-24,y-24); break;
+      case 2: CLOUD(cloud2,x-20,y-20); break;
+      case 3: CLOUD(cloud3,x-16,y-16); break;
+      case 4: CLOUD(cloud4,x-8,y-8); break;
+      case 5: CLOUD(cloud5,x-8,y-4); break;
     }
+  }
+}
+
+static int zoom(int scale, unsigned frames) {
+  while(frames--) scale -= scale/16+4;
+  return scale;
+}
+
+static void riders(FieldScreen screen, unsigned tick) {
+  if(tick < 446 || tick >= 598) return;
+  int scale = 264, tilt = 0;
+  if(tick < 507) scale = zoom(16384,tick-446);
+  else if(tick == 540) scale = 256;
+  else if(tick > 540 && tick < 572) {
+    unsigned angle = (tick-541)*8;
+    scale = sine(angle+64);
+    tilt = sine(angle);
+  } else if(tick >= 572) scale = zoom(264,tick-572);
+  for(int y = 1; y < FIELD_HEIGHT; y++)
+    project_row(screen,y,scale,tilt,-128,-120,32,48,72,86,(const char *)nimbus,nimbusColors);
+}
+
+/* The logo flies up from the horizon. Decrease the slope of the depth
+ * plane until every row has the same scale, then slide the logo up. */
+static void rising_logo(FieldScreen screen, int tick) {
+  int pitch = tick < 136 ? 20 : tick < 156 ? 156-tick : 0;
+  int pivot = 164+(tick < 127 ? 4*(127-tick) : 0);
+  int pan = tick < 128 ? 4*(128-tick) : tick < 165 ? 0 : tick < 229 ? tick-165 : 64;
+  for(int y = 1; y < FIELD_HEIGHT; y++) {
+    int depth = 64+(y-169)*pitch/16;
+    if(depth <= 0) continue;
+    project_row(screen,y,16384/depth,0,-128,pan-pivot,95,pivot-80,
+                199,109,(const char *)logo,unlitColors);
   }
 }
 
@@ -168,7 +266,7 @@ bool render_opening(const FieldGame *game, FieldScreen screen) {
     20083,17969,15855,17969,20081,22193,24241,26355,28469,30583,32697,30583,28469
   };
   unsigned tick = game->openingTick;
-  bool logoScene = game->opening == TITLE_SCREEN;
+  bool logoScene = game->opening == TITLE_SCREEN || game->opening == CLOUD_FLIGHT;
   unsigned background = logoScene ? 31744 : 30583;
   if(game->opening == RADITZ_ARRIVES && tick < 84) {
     unsigned phase = (tick+5)%16;
@@ -180,7 +278,14 @@ bool render_opening(const FieldGame *game, FieldScreen screen) {
   for(int y = 1; y < FIELD_HEIGHT; y++)
     for(int x = 0; x < FIELD_WIDTH; x++)
       color_pixel(screen[y][x],background);
-  if(logoScene) title(screen,tick);
+  if(game->opening == CLOUD_FLIGHT) {
+    if(tick < 760) {
+      clouds(screen,tick,tick >= 573);
+      if(tick == 573) clouds(screen,tick,false);
+      if(tick) riders(screen,tick-1);
+      memset(screen[0],0,sizeof screen[0]);
+    } else rising_logo(screen,(int)tick-761);
+  } else if(logoScene) title(screen,tick);
   else {
     if(game->opening != RADITZ_DEPARTS)
       speed_lines(screen,tick + (game->opening == OPENING_STORY ? 0 : 6));

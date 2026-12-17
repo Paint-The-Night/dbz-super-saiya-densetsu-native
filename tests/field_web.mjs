@@ -28,6 +28,10 @@ function step(direction = 0, pressed = 0) {
 }
 
 assert.ok(api.field_title());
+assert.equal(api.field_location(), 206);
+for(let i = 0; i < 560; i++) step();
+frame('907288f41e9ac72c6e48d7e32dc1ecb8c115939f65a888bca94f9e2f6645bd88');
+step(0, 16);
 assert.equal(api.field_location(), 204);
 assert.equal(api.field_save(0), 0);
 for(let i = 0; i < 164; i++) step();

@@ -17,9 +17,12 @@ this route comes from C. Defeat starts a fresh session.
 The SDL frontend in `src/field_main.c` supplies one `FieldControls` per
 update and presents a 256 by 240 RGB image. Its 60 Hz clock is approximate.
 
-The player starts at the title animation reached by pressing Start during
-the cloud sequence. It waits there for input. The cloud flight and idle
-demo are still missing. `src/field_opening.c` animates separate logo layers,
+The player opens with Goku and Gohan on the Flying Nimbus. The cloud
+paths use the same sine table as the ending and a separate random seed.
+The logo rises from the horizon using a depth calculation per scanline.
+The native test compares all 1,025 frames before the title animation
+against a digest from the original game without controller input.
+Confirm skips the flight. The title waits for input without the idle demo. `src/field_opening.c` animates separate logo layers,
 projects Raditz with interpolated scale and rotation, and draws messages
 692–694 with the shared font and portraits. Confirm advances the current
 scene immediately. Back skips to Earth. The original display sometimes

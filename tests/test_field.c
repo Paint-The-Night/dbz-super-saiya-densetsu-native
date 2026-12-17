@@ -2975,8 +2975,27 @@ static void test_field_battles(void) {
   CHECK(victories && retreats && escapes && failures);
 }
 
-/* Cartridge captures with tests/start-game.inputs. The standalone
- * entry skips the clouds and cuts directly from the title to the zoom. */
+/* With no controller input the cartridge displays the cloud flight and
+ * logo projection on frames 190 through 1214. Hash the sequence of
+ * lowercase RGB frame digests so the test needs no external image files. */
+static void test_cloud_flight(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  static uint8_t hashes[1025*64+1];
+  char digest[65];
+  CHECK(start_title(&game));
+  for(unsigned tick = 0; tick < 1025; tick++) {
+    CHECK(game.opening == CLOUD_FLIGHT);
+    CHECK(render_field_game(&game,screen));
+    dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*tick);
+    CHECK(step_field_game(&game,(FieldControls){0}));
+  }
+  dbz_sha256(hashes,sizeof hashes-1,digest);
+  CHECK(!strcmp(digest,"e261bb16427bca709e6e7b61992bfecadecc08ca59c5998e1256dad36ffdee8a"));
+  CHECK(game.opening == TITLE_SCREEN && !game.openingTick);
+}
+
+/* Cartridge captures with tests/start-game.inputs, skipping the flight. */
 static void test_opening(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -3010,6 +3029,7 @@ static void test_opening(void) {
   };
   CHECK(start_title(&game));
   CHECK(!save_field(&game,&battery,0));
+  CHECK(step_field_game(&game,confirm) && game.opening == TITLE_SCREEN);
   unsigned sample = 0;
   for(int frame = 336; frame <= 1594; frame++) {
     if(frame == 600) frame = 630;
@@ -3029,6 +3049,7 @@ static void test_opening(void) {
 }
 
 int main(void) {
+  test_cloud_flight();
   test_opening();
   test_field_saves();
   test_cave_player();

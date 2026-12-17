@@ -129,7 +129,7 @@ typedef struct {
   } bag;
   uint16_t balance;
   uint8_t flags[STORY_BYTES], signalTimer;
-  enum { PLAYING, TITLE_SCREEN, RADITZ_ARRIVES, OPENING_STORY, RADITZ_DEPARTS } opening;
+  enum { PLAYING, CLOUD_FLIGHT, TITLE_SCREEN, RADITZ_ARRIVES, OPENING_STORY, RADITZ_DEPARTS } opening;
   unsigned openingTick, pageTick, openingPage;
   bool ending;
   uint8_t endingCast;

@@ -71,8 +71,8 @@ the three slots in `Paint-The-Night/dbz-field/field-v1.sav` under the SDL
 preferences directory (normally `~/.local/share`). These are standalone
 player saves. Keep them separate from emulator battery files.
 
-Press Z at the title and again to advance each of the three opening
-pages. X skips straight to the island beside Kame House. You can also
+Press Z to skip the cloud flight, start at the title screen and advance
+each of the three opening pages. X skips straight to the island beside Kame House. You can also
 load a save from the title. Walk a few pixels down and
 then right to the door. Face up and press Z. Speak to the three
 occupants to collect two support cards and 40 credits. The route
