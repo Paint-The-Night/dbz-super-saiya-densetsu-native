@@ -1014,7 +1014,35 @@ The direct approach leaves Burter alive. Walking out defeats both and
 flying out leaves Jeice alive with these inputs. The outcome depends
 on battle order and damage. The ROM test exercises $03:F4AE at 16
 boundary points under 128 combinations of flags, flight, animation and event state.
-It includes the ship trigger for event 50, whose scene is still pending.
+It includes the ship trigger for event 50 and the flag check for event 52.
+
+### Captain Ginyu and the healing chamber
+
+The trigger near the ship starts event 50. Flag 18 brings Goku in
+before script 240. Group 81 pits Goku alone against Captain Ginyu.
+The captain survives lethal damage with 1 HP. At $05:9EC1 the original
+forces Body Change in that state. The portable battle performs the
+exchange on the captain’s action. It uses a single result screen in
+place of the attack animation.
+
+The ROM test runs $05:D28D with 64 pairs of fighter records. The two
+bodies exchange type, level, power, HP and Ki including their limits.
+The hero in Ginyu’s body gets 10 HP. Ratings, experience and the
+field save stay separate. The test runs $03:FD64 for seven positions
+of Goku in the party, four survivor masks and both exchange states.
+Group 79 pairs Ginyu in Goku’s body with Jeice, group 80 with Burter.
+If both fell, the original still chooses Jeice. The equivalents without
+an exchange are groups 104 and 105. A second trace with Goku weakened
+to 1 HP and 1 power confirmed that losing the duel goes to group 104
+when Jeice is selected.
+
+The field test jumps to the ship coordinates after each of the three
+previous battle outcomes. It runs the duel and rematch, checks the
+one-star Dragon Ball and follows scripts 163–165 through the chamber.
+Scene 17 uses the original room layouts and indexed object art. The
+carry animation uses a fixed pose and simplified movement. The Rev 1
+trace used reduced enemy HP, boosted ally power in the second fight
+and a forced approach to the ship to isolate the story sequence.
 
 ### Screen actors
 

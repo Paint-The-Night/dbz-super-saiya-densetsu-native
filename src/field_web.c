@@ -52,7 +52,10 @@ unsigned field_location(void) {
     if(game.flags[3]&8) return 185;
     return game.flags[0]&8 ? 184 : 176;
   }
-  if(game.objects.map == 16) return game.flags[3]&128 ? 191 : 187;
+  if(game.objects.map == 16) {
+    if(game.flags[4]&4) return 192;
+    return game.flags[3]&128 ? 191 : 187;
+  }
   if(game.flags[0]&4) {
     if(game.objects.map == 19) return 188;
     if(game.objects.map == 15) return 189;

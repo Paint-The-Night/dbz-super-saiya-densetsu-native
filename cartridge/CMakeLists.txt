@@ -9,7 +9,7 @@ target_link_libraries(dbz-rebuild PRIVATE dbz_engine)
 add_custom_command(OUTPUT sections.bin
   COMMAND "${CA65}" "${CMAKE_CURRENT_SOURCE_DIR}/startup.s" -o startup.o
   COMMAND "${LD65}" -C "${CMAKE_CURRENT_SOURCE_DIR}/rev1.cfg" -o sections.bin startup.o
-  DEPENDS startup.s display.s hand.s training.s field_events.s walker_event.s room_entry.s raditz.s chapters.s sparring.s arrival.s rev1.cfg
+  DEPENDS startup.s display.s hand.s training.s field_events.s walker_event.s room_entry.s raditz.s chapters.s sparring.s arrival.s ginyu.s rev1.cfg
   BYPRODUCTS startup.o VERBATIM)
 add_custom_target(cartridge-sections ALL DEPENDS sections.bin)
 

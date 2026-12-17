@@ -90,6 +90,8 @@ static bool execute_turn(FieldBattle *b) {
   input.followUp = next_random(&b->rng.first);
   input.counter = next_random(&b->rng.second);
   if(!play_turn(&b->encounter, &b->rng, input, &b->last)) return false;
+  if(b->encounter.phase == BODY_CHANGED &&
+     !load_enemy_art(&b->art[0], b->encounter.enemies.slots[0].type)) return false;
   b->resolved = b->last.actor.side != ROUND_OVER;
   return true;
 }
@@ -119,6 +121,16 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
         battle->menu.step = CHOOSE_CARD;
       }
       return true;
+    }
+    if(game->event.active && game->event.cursor.event == 50 && battle->group == 81 &&
+       (battle->phase == BODY_CHANGED || battle->phase == DEFEAT)) {
+      unsigned group = ginyu_rematch(&b->party, game->flags, battle->phase == BODY_CHANGED);
+      if(!group) return false;
+      game->event.cursor.group = group;
+      game->field.player.position = (WorldPoint){1976,856};
+      game->field.camera.position = (WorldPoint){1848,736};
+      battle->phase = NO_BATTLE;
+      return refresh_walkers(&game->objects, -1, game->flags) && start_field_battle(game, group);
     }
     if(battle->phase == DEFEAT && game->event.active && game->event.cursor.event == 69)
       return start_field_game(game);

@@ -353,7 +353,8 @@ bool draw_enemy_party(BattleImage *image, const EnemyParty *party,
     /* The standing pose raises its anchor two pixels toward the top
      * of the shape. Sprite Y denotes the scanline before the first row. */
     EnemyPosition anchor = catalog->types[enemy->type].anchor;
-    int left = enemy->position.x - anchor.x;
+    /* Jeice's horizontal offset is $fc (-4), not 252 pixels. */
+    int left = enemy->position.x - (int8_t)anchor.x;
     int top = enemy->position.y - anchor.y + 2 + 1;
     for(unsigned j = 0; j < sprite.count; j++) {
       EnemyPiece piece = sprite.pieces[j];

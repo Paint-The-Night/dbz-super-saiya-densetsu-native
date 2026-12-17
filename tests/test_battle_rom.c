@@ -1,3 +1,4 @@
+#include "engine/growth.h"
 #include "engine/roster.h"
 #include "engine/dialogue.h"
 #include "story_assets.h"
@@ -66,6 +67,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
       while(row <= count && read_byte(NULL, list+row) != ram[0x10]) row++;
       if(row > count) missingFamily = true;
     }
+    if(entry == 0x03fd64 && pc == 0x03e4f4) return; /* Party order ready for loading. */
     if(entry == 0x03f3a1 && pc == 0x0089ac) {
       CHECK(cpu.y == 0xd1);
       ram[0x25] = 1;
@@ -2430,6 +2432,58 @@ static void test_namek_return(void) {
   }
 }
 
+static void test_body_change(void) {
+  for(unsigned i = 0; i < 64; i++) {
+    memset(ram, 0, sizeof ram);
+    Encounter duel = {.rules=battle_rules(&check.assets),.group=81,.phase=TAKING_TURNS};
+    Hero goku = {.active=true,.type=i&1 ? F_GOKU58 : F_GOKU57,.path=PATH_GOKU,
+                 .level=15+i%30,.power=20000+i*13200,.maxHp=300+i,.hp=1+i*4,
+                 .maxKi=128+i,.ki=2*i,.rating=4,.experience=88000+i};
+    duel.heroes[0] = goku;
+    Enemy *captain = &duel.enemies.slots[0];
+    *captain = (Enemy){.type=F_GINYU,.present=true,.level=36,.hp=1+i,.maxHp=396,
+                       .ki=300-i,.maxKi=300,.power=120000,.school=4,.rating=3};
+    put_member(0x1400,goku);
+    put_member(0x1440,(Hero){.active=true,.type=captain->type,.level=captain->level,
+                             .hp=captain->hp,.maxHp=captain->maxHp,.ki=captain->ki,
+                             .maxKi=captain->maxKi,.power=captain->power,.rating=captain->rating});
+    ram[0x1440] = 0x40;
+    ram[0x141b] = check.assets.catalog.types[goku.type].school;
+    ram[0x145b] = captain->school;
+    run_effect(0xd28d, 0, 0xdd51);
+    CHECK(change_ginyu_bodies(&duel) && duel.phase == BODY_CHANGED);
+    compare_member(0x1400,duel.heroes[0]);
+    compare_member(0x1440,(Hero){.active=true,.type=captain->type,.level=captain->level,
+                                 .hp=captain->hp,.maxHp=captain->maxHp,.ki=captain->ki,
+                                 .maxKi=captain->maxKi,.power=captain->power,.rating=captain->rating});
+    CHECK(captain->school == ram[0x145b] && ram[0x15f1] == 2);
+  }
+  for(unsigned mask = 0; mask < 8; mask++) {
+    for(unsigned slot = 0; slot < 7; slot++) {
+      memset(ram, 0, sizeof ram);
+      FieldParty party = {.previousCount=7};
+      for(unsigned i = 0; i < 7; i++) {
+        unsigned path = i == slot ? 0 : i < slot ? i+1 : i;
+        party.previousOrder[i] = ram[0x190+i] = path;
+        party.saved[path] = (Hero){.active=true,.path=path,.hp=1};
+      }
+      ram[0x197] = 255;
+      uint8_t flags[32] = {0};
+      flags[3] = ram[0x173] = 0xc8 | ((mask&3)<<4);
+      ram[0x1648] = 128;
+      ram[0x1d8] = 50;
+      ram[0xea3] = 81;
+      ram[0x15fa] = 0x81;
+      ram[0x15f1] = mask&4 ? 2 : 0;
+      run(0x03fd64);
+      CHECK(ginyu_rematch(&party, flags, mask&4) == ram[0xea3]);
+      CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+      CHECK(party.previousCount == ram[0x1bb] && party.previousCount == 6);
+      for(unsigned i = 0; i < 6; i++) CHECK(party.heroes[i].path == ram[0x190+i]);
+    }
+  }
+}
+
 static void test_ginyu_triggers(void) {
   static const WorldPoint edges[] = {
     {383,2048},{384,2048},{1407,2048},{1408,2048},{896,1535},{896,1536},{896,2559},{896,2560},
@@ -2685,6 +2739,7 @@ int main(int argc, char **argv) {
   test_namek_return();
   test_ginyu_arrival();
   test_ginyu_triggers();
+  test_body_change();
   test_capsule_arrival();
   test_namek_arrival();
   test_namek_triggers();

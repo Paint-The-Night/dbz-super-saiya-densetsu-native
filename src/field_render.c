@@ -41,6 +41,7 @@ static void box(BattleImage *image, unsigned x, unsigned y, unsigned w, unsigned
 
 static const char *hero_name(const Hero *hero) {
   switch(hero->type) {
+    case F_GINYU: return "GINYU";
     case F_GOKU: case F_GOKU57: case F_GOKU58: return "GOKU";
     case F_GOHAN: case F_GOHAN66: return "GOHAN";
     case F_PICCOLO: return "PICCOLO";
@@ -139,6 +140,7 @@ static void describe_battle(const FieldBattle *b, char line[48]) {
   if(b->failedEscape) { strcpy(line, "RUN FAILED   CARDS WEAKENED"); return; }
   if(b->rejected) { strcpy(line, "UNAVAILABLE   X BACK"); return; }
   switch(battle->phase) {
+    case BODY_CHANGED: strcpy(line, "BODY CHANGE   Z REJOIN PARTY"); return;
     case VICTORY: snprintf(line, 48, "VICTORY   +%u EXP   Z RETURN", battle->rewards.experience); return;
     case ENEMY_FLED:
       if(battle->group == 78)
@@ -147,6 +149,7 @@ static void describe_battle(const FieldBattle *b, char line[48]) {
       return;
     case PARTY_ESCAPED: strcpy(line, "ESCAPED   Z RETURN"); return;
     case DEFEAT:
+      if(battle->group == 81) { strcpy(line, "GOKU FALLS   Z REJOIN PARTY"); return; }
       strcpy(line, battle->group == 29 ? "TRAINING ENDED   Z RETURN" : "DEFEAT   Z RESTART");
       return;
     case TAKING_TURNS: strcpy(line, "Z NEXT TURN"); return;
@@ -250,7 +253,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   line[40] = 0;
   box(&image, 0, 57, 256, 15, NAVY);
   print_line(&image, 128-3*strlen(line), 61, WHITE, line);
-  if(b->resolved) {
+  if(b->resolved && battle->phase != BODY_CHANGED && battle->phase != ENEMY_FLED) {
     const TurnResult *t = &b->last;
     const char *name = t->actor.side == ENEMY_TURN ? (gravity ? "GRAVITY" : "ENEMY") :
                        hero_name(&battle->heroes[t->actor.slot]);
@@ -535,6 +538,15 @@ static bool paint_snake_way(const FieldGame *game, FieldScreen screen, ActorFram
 /* The poses and camera positions are sampled at the dialogue stops.
  * The original moves the cast between these stops. */
 #include "engine/ginyu_art.inc"
+#include "engine/recovery_art.inc"
+
+static void draw_carried_goku(FieldScreen screen, unsigned x, unsigned y) {
+  for(unsigned v = 0; v < 24; v++)
+    for(unsigned u = 0; u < 24; u++) {
+      char ink = carryPixels[v][u];
+      if(ink != '.') color_pixel(screen[y+v][x+u], carryColors[ink-'A']);
+    }
+}
 
 static void paint_introduction(FieldScreen screen, unsigned member, unsigned tick) {
   /* The original zooms a single plane behind the white action lines. */
@@ -569,7 +581,32 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   ActorFrame frame = {0};
-  if(script >= 197 && script <= 201) {
+  if(script >= 163 && script <= 165) {
+    bool corridor = script == 163 && !game->talk.visible && game->tick;
+    WorldPoint camera = corridor || script == 164 ? (WorldPoint){0,0} : (WorldPoint){1856,776};
+    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+      terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
+                       FIELD_WIDTH, &screen[y][0][0]);
+    if(corridor) {
+      unsigned t = game->tick;
+      unsigned x = t < 16 ? 128 : t < 40 ? 144-t : t < 104 ? 104 : 208-t;
+      unsigned y = t < 16 ? 168-t : t < 40 ? 152 : t < 104 ? 192-t : 88;
+      draw_carried_goku(screen, x-16, y-15);
+      return true;
+    }
+    if(script == 164) {
+      for(unsigned y = 0; y < 104; y++)
+        for(unsigned x = 0; x < 64; x++) {
+          char ink = chamberPixels[y][x];
+          if(ink != '.') color_pixel(screen[52+y][96+x], chamberColors[ink-'A']);
+        }
+    } else {
+      if(!draw_field_objects(&frame, &game->actors, &game->objects,
+                             (WorldView){.camera=camera}, game->tick)) return false;
+      if(script == 163) draw_carried_goku(screen, 112, 105);
+      else draw_pose(&frame, &game->poses[4], 144, 72, 0, false, FIELD_HEIGHT, false);
+    }
+  } else if(script >= 197 && script <= 201) {
     paint_introduction(screen, script-197, game->tick);
   } else if(script == 105 || script == 160) {
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)

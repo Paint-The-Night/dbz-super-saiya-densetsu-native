@@ -264,7 +264,7 @@ static bool advance_chapter(FieldGame *game) {
   static const uint8_t scripts[][8] = {
     [1]={71,72,73}, [2]={87}, [3]={74,75}, [5]={140}, [6]={68},
     [7]={77,78,79}, [8]={86}, [9]={89}, [10]={99,100}, [11]={205}, [20]={88},
-    [15]={150,197,198,199,200,201,105}, [16]={159,160}
+    [15]={150,197,198,199,200,201,105}, [16]={159,160}, [17]={163,164,165}
   };
   unsigned index = game->chapter.index;
   if(index >= NARRATION_COUNT) return false;
@@ -312,7 +312,16 @@ static bool advance_chapter(FieldGame *game) {
   }
   unsigned script = scene == 4 ? 0 : scripts[scene][line];
   if(script) {
-    if(scene == 15 || scene == 16) {
+    if(scene == 17) {
+      game->tick = 0;
+      if(script == 164) {
+        if(!load_field_map(&game->terrain, 55) || !load_room_art(&game->background, 55)) return false;
+        for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
+      } else if(script == 165) {
+        if(!load_field_map(&game->terrain, map_variant(16, game->flags[19])) ||
+           !load_outdoor_art(&game->background, 16)) return false;
+      }
+    } else if(scene == 15 || scene == 16) {
       game->tick = 0;
     } else if(script == 205) {
       if(!load_enemy_art(&game->battle.art[0], F_VEGETA) ||
@@ -343,7 +352,15 @@ static bool advance_chapter(FieldGame *game) {
     game->pose = 6;
     return start_event(game, 47);
   }
-  if(scene == 10 || scene == 16) {
+  if(scene == 17) {
+    game->field.player.facing = FACE_DOWN;
+    game->pose = 4;
+    if(!select_field_appearance(&game->look, 16, -1, NULL, false) ||
+       !load_field_sprites(&game->sprites, game->look) ||
+       !load_player_poses(game->poses, game->look.playerKind) ||
+       !refresh_walkers(&game->objects, -1, game->flags) || !enter_battle_region(game)) return false;
+  }
+  if(scene == 10 || scene == 16 || scene == 17) {
     game->chapter.active = false;
     game->chapter.line = 0;
     return true;
@@ -393,7 +410,18 @@ static bool step_field_event(FieldGame *game) {
   FieldEvent *event = &game->event;
   ConversationView *talk = &game->talk;
   FieldBattle *battle = &game->battle;
-  if(game->chapter.active) return advance_chapter(game);
+  if(game->chapter.active) {
+    /* After the conversation outside, carry Goku through the ship. */
+    if(game->chapter.directScene == 17 && talk->cursor.script == 163 && game->tick < 136) {
+      if(!game->tick) {
+        if(!load_field_map(&game->terrain, 63) || !load_room_art(&game->background, 63)) return false;
+        for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
+      }
+      game->tick++;
+      return true;
+    }
+    return advance_chapter(game);
+  }
   if(event->group.active) {
     if(game->objects.map == 11) tick_fly_in(&event->group, &event->cast, game->tick++);
     else {
@@ -592,7 +620,10 @@ static bool step_field_event(FieldGame *game) {
     case STORY_CLEAR_PORTRAIT:
       talk->page.portrait = false;
       return true;
-    case STORY_RETURN_LEADER:
+    case STORY_RESET_RESULT:
+      /* A fresh battle creates its own result in begin_encounter. */
+      return true;
+    case STORY_SOLO_LEADER: case STORY_RETURN_LEADER:
     case STORY_SELECT_OPPONENT: case STORY_SAVE_OPPONENT:
       return apply_story_battle_state(&battle->story, &battle->party, cue, &event->partyCount,
                                       &battle->encounter.enemies.slots[0]);
@@ -611,7 +642,7 @@ static bool step_field_event(FieldGame *game) {
     case STORY_TRAIN_RESERVES:
       return train_story_reserves(&battle->story, &battle->party, battle_rules(&battle->rules));
     case STORY_REMOVE_HERO: case STORY_TRAIN_PARTY:
-    case STORY_RESTORE_HERO: case STORY_RECRUIT_PAIR:
+    case STORY_SNAPSHOT_PARTY: case STORY_RESTORE_HERO: case STORY_RECRUIT_PAIR:
     case STORY_SELECT_FIGHTERS: case STORY_RECALL_PARTY:
     case STORY_RECRUIT: case STORY_MOVE_GUEST_BACK:
     case STORY_REVIVE_LEADER: case STORY_TRAIN_HERO:
@@ -799,7 +830,7 @@ static bool step_field_event(FieldGame *game) {
       switch(cue.value) {
         case 1: game->chapter.index = 0; break;
         case 20: game->chapter.index = 5; break;
-        case 10: case 16: game->chapter.directScene = cue.value; break;
+        case 10: case 16: case 17: game->chapter.directScene = cue.value; break;
         case 8: game->chapter.index = 7; break;
         case 11: game->chapter.index = 17; break;
         case 7:
@@ -826,7 +857,14 @@ static bool step_field_event(FieldGame *game) {
              tick_card_offer(&talk->rescue, &game->inventory, 0, 0, &talk->page, game->cardNames.names);
     case STORY_DIALOGUE:
       *talk = (ConversationView){.cursor.script=cue.value,.offer=event->cursor.inserts[0],.held=FACE_NONE};
-      if(event->cursor.event == 30) {
+      if(event->cursor.event == 50 && cue.value == 240) {
+        unsigned partner = game->flags[3]&16 ? F_JEICE : F_BURTER;
+        if(!dialogue_insert(&talk->inserts[5], &talk->names[0], 0x8000 | partner)) return false;
+      } else if(event->cursor.event == 50 && cue.value == 94) {
+        game->flags[1] |= 16;
+        talk->offer = 0x4000 | CARD_ONE_STAR;
+        talk->inserts[5] = game->cardNames.names[CARD_ONE_STAR];
+      } else if(event->cursor.event == 30) {
         talk->reward = event->amount;
         if(!dialogue_insert(&talk->inserts[5], &talk->names[0], talk->offer)) return false;
       } else if(event->cursor.event == 28 || event->cursor.event == 45 || event->cursor.event == 81) {
@@ -1322,11 +1360,11 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     if(update.step.ground.event == 43 || (update.step.ground.enter && held == FACE_DOWN))
       return start_event(game, 43);
   }
-  if(map == 16 && !(game->flags[3]&128)) {
+  if(map == 16 && !(game->flags[4]&4)) {
     if(update.step.walker && update.step.contact.kind == CONTACT_EVENT && update.step.contact.target == 48)
       return start_event(game, 48);
-    if(ginyu_field_event(at, game->flags, field->player.flying, field->animating, false).event == 49)
-      return start_event(game, 49);
+    NamekTrigger trigger = ginyu_field_event(at, game->flags, field->player.flying, field->animating, false);
+    if(trigger.event) return start_event(game, trigger.event);
   }
   if(map == 11) {
     if((game->flags[0]&4) && !(game->flags[3]&8)) return start_event(game, 81);

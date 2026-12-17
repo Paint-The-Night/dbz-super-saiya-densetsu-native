@@ -23,7 +23,7 @@ typedef struct {
   bool ready;
 } RoundOrders;
 
-typedef enum { NO_BATTLE, ENTER_COMMANDS, TAKING_TURNS, NEED_CARDS, VICTORY, DEFEAT, ENEMY_FLED, PARTY_ESCAPED } BattlePhase;
+typedef enum { NO_BATTLE, ENTER_COMMANDS, TAKING_TURNS, NEED_CARDS, VICTORY, DEFEAT, ENEMY_FLED, PARTY_ESCAPED, BODY_CHANGED } BattlePhase;
 typedef enum { RADITZ_FREE, GOKU_COMMITTED, RADITZ_HELD, HOLD_BROKEN } RaditzPhase;
 typedef struct {
   RaditzPhase phase;
@@ -63,6 +63,9 @@ typedef struct {
   unsigned nextTarget;
   BattleRewards rewards;
 } Encounter;
+
+/* The duel ends with the two combatants in each other's bodies. */
+bool change_ginyu_bodies(Encounter *battle);
 
 /* Single-target AI. Move $2E may change if no hero is stronger.
  * Returns ALLY_SLOTS when no eligible target remains. */
@@ -170,6 +173,9 @@ typedef struct {
   unsigned reserveCount;
   uint32_t basePowers[GROWTH_PATHS];
 } StoryBattleState;
+
+/* Restore the waiting party without Goku and select the ship battle. */
+unsigned ginyu_rematch(FieldParty *party, uint8_t flags[32], bool changed);
 
 /* Event 17 stages a separate team for the other half of the battle.
  * The incoming roster and the departing team have independent counts. */

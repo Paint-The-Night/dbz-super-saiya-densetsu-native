@@ -451,6 +451,19 @@ static int restore_order(FieldParty *party, bool omitLeader) {
   return count;
 }
 
+/* $03:FD64 uses flag 28 even if the previous fight left no survivor. */
+unsigned ginyu_rematch(FieldParty *party, uint8_t flags[32], bool changed) {
+  FieldParty next = *party;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
+  if(restore_order(&next, true) <= 0) return 0;
+  unsigned group = changed ? 79 : 104;
+  if(!(flags[3]&16)) group++;
+  flags[1] |= 8;
+  flags[3] |= 0x30;
+  *party = next;
+  return group;
+}
+
 bool begin_ki_training(FieldParty *party, unsigned slot) {
   if(!party || slot >= ALLY_SLOTS) return false;
   const Hero trainee = party->heroes[slot];

@@ -1243,6 +1243,63 @@ static void piccolos_training(FieldGame *game) {
   }
 }
 
+static void face_captain(FieldGame *game) {
+  static FieldScreen screen;
+  game->field.player.position = (WorldPoint){1920,896};
+  game->field.camera.position = (WorldPoint){1792,776};
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE}));
+  CHECK(game->event.active && game->event.cursor.event == 50);
+  bool changed = false, duel = false, rematch = false, landing = false;
+  unsigned corridor = 0;
+  unsigned group = game->flags[3]&16 ? 79 : 80;
+  for(unsigned i = 0; i < 2000 && game->event.active; i++) {
+    FieldControls input = {.direction=FACE_NONE,.interact=true};
+    Encounter *fight = &game->battle.encounter;
+    if(game->talk.visible && game->talk.cursor.script == 365) landing = true;
+    if(game->chapter.directScene == 17 && game->talk.cursor.script == 163 &&
+       !game->talk.visible && game->tick) corridor++;
+    if(fight->phase != NO_BATTLE) {
+      if(fight->group == 81) {
+        if(!duel) {
+          CHECK(fight->heroes[0].path == PATH_GOKU && !fight->heroes[1].active);
+          CHECK(fight->enemies.slots[0].type == F_GINYU);
+          /* Losing before the exchange sends the waiting party against
+           * the original captain. Resume from the same duel afterward. */
+          static FieldGame start;
+          start = *game;
+          fight->phase = DEFEAT;
+          CHECK(step_field_game(game, input));
+          CHECK(fight->group == group+25 && fight->heroes[0].path == PATH_GOHAN);
+          CHECK(fight->enemies.slots[1].type == F_GINYU);
+          CHECK(render_field_game(game, screen));
+          *game = start;
+          duel = true;
+        }
+        if(fight->phase == BODY_CHANGED) {
+          CHECK(fight->heroes[0].type == F_GINYU && fight->heroes[0].hp == 10);
+          changed = true;
+        }
+      } else {
+        CHECK(fight->group == group && fight->heroes[0].path == PATH_GOHAN);
+        CHECK(fight->enemies.slots[1].type == F_GINYU98);
+        CHECK(fight->enemies.slots[2].type == (group == 79 ? F_JEICE : F_BURTER));
+        rematch = true;
+      }
+      CHECK(fight->phase != DEFEAT && fight->storyEscape == ESCAPE_BLOCKED);
+      input.autoFight = fight->phase == ENTER_COMMANDS;
+      input.interact = !input.autoFight;
+    }
+    CHECK(step_field_game(game, input));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(duel && changed && rematch && !game->event.active);
+  CHECK(landing == ((game->flags[2]&4) != 0) && corridor == 136);
+  CHECK(game->field.player.position.x == 1976 && game->field.player.position.y == 856);
+  CHECK(game->inventory.count && game->inventory.cards[game->inventory.count-1].type == CARD_ONE_STAR);
+  CHECK(game->battle.party.saved[PATH_GOKU].type == F_GOKU57);
+  CHECK(game->battle.party.heroes[0].path == PATH_GOHAN && !(game->flags[1]&4));
+}
+
 static void face_second_pair(FieldGame *game) {
   static FieldGame checkpoint;
   static FieldScreen screen;
@@ -1282,6 +1339,13 @@ static void face_second_pair(FieldGame *game) {
     CHECK((game->flags[3]&0x30) == (route == 0 ? 0x20 : route == 1 ? 0x30 : 0x10));
     CHECK(fought && !game->event.active && flanked == (route != 0) && arrival);
     CHECK(!game->field.player.flying && (game->flags[3]&0x88) == 0x88);
+    if(route == 1) {
+      /* Recreate the level 36 arrival branch with Goku still on the ship. */
+      game->flags[2] ^= 6;
+      game->flags[4] &= ~2u;
+      game->battle.party.heroes[6] = (Hero){0};
+    }
+    face_captain(game);
   }
 }
 

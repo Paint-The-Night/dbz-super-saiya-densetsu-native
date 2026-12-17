@@ -1,3 +1,4 @@
+#include "roster.h"
 #include "growth.h"
 #include "encounter.h"
 
@@ -474,6 +475,8 @@ static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
     }
     for(unsigned i = 0; i < ALLY_SLOTS; i++)
       if(hero_available(&b->heroes[i])) return true;
+    /* $05:8DE7 keeps Goku alive when the duel ends before Body Change. */
+    if(b->group == 81) b->heroes[0].hp = 1;
     b->phase = DEFEAT;
     return true;
   }
@@ -654,6 +657,34 @@ static bool lower_defense(Encounter *b, unsigned ally) {
   return true;
 }
 
+/* $05:D28D exchanges the physical stats. The party path, experience,
+ * rating and the original field save stay with their respective owners. */
+bool change_ginyu_bodies(Encounter *b) {
+  if(!b || b->group != 81 || b->phase != TAKING_TURNS) return false;
+  Hero *goku = &b->heroes[0];
+  Enemy *captain = &b->enemies.slots[0];
+  if(!goku->active || goku->path != PATH_GOKU || !captain->present || captain->type != F_GINYU)
+    return false;
+  Hero before = *goku;
+  goku->type = F_GINYU;
+  goku->level = captain->level;
+  goku->power = captain->power;
+  goku->maxHp = captain->maxHp;
+  goku->hp = 10;
+  goku->maxKi = captain->maxKi;
+  goku->ki = captain->ki;
+  captain->type = before.type;
+  captain->level = before.level;
+  captain->power = before.power;
+  captain->hp = before.hp;
+  captain->maxHp = before.maxHp;
+  captain->ki = before.ki;
+  captain->maxKi = before.maxKi;
+  captain->school = b->rules.catalog->types[before.type].school;
+  b->phase = BODY_CHANGED;
+  return true;
+}
+
 static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, TurnResult *out) {
   bool enemyActs = out->actor.side == ENEMY_TURN;
   unsigned actor = out->actor.slot;
@@ -689,6 +720,10 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   Initiative *turn = enemyActs ? &b->round.enemies[foe] : &b->round.allies[ally];
   TurnStatus *acting = enemyActs ? &b->enemyStatus[foe] : &b->heroStatus[ally];
   TurnStatus *target = enemyActs ? &b->heroStatus[ally] : &b->enemyStatus[foe];
+  if(enemyActs && b->group == 81 && (enemy->hp == 1 || out->move.id == 0x2e)) {
+    out->move.id = 0x2e;
+    return change_ginyu_bodies(b);
+  }
   if(enemyActs && b->raditz.phase == RADITZ_HELD) {
     out->struggle = true;
     turn->state = ALREADY_ACTED;

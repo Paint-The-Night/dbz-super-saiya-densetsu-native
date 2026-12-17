@@ -229,7 +229,15 @@ Force introduction. Goku arrives in time to fight Recoome and Guldo
 if he finished training below level 34. Otherwise Gohan’s party fights
 without him. Walk north to face Jeice and Burter, or leave the area
 and they will catch up with you. Goku joins this fight if he reached
-level 34 or 35. The playable route currently ends after this pair.
+level 34 or 35.
+
+Head northeast toward the ship at (1984, 864). If Goku finished
+training at level 36 or higher, he lands here. Goku faces Captain
+Ginyu alone. After Body Change press Z to take control of the others
+for the rematch. If Goku falls first, the party fights Ginyu in his
+original body. Win to recover the one-star Dragon Ball. Advance
+the healing chamber dialogue with Z. The current playable route
+ends outside the ship at (1976, 856).
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -460,7 +468,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**278,682 bytes come from source.** The build copies 769,894 bytes from
+**278,973 bytes come from source.** The build copies 769,603 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
