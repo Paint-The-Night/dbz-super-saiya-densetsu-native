@@ -88,8 +88,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
 | $03:D144–D1B3 | 01D144–01D1B3 | 112 | field_events.s, save, flash and restore the Grand Elder’s room palette |
 | $03:D633–D66D | 01D633–01D66D | 59 | sparring.s, restore the opponent with a fresh battle card |
+| $03:E419–E460 | 01E419–01E460 | 72 | save.s, store the party by character path |
 | $03:E461–E48F | 01E461–01E48F | 47 | arrival.s, load a saved party member |
 | $03:E4BF–E513 | 01E4BF–01E513 | 85 | arrival.s, clear active slots, save and restore marching order |
+| $03:E556–E80B | 01E556–01E80B | 694 | save.s, save, load, resume and check all three battery slots |
 | $03:EB23–EB52 | 01EB23–01EB52 | 48 | sparring.s, start Gohan at level 5 and heal Piccolo |
 | $03:EBC9–EC20 | 01EBC9–01EC20 | 88 | arrival.s, schedule Goku’s return and start event 78 |
 | $03:EC63–ECE7 | 01EC63–01ECE7 | 133 | arrival.s, restore the Namek team and start event 18 |
@@ -208,7 +210,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 5,770 bytes of assembled code and local tables, 60
+The output contains 6,536 bytes of assembled code and local tables, 60
 header and vector bytes, and 275,944 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

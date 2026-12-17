@@ -1145,6 +1145,26 @@ the transformation animation. The field test lowers ally HP and power
 to provoke a casualty and weakens Frieza after the transformation.
 It checks the resulting cast with and without Vegeta in the party.
 
+### Battery saves
+
+The 8 KiB battery has three slots at 0x100, 0x600 and 0xB00. Backups
+start 0x1000 bytes later. Each slot contains 0x3F0 bytes of roster and
+story data, 0xFE bytes of progress, and the low 16 bits of the sum of
+the preceding little-endian words. The game copies the roster from
+$7E:2800 and progress from $00:0100. It writes the living heroes’ paths
+in marching order at $00:0190 and stores their 32-byte records by path.
+
+The C storage functions preserve padding and unrelated slots. The startup
+check skips any slot without the eight-byte primary marker. A failed sum
+triggers a backup check. If both sums fail, Rev 1 clears 0x4E0 bytes
+from each copy and reports the lost slot. Call read_save to inspect a
+slot without modifying it. Use recover_saves only on a working copy.
+
+The differential test writes and loads all three slots and compares
+the entire battery after 125 combinations of missing markers, valid
+records and damaged copies. These routines handle storage. Restoring
+a playable field also requires translating the records into game state.
+
 ### Endings and staff credits
 
 Events 63 and 64 can both reach the epilogue. At victory, the party

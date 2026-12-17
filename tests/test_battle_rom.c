@@ -1,4 +1,5 @@
 #include "engine/growth.h"
+#include "engine/save.h"
 #include "engine/ending.h"
 #include "engine/roster.h"
 #include "engine/dialogue.h"
@@ -12,6 +13,7 @@
 
 static uint8_t *rom, ram[0x5300];
 static BattleCheck check;
+static Battery cartridge;
 static unsigned dividend, quotient, factor, product, entry, type, first, second;
 #define CHECK(expr) do { if(!(expr)) { \
   fprintf(stderr, "entry %06x type %u seeds %u/%u line %d: %s\n", \
@@ -20,8 +22,9 @@ static unsigned dividend, quotient, factor, product, entry, type, first, second;
 static uint8_t read_byte(void *bus, uint32_t address) {
   (void)bus;
   unsigned offset = address & 65535;
-  if(offset < 8192 || (address >= 0x7e2800 && address < 0x7e2bd2) ||
-     (address >= 0x7e4c00 && address < 0x7e4e20)) return ram[offset];
+  if(address >= 0x700000 && address < 0x702000) return cartridge.bytes[offset];
+  if(offset < 8192 || (address >= 0x7e2800 && address < 0x7e2bf0) ||
+     (address >= 0x7e4c00 && address <= 0x7e4e20)) return ram[offset];
   if(offset == 0x4214) return quotient;
   if(offset == 0x4215) return quotient >> 8;
   if(offset == 0x4216) return product;
@@ -32,7 +35,8 @@ static uint8_t read_byte(void *bus, uint32_t address) {
 
 static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
-  if(address >= 0x7e2800 && address < 0x7e2bd2) ram[address & 65535] = value;
+  if(address >= 0x700000 && address < 0x702000) cartridge.bytes[address & 65535] = value;
+  else if(address >= 0x7e2800 && address < 0x7e2bf0) ram[address & 65535] = value;
   else if(address >= 0x7e3a00 && address <= 0x7e3b20) ram[address & 65535] = value;
   else if(address >= 0x7e4000 && address < 0x7e5300) ram[address & 65535] = value;
   else if(address < 8192) ram[address] = value;
@@ -54,10 +58,13 @@ static CommandStep prompt;
 static bool missingFamily;
 static void run_with_x(unsigned routine, uint16_t x) {
   entry = routine;
+  /* Keep the native stack out of the saved progress page. */
+  unsigned stack = routine == 0x03e556 || routine == 0x03e5fc ? 0xfff : 0x1ff;
   Cpu cpu = {.x=x, .read=read_byte, .write=write_byte, .idle=idle, .a=type,
-             .k=entry >> 16, .pc=(uint16_t)entry, .sp=0x1ff, .mf=true, .i=true};
+             .k=entry >> 16, .pc=(uint16_t)entry, .sp=stack, .mf=true, .i=true};
   if(entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7) cpu.y = 1;
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
+  if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
     if(entry == 0x0096a9 && pc == 0x0096e7) return;
@@ -81,7 +88,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
       return;
     }
     if(entry == 0x058e3f && pc == 0x058e55) return;
-    if(entry == 0x05cc25 && cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x60) return;
+    if(entry == 0x05cc25 && cpu.sp == stack && read_byte(NULL, pc) == 0x60) return;
     if((entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7) && pc == 0x05ca90) return;
     if(entry == 0x05d168 && pc == 0x05d1c1) return;
     if(entry == 0x059327 && pc == 0x0597c9) return;
@@ -123,7 +130,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
     if(entry == 0x05a46b && (pc == 0x05a483 || pc == 0x05a4a7 || pc == 0x05a4ac)) return;
     if(entry == 0x058fae && pc == 0x058fe1) return;
     if(entry == 0x01f4b6 && pc == 0x01f525) return;
-    if(cpu.sp == 0x1ff && read_byte(NULL, pc) == 0x6b) {
+    if(cpu.sp == stack && read_byte(NULL, pc) == 0x6b) {
       if(entry == 0x0387d6)
         CHECK(cpu.c == can_use_technique(&check.assets.moves[type], ram[0x1e] + 256u*ram[0x1f]));
       return;
@@ -2604,6 +2611,77 @@ static void test_super_saiyan(void) {
   }
 }
 
+static void test_battery(void) {
+  Battery portable;
+  memset(&portable, 0xa5, sizeof portable);
+  cartridge = portable;
+  for(unsigned slot = 0; slot < SAVE_SLOTS; slot++) {
+    memset(ram, 0, sizeof ram);
+    ram[0xd62] = slot;
+    for(unsigned i = 0; i < 0x3f0; i++) ram[0x2800+i] = sample(256);
+    for(unsigned i = 0; i < 0xfe; i++) ram[0x100+i] = sample(256);
+    for(unsigned i = 0; i < 3; i++) ram[0x4c00+i] = sample(256);
+    ram[0x1d7] = 0;
+    ram[0x171] &= 0xfe; /* No suspended Goku flight on map 24. */
+    ram[0x1a0] = slot == 0 ? 24 : slot == 1 ? 55 : 58;
+    ram[0x33] = 87;
+    ram[0x35] = 38;
+    put_member(0xb00, (Hero){.active=true,.type=F_GOKU,.path=PATH_GOKU,.hp=50});
+    put_member(0xb40, (Hero){.active=true,.type=F_PICCOLO,.path=PATH_PICCOLO,.hp=15});
+    run(0x03e556);
+    SaveRecord record;
+    memcpy(record.roster, ram+0x2800, sizeof record.roster);
+    memcpy(record.progress, ram+0x100, sizeof record.progress);
+    CHECK(write_save(&portable, slot, &record));
+    CHECK(!memcmp(&portable, &cartridge, sizeof portable));
+    SaveRecord result;
+    CHECK(read_save(&portable, slot, &result) == SAVE_PRIMARY);
+    CHECK(!memcmp(&record, &result, sizeof result));
+    memset(ram, 0, sizeof ram);
+    ram[0xd8e] = slot;
+    run(0x03e5fc);
+    CHECK(!memcmp(result.roster, ram+0x2800, sizeof result.roster));
+    CHECK(!memcmp(result.progress, ram+0x100, sizeof result.progress));
+    CHECK(!memcmp(result.roster, ram+0xb00, 32));
+    CHECK(!memcmp(result.roster+32*PATH_PICCOLO, ram+0xb20, 32));
+    CHECK(ram[0xd87] == (slot == 0 ? 0 : slot == 1 ? 12 : 4));
+  }
+
+  /* Map 24 resumes the solo flight after the fourth-form battle.
+   * Both event counters are reset when the party is restored. */
+  SaveRecord solo;
+  CHECK(read_save(&portable, 0, &solo) == SAVE_PRIMARY);
+  solo.progress[0x71] |= 1;
+  solo.progress[0xd2] = solo.progress[0xe2] = 7;
+  CHECK(write_save(&cartridge, 0, &solo));
+  memset(ram, 0, sizeof ram);
+  run(0x03e5fc);
+  CHECK(ram[0x1661] == 4 && !ram[0x1d2] && !ram[0x1e2]);
+
+  /* Vary the three slots independently. A broken primary signature
+   * suppresses the backup check, even with a good copy available. */
+  for(unsigned pattern = 0; pattern < 125; pattern++) {
+    Battery damaged = portable;
+    unsigned choices = pattern;
+    for(unsigned slot = 0; slot < SAVE_SLOTS; slot++, choices /= 5) {
+      unsigned start = 0x100+0x500*slot;
+      unsigned state = choices%5;
+      if(state == 1) damaged.bytes[start+0x3e0] ^= 1;
+      if(state == 2 || state == 3) damaged.bytes[start+0x4ee] ^= 1;
+      if(state == 3 || state == 4) damaged.bytes[start+0x1000+55] ^= 128;
+      static const SaveStatus expected[] = {
+        SAVE_PRIMARY, SAVE_ABSENT, SAVE_BACKUP, SAVE_DAMAGED, SAVE_PRIMARY
+      };
+      CHECK(read_save(&damaged, slot, NULL) == expected[state]);
+    }
+    cartridge = damaged;
+    memset(ram, 0, sizeof ram);
+    run(0x03e70e);
+    CHECK(recover_saves(&damaged) == ram[0x4e20]);
+    CHECK(!memcmp(&damaged, &cartridge, sizeof damaged));
+  }
+}
+
 static void test_ending_cast(void) {
   for(unsigned mask = 0; mask < 512; mask++) {
     memset(ram, 0, sizeof ram);
@@ -2907,6 +2985,7 @@ int main(int argc, char **argv) {
   test_ginyu_arrival();
   test_super_saiyan();
   test_ending_cast();
+  test_battery();
   test_encounter_limits();
   test_frieza_encounters();
   test_frieza_arrival();
