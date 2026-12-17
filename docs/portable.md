@@ -98,10 +98,20 @@ and samples every combination of seven views and three camera paths.
 The additional reference captures change the view and camera path
 at the start of the animation. Some combinations are test cases only.
 
+Over Earth water, a hit on a fighter using the Kaiwareman sprite sheet
+continues into a 193-frame splash. `src/engine/splash.c` draws the two
+coastal layers, the falling fighter and shadow, then a mirrored spray
+whose colors cycle independently of its shape. The text box uses the
+target’s name, portrait and rolled damage. The field test checks every
+pixel against frames 4855–5047 of the same recording, where Kaiwareman
+takes 37 damage. The player skips the black loading intervals between
+the dive, splash and follow-up. Other falling poses and landing surfaces
+remain to be reconstructed.
+
 The portable player uses the existing effect roll for basic attack
 selection and spin direction. The cartridge samples these at different
 times. The animation can therefore occur on a different turn. Special
-attack overrides and the transition into the splash remain incomplete.
+attack overrides remain incomplete.
 
 The portable host takes one wait sample per field update and while
 waiting for battle input. It draws effect and reaction samples in a

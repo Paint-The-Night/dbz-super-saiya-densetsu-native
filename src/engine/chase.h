@@ -44,6 +44,7 @@ extern const uint16_t shoreLeft[21][32], shoreRight[21][32];
 extern const uint16_t upperSky[32][32], skyLeft[32][32], skyRight[32][32];
 extern const uint16_t shoreColors[32], skyColors[32], flyerColors[32];
 bool load_chase_tiles(ChaseTiles *tiles);
+unsigned landscape_ink(const uint8_t tiles[][8][8], unsigned cell, unsigned x, unsigned y);
 unsigned chase_color(const ChaseTiles *tiles, const Chase *race, unsigned x, unsigned y);
 
 typedef struct {

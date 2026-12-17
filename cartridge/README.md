@@ -173,6 +173,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $06:FBBF–FD5E | 037BBF–037D5E | 416 | Exit lists and 32 story starts |
 | $07:8000–8F15 | 038000–038F15 | 3,862 | 368 field scripts, pointers and special text origins |
 | $07:8F16–D79D | 038F16–03D79D | 18,568 | Message directories and 490 texts |
+| $07:DB39–DC4D | 03DB39–03DC4D | 277 | Falling pose shared by Kaiwareman and its variants |
 | $08:8000–8D17 | 040000–040D17 | 3,352 | 384 compressed text and interface tiles |
 | $08:8D4C–BF1E | 040D4C–043F1E | 12,755 | 432 compressed Earth tiles |
 | $08:BF20–CB6F | 043F20–044B6F | 3,152 | 217 compressed room tiles |
@@ -195,6 +196,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0A:839C–84FB | 05039C–0504FB | 352 | Upper sky |
 | $0A:86DA–890D | 0506DA–05090D | 564 | Sky, left |
 | $0A:890E–8B16 | 05090E–050B16 | 521 | Sky, right |
+| $0A:A096–A1F7 | 052096–0521F7 | 354 | Islands, left |
+| $0A:A1F8–A350 | 0521F8–052350 | 345 | Islands, right |
+| $0A:CDE1–D00A | 054DE1–05500A | 554 | Coastal sky, left |
+| $0A:D00B–D1F0 | 05500B–0551F0 | 486 | Coastal sky, right |
 | $0A:D200–D3B6 | 055200–0553B6 | 439 | Launch sky layout |
 | $0A:D9B7–DAE5 | 0559B7–055AE5 | 303 | Namek village sky layout |
 | $0A:E1D0–E3D6 | 0561D0–0563D6 | 519 | Compressed sky map |
@@ -209,15 +214,19 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
+| $0E:BAC3–C57B | 073AC3–07457B | 2,745 | 288 spray and debris tiles |
 | $0F:8000–9F51 | 078000–079F51 | 8,018 | Field sheets 0–5 |
 | $0F:9F59–A22C | 079F59–07A22C | 724 | Field sheets 6–7 |
 | $0F:A241–B5C1 | 07A241–07B5C1 | 4,993 | Field sheets 8–17 |
 | $0F:B5D5–C8C9 | 07B5D5–07C8C9 | 4,853 | Field sheets 18–28 |
 | $0F:C8CF–D72E | 07C8CF–07D72E | 3,680 | Field sheets 29–37 |
+| $10:87FD–881C | 0807FD–08081C | 32 | Four spray palettes |
 | $11:C000–CC44 | 08C000–08CC44 | 3,141 | 256 shoreline tiles |
 | $11:CC45–D690 | 08CC45–08D690 | 2,636 | 243 sky tiles |
 | $11:E400–E43F | 08E400–08E43F | 64 | Shoreline colors |
 | $11:E640–E67F | 08E640–08E67F | 64 | Cloud colors |
+| $11:E880–E8BF | 08E880–08E8BF | 64 | Coastal sky colors |
+| $11:E940–E97F | 08E940–08E97F | 64 | Island colors |
 | $11:EA00–FFFF | 08EA00–08FFFF | 5,632 | Field palette schemes 0–21 |
 | $12:8000–FCF7 | 090000–097CF7 | 31,983 | 24 flight drawings, excluding nine alignment bytes |
 | $12:FCF8–FF79 | 097CF8–097F79 | 642 | Flight palettes 0–20 |
@@ -250,7 +259,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 340,072 bytes produced by C. The same definitions drive the
+header and vector bytes, and 344,993 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

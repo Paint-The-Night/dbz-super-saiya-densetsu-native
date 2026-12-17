@@ -209,6 +209,9 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
   if(b->impactFrames) return render_impact(screen,b->impact,IMPACT_FRAMES-b->impactFrames);
+  if(b->splashFrames)
+    return draw_splash(screen,&game->pursuit.tiles,&b->splash,&game->font,b->fallingFighter,
+                       b->last.damage.damage,SPLASH_FRAMES-b->splashFrames);
   if(b->closeUpFrames)
     return render_follow_up(screen,b->closeUp,FOLLOW_UP_FRAMES-b->closeUpFrames);
   BattleImage image = b->backdrop;

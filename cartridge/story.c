@@ -3,6 +3,7 @@
 #include "engine/battle_screen.h"
 #include "story_assets.h"
 #include "engine/chase.h"
+#include "engine/splash.h"
 #include "engine/conversations.h"
 #include <string.h>
 #include "story_codes.inc"
@@ -189,23 +190,51 @@ static bool pack_chase(Section *out) {
   return n == 326 && m == 68;
 }
 
-static bool pack_pursuit(Section *out) {
-  static ChaseTiles tiles;
-  static uint8_t packed[9][PACKED_CAPACITY(4096)], colors[3][64];
-  if(!load_chase_tiles(&tiles)) return false;
-  const uint16_t (*pages[])[32] = {shoreLeft, shoreRight, upperSky, skyLeft, skyRight};
-  const unsigned offsets[] = {0x50000,0x501dd,0x5039c,0x506da,0x5090e};
-  for(unsigned i = 0; i < 5; i++) {
+static bool pack_coast_pages(Section *out, const uint16_t (*const pages[])[32],
+                             const unsigned offsets[], unsigned count,
+                             uint8_t packed[][PACKED_CAPACITY(2048)]) {
+  for(unsigned i = 0; i < count; i++) {
     uint8_t page[2048];
     unsigned rows = i < 2 ? 21 : 32;
     for(unsigned y = 0; y < rows; y++)
       for(unsigned x = 0; x < 32; x++) word(page+64*y+2*x, pages[i][y][x]);
     out[i] = (Section){offsets[i], pack_graphics(page, rows*64, packed[i]), packed[i]};
+    if(!out[i].length) return false;
   }
-  out[5] = (Section){0x8c000, compress_tiles(tiles.shore, 256, 2, packed[5]), packed[5]};
-  out[6] = (Section){0x8cc45, compress_tiles(tiles.sky, 243, 2, packed[6]), packed[6]};
-  out[7] = (Section){0x57610, compress_tiles(tiles.flyers, 31, 4, packed[7]), packed[7]};
-  out[8] = (Section){0x66194, compress_tiles(tiles.blasts, 92, 4, packed[8]), packed[8]};
+  return true;
+}
+
+static bool pack_splash(Section *out) {
+  static SplashTiles tiles;
+  static uint8_t packed[4][PACKED_CAPACITY(2048)], colors[3][64];
+  static uint8_t debris[PACKED_CAPACITY(288*16)], falling[PACKED_CAPACITY(12*32)];
+  const uint16_t (*pages[])[32] = {islandsWest,islandsEast,horizonWest,horizonEast};
+  const unsigned offsets[] = {0x52096,0x521f8,0x54de1,0x5500b};
+  if(!load_splash_tiles(&tiles) || !pack_coast_pages(out,pages,offsets,4,packed)) return false;
+  out[4] = (Section){0x73ac3,compress_tiles(tiles.debris,288,2,debris),debris};
+  out[5] = (Section){0x3db39,compress_tiles(tiles.falling,12,4,falling),falling};
+  const uint16_t *palettes[] = {islandColors,coastalSkyColors,sprayColors};
+  const unsigned address[] = {0x8e940,0x8e880,0x807fd};
+  for(unsigned i = 0; i < 3; i++) {
+    unsigned count = i == 2 ? 16 : 32;
+    for(unsigned j = 0; j < count; j++) word(colors[i]+2*j,palettes[i][j]);
+    out[6+i] = (Section){address[i],2*count,colors[i]};
+  }
+  return out[4].length && out[5].length;
+}
+
+static bool pack_pursuit(Section *out) {
+  static ChaseTiles tiles;
+  static uint8_t packed[4][PACKED_CAPACITY(4096)], colors[3][64];
+  if(!load_chase_tiles(&tiles)) return false;
+  const uint16_t (*pages[])[32] = {shoreLeft, shoreRight, upperSky, skyLeft, skyRight};
+  const unsigned offsets[] = {0x50000,0x501dd,0x5039c,0x506da,0x5090e};
+  static uint8_t layouts[5][PACKED_CAPACITY(2048)];
+  if(!pack_coast_pages(out,pages,offsets,5,layouts)) return false;
+  out[5] = (Section){0x8c000, compress_tiles(tiles.shore, 256, 2, packed[0]), packed[0]};
+  out[6] = (Section){0x8cc45, compress_tiles(tiles.sky, 243, 2, packed[1]), packed[1]};
+  out[7] = (Section){0x57610, compress_tiles(tiles.flyers, 31, 4, packed[2]), packed[2]};
+  out[8] = (Section){0x66194, compress_tiles(tiles.blasts, 92, 4, packed[3]), packed[3]};
   const uint16_t *palettes[] = {shoreColors, skyColors, flyerColors};
   const unsigned address[] = {0x8e400,0x8e640,0x43d3};
   for(unsigned i = 0; i < 3; i++) {
@@ -297,5 +326,5 @@ bool pack_story(Section out[STORY_SECTIONS]) {
     for(unsigned j = 0; j < 8; j++) word(colors[i]+2*j, road_colors[i][j]);
   out[9] = (Section){0x9e9c9, sizeof colors, &colors[0][0]};
   return pack_chase(out+10) && pack_pursuit(out+13) && pack_village(out+25) &&
-         pack_capsule(out+31);
+         pack_capsule(out+31) && pack_splash(out+36);
 }

@@ -1,5 +1,6 @@
 #include "field_game.h"
 #include "engine/growth.h"
+#include "engine/sprites.h"
 #include "engine/ending.h"
 
 bool enter_battle_region(FieldGame *game) {
@@ -55,7 +56,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(!gravity_group(group) && foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
   }
   b->held = game->field.player.facing;
-  b->impactFrames = b->closeUpFrames = 0;
+  b->impactFrames = b->splashFrames = b->closeUpFrames = 0;
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
   return true;
 }
@@ -105,6 +106,14 @@ static void queue_impact(FieldGame *game, unsigned sample) {
                                  game->field.player.flying,sample);
   b->impact = impact_scene(field,surface,action,sample%2 != 0);
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
+  if(b->impact.view == EARTH_WATER && ally && b->last.target < ENEMY_SLOTS) {
+    unsigned fighter = battle->enemies.slots[b->last.target].type;
+    if(fighter < REV1_ENEMIES && fighter_sprites[fighter].sheet == SHEET_KAIWAREMAN &&
+       load_chase_tiles(&game->pursuit.tiles) && load_splash_tiles(&b->splash)) {
+      b->fallingFighter = fighter;
+      b->splashFrames = SPLASH_FRAMES;
+    }
+  }
 }
 
 static bool execute_turn(FieldGame *game) {
@@ -149,9 +158,10 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   game->tick++;
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
-  if(b->impactFrames || b->closeUpFrames) {
-    if(controls.interact || controls.leave) b->impactFrames = b->closeUpFrames = 0;
+  if(b->impactFrames || b->splashFrames || b->closeUpFrames) {
+    if(controls.interact || controls.leave) b->impactFrames = b->splashFrames = b->closeUpFrames = 0;
     else if(b->impactFrames) b->impactFrames--;
+    else if(b->splashFrames) b->splashFrames--;
     else b->closeUpFrames--;
     if(!controls.interact) return true;
   }

@@ -204,7 +204,7 @@ bool load_chase_tiles(ChaseTiles *tiles) {
          load_strips(tiles->blasts, 92, 16, blasts, 12);
 }
 
-static unsigned landscape_ink(const uint8_t tiles[][8][8], unsigned cell, unsigned x, unsigned y) {
+unsigned landscape_ink(const uint8_t tiles[][8][8], unsigned cell, unsigned x, unsigned y) {
   x = (x&7) ^ (cell&0x4000 ? 7 : 0);
   y = (y&7) ^ (cell&0x8000 ? 7 : 0);
   unsigned ink = tiles[cell&1023][y][x];

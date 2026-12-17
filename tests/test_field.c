@@ -2944,7 +2944,7 @@ static void test_field_battles(void) {
   CHECK(battle_flyer(F_VEGETA75) == FLY_VEGETA_SUPER);
   CHECK(battle_flyer(F_FRIEZA4) == FLY_FRIEZA_FINAL);
   CHECK(battle_flyer(F_SAIBAMAN) == FLYER_COUNT && battle_flyer(REV1_ENEMIES) == FLYER_COUNT);
-  unsigned checked = 0, impacts = 0, combinations = 0;
+  unsigned checked = 0, impacts = 0, splashes = 0, combinations = 0;
   static FieldGame game;
   static FieldScreen screen;
   CHECK(start_field_game(&game));
@@ -2985,6 +2985,7 @@ static void test_field_battles(void) {
   CHECK(render_field_game(&game, screen));
   /* Frame 4692 has a level-one flying Goku, rank five and an odd spin roll. */
   BattleSurface surface = battle_surface(&game.terrain.map,game.field.player.position);
+  WorldPoint ocean = game.field.player.position;
   CHECK(surface == SEA_CELL);
   unsigned strike = basic_action(EARTH_FIELD,surface,1,5,true,0);
   CHECK(strike == 3);
@@ -2992,6 +2993,15 @@ static void test_field_battles(void) {
   state->impactFrames = IMPACT_FRAMES;
   check_sequence(&game,IMPACT_FRAMES,"666b2cd399e1d3b8b26c1e0d2926e2d263360a478f8f707339a040e35ea74b45");
   CHECK(!state->impactFrames && fight->phase == ENTER_COMMANDS);
+  /* Frames 4855 through 5047, after the cartridge loads the coastal scene. */
+  CHECK(load_chase_tiles(&game.pursuit.tiles) && load_splash_tiles(&state->splash));
+  state->fallingFighter = fight->enemies.slots[0].type;
+  state->splashFrames = SPLASH_FRAMES;
+  state->last.damage.damage = 37;
+  RandomStreams beforeSplash = state->rng;
+  check_sequence(&game,SPLASH_FRAMES,"c751669b6b4e710537da9f09783d7e03938c8ad7d11d89ef5d7ee02e663ca1c6");
+  CHECK(!state->splashFrames && !memcmp(&beforeSplash,&state->rng,sizeof beforeSplash));
+  state->last.damage.damage = 0;
   unsigned experience = state->party.heroes[0].experience;
   CHECK(step_field_game(&game, confirm) && fight->menu.step == CHOOSE_CARD);
   CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
@@ -3009,12 +3019,15 @@ static void test_field_battles(void) {
 
   CHECK(start_field_game(&game));
   FieldParty initial = state->party;
+  WorldPoint land = game.field.player.position;
   unsigned victories = 0, retreats = 0, escapes = 0, failures = 0;
   static const unsigned groups[] = {0,1,2,3,4,10,11,12};
   for(unsigned i = 0; i < sizeof groups/sizeof groups[0]; i++) {
     for(unsigned seed = 0; seed < 64; seed++) {
       state->party = initial;
       state->rng = (RandomStreams){seed*1001,seed*373};
+      game.field.player.position = i < 3 ? ocean : land;
+      game.field.player.flying = i < 3;
       CHECK(start_field_battle(&game, groups[i]));
       CHECK(render_field_game(&game, screen));
       if(seed%4 == 0 && fight->phase == ENTER_COMMANDS) {
@@ -3028,14 +3041,29 @@ static void test_field_battles(void) {
         if(state->impactFrames) {
           CHECK(state->last.damage.grade == 4 && state->impactFrames == IMPACT_FRAMES);
           impacts++;
-          if(state->closeUpFrames && (!combinations || checked < 2)) {
-            combinations++;
+          if(state->splashFrames) splashes++;
+          if((state->splashFrames && splashes == 1) ||
+             (state->closeUpFrames && (!combinations || checked < 2))) {
+            unsigned queued = state->closeUpFrames;
+            Encounter snapshot;
+            memcpy(&snapshot,fight,sizeof snapshot);
+            RandomStreams rolls = state->rng;
+            if(queued) combinations++;
             for(unsigned tick = 0; tick < IMPACT_FRAMES; tick++)
               CHECK(step_field_game(&game,(FieldControls){0}));
-            CHECK(!state->impactFrames && state->closeUpFrames == FOLLOW_UP_FRAMES);
+            CHECK(!state->impactFrames && state->closeUpFrames == queued);
+            if(state->splashFrames) {
+              CHECK(state->splashFrames == SPLASH_FRAMES && state->impact.view == EARTH_WATER);
+              CHECK(render_field_game(&game,screen));
+              for(unsigned tick = 0; tick < SPLASH_FRAMES; tick++)
+                CHECK(step_field_game(&game,(FieldControls){0}));
+              CHECK(!state->splashFrames && state->closeUpFrames == queued);
+              CHECK(!memcmp(&snapshot,fight,sizeof snapshot));
+              CHECK(!memcmp(&rolls,&state->rng,sizeof rolls));
+            }
           } else {
             CHECK(step_field_game(&game,(FieldControls){.leave=true}));
-            CHECK(!state->impactFrames && !state->closeUpFrames);
+            CHECK(!state->impactFrames && !state->splashFrames && !state->closeUpFrames);
           }
         }
         if(state->closeUpFrames && state->closeUp == FLY_GOKU && checked < 2) {
@@ -3060,7 +3088,7 @@ static void test_field_battles(void) {
       CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
     }
   }
-  CHECK(victories && retreats && escapes && failures && impacts && combinations && checked == 2);
+  CHECK(victories && retreats && escapes && failures && impacts && splashes && combinations && checked == 2);
 }
 
 /* Hash the sequence of lowercase RGB frame digests so the test needs
