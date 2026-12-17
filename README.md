@@ -203,8 +203,17 @@ Aprico at (512, 768). Enter the chamber at (384, 428) and walk north.
 Nail joins your party to fight his double. After the battle, return
 through the south door. Follow the long corridor south around the
 central wall, then northeast to (1512, 896). Walk south through the
-last tunnel to return to Namek near the Grand Elder’s house. The
-current story route ends there.
+last tunnel to return to Namek near the Grand Elder’s house.
+
+**Flashing light warning.** The Grand Elder’s power increase flashes
+the room between white and its normal colors for nearly two seconds.
+
+Face up at (896, 544) and press Z. Walk straight up to take the lift.
+Press Z to advance the conversation. The Elder gives Gohan the
+one-star Dragon Ball and raises the party’s levels. If you skipped
+the cave encounter, Nail joins here. Walk down to return to the lower
+floor and leave the house. The current story route ends after Nail
+says goodbye outside.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -435,7 +444,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**278,154 bytes come from source.** The build copies 770,422 bytes from
+**278,303 bytes come from source.** The build copies 770,273 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

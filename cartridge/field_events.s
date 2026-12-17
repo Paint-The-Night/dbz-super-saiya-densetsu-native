@@ -254,6 +254,28 @@ caveTrigger:
     rtl
 .assert * = $03f488, error, "cave trigger size changed"
 
+; Map 11. Nail leaves after the audience, once per chapter.
+nailFarewell:
+    lda $0173
+    and #8
+    bne @reset
+    lda $0170
+    and #4
+    beq @reset
+    lda #81
+    jsl $03f7de
+    rtl
+@reset:
+    lda $01e7
+    bmi @done
+    ldy #$ffff
+    sty $01e8
+    tya
+    sta $01ea
+@done:
+    rtl
+.assert * = $03f4ad, error, "Nail farewell size changed"
+
 .segment "BOULDER"
 .org $03f5f6
 .a8
@@ -597,3 +619,73 @@ meetElder:
 @done:
     rtl
 .assert * = $03f5f6, error, "Elder triggers size changed"
+
+; The Grand Elder's palette flash. See tick_palette_flash in story.c.
+.segment "ELDER_FLASH"
+.org $03d144
+.a8
+.i16
+elderFlash:
+    lda $1669
+    and #$7f
+    jsr $8000
+    .word .loword(@save), .loword(@tick)
+@save:
+    lda #$81
+    sta $1669
+    rep #$20
+.a16
+    lda #127
+    ldy #$3b60
+    ldx #$0240
+    mvn #$00, #$7e
+    sep #$20
+.a8
+    lda #0
+    pha
+    plb
+    lda #112
+    sta $1649
+    rtl
+@tick:
+    dec $1649
+    bmi @finish
+    lda $1649
+    and #3
+    bne @done
+    inc $0715
+    lda $1649
+    and #4
+    beq @white
+@restore:
+    rep #$20
+.a16
+    lda #127
+    ldy #$0240
+    ldx #$3b60
+    mvn #$7e, #$00
+    sep #$20
+.a8
+    lda #0
+    pha
+    plb
+@done:
+    rtl
+@finish:
+    stz $1669
+    stz $1649
+    bra @restore
+@white:
+    ldx #126
+    rep #$20
+.a16
+    lda #$7fff
+@next:
+    sta $0240,x
+    dex
+    dex
+    bpl @next
+    sep #$20
+.a8
+    rtl
+.assert * = $03d1b4, error, "Palette flash size changed"

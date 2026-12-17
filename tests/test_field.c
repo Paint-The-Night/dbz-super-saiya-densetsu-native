@@ -923,6 +923,10 @@ static void namek_caves(FieldGame *game) {
   finish_scene(game, 59);
   CHECK(game->flags[0]&16);
   follow_corridor(game, 11, back, POINT_COUNT(back));
+  CHECK(game->training.recentMaps[0] == 41);
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE}));
+  for(unsigned i = 0; i < 3; i++) CHECK(!game->training.recentMaps[i]);
+  CHECK(game->flags[19]&64);
   game->field.player.position = (WorldPoint){856,981};
   game->field.camera.position = (WorldPoint){728,861};
   CHECK(step_field_game(game, up) && game->objects.map == 12);
@@ -1018,6 +1022,81 @@ static void meet_nail(FieldGame *game) {
   follow_corridor(game, 19, leave, POINT_COUNT(leave));
   follow_corridor(game, 11, (WorldPoint[]){{128,489}}, 1);
   CHECK(game->field.player.position.x == 600 && game->field.player.position.y == 472);
+}
+
+static void grand_elder(FieldGame *game, bool metNail, bool krillinPresent) {
+  static FieldScreen screen;
+  FieldControls up = {.direction=FACE_UP};
+  FieldControls wait = {.direction=FACE_NONE};
+  FieldControls leave = {.direction=FACE_NONE,.leave=true};
+  game->field.player.position = (WorldPoint){896,544};
+  game->field.camera.position = (WorldPoint){768,424};
+  unsigned level = game->battle.party.heroes[0].level;
+  unsigned cards = game->inventory.count;
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP,.interact=true}));
+  CHECK(game->event.active && game->event.cursor.event == 44);
+  bool greeting = false;
+  for(unsigned i = 0; game->event.active && i < 32; i++) {
+    if(game->talk.visible) {
+      CHECK(game->talk.cursor.script == 231);
+      greeting = true;
+    }
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.interact=game->talk.visible}));
+  }
+  CHECK(greeting == metNail && game->building == 63);
+  for(unsigned visit = 0; visit < 2; visit++) {
+    for(unsigned i = 0; i < 60 && !game->event.active; i++) CHECK(step_field_game(game, up));
+    CHECK(game->event.active && game->event.cursor.event == 42 && game->field.player.position.y == 119);
+    for(unsigned i = 0; i < 150 && game->event.active; i++) {
+      CHECK(step_field_game(game, wait));
+      CHECK(render_field_game(game, screen));
+    }
+    CHECK(game->building == 50 && game->field.player.position.y == 120);
+    CHECK(step_field_game(game, wait));
+    if(!visit) {
+      CHECK(game->event.active && game->event.cursor.event == 45);
+      unsigned last = 0, pages = 0, flash = 0;
+      unsigned expected[] = {232,233,krillinPresent ? 234u : 309u};
+      for(unsigned i = 0; game->event.active && i < 400; i++) {
+        if(game->talk.visible && last != game->talk.cursor.script) {
+          last = game->talk.cursor.script;
+          CHECK(pages < 3 && last == expected[pages++]);
+        }
+        if(game->event.flash.active && game->event.flash.remaining) flash++;
+        CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.interact=game->talk.visible}));
+        CHECK(render_field_game(game, screen));
+      }
+      CHECK(pages == 3 && flash == FLASH_FRAMES);
+    }
+    CHECK(!game->event.active && (game->flags[0]&12) == 12 && (game->flags[19]&32));
+    CHECK(game->inventory.count == cards+1 && game->inventory.cards[cards].type == CARD_ONE_STAR);
+    CHECK(game->battle.party.heroes[0].level == level+3 && game->battle.party.heroes[0].type == F_GOHAN66);
+    unsigned nails = 0;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      Hero *hero = &game->battle.party.heroes[i];
+      if(!hero->active) continue;
+      CHECK(hero->path != PATH_DENDE && hero->path != PATH_GUEST);
+      if(hero->path == PATH_NAIL) nails++;
+    }
+    CHECK(nails == 1);
+    if(visit == 0) {
+      for(unsigned i = 0; i < 12 && !game->event.active; i++)
+        CHECK(step_field_game(game, (FieldControls){.direction=FACE_DOWN}));
+      CHECK(game->event.active && game->event.cursor.event == 43);
+      CHECK(game->field.player.position.y == 124);
+    } else CHECK(step_field_game(game, leave));
+    for(unsigned i = 0; i < 4 && game->event.active; i++) CHECK(step_field_game(game, wait));
+    CHECK(game->building == 63);
+  }
+  CHECK(step_field_game(game, leave));
+  CHECK(game->building < 0 && game->objects.map == 11);
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_DOWN}));
+  CHECK(game->event.active && game->event.cursor.event == 81);
+  finish_scene(game, 354);
+  CHECK(game->flags[3]&8);
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    CHECK(!game->battle.party.heroes[i].active || game->battle.party.heroes[i].path != PATH_NAIL);
+  CHECK(step_field_game(game, wait) && !game->event.active);
 }
 
 static void piccolos_training(FieldGame *game) {
@@ -1217,9 +1296,19 @@ static void return_to_ship(FieldGame *game, bool yamcha) {
     ship_training(game);
     CHECK(battle->party.heroes[0].level == 14 && battle->party.heroes[0].hp == 230);
     piccolos_training(game);
+    static FieldGame beforeCaves;
+    beforeCaves = *game;
+    grand_elder(game, false, true);
+    *game = beforeCaves;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++)
+      if(game->battle.party.heroes[i].path == PATH_KRILLIN)
+        game->battle.party.heroes[i].withdrawn = true;
+    grand_elder(game, false, false);
+    *game = beforeCaves;
     namek_caves(game);
     western_guard(game);
     meet_nail(game);
+    grand_elder(game, true, true);
     return;
   }
   CHECK(step_field_game(game, up));

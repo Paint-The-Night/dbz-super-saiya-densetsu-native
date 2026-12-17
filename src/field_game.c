@@ -375,6 +375,20 @@ static bool step_field_event(FieldGame *game) {
   ConversationView *talk = &game->talk;
   FieldBattle *battle = &game->battle;
   if(game->chapter.active) return advance_chapter(game);
+  if(event->lift.ascending) {
+    DialogueState view = {0};
+    if(!tick_room_ascent(&event->lift, &view)) return true;
+    Arrival landing;
+    return building_arrival(&landing, view.building, FACE_UP, true) &&
+           arrive(game, landing, view.building);
+  }
+  if(event->flash.active) {
+    uint16_t colors[FLASH_COLORS];
+    memcpy(colors, game->background.colors, sizeof colors);
+    tick_palette_flash(&event->flash, colors);
+    memcpy(game->background.colors, colors, sizeof colors);
+    return true;
+  }
   if(event->intro.separating || event->intro.fading) return advance_arrival(game);
   if(event->delay) {
     event->delay--;
@@ -440,6 +454,26 @@ static bool step_field_event(FieldGame *game) {
   FieldLossRule rule;
   if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
   switch(cue.op) {
+    case STORY_EXIT_BUILDING: case STORY_ENTER_BUILDING: {
+      /* Event 44 finishes the outdoor interaction and enters the house.
+       * Event 43 brings the party back down from the upper floor. */
+      Arrival room;
+      if(!building_arrival(&room, cue.value, cue.op == STORY_EXIT_BUILDING ? FACE_UP : FACE_DOWN, true))
+        return false;
+      event->active = !event->cursor.ended;
+      return arrive(game, room, cue.value);
+    }
+    case STORY_ASCEND_TO_ROOM: {
+      DialogueState view = {0};
+      return begin_room_ascent(&event->lift, &view, &game->field.player, cue);
+    }
+    case STORY_FLASH_PALETTE: {
+      uint16_t colors[FLASH_COLORS];
+      memcpy(colors, game->background.colors, sizeof colors);
+      begin_palette_flash(&event->flash, colors);
+      return true;
+    }
+    case STORY_ACTOR_FRAME: return apply_story_actor(&game->objects, cue, NULL);
     case STORY_SELECT_KIND: case STORY_HIDE_OBJECT_ON_RETURN:
     case STORY_BATTLE_ANIMATION: return true;
     case STORY_CHECK_MEMBER:
@@ -507,6 +541,7 @@ static bool step_field_event(FieldGame *game) {
              apply_story_party(&battle->party, battle_rules(&battle->rules), cue, &event->partyCount);
     case STORY_TRAIN_RESERVES:
       return train_story_reserves(&battle->story, &battle->party, battle_rules(&battle->rules));
+    case STORY_REMOVE_HERO: case STORY_TRAIN_PARTY:
     case STORY_RECRUIT_PAIR:
     case STORY_SELECT_FIGHTERS: case STORY_RECALL_PARTY:
     case STORY_RECRUIT: case STORY_MOVE_GUEST_BACK:
@@ -701,10 +736,13 @@ static bool step_field_event(FieldGame *game) {
       if(event->cursor.event == 30) {
         talk->reward = event->amount;
         if(!dialogue_insert(&talk->inserts[5], &talk->names[0], talk->offer)) return false;
-      } else if(event->cursor.event == 28) {
-        for(unsigned i = 0; i < 2; i++)
-          if(!dialogue_insert(&talk->inserts[5-i], &talk->names[i], event->cursor.inserts[i]))
-            return false;
+      } else if(event->cursor.event == 28 || event->cursor.event == 45 || event->cursor.event == 81) {
+        for(unsigned i = 0; i < 2; i++) {
+          /* The shared farewell line has two names even when only Nail leaves. */
+          unsigned token = event->cursor.inserts[i];
+          if(!token) talk->inserts[5-i] = (TextSpan){talk->names[i].glyphs,0};
+          else if(!dialogue_insert(&talk->inserts[5-i], &talk->names[i], token)) return false;
+        }
       } else if(event->cursor.event == 67 || event->cursor.event == 76) {
         unsigned name = event->cursor.event == 76 ? F_PICCOLO : F_GOKU;
         if(!dialogue_insert(&talk->inserts[5], &talk->names[0], 0x8000 | name)) return false;
@@ -1170,12 +1208,30 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return true;
   }
   Arrival start;
+  if(controls.leave && game->building == 50) return start_event(game, 43);
   if(controls.leave && game->building >= 0 && !ship_deck(game->building))
     return building_return(&start, game->building) && arrive(game, start, -1);
   FieldInput input = {.direction=held,.action=controls.interact,.flight=controls.flight};
   const EncounterZone *zone = game->building < 0 && game->battle.zoneId ? &game->battle.zone : NULL;
   FieldResult update = tick_field(&game->field, &game->terrain.map, &game->objects,
                                   input, zone, game->tick);
+  WorldPoint at = field->player.position;
+  if(game->building == 63 && at.x >= 120 && at.x < 136 && at.y >= 108 && at.y < 120)
+    return start_event(game, 42);
+  if(game->building == 50) {
+    if(!(game->flags[0]&4) && at.x >= 120 && at.x < 136 && at.y < 122)
+      return start_event(game, 45);
+    if(update.step.ground.event == 43 || (update.step.ground.enter && held == FACE_DOWN))
+      return start_event(game, 43);
+  }
+  if(map == 11) {
+    if((game->flags[0]&4) && !(game->flags[3]&8)) return start_event(game, 81);
+    /* Outdoor play clears the three-room history. The C representation
+     * uses zero for an empty entry, while the cartridge stores $ff. */
+    memset(game->training.recentMaps, 0, sizeof game->training.recentMaps);
+  }
+  if(map == 11 && update.step.contact.kind == CONTACT_EVENT && update.step.contact.target == 44)
+    return start_event(game, 44);
   if(game->building == 158 && update.step.ground.event == 69 && held != FACE_NONE)
     return start_event(game, 69);
   if(ship_deck(game->building) && update.step.contact.kind == CONTACT_MAP) {

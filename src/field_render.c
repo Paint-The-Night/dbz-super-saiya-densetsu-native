@@ -41,17 +41,17 @@ static void box(BattleImage *image, unsigned x, unsigned y, unsigned w, unsigned
 static const char *hero_name(const Hero *hero) {
   switch(hero->type) {
     case F_GOKU: case F_GOKU57: case F_GOKU58: return "GOKU";
-    case F_GOHAN: return "GOHAN";
+    case F_GOHAN: case F_GOHAN66: return "GOHAN";
     case F_PICCOLO: return "PICCOLO";
-    case F_KRILLIN: return "KRILLIN";
-    case F_YAMCHA: return "YAMCHA";
-    case F_TIEN: return "TIEN";
+    case F_KRILLIN: case F_KRILLIN67: return "KRILLIN";
+    case F_YAMCHA: case F_YAMCHA72: return "YAMCHA";
+    case F_TIEN: case F_TIEN71: return "TIEN";
     case F_TSUMURI: return "TSUMURI";
     case F_DENDE: return "DENDE";
     case F_MAIMA: return "MAIMA";
     case F_CARGO: return "CARGO";
     case F_NAIL: return "NAIL";
-    case F_CHIAOTZU: return "CHIAOTZU";
+    case F_CHIAOTZU: case F_CHIAOTZU73: return "CHIAOTZU";
     default: return "ALLY";
   }
 }
@@ -702,6 +702,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   ActorFrame frame = {0};
   const PlayerMotion *p = &game->field.player;
   WorldPoint position = game->field.animating ? game->field.animation.sprite : p->position;
+  if(game->event.lift.ascending) position = game->event.lift.sprite;
   int lift = game->look.playerKind == 1 ? 8 : 12;
   if(!game->field.animating && p->flying) lift = 36 - (game->tick/8)%2;
   if(game->boulder.phase != BOULDER_IDLE) {
@@ -713,7 +714,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     if(!draw_story_cast(&frame, &game->actors, &cast, camera, game->tick, false)) return false;
   }
   if(!rescue && game->boulder.phase != BOULDER_HIT)
-    draw_pose(&frame, &game->poses[game->pose], position.x-camera.x, position.y-camera.y-lift,
+    draw_pose(&frame, &game->poses[game->event.lift.ascending ? game->event.lift.pose : game->pose],
+              position.x-camera.x, position.y-camera.y-lift,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
   if(game->field.animating || (p->flying && (p->stopped || game->tick%2)))
     draw_pose(&frame, &game->poses[0], p->position.x-camera.x, p->position.y-camera.y,

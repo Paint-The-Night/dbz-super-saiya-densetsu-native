@@ -73,6 +73,8 @@ typedef struct {
     EnemyArt original;
   } intro;
   StoryArt art;
+  RoomAscent lift;
+  PaletteFlash flash;
   uint8_t tiles[2048];
   unsigned delay, path, nextScene, nextMap;
   bool walking;

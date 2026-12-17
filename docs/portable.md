@@ -932,6 +932,30 @@ The test returns to map 15, checks that Aprico is gone, reenters the
 chamber and walks past the trigger again. The route continues through
 the east exit and map 19 to (600, 472) on Namek.
 
+### The Grand Elder
+
+Event 44 handles entry to house 63. Flag 3 selects Nail’s greeting.
+The Rev 1 trace enters the lower room at (128, 168), starts event 42
+at Y 119 and arrives upstairs in room 50 at (128, 120). The sprite
+rises one pixel per tick while the player’s collision point stays
+on the lift. Walking down from the audience triggers event 43 at
+Y 124 and restores the lower room.
+
+Event 45 awards card 33 through script 232. The palette routine at
+$03:D144 saves 64 colors, alternates white and the saved colors every
+four frames for 112 frames, then restores them. Dende and the guest
+leave before the training command. Its operand is 2 and the loop
+advances through the target level inclusively. The Rev 1 trace shows
+Gohan going from level 5 to 8 and changing from type 9 to 66. The
+field test starts at level 9 and reaches 12. Nail keeps his fixed stats.
+
+The test runs the direct route with and without Krillin (234 and 309)
+and the cave route with him present (script 234). It checks that
+a second lift ride gives no extra levels, card or duplicate Nail.
+Back on map 11 the routine at $03:F488 requests event 81 when flag 2
+is set and flag 27 is clear. Script 354 reuses the two-name farewell
+with the second name empty. Nail leaves and flag 27 prevents a repeat.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15
