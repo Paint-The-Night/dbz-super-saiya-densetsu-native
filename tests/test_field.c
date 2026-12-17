@@ -3101,7 +3101,7 @@ static void test_field_battles(void) {
     unsigned action = sharedHits[i].action;
     CHECK(melee_move(action,true,3) == sharedHits[i].move);
     CHECK(melee_move(action,true,4) == sharedHits[i].move);
-    CHECK(melee_move(action,true,2) != sharedHits[i].move);
+    CHECK(melee_move(action,true,2) == sharedHits[i].move);
     CHECK(!melee_has_landing(sharedHits[i].move));
   }
   state->impact = impact_scene(EARTH_FIELD,surface,strike,true);
@@ -3501,6 +3501,110 @@ static void test_field_battles(void) {
     "a71c29d334ff02c37a6ab2f5415c1e0e16957a9ad9f194281af4e06ca06c3d45",
     "e5cf16d76487cc2ca8c5af86da5366d3a8d957bb97d9db422a3083d393e1677e",
   };
+  static const char *const recoverCombo[] = {
+    "b4901c04604af26464970170db2d08eb8e92d780be8a02ee06f013baa0678713",
+    "00213d542c4aed8ab30ab203bfdefc88a7d9b30630a7d1faa04fe67acc299356",
+    "10c577004e5560b838b3811b439c3c5ad38ce40e078081d1cd942e6262bb42fa",
+    "ef216214b69ad52b20d3d090cbbbf33e9d489b7ea50048feb5b4786bbc2605f1",
+    "4fc7fbd7f8c7501a943235e9bf60f5e5922dfaf9fdd4da139432e686905f1e6f",
+    "ef216214b69ad52b20d3d090cbbbf33e9d489b7ea50048feb5b4786bbc2605f1",
+    "acf178201b54d1e6ef1e8670e218010d9f2cdd66d92fd6dcd619fe473de863d1",
+    "4498369007dcf61d7ff4d4789fd3c67cbcaea2ab1e1c147baa9807744584660a",
+    "1b8e9f4b71a99826db14c7c9348d85e9a553ffcf3da0d21e4041c1cea79a449b",
+    "05868cd1416d6f006a01a265a598bc41ba3a6e7ccd607db7bcf06c1599194cb3",
+    "7ac00f229d992a6ee25b8d46cbdf65c0584c1de2ba40abbaf5127382a872a306",
+    "05868cd1416d6f006a01a265a598bc41ba3a6e7ccd607db7bcf06c1599194cb3",
+  };
+  static const char *const recoverClimb[] = {
+    "f98caf10979a7332403bf15774495a205b710466dc655e8953e41a259b081e2c",
+    "0b31ddf66f712afdb1b786d1ca262d48b2afe9efa14ebf93c0d0fb769230f144",
+    "3e2908dc134e68b14a3d3cb5d4747f940ceeabcca3e8f643999c1d4cc26ff2cc",
+    "ed15fd7ffd1ccd9943a9f8ceed1961525a3f181749559f895a0601ddde963bbd",
+    "fe6ab989adb453882ff2a97c5407e3ffc3de3bb18eff986bae28c18308ba7298",
+    "70a5a4efee6b15a06505c8112ef83080ed3b859af63ef4bff3605e8af9817dae",
+    "14c7ad0b875d0201d912ac5de58b2a8d3b5d4e9c48b57743208da96711854eff",
+    "e3942aad592e09bbef07ea63c76a97ce368b10367ad9745234ac1571b35ba675",
+    "6d735ac1a55f66636180cf0963747e52ac521e297f5d4982c62065e27577e3dd",
+    "e30519f91064839f113d8460aaf8c11402fbffe55aedb8a836452458a80287aa",
+  };
+  static const char *const recoverRise[] = {
+    "5fc9c3cedfb686a8df97fa1f26d14bf190621ef4c04c2b6d22323ecef8c173a7",
+    "0b359a968695f0cac12a3eee0be4f76d25e845f1fb9ff17fef358708d0ce9fd7",
+    "76730aafb1b68c2df84c7379ec589524c6edd239327e0bef20602969df418395",
+    "ba4445f461aa616d77fa73e7d89ce4350d21cb999c4a2153770b317f35f6ae83",
+    "4b5f5987551d87c7d7970d705e8a3df531dffb6448f8ffc1cd792b84fb13766c",
+    "100e60a1ade6fb6424748cfca6c910a1ab629a535cbe0cdba8d5a211530a0eaa",
+    "9c8df0fbb924fff3e724208345885c732f343f7be9be43f5d4316c1c9d95e3bb",
+    "39f0a404238ffdf9c9f70d7002648585d69c98e7e70ff15baf37a331db7126a1",
+    "ef3f56bce22315320248f1c930b8caee260987b2227432093c76083261e45c01",
+    "79077dff2eabd978e391b27bc9b785ecb26fa17be03b5387f5d6ee921d746bc5",
+  };
+  static const char *const recoverAirKick[] = {
+    "877228d89b9aade946aaea4e2190ddce8a41a8db0fe80d8567af1f1369c6ceab",
+    "fb72be4a54b7f0e15a3265af20bd2ebd2985620e7a2a6831a2c462c98b07f52e",
+    "a822cc65b6732c0597e76971695ea3fe3ba2e67b1349768b9da4e8ec27fd660b",
+    "6f013891416137f73a42728497417f5cd0c44bbef72325c72f868aaab2055849",
+    "50886dc68dd9913f833c0df06e9f6b22d5952044daa386f72b073e1f69e9f3d6",
+    "6f013891416137f73a42728497417f5cd0c44bbef72325c72f868aaab2055849",
+    "698649be71604b9f4a4fa88c8b6354fd4936cdfa0415830418a0d39441c1377e",
+    "9bbd9336100d0af30ba05751c2671bb0e3cffdd8d0ee175c02948302a69c4ab2",
+    "6b32a462e36cd9911cff3b1399267d177fadbb01874c02bc6ca9d26e739d7ebc",
+    "4c566023335f2cedbd0f9ec4a5aa13dd28d3a8412edf5293aa98b04868c47c91",
+    "ae1a30debe602681f1123faf98d2ea48327e80b00282801a8a97a0f26afb468e",
+    "4c566023335f2cedbd0f9ec4a5aa13dd28d3a8412edf5293aa98b04868c47c91",
+  };
+  static const char *const recoverGroundKick[] = {
+    "555a4dfd0e152d8f1f2560b66e217844e7a5c618886adf8abb768b74d6a9ab31",
+    "f778331851135b1a56ac4a6756632d4f73c3e05366e5a55342f646c7daf7ab38",
+    "7aeea1e2daeb6257bde71058089f396451d0a9e3f4671e77318f6fec5842b478",
+    "d945b97b323877536fa05ab35e8fed0531d85a74412a1266e4942b17d60c22b9",
+    "e0de1c08167f7b7b428f4d109eb52cf9d82c6ce3607dd0506d402477537028aa",
+    "cf51fa690606317d1384e655399971d23655292c896e82fc40ec6f6ce8caff9b",
+    "6e34d6355d54fe6f6585e76625134475849cb39530ff9c633d2e11a2fda56642",
+    "f8610e2d5536c690d0015f9a5eff67ae0d5b1489b3a9893e5ca5683a607c9d49",
+  };
+  static const char *const lightChase[] = {
+    "033a0c2fd300f9779c0a9e971f42bafa091fbc18bbce841b78e04e351ec9ab9f",
+    "23a871eb95983da4b6d59b49454696a8ce87fd109aa62de75fee243ae90ef48d",
+    "4f858e37f81d8813225868e6fa2f70c585356484c4a35bff5561b1eef1ce7915",
+    "e8d0bf64a3dd8f42ba6113c37310e375f587b109e62d91a3281f7689c7df7522",
+    "422e73496821dd51fd54910c99e8d686e13f86d31a97623694eea3caa2771300",
+    "e8d0bf64a3dd8f42ba6113c37310e375f587b109e62d91a3281f7689c7df7522",
+    "84f5444b64a6f8b46f5cb6a945141e67ac0369aa130ea71bcb63275016e3f73f",
+    "4a537c04b3de67abab59c09862aceaaebbc0a18667a56bd901e72c9cdae16044",
+    "8e6caf377c658cb1be498d71c51bfada3172a6a154a2e5e44cd01704338db4fb",
+    "036d8b76d3f081e0fc21e4bf3302fb751930014809597ece9c99429ab1d4cea1",
+    "46e77a553eabf332fbe44632a0731c27da7c3384ede94ea55f647b35b2e4e181",
+    "036d8b76d3f081e0fc21e4bf3302fb751930014809597ece9c99429ab1d4cea1",
+  };
+  static const char *const lightCharge[] = {
+    "def611124c304dc79546d7fc2f8cfa0c483bb6508f6b69a299ca40a9f8d7b117",
+    "24e3682e178dc1fb07a81b551ed2916222654f36ee70bd74941d0f35561989dd",
+    "719d265bc520a794bd8f9ba6dc8a67ee8c27f626e092613ccfd08e24ebb88b4e",
+    "6cd6414e48c2fc590e3204ca5acb5a33206d6731915e88bba4b64940138c20fd",
+    "46c481273b8bc5aab5b4d6719d823fbbaedf264ff20946c637528a745b7c8abd",
+    "6cd6414e48c2fc590e3204ca5acb5a33206d6731915e88bba4b64940138c20fd",
+    "3d733cdfc223bc44055952f13c0543a37944c240d935414c163d09c4b2d7a7d7",
+    "6372671b45eab669368f8a04e2497fba66f8499c9c48f52d2f7a022bf667b4fd",
+    "c6a5de6beef403fb292f7a6645039f27d6447ac6fbf372e2859e03d632371a0e",
+    "6f002eab20f8c0d80813c871ebd66ad15bc24deb26594c84626d81d4789bd725",
+    "28ad27abd7aa5089cdfd8d2041d6bd0ec329c953048aa8465af257c39b6ceb29",
+    "6f002eab20f8c0d80813c871ebd66ad15bc24deb26594c84626d81d4789bd725",
+  };
+  static const char *const lightDouble[] = {
+    "14db38e685f0d27a44bbc0a808784cc264bb7cec6439bafc7b8eca092d4aa44d",
+    "d3a4cc450b207bc2d3cea9f7c565bdbcbba0a389f22708013fcf4973376c0f27",
+    "97871cba3d725479f136d3a77b094290b72913c09058486a6b634c3c255fe672",
+    "e6eab5e2897c743b23407185adec83155bfb3e99dd568239266075eb29b41d45",
+    "d07863383a21cad9a92cf76b5b5a881a988b59d1c788a49a81bd985f65a13694",
+    "e6eab5e2897c743b23407185adec83155bfb3e99dd568239266075eb29b41d45",
+    "c408b35a1fc9a2894a20dcf0d85fc62e2a6345191094536e3edd714a71498c91",
+    "c9954d5560d0047a29f26cdd8da55c3d5e767593dd37c301034af3fd88de8e12",
+    "cf820fdab1bde772d64a5001248314dae56c37fad2a56ce505dd9e4b30762bfc",
+    "9d564bfb0bb99be3138c72a774d144b36b5fc66d1c0b97fb584855614bc983ca",
+    "cecdfcdb766b3e02acfb7a29ec7aafd8c3d2da6cfb254e5fb84a97372b28b9ec",
+    "9d564bfb0bb99be3138c72a774d144b36b5fc66d1c0b97fb584855614bc983ca",
+  };
   static const char *const airChaseDigests[] = {
     "0e5e744034bf989b9876964affc60fd8d7fc46a717764eb47b0004da73ab1e2c",
     "8195ab73573af649e9036c1e8a8035d8dca2ebef567446b8f97671831ad738e7",
@@ -3623,6 +3727,7 @@ static void test_field_battles(void) {
     state->impactFrames = hasLanding ? IMPACT_FRAMES : 0;
     for(unsigned j = 0; j < 2*moves[i].stages; j++) {
       unsigned stage = j%moves[i].stages;
+      state->melee.grade = 4;
       state->melee.enemyAttacks = j >= moves[i].stages;
       state->melee.stage = moves[i].stages <= 5 ? landStages[stage] : (LandingStage)stage;
       CHECK(can_draw_melee(&state->melee));
@@ -3631,12 +3736,31 @@ static void test_field_battles(void) {
       if(moves[i].move == SHORT_FALL && (stage == EARTH_SEA_STAGE || stage == NAMEK_SEA_STAGE))
         duration = 396;
       CHECK(state->meleeFrames == duration);
-      state->melee.grade = 4;
       check_sequence(&game,state->meleeFrames,moves[i].digests[j]);
       if(moves[i].move == CLIMBING_STRIKE) {
         state->melee.grade = 3;
         state->meleeFrames = duration;
         check_sequence(&game,duration,lightClimbDigests[j]);
+      }
+      const char *const *lighter = NULL;
+      switch(moves[i].move) {
+        case AIR_COMBO: lighter = recoverCombo; duration = 270; break;
+        case CLIMBING_STRIKE: lighter = recoverClimb; duration = 272; break;
+        case RISING_KICK: lighter = recoverRise; break;
+        case FLYING_KICK:
+          lighter = moves[i].grounded ? recoverGroundKick : recoverAirKick;
+          duration = 154;
+          break;
+        case AIR_CHASE: lighter = lightChase; duration = 438; break;
+        case AIR_CHARGE: lighter = lightCharge; break;
+        case AIR_DOUBLE_STRIKE: lighter = lightDouble; break;
+        default: break;
+      }
+      if(lighter) {
+        state->melee.grade = 2;
+        state->meleeFrames = melee_duration(&state->melee);
+        CHECK(state->meleeFrames == duration);
+        check_sequence(&game,duration,lighter[j]);
       }
       CHECK(!state->meleeFrames && state->impactFrames == (hasLanding ? IMPACT_FRAMES : 0));
       CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));

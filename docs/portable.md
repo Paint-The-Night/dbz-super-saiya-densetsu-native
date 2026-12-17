@@ -191,6 +191,34 @@ three. Both attack directions together cover 8,384 frames through the
 cleared message. The shadow sizes and text timing are based on this
 Goku and Kaiwareman exchange.
 
+At grade two the defender recovers before the damage message.
+After a chase or a flying kick, the defender pauses for a frame,
+then covers the last 18 pixels in four steps. A body charge or
+double strike takes six steps instead. A rising kick uses the
+same four-step recovery vertically. For a flying kick on land the
+shadow follows the defender as they slow down.
+
+To replay these eight actions, set $14CD to 2 at $05:B9BD and keep
+damage at 37. Use the grade-four action and stage setups below.
+Each replay ends after the message clears, before the next scene.
+For the chase this gives a common 438-frame window across the six
+landscapes, including the early fade on the Namek shore.
+
+| Action | Frames per replay | Replays |
+| --- | ---: | ---: |
+| 0 · Airborne combination | 270 | 12 |
+| 2 · Airborne chase | 438 | 12 |
+| 5 · Climbing strike | 272 | 10 |
+| 7 · Rising kick | 340 | 10 |
+| 9 · Airborne charge | 376 | 12 |
+| 11 · Airborne double strike | 444 | 12 |
+| 14 · Flying kick in the air | 154 | 12 |
+| 15 · Flying kick on land | 154 | 8 |
+
+The 88 replays cover 27,536 frames with Goku and Kaiwareman in
+both attack directions. The timing of the damage text depends on
+the recorded confirm inputs and the length of the defender’s name.
+
 At grade three, actions 0, 2, 5, 7, 9, 11, 14 and 15 use the same
 fighter movements and damage messages as grade four. Repeat the
 grade-four setups for these actions with $14CD set to 3 at $05:B9BD.

@@ -409,7 +409,7 @@ bool draw_drop_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
 
 /* Positions face right. The shadow stays on the line of travel while
  * the attacker's extended leg shifts the pose a few pixels forward. */
-int kick_position(bool striking, bool reverse, unsigned tick) {
+int kick_position(bool striking, bool reverse, unsigned tick, bool recover) {
   if(striking) {
     if(tick < 5) return tick < 2 ? 64 : tick == 2 ? 70 : 76;
     int step = tick < 13 ? tick-5 : tick < 15 ? tick-6 : 9;
@@ -417,6 +417,7 @@ int kick_position(bool striking, bool reverse, unsigned tick) {
   }
   int time = (int)tick-reverse;
   if(time < 35) return 184+sideways_displacement(time-21);
+  if(recover && time >= 51) return recovery_position(time-51,reverse);
   if(time < 53) return -31+9*(time-35);
   return recoil_position(time-53,reverse);
 }
@@ -439,7 +440,7 @@ void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
 }
 
 bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick) {
+                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick, bool recover) {
   if(!screen || !coast || !tiles || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
   unsigned scroll = tick < 33u+reverse ? 256 : 352;
   for(unsigned y = 0; y < 168; y++) {
@@ -450,7 +451,7 @@ bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const L
     bool striking = side == reverse;
     if(striking && tick >= 35u+reverse) continue;
     unsigned fighter = side ? enemy : hero;
-    int x = kick_position(striking,reverse,tick);
+    int x = kick_position(striking,reverse,tick,recover);
     ground_shadow(screen,tiles,fighter,side,reverse,x,0);
   }
   return true;

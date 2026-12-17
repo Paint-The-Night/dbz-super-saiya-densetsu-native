@@ -73,12 +73,17 @@ static inline int recoil_position(unsigned age, bool reverse) {
   return 122+(reverse ? -shake : shake);
 }
 
-int kick_position(bool striking, bool reverse, unsigned tick);
+/* Brake to half speed for the last 18 pixels of a light hit. */
+static inline int recovery_position(unsigned age, bool reverse) {
+  return age < 4 ? 104+(9*age+reverse)/2 : 122;
+}
+
+int kick_position(bool striking, bool reverse, unsigned tick, bool recover);
 static inline int missed_kick_position(unsigned tick, bool reverse) {
-  return kick_position(true,reverse,tick >= 14 ? tick-1 : tick);
+  return kick_position(true,reverse,tick >= 14 ? tick-1 : tick,false);
 }
 bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick);
+                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick, bool recover);
 void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
                    unsigned fighter, bool enemy, bool reverse, int x, unsigned height);
 bool draw_pursuit_view(uint8_t screen[][256][3], const ChaseTiles *coast,
