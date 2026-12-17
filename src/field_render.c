@@ -50,6 +50,7 @@ static const char *hero_name(const Hero *hero) {
     case F_DENDE: return "DENDE";
     case F_MAIMA: return "MAIMA";
     case F_CARGO: return "CARGO";
+    case F_NAIL: return "NAIL";
     case F_CHIAOTZU: return "CHIAOTZU";
     default: return "ALLY";
   }

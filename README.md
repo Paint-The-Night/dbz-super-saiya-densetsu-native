@@ -198,8 +198,13 @@ passage and search the tablet from (1664, 324) to learn the passphrase.
 Return outside and enter the northern cave from (856, 981). Face up
 and press Z at the eastern spring (1920, 931) to recover HP and Ki.
 Do the same at the western spring (384, 931) to give the passphrase.
-Walk west through the opening to reach the next cave, where the
-current story route ends.
+Walk west through the opening to the next cave. Head south to face
+Aprico at (512, 768). Enter the chamber at (384, 428) and walk north.
+Nail joins your party to fight his double. After the battle, return
+through the south door. Follow the long corridor south around the
+central wall, then northeast to (1512, 896). Walk south through the
+last tunnel to return to Namek near the Grand Elder’s house. The
+current story route ends there.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -430,7 +435,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**278,039 bytes come from source.** The build copies 770,537 bytes from
+**278,154 bytes come from source.** The build copies 770,422 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

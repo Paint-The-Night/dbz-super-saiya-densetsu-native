@@ -916,6 +916,22 @@ corridors with random encounters suppressed. It checks refusal,
 incorrect and repeated switches, both spring responses and arrival
 on map 15.
 
+### Aprico and the two Nails
+
+On map 15, contact with walker 28 starts event 40. Group 108 contains
+Aprico alone. Victory sets flag 30 and hides the walker. The chamber
+at (384, 428) loads map 34 with two copies of Nail. At $03:F583,
+the cartridge checks flag 3 and the low byte of the player's Y
+coordinate. The field test crosses from Y 200 to 199, matching the
+first trigger position in the Rev 1 trace. Script 229 precedes the
+recruitment of path 8 at level 36. The real Nail has 375 HP and the
+impostor in group 109 has 250 HP. Both fights block escape.
+
+After script 230 the field reloads the room's residents using flag 3.
+The test returns to map 15, checks that Aprico is gone, reenters the
+chamber and walks past the trigger again. The route continues through
+the east exit and map 19 to (600, 472) on Namek.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15

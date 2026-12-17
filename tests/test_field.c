@@ -947,6 +947,79 @@ static void namek_caves(FieldGame *game) {
   follow_corridor(game, 15, open, POINT_COUNT(open));
 }
 
+static void western_guard(FieldGame *game) {
+  static FieldScreen screen;
+  const WorldPoint path[] = {{640,240},{523,240},{523,752}};
+  CHECK(game->objects.walkers[0].occupied);
+  follow_corridor(game, 15, path, POINT_COUNT(path));
+  for(unsigned i = 0; i < 16 && !game->event.active; i++)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_DOWN}));
+  CHECK(game->event.active && game->event.cursor.event == 40);
+  Encounter *fight = &game->battle.encounter;
+  bool fought = false;
+  for(unsigned i = 0; i < 600 && game->event.active; i++) {
+    FieldControls input = {.direction=FACE_NONE};
+    if(fight->phase != NO_BATTLE) {
+      CHECK(fight->group == 108 && fight->enemies.slots[0].type == F_APRICO);
+      CHECK(fight->storyEscape == ESCAPE_BLOCKED && fight->phase != DEFEAT);
+      fought = true;
+      input.autoFight = fight->phase == ENTER_COMMANDS;
+      input.interact = !input.autoFight;
+    }
+    CHECK(step_field_game(game, input));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(fought && !game->event.active && (game->flags[3]&64));
+  CHECK(!game->objects.walkers[0].occupied);
+}
+
+static void meet_nail(FieldGame *game) {
+  static FieldScreen screen;
+  const WorldPoint path[] = {{523,664},{384,664},{384,436}};
+  follow_corridor(game, 34, path, POINT_COUNT(path));
+  CHECK(game->objects.walkers[0].occupied && game->objects.walkers[1].occupied);
+  follow_corridor(game, 34, (WorldPoint[]){{128,200}}, 1);
+  CHECK(!game->event.active);
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP}));
+  CHECK(game->event.active && game->event.cursor.event == 41);
+  Encounter *fight = &game->battle.encounter;
+  bool intro = false, fought = false, after = false;
+  for(unsigned i = 0; i < 600 && game->event.active; i++) {
+    FieldControls input = {.direction=FACE_NONE};
+    if(game->talk.visible) {
+      CHECK(game->talk.cursor.script == (fought ? 230 : 229));
+      if(fought) after = true;
+      else intro = true;
+      input.interact = true;
+    } else if(fight->phase != NO_BATTLE) {
+      CHECK(intro && fight->group == 109 && fight->enemies.slots[0].type == F_NAIL103);
+      CHECK(fight->storyEscape == ESCAPE_BLOCKED && fight->phase != DEFEAT);
+      CHECK(game->flags[0]&8);
+      CHECK(game->battle.party.saved[PATH_NAIL].type == F_NAIL);
+      fought = true;
+      input.autoFight = fight->phase == ENTER_COMMANDS;
+      input.interact = !input.autoFight;
+    }
+    CHECK(step_field_game(game, input));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(after && !game->event.active);
+  CHECK(!game->objects.walkers[0].occupied && !game->objects.walkers[1].occupied);
+  follow_corridor(game, 15, (WorldPoint[]){{128,233}}, 1);
+  CHECK(!game->objects.walkers[0].occupied);
+  follow_corridor(game, 34, (WorldPoint[]){{384,436}}, 1);
+  follow_corridor(game, 34, (WorldPoint[]){{128,180}}, 1);
+  CHECK(!game->event.active && !game->objects.walkers[0].occupied);
+  follow_corridor(game, 15, (WorldPoint[]){{128,233}}, 1);
+  const WorldPoint leave[] = {
+    {384,448},{500,448},{500,1520},{1012,1520},{1012,1071},
+    {1228,1071},{1228,896},{1513,896}
+  };
+  follow_corridor(game, 19, leave, POINT_COUNT(leave));
+  follow_corridor(game, 11, (WorldPoint[]){{128,489}}, 1);
+  CHECK(game->field.player.position.x == 600 && game->field.player.position.y == 472);
+}
+
 static void piccolos_training(FieldGame *game) {
   static FieldScreen screen;
   const FieldControls confirm = {.direction=FACE_NONE,.interact=true};
@@ -1145,6 +1218,8 @@ static void return_to_ship(FieldGame *game, bool yamcha) {
     CHECK(battle->party.heroes[0].level == 14 && battle->party.heroes[0].hp == 230);
     piccolos_training(game);
     namek_caves(game);
+    western_guard(game);
+    meet_nail(game);
     return;
   }
   CHECK(step_field_game(game, up));

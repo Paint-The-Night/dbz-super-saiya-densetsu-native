@@ -722,6 +722,7 @@ static bool step_field_event(FieldGame *game) {
     case STORY_CHANGE_EVENT: case STORY_CLEAR_WINDOW: return true;
     case STORY_END:
       event->active = false;
+      if(event->cursor.event == 41) return refresh_walkers(&game->objects, -1, game->flags);
       return game->building < 0 || refresh_walkers(&game->objects, game->building, game->flags);
     default: return false;
   }
@@ -1157,7 +1158,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   }
   game->tick++;
   unsigned map = game->objects.map;
-  bool inCave = (map >= 12 && map <= 15) || (map >= 35 && map <= 41) || map == 10 || map == 2;
+  bool inCave = map == 2 || map == 10 || (map >= 12 && map <= 15) ||
+                map == 19 || (map >= 34 && map <= 41);
   if(!field->animating && controls.toggleFlight && game->building < 0 && !inCave) {
     field->animation.pose = game->pose;
     select_flight(field, &game->objects);
@@ -1191,12 +1193,14 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       return arrive(game, start, -1);
     }
   }
-  if(game->objects.map == 11 && update.step.walker &&
-     update.step.contact.kind == CONTACT_EVENT && update.step.contact.target == 29)
-    return start_event(game, 29);
+  /* $03:F583 tests the party's Y coordinate at the chamber entrance. */
+  if(map == 34 && !(game->flags[0]&8) && field->player.position.y < 200)
+    return start_event(game, 41);
+  if(update.step.walker && update.step.contact.kind == CONTACT_EVENT) {
+    unsigned target = update.step.contact.target;
+    if(target == 24 || target == 29 || target == 40) return start_event(game, target);
+  }
   if(game->objects.map == 10 && game->building < 0) {
-    if(update.step.walker && update.step.contact.kind == CONTACT_EVENT &&
-       update.step.contact.target == 24) return start_event(game, 24);
     tick_cave_boulder(&game->boulder, field->player.position, game->tick,
                        game->battle.party.heroes, game->flags);
   }

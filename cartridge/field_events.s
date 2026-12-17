@@ -534,3 +534,66 @@ discardDuplicate:
     beq @oldest
     rtl
 .assert * = $03bf58, error, "Switch puzzle size changed"
+
+; The two Nails, the lift in house 63 and the audience upstairs.
+.segment "ELDER_TRIGGERS"
+.org $03f583
+.a8
+.i16
+meetNail:
+    lda #3
+    jsl $03aeac
+    lda $0170,x
+    and $11
+    bne @done
+    lda $01a4
+    cmp #200
+    bcs @done
+    lda #41
+    sta $01d8
+    lda #$80
+    sta $1648
+@done:
+    rtl
+    rtl
+elderLift:
+    lda $01a2
+    cmp #120
+    bcc @done
+    cmp #136
+    bcs @done
+    lda $01a4
+    cmp #108
+    bcc @done
+    cmp #120
+    bcs @done
+    lda $01bd
+    cmp #63
+    bne @done
+    lda #42
+    sta $01d8
+    lda #$80
+    sta $1648
+@done:
+    rtl
+meetElder:
+    lda $1648
+    bmi @done
+    lda #2
+    jsl $03aeac
+    lda $0170,x
+    and $11
+    bne @done
+    lda $01a2
+    cmp #120
+    bcc @done
+    cmp #136
+    bcs @done
+    lda $01a4
+    cmp #122
+    bcs @done
+    lda #45
+    jsl $03f7de
+@done:
+    rtl
+.assert * = $03f5f6, error, "Elder triggers size changed"
