@@ -21,6 +21,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:AED3–AF12 | 002ED3–002F12 | 64 | Dim and bright logo colors |
 | $00:AF13–AF44 | 002F13–002F44 | 50 | Flying Nimbus and cloud palettes |
 | $00:AF45–AF7E | 002F45–002F7E | 58 | Subtitle, spark and Dragon Ball palettes |
+| $00:AF7F–AFC6 | 002F7F–002FC6 | 72 | Recap palette cycle |
 | $00:BD87–C089 | 003D87–004089 | 771 | Five ending passages, including Vegeta’s challenge |
 | $00:C259–C26C | 004259–00426C | 20 | Dodoria chase attack patterns |
 | $00:C3D3–C412 | 0043D3–004412 | 64 | Dodoria and party flight colors |
@@ -32,6 +33,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:E74A–EA08 | 00674A–006A08 | 703 | Shine, sparks and ten Dragon Balls |
 | $00:EB97–EE96 | 006B97–006E96 | 768 | Logo layout |
 | $00:EE97–EFE2 | 006E97–006FE2 | 332 | Flying Nimbus tile layout |
+| $00:EFE3–F12F | 006FE3–00712F | 333 | Compressed light column layout |
+| $00:F130–F503 | 007130–007503 | 980 | Two pages of recap lettering |
 | $00:FA73–FAB6 | 007A73–007AB6 | 68 | Chase projectile pointers and poses |
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:83A0–83A3 | 0083A0–0083A3 | 4 | Directional camera flags |
@@ -212,7 +215,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:E9C9–EA48 | 09E9C9–09EA48 | 128 | Snake Way palettes |
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
 | $16:872A–FF46 | 0B072A–0B7F46 | 30,749 | 34 portrait pairs |
+| $1C:821F–8233 | 0E021F–0E0233 | 21 | Seven Goku pose pointers |
 | $1C:9000–91BD | 0E1000–0E11BD | 446 | Flying Goku on Snake Way |
+| $1C:A920–B6C5 | 0E2920–0E36C5 | 3,494 | Compressed Goku poses for the recap |
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
 | $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
 | $1D:8E7B–8FAA | 0E8E7B–0E8FAA | 304 | Power boost factors by level and rank |
@@ -223,7 +228,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 288,353 bytes produced by C. The same definitions drive the
+header and vector bytes, and 293,253 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

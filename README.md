@@ -72,7 +72,9 @@ preferences directory (normally `~/.local/share`). These are standalone
 player saves. Keep them separate from emulator battery files.
 
 Press Z to skip the cloud flight, start at the title screen and advance
-each of the three opening pages. X skips straight to the island beside Kame House. You can also
+each of the three opening pages. Leave the title idle for about 8.5 seconds
+to see the Japanese recap of Goku’s earlier adventures. Z during the recap
+returns to the title. X skips straight to the island beside Kame House. You can also
 load a save from the title. Walk a few pixels down and
 then right to the door. Face up and press Z. Speak to the three
 occupants to collect two support cards and 40 credits. The route
@@ -341,7 +343,7 @@ take the prize or fight again. For Ki training choose Goku or Piccolo
 with the arrows, press Z and tap Z, X, A or R for five seconds.
 Press Z after the result to return to the room.
 
-This slice starts on Earth after the opening. Field text is Japanese.
+The opening leads to Kame House on Earth. Field text is Japanese.
 The English command panel and turn timing are provisional. Other support
 card effects, battle animations, audio and some story events are still missing. Locations beyond Kame House can require
 unconnected scenes or services.
@@ -543,7 +545,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**294,949 bytes come from source.** The build copies 753,627 bytes from
+**299,849 bytes come from source.** The build copies 748,727 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

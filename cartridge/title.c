@@ -1,6 +1,7 @@
 #include "art.h"
 #include "compress.h"
 #include "engine/title.h"
+#include "engine/recap.h"
 #include <string.h>
 
 /* Tile slots in the original logo sheet. The right tip uses the last
@@ -77,6 +78,60 @@ static void palette(uint8_t *out, const uint16_t *colors, unsigned count) {
   }
 }
 
+/* Each eight-cell span stores its eight tile indices followed by the
+ * eight attributes. The text spans both halves of the scrolling screen. */
+static bool pack_recap(Section *out) {
+  static uint8_t colors[72], sky[PACKED_CAPACITY(2048)], text[PACKED_CAPACITY(4096)];
+  uint8_t background[2048], letters[4096] = {0};
+  Recap scene;
+  if(!load_recap(&scene)) return false;
+  for(unsigned i = 0; i < 9; i++) palette(colors+8*i,recapColors[i%6],4);
+  for(unsigned y = 0; y < 64; y++)
+    for(unsigned x = 0; x < 32; x++) {
+      unsigned at = y*64 + (x/8)*16 + x%8;
+      letters[at] = scene.lettering[y][x];
+      if(y < 32) {
+        LightColumn light = scene.sky[y][x];
+        background[at] = light.shade + (light.slit ? 21 : 0);
+        background[at+8] = (light.band<<2) | (light.flipX ? 64 : 0) | (light.flipY ? 128 : 0);
+      }
+    }
+  out[0] = (Section){0x2f7f,sizeof colors,colors};
+  out[1] = (Section){0x6fe3,pack_graphics(background,sizeof background,sky),sky};
+  out[2] = (Section){0x7130,pack_graphics(letters,sizeof letters,text),text};
+  return true;
+}
+
+/* The seven poses sit together in bank 1C. The cartridge starts with
+ * the front view, then stores the six views that follow it in the spin.
+ * Each image omits transparent tiles except the spacer on the back view. */
+static bool pack_turn(Section *out) {
+  static uint8_t pointers[7*3], graphics[7*PACKED_CAPACITY(28*32)];
+  size_t cursor = 0;
+  for(unsigned i = 0; i < 7; i++) {
+    unsigned pose = (i+6)%7;
+    SpriteTile tiles[28], empty = {0};
+    unsigned count = 0;
+    for(unsigned y = 0; y < 56; y += 8)
+      for(unsigned x = 0; x < 32; x += 8) {
+        const char *pixels = (const char *)recapGoku[pose]+y*33+x;
+        if(!read_indexed_tile(tiles[count],pixels,33)) return false;
+        if(memcmp(tiles[count],empty,sizeof empty) || (pose == 5 && y == 24 && x == 0))
+          count++;
+      }
+    unsigned address = 0xa920+cursor;
+    pointers[3*i] = address;
+    pointers[3*i+1] = address>>8;
+    pointers[3*i+2] = 0x1c;
+    size_t length = compress_tiles(tiles,count,4,graphics+cursor);
+    if(!length) return false;
+    cursor += length;
+  }
+  out[0] = (Section){0xe021f,sizeof pointers,pointers};
+  out[1] = (Section){0xe2920,cursor,graphics};
+  return true;
+}
+
 bool pack_title(Section out[TITLE_SECTIONS]) {
   static uint8_t labels[105], logoColors[64], otherColors[58];
   static uint8_t logo[PACKED_CAPACITY(8096)], map[PACKED_CAPACITY(2048)];
@@ -111,6 +166,7 @@ bool pack_title(Section out[TITLE_SECTIONS]) {
   out[5] = (Section){0x674a,compress_tiles(objects,84,4,sprites),sprites};
   out[6] = (Section){0x6b97,pack_graphics(layout,sizeof layout,map),map};
   out[7] = (Section){0x56400,compress_tiles(subtitleTiles,101,4,subtitle),subtitle};
+  if(!pack_recap(out+8) || !pack_turn(out+11)) return false;
   for(unsigned i = 0; i < TITLE_SECTIONS; i++) if(!out[i].length) return false;
   return true;
 }

@@ -1,6 +1,7 @@
 #ifndef FIELD_GAME_H
 #define FIELD_GAME_H
 #include "engine/cast.h"
+#include "engine/recap.h"
 #include "engine/save.h"
 #include "engine/chase.h"
 #include "engine/input.h"
@@ -129,7 +130,9 @@ typedef struct {
   } bag;
   uint16_t balance;
   uint8_t flags[STORY_BYTES], signalTimer;
-  enum { PLAYING, CLOUD_FLIGHT, TITLE_SCREEN, RADITZ_ARRIVES, OPENING_STORY, RADITZ_DEPARTS } opening;
+  Recap recap;
+  uint16_t cloudSeed;
+  enum { PLAYING, CLOUD_FLIGHT, TITLE_SCREEN, TITLE_RECAP, RADITZ_ARRIVES, OPENING_STORY, RADITZ_DEPARTS } opening;
   unsigned openingTick, pageTick, openingPage;
   bool ending;
   uint8_t endingCast;

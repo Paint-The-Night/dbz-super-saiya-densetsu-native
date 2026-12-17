@@ -2976,7 +2976,7 @@ static void test_field_battles(void) {
 }
 
 /* Hash the sequence of lowercase RGB frame digests so the test needs
- * no external image files. Both ranges are from a boot without input. */
+ * no external image files. All ranges are from a boot without input. */
 static void check_sequence(FieldGame *game, unsigned frames, const char *expected) {
   static FieldScreen screen;
   static uint8_t hashes[1025*64+1];
@@ -2998,6 +2998,14 @@ static void test_cloud_flight(void) {
   check_sequence(&game,1025,"e261bb16427bca709e6e7b61992bfecadecc08ca59c5998e1256dad36ffdee8a");
   CHECK(game.opening == TITLE_SCREEN && !game.openingTick);
   check_sequence(&game,512,"2741cc9dac91d56612b0f9c1739869133515c2f07c2ba48c031b3482cba32e9f");
+  CHECK(game.opening == TITLE_RECAP);
+  /* All 3,543 recap frames followed by the next set of clouds. */
+  check_sequence(&game,1025,"cb11ed817cf18b8ac04933459c1db9596fcf1d448e51adce6e724000bf42f9c7");
+  check_sequence(&game,1025,"d83aac0d651f019d179d6d5b8fb0e8aaa426665f3461d786a3c3765601f9c7f9");
+  check_sequence(&game,1025,"30954af4365f43f2ba72e9004dedca128fad0b3e26a168792a20ef8621da97dc");
+  check_sequence(&game,468,"bf8fcaedbd0e585717c3d2cae0fc495c905fb5aa27aaf2a1fb7296fe70b4abe4");
+  CHECK(game.opening == CLOUD_FLIGHT && !game.openingTick);
+  check_sequence(&game,30,"25e4f298a69a59f9bffe2d4fbdcfde963c092151f3afccb9da8b1fd340306a4c");
 }
 
 /* Cartridge captures with tests/start-game.inputs, skipping the flight. */

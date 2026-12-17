@@ -1,6 +1,7 @@
 #include "field_strip.h"
 #include "engine/ending.h"
 #include "engine/title.h"
+#include "engine/sprites.h"
 #include "engine/random.h"
 #include "nimbus_art.inc"
 #include <string.h>
@@ -25,8 +26,9 @@ static FlightPose interpolate(const FlightPose *path, unsigned tick) {
 }
 
 bool start_title(FieldGame *game) {
-  if(!start_field_game(game)) return false;
+  if(!start_field_game(game) || !load_recap(&game->recap)) return false;
   game->opening = CLOUD_FLIGHT;
+  game->cloudSeed = 148;
   return true;
 }
 
@@ -47,7 +49,20 @@ void step_opening(FieldGame *game, FieldControls controls) {
       if(controls.interact) {
         game->opening = RADITZ_ARRIVES;
         game->openingTick = 0;
-      } else if(game->openingTick >= 162) game->openingTick -= 16;
+      } else if(game->openingTick == 512) {
+        game->opening = TITLE_RECAP;
+        game->openingTick = 0;
+      }
+      break;
+    case TITLE_RECAP:
+      if(controls.interact || game->openingTick == RECAP_DURATION) {
+        /* The flight consumes 145 visible launches and two more draws
+         * during the transition. Keep this stream separate from combat. */
+        if(!controls.interact)
+          for(unsigned i = 0; i < 147; i++) next_random(&game->cloudSeed);
+        game->opening = controls.interact ? TITLE_SCREEN : CLOUD_FLIGHT;
+        game->openingTick = 0;
+      }
       break;
     case RADITZ_ARRIVES:
       if(controls.interact || game->openingTick >= DURATION(approach)) {
@@ -113,7 +128,7 @@ static bool title(FieldScreen screen, unsigned tick) {
     int top = tick < 146 ? 240-((int)tick-90) : 184;
     for(int i = 0; i < 3; i++) title_line(screen,top+16*i,text.credits[i],TITLE_CREDIT_WIDTH);
   }
-  if(tick >= 146 && !(tick&8)) title_line(screen,112,text.prompt,TITLE_PROMPT_WIDTH);
+  if(tick >= 146 && tick < 512 && !(tick&8)) title_line(screen,112,text.prompt,TITLE_PROMPT_WIDTH);
   return true;
 }
 
@@ -175,10 +190,9 @@ static void cloud_strip(FieldScreen screen, int x, int y, int size,
 
 /* A cloud appears every four frames, with a rest after every fifth
  * launch. Its angle comes from the low byte of the opening random stream. */
-static void clouds(FieldScreen screen, unsigned tick, bool extraUpdate) {
+static void clouds(FieldScreen screen, unsigned tick, bool extraUpdate, uint16_t seed) {
   if(tick < 8) return;
   unsigned elapsed = tick-8;
-  uint16_t seed = 148;
   for(unsigned launch = 0; launch <= elapsed/4 && launch < 173; launch++) {
     if(launch%6 == 5) continue;
     unsigned angle = (uint8_t)-seed;
@@ -280,12 +294,74 @@ static bool narration(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static unsigned recap_tint(unsigned color, int amount) {
+  unsigned result = 0;
+  for(unsigned shift = 0; shift <= 10; shift += 5) {
+    int component = (int)((color>>shift)&31)+amount;
+    if(component > 0) result |= (unsigned)(component > 31 ? 31 : component)<<shift;
+  }
+  return result;
+}
+
+static bool render_recap(const Recap *scene, FieldScreen screen, unsigned tick) {
+  memset(screen,0,sizeof(FieldScreen));
+  if(tick < 30) {
+    for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++) screen[y][x][2] = 255;
+    if(!title(screen,512)) return false;
+    for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++)
+        for(unsigned c = 0; c < 3; c++) screen[y][x][c] = screen[y][x][c]*(15-tick/2)/15;
+    return true;
+  }
+  if(tick < 44 || tick > 3510) return true;
+  /* Full white lasts until the display blanks partway down the
+   * final frame, leaving only the first 44 visible rows. */
+  if(tick >= 3312) {
+    memset(screen[1],255,sizeof screen[0]*(tick == 3510 ? 44 : FIELD_HEIGHT-1));
+    return true;
+  }
+  unsigned frame = tick-44, step = recap_step(frame);
+  int shade = step < 143 ? 0 : step < 165 ? -(int)((step-141)/2) : -12;
+  if(frame >= 3237) shade = (int)frame-3237;
+  /* Reversing and mirroring the side views completes the rotation. */
+  static const uint8_t turn[24] = {0,0,0,1,2,2,2,3,4,4,4,5,4,4,4,3,2,2,2,1,0,0,0,6};
+  unsigned angle = step%24;
+  int top = (int)(step < 143 ? step : 143)-59;
+  /* Two 256-pixel pages rise from below the screen. The second
+   * overlaps the first by a single blank scanline. */
+  int scroll = (int)(step/2)-71;
+  for(int y = 1; y < FIELD_HEIGHT; y++) {
+    unsigned row = ((y+8+step*16)/8)%32;
+    int line = y+scroll-256;
+    if(line >= 256) line += 1;
+    for(int x = 0; x < FIELD_WIDTH; x++) {
+      LightColumn light = scene->sky[row][x/8];
+      unsigned ink = light.slit && x%8 == 3 ? 0 : light.shade;
+      unsigned color = recapColors[(step+light.band)%6][ink];
+      if(x >= 112 && x < 144 && y >= top && y < top+56 && (y-top)/8*8+top > 0) {
+        int column = angle >= 12 && angle < 23 ? 143-x : x-112;
+        char pixel = recapGoku[turn[angle]][y-top][column];
+        if(pixel != '.') color = fighter_colors[COLORS_GOKU][pixel-'A'+1];
+      }
+      color = recap_tint(color,shade);
+      if(line >= 0 && line < 512) {
+        unsigned glyph = scene->lettering[line/8][x/8];
+        if(titleFont[glyph][line%8][x%8] == '3') color = 32767;
+      }
+      color_pixel(screen[y][x],color);
+    }
+  }
+  return true;
+}
+
 bool render_opening(const FieldGame *game, FieldScreen screen) {
   static const uint16_t flash[] = {
     30583,30583,30583,30583,32697,32763,32765,32767,30653,28539,26425,24311,22197,
     20083,17969,15855,17969,20081,22193,24241,26355,28469,30583,32697,30583,28469
   };
   unsigned tick = game->openingTick;
+  if(game->opening == TITLE_RECAP) return render_recap(&game->recap,screen,tick);
   bool logoScene = game->opening == TITLE_SCREEN || game->opening == CLOUD_FLIGHT;
   unsigned background = logoScene ? 31744 : 30583;
   if(game->opening == RADITZ_ARRIVES && tick < 84) {
@@ -300,8 +376,8 @@ bool render_opening(const FieldGame *game, FieldScreen screen) {
       color_pixel(screen[y][x],background);
   if(game->opening == CLOUD_FLIGHT) {
     if(tick < 760) {
-      clouds(screen,tick,tick >= 573);
-      if(tick == 573) clouds(screen,tick,false);
+      clouds(screen,tick,tick >= 573,game->cloudSeed);
+      if(tick == 573) clouds(screen,tick,false,game->cloudSeed);
       if(tick) riders(screen,tick-1);
       memset(screen[0],0,sizeof screen[0]);
     } else rising_logo(screen,(int)tick-761);

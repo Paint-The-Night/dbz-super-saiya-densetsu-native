@@ -43,6 +43,7 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
 }
 
 unsigned field_location(void) {
+  if(game.opening == TITLE_RECAP) return 207;
   if(game.opening == CLOUD_FLIGHT) return 206;
   if(game.opening) return game.opening == TITLE_SCREEN ? 204 : 205;
   if(game.ending) return game.endingTick >= ending_duration(game.endingCast) ? 203 : 201;
