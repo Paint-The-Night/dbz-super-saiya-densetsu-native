@@ -46,7 +46,7 @@ int main(void) {
   /* Run each Rev 1 bank for 102400 APU cycles before sending the cue.
    * Compare channel 7, after voice volume and before the master mix,
    * from frame 464 up to the first release envelope change. */
-  SoundClip clip;
+  static SoundClip clip;
   used = 0;
   for(unsigned cue = CUE_MOVE; cue <= CUE_CONFIRM; cue++) {
     for(unsigned bank = 0; bank < SAMPLE_BANKS; bank++) {
@@ -82,20 +82,38 @@ int main(void) {
   CHECK(!clip.frames);
   render_sound(&clip,0,CUE_SILENT);
   CHECK(!clip.frames);
+  /* The first 1,024 frames of the isolated orb on voice 7, starting
+   * at frame 474 in the same Rev 1 driver setup as the menu cues. */
+  render_sound(&clip,1,CUE_BEAM_ORB);
+  CHECK(clip.frames == 35200);
+  for(unsigned i = 0; i < 1024; i++) {
+    reference[2*i] = (uint8_t)clip.pcm[i];
+    reference[2*i+1] = (uint16_t)clip.pcm[i]>>8;
+  }
+  dbz_sha256(reference,2048,digest);
+  CHECK(!strcmp(digest,"74c5902ff3697f9d52f51b074343e144d565b8a7e085122e24def7079f62bf64"));
   /* Regression fingerprints of the portable mix. The shared noise
    * generator starts at a known phase, independently of music. */
+  static const SoundCue cues[] = {
+    CUE_SHOCK_CHARGE,CUE_SHOCK_HIT,CUE_BEAM_ORB,CUE_BEAM_FLIGHT,CUE_BEAM_HIT
+  };
+  static const unsigned lengths[] = {81600,14506,35200,85866,131657};
+  static uint8_t mix[2*CLIP_CAPACITY];
   static const char *const mixes[] = {
     "c30a7afc2bddc4e56664353c74acb294088ebdb44268401aad9e4a8625936929",
-    "0ccf0afbf8aa5fdd3a217eacd685aa18e4c988e8ce294454aec8db972458f148"
+    "0ccf0afbf8aa5fdd3a217eacd685aa18e4c988e8ce294454aec8db972458f148",
+    "597b0b762e912c73a4312a5a855fac1b3404a3445b1ad76f2081429fc6a8dccd",
+    "ee01fc06cc207e1eb6932c8153b6c410d1d7c7b04b3a9042a55e3b199435c72f",
+    "a147a850be980ff6ef2331a5f148cf34839a8244b63e93bc3d47d26ff81b9337"
   };
-  for(unsigned i = 0; i < 2; i++) {
-    render_sound(&clip,1,i ? CUE_SHOCK_HIT : CUE_SHOCK_CHARGE);
-    CHECK(clip.frames == (i ? 14506 : 81600));
+  for(unsigned i = 0; i < sizeof cues/sizeof *cues; i++) {
+    render_sound(&clip,1,cues[i]);
+    CHECK(clip.frames == lengths[i] && clip.frames <= CLIP_CAPACITY);
     for(unsigned j = 0; j < clip.frames; j++) {
-      reference[2*j] = (uint8_t)clip.pcm[j];
-      reference[2*j+1] = (uint16_t)clip.pcm[j]>>8;
+      mix[2*j] = (uint8_t)clip.pcm[j];
+      mix[2*j+1] = (uint16_t)clip.pcm[j]>>8;
     }
-    dbz_sha256(reference,2*clip.frames,digest);
+    dbz_sha256(mix,2*clip.frames,digest);
     CHECK(!strcmp(digest,mixes[i]));
   }
   render_sound(&clip,1,CUE_STOP);

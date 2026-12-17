@@ -558,7 +558,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     }
     if(controls.interact && !controls.leave && accelerate_message(game,game->tick)) return true;
     if(controls.interact || controls.leave) {
-      if(b->melee.shockwave && (b->beamFrames || b->beamFlightFrames))
+      if(!b->melee.barrage && (b->beamFrames || b->beamFlightFrames))
         game->soundCue = CUE_STOP;
       bool next = b->beamFlightFrames && continues_after_shockwave(b);
       clear_animations(b);
@@ -569,9 +569,20 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       b->beamFrames--;
       if(b->melee.shockwave && SHOCKWAVE_FRAMES-b->beamFrames == 108)
         game->soundCue = CUE_SHOCK_CHARGE;
+      if(!b->melee.shockwave && !b->melee.barrage) {
+        /* Kamehameha starts at frame 4467 of the Rev 1 capture. */
+        switch(KAMEHAMEHA_FRAMES-b->beamFrames) {
+          case 218: game->soundCue = CUE_BEAM_ORB; break;
+          case 284: game->soundCue = CUE_STOP; break;
+          case 287: game->soundCue = CUE_BEAM_FLIGHT; break;
+        }
+      }
     } else if(b->beamFlightFrames) {
-      if(b->melee.shockwave) {
-        unsigned age = beam_flight_duration(&b->melee)-b->beamFlightFrames+1;
+      unsigned age = beam_flight_duration(&b->melee)-b->beamFlightFrames+1;
+      if(!b->melee.barrage && !b->melee.shockwave) {
+        if(age == 91) game->soundCue = CUE_STOP;
+        if(age == 118 && b->melee.beamImpact == DEAL_DAMAGE) game->soundCue = CUE_BEAM_HIT;
+      } else if(b->melee.shockwave) {
         if(age == 58) game->soundCue = CUE_STOP;
         if(age == 60 && b->melee.beamImpact == DEAL_DAMAGE) game->soundCue = CUE_SHOCK_HIT;
       }

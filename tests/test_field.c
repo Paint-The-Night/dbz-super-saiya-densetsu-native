@@ -3647,6 +3647,21 @@ static void test_kamehameha(void) {
   CHECK(!b->prompt.step);
   CHECK(b->last.move.id == 5);
   CHECK(b->beamFrames == KAMEHAMEHA_FRAMES && b->introFrames == 127);
+  /* Rev 1 follow-up.inputs, move 5 selected at frame 4340. */
+  static FieldGame playback;
+  playback = game;
+  for(unsigned frame = 4341; frame <= 4943; frame++) {
+    CHECK(step_field_game(&playback,idle));
+    SoundCue expected = CUE_SILENT;
+    switch(frame) {
+      case 4685: expected = CUE_BEAM_ORB; break;
+      case 4751: case 4915: expected = CUE_STOP; break;
+      case 4754: expected = CUE_BEAM_FLIGHT; break;
+      case 4942: expected = CUE_BEAM_HIT; break;
+    }
+    CHECK(playback.soundCue == expected);
+  }
+  CHECK(!memcmp(&playback.battle.rng,&b->rng,sizeof b->rng));
   CHECK(b->beamFlightFrames == beam_flight_duration(&b->melee));
   CHECK(b->melee.hp == 80 && b->melee.ki == 12 && b->melee.power == 416);
   CHECK(b->melee.enemy == F_KAIWAREMAN && b->melee.enemyHp == 45 && b->melee.enemyMaxHp == 45);

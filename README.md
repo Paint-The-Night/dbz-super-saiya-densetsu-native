@@ -596,7 +596,9 @@ from these scores. Press Z at the title to hear the confirmation sound.
 Battle menus use the second instrument bank. On Namek, the rescue card
 picker plays a separate phrase when it accepts a card. Goku’s Shōgekiha
 plays a noise loop as he raises his palm and a three-voice impact on a
-damaging hit. Music and most other effects are still missing. See the [effect renderer](src/engine/effect_audio.c),
+damaging hit. Kamehameha plays a rising orb sound, a descending beam
+and a fading explosion on a damaging hit. Music and most other effects
+are still missing. See the [effect renderer](src/engine/effect_audio.c),
 [waveforms](src/engine/waveforms.inc), [sample player](src/engine/samples.c)
 and [cartridge audio layout](cartridge/README.md#instrument-banks).
 

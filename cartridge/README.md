@@ -451,6 +451,20 @@ The three voices share a noise generator. The initial noise phase, note
 envelopes and fade timing are approximations. The battle audio hashes
 in the tests cover the portable mix, and the frame checks cover cue timing.
 
+For Kamehameha, replay `tests/follow-up.inputs` and select move 5 at
+$05:AA84 on frame 4340. The original driver receives commands 46 and
+$AE at frames 4685 and 4751, then 49 and $B1 at 4754 and 4915.
+The two high-bit commands stop the corresponding score. The damaging
+hit starts command 30 at frame 4942. The C player selects the move
+through the menu and checks all five changes relative to the attack.
+
+The orb and beam use instrument 9. The player reads pitch slides from
+the score and mixes a second voice of noise into the beam. The impact
+sustains the last noise preset through two ties and fades over 192 ticks.
+The renderer approximates this battle’s tempo at 70 ticks per second.
+The sample test compares the first 1,024 frames of the orb against the
+isolated original driver. Later slides and noise timing can differ.
+
 The [encoder](../src/engine/samples.c) tests all four BRR predictors
 against each group of 16 PCM values. It chooses the largest exact
 power-of-two scale whose residuals fit signed four-bit integers,
