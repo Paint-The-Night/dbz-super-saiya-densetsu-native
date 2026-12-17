@@ -645,16 +645,21 @@ static void pay_move_cost(Encounter *b, Hero *hero, Enemy *enemy, TurnResult *ou
   }
 }
 
-/* Cumulative weights for up to five committed heroes. The next four
- * rows in Rev 1 begin above 31, always selecting the first hero. */
+/* Each row divides 32 possible rolls among the eligible fighters
+ * in roster order. Rev 1 reads past the five rows for a larger party,
+ * where the first comparison always succeeds. */
+const uint8_t front_weights[ENEMY_SLOTS][ENEMY_SLOTS] = {
+  {32}, {19,13}, {14,10,8}, {12,9,7,4}, {10,8,6,4,4}
+};
+
 static unsigned front_target(unsigned count, unsigned roll) {
-  static const unsigned limits[][5] = {
-    {32}, {19,32}, {14,24,32}, {12,21,28,32}, {10,18,24,28,32}
-  };
-  if(count > 5) return 0;
-  unsigned i = 0;
-  while(roll >= limits[count-1][i]) i++;
-  return i;
+  if(count > ENEMY_SLOTS) return 0;
+  for(unsigned i = 0; i < count; i++) {
+    unsigned weight = front_weights[count-1][i];
+    if(roll < weight) return i;
+    roll -= weight;
+  }
+  return 0;
 }
 
 static unsigned target_value(const Encounter *b, bool hero, unsigned slot, TargetRule rule) {
@@ -683,8 +688,9 @@ unsigned choose_ai_target(const Encounter *b, Turn actor, uint8_t *move, RandomS
   unsigned i = actor.slot;
   const Enemy *foe = enemy ? &b->enemies.slots[i] : NULL;
   unsigned type = enemy ? foe->type : b->heroes[i].type;
-  /* Type $53 skips the strategy draw even in automatic mode. */
-  if(!enemy && type == 0x53) return targets.slots[0];
+  /* Yajirobe skips the initial strategy draw. A replacement card
+   * requests a fresh target before the cartridge checks his type. */
+  if(!enemy && type == F_YAJIROBE && !b->orders.allySpent[i]) return targets.slots[0];
   unsigned coin = (next_random(&rng->first) >> 6) & 1;
   TargetRule rule = types[type].targeting[coin];
 

@@ -81,6 +81,8 @@ bool awaken_super_saiyan(Encounter *battle);
 /* The duel ends with the two combatants in each other's bodies. */
 bool change_ginyu_bodies(Encounter *battle);
 
+extern const uint8_t front_weights[ENEMY_SLOTS][ENEMY_SLOTS];
+
 /* Single-target AI. Move $2E may change if no hero is stronger.
  * Returns ALLY_SLOTS when no eligible target remains. */
 unsigned choose_ai_target(const Encounter *battle, Turn actor,

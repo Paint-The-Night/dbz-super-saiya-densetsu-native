@@ -1247,12 +1247,46 @@ static void test_hero_targets(void) {
   }
 }
 
+/* Piccolo uses front weighting with either strategy bit. Every low
+ * five-bit roll occurs once across these seeds. Start with an empty
+ * prefix so the ordinal must be translated back to a roster slot. */
+static void test_front_weights(void) {
+  type = F_PICCOLO;
+  for(unsigned count = 1; count <= ALLY_SLOTS; count++) {
+    Encounter b = {.rules=battle_rules(&check.assets)};
+    unsigned firstSlot = ALLY_SLOTS-count;
+    unsigned hits[ALLY_SLOTS] = {0};
+    memset(ram,0,sizeof ram);
+    ram[0x14c2] = 1;
+    b.enemies.slots[0].type = ram[0x1441] = type;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      ram[0xb00+32*i] = 0xc0;
+      if(i < firstSlot) continue;
+      ram[0xb18+32*i] = 0xf0;
+      b.round.allies[i].state = ALREADY_ACTED;
+    }
+    for(unsigned n = 0; n < 32; n++) {
+      uint8_t move = 0;
+      RandomStreams rng = {n,0};
+      seed(n,0);
+      unsigned slot = choose_ai_target(&b,(Turn){ENEMY_TURN,0},&move,&rng);
+      run(0x05ae3d);
+      CHECK(slot >= firstSlot && slot < ALLY_SLOTS);
+      CHECK(32*slot == ram[0x14c3] + 256u*ram[0x14c4]);
+      CHECK(rng.first == ram[0x2f] + 256u*ram[0x30]);
+      hits[slot-firstSlot]++;
+    }
+    if(count > ENEMY_SLOTS) CHECK(hits[0] == 32);
+    else for(unsigned i = 0; i < count; i++) CHECK(hits[i] == front_weights[count-1][i]);
+  }
+}
+
 static void test_auto_targets(void) {
   Encounter battle = {.rules=battle_rules(&check.assets)};
   for(type = 0; type < REV1_ENEMIES; type++) {
     for(unsigned mask = 1; mask < (1u << ENEMY_SLOTS); mask++) {
       memset(ram, 0, sizeof ram);
-      ram[0xd81] = 128;
+
       battle.heroes[0].type = ram[0x1401] = type;
       battle.round.allies[0].card.attack = ram[0x1414] = 1+mask%8;
       battle.round.allies[0].card.suit = ram[0x1416] = mask%2 ? 5 : 2;
@@ -1271,7 +1305,15 @@ static void test_auto_targets(void) {
         put24(p+3, enemy->hp);
         put24(p+7, enemy->power);
       }
-      for(unsigned option = 0; option < 2; option++) {
+      /* Code seven forces a new strategy draw after a repeat, even
+       * under manual control and even for the guest attack. */
+      for(unsigned trial = 0; trial < 6; trial++) {
+        unsigned option = trial%2;
+        bool repeat = trial >= 2;
+        ram[0x1418] = repeat ? 0xc7 : 0x80;
+        ram[0xd81] = trial < 4 ? 128 : 0;
+        battle.autoHeroes = ram[0xd81] != 0;
+        battle.orders.allySpent[0] = repeat ? 4 : 0;
         uint8_t move = ram[0x1412] = 1;
         RandomStreams rng = {mask+64*option, 0x3456};
         seed(rng.first, rng.second);
@@ -3310,6 +3352,7 @@ int main(int argc, char **argv) {
   test_hp_transfer();
   test_enemy_boosts();
   test_auto_targets();
+  test_front_weights();
   test_hero_targets();
   for(type = 0; type < REV1_GROUPS; type++) {
     for(unsigned parity = 0; parity < 2; parity++) {

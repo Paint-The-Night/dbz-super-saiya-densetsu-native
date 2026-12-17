@@ -23,7 +23,17 @@ heroes = $0b00
 enemies = $0e00
 
 .segment "NEXT_SLOT"
-.org $0596e2
+.org $0596d7
+nextSlotX:
+    rep #$20
+    .a16
+    txa
+    clc
+    adc #32
+    tax
+    sep #$20
+    .a8
+    rts
 nextSlot:
     rep #$20
     .a16
@@ -276,7 +286,7 @@ pickEnemy:
     beq @scan
 @ai:
     lda $1401
-    jsl $05b2b9
+    jsl chooseTarget
 @scan:
     rep #$20
     .a16
@@ -331,7 +341,7 @@ pickHero:
     bcs @scan
     sta $11
     lda $1441
-    jsl $05b2b9
+    jsl chooseTarget
 @scan:
     rep #$20
     .a16
@@ -773,6 +783,452 @@ powerAttack:
 @done:
     rts
 .assert * = $05ba8b, error, "power attack size changed"
+
+; Rank, defense and rating determine the next actor. On an exact tie
+; sample the first stream. A spent hero still enables the enemy phase.
+.segment "INITIATIVE"
+.org $05b20e
+drawRandom = $0082a3
+.macro scoreCandidate roster, count
+    .local scan, record, advance
+    ldx #0
+    .if roster = heroes
+        stx $00
+        stx $02
+        stx $04
+    .endif
+scan:
+    bit roster,x
+    bvc advance
+    lda roster+24,x
+    .if roster = heroes
+        bpl advance
+        inc $05
+        cmp #$f0
+    .else
+        and #$70
+        cmp #$70
+    .endif
+    bcs advance
+    lda roster+20,x
+    cmp $00
+    bcc advance
+    bne record
+    lda roster+21,x
+    cmp $01
+    bcc advance
+    bne record
+    lda roster+14,x
+    cmp $02
+    bcc advance
+    bne record
+    jsl drawRandom
+    bit random
+    bvc advance
+record:
+    lda roster+20,x
+    sta $00
+    lda roster+21,x
+    sta $01
+    lda roster+14,x
+    sta $02
+    txy
+    .if roster = enemies
+        inc $03
+    .endif
+    inc $04
+advance:
+    jsr .loword(nextSlotX)
+    cpx #count*32
+    bcc scan
+.endmacro
+initiative:
+    scoreCandidate heroes,9
+    lda $05
+    beq endInitiative
+    scoreCandidate enemies,5
+endInitiative:
+    rtl
+.assert * = $05b2b9, error, "initiative size changed"
+
+; Each fighter has two target rules packed into one byte.
+.segment "TARGET_RULES"
+.org $05b2b9
+targetProfiles = $0d8370
+targetIndex = $11
+chooseTarget:
+    pha
+    lda #0
+    xba
+    pla
+    tax
+    lda f:targetProfiles,x
+    pha
+    jsl drawRandom
+    pla
+    bit random
+    bvc :+
+    .repeat 4
+        lsr
+    .endrepeat
+:
+    and #15
+    sta result
+    ldy #heroes
+    lda flags
+    lsr
+    bcs :+
+    ldy #enemies
+:
+    stz $00
+    stz $01
+    stz $02
+    lda #0
+    xba
+    lda result
+    asl
+    tax
+    stz targetIndex
+    jmp (.loword(targetRules),x)
+targetRules:
+    .addr randomTarget,randomTarget,frontTarget,randomTarget
+    .addr highHp,strongest,randomTarget,lowHp
+    .addr weakest,leader,alternateGohan,stronger
+
+; Ginyu wants a hero stronger than himself for the body exchange.
+; A failed search rewrites the attack using the assigned card.
+stronger:
+    ldx #$1400
+    lda flags
+    lsr
+    bcc @fallback
+    lda $1452
+    cmp #$2e
+    bne randomTarget
+    lda $1454
+    cmp #9
+    beq @done
+    dec targetIndex
+    ldx $1447
+    stx $08
+    lda $1449
+    sta $0a
+    stz $0b
+    jsl compareTargets
+    lda targetIndex
+    cmp #$ff
+    bne @done
+    ldx #$1440
+@fallback:
+    ldy #0
+    lda $16,x
+    cmp #5
+    bne @apply
+    lda $14,x
+    ldy #2
+    cmp #4
+    bcc @apply
+    iny
+    cmp #7
+    bcc @apply
+    ldy #10
+@apply:
+    tya
+    sta $12,x
+    ldy #heroes
+    lda flags
+    lsr
+    bcs :+
+    ldy #enemies
+:
+    bra randomTarget
+@done:
+    rtl
+
+; An ordinal in the eligible subset must be converted back into an
+; absolute slot. Only heroes need a committed card.
+randomTarget:
+    jsl countTargets
+    jsl drawRandom
+    lda random
+    sta $4204
+    stz $4205
+    lda result
+    sta $4206
+    .repeat 8
+        nop
+    .endrepeat
+    lda $4216
+    sta result
+targetOrdinal:
+    stz $13
+@scan:
+    lda [$00],y
+    and #$40
+    beq @next
+    rep #$20
+    .a16
+    tya
+    clc
+    adc $00
+    cmp #enemies
+    sep #$20
+    .a8
+    bcs @eligible
+    rep #$20
+    .a16
+    tya
+    clc
+    adc #24
+    tay
+    sep #$20
+    .a8
+    lda [$00],y
+    bpl @next
+@eligible:
+    lda result
+    cmp $13
+    beq @done
+    inc $13
+@next:
+    inc targetIndex
+    rep #$20
+    .a16
+    tya
+    and #$ffe0
+    clc
+    adc #32
+    tay
+    sep #$20
+    .a8
+    bra @scan
+@done:
+    rtl
+frontLimits = $05b3ed
+frontTarget:
+    jsl countTargets
+    jsl drawRandom
+    lda #0
+    xba
+    lda result
+    asl
+    asl
+    asl
+    tax
+    stz result
+    lda random
+    and #31
+@scan:
+    cmp f:frontLimits-8,x
+    bcc @found
+    inc result
+    inx
+    bra @scan
+@found:
+    jmp .loword(targetOrdinal)
+.assert * = frontLimits, error, "target rules size changed"
+
+.segment "COMPARE_TARGETS"
+.org $05b415
+; Both comparisons use the same eligibility and traversal rules.
+; X keeps the slot offset while Y steps through its fields.
+.macro scanTarget advance
+    .local eligible
+    tyx
+    lda [$00],y
+    and #$40
+    beq advance
+    rep #$20
+    .a16
+    tya
+    clc
+    adc $00
+    cmp #enemies
+    sep #$20
+    .a8
+    bcs eligible
+    rep #$20
+    .a16
+    tya
+    clc
+    adc #24
+    tay
+    sep #$20
+    .a8
+    lda [$00],y
+    bpl advance
+eligible:
+.endmacro
+.macro advanceScan scan
+    .local enemyEnd, check
+    inc result
+    rep #$20
+    .a16
+    txa
+    clc
+    adc #32
+    tay
+    clc
+    adc $00
+    cmp #enemies
+    bcs enemyEnd
+    cmp #heroes+9*32
+    bra check
+enemyEnd:
+    cmp #enemies+5*32
+check:
+    sep #$20
+    .a8
+    bcc scan
+    rtl
+.endmacro
+
+; The comparison word starts at level, immediately before HP.
+; Only the low HP byte participates, with level as the tiebreaker.
+lowHp:
+    lda #$ff
+    sta $08
+    sta $09
+    sta $0b
+    bra compareHp
+highHp:
+    stz $08
+    stz $09
+    stz $0b
+compareHp:
+    stz result
+hpScan:
+    scanTarget hpNext
+    rep #$20
+    .a16
+    txa
+    ora #2
+    tay
+    lda [$00],y
+    sec
+    sbc $08
+    sep #$20
+    .a8
+    beq hpNext
+    lda $0b
+    beq @higher
+    bcs hpNext
+    bra @save
+@higher:
+    bcc hpNext
+@save:
+    rep #$20
+    lda [$00],y
+    sta $08
+    sep #$20
+    lda result
+    sta targetIndex
+hpNext:
+    advanceScan hpScan
+
+weakest:
+    lda #$ff
+    sta $08
+    sta $09
+    sta $0a
+    sta $0b
+    bra compareTargets
+strongest:
+    stz $08
+    stz $09
+    stz $0a
+    stz $0b
+compareTargets:
+    stz result
+powerScan:
+    scanTarget powerNext
+    rep #$20
+    .a16
+    txa
+    ora #7
+    tay
+    lda [$00],y
+    sec
+    sbc $08
+    sta $0e
+    sep #$20
+    .a8
+    iny
+    iny
+    lda [$00],y
+    sbc $0a
+    bne @different
+    lda $0e
+    bne @different
+    lda $0f
+    beq powerNext
+@different:
+    lda $0b
+    beq @higher
+    bcs powerNext
+    bra @save
+@higher:
+    bcc powerNext
+@save:
+    lda [$00],y
+    sta $0a
+    dey
+    lda [$00],y
+    sta $09
+    dey
+    lda [$00],y
+    sta $08
+    lda result
+    sta targetIndex
+powerNext:
+    advanceScan powerScan
+
+alternateGohan:
+    lda #9
+    bra findLeader
+leader:
+    lda #0
+findLeader:
+    cpy #heroes
+    bne @random
+    sta $00
+    ldy #0
+@scan:
+    lda heroes,y
+    and #$40
+    beq @next
+    lda heroes+24,y
+    bpl @next
+    lda heroes+1,y
+    jsr .loword(fighterType)
+    cmp $00
+    bne @next
+    cmp #9
+    bne @found
+    lda heroes+1,y
+    jsr .loword(schoolBonusAllowed)
+    bne @fallback
+    beq @found
+@next:
+    inc targetIndex
+    jsr .loword(nextSlot)
+    cpy #9*32
+    bcc @scan
+@fallback:
+    ldy #heroes
+    stz $00
+@random:
+    jmp .loword(randomTarget)
+@found:
+    rtl
+isSchoolSix:
+    lda $001b,y
+    cmp #6
+    rts
+baseFighter:
+    jsr .loword(fighterType)
+    rtl
+.assert * = $05b572, error, "target comparisons size changed"
 
 .segment "BATTLE_ID"
 .org $05b572

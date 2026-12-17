@@ -78,6 +78,7 @@ static bool pack_shops(CardTables *out) {
 }
 
 typedef struct {
+  uint8_t front[ENEMY_SLOTS][8];
   uint8_t costs[ACTION_RATES*4];
   uint8_t rates[(REV1_ENEMIES+1)/2];
   uint8_t identities[REV1_ENEMIES], cards[REV1_ENEMIES*2], targets[REV1_ENEMIES];
@@ -92,6 +93,15 @@ static bool pack_profiles(ProfileTables *out) {
     [TARGET_STRONGEST]=5, [TARGET_WEAKEST]=8, [TARGET_LEADER]=9,
     [TARGET_FORM_NINE]=10, [TARGET_STRONGER]=11
   };
+  /* Front-biased targeting uses cumulative thresholds in eight-byte rows. */
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    unsigned total = 0;
+    for(unsigned j = 0; j < 8; j++) {
+      if(j <= i) total += front_weights[i][j];
+      out->front[i][j] = total;
+    }
+    if(total != 32) return false;
+  }
   for(unsigned i = 0; i < ACTION_RATES; i++)
     for(unsigned j = 0; j < 4; j++) out->costs[4*i+j] = action_costs[i][j] << 4;
   for(unsigned i = 0; i < REV1_ENEMIES; i++) {
@@ -269,7 +279,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x28b36, 0x17, NULL},
     {0x28dae, 0x16, NULL},
     {0x28e38, 0x3c, NULL},
-    {0x296e2, 0xb, NULL},
+    {0x296d7, 0x16, NULL},
     {0x29701, 0xc8, NULL},
     {0x29c81, 0x2e, NULL},
     {0x29f07, 0xa1, NULL},
@@ -286,6 +296,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2ae95, 0x42, NULL},
     {0x2af59, 0xb1, NULL},
     {0x2b19d, 0x71, NULL},
+    {0x2b20e, 0xab, NULL},
+    {0x2b2b9, 0x134, NULL},
+    {0x2b3ed, sizeof profiles.front, (const uint8_t *)profiles.front},
+    {0x2b415, 0x15d, NULL},
     {0x2b572, 0x22, NULL},
     {0x2b5e3, 0x72, NULL},
     {0x2b655, 0x5d, NULL},

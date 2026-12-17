@@ -3781,8 +3781,11 @@ different starting samples during live play.
 
 The encounter chooses targets for enemies and for heroes in automatic
 mode. Manual commands keep the player's selection for the initial
-action. Type $53 under
-automatic control goes straight to the first present enemy.
+action. Yajirobe (type $53) targets the first present enemy under
+Auto without drawing a strategy. Target code seven on a replacement
+card takes precedence over this exception, even in manual mode.
+This is a command-level test. His normal action cost exhausts his
+card in one turn.
 
 At $05:B2B9, bit 6 of a draw from the first random stream chooses
 one of two strategies per type from $0D:8370. The C profile names both rules and
@@ -3792,6 +3795,10 @@ criteria as group attacks.
 - Random selection uses the low byte of a second draw modulo the
   number of eligible opponents. Front-weighted selection uses five
   bits instead. With five opponents the weights are 10, 8, 6, 4, 4.
+  The cartridge builder converts the C weights to cumulative cutoffs
+  of 10, 18, 24, 28 and 32. With six to nine committed heroes the
+  table lookup runs past the last row. The first threshold always
+  exceeds the roll, so the first eligible hero gets all 32 outcomes.
 - Power comparisons use all 24 bits. The HP comparison reads a word
   starting at the level field, so only the low byte of HP counts and
   level breaks ties. Equal comparisons keep the earlier slot.
@@ -3803,9 +3810,11 @@ criteria as group attacks.
 
 The ROM tests exercise $05:AE3D and $05:ADC7 with all 105 types,
 both strategy choices and every nonempty eligibility mask. They compare
-the target, final move ID and both random streams in 113,820 cases.
-These checks cover selection. Special move effects still need separate
-verification.
+the target, final move ID and both random streams in 126,840 cases,
+including replacement cards in both manual and automatic mode.
+A further 288 checks count the outcomes of all 32 front-weighted
+rolls at each party size, including spent cards behind empty slots.
+Special move effects require separate verification.
 
 ### Group attacks
 

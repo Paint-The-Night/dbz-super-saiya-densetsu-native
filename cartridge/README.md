@@ -165,7 +165,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:8B36–8B4C | 028B36–028B4C | 23 | reactions.s, skip reactions for group attacks |
 | $05:8DAE–8DC3 | 028DAE–028DC3 | 22 | reactions.s, resume the attack or end the turn after Gohan’s message |
 | $05:8E38–8E73 | 028E38–028E73 | 60 | training.s, ship victory and level display |
-| $05:96E2–96EC | 0296E2–0296EC | 11 | reactions.s, advance to the next fighter slot |
+| $05:96D7–96EC | 0296D7–0296EC | 22 | reactions.s, advance to the next fighter slot |
 | $05:9701–97C8 | 029701–0297C8 | 200 | reactions.s, reset battle state, record initial enemies and expire turn effects |
 | $05:9C81–9CAE | 029C81–029CAE | 46 | reactions.s, clear group mode after the last strike |
 | $05:9F07–9FA7 | 029F07–029FA7 | 161 | reactions.s, choose action cost and check for a redraw |
@@ -184,6 +184,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:AE95–AED6 | 02AE95–02AED6 | 66 | reactions.s, find a fighter by base identity on either side |
 | $05:AF59–B009 | 02AF59–02B009 | 177 | reactions.s, select a basic attack and apply overrides |
 | $05:B19D–B20D | 02B19D–02B20D | 113 | reactions.s, mark techniques that target the whole party |
+| $05:B20E–B2B8 | 02B20E–02B2B8 | 171 | reactions.s, compare initiative and resolve ties |
+| $05:B2B9–B3EC | 02B2B9–02B3EC | 308 | reactions.s, select a strategy, body exchange fallback and random targets |
+| $05:B3ED–B414 | 02B3ED–02B414 | 40 | Cumulative thresholds from the C targeting weights |
+| $05:B415–B571 | 02B415–02B571 | 349 | reactions.s, compare HP, power and fighter identities |
 | $05:B572–B593 | 02B572–02B593 | 34 | reactions.s, fighter type and school bonus eligibility |
 | $05:B5E3–B654 | 02B5E3–02B654 | 114 | reactions.s, hit score and accuracy retry |
 | $05:B655–B6B1 | 02B655–02B6B1 | 93 | reactions.s, count eligible targets |
@@ -344,8 +348,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 15,153 bytes of assembled code and local tables, 60
-header and vector bytes, and 613,452 bytes produced by C. The same definitions drive the
+The output contains 15,992 bytes of assembled code and local tables, 60
+header and vector bytes, and 613,492 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
