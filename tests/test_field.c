@@ -2975,7 +2975,61 @@ static void test_field_battles(void) {
   CHECK(victories && retreats && escapes && failures);
 }
 
+/* Cartridge captures with tests/start-game.inputs. The standalone
+ * entry skips the clouds and cuts directly from the title to the zoom. */
+static void test_opening(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  const FieldControls confirm = {.interact=true}, idle = {0};
+  static const struct { int frame; const char *hash; } samples[] = {
+    {340,"358d05b6fb7de4e2240e77ffce5ce824f66bbcb090b3e5ea99b6a9241614bf5e"},
+    {370,"ce4e180604a7f67d2c5dbf3e02584da386cc53977c0ba1cee8ea239000aa0c56"},
+    {380,"22c06d819fcdcc62776d421154de3f4f0e55e479dc43e26e2b73200619c52e3a"},
+    {390,"d948ede32a124bc9826cf4ac97d39d80a34aed491444014921df3f85c4fb5904"},
+    {410,"027a1d71fc4401aa9e0cd8c9540e5937aa5e1ce2ed132b83f0256486f7dc4ce6"},
+    {450,"4b497785370fd106f7e8b70511dbfcd98aafd3f9dfb0116ec882b15beb0e94b0"},
+    {500,"12e545acfee4cd9f7cdf5d3c7231dbea876d7a88ba6065915fbe7ba901de7023"},
+    {510,"6d5aca44ad7dda2370b8158e10f1e1fe257439ee28aebe30f1a43b5ceef5f4d6"},
+    {630,"8dcdf9fb946acdf5451e20aecd3da2805ec9978278ea577b47efe0a6b862ad8d"},
+    {650,"ea0c529404180a47b9b293a89af2d1694c506340b5be10baebabb31d3e15b926"},
+    {710,"57b31e49927e57ec0610bb5485e7d5223b9733170d504c2499d14cd81a8b7227"},
+    {720,"3e302e2150ba1a9884ef3ac4e42eb0fb183f66712ddc6c51bce208cbcfc39031"},
+    {800,"875224dbb168882bf79f888edd5cc8f3b1bb744a2cbf24cc2540b1a5bb95b089"},
+    {880,"49e70542cbae1d45f1c0020fb6b3b7390c8acd471e4aa5346fdb283fe1d5a968"},
+    {940,"dd00bf959b843dc29352f7294a9e436d16937b23ebfbe9a76f1a437faf3cb8a4"},
+    {970,"c08e3a1cc1fd8aa83750f27d74ee717b5e255f501f048ffba21b7dfac3f51cd0"},
+    {1000,"e04f482ae022a6c81602e6044de5a7767bf33a88d6a638185030c46a7a60d698"},
+    {1100,"88b64efcac437babc12aea87e92fef1de59fb87358b3c34f03220ec670475015"},
+    {1180,"0e4c34702f3168e0ea65fcaba60146e1f9feed890c670787605f24af4f4f62fd"},
+    {1280,"9ae9e342190c004b2bcf963e33d85309a5e98ff3c0ec1f565c45c9cda61a2933"},
+    {1480,"82a45c1ea9cf97fbe1b190da604d3ea7606db340656e481be1c069bd508ef5ca"},
+    {1510,"b779407223b4bf618f37610085c0a887ba1864b6f320e0709587f16e21dcfd65"},
+    {1530,"35f8e60a5ea35389204608693e892ff4c224feefe58b72f0bf7bf2a0b82a3b31"},
+    {1590,"382dfd9753b943b1ce22ac3cceb395cd94194ca2f72fd02a2445871fec2bdeab"},
+  };
+  CHECK(start_title(&game));
+  CHECK(!save_field(&game,&battery,0));
+  unsigned sample = 0;
+  for(int frame = 336; frame <= 1594; frame++) {
+    if(frame == 600) frame = 630;
+    if(frame == 1500) frame = 1506;
+    bool advance = frame == 630 || frame == 900 || frame == 1200 || frame == 1506;
+    if(frame != 336) CHECK(step_field_game(&game,advance ? confirm : idle));
+    CHECK(render_field_game(&game,screen));
+    if(sample < sizeof samples/sizeof samples[0] && samples[sample].frame == frame)
+      check_screen(&game,samples[sample++].hash);
+  }
+  CHECK(sample == sizeof samples/sizeof samples[0]);
+  CHECK(step_field_game(&game,idle) && game.opening == PLAYING);
+  check_screen(&game,"98b76bbdb01d5a85fe382c3cf0f951342e721b9c0cb6a39b2dac93404744b629");
+  CHECK(save_field(&game,&battery,0));
+  CHECK(start_title(&game));
+  CHECK(load_field(&game,&battery,0) && game.opening == PLAYING);
+}
+
 int main(void) {
+  test_opening();
   test_field_saves();
   test_cave_player();
   test_cave_trap();

@@ -1584,6 +1584,10 @@ static bool step_pursuit(FieldGame *game, FieldControls controls) {
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
+  if(game->opening) {
+    step_opening(game, controls);
+    return true;
+  }
   if(game->ending) {
     if(game->endingTick < ending_duration(game->endingCast)) {
       game->endingTick++;

@@ -373,7 +373,7 @@ static void draw_shop_status(const FieldGame *game, FieldScreen screen) {
   paint_panel(screen, &panel, 16, list ? 88 : 8, 224, list ? 38 : 16);
 }
 
-static void paint_page(const FieldGame *game, FieldScreen screen, const ConversationView *talk) {
+void paint_page(const FieldGame *game, FieldScreen screen, const ConversationView *talk) {
   PortraitPlacement at = talk->placement;
   for(unsigned y = 0; y < FIELD_HEIGHT; y++) {
     uint8_t pixels[FIELD_WIDTH];
@@ -749,6 +749,7 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
 }
 
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
+  if(game->opening) return render_opening(game, screen);
   if(game->ending) return render_ending(game, screen);
   if(game->pursuit.active) {
     const Chase *race = &game->pursuit.race;

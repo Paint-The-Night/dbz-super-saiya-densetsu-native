@@ -10,18 +10,28 @@ sprites from earlier drawing passes. Vacant slots do nothing.
 `src/field_game.c` owns the connection between input, field movement,
 building arrivals, conversations and inventory. The field, menus and
 battle renderer live in `src/field_render.c`. Allocate `FieldGame` once in place and
-call `start_field_game(&game)`. The terrain pages, move lists and pose
+call `start_title(&game)` for the title and prologue or
+`start_field_game(&game)` for direct entry on Earth. The terrain pages, move lists and pose
 lists reference storage inside that instance. All gameplay data for
 this route comes from C. Defeat starts a fresh session.
 The SDL frontend in `src/field_main.c` supplies one `FieldControls` per
 update and presents a 256 by 240 RGB image. Its 60 Hz clock is approximate.
+
+The player starts at the title animation reached by pressing Start during
+the cloud sequence. It waits there for input. The cloud flight and idle
+demo are still missing. `src/field_opening.c` animates separate logo layers,
+projects Raditz with interpolated scale and rotation, and draws messages
+692–694 with the shared font and portraits. Confirm advances the current
+scene immediately. Back skips to Earth. The original display sometimes
+blanks part of scanline 1 during text updates. The player leaves the sky
+visible there. Saving is disabled during the opening.
 
 The offline browser player compiles the same C files to WebAssembly.
 `src/field_web.c` accepts held, pressed and released buttons and
 converts the RGB frame to RGBA. The HTML file embeds the module and
 runs it at 60 updates per second while active. The browser and SDL
 versions share the field simulation. Run `tests/field_web.mjs` with
-Node and the built HTML path to compare four frame hashes, advance
+Node and the built HTML path to check the opening and gameplay frames, advance
 the first conversation and complete a battle. The native field tests
 in `tests/test_field.c` run without a test ROM.
 

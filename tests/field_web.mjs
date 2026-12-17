@@ -27,7 +27,17 @@ function step(direction = 0, pressed = 0) {
   assert.ok(api.field_step(direction, pressed, 0));
 }
 
-assert.ok(api.field_start());
+assert.ok(api.field_title());
+assert.equal(api.field_location(), 204);
+assert.equal(api.field_save(0), 0);
+for(let i = 0; i < 164; i++) step();
+frame('12e545acfee4cd9f7cdf5d3c7231dbea876d7a88ba6065915fbe7ba901de7023');
+step(0, 16);
+assert.equal(api.field_location(), 205);
+for(let i = 0; i < 170; i++) step();
+frame('875224dbb168882bf79f888edd5cc8f3b1bb744a2cbf24cc2540b1a5bb95b089');
+step(0, 32);
+assert.equal(api.field_location(), 0);
 frame('98b76bbdb01d5a85fe382c3cf0f951342e721b9c0cb6a39b2dac93404744b629');
 for(let i = 0; i < 32; i++) step(i < 4 ? 2 : 8);
 step(1, 16);
@@ -62,7 +72,7 @@ for(let i = 0; i <= 120; i++) step(i > 72 ? 4 : 0, i ? 0 : 128);
 assert.ok(api.field_save(1));
 const saved = storage.slice();
 storage.fill(0);
-assert.ok(api.field_start());
+assert.ok(api.field_title());
 assert.equal(api.field_load(0),0);
 storage.set(saved);
 assert.ok(api.field_load(1));

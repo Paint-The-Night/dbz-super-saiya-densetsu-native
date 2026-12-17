@@ -22,6 +22,10 @@ uint8_t *field_draw(void) {
   return &pixels[0][0][0];
 }
 
+int field_title(void) {
+  return start_title(&game);
+}
+
 int field_start(void) {
   return start_field_game(&game);
 }
@@ -39,6 +43,7 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
 }
 
 unsigned field_location(void) {
+  if(game.opening) return game.opening == TITLE_SCREEN ? 204 : 205;
   if(game.ending) return game.endingTick >= ending_duration(game.endingCast) ? 203 : 201;
   if(game.pursuit.active) return 10;
   if(game.event.active && game.event.cursor.event == 46 &&

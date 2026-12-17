@@ -4,6 +4,8 @@
 #include <errno.h>
 #include <string.h>
 
+static const char openingTitle[] =
+  "Super Saiya Densetsu  |  Z advance   X skip   1–3 slot   F9 load";
 static const char fieldTitle[] =
   "Earth  |  Arrows move   Z talk / enter   C cards   F fly / land   1–3 slot   F5 save   F9 load";
 
@@ -47,7 +49,7 @@ static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SD
   static FieldScreen screen;
   Uint64 frequency = SDL_GetPerformanceFrequency();
   Uint64 next = SDL_GetPerformanceCounter();
-  bool inBattle = false;
+  bool inBattle = false, opening = game->opening != PLAYING;
   unsigned slot = 0;
   Uint32 noticeUntil = 0;
   FieldControls controls = {0};
@@ -65,6 +67,7 @@ static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SD
         else {
           message = access_slot(game,slot,key == SDLK_F5);
           controls = (FieldControls){0};
+          opening = game->opening != PLAYING;
           inBattle = game->battle.encounter.phase != NO_BATTLE;
         }
         char title[128];
@@ -102,10 +105,11 @@ static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SD
     }
     controls = (FieldControls){0};
     if((noticeUntil && SDL_TICKS_PASSED(SDL_GetTicks(),noticeUntil)) ||
-       inBattle != (game->battle.encounter.phase != NO_BATTLE)) {
+       opening != (game->opening != PLAYING) || inBattle != (game->battle.encounter.phase != NO_BATTLE)) {
       noticeUntil = 0;
       inBattle = game->battle.encounter.phase != NO_BATTLE;
-      SDL_SetWindowTitle(window, inBattle ?
+      opening = game->opening != PLAYING;
+      SDL_SetWindowTitle(window, opening ? openingTitle : inBattle ?
         "Battle  |  Arrows select   Z confirm   X back   C cards   A auto   R run" : fieldTitle);
     }
     if(SDL_UpdateTexture(texture, NULL, screen, sizeof screen[0]) ||
@@ -122,7 +126,7 @@ int main(int argc, char **argv) {
     return 1;
   }
   static FieldGame game;
-  if(!start_field_game(&game)) {
+  if(!start_title(&game)) {
     fprintf(stderr, "Cannot initialize field data\n");
     return 1;
   }
@@ -132,7 +136,7 @@ int main(int argc, char **argv) {
   SDL_Texture *texture = NULL;
   if(!SDL_Init(SDL_INIT_VIDEO)) {
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
-    window = SDL_CreateWindow(fieldTitle,
+    window = SDL_CreateWindow(openingTitle,
       SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, FIELD_WIDTH*3, FIELD_HEIGHT*3,
       SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if(window) renderer = SDL_CreateRenderer(window, -1, 0);

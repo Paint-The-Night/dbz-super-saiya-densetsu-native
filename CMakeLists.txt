@@ -60,7 +60,7 @@ add_test(NAME engine_battle COMMAND test-battle-rules)
 add_executable(test-encounter tests/test_encounter.c)
 target_link_libraries(test-encounter PRIVATE dbz_engine)
 add_test(NAME engine_encounter COMMAND test-encounter)
-set(FIELD_SOURCES src/field_game.c src/field_save.c src/field_ending.c src/field_battle.c src/field_render.c src/battle_assets.c
+set(FIELD_SOURCES src/field_game.c src/field_save.c src/field_ending.c src/field_opening.c src/field_battle.c src/field_render.c src/battle_assets.c
   src/terrain_assets.c src/dialogue_assets.c)
 add_executable(test-field tests/test_field.c src/rom.c ${FIELD_SOURCES})
 target_link_libraries(test-field PRIVATE dbz_engine)
@@ -98,7 +98,7 @@ if(DBZ_FIELD_WEB)
   add_custom_target(dbz-field-web
     COMMAND "${ZIG_EXECUTABLE}" cc -target wasm32-wasi -mexec-model=reactor
       -O2 -g0 -std=c11 -Isrc -Wl,-z,stack-size=1048576
-      -Wl,--export=field_start -Wl,--export=field_step -Wl,--export=field_draw
+      -Wl,--export=field_title -Wl,--export=field_start -Wl,--export=field_step -Wl,--export=field_draw
       -Wl,--export=field_battery -Wl,--export=field_save -Wl,--export=field_load -Wl,--export=field_slot
       -Wl,--export=field_location src/field_web.c ${FIELD_SOURCES} ${ENGINE_SOURCES}
       -o "${FIELD_WASM}"

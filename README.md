@@ -2,7 +2,7 @@
 
 The goal is to reconstruct the Japanese Rev 1 game as readable, editable C.
 The [standalone Earth route](#play-the-standalone-earth-route) runs from
-source alone. It includes field exploration, conversations, caves, shops,
+source alone. It includes the title, opening story, field exploration, conversations, caves, shops,
 training and card battles. Full story progression is still in development.
 
 The repository includes reconstructed game data, graphics and Japanese
@@ -71,7 +71,9 @@ the three slots in `Paint-The-Night/dbz-field/field-v1.sav` under the SDL
 preferences directory (normally `~/.local/share`). These are standalone
 player saves. Keep them separate from emulator battery files.
 
-Start on the island beside Kame House. Walk a few pixels down and
+Press Z at the title and again to advance each of the three opening
+pages. X skips straight to the island beside Kame House. You can also
+load a save from the title. Walk a few pixels down and
 then right to the door. Face up and press Z. Speak to the three
 occupants to collect two support cards and 40 credits. The route
 remembers gifts when you return, including after loading a save.

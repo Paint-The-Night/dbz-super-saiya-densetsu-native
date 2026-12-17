@@ -67,7 +67,7 @@ static bool read_hero(Hero *hero, const uint8_t *p, unsigned path) {
 }
 
 bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
-  if(!game || !battery || slot >= SAVE_SLOTS || game->building >= 0 || game->ending ||
+  if(!game || !battery || slot >= SAVE_SLOTS || game->building >= 0 || game->opening || game->ending ||
      game->event.active || game->chapter.active || game->talk.visible || game->pursuit.active ||
      game->bag.mode != BAG_CLOSED || game->field.animating || game->boulder.phase >= BOULDER_HIT ||
      game->battle.encounter.phase != NO_BATTLE) return false;

@@ -129,6 +129,8 @@ typedef struct {
   } bag;
   uint16_t balance;
   uint8_t flags[STORY_BYTES], signalTimer;
+  enum { PLAYING, TITLE_SCREEN, RADITZ_ARRIVES, OPENING_STORY, RADITZ_DEPARTS } opening;
+  unsigned openingTick, pageTick, openingPage;
   bool ending;
   uint8_t endingCast;
   unsigned endingTick;
@@ -154,6 +156,10 @@ typedef struct {
 } FieldControls;
 unsigned chase_directions(bool right, bool left, bool down, bool up);
 bool step_field_game(FieldGame *game, FieldControls controls);
+bool start_title(FieldGame *game);
+void step_opening(FieldGame *game, FieldControls controls);
+bool render_opening(const FieldGame *game, FieldScreen screen);
+void paint_page(const FieldGame *game, FieldScreen screen, const ConversationView *talk);
 bool render_ending(const FieldGame *game, FieldScreen screen);
 bool render_field_game(const FieldGame *game, FieldScreen screen);
 bool finish_field_training(FieldGame *game, BattlePhase outcome);
