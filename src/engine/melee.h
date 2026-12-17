@@ -31,6 +31,7 @@ typedef struct {
   LandingStage stage;
   MeleeMove move;
   unsigned damage;
+  bool grounded;
 } MeleeScene;
 
 unsigned melee_duration(const MeleeScene *scene);

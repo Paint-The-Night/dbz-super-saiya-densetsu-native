@@ -70,11 +70,13 @@ bool draw_drop_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
 int kick_position(bool striking, bool reverse, unsigned tick);
 bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick);
-bool draw_pursuit_sky(uint8_t screen[][256][3], const ChaseTiles *coast,
-                      LandingStage stage, int scroll);
+void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
+                          unsigned fighter, bool enemy, bool reverse, int x, unsigned height);
+bool draw_pursuit_view(uint8_t screen[][256][3], const ChaseTiles *coast,
+                      LandingStage stage, int scroll, int ground, bool grounded);
 bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                     LandingStage stage, unsigned hero, unsigned enemy, bool allyTarget,
-                    bool descending, unsigned tick);
+                    bool descending, bool grounded, unsigned tick);
 enum { KICK_FRAMES = 156, LAUNCH_FRAMES = 402, AIRBORNE_PAN_FRAMES = 27 };
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned target, bool allyTarget, unsigned tick);

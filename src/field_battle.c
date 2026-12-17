@@ -151,7 +151,7 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
     default: return;
   }
   b->melee = (MeleeScene){
-    .move=move, .damage=b->last.damage.damage,
+    .move=move, .damage=b->last.damage.damage, .grounded=!game->field.player.flying,
     .hero=hero->type, .enemy=enemy->type, .enemyAttacks=!ally, .stage=b->landingStage,
     .heroCard=battle->round.allies[player].card,
     .enemyCard=battle->round.enemies[opponent].card,

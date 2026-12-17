@@ -131,8 +131,8 @@ frame on Earth and Namek is 4482 or 4481 for the reverse attack. On
 King Kai’s planet each starts one frame earlier. These controlled
 comparisons include combinations that normal action selection can skip.
 
-Actions 1 and 4 send the target sideways into a cliff. Action 4 stays
-above the clouds. In action 1 the fighters descend while trading blows.
+Actions 1 and 4 send the target sideways into a cliff. In the flying replay
+action 4 stays above the clouds. In action 1 the fighters descend while trading blows.
 The camera follows the target from the opposite edge after a cut.
 Both the fighter and shadow pause for one frame during the pose change.
 The foreground scrolls twice as fast as the clouds during the sideways pan.
@@ -181,7 +181,12 @@ For this test keep the low bit of $17D2 clear when read, then select 15
 in the four land settings. The field test compares the first 180 frames
 in each direction through the cleared message, 1,440 frames in all.
 The other controlled replays above start with the flight flag set.
-Grounded variations of those shots need separate checks.
+The field test also repeats actions 4, 6, 10 and 12 with $17D2 clear.
+These 8,800 grounded frames cover both attack directions. The
+foreground scrolls twice as fast as the clouds between cuts. Sprites
+and shadows follow the same horizontal path, with the shadow shrinking
+as a fighter rises. During the chase and the body charge, the fighters
+return from above when grounded and from below when flying.
 
 The rush palette comes from the upper half of the effect selection
 byte at $1D:95CD indexed by fighter sheet. The two Vegeta entries 75

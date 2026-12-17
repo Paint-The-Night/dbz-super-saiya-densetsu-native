@@ -3189,6 +3189,46 @@ static void test_field_battles(void) {
     "e02f0a2d54ec749d87a1702abf2a54a07c9a75bb5ff8745b778d0b5a01414785",
     "e597b449c7b45843388fa7a6b59605ce68fbace3ae58beb05b13367c13c62ab7",
   };
+  static const char *const groundKick[] = {
+    "32ab526841c43c8cb376b8bfc284c30f97ba9b954d4cd77502afded31f443fb7",
+    "38f76a5652da66d1f50fe20a2cb32fc484731730edf3a3a3807e1718e9d1f9f8",
+    "71090ed9d0cf324c479edf745e202ce86ff8da1e828999c26bbb2786e1ebc926",
+    "6d57d53d5d2f366dc3ad1c04fc9a7a5d1fa088635957cd28bf7fc787a5359e5b",
+    "429c4f30f4de7ff94a1c9dac99c4c8d20525945b3c55d6713bc177bdb71d66eb",
+    "d736e5dd788e200cbfa18447af9c67cecdb6cd00f9be135c95ba35fd46b638e8",
+    "0dbedea07cc9233d1abdcd11f2a213eaaa43b07282d6624fbe79e41bf35e6756",
+    "c87c8f71d3af79f5f3f10cbe375ede8201e012845cde992a5fddf3310aee3887",
+  };
+  static const char *const groundChase[] = {
+    "3dcd7f9ac8f34c322702b2ed6a6181c1ef7244b2b55eef6b98b3aabdda492958",
+    "185a3b01ce1de8c998fc9fd8df4424c26eec5cd9511724eff6fdf0961987b372",
+    "5b58d7066a3077dba4927f26eacb1fbab20f8df3e02e7e7e5643eb4a8f443a52",
+    "34ea383d8fc85a5d4b905ba92e6af6147ad6b1595ce2e6f34d8edd58b4e27920",
+    "fb3f10463ad89ba9a0e23031549496bd761fd924effd74c59dc8315dc9763a0d",
+    "8569e6276331b4073edc7b1992da91b570a7a4184fe8418820128b398b279c5c",
+    "80cf4970665846413e2cefec51136692e3ae4d5ae1afc4afd2de1672933c616b",
+    "3f2662a59c71ed78af1dcb0ea93b22ca62d9aa811adf8f2cc319b18e19da3796",
+  };
+  static const char *const groundCharge[] = {
+    "44257095aa0e55eafe014386d0a665d17efd0b53dcd33aca6f32aad28782d6b9",
+    "ba0f72d310b888117b1c80161aebe5225d956ec24be93b60ebca8e2a29dc898b",
+    "85601c900ef2da421f6026bc3b519462ee62b4a41cd5c361895627e58a6ee8a2",
+    "493a5c4177d90e8291a78bc1eba16f868a239d2773922f60e74889e5f76c5824",
+    "643bec193a0f38a10c0e15958a72b15ddf47442d4849a00cdf52f075a78711db",
+    "8175786fd0bdfb6e108f9630b615b70e8de2b02384a84c076fe04e4f3d7d8b7a",
+    "ebb2444d69a0ecf9139d5c151e570a7e907805250b4c99298c6269607dbdb51a",
+    "e91ff1ad3ef470d7482da95e42a61e852012fe351935992beae1e17289ece89f",
+  };
+  static const char *const groundDouble[] = {
+    "6babddcb21cae04a5ec5de4e69dfc605eccfd2e15ca1ae9bb0063ec251988c42",
+    "0a47a2d7bed2cf2c0c1235650f9da5817c41bf9d4d0f99b2879975e49652c8a3",
+    "5279125eec31dc0201247d40d2afdc87f02b3137364727854138848fc11d6f56",
+    "f2b21ddf25b0c754cf5ec3d5440b2d2496bac903f68e27c1d9f1bbdf7f3385f0",
+    "9b11404f948bb27003d46d1d72d8b9545e98831effe063eb5cd0bce241811593",
+    "1874f051d65704652aafd1192fba3d1a1f4156e1edc13a1f049ac51e31741188",
+    "9c8810db7f0bf291ec92c68659c75eff12c795f9134ee249fe3c3ab882e22872",
+    "fcf4bbfc15d5b0bedd2ecac0b0b99394e768119024a54bd709eea8f1a1c5d680",
+  };
   static const LandingStage cliffStages[] = {
     EARTH_PLAIN_STAGE, NAMEK_SHORE_STAGE, NAMEK_HILL_STAGE, NAMEK_ROCK_STAGE
   };
@@ -3196,21 +3236,27 @@ static void test_field_battles(void) {
     MeleeMove move;
     unsigned duration[2], stages;
     const char *const *digests;
+    bool grounded;
   } moves[] = {
-    {DOWNWARD_STRIKE,{212,214},KAI_HOUSE_STAGE,meleeDigests},
-    {SKY_LAUNCH,{402,402},LANDING_STAGES,launchDigests},
-    {SIDE_KICK,{156,156},4,kickDigests},
-    {DESCENDING_STRIKE,{158,158},4,descendingDigests},
-    {CHASE_STRIKE,{331,332},4,chaseDigests},
-    {BODY_CHARGE,{271,272},4,chargeDigests},
-    {DROP_STRIKE,{322,325},4,dropDigests},
-    {FLYING_KICK,{180,180},4,flyingDigests},
-    {DOUBLE_STRIKE,{341,341},4,doubleDigests}
+    {DOWNWARD_STRIKE,{212,214},KAI_HOUSE_STAGE,meleeDigests,false},
+    {SKY_LAUNCH,{402,402},LANDING_STAGES,launchDigests,false},
+    {SIDE_KICK,{156,156},4,kickDigests,false},
+    {DESCENDING_STRIKE,{158,158},4,descendingDigests,false},
+    {CHASE_STRIKE,{331,332},4,chaseDigests,false},
+    {BODY_CHARGE,{271,272},4,chargeDigests,false},
+    {DROP_STRIKE,{322,325},4,dropDigests,false},
+    {FLYING_KICK,{180,180},4,flyingDigests,true},
+    {DOUBLE_STRIKE,{341,341},4,doubleDigests,false},
+    {SIDE_KICK,{156,156},4,groundKick,true},
+    {CHASE_STRIKE,{331,332},4,groundChase,true},
+    {BODY_CHARGE,{271,272},4,groundCharge,true},
+    {DOUBLE_STRIKE,{341,341},4,groundDouble,true}
   };
   state->melee.damage = 37;
   RandomStreams beforeMelee = state->rng;
   for(unsigned i = 0; i < sizeof moves/sizeof moves[0]; i++) {
     state->melee.move = moves[i].move;
+    state->melee.grounded = moves[i].grounded;
     for(unsigned j = 0; j < 2*moves[i].stages; j++) {
       unsigned stage = j%moves[i].stages;
       state->melee.enemyAttacks = j >= moves[i].stages;
@@ -3352,6 +3398,7 @@ static void test_field_battles(void) {
         action.autoFight = fight->phase == ENTER_COMMANDS;
         CHECK(step_field_game(&game, action));
         if(state->meleeFrames) {
+          CHECK(state->melee.grounded == !game.field.player.flying);
           CHECK(state->melee.stage == state->landingStage && can_draw_melee(&state->melee));
           CHECK(cliff_impact(state->impact.view) ==
                 (state->melee.move == SIDE_KICK || state->melee.move == DESCENDING_STRIKE ||

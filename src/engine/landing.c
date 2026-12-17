@@ -422,6 +422,18 @@ int kick_position(bool striking, bool reverse, unsigned tick) {
   return 122+(reverse ? -shake : shake);
 }
 
+void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
+                          unsigned fighter, bool enemy, bool reverse, int x, unsigned height) {
+  unsigned sheet = fall_sheet(fighter);
+  if(sheet >= SHEET_COUNT) return;
+  int size = (wide_shadow(sheet,fighter) ? 4 : 3)-(int)height;
+  if(size <= 0) return;
+  int width = size == 4 ? 56 : 16*size;
+  int center = (reverse ? 248-x : x)+(enemy ? 8 : 0);
+  if(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU) center -= 2;
+  draw_shadow(screen,tiles,center-width/2,109+fighter_layouts[fighter].anchor.y,width);
+}
+
 bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick) {
   if(!screen || !coast || !tiles || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
@@ -434,23 +446,18 @@ bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const L
     bool striking = side == reverse;
     if(striking && tick >= 35u+reverse) continue;
     unsigned fighter = side ? enemy : hero;
-    unsigned sheet = fall_sheet(fighter);
-    if(sheet >= SHEET_COUNT) return false;
-    int width = wide_shadow(sheet,fighter) ? 56 : 48;
     int x = kick_position(striking,reverse,tick);
-    int center = (reverse ? 248-x : x)+(side ? 8 : 0);
-    if(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU) center -= 2;
-    draw_shadow(screen,tiles,center-width/2,109+fighter_layouts[fighter].anchor.y,width);
+    ground_shadow(screen,tiles,fighter,side,reverse,x,0);
   }
   return true;
 }
 
-bool draw_pursuit_sky(uint8_t screen[][256][3], const ChaseTiles *coast,
-                      LandingStage stage, int scroll) {
+bool draw_pursuit_view(uint8_t screen[][256][3], const ChaseTiles *coast,
+                      LandingStage stage, int scroll, int ground, bool grounded) {
   if(!screen || !coast || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
   for(unsigned y = 0; y < 168; y++) {
-    unsigned far = y+172;
-    LandscapeRow row = {256,256,(unsigned)scroll%512,far%256,far < 256};
+    unsigned far = y+(grounded ? 344 : 172);
+    LandscapeRow row = {(unsigned)ground%512,grounded ? y : 256,(unsigned)scroll%512,far%256,far < 256};
     paint_landscape_row(screen,y,coast,&stages[stage],coast->shore,row);
   }
   return true;
@@ -458,9 +465,9 @@ bool draw_pursuit_sky(uint8_t screen[][256][3], const ChaseTiles *coast,
 
 bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                     LandingStage stage, unsigned hero, unsigned enemy, bool allyTarget,
-                    bool descending, unsigned tick) {
+                    bool descending, bool grounded, unsigned tick) {
   if(!screen || !coast || (unsigned)stage >= KAI_HOUSE_STAGE ||
-     tick >= KICK_FRAMES+2u*descending || (descending && !tiles)) return false;
+     tick >= KICK_FRAMES+2u*descending || ((descending || grounded) && !tiles)) return false;
   unsigned cut = descending ? 139 : 137;
   int step = tick <= cut+1 ? 0 : tick >= cut+17 ? 16 : (int)(tick-cut-1);
   int direction = allyTarget ? -1 : 1;
@@ -469,7 +476,7 @@ bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
     if(descending) {
       if(tick < 85) row = descent_row(tick,y,allyTarget,stage);
       else row = (LandscapeRow){256,(y+254)%256,256,(y+344-(tick == 85))%256,false};
-    }
+    } else if(grounded) row = (LandscapeRow){256,y,256,(y+344)%256,false};
     if(tick >= cut) {
       row.groundX = 352+direction*4*step;
       row.skyX = 352+direction*2*step;
@@ -479,6 +486,11 @@ bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
   if(descending) {
     fighter_shadow(screen,tiles,hero,true,allyTarget,tick);
     fighter_shadow(screen,tiles,enemy,false,!allyTarget,tick);
+  } else if(grounded) {
+    int gap = tick < 3 ? 48 : tick < 10 ? 6*(10-(int)tick) : 0;
+    if(tick < 139) ground_shadow(screen,tiles,allyTarget ? enemy : hero,allyTarget,allyTarget,112-gap,0);
+    int x = 136+gap+sideways_displacement((int)tick-118);
+    ground_shadow(screen,tiles,allyTarget ? hero : enemy,!allyTarget,allyTarget,x,0);
   }
   return true;
 }
