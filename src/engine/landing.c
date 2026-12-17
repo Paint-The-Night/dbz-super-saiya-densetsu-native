@@ -133,6 +133,27 @@ static CameraStart kai_camera(unsigned fighter, unsigned sheet, bool allyTarget)
   return start;
 }
 
+/* The west and east pages adjoin at x = 256. A ground row beyond
+ * the bottom of the drawing leaves the sky visible across the screen. */
+typedef struct {
+  unsigned groundX, groundY, skyX, skyY;
+  bool aboveHorizon;
+} LandscapeRow;
+
+static void paint_landscape_row(uint8_t screen[][256][3], unsigned y, const ChaseTiles *coast,
+                                const LandingArt *art, const SpriteTile *ground, LandscapeRow row) {
+  for(unsigned x = 0; x < 256; x++) {
+    unsigned gx = x+row.groundX, sx = x+row.skyX;
+    const uint16_t (*page)[32] = gx < 256 ? art->west : art->ground;
+    const uint16_t (*sky)[32] = row.aboveHorizon ? upperSky : sx < 256 ? art->skyWest : art->sky;
+    unsigned ink = row.groundY < 168
+      ? landscape_ink(ground,page[row.groundY/8][gx%256/8],gx,row.groundY) : 0;
+    unsigned color = ink ? art->groundPalette[ink] :
+      art->skyPalette[landscape_ink(coast->sky,sky[row.skyY/8][sx%256/8],sx,row.skyY)];
+    color_pixel(screen[y][x],y ? color : 0);
+  }
+}
+
 static void draw_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
                        const LandingArt *art, const SpriteTile *ground, unsigned tick, CameraStart start) {
   unsigned initial = art->ground == kaiEast ? 11 : 13;
@@ -147,17 +168,8 @@ static void draw_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
     if(split && start.skyStep) far = (y+1)%256;
     bool west = tick == 1 && start.groundShift && y+1 == start.groundLine;
     unsigned skyLeft = split && start.skyShift ? 249 : 256;
-    for(unsigned x = 0; x < 256; x++) {
-      unsigned u = x+skyLeft;
-      const uint16_t (*sky)[32] = u < 256 ? art->skyWest : art->sky;
-      if(split && start.skyStep) sky = upperSky;
-      unsigned gx = west ? x+1 : x;
-      const uint16_t (*page)[32] = west && gx < 256 ? art->west : art->ground;
-      unsigned ink = near < 168 ? landscape_ink(ground,page[near/8][gx%256/8],gx,near) : 0;
-      unsigned color = ink ? art->groundPalette[ink] :
-          art->skyPalette[landscape_ink(coast->sky,sky[far/8][u%256/8],u,far)];
-      color_pixel(screen[y][x],y ? color : 0);
-    }
+    LandscapeRow row = {west ? 1u : 256u,near,skyLeft,far,split && start.skyStep};
+    paint_landscape_row(screen,y,coast,art,ground,row);
   }
 }
 
@@ -167,17 +179,16 @@ static bool wide_shadow(unsigned sheet, unsigned fighter) {
          fighter == F_FRIEZA99 || fighter == F_GOHAN102;
 }
 
-static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
-                      unsigned fighter, unsigned sheet, bool allyTarget, int tick) {
+static bool falling_pose(uint8_t screen[][256][3], const LandingTiles *tiles,
+                         unsigned fighter, unsigned sheet, bool allyTarget,
+                         int centerY, bool entering, unsigned width, unsigned shadowY) {
   const PoseLayout *layout = fighter_pose_layout(sheet,POSE_FALL);
   const uint16_t *colors = fighter_colors[fighter_sprites[fighter].colors];
   SpriteTile pixels[MAX_POSE_TILES];
   if(!layout || read_fighter_pose(sheet,POSE_FALL,pixels,MAX_POSE_TILES) < layout->count) return false;
-  bool wide = wide_shadow(sheet,fighter);
-  if(tick >= 17 || (wide && tick == 16)) {
-    unsigned width = tick == 16 ? 16 : wide ? 48 : 32;
+  if(width) {
     unsigned left = 128-width/2-(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU ? 2 : 0);
-    unsigned top = 117+fighter_layouts[fighter].anchor.y;
+    unsigned top = shadowY+fighter_layouts[fighter].anchor.y;
     for(unsigned y = 0; y < 8; y++)
       for(unsigned x = 0; x < width/2; x++)
         if(x >= 16 || tiles->shadow[x/8][y][x%8]) {
@@ -185,14 +196,13 @@ static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
           color_pixel(screen[y+top][left+width-1-x],0x18c6);
         }
   }
-  int drop = tick < 17 ? 9*(tick-17) : tick == 24 ? 7 : 0;
   for(unsigned i = 0; i < layout->count; i++) {
-    int top = 98-layout->tiles[i].y+drop;
+    int top = centerY-layout->tiles[i].y;
     int left = 128+layout->tiles[i].x;
     if(top+8 > BATTLE_HEIGHT || left < 0 || left+8 > BATTLE_WIDTH) return false;
     /* The entry pass omits tiles starting above the visible area.
      * Later passes allow a tile to straddle the edge. */
-    if(tick < 6 && top <= 0) continue;
+    if(entering && top <= 0) continue;
     for(int y = 0; y < 8; y++) {
       if(top+y <= 0) continue;
       for(unsigned x = 0; x < 8; x++) {
@@ -203,6 +213,72 @@ static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
     }
   }
   return true;
+}
+
+static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
+                      unsigned fighter, unsigned sheet, bool allyTarget, int tick) {
+  bool wide = wide_shadow(sheet,fighter);
+  unsigned width = tick >= 17 ? (wide ? 48 : 32) : (wide && tick == 16 ? 16 : 0);
+  int drop = tick < 17 ? 9*(tick-17) : tick == 24 ? 7 : 0;
+  return falling_pose(screen,tiles,fighter,sheet,allyTarget,98+drop,tick < 6,width,117);
+}
+
+/* When both fighters leave the shot, the camera follows the target.
+ * The clouds move six pixels per step. The ground enters later and
+ * move fifteen pixels every two steps. The scroll can change mid-frame. */
+bool draw_airborne_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                        LandingStage stage, unsigned target, bool allyTarget, unsigned frame) {
+  if(!screen || !coast || (unsigned)stage >= KAI_HOUSE_STAGE || frame > AIRBORNE_PAN_FRAMES)
+    return false;
+  const LandingArt *art = &stages[stage];
+  unsigned tick = frame ? frame-1 : 0;
+  unsigned groundLine = allyTarget ? 100 : 92;
+  unsigned skyLine = allyTarget ? 101 : 92;
+  if(tick == 19) {
+    groundLine = 168;
+    skyLine = 0;
+  } else if(tick == 20) {
+    groundLine = allyTarget ? 49 : 0;
+    skyLine = allyTarget ? 50 : 0;
+  } else if(tick == 21) {
+    groundLine = allyTarget ? 95 : 85;
+    skyLine = allyTarget ? 95 : 86;
+  } else if(allyTarget && tick == 25) {
+    groundLine = skyLine = 103;
+  } else if(tick == 26) {
+    groundLine = allyTarget ? 106 : 94;
+    skyLine = allyTarget ? 106 : 95;
+  }
+  for(unsigned y = 0; y < 168; y++) {
+    /* The camera pauses for one update while the target stops falling.
+     * A late scroll write advances only the rows below the split. */
+    unsigned cloudStep = frame-(tick >= 19)+(tick >= 15 && y >= skyLine);
+    unsigned cloud = 172+6*cloudStep;
+    unsigned step = tick-(tick >= 20)+(y >= groundLine);
+    /* The ground layer becomes visible at step 16, starting 88 pixels
+     * above its first row. */
+    unsigned near = tick < 16 ? 256 : (y+256-88+(step-16)*15/2)%256;
+    unsigned skyLeft = 256, groundLeft = 256;
+    /* A few lines catch the two halves of a scroll update. */
+    if(allyTarget && y == 100) {
+      if(tick == 15) cloud = 1;
+      if(tick == 17 || tick == 23 || tick == 24) skyLeft = 249;
+    }
+    if(!allyTarget && y == 91) {
+      if(tick == 17 || tick == 24) near = y+1;
+      if(tick == 25) groundLeft = 1;
+    }
+    if(!allyTarget && tick == 26 && y == 94) skyLeft = 249;
+    unsigned far = cloud+y;
+    LandscapeRow row = {groundLeft,near,skyLeft,far%256,far < 256};
+    paint_landscape_row(screen,y,coast,art,coast->shore,row);
+  }
+  if(!frame) return true;
+  unsigned sheet = fall_sheet(target);
+  if(!tiles || sheet >= SHEET_COUNT) return false;
+  int centerY = tick < 19 ? 9*(int)tick-66 : 105;
+  unsigned width = frame == AIRBORNE_PAN_FRAMES && wide_shadow(sheet,target) ? 16 : 0;
+  return falling_pose(screen,tiles,target,sheet,allyTarget,centerY,tick < 7,width,137);
 }
 
 static unsigned effect_palette(unsigned tick) {

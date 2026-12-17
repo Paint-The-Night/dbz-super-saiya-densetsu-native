@@ -88,7 +88,7 @@ The angle table determines the direction of entry and how far the attacker
 turns. Seven styles use black speed lines against the bright background.
 Most ordinary strikes and counters still use the battle results panel.
 
-For a grade-four basic hit with action 3 over Earth's ocean, the player
+For a grade-four basic hit with action 3 on Earth or Namek, the player
 shows an airborne exchange before the camera dives. The two pose sequences
 in `src/engine/melee.c` describe the approach, guards, kicks and downward
 strike. A separate set of timings places six contact flashes. The hero
@@ -96,17 +96,26 @@ draws in front of the opponent even when defending. The attacker's card
 overlaps the defender's card. The display uses health from before the
 strike, including when the follow-up has already ended the fight.
 
-The field test compares all 185 frames with frames 4482–4666 of
-`tests/follow-up.inputs`. For the reverse test, set bit zero of $14C2
-and exchange $1402–141F with $1442–145F at the action lookup. That
-controlled replay matches 187 frames from 4481–4667. Another test
+The last 27 frames follow the falling target. The sky moves six pixels
+per step and the ground alternates seven and eight. The two layers can
+start moving on different scanlines. The fighter drops nine pixels per
+step until the camera catches up. The landing scene reuses the same
+terrain, falling pose and shadow.
+
+The field test checks 2,556 frames across six stages in both directions.
+The unmodified ocean exchange matches frames 4482–4693 of
+`tests/follow-up.inputs`. For the other stages, change $01E7 after
+frame 4291 to 0 for Earth plains, 5 for Namek sea or 1 for Namek
+land. For Namek land, set $0D51 to 0, 21 or 2 for shore, hills or
+rocky terrain. For the reverse test, set bit zero of $14C2 and exchange
+$1402–141F with $1442–145F at the action lookup. That controlled
+replay matches 214 frames from 4481–4694. Another test
 varies the two cards and HP readings after frame 4340 and checks
 the bottom 72 lines of frame 4495 for all 46 Kaiwareman HP readings.
 These comparisons cover Goku and Kaiwareman. Other fighters reuse
 the same timing and spark positions when their sheets support every
 required pose. Their timing and the game's choice of combinations
-remain unverified. The player skips the short camera transition
-between the knockdown and the dive.
+remain unverified.
 
 The 33 entries in the fighter directory select 31 sets of tile data.
 The alternate Gohan and Vegeta entries share their base sheets. In

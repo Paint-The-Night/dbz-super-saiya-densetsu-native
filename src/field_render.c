@@ -209,7 +209,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
   if(b->meleeFrames)
-    return draw_melee(screen,&game->pursuit.tiles,&game->font,&b->melee,
+    return draw_melee(screen,&game->pursuit.tiles,&b->landing,&game->font,&b->melee,
                       melee_duration(&b->melee)-b->meleeFrames);
   if(b->impactFrames) return render_impact(screen,b->impact,IMPACT_FRAMES-b->impactFrames);
   if(b->landingFrames && cliff_impact(b->impact.view))

@@ -53,6 +53,11 @@ extern const uint16_t kaiEast[21][32];
 extern const uint16_t kaiGroundColors[32];
 extern const uint16_t kaiSkyColors[32];
 
+/* Frame zero holds the combat view. Frames 1 through 27 follow the target. */
+enum { AIRBORNE_PAN_FRAMES = 27 };
+bool draw_airborne_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                        LandingStage stage, unsigned target, bool allyTarget, unsigned frame);
+
 bool draw_cliff(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                 const TextFont *font, LandingStage stage, unsigned fighter, bool allyTarget,
                 unsigned damage, unsigned tick);

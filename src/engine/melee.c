@@ -44,14 +44,18 @@ static bool supports_poses(unsigned fighter, const PoseChange *poses, unsigned c
   return true;
 }
 
-unsigned melee_duration(const MeleeScene *scene) {
-  if(!scene) return 0;
+static unsigned exchange_duration(const MeleeScene *scene) {
   return scene->enemyAttacks ? 187 : 185;
+}
+
+unsigned melee_duration(const MeleeScene *scene) {
+  return scene ? exchange_duration(scene)+AIRBORNE_PAN_FRAMES : 0;
 }
 
 bool can_draw_melee(const MeleeScene *scene) {
   uint16_t card[6][4];
-  return scene && battle_card_tiles(card,scene->heroCard) && battle_card_tiles(card,scene->enemyCard)
+  return scene && (unsigned)scene->stage < KAI_HOUSE_STAGE &&
+    battle_card_tiles(card,scene->heroCard) && battle_card_tiles(card,scene->enemyCard)
     && supports_poses(scene->enemyAttacks ? scene->enemy : scene->hero,attacker,COUNT(attacker))
     && supports_poses(scene->enemyAttacks ? scene->hero : scene->enemy,defender,COUNT(defender));
 }
@@ -207,17 +211,14 @@ static bool status_panel(uint8_t screen[][256][3], const TextFont *font, const M
   return true;
 }
 
-bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
-                const MeleeScene *scene, unsigned tick) {
+bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
+                const TextFont *font, const MeleeScene *scene, unsigned tick) {
   if(!scene || !tiles || !font || !screen || tick >= melee_duration(scene)) return false;
-  for(unsigned y = 0; y < 168; y++)
-    for(unsigned x = 0; x < 256; x++) {
-      unsigned row = (172+y)%256;
-      unsigned cell = y < 84 ? upperSky[row/8][x/8] : horizonEast[row/8][x/8];
-      unsigned ink = landscape_ink(tiles->sky,cell,x,row);
-      color_pixel(screen[y][x],y ? coastalSkyColors[ink] : 0);
-    }
   bool reverse = scene->enemyAttacks;
+  unsigned pan = tick < exchange_duration(scene) ? 0 : tick-exchange_duration(scene)+1;
+  unsigned target = reverse ? scene->hero : scene->enemy;
+  if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,pan)) return false;
+  if(pan) return status_panel(screen,font,scene);
   /* Party sprites win overlaps regardless of which side attacks. */
   if(!draw_actor(screen,scene->enemy,reverse,reverse,tick) ||
      !draw_actor(screen,scene->hero,!reverse,reverse,tick)) return false;

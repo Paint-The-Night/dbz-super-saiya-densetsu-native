@@ -2998,7 +2998,7 @@ static void test_melee_panel(void) {
       .heroCard={1+i%8,1+(2*i)%8,i%7},
       .enemyCard={1+(i+1)%8,1+(2*i+1)%8,(i+1)%7}
     };
-    CHECK(draw_melee(screen,&coast,&font,&scene,13));
+    CHECK(draw_melee(screen,&coast,NULL,&font,&scene,13));
     dbz_sha256(&screen[168][0][0],72*sizeof screen[0],(char *)hashes+64*i);
   }
   char digest[65];
@@ -3083,24 +3083,43 @@ static void test_field_battles(void) {
   CHECK(strike == 3);
   state->impact = impact_scene(EARTH_FIELD,surface,strike,true);
   state->impactFrames = IMPACT_FRAMES;
-  /* Frames 4482 through 4666 of follow-up.inputs, including both cards. */
-  CHECK(load_chase_tiles(&game.pursuit.tiles));
+  /* Action 3. Frames 4482–4693 on the attack, 4481–4694 on defense.
+   * Each row follows the LandingStage order up to the King Kai scene. */
+  static const char *const meleeDigests[] = {
+    "43e2fad43add8b5d42e7f1b97d7eb34a1fbc2f62ddfbe8e384b39913deeaf91c",
+    "77740968739231de75af247748e1e7d5c88222d9733465e488edc07344d1b6f0",
+    "def8570ed64eb162e3d239222dfffd4b6d653b238aa5ae00c904d670c4718fc9",
+    "ef3478950592a097443531e242e0b1ddc8b530410442b3ec42aa9525266880e6",
+    "1f4a1d81bc38b8b4381d1977ffb0d9d42eb57bdea8b2858939d21eb47f90c17e",
+    "a6bb108902bba24b219e3fbf40a96164d84e495f9c3b212ac7ea44231b87395e",
+    "1cb55677a66500eff60c482faf8cf85513e9adfc8d827a3312cb2d26f210ae56",
+    "18e5c041b2fd4d7588297ed27123dcd9c553b3dff67e583901808da0566e0ff7",
+    "7f20adf19e5564e108d96ed8fe2b9a2f6d4300ff10ec9648a4155a060ccad313",
+    "42f50e86bd494ac0316857e1431260d6e85511e99be630e156ace90ec06b3192",
+    "c97cca9a6d56906c1d218f233e80f50fb0ca65d4b6d059d1350e11d60375b62a",
+    "7a4dac2ee77dd22cb5643771b81659ba641ede12c5e65a63f776cfc7dcd54e46",
+  };
+  CHECK(load_chase_tiles(&game.pursuit.tiles) && load_landing_tiles(&state->landing));
   state->melee = (MeleeScene){.hero=F_GOKU,.enemy=F_KAIWAREMAN,.heroCard={5,5,1},
     .enemyCard={1,2,4},.hp=80,.ki=12,.power=416,.enemyHp=45,.enemyMaxHp=45};
-  CHECK(can_draw_melee(&state->melee));
-  state->meleeFrames = melee_duration(&state->melee);
   RandomStreams beforeMelee = state->rng;
-  check_sequence(&game,melee_duration(&state->melee),"47306ead84ef778394793c3dc06e845a060a212c54f1b2251846c02b28be0e86");
-  CHECK(!state->meleeFrames && state->impactFrames == IMPACT_FRAMES);
-  CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
-  CHECK(!draw_melee(screen,&game.pursuit.tiles,&game.font,&state->melee,melee_duration(&state->melee)));
-  /* Force the opposite side at the action lookup. Frames 4481–4667. */
-  state->melee.enemyAttacks = true;
-  state->meleeFrames = melee_duration(&state->melee);
-  CHECK(state->meleeFrames == 187);
-  check_sequence(&game,187,"f83c883bbd988832e7e91518bf5178db38913403dba8e470f6d8dd5ee413a331");
-  CHECK(!state->meleeFrames && state->impactFrames == IMPACT_FRAMES);
-  CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
+  for(unsigned side = 0; side < 2; side++) {
+    state->melee.enemyAttacks = side != 0;
+    for(unsigned stage = EARTH_SEA_STAGE; stage < KAI_HOUSE_STAGE; stage++) {
+      state->melee.stage = stage;
+      CHECK(can_draw_melee(&state->melee));
+      state->meleeFrames = melee_duration(&state->melee);
+      CHECK(state->meleeFrames == (side ? 214 : 212));
+      check_sequence(&game,state->meleeFrames,meleeDigests[side*KAI_HOUSE_STAGE+stage]);
+      CHECK(!state->meleeFrames && state->impactFrames == IMPACT_FRAMES);
+      CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
+    }
+  }
+  CHECK(!draw_melee(screen,&game.pursuit.tiles,&state->landing,&game.font,&state->melee,
+                    melee_duration(&state->melee)));
+  state->melee.stage = KAI_HOUSE_STAGE;
+  CHECK(!can_draw_melee(&state->melee));
+  state->melee.stage = EARTH_SEA_STAGE;
   state->melee.enemy = F_DENDE;
   CHECK(!can_draw_melee(&state->melee));
   check_sequence(&game,IMPACT_FRAMES,"666b2cd399e1d3b8b26c1e0d2926e2d263360a478f8f707339a040e35ea74b45");
@@ -3224,7 +3243,8 @@ static void test_field_battles(void) {
         action.autoFight = fight->phase == ENTER_COMMANDS;
         CHECK(step_field_game(&game, action));
         if(state->meleeFrames) {
-          CHECK(state->impact.view == EARTH_WATER && state->meleeFrames == melee_duration(&state->melee));
+          CHECK(state->melee.stage == state->landingStage && state->melee.stage < KAI_HOUSE_STAGE);
+          CHECK(state->meleeFrames == melee_duration(&state->melee));
           CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
           exchanges++;
         }
