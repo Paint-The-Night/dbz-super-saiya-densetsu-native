@@ -118,7 +118,7 @@ unsigned melee_duration(const MeleeScene *scene) {
   if(scene && scene->move == CHASE_STRIKE) return 331+scene->enemyAttacks;
   if(scene && scene->move == DESCENDING_STRIKE) return KICK_FRAMES+2;
   if(scene && scene->move == SIDE_KICK) return KICK_FRAMES;
-  if(scene && scene->move == SKY_LAUNCH) return LAUNCH_FRAMES;
+  if(scene && scene->move == SKY_LAUNCH) return LAUNCH_FRAMES+(scene->grounded ? GROUND_RISE_FRAMES : 0);
   return scene ? exchange_duration(scene)+AIRBORNE_PAN_FRAMES : 0;
 }
 
@@ -478,8 +478,7 @@ static MeleePose charge_actor(bool striking, bool reverse, int tick, bool ground
   return spinning_target(-34+6*(int)step,step+3);
 }
 
-static MeleePose double_strike_actor(bool striking,
-                                bool reverse, unsigned tick) {
+static MeleePose double_strike_actor(bool striking, bool reverse, unsigned tick) {
   int t = tick;
   if(striking) {
     if(t < 150) return approach_actor(true,reverse,tick,DOUBLE_STRIKE);
@@ -783,6 +782,9 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   unsigned target = reverse ? scene->hero : scene->enemy;
   MeleePose poses[2];
   bool pursuit = scene->move == BODY_CHARGE || scene->move == DOUBLE_STRIKE || scene->move == CHASE_STRIKE;
+  /* A launch from the ground has a longer camera climb. Both shots
+   * resume the same fighter motion once the clouds stop scrolling. */
+  unsigned launchTick = scene->grounded && tick >= 231 ? tick-GROUND_RISE_FRAMES : tick;
   bool kick = scene->move == SIDE_KICK || scene->move == DESCENDING_STRIKE;
   if(scene->move == FLYING_KICK) {
     if(!draw_ground_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick)) return false;
@@ -794,7 +796,10 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     if(!draw_kick_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,
                        reverse,scene->move == DESCENDING_STRIKE,scene->grounded,tick)) return false;
   } else if(scene->move == SKY_LAUNCH) {
-    if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,tick)) return false;
+    if(scene->grounded && tick < 231) {
+      if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick)) return false;
+      if(tick >= 175) return status_panel(screen,font,scene);
+    } else if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,scene->grounded,launchTick)) return false;
   } else {
     unsigned pan = tick < exchange_duration(scene) ? 0 : tick-exchange_duration(scene)+1;
     if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,pan)) return false;
@@ -812,10 +817,10 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     } else if(pursuit) {
       if(!draw_melee_pose(screen,fighter,reverse,poses[side])) return false;
     } else if(airborne) {
-      if(!launch_actor(screen,fighter,striking,reverse,tick)) return false;
+      if(!launch_actor(screen,fighter,striking,reverse,launchTick)) return false;
     } else if(!draw_melee_pose(screen,fighter,reverse,approach_actor(striking,reverse,tick,scene->move))) return false;
   }
-  if(airborne) launch_effects(screen,target,reverse,tick);
+  if(airborne) launch_effects(screen,target,reverse,launchTick);
   else if(scene->move == FLYING_KICK) {
     unsigned age = tick-16-reverse;
     if(age < 10) contact_flash(screen,target,reverse,7,192,113,age%5 == 1 || age%5 == 2);

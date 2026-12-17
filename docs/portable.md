@@ -123,13 +123,19 @@ camera rises six pixels per frame and descends at half speed. On a
 party member’s fall the foreground and sky change partway through a
 scan, even on the same frame.
 
-The field test checks all 402 visible frames on seven landscapes in
+With the flight flag set, the test checks all 402 visible frames on seven landscapes in
 both directions, for 5,628 frames in total. To reproduce these captures,
 use the same setup as action 3 and select 8 at the action lookup in
 $1D:95A9–95CC. For King Kai’s house use $01E7 = 2. The first visible
 frame on Earth and Namek is 4482 or 4481 for the reverse attack. On
 King Kai’s planet each starts one frame earlier. These controlled
 comparisons include combinations that normal action selection can skip.
+
+With the low bit of $17D2 clear, the camera starts at ground level.
+It takes 29 more frames to climb above the clouds, then the same
+motion resumes. The test checks 431 frames on each of the four land
+settings and King Kai’s planet, in both directions, for another 4,310
+frames. The grounded and flying shots start on the same frame.
 
 Actions 1 and 4 send the target sideways into a cliff. In the flying replay
 action 4 stays above the clouds. In action 1 the fighters descend while trading blows.
@@ -180,7 +186,7 @@ to the damage message. The scene ends here without a cliff or landing.
 For this test keep the low bit of $17D2 clear when read, then select 15
 in the four land settings. The field test compares the first 180 frames
 in each direction through the cleared message, 1,440 frames in all.
-The other controlled replays above start with the flight flag set.
+The original controlled replays for actions 1, 3, 4, 6, 10, 12 and 13 start with the flight flag set.
 The field test also repeats actions 4, 6, 10 and 12 with $17D2 clear.
 These 8,800 grounded frames cover both attack directions. The
 foreground scrolls twice as fast as the clouds between cuts. Sprites

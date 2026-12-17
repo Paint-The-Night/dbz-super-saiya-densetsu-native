@@ -423,7 +423,7 @@ int kick_position(bool striking, bool reverse, unsigned tick) {
 }
 
 void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
-                          unsigned fighter, bool enemy, bool reverse, int x, unsigned height) {
+                   unsigned fighter, bool enemy, bool reverse, int x, unsigned height) {
   unsigned sheet = fall_sheet(fighter);
   if(sheet >= SHEET_COUNT) return;
   int size = (wide_shadow(sheet,fighter) ? 4 : 3)-(int)height;
@@ -495,12 +495,39 @@ bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
   return true;
 }
 
+/* The near layer moves down seven and a half pixels per step until
+ * the ground leaves the picture. The clouds continue at six pixels. */
+bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick) {
+  if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES || tick >= 231) return false;
+  for(unsigned y = 0; y < 168; y++) {
+    unsigned step = tick < 174 ? 0 : tick-173;
+    unsigned line = tick == 173 && !reverse ? 114 : 77;
+    bool split = tick >= 173 && tick <= 183;
+    unsigned climb = step+(split && y >= line);
+    unsigned sky = step+(split && y >= line+!reverse);
+    unsigned near = climb <= 11 ? (256+y-15*climb/2-(climb != 0))%256 : 256;
+    unsigned far = 344-6*sky+y;
+    LandscapeRow row = {256,near,256,far%256,far < 256};
+    paint_landscape_row(screen,y,coast,&stages[stage],stage == KAI_HOUSE_STAGE ? tiles->lawn : coast->shore,row);
+  }
+  int gap = tick < 3 ? 48 : tick < 10 ? 6*(10-(int)tick) : 0;
+  if(tick < 175u-reverse)
+    ground_shadow(screen,tiles,reverse ? enemy : hero,reverse,reverse,112-gap,0);
+  if(tick < 159)
+    ground_shadow(screen,tiles,reverse ? hero : enemy,!reverse,reverse,136+gap,tick > 155 ? tick-155 : 0);
+  return true;
+}
+
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                      LandingStage stage, unsigned target, bool allyTarget, unsigned tick) {
+                      LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick) {
   if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES ||
      tick >= LAUNCH_FRAMES || target >= REV1_ENEMIES) return false;
   const LandingArt *art = &stages[stage];
   bool kai = stage == KAI_HOUSE_STAGE;
+  /* Only a launch already above King Kai's planet has different
+   * split lines. The longer climb synchronizes all five land stages. */
+  bool kaiSky = kai && !grounded;
   /* Rise at full speed, hold above the clouds, then descend at half speed. */
   unsigned cloud = tick < 174 ? 172 : tick < 202 ? 172-6*(tick-173) :
                    tick < 292 ? 0 : 6*((tick-292)/2+1);
@@ -519,9 +546,9 @@ bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const L
         if(y < line) far -= 6;
         if(!step) near = 256;
         else if(y < groundLine) near = (y+256-86+(15*(step-1)+1)/2)%256;
-        if(y == 45 && (step == 6 || (!kai && step == 7))) near = y+1;
-        if(y == 44 && (kai ? step == 0 : step == 8)) skyLeft = 249;
-        if(!kai && step == 9 && y == 47) far = 1+y;
+        if(y == 45 && (step == 6 || (!kaiSky && step == 7))) near = y+1;
+        if(y == 44 && (kaiSky ? step == 0 : step == 8)) skyLeft = 249;
+        if(!kaiSky && step == 9 && y == 47) far = 1+y;
       }
     }
     LandscapeRow row = {256,near,skyLeft,far%256,far < 256};

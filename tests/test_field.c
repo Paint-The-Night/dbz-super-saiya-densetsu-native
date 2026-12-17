@@ -3229,8 +3229,20 @@ static void test_field_battles(void) {
     "9c8810db7f0bf291ec92c68659c75eff12c795f9134ee249fe3c3ab882e22872",
     "fcf4bbfc15d5b0bedd2ecac0b0b99394e768119024a54bd709eea8f1a1c5d680",
   };
-  static const LandingStage cliffStages[] = {
-    EARTH_PLAIN_STAGE, NAMEK_SHORE_STAGE, NAMEK_HILL_STAGE, NAMEK_ROCK_STAGE
+  static const char *const groundLaunch[] = {
+    "8e1a9ae07d5f3597504295325e47ee29e03a4c943e740d6e5fe7ff4029b35853",
+    "d26e67c5ec897ded5167b2ee0ca900b9467b0fb269536d4f47b7e8980b7ed8ea",
+    "88973f110e917e72c4c13bbcce569910c68797be84ea552b4d5139e406de2b01",
+    "e13ba9244fed55d4a3194c164761298d7e9b87502e85c1ed0e12f3533ce264b0",
+    "8aa65418fccf6b4563afcb3098a26cd6f8ecb8bbea5915bc49d5faa595c17285",
+    "30600fa7f9c8784d14f796873352ad144e1e8cf448b9d1a352ee38e38f62643a",
+    "49dec24564a65146513cc81db146d1a2cb7f0e72ea7980012271b3b7f25c577c",
+    "09a49d742c3d0e65a88911376e422f7dae94affcce4f5b435b5e5e44e7d95cf6",
+    "292ecefbf8d91e8d36f337547d72480ea1aa4c78ba44ab5f59f48f2bc72c388a",
+    "59e10ce4d8bfe0c0c53f8be276802051c9b8bdd9d65570e0d7f2b19bcd20a771",
+  };
+  static const LandingStage landStages[] = {
+    EARTH_PLAIN_STAGE, NAMEK_SHORE_STAGE, NAMEK_HILL_STAGE, NAMEK_ROCK_STAGE, KAI_HOUSE_STAGE
   };
   static const struct {
     MeleeMove move;
@@ -3247,6 +3259,7 @@ static void test_field_battles(void) {
     {DROP_STRIKE,{322,325},4,dropDigests,false},
     {FLYING_KICK,{180,180},4,flyingDigests,true},
     {DOUBLE_STRIKE,{341,341},4,doubleDigests,false},
+    {SKY_LAUNCH,{431,431},5,groundLaunch,true},
     {SIDE_KICK,{156,156},4,groundKick,true},
     {CHASE_STRIKE,{331,332},4,groundChase,true},
     {BODY_CHARGE,{271,272},4,groundCharge,true},
@@ -3260,7 +3273,7 @@ static void test_field_battles(void) {
     for(unsigned j = 0; j < 2*moves[i].stages; j++) {
       unsigned stage = j%moves[i].stages;
       state->melee.enemyAttacks = j >= moves[i].stages;
-      state->melee.stage = moves[i].stages == 4 ? cliffStages[stage] : (LandingStage)stage;
+      state->melee.stage = moves[i].stages <= 5 ? landStages[stage] : (LandingStage)stage;
       CHECK(can_draw_melee(&state->melee));
       state->meleeFrames = melee_duration(&state->melee);
       CHECK(state->meleeFrames == moves[i].duration[state->melee.enemyAttacks]);
