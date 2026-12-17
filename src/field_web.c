@@ -90,3 +90,11 @@ unsigned field_location(void) {
   }
   return game.objects.map == 3 ? 5 : 0;
 }
+
+/* The browser owns persistence. Refresh the battery before each action
+ * so that a second tab cannot silently revert the other slots. */
+static Battery battery;
+uint8_t *field_battery(void) { return battery.bytes; }
+int field_save(unsigned slot) { return save_field(&game,&battery,slot); }
+int field_load(unsigned slot) { return load_field(&game,&battery,slot); }
+int field_slot(unsigned slot) { return read_save(&battery,slot,NULL); }

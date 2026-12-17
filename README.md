@@ -59,12 +59,22 @@ build-field/dbz-field
 | X or Backspace | Stop flying, leave a room or undo a pending hero selection |
 | A | Assign the whole round automatically before choosing a hero |
 | R | Attempt to escape before choosing a hero |
-| Esc | Quit |
+| 1, 2, 3 | Select a Linux save slot (default 1) |
+| F5 | Save outdoors, replacing the selected Linux slot |
+| F9 | Load the selected Linux slot and discard unsaved progress |
+| Esc | Quit the Linux player |
+
+Save during outdoor exploration, including flight. Finish a conversation,
+battle, cutscene or takeoff first. In the browser, select a slot and use
+Save or Load. On Linux, the window title reports the result. Linux stores
+the three slots in `Paint-The-Night/dbz-field/field-v1.sav` under the SDL
+preferences directory (normally `~/.local/share`). These are standalone
+player saves. Keep them separate from emulator battery files.
 
 Start on the island beside Kame House. Walk a few pixels down and
 then right to the door. Face up and press Z. Speak to the three
 occupants to collect two support cards and 40 credits. The route
-remembers gifts when you return during the same session.
+remembers gifts when you return, including after loading a save.
 
 Press F outdoors and fly north for a random encounter. Choose a hero,
 then a card, then the indicated technique or target. Press Z to advance
@@ -74,7 +84,7 @@ remaining HP and Ki, and the refilled hand. Defeat restarts this demo.
 Two openings northwest of the shop lead into the same cave. Land and
 walk up from (856, 880) or down from (800, 784). To return, reverse
 direction through the passage. Face a chest and press Z to search.
-Opened chests stay open for the session. If the bag is full, select
+The game tracks which chests you have opened. If the bag is full, select
 an unprotected card and press Z to discard it, or X to decline the gift.
 At (692, 736), face up and search. Accepting triggers a one-time trap
 that deals 10 to 50 damage to each starting hero. Declining leaves it armed.
@@ -331,8 +341,7 @@ Press Z after the result to return to the room.
 
 This slice starts on Earth after the opening. Field text is Japanese.
 The English command panel and turn timing are provisional. Other support
-card effects, battle animations, audio, saves, later Namek events and full story
-progression are still missing. Locations beyond Kame House can require
+card effects, battle animations, audio and some story events are still missing. Locations beyond Kame House can require
 unconnected scenes or services.
 See [field player checks](docs/portable.md#standalone-field-player).
 
@@ -340,8 +349,11 @@ See [field player checks](docs/portable.md#standalone-field-player).
 
 The same field loop can run in a single HTML file with keyboard and
 touch controls. Build with Zig 0.13 on your PATH, Python 3 and CMake.
-Open `build-field-web/dbz-field.html` locally. Progress lasts until
-you restart or reload. Use Pause or Esc to pause the game.
+Open `build-field-web/dbz-field.html` locally. Use Pause or Esc to pause.
+The browser stores three slots in local storage. Keep the same browser
+profile and file location. Moving the HTML file, clearing site data or
+using private browsing can make the saves unavailable. The player reports
+a storage error if the browser blocks saving. Restart leaves saves intact.
 
 ```sh
 cmake -S . -B build-field-web -DDBZ_ENGINE_ONLY=ON -DDBZ_FIELD_WEB=ON

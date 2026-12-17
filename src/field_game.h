@@ -1,6 +1,7 @@
 #ifndef FIELD_GAME_H
 #define FIELD_GAME_H
 #include "engine/cast.h"
+#include "engine/save.h"
 #include "engine/chase.h"
 #include "engine/input.h"
 #include "terrain_assets.h"
@@ -142,6 +143,9 @@ typedef struct {
 
 /* Keep the game in place for the entire session. */
 bool start_field_game(FieldGame *game);
+bool save_field(const FieldGame *game, Battery *battery, unsigned slot);
+bool load_field(FieldGame *game, const Battery *battery, unsigned slot);
+bool load_saved_map(FieldGame *game, Arrival start);
 typedef struct {
   Facing direction;
   bool interact, leave, toggleFlight, autoFight, escape, cards;

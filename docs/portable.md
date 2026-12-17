@@ -1162,8 +1162,29 @@ slot without modifying it. Use recover_saves only on a working copy.
 
 The differential test writes and loads all three slots and compares
 the entire battery after 125 combinations of missing markers, valid
-records and damaged copies. These routines handle storage. Restoring
-a playable field also requires translating the records into game state.
+records and damaged copies. It separately checks the resumption of
+Goku’s solo flight on map 24.
+
+### Standalone field saves
+
+`field_save.c` writes the original slot layout with a versioned extension
+after the thirteen hero records. The extension preserves the pre-event
+team, timers, random streams, flight, walker positions and the currently
+displayed sprite sets. Story commands can change the next sprite selection
+before its tiles appear on screen. The player rebuilds textures, maps and
+borrowed pointers from C tables when loading. It validates the record
+and renders a trial frame before replacing the live game.
+
+Saving requires free exploration outside buildings. Loading can interrupt
+play. Browser saves use the local storage key `dbz.field.battery.v1`.
+The SDL player uses a separate file and replaces it after a successful
+write. Both hosts use the same 8192-byte portable format. Emulator battery
+interchange remains unverified and the loader requires the extension.
+
+Field tests save and resume on Earth and Namek, including the Ginyu Force
+and Frieza routes. The tests compare the displayed frame and serialized
+data before and after each reload, then continue playing. The browser test
+also checks a failed load, restores from backup and verifies a flight frame.
 
 ### Endings and staff credits
 

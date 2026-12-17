@@ -24,6 +24,48 @@ static void check_screen(const FieldGame *game, const char *expected) {
   CHECK(!strcmp(digest, expected));
 }
 
+static void reload_outdoors(FieldGame *game) {
+  static FieldScreen before, after;
+  Battery battery = {0}, again = {0};
+  CHECK(render_field_game(game,before));
+  CHECK(save_field(game,&battery,1));
+  CHECK(start_field_game(game));
+  CHECK(load_field(game,&battery,1));
+  CHECK(render_field_game(game,after));
+  CHECK(!memcmp(before,after,sizeof before));
+  CHECK(save_field(game,&again,1));
+  CHECK(!memcmp(&battery,&again,sizeof battery));
+}
+
+static void test_field_saves(void) {
+  static FieldGame game;
+  Battery battery = {0};
+  CHECK(start_field_game(&game));
+  CHECK(!load_field(&game,&battery,0));
+  CHECK(!save_field(&game,&battery,SAVE_SLOTS));
+  for(unsigned slot = 0; slot < SAVE_SLOTS; slot++) {
+    game.balance = 111*slot+8;
+    game.battle.party.heroes[0].hp = 20+slot;
+    CHECK(save_field(&game,&battery,slot));
+  }
+  for(unsigned slot = 0; slot < SAVE_SLOTS; slot++) {
+    CHECK(load_field(&game,&battery,slot));
+    CHECK(game.balance == 111*slot+8 && game.battle.party.heroes[0].hp == 20+slot);
+  }
+  battery.bytes[0x100] ^= 1;
+  CHECK(load_field(&game,&battery,0) && game.balance == 8);
+  battery.bytes[0x1100] ^= 1;
+  CHECK(!load_field(&game,&battery,0));
+  SaveRecord bad;
+  CHECK(read_save(&battery,1,&bad) == SAVE_PRIMARY);
+  bad.progress[0xa0] = 255;
+  CHECK(write_save(&battery,1,&bad));
+  CHECK(!load_field(&game,&battery,1) && game.balance == 8);
+  CHECK(start_field_battle(&game,0));
+  CHECK(!save_field(&game,&battery,2));
+  CHECK(load_field(&game,&battery,2) && game.battle.encounter.phase == NO_BATTLE);
+}
+
 static void visit_trainer(FieldGame *game, unsigned credits) {
   CHECK(start_field_game(game));
   Arrival door;
@@ -451,6 +493,7 @@ static void recruit_on_earth(FieldGame *game, bool approachTien) {
   const unsigned scripts[] = {137,138,139,141};
   unsigned seen = 0;
   CHECK(game->objects.map == 5 && game->inventory.count == 1);
+  reload_outdoors(game);
   for(unsigned i = 0; i < 3; i++) {
     unsigned slot = speakers[i];
     WorldObject *npc = &game->objects.walkers[slot-i];
@@ -1091,6 +1134,7 @@ static void grand_elder(FieldGame *game, bool metNail, bool krillinPresent) {
   }
   CHECK(step_field_game(game, leave));
   CHECK(game->building < 0 && game->objects.map == 11);
+  reload_outdoors(game);
   CHECK(step_field_game(game, (FieldControls){.direction=FACE_DOWN}));
   CHECK(game->event.active && game->event.cursor.event == 81);
   finish_scene(game, 354);
@@ -1431,6 +1475,7 @@ static void bring_goku_back(FieldGame *game) {
   CHECK(!battle->party.heroes[1].active && battle->party.previousCount >= 1);
   CHECK(game->field.player.position.x == 1968 && game->field.player.position.y == 864);
   CHECK(!battle->zoneId && !game->field.clock.pressure && !battle->frieza.battles);
+  reload_outdoors(game);
   const WorldPoint island[] = {{1968,1278},{1546,1278},{1546,1388},{1530,1388},
                                {1530,1528},{1660,1528},{1660,2560},{2048,2560}};
   fly_to(game, island, POINT_COUNT(island));
@@ -1690,6 +1735,7 @@ static void return_to_frieza(FieldGame *game, bool fuse) {
   CHECK(party->heroes[0].path == (fuse ? PATH_GOHAN : PATH_PICCOLO));
   CHECK(game->objects.map == 24 && game->field.player.position.x == 896 &&
         game->field.player.position.y == 2008);
+  reload_outdoors(game);
   meet_survivors(game, !fuse);
 }
 
@@ -1809,6 +1855,7 @@ static void summon_porunga(FieldGame *game) {
     CHECK(duel && wish && landing && !game->event.active && choice == (trial != 0));
     CHECK(game->objects.map == 22 && game->field.player.position.x == 1136 &&
           game->field.player.position.y == 2480 && !game->field.player.flying);
+    reload_outdoors(game);
     CHECK(game->battle.party.heroes[0].path == PATH_GOHAN);
     CHECK(game->battle.party.heroes[trial == 2 ? 5 : 6].path == PATH_DENDE);
     CHECK(game->inventory.count == checkpoint.inventory.count-7+(trial != 0));
@@ -2017,6 +2064,7 @@ static void face_ginyu(FieldGame *game) {
     }
     CHECK(fought && !game->event.active && pages == (early ? 14 : 11));
     CHECK(frozen == 34 && game->flags[3] == 0x30 && (game->flags[2]&0xf8) == 0xf8);
+    reload_outdoors(game);
     CHECK(game->objects.walkers[0].id == 79 && game->objects.walkers[1].id == 80);
     CHECK(game->battle.party.heroes[6].active == early);
   }
@@ -2091,6 +2139,8 @@ static void ship_training(FieldGame *game, bool second) {
     const Hero *goku = &game->battle.party.saved[PATH_GOKU];
     CHECK(goku->level == 34 && goku->experience == 54315+10*70);
     CHECK(game->objects.map == 16 && game->building < 0);
+    Battery duringScene = {0};
+    CHECK(!save_field(game,&duringScene,0));
     CHECK(game->battle.party.heroes[0].type == F_GOHAN66);
     CHECK(game->battle.party.heroes[5].path == PATH_VEGETA);
     return;
@@ -2264,6 +2314,7 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
       unsigned slot = delay == 32 ? 0 : game->inventory.count-1;
       CHECK(game->inventory.cards[slot].type == CARD_DRAGON_RADAR);
       CHECK(survivors && game->event.partyCount == survivors);
+      reload_outdoors(game);
       for(unsigned i = 0; i < survivors; i++) CHECK(game->battle.party.heroes[i].path == order[i]);
       CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.cards=true}));
       CHECK(game->bag.mode == BAG_BROWSE && render_field_game(game, screen));
@@ -2719,6 +2770,7 @@ static void test_field_player(void) {
     CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == 25);
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.leave=true}));
     CHECK(game.building == -1 && game.field.player.position.x == 2188);
+    reload_outdoors(&game);
   }
   CHECK(step_field_game(&game, (FieldControls){.direction=FACE_UP,.interact=true}));
   for(unsigned slot = 1; slot <= 2; slot++) {
@@ -2736,6 +2788,7 @@ static void test_field_player(void) {
     CHECK(step_field_game(&game, (FieldControls){.direction=i > 72 ? FACE_LEFT : FACE_NONE,
                                                 .toggleFlight=i == 0}));
   CHECK(game.field.player.flying && game.field.player.position.x == 2064);
+  reload_outdoors(&game);
   check_screen(&game, "99dc3d005db208b5448bd131d1f7cd8a211e4cf5db66b797df9dd3f62d8b4de4");
   CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.flight.stop=true}));
   CHECK(game.field.player.stopped);
@@ -2923,6 +2976,7 @@ static void test_field_battles(void) {
 }
 
 int main(void) {
+  test_field_saves();
   test_cave_player();
   test_cave_trap();
   test_cave_impostor();

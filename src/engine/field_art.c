@@ -67,6 +67,8 @@ bool load_field_sprites(FieldSpriteArt *out, FieldAppearance look) {
   FieldSpriteArt art = *out;
   if(!load_sprite_set(&art, look.playerArt) || !load_sprite_set(&art, look.fieldArt) ||
      !load_field_palettes(art.palettes, look)) return false;
+  art.loadedPlayer = look.playerArt;
+  art.loadedField = look.fieldArt;
   *out = art;
   return true;
 }

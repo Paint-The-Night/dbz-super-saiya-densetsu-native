@@ -1,0 +1,303 @@
+#include "field_game.h"
+#include "engine/roster.h"
+#include <string.h>
+
+/* Rev 1 stores heroes by growth path and the marching order separately.
+ * The portable player also needs the pre-event roster, exact field clock
+ * and motion state. Keep its files separate from emulator batteries. */
+enum { HERO_SIZE = 32, EXTRA = GROWTH_PATHS*HERO_SIZE, MARKER = 0x3e0 };
+typedef struct {
+  uint8_t version[4], tick[4], frame[4], random[4], facing, course, speed[4], pose;
+  uint8_t pressure, countdown, signal, surface, look[6], loadedPlayer, loadedField;
+  uint8_t active[ALLY_SLOTS], saved[GROWTH_PATHS][19];
+  uint8_t order[ALLY_SLOTS], previousCount, enemyTypes[ENEMY_SLOTS];
+  uint8_t powers[GROWTH_PATHS][3], companions[5], companionCount, attempts, trainingTime;
+  uint8_t friezaHp[2], friezaMax[2], battles, interceptions;
+  uint8_t wins, travelMode, gravity, history[3], exercises[GRAVITY_ROWS];
+  uint8_t arrival[4], camera[4], savedArrival[4], savedCamera[4];
+  uint8_t walkers[WALKER_SLOTS][8];
+  uint8_t boulder[6], occupied[WORLD_SLOTS];
+} FieldExtra;
+_Static_assert(EXTRA+sizeof(FieldExtra) <= MARKER, "field data overlaps save marker");
+
+static void put(uint8_t *p, unsigned n, uint32_t value) {
+  for(unsigned i = 0; i < n; i++) p[i] = value >> (8*i);
+}
+
+static uint32_t get(const uint8_t *p, unsigned n) {
+  uint32_t value = 0;
+  for(unsigned i = 0; i < n; i++) value |= (uint32_t)p[i] << (8*i);
+  return value;
+}
+
+static void put_point(uint8_t *p, WorldPoint at) {
+  put(p,2,at.x);
+  put(p+2,2,at.y);
+}
+
+static WorldPoint point(const uint8_t *p) {
+  return (WorldPoint){get(p,2),get(p+2,2)};
+}
+
+static void store_hero(uint8_t *p, const Hero *hero) {
+  if(!hero->active) return;
+  p[0] = hero_available(hero) ? 0xc0 : 0x80;
+  p[1] = hero->type;
+  p[2] = hero->level;
+  put(p+3,2,hero->hp);
+  put(p+5,2,hero->ki);
+  put(p+7,3,hero->power);
+  put(p+10,2,hero->maxHp);
+  put(p+12,2,hero->maxKi);
+  p[14] = hero->rating;
+  put(p+15,3,hero->experience);
+  p[18] = hero->withdrawn;
+}
+
+static bool read_hero(Hero *hero, const uint8_t *p, unsigned path) {
+  if(!p[0]) {
+    *hero = (Hero){0};
+    return true;
+  }
+  if(p[1] >= REV1_ENEMIES || p[2] > MAX_LEVEL || path >= GROWTH_PATHS) return false;
+  *hero = (Hero){.active=true,.path=path,.type=p[1],.level=p[2],.hp=get(p+3,2),
+    .ki=get(p+5,2),.power=get(p+7,3),.maxHp=get(p+10,2),.maxKi=get(p+12,2),
+    .rating=p[14],.experience=get(p+15,3),.withdrawn=p[18]!=0};
+  return p[0] == (hero_available(hero) ? 0xc0 : 0x80);
+}
+
+bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
+  if(!game || !battery || slot >= SAVE_SLOTS || game->building >= 0 || game->ending ||
+     game->event.active || game->chapter.active || game->talk.visible || game->pursuit.active ||
+     game->bag.mode != BAG_CLOSED || game->field.animating || game->boulder.phase >= BOULDER_HIT ||
+     game->battle.encounter.phase != NO_BATTLE) return false;
+  const FieldBattle *battle = &game->battle;
+  const FieldParty *party = &battle->party;
+  const PlayerMotion *motion = &game->field.player;
+  const DialogueState *training = &game->training;
+  if(game->inventory.count > SUPPORT_CAPACITY || party->hand.count != HAND_SIZE) return false;
+  SaveRecord record = {0};
+  FieldExtra extra = {.version={'D','B','Z',1}};
+  uint8_t *progress = record.progress;
+  for(unsigned i = 0; i < GROWTH_PATHS; i++) {
+    store_hero(extra.saved[i], &party->saved[i]);
+    put(extra.powers[i],3,battle->story.basePowers[i]);
+    uint8_t *hero = record.roster+i*HERO_SIZE;
+    store_hero(hero,&party->saved[i]);
+    hero[28] = i;
+  }
+  unsigned living = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &party->heroes[i];
+    if(!hero->active) continue;
+    if(hero->path >= GROWTH_PATHS) return false;
+    for(unsigned j = 0; j < i; j++) if(extra.active[j] == hero->path+1) return false;
+    extra.active[i] = hero->path+1;
+    store_hero(record.roster+hero->path*HERO_SIZE,hero);
+    if(hero_available(hero)) progress[0x90+living++] = hero->path;
+  }
+  if(!living) return false;
+  progress[0x90+living] = 255;
+  progress[0xbb] = living;
+  for(unsigned i = 0; i < game->inventory.count; i++) {
+    progress[2*i] = game->inventory.cards[i].type;
+    progress[2*i+1] = game->inventory.cards[i].attributes;
+  }
+  progress[0xb2] = game->inventory.count;
+  put(progress+0xb4,2,game->balance);
+  for(unsigned i = 0; i < HAND_SIZE; i++) {
+    BattleCard card = party->hand.cards[i];
+    uint8_t *p = progress+0x43+6*i;
+    p[0] = card.attack;
+    p[1] = card.defense;
+    p[2] = card.suit;
+  }
+  memcpy(progress+0x70,game->flags,STORY_BYTES);
+  progress[0xa0] = game->objects.map;
+  put_point(progress+0xa2,motion->position);
+  put_point(progress+0xa6,game->field.camera.position);
+  put_point(progress+0xaa,motion->position);
+  progress[0xbc] = motion->flying | (motion->stopped<<5);
+  progress[0xe4] = training->sessionsLeft;
+  extra.facing = motion->facing;
+  extra.course = motion->course;
+  put_point(extra.speed,motion->speed);
+  extra.pose = game->pose;
+  extra.pressure = game->field.clock.pressure;
+  extra.countdown = game->field.clock.countdown;
+  extra.surface = game->field.surface;
+  extra.signal = game->signalTimer;
+  put(extra.tick,4,game->tick);
+  put(extra.frame,4,game->frame);
+  put(extra.random,2,battle->rng.first);
+  put(extra.random+2,2,battle->rng.second);
+  const FieldAppearance *look = &game->look;
+  uint8_t appearance[] = {look->playerArt,look->fieldArt,look->playerKind,look->savedFieldArt,
+                          look->overridePlayer,look->replacement};
+  memcpy(extra.look,appearance,sizeof appearance);
+  extra.loadedPlayer = game->sprites.loadedPlayer;
+  extra.loadedField = game->sprites.loadedField;
+  memcpy(extra.order,party->previousOrder,sizeof extra.order);
+  extra.previousCount = party->previousCount;
+  memcpy(extra.enemyTypes,party->enemyTypes,sizeof extra.enemyTypes);
+  memcpy(extra.companions,battle->piccoloAllies,sizeof extra.companions);
+  extra.companionCount = battle->piccoloAllyCount;
+  extra.attempts = battle->attempts;
+  extra.trainingTime = battle->trainingTime;
+  put(extra.friezaHp,2,battle->waitingFrieza.hp);
+  put(extra.friezaMax,2,battle->waitingFrieza.maxHp);
+  extra.battles = battle->frieza.battles;
+  extra.interceptions = battle->frieza.interceptions;
+  extra.wins = training->trainingWins;
+  extra.travelMode = training->travelMode;
+  extra.gravity = training->gravity;
+  memcpy(extra.history,training->recentMaps,sizeof extra.history);
+  memcpy(extra.exercises,game->gravityLog.wins,sizeof extra.exercises);
+  put_point(extra.arrival,training->arrival);
+  put_point(extra.camera,training->camera);
+  put_point(extra.savedArrival,training->savedArrival);
+  put_point(extra.savedCamera,training->savedCamera);
+  for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+    const WorldObject *walker = &game->objects.walkers[i];
+    uint8_t *p = extra.walkers[i];
+    put_point(p,walker->position);
+    p[4] = walker->kind;
+    p[5] = walker->occupied;
+    p[6] = game->objects.walkerFrames[i];
+    p[7] = game->objects.fixedWalkers[i];
+  }
+  for(unsigned i = 0; i < WORLD_SLOTS; i++)
+    extra.occupied[i] = game->objects.objects[i].occupied;
+  extra.boulder[0] = game->boulder.phase;
+  put(extra.boulder+1,2,game->boulder.y);
+  extra.boulder[3] = game->boulder.fraction;
+  extra.boulder[4] = game->boulder.pose;
+  extra.boulder[5] = game->boulder.delay;
+  memcpy(record.roster+EXTRA,&extra,sizeof extra);
+  return write_save(battery,slot,&record);
+}
+
+static bool restore(FieldGame *game, const SaveRecord *record) {
+  FieldExtra extra;
+  memcpy(&extra,record->roster+EXTRA,sizeof extra);
+  const uint8_t *progress = record->progress;
+  if(memcmp(extra.version,"DBZ\1",4) || extra.facing > FACE_RIGHT || extra.course > FACE_NONE ||
+     extra.pose >= PLAYER_POSES || extra.previousCount > ALLY_SLOTS || extra.companionCount > 5 ||
+     extra.boulder[0] > BOULDER_ROLL || progress[0xb2] > SUPPORT_CAPACITY ||
+     !start_field_game(game)) return false;
+
+  FieldBattle *battle = &game->battle;
+  FieldParty *party = &battle->party;
+  *party = (FieldParty){0};
+  for(unsigned i = 0; i < GROWTH_PATHS; i++) {
+    if(!read_hero(&party->saved[i],extra.saved[i],i)) return false;
+    battle->story.basePowers[i] = get(extra.powers[i],3);
+  }
+  unsigned living = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(!extra.active[i]) continue;
+    unsigned path = extra.active[i]-1;
+    if(path >= GROWTH_PATHS) return false;
+    for(unsigned j = 0; j < i; j++) if(extra.active[i] == extra.active[j]) return false;
+    const uint8_t *p = record->roster+path*HERO_SIZE;
+    Hero *hero = &party->heroes[i];
+    if(p[28] != path || !read_hero(hero,p,path) || !hero->active) return false;
+    if(hero_available(hero) && progress[0x90+living++] != path) return false;
+  }
+  if(!living || living != progress[0xbb] || progress[0x90+living] != 255) return false;
+  game->event.partyCount = story_party_count(party);
+  for(unsigned i = 0; i < extra.previousCount; i++)
+    if(extra.order[i] >= GROWTH_PATHS) return false;
+  memcpy(party->previousOrder,extra.order,sizeof extra.order);
+  party->previousCount = extra.previousCount;
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++)
+    if(extra.enemyTypes[i] >= REV1_ENEMIES && extra.enemyTypes[i] != EMPTY_ENEMY) return false;
+  memcpy(party->enemyTypes,extra.enemyTypes,sizeof extra.enemyTypes);
+  for(unsigned i = 0; i < extra.companionCount; i++)
+    if(extra.companions[i] >= GROWTH_PATHS) return false;
+  memcpy(battle->piccoloAllies,extra.companions,sizeof extra.companions);
+  battle->piccoloAllyCount = extra.companionCount;
+  battle->attempts = extra.attempts;
+  battle->trainingTime = extra.trainingTime;
+  battle->waitingFrieza.hp = get(extra.friezaHp,2);
+  battle->waitingFrieza.maxHp = get(extra.friezaMax,2);
+  battle->frieza = (FriezaPursuit){extra.battles,extra.interceptions};
+  battle->rng = (RandomStreams){get(extra.random,2),get(extra.random+2,2)};
+
+  game->inventory.count = progress[0xb2];
+  for(unsigned i = 0; i < game->inventory.count; i++) {
+    if(progress[2*i] >= SUPPORT_TYPES) return false;
+    game->inventory.cards[i] = (SupportCard){progress[2*i],progress[2*i+1]};
+  }
+  game->balance = get(progress+0xb4,2);
+  party->hand.count = HAND_SIZE;
+  for(unsigned i = 0; i < HAND_SIZE; i++) {
+    const uint8_t *p = progress+0x43+6*i;
+    if(!p[0] || p[0] > 8 || !p[1] || p[1] > 8 || p[2] > 6) return false;
+    party->hand.cards[i] = (BattleCard){p[0],p[1],p[2]};
+  }
+  memcpy(game->flags,progress+0x70,STORY_BYTES);
+  DialogueState *training = &game->training;
+  training->sessionsLeft = progress[0xe4];
+  training->trainingWins = extra.wins;
+  training->travelMode = extra.travelMode;
+  training->gravity = extra.gravity;
+  memcpy(training->recentMaps,extra.history,sizeof extra.history);
+  memcpy(game->gravityLog.wins,extra.exercises,sizeof extra.exercises);
+  training->arrival = point(extra.arrival);
+  training->camera = point(extra.camera);
+  training->savedArrival = point(extra.savedArrival);
+  training->savedCamera = point(extra.savedCamera);
+
+  Arrival start = {progress[0xa0],point(progress+0xa2),extra.facing};
+  game->look = (FieldAppearance){extra.look[0],extra.look[1],extra.look[2],
+                                 extra.look[3],extra.look[4]!=0,extra.look[5]};
+  /* A story command can queue the next player without changing the
+   * tiles on screen. Restore the displayed set before the pending one. */
+  FieldAppearance pending = game->look;
+  game->look.playerArt = extra.loadedPlayer;
+  game->look.fieldArt = extra.loadedField;
+  if(!load_saved_map(game,start) ||
+     !load_portrait(&battle->portraits[0],party->heroes[0].type)) return false;
+  game->look = pending;
+  FieldState *field = &game->field;
+  field->camera.position = point(progress+0xa6);
+  field->player.speed = point(extra.speed);
+  field->player.course = extra.course;
+  field->player.flying = progress[0xbc]&1;
+  field->player.stopped = progress[0xbc]&32;
+  if(field->player.speed.x > 4 || field->player.speed.y > 4 ||
+     field->camera.position.x/256 >= game->terrain.map.width ||
+     field->camera.position.y/256 >= game->terrain.map.height) return false;
+  field->clock = (EncounterClock){extra.pressure,extra.countdown};
+  field->surface = extra.surface;
+  game->signalTimer = extra.signal;
+  game->tick = get(extra.tick,4);
+  game->frame = get(extra.frame,4);
+  game->pose = extra.pose;
+  for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+    const uint8_t *p = extra.walkers[i];
+    WorldObject *walker = &game->objects.walkers[i];
+    walker->position = point(p);
+    walker->kind = p[4];
+    walker->occupied = p[5];
+    game->objects.walkerFrames[i] = p[6];
+    game->objects.fixedWalkers[i] = p[7];
+  }
+  for(unsigned i = 0; i < WORLD_SLOTS; i++)
+    game->objects.objects[i].occupied = extra.occupied[i];
+  game->boulder = (CaveBoulder){extra.boulder[0],get(extra.boulder+1,2),extra.boulder[3],
+                                extra.boulder[4],extra.boulder[5]};
+  return true;
+}
+
+bool load_field(FieldGame *game, const Battery *battery, unsigned slot) {
+  SaveRecord record;
+  SaveStatus status = read_save(battery,slot,&record);
+  if(!game || (status != SAVE_PRIMARY && status != SAVE_BACKUP)) return false;
+  /* Validate in isolation. The assets borrow pointers within their own
+   * FieldGame, so reconstruct them in place instead of copying pointers. */
+  static FieldGame trial;
+  static FieldScreen preview;
+  return restore(&trial,&record) && render_field_game(&trial,preview) && restore(game,&record);
+}

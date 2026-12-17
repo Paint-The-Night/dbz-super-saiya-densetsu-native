@@ -12,6 +12,7 @@ enum { FIELD_ART_SETS = 24, FIELD_SPRITE_BYTES = 16384 };
 typedef struct {
   uint8_t tiles[FIELD_SPRITE_BYTES];
   Palette palettes[ACTOR_SLOTS];
+  uint8_t loadedPlayer, loadedField;
 } FieldSpriteArt;
 
 extern const FieldTransfer field_transfers[FIELD_TRANSFERS];

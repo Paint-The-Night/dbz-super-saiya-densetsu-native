@@ -1,15 +1,55 @@
 #include "field_game.h"
 #include <SDL.h>
 #include <stdio.h>
+#include <errno.h>
+#include <string.h>
 
 static const char fieldTitle[] =
-  "Earth  |  Arrows move   Z talk / enter   C cards   F fly / land   X stop / leave   Esc quit";
+  "Earth  |  Arrows move   Z talk / enter   C cards   F fly / land   1–3 slot   F5 save   F9 load";
+
+static const char *access_slot(FieldGame *game, unsigned slot, bool save) {
+  char *directory = SDL_GetPrefPath("Paint-The-Night","dbz-field");
+  if(!directory) return "Cannot open save directory";
+  char path[4096], temp[4096];
+  int length = snprintf(path,sizeof path,"%sfield-v1.sav",directory);
+  SDL_free(directory);
+  if(length < 0 || (size_t)length+5 > sizeof path) return "Save path too long";
+  memcpy(temp,path,length);
+  memcpy(temp+length,".tmp",5);
+
+  Battery battery = {0};
+  FILE *file = fopen(path,"rb");
+  if(file) {
+    bool valid = fread(&battery,1,sizeof battery,file) == sizeof battery &&
+                 fgetc(file) == EOF && !ferror(file);
+    fclose(file);
+    if(!valid) return "Cannot read save file";
+  } else if(errno != ENOENT) return "Cannot open save file";
+
+  SaveStatus status = read_save(&battery,slot,NULL);
+  if(!save) {
+    if(status == SAVE_ABSENT) return "Empty";
+    if(!load_field(game,&battery,slot)) return "Cannot load this slot";
+    return status == SAVE_BACKUP ? "Restored from backup" : "Loaded";
+  }
+  if(!save_field(game,&battery,slot)) return "Finish the action and save outdoors";
+  file = fopen(temp,"wb");
+  if(!file) return "Cannot create save file";
+  bool written = fwrite(&battery,1,sizeof battery,file) == sizeof battery;
+  if(fclose(file) || !written || rename(temp,path)) {
+    remove(temp);
+    return "Save failed";
+  }
+  return "Saved";
+}
 
 static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SDL_Texture *texture) {
   static FieldScreen screen;
   Uint64 frequency = SDL_GetPerformanceFrequency();
   Uint64 next = SDL_GetPerformanceCounter();
   bool inBattle = false;
+  unsigned slot = 0;
+  Uint32 noticeUntil = 0;
   FieldControls controls = {0};
   for(;;) {
     SDL_Event event;
@@ -18,7 +58,22 @@ static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SD
       if(event.type == SDL_KEYUP && (event.key.keysym.sym == SDLK_LSHIFT ||
                                      event.key.keysym.sym == SDLK_RSHIFT)) controls.flight.slow = true;
       if(event.type != SDL_KEYDOWN || event.key.repeat) continue;
-      switch(event.key.keysym.sym) {
+      SDL_Keycode key = event.key.keysym.sym;
+      if((key >= SDLK_1 && key <= SDLK_3) || key == SDLK_F5 || key == SDLK_F9) {
+        const char *message = "F5 save / F9 load";
+        if(key >= SDLK_1 && key <= SDLK_3) slot = key-SDLK_1;
+        else {
+          message = access_slot(game,slot,key == SDLK_F5);
+          controls = (FieldControls){0};
+          inBattle = game->battle.encounter.phase != NO_BATTLE;
+        }
+        char title[128];
+        snprintf(title,sizeof title,"Slot %u  |  %s",slot+1,message);
+        SDL_SetWindowTitle(window,title);
+        noticeUntil = SDL_GetTicks()+3500;
+        continue;
+      }
+      switch(key) {
         case SDLK_ESCAPE: return true;
         case SDLK_SPACE: case SDLK_RETURN: case SDLK_z: controls.interact = true; break;
         case SDLK_BACKSPACE: case SDLK_x: controls.leave = controls.flight.stop = true; break;
@@ -46,8 +101,10 @@ static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SD
       return false;
     }
     controls = (FieldControls){0};
-    if(inBattle != (game->battle.encounter.phase != NO_BATTLE)) {
-      inBattle = !inBattle;
+    if((noticeUntil && SDL_TICKS_PASSED(SDL_GetTicks(),noticeUntil)) ||
+       inBattle != (game->battle.encounter.phase != NO_BATTLE)) {
+      noticeUntil = 0;
+      inBattle = game->battle.encounter.phase != NO_BATTLE;
       SDL_SetWindowTitle(window, inBattle ?
         "Battle  |  Arrows select   Z confirm   X back   C cards   A auto   R run" : fieldTitle);
     }

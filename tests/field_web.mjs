@@ -32,6 +32,7 @@ frame('98b76bbdb01d5a85fe382c3cf0f951342e721b9c0cb6a39b2dac93404744b629');
 for(let i = 0; i < 32; i++) step(i < 4 ? 2 : 8);
 step(1, 16);
 assert.equal(api.field_location(), 16);
+assert.equal(api.field_save(0), 0);
 frame('a77471f8f0d22912363f97d5d76681c2f99156d3374fc3e04b4c8ad4cff5f699');
 for(let i = 0; i < 41; i++) step(i < 9 ? 4 : 1);
 step(0, 16);
@@ -50,4 +51,27 @@ for(let i = 0; i < 25 && api.field_location() === 1; i++) {
   step(0, 16);
 }
 assert.equal(api.field_location(), 0);
-console.log('Verified four native frame hashes, house dialogue and battle return.');
+// Reopen the same file after restarting the player. Corrupt each copy
+// separately to exercise fallback and rejection without losing the game.
+assert.ok(api.field_start());
+assert.ok(api.field_save(0));
+const storage = new Uint8Array(api.memory.buffer,api.field_battery(),8192);
+assert.equal(api.field_slot(0),1);
+assert.equal(api.field_slot(1),0);
+for(let i = 0; i <= 120; i++) step(i > 72 ? 4 : 0, i ? 0 : 128);
+assert.ok(api.field_save(1));
+const saved = storage.slice();
+storage.fill(0);
+assert.ok(api.field_start());
+assert.equal(api.field_load(0),0);
+storage.set(saved);
+assert.ok(api.field_load(1));
+frame('99dc3d005db208b5448bd131d1f7cd8a211e4cf5db66b797df9dd3f62d8b4de4');
+storage[0x100] ^= 1;
+assert.equal(api.field_slot(0),2);
+assert.ok(api.field_load(0));
+storage[0x1100] ^= 1;
+assert.equal(api.field_slot(0),3);
+assert.equal(api.field_load(0),0);
+frame('98b76bbdb01d5a85fe382c3cf0f951342e721b9c0cb6a39b2dac93404744b629');
+console.log('Verified native frames, dialogue, battle return, save slots and backup recovery.');

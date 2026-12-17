@@ -22,6 +22,9 @@ button:focus-visible{outline:3px solid #ffe099}
 kbd{font:700 13px monospace;margin-right:7px;color:#ffd377}
 button.on kbd{color:inherit}
 p{margin:0;color:#bccbe0;font-size:14px}
+#storage{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:7px}
+select{background:#13233c;color:white;border:1px solid #49688b;border-radius:9px;padding:5px;font:600 14px system-ui}
+#notice{font-size:13px}
 footer{border-top:1px solid #40506a;padding-top:12px}
 footer button{padding:0 15px;min-height:36px;background:transparent}
 #hint{min-height:4.4em}
@@ -51,7 +54,11 @@ footer button{padding:0 15px;min-height:36px;background:transparent}
 <button data-bit="512"><kbd>R</kbd>Escape</button><button id="pause">Pause</button>
 </div>
 <p id="hint"></p>
-<footer><p>Early build · No saves</p><button id="restart">Restart</button></footer>
+<div id="storage">
+<select id="slot" aria-label="Save slot"><option value="0">Slot 1</option><option value="1">Slot 2</option><option value="2">Slot 3</option></select>
+<button id="save">Save</button><button id="load">Load</button>
+</div>
+<footer><p id="notice" role="status">Save outdoors on this device.</p><button id="restart">Restart</button></footer>
 </aside>
 </main>
 <script>
@@ -85,7 +92,7 @@ for(const button of buttons){
   button.oncontextmenu=e=>e.preventDefault();
 }
 addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='SELECT')return;
   if(e.code==='Escape'){if(!e.repeat)pause(!paused);return}
   if(!keys[e.code])return;
   if(e.target.tagName==='BUTTON' && (e.code==='Enter'||e.code==='Space'))return;
@@ -99,6 +106,44 @@ el('restart').onclick=()=>{
     pause(false);released=0;start();
   }
 };
+const storageKey='dbz.field.battery.v1';
+function useSlot(save){
+  if(!api)return;
+  const slot=Number(el('slot').value), label='Slot '+(slot+1);
+  const notice=el('notice');
+  const data=new Uint8Array(api.memory.buffer,api.field_battery(),8192);
+  try{
+    const stored=localStorage.getItem(storageKey);
+    if(stored===null)data.fill(0);
+    else{
+      const raw=atob(stored);
+      if(raw.length!==data.length)throw Error('Invalid save size');
+      for(let i=0;i<data.length;i++)data[i]=raw.charCodeAt(i);
+    }
+  }catch{
+    notice.textContent='Cannot read browser storage. Your game is unchanged.';
+    return;
+  }
+  const status=api.field_slot(slot);
+  if(save){
+    if(!api.field_save(slot)){
+      notice.textContent='Return outdoors and finish any action before saving.';
+      return;
+    }
+    if(status && !confirm('Replace the save in '+label+'?'))return;
+    try{localStorage.setItem(storageKey,btoa(String.fromCharCode(...data)))}
+    catch{notice.textContent='Save failed. Check browser storage permissions.';return}
+    notice.textContent=label+' saved on this device.';
+  }else{
+    if(!status){notice.textContent=label+' is empty.';return}
+    if(!confirm('Load '+label+' and discard unsaved progress?'))return;
+    if(!api.field_load(slot)){notice.textContent='Cannot load '+label+'. Your game is unchanged.';return}
+    pause(false);released=0;place=-1;draw();
+    notice.textContent=label+(status===2?' restored from backup.':' loaded.');
+  }
+}
+el('save').onclick=()=>useSlot(true);
+el('load').onclick=()=>useSlot(false);
 function draw(){
   const address=api.field_draw();
   if(!address)throw Error('Drawing failed');

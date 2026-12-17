@@ -15,6 +15,16 @@ static bool ship_deck(int building) {
   return building == 158 || building == 159;
 }
 
+/* A reload rebuilds the outdoor assets without replaying entry events. */
+bool load_saved_map(FieldGame *game, Arrival start) {
+  return load_arrival(&game->terrain, &game->field, &game->exits, start, game->flags[19]) &&
+         load_outdoor_art(&game->background, start.map) &&
+         load_regions(&game->battle.regions, start.map) &&
+         load_field_objects(&game->objects, start.map, game->flags) &&
+         load_field_sprites(&game->sprites, game->look) &&
+         load_player_poses(game->poses, game->look.playerKind) && enter_battle_region(game);
+}
+
 static bool arrive(FieldGame *game, Arrival start, int building) {
   bool indoors = building >= 0;
   if(!load_arrival(&game->terrain, &game->field, &game->exits, start, game->flags[19])) return false;
