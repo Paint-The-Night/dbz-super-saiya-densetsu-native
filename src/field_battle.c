@@ -226,7 +226,7 @@ static bool execute_turn(FieldGame *game) {
     if(!action && b->last.reactionDamage.grade >= 2 && slot < (enemy ? ALLY_SLOTS : ENEMY_SLOTS)) {
       unsigned target = enemy ? b->encounter.heroes[slot].type : b->encounter.enemies.slots[slot].type;
       if(can_draw_follow_rush(fighter,target)) {
-        b->rush = (FollowRush){fighter,target,b->last.reactionDamage.damage,enemy,b->last.reactionHit.defeated};
+        b->rush = (FollowRush){fighter,target,b->last.reactionDamage.damage,enemy,b->last.reactionHit.defeated,0,0};
         b->rushFrames = follow_rush_duration(&b->rush);
       }
     }
@@ -246,6 +246,14 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       if(accelerate_kick_message(&b->melee,tick)) {
         /* Shorten the remaining hold without skipping animation frames. */
         b->meleeFrames = melee_duration(&b->melee)-tick;
+        return true;
+      }
+    }
+    if(b->rushFrames && !b->meleeFrames && !b->impactFrames && !b->landingFrames &&
+       !b->closeUpFrames && controls.interact && !controls.leave) {
+      unsigned tick = follow_rush_duration(&b->rush)-b->rushFrames+1;
+      if(accelerate_rush_message(&b->rush,tick)) {
+        b->rushFrames = follow_rush_duration(&b->rush)-tick;
         return true;
       }
     }

@@ -68,7 +68,9 @@ unsigned melee_duration(const MeleeScene *scene);
 typedef struct {
   unsigned actor, target, damage;
   bool enemyAttacks, defeated;
+  unsigned announcementTick, damageTick; /* First confirm in each message. */
 } FollowRush;
+bool accelerate_rush_message(FollowRush *rush, unsigned tick);
 unsigned follow_rush_duration(const FollowRush *rush);
 bool can_draw_follow_rush(unsigned actor, unsigned target);
 bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, const FollowRush *rush, unsigned tick);

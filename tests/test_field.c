@@ -2892,7 +2892,11 @@ static void test_battle_items(void) {
   CHECK(step_field_game(&game, open) && game.bag.mode == BAG_CLOSED);
 }
 
-static void check_sequence_input(FieldGame *game, unsigned frames, unsigned confirmTick, const char *expected);
+static void check_sequence_presses(FieldGame *game, unsigned frames, unsigned first, unsigned second,
+                                   const char *expected);
+static void check_sequence_input(FieldGame *game, unsigned frames, unsigned confirmTick, const char *expected) {
+  check_sequence_presses(game,frames,confirmTick,0,expected);
+}
 static void check_sequence(FieldGame *game, unsigned frames, const char *expected) {
   check_sequence_input(game,frames,0,expected);
 }
@@ -4376,11 +4380,59 @@ static void test_field_battles(void) {
   };
   for(unsigned i = 0; i < sizeof rushes/sizeof rushes[0]; i++) {
     state->rush = (FollowRush){rushes[i].actor,rushes[i].target,rushes[i].damage,
-                               rushes[i].reverse,rushes[i].defeated};
+                               rushes[i].reverse,rushes[i].defeated,0,0};
     state->rushFrames = follow_rush_duration(&state->rush);
     CHECK(state->rushFrames == rushes[i].frames);
-    check_sequence(&game,state->rushFrames,rushes[i].digest);
+    unsigned press = rushes[i].actor == F_GOKU ? 24 : 19;
+    check_sequence_input(&game,state->rushFrames,press,rushes[i].digest);
     CHECK(!state->rushFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
+  }
+  /* Confirm during the damage result with and without an earlier
+   * tap during the announcement. Stop on the background page switch. */
+  static const struct {
+    bool enemy;
+    unsigned damage, press, frames;
+    const char *digest[2];
+  } accelerated[] = {
+    {false,7,185,269,{
+      "853b0c1cdebfc60d461fee1539c2e7226e89c9dea07ee76c42e5510c665e5666",
+      "1540c6efa9e62e4cdbed6129246774d2e418f82f6a2e6648ed5b76725e2421f7"}},
+    {false,89,189,271,{
+      "dcd16087fe961028537f6654d83c5d8da418780f6d4b5fb9b9d20dbcb75ea204",
+      "f36909b7c2a5e44ff62a14474415749135a7713adfe4b79be72b0a97a2301ee4"}},
+    {false,543,195,274,{
+      "5b4d4177aeeeea2b1ca1ef208742fe20b589ec9b07a918da5e759bf63e1efb01",
+      "97c59eb1b239e965a3faf1746e5b71ad1bb3fa257b42804bf32decaefb135a10"}},
+    {false,1234,202,278,{
+      "afa2449a67e78c4873e2024a0e59ab5c49908bf06875d5385955d90691b90165",
+      "d3fb174e744c2c8fd22f055eb2bdb0ce21d75fec83fd7bb80a633b06dc39f4da"}},
+    {true,7,186,268,{
+      "76165aefe5a85f02a87f3e353b6e777a3643ebc9f292be74fc103757be82c343",
+      "dae057443230eb23efdc17bc82bcd5b55983262d516c9994361f722b2c881448"}},
+    {true,89,190,271,{
+      "70cdc73517fff9b3b17b5b1ad79a65ff767267b362042b0577b4fa57f0990a26",
+      "4a887230a6113ff6922c41b016fe46a0647b5b7be6fb76c081c399d03c276dd3"}},
+    {true,543,196,274,{
+      "649ab7a35fef220ea66759fd2e0f008c6d28e0e09a967e62a53c7b3c3caedf8b",
+      "586ae7143445e0900207008ee18518ac325b832635605ba13790a29d07deed05"}},
+    {true,1234,203,278,{
+      "feaae1defad464ddeea2b9767c6db3c478d94c38c41a7df721f346616618fda1",
+      "dea031e7588722bdacd88d1c1607551350e55b297a6617f0d4c1e8f005e11552"}},
+  };
+  for(unsigned i = 0; i < sizeof accelerated/sizeof accelerated[0]; i++) {
+    bool enemy = accelerated[i].enemy;
+    for(unsigned early = 0; early < 2; early++) {
+      state->rush = (FollowRush){enemy ? F_KAIWAREMAN : F_GOKU,enemy ? F_GOKU : F_KAIWAREMAN,
+                                 accelerated[i].damage,enemy,false,0,0};
+      state->rushFrames = follow_rush_duration(&state->rush);
+      CHECK(state->rushFrames > accelerated[i].frames);
+      unsigned announcement = early ? (enemy ? 19 : 24) : 0;
+      check_sequence_presses(&game,accelerated[i].frames,announcement,accelerated[i].press,
+                             accelerated[i].digest[early]);
+      CHECK(state->rush.announcementTick == announcement);
+      CHECK(state->rush.damageTick == accelerated[i].press);
+      CHECK(!state->rushFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
+    }
   }
   /* Replay both sides of the counter after a guarded hit. Set $14CD
    * and $14CF to the grade and damage before the announcement. */
@@ -4731,7 +4783,8 @@ static void test_field_battles(void) {
 
 /* Hash the sequence of lowercase RGB frame digests so the test needs
  * no external image files. */
-static void check_sequence_input(FieldGame *game, unsigned frames, unsigned confirmTick, const char *expected) {
+static void check_sequence_presses(FieldGame *game, unsigned frames, unsigned first, unsigned second,
+                                   const char *expected) {
   static FieldScreen screen;
   static uint8_t hashes[1025*64+1];
   char digest[65];
@@ -4739,7 +4792,7 @@ static void check_sequence_input(FieldGame *game, unsigned frames, unsigned conf
   for(unsigned tick = 0; tick < frames; tick++) {
     CHECK(render_field_game(game,screen));
     dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*tick);
-    CHECK(step_field_game(game,(FieldControls){.interact=tick+1 == confirmTick}));
+    CHECK(step_field_game(game,(FieldControls){.interact=tick+1 == first || tick+1 == second}));
   }
   dbz_sha256(hashes,frames*64,digest);
   if(strcmp(digest,expected)) fprintf(stderr,"Expected sequence %s, got %s\n",expected,digest);

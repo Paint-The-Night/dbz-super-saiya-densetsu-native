@@ -1147,7 +1147,7 @@ static unsigned hit_message(TextPage *page, unsigned fighter, unsigned damage, b
   return battle_message(page,dodge ? DODGE : damage ? HIT : GUARD,0,fighter,damage,age,fast);
 }
 
-unsigned group_message_frames(unsigned fighter, unsigned damage, bool dodge, unsigned fast) {
+unsigned result_message_frames(unsigned fighter, unsigned damage, bool dodge, unsigned fast) {
   TextPage page = {0};
   return hit_message(&page,fighter,damage,dodge,0,fast);
 }
@@ -1225,19 +1225,20 @@ bool counter_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsign
   return draw_result(screen,font,&page,target,true,ally);
 }
 
-/* The first line types the attacking fighter's name at normal speed.
- * The defender's name and the last phrase accelerate on the next line. */
+unsigned rush_announcement_frames(unsigned actor, unsigned target, unsigned fast) {
+  TextPage page = {0};
+  return battle_message(&page,FOLLOW,actor,target,0,0,fast);
+}
+
 bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned actor,
-                       unsigned target, bool reverse, bool direct, unsigned tick) {
+                       unsigned target, bool reverse, bool direct, unsigned tick, unsigned fast) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(tick >= 19 && tick < (direct ? 95u : 98u)) {
-    NameBuffer storage;
-    TextSpan name;
-    unsigned age = tick-19;
-    if(!dialogue_insert(&name,&storage,0x8000|actor) || name.size > 8) return false;
-    unsigned fast = direct ? 2 : name.size+4;
-    if(!battle_message(&page,FOLLOW,actor,target,0,age,fast)) return false;
+  if(tick >= RUSH_ANNOUNCEMENT && tick < 180) {
+    unsigned age = tick-RUSH_ANNOUNCEMENT;
+    /* The announcement has a three-frame longer hold than the result. */
+    if(age < rush_announcement_frames(actor,target,fast)+63 &&
+       !battle_message(&page,FOLLOW,actor,target,0,age,fast)) return false;
   }
   if(reverse && tick) tick--;
   if(reverse && tick >= 209 && tick < (direct ? 275u : 279u)) {
@@ -1253,10 +1254,10 @@ bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
 }
 
 bool rush_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
-                       unsigned damage, bool reverse, unsigned age, bool message) {
+                       unsigned damage, bool reverse, unsigned age, unsigned fast, bool message) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(message && age >= 8 && !hit_message(&page,target,damage,false,age-8,32)) return false;
+  if(message && age >= 8 && !hit_message(&page,target,damage,false,age-8,fast)) return false;
   return draw_result(screen,font,&page,target,true,reverse);
 }
 

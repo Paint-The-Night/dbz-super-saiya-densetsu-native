@@ -132,8 +132,10 @@ unsigned landing_duration(LandingStage stage, unsigned fighter, bool allyTarget)
 bool load_landing_tiles(LandingTiles *tiles);
 bool dodge_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
                  unsigned tick, bool allyTarget, unsigned fast, unsigned clear);
+enum { RUSH_ANNOUNCEMENT = 19 };
+unsigned rush_announcement_frames(unsigned actor, unsigned target, unsigned fast);
 bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned actor,
-                       unsigned target, bool reverse, bool direct, unsigned tick);
+                       unsigned target, bool reverse, bool direct, unsigned tick, unsigned fast);
 bool cancel_attack_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
                          unsigned tick, bool allyTarget, bool message);
 bool counter_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
@@ -141,8 +143,8 @@ bool counter_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsign
 bool counter_panel(uint8_t screen[][256][3], const TextFont *font, unsigned actor,
                    unsigned tick, unsigned duration);
 bool rush_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
-                       unsigned damage, bool reverse, unsigned age, bool message);
-unsigned group_message_frames(unsigned fighter, unsigned damage, bool dodge, unsigned fast);
+                       unsigned damage, bool reverse, unsigned age, unsigned fast, bool message);
+unsigned result_message_frames(unsigned fighter, unsigned damage, bool dodge, unsigned fast);
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
                          unsigned fastAge, bool message, bool allyTarget);

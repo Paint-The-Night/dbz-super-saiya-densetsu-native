@@ -277,16 +277,20 @@ static unsigned kick_text_start(const MeleeScene *scene) {
   return (scene->grade == 2 ? 75 : 92)+scene->enemyAttacks;
 }
 
+/* The printer sees the input two frames later. */
+static unsigned fast_age(unsigned start, unsigned confirm) {
+  if(!confirm) return 32;
+  return confirm+2 > start ? confirm+2-start : 0;
+}
+
 static unsigned kick_fast_age(const MeleeScene *scene) {
-  if(!scene->confirmTick) return 32;
-  unsigned ready = scene->confirmTick+2;
-  return ready > kick_text_start(scene) ? ready-kick_text_start(scene) : 0;
+  return fast_age(kick_text_start(scene),scene->confirmTick);
 }
 
 static unsigned kick_clear(const MeleeScene *scene) {
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
   unsigned damage = scene->move == FLYING_KICK ? scene->damage : 0;
-  unsigned frames = group_message_frames(target,damage,scene->move == FLYING_KICK_DODGE,
+  unsigned frames = result_message_frames(target,damage,scene->move == FLYING_KICK_DODGE,
                                          kick_fast_age(scene));
   return kick_text_start(scene)+frames+60;
 }
@@ -1823,19 +1827,38 @@ bool can_draw_follow_rush(unsigned actor, unsigned target) {
          fighter_pose_layout(guard,3) && fighter_pose_layout(guard,4);
 }
 
-/* Each extra digit in the damage message occupies one frame. */
+/* The portrait appears eight frames before the first damage glyph.
+ * An enemy rush reaches the same pose one frame later. */
+static unsigned rush_text_start(const FollowRush *rush) {
+  return 188+rush->enemyAttacks;
+}
+
+static unsigned rush_fast_age(const FollowRush *rush) {
+  return fast_age(rush_text_start(rush),rush->damageTick);
+}
+
+bool accelerate_rush_message(FollowRush *rush, unsigned tick) {
+  if(!rush || tick+3 < RUSH_ANNOUNCEMENT) return false;
+  if(tick+3 < rush_text_start(rush)) {
+    if(rush->announcementTick ||
+       tick >= RUSH_ANNOUNCEMENT+rush_announcement_frames(rush->actor,rush->target,32)) return false;
+    rush->announcementTick = tick;
+    return true;
+  }
+  if(rush->defeated || rush->damageTick || tick+70 >= follow_rush_duration(rush)) return false;
+  rush->damageTick = tick;
+  return true;
+}
+
 unsigned follow_rush_duration(const FollowRush *rush) {
   if(!rush) return 0;
   if(rush->defeated) {
     if(!rush->enemyAttacks) return 229;
     return battle_flyer(rush->actor) == FLYER_COUNT ? 287 : 290;
   }
-  NameBuffer storage;
-  TextSpan name;
-  if(rush->target >= REV1_ENEMIES || !dialogue_insert(&name,&storage,0x8000|rush->target)) return 0;
-  unsigned frames = (rush->enemyAttacks ? 277 : 276)+name.size;
-  for(unsigned n = rush->damage; n >= 10; n /= 10) frames++;
-  return frames;
+  if(rush->target >= REV1_ENEMIES) return 0;
+  unsigned frames = result_message_frames(rush->target,rush->damage,false,rush_fast_age(rush));
+  return frames ? rush_text_start(rush)+frames+70 : 0;
 }
 
 /* The first pass crosses the whole screen. On the second the attacker
@@ -1888,8 +1911,9 @@ bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, const Foll
   }
   if(!rush->defeated && tick >= 180u+reverse)
     return rush_damage_panel(screen,font,target,rush->damage,reverse,tick-180-reverse,
-                             tick+10 < follow_rush_duration(rush));
-  if(!follow_rush_panel(screen,font,actor,target,reverse,direct,tick)) return false;
+                             rush_fast_age(rush),tick+10 < follow_rush_duration(rush));
+  unsigned fast = fast_age(RUSH_ANNOUNCEMENT,rush->announcementTick);
+  if(!follow_rush_panel(screen,font,actor,target,reverse,direct,tick,fast)) return false;
   /* Without a close-up the previous portrait remains until the other
    * fighter joins it. Both remain visible during the rush. */
   if(direct && time < 180) {

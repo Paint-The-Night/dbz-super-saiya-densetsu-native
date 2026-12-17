@@ -132,9 +132,11 @@ a close-up first. Kaiwareman goes straight into the rush. The message
 box shows the damage if the defender survives. A defeated fighter
 flashes and disappears as the knockout message appears. These
 sequences contain bright flashes. X skips the animations and Z advances
-the turn. During a group kick, the first Z press while a hit, guard
-or dodge message prints speeds up the text. Press Z again to advance. Victory preserves experience,
-remaining HP and Ki, and the refilled hand. Defeat restarts this demo.
+the turn. During a group kick or follow-up rush, tap Z to speed up
+a message as it prints. A rush lets you speed up the announcement
+and damage separately. A second tap during the same message advances
+the turn. Victory preserves experience, remaining HP and Ki, and the
+refilled hand. Defeat restarts this demo.
 
 Two openings northwest of the shop lead into the same cave. Land and
 walk up from (856, 880) or down from (800, 784). To return, reverse

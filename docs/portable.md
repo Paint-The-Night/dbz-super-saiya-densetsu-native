@@ -125,6 +125,27 @@ camera moves in the other direction. All 3,352 frames in these twelve
 replays matched. Other fighters’ timing still needs checking. Watching
 or skipping the shots consumes no combat rolls.
 
+The announcement and damage text each accept a separate confirmation.
+The announcement starts on tick 19 and stays visible for 63 frames
+after printing. The damage starts on tick 188 for Goku or 189 for
+Kaiwareman. After printing finishes, the message remains for 60 frames
+and the background switches pages ten frames later. Accelerating the
+announcement leaves the impact frame unchanged.
+
+For these captures start counting at frame 5172 for Goku and 5049 for
+Kaiwareman. Keep the usual inputs up to that frame. During the rush,
+press confirm once at the damage offset below, measured from the first
+damage glyph. Repeat with an additional announcement press at tick 24
+for Goku or 19 for Kaiwareman. Both sets match the original over
+4,366 frames, including the last frame before each page switch.
+
+| Damage | Confirm offset | Goku rush frames | Kaiwareman rush frames |
+| ---: | ---: | ---: | ---: |
+| 7 | −3 | 269 | 268 |
+| 89 | +1 | 271 | 271 |
+| 543 | +7 | 274 | 274 |
+| 1234 | +14 | 278 | 278 |
+
 #### Counterattacks
 
 When the first strike misses or the defender blocks, the defender
