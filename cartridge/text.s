@@ -479,4 +479,379 @@ punctuation:
 extraTiles:
     .word $250c,$250d,$250e,$2550,$2551
 .assert * = $01d0a1, error, "text decoder size changed"
+
+; $F6..$F8 select one of the three formatted amounts in reverse order.
+; $F9..$FB select name tokens. Bit priority matches dialogue_insert.
+buffer = $1600
+sliceLength = $22
+variable:
+    sec
+    sbc #$f6
+    and #7
+    ldx #0
+    jsr $bf44
+    .addr amount3, amount2, amount1, name3, name2, name1
+
+.macro copyAmount address
+    ldy #0
+:
+    lda address,y
+    sta buffer,x
+    iny
+    inx
+    cmp #$ff
+    bne :-
+    jmp .loword(ready)
+.endmacro
+amount1:
+    copyAmount $1610
+amount2:
+    copyAmount $1620
+amount3:
+    copyAmount $1630
+
+.macro readName address
+    lda #0
+    xba
+    lda address
+    asl
+    tay
+    lda address+1
+.endmacro
+name1:
+    readName $1640
+    jmp .loword(selectTable)
+name2:
+    readName $1642
+    jmp .loword(selectTable)
+name3:
+    readName $1644
+selectTable:
+    asl
+    bcc :+
+    jmp .loword(fighterName)
+:
+    asl
+    bcc :+
+    jmp .loword(cardName)
+:
+    asl
+    bcc :+
+    jmp .loword(moveName)
+:
+    asl
+    bcc @invalid
+    lda #2
+    sta $02
+    rep #$20
+    lda #$b204
+    bra lookup
+@invalid:
+    sep #$20
+    rtl
+moveName:
+    lda #2
+    sta $02
+    rep #$20
+    lda #$aea6
+    bra lookup
+fighterName:
+    sep #$20
+    lda #2
+    sta $02
+    rep #$20
+    lda #$ace8
+    bra lookup
+cardName:
+    sep #$20
+    lda #2
+    sta $02
+    rep #$20
+    lda #$b0d9
+lookup:
+    sta $00
+    lda [$00],y
+    sta $00
+    sep #$20
+    stz sliceLength
+    ldy #0
+    lda [$00],y
+    dec
+    sta sliceLength
+@copy:
+    iny
+    lda [$00],y
+    sta buffer,x
+    inx
+    dec sliceLength
+    bpl @copy
+    lda #$ff
+    sta buffer,x
+ready:
+    lda mode
+    and #$f0
+    ora #5
+    sta mode
+    stz $1646
+    stz $1647
+    rtl
+
+; $E0..$E7 expand a short phrase from the shared bank 7 directory.
+shortPhrase:
+    and #15
+    asl
+    sta $10
+    stz $11
+    lda #7
+    sta $12
+    rep #$20
+    lda #$939e
+    clc
+    adc $10
+    sta $10
+    lda [$10]
+    sta $10
+    sep #$20
+    ldy #0
+@next:
+    lda [$10],y
+    cmp #$ff
+    beq @done
+    cmp #$fc
+    beq @special
+    cmp #$a0
+    bcc @write
+    jsl $01bc88
+@write:
+    sta tileMap,x
+    inx
+    lda #$24
+    sta tileMap,x
+@advance:
+    inx
+    iny
+    bra @next
+@done:
+    rtl
+@special:
+    rep #$20
+    lda #$2532
+    sta tileMap,x
+    sep #$20
+    inx
+    bra @advance
+
+; Animate the page prompt and the current selection at eight-frame intervals.
+selection = $0734
+pagePrompt:
+    lda $4f
+    and #7
+    bne @done
+    ldx cursor
+    lda a:$004f
+    and #8
+    bne @second
+    lda #$29
+    bra @paint
+@second:
+    lda #$2a
+@paint:
+    sta tileMap,x
+    inx
+    lda #$29
+    sta tileMap,x
+    jsl $01b67a
+@done:
+    rtl
+choicePrompt:
+    jsl choiceAddress
+    lda a:$004f
+    and #7
+    bne @done
+    lda a:$004f
+    and #8
+    bne @second
+    lda #$27
+    bra @paint
+@second:
+    lda #$28
+@paint:
+    sta tileMap,x
+    inx
+    lda #$29
+    sta tileMap,x
+    jsl $01b67a
+@done:
+    rtl
+choiceAddress:
+    lda selection
+    sta $4202
+    lda #128
+    sta $4203
+    rep #$20
+    xba
+    xba
+    nop
+    lda $4216
+    clc
+    adc cursor
+    tax
+    sep #$20
+    rtl
+moveChoice:
+    sta $10
+    jsl $0188eb
+    lda $48
+    and #12
+    beq @done
+    lda #1
+    jsl $0485b6
+    lda $48
+    lsr
+    lsr
+    lsr
+    bcs @down
+    lsr
+    bcc @done
+    jsl eraseChoice
+    dec selection
+    bpl @done
+    lda $10
+    dec
+    sta selection
+@done:
+    rtl
+@down:
+    jsl eraseChoice
+    inc selection
+    lda selection
+    cmp $10
+    bcc :+
+    stz selection
+:
+    rtl
+eraseChoice:
+    jsl choiceAddress
+    rep #$20
+    lda #$2801
+    sta tileMap,x
+    sep #$20
+    rtl
+
+; $F4 sets the speaker. Battle dialogue carries a second argument for
+; the side of the screen. Other banks reserve a tile for the portrait.
+speaker = $0d01
+portraitPosition = $0d02
+paired = $07b5
+side = $07b6
+setSpeaker:
+    phx
+    rep #$20
+    lda #$30b0
+    sta portraitPosition
+    lda #$0e00
+    sta $0d7a
+    sep #$20
+    lda a:$0061
+    lsr
+    bcc @normal
+    lda #2
+    sta $0d7b
+@normal:
+    lda [$00],y
+    sta speaker
+    jsl alternateFace
+    iny
+    lda #$a0
+    sta $0d75
+    sta $0d00
+    inc streamIndex
+    lda #2
+    sta indent
+    lda #$80
+    sta indent+1
+    lda mode
+    and #$f0
+    ora #4
+    sta mode
+    plx
+    lda bankIndex
+    cmp #1
+    beq @battle
+    jmp .loword(advanceInput)
+@battle:
+    inc streamIndex
+    stz indent
+    stz indent+1
+    lda #$80
+    sta paired
+    lda [$00],y
+    sta side
+    bmi @right
+    phy
+    ldy #$05f4
+    jsl portraitFrame
+    ply
+    rep #$20
+    lda #$20c8
+    bra @place
+@right:
+    .a8
+    phy
+    ldy #$05c4
+    jsl portraitFrame
+    ply
+    rep #$20
+    lda #$e0c8
+@place:
+    sta portraitPosition
+    sep #$20
+    iny
+    inc streamIndex
+    rtl
+alternateFace:
+    lda $01e7
+    lsr
+    bcc @done
+    lda $01a0
+    cmp #48
+    bne @done
+    lda speaker
+    cmp #$74
+    bne @done
+    lda #$93
+    sta speaker
+@done:
+    rtl
+refreshFrame:
+    phy
+    lda paired
+    bmi @battle
+    lda $0d66
+    cmp #8
+    bne @done
+    ldy #$0508
+    sty $10
+    lda #$2e
+    jsl $01a74e
+@done:
+    ply
+    rtl
+@battle:
+    lda side
+    bmi @right
+    jsl $03b7cb
+    bra @done
+@right:
+    jsl $03b7f4
+    bra @done
+portraitFrame:
+    sty $10
+    lda #$19
+    sta a:$000f
+    lda #$38
+    sta a:$0000
+    jsl $009cde
+    jsl $01b67a
+    rtl
 .endscope

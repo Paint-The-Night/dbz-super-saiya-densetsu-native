@@ -87,8 +87,8 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
 
 static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 
-static void run(unsigned entry) {
-  Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
+static void run_with_a(unsigned entry, uint8_t value) {
+  Cpu cpu = {.a=value, .read=read_byte, .write=write_byte, .idle=idle,
              .pc=(uint16_t)entry, .k=entry >> 16, .sp=0x1ff, .mf=true, .i=true};
   if(entry == 0x00c120) cpu.x = ram[0x73]+256u*ram[0x74];
   if(entry == 0x05c8c5) cpu.y = ram[0x748]+256u*ram[0x749];
@@ -110,6 +110,10 @@ static void run(unsigned entry) {
     if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == 0x202) return;
   }
   CHECK(false);
+}
+
+static void run(unsigned entry) {
+  run_with_a(entry,0);
 }
 
 static void test_enemy_art(void) {
@@ -2904,6 +2908,96 @@ static void test_portraits(void) {
   CHECK(!load_portrait(&portrait, 152));
 }
 
+/* Select each of the three input slots independently. Fill the others
+ * with zeros so a swapped command cannot pass by reusing a prior name. */
+static void check_insert(unsigned code, unsigned address, TextSpan input, TextSpan expected) {
+  memset(ram+0x1600,0,0x48);
+  memcpy(ram+address,input.data,input.size);
+  ram[0x71b] = 0x11;
+  ram[0x1646] = ram[0x1647] = 255;
+  run_with_a(0x01d0a1,code);
+  CHECK(ram[0x71b] == 0x15 && !ram[0x1646] && !ram[0x1647]);
+  CHECK(!memcmp(ram+0x1600,expected.data,expected.size));
+  CHECK(ram[0x1600+expected.size] == 255);
+}
+
+static void test_insert_slots(void) {
+  const unsigned counts[] = {REV1_ENEMIES,SUPPORT_TYPES,NAMED_TECHNIQUES,LABEL_NAMES};
+  for(unsigned slot = 0; slot < 3; slot++) {
+    uint8_t amount[] = {0x81,0x80+slot,0x85,255};
+    check_insert(0xf8-slot,0x1610+16*slot,(TextSpan){amount,4},(TextSpan){amount,3});
+    for(unsigned kind = 0; kind < 4; kind++) {
+      for(unsigned id = 0; id < counts[kind]; id++) {
+        uint8_t token[] = {id,0x80 >> kind};
+        NameBuffer storage;
+        TextSpan expected;
+        CHECK(dialogue_insert(&expected,&storage,id+256*token[1]));
+        check_insert(0xfb-slot,0x1640+2*slot,(TextSpan){token,2},expected);
+      }
+    }
+  }
+}
+
+/* Drive the original printer once per frame with a fighter and optional
+ * damage amount. The leading insert is selected before tick zero. */
+static void test_result_messages(void) {
+  static const char *const amounts[] = {"4","37","543","1234","99999"};
+  unsigned frames = 0, cases = 0;
+  const unsigned lines[] = {0,1,2,3,4,5,6,7,87,101,103};
+  for(unsigned i = 0; i < sizeof lines/sizeof lines[0]; i++) {
+    unsigned line = lines[i];
+    MessageBuffer encoded;
+    CHECK(encode_message(&encoded,message_text(1,line)));
+    TextMessage message = {{encoded.bytes,encoded.size},8,24,true};
+    for(unsigned fighter = 0; fighter < REV1_ENEMIES; fighter++) {
+      TextSpan inserts[6] = {0};
+      NameBuffer name, attacker;
+      unsigned actor = REV1_ENEMIES-1-fighter;
+      CHECK(dialogue_insert(&inserts[5],&attacker,0x8000|actor));
+      CHECK(dialogue_insert(&inserts[4],&name,0x8000|fighter));
+      uint8_t digits[5];
+      const char *amount = amounts[fighter%5];
+      for(unsigned i = 0; amount[i]; i++) digits[i] = 0x80+amount[i]-'0';
+      inserts[2] = (TextSpan){digits,strlen(amount)};
+      for(unsigned fast = 0; fast <= 32; fast++) {
+        memset(ram,0,0x3800);
+        ram[0xd66] = 0x1d; /* Skip enqueuing a tile transfer. */
+        ram[0x733] = 1;
+        ram[0x723] = line;
+        ram[0x71b] = 1;
+        ram[0x1d0] = 2;
+        ram[0x1640] = actor;
+        ram[0x1641] = 0x80;
+        ram[0x1642] = fighter;
+        ram[0x1643] = 0x80;
+        memcpy(ram+0x1610,digits,inserts[2].size);
+        ram[0x1610+inserts[2].size] = 255;
+        run(0x01cc62);
+        run(0x01ccc4);
+        CHECK((ram[0x71b]&15) == 5);
+        for(unsigned tick = 0; ; tick++) {
+          CHECK(tick < 64);
+          ram[0x47] = tick == fast ? 128 : 0;
+          run((ram[0x71b]&15) == 5 ? 0x01ce6d : 0x01ccc4);
+          TextPage page = {0};
+          unsigned duration = print_text(&page,message,inserts,tick,fast);
+          bool finished = (ram[0x71b]&15) == 3;
+          if(!duration || (duration == tick+1) != finished ||
+             memcmp(page.tiles+23,ram+0x3000+23*64,4*64)) {
+            fprintf(stderr,"line %u fighter %u fast %u tick %u duration %u mode %u\n",
+                    line,fighter,fast,tick,duration,ram[0x71b]);
+            CHECK(false);
+          }
+          frames++;
+          if(finished) break;
+        }
+        cases++;
+      }
+    }
+  }
+  printf("Result messages: %u cases, %u frames\n",cases,frames);
+}
+
 static void test_text(void) {
   TextFont font;
   CHECK(load_text_font(&font));
@@ -3075,6 +3169,8 @@ int main(int argc, char **argv) {
   }
   test_portraits();
   test_text();
+  test_insert_slots();
+  test_result_messages();
   test_support_cards();
   test_dialogue_actions();
   test_field_appearance();

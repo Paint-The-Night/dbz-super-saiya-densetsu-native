@@ -1371,7 +1371,7 @@ static bool guarded_pursuit(uint8_t screen[][256][3], const ChaseTiles *tiles, c
   unsigned message = chase ? 307u+reverse : stop+10;
   if(tick < message) return status_panel(screen,font,scene);
   unsigned clear = chase ? 395 : (charge ? 307 : 399)-2*reverse;
-  if(!damage_panel(screen,font,target,0,tick-message+97,chase ? 16 : charge ? 0 : 8,tick < clear,reverse)) return false;
+  if(!damage_panel(screen,font,target,0,tick-message+97,chase ? 16 : charge ? 0 : reverse ? 8 : 7,tick < clear,reverse)) return false;
   return tick != message || status_portraits(screen,scene);
 }
 

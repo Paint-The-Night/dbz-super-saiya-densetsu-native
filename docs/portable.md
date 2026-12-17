@@ -251,6 +251,23 @@ the command executes on the next frame. The message stays up for
 text clears. Shortening a message keeps the current animation frame
 and changes only the remaining time.
 
+The damage, guard and dodge panels use lines 1, 3 and 4 of Japanese
+message bank 1. The rush, cancellation and counter announcements use
+lines 5, 7 and 87. Knockouts use line 2 for allies and 103 for enemies.
+Editing the dialogue changes both the visible text and
+the duration of a group kick. The same printer lays out complete pages
+and draws the prefix visible at a given frame. Spaces advance the
+cursor for free. A line break ends the current frame even when the
+player has accelerated the text.
+
+The graphics test runs the original printer and compares four tile
+rows and the completion frame for lines 0–7, 87, 101 and 103. It cycles
+through one to five digits across 105 fighters and varies confirmation
+from frame 0 through 32. All 38,115 cases match over 612,229 frames.
+The test also checks all three amount slots and all 217 name tokens
+in each of three name slots. Some scenes still schedule confirmation
+at a fixed frame, and knockout panels still have separate timing.
+
 For mixed outcomes at $05:B9BD set $14CD to one on the first
 target and clear $14CC on the third. The table gives the number
 of frames from the start of each kick to the next page switch.

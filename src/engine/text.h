@@ -27,6 +27,10 @@ typedef enum { TEXT_INVALID, TEXT_NEXT_PAGE, TEXT_FINISHED, TEXT_PROMPT } TextSt
  * ($F6 through $FB) and exclude the terminator. */
 TextStatus layout_text(TextPage *page, TextMessage message, size_t *offset,
                        const TextSpan substitutions[6]);
+/* Draw the first page over an existing window through tick, counting
+ * from the first visible glyph. Return its duration or zero on error. */
+unsigned print_text(TextPage *page, TextMessage message, const TextSpan substitutions[6],
+                    unsigned tick, unsigned fast);
 void draw_story_frame(TextPage *page, bool preserveInterior);
 bool draw_window(TextPage *page, unsigned left, unsigned top, unsigned width, unsigned height,
                  bool preserveInterior);

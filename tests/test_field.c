@@ -4742,6 +4742,7 @@ static void check_sequence_input(FieldGame *game, unsigned frames, unsigned conf
     CHECK(step_field_game(game,(FieldControls){.interact=tick+1 == confirmTick}));
   }
   dbz_sha256(hashes,frames*64,digest);
+  if(strcmp(digest,expected)) fprintf(stderr,"Expected sequence %s, got %s\n",expected,digest);
   CHECK(!strcmp(digest,expected));
 }
 

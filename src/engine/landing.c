@@ -3,6 +3,7 @@
 #include "portraits.h"
 #include "graphics.h"
 #include "names.h"
+#include "messages.h"
 #include "sprites.h"
 #include "profiles.h"
 
@@ -1112,95 +1113,43 @@ static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const 
   return true;
 }
 
-typedef struct {
-  unsigned particle, number, suffix, phrase;
-  bool fastNumber;
-} MessageTiming;
+/* Bank 1 uses insert 5 for the attacker, 4 for the defender and 2
+ * for damage. The same editable lines feed the cartridge and player. */
+enum {
+  HIT = 1, LOST = 2, GUARD = 3, DODGE = 4, FOLLOW = 5, CANCEL = 7,
+  COUNTER = 87, ENEMY_LOST = 103
+};
 
-static MessageTiming message_timing(unsigned length, unsigned damage, unsigned fast) {
-  MessageTiming at = {0};
-  /* The printer can insert two name glyphs per accelerated frame. */
-  at.particle = (fast < length ? fast+(length-fast)/2 : length)+1;
-  if(!damage) {
-    at.phrase = at.particle+1+(fast > at.particle+1);
-    return at;
+static unsigned battle_message(TextPage *page, unsigned index, unsigned actor, unsigned fighter,
+                               unsigned damage, unsigned age, unsigned fast) {
+  const char *line = message_text(1,index);
+  MessageBuffer encoded;
+  NameBuffer attacker, defender;
+  TextSpan inserts[6] = {0};
+  if((index == FOLLOW || index == COUNTER) &&
+     !dialogue_insert(&inserts[5],&attacker,0x8000|actor)) return 0;
+  if(index != COUNTER && (!dialogue_insert(&inserts[4],&defender,0x8000|fighter) ||
+                          inserts[4].size > 8)) return 0;
+  if(!encode_message(&encoded,line)) return 0;
+  uint8_t digits[10];
+  size_t first = sizeof digits;
+  while(damage) {
+    digits[--first] = 0x80+damage%10;
+    damage /= 10;
   }
-  at.fastNumber = fast <= at.particle+2;
-  at.number = at.particle+1+(fast > at.particle);
-  unsigned last = at.number;
-  if(!at.fastNumber)
-    for(unsigned n = damage; n >= 10; n /= 10) last++;
-  at.suffix = last+2-(!at.fastNumber && fast == last);
-  at.phrase = at.suffix+1+(fast > at.suffix);
-  return at;
+  inserts[2] = (TextSpan){digits+first,sizeof digits-first};
+  TextMessage message = {{encoded.bytes,encoded.size},8,24,true};
+  return print_text(page,message,inserts,age,fast);
 }
 
-/* After the last glyph the printer must also read the end command.
- * At triple speed the command can share a frame with two glyphs. */
+static unsigned hit_message(TextPage *page, unsigned fighter, unsigned damage, bool dodge,
+                            unsigned age, unsigned fast) {
+  return battle_message(page,dodge ? DODGE : damage ? HIT : GUARD,0,fighter,damage,age,fast);
+}
+
 unsigned group_message_frames(unsigned fighter, unsigned damage, bool dodge, unsigned fast) {
-  NameBuffer storage;
-  TextSpan name;
-  if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return 0;
-  MessageTiming at = message_timing(name.size,dodge ? 0 : damage,fast);
-  unsigned length = dodge ? 11 : damage ? 10 : 13;
-  unsigned slow = fast <= at.phrase ? 0 : fast-at.phrase;
-  if(slow > length) slow = length;
-  return at.phrase+slow+(length-slow)/3+1;
-}
-
-static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, unsigned age, unsigned fastAge) {
-  NameBuffer storage;
-  TextSpan name;
-  if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
-  unsigned column = 8+name.size;
-  MessageTiming at = message_timing(name.size,damage,fastAge);
-  unsigned visible = age+1;
-  if(age >= fastAge) visible += age-fastAge+1;
-  if(visible < name.size) name.size = visible;
-  if(!write_card_name(page,8,24,name)) return false;
-  if(age < at.particle) return true;
-  page->tiles[24][column++] = 0x241d; /* は */
-
-  if(!damage) {
-    /* ダメージを うけていない！！ */
-    /* With confirm held, the first phrase starts one frame sooner
-     * and three characters arrive on each frame. */
-    unsigned start = at.phrase;
-    if(age < start) return true;
-    unsigned count = age-start+1;
-    if(age >= fastAge) count += 2*(age-(fastAge > start ? fastAge : start)+1);
-    static const uint8_t damageText[] = {0xc3,0x65,0x43,0xbf,0x30};
-    static const uint8_t avoided[] = {6,12,22,5,24,5};
-    if(!write_card_name(page,10,26,(TextSpan){damageText,count < 5 ? count : 5})) return false;
-    if(count > 5 && !write_card_name(page,16,26,(TextSpan){avoided,count < 11 ? count-5 : 6})) return false;
-    if(count >= 12) page->tiles[26][22] = 0x2551;
-    if(count >= 13) page->tiles[26][23] = 0x2551;
-    return true;
-  }
-
-  /* The space after は is fixed, even for one or four digits. */
-  unsigned divisor = 1;
-  while(damage/divisor >= 10) divisor *= 10;
-  unsigned digit = at.number;
-  column++;
-  while(divisor && column < 24) {
-    if(age < digit) return true;
-    if(!at.fastNumber) digit++;
-    page->tiles[24][column++] = 0x2480+(damage/divisor)%10;
-    divisor /= 10;
-  }
-  if(age < at.suffix) return true;
-  page->tiles[24][column] = 0x241c; /* の */
-  if(age < at.phrase) return true;
-  /* ダメージをうけた！！ */
-  static const uint8_t phrase[] = {0xc3,0x65,0x43,0xbf,0x30,6,12,19};
-  unsigned slow = fastAge > at.phrase ? fastAge-at.phrase : 0;
-  unsigned count = age-at.phrase+1;
-  if(count > slow) count += 2*(count-slow);
-  if(!write_card_name(page,8,26,(TextSpan){phrase,count < 8 ? count : 8})) return false;
-  if(count >= 9) page->tiles[26][16] = 0x2551;
-  if(count >= 10) page->tiles[26][17] = 0x2551;
-  return true;
+  TextPage page = {0};
+  return hit_message(&page,fighter,damage,dodge,0,fast);
 }
 
 static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const TextPage *page,
@@ -1229,32 +1178,8 @@ bool cancel_attack_panel(uint8_t screen[][256][3], const TextFont *font, unsigne
                          unsigned tick, bool allyTarget, bool message) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(message && tick >= 9) {
-    NameBuffer storage;
-    TextSpan name;
-    if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
-    unsigned age = tick-9, column = 8+name.size;
-    unsigned delay = allyTarget ? name.size+1 : name.size/2+1;
-    unsigned visible = (age+1)*(allyTarget ? 1 : 2);
-    if(name.size > visible) name.size = visible;
-    if(!write_card_name(&page,8,24,name)) return false;
-    if(age >= delay) {
-      page.tiles[24][column] = 0x241d;
-      static const uint8_t spirit[] = {10,4,5,0xad}; /* きあいで */
-      unsigned count = allyTarget ? age-delay : 2+3*(age-delay);
-      if(count && !write_card_name(&page,column+2,24,(TextSpan){spirit,count < 4 ? count : 4})) return false;
-    }
-    unsigned second = delay+(allyTarget ? 6 : 2);
-    if(age >= second) {
-      static const uint8_t attack[] = {0x4d,0x46,0xbc,0x4a,0x30};
-      static const uint8_t canceled[] = {9,10,12,15,19};
-      unsigned count = (age-second+1)*(allyTarget ? 1 : 3);
-      if(!write_card_name(&page,11,26,(TextSpan){attack,count < 5 ? count : 5})) return false;
-      if(count > 5 && !write_card_name(&page,17,26,(TextSpan){canceled,count < 10 ? count-5 : 5})) return false;
-      if(count >= 11) page.tiles[26][22] = 0x2551;
-      if(count >= 12) page.tiles[26][23] = 0x2551;
-    }
-  }
+  if(message && tick >= 9 &&
+     !battle_message(&page,CANCEL,0,fighter,0,tick-9,allyTarget ? 32 : 0)) return false;
   return draw_result(screen,font,&page,fighter,true,allyTarget);
 }
 
@@ -1266,21 +1191,10 @@ bool counter_panel(uint8_t screen[][256][3], const TextFont *font, unsigned acto
     NameBuffer storage;
     TextSpan name;
     if(!dialogue_insert(&name,&storage,0x8000|actor) || name.size > 8) return false;
-    /* The first five characters are already visible when the fighters
-     * return. Message 423 continues with の ハンゲキだ！！ */
-    unsigned column = 8+name.size;
-    unsigned visible = tick+5;
-    if(name.size > visible) name.size = visible;
-    if(!write_card_name(&page,8,24,name)) return false;
-    if(visible > column-8) page.tiles[24][column] = 0x241c;
-    unsigned start = column > 11 ? column-11 : 0;
-    if(tick && tick >= start) {
-      static const uint8_t counter[] = {0x5d,0x71,0xbc,0x4a,0xaa};
-      unsigned count = tick-start+1;
-      if(!write_card_name(&page,column+2,24,(TextSpan){counter,count < 5 ? count : 5})) return false;
-      if(count > 5) page.tiles[24][column+7] = 0x2551;
-      if(count > 6) page.tiles[24][column+8] = 0x2551;
-    }
+    /* The counter resumes with five glyphs visible. Skip one printer
+     * frame after the cut once the attacker's name is complete. */
+    unsigned age = tick+4+(tick && tick+5 > name.size);
+    if(!battle_message(&page,COUNTER,actor,0,0,age,32)) return false;
   }
   return draw_result(screen,font,&page,actor,false,false);
 }
@@ -1288,24 +1202,13 @@ bool counter_panel(uint8_t screen[][256][3], const TextFont *font, unsigned acto
 static bool defeat_message(TextPage *page, unsigned target, bool ally, unsigned visible, unsigned prompt) {
   NameBuffer storage;
   TextSpan name;
-  if(!dialogue_insert(&name,&storage,0x8000|target) || name.size > 8 ||
-     !write_card_name(page,8,24,name)) return false;
-  unsigned column = 8+name.size;
-  if(ally) {
-    /* は やられてしまった！！ */
-    static const uint8_t lost[] = {0x27,0x2a,0x2d,0x16,0x0f,0x22,0x37,0x13};
-    page->tiles[24][column] = 0x241d;
-    if(!write_card_name(page,14,26,(TextSpan){lost,visible < 8 ? visible : 8})) return false;
-    if(visible >= 9) page->tiles[26][22] = 0x2551;
-    if(visible >= 10) page->tiles[26][23] = 0x2551;
-  } else {
-    static const uint8_t defeated[] = {0x27,0x37,0x15,0x0c,0x13}; /* やっつけた */
-    page->tiles[24][column] = 0x2430;
-    if(!write_card_name(page,column+2,24,(TextSpan){defeated,visible < 5 ? visible : 5})) return false;
-    if(visible >= 6) page->tiles[24][column+7] = 0x2551;
-    if(visible >= 7) page->tiles[24][column+8] = 0x2551;
-    if(prompt && column+9 < TEXT_COLUMNS) page->tiles[24][column+9] = prompt;
-  }
+  if(!dialogue_insert(&name,&storage,0x8000|target)) return false;
+  /* The fade reveals the name and particle together. The ally line
+   * also includes a carriage return before the first counted glyph. */
+  unsigned age = name.size+1+ally+visible;
+  if(!battle_message(page,ally ? LOST : ENEMY_LOST,0,target,0,age,UINT32_MAX)) return false;
+  if(!ally && prompt && page->promptColumn < TEXT_COLUMNS)
+    page->tiles[page->promptRow][page->promptColumn] = prompt;
   return true;
 }
 
@@ -1333,33 +1236,8 @@ bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
     TextSpan name;
     unsigned age = tick-19;
     if(!dialogue_insert(&name,&storage,0x8000|actor) || name.size > 8) return false;
-    unsigned end = 8+name.size;
-    unsigned visible = age+1+(direct && age >= 2 ? age-1 : 0);
-    unsigned delay = direct ? 2+name.size/2 : name.size+1;
-    if(name.size > visible) name.size = visible;
-    if(!write_card_name(&page,8,24,name)) return false;
-    if(age >= delay) {
-      static const uint8_t again[] = {0x0e,0x2a,0x19}; /* さらに */
-      unsigned count = (age-delay+1)*(direct ? 3 : 1);
-      page.tiles[24][end] = 0x2409;
-      page.tiles[23][end] = 0x2440;
-      if(count > 1 && !write_card_name(&page,end+2,24,(TextSpan){again,count < 4 ? count-1 : 3})) return false;
-    }
-    unsigned second = delay+(direct ? 3 : 5);
-    if(age >= second) {
-      unsigned time = age-second;
-      if(!dialogue_insert(&name,&storage,0x8000|target) || name.size > 8) return false;
-      unsigned column = 8+name.size, delay = name.size/2+1;
-      if(name.size > 2*(time+1)) name.size = 2*(time+1);
-      if(!write_card_name(&page,8,26,name)) return false;
-      if(time >= delay) {
-        static const uint8_t attack[] = {0x4d,0x46,0xbc,0x4a,0xaa}; /* コウゲキだ */
-        unsigned count = 2+3*(time-delay);
-        page.tiles[26][column] = 0x2430;
-        if(!write_card_name(&page,column+2,26,(TextSpan){attack,count < 5 ? count : 5})) return false;
-        if(count > 5) page.tiles[26][column+7] = page.tiles[26][column+8] = 0x2551;
-      }
-    }
+    unsigned fast = direct ? 2 : name.size+4;
+    if(!battle_message(&page,FOLLOW,actor,target,0,age,fast)) return false;
   }
   if(reverse && tick) tick--;
   if(reverse && tick >= 209 && tick < (direct ? 275u : 279u)) {
@@ -1378,7 +1256,7 @@ bool rush_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
                        unsigned damage, bool reverse, unsigned age, bool message) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(message && age >= 8 && !damage_message(&page,target,damage,age-8,32)) return false;
+  if(message && age >= 8 && !hit_message(&page,target,damage,false,age-8,32)) return false;
   return draw_result(screen,font,&page,target,true,reverse);
 }
 
@@ -1388,7 +1266,7 @@ bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(tick >= 106 && message &&
-     !damage_message(&page,fighter,damage,tick-106,fastAge)) return false;
+     !hit_message(&page,fighter,damage,false,tick-106,fastAge)) return false;
   return draw_result(screen,font,&page,fighter,tick >= 98,allyTarget);
 }
 
@@ -1396,32 +1274,8 @@ bool dodge_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighte
                  unsigned tick, bool allyTarget, unsigned fast, unsigned clear) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(tick >= 99 && tick < clear) {
-    NameBuffer storage;
-    TextSpan name;
-    if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
-    unsigned age = tick-99;
-    unsigned fastAge = fast > 99 ? fast-99 : 0;
-    MessageTiming at = message_timing(name.size,0,fastAge);
-    unsigned start = at.phrase;
-    unsigned visible = age+1;
-    if(age >= fastAge) visible += age-fastAge+1;
-    if(age >= at.particle) page.tiles[24][8+name.size] = 0x241d;
-    if(visible < name.size) name.size = visible;
-    if(!write_card_name(&page,8,24,name)) return false;
-    if(age >= start) {
-      /* コウゲキを かわした！！ */
-      static const uint8_t attack[] = {0x4d,0x46,0xbc,0x4a,0x30};
-      static const uint8_t dodged[] = {9,47,15,19};
-      unsigned count = age-start+1;
-      unsigned slow = fastAge > start ? fastAge-start : 0;
-      if(count > slow) count += 2*(count-slow);
-      if(!write_card_name(&page,12,26,(TextSpan){attack,count < 5 ? count : 5})) return false;
-      if(count > 5 && !write_card_name(&page,18,26,(TextSpan){dodged,count < 9 ? count-5 : 4})) return false;
-      if(count >= 10) page.tiles[26][22] = 0x2551;
-      if(count >= 11) page.tiles[26][23] = 0x2551;
-    }
-  }
+  if(tick >= 99 && tick < clear &&
+     !hit_message(&page,fighter,0,true,tick-99,fast > 99 ? fast-99 : 0)) return false;
   return draw_result(screen,font,&page,fighter,tick >= 88,allyTarget);
 }
 
