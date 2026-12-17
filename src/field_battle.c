@@ -62,6 +62,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
   }
   b->held = game->field.player.facing;
   clear_animations(b);
+  b->prompt = (BattlePrompt){0};
   b->arrival = (EncounterArrival){0};
   b->victory = (VictorySequence){0};
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;

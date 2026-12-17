@@ -83,7 +83,10 @@ remembers gifts when you return, including after loading a save.
 Press F outdoors and fly north for a random encounter. On a standard
 Earth flight encounter, the map fades to black for about three seconds.
 Press Z at the blinking arrow to reveal the enemy and again to reach
-the commands. X skips the entrance. Choose a hero, then a card, then
+the commands. X skips the entrance. For parties of up to three, the
+opening Japanese menu lists Fight, Cards, Run and Menu. Fight offers
+Manual and Auto. Menu opens the compact English controls. In Manual,
+choose a hero, then a card, then
 the indicated technique or target. Press Z to advance
 through the turns and return to the field. On Earth and Namek, a heavy
 strike can knock a fighter straight down or send them sideways into

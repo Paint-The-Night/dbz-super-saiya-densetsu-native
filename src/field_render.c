@@ -826,6 +826,111 @@ static void dim_screen(FieldScreen screen, unsigned brightness) {
       for(unsigned c = 0; c < 3; c++) screen[y][x][c] = screen[y][x][c]*brightness/15;
 }
 
+static unsigned stat_value(TextPage *page, unsigned x, unsigned y, unsigned value) {
+  uint8_t digits[8];
+  TextSpan number = amount_text(digits,value);
+  write_card_name(page,x,y,number);
+  return x+number.size;
+}
+
+static void stat_pair(TextPage *page, unsigned y, unsigned value, unsigned maximum) {
+  unsigned slash = stat_value(page,20,y,value);
+  page->tiles[y][slash] = 0x248f;
+  stat_value(page,slash+1,y,maximum);
+}
+
+static bool fighter_panel(TextPage *page, BattleImage *sky, const Hero *hero, unsigned school) {
+  Portrait portrait;
+  if(!load_portrait(&portrait,hero->type) || school >= 7) return false;
+  draw_window(page,10,2,20,8,false);
+  draw_portrait(sky,&portrait,104,16);
+  for(unsigned y = 2; y < 6; y++)
+    for(unsigned x = 13; x < 17; x++) page->tiles[y][x] = 0;
+  page->tiles[4][11] = 0x24ee;
+  page->tiles[4][12] = 0x24ef;
+  page->tiles[6][11] = 0x2480+hero->level/10;
+  page->tiles[6][12] = 0x2480+hero->level%10;
+  page->tiles[6][13] = 0x2d17;
+  page->tiles[6][16] = 0x2c95;
+  page->tiles[7][13] = 0x2ca2;
+  page->tiles[7][16] = 0x2d18;
+  const SuitSymbol *symbol = &suit_symbols[school];
+  for(unsigned i = 0; i < 4; i++)
+    page->tiles[6+i/2][14+i%2] = 0x2000 | (symbol->palette<<10) | symbol->tiles[i];
+  stat_pair(page,4,hero->hp,hero->maxHp);
+  stat_pair(page,6,hero->ki,hero->maxKi);
+  stat_value(page,20,8,hero->power);
+  return true;
+}
+
+static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
+  const FieldBattle *b = &game->battle;
+  const BattlePrompt *p = &b->prompt;
+  const Encounter *fight = &b->encounter;
+  BattleImage sky = b->backdrop;
+  if(!draw_enemy_party(&sky,&fight->enemies,&b->rules.catalog,b->art)) return false;
+  TextPage page = {0};
+  draw_window(&page,2,2,28,8,false);
+  bool detail = p->step == PICK_FIGHTER || p->step == PICK_CARD;
+  unsigned selected = fight->menu.step == CHOOSE_HERO ? fight->menu.cursor : fight->menu.hero;
+  unsigned blink = ((p->age+1)/8)%2;
+  unsigned row = 4;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &fight->heroes[i];
+    if(!hero->active) continue;
+    NameBuffer name;
+    TextSpan span;
+    if(!dialogue_insert(&span,&name,0x8000 | hero->type) ||
+       !write_card_name(&page,4,row,span)) return false;
+    if(!detail) {
+      stat_value(&page,11,row,hero->hp);
+      stat_value(&page,16,row,hero->ki);
+      stat_value(&page,21,row,hero->power);
+    } else if(i == selected) {
+      page.tiles[row][3] = p->step == PICK_CARD || p->delay ? 0x2928 : 0x2927+blink;
+      if(!fighter_panel(&page,&sky,hero,b->rules.types[hero->type].school)) return false;
+    }
+    row += 2;
+  }
+  static const unsigned labels[3][2] = {{0x8a,0x8b},{0x8d,0x8e},{0x8c,0x8b}};
+  for(unsigned i = 0; i < 3; i++)
+    for(unsigned j = 0; j < 2; j++)
+      page.tiles[detail ? 4+2*i : 3][(detail ? 17 : 11+5*i)+j] = 0x2400+labels[i][j];
+
+  static const char *const choices[] = {"たたかう","カード","にげる","メニュー","マニュアル","オート"};
+  draw_window(&page,2,19,8,10,false);
+  for(unsigned i = 0; i < (p->step == BATTLE_OPTIONS ? 4u : 6u); i++) {
+    if(i == 4) draw_window(&page,2,23,8,6,false);
+    uint8_t glyphs[5];
+    TextSpan label;
+    if(!encode_name(&label,glyphs,sizeof glyphs,choices[i]) ||
+       !write_card_name(&page,4,i < 4 ? 21+2*i : 25+2*(i-4),label)) return false;
+  }
+  if(p->step != BATTLE_OPTIONS) page.tiles[21][3] = 0x2928;
+  if(detail) page.tiles[25][3] = 0x2928;
+  else if(p->age >= 7)
+    page.tiles[(p->step == BATTLE_OPTIONS ? 21 : 25)+2*p->cursor][3] = p->delay ? 0x2928 : 0x2927+blink;
+  for(unsigned i = 0; i < fight->hand.count; i++) {
+    uint16_t tiles[6][4];
+    if(!battle_card_tiles(tiles,fight->hand.cards[i])) return false;
+    for(unsigned y = 0; y < 6; y++)
+      memcpy(&page.tiles[23+y][10+4*i],tiles[y],sizeof tiles[y]);
+  }
+  if(p->step == PICK_CARD) page.tiles[22][11+4*fight->menu.cursor] = 0x2d11-(p->age/8)%2;
+  paint_panel(screen,&sky,0,0,BATTLE_WIDTH,SKY_ROWS*8);
+  memset(screen[0],0,sizeof screen[0]);
+  for(unsigned y = 16; y < FIELD_HEIGHT; y++) {
+    uint8_t pixels[FIELD_WIDTH];
+    draw_text_row(pixels,&game->font,&page,y);
+    for(unsigned x = 0; x < FIELD_WIDTH; x++) {
+      unsigned palette = (page.tiles[y/8][x/8]>>10)&7;
+      if(pixels[x]) color_pixel(screen[y][x],text_colors[palette][pixels[x]]);
+      else if(y >= SKY_ROWS*8) color_pixel(screen[y][x],text_colors[7][3]);
+    }
+  }
+  return true;
+}
+
 static bool render_arrival(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *battle = &game->battle;
   const EncounterArrival *arrival = &battle->arrival;
@@ -930,6 +1035,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   bool entering = arrival->active;
   if(entering && arrival->tick >= MAP_FADE_FRAMES) return render_arrival(game,screen);
   if(!entering && game->battle.encounter.phase != NO_BATTLE) {
+    if(game->battle.prompt.step) return render_battle_prompt(game,screen);
     if(game->bag.mode == BAG_CLOSED) return render_field_battle(game, screen);
     BattleImage sky = game->battle.backdrop;
     if(!draw_enemy_party(&sky, &game->battle.encounter.enemies, &game->battle.rules.catalog,

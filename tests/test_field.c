@@ -3149,6 +3149,32 @@ static void check_beam_defenses(const FieldGame *released) {
 
 /* Two confirm timings on the same approach. The first trace lets
  * the second prompt blink. The other reaches the command menu. */
+static void check_battle_options(const FieldGame *game) {
+  static FieldGame trial;
+  static FieldScreen screen;
+  FieldControls idle = {.direction=FACE_NONE};
+  FieldControls down = {.direction=FACE_DOWN};
+  FieldControls ok = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  trial = *game;
+  CHECK(step_field_game(&trial,idle) && step_field_game(&trial,down));
+  CHECK(step_field_game(&trial,down) && trial.battle.prompt.cursor == 1);
+  CHECK(step_field_game(&trial,ok) && trial.bag.mode == BAG_BROWSE);
+  CHECK(render_field_game(&trial,screen));
+  CHECK(step_field_game(&trial,back) && trial.bag.mode == BAG_CLOSED);
+
+  trial = *game;
+  CHECK(step_field_game(&trial,ok));
+  for(unsigned i = 0; i < 4; i++) CHECK(step_field_game(&trial,idle));
+  CHECK(trial.battle.prompt.step == FIGHT_MODE);
+  CHECK(step_field_game(&trial,back) && trial.battle.prompt.step == BATTLE_OPTIONS);
+  CHECK(step_field_game(&trial,ok));
+  for(unsigned i = 0; i < 4; i++) CHECK(step_field_game(&trial,idle));
+  CHECK(step_field_game(&trial,down) && trial.battle.prompt.cursor == 1);
+  CHECK(step_field_game(&trial,ok) && !trial.battle.prompt.step);
+  CHECK(!trial.battle.rejected && trial.battle.encounter.phase != ENTER_COMMANDS);
+}
+
 static void check_encounter_arrival(FieldGame *game) {
   static FieldGame early;
   early = *game;
@@ -3169,11 +3195,22 @@ static void test_kamehameha(void) {
   static FieldGame game;
   fly_to_kaiwareman(&game);
   check_encounter_arrival(&game);
+  check_battle_options(&game);
+  check_sequence_presses(&game,47,9,41,"bc716215ac62c620986e0c2e21f7a764e23579646bfcfadc697b1a9293a0ddc9");
+  check_sequence_input(&game,58,26,"4eeaf447ccc537e07a309a126f2b1668333af7fb0192c0398f4c65cb93e2dda9");
   FieldBattle *b = &game.battle;
   Encounter *fight = &b->encounter;
-  fight->hand.cards[0] = (BattleCard){8,5,5};
   FieldControls confirm = {.direction=FACE_NONE,.interact=true};
-  CHECK(step_field_game(&game,confirm) && fight->menu.step == CHOOSE_CARD);
+  CHECK(fight->menu.step == CHOOSE_CARD && b->prompt.step == PICK_CARD);
+  static FieldGame undo;
+  undo = game;
+  CHECK(step_field_game(&undo,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(undo.battle.prompt.step == PICK_FIGHTER && undo.battle.encounter.menu.step == CHOOSE_HERO);
+  CHECK(step_field_game(&undo,(FieldControls){.direction=FACE_DOWN}));
+  CHECK(undo.battle.encounter.menu.cursor == 1);
+  static FieldScreen portrait;
+  CHECK(render_field_game(&undo,portrait));
+  fight->hand.cards[0] = (BattleCard){8,5,5};
   CHECK(step_field_game(&game,confirm) && fight->menu.step == CHOOSE_TECHNIQUE);
   fight->menu.cursor = 3;
   CHECK(step_field_game(&game,confirm) && fight->menu.step == CHOOSE_TARGET);

@@ -1608,6 +1608,63 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
   return true;
 }
 
+/* A selection stays visible until its replacement window has been drawn.
+ * Combat only starts processing input when the player picks a fighter. */
+static bool opening_command(FieldGame *game, FieldControls *key) {
+  FieldBattle *b = &game->battle;
+  BattlePrompt *p = &b->prompt;
+  if(key->autoFight || key->escape || key->cards) {
+    p->step = PROMPT_CLOSED;
+    return false;
+  }
+  p->age++;
+  if(p->delay) {
+    if(!--p->delay) {
+      p->step = p->next;
+      p->age = p->cursor = 0;
+    }
+    return true;
+  }
+  bool moved = key->direction != FACE_NONE && key->direction != b->held;
+  b->held = key->direction;
+  if(p->step == PICK_FIGHTER || p->step == PICK_CARD) {
+    if(key->leave && p->step == PICK_FIGHTER) {
+      *p = (BattlePrompt){.step=FIGHT_MODE};
+      return true;
+    }
+    if(!moved && !key->interact && !key->leave) return true;
+    if(moved) b->held = FACE_NONE;
+    if(p->step == PICK_CARD && key->interact) p->step = PROMPT_CLOSED;
+    else if(p->step == PICK_CARD && key->leave) *p = (BattlePrompt){.step=PICK_FIGHTER};
+    else if(key->interact) {
+      p->next = PICK_CARD;
+      p->delay = 11;
+    }
+    return false;
+  }
+  if(key->leave) {
+    *p = (BattlePrompt){.step=BATTLE_OPTIONS};
+    return true;
+  }
+  unsigned count = p->step == BATTLE_OPTIONS ? 4 : 2;
+  if(moved && (key->direction == FACE_DOWN || key->direction == FACE_UP))
+    p->cursor = (p->cursor+(key->direction == FACE_UP ? count-1 : 1))%count;
+  if(!key->interact) return true;
+  if(!p->cursor) {
+    p->next = p->step == BATTLE_OPTIONS ? FIGHT_MODE : PICK_FIGHTER;
+    p->delay = p->step == BATTLE_OPTIONS ? 4 : 6;
+    return true;
+  }
+  key->interact = false;
+  key->direction = FACE_NONE;
+  if(p->step == FIGHT_MODE) key->autoFight = true;
+  else if(p->cursor == 1) key->cards = true;
+  else if(p->cursor == 2) key->escape = true;
+  /* Menu switches to the compact command view. */
+  p->step = PROMPT_CLOSED;
+  return false;
+}
+
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
@@ -1642,11 +1699,19 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       if(controls.leave) return true;
     } else {
       advance_encounter_arrival(arrival,controls.interact);
+      if(!arrival->active) {
+        FieldBattle *b = &game->battle;
+        b->held = controls.direction;
+        /* Larger parties use the compact party view. */
+        if(story_party_count(&b->party) <= 3 && b->encounter.phase == ENTER_COMMANDS)
+          b->prompt.step = BATTLE_OPTIONS;
+      }
       if(arrival->tick < MAP_FADE_FRAMES)
         animate_earth_water(&game->background,flight_art_frame(game)+arrival->tick);
       return true;
     }
   }
+  if(fighting && game->battle.prompt.step && opening_command(game,&controls)) return true;
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
      game->event.cursor.event == 63 && game->event.intro.active) {
     game->event.intro.active = false;
