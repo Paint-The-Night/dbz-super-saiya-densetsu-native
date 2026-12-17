@@ -10,6 +10,22 @@ static unsigned active_level(const FieldParty *party, unsigned path) {
   return 0;
 }
 
+/* $02:D428 runs after region lookup. The Earth level check ends
+ * immediately if Goku is absent, even if Piccolo is available. */
+bool suppress_field_encounters(unsigned map, const FieldParty *party, const uint8_t flags[32],
+                               FriezaPursuit *pursuit) {
+  if(map == 24 && (flags[1]&1)) {
+    pursuit->battles = 0;
+    return true;
+  }
+  if(map == 0 || map == 2) {
+    unsigned level = active_level(party, PATH_GOKU);
+    return level && (level >= 5 || active_level(party, PATH_PICCOLO) >= 4);
+  }
+  if(map == 5) return (flags[3]&0x60) == 0x20;
+  return map >= 32;
+}
+
 bool raditz_approaches(const FieldParty *party, const uint8_t flags[32]) {
   bool rescuedPopo = flags[0] & (1u << 3);
   bool alreadyApproached = flags[1] & (1u << 3);

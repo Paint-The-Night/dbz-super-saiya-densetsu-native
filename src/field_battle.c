@@ -3,6 +3,11 @@
 
 bool enter_battle_region(FieldGame *game) {
   FieldBattle *b = &game->battle;
+  if(suppress_field_encounters(game->objects.map, &b->party, game->flags, &b->frieza)) {
+    game->field.clock.pressure = 0;
+    b->zoneId = 0;
+    return true;
+  }
   const EncounterRegion *region = find_region(b->regions.entries, b->regions.count,
                                              game->field.camera.position);
   b->zoneId = region ? region->zone : 0;

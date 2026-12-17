@@ -1254,7 +1254,7 @@ static void fly_to(FieldGame *game, const WorldPoint *path, unsigned count) {
       if(at.x == goal.x && at.y == goal.y) break;
       Facing facing = at.x < goal.x ? FACE_RIGHT : at.x > goal.x ? FACE_LEFT :
                       at.y < goal.y ? FACE_DOWN : FACE_UP;
-      game->field.clock.countdown = 255;
+      if(game->battle.zoneId) game->field.clock.countdown = 255;
       CHECK(step_field_game(game, (FieldControls){.direction=facing}));
     }
     CHECK(game->field.player.position.x == goal.x && game->field.player.position.y == goal.y);
@@ -1296,6 +1296,7 @@ static void bring_goku_back(FieldGame *game) {
   CHECK(goku.path == PATH_GOKU && goku.level == 47 && goku.hp == goku.maxHp);
   CHECK(!battle->party.heroes[1].active && battle->party.previousCount >= 1);
   CHECK(game->field.player.position.x == 1968 && game->field.player.position.y == 864);
+  CHECK(!battle->zoneId && !game->field.clock.pressure && !battle->frieza.battles);
   const WorldPoint island[] = {{1968,1278},{1546,1278},{1546,1388},{1530,1388},
                                {1530,1528},{1660,1528},{1660,2560},{2048,2560}};
   fly_to(game, island, POINT_COUNT(island));

@@ -885,3 +885,71 @@ gokuReunion:
     rtl
     rtl
 .assert * = $03f583, error, "Goku reunion trigger size changed"
+
+; Restrictions applied after choosing the region and encounter pressure.
+.segment "ENCOUNTER_LIMITS"
+.org $02d428
+.a8
+.i16
+encounterLimits:
+    lda $01a0
+    bne @other
+    jmp .loword(@earth)
+@other:
+    cmp #32
+    bcc @outdoors
+    stz $0d8b
+    stz $0d8a
+    rtl
+@outdoors:
+    cmp #5
+    bne @cave
+    jmp .loword(@invasion)
+@cave:
+    cmp #2
+    bne @namek
+    jmp .loword(@earth)
+@namek:
+    cmp #24
+    bne @return
+    lda $0171
+    lsr
+    bcc @return
+    stz $0d8b
+    stz $0d8a
+    stz $01b0
+@return:
+    rtl
+@invasion:
+    lda $0173
+    and #$40
+    bne @doneInvasion
+    lda $0173
+    and #$20
+    beq @checkArrival
+    stz $0d8b
+    stz $0d8a
+@doneInvasion:
+    rtl
+@checkArrival:
+    jsl $03f300
+    rtl
+@earth:
+    lda #0
+    jsl $03f021
+    bcs @done
+    lda $0b02,y
+    cmp #5
+    bcs @disable
+    lda #2
+    jsl $03f021
+    bcs @done
+    lda $0b02,y
+    cmp #4
+    bcc @done
+@disable:
+    stz $0d8b
+    stz $0d8a
+@done:
+    rtl
+.assert * = $02d49c, error, "Encounter restrictions size changed"

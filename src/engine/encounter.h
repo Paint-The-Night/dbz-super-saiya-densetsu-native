@@ -116,6 +116,8 @@ typedef struct {
 } FieldParty;
 
 /* Earth event 2 is the level-triggered alternative to walking into Raditz. */
+bool suppress_field_encounters(unsigned map, const FieldParty *party, const uint8_t flags[32],
+                               FriezaPursuit *pursuit);
 bool raditz_approaches(const FieldParty *party, const uint8_t flags[32]);
 
 /* Deal the opening hand from reset and build the two starting heroes. */

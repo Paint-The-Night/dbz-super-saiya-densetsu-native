@@ -59,6 +59,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x02d428 && pc == 0x03f300) return; /* Separate Saiyan arrival check. */
     if(entry == 0x02d289 && (pc == 0x02d2cb || pc == 0x02d2e4)) {
       cpu.pc += 4; /* Skip only the sound request. */
       continue;
@@ -2574,6 +2575,32 @@ static void test_second_form_return(void) {
   }
 }
 
+static void test_encounter_limits(void) {
+  static const unsigned maps[] = {0,2,5,22,24,31,32,55};
+  for(unsigned m = 0; m < sizeof maps / sizeof *maps; m++)
+    for(unsigned mask = 0; mask < 128; mask++) {
+      memset(ram, 0, sizeof ram);
+      FieldParty party = {0};
+      uint8_t flags[32] = {[1]=mask&1, [3]=(mask&6)<<4};
+      memcpy(ram+0x170, flags, sizeof flags);
+      ram[0x1a0] = maps[m];
+      ram[0xd8b] = 2;
+      ram[0xd8a] = 7;
+      ram[0x1b0] = 3;
+      FriezaPursuit pursuit = {.battles=3};
+      for(unsigned i = 0; i < 2; i++) {
+        Hero hero = {.active=(mask&(8u<<i)) != 0,.path=i ? PATH_PICCOLO : PATH_GOKU,
+                     .hp=1,.level=4-i+!!(mask&(32u<<i))};
+        party.heroes[i] = hero;
+        put_member(0xb00+32*i, hero);
+      }
+      bool disabled = suppress_field_encounters(maps[m], &party, flags, &pursuit);
+      run(0x02d428);
+      CHECK(ram[0xd8b] == (disabled ? 0 : 2) && ram[0xd8a] == (disabled ? 0 : 7));
+      CHECK(ram[0x1b0] == pursuit.battles);
+    }
+}
+
 static void test_frieza_encounters(void) {
   static const WorldPoint island[] = {
     {2047,2688},{2048,2688},{2303,2688},{2304,2688},
@@ -2832,6 +2859,7 @@ int main(int argc, char **argv) {
   test_goku_return_time();
   test_namek_return();
   test_ginyu_arrival();
+  test_encounter_limits();
   test_frieza_encounters();
   test_frieza_arrival();
   test_second_form_return();

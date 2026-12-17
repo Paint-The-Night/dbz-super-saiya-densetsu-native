@@ -288,8 +288,8 @@ y=1278, west to x=1546, south to y=1388 and west to x=1530. Fly
 south to y=1528, east to x=1660, south to y=2560, then east to
 x=2048. Entering the island region reunites Goku with the surviving
 fighters. Damage already dealt to Frieza carries over. The route
-currently ends after this fight. The interruption for taking too
-many battles en route and the ending scenes are still in development.
+currently ends after this fight. Goku’s solo flight is free of random
+encounters. The ending scenes are still in development.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -520,7 +520,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**279,310 bytes come from source.** The build copies 769,266 bytes from
+**279,426 bytes come from source.** The build copies 769,150 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
