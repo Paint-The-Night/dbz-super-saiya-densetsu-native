@@ -4,6 +4,7 @@
 #include "graphics.h"
 #include "melee_art.inc"
 #include "beam_art.inc"
+#include "burst_art.inc"
 #include "landing.h"
 #include "portraits.h"
 #include "sprites.h"
@@ -2012,13 +2013,167 @@ bool can_draw_beam_flight(const MeleeScene *scene) {
          fighter_stats[scene->hero].school < COUNT(suit_symbols) &&
          fighter_stats[scene->enemy].school < COUNT(suit_symbols) &&
          fighter_sprites[scene->enemy].colors && fighter_pose_layout(fighter_sprites[scene->enemy].sheet,0) &&
+         fighter_pose_layout(fighter_sprites[scene->enemy].sheet,3) &&
          battle_card_tiles(card,scene->heroCard) && battle_card_tiles(card,scene->enemyCard);
+}
+
+/* After the second flash the palette pauses during changes of the
+ * explosion layout. Each entry marks the next rotation of the four inks. */
+static unsigned burst_phase(unsigned tick) {
+  if(tick >= 214) return 1;
+  if(tick >= 120) return ((tick-119-(tick >= 185))/2+3)%4;
+  if(tick < 62) return tick < 50 ? tick/2%4 : 0;
+  static const unsigned steps[] = {
+    64,66,68,72,74,76,79,81,84,86,88,91,93,97,99,101,104,106,109,117,119
+  };
+  unsigned phase = 2;
+  for(unsigned i = 0; i < COUNT(steps) && tick >= steps[i]; i++) phase++;
+  return phase%4;
+}
+
+static void beam_burst(uint8_t screen[][256][3], unsigned tick) {
+  memset(screen[0],0,sizeof screen[0]);
+  if(tick >= 51 && tick < 62) {
+    memset(screen[1],255,167*sizeof screen[0]);
+    return;
+  }
+  const uint16_t *map = NULL;
+  unsigned width = 32;
+  int shift = 0;
+  if(tick < 51) {
+    if((tick >= 8 && (tick-8)%12 < 6) || tick == 50) map = raysMap;
+    else { map = orbMap; width = 10; }
+  } else if(tick < 119) {
+    if(tick < 66 || (tick >= 85 && tick < 91) || tick >= 116) {
+      map = smallBurstMap;
+      width = 12;
+    } else if((tick >= 73 && tick < 79) || (tick >= 98 && tick < 104)) {
+      map = largeBurstMap;
+    } else {
+      map = middleBurstMap;
+      width = 16;
+      if((tick >= 66 && tick < 72) || tick >= 106) shift = -2;
+      if((tick >= 81 && tick < 85) || (tick >= 91 && tick < 97)) shift = 2;
+    }
+  }
+  static const unsigned red[] = {0x0010,0x029f,0x015f,0x001f};
+  unsigned phase = burst_phase(tick);
+  bool white = tick < 51 ? map == raysMap && phase < 2 : phase < 2;
+  unsigned gold[] = {0,white ? 0x7fff : 0x5fff,0x1fff,0x1f3f};
+  for(unsigned y = 1; y < 168; y++) {
+    unsigned v = y+shift;
+    unsigned row = width == 32 ? y/8 : v/8+width/2-12;
+    for(unsigned x = 0; x < 256; x++) {
+      unsigned column = x/8+width/2-16;
+      unsigned ink = map && row < width && column < width ?
+        beam_ink(burstTiles,map[row*width+column],x,v) : 0;
+      unsigned bg = beam_ink(radialTiles,radialMap[y/8*32+x/8],x,y);
+      color_pixel(screen[y][x],ink ? gold[ink] : red[(bg+4-phase)%4]);
+    }
+  }
+}
+
+typedef enum { LARGE_PUFF, SMALL_PUFF, WISP, FADING_WISP } PuffSize;
+typedef struct { unsigned start, x, y; PuffSize size; } SmokePuff;
+
+static void smoke_tile(uint8_t screen[][256][3], unsigned tile, unsigned x, unsigned y) {
+  static const unsigned gray[] = {0,0x7fff,0x6739,0x5294,0x7fff};
+  for(unsigned v = 0; v < 8; v++)
+    for(unsigned u = 0; u < 8; u++) {
+      unsigned ink = beam_ink(smokeTiles,tile,u,v);
+      if(ink && ink < COUNT(gray)) color_pixel(screen[y+v][x+u],gray[ink]);
+    }
+}
+
+static void smoke_puff(uint8_t screen[][256][3], const SmokePuff *track, unsigned count, unsigned age) {
+  while(count > 1 && track[1].start <= age) { track++; count--; }
+  static const unsigned tiles[] = {0,106,107,108,109,110,111,122,123,124,125,126,127,128,129,0};
+  unsigned size = 4u >> track->size;
+  if(!size) size = 1;
+  for(unsigned i = 0; i < size*size; i++) {
+    unsigned tile = track->size == LARGE_PUFF ? tiles[i] :
+                    track->size == SMALL_PUFF ? 130+i : track->size == WISP ? 134 : 135;
+    if(tile) smoke_tile(screen,tile,track->x-size*4+i%size*8,track->y-size*4+i/size*8);
+  }
+}
+
+/* The central cloud contracts every eight frames. The two smaller
+ * puffs use the positions seen in the Kaiwareman encounter. */
+static void beam_smoke(uint8_t screen[][256][3], unsigned age) {
+  static const SmokePuff front[] = {
+    {0,149,118,LARGE_PUFF},
+    {5,113,88,LARGE_PUFF},
+    {12,113,76,LARGE_PUFF},
+    {15,105,110,LARGE_PUFF},
+    {20,105,81,LARGE_PUFF},
+    {24,149,115,LARGE_PUFF},
+    {30,111,79,WISP},
+    {32,148,74,FADING_WISP},
+    {33,136,113,FADING_WISP},
+    {37,141,76,LARGE_PUFF},
+    {40,119,86,WISP},
+    {45,139,82,WISP},
+    {46,146,74,SMALL_PUFF},
+    {47,140,112,FADING_WISP},
+    {54,144,86,FADING_WISP},
+    {59,119,84,WISP},
+    {62,150,79,SMALL_PUFF},
+  };
+  static const SmokePuff back[] = {
+    {0,115,84,WISP},
+    {3,150,114,SMALL_PUFF},
+    {4,150,86,SMALL_PUFF},
+    {9,136,106,FADING_WISP},
+    {10,114,80,SMALL_PUFF},
+    {17,118,74,SMALL_PUFF},
+    {18,144,119,FADING_WISP},
+    {20,119,119,WISP},
+    {22,140,75,FADING_WISP},
+    {28,140,82,FADING_WISP},
+    {29,140,118,FADING_WISP},
+    {34,108,108,FADING_WISP},
+    {37,107,106,WISP},
+    {38,141,80,LARGE_PUFF},
+    {45,137,80,LARGE_PUFF},
+    {52,107,115,WISP},
+    {58,117,109,LARGE_PUFF},
+  };
+  unsigned phase = age/8%3, width = 4-phase;
+  unsigned left = 128-width*8, top = 97-width*8;
+  for(unsigned i = 0; i < width*width; i++) {
+    unsigned block = (phase == 0 ? 0 : phase == 1 ? 16 : 25)+i;
+    unsigned tile = block/8*32+block%8*2;
+    for(unsigned j = 0; j < 4; j++)
+      smoke_tile(screen,tile+j%2+j/2*16,left+i%width*16+j%2*8,top+i/width*16+j/2*8);
+  }
+  smoke_puff(screen,back,COUNT(back),age);
+  smoke_puff(screen,front,COUNT(front),age);
+}
+
+enum { BEAM_RESULT = 142+120+95, BEAM_TEXT = BEAM_RESULT+9 };
+
+unsigned beam_flight_duration(const MeleeScene *scene) {
+  if(!scene) return 0;
+  unsigned fast = fast_age(BEAM_TEXT,scene->confirmTick);
+  return BEAM_TEXT+result_message_frames(scene->enemy,scene->damage,false,fast)+60+11;
+}
+
+bool accelerate_beam_message(MeleeScene *scene, unsigned tick) {
+  if(!scene || scene->confirmTick || tick+3 < BEAM_TEXT ||
+     tick >= beam_flight_duration(scene)-71) return false;
+  scene->confirmTick = tick;
+  return true;
 }
 
 bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
                       const MeleeScene *scene, AttackPanel panel, unsigned tick) {
-  if(!screen || !font || !scene || tick >= BEAM_FLIGHT_FRAMES) return false;
-  if(tick >= 101) {
+  if(!screen || !font || !scene || tick >= beam_flight_duration(scene)) return false;
+  if(tick >= 142) {
+    unsigned age = tick-142;
+    beam_burst(screen,age);
+    if(age >= 120 && age < 183) beam_smoke(screen,age-120);
+    if(age >= 185 && !paint_pose(screen,scene->enemy,3,120,96,true,false,false,15)) return false;
+  } else if(tick >= 101) {
     memset(screen[0],0,sizeof screen[0]);
     memset(screen[1],255,167*sizeof screen[0]);
   } else {
@@ -2034,6 +2189,12 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
       int x = tick < 91 ? 118+6*(91-(int)tick) : 118;
       if(!paint_pose(screen,scene->enemy,0,x,96,true,false,false,15)) return false;
     }
+  }
+  if(tick >= BEAM_RESULT) {
+    unsigned fast = fast_age(BEAM_TEXT,scene->confirmTick);
+    bool message = tick < beam_flight_duration(scene)-11;
+    if(!damage_panel(screen,font,scene->enemy,scene->damage,tick-BEAM_RESULT+97,fast,message,false)) return false;
+    return tick != BEAM_RESULT || status_portraits(screen,scene);
   }
   return tick < 2 ? draw_attack_panel(screen,font,panel,UINT32_MAX,false) :
                     status_panel(screen,font,scene);

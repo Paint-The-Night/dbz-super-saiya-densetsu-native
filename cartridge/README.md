@@ -275,13 +275,16 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0C:8000–C3FF | 060000–0643FF | 17,408 | 21 outdoor and 13 indoor pages |
 | $0C:C600–C9FF | 064600–0649FF | 1,024 | Two indoor pages |
 | Multiple ranges in $0C | landscape.c | 2,208 | Seven room and ten outdoor color schemes plus one animation palette |
+| $0C:DB00–E152 | 065B00–066152 | 1,619 | 136 four-bit smoke tiles |
 | $0C:E194–E49F | 066194–06649F | 780 | 92 energy effect tiles |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:8269–829D | 068269–06829D | 53 | Action rates for 105 fighter records |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
 | $0E:8000–867B | 070000–07067B | 1,660 | 157 two-bit tiles for the travelling Kamehameha |
+| $0E:91F0–997C | 0711F0–07197C | 1,933 | 238 two-bit explosion tiles |
 | $0E:A1F0–A6EA | 0721F0–0726EA | 1,275 | 110 two-bit combat effect tiles, including the rush aura |
+| $0E:A6EB–B1E2 | 0726EB–0731E2 | 2,808 | 374 two-bit radial background tiles |
 | $0E:BA2C–BAC2 | 073A2C–073AC2 | 151 | 28 diagonal speed-line tiles |
 | $0E:BAC3–C57B | 073AC3–07457B | 2,745 | 288 spray and debris tiles |
 | $0E:D7B5–DDC5 | 0757B5–075DC5 | 1,553 | 136 cliff base tiles |
@@ -300,6 +303,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $10:8A5D–8A64 | 080A5D–080A64 | 8 | Cliff base colors |
 | $10:8A7D–8A9C | 080A7D–080A9C | 32 | Earth rock palette |
 | $10:8A9D–8ABC | 080A9D–080ABC | 32 | Namek rock palette |
+| $10:9693–9824 | 081693–081824 | 402 | Large explosion layout |
+| $10:9B69–9CF6 | 081B69–081CF6 | 398 | Explosion rays layout |
 | $11:C000–CC44 | 08C000–08CC44 | 3,141 | 256 shoreline tiles |
 | $11:CC45–D690 | 08CC45–08D690 | 2,636 | 243 sky tiles |
 | $11:D691–DB47 | 08D691–08DB47 | 1,207 | 115 tiles for King Kai’s house and lawn |
@@ -329,6 +334,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
 | $16:872A–FF46 | 0B072A–0B7F46 | 30,749 | 34 portrait pairs |
 | $17:86AC–87FA | 0B86AC–0B87FA | 335 | Follow-up speed lines, 22 rows of sky tiles |
+| $17:87FB–8AE9 | 0B87FB–0B8AE9 | 751 | Radial background layout |
 | $17:9033–91D3 | 0B9033–0B91D3 | 417 | Diagonal speed-line layout, 22 rows |
 | $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |
 | $1C:806C–8135 | 0E006C–0E0135 | 202 | reactions.s, multiply 24-bit power by a 16-bit factor |
@@ -361,7 +367,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The output contains 16,781 bytes of assembled code and local tables, 60
-header and vector bytes, and 618,242 bytes produced by C. The same definitions drive the
+header and vector bytes, and 626,153 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

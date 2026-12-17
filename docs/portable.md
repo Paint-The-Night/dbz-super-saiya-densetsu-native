@@ -337,12 +337,21 @@ with the pre-attack stats. The defender enters from the right on
 the second pass and stops at x = 118. A white flash covers the top
 of the screen for 41 frames while the cards stay visible.
 
-The Earth sea test continues through frame 4965 against Kaiwareman,
-checking all 142 additional frames. The ROM override retained the
-ordinary attack cards, so the comparison substitutes those two cards
-after separately checking the menu-selected card and Ki balance.
-Misses and guards currently stop after release. The explosion and
-defender reaction after the white flash are still pending.
+The impact starts at frame 4966. Two foreground layers alternate
+over a four-color radial background. The second flash lasts 11 frames.
+The explosion changes size before a 63-frame smoke effect. The main
+cloud contracts every eight frames. The smaller puffs follow positions
+from this particular encounter. Pose 3 shows the stunned defender
+as the background stops cycling and the damage window replaces the cards.
+
+The Earth sea test continues against Kaiwareman through frame 5276
+with confirm at frame 5196, or 5285 without confirm during the message.
+The ROM override kept the ordinary attack cards and 37 damage, so
+the comparison substitutes those display values after checking the
+menu-selected card and Ki balance. The player uses the resolved damage.
+The two timings cover another 453 and 462 frames respectively.
+Misses and guards currently stop after release. The return to the
+battlefield and knockout variations still need separate verification.
 Kaioken Kamehameha uses a different sequence.
 
 #### Group attacks

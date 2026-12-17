@@ -235,7 +235,7 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
           .enemyHp=health->opponents[opponent], .enemyMaxHp=b->encounter.enemies.slots[opponent].maxHp,
           .grade=b->last.damage.grade, .damage=b->last.damage.damage
         };
-        if(can_draw_beam_flight(&b->melee)) b->beamFlightFrames = BEAM_FLIGHT_FRAMES;
+        if(can_draw_beam_flight(&b->melee)) b->beamFlightFrames = beam_flight_duration(&b->melee);
       }
     }
   }
@@ -317,7 +317,14 @@ static bool accelerate_message(FieldBattle *b, unsigned now) {
     b->meleeFrames = melee_duration(&b->melee)-tick;
     return true;
   }
-  if(b->beamFrames || b->beamFlightFrames || b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
+  if(b->beamFrames) return false;
+  if(b->beamFlightFrames) {
+    unsigned tick = beam_flight_duration(&b->melee)-b->beamFlightFrames+1;
+    if(!accelerate_beam_message(&b->melee,tick)) return false;
+    b->beamFlightFrames = beam_flight_duration(&b->melee)-tick;
+    return true;
+  }
+  if(b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
   if(b->rushFrames) {
     unsigned tick = follow_rush_duration(&b->rush)-b->rushFrames+1;
     if(!accelerate_rush_message(&b->rush,tick)) return false;

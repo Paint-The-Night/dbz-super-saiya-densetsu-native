@@ -217,7 +217,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
                            KAMEHAMEHA_FRAMES-b->beamFrames);
   if(b->beamFlightFrames)
     return draw_beam_flight(screen,&game->font,&b->melee,b->attackPanel,
-                            BEAM_FLIGHT_FRAMES-b->beamFlightFrames);
+                            beam_flight_duration(&b->melee)-b->beamFlightFrames);
   if(b->meleeFrames)
     return draw_melee(screen,&game->pursuit.tiles,&b->landing,&game->font,&b->melee,
                       melee_duration(&b->melee)-b->meleeFrames);

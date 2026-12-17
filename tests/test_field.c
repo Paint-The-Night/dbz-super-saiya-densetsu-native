@@ -2949,7 +2949,7 @@ static void test_kamehameha(void) {
   for(unsigned i = 0; i < 4; i++) CHECK(step_field_game(&game,confirm));
   CHECK(b->last.move.id == 5);
   CHECK(b->beamFrames == KAMEHAMEHA_FRAMES && b->introFrames == 127);
-  CHECK(b->beamFlightFrames == BEAM_FLIGHT_FRAMES);
+  CHECK(b->beamFlightFrames == beam_flight_duration(&b->melee));
   CHECK(b->melee.hp == 80 && b->melee.ki == 12 && b->melee.power == 416);
   CHECK(b->melee.enemy == F_KAIWAREMAN && b->melee.enemyHp == 45 && b->melee.enemyMaxHp == 45);
   CHECK(b->melee.heroCard.attack == 8);
@@ -2965,12 +2965,18 @@ static void test_kamehameha(void) {
                                     "11b8f289cd72682816c1b2c48c18dabc093d2e5ec4b3de2bc27be418b2ef7848";
     check_sequence_input(&trial,484,i%2 ? 0 : 56,expected);
     CHECK(!trial.battle.introFrames && !trial.battle.beamFrames);
-    CHECK(trial.battle.beamFlightFrames == BEAM_FLIGHT_FRAMES);
-    if(i == 0) {
+    CHECK(trial.battle.beamFlightFrames == beam_flight_duration(&b->melee));
+    if(i < 2) {
       /* The forced move in the capture retained the ordinary attack cards. */
       trial.battle.melee.heroCard = (BattleCard){5,5,1};
       trial.battle.melee.enemyCard = (BattleCard){1,2,4};
-      check_sequence(&trial,142,"ce9aa2073dd9baace44c6a7650105b9b1a56f143fd38c1f0a517201876705702");
+      trial.battle.melee.damage = 37;
+      trial.battle.beamFlightFrames = beam_flight_duration(&trial.battle.melee);
+      CHECK(trial.battle.beamFlightFrames == 462);
+      if(i == 0)
+        check_sequence_input(&trial,453,372,"d8e009bea341c7f08d9c96bf14eabc2e34715b83c24eb65f2a3a4e9a4afef915");
+      else
+        check_sequence(&trial,462,"939034bd3e0f61be863ca38841dc759fa646002abc868329bc4b986a7b978fbe");
       CHECK(!trial.battle.beamFlightFrames);
     }
     CHECK(!memcmp(&trial.battle.rng,&b->rng,sizeof b->rng));

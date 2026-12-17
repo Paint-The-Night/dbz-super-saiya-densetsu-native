@@ -288,7 +288,7 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   }
   out[23] = (Section){0x802bd,sizeof gradients,(const uint8_t *)gradients};
   out[24] = pack_rush_backdrop();
-  SpriteTile beam[BEAM_TILES];
+  SpriteTile beam[RADIAL_TILES];
   static uint8_t diagonal[PACKED_CAPACITY(DIAGONAL_TILES*16)];
   static uint8_t blast[PACKED_CAPACITY(BEAM_TILES*16)];
   for(unsigned i = 0; i < DIAGONAL_TILES; i++)
@@ -310,6 +310,32 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   for(unsigned i = 0; i < PROJECTILE_TILES; i++)
     if(!read_indexed_tile(beam[i],(const char *)projectileTiles[i],9)) return false;
   out[28] = (Section){0x70000,compress_tiles(beam,PROJECTILE_TILES,2,projectile),projectile};
-  return out[25].length && out[26].length && out[27].length && out[28].length &&
+  static uint8_t burst[PACKED_CAPACITY(BURST_TILES*16)], radial[PACKED_CAPACITY(RADIAL_TILES*16)];
+  for(unsigned i = 0; i < BURST_TILES; i++)
+    if(!read_indexed_tile(beam[i],(const char *)burstTiles[i],9)) return false;
+  out[29] = (Section){0x711f0,compress_tiles(beam,BURST_TILES,2,burst),burst};
+  for(unsigned i = 0; i < RADIAL_TILES; i++)
+    if(!read_indexed_tile(beam[i],(const char *)radialTiles[i],9)) return false;
+  out[30] = (Section){0x726eb,compress_tiles(beam,RADIAL_TILES,2,radial),radial};
+  const uint16_t *burstMaps[] = {radialMap,raysMap,largeBurstMap};
+  const size_t sizes[] = {sizeof radialMap,sizeof raysMap,sizeof largeBurstMap};
+  const unsigned addresses[] = {0xb87fb,0x81b69,0x81693};
+  static uint8_t packedMaps[3][PACKED_CAPACITY(sizeof raysMap)];
+  for(unsigned i = 0; i < 3; i++) {
+    uint8_t bytes[sizeof raysMap];
+    for(unsigned j = 0; j < sizes[i]/2; j++) {
+      unsigned index = j/8*16+j%8;
+      bytes[index] = burstMaps[i][j];
+      bytes[index+8] = burstMaps[i][j]>>8;
+    }
+    size_t length = pack_graphics(bytes,sizes[i],packedMaps[i]);
+    if(!length) return false;
+    out[31+i] = (Section){addresses[i],length,packedMaps[i]};
+  }
+  static uint8_t smoke[PACKED_CAPACITY(SMOKE_TILES*32)];
+  for(unsigned i = 0; i < SMOKE_TILES; i++)
+    if(!read_indexed_tile(beam[i],(const char *)smokeTiles[i],9)) return false;
+  out[34] = (Section){0x65b00,compress_tiles(beam,SMOKE_TILES,4,smoke),smoke};
+  return out[34].length && out[29].length && out[30].length && out[25].length && out[26].length && out[27].length && out[28].length &&
          out[24].length && out[20].length && pack_combinations(out+18);
 }
