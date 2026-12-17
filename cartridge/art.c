@@ -45,8 +45,9 @@ static Section section(unsigned address, size_t length, const uint8_t *bytes) {
 size_t pack_sprite_sections(Section *sections) {
   static uint8_t shapes[0x12a94-0x12597], entries[REV1_ENEMIES*4];
   static uint8_t palettes[COLOR_SET_COUNT][32], compressed[TILE_BLOCK_COUNT][MAX_PACKED];
-  static uint8_t lists[SHEET_COUNT][2*(MAX_POSE_BLOCKS+1)], pointers[SHEET_COUNT][3];
-  static uint8_t hits[2][SHEET_COUNT][3], parts[2][SHEET_COUNT][6];
+  static uint8_t lists[DRAWING_COUNT][2*(MAX_POSE_BLOCKS+1)], pointers[SHEET_COUNT][3*SHEET_SLOTS];
+  static uint8_t directory[6*SHEET_COUNT];
+  unsigned sources[DRAWING_COUNT] = {0};
   unsigned shapeAddress[SHAPE_COUNT] = {0};
   size_t cursor = 2*REV1_ENEMIES, count = 0;
   for(unsigned i = 1; i < SHAPE_COUNT; i++) {
@@ -84,46 +85,50 @@ size_t pack_sprite_sections(Section *sections) {
     sections[count++] = section(tile_address[i], size, compressed[i]);
   }
 
-  /* Entry 23 selects the standing list. Alternate Gohan and Vegeta
-   * sheets reuse the original pointer and list, so emit each once. */
-  for(unsigned i = 0; i < SHEET_COUNT; i++) {
-    if(!standing_address[i].list) continue;
-    /* Sideways and falling poses use either a direct pointer or a
-     * bank-local list of two blocks followed by a zero terminator. */
-    for(unsigned k = 0; k < 2; k++) {
-      const FighterPose *pose = k ? &falling_poses[i] : &crash_poses[i];
-      unsigned source = k ? falling_lists[i] : crash_lists[i];
-      if(source) {
-        if(pose->count != 2) return 0;
-        for(unsigned j = 0; j < 2; j++) {
-          unsigned block = tile_address[pose->blocks[j]];
-          if((block>>16) != (source>>16)) return 0;
-          write16(parts[k][i]+2*j,block);
-        }
-        sections[count++] = section(source,6,parts[k][i]);
-      } else {
-        if(pose->count != 1) return 0;
-        source = tile_address[pose->blocks[0]];
-      }
-      write16(hits[k][i],source);
-      hits[k][i][2] = source>>16;
-      sections[count++] = section(standing_address[i].table+(3+k)*3,3,hits[k][i]);
-    }
-    const FighterPose *pose = &standing_poses[i];
-    unsigned list = standing_address[i].list;
+  /* A single block is addressed directly. Multi-part drawings use a
+   * zero-terminated list of pointers in the same bank as the blocks. */
+  for(unsigned i = 1; i < DRAWING_COUNT; i++) {
+    const FighterPose *pose = &drawings[i];
     if(!pose->count || pose->count > MAX_POSE_BLOCKS) return 0;
-    write16(pointers[i], list);
-    pointers[i][2] = list>>16;
-    sections[count++] = section(standing_address[i].table+23*3, 3, pointers[i]);
+    unsigned list = pose_lists[i];
+    if((pose->count > 1) != (list != 0)) return 0;
     for(unsigned j = 0; j < pose->count; j++) {
       if(pose->blocks[j] >= TILE_BLOCK_COUNT) return 0;
-      unsigned tile = tile_address[pose->blocks[j]];
-      if((tile>>16) != (list>>16)) return 0;
-      write16(lists[i]+2*j, tile);
+      unsigned block = tile_address[pose->blocks[j]];
+      if(!list) sources[i] = block;
+      else {
+        if((block>>16) != (list>>16)) return 0;
+        write16(lists[i]+2*j,block);
+      }
     }
-    write16(lists[i]+2*pose->count, 0);
-    sections[count++] = section(list, 2*(pose->count+1), lists[i]);
+    if(list) {
+      sources[i] = list;
+      write16(lists[i]+2*pose->count,0);
+      sections[count++] = section(list,2*(pose->count+1),lists[i]);
+    }
   }
+  for(unsigned i = 0; i < SHEET_COUNT; i++) {
+    unsigned sheet = base_fighter_sheet(i);
+    unsigned tiles = sheet_address[sheet], layout = layout_address[sheet];
+    if(!tiles || !layout) return 0;
+    write16(directory+6*i,tiles);
+    directory[6*i+2] = tiles>>16;
+    write16(directory+6*i+3,layout);
+    directory[6*i+5] = layout>>16;
+    if(sheet != i) continue;
+    unsigned size = 0;
+    for(unsigned j = 0; j < SHEET_SLOTS; j++) {
+      unsigned drawing = fighter_sheets[i][j];
+      if(!drawing) continue;
+      if(drawing >= DRAWING_COUNT || size != 3*j || !sheet_address[i]) return 0;
+      write16(pointers[i]+size,sources[drawing]);
+      pointers[i][size+2] = sources[drawing]>>16;
+      size += 3;
+    }
+    if(!size) return 0;
+    sections[count++] = section(tiles,size,pointers[i]);
+  }
+  sections[count++] = section(0x158060,sizeof directory,directory);
   return count;
 }
 

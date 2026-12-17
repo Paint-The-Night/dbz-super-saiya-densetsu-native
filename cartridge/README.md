@@ -259,11 +259,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:E5A2–E7BC | 09E5A2–09E7BC | 539 | 27 star tiles |
 | $13:E92A–E9C8 | 09E92A–09E9C8 | 159 | Snake Way and cloud tiles |
 | $13:E9C9–EA48 | 09E9C9–09EA48 | 128 | Snake Way palettes |
+| $15:8060–8125 | 0A8060–0A8125 | 198 | 33 pairs of pointers to fighter sheets and layouts |
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
 | $16:872A–FF46 | 0B072A–0B7F46 | 30,749 | 34 portrait pairs |
-| $1C:821F–8233 | 0E021F–0E0233 | 21 | Seven Goku pose pointers |
-| $1C:9000–91BD | 0E1000–0E11BD | 446 | Flying Goku on Snake Way |
-| $1C:A920–B6C5 | 0E2920–0E36C5 | 3,494 | Compressed Goku poses for the recap |
+| $1C:81D1–8BBD | 0E01D1–0E0BBD | 2,541 | 847 drawing pointers across 31 sheets |
 | $1D:85F1–8608 | 0E85F1–0E8608 | 24 | Battle landscape pointers for the Namek shore |
 | $1D:8621–8638 | 0E8621–0E8638 | 24 | Battle landscape pointers for the Namek hills |
 | $1D:8651–8668 | 0E8651–0E8668 | 24 | Battle landscape pointers for rocky Namek terrain |
@@ -279,18 +278,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
 | Multiple banks | sprite_addresses.inc | 1,888 | 59 fighter palettes |
-| Multiple banks | sprite_addresses.inc | 84 | 28 standing pose pointers |
-| Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
-| Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed standing blocks containing 714 tiles |
-| Multiple banks | sprite_addresses.inc | 84 | 28 sideways pose pointers |
-| Multiple banks | sprite_addresses.inc | 24 | Four lists of paired sideways blocks |
-| Multiple banks | sprite_addresses.inc | 11,468 | 30 compressed sideways blocks containing 490 tiles |
-| Multiple banks | sprite_addresses.inc | 84 | 28 falling pose pointers |
-| Multiple banks | sprite_addresses.inc | 24 | Four lists of paired blocks for Piccolo, Nail, Appule and Cui |
-| Multiple banks | sprite_addresses.inc | 11,678 | 30 compressed falling blocks containing 490 tiles |
+| Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
+| Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 380,325 bytes produced by C. The same definitions drive the
+header and vector bytes, and 578,603 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

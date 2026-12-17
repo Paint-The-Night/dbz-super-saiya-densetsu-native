@@ -1,6 +1,7 @@
 #include "battle_screen.h"
 #include "field_art.h"
 #include "actors.h"
+#include "sprites.h"
 #include "graphics.h"
 #include <string.h>
 
@@ -284,7 +285,7 @@ const uint16_t road_colors[2][8] = {
 
 bool load_snake_way(uint8_t road[11][8][8], uint8_t goku[17][8][8]) {
   return road && goku && load_strips(road, 11, 4, snake_way, 2) &&
-         load_strips(goku, 17, 16, flying_goku, 3);
+         read_sprite_block(GOKU_FLIGHT,goku,17) == 17;
 }
 
 #define RGB(r,g,b) ((r) | ((g)<<5) | ((b)<<10))

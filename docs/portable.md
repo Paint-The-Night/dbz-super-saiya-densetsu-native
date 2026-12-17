@@ -88,6 +88,16 @@ The angle table determines the direction of entry and how far the attacker
 turns. Seven styles use black speed lines against the bright background.
 Ordinary strikes and counters still use the battle results panel.
 
+The 33 entries in the fighter directory select 31 sets of tile data.
+The alternate Gohan and Vegeta entries share their base sheets. In
+`src/engine/fighter_sheets.inc`, 847 slots select 661 drawings. Each
+drawing in `fighter_poses.inc` names one or more blocks in tile order.
+`read_fighter_pose` joins these blocks without needing cartridge addresses.
+Goku’s flight on Snake Way uses slot 2. Slots 26 through 32 share his
+turn in the opening recap. The graphics test compares each decoded tile
+with the corresponding pixels from the original sheet directory.
+The animation scripts still determine which slots to show and when.
+
 Grade-four basic hits can trigger a 97-frame camera dive before the
 follow-up. `src/engine/impact.c` selects a view from the current map,
 the upper left cell of the player’s 32-pixel square and the attack

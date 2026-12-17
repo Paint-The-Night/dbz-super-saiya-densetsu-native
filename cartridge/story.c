@@ -369,14 +369,13 @@ bool pack_story(Section out[STORY_SECTIONS]) {
     narration[5*NARRATION_COUNT+i] = line->event;
   }
   out[6] = (Section){0x25937, sizeof narration, narration};
-  static uint8_t hero[PACKED_CAPACITY(17*32)], path[PACKED_CAPACITY(11*16)], colors[2][64];
+  static uint8_t path[PACKED_CAPACITY(11*16)], colors[2][64];
   SpriteTile road[11], goku[17];
   if(!load_snake_way(road, goku)) return false;
-  out[7] = (Section){0xe1000, compress_tiles(goku, 17, 4, hero), hero};
-  out[8] = (Section){0x9e92a, compress_tiles(road, 11, 2, path), path};
+  out[7] = (Section){0x9e92a, compress_tiles(road, 11, 2, path), path};
   for(unsigned i = 0; i < 2; i++)
     for(unsigned j = 0; j < 8; j++) word(colors[i]+2*j, road_colors[i][j]);
-  out[9] = (Section){0x9e9c9, sizeof colors, &colors[0][0]};
-  return pack_chase(out+10) && pack_pursuit(out+13) && pack_village(out+25) &&
-         pack_capsule(out+31) && pack_landing(out+36);
+  out[8] = (Section){0x9e9c9, sizeof colors, &colors[0][0]};
+  return pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
+         pack_capsule(out+30) && pack_landing(out+35);
 }

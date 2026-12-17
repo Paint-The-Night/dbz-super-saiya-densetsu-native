@@ -51,10 +51,7 @@ LandingStage landing_stage(ImpactView view, unsigned page) {
 
 static unsigned fall_sheet(unsigned fighter) {
   if(fighter >= REV1_ENEMIES || !fighter_sprites[fighter].colors) return SHEET_COUNT;
-  unsigned sheet = fighter_sprites[fighter].sheet;
-  if(sheet == SHEET_GOHAN16) return SHEET_GOHAN;
-  if(sheet == SHEET_VEGETA17) return SHEET_VEGETA;
-  return sheet;
+  return base_fighter_sheet(fighter_sprites[fighter].sheet);
 }
 
 static unsigned fall_delay(unsigned sheet, bool allyTarget, bool kai) {
@@ -165,16 +162,6 @@ static void draw_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
   }
 }
 
-static bool read_pose(SpriteTile *pixels, const FighterPose *pose, unsigned needed) {
-  unsigned used = 0;
-  for(unsigned i = 0; i < pose->count; i++) {
-    unsigned count = read_sprite_block(pose->blocks[i],pixels+used,MAX_BLOCK_TILES-used);
-    if(!count) return false;
-    used += count;
-  }
-  return used >= needed;
-}
-
 /* Alternate roster entries can keep the drawing but change its shadow. */
 static bool wide_shadow(unsigned sheet, unsigned fighter) {
   return fallLayouts[sheet].wideShadow || fighter == F_FRIEZA78 ||
@@ -184,10 +171,9 @@ static bool wide_shadow(unsigned sheet, unsigned fighter) {
 static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
                       unsigned fighter, unsigned sheet, bool allyTarget, int tick) {
   const FallLayout *layout = &fallLayouts[sheet];
-  const FighterPose *pose = &falling_poses[sheet];
   const uint16_t *colors = fighter_colors[fighter_sprites[fighter].colors];
   SpriteTile pixels[MAX_BLOCK_TILES];
-  if(!read_pose(pixels,pose,layout->count)) return false;
+  if(read_fighter_pose(sheet,POSE_FALL,pixels,MAX_BLOCK_TILES) < layout->count) return false;
   bool wide = wide_shadow(sheet,fighter);
   if(tick >= 17 || (wide && tick == 16)) {
     unsigned width = tick == 16 ? 16 : wide ? 48 : 32;
@@ -422,7 +408,6 @@ static void scatter_rocks(uint8_t screen[][256][3], const CliffTiles *tiles,
 static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                        const LandingArt *art, unsigned fighter, unsigned sheet, bool allyTarget, int tick) {
   const CrashPose *layout = &crashLayouts[sheet];
-  const FighterPose *pose = &crash_poses[sheet];
   const uint16_t *colors = fighter_colors[fighter_sprites[fighter].colors];
   const CliffTiles *cliff = &tiles->cliff;
   /* Pan toward the cliff, then shake by one step every four frames. */
@@ -457,7 +442,7 @@ static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const 
       if(ink && column >= 0 && column < 256) color_pixel(screen[y][column],cliffBaseColors[ink]);
     }
   SpriteTile pixels[MAX_BLOCK_TILES];
-  if(!read_pose(pixels,pose,layout->count)) return false;
+  if(read_fighter_pose(sheet,POSE_CRASH,pixels,MAX_BLOCK_TILES) < layout->count) return false;
   for(unsigned i = 0; i < layout->count; i++) {
     int x = layout->parts[i].x+shift;
     if(allyTarget) x = 248-x;

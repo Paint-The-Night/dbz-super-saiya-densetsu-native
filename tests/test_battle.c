@@ -75,6 +75,33 @@ static void test_sprites(void) {
   CHECK(read_sprite_block(TILES_GOKU_1, tiles, 3) == 3);
 }
 
+static void test_fighter_poses(void) {
+  SpriteTile tiles[MAX_POSE_TILES];
+  unsigned slots = 0, largest = 0;
+  bool seen[DRAWING_COUNT] = {false};
+  for(unsigned sheet = 0; sheet < SHEET_COUNT; sheet++) {
+    if(sheet != base_fighter_sheet(sheet)) continue;
+    for(unsigned slot = 0; slot < SHEET_SLOTS; slot++) {
+      unsigned drawing = fighter_sheets[sheet][slot];
+      unsigned size = read_fighter_pose(sheet,slot,tiles,MAX_POSE_TILES);
+      if(!drawing) {
+        CHECK(!size);
+        continue;
+      }
+      CHECK(drawing < DRAWING_COUNT && size && size <= MAX_POSE_TILES);
+      CHECK(!read_fighter_pose(sheet,slot,tiles,size-1));
+      seen[drawing] = true;
+      slots++;
+      if(size > largest) largest = size;
+    }
+  }
+  CHECK(slots == 847 && largest == 69);
+  for(unsigned i = 1; i < DRAWING_COUNT; i++) CHECK(seen[i]);
+  CHECK(!read_fighter_pose(SHEET_COUNT,0,tiles,MAX_POSE_TILES));
+  CHECK(!read_fighter_pose(SHEET_GOKU,SHEET_SLOTS,tiles,MAX_POSE_TILES));
+  CHECK(!read_fighter_pose(SHEET_GOKU,0,NULL,MAX_POSE_TILES));
+}
+
 static void test_profiles(void) {
   EnemyType fighter;
   CHECK(!standard_fighter(&fighter, REV1_ENEMIES));
@@ -452,6 +479,7 @@ int main(void) {
   test_combat();
   test_battle_screen();
   test_sprites();
+  test_fighter_poses();
   test_profiles();
   test_roster();
   test_standard_growth();

@@ -1,5 +1,6 @@
 #include "sprites.h"
 #include "graphics.h"
+#include "recap.h"
 #include <string.h>
 
 /* The tile layout, palette and animation sheet can each be shared
@@ -112,99 +113,14 @@ const FighterSprite fighter_sprites[REV1_ENEMIES] = {
   [F_FRIEZA104] = {SHAPE_FRIEZA4, COLORS_FRIEZA4, SHEET_FRIEZA4},
 };
 
-const FighterPose crash_poses[SHEET_COUNT] = {
-  [SHEET_GOKU] = {1, {CRASH_GOKU}},
-  [SHEET_PICCOLO] = {2, {CRASH_PICCOLO_1, CRASH_PICCOLO_2}},
-  [SHEET_RADITZ] = {1, {CRASH_RADITZ}},
-  [SHEET_KAIWAREMAN] = {1, {CRASH_KAIWAREMAN}},
-  [SHEET_GOHAN] = {1, {CRASH_GOHAN}},
-  [SHEET_KRILLIN] = {1, {CRASH_KRILLIN}},
-  [SHEET_TIEN] = {1, {CRASH_TIEN}},
-  [SHEET_YAMCHA] = {1, {CRASH_YAMCHA}},
-  [SHEET_CHIAOTZU] = {1, {CRASH_CHIAOTZU}},
-  [SHEET_NAPPA] = {1, {CRASH_NAPPA}},
-  [SHEET_VEGETA] = {1, {CRASH_VEGETA}},
-  [SHEET_APPULE] = {2, {CRASH_APPULE_1, CRASH_APPULE_2}},
-  [SHEET_BANAN] = {1, {CRASH_BANAN}},
-  [SHEET_CUI] = {2, {CRASH_CUI_1, CRASH_APPULE_2}},
-  [SHEET_DODORIA] = {1, {CRASH_DODORIA}},
-  [SHEET_ZARBON] = {1, {CRASH_ZARBON}},
-  [SHEET_ZARBONCHANGED] = {1, {CRASH_ZARBONCHANGED}},
-  [SHEET_NAIL] = {2, {CRASH_PICCOLO_1, CRASH_NAIL_2}},
-  [SHEET_GULDO] = {1, {CRASH_GULDO}},
-  [SHEET_RECOOME] = {1, {CRASH_RECOOME}},
-  [SHEET_BURTER] = {1, {CRASH_BURTER}},
-  [SHEET_JEICE] = {1, {CRASH_JEICE}},
-  [SHEET_GINYU] = {1, {CRASH_GINYU}},
-  [SHEET_KINGKAI] = {1, {CRASH_KINGKAI}},
-  [SHEET_FRIEZA1] = {1, {CRASH_FRIEZA1}},
-  [SHEET_FRIEZA2] = {1, {CRASH_FRIEZA2}},
-  [SHEET_FRIEZA3] = {1, {CRASH_FRIEZA3}},
-  [SHEET_FRIEZA4] = {1, {CRASH_FRIEZA4}},
+const FighterPose drawings[DRAWING_COUNT] = {
+#define POSE(name, ...) [name] = {sizeof((unsigned[]){__VA_ARGS__})/sizeof(unsigned), {__VA_ARGS__}},
+#include "fighter_poses.inc"
+#undef POSE
 };
 
-const FighterPose falling_poses[SHEET_COUNT] = {
-  [SHEET_GOKU] = {1, {FALL_GOKU}},
-  [SHEET_PICCOLO] = {2, {FALL_PICCOLO_1, FALL_PICCOLO_2}},
-  [SHEET_RADITZ] = {1, {FALL_RADITZ}},
-  [SHEET_KAIWAREMAN] = {1, {FALL_KAIWAREMAN}},
-  [SHEET_GOHAN] = {1, {FALL_GOHAN}},
-  [SHEET_KRILLIN] = {1, {FALL_KRILLIN}},
-  [SHEET_TIEN] = {1, {FALL_TIEN}},
-  [SHEET_YAMCHA] = {1, {FALL_YAMCHA}},
-  [SHEET_CHIAOTZU] = {1, {FALL_CHIAOTZU}},
-  [SHEET_NAPPA] = {1, {FALL_NAPPA}},
-  [SHEET_VEGETA] = {1, {FALL_VEGETA}},
-  [SHEET_APPULE] = {2, {FALL_APPULE_1, FALL_APPULE_2}},
-  [SHEET_BANAN] = {1, {FALL_BANAN}},
-  [SHEET_CUI] = {2, {FALL_CUI_1, FALL_APPULE_2}},
-  [SHEET_DODORIA] = {1, {FALL_DODORIA}},
-  [SHEET_ZARBON] = {1, {FALL_ZARBON}},
-  [SHEET_ZARBONCHANGED] = {1, {FALL_ZARBONCHANGED}},
-  [SHEET_NAIL] = {2, {FALL_PICCOLO_1, FALL_NAIL_2}},
-  [SHEET_GULDO] = {1, {FALL_GULDO}},
-  [SHEET_RECOOME] = {1, {FALL_RECOOME}},
-  [SHEET_BURTER] = {1, {FALL_BURTER}},
-  [SHEET_JEICE] = {1, {FALL_JEICE}},
-  [SHEET_GINYU] = {1, {FALL_GINYU}},
-  [SHEET_KINGKAI] = {1, {FALL_KINGKAI}},
-  [SHEET_FRIEZA1] = {1, {FALL_FRIEZA1}},
-  [SHEET_FRIEZA2] = {1, {FALL_FRIEZA2}},
-  [SHEET_FRIEZA3] = {1, {FALL_FRIEZA3}},
-  [SHEET_FRIEZA4] = {1, {FALL_FRIEZA4}},
-};
-
-const FighterPose standing_poses[SHEET_COUNT] = {
-  [SHEET_GOKU] = {5, {TILES_GOKU_1, TILES_GOKU_2, TILES_GOKU_3, TILES_GOKU_4, TILES_GOKU_5}},
-  [SHEET_PICCOLO] = {8, {TILES_PICCOLO_1, TILES_PICCOLO_2, TILES_PICCOLO_3, TILES_PICCOLO_4, TILES_PICCOLO_5, TILES_PICCOLO_6, TILES_PICCOLO_7, TILES_PICCOLO_8}},
-  [SHEET_RADITZ] = {4, {TILES_RADITZ_1, TILES_RADITZ_2, TILES_RADITZ_3, TILES_RADITZ_4}},
-  [SHEET_KAIWAREMAN] = {3, {TILES_KAIWAREMAN_1, TILES_KAIWAREMAN_2, TILES_KAIWAREMAN_3}},
-  [SHEET_GOHAN] = {4, {TILES_GOHAN_1, TILES_GOHAN_2, TILES_GOHAN_3, TILES_GOHAN_4}},
-  [SHEET_KRILLIN] = {4, {TILES_KRILLIN_1, TILES_KRILLIN_2, TILES_KRILLIN_3, TILES_KRILLIN_4}},
-  [SHEET_TIEN] = {4, {TILES_TIEN_1, TILES_TIEN_2, TILES_TIEN_3, TILES_TIEN_4}},
-  [SHEET_YAMCHA] = {4, {TILES_YAMCHA_1, TILES_YAMCHA_2, TILES_YAMCHA_3, TILES_YAMCHA_4}},
-  [SHEET_CHIAOTZU] = {3, {TILES_CHIAOTZU_1, TILES_CHIAOTZU_2, TILES_CHIAOTZU_3}},
-  [SHEET_NAPPA] = {5, {TILES_NAPPA_1, TILES_NAPPA_2, TILES_NAPPA_3, TILES_NAPPA_4, TILES_NAPPA_5}},
-  [SHEET_VEGETA] = {4, {TILES_VEGETA_1, TILES_VEGETA_2, TILES_VEGETA_3, TILES_VEGETA_4}},
-  [SHEET_APPULE] = {5, {TILES_APPULE_1, TILES_APPULE_2, TILES_APPULE_3, TILES_APPULE_4, TILES_APPULE_5}},
-  [SHEET_BANAN] = {4, {TILES_BANAN_1, TILES_BANAN_2, TILES_BANAN_3, TILES_BANAN_4}},
-  [SHEET_CUI] = {5, {TILES_CUI_1, TILES_APPULE_2, TILES_APPULE_3, TILES_APPULE_4, TILES_APPULE_5}},
-  [SHEET_DODORIA] = {5, {TILES_DODORIA_1, TILES_DODORIA_2, TILES_DODORIA_3, TILES_DODORIA_4, TILES_DODORIA_5}},
-  [SHEET_ZARBON] = {4, {TILES_ZARBON_1, TILES_ZARBON_2, TILES_ZARBON_3, TILES_ZARBON_4}},
-  [SHEET_ZARBONCHANGED] = {3, {TILES_ZARBONCHANGED_1, TILES_ZARBONCHANGED_2, TILES_ZARBONCHANGED_3}},
-  [SHEET_NAIL] = {8, {TILES_NAIL_1, TILES_NAIL_2, TILES_PICCOLO_3, TILES_NAIL_4, TILES_PICCOLO_5, TILES_PICCOLO_6, TILES_PICCOLO_7, TILES_PICCOLO_8}},
-  [SHEET_GULDO] = {3, {TILES_GULDO_1, TILES_GULDO_2, TILES_GULDO_3}},
-  [SHEET_RECOOME] = {5, {TILES_RECOOME_1, TILES_RECOOME_2, TILES_RECOOME_3, TILES_RECOOME_4, TILES_RECOOME_5}},
-  [SHEET_BURTER] = {5, {TILES_BURTER_1, TILES_BURTER_2, TILES_BURTER_3, TILES_BURTER_4, TILES_BURTER_5}},
-  [SHEET_JEICE] = {3, {TILES_JEICE_1, TILES_JEICE_2, TILES_JEICE_3}},
-  [SHEET_GINYU] = {5, {TILES_GINYU_1, TILES_GINYU_2, TILES_GINYU_3, TILES_GINYU_4, TILES_GINYU_5}},
-  [SHEET_KINGKAI] = {2, {TILES_KINGKAI_1, TILES_KINGKAI_2}},
-  [SHEET_FRIEZA1] = {6, {TILES_FRIEZA1_1, TILES_FRIEZA1_2, TILES_FRIEZA1_3, TILES_FRIEZA1_4, TILES_FRIEZA1_5, TILES_FRIEZA1_6}},
-  [SHEET_FRIEZA2] = {6, {TILES_FRIEZA2_1, TILES_FRIEZA2_2, TILES_FRIEZA2_3, TILES_FRIEZA2_4, TILES_FRIEZA2_5, TILES_FRIEZA2_6}},
-  [SHEET_FRIEZA3] = {4, {TILES_FRIEZA3_1, TILES_FRIEZA3_2, TILES_FRIEZA3_3, TILES_FRIEZA3_4}},
-  [SHEET_FRIEZA4] = {2, {TILES_FRIEZA4_1, TILES_FRIEZA4_2}},
-  [SHEET_GOHAN16] = {4, {TILES_GOHAN_1, TILES_GOHAN_2, TILES_GOHAN_3, TILES_GOHAN_4}},
-  [SHEET_VEGETA17] = {4, {TILES_VEGETA_1, TILES_VEGETA_2, TILES_VEGETA_3, TILES_VEGETA_4}},
+const uint16_t fighter_sheets[SHEET_COUNT][SHEET_SLOTS] = {
+#include "fighter_sheets.inc"
 };
 
 /* Tile numbers index the concatenated blocks in the standing pose. */
@@ -781,12 +697,59 @@ const uint16_t fighter_colors[COLOR_SET_COUNT][16] = {
 
 static const char *const pixel_rows[TILE_BLOCK_COUNT][8] = {
 #include "fighter_tiles.inc"
+#include "action_tiles.inc"
 };
+
+/* The recap shows the front view last. The sheet starts with it.
+ * Skip transparent tiles except for the spacer in the back view. */
+static unsigned read_turn(unsigned angle, SpriteTile *tiles, unsigned capacity) {
+  const char (*image)[33] = recapGoku[(angle+6)%7];
+  unsigned count = 0;
+  for(unsigned y = 0; y < 56; y += 8)
+    for(unsigned x = 0; x < 32; x += 8) {
+      SpriteTile tile;
+      bool visible = angle == 6 && y == 24 && x == 0;
+      for(unsigned row = 0; row < 8; row++)
+        for(unsigned col = 0; col < 8; col++) {
+          char ink = image[y+row][x+col];
+          if(ink != '.' && (ink < 'A' || ink > 'O')) return 0;
+          tile[row][col] = ink == '.' ? 0 : ink-'A'+1;
+          if(ink != '.') visible = true;
+        }
+      if(!visible) continue;
+      if(count >= capacity) return 0;
+      memcpy(tiles[count++],tile,sizeof tile);
+    }
+  return count;
+}
 
 unsigned read_sprite_block(unsigned block, SpriteTile *tiles, unsigned capacity) {
   if(!tiles || block >= TILE_BLOCK_COUNT) return 0;
+  if(block >= GOKU_TURN_0 && block <= GOKU_TURN_6)
+    return read_turn(block-GOKU_TURN_0,tiles,capacity);
   if(capacity > MAX_BLOCK_TILES) capacity = MAX_BLOCK_TILES;
   return read_tile_strip(pixel_rows[block], tiles, capacity, 16);
+}
+
+unsigned base_fighter_sheet(unsigned sheet) {
+  if(sheet == SHEET_GOHAN16) return SHEET_GOHAN;
+  if(sheet == SHEET_VEGETA17) return SHEET_VEGETA;
+  return sheet;
+}
+
+unsigned read_fighter_pose(unsigned sheet, unsigned slot, SpriteTile *tiles, unsigned capacity) {
+  if(!tiles || sheet >= SHEET_COUNT || slot >= SHEET_SLOTS) return 0;
+  sheet = base_fighter_sheet(sheet);
+  unsigned drawing = fighter_sheets[sheet][slot];
+  if(!drawing || drawing >= DRAWING_COUNT) return 0;
+  const FighterPose *pose = &drawings[drawing];
+  unsigned used = 0;
+  for(unsigned i = 0; i < pose->count; i++) {
+    unsigned size = read_sprite_block(pose->blocks[i],tiles+used,capacity-used);
+    if(!size) return 0;
+    used += size;
+  }
+  return used;
 }
 
 bool load_enemy_art(EnemyArt *art, unsigned type) {
@@ -796,14 +759,8 @@ bool load_enemy_art(EnemyArt *art, unsigned type) {
   FighterSprite sprite = fighter_sprites[type];
   if(!sprite.shape || !sprite.colors || sprite.colors >= COLOR_SET_COUNT ||
      sprite.sheet >= SHEET_COUNT) return false;
-  const FighterPose *pose = &standing_poses[sprite.sheet];
-  if(!pose->count || pose->count > MAX_POSE_BLOCKS) return false;
-  unsigned used = 0;
-  for(unsigned i = 0; i < pose->count; i++) {
-    unsigned count = read_sprite_block(pose->blocks[i], art->pixels+used, 64-used);
-    if(!count) return false;
-    used += count;
-  }
+  unsigned used = read_fighter_pose(sprite.sheet,POSE_STAND,art->pixels,64);
+  if(!used) return false;
   memcpy(art->colors, fighter_colors[sprite.colors], sizeof art->colors);
   art->count = used;
   return true;

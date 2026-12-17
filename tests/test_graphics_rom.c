@@ -2956,6 +2956,44 @@ static void test_text(void) {
   printf("Dialogue: %u messages, %u pages\n", messages, pages);
 }
 
+static unsigned pose_word(unsigned offset) {
+  return rom[offset] + 256u*rom[offset+1];
+}
+
+static unsigned pose_pointer(unsigned offset) {
+  return 32768u*rom[offset+2] + (pose_word(offset)&32767);
+}
+
+/* Follow the original sheet directory independently of the C packer. */
+static void test_pose_sheets(void) {
+  SpriteTile tiles[MAX_POSE_TILES];
+  for(unsigned sheet = 0; sheet < SHEET_COUNT; sheet++) {
+    unsigned table = pose_pointer(0xa8060+6*sheet);
+    for(unsigned slot = 0; slot < SHEET_SLOTS; slot++) {
+      unsigned count = read_fighter_pose(sheet,slot,tiles,MAX_POSE_TILES);
+      if(!count) continue;
+      source = table + slot*3;
+      unsigned list = pose_pointer(source), used = 0;
+      bool indirect = pose_word(list) >= 32768;
+      do {
+        unsigned offset = indirect ? (list & ~32767u)+(pose_word(list)&32767) : list;
+        uint8_t data[MAX_BLOCK_TILES*32];
+        size_t length = unpack_graphics(rom+offset,32768-offset%32768,data,sizeof data);
+        CHECK(length && !(length%32) && used+length/32 <= count);
+        CHECK(interleave_tiles(data,length));
+        for(unsigned i = 0; i < length; i += 32) {
+          SpriteTile expected;
+          decode_tile_4bpp(data+i,expected);
+          CHECK(!memcmp(tiles[used],expected,sizeof expected));
+          used++;
+        }
+        list += 2;
+      } while(indirect && pose_word(list));
+      CHECK(used == count);
+    }
+  }
+}
+
 static void test_snake_way(void) {
   SpriteTile road[11], goku[17];
   CHECK(load_snake_way(road, goku));
@@ -2985,6 +3023,7 @@ int main(int argc, char **argv) {
   size_t size;
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom);
+  test_pose_sheets();
   test_snake_way();
   for(unsigned i = 0; i < NARRATION_COUNT; i++) {
     const Narration *line = &narrations[i];
