@@ -172,6 +172,33 @@ static bool pack_combinations(Section *out) {
   return true;
 }
 
+/* Sky tiles 1–3 are solid shades. Tiles 25–27 add a streak.
+ * The lower half flips the plain tiles vertically. The center keeps
+ * the original four-tile mirror pattern even on a solid fill. */
+static Section pack_rush_backdrop(void) {
+  static const uint16_t shades[9] = {
+    1,2,3,0x402,0x401,0x802,0x803,0xc02,0xc01
+  };
+  uint8_t raw[22*64];
+  static uint8_t packed[PACKED_CAPACITY(sizeof raw)];
+  for(unsigned y = 0; y < 22; y++) {
+    unsigned band = y < 8 ? 8-y : y < 16 ? 0 : y-15;
+    RushStreak streak = rush_streaks[y];
+    for(unsigned x = 0; x < 32; x++) {
+      unsigned cell = shades[band];
+      if((x+32-streak.start)%32 < streak.length) {
+        cell += 24;
+        if(band == 6) cell |= 0x400; /* shared boundary shade */
+      } else if(y >= 16) cell |= 0x8000;
+      else if(!band && (x < 16 ? x : 31-x)%8 < 4) cell |= 0x4000;
+      unsigned block = y*64 + x/8*16;
+      raw[block+x%8] = cell;
+      raw[block+8+x%8] = cell>>8;
+    }
+  }
+  return (Section){0xb86ac,pack_graphics(raw,sizeof raw,packed),packed};
+}
+
 bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   static uint8_t sheets[3][PACKED_CAPACITY(189*32)], maps[5][PACKED_CAPACITY(2048)];
   static uint8_t pointers[8*3], palettePointers[5*3], selections[3][2*IMPACT_VIEWS];
@@ -260,5 +287,6 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
     }
   }
   out[23] = (Section){0x802bd,sizeof gradients,(const uint8_t *)gradients};
-  return out[20].length && pack_combinations(out+18);
+  out[24] = pack_rush_backdrop();
+  return out[24].length && out[20].length && pack_combinations(out+18);
 }

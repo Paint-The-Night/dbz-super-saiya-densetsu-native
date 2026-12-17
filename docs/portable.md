@@ -98,7 +98,9 @@ violet or green speed lines. The high nibble selects the aura. The
 renderer scrolls horizontal streaks sixteen pixels per step and
 alternates the bright and dim gradients. The cartridge writer packs
 the same nine bands into four overlapping groups per palette at
-$10:82BD. The normal damage panel pads the number to three columns.
+$10:82BD. It uses the renderer’s streak positions and lengths to rebuild
+the 22-row tilemap at $17:86AC, including the row behind the panel.
+The normal damage panel pads the number to three columns.
 The follow-up leaves one space before the number and types one
 digit per frame. When the defender falls, the sprite flashes and
 loses alternating columns while the portrait stays in view.

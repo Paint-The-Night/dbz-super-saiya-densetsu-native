@@ -1662,16 +1662,18 @@ const RushGradient rush_gradients[RUSH_GRADIENTS] = {
   }}
 };
 
+/* Start and length in eight-pixel tiles. Long streaks wrap around.
+ * The final row sits behind the message panel. */
+const RushStreak rush_streaks[22] = {
+  {1,12},{18,12},{4,17},{0,9},{7,13},{27,19},{7,13},{26,14},
+  [16]={0,10},{29,11},{5,13},{19,23},{16,12},{2,16}
+};
+
 static void rush_backdrop(uint8_t screen[][256][3], unsigned tick, bool reverse, bool direct,
                           unsigned actor) {
   unsigned sheet = fighter_sprites[actor].sheet;
   unsigned accent = sheet < COUNT(fighter_effects) ? fighter_effects[sheet].accent : 0;
   const RushGradient *gradient = &rush_gradients[accent];
-  /* Start and length in eight-pixel tiles. Long streaks wrap around. */
-  static const uint8_t streaks[21][2] = {
-    {1,12},{18,12},{4,17},{0,9},{7,13},{27,19},{7,13},{26,14},
-    [16]={0,10},{29,11},{5,13},{19,23},{16,12}
-  };
   unsigned scroll = rush_scroll(tick,reverse);
   unsigned first = direct ? 17 : 19;
   unsigned phase = tick < first ? 0 : tick-first-(tick >= 61u+reverse)-(tick >= 82)-(tick >= 85)-
@@ -1682,7 +1684,7 @@ static void rush_backdrop(uint8_t screen[][256][3], unsigned tick, bool reverse,
     unsigned row = y/8;
     unsigned band = row < 8 ? 8-row : row < 16 ? 0 : row-15;
     unsigned color = tick < 15 ? 0x7e45 : gradient->bands[dim][band];
-    unsigned left = streaks[row][0]*8, length = streaks[row][1]*8;
+    unsigned left = rush_streaks[row].start*8, length = rush_streaks[row].length*8;
     for(unsigned x = 0; x < 256; x++) {
       bool line = tick >= 15 && y%8 == 3 && (x+scroll-left)%256 < length;
       color_pixel(screen[y][x],line ? gradient->streak : color);

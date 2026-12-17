@@ -25,6 +25,8 @@ typedef struct {
   uint16_t streak;
   uint16_t bands[2][RUSH_BANDS];
 } RushGradient;
+typedef struct { uint8_t start, length; } RushStreak;
+extern const RushStreak rush_streaks[22];
 extern const RushGradient rush_gradients[RUSH_GRADIENTS];
 extern const uint16_t rush_colors[AURA_COLORS][3][4];
 

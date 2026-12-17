@@ -266,6 +266,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $15:8060–8125 | 0A8060–0A8125 | 198 | 33 pairs of pointers to fighter sheets and layouts |
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
 | $16:872A–FF46 | 0B072A–0B7F46 | 30,749 | 34 portrait pairs |
+| $17:86AC–87FA | 0B86AC–0B87FA | 335 | Follow-up speed lines, 22 rows of sky tiles |
 | $1C:81D1–8BBD | 0E01D1–0E0BBD | 2,541 | 847 drawing pointers across 31 sheets |
 | $1D:85F1–8608 | 0E85F1–0E8608 | 24 | Battle landscape pointers for the Namek shore |
 | $1D:8621–8638 | 0E8621–0E8638 | 24 | Battle landscape pointers for the Namek hills |
@@ -292,7 +293,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 613,040 bytes produced by C. The same definitions drive the
+header and vector bytes, and 613,375 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
