@@ -26,7 +26,8 @@ typedef enum {
   DOWNWARD_STRIKE, SKY_LAUNCH, SIDE_KICK, DESCENDING_STRIKE, CHASE_STRIKE,
   DOUBLE_STRIKE, BODY_CHARGE, DROP_STRIKE, FLYING_KICK, RISING_KICK,
   CLIMBING_STRIKE, AIR_COMBO, AIR_CHASE, AIR_CHARGE, AIR_DOUBLE_STRIKE,
-  RECOVERING_FALL, SHORT_FALL, GUARDED_STRIKE, UPWARD_DODGE, MELEE_MOVES
+  RECOVERING_FALL, SHORT_FALL, GUARDED_STRIKE, UPWARD_DODGE,
+  RISING_KICK_DODGE, LAUNCH_DODGE, DROP_DODGE, MELEE_MOVES
 } MeleeMove;
 typedef struct {
   unsigned hero, enemy;
@@ -39,6 +40,7 @@ typedef struct {
   bool grounded;
 } MeleeScene;
 
+bool melee_is_dodge(MeleeMove move);
 bool melee_has_landing(MeleeMove move);
 unsigned melee_duration(const MeleeScene *scene);
 bool can_draw_melee(const MeleeScene *scene);

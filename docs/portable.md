@@ -129,6 +129,22 @@ one group of columns at a time, and a message reports the dodge.
 The field test checks 178 frames per replay in both directions on
 the same six landscapes, 2,136 frames in total.
 
+With the flight flag set, misses on actions 0, 1, 4 and 8 match
+the same 178 frames as action 3 on all six landscapes, another
+8,544 frames in controlled replays. A missed action 13 starts its
+punch five frames earlier. The four land stages in both directions
+add 1,424 frames for this variation.
+
+For ground starts clear the low bit of $17D2 and select action 4, 5,
+7 or 8. On the four land stages and King Kai’s planet, the camera
+takes another 29 frames to climb. Shadows shrink as the defender
+jumps. For action 7 the defender rises one frame early, pauses as
+the attacker starts the kick, then resumes the usual flight path.
+On King Kai’s planet the launch and kick share a change to the
+scenery partway across the screen. The tests compare 207 frames
+per direction and landscape. Actions 4 and 5 share the same digests.
+The four sets of controlled replays total 8,280 frames.
+
 When the hit score is positive but the grade is zero or one, action 3
 ends with both fighters backing away. The guard moves first and the
 attacker follows two frames later. The message says the defender took

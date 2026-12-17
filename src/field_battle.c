@@ -111,9 +111,9 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
                                  game->field.player.flying,sample);
   unsigned grade = b->last.damage.grade;
   bool heavy = b->last.score && grade == 4;
-  if(!heavy && action != 3) return;
+  if(b->last.score && !heavy && action != 3) return;
   b->impact = heavy ? impact_scene(field,surface,action,sample%2 != 0)
-                         : (ImpactScene){IMPACT_VIEWS,STRAIGHT_DOWN};
+                    : (ImpactScene){IMPACT_VIEWS,STRAIGHT_DOWN};
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
   if(b->last.target >= (ally ? ENEMY_SLOTS : ALLY_SLOTS)) return;
   const Terrain *map = &game->terrain.map;
@@ -130,15 +130,23 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   };
   if(action >= sizeof moves/sizeof moves[0]) return;
   MeleeMove move = moves[action];
-  if(!b->last.score) move = UPWARD_DODGE;
-  else if(grade < 2) move = GUARDED_STRIKE;
+  if(!b->last.score) {
+    switch(move) {
+      case AIR_COMBO: case DESCENDING_STRIKE: case DOWNWARD_STRIKE:
+      case SIDE_KICK: case CLIMBING_STRIKE: move = UPWARD_DODGE; break;
+      case RISING_KICK: move = RISING_KICK_DODGE; break;
+      case SKY_LAUNCH: move = LAUNCH_DODGE; break;
+      case DROP_STRIKE: move = DROP_DODGE; break;
+      default: return;
+    }
+  } else if(grade < 2) move = GUARDED_STRIKE;
   else if(grade == 2) move = RECOVERING_FALL;
   else if(grade == 3) move = SHORT_FALL;
   ImpactView view = b->impact.view;
   if(!melee_has_landing(move)) {
     if(field == EARTH_FIELD) view = surface == SEA_CELL ? EARTH_WATER : EARTH_LAND;
     else if(field == NAMEK_FIELD) view = surface == SEA_CELL ? NAMEK_WATER : NAMEK_LAND;
-    else if(field == KAI_FIELD && (move == CLIMBING_STRIKE || move == RISING_KICK)) view = KAI_PLANET;
+    else if(field == KAI_FIELD && (move == CLIMBING_STRIKE || move == RISING_KICK || melee_is_dodge(move))) view = KAI_PLANET;
   }
   if(view == IMPACT_VIEWS) return;
   b->landingStage = landing_stage(view,map->layout[y*map->width+x]);

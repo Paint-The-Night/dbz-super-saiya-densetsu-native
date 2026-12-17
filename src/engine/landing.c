@@ -583,6 +583,42 @@ bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const L
   return true;
 }
 
+bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                     LandingStage stage, unsigned hero, unsigned enemy, bool reverse,
+                     unsigned tick, unsigned jump, bool launch) {
+  if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES) return false;
+  const SpriteTile *ground = stage == KAI_HOUSE_STAGE ? tiles->lawn : coast->shore;
+  unsigned step = tick < 35 ? 0 : tick-35;
+  bool split = tick >= 35 && tick <= 45;
+  /* On the last line before the scroll update the ground can show
+   * the low byte of the new position before the high byte arrives.
+   * The launch and kick reach that line together on Kai's planet. */
+  static const bool plain[] = {0,0,1,1,0,0,1,0,0,1,1};
+  static const bool kick[] = {0,1,1,1,1,0,1,0,0,1,1};
+  static const bool lawn[] = {0,1,0,1,1,0,1,1,1,1,1};
+  static const bool lawnKick[] = {1,0,1,1,1,1,1,1,1,1,0};
+  const bool *early = stage == KAI_HOUSE_STAGE ? (jump == 17 || launch ? lawnKick : lawn)
+                                              : (jump == 17 ? kick : plain);
+  for(unsigned y = 0; y < 168; y++) {
+    unsigned climb = step+(split && y >= 80u-reverse);
+    unsigned sky = step+(split && y >= 80);
+    unsigned near = climb > 11 ? 256 : (256+y-15*climb/2-(climb != 0))%256;
+    unsigned left = 256;
+    if(!reverse && split && y == 79 && early[step]) {
+      if(early == lawn && tick == 38) left = 1;
+      else near = y+1;
+    }
+    unsigned far = (sky >= 58 ? 0 : 344-6*sky)+y;
+    LandscapeRow row = {left,near,256,far%256,far < 256};
+    paint_landscape_row(screen,y,coast,&stages[stage],ground,row);
+  }
+  int gap = tick < 3 ? 48 : tick < 10 ? 6*(10-(int)tick) : 0;
+  if(tick < 36) ground_shadow(screen,tiles,reverse ? enemy : hero,reverse,reverse,112-gap,0);
+  if(tick <= jump) ground_shadow(screen,tiles,reverse ? hero : enemy,!reverse,reverse,
+                                136+gap,tick == jump ? 3 : 0);
+  return true;
+}
+
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick) {
   if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES ||
@@ -1043,10 +1079,10 @@ bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
 }
 
 bool dodge_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
-                 unsigned tick, bool allyTarget) {
+                 unsigned tick, bool allyTarget, unsigned delay) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(tick >= 99 && tick < 172) {
+  if(tick >= 99 && tick < 172+delay) {
     NameBuffer storage;
     TextSpan name;
     if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
@@ -1060,7 +1096,7 @@ bool dodge_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighte
       static const uint8_t attack[] = {0x4d,0x46,0xbc,0x4a,0x30};
       static const uint8_t dodged[] = {9,47,15,19};
       unsigned count = age-start+1;
-      unsigned fast = 108+allyTarget;
+      unsigned fast = 108+allyTarget+delay+(delay != 0);
       if(tick >= fast) count += 2*(tick-fast+1);
       if(!write_card_name(&page,12,26,(TextSpan){attack,count < 5 ? count : 5})) return false;
       if(count > 5 && !write_card_name(&page,18,26,(TextSpan){dodged,count < 9 ? count-5 : 4})) return false;

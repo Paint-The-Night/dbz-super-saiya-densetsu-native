@@ -88,6 +88,9 @@ enum { KICK_FRAMES = 156, CLIMB_FRAMES = 280, LAUNCH_FRAMES = 402, GROUND_RISE_F
 bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick,
                       bool quick);
+bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                     LandingStage stage, unsigned hero, unsigned enemy, bool reverse,
+                     unsigned tick, unsigned jump, bool launch);
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick);
 
@@ -106,7 +109,7 @@ unsigned cliff_duration(unsigned fighter, bool allyTarget);
 unsigned landing_duration(LandingStage stage, unsigned fighter, bool allyTarget);
 bool load_landing_tiles(LandingTiles *tiles);
 bool dodge_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
-                 unsigned tick, bool allyTarget);
+                 unsigned tick, bool allyTarget, unsigned delay);
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
                          unsigned fastAge, bool message, bool allyTarget);

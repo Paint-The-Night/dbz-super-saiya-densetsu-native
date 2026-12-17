@@ -87,7 +87,9 @@ strike can knock a fighter straight down or send them sideways into
 a cliff. After a lighter downward strike, the defender can recover in
 midair, bounce on land or disappear in a splash. If the defender
 blocks the attack, both fighters pull back. On a miss, the defender
-dodges upward and reappears above the clouds.
+can dodge upward and reappear above the clouds. From the ground,
+the camera follows the climb past the horizon, including outside
+King Kai’s house.
 
 A flying kick can leave the defender shaking over the ground or high
 above the sea while the damage appears below. The fighters

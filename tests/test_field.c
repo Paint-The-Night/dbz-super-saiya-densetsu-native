@@ -3283,6 +3283,52 @@ static void test_field_battles(void) {
     "6bc61784218128c150fef8d18b93f1c39d7d97a8d3e8c28251a7cd88ee40e20c",
     "eeb93b361be74fe41b50a1bb4df2c4d307036fc7890ce3fb278ae77bfec001e8",
   };
+  static const char *const groundDodgeDigests[] = {
+    "d8c3245ea10768d5ebb74a92a63c916a6e10de0f02d45b76b1ffda0b4f30f471",
+    "c9b2fad1035934865facffdd3e1edd4729f41041e5a7892697e6a6e19ef67bb0",
+    "cd7b7e83dcb4923b5ffb7b0ed7d6272ab3d5bb658b00352aca3f7cabd4391b74",
+    "6338c0fcbbeed3cc0510de994bd33d15c329a994262ad22028bbd9416125b93e",
+    "da6f88ec1b5141b627f6cab24a4e14b7c3e48cc126ededf5f5408d1714a010ad",
+    "f32c1d2fec98693bc681630bd2b638dd96a30d1187406e311c12a5a70c76f323",
+    "2cabe7539b4fe3cf76856eb0608bc38803e4cfeaff4bd754186b640f92b0c73f",
+    "3ba53eff0a7dea2ccac3c0bbd54eaa4b621c950c0dcf20b2fcb486076afc2787",
+    "3aefbfd3c7635cca3c26911506fd4d0579ac999ebaf50e9e7b1feed21abb92d3",
+    "19ae98df3baa3105a84928f3f46b1f2bd46d5e79ec3c7a05af1332f028696de2",
+  };
+  static const char *const riseDodgeDigests[] = {
+    "895a02471f0bfb68c971d4d30577d219f5119e4af107fe6252a11c85033c2793",
+    "a9f6e68c6f5ba96a44ecbfbd5025f4a16035872248b13a95750ef337d591c2d5",
+    "80b50f846c5e87bfe3a708f18c9208deb670443e187e0a37795f2d8b7b60aa19",
+    "912b65aea7d7c197699344c21db0ce81940e8ea0401b2dbfca39773374f2b85d",
+    "6b7c85071d4fdcfdfb56efeca22ab928de145405b41356bf7e0c3e8939c8d989",
+    "061ebb444c264c7c368fa31171a29c2e6a317ebec862a9a2e8f713db9359d490",
+    "b38630b4c7edbdcdb31609aa913a800e71de7d5cb2feca9263ca97bae997f9b9",
+    "c09803033b5e115da42467e75406f2fcd401120049935f9647fc8293fe03af7e",
+    "e3042a8c5aad5753dd2adae59969a4b9c65ab16e0af7450873fb0826908b32f0",
+    "207196a4374ffe3da6d783786fc63edcb5603df4ef3421c09c609592b6b4ef1c",
+  };
+  static const char *const launchDodgeDigests[] = {
+    "d8c3245ea10768d5ebb74a92a63c916a6e10de0f02d45b76b1ffda0b4f30f471",
+    "c9b2fad1035934865facffdd3e1edd4729f41041e5a7892697e6a6e19ef67bb0",
+    "cd7b7e83dcb4923b5ffb7b0ed7d6272ab3d5bb658b00352aca3f7cabd4391b74",
+    "6338c0fcbbeed3cc0510de994bd33d15c329a994262ad22028bbd9416125b93e",
+    "5c063547a0e3f2877aa57d786699835cf8ff0cb2cb35824813d3a521678e278b",
+    "f32c1d2fec98693bc681630bd2b638dd96a30d1187406e311c12a5a70c76f323",
+    "2cabe7539b4fe3cf76856eb0608bc38803e4cfeaff4bd754186b640f92b0c73f",
+    "3ba53eff0a7dea2ccac3c0bbd54eaa4b621c950c0dcf20b2fcb486076afc2787",
+    "3aefbfd3c7635cca3c26911506fd4d0579ac999ebaf50e9e7b1feed21abb92d3",
+    "19ae98df3baa3105a84928f3f46b1f2bd46d5e79ec3c7a05af1332f028696de2",
+  };
+  static const char *const dropDodgeDigests[] = {
+    "f8852687ff0aa5d891b8b511690a089b08f38642ae5091af50bd66f2fd649688",
+    "382a1ceccc7f78d89b7b9aba0d63e400100b1fa66a1ccb16031082a31e66672c",
+    "62ad26d91aafccedc9eda99c60591571f2a18b33a3dbeb07ee9558c16482dda3",
+    "382a1ceccc7f78d89b7b9aba0d63e400100b1fa66a1ccb16031082a31e66672c",
+    "1b1c60747cb05a57d5d825a8e84549205d2d51c49a068160adf72bb3bd3bb376",
+    "ebb7b19db4a924910206831e37f6a7a470956b52c8a1c974c713e46c63943be2",
+    "64605103b99fea81f1578076b8fd3c8fb4674cefac81cfcdb792856feacfe09a",
+    "ebb7b19db4a924910206831e37f6a7a470956b52c8a1c974c713e46c63943be2",
+  };
   static const char *const guardedDigests[] = {
     "9da46a42a039a30ffd7e5889dab0f5eb216068f5fe0d4b72ac786a4c2d3fad37",
     "c035e193dc953f76bc974f9dabce7277069e7357533a4c15f5981456a908425a",
@@ -3413,6 +3459,10 @@ static void test_field_battles(void) {
     {CLIMBING_STRIKE,{280,280},5,climbingDigests,true},
     {FLYING_KICK,{180,180},6,airKickDigests,false},
     {UPWARD_DODGE,{178,178},6,dodgeDigests,false},
+    {UPWARD_DODGE,{207,207},5,groundDodgeDigests,true},
+    {RISING_KICK_DODGE,{207,207},5,riseDodgeDigests,true},
+    {LAUNCH_DODGE,{207,207},5,launchDodgeDigests,true},
+    {DROP_DODGE,{178,178},4,dropDodgeDigests,false},
     {GUARDED_STRIKE,{264,264},6,guardedDigests,false},
     {RECOVERING_FALL,{336,336},6,recoveryDigests,false},
     {SHORT_FALL,{346,346},6,shortFallDigests,false},
@@ -3585,7 +3635,7 @@ static void test_field_battles(void) {
                  state->melee.move == BODY_CHARGE || state->melee.move == DROP_STRIKE));
           CHECK(state->meleeFrames == melee_duration(&state->melee));
           CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
-          CHECK((state->melee.move == UPWARD_DODGE) == !state->last.score);
+          CHECK(melee_is_dodge(state->melee.move) == !state->last.score);
           CHECK((state->melee.move == GUARDED_STRIKE) == (state->last.score && state->last.damage.grade < 2));
           if(!melee_has_landing(state->melee.move)) {
             CHECK(!state->impactFrames && !state->landingFrames);
