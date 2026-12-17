@@ -49,18 +49,45 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 }
 
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && scene->launch) return LAUNCH_FRAMES;
   return scene ? exchange_duration(scene)+AIRBORNE_PAN_FRAMES : 0;
 }
 
 bool can_draw_melee(const MeleeScene *scene) {
   uint16_t card[6][4];
-  return scene && (unsigned)scene->stage < KAI_HOUSE_STAGE &&
+  return scene && (unsigned)scene->stage < (scene->launch ? LANDING_STAGES : KAI_HOUSE_STAGE) &&
     battle_card_tiles(card,scene->heroCard) && battle_card_tiles(card,scene->enemyCard)
     && supports_poses(scene->enemyAttacks ? scene->enemy : scene->hero,attacker,COUNT(attacker))
     && supports_poses(scene->enemyAttacks ? scene->hero : scene->enemy,defender,COUNT(defender));
 }
 
-static bool draw_actor(uint8_t screen[][256][3], unsigned fighter, bool striking,
+static bool paint_pose(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
+                       bool flip, bool tumble, bool reverse, unsigned columns) {
+  if(fighter >= REV1_ENEMIES) return false;
+  FighterSprite sprite = fighter_sprites[fighter];
+  const PoseLayout *layout = fighter_pose_layout(sprite.sheet,slot);
+  SpriteTile tiles[MAX_POSE_TILES];
+  if(!layout || read_fighter_pose(sprite.sheet,slot,tiles,MAX_POSE_TILES) != layout->count)
+    return false;
+  for(unsigned i = 0; i < layout->count; i++) {
+    PoseOffset offset = layout->tiles[i];
+    int x = left+(flip ? -offset.x : offset.x);
+    int y = top+(tumble ? -offset.y : offset.y);
+    /* On entry the game drops whole tiles until the pose origin is visible. */
+    if(top < 0 && y <= 0) continue;
+    for(int v = 0; v < 8; v++)
+      for(int u = 0; u < 8; u++) {
+        unsigned ink = tiles[i][tumble ? 7-v : v][flip ? 7-u : u];
+        if(!ink || x+u < 0 || x+u >= 256 || y+v < 1 || y+v >= 168) continue;
+        unsigned column = reverse ? 255-x-u : x+u;
+        if(columns & (1u << (column%4)))
+          color_pixel(screen[y+v][column],fighter_colors[sprite.colors][ink]);
+      }
+  }
+  return true;
+}
+
+static bool approach_actor(uint8_t screen[][256][3], unsigned fighter, bool striking,
                        bool reverse, unsigned tick) {
   if(fighter >= REV1_ENEMIES) return false;
   /* The opposite transfer order holds the party member's guard
@@ -79,30 +106,10 @@ static bool draw_actor(uint8_t screen[][256][3], unsigned fighter, bool striking
   int left = (striking ? 112-gap : tumble ? 144 : 136+gap)+pose->dx*step;
   int top = (tumble ? 105 : 113)+pose->dy*step;
   if(!striking && tick >= 170) top += 9*(tick-169);
-  FighterSprite sprite = fighter_sprites[fighter];
-  const PoseLayout *layout = fighter_pose_layout(sprite.sheet,pose->slot);
-  SpriteTile tiles[MAX_POSE_TILES];
-  if(!layout || read_fighter_pose(sprite.sheet,pose->slot,tiles,MAX_POSE_TILES) != layout->count)
-    return false;
-  for(unsigned i = 0; i < layout->count; i++) {
-    PoseOffset offset = layout->tiles[i];
-    int x = left+(flip ? -offset.x : offset.x);
-    int y = top+(tumble ? -offset.y : offset.y);
-    for(int v = 0; v < 8; v++)
-      for(int u = 0; u < 8; u++) {
-        unsigned ink = tiles[i][tumble ? 7-v : v][flip ? 7-u : u];
-        if(!ink || x+u < 0 || x+u >= 256 || y+v < 1 || y+v >= 168) continue;
-        color_pixel(screen[y+v][reverse ? 255-x-u : x+u],fighter_colors[sprite.colors][ink]);
-      }
-  }
-  return true;
+  return paint_pose(screen,fighter,pose->slot,left,top,flip,tumble,reverse,15);
 }
 
-static void spark(uint8_t screen[][256][3], unsigned tick, bool reverse) {
-  static const struct { unsigned start, x, y, reverseX, reverseY; } blows[] = {
-    {25,128,107,132,110}, {47,130,113,126,117}, {69,130,99,128,101},
-    {91,135,106,121,106}, {112,132,117,122,115}, {160,144,93,112,89}
-  };
+static void flash(uint8_t screen[][256][3], unsigned centerX, unsigned centerY, bool burst) {
   static const char small[8][9] = {
     "........","..*...*.", "..**.*..",".*****..",
     "..*****.",".*******","*..**...","....*..."
@@ -110,6 +117,20 @@ static void spark(uint8_t screen[][256][3], unsigned tick, bool reverse) {
   static const char quarter[8][9] = {
     "........",".*......","..**...*","...***.*",
     "...*****","*..*****",".*******","..******"
+  };
+  unsigned size = burst ? 16 : 8;
+  for(unsigned y = 0; y < size; y++)
+    for(unsigned x = 0; x < size; x++) {
+      char ink = burst ? quarter[y < 8 ? y : 15-y][x < 8 ? x : 15-x] : small[y][x];
+      unsigned column = centerX+x-size/2;
+      if(ink == '*') color_pixel(screen[centerY+y-size/2][column],0x7fff);
+    }
+}
+
+static void spark(uint8_t screen[][256][3], unsigned tick, bool reverse) {
+  static const struct { unsigned start, x, y, reverseX, reverseY; } blows[] = {
+    {25,128,107,132,110}, {47,130,113,126,117}, {69,130,99,128,101},
+    {91,135,106,121,106}, {112,132,117,122,115}, {160,144,93,112,89}
   };
   for(unsigned i = 0; i < COUNT(blows); i++) {
     if(tick < blows[i].start) break;
@@ -121,13 +142,73 @@ static void spark(uint8_t screen[][256][3], unsigned tick, bool reverse) {
     bool burst = finish && reverse ? (age == 2 || age == 3 || age == 7 || age == 8) :
                  finish ? (age == 1 || age == 2 || age == 6 || age == 7) :
                           (age == 2 || age == 3 || (age >= 6 && age < 9));
-    unsigned size = burst ? 16 : 8;
-    for(unsigned y = 0; y < size; y++)
-      for(unsigned x = 0; x < size; x++) {
-        char ink = burst ? quarter[y < 8 ? y : 15-y][x < 8 ? x : 15-x] : small[y][x];
-        unsigned column = centerX+x-size/2;
-        if(ink == '*') color_pixel(screen[centerY+y-size/2][column],0x7fff);
-      }
+    flash(screen,centerX,centerY,burst);
+  }
+}
+
+/* The attacking fighter flickers into view one group of columns at a time. */
+static bool launch_actor(uint8_t screen[][256][3], unsigned fighter, bool striking,
+                         bool reverse, unsigned tick) {
+  if(striking) {
+    int windup = reverse ? 116 : 115;
+    if(tick < 175u-reverse)
+      return paint_pose(screen,fighter,tick < 153 ? 17 : 16,112,tick < 153 ? windup : 113,
+                        false,false,reverse,15);
+    if(tick < 241u-reverse || tick >= 292) return true;
+    unsigned hit = reverse ? 260 : 262;
+    if(tick < hit) {
+      static const unsigned stripes[] = {0,2,0,10,0,10,0,10,5,10,10};
+      unsigned phase = (tick+reverse-241)/2;
+      return paint_pose(screen,fighter,14,112,113,false,false,reverse,reverse && phase == 1 ? 8 : stripes[phase]);
+    }
+    unsigned age = tick-hit;
+    unsigned mask = age < 3 ? 5 : age < 6 || (age >= 9 && age < 12) ? 10 : 15;
+    return paint_pose(screen,fighter,15,112,windup,false,false,reverse,mask);
+  }
+  if(tick < 171) {
+    int y = 113-(tick > 155 ? 9*(int)(tick-155) : 0);
+    return paint_pose(screen,fighter,tick < 151 ? 0 : 4,136,y,true,false,reverse,15);
+  }
+  if(tick < 209) return true;
+  if(tick < 262u+reverse) {
+    int y = tick < 217 ? 178-9*(int)(tick-209) : 106;
+    return paint_pose(screen,fighter,tick < 219 ? 4 : 0,136,y,true,false,reverse,15);
+  }
+  if(tick < 274) {
+    unsigned step = (tick-262-reverse)/3;
+    return paint_pose(screen,fighter,step < 2 ? 3 : 4,144,107+9*step,false,true,reverse,15);
+  }
+  if(tick < 282)
+    return paint_pose(screen,fighter,tick < 278 ? 3 : 4,136,151+9*((tick-274)/2),true,false,reverse,15);
+  if(tick < 294) return true;
+  /* The target spins in place once the camera catches up. */
+  unsigned step = (tick-294)/2;
+  bool inverted = (step+2)%8 >= 4;
+  int y = step < 13 ? 9*(int)step-4 : 113;
+  return paint_pose(screen,fighter,step%4 < 2 ? 4 : 3,inverted ? 144 : 136,
+                    inverted ? y-8 : y,!inverted,inverted,reverse,15);
+}
+
+static void launch_effects(uint8_t screen[][256][3], bool reverse, unsigned tick) {
+  if(tick >= 153 && tick < 161)
+    flash(screen,reverse ? 121 : 135,106,tick%4 >= 2);
+  if(tick >= 219 && tick < 235) {
+    static const char surprise[16][17] = {
+      "........*.......", "...*..*****..*..", "....*********...", "*..****S*****.*.",
+      ".*****SS**S***..", "..****SS*SS***..", "..****S**SS****.", "******S**SS*****",
+      "..****S**S*****.", "..*******S*****.", "...**SS*******..", "..***SS*SS****..",
+      ".*..****SS**..*.", "...*.******.....", ".......**..*....", ".......*........"
+    };
+    for(unsigned y = 0; y < 16; y++)
+      for(unsigned x = 0; x < 16; x++)
+        if(surprise[y][x] != '.')
+          color_pixel(screen[66+y][120+x],surprise[y][x] == '*' ? 0x1fff : 0x18c6);
+  }
+  unsigned hit = reverse ? 260 : 262;
+  if(tick >= hit && tick < hit+20) {
+    unsigned age = tick-hit;
+    flash(screen,reverse ? 112 : 144,reverse ? 82 : 86,
+          (age >= 3 && age <= 8) || (age >= 14 && age <= 17));
   }
 }
 
@@ -215,13 +296,24 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
   if(!scene || !tiles || !font || !screen || tick >= melee_duration(scene)) return false;
   bool reverse = scene->enemyAttacks;
-  unsigned pan = tick < exchange_duration(scene) ? 0 : tick-exchange_duration(scene)+1;
   unsigned target = reverse ? scene->hero : scene->enemy;
-  if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,pan)) return false;
-  if(pan) return status_panel(screen,font,scene);
-  /* Party sprites win overlaps regardless of which side attacks. */
-  if(!draw_actor(screen,scene->enemy,reverse,reverse,tick) ||
-     !draw_actor(screen,scene->hero,!reverse,reverse,tick)) return false;
-  spark(screen,tick,reverse);
+  if(scene->launch) {
+    if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,tick)) return false;
+  } else {
+    unsigned pan = tick < exchange_duration(scene) ? 0 : tick-exchange_duration(scene)+1;
+    if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,pan)) return false;
+    if(pan) return status_panel(screen,font,scene);
+  }
+  /* Both exchanges open with the same combination. Party sprites win overlaps. */
+  bool airborne = scene->launch && tick >= 147;
+  for(unsigned side = 0; side < 2; side++) {
+    unsigned fighter = side ? scene->hero : scene->enemy;
+    bool striking = side ? !reverse : reverse;
+    if(airborne) {
+      if(!launch_actor(screen,fighter,striking,reverse,tick)) return false;
+    } else if(!approach_actor(screen,fighter,striking,reverse,tick)) return false;
+  }
+  if(airborne) launch_effects(screen,reverse,tick);
+  else spark(screen,tick,reverse);
   return status_panel(screen,font,scene);
 }

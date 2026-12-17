@@ -179,6 +179,16 @@ static bool wide_shadow(unsigned sheet, unsigned fighter) {
          fighter == F_FRIEZA99 || fighter == F_GOHAN102;
 }
 
+static void draw_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
+                        unsigned left, unsigned top, unsigned width) {
+  for(unsigned y = 0; y < 8; y++)
+    for(unsigned x = 0; x < width/2; x++)
+      if(x >= 16 || tiles->shadow[x/8][y][x%8]) {
+        color_pixel(screen[y+top][left+x],0x18c6);
+        color_pixel(screen[y+top][left+width-1-x],0x18c6);
+      }
+}
+
 static bool falling_pose(uint8_t screen[][256][3], const LandingTiles *tiles,
                          unsigned fighter, unsigned sheet, bool allyTarget,
                          int centerY, bool entering, unsigned width, unsigned shadowY) {
@@ -189,12 +199,7 @@ static bool falling_pose(uint8_t screen[][256][3], const LandingTiles *tiles,
   if(width) {
     unsigned left = 128-width/2-(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU ? 2 : 0);
     unsigned top = shadowY+fighter_layouts[fighter].anchor.y;
-    for(unsigned y = 0; y < 8; y++)
-      for(unsigned x = 0; x < width/2; x++)
-        if(x >= 16 || tiles->shadow[x/8][y][x%8]) {
-          color_pixel(screen[y+top][left+x],0x18c6);
-          color_pixel(screen[y+top][left+width-1-x],0x18c6);
-        }
+    draw_shadow(screen,tiles,left,top,width);
   }
   for(unsigned i = 0; i < layout->count; i++) {
     int top = centerY-layout->tiles[i].y;
@@ -225,7 +230,7 @@ static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
 
 /* When both fighters leave the shot, the camera follows the target.
  * The clouds move six pixels per step. The ground enters later and
- * move fifteen pixels every two steps. The scroll can change mid-frame. */
+ * moves fifteen pixels every two steps. The scroll can change mid-frame. */
 bool draw_airborne_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                         LandingStage stage, unsigned target, bool allyTarget, unsigned frame) {
   if(!screen || !coast || (unsigned)stage >= KAI_HOUSE_STAGE || frame > AIRBORNE_PAN_FRAMES)
@@ -279,6 +284,45 @@ bool draw_airborne_view(uint8_t screen[][256][3], const ChaseTiles *coast, const
   int centerY = tick < 19 ? 9*(int)tick-66 : 105;
   unsigned width = frame == AIRBORNE_PAN_FRAMES && wide_shadow(sheet,target) ? 16 : 0;
   return falling_pose(screen,tiles,target,sheet,allyTarget,centerY,tick < 7,width,137);
+}
+
+bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                      LandingStage stage, unsigned target, bool allyTarget, unsigned tick) {
+  if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES ||
+     tick >= LAUNCH_FRAMES || target >= REV1_ENEMIES) return false;
+  const LandingArt *art = &stages[stage];
+  bool kai = stage == KAI_HOUSE_STAGE;
+  /* Rise at full speed, hold above the clouds, then descend at half speed. */
+  unsigned cloud = tick < 174 ? 172 : tick < 202 ? 172-6*(tick-173) :
+                   tick < 292 ? 0 : 6*((tick-292)/2+1);
+  for(unsigned y = 0; y < 168; y++) {
+    unsigned near = 256, far = cloud+y, skyLeft = 256;
+    if(tick >= 381) {
+      static const unsigned split[] = {45,45,44,44,42,42,46,46,45,47,49};
+      unsigned step = (tick-381)/2;
+      far = y+276+6*step;
+      near = (y+256-86+(15*step+1)/2)%256;
+      /* On a party member's fall the scroll changes during the scan.
+       * A few rows catch the low byte before the high byte arrives. */
+      if(allyTarget && tick%2) {
+        unsigned line = split[step];
+        unsigned groundLine = line-(step < 4 || step == 6 || step == 7 || step == 8);
+        if(y < line) far -= 6;
+        if(!step) near = 256;
+        else if(y < groundLine) near = (y+256-86+(15*(step-1)+1)/2)%256;
+        if(y == 45 && (step == 6 || (!kai && step == 7))) near = y+1;
+        if(y == 44 && (kai ? step == 0 : step == 8)) skyLeft = 249;
+        if(!kai && step == 9 && y == 47) far = 1+y;
+      }
+    }
+    LandscapeRow row = {256,near,skyLeft,far%256,far < 256};
+    paint_landscape_row(screen,y,coast,art,kai ? tiles->lawn : coast->shore,row);
+  }
+  unsigned sheet = fall_sheet(target);
+  if(tick >= 400 && sheet < SHEET_COUNT && wide_shadow(sheet,target)) {
+    draw_shadow(screen,tiles,allyTarget ? 102 : 138,157,16);
+  }
+  return true;
 }
 
 static unsigned effect_palette(unsigned tick) {

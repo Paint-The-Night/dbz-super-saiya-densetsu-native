@@ -112,6 +112,22 @@ $1402–141F with $1442–145F at the action lookup. That controlled
 replay matches 214 frames from 4481–4694. Another test
 varies the two cards and HP readings after frame 4340 and checks
 the bottom 72 lines of frame 4495 for all 46 Kaiwareman HP readings.
+
+Action 8 shares the first 147 frames of action 3. The attacker launches
+the opponent upward, then fades back into view in alternating columns.
+The second strike sends the opponent spinning toward the ground. The
+camera rises six pixels per frame and descends at half speed. On a
+party member’s fall the foreground and sky change partway through a
+scan, even on the same frame.
+
+The field test checks all 402 visible frames on seven landscapes in
+both directions, for 5,628 frames in total. To reproduce these captures,
+use the same setup as action 3 and select 8 at the action lookup in
+$1D:95A9–95CC. For King Kai’s house use $01E7 = 2. The first visible
+frame on Earth and Namek is 4482 or 4481 for the reverse attack. On
+King Kai’s planet each starts one frame earlier. These controlled
+comparisons include combinations that normal action selection can skip.
+
 These comparisons cover Goku and Kaiwareman. Other fighters reuse
 the same timing and spark positions when their sheets support every
 required pose. Their timing and the game's choice of combinations

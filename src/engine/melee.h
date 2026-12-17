@@ -10,6 +10,7 @@ typedef struct {
   unsigned hp, ki, power, enemyHp, enemyMaxHp;
   bool enemyAttacks;
   LandingStage stage;
+  bool launch;
 } MeleeScene;
 
 unsigned melee_duration(const MeleeScene *scene);

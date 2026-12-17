@@ -83,9 +83,11 @@ remembers gifts when you return, including after loading a save.
 Press F outdoors and fly north for a random encounter. Choose a hero,
 then a card, then the indicated technique or target. Press Z to advance
 through the turns and return to the field. On Earth and Namek, a heavy
-downward strike can show both fighters exchanging blows above the cards
-and health panel. The camera follows the falling fighter toward the ground. Heavy hits can trigger a dive toward
-the landscape, followed by a fighter close-up on an extra attack. These
+strike can knock a fighter straight down. Another combination launches
+the target above the clouds. The attacker vanishes, reappears beside
+the target and knocks them back down. This combination also plays on
+King Kai’s planet. The camera follows the falling fighter toward the
+ground. An extra attack can trigger a fighter close-up. These
 sequences contain bright flashes. X skips the animations and Z advances
 the turn. Victory preserves experience,
 remaining HP and Ki, and the refilled hand. Defeat restarts this demo.

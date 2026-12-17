@@ -3102,21 +3102,42 @@ static void test_field_battles(void) {
   CHECK(load_chase_tiles(&game.pursuit.tiles) && load_landing_tiles(&state->landing));
   state->melee = (MeleeScene){.hero=F_GOKU,.enemy=F_KAIWAREMAN,.heroCard={5,5,1},
     .enemyCard={1,2,4},.hp=80,.ki=12,.power=416,.enemyHp=45,.enemyMaxHp=45};
+  static const char *const launchDigests[] = {
+    "8aab6208f3c0c97dd4d93b0802b1d60685bf0d8aca7494be93c272bf53440ee7",
+    "b336d6345e9bfcede1c8d88fb22d7463a0399d5d6cde1ad321ce3e8c2e973ed7",
+    "3a772cf27fbff1fd5e3f4f83f157e4a5d282c6c92aa8cc93a7d383817e552568",
+    "bc9505877542a79b685c5bf1d08d75508b88f77cbebe632245890e07f4aa68af",
+    "de897178a8f3ce8779cbfd723f07e7fc7116a59467f3275446f9202562fbdd04",
+    "740f1f5ecf2de378de12da6790c02ac32c988a1014eb55d2ccee849a25321cf7",
+    "58574274f9f6babe56ddc45e9401ad9aa2fbf4e2a2f83ce840eaddad99018bf1",
+    "1b25f554787ad63f51a52100bfd399878573ed6734a67ee8469ebb38538e93d6",
+    "aef5569302d1f43feb590204f6a8098dad02d79c3ed5a2ab46f58d2b8bcad5a7",
+    "64ec09ad4f599414554dbb66f867a9b047e29275dab4f11abe1f00c9b49dcde5",
+    "4d56257e8c5a9a6ed1b6b841dd79308fac94f64cb4baf2c49b88df4e17f34a17",
+    "e41fab059d46a4fed2f0984b7a4928129df60158c71e494342a9ab6052fe4c19",
+    "0cf62437cbfb2b90488836c413ef31bd90c564f6f7bc88a4166266b022aebe74",
+    "e69fc0075165edd6aab41b7d2288a2b8db99c722e17401738e1d24ba1bf38ed0",
+  };
   RandomStreams beforeMelee = state->rng;
-  for(unsigned side = 0; side < 2; side++) {
+  for(unsigned variant = 0; variant < 4; variant++) {
+    unsigned side = variant%2;
     state->melee.enemyAttacks = side != 0;
-    for(unsigned stage = EARTH_SEA_STAGE; stage < KAI_HOUSE_STAGE; stage++) {
+    state->melee.launch = variant >= 2;
+    unsigned stages = state->melee.launch ? LANDING_STAGES : KAI_HOUSE_STAGE;
+    const char *const *digests = state->melee.launch ? launchDigests : meleeDigests;
+    for(unsigned stage = EARTH_SEA_STAGE; stage < stages; stage++) {
       state->melee.stage = stage;
       CHECK(can_draw_melee(&state->melee));
       state->meleeFrames = melee_duration(&state->melee);
-      CHECK(state->meleeFrames == (side ? 214 : 212));
-      check_sequence(&game,state->meleeFrames,meleeDigests[side*KAI_HOUSE_STAGE+stage]);
+      CHECK(state->meleeFrames == (state->melee.launch ? 402 : side ? 214 : 212));
+      check_sequence(&game,state->meleeFrames,digests[side*stages+stage]);
       CHECK(!state->meleeFrames && state->impactFrames == IMPACT_FRAMES);
       CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
     }
   }
   CHECK(!draw_melee(screen,&game.pursuit.tiles,&state->landing,&game.font,&state->melee,
                     melee_duration(&state->melee)));
+  state->melee.launch = false;
   state->melee.stage = KAI_HOUSE_STAGE;
   CHECK(!can_draw_melee(&state->melee));
   state->melee.stage = EARTH_SEA_STAGE;
@@ -3243,7 +3264,7 @@ static void test_field_battles(void) {
         action.autoFight = fight->phase == ENTER_COMMANDS;
         CHECK(step_field_game(&game, action));
         if(state->meleeFrames) {
-          CHECK(state->melee.stage == state->landingStage && state->melee.stage < KAI_HOUSE_STAGE);
+          CHECK(state->melee.stage == state->landingStage && (state->melee.launch || state->melee.stage < KAI_HOUSE_STAGE));
           CHECK(state->meleeFrames == melee_duration(&state->melee));
           CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
           exchanges++;

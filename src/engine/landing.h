@@ -53,8 +53,11 @@ extern const uint16_t kaiEast[21][32];
 extern const uint16_t kaiGroundColors[32];
 extern const uint16_t kaiSkyColors[32];
 
+enum { LAUNCH_FRAMES = 402, AIRBORNE_PAN_FRAMES = 27 };
+bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                      LandingStage stage, unsigned target, bool allyTarget, unsigned tick);
+
 /* Frame zero holds the combat view. Frames 1 through 27 follow the target. */
-enum { AIRBORNE_PAN_FRAMES = 27 };
 bool draw_airborne_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                         LandingStage stage, unsigned target, bool allyTarget, unsigned frame);
 
