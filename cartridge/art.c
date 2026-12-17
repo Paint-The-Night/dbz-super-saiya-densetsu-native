@@ -46,7 +46,7 @@ size_t pack_sprite_sections(Section *sections) {
   static uint8_t shapes[0x12a94-0x12597], entries[REV1_ENEMIES*4];
   static uint8_t palettes[COLOR_SET_COUNT][32], compressed[TILE_BLOCK_COUNT][MAX_PACKED];
   static uint8_t lists[SHEET_COUNT][2*(MAX_POSE_BLOCKS+1)], pointers[SHEET_COUNT][3];
-  static uint8_t falls[SHEET_COUNT][3], parts[SHEET_COUNT][6];
+  static uint8_t hits[2][SHEET_COUNT][3], parts[2][SHEET_COUNT][6];
   unsigned shapeAddress[SHAPE_COUNT] = {0};
   size_t cursor = 2*REV1_ENEMIES, count = 0;
   for(unsigned i = 1; i < SHAPE_COUNT; i++) {
@@ -88,25 +88,27 @@ size_t pack_sprite_sections(Section *sections) {
    * sheets reuse the original pointer and list, so emit each once. */
   for(unsigned i = 0; i < SHEET_COUNT; i++) {
     if(!standing_address[i].list) continue;
-    /* Entry four points directly to a compressed drawing or to a pair
-     * of blocks when two fighters share tiles. */
-    const FighterPose *fall = &falling_poses[i];
-    unsigned source = falling_lists[i];
-    if(source) {
-      if(fall->count != 2) return 0;
-      for(unsigned j = 0; j < 2; j++) {
-        unsigned block = tile_address[fall->blocks[j]];
-        if((block>>16) != (source>>16)) return 0;
-        write16(parts[i]+2*j,block);
+    /* Sideways and falling poses use either a direct pointer or a
+     * bank-local list of two blocks followed by a zero terminator. */
+    for(unsigned k = 0; k < 2; k++) {
+      const FighterPose *pose = k ? &falling_poses[i] : &crash_poses[i];
+      unsigned source = k ? falling_lists[i] : crash_lists[i];
+      if(source) {
+        if(pose->count != 2) return 0;
+        for(unsigned j = 0; j < 2; j++) {
+          unsigned block = tile_address[pose->blocks[j]];
+          if((block>>16) != (source>>16)) return 0;
+          write16(parts[k][i]+2*j,block);
+        }
+        sections[count++] = section(source,6,parts[k][i]);
+      } else {
+        if(pose->count != 1) return 0;
+        source = tile_address[pose->blocks[0]];
       }
-      sections[count++] = section(source,6,parts[i]);
-    } else {
-      if(fall->count != 1) return 0;
-      source = tile_address[fall->blocks[0]];
+      write16(hits[k][i],source);
+      hits[k][i][2] = source>>16;
+      sections[count++] = section(standing_address[i].table+(3+k)*3,3,hits[k][i]);
     }
-    write16(falls[i],source);
-    falls[i][2] = source>>16;
-    sections[count++] = section(standing_address[i].table+4*3,3,falls[i]);
     const FighterPose *pose = &standing_poses[i];
     unsigned list = standing_address[i].list;
     if(!pose->count || pose->count > MAX_POSE_BLOCKS) return 0;

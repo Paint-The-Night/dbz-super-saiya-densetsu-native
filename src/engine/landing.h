@@ -8,9 +8,21 @@ typedef enum {
   NAMEK_HILL_STAGE, NAMEK_ROCK_STAGE, LANDING_STAGES
 } LandingStage;
 
+static inline bool cliff_impact(ImpactView view) {
+  return view == EARTH_CLIFF || view == NAMEK_CLIFF;
+}
+
 LandingStage landing_stage(ImpactView view, unsigned page);
 
 typedef struct {
+  uint8_t base[136][8][8], rocks[188][8][8];
+} CliffTiles;
+
+extern const uint16_t cliffBaseColors[4], earthRocks[16], namekRocks[16];
+bool load_cliff_tiles(CliffTiles *tiles);
+
+typedef struct {
+  CliffTiles cliff;
   uint8_t debris[288][8][8], shadow[2][8][8];
 } LandingTiles;
 
@@ -35,6 +47,9 @@ extern const uint16_t namekIslandColors[32];
 extern const uint16_t namekSprayColors[16];
 extern const uint16_t dustColors[16];
 
+bool draw_cliff(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                const TextFont *font, LandingStage stage, unsigned fighter, unsigned damage, unsigned tick);
+unsigned cliff_duration(unsigned fighter);
 unsigned landing_duration(unsigned fighter);
 bool load_landing_tiles(LandingTiles *tiles);
 bool draw_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,

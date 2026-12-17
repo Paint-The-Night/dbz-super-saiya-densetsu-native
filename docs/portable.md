@@ -106,10 +106,20 @@ The falling fighter casts a shadow. The first burst of debris is common
 to all six scenes, then the effect expands into a dust cloud or water
 spray. The text box uses the target’s name, portrait and rolled damage.
 
+A straight dive can lead to a sideways hit against a cliff. Entry three
+of the fighter sheet selects the sideways drawing. The camera pans across
+two background layers as the fighter moves nine pixels per step. Eleven
+boulders break loose in two waves, then ten smaller chips fly behind
+the remaining cliff. Their positions, velocities and tile groups are in
+`src/engine/cliff_art.inc`. The renderer counts the fighter’s tiles
+toward the console limit of 34 sprite strips per scanline.
+
 The portable player skips the black loading intervals between the dive,
-landing and follow-up. The timing of the text advance follows the recorded
-confirm pulses. Cliff impacts, King Kai’s planet and the reverse shot
-when the enemy attacks remain to be reconstructed.
+landing and follow-up. The extra display frames for larger poses and
+the timing of the damage message follow measurements with the recorded
+confirm pulses and 37 damage. Other input timings and damage lengths
+remain unverified. King Kai’s planet and the reverse shot when the
+enemy attacks remain to be reconstructed.
 
 Entry four of each fighter sheet selects the falling drawing. Piccolo
 and Nail share the first block, while Appule and Cui share the second.
@@ -131,6 +141,13 @@ change the enemy identity at $1441 and $1460 before frame 4823, keeping
 the damage and input timing fixed. Compare from the first visible
 coastal frame. The test samples 11 frames per record from these captures.
 Some targets occur only in these controlled tests.
+
+For cliff hits, use the same four land settings and override the attack
+selection read from $1D:95AD or $1D:95AE with action 1. The field test
+checks all 188 visible frames per landscape for Kaiwareman. On the Earth
+plain, change the same two identity bytes after frame 4762 to compare
+the 91 targets. The regression test samples 11 frames per target. The
+initial full comparison matched 17,381 frames across these records.
 
 The portable player uses the existing effect roll for basic attack
 selection and spin direction. The cartridge samples these at different

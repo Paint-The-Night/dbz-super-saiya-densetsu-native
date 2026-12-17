@@ -248,7 +248,19 @@ static bool pack_landing(Section *out) {
     }
     out[24+i] = (Section){0xe85f1+24*index[i],24,directory[i]};
   }
-  return out[16].length != 0;
+  static uint8_t base[PACKED_CAPACITY(136*16)], rocks[PACKED_CAPACITY(188*32)];
+  static uint8_t cliffColors[3][32];
+  if(!load_cliff_tiles(&tiles.cliff)) return false;
+  out[30] = (Section){0x757b5,compress_tiles(tiles.cliff.base,136,2,base),base};
+  out[31] = (Section){0x75dc6,compress_tiles(tiles.cliff.rocks,188,4,rocks),rocks};
+  const uint16_t *cliffPalettes[] = {cliffBaseColors,earthRocks,namekRocks};
+  const unsigned cliffOffsets[] = {0x80a5d,0x80a7d,0x80a9d};
+  for(unsigned i = 0; i < 3; i++) {
+    unsigned count = i ? 16 : 4;
+    for(unsigned j = 0; j < count; j++) word(cliffColors[i]+2*j,cliffPalettes[i][j]);
+    out[32+i] = (Section){cliffOffsets[i],2*count,cliffColors[i]};
+  }
+  return out[16].length && out[30].length && out[31].length;
 }
 
 static bool pack_pursuit(Section *out) {

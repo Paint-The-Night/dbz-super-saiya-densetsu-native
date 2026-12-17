@@ -18,23 +18,26 @@ typedef struct {
 typedef struct {
   const uint16_t (*ground)[32], (*sky)[32];
   const uint16_t *groundPalette, *skyPalette, *effectPalette;
+  const uint16_t (*west)[32], (*skyWest)[32];
 } LandingArt;
 
 static const LandingArt stages[LANDING_STAGES] = {
-  [EARTH_SEA_STAGE] = {islandsEast,horizonEast,islandColors,coastalSkyColors,sprayColors},
-  [EARTH_PLAIN_STAGE] = {earthPlainEast,earthSkyEast,earthPlainColors,coastalSkyColors,dustColors},
-  [NAMEK_SEA_STAGE] = {islandsEast,namekSeaEast,namekIslandColors,skyColors,namekSprayColors},
-  [NAMEK_SHORE_STAGE] = {shoreRight,skyRight,shoreColors,skyColors,dustColors},
-  [NAMEK_HILL_STAGE] = {shoreRight,namekHillEast,shoreColors,skyColors,dustColors},
-  [NAMEK_ROCK_STAGE] = {namekPlainEast,namekRockEast,shoreColors,skyColors,dustColors}
+  [EARTH_SEA_STAGE] = {islandsEast,horizonEast,islandColors,coastalSkyColors,sprayColors,islandsWest,horizonWest},
+  [EARTH_PLAIN_STAGE] = {earthPlainEast,earthSkyEast,earthPlainColors,coastalSkyColors,dustColors,earthPlainWest,earthSkyWest},
+  [NAMEK_SEA_STAGE] = {islandsEast,namekSeaEast,namekIslandColors,skyColors,namekSprayColors,islandsWest,namekSeaWest},
+  [NAMEK_SHORE_STAGE] = {shoreRight,skyRight,shoreColors,skyColors,dustColors,shoreLeft,skyLeft},
+  [NAMEK_HILL_STAGE] = {shoreRight,namekHillEast,shoreColors,skyColors,dustColors,shoreLeft,namekHillWest},
+  [NAMEK_ROCK_STAGE] = {namekPlainEast,namekRockEast,shoreColors,skyColors,dustColors,namekPlainWest,namekRockWest}
 };
 
 /* $05:9A09 uses the original map page number before shared pages are resolved. */
 LandingStage landing_stage(ImpactView view, unsigned page) {
   switch(view) {
     case EARTH_WATER: return EARTH_SEA_STAGE;
+    case EARTH_CLIFF:
     case EARTH_LAND: return EARTH_PLAIN_STAGE;
     case NAMEK_WATER: return NAMEK_SEA_STAGE;
+    case NAMEK_CLIFF:
     case NAMEK_LAND:
       if(page == 2 || page == 23 || (page >= 26 && page <= 29) ||
          (page >= 31 && page <= 40) || page == 87) return NAMEK_ROCK_STAGE;
@@ -87,22 +90,30 @@ static void draw_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
   }
 }
 
-static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
-                      unsigned fighter, unsigned sheet, int tick) {
-  const FallLayout *layout = &fallLayouts[sheet];
-  const FighterPose *pose = &falling_poses[sheet];
-  const uint16_t *colors = fighter_colors[fighter_sprites[fighter].colors];
-  SpriteTile pixels[MAX_BLOCK_TILES];
+static bool read_pose(SpriteTile *pixels, const FighterPose *pose, unsigned needed) {
   unsigned used = 0;
   for(unsigned i = 0; i < pose->count; i++) {
     unsigned count = read_sprite_block(pose->blocks[i],pixels+used,MAX_BLOCK_TILES-used);
     if(!count) return false;
     used += count;
   }
-  if(used < layout->count) return false;
-  /* Alternate roster entries can keep the drawing but change its shadow. */
-  bool wide = layout->wideShadow || fighter == F_FRIEZA78 ||
-              fighter == F_FRIEZA99 || fighter == F_GOHAN102;
+  return used >= needed;
+}
+
+/* Alternate roster entries can keep the drawing but change its shadow. */
+static bool wide_shadow(unsigned sheet, unsigned fighter) {
+  return fallLayouts[sheet].wideShadow || fighter == F_FRIEZA78 ||
+         fighter == F_FRIEZA99 || fighter == F_GOHAN102;
+}
+
+static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
+                      unsigned fighter, unsigned sheet, int tick) {
+  const FallLayout *layout = &fallLayouts[sheet];
+  const FighterPose *pose = &falling_poses[sheet];
+  const uint16_t *colors = fighter_colors[fighter_sprites[fighter].colors];
+  SpriteTile pixels[MAX_BLOCK_TILES];
+  if(!read_pose(pixels,pose,layout->count)) return false;
+  bool wide = wide_shadow(sheet,fighter);
   if(tick >= 17 || (wide && tick == 16)) {
     unsigned width = tick == 16 ? 16 : wide ? 48 : 32;
     unsigned left = 128-width/2-(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU ? 2 : 0);
@@ -160,11 +171,190 @@ static void draw_debris(uint8_t screen[][256][3], const LandingTiles *tiles,
     }
 }
 
+typedef struct { int x, y; unsigned tile; } RockPiece;
+typedef struct {
+  int x, y, dx, dy, start, count;
+  RockPiece pieces[9];
+} Boulder;
+typedef struct { int x, y, dx, dy; unsigned tile; } Chip;
+typedef struct {
+  unsigned count, delay;
+  EnemyPosition parts[MAX_BLOCK_TILES];
+} CrashPose;
+#include "cliff_art.inc"
+
+/* Extra display frames during the pan and rock bursts, grouped by
+ * the total delay of each pose. Physics advances only on active frames. */
+static unsigned crash_phase(unsigned tick, unsigned delay) {
+  static const uint8_t holds[26][25] = {
+    [1] = {34},
+    [2] = {34,36},
+    [5] = {21,35,37,39,41},
+    [7] = {11,22,36,38,40,42,44},
+    [9] = {11,22,36,38,40,42,44,46,48},
+    [10] = {11,22,29,37,39,41,43,45,47,49},
+    [19] = {8,12,23,25,27,29,31,33,35,37,39,41,46,48,50,52,54,56,58},
+    [24] = {8,12,22,24,26,28,30,32,34,36,38,40,42,44,48,50,52,54,56,58,60,62,64,66},
+    [25] = {8,12,22,24,26,28,30,32,34,36,38,40,42,44,48,50,52,54,56,58,60,62,64,66,68},
+  };
+  unsigned phase = tick;
+  for(unsigned i = 0; i < delay && holds[delay][i] <= tick; i++) phase--;
+  return phase;
+}
+
+static unsigned crash_delay(unsigned fighter, unsigned sheet) {
+  if(fighter == F_FRIEZA78 || fighter == F_FRIEZA99) return 2;
+  return crashLayouts[sheet].delay;
+}
+
+unsigned cliff_duration(unsigned fighter) {
+  unsigned sheet = fall_sheet(fighter);
+  if(sheet >= SHEET_COUNT || !crashLayouts[sheet].count) return 0;
+  NameBuffer storage;
+  TextSpan name;
+  if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return 0;
+  unsigned delay = crash_delay(fighter,sheet);
+  unsigned length = name.size+delay;
+  /* Window closes nine frames before the cut. Very long animations
+   * miss the first confirm pulse and print at normal speed. */
+  if(delay > 14) return length >= 28 ? 218 : 190+length;
+  if(length <= 4) return 187;
+  if(length <= 6) return 188;
+  if(length <= 8) return 189;
+  if(length <= 10) return 190+(fighter == F_ZARBON || delay == 7);
+  return length >= 15 ? 194 : 181+length;
+}
+
+bool load_cliff_tiles(CliffTiles *tiles) {
+  return load_strips(tiles->base,136,4,cliffBase,17) &&
+         load_strips(tiles->rocks,188,16,fragments,24);
+}
+
+static void cliff_background(uint8_t screen[][256][3], const ChaseTiles *coast,
+                             const LandingArt *art, unsigned step) {
+  unsigned nearScroll = 416+(step==14 ? 54 : step*4);
+  unsigned farScroll = 384+step*2;
+  for(unsigned y = 0; y < 168; y++) {
+    unsigned near = (y+254)%256, far = (y+344)%256;
+    for(unsigned x = 0; x < 256; x++) {
+      unsigned u = (x+nearScroll)%512;
+      unsigned v = (x+farScroll)%512;
+      const uint16_t (*ground)[32] = u < 256 ? art->west : art->ground;
+      const uint16_t (*sky)[32] = v < 256 ? art->skyWest : art->sky;
+      unsigned ink = near < 168 ? landscape_ink(coast->shore,ground[near/8][u%256/8],u,near) : 0;
+      unsigned color = ink ? art->groundPalette[ink] :
+          art->skyPalette[landscape_ink(coast->sky,sky[far/8][v%256/8],v,far)];
+      color_pixel(screen[y][x],y ? color : 0);
+    }
+  }
+}
+
+static unsigned cliff_ink(const CliffTiles *tiles, int x, int y) {
+  if(x < 40 || x >= 208 || y < 80 || y >= 168) return 0;
+  unsigned tile = cliffFace[y/8-10][x/8-5];
+  return tiles->base[tile][y%8][x%8];
+}
+
+static void rock_piece(uint8_t screen[][256][3], const CliffTiles *tiles, const uint16_t *colors,
+                       int left, int top, unsigned tile, int cliffLeft, uint8_t strips[168]) {
+  if(top < 1 || top >= 168 || left <= -16 || left >= 256) return;
+  /* The console fetches up to 34 eight-pixel strips on each scanline. */
+  for(int y = 0; y < 16 && top+y < 168; y++)
+    for(int col = 0; col < 16; col += 8) {
+      if(left+col <= -8 || left+col >= 256 || strips[top+y]++ >= 34) continue;
+      for(int x = col; x < col+8; x++) {
+        if(left+x < 0 || left+x >= 256) continue;
+        unsigned ink = tiles->rocks[tile+16*(y/8)+x/8][y%8][x%8];
+        if(!ink) continue;
+        /* Small chips pass behind the remaining cliff face. */
+        unsigned wall = tile >= 164 ? cliff_ink(tiles,left+x-cliffLeft,top+y) : 0;
+        color_pixel(screen[top+y][left+x],wall ? cliffBaseColors[wall] : colors[ink]);
+      }
+    }
+}
+
+static void scatter_rocks(uint8_t screen[][256][3], const CliffTiles *tiles,
+                          const uint16_t *colors, int tick, int offset, int cliffLeft,
+                          uint8_t strips[168]) {
+  /* Near rocks split away first, then the far side bursts out on impact. */
+  for(int i = 9; i >= 0 && tick >= 34; i--) {
+    Chip c = chips[i];
+    int age = tick-34;
+    rock_piece(screen,tiles,colors,c.x+c.dx*age+offset,c.y+c.dy*age,c.tile,cliffLeft,strips);
+  }
+  for(int i = 10; i >= 0; i--) {
+    const Boulder *b = &boulders[i];
+    int age = tick < b->start ? 0 : tick-b->start+1;
+    int left = b->x-52+offset+b->dx*age, top = b->y+b->dy*age;
+    for(int j = b->count-1; j >= 0; j--) {
+      RockPiece p = b->pieces[j];
+      rock_piece(screen,tiles,colors,left+p.x,top+p.y,p.tile,cliffLeft,strips);
+    }
+  }
+}
+
+static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                       const LandingArt *art, unsigned fighter, unsigned sheet, int tick) {
+  const CrashPose *layout = &crashLayouts[sheet];
+  const FighterPose *pose = &crash_poses[sheet];
+  const uint16_t *colors = fighter_colors[fighter_sprites[fighter].colors];
+  const CliffTiles *cliff = &tiles->cliff;
+  /* Pan toward the cliff, then shake by one step every four frames. */
+  int step;
+  if(tick < 8) step = 0;
+  else if(tick <= 10) step = tick == 8 ? 1 : 2;
+  else if(tick <= 21) step = tick-8;
+  else if(tick == 22 || (tick < 79 && ((tick-23)/4)%2)) step = 13;
+  else step = 14;
+  int offset = 56-4*step;
+  cliff_background(screen,coast,art,step);
+  if(tick < 8) return true;
+  int shift = tick < 10 ? -162 : tick < 28 ? 9*(tick-28) : 0;
+  bool wide = wide_shadow(sheet,fighter);
+  int left = (wide ? 102 : 106)+shift-(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU ? 2 : 0);
+  int top = 111+fighter_layouts[fighter].anchor.y;
+  int width = wide ? 56 : 48;
+  for(int y = 0; y < 8; y++)
+    for(int x = 0; x < width; x++) {
+      int u = x < width/2 ? x : width-1-x;
+      if(left+x >= 0 && (u >= 16 || tiles->shadow[u/8][y][u%8]))
+        color_pixel(screen[y+top][left+x],0x18c6);
+    }
+  for(unsigned y = 80; y < 168; y++)
+    for(unsigned x = 40; x < 208; x++) {
+      unsigned ink = cliff_ink(cliff,x,y);
+      if(ink && x+12+offset < 256) color_pixel(screen[y][x+12+offset],cliffBaseColors[ink]);
+    }
+  SpriteTile pixels[MAX_BLOCK_TILES];
+  if(!read_pose(pixels,pose,layout->count)) return false;
+  uint8_t strips[168] = {0};
+  for(unsigned i = 0; i < layout->count; i++) {
+    int x = layout->parts[i].x+shift;
+    if(x > -8)
+      for(unsigned y = 0; y < 8; y++) strips[layout->parts[i].y+y]++;
+    for(int y = 0; y < 8; y++)
+      for(int u = 0; u < 8; u++) {
+        unsigned ink = pixels[i][y][7-u];
+        if(ink && x+u >= 0) color_pixel(screen[layout->parts[i].y+y][x+u],colors[ink]);
+      }
+  }
+  if(tick >= 9 && tick < 80) {
+    /* The rock sprites follow the camera one frame later. */
+    int rockOffset = tick < 22 ? offset+4 : tick < 24 ? 4 : 4*((tick-24)/4%2);
+    const uint16_t *palette = art->groundPalette == earthPlainColors ? earthRocks : namekRocks;
+    scatter_rocks(screen,cliff,palette,tick,rockOffset,12+offset,strips);
+  }
+  return true;
+}
+
 static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, unsigned age, unsigned fastAge) {
   NameBuffer storage;
   TextSpan name;
   if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
   unsigned column = 8+name.size, delay = name.size+1;
+  /* Control codes between name, number and phrase take a frame at
+   * normal speed. Accelerated text can finish a run in one frame. */
+  if(fastAge < name.size) delay--;
   if(age < name.size) name.size = age+1;
   if(!write_card_name(page,8,24,name)) return false;
   if(age < delay) return true;
@@ -173,17 +363,22 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
   /* The damage occupies at least three columns, including leading spaces. */
   unsigned divisor = 1;
   while(damage/divisor >= 10) divisor *= 10;
-  if(divisor < 100) column++, delay++;
+  bool fastNumber = delay+2 >= fastAge;
+  if(divisor < 100) {
+    column++;
+    if(delay < fastAge) delay++;
+  }
   if(divisor < 10) column++, delay++;
   while(divisor && column < 24) {
     if(age < ++delay) return true;
+    if(fastNumber && divisor > 1) delay--;
     page->tiles[24][column++] = 0x2480+(damage/divisor)%10;
     divisor /= 10;
   }
-  delay += 2;
+  delay += !fastNumber && fastAge == delay ? 1 : 2;
   if(age < delay) return true;
   page->tiles[24][column] = 0x241c; /* の */
-  delay += 2;
+  delay += fastAge <= delay ? 1 : 2;
   if(age < delay) return true;
   /* ダメージをうけた！！ */
   static const uint8_t phrase[] = {0xc3,0x65,0x43,0xbf,0x30,6,12,19};
@@ -193,6 +388,31 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
   if(!write_card_name(page,8,26,(TextSpan){phrase,count < 8 ? count : 8})) return false;
   if(count >= 9) page->tiles[26][16] = 0x2551;
   if(count >= 10) page->tiles[26][17] = 0x2551;
+  return true;
+}
+
+static bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
+                         unsigned fighter, unsigned damage, unsigned tick,
+                         unsigned delay, bool message) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(tick >= 106 && message &&
+     !damage_message(&page,fighter,damage,tick-106,(14+32-delay)%32)) return false;
+  for(unsigned y = 168; y < 240; y++) {
+    uint8_t row[256];
+    draw_text_row(row,font,&page,y+8);
+    for(unsigned x = 0; x < 256; x++) {
+      unsigned palette = (page.tiles[y/8+1][x/8]>>10)&7;
+      color_pixel(screen[y][x],row[x] ? text_colors[palette][row[x]] : text_colors[7][3]);
+    }
+  }
+  if(tick >= 98) {
+    Portrait face;
+    if(!load_portrait(&face,fighter)) return false;
+    for(unsigned y = 0; y < 32; y++)
+      for(unsigned x = 0; x < 32; x++)
+        color_pixel(screen[176+y][208+x],face.palette.colors[face.pixels[y][x]]);
+  }
   return true;
 }
 
@@ -211,24 +431,17 @@ bool draw_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const Landi
   draw_landscape(screen,coast,art,tick,line,line+(layout->delay ? 0 : 1));
   if(tick <= 24 && !draw_fall(screen,tiles,fighter,sheet,tick)) return false;
   if(tick >= 27) draw_debris(screen,tiles,art,tick);
-  TextPage page = {0};
-  draw_text_box(&page,22,false);
-  if(tick >= 106 && message &&
-     !damage_message(&page,fighter,damage,tick-106,14-layout->delay)) return false;
-  for(unsigned y = 168; y < 240; y++) {
-    uint8_t row[256];
-    draw_text_row(row,font,&page,y+8);
-    for(unsigned x = 0; x < 256; x++) {
-      unsigned palette = (page.tiles[y/8+1][x/8]>>10)&7;
-      color_pixel(screen[y][x],row[x] ? text_colors[palette][row[x]] : text_colors[7][3]);
-    }
-  }
-  if(tick >= 98) {
-    Portrait face;
-    if(!load_portrait(&face,fighter)) return false;
-    for(unsigned y = 0; y < 32; y++)
-      for(unsigned x = 0; x < 32; x++)
-        color_pixel(screen[176+y][208+x],face.palette.colors[face.pixels[y][x]]);
-  }
-  return true;
+  return damage_panel(screen,font,fighter,damage,tick,layout->delay,message);
+}
+
+bool draw_cliff(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                const TextFont *font, LandingStage stage, unsigned fighter, unsigned damage, unsigned tick) {
+  unsigned sheet = fall_sheet(fighter);
+  unsigned duration = cliff_duration(fighter);
+  if(tick >= duration || (unsigned)stage >= LANDING_STAGES ||
+     stage == EARTH_SEA_STAGE || stage == NAMEK_SEA_STAGE) return false;
+  unsigned delay = crash_delay(fighter,sheet);
+  unsigned phase = crash_phase(tick,delay);
+  if(!draw_crash(screen,coast,tiles,&stages[stage],fighter,sheet,phase)) return false;
+  return damage_panel(screen,font,fighter,damage,phase+5,delay,tick < duration-9);
 }

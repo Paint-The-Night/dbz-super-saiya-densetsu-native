@@ -220,6 +220,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
 | $0E:BAC3–C57B | 073AC3–07457B | 2,745 | 288 spray and debris tiles |
+| $0E:D7B5–DDC5 | 0757B5–075DC5 | 1,553 | 136 cliff base tiles |
+| $0E:DDC6–E4F1 | 075DC6–0764F1 | 1,836 | 188 rock and fragment tiles |
 | $0F:8000–9F51 | 078000–079F51 | 8,018 | Field sheets 0–5 |
 | $0F:9F59–A22C | 079F59–07A22C | 724 | Field sheets 6–7 |
 | $0F:A241–B5C1 | 07A241–07B5C1 | 4,993 | Field sheets 8–17 |
@@ -228,6 +230,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $10:87BD–87DC | 0807BD–0807DC | 32 | Dust cloud palettes |
 | $10:87DD–87FC | 0807DD–0807FC | 32 | Namek spray palettes |
 | $10:87FD–881C | 0807FD–08081C | 32 | Earth spray palettes |
+| $10:8A5D–8A64 | 080A5D–080A64 | 8 | Cliff base colors |
+| $10:8A7D–8A9C | 080A7D–080A9C | 32 | Earth rock palette |
+| $10:8A9D–8ABC | 080A9D–080ABC | 32 | Namek rock palette |
 | $11:C000–CC44 | 08C000–08CC44 | 3,141 | 256 shoreline tiles |
 | $11:CC45–D690 | 08CC45–08D690 | 2,636 | 243 sky tiles |
 | $11:E400–E43F | 08E400–08E43F | 64 | Shoreline colors |
@@ -272,12 +277,15 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 84 | 28 standing pose pointers |
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed standing blocks containing 714 tiles |
+| Multiple banks | sprite_addresses.inc | 84 | 28 sideways pose pointers |
+| Multiple banks | sprite_addresses.inc | 24 | Four lists of paired sideways blocks |
+| Multiple banks | sprite_addresses.inc | 11,468 | 30 compressed sideways blocks containing 490 tiles |
 | Multiple banks | sprite_addresses.inc | 84 | 28 falling pose pointers |
 | Multiple banks | sprite_addresses.inc | 24 | Four lists of paired blocks for Piccolo, Nail, Appule and Cui |
 | Multiple banks | sprite_addresses.inc | 11,678 | 30 compressed falling blocks containing 490 tiles |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 363,207 bytes produced by C. The same definitions drive the
+header and vector bytes, and 378,244 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

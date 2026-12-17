@@ -2940,6 +2940,24 @@ static void test_falling_fighters(void) {
   char digest[65];
   dbz_sha256(hashes,offset,digest);
   CHECK(!strcmp(digest,"6f9fc1531c4aa0909622a2c207a43426daed34bfa645665d7584bfab714106c0"));
+
+  static const unsigned crashSamples[] = {8,11,19,24,28,35,41,56,94,116,120};
+  CHECK(load_cliff_tiles(&tiles.cliff));
+  offset = total = 0;
+  for(unsigned id = 0; id < REV1_ENEMIES; id++) {
+    unsigned frames = cliff_duration(id);
+    if(!frames) continue;
+    total += frames;
+    CHECK(!draw_cliff(screen,&coast,&tiles,&font,EARTH_PLAIN_STAGE,id,37,frames));
+    for(unsigned i = 0; i < sizeof crashSamples/sizeof crashSamples[0]; i++) {
+      CHECK(draw_cliff(screen,&coast,&tiles,&font,EARTH_PLAIN_STAGE,id,37,crashSamples[i]));
+      dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+offset);
+      offset += 64;
+    }
+  }
+  CHECK(total == 17381 && !cliff_duration(REV1_ENEMIES));
+  dbz_sha256(hashes,offset,digest);
+  CHECK(!strcmp(digest,"2fd171ac75629cc2562317a6a7e4a349693c35cebc41a7529b1009dcb168cb4d"));
 }
 
 static void test_impact_art(void) {
@@ -3027,24 +3045,32 @@ static void test_field_battles(void) {
   state->last.damage.damage = 37;
   RandomStreams beforeLanding = state->rng;
   /* Replay the same turn with different field flags and map pages before
-   * the backgrounds are loaded. Compare the first 193 visible frames. */
+   * the backgrounds are loaded. Compare from the first visible frame through the cut. */
   static const struct { ImpactView view; unsigned page; const char *digest; } stages[] = {
     {EARTH_WATER,0,"c751669b6b4e710537da9f09783d7e03938c8ad7d11d89ef5d7ee02e663ca1c6"},
     {EARTH_LAND,0,"c16bf4dc94da3c14a8acd7fec2fc75ebc1f18c920264d32cad643ec8fa96b0f8"},
     {NAMEK_WATER,0,"09353e79dd45559dfb8518aa6866c8d1438b4fdedbf928377d4ab4df9e8b78b4"},
     {NAMEK_LAND,0,"cc5ea02c3dad6e5e935e22d88f3e537275811ae986289e59e67088631f885691"},
     {NAMEK_LAND,21,"ffa656ad81b25c5713c2f0f4661fc2c37ce20cca3c037db40ce111dfa5ff52d0"},
-    {NAMEK_LAND,2,"8be2fb2db9cd6702d3116167eb5dfe0aee09f15ce83b1eeb37cc8377c8f4d94b"}
+    {NAMEK_LAND,2,"8be2fb2db9cd6702d3116167eb5dfe0aee09f15ce83b1eeb37cc8377c8f4d94b"},
+    {EARTH_CLIFF,0,"c771edf43bcdccf86004d0baf73dcb5beafe832d3361e0b1cad038bce6a09ff9"},
+    {NAMEK_CLIFF,0,"2c4009a74029f26f181c5aa2f9c968cad246deb8416b81ae8a4fed28358e4f81"},
+    {NAMEK_CLIFF,21,"ceeb8a55fafa896fadfdbda509b809ac4786e221c483fff126c61cf945b2a29f"},
+    {NAMEK_CLIFF,2,"c470c71d581b11f78651dd17277e168752658743dcc1da4f5a54db75eebe12d1"}
   };
   CHECK(landing_stage(KAI_PLANET,0) == LANDING_STAGES);
-  CHECK(landing_stage(EARTH_CLIFF,0) == LANDING_STAGES);
+  CHECK(load_cliff_tiles(&state->landing.cliff));
   for(unsigned i = 0; i < sizeof stages/sizeof stages[0]; i++) {
+    state->impact.view = stages[i].view;
     state->landingStage = landing_stage(stages[i].view,stages[i].page);
-    state->landingFrames = landing_duration(state->fallingFighter);
-    CHECK(state->landingFrames == 193);
-    check_sequence(&game,193,stages[i].digest);
+    bool cliff = cliff_impact(state->impact.view);
+    state->landingFrames = cliff ? cliff_duration(state->fallingFighter)
+                                 : landing_duration(state->fallingFighter);
+    CHECK(state->landingFrames == (cliff ? 188 : 193));
+    check_sequence(&game,state->landingFrames,stages[i].digest);
     CHECK(!state->landingFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
   }
+  state->impact.view = EARTH_WATER;
   state->last.damage.damage = 0;
   unsigned experience = state->party.heroes[0].experience;
   CHECK(step_field_game(&game, confirm) && fight->menu.step == CHOOSE_CARD);
@@ -3097,7 +3123,8 @@ static void test_field_battles(void) {
               CHECK(step_field_game(&game,(FieldControls){0}));
             CHECK(!state->impactFrames && state->closeUpFrames == queued);
             if(state->landingFrames) {
-              unsigned duration = landing_duration(state->fallingFighter);
+              unsigned duration = cliff_impact(state->impact.view)
+                ? cliff_duration(state->fallingFighter) : landing_duration(state->fallingFighter);
               CHECK(state->landingFrames == duration && state->landingStage < LANDING_STAGES);
               CHECK(render_field_game(&game,screen));
               for(unsigned tick = 0; tick < duration; tick++)
