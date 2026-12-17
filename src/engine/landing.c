@@ -324,7 +324,7 @@ static LandscapeRow descent_row(unsigned tick, unsigned y, bool reverse, Landing
 }
 
 static void fighter_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
-                           unsigned fighter, bool hero, bool moving, unsigned tick) {
+                           unsigned fighter, bool hero, bool moving, unsigned tick, unsigned grade) {
   unsigned sheet = fall_sheet(fighter);
   if(sheet >= SHEET_COUNT || tick < 77 || (!moving && tick >= 141)) return;
   static const unsigned heights[] = {159,156,152,152,148,148,144,141,137};
@@ -335,6 +335,8 @@ static void fighter_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
   if(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU) center -= 2;
   if(moving && tick >= 120) {
     int shift = sideways_displacement((int)tick-120);
+    if(grade == 2 && tick >= 157) shift = recovery_position(tick-157,hero)-136;
+    if(grade == 3 && tick >= 159) shift = recoil_position(tick-159,hero)-136;
     center += hero ? -shift : shift;
   }
   draw_shadow(screen,tiles,center-width/2,top-22+fighter_layouts[fighter].anchor.y,width);
@@ -524,10 +526,13 @@ static LandscapeRow climb_row(unsigned tick, unsigned y, bool reverse, LandingSt
 
 bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                     LandingStage stage, unsigned hero, unsigned enemy, bool allyTarget,
-                    KickCamera camera, bool grounded, unsigned tick) {
+                    KickCamera camera, bool grounded, unsigned tick, unsigned grade) {
   bool descending = camera == KICK_DESCENT, climbing = camera == KICK_CLIMB || camera == KICK_CLIMB_LIGHT;
+  bool fullDescent = descending && (grade == 2 || grade == 3);
+  unsigned length = climbing || fullDescent ? CLIMB_FRAMES :
+                    camera == KICK_AIR ? CLIMB_FRAMES-2 : KICK_FRAMES+2u*descending;
   if(!screen || !coast || (unsigned)stage >= (climbing ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
-     tick >= (climbing ? CLIMB_FRAMES : camera == KICK_AIR ? CLIMB_FRAMES-2 : KICK_FRAMES+2u*descending) ||
+     tick >= length ||
      ((descending || climbing || grounded) && !tiles)) return false;
   unsigned cut = climbing || descending ? 139 : 137;
   int step = tick <= cut+1 ? 0 : tick >= cut+17 ? 16 : (int)(tick-cut-1);
@@ -554,12 +559,14 @@ bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
     elevated_shadow(screen,tiles,hero,false,false,112-gap,height,rise);
     elevated_shadow(screen,tiles,enemy,true,false,136+gap,height,rise);
   } else if(descending) {
-    fighter_shadow(screen,tiles,hero,true,allyTarget,tick);
-    fighter_shadow(screen,tiles,enemy,false,!allyTarget,tick);
+    fighter_shadow(screen,tiles,hero,true,allyTarget,tick,grade);
+    fighter_shadow(screen,tiles,enemy,false,!allyTarget,tick,grade);
   } else if(grounded) {
     int gap = tick < 3 ? 48 : tick < 10 ? 6*(10-(int)tick) : 0;
     if(tick < 139) ground_shadow(screen,tiles,allyTarget ? enemy : hero,allyTarget,allyTarget,112-gap,0);
     int x = 136+gap+sideways_displacement((int)tick-118);
+    if(camera == KICK_AIR && grade == 2 && tick >= 155) x = recovery_position(tick-155,allyTarget);
+    else if(camera == KICK_AIR && tick >= 157) x = recoil_position(tick-157,allyTarget);
     ground_shadow(screen,tiles,allyTarget ? hero : enemy,!allyTarget,allyTarget,x,0);
   }
   return true;

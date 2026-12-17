@@ -91,7 +91,7 @@ can dodge upward and reappear above the clouds. From the ground,
 the camera follows the climb past the horizon, including outside
 King Kai’s house.
 
-At damage grades two and three the player shows nine of the 16 basic
+At damage grades two and three the player shows 14 of the 16 basic
 attacks, including the airborne chase and double strike. On a light
 hit, the defender slows down and turns upright. A harder flying kick
 leaves the defender shaking over the ground or high above the sea

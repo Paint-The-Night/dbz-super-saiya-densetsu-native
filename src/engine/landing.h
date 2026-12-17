@@ -91,7 +91,7 @@ bool draw_pursuit_view(uint8_t screen[][256][3], const ChaseTiles *coast,
 typedef enum { KICK_LEVEL, KICK_DESCENT, KICK_CLIMB, KICK_CLIMB_LIGHT, KICK_AIR } KickCamera;
 bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                     LandingStage stage, unsigned hero, unsigned enemy, bool allyTarget,
-                    KickCamera camera, bool grounded, unsigned tick);
+                    KickCamera camera, bool grounded, unsigned tick, unsigned grade);
 enum { KICK_FRAMES = 156, CLIMB_FRAMES = 280, LAUNCH_FRAMES = 402, GROUND_RISE_FRAMES = 29, AIRBORNE_PAN_FRAMES = 27 };
 bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick,

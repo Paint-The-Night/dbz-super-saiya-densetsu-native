@@ -231,8 +231,30 @@ Namek, when Goku attacks, the ground scroll changes for one scanline
 on frames 24, 25 and 46 counting from zero. On King Kai’s planet the
 differences appear when Kaiwareman attacks, including a one-line
 shift in the sky on frame 43. These timings are specific to the
-controlled replays. Together with action 3 the player now handles
-nine of the 16 basic attacks at grade three.
+controlled replays.
+
+Five more attacks finish over land at grades two and three. They
+share their final movements with the airborne attacks. During a
+chase the target stops two pixels lower over land. The shadow
+follows the last few steps of the recovery and the recoil. In the
+descending combination the shadow reaches full size before the
+target slows down.
+
+| Action | Grade two frames | Grade three frames |
+| --- | ---: | ---: |
+| 1 · Descending combination | 272 | 280 |
+| 4 · Side kick | 270 | 278 |
+| 6 · Chase | 438 | 460 |
+| 10 · Body charge | 376 | 376 |
+| 12 · Double strike | 444 | 442 |
+
+Use the four land stages in both directions, setting $14CD to 2
+or 3 at $05:B9BD. Start action 1 in flight and the other four on
+the ground. Keep damage at 37. The grade-three double strike ends
+two frames earlier to stop before the transition. The 80 replays
+cover 29,088 frames. Together with the attacks above, the player
+handles 14 of 16 basic actions at both grades. Actions 8 and 13
+still use the results panel at these grades.
 
 Actions 0, 5 and 14 finish with the defender shaking in midair.
 Action 0 starts like the sideways kick in action 4. Action 5 uses

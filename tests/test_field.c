@@ -3720,6 +3720,131 @@ static void test_field_battles(void) {
   };
   state->melee.damage = 37;
   RandomStreams beforeMelee = state->rng;
+  /* The descending combo starts in flight. The other four actions
+   * start on land. Each finishes above the same four landscapes. */
+  static const struct {
+    unsigned action, grade, frames;
+    const char *digests[8];
+  } landHits[] = {
+    {6,2,438,{
+      "b571e7342d4c7b99423419f5bcc6f980372f3c6af6e0a10d1257450e16185965",
+      "9c4c0404649cfe2904972794bc5f7bcf195f452e12717cca86960c2ceecb36af",
+      "695ff9c64799d18ccc2756e029bcec0197ee09b7fc5c2f40b02010af57c9263e",
+      "08f381c1537dcfae02cdae0d1f1b761ef3c6ea2b36cdc94af592cfc9e9b20d57",
+      "aee3edfa14f87ec1b6b4df1781df4f0f5354e4217b161117835f4ea514f58c8f",
+      "337670596ead4a80f203a27ed7a3944aabbd6ab85b9fae3c8b2e5ae7d268bad6",
+      "ade5b7e152c9b97193cc2dc08c635bb24ccf40c325fcc31e039f774b9c99059d",
+      "861b0cd8fbfc3aa0aae4cfc039aeac4c5525c0e5c9e162f86a193b785ec68d86",
+    }},
+    {10,2,376,{
+      "51faf398562ad6d9ff82e89ece8d8dcbf70d405fe09b5ef117d1d684ec8eb880",
+      "bbcec593f11d9353284d5364d4ab7d4056eb4460ce0905119e32ea5b84e335b1",
+      "267d7a636728af2ca7203770ac8f79809074ca19d1043f2e6008100fa70cba5b",
+      "b709804af20ceb3c0738e39127269f6785d6a7e4a3dabe597fff76ac18543e0e",
+      "97633c079363195d161773bf8c2dfbae56ef972dd27f70a188d39ba42bea2838",
+      "e6bba802768ab61bb03b830396a1f80eb7f047c8d556e9e72077ae39b5639f8b",
+      "5ac4f0d47c2f6945a96956edc066cb18dc38f32f0461dc152c9b8809616aced8",
+      "ab97dd211e11d86313c8b6e2cfda438f4982ffef93b5a198e9e37fd91a59358a",
+    }},
+    {12,2,444,{
+      "807478f70ab97e670bcdd6638a223de994ddb336b78757ea9c5fa2ce88b7de5e",
+      "d463add291eec58b64c3548eef4edd2ecdd80b455f79e2f97387e9bcf847e9ca",
+      "e3d21a7e3aca7b1324834fd90065521f090f3e444d35746c8d14cc4c4ff9c0b7",
+      "4b9998bd6d2a76b0fc983deaf248bc4996c37cecfe506ccb4b57d7488314e37e",
+      "5d05cd187ccc9b833f26533cef0a2c1ba3a28ce24c229a62ddc24f36cf3376cf",
+      "d2178d3579923fee2fa786ffa3959dd37f46853ab26ccdde7500a7641fa9b659",
+      "21fa21bed9476787f8a1fa4db398d868f5328c3b8b02fb75cba90e2bf656006b",
+      "3db156ab6dcfb645d758674eb2a3843661e00762a6eea41d13c9547ccf45239f",
+    }},
+    {4,2,270,{
+      "d654aae20bbc272d632171e94f345e30de13752dc0fdf4b585813da51b5ed15b",
+      "4e9f4b5662ef5ec2379a5e18992f2400c06c49f0929e612d99e8f0838373aa39",
+      "36fe143b03d90acf32933e69f3db6c528ad90f51c9009a946c970524a5ae405a",
+      "444dde8d9d2cc2afecc7c061d7a9d540f85ab13f98c2e3f73d7c30c27bb78dc1",
+      "6edd806ed77cf306fa3534c38eef933d8dc0bd44c5eda174618e178856d4724a",
+      "2fd0e83cb9a8757a8e0ef0292a96eaaba461eb8b0052597ffe0709812230ccd4",
+      "325b744c830b6a331d34d738705092aa481465d561f7910c9c4e54c6d245a974",
+      "3857ee5d4a6750e2423e97ab7434d017d353181c07d9896397dbd36a22c801e0",
+    }},
+    {1,2,272,{
+      "8f2f30d64c9b78436894a57785d0228a31cc97b85d48f54c963bdb894275bfbd",
+      "3767db06165068c0727c534b9723f993d1bfde4f6a13d06b2cbb2b9196891bf9",
+      "2f27284be3767600611100718ad9a549a352aa561f9aecb7d26f682f26e81b3f",
+      "ad1995d981dd7b6630a728b569558be8fe3928c51b1a70f128ce313061347bf0",
+      "e45a359ab02d7e5340c02b6556dd4b880bcde5164f40466f2e1701c61abc5a3b",
+      "308e4669f04a5fe60d0a3e7d6005629785b4258947652a6b23f18103d9ff1a8b",
+      "d683d89f643dafc3c2a717a19c9c22b0cec5f24ac7d996ce5789f8a3ae294e92",
+      "27e9217cf60df722564d14435c130ee8793d58bbdfd7c9638732e3bfffe64e0f",
+    }},
+    {6,3,460,{
+      "5c6fef5e5d96a451d4689143f065e373f4d7051d5de922436732626052da9822",
+      "6434ea211ab9e08269597c4704ffb1a4ca08afc3cb7b34415ef9b7174c7690fa",
+      "3d5f9a355247a6d052b9a613c8133f139cac9cb329db3e295ac5a02b7ded130a",
+      "4dda27dada65027792fd23cae0add536716822ec0ad1cf8c75306d66a80ab5cf",
+      "d8c7cd2501af3dcc73157642a7557bbe6b475b809b4185be7a3591fb66182e29",
+      "e836a9eb226aceb6059417156861b3fb682f993002b15afba8834e6ee7064b79",
+      "155f1dac8778070e3a248912fbe778cf0413113a645de86280f3fb0346453fc8",
+      "98d53527f5b95ef9f0b3caecf960e2eb4561b12fa2b86ab4780e93d1c4043d88",
+    }},
+    {10,3,376,{
+      "3426261d5a818358fb2c32d543cbff49045f26784addf9eaa09c59cc0236a4a2",
+      "f7859a6bd4fcdf0a3ff5593b4e29750dd11f6c68367de355e8ee94e0c44df13b",
+      "b29778b0f769aa27428dc472fbae59682570c8c18be2587ce4a78a277d0d8c3f",
+      "fb7bdfb9664f9d1cc4cae950d84cd85d80629d7a5085adf18407bca0848c3256",
+      "aa176a9b00df885cd2754ea891463f63d48bd663f9f7d2107f9db7d53a84e4c1",
+      "6f0be65135a1ed07a3da2a78e486d390fc93515e7da4a8c1f8996259d2649e93",
+      "4dba09ef0e882172c13360e8078a81371251ff53aaae1b911d00be93de69a7be",
+      "7ce43ff9c2c90e2772af1e2ff5c0dff9980731291425acbea909961dc2ca835b",
+    }},
+    {12,3,442,{
+      "2fa1e28eceb9de5866c306f61d4f33aae788b5d5ca1e2e05aa93b15c1cdf272b",
+      "d8458b940624625bf4e1b8bb65040e67d06d338efbe1b5110da6fe66e34e3154",
+      "2b0be8e5df3ef6716ad1de1454e428b8eae87cb993779fcaea4a728775f5d3c2",
+      "96a95856389f442faad95909a4931600cd675d72df53e1b6a8f1d9db57adeabd",
+      "01ccf9da6da5bc3219d6f2e3178c6400f6b1f8c625cf2c7eb8031b2a637c4622",
+      "9f41d1469e4ebddf97a996c329e6b2fb0750c4daf255f31e867d4b067aa9854b",
+      "91531dae9296f9d8c5b8e8475d5f7dc4a78364a8cb6118fc11810295051e182a",
+      "9ba5a86299ca9fd970a8af6d83e26fe561c5bc58e5f1df9d988da29c58dfd653",
+    }},
+    {4,3,278,{
+      "62ecdcf29e8c1e0926241e0d889115435a0ecc9572e22559c164adb11ab78787",
+      "c239ddd56b579d5b6b0ad901a9eeb758b42f8780dcc23cbdc909484f2a044fd1",
+      "2003dbaa7043e1e8103537adc81b203745bfe720df7c6f8ab8bbbd3c1e5a5af6",
+      "a74bcc75975f88f74d30f4ec02ed5336eb065bfb9832378c07a6812a9a27b4f0",
+      "090598f239f9287cccf6ed1408ebc9effaaa3606910beaa8bef4e70c38b2aa91",
+      "c2db55639cd870923b2d5a7a7fc60bb707bbf134a301023bad00c0a566aabdab",
+      "566090ab92e8ad246438e5f7208f905e63da43b1f9aea4596dee3941307b6d84",
+      "5bd4d1729ad6d455c7171aad2271e747f3a3d459b25f1a89bdf70e7f9c994ea6",
+    }},
+    {1,3,280,{
+      "2f9ef112508a1e4ae07b7bb853a99ab578353f0245b104e918713d10dff15a39",
+      "3bb0859e9ab9bf42dd638b31a8109b499cdab8339cbcb74670d775a21ef3743f",
+      "1f5b0950e000a7329b412d6ef8a2c6ae3c370a07c6783f9dd6f41939b13ed7a5",
+      "1d31253359fc4c8cdf31181b3cd11f2dee984a95efd1a49c2fa3953891dd793f",
+      "e0b8467222725cbdaf26498dda45f3ef5b4f3756b3d56bb232d91d98a5e6f3a7",
+      "695665a051d9e2ee79f91f5c65edd76348885bd3178fde872ebeb8c3ef65fe27",
+      "d8427fe988f68af67cfc0488d6fbe97d9843e24dca770bddeacf2ea3a793ab7c",
+      "8a6f95cab3913ddfda4ee5a88c1fcff80bb3408ece78372d2867c886b9987db4",
+    }},
+  };
+  for(unsigned i = 0; i < sizeof landHits/sizeof landHits[0]; i++) {
+    unsigned action = landHits[i].action;
+    state->melee.grade = landHits[i].grade;
+    state->melee.move = melee_move(action,true,state->melee.grade);
+    state->melee.grounded = action != 1;
+    CHECK(!melee_has_landing(state->melee.move));
+    state->impactFrames = 0;
+    for(unsigned j = 0; j < 8; j++) {
+      state->melee.enemyAttacks = j >= 4;
+      state->melee.stage = landStages[j%4];
+      CHECK(can_draw_melee(&state->melee));
+      state->meleeFrames = melee_duration(&state->melee);
+      CHECK(state->meleeFrames == landHits[i].frames);
+      check_sequence(&game,state->meleeFrames,landHits[i].digests[j]);
+      CHECK(!state->meleeFrames && !state->impactFrames);
+      CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
+    }
+  }
   for(unsigned i = 0; i < sizeof moves/sizeof moves[0]; i++) {
     state->melee.move = moves[i].move;
     state->melee.grounded = moves[i].grounded;

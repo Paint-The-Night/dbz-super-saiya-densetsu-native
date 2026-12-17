@@ -68,6 +68,7 @@ static const Combination *opening(MeleeMove move) {
     case AIR_COMBO:
     case SIDE_KICK: return &combinations[0];
     case CLIMBING_STRIKE:
+    case DESCENDING_COMBO:
     case DESCENDING_STRIKE: return &combinations[1];
     case CHASE_STRIKE: return &combinations[2];
     case DOUBLE_STRIKE: return &combinations[4];
@@ -107,6 +108,11 @@ MeleeMove melee_move(unsigned action, bool hit, unsigned grade) {
   /* Grade two recovers upright. Grades three and four share the recoil. */
   if(grade == 2 || grade == 3) {
     switch(move) {
+      case DESCENDING_STRIKE: return DESCENDING_COMBO;
+      case SIDE_KICK: return AIR_COMBO;
+      case CHASE_STRIKE: return AIR_CHASE;
+      case BODY_CHARGE: return AIR_CHARGE;
+      case DOUBLE_STRIKE: return AIR_DOUBLE_STRIKE;
       case AIR_COMBO: case AIR_CHASE: case AIR_CHARGE: case AIR_DOUBLE_STRIKE:
       case CLIMBING_STRIKE: case RISING_KICK: case FLYING_KICK: return move;
       default: break;
@@ -151,7 +157,7 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking, bool
     }
     if(striking && move != GUARDED_STRIKE) {
       if(move == SIDE_KICK || move == AIR_COMBO) needed[12] = true;
-      else if(move == DESCENDING_STRIKE || move == CLIMBING_STRIKE || move == CHASE_STRIKE) needed[6] = true;
+      else if(move == DESCENDING_STRIKE || move == DESCENDING_COMBO || move == CLIMBING_STRIKE || move == CHASE_STRIKE) needed[6] = true;
       else if(move == DOUBLE_STRIKE) needed[2] = needed[16] = true;
       else needed[14] = needed[15] = true;
     }
@@ -173,7 +179,7 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 bool melee_has_landing(MeleeMove move) {
   return !melee_is_dodge(move) && move != GUARDED_STRIKE && move != RECOVERING_FALL && move != SHORT_FALL &&
          move != FLYING_KICK && move != RISING_KICK && move != CLIMBING_STRIKE &&
-         move != AIR_COMBO && move != AIR_CHASE && move != AIR_CHARGE && move != AIR_DOUBLE_STRIKE;
+         move != DESCENDING_COMBO && move != AIR_COMBO && move != AIR_CHASE && move != AIR_CHARGE && move != AIR_DOUBLE_STRIKE;
 }
 
 /* The pursuit and its camera cuts are shared up to the cliff transition. */
@@ -202,16 +208,17 @@ unsigned melee_duration(const MeleeScene *scene) {
     switch(scene->move) {
       case AIR_CHASE: return 438;
       case AIR_COMBO: return 270;
-      case CLIMBING_STRIKE: return 272;
+      case DESCENDING_COMBO: case CLIMBING_STRIKE: return 272;
       case FLYING_KICK: return 154;
       default: break;
     }
   }
   if(scene && scene->move == AIR_CHASE) return 460;
   if(scene && scene->move == AIR_CHARGE) return 376;
-  if(scene && scene->move == AIR_DOUBLE_STRIKE) return 444;
+  if(scene && scene->move == AIR_DOUBLE_STRIKE)
+    return scene->grounded && scene->grade == 3 ? 442 : 444;
   if(scene && scene->move == AIR_COMBO) return CLIMB_FRAMES-2;
-  if(scene && scene->move == CLIMBING_STRIKE) return CLIMB_FRAMES;
+  if(scene && (scene->move == CLIMBING_STRIKE || scene->move == DESCENDING_COMBO)) return CLIMB_FRAMES;
   if(scene && scene->move == RISING_KICK) return 340;
   if(scene && scene->move == FLYING_KICK) return 180;
   if(scene && scene->move == DROP_STRIKE) return drop_duration(scene->enemyAttacks);
@@ -296,7 +303,7 @@ static bool draw_melee_pose(uint8_t screen[][256][3], unsigned fighter, bool rev
 }
 
 static bool sideways_attack(MeleeMove move) {
-  return move == SIDE_KICK || move == DESCENDING_STRIKE || move == CLIMBING_STRIKE || move == AIR_COMBO;
+  return move == SIDE_KICK || move == DESCENDING_STRIKE || move == DESCENDING_COMBO || move == CLIMBING_STRIKE || move == AIR_COMBO;
 }
 
 static MeleePose approach_actor(bool striking, bool reverse, unsigned tick, MeleeMove move) {
@@ -330,14 +337,14 @@ static MeleePose approach_actor(bool striking, bool reverse, unsigned tick, Mele
       slot = age < 10 ? 10 : 5;
     }
   } else if(sideways_attack(move)) {
-    bool low = move == DESCENDING_STRIKE || move == CLIMBING_STRIKE;
+    bool low = move == DESCENDING_STRIKE || move == DESCENDING_COMBO || move == CLIMBING_STRIKE;
     int age = (int)tick-(low ? 120 : 118);
     if(striking) {
       if(age >= 21) return (MeleePose){.hidden=true};
       if(age >= -4) slot = low ? 6 : 12;
     } else {
       if(age >= -6) slot = age < 0 ? 0 : age < 5 ? 4 : 3;
-      if((move == CLIMBING_STRIKE || move == AIR_COMBO) && age >= 39)
+      if((move == CLIMBING_STRIKE || move == DESCENDING_COMBO || move == AIR_COMBO) && age >= 39)
         left = recoil_position(age-39,reverse);
       else left += sideways_displacement(age);
     }
@@ -766,7 +773,7 @@ static void pursuit_aura(uint8_t screen[][256][3], const MeleeScene *scene, unsi
 /* Each camera cut advances both backgrounds by 96 pixels. Within a
  * shot the foreground moves twice as far as the clouds. */
 static bool pursuit_view(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
-                         const MeleeScene *scene, unsigned tick, MeleePose poses[2]) {
+                         const MeleeScene *scene, unsigned tick, MeleePose poses[2], bool finishing) {
   bool reverse = scene->enemyAttacks;
   int time = (int)tick-reverse;
   int scroll, origin;
@@ -804,7 +811,7 @@ static bool pursuit_view(uint8_t screen[][256][3], const ChaseTiles *tiles, cons
       else height = (t < 262+reverse)+(t < 257+reverse)+(t < 252+reverse)+(t < 247);
     } else pose = approach_actor(striking,reverse,tick,scene->move);
     poses[side] = pose;
-    if(scene->grounded && !pose.hidden)
+    if(scene->grounded && !pose.hidden && (striking || !finishing))
       ground_shadow(screen,landing,side ? scene->hero : scene->enemy,!side,reverse,pose.x,height);
   }
   if(scene->move != CHASE_STRIKE) pursuit_aura(screen,scene,tick);
@@ -1092,23 +1099,28 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     /* A light hit holds the last tumbling pose for one more frame.
      * The defender then drifts upright to the center of the shot. */
     unsigned frame = recover && tick == pause ? tick-1 : tick;
-    if(!pursuit_view(screen,tiles,landing,scene,frame,poses)) return false;
+    int top = chase && !scene->grounded ? 111 : 113;
+    bool finishing = stopInAir && tick >= (recover ? pause+1 : end);
+    if(!pursuit_view(screen,tiles,landing,scene,frame,poses,finishing)) return false;
     if(recover && tick > pause) {
       unsigned age = tick-pause;
       int left = chase ? recovery_position(age,reverse) : age < 6 ? 104+3*(int)age : 122;
-      poses[reverse] = (MeleePose){0,left,chase ? 111 : 113,true,false,false};
+      poses[reverse] = (MeleePose){0,left,top,true,false,false};
     } else if(stopInAir && tick >= end) {
       unsigned age = tick-end;
       int left = chase && age ? recoil_position(age-1,reverse) : 122;
-      poses[reverse] = (MeleePose){!chase && age < 2 ? 4 : 3,left,chase ? 111 : 113,true,false,false};
+      poses[reverse] = (MeleePose){!chase && age < 2 ? 4 : 3,left,top,true,false,false};
     }
+    /* The final pose overrides the path. Place its shadow only once. */
+    if(finishing && scene->grounded)
+      ground_shadow(screen,landing,target,!reverse,reverse,poses[reverse].x,0);
   } else if(sideways_attack(scene->move)) {
-    KickCamera camera = scene->move == DESCENDING_STRIKE ? KICK_DESCENT :
+    KickCamera camera = (scene->move == DESCENDING_STRIKE || scene->move == DESCENDING_COMBO) ? KICK_DESCENT :
                         scene->move == CLIMBING_STRIKE ? KICK_CLIMB :
                         scene->move == AIR_COMBO ? KICK_AIR : KICK_LEVEL;
     if(camera == KICK_CLIMB && (scene->grade == 2 || scene->grade == 3)) camera = KICK_CLIMB_LIGHT;
     if(!draw_kick_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,
-                       reverse,camera,scene->grounded,tick)) return false;
+                       reverse,camera,scene->grounded,tick,scene->grade)) return false;
   } else if(scene->move == SKY_LAUNCH) {
     if(scene->grounded && tick < 231) {
       if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,false)) return false;
@@ -1121,6 +1133,9 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   }
   /* Party sprites win overlaps. */
   bool airborne = scene->move == SKY_LAUNCH && tick >= 147;
+  bool longCombo = scene->move == CLIMBING_STRIKE || scene->move == DESCENDING_COMBO;
+  bool combo = longCombo || scene->move == AIR_COMBO;
+  unsigned brake = longCombo ? 157 : 155;
   for(unsigned side = 0; side < 2; side++) {
     unsigned fighter = side ? scene->hero : scene->enemy;
     bool striking = side ? !reverse : reverse;
@@ -1147,9 +1162,8 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
       if(!draw_melee_pose(screen,fighter,reverse,poses[side])) return false;
     } else if(airborne) {
       if(!launch_actor(screen,fighter,striking,reverse,launchTick)) return false;
-    } else if(!striking && scene->grade == 2 &&
-              ((scene->move == AIR_COMBO && tick >= 155) || (scene->move == CLIMBING_STRIKE && tick >= 157))) {
-      unsigned age = tick-(scene->move == AIR_COMBO ? 155 : 157);
+    } else if(!striking && combo && scene->grade == 2 && tick >= brake) {
+      unsigned age = tick-brake;
       if(!paint_pose(screen,fighter,age ? 0 : 3,recovery_position(age,reverse),113,true,false,reverse,15)) return false;
     } else if(!draw_melee_pose(screen,fighter,reverse,approach_actor(striking,reverse,tick,scene->move))) return false;
   }
@@ -1185,15 +1199,14 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
       return tick != start || status_portraits(screen,scene);
     }
   }
-  if(scene->move == CLIMBING_STRIKE || scene->move == AIR_COMBO) {
+  if(combo) {
     bool kai = scene->stage == KAI_HOUSE_STAGE;
-    bool climbing = scene->move == CLIMBING_STRIKE;
-    unsigned start = climbing ? 189 : 187;
-    unsigned clear = climbing ? (reverse ? 271+kai : 273) : (reverse ? 270 : 272);
-    unsigned fastAge = (climbing ? 6 : 8)+reverse+kai;
+    unsigned start = longCombo ? 189 : 187;
+    unsigned clear = longCombo ? (reverse ? 271+kai : 273) : (reverse ? 270 : 272);
+    unsigned fastAge = (longCombo ? 6 : 8)+reverse+kai;
     if(scene->grade == 2) {
       start -= 17;
-      clear = climbing ? (reverse ? 263 : 265+kai) : (reverse ? 261 : 264);
+      clear = longCombo ? (reverse ? 263 : 265+kai) : (reverse ? 261 : 264);
       fastAge = 32;
     }
     if(tick >= start) {
