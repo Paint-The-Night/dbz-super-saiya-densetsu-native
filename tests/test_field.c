@@ -2953,6 +2953,7 @@ static void test_kamehameha(void) {
   CHECK(b->melee.hp == 80 && b->melee.ki == 12 && b->melee.power == 416);
   CHECK(b->melee.enemy == F_KAIWAREMAN && b->melee.enemyHp == 45 && b->melee.enemyMaxHp == 45);
   CHECK(b->melee.heroCard.attack == 8);
+  CHECK(b->last.hit.defeated && b->melee.defeated && fight->phase == VICTORY);
   CHECK(fight->heroes[0].ki == 4);
   static const unsigned actors[] = {F_GOKU,F_GOKU57,F_GOKU58,F_GOKU59,F_GOKU60,F_GOKU};
   static FieldGame trial;
@@ -2966,18 +2967,32 @@ static void test_kamehameha(void) {
     check_sequence_input(&trial,484,i%2 ? 0 : 56,expected);
     CHECK(!trial.battle.introFrames && !trial.battle.beamFrames);
     CHECK(trial.battle.beamFlightFrames == beam_flight_duration(&b->melee));
-    if(i < 2) {
-      /* The forced move in the capture retained the ordinary attack cards. */
-      trial.battle.melee.heroCard = (BattleCard){5,5,1};
-      trial.battle.melee.enemyCard = (BattleCard){1,2,4};
-      trial.battle.melee.damage = 37;
-      trial.battle.beamFlightFrames = beam_flight_duration(&trial.battle.melee);
-      CHECK(trial.battle.beamFlightFrames == 462);
-      if(i == 0)
-        check_sequence_input(&trial,453,372,"d8e009bea341c7f08d9c96bf14eabc2e34715b83c24eb65f2a3a4e9a4afef915");
-      else
-        check_sequence(&trial,462,"939034bd3e0f61be863ca38841dc759fa646002abc868329bc4b986a7b978fbe");
-      CHECK(!trial.battle.beamFlightFrames);
+    if(i < 4) {
+      /* The capture forced the move with ordinary cards. The first two
+       * runs leave the enemy alive. The menu attack already defeats it. */
+      FieldBattle *shot = &trial.battle;
+      shot->attackPanel.actor = F_GOKU;
+      shot->melee.heroCard = (BattleCard){5,5,1};
+      shot->melee.enemyCard = (BattleCard){1,2,4};
+      if(i < 2) {
+        shot->melee.defeated = false;
+        shot->melee.damage = 37;
+        shot->beamFlightFrames = beam_flight_duration(&shot->melee);
+        CHECK(shot->beamFlightFrames == 475);
+        if(i == 0)
+          check_sequence_input(&trial,466,372,"6de61ffe0efa924af84c218f7af58709826bbd5f563123b2c66f737c57c7e7c0");
+        else
+          check_sequence(&trial,475,"c86538805b5ab86959af4544ad1f0af88a4740cf7341df1b39d77a503e95d6d2");
+      } else if(i == 2) {
+        check_sequence_presses(&trial,417,373,404,"48444617d812fd5b12d37e0544887dc189d0c491f1052bd231d0c14bdb7700ea");
+      } else {
+        check_sequence(&trial,476,"d0a6a99493a5f701ea32ecca0cdfd01205c81b3bea7591db6e8fe6ca8ad0f761");
+        CHECK(shot->beamFlightFrames && !shot->melee.dismissTick);
+        CHECK(step_field_game(&trial,confirm) && shot->beamFlightFrames == 13);
+        for(unsigned j = 0; j < 13; j++)
+          CHECK(step_field_game(&trial,(FieldControls){.direction=FACE_NONE}));
+      }
+      CHECK(!shot->beamFlightFrames);
     }
     CHECK(!memcmp(&trial.battle.rng,&b->rng,sizeof b->rng));
     CHECK(!memcmp(&trial.battle.encounter,fight,sizeof *fight));

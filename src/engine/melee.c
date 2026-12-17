@@ -2150,18 +2150,47 @@ static void beam_smoke(uint8_t screen[][256][3], unsigned age) {
   smoke_puff(screen,front,COUNT(front),age);
 }
 
-enum { BEAM_RESULT = 142+120+95, BEAM_TEXT = BEAM_RESULT+9 };
+enum {
+  BEAM_RESULT = 142+120+95, BEAM_TEXT = BEAM_RESULT+9,
+  BEAM_DEFEAT = BEAM_RESULT+30, BEAM_PROMPT = BEAM_DEFEAT+7,
+  BEAM_EXIT = 13
+};
+
+/* During the fade the printer is polled on alternate frames. */
+static unsigned defeat_fast_age(unsigned confirm) {
+  if(!confirm) return UINT32_MAX;
+  if(confirm >= BEAM_DEFEAT-1) return confirm+9-BEAM_DEFEAT;
+  return confirm < BEAM_DEFEAT-16 ? 0 : (confirm+16-BEAM_DEFEAT)/2;
+}
 
 unsigned beam_flight_duration(const MeleeScene *scene) {
   if(!scene) return 0;
+  if(scene->defeated) return scene->dismissTick ? scene->dismissTick+BEAM_EXIT : BEAM_PROMPT+24;
   unsigned fast = fast_age(BEAM_TEXT,scene->confirmTick);
-  return BEAM_TEXT+result_message_frames(scene->enemy,scene->damage,false,fast)+60+11;
+  return BEAM_TEXT+result_message_frames(scene->enemy,scene->damage,false,fast)+60+11+BEAM_EXIT;
 }
 
-bool accelerate_beam_message(MeleeScene *scene, unsigned tick) {
-  if(!scene || scene->confirmTick || tick+3 < BEAM_TEXT ||
-     tick >= beam_flight_duration(scene)-71) return false;
-  scene->confirmTick = tick;
+/* A surviving target returns to the next turn automatically. A knockout
+ * waits at the blinking arrow until the player acknowledges it. */
+bool advance_beam_flight(MeleeScene *scene, unsigned *remaining, bool confirm) {
+  unsigned duration = beam_flight_duration(scene);
+  if(!remaining || !*remaining || *remaining > duration) return false;
+  unsigned tick = duration-*remaining+1;
+  if(scene->defeated) {
+    if(confirm && tick < BEAM_RESULT) return false;
+    if(confirm && !scene->dismissTick) {
+      unsigned frames = beam_defeat_frames(scene->enemy,defeat_fast_age(scene->confirmTick));
+      if(tick > BEAM_DEFEAT && tick+9 >= BEAM_DEFEAT+frames)
+        scene->dismissTick = tick;
+      else if(!scene->confirmTick && tick >= BEAM_DEFEAT-18 &&
+              (tick >= BEAM_DEFEAT-1 || tick%2)) scene->confirmTick = tick;
+    }
+    if(!scene->dismissTick && tick == duration) tick -= 16;
+  } else if(confirm) {
+    if(scene->confirmTick || tick+3 < BEAM_TEXT || tick >= duration-71-BEAM_EXIT) return false;
+    scene->confirmTick = tick;
+  }
+  *remaining = beam_flight_duration(scene)-tick;
   return true;
 }
 
@@ -2172,7 +2201,12 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
     unsigned age = tick-142;
     beam_burst(screen,age);
     if(age >= 120 && age < 183) beam_smoke(screen,age-120);
-    if(age >= 185 && !paint_pose(screen,scene->enemy,3,120,96,true,false,false,15)) return false;
+    if(age >= 185) {
+      unsigned step = scene->defeated && tick >= BEAM_RESULT+1 ? (tick-BEAM_RESULT-1)/2 : 0;
+      unsigned mask = fade_columns(step,false,4);
+      if(mask && !paint_pose_lit(screen,scene->enemy,3,120,96,true,false,false,mask,
+                                 step%8 >= 2 && step%8 < 6)) return false;
+    }
   } else if(tick >= 101) {
     memset(screen[0],0,sizeof screen[0]);
     memset(screen[1],255,167*sizeof screen[0]);
@@ -2190,9 +2224,21 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
       if(!paint_pose(screen,scene->enemy,0,x,96,true,false,false,15)) return false;
     }
   }
+  if(tick >= BEAM_RESULT && scene->defeated) {
+    unsigned fast = defeat_fast_age(scene->confirmTick);
+    bool message = !scene->dismissTick || tick < scene->dismissTick+2;
+    if(!beam_defeat_panel(screen,font,scene->enemy,tick-BEAM_RESULT,fast,message)) return false;
+    return tick != BEAM_RESULT || status_portraits(screen,scene);
+  }
   if(tick >= BEAM_RESULT) {
     unsigned fast = fast_age(BEAM_TEXT,scene->confirmTick);
-    bool message = tick < beam_flight_duration(scene)-11;
+    unsigned left = beam_flight_duration(scene)-tick;
+    if(left <= BEAM_EXIT) {
+      for(unsigned y = 1; y < 168; y++)
+        for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],0x001f);
+      return damage_panel(screen,font,scene->enemy,scene->damage,left == BEAM_EXIT ? 98 : 97,fast,false,false);
+    }
+    bool message = left > BEAM_EXIT+11;
     if(!damage_panel(screen,font,scene->enemy,scene->damage,tick-BEAM_RESULT+97,fast,message,false)) return false;
     return tick != BEAM_RESULT || status_portraits(screen,scene);
   }

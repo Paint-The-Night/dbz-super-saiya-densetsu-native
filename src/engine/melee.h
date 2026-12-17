@@ -65,6 +65,7 @@ typedef struct {
   bool groupKick;
   unsigned confirmTick;  /* First confirm during the result, zero if none. */
   unsigned counterAnnouncementTick;
+  unsigned dismissTick; /* Confirm at the knockout prompt. */
 } MeleeScene;
 
 /* MELEE_MOVES means the outcome has no reconstructed animation yet. */
@@ -95,7 +96,7 @@ enum { KAMEHAMEHA_FRAMES = 357 };
 bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
                      LandingStage stage, AttackPanel panel, unsigned tick);
 unsigned beam_flight_duration(const MeleeScene *scene);
-bool accelerate_beam_message(MeleeScene *scene, unsigned tick);
+bool advance_beam_flight(MeleeScene *scene, unsigned *remaining, bool confirm);
 bool can_draw_beam_flight(const MeleeScene *scene);
 bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
                       const MeleeScene *scene, AttackPanel panel, unsigned tick);

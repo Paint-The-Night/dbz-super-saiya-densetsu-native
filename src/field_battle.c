@@ -233,7 +233,7 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
           .heroCard=b->last.accuracy.attacker.card, .enemyCard=b->last.accuracy.target.card,
           .hp=health->allies[player], .ki=health->ki[player], .power=health->power[player],
           .enemyHp=health->opponents[opponent], .enemyMaxHp=b->encounter.enemies.slots[opponent].maxHp,
-          .grade=b->last.damage.grade, .damage=b->last.damage.damage
+          .grade=b->last.damage.grade, .damage=b->last.damage.damage, .defeated=b->last.hit.defeated
         };
         if(can_draw_beam_flight(&b->melee)) b->beamFlightFrames = beam_flight_duration(&b->melee);
       }
@@ -318,12 +318,7 @@ static bool accelerate_message(FieldBattle *b, unsigned now) {
     return true;
   }
   if(b->beamFrames) return false;
-  if(b->beamFlightFrames) {
-    unsigned tick = beam_flight_duration(&b->melee)-b->beamFlightFrames+1;
-    if(!accelerate_beam_message(&b->melee,tick)) return false;
-    b->beamFlightFrames = beam_flight_duration(&b->melee)-tick;
-    return true;
-  }
+  if(b->beamFlightFrames) return advance_beam_flight(&b->melee,&b->beamFlightFrames,true);
   if(b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
   if(b->rushFrames) {
     unsigned tick = follow_rush_duration(&b->rush)-b->rushFrames+1;
@@ -352,7 +347,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     if(controls.interact || controls.leave) clear_animations(b);
     else if(b->introFrames) b->introFrames--;
     else if(b->beamFrames) b->beamFrames--;
-    else if(b->beamFlightFrames) b->beamFlightFrames--;
+    else if(b->beamFlightFrames) return advance_beam_flight(&b->melee,&b->beamFlightFrames,false);
     else if(b->meleeFrames) b->meleeFrames--;
     else if(b->impactFrames) b->impactFrames--;
     else if(b->landingFrames) b->landingFrames--;

@@ -344,14 +344,28 @@ cloud contracts every eight frames. The smaller puffs follow positions
 from this particular encounter. Pose 3 shows the stunned defender
 as the background stops cycling and the damage window replaces the cards.
 
-The Earth sea test continues against Kaiwareman through frame 5276
-with confirm at frame 5196, or 5285 without confirm during the message.
-The ROM override kept the ordinary attack cards and 37 damage, so
-the comparison substitutes those display values after checking the
-menu-selected card and Ki balance. The player uses the resolved damage.
-The two timings cover another 453 and 462 frames respectively.
-Misses and guards currently stop after release. The return to the
-battlefield and knockout variations still need separate verification.
+When Kaiwareman survives, the damage text clears and the scene cuts
+to solid red for 13 frames. The portrait remains for the first one.
+The Earth sea test runs through frame 5289 with confirm at frame 5196,
+or 5298 without confirm during the message. Those are 466 and 475
+frames after release. In the ROM the next scene belongs to Piccolo.
+The player still uses its regular battle controls between turns.
+
+For a knockout, set $14CF to 59 after frame 4500. The first visual
+difference is at frame 5184. Kaiwareman flashes and disappears in
+alternating columns. Message 103 replaces the damage number. The
+printer accepts input on alternate frames during the fade and every
+frame once the line is visible. The arrow blinks until confirmation.
+The test checks all 417 frames after release with confirms at 5197
+and 5228, through the last frame before victory dialogue. A second
+run checks 476 frames without input, then dismisses the prompt.
+
+The ROM override kept ordinary cards and originally dealt 37 damage.
+The tests substitute those cards after checking the selected technique
+and Ki cost. Only the survival comparisons override the menu attack's
+lethal result. The player uses the encounter's actual damage and
+defeat flag. Victory rewards still use the field player's result screen.
+Misses and guards currently stop after release.
 Kaioken Kamehameha uses a different sequence.
 
 #### Group attacks

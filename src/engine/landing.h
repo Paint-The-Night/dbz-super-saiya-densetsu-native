@@ -140,6 +140,9 @@ unsigned counter_announcement_frames(unsigned actor, unsigned fast);
 unsigned cancellation_frames(unsigned fighter, unsigned fast);
 bool cancel_attack_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
                          unsigned tick, bool allyTarget, unsigned fast, bool message);
+unsigned beam_defeat_frames(unsigned target, unsigned fast);
+bool beam_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
+                       unsigned age, unsigned fast, bool message);
 bool counter_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
                           bool ally, bool light, unsigned age, bool message);
 bool counter_panel(uint8_t screen[][256][3], const TextFont *font, unsigned actor,
