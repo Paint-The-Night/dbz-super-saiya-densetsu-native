@@ -151,7 +151,7 @@ static void cloud_strip(FieldScreen screen, int x, int y, int size,
   paint_strip(screen,x,y,size,size,pixels,colors);
 }
 
-#define CLOUD(art,x,y) cloud_strip(screen,x,y,COUNT(art),(const char *)art,art##Colors)
+#define CLOUD(art,x,y) cloud_strip(screen,x,y,COUNT(art),(const char *)art,cloudPalette+1)
 
 /* A cloud appears every four frames, with a rest after every fifth
  * launch. Its angle comes from the low byte of the opening random stream. */
@@ -202,7 +202,7 @@ static void riders(FieldScreen screen, unsigned tick) {
     tilt = sine(angle);
   } else if(tick >= 572) scale = zoom(264,tick-572);
   for(int y = 1; y < FIELD_HEIGHT; y++)
-    project_row(screen,y,scale,tilt,-128,-120,32,48,72,86,(const char *)nimbus,nimbusColors);
+    project_row(screen,y,scale,tilt,-128,-120,32,48,72,COUNT(nimbus),(const char *)nimbus,nimbusPalette+1);
 }
 
 /* The logo flies up from the horizon. Decrease the slope of the depth

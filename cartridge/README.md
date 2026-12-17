@@ -17,10 +17,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
 | $00:96A9–96E6 | 0016A9–0016E6 | 62 | field_events.s, select the survivors and test Goku’s form |
 | $00:9728–972F | 001728–00172F | 8 | Flight roles by growth path |
+| $00:AF13–AF52 | 002F13–002F52 | 64 | Flying Nimbus and cloud palettes |
 | $00:BD87–C089 | 003D87–004089 | 771 | Five ending passages, including Vegeta’s challenge |
 | $00:C259–C26C | 004259–00426C | 20 | Dodoria chase attack patterns |
 | $00:C3D3–C412 | 0043D3–004412 | 64 | Dodoria and party flight colors |
 | $00:C413–C558 | 004413–004558 | 326 | Chase panel and three character poses |
+| $00:D13B–D6BF | 00513B–0056BF | 1,413 | Goku and Gohan on the Flying Nimbus |
+| $00:D6C0–DF38 | 0056C0–005F38 | 2,169 | Six cloud sizes |
+| $00:EE97–EFE2 | 006E97–006FE2 | 332 | Flying Nimbus tile layout |
 | $00:FA73–FAB6 | 007A73–007AB6 | 68 | Chase projectile pointers and poses |
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:83A0–83A3 | 0083A0–0083A3 | 4 | Directional camera flags |
@@ -211,10 +215,15 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 275,944 bytes produced by C. The same definitions drive the
+header and vector bytes, and 279,922 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+[Opening graphics](nimbus.c) use the same [indexed artwork](../src/nimbus_art.inc)
+as the standalone player. The builder deduplicates the riders into 64 tiles
+and places them across the seam of the two screens. It packs the six cloud
+sizes as 40 objects of 16×16 pixels. Both sets use four bit planes per tile.
 
 [Cast packing](cast.c) emits shared pose data once. The final four
 walker pointers also begin the first player list. Unreferenced bytes
