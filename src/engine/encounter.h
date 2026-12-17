@@ -98,6 +98,7 @@ typedef struct {
   BattleField field;
   BattleSurface surface;
   bool flying;
+  unsigned barrageWaits; /* Delay from the strength bonus to the accuracy roll. */
   unsigned flareWaits; /* Elapsed waits before Taiyōken checks accuracy. */
   unsigned diveWaits; /* Extra wait iterations before testing a heavy dive follow-up. */
   bool blockReactions;

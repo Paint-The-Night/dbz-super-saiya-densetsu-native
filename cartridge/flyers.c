@@ -199,6 +199,77 @@ static Section pack_rush_backdrop(void) {
   return (Section){0xb86ac,pack_graphics(raw,sizeof raw,packed),packed};
 }
 
+/* The last explosion in the directory uses tiles 119–204 of the
+ * same sheet. Mirror one quadrant about the center of a 32 by 24
+ * tile screen. The compressed map ends after eight cells of row 23. */
+static void wide_explosion(uint16_t map[744]) {
+  static const uint8_t quadrant[12][16] = {
+    {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,119,  0},
+    {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,120,  0},
+    {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,122,123,124,125,126,127},
+    {  0,  0,  0,  0,  0,  0,  0,  0,  0,128,129,130,131,132,133,134},
+    {  0,  0,  0,  0,135,136,  0,  0,137,138,139,140,141,142,143,144},
+    {  0,  0,  0,  0,  0,145,146,147,148,149,150,151,152,  2,  2,153},
+    {  0,  0,  0,  0,  0,  0,154,155,156,157,158,159,160,161,162,163},
+    {  0,  0,  0,  0,164,165,166,167,168,169,170,  2,171,172,  2,  2},
+    {  0,  0,  0,  0,  0,173,174,175,176,177,  2,  2,  2,  2,178,179},
+    {  0,  0,  0,  0,  0,180,181,182,183,184,  2,  2,185,186,187,188},
+    {  0,  0,189,189,189,189,190,191,192,  2,  2,193,194,  1,  1,  1},
+    {  0,  0,  0,195,196,197,198,199,200,  2,201,202,203,204,  1,  1},
+  };
+  for(unsigned i = 0; i < 744; i++) {
+    unsigned x = i%32, y = i/32;
+    unsigned tile = quadrant[y < 12 ? y : 23-y][x < 16 ? x : 31-x];
+    /* Rev 1 flips two transparent cells below the left and right
+     * spikes, and swaps the vertical flip on two solid tiles. */
+    bool flippedBlank = y == 19 && (x == 2 || x == 29);
+    if(tile || flippedBlank) {
+      if(x >= 16) tile |= 0x4000;
+      if(y >= 12) tile |= 0x8000;
+      if((x == 22 && y == 11) || (x == 9 && y == 12)) tile ^= 0x8000;
+    }
+    map[i] = tile;
+  }
+}
+
+/* Small effects overwrite a centered rectangle of the 32-column
+ * background. Each row starts with a byte offset and omits blank
+ * margins. Interior blanks still overwrite the underlying tiles. */
+static size_t write_burst_rows(uint8_t *out, const uint16_t *map, unsigned width) {
+  size_t length = 0;
+  for(unsigned row = 0; row < width; row++) {
+    const uint16_t *cells = map+row*width;
+    unsigned left = 0, right = width;
+    while(left < right && !cells[left]) left++;
+    while(right > left && !cells[right-1]) right--;
+    if(left == right) return 0;
+    unsigned position = (12-width/2+row)*32 + 16-width/2+left;
+    word(out+length,2*position);
+    length += 2;
+    for(unsigned x = left; x < right; x++, length += 2) word(out+length,cells[x]);
+    word(out+length,row+1 == width ? 0xffff : 0xfffe);
+    length += 2;
+  }
+  return length;
+}
+
+static bool pack_burst_rows(Section *out) {
+  static uint8_t rows[4][16*(16+2)*2], directory[14];
+  const uint16_t *maps[] = {smallOrbMap,orbMap,smallBurstMap,middleBurstMap};
+  const unsigned widths[] = {6,10,12,16};
+  /* The third, sixth and seventh entries point to compressed maps. */
+  const unsigned offsets[] = {0x81a39,0x81a91,0x81b69,0x813fb,0x814e3,0x81693,0x81825};
+  for(unsigned i = 0; i < 7; i++) word(directory+2*i,0x8000+(offsets[i]&0x7fff));
+  out[0] = (Section){0x813ed,sizeof directory,directory};
+  for(unsigned i = 0; i < 4; i++) {
+    unsigned index = i < 2 ? i : i+1;
+    size_t length = write_burst_rows(rows[i],maps[i],widths[i]);
+    if(length != offsets[index+1]-offsets[index]) return false;
+    out[i+1] = (Section){offsets[index],length,rows[i]};
+  }
+  return true;
+}
+
 bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   static uint8_t sheets[3][PACKED_CAPACITY(189*32)], maps[5][PACKED_CAPACITY(2048)];
   static uint8_t pointers[8*3], palettePointers[5*3], selections[3][2*IMPACT_VIEWS];
@@ -317,11 +388,13 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   for(unsigned i = 0; i < RADIAL_TILES; i++)
     if(!read_indexed_tile(beam[i],(const char *)radialTiles[i],9)) return false;
   out[30] = (Section){0x726eb,compress_tiles(beam,RADIAL_TILES,2,radial),radial};
-  const uint16_t *burstMaps[] = {radialMap,raysMap,largeBurstMap};
-  const size_t sizes[] = {sizeof radialMap,sizeof raysMap,sizeof largeBurstMap};
-  const unsigned addresses[] = {0xb87fb,0x81b69,0x81693};
-  static uint8_t packedMaps[3][PACKED_CAPACITY(sizeof raysMap)];
-  for(unsigned i = 0; i < 3; i++) {
+  uint16_t wide[744];
+  wide_explosion(wide);
+  const uint16_t *burstMaps[] = {radialMap,raysMap,largeBurstMap,wide};
+  const size_t sizes[] = {sizeof radialMap,sizeof raysMap,sizeof largeBurstMap,sizeof wide};
+  const unsigned addresses[] = {0xb87fb,0x81b69,0x81693,0x81825};
+  static uint8_t packedMaps[4][PACKED_CAPACITY(sizeof raysMap)];
+  for(unsigned i = 0; i < 4; i++) {
     uint8_t bytes[sizeof raysMap];
     for(unsigned j = 0; j < sizes[i]/2; j++) {
       unsigned index = j/8*16+j%8;
@@ -335,13 +408,13 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   static uint8_t smoke[PACKED_CAPACITY(SMOKE_TILES*32)];
   for(unsigned i = 0; i < SMOKE_TILES; i++)
     if(!read_indexed_tile(beam[i],(const char *)smokeTiles[i],9)) return false;
-  out[34] = (Section){0x65b00,compress_tiles(beam,SMOKE_TILES,4,smoke),smoke};
+  out[35] = (Section){0x65b00,compress_tiles(beam,SMOKE_TILES,4,smoke),smoke};
   static uint8_t radialCycles[RADIAL_PALETTES][32];
   for(unsigned i = 0; i < RADIAL_PALETTES; i++)
     for(unsigned phase = 0; phase < 4; phase++)
       for(unsigned ink = 0; ink < 4; ink++)
         word(radialCycles[i]+8*phase+2*ink,radial_ink(i,phase,ink));
-  out[35] = (Section){0x803bd,sizeof radialCycles,(const uint8_t *)radialCycles};
-  return out[34].length && out[29].length && out[30].length && out[25].length && out[26].length && out[27].length && out[28].length &&
-         out[24].length && out[20].length && pack_combinations(out+18);
+  out[36] = (Section){0x803bd,sizeof radialCycles,(const uint8_t *)radialCycles};
+  return out[35].length && out[29].length && out[30].length && out[25].length && out[26].length && out[27].length && out[28].length &&
+         out[24].length && out[20].length && pack_combinations(out+18) && pack_burst_rows(out+37);
 }

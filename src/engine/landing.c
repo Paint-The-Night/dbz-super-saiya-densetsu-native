@@ -1316,7 +1316,7 @@ unsigned beam_defeat_frames(unsigned target, unsigned fast) {
 }
 
 bool beam_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
-                       unsigned age, unsigned fast, bool message, bool shockwave) {
+                       unsigned age, unsigned fast, bool message, DefeatPrompt prompt) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(message && age >= 30) {
@@ -1325,9 +1325,9 @@ bool beam_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
     unsigned printed = age-30+7;
     unsigned frames = battle_message(&page,ENEMY_LOST,0,target,0,printed,fast);
     if(!frames) return false;
-    unsigned blink = shockwave ? 38 : 37;
+    unsigned blink = prompt == SHOCKWAVE_PROMPT ? 38 : 37;
     if(age >= blink && printed+1-(age-blink)%8 >= frames && page.promptColumn < TEXT_COLUMNS)
-      page.tiles[page.promptRow][page.promptColumn] = ((age-blink)%16 < 8) != shockwave ? 0x2929 : 0x292a;
+      page.tiles[page.promptRow][page.promptColumn] = ((age-blink)%16 < 8) == (prompt == BEAM_PROMPT) ? 0x2929 : 0x292a;
   }
   return draw_result(screen,font,&page,target,age != 0,false);
 }

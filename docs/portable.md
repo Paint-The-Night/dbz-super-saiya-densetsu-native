@@ -275,8 +275,8 @@ All 4,200 panel frames match. These checks isolate the text window.
 The field player now opens single-target melee and paired techniques
 on Earth and Namek with both fighters in the scene. Group attacks
 and King Kai's planet still use the previous entry path. Solo Kaioken
-uses the result screen. Goku's Shōgekiha, Taiyōken and Kamehameha continue
-into their casting animations. Other techniques return to the result
+uses the result screen. All four of Goku's opening techniques
+have casting animations for the coastal battle. Other techniques return to the result
 screen after the introduction.
 
 #### Entering the combat view
@@ -308,6 +308,56 @@ factor and held card through release. The battle tests exercise the
 Japanese panel with all 105 fighters and 64 nonzero move indices.
 When a repeat turn draws a fresh card, the field player bases the
 completed strike's animation and both displayed cards on the saved strike.
+
+#### Rapid-fire energy waves
+
+**The attack contains rapid flashes.** X skips the sequence, including
+the explosion. To select move $03, use the inputs in `tests/disable.inputs`
+through frame 5459, omitting the Down press at 4062. Release the controls
+after that. The field test presses Z at 4393 to speed up the attack text
+and omits redundant presses while the animation runs.
+
+The comparison covers 2,825 consecutive RGB frames from 3102 through
+5926. The player starts over water, enters battle, spends 4 Ki and
+defeats Kaiwareman. The two heroes earn seven experience points each.
+No support card drops. Skipping leaves the same party and inventory.
+
+| Frame | What happens |
+| ---: | --- |
+| 4337 | Goku announces the attack |
+| 4466 | The fighters disappear while the sky and message remain |
+| 4506 | Horizontal speed lines start |
+| 4547, 4588, 4629 | The first three shots grow as they approach the camera |
+| 4670 | Goku holds the fourth ball against red rays |
+| 4762 | The status cards replace the message |
+| 4768 | The first narrow projectile enters from the left |
+| 4848 | Kaiwareman sidesteps the first shot |
+| 4918, 4995, 5076 | Three hits flash across the screen |
+| 5116 | Two sizes of energy ball alternate before the explosion |
+| 5253 | The knockout window opens |
+| 5334 | The victory sequence begins |
+| 5485 | The map reload starts at zero brightness |
+
+The seven charging sizes mirror the upper left quadrant of the blast
+tiles. The two energy ball layouts and two explosion layouts used after
+impact also feed the cartridge builder. Each row starts at a byte offset
+in a 32-column tilemap. $FFFE ends a row and $FFFF ends the layout.
+
+The replay supplies 222,745 waits and one draw from each stream
+after three directional inputs. At $05:B7AC on frame 4337 the game
+samples $847A for the strength bonus. After another 220 waits and
+one extra second-stream draw, $05:AF84 on frame 4343 sees $FB1E and
+$FD01. The first damage calculation yields 206 at grade four.
+Checking damage separately matters because a smaller hit can also
+defeat the enemy without changing a pixel.
+The player models the time to the reward roll as 50,956 waits and
+one extra draw from the first stream. That gives $02AB and $5689,
+matching $05:B131 on frame 5394. Interactive timing remains approximate.
+The comparison covers one airborne battle. A separate 255-frame
+animation test sets damage to 19 at $05:B9BD and the follow-up
+sample to 255 at $05:BB37. The speed lines continue to scroll while
+the surviving enemy takes damage. A knockout freezes them behind
+the messages. Misses and blocks still use the shorter result path.
 
 #### Taiyōken
 

@@ -187,8 +187,8 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
 
 static unsigned intro_duration(const FieldBattle *b) {
   unsigned duration = attack_intro_duration(b->attackPanel);
-  /* After the hold, Kamehameha takes eight frames, Shōgekiha
-   * and Taiyōken twelve and melee fourteen before the next shot. */
+  /* After the hold, Kamehameha and the barrage take eight frames,
+   * Shōgekiha and Taiyōken twelve, and melee fourteen. */
   if(duration && (b->beamFrames || b->flareFrames))
     duration = duration-ATTACK_WINDOW_CLEAR+(b->melee.shockwave || b->flareFrames ? 12 : 8);
   return duration;
@@ -226,7 +226,8 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
        !load_landing_tiles(&b->landing)) return;
     bool shockwave = b->last.move.id == 1;
     bool flare = b->last.move.id == 4;
-    if(panel->ally && (shockwave || flare || b->last.move.id == 5) &&
+    bool barrage = b->last.move.id == 3;
+    if(panel->ally && (shockwave || flare || barrage || b->last.move.id == 5) &&
        fighter_sprites[panel->actor].sheet == SHEET_GOKU) {
       Impact outcome = classify_impact(b->last.score,b->last.damage);
       unsigned player = b->last.actor.slot, opponent = b->last.target;
@@ -239,7 +240,16 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
         .grade=b->last.damage.grade, .damage=outcome == DEAL_DAMAGE ? b->last.damage.damage : 0,
         .defeated=b->last.hit.defeated
       };
-      if(flare) {
+      if(barrage) {
+        unsigned sheet = fighter_sprites[panel->target].sheet;
+        if(outcome == DEAL_DAMAGE && fighter_pose_layout(sheet,0) &&
+           fighter_pose_layout(sheet,4) && fighter_pose_layout(sheet,10) &&
+           fighter_pose_layout(sheet,3)) {
+          b->melee.barrage = true;
+          b->beamFrames = BARRAGE_FRAMES;
+          b->beamFlightFrames = beam_flight_duration(&b->melee);
+        }
+      } else if(flare) {
         unsigned sheet = fighter_sprites[panel->target].sheet;
         if(fighter_pose_layout(sheet,0) && fighter_pose_layout(sheet,3) && fighter_pose_layout(sheet,4))
           b->flareFrames = solar_flare_duration(&b->melee,b->last.disableTurns != 0);
@@ -270,6 +280,7 @@ static bool execute_turn(FieldGame *game) {
      * Resolve the interval up front so skipping the scene keeps the result. */
     if(input.field == EARTH_FIELD && input.surface == SEA_CELL && input.flying) {
       input.diveWaits = 44483-1;
+      input.barrageWaits = 220;
       input.flareWaits = 4912-1;
     }
   }
@@ -304,11 +315,16 @@ static bool execute_turn(FieldGame *game) {
   b->melee.beamFollowUp = false;
   queue_impact(game,&health);
   queue_intro(game,&health);
-  /* On the airborne coastal route, 28,491 effective waits separate
-   * Shōgekiha selection from the reward roll. One was sampled above. */
+  /* Estimated draws from selection to the reward roll on the
+   * airborne coastal route. One full wait was sampled above. */
   if(input.field == EARTH_FIELD && input.surface == SEA_CELL && input.flying &&
-     b->beamFlightFrames && b->melee.shockwave && b->melee.defeated && b->encounter.phase == VICTORY)
-    advance_waits(&b->rng,28491-1);
+     b->beamFlightFrames && b->melee.defeated && b->encounter.phase == VICTORY) {
+    if(b->melee.shockwave) advance_waits(&b->rng,28491-1);
+    if(b->melee.barrage) {
+      advance_waits(&b->rng,50956-1);
+      next_random(&b->rng.first);
+    }
+  }
   /* $05:8BA4 sends the attacking fighter to the close-up on a follow-up.
    * Actions $51, $36 and $37 take separate animation paths. */
   unsigned action = b->last.move.id ? b->last.move.id+0x1f : 0;
@@ -381,8 +397,8 @@ static void start_victory(FieldGame *game, bool afterRush) {
     v->backdrop = RUSH_VICTORY;
     v->blink = b->rush.source != AFTER_MELEE ? 12 : 11;
   } else {
-    v->backdrop = b->melee.shockwave ? SHOCKWAVE_VICTORY : BEAM_VICTORY;
-    v->blink = b->melee.shockwave ? 10 : 1;
+    v->backdrop = b->melee.barrage ? BARRAGE_VICTORY : b->melee.shockwave ? SHOCKWAVE_VICTORY : BEAM_VICTORY;
+    v->blink = b->melee.barrage ? 4 : b->melee.shockwave ? 10 : 1;
   }
   v->pages[v->count++] = (VictoryPage){living == 1 ? SOLO_WIN : TEAM_WIN,leader,0,0};
   v->pages[v->count++] = (VictoryPage){EXPERIENCE_WON,leader,battle->rewards.experience,0};

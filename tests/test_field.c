@@ -3322,6 +3322,50 @@ static void check_solar_flare(FieldGame *game) {
   CHECK(fight->enemies.slots[0].hp == 11);
 }
 
+/* Goku's second technique through the KO, experience and return to flight. */
+static void check_energy_barrage(FieldGame *game) {
+  FieldBattle *b = &game->battle;
+  check_sequence_presses(game,64,1,33,"5ece76df4ef9626668fbaf702294f674744c14e1abae813ab3f4f78da162c43a");
+  check_sequence_input(game,105,2,"1848c8628567951c61b658de38bf42ab8850cfe3e0a23ae8f646347093393dc3");
+  /* $05:B7AC reads strength six frames before the accuracy roll. */
+  advance_waits(&b->rng,222745);
+  next_random(&b->rng.first);
+  next_random(&b->rng.second);
+  CHECK(b->rng.first == 0x847a && b->rng.second == 0xb8e8);
+  check_sequence_input(game,130,57,"531e5d298fe467761e4e165272707f59bc7a1a75e7357720065205b97f5a23c0");
+  CHECK(b->last.move.id == 3 && b->beamFrames == BARRAGE_FRAMES);
+  CHECK(b->last.damage.damage == 206 && b->last.damage.grade == 4);
+  CHECK(b->encounter.heroes[0].ki == 8 && b->last.hit.defeated);
+  static FieldGame skipped;
+  skipped = *game;
+  CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(!skipped.battle.beamFrames && !skipped.battle.beamFlightFrames);
+  CHECK(b->rng.first == 0x02ab && b->rng.second == 0x5689);
+  check_sequence(game,650,"0723eb295973affa717e66d4cd687eddf0d21d9c9eff6bc13424f60de8ee40c9");
+  CHECK(!b->beamFrames && !memcmp(&b->rng,&skipped.battle.rng,sizeof b->rng));
+  CHECK(!memcmp(&b->encounter,&skipped.battle.encounter,sizeof b->encounter));
+  CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.interact=true}));
+  /* Alternate animation capture sets damage to 19 at $05:B9BD
+   * and prevents a follow-up at $05:BB37. */
+  static FieldGame survivor;
+  survivor = *game;
+  FieldBattle *hit = &survivor.battle;
+  hit->melee.damage = 19;
+  hit->melee.defeated = false;
+  hit->beamFlightFrames = beam_flight_duration(&hit->melee);
+  check_sequence(&survivor,255,"3f1f9c87488b881df5a69b7fe36526a5e4414271dd9eb916cd4ba5857a050222");
+  CHECK(!hit->beamFlightFrames && !hit->victory.count);
+  check_sequence_presses(game,218,173,205,"14cd8a9b2e533e9d31d790b2229e1bcb72a345fb685b340e6f66b9318ee4bb82");
+  CHECK(b->victory.count == 2 && b->victory.backdrop == BARRAGE_VICTORY);
+  check_sequence_presses(game,64,19,51,"c782f9d1d658ee88ee1d89ed324cefe424779748a054dce62e8f95883e456af0");
+  check_sequence_presses(game,87,19,51,"8315e5fd75734aa131142f4f1511ede05120f84d36cbc04b85e94d6e37c7ee0a");
+  CHECK(game->returnFrame == 1 && b->encounter.phase == NO_BATTLE);
+  CHECK(!game->inventory.count && !skipped.inventory.count);
+  CHECK(!memcmp(skipped.battle.party.heroes,b->party.heroes,sizeof b->party.heroes));
+  check_sequence(game,442,"2f677662d501cfb129ff7ddbdcc809ef23a133898662ebe48dd11d2547893f6e");
+  CHECK(game->field.player.stopped && game->field.player.position.y == 2444);
+}
+
 /* disable.inputs selects Taiyōken. Omit the second down press to
  * select the four-Ki energy attack instead. */
 static void check_technique_cursor(const FieldGame *start, bool disable) {
@@ -3338,6 +3382,7 @@ static void check_technique_cursor(const FieldGame *start, bool disable) {
     disable ? "da8ea58ec39bc8a5d0e80fe159c7ce47e23f21832f115ee886d1298f79e2ad57" :
               "1aea91bac43d6cd80768c29e1acba7a9a42a115ced216814e8848aef240395bf");
   if(disable) check_solar_flare(&game);
+  else check_energy_barrage(&game);
 }
 
 /* Replay the two right presses in technique.inputs. The first arrives

@@ -971,6 +971,17 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     out->basicAction = finish_basic_action(base,input.flying,b->targets.count > 1,
                                           &out->accuracy,out->actionRoll);
   }
+  /* Goku's rapid-fire technique samples strength at $05:B7AC,
+   * before the accuracy check at $05:AF84. The field player has
+   * already taken the first wait and saved its starting sample. */
+  unsigned bonusRoll = out->actionRoll;
+  if(input.barrageWaits && !enemyActs && context.goku && out->move.id == 3) {
+    bonusRoll = input.accuracy;
+    advance_waits(rng,input.barrageWaits-1);
+    input.accuracy = rng->first;
+    next_random(&rng->second); /* Partial wait at the accuracy check. */
+    advance_wait(rng); /* Keep the field player's pre-sampled wait. */
+  }
   out->score = hit_score(&out->accuracy, input.accuracy);
   if(gravity_group(b->group)) {
     /* $05:899C latches a shared strength bonus on the first miss.
@@ -979,7 +990,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     strike.bonus = b->gravityBonus;
   } else {
     strike.bonus = technique_bonus(out->move.id, strike.target.schoolBonusAllowed,
-                                   out->accuracy.forced, out->actionRoll);
+                                   out->accuracy.forced, bonusRoll);
   }
   out->damage = calculate_damage(&strike);
   if(!enemyActs && b->group == 5) {

@@ -304,7 +304,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $10:8A5D–8A64 | 080A5D–080A64 | 8 | Cliff base colors |
 | $10:8A7D–8A9C | 080A7D–080A9C | 32 | Earth rock palette |
 | $10:8A9D–8ABC | 080A9D–080ABC | 32 | Namek rock palette |
+| $10:93ED–93FA | 0813ED–0813FA | 14 | Seven explosion layout pointers |
+| $10:93FB–94E2 | 0813FB–0814E2 | 232 | Small explosion rows |
+| $10:94E3–9692 | 0814E3–081692 | 432 | Medium explosion rows |
 | $10:9693–9824 | 081693–081824 | 402 | Large explosion layout |
+| $10:9825–9A38 | 081825–081A38 | 532 | Wide explosion layout |
+| $10:9A39–9A90 | 081A39–081A90 | 88 | Small energy ball rows |
+| $10:9A91–9B68 | 081A91–081B68 | 216 | Large energy ball rows |
 | $10:9B69–9CF6 | 081B69–081CF6 | 398 | Explosion rays layout |
 | $11:C000–CC44 | 08C000–08CC44 | 3,141 | 256 shoreline tiles |
 | $11:CC45–D690 | 08CC45–08D690 | 2,636 | 243 sky tiles |
