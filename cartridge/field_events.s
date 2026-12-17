@@ -783,3 +783,80 @@ elderFlash:
 .a8
     rtl
 .assert * = $03d1b4, error, "Palette flash size changed"
+
+; Replace a scheduled random fight with a Namek story event.
+.segment "FRIEZA_ENCOUNTERS"
+.org $02d289
+.a8
+.i16
+friezaEncounters:
+    lda $01be
+    bpl @field
+    jmp $d33c
+@field:
+    lda $01a0
+    cmp #24
+    beq @pursuit
+    cmp #22
+    bne @ordinary
+    jmp $d2f0
+@ordinary:
+    clc
+    rtl
+@pursuit:
+    lda $0171
+    lsr
+    bcs @ordinary
+    lda $0170
+    and #1
+    beq @ordinary
+    lda $01b0
+    cmp #3
+    bcc @ordinary
+    cmp #5
+    bcs @interrupt
+    lda a:$004f
+    lsr
+    bcc @ordinary
+@interrupt:
+    inc $01b1
+    lda $01b1
+    cmp #4
+    beq @showdown
+    lda #13
+    jsl $0485a1
+    lda #61
+    bra @event
+@showdown:
+    stz $01b1
+    stz $01b0
+    stz $1661
+    stz $0d8a
+    stz $01bf
+    lda #13
+    jsl $0485a1
+    lda #63
+@event:
+    jsl $03f7de
+    sec
+    rtl
+@firstForm:
+    lda $0183
+    lsr
+    bcc @normal
+    lda $01b0
+    cmp #5
+    bcc @normal
+    lda #83
+    sta $0ea3
+    lda $0183
+    and #$fe
+    sta $0183
+    lda #66
+    jsl $03f7de
+    sec
+    rtl
+@normal:
+    clc
+    rtl
+.assert * = $02d314, error, "Frieza encounter selector size changed"

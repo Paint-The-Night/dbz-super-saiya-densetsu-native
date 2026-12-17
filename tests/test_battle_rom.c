@@ -59,6 +59,10 @@ static void run_with_x(unsigned routine, uint16_t x) {
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x02d289 && (pc == 0x02d2cb || pc == 0x02d2e4)) {
+      cpu.pc += 4; /* Skip only the sound request. */
+      continue;
+    }
     if(pc == 0x038838 && (entry == 0x0390a6 || entry == 0x039105)) {
       /* Count off-list lookups but let the original search finish. */
       unsigned list = ram[0x1a] + 256u*ram[0x1b] + 65536u*ram[0x1c];
@@ -2570,6 +2574,27 @@ static void test_second_form_return(void) {
   }
 }
 
+static void test_frieza_encounters(void) {
+  for(unsigned map = 22; map <= 24; map++)
+    for(unsigned battles = 0; battles <= 6; battles++)
+      for(unsigned seen = 0; seen < 4; seen++)
+        for(unsigned mask = 0; mask < 16; mask++) {
+          uint8_t flags[32] = {mask&1, (mask>>1)&1, [19]=0xfe | ((mask>>2)&1)};
+          FriezaPursuit pursuit = {battles, seen};
+          memset(ram, 0, sizeof ram);
+          memcpy(ram+0x170, flags, sizeof flags);
+          ram[0x1a0] = map;
+          ram[0x1b0] = battles;
+          ram[0x1b1] = seen;
+          ram[0x4f] = mask>>3;
+          run(0x02d289);
+          unsigned event = frieza_encounter(&pursuit, map, flags, mask>>3);
+          CHECK(event == ram[0x1d8] && !memcmp(flags, ram+0x170, sizeof flags));
+          CHECK(pursuit.battles == ram[0x1b0]+!event && pursuit.interceptions == ram[0x1b1]);
+          if(event == 66) CHECK(ram[0xea3] == 83);
+        }
+}
+
 static void test_frieza_arrival(void) {
   static const unsigned paths[] = {1,3,4,5,6,7,11};
   for(unsigned mask = 0; mask < 64; mask++) {
@@ -2787,6 +2812,7 @@ int main(int argc, char **argv) {
   test_goku_return_time();
   test_namek_return();
   test_ginyu_arrival();
+  test_frieza_encounters();
   test_frieza_arrival();
   test_second_form_return();
   test_ginyu_triggers();

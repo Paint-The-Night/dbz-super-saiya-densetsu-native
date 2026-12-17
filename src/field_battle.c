@@ -178,6 +178,17 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     if(game->training.trainingMatch) return finish_field_training(game, outcome);
     if(game->event.active && game->event.cursor.awaitingBattle) {
       game->event.partyCount = story_party_count(&b->party);
+      if(game->event.cursor.event == 63 && battle->group == 85 && outcome == VICTORY) {
+        game->event.cursor.battleStage = 2;
+        game->event.cursor.group = 110;
+        if(!show_fight_intro(game)) return false;
+        if(game->event.intro.active) {
+          StoryCommand remove = {.op=STORY_REMOVE_HERO,.value=PATH_DENDE};
+          if(!apply_story_party(&b->party, battle_rules(&b->rules), remove,
+                                &game->event.partyCount)) return false;
+        }
+        return start_field_battle(game, 110);
+      }
       if(game->event.cursor.event == 58 && battle->group == 83 && outcome == VICTORY) {
         game->event.cursor.group = 84;
         return start_field_battle(game, 84) && show_fight_intro(game);

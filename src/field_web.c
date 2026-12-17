@@ -41,6 +41,8 @@ unsigned field_location(void) {
   if(game.pursuit.active) return 10;
   if(game.event.active && game.event.cursor.event == 46 &&
      (game.event.intro.active || game.battle.encounter.phase == NO_BATTLE)) return 186;
+  if(game.event.active && game.event.cursor.event == 63 &&
+     (game.event.intro.active || game.battle.encounter.phase == NO_BATTLE)) return 200;
   if(game.event.intro.active && game.objects.map == 5) return 8;
   if(game.event.intro.active) return game.event.cursor.event == 10 ? 4 : 3;
   if(game.battle.encounter.phase != NO_BATTLE) return gravity_group(game.battle.encounter.group) ? 7 : 1;
@@ -54,6 +56,7 @@ unsigned field_location(void) {
   }
   if(game.objects.map == 17) return game.flags[3]&4 ? 194 : 193;
   if(game.objects.map == 24) {
+    if(game.event.cursor.event == 63 && game.event.cursor.ended) return 201;
     if(game.flags[2]&32) return 199;
     if((game.flags[2]&3) == 3 || (game.flags[0]&4)) return 198;
     return 197;

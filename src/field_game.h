@@ -46,6 +46,7 @@ typedef struct {
   EncounterRegions regions;
   EncounterZone zone;
   RandomStreams rng;
+  FriezaPursuit frieza;
   unsigned zoneId;
   TurnResult last;
   bool resolved, canUndo, rejected, failedEscape;
@@ -67,6 +68,7 @@ typedef struct {
   StoryCast cast;
   StoryBurst burst;
   StoryWalk walk;
+  StoryPath approach;
   struct {
     bool active, separating, fading, enemies;
     ScreenSeparation separation;
@@ -80,7 +82,7 @@ typedef struct {
   StoryLines lines;
   RoomAscent lift;
   PaletteFlash flash;
-  uint8_t tiles[2048];
+  uint8_t tiles[66*32]; /* Largest scripted transfer is sheet 2. */
   unsigned delay, path, nextScene, nextMap;
   bool walking;
   FieldDamage damage;
@@ -125,7 +127,7 @@ typedef struct {
   } bag;
   uint16_t balance;
   uint8_t flags[STORY_BYTES], signalTimer;
-  unsigned tick, pose;
+  unsigned tick, pose, frame;
   struct {
     bool active, narrating;
     unsigned index, line, directScene;

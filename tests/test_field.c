@@ -1265,6 +1265,72 @@ static void fly_route(FieldGame *game, const WorldPoint *path, unsigned count) {
   CHECK(!game->field.animating && !game->field.player.flying);
 }
 
+static void pursue_frieza(FieldGame *game) {
+  static FieldScreen screen;
+  FieldBattle *battle = &game->battle;
+  Encounter *fight = &battle->encounter;
+  bool dende = false;
+  for(unsigned j = 0; j < ALLY_SLOTS; j++)
+    if(hero_available(&battle->party.heroes[j]) && battle->party.heroes[j].path == PATH_DENDE)
+      dende = true;
+  CHECK(game->flags[0]&1);
+  for(unsigned visit = 1; visit <= 4; visit++) {
+    /* Expedite the encounter clock, but earn each interruption by
+     * completing ordinary field encounters through the command menu. */
+    unsigned ordinary = 0;
+    for(unsigned roll = 0; roll < 6 && !game->event.active; roll++) {
+      game->field.clock.countdown = 0;
+      game->field.clock.pressure = 15;
+      game->tick = 1;
+      CHECK(step_field_game(game, (FieldControls){.direction=FACE_DOWN}));
+      if(game->event.active) break;
+      CHECK(fight->phase != NO_BATTLE && battle->frieza.battles == ++ordinary);
+      for(unsigned j = 0; j < ALLY_SLOTS; j++)
+        if(fight->heroes[j].path < PATH_DENDE) fight->heroes[j].power = 3000000;
+      for(unsigned i = 0; i < 500 && fight->phase != NO_BATTLE; i++) {
+        bool choose = fight->phase == ENTER_COMMANDS;
+        CHECK(fight->phase != DEFEAT);
+        CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,
+                              .autoFight=choose,.interact=!choose}));
+      }
+      CHECK(fight->phase == NO_BATTLE);
+    }
+    CHECK(ordinary >= 3 && ordinary <= 5);
+    CHECK(game->event.active && game->event.cursor.event == (visit == 4 ? 63u : 61u));
+    unsigned last = 0, scenes = 0;
+    for(unsigned i = 0; i < 2000 && game->event.active; i++) {
+      FieldControls input = {.direction=FACE_NONE,.interact=true};
+      if(game->talk.visible) {
+        unsigned script = game->talk.cursor.script;
+        CHECK(script >= 279 && script <= 281);
+        scenes |= 1u<<(script-279);
+      } else if(game->event.intro.active) {
+        input.interact = false;
+      } else if(fight->phase != NO_BATTLE && !game->event.intro.active) {
+        if(fight->group != last) {
+          CHECK(fight->group == (visit < 4 ? 89u : last == 85 ? 110u : 85u));
+          last = fight->group;
+          for(unsigned j = 0; j < ALLY_SLOTS; j++) {
+            if(last == 110) CHECK(fight->heroes[j].path != PATH_DENDE);
+            if(fight->heroes[j].path < PATH_DENDE) fight->heroes[j].power = 3000000;
+          }
+        }
+        CHECK(fight->phase != DEFEAT && fight->storyEscape == ESCAPE_BLOCKED);
+        input.autoFight = fight->phase == ENTER_COMMANDS;
+        input.interact = !input.autoFight;
+      }
+      CHECK(step_field_game(game, input));
+      CHECK(render_field_game(game, screen));
+    }
+    CHECK(!game->event.active && last == (visit < 4 ? 89u : 110u));
+    CHECK(!battle->frieza.battles && battle->frieza.interceptions == visit%4);
+    CHECK(scenes == (visit < 4 ? 0u : dende ? 7u : 3u));
+  }
+  WorldPoint end = game->field.player.position;
+  CHECK(abs(end.x-2176) < 4 && abs(end.y-2688) < 4);
+  CHECK(game->field.player.facing == FACE_UP && !(game->flags[2]&0xc0));
+}
+
 static void challenge_guards(FieldGame *game) {
   static FieldScreen screen;
   const WorldPoint route[] = {{1656,1278},{1546,1278},{1546,1388},{1530,1388},
@@ -1356,6 +1422,7 @@ static void meet_survivors(FieldGame *game, bool piccolo) {
   }
   *game = normal;
   challenge_guards(game);
+  pursue_frieza(game);
 }
 
 static void return_to_frieza(FieldGame *game, bool fuse) {

@@ -557,6 +557,23 @@ bool stage_story_field(const StoryCursor *story, FieldState *field,
 
 /* $03:F4AE. The second pair catches up if the party leaves the
  * landing area. In flight the script must first land the player. */
+/* $02:D289 and the ordinary fight increment at $02:D247. Event 61
+ * resets the battle count in its own script after the interruption. */
+unsigned frieza_encounter(FriezaPursuit *pursuit, unsigned map, uint8_t flags[32], unsigned frame) {
+  if(map == 22 && (flags[19]&1) && pursuit->battles >= 5) {
+    flags[19] &= 0xfe;
+    return 66;
+  }
+  if(map == 24 && (flags[0]&1) && !(flags[1]&1) && pursuit->battles >= 3 &&
+     (pursuit->battles >= 5 || (frame&1))) {
+    if(++pursuit->interceptions != 4) return 61;
+    *pursuit = (FriezaPursuit){0};
+    return 63;
+  }
+  pursuit->battles++;
+  return 0;
+}
+
 NamekTrigger ginyu_field_event(WorldPoint p, uint8_t flags[32], bool flying, bool animating, bool busy) {
   if((flags[3]&128) && (flags[4]&4)) {
     if((flags[3]&4) && !busy) return (NamekTrigger){.event=52,.actor=17};

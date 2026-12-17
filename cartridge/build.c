@@ -174,6 +174,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x137d2, sizeof roster.moves, roster.moves},
     {0x13f0b, sizeof roster.groups, roster.groups},
     {GROWTH, sizeof growth.records, growth.records},
+    {0x15289, 0x8b, NULL},
     {0x158a5, 0x70, NULL},
     {0x15915, sizeof profiles.groups, profiles.groups},
     {0x1850e, sizeof growth.limits, growth.limits},

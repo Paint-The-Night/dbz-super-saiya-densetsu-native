@@ -551,7 +551,10 @@ static bool step_field_event(FieldGame *game) {
   }
   if(event->walking) {
     StoryWalk *walk = &event->walk;
-    if(!tick_story_walk(walk, &rev1_story.paths[event->path], &game->field.camera,
+    if(event->cursor.event == 63) {
+      if(!tick_approach(walk, &event->approach, &game->field.camera, &game->terrain.map,
+                        game->tick++, &game->training.travelMode)) return false;
+    } else if(!tick_story_walk(walk, &rev1_story.paths[event->path], &game->field.camera,
                         &game->terrain.map, game->tick++))
       return false;
     game->field.player.position = walk->motion.position;
@@ -733,6 +736,13 @@ static bool step_field_event(FieldGame *game) {
     case STORY_PLAYER_POSE: game->pose = cue.value; return true;
     case STORY_ABOVE_PLAYER:
       return place_above_player(&event->cast, cue, game->field.player.position);
+    case STORY_WALK_TO_POINT:
+      event->approach = approach_path(game->field.player.position, cue.position);
+      event->walk = (StoryWalk){.motion={.position=game->field.player.position,
+        .facing=game->field.player.facing},.pose=game->pose};
+      game->field.player.flying = false;
+      event->walking = true;
+      return true;
     case STORY_WALK_WITH_SCROLL: case STORY_WALK:
       if(cue.value >= REV1_PATHS) return false;
       event->walk = (StoryWalk){.motion={.position=game->field.player.position,
@@ -814,6 +824,13 @@ static bool step_field_event(FieldGame *game) {
       return true;
     case STORY_COUNT_WIN:
       return apply_story_condition(&game->training, cue, game->flags);
+    case STORY_RESET_BATTLE_COUNT:
+      battle->frieza.battles = 0;
+      return true;
+    case STORY_RESET_ZONE:
+      game->field.clock.pressure = 0;
+      return true;
+    case STORY_RESET_BATTLE_MODE:
     case STORY_RESET_SESSIONS: case STORY_RESET_TRAINING:
       return apply_story_view(&game->training, cue);
     case STORY_TRAINING_BATTLE:
@@ -826,12 +843,15 @@ static bool step_field_event(FieldGame *game) {
         event->intro.active = event->intro.enemies = false;
         event->cast = (StoryCast){0};
       }
-      if(event->cursor.event == 54 &&
+      if((event->cursor.event == 54 || event->cursor.event == 61) &&
          !save_party_power(battle->story.basePowers, battle->party.heroes)) return false;
-      if(event->cursor.event == 62 && !refresh_walkers(&game->objects, -1, game->flags)) return false;
+      if(event->cursor.event == 63 && event->cursor.group == 85)
+        event->cursor.battleStage = 1;
+      if((event->cursor.event == 62 || event->cursor.event == 63) &&
+         !refresh_walkers(&game->objects, -1, game->flags)) return false;
       if(!start_field_battle(game, event->cursor.group)) return false;
       switch(event->cursor.event) {
-        case 1: case 17: case 23: case 54: case 62: case 73: return show_fight_intro(game);
+        case 1: case 17: case 23: case 54: case 62: case 63: case 73: return show_fight_intro(game);
         default: return true;
       }
     case STORY_HIDE_ENEMIES:
@@ -888,6 +908,7 @@ static bool step_field_event(FieldGame *game) {
         game->look.overridePlayer = false;
         reset_chapter_flags(game->flags);
         game->flags[2] = 0xc0;
+        battle->frieza = (FriezaPursuit){0};
         return arrive(game, start, -1) && start_event(game, 59);
       }
       if(event->cursor.event == 52) {
@@ -1508,8 +1529,18 @@ static bool step_pursuit(FieldGame *game, FieldControls controls) {
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
+  game->frame++;
   if(game->pursuit.active) return step_pursuit(game, controls);
   bool fighting = game->battle.encounter.phase != NO_BATTLE;
+  if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
+     game->event.cursor.event == 63 && game->event.intro.active) {
+    game->event.intro.active = false;
+    /* Frieza issues the challenge here. Commands open only after the march. */
+    if(game->event.cursor.group == 89) {
+      game->battle.encounter.phase = NO_BATTLE;
+      return resolve_story_battle(&game->event.cursor, true);
+    }
+  }
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
      (game->event.cursor.event == 17 || game->event.cursor.event == 23 ||
       game->event.cursor.event == 46 || game->event.cursor.event == 54 ||
@@ -1632,7 +1663,15 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->building < 0 && game->objects.map == 0 && !field->player.flying &&
      update.step.contact.kind != CONTACT_OBJECT &&
      raditz_approaches(&game->battle.party, game->flags)) return start_event(game, 2);
-  if(update.encounter == ENCOUNTER_DUE) return start_field_battle(game, update.group);
+  if(update.encounter == ENCOUNTER_DUE) {
+    if(map == 24) {
+      /* The encounter clock uses $51, but the interruption checks $4F,
+       * which also advances while field movement is paused. */
+      unsigned event = frieza_encounter(&game->battle.frieza, map, game->flags, game->frame);
+      if(event) return start_event(game, event);
+    }
+    return start_field_battle(game, update.group);
+  }
   Facing facing = game->field.player.facing;
   unsigned direction = facing == FACE_RIGHT ? FACE_LEFT : facing;
   unsigned phase = (game->tick/8)%2;

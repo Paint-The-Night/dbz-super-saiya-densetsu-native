@@ -55,6 +55,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:D4A4–D518 | 0154A4–015518 | 117 | Encounter region pointers and regions |
 | $02:D51A–D547 | 01551A–015547 | 46 | Encounter regions |
 | $02:D549–D811 | 015549–015811 | 713 | Regions, pressure, pointers and 25 encounter rows |
+| $02:D289–D313 | 015289–015313 | 139 | field_events.s, Frieza encounter selection on Namek |
 | $02:D8A5–D914 | 0158A5–015914 | 112 | training.s, group selection with 12 building IDs from C |
 | $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
 | $02:DC62–DD51 | 015C62–015D51 | 240 | Card ranks, suits and frame |
@@ -200,7 +201,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 5,419 bytes of assembled code and local tables, 60
+The output contains 5,558 bytes of assembled code and local tables, 60
 header and vector bytes, and 273,658 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

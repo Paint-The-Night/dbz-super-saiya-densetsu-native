@@ -272,8 +272,15 @@ Yes to fuse with Dende or No to keep him in the party.
 To reach the guards from the Namekians, fly south to y=1278, west
 to x=1546, south to y=1388, then west to x=1530. Head south to
 y=1528 and east to x=1636. Turn north and land at y=1440. Walk north
-to start the three guard waves. The current route ends after the
-fight with Frieza’s third form.
+to start the three guard waves and fight Frieza’s third form.
+
+Keep traveling on Namek. After three to five ordinary encounters,
+Frieza interrupts the next one. Defeat him three more times. On the
+fourth interruption, advance the dialogue with Z. The party moves
+automatically toward (2176, 2688). Fight the third form and then the
+fourth form. Dende leaves the party between battles if he is still
+with you. The current route stops after this victory. The timed
+switch to Goku and the ending scenes are still in development.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -504,7 +511,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**279,137 bytes come from source.** The build copies 769,439 bytes from
+**279,276 bytes come from source.** The build copies 769,300 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
