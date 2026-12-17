@@ -2230,4 +2230,169 @@ divide40:
     rtl
 .assert * = $1c8191, error, "damage division size changed"
 
+; Each command starts at zero spent. At seven it can still defend
+; but drops out of the initiative scan. $00 defaults to seven.
+.segment "ACTION_COST"
+.org $059f07
+actionRates = $0d8269
+actionCosts = $05a03e
+finishAction:
+    jsr .loword(attacker)
+    lda $0019,y
+    bmi @apply
+    lda effects
+    and #$0d
+    bne @apply
+    cpy #$1400
+    bne @profile
+    lda $1401
+    jsr .loword(fighterType)
+    cmp #vegetaType
+    bne @gohan
+    lda vegetaChoice
+    cmp #$81
+    beq @apply
+    lda #$40
+    sta $00
+    bra @apply
+@gohan:
+    cmp #gohanType
+    bne @profile
+    lda gohanState
+    bit #$10
+    beq @profile
+    and #3
+    beq @profile
+    lda #$30
+    sta $00
+    bra @apply
+@profile:
+    jsr .loword(attacker)
+    lda #0
+    xba
+    lda $0001,y
+    lsr
+    tax
+    lda f:actionRates,x
+    bcs @odd
+    lsr
+    lsr
+    lsr
+    lsr
+@odd:
+    and #15
+    asl
+    asl
+    sta $00
+    lda random
+    and #3
+    ora $00
+    tax
+    lda f:actionCosts,x
+    sta $00
+@apply:
+    lda flags
+    and #1
+    bne @enemy
+    ldy heroOffset
+    lda heroes+24,y
+    jsl spendAction
+    sta heroes+24,y
+    and #$70
+    cmp #$70
+    bne @heroDraw
+    jmp .loword(@done)
+@heroDraw:
+    jsr .loword(repeatHero)
+    jmp .loword(@done)
+@enemy:
+    ldy enemyOffset
+    lda enemies+24,y
+    jsl spendAction
+    sta enemies+24,y
+    and #$70
+    cmp #$70
+    beq @done
+    jsr .loword(repeatEnemy)
+@done:
+.assert * = $059fa8, error, "action cost size changed"
+
+.segment "SPEND_ACTION"
+.org $05a02a
+spendAction:
+    sta $01
+    and #$70
+    clc
+    adc $00
+    bpl @store
+    lda #$70
+@store:
+    sta $00
+    lda $01
+    and #$8f
+    ora $00
+    rtl
+.assert * = $05a03e, error, "command update size changed"
+
+.segment "REPEAT_ACTION"
+.org $05a056
+.macro repeatAction roster, cycle, plan
+    .local group, target, resolve
+    lda roster+1,y
+    jsl $0594a1
+    lda $00
+    sta roster+20,y
+    lda $01
+    sta roster+21,y
+    lda $02
+    sta roster+22,y
+    pha
+    stz $00
+    cmp #7
+    beq group
+    cmp roster+27,y
+    bne target
+group:
+    lda #8
+    sta $00
+target:
+    lda roster+24,y
+    and #$f0
+    ora $00
+    ora #7
+    sta roster+24,y
+    lda roster,y
+    and #$ef
+    sta roster,y
+    lda #0
+    sta roster+18,y
+    pla
+    cmp #5
+    bne resolve
+    rep #$20
+    lda roster+5,y
+    sta $1e
+    sep #$20
+    lda roster+1,y
+    jsl $0387d6
+    bcc resolve
+    lda roster+24,y
+    pha
+    jsl cycle
+    lda roster+24,y
+    and #8
+    sta $00
+    pla
+    ora $00
+    sta roster+24,y
+resolve:
+    jsl plan
+    rts
+.endmacro
+repeatHero:
+    repeatAction heroes, $038e7b, $0390c8
+repeatEnemy:
+    repeatAction enemies, $038ec8, $03911b
+.assert * = $05a136, error, "repeat action size changed"
+
 .endscope

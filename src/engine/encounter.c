@@ -2,6 +2,27 @@
 #include "growth.h"
 #include "encounter.h"
 
+/* Seven points exhaust the command. The low two bits are sampled
+ * without a draw. A second action competes for initiative again. */
+const uint8_t action_costs[ACTION_RATES][4] = {
+  [NO_REPEAT] = {7,7,7,7},
+  [SINGLE_ACTION] = {7,7,7,7},
+  [REPEAT_ON_ODD] = {7,4,7,4},
+  [REPEAT_ALWAYS] = {4,4,4,4},
+  [REPEAT_UP_TO_THREE] = {7,4,3,3},
+  [REPEAT_ON_HIGH] = {7,7,4,4}
+};
+
+unsigned action_cost(const EnemyType *fighter, TurnSide side, unsigned sample,
+                     bool blocked, bool vegetaSingle, bool gohanBurst) {
+  if(blocked || fighter->actionRate == NO_REPEAT) return 7;
+  if(side == ALLY_TURN) {
+    if(fighter->identity == F_VEGETA) return vegetaSingle ? 7 : 4;
+    if(fighter->identity == F_GOHAN && gohanBurst) return 3;
+  }
+  return action_costs[fighter->actionRate][sample & 3];
+}
+
 static bool valid_type(const BattleRules *rules, unsigned type) {
   if(type >= rules->catalog->typeCount) return false;
   unsigned count = rules->moves[type].count;
@@ -414,7 +435,7 @@ static bool prepare_move(Encounter *b, TacticalView *view, bool enemyActs,
   if(family >= 0x38 && family <= 0x3e) b->lookupFamily = family | 128;
   view->priorFamily = b->lookupFamily & 128 ? b->lookupFamily & 127 : 0;
   MoveOverride decision = {KEEP_MOVE, KEEP_MOVE, false, view->previousMask, 0};
-  if(card.suit == 5 && (enemyActs || b->autoHeroes)) {
+  if(card.suit == 5 && (enemyActs || b->autoHeroes || b->orders.allySpent[slot])) {
     if(enemyActs && (view->type == 0x39 || view->type == 0x3a)) {
       decision = (MoveOverride){.family=b->lookupFamily, .nextMask=b->lookupFamily};
     } else {
@@ -471,6 +492,7 @@ VegetaReaction check_vegeta(Encounter *b, unsigned frame, uint16_t sample) {
   Initiative *turn = &b->round.allies[slot];
   if(turn->state == UNCOMMITTED) return none;
   unsigned phase = frame & 7;
+  b->orders.vegetaSingle = phase % 3 == 1;
   if(phase % 3 != 0) {
     if(b->vegetaUsed) return none;
     b->vegetaUsed = true;
@@ -499,7 +521,7 @@ VegetaReaction check_vegeta(Encounter *b, unsigned frame, uint16_t sample) {
   return none;
 }
 
-static bool plan_moves(Encounter *b, RandomStreams *rng) {
+static TacticalView tactical_view(const Encounter *b) {
   TacticalView view = {.enemyCount=b->enemies.count, .previousMask=b->previousMask};
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) view.enemyPower[i] = b->enemies.slots[i].power;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
@@ -512,6 +534,11 @@ static bool plan_moves(Encounter *b, RandomStreams *rng) {
       .hp=hero->hp, .maxHp=hero->maxHp, .maxKi=hero->maxKi
     };
   }
+  return view;
+}
+
+static bool plan_moves(Encounter *b, RandomStreams *rng) {
+  TacticalView view = tactical_view(b);
   for(unsigned i = 0; i < ALLY_SLOTS; i++)
     if(b->round.allies[i].state == READY_TO_ACT &&
        !prepare_move(b, &view, false, i, rng, &b->orders.heroes[i])) return false;
@@ -730,7 +757,7 @@ static bool start_action(Encounter *b, Turn actor, RandomStreams *rng) {
     b->targets = group_targets(&b->round, actor.side);
     return b->targets.count != 0;
   }
-  unsigned slot = enemy || b->autoHeroes
+  unsigned slot = enemy || b->autoHeroes || b->orders.allySpent[i]
     ? choose_ai_target(b, actor, &order->move.id, rng)
     : resolve_target(&b->enemies, b->menu.targets[i]);
   if(slot >= (enemy ? ALLY_SLOTS : ENEMY_SLOTS)) return false;
@@ -846,6 +873,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   bool gohan = stats->identity == F_GOHAN;
   if(!enemyActs && gohan && b->orders.gohan != GOHAN_NONE) {
     out->gohan = b->gohan = b->orders.gohan;
+    b->orders.gohanBurst = out->gohan == GOHAN_POWER;
     b->orders.gohan = GOHAN_NONE;
     if(out->gohan == GOHAN_FEAR) {
       out->skipped = true;
@@ -1031,6 +1059,44 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   return true;
 }
 
+/* $05:9F07. A repeat draws from the fighter's own profile, even for
+ * manually commanded heroes. Only this fighter gets a new move. */
+static bool finish_action(Encounter *b, const TurnResult *out, bool blocked, RandomStreams *rng) {
+  bool enemy = out->actor.side == ENEMY_TURN;
+  unsigned i = out->actor.slot;
+  Initiative *turn = enemy ? &b->round.enemies[i] : &b->round.allies[i];
+  if(turn->state != ALREADY_ACTED) return true;
+  unsigned type = enemy ? b->enemies.slots[i].type : b->heroes[i].type;
+  const EnemyType *fighter = &b->rules.catalog->types[type];
+  uint8_t *spent = enemy ? &b->orders.enemySpent[i] : &b->orders.allySpent[i];
+  unsigned cost = action_cost(fighter,out->actor.side,rng->first,blocked || out->skipped,
+                              b->orders.vegetaSingle,b->orders.gohanBurst);
+  if(*spent + cost >= 7) {
+    *spent = 7;
+    return true;
+  }
+  *spent += cost;
+  turn->state = READY_TO_ACT;
+  turn->card = draw_enemy_card(fighter,rng);
+  const MoveList *moves = &b->rules.moves[type];
+  Enemy actor = {.card=turn->card,.school=fighter->school,
+                 .ki=enemy ? b->enemies.slots[i].ki : b->heroes[i].ki};
+  EnemyCommand next = plan_enemy_command(moves,&actor,enemy ? b->plans[i].nextPosition : b->heroCycles[i]);
+  if(turn->card.suit == 7 || turn->card.suit == fighter->school) next.autoTarget = true;
+  if(enemy) {
+    b->enemies.slots[i].card = turn->card;
+    b->plans[i] = next;
+  } else {
+    b->heroCycles[i] = next.nextPosition;
+    b->menu.moveIndices[i] = next.moveIndex;
+    b->menu.targets[i] = next.autoTarget ? AUTO_TARGET : 0;
+  }
+  TacticalView view = tactical_view(b);
+  PlannedMove *order = enemy ? &b->orders.enemies[i] : &b->orders.heroes[i];
+  *order = (PlannedMove){0};
+  return prepare_move(b,&view,enemy,i,rng,order);
+}
+
 bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResult *result) {
   if(battle->phase != TAKING_TURNS) return false;
   Encounter b = *battle;
@@ -1068,7 +1134,11 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
     if(!resolve_turn(&b, input, &rolls, &out)) return false;
     if(b.phase != TAKING_TURNS || (out.countered && out.reactionHit.defeated))
       out.moreTargets = false;
-    if(!out.moreTargets) b.pendingActor = (Turn){0};
+    if(!out.moreTargets) {
+      if(b.phase == TAKING_TURNS && b.raditz.phase == RADITZ_FREE &&
+         !finish_action(&b,&out,input.blockReactions,&rolls)) return false;
+      b.pendingActor = (Turn){0};
+    }
   }
   *battle = b;
   *rng = rolls;

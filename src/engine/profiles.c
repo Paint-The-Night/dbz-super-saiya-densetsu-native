@@ -166,6 +166,27 @@ static unsigned base_identity(unsigned id) {
   }
 }
 
+/* $0D:8269 packs two action rates per byte. Forms with the same
+ * identity can have different rates when fighting as enemies. */
+static ActionRate action_rate(unsigned id) {
+  switch(id) {
+    case F_RADITZ: case F_NAPPA: case F_CUI: case F_STROCK: case F_ZARBON:
+    case F_GULDO: case F_RECOOME: case F_SOFUTO: case F_MARIGAN: case F_JAN:
+    case F_MIRUGA: case F_RAKUTO: case F_FRIEZA1: case F_FRIEZA99: case F_FRIEZA100:
+      return REPEAT_ON_ODD;
+    case F_VEGETA: case F_VEGETA17: case F_DODORIA: case F_ZARBONCHANGED:
+    case F_FRIEZA2: case F_FRIEZA3: case F_KRILLIN64: case F_VEGETA79:
+      return REPEAT_ALWAYS;
+    case F_BURTER: case F_JEICE: case F_GINYU: case F_FRIEZA4: case F_VEGETA75:
+    case F_GINYU98: case F_FRIEZA104:
+      return REPEAT_UP_TO_THREE;
+    case F_VEGETA80:
+      return REPEAT_ON_HIGH;
+    default:
+      return SINGLE_ACTION;
+  }
+}
+
 bool standard_fighter(EnemyType *out, unsigned id) {
   if(!out || id >= REV1_ENEMIES) return false;
   const FighterStats *stats = &fighter_stats[id];
@@ -173,7 +194,7 @@ bool standard_fighter(EnemyType *out, unsigned id) {
   const FighterLayout *layout = &fighter_layouts[id];
   if(layout->size >= SIZE_CLASSES) return false;
   EnemyType result = {
-    .identity=base_identity(id), .targeting={profile->first, profile->second},
+    .actionRate=action_rate(id), .identity=base_identity(id), .targeting={profile->first, profile->second},
     .school=stats->school, .level=stats->level, .hp=stats->hp, .power=stats->power,
     .ki=stats->ki, .defense=stats->defense, .rating=stats->rating,
     .experience=stats->experience, .anchor=layout->anchor,

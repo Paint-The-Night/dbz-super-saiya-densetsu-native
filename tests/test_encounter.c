@@ -200,6 +200,52 @@ static void test_vegeta_turns(void) {
   }
 }
 
+/* Enemy Vegeta redraws a weaker card. Gohan's burst redraws twice.
+ * In both cases the opposing fighter gets the next turn. */
+static void test_repeat_actions(void) {
+  EnemyType fighters[] = {types[0],types[1]};
+  fighters[0].identity = F_GOHAN;
+  fighters[0].actionRate = SINGLE_ACTION;
+  fighters[1].identity = F_VEGETA;
+  fighters[1].actionRate = REPEAT_ALWAYS;
+  for(unsigned i = 0; i < 2; i++) {
+    for(unsigned j = 0; j < CARD_WEIGHTS; j++)
+      fighters[i].cards.attack[j] = fighters[i].cards.defense[j] = i+1;
+    for(unsigned j = 0; j < SUIT_WEIGHTS; j++) fighters[i].cards.suits[j] = 3;
+  }
+  EnemyCatalog roster = {.types=fighters,.typeCount=2};
+  BattleRules custom = rules;
+  custom.catalog = &roster;
+  EnemyParty party = {.count=1,.slots={rival}};
+  party.slots[0].card.attack = 8;
+  party.slots[0].maxHp = party.slots[0].hp = 1000;
+  Hero heroes[ALLY_SLOTS] = {hero};
+  heroes[0].level = 11;
+  heroes[0].maxHp = heroes[0].hp = 1000;
+  PlayerHand hand = {.count=1,.cards={{5,2,3}}};
+  Encounter b;
+  RandomStreams rng = {0};
+  CHECK(begin_encounter(&b,custom,0,heroes,&party,&hand));
+  confirm_default(&b);
+  CHECK(prepare_round_moves(&b,&rng));
+  b.orders.gohan = GOHAN_POWER;
+  const TurnSide order[] = {ENEMY_TURN,ALLY_TURN,ENEMY_TURN,ALLY_TURN,ALLY_TURN,ROUND_OVER};
+  const unsigned enemyCost[] = {4,4,7,7,7,7}, heroCost[] = {0,3,3,6,7,7};
+  for(unsigned i = 0; i < 6; i++) {
+    TurnResult t;
+    CHECK(play_turn(&b,&rng,(TurnInput){.counter=3,.followUp=31},&t));
+    CHECK(t.actor.side == order[i]);
+    CHECK(b.orders.enemySpent[0] == enemyCost[i] && b.orders.allySpent[0] == heroCost[i]);
+    CHECK(b.round.enemies[0].card.attack == 2 && b.enemies.slots[0].card.attack == 2);
+    CHECK(b.round.allies[0].card.attack == (i ? 1 : 5));
+    CHECK(t.gohan == (i == 1 ? GOHAN_POWER : GOHAN_NONE));
+    CHECK(!b.hand.count);
+  }
+  BattleCard cards[ENEMY_SLOTS] = {rival.card};
+  CHECK(begin_round(&b,&hand,cards));
+  CHECK(!b.orders.allySpent[0] && !b.orders.enemySpent[0] && !b.orders.gohanBurst);
+}
+
 static void test_technique_strength(void) {
   Hero heroes[ALLY_SLOTS] = {hero};
   EnemyParty party = {.count=1, .slots={rival}};
@@ -657,6 +703,7 @@ int main(void) {
   test_enemy_tactics();
   test_gohan_turns();
   test_vegeta_turns();
+  test_repeat_actions();
   test_technique_strength();
   test_counter();
   test_failed_reward();

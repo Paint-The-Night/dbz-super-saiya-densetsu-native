@@ -13,6 +13,10 @@ typedef struct {
   const PowerBoostTable *boosts;
 } BattleRules;
 
+extern const uint8_t action_costs[ACTION_RATES][4];
+unsigned action_cost(const EnemyType *fighter, TurnSide side, unsigned sample,
+                     bool blocked, bool vegetaSingle, bool gohanBurst);
+
 typedef struct {
   ResolvedMove move;
   bool groupAttack, transform;
@@ -21,7 +25,8 @@ typedef struct {
 typedef enum { GOHAN_NONE, GOHAN_FEAR, GOHAN_POWER } GohanReaction;
 
 typedef struct {
-  bool vegetaChecked;
+  bool vegetaChecked, vegetaSingle, gohanBurst;
+  uint8_t allySpent[ALLY_SLOTS], enemySpent[ENEMY_SLOTS];
   GohanReaction gohan;
   PlannedMove heroes[ALLY_SLOTS], enemies[ENEMY_SLOTS];
   bool ready;

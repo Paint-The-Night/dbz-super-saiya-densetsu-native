@@ -71,6 +71,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
     if((entry == 0x05ac26 || entry == 0x05acde) && cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
+    if(entry == 0x059f07 && (pc == 0x059fa8 || pc == 0x05a056 || pc == 0x05a0c6)) return;
     if(entry == 0x05860a) {
       if(pc == 0x058651) return;
       if(pc == 0x0593a9) {
@@ -1870,6 +1871,33 @@ static void test_gohan_reaction(void) {
           }
 }
 
+static void test_action_cost(void) {
+  for(type = 0; type < REV1_ENEMIES; type++)
+    for(unsigned enemy = 0; enemy < 2; enemy++)
+      for(unsigned mode = 0; mode < 8; mode++)
+        for(unsigned sample = 0; sample < 4; sample++)
+          for(unsigned spent = 0; spent <= 7; spent++) {
+            memset(ram,0,sizeof ram);
+            unsigned actor = enemy ? 0x1440 : 0x1400;
+            unsigned command = enemy ? 0xe18 : 0xb18;
+            ram[actor+1] = type;
+            ram[actor+25] = mode == 1 ? 128 : 0;
+            ram[0x14c2] = enemy;
+            ram[0x14c7] = mode == 2 ? 1 : mode == 3 ? 4 : mode == 4 ? 8 : 0;
+            ram[0x14eb] = mode == 5 ? 0x81 : 0x82;
+            ram[0x14ea] = mode == 6 ? 0x51 : mode == 7 ? 0x50 : 0;
+            ram[command] = 0x8b | (spent << 4);
+            ram[0x2f] = sample;
+            ram[0] = 0x70;
+            run(0x059f07);
+            unsigned cost = action_cost(&check.assets.types[type],enemy ? ENEMY_TURN : ALLY_TURN,
+                                        sample,mode >= 1 && mode <= 4,mode == 5,mode == 6);
+            unsigned total = spent+cost < 7 ? spent+cost : 7;
+            CHECK(ram[command] == (0x8b | (total << 4)));
+            CHECK(ram[0x2f] == sample);
+          }
+}
+
 static void test_vegeta_reaction(void) {
   BattleRules rules = battle_rules(&check.assets);
   for(unsigned slot = 0; slot < ALLY_SLOTS; slot++)
@@ -3280,6 +3308,7 @@ int main(int argc, char **argv) {
   test_amount_text();
   test_gohan_reaction();
   test_vegeta_reaction();
+  test_action_cost();
   test_technique_bonus();
   test_damage();
   test_goku_return_time();

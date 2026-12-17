@@ -78,6 +78,8 @@ static bool pack_shops(CardTables *out) {
 }
 
 typedef struct {
+  uint8_t costs[ACTION_RATES*4];
+  uint8_t rates[(REV1_ENEMIES+1)/2];
   uint8_t identities[REV1_ENEMIES], cards[REV1_ENEMIES*2], targets[REV1_ENEMIES];
   uint8_t sizes[REV1_ENEMIES], anchors[REV1_ENEMIES*2];
   uint8_t positions[ENEMY_SLOTS*SIZE_CLASSES*2], ranks[RANK_SETS*CARD_WEIGHTS];
@@ -90,9 +92,13 @@ static bool pack_profiles(ProfileTables *out) {
     [TARGET_STRONGEST]=5, [TARGET_WEAKEST]=8, [TARGET_LEADER]=9,
     [TARGET_FORM_NINE]=10, [TARGET_STRONGER]=11
   };
+  for(unsigned i = 0; i < ACTION_RATES; i++)
+    for(unsigned j = 0; j < 4; j++) out->costs[4*i+j] = action_costs[i][j] << 4;
   for(unsigned i = 0; i < REV1_ENEMIES; i++) {
     EnemyType fighter;
     if(!standard_fighter(&fighter, i)) return false;
+    if(i%2 == 0) out->rates[i/2] = fighter.actionRate << 4;
+    else out->rates[i/2] |= fighter.actionRate;
     out->identities[i] = fighter.identity | (fighter.noSchoolBonus ? 128 : 0);
     out->sizes[i] = fighter_layouts[i].size;
     out->anchors[2*i] = fighter.anchor.x;
@@ -261,6 +267,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x296e2, 0xb, NULL},
     {0x29701, 0xc8, NULL},
     {0x29c81, 0x2e, NULL},
+    {0x29f07, 0xa1, NULL},
+    {0x2a02a, 0x14, NULL},
+    {0x2a03e, sizeof profiles.costs, profiles.costs},
+    {0x2a056, 0xe0, NULL},
     {0x2a394, 0x1a, NULL},
     {0x2aa2a, 0x5a, NULL},
     {0x2ac03, 0x23, NULL},
@@ -285,6 +295,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2d8db, 0x32, NULL},
     {0x36969, 0x16b, NULL},
     {0x68200, sizeof profiles.identities, profiles.identities},
+    {0x68269, sizeof profiles.rates, profiles.rates},
     {0x6829e, sizeof profiles.cards, profiles.cards},
     {0x68370, sizeof profiles.targets, profiles.targets},
     {0xe0000, 0x191, NULL},

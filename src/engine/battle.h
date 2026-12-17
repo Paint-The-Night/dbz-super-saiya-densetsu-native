@@ -92,7 +92,13 @@ typedef enum {
   TARGET_STRONGER
 } TargetRule;
 
+typedef enum {
+  NO_REPEAT, SINGLE_ACTION, REPEAT_ON_ODD, REPEAT_ALWAYS,
+  REPEAT_UP_TO_THREE, REPEAT_ON_HIGH, ACTION_RATES
+} ActionRate;
+
 typedef struct {
+  ActionRate actionRate;
   uint8_t identity;
   TargetRule targeting[2];
   uint8_t school, level;

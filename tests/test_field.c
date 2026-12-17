@@ -1989,7 +1989,8 @@ static void face_second_pair(FieldGame *game) {
     CHECK(game->event.active && game->event.cursor.event == (route ? 49 : 48));
     /* Vary the first command frame to cover all three survivor flags
      * with Vegeta's round-opening decisions enabled. */
-    unsigned wait = route == 1 ? 1 : 3;
+    const unsigned delays[] = {7,6,5};
+    unsigned wait = delays[route];
     bool fought = false, flanked = false, arrival = false;
     for(unsigned i = 0; i < 1200 && game->event.active; i++) {
       FieldControls input = {.direction=FACE_NONE,.interact=true};
@@ -2261,7 +2262,7 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
   unsigned survivors = 0;
   uint8_t order[ALLY_SLOTS] = {0};
   const unsigned scripts[] = {77,78,79,124,89,125,140};
-  bool ambush = false, returned = false, fallback = false;
+  bool ambush = false, returned = false, firstDuelRound = true;
   for(unsigned tick = 0; tick < 1800; tick++) {
     FieldControls action = game->talk.visible || fight->phase != NO_BATTLE ? confirm : wait;
     if(game->talk.visible) {
@@ -2290,20 +2291,19 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
             CHECK(waves == (delay == 32 ? 4 : 3));
             CHECK(game->event.partyCount == 1 && fight->heroes[0].type == F_GOKU57);
             if(delay == 2) {
-              /* Immediate Auto can afford Kaioken. Waiting three frames
-               * changes later card draws and exercises its low-Ki fallback. */
-              static FieldGame immediate;
-              immediate = *game;
-              for(unsigned i = 0; i < 20; i++) {
-                bool choosing = immediate.battle.encounter.phase == ENTER_COMMANDS;
-                CHECK(step_field_game(&immediate,choosing ? action : confirm));
-                if(immediate.battle.last.transformed) break;
+              /* Replay the same command at full and low Ki. Both request
+               * Kaioken, but only the first can pay its move cost. */
+              static FieldGame trial;
+              for(unsigned low = 0; low < 2; low++) {
+                trial = *game;
+                if(low) trial.battle.encounter.heroes[0].ki = 9;
+                for(unsigned i = 0; i < 20; i++) {
+                  bool choosing = trial.battle.encounter.phase == ENTER_COMMANDS;
+                  CHECK(step_field_game(&trial,choosing ? action : confirm));
+                  if(trial.battle.last.transformed) break;
+                }
+                CHECK(trial.battle.last.transformed && (trial.battle.last.move.id == 0x33) == !low);
               }
-              CHECK(immediate.battle.last.transformed && immediate.battle.last.move.id == 0x33);
-              for(unsigned i = 0; i < 3; i++) CHECK(step_field_game(game,wait));
-            } else if(delay == 4) {
-              /* This branch needs the winning hand to reach Namek. */
-              for(unsigned i = 0; i < 2; i++) CHECK(step_field_game(game,wait));
             }
             survivors = game->event.roster.departingCount;
             for(unsigned i = 0; i < survivors; i++) order[i] = game->event.roster.departing[i].path;
@@ -2322,9 +2322,15 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
         }
       }
     }
+    /* Give Goku a winning command sequence against Vegeta's repeat
+     * attacks on the routes that continue to Namek. */
+    if((delay == 0 || delay == 4) && lastStage == 10 && action.autoFight) {
+      unsigned frames = delay == 0 ? firstDuelRound : (firstDuelRound ? 20 : 16);
+      firstDuelRound = false;
+      for(unsigned i = 0; i < frames; i++) CHECK(step_field_game(game,wait));
+    }
     if(fight->phase == DEFEAT && game->event.cursor.event == 17) {
       CHECK((delay == 1 || delay == 2) && lastStage == 10);
-      CHECK(delay != 2 || fallback);
       CHECK(step_field_game(game, confirm) && game->objects.map == 0);
       *game = backup;
       return;
@@ -2370,8 +2376,6 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
       return;
     }
     CHECK(step_field_game(game, action));
-    const TurnResult *turn = &game->battle.last;
-    if(turn->transformed && turn->move.id != 0x33) fallback = true;
     CHECK(render_field_game(game, screen));
   }
   CHECK(false);

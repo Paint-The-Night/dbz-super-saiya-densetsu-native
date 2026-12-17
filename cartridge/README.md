@@ -163,6 +163,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:96E2–96EC | 0296E2–0296EC | 11 | reactions.s, advance to the next fighter slot |
 | $05:9701–97C8 | 029701–0297C8 | 200 | reactions.s, reset battle state, record initial enemies and expire turn effects |
 | $05:9C81–9CAE | 029C81–029CAE | 46 | reactions.s, clear group mode after the last strike |
+| $05:9F07–9FA7 | 029F07–029FA7 | 161 | reactions.s, choose action cost and check for a redraw |
+| $05:A02A–A03D | 02A02A–02A03D | 20 | reactions.s, saturate spent points at seven |
+| $05:A03E–A055 | 02A03E–02A055 | 24 | Action costs by rate and random sample |
+| $05:A056–A135 | 02A056–02A135 | 224 | reactions.s, draw and plan a repeat action for either side |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
 | $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
 | $05:AA2A–AA83 | 02AA2A–02AA83 | 90 | reactions.s, start or continue a group attack |
@@ -258,6 +262,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple ranges in $0C | landscape.c | 2,208 | Seven room and ten outdoor color schemes plus one animation palette |
 | $0C:E194–E49F | 066194–06649F | 780 | 92 energy effect tiles |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
+| $0D:8269–829D | 068269–06829D | 53 | Action rates for 105 fighter records |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
 | $0E:A1F0–A6EA | 0721F0–0726EA | 1,275 | 110 two-bit combat effect tiles, including the rush aura |
@@ -334,8 +339,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 12,495 bytes of assembled code and local tables, 60
-header and vector bytes, and 613,375 bytes produced by C. The same definitions drive the
+The output contains 12,900 bytes of assembled code and local tables, 60
+header and vector bytes, and 613,452 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

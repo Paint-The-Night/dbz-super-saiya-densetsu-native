@@ -3719,7 +3719,42 @@ frame phases, four search origins and seven party or command states.
 The turn tests check target selection and priority against a faster
 enemy. The field player samples its own clock and shows English
 summaries for lines $E8 through $EA. Exact timing of the Japanese
-announcements and later repeat attacks still needs verification.
+announcements still needs verification.
+
+### Repeat actions and fresh cards
+
+A follow-up continues the same attack. A repeat action competes for
+initiative with a fresh card. At $05:9F07 the game adds the cost of
+the completed action to a round total for that fighter. Seven points
+exhaust the command. Below seven, the fighter draws a replacement
+from their own profile, chooses a new move and returns to the queue.
+This also applies to heroes under manual control. The draw leaves the
+player's hand and all other fighters' orders alone.
+
+The packed table at $0D:8269 selects one row per form. The low two
+bits of the first random stream select a column without a new draw.
+
+| Example | 0 | 1 | 2 | 3 |
+|---|---:|---:|---:|---:|
+| Goku | 7 | 7 | 7 | 7 |
+| Raditz | 7 | 4 | 7 | 4 |
+| Enemy Vegeta (form 15) | 4 | 4 | 4 | 4 |
+| Burter | 7 | 4 | 3 | 3 |
+| Enemy Vegeta (form 80) | 7 | 7 | 4 | 4 |
+
+Allied Vegeta spends four unless the opening choice was $81, which
+costs seven. This makes frame phases 1 and 7 single-action first
+strikes, while 2 and 5 can give him another action. Gohan spends
+three during the round his power activates. The strength bonus
+outlasts this reduced cost. Disabled fighters spend the full seven.
+
+The CPU comparison checks 53,760 combinations of fighter, side,
+status, random sample and prior cost through the command update.
+A separate encounter test follows five actions through initiative
+and verifies both totals reset next round. The field player still
+samples the random streams on its own clock. Exact animation timing
+and the full sequence of repeat technique choices need further
+comparison with the cartridge.
 
 ### Single-target AI
 
