@@ -45,6 +45,7 @@ typedef struct {
 typedef struct {
   VictoryPage pages[2 + CARD_DROP_SLOTS + ALLY_SLOTS];
   unsigned count, index, elapsed, start, fast, clear, fade;
+  CardDrops pending;
   bool afterRush;
 } VictorySequence;
 

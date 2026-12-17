@@ -136,7 +136,10 @@ the turn. During a group kick, follow-up rush or counterattack, tap Z
 to speed up a message as it prints. Rushes and counters let you speed up
 the announcement and damage separately. A second tap during the same message advances
 the turn. Victory preserves experience, remaining HP and Ki, and the
-refilled hand. Defeat restarts this demo.
+refilled hand. Field battles and standard story fights can also award
+support cards. Skipping the messages keeps the rewards. Leave room
+in the 24-card inventory because excess battle drops are lost.
+Defeat restarts this demo.
 
 Two openings northwest of the shop lead into the same cave. Land and
 walk up from (856, 880) or down from (800, 784). To return, reverse

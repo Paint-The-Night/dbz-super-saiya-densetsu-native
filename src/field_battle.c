@@ -315,8 +315,19 @@ static bool ordinary_win(const FieldGame *game) {
          battle->group != 111 && !gravity_group(battle->group);
 }
 
-/* Preview the same drops that will be committed on return. No additional
- * rolls are consumed by printing, pausing or skipping a page. */
+/* $05:8F47 stops at 24 cards. A full bag bypasses the remaining
+ * rewards without opening the replacement menu used by shops. */
+static void collect_cards(FieldGame *game, CardDrops *drops, unsigned limit) {
+  for(unsigned i = 0; i < CARD_DROP_SLOTS && limit; i++) {
+    unsigned type = drops->cards[i];
+    if(type == NO_CARD_DROP) continue;
+    if(give_support_card(&game->inventory,support_attributes,type,game->battle.encounter.group)
+       != SUPPORT_ADDED) break;
+    drops->cards[i] = NO_CARD_DROP;
+    limit--;
+  }
+}
+
 static void start_victory(FieldGame *game, bool afterRush) {
   if(!ordinary_win(game)) return;
   FieldBattle *b = &game->battle;
@@ -332,11 +343,11 @@ static void start_victory(FieldGame *game, bool afterRush) {
   *v = (VictorySequence){.afterRush=afterRush,.start=9,.fast=UINT32_MAX};
   v->pages[v->count++] = (VictoryPage){living == 1 ? SOLO_WIN : TEAM_WIN,leader,0};
   v->pages[v->count++] = (VictoryPage){EXPERIENCE_WON,leader,battle->rewards.experience};
-  CardDrops drops = victory_cards(battle->group,b->rng.first);
+  v->pending = victory_cards(battle->group,b->rng.first);
   unsigned held = game->inventory.count;
   for(unsigned i = 0; i < CARD_DROP_SLOTS && held < SUPPORT_CAPACITY; i++)
-    if(drops.cards[i] < SUPPORT_TYPES) {
-      v->pages[v->count++] = (VictoryPage){CARD_WON,leader,drops.cards[i]};
+    if(v->pending.cards[i] < SUPPORT_TYPES) {
+      v->pages[v->count++] = (VictoryPage){CARD_WON,leader,v->pending.cards[i]};
       held++;
     }
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
@@ -346,10 +357,13 @@ static void start_victory(FieldGame *game, bool afterRush) {
   }
 }
 
-static bool advance_victory(VictorySequence *v, bool confirm) {
+static bool advance_victory(FieldGame *game, bool confirm) {
+  VictorySequence *v = &game->battle.victory;
   unsigned tick = ++v->elapsed;
   if(v->fade) return tick >= v->fade+15;
   VictoryPage page = v->pages[v->index];
+  /* $1D:8AA2 adds the card ten frames before its first glyph. */
+  if(page.line == CARD_WON && tick+10 == v->start) collect_cards(game,&v->pending,1);
   if(v->clear) {
     if(tick == v->clear) {
       v->clear = 0;
@@ -416,8 +430,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   Encounter *battle = &b->encounter;
   game->tick++;
   if(b->victory.count) {
-    if(!controls.leave && !advance_victory(&b->victory,controls.interact)) return true;
-    b->victory.count = 0;
+    if(!controls.leave && !advance_victory(game,controls.interact)) return true;
     b->resolved = false;
     controls.interact = true;
   }
@@ -507,13 +520,14 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     }
     if(battle->phase == DEFEAT) return start_field_game(game);
     BattlePhase outcome = battle->phase;
-    bool reward = ordinary_win(game);
-    CardDrops drops = victory_cards(battle->group,b->rng.first);
+    /* Scripts with temporary parties return above. Standard story
+     * victories use the same reward routine as random encounters. */
+    bool reward = outcome == VICTORY && !game->training.trainingMatch &&
+                  battle->group != 111 && !gravity_group(battle->group);
+    CardDrops drops = b->victory.count ? b->victory.pending : victory_cards(battle->group,b->rng.first);
     if(!return_to_field(battle, &b->party, &b->rules.deck, &b->rng, game->tick)) return false;
-    if(reward)
-      for(unsigned i = 0; i < CARD_DROP_SLOTS; i++)
-        if(drops.cards[i] < SUPPORT_TYPES)
-          give_support_card(&game->inventory,support_attributes,drops.cards[i],battle->group);
+    if(reward) collect_cards(game,&drops,CARD_DROP_SLOTS);
+    b->victory = (VictorySequence){0};
     if(battle->group == 111 && game->endingTick == VEGETA_DUEL_TICK) {
       game->ending = true;
       game->endingTick = HOMECOMING_TICK;

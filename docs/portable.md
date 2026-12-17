@@ -2099,7 +2099,7 @@ members. Both flight routes use ordinary movement with encounters
 suppressed. The C battle tests boost allied power and the Rev 1 trace
 used forced approach positions and reduced enemy HP. The direct
 route was traced through battle entry. The full ROM replay used
-the fusion route. Battle effects, random card drops and animation
+the fusion route. Battle effects, random draw timing and animation
 timing remain incomplete.
 
 ### Namekian survivors and Frieza’s transformation
@@ -4182,10 +4182,26 @@ Group 54 supplies Bulma on a miss and group 104 adds a third card.
 The CPU test compares all three output slots for every group and
 sample, covering 1,792 cases.
 
-Ordinary field wins add cards once on return, including when the
-player skips the animation. The player currently leaves excess cards
-behind when the inventory is full. Replacement prompts, scripted
-battle rewards and exact random timing remain incomplete.
+At $05:8F47 a normal win ($15FA = $80) checks the inventory count
+at $01B2 before each reward. With 24 cards it jumps directly to the
+level checks. Scripted gifts can still offer a replacement afterward.
+For each accepted battle drop, $1D:8AA2 appends its ID ten frames
+before the first glyph of the card message. The animated victory
+tracks pending cards so a skip collects each remaining drop once.
+
+To exercise all three slots, substitute group 104 at $05:B131 after
+the Kaiwareman follow-up. The ROM adds full HP, maximum attack and
+maximum defense at offsets 124, 188 and 252 from frame 5657. Compare
+343 frames with an empty bag, 279 starting with 22 cards and 215
+starting with 23. A full bag with the original group matches the
+151-frame no-drop sequence.
+
+Standard story battles and field victories without animated reward
+pages collect on return. The route tests check the cave impostor,
+Popo rescue, Nappa and Vegeta, Ginyu rematch and the technique card
+between the one-star ball and the remaining six. Temporary party
+battles and training use separate exits. Exact random timing and
+reward presentation outside the beam sequence remain incomplete.
 
 ## Return to the field
 

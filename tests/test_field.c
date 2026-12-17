@@ -1905,9 +1905,10 @@ static void collect_dragon_balls(FieldGame *game) {
     CHECK(render_field_game(game, screen));
   }
   CHECK(!game->event.active && fought && revealed && explained);
-  CHECK(awarded == 6 && game->inventory.count == cards+6);
+  CHECK(awarded == 6 && game->inventory.count == cards+7);
+  CHECK(game->inventory.cards[cards].type == TECHNIQUE_CARD);
   for(unsigned i = 0; i < 7; i++) {
-    CHECK(game->inventory.cards[cards-1+i].type == CARD_ONE_STAR+i);
+    CHECK(game->inventory.cards[i ? cards+i : cards-1].type == CARD_ONE_STAR+i);
     CHECK(!game->objects.walkers[i].occupied);
   }
   CHECK((game->flags[3]&4) && (game->flags[1]&4));
@@ -1968,7 +1969,10 @@ static void face_captain(FieldGame *game) {
   CHECK(duel && changed && rematch && !game->event.active);
   CHECK(landing == ((game->flags[2]&4) != 0) && corridor == 136);
   CHECK(game->field.player.position.x == 1976 && game->field.player.position.y == 856);
-  CHECK(game->inventory.count && game->inventory.cards[game->inventory.count-1].type == CARD_ONE_STAR);
+  unsigned held = game->inventory.count;
+  CHECK(held >= 3 && game->inventory.cards[held-1].type == CARD_ONE_STAR);
+  CHECK(game->inventory.cards[held-3].type == CARD_SCOUTER_B);
+  CHECK(game->inventory.cards[held-2].type == (group == 79 ? FULL_RECOVERY_CARD : CARD_TURTLE));
   CHECK(game->battle.party.saved[PATH_GOKU].type == F_GOKU57);
   CHECK(game->battle.party.heroes[0].path == PATH_GOHAN && !(game->flags[1]&4));
 }
@@ -2340,7 +2344,11 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
       CHECK(game->field.player.position.x == 384 && game->field.player.position.y == 880);
       CHECK(game->field.player.facing == FACE_RIGHT && game->event.pass.passes == 2);
       CHECK(game->flags[0] == 64 && (game->flags[3]&128));
-      CHECK(game->inventory.count == backup.inventory.count+(delay != 32));
+      unsigned before = backup.inventory.count;
+      CHECK(game->inventory.count == before+waves-2+(delay != 32));
+      CHECK(game->inventory.cards[before].type == CARD_TAIL);
+      for(unsigned wave = 3; wave < waves; wave++)
+        CHECK(game->inventory.cards[before+wave-2].type == CARD_VEGETA);
       unsigned slot = delay == 32 ? 0 : game->inventory.count-1;
       CHECK(game->inventory.cards[slot].type == CARD_DRAGON_RADAR);
       CHECK(survivors && game->event.partyCount == survivors);
@@ -2587,7 +2595,8 @@ static void test_popo_rescue(void) {
       CHECK(render_field_game(&game, screen) && step_field_game(&game, confirm));
     }
     CHECK(!game.event.active && !game.talk.visible && replacement == !!full);
-    CHECK(game.inventory.count == (full ? SUPPORT_CAPACITY : 1));
+    CHECK(game.inventory.count == (full ? SUPPORT_CAPACITY : 2));
+    if(!full) CHECK(game.inventory.cards[0].type == REDRAW_CARD);
     CHECK(game.inventory.cards[game.inventory.count-1].type == CARD_STORY_GOHAN);
     CHECK(game.flags[0] == 8 && !game.objects.walkers[1].occupied);
     CHECK(step_field_game(&game, leave) && game.building == -1);
@@ -2652,7 +2661,8 @@ static void test_cave_impostor(void) {
   }
   CHECK(!game.event.active && fades == 3*STORY_FADE_FRAMES && pages == 3);
   CHECK((game.flags[1]&4) && !game.objects.walkers[0].occupied);
-  CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == CARD_STORY_GOHAN);
+  CHECK(game.inventory.count == 2 && game.inventory.cards[0].type == CARD_STORY_GOHAN);
+  CHECK(game.inventory.cards[1].type == CARD_GRANDPA);
   game.field.clock.countdown = 255;
   for(unsigned i = 0; i < 260 && game.objects.map == 2; i++) CHECK(step_field_game(&game, up));
   CHECK(game.objects.map == 0 && player->position.x == 800 && player->position.y == 784);
@@ -2931,51 +2941,62 @@ static void check_sequence(FieldGame *game, unsigned frames, const char *expecte
 
 /* Continue from the last frame of the guard close-up. The ROM runs
  * use 89 damage for the knockout and 19 for the surviving target. */
-/* Replay the final knockout tick with the reference reward seed. The
- * last two runs exercise an inventory at capacity and an early exit. */
+/* Replay the final knockout tick with the reference reward seed.
+ * Group 104 is substituted at the drop routine to exercise all slots. */
 static void check_victory(const FieldGame *won, bool rush) {
-  static const char *expected[] = {
-    "3d79435aa276ddf202e819835ec9b8b387ebeff29de3aa3ed17f0b8c2b3b9592",
-    "33ae7ebd9de51865d49e4980a732959f4adbfabd4a4037246ed9dc7cff683999",
-    "48192970be71131381d86d5aac5d3487098ae85766157f0d579e23b8c0aec648",
-    "51351ec37e44660d8684f13306a9554f75f74de214b9ca6b6ba649fe1366b96b"
+  static const struct {
+    unsigned group, sample, held, cards, frames;
+    bool level;
+    const char *digest;
+  } cases[] = {
+    {0,83,0,1,215,false,"3d79435aa276ddf202e819835ec9b8b387ebeff29de3aa3ed17f0b8c2b3b9592"},
+    {0,15,0,0,151,false,"33ae7ebd9de51865d49e4980a732959f4adbfabd4a4037246ed9dc7cff683999"},
+    {0,83,0,1,277,true,"48192970be71131381d86d5aac5d3487098ae85766157f0d579e23b8c0aec648"},
+    {0,83,0,1,120,false,"51351ec37e44660d8684f13306a9554f75f74de214b9ca6b6ba649fe1366b96b"},
+    {0,83,24,0,151,false,"33ae7ebd9de51865d49e4980a732959f4adbfabd4a4037246ed9dc7cff683999"},
+    {104,83,0,3,343,false,"31f492f41e489aa5f637ab75398faf550676a4e2af86a023574628352dcb8857"},
+    {104,83,23,1,215,false,"209731a8c74404550eddc0aac9d4e6dc4e4da881bcba190c41da13366ec8a943"},
+    {104,83,22,2,279,false,"c65e39565afc091a74f1aafaa576555b9098e131e8a9192de35e13541cc49e85"},
+    {104,83,0,3,150,false,NULL}
   };
-  static const unsigned frames[] = {215,151,277,120,0,0};
   static FieldGame game;
   static FieldScreen screen;
   CHECK(won->battle.victory.count);
-  for(unsigned i = 0; i < (rush ? 6u : 1u); i++) {
+  for(unsigned i = 0; i < (rush ? sizeof cases/sizeof cases[0] : 1u); i++) {
     game = *won;
     FieldBattle *b = &game.battle;
     b->victory = (VictorySequence){0};
     if(rush) b->rushFrames = 1;
     else b->beamFlightFrames = 1;
-    b->rng.first = i == 1 ? 15 : 0x53;
-    if(i == 2) b->encounter.heroes[0].level = 2;
-    if(i == 4) game.inventory.count = SUPPORT_CAPACITY;
-    unsigned held = game.inventory.count;
+    b->encounter.group = cases[i].group;
+    b->rng.first = cases[i].sample;
+    if(cases[i].level) b->encounter.heroes[0].level = 2;
+    unsigned held = game.inventory.count = cases[i].held;
     CHECK(step_field_game(&game,(FieldControls){0}));
-    CHECK(b->victory.count == (i == 1 || i == 4 ? 2u : i == 2 ? 4u : 3u));
-    uint8_t hashes[277*64+1];
-    for(unsigned j = 0; j < frames[i]; j++) {
+    CHECK(b->victory.count == 2+cases[i].cards+cases[i].level);
+    uint8_t hashes[343*64+1];
+    for(unsigned j = 0; j < cases[i].frames; j++) {
       CHECK(render_field_game(&game,screen));
       dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*j);
-      CHECK(game.inventory.count == held);
+      unsigned added = j < 124 ? 0 : 1+(j-124)/64;
+      CHECK(game.inventory.count == held+(added < cases[i].cards ? added : cases[i].cards));
       CHECK(step_field_game(&game,(FieldControls){.interact=i != 3 && j%32 == 18}));
     }
-    if(frames[i]) {
+    if(cases[i].digest) {
       char digest[65];
-      dbz_sha256(hashes,frames[i]*64,digest);
-      CHECK(!strcmp(digest,rush ? expected[i] :
+      dbz_sha256(hashes,cases[i].frames*64,digest);
+      CHECK(!strcmp(digest,rush ? cases[i].digest :
                     "12b2b7f4d3f106a43bb8b3ef8a04d0143f3c2659356ecc9510586787da7eaa04"));
     }
-    if(i >= 3) {
+    if(i == 3 || !cases[i].digest) {
       CHECK(b->encounter.phase == VICTORY);
       CHECK(step_field_game(&game,(FieldControls){.leave=true}));
     }
     CHECK(b->encounter.phase == NO_BATTLE && !b->victory.count);
-    if(i == 1 || i == 4) CHECK(game.inventory.count == held);
-    else CHECK(game.inventory.count == held+1 && game.inventory.cards[held].type == HP_25_CARD);
+    CHECK(game.inventory.count == held+cases[i].cards);
+    static const unsigned rematch[] = {FULL_HP_CARD,MAX_ATTACK_CARD,MAX_DEFENSE_CARD};
+    for(unsigned j = 0; j < cases[i].cards; j++)
+      CHECK(game.inventory.cards[held+j].type == (cases[i].group ? rematch[j] : HP_25_CARD));
   }
 }
 
