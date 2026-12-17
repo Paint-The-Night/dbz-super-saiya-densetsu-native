@@ -5,7 +5,7 @@
 
 typedef enum {
   EARTH_SEA_STAGE, EARTH_PLAIN_STAGE, NAMEK_SEA_STAGE, NAMEK_SHORE_STAGE,
-  NAMEK_HILL_STAGE, NAMEK_ROCK_STAGE, LANDING_STAGES
+  NAMEK_HILL_STAGE, NAMEK_ROCK_STAGE, KAI_HOUSE_STAGE, LANDING_STAGES
 } LandingStage;
 
 static inline bool cliff_impact(ImpactView view) {
@@ -23,6 +23,7 @@ bool load_cliff_tiles(CliffTiles *tiles);
 
 typedef struct {
   CliffTiles cliff;
+  uint8_t lawn[115][8][8];
   uint8_t debris[288][8][8], shadow[2][8][8];
 } LandingTiles;
 
@@ -47,11 +48,16 @@ extern const uint16_t namekIslandColors[32];
 extern const uint16_t namekSprayColors[16];
 extern const uint16_t dustColors[16];
 
+extern const uint16_t kaiWest[21][32];
+extern const uint16_t kaiEast[21][32];
+extern const uint16_t kaiGroundColors[32];
+extern const uint16_t kaiSkyColors[32];
+
 bool draw_cliff(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                 const TextFont *font, LandingStage stage, unsigned fighter, bool allyTarget,
                 unsigned damage, unsigned tick);
 unsigned cliff_duration(unsigned fighter, bool allyTarget);
-unsigned landing_duration(unsigned fighter, bool allyTarget);
+unsigned landing_duration(LandingStage stage, unsigned fighter, bool allyTarget);
 bool load_landing_tiles(LandingTiles *tiles);
 bool draw_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                  const TextFont *font, LandingStage stage, unsigned fighter, bool allyTarget,

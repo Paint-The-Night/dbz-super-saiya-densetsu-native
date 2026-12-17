@@ -508,8 +508,9 @@ order. It renders the [24 drawings](src/engine/flyer_art.inc) using
 [45 color schemes](src/engine/flyers.c). The opening uses ID 4 for Raditz.
 Battle follow-ups use the same drawings for fighters with close-ups.
 The [landing scenes](src/engine/landing.c) use six landscapes on Earth
-and Namek. Fighters on either side can hit the ground, splash into
-water or break through a cliff.
+and Namek plus the lawn outside King Kai’s house. Fighters on either
+side can hit the ground, splash into water or break through a cliff
+depending on the landscape and attack.
 The 91 supported fighter records share 28 falling poses and
 28 sideways poses. Edit the [fighter tiles](src/engine/fighter_tiles.inc)
 and their positions for [falls](src/engine/landing_art.inc) or
@@ -562,7 +563,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**384,840 bytes come from source.** The build copies 663,736 bytes from
+**386,921 bytes come from source.** The build copies 661,655 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

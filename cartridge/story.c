@@ -231,13 +231,14 @@ static bool pack_landing(Section *out) {
   /* Each stage has two palettes, two foregrounds, the shared upper sky
    * on both sides, and two lower sky layouts. */
   static uint8_t directory[LANDING_STAGES][24];
-  const unsigned index[LANDING_STAGES] = {9,7,6,0,2,4};
+  const unsigned index[LANDING_STAGES] = {9,7,6,0,2,4,10};
   const unsigned entries[LANDING_STAGES][6] = {
     [EARTH_SEA_STAGE]   = {address[0],address[1],offsets[0],offsets[1],offsets[6],offsets[7]},
     [EARTH_PLAIN_STAGE] = {address[2],address[1],offsets[2],offsets[3],offsets[8],offsets[9]},
     [NAMEK_SEA_STAGE]   = {address[3],0x8e640,offsets[0],offsets[1],offsets[10],offsets[11]},
     [NAMEK_SHORE_STAGE] = {0x8e400,0x8e640,0x50000,0x501dd,0x506da,0x5090e},
     [NAMEK_HILL_STAGE]  = {0x8e400,0x8e640,0x50000,0x501dd,offsets[12],offsets[13]},
+    [KAI_HOUSE_STAGE]   = {0x8e480,0x8e900,0x51a36,0x51b96,0x5039c,0x5039c},
     [NAMEK_ROCK_STAGE]  = {0x8e400,0x8e640,offsets[4],offsets[5],offsets[14],offsets[15]}
   };
   for(unsigned i = 0; i < LANDING_STAGES; i++) {
@@ -251,16 +252,27 @@ static bool pack_landing(Section *out) {
   static uint8_t base[PACKED_CAPACITY(136*16)], rocks[PACKED_CAPACITY(188*32)];
   static uint8_t cliffColors[3][32];
   if(!load_cliff_tiles(&tiles.cliff)) return false;
-  out[30] = (Section){0x757b5,compress_tiles(tiles.cliff.base,136,2,base),base};
-  out[31] = (Section){0x75dc6,compress_tiles(tiles.cliff.rocks,188,4,rocks),rocks};
+  out[31] = (Section){0x757b5,compress_tiles(tiles.cliff.base,136,2,base),base};
+  out[32] = (Section){0x75dc6,compress_tiles(tiles.cliff.rocks,188,4,rocks),rocks};
   const uint16_t *cliffPalettes[] = {cliffBaseColors,earthRocks,namekRocks};
   const unsigned cliffOffsets[] = {0x80a5d,0x80a7d,0x80a9d};
   for(unsigned i = 0; i < 3; i++) {
     unsigned count = i ? 16 : 4;
     for(unsigned j = 0; j < count; j++) word(cliffColors[i]+2*j,cliffPalettes[i][j]);
-    out[32+i] = (Section){cliffOffsets[i],2*count,cliffColors[i]};
+    out[33+i] = (Section){cliffOffsets[i],2*count,cliffColors[i]};
   }
-  return out[16].length && out[30].length && out[31].length;
+  static uint8_t lawn[PACKED_CAPACITY(115*16)], kaiPages[2][PACKED_CAPACITY(2048)];
+  static uint8_t kaiColors[2][64];
+  const uint16_t (*house[])[32] = {kaiWest,kaiEast};
+  const unsigned *kai = entries[KAI_HOUSE_STAGE];
+  if(!pack_coast_pages(out+36,house,kai+2,2,2,kaiPages)) return false;
+  for(unsigned i = 0; i < 2; i++) {
+    const uint16_t *palette = i ? kaiSkyColors : kaiGroundColors;
+    for(unsigned j = 0; j < 32; j++) word(kaiColors[i]+2*j,palette[j]);
+    out[38+i] = (Section){kai[i],64,kaiColors[i]};
+  }
+  out[40] = (Section){0x8d691,compress_tiles(tiles.lawn,115,2,lawn),lawn};
+  return out[16].length && out[31].length && out[32].length && out[40].length;
 }
 
 static bool pack_pursuit(Section *out) {

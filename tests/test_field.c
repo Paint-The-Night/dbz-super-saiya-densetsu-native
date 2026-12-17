@@ -2931,23 +2931,31 @@ static void test_falling_fighters(void) {
     "6f9fc1531c4aa0909622a2c207a43426daed34bfa645665d7584bfab714106c0",
     "c1917c07bf67405a786859a7b0a1fabb048822e7576c4a8dfcd58fbee3d0201e"
   };
-  for(unsigned side = 0; side < 2; side++) {
+  const char *kai[] = {
+    "588b5a58ecf7cb79a8a389db0f045ccbc06eb3ccde0274fbbfb93f5f05cbc37a",
+    "66e1a9d4b8e7dba416c8c6e8694ff9d74a637188a2a027f4aa7b8ced20f2d113"
+  };
+  for(unsigned scene = 0; scene < 4; scene++) {
+    unsigned side = scene%2;
     bool allyTarget = side == 1;
+    LandingStage stage = scene < 2 ? EARTH_SEA_STAGE : KAI_HOUSE_STAGE;
     offset = total = 0;
     for(unsigned id = 0; id < REV1_ENEMIES; id++) {
-      unsigned frames = landing_duration(id,allyTarget);
+      unsigned frames = landing_duration(stage,id,allyTarget);
       if(!frames) continue;
       total += frames;
-      CHECK(!draw_landing(screen,&coast,&tiles,&font,EARTH_SEA_STAGE,id,allyTarget,37,frames));
+      CHECK(!draw_landing(screen,&coast,&tiles,&font,stage,id,allyTarget,37,frames));
       for(unsigned i = 0; i < sizeof samples/sizeof samples[0]; i++) {
-        CHECK(draw_landing(screen,&coast,&tiles,&font,EARTH_SEA_STAGE,id,allyTarget,37,samples[i]));
+        CHECK(draw_landing(screen,&coast,&tiles,&font,stage,id,allyTarget,37,samples[i]));
         dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+offset);
         offset += 64;
       }
     }
-    CHECK(total == (allyTarget ? 17400 : 17506) && !landing_duration(REV1_ENEMIES,allyTarget));
+    CHECK(!landing_duration(stage,REV1_ENEMIES,allyTarget));
+    static const unsigned totals[] = {17506,17400,17018,17036};
+    CHECK(total == totals[scene]);
     dbz_sha256(hashes,offset,digest);
-    CHECK(!strcmp(digest,expected[side]));
+    CHECK(!strcmp(digest,scene < 2 ? expected[side] : kai[side]));
   }
 
   const char *crashes[] = {
@@ -3073,14 +3081,14 @@ static void test_field_battles(void) {
     {NAMEK_CLIFF,21,"ceeb8a55fafa896fadfdbda509b809ac4786e221c483fff126c61cf945b2a29f"},
     {NAMEK_CLIFF,2,"c470c71d581b11f78651dd17277e168752658743dcc1da4f5a54db75eebe12d1"}
   };
-  CHECK(landing_stage(KAI_PLANET,0) == LANDING_STAGES);
+  CHECK(landing_stage(KAI_PLANET,0) == KAI_HOUSE_STAGE);
   CHECK(load_cliff_tiles(&state->landing.cliff));
   for(unsigned i = 0; i < sizeof stages/sizeof stages[0]; i++) {
     state->impact.view = stages[i].view;
     state->landingStage = landing_stage(stages[i].view,stages[i].page);
     bool cliff = cliff_impact(state->impact.view);
     state->landingFrames = cliff ? cliff_duration(state->fallingFighter,state->allyTarget)
-                                 : landing_duration(state->fallingFighter,state->allyTarget);
+                                 : landing_duration(state->landingStage,state->fallingFighter,state->allyTarget);
     CHECK(state->landingFrames == (cliff ? 188 : 193));
     check_sequence(&game,state->landingFrames,stages[i].digest);
     CHECK(!state->landingFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
@@ -3106,9 +3114,25 @@ static void test_field_battles(void) {
     state->landingStage = landing_stage(stages[i].view,stages[i].page);
     bool cliff = cliff_impact(state->impact.view);
     state->landingFrames = cliff ? cliff_duration(state->fallingFighter,true)
-                                 : landing_duration(state->fallingFighter,true);
+                                 : landing_duration(state->landingStage,state->fallingFighter,true);
     CHECK(state->landingFrames == (cliff ? 188 : 191));
     check_sequence(&game,state->landingFrames,allyHits[i]);
+    CHECK(!state->landingFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
+  }
+  /* Landscape 10, action 8, with the same two combatants. */
+  static const char *house[] = {
+    "80fa989eacb15118fa7e51ff4cc851772a575f0b7136b4dc549b034fda40525d",
+    "515e4f9d40e8df5b63d3ce76a6247bd65a67bcdee97d8b807164df0a988a255d"
+  };
+  state->impact = impact_scene(KAI_FIELD,LAND_CELL,basic_action(KAI_FIELD,LAND_CELL,1,5,false,3),true);
+  CHECK(state->impact.view == KAI_PLANET);
+  state->landingStage = landing_stage(state->impact.view,0);
+  for(unsigned side = 0; side < 2; side++) {
+    state->allyTarget = side == 1;
+    state->fallingFighter = side ? F_GOKU : F_KAIWAREMAN;
+    state->landingFrames = landing_duration(state->landingStage,state->fallingFighter,state->allyTarget);
+    CHECK(state->landingFrames == 188-side);
+    check_sequence(&game,state->landingFrames,house[side]);
     CHECK(!state->landingFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
   }
   state->allyTarget = false;
@@ -3183,7 +3207,7 @@ static void test_field_battles(void) {
               if(state->allyTarget && state->impact.view == EARTH_WATER) partyWater = true;
               unsigned duration = cliff_impact(state->impact.view)
                 ? cliff_duration(state->fallingFighter,state->allyTarget)
-                : landing_duration(state->fallingFighter,state->allyTarget);
+                : landing_duration(state->landingStage,state->fallingFighter,state->allyTarget);
               CHECK(state->landingFrames == duration && state->landingStage < LANDING_STAGES);
               CHECK(render_field_game(&game,screen));
               for(unsigned tick = 0; tick < duration; tick++)

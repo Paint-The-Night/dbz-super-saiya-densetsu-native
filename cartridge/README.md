@@ -198,6 +198,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0A:8B17–8FBF | 050B17–050FBF | 1,193 | Namek hills, two sky layouts |
 | $0A:8FC0–937B | 050FC0–05137B | 956 | Namek rocky terrain, two foregrounds |
 | $0A:937C–9801 | 05137C–051801 | 1,158 | Namek rocky terrain, two sky layouts |
+| $0A:9A36–9D07 | 051A36–051D07 | 722 | King Kai’s house and lawn, two foregrounds |
 | $0A:A096–A1F7 | 052096–0521F7 | 354 | Islands, left |
 | $0A:A1F8–A350 | 0521F8–052350 | 345 | Islands, right |
 | $0A:A351–A742 | 052351–052742 | 1,010 | Namek sea, two sky layouts |
@@ -235,11 +236,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $10:8A9D–8ABC | 080A9D–080ABC | 32 | Namek rock palette |
 | $11:C000–CC44 | 08C000–08CC44 | 3,141 | 256 shoreline tiles |
 | $11:CC45–D690 | 08CC45–08D690 | 2,636 | 243 sky tiles |
+| $11:D691–DB47 | 08D691–08DB47 | 1,207 | 115 tiles for King Kai’s house and lawn |
 | $11:E400–E43F | 08E400–08E43F | 64 | Shoreline colors |
 | $11:E440–E47F | 08E440–08E47F | 64 | Namek island colors |
+| $11:E480–E4BF | 08E480–08E4BF | 64 | King Kai’s lawn colors |
 | $11:E640–E67F | 08E640–08E67F | 64 | Cloud colors |
 | $11:E840–E87F | 08E840–08E87F | 64 | Earth plains colors |
 | $11:E880–E8BF | 08E880–08E8BF | 64 | Coastal sky colors |
+| $11:E900–E93F | 08E900–08E93F | 64 | King Kai’s sky colors |
 | $11:E940–E97F | 08E940–08E97F | 64 | Island colors |
 | $11:EA00–FFFF | 08EA00–08FFFF | 5,632 | Field palette schemes 0–21 |
 | $12:8000–FCF7 | 090000–097CF7 | 31,983 | 24 flight drawings, excluding nine alignment bytes |
@@ -266,6 +270,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:8681–8698 | 0E8681–0E8698 | 24 | Battle landscape pointers for the Namek sea |
 | $1D:8699–86B0 | 0E8699–0E86B0 | 24 | Battle landscape pointers for the Earth plains |
 | $1D:86C9–86E0 | 0E86C9–0E86E0 | 24 | Battle landscape pointers for the Earth sea |
+| $1D:86E1–86F8 | 0E86E1–0E86F8 | 24 | Battle landscape pointers for King Kai’s planet |
 | $1D:8C67–8CCF | 0E8C67–0E8CCF | 105 | Fighter to flight drawing and palette selection |
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
 | $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
@@ -285,7 +290,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 11,678 | 30 compressed falling blocks containing 490 tiles |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 378,244 bytes produced by C. The same definitions drive the
+header and vector bytes, and 380,325 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

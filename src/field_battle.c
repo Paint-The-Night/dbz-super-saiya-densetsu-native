@@ -114,7 +114,7 @@ static void queue_impact(FieldGame *game, unsigned sample) {
     b->landingStage = landing_stage(b->impact.view,map->layout[y*map->width+x]);
     unsigned fighter = ally ? battle->enemies.slots[b->last.target].type
                             : battle->heroes[b->last.target].type;
-    unsigned duration = cliff ? cliff_duration(fighter,!ally) : landing_duration(fighter,!ally);
+    unsigned duration = cliff ? cliff_duration(fighter,!ally) : landing_duration(b->landingStage,fighter,!ally);
     if(duration && b->landingStage != LANDING_STAGES &&
        load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&b->landing) &&
        (!cliff || load_cliff_tiles(&b->landing.cliff))) {

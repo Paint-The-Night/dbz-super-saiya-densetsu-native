@@ -100,10 +100,10 @@ at the start of the animation. Some combinations are test cases only.
 
 After the dive, a heavy hit can send a fighter on either side into the
 ground or sea. `src/engine/landing.c` selects the Earth plains or ocean,
-or one of four landscapes on Namek. The original map page number selects
+one of four landscapes on Namek, or the lawn outside King Kai’s house. The original map page number selects
 the terrain on Namek before the engine resolves shared map artwork.
 The falling fighter casts a shadow. The first burst of debris is common
-to all six scenes, then the effect expands into a dust cloud or water
+to all seven scenes, then the effect expands into a dust cloud or water
 spray. The text box uses the target’s name, portrait and rolled damage.
 
 A straight dive can lead to a sideways hit against a cliff. Entry three
@@ -118,8 +118,23 @@ The portable player skips the black loading intervals between the dive,
 landing and follow-up. The extra display frames for larger poses and
 the timing of the damage message follow measurements with the recorded
 confirm pulses and 37 damage. Other input timings and damage lengths
-remain unverified. The landing on King Kai’s planet remains to be
-reconstructed.
+remain unverified.
+
+On King Kai’s planet, action 8 leads to a spinning dive and a landing
+outside the house. Landscape 10 uses 115 foreground tiles and repeats
+the upper sky on all four pages. The lawn starts two pixels lower than
+the ground on Earth. The dust colors and text speed change earlier.
+
+To reproduce the comparison, set $01E7 to 2 after frame 4291 in
+`tests/follow-up.inputs`. Select action 8 at $1D:95CC. The test checks
+188 visible frames for Kaiwareman. For Goku, set bit zero of $14C2
+and exchange $1402–141F with $1442–145F at the action read. The test
+checks 187 frames. For other targets replace the two identity bytes
+after frame 4992, using $1441 and $1460 on the enemy side or $1401
+and $1420 on the party side. Across the 91 records the full comparison
+matched 17,018 enemy and 17,036 party frames. The regression test keeps
+11 samples per record on each side. These controlled replays exercise
+more fighters than the story places on this planet.
 
 Entry four of each fighter sheet selects the falling drawing. Piccolo
 and Nail share the first block, while Appule and Cui share the second.
