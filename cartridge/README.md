@@ -135,6 +135,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:81FE–827D | 0201FE–02027D | 128 | Flight arc samples used by the closing scene |
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
+| $04:DABA–DAEA | 025ABA–025AEA | 49 | Raditz flight tile layout |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
 | $05:8E38–8E73 | 028E38–028E73 | 60 | training.s, ship victory and level display |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
@@ -206,6 +207,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $11:E400–E43F | 08E400–08E43F | 64 | Shoreline colors |
 | $11:E640–E67F | 08E640–08E67F | 64 | Cloud colors |
 | $11:EA00–FFFF | 08EA00–08FFFF | 5,632 | Field palette schemes 0–21 |
+| $12:8AFC–8EDD | 090AFC–090EDD | 994 | Raditz flight artwork |
+| $12:FD7A–FD97 | 097D7A–097D97 | 30 | Raditz flight colors |
 | $13:AE64–B98D | 09AE64–09B98D | 2,858 | 169 capsule ship tiles |
 | $13:C87D–D1B9 | 09C87D–09D1B9 | 2,365 | Frieza and hover pod tiles |
 | $13:E542–E561 | 09E542–09E561 | 32 | Frieza and hover pod colors |
@@ -228,7 +231,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 293,253 bytes produced by C. The same definitions drive the
+header and vector bytes, and 294,326 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

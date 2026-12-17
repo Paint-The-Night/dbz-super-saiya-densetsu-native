@@ -2,6 +2,7 @@
 #include "compress.h"
 #include "engine/title.h"
 #include "engine/recap.h"
+#include "engine/raditz_art.inc"
 #include <string.h>
 
 /* Tile slots in the original logo sheet. The right tip uses the last
@@ -132,6 +133,73 @@ static bool pack_turn(Section *out) {
   return true;
 }
 
+/* Each row starts at a byte column and a tile row on the rotation plane.
+ * Short runs use explicit indices. Longer runs repeat or increment. */
+static bool raditz_layout(uint8_t *out, uint8_t map[7][12]) {
+  enum { LITERAL = 0x80, REPEAT, ASCENDING };
+  typedef struct { unsigned length, mode; } Run;
+  static const struct { unsigned start; Run runs[3]; } rows[] = {
+    {3, {{5,ASCENDING}}},
+    {0, {{5,ASCENDING}, {4,LITERAL}}},
+    {0, {{4,ASCENDING}, {4,REPEAT}, {3,ASCENDING}}},
+    {0, {{12,ASCENDING}}},
+    {1, {{11,ASCENDING}}},
+    {3, {{7,ASCENDING}}},
+    {8, {{1,LITERAL}}}
+  };
+  for(unsigned y = 0; y < 7; y++) {
+    unsigned x = rows[y].start;
+    *out++ = 2*(11+x);
+    *out++ = 11+y;
+    for(unsigned r = 0; r < 3; r++) {
+      unsigned length = rows[y].runs[r].length, mode = rows[y].runs[r].mode;
+      if(!length) break;
+      *out++ = length;
+      *out++ = mode;
+      unsigned first = map[y][x];
+      if(mode != LITERAL) *out++ = first;
+      for(unsigned i = 0; i < length; i++) {
+        unsigned index = map[y][x+i];
+        if(mode == LITERAL) *out++ = index;
+        else if(index != first+(mode == ASCENDING ? i : 0)) return false;
+      }
+      x += length;
+    }
+  }
+  *out++ = 0xff;
+  *out = 0xff;
+  return true;
+}
+
+/* Store opaque tiles in reading order. The center of the hair repeats
+ * one solid tile. The sheet ends with a single blank tile. */
+static bool pack_raditz(Section *out) {
+  static uint8_t graphics[PACKED_CAPACITY(51*32)], colors[30];
+  static uint8_t layout[49];
+  uint8_t map[7][12];
+  memset(map,0xff,sizeof map);
+  SpriteTile tiles[51] = {0}, tile, blank = {0};
+  unsigned count = 0;
+  for(unsigned y = 0; y < 56; y += 8)
+    for(unsigned x = 0; x < 96; x += 8) {
+      const char *pixels = (const char *)raditz+y*97+x;
+      if(!read_indexed_tile(tile,pixels,97)) return false;
+      if(!memcmp(tile,blank,sizeof tile)) continue;
+      unsigned index = 0;
+      while(index < count && memcmp(tile,tiles[index],sizeof tile)) index++;
+      map[y/8][x/8] = index;
+      if(index < count) continue;
+      if(count == 50) return false;
+      memcpy(tiles[count++],tile,sizeof tile);
+    }
+  if(count != 50 || !raditz_layout(layout,map)) return false;
+  palette(colors,raditzColors,15);
+  out[0] = (Section){0x90afc,compress_tiles(tiles,51,4,graphics),graphics};
+  out[1] = (Section){0x97d7a,sizeof colors,colors};
+  out[2] = (Section){0x25aba,sizeof layout,layout};
+  return true;
+}
+
 bool pack_title(Section out[TITLE_SECTIONS]) {
   static uint8_t labels[105], logoColors[64], otherColors[58];
   static uint8_t logo[PACKED_CAPACITY(8096)], map[PACKED_CAPACITY(2048)];
@@ -166,7 +234,7 @@ bool pack_title(Section out[TITLE_SECTIONS]) {
   out[5] = (Section){0x674a,compress_tiles(objects,84,4,sprites),sprites};
   out[6] = (Section){0x6b97,pack_graphics(layout,sizeof layout,map),map};
   out[7] = (Section){0x56400,compress_tiles(subtitleTiles,101,4,subtitle),subtitle};
-  if(!pack_recap(out+8) || !pack_turn(out+11)) return false;
+  if(!pack_recap(out+8) || !pack_turn(out+11) || !pack_raditz(out+13)) return false;
   for(unsigned i = 0; i < TITLE_SECTIONS; i++) if(!out[i].length) return false;
   return true;
 }
