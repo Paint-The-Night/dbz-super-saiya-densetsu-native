@@ -1,6 +1,7 @@
 #ifndef ENGINE_ENCOUNTER_H
 #define ENGINE_ENCOUNTER_H
 #include "progression.h"
+#include "impact.h"
 #include "story.h"
 #include "tactics.h"
 
@@ -93,7 +94,11 @@ unsigned choose_ai_target(const Encounter *battle, Turn actor,
 /* The host supplies random samples made at separate points in the animation. */
 typedef struct {
   uint16_t accuracy, effect, followUp, counter;
-  uint8_t action; /* Basic attack animation. Techniques select their own action. */
+  uint8_t action; /* Explicit basic action when no surface is supplied. */
+  BattleField field;
+  BattleSurface surface;
+  bool flying;
+  unsigned diveWaits; /* Extra wait iterations before testing a heavy dive follow-up. */
   bool blockReactions;
   uint8_t frame;
 } TurnInput;
@@ -121,6 +126,7 @@ typedef struct {
   ChargeEffect charge;
   bool transformed, restoredBaseForm;
   uint16_t actionRoll; /* First stream after selecting the target. */
+  unsigned basicAction;
   Accuracy accuracy;
   uint8_t score;
   DamageRoll damage;

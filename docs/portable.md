@@ -91,7 +91,8 @@ the screen twice. On the second pass the defender slides out of
 view, reappears and shakes in place. Fighters such as Kaiwareman
 start directly on this shot. Their portraits stay in the message
 panel. Fighters such as Goku get an 86-frame close-up first. The
-player omits the blank interval while the cartridge loads the shot.
+coastal dive includes 16 blank frames before the close-up and 22
+more before the basic follow-up rush.
 
 The low nibble of the fighter effect at $1D:95CD selects red, blue,
 violet or green speed lines. The high nibble selects the aura. The
@@ -3156,8 +3157,8 @@ The takeoff menu is outside the picture comparison.
 
 The next 619 frames cover the alert and enemy reveal. The timed replay
 continues through both heroes' commands, Goku's kick, the ocean dive
-and the damage text. It compares 1,946 consecutive RGB pictures from
-3102 through 5047. The Earth flight entrance runs only for standard
+and the follow-up through the return to flight. It compares 2,670
+consecutive RGB pictures from 3102 through 5771. The Earth flight entrance runs only for standard
 openings on map zero. Other openings retain the compact commands.
 
 | Frame | Action or change |
@@ -3181,6 +3182,10 @@ openings on map zero. Other openings retain the compact commands.
 | 4727–4823 | Spin toward the ocean |
 | 4824–4854 | Blank screen while loading the coast |
 | 4855–5047 | Splash and 37 damage, leaving 8 HP |
+| 5048–5171 | Load Goku’s close-up, show it for 86 frames, then load the rush |
+| 5172–5399 | Follow-up rush for 89 damage and knockout |
+| 5400–5551 | Victory and seven experience points per hero, then fade |
+| 5552–5771 | Return to the same spot over the ocean and hover |
 
 The ROM repeatedly advances the first random stream once and the
 second twice in the frame wait at $00:80CE. The 32 frames before
@@ -3202,7 +3207,18 @@ waits between the opening roll and action selection. Both streams
 then match the original values at $05:AF84. The C combat rules choose
 the action and calculate damage. The interactive player still estimates
 movement and menu waits, so repeating these inputs can give other
-cards or attacks. The replay stops before the follow-up decision.
+cards or attacks.
+
+For a heavy airborne kick over the Earth sea, the player estimates
+44,483 first-stream draws from action selection to the follow-up
+check. This matches $76E5 on frame 5047 of the delayed route. The
+earlier confirmation in `victory.inputs` takes one fewer draw.
+For the coastal follow-up knockout the first stream advances once
+more and both streams run for another 31,100 waits. That reproduces
+$508E and $9D33 at the card drop on frame 5461. These intervals
+are estimates for other inputs. The player resolves the rolls before
+showing the action. Skipping the animation preserves hero stats and
+support cards. The replacement hand also depends on the return frame.
 
 For a second comparison, keep the same flight inputs and replace
 all later presses with `3560 2 100`. The test checks 420 frames

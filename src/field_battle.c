@@ -116,15 +116,8 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
   BattleField field = battleFields[game->objects.map];
   BattleSurface surface = battle_surface(&game->terrain.map,game->field.player.position);
   bool ally = actor.side == ALLY_TURN;
-  unsigned level = ally ? battle->heroes[actor.slot].level : battle->enemies.slots[actor.slot].level;
-  /* A repeat action may already have drawn its next card. */
-  unsigned rank = b->last.accuracy.attacker.card.attack;
-  bool flying = game->field.player.flying;
-  unsigned base = basic_action(field,surface,level,rank,flying,b->last.actionRoll);
-  /* The group flag survives until after the final target's attack.
-   * Even if earlier opponents fell, keep the original target list. */
   bool groupKick = battle->targets.count > 1;
-  b->basicAction = finish_basic_action(base,flying,groupKick,&b->last.accuracy,b->last.actionRoll);
+  b->basicAction = b->last.basicAction;
   unsigned action = b->basicAction;
   unsigned grade = b->last.damage.grade;
   bool heavy = b->last.score && grade == 4;
@@ -254,6 +247,16 @@ static bool execute_turn(FieldGame *game) {
   /* Sample the two streams in a fixed order until the animation clock
    * can supply the individual impact and reaction timings. */
   TurnInput input = {.frame=game->tick, .accuracy=b->rng.first, .blockReactions=gravity_group(b->encounter.group)};
+  if(game->building < 0 && game->objects.map < MAP_COUNT) {
+    input.field = battleFields[game->objects.map];
+    input.surface = battle_surface(&game->terrain.map,game->field.player.position);
+    input.flying = game->field.player.flying;
+    /* The coastal kick takes about 44,483 first-stream draws from
+     * action selection to the reaction. The first is taken below.
+     * Resolve the interval up front so skipping the scene keeps the result. */
+    if(input.field == EARTH_FIELD && input.surface == SEA_CELL && input.flying)
+      input.diveWaits = 44483-1;
+  }
   input.effect = next_random(&b->rng.second);
   input.followUp = next_random(&b->rng.first);
   input.counter = next_random(&b->rng.second);
@@ -306,6 +309,14 @@ static bool execute_turn(FieldGame *game) {
         b->rush = (FollowRush){.actor=fighter,.target=target,.damage=b->last.reactionDamage.damage,
           .enemyAttacks=enemy,.defeated=b->last.reactionHit.defeated,.afterBeam=b->beamFlightFrames != 0};
         b->rushFrames = follow_rush_duration(&b->rush);
+        /* After the coastal knockout the first stream advances once
+         * on its own. The close-up, rush and victory text then run
+         * for about 31,100 waits before the card drop at $05:B131. */
+        if(input.diveWaits && b->last.basicAction == 3 && b->landingFrames &&
+           b->closeUpFrames && b->rush.defeated && b->encounter.phase == VICTORY) {
+          next_random(&b->rng.first);
+          advance_waits(&b->rng,31100);
+        }
       }
     }
   }
@@ -344,7 +355,7 @@ static void start_victory(FieldGame *game, bool afterRush) {
   if(!living) return;
   VictorySequence *v = &b->victory;
   *v = (VictorySequence){.afterRush=afterRush,.start=9,.fast=UINT32_MAX,
-                         .blink=afterRush ? 12u : 1u};
+                         .blink=afterRush ? (b->rush.afterBeam ? 12u : 11u) : 1u};
   v->pages[v->count++] = (VictoryPage){living == 1 ? SOLO_WIN : TEAM_WIN,leader,0,0};
   v->pages[v->count++] = (VictoryPage){EXPERIENCE_WON,leader,battle->rewards.experience,0};
   v->pending = victory_cards(battle->group,b->rng.first);
@@ -398,7 +409,7 @@ static bool advance_finisher(FieldGame *game, bool rush, bool confirm) {
   FieldBattle *b = &game->battle;
   if(rush) {
     if(!advance_follow_rush(&b->rush,&b->rushFrames,confirm)) return false;
-    if(!b->rushFrames && b->rush.afterBeam && b->rush.defeated) start_victory(game,true);
+    if(!b->rushFrames && b->rush.defeated) start_victory(game,true);
   } else {
     if(!advance_beam_flight(&b->melee,&b->beamFlightFrames,confirm)) return false;
     if(!b->beamFlightFrames && b->melee.defeated) start_victory(game,false);
@@ -424,7 +435,7 @@ static bool accelerate_message(FieldGame *game, unsigned now) {
   }
   if(b->beamFrames) return false;
   if(b->beamFlightFrames) return advance_finisher(game,false,true);
-  if(b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
+  if(b->sceneLoadFrames || b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
   if(b->rushFrames) return advance_finisher(game,true,true);
   if(b->counterFrames) {
     unsigned tick = counter_duration(&b->counter)-b->counterFrames+1;
@@ -462,9 +473,13 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     } else if(b->impactFrames) {
       if(!--b->impactFrames && b->landingFrames && b->impact.view == EARTH_WATER)
         b->sceneLoadFrames = 31;
-    } else if(b->landingFrames) b->landingFrames--;
-    else if(b->closeUpFrames) b->closeUpFrames--;
-    else if(b->rushFrames) return advance_finisher(game,true,false);
+    } else if(b->landingFrames) {
+      if(!--b->landingFrames && b->closeUpFrames && b->impact.view == EARTH_WATER)
+        b->sceneLoadFrames = 16;
+    } else if(b->closeUpFrames) {
+      if(!--b->closeUpFrames && b->rushFrames && !b->rush.afterBeam)
+        b->sceneLoadFrames = 22;
+    } else if(b->rushFrames) return advance_finisher(game,true,false);
     else b->counterFrames--;
     if(!controls.interact) return true;
   } else if(controls.interact && !controls.leave && b->resolved && b->last.move.id &&

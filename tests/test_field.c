@@ -3231,7 +3231,32 @@ static void check_manual_round(const FieldGame *start) {
   check_sequence(&game,212,"43e2fad43add8b5d42e7f1b97d7eb34a1fbc2f62ddfbe8e384b39913deeaf91c");
   CHECK(game.battle.sceneLoadFrames == 33 && game.battle.last.damage.damage == 37);
   check_sequence(&game,354,"172778623badd0ed05cbc47692b8692f0fc7240ef84c47e3644048871de583c9");
-  CHECK(!game.battle.sceneLoadFrames && !game.battle.landingFrames);
+  CHECK(game.battle.sceneLoadFrames == 16 && !game.battle.landingFrames);
+  CHECK(fight->phase == VICTORY && game.battle.last.followedUp);
+  CHECK(game.battle.last.reactionDamage.damage == 89 && game.battle.last.reactionHit.defeated);
+  CHECK(game.battle.rng.first == 0x508e && game.battle.rng.second == 0x9d33);
+
+  static FieldGame skip;
+  skip = game;
+  CHECK(step_field_game(&skip,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(!skip.battle.sceneLoadFrames && !skip.battle.rushFrames && !skip.battle.closeUpFrames);
+  CHECK(skip.battle.encounter.phase == VICTORY);
+  CHECK(!memcmp(&skip.battle.rng,&game.battle.rng,sizeof skip.battle.rng));
+  CHECK(step_field_game(&skip,(FieldControls){.direction=FACE_NONE,.interact=true}));
+  CHECK(skip.battle.encounter.phase == NO_BATTLE);
+
+  check_sequence(&game,124,"0375462ec1cb8659e294ffe4eb6cb5038fb2861623a656dc85b46389f07796e4");
+  CHECK(game.battle.rushFrames == 229);
+  check_sequence_input(&game,228,24,"50689b4d04db96a0915b1dfa3814fd06229fb14fb025142894d77d6eb0ef3f11");
+  check_sequence_presses(&game,83,20,52,"ffaa2916d3729487433230059a654b97ca0d0c76ed14c19e92a1ae571985756e");
+  check_sequence_presses(&game,69,1,33,"835b9a90937cd816b7878c7ed68cbf925d3785b03afa5760527ef0afd5eada20");
+  CHECK(game.returnFrame == 1 && fight->phase == NO_BATTLE);
+  /* The replacement hand depends on the frame of return. */
+  CHECK(!memcmp(skip.battle.party.heroes,game.battle.party.heroes,sizeof game.battle.party.heroes));
+  CHECK(!memcmp(&skip.inventory,&game.inventory,sizeof game.inventory));
+  CHECK(skip.battle.party.hand.count == HAND_SIZE && game.battle.party.hand.count == HAND_SIZE);
+  check_sequence(&game,220,"15037e9043bb8462755b2ce30cfb198ba81bb3c04a16bad5ab645cd784a314e9");
+  CHECK(game.field.player.position.y == 2444 && game.field.player.stopped);
 }
 
 /* The ROM started both flights with the same wait interrupted during

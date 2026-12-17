@@ -963,6 +963,14 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     .targetDisabled=target->active, .parameter=out->move.parameter,
     .targetRating=enemyActs ? hero->rating : enemy->rating
   };
+  out->basicAction = input.action;
+  if(!out->move.id && input.surface) {
+    unsigned level = enemyActs ? enemy->level : hero->level;
+    unsigned base = basic_action(input.field,input.surface,level,strike.attacker.card.attack,
+                                 input.flying,out->actionRoll);
+    out->basicAction = finish_basic_action(base,input.flying,b->targets.count > 1,
+                                          &out->accuracy,out->actionRoll);
+  }
   out->score = hit_score(&out->accuracy, input.accuracy);
   if(gravity_group(b->group)) {
     /* $05:899C latches a shared strength bonus on the first miss.
@@ -1048,12 +1056,16 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   if(b->targets.count > 1) return true;
 
   Exchange e = {
-    .attack=out->accuracy, .action=out->move.id ? 0x1f + out->move.id : input.action,
+    .attack=out->accuracy, .action=out->move.id ? 0x1fu + out->move.id : out->basicAction,
     .score=out->score, .grade=out->damage.grade,
     .attackerLevel=enemyActs ? enemy->level : hero->level,
     .targetLevel=enemyActs ? hero->level : enemy->level,
     .attackerRating=turn->rating, .blocked=input.blockReactions
   };
+  if(input.diveWaits && e.action == 3 && e.score && e.grade == 4) {
+    advance_waits(rng,input.diveWaits);
+    input.followUp = rng->first;
+  }
   FollowUp follow = check_follow_up(&e, input.followUp);
   if(follow.extraAttack) {
     out->followedUp = true;
