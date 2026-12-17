@@ -50,14 +50,14 @@ typedef struct {
   VictoryPage pages[2 + CARD_DROP_SLOTS + ALLY_SLOTS];
   unsigned count, index, elapsed, start, fast, clear, fade, blink;
   CardDrops pending;
-  bool afterRush;
+  VictoryBackdrop backdrop;
 } VictorySequence;
 
 typedef struct {
   enum { PROMPT_CLOSED, BATTLE_OPTIONS, FIGHT_MODE, PICK_FIGHTER, PICK_CARD,
          CARD_EFFECT, PICK_TECHNIQUE, PICK_TARGET, SLIDE_HAND } step, next;
   unsigned age, cursor, delay, card, actor, slideStart, slideEnd;
-  unsigned moveDelay;
+  unsigned moveDelay, cursorTick;
   Facing direction;
 } BattlePrompt;
 

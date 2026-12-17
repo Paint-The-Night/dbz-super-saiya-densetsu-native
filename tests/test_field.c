@@ -3110,7 +3110,7 @@ static void check_beam_rush(const FieldGame *afterCloseUp) {
     trial = *afterCloseUp;
     FieldBattle *b = &trial.battle;
     b->rush = (FollowRush){.actor=F_GOKU,.target=F_KAIWAREMAN,.damage=i == 2 ? 19 : 89,
-                           .defeated=i != 2,.afterBeam=true};
+                           .defeated=i != 2,.source=AFTER_KAMEHAMEHA};
     b->rushFrames = follow_rush_duration(&b->rush);
     if(i == 0) {
       check_sequence_presses(&trial,282,45,269,"d3e325fb820ea0aa3c494c9a05456cab2aca02cd51f46c9b8ae1c3a44569bd2c");
@@ -3259,22 +3259,52 @@ static void check_manual_round(const FieldGame *start) {
   CHECK(game.field.player.position.y == 2444 && game.field.player.stopped);
 }
 
+/* The inputs name the frame on which the press takes effect.
+ * Each direction is held for two frames. */
+static void check_cursor_motion(FieldGame *game, unsigned start, unsigned end, Facing direction,
+                                unsigned move, unsigned repeat, unsigned confirm, unsigned again,
+                                const char *expected) {
+  static FieldScreen screen;
+  char hashes[64*64+1], digest[65];
+  CHECK(end > start && end-start <= 64);
+  for(unsigned frame = start; frame < end; frame++) {
+    CHECK(render_field_game(game,screen));
+    dbz_sha256(&screen[0][0][0],sizeof screen,hashes+64*(frame-start));
+    unsigned next = frame+1;
+    bool held = next == move || next == move+1 || next == repeat || next == repeat+1;
+    CHECK(step_field_game(game,(FieldControls){.direction=held ? direction : FACE_NONE,
+                                               .interact=next == confirm || next == again}));
+  }
+  dbz_sha256((uint8_t *)hashes,(end-start)*64,digest);
+  CHECK(!strcmp(digest,expected));
+}
+
+/* disable.inputs selects Taiyōken. Omit the second down press to
+ * select the four-Ki energy attack instead. */
+static void check_technique_cursor(const FieldGame *start, bool disable) {
+  static FieldGame game;
+  game = *start;
+  check_cursor_motion(&game,4039,4103,FACE_DOWN,4050,disable ? 4062 : 0,4040,4072,
+    disable ? "6a6301cd8be6e37ea071e13fc35cb7b4ae3a2c48f760bd04ec3731c5d384f7d7" :
+              "9dfb1a35326c96ebf8eda9f9b256a6f40503533e43cb30a0b9c0da63d9eb9511");
+  const CommandMenu *menu = &game.battle.encounter.menu;
+  CHECK(game.battle.prompt.step == PICK_TARGET && menu->pendingMove);
+  BattleMove selected = menu->heroes[menu->hero].moves->entries[menu->pendingMove];
+  CHECK(technique_cost(menu,selected) == (disable ? 6u : 4u));
+  check_sequence_presses(&game,64,1,33,
+    disable ? "da8ea58ec39bc8a5d0e80fe159c7ce47e23f21832f115ee886d1298f79e2ad57" :
+              "1aea91bac43d6cd80768c29e1acba7a9a42a115ced216814e8848aef240395bf");
+}
+
 /* Replay the two right presses in technique.inputs. The first arrives
  * while the card selector is still opening. */
 static void check_technique_round(const FieldGame *start) {
   static FieldGame game;
-  static FieldScreen screen;
-  char hashes[57*64+1], digest[65];
   game = *start;
-  for(unsigned frame = 3982; frame < 4039; frame++) {
-    CHECK(render_field_game(&game,screen));
-    dbz_sha256(&screen[0][0][0],sizeof screen,hashes+64*(frame-3982));
-    bool right = frame == 4017 || frame == 4018 || frame == 4029 || frame == 4030;
-    CHECK(step_field_game(&game,(FieldControls){.direction=right ? FACE_RIGHT : FACE_NONE,
-                                                 .interact=frame == 4007}));
-  }
-  dbz_sha256((uint8_t *)hashes,57*64,digest);
-  CHECK(!strcmp(digest,"af72096c4a00c719e9c30ab7b0a4ac191a181c95625b199d0dfa514ab31b9760"));
+  check_cursor_motion(&game,3982,4039,FACE_RIGHT,4018,4030,4008,0,
+                      "af72096c4a00c719e9c30ab7b0a4ac191a181c95625b199d0dfa514ab31b9760");
+  check_technique_cursor(&game,false);
+  check_technique_cursor(&game,true);
   FieldBattle *b = &game.battle;
   Encounter *fight = &b->encounter;
   CHECK(fight->menu.cursor == 2 && fight->hand.cards[2].suit == 5);
@@ -3283,10 +3313,57 @@ static void check_technique_round(const FieldGame *start) {
   check_sequence_presses(&game,64,1,33,"4be573b7ac934ca2c1229e47aa6f181ec6009986f6af4eedfd6339f62f91cfd5");
   CHECK(b->prompt.step == PICK_FIGHTER && fight->menu.cursor == 1);
   check_sequence_presses(&game,64,1,33,"5ece76df4ef9626668fbaf702294f674744c14e1abae813ab3f4f78da162c43a");
+  /* $05:AF84 sees 222,730 first draws and 445,459 second draws
+   * since the opening roll. The right taps consumed two waits. */
+  advance_waits(&b->rng,222727);
+  next_random(&b->rng.first);
+  next_random(&b->rng.second);
+  CHECK(b->rng.first == 0xb5d7 && b->rng.second == 0x91f6);
   check_sequence_input(&game,105,1,"0631677ccbb56dc080d94c9cfc8ad9a52e2b3113302044734d6198cb6397d42f");
   CHECK(!b->prompt.step && b->last.move.id == 1 && b->last.damage.damage == 69);
   CHECK(fight->heroes[0].ki == 10 && fight->phase == VICTORY);
+  CHECK(b->rng.first == 0x4682 && b->rng.second == 0xf578);
   check_sequence(&game,132,"dca2770da392a49eb0a6159290f2b97c490acbf19407ba18cefd61d14cb80bba");
+  CHECK(!b->introFrames && b->melee.shockwave && b->beamFrames == SHOCKWAVE_FRAMES);
+  static FieldGame skip;
+  skip = game;
+  CHECK(step_field_game(&skip,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(!skip.battle.beamFrames && !skip.battle.beamFlightFrames);
+  CHECK(step_field_game(&skip,(FieldControls){.direction=FACE_NONE,.interact=true}));
+  CHECK(skip.battle.encounter.phase == NO_BATTLE);
+  check_sequence(&game,203,"98fdbbe5198eebccfc0768c76dbe3c950dcd6ebfa172a4dbaccd136d99de15e8");
+  /* Alternate capture changes damage to 19 at $05:B9BD and forces
+   * the follow-up roll at $05:BB37. Only replay the animation here. */
+  static FieldGame follow;
+  follow = game;
+  FieldBattle *shot = &follow.battle;
+  shot->melee.damage = 19;
+  shot->melee.defeated = false;
+  shot->melee.beamFollowUp = true;
+  shot->beamFlightFrames = beam_flight_duration(&shot->melee);
+  shot->closeUp = FLY_GOKU;
+  shot->closeUpFrames = BEAM_TO_CLOSE_UP+FOLLOW_UP_FRAMES;
+  shot->rush = (FollowRush){.actor=F_GOKU,.target=F_KAIWAREMAN,.damage=110,
+                            .defeated=true,.source=AFTER_SHOCKWAVE};
+  shot->rushFrames = follow_rush_duration(&shot->rush);
+  check_sequence_input(&follow,311,137,"ed79022f703184efae30cc57eed8a8bcd46e2f032d0f5d79c68fd8eee756d174");
+  CHECK(!shot->beamFlightFrames && !shot->closeUpFrames);
+  check_sequence_presses(&follow,255,50,242,"5e7008dacf45b245cad00e3be5f8895aba8eb9bd5371fd436d28159e3e80433d");
+  CHECK(!shot->rushFrames && shot->victory.backdrop == RUSH_VICTORY);
+  CHECK(!memcmp(&shot->rng,&b->rng,sizeof shot->rng));
+
+  check_sequence_presses(&game,182,137,169,"0444b2737d2d8082a960bb73953a54ed4049435975f4fc163e859466d6ccc8d6");
+  CHECK(b->victory.count == 3 && !game.inventory.count);
+  check_sequence_presses(&game,64,19,51,"c4bb010cd46fb6aaa205cbab6c622f9785c6ed336fd46fbadacd7b87e7968290");
+  check_sequence_presses(&game,64,19,51,"0b3d6f7b990616b2ed2f2b31e2e10f6199be2b1cf834cad7fa01f962651dcd11");
+  check_sequence_presses(&game,88,19,51,"aed64d243f5a2cf5224545ddb2998ddbc22323f4d0419d8b8cac5cbce4b95514");
+  CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == 2);
+  CHECK(!memcmp(&skip.inventory,&game.inventory,sizeof game.inventory));
+  CHECK(!memcmp(skip.battle.party.heroes,b->party.heroes,sizeof b->party.heroes));
+  CHECK(game.returnFrame == 1 && fight->phase == NO_BATTLE);
+  /* Release confirm after the support card to stay in flight. */
+  check_sequence(&game,457,"6fc318a52ee4495721db6f6c2eadcd5f9f4adf250a970d009702c5a375d35a72");
+  CHECK(game.field.player.stopped && game.field.player.position.y == 2444);
 }
 
 /* The ROM started both flights with the same wait interrupted during
@@ -4981,7 +5058,7 @@ static void test_field_battles(void) {
   };
   for(unsigned i = 0; i < sizeof rushes/sizeof rushes[0]; i++) {
     state->rush = (FollowRush){rushes[i].actor,rushes[i].target,rushes[i].damage,
-                               rushes[i].reverse,rushes[i].defeated,0,0,false,0};
+                               rushes[i].reverse,rushes[i].defeated,0,0,AFTER_MELEE,0};
     state->rushFrames = follow_rush_duration(&state->rush);
     CHECK(state->rushFrames == rushes[i].frames);
     unsigned press = rushes[i].actor == F_GOKU ? 24 : 19;
@@ -5024,7 +5101,7 @@ static void test_field_battles(void) {
     bool enemy = accelerated[i].enemy;
     for(unsigned early = 0; early < 2; early++) {
       state->rush = (FollowRush){enemy ? F_KAIWAREMAN : F_GOKU,enemy ? F_GOKU : F_KAIWAREMAN,
-                                 accelerated[i].damage,enemy,false,0,0,false,0};
+                                 accelerated[i].damage,enemy,false,0,0,AFTER_MELEE,0};
       state->rushFrames = follow_rush_duration(&state->rush);
       CHECK(state->rushFrames > accelerated[i].frames);
       unsigned announcement = early ? (enemy ? 19 : 24) : 0;
@@ -5249,7 +5326,7 @@ static void test_field_battles(void) {
   FieldParty initial = state->party;
   WorldPoint land = game.field.player.position;
   unsigned victories = 0, retreats = 0, escapes = 0, failures = 0;
-  bool partyCliff = false, partyWater = false;
+  bool partyCliff = false, partyWater = false, testedShockwave = false;
   unsigned exchanges = 0, replies = 0, powerAttacks = 0, groupKicks = 0;
   static const unsigned groups[] = {0,1,2,3,4,10,11,12};
   for(unsigned i = 0; i < sizeof groups/sizeof groups[0]; i++) {
@@ -5292,7 +5369,13 @@ static void test_field_battles(void) {
           }
         }
         if(state->rushFrames) {
-          CHECK(state->last.followedUp && !state->last.move.id);
+          CHECK(state->last.followedUp);
+          CHECK((state->rush.source != AFTER_MELEE) == (state->last.move.id != 0));
+          if(state->rush.source != AFTER_MELEE) {
+            CHECK(state->last.move.id == (state->melee.shockwave ? 1 : 5));
+            CHECK(state->beamFlightFrames == beam_flight_duration(&state->melee));
+            CHECK(state->beamFlightFrames && state->melee.beamFollowUp);
+          }
           CHECK(state->rush.enemyAttacks == (state->last.actor.side == ENEMY_TURN));
           CHECK(state->rush.damage == state->last.reactionDamage.damage);
           CHECK(state->rush.defeated == state->last.reactionHit.defeated);
@@ -5398,7 +5481,29 @@ static void test_field_battles(void) {
             CHECK(!state->meleeFrames && !state->impactFrames && !state->landingFrames && !state->closeUpFrames);
           }
         }
-        if(state->closeUpFrames && state->closeUp == FLY_GOKU && checked < 2) {
+        if(state->closeUpFrames && state->melee.beamFollowUp) {
+          CHECK(state->last.followedUp && state->closeUpFrames == FOLLOW_UP_FRAMES+BEAM_TO_CLOSE_UP);
+          if(state->melee.shockwave && !testedShockwave) {
+            static FieldGame trial;
+            trial = game;
+            FieldBattle *shot = &trial.battle;
+            FieldControls idle = {.direction=FACE_NONE};
+            while(shot->introFrames || shot->beamFrames || shot->beamFlightFrames)
+              CHECK(step_field_game(&trial,idle));
+            static const FieldScreen black = {0};
+            for(unsigned i = 0; i < BEAM_TO_CLOSE_UP; i++) {
+              CHECK(render_field_game(&trial,screen) && !memcmp(screen,black,sizeof screen));
+              CHECK(step_field_game(&trial,idle));
+            }
+            CHECK(shot->closeUpFrames == FOLLOW_UP_FRAMES);
+            for(unsigned i = 0; i < FOLLOW_UP_FRAMES; i++) {
+              CHECK(render_field_game(&trial,screen));
+              CHECK(step_field_game(&trial,idle));
+            }
+            CHECK(!shot->closeUpFrames && render_field_game(&trial,screen));
+            testedShockwave = true;
+          }
+        } else if(state->closeUpFrames && state->closeUp == FLY_GOKU && checked < 2) {
           CHECK(state->last.followedUp && state->closeUpFrames == FOLLOW_UP_FRAMES);
           /* A technique may still be announcing the attack when its
            * follow-up is queued. Start the comparison at the close-up. */
@@ -5429,7 +5534,7 @@ static void test_field_battles(void) {
     }
   }
   CHECK(groupKicks == 3);
-  CHECK(partyCliff && partyWater && exchanges && replies && powerAttacks);
+  CHECK(testedShockwave && partyCliff && partyWater && exchanges && replies && powerAttacks);
   CHECK(victories && retreats && escapes && failures && impacts && landings[0] && combinations && checked == 2);
 }
 

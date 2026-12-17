@@ -275,8 +275,9 @@ All 4,200 panel frames match. These checks isolate the text window.
 The field player now opens single-target melee and paired techniques
 on Earth and Namek with both fighters in the scene. Group attacks
 and King Kai's planet still use the previous entry path. Solo Kaioken
-uses the result screen. Goku's Kamehameha continues into the beam
-shot. Other techniques return to the result screen after the introduction.
+uses the result screen. Goku's Shōgekiha and Kamehameha continue
+into their casting animations. Other techniques return to the result
+screen after the introduction.
 
 #### Entering the combat view
 
@@ -3232,8 +3233,9 @@ The chosen card appears on the left until targeting ends. Restoring
 the hand adds four frames before the remaining cards slide into place.
 
 The `technique.inputs` comparison takes the same flight and branches
-when the player taps right on frames 4018 and 4030. The test checks
-every frame through 4467, including the following sequence.
+when the player taps right on frames 4018 and 4030. Release confirm
+after frame 5032 to remain in flight. The test checks 2,424 consecutive
+frames from 3102 through 5525.
 
 | Frame | Action or change |
 |---|---|
@@ -3243,10 +3245,53 @@ every frame through 4467, including the following sequence.
 | 4115 | Restore the hand and remove the third card |
 | 4158 | Piccolo can select his card |
 | 4336 | Goku announces Shōgekiha |
+| 4468–4495 | Clear the battlefield while keeping the attack message |
+| 4496–4587 | Vertical speed lines behind Goku as he extends his palm |
+| 4588–4670 | Red rays cycle behind Goku |
+| 4671–4776 | Kaiwareman enters from the right, takes two hits and recoils |
+| 4777–4852 | The enemy disappears and the knockout message appears |
+| 4853–5068 | Victory, experience, Bulma card and fade |
+| 5069–5228 | Load the map at zero brightness |
+| 5229–5525 | The coast fades in and Goku hovers over the water |
 
-Goku spends two Ki and defeats Kaiwareman for 69 damage. The
-comparison stops before the casting animation. Other encounters
-can still use the compact English command menu.
+Goku spends two Ki and defeats Kaiwareman for 69 damage. Each hero
+earns seven experience points. The casting animation uses poses 23
+and 24 from Goku’s sprite sheet. The impact uses the target’s own
+idle, recoil and knockback poses. Vertical lines scroll ten pixels
+per step. The camera stops after 58 horizontal steps and keeps the
+last background behind the victory messages.
+
+The two cursor moves consume two waits. To reproduce the command
+timing the test supplies another 222,727 waits and one draw from
+each stream. At $05:AF84 on frame 4342 the streams read $B5D7 and
+$91F6. The player estimates 28,491 effective waits from action
+selection to the airborne coastal knockout reward. This matches
+$4682 and $F578 at $05:B131 on frame 4913. Skipping the animation
+still awards exactly one Bulma card on this route.
+
+The screen stays dark for one more frame after this knockout than
+after the basic follow-up. The player associates this difference with
+the Shōgekiha ending. Other timings may vary.
+
+Two further comparisons use `disable.inputs` from frame 4039 through
+4166. Down at 4050 highlights the four-Ki move. A second press at
+4062 selects Taiyōken for six Ki. Both the arrow and the Ki count
+update two frames after the input. The highlighted technique appears
+above the target list before the remaining cards slide left.
+
+A separate animation check reduces the first hit to 19 at $05:B9BD
+and supplies zero for the follow-up roll at $05:BB37. This leaves
+Kaiwareman alive for Goku’s 110-damage rush. The 566 frames from
+4671 through 5236 include the damage window, 16 black frames, the
+86-frame close-up, loading the rush, two passes and the knockout.
+After Shōgekiha the rush opens in violet and the first dim phase
+starts at tick 19. The comparison supplies the combat results for
+this variation. A separate seeded battle test checks the transition
+when the C engine chooses a follow-up itself.
+
+The Shōgekiha comparison covers a successful hit against a single enemy.
+A miss or block still lacks the Shōgekiha impact animation. Other
+encounters can use the compact English command menu.
 
 Free flight uses a shared eight-tick clock for pose changes and
 Earth water highlights. The shadow flickers on alternate frames

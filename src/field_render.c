@@ -210,12 +210,13 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const Encounter *battle = &b->encounter;
   if(b->victory.count) {
     const VictorySequence *v = &b->victory;
-    victory_backdrop(screen,v->afterRush);
+    victory_backdrop(screen,v->backdrop);
     if(!victory_panel(screen,&game->font,v->pages[v->index],v->elapsed,v->start,v->fast,v->blink,
                       v->index ? v->pages[v->index-1].hero : v->pages[0].hero,
                       !v->fade || v->elapsed < v->fade)) return false;
     if(v->fade && v->elapsed >= v->fade) {
-      unsigned brightness = v->fade+14-v->elapsed;
+      unsigned age = v->elapsed-v->fade;
+      unsigned brightness = age < 14 ? 14-age : 0;
       for(unsigned y = 0; y < 240; y++)
         for(unsigned x = 0; x < 256; x++)
           for(unsigned c = 0; c < 3; c++) screen[y][x][c] = screen[y][x][c]*brightness/15;
@@ -226,6 +227,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     return draw_attack_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
                              !game->field.player.flying,b->attackPanel,game->tick-b->attackStart,
                              b->meleeFrames && b->introFrames <= ATTACK_WINDOW_CLEAR);
+  if(b->beamFrames && b->melee.shockwave)
+    return draw_shockwave(screen,&game->font,b->landingStage,b->attackPanel,SHOCKWAVE_FRAMES-b->beamFrames);
   if(b->beamFrames)
     return draw_kamehameha(screen,&game->pursuit.tiles,&game->font,b->landingStage,b->attackPanel,
                            KAMEHAMEHA_FRAMES-b->beamFrames);
@@ -248,7 +251,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     return draw_landing(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
                         b->fallingFighter,b->allyTarget,b->last.damage.damage,
                         landing_duration(b->landingStage,b->fallingFighter,b->allyTarget)-b->landingFrames);
-  if(b->closeUpFrames && b->last.move.id == 5 && b->melee.beamFollowUp)
+  if(b->closeUpFrames && b->melee.beamFollowUp)
     return render_beam_follow_up(screen,b->closeUp,b->closeUpFrames);
   if(b->closeUpFrames)
     return render_follow_up(screen,b->closeUp,FOLLOW_UP_FRAMES-b->closeUpFrames);
@@ -876,7 +879,9 @@ static bool draw_card_effect(TextPage *page) {
   return print_text(page,text,inserts,UINT32_MAX,0) != 0;
 }
 
-static bool draw_techniques(TextPage *page, const CommandMenu *menu, unsigned cursor, unsigned age) {
+static bool draw_techniques(TextPage *page, const CommandMenu *menu, const BattlePrompt *prompt) {
+  unsigned age = prompt->age;
+  unsigned cursor = prompt->delay || age < prompt->cursorTick ? prompt->cursor : menu->cursor;
   const CommandHero *hero = &menu->heroes[menu->hero];
   const MoveList *moves = hero->moves;
   unsigned selected = technique_index(moves,cursor);
@@ -892,7 +897,11 @@ static bool draw_techniques(TextPage *page, const CommandMenu *menu, unsigned cu
     if(!dialogue_insert(&span,&name,0x2000 | moves->entries[index].id) ||
        !write_card_name(page,16,12+2*row,span)) return false;
   }
-  page->tiles[12+2*(cursor-first)][15] = age < 7 ? 0x2801 : 0x2927+((age+1)/8)%2;
+  if(age >= 7) {
+    bool changed = prompt->cursorTick && age >= prompt->cursorTick &&
+                   (age+1)/8 == (prompt->cursorTick+1)/8;
+    page->tiles[12+2*(cursor-first)][15] = prompt->delay || changed ? 0x2928 : 0x2927+((age+1)/8)%2;
+  }
   uint8_t glyphs[4];
   TextSpan label;
   if(!encode_name(&label,glyphs,sizeof glyphs,"しょうひ") ||
@@ -1030,8 +1039,7 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     page.tiles[22][11+4*column] = 0x2d11-((column && p->age < 8) || (p->age/8)%2);
   }
   if(p->step == CARD_EFFECT && !draw_card_effect(&page)) return false;
-  if(p->step == PICK_TECHNIQUE && !draw_techniques(&page,&fight->menu,
-     p->delay ? p->cursor : fight->menu.cursor,p->delay ? p->age+p->delay-16 : p->age)) return false;
+  if(p->step == PICK_TECHNIQUE && !draw_techniques(&page,&fight->menu,p)) return false;
   if(techniqueTarget) {
     page.tiles[21][3] = page.tiles[25][3] = 0x2927;
     NameBuffer name;

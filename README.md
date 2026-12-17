@@ -88,9 +88,11 @@ opening Japanese menu lists Fight, Cards, Run and Menu. Fight offers
 Manual and Auto. Menu opens the compact English controls. In Manual,
 choose a hero and a card. A matching school card opens the group attack
 message. Otherwise, select a target or technique. Confirm with Z to play
-the card and slide the remaining cards into place. The technique list
-still uses the compact controls. Press Z to advance
-through the turns and return to the field. On Earth and Namek, a heavy
+the card and slide the remaining cards into place. On a technique
+card, use Up and Down to browse the Japanese move list. The number
+at the bottom shows the Ki cost. Goku’s first move, Shōgekiha, costs
+2 Ki. His fourth, Kamehameha, costs 8 Ki. Press Z to advance through
+the turns and return to the field. On Earth and Namek, a heavy
 strike can knock a fighter straight down or send them sideways into
 a cliff. After a lighter downward strike, the defender can recover in
 midair, bounce on land or disappear in a splash. If the defender
@@ -147,7 +149,7 @@ the turn. Victory preserves experience, remaining HP and Ki, and the
 refilled hand. Field battles and standard story fights can also award
 support cards. Skipping the messages keeps the rewards. Leave room
 in the 24-card inventory because excess battle drops are lost.
-After an animated Kamehameha victory, the screen stays black for
+After an animated victory, the screen stays black for
 about 2.7 seconds before the map fades in. X skips the wait. Release
 and press a direction again to resume flight.
 Defeat restarts this demo.

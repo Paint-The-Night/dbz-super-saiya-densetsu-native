@@ -187,9 +187,9 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
 
 static unsigned intro_duration(const FieldBattle *b) {
   unsigned duration = attack_intro_duration(b->attackPanel);
-  /* The beam shot cuts eight frames after the hold. Melee waits
-   * fourteen frames for the combat cards. */
-  if(duration && b->beamFrames) duration = duration-ATTACK_WINDOW_CLEAR+8;
+  /* After the hold, Kamehameha takes eight frames, Shōgekiha
+   * twelve and melee fourteen before the next shot. */
+  if(duration && b->beamFrames) duration = duration-ATTACK_WINDOW_CLEAR+(b->melee.shockwave ? 12 : 8);
   return duration;
 }
 
@@ -223,8 +223,9 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
     b->landingStage = landing_stage(view,map->layout[y*map->width+x]);
     if(b->landingStage >= KAI_HOUSE_STAGE || !load_chase_tiles(&game->pursuit.tiles) ||
        !load_landing_tiles(&b->landing)) return;
-    if(panel->ally && b->last.move.id == 5 && fighter_sprites[panel->actor].sheet == SHEET_GOKU) {
-      b->beamFrames = KAMEHAMEHA_FRAMES;
+    bool shockwave = b->last.move.id == 1;
+    if(panel->ally && (shockwave || b->last.move.id == 5) && fighter_sprites[panel->actor].sheet == SHEET_GOKU) {
+      b->beamFrames = shockwave ? SHOCKWAVE_FRAMES : KAMEHAMEHA_FRAMES;
       Impact outcome = classify_impact(b->last.score,b->last.damage);
       unsigned player = b->last.actor.slot, opponent = b->last.target;
       b->melee = (MeleeScene){
@@ -232,11 +233,14 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
         .heroCard=b->last.accuracy.attacker.card, .enemyCard=b->last.accuracy.target.card,
         .hp=health->allies[player], .ki=health->ki[player], .power=health->power[player],
         .enemyHp=health->opponents[opponent], .enemyMaxHp=b->encounter.enemies.slots[opponent].maxHp,
-        .beamImpact=outcome, .beamFollowUp=b->last.followedUp,
+        .beamImpact=outcome, .shockwave=shockwave,
         .grade=b->last.damage.grade, .damage=outcome == DEAL_DAMAGE ? b->last.damage.damage : 0,
         .defeated=b->last.hit.defeated
       };
-      if(can_draw_beam_flight(&b->melee)) b->beamFlightFrames = beam_flight_duration(&b->melee);
+      if((!shockwave || outcome == DEAL_DAMAGE) && can_draw_beam_flight(&b->melee)) {
+        b->melee.beamFollowUp = b->last.followedUp;
+        b->beamFlightFrames = beam_flight_duration(&b->melee);
+      }
     }
   }
   b->introFrames = intro_duration(b);
@@ -288,6 +292,11 @@ static bool execute_turn(FieldGame *game) {
   b->melee.beamFollowUp = false;
   queue_impact(game,&health);
   queue_intro(game,&health);
+  /* On the airborne coastal route, 28,491 effective waits separate
+   * Shōgekiha selection from the reward roll. One was sampled above. */
+  if(input.field == EARTH_FIELD && input.surface == SEA_CELL && input.flying &&
+     b->beamFlightFrames && b->melee.shockwave && b->melee.defeated && b->encounter.phase == VICTORY)
+    advance_waits(&b->rng,28491-1);
   /* $05:8BA4 sends the attacking fighter to the close-up on a follow-up.
    * Actions $51, $36 and $37 take separate animation paths. */
   unsigned action = b->last.move.id ? b->last.move.id+0x1f : 0;
@@ -307,7 +316,8 @@ static bool execute_turn(FieldGame *game) {
       unsigned target = enemy ? b->encounter.heroes[slot].type : b->encounter.enemies.slots[slot].type;
       if(can_draw_follow_rush(fighter,target)) {
         b->rush = (FollowRush){.actor=fighter,.target=target,.damage=b->last.reactionDamage.damage,
-          .enemyAttacks=enemy,.defeated=b->last.reactionHit.defeated,.afterBeam=b->beamFlightFrames != 0};
+          .enemyAttacks=enemy,.defeated=b->last.reactionHit.defeated,
+          .source=!b->beamFlightFrames ? AFTER_MELEE : b->melee.shockwave ? AFTER_SHOCKWAVE : AFTER_KAMEHAMEHA};
         b->rushFrames = follow_rush_duration(&b->rush);
         /* After the coastal knockout the first stream advances once
          * on its own. The close-up, rush and victory text then run
@@ -354,8 +364,14 @@ static void start_victory(FieldGame *game, bool afterRush) {
   }
   if(!living) return;
   VictorySequence *v = &b->victory;
-  *v = (VictorySequence){.afterRush=afterRush,.start=9,.fast=UINT32_MAX,
-                         .blink=afterRush ? (b->rush.afterBeam ? 12u : 11u) : 1u};
+  *v = (VictorySequence){.start=9,.fast=UINT32_MAX};
+  if(afterRush) {
+    v->backdrop = RUSH_VICTORY;
+    v->blink = b->rush.source != AFTER_MELEE ? 12 : 11;
+  } else {
+    v->backdrop = b->melee.shockwave ? SHOCKWAVE_VICTORY : BEAM_VICTORY;
+    v->blink = b->melee.shockwave ? 10 : 1;
+  }
   v->pages[v->count++] = (VictoryPage){living == 1 ? SOLO_WIN : TEAM_WIN,leader,0,0};
   v->pages[v->count++] = (VictoryPage){EXPERIENCE_WON,leader,battle->rewards.experience,0};
   v->pending = victory_cards(battle->group,b->rng.first);
@@ -375,7 +391,9 @@ static void start_victory(FieldGame *game, bool afterRush) {
 static bool advance_victory(FieldGame *game, bool confirm) {
   VictorySequence *v = &game->battle.victory;
   unsigned tick = ++v->elapsed;
-  if(v->fade) return tick >= v->fade+15;
+  /* The coastal Shōgekiha capture holds at zero brightness for an
+   * extra frame before the normal map reload interval. */
+  if(v->fade) return tick >= v->fade+15+(v->backdrop == SHOCKWAVE_VICTORY);
   VictoryPage page = v->pages[v->index];
   /* $1D:8AA2 adds the card ten frames before its first glyph. */
   if(page.line == CARD_WON && tick+10 == v->start) collect_cards(game,&v->pending,1);
@@ -477,7 +495,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       if(!--b->landingFrames && b->closeUpFrames && b->impact.view == EARTH_WATER)
         b->sceneLoadFrames = 16;
     } else if(b->closeUpFrames) {
-      if(!--b->closeUpFrames && b->rushFrames && !b->rush.afterBeam)
+      if(!--b->closeUpFrames && b->rushFrames && b->rush.source == AFTER_MELEE)
         b->sceneLoadFrames = 22;
     } else if(b->rushFrames) return advance_finisher(game,true,false);
     else b->counterFrames--;

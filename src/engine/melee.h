@@ -66,7 +66,7 @@ typedef struct {
   unsigned confirmTick;  /* First confirm during the result, zero if none. */
   unsigned counterAnnouncementTick;
   Impact beamImpact;
-  bool beamFollowUp;
+  bool beamFollowUp, shockwave;
   unsigned dismissTick; /* Confirm at the knockout prompt. */
 } MeleeScene;
 
@@ -78,11 +78,12 @@ bool melee_has_landing(MeleeMove move);
 bool accelerate_kick_message(MeleeScene *scene, unsigned tick);
 unsigned next_kick_offset(const MeleeScene *scene);
 unsigned melee_duration(const MeleeScene *scene);
+typedef enum { AFTER_MELEE, AFTER_KAMEHAMEHA, AFTER_SHOCKWAVE } RushSource;
 typedef struct {
   unsigned actor, target, damage;
   bool enemyAttacks, defeated;
   unsigned announcementTick, damageTick; /* First confirm in each message. */
-  bool afterBeam;
+  RushSource source;
   unsigned dismissTick;
 } FollowRush;
 bool advance_follow_rush(FollowRush *rush, unsigned *remaining, bool confirm);
@@ -96,7 +97,9 @@ bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landi
 bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
                        const LandingTiles *landing, const TextFont *font, LandingStage stage,
                        bool grounded, AttackPanel panel, unsigned tick, bool clearText);
-enum { KAMEHAMEHA_FRAMES = 357 };
+enum { KAMEHAMEHA_FRAMES = 357, SHOCKWAVE_FRAMES = 203 };
+bool draw_shockwave(uint8_t screen[][256][3], const TextFont *font, LandingStage stage,
+                    AttackPanel panel, unsigned tick);
 bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
                      LandingStage stage, AttackPanel panel, unsigned tick);
 unsigned beam_flight_duration(const MeleeScene *scene);
@@ -107,5 +110,6 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
 bool can_draw_melee(const MeleeScene *scene);
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick);
-void victory_backdrop(uint8_t screen[][256][3], bool afterRush);
+typedef enum { BEAM_VICTORY, RUSH_VICTORY, SHOCKWAVE_VICTORY } VictoryBackdrop;
+void victory_backdrop(uint8_t screen[][256][3], VictoryBackdrop backdrop);
 #endif

@@ -1672,7 +1672,12 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
   if(p->step == PICK_TECHNIQUE) {
     if(key->leave) *p = (BattlePrompt){.step=PICK_FIGHTER};
     if(moved) b->held = FACE_NONE;
-    if(key->interact) p->cursor = b->encounter.menu.cursor;
+    /* The highlight and cost are redrawn two frames after input.
+     * Keep the combat cursor responsive to a quick confirmation. */
+    if(moved || key->interact) {
+      p->cursor = b->encounter.menu.cursor;
+      p->cursorTick = p->age+2;
+    }
     return !moved && !key->leave && !key->interact;
   }
   if(p->step == PICK_FIGHTER || p->step == PICK_CARD) {
