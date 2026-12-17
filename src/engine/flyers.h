@@ -12,7 +12,7 @@ typedef enum {
   FLY_GOKU,
   FLY_GOKU_SUPER,
   FLY_PICCOLO,
-  FLY_PICCOLO_ALT1,
+  FLY_TSUMURI,
   FLY_RADITZ,
   FLY_GOHAN,
   FLY_GOHAN_SUPER,
@@ -24,32 +24,32 @@ typedef enum {
   FLY_VEGETA,
   FLY_VEGETA_SUPER,
   FLY_CUI,
-  FLY_CUI_ALT1,
-  FLY_CUI_ALT2,
+  FLY_GURIN,
+  FLY_STROCK,
   FLY_DODORIA,
-  FLY_DODORIA_ALT1,
-  FLY_DODORIA_ALT2,
+  FLY_GOMAN,
+  FLY_APRICO,
   FLY_ZARBON,
   FLY_ZARBON_TRANSFORMED,
-  FLY_ZARBON_TRANSFORMED_ALT1,
-  FLY_ZARBON_TRANSFORMED_ALT2,
-  FLY_NAMEKIAN,
-  FLY_NAMEKIAN_ALT1,
+  FLY_AVOCADO,
+  FLY_MANDARIN,
+  FLY_NAIL,
+  FLY_MAIMA,
   FLY_GULDO,
-  FLY_GULDO_ALT1,
-  FLY_GULDO_ALT2,
+  FLY_ZERA,
+  FLY_PURIN,
   FLY_RECOOME,
-  FLY_RECOOME_ALT1,
-  FLY_RECOOME_ALT2,
+  FLY_AASU,
+  FLY_SOFUTO,
   FLY_BURTER,
-  FLY_BURTER_ALT1,
-  FLY_BURTER_ALT2,
+  FLY_MARIGAN,
+  FLY_JAN,
   FLY_JEICE,
-  FLY_JEICE_ALT1,
-  FLY_JEICE_ALT2,
+  FLY_PANIRA,
+  FLY_MUSU,
   FLY_GINYU,
-  FLY_GINYU_ALT1,
-  FLY_GINYU_ALT2,
+  FLY_MIRUGA,
+  FLY_RAKUTO,
   FLY_FRIEZA_FIRST,
   FLY_FRIEZA_SECOND,
   FLY_FRIEZA_THIRD,
@@ -58,6 +58,8 @@ typedef enum {
 } Flyer;
 
 typedef struct {
+  uint16_t lineColor;
+  int bankAngle; /* Signed turn in 1/256 revolutions. */
   unsigned drawing, colorCount;
   uint16_t colors[16]; /* Slot zero is transparent. */
 } FlightStyle;
@@ -65,4 +67,6 @@ typedef struct {
 enum { FLIGHT_DRAWINGS = 24 };
 extern const FlightDrawing flightDrawings[FLIGHT_DRAWINGS];
 extern const FlightStyle flightStyles[FLYER_COUNT];
+/* FLYER_COUNT means this fighter has no close-up. */
+Flyer battle_flyer(unsigned fighter);
 #endif

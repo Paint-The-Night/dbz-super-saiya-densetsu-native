@@ -1,6 +1,7 @@
 #include "art.h"
 #include "compress.h"
 #include "engine/flyers.h"
+#include "engine/roster.h"
 #include <string.h>
 
 enum { LITERAL = 0x80, REPEAT, ASCENDING, GAP = 255, MAX_TILES = 76 };
@@ -103,6 +104,18 @@ bool pack_flyers(Section out[FLYER_SECTIONS]) {
     if(i < 21) size += 2*style->colorCount;
     else tail += 2*style->colorCount;
   }
+  static uint8_t lines[FLYER_COUNT];
+  for(unsigned i = 0; i < FLYER_COUNT; i++) lines[i] = flightStyles[i].lineColor ? 0xff : 0;
+  out[8+FLIGHT_DRAWINGS] = (Section){0x20fc2,sizeof lines,lines};
+  static uint8_t angles[FLYER_COUNT];
+  for(unsigned i = 0; i < FLYER_COUNT; i++) angles[i] = flightStyles[i].bankAngle;
+  out[7+FLIGHT_DRAWINGS] = (Section){0x20a8f,sizeof angles,angles};
+  static uint8_t selection[REV1_ENEMIES];
+  for(unsigned i = 0; i < REV1_ENEMIES; i++) {
+    Flyer id = battle_flyer(i);
+    selection[i] = id == FLYER_COUNT ? 0xff : id;
+  }
+  out[6+FLIGHT_DRAWINGS] = (Section){0xe8c67,sizeof selection,selection};
   out[0] = (Section){0x20fef,sizeof lookup,lookup};
   out[1] = (Section){0x2113f,sizeof drawings,drawings};
   out[2] = (Section){0x2119f,sizeof palettes,palettes};

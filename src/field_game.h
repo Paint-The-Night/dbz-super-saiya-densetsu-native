@@ -1,6 +1,7 @@
 #ifndef FIELD_GAME_H
 #define FIELD_GAME_H
 #include "engine/cast.h"
+#include "engine/flyers.h"
 #include "engine/recap.h"
 #include "engine/save.h"
 #include "engine/chase.h"
@@ -52,6 +53,8 @@ typedef struct {
   Enemy waitingFrieza;
   unsigned zoneId;
   TurnResult last;
+  Flyer closeUp;
+  unsigned closeUpFrames;
   bool resolved, canUndo, rejected, failedEscape;
   Facing held;
   BattleImage backdrop;
@@ -161,6 +164,8 @@ unsigned chase_directions(bool right, bool left, bool down, bool up);
 bool step_field_game(FieldGame *game, FieldControls controls);
 bool start_title(FieldGame *game);
 void step_opening(FieldGame *game, FieldControls controls);
+enum { FOLLOW_UP_FRAMES = 86 };
+bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick);
 bool render_opening(const FieldGame *game, FieldScreen screen);
 void paint_page(const FieldGame *game, FieldScreen screen, const ConversationView *talk);
 bool render_ending(const FieldGame *game, FieldScreen screen);

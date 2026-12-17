@@ -208,6 +208,8 @@ static void paint_panel(FieldScreen screen, const BattleImage *image, unsigned l
 static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
+  if(b->closeUpFrames)
+    return render_follow_up(screen,b->closeUp,FOLLOW_UP_FRAMES-b->closeUpFrames);
   BattleImage image = b->backdrop;
   bool gravity = gravity_group(battle->group);
   if(gravity) {

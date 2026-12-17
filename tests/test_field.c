@@ -2892,7 +2892,34 @@ static void test_battle_items(void) {
   CHECK(step_field_game(&game, open) && game.bag.mode == BAG_CLOSED);
 }
 
+static void check_sequence(FieldGame *game, unsigned frames, const char *expected);
+
+/* Vary the style at the start of the follow-up in tests/follow-up.inputs.
+ * Exercise both streak colors, the pulse and the final bank. */
+static void test_follow_up_art(void) {
+  static const unsigned samples[] = {1,8,32,60,72,81,85};
+  static FieldScreen screen;
+  uint8_t hashes[FLYER_COUNT*(sizeof samples/sizeof samples[0])*64+1];
+  char digest[65];
+  unsigned offset = 0;
+  for(unsigned id = 0; id < FLYER_COUNT; id++)
+    for(unsigned i = 0; i < sizeof samples/sizeof samples[0]; i++) {
+      CHECK(render_follow_up(screen,(Flyer)id,samples[i]));
+      dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+offset);
+      offset += 64;
+    }
+  dbz_sha256(hashes,offset,digest);
+  CHECK(!strcmp(digest,"d23084feac4353e27dc4ab399e28aa98fbdd90a02ffa2d7e490f9171c6cd144a"));
+  CHECK(!render_follow_up(screen,FLYER_COUNT,0));
+  CHECK(!render_follow_up(screen,FLY_GOKU,FOLLOW_UP_FRAMES));
+}
+
 static void test_field_battles(void) {
+  CHECK(battle_flyer(F_GOKU59) == FLY_GOKU_SUPER);
+  CHECK(battle_flyer(F_VEGETA75) == FLY_VEGETA_SUPER);
+  CHECK(battle_flyer(F_FRIEZA4) == FLY_FRIEZA_FINAL);
+  CHECK(battle_flyer(F_SAIBAMAN) == FLYER_COUNT && battle_flyer(REV1_ENEMIES) == FLYER_COUNT);
+  unsigned checked = 0;
   static FieldGame game;
   static FieldScreen screen;
   CHECK(start_field_game(&game));
@@ -2964,6 +2991,20 @@ static void test_field_battles(void) {
         FieldControls action = confirm;
         action.autoFight = fight->phase == ENTER_COMMANDS;
         CHECK(step_field_game(&game, action));
+        if(state->closeUpFrames && state->closeUp == FLY_GOKU && checked < 2) {
+          CHECK(state->last.followedUp && state->closeUpFrames == FOLLOW_UP_FRAMES);
+          Encounter before;
+          memcpy(&before,fight,sizeof before);
+          RandomStreams rolls = state->rng;
+          if(!checked) {
+            /* tests/follow-up.inputs, frames 5064 through 5149. */
+            check_sequence(&game,FOLLOW_UP_FRAMES,
+              "810cdc614909c819b45ebbe4e94c07c24277eb28f8d5f61faf06ff67d505730d");
+          } else CHECK(step_field_game(&game,(FieldControls){.leave=true}));
+          CHECK(!state->closeUpFrames && !memcmp(&before,fight,sizeof before));
+          CHECK(rolls.first == state->rng.first && rolls.second == state->rng.second);
+          checked++;
+        }
       }
       if(fight->phase == VICTORY) victories++;
       else if(fight->phase == PARTY_ESCAPED) escapes++;
@@ -2972,11 +3013,11 @@ static void test_field_battles(void) {
       CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
     }
   }
-  CHECK(victories && retreats && escapes && failures);
+  CHECK(victories && retreats && escapes && failures && checked == 2);
 }
 
 /* Hash the sequence of lowercase RGB frame digests so the test needs
- * no external image files. All ranges are from a boot without input. */
+ * no external image files. */
 static void check_sequence(FieldGame *game, unsigned frames, const char *expected) {
   static FieldScreen screen;
   static uint8_t hashes[1025*64+1];
@@ -3074,6 +3115,7 @@ int main(void) {
   test_field_training();
   test_field_shop();
   test_field_recovery();
+  test_follow_up_art();
   test_field_battles();
   test_hand_items();
   test_battle_items();

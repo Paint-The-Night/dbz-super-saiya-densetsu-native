@@ -133,7 +133,7 @@ static bool title(FieldScreen screen, unsigned tick) {
   return true;
 }
 
-static void speed_lines(FieldScreen screen, unsigned tick) {
+static void speed_lines(FieldScreen screen, unsigned tick, uint16_t color) {
   static const struct { const Streak *tiles; unsigned count; } frames[] = {
     {streaks0,COUNT(streaks0)}, {streaks1,COUNT(streaks1)}, {streaks2,COUNT(streaks2)},
     {streaks3,COUNT(streaks3)}, {streaks4,COUNT(streaks4)}, {streaks5,COUNT(streaks5)}
@@ -145,7 +145,7 @@ static void speed_lines(FieldScreen screen, unsigned tick) {
     for(unsigned y = 0; y < 16; y++)
       for(unsigned x = 0; x < 16; x++)
         if(streakMask[tile.mask][y] & (1u<<x))
-          color_pixel(screen[tile.y+y][tile.x+x],32767);
+          color_pixel(screen[tile.y+y][tile.x+x],color);
   }
 }
 
@@ -163,8 +163,8 @@ static void project_row(FieldScreen screen, int y, int scale, int tilt, int h, i
   }
 }
 
-static void fly_in(FieldScreen screen, FlightPose pose) {
-  const FlightStyle *style = &flightStyles[FLY_RADITZ];
+static void fly_in(FieldScreen screen, Flyer id, FlightPose pose) {
+  const FlightStyle *style = &flightStyles[id];
   const FlightDrawing *art = &flightDrawings[style->drawing];
   int cx = pose.centerX, cy = 256-cx;
   for(int y = 1; y < FIELD_HEIGHT; y++)
@@ -175,6 +175,62 @@ static void fly_in(FieldScreen screen, FlightPose pose) {
 static int sine(unsigned angle) {
   int value = ending_arc[angle&127];
   return angle&128 ? -value : value;
+}
+
+/* The camera accelerates in stages. Once the scale falls below 240
+ * the fighter turns one step per frame, through the target angle. */
+static FlightPose follow_up_pose(int bank, unsigned tick) {
+  static const struct { unsigned tick; int scale; } zoom[] = {
+    {0,1024}, {1,1024}, {46,304}, {51,264}, {54,252}, {61,238},
+    {74,186}, {79,146}, {82,98}, {85,26}
+  };
+  unsigned i = 1;
+  while(tick > zoom[i].tick) i++;
+  int span = zoom[i].tick-zoom[i-1].tick;
+  int elapsed = tick-zoom[i-1].tick;
+  int scale = zoom[i-1].scale+(zoom[i].scale-zoom[i-1].scale)*elapsed/span;
+  int offset = tick < 63 ? 64-(int)tick : 1;
+  int direction = (bank > 0)-(bank < 0);
+  int steps = tick > 60 ? (int)tick-60 : 0;
+  int limit = direction*bank+1;
+  int angle = direction*(steps < limit ? steps : limit);
+  int tilt = sine(angle)*scale/256;
+  if(angle) scale = sine(angle+64)*scale/256;
+  return (FlightPose){(int)tick,scale,tilt,128,-direction*offset,-offset};
+}
+
+/* Four ticks each toward white, the original color, black and back.
+ * At saturation the return ramp can stop one shade below the base. */
+static unsigned pulse_color(unsigned color, unsigned tick) {
+  unsigned result = 0;
+  for(unsigned shift = 0; shift < 15; shift += 5) {
+    int base = (color>>shift)&31, level = base;
+    for(unsigned t = 0; t < tick; t++) {
+      switch((t/4)%4) {
+        case 0: level = level < 29 ? level+2 : 31; break;
+        case 1:
+          if(level > base) level -= 2;
+          else if(level == base && level) level--;
+          break;
+        case 2: level = level > 2 ? level-2 : 0; break;
+        case 3: level = level+2 < base ? level+2 : base; break;
+      }
+    }
+    result |= (unsigned)level<<shift;
+  }
+  return result;
+}
+
+bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick) {
+  if((unsigned)id >= FLYER_COUNT || tick >= FOLLOW_UP_FRAMES) return false;
+  const FlightStyle *style = &flightStyles[id];
+  unsigned sky = pulse_color(style->colors[0],tick);
+  memset(screen[0],0,sizeof screen[0]);
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x],sky);
+  if(tick) speed_lines(screen,tick+8,style->lineColor);
+  fly_in(screen,id,follow_up_pose(style->bankAngle,tick));
+  return true;
 }
 
 /* Omit entire 16-pixel sprite rows that start above the display. */
@@ -387,18 +443,18 @@ bool render_opening(const FieldGame *game, FieldScreen screen) {
   } else if(logoScene) return title(screen,tick);
   else {
     if(game->opening != RADITZ_DEPARTS)
-      speed_lines(screen,tick + (game->opening == OPENING_STORY ? 0 : 6));
+      speed_lines(screen,tick + (game->opening == OPENING_STORY ? 0 : 6),32767);
     if(game->opening == RADITZ_ARRIVES) {
-      fly_in(screen,interpolate(approach,tick));
+      fly_in(screen,FLY_RADITZ,interpolate(approach,tick));
       if(tick < 14)
         for(int y = 1; y < FIELD_HEIGHT; y++)
           for(int x = 0; x < FIELD_WIDTH; x++)
             for(int c = 0; c < 3; c++)
               screen[y][x][c] = screen[y][x][c]*(tick+1)/15;
     }
-    else if(game->opening == RADITZ_DEPARTS) fly_in(screen,interpolate(departure,tick));
+    else if(game->opening == RADITZ_DEPARTS) fly_in(screen,FLY_RADITZ,interpolate(departure,tick));
     else {
-      fly_in(screen,interpolate(hover,tick));
+      fly_in(screen,FLY_RADITZ,interpolate(hover,tick));
       return narration(game,screen);
     }
   }

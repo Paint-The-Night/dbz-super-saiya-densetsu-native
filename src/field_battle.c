@@ -55,6 +55,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(!gravity_group(group) && foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
   }
   b->held = game->field.player.facing;
+  b->closeUpFrames = 0;
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
   return true;
 }
@@ -111,6 +112,16 @@ static bool execute_turn(FieldGame *game) {
   if(b->encounter.phase == BODY_CHANGED &&
      !load_enemy_art(&b->art[0], b->encounter.enemies.slots[0].type)) return false;
   b->resolved = b->last.actor.side != ROUND_OVER;
+  /* $05:8BA4 sends the attacking fighter to the close-up on a follow-up.
+   * Actions $51, $36 and $37 take separate animation paths. */
+  unsigned action = b->last.move.id ? b->last.move.id+0x1f : 0;
+  if(b->last.followedUp && action != 0x51 && action != 0x36 && action != 0x37) {
+    Turn actor = b->last.actor;
+    unsigned fighter = actor.side == ALLY_TURN ? b->encounter.heroes[actor.slot].type :
+                                                b->encounter.enemies.slots[actor.slot].type;
+    b->closeUp = battle_flyer(fighter);
+    if(b->closeUp != FLYER_COUNT) b->closeUpFrames = FOLLOW_UP_FRAMES;
+  }
   return true;
 }
 
@@ -118,6 +129,13 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
   game->tick++;
+  /* Damage has already been resolved. Watching or skipping this sequence
+   * consumes no combat rolls. Confirm keeps its usual advance behavior. */
+  if(b->closeUpFrames) {
+    if(controls.interact || controls.leave) b->closeUpFrames = 0;
+    else b->closeUpFrames--;
+    if(!controls.interact) return true;
+  }
   if(!controls.interact && !controls.autoFight && !controls.escape) advance_wait(&b->rng);
   bool moved = controls.direction != FACE_NONE && controls.direction != b->held;
   b->held = controls.direction;

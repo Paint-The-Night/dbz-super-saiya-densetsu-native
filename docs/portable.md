@@ -77,6 +77,17 @@ the turn sequence. Each confirmation resolves one target. When the
 round ends, `deal_next_round` supplies both hands. The field resumes
 through `return_to_field`, with flight paused at the encounter point.
 
+A follow-up attack can show the attacker flying toward the camera.
+`battle_flyer` maps 105 fighter records to 45 flight styles or no close-up.
+The C player draws this after resolving both hits. It pauses combat rolls
+until the 86 frames finish, X skips the animation or Z advances the turn.
+The field test compares Goku’s entire close-up with frames 5064–5149
+of `tests/follow-up.inputs`. A second test checks seven frames per style against captures
+made by changing the selected style before the original animation loads.
+The angle table determines the direction of entry and how far the attacker
+turns. Seven styles use black speed lines against the bright background.
+Ordinary strikes, impacts and counters still use the battle results panel.
+
 The portable host takes one wait sample per field update and while
 waiting for battle input. It draws effect and reaction samples in a
 fixed order and supplies zero animation waits at the next deal. These

@@ -82,7 +82,8 @@ remembers gifts when you return, including after loading a save.
 
 Press F outdoors and fly north for a random encounter. Choose a hero,
 then a card, then the indicated technique or target. Press Z to advance
-through the turns and return to the field. Victory preserves experience,
+through the turns and return to the field. During a follow-up close-up,
+X skips the animation and Z advances the turn. Victory preserves experience,
 remaining HP and Ki, and the refilled hand. Defeat restarts this demo.
 
 Two openings northwest of the shop lead into the same cave. Land and
@@ -345,7 +346,7 @@ Press Z after the result to return to the room.
 
 The opening leads to Kame House on Earth. Field text is Japanese.
 The English command panel and turn timing are provisional. Other support
-card effects, battle animations, audio and some story events are still missing. Locations beyond Kame House can require
+card effects, most battle animations, audio and some story events are still missing. Locations beyond Kame House can require
 unconnected scenes or services.
 See [field player checks](docs/portable.md#standalone-field-player).
 
@@ -503,7 +504,7 @@ build-engine/dbz-portraits pack assets/androids/android-18.4bpp assets/androids/
 The flight preview accepts [IDs 0–44](src/engine/flyers.h), in declaration
 order. It renders the [24 drawings](src/engine/flyer_art.inc) using
 [45 color schemes](src/engine/flyers.c). The opening uses ID 4 for Raditz.
-The remaining previews are available independently of battle animations.
+Battle follow-ups use the same drawings for fighters with close-ups.
 
 Edit [drawings](src/engine/portrait_pixels.inc) and [speaker assignments
 and colors](src/engine/portraits.c) to change the originals. Several
@@ -551,7 +552,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**334,796 bytes come from source.** The build copies 713,780 bytes from
+**334,991 bytes come from source.** The build copies 713,585 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

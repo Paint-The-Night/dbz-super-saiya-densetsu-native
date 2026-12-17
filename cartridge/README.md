@@ -133,6 +133,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:FB07–FB41 | 01FB07–01FB41 | 59 | room_entry.s, check for Vegeta and Zarbon when returning to Namek |
 | $03:FD64–FE0D | 01FD64–01FE0D | 170 | ginyu.s, restore the party for the ship rematch |
 | $04:81FE–827D | 0201FE–02027D | 128 | Flight arc samples used by the closing scene |
+| $04:8A8F–8ABB | 020A8F–020ABB | 45 | Follow-up turn angles |
+| $04:8FC2–8FEE | 020FC2–020FEE | 45 | Speed line colors |
 | $04:8FEF–90FC | 020FEF–0210FC | 270 | Flight drawing, layout and palette selections |
 | $04:913F–9186 | 02113F–021186 | 72 | Flight drawing pointers |
 | $04:919F–9225 | 02119F–021225 | 135 | Flight palette pointers |
@@ -225,6 +227,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1C:821F–8233 | 0E021F–0E0233 | 21 | Seven Goku pose pointers |
 | $1C:9000–91BD | 0E1000–0E11BD | 446 | Flying Goku on Snake Way |
 | $1C:A920–B6C5 | 0E2920–0E36C5 | 3,494 | Compressed Goku poses for the recap |
+| $1D:8C67–8CCF | 0E8C67–0E8CCF | 105 | Fighter to flight drawing and palette selection |
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
 | $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
 | $1D:8E7B–8FAA | 0E8E7B–0E8FAA | 304 | Power boost factors by level and rank |
@@ -235,7 +238,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 328,200 bytes produced by C. The same definitions drive the
+header and vector bytes, and 328,395 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
