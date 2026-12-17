@@ -97,10 +97,10 @@ int main(void) {
   static const SoundCue cues[] = {
     CUE_SHOCK_CHARGE,CUE_SHOCK_HIT,CUE_BEAM_ORB,CUE_BEAM_FLIGHT,CUE_BEAM_HIT,
     CUE_DODGE,CUE_BARRAGE_FLIGHT,CUE_DEFLECT,CUE_BARRAGE_CAST,CUE_SOLAR_FLARE,
-    CUE_STRIKE,CUE_HEAVY_STRIKE
+    CUE_STRIKE,CUE_HEAVY_STRIKE,CUE_RUSH,CUE_DIVE,CUE_CRASH
   };
   static const unsigned lengths[] = {81600,14506,35200,85866,131657,
-                                     13714,63466,87771,87771,52571,10664,6393};
+                                     13714,63466,87771,87771,52571,10664,6393,65600,70400,7679};
   static uint8_t mix[2*CLIP_CAPACITY];
   static const char *const mixes[] = {
     "c30a7afc2bddc4e56664353c74acb294088ebdb44268401aad9e4a8625936929",
@@ -114,7 +114,10 @@ int main(void) {
     "d64882c881892ca32d78e687d5a71a61b6c4a7afaa771a68cdc4ac88faf9f160",
     "a8c9c0011e0b1bd459130270a1ff34af832e2e8dd5beb2a1e7b573e34b9537b7",
     "94843d89194911558b36dc2ad4a817d6c69ab29f7b001e52b9ae94b4f5fc7a5e",
-    "da2dd0625a78c0d13d0a245b1308fef7837beaee195c899a3c71e2371b76c68b"
+    "da2dd0625a78c0d13d0a245b1308fef7837beaee195c899a3c71e2371b76c68b",
+    "b6e17092508016f275c3016efeb43d15295c970f04030a3ffad0231a71ca92bc",
+    "cd9629b02cee15eee16bc9ab5d82c71acb80dcceff300eda363a37f3ebd0900c",
+    "33f293c108a67ae6dbcc0ad814ee04faac2e827ac6941a96aea283cb1bc8663f"
   };
   for(unsigned i = 0; i < sizeof cues/sizeof *cues; i++) {
     render_sound(&clip,1,cues[i]);
@@ -126,6 +129,19 @@ int main(void) {
     dbz_sha256(mix,2*clip.frames,digest);
     CHECK(!strcmp(digest,mixes[i]));
   }
+  /* A charge misses at age 196. Stop only the rush at age 211. */
+  static SoundPlayer player;
+  render_sound(&clip,1,CUE_DODGE);
+  CHECK(play_sound(&player,1,CUE_RUSH,92)->frames == 65600);
+  const SoundClip *mixed = play_sound(&player,1,CUE_DODGE,196);
+  CHECK(mixed->frames == clip.frames && memcmp(mixed->pcm,clip.pcm,8000*sizeof(int16_t)));
+  const SoundClip *tail = play_sound(&player,1,CUE_END_RUSH,211);
+  CHECK(tail->frames == clip.frames-8000);
+  CHECK(!memcmp(tail->pcm,clip.pcm+8000,tail->frames*sizeof(int16_t)));
+  CHECK(play_sound(&player,1,CUE_RUSH,259)->frames && player.rushing);
+  CHECK(!play_sound(&player,1,CUE_END_RUSH,283)->frames);
+  play_sound(&player,1,CUE_RUSH,400);
+  CHECK(!play_sound(&player,1,CUE_STOP,401)->frames && !player.rushing);
   render_sound(&clip,1,CUE_STOP);
   CHECK(!clip.frames);
   render_sound(&clip,0,CUE_SHOCK_HIT);

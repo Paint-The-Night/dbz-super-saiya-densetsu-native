@@ -1,5 +1,6 @@
 #include "art.h"
 #include "engine/effects.h"
+#include "engine/music.h"
 #include "engine/samples.h"
 #include <string.h>
 
@@ -77,13 +78,13 @@ static bool pack_bank(unsigned bank, uint8_t *out, size_t size, size_t split) {
 
 /* The driver reads one length and optional gate/velocity before a note.
  * Resolve loop labels against encoded event positions, including controls. */
-static size_t pack_part(const SoundPart *part, uint8_t *out, size_t capacity,
-                        unsigned address) {
+static size_t pack_events(const SoundEvent *events, size_t count, uint8_t *out,
+                          size_t capacity, unsigned address) {
   unsigned positions[256];
   size_t n = 0;
-  if(part->count > 256) return 0;
-  for(size_t i = 0; i < part->count; i++) {
-    SoundEvent e = part->events[i];
+  if(count > 256) return 0;
+  for(size_t i = 0; i < count; i++) {
+    SoundEvent e = events[i];
     unsigned a = e.a;
     positions[i] = address+n;
     uint8_t bytes[4] = {0,e.a,e.b,e.c};
@@ -108,6 +109,14 @@ static size_t pack_part(const SoundPart *part, uint8_t *out, size_t capacity,
       case SOUND_FADE: bytes[0] = 0xee; length = 3; break;
       case SOUND_TUNE: bytes[0] = 0xf4; length = 2; break;
       case SOUND_SLIDE: bytes[0] = 0xf9; bytes[3] += 0x80; length = 4; break;
+      case SOUND_MASTER_VOLUME: bytes[0] = 0xe5; length = 2; break;
+      case SOUND_TEMPO: bytes[0] = 0xe7; length = 2; break;
+      case SOUND_VIBRATO_FADE: bytes[0] = 0xf0; length = 2; break;
+      case SOUND_BEND_IN: bytes[0] = 0xf2; length = 4; break;
+      case SOUND_ECHO: bytes[0] = 0xf5; length = 4; break;
+      case SOUND_ECHO_DELAY: bytes[0] = 0xf7; length = 4; break;
+      case SOUND_DRUM_BASE: bytes[0] = 0xfa; length = 2; break;
+      case SOUND_END_PHRASE: bytes[0] = 0; break;
       case SOUND_STOP:
         if(a > 2) return 0;
         bytes[1] = 0;
@@ -159,7 +168,8 @@ static bool pack_effects(unsigned bank, uint8_t *out, size_t size, unsigned base
   size_t used = directory;
   for(size_t i = 0; i < score->count; i++) {
     addresses[i] = base+used;
-    size_t length = pack_part(score->parts+i,out+used,size-used,addresses[i]);
+    size_t length = pack_events(score->parts[i].events,score->parts[i].count,
+                                out+used,size-used,addresses[i]);
     if(!length) return false;
     used += length;
   }
@@ -171,12 +181,66 @@ static bool pack_effects(unsigned bank, uint8_t *out, size_t size, unsigned base
   return used == size;
 }
 
+/* First reserve each order and its eight-channel phrase tables. The
+ * channel streams follow in phrase order, with no bytes for rests
+ * that last the entire phrase. Addresses refer to sound RAM. */
+static bool pack_music(const MusicBank *bank, uint8_t *out, size_t size,
+                       unsigned base, uint8_t *index, size_t indexSize) {
+  size_t used = 0;
+  if(bank->count*2 != indexSize) return false;
+  for(size_t i = 0; i < bank->count; i++) {
+    const Song *song = bank->songs+i;
+    word(index+2*i,base+used);
+    size_t order = used;
+    for(size_t j = 0; j < song->steps; j++)
+      used += song->order[j].repeats ? 4 : 2;
+    used += 2;
+    size_t table = used;
+    used += 2*MUSIC_VOICES*song->count;
+    if(used > size) return false;
+
+    for(size_t j = 0; j < song->steps; j++) {
+      SongStep step = song->order[j];
+      if(step.repeats) {
+        if(step.target >= j || step.repeats > 255) return false;
+        size_t back = 0;
+        for(size_t k = step.target; k < j; k++)
+          back += song->order[k].repeats ? 4 : 2;
+        word(out+order,step.repeats);
+        word(out+order+2,base+order-back);
+        order += 4;
+      } else {
+        if(step.phrase >= song->count) return false;
+        word(out+order,base+table+step.phrase*2*MUSIC_VOICES);
+        order += 2;
+      }
+    }
+    word(out+order,0);
+    for(size_t j = 0; j < song->count; j++) {
+      for(unsigned channel = 0; channel < MUSIC_VOICES; channel++) {
+        SongVoice part = song->phrases[j][channel];
+        word(out+table,part.count ? base+used : 0);
+        table += 2;
+        if(!part.count) continue;
+        size_t length = pack_events(part.events,part.count,out+used,size-used,base+used);
+        if(!length) return false;
+        used += length;
+      }
+    }
+  }
+  return used == size;
+}
+
 bool pack_audio(Section out[AUDIO_SECTIONS]) {
   static uint8_t scale[26];
   for(unsigned i = 0; i < 13; i++) word(scale+2*i,effect_scale[i]);
   static uint8_t headers[SAMPLE_BANKS][SETUP_BYTES];
   static uint8_t bankA[0xcb8a4-0xc4640], bankB[0xd711a-0xcfba6];
   static uint8_t effectsA[0x4d68-0x4abb], effectsB[0x4a2a-0x4278];
+  static uint8_t songsA[0x4abb-0x1965], songsB[0x4278-0x1999];
+  static uint8_t orderA[14*2], orderB[8*2];
+  if(!pack_music(&music_banks[0],songsA,sizeof songsA,0x1965,orderA,sizeof orderA) ||
+     !pack_music(&music_banks[1],songsB,sizeof songsB,0x1999,orderB,sizeof orderB)) return false;
   static uint8_t indexA[18*2], indexB[50*2];
   if(!pack_effects(0,effectsA,sizeof effectsA,0x4abb,indexA,sizeof indexA) ||
      !pack_effects(1,effectsB,sizeof effectsB,0x4278,indexB,sizeof indexB)) return false;
@@ -196,5 +260,9 @@ bool pack_audio(Section out[AUDIO_SECTIONS]) {
   out[9] = (Section){0xcc64e,sizeof scale,scale};
   out[10] = (Section){0xc1214,sizeof indexA,indexA};
   out[11] = (Section){0xccaac,sizeof indexB,indexB};
+  out[12] = (Section){0xc11f8,sizeof orderA,orderA};
+  out[13] = (Section){0xcca9c,sizeof orderB,orderB};
+  out[14] = (Section){0xc123d,sizeof songsA,songsA};
+  out[15] = (Section){0xccb15,sizeof songsB,songsB};
   return true;
 }

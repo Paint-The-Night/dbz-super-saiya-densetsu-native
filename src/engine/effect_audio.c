@@ -1,64 +1,7 @@
 #include "effect_audio.h"
 #include <string.h>
 #include "effects.h"
-
-/* SNES Gaussian interpolation coefficients from LakeSnes dsp.c.
- * Copyright (c) 2021-2023 angelo_wf and contributors.
- * MIT license, see third_party/lakesnes/LICENSE.txt. */
-static const int16_t gaussian[512] = {
-  0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000, 0x000,
-  0x001, 0x001, 0x001, 0x001, 0x001, 0x001, 0x001, 0x001, 0x001, 0x001, 0x001, 0x002, 0x002, 0x002, 0x002, 0x002,
-  0x002, 0x002, 0x003, 0x003, 0x003, 0x003, 0x003, 0x004, 0x004, 0x004, 0x004, 0x004, 0x005, 0x005, 0x005, 0x005,
-  0x006, 0x006, 0x006, 0x006, 0x007, 0x007, 0x007, 0x008, 0x008, 0x008, 0x009, 0x009, 0x009, 0x00a, 0x00a, 0x00a,
-  0x00b, 0x00b, 0x00b, 0x00c, 0x00c, 0x00d, 0x00d, 0x00e, 0x00e, 0x00f, 0x00f, 0x00f, 0x010, 0x010, 0x011, 0x011,
-  0x012, 0x013, 0x013, 0x014, 0x014, 0x015, 0x015, 0x016, 0x017, 0x017, 0x018, 0x018, 0x019, 0x01a, 0x01b, 0x01b,
-  0x01c, 0x01d, 0x01d, 0x01e, 0x01f, 0x020, 0x020, 0x021, 0x022, 0x023, 0x024, 0x024, 0x025, 0x026, 0x027, 0x028,
-  0x029, 0x02a, 0x02b, 0x02c, 0x02d, 0x02e, 0x02f, 0x030, 0x031, 0x032, 0x033, 0x034, 0x035, 0x036, 0x037, 0x038,
-  0x03a, 0x03b, 0x03c, 0x03d, 0x03e, 0x040, 0x041, 0x042, 0x043, 0x045, 0x046, 0x047, 0x049, 0x04a, 0x04c, 0x04d,
-  0x04e, 0x050, 0x051, 0x053, 0x054, 0x056, 0x057, 0x059, 0x05a, 0x05c, 0x05e, 0x05f, 0x061, 0x063, 0x064, 0x066,
-  0x068, 0x06a, 0x06b, 0x06d, 0x06f, 0x071, 0x073, 0x075, 0x076, 0x078, 0x07a, 0x07c, 0x07e, 0x080, 0x082, 0x084,
-  0x086, 0x089, 0x08b, 0x08d, 0x08f, 0x091, 0x093, 0x096, 0x098, 0x09a, 0x09c, 0x09f, 0x0a1, 0x0a3, 0x0a6, 0x0a8,
-  0x0ab, 0x0ad, 0x0af, 0x0b2, 0x0b4, 0x0b7, 0x0ba, 0x0bc, 0x0bf, 0x0c1, 0x0c4, 0x0c7, 0x0c9, 0x0cc, 0x0cf, 0x0d2,
-  0x0d4, 0x0d7, 0x0da, 0x0dd, 0x0e0, 0x0e3, 0x0e6, 0x0e9, 0x0ec, 0x0ef, 0x0f2, 0x0f5, 0x0f8, 0x0fb, 0x0fe, 0x101,
-  0x104, 0x107, 0x10b, 0x10e, 0x111, 0x114, 0x118, 0x11b, 0x11e, 0x122, 0x125, 0x129, 0x12c, 0x130, 0x133, 0x137,
-  0x13a, 0x13e, 0x141, 0x145, 0x148, 0x14c, 0x150, 0x153, 0x157, 0x15b, 0x15f, 0x162, 0x166, 0x16a, 0x16e, 0x172,
-  0x176, 0x17a, 0x17d, 0x181, 0x185, 0x189, 0x18d, 0x191, 0x195, 0x19a, 0x19e, 0x1a2, 0x1a6, 0x1aa, 0x1ae, 0x1b2,
-  0x1b7, 0x1bb, 0x1bf, 0x1c3, 0x1c8, 0x1cc, 0x1d0, 0x1d5, 0x1d9, 0x1dd, 0x1e2, 0x1e6, 0x1eb, 0x1ef, 0x1f3, 0x1f8,
-  0x1fc, 0x201, 0x205, 0x20a, 0x20f, 0x213, 0x218, 0x21c, 0x221, 0x226, 0x22a, 0x22f, 0x233, 0x238, 0x23d, 0x241,
-  0x246, 0x24b, 0x250, 0x254, 0x259, 0x25e, 0x263, 0x267, 0x26c, 0x271, 0x276, 0x27b, 0x280, 0x284, 0x289, 0x28e,
-  0x293, 0x298, 0x29d, 0x2a2, 0x2a6, 0x2ab, 0x2b0, 0x2b5, 0x2ba, 0x2bf, 0x2c4, 0x2c9, 0x2ce, 0x2d3, 0x2d8, 0x2dc,
-  0x2e1, 0x2e6, 0x2eb, 0x2f0, 0x2f5, 0x2fa, 0x2ff, 0x304, 0x309, 0x30e, 0x313, 0x318, 0x31d, 0x322, 0x326, 0x32b,
-  0x330, 0x335, 0x33a, 0x33f, 0x344, 0x349, 0x34e, 0x353, 0x357, 0x35c, 0x361, 0x366, 0x36b, 0x370, 0x374, 0x379,
-  0x37e, 0x383, 0x388, 0x38c, 0x391, 0x396, 0x39b, 0x39f, 0x3a4, 0x3a9, 0x3ad, 0x3b2, 0x3b7, 0x3bb, 0x3c0, 0x3c5,
-  0x3c9, 0x3ce, 0x3d2, 0x3d7, 0x3dc, 0x3e0, 0x3e5, 0x3e9, 0x3ed, 0x3f2, 0x3f6, 0x3fb, 0x3ff, 0x403, 0x408, 0x40c,
-  0x410, 0x415, 0x419, 0x41d, 0x421, 0x425, 0x42a, 0x42e, 0x432, 0x436, 0x43a, 0x43e, 0x442, 0x446, 0x44a, 0x44e,
-  0x452, 0x455, 0x459, 0x45d, 0x461, 0x465, 0x468, 0x46c, 0x470, 0x473, 0x477, 0x47a, 0x47e, 0x481, 0x485, 0x488,
-  0x48c, 0x48f, 0x492, 0x496, 0x499, 0x49c, 0x49f, 0x4a2, 0x4a6, 0x4a9, 0x4ac, 0x4af, 0x4b2, 0x4b5, 0x4b7, 0x4ba,
-  0x4bd, 0x4c0, 0x4c3, 0x4c5, 0x4c8, 0x4cb, 0x4cd, 0x4d0, 0x4d2, 0x4d5, 0x4d7, 0x4d9, 0x4dc, 0x4de, 0x4e0, 0x4e3,
-  0x4e5, 0x4e7, 0x4e9, 0x4eb, 0x4ed, 0x4ef, 0x4f1, 0x4f3, 0x4f5, 0x4f6, 0x4f8, 0x4fa, 0x4fb, 0x4fd, 0x4ff, 0x500,
-  0x502, 0x503, 0x504, 0x506, 0x507, 0x508, 0x50a, 0x50b, 0x50c, 0x50d, 0x50e, 0x50f, 0x510, 0x511, 0x511, 0x512,
-  0x513, 0x514, 0x514, 0x515, 0x516, 0x516, 0x517, 0x517, 0x517, 0x518, 0x518, 0x518, 0x518, 0x518, 0x519, 0x519
-};
-
-/* The menu scores use the upper octaves. The driver stretches
- * pitches above note 52 by one extra fraction per semitone. */
-static unsigned pitch(unsigned note, unsigned tune, unsigned tuning) {
-  if(note >= 72) return 0;
-  unsigned i = note%12;
-  unsigned fraction = tune + (note > 52 ? note-52 : 0);
-  unsigned value = effect_scale[i]+(effect_scale[i+1]-effect_scale[i])*fraction/256;
-  value >>= 5-note/12;
-  return (value*tuning/256)&0x3fff;
-}
-
-static int interpolate(const int16_t *p, unsigned f) {
-  int value = (p[0]*gaussian[255-f]>>11) + (p[1]*gaussian[511-f]>>11)
-            + (p[2]*gaussian[256+f]>>11);
-  value = (int16_t)value + (p[3]*gaussian[f]>>11);
-  if(value < -32768) return -32768;
-  if(value > 32767) return 32766;
-  return value & ~1;
-}
+#include "synthesis.h"
 
 /* Nominal effect tempo is 75 ticks per second. The original CPU
  * schedules key changes within a tick according to driver load. */
@@ -87,7 +30,7 @@ static unsigned beam_step(const PitchSlide *bend, unsigned frame) {
     int change = (int)slide->c-(int)bend->note;
     value += change*256*(int)elapsed/slide->b;
   }
-  return pitch(value/256,value%256,bend->tuning);
+  return sample_pitch(value/256,value%256,bend->tuning);
 }
 
 static void play_note(int16_t *output, unsigned length, unsigned step,
@@ -107,7 +50,7 @@ static void play_note(int16_t *output, unsigned length, unsigned step,
       for(unsigned j = 0; j < BRR_FRAMES; j++) samples[j] = samples[BRR_FRAMES+j];
       if(!play_sample_block(&voice,samples+BRR_FRAMES)) return;
     }
-    int sample = interpolate(samples+(phase>>12),(phase>>4)&255);
+    int sample = gaussian_sample(samples+(phase>>12),(phase>>4)&255);
     output[i] = (((sample*gain>>11)&~1)*(int)volume)>>7;
     phase += bend ? beam_step(bend,i) : step;
     if(!i) gain = 2047;
@@ -206,7 +149,7 @@ static void begin_impact_note(ImpactPart *part, int16_t *tone, unsigned now) {
       } else {
         const Instrument *sample = &instruments[1][slot];
         for(unsigned i = 0; i < part->next-now && i+3 < sample->blocks*BRR_FRAMES; i++)
-          tone[now+i] = (((interpolate(sample->pcm+i,0)*2039>>11)&~1)*part->level)>>7;
+          tone[now+i] = (((gaussian_sample(sample->pcm+i,0)*2039>>11)&~1)*part->level)>>7;
       }
     } else if(event->a) {
       /* The low descending notes on voice 7 share instrument 7.
@@ -221,7 +164,7 @@ static void begin_impact_note(ImpactPart *part, int16_t *tone, unsigned now) {
       const SoundEvent *next = cursor->next < cursor->part->count ?
                                cursor->part->events+cursor->next : NULL;
       PitchSlide bend = {event->a,sound->tuning,0,next};
-      play_note(tone+now,part->next-now,pitch(event->a,0,sound->tuning),
+      play_note(tone+now,part->next-now,sample_pitch(event->a,0,sound->tuning),
                 part->level,0,now,voice,next && next->action == SOUND_SLIDE ? &bend : NULL);
     }
     return;
@@ -241,6 +184,10 @@ static void impact(SoundClip *clip, SoundCue cue) {
     parts[2].next = SOUND_RATE/60;
     voices = 3;
   }
+  if(cue == CUE_CRASH) {
+    parts[1].cursor.part = effect_part(1,cue,1);
+    voices = 2;
+  }
   int16_t tones[3][HIT_FRAMES] = {{0}};
   Noise noise = {0x4000,1};
   for(unsigned i = 0; i < HIT_FRAMES; i++) {
@@ -251,7 +198,7 @@ static void impact(SoundClip *clip, SoundCue cue) {
         begin_impact_note(part,tones[v],i);
         if(part->period) noise.period = part->period;
       }
-      if(voices == 1 && part->finished) {
+      if(cue != CUE_SHOCK_HIT && parts[0].finished && (voices == 1 || parts[1].finished)) {
         clip->frames = i;
         return;
       }
@@ -305,16 +252,19 @@ static void beam_melody(SoundClip *clip, SoundCue cue) {
     PitchSlide bend = {event->a,sound->tuning,tune,
                        next && next->action == SOUND_SLIDE ? next : NULL};
     if(next && next->action == SOUND_LOOP) offset++;
-    unsigned end = beam_time(cursor.tick+offset);
+    /* The last dive note sustains through the tie while fading out. */
+    unsigned end = cue == CUE_DIVE && tick ? clip->frames : beam_time(cursor.tick+offset);
     if(end > clip->frames) end = clip->frames;
-    unsigned gain = effect_level(fade ? target : volume,cursor.velocity,10);
+    unsigned gain = effect_level(fade && target > volume ? target : volume,cursor.velocity,10);
     play_note(clip->pcm+start,end-start,0,gain,0,start,voice,&bend);
     if(fade && gain) {
-      for(unsigned i = start; i < end && i-start < fade; i++) {
-        unsigned age = i-start;
+      for(unsigned i = start; i < end; i++) {
+        unsigned age = i-start < fade ? i-start : fade;
         unsigned level = (volume*(fade-age)+target*age)/fade;
         clip->pcm[i] = clip->pcm[i]*(int)effect_level(level,cursor.velocity,10)/(int)gain;
       }
+      volume = target;
+      fade = 0;
     }
   }
 }
@@ -370,6 +320,8 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
     /* Bound looping scores by the longest interval before the game
      * replaces or stops them. Finite scores end on their last beat. */
     switch(cue) {
+      case CUE_DIVE: clip->frames = beam_time(154); break;
+      case CUE_RUSH: clip->frames = 123*SOUND_RATE/60; break;
       case CUE_BEAM_ORB: clip->frames = 66*SOUND_RATE/60; break;
       case CUE_BEAM_FLIGHT: clip->frames = 161*SOUND_RATE/60; break;
       case CUE_BEAM_HIT: clip->frames = beam_time(288); break;
@@ -382,9 +334,9 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
     }
     if(clip->frames) {
       memset(clip->pcm,0,clip->frames*sizeof *clip->pcm);
-      if(cue == CUE_BEAM_ORB || cue == CUE_BEAM_FLIGHT ||
+      if(cue == CUE_DIVE || cue == CUE_BEAM_ORB || cue == CUE_BEAM_FLIGHT ||
          cue == CUE_DODGE || cue == CUE_DEFLECT) beam_melody(clip,cue);
-      if(cue != CUE_BEAM_ORB && cue != CUE_DODGE) beam_noise(clip,cue);
+      if(cue != CUE_DIVE && cue != CUE_BEAM_ORB && cue != CUE_DODGE) beam_noise(clip,cue);
       return;
     }
   }
@@ -392,7 +344,8 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
     charge(clip);
     return;
   }
-  if(bank == 1 && (cue == CUE_SHOCK_HIT || cue == CUE_STRIKE || cue == CUE_HEAVY_STRIKE)) {
+  if(bank == 1 && (cue == CUE_SHOCK_HIT || cue == CUE_CRASH ||
+                   cue == CUE_STRIKE || cue == CUE_HEAVY_STRIKE)) {
     impact(clip,cue);
     return;
   }
@@ -423,7 +376,7 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
         unsigned end = frames(cursor.tick);
         if(!sound || end > CLIP_CAPACITY || frames(start) != clip->frames) return;
         play_note(clip->pcm+clip->frames,end-clip->frames,
-                  pitch(event->a,tune,sound->tuning),effect_level(volume,cursor.velocity,10),
+                  sample_pitch(event->a,tune,sound->tuning),effect_level(volume,cursor.velocity,10),
                   sound->envelope == 0xec ? 160 : 96,clip->frames+clockOffset,voice,NULL);
         clip->frames = end;
         break;
@@ -431,4 +384,38 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
       default: break;
     }
   }
+}
+
+/* The rush loops underneath one contact or dodge. When it ends,
+ * queue just the remaining foreground samples. Both hosts replace
+ * their queued buffer on a command, at 60 video frames per second. */
+const SoundClip *play_sound(SoundPlayer *player, unsigned bank, SoundCue cue, unsigned frame) {
+  SoundClip *out = &player->output;
+  unsigned elapsed = frame-player->started;
+  unsigned skip = elapsed >= 5*60 ? CLIP_CAPACITY : elapsed*SOUND_RATE/60;
+  player->started = frame;
+  if(bank == 1 && cue == CUE_END_RUSH) {
+    SoundClip *tail = &player->foreground;
+    out->frames = tail->frames > skip ? tail->frames-skip : 0;
+    if(out->frames) memcpy(out->pcm,tail->pcm+skip,out->frames*sizeof *out->pcm);
+    tail->frames = 0;
+    player->rushing = false;
+  } else if(bank == 1 && player->rushing && skip < out->frames &&
+            (cue == CUE_DODGE || cue == CUE_STRIKE || cue == CUE_HEAVY_STRIKE)) {
+    SoundClip *hit = &player->foreground;
+    render_sound(hit,bank,cue);
+    unsigned remaining = out->frames-skip;
+    out->frames = hit->frames > remaining ? hit->frames : remaining;
+    for(unsigned i = 0; i < out->frames; i++) {
+      int mixed = i < remaining ? out->pcm[skip+i] : 0;
+      if(i < hit->frames) mixed += hit->pcm[i];
+      out->pcm[i] = mixed < -32768 ? -32768 : mixed > 32767 ? 32767 : mixed;
+    }
+    player->rushing = false;
+  } else {
+    player->foreground.frames = 0;
+    player->rushing = bank == 1 && cue == CUE_RUSH;
+    render_sound(out,bank,cue);
+  }
+  return out;
 }

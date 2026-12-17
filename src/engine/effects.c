@@ -1,4 +1,5 @@
 #include "effects.h"
+#include "score.h"
 
 const uint8_t noise_rates[16] = {
   10,12,14,16,18,20,22,23,24,25,26,27,28,29,30,31
@@ -27,21 +28,6 @@ unsigned effect_level(unsigned volume, unsigned velocity, unsigned pan) {
 }
 
 #define COUNT(a) (sizeof(a)/sizeof(*(a)))
-#define Note(n) {SOUND_NOTE,n,0,0}
-#define Drum(n) {SOUND_DRUM,n,0,0}
-#define Tie {SOUND_TIE,0,0,0}
-#define Rest {SOUND_REST,0,0,0}
-#define Beat(ticks,gate,velocity) {SOUND_BEAT,ticks,gate,velocity}
-#define Ticks(n) {SOUND_TICKS,n,0,0}
-#define InstrumentSlot(n) {SOUND_INSTRUMENT,n,0,0}
-#define Pan(n) {SOUND_PAN,n,0,0}
-#define Volume(n) {SOUND_VOLUME,n,0,0}
-#define Fade(ticks,target) {SOUND_FADE,ticks,target,0}
-#define Tune(n) {SOUND_TUNE,n,0,0}
-#define Vibrato(delay,rate,depth) {SOUND_VIBRATO,delay,rate,depth}
-#define VibratoOff {SOUND_VIBRATO_OFF,0,0,0}
-#define Tremolo(delay,rate,depth) {SOUND_TREMOLO,delay,rate,depth}
-#define Slide(delay,ticks,target) {SOUND_SLIDE,delay,ticks,target}
 #define Stop(padding) {SOUND_STOP,padding,0,0}
 #define Loop(event) {SOUND_LOOP,event,0,0}
 

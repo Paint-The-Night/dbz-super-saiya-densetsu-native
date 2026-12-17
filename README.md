@@ -589,7 +589,24 @@ build-engine/dbz-samples B 5 short-sample.wav
 ```
 
 One-shot sounds play once. Loops sustain for one second at unity pitch.
-These are individual instrument recordings. The [effect sequencer](src/engine/effects.c)
+To audition a complete arrangement, use `music`, the bank, the track
+number and a time limit in seconds (1–600). Bank A contains tracks
+1–14 and bank B contains 1–8. Output is stereo at 32 kHz. Songs
+without loops stop when they finish.
+
+```sh
+build-engine/dbz-samples music A 1 20 field.wav
+build-engine/dbz-samples music B 1 20 battle.wav
+```
+
+The [music player](src/engine/music_audio.c) reads the same
+[bank A](src/engine/music_a.inc) and [bank B](src/engine/music_b.inc)
+scores that rebuild the cartridge. Slides, vibrato and envelopes are
+approximate. The player omits echo and pitch envelopes. These previews
+are available in the sample tool while in-game track selection remains
+unfinished.
+
+The [effect sequencer](src/engine/effects.c)
 provides timed notes and controls for 61 sound effects across both banks.
 The Linux and browser players render cursor movement and confirmation
 from these scores. Press Z at the title to hear the confirmation sound.
@@ -602,8 +619,12 @@ four casts and follows the projectiles through hits, deflections and
 dodges. Taiyōken starts its alternating tones one frame before the rays.
 Basic punches, kicks and several combos now play impact and dodge
 sounds. A guarded downward strike stops after the fifth contact.
-The player mixes in mono. A new effect can interrupt an earlier one.
-Music and most other effects are still missing.
+Chases, charges and double strikes follow the contact sounds through
+the camera cuts. A charge can keep rushing under a dodge or block.
+On a cliff hit the dive and the landing each have their own crash.
+The player mixes in mono. Outside the rush, new effects can interrupt
+earlier ones.
+Automatic music playback and most other effects are still missing.
 See the [effect renderer](src/engine/effect_audio.c),
 [waveforms](src/engine/waveforms.inc), [sample player](src/engine/samples.c)
 and [cartridge audio layout](cartridge/README.md#instrument-banks).
@@ -678,7 +699,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**709,172 bytes come from source.** The build copies 339,404 bytes from
+**732,863 bytes come from source.** The build copies 315,713 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

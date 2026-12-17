@@ -580,7 +580,8 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     }
     if(controls.interact && !controls.leave && accelerate_message(game,game->tick)) return true;
     if(controls.interact || controls.leave) {
-      if(b->beamFrames || b->beamFlightFrames || b->flareFrames)
+      if(b->beamFrames || b->beamFlightFrames || b->flareFrames || b->meleeFrames ||
+         b->impactFrames || b->landingFrames)
         game->soundCue = CUE_STOP;
       bool next = b->beamFlightFrames && continues_after_shockwave(b);
       clear_animations(b);
@@ -618,17 +619,32 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
         if(age == 60 && b->melee.beamImpact == DEAL_DAMAGE) game->soundCue = CUE_SHOCK_HIT;
       }
       return advance_finisher(game,false,false);
-    } else if(b->sceneLoadFrames) b->sceneLoadFrames--;
-    else if(b->meleeFrames) {
+    } else if(b->sceneLoadFrames) {
+      if(!--b->sceneLoadFrames && b->impactFrames && cliff_impact(b->impact.view))
+        game->soundCue = CUE_STOP;
+    } else if(b->meleeFrames) {
       game->soundCue = melee_sound(&b->melee,melee_duration(&b->melee)-b->meleeFrames+1);
-      /* The coastal dive switches into Mode 7 and then reloads the
-       * beach. Both switches blank the screen while art transfers. */
-      if(!--b->meleeFrames && b->impactFrames && b->landingFrames && b->impact.view == EARTH_WATER)
-        b->sceneLoadFrames = 33;
+      /* Entering Mode 7 blanks the screen for the graphics transfer.
+       * Loading the cliff takes six fewer frames than the beach. */
+      if(!--b->meleeFrames && b->impactFrames && b->landingFrames) {
+        if(b->impact.view == EARTH_WATER) b->sceneLoadFrames = 33;
+        if(cliff_impact(b->impact.view)) b->sceneLoadFrames = 27;
+      }
     } else if(b->impactFrames) {
-      if(!--b->impactFrames && b->landingFrames && b->impact.view == EARTH_WATER)
+      bool cliff = cliff_impact(b->impact.view);
+      b->impactFrames--;
+      unsigned age = IMPACT_FRAMES-b->impactFrames;
+      if(cliff && age == 1) game->soundCue = CUE_DIVE;
+      if(cliff && age == 53) game->soundCue = CUE_CRASH;
+      if(!b->impactFrames && b->landingFrames && (cliff || b->impact.view == EARTH_WATER))
         b->sceneLoadFrames = 31;
     } else if(b->landingFrames) {
+      if(cliff_impact(b->impact.view)) {
+        unsigned age = cliff_duration(b->fallingFighter,b->allyTarget)-b->landingFrames+1;
+        bool early = b->allyTarget && (b->melee.move == BODY_CHARGE || b->melee.move == DOUBLE_STRIKE);
+        if(age == 5u-early) game->soundCue = CUE_STOP;
+        if(age == 20u-early) game->soundCue = CUE_CRASH;
+      }
       if(!--b->landingFrames && b->closeUpFrames && b->impact.view == EARTH_WATER)
         b->sceneLoadFrames = 16;
     } else if(b->closeUpFrames) {

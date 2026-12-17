@@ -78,7 +78,9 @@ static const Combination *opening(MeleeMove move) {
     case CLIMBING_STRIKE:
     case DESCENDING_COMBO:
     case DESCENDING_STRIKE: return &combinations[1];
+    case AIR_CHASE: case GUARDED_CHASE: case CHASE_DODGE:
     case CHASE_STRIKE: return &combinations[2];
+    case AIR_DOUBLE_STRIKE: case GUARDED_DOUBLE: case DOUBLE_DODGE:
     case DOUBLE_STRIKE: return &combinations[4];
     default: return &combinations[3];
   }
@@ -99,6 +101,36 @@ SoundCue melee_sound(const MeleeScene *scene, unsigned tick) {
   unsigned finish;
   SoundCue last;
   switch(move) {
+    case AIR_CHARGE: case BODY_CHARGE: case GUARDED_CHARGE: case CHARGE_DODGE:
+      if(tick == 4) return CUE_DODGE;
+      if(tick == 92) return CUE_RUSH;
+      if(move == CHARGE_DODGE) {
+        if(tick == 196u+scene->enemyAttacks) return CUE_DODGE;
+        return tick == 211 ? CUE_END_RUSH : CUE_SILENT;
+      }
+      if(tick == 197u+scene->enemyAttacks) return CUE_HEAVY_STRIKE;
+      return tick == (move == GUARDED_CHARGE ? 215u : 194u) ? CUE_END_RUSH : CUE_SILENT;
+    case AIR_CHASE: case CHASE_STRIKE: case GUARDED_CHASE: case CHASE_DODGE:
+      if(tick == 182 || tick == 200) return CUE_DODGE;
+      finish = move == CHASE_DODGE ? 282+2*scene->enemyAttacks : 285+scene->enemyAttacks;
+      last = move == CHASE_DODGE ? CUE_DODGE : CUE_STRIKE;
+      break;
+    case AIR_DOUBLE_STRIKE: case DOUBLE_STRIKE: case GUARDED_DOUBLE: case DOUBLE_DODGE:
+      if(tick == 146) return CUE_HEAVY_STRIKE;
+      if(tick == 259u-scene->enemyAttacks) return CUE_RUSH;
+      /* A guard sustains the aura through contact. On a hit or
+       * dodge the rush ends before the fighters cross. */
+      if(move == DOUBLE_DODGE) {
+        if(tick == 279u-scene->enemyAttacks) return CUE_END_RUSH;
+        finish = 284;
+        last = CUE_DODGE;
+      } else {
+        bool guard = move == GUARDED_DOUBLE;
+        if(tick == (guard ? 304u : 283u)-scene->enemyAttacks) return CUE_END_RUSH;
+        finish = guard ? 283 : 285-2*scene->enemyAttacks;
+        last = scene->enemyAttacks ? CUE_HEAVY_STRIKE : CUE_STRIKE;
+      }
+      break;
     case FLYING_KICK_DODGE: return tick == 16u+scene->enemyAttacks ? CUE_DODGE : CUE_SILENT;
     case DROP_DODGE: return tick == 15 ? CUE_DODGE : CUE_SILENT;
     case UPWARD_DODGE: case RISING_KICK_DODGE: case LAUNCH_DODGE:
@@ -121,8 +153,13 @@ SoundCue melee_sound(const MeleeScene *scene, unsigned tick) {
       finish = 157; last = CUE_STRIKE; break;
     default: return CUE_SILENT;
   }
-  if(tick == finish && (!melee_is_guard(move) || move == GUARDED_DROP || move == GUARDED_LAUNCH))
-    return last;
+  if(tick == finish) {
+    switch(move) {
+      case GUARDED_COMBO: case GUARDED_SIDE_KICK: case GUARDED_DESCENT:
+      case GUARDED_CLIMB: case GUARDED_RISE: case GUARDED_STRIKE: return CUE_SILENT;
+      default: return last;
+    }
+  }
 
   /* The audio command leads the spark by three frames. In the
    * follow-up replay the enemy starts one frame earlier, reversing

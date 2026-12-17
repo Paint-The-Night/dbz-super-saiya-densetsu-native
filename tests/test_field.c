@@ -3800,6 +3800,65 @@ static void check_melee_sounds(const FieldGame *start) {
   CHECK(!strcmp(digest,"f8b21f931725696d653abc601d42dfb14f108a8dde41f29ce9ddf2ed935b8205"));
 }
 
+/* Compare the pursuit through the last rush stop, then compare each
+ * cliff dive separately from the first blank through the second crash. */
+static void check_pursuit_sounds(const FieldGame *start) {
+  static const unsigned actions[] = {2,6,9,10,11,12};
+  static FieldGame replay;
+  uint8_t commands[6*6*2*310] = {0};
+  unsigned count = 0;
+  for(unsigned a = 0; a < 6; a++) {
+    unsigned action = actions[a];
+    for(unsigned grade = 0; grade <= 5; grade++) {
+      for(unsigned enemy = 0; enemy < 2; enemy++) {
+        replay = *start;
+        FieldBattle *battle = &replay.battle;
+        MeleeScene *scene = &battle->melee;
+        battle->introFrames = 0;
+        scene->enemyAttacks = enemy;
+        scene->grounded = !(action & 1) && action != 2;
+        scene->grade = grade == 5 ? 0 : grade;
+        scene->move = melee_move(action,grade != 5,scene->grade);
+        battle->meleeFrames = melee_duration(scene);
+        for(unsigned tick = 1; tick < 310 && battle->meleeFrames > 1; tick++) {
+          CHECK(step_field_game(&replay,(FieldControls){.direction=FACE_NONE}));
+          commands[count+tick] = replay.soundCue;
+        }
+        count += 310;
+      }
+    }
+  }
+  char digest[65];
+  dbz_sha256(commands,count,digest);
+  CHECK(!strcmp(digest,"904790e7d3df6b83a1288ba52a320344fa1367c88830ce5075b9322af9fa0ccb"));
+
+  static const unsigned cliffs[] = {1,4,6,10,12};
+  for(unsigned a = 0; a < 5; a++) {
+    for(unsigned enemy = 0; enemy < 2; enemy++) {
+      replay = *start;
+      FieldBattle *b = &replay.battle;
+      b->introFrames = 0;
+      b->melee.move = melee_move(cliffs[a],true,4);
+      b->allyTarget = b->melee.enemyAttacks = enemy;
+      b->fallingFighter = enemy ? F_GOKU : F_KAIWAREMAN;
+      b->meleeFrames = 1;
+      b->impact = (ImpactScene){EARTH_CLIFF,STRAIGHT_DOWN};
+      b->impactFrames = IMPACT_FRAMES;
+      b->landingFrames = cliff_duration(b->fallingFighter,enemy);
+      unsigned early = enemy && cliffs[a] >= 10;
+      for(unsigned frame = 0; frame <= 175; frame++) {
+        CHECK(step_field_game(&replay,(FieldControls){.direction=FACE_NONE}));
+        CHECK(!!b->sceneLoadFrames == (frame < 27 || (frame >= 124 && frame < 155)));
+        SoundCue expected = CUE_SILENT;
+        if(frame == 27 || frame == 160-early) expected = CUE_STOP;
+        if(frame == 28) expected = CUE_DIVE;
+        if(frame == 80 || frame == 175-early) expected = CUE_CRASH;
+        CHECK(replay.soundCue == expected);
+      }
+    }
+  }
+}
+
 static void test_attack_transition(void) {
   static FieldGame game;
   CHECK(start_field_game(&game));
@@ -3815,6 +3874,7 @@ static void test_attack_transition(void) {
     .move=DOWNWARD_STRIKE,.stage=EARTH_SEA_STAGE,.grade=4,.damage=37};
   b->meleeFrames = melee_duration(&b->melee);
   check_melee_sounds(&game);
+  check_pursuit_sounds(&game);
   RandomStreams rolls = b->rng;
   check_sequence_input(&game,354,56,"13a534d4e03466ded23cec38b6b8683299f61d1edca3770b217f55add83567b0");
   CHECK(!b->introFrames && !b->meleeFrames && !memcmp(&rolls,&b->rng,sizeof rolls));
@@ -5769,12 +5829,13 @@ static void test_field_battles(void) {
               CHECK(step_field_game(&game,(FieldControls){0}));
             CHECK(!state->meleeFrames && state->impactFrames == IMPACT_FRAMES);
             bool coast = state->landingFrames && state->impact.view == EARTH_WATER;
-            CHECK(state->sceneLoadFrames == (coast ? 33u : 0u));
+            bool cliff = state->landingFrames && cliff_impact(state->impact.view);
+            CHECK(state->sceneLoadFrames == (coast ? 33u : cliff ? 27u : 0u));
             unsigned dive = state->sceneLoadFrames+IMPACT_FRAMES;
             for(unsigned tick = 0; tick < dive; tick++)
               CHECK(step_field_game(&game,(FieldControls){0}));
             CHECK(!state->impactFrames && state->closeUpFrames == queued);
-            CHECK(state->sceneLoadFrames == (coast ? 31u : 0u));
+            CHECK(state->sceneLoadFrames == (coast || cliff ? 31u : 0u));
             while(state->sceneLoadFrames) CHECK(step_field_game(&game,(FieldControls){0}));
             if(state->landingFrames) {
               if(state->allyTarget && state->impact.view == EARTH_CLIFF) partyCliff = true;
@@ -5819,9 +5880,10 @@ static void test_field_battles(void) {
           }
         } else if(state->closeUpFrames && state->closeUp == FLY_GOKU && checked < 2) {
           CHECK(state->last.followedUp && state->closeUpFrames == FOLLOW_UP_FRAMES);
-          /* A technique may still be announcing the attack when its
-           * follow-up is queued. Start the comparison at the close-up. */
-          while(state->introFrames) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+          /* The close-up can be queued during an announcement or
+           * Taiyōken, or a transfer after landing. Compare visible frames. */
+          while(state->introFrames || state->flareFrames || state->sceneLoadFrames)
+            CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
           CHECK(state->closeUpFrames == FOLLOW_UP_FRAMES);
           Encounter before;
           memcpy(&before,fight,sizeof before);

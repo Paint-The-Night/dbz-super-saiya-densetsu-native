@@ -105,10 +105,11 @@ static bool play(FieldGame *game, SDL_AudioDeviceID audio, SDL_Window *window, S
       return false;
     }
     if(audio && game->soundCue) {
-      static SoundClip clip;
-      render_sound(&clip,game->battle.encounter.phase != NO_BATTLE,game->soundCue);
+      static SoundPlayer player;
+      const SoundClip *clip = play_sound(&player,game->battle.encounter.phase != NO_BATTLE,
+                                         game->soundCue,game->tick);
       SDL_ClearQueuedAudio(audio);
-      if(clip.frames) SDL_QueueAudio(audio,clip.pcm,clip.frames*sizeof *clip.pcm);
+      if(clip->frames) SDL_QueueAudio(audio,clip->pcm,clip->frames*sizeof *clip->pcm);
     }
     controls = (FieldControls){0};
     if((noticeUntil && SDL_TICKS_PASSED(SDL_GetTicks(),noticeUntil)) ||

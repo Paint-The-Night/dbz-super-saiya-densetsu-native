@@ -42,16 +42,16 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
   return step_field_game(&game, input);
 }
 
-static SoundClip clip;
+static SoundPlayer player;
 
 const int16_t *field_audio(void) {
   if(!game.soundCue) return NULL;
-  render_sound(&clip,game.battle.encounter.phase != NO_BATTLE,game.soundCue);
+  play_sound(&player,game.battle.encounter.phase != NO_BATTLE,game.soundCue,game.tick);
   game.soundCue = CUE_SILENT;
-  return clip.pcm;
+  return player.output.pcm;
 }
 
-unsigned field_audio_frames(void) { return clip.frames; }
+unsigned field_audio_frames(void) { return player.output.frames; }
 
 unsigned field_location(void) {
   if(game.opening == TITLE_RECAP) return 207;

@@ -284,6 +284,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x201fe, sizeof ending_arc, ending_arc},
     {0x1fb07, 0x3b, NULL},
     {0x1fd64, 0xaa, NULL},
+    {0x2044a, 0x22a, NULL},
     {0x2589d, 0x9a, NULL},
     {0x28403, 0x9c, NULL},
     {0x284e5, 0x2a, NULL},

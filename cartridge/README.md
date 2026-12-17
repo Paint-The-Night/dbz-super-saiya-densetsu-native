@@ -146,6 +146,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:FB07–FB41 | 01FB07–01FB41 | 59 | room_entry.s, check for Vegeta and Zarbon when returning to Namek |
 | $03:FD64–FE0D | 01FD64–01FE0D | 170 | ginyu.s, restore the party for the ship rematch |
 | $04:81FE–827D | 0201FE–02027D | 128 | Flight arc samples used by the closing scene |
+| $04:844A–8673 | 02044A–020673 | 554 | sound.s, bank switching, command and effect queues, SPC700 upload |
 | $04:8A8F–8ABB | 020A8F–020ABB | 45 | Follow-up turn angles |
 | $04:8FC2–8FEE | 020FC2–020FEE | 45 | Speed line colors |
 | $04:8FEF–90FC | 020FEF–0210FC | 270 | Flight drawing, layout and palette selections |
@@ -355,13 +356,17 @@ local cartridge. Only the following regions count toward reconstruction.
 | $18:8000–80D7 | 0C0000–0C00D7 | 216 | Bank A instruments, noise presets, levels and driver transfer header |
 | $18:8D61–8D76 | 0C0D61–0C0D76 | 22 | Bank A pan curve |
 | $18:8DAA–8DC3 | 0C0DAA–0C0DC3 | 26 | Bank A note frequencies |
+| $18:91F8–9213 | 0C11F8–0C1213 | 28 | Bank A song index |
 | $18:9214–9237 | 0C1214–0C1237 | 36 | Bank A sound command index |
+| $18:923D–C392 | 0C123D–0C4392 | 12,630 | Bank A song orders, phrases and channel scores |
 | $18:C393–C63F | 0C4393–0C463F | 685 | Bank A sound effects and cue directory |
 | $18:C640–$19:B8A3 | 0C4640–0CB8A3 | 29,284 | Bank A directory, sample data and transfer framing |
 | $19:B8A4–B97B | 0CB8A4–0CB97B | 216 | Bank B instruments, noise presets, levels and driver transfer header |
 | $19:C605–C61A | 0CC605–0CC61A | 22 | Bank B pan curve |
 | $19:C64E–C667 | 0CC64E–0CC667 | 26 | Bank B note frequencies |
+| $19:CA9C–CAAB | 0CCA9C–0CCAAB | 16 | Bank B song index |
 | $19:CAAC–CB0F | 0CCAAC–0CCB0F | 100 | Bank B sound command index |
+| $19:CB15–F3F3 | 0CCB15–0CF3F3 | 10,463 | Bank B song orders, phrases and channel scores |
 | $19:F3F4–FBA5 | 0CF3F4–0CFBA5 | 1,970 | Bank B sound effects and cue directory |
 | $19:FBA6–$1A:F119 | 0CFBA6–0D7119 | 30,068 | Bank B directory, sample data and transfer framing |
 | $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |
@@ -395,13 +400,22 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 17,179 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 691,929 bytes of C data. The same definitions drive the
+The output contains 17,733 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 715,066 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
 
 ### Instrument banks
+
+The [cartridge sound routines](sound.s) select the upload at $18:8000
+or $19:B8A4 and wait for the boot ROM to echo each transfer counter.
+The sound CPU receives commands on port 0 and effects on port 1. The
+cartridge holds one command and up to eight effects. Repeating an
+effect requires sending zero first. An accepted stop-all request
+clears pending effects. This is the 65816 side of the protocol.
+The portable player renders scores directly in C. It does not run the
+SPC700 firmware or simulate these port handshakes.
 
 The [audio builder](audio.c) emits 59,784 bytes from the same
 [PCM recordings](../src/engine/waveforms.inc) used by the standalone
@@ -413,9 +427,25 @@ The two upload streams put their directories at sound RAM $4E00 and
 $4C00 respectively. Start and loop pointers address the contiguous
 sample buffer in sound RAM. The cartridge splits that buffer at a
 LoROM bank boundary, even within a sample block. Both transfers end
-with a zero count and entry address $0800. Within the driver and music regions
-0C00D8–0C4392 and 0CB97C–0CF3F3, the builder emits both copies of
-the pan curve and pitch scale (96 bytes) and both effect indexes (136 bytes). The rest still comes from the ROM.
+with a zero count and entry address $0800.
+
+The [music packer](audio.c) writes 23,137 bytes of song indexes and
+scores. It computes the sound RAM address of every phrase and every
+active channel from the event lengths. There are 99 distinct phrases
+across 22 tracks. Each phrase has eight channel slots, with a zero
+address for an unused slot. Across all phrases 686 slots carry music.
+The [music test](../tests/test_music.c) checks every active voice
+against the duration of its lead channel.
+
+In the [song order](../src/engine/music.c), Play selects a phrase by
+number. Repeat gives the number of jumps and the destination step.
+The sound driver decrements the counter before testing its sign, so
+255 repeats indefinitely. Track B08 plays the opening three times
+and later loops its last phrase. The C renderer advances the tempo
+counter at 500 Hz, keeping fractional ticks between output buffers.
+The cartridge build also supplies both pan and pitch tables (96 bytes)
+and effect indexes (136 bytes). The SPC700 executable itself still
+comes from the input image.
 
 The builder also emits 2,655 bytes from the [effect scores](../src/engine/effects.c).
 Bank A has 18 commands. Bank B has 50, including five silent commands
@@ -459,8 +489,29 @@ Clear the flight flag for 15 and 20. Test grades 0, 2, 4 and a miss,
 each on offense then defense. Record commands 4, 28 and 29 at $2141
 over the first 178 frames of each shot, padding shorter shots with
 silence. The 96 shots contain 336 starts. The field test hashes one
-byte per frame, with zero for silence. Pursuits and later camera cuts
-still need separate sound comparisons.
+byte per frame, with zero for silence. The pursuit test repeats this for
+actions 2, 6, 9, 10, 11 and 12, changing the flight flag for the ground
+variants 6, 10 and 12. Compare grades 0 through 4 then a miss, on
+offense then defense. Include the first 310 frames of each melee shot
+and pad with silence once it ends. These 72 replays send 552 commands
+including the noise loop (14) and its stop ($8E).
+
+On a missed body charge the rush begins at frame 92 relative to the
+shot. A dodge starts at 196 on offense or 197 on defense. The rush
+ends at 211. The [mixer](../src/engine/effect_audio.c) keeps the
+unplayed part of the dodge when it removes the rush. A guarded
+double strike also overlaps, with the impact at 283 and the stop
+at 304 on offense or 303 on defense. The timing assumes 60 Hz.
+The portable noise phase and note envelopes remain approximate.
+
+For the cliff comparison use actions 1, 4, 6, 10 and 12 at grade 4
+with the flight flag clear. Count from the first blank frame after
+the melee. The screen is blank for frames 0–26 and 124–154. Command
+$80 clears effects at frame 27. The pitch slide (17) starts at 28
+and the first crash (31) at 80. At the cliff another $80 and 31
+arrive at frames 160 and 175. Both arrive a frame earlier when
+Kaiwareman attacks Goku with action 10 or 12. Other fighters and
+backgrounds still need comparisons.
 
 The Shōgekiha replay in `tests/technique.inputs` sends battle commands
 7, $87, 8 and 29 on frames 4576, 4729, 4731 and 4732. The player stops
