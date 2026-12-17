@@ -55,7 +55,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(!gravity_group(group) && foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
   }
   b->held = game->field.player.facing;
-  b->impactFrames = b->splashFrames = b->closeUpFrames = 0;
+  b->impactFrames = b->landingFrames = b->closeUpFrames = 0;
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
   return true;
 }
@@ -105,13 +105,18 @@ static void queue_impact(FieldGame *game, unsigned sample) {
                                  game->field.player.flying,sample);
   b->impact = impact_scene(field,surface,action,sample%2 != 0);
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
-  if(b->impact.view == EARTH_WATER && ally && b->last.target < ENEMY_SLOTS) {
+  if(ally && b->last.target < ENEMY_SLOTS) {
+    const Terrain *map = &game->terrain.map;
+    WorldPoint position = game->field.player.position;
+    unsigned x = position.x/256, y = position.y/256;
+    if(map->indoors || x >= map->width || y >= map->height) return;
+    b->landingStage = landing_stage(b->impact.view,map->layout[y*map->width+x]);
     unsigned fighter = battle->enemies.slots[b->last.target].type;
-    unsigned duration = splash_duration(fighter);
-    if(duration &&
-       load_chase_tiles(&game->pursuit.tiles) && load_splash_tiles(&b->splash)) {
+    unsigned duration = landing_duration(fighter);
+    if(duration && b->landingStage != LANDING_STAGES &&
+       load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&b->landing)) {
       b->fallingFighter = fighter;
-      b->splashFrames = duration;
+      b->landingFrames = duration;
     }
   }
 }
@@ -158,10 +163,10 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   game->tick++;
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
-  if(b->impactFrames || b->splashFrames || b->closeUpFrames) {
-    if(controls.interact || controls.leave) b->impactFrames = b->splashFrames = b->closeUpFrames = 0;
+  if(b->impactFrames || b->landingFrames || b->closeUpFrames) {
+    if(controls.interact || controls.leave) b->impactFrames = b->landingFrames = b->closeUpFrames = 0;
     else if(b->impactFrames) b->impactFrames--;
-    else if(b->splashFrames) b->splashFrames--;
+    else if(b->landingFrames) b->landingFrames--;
     else b->closeUpFrames--;
     if(!controls.interact) return true;
   }

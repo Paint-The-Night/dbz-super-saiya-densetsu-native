@@ -98,24 +98,35 @@ and samples every combination of seven views and three camera paths.
 The additional reference captures change the view and camera path
 at the start of the animation. Some combinations are test cases only.
 
-Over Earth water, an ally’s heavy hit can send the enemy into the sea.
-`src/engine/splash.c` draws the two coastal layers, the falling fighter
-and shadow, then a mirrored spray whose colors cycle independently of
-its shape. The text box uses the target’s name, portrait and rolled
-damage. The player skips the black loading intervals between the dive,
-splash and follow-up. The timing of the text advance follows the recorded
-confirm pulses. Other landing surfaces and the reverse shot when the
-enemy attacks remain to be reconstructed.
+After the dive, a heavy hit by an ally can send the enemy into the
+ground or sea. `src/engine/landing.c` selects the Earth plains or ocean,
+or one of four landscapes on Namek. The original map page number selects
+the terrain on Namek before the engine resolves shared map artwork.
+The falling fighter casts a shadow. The first burst of debris is common
+to all six scenes, then the effect expands into a dust cloud or water
+spray. The text box uses the target’s name, portrait and rolled damage.
+
+The portable player skips the black loading intervals between the dive,
+landing and follow-up. The timing of the text advance follows the recorded
+confirm pulses. Cliff impacts, King Kai’s planet and the reverse shot
+when the enemy attacks remain to be reconstructed.
 
 Entry four of each fighter sheet selects the falling drawing. Piccolo
 and Nail share the first block, while Appule and Cui share the second.
 The 28 drawings cover 91 fighter records, including forms and recolors.
 The first camera movement can begin partway down the screen. Its scanline
 and the extra frame needed for some poses are stored with the tile
-positions in `src/engine/splash_art.inc`.
+positions in `src/engine/landing_art.inc`.
 
 The field test checks all 193 frames of Kaiwareman taking 37 damage
-against frames 4855–5047 of the same recording. To check other targets,
+against frames 4855–5047 of the same recording. To check each landscape,
+set $01E7 after frame 4291, before the battle loads its graphics. Values
+0 and 4 select Earth land and water. Values 1 and 5 select Namek land
+and water. For Namek land, set $0D51 to page 0, 21 or 2 for the shore,
+hills or rocky terrain. The test checks all 193 visible landing frames
+for each of these six settings, ending before the next action.
+
+To check other targets,
 change the enemy identity at $1441 and $1460 before frame 4823, keeping
 the damage and input timing fixed. Compare from the first visible
 coastal frame. The test samples 11 frames per record from these captures.

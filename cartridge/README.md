@@ -195,8 +195,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0A:839C–84FB | 05039C–0504FB | 352 | Upper sky |
 | $0A:86DA–890D | 0506DA–05090D | 564 | Sky, left |
 | $0A:890E–8B16 | 05090E–050B16 | 521 | Sky, right |
+| $0A:8B17–8FBF | 050B17–050FBF | 1,193 | Namek hills, two sky layouts |
+| $0A:8FC0–937B | 050FC0–05137B | 956 | Namek rocky terrain, two foregrounds |
+| $0A:937C–9801 | 05137C–051801 | 1,158 | Namek rocky terrain, two sky layouts |
 | $0A:A096–A1F7 | 052096–0521F7 | 354 | Islands, left |
 | $0A:A1F8–A350 | 0521F8–052350 | 345 | Islands, right |
+| $0A:A351–A742 | 052351–052742 | 1,010 | Namek sea, two sky layouts |
+| $0A:C35F–C71A | 05435F–05471A | 956 | Earth plains, two foregrounds |
+| $0A:C71B–CB62 | 05471B–054B62 | 1,096 | Earth plains, two sky layouts |
 | $0A:CDE1–D00A | 054DE1–05500A | 554 | Coastal sky, left |
 | $0A:D00B–D1F0 | 05500B–0551F0 | 486 | Coastal sky, right |
 | $0A:D200–D3B6 | 055200–0553B6 | 439 | Launch sky layout |
@@ -219,11 +225,15 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0F:A241–B5C1 | 07A241–07B5C1 | 4,993 | Field sheets 8–17 |
 | $0F:B5D5–C8C9 | 07B5D5–07C8C9 | 4,853 | Field sheets 18–28 |
 | $0F:C8CF–D72E | 07C8CF–07D72E | 3,680 | Field sheets 29–37 |
-| $10:87FD–881C | 0807FD–08081C | 32 | Four spray palettes |
+| $10:87BD–87DC | 0807BD–0807DC | 32 | Dust cloud palettes |
+| $10:87DD–87FC | 0807DD–0807FC | 32 | Namek spray palettes |
+| $10:87FD–881C | 0807FD–08081C | 32 | Earth spray palettes |
 | $11:C000–CC44 | 08C000–08CC44 | 3,141 | 256 shoreline tiles |
 | $11:CC45–D690 | 08CC45–08D690 | 2,636 | 243 sky tiles |
 | $11:E400–E43F | 08E400–08E43F | 64 | Shoreline colors |
+| $11:E440–E47F | 08E440–08E47F | 64 | Namek island colors |
 | $11:E640–E67F | 08E640–08E67F | 64 | Cloud colors |
+| $11:E840–E87F | 08E840–08E87F | 64 | Earth plains colors |
 | $11:E880–E8BF | 08E880–08E8BF | 64 | Coastal sky colors |
 | $11:E940–E97F | 08E940–08E97F | 64 | Island colors |
 | $11:EA00–FFFF | 08EA00–08FFFF | 5,632 | Field palette schemes 0–21 |
@@ -245,6 +255,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1C:821F–8233 | 0E021F–0E0233 | 21 | Seven Goku pose pointers |
 | $1C:9000–91BD | 0E1000–0E11BD | 446 | Flying Goku on Snake Way |
 | $1C:A920–B6C5 | 0E2920–0E36C5 | 3,494 | Compressed Goku poses for the recap |
+| $1D:85F1–8608 | 0E85F1–0E8608 | 24 | Battle landscape pointers for the Namek shore |
+| $1D:8621–8638 | 0E8621–0E8638 | 24 | Battle landscape pointers for the Namek hills |
+| $1D:8651–8668 | 0E8651–0E8668 | 24 | Battle landscape pointers for rocky Namek terrain |
+| $1D:8681–8698 | 0E8681–0E8698 | 24 | Battle landscape pointers for the Namek sea |
+| $1D:8699–86B0 | 0E8699–0E86B0 | 24 | Battle landscape pointers for the Earth plains |
+| $1D:86C9–86E0 | 0E86C9–0E86E0 | 24 | Battle landscape pointers for the Earth sea |
 | $1D:8C67–8CCF | 0E8C67–0E8CCF | 105 | Fighter to flight drawing and palette selection |
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
 | $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
@@ -261,7 +277,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 11,678 | 30 compressed falling blocks containing 490 tiles |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 356,502 bytes produced by C. The same definitions drive the
+header and vector bytes, and 363,207 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

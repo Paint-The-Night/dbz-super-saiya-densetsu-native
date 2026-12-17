@@ -1,4 +1,4 @@
-#include "splash.h"
+#include "landing.h"
 #include "battle_screen.h"
 #include "portraits.h"
 #include "graphics.h"
@@ -13,7 +13,36 @@ typedef struct {
   bool wideShadow;
   EnemyPosition tiles[MAX_BLOCK_TILES];
 } FallLayout;
-#include "splash_art.inc"
+#include "landing_art.inc"
+
+typedef struct {
+  const uint16_t (*ground)[32], (*sky)[32];
+  const uint16_t *groundPalette, *skyPalette, *effectPalette;
+} LandingArt;
+
+static const LandingArt stages[LANDING_STAGES] = {
+  [EARTH_SEA_STAGE] = {islandsEast,horizonEast,islandColors,coastalSkyColors,sprayColors},
+  [EARTH_PLAIN_STAGE] = {earthPlainEast,earthSkyEast,earthPlainColors,coastalSkyColors,dustColors},
+  [NAMEK_SEA_STAGE] = {islandsEast,namekSeaEast,namekIslandColors,skyColors,namekSprayColors},
+  [NAMEK_SHORE_STAGE] = {shoreRight,skyRight,shoreColors,skyColors,dustColors},
+  [NAMEK_HILL_STAGE] = {shoreRight,namekHillEast,shoreColors,skyColors,dustColors},
+  [NAMEK_ROCK_STAGE] = {namekPlainEast,namekRockEast,shoreColors,skyColors,dustColors}
+};
+
+/* $05:9A09 uses the original map page number before shared pages are resolved. */
+LandingStage landing_stage(ImpactView view, unsigned page) {
+  switch(view) {
+    case EARTH_WATER: return EARTH_SEA_STAGE;
+    case EARTH_LAND: return EARTH_PLAIN_STAGE;
+    case NAMEK_WATER: return NAMEK_SEA_STAGE;
+    case NAMEK_LAND:
+      if(page == 2 || page == 23 || (page >= 26 && page <= 29) ||
+         (page >= 31 && page <= 40) || page == 87) return NAMEK_ROCK_STAGE;
+      if(page == 21 || page == 22 || page == 25 || page == 30) return NAMEK_HILL_STAGE;
+      return NAMEK_SHORE_STAGE;
+    default: return LANDING_STAGES;
+  }
+}
 
 static unsigned fall_sheet(unsigned fighter) {
   if(fighter >= REV1_ENEMIES || !fighter_sprites[fighter].colors) return SHEET_COUNT;
@@ -23,7 +52,7 @@ static unsigned fall_sheet(unsigned fighter) {
   return sheet;
 }
 
-unsigned splash_duration(unsigned fighter) {
+unsigned landing_duration(unsigned fighter) {
   unsigned sheet = fall_sheet(fighter);
   if(sheet >= SHEET_COUNT || !fallLayouts[sheet].count) return 0;
   NameBuffer storage;
@@ -36,13 +65,13 @@ unsigned splash_duration(unsigned fighter) {
   return length <= 6 ? 193 : 193+length-6;
 }
 
-bool load_splash_tiles(SplashTiles *tiles) {
+bool load_landing_tiles(LandingTiles *tiles) {
   return load_strips(tiles->debris,288,4,debris,36) &&
          load_strips(tiles->shadow,2,4,shadow,1);
 }
 
-static void draw_coast(uint8_t screen[][256][3], const ChaseTiles *coast,
-                       unsigned tick, unsigned scrollLine, unsigned farLine) {
+static void draw_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
+                       const LandingArt *art, unsigned tick, unsigned scrollLine, unsigned farLine) {
   unsigned shake = ((tick >= 34 && tick < 45) || (tick >= 57 && tick < 67) ||
                     (tick >= 71 && tick < 75) || (tick >= 79 && tick < 83)) ? 2 : 0;
   for(unsigned y = 0; y < 168; y++) {
@@ -50,15 +79,15 @@ static void draw_coast(uint8_t screen[][256][3], const ChaseTiles *coast,
     unsigned near = (y+256-(tick == 0 || (tick == 1 && y < scrollLine) ? 13 : 8)-shake)%256;
     unsigned far = (y+(tick == 0 || (tick == 1 && y < farLine) ? 332 : tick <= 2 ? 338 : 344)-shake)%256;
     for(unsigned x = 0; x < 256; x++) {
-      unsigned ink = near < 168 ? landscape_ink(coast->shore,islandsEast[near/8][x/8],x,near) : 0;
-      unsigned color = ink ? islandColors[ink] :
-          coastalSkyColors[landscape_ink(coast->sky,horizonEast[far/8][x/8],x,far)];
+      unsigned ink = near < 168 ? landscape_ink(coast->shore,art->ground[near/8][x/8],x,near) : 0;
+      unsigned color = ink ? art->groundPalette[ink] :
+          art->skyPalette[landscape_ink(coast->sky,art->sky[far/8][x/8],x,far)];
       color_pixel(screen[y][x],y ? color : 0);
     }
   }
 }
 
-static bool draw_fall(uint8_t screen[][256][3], const SplashTiles *tiles,
+static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
                       unsigned fighter, unsigned sheet, int tick) {
   const FallLayout *layout = &fallLayouts[sheet];
   const FighterPose *pose = &falling_poses[sheet];
@@ -102,7 +131,7 @@ static bool draw_fall(uint8_t screen[][256][3], const SplashTiles *tiles,
   return true;
 }
 
-static unsigned spray_palette(unsigned tick) {
+static unsigned effect_palette(unsigned tick) {
   if(tick >= 96) return 1;
   if(tick >= 65) return (3+(tick-65)/2)%4;
   if(tick >= 57) return 2;
@@ -112,18 +141,21 @@ static unsigned spray_palette(unsigned tick) {
   return tick >= 34 ? 2 : 1;
 }
 
-static void draw_spray(uint8_t screen[][256][3], const SplashTiles *tiles, unsigned tick) {
+static void draw_debris(uint8_t screen[][256][3], const LandingTiles *tiles,
+                        const LandingArt *art, unsigned tick) {
   unsigned phase = tick >= 57 ? 3 : (tick-27)/10;
-  const uint16_t *colors = sprayColors+4*spray_palette(tick);
-  for(unsigned y = 0; y < 120; y++)
-    for(unsigned x = 0; x < 40; x++) {
-      unsigned tile = spray[phase][y/8][x/8];
+  const uint16_t *colors = art->effectPalette+4*effect_palette(tick);
+  bool cloud = phase && art->effectPalette == dustColors;
+  unsigned width = cloud ? 96 : 40, top = cloud ? 16 : 40, height = cloud ? 152 : 120;
+  for(unsigned y = 0; y < height; y++)
+    for(unsigned x = 0; x < width; x++) {
+      unsigned tile = cloud ? dust[phase-1][y/8][x/8] : spray[phase][y/8][x/8];
       /* Two shared slots have been overwritten by the time the plume breaks. */
       if(!tile || tile == 256) continue;
       unsigned ink = tile == 258 ? 2 : tiles->debris[tile][y%8][x%8];
       if(ink) {
-        color_pixel(screen[y+40][88+x],colors[ink]);
-        color_pixel(screen[y+40][167-x],colors[ink]);
+        color_pixel(screen[y+top][128-width+x],colors[ink]);
+        color_pixel(screen[y+top][127+width-x],colors[ink]);
       }
     }
 }
@@ -164,19 +196,21 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
   return true;
 }
 
-bool draw_splash(uint8_t screen[][256][3], const ChaseTiles *coast, const SplashTiles *tiles,
-                 const TextFont *font, unsigned fighter, unsigned damage, unsigned tick) {
-  unsigned duration = splash_duration(fighter);
-  if(tick >= duration) return false;
+bool draw_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                 const TextFont *font, LandingStage stage, unsigned fighter,
+                  unsigned damage, unsigned tick) {
+  unsigned duration = landing_duration(fighter);
+  if(tick >= duration || (unsigned)stage >= LANDING_STAGES) return false;
+  const LandingArt *art = &stages[stage];
   bool message = tick < duration-9;
   unsigned sheet = fall_sheet(fighter);
   const FallLayout *layout = &fallLayouts[sheet];
   if(tick >= layout->delay) tick -= layout->delay;
   /* The later Gohan record switches scroll two lines later. */
   unsigned line = fighter == F_GOHAN102 ? 108 : layout->scrollLine;
-  draw_coast(screen,coast,tick,line,line+(layout->delay ? 0 : 1));
+  draw_landscape(screen,coast,art,tick,line,line+(layout->delay ? 0 : 1));
   if(tick <= 24 && !draw_fall(screen,tiles,fighter,sheet,tick)) return false;
-  if(tick >= 27) draw_spray(screen,tiles,tick);
+  if(tick >= 27) draw_debris(screen,tiles,art,tick);
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(tick >= 106 && message &&

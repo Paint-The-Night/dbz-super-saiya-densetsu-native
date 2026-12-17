@@ -3,7 +3,7 @@
 #include "engine/cast.h"
 #include "engine/flyers.h"
 #include "engine/impact.h"
-#include "engine/splash.h"
+#include "engine/landing.h"
 #include "engine/recap.h"
 #include "engine/save.h"
 #include "engine/chase.h"
@@ -57,8 +57,9 @@ typedef struct {
   TurnResult last;
   ImpactScene impact;
   unsigned impactFrames;
-  SplashTiles splash;
-  unsigned splashFrames, fallingFighter;
+  LandingTiles landing;
+  LandingStage landingStage;
+  unsigned landingFrames, fallingFighter;
   Flyer closeUp;
   unsigned closeUpFrames;
   bool resolved, canUndo, rejected, failedEscape;
