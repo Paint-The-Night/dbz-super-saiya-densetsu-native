@@ -1721,6 +1721,7 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
+  game->menuSound = CUE_SILENT;
   if(game->opening) {
     step_opening(game, controls);
     return true;
@@ -1786,8 +1787,15 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))
     game->tick++;
-  if(game->talk.visible && game->talk.prompt != READING) return step_prompt(game, controls);
-  if(game->talk.visible) return !controls.interact || show_page(game);
+  if(game->talk.visible) {
+    if(controls.interact) game->menuSound = CUE_CONFIRM;
+    if(game->talk.prompt == READING) return !controls.interact || show_page(game);
+    unsigned selection = game->talk.selection;
+    bool ok = step_prompt(game, controls);
+    if(!controls.interact && !controls.leave && selection != game->talk.selection)
+      game->menuSound = CUE_MOVE;
+    return ok;
+  }
   if(game->event.active && (!fighting || game->event.intro.active)) return step_field_event(game);
   FieldState *field = &game->field;
   if(game->boulder.phase == BOULDER_HIT || game->boulder.phase == BOULDER_RECOVER) {
@@ -1795,7 +1803,13 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
                        game->battle.party.heroes, game->flags);
     return true;
   }
-  if(game->bag.mode != BAG_CLOSED) return step_bag(game, controls);
+  if(game->bag.mode != BAG_CLOSED) {
+    unsigned slot = game->bag.slot, hero = game->bag.hero;
+    bool ok = step_bag(game, controls);
+    if(controls.interact) game->menuSound = CUE_CONFIRM;
+    else if(slot != game->bag.slot || hero != game->bag.hero) game->menuSound = CUE_MOVE;
+    return ok;
+  }
   if(controls.cards && (fighting || !field->animating)) {
     game->bag.mode = BAG_BROWSE;
     game->bag.held = held;

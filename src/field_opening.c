@@ -48,6 +48,7 @@ void step_opening(FieldGame *game, FieldControls controls) {
       break;
     case TITLE_SCREEN:
       if(controls.interact) {
+        game->menuSound = CUE_CONFIRM;
         game->opening = RADITZ_ARRIVES;
         game->openingTick = 0;
       } else if(game->openingTick == 512) {
@@ -74,6 +75,7 @@ void step_opening(FieldGame *game, FieldControls controls) {
     case OPENING_STORY:
       game->openingTick %= DURATION(hover);
       if(controls.interact) {
+        game->menuSound = CUE_CONFIRM;
         game->pageTick = 0;
         if(++game->openingPage == 3) {
           game->opening = RADITZ_DEPARTS;

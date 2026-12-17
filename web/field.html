@@ -70,7 +70,32 @@ const keys={ArrowUp:1,ArrowDown:2,ArrowLeft:4,ArrowRight:8,KeyZ:16,Space:16,Ente
   KeyX:32,Backspace:32,KeyC:64,KeyF:128,KeyA:256,KeyR:512,ShiftLeft:1024,ShiftRight:1024};
 const buttons=[...document.querySelectorAll('[data-bit]')], inputs=new Map();
 let api, held=0, pressed=0, released=0, paused=false, last=0, credit=0, place=-1;
+let audio, playing;
+function enableAudio(){
+  if(!globalThis.AudioContext)return;
+  try{
+    audio ??= new AudioContext();
+    if(audio.state==='suspended')audio.resume().catch(()=>{});
+  }catch{audio=null}
+}
+function playCue(){
+  if(!audio)return;
+  const address=api.field_audio();
+  if(!address)return;
+  const length=api.field_audio_frames();
+  if(!length)return;
+  const pcm=new Int16Array(api.memory.buffer,address,length);
+  const clip=audio.createBuffer(1,length,32000);
+  const channel=clip.getChannelData(0);
+  for(let i=0;i<length;i++)channel[i]=pcm[i]/32768;
+  playing?.stop();
+  playing=audio.createBufferSource();
+  playing.buffer=clip;
+  playing.connect(audio.destination);
+  playing.start();
+}
 function updateInput(id,bit){
+  if(bit && !paused)enableAudio();
   if(bit && !paused) inputs.set(id,bit); else inputs.delete(id);
   let next=0;
   for(const b of inputs.values()) next|=b;
@@ -78,6 +103,7 @@ function updateInput(id,bit){
   for(const b of buttons) b.classList.toggle('on',!!(held & Number(b.dataset.bit)));
 }
 function pause(value){
+  playing?.stop();playing=null;
   paused=value; inputs.clear(); updateInput(null,0); pressed=0;
   el('pause').textContent=value?'Resume':'Pause';
   el('status').textContent=value?'Paused':'';
@@ -225,6 +251,7 @@ function frame(now){
     let changed=false;
     while(credit>=1000/60){
       if(!api.field_step(held,pressed,released))return fail(Error('Field update failed. Reload the page to restart.'));
+      playCue();
       credit-=1000/60;pressed=released=0;changed=true;
     }
     if(changed)draw();

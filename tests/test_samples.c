@@ -1,4 +1,5 @@
 #include "engine/samples.h"
+#include "engine/menu_audio.h"
 #include "rom.h"
 #include <stdio.h>
 #include <string.h>
@@ -42,6 +43,32 @@ int main(void) {
   CHECK(used == sizeof reference);
   dbz_sha256(reference,used,digest);
   CHECK(!strcmp(digest,"e1ba50cef5e70322963cd44afcb6830cf65b7772254a6515783348ca1e3adb17"));
+  /* Run each Rev 1 bank for 102400 APU cycles before sending the cue.
+   * Compare channel 7, after voice volume and before the master mix,
+   * from frame 464 up to the first release envelope change. */
+  MenuClip clip;
+  used = 0;
+  for(unsigned cue = CUE_MOVE; cue <= CUE_CONFIRM; cue++) {
+    for(unsigned bank = 0; bank < SAMPLE_BANKS; bank++) {
+      render_menu_sound(&clip,bank,cue);
+      CHECK(clip.frames == (cue == CUE_MOVE ? 5120 : 8960));
+      for(unsigned j = 0; j < 243; j++) {
+        reference[used++] = (uint8_t)clip.pcm[j];
+        reference[used++] = (uint16_t)clip.pcm[j]>>8;
+      }
+      for(unsigned start = 0; start < clip.frames; start += 1280) {
+        bool audible = false;
+        for(unsigned j = start; j < start+1280; j++) audible |= clip.pcm[j] != 0;
+        CHECK(audible);
+      }
+    }
+  }
+  dbz_sha256(reference,used,digest);
+  CHECK(!strcmp(digest,"78df09357f631321c8a843fb60a9292486cbc7207f0ade517b10f6a8cfe40234"));
+  render_menu_sound(&clip,2,CUE_MOVE);
+  CHECK(!clip.frames);
+  render_menu_sound(&clip,0,CUE_SILENT);
+  CHECK(!clip.frames);
   int16_t odd[BRR_FRAMES] = {1};
   Instrument invalid = {.pcm=odd,.blocks=1};
   CHECK(!encode_sample(&invalid,packed,sizeof packed));

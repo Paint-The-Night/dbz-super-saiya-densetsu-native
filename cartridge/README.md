@@ -415,8 +415,18 @@ The builder recalculates each pointer and resolves loops by event index.
 The [sequencer test](../tests/test_effects.c) walks all 94 referenced parts.
 It checks note spacing and velocity changes in cue 1 and verifies that
 bank B cue 55 repeats the final note without replaying the opening slide.
-Timing is in driver ticks. Rendering those events to stereo samples and
-connecting them to the field player remain separate steps.
+Timing is in driver ticks. The [menu renderer](../src/engine/menu_audio.c)
+plays cues 1 and 2 at 32 kHz, with one centered voice. It interpolates
+the note scale, applies the bank tuning and wraps pitch to 14 bits.
+It uses Gaussian interpolation with the coefficients from
+[LakeSnes](../third_party/lakesnes/LICENSE.txt).
+
+The sample test compares the first 243 frames of each of the four
+variants with voice 7 of the original sound driver after 100 ms of idle
+time. These frames cover the attack and initial sustain. The renderer
+uses 75 ticks per second and a one-tick release window. The original
+driver schedules changes around other work, so later note boundaries
+and release timing can differ. No music or echo is mixed in.
 
 The [encoder](../src/engine/samples.c) tests all four BRR predictors
 against each group of 16 PCM values. It chooses the largest exact

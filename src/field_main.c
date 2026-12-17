@@ -45,7 +45,7 @@ static const char *access_slot(FieldGame *game, unsigned slot, bool save) {
   return "Saved";
 }
 
-static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SDL_Texture *texture) {
+static bool play(FieldGame *game, SDL_AudioDeviceID audio, SDL_Window *window, SDL_Renderer *renderer, SDL_Texture *texture) {
   static FieldScreen screen;
   Uint64 frequency = SDL_GetPerformanceFrequency();
   Uint64 next = SDL_GetPerformanceCounter();
@@ -66,6 +66,7 @@ static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SD
         if(key >= SDLK_1 && key <= SDLK_3) slot = key-SDLK_1;
         else {
           message = access_slot(game,slot,key == SDLK_F5);
+          if(audio) SDL_ClearQueuedAudio(audio);
           controls = (FieldControls){0};
           opening = game->opening != PLAYING;
           inBattle = game->battle.encounter.phase != NO_BATTLE;
@@ -102,6 +103,12 @@ static bool play(FieldGame *game, SDL_Window *window, SDL_Renderer *renderer, SD
     if(!step_field_game(game, controls) || !render_field_game(game, screen)) {
       fprintf(stderr, "Field update failed in building %d at frame %u\n", game->building, game->tick);
       return false;
+    }
+    if(audio && game->menuSound) {
+      MenuClip clip;
+      render_menu_sound(&clip,game->battle.encounter.phase != NO_BATTLE,game->menuSound);
+      SDL_ClearQueuedAudio(audio);
+      SDL_QueueAudio(audio,clip.pcm,clip.frames*sizeof *clip.pcm);
     }
     controls = (FieldControls){0};
     if((noticeUntil && SDL_TICKS_PASSED(SDL_GetTicks(),noticeUntil)) ||
@@ -144,7 +151,14 @@ int main(int argc, char **argv) {
       texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING,
                                   FIELD_WIDTH, FIELD_HEIGHT);
   }
-  bool ok = texture && play(&game, window, renderer, texture);
+  SDL_AudioDeviceID audio = 0;
+  if(texture && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
+    SDL_AudioSpec spec = {.freq=MENU_RATE,.format=AUDIO_S16SYS,.channels=1,.samples=512};
+    audio = SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
+    if(audio) SDL_PauseAudioDevice(audio,0);
+  }
+  bool ok = texture && play(&game, audio, window, renderer, texture);
+  if(audio) SDL_CloseAudioDevice(audio);
   if(!ok) fprintf(stderr, "Field player stopped. %s\n", SDL_GetError());
   if(texture) SDL_DestroyTexture(texture);
   if(renderer) SDL_DestroyRenderer(renderer);

@@ -702,6 +702,8 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
 
   if(!moved && !controls.interact && !controls.leave && !controls.autoFight && !controls.escape)
     return true;
+  if(controls.interact) game->menuSound = CUE_CONFIRM;
+  else if(moved) game->menuSound = CUE_MOVE;
   b->rejected = b->failedEscape = false;
   if(controls.leave && b->canUndo) {
     *battle = b->beforeSelection;

@@ -426,7 +426,7 @@ Press Z after the result to return to the room.
 
 The opening leads to Kame House on Earth. Field text is Japanese.
 The English command panel and turn timing are provisional. Other support
-card effects, most battle animations, audio and some story events are still missing. Locations beyond Kame House can require
+card effects, most battle animations, music, most effects and some story events are still missing. Locations beyond Kame House can require
 unconnected scenes or services.
 See [field player checks](docs/portable.md#standalone-field-player).
 
@@ -591,8 +591,10 @@ build-engine/dbz-samples B 5 short-sample.wav
 One-shot sounds play once. Loops sustain for one second at unity pitch.
 These are individual instrument recordings. The [effect sequencer](src/engine/effects.c)
 provides timed notes and controls for 61 sound effects across both banks.
-The portable field player
-still lacks music sequencing, effects playback and mixing. See the
+The Linux and browser players render cursor movement and confirmation
+from these scores. Press Z at the title to hear the confirmation sound.
+Battle menus use the second instrument bank. Music, simultaneous voices
+and the other effects are still missing. See the [menu renderer](src/engine/menu_audio.c),
 [waveforms](src/engine/waveforms.inc), [sample player](src/engine/samples.c)
 and [cartridge audio layout](cartridge/README.md#instrument-banks).
 

@@ -42,6 +42,17 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
   return step_field_game(&game, input);
 }
 
+static MenuClip clip;
+
+const int16_t *field_audio(void) {
+  if(!game.menuSound) return NULL;
+  render_menu_sound(&clip,game.battle.encounter.phase != NO_BATTLE,game.menuSound);
+  game.menuSound = CUE_SILENT;
+  return clip.pcm;
+}
+
+unsigned field_audio_frames(void) { return clip.frames; }
+
 unsigned field_location(void) {
   if(game.opening == TITLE_RECAP) return 207;
   if(game.opening == CLOUD_FLIGHT) return 206;
