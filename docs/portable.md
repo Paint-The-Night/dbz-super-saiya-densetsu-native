@@ -118,8 +118,8 @@ The portable player skips the black loading intervals between the dive,
 landing and follow-up. The extra display frames for larger poses and
 the timing of the damage message follow measurements with the recorded
 confirm pulses and 37 damage. Other input timings and damage lengths
-remain unverified. King Kai’s planet and cliff hits against the party
-remain to be reconstructed.
+remain unverified. The landing on King Kai’s planet remains to be
+reconstructed.
 
 Entry four of each fighter sheet selects the falling drawing. Piccolo
 and Nail share the first block, while Appule and Cui share the second.
@@ -160,10 +160,20 @@ regression test checks 11 frames for each of the 91 targets.
 
 For cliff hits, use the same four land settings and override the attack
 selection read from $1D:95AD or $1D:95AE with action 1. The field test
-checks all 188 visible frames per landscape for Kaiwareman. On the Earth
-plain, change the same two identity bytes after frame 4762 to compare
-the 91 targets. The regression test samples 11 frames per target. The
-initial full comparison matched 17,381 frames across these records.
+checks all 188 visible frames per landscape for Kaiwareman and again
+for Goku with the side and stat changes above. On the Earth plain,
+change $1441 and $1460 for enemy targets or $1401 and $1420 for party
+targets after frame 4762. The regression test samples 12 frames per
+target, including the moments when fragments cross the screen edge.
+The full comparison across 91 records matched 17,381 frames for enemy
+targets and 17,413 for party targets.
+
+For a party target the camera pans left and the fighter enters from
+the right. The renderer reverses the cliff face and the motion and
+orientation of each fragment. The landscape retains its orientation,
+and the camera shake follows the same direction on both sides. The
+battle test boosts Kaiwareman’s power for two seeds to exercise both
+the cliff and water sequences without changing the game’s roster.
 
 The portable player uses the existing effect roll for basic attack
 selection and spin direction. The cartridge samples these at different

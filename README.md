@@ -508,8 +508,8 @@ order. It renders the [24 drawings](src/engine/flyer_art.inc) using
 [45 color schemes](src/engine/flyers.c). The opening uses ID 4 for Raditz.
 Battle follow-ups use the same drawings for fighters with close-ups.
 The [landing scenes](src/engine/landing.c) use six landscapes on Earth
-and Namek. Both sides can land in water or on the ground. Cliff hits
-currently show enemies crashing into the rock face.
+and Namek. Fighters on either side can hit the ground, splash into
+water or break through a cliff.
 The 91 supported fighter records share 28 falling poses and
 28 sideways poses. Edit the [fighter tiles](src/engine/fighter_tiles.inc)
 and their positions for [falls](src/engine/landing_art.inc) or

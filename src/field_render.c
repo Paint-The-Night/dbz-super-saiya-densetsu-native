@@ -211,8 +211,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   if(b->impactFrames) return render_impact(screen,b->impact,IMPACT_FRAMES-b->impactFrames);
   if(b->landingFrames && cliff_impact(b->impact.view))
     return draw_cliff(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
-                      b->fallingFighter,b->last.damage.damage,
-                      cliff_duration(b->fallingFighter)-b->landingFrames);
+                      b->fallingFighter,b->allyTarget,b->last.damage.damage,
+                      cliff_duration(b->fallingFighter,b->allyTarget)-b->landingFrames);
   if(b->landingFrames)
     return draw_landing(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
                         b->fallingFighter,b->allyTarget,b->last.damage.damage,

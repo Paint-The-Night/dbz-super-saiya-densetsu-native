@@ -214,43 +214,60 @@ typedef struct {
 } Boulder;
 typedef struct { int x, y, dx, dy; unsigned tile; } Chip;
 typedef struct {
-  unsigned count, delay;
+  unsigned count;
+  int delay, allyDelay;
   EnemyPosition parts[MAX_BLOCK_TILES];
 } CrashPose;
 #include "cliff_art.inc"
 
 /* Extra display frames during the pan and rock bursts, grouped by
  * the total delay of each pose. Physics advances only on active frames. */
-static unsigned crash_phase(unsigned tick, unsigned delay) {
-  static const uint8_t holds[26][25] = {
+static unsigned crash_phase(unsigned tick, int delay, bool early) {
+  static const uint8_t holds[27][26] = {
     [1] = {34},
     [2] = {34,36},
+    [4] = {34,36,38,40},
     [5] = {21,35,37,39,41},
+    [6] = {21,35,37,39,41,43},
     [7] = {11,22,36,38,40,42,44},
+    [8] = {21,35,37,39,41,43,45,47},
     [9] = {11,22,36,38,40,42,44,46,48},
     [10] = {11,22,29,37,39,41,43,45,47,49},
+    [12] = {11,22,36,38,40,42,44,46,48,50,52,54},
+    [16] = {11,22,24,26,30,32,40,42,44,46,48,50,52,54,56,58},
     [19] = {8,12,23,25,27,29,31,33,35,37,39,41,46,48,50,52,54,56,58},
     [24] = {8,12,22,24,26,28,30,32,34,36,38,40,42,44,48,50,52,54,56,58,60,62,64,66},
     [25] = {8,12,22,24,26,28,30,32,34,36,38,40,42,44,48,50,52,54,56,58,60,62,64,66,68},
+    [26] = {11,21,23,25,27,29,31,33,35,37,39,41,43,47,49,51,53,55,57,59,61,63,65,67,69,71},
   };
+  if(delay < 0 || (early && tick < 33)) return tick+1;
   unsigned phase = tick;
-  for(unsigned i = 0; i < delay && holds[delay][i] <= tick; i++) phase--;
+  for(int i = 0; i < delay && holds[delay][i] <= tick; i++) phase--;
   return phase;
 }
 
-static unsigned crash_delay(unsigned fighter, unsigned sheet) {
+static int crash_delay(unsigned fighter, unsigned sheet, bool allyTarget) {
+  if(allyTarget) return crashLayouts[sheet].allyDelay;
   if(fighter == F_FRIEZA78 || fighter == F_FRIEZA99) return 2;
   return crashLayouts[sheet].delay;
 }
 
-unsigned cliff_duration(unsigned fighter) {
+unsigned cliff_duration(unsigned fighter, bool allyTarget) {
   unsigned sheet = fall_sheet(fighter);
   if(sheet >= SHEET_COUNT || !crashLayouts[sheet].count) return 0;
   NameBuffer storage;
   TextSpan name;
   if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return 0;
-  unsigned delay = crash_delay(fighter,sheet);
-  unsigned length = name.size+delay;
+  int delay = crash_delay(fighter,sheet,allyTarget);
+  int length = (int)name.size+delay;
+  if(allyTarget) {
+    if(delay == 26) return 219;
+    if(length >= 17) return length == 17 ? 196 : 198;
+    if(length >= 10) return 181+length;
+    if(length >= 8) return 190;
+    if(length >= 6) return 189;
+    return length <= 2 ? 187 : 188;
+  }
   /* Window closes nine frames before the cut. Very long animations
    * miss the first confirm pulse and print at normal speed. */
   if(delay > 14) return length >= 28 ? 218 : 190+length;
@@ -267,9 +284,13 @@ bool load_cliff_tiles(CliffTiles *tiles) {
 }
 
 static void cliff_background(uint8_t screen[][256][3], const ChaseTiles *coast,
-                             const LandingArt *art, unsigned step) {
+                             const LandingArt *art, unsigned step, bool allyTarget) {
   unsigned nearScroll = 416+(step==14 ? 54 : step*4);
   unsigned farScroll = 384+step*2;
+  if(allyTarget) {
+    nearScroll = step == 14 ? 238 : 288-step*4;
+    farScroll = step == 14 ? 296 : 320-step*2;
+  }
   for(unsigned y = 0; y < 168; y++) {
     unsigned near = (y+254)%256, far = (y+344)%256;
     for(unsigned x = 0; x < 256; x++) {
@@ -291,46 +312,62 @@ static unsigned cliff_ink(const CliffTiles *tiles, int x, int y) {
   return tiles->base[tile][y%8][x%8];
 }
 
+/* Both shots share the same fragments. The two camera moves take
+ * opposite directions, but the shake always moves right first. */
+typedef struct {
+  bool reverse;
+  int wall, rocks;
+  uint8_t strips[168];
+} CliffView;
+
 static void rock_piece(uint8_t screen[][256][3], const CliffTiles *tiles, const uint16_t *colors,
-                       int left, int top, unsigned tile, int cliffLeft, uint8_t strips[168]) {
+                       int left, int top, unsigned tile, CliffView *view) {
+  /* A mirrored chip exactly four pixels into a page appears on the
+   * opposite edge for one frame when the horizontal carry changes. */
+  if(view->reverse && tile >= 164 && (left & 255) == 4) {
+    if(left >= 256) return;
+    left += 256;
+  }
+  left = view->rocks + (view->reverse ? 248-left : left);
   if(top < 1 || top >= 168 || left <= -16 || left >= 256) return;
   /* The console fetches up to 34 eight-pixel strips on each scanline. */
   for(int y = 0; y < 16 && top+y < 168; y++)
     for(int col = 0; col < 16; col += 8) {
-      if(left+col <= -8 || left+col >= 256 || strips[top+y]++ >= 34) continue;
+      if(left+col <= -8 || left+col >= 256 || view->strips[top+y]++ >= 34) continue;
       for(int x = col; x < col+8; x++) {
         if(left+x < 0 || left+x >= 256) continue;
-        unsigned ink = tiles->rocks[tile+16*(y/8)+x/8][y%8][x%8];
+        int u = view->reverse ? 15-x : x;
+        unsigned ink = tiles->rocks[tile+16*(y/8)+u/8][y%8][u%8];
         if(!ink) continue;
         /* Small chips pass behind the remaining cliff face. */
-        unsigned wall = tile >= 164 ? cliff_ink(tiles,left+x-cliffLeft,top+y) : 0;
+        int local = left+x-view->wall;
+        unsigned wall = tile >= 164 ? cliff_ink(tiles,view->reverse ? 255-local : local,top+y) : 0;
         color_pixel(screen[top+y][left+x],wall ? cliffBaseColors[wall] : colors[ink]);
       }
     }
 }
 
 static void scatter_rocks(uint8_t screen[][256][3], const CliffTiles *tiles,
-                          const uint16_t *colors, int tick, int offset, int cliffLeft,
-                          uint8_t strips[168]) {
+                          const uint16_t *colors, int tick, CliffView *view) {
   /* Near rocks split away first, then the far side bursts out on impact. */
   for(int i = 9; i >= 0 && tick >= 34; i--) {
     Chip c = chips[i];
     int age = tick-34;
-    rock_piece(screen,tiles,colors,c.x+c.dx*age+offset,c.y+c.dy*age,c.tile,cliffLeft,strips);
+    rock_piece(screen,tiles,colors,c.x+c.dx*age,c.y+c.dy*age,c.tile,view);
   }
   for(int i = 10; i >= 0; i--) {
     const Boulder *b = &boulders[i];
     int age = tick < b->start ? 0 : tick-b->start+1;
-    int left = b->x-52+offset+b->dx*age, top = b->y+b->dy*age;
+    int left = b->x-52+b->dx*age, top = b->y+b->dy*age;
     for(int j = b->count-1; j >= 0; j--) {
       RockPiece p = b->pieces[j];
-      rock_piece(screen,tiles,colors,left+p.x,top+p.y,p.tile,cliffLeft,strips);
+      rock_piece(screen,tiles,colors,left+p.x,top+p.y,p.tile,view);
     }
   }
 }
 
 static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                       const LandingArt *art, unsigned fighter, unsigned sheet, int tick) {
+                       const LandingArt *art, unsigned fighter, unsigned sheet, bool allyTarget, int tick) {
   const CrashPose *layout = &crashLayouts[sheet];
   const FighterPose *pose = &crash_poses[sheet];
   const uint16_t *colors = fighter_colors[fighter_sprites[fighter].colors];
@@ -343,42 +380,48 @@ static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const 
   else if(tick == 22 || (tick < 79 && ((tick-23)/4)%2)) step = 13;
   else step = 14;
   int offset = 56-4*step;
-  cliff_background(screen,coast,art,step);
+  cliff_background(screen,coast,art,step,allyTarget);
   if(tick < 8) return true;
   int shift = tick < 10 ? -162 : tick < 28 ? 9*(tick-28) : 0;
   bool wide = wide_shadow(sheet,fighter);
-  int left = (wide ? 102 : 106)+shift-(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU ? 2 : 0);
-  int top = 111+fighter_layouts[fighter].anchor.y;
   int width = wide ? 56 : 48;
+  int center = allyTarget ? 126-shift : 130+shift;
+  if(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU) center -= 2;
+  int left = center-width/2;
+  int top = 111+fighter_layouts[fighter].anchor.y;
+  CliffView view = {.reverse=allyTarget,.wall=12+offset};
+  if(allyTarget) view.wall = tick < 22 ? -offset-4 : offset-12;
   for(int y = 0; y < 8; y++)
     for(int x = 0; x < width; x++) {
       int u = x < width/2 ? x : width-1-x;
-      if(left+x >= 0 && (u >= 16 || tiles->shadow[u/8][y][u%8]))
+      if(left+x >= 0 && left+x < 256 && (u >= 16 || tiles->shadow[u/8][y][u%8]))
         color_pixel(screen[y+top][left+x],0x18c6);
     }
   for(unsigned y = 80; y < 168; y++)
     for(unsigned x = 40; x < 208; x++) {
       unsigned ink = cliff_ink(cliff,x,y);
-      if(ink && x+12+offset < 256) color_pixel(screen[y][x+12+offset],cliffBaseColors[ink]);
+      int column = view.wall+(allyTarget ? 255-x : x);
+      if(ink && column >= 0 && column < 256) color_pixel(screen[y][column],cliffBaseColors[ink]);
     }
   SpriteTile pixels[MAX_BLOCK_TILES];
   if(!read_pose(pixels,pose,layout->count)) return false;
-  uint8_t strips[168] = {0};
   for(unsigned i = 0; i < layout->count; i++) {
     int x = layout->parts[i].x+shift;
-    if(x > -8)
-      for(unsigned y = 0; y < 8; y++) strips[layout->parts[i].y+y]++;
+    if(allyTarget) x = 248-x;
+    if(x > -8 && x < 256)
+      for(unsigned y = 0; y < 8; y++) view.strips[layout->parts[i].y+y]++;
     for(int y = 0; y < 8; y++)
       for(int u = 0; u < 8; u++) {
-        unsigned ink = pixels[i][y][7-u];
-        if(ink && x+u >= 0) color_pixel(screen[layout->parts[i].y+y][x+u],colors[ink]);
+        unsigned ink = pixels[i][y][allyTarget ? u : 7-u];
+        if(ink && x+u >= 0 && x+u < 256) color_pixel(screen[layout->parts[i].y+y][x+u],colors[ink]);
       }
   }
   if(tick >= 9 && tick < 80) {
     /* The rock sprites follow the camera one frame later. */
     int rockOffset = tick < 22 ? offset+4 : tick < 24 ? 4 : 4*((tick-24)/4%2);
     const uint16_t *palette = art->groundPalette == earthPlainColors ? earthRocks : namekRocks;
-    scatter_rocks(screen,cliff,palette,tick,rockOffset,12+offset,strips);
+    view.rocks = allyTarget && tick < 22 ? 8-rockOffset : rockOffset;
+    scatter_rocks(screen,cliff,palette,tick,&view);
   }
   return true;
 }
@@ -390,8 +433,13 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
   unsigned column = 8+name.size, delay = name.size+1;
   /* Control codes between name, number and phrase take a frame at
    * normal speed. Accelerated text can finish a run in one frame. */
-  if(fastAge < name.size) delay--;
-  if(age < name.size) name.size = age+1;
+  unsigned visible = age+1;
+  if(fastAge < name.size) {
+    unsigned remaining = name.size-fastAge;
+    delay = fastAge+(remaining+1)/2+(remaining > 1);
+    if(age >= fastAge) visible += age-fastAge+1;
+  }
+  if(visible < name.size) name.size = visible;
   if(!write_card_name(page,8,24,name)) return false;
   if(age < delay) return true;
   page->tiles[24][column++] = 0x241d; /* は */
@@ -429,11 +477,11 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
 
 static bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
-                         unsigned delay, bool message, bool allyTarget) {
+                         unsigned fastAge, bool message, bool allyTarget) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(tick >= 106 && message &&
-     !damage_message(&page,fighter,damage,tick-106,((allyTarget ? 12 : 14)+32-delay)%32)) return false;
+     !damage_message(&page,fighter,damage,tick-106,fastAge)) return false;
   for(unsigned y = 168; y < 240; y++) {
     uint8_t row[256];
     draw_text_row(row,font,&page,y+8);
@@ -466,17 +514,22 @@ bool draw_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const Landi
   draw_landscape(screen,coast,art,tick,camera_start(fighter,sheet,allyTarget));
   if(tick <= 24 && !draw_fall(screen,tiles,fighter,sheet,allyTarget,tick)) return false;
   if(tick >= 27) draw_debris(screen,tiles,art,tick);
-  return damage_panel(screen,font,fighter,damage,tick,delay,message,allyTarget);
+  return damage_panel(screen,font,fighter,damage,tick,(allyTarget ? 12 : 14)-delay,message,allyTarget);
 }
 
 bool draw_cliff(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                const TextFont *font, LandingStage stage, unsigned fighter, unsigned damage, unsigned tick) {
+                const TextFont *font, LandingStage stage, unsigned fighter, bool allyTarget,
+                unsigned damage, unsigned tick) {
   unsigned sheet = fall_sheet(fighter);
-  unsigned duration = cliff_duration(fighter);
+  unsigned duration = cliff_duration(fighter,allyTarget);
   if(tick >= duration || (unsigned)stage >= LANDING_STAGES ||
      stage == EARTH_SEA_STAGE || stage == NAMEK_SEA_STAGE) return false;
-  unsigned delay = crash_delay(fighter,sheet);
-  unsigned phase = crash_phase(tick,delay);
-  if(!draw_crash(screen,coast,tiles,&stages[stage],fighter,sheet,phase)) return false;
-  return damage_panel(screen,font,fighter,damage,phase+5,delay,tick < duration-9,false);
+  int delay = crash_delay(fighter,sheet,allyTarget);
+  unsigned phase = crash_phase(tick,delay,allyTarget && sheet == SHEET_GULDO);
+  if(!draw_crash(screen,coast,tiles,&stages[stage],fighter,sheet,allyTarget,phase)) return false;
+  /* Confirm repeats every 32 frames. The long third-form shot starts
+   * the message while the button is still down. */
+  int pulse = (allyTarget ? 15 : 14)-delay;
+  unsigned fastAge = pulse == -1 ? 0 : (pulse+32)%32;
+  return damage_panel(screen,font,fighter,damage,phase+5,fastAge,tick < duration-9,allyTarget);
 }

@@ -106,7 +106,6 @@ static void queue_impact(FieldGame *game, unsigned sample) {
   b->impact = impact_scene(field,surface,action,sample%2 != 0);
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
   bool cliff = cliff_impact(b->impact.view);
-  if(!ally && cliff) return;
   if(b->last.target < (ally ? ENEMY_SLOTS : ALLY_SLOTS)) {
     const Terrain *map = &game->terrain.map;
     WorldPoint position = game->field.player.position;
@@ -115,7 +114,7 @@ static void queue_impact(FieldGame *game, unsigned sample) {
     b->landingStage = landing_stage(b->impact.view,map->layout[y*map->width+x]);
     unsigned fighter = ally ? battle->enemies.slots[b->last.target].type
                             : battle->heroes[b->last.target].type;
-    unsigned duration = cliff ? cliff_duration(fighter) : landing_duration(fighter,!ally);
+    unsigned duration = cliff ? cliff_duration(fighter,!ally) : landing_duration(fighter,!ally);
     if(duration && b->landingStage != LANDING_STAGES &&
        load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&b->landing) &&
        (!cliff || load_cliff_tiles(&b->landing.cliff))) {

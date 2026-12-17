@@ -48,8 +48,9 @@ extern const uint16_t namekSprayColors[16];
 extern const uint16_t dustColors[16];
 
 bool draw_cliff(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                const TextFont *font, LandingStage stage, unsigned fighter, unsigned damage, unsigned tick);
-unsigned cliff_duration(unsigned fighter);
+                const TextFont *font, LandingStage stage, unsigned fighter, bool allyTarget,
+                unsigned damage, unsigned tick);
+unsigned cliff_duration(unsigned fighter, bool allyTarget);
 unsigned landing_duration(unsigned fighter, bool allyTarget);
 bool load_landing_tiles(LandingTiles *tiles);
 bool draw_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,

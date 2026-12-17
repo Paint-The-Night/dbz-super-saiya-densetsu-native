@@ -2914,11 +2914,12 @@ static void test_follow_up_art(void) {
   CHECK(!render_follow_up(screen,FLY_GOKU,FOLLOW_UP_FRAMES));
 }
 
-/* Replay the Earth water landing with a different target on each side.
+/* Replay the Earth water and cliff landings with a different target on each side.
  * Keep damage at 37 and replay the confirm pulses. */
 static void test_falling_fighters(void) {
   static const unsigned samples[] = {1,2,5,6,16,17,24,25,120,145,184};
-  static uint8_t hashes[REV1_ENEMIES*(sizeof samples/sizeof samples[0])*64+1];
+  static const unsigned crashSamples[] = {8,11,19,24,28,35,41,51,57,78,116,120};
+  static uint8_t hashes[REV1_ENEMIES*(sizeof crashSamples/sizeof crashSamples[0])*64+1];
   static FieldScreen screen;
   static TextFont font;
   static ChaseTiles coast;
@@ -2949,23 +2950,29 @@ static void test_falling_fighters(void) {
     CHECK(!strcmp(digest,expected[side]));
   }
 
-  static const unsigned crashSamples[] = {8,11,19,24,28,35,41,56,94,116,120};
+  const char *crashes[] = {
+    "ccffbc617febd9971d964428a847e9817e80d6bde25857501f9a02b4f3add3c6",
+    "de603f77b899ba0e1429a424d5a0f3943032629d32690338e8523a9390fd5350"
+  };
   CHECK(load_cliff_tiles(&tiles.cliff));
-  offset = total = 0;
-  for(unsigned id = 0; id < REV1_ENEMIES; id++) {
-    unsigned frames = cliff_duration(id);
-    if(!frames) continue;
-    total += frames;
-    CHECK(!draw_cliff(screen,&coast,&tiles,&font,EARTH_PLAIN_STAGE,id,37,frames));
-    for(unsigned i = 0; i < sizeof crashSamples/sizeof crashSamples[0]; i++) {
-      CHECK(draw_cliff(screen,&coast,&tiles,&font,EARTH_PLAIN_STAGE,id,37,crashSamples[i]));
-      dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+offset);
-      offset += 64;
+  for(unsigned side = 0; side < 2; side++) {
+    bool allyTarget = side == 1;
+    offset = total = 0;
+    for(unsigned id = 0; id < REV1_ENEMIES; id++) {
+      unsigned frames = cliff_duration(id,allyTarget);
+      if(!frames) continue;
+      total += frames;
+      CHECK(!draw_cliff(screen,&coast,&tiles,&font,EARTH_PLAIN_STAGE,id,allyTarget,37,frames));
+      for(unsigned i = 0; i < sizeof crashSamples/sizeof crashSamples[0]; i++) {
+        CHECK(draw_cliff(screen,&coast,&tiles,&font,EARTH_PLAIN_STAGE,id,allyTarget,37,crashSamples[i]));
+        dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+offset);
+        offset += 64;
+      }
     }
+    CHECK(total == (allyTarget ? 17413 : 17381) && !cliff_duration(REV1_ENEMIES,allyTarget));
+    dbz_sha256(hashes,offset,digest);
+    CHECK(!strcmp(digest,crashes[side]));
   }
-  CHECK(total == 17381 && !cliff_duration(REV1_ENEMIES));
-  dbz_sha256(hashes,offset,digest);
-  CHECK(!strcmp(digest,"2fd171ac75629cc2562317a6a7e4a349693c35cebc41a7529b1009dcb168cb4d"));
 }
 
 static void test_impact_art(void) {
@@ -3072,7 +3079,7 @@ static void test_field_battles(void) {
     state->impact.view = stages[i].view;
     state->landingStage = landing_stage(stages[i].view,stages[i].page);
     bool cliff = cliff_impact(state->impact.view);
-    state->landingFrames = cliff ? cliff_duration(state->fallingFighter)
+    state->landingFrames = cliff ? cliff_duration(state->fallingFighter,state->allyTarget)
                                  : landing_duration(state->fallingFighter,state->allyTarget);
     CHECK(state->landingFrames == (cliff ? 188 : 193));
     check_sequence(&game,state->landingFrames,stages[i].digest);
@@ -3087,15 +3094,21 @@ static void test_field_battles(void) {
     "9800fc59c196c23d157ebd25ddb4749ab6692f707c64acf9449c22b746f2df07",
     "c3e9d6e018a0459473c2cc79b56f78bf095e9d900cb17e62f919ba585618e06f",
     "b56aa3033b3078be5cbb284e20bd0f7fc751a16a03356d500de68c9ea6bbd14c",
+    "ed8515851b2ad6cb841c8f68d0685634fb4ce3f134fd4ce06b1da29ae4e3928b",
+    "e284ec4fe6484765d7c907847eb4e151501e5eea4b1109c5413ac2b2d9b058e2",
+    "110213837ec451055fa6ad12915e7e960528afd0e780952c5ae1d0690f89fb0b",
+    "6095c9e627e6a8809de00ebc208d027f71bbcce58b70948379426d2d81b7269b",
   };
   state->allyTarget = true;
   state->fallingFighter = F_GOKU;
   for(unsigned i = 0; i < sizeof allyHits/sizeof allyHits[0]; i++) {
     state->impact.view = stages[i].view;
     state->landingStage = landing_stage(stages[i].view,stages[i].page);
-    state->landingFrames = landing_duration(state->fallingFighter,true);
-    CHECK(state->landingFrames == 191);
-    check_sequence(&game,191,allyHits[i]);
+    bool cliff = cliff_impact(state->impact.view);
+    state->landingFrames = cliff ? cliff_duration(state->fallingFighter,true)
+                                 : landing_duration(state->fallingFighter,true);
+    CHECK(state->landingFrames == (cliff ? 188 : 191));
+    check_sequence(&game,state->landingFrames,allyHits[i]);
     CHECK(!state->landingFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
   }
   state->allyTarget = false;
@@ -3120,16 +3133,19 @@ static void test_field_battles(void) {
   FieldParty initial = state->party;
   WorldPoint land = game.field.player.position;
   unsigned victories = 0, retreats = 0, escapes = 0, failures = 0;
+  bool partyCliff = false, partyWater = false;
   static const unsigned groups[] = {0,1,2,3,4,10,11,12};
   for(unsigned i = 0; i < sizeof groups/sizeof groups[0]; i++) {
     for(unsigned seed = 0; seed < 64; seed++) {
       state->party = initial;
       state->rng = (RandomStreams){seed*1001,seed*373};
-      game.field.player.position = i < 3 ? ocean : land;
-      game.field.player.flying = i < 3;
+      bool testCliff = i == 0 && seed == 1;
+      bool overWater = i < 3 && !testCliff;
+      game.field.player.position = overWater ? ocean : land;
+      game.field.player.flying = overWater;
       CHECK(start_field_battle(&game, groups[i]));
-      /* Give one Kaiwareman enough power to trigger a grade-four hit on Goku. */
-      if(i == 0 && seed == 38) fight->enemies.slots[0].power = 10000;
+      /* Give Kaiwareman enough power for heavy hits on land and at sea. */
+      if(testCliff || (i == 0 && seed == 38)) fight->enemies.slots[0].power = 10000;
       CHECK(render_field_game(&game, screen));
       if(seed%4 == 0 && fight->phase == ENTER_COMMANDS) {
         CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.escape=true}));
@@ -3149,7 +3165,10 @@ static void test_field_battles(void) {
                                                                : fight->enemies.slots[target].type));
             landings[state->allyTarget]++;
           }
-          if((state->landingFrames && landings[state->allyTarget] == 1) ||
+          bool newScene = state->allyTarget
+            ? (cliff_impact(state->impact.view) ? !partyCliff : !partyWater)
+            : landings[0] == 1;
+          if((state->landingFrames && newScene) ||
              (state->closeUpFrames && (!combinations || checked < 2))) {
             unsigned queued = state->closeUpFrames;
             Encounter snapshot;
@@ -3160,8 +3179,11 @@ static void test_field_battles(void) {
               CHECK(step_field_game(&game,(FieldControls){0}));
             CHECK(!state->impactFrames && state->closeUpFrames == queued);
             if(state->landingFrames) {
+              if(state->allyTarget && state->impact.view == EARTH_CLIFF) partyCliff = true;
+              if(state->allyTarget && state->impact.view == EARTH_WATER) partyWater = true;
               unsigned duration = cliff_impact(state->impact.view)
-                ? cliff_duration(state->fallingFighter) : landing_duration(state->fallingFighter,state->allyTarget);
+                ? cliff_duration(state->fallingFighter,state->allyTarget)
+                : landing_duration(state->fallingFighter,state->allyTarget);
               CHECK(state->landingFrames == duration && state->landingStage < LANDING_STAGES);
               CHECK(render_field_game(&game,screen));
               for(unsigned tick = 0; tick < duration; tick++)
@@ -3197,7 +3219,8 @@ static void test_field_battles(void) {
       CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
     }
   }
-  CHECK(victories && retreats && escapes && failures && impacts && landings[0] && landings[1] && combinations && checked == 2);
+  CHECK(partyCliff && partyWater);
+  CHECK(victories && retreats && escapes && failures && impacts && landings[0] && combinations && checked == 2);
 }
 
 /* Hash the sequence of lowercase RGB frame digests so the test needs
