@@ -495,9 +495,15 @@ The portrait tool also runs without a ROM. Use a speaker ID from 0 to
 
 ```sh
 build-engine/dbz-portraits show 0 goku.ppm
+build-engine/dbz-portraits flight 4 raditz.ppm
 build-engine/dbz-portraits preview assets/androids/android-18.4bpp assets/androids/android-18.pal android18.ppm
 build-engine/dbz-portraits pack assets/androids/android-18.4bpp assets/androids/android-17.4bpp pair.lz
 ```
+
+The flight preview accepts [IDs 0–44](src/engine/flyers.h), in declaration
+order. It renders the [24 drawings](src/engine/flyer_art.inc) using
+[45 color schemes](src/engine/flyers.c). The opening uses ID 4 for Raditz.
+The remaining previews are available independently of battle animations.
 
 Edit [drawings](src/engine/portrait_pixels.inc) and [speaker assignments
 and colors](src/engine/portraits.c) to change the originals. Several
@@ -545,7 +551,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**300,922 bytes come from source.** The build copies 747,654 bytes from
+**334,796 bytes come from source.** The build copies 713,780 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

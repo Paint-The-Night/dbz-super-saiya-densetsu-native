@@ -14,7 +14,7 @@ enable_testing()
 add_library(dbz_engine STATIC
   src/rev1_battle.c src/story_assets.c
   src/engine/input.c src/engine/save.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
-  src/engine/interaction.c src/engine/story.c src/engine/scenes.c src/engine/chase.c src/engine/dialogue.c src/engine/conversations.c src/engine/messages.c src/engine/ending.c src/engine/title.c src/engine/recap.c src/engine/names.c src/engine/shop.c src/engine/support.c src/engine/recovery.c src/engine/text.c src/engine/terrain.c src/engine/landscape.c src/engine/scenery.c src/engine/field_art.c src/engine/world.c
+  src/engine/interaction.c src/engine/story.c src/engine/scenes.c src/engine/chase.c src/engine/dialogue.c src/engine/conversations.c src/engine/messages.c src/engine/ending.c src/engine/title.c src/engine/recap.c src/engine/flyers.c src/engine/names.c src/engine/shop.c src/engine/support.c src/engine/recovery.c src/engine/text.c src/engine/terrain.c src/engine/landscape.c src/engine/scenery.c src/engine/field_art.c src/engine/world.c
   src/engine/cast.c src/engine/residents.c src/engine/travel.c
   src/engine/movement.c src/engine/flight.c
   src/engine/battle.c src/engine/encounter.c src/engine/party.c src/engine/combat.c src/engine/tactics.c src/engine/progression.c src/engine/growth.c
@@ -33,6 +33,8 @@ if(NOT EMSCRIPTEN)
   add_executable(dbz-portraits src/portrait_tool.c cartridge/compress.c)
   target_include_directories(dbz-portraits PRIVATE cartridge)
   target_link_libraries(dbz-portraits PRIVATE dbz_engine)
+  add_test(NAME engine_flight_art COMMAND ${CMAKE_COMMAND}
+    -DPROGRAM=$<TARGET_FILE:dbz-portraits> -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/flight_art.cmake")
   add_executable(test-portraits tests/test_portraits.c cartridge/compress.c)
   target_include_directories(test-portraits PRIVATE cartridge)
   target_link_libraries(test-portraits PRIVATE dbz_engine)

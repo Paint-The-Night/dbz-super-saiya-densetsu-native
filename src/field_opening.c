@@ -10,7 +10,7 @@ typedef struct { uint8_t x, y, mask; } Streak;
 typedef struct { uint8_t tick, x, y, cell; bool flipX, flipY; } Spark;
 typedef struct { int tick, scale, tilt, centerX, panX, panY; } FlightPose;
 #include "opening_art.inc"
-#include "engine/raditz_art.inc"
+#include "engine/flyers.h"
 
 #define COUNT(a) (sizeof(a)/sizeof((a)[0]))
 
@@ -164,10 +164,12 @@ static void project_row(FieldScreen screen, int y, int scale, int tilt, int h, i
 }
 
 static void fly_in(FieldScreen screen, FlightPose pose) {
+  const FlightStyle *style = &flightStyles[FLY_RADITZ];
+  const FlightDrawing *art = &flightDrawings[style->drawing];
   int cx = pose.centerX, cy = 256-cx;
   for(int y = 1; y < FIELD_HEIGHT; y++)
     project_row(screen,y,pose.scale,pose.tilt,pose.panX-cx,pose.panY-cy,
-                cx-88,cy-88,96,56,(const char *)raditz,raditzColors);
+                cx-art->left,cy-art->top,art->width,art->height,art->pixels,style->colors+1);
 }
 
 static int sine(unsigned angle) {
