@@ -1134,6 +1134,20 @@ with the dialogue. The original animation timing is still missing. Script
 random battles and boosts party power for each wave. The ROM trace
 used forced positions and lowered enemy stats to isolate the sequence.
 
+### Standard ending and staff credits
+
+Events 63 and 64 can both reach the epilogue. At victory, the party
+determines which characters fly past during the credits. The selector
+test compares all 256 party masks with both Goku forms against the
+routine at $00:96A9. The portable player currently shows the standard
+end card even if the selector enables Vegeta’s challenge.
+
+The player scrolls the scenery and draws the cast from indexed art.
+The cartridge builder encodes the five Japanese passages and compresses
+the fifteen staff pages from the same text used by the player. The field
+test checks selected frames against Rev 1. Scene changes use cuts, and
+pressing Z at the end starts a new game.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15

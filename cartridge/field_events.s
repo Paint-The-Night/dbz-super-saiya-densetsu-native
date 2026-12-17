@@ -953,3 +953,43 @@ encounterLimits:
 @done:
     rtl
 .assert * = $02d49c, error, "Encounter restrictions size changed"
+
+; Select the surviving fighters for the flight over Namek.
+.segment "ENDING_CAST"
+.org $96a9
+.a8
+.i16
+endingCast:
+    lda #0
+    jsl $03f021
+    bcs @withdraw
+    lda $0b01,y
+    cmp #59
+    beq @mask
+@withdraw:
+    lda #7
+    jsl $03f021
+    bcs @mask
+    lda #$80
+    sta $0b00,y
+@mask:
+    stz $82
+    stz $00
+@nextPath:
+    lda $00
+    cmp #8
+    bcs @done
+    jsl $03f021
+    bcs @skip
+    lda #0
+    xba
+    lda $00
+    tax
+    lda f:$009728,x
+    ora $82
+    sta $82
+@skip:
+    inc $00
+    bra @nextPath
+@done:
+.assert * = $96e7, error, "Ending cast selector size changed"

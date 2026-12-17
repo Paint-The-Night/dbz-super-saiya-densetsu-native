@@ -1,4 +1,5 @@
 #include "engine/growth.h"
+#include "engine/ending.h"
 #include "engine/roster.h"
 #include "engine/dialogue.h"
 #include "story_assets.h"
@@ -59,6 +60,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x0096a9 && pc == 0x0096e7) return;
     if(entry == 0x02d428 && pc == 0x03f300) return; /* Separate Saiyan arrival check. */
     if(entry == 0x02d289 && (pc == 0x02d2cb || pc == 0x02d2e4)) {
       cpu.pc += 4; /* Skip only the sound request. */
@@ -2575,6 +2577,23 @@ static void test_second_form_return(void) {
   }
 }
 
+static void test_ending_cast(void) {
+  for(unsigned mask = 0; mask < 512; mask++) {
+    memset(ram, 0, sizeof ram);
+    Hero heroes[ALLY_SLOTS] = {0};
+    for(unsigned i = 0; i < 8; i++) {
+      unsigned slot = 7-i;
+      heroes[slot] = (Hero){.active=true,.path=i,.hp=(mask>>i)&1,
+                            .type=!i && (mask&256) ? F_GOKU59 : i};
+      put_member(0xb00+32*slot, heroes[slot]);
+    }
+    run(0x0096a9);
+    CHECK(select_ending_cast(heroes) == ram[0x82]);
+    for(unsigned i = 0; i < 8; i++)
+      CHECK(hero_available(&heroes[i]) == (ram[0xb00+32*i] >= 0xc0));
+  }
+}
+
 static void test_encounter_limits(void) {
   static const unsigned maps[] = {0,2,5,22,24,31,32,55};
   for(unsigned m = 0; m < sizeof maps / sizeof *maps; m++)
@@ -2859,6 +2878,7 @@ int main(int argc, char **argv) {
   test_goku_return_time();
   test_namek_return();
   test_ginyu_arrival();
+  test_ending_cast();
   test_encounter_limits();
   test_frieza_encounters();
   test_frieza_arrival();

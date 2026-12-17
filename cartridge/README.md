@@ -15,6 +15,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:86A0–86C7 | 0006A0–0006C7 | 40 | display.s, sprite hiding and palette clear |
 | $00:8887–88AD | 000887–0008AD | 39 | display.s, VRAM fill |
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
+| $00:96A9–96E6 | 0016A9–0016E6 | 62 | field_events.s, select the survivors and test Goku’s form |
+| $00:9728–972F | 001728–00172F | 8 | Flight roles by growth path |
+| $00:BD87–C089 | 003D87–004089 | 771 | Five ending passages, including Vegeta’s challenge |
 | $00:C259–C26C | 004259–00426C | 20 | Dodoria chase attack patterns |
 | $00:C3D3–C412 | 0043D3–004412 | 64 | Dodoria and party flight colors |
 | $00:C413–C558 | 004413–004558 | 326 | Chase panel and three character poses |
@@ -113,6 +116,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:F7A4–F7F8 | 01F7A4–01F7F8 | 85 | room_entry.s, room events and outdoor dispatch |
 | $03:FB07–FB41 | 01FB07–01FB41 | 59 | room_entry.s, check for Vegeta and Zarbon when returning to Namek |
 | $03:FD64–FE0D | 01FD64–01FE0D | 170 | ginyu.s, restore the party for the ship rematch |
+| $04:81FE–827D | 0201FE–02027D | 128 | Flight arc samples used by the closing scene |
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
@@ -165,6 +169,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0A:D200–D3B6 | 055200–0553B6 | 439 | Launch sky layout |
 | $0A:D9B7–DAE5 | 0559B7–055AE5 | 303 | Namek village sky layout |
 | $0A:E1D0–E3D6 | 0561D0–0563D6 | 519 | Compressed sky map |
+| $0A:F0A0–F602 | 0570A0–057602 | 1,379 | Fifteen compressed credit pages |
 | $0A:F610–F88A | 057610–05788A | 635 | 31 Dodoria and party tiles |
 | $0B:8000–FFFF | 058000–05FFFF | 32,768 | 64 outdoor pages |
 | $0C:8000–C3FF | 060000–0643FF | 17,408 | 21 outdoor and 13 indoor pages |
@@ -203,8 +208,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 5,708 bytes of assembled code and local tables, 60
-header and vector bytes, and 273,658 bytes produced by C. The same definitions drive the
+The output contains 5,770 bytes of assembled code and local tables, 60
+header and vector bytes, and 275,944 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

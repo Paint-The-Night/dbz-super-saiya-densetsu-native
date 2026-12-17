@@ -748,6 +748,7 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
 }
 
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
+  if(game->ending) return render_ending(game, screen);
   if(game->pursuit.active) {
     const Chase *race = &game->pursuit.race;
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)

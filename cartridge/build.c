@@ -1,3 +1,5 @@
+#include "engine/ending.h"
+#include "compress.h"
 #include "art.h"
 #include "rev1_battle.h"
 #include "engine/profiles.h"
@@ -154,9 +156,35 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     fprintf(stderr, "Support cards no longer fit the Rev 1 layout\n");
     return 0;
   }
+  uint8_t epilogue[0x408a-0x3d87], pages[CREDIT_PAGES*CREDIT_ROWS*CREDIT_COLUMNS*2];
+  uint8_t staff[PACKED_CAPACITY(sizeof pages)];
+  size_t used = 0;
+  for(unsigned i = 0; i < ENDING_PASSAGES; i++) {
+    size_t length = encode_ending(epilogue+used, sizeof epilogue-used, i);
+    if(!length) return 0;
+    used += length;
+  }
+  if(used != sizeof epilogue) return 0;
+  used = 0;
+  for(unsigned i = 0; i < CREDIT_PAGES; i++) {
+    CreditPage page;
+    if(!draw_credits(page, i)) return 0;
+    for(unsigned y = 0; y < CREDIT_ROWS; y++)
+      for(unsigned x = 0; x < CREDIT_COLUMNS; x++, used += 2)
+        put_word(pages+used, page[y][x]);
+  }
+  size_t staffSize = pack_graphics(pages, sizeof pages, staff);
+  if(staffSize != 1379) return 0;
+  /* The last credit row ends in blank cells. The original compressor
+   * repeats one 16-bit cell, while zero lookahead picks two cells. */
+  if(staff[staffSize-2] == 0x4b && !staff[staffSize-1] &&
+     !memcmp(pages+used-16, pages+used-14, 14))
+    put_word(staff+staffSize-2, (2<<4) | (14-3));
   const Section fixed[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
     {0x0ae5, sizeof growth.identities, growth.identities},
+    {0x16a9, 0x3e, NULL}, {0x1728, sizeof closing_roles, closing_roles},
+    {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
     {HEADER, 64, NULL}, {0xc236, 0x58, NULL},
     {RANKS, sizeof deck.ranks, deck.ranks},
     {0xc535, 0x4f, NULL},
@@ -212,6 +240,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x1f583, 0x73, NULL},
     {0x1f5f6, 0x1ae, NULL},
     {0x1f7a4, 0x55, NULL},
+    {0x201fe, sizeof ending_arc, ending_arc},
     {0x1fb07, 0x3b, NULL},
     {0x1fd64, 0xaa, NULL},
     {0x2589d, 0x9a, NULL},

@@ -1,4 +1,5 @@
 #include "field_game.h"
+#include "engine/ending.h"
 
 /* WebAssembly entry points. The browser supplies one button sample
  * per update and copies RGBA pixels directly into an ImageData. */
@@ -38,6 +39,7 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
 }
 
 unsigned field_location(void) {
+  if(game.ending) return game.endingTick >= END_TITLE_TICK ? 203 : 201;
   if(game.pursuit.active) return 10;
   if(game.event.active && game.event.cursor.event == 46 &&
      (game.event.intro.active || game.battle.encounter.phase == NO_BATTLE)) return 186;
@@ -59,8 +61,6 @@ unsigned field_location(void) {
   if(game.objects.map == 17) return game.flags[3]&4 ? 194 : 193;
   if(game.objects.map == 24) {
     if(game.flags[1]&1) return 202;
-    if((game.event.cursor.event == 63 || game.event.cursor.event == 64) &&
-       game.event.cursor.ended) return 201;
     if(game.flags[2]&32) return 199;
     if((game.flags[2]&3) == 3 || (game.flags[0]&4)) return 198;
     return 197;

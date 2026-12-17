@@ -279,7 +279,7 @@ Frieza interrupts the next one. Defeat him three more times. On the
 fourth interruption, advance the dialogue with Z. The party moves
 automatically toward (2176, 2688). Fight the third form and then the
 fourth form. Dende leaves the party between battles if he is still
-with you. An early victory ends the current route here.
+with you. An early victory goes straight to the epilogue.
 
 If Frieza survives three rounds in his fourth form,
 the game switches to Goku in the healing chamber. Advance the
@@ -287,9 +287,12 @@ dialogue with Z. Goku emerges alone at (1968, 864). Fly south to
 y=1278, west to x=1546, south to y=1388 and west to x=1530. Fly
 south to y=1528, east to x=1660, south to y=2560, then east to
 x=2048. Entering the island region reunites Goku with the surviving
-fighters. Damage already dealt to Frieza carries over. The route
-currently ends after this fight. Goku’s solo flight is free of random
-encounters. The ending scenes are still in development.
+fighters. Damage already dealt to Frieza carries over. Goku’s solo
+flight is free of random encounters.
+
+After victory, the standard epilogue plays automatically, followed by
+15 staff pages and the end title. Press Z at the title to start over.
+The alternate Vegeta ending is still in development.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -520,7 +523,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**279,426 bytes come from source.** The build copies 769,150 bytes from
+**281,774 bytes come from source.** The build copies 766,802 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

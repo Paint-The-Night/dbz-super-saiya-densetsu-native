@@ -1,0 +1,154 @@
+#include "ending.h"
+#include "names.h"
+#include "growth.h"
+#include "roster.h"
+#include <string.h>
+
+typedef struct {
+  unsigned page, x, y;
+  enum { SMALL, LARGE } size;
+  const char *text;
+} CreditLine;
+#include "ending_text.inc"
+
+size_t encode_ending(uint8_t *out, size_t capacity, EndingPassage passage) {
+  if(!out || (unsigned)passage >= ENDING_PASSAGES) return 0;
+  size_t used = 0;
+  const char *line = passages[passage];
+  while(*line) {
+    const char *end = strchr(line, '\n');
+    char buffer[3*CREDIT_COLUMNS+1];
+    if(!end || (size_t)(end-line) >= sizeof buffer) return 0;
+    if(end != line) {
+      memcpy(buffer, line, end-line);
+      buffer[end-line] = 0;
+      TextSpan text;
+      if(!encode_name(&text, out+used, capacity-used, buffer) || text.size > CREDIT_COLUMNS) return 0;
+      for(size_t i = 0; i < text.size; i++)
+        if(out[used+i] == 0xfc) out[used+i] = 0x8a;
+      used += text.size;
+    }
+    if(used == capacity) return 0;
+    out[used++] = 0xff;
+    line = end+1;
+  }
+  if(used == capacity) return 0;
+  out[used++] = 0;
+  return used;
+}
+
+const uint8_t closing_roles[8] = {
+  HOME_GOKU, HOME_GOHAN, HOME_PICCOLO, HOME_KRILLIN,
+  HOME_TIEN, HOME_YAMCHA, HOME_CHIAOTZU, VEGETA_CHALLENGE
+};
+
+/* $00:96A9 withdraws Vegeta unless the active Goku finished in form 59. */
+uint8_t select_ending_cast(Hero heroes[ALLY_SLOTS]) {
+  bool transformed = false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(hero_available(&heroes[i]) && heroes[i].path == PATH_GOKU) {
+      transformed = heroes[i].type == F_GOKU59;
+      break;
+    }
+  }
+  uint8_t cast = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero *hero = &heroes[i];
+    if(!hero_available(hero) || hero->path > PATH_VEGETA) continue;
+    if(hero->path == PATH_VEGETA && !transformed) hero->withdrawn = true;
+    else cast |= closing_roles[hero->path];
+  }
+  return cast;
+}
+
+static unsigned letter(char c, bool large) {
+  if(c >= 'A' && c <= 'Z') {
+    if(large) return (c <= 'P' ? 0x490 : 0x4a0) + c-'A';
+    return (c <= 'F' ? 0xda : 0xe4) + c-'A';
+  }
+  if(large) {
+    const char *marks = "-.*/";
+    const char *mark = strchr(marks, c);
+    return mark ? 0x4bc + (unsigned)(mark-marks) : 0;
+  }
+  if(c >= '0' && c <= '9') return 0x80 + c-'0';
+  switch(c) {
+    case '~': return 0xccb;
+    case '@': return 0xfe; /* Copyright symbol. */
+    case '/': return 0xff;
+    case '.': return 0x42;
+    default: return 0;
+  }
+}
+
+bool draw_credits(CreditPage tiles, unsigned page) {
+  if(!tiles || page >= CREDIT_PAGES) return false;
+  for(unsigned y = 0; y < CREDIT_ROWS; y++)
+    for(unsigned x = 0; x < CREDIT_COLUMNS; x++) tiles[y][x] = 1;
+  for(unsigned i = 0; i < sizeof staff / sizeof *staff; i++) {
+    const CreditLine *line = &staff[i];
+    if(line->page != page) continue;
+    bool large = line->size == LARGE;
+    if(line->y + large >= CREDIT_ROWS) return false;
+    unsigned x = line->x;
+    for(const char *p = line->text; *p; p++, x++) {
+      if(x >= CREDIT_COLUMNS) return false;
+      if(*p == ' ') continue;
+      if(large && *p == ',') {
+        tiles[line->y+1][x] = 0x4cc;
+        continue;
+      }
+      unsigned tile = letter(*p, large);
+      if(!tile) return false;
+      tiles[line->y][x] = tile;
+      if(large && *p != '-') tiles[line->y+1][x] = tile+16;
+    }
+  }
+  return true;
+}
+
+/* One character every eight ticks. A second line break holds the
+ * finished page for 128 ticks before the next passage starts. */
+bool victory_caption(TextPage *page, unsigned tick) {
+  uint8_t bytes[384];
+  size_t n = encode_ending(bytes, sizeof bytes-1, ENDING_VICTORY);
+  if(!page || !n) return false;
+  memset(page, 0, sizeof *page);
+  if(tick < 256) return true;
+  unsigned elapsed = tick-256;
+  size_t start = 0;
+  for(size_t i = 0; i < n; i++) {
+    if(bytes[i] != 255 || (bytes[i+1] && bytes[i+1] != 255)) continue;
+    unsigned hold = 8*(unsigned)(i-start)+128;
+    if(elapsed < hold) {
+      size_t count = elapsed/8+1;
+      if(count > i-start) count = i-start;
+      if(count && bytes[start+count-1] == 255) count--;
+      bytes[start+count] = bytes[start+count+1] = 255;
+      TextMessage message = {{bytes+start,count+2},4,21,false};
+      size_t offset = 0;
+      if(layout_text(page, message, &offset, NULL) != TEXT_FINISHED) return false;
+      for(unsigned y = 20; y < 29; y++)
+        for(unsigned x = 4; x < 28; x++) page->tiles[y][x] &= 255;
+      return true;
+    }
+    elapsed -= hold;
+    if(!bytes[i+1]) return true;
+    i++;
+    start = i+1;
+    if(elapsed < 8) return true;
+    elapsed -= 8;
+  }
+  return true;
+}
+
+const uint8_t ending_arc[128] = {
+  0, 6, 13, 19, 25, 31, 37, 44, 50, 56, 62, 68, 74, 80, 86, 92,
+  98, 103, 109, 115, 120, 126, 131, 136, 142, 147, 152, 157, 162, 167, 171, 176,
+  180, 185, 189, 193, 197, 201, 205, 208, 212, 215, 219, 222, 225, 228, 231, 233,
+  236, 238, 240, 242, 244, 246, 247, 249, 250, 251, 252, 253, 254, 254, 255, 255,
+  255, 255, 255, 254, 254, 253, 252, 251, 250, 249, 247, 246, 244, 242, 240, 238,
+  236, 233, 231, 228, 225, 222, 219, 215, 212, 208, 205, 201, 197, 193, 189, 185,
+  180, 176, 171, 167, 162, 157, 152, 147, 142, 136, 131, 126, 120, 115, 109, 103,
+  98, 92, 86, 80, 74, 68, 62, 56, 50, 44, 37, 31, 25, 19, 13, 6,
+};

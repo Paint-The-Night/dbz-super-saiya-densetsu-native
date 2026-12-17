@@ -1,4 +1,5 @@
 #include "field_game.h"
+#include "engine/ending.h"
 #include "story_assets.h"
 #include "engine/growth.h"
 #include "engine/input.h"
@@ -1140,7 +1141,13 @@ static bool step_field_event(FieldGame *game) {
     case STORY_CHANGE_EVENT: case STORY_CLEAR_WINDOW: return true;
     case STORY_END:
       event->active = false;
-      if(event->cursor.event == 64) game->flags[1] &= 0xfe;
+      if(event->cursor.event == 64 || event->cursor.event == 63) {
+        game->flags[1] &= 0xfe;
+        game->endingCast = select_ending_cast(battle->party.heroes);
+        game->ending = true;
+        game->endingTick = 0;
+        return true;
+      }
       if(event->cursor.event == 55 && event->nextScene == 26) return start_event(game, 58);
       if(event->cursor.event == 54) {
         /* Before the second form, control switches to Piccolo on eastern Namek. */
@@ -1567,6 +1574,11 @@ static bool step_pursuit(FieldGame *game, FieldControls controls) {
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
+  if(game->ending) {
+    if(game->endingTick < END_TITLE_TICK) game->endingTick++;
+    else if(controls.interact) return start_field_game(game);
+    return true;
+  }
   game->frame++;
   if(game->pursuit.active) return step_pursuit(game, controls);
   bool fighting = game->battle.encounter.phase != NO_BATTLE;

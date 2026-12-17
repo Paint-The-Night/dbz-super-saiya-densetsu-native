@@ -1,5 +1,6 @@
 #include "engine/roster.h"
 #include "engine/growth.h"
+#include "engine/ending.h"
 #include "field_game.h"
 #include "rom.h"
 #include <stdio.h>
@@ -1270,6 +1271,54 @@ static void fly_route(FieldGame *game, const WorldPoint *path, unsigned count) {
   CHECK(!game->field.animating && !game->field.player.flying);
 }
 
+/* Native 256x240 samples from Rev 1 with Goku, Gohan, Tien, Yamcha
+ * and Chiaotzu surviving. Count scene updates, excluding DMA stalls. */
+static void check_ending(FieldGame *game) {
+  static const struct { unsigned tick; const char *digest; } frames[] = {
+    { 169,"3df5c8e092066eb4e9c724be1be4304a1e730a6bf84c3de137396d1a16915644"},
+    { 568,"2b17246d9759c14c0ab5ba9241125612d3fa4dc111bc37aaf53936125fb91953"},
+    { 968,"ddfc7cbf398ea4e23f556296cf9e432334d172a26a87f31140061db9bb3d872b"},
+    {1567,"ef9b6c519079a725f30efa0bb5dcba27e3a4433b3dad53cbb2e07ab32e982dde"},
+    {2116,"99b94ec58505764b4dc448fa0a2df62fecdc3bd69246d65a38decfedb1d35a22"},
+    {2616,"360e656aba0418840d3f7e43ef62dd3a999844481122d315ff6423a906c20a19"},
+    {3515,"dc28c5e6fb044ac5f3c806fcbcf8a294525dda3519fb589e8a10281b859a6be0"},
+    {3961,"377508ad23624872ac636fd6cb166f933629f168ea9a0a745d64a5cb5cae5ee8"},
+    {4261,"91b867fd9ce5bc80616552fdeb5757735595f8f9741f16b62b1d3c25fa051c03"},
+    {5711,"2cca2e55c5186658e5dbfc4a5ce42e13df6c981ec360f5512483b10c7feba9a6"},
+    {7261,"b648e9b3f85a3273a91c28f11249c89bba092ef783f6b0cd54e3910d122f1827"},
+    {8061,"080be4df5adcd91611ff6a61ed3e4276c575c4f42c040afbe0740536f416a1d9"},
+    {8300,"293b4770b9f59f499286fa568dc1a22b00c77d2ddbc16581a4531d40af13d9c0"},
+  };
+  CreditPage page;
+  CHECK(!draw_credits(page, CREDIT_PAGES));
+  for(unsigned i = 0; i < CREDIT_PAGES; i++) CHECK(draw_credits(page, i));
+  for(unsigned i = 0; i < ENDING_PASSAGES; i++) {
+    uint8_t data[384];
+    size_t length = encode_ending(data, sizeof data, i);
+    CHECK(length > 1 && !data[length-1]);
+    CHECK(!encode_ending(data, length-1, i));
+  }
+  CHECK(game->ending && !game->endingTick);
+  /* Repeat with Piccolo and Krillin present for their individual passes. */
+  game->endingCast = 0x7f;
+  game->endingTick = 568;
+  check_screen(game, "89225a9f8f81eb836c82dc72d92a4d164cb7853a068475fae6ebde4a42693f36");
+  game->endingTick = 1068;
+  check_screen(game, "090742e7ded886be48216dc4ec1b358c9902c27b4ac040d064c0a52a643a6ec8");
+  game->endingTick = 0;
+  game->endingCast = HOME_GOKU|HOME_GOHAN|HOME_YAMCHA|HOME_TIEN|HOME_CHIAOTZU;
+  for(unsigned i = 0; i < POINT_COUNT(frames); i++) {
+    while(game->endingTick < frames[i].tick) {
+      TextPage text;
+      CHECK(victory_caption(&text, game->endingTick));
+      CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE}));
+    }
+    check_screen(game, frames[i].digest);
+  }
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.interact=true}));
+  CHECK(!game->ending && game->objects.map == 0);
+}
+
 static void bring_goku_back(FieldGame *game) {
   static FieldScreen screen;
   FieldBattle *battle = &game->battle;
@@ -1318,6 +1367,7 @@ static void bring_goku_back(FieldGame *game) {
     CHECK(render_field_game(game, screen));
   }
   CHECK(joined && !game->event.active && !(game->flags[1]&1));
+  check_ending(game);
 }
 
 static void pursue_frieza(FieldGame *game) {
@@ -1389,6 +1439,7 @@ static void pursue_frieza(FieldGame *game) {
   WorldPoint end = game->field.player.position;
   CHECK(abs(end.x-2176) < 4 && abs(end.y-2688) < 4);
   CHECK(game->field.player.facing == FACE_UP && !(game->flags[2]&0xc0));
+  CHECK(game->ending);
   *game = fourthForm;
   bring_goku_back(game);
 }

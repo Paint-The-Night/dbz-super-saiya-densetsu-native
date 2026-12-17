@@ -128,6 +128,9 @@ typedef struct {
   } bag;
   uint16_t balance;
   uint8_t flags[STORY_BYTES], signalTimer;
+  bool ending;
+  uint8_t endingCast;
+  unsigned endingTick;
   unsigned tick, pose, frame;
   struct {
     bool active, narrating;
@@ -147,6 +150,7 @@ typedef struct {
 } FieldControls;
 unsigned chase_directions(bool right, bool left, bool down, bool up);
 bool step_field_game(FieldGame *game, FieldControls controls);
+bool render_ending(const FieldGame *game, FieldScreen screen);
 bool render_field_game(const FieldGame *game, FieldScreen screen);
 bool finish_field_training(FieldGame *game, BattlePhase outcome);
 bool enter_battle_region(FieldGame *game);
