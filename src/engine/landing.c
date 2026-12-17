@@ -9,7 +9,7 @@
 /* Larger drawings can delay the camera move by a frame. scrollLine
  * is the first scanline using the new shoreline position. */
 typedef struct {
-  unsigned count, delay, scrollLine;
+  unsigned count, delay, scrollLine, allyDelay, allyScrollLine;
   bool wideShadow;
   EnemyPosition tiles[MAX_BLOCK_TILES];
 } FallLayout;
@@ -55,7 +55,7 @@ static unsigned fall_sheet(unsigned fighter) {
   return sheet;
 }
 
-unsigned landing_duration(unsigned fighter) {
+unsigned landing_duration(unsigned fighter, bool allyTarget) {
   unsigned sheet = fall_sheet(fighter);
   if(sheet >= SHEET_COUNT || !fallLayouts[sheet].count) return 0;
   NameBuffer storage;
@@ -63,9 +63,12 @@ unsigned landing_duration(unsigned fighter) {
   if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return 0;
   /* With the recorded confirm timing, short names reach the same advance
    * window. Longer names keep the panel open for another frame per glyph. */
-  unsigned length = name.size+fallLayouts[sheet].delay;
-  if(length <= 4) return 192;
-  return length <= 6 ? 193 : 193+length-6;
+  const FallLayout *layout = &fallLayouts[sheet];
+  unsigned length = name.size+(allyTarget ? layout->allyDelay : layout->delay);
+  if(allyTarget && length <= 2) return 190;
+  unsigned base = allyTarget ? 191 : 192;
+  if(length <= 4) return base;
+  return length <= 6 ? base+1 : base+1+length-6;
 }
 
 bool load_landing_tiles(LandingTiles *tiles) {
@@ -73,18 +76,50 @@ bool load_landing_tiles(LandingTiles *tiles) {
          load_strips(tiles->shadow,2,4,shadow,1);
 }
 
+/* The first camera move can split the near and far layers across
+ * scanlines. Some drawings expose a partly updated offset for one line. */
+typedef struct {
+  unsigned groundLine, skyLine;
+  bool groundStep, skyStep, skyShift;
+} CameraStart;
+
+static CameraStart camera_start(unsigned fighter, unsigned sheet, bool allyTarget) {
+  const FallLayout *layout = &fallLayouts[sheet];
+  if(!allyTarget) {
+    unsigned line = fighter == F_GOHAN102 ? 108 : layout->scrollLine;
+    return (CameraStart){.groundLine=line,.skyLine=line+!layout->delay};
+  }
+  unsigned line = layout->allyScrollLine;
+  if(fighter == F_GOHAN102) line = 42;
+  if(fighter == F_FRIEZA78 || fighter == F_FRIEZA99) line = 135;
+  CameraStart start = {.groundLine=line,.skyLine=line};
+  start.groundStep = fighter == F_VEGETA || fighter == F_VEGETA74 || fighter == F_VEGETA80;
+  start.skyStep = fighter == F_KINGKAI || fighter == F_KRILLIN64 || fighter == F_GINYU98;
+  start.skyShift = sheet == SHEET_KRILLIN && !start.skyStep;
+  if(sheet == SHEET_VEGETA || sheet == SHEET_TIEN || start.skyShift ||
+     (sheet == SHEET_NAIL && fighter != F_TSUMURI) || line == 135) start.skyLine++;
+  return start;
+}
+
 static void draw_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
-                       const LandingArt *art, unsigned tick, unsigned scrollLine, unsigned farLine) {
+                       const LandingArt *art, unsigned tick, CameraStart start) {
   unsigned shake = ((tick >= 34 && tick < 45) || (tick >= 57 && tick < 67) ||
                     (tick >= 71 && tick < 75) || (tick >= 79 && tick < 83)) ? 2 : 0;
   for(unsigned y = 0; y < 168; y++) {
     /* The initial camera move starts mid-scan, sometimes a line earlier on the near plane. */
-    unsigned near = (y+256-(tick == 0 || (tick == 1 && y < scrollLine) ? 13 : 8)-shake)%256;
-    unsigned far = (y+(tick == 0 || (tick == 1 && y < farLine) ? 332 : tick <= 2 ? 338 : 344)-shake)%256;
+    unsigned near = (y+256-(tick == 0 || (tick == 1 && y < start.groundLine) ? 13 : 8)-shake)%256;
+    unsigned far = (y+(tick == 0 || (tick == 1 && y < start.skyLine) ? 332 : tick <= 2 ? 338 : 344)-shake)%256;
+    bool split = tick == 1 && y == start.groundLine;
+    if(split && start.groundStep) near = y+1;
+    if(split && start.skyStep) far = (y+1)%256;
+    unsigned skyLeft = split && start.skyShift ? 249 : 256;
     for(unsigned x = 0; x < 256; x++) {
+      unsigned u = x+skyLeft;
+      const uint16_t (*sky)[32] = u < 256 ? art->skyWest : art->sky;
+      if(split && start.skyStep) sky = upperSky;
       unsigned ink = near < 168 ? landscape_ink(coast->shore,art->ground[near/8][x/8],x,near) : 0;
       unsigned color = ink ? art->groundPalette[ink] :
-          art->skyPalette[landscape_ink(coast->sky,art->sky[far/8][x/8],x,far)];
+          art->skyPalette[landscape_ink(coast->sky,sky[far/8][u%256/8],u,far)];
       color_pixel(screen[y][x],y ? color : 0);
     }
   }
@@ -107,7 +142,7 @@ static bool wide_shadow(unsigned sheet, unsigned fighter) {
 }
 
 static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
-                      unsigned fighter, unsigned sheet, int tick) {
+                      unsigned fighter, unsigned sheet, bool allyTarget, int tick) {
   const FallLayout *layout = &fallLayouts[sheet];
   const FighterPose *pose = &falling_poses[sheet];
   const uint16_t *colors = fighter_colors[fighter_sprites[fighter].colors];
@@ -135,7 +170,8 @@ static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
       if(top+y <= 0) continue;
       for(unsigned x = 0; x < 8; x++) {
         unsigned ink = pixels[i][7-y][x];
-        if(ink) color_pixel(screen[top+y][layout->tiles[i].x+x],colors[ink]);
+        unsigned column = layout->tiles[i].x+x;
+        if(ink) color_pixel(screen[top+y][allyTarget ? 255-column : column],colors[ink]);
       }
     }
   }
@@ -393,11 +429,11 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
 
 static bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
-                         unsigned delay, bool message) {
+                         unsigned delay, bool message, bool allyTarget) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(tick >= 106 && message &&
-     !damage_message(&page,fighter,damage,tick-106,(14+32-delay)%32)) return false;
+     !damage_message(&page,fighter,damage,tick-106,((allyTarget ? 12 : 14)+32-delay)%32)) return false;
   for(unsigned y = 168; y < 240; y++) {
     uint8_t row[256];
     draw_text_row(row,font,&page,y+8);
@@ -411,27 +447,26 @@ static bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
     if(!load_portrait(&face,fighter)) return false;
     for(unsigned y = 0; y < 32; y++)
       for(unsigned x = 0; x < 32; x++)
-        color_pixel(screen[176+y][208+x],face.palette.colors[face.pixels[y][x]]);
+        color_pixel(screen[176+y][(allyTarget ? 16 : 208)+x],face.palette.colors[face.pixels[y][x]]);
   }
   return true;
 }
 
 bool draw_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                 const TextFont *font, LandingStage stage, unsigned fighter,
+                 const TextFont *font, LandingStage stage, unsigned fighter, bool allyTarget,
                   unsigned damage, unsigned tick) {
-  unsigned duration = landing_duration(fighter);
+  unsigned duration = landing_duration(fighter,allyTarget);
   if(tick >= duration || (unsigned)stage >= LANDING_STAGES) return false;
   const LandingArt *art = &stages[stage];
   bool message = tick < duration-9;
   unsigned sheet = fall_sheet(fighter);
   const FallLayout *layout = &fallLayouts[sheet];
-  if(tick >= layout->delay) tick -= layout->delay;
-  /* The later Gohan record switches scroll two lines later. */
-  unsigned line = fighter == F_GOHAN102 ? 108 : layout->scrollLine;
-  draw_landscape(screen,coast,art,tick,line,line+(layout->delay ? 0 : 1));
-  if(tick <= 24 && !draw_fall(screen,tiles,fighter,sheet,tick)) return false;
+  unsigned delay = allyTarget ? layout->allyDelay : layout->delay;
+  if(tick >= delay) tick -= delay;
+  draw_landscape(screen,coast,art,tick,camera_start(fighter,sheet,allyTarget));
+  if(tick <= 24 && !draw_fall(screen,tiles,fighter,sheet,allyTarget,tick)) return false;
   if(tick >= 27) draw_debris(screen,tiles,art,tick);
-  return damage_panel(screen,font,fighter,damage,tick,layout->delay,message);
+  return damage_panel(screen,font,fighter,damage,tick,delay,message,allyTarget);
 }
 
 bool draw_cliff(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
@@ -443,5 +478,5 @@ bool draw_cliff(uint8_t screen[][256][3], const ChaseTiles *coast, const Landing
   unsigned delay = crash_delay(fighter,sheet);
   unsigned phase = crash_phase(tick,delay);
   if(!draw_crash(screen,coast,tiles,&stages[stage],fighter,sheet,phase)) return false;
-  return damage_panel(screen,font,fighter,damage,phase+5,delay,tick < duration-9);
+  return damage_panel(screen,font,fighter,damage,phase+5,delay,tick < duration-9,false);
 }

@@ -98,7 +98,7 @@ and samples every combination of seven views and three camera paths.
 The additional reference captures change the view and camera path
 at the start of the animation. Some combinations are test cases only.
 
-After the dive, a heavy hit by an ally can send the enemy into the
+After the dive, a heavy hit can send a fighter on either side into the
 ground or sea. `src/engine/landing.c` selects the Earth plains or ocean,
 or one of four landscapes on Namek. The original map page number selects
 the terrain on Namek before the engine resolves shared map artwork.
@@ -118,8 +118,8 @@ The portable player skips the black loading intervals between the dive,
 landing and follow-up. The extra display frames for larger poses and
 the timing of the damage message follow measurements with the recorded
 confirm pulses and 37 damage. Other input timings and damage lengths
-remain unverified. King Kai’s planet and the reverse shot when the
-enemy attacks remain to be reconstructed.
+remain unverified. King Kai’s planet and cliff hits against the party
+remain to be reconstructed.
 
 Entry four of each fighter sheet selects the falling drawing. Piccolo
 and Nail share the first block, while Appule and Cui share the second.
@@ -141,6 +141,22 @@ change the enemy identity at $1441 and $1460 before frame 4823, keeping
 the damage and input timing fixed. Compare from the first visible
 coastal frame. The test samples 11 frames per record from these captures.
 Some targets occur only in these controlled tests.
+
+When an enemy lands the hit, the fighter drawing flips horizontally,
+the shadow stays anchored to the ground and the portrait moves to the
+left. The background keeps its orientation. The two sides have different
+camera timings, including single scanlines where only part of the scroll
+offset has changed. For example, Krillin’s first camera move briefly
+shows seven pixels of the adjacent sky page.
+
+To reproduce the reverse shot, start with the six landscape settings
+above. At the action selection read from $1D:95AD or $1D:95AE, set bit
+zero of $14C2, exchange $1402–141F with $1442–145F and select action 3.
+This keeps the two identities and gives Kaiwareman the stats to deal
+37 damage to Goku. The test compares 191 frames per landscape. For
+the roster comparison on Earth water, replace $1401 and $1420 after
+frame 4822. The initial comparison matched all 17,400 frames. The
+regression test checks 11 frames for each of the 91 targets.
 
 For cliff hits, use the same four land settings and override the attack
 selection read from $1D:95AD or $1D:95AE with action 1. The field test

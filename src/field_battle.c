@@ -105,18 +105,21 @@ static void queue_impact(FieldGame *game, unsigned sample) {
                                  game->field.player.flying,sample);
   b->impact = impact_scene(field,surface,action,sample%2 != 0);
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
-  if(ally && b->last.target < ENEMY_SLOTS) {
+  bool cliff = cliff_impact(b->impact.view);
+  if(!ally && cliff) return;
+  if(b->last.target < (ally ? ENEMY_SLOTS : ALLY_SLOTS)) {
     const Terrain *map = &game->terrain.map;
     WorldPoint position = game->field.player.position;
     unsigned x = position.x/256, y = position.y/256;
     if(map->indoors || x >= map->width || y >= map->height) return;
     b->landingStage = landing_stage(b->impact.view,map->layout[y*map->width+x]);
-    unsigned fighter = battle->enemies.slots[b->last.target].type;
-    bool cliff = cliff_impact(b->impact.view);
-    unsigned duration = cliff ? cliff_duration(fighter) : landing_duration(fighter);
+    unsigned fighter = ally ? battle->enemies.slots[b->last.target].type
+                            : battle->heroes[b->last.target].type;
+    unsigned duration = cliff ? cliff_duration(fighter) : landing_duration(fighter,!ally);
     if(duration && b->landingStage != LANDING_STAGES &&
        load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&b->landing) &&
        (!cliff || load_cliff_tiles(&b->landing.cliff))) {
+      b->allyTarget = !ally;
       b->fallingFighter = fighter;
       b->landingFrames = duration;
     }

@@ -2914,8 +2914,8 @@ static void test_follow_up_art(void) {
   CHECK(!render_follow_up(screen,FLY_GOKU,FOLLOW_UP_FRAMES));
 }
 
-/* Replay the Earth water landing with a different target in the battle
- * record before frame 4823. Keep damage at 37 and replay the confirm pulses. */
+/* Replay the Earth water landing with a different target on each side.
+ * Keep damage at 37 and replay the confirm pulses. */
 static void test_falling_fighters(void) {
   static const unsigned samples[] = {1,2,5,6,16,17,24,25,120,145,184};
   static uint8_t hashes[REV1_ENEMIES*(sizeof samples/sizeof samples[0])*64+1];
@@ -2924,22 +2924,30 @@ static void test_falling_fighters(void) {
   static ChaseTiles coast;
   static LandingTiles tiles;
   CHECK(load_text_font(&font) && load_chase_tiles(&coast) && load_landing_tiles(&tiles));
-  unsigned offset = 0, total = 0;
-  for(unsigned id = 0; id < REV1_ENEMIES; id++) {
-    unsigned frames = landing_duration(id);
-    if(!frames) continue;
-    total += frames;
-    CHECK(!draw_landing(screen,&coast,&tiles,&font,EARTH_SEA_STAGE,id,37,frames));
-    for(unsigned i = 0; i < sizeof samples/sizeof samples[0]; i++) {
-      CHECK(draw_landing(screen,&coast,&tiles,&font,EARTH_SEA_STAGE,id,37,samples[i]));
-      dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+offset);
-      offset += 64;
-    }
-  }
-  CHECK(total == 17506 && !landing_duration(REV1_ENEMIES));
+  unsigned offset, total;
   char digest[65];
-  dbz_sha256(hashes,offset,digest);
-  CHECK(!strcmp(digest,"6f9fc1531c4aa0909622a2c207a43426daed34bfa645665d7584bfab714106c0"));
+  const char *expected[] = {
+    "6f9fc1531c4aa0909622a2c207a43426daed34bfa645665d7584bfab714106c0",
+    "c1917c07bf67405a786859a7b0a1fabb048822e7576c4a8dfcd58fbee3d0201e"
+  };
+  for(unsigned side = 0; side < 2; side++) {
+    bool allyTarget = side == 1;
+    offset = total = 0;
+    for(unsigned id = 0; id < REV1_ENEMIES; id++) {
+      unsigned frames = landing_duration(id,allyTarget);
+      if(!frames) continue;
+      total += frames;
+      CHECK(!draw_landing(screen,&coast,&tiles,&font,EARTH_SEA_STAGE,id,allyTarget,37,frames));
+      for(unsigned i = 0; i < sizeof samples/sizeof samples[0]; i++) {
+        CHECK(draw_landing(screen,&coast,&tiles,&font,EARTH_SEA_STAGE,id,allyTarget,37,samples[i]));
+        dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+offset);
+        offset += 64;
+      }
+    }
+    CHECK(total == (allyTarget ? 17400 : 17506) && !landing_duration(REV1_ENEMIES,allyTarget));
+    dbz_sha256(hashes,offset,digest);
+    CHECK(!strcmp(digest,expected[side]));
+  }
 
   static const unsigned crashSamples[] = {8,11,19,24,28,35,41,56,94,116,120};
   CHECK(load_cliff_tiles(&tiles.cliff));
@@ -2990,7 +2998,7 @@ static void test_field_battles(void) {
   CHECK(battle_flyer(F_VEGETA75) == FLY_VEGETA_SUPER);
   CHECK(battle_flyer(F_FRIEZA4) == FLY_FRIEZA_FINAL);
   CHECK(battle_flyer(F_SAIBAMAN) == FLYER_COUNT && battle_flyer(REV1_ENEMIES) == FLYER_COUNT);
-  unsigned checked = 0, impacts = 0, landings = 0, combinations = 0;
+  unsigned checked = 0, impacts = 0, landings[2] = {0}, combinations = 0;
   static FieldGame game;
   static FieldScreen screen;
   CHECK(start_field_game(&game));
@@ -3065,11 +3073,32 @@ static void test_field_battles(void) {
     state->landingStage = landing_stage(stages[i].view,stages[i].page);
     bool cliff = cliff_impact(state->impact.view);
     state->landingFrames = cliff ? cliff_duration(state->fallingFighter)
-                                 : landing_duration(state->fallingFighter);
+                                 : landing_duration(state->fallingFighter,state->allyTarget);
     CHECK(state->landingFrames == (cliff ? 188 : 193));
     check_sequence(&game,state->landingFrames,stages[i].digest);
     CHECK(!state->landingFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
   }
+  /* Reverse the attacking side and exchange combat stats at the action
+   * selection read. The hit still deals 37 damage, this time to Goku. */
+  static const char *allyHits[] = {
+    "ce4def625a2faffba6a89037a0c0398d388a2243497a2b0a79a8d911013a5bb1",
+    "5c7d203e13b178afd28ef19dd8b4feec841e43540d1430dfbeba350703c5751c",
+    "de8a5c377fe3ecd0061fc8177e67420fa0928d14010032affb17574af175308f",
+    "9800fc59c196c23d157ebd25ddb4749ab6692f707c64acf9449c22b746f2df07",
+    "c3e9d6e018a0459473c2cc79b56f78bf095e9d900cb17e62f919ba585618e06f",
+    "b56aa3033b3078be5cbb284e20bd0f7fc751a16a03356d500de68c9ea6bbd14c",
+  };
+  state->allyTarget = true;
+  state->fallingFighter = F_GOKU;
+  for(unsigned i = 0; i < sizeof allyHits/sizeof allyHits[0]; i++) {
+    state->impact.view = stages[i].view;
+    state->landingStage = landing_stage(stages[i].view,stages[i].page);
+    state->landingFrames = landing_duration(state->fallingFighter,true);
+    CHECK(state->landingFrames == 191);
+    check_sequence(&game,191,allyHits[i]);
+    CHECK(!state->landingFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
+  }
+  state->allyTarget = false;
   state->impact.view = EARTH_WATER;
   state->last.damage.damage = 0;
   unsigned experience = state->party.heroes[0].experience;
@@ -3099,6 +3128,8 @@ static void test_field_battles(void) {
       game.field.player.position = i < 3 ? ocean : land;
       game.field.player.flying = i < 3;
       CHECK(start_field_battle(&game, groups[i]));
+      /* Give one Kaiwareman enough power to trigger a grade-four hit on Goku. */
+      if(i == 0 && seed == 38) fight->enemies.slots[0].power = 10000;
       CHECK(render_field_game(&game, screen));
       if(seed%4 == 0 && fight->phase == ENTER_COMMANDS) {
         CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.escape=true}));
@@ -3111,8 +3142,14 @@ static void test_field_battles(void) {
         if(state->impactFrames) {
           CHECK(state->last.damage.grade == 4 && state->impactFrames == IMPACT_FRAMES);
           impacts++;
-          if(state->landingFrames) landings++;
-          if((state->landingFrames && landings == 1) ||
+          if(state->landingFrames) {
+            unsigned target = state->last.target;
+            CHECK(state->allyTarget == (state->last.actor.side == ENEMY_TURN));
+            CHECK(state->fallingFighter == (state->allyTarget ? fight->heroes[target].type
+                                                               : fight->enemies.slots[target].type));
+            landings[state->allyTarget]++;
+          }
+          if((state->landingFrames && landings[state->allyTarget] == 1) ||
              (state->closeUpFrames && (!combinations || checked < 2))) {
             unsigned queued = state->closeUpFrames;
             Encounter snapshot;
@@ -3124,7 +3161,7 @@ static void test_field_battles(void) {
             CHECK(!state->impactFrames && state->closeUpFrames == queued);
             if(state->landingFrames) {
               unsigned duration = cliff_impact(state->impact.view)
-                ? cliff_duration(state->fallingFighter) : landing_duration(state->fallingFighter);
+                ? cliff_duration(state->fallingFighter) : landing_duration(state->fallingFighter,state->allyTarget);
               CHECK(state->landingFrames == duration && state->landingStage < LANDING_STAGES);
               CHECK(render_field_game(&game,screen));
               for(unsigned tick = 0; tick < duration; tick++)
@@ -3160,7 +3197,7 @@ static void test_field_battles(void) {
       CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
     }
   }
-  CHECK(victories && retreats && escapes && failures && impacts && landings && combinations && checked == 2);
+  CHECK(victories && retreats && escapes && failures && impacts && landings[0] && landings[1] && combinations && checked == 2);
 }
 
 /* Hash the sequence of lowercase RGB frame digests so the test needs

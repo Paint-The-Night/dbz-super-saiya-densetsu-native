@@ -215,8 +215,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
                       cliff_duration(b->fallingFighter)-b->landingFrames);
   if(b->landingFrames)
     return draw_landing(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
-                        b->fallingFighter,
-                       b->last.damage.damage,landing_duration(b->fallingFighter)-b->landingFrames);
+                        b->fallingFighter,b->allyTarget,b->last.damage.damage,
+                        landing_duration(b->fallingFighter,b->allyTarget)-b->landingFrames);
   if(b->closeUpFrames)
     return render_follow_up(screen,b->closeUp,FOLLOW_UP_FRAMES-b->closeUpFrames);
   BattleImage image = b->backdrop;

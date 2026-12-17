@@ -60,6 +60,7 @@ typedef struct {
   LandingTiles landing;
   LandingStage landingStage;
   unsigned landingFrames, fallingFighter;
+  bool allyTarget;
   Flyer closeUp;
   unsigned closeUpFrames;
   bool resolved, canUndo, rejected, failedEscape;
