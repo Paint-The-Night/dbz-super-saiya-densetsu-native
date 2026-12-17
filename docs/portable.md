@@ -3413,9 +3413,27 @@ starts at tick 19. The comparison supplies the combat results for
 this variation. A separate seeded battle test checks the transition
 when the C engine chooses a follow-up itself.
 
-The Shōgekiha comparison covers a successful hit against a single enemy.
-A miss or block still lacks the Shōgekiha impact animation. Other
-encounters can use the compact English command menu.
+Three more Shōgekiha replays start at frame 4468. Each includes
+the same 203-frame cast, then follows Kaiwareman until the first
+frame of the next turn (excluded). All frame numbers are one-based.
+
+| Outcome | Reaction | Result window | Last frame | Frames compared |
+| --- | --- | ---: | ---: | ---: |
+| Miss | Fly up, return through vertical lines | 4811 | 4924 | 457 |
+| Grade 0 | Shake against red rays | 4781 | 4899 | 432 |
+| Grade 1 | Take two flashes and return to idle | 4757 | 4872 | 405 |
+
+For these captures, replay `tests/technique.inputs` through frame
+4392 and release all buttons. At frame 4453, set the low byte at
+`$10` to zero at `$05:89A0` for the miss, or write the selected grade
+to `$14CD` at `$05:B9BD` for either guard. Set `$2F` to 255 at
+`$05:BB37` to suppress a follow-up. The C test changes the displayed
+outcome on a copy of the cast and verifies that playback leaves the
+encounter and random streams untouched. These 1,294 frames verify
+the reactions against one opponent. They do not measure how often
+each outcome occurs.
+
+Other encounters can use the compact English command menu.
 
 Free flight uses a shared eight-tick clock for pose changes and
 Earth water highlights. The shadow flickers on alternate frames

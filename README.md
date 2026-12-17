@@ -92,9 +92,10 @@ the card and slide the remaining cards into place. On a technique
 card, use Up and Down to browse the Japanese move list. The number
 at the bottom shows the Ki cost. Goku’s opening moves are Shōgekiha
 (2 Ki), rapid-fire energy waves (4 Ki), Taiyōken (6 Ki) and Kamehameha
-(8 Ki). Taiyōken can blind the enemy for two turns. Watch the enemy
-when Goku fires his second technique. It can dodge the shots, deflect
-them or emerge from the explosion unharmed.
+(8 Ki). Taiyōken can blind the enemy for two turns. Enemies can dodge
+or deflect either of Goku’s first two techniques. A hit can also deal
+zero damage. Watch the enemy recover after two flashes from Shōgekiha
+or emerge from the rapid-fire explosion unharmed.
 
 **These attacks contain rapid flashes.** Press X during the introduction
 to skip the animation. Press Z to advance through the turns and return

@@ -251,7 +251,7 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
           b->flareFrames = solar_flare_duration(&b->melee,b->last.disableTurns != 0);
       } else {
         b->beamFrames = shockwave ? SHOCKWAVE_FRAMES : KAMEHAMEHA_FRAMES;
-        if((!shockwave || outcome == DEAL_DAMAGE) && can_draw_beam_flight(&b->melee)) {
+        if(can_draw_beam_flight(&b->melee)) {
           b->melee.beamFollowUp = b->last.followedUp;
           b->beamFlightFrames = beam_flight_duration(&b->melee);
         }

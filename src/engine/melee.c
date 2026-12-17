@@ -2230,7 +2230,8 @@ static void beam_smoke(uint8_t screen[][256][3], unsigned age, bool guard) {
 
 enum {
   BEAM_RESULT = 142+120+95, BEAM_TEXT = BEAM_RESULT+9,
-  SHOCK_RESULT = 106, BARRAGE_RESULT = 137, DEFLECTION_RESULT = 206, BARRAGE_DODGE_RESULT = 209,
+  SHOCK_RESULT = 106, SHOCK_DODGE_RESULT = 140, SHOCK_CANCEL_RESULT = 110, SHOCK_GUARD_RESULT = 86,
+  BARRAGE_RESULT = 137, DEFLECTION_RESULT = 206, BARRAGE_DODGE_RESULT = 209,
   BEAM_EXIT = 13
 };
 
@@ -2258,7 +2259,10 @@ static unsigned impact_result(const MeleeScene *scene) {
     if(scene->beamImpact == ATTACK_MISSED) return BARRAGE_DODGE_RESULT;
     return scene->beamImpact == GRADE_ZERO ? DEFLECTION_RESULT : BARRAGE_RESULT;
   }
-  return scene->shockwave ? SHOCK_RESULT : BEAM_RESULT;
+  if(!scene->shockwave) return BEAM_RESULT;
+  if(scene->beamImpact == ATTACK_MISSED) return SHOCK_DODGE_RESULT;
+  if(scene->beamImpact == GRADE_ZERO) return SHOCK_CANCEL_RESULT;
+  return scene->beamImpact == NO_DAMAGE ? SHOCK_GUARD_RESULT : SHOCK_RESULT;
 }
 
 static unsigned beam_text_start(const MeleeScene *scene) {
@@ -2317,7 +2321,8 @@ static bool vertical_lines(uint8_t screen[][256][3], int scroll, bool dim) {
 
 /* The vertical speed lines use the opening recap's light columns.
  * The camera advances every other frame until the defender returns. */
-static bool beam_dodge(uint8_t screen[][256][3], unsigned enemy, unsigned tick, bool barrage) {
+static bool beam_dodge(uint8_t screen[][256][3], const MeleeScene *scene, unsigned tick) {
+  unsigned enemy = scene->enemy;
   if(tick < 112) {
     unsigned age = tick < 111 ? tick-69 : 41;
     horizontal_lines(screen,&rush_gradients[0],400,tick < 96 || tick%8 >= 4,false);
@@ -2334,16 +2339,20 @@ static bool beam_dodge(uint8_t screen[][256][3], unsigned enemy, unsigned tick, 
   bool dim = tick < 129 ? tick >= 120 && tick < 124 :
              tick < 157 ? (tick-129)%16 < 8 : tick < 171 && (tick+1)%8 < 4;
   /* The rapid-fire shot enters on a different palette phase. */
-  if(barrage) {
+  if(scene->barrage) {
     dim = tick < 129 ? (tick+2)%8 < 4 :
           tick < 157 ? (tick-125)%16 < 8 : tick < 171 && (tick-157)%8 < 4;
+  }
+  if(scene->shockwave) {
+    dim = tick < 129 ? tick >= 121 && tick < 125 :
+          tick < 157 ? (tick+13)%16 < 8 : tick < 172 && tick%8 < 4;
   }
   if(!vertical_lines(screen,-16*(int)steps,dim)) return false;
   return tick < 129 || paint_pose(screen,enemy,10,120,116,true,false,false,
                                   returning_columns(tick-129,false,false));
 }
 
-static bool beam_cancel(uint8_t screen[][256][3], unsigned enemy, unsigned tick) {
+static bool beam_cancel(uint8_t screen[][256][3], const MeleeScene *scene, unsigned tick) {
   if(tick < 100) {
     horizontal_lines(screen,&rush_gradients[0],384,true,false);
     travelling_beam(screen,23,2);
@@ -2352,10 +2361,11 @@ static bool beam_cancel(uint8_t screen[][256][3], unsigned enemy, unsigned tick)
     for(unsigned y = 1; y < 168; y++)
       for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],rush_gradients[0].streak);
   } else {
-    beam_burst(screen,214,tick < 143 ? (tick-122)/2%4 : 1);
+    unsigned start = scene->shockwave ? 123 : 122;
+    beam_burst(screen,214,tick < 143 ? (tick-start)/2%4 : 1);
   }
   int shake = tick >= 124 && tick < 142 && tick%4 < 2 ? 2 : 0;
-  return paint_pose(screen,enemy,0,118+shake,96,true,false,false,15);
+  return paint_pose(screen,scene->enemy,0,118+shake,96,true,false,false,15);
 }
 
 /* Each size uses the upper left quadrant of the blast, mirrored
@@ -2631,20 +2641,41 @@ bool draw_shockwave(uint8_t screen[][256][3], const TextFont *font, LandingStage
 }
 
 static bool shockwave_impact(uint8_t screen[][256][3], const MeleeScene *scene, unsigned tick) {
+  /* The dodge and deflection rejoin the beam animation after the
+   * projectile leaves the screen. Shōgekiha has no visible projectile. */
+  if(scene->beamImpact == ATTACK_MISSED && tick >= 79)
+    return beam_dodge(screen,scene,tick+33);
+  if(scene->beamImpact == GRADE_ZERO && tick >= 67)
+    return beam_cancel(screen,scene,tick+34);
   unsigned step = tick < 31 ? tick : tick < 60 ? tick-1 : 58;
   unsigned phase = tick+6-(tick >= 31)-(tick >= 63)-(tick >= 68);
-  horizontal_lines(screen,&rush_gradients[0],step*16,tick < 105 && phase%8 < 4,0);
+  bool dim = tick < 105 && phase%8 < 4;
+  if(tick >= 59 && scene->beamImpact == GRADE_ZERO) {
+    step = 57;
+    dim = false;
+  } else if(tick >= 61 && scene->beamImpact == ATTACK_MISSED) {
+    dim = tick%8 >= 4;
+  } else if(tick >= 61 && scene->beamImpact == NO_DAMAGE) {
+    dim = tick < 81 && (tick+4-(tick >= 65))%8 < 4;
+  }
+  horizontal_lines(screen,&rush_gradients[0],step*16,dim,0);
   if(tick < 35) return true;
   if(tick < 61) {
     int x = tick < 58 ? 118+6*(58-tick) : 118;
     return paint_pose(screen,scene->enemy,0,x,96,true,false,false,15);
   }
-  /* Two flashes bracket the switch from recoil to knockback. */
   unsigned age = tick-61;
+  if(scene->beamImpact == ATTACK_MISSED)
+    return paint_pose(screen,scene->enemy,11,118,72-9*(int)age,true,false,false,15);
+  if(scene->beamImpact == GRADE_ZERO)
+    return paint_pose(screen,scene->enemy,0,118,96,true,false,false,15);
+  /* A guard returns to idle after the first flash instead of recoiling. */
   static const unsigned shake[] = {96,95,94,94,94,95,96,96};
   unsigned y = age < 5 ? 96 : age < 24 ? shake[(age-5)%8] : 94;
   unsigned fade = scene->defeated && tick > SHOCK_RESULT ? (tick-SHOCK_RESULT-1)/2 : 0;
-  if(!paint_pose_lit(screen,scene->enemy,age < 5 ? 4 : 3,118,y,true,false,false,
+  bool guard = scene->beamImpact == NO_DAMAGE;
+  unsigned pose = age < 5 ? 4 : guard ? 0 : 3;
+  if(!paint_pose_lit(screen,scene->enemy,pose,118,guard ? 96 : y,true,false,false,
                      fade_columns(fade,false,1),fade%8 >= 3 && fade%8 < 7)) return false;
   if(age < 9) flash(screen,117,89,age%5 == 1 || age%5 == 2);
   return true;
@@ -2653,8 +2684,9 @@ static bool shockwave_impact(uint8_t screen[][256][3], const MeleeScene *scene, 
 /* Each pass takes 64 frames. On a miss the enemy ducks under
  * the high shot, rises over the low shot and flies up past the last.
  * The camera then follows the same return path as a dodged beam. */
-static bool barrage_dodge(uint8_t screen[][256][3], unsigned enemy, unsigned tick) {
-  if(tick >= 148) return beam_dodge(screen,enemy,tick-36,true);
+static bool barrage_dodge(uint8_t screen[][256][3], const MeleeScene *scene, unsigned tick) {
+  if(tick >= 148) return beam_dodge(screen,scene,tick-36);
+  unsigned enemy = scene->enemy;
   unsigned pass = tick/64, age = tick%64;
   if(pass == 2 && age >= 2) {
     unsigned travel = age < 19 ? age+20 : 38;
@@ -2708,7 +2740,7 @@ static bool barrage_cancel(uint8_t screen[][256][3], unsigned enemy, unsigned ti
  * explosion sizes before returning to the horizontal speed lines. */
 static bool barrage_result(uint8_t screen[][256][3], const MeleeScene *scene, unsigned tick) {
   memset(screen[0],0,sizeof screen[0]);
-  if(scene->beamImpact == ATTACK_MISSED) return barrage_dodge(screen,scene->enemy,tick);
+  if(scene->beamImpact == ATTACK_MISSED) return barrage_dodge(screen,scene,tick);
   if(scene->beamImpact == GRADE_ZERO) return barrage_cancel(screen,scene->enemy,tick);
   if(tick < 51) {
     bool large = tick == 50 || (tick >= 8 && (tick-8)%12 < 6);
@@ -2748,8 +2780,10 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
   unsigned fast = fast_age(beam_text_start(scene),scene->confirmTick);
   if(!scene->defeated && !scene->beamFollowUp && remaining <= BEAM_EXIT) {
     memset(screen[0],0,sizeof screen[0]);
+    bool violet = miss || ((scene->barrage || scene->shockwave) && !cancel);
+    unsigned color = violet ? rush_gradients[0].streak : 0x001f;
     for(unsigned y = 1; y < 168; y++)
-      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],miss || (scene->barrage && !cancel) ? rush_gradients[0].streak : 0x001f);
+      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],color);
     return damage_panel(screen,font,scene->enemy,scene->damage,remaining == BEAM_EXIT ? 98 : 97,fast,false,false);
   }
   if(scene->barrage) {
@@ -2757,9 +2791,9 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
   } else if(scene->shockwave) {
     if(!shockwave_impact(screen,scene,tick)) return false;
   } else if(miss && tick >= 94) {
-    if(!beam_dodge(screen,scene->enemy,tick,false)) return false;
+    if(!beam_dodge(screen,scene,tick)) return false;
   } else if(cancel && tick >= 92) {
-    if(!beam_cancel(screen,scene->enemy,tick)) return false;
+    if(!beam_cancel(screen,scene,tick)) return false;
   } else if(tick >= 142) {
     unsigned age = tick-142;
     beam_burst(screen,age,burst_phase(age));

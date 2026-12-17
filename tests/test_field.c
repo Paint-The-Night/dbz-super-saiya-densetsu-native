@@ -3325,25 +3325,33 @@ static void check_solar_flare(FieldGame *game) {
 /* Isolate the three defensive animations using the same command
  * and status cards as the regular hit. The ROM overrides and frame
  * boundaries for each reference are in docs/portable.md. */
-static void check_barrage_defenses(const FieldGame *cast) {
-  static const struct {
+static void check_technique_defenses(const FieldGame *cast) {
+  static const struct Defense {
     Impact impact;
     unsigned frames;
     const char *digest;
-  } cases[] = {
+  } shockwave[] = {
+    {ATTACK_MISSED,457,"06fa2110276b578c1b04bfaf4e9dd7d5d72cb25183ba30d6cc3a95e3b14cd24a"},
+    {GRADE_ZERO,432,"9ee3201c4e03d71d74bf731d2c7d85ba9d9cb0c98d662d0650b53107471cf22a"},
+    {NO_DAMAGE,405,"6ea8160ee396430aa9bc609ada3c3fcfc781abb93acea5f109877f7f48225018"}
+  }, barrage[] = {
     {ATTACK_MISSED,770,"cd22a4a7e32da704546a301a0d03dc44a8b8999040dfc6802cbb7dc2795cd863"},
     {GRADE_ZERO,772,"dcf6c0e4e522c7b85e1b5387795c7e905c9bc1d305ed70b3d12814fc47c67d6e"},
     {NO_DAMAGE,903,"95e0d373463b0c580356c1b1fbb6dfc06188ddf4350980c957bd4545ede84655"}
   };
   static FieldGame trial;
-  for(unsigned i = 0; i < sizeof cases/sizeof cases[0]; i++) {
+  const bool rapid = cast->battle.melee.barrage;
+  CHECK(rapid != cast->battle.melee.shockwave);
+  const struct Defense *cases = rapid ? barrage : shockwave;
+  CHECK(sizeof barrage == sizeof shockwave);
+  for(unsigned i = 0; i < sizeof shockwave/sizeof shockwave[0]; i++) {
     trial = *cast;
     FieldBattle *b = &trial.battle;
     b->melee.beamImpact = cases[i].impact;
     b->melee.damage = 0;
     b->melee.defeated = false;
     CHECK(can_draw_beam_flight(&b->melee));
-    b->beamFrames = barrage_duration(b->melee.beamImpact);
+    if(rapid) b->beamFrames = barrage_duration(b->melee.beamImpact);
     b->beamFlightFrames = beam_flight_duration(&b->melee);
     CHECK(b->beamFrames+b->beamFlightFrames == cases[i].frames);
     check_sequence(&trial,cases[i].frames,cases[i].digest);
@@ -3373,7 +3381,7 @@ static void check_energy_barrage(FieldGame *game) {
   check_sequence_input(game,130,57,"531e5d298fe467761e4e165272707f59bc7a1a75e7357720065205b97f5a23c0");
   CHECK(b->last.move.id == 3 && b->beamFrames == BARRAGE_FRAMES);
   CHECK(b->last.score == 3 && b->last.damage.damage == 206 && b->last.damage.grade == 4);
-  check_barrage_defenses(game);
+  check_technique_defenses(game);
   CHECK(b->encounter.heroes[0].ki == 8 && b->last.hit.defeated);
   skipped = *game;
   CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.leave=true}));
@@ -3452,6 +3460,7 @@ static void check_technique_round(const FieldGame *start) {
   CHECK(b->rng.first == 0x4682 && b->rng.second == 0xf578);
   check_sequence(&game,132,"dca2770da392a49eb0a6159290f2b97c490acbf19407ba18cefd61d14cb80bba");
   CHECK(!b->introFrames && b->melee.shockwave && b->beamFrames == SHOCKWAVE_FRAMES);
+  check_technique_defenses(&game);
   static FieldGame skip;
   skip = game;
   CHECK(step_field_game(&skip,(FieldControls){.direction=FACE_NONE,.leave=true}));
