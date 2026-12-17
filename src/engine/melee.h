@@ -25,7 +25,7 @@ extern const uint16_t rush_colors[AURA_COLORS][3][4];
 typedef enum {
   DOWNWARD_STRIKE, SKY_LAUNCH, SIDE_KICK, DESCENDING_STRIKE, CHASE_STRIKE,
   DOUBLE_STRIKE, BODY_CHARGE, DROP_STRIKE, FLYING_KICK, RISING_KICK,
-  CLIMBING_STRIKE, AIR_COMBO, MELEE_MOVES
+  CLIMBING_STRIKE, AIR_COMBO, AIR_CHASE, AIR_CHARGE, AIR_DOUBLE_STRIKE, MELEE_MOVES
 } MeleeMove;
 typedef struct {
   unsigned hero, enemy;
@@ -38,6 +38,7 @@ typedef struct {
   bool grounded;
 } MeleeScene;
 
+bool melee_has_landing(MeleeMove move);
 unsigned melee_duration(const MeleeScene *scene);
 bool can_draw_melee(const MeleeScene *scene);
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,

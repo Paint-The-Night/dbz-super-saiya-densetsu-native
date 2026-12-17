@@ -91,7 +91,9 @@ In the descending combination their
 shadows grow as they near the ground. Longer attacks can send a fighter
 chasing an opponent across the landscape or rushing back for a second
 hit in a flashing gold, blue or violet aura. In a body charge the attacker
-backs away to build speed, then rams the defender. A downward strike
+backs away to build speed, then rams the defender. When these attacks
+end in midair, the camera stays with the defender as the damage
+appears. A downward strike
 can lead to a second blow just above the ground that sends the target
 into a cliff. A rising kick sends the defender above the clouds. In
 one variation, you see the damage there. In another, the fight continues. The attacker vanishes, reappears beside

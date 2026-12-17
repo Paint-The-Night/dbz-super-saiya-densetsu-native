@@ -88,6 +88,12 @@ The angle table determines the direction of entry and how far the attacker
 turns. Seven styles use black speed lines against the bright background.
 Most ordinary strikes and counters still use the battle results panel.
 
+The portable player handles all 16 action numbers in the grade-four
+basic attack table. Actions 14 and 15 share a kick with different
+backgrounds. The comparisons below cover individual shots, with the
+action and landscape set explicitly in most replays. Timing between
+shots and action selection during normal play still need verification.
+
 For a grade-four basic hit with action 3 on Earth or Namek, the player
 shows an airborne exchange before the camera dives. The five combinations
 in `src/engine/melee.c` pair the two fighters’ poses with a shared delay
@@ -192,6 +198,20 @@ frames per landscape in each direction. Actions 6 and 12 use the same
 controlled land replays as actions 1 and 4, with 6 or 12 selected at
 the action read. Together they add 5,380 frames.
 
+Actions 2, 9 and 11 follow the same camera paths as 6, 10 and 12
+respectively. Instead of cutting to the cliff, the camera stays with
+the defender. In the chase the defender shakes for 18 frames. In
+the charge and double strike the defender finishes spinning, holds
+the last pose for two frames and then recoils. The chase also delays
+the damage panel by 19 frames compared with the other two moves,
+measured from the end of their shared motion.
+
+For the six action 3 landscapes, select 2, 9 or 11 at the action
+lookup with the flight flag set. The field test compares 460, 376
+and 444 frames respectively in both directions, 15,360 frames in
+all. These comparisons stop after the damage text clears and before
+the next camera cut.
+
 Action 13 opens with the same exchange as action 3. After the first
 downward blow, the camera follows the tumbling defender. The attacker
 reappears just above the ground for a second blow toward the cliff.
@@ -208,7 +228,7 @@ to the damage message. The scene ends here without a cliff or landing.
 For this test keep the low bit of $17D2 clear when read, then select 15
 in the four land settings. The field test compares the first 180 frames
 in each direction through the cleared message, 1,440 frames in all.
-The original controlled replays for actions 0, 1, 3, 4, 6, 10, 12, 13 and 14 start with the flight flag set.
+The original controlled replays for actions 0–4, 6 and 9–14 start with the flight flag set.
 The field test also repeats actions 4, 6, 10 and 12 with $17D2 clear.
 These 8,800 grounded frames cover both attack directions. The
 foreground scrolls twice as fast as the clouds between cuts. Sprites
@@ -229,7 +249,7 @@ The full frame comparisons cover Goku and Kaiwareman. Fighters with
 the required poses reuse the same timings and use their own sheet’s
 contact offsets. Their timing and the game's choice of combinations
 remain unverified. The player uses all five paired scripts across
-ten actions. The body charge and flying kick skip the paired exchange.
+twelve actions. The body charge and flying kick skip the paired exchange.
 
 A separate roster check confirms which offsets the game reads. In the
 Earth plains replay for action 1, replace $1441 and $1460 after frame

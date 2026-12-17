@@ -116,13 +116,20 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   unsigned x = position.x/256, y = position.y/256;
   if(map->indoors || x >= map->width || y >= map->height) return;
 
-  /* These kicks have their own damage panel and skip the landing. */
-  bool kick = action == 0 || action == 5 || action == 7 || action == 14 || action == 15;
+  /* Basic attack numbers index the Rev 1 action table. */
+  static const MeleeMove moves[] = {
+    AIR_COMBO, DESCENDING_STRIKE, AIR_CHASE, DOWNWARD_STRIKE,
+    SIDE_KICK, CLIMBING_STRIKE, CHASE_STRIKE, RISING_KICK,
+    SKY_LAUNCH, AIR_CHARGE, BODY_CHARGE, AIR_DOUBLE_STRIKE,
+    DOUBLE_STRIKE, DROP_STRIKE, FLYING_KICK, FLYING_KICK
+  };
+  if(action >= sizeof moves/sizeof moves[0]) return;
+  MeleeMove move = moves[action];
   ImpactView view = b->impact.view;
-  if(kick) {
+  if(!melee_has_landing(move)) {
     if(field == EARTH_FIELD) view = surface == SEA_CELL ? EARTH_WATER : EARTH_LAND;
     else if(field == NAMEK_FIELD) view = surface == SEA_CELL ? NAMEK_WATER : NAMEK_LAND;
-    else if(field == KAI_FIELD && (action == 5 || action == 7)) view = KAI_PLANET;
+    else if(field == KAI_FIELD && (move == CLIMBING_STRIKE || move == RISING_KICK)) view = KAI_PLANET;
   }
   if(view == IMPACT_VIEWS) return;
   b->landingStage = landing_stage(view,map->layout[y*map->width+x]);
@@ -133,29 +140,13 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   const Hero *hero = &battle->heroes[player];
   const Enemy *enemy = &battle->enemies.slots[opponent];
   b->allyTarget = !ally;
-  if(!kick) {
+  if(melee_has_landing(move)) {
     bool cliff = cliff_impact(view);
     if(cliff && !load_cliff_tiles(&b->landing.cliff)) return;
     unsigned fighter = ally ? enemy->type : hero->type;
     b->fallingFighter = fighter;
     b->landingFrames = cliff ? cliff_duration(fighter,!ally) : landing_duration(b->landingStage,fighter,!ally);
     if(!b->landingFrames) return;
-  }
-  MeleeMove move;
-  switch(action) {
-    case 0: move = AIR_COMBO; break;
-    case 1: move = DESCENDING_STRIKE; break;
-    case 3: move = DOWNWARD_STRIKE; break;
-    case 4: move = SIDE_KICK; break;
-    case 5: move = CLIMBING_STRIKE; break;
-    case 6: move = CHASE_STRIKE; break;
-    case 7: move = RISING_KICK; break;
-    case 8: move = SKY_LAUNCH; break;
-    case 10: move = BODY_CHARGE; break;
-    case 12: move = DOUBLE_STRIKE; break;
-    case 13: move = DROP_STRIKE; break;
-    case 14: case 15: move = FLYING_KICK; break;
-    default: return;
   }
   b->melee = (MeleeScene){
     .move=move, .damage=b->last.damage.damage, .grounded=!game->field.player.flying,

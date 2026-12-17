@@ -112,7 +112,23 @@ static unsigned exchange_duration(const MeleeScene *scene) {
   return scene->enemyAttacks ? 187 : 185;
 }
 
+bool melee_has_landing(MeleeMove move) {
+  return move != FLYING_KICK && move != RISING_KICK && move != CLIMBING_STRIKE &&
+         move != AIR_COMBO && move != AIR_CHASE && move != AIR_CHARGE && move != AIR_DOUBLE_STRIKE;
+}
+
+/* The pursuit and its camera cuts are shared up to the cliff transition. */
+static MeleeMove pursuit_path(MeleeMove move) {
+  if(move == AIR_CHASE) return CHASE_STRIKE;
+  if(move == AIR_CHARGE) return BODY_CHARGE;
+  if(move == AIR_DOUBLE_STRIKE) return DOUBLE_STRIKE;
+  return move;
+}
+
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && scene->move == AIR_CHASE) return 460;
+  if(scene && scene->move == AIR_CHARGE) return 376;
+  if(scene && scene->move == AIR_DOUBLE_STRIKE) return 444;
   if(scene && scene->move == AIR_COMBO) return CLIMB_FRAMES-2;
   if(scene && scene->move == CLIMBING_STRIKE) return CLIMB_FRAMES;
   if(scene && scene->move == RISING_KICK) return 340;
@@ -135,7 +151,8 @@ bool can_draw_melee(const MeleeScene *scene) {
      !battle_card_tiles(card,scene->heroCard) || !battle_card_tiles(card,scene->enemyCard)) return false;
   unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
-  return supports_poses(actor,scene->move,true) && supports_poses(target,scene->move,false);
+  MeleeMove path = pursuit_path(scene->move);
+  return supports_poses(actor,path,true) && supports_poses(target,path,false);
 }
 
 static bool paint_pose(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
@@ -808,6 +825,10 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   bool reverse = scene->enemyAttacks;
   unsigned target = reverse ? scene->hero : scene->enemy;
   MeleePose poses[2];
+  MeleeScene path = *scene;
+  path.move = pursuit_path(scene->move);
+  bool stopInAir = path.move != scene->move;
+  if(stopInAir) scene = &path;
   bool pursuit = scene->move == BODY_CHARGE || scene->move == DOUBLE_STRIKE || scene->move == CHASE_STRIKE;
   /* A launch from the ground has a longer camera climb. Both shots
    * resume the same fighter motion once the clouds stop scrolling. */
@@ -827,6 +848,12 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     if(!draw_drop_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick)) return false;
   } else if(pursuit) {
     if(!pursuit_view(screen,tiles,landing,scene,tick,poses)) return false;
+    if(stopInAir && tick >= melee_duration(scene)) {
+      unsigned age = tick-melee_duration(scene);
+      bool chase = scene->move == CHASE_STRIKE;
+      int left = chase && age ? recoil_position(age-1,reverse) : 122;
+      poses[reverse] = (MeleePose){!chase && age < 2 ? 4 : 3,left,chase ? 111 : 113,true,false,false};
+    }
   } else if(sideways_attack(scene->move)) {
     KickCamera camera = scene->move == DESCENDING_STRIKE ? KICK_DESCENT :
                         scene->move == CLIMBING_STRIKE ? KICK_CLIMB :
@@ -859,6 +886,17 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     } else if(airborne) {
       if(!launch_actor(screen,fighter,striking,reverse,launchTick)) return false;
     } else if(!draw_melee_pose(screen,fighter,reverse,approach_actor(striking,reverse,tick,scene->move))) return false;
+  }
+  if(stopInAir) {
+    bool chase = scene->move == CHASE_STRIKE;
+    bool charge = scene->move == BODY_CHARGE;
+    unsigned start = chase ? 362+reverse : charge ? 283+reverse : 353;
+    unsigned clear = chase ? 456-2*reverse : charge ? 368-reverse : 435-reverse;
+    unsigned fastAge = chase ? 23 : charge ? 8 : 2+reverse;
+    if(tick >= start) {
+      if(!damage_panel(screen,font,target,scene->damage,tick-start+97,fastAge,tick < clear,reverse)) return false;
+      return tick != start || status_portraits(screen,scene);
+    }
   }
   if(scene->move == CLIMBING_STRIKE || scene->move == AIR_COMBO) {
     bool kai = scene->stage == KAI_HOUSE_STAGE;
