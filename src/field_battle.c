@@ -55,7 +55,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(!gravity_group(group) && foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
   }
   b->held = game->field.player.facing;
-  b->closeUpFrames = 0;
+  b->impactFrames = b->closeUpFrames = 0;
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
   return true;
 }
@@ -90,6 +90,23 @@ static void move_cursor(Encounter *battle, Facing key) {
   }
 }
 
+static void queue_impact(FieldGame *game, unsigned sample) {
+  FieldBattle *b = &game->battle;
+  Encounter *battle = &b->encounter;
+  Turn actor = b->last.actor;
+  if(!b->resolved || b->last.move.id || !b->last.score || b->last.damage.grade != 4 ||
+     game->building >= 0 || game->objects.map >= MAP_COUNT || gravity_group(battle->group)) return;
+  BattleField field = battleFields[game->objects.map];
+  BattleSurface surface = battle_surface(&game->terrain.map,game->field.player.position);
+  bool ally = actor.side == ALLY_TURN;
+  unsigned level = ally ? battle->heroes[actor.slot].level : battle->enemies.slots[actor.slot].level;
+  const Initiative *turn = ally ? &battle->round.allies[actor.slot] : &battle->round.enemies[actor.slot];
+  unsigned action = basic_action(field,surface,level,turn->card.attack,
+                                 game->field.player.flying,sample);
+  b->impact = impact_scene(field,surface,action,sample%2 != 0);
+  if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
+}
+
 static bool execute_turn(FieldGame *game) {
   FieldBattle *b = &game->battle;
   /* Sample the two streams in a fixed order until the animation clock
@@ -112,6 +129,7 @@ static bool execute_turn(FieldGame *game) {
   if(b->encounter.phase == BODY_CHANGED &&
      !load_enemy_art(&b->art[0], b->encounter.enemies.slots[0].type)) return false;
   b->resolved = b->last.actor.side != ROUND_OVER;
+  queue_impact(game,input.effect);
   /* $05:8BA4 sends the attacking fighter to the close-up on a follow-up.
    * Actions $51, $36 and $37 take separate animation paths. */
   unsigned action = b->last.move.id ? b->last.move.id+0x1f : 0;
@@ -131,8 +149,9 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   game->tick++;
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
-  if(b->closeUpFrames) {
-    if(controls.interact || controls.leave) b->closeUpFrames = 0;
+  if(b->impactFrames || b->closeUpFrames) {
+    if(controls.interact || controls.leave) b->impactFrames = b->closeUpFrames = 0;
+    else if(b->impactFrames) b->impactFrames--;
     else b->closeUpFrames--;
     if(!controls.interact) return true;
   }

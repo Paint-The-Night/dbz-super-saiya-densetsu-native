@@ -233,6 +233,51 @@ bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick) {
   return true;
 }
 
+/* The camera holds for 18 frames, then dives in five stages. */
+static int impact_scale(unsigned tick) {
+  if(tick <= 17) return 256;
+  if(tick <= 34) return 256-4*(int)(tick-17);
+  if(tick <= 40) return 188-6*(int)(tick-34);
+  if(tick <= 44) return 152-8*(int)(tick-40);
+  if(tick <= 50) return 120-12*(int)(tick-44);
+  if(tick <= 53) return 48-16*(int)(tick-50);
+  return 0;
+}
+
+bool render_impact(FieldScreen screen, ImpactScene scene, unsigned tick) {
+  if((unsigned)scene.view >= IMPACT_VIEWS || (unsigned)scene.motion > SPIN_LEFT ||
+     tick >= IMPACT_FRAMES) return false;
+  ImpactArt art = impactArt[scene.view];
+  const ImpactSheet *sheet = &impactSheets[art.sheet];
+  const uint16_t *colors = impactColors[art.palette];
+  int scale = impact_scale(tick), tilt = 0;
+  if(scene.motion != STRAIGHT_DOWN && tick > 18 && scale) {
+    int angle = (int)tick-18;
+    if(scene.motion == SPIN_LEFT) angle = -angle;
+    tilt = scale*sine(angle)/256;
+    scale = scale*sine(angle+64)/256;
+  }
+  bool flash = tick >= 56 && (tick%16 >= 8 || tick == 96);
+  memset(screen[0],0,sizeof screen[0]);
+  for(int y = 1; y < FIELD_HEIGHT; y++) {
+    int u = 128*256-128*scale-128*tilt+((tilt*y)&~63);
+    int v = 128*256-128*scale+128*tilt+((scale*y)&~63);
+    for(int x = 0; x < FIELD_WIDTH; x++, u += scale, v -= tilt) {
+      unsigned px = (unsigned)u/256, py = (unsigned)v/256;
+      unsigned color = colors[0];
+      if(px < 256 && py < 256) {
+        unsigned tile = impactLayouts[art.layout][py/8][px/8];
+        if(tile >= sheet->count) return false;
+        char ink = sheet->tiles[tile][py%8][px%8];
+        if(ink != '.') color = colors[ink-'A'+1];
+      }
+      color_pixel(screen[y][x],flash ? 32767 : color);
+    }
+  }
+  if(tick && tick < 56) speed_lines(screen,tick+7,0);
+  return true;
+}
+
 /* Omit entire 16-pixel sprite rows that start above the display. */
 static void cloud_strip(FieldScreen screen, int x, int y, int size,
                         const char *pixels, const uint16_t *colors) {

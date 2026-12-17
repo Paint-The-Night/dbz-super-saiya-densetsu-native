@@ -86,7 +86,22 @@ of `tests/follow-up.inputs`. A second test checks seven frames per style against
 made by changing the selected style before the original animation loads.
 The angle table determines the direction of entry and how far the attacker
 turns. Seven styles use black speed lines against the bright background.
-Ordinary strikes, impacts and counters still use the battle results panel.
+Ordinary strikes and counters still use the battle results panel.
+
+Grade-four basic hits can trigger a 97-frame camera dive before the
+follow-up. `src/engine/impact.c` selects a view from the current map,
+the upper left cell of the player’s 32-pixel square and the attack
+action. It reuses the coast drawings for Earth and Namek, with a
+separate palette for each planet. The field test checks the full Earth
+water sequence against frames 4727–4823 of `tests/follow-up.inputs`
+and samples every combination of seven views and three camera paths.
+The additional reference captures change the view and camera path
+at the start of the animation. Some combinations are test cases only.
+
+The portable player uses the existing effect roll for basic attack
+selection and spin direction. The cartridge samples these at different
+times. The animation can therefore occur on a different turn. Special
+attack overrides and the transition into the splash remain incomplete.
 
 The portable host takes one wait sample per field update and while
 waiting for battle input. It draws effect and reaction samples in a

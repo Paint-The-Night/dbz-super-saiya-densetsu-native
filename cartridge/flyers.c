@@ -1,6 +1,7 @@
 #include "art.h"
 #include "compress.h"
 #include "engine/flyers.h"
+#include "engine/impact.h"
 #include "engine/roster.h"
 #include <string.h>
 
@@ -122,5 +123,67 @@ bool pack_flyers(Section out[FLYER_SECTIONS]) {
   out[3] = (Section){0x25a58,layout-layouts,layouts};
   out[4] = (Section){address,size,bank};
   out[5] = (Section){0x9a0d4,tail,extra};
+  return true;
+}
+
+/* The aerial landscapes use the same compression and pointer format
+ * as the attackers. Only the low byte of each map cell reaches VRAM. */
+bool pack_impacts(Section out[IMPACT_SECTIONS]) {
+  static uint8_t sheets[3][PACKED_CAPACITY(189*32)], maps[5][PACKED_CAPACITY(2048)];
+  static uint8_t pointers[8*3], palettePointers[5*3], selections[3][2*IMPACT_VIEWS];
+  static uint8_t colors[158], surfaces[SURFACE_CELLS], fields[MAP_COUNT];
+  size_t address = 0x98000;
+  for(unsigned i = 0; i < 3; i++) {
+    SpriteTile tiles[189];
+    const ImpactSheet *sheet = &impactSheets[i];
+    if(sheet->count > 189) return false;
+    for(unsigned t = 0; t < sheet->count; t++)
+      if(!read_indexed_tile(tiles[t],(const char *)sheet->tiles[t],9)) return false;
+    size_t length = compress_tiles(tiles,sheet->count,4,sheets[i]);
+    if(!length) return false;
+    pointer(pointers+3*i,address);
+    out[i] = (Section){address,length,sheets[i]};
+    address += length;
+  }
+  address = 0x9a45e;
+  for(unsigned i = 0; i < 5; i++) {
+    uint8_t raw[2048] = {0};
+    for(unsigned cell = 0; cell < 1024; cell++)
+      raw[2*cell] = impactLayouts[i][cell/32][cell%32];
+    /* Two unused high bytes survive in the original land layout. */
+    if(i == 1) raw[2*720+1] = raw[2*721+1] = 1;
+    size_t length = pack_graphics(raw,sizeof raw,maps[i]);
+    if(!length) return false;
+    pointer(pointers+3*(3+i),address);
+    out[3+i] = (Section){address,length,maps[i]};
+    address += length+(length&1);
+  }
+  for(unsigned i = 0; i < IMPACT_VIEWS; i++) {
+    ImpactArt art = impactArt[i];
+    word(selections[0]+2*i,0x9187+3*art.sheet);
+    word(selections[1]+2*i,0x9190+3*art.layout);
+    word(selections[2]+2*i,0x9226+3*art.palette);
+  }
+  for(unsigned i = 0; i < 3; i++)
+    out[8+i] = (Section){0x210fd+22*i,sizeof selections[i],selections[i]};
+  /* King Kai's first color is also the last color of final-form Frieza.
+   * His last color starts the following palette. Emit each word once. */
+  if(impactColors[0][0] != flightStyles[FLY_FRIEZA_FINAL].colors[9] ||
+     impactColors[0][15] != impactColors[1][0]) return false;
+  for(unsigned i = 0; i < 5; i++) {
+    unsigned start = i ? 32*i-2 : 0;
+    pointer(palettePointers+3*i,0x9a3c0+start);
+    for(unsigned j = 0; j < 16; j++) word(colors+start+2*j,impactColors[i][j]);
+  }
+  for(unsigned i = 0; i < SURFACE_CELLS; i++) surfaces[i] = battleSurfaces[i];
+  static const uint8_t mapCodes[] = {0,1,2,0x80,0x81};
+  for(unsigned i = 0; i < MAP_COUNT; i++) fields[i] = mapCodes[battleFields[i]];
+  out[11] = (Section){0x21187,sizeof pointers,pointers};
+  out[12] = (Section){0x21226,sizeof palettePointers,palettePointers};
+  out[13] = (Section){0x9a3c2,sizeof colors-2,colors+2};
+  out[14] = (Section){0x86d8,sizeof surfaces,surfaces};
+  out[15] = (Section){0x1641b,sizeof fields,fields};
+  out[16] = (Section){0xe9568,sizeof attackPatterns,(const uint8_t *)attackPatterns};
+  out[17] = (Section){0xe95a9,sizeof attackActions,(const uint8_t *)attackActions};
   return true;
 }

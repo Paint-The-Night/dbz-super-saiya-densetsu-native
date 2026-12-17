@@ -2914,12 +2914,37 @@ static void test_follow_up_art(void) {
   CHECK(!render_follow_up(screen,FLY_GOKU,FOLLOW_UP_FRAMES));
 }
 
+static void test_impact_art(void) {
+  /* Vary the stage and spin immediately before the impact in follow-up.inputs. */
+  static const unsigned frames[] = {0,1,18,33,49,56,63,64,88,96};
+  static FieldScreen screen;
+  uint8_t hashes[3*IMPACT_VIEWS*(sizeof frames/sizeof frames[0])*64+1];
+  unsigned offset = 0;
+  for(unsigned motion = STRAIGHT_DOWN; motion <= SPIN_LEFT; motion++)
+    for(unsigned view = 0; view < IMPACT_VIEWS; view++)
+      for(unsigned i = 0; i < sizeof frames/sizeof frames[0]; i++) {
+        CHECK(render_impact(screen,(ImpactScene){view,motion},frames[i]));
+        dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+offset);
+        offset += 64;
+      }
+  char digest[65];
+  dbz_sha256(hashes,offset,digest);
+  CHECK(!strcmp(digest,"2fde6e4a565c3f917201d85b4b045ae4d617074263a5e004f0ba65fd6c3dee9e"));
+  CHECK(!render_impact(screen,(ImpactScene){IMPACT_VIEWS,SPIN_LEFT},0));
+  CHECK(!render_impact(screen,(ImpactScene){EARTH_WATER,SPIN_LEFT},IMPACT_FRAMES));
+  CHECK(impact_scene(NAMEK_FIELD,SEA_CELL,8,false).view == NAMEK_WATER);
+  CHECK(impact_scene(NAMEK_FIELD,ROCK_CELL,20,false).view == NAMEK_CLIFF);
+  CHECK(impact_scene(KAI_FIELD,LAND_CELL,3,false).view == KAI_PLANET);
+  CHECK(impact_scene(NO_FIELD,SEA_CELL,3,false).view == IMPACT_VIEWS);
+  CHECK(impact_scene(EARTH_FIELD,SEA_CELL,7,false).view == IMPACT_VIEWS);
+}
+
 static void test_field_battles(void) {
   CHECK(battle_flyer(F_GOKU59) == FLY_GOKU_SUPER);
   CHECK(battle_flyer(F_VEGETA75) == FLY_VEGETA_SUPER);
   CHECK(battle_flyer(F_FRIEZA4) == FLY_FRIEZA_FINAL);
   CHECK(battle_flyer(F_SAIBAMAN) == FLYER_COUNT && battle_flyer(REV1_ENEMIES) == FLYER_COUNT);
-  unsigned checked = 0;
+  unsigned checked = 0, impacts = 0, combinations = 0;
   static FieldGame game;
   static FieldScreen screen;
   CHECK(start_field_game(&game));
@@ -2958,6 +2983,15 @@ static void test_field_battles(void) {
   CHECK(fight->phase == ENTER_COMMANDS && fight->group == 0);
   CHECK(game.field.player.position.y == 2446 && fight->enemies.slots[0].hp == 45);
   CHECK(render_field_game(&game, screen));
+  /* Frame 4692 has a level-one flying Goku, rank five and an odd spin roll. */
+  BattleSurface surface = battle_surface(&game.terrain.map,game.field.player.position);
+  CHECK(surface == SEA_CELL);
+  unsigned strike = basic_action(EARTH_FIELD,surface,1,5,true,0);
+  CHECK(strike == 3);
+  state->impact = impact_scene(EARTH_FIELD,surface,strike,true);
+  state->impactFrames = IMPACT_FRAMES;
+  check_sequence(&game,IMPACT_FRAMES,"666b2cd399e1d3b8b26c1e0d2926e2d263360a478f8f707339a040e35ea74b45");
+  CHECK(!state->impactFrames && fight->phase == ENTER_COMMANDS);
   unsigned experience = state->party.heroes[0].experience;
   CHECK(step_field_game(&game, confirm) && fight->menu.step == CHOOSE_CARD);
   CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
@@ -2991,6 +3025,19 @@ static void test_field_battles(void) {
         FieldControls action = confirm;
         action.autoFight = fight->phase == ENTER_COMMANDS;
         CHECK(step_field_game(&game, action));
+        if(state->impactFrames) {
+          CHECK(state->last.damage.grade == 4 && state->impactFrames == IMPACT_FRAMES);
+          impacts++;
+          if(state->closeUpFrames && (!combinations || checked < 2)) {
+            combinations++;
+            for(unsigned tick = 0; tick < IMPACT_FRAMES; tick++)
+              CHECK(step_field_game(&game,(FieldControls){0}));
+            CHECK(!state->impactFrames && state->closeUpFrames == FOLLOW_UP_FRAMES);
+          } else {
+            CHECK(step_field_game(&game,(FieldControls){.leave=true}));
+            CHECK(!state->impactFrames && !state->closeUpFrames);
+          }
+        }
         if(state->closeUpFrames && state->closeUp == FLY_GOKU && checked < 2) {
           CHECK(state->last.followedUp && state->closeUpFrames == FOLLOW_UP_FRAMES);
           Encounter before;
@@ -3013,7 +3060,7 @@ static void test_field_battles(void) {
       CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
     }
   }
-  CHECK(victories && retreats && escapes && failures && checked == 2);
+  CHECK(victories && retreats && escapes && failures && impacts && combinations && checked == 2);
 }
 
 /* Hash the sequence of lowercase RGB frame digests so the test needs
@@ -3116,6 +3163,7 @@ int main(void) {
   test_field_shop();
   test_field_recovery();
   test_follow_up_art();
+  test_impact_art();
   test_field_battles();
   test_hand_items();
   test_battle_items();

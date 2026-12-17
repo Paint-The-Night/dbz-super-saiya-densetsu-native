@@ -38,6 +38,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:FA73–FAB6 | 007A73–007AB6 | 68 | Chase projectile pointers and poses |
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:83A0–83A3 | 0083A0–0083A3 | 4 | Directional camera flags |
+| $01:86D8–881C | 0086D8–00881C | 325 | Battle surface by landscape cell |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
 | $01:C535–C583 | 00C535–00C583 | 79 | raditz.s, inventory permissions by encounter and menu |
@@ -79,6 +80,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:DC62–DD51 | 015C62–015D51 | 240 | Card ranks, suits and frame |
 | $02:E112–E119 | 016112–016119 | 8 | Dialogue windows 8 and 9 |
 | $02:E3FB–E419 | 0163FB–016419 | 31 | Room layout by scenery kind |
+| $02:E41B–E44A | 01641B–01644A | 48 | Battle environment by map |
 | $02:E4C8–E610 | 0164C8–016610 | 329 | Scenery pointers and lists |
 | $02:E613–EAAB | 016613–016AAB | 1,177 | Remaining lists and 231 scenery records |
 | $02:EAAC–ED16 | 016AAC–016D16 | 619 | Outdoor character lists, records and visibility flags |
@@ -136,8 +138,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:8A8F–8ABB | 020A8F–020ABB | 45 | Follow-up turn angles |
 | $04:8FC2–8FEE | 020FC2–020FEE | 45 | Speed line colors |
 | $04:8FEF–90FC | 020FEF–0210FC | 270 | Flight drawing, layout and palette selections |
+| $04:90FD–910A | 0210FD–02110A | 14 | Impact sheet selections |
+| $04:9113–9120 | 021113–021120 | 14 | Impact layout selections |
+| $04:9129–9136 | 021129–021136 | 14 | Impact color selections |
 | $04:913F–9186 | 02113F–021186 | 72 | Flight drawing pointers |
+| $04:9187–919E | 021187–02119E | 24 | Impact drawing and layout pointers |
 | $04:919F–9225 | 02119F–021225 | 135 | Flight palette pointers |
+| $04:9226–9234 | 021226–021234 | 15 | Impact palette pointers |
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $04:DA58–DE9E | 025A58–025E9E | 1,095 | Flight tile layouts |
@@ -214,7 +221,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $11:EA00–FFFF | 08EA00–08FFFF | 5,632 | Field palette schemes 0–21 |
 | $12:8000–FCF7 | 090000–097CF7 | 31,983 | 24 flight drawings, excluding nine alignment bytes |
 | $12:FCF8–FF79 | 097CF8–097F79 | 642 | Flight palettes 0–20 |
+| $13:8000–A0D3 | 098000–09A0D3 | 8,404 | Three impact sheets with 360 tiles |
 | $13:A0D4–A3C1 | 09A0D4–09A3C1 | 750 | Flight palettes 21–44, including the shared final color |
+| $13:A3C2–A45D | 09A3C2–09A45D | 156 | Five impact palettes after the shared word |
+| $13:A45E–AE62 | 09A45E–09AE62 | 2,563 | Five impact layouts excluding two alignment bytes |
 | $13:AE64–B98D | 09AE64–09B98D | 2,858 | 169 capsule ship tiles |
 | $13:C87D–D1B9 | 09C87D–09D1B9 | 2,365 | Frieza and hover pod tiles |
 | $13:E542–E561 | 09E542–09E561 | 32 | Frieza and hover pod colors |
@@ -231,6 +241,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
 | $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
 | $1D:8E7B–8FAA | 0E8E7B–0E8FAA | 304 | Power boost factors by level and rank |
+| $1D:9568–95A7 | 0E9568–0E95A7 | 64 | Attack patterns by level and rank |
+| $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
 | Multiple banks | sprite_addresses.inc | 1,888 | 59 fighter palettes |
 | Multiple banks | sprite_addresses.inc | 84 | 28 standing pose pointers |
@@ -238,7 +250,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 328,395 bytes produced by C. The same definitions drive the
+header and vector bytes, and 340,072 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

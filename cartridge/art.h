@@ -13,6 +13,8 @@ typedef struct {
 enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + 2*SHEET_COUNT + 2 };
 bool read_indexed_tile(SpriteTile tile, const char *pixels, unsigned stride);
 enum { TITLE_SECTIONS = 13, FLYER_SECTIONS = 33 };
+enum { IMPACT_SECTIONS = 18 };
+bool pack_impacts(Section out[IMPACT_SECTIONS]);
 bool pack_flyers(Section out[FLYER_SECTIONS]);
 bool pack_title(Section out[TITLE_SECTIONS]);
 enum { NIMBUS_SECTIONS = 4 };

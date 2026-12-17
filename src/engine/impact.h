@@ -1,0 +1,30 @@
+#ifndef DBZ_IMPACT_H
+#define DBZ_IMPACT_H
+#include "landscape.h"
+
+typedef enum {
+  KAI_PLANET, NAMEK_LAND, NAMEK_WATER, EARTH_LAND, EARTH_WATER,
+  NAMEK_CLIFF, EARTH_CLIFF, IMPACT_VIEWS
+} ImpactView;
+
+typedef enum { STRAIGHT_DOWN, SPIN_RIGHT, SPIN_LEFT } DiveMotion;
+typedef struct { ImpactView view; DiveMotion motion; } ImpactScene;
+typedef enum { EARTH_FIELD, NAMEK_FIELD, KAI_FIELD, NO_FIELD, NAMEK_INTERIOR } BattleField;
+typedef enum { SEA_CELL = 1, LAND_CELL, ROCK_CELL } BattleSurface;
+enum { IMPACT_FRAMES = 97, SURFACE_CELLS = 325 };
+typedef struct { unsigned count; const char (*tiles)[8][9]; } ImpactSheet;
+typedef struct { unsigned sheet, layout, palette; } ImpactArt;
+
+extern const BattleField battleFields[MAP_COUNT];
+extern const BattleSurface battleSurfaces[SURFACE_CELLS];
+extern const ImpactSheet impactSheets[3];
+extern const ImpactArt impactArt[IMPACT_VIEWS];
+extern const uint8_t impactLayouts[5][32][32];
+extern const uint16_t impactColors[5][16];
+
+extern const uint8_t attackPatterns[8][8], attackActions[9][4];
+unsigned basic_action(BattleField field, BattleSurface surface, unsigned level,
+                      unsigned rank, bool flying, unsigned sample);
+BattleSurface battle_surface(const Terrain *map, WorldPoint position);
+ImpactScene impact_scene(BattleField field, BattleSurface surface, unsigned action, bool left);
+#endif

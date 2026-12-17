@@ -82,8 +82,10 @@ remembers gifts when you return, including after loading a save.
 
 Press F outdoors and fly north for a random encounter. Choose a hero,
 then a card, then the indicated technique or target. Press Z to advance
-through the turns and return to the field. During a follow-up close-up,
-X skips the animation and Z advances the turn. Victory preserves experience,
+through the turns and return to the field. Heavy hits can trigger a dive toward
+the landscape, followed by a fighter close-up on an extra attack. These
+sequences contain bright flashes. X skips the animations and Z advances
+the turn. Victory preserves experience,
 remaining HP and Ki, and the refilled hand. Defeat restarts this demo.
 
 Two openings northwest of the shop lead into the same cave. Land and
@@ -552,7 +554,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**334,991 bytes come from source.** The build copies 713,585 bytes from
+**346,668 bytes come from source.** The build copies 701,908 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
