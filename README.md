@@ -290,6 +290,10 @@ x=2048. Entering the island region reunites Goku with the surviving
 fighters. Damage already dealt to Frieza carries over. Goku’s solo
 flight is free of random encounters.
 
+In the reunited party’s fight with Frieza, Goku can turn Super Saiyan
+at level 47 if another fighter falls while Goku is still standing.
+He reaches level 48 with 800 HP, 189 Ki and 4,999,999 battle power.
+
 After victory, the standard epilogue plays automatically, followed by
 15 staff pages and the end title. Press Z at the title to start over.
 The alternate Vegeta ending is still in development.

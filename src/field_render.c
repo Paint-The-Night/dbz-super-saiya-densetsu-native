@@ -43,6 +43,7 @@ static const char *hero_name(const Hero *hero) {
   switch(hero->type) {
     case F_GINYU: return "GINYU";
     case F_GOKU: case F_GOKU57: case F_GOKU58: return "GOKU";
+    case F_GOKU59: return "SS GOKU";
     case F_GOHAN: case F_GOHAN66: return "GOHAN";
     case F_PICCOLO: case F_PICCOLO61: case F_PICCOLO62: return "PICCOLO";
     case F_KRILLIN: case F_KRILLIN67: return "KRILLIN";

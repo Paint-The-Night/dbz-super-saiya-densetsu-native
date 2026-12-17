@@ -5,7 +5,7 @@
  * Subsequent levels add those columns to the hero's existing totals.
  * Keep all stored rows, even those above the ordinary experience cap. */
 const GrowthPath standard_growth[GROWTH_PATHS] = {
-  [PATH_GOKU] = {.heroType=F_GOKU, .maximum=47, .levels={
+  [PATH_GOKU] = {.heroType=F_GOKU, .maximum=47, .formLevel=48, .levels={
     /* Level    Total XP    Power    HP   Ki  Rating */
     [ 1-1] = {       0,     416,   80,  12,  1},
     [ 2-1] = {      70,      84,   88,   4,  1},

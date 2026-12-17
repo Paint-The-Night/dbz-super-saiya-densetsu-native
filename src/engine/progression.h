@@ -36,6 +36,9 @@ static inline bool hero_available(const Hero *hero) {
   return hero->active && hero->hp && !hero->withdrawn;
 }
 
+/* Fusion and Super Saiyan replace stats from a form-only row, preserving XP. */
+bool enter_hero_form(Hero *hero, const GrowthPath paths[GROWTH_PATHS], uint8_t type);
+
 /* Create a new party member from the requested level's row. A recruit
  * starts with full HP and Ki. Existing saves use their stored totals. */
 bool create_hero(Hero *hero, const GrowthPath paths[GROWTH_PATHS], const EnemyCatalog *catalog,

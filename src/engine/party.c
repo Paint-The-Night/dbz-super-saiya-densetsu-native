@@ -258,18 +258,10 @@ static bool train_party(FieldParty *party, BattleRules rules, unsigned gain) {
 
 static bool fuse_piccolo(FieldParty *party, BattleRules rules, StoryCommand cue) {
   if(!rules.growth || cue.value >= GROWTH_PATHS) return false;
-  unsigned level = rules.growth[cue.value].formLevel;
-  if(!level || level > MAX_LEVEL) return false;
-  const Level *row = &rules.growth[cue.value].levels[level-1];
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero *hero = &party->heroes[i];
     if(!hero_available(hero) || hero->path != cue.value) continue;
-    hero->type = cue.detail;
-    hero->level = level;
-    hero->power = row->powerGain;
-    hero->maxHp = row->maxHp;
-    hero->maxKi = row->kiGain;
-    heal(hero);
+    if(!enter_hero_form(hero, rules.growth, cue.detail)) return false;
     return refresh_ratings(party, rules);
   }
   return false;

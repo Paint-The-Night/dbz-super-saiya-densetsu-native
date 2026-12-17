@@ -44,6 +44,20 @@ bool refresh_hero_rating(Hero *hero, const GrowthPath paths[GROWTH_PATHS]) {
   return true;
 }
 
+bool enter_hero_form(Hero *hero, const GrowthPath paths[GROWTH_PATHS], uint8_t type) {
+  if(!hero || !paths || hero->path >= GROWTH_PATHS || !hero_available(hero)) return false;
+  const GrowthPath *path = &paths[hero->path];
+  if(!path->formLevel || path->formLevel > MAX_LEVEL) return false;
+  const Level *row = &path->levels[path->formLevel-1];
+  hero->type = type;
+  hero->level = path->formLevel;
+  hero->power = row->powerGain;
+  hero->hp = hero->maxHp = row->maxHp;
+  hero->ki = hero->maxKi = row->kiGain;
+  hero->rating = row->rating;
+  return true;
+}
+
 bool create_hero(Hero *hero, const GrowthPath paths[GROWTH_PATHS], const EnemyCatalog *catalog,
                  unsigned path, unsigned level) {
   if(!hero || !paths || !catalog || !catalog->types || path >= GROWTH_PATHS) return false;

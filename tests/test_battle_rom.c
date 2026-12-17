@@ -2577,6 +2577,33 @@ static void test_second_form_return(void) {
   }
 }
 
+static void test_super_saiyan(void) {
+  for(unsigned flags = 0; flags < 128; flags++) {
+    memset(ram, 0, sizeof ram);
+    Encounter b = {.rules=battle_rules(&check.assets),.startingAllies=3,
+                   .group=flags&1 ? 86 : 110,.surchargeDue=true};
+    unsigned slot = flags&2 ? 8 : 0;
+    b.heroes[slot] = (Hero){.active=true,.type=flags&4 ? F_GOKU58 : F_GOKU57,
+      .level=flags&8 ? 47 : 46,.hp=flags&16 ? 0 : 30,.ki=3,.power=10000,.experience=178000};
+    b.heroes[1] = (Hero){.active=true,.path=PATH_GOHAN,.type=F_GOHAN,.hp=flags&32 ? 0 : 80};
+    b.heroes[3] = (Hero){.active=true,.path=PATH_TIEN,.type=F_TIEN,.hp=flags&64 ? 0 : 65};
+    ram[0x1bb] = ram[0xd9a] = b.startingAllies;
+    ram[0xea3] = b.group;
+    ram[0xc36] = 1;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) put_member(0xb00+32*i, b.heroes[i]);
+    run(0x038683);
+    bool transformed = awaken_super_saiyan(&b);
+    CHECK(transformed == (ram[0xb1b+32*slot] == 6));
+    CHECK(b.surchargeDue == !!ram[0xc36]);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, b.heroes[i]);
+    if(transformed) {
+      CHECK(b.basePower == 4999999 && b.heroes[slot].hp == 800 && b.heroes[slot].ki == 189);
+      b.heroes[slot].hp--;
+      CHECK(!awaken_super_saiyan(&b) && b.heroes[slot].hp == 799);
+    }
+  }
+}
+
 static void test_ending_cast(void) {
   for(unsigned mask = 0; mask < 512; mask++) {
     memset(ram, 0, sizeof ram);
@@ -2878,6 +2905,7 @@ int main(int argc, char **argv) {
   test_goku_return_time();
   test_namek_return();
   test_ginyu_arrival();
+  test_super_saiyan();
   test_ending_cast();
   test_encounter_limits();
   test_frieza_encounters();

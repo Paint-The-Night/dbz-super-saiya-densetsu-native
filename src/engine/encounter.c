@@ -93,6 +93,7 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
     opponents++;
   }
   if(!living || !opponents || opponents != enemies->count) return false;
+  b.startingAllies = living;
   begin_rewards(&b.rewards, enemies);
   open_commands(&b);
   *battle = b;
@@ -464,9 +465,30 @@ bool prepare_round_moves(Encounter *battle, RandomStreams *rng) {
   return true;
 }
 
+/* $03:8683 compares the surviving party against the count at entry.
+ * No particular ally has to fall. The animation dispatcher only calls
+ * this once per transformation. */
+bool awaken_super_saiyan(Encounter *b) {
+  if(!b || b->group != 86) return false;
+  Hero *goku = NULL;
+  unsigned survivors = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero *hero = &b->heroes[i];
+    if(!hero_available(hero)) continue;
+    survivors++;
+    if(hero->path == PATH_GOKU) goku = hero;
+  }
+  if(!goku || survivors >= b->startingAllies || goku->level < 47 ||
+     goku->type == F_GOKU59 || !enter_hero_form(goku, b->rules.growth, F_GOKU59)) return false;
+  b->basePower = goku->power;
+  b->surchargeDue = b->tactics.surcharge = false;
+  return true;
+}
+
 static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
   if(hero) {
     b->round.allies[slot].state = UNCOMMITTED;
+    awaken_super_saiyan(b);
     /* Earth requires both heroes until Raditz is defeated. */
     if(b->group == 5 && (b->heroes[slot].path == PATH_GOKU ||
                          b->heroes[slot].path == PATH_PICCOLO)) {
@@ -751,6 +773,15 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     return true;
   }
   if(!out->moreTargets) turn->state = ALREADY_ACTED;
+  /* A casualty can change Goku's form between command selection and
+   * his turn. A pending Kaioken can no longer replace Super Saiyan. */
+  if(!enemyActs && hero->type == F_GOKU59) {
+    order.transform = false;
+    if(out->move.id == 0x33) {
+      out->skipped = true;
+      return true;
+    }
+  }
   /* Auto requests Kaioken before it checks Ki. When the replacement
    * costs too much the fighter still changes form, then uses the move
    * that was already selected. */

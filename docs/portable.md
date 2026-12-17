@@ -1134,6 +1134,17 @@ with the dialogue. The original animation timing is still missing. Script
 random battles and boosts party power for each wave. The ROM trace
 used forced positions and lowered enemy stats to isolate the sequence.
 
+### Super Saiyan Goku
+
+The battle records the number of available allies on entry. In group 86,
+a loss lowers this count and can trigger Goku’s level 48 form. The game
+uses absolute stats from the last growth row and preserves experience.
+The ROM test compares 128 combinations against $03:8683. The player
+checks for the change on defeat, skips any pending Kaioken and omits
+the transformation animation. The field test lowers ally HP and power
+to provoke a casualty and weakens Frieza after the transformation.
+It checks the resulting cast with and without Vegeta in the party.
+
 ### Standard ending and staff credits
 
 Events 63 and 64 can both reach the epilogue. At victory, the party

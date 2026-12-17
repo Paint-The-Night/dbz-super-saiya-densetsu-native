@@ -39,7 +39,7 @@ typedef struct {
   EscapeRule storyEscape;
   bool escapeLocked;
   bool gravityBonus;
-  unsigned group;
+  unsigned group, startingAllies;
   Hero heroes[ALLY_SLOTS];
   EnemyParty enemies;
   PlayerHand hand;
@@ -63,6 +63,9 @@ typedef struct {
   unsigned nextTarget;
   BattleRewards rewards;
 } Encounter;
+
+/* Check the final Frieza battle after a casualty. */
+bool awaken_super_saiyan(Encounter *battle);
 
 /* The duel ends with the two combatants in each other's bodies. */
 bool change_ginyu_bodies(Encounter *battle);

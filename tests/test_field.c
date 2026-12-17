@@ -1319,6 +1319,40 @@ static void check_ending(FieldGame *game) {
   CHECK(!game->ending && game->objects.map == 0);
 }
 
+static void check_super_saiyan(const FieldGame *original) {
+  static FieldGame game;
+  game = *original;
+  Encounter *fight = &game.battle.encounter;
+  CHECK(fight->startingAllies >= 3);
+  bool vegeta = false;
+  for(unsigned i = 1; i < ALLY_SLOTS; i++) {
+    Hero *hero = &fight->heroes[i];
+    if(!hero_available(hero)) continue;
+    if(hero->path == PATH_VEGETA) {
+      vegeta = true;
+      continue;
+    }
+    hero->hp = 1;
+    hero->power = 1;
+  }
+  for(unsigned i = 0; i < 300 && game.event.active; i++) {
+    bool choose = fight->phase == ENTER_COMMANDS;
+    Enemy *frieza = &fight->enemies.slots[0];
+    if(fight->heroes[0].type == F_GOKU59) {
+      frieza->hp = 1;
+      frieza->power = 1;
+    } else {
+      frieza->hp = 1500;
+      fight->heroes[0].hp = 5000;
+      for(unsigned j = 1; j < ALLY_SLOTS; j++)
+        if(fight->heroes[j].path == PATH_VEGETA) fight->heroes[j].hp = 5000;
+    }
+    CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.autoFight=choose,.interact=!choose}));
+  }
+  CHECK(game.ending && !!(game.endingCast&VEGETA_CHALLENGE) == vegeta);
+  CHECK(game.battle.party.heroes[0].type == F_GOKU59);
+}
+
 static void bring_goku_back(FieldGame *game) {
   static FieldScreen screen;
   FieldBattle *battle = &game->battle;
@@ -1357,6 +1391,7 @@ static void bring_goku_back(FieldGame *game) {
     if(choose && !joined) {
       CHECK(reunion && fight->group == 86 && fight->heroes[0].path == PATH_GOKU);
       CHECK(fight->enemies.slots[0].hp == 1500 && fight->enemies.slots[0].type == F_FRIEZA4);
+      check_super_saiyan(game);
       for(unsigned j = 0; j < battle->party.previousCount; j++) {
         CHECK(fight->heroes[j+1].path == battle->party.previousOrder[j]);
         fight->heroes[j+1].power = 3000000;
