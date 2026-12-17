@@ -86,8 +86,10 @@ Press Z at the blinking arrow to reveal the enemy and again to reach
 the commands. X skips the entrance. For parties of up to three, the
 opening Japanese menu lists Fight, Cards, Run and Menu. Fight offers
 Manual and Auto. Menu opens the compact English controls. In Manual,
-choose a hero, then a card, then
-the indicated technique or target. Press Z to advance
+choose a hero and a card. A matching school card opens the group attack
+message. Otherwise, select a target or technique. Confirm with Z to play
+the card and slide the remaining cards into place. The technique list
+still uses the compact controls. Press Z to advance
 through the turns and return to the field. On Earth and Namek, a heavy
 strike can knock a fighter straight down or send them sideways into
 a cliff. After a lighter downward strike, the defender can recover in

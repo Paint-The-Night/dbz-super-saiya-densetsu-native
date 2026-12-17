@@ -1613,20 +1613,48 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
 static bool opening_command(FieldGame *game, FieldControls *key) {
   FieldBattle *b = &game->battle;
   BattlePrompt *p = &b->prompt;
+  p->age++;
+  if(p->step == SLIDE_HAND) {
+    /* The next portrait loads over four frames. At the end of the
+     * round the screen blanks while the attack art loads instead. */
+    bool last = b->encounter.phase == TAKING_TURNS;
+    if(p->age < p->slideEnd+(last ? 45 : 4)) return true;
+    *p = (BattlePrompt){.step=last ? PROMPT_CLOSED : PICK_FIGHTER};
+    if(!last) return true;
+    *key = (FieldControls){.direction=FACE_NONE,.interact=true};
+    return false;
+  }
   if(key->autoFight || key->escape || key->cards) {
     p->step = PROMPT_CLOSED;
     return false;
   }
-  p->age++;
   if(p->delay) {
     if(!--p->delay) {
       p->step = p->next;
       p->age = p->cursor = 0;
+      if(p->step == SLIDE_HAND) {
+        *key = (FieldControls){.direction=FACE_NONE,.interact=true};
+        return false;
+      }
     }
     return true;
   }
   bool moved = key->direction != FACE_NONE && key->direction != b->held;
   b->held = key->direction;
+  if(p->step == CARD_EFFECT || p->step == PICK_TARGET) {
+    if(key->leave) {
+      *p = (BattlePrompt){.step=PICK_FIGHTER};
+      return false;
+    }
+    if(key->interact) {
+      p->next = SLIDE_HAND;
+      p->delay = 11;
+      return true;
+    }
+    if(!moved || p->step == CARD_EFFECT) return true;
+    b->held = FACE_NONE;
+    return false;
+  }
   if(p->step == PICK_FIGHTER || p->step == PICK_CARD) {
     if(key->leave && p->step == PICK_FIGHTER) {
       *p = (BattlePrompt){.step=FIGHT_MODE};
@@ -1634,8 +1662,8 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
     }
     if(!moved && !key->interact && !key->leave) return true;
     if(moved) b->held = FACE_NONE;
-    if(p->step == PICK_CARD && key->interact) p->step = PROMPT_CLOSED;
-    else if(p->step == PICK_CARD && key->leave) *p = (BattlePrompt){.step=PICK_FIGHTER};
+    if(p->step == PICK_CARD && key->interact) return false;
+    if(p->step == PICK_CARD && key->leave) *p = (BattlePrompt){.step=PICK_FIGHTER};
     else if(key->interact) {
       p->next = PICK_CARD;
       p->delay = 11;

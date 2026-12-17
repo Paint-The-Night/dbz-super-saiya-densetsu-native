@@ -614,6 +614,23 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     }
     b->rejected = !cancel_charge(battle) && !battle_confirm(battle, battle->menu.cursor);
   }
+  BattlePrompt *prompt = &b->prompt;
+  if(prompt->step == PICK_CARD && controls.interact && !b->rejected) {
+    if(battle->menu.step == CONFIRM_AUTO || battle->menu.step == CHOOSE_TARGET) {
+      prompt->card = battle->menu.card;
+      prompt->actor = battle->menu.hero;
+      prompt->next = battle->menu.step == CONFIRM_AUTO ? CARD_EFFECT : PICK_TARGET;
+      prompt->delay = battle->menu.step == CONFIRM_AUTO ? 14 : 4;
+    } else prompt->step = PROMPT_CLOSED;
+  }
+  /* Finish sliding the remaining cards before starting the first attack. */
+  if(prompt->step == SLIDE_HAND) {
+    if(b->rejected) prompt->step = PROMPT_CLOSED;
+    else {
+      prompt->slideEnd = 9+13*(battle->hand.count-prompt->card);
+      return true;
+    }
+  }
   if(battle->phase == TAKING_TURNS) return execute_turn(game);
   return true;
 }

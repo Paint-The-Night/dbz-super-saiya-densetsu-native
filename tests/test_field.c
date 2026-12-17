@@ -3189,6 +3189,25 @@ static void check_encounter_arrival(FieldGame *game) {
   CHECK(!memcmp(&battle->encounter,&early.battle.encounter,sizeof battle->encounter));
 }
 
+/* Follow the actual opening hand. Goku matches his school and Piccolo
+ * picks the center enemy. Only accelerate while the attack text prints. */
+static void check_manual_round(const FieldGame *start) {
+  static FieldGame game;
+  game = *start;
+  Encounter *fight = &game.battle.encounter;
+  check_sequence_presses(&game,64,1,33,"4aac9a450ab85025b71f2e3bd5ce667a213cfe8074fdbfd89a3b07821c89d5d5");
+  CHECK(game.battle.prompt.step == SLIDE_HAND && fight->hand.count == 4);
+  CHECK(fight->menu.targets[0] == AUTO_TARGET);
+  check_sequence_presses(&game,64,1,33,"1ebb4f09ff4269d8ec20e779bf5c4e52565b9b4a7788cffbea27d89b81a4f840");
+  CHECK(game.battle.prompt.step == PICK_FIGHTER && fight->menu.cursor == 1);
+  check_sequence_presses(&game,68,1,33,"8e1bc8dcde639a69908163a6f6ff8bf1e7389c0744e1c2d270dce2b3f5f840bd");
+  CHECK(game.battle.prompt.step == PICK_TARGET && fight->menu.cursor == 2);
+  check_sequence_input(&game,105,1,"48d1f80f9f8a53f1b36901ce6da3d4aeeafca6407cb3614c77c79af445555cc9");
+  CHECK(!game.battle.prompt.step && fight->hand.count == 3 && fight->menu.targets[1] == 0);
+  CHECK(game.battle.last.attackerType == F_GOKU && !game.battle.last.move.id);
+  check_sequence_input(&game,142,56,"8d0d6b61c6a91fc98753cef95b96b80b5cb4a4c202b7012af77d628827b7b2c3");
+}
+
 /* Select the technique through the field menu. The ROM captures replace
  * the move at $05:AA84, before it selects the corresponding line. */
 static void test_kamehameha(void) {
@@ -3202,6 +3221,7 @@ static void test_kamehameha(void) {
   Encounter *fight = &b->encounter;
   FieldControls confirm = {.direction=FACE_NONE,.interact=true};
   CHECK(fight->menu.step == CHOOSE_CARD && b->prompt.step == PICK_CARD);
+  check_manual_round(&game);
   static FieldGame undo;
   undo = game;
   CHECK(step_field_game(&undo,(FieldControls){.direction=FACE_NONE,.leave=true}));

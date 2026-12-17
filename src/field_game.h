@@ -54,8 +54,9 @@ typedef struct {
 } VictorySequence;
 
 typedef struct {
-  enum { PROMPT_CLOSED, BATTLE_OPTIONS, FIGHT_MODE, PICK_FIGHTER, PICK_CARD } step, next;
-  unsigned age, cursor, delay;
+  enum { PROMPT_CLOSED, BATTLE_OPTIONS, FIGHT_MODE, PICK_FIGHTER, PICK_CARD,
+         CARD_EFFECT, PICK_TARGET, SLIDE_HAND } step, next;
+  unsigned age, cursor, delay, card, actor, slideEnd;
 } BattlePrompt;
 
 typedef struct {

@@ -863,6 +863,52 @@ static bool fighter_panel(TextPage *page, BattleImage *sky, const Hero *hero, un
   return true;
 }
 
+static bool draw_card_effect(TextPage *page) {
+  MessageBuffer encoded;
+  if(!encode_message(&encoded,message_text(7,6))) return false;
+  TextMessage text = {{encoded.bytes,encoded.size},16,23,false};
+  TextSpan inserts[6] = {0};
+  draw_window(page,14,21,16,8,false);
+  return print_text(page,text,inserts,UINT32_MAX,0) != 0;
+}
+
+static bool draw_target_list(TextPage *page, const Encounter *fight, unsigned age) {
+  draw_window(page,14,17,16,12,false);
+  page->tiles[18][24] = 0x248a;
+  page->tiles[18][25] = 0x248b;
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    const Enemy *enemy = &fight->enemies.slots[i];
+    if(!enemy->present) continue;
+    unsigned column = 0;
+    while(column < ENEMY_SLOTS && enemy_at_column(column) != i) column++;
+    if(column == ENEMY_SLOTS) return false;
+    unsigned row = 19+2*column;
+    NameBuffer name;
+    TextSpan span;
+    if(!dialogue_insert(&span,&name,0x8000 | enemy->type) ||
+       !write_card_name(page,16,row,span)) return false;
+    unsigned full = enemy->maxHp ? (4u*enemy->hp+enemy->maxHp-1)/enemy->maxHp : 0;
+    for(unsigned j = 0; j < full && j < 4; j++) page->tiles[row][24+j] = 0x2154;
+    if(age < 7 || i != enemy_at_column(fight->menu.cursor)) continue;
+    unsigned blink = (age-7)/8%2;
+    page->tiles[row][15] = 0x2928-blink;
+    unsigned x = enemy->position.x/8, y = enemy->position.y/8;
+    if(x && y >= 7) page->tiles[y-7][x-1] = 0x2970+blink;
+  }
+  return true;
+}
+
+/* Each card moves one tile at a time. The next card starts after
+ * four three-frame steps and a one-frame pause. */
+static unsigned hand_column(const BattlePrompt *p, unsigned index) {
+  unsigned column = 10+4*index;
+  if(p->step != SLIDE_HAND || index < p->card) return column;
+  unsigned start = 10+13*(index-p->card);
+  if(p->age < start) return column+4;
+  unsigned steps = (p->age-start)/3;
+  return column+(steps < 3 ? 3-steps : 0);
+}
+
 static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const BattlePrompt *p = &b->prompt;
@@ -871,8 +917,20 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   if(!draw_enemy_party(&sky,&fight->enemies,&b->rules.catalog,b->art)) return false;
   TextPage page = {0};
   draw_window(&page,2,2,28,8,false);
-  bool detail = p->step == PICK_FIGHTER || p->step == PICK_CARD;
+  bool detail = p->step != BATTLE_OPTIONS && p->step != FIGHT_MODE;
+  bool sliding = p->step == SLIDE_HAND;
+  bool changing = sliding && p->age >= p->slideEnd;
+  if(changing && fight->phase == TAKING_TURNS) {
+    memset(screen,0,sizeof(FieldScreen));
+    if(p->age == p->slideEnd+44)
+      for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+        for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x],sky_colors[0][1]);
+    return true;
+  }
+  bool effect = p->step == CARD_EFFECT || p->step == PICK_TARGET;
   unsigned selected = fight->menu.step == CHOOSE_HERO ? fight->menu.cursor : fight->menu.hero;
+  unsigned panel = sliding ? p->actor : selected;
+  if(sliding && !changing) selected = panel;
   unsigned blink = ((p->age+1)/8)%2;
   unsigned row = 4;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
@@ -886,9 +944,21 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
       stat_value(&page,11,row,hero->hp);
       stat_value(&page,16,row,hero->ki);
       stat_value(&page,21,row,hero->power);
-    } else if(i == selected) {
-      page.tiles[row][3] = p->step == PICK_CARD || p->delay ? 0x2928 : 0x2927+blink;
-      if(!fighter_panel(&page,&sky,hero,b->rules.types[hero->type].school)) return false;
+    } else {
+      if(i == selected) {
+        if(sliding) page.tiles[row][3] = changing ? 0x2928 : 0x2927;
+        else page.tiles[row][3] = p->step != PICK_FIGHTER || (p->delay && p->delay <= 9) ? 0x2928 : 0x2927+blink;
+      } else if(fight->round.allies[i].state == READY_TO_ACT && i != panel)
+        page.tiles[row][3] = 0x252f;
+      if(i == panel) {
+        if(!fighter_panel(&page,&sky,hero,b->rules.types[hero->type].school)) return false;
+        if(sliding && fight->menu.targets[i] == AUTO_TARGET) page.tiles[8][15] = 0x2916;
+        if(changing && p->age == p->slideEnd+3) {
+          Portrait next;
+          if(!load_portrait(&next,fight->heroes[selected].type)) return false;
+          draw_portrait(&sky,&next,104,16);
+        }
+      }
     }
     row += 2;
   }
@@ -906,17 +976,21 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     if(!encode_name(&label,glyphs,sizeof glyphs,choices[i]) ||
        !write_card_name(&page,4,i < 4 ? 21+2*i : 25+2*(i-4),label)) return false;
   }
-  if(p->step != BATTLE_OPTIONS) page.tiles[21][3] = 0x2928;
-  if(detail) page.tiles[25][3] = 0x2928;
+  unsigned arrow = sliding || fight->hand.count < HAND_SIZE ? 0x2927 : 0x2928;
+  if(p->step != BATTLE_OPTIONS) page.tiles[21][3] = arrow;
+  if(detail) page.tiles[25][3] = arrow;
   else if(p->age >= 7)
     page.tiles[(p->step == BATTLE_OPTIONS ? 21 : 25)+2*p->cursor][3] = p->delay ? 0x2928 : 0x2927+blink;
   for(unsigned i = 0; i < fight->hand.count; i++) {
     uint16_t tiles[6][4];
     if(!battle_card_tiles(tiles,fight->hand.cards[i])) return false;
     for(unsigned y = 0; y < 6; y++)
-      memcpy(&page.tiles[23+y][10+4*i],tiles[y],sizeof tiles[y]);
+      memcpy(&page.tiles[23+y][hand_column(p,i)],tiles[y],sizeof tiles[y]);
   }
-  if(p->step == PICK_CARD) page.tiles[22][11+4*fight->menu.cursor] = 0x2d11-(p->age/8)%2;
+  if(effect || (p->step == PICK_CARD && p->delay)) page.tiles[22][11+4*p->card] = 0x2d11;
+  else if(p->step == PICK_CARD) page.tiles[22][11+4*fight->menu.cursor] = 0x2d11-(p->age/8)%2;
+  if(p->step == CARD_EFFECT && !draw_card_effect(&page)) return false;
+  if(p->step == PICK_TARGET && !draw_target_list(&page,fight,p->delay ? p->age+p->delay-11 : p->age)) return false;
   paint_panel(screen,&sky,0,0,BATTLE_WIDTH,SKY_ROWS*8);
   memset(screen[0],0,sizeof screen[0]);
   for(unsigned y = 16; y < FIELD_HEIGHT; y++) {
