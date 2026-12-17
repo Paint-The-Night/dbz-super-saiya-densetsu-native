@@ -86,7 +86,7 @@ of `tests/follow-up.inputs`. A second test checks seven frames per style against
 made by changing the selected style before the original animation loads.
 The angle table determines the direction of entry and how far the attacker
 turns. Seven styles use black speed lines against the bright background.
-Most ordinary strikes and counters still use the battle results panel.
+The battle results panel still handles unimplemented hit grades and counters.
 
 The portable player handles all 16 action numbers in the grade-four
 basic attack table. Actions 14 and 15 share a kick with different
@@ -190,6 +190,21 @@ damage amount at 37 to isolate the animation. The field test checks
 three. Both attack directions together cover 8,384 frames through the
 cleared message. The shadow sizes and text timing are based on this
 Goku and Kaiwareman exchange.
+
+At grade three, actions 0, 2, 5, 7, 9, 11, 14 and 15 use the same
+fighter movements and damage messages as grade four. Repeat the
+grade-four setups for these actions with $14CD set to 3 at $05:B9BD.
+Keep the damage at 37. For Goku and Kaiwareman the 78 replays of
+actions 0, 2, 7, 9, 11, 14 and 15 matched the grade-four frame
+digests across 25,696 frames.
+
+Action 5 has separate digests for its 2,800 frames. On Earth and
+Namek, when Goku attacks, the ground scroll changes for one scanline
+on frames 24, 25 and 46 counting from zero. On King Kai’s planet the
+differences appear when Kaiwareman attacks, including a one-line
+shift in the sky on frame 43. These timings are specific to the
+controlled replays. Together with action 3 the player now handles
+nine of the 16 basic attacks at grade three.
 
 Actions 0, 5 and 14 finish with the defender shaking in midair.
 Action 0 starts like the sideways kick in action 4. Action 5 uses

@@ -469,7 +469,7 @@ bool draw_pursuit_view(uint8_t screen[][256][3], const ChaseTiles *coast,
 
 /* The camera climbs during the exchange. A pose change can delay a
  * scroll update by a frame. The first 23 steps still show the ground. */
-static LandscapeRow climb_row(unsigned tick, unsigned y, bool reverse, LandingStage stage) {
+static LandscapeRow climb_row(unsigned tick, unsigned y, bool reverse, LandingStage stage, bool light) {
   static const unsigned pauses[] = {32,34,41,43,53,55,62,64,71,73,80,82};
   static const unsigned split[2][27] = {
     {144,140,140,140,134,134,134,129,129,0,42,0,168,135,135,135,139,139,0,45,0,125,121,126,126,126,126},
@@ -483,7 +483,7 @@ static LandscapeRow climb_row(unsigned tick, unsigned y, bool reverse, LandingSt
   if(tick < 49) {
     bool kai = stage == KAI_HOUSE_STAGE;
     unsigned line = tick < 22 ? 0 : split[reverse][tick-22];
-    if(kai && reverse && tick == 43) line++;
+    if(kai && reverse && !light && tick == 43) line++;
     if(line && y >= line) step++;
     unsigned ground = step;
     /* On the line before the split the two layers can disagree.
@@ -493,11 +493,21 @@ static LandscapeRow climb_row(unsigned tick, unsigned y, bool reverse, LandingSt
         shortGround = (tick == 25 && !kai && stage != NAMEK_SHORE_STAGE) || tick == 29 ||
                       (tick == 30 && stage != NAMEK_SHORE_STAGE) || (tick == 32 && !kai) || (tick == 38 && kai);
         if(tick == 39 && !kai) left = 1;
-        if(tick >= 45 || (kai && tick == 43)) ground++;
+        if(tick >= 45 || (kai && !light && tick == 43)) ground++;
+        if(kai && light) {
+          if(tick == 29 || tick == 30 || tick == 38) shortGround = false;
+          if(tick == 38) ground++;
+          if(tick == 39) shortGround = true;
+          if(tick == 44) left = 1;
+        }
         if(tick >= 45 && (tick != 47 || kai)) skyLeft = 249;
       } else {
         shortGround = tick == 24 || tick == 25 || tick == 45 || tick == 47 || tick == 48 ||
                       (kai && (tick == 29 || tick == 46));
+        if(light && !kai) {
+          if(tick == 24 || tick == 25) shortGround = false;
+          if(tick == 46) shortGround = true;
+        }
         if(tick == 22 || tick == 23 || (tick >= 36 && tick <= 39)) ground++;
         if(kai && tick == 22) skyLeft = 249;
         if(tick == 35) left = 1;
@@ -514,7 +524,7 @@ static LandscapeRow climb_row(unsigned tick, unsigned y, bool reverse, LandingSt
 bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                     LandingStage stage, unsigned hero, unsigned enemy, bool allyTarget,
                     KickCamera camera, bool grounded, unsigned tick) {
-  bool descending = camera == KICK_DESCENT, climbing = camera == KICK_CLIMB;
+  bool descending = camera == KICK_DESCENT, climbing = camera == KICK_CLIMB || camera == KICK_CLIMB_LIGHT;
   if(!screen || !coast || (unsigned)stage >= (climbing ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
      tick >= (climbing ? CLIMB_FRAMES : camera == KICK_AIR ? CLIMB_FRAMES-2 : KICK_FRAMES+2u*descending) ||
      ((descending || climbing || grounded) && !tiles)) return false;
@@ -526,7 +536,7 @@ bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
     if(descending) {
       if(tick < 85) row = descent_row(tick,y,allyTarget,stage);
       else row = (LandscapeRow){256,(y+254)%256,256,(y+344-(tick == 85))%256,false};
-    } else if(climbing) row = climb_row(tick,y,allyTarget,stage);
+    } else if(climbing) row = climb_row(tick,y,allyTarget,stage,camera == KICK_CLIMB_LIGHT);
     else if(grounded) row = (LandscapeRow){256,y,256,(y+344)%256,false};
     if(tick >= cut) {
       row.groundX = 352+direction*4*step;

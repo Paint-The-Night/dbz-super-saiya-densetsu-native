@@ -91,7 +91,9 @@ can dodge upward and reappear above the clouds. From the ground,
 the camera follows the climb past the horizon, including outside
 King Kai’s house.
 
-A flying kick can leave the defender shaking over the ground or high
+At the next damage grade below a heavy hit, the player now shows
+nine of the 16 basic attacks, including the airborne chase and
+double strike. A flying kick can leave the defender shaking over the ground or high
 above the sea while the damage appears below. The fighters
 can also trade blows as they climb from the ground into the clouds.
 In the descending combination their shadows grow as they near the

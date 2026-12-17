@@ -75,6 +75,46 @@ static const Combination *opening(MeleeMove move) {
   }
 }
 
+MeleeMove melee_move(unsigned action, bool hit, unsigned grade) {
+  /* Basic attack numbers index the Rev 1 action table. */
+  static const struct { MeleeMove strike, miss; } moves[] = {
+    {AIR_COMBO,         UPWARD_DODGE},
+    {DESCENDING_STRIKE, UPWARD_DODGE},
+    {AIR_CHASE,         CHASE_DODGE},
+    {DOWNWARD_STRIKE,   UPWARD_DODGE},
+    {SIDE_KICK,         UPWARD_DODGE},
+    {CLIMBING_STRIKE,   UPWARD_DODGE},
+    {CHASE_STRIKE,      CHASE_DODGE},
+    {RISING_KICK,       RISING_KICK_DODGE},
+    {SKY_LAUNCH,        LAUNCH_DODGE},
+    {AIR_CHARGE,        CHARGE_DODGE},
+    {BODY_CHARGE,       CHARGE_DODGE},
+    {AIR_DOUBLE_STRIKE, DOUBLE_DODGE},
+    {DOUBLE_STRIKE,     DOUBLE_DODGE},
+    {DROP_STRIKE,       DROP_DODGE},
+    {FLYING_KICK,       FLYING_KICK_DODGE},
+    {FLYING_KICK,       FLYING_KICK_DODGE}
+  };
+  if(action >= COUNT(moves)) return MELEE_MOVES;
+  if(!hit) return moves[action].miss;
+  MeleeMove move = moves[action].strike;
+  if(grade == 4) return move;
+  if(move == DOWNWARD_STRIKE) {
+    if(grade < 2) return GUARDED_STRIKE;
+    if(grade == 2) return RECOVERING_FALL;
+    if(grade == 3) return SHORT_FALL;
+  }
+  /* These attacks share the same recoil and damage message at grades three and four. */
+  if(grade == 3) {
+    switch(move) {
+      case AIR_COMBO: case AIR_CHASE: case AIR_CHARGE: case AIR_DOUBLE_STRIKE:
+      case CLIMBING_STRIKE: case RISING_KICK: case FLYING_KICK: return move;
+      default: break;
+    }
+  }
+  return MELEE_MOVES;
+}
+
 static bool pursuit_dodge(MeleeMove move) {
   return move == CHASE_DODGE || move == CHARGE_DODGE || move == DOUBLE_DODGE;
 }
@@ -1042,6 +1082,7 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     KickCamera camera = scene->move == DESCENDING_STRIKE ? KICK_DESCENT :
                         scene->move == CLIMBING_STRIKE ? KICK_CLIMB :
                         scene->move == AIR_COMBO ? KICK_AIR : KICK_LEVEL;
+    if(camera == KICK_CLIMB && scene->grade == 3) camera = KICK_CLIMB_LIGHT;
     if(!draw_kick_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,
                        reverse,camera,scene->grounded,tick)) return false;
   } else if(scene->move == SKY_LAUNCH) {

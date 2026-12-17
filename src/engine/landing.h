@@ -83,7 +83,7 @@ void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
                    unsigned fighter, bool enemy, bool reverse, int x, unsigned height);
 bool draw_pursuit_view(uint8_t screen[][256][3], const ChaseTiles *coast,
                       LandingStage stage, int scroll, int ground, bool grounded);
-typedef enum { KICK_LEVEL, KICK_DESCENT, KICK_CLIMB, KICK_AIR } KickCamera;
+typedef enum { KICK_LEVEL, KICK_DESCENT, KICK_CLIMB, KICK_CLIMB_LIGHT, KICK_AIR } KickCamera;
 bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                     LandingStage stage, unsigned hero, unsigned enemy, bool allyTarget,
                     KickCamera camera, bool grounded, unsigned tick);

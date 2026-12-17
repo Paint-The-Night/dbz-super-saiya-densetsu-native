@@ -39,8 +39,11 @@ typedef struct {
   MeleeMove move;
   unsigned damage;
   bool grounded;
+  unsigned grade;
 } MeleeScene;
 
+/* MELEE_MOVES means the outcome has no reconstructed animation yet. */
+MeleeMove melee_move(unsigned action, bool hit, unsigned grade);
 bool melee_is_dodge(MeleeMove move);
 bool melee_has_landing(MeleeMove move);
 unsigned melee_duration(const MeleeScene *scene);

@@ -111,7 +111,8 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
                                  game->field.player.flying,sample);
   unsigned grade = b->last.damage.grade;
   bool heavy = b->last.score && grade == 4;
-  if(b->last.score && !heavy && action != 3) return;
+  MeleeMove move = melee_move(action,b->last.score != 0,grade);
+  if(move == MELEE_MOVES) return;
   b->impact = heavy ? impact_scene(field,surface,action,sample%2 != 0)
                     : (ImpactScene){IMPACT_VIEWS,STRAIGHT_DOWN};
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
@@ -121,31 +122,6 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   unsigned x = position.x/256, y = position.y/256;
   if(map->indoors || x >= map->width || y >= map->height) return;
 
-  /* Basic attack numbers index the Rev 1 action table. */
-  static const MeleeMove moves[] = {
-    AIR_COMBO, DESCENDING_STRIKE, AIR_CHASE, DOWNWARD_STRIKE,
-    SIDE_KICK, CLIMBING_STRIKE, CHASE_STRIKE, RISING_KICK,
-    SKY_LAUNCH, AIR_CHARGE, BODY_CHARGE, AIR_DOUBLE_STRIKE,
-    DOUBLE_STRIKE, DROP_STRIKE, FLYING_KICK, FLYING_KICK
-  };
-  if(action >= sizeof moves/sizeof moves[0]) return;
-  MeleeMove move = moves[action];
-  if(!b->last.score) {
-    switch(move) {
-      case AIR_COMBO: case DESCENDING_STRIKE: case DOWNWARD_STRIKE:
-      case SIDE_KICK: case CLIMBING_STRIKE: move = UPWARD_DODGE; break;
-      case RISING_KICK: move = RISING_KICK_DODGE; break;
-      case SKY_LAUNCH: move = LAUNCH_DODGE; break;
-      case DROP_STRIKE: move = DROP_DODGE; break;
-      case FLYING_KICK: move = FLYING_KICK_DODGE; break;
-      case AIR_CHASE: case CHASE_STRIKE: move = CHASE_DODGE; break;
-      case AIR_CHARGE: case BODY_CHARGE: move = CHARGE_DODGE; break;
-      case AIR_DOUBLE_STRIKE: case DOUBLE_STRIKE: move = DOUBLE_DODGE; break;
-      default: return;
-    }
-  } else if(grade < 2) move = GUARDED_STRIKE;
-  else if(grade == 2) move = RECOVERING_FALL;
-  else if(grade == 3) move = SHORT_FALL;
   ImpactView view = b->impact.view;
   if(!melee_has_landing(move)) {
     if(field == EARTH_FIELD) view = surface == SEA_CELL ? EARTH_WATER : EARTH_LAND;
@@ -170,7 +146,7 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
     if(!b->landingFrames) return;
   }
   b->melee = (MeleeScene){
-    .move=move, .damage=b->last.damage.damage, .grounded=!game->field.player.flying,
+    .move=move, .grade=grade, .damage=b->last.damage.damage, .grounded=!game->field.player.flying,
     .hero=hero->type, .enemy=enemy->type, .enemyAttacks=!ally, .stage=b->landingStage,
     .heroCard=battle->round.allies[player].card,
     .enemyCard=battle->round.enemies[opponent].card,

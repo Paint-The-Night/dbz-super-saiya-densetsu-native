@@ -3082,6 +3082,28 @@ static void test_field_battles(void) {
   CHECK(surface == SEA_CELL);
   unsigned strike = basic_action(EARTH_FIELD,surface,1,5,true,0);
   CHECK(strike == 3);
+  CHECK(melee_move(strike,true,0) == GUARDED_STRIKE);
+  CHECK(melee_move(strike,true,1) == GUARDED_STRIKE);
+  CHECK(melee_move(strike,true,2) == RECOVERING_FALL);
+  CHECK(melee_move(strike,true,3) == SHORT_FALL);
+  CHECK(melee_move(strike,true,4) == DOWNWARD_STRIKE);
+  CHECK(melee_move(16,false,0) == MELEE_MOVES);
+  CHECK(melee_move(16,true,4) == MELEE_MOVES);
+  for(unsigned action = 0; action < 16; action++) {
+    CHECK(melee_is_dodge(melee_move(action,false,4)));
+    CHECK(melee_move(action,true,4) != MELEE_MOVES);
+  }
+  static const struct { unsigned action; MeleeMove move; } sharedHits[] = {
+    {0,AIR_COMBO}, {2,AIR_CHASE}, {5,CLIMBING_STRIKE}, {7,RISING_KICK}, {9,AIR_CHARGE},
+    {11,AIR_DOUBLE_STRIKE}, {14,FLYING_KICK}, {15,FLYING_KICK}
+  };
+  for(unsigned i = 0; i < sizeof sharedHits/sizeof sharedHits[0]; i++) {
+    unsigned action = sharedHits[i].action;
+    CHECK(melee_move(action,true,3) == sharedHits[i].move);
+    CHECK(melee_move(action,true,4) == sharedHits[i].move);
+    CHECK(melee_move(action,true,2) != sharedHits[i].move);
+    CHECK(!melee_has_landing(sharedHits[i].move));
+  }
   state->impact = impact_scene(EARTH_FIELD,surface,strike,true);
   state->impactFrames = IMPACT_FRAMES;
   /* Action 3. Frames 4482–4693 on the attack, 4481–4694 on defense.
@@ -3228,6 +3250,18 @@ static void test_field_battles(void) {
     "1874f051d65704652aafd1192fba3d1a1f4156e1edc13a1f049ac51e31741188",
     "9c8810db7f0bf291ec92c68659c75eff12c795f9134ee249fe3c3ab882e22872",
     "fcf4bbfc15d5b0bedd2ecac0b0b99394e768119024a54bd709eea8f1a1c5d680",
+  };
+  static const char *const lightClimbDigests[] = {
+    "9455b720aa8bb78906b2c1bc8f0f7d48ab402524bb42d0baabe81f25647559a6",
+    "9ec2a4ce66de44425af25cb8d53f3cc0ecdd472fa691555bd57153419b64a1bd",
+    "e3e4aaac05f20c8e9a44ac2386f03cee65fb40f011bb04e37f51a94db4839fdd",
+    "5998b471d12ac1487070ada62fd78259a76d8b2903acd1e41bdeb74d52e6d1d9",
+    "f63b4f7c0fd41ae5e25ba1740d435e48b7cc33f9bcf93e75e4d3111b2da0646b",
+    "9967ee9f54f6a62c15eee5c889441f591c525873310d28325897613386cf63db",
+    "aa192fa739a9eafb0ba915dcd9a6a2d82b906caa8bb07d8ff2e1cf4c07b2abe1",
+    "6a9a8afbb9fa5b0233fa3a47c844f52c7f8703030648e2fea5c1b78d76764147",
+    "7679534f7d6401ac4707a835bb407ffc1404680103ca0de1bb3398ae24c221af",
+    "46e3e9e9fd44b7574112d15bd3cb2dc156e161f7bf808d6266e7c42548fb4d40",
   };
   static const char *const climbingDigests[] = {
     "28d266ce6cb4b892cb186b65a4d9cd9ce874d1ac42a88ff85acd110498acd19c",
@@ -3597,7 +3631,13 @@ static void test_field_battles(void) {
       if(moves[i].move == SHORT_FALL && (stage == EARTH_SEA_STAGE || stage == NAMEK_SEA_STAGE))
         duration = 396;
       CHECK(state->meleeFrames == duration);
+      state->melee.grade = 4;
       check_sequence(&game,state->meleeFrames,moves[i].digests[j]);
+      if(moves[i].move == CLIMBING_STRIKE) {
+        state->melee.grade = 3;
+        state->meleeFrames = duration;
+        check_sequence(&game,duration,lightClimbDigests[j]);
+      }
       CHECK(!state->meleeFrames && state->impactFrames == (hasLanding ? IMPACT_FRAMES : 0));
       CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
     }
