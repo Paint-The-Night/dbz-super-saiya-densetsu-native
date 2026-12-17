@@ -207,20 +207,19 @@ static bool pack_coast_pages(Section *out, const uint16_t (*const pages[])[32],
 static bool pack_splash(Section *out) {
   static SplashTiles tiles;
   static uint8_t packed[4][PACKED_CAPACITY(2048)], colors[3][64];
-  static uint8_t debris[PACKED_CAPACITY(288*16)], falling[PACKED_CAPACITY(12*32)];
+  static uint8_t debris[PACKED_CAPACITY(288*16)];
   const uint16_t (*pages[])[32] = {islandsWest,islandsEast,horizonWest,horizonEast};
   const unsigned offsets[] = {0x52096,0x521f8,0x54de1,0x5500b};
   if(!load_splash_tiles(&tiles) || !pack_coast_pages(out,pages,offsets,4,packed)) return false;
   out[4] = (Section){0x73ac3,compress_tiles(tiles.debris,288,2,debris),debris};
-  out[5] = (Section){0x3db39,compress_tiles(tiles.falling,12,4,falling),falling};
   const uint16_t *palettes[] = {islandColors,coastalSkyColors,sprayColors};
   const unsigned address[] = {0x8e940,0x8e880,0x807fd};
   for(unsigned i = 0; i < 3; i++) {
     unsigned count = i == 2 ? 16 : 32;
     for(unsigned j = 0; j < count; j++) word(colors[i]+2*j,palettes[i][j]);
-    out[6+i] = (Section){address[i],2*count,colors[i]};
+    out[5+i] = (Section){address[i],2*count,colors[i]};
   }
-  return out[4].length && out[5].length;
+  return out[4].length != 0;
 }
 
 static bool pack_pursuit(Section *out) {

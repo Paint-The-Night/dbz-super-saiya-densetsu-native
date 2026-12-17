@@ -4,21 +4,51 @@
 #include "graphics.h"
 #include "names.h"
 #include "sprites.h"
+#include "profiles.h"
+
+/* Larger drawings can delay the camera move by a frame. scrollLine
+ * is the first scanline using the new shoreline position. */
+typedef struct {
+  unsigned count, delay, scrollLine;
+  bool wideShadow;
+  EnemyPosition tiles[MAX_BLOCK_TILES];
+} FallLayout;
 #include "splash_art.inc"
+
+static unsigned fall_sheet(unsigned fighter) {
+  if(fighter >= REV1_ENEMIES || !fighter_sprites[fighter].colors) return SHEET_COUNT;
+  unsigned sheet = fighter_sprites[fighter].sheet;
+  if(sheet == SHEET_GOHAN16) return SHEET_GOHAN;
+  if(sheet == SHEET_VEGETA17) return SHEET_VEGETA;
+  return sheet;
+}
+
+unsigned splash_duration(unsigned fighter) {
+  unsigned sheet = fall_sheet(fighter);
+  if(sheet >= SHEET_COUNT || !fallLayouts[sheet].count) return 0;
+  NameBuffer storage;
+  TextSpan name;
+  if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return 0;
+  /* With the recorded confirm timing, short names reach the same advance
+   * window. Longer names keep the panel open for another frame per glyph. */
+  unsigned length = name.size+fallLayouts[sheet].delay;
+  if(length <= 4) return 192;
+  return length <= 6 ? 193 : 193+length-6;
+}
 
 bool load_splash_tiles(SplashTiles *tiles) {
   return load_strips(tiles->debris,288,4,debris,36) &&
-         load_strips(tiles->falling,12,16,tumbling,2) &&
          load_strips(tiles->shadow,2,4,shadow,1);
 }
 
-static void draw_coast(uint8_t screen[][256][3], const ChaseTiles *coast, unsigned tick) {
+static void draw_coast(uint8_t screen[][256][3], const ChaseTiles *coast,
+                       unsigned tick, unsigned scrollLine, unsigned farLine) {
   unsigned shake = ((tick >= 34 && tick < 45) || (tick >= 57 && tick < 67) ||
                     (tick >= 71 && tick < 75) || (tick >= 79 && tick < 83)) ? 2 : 0;
   for(unsigned y = 0; y < 168; y++) {
-    /* The initial camera move starts mid-scan, one line earlier on the near plane. */
-    unsigned near = (y+256-(tick == 0 || (tick == 1 && y < 146) ? 13 : 8)-shake)%256;
-    unsigned far = (y+(tick == 0 || (tick == 1 && y < 147) ? 332 : tick <= 2 ? 338 : 344)-shake)%256;
+    /* The initial camera move starts mid-scan, sometimes a line earlier on the near plane. */
+    unsigned near = (y+256-(tick == 0 || (tick == 1 && y < scrollLine) ? 13 : 8)-shake)%256;
+    unsigned far = (y+(tick == 0 || (tick == 1 && y < farLine) ? 332 : tick <= 2 ? 338 : 344)-shake)%256;
     for(unsigned x = 0; x < 256; x++) {
       unsigned ink = near < 168 ? landscape_ink(coast->shore,islandsEast[near/8][x/8],x,near) : 0;
       unsigned color = ink ? islandColors[ink] :
@@ -28,25 +58,48 @@ static void draw_coast(uint8_t screen[][256][3], const ChaseTiles *coast, unsign
   }
 }
 
-static void draw_fall(uint8_t screen[][256][3], const SplashTiles *tiles,
-                      const uint16_t *colors, int tick) {
-  int top = tick < 17 ? 9*(tick-8)+3 : tick == 24 ? 91 : 84;
-  for(int y = 0; y < 32; y++) {
-    if(y+top <= 0) continue;
-    unsigned row = 31-y, width = row < 16 ? 32 : 16;
-    unsigned start = row < 16 ? row/8*4 : 8+(row-16)/8*2;
-    for(unsigned x = 0; x < width; x++) {
-      unsigned ink = tiles->falling[start+x/8][row%8][x%8];
-      if(ink) color_pixel(screen[y+top][130-width/2+x],colors[ink]);
+static bool draw_fall(uint8_t screen[][256][3], const SplashTiles *tiles,
+                      unsigned fighter, unsigned sheet, int tick) {
+  const FallLayout *layout = &fallLayouts[sheet];
+  const FighterPose *pose = &falling_poses[sheet];
+  const uint16_t *colors = fighter_colors[fighter_sprites[fighter].colors];
+  SpriteTile pixels[MAX_BLOCK_TILES];
+  unsigned used = 0;
+  for(unsigned i = 0; i < pose->count; i++) {
+    unsigned count = read_sprite_block(pose->blocks[i],pixels+used,MAX_BLOCK_TILES-used);
+    if(!count) return false;
+    used += count;
+  }
+  if(used < layout->count) return false;
+  /* Alternate roster entries can keep the drawing but change its shadow. */
+  bool wide = layout->wideShadow || fighter == F_FRIEZA78 ||
+              fighter == F_FRIEZA99 || fighter == F_GOHAN102;
+  if(tick >= 17 || (wide && tick == 16)) {
+    unsigned width = tick == 16 ? 16 : wide ? 48 : 32;
+    unsigned left = 128-width/2-(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU ? 2 : 0);
+    unsigned top = 117+fighter_layouts[fighter].anchor.y;
+    for(unsigned y = 0; y < 8; y++)
+      for(unsigned x = 0; x < width/2; x++)
+        if(x >= 16 || tiles->shadow[x/8][y][x%8]) {
+          color_pixel(screen[y+top][left+x],0x18c6);
+          color_pixel(screen[y+top][left+width-1-x],0x18c6);
+        }
+  }
+  int drop = tick < 17 ? 9*(tick-17) : tick == 24 ? 7 : 0;
+  for(unsigned i = 0; i < layout->count; i++) {
+    int top = layout->tiles[i].y+drop;
+    /* The entry pass omits tiles starting above the visible area.
+     * Later passes allow a tile to straddle the edge. */
+    if(tick < 6 && top <= 0) continue;
+    for(int y = 0; y < 8; y++) {
+      if(top+y <= 0) continue;
+      for(unsigned x = 0; x < 8; x++) {
+        unsigned ink = pixels[i][7-y][x];
+        if(ink) color_pixel(screen[top+y][layout->tiles[i].x+x],colors[ink]);
+      }
     }
   }
-  if(tick >= 17)
-    for(unsigned y = 0; y < 8; y++)
-      for(unsigned x = 0; x < 16; x++)
-        if(tiles->shadow[x/8][y][x%8]) {
-          color_pixel(screen[y+131][112+x],0x18c6);
-          color_pixel(screen[y+131][143-x],0x18c6);
-        }
+  return true;
 }
 
 static unsigned spray_palette(unsigned tick) {
@@ -75,7 +128,7 @@ static void draw_spray(uint8_t screen[][256][3], const SplashTiles *tiles, unsig
     }
 }
 
-static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, unsigned age) {
+static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, unsigned age, unsigned fastAge) {
   NameBuffer storage;
   TextSpan name;
   if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
@@ -102,7 +155,9 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
   if(age < delay) return true;
   /* ダメージをうけた！！ */
   static const uint8_t phrase[] = {0xc3,0x65,0x43,0xbf,0x30,6,12,19};
-  unsigned count = 3*(age-delay+1);
+  /* Confirm speeds up the remaining text to three characters per frame. */
+  unsigned count = age-delay+1;
+  if(age >= fastAge) count += 2*(age-(fastAge > delay ? fastAge : delay)+1);
   if(!write_card_name(page,8,26,(TextSpan){phrase,count < 8 ? count : 8})) return false;
   if(count >= 9) page->tiles[26][16] = 0x2551;
   if(count >= 10) page->tiles[26][17] = 0x2551;
@@ -111,15 +166,21 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
 
 bool draw_splash(uint8_t screen[][256][3], const ChaseTiles *coast, const SplashTiles *tiles,
                  const TextFont *font, unsigned fighter, unsigned damage, unsigned tick) {
-  if(tick >= SPLASH_FRAMES || fighter >= REV1_ENEMIES ||
-     fighter_sprites[fighter].sheet != SHEET_KAIWAREMAN) return false;
-  draw_coast(screen,coast,tick);
-  if(tick >= 6 && tick <= 24)
-    draw_fall(screen,tiles,fighter_colors[fighter_sprites[fighter].colors],tick);
+  unsigned duration = splash_duration(fighter);
+  if(tick >= duration) return false;
+  bool message = tick < duration-9;
+  unsigned sheet = fall_sheet(fighter);
+  const FallLayout *layout = &fallLayouts[sheet];
+  if(tick >= layout->delay) tick -= layout->delay;
+  /* The later Gohan record switches scroll two lines later. */
+  unsigned line = fighter == F_GOHAN102 ? 108 : layout->scrollLine;
+  draw_coast(screen,coast,tick,line,line+(layout->delay ? 0 : 1));
+  if(tick <= 24 && !draw_fall(screen,tiles,fighter,sheet,tick)) return false;
   if(tick >= 27) draw_spray(screen,tiles,tick);
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(tick >= 106 && tick < 184 && !damage_message(&page,fighter,damage,tick-106)) return false;
+  if(tick >= 106 && message &&
+     !damage_message(&page,fighter,damage,tick-106,14-layout->delay)) return false;
   for(unsigned y = 168; y < 240; y++) {
     uint8_t row[256];
     draw_text_row(row,font,&page,y+8);

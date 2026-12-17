@@ -72,16 +72,24 @@ enum {
   TILES_FRIEZA2_3, TILES_FRIEZA2_4, TILES_FRIEZA2_5, TILES_FRIEZA2_6,
   TILES_FRIEZA3_1, TILES_FRIEZA3_2, TILES_FRIEZA3_3, TILES_FRIEZA3_4,
   TILES_FRIEZA4_1, TILES_FRIEZA4_2,
+  FALL_GOKU, FALL_PICCOLO_1, FALL_PICCOLO_2, FALL_RADITZ,
+  FALL_KAIWAREMAN, FALL_GOHAN, FALL_KRILLIN, FALL_TIEN,
+  FALL_YAMCHA, FALL_CHIAOTZU, FALL_NAPPA, FALL_VEGETA,
+  FALL_APPULE_1, FALL_APPULE_2, FALL_BANAN, FALL_CUI_1,
+  FALL_DODORIA, FALL_ZARBON, FALL_ZARBONCHANGED, FALL_NAIL_2,
+  FALL_GULDO, FALL_RECOOME, FALL_BURTER, FALL_JEICE,
+  FALL_GINYU, FALL_KINGKAI, FALL_FRIEZA1, FALL_FRIEZA2,
+  FALL_FRIEZA3, FALL_FRIEZA4,
   TILE_BLOCK_COUNT
 };
 
-enum { MAX_BLOCK_TILES = 24, MAX_POSE_BLOCKS = 8 };
+enum { MAX_BLOCK_TILES = 29, MAX_POSE_BLOCKS = 8 };
 typedef struct { unsigned shape, colors, sheet; } FighterSprite;
-typedef struct { unsigned count, blocks[MAX_POSE_BLOCKS]; } StandingPose;
+typedef struct { unsigned count, blocks[MAX_POSE_BLOCKS]; } FighterPose;
 typedef uint8_t SpriteTile[8][8];
 
 extern const FighterSprite fighter_sprites[REV1_ENEMIES];
-extern const StandingPose standing_poses[SHEET_COUNT];
+extern const FighterPose standing_poses[SHEET_COUNT], falling_poses[SHEET_COUNT];
 extern const EnemyShape fighter_shapes[SHAPE_COUNT];
 extern const uint16_t fighter_colors[COLOR_SET_COUNT][16];
 

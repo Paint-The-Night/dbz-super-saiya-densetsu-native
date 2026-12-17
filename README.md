@@ -507,6 +507,9 @@ The flight preview accepts [IDs 0–44](src/engine/flyers.h), in declaration
 order. It renders the [24 drawings](src/engine/flyer_art.inc) using
 [45 color schemes](src/engine/flyers.c). The opening uses ID 4 for Raditz.
 Battle follow-ups use the same drawings for fighters with close-ups.
+The [water landing](src/engine/splash.c) uses 28 falling poses across
+91 fighter records. Edit the [fighter tiles](src/engine/fighter_tiles.inc)
+and [tile positions](src/engine/splash_art.inc) to change a pose.
 
 Edit [drawings](src/engine/portrait_pixels.inc) and [speaker assignments
 and colors](src/engine/portraits.c) to change the originals. Several
@@ -554,7 +557,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**351,589 bytes come from source.** The build copies 696,987 bytes from
+**363,098 bytes come from source.** The build copies 685,478 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

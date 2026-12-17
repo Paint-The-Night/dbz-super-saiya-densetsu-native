@@ -112,7 +112,38 @@ const FighterSprite fighter_sprites[REV1_ENEMIES] = {
   [F_FRIEZA104] = {SHAPE_FRIEZA4, COLORS_FRIEZA4, SHEET_FRIEZA4},
 };
 
-const StandingPose standing_poses[SHEET_COUNT] = {
+const FighterPose falling_poses[SHEET_COUNT] = {
+  [SHEET_GOKU] = {1, {FALL_GOKU}},
+  [SHEET_PICCOLO] = {2, {FALL_PICCOLO_1, FALL_PICCOLO_2}},
+  [SHEET_RADITZ] = {1, {FALL_RADITZ}},
+  [SHEET_KAIWAREMAN] = {1, {FALL_KAIWAREMAN}},
+  [SHEET_GOHAN] = {1, {FALL_GOHAN}},
+  [SHEET_KRILLIN] = {1, {FALL_KRILLIN}},
+  [SHEET_TIEN] = {1, {FALL_TIEN}},
+  [SHEET_YAMCHA] = {1, {FALL_YAMCHA}},
+  [SHEET_CHIAOTZU] = {1, {FALL_CHIAOTZU}},
+  [SHEET_NAPPA] = {1, {FALL_NAPPA}},
+  [SHEET_VEGETA] = {1, {FALL_VEGETA}},
+  [SHEET_APPULE] = {2, {FALL_APPULE_1, FALL_APPULE_2}},
+  [SHEET_BANAN] = {1, {FALL_BANAN}},
+  [SHEET_CUI] = {2, {FALL_CUI_1, FALL_APPULE_2}},
+  [SHEET_DODORIA] = {1, {FALL_DODORIA}},
+  [SHEET_ZARBON] = {1, {FALL_ZARBON}},
+  [SHEET_ZARBONCHANGED] = {1, {FALL_ZARBONCHANGED}},
+  [SHEET_NAIL] = {2, {FALL_PICCOLO_1, FALL_NAIL_2}},
+  [SHEET_GULDO] = {1, {FALL_GULDO}},
+  [SHEET_RECOOME] = {1, {FALL_RECOOME}},
+  [SHEET_BURTER] = {1, {FALL_BURTER}},
+  [SHEET_JEICE] = {1, {FALL_JEICE}},
+  [SHEET_GINYU] = {1, {FALL_GINYU}},
+  [SHEET_KINGKAI] = {1, {FALL_KINGKAI}},
+  [SHEET_FRIEZA1] = {1, {FALL_FRIEZA1}},
+  [SHEET_FRIEZA2] = {1, {FALL_FRIEZA2}},
+  [SHEET_FRIEZA3] = {1, {FALL_FRIEZA3}},
+  [SHEET_FRIEZA4] = {1, {FALL_FRIEZA4}},
+};
+
+const FighterPose standing_poses[SHEET_COUNT] = {
   [SHEET_GOKU] = {5, {TILES_GOKU_1, TILES_GOKU_2, TILES_GOKU_3, TILES_GOKU_4, TILES_GOKU_5}},
   [SHEET_PICCOLO] = {8, {TILES_PICCOLO_1, TILES_PICCOLO_2, TILES_PICCOLO_3, TILES_PICCOLO_4, TILES_PICCOLO_5, TILES_PICCOLO_6, TILES_PICCOLO_7, TILES_PICCOLO_8}},
   [SHEET_RADITZ] = {4, {TILES_RADITZ_1, TILES_RADITZ_2, TILES_RADITZ_3, TILES_RADITZ_4}},
@@ -734,7 +765,7 @@ bool load_enemy_art(EnemyArt *art, unsigned type) {
   FighterSprite sprite = fighter_sprites[type];
   if(!sprite.shape || !sprite.colors || sprite.colors >= COLOR_SET_COUNT ||
      sprite.sheet >= SHEET_COUNT) return false;
-  const StandingPose *pose = &standing_poses[sprite.sheet];
+  const FighterPose *pose = &standing_poses[sprite.sheet];
   if(!pose->count || pose->count > MAX_POSE_BLOCKS) return false;
   unsigned used = 0;
   for(unsigned i = 0; i < pose->count; i++) {

@@ -1,6 +1,5 @@
 #include "field_game.h"
 #include "engine/growth.h"
-#include "engine/sprites.h"
 #include "engine/ending.h"
 
 bool enter_battle_region(FieldGame *game) {
@@ -108,10 +107,11 @@ static void queue_impact(FieldGame *game, unsigned sample) {
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
   if(b->impact.view == EARTH_WATER && ally && b->last.target < ENEMY_SLOTS) {
     unsigned fighter = battle->enemies.slots[b->last.target].type;
-    if(fighter < REV1_ENEMIES && fighter_sprites[fighter].sheet == SHEET_KAIWAREMAN &&
+    unsigned duration = splash_duration(fighter);
+    if(duration &&
        load_chase_tiles(&game->pursuit.tiles) && load_splash_tiles(&b->splash)) {
       b->fallingFighter = fighter;
-      b->splashFrames = SPLASH_FRAMES;
+      b->splashFrames = duration;
     }
   }
 }

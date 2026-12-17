@@ -173,7 +173,6 @@ local cartridge. Only the following regions count toward reconstruction.
 | $06:FBBF–FD5E | 037BBF–037D5E | 416 | Exit lists and 32 story starts |
 | $07:8000–8F15 | 038000–038F15 | 3,862 | 368 field scripts, pointers and special text origins |
 | $07:8F16–D79D | 038F16–03D79D | 18,568 | Message directories and 490 texts |
-| $07:DB39–DC4D | 03DB39–03DC4D | 277 | Falling pose shared by Kaiwareman and its variants |
 | $08:8000–8D17 | 040000–040D17 | 3,352 | 384 compressed text and interface tiles |
 | $08:8D4C–BF1E | 040D4C–043F1E | 12,755 | 432 compressed Earth tiles |
 | $08:BF20–CB6F | 043F20–044B6F | 3,152 | 217 compressed room tiles |
@@ -256,10 +255,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 1,888 | 59 fighter palettes |
 | Multiple banks | sprite_addresses.inc | 84 | 28 standing pose pointers |
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
-| Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
+| Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed standing blocks containing 714 tiles |
+| Multiple banks | sprite_addresses.inc | 84 | 28 falling pose pointers |
+| Multiple banks | sprite_addresses.inc | 24 | Four lists of paired blocks for Piccolo, Nail, Appule and Cui |
+| Multiple banks | sprite_addresses.inc | 11,678 | 30 compressed falling blocks containing 490 tiles |
 
 The output contains 6,536 bytes of assembled code and local tables, 60
-header and vector bytes, and 344,993 bytes produced by C. The same definitions drive the
+header and vector bytes, and 356,502 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

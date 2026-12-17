@@ -8,9 +8,9 @@ typedef struct {
   const uint8_t *data;
 } Section;
 
-/* One section per compressed block and palette, two per standing pose,
+/* One section per compressed block and palette, up to four per pose set,
  * plus the two shared tables. */
-enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + 2*SHEET_COUNT + 2 };
+enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + 4*SHEET_COUNT + 2 };
 bool read_indexed_tile(SpriteTile tile, const char *pixels, unsigned stride);
 enum { TITLE_SECTIONS = 13, FLYER_SECTIONS = 33 };
 enum { IMPACT_SECTIONS = 18 };
@@ -19,7 +19,7 @@ bool pack_flyers(Section out[FLYER_SECTIONS]);
 bool pack_title(Section out[TITLE_SECTIONS]);
 enum { NIMBUS_SECTIONS = 4 };
 bool pack_nimbus(Section out[NIMBUS_SECTIONS]);
-enum { STORY_SECTIONS = 45 };
+enum { STORY_SECTIONS = 44 };
 bool pack_story(Section out[STORY_SECTIONS]);
 enum { NAME_SECTIONS = 4 };
 bool pack_actor_names(Section out[NAME_SECTIONS]);

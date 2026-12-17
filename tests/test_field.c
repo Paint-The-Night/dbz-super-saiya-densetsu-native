@@ -2914,6 +2914,34 @@ static void test_follow_up_art(void) {
   CHECK(!render_follow_up(screen,FLY_GOKU,FOLLOW_UP_FRAMES));
 }
 
+/* Replay the Earth water landing with a different target in the battle
+ * record before frame 4823. Keep damage at 37 and replay the confirm pulses. */
+static void test_falling_fighters(void) {
+  static const unsigned samples[] = {1,2,5,6,16,17,24,25,120,145,184};
+  static uint8_t hashes[REV1_ENEMIES*(sizeof samples/sizeof samples[0])*64+1];
+  static FieldScreen screen;
+  static TextFont font;
+  static ChaseTiles coast;
+  static SplashTiles tiles;
+  CHECK(load_text_font(&font) && load_chase_tiles(&coast) && load_splash_tiles(&tiles));
+  unsigned offset = 0, total = 0;
+  for(unsigned id = 0; id < REV1_ENEMIES; id++) {
+    unsigned frames = splash_duration(id);
+    if(!frames) continue;
+    total += frames;
+    CHECK(!draw_splash(screen,&coast,&tiles,&font,id,37,frames));
+    for(unsigned i = 0; i < sizeof samples/sizeof samples[0]; i++) {
+      CHECK(draw_splash(screen,&coast,&tiles,&font,id,37,samples[i]));
+      dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+offset);
+      offset += 64;
+    }
+  }
+  CHECK(total == 17506 && !splash_duration(REV1_ENEMIES));
+  char digest[65];
+  dbz_sha256(hashes,offset,digest);
+  CHECK(!strcmp(digest,"6f9fc1531c4aa0909622a2c207a43426daed34bfa645665d7584bfab714106c0"));
+}
+
 static void test_impact_art(void) {
   /* Vary the stage and spin immediately before the impact in follow-up.inputs. */
   static const unsigned frames[] = {0,1,18,33,49,56,63,64,88,96};
@@ -2996,10 +3024,11 @@ static void test_field_battles(void) {
   /* Frames 4855 through 5047, after the cartridge loads the coastal scene. */
   CHECK(load_chase_tiles(&game.pursuit.tiles) && load_splash_tiles(&state->splash));
   state->fallingFighter = fight->enemies.slots[0].type;
-  state->splashFrames = SPLASH_FRAMES;
+  state->splashFrames = splash_duration(state->fallingFighter);
+  CHECK(state->splashFrames == 193);
   state->last.damage.damage = 37;
   RandomStreams beforeSplash = state->rng;
-  check_sequence(&game,SPLASH_FRAMES,"c751669b6b4e710537da9f09783d7e03938c8ad7d11d89ef5d7ee02e663ca1c6");
+  check_sequence(&game,193,"c751669b6b4e710537da9f09783d7e03938c8ad7d11d89ef5d7ee02e663ca1c6");
   CHECK(!state->splashFrames && !memcmp(&beforeSplash,&state->rng,sizeof beforeSplash));
   state->last.damage.damage = 0;
   unsigned experience = state->party.heroes[0].experience;
@@ -3053,9 +3082,10 @@ static void test_field_battles(void) {
               CHECK(step_field_game(&game,(FieldControls){0}));
             CHECK(!state->impactFrames && state->closeUpFrames == queued);
             if(state->splashFrames) {
-              CHECK(state->splashFrames == SPLASH_FRAMES && state->impact.view == EARTH_WATER);
+              unsigned duration = splash_duration(state->fallingFighter);
+              CHECK(state->splashFrames == duration && state->impact.view == EARTH_WATER);
               CHECK(render_field_game(&game,screen));
-              for(unsigned tick = 0; tick < SPLASH_FRAMES; tick++)
+              for(unsigned tick = 0; tick < duration; tick++)
                 CHECK(step_field_game(&game,(FieldControls){0}));
               CHECK(!state->splashFrames && state->closeUpFrames == queued);
               CHECK(!memcmp(&snapshot,fight,sizeof snapshot));
@@ -3192,6 +3222,7 @@ int main(void) {
   test_field_recovery();
   test_follow_up_art();
   test_impact_art();
+  test_falling_fighters();
   test_field_battles();
   test_hand_items();
   test_battle_items();
