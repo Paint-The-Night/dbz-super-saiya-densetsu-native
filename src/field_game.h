@@ -166,7 +166,7 @@ typedef struct {
   CardNames cardNames;
   SupportInventory inventory;
   struct {
-    enum { BAG_CLOSED, BAG_BROWSE, BAG_TARGET, BAG_RECOVER, BAG_HAND, BAG_CHANGING_HAND } mode;
+    enum { BAG_CLOSED, BAG_BROWSE, BAG_TARGET, BAG_POWER, BAG_RECOVER, BAG_HAND, BAG_CHANGING_HAND } mode;
     unsigned slot, hero;
     Facing held;
     BattleRecovery recovery;

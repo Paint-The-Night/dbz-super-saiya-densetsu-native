@@ -66,6 +66,10 @@ typedef struct {
    * after begin_encounter. Move $33 saves it automatically. */
   uint32_t basePower;
   unsigned boostFactor;
+  struct {
+    unsigned card;
+    uint32_t original, goal;
+  } powerCards[ALLY_SLOTS];
   bool autoHeroes, marked[ALLY_SLOTS];
   uint8_t previousMask, lookupFamily;
   bool powerRaised[ENEMY_SLOTS], defenseLowered[ALLY_SLOTS];
@@ -320,6 +324,10 @@ bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, 
 /* Accept the low-Ki prompt to abandon a held charge and pick a new card. */
 bool cancel_charge(Encounter *battle);
 bool call_gohan(Encounter *battle);
+bool can_raise_power(const Encounter *battle, unsigned card, unsigned slot);
+uint32_t power_card_goal(unsigned card, uint32_t power);
+bool begin_power_card(Encounter *battle, unsigned card, unsigned slot);
+bool tick_power_card(Encounter *battle, unsigned slot);
 unsigned raditz_grade(RaditzPhase phase, unsigned grade);
 unsigned struggle_damage(uint16_t sample);
 unsigned shared_damage(unsigned amount);

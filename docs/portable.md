@@ -2858,6 +2858,28 @@ level 2 and returning to the field after victory. The host currently
 resumes command selection without spending a turn. Full menu timing
 and integration with later transformations still need verification.
 
+### Battle power cards
+
+King Kai and Grand Elder are battle-only cards. At $01:DF13 the
+cartridge adds one quarter or one half of current BP, dropping any
+fraction. When the result reaches $980000 (9,961,472) the routine
+sets it to 9,999,999. Both cards set the same restriction on another
+boost and on growth during recovery. The menu skips boosted fighters
+when searching for a target. The original displays a refusal message.
+
+$01:E735 chooses one of nine increments from the **target** BP.
+The counter advances by that amount each update until it reaches the
+target. The portable engine saves the original power separately so it
+can remove the bonus before awarding experience or returning to the
+field after escape.
+
+The CPU comparison runs 110 cases across both cards, checking each
+increment, the final amount and a second card on the same fighter.
+It skips the sound request and stops before the refusal text. The
+field test covers cancellation, separate targets, healing at 5 HP,
+victory and escape. Interactions with later transformations and the
+original menu timing still need verification.
+
 ### Support cards that change the hand
 
 Use the same inventory on the field or before committing a battle

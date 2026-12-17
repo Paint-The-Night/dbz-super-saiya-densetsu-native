@@ -65,6 +65,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
   unsigned stack = routine == 0x03e556 || routine == 0x03e5fc ? 0xfff : 0x1ff;
   Cpu cpu = {.x=x, .read=read_byte, .write=write_byte, .idle=idle, .a=type,
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=stack, .mf=true, .i=true};
+  if(entry == 0x01e54b) cpu.y = ram[0x748] + 256u*ram[0x749];
   if(entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7) cpu.y = 1;
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
   if(routine == 0x03e70e) limit = 200000;
@@ -150,6 +151,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
     if(entry == 0x05b760 && (pc == 0x05b77c || pc == 0x05b788)) return;
     if(entry == 0x05a46b && (pc == 0x05a483 || pc == 0x05a4a7 || pc == 0x05a4ac)) return;
     if(entry == 0x058fae && pc == 0x058fe1) return;
+    if(entry == 0x01df13 && pc == 0x01df9a) return; /* Rejection message. */
     if(entry == 0x01f4b6 && pc == 0x01f525) return;
     if(cpu.sp == stack && read_byte(NULL, pc) == 0x6b) {
       if(entry == 0x0387d6)
@@ -367,6 +369,43 @@ static void put24(unsigned offset, unsigned value) {
   ram[offset] = value;
   ram[offset+1] = value >> 8;
   ram[offset+2] = value >> 16;
+}
+
+static uint32_t power_value(unsigned p) {
+  return ram[p] + 256u*ram[p+1] + 65536u*ram[p+2];
+}
+
+static void test_power_cards(void) {
+  const unsigned limits[] = {5,1024,5120,9984,49920,65536,131072,524288,983040,4980736,9961472};
+  for(unsigned card = CARD_KING_KAI; card <= CARD_GRAND_ELDER; card++)
+    for(unsigned n = 0; n < sizeof limits/sizeof *limits; n++)
+      for(int delta = -2; delta <= 2; delta++) {
+        unsigned power = limits[n]*4/(card == CARD_KING_KAI ? 5 : 6) + delta;
+        unsigned slot = n%ALLY_SLOTS, offset = slot*32;
+        Encounter battle = {0};
+        battle.heroes[slot] = (Hero){.active=true,.hp=1,.power=power};
+        memset(ram,0,sizeof ram);
+        put24(0x748,offset);
+        ram[0xd62] = slot;
+        ram[0xd7c] = card;
+        ram[0xb00+offset] = 0xc0;
+        put24(0xb07+offset,power);
+        run(0x01df13);
+        CHECK(begin_power_card(&battle,card,slot));
+        CHECK(ram[0x73c] == 1 && power_value(0x744) == battle.powerCards[slot].goal);
+        CHECK(ram[0xb00+offset] == (card == CARD_KING_KAI ? 0xe0 : 0xe4));
+        for(unsigned tick = 0; ; tick++) {
+          CHECK(tick < 512);
+          run(0x01e54b); /* Skip only the sound call at $01:E547. */
+          bool done = tick_power_card(&battle,slot);
+          CHECK(battle.heroes[slot].power == power_value(0xb07+offset));
+          CHECK(done == (power_value(0x744) == power_value(0xb07+offset)));
+          if(done) break;
+        }
+        ram[0xd7c] = card == CARD_KING_KAI ? CARD_GRAND_ELDER : CARD_KING_KAI;
+        run(0x01df13);
+        CHECK(ram[0x73c] == 4 && !begin_power_card(&battle,ram[0xd7c],slot));
+      }
 }
 
 static void check_hand(const PlayerHand *hand) {
@@ -3451,6 +3490,7 @@ int main(int argc, char **argv) {
   CHECK(argc == 2);
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets));
+  test_power_cards();
   test_ki_exercise();
   test_new_party();
   test_story_party();

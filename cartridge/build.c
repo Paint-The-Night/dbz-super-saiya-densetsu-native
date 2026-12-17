@@ -208,6 +208,8 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     basic_lines[2*i+1] = basic_attack_line(attack_conditions[i],true,KEEP_LINE);
   }
   basic_lines[sizeof basic_lines-1] = KEEP_LINE;
+  uint8_t powerSteps[2*POWER_STEPS];
+  for(unsigned i = 0; i < POWER_STEPS; i++) put_word(powerSteps+2*i,power_steps[i]);
   const Section fixed[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
     {0x0ae5, sizeof growth.identities, growth.identities},
@@ -224,6 +226,8 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xcc0a, 0xaa, NULL},
     {0xccc4, 0xf1, NULL},
     {0xce6d, 0x50d, NULL},
+    {0xdf03, 0xc9, NULL}, {0xe547, 0x5b, NULL}, {0xe735, 0x34, NULL},
+    {0xe769, sizeof powerSteps, powerSteps},
     {0xec9d, 0xd, NULL},
     {0xf7f2, sizeof roster.variation, roster.variation},
     {0xfc2d, sizeof profiles.positions, profiles.positions},

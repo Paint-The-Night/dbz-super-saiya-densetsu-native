@@ -2970,6 +2970,40 @@ static void test_battle_items(void) {
   CHECK(battle->phase == VICTORY && step_field_game(&game, confirm));
   CHECK(field[0].level == 2 && field[0].hp == 88 && field[0].ki == 16);
 
+  CHECK(start_field_game(&game));
+  game.inventory = (SupportInventory){.count=3,.cards={
+    {CARD_KING_KAI,136},{CARD_GRAND_ELDER,136},{FULL_HP_CARD,200}}};
+  CHECK(step_field_game(&game, open) && step_field_game(&game, confirm));
+  CHECK(game.bag.mode == BAG_BROWSE && game.inventory.count == 3);
+  CHECK(step_field_game(&game, back));
+  field[0].hp = 5;
+  CHECK(start_field_battle(&game,0));
+  CHECK(step_field_game(&game, open) && step_field_game(&game, confirm));
+  CHECK(game.bag.mode == BAG_TARGET && step_field_game(&game, back));
+  CHECK(game.inventory.count == 3 && !battle->powerCards[0].card);
+  for(unsigned i = 0; i < 2; i++) {
+    CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_TARGET);
+    CHECK(game.bag.hero == i && step_field_game(&game, confirm));
+    CHECK(game.bag.mode == BAG_POWER && render_field_game(&game,screen));
+    for(unsigned tick = 0; game.bag.mode == BAG_POWER; tick++)
+      CHECK(tick < 64 && step_field_game(&game,back));
+    CHECK(game.inventory.count == 2-i && game.bag.mode == BAG_BROWSE);
+    CHECK(battle->heroes[i].power == field[i].power + field[i].power/(i ? 2 : 4));
+  }
+  CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
+  for(unsigned tick = 0; game.bag.mode == BAG_RECOVER; tick++)
+    CHECK(tick < 16 && step_field_game(&game,back));
+  CHECK(goku->level == 1 && goku->hp == 80 && !game.inventory.count);
+  CHECK(step_field_game(&game,back));
+  static FieldGame won;
+  won = game;
+  CHECK(step_field_game(&won,(FieldControls){.direction=FACE_NONE,.autoFight=true}));
+  CHECK(won.battle.encounter.phase == VICTORY && step_field_game(&won,confirm));
+  CHECK(won.battle.party.heroes[0].power == 416 && won.battle.party.heroes[1].power == 408);
+  battle->phase = PARTY_ESCAPED;
+  CHECK(step_field_game(&game,confirm));
+  CHECK(field[0].power == 416 && field[1].power == 408 && field[0].hp == 80);
+
   CHECK(start_field_game(&game) && start_field_battle(&game, 0));
   CHECK(step_field_game(&game, confirm) && battle->menu.step == CHOOSE_CARD);
   CHECK(step_field_game(&game, open) && game.bag.mode == BAG_CLOSED);

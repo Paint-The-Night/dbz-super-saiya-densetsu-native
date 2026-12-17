@@ -108,6 +108,8 @@ const uint8_t support_attributes[SUPPORT_TYPES] = {
   [CARD_SEVEN_STAR] = CARD_STORY | CARD_PROTECTED | CARD_LOCKED,
 };
 
+const uint16_t power_steps[POWER_STEPS] = {5,22,88,333,777,3333,7777,33333,44444};
+
 const uint8_t support_prices[SUPPORT_TYPES] = {
   [FULL_HP_CARD] = 10,  [HP_50_CARD] = 6,
   [HP_25_CARD] = 3,  [FULL_KI_CARD] = 10,

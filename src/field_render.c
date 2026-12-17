@@ -16,7 +16,8 @@ static const uint8_t letters[][5] = {
   {3,4,120,4,3},{97,81,73,69,67},
   {62,81,73,69,62},{0,66,127,64,0},{98,81,73,73,70},{34,65,73,73,54},
   {24,20,18,127,16},{39,69,69,69,57},{60,74,73,73,48},{1,113,9,5,3},
-  {54,73,73,73,54},{6,73,73,41,30},{64,32,16,8,4},{8,8,62,8,8}
+  {54,73,73,73,54},{6,73,73,41,30},{64,32,16,8,4},{8,8,62,8,8},
+  {67,35,8,98,97}
 };
 
 enum { NAVY = 0x2083, CREAM = 0x67bf, GOLD = 0x017f, WHITE = 0x7fff, RED = 0x0010 };
@@ -25,8 +26,8 @@ static void print_line(BattleImage *image, unsigned x, unsigned y, unsigned colo
   for(; *text && x+5 <= BATTLE_WIDTH; text++, x+=6) {
     unsigned c = *text;
     unsigned glyph = c >= 'A' && c <= 'Z' ? c-'A' : c >= '0' && c <= '9' ? c-'0'+26 :
-                     c == '/' ? 36 : c == '+' ? 37 : 38;
-    if(glyph >= 38) continue;
+                     c == '/' ? 36 : c == '+' ? 37 : c == '%' ? 38 : 39;
+    if(glyph >= sizeof letters/sizeof *letters) continue;
     for(unsigned col = 0; col < 5; col++)
       for(unsigned row = 0; row < 7; row++)
         if(letters[glyph][col] & (1u << row)) image->color[y+row][x+col] = color;
@@ -488,6 +489,8 @@ static bool paint_shop(const FieldGame *game, FieldScreen screen) {
 
 static const char *card_description(unsigned type) {
   switch(type) {
+    case CARD_KING_KAI: return "RAISE BP BY 25% THIS BATTLE";
+    case CARD_GRAND_ELDER: return "RAISE BP BY 50% THIS BATTLE";
     case MAX_ATTACK_CARD: return "SET ATTACK TO 8";
     case MAX_DEFENSE_CARD: return "SET DEFENSE TO 8";
     case TECHNIQUE_CARD: return "CHANGE SUIT TO TECHNIQUE";
@@ -535,6 +538,7 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   BattleImage panel;
   box(&panel, 0, 0, FIELD_WIDTH, 94, NAVY);
   draw_party(&panel, &game->battle, heroes, choosing ? game->bag.hero : ALLY_SLOTS);
+  char power[40];
   const char *description = "NO SUPPORT CARDS";
   const char *action = "X RETURN";
   if(cards->count) {
@@ -551,6 +555,20 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
     else if(type == CARD_STORY_GOHAN) {
       description = "GOHAN DISTRACTS RADITZ";
       action = "Z USE   X RETURN";
+    }
+    else if(type == CARD_KING_KAI || type == CARD_GRAND_ELDER) {
+      action = "NO VALID TARGET   X RETURN";
+      for(unsigned i = 0; i < ALLY_SLOTS; i++)
+        if(can_raise_power(battle,type,i)) action = "Z CHOOSE HERO   X RETURN";
+      if(choosing) {
+        unsigned hero = game->bag.hero;
+        unsigned current = heroes[hero].power;
+        if(game->bag.mode == BAG_POWER)
+          snprintf(power,sizeof power,"POWER UP   BP %u / %u",current,battle->powerCards[hero].goal);
+        else
+          snprintf(power,sizeof power,"BP %u TO %u  Z USE  X BACK",current,power_card_goal(type,current));
+        action = power;
+      }
     }
     else if(!description) description = "EFFECT NOT IMPLEMENTED";
     else if(game->bag.mode == BAG_RECOVER) action = "RECOVERING";

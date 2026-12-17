@@ -238,6 +238,43 @@ EscapeResult battle_escape(Encounter *b, EscapeRule rule, RandomStreams *rng) {
   return ESCAPE_FAILED;
 }
 
+bool can_raise_power(const Encounter *b, unsigned card, unsigned slot) {
+  return (card == CARD_KING_KAI || card == CARD_GRAND_ELDER) &&
+         slot < ALLY_SLOTS && hero_available(&b->heroes[slot]) && !b->powerCards[slot].card;
+}
+
+/* $01:DF13. Both cards use the same one-per-fighter allowance. */
+uint32_t power_card_goal(unsigned card, uint32_t power) {
+  if(card != CARD_KING_KAI && card != CARD_GRAND_ELDER) return power;
+  uint32_t goal = (power + power/(card == CARD_KING_KAI ? 4 : 2)) & 0xffffff;
+  /* The cartridge checks only the high byte, even just below 9,999,999. */
+  return goal >= 0x980000 ? 9999999 : goal;
+}
+
+bool begin_power_card(Encounter *b, unsigned card, unsigned slot) {
+  if(!can_raise_power(b,card,slot)) return false;
+  uint32_t power = b->heroes[slot].power;
+  b->powerCards[slot].card = card;
+  b->powerCards[slot].original = b->heroes[slot].type == F_GOKU58 ? b->basePower : power;
+  b->powerCards[slot].goal = power_card_goal(card,power);
+  return true;
+}
+
+bool tick_power_card(Encounter *b, unsigned slot) {
+  if(slot >= ALLY_SLOTS || !b->powerCards[slot].card) return false;
+  uint32_t goal = b->powerCards[slot].goal;
+  /* $01:E735 picks a constant step from the final BP. */
+  static const uint32_t thresholds[POWER_STEPS-1] = {
+    0x400,0x1400,0x2700,0xc300,0x20000,0x80000,0xf0000,0x4c0000
+  };
+  unsigned row = 0;
+  while(row < POWER_STEPS-1 && goal >= thresholds[row]) row++;
+  Hero *hero = &b->heroes[slot];
+  uint32_t next = hero->power + power_steps[row];
+  hero->power = next < goal ? next : goal;
+  return hero->power == goal;
+}
+
 bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
                      RandomStreams *rng, uint8_t phase) {
   if(b->phase != VICTORY && b->phase != ENEMY_FLED && b->phase != PARTY_ESCAPED) return false;
@@ -250,6 +287,7 @@ bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
   bool guestLeft = false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero hero = b->heroes[i];
+    if(b->powerCards[i].card) hero.power = b->powerCards[i].original;
     /* Guest removal clears a slot before the game compacts casualties. */
     if(hero.type == 0x4a && !guestLeft) {
       guestLeft = true;
@@ -576,6 +614,7 @@ bool awaken_super_saiyan(Encounter *b) {
   }
   if(!goku || survivors >= b->startingAllies || goku->level < 47 ||
      goku->type == F_GOKU59 || !enter_hero_form(goku, b->rules.growth, F_GOKU59)) return false;
+  b->powerCards[goku-b->heroes].card = 0;
   b->basePower = goku->power;
   b->surchargeDue = b->tactics.surcharge = false;
   return true;
@@ -609,6 +648,11 @@ static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
   }
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     if(!hero_available(&b->heroes[i])) continue;
+    /* Restore battle-only BP before adding permanent level gains. */
+    if(b->powerCards[i].card) {
+      b->heroes[i].power = b->powerCards[i].original;
+      b->powerCards[i].card = 0;
+    }
     if(award_experience(&b->heroes[i], b->rules.growth, b->rewards.experience) == INVALID_GROWTH)
       return false;
   }
