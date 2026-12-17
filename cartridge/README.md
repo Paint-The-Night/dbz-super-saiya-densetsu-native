@@ -92,6 +92,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:ED9C–EE29 | 01ED9C–01EE29 | 142 | arrival.s, restore Gohan’s party, schedule Goku’s arrival and remove the Dragon Balls |
 | $03:EE2A–EE72 | 01EE2A–01EE72 | 73 | arrival.s, restore Goku and start event 80 |
 | $03:EE74–EEE0 | 01EE74–01EEE0 | 109 | arrival.s, restore the party after Porunga and start event 53 |
+| $03:EEE2–EF18 | 01EEE2–01EF18 | 55 | arrival.s, restore marching order and start event 59 |
 | $03:EF1A–EF28 | 01EF1A–01EF28 | 15 | sparring.s, clear chapter flags |
 | $03:EFFD–F020 | 01EFFD–01F020 | 36 | arrival.s, clear field and enemy teams |
 | $03:F021–F04E | 01F021–01F04E | 46 | field_events.s, party lookup and training session reset |
@@ -199,7 +200,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 5,364 bytes of assembled code and local tables, 60
+The output contains 5,419 bytes of assembled code and local tables, 60
 header and vector bytes, and 273,658 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

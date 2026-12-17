@@ -250,8 +250,18 @@ card (bottom) and press Z. Losing the duel still advances the story.
 After landing at (1136, 2480), fly slightly east to x=1152, then
 north to y=1200. Turn west to x=896 and continue north to y=580.
 Land and walk north toward Frieza. Keep Gohan alive through the fight and
-advance the dialogue with Z. The current route ends when you take
-control of Piccolo on eastern Namek at (2240, 1256).
+advance the dialogue with Z to take control of Piccolo on eastern
+Namek at (2240, 1256).
+
+Fly north to y=1152. Choose one of two routes from there.
+
+- To fuse with Nail, go west to x=632. Land, walk north to (632, 1136)
+  and press Z facing Nail. Gohan’s party resumes the fight.
+- To join the fight directly, go west to x=896, north to y=660 and
+  west to x=584. Land and walk north. Piccolo leads the combined party.
+
+Both routes fight Frieza’s first and second forms in sequence. Advance
+with Z after the battle. The current route ends at (896, 2008).
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -482,7 +492,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**279,082 bytes come from source.** The build copies 769,494 bytes from
+**279,137 bytes come from source.** The build copies 769,439 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

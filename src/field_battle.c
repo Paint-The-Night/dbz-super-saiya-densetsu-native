@@ -178,6 +178,10 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     if(game->training.trainingMatch) return finish_field_training(game, outcome);
     if(game->event.active && game->event.cursor.awaitingBattle) {
       game->event.partyCount = story_party_count(&b->party);
+      if(game->event.cursor.event == 58 && battle->group == 83 && outcome == VICTORY) {
+        game->event.cursor.group = 84;
+        return start_field_battle(game, 84) && show_fight_intro(game);
+      }
       /* Zarbon transforms after the first victory and its experience
        * award. Start a new encounter with the surviving party. */
       if(game->event.cursor.event == 46 && game->event.cursor.group == 56 && outcome == VICTORY) {

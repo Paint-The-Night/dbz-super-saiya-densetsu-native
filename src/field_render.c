@@ -773,6 +773,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(game->chapter.active) return paint_chapter(game, screen);
   if(game->event.active && game->talk.visible &&
      ((game->event.cursor.event == 52 && (game->talk.cursor.script == 245 || game->talk.cursor.script == 136)) ||
+      (game->event.cursor.event == 55 && game->talk.cursor.script == 256) ||
       (game->event.cursor.event == 56 && game->talk.cursor.script == 134))) {
     memset(screen, 0, sizeof(FieldScreen));
     paint_page(game, screen, &game->talk);

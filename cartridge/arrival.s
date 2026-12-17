@@ -492,3 +492,36 @@ afterWishes:
     sta $0d59
     rtl
 .assert * = $03eee1, error, "Porunga return size changed"
+
+; The battle party resumes its saved order after Frieza's second form.
+.segment "NAMEK_REGROUP"
+.org $03eee2
+.a8
+.i16
+afterSecondForm:
+    lda #59
+    sta $01d8
+    lda #$80
+    sta $1648
+    lda #20
+    sta $01d3
+    lda #1
+    sta $01d2
+    sta $01e2
+    jsl restoreMarchingOrder
+    lda #$c0
+    sta $0172
+    rtl
+restoreMarchingOrder:
+    stz $01bb
+    jsl $03e4f4
+    ldx #0
+@member:
+    lda $0190,x
+    bmi @done
+    inx
+    inc $01bb
+    bra @member
+@done:
+    rtl
+.assert * = $03ef19, error, "Namek regroup size changed"

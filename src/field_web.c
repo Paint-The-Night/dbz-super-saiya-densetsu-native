@@ -53,6 +53,7 @@ unsigned field_location(void) {
     return game.flags[0]&8 ? 184 : 176;
   }
   if(game.objects.map == 17) return game.flags[3]&4 ? 194 : 193;
+  if(game.objects.map == 24) return 197;
   if(game.objects.map == 22) return game.look.overridePlayer ? 196 : 195;
   if(game.objects.map == 16) {
     if(game.flags[4]&4) return 192;

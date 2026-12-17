@@ -1090,6 +1090,29 @@ suppressed. It checks a loss with Gohan at 1 HP and then boosts allied
 power for a victory against the normal 500 HP opponent. Difficulty
 with ordinary stats remains unverified. The battle animation and transition to group 84 are simplified.
 
+### Nail and the second Frieza fight
+
+Events 55 and 57 are alternatives. Talking to Nail at (632, 1120)
+starts event 55. Piccolo and Nail flicker for 64 updates. The normal
+training rule adds six levels below the cap for a scripted gain of
+five. The Rev 1 trace went from level 35 and 180,000 power to level
+41 and 500,000. The field test enters at level 37 and reaches 43 with
+1,001,000 power. Script 256 cuts back to Gohan’s group, excluding the
+fighters who were travelling with Piccolo. Going directly to the
+battle at (584, 632) starts event 57 and puts Piccolo in front.
+
+Both branches run event 58, group 83 followed by group 84. Script
+271 introduces the second form. After victory script 259 precedes
+the fade, then script 314 plays with Piccolo in the party or 260
+without him. Event 59 starts on map 24. The test compares party
+restoration at $03:EEE2 across 256 subsets of the eight possible
+members. Both flight routes use ordinary movement with encounters
+suppressed. The C battle tests boost allied power and the Rev 1 trace
+used forced approach positions and reduced enemy HP. The direct
+route was traced through battle entry. The full ROM replay used
+the fusion route. Battle effects, random card drops and animation
+timing remain incomplete.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15

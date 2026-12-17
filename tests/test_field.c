@@ -1243,6 +1243,74 @@ static void piccolos_training(FieldGame *game) {
   }
 }
 
+static void return_to_frieza(FieldGame *game, bool fuse) {
+  static FieldScreen screen;
+  FieldParty *party = &game->battle.party;
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.toggleFlight=true}));
+  for(unsigned i = 0; i < 1800 && !game->event.active; i++) {
+    FieldControls input = {.direction=FACE_NONE};
+    WorldPoint at = game->field.player.position;
+    game->field.clock.countdown = 255;
+    if(!game->field.animating) {
+      if(!game->field.player.flying) {
+        if(fuse && at.y <= 1136) input.interact = true;
+        else input.direction = FACE_UP;
+      } else if(at.y > 1152) input.direction = FACE_UP;
+      else if(!fuse && at.y > 660) input.direction = at.x > 896 ? FACE_LEFT : FACE_UP;
+      else if(at.x > (fuse ? 632 : 584)) input.direction = FACE_LEFT;
+      else input.toggleFlight = true;
+    }
+    CHECK(step_field_game(game, input));
+  }
+  CHECK(game->event.active && game->event.cursor.event == (fuse ? 55 : 57));
+  unsigned flicker = 0;
+  bool first = false, second = false, transformed = false, landed = false;
+  for(unsigned i = 0; i < 1600 && game->event.active; i++) {
+    FieldControls input = {.direction=FACE_NONE,.interact=true};
+    Encounter *fight = &game->battle.encounter;
+    if(game->event.walkerEffect.remaining) flicker++;
+    if(game->talk.visible) {
+      if(game->talk.cursor.script == 271) transformed = true;
+      if(game->talk.cursor.script == 260 || game->talk.cursor.script == 314) {
+        CHECK(game->talk.cursor.script == (fuse ? 260 : 314));
+        CHECK(game->look.playerKind == 2);
+        for(unsigned slot = 0; slot < WALKER_SLOTS; slot++) {
+          const WorldObject *walker = &game->objects.walkers[slot];
+          CHECK(!walker->occupied || (walker->id != 48+45 && walker->id != 48+46));
+        }
+      }
+      if(game->talk.cursor.script == 261) landed = true;
+    } else if(fight->phase != NO_BATTLE) {
+      CHECK(fight->group == 83 || fight->group == 84);
+      CHECK(fight->storyEscape == ESCAPE_BLOCKED && fight->phase != DEFEAT);
+      if(fight->group == 83) {
+        CHECK(fight->heroes[0].path == (fuse ? PATH_GOHAN : PATH_PICCOLO));
+        if(!first) {
+          const Hero *piccolo = &party->saved[PATH_PICCOLO];
+          CHECK(piccolo->level == (fuse ? 43 : 37));
+          CHECK(piccolo->power == (fuse ? 1001000u : 190000u));
+        }
+        first = true;
+      } else {
+        CHECK(fight->enemies.slots[0].type == F_FRIEZA2);
+        second = true;
+      }
+      for(unsigned j = 0; j < ALLY_SLOTS; j++)
+        if(fight->heroes[j].path < PATH_DENDE) fight->heroes[j].power = 1500000;
+      input.autoFight = fight->phase == ENTER_COMMANDS;
+      input.interact = !input.autoFight;
+    }
+    CHECK(step_field_game(game, input));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(first && second && transformed && landed && !game->event.active);
+  CHECK(flicker == (fuse ? 64u : 0u));
+  CHECK(game->flags[2] == 0xc0 && !game->look.overridePlayer);
+  CHECK(party->heroes[0].path == (fuse ? PATH_GOHAN : PATH_PICCOLO));
+  CHECK(game->objects.map == 24 && game->field.player.position.x == 896 &&
+        game->field.player.position.y == 2008);
+}
+
 static void face_frieza(FieldGame *game, bool vegeta) {
   static FieldScreen screen;
   FieldParty *party = &game->battle.party;
@@ -1313,6 +1381,7 @@ static void face_frieza(FieldGame *game, bool vegeta) {
     CHECK(party->heroes[1].path == PATH_KRILLIN && hero_available(&party->heroes[1]));
     CHECK(party->heroes[1].hp == party->heroes[1].maxHp);
   }
+  return_to_frieza(game, vegeta);
 }
 
 static void summon_porunga(FieldGame *game) {

@@ -79,8 +79,10 @@ void tick_walker_effect(WalkerEffect *effect, FieldObjects *field, WorldPoint *p
     if(effect->active) field->walkers[0].position.y -= 6;
   } else {
     bool visible = !effect->active || (frame & 2);
-    field->walkers[1].occupied = visible;
-    if(visible) field->walkers[1].kind = 40;
+    /* Field loading compacts the list when Frieza is hidden. */
+    unsigned slot = field->walkers[0].id == 48+44 ? 0 : 1;
+    field->walkers[slot].occupied = visible;
+    if(visible) field->walkers[slot].kind = 40;
     player->x = (player->x & 255) | (visible ? effect->savedX & 0xff00 : 0);
   }
 }

@@ -2549,6 +2549,27 @@ static void test_ginyu_arrival(void) {
   }
 }
 
+static void test_second_form_return(void) {
+  static const unsigned paths[] = {2,1,3,4,5,6,7,11};
+  for(unsigned mask = 0; mask < 256; mask++) {
+    memset(ram, 0, sizeof ram);
+    FieldParty party = {0};
+    unsigned size = 0;
+    for(unsigned i = 0; i < 8; i++) {
+      if(!(mask & (1u<<i))) continue;
+      Hero hero = {.active=true,.type=61+i,.path=paths[i],.hp=200+i,.level=37,.power=190000+i};
+      party.heroes[size] = hero;
+      ram[0x190+size++] = paths[i];
+      put_member(0x2800+32*paths[i], hero);
+    }
+    ram[0x190+size] = 255;
+    run(0x03eee2);
+    CHECK(enter_story_map(&party, battle_rules(&check.assets), 24, false) == ram[0x1bb]);
+    CHECK(ram[0x1bb] == size && ram[0x1d8] == 59 && ram[0x172] == 0xc0);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
+  }
+}
+
 static void test_frieza_arrival(void) {
   static const unsigned paths[] = {1,3,4,5,6,7,11};
   for(unsigned mask = 0; mask < 64; mask++) {
@@ -2767,6 +2788,7 @@ int main(int argc, char **argv) {
   test_namek_return();
   test_ginyu_arrival();
   test_frieza_arrival();
+  test_second_form_return();
   test_ginyu_triggers();
   test_body_change();
   test_capsule_arrival();
