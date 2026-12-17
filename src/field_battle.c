@@ -111,6 +111,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     }
     if(battle->phase == NEED_CARDS) {
       b->resolved = b->canUndo = false;
+      if(battle->group == 87 && game->event.rounds < 255) game->event.rounds++;
       if(battle->group == 26 && ++game->event.rounds >= game->event.gravity.roundLimit) {
         battle->phase = DEFEAT;
         return true;
@@ -121,6 +122,17 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
         battle->menu.step = CHOOSE_CARD;
       }
       return true;
+    }
+    if(game->event.active && game->event.cursor.event == 52 && battle->group == 87) {
+      /* Nail stalls Frieza. Either battle result resumes the scene. */
+      b->party.heroes[0] = battle->heroes[0];
+      b->party.hand = battle->hand;
+      refill_hand(&b->party.hand, &b->rules.deck, &b->rng, game->tick);
+      battle->phase = NO_BATTLE;
+      game->event.cast.actors[0].motion.position = (WorldPoint){640,1136};
+      game->event.cast.actors[1].motion.position = (WorldPoint){640,1152};
+      return finish_solo_battle(&game->event.cursor, &game->training, &game->field,
+                                game->event.soloBattle);
     }
     if(game->event.active && game->event.cursor.event == 50 && battle->group == 81 &&
        (battle->phase == BODY_CHANGED || battle->phase == DEFEAT)) {

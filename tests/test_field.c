@@ -1243,6 +1243,102 @@ static void piccolos_training(FieldGame *game) {
   }
 }
 
+static void summon_porunga(FieldGame *game) {
+  static FieldScreen screen;
+  static FieldGame checkpoint;
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE}));
+  CHECK(game->event.active && game->event.cursor.event == 52);
+  checkpoint = *game;
+  for(unsigned trial = 0; trial < 3; trial++) {
+    *game = checkpoint;
+    bool duel = false, wish = false, landing = false, choice = false;
+    unsigned last = 0;
+    for(unsigned i = 0; i < 2200 && game->event.active; i++) {
+      FieldControls input = {.direction=FACE_NONE,.interact=true};
+      Encounter *fight = &game->battle.encounter;
+      if(fight->phase != NO_BATTLE) {
+        CHECK(fight->group == 87 && fight->storyEscape == ESCAPE_BLOCKED);
+        CHECK(fight->heroes[0].path == PATH_NAIL && !fight->heroes[1].active);
+        CHECK(fight->enemies.slots[0].type == F_FRIEZA78);
+        duel = true;
+        input.autoFight = fight->phase == ENTER_COMMANDS;
+        input.interact = !input.autoFight;
+        if(fight->phase == DEFEAT) game->event.rounds = trial ? 6 : 5;
+      }
+      if(game->talk.visible && game->talk.cursor.script != last) {
+        last = game->talk.cursor.script;
+        if(last == 172) wish = true;
+      }
+      if(game->talk.prompt == THIRD_WISH) {
+        if(trial == 2 && !choice) input = (FieldControls){.direction=FACE_DOWN};
+        choice = true;
+      }
+      if(game->event.cursor.event == 53) landing = true;
+      CHECK(step_field_game(game, input));
+      CHECK(render_field_game(game, screen));
+    }
+    CHECK(duel && wish && landing && !game->event.active && choice == (trial != 0));
+    CHECK(game->objects.map == 22 && game->field.player.position.x == 1136 &&
+          game->field.player.position.y == 2480 && !game->field.player.flying);
+    CHECK(game->battle.party.heroes[0].path == PATH_GOHAN);
+    CHECK(game->battle.party.heroes[6].path == PATH_DENDE);
+    CHECK(game->inventory.count == checkpoint.inventory.count-7+(trial != 0));
+    if(trial) CHECK(game->inventory.cards[game->inventory.count-1].type ==
+                    (trial == 1 ? CARD_PORUNGA : CARD_TAIL));
+  }
+}
+
+static void collect_dragon_balls(FieldGame *game) {
+  static FieldScreen screen;
+  const WorldPoint entrance[] = {{1976,872},{1787,872},{1787,767},{1840,767},{1840,680}};
+  const WorldPoint cave[] = {
+    {384,240},{311,240},{311,256},{251,256},{251,512},{756,512},{756,1264},
+    {523,1264},{523,1536},{352,1536},{352,1501}
+  };
+  const WorldPoint exitPath[] = {
+    {352,1536},{516,1536},{516,1295},{756,1295},{756,527},{523,527},
+    {523,295},{515,295},{515,255},{384,255},{384,16}
+  };
+  follow_corridor(game, 17, entrance, POINT_COUNT(entrance));
+  follow_corridor(game, 17, cave, POINT_COUNT(cave));
+  for(unsigned i = 0; i < 5 && !game->event.active; i++)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP}));
+  CHECK(game->event.active && game->event.cursor.event == 51);
+  CHECK(game->field.player.position.y == 1500);
+  bool fought = false, revealed = false, explained = false;
+  unsigned awarded = 0, cards = game->inventory.count;
+  for(unsigned i = 0; i < 1200 && game->event.active; i++) {
+    FieldControls input = {.direction=FACE_NONE,.interact=true};
+    Encounter *fight = &game->battle.encounter;
+    if(fight->phase != NO_BATTLE) {
+      CHECK(fight->group == 88 && fight->storyEscape == ESCAPE_BLOCKED);
+      CHECK(fight->enemies.slots[0].type == F_FRIEZA99 && fight->phase != DEFEAT);
+      fought = true;
+      input.autoFight = fight->phase == ENTER_COMMANDS;
+      input.interact = !input.autoFight;
+    }
+    if(game->objects.walkers[0].kind == 7) revealed = true;
+    if(game->talk.visible && game->talk.cursor.script == 310) explained = true;
+    if(game->talk.visible && game->talk.cursor.script == 242) {
+      CHECK(game->talk.offer == 0x1022+awarded);
+      CHECK(game->event.cursor.number[0] == 130+awarded);
+      awarded++;
+    }
+    CHECK(step_field_game(game, input));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(!game->event.active && fought && revealed && explained);
+  CHECK(awarded == 6 && game->inventory.count == cards+6);
+  for(unsigned i = 0; i < 7; i++) {
+    CHECK(game->inventory.cards[cards-1+i].type == CARD_ONE_STAR+i);
+    CHECK(!game->objects.walkers[i].occupied);
+  }
+  CHECK((game->flags[3]&4) && (game->flags[1]&4));
+  follow_corridor(game, 16, exitPath, POINT_COUNT(exitPath));
+  CHECK(game->field.player.position.x == 1848 && game->field.player.position.y == 688);
+  summon_porunga(game);
+}
+
 static void face_captain(FieldGame *game) {
   static FieldScreen screen;
   game->field.player.position = (WorldPoint){1920,896};
@@ -1346,6 +1442,7 @@ static void face_second_pair(FieldGame *game) {
       game->battle.party.heroes[6] = (Hero){0};
     }
     face_captain(game);
+    if(!route) collect_dragon_balls(game);
   }
 }
 

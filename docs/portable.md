@@ -1044,6 +1044,29 @@ carry animation uses a fixed pose and simplified movement. The Rev 1
 trace used reduced enemy HP, boosted ally power in the second fight
 and a forced approach to the ship to isolate the story sequence.
 
+### The last six Dragon Balls and Porunga
+
+Events 51–53 continue from the recovery chamber. Group 88 uses
+Frieza’s appearance. The field actor changes to Copy Man after the
+fight. Krillin explains the disguise in script 310 if available.
+Script 242 repeats six times, inserting the star count and awarding
+cards 34 through 39. Leaving the cave with all seven starts event 52.
+
+Nail fights group 87 alone. The round counter starts at one and
+advances when the next hand is due. The story removes the seven
+cards after the duel. A count of six or higher selects script 174,
+which offers card 15 or 20. The party resumes its saved order on map
+22. Event 53 follows path 12 to the landing.
+
+The field test walks both directions through the cave with random
+encounters suppressed. It sets the counter at defeat to cover round
+five and both round-six choices. The Rev 1 comparison used forced
+approach positions, reduced enemy HP and a forced six-round counter
+to check the inventory after each menu choice. The alternate path
+with flag 25 has not been replayed end to end. Scene 18 uses indexed
+art from the dragon’s dialogue pose. The summoning effects, cast
+positions and battle scenery are still simplified.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15

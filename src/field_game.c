@@ -182,6 +182,10 @@ static bool layout_page(FieldGame *game) {
   }
   talk->more = status == TEXT_NEXT_PAGE;
   talk->visible = true;
+  if(talk->cursor.script == 174 && talk->cursor.bank == 4 && talk->cursor.position == 2) {
+    talk->prompt = THIRD_WISH;
+    talk->held = FACE_NONE;
+  }
   if(game->building == 8 && !talk->more) {
     switch(talk->cursor.script) {
       case 63: talk->prompt = TRAIN_MENU; break;
@@ -264,7 +268,7 @@ static bool advance_chapter(FieldGame *game) {
   static const uint8_t scripts[][8] = {
     [1]={71,72,73}, [2]={87}, [3]={74,75}, [5]={140}, [6]={68},
     [7]={77,78,79}, [8]={86}, [9]={89}, [10]={99,100}, [11]={205}, [20]={88},
-    [15]={150,197,198,199,200,201,105}, [16]={159,160}, [17]={163,164,165}
+    [15]={150,197,198,199,200,201,105}, [16]={159,160}, [17]={163,164,165}, [18]={172,173,175,176}
   };
   unsigned index = game->chapter.index;
   if(index >= NARRATION_COUNT) return false;
@@ -311,8 +315,13 @@ static bool advance_chapter(FieldGame *game) {
     return dialogue_message(&talk->message, &cue, 1, &talk->encoded) && layout_page(game);
   }
   unsigned script = scene == 4 ? 0 : scripts[scene][line];
+  if(scene == 18 && script == 173 && (game->flags[0]&1)) script = 174;
+  if(scene == 18 && script == 176 && !(game->flags[0]&128)) script = 0;
   if(script) {
-    if(scene == 17) {
+    if(scene == 18) {
+      game->tick = 0;
+      if(script == 176 && !load_enemy_art(&game->battle.art[0], F_VEGETA80)) return false;
+    } else if(scene == 17) {
       game->tick = 0;
       if(script == 164) {
         if(!load_field_map(&game->terrain, 55) || !load_room_art(&game->background, 55)) return false;
@@ -342,6 +351,19 @@ static bool advance_chapter(FieldGame *game) {
     }
     *talk = (ConversationView){.cursor.script=script};
     return show_page(game);
+  }
+  if(scene == 18) {
+    Arrival start;
+    FieldBattle *battle = &game->battle;
+    if(!story_arrival(&start, 22) ||
+       enter_story_map(&battle->party, battle_rules(&battle->rules), 22, false) <= 0) return false;
+    reset_chapter_flags(game->flags);
+    game->flags[3] = game->flags[19]&1 ? 0x2e : 0x0e;
+    game->chapter.active = game->event.active = false;
+    game->chapter.directScene = 0;
+    start.position.y += 192;
+    start.facing = FACE_UP;
+    return arrive(game, start, -1) && start_event(game, 53);
   }
   if(scene == 5) return land_on_namek(game);
   game->chapter.directScene = 0;
@@ -404,6 +426,15 @@ static bool advance_arrival(FieldGame *game) {
   return true;
 }
 
+static bool show_dragon_ball(FieldGame *game) {
+  FieldEvent *event = &game->event;
+  ConversationView *talk = &game->talk;
+  *talk = (ConversationView){.cursor.script=event->lines.script,
+                             .offer=event->cursor.inserts[0],.held=FACE_NONE};
+  talk->inserts[2] = (TextSpan){event->cursor.number,1};
+  return show_page(game);
+}
+
 /* Dialogue and battle take control until dismissed. Movement, fades and
  * delays advance here while ordinary field input is suspended. */
 static bool step_field_event(FieldGame *game) {
@@ -423,7 +454,9 @@ static bool step_field_event(FieldGame *game) {
     return advance_chapter(game);
   }
   if(event->group.active) {
-    if(game->objects.map == 11) tick_fly_in(&event->group, &event->cast, game->tick++);
+    if(event->cursor.event == 52)
+      tick_scatter(&event->group, &event->cast, &game->field.camera.position, game->tick++);
+    else if(game->objects.map == 11) tick_fly_in(&event->group, &event->cast, game->tick++);
     else {
       tick_group_descent(&event->group, &event->cast, &event->cursor, true);
       if(event->cursor.ended) {
@@ -450,6 +483,14 @@ static bool step_field_event(FieldGame *game) {
     tick_palette_flash(&event->flash, colors);
     memcpy(game->background.colors, colors, sizeof colors);
     return true;
+  }
+  if(event->walkerEffect.active) {
+    tick_walker_effect(&event->walkerEffect, &game->objects, &game->field.player.position, game->tick++);
+    return true;
+  }
+  if(event->lines.count) {
+    if(next_story_line(&event->lines, &event->cursor)) return show_dragon_ball(game);
+    event->lines = (StoryLines){0};
   }
   if(event->intro.separating || event->intro.fading) return advance_arrival(game);
   if(event->delay) {
@@ -493,7 +534,8 @@ static bool step_field_event(FieldGame *game) {
     game->field.player.position = walk->motion.position;
     game->field.player.facing = walk->motion.facing;
     game->pose = walk->pose;
-    if(game->field.player.flying && event->cursor.event == 46) {
+    if(game->field.player.flying && (event->cursor.event == 46 || event->cursor.event == 52 ||
+                                     event->cursor.event == 53)) {
       Facing facing = walk->motion.facing;
       game->pose = 19 + 2*(facing == FACE_RIGHT ? FACE_LEFT : facing) + (game->tick/8)%2;
     }
@@ -520,6 +562,53 @@ static bool step_field_event(FieldGame *game) {
   FieldLossRule rule;
   if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
   switch(cue.op) {
+    case STORY_CLEAR_CONTACT:
+      game->objects.eventBusy = true;
+      return true;
+    case STORY_MAP_CHANGE: {
+      DialogueState view = {0};
+      if(!apply_story_view(&view, cue) ||
+         !arrive(game, (Arrival){view.map,view.arrival,FACE_UP}, -1)) return false;
+      game->field.camera.position = view.camera;
+      event->cast = (StoryCast){0};
+      if(view.map == 16) {
+        for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+          const Hero *hero = &battle->party.heroes[i];
+          if(hero_available(hero) && hero->path >= PATH_KRILLIN && hero->path <= PATH_VEGETA)
+            game->flags[0] |= 1u<<hero->path;
+        }
+        for(unsigned i = 0; i < 2; i++)
+          event->cast.actors[i] = (SceneActor){.present=true,.kind=54,.fixed=true,.pose=2+i,
+                                               .motion.position={1916,844}};
+      } else {
+        event->cast.actors[0] = (SceneActor){.present=true,.kind=29,.motion.position={888,552}};
+        event->cast.actors[1] = (SceneActor){.present=true,.kind=39,.motion.position={904,552}};
+      }
+      return true;
+    }
+    case STORY_SET_BUILDING:
+      event->object = cue.value;
+      return true;
+    case STORY_SCENE_ART:
+      event->nextScene = cue.value;
+      return true;
+    case STORY_STAGE_PAIR:
+      event->cast = (StoryCast){0};
+      return apply_cast_command(&event->cast, cue);
+    case STORY_FIELD_STAGE:
+      return true;
+    case STORY_SOLO_BATTLE:
+      event->soloBattle = cue;
+      event->rounds = 1;
+      return prepare_solo_battle(&battle->party, battle_rules(&battle->rules), &event->partyCount) &&
+             start_field_battle(game, cue.value);
+    case STORY_REMOVE_DRAGON_BALLS: {
+      DialogueState state = {.inventory=&game->inventory,.battleRound=event->rounds};
+      return apply_story_condition(&state, cue, game->flags);
+    }
+    case STORY_SHAKE_AND_SCATTER:
+      begin_scatter(&event->group, game->field.camera.position);
+      return true;
     case STORY_FLY_IN:
       return begin_fly_in(&event->group, &event->cast, &game->inventory, cue);
     case STORY_LOCKED_ARRIVAL: {
@@ -559,6 +648,16 @@ static bool step_field_event(FieldGame *game) {
     case STORY_ACTOR_FRAME: return apply_story_actor(&game->objects, cue, NULL);
     case STORY_SELECT_KIND: case STORY_HIDE_OBJECT_ON_RETURN:
     case STORY_BATTLE_ANIMATION: return true;
+    case STORY_GUEST_LINE:
+      if(!begin_story_lines(&event->lines, cue, &event->cursor, &event->cast)) return false;
+      *talk = (ConversationView){.cursor.script=cue.value};
+      return show_page(game);
+    case STORY_COUNT_LINES:
+      return begin_story_lines(&event->lines, cue, &event->cursor, &event->cast) && show_dragon_ball(game);
+    case STORY_CLEAR_WALKERS:
+      return apply_story_actor(&game->objects, cue, NULL);
+    case STORY_RAISE_WALKER:
+      return begin_walker_effect(&event->walkerEffect, cue.op, &event->cast, game->field.player.position);
     case STORY_CHECK_MEMBER:
       return apply_story_condition(&(DialogueState){.heroes=battle->party.heroes}, cue, game->flags);
     case STORY_MOVE_ACTOR:
@@ -642,7 +741,7 @@ static bool step_field_event(FieldGame *game) {
     case STORY_TRAIN_RESERVES:
       return train_story_reserves(&battle->story, &battle->party, battle_rules(&battle->rules));
     case STORY_REMOVE_HERO: case STORY_TRAIN_PARTY:
-    case STORY_SNAPSHOT_PARTY: case STORY_RESTORE_HERO: case STORY_RECRUIT_PAIR:
+    case STORY_SAVE_ORDER: case STORY_SNAPSHOT_PARTY: case STORY_RESTORE_HERO: case STORY_RECRUIT_PAIR:
     case STORY_SELECT_FIGHTERS: case STORY_RECALL_PARTY:
     case STORY_RECRUIT: case STORY_MOVE_GUEST_BACK:
     case STORY_REVIVE_LEADER: case STORY_TRAIN_HERO:
@@ -734,6 +833,31 @@ static bool step_field_event(FieldGame *game) {
       return replace_screen_leader(&event->cast, &game->actors, cue) &&
              load_screen_tiles(event->intro.sprites.tiles, cue, 0);
     case STORY_TRANSITION:
+      if(event->cursor.event == 52) {
+        if(cue.value == 4) {
+          game->field.camera.position = (WorldPoint){512,1024};
+          game->field.player.position = (WorldPoint){640,1144};
+          return true;
+        }
+        event->cast = (StoryCast){0};
+        if(event->nextScene == 25) {
+          Arrival room;
+          if(!building_arrival(&room, event->object, FACE_UP, true) ||
+             !arrive(game, room, event->object)) return false;
+          *talk = (ConversationView){.cursor.script=245};
+        } else {
+          if(event->nextScene != 24 ||
+             !arrive(game, (Arrival){event->nextMap,{1920,888},FACE_UP}, -1) ||
+             !stage_story_field(&event->cursor, &game->field, &game->objects, &event->cast)) return false;
+          *talk = (ConversationView){.cursor.script=136};
+        }
+        return show_page(game);
+      }
+      if(event->cursor.event == 51) {
+        game->objects.walkers[0].kind = 7;
+        return load_story_art(&event->art, (StoryCommand){.op=STORY_ACTOR_ART,.value=7,.detail=FADE_IN},
+                              event->tiles, sizeof event->tiles);
+      }
       if(event->cursor.event == 46) {
         /* Flag 31 was cleared on approach. Bulma now waits by the ship. */
         return cue.value == 4 && refresh_walkers(&game->objects, -1, game->flags);
@@ -784,7 +908,11 @@ static bool step_field_event(FieldGame *game) {
     case STORY_SEPARATE_PAIR:
       event->intro.separating = true;
       return load_opening_pair(event->intro.pair, &game->actors);
+    case STORY_ENEMY_ART:
+      return load_enemy_art(&battle->art[0], cue.value);
     case STORY_SCREEN_EFFECT:
+      if(event->cursor.event == 51)
+        return load_story_art(&event->art, cue, event->tiles, sizeof event->tiles);
       if(cue.detail != FADE_IN) return false;
       event->intro.fading = event->intro.enemies = true;
       event->intro.original = battle->art[0];
@@ -830,7 +958,7 @@ static bool step_field_event(FieldGame *game) {
       switch(cue.value) {
         case 1: game->chapter.index = 0; break;
         case 20: game->chapter.index = 5; break;
-        case 10: case 16: case 17: game->chapter.directScene = cue.value; break;
+        case 10: case 16: case 17: case 18: game->chapter.directScene = cue.value; break;
         case 8: game->chapter.index = 7; break;
         case 11: game->chapter.index = 17; break;
         case 7:
@@ -857,7 +985,10 @@ static bool step_field_event(FieldGame *game) {
              tick_card_offer(&talk->rescue, &game->inventory, 0, 0, &talk->page, game->cardNames.names);
     case STORY_DIALOGUE:
       *talk = (ConversationView){.cursor.script=cue.value,.offer=event->cursor.inserts[0],.held=FACE_NONE};
-      if(event->cursor.event == 50 && cue.value == 240) {
+      if(event->cursor.event == 52 && (cue.value == 250 || cue.value == 311 || cue.value == 313)) {
+        unsigned name = talk->offer ? talk->offer : (0x8000 | F_FRIEZA1);
+        if(!dialogue_insert(&talk->inserts[5], &talk->names[0], name)) return false;
+      } else if(event->cursor.event == 50 && cue.value == 240) {
         unsigned partner = game->flags[3]&16 ? F_JEICE : F_BURTER;
         if(!dialogue_insert(&talk->inserts[5], &talk->names[0], 0x8000 | partner)) return false;
       } else if(event->cursor.event == 50 && cue.value == 94) {
@@ -1056,6 +1187,13 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
   if(controls.leave) pressed |= 1u<<PAD_B;
   if(game->building == 7) return step_shop(game, pressed);
   switch(talk->prompt) {
+    case THIRD_WISH:
+      if(pressed & ((1u<<PAD_UP)|(1u<<PAD_DOWN))) talk->selection ^= 1;
+      if(!controls.interact) return true;
+      if(give_support_card(&game->inventory, support_attributes,
+                           talk->selection ? CARD_TAIL : CARD_PORUNGA, 0) != SUPPORT_ADDED) return false;
+      talk->prompt = READING;
+      return show_page(game);
     case REPLACE_CARD: {
       SupportInventory *bag = &game->inventory;
       if(controls.leave) {
@@ -1360,8 +1498,9 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     if(update.step.ground.event == 43 || (update.step.ground.enter && held == FACE_DOWN))
       return start_event(game, 43);
   }
-  if(map == 16 && !(game->flags[4]&4)) {
-    if(update.step.walker && update.step.contact.kind == CONTACT_EVENT && update.step.contact.target == 48)
+  if(map == 16) {
+    if(!(game->flags[3]&128) && update.step.walker && update.step.contact.kind == CONTACT_EVENT &&
+       update.step.contact.target == 48)
       return start_event(game, 48);
     NamekTrigger trigger = ginyu_field_event(at, game->flags, field->player.flying, field->animating, false);
     if(trigger.event) return start_event(game, trigger.event);
@@ -1396,7 +1535,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return start_event(game, 41);
   if(update.step.walker && update.step.contact.kind == CONTACT_EVENT) {
     unsigned target = update.step.contact.target;
-    if(target == 24 || target == 29 || target == 40) return start_event(game, target);
+    if(target == 24 || target == 29 || target == 40 || target == 51) return start_event(game, target);
   }
   if(game->objects.map == 10 && game->building < 0) {
     tick_cave_boulder(&game->boulder, field->player.position, game->tick,

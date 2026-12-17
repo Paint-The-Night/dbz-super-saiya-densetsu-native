@@ -149,6 +149,7 @@ static void describe_battle(const FieldBattle *b, char line[48]) {
       return;
     case PARTY_ESCAPED: strcpy(line, "ESCAPED   Z RETURN"); return;
     case DEFEAT:
+      if(battle->group == 87) { strcpy(line, "NAIL FALLS   Z CONTINUE"); return; }
       if(battle->group == 81) { strcpy(line, "GOKU FALLS   Z REJOIN PARTY"); return; }
       strcpy(line, battle->group == 29 ? "TRAINING ENDED   Z RETURN" : "DEFEAT   Z RESTART");
       return;
@@ -539,6 +540,7 @@ static bool paint_snake_way(const FieldGame *game, FieldScreen screen, ActorFram
  * The original moves the cast between these stops. */
 #include "engine/ginyu_art.inc"
 #include "engine/recovery_art.inc"
+#include "engine/porunga_art.inc"
 
 static void draw_carried_goku(FieldScreen screen, unsigned x, unsigned y) {
   for(unsigned v = 0; v < 24; v++)
@@ -581,7 +583,30 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   ActorFrame frame = {0};
-  if(script >= 163 && script <= 165) {
+  if(script >= 172 && script <= 174) {
+    ConversationView border = {0};
+    if(!draw_window(&border.page, 3, 2, 13, 26, false)) return false;
+    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x], text_colors[7][3]);
+    paint_page(game, screen, &border);
+    for(unsigned y = 0; y < 220; y++)
+      for(unsigned x = 0; x < 120; x++) {
+        unsigned ink = porungaPixels[y][x]-35;
+        if(ink || (x >= 17 && x < 111 && y >= 17 && y < 215))
+          color_pixel(screen[y+4][x+12], porungaColors[ink]);
+      }
+  } else if(script == 175) {
+    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+      terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){1152,128+y},
+                       FIELD_WIDTH, &screen[y][0][0]);
+    StoryCast cast = {0};
+    cast.actors[0] = (SceneActor){.present=true,.kind=41,.motion.position={112,120}};
+    for(unsigned i = 0; i < 2; i++)
+      cast.actors[i+1] = (SceneActor){.present=true,.kind=54,.fixed=true,.pose=2+i,
+                                      .motion.position={128,146}};
+    if(!draw_story_cast(&frame, &game->actors, &cast, (WorldPoint){0}, 0, false)) return false;
+    draw_pose(&frame, &game->poses[4], 132, 108, 0, false, FIELD_HEIGHT, false);
+  } else if(script >= 163 && script <= 165) {
     bool corridor = script == 163 && !game->talk.visible && game->tick;
     WorldPoint camera = corridor || script == 164 ? (WorldPoint){0,0} : (WorldPoint){1856,776};
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
@@ -620,11 +645,15 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
         for(unsigned x = 0; x < 256; x++)
           color_pixel(screen[y][x], landingColors[landingPixels[y][x]-35]);
     }
-  } else if(script == 205) {
+  } else if(script == 205 || script == 176) {
     BattleImage image = game->battle.backdrop;
     EnemyParty cast = {0};
-    cast.slots[0] = (Enemy){.present=true,.type=F_VEGETA,.position={64,96}};
-    cast.slots[1] = (Enemy){.present=true,.type=F_ZARBON,.position={192,96}};
+    if(script == 176) {
+      cast.slots[0] = (Enemy){.present=true,.type=F_VEGETA80,.position={128,96}};
+    } else {
+      cast.slots[0] = (Enemy){.present=true,.type=F_VEGETA,.position={64,96}};
+      cast.slots[1] = (Enemy){.present=true,.type=F_ZARBON,.position={192,96}};
+    }
     if(!draw_enemy_party(&image, &cast, &game->battle.rules.catalog, game->battle.art)) return false;
     paint_panel(screen, &image, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
   } else if(script == 99 || script == 100 || script == 120 || script == 126 || script == 159) {
@@ -704,6 +733,14 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   }
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
   paint_page(game, screen, &game->talk);
+  if(game->talk.prompt == THIRD_WISH) {
+    unsigned middle = 116 + 32*game->talk.selection;
+    for(unsigned row = 0; row < 4; row++)
+      for(unsigned x = 0; x < 7-2*row; x++) {
+        color_pixel(screen[middle-row][152+x], 0x015f);
+        color_pixel(screen[middle+row][152+x], 0x015f);
+      }
+  }
   return true;
 }
 
@@ -734,6 +771,12 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   if(game->chapter.active) return paint_chapter(game, screen);
+  if(game->event.active && game->event.cursor.event == 52 && game->talk.visible &&
+     (game->talk.cursor.script == 245 || game->talk.cursor.script == 136)) {
+    memset(screen, 0, sizeof(FieldScreen));
+    paint_page(game, screen, &game->talk);
+    return true;
+  }
   if(game->event.intro.active) {
     const FieldEvent *event = &game->event;
     const FieldBattle *battle = &game->battle;
@@ -797,7 +840,9 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     if(!draw_story_cast(&frame, &game->actors, &cast, camera, game->tick, false)) return false;
   }
   bool descending = game->event.active && game->event.cursor.event == 46 && game->objects.map == 16;
-  if(!rescue && !descending && game->boulder.phase != BOULDER_HIT)
+  bool interlude = game->event.active && game->event.cursor.event == 52 &&
+                   (game->objects.map == 11 || game->building == 50);
+  if(!rescue && !descending && !interlude && game->boulder.phase != BOULDER_HIT)
     draw_pose(&frame, &game->poses[game->event.lift.ascending ? game->event.lift.pose : game->pose],
               position.x-camera.x, position.y-camera.y-lift,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
@@ -818,7 +863,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
         game->event.cursor.event == 17 || game->event.cursor.event == 19 ||
         game->event.cursor.event == 25 || game->event.cursor.event == 26 ||
         game->event.cursor.event == 28 || game->event.cursor.event == 46 ||
-        game->event.cursor.event == 47) &&
+        game->event.cursor.event == 47 || game->event.cursor.event == 52) &&
        game->event.cast.actors[0].present)) &&
      !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, false))
     return false;

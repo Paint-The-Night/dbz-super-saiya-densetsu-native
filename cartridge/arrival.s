@@ -437,3 +437,58 @@ ginyuPaths:
     .byte 1,3,4,5,6,7,$ff
     jmp .loword(restoreGinyuParty)
 .assert * = $03ee2a, error, "Ginyu arrival size changed"
+
+; Return from Nail's duel and record the missing fighters before landing.
+.segment "PORUNGA_RETURN"
+.org $03ee74
+.a8
+.i16
+afterWishes:
+    jsl $03e4f4
+    lda $10
+    sta $01bb
+    stz $0172
+    jsl $03f08d
+    stz $00
+    stz $01
+    ldx #3*32
+@member:
+    lda f:$7e2800,x
+    cmp #$c0
+    bcs @next
+    lda f:$7e281c,x
+    phx
+    ldx $00
+    sta f:$7e29a0,x
+    plx
+    inc $00
+@next:
+    jsl $008afc
+    cpx #8*32
+    bcc @member
+    ldx $00
+    lda #$ff
+    sta f:$7e29a0,x
+    stz $01b0
+    lda $0183
+    lsr
+    bcc @default
+    lda #$2e
+    bra @land
+@default:
+    lda #$0e
+@land:
+    sta $0173
+    lda #$80
+    sta $1648
+    lda #53
+    sta $01d8
+    lda #19
+    sta $01d3
+    lda #1
+    sta $01d2
+    sta $01e2
+    lda #1
+    sta $0d59
+    rtl
+.assert * = $03eee1, error, "Porunga return size changed"

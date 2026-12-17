@@ -236,8 +236,18 @@ training at level 36 or higher, he lands here. Goku faces Captain
 Ginyu alone. After Body Change press Z to take control of the others
 for the rematch. If Goku falls first, the party fights Ginyu in his
 original body. Win to recover the one-star Dragon Ball. Advance
-the healing chamber dialogue with Z. The current playable route
-ends outside the ship at (1976, 856).
+the healing chamber dialogue with Z to return to (1976, 856).
+
+Go northwest to the cave entrance at (1840, 672). Inside, head west
+at the first fork, east at y=512, then south along the right wall.
+Follow the lower passage west to (352, 1536) and walk north to face
+the impostor. Collect the other six Dragon Balls and leave by the
+north exit at (384, 16).
+
+During Nail’s duel with Frieza, reaching round six unlocks a third
+wish. Use Up or Down to choose the Porunga card (top) or the Tail
+card (bottom) and press Z. Losing the duel still advances the story.
+The playable route currently ends after the party lands at (1136, 2480).
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -468,7 +478,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**278,973 bytes come from source.** The build copies 769,603 bytes from
+**279,082 bytes come from source.** The build copies 769,494 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
