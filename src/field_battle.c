@@ -277,6 +277,8 @@ static bool execute_turn(FieldGame *game) {
     if(input.field == EARTH_FIELD && input.surface == SEA_CELL && input.flying) {
       input.diveWaits = 44483-1;
       /* $05:B7AC to $05:AF84, then to the hit check at $05:B5E3. */
+      input.shockwaveWaits = 220+4912;
+      input.shockwaveFollowWaits = 22542;
       input.barrageWaits = 220+5038;
       input.flareWaits = 4912-1;
     }
@@ -312,11 +314,14 @@ static bool execute_turn(FieldGame *game) {
   b->melee.beamFollowUp = false;
   queue_impact(game,&health);
   queue_intro(game,&health);
-  /* Estimated draws from selection to the reward roll on the
+  /* Estimated draws from accuracy to the reward roll on the
    * airborne coastal route. One full wait was sampled above. */
   if(input.field == EARTH_FIELD && input.surface == SEA_CELL && input.flying &&
      b->beamFlightFrames && b->melee.defeated && b->encounter.phase == VICTORY) {
-    if(b->melee.shockwave) advance_waits(&b->rng,28491-1);
+    if(b->melee.shockwave) {
+      advance_waits(&b->rng,23579-1);
+      next_random(&b->rng.second);
+    }
     if(b->melee.barrage) {
       advance_waits(&b->rng,45918-1);
       next_random(&b->rng.first);
@@ -351,6 +356,13 @@ static bool execute_turn(FieldGame *game) {
            b->closeUpFrames && b->rush.defeated && b->encounter.phase == VICTORY) {
           next_random(&b->rng.first);
           advance_waits(&b->rng,31100);
+        }
+        /* $05:BB37 to $05:B131 after Shōgekiha chains into a rush. */
+        if(input.shockwaveFollowWaits && b->rush.source == AFTER_SHOCKWAVE &&
+           b->rush.defeated && b->encounter.phase == VICTORY) {
+          advance_waits(&b->rng,31332);
+          next_random(&b->rng.first);
+          next_random(&b->rng.second);
         }
       }
     }
@@ -392,7 +404,7 @@ static void start_victory(FieldGame *game, bool afterRush) {
   *v = (VictorySequence){.start=9,.fast=UINT32_MAX};
   if(afterRush) {
     v->backdrop = RUSH_VICTORY;
-    v->blink = b->rush.source != AFTER_MELEE ? 12 : 11;
+    v->blink = b->rush.source == AFTER_SHOCKWAVE ? 7 : b->rush.source == AFTER_MELEE ? 11 : 12;
   } else {
     v->backdrop = b->melee.barrage ? BARRAGE_VICTORY : b->melee.shockwave ? SHOCKWAVE_VICTORY : BEAM_VICTORY;
     v->blink = b->melee.barrage ? 4 : b->melee.shockwave ? 10 : 1;

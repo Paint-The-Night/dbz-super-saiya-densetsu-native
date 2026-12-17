@@ -1295,9 +1295,9 @@ bool victory_panel(uint8_t screen[][256][3], const TextFont *font, VictoryPage l
     unsigned frames = print_victory(&page,line,age,fast);
     if(!frames) return false;
     unsigned phase = (elapsed+16-blink)%16;
-    /* Level messages release the prompt on the tick after the
+    /* Level messages and accelerated text release the prompt after the
      * final glyph, even when it falls on a blink boundary. */
-    unsigned ready = frames - (line.line != LEVEL_REACHED);
+    unsigned ready = frames - (line.line != LEVEL_REACHED && fast == UINT32_MAX);
     if(age >= ready+phase%8 && page.promptColumn < TEXT_COLUMNS)
       page.tiles[page.promptRow][page.promptColumn] = phase < 8 ? 0x292a : 0x2929;
   }

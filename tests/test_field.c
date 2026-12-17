@@ -3366,7 +3366,7 @@ static void check_energy_barrage(FieldGame *game) {
   FieldBattle *b = &game->battle;
   check_sequence_presses(game,64,1,33,"5ece76df4ef9626668fbaf702294f674744c14e1abae813ab3f4f78da162c43a");
   check_sequence_input(game,105,2,"1848c8628567951c61b658de38bf42ab8850cfe3e0a23ae8f646347093393dc3");
-  /* $05:B7AC reads strength six frames before the accuracy roll. */
+  /* $05:B7AC reads strength six frames before action selection. */
   advance_waits(&b->rng,222745);
   next_random(&b->rng.first);
   next_random(&b->rng.second);
@@ -3431,6 +3431,40 @@ static void check_technique_cursor(const FieldGame *start, bool disable) {
   else check_energy_barrage(&game);
 }
 
+/* Give Kaiwareman 99 HP before combat so he survives the first 69
+ * damage. Change only the first stream at technique setup. The ROM
+ * handles both follow-up rolls and the resulting rewards itself. */
+static void check_shockwave_chain(const FieldGame *command, bool rush) {
+  static FieldGame game;
+  game = *command;
+  FieldBattle *b = &game.battle;
+  b->encounter.enemies.slots[0].hp = b->encounter.enemies.slots[0].maxHp = 99;
+  for(unsigned i = 0; i < (rush ? 7u : 24u); i++) next_random(&b->rng.first);
+  FieldControls idle = {.direction=FACE_NONE};
+  for(unsigned i = 0; i < 237; i++) {
+    idle.interact = i == 0;
+    CHECK(step_field_game(&game,idle));
+  }
+  CHECK(b->beamFrames == SHOCKWAVE_FRAMES && b->last.score == 3);
+  CHECK(b->last.damage.damage == 69 && b->last.damage.grade == 3 && b->last.hit.hp == 30);
+  CHECK(b->last.followedUp == rush && b->melee.beamFollowUp == rush);
+  if(!rush) {
+    CHECK(b->rng.first == 0x4d61 && b->rng.second == 0xa6b3);
+    check_sequence_input(&game,427,340,"8012c9313b21e7545cc9c7ca62d99311d93fb2429bee98fd0255a0dc8b4038ca");
+    CHECK(!b->beamFlightFrames && !b->closeUpFrames && b->encounter.phase == TAKING_TURNS);
+    return;
+  }
+  CHECK(b->last.reactionDamage.damage == 110 && b->last.reactionHit.defeated);
+  CHECK(b->rng.first == 0x989d && b->rng.second == 0xc3c8);
+  check_sequence_presses(&game,564,340,564,"703f3760ecbb0a8931ff862c8d0ea2adaa296f85d5280ca2e1ea406079b6fa5f");
+  check_sequence_presses(&game,224,192,224,"8f3e23bb78638e5f999cb1c2877baaf91d488575775c5bb98f898e2121d0441c");
+  CHECK(b->victory.count == 2 && b->victory.backdrop == RUSH_VICTORY);
+  check_sequence_presses(&game,64,32,64,"334dc470696f38d0d1271f7fee27c1ce179754dd7e4c78a054d794b611c68f61");
+  check_sequence_presses(&game,68,32,64,"e420054502b177d3f1981f1f547b45d838d49893696b20acdaf77aec5ab85578");
+  CHECK(!game.inventory.count && b->encounter.phase == NO_BATTLE);
+  check_sequence(&game,513,"2927cd9f11ee9c29403b5b7d8c9162aa89b7d607f3c7d07c8fef36c3efbcb167");
+}
+
 /* Replay the two right presses in technique.inputs. The first arrives
  * while the card selector is still opening. */
 static void check_technique_round(const FieldGame *start) {
@@ -3448,12 +3482,12 @@ static void check_technique_round(const FieldGame *start) {
   check_sequence_presses(&game,64,1,33,"4be573b7ac934ca2c1229e47aa6f181ec6009986f6af4eedfd6339f62f91cfd5");
   CHECK(b->prompt.step == PICK_FIGHTER && fight->menu.cursor == 1);
   check_sequence_presses(&game,64,1,33,"5ece76df4ef9626668fbaf702294f674744c14e1abae813ab3f4f78da162c43a");
-  /* $05:AF84 sees 222,730 first draws and 445,459 second draws
-   * since the opening roll. The right taps consumed two waits. */
-  advance_waits(&b->rng,222727);
+  /* $05:B7AC on frame 4336. Two right taps consumed two waits. */
+  advance_waits(&b->rng,222507);
   next_random(&b->rng.first);
-  next_random(&b->rng.second);
-  CHECK(b->rng.first == 0xb5d7 && b->rng.second == 0x91f6);
+  CHECK(b->rng.first == 0x21a3 && b->rng.second == 0x63f9);
+  check_shockwave_chain(&game,false);
+  check_shockwave_chain(&game,true);
   check_sequence_input(&game,105,1,"0631677ccbb56dc080d94c9cfc8ad9a52e2b3113302044734d6198cb6397d42f");
   CHECK(!b->prompt.step && b->last.move.id == 1 && b->last.damage.damage == 69);
   CHECK(fight->heroes[0].ki == 10 && fight->phase == VICTORY);

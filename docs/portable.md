@@ -3386,12 +3386,19 @@ per step. The camera stops after 58 horizontal steps and keeps the
 last background behind the victory messages.
 
 The two cursor moves consume two waits. To reproduce the command
-timing the test supplies another 222,727 waits and one draw from
-each stream. At $05:AF84 on frame 4342 the streams read $B5D7 and
-$91F6. The player estimates 28,491 effective waits from action
-selection to the airborne coastal knockout reward. This matches
-$4682 and $F578 at $05:B131 on frame 4913. Skipping the animation
-still awards exactly one Bulma card on this route.
+timing the test supplies another 222,507 waits and one first-stream
+draw before technique setup. The ROM trace gives these checkpoints.
+
+| Frame | Routine | First stream | Second stream |
+| ---: | --- | --- | --- |
+| 4336 | $05:B7AC technique setup | $21A3 | $63F9 |
+| 4342 | $05:AF84 action selection | $B5D7 | $91F6 |
+| 4453 | $05:B5E3 accuracy | $3A67 | $0E81 |
+| 4913 | $05:B131 reward after a direct knockout | $4682 | $F578 |
+
+The player estimates 5,132 waits between setup and accuracy, then
+23,579 waits and one extra second-stream draw before rewards.
+Skipping the animation still awards exactly one Bulma card on this route.
 
 The screen stays dark for one more frame after this knockout than
 after the basic follow-up. The player associates this difference with
@@ -3410,8 +3417,28 @@ Kaiwareman alive for Goku’s 110-damage rush. The 566 frames from
 86-frame close-up, loading the rush, two passes and the knockout.
 After Shōgekiha the rush opens in violet and the first dim phase
 starts at tick 19. The comparison supplies the combat results for
-this variation. A separate seeded battle test checks the transition
-when the C engine chooses a follow-up itself.
+this variation.
+
+Two further replays let the combat rules decide whether to follow up.
+At frame 3500 set Kaiwareman’s current and maximum HP ($0E03 and
+$0E0A) to 99. At $05:B7AC on frame 4336 advance only the first stream.
+Both attacks deal 69 at grade three, leaving 30 HP. The follow-up
+check at $05:BB37 on frame 4879 comes 22,542 effective waits and
+two second-stream draws after accuracy.
+
+| Extra draws | Accuracy sample | Follow-up sample | Result | Compared frames |
+| ---: | --- | --- | --- | --- |
+| 24 | $07AF | $4D61 | No rush | 4468–4894 |
+| 7 | $0C16 | $D620 | 110-damage rush | 4468–5900 |
+
+The low five bits of the follow-up roll are one and zero respectively.
+On the rush route, replay `tests/technique.inputs` through frame 5416
+and release the buttons. The reward roll on frame 5297 follows 31,332
+waits and one draw from each stream. $989D and $C3C8 give no card.
+The 1,433 frames include the two victory pages, fade and return to
+flight. The shorter replay stops before Piccolo acts. The player uses
+the measured delays for airborne Shōgekiha over the Earth sea. Other
+enemies, message lengths and button timings can change these delays.
 
 Three more Shōgekiha replays start at frame 4468. Each includes
 the same 203-frame cast, then follows Kaiwareman until the first

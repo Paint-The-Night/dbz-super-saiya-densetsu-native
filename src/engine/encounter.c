@@ -971,15 +971,17 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     out->basicAction = finish_basic_action(base,input.flying,b->targets.count > 1,
                                           &out->accuracy,out->actionRoll);
   }
-  /* Goku's rapid-fire technique samples strength at $05:B7AC,
-   * before the accuracy check at $05:B5E3. The field player has
-   * already taken the first wait and saved its starting sample. */
+  /* Technique setup at $05:B7AC precedes accuracy at $05:B5E3.
+   * The field player already took one wait and saved its initial sample. */
   unsigned bonusRoll = out->actionRoll;
-  if(input.barrageWaits && !enemyActs && context.goku && out->move.id == 3) {
+  bool shockwave = !enemyActs && context.goku && out->move.id == 1;
+  bool barrage = !enemyActs && context.goku && out->move.id == 3;
+  unsigned delay = shockwave ? input.shockwaveWaits : barrage ? input.barrageWaits : 0;
+  if(delay) {
     bonusRoll = input.accuracy;
-    advance_waits(rng,input.barrageWaits-1);
+    advance_waits(rng,delay-1);
     input.accuracy = rng->first;
-    next_random(&rng->second); /* Partial wait at the accuracy check. */
+    if(barrage) next_random(&rng->second);
     advance_wait(rng); /* Keep the field player's pre-sampled wait. */
   }
   out->score = hit_score(&out->accuracy, input.accuracy);
@@ -1082,6 +1084,13 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   };
   if(input.diveWaits && e.action == 3 && e.score && e.grade == 4) {
     advance_waits(rng,input.diveWaits);
+    input.followUp = rng->first;
+  }
+  if(shockwave && input.shockwaveFollowWaits && e.score && e.grade >= 2) {
+    /* The damage window closes before the roll at $05:BB37. */
+    advance_waits(rng,input.shockwaveFollowWaits-1);
+    next_random(&rng->second);
+    next_random(&rng->second);
     input.followUp = rng->first;
   }
   FollowUp follow = check_follow_up(&e, input.followUp);
