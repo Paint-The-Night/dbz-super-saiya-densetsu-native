@@ -7,6 +7,7 @@
 #include "burst_art.inc"
 #include "landing.h"
 #include "portraits.h"
+#include "recap.h"
 #include "sprites.h"
 #include <string.h>
 
@@ -403,7 +404,8 @@ static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned 
     int x = left+(flip ? -offset.x : offset.x);
     int y = top+(tumble ? -offset.y : offset.y);
     /* On entry the game drops whole tiles until the pose origin is visible. */
-    if(top+(tumble ? 8 : 0) < 0 && y <= 0) continue;
+    /* The upward dodge drops the top row as its origin reaches zero. */
+    if((top+(tumble ? 8 : 0) < 0 || (!top && slot == 11)) && y <= 0) continue;
     for(int v = 0; v < 8; v++)
       for(int u = 0; u < 8; u++) {
         unsigned ink = tiles[i][tumble ? 7-v : v][flip ? 7-u : u];
@@ -1871,13 +1873,14 @@ static unsigned beam_ink(const char tiles[][8][9], unsigned cell, unsigned x, un
   return ink == '.' ? 0 : ink-'A'+1;
 }
 
+static const unsigned beamShades[16] = {0,0,1,2,0,4,3,2,0,4,5,6,0,8,7,6};
+
 static void beam_backdrop(uint8_t screen[][256][3], unsigned tick, unsigned sky) {
   const RushGradient *gradient = &rush_gradients[0];
   bool dim = beam_dim(tick);
   const uint16_t *colors = gradient->bands[dim];
   bool horizontal = tick >= BEAM_CUTS && tick < BEAM_RELEASE &&
                     (tick-BEAM_CUTS)%25 < 12;
-  static const unsigned shades[16] = {0,0,1,2,0,4,3,2,0,4,5,6,0,8,7,6};
   memset(screen[0],0,sizeof screen[0]);
   for(unsigned y = 1; y < 168; y++) {
     unsigned row = y/8;
@@ -1895,7 +1898,7 @@ static void beam_backdrop(uint8_t screen[][256][3], unsigned tick, unsigned sky)
       } else {
         unsigned cell = diagonalMap[row][x/8];
         unsigned ink = beam_ink(diagonalTiles,cell,x,y);
-        color = ink ? colors[shades[((cell>>8)&12)+ink]] : gradient->streak;
+        color = ink ? colors[beamShades[((cell>>8)&12)+ink]] : gradient->streak;
         if(tick >= BEAM_FIRE && beamY/8 < COUNT(beamMap)) {
           unsigned light = beam_ink(beamTiles,beamMap[beamY/8][x/8],x,beamY);
           unsigned phase = tick+1 == BEAM_FLASH ? 2 : (tick-BEAM_FIRE)%3;
@@ -2013,6 +2016,9 @@ bool can_draw_beam_flight(const MeleeScene *scene) {
          fighter_stats[scene->hero].school < COUNT(suit_symbols) &&
          fighter_stats[scene->enemy].school < COUNT(suit_symbols) &&
          fighter_sprites[scene->enemy].colors && fighter_pose_layout(fighter_sprites[scene->enemy].sheet,0) &&
+         (scene->beamImpact != ATTACK_MISSED ||
+          (fighter_pose_layout(fighter_sprites[scene->enemy].sheet,10) &&
+           fighter_pose_layout(fighter_sprites[scene->enemy].sheet,11))) &&
          fighter_pose_layout(fighter_sprites[scene->enemy].sheet,3) &&
          battle_card_tiles(card,scene->heroCard) && battle_card_tiles(card,scene->enemyCard);
 }
@@ -2031,7 +2037,7 @@ static unsigned burst_phase(unsigned tick) {
   return phase%4;
 }
 
-static void beam_burst(uint8_t screen[][256][3], unsigned tick) {
+static void beam_burst(uint8_t screen[][256][3], unsigned tick, unsigned phase) {
   memset(screen[0],0,sizeof screen[0]);
   if(tick >= 51 && tick < 62) {
     memset(screen[1],255,167*sizeof screen[0]);
@@ -2057,7 +2063,6 @@ static void beam_burst(uint8_t screen[][256][3], unsigned tick) {
     }
   }
   static const unsigned red[] = {0x0010,0x029f,0x015f,0x001f};
-  unsigned phase = burst_phase(tick);
   bool white = tick < 51 ? map == raysMap && phase < 2 : phase < 2;
   unsigned gold[] = {0,white ? 0x7fff : 0x5fff,0x1fff,0x1f3f};
   for(unsigned y = 1; y < 168; y++) {
@@ -2099,7 +2104,43 @@ static void smoke_puff(uint8_t screen[][256][3], const SmokePuff *track, unsigne
 
 /* The central cloud contracts every eight frames. The two smaller
  * puffs use the positions seen in the Kaiwareman encounter. */
-static void beam_smoke(uint8_t screen[][256][3], unsigned age) {
+static void beam_smoke(uint8_t screen[][256][3], unsigned age, bool guard) {
+  static const SmokePuff guardFront[] = {
+    {0,146,116,SMALL_PUFF},
+    {3,136,78,FADING_WISP},
+    {8,143,73,WISP},
+    {12,140,105,FADING_WISP},
+    {16,111,111,WISP},
+    {18,148,79,FADING_WISP},
+    {20,108,83,FADING_WISP},
+    {26,109,76,LARGE_PUFF},
+    {29,143,86,WISP},
+    {34,148,75,FADING_WISP},
+    {40,147,74,WISP},
+    {41,119,87,WISP},
+    {43,140,81,FADING_WISP},
+    {47,148,107,FADING_WISP},
+    {53,136,116,FADING_WISP},
+    {56,144,88,FADING_WISP},
+  };
+  static const SmokePuff guardBack[] = {
+    {0,104,82,FADING_WISP},
+    {1,115,88,WISP},
+    {8,141,111,LARGE_PUFF},
+    {10,147,118,WISP},
+    {15,109,108,LARGE_PUFF},
+    {18,106,117,SMALL_PUFF},
+    {26,139,74,WISP},
+    {27,139,110,WISP},
+    {32,139,80,WISP},
+    {39,145,116,LARGE_PUFF},
+    {42,104,88,FADING_WISP},
+    {49,111,111,WISP},
+    {51,116,106,FADING_WISP},
+    {52,105,87,LARGE_PUFF},
+    {54,136,120,FADING_WISP},
+    {61,146,112,SMALL_PUFF},
+  };
   static const SmokePuff front[] = {
     {0,149,118,LARGE_PUFF},
     {5,113,88,LARGE_PUFF},
@@ -2146,8 +2187,13 @@ static void beam_smoke(uint8_t screen[][256][3], unsigned age) {
     for(unsigned j = 0; j < 4; j++)
       smoke_tile(screen,tile+j%2+j/2*16,left+i%width*16+j%2*8,top+i/width*16+j/2*8);
   }
-  smoke_puff(screen,back,COUNT(back),age);
-  smoke_puff(screen,front,COUNT(front),age);
+  if(guard) {
+    smoke_puff(screen,guardBack,COUNT(guardBack),age);
+    smoke_puff(screen,guardFront,COUNT(guardFront),age);
+  } else {
+    smoke_puff(screen,back,COUNT(back),age);
+    smoke_puff(screen,front,COUNT(front),age);
+  }
 }
 
 enum {
@@ -2163,11 +2209,25 @@ static unsigned defeat_fast_age(unsigned confirm) {
   return confirm < BEAM_DEFEAT-16 ? 0 : (confirm+16-BEAM_DEFEAT)/2;
 }
 
+static unsigned beam_text_start(const MeleeScene *scene) {
+  if(scene->beamImpact == ATTACK_MISSED) return 182;
+  if(scene->beamImpact == GRADE_ZERO) return 153;
+  return BEAM_TEXT;
+}
+
+/* The follow-up starts after nine empty message frames. Other turns
+ * hold for eleven frames and return through a solid-color shot. */
+static unsigned beam_clear_frames(const MeleeScene *scene) {
+  return scene->beamFollowUp ? 9 : 11+BEAM_EXIT;
+}
+
 unsigned beam_flight_duration(const MeleeScene *scene) {
   if(!scene) return 0;
   if(scene->defeated) return scene->dismissTick ? scene->dismissTick+BEAM_EXIT : BEAM_PROMPT+24;
-  unsigned fast = fast_age(BEAM_TEXT,scene->confirmTick);
-  return BEAM_TEXT+result_message_frames(scene->enemy,scene->damage,false,fast)+60+11+BEAM_EXIT;
+  unsigned start = beam_text_start(scene), fast = fast_age(start,scene->confirmTick);
+  unsigned frames = scene->beamImpact == GRADE_ZERO ? cancellation_frames(scene->enemy,fast) :
+    result_message_frames(scene->enemy,scene->damage,scene->beamImpact == ATTACK_MISSED,fast);
+  return start+frames+60+beam_clear_frames(scene);
 }
 
 /* A surviving target returns to the next turn automatically. A knockout
@@ -2187,24 +2247,85 @@ bool advance_beam_flight(MeleeScene *scene, unsigned *remaining, bool confirm) {
     }
     if(!scene->dismissTick && tick == duration) tick -= 16;
   } else if(confirm) {
-    if(scene->confirmTick || tick+3 < BEAM_TEXT || tick >= duration-71-BEAM_EXIT) return false;
+    if(scene->confirmTick || tick+3 < beam_text_start(scene) || tick >= duration-60-beam_clear_frames(scene)) return false;
     scene->confirmTick = tick;
   }
   *remaining = beam_flight_duration(scene)-tick;
   return true;
 }
 
+/* The vertical speed lines use the opening recap's light columns.
+ * The camera advances every other frame until the defender returns. */
+static bool beam_dodge(uint8_t screen[][256][3], unsigned enemy, unsigned tick) {
+  if(tick < 112) {
+    unsigned age = tick < 111 ? tick-69 : 41;
+    horizontal_lines(screen,&rush_gradients[0],400,tick < 96 || tick%8 >= 4,false);
+    travelling_beam(screen,age,tick < 111 ? tick%3 : 2);
+    return paint_pose(screen,enemy,11,118,72-9*(int)(tick-94),true,false,false,15);
+  }
+  memset(screen[0],0,sizeof screen[0]);
+  if(tick < 117) {
+    for(unsigned y = 1; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],rush_gradients[0].streak);
+    return true;
+  }
+  LightColumn sky[32][32];
+  if(!load_light_columns(sky)) return false;
+  unsigned steps = tick < 129 ? 0 : tick < 157 ? (tick-127)/2 : tick-142;
+  bool dim = tick < 129 ? tick >= 120 && tick < 124 :
+             tick < 157 ? (tick-129)%16 < 8 : tick < 171 && (tick+1)%8 < 4;
+  const RushGradient *gradient = &rush_gradients[0];
+  for(unsigned y = 1; y < 168; y++)
+    for(unsigned x = 0; x < 256; x++) {
+      LightColumn tile = sky[((y-16*steps)/8)%32][x/8];
+      unsigned shade = beamShades[tile.band*4+tile.shade];
+      bool line = tile.slit && x%8 == 3;
+      color_pixel(screen[y][x],line ? gradient->streak : gradient->bands[dim][shade]);
+    }
+  return tick < 129 || paint_pose(screen,enemy,10,120,116,true,false,false,
+                                  returning_columns(tick-129,false,false));
+}
+
+static bool beam_cancel(uint8_t screen[][256][3], unsigned enemy, unsigned tick) {
+  if(tick < 100) {
+    horizontal_lines(screen,&rush_gradients[0],384,true,false);
+    travelling_beam(screen,23,2);
+  } else if(tick < 123) {
+    memset(screen[0],0,sizeof screen[0]);
+    for(unsigned y = 1; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],rush_gradients[0].streak);
+  } else {
+    beam_burst(screen,214,tick < 143 ? (tick-122)/2%4 : 1);
+  }
+  int shake = tick >= 124 && tick < 142 && tick%4 < 2 ? 2 : 0;
+  return paint_pose(screen,enemy,0,118+shake,96,true,false,false,15);
+}
+
 bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
                       const MeleeScene *scene, AttackPanel panel, unsigned tick) {
   if(!screen || !font || !scene || tick >= beam_flight_duration(scene)) return false;
-  if(tick >= 142) {
+  unsigned remaining = beam_flight_duration(scene)-tick;
+  bool miss = scene->beamImpact == ATTACK_MISSED;
+  bool cancel = scene->beamImpact == GRADE_ZERO;
+  unsigned fast = fast_age(beam_text_start(scene),scene->confirmTick);
+  if(!scene->defeated && !scene->beamFollowUp && remaining <= BEAM_EXIT) {
+    memset(screen[0],0,sizeof screen[0]);
+    for(unsigned y = 1; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],miss ? rush_gradients[0].streak : 0x001f);
+    return damage_panel(screen,font,scene->enemy,scene->damage,remaining == BEAM_EXIT ? 98 : 97,fast,false,false);
+  }
+  if(miss && tick >= 94) {
+    if(!beam_dodge(screen,scene->enemy,tick)) return false;
+  } else if(cancel && tick >= 92) {
+    if(!beam_cancel(screen,scene->enemy,tick)) return false;
+  } else if(tick >= 142) {
     unsigned age = tick-142;
-    beam_burst(screen,age);
-    if(age >= 120 && age < 183) beam_smoke(screen,age-120);
+    beam_burst(screen,age,burst_phase(age));
+    if(age >= 120 && age < 183) beam_smoke(screen,age-120,scene->beamImpact == NO_DAMAGE);
     if(age >= 185) {
       unsigned step = scene->defeated && tick >= BEAM_RESULT+1 ? (tick-BEAM_RESULT-1)/2 : 0;
       unsigned mask = fade_columns(step,false,4);
-      if(mask && !paint_pose_lit(screen,scene->enemy,3,120,96,true,false,false,mask,
+      if(mask && !paint_pose_lit(screen,scene->enemy,scene->beamImpact == NO_DAMAGE ? 0 : 3,120,96,true,false,false,mask,
                                  step%8 >= 2 && step%8 < 6)) return false;
     }
   } else if(tick >= 101) {
@@ -2225,22 +2346,21 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
     }
   }
   if(tick >= BEAM_RESULT && scene->defeated) {
-    unsigned fast = defeat_fast_age(scene->confirmTick);
+    fast = defeat_fast_age(scene->confirmTick);
     bool message = !scene->dismissTick || tick < scene->dismissTick+2;
     if(!beam_defeat_panel(screen,font,scene->enemy,tick-BEAM_RESULT,fast,message)) return false;
     return tick != BEAM_RESULT || status_portraits(screen,scene);
   }
-  if(tick >= BEAM_RESULT) {
-    unsigned fast = fast_age(BEAM_TEXT,scene->confirmTick);
-    unsigned left = beam_flight_duration(scene)-tick;
-    if(left <= BEAM_EXIT) {
-      for(unsigned y = 1; y < 168; y++)
-        for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],0x001f);
-      return damage_panel(screen,font,scene->enemy,scene->damage,left == BEAM_EXIT ? 98 : 97,fast,false,false);
-    }
-    bool message = left > BEAM_EXIT+11;
-    if(!damage_panel(screen,font,scene->enemy,scene->damage,tick-BEAM_RESULT+97,fast,message,false)) return false;
-    return tick != BEAM_RESULT || status_portraits(screen,scene);
+  unsigned result = beam_text_start(scene)-9;
+  if(tick >= result) {
+    bool message = remaining > beam_clear_frames(scene);
+    unsigned age = tick-result;
+    if(miss) {
+      if(!dodge_panel(screen,font,scene->enemy,age+90,false,fast+99,message ? UINT32_MAX : 0)) return false;
+    } else if(cancel) {
+      if(!cancel_attack_panel(screen,font,scene->enemy,age,false,fast,message)) return false;
+    } else if(!damage_panel(screen,font,scene->enemy,scene->damage,age+97,fast,message,false)) return false;
+    return age || status_portraits(screen,scene);
   }
   return tick < 2 ? draw_attack_panel(screen,font,panel,UINT32_MAX,false) :
                     status_panel(screen,font,scene);

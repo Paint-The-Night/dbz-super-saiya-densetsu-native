@@ -79,10 +79,9 @@ static bool line_tiles(uint8_t out[2][32], const char *line) {
   return true;
 }
 
-bool load_recap(Recap *out) {
-  if(!out) return false;
+bool load_light_columns(LightColumn sky[32][32]) {
+  if(!sky) return false;
   for(unsigned row = 0; row < 32; row++) {
-    if(!line_tiles(out->lettering+2*row,story[row])) return false;
     for(unsigned x = 0; x < 32; x++) {
       char cell = columns[row][x];
       LightColumn light = {0};
@@ -97,9 +96,16 @@ bool load_recap(Recap *out) {
         light.band = index/3;
         light.shade = 1+index%3;
       }
-      out->sky[row][x] = light;
+      sky[row][x] = light;
     }
   }
+  return true;
+}
+
+bool load_recap(Recap *out) {
+  if(!out || !load_light_columns(out->sky)) return false;
+  for(unsigned row = 0; row < 32; row++)
+    if(!line_tiles(out->lettering+2*row,story[row])) return false;
   return true;
 }
 

@@ -230,6 +230,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     return draw_landing(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
                         b->fallingFighter,b->allyTarget,b->last.damage.damage,
                         landing_duration(b->landingStage,b->fallingFighter,b->allyTarget)-b->landingFrames);
+  if(b->closeUpFrames && b->last.move.id == 5 && b->melee.beamFollowUp)
+    return render_beam_follow_up(screen,b->closeUp,b->closeUpFrames);
   if(b->closeUpFrames)
     return render_follow_up(screen,b->closeUp,FOLLOW_UP_FRAMES-b->closeUpFrames);
   if(b->rushFrames)

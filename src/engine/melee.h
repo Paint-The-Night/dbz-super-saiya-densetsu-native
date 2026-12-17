@@ -1,6 +1,6 @@
 #ifndef ENGINE_MELEE_H
 #define ENGINE_MELEE_H
-#include "battle.h"
+#include "combat.h"
 #include "landing.h"
 #include "sprites.h"
 
@@ -65,6 +65,8 @@ typedef struct {
   bool groupKick;
   unsigned confirmTick;  /* First confirm during the result, zero if none. */
   unsigned counterAnnouncementTick;
+  Impact beamImpact;
+  bool beamFollowUp;
   unsigned dismissTick; /* Confirm at the knockout prompt. */
 } MeleeScene;
 

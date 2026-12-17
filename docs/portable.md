@@ -362,11 +362,27 @@ run checks 476 frames without input, then dismisses the prompt.
 
 The ROM override kept ordinary cards and originally dealt 37 damage.
 The tests substitute those cards after checking the selected technique
-and Ki cost. Only the survival comparisons override the menu attack's
-lethal result. The player uses the encounter's actual damage and
-defeat flag. Victory rewards still use the field player's result screen.
-Misses and guards currently stop after release.
-Kaioken Kamehameha uses a different sequence.
+and Ki cost. The menu attack defeats Kaiwareman, so the survival
+and defense tests substitute the matching display outcomes. The
+player uses the encounter's score, grade, damage and defeat flag.
+Victory rewards still use the field player's result screen.
+
+Three defensive outcomes share the first pass. For controlled captures
+zero $14CF after frame 4500 and change the indicated byte. Frame counts
+start at 4824, the first frame after release.
+
+| Outcome | Override | Action | Frames compared |
+|---|---|---|---|
+| Dodge | $14CC = 0 | Pose 11 rises nine pixels per frame. Pose 10 reappears against the recap's vertical light columns. | 287 or 275 with confirm at 5004 |
+| Cancellation | $14CD = 0 | The beam stops short. The defender shakes in front of the radial background. | 263 |
+| Guard | $14CD = 1 | The explosion plays with different smoke positions. The defender stays upright. | 473 or 551 with a follow-up |
+
+In the guard capture with periodic input the damage line accelerates
+at 5196. After nine empty message frames the game blanks the screen
+for 16 frames and shows Goku's 86-frame close-up. The speed lines
+start one step earlier in their cycle than after melee. The subsequent
+rush after a technique is still pending. Kaioken Kamehameha uses a
+different sequence.
 
 #### Group attacks
 

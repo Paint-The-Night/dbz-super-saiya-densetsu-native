@@ -221,16 +221,30 @@ static unsigned pulse_color(unsigned color, unsigned tick) {
   return result;
 }
 
-bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick) {
+static bool follow_up_view(FieldScreen screen, Flyer id, unsigned tick, unsigned phase) {
   if((unsigned)id >= FLYER_COUNT || tick >= FOLLOW_UP_FRAMES) return false;
   const FlightStyle *style = &flightStyles[id];
   unsigned sky = pulse_color(style->colors[0],tick);
   memset(screen[0],0,sizeof screen[0]);
   for(unsigned y = 1; y < FIELD_HEIGHT; y++)
     for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x],sky);
-  if(tick) speed_lines(screen,tick+8,style->lineColor);
+  if(tick) speed_lines(screen,tick+phase,style->lineColor);
   fly_in(screen,id,follow_up_pose(style->bankAngle,tick));
   return true;
+}
+
+bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick) {
+  return follow_up_view(screen,id,tick,8);
+}
+
+/* The beam cuts to black while the close-up loads. Its radial lines
+ * start one frame earlier in the cycle than after a melee attack. */
+bool render_beam_follow_up(FieldScreen screen, Flyer id, unsigned remaining) {
+  if(remaining > FOLLOW_UP_FRAMES) {
+    memset(screen,0,sizeof(FieldScreen));
+    return true;
+  }
+  return follow_up_view(screen,id,FOLLOW_UP_FRAMES-remaining,7);
 }
 
 /* The camera holds for 18 frames, then dives in five stages. */

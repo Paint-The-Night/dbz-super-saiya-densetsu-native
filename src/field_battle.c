@@ -226,17 +226,18 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
        !load_landing_tiles(&b->landing)) return;
     if(panel->ally && b->last.move.id == 5 && fighter_sprites[panel->actor].sheet == SHEET_GOKU) {
       b->beamFrames = KAMEHAMEHA_FRAMES;
-      if(classify_impact(b->last.score,b->last.damage) == DEAL_DAMAGE) {
-        unsigned player = b->last.actor.slot, opponent = b->last.target;
-        b->melee = (MeleeScene){
-          .hero=panel->actor, .enemy=panel->target, .stage=b->landingStage,
-          .heroCard=b->last.accuracy.attacker.card, .enemyCard=b->last.accuracy.target.card,
-          .hp=health->allies[player], .ki=health->ki[player], .power=health->power[player],
-          .enemyHp=health->opponents[opponent], .enemyMaxHp=b->encounter.enemies.slots[opponent].maxHp,
-          .grade=b->last.damage.grade, .damage=b->last.damage.damage, .defeated=b->last.hit.defeated
-        };
-        if(can_draw_beam_flight(&b->melee)) b->beamFlightFrames = beam_flight_duration(&b->melee);
-      }
+      Impact outcome = classify_impact(b->last.score,b->last.damage);
+      unsigned player = b->last.actor.slot, opponent = b->last.target;
+      b->melee = (MeleeScene){
+        .hero=panel->actor, .enemy=panel->target, .stage=b->landingStage,
+        .heroCard=b->last.accuracy.attacker.card, .enemyCard=b->last.accuracy.target.card,
+        .hp=health->allies[player], .ki=health->ki[player], .power=health->power[player],
+        .enemyHp=health->opponents[opponent], .enemyMaxHp=b->encounter.enemies.slots[opponent].maxHp,
+        .beamImpact=outcome, .beamFollowUp=b->last.followedUp,
+        .grade=b->last.damage.grade, .damage=outcome == DEAL_DAMAGE ? b->last.damage.damage : 0,
+        .defeated=b->last.hit.defeated
+      };
+      if(can_draw_beam_flight(&b->melee)) b->beamFlightFrames = beam_flight_duration(&b->melee);
     }
   }
   b->introFrames = intro_duration(b);
@@ -277,6 +278,7 @@ static bool execute_turn(FieldGame *game) {
     b->last.defenderType,b->last.factor,b->last.actor.side == ALLY_TURN,0};
   /* The spin is selected later at contact. Until the animation wait
    * loop runs, the effect sample approximates that separate draw. */
+  b->melee.beamFollowUp = false;
   queue_impact(game,input.effect,&health);
   queue_intro(game,&health);
   /* $05:8BA4 sends the attacking fighter to the close-up on a follow-up.
@@ -287,7 +289,10 @@ static bool execute_turn(FieldGame *game) {
     unsigned fighter = actor.side == ALLY_TURN ? b->encounter.heroes[actor.slot].type :
                                                 b->encounter.enemies.slots[actor.slot].type;
     b->closeUp = battle_flyer(fighter);
-    if(b->closeUp != FLYER_COUNT) b->closeUpFrames = FOLLOW_UP_FRAMES;
+    if(b->closeUp != FLYER_COUNT) {
+      b->closeUpFrames = FOLLOW_UP_FRAMES;
+      if(b->beamFlightFrames) b->closeUpFrames += BEAM_TO_CLOSE_UP;
+    }
     /* Fighters without a close-up start directly on the rushing shot. */
     unsigned slot = b->last.target;
     bool enemy = actor.side == ENEMY_TURN;

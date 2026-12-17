@@ -2929,6 +2929,42 @@ static void check_sequence(FieldGame *game, unsigned frames, const char *expecte
   check_sequence_input(game,frames,0,expected);
 }
 
+/* Preserve the resolved encounter while replaying each defensive
+ * outcome. The accelerated guard leads into Goku's follow-up. */
+static void check_beam_defenses(const FieldGame *released) {
+  static const struct {
+    Impact impact;
+    unsigned frames, confirm;
+    bool follow;
+    const char *digest;
+  } shots[] = {
+    {ATTACK_MISSED,275,180,false,"5b10f152718e5aeb14c123893e4bdde7f4f8825e38b8268a25e6efc280904e0d"},
+    {ATTACK_MISSED,287,0,false,"8b90993c722f7e713826c173ad002a6a456b9575590f0badfaba26a7b48b299e"},
+    {GRADE_ZERO,263,0,false,"78548ac5cd91a70f9cce034436566ac5f89225b95126310eb421efc308436ca8"},
+    {NO_DAMAGE,473,0,false,"7832da96abaf964f0953cdbb522a28bcd634888e67c1c3bf8a1f7802c30470a2"},
+    {NO_DAMAGE,551,372,true,"12e034629db352ba020c211f85400f07e5cb157f9208df1f05377b8c959f7b63"}
+  };
+  static FieldGame trial;
+  for(unsigned i = 0; i < sizeof shots/sizeof shots[0]; i++) {
+    trial = *released;
+    FieldBattle *shot = &trial.battle;
+    shot->melee.beamImpact = shots[i].impact;
+    shot->melee.beamFollowUp = shots[i].follow;
+    shot->melee.damage = 0;
+    shot->melee.defeated = false;
+    CHECK(can_draw_beam_flight(&shot->melee));
+    shot->beamFlightFrames = beam_flight_duration(&shot->melee);
+    if(shots[i].follow) {
+      shot->closeUp = FLY_GOKU;
+      shot->closeUpFrames = BEAM_TO_CLOSE_UP+FOLLOW_UP_FRAMES;
+    }
+    check_sequence_input(&trial,shots[i].frames,shots[i].confirm,shots[i].digest);
+    CHECK(!shot->beamFlightFrames && !shot->closeUpFrames);
+    CHECK(!memcmp(&shot->rng,&released->battle.rng,sizeof shot->rng));
+    CHECK(!memcmp(&shot->encounter,&released->battle.encounter,sizeof shot->encounter));
+  }
+}
+
 /* Select the technique through the field menu. The ROM captures replace
  * the move at $05:AA84, before it selects the corresponding line. */
 static void test_kamehameha(void) {
@@ -2974,6 +3010,7 @@ static void test_kamehameha(void) {
       shot->attackPanel.actor = F_GOKU;
       shot->melee.heroCard = (BattleCard){5,5,1};
       shot->melee.enemyCard = (BattleCard){1,2,4};
+      if(!i) check_beam_defenses(&trial);
       if(i < 2) {
         shot->melee.defeated = false;
         shot->melee.damage = 37;

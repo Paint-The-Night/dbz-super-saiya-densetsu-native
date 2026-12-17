@@ -16,6 +16,7 @@ typedef struct {
 
 extern const char recapGoku[7][56][33];
 extern const uint16_t recapColors[6][4];
+bool load_light_columns(LightColumn sky[32][32]);
 bool load_recap(Recap *out);
 unsigned recap_step(unsigned frame);
 #endif
