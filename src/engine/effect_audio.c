@@ -1,4 +1,4 @@
-#include "menu_audio.h"
+#include "effect_audio.h"
 #include "effects.h"
 
 /* SNES Gaussian interpolation coefficients from LakeSnes dsp.c.
@@ -62,7 +62,7 @@ static int interpolate(const int16_t *p, unsigned f) {
 /* Nominal effect tempo is 75 ticks per second. The original CPU
  * schedules key changes within a tick according to driver load. */
 static unsigned frames(unsigned ticks) {
-  return ticks*MENU_RATE/75;
+  return ticks*SOUND_RATE/75;
 }
 
 static void play_note(int16_t *output, unsigned length, unsigned step,
@@ -87,12 +87,164 @@ static void play_note(int16_t *output, unsigned length, unsigned step,
     if(!i) gain = 2047;
     else if(i == 1) gain = 2039;
     else if(i+frames(1) >= length) gain = gain > 8 ? gain-8 : 0;
-    else if((start+i+phaseOffset)%sustainPeriod == 0) gain -= (gain+255)/256;
+    else if(sustainPeriod && (start+i+phaseOffset)%sustainPeriod == 0) gain -= (gain+255)/256;
   }
 }
 
-void render_menu_sound(MenuClip *clip, unsigned bank, MenuSound cue) {
+/* Shōgekiha uses the battle song's percussion base. Drums 0..2
+ * are recordings, and the following sixteen are noise presets.
+ * All noise voices share one clock and one 15-bit shift register. */
+enum { BATTLE_DRUM_BASE = 11, IMPACT_OVERLAY = 29, HIT_FRAMES = 34*SOUND_RATE/75 };
+
+typedef struct {
+  uint16_t bits;
+  unsigned period;
+} Noise;
+
+static int noise_sample(Noise *noise, unsigned clock) {
+  int sample = (int16_t)(noise->bits*2);
+  if(clock%noise->period == 0) {
+    unsigned feedback = (noise->bits ^ (noise->bits>>1))&1;
+    noise->bits = (noise->bits>>1) | (feedback<<14);
+  }
+  return sample;
+}
+
+static unsigned noise_period(unsigned preset) {
+  static const uint16_t periods[] = {
+    256,192,160,128,96,80,64,48,40,32,24,20,16,12,10,8,6,5,4,3,2,1
+  };
+  return periods[noise_rates[preset]-10];
+}
+
+static void charge(SoundClip *clip) {
+  EffectCursor cursor = {.part=effect_part(1,CUE_SHOCK_CHARGE,0)};
+  uint32_t tick;
+  unsigned volume = 0;
+  const SoundEvent *event;
+  while((event = next_effect_event(&cursor,&tick))) {
+    if(event->action == SOUND_VOLUME) volume = event->a;
+    if(event->action != SOUND_DRUM) continue;
+    unsigned preset = BATTLE_DRUM_BASE+event->a-BANK_SAMPLES;
+    if(preset >= 16) return;
+    Noise noise = {0x4000,noise_period(preset)};
+    int level = effect_level(volume,cursor.velocity,10);
+    /* The loop retriggers every two ticks until the defender arrives.
+     * Restart the envelope but keep the noise generator running. */
+    for(unsigned i = 0; i < CLIP_CAPACITY; i++) {
+      unsigned age = i%frames(2*cursor.duration);
+      int gain = age < 5 ? 0 : age == 5 ? 1024 : 2047;
+      clip->pcm[i] = (((noise_sample(&noise,i)*gain>>11)&~1)*level)>>7;
+    }
+    clip->frames = CLIP_CAPACITY;
+    return;
+  }
+}
+
+typedef struct {
+  EffectCursor cursor;
+  unsigned start, next, volume, fadeStart, fadeDuration, instrument;
+  int level;
+  unsigned period;
+  bool finished;
+} ImpactPart;
+
+static void begin_impact_note(ImpactPart *part, int16_t *tone, unsigned now) {
+  uint32_t tick;
+  const SoundEvent *event;
+  part->period = 0;
+  while((event = next_effect_event(&part->cursor,&tick))) {
+    if(event->action == SOUND_INSTRUMENT) part->instrument = event->a;
+    if(event->action == SOUND_VOLUME) part->volume = event->a;
+    if(event->action == SOUND_FADE) {
+      part->fadeStart = tick;
+      part->fadeDuration = event->a;
+    }
+    if(event->action == SOUND_REST) break;
+    if(event->action != SOUND_NOTE && event->action != SOUND_DRUM) continue;
+    unsigned volume = part->volume;
+    if(part->fadeDuration) {
+      unsigned elapsed = tick-part->fadeStart+1;
+      volume = elapsed >= part->fadeDuration ? 0 :
+               volume*(part->fadeDuration-elapsed)/part->fadeDuration;
+    }
+    part->level = effect_level(volume,part->cursor.velocity,10);
+    part->start = now;
+    part->next = now+frames(part->cursor.duration);
+    if(part->next > HIT_FRAMES) part->next = HIT_FRAMES;
+    if(event->action == SOUND_DRUM) {
+      unsigned slot = BATTLE_DRUM_BASE+event->a;
+      if(slot >= BANK_SAMPLES) {
+        if(slot-BANK_SAMPLES >= 16) break;
+        part->period = noise_period(slot-BANK_SAMPLES);
+      } else {
+        const Instrument *sample = &instruments[1][slot];
+        for(unsigned i = 0; i < part->next-now && i+3 < sample->blocks*BRR_FRAMES; i++)
+          tone[now+i] = (((interpolate(sample->pcm+i,0)*2039>>11)&~1)*part->level)>>7;
+      }
+    } else if(event->a) {
+      /* The low descending notes on voice 7 share instrument 7.
+       * The final note has zero playback speed. */
+      if(part->instrument >= BANK_SAMPLES) break;
+      const Instrument *sound = &instruments[1][part->instrument];
+      SampleVoice voice;
+      uint8_t encoded[2048];
+      if(!encode_sample(sound,encoded,sizeof encoded) ||
+         !start_sample(&voice,sound,encoded,sizeof encoded)) break;
+      play_note(tone+now,part->next-now,pitch(event->a,0,sound->tuning),
+                part->level,0,now,voice);
+    }
+    return;
+  }
+  part->finished = true;
+}
+
+/* Effect 8 starts on voices 7 and 6. One video frame later the game
+ * overlays effect 29 on voice 5. The latest noise command sets the
+ * frequency used by all active noise voices. */
+static void impact(SoundClip *clip) {
+  ImpactPart parts[] = {
+    {.cursor.part=effect_part(1,CUE_SHOCK_HIT,0)},
+    {.cursor.part=effect_part(1,CUE_SHOCK_HIT,1)},
+    {.cursor.part=effect_part(1,IMPACT_OVERLAY,0),.next=SOUND_RATE/60}
+  };
+  int16_t tones[3][HIT_FRAMES] = {{0}};
+  Noise noise = {0x4000,1};
+  for(unsigned i = 0; i < HIT_FRAMES; i++) {
+    int sum = 0;
+    for(unsigned v = 0; v < 3; v++) {
+      ImpactPart *part = parts+v;
+      if(!part->finished && i == part->next) {
+        begin_impact_note(part,tones[v],i);
+        if(part->period) noise.period = part->period;
+      }
+      sum += tones[v][i];
+    }
+    int sample = noise_sample(&noise,i);
+    for(unsigned v = 0; v < 3; v++) {
+      ImpactPart *part = parts+v;
+      if(!part->period) continue;
+      unsigned age = i-part->start;
+      int gain = age < 5 ? 0 : age == 5 ? 1024 : 2047;
+      if(!part->cursor.gate && age >= frames(1))
+        gain = age-frames(1) < 256 ? 2047-8*(int)(age-frames(1)) : 0;
+      sum += (((sample*gain>>11)&~1)*part->level)>>7;
+    }
+    clip->pcm[i] = sum < -32768 ? -32768 : sum > 32767 ? 32767 : sum;
+  }
+  clip->frames = HIT_FRAMES;
+}
+
+void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
   clip->frames = 0;
+  if(bank == 1 && cue == CUE_SHOCK_CHARGE) {
+    charge(clip);
+    return;
+  }
+  if(bank == 1 && cue == CUE_SHOCK_HIT) {
+    impact(clip);
+    return;
+  }
   /* Bank B uses slot 3 for a looping battle effect. */
   if(bank >= SAMPLE_BANKS || cue <= CUE_SILENT || cue > CUE_RESCUE ||
      (cue == CUE_RESCUE && bank)) return;
@@ -118,7 +270,7 @@ void render_menu_sound(MenuClip *clip, unsigned bank, MenuSound cue) {
       case SOUND_TUNE: tune = event->a; break;
       case SOUND_NOTE: {
         unsigned end = frames(cursor.tick);
-        if(!sound || end > MENU_CAPACITY || frames(start) != clip->frames) return;
+        if(!sound || end > CLIP_CAPACITY || frames(start) != clip->frames) return;
         play_note(clip->pcm+clip->frames,end-clip->frames,
                   pitch(event->a,tune,sound->tuning),effect_level(volume,cursor.velocity,10),
                   sound->envelope == 0xec ? 160 : 96,clip->frames+clockOffset,voice);

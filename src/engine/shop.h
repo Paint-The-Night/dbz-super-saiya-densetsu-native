@@ -1,7 +1,7 @@
 #ifndef ENGINE_SHOP_H
 #define ENGINE_SHOP_H
 #include "dialogue.h"
-#include "menu_audio.h"
+#include "effect_audio.h"
 #include "text.h"
 
 typedef struct {
@@ -13,7 +13,7 @@ bool load_card_shop(CardShop *shop, unsigned building);
 
 typedef struct {
   unsigned slot;
-  MenuSound sound;
+  SoundCue sound;
   bool accepted;
 } CardOffer;
 

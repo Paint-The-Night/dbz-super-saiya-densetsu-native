@@ -558,14 +558,25 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     }
     if(controls.interact && !controls.leave && accelerate_message(game,game->tick)) return true;
     if(controls.interact || controls.leave) {
+      if(b->melee.shockwave && (b->beamFrames || b->beamFlightFrames))
+        game->soundCue = CUE_STOP;
       bool next = b->beamFlightFrames && continues_after_shockwave(b);
       clear_animations(b);
       if(next) return after_shockwave(game);
     } else if(b->introFrames) b->introFrames--;
     else if(b->flareFrames) b->flareFrames--;
-    else if(b->beamFrames) b->beamFrames--;
-    else if(b->beamFlightFrames) return advance_finisher(game,false,false);
-    else if(b->sceneLoadFrames) b->sceneLoadFrames--;
+    else if(b->beamFrames) {
+      b->beamFrames--;
+      if(b->melee.shockwave && SHOCKWAVE_FRAMES-b->beamFrames == 108)
+        game->soundCue = CUE_SHOCK_CHARGE;
+    } else if(b->beamFlightFrames) {
+      if(b->melee.shockwave) {
+        unsigned age = beam_flight_duration(&b->melee)-b->beamFlightFrames+1;
+        if(age == 58) game->soundCue = CUE_STOP;
+        if(age == 60 && b->melee.beamImpact == DEAL_DAMAGE) game->soundCue = CUE_SHOCK_HIT;
+      }
+      return advance_finisher(game,false,false);
+    } else if(b->sceneLoadFrames) b->sceneLoadFrames--;
     else if(b->meleeFrames) {
       /* The coastal dive switches into Mode 7 and then reloads the
        * beach. Both switches blank the screen while art transfers. */
@@ -702,8 +713,8 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
 
   if(!moved && !controls.interact && !controls.leave && !controls.autoFight && !controls.escape)
     return true;
-  if(controls.interact) game->menuSound = CUE_CONFIRM;
-  else if(moved) game->menuSound = CUE_MOVE;
+  if(controls.interact) game->soundCue = CUE_CONFIRM;
+  else if(moved) game->soundCue = CUE_MOVE;
   b->rejected = b->failedEscape = false;
   if(controls.leave && b->canUndo) {
     *battle = b->beforeSelection;

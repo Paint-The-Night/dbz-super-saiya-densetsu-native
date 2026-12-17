@@ -624,14 +624,14 @@ static void meet_namekians(FieldGame *game, bool cargoFirst) {
     }
     if(game->talk.visible && game->talk.prompt == RESCUE_CARD) {
       CHECK(!cargoFirst && !offered && game->inventory.cards[1].type == KI_10_CARD);
-      CHECK(step_field_game(game, confirm) && game->menuSound == CUE_CONFIRM);
+      CHECK(step_field_game(game, confirm) && game->soundCue == CUE_CONFIRM);
       CHECK(game->talk.visible && game->inventory.count == cards);
       CHECK(step_field_game(game, back) && game->talk.visible);
       CHECK(step_field_game(game, (FieldControls){.direction=FACE_RIGHT}));
       CHECK(game->talk.rescue.slot == 1 && game->inventory.count == cards);
-      CHECK(game->menuSound == CUE_MOVE);
+      CHECK(game->soundCue == CUE_MOVE);
       offered = true;
-      CHECK(step_field_game(game, confirm) && game->menuSound == CUE_RESCUE);
+      CHECK(step_field_game(game, confirm) && game->soundCue == CUE_RESCUE);
       CHECK(!game->talk.visible && game->inventory.count == cards-1);
     } else CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
     CHECK(render_field_game(game, screen));
@@ -3532,10 +3532,19 @@ static void check_technique_round(const FieldGame *start) {
   check_sequence(&game,132,"dca2770da392a49eb0a6159290f2b97c490acbf19407ba18cefd61d14cb80bba");
   CHECK(!b->introFrames && b->melee.shockwave && b->beamFrames == SHOCKWAVE_FRAMES);
   check_technique_defenses(&game);
+  /* Original frames 4576, 4729 and 4731, relative to frame 4468. */
+  static FieldGame audio;
+  audio = game;
+  for(unsigned i = 1; i <= 265; i++) {
+    CHECK(step_field_game(&audio,(FieldControls){.direction=FACE_NONE}));
+    CHECK(audio.soundCue == (i == 108 ? CUE_SHOCK_CHARGE :
+                             i == 261 ? CUE_STOP : i == 263 ? CUE_SHOCK_HIT : CUE_SILENT));
+  }
   static FieldGame skip;
   skip = game;
   CHECK(step_field_game(&skip,(FieldControls){.direction=FACE_NONE,.leave=true}));
   CHECK(!skip.battle.beamFrames && !skip.battle.beamFlightFrames);
+  CHECK(skip.soundCue == CUE_STOP);
   CHECK(step_field_game(&skip,(FieldControls){.direction=FACE_NONE,.interact=true}));
   CHECK(skip.battle.encounter.phase == NO_BATTLE);
   check_sequence(&game,203,"98fdbbe5198eebccfc0768c76dbe3c950dcd6ebfa172a4dbaccd136d99de15e8");

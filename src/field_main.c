@@ -104,11 +104,11 @@ static bool play(FieldGame *game, SDL_AudioDeviceID audio, SDL_Window *window, S
       fprintf(stderr, "Field update failed in building %d at frame %u\n", game->building, game->tick);
       return false;
     }
-    if(audio && game->menuSound) {
-      MenuClip clip;
-      render_menu_sound(&clip,game->battle.encounter.phase != NO_BATTLE,game->menuSound);
+    if(audio && game->soundCue) {
+      static SoundClip clip;
+      render_sound(&clip,game->battle.encounter.phase != NO_BATTLE,game->soundCue);
       SDL_ClearQueuedAudio(audio);
-      SDL_QueueAudio(audio,clip.pcm,clip.frames*sizeof *clip.pcm);
+      if(clip.frames) SDL_QueueAudio(audio,clip.pcm,clip.frames*sizeof *clip.pcm);
     }
     controls = (FieldControls){0};
     if((noticeUntil && SDL_TICKS_PASSED(SDL_GetTicks(),noticeUntil)) ||
@@ -153,7 +153,7 @@ int main(int argc, char **argv) {
   }
   SDL_AudioDeviceID audio = 0;
   if(texture && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
-    SDL_AudioSpec spec = {.freq=MENU_RATE,.format=AUDIO_S16SYS,.channels=1,.samples=512};
+    SDL_AudioSpec spec = {.freq=SOUND_RATE,.format=AUDIO_S16SYS,.channels=1,.samples=512};
     audio = SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
     if(audio) SDL_PauseAudioDevice(audio,0);
   }

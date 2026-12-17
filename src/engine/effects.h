@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include "samples.h"
 
+extern const uint8_t noise_rates[16];
 extern const uint16_t effect_scale[13];
 extern const uint8_t effect_pan[22], note_velocity[16];
 unsigned effect_level(unsigned volume, unsigned velocity, unsigned pan);
@@ -36,7 +37,9 @@ typedef struct {
 } SoundBank;
 
 extern const SoundBank effect_banks[SAMPLE_BANKS];
-/* Cues start at one. Parts of the same cue play simultaneously. */
+unsigned effect_score(unsigned bank, unsigned cue);
+enum { EFFECT_VOICES = 3 };
+/* Cues start at one. Query every voice, including after a silent slot. */
 const SoundPart *effect_part(unsigned bank, unsigned cue, unsigned voice);
 
 typedef struct {

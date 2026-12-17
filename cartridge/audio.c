@@ -19,9 +19,6 @@ static void transfer(uint8_t *out, unsigned size, unsigned address) {
 /* The driver loads the 14 sampled voices first, followed by 16
  * noise presets. The second set uses the same DSP layout two pages lower. */
 static void setup(uint8_t *out, unsigned bank, unsigned directory, unsigned driverSize) {
-  static const uint8_t noise[] = {
-    10,12,14,16,18,20,22,23,24,25,26,27,28,29,30,31
-  };
   static const uint8_t gate[] = {50,101,127,152,178,203,229,252};
   transfer(out,INSTRUMENT_BYTES,directory+0x100);
   out += 4;
@@ -34,8 +31,8 @@ static void setup(uint8_t *out, unsigned bank, unsigned directory, unsigned driv
     out[4] = sound->tuning>>8;
     out[5] = sound->tuning;
   }
-  for(unsigned i = 0; i < sizeof noise; i++,out+=6) {
-    out[0] = 0x80 | noise[i];
+  for(unsigned i = 0; i < sizeof noise_rates; i++,out+=6) {
+    out[0] = 0x80 | noise_rates[i];
     out[1] = i < 2 ? 0xff : 0x8f;
     out[2] = 0xe0;
     out[3] = out[4] = out[5] = 0;
@@ -131,16 +128,34 @@ static size_t pack_part(const SoundPart *part, uint8_t *out, size_t capacity,
   return n;
 }
 
-/* Each cue has a zero-terminated list of part addresses. A zero by
- * itself reserves a silent cue. Physical order differs from cue order. */
-static bool pack_effects(unsigned bank, uint8_t *out, size_t size, unsigned base) {
+/* Emit the command index separately from the voice lists it addresses.
+ * Silent commands retain space for the original unused voice slots. */
+static bool pack_effects(unsigned bank, uint8_t *out, size_t size, unsigned base,
+                         uint8_t *index, size_t indexSize) {
   const SoundBank *score = &effect_banks[bank];
   unsigned addresses[128];
-  if(score->count > 128) return false;
-  size_t directory = 2*score->lastCue;
-  for(size_t i = 0; i < score->count; i++)
-    if(score->parts[i].cue) directory += 2;
-  if(directory > size) return false;
+  if(score->count > 128 || indexSize != 2*score->lastCue) return false;
+  size_t directory = 0;
+  for(unsigned cue = 1; cue <= score->lastCue; cue++) {
+    unsigned id = effect_score(bank,cue);
+    if(id != cue) {
+      memcpy(index+2*(cue-1),index+2*(id-1),2);
+      continue;
+    }
+    word(index+2*(cue-1),base+directory);
+    unsigned voices = 0;
+    for(unsigned v = 0; v < EFFECT_VOICES; v++)
+      if(effect_part(bank,cue,v)) voices = v+1;
+    if(!voices) voices = cue == 25 ? 3 : cue == 23 ? 1 : 2;
+    if(directory+2*(voices+1) > size) return false;
+    for(unsigned v = 0; v < voices; v++) {
+      const SoundPart *part = effect_part(bank,cue,v);
+      word(out+directory,part ? 1+(part-score->parts) : 0);
+      directory += 2;
+    }
+    word(out+directory,0);
+    directory += 2;
+  }
   size_t used = directory;
   for(size_t i = 0; i < score->count; i++) {
     addresses[i] = base+used;
@@ -148,17 +163,12 @@ static bool pack_effects(unsigned bank, uint8_t *out, size_t size, unsigned base
     if(!length) return false;
     used += length;
   }
-  size_t cursor = 0;
-  for(unsigned cue = 1; cue <= score->lastCue; cue++) {
-    const SoundPart *part;
-    for(unsigned voice = 0; (part = effect_part(bank,cue,voice)); voice++) {
-      word(out+cursor,addresses[part-score->parts]);
-      cursor += 2;
-    }
-    word(out+cursor,0);
-    cursor += 2;
+  /* Replace one-based part numbers with final sound RAM addresses. */
+  for(size_t i = 0; i < directory; i += 2) {
+    unsigned part = out[i]+256*out[i+1];
+    if(part) word(out+i,addresses[part-1]);
   }
-  return cursor == directory && used == size;
+  return used == size;
 }
 
 bool pack_audio(Section out[AUDIO_SECTIONS]) {
@@ -167,8 +177,9 @@ bool pack_audio(Section out[AUDIO_SECTIONS]) {
   static uint8_t headers[SAMPLE_BANKS][SETUP_BYTES];
   static uint8_t bankA[0xcb8a4-0xc4640], bankB[0xd711a-0xcfba6];
   static uint8_t effectsA[0x4d68-0x4abb], effectsB[0x4a2a-0x4278];
-  if(!pack_effects(0,effectsA,sizeof effectsA,0x4abb) ||
-     !pack_effects(1,effectsB,sizeof effectsB,0x4278)) return false;
+  static uint8_t indexA[18*2], indexB[50*2];
+  if(!pack_effects(0,effectsA,sizeof effectsA,0x4abb,indexA,sizeof indexA) ||
+     !pack_effects(1,effectsB,sizeof effectsB,0x4278,indexB,sizeof indexB)) return false;
   setup(headers[0],0,0x4e00,0x4568);
   setup(headers[1],1,0x4c00,0x422a);
   if(!pack_bank(0,bankA,sizeof bankA,0x3974) ||
@@ -183,5 +194,7 @@ bool pack_audio(Section out[AUDIO_SECTIONS]) {
   out[7] = (Section){0xc0daa,sizeof scale,scale};
   out[8] = (Section){0xcc605,sizeof effect_pan,effect_pan};
   out[9] = (Section){0xcc64e,sizeof scale,scale};
+  out[10] = (Section){0xc1214,sizeof indexA,indexA};
+  out[11] = (Section){0xccaac,sizeof indexB,indexB};
   return true;
 }

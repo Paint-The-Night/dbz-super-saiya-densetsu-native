@@ -1,5 +1,9 @@
 #include "effects.h"
 
+const uint8_t noise_rates[16] = {
+  10,12,14,16,18,20,22,23,24,25,26,27,28,29,30,31
+};
+
 /* The extra entry in each curve supplies the next interpolation point. */
 const uint16_t effect_scale[13] = {
   2143,2270,2405,2548,2700,2860,3030,3211,3402,3604,3818,4045,4286
@@ -261,11 +265,11 @@ static const SoundEvent B18_1[] = {
   Drum(17), Drum(18), Drum(17), Drum(16), Drum(15), Drum(14), Drum(13), Drum(12),
   Drum(11), Drum(10), Beat(1, 7, 13), Drum(6), Loop(27),
 };
-static const SoundEvent B22_1[] = {
+static const SoundEvent B20_1[] = {
   Pan(9), Volume(190), Beat(96, 7, 15), Drum(9), Volume(255), Fade(96, 0),
   Beat(96, 7, 15), Drum(5), Stop(1),
 };
-static const SoundEvent B22_2[] = {
+static const SoundEvent B20_2[] = {
   InstrumentSlot(7), Volume(200), Pan(10), Beat(2, 0, 15), Note(51), Note(27), Note(51),
   Note(27), Note(51), Note(27), Note(51), Note(27), Note(51), Note(27), Note(51),
   Note(27), Note(51), Note(27), Note(51), Note(27), Note(51), Note(27), Note(51),
@@ -274,13 +278,13 @@ static const SoundEvent B22_2[] = {
   Note(27), Note(51), Note(27), Note(51), Note(27), Note(51), Note(27), Note(51),
   Note(27), Note(51), Note(27), Note(51), Note(27), Stop(0),
 };
-static const SoundEvent B25_1[] = {
+static const SoundEvent B22_1[] = {
   Volume(200), Pan(10), Fade(24, 0), Beat(96, 7, 15), Drum(12), Stop(1),
 };
-static const SoundEvent B25_2[] = {
+static const SoundEvent B22_2[] = {
   Volume(255), Pan(10), Beat(96, 7, 15), Drum(1), Stop(1),
 };
-static const SoundEvent B28_1[] = {
+static const SoundEvent B24_1[] = {
   Pan(8), Volume(255), Beat(5, 7, 15), Drum(18), Ticks(6), Drum(15), Ticks(5), Drum(18),
   Ticks(6), Drum(15), Ticks(5), Drum(18), Ticks(6), Drum(15), Ticks(5), Drum(18),
   Ticks(6), Drum(15), Ticks(5), Drum(18), Ticks(6), Drum(15), Ticks(5), Drum(18),
@@ -288,84 +292,84 @@ static const SoundEvent B28_1[] = {
   Ticks(6), Drum(15), Ticks(5), Drum(18), Ticks(6), Drum(15), Beat(8, 7, 7), Drum(15),
   Beat(8, 7, 2), Drum(15), Stop(2),
 };
-static const SoundEvent B33_1[] = {
+static const SoundEvent B27_1[] = {
   Volume(200), Pan(10), Beat(1, 7, 15), Drum(7), Drum(6), Loop(0),
 };
-static const SoundEvent B34_1[] = {
+static const SoundEvent B28_1[] = {
   Pan(10), Volume(255), Beat(2, 7, 15), Drum(1), Beat(8, 7, 13), Drum(13), Ticks(1),
   Drum(8), Drum(7), Drum(4), InstrumentSlot(9), Beat(12, 7, 15), Note(36),
   Slide(2, 10, 12), Stop(2),
 };
-static const SoundEvent B35_1[] = {
+static const SoundEvent B29_1[] = {
   Volume(255), Pan(10), Beat(4, 7, 15), Drum(2), Ticks(2), Drum(1), Beat(1, 7, 9),
   Drum(12), Beat(1, 7, 11), Drum(11), Beat(1, 7, 13), Drum(10), Fade(24, 0), Drum(9),
   Drum(8), Drum(7), Drum(6), Drum(5), Drum(4), Stop(2),
 };
-static const SoundEvent B36_1[] = {
+static const SoundEvent B30_1[] = {
   Pan(10), Volume(220), Beat(1, 7, 15), Drum(3), Drum(4), Drum(5), Drum(6), Drum(7),
   Drum(8), Drum(9), Drum(10), Drum(11), Drum(12), Drum(13), Drum(14), Drum(15), Drum(16),
   Drum(17), Drum(18), Drum(4), Ticks(79), Drum(5), Fade(192, 0), Ticks(96), Tie, Tie,
   Stop(2),
 };
-static const SoundEvent B37_1[] = {
+static const SoundEvent B31_1[] = {
   InstrumentSlot(10), Volume(255), Pan(10), Beat(4, 7, 15), Note(48), Ticks(14), Note(24),
   Stop(1),
 };
-static const SoundEvent B37_2[] = {
+static const SoundEvent B31_2[] = {
   Volume(255), Pan(10), Beat(3, 7, 15), Drum(1), Ticks(1), Drum(10), Drum(6), Drum(6),
   Drum(6), Ticks(11), Rest, Stop(1),
 };
-static const SoundEvent B38_1[] = {
+static const SoundEvent B32_1[] = {
   Volume(220), Pan(10), Beat(3, 7, 15), Drum(13), Ticks(5), Rest, Ticks(1), Drum(13),
   Drum(17), Drum(16), Drum(15), Drum(14), Drum(13), Drum(12), Drum(11), Fade(40, 0),
   Ticks(35), Drum(12), Ticks(24), Rest, Rest, Ticks(4), Rest, Stop(1),
 };
-static const SoundEvent B38_2[] = {
+static const SoundEvent B32_2[] = {
   InstrumentSlot(10), Pan(10), Volume(255), Ticks(13), Rest, Fade(50, 0), Beat(20, 7, 15),
   Note(24), Volume(70), Fade(70, 0), Ticks(70), Drum(15), Stop(1),
 };
-static const SoundEvent B39_1[] = {
+static const SoundEvent B33_1[] = {
   Volume(200), Pan(10), Beat(3, 7, 15), Drum(13), Ticks(5), Rest, Ticks(1), Drum(13),
   Drum(17), Drum(13), Drum(17), Fade(10, 0), Drum(13), Drum(17), Drum(13), Drum(17),
   Drum(14), Drum(13), Ticks(25), Rest, Stop(1),
 };
-static const SoundEvent B39_2[] = {
+static const SoundEvent B33_2[] = {
   InstrumentSlot(10), Pan(10), Volume(255), Ticks(13), Rest, Fade(30, 0), Beat(30, 7, 15),
   Note(24), Stop(1),
 };
-static const SoundEvent B40_1[] = {
+static const SoundEvent B34_1[] = {
   Volume(255), Pan(10), Beat(3, 7, 15), Drum(1), Ticks(5), Drum(7), Ticks(2), Drum(9),
   Drum(8), Drum(7), Drum(6), Stop(2),
 };
-static const SoundEvent B42_1[] = {
+static const SoundEvent B37_1[] = {
   InstrumentSlot(7), Volume(200), Pan(12), Beat(8, 2, 15), Note(60), Stop(2),
 };
-static const SoundEvent B43_1[] = {
+static const SoundEvent B38_1[] = {
   InstrumentSlot(7), Volume(230), Pan(12), Vibrato(2, 70, 70), Beat(3, 7, 15), Note(36),
   Ticks(20), Note(36), Slide(1, 2, 24), Stop(1),
 };
-static const SoundEvent B43_2[] = {
+static const SoundEvent B38_2[] = {
   InstrumentSlot(7), Volume(200), Pan(8), Vibrato(2, 70, 70), Beat(3, 7, 15), Note(37),
   Ticks(20), Note(37), Slide(1, 2, 25), Stop(1),
 };
-static const SoundEvent B47_1[] = {
+static const SoundEvent B41_1[] = {
   Volume(230), Pan(10), Beat(2, 7, 15), Drum(6), Drum(8), Drum(12), Ticks(12), Drum(16),
   Stop(2),
 };
-static const SoundEvent B48_1[] = {
+static const SoundEvent B42_1[] = {
   Pan(10), Volume(255), InstrumentSlot(0), Beat(20, 7, 15), Note(60), Slide(2, 18, 36),
   Stop(2),
 };
-static const SoundEvent B49_1[] = {
+static const SoundEvent B43_1[] = {
   InstrumentSlot(7), Volume(200), Pan(12), Beat(16, 2, 15), Note(55), Stop(2),
 };
-static const SoundEvent B51_1[] = {
+static const SoundEvent B45_1[] = {
   Volume(255), InstrumentSlot(0), Pan(10), Beat(24, 7, 15), Note(25), Slide(2, 22, 0),
   Note(25), Slide(2, 22, 0), Note(25), Slide(2, 22, 0), Note(25), Slide(2, 22, 0),
   Note(25), Slide(2, 22, 0), Note(25), Slide(2, 22, 0), Note(25), Slide(2, 22, 0),
   Note(25), Slide(2, 22, 0), Note(25), Slide(2, 22, 0), Stop(2),
 };
-static const SoundEvent B52_1[] = {
+static const SoundEvent B46_1[] = {
   InstrumentSlot(9), Volume(255), Pan(10), Beat(48, 7, 15), Note(45), Slide(2, 46, 57),
   Note(45), Slide(2, 46, 57), Ticks(40), Note(45), Slide(2, 38, 57), Ticks(32), Note(45),
   Slide(2, 30, 57), Ticks(24), Note(45), Slide(2, 22, 57), Ticks(20), Note(45),
@@ -382,11 +386,11 @@ static const SoundEvent B52_1[] = {
   Slide(2, 8, 57), Note(45), Slide(2, 8, 57), Note(45), Slide(2, 8, 57), Note(45),
   Slide(2, 8, 57), Note(45), Slide(2, 8, 57), Note(45), Slide(2, 8, 57), Stop(2),
 };
-static const SoundEvent B53_1[] = {
+static const SoundEvent B47_1[] = {
   InstrumentSlot(9), Volume(255), Ticks(8), Rest, Beat(96, 6, 15), Note(62),
   Slide(2, 94, 2), Tie, Fade(192, 0), Tie, Tie, Stop(1),
 };
-static const SoundEvent B53_2[] = {
+static const SoundEvent B47_2[] = {
   Pan(10), Volume(255), Beat(1, 6, 13), Drum(10), Drum(11), Drum(12), Drum(13), Drum(14),
   Drum(15), Drum(16), Drum(17), Beat(1, 7, 15), Drum(18), Drum(17), Drum(16), Drum(15),
   Drum(14), Drum(13), Drum(12), Drum(11), Drum(10), Drum(9), Drum(8), Drum(7), Drum(6),
@@ -403,17 +407,17 @@ static const SoundEvent B05_2[] = {
   Slide(0, 4, 11), Note(24), Slide(0, 4, 12), Note(26), Slide(0, 4, 14), Note(28),
   Slide(0, 4, 16), Note(29), Note(31), Note(33), Note(35), Stop(1),
 };
-static const SoundEvent B55_1[] = {
+static const SoundEvent B49_1[] = {
   InstrumentSlot(9), Volume(255), Beat(20, 6, 15), Note(62), Ticks(76), Note(62),
   Slide(2, 90, 2), Beat(1, 7, 15), Note(12), Loop(7),
 };
-static const SoundEvent B55_2[] = {
+static const SoundEvent B49_2[] = {
   Pan(10), Volume(255), Beat(1, 7, 15), Drum(18), Drum(17), Drum(16), Drum(15), Drum(14),
   Drum(13), Drum(12), Drum(11), Drum(10), Drum(9), Drum(8), Drum(7), Drum(6), Drum(5),
   Drum(4), Drum(3), Drum(3), Drum(3), Ticks(78), Drum(5), Beat(1, 7, 15), Drum(5),
   Loop(23),
 };
-static const SoundEvent B54_1[] = {
+static const SoundEvent B48_1[] = {
   InstrumentSlot(9), Volume(255), Beat(20, 6, 13), Note(57), Slide(2, 18, 33), Ticks(76),
   Note(62), Slide(2, 90, 2), Fade(96, 0), Ticks(96), Tie, Stop(1),
 };
@@ -442,7 +446,7 @@ static const SoundEvent B15_3[] = {
   Volume(220), InstrumentSlot(3), Pan(15), Ticks(8), Rest, Beat(4, 6, 13), Note(49),
   Beat(4, 6, 7), Note(49), Stop(1),
 };
-static const SoundEvent B56_1[] = {
+static const SoundEvent B50_1[] = {
   Volume(255), Pan(10), InstrumentSlot(9), Beat(2, 6, 15), Note(54), Note(60), Loop(0),
 };
 static const SoundPart layoutB[] = {
@@ -466,59 +470,73 @@ static const SoundPart layoutB[] = {
   {17, B17_1, COUNT(B17_1)},
   {17, A07_2, COUNT(A07_2)},
   {18, B18_1, COUNT(B18_1)},
+  {20, B20_1, COUNT(B20_1)},
+  {20, B20_2, COUNT(B20_2)},
+  {21, A14_2, COUNT(A14_2)},
   {22, B22_1, COUNT(B22_1)},
   {22, B22_2, COUNT(B22_2)},
-  {24, A14_2, COUNT(A14_2)},
-  {25, B25_1, COUNT(B25_1)},
-  {25, B25_2, COUNT(B25_2)},
+  {24, B24_1, COUNT(B24_1)},
+  {27, B27_1, COUNT(B27_1)},
   {28, B28_1, COUNT(B28_1)},
+  {29, B29_1, COUNT(B29_1)},
+  {30, B30_1, COUNT(B30_1)},
+  {31, B31_1, COUNT(B31_1)},
+  {31, B31_2, COUNT(B31_2)},
+  {32, B32_1, COUNT(B32_1)},
+  {32, B32_2, COUNT(B32_2)},
   {33, B33_1, COUNT(B33_1)},
+  {33, B33_2, COUNT(B33_2)},
   {34, B34_1, COUNT(B34_1)},
-  {35, B35_1, COUNT(B35_1)},
-  {36, B36_1, COUNT(B36_1)},
+  {35, A09_1, COUNT(A09_1)},
+  {35, A09_2, COUNT(A09_2)},
   {37, B37_1, COUNT(B37_1)},
-  {37, B37_2, COUNT(B37_2)},
   {38, B38_1, COUNT(B38_1)},
   {38, B38_2, COUNT(B38_2)},
-  {39, B39_1, COUNT(B39_1)},
-  {39, B39_2, COUNT(B39_2)},
-  {40, B40_1, COUNT(B40_1)},
-  {41, A09_1, COUNT(A09_1)},
-  {41, A09_2, COUNT(A09_2)},
+  {41, B41_1, COUNT(B41_1)},
   {42, B42_1, COUNT(B42_1)},
   {43, B43_1, COUNT(B43_1)},
-  {43, B43_2, COUNT(B43_2)},
+  {44, A15_1, COUNT(A15_1)},
+  {44, A15_2, COUNT(A15_2)},
+  {45, B45_1, COUNT(B45_1)},
+  {46, B46_1, COUNT(B46_1)},
   {47, B47_1, COUNT(B47_1)},
-  {48, B48_1, COUNT(B48_1)},
-  {49, B49_1, COUNT(B49_1)},
-  {50, A15_1, COUNT(A15_1)},
-  {50, A15_2, COUNT(A15_2)},
-  {51, B51_1, COUNT(B51_1)},
-  {52, B52_1, COUNT(B52_1)},
-  {53, B53_1, COUNT(B53_1)},
-  {53, B53_2, COUNT(B53_2)},
+  {47, B47_2, COUNT(B47_2)},
   { 5, B05_1, COUNT(B05_1)},
   { 5, B05_2, COUNT(B05_2)},
-  {55, B55_1, COUNT(B55_1)},
-  {55, B55_2, COUNT(B55_2)},
-  {54, B54_1, COUNT(B54_1)},
-  {54, A14_2, COUNT(A14_2)},
+  {49, B49_1, COUNT(B49_1)},
+  {49, B49_2, COUNT(B49_2)},
+  {48, B48_1, COUNT(B48_1)},
+  {48, A14_2, COUNT(A14_2)},
   { 9, B09_1, COUNT(B09_1)},
   { 9, B09_2, COUNT(B09_2)},
   {13, B13_1, COUNT(B13_1)},
   {15, B15_1, COUNT(B15_1)},
   {15, B15_2, COUNT(B15_2)},
   {15, B15_3, COUNT(B15_3)},
-  {56, B56_1, COUNT(B56_1)},
+  {50, B50_1, COUNT(B50_1)},
 };
 
 const SoundBank effect_banks[SAMPLE_BANKS] = {
   {layoutA, COUNT(layoutA), 18},
-  {layoutB, COUNT(layoutB), 56}
+  {layoutB, COUNT(layoutB), 50}
 };
 
+/* The driver indexes a table of pointers, not a packed sequence of
+ * zero-delimited scores. Three pairs share lists in the battle bank. */
+unsigned effect_score(unsigned bank, unsigned cue) {
+  if(bank >= SAMPLE_BANKS || cue > effect_banks[bank].lastCue) return 0;
+  if(bank && (cue == 26 || cue == 36 || cue == 39)) return cue-1;
+  return cue;
+}
+
 const SoundPart *effect_part(unsigned bank, unsigned cue, unsigned voice) {
-  if(bank >= SAMPLE_BANKS || !cue) return NULL;
+  cue = effect_score(bank,cue);
+  if(!cue) return NULL;
+  /* Command 21 reserves voice 7 and plays its only part on voice 6. */
+  if(bank && cue == 21) {
+    if(!voice) return NULL;
+    voice--;
+  }
   const SoundBank *score = &effect_banks[bank];
   for(size_t i = 0; i < score->count; i++) {
     const SoundPart *part = score->parts+i;

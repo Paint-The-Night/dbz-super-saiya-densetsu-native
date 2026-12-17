@@ -17,15 +17,21 @@ int main(void) {
   CHECK(!effect_part(0,0,0) && !effect_part(2,1,0));
   CHECK(!effect_part(1,19,0) && !effect_part(0,19,0));
   CHECK(effect_part(0,4,2) && !effect_part(0,4,3));
+  CHECK(!effect_part(1,21,0) && effect_part(1,21,1));
+  CHECK(!effect_part(1,51,0) && effect_part(1,50,0));
+  CHECK(effect_part(1,29,0)->events[3].action == SOUND_DRUM);
+  CHECK(effect_part(1,35,1) == effect_part(1,36,1));
+  CHECK(effect_part(1,38,0) == effect_part(1,39,0));
   unsigned parts = 0, cues = 0;
   uint32_t tick;
   const SoundEvent *event;
   for(unsigned bank = 0; bank < SAMPLE_BANKS; bank++) {
     for(unsigned cue = 1; cue <= effect_banks[bank].lastCue; cue++) {
-      if(effect_part(bank,cue,0)) cues++;
-      for(unsigned voice = 0; voice < 3; voice++) {
+      if(effect_score(bank,cue) != cue) continue;
+      if(effect_part(bank,cue,0) || effect_part(bank,cue,1)) cues++;
+      for(unsigned voice = 0; voice < EFFECT_VOICES; voice++) {
         const SoundPart *part = effect_part(bank,cue,voice);
-        if(!part) break;
+        if(!part) continue;
         parts++;
         EffectCursor cursor = {.part=part};
         uint32_t previous = 0;
@@ -56,7 +62,7 @@ int main(void) {
   CHECK(notes == 4 && first.tick == 12);
 
   /* Only the short tail loops. The opening slide happens once. */
-  EffectCursor tail = {.part=effect_part(1,55,0)};
+  EffectCursor tail = {.part=effect_part(1,49,0)};
   unsigned slides = 0;
   while(tail.tick < 102) {
     event = next_effect_event(&tail,&tick);

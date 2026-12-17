@@ -1288,7 +1288,7 @@ static bool step_shop(FieldGame *game, unsigned pressed) {
   }
   if(talk->prompt == SHOP_LIST) {
     if(cancel) return shop_script(game, 27);
-    if(!confirm && pressed) game->menuSound = CUE_MOVE;
+    if(!confirm && pressed) game->soundCue = CUE_MOVE;
     talk->cardSlot = move_shop_cursor(talk->cardSlot, shop_cards(game)->count, pressed);
     if(confirm) talk->prompt = SHOP_CONFIRM;
     return true;
@@ -1346,7 +1346,7 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
         talk->visible = false;
         return true;
       }
-      if(!controls.interact && pressed) game->menuSound = CUE_MOVE;
+      if(!controls.interact && pressed) game->soundCue = CUE_MOVE;
       talk->cardSlot = move_shop_cursor(talk->cardSlot, bag->count, pressed);
       if(!controls.interact || (bag->cards[talk->cardSlot].attributes & CARD_PROTECTED)) return true;
       if(!discard_support_card(bag, talk->cardSlot)) return false;
@@ -1367,7 +1367,7 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
     case RESCUE_CARD:
       if(!tick_card_offer(&talk->rescue, &game->inventory, pressed, game->tick++,
                           &talk->page, game->cardNames.names)) return false;
-      game->menuSound = talk->rescue.sound;
+      game->soundCue = talk->rescue.sound;
       talk->visible = !talk->rescue.accepted;
       return true;
     case GRAVITY_SELECT: {
@@ -1724,7 +1724,7 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
-  game->menuSound = CUE_SILENT;
+  game->soundCue = CUE_SILENT;
   if(game->opening) {
     step_opening(game, controls);
     return true;
@@ -1791,12 +1791,12 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))
     game->tick++;
   if(game->talk.visible) {
-    if(controls.interact) game->menuSound = CUE_CONFIRM;
+    if(controls.interact) game->soundCue = CUE_CONFIRM;
     if(game->talk.prompt == READING) return !controls.interact || show_page(game);
     unsigned selection = game->talk.selection;
     bool ok = step_prompt(game, controls);
     if(!controls.interact && !controls.leave && selection != game->talk.selection)
-      game->menuSound = CUE_MOVE;
+      game->soundCue = CUE_MOVE;
     return ok;
   }
   if(game->event.active && (!fighting || game->event.intro.active)) return step_field_event(game);
@@ -1809,8 +1809,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->bag.mode != BAG_CLOSED) {
     unsigned slot = game->bag.slot, hero = game->bag.hero;
     bool ok = step_bag(game, controls);
-    if(controls.interact) game->menuSound = CUE_CONFIRM;
-    else if(slot != game->bag.slot || hero != game->bag.hero) game->menuSound = CUE_MOVE;
+    if(controls.interact) game->soundCue = CUE_CONFIRM;
+    else if(slot != game->bag.slot || hero != game->bag.hero) game->soundCue = CUE_MOVE;
     return ok;
   }
   if(controls.cards && (fighting || !field->animating)) {

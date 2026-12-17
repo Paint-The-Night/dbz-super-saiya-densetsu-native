@@ -42,12 +42,12 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
   return step_field_game(&game, input);
 }
 
-static MenuClip clip;
+static SoundClip clip;
 
 const int16_t *field_audio(void) {
-  if(!game.menuSound) return NULL;
-  render_menu_sound(&clip,game.battle.encounter.phase != NO_BATTLE,game.menuSound);
-  game.menuSound = CUE_SILENT;
+  if(!game.soundCue) return NULL;
+  render_sound(&clip,game.battle.encounter.phase != NO_BATTLE,game.soundCue);
+  game.soundCue = CUE_SILENT;
   return clip.pcm;
 }
 

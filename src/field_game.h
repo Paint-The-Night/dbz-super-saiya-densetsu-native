@@ -1,6 +1,6 @@
 #ifndef FIELD_GAME_H
 #define FIELD_GAME_H
-#include "engine/menu_audio.h"
+#include "engine/effect_audio.h"
 #include "engine/cast.h"
 #include "engine/flyers.h"
 #include "engine/impact.h"
@@ -139,7 +139,7 @@ typedef struct {
 
 typedef struct {
   FieldEvent event;
-  MenuSound menuSound;
+  SoundCue soundCue;
   CaveBoulder boulder;
   FieldBattle battle;
   struct {

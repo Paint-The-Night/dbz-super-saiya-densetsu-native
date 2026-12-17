@@ -354,11 +354,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $18:8000–80D7 | 0C0000–0C00D7 | 216 | Bank A instruments, noise presets, levels and driver transfer header |
 | $18:8D61–8D76 | 0C0D61–0C0D76 | 22 | Bank A pan curve |
 | $18:8DAA–8DC3 | 0C0DAA–0C0DC3 | 26 | Bank A note frequencies |
+| $18:9214–9237 | 0C1214–0C1237 | 36 | Bank A sound command index |
 | $18:C393–C63F | 0C4393–0C463F | 685 | Bank A sound effects and cue directory |
 | $18:C640–$19:B8A3 | 0C4640–0CB8A3 | 29,284 | Bank A directory, sample data and transfer framing |
 | $19:B8A4–B97B | 0CB8A4–0CB97B | 216 | Bank B instruments, noise presets, levels and driver transfer header |
 | $19:C605–C61A | 0CC605–0CC61A | 22 | Bank B pan curve |
 | $19:C64E–C667 | 0CC64E–0CC667 | 26 | Bank B note frequencies |
+| $19:CAAC–CB0F | 0CCAAC–0CCB0F | 100 | Bank B sound command index |
 | $19:F3F4–FBA5 | 0CF3F4–0CFBA5 | 1,970 | Bank B sound effects and cue directory |
 | $19:FBA6–$1A:F119 | 0CFBA6–0D7119 | 30,068 | Bank B directory, sample data and transfer framing |
 | $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |
@@ -393,7 +395,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The output contains 17,131 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 691,793 bytes of C data. The same definitions drive the
+header and vector bytes, four checksum bytes and 691,929 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
@@ -412,18 +414,21 @@ sample buffer in sound RAM. The cartridge splits that buffer at a
 LoROM bank boundary, even within a sample block. Both transfers end
 with a zero count and entry address $0800. Within the driver and music regions
 0C00D8–0C4392 and 0CB97C–0CF3F3, the builder emits both copies of
-the pan curve and pitch scale (96 bytes). The rest still comes from the ROM.
+the pan curve and pitch scale (96 bytes) and both effect indexes (136 bytes). The rest still comes from the ROM.
 
 The builder also emits 2,655 bytes from the [effect scores](../src/engine/effects.c).
-Bank A has 18 cues and bank B has 43 populated slots out of 56.
-The directory lists simultaneous parts in voice order. Bank B stores some
+Bank A has 18 commands. Bank B has 50, including five silent commands
+(19, 23, 25, 26, 40). Commands 35 and 36 share a score, as do 38 and 39.
+Commands 25 and 26 point to the same reserved list. The first slot in
+command 21 is silent, with a part playing on the second voice.
+This leaves 43 distinct playable battle scores. Bank B stores some
 parts out of cue order and includes an unreferenced phrase after cue 12.
 The builder recalculates each pointer and resolves loops by event index.
 
 The [sequencer test](../tests/test_effects.c) walks all 94 referenced parts.
 It checks note spacing and velocity changes in cue 1 and verifies that
-bank B cue 55 repeats the final note without replaying the opening slide.
-Timing is in driver ticks. The [menu renderer](../src/engine/menu_audio.c)
+bank B cue 49 repeats the final note without replaying the opening slide.
+Timing is in driver ticks. The [effect renderer](../src/engine/effect_audio.c)
 plays cues 1 and 2 in both banks and cue 3 in bank A at 32 kHz,
 with one centered voice. The driver scales each note by its velocity
 and track volume before squaring the level and applying pan. It interpolates
@@ -437,6 +442,14 @@ time. These frames cover the attack and initial sustain. The renderer
 uses 75 ticks per second and a one-tick release window. The original
 driver schedules changes around other work, so later note boundaries
 and release timing can differ. No music or echo is mixed in.
+
+The Shōgekiha replay in `tests/technique.inputs` sends battle commands
+7, $87, 8 and 29 on frames 4576, 4729, 4731 and 4732. The player stops
+the charge at the second command and mixes the two impact scores one
+video frame apart. They use percussion starting at instrument 11.
+The three voices share a noise generator. The initial noise phase, note
+envelopes and fade timing are approximations. The battle audio hashes
+in the tests cover the portable mix, and the frame checks cover cue timing.
 
 The [encoder](../src/engine/samples.c) tests all four BRR predictors
 against each group of 16 PCM values. It chooses the largest exact

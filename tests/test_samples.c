@@ -1,5 +1,5 @@
 #include "engine/samples.h"
-#include "engine/menu_audio.h"
+#include "engine/effect_audio.h"
 #include "rom.h"
 #include <stdio.h>
 #include <string.h>
@@ -46,11 +46,11 @@ int main(void) {
   /* Run each Rev 1 bank for 102400 APU cycles before sending the cue.
    * Compare channel 7, after voice volume and before the master mix,
    * from frame 464 up to the first release envelope change. */
-  MenuClip clip;
+  SoundClip clip;
   used = 0;
   for(unsigned cue = CUE_MOVE; cue <= CUE_CONFIRM; cue++) {
     for(unsigned bank = 0; bank < SAMPLE_BANKS; bank++) {
-      render_menu_sound(&clip,bank,cue);
+      render_sound(&clip,bank,cue);
       CHECK(clip.frames == (cue == CUE_MOVE ? 5120 : 8960));
       for(unsigned j = 0; j < 243; j++) {
         reference[used++] = (uint8_t)clip.pcm[j];
@@ -67,7 +67,7 @@ int main(void) {
   CHECK(!strcmp(digest,"78df09357f631321c8a843fb60a9292486cbc7207f0ade517b10f6a8cfe40234"));
   /* The rescue cue starts at reference frame 466. Compare 32 ms,
    * then check that the silent last beat stays in the score. */
-  render_menu_sound(&clip,0,CUE_RESCUE);
+  render_sound(&clip,0,CUE_RESCUE);
   CHECK(clip.frames == 22186);
   for(unsigned i = 0; i < 1024; i++) {
     reference[2*i] = (uint8_t)clip.pcm[i];
@@ -75,12 +75,32 @@ int main(void) {
   }
   dbz_sha256(reference,2048,digest);
   CHECK(!strcmp(digest,"1091c38506ab3062346100c15701bae6b2a76b0b81fb9ef26e60b72c4ed6fb08"));
-  for(unsigned i = 44*MENU_RATE/75; i < clip.frames; i++) CHECK(!clip.pcm[i]);
-  render_menu_sound(&clip,1,CUE_RESCUE);
+  for(unsigned i = 44*SOUND_RATE/75; i < clip.frames; i++) CHECK(!clip.pcm[i]);
+  render_sound(&clip,1,CUE_RESCUE);
   CHECK(!clip.frames);
-  render_menu_sound(&clip,2,CUE_MOVE);
+  render_sound(&clip,2,CUE_MOVE);
   CHECK(!clip.frames);
-  render_menu_sound(&clip,0,CUE_SILENT);
+  render_sound(&clip,0,CUE_SILENT);
+  CHECK(!clip.frames);
+  /* Regression fingerprints of the portable mix. The shared noise
+   * generator starts at a known phase, independently of music. */
+  static const char *const mixes[] = {
+    "c30a7afc2bddc4e56664353c74acb294088ebdb44268401aad9e4a8625936929",
+    "0ccf0afbf8aa5fdd3a217eacd685aa18e4c988e8ce294454aec8db972458f148"
+  };
+  for(unsigned i = 0; i < 2; i++) {
+    render_sound(&clip,1,i ? CUE_SHOCK_HIT : CUE_SHOCK_CHARGE);
+    CHECK(clip.frames == (i ? 14506 : 81600));
+    for(unsigned j = 0; j < clip.frames; j++) {
+      reference[2*j] = (uint8_t)clip.pcm[j];
+      reference[2*j+1] = (uint16_t)clip.pcm[j]>>8;
+    }
+    dbz_sha256(reference,2*clip.frames,digest);
+    CHECK(!strcmp(digest,mixes[i]));
+  }
+  render_sound(&clip,1,CUE_STOP);
+  CHECK(!clip.frames);
+  render_sound(&clip,0,CUE_SHOCK_HIT);
   CHECK(!clip.frames);
   int16_t odd[BRR_FRAMES] = {1};
   Instrument invalid = {.pcm=odd,.blocks=1};

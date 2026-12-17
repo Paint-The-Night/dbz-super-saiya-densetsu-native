@@ -83,7 +83,7 @@ function playCue(){
   const address=api.field_audio();
   if(!address)return;
   const length=api.field_audio_frames();
-  if(!length)return;
+  if(!length){playing?.stop();playing=null;return}
   const pcm=new Int16Array(api.memory.buffer,address,length);
   const clip=audio.createBuffer(1,length,32000);
   const channel=clip.getChannelData(0);
