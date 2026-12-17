@@ -3226,8 +3226,27 @@ through 3735 while the second arrow continues to blink. Neither
 wait changes the C player's resolved formation or random streams.
 X skips the entrance. A direct battle command or a confirmation
 before the alert starts skips ahead and applies that command.
-The cartridge command menu and exact random timing remain separate
-work.
+The Japanese technique window uses the selected hero’s move list,
+skips hidden entries and shows the Ki cost used to accept the command.
+The chosen card appears on the left until targeting ends. Restoring
+the hand adds four frames before the remaining cards slide into place.
+
+The `technique.inputs` comparison takes the same flight and branches
+when the player taps right on frames 4018 and 4030. The test checks
+every frame through 4467, including the following sequence.
+
+| Frame | Action or change |
+|---|---|
+| 4020, 4032 | Cursor moves to the second and third cards |
+| 4045 | Four techniques appear with the first move costing 002 Ki |
+| 4088 | Show the selected move above enemy targeting |
+| 4115 | Restore the hand and remove the third card |
+| 4158 | Piccolo can select his card |
+| 4336 | Goku announces Shōgekiha |
+
+Goku spends two Ki and defeats Kaiwareman for 69 damage. The
+comparison stops before the casting animation. Other encounters
+can still use the compact English command menu.
 
 Free flight uses a shared eight-tick clock for pose changes and
 Earth water highlights. The shadow flickers on alternate frames

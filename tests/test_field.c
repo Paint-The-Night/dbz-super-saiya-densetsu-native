@@ -3259,6 +3259,36 @@ static void check_manual_round(const FieldGame *start) {
   CHECK(game.field.player.position.y == 2444 && game.field.player.stopped);
 }
 
+/* Replay the two right presses in technique.inputs. The first arrives
+ * while the card selector is still opening. */
+static void check_technique_round(const FieldGame *start) {
+  static FieldGame game;
+  static FieldScreen screen;
+  char hashes[57*64+1], digest[65];
+  game = *start;
+  for(unsigned frame = 3982; frame < 4039; frame++) {
+    CHECK(render_field_game(&game,screen));
+    dbz_sha256(&screen[0][0][0],sizeof screen,hashes+64*(frame-3982));
+    bool right = frame == 4017 || frame == 4018 || frame == 4029 || frame == 4030;
+    CHECK(step_field_game(&game,(FieldControls){.direction=right ? FACE_RIGHT : FACE_NONE,
+                                                 .interact=frame == 4007}));
+  }
+  dbz_sha256((uint8_t *)hashes,57*64,digest);
+  CHECK(!strcmp(digest,"af72096c4a00c719e9c30ab7b0a4ac191a181c95625b199d0dfa514ab31b9760"));
+  FieldBattle *b = &game.battle;
+  Encounter *fight = &b->encounter;
+  CHECK(fight->menu.cursor == 2 && fight->hand.cards[2].suit == 5);
+  check_sequence_presses(&game,64,1,33,"540d57fc732b44660c9e8db7c8682a9d74bafb73126ce17c5237bfba882d66d0");
+  CHECK(b->prompt.step == PICK_TARGET && fight->menu.pendingMove == 1);
+  check_sequence_presses(&game,64,1,33,"4be573b7ac934ca2c1229e47aa6f181ec6009986f6af4eedfd6339f62f91cfd5");
+  CHECK(b->prompt.step == PICK_FIGHTER && fight->menu.cursor == 1);
+  check_sequence_presses(&game,64,1,33,"5ece76df4ef9626668fbaf702294f674744c14e1abae813ab3f4f78da162c43a");
+  check_sequence_input(&game,105,1,"0631677ccbb56dc080d94c9cfc8ad9a52e2b3113302044734d6198cb6397d42f");
+  CHECK(!b->prompt.step && b->last.move.id == 1 && b->last.damage.damage == 69);
+  CHECK(fight->heroes[0].ki == 10 && fight->phase == VICTORY);
+  check_sequence(&game,132,"dca2770da392a49eb0a6159290f2b97c490acbf19407ba18cefd61d14cb80bba");
+}
+
 /* The ROM started both flights with the same wait interrupted during
  * takeoff. The variant holds still for one extra frame before heading
  * north. The clocks and deals are from $00:80EB and $01:F83C. */
@@ -3274,6 +3304,7 @@ static void check_flight_deal(bool later) {
   if(later) return;
   check_encounter_arrival(&game);
   check_sequence_presses(&game,47,9,41,"bc716215ac62c620986e0c2e21f7a764e23579646bfcfadc697b1a9293a0ddc9");
+  check_technique_round(&game);
   check_sequence_input(&game,58,26,"4eeaf447ccc537e07a309a126f2b1668333af7fb0192c0398f4c65cb93e2dda9");
   check_manual_round(&game);
 }
@@ -3301,9 +3332,26 @@ static void test_kamehameha(void) {
   CHECK(render_field_game(&undo,portrait));
   fight->hand.cards[0] = (BattleCard){8,5,5};
   CHECK(step_field_game(&game,confirm) && fight->menu.step == CHOOSE_TECHNIQUE);
-  fight->menu.cursor = 3;
+  FieldControls idle = {.direction=FACE_NONE};
+  for(unsigned i = 0; i < 5; i++) CHECK(step_field_game(&game,idle));
+  CHECK(b->prompt.step == PICK_TECHNIQUE);
+  undo = game;
+  CHECK(step_field_game(&undo,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(undo.battle.prompt.step == PICK_FIGHTER && undo.battle.encounter.menu.step == CHOOSE_HERO);
+  for(unsigned i = 0; i < 3; i++) {
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_DOWN}));
+    CHECK(step_field_game(&game,idle) && fight->menu.cursor == i+1);
+    CHECK(render_field_game(&game,portrait));
+  }
   CHECK(step_field_game(&game,confirm) && fight->menu.step == CHOOSE_TARGET);
-  for(unsigned i = 0; i < 4; i++) CHECK(step_field_game(&game,confirm));
+  for(unsigned i = 0; i < 16; i++) CHECK(step_field_game(&game,idle));
+  CHECK(b->prompt.step == PICK_TARGET);
+  /* Pick Goku's target, then confirm Piccolo, his card and target. */
+  for(unsigned tick = 0; tick < 288 && b->prompt.step; tick++) {
+    bool press = tick == 0 || tick == 96 || tick == 128 || tick == 160;
+    CHECK(step_field_game(&game,press ? confirm : idle));
+  }
+  CHECK(!b->prompt.step);
   CHECK(b->last.move.id == 5);
   CHECK(b->beamFrames == KAMEHAMEHA_FRAMES && b->introFrames == 127);
   CHECK(b->beamFlightFrames == beam_flight_duration(&b->melee));

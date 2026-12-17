@@ -184,7 +184,7 @@ static void describe_battle(const FieldBattle *b, char line[48]) {
     case CHOOSE_TECHNIQUE: {
       const MoveList *moves = menu->heroes[menu->hero].moves;
       unsigned index = technique_index(moves, menu->cursor);
-      snprintf(line, 48, "TECHNIQUE %u   KI COST %u", menu->cursor+1, moves->entries[index].kiCost);
+      snprintf(line, 48, "TECHNIQUE %u   KI COST %u", menu->cursor+1, technique_cost(menu,moves->entries[index]));
       break;
     }
     case CONFIRM_AUTO: strcpy(line, "Z AUTO TARGET   X BACK"); break;
@@ -876,6 +876,34 @@ static bool draw_card_effect(TextPage *page) {
   return print_text(page,text,inserts,UINT32_MAX,0) != 0;
 }
 
+static bool draw_techniques(TextPage *page, const CommandMenu *menu, unsigned cursor, unsigned age) {
+  const CommandHero *hero = &menu->heroes[menu->hero];
+  const MoveList *moves = hero->moves;
+  unsigned selected = technique_index(moves,cursor);
+  if(!selected) return false;
+  draw_window(page,14,10,16,16,false);
+  draw_window(page,14,25,16,4,false);
+  unsigned first = cursor < 7 ? 0 : cursor-6;
+  for(unsigned row = 0; row < 7; row++) {
+    unsigned index = technique_index(moves,first+row);
+    if(!index) break;
+    NameBuffer name;
+    TextSpan span;
+    if(!dialogue_insert(&span,&name,0x2000 | moves->entries[index].id) ||
+       !write_card_name(page,16,12+2*row,span)) return false;
+  }
+  page->tiles[12+2*(cursor-first)][15] = age < 7 ? 0x2801 : 0x2927+((age+1)/8)%2;
+  uint8_t glyphs[4];
+  TextSpan label;
+  if(!encode_name(&label,glyphs,sizeof glyphs,"しょうひ") ||
+     !write_card_name(page,16,27,label)) return false;
+  page->tiles[27][20] = 0x248d;
+  page->tiles[27][21] = 0x248e;
+  unsigned cost = technique_cost(menu,moves->entries[selected]);
+  for(unsigned i = 0; i < 3; i++,cost /= 10) page->tiles[27][27-i] = 0x2480+cost%10;
+  return true;
+}
+
 static bool draw_target_list(TextPage *page, const Encounter *fight, unsigned age) {
   draw_window(page,14,17,16,12,false);
   page->tiles[18][24] = 0x248a;
@@ -907,7 +935,7 @@ static bool draw_target_list(TextPage *page, const Encounter *fight, unsigned ag
 static unsigned hand_column(const BattlePrompt *p, unsigned index) {
   unsigned column = 10+4*index;
   if(p->step != SLIDE_HAND || index < p->card) return column;
-  unsigned start = 10+13*(index-p->card);
+  unsigned start = p->slideStart+13*(index-p->card);
   if(p->age < start) return column+4;
   unsigned steps = (p->age-start)/3;
   return column+(steps < 3 ? 3-steps : 0);
@@ -931,7 +959,9 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
         for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x],sky_colors[0][1]);
     return true;
   }
-  bool effect = p->step == CARD_EFFECT || p->step == PICK_TARGET;
+  bool techniqueTarget = p->step == PICK_TARGET && fight->menu.pendingMove;
+  bool technique = p->step == PICK_TECHNIQUE || techniqueTarget;
+  bool effect = p->step == CARD_EFFECT || p->step == PICK_TARGET || technique;
   unsigned selected = fight->menu.step == CHOOSE_HERO ? fight->menu.cursor : fight->menu.hero;
   unsigned panel = sliding ? p->actor : selected;
   if(sliding && !changing) selected = panel;
@@ -950,7 +980,8 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
       stat_value(&page,21,row,hero->power);
     } else {
       if(i == selected) {
-        if(sliding) page.tiles[row][3] = changing ? 0x2928 : 0x2927;
+        if(techniqueTarget) page.tiles[row][3] = 0x2927;
+        else if(sliding) page.tiles[row][3] = changing ? 0x2928 : 0x2927;
         else page.tiles[row][3] = p->step != PICK_FIGHTER || (p->delay && p->delay <= 9) ? 0x2928 : 0x2927+blink;
       } else if(fight->round.allies[i].state == READY_TO_ACT && i != panel)
         page.tiles[row][3] = 0x252f;
@@ -987,13 +1018,28 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     page.tiles[(p->step == BATTLE_OPTIONS ? 21 : 25)+2*p->cursor][3] = p->delay ? 0x2928 : 0x2927+blink;
   for(unsigned i = 0; i < fight->hand.count; i++) {
     uint16_t tiles[6][4];
-    if(!battle_card_tiles(tiles,fight->hand.cards[i])) return false;
+    /* Only the leftmost card is visible beside the technique list. */
+    unsigned slot = technique && !i ? p->card : i;
+    if(!battle_card_tiles(tiles,fight->hand.cards[slot])) return false;
     for(unsigned y = 0; y < 6; y++)
       memcpy(&page.tiles[23+y][hand_column(p,i)],tiles[y],sizeof tiles[y]);
   }
   if(effect || (p->step == PICK_CARD && p->delay)) page.tiles[22][11+4*p->card] = 0x2d11;
-  else if(p->step == PICK_CARD) page.tiles[22][11+4*fight->menu.cursor] = 0x2d11-(p->age/8)%2;
+  else if(p->step == PICK_CARD) {
+    unsigned column = fight->menu.cursor;
+    page.tiles[22][11+4*column] = 0x2d11-((column && p->age < 8) || (p->age/8)%2);
+  }
   if(p->step == CARD_EFFECT && !draw_card_effect(&page)) return false;
+  if(p->step == PICK_TECHNIQUE && !draw_techniques(&page,&fight->menu,
+     p->delay ? p->cursor : fight->menu.cursor,p->delay ? p->age+p->delay-16 : p->age)) return false;
+  if(techniqueTarget) {
+    page.tiles[21][3] = page.tiles[25][3] = 0x2927;
+    NameBuffer name;
+    TextSpan span;
+    unsigned id = fight->menu.heroes[fight->menu.hero].moves->entries[fight->menu.pendingMove].id;
+    draw_window(&page,14,6,16,4,false);
+    if(!dialogue_insert(&span,&name,0x2000 | id) || !write_card_name(&page,16,8,span)) return false;
+  }
   if(p->step == PICK_TARGET && !draw_target_list(&page,fight,p->delay ? p->age+p->delay-11 : p->age)) return false;
   paint_panel(screen,&sky,0,0,BATTLE_WIDTH,SKY_ROWS*8);
   memset(screen[0],0,sizeof screen[0]);

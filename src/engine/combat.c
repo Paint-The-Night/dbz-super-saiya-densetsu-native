@@ -173,6 +173,11 @@ unsigned technique_index(const MoveList *moves, unsigned row) {
   return 0;
 }
 
+unsigned technique_cost(const CommandMenu *menu, BattleMove move) {
+  bool surcharge = menu->heroes[menu->hero].path == PATH_GOKU && menu->pathZeroSurcharge;
+  return move.kiCost+(surcharge ? 10 : 0);
+}
+
 static bool auto_technique(unsigned id) {
   return id == 0x12 || id == 0x1c || id == 0x23 || id == 0x27;
 }
@@ -263,9 +268,7 @@ bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
     unsigned index = technique_index(hero.moves, cursor);
     if(!index || menu->card >= hand->count) return false;
     BattleMove move = hero.moves->entries[index];
-    unsigned cost = move.kiCost;
-    if(hero.path == PATH_GOKU && menu->pathZeroSurcharge) cost += 10;
-    if(hero.ki < cost) return false;
+    if(hero.ki < technique_cost(menu,move)) return false;
 
     /* Some moves commit immediately, without a second confirmation. */
     if(!hero.forceAuto && !auto_technique(move.id)) {

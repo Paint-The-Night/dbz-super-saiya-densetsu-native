@@ -1628,6 +1628,20 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
     p->step = PROMPT_CLOSED;
     return false;
   }
+  /* A direction can arrive during the last two frames of the
+   * fighter window. The card cursor responds two frames later. */
+  if((p->step == PICK_CARD && !p->delay) ||
+     (p->step == PICK_FIGHTER && p->delay && p->delay <= 2)) {
+    if(p->moveDelay && (!--p->moveDelay || key->interact)) {
+      p->moveDelay = 0;
+      key->direction = p->direction;
+      b->held = FACE_NONE;
+    } else if(key->direction != FACE_NONE && key->direction != b->held) {
+      b->held = p->direction = key->direction;
+      p->moveDelay = 2;
+      if(!key->interact && !key->leave && !p->delay) return true;
+    }
+  }
   if(p->delay) {
     if(!--p->delay) {
       p->step = p->next;
@@ -1654,6 +1668,12 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
     if(!moved || p->step == CARD_EFFECT) return true;
     b->held = FACE_NONE;
     return false;
+  }
+  if(p->step == PICK_TECHNIQUE) {
+    if(key->leave) *p = (BattlePrompt){.step=PICK_FIGHTER};
+    if(moved) b->held = FACE_NONE;
+    if(key->interact) p->cursor = b->encounter.menu.cursor;
+    return !moved && !key->leave && !key->interact;
   }
   if(p->step == PICK_FIGHTER || p->step == PICK_CARD) {
     if(key->leave && p->step == PICK_FIGHTER) {

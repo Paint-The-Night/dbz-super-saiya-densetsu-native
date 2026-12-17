@@ -639,18 +639,32 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   }
   BattlePrompt *prompt = &b->prompt;
   if(prompt->step == PICK_CARD && controls.interact && !b->rejected) {
-    if(battle->menu.step == CONFIRM_AUTO || battle->menu.step == CHOOSE_TARGET) {
-      prompt->card = battle->menu.card;
-      prompt->actor = battle->menu.hero;
+    prompt->card = battle->menu.card;
+    prompt->actor = battle->menu.hero;
+    if(battle->menu.step == CHOOSE_TECHNIQUE) {
+      prompt->next = PICK_TECHNIQUE;
+      prompt->delay = 5;
+    } else if(battle->menu.step == CONFIRM_AUTO || battle->menu.step == CHOOSE_TARGET) {
       prompt->next = battle->menu.step == CONFIRM_AUTO ? CARD_EFFECT : PICK_TARGET;
       prompt->delay = battle->menu.step == CONFIRM_AUTO ? 14 : 4;
     } else prompt->step = PROMPT_CLOSED;
+  }
+  if(prompt->step == PICK_TECHNIQUE && controls.interact && !b->rejected) {
+    if(battle->menu.step == CHOOSE_TARGET) {
+      prompt->next = PICK_TARGET;
+      prompt->delay = 16;
+    } else {
+      prompt->step = SLIDE_HAND;
+      prompt->age = 0;
+    }
   }
   /* Finish sliding the remaining cards before starting the first attack. */
   if(prompt->step == SLIDE_HAND) {
     if(b->rejected) prompt->step = PROMPT_CLOSED;
     else {
-      prompt->slideEnd = 9+13*(battle->hand.count-prompt->card);
+      /* Technique selection also restores the card under the list. */
+      prompt->slideStart = battle->menu.moveIndices[prompt->actor] ? 14 : 10;
+      prompt->slideEnd = prompt->slideStart-1+13*(battle->hand.count-prompt->card);
       return true;
     }
   }

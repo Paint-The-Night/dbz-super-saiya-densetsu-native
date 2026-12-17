@@ -89,6 +89,7 @@ unsigned enemy_at_column(unsigned column);
 /* Technique rows omit the basic attack and hidden entries. Returns
  * zero for a missing row. The result indexes the original move list. */
 unsigned technique_index(const MoveList *moves, unsigned row);
+unsigned technique_cost(const CommandMenu *menu, BattleMove move);
 void start_commands(CommandMenu *menu, const BattleRound *round, const PlayerHand *hand);
 bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
                      const EnemyParty *party);
