@@ -164,12 +164,13 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   b->meleeFrames = melee_duration(&b->melee);
   /* A miss or guard leaves both health bars unchanged. Keep the cards
    * on their original sides while the defender takes the initiative. */
-  if(b->last.countered && !b->last.reactionHit.defeated) {
+  if(b->last.countered) {
     b->counter = b->melee;
     b->counter.enemyAttacks = ally;
     b->counter.grade = b->last.reactionDamage.grade;
     b->counter.move = melee_move(0,true,b->counter.grade);
     b->counter.damage = b->last.reactionDamage.damage;
+    b->counter.defeated = b->last.reactionHit.defeated;
     if(can_draw_melee(&b->counter)) b->counterFrames = counter_duration(&b->counter);
   }
 }

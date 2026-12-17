@@ -136,6 +136,8 @@ bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
                        unsigned target, bool reverse, bool direct, unsigned tick);
 bool cancel_attack_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
                          unsigned tick, bool allyTarget, bool message);
+bool counter_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
+                          bool ally, bool light, unsigned age, bool message);
 bool counter_panel(uint8_t screen[][256][3], const TextFont *font, unsigned actor,
                    unsigned tick, unsigned duration);
 bool rush_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,

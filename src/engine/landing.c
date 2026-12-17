@@ -1257,6 +1257,43 @@ bool counter_panel(uint8_t screen[][256][3], const TextFont *font, unsigned acto
   return draw_result(screen,font,&page,actor,false,false);
 }
 
+static bool defeat_message(TextPage *page, unsigned target, bool ally, unsigned visible, unsigned prompt) {
+  NameBuffer storage;
+  TextSpan name;
+  if(!dialogue_insert(&name,&storage,0x8000|target) || name.size > 8 ||
+     !write_card_name(page,8,24,name)) return false;
+  unsigned column = 8+name.size;
+  if(ally) {
+    /* は やられてしまった！！ */
+    static const uint8_t lost[] = {0x27,0x2a,0x2d,0x16,0x0f,0x22,0x37,0x13};
+    page->tiles[24][column] = 0x241d;
+    if(!write_card_name(page,14,26,(TextSpan){lost,visible < 8 ? visible : 8})) return false;
+    if(visible >= 9) page->tiles[26][22] = 0x2551;
+    if(visible >= 10) page->tiles[26][23] = 0x2551;
+  } else {
+    static const uint8_t defeated[] = {0x27,0x37,0x15,0x0c,0x13}; /* やっつけた */
+    page->tiles[24][column] = 0x2430;
+    if(!write_card_name(page,column+2,24,(TextSpan){defeated,visible < 5 ? visible : 5})) return false;
+    if(visible >= 6) page->tiles[24][column+7] = 0x2551;
+    if(visible >= 7) page->tiles[24][column+8] = 0x2551;
+    if(prompt && column+9 < TEXT_COLUMNS) page->tiles[24][column+9] = prompt;
+  }
+  return true;
+}
+
+bool counter_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
+                          bool ally, bool light, unsigned age, bool message) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(message && age >= 30) {
+    unsigned time = age-30;
+    unsigned visible = ally ? (light ? 10 : time+2+2*(time >= 5)) : light ? 2+3*time : time;
+    unsigned prompt = !light || time < 10 ? 0 : (time-10)%16 < 8 ? 0x2929 : 0x292a;
+    if(!defeat_message(&page,target,ally,visible,prompt)) return false;
+  }
+  return draw_result(screen,font,&page,target,true,ally);
+}
+
 /* The first line types the attacking fighter's name at normal speed.
  * The defender's name and the last phrase accelerate on the next line. */
 bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned actor,
@@ -1298,31 +1335,13 @@ bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
   }
   if(reverse && tick) tick--;
   if(reverse && tick >= 209 && tick < (direct ? 275u : 279u)) {
-    /* は やられてしまった！！ */
-    static const uint8_t lost[] = {0x27,0x2a,0x2d,0x16,0x0f,0x22,0x37,0x13};
-    NameBuffer storage;
-    TextSpan name;
-    if(!dialogue_insert(&name,&storage,0x8000|target) || name.size > 8 ||
-       !write_card_name(&page,8,24,name)) return false;
-    page.tiles[24][8+name.size] = 0x241d;
     unsigned age = tick-209;
     unsigned visible = direct ? age+2 : age < 2 ? 0 : age-1;
     if(direct && age >= 3) visible += 2*(age-2);
     if(!direct && age >= 8) visible += 2;
-    if(!write_card_name(&page,14,26,(TextSpan){lost,visible < 8 ? visible : 8})) return false;
-    if(visible >= 9) page.tiles[26][22] = 0x2551;
-    if(visible >= 10) page.tiles[26][23] = 0x2551;
+    if(!defeat_message(&page,target,true,visible,false)) return false;
   } else if(!reverse && tick >= 209 && tick < 218) {
-    static const uint8_t defeated[] = {0x27,0x37,0x15,0x0c,0x13}; /* やっつけた */
-    NameBuffer storage;
-    TextSpan name;
-    if(!dialogue_insert(&name,&storage,0x8000|target) || name.size > 8 ||
-       !write_card_name(&page,8,24,name)) return false;
-    unsigned column = 8+name.size, age = tick-209;
-    page.tiles[24][column] = 0x2430;
-    if(!write_card_name(&page,column+2,24,(TextSpan){defeated,age < 5 ? age : 5})) return false;
-    if(age >= 6) page.tiles[24][column+7] = 0x2551;
-    if(age >= 7) page.tiles[24][column+8] = 0x2551;
+    if(!defeat_message(&page,target,false,tick-209,false)) return false;
   }
   return draw_result(screen,font,&page,target,tick >= 180,reverse);
 }

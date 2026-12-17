@@ -135,8 +135,10 @@ fighters visible again, skipping the sprite reload. Message 423
 announces the counter, then the fighters close the gap. Grade zero
 shows message 343, where the defender cancels the attack with ki.
 Grade one uses the ordinary no-damage message. The last pose holds
-until the damage text clears. Knockouts still go to the result
-without this animation.
+until the damage text clears. A knockout uses the defender’s last
+pose. Light hits leave them upright and stronger hits knock them back.
+The columns of the sprite flash and disappear in two-frame steps.
+If a party member falls, the text stays on screen longer.
 
 To reproduce a counter in the Japanese ROM, replay
 `tests/follow-up.inputs` and change the first hit’s grade at $14CD
@@ -159,7 +161,13 @@ and $14CF on frame 4751, before the announcement appears.
 | 3 | 37 / 37 | 367 | 354 |
 | 4 | 39 / 39 | 367 | 354 |
 
-All 3,316 frames matched in the ten coastal replays. The field test
+For knockouts, set damage to 99 with the original HP values. At
+grade two the captures last 350 frames when Kaiwareman counters
+and 315 when Goku counters. At grade four they last 373 and 315
+frames respectively. Stop before the screen fades or the next
+message replaces the knockout panel.
+
+All 4,669 frames matched in the fourteen coastal replays. The field test
 also checks that skipping a queued counter preserves the resolved
 battle and random streams. Other pairs, landscapes and input timing
 still need comparisons.

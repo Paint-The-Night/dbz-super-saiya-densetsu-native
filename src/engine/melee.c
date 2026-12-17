@@ -1618,6 +1618,16 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   return status_panel(screen,font,scene);
 }
 
+/* The defeat effect removes alternating columns in two-frame steps.
+ * The last flicker leaves one column out of every four. */
+static unsigned fade_columns(unsigned step, bool odd, unsigned last) {
+  static const uint8_t fade[] = {15,5,15,5,10,5,10,5,0,5,0,1,0,1};
+  if(step >= COUNT(fade)) return 0;
+  unsigned mask = fade[step];
+  if(mask == 1) return last;
+  return odd ? ((mask & 5)<<1) | ((mask & 10)>>1) : mask;
+}
+
 /* After a block or miss the defender can answer with action zero.
  * Skip the sprite reload and start when both fighters are visible. */
 typedef struct {
@@ -1628,6 +1638,10 @@ static CounterTiming counter_timing(const MeleeScene *scene) {
   /* Timing is relative to the strike. The stronger blow delays the
    * text by seventeen frames, so confirm reaches a different line. */
   bool enemy = scene->enemyAttacks;
+  if(scene->defeated) {
+    bool light = scene->grade == 2;
+    return (CounterTiming){light ? 170 : 187,0,enemy ? (light ? 270 : 293) : 238};
+  }
   if(!scene->grade) return (CounterTiming){124,enemy ? 32 : 0,enemy ? 225 : 213};
   if(scene->grade == 1) return (CounterTiming){124,enemy ? 32 : 0,enemy ? 222 : 212};
   if(scene->grade == 2) return (CounterTiming){170,enemy ? 11 : 18,enemy ? 263 : 268};
@@ -1659,6 +1673,17 @@ bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landi
   }
   if(strike <= timing.message) return true;
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
+  if(scene->defeated) {
+    bool reverse = scene->enemyAttacks, light = scene->grade == 2;
+    unsigned age = strike-timing.message;
+    if(!draw_kick_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,
+                       reverse,KICK_AIR,scene->grounded,timing.message,scene->grade)) return false;
+    unsigned step = (age-1)/2;
+    unsigned mask = fade_columns(step,!light && reverse,light ? 4 : reverse ? 2 : 1);
+    unsigned flash = (step+8-(light ? 5 : 3)-reverse)%8;
+    if(mask && !paint_pose_lit(screen,target,light ? 0 : 3,122,113,true,false,reverse,mask,step >= 3 && flash < 4)) return false;
+    return counter_defeat_panel(screen,font,target,reverse,light,age,tick+9 < duration);
+  }
   if(!scene->grade)
     return cancel_attack_panel(screen,font,target,strike-timing.message,scene->enemyAttacks,tick+9 < duration);
   return damage_panel(screen,font,target,scene->grade == 1 ? 0 : scene->damage,
@@ -1798,10 +1823,8 @@ bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, const Foll
     int left = time < 148 ? -31+9*(int)(time-131) : 122;
     if(time >= 149 && time < 167 && (time-149)%4 < 2) left += reverse ? -2 : 2;
     /* A defeated opponent disappears two columns at a time. */
-    static const uint8_t fade[] = {15,5,15,5,10,5,10,5,0,5,0,1,0,1};
     unsigned step = !rush->defeated || time < 180 ? 0 : (time-180)/2;
-    unsigned mask = step < COUNT(fade) ? fade[step] : 0;
-    if(reverse) mask = mask == 1 && !direct ? 8 : ((mask & 5)<<1) | ((mask & 10)>>1);
+    unsigned mask = fade_columns(step,reverse,reverse ? (direct ? 2 : 8) : 1);
     unsigned light = (step+reverse+direct)%8;
     if(mask && !paint_pose_lit(screen,target,3,left,96,true,false,reverse,mask,
                                time >= 180 && rush->defeated && light >= 2 && light < 6)) return false;

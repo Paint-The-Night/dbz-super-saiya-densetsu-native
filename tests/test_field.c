@@ -4395,14 +4395,18 @@ static void test_field_battles(void) {
     {true, 2, 4,343,"26e59ad70dba9eaaff36651bc0df75d56f10f9b581e6e5fea869acc02ba7178f"},
     {false,2, 5,345,"1edafb74b6925ef8f66b8fe1e5b02f985ef34d5c9fa614217aaa360ed4d6cacc"},
     {true, 3,37,367,"63a83c8e2efa584d3603244173ca48a4e67fc8db18a47778f4663af0f4c55e40"},
-    {false,3,37,354,"586552847738515d2fb3927ba284e7bcab0c109b7aac78c2bb400ef8ec620f76"}
+    {false,3,37,354,"586552847738515d2fb3927ba284e7bcab0c109b7aac78c2bb400ef8ec620f76"},
+    {true, 2,99,350,"8cead3c996d33f537d413c476ea9ce96fb597c6ca1d89e429795db0a517d7cfc"},
+    {false,2,99,315,"5b8a307011eb08cb42cd0a84bda7693c3fef1447a0870b8f6dfc45dbaa6b798a"},
+    {true, 4,99,373,"750c1ac35602990dc89f58063c5b534ade564cfa99a440869f8b561139d4a342"},
+    {false,4,99,315,"c4c5e90f266b8f5b58eaf10e9af219fb2cd09e9fe8889b82aa4bc28362ddc001"}
   };
   for(unsigned i = 0; i < sizeof counters/sizeof counters[0]; i++) {
     state->counter = (MeleeScene){
       .hero=F_GOKU, .enemy=F_KAIWAREMAN, .heroCard={5,5,1}, .enemyCard={1,2,4},
       .hp=80, .ki=12, .power=416, .enemyHp=45, .enemyMaxHp=45,
       .stage=EARTH_SEA_STAGE, .move=melee_move(0,true,counters[i].grade), .grade=counters[i].grade,
-      .damage=counters[i].damage, .enemyAttacks=counters[i].enemy
+      .damage=counters[i].damage, .enemyAttacks=counters[i].enemy, .defeated=counters[i].damage == 99
     };
     state->counterFrames = counter_duration(&state->counter);
     CHECK(state->counterFrames == counters[i].frames);
@@ -4453,7 +4457,7 @@ static void test_field_battles(void) {
         action.autoFight = fight->phase == ENTER_COMMANDS;
         CHECK(step_field_game(&game, action));
         if(state->counterFrames) {
-          CHECK(state->last.countered && !state->last.reactionHit.defeated);
+          CHECK(state->last.countered && state->counter.defeated == state->last.reactionHit.defeated);
           CHECK(state->meleeFrames && !state->rushFrames && !state->closeUpFrames);
           CHECK(state->counter.enemyAttacks != state->melee.enemyAttacks);
           CHECK(state->counter.damage == state->last.reactionDamage.damage);
