@@ -1520,6 +1520,292 @@ counter:
 .assert * = $05bc5b, error, "counter size changed"
 ; Split a 24-bit amount into packed decimal pairs. The millions
 ; count accumulates in one byte, even when it exceeds nine.
+; Gohan's reaction is evaluated once per round but consumed on his
+; own turn. The high bits persist until the battle is reset.
+gohanState = $14ea
+gohanType = 9
+fearMessage = $ee
+powerMessage = $ef
+
+; New encounter. Preserve starting enemy identities for experience,
+; including holes in the five-slot formation.
+.segment "RESET_BATTLE"
+.org $059701
+resetBattle:
+    stz $15e8
+    stz $14c1
+    stz $14f3
+    rep #$20
+    .a16
+    stz $14f4
+    sep #$20
+    .a8
+    stz $14e8
+    stz $01ee
+    stz gohanState
+    stz $14ed
+    stz $14ee
+    stz $1529
+    stz $152a
+    stz $14d2
+    stz $15f1
+    ldy #0
+    tyx
+@slot:
+    lda enemies,y
+    and #$40
+    php
+    lda #$ff
+    plp
+    beq @save
+    lda enemies+1,y
+@save:
+    sta $17c1,x
+    jsr .loword(nextSlot)
+    inx
+    cpx #5
+    bcc @slot
+    stz $153b
+    stz $153c
+    stz $1546
+    stz $1551
+    stz $14fd
+    stz $1507
+    stz $1517
+    lda #$80
+    sta $1480
+    stz $1700
+    rtl
+.assert * = $059768, error, "battle reset size changed"
+
+; A timer with only its active bit left expires at the round boundary.
+.macro clearExpired roster, count
+    .local scan, next
+    ldy #0
+scan:
+    lda roster+25,y
+    cmp #$80
+    bne next
+    lda #0
+    sta roster+25,y
+next:
+    jsr .loword(nextSlot)
+    cpy #count*32
+    bcc scan
+.endmacro
+finishRound:
+    clearExpired heroes,9
+    clearExpired enemies,5
+    ldy #0
+@restore:
+    lda $17c6,y
+    sta $0140,y
+    iny
+    cpy #12
+    bcc @restore
+    ldy $17d3
+    sty $33
+    ldy $17d5
+    sty $35
+    stz $15e8
+    ldy #$8000
+    sty $0738
+    lda #7
+    sta $073a
+    stz $071b
+    jsl $0091bd
+    lda #$82
+    sta $24
+    rtl
+.assert * = $0597c9, error, "round boundary size changed"
+
+.segment "GOHAN_CHECK"
+.org $05ac26
+checkGohan:
+    lda gohanState
+    and #$c0
+    sta gohanState
+    beq @find
+@done:
+    rts
+@find:
+    lda #gohanType
+    jsr .loword(findHero)
+    bne @done
+    lda heroes+24,y
+    bpl @done
+    tyx
+    lda heroes+2,x
+    cmp #11
+    bcc @power
+    lda gohanState
+    ora #$10
+    sta gohanState
+@power:
+    rep #$20
+    .a16
+    lda heroes+7,x
+    sta $17ea
+    sep #$20
+    .a8
+    lda heroes+9,x
+    sta $17ec
+    lda #10
+    sta $17ed
+    stz $17ee
+    jsl multiply24by16
+    ldy #0
+    lda $17f2
+    ora $17f3
+    bne @allies
+@enemy:
+    lda enemies,y
+    and #$40
+    beq @next
+    rep #$20
+    .a16
+    lda enemies+7,y
+    sec
+    sbc $17ef
+    sep #$20
+    .a8
+    lda enemies+9,y
+    sbc $17f1
+    bcs @outmatched
+@next:
+    jsr .loword(nextSlot)
+    cpy #5*32
+    bcc @enemy
+    bra @allies
+@outmatched:
+    lda gohanState
+    ora #1
+    sta gohanState
+@allies:
+    ldy #0
+    rep #$20
+    .a16
+@ally:
+    lda heroes,y
+    and #$40
+    beq @advance
+    lda heroes+3,y
+    cmp #20
+    bcs @advance
+    asl
+    sta $00
+    asl
+    asl
+    bcs @advance
+    adc $00
+    bcs @advance
+    cmp heroes+10,y
+    bcc @danger
+@advance:
+    tya
+    clc
+    adc #32
+    tay
+    cpy #9*32
+    bcc @ally
+    sep #$20
+    .a8
+    rts
+@danger:
+    sep #$20
+    lda gohanState
+    ora #2
+    sta gohanState
+    rts
+.assert * = $05acde, error, "Gohan check size changed"
+
+.segment "FIND_FIGHTER"
+.org $05ae95
+.macro findIdentity roster, count
+    .local scan, advance, done
+    sta $00
+    ldy #0
+scan:
+    lda roster,y
+    and #$40
+    beq advance
+    lda roster+1,y
+    jsr .loword(fighterType)
+    cmp $00
+    beq done
+advance:
+    jsr .loword(nextSlot)
+    cpy #count*32
+    bcc scan
+    lda #$ff
+done:
+    rts
+.endmacro
+findHero:
+    findIdentity heroes,9
+findEnemy:
+    findIdentity enemies,5
+.assert * = $05aed7, error, "fighter search size changed"
+
+.segment "GOHAN_TURN"
+.org $05860a
+gohanTurn:
+    lda flags
+    and #1
+    bne @attack
+    lda $1401
+    jsr .loword(fighterType)
+    cmp #gohanType
+    bne @attack
+    lda gohanState
+    cmp #$40
+    bcs @attack
+    and #3
+    beq @attack
+    lda gohanState
+    and #$10
+    bne @power
+    lda gohanState
+    ora #$80
+    sta gohanState
+    jsr .loword(clearEffects)
+    ldy #fearMessage
+    jsl $0593a9
+    jmp $86de
+@power:
+    lda gohanState
+    ora #$40
+    sta gohanState
+    ldy #powerMessage
+    jsl $0593a9
+@attack:
+    jsl techniqueBonus
+    lda result
+    sta $14d3
+    stz $14d4
+.assert * = $05865d, error, "Gohan turn size changed"
+
+.segment "CLEAR_EFFECTS"
+.org $05871d
+clearEffects:
+    stz $1507
+    stz $1517
+    stz $1560
+    stz $1568
+    rts
+
+.segment "GOHAN_RESUME"
+.org $058dae
+    jsl $059488
+    ldy $14e4
+    cpy #powerMessage
+    bne finishTurn
+    lda #2
+    sta $ab
+    jmp $8887
+finishTurn:
+    jmp $9c57
+
 .segment "DECIMAL"
 .org $06e969
 .macro extractPlace place, dest, high

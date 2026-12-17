@@ -2281,6 +2281,22 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
           if(stage == 10) {
             CHECK(waves == (delay == 32 ? 4 : 3));
             CHECK(game->event.partyCount == 1 && fight->heroes[0].type == F_GOKU57);
+            if(delay == 2) {
+              /* Immediate Auto can afford Kaioken. Waiting three frames
+               * changes later card draws and exercises its low-Ki fallback. */
+              static FieldGame immediate;
+              immediate = *game;
+              for(unsigned i = 0; i < 20; i++) {
+                bool choosing = immediate.battle.encounter.phase == ENTER_COMMANDS;
+                CHECK(step_field_game(&immediate,choosing ? action : confirm));
+                if(immediate.battle.last.transformed) break;
+              }
+              CHECK(immediate.battle.last.transformed && immediate.battle.last.move.id == 0x33);
+              for(unsigned i = 0; i < 3; i++) CHECK(step_field_game(game,wait));
+            } else if(delay == 4) {
+              /* This branch needs the winning hand to reach Namek. */
+              for(unsigned i = 0; i < 2; i++) CHECK(step_field_game(game,wait));
+            }
             survivors = game->event.roster.departingCount;
             for(unsigned i = 0; i < survivors; i++) order[i] = game->event.roster.departing[i].path;
             CHECK(returned == (delay && delay != 32));

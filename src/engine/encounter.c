@@ -431,6 +431,31 @@ static bool prepare_move(Encounter *b, TacticalView *view, bool enemyActs,
   return true;
 }
 
+/* Check at the start of the round, before any fighter can change HP.
+ * Gohan must have a card. An injured ally need not have one. */
+static GohanReaction plan_gohan_reaction(const Encounter *b) {
+  if(b->gohan != GOHAN_NONE) return GOHAN_NONE;
+  const Hero *gohan = NULL;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &b->heroes[i];
+    if(!hero_available(hero) || b->rules.catalog->types[hero->type].identity != F_GOHAN) continue;
+    if(b->round.allies[i].state == UNCOMMITTED) return GOHAN_NONE;
+    gohan = hero;
+    break;
+  }
+  if(!gohan) return GOHAN_NONE;
+  GohanReaction reaction = gohan->level < 11 ? GOHAN_FEAR : GOHAN_POWER;
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    const Enemy *enemy = &b->enemies.slots[i];
+    if(enemy->present && enemy->power >= 10*gohan->power) return reaction;
+  }
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &b->heroes[i];
+    if(hero_available(hero) && hero->hp < 20 && 10*hero->hp < hero->maxHp) return reaction;
+  }
+  return GOHAN_NONE;
+}
+
 static bool plan_moves(Encounter *b, RandomStreams *rng) {
   TacticalView view = {.enemyCount=b->enemies.count, .previousMask=b->previousMask};
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) view.enemyPower[i] = b->enemies.slots[i].power;
@@ -450,6 +475,7 @@ static bool plan_moves(Encounter *b, RandomStreams *rng) {
   for(unsigned i = 0; i < ENEMY_SLOTS; i++)
     if(b->round.enemies[i].state == READY_TO_ACT &&
        !prepare_move(b, &view, true, i, rng, &b->orders.enemies[i])) return false;
+  b->orders.gohan = plan_gohan_reaction(b);
   b->orders.ready = true;
   return true;
 }
@@ -772,6 +798,20 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     out->hit.hp = enemyActs ? hero->hp : enemy->hp;
     return true;
   }
+  /* Consume the reaction only when Gohan gets to act. Fear costs this
+   * action. The strength boost applies for the rest of the battle. */
+  bool gohan = stats->identity == F_GOHAN;
+  if(!enemyActs && gohan && b->orders.gohan != GOHAN_NONE) {
+    out->gohan = b->gohan = b->orders.gohan;
+    b->orders.gohan = GOHAN_NONE;
+    if(out->gohan == GOHAN_FEAR) {
+      out->skipped = true;
+      out->moreTargets = false;
+      turn->state = ALREADY_ACTED;
+      out->hit.hp = enemy->hp;
+      return true;
+    }
+  }
   if(!out->moreTargets) turn->state = ALREADY_ACTED;
   /* A casualty can change Goku's form between command selection and
    * his turn. A pending Kaioken can no longer replace Super Saiyan. */
@@ -820,6 +860,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
    * defense card keeps its full rank on the opening strike. */
   if(gravity_group(b->group)) strike.attackNumber = 0;
   strike.attacker.strength = out->move.strength;
+  strike.doubleStrength = !enemyActs && gohan && b->gohan == GOHAN_POWER;
   strike.halveDefense = out->move.id == 0x21;
   strike.weakenDefense = out->move.id &&
     (target->kind == GROUP_DISABLE || target->kind == HIT_DISABLE);
@@ -935,6 +976,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
       .attacker=strike.target, .target=strike.attacker, .useDefenseCard=true,
       .attackNumber=record_target(&b->sequence, !enemyActs, actor)
     };
+    counter.doubleStrength = enemyActs && gohan && b->gohan == GOHAN_POWER;
     counter.attacker.strength = b->rules.moves[enemyActs ? hero->type : enemy->type].entries[0].strength;
     out->reactionDamage = calculate_damage(&counter);
     if(enemyActs && b->group == 5)

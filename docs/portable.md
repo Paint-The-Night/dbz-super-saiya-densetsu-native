@@ -3666,6 +3666,33 @@ checks both calculations and both HP changes. The escape replay expects
 zero of each. The accuracy, follow-up and counter decisions are
 verified separately from the damage formula.
 
+### Gohan’s fear and hidden power
+
+At the start of a round, $05:AC26 finds the first available hero
+with Gohan’s base identity. He needs a committed card. Either of
+these conditions can trigger a reaction.
+
+- A present enemy has at least ten times Gohan’s battle power.
+- A living party member, including Gohan, has fewer than 20 HP and
+  less than one tenth of maximum HP. For example, 10 of 100 HP is
+  safe while 10 of 101 HP triggers the check.
+
+The game waits for Gohan’s own action before showing the message.
+Below level 11 he loses that action to fear (bank 1, line $EE).
+At level 11 or higher he unleashes his hidden power (line $EF) and
+continues the attack. The bonus doubles his attack strength after
+technique bonuses, including on follow-ups and counters. The final
+damage still depends on the defender. Either reaction prevents a
+second announcement in the same battle. Starting a new encounter
+clears the effect. The separate Gohan card in the Raditz fight
+does not use this rule.
+
+The CPU test checks 2,100 combinations including alternate forms,
+missing cards, power overflow and both HP thresholds. The encounter
+test follows each outcome through a second round. The portable
+battle panel reports the reaction in English. The original message
+animation is still pending.
+
 ### Single-target AI
 
 The encounter chooses targets for enemies and for heroes in automatic

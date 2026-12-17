@@ -18,7 +18,10 @@ typedef struct {
   bool groupAttack, transform;
 } PlannedMove;
 
+typedef enum { GOHAN_NONE, GOHAN_FEAR, GOHAN_POWER } GohanReaction;
+
 typedef struct {
+  GohanReaction gohan;
   PlannedMove heroes[ALLY_SLOTS], enemies[ENEMY_SLOTS];
   bool ready;
 } RoundOrders;
@@ -34,6 +37,7 @@ typedef struct {
 typedef struct {
   BattleRules rules;
   RaditzFight raditz;
+  GohanReaction gohan; /* Reaction already used in this encounter. */
   BattlePhase phase;
   BattleOpening opening;
   EscapeRule storyEscape;
@@ -87,6 +91,7 @@ typedef struct {
   unsigned target;
   bool moreTargets, skipped;
   bool gohanAttack, grabbed, struggle, gokuFell;
+  GohanReaction gohan; /* Announcement on this turn only. */
   unsigned sharedDamage;
   unsigned disableTurns;
   ResolvedMove move;

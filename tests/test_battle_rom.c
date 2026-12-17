@@ -70,6 +70,19 @@ static void run_with_x(unsigned routine, uint16_t x) {
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x05ac26 && cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
+    if(entry == 0x05860a) {
+      if(pc == 0x058651) return;
+      if(pc == 0x0593a9) {
+        /* The message routine starts by saving Y. Stop before drawing. */
+        lakesnes_cpu_runOpcode(&cpu);
+        return;
+      }
+    }
+    if(entry == 0x058db2 && (pc == 0x058887 || pc == 0x059c57)) {
+      CHECK((pc == 0x058887) == (ram[0x14e4] == 0xef));
+      return;
+    }
     if(entry == 0x0096a9 && pc == 0x0096e7) return;
     if(entry == 0x02d428 && pc == 0x03f300) return; /* Separate Saiyan arrival check. */
     if(entry == 0x02d289 && (pc == 0x02d2cb || pc == 0x02d2e4)) {
@@ -1667,7 +1680,9 @@ static void test_experience(void) {
       ram[0xe01 + 32*slot] = type;
       ram[0x14c5] = 32 * slot;
       put24(0x14f3, 0xdeadbe);
+      ram[0x14ea] = 0xc0;
       run(0x059701);
+      CHECK(!ram[0x14ea]);
       run(0x1d8c33);
       put24(0x14f3, 0xfffffe);
       run(0x1d8c33);
@@ -1801,6 +1816,58 @@ static void put_member(unsigned p, Hero hero) {
   ram[p+14] = hero.rating;
   put24(p+15, hero.experience);
   ram[p+28] = hero.path;
+}
+
+/* The round scan and the later turn check are separate. Use the
+ * original message selection to tell fear from the strength boost. */
+static void test_gohan_reaction(void) {
+  const unsigned forms[] = {F_GOHAN,F_GOHAN16,F_GOHAN63,F_GOHAN66,F_GOHAN76,F_GOHAN77,F_GOKU};
+  const unsigned powers[][2] = {
+    {400,3999}, {400,4000}, {400,4001}, {1677721,0xffffff}, {1677722,0xffffff}
+  };
+  const unsigned health[][2] = {
+    {10,100}, {10,101}, {19,191}, {20,255}, {0,100}
+  };
+  BattleRules rules = battle_rules(&check.assets);
+  for(unsigned form = 0; form < sizeof forms/sizeof forms[0]; form++)
+    for(unsigned level = 10; level <= 11; level++)
+      for(unsigned p = 0; p < sizeof powers/sizeof powers[0]; p++)
+        for(unsigned h = 0; h < sizeof health/sizeof health[0]; h++)
+          for(unsigned state = 0; state < 6; state++) {
+            memset(ram,0,sizeof ram);
+            type = forms[form];
+            Encounter b = {.rules=rules,.phase=TAKING_TURNS};
+            unsigned slot = (p+2*h)%ALLY_SLOTS;
+            unsigned other = (slot+1)%ALLY_SLOTS;
+            unsigned foe = (p+h)%ENEMY_SLOTS;
+            b.heroes[slot] = (Hero){.active=true,.type=type,.level=level,.hp=100,.maxHp=100,
+                                    .power=powers[p][0],.path=PATH_GOHAN};
+            b.heroes[other] = (Hero){.active=true,.type=F_PICCOLO,.hp=health[h][0],
+                                     .maxHp=health[h][1],.withdrawn=state == 5};
+            put_member(0xb00+32*slot,b.heroes[slot]);
+            put_member(0xb00+32*other,b.heroes[other]);
+            if(state != 1) {
+              b.round.allies[slot] = (Initiative){{4,2,3},0,READY_TO_ACT};
+              ram[0xb18+32*slot] = 0x80;
+            }
+            b.enemies.slots[foe] = (Enemy){.present=state != 2,.power=powers[p][1]};
+            ram[0xe00+32*foe] = state == 2 ? 0 : 0x40;
+            put24(0xe07+32*foe,powers[p][1]);
+            if(state == 3) b.gohan = GOHAN_POWER;
+            if(state == 4) b.gohan = GOHAN_FEAR;
+            ram[0x14ea] = state == 3 ? 0x51 : state == 4 ? 0x82 : 3;
+            RandomStreams rng = {0};
+            CHECK(prepare_round_moves(&b,&rng));
+            run(0x05ac26);
+            ram[0x1401] = type;
+            run(0x05860a);
+            unsigned message = ram[0x14e4];
+            CHECK(message == (b.orders.gohan == GOHAN_POWER ? 0xef :
+                              b.orders.gohan == GOHAN_FEAR ? 0xee : 0));
+            if(message) run(0x058db2);
+            CHECK(!!(ram[0x14ea]&0x40) == (b.gohan == GOHAN_POWER || b.orders.gohan == GOHAN_POWER));
+            CHECK(!!(ram[0x14ea]&0x80) == (b.gohan == GOHAN_FEAR || b.orders.gohan == GOHAN_FEAR));
+          }
 }
 
 static void compare_member(unsigned p, Hero hero) {
@@ -3163,6 +3230,7 @@ int main(int argc, char **argv) {
   test_impacts();
   test_damage_arithmetic();
   test_amount_text();
+  test_gohan_reaction();
   test_technique_bonus();
   test_damage();
   test_goku_return_time();

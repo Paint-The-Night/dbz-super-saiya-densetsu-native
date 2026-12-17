@@ -154,16 +154,22 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:844E–847A | 02844E–02847A | 45 | reactions.s, continue an unfinished group attack |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
 | $05:8560–8583 | 028560–028583 | 36 | reactions.s, switch both background pages for the next pair |
+| $05:860A–865C | 02860A–02865C | 83 | reactions.s, trigger fear or hidden power on Gohan’s turn |
+| $05:871D–8729 | 02871D–028729 | 13 | reactions.s, clear the effect slots |
 | $05:8B36–8B4C | 028B36–028B4C | 23 | reactions.s, skip reactions for group attacks |
+| $05:8DAE–8DC3 | 028DAE–028DC3 | 22 | reactions.s, resume the attack or end the turn after Gohan’s message |
 | $05:8E38–8E73 | 028E38–028E73 | 60 | training.s, ship victory and level display |
 | $05:96E2–96EC | 0296E2–0296EC | 11 | reactions.s, advance to the next fighter slot |
+| $05:9701–97C8 | 029701–0297C8 | 200 | reactions.s, reset battle state, record initial enemies and expire turn effects |
 | $05:9C81–9CAE | 029C81–029CAE | 46 | reactions.s, clear group mode after the last strike |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
 | $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
 | $05:AA2A–AA83 | 02AA2A–02AA83 | 90 | reactions.s, start or continue a group attack |
 | $05:AC03–AC25 | 02AC03–02AC25 | 35 | raditz.s, prepare Goku’s hold |
+| $05:AC26–ACDD | 02AC26–02ACDD | 184 | reactions.s, check Gohan’s level, enemy power and party HP |
 | $05:AD9D–ADC6 | 02AD9D–02ADC6 | 42 | reactions.s, load the actor and reuse a selected group target |
 | $05:ADC7–AE94 | 02ADC7–02AE94 | 206 | reactions.s, resolve the target and load the active fighters |
+| $05:AE95–AED6 | 02AE95–02AED6 | 66 | reactions.s, find a fighter by base identity on either side |
 | $05:AF59–B009 | 02AF59–02B009 | 177 | reactions.s, select a basic attack and apply overrides |
 | $05:B19D–B20D | 02B19D–02B20D | 113 | reactions.s, mark techniques that target the whole party |
 | $05:B572–B593 | 02B572–02B593 | 34 | reactions.s, fighter type and school bonus eligibility |
@@ -325,7 +331,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 11,600 bytes of assembled code and local tables, 60
+The output contains 12,168 bytes of assembled code and local tables, 60
 header and vector bytes, and 613,375 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

@@ -1,4 +1,5 @@
 #include "engine/encounter.h"
+#include "engine/roster.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -112,6 +113,50 @@ static void test_next_round(void) {
   CHECK(!battle.orders.ready);
   confirm_default(&battle);
   CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ENEMY_TURN);
+}
+
+static void test_gohan_turns(void) {
+  EnemyType fighters[] = {types[0],types[1]};
+  fighters[0].identity = F_GOHAN;
+  EnemyCatalog roster = {.types=fighters,.typeCount=2};
+  BattleRules custom = rules;
+  custom.catalog = &roster;
+  EnemyParty party = {.count=1,.slots={rival}};
+  PlayerHand hand = {.count=1,.cards={{5,2,3}}};
+  BattleCard cards[ENEMY_SLOTS] = {rival.card};
+  TurnInput input = {.blockReactions=true};
+  for(unsigned level = 10; level <= 11; level++) {
+    Hero heroes[ALLY_SLOTS] = {hero};
+    heroes[0].level = level;
+    Encounter battle;
+    RandomStreams rng = {0};
+    CHECK(begin_encounter(&battle,custom,0,heroes,&party,&hand));
+    GohanReaction reaction = level == 10 ? GOHAN_FEAR : GOHAN_POWER;
+    for(unsigned round = 0; round < 2; round++) {
+      if(round) CHECK(begin_round(&battle,&hand,cards));
+      confirm_default(&battle);
+      /* Danger is sampled during planning, even if HP recovers by
+       * the time the turn starts. It cannot trigger twice. */
+      battle.heroes[0].hp = 9;
+      CHECK(prepare_round_moves(&battle,&rng));
+      battle.heroes[0].hp = 100;
+      TurnResult result;
+      CHECK(play_turn(&battle,&rng,input,&result));
+      CHECK(result.actor.side == ALLY_TURN && battle.gohan == reaction);
+      CHECK(result.gohan == (round ? GOHAN_NONE : reaction));
+      if(!round && reaction == GOHAN_FEAR) {
+        CHECK(result.skipped && result.hit.hp == rival.hp && !battle.sequence.count);
+        CHECK(!result.followedUp && !result.countered && !result.moreTargets);
+      } else {
+        Strike strike = {.attacker=result.accuracy.attacker,.target=result.accuracy.target,
+                         .attackNumber=1,.doubleStrength=reaction == GOHAN_POWER};
+        CHECK(!result.skipped && result.damage.damage == calculate_damage(&strike).damage);
+        CHECK(result.hit.hp < rival.hp);
+      }
+      CHECK(play_turn(&battle,&rng,input,&result) && result.actor.side == ENEMY_TURN);
+      CHECK(play_turn(&battle,&rng,input,&result) && result.actor.side == ROUND_OVER);
+    }
+  }
 }
 
 static void test_technique_strength(void) {
@@ -569,6 +614,7 @@ int main(void) {
   test_enemy_group();
   test_auto();
   test_enemy_tactics();
+  test_gohan_turns();
   test_technique_strength();
   test_counter();
   test_failed_reward();

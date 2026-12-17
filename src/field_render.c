@@ -284,6 +284,9 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     else if(t->struggle) snprintf(line, sizeof line, "RADITZ STRUGGLES   GOKU LOSES %u HP", t->damage.damage);
     else if(t->sharedDamage) snprintf(line, sizeof line, "RADITZ LOSES %u HP   GOKU LOSES %u HP",
                                       t->damage.damage, t->sharedDamage);
+    else if(t->gohan == GOHAN_FEAR) strcpy(line, "GOHAN IS TOO SCARED TO ATTACK");
+    else if(t->gohan == GOHAN_POWER)
+      snprintf(line, sizeof line, "GOHAN UNLEASHES HIS POWER   %u DAMAGE", t->damage.damage);
     else if(t->skipped) snprintf(line, sizeof line, "%s   TURN SKIPPED", name);
     else if(gravity && classify_impact(t->score, t->damage) != DEAL_DAMAGE)
       snprintf(line, sizeof line, "%s   MISS", name);
