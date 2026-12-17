@@ -55,7 +55,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(!gravity_group(group) && foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
   }
   b->held = game->field.player.facing;
-  b->meleeFrames = b->impactFrames = b->landingFrames = b->closeUpFrames = 0;
+  b->meleeFrames = b->impactFrames = b->landingFrames = b->closeUpFrames = b->rushFrames = 0;
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
   return true;
 }
@@ -192,7 +192,19 @@ static bool execute_turn(FieldGame *game) {
     unsigned fighter = actor.side == ALLY_TURN ? b->encounter.heroes[actor.slot].type :
                                                 b->encounter.enemies.slots[actor.slot].type;
     b->closeUp = battle_flyer(fighter);
-    if(b->closeUp != FLYER_COUNT) b->closeUpFrames = FOLLOW_UP_FRAMES;
+    if(b->closeUp != FLYER_COUNT) {
+      b->closeUpFrames = FOLLOW_UP_FRAMES;
+      /* The enemy rush has its own camera and palette timing. */
+      unsigned slot = b->last.target;
+      if(!action && actor.side == ALLY_TURN && b->last.reactionDamage.grade >= 2 && slot < ENEMY_SLOTS) {
+        unsigned target = b->encounter.enemies.slots[slot].type;
+        if(can_draw_follow_rush(fighter,target)) {
+          b->rushActor = fighter;
+          b->rushTarget = target;
+          b->rushFrames = b->last.reactionHit.defeated ? FOLLOW_KO_FRAMES : FOLLOW_RUSH_FRAMES;
+        }
+      }
+    }
   }
   return true;
 }
@@ -203,12 +215,13 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   game->tick++;
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
-  if(b->meleeFrames || b->impactFrames || b->landingFrames || b->closeUpFrames) {
-    if(controls.interact || controls.leave) b->meleeFrames = b->impactFrames = b->landingFrames = b->closeUpFrames = 0;
+  if(b->meleeFrames || b->impactFrames || b->landingFrames || b->closeUpFrames || b->rushFrames) {
+    if(controls.interact || controls.leave) b->meleeFrames = b->impactFrames = b->landingFrames = b->closeUpFrames = b->rushFrames = 0;
     else if(b->meleeFrames) b->meleeFrames--;
     else if(b->impactFrames) b->impactFrames--;
     else if(b->landingFrames) b->landingFrames--;
-    else b->closeUpFrames--;
+    else if(b->closeUpFrames) b->closeUpFrames--;
+    else b->rushFrames--;
     if(!controls.interact) return true;
   }
   if(!controls.interact && !controls.autoFight && !controls.escape) advance_wait(&b->rng);

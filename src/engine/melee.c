@@ -331,8 +331,20 @@ bool can_draw_melee(const MeleeScene *scene) {
   return supports_poses(actor,path,true,false) && supports_poses(target,path,false,pursuit_dodge(scene->move));
 }
 
-static bool paint_pose(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
-                       bool flip, bool tumble, bool reverse, unsigned columns) {
+/* The knockout flash turns outlines white and adds 15 to each
+ * five-bit component, saturating at full intensity. */
+static unsigned flash_color(unsigned color) {
+  if(!color) return 0x7fff;
+  unsigned bright = 0;
+  for(unsigned shift = 0; shift < 15; shift += 5) {
+    unsigned channel = (color>>shift & 31)+15;
+    bright |= (channel < 31 ? channel : 31)<<shift;
+  }
+  return bright;
+}
+
+static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
+                           bool flip, bool tumble, bool reverse, unsigned columns, bool bright) {
   if(fighter >= REV1_ENEMIES) return false;
   FighterSprite sprite = fighter_sprites[fighter];
   const PoseLayout *layout = fighter_pose_layout(sprite.sheet,slot);
@@ -350,11 +362,18 @@ static bool paint_pose(uint8_t screen[][256][3], unsigned fighter, unsigned slot
         unsigned ink = tiles[i][tumble ? 7-v : v][flip ? 7-u : u];
         if(!ink || x+u < 0 || x+u >= 256 || y+v < 1 || y+v >= 168) continue;
         unsigned column = reverse ? 255-x-u : x+u;
-        if(columns & (1u << (column%4)))
-          color_pixel(screen[y+v][column],fighter_colors[sprite.colors][ink]);
+        if(columns & (1u << (column%4))) {
+          unsigned color = fighter_colors[sprite.colors][ink];
+          color_pixel(screen[y+v][column],bright ? flash_color(color) : color);
+        }
       }
   }
   return true;
+}
+
+static bool paint_pose(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
+                       bool flip, bool tumble, bool reverse, unsigned columns) {
+  return paint_pose_lit(screen,fighter,slot,left,top,flip,tumble,reverse,columns,false);
 }
 
 /* The guard leads the strike by two frames. Each fighter holds the
@@ -803,8 +822,8 @@ const uint16_t rush_colors[AURA_COLORS][3][4] = {
 
 /* The upper half of the rush follows the fighter. Mirror it below the
  * flight path and extend its last column to the trailing screen edge. */
-static void rush_aura(uint8_t screen[][256][3], unsigned fighter, bool reverse,
-                      unsigned phase, int front, int width) {
+static void rush_aura_at(uint8_t screen[][256][3], unsigned fighter, bool reverse,
+                        unsigned phase, int front, int width, unsigned top) {
   if(fighter >= REV1_ENEMIES) return;
   unsigned sheet = fighter_sprites[fighter].sheet;
   AuraColor aura = GOLD_AURA;
@@ -824,8 +843,13 @@ static void rush_aura(uint8_t screen[][256][3], unsigned fighter, bool reverse,
       unsigned v = y < 32 ? y : 63-y;
       unsigned tile = upper[v/8][u < 120 ? u/8 : 14];
       char ink = meleeEffects[tile][v%8][u%8];
-      if(ink != '.') color_pixel(screen[80+y][reverse ? 255-x : x],palette[ink-'A'+1]);
+      if(ink != '.') color_pixel(screen[top+y][reverse ? 255-x : x],palette[ink-'A'+1]);
     }
+}
+
+static void rush_aura(uint8_t screen[][256][3], unsigned fighter, bool reverse,
+                      unsigned phase, int front, int width) {
+  rush_aura_at(screen,fighter,reverse,phase,front,width,80);
 }
 
 /* The aura advances in two-tile increments. Its color cycle slows to
@@ -1590,4 +1614,95 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
                        age == 1 || age == 2 || age == 6 || age == 7);
   } else spark(screen,tick,target,reverse,scene->move);
   return status_panel(screen,font,scene);
+}
+
+/* Speed lines advance sixteen pixels per step. Each cut resets the
+ * horizontal position. Loading a pose occasionally holds the scroll. */
+static unsigned rush_scroll(unsigned tick) {
+  if(tick < 17) return 0;
+  if(tick < 60) return (tick-16)*16;
+  if(tick < 129) {
+    unsigned steps = tick-60+1-(tick >= 61)-(tick >= 82)-(tick >= 85)-(tick >= 116)-(tick >= 121);
+    return (steps+1)*16;
+  }
+  if(tick <= 130 || tick >= 146) return 128;
+  return 128+(tick-130)*16;
+}
+
+static void rush_backdrop(uint8_t screen[][256][3], unsigned tick, bool reverse) {
+  static const uint16_t gradient[2][9] = {
+    {0x005,0x009,0x010,0x013,0x056,0x0b8,0x0da,0x11d,0x15f},
+    {0x005,0x005,0x005,0x009,0x00e,0x015,0x099,0x0fd,0x15f}
+  };
+  /* Start and length in eight-pixel tiles. Long streaks wrap around. */
+  static const uint8_t streaks[21][2] = {
+    {1,12},{18,12},{4,17},{0,9},{7,13},{27,19},{7,13},{26,14},
+    [16]={0,10},{29,11},{5,13},{19,23},{16,12}
+  };
+  unsigned scroll = rush_scroll(tick);
+  unsigned phase = tick < 19 ? 0 : tick-19-(tick >= 61)-(tick >= 82)-(tick >= 85)-
+                   (tick >= 116)-(tick >= 121)-(tick >= 130);
+  bool dim = tick >= 19 && tick < 178 && phase%8 < 4;
+  memset(screen[0],0,sizeof screen[0]);
+  for(unsigned y = 1; y < 168; y++) {
+    unsigned row = y/8;
+    unsigned band = row < 8 ? 8-row : row < 16 ? 0 : row-15;
+    unsigned color = tick < 15 ? 0x7e45 : gradient[dim][band];
+    unsigned left = streaks[row][0]*8, length = streaks[row][1]*8;
+    for(unsigned x = 0; x < 256; x++) {
+      bool line = tick >= 15 && y%8 == 3 && (x+scroll-left)%256 < length;
+      color_pixel(screen[y][reverse ? 255-x : x],line ? 0x6198 : color);
+    }
+  }
+}
+
+bool can_draw_follow_rush(unsigned actor, unsigned target) {
+  if(actor >= REV1_ENEMIES || target >= REV1_ENEMIES ||
+     !fighter_sprites[actor].colors || !fighter_sprites[target].colors) return false;
+  unsigned attack = fighter_sprites[actor].sheet, guard = fighter_sprites[target].sheet;
+  return fighter_pose_layout(attack,2) && fighter_pose_layout(guard,0) &&
+         fighter_pose_layout(guard,3) && fighter_pose_layout(guard,4);
+}
+
+/* The first pass crosses the whole screen. On the second the attacker
+ * stops just short of the defender while the tail keeps flashing. */
+bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, unsigned actor, unsigned target,
+                      bool reverse, unsigned tick) {
+  if(!screen || !font || tick >= FOLLOW_KO_FRAMES || actor >= REV1_ENEMIES || target >= REV1_ENEMIES)
+    return false;
+  rush_backdrop(screen,tick,reverse);
+  bool flyby = tick >= 17 && tick < 60;
+  bool strike = tick >= 86 && tick < 131;
+  int x = 170;
+  if(flyby || strike) {
+    unsigned age = flyby ? tick-17 : tick-86;
+    x = -55+9*(int)age;
+    if(strike && x > 170) x = 170;
+    if(tick < 129) {
+      unsigned phase = age+2-(tick >= 116)-(tick >= 121);
+      int front = x+47;
+      int width = front < 185 ? 176 : (front+7)/16*16;
+      rush_aura_at(screen,actor,reverse,phase,front,width,64);
+    }
+  }
+  if(tick >= 62 && tick < 129) {
+    int left = tick < 117 ? 184 : 193+9*(int)(tick-117-(tick >= 121));
+    unsigned slot = tick < 117 ? 0 : tick < 122 ? 4 : 3;
+    if(!paint_pose(screen,target,slot,left,96,true,false,reverse,15)) return false;
+  } else if(tick >= 131) {
+    int left = tick < 148 ? -31+9*(int)(tick-131) : 122;
+    if(tick >= 149 && tick < 167 && (tick-149)%4 < 2) left += 2;
+    /* A defeated opponent disappears two columns at a time. */
+    static const uint8_t fade[] = {15,5,15,5,10,5,10,5,0,5,0,1,0,1};
+    unsigned step = tick < FOLLOW_RUSH_FRAMES ? 0 : (tick-FOLLOW_RUSH_FRAMES)/2;
+    if(step < COUNT(fade) && fade[step] &&
+       !paint_pose_lit(screen,target,3,left,96,true,false,reverse,fade[step],step%8 >= 2 && step%8 < 6)) return false;
+  }
+  if((flyby || strike) && !paint_pose(screen,actor,2,x,96,false,false,reverse,15)) return false;
+  if(tick >= 83 && tick < 100) surprise_mark(screen,reverse ? 72 : 168,56);
+  if(tick >= 117 && tick < 126) {
+    unsigned age = tick-117;
+    contact_flash(screen,target,reverse,10,192,96,age%5 == 1 || age%5 == 2);
+  }
+  return follow_rush_panel(screen,font,actor,target,reverse,tick);
 }

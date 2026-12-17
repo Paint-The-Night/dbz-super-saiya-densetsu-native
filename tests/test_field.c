@@ -4326,6 +4326,25 @@ static void test_field_battles(void) {
   state->allyTarget = false;
   state->impact.view = EARTH_WATER;
   state->last.damage.damage = 0;
+  /* The second pass starts after Goku's close-up. Compare the flight
+   * separately from the knockout so either outcome can end the shot. */
+  CHECK(can_draw_follow_rush(F_GOKU,F_KAIWAREMAN));
+  CHECK(!can_draw_follow_rush(REV1_ENEMIES,F_KAIWAREMAN));
+  CHECK(!can_draw_follow_rush(F_GOKU,REV1_ENEMIES));
+  TurnResult beforeRush = state->last;
+  state->last.actor.side = ALLY_TURN;
+  state->rushActor = F_GOKU;
+  state->rushTarget = F_KAIWAREMAN;
+  state->last.reactionHit.defeated = false;
+  state->rushFrames = FOLLOW_RUSH_FRAMES;
+  check_sequence(&game,FOLLOW_RUSH_FRAMES,
+    "200e295cdd2fe63c550972f623b6c0b8a6b84883bbec8835cf6bf156c43a1281");
+  state->last.reactionHit.defeated = true;
+  state->rushFrames = FOLLOW_KO_FRAMES;
+  check_sequence(&game,FOLLOW_KO_FRAMES,
+    "2bcade265befbe44ec4db9fa6fe9aa4ea7cf495ba1f7855f9d3ec1f51d364e87");
+  CHECK(!state->rushFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
+  state->last = beforeRush;
   unsigned experience = state->party.heroes[0].experience;
   CHECK(step_field_game(&game, confirm) && fight->menu.step == CHOOSE_CARD);
   CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
@@ -4442,8 +4461,12 @@ static void test_field_battles(void) {
             /* tests/follow-up.inputs, frames 5064 through 5149. */
             check_sequence(&game,FOLLOW_UP_FRAMES,
               "810cdc614909c819b45ebbe4e94c07c24277eb28f8d5f61faf06ff67d505730d");
+            if(state->rushFrames) {
+              CHECK(state->rushActor == F_GOKU && render_field_game(&game,screen));
+              CHECK(step_field_game(&game,(FieldControls){.leave=true}));
+            }
           } else CHECK(step_field_game(&game,(FieldControls){.leave=true}));
-          CHECK(!state->closeUpFrames && !memcmp(&before,fight,sizeof before));
+          CHECK(!state->closeUpFrames && !state->rushFrames && !memcmp(&before,fight,sizeof before));
           CHECK(rolls.first == state->rng.first && rolls.second == state->rng.second);
           checked++;
         }

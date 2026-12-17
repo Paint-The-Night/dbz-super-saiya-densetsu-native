@@ -66,6 +66,7 @@ typedef struct {
   bool allyTarget;
   Flyer closeUp;
   unsigned closeUpFrames;
+  unsigned rushFrames, rushActor, rushTarget;
   bool resolved, canUndo, rejected, failedEscape;
   Facing held;
   BattleImage backdrop;

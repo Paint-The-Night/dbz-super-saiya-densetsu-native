@@ -1198,6 +1198,57 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
   return true;
 }
 
+/* The first line types the attacking fighter's name at normal speed.
+ * The defender's name and the last phrase accelerate on the next line. */
+bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned actor,
+                       unsigned target, bool reverse, unsigned tick) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(tick >= 19 && tick < 98) {
+    NameBuffer storage;
+    TextSpan name;
+    unsigned age = tick-19;
+    if(!dialogue_insert(&name,&storage,0x8000|actor) || name.size > 8) return false;
+    unsigned end = 8+name.size;
+    if(name.size > age+1) name.size = age+1;
+    if(!write_card_name(&page,8,24,name)) return false;
+    if(age+8 > end) {
+      static const uint8_t again[] = {0x0e,0x2a,0x19}; /* さらに */
+      unsigned count = age+8-end;
+      page.tiles[24][end] = 0x2409;
+      page.tiles[23][end] = 0x2440;
+      if(count > 1 && !write_card_name(&page,end+2,24,(TextSpan){again,count < 4 ? count-1 : 3})) return false;
+    }
+    if(age >= end-2) {
+      unsigned time = age-(end-2);
+      if(!dialogue_insert(&name,&storage,0x8000|target) || name.size > 8) return false;
+      unsigned column = 8+name.size, delay = name.size/2+1;
+      if(name.size > 2*(time+1)) name.size = 2*(time+1);
+      if(!write_card_name(&page,8,26,name)) return false;
+      if(time >= delay) {
+        static const uint8_t attack[] = {0x4d,0x46,0xbc,0x4a,0xaa}; /* コウゲキだ */
+        unsigned count = 2+3*(time-delay);
+        page.tiles[26][column] = 0x2430;
+        if(!write_card_name(&page,column+2,26,(TextSpan){attack,count < 5 ? count : 5})) return false;
+        if(count > 5) page.tiles[26][column+7] = page.tiles[26][column+8] = 0x2551;
+      }
+    }
+  }
+  if(tick >= 209 && tick < 218) {
+    static const uint8_t defeated[] = {0x27,0x37,0x15,0x0c,0x13}; /* やっつけた */
+    NameBuffer storage;
+    TextSpan name;
+    if(!dialogue_insert(&name,&storage,0x8000|target) || name.size > 8 ||
+       !write_card_name(&page,8,24,name)) return false;
+    unsigned column = 8+name.size, age = tick-209;
+    page.tiles[24][column] = 0x2430;
+    if(!write_card_name(&page,column+2,24,(TextSpan){defeated,age < 5 ? age : 5})) return false;
+    if(age >= 6) page.tiles[24][column+7] = 0x2551;
+    if(age >= 7) page.tiles[24][column+8] = 0x2551;
+  }
+  return draw_result(screen,font,&page,target,tick >= 180,reverse);
+}
+
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
                          unsigned fastAge, bool message, bool allyTarget) {

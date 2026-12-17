@@ -80,13 +80,33 @@ through `return_to_field`, with flight paused at the encounter point.
 A follow-up attack can show the attacker flying toward the camera.
 `battle_flyer` maps 105 fighter records to 45 flight styles or no close-up.
 The C player draws this after resolving both hits. It pauses combat rolls
-until the 86 frames finish, X skips the animation or Z advances the turn.
+until the animation sequence finishes, X skips it or Z advances the turn.
 The field test compares Goku’s entire close-up with frames 5064–5149
 of `tests/follow-up.inputs`. A second test checks seven frames per style against captures
 made by changing the selected style before the original animation loads.
 The angle table determines the direction of entry and how far the attacker
 turns. Seven styles use black speed lines against the bright background.
-The battle results panel still handles counters.
+After the 86-frame close-up, a party member’s basic follow-up at grade
+two or higher continues into a second shot if both fighters have the
+required poses. The attacker crosses the screen twice. On the second
+pass the defender reacts, slides out of view and reappears on the
+other side. The scenery uses a repeating gradient with horizontal
+streaks. The attacker's aura and both sprites use the same art as the
+regular attacks. The text panel inserts the current fighters’ names.
+
+The field test compares all 229 frames of Goku’s rush and knockout
+against frames 5172–5400 of `tests/follow-up.inputs`. It also checks
+the 180-frame opening through the recoil. In a second ROM replay,
+setting the defender’s HP at $1443 to 200 before the follow-up damage
+was applied left 111 HP and produced the same 180 frames. The portable
+player then returns to the results panel for a surviving opponent.
+The knockout adds a flashing fade, the opponent’s portrait and a
+defeat message. Watching or skipping consumes no combat rolls.
+
+The player omits the blank loading interval after the close-up.
+Timing for other fighter pairs remains unverified. Enemy follow-ups
+still end at the close-up because their rush uses a different palette
+and camera timing. The battle results panel still handles counters.
 
 The portable player handles all 16 basic attacks on a miss, a block
 at grade zero or one, and a hit at grade two, three or four. Actions 14 and 15 share a kick with different

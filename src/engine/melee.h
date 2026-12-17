@@ -51,6 +51,10 @@ bool melee_is_guard(MeleeMove move);
 bool melee_is_dodge(MeleeMove move);
 bool melee_has_landing(MeleeMove move);
 unsigned melee_duration(const MeleeScene *scene);
+enum { FOLLOW_RUSH_FRAMES = 180, FOLLOW_KO_FRAMES = 229 };
+bool can_draw_follow_rush(unsigned actor, unsigned target);
+bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, unsigned actor, unsigned target,
+                      bool reverse, unsigned tick);
 bool can_draw_melee(const MeleeScene *scene);
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick);

@@ -222,6 +222,11 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
                         landing_duration(b->landingStage,b->fallingFighter,b->allyTarget)-b->landingFrames);
   if(b->closeUpFrames)
     return render_follow_up(screen,b->closeUp,FOLLOW_UP_FRAMES-b->closeUpFrames);
+  if(b->rushFrames) {
+    unsigned duration = b->last.reactionHit.defeated ? FOLLOW_KO_FRAMES : FOLLOW_RUSH_FRAMES;
+    return draw_follow_rush(screen,&game->font,b->rushActor,b->rushTarget,
+                            b->last.actor.side == ENEMY_TURN,duration-b->rushFrames);
+  }
   BattleImage image = b->backdrop;
   bool gravity = gravity_group(battle->group);
   if(gravity) {

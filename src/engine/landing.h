@@ -132,6 +132,8 @@ unsigned landing_duration(LandingStage stage, unsigned fighter, bool allyTarget)
 bool load_landing_tiles(LandingTiles *tiles);
 bool dodge_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
                  unsigned tick, bool allyTarget, unsigned fast, unsigned clear);
+bool follow_rush_panel(uint8_t screen[][256][3], const TextFont *font, unsigned actor,
+                       unsigned target, bool reverse, unsigned tick);
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
                          unsigned fastAge, bool message, bool allyTarget);
