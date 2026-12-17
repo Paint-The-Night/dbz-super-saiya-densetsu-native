@@ -99,7 +99,9 @@ zero and one, and hits at grades two through four. A fighter with
 at least twice the defender’s effective power can rush forward and
 punch instead. This move works both in flight and on the ground.
 A basic attack against multiple opponents uses a kick for every
-target. Neither side gets a counter or follow-up during that attack.
+target. The camera carries its position into the next shot, including
+when an opponent guards or dodges. Neither side gets a counter or
+follow-up during that attack.
 When a defender blocks a charge, the attacker stops short and a surprise mark appears.
 A blocked launch leaves both fighters high above the clouds.
 On a light hit, the defender slows down and turns upright. A harder flying kick
@@ -130,7 +132,8 @@ a close-up first. Kaiwareman goes straight into the rush. The message
 box shows the damage if the defender survives. A defeated fighter
 flashes and disappears as the knockout message appears. These
 sequences contain bright flashes. X skips the animations and Z advances
-the turn. Victory preserves experience,
+the turn. While damage text prints after a strong group kick, the first
+Z press speeds up the message. Press Z again to advance. Victory preserves experience,
 remaining HP and Ki, and the refilled hand. Defeat restarts this demo.
 
 Two openings northwest of the shop lead into the same cave. Land and
@@ -616,7 +619,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**621,679 bytes come from source.** The build copies 426,897 bytes from
+**621,852 bytes come from source.** The build copies 426,724 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

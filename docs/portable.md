@@ -219,16 +219,40 @@ bit 3 at $0B18 and $1418. Goku uses action 14 on frames 4346 and
 4682. Both Kaiwaremen go from 45 to 8 HP without a reaction.
 The group flag clears on frame 5011.
 
-The portable renderer still resets the camera between targets.
-The first kick starts at frame 4484 and matches 175 of 180 frames.
-The five differences are in the damage panel. For the second kick
-at frame 4828 the sky scroll starts at 96 and changes to 192 instead
-of the first shot’s 256 and 352. Supplying these values separately
-reproduces the upper 168 lines for all 180 frames. The timing of
-the damage text also differs. With four copies of the enemy in
-successive slots, the five kicks start at frames 4484, 4828, 5179,
-5531 and 5883. The top cloud layer advances 96 pixels per kick,
-wrapping every 256 pixels.
+The camera follows the current shot even when the player skips
+the animation. The command at $05:D8DB advances both horizontal
+coordinates by 96 pixels on a hit. At $05:8560 the next shot
+switches to the other 256-pixel page of each 512-pixel background.
+A guard or dodge skips the pan but still switches pages. The ROM
+test checks all 512 starting positions with each of these outcomes.
+
+For five targets, copy the same opponent into all four remaining
+slots. For the ground replay, clear bit zero of $17D2 at $05:AF84
+before each kick. Use the same coastal landscape for both runs.
+The table gives the starting camera position modulo 512 and the
+confirmation tick relative to the first frame of each kick.
+
+| Target | Frame | Scroll before and after contact | Confirm tick |
+| ---: | ---: | ---: | ---: |
+| 1 | 4484 | 256 → 352 | 104 |
+| 2 | 4828 | 96 → 192 | 112 |
+| 3 | 5179 | 448 → 32 | 113 |
+| 4 | 5531 | 288 → 384 | 113 |
+| 5 | 5883 | 128 → 224 | 113 |
+
+The printer responds two frames after the press and holds the complete
+damage phrase for 61 frames. All 1,800 frames of the ten 180-frame
+shots match, including the panel. The comparisons feed the press
+during printing and omit the gaps between shots. The portable player
+uses other confirmation presses to advance the turn.
+
+A separate mixed replay at $05:B9BD sets $14CD to one on the first
+target and clears $14CC on the third. The shots start on frames
+4484, 4774, 5104, 5465 and 5804. The scroll carries through the guard
+and dodge. The second and fifth shots switch page after 179 and 177
+frames in the ROM. The fixed 180-frame player leaves four frames
+on the old page. Some message frames still differ, including the
+text after the guard and dodge.
 
 #### Timing of a single attack
 

@@ -454,9 +454,9 @@ void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
 }
 
 bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick, bool recover) {
+                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick, bool recover, unsigned offset) {
   if(!screen || !coast || !tiles || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
-  unsigned scroll = tick < 33u+reverse ? 256 : 352;
+  unsigned scroll = offset+(tick < 33u+reverse ? 256 : 352);
   for(unsigned y = 0; y < 168; y++) {
     LandscapeRow row = {scroll,y,scroll,(y+344)%256,false};
     paint_landscape_row(screen,y,coast,&stages[stage],coast->shore,row);
@@ -661,7 +661,7 @@ bool draw_pursuit_rise(uint8_t screen[][256][3], const ChaseTiles *coast, Landin
 
 bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse,
-                     unsigned tick, unsigned jump, bool launch, bool kickRun, bool powerStrike, unsigned run) {
+                     unsigned tick, unsigned jump, bool launch, bool kickRun, bool powerStrike, unsigned run, unsigned offset) {
   if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES) return false;
   const SpriteTile *ground = stage == KAI_HOUSE_STAGE ? tiles->lawn : coast->shore;
   unsigned step = tick < 35 ? 0 : tick-35;
@@ -686,7 +686,7 @@ bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const La
     }
     unsigned far = (sky >= 58 ? 0 : 344-6*sky)+y;
     unsigned skyLeft = kickRun && !powerStrike && reverse && y == 79 && (tick == 41 || tick == 45) ? 249 : 256;
-    LandscapeRow row = {left,near,skyLeft,far%256,far < 256};
+    LandscapeRow row = {left+offset,near,skyLeft+offset,far%256,far < 256};
     paint_landscape_row(screen,y,coast,&stages[stage],ground,row);
   }
   int gap = tick < 3 ? 48 : tick < 10 ? 6*(10-(int)tick) : 0;
@@ -698,7 +698,7 @@ bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const La
 }
 
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                      LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick, bool shortLanding) {
+                      LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick, bool shortLanding, unsigned offset) {
   if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES ||
      tick >= LAUNCH_FRAMES || target >= REV1_ENEMIES) return false;
   const LandingArt *art = &stages[stage];
@@ -731,7 +731,7 @@ bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const L
         if(!kaiSky && !earlySplit && step == 9 && y == 47) far = 1+y;
       }
     }
-    LandscapeRow row = {256,near,skyLeft,far%256,far < 256};
+    LandscapeRow row = {256+offset,near,skyLeft+offset,far%256,far < 256};
     paint_landscape_row(screen,y,coast,art,kai ? tiles->lawn : coast->shore,row);
   }
   unsigned sheet = fall_sheet(target);
@@ -1112,7 +1112,7 @@ static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const 
   return true;
 }
 
-static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, unsigned age, unsigned fastAge) {
+static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, unsigned age, unsigned fastAge, bool autoClear) {
   NameBuffer storage;
   TextSpan name;
   if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
@@ -1166,9 +1166,19 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
   if(age < delay) return true;
   /* ダメージをうけた！！ */
   static const uint8_t phrase[] = {0xc3,0x65,0x43,0xbf,0x30,6,12,19};
-  /* Confirm speeds up the remaining text to three characters per frame. */
+  /* Confirm speeds up the remaining text to three characters per frame.
+   * A group kick holds the completed ten-glyph phrase for 61 frames. */
+  unsigned slow = fastAge > delay ? fastAge-delay : 0;
   unsigned count = age-delay+1;
-  if(age >= fastAge) count += 2*(age-(fastAge > delay ? fastAge : delay)+1);
+  if(autoClear) {
+    unsigned duration = slow >= 10 ? 10 : slow+(10-slow+2)/3;
+    if(count >= duration+61) {
+      *page = (TextPage){0};
+      draw_text_box(page,22,false);
+      return true;
+    }
+  }
+  if(count > slow) count += 2*(count-slow);
   if(!write_card_name(page,8,26,(TextSpan){phrase,count < 8 ? count : 8})) return false;
   if(count >= 9) page->tiles[26][16] = 0x2551;
   if(count >= 10) page->tiles[26][17] = 0x2551;
@@ -1350,8 +1360,16 @@ bool rush_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
                        unsigned damage, bool reverse, unsigned age, bool message) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(message && age >= 8 && !damage_message(&page,target,damage,age-8,32)) return false;
+  if(message && age >= 8 && !damage_message(&page,target,damage,age-8,32,false)) return false;
   return draw_result(screen,font,&page,target,true,reverse);
+}
+
+bool group_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
+                        unsigned damage, unsigned tick, unsigned fastAge, bool allyTarget) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(tick >= 9 && !damage_message(&page,fighter,damage,tick-9,fastAge,true)) return false;
+  return draw_result(screen,font,&page,fighter,tick != 0,allyTarget);
 }
 
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
@@ -1360,7 +1378,7 @@ bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(tick >= 106 && message &&
-     !damage_message(&page,fighter,damage,tick-106,fastAge)) return false;
+     !damage_message(&page,fighter,damage,tick-106,fastAge,false)) return false;
   return draw_result(screen,font,&page,fighter,tick >= 98,allyTarget);
 }
 

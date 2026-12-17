@@ -157,7 +157,9 @@ static void queue_impact(FieldGame *game, unsigned spinRoll, const StartingHealt
     b->landingFrames = cliff ? cliff_duration(fighter,!ally) : landing_duration(b->landingStage,fighter,!ally);
     if(!b->landingFrames) return;
   }
+  unsigned offset = groupKick && battle->nextTarget > 1 ? next_kick_offset(&b->melee) : 0;
   b->melee = (MeleeScene){
+    .cameraOffset=offset, .groupKick=groupKick,
     .move=move, .powerStrike=action == 19 || action == 20, .grade=grade, .damage=b->last.damage.damage, .grounded=!game->field.player.flying,
     .hero=hero->type, .enemy=enemy->type, .enemyAttacks=!ally, .stage=b->landingStage,
     .heroCard=battle->round.allies[player].card,
@@ -239,6 +241,10 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
   if(b->meleeFrames || b->impactFrames || b->landingFrames || b->closeUpFrames || b->rushFrames || b->counterFrames) {
+    if(b->meleeFrames && controls.interact && !controls.leave) {
+      unsigned tick = melee_duration(&b->melee)-b->meleeFrames+1;
+      if(accelerate_kick_message(&b->melee,tick)) controls.interact = false;
+    }
     if(controls.interact || controls.leave) clear_animations(b);
     else if(b->meleeFrames) b->meleeFrames--;
     else if(b->impactFrames) b->impactFrames--;

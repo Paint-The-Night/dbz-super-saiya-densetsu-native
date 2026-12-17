@@ -263,6 +263,24 @@ static unsigned pursuit_guard_duration(const MeleeScene *scene) {
   return ground && stage == EARTH_PLAIN_STAGE ? 408 : 410;
 }
 
+/* The two 256-pixel pages alternate when the next opponent enters.
+ * Only a hit pans the camera before the page switch. */
+unsigned next_kick_offset(const MeleeScene *scene) {
+  unsigned pan = scene->move == FLYING_KICK ? 96 : 0;
+  return (scene->cameraOffset+pan+256)%512;
+}
+
+static unsigned kick_text_start(const MeleeScene *scene) {
+  return 92+scene->enemyAttacks;
+}
+
+bool accelerate_kick_message(MeleeScene *scene, unsigned tick) {
+  if(!scene->groupKick || scene->move != FLYING_KICK || scene->grade < 3 ||
+     scene->confirmTick || tick < kick_text_start(scene) || tick >= kick_text_start(scene)+24) return false;
+  scene->confirmTick = tick;
+  return true;
+}
+
 unsigned melee_duration(const MeleeScene *scene) {
   if(scene && pursuit_guard(scene->move)) return pursuit_guard_duration(scene);
   if(scene && scene->move == GUARDED_LAUNCH) {
@@ -1181,7 +1199,8 @@ static bool guarded_kick(uint8_t screen[][256][3], const ChaseTiles *tiles,
   unsigned target = reverse ? scene->hero : scene->enemy;
   unsigned attacker = reverse ? scene->enemy : scene->hero;
   if(scene->grounded && !landing) return false;
-  if(!draw_pursuit_view(screen,tiles,scene->stage,256,256,scene->grounded)) return false;
+  unsigned scroll = 256+scene->cameraOffset;
+  if(!draw_pursuit_view(screen,tiles,scene->stage,scroll,scroll,scene->grounded)) return false;
   unsigned slide = tick > 20u+reverse ? tick-20-reverse : 0;
   int guardX = 80+recovery_position(slide,reverse);
   unsigned approach = tick < 15 ? tick : 15;
@@ -1343,7 +1362,7 @@ static bool guarded_launch(uint8_t screen[][256][3], const ChaseTiles *tiles, co
   bool reverse = scene->enemyAttacks;
   unsigned target = reverse ? scene->hero : scene->enemy;
   unsigned actor = reverse ? scene->enemy : scene->hero;
-  if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,true,202,false)) return false;
+  if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,true,202,false,0)) return false;
   /* Alternate even and odd sprite columns before holding the full pose. */
   unsigned age = tick-(291-2*reverse);
   unsigned mask = age < 2u+reverse ? 5 : age < 4u+reverse || (age >= 6u+reverse && age < 9) ? 10 : 15;
@@ -1421,26 +1440,26 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     if(scene->grounded) {
       unsigned jump = scene->move == RISING_KICK_DODGE ? 17 : 18;
       if(!draw_dodge_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,
-                          reverse,tick,jump,scene->move == LAUNCH_DODGE,kick,scene->powerStrike,sceneTick)) return false;
+                          reverse,tick,jump,scene->move == LAUNCH_DODGE,kick,scene->powerStrike,sceneTick,scene->cameraOffset)) return false;
       /* Both fighters are off screen during the extra climb. */
       if(tick >= 36 && tick < 36+GROUND_RISE_FRAMES) return status_panel(screen,font,scene);
       if(tick >= 36) tick -= GROUND_RISE_FRAMES;
     } else {
       /* The launch camera uses the same climb starting at frame 174. */
       unsigned climb = tick < 36 ? 0 : tick < 64 ? 174+tick-36 : 202;
-      if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,false,climb,false)) return false;
+      if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,false,climb,false,scene->cameraOffset)) return false;
     }
   } else if(scene->move == GUARDED_STRIKE) {
     if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,0)) return false;
   } else if(scene->move == RISING_KICK) {
     if(tick < 217) {
       if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,true)) return false;
-    } else if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,true,202,false)) return false;
+    } else if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,true,202,false,0)) return false;
   } else if(scene->move == FLYING_KICK) {
     if(scene->grounded) {
-      if(!draw_ground_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,scene->grade == 2)) return false;
+      if(!draw_ground_view(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,scene->grade == 2,scene->cameraOffset)) return false;
     } else {
-      int scroll = tick < 33u+reverse ? 256 : 352;
+      int scroll = scene->cameraOffset+(tick < 33u+reverse ? 256 : 352);
       if(!draw_pursuit_view(screen,tiles,scene->stage,scroll,scroll,false)) return false;
     }
   } else if(scene->move == DROP_STRIKE) {
@@ -1480,7 +1499,7 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
       if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,false)) return false;
       if(tick >= 175) return status_panel(screen,font,scene);
     } else if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,scene->grounded,launchTick,
-                                scene->grade == 2 || scene->grade == 3)) return false;
+                                scene->grade == 2 || scene->grade == 3,0)) return false;
   } else {
     unsigned pan = tick < exchange_duration(scene) ? 0 : tick-exchange_duration(scene)+1;
     if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,pan)) return false;
@@ -1596,8 +1615,12 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     bool recover = scene->grade == 2;
     unsigned start = (recover ? 66 : 83)+reverse;
     if(tick >= start) {
-      if(!damage_panel(screen,font,target,scene->damage,tick-start+97,recover ? 1 : 16,
-                       tick < (recover ? 147u : 171u),reverse)) return false;
+      if(scene->groupKick && !recover) {
+        /* The input reaches the text printer two frames after the tap. */
+        unsigned fast = scene->confirmTick ? scene->confirmTick-kick_text_start(scene)+2 : 32;
+        if(!group_damage_panel(screen,font,target,scene->damage,tick-start,fast,reverse)) return false;
+      } else if(!damage_panel(screen,font,target,scene->damage,tick-start+97,recover ? 1 : 16,
+                              tick < (recover ? 147u : 171u),reverse)) return false;
       return tick != start || status_portraits(screen,scene);
     }
   } else if(scene->move == DROP_STRIKE && tick >= 147) {

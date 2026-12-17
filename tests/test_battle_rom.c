@@ -1,5 +1,6 @@
 #include "engine/growth.h"
 #include "engine/impact.h"
+#include "engine/melee.h"
 #include "engine/save.h"
 #include "engine/ending.h"
 #include "engine/roster.h"
@@ -96,6 +97,8 @@ static void run_with_x(unsigned routine, uint16_t x) {
     if(entry == 0x03b1e3 && pc == 0x03acd7) return;
     if(entry == 0x05b19d && pc == 0x05b1f8) return;
     if(entry == 0x05ae3d && pc == 0x05ae84) return;
+    if(entry == 0x05d8db && pc == 0x05ca8d) return;
+    if(entry == 0x058560 && pc == 0x058575) return;
     if(entry == 0x05aa2a && pc == 0x05aa84) return;
     if(entry == 0x059c81 && pc == 0x059caf) return;
     observe_battle(&check, pc, ram, true, cpu.a, cpu.y);
@@ -1330,6 +1333,33 @@ static void test_targets(void) {
 /* $05:AF89 reads two low bits on King Kai's planet and the sign bit
  * elsewhere. Exercise both sides of each level boundary, including
  * rank eight's overlap with the next row. */
+static void test_group_camera(void) {
+  memset(ram,0,sizeof ram);
+  const unsigned layers[] = {0x17df,0x17e3};
+  const MeleeMove moves[] = {FLYING_KICK,GUARDED_KICK,FLYING_KICK_DODGE};
+  for(unsigned scroll = 0; scroll < 512; scroll++) {
+    for(unsigned i = 0; i < 3; i++) {
+      MeleeScene shot = {.move=moves[i],.cameraOffset=(scroll+256)%512};
+      for(unsigned layer = 0; layer < 2; layer++) {
+        ram[layers[layer]] = scroll;
+        ram[layers[layer]+1] = scroll >> 8;
+      }
+      /* Only a connecting kick runs the horizontal pan command.
+       * The page flip also runs after a guard or miss. */
+      if(shot.move == FLYING_KICK) {
+        ram[4] = 1;
+        run(0x05d8db);
+      }
+      run(0x058560);
+      for(unsigned layer = 0; layer < 2; layer++) {
+        unsigned p = layers[layer];
+        unsigned position = ram[p]+256u*ram[p+1];
+        CHECK(position%512 == (256+next_kick_offset(&shot))%512);
+      }
+    }
+  }
+}
+
 static void test_basic_actions(void) {
   static const uint8_t fields[] = {0,1,2,0x80,0x81};
   static const uint8_t rolls[] = {0,1,2,3,127,128,254,255};
@@ -3092,6 +3122,7 @@ int main(int argc, char **argv) {
   test_party_return();
   test_regroup_and_damage();
   test_story_handoffs();
+  test_group_camera();
   test_basic_actions();
   test_power_attacks();
   free(rom);

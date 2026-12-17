@@ -52,6 +52,9 @@ typedef struct {
   bool grounded;
   unsigned grade;
   bool defeated, powerStrike;
+  unsigned cameraOffset; /* Relative to the first shot on the 512-pixel map. */
+  bool groupKick;
+  unsigned confirmTick;  /* First confirm while printing group damage, zero if none. */
 } MeleeScene;
 
 /* MELEE_MOVES means the outcome has no reconstructed animation yet. */
@@ -59,6 +62,8 @@ MeleeMove melee_move(unsigned action, bool hit, unsigned grade);
 bool melee_is_guard(MeleeMove move);
 bool melee_is_dodge(MeleeMove move);
 bool melee_has_landing(MeleeMove move);
+bool accelerate_kick_message(MeleeScene *scene, unsigned tick);
+unsigned next_kick_offset(const MeleeScene *scene);
 unsigned melee_duration(const MeleeScene *scene);
 typedef struct {
   unsigned actor, target, damage;

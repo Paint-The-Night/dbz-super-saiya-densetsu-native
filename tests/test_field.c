@@ -2892,7 +2892,10 @@ static void test_battle_items(void) {
   CHECK(step_field_game(&game, open) && game.bag.mode == BAG_CLOSED);
 }
 
-static void check_sequence(FieldGame *game, unsigned frames, const char *expected);
+static void check_sequence_input(FieldGame *game, unsigned frames, unsigned confirmTick, const char *expected);
+static void check_sequence(FieldGame *game, unsigned frames, const char *expected) {
+  check_sequence_input(game,frames,0,expected);
+}
 
 /* Vary the style at the start of the follow-up in tests/follow-up.inputs.
  * Exercise both streak colors, the pulse and the final bank. */
@@ -4453,6 +4456,44 @@ static void test_field_battles(void) {
     check_sequence(&game,state->meleeFrames,punches[i].digest);
     CHECK(!state->meleeFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
   }
+  /* Five opponents, repeated with the flight bit clear. Supply only
+   * the confirmation that reaches the printer during each shot. */
+  static const unsigned presses[] = {104,112,113,113,113};
+  static const char *const groupFrames[2][5] = {
+    {
+      "b8c46e5905cf61c2add9791de563d84eed9d196836a3c18279fb91f1c4386f3e",
+      "c086e9313884509e82c7efcd7468bbaacc060eacced31a3eb016d0f4d0229ac3",
+      "475285281fe39481f38728e010a4568bf6b31fe4137a17420ccaaeae472b0434",
+      "931ce9b2951d49d71cb5f8cd0a2ce4e095d85052ae4bf81942d905e36dd5acd0",
+      "bd4063eb44451240d95b1f0c4e3d6525ca36be6b3951cacf94e0501899b96d5b",
+    },
+    {
+      "ccacd77f40216d751e9ccbae8a23294dd3881dc7f692d356437e3ecc03ca0057",
+      "01f1d4a09ee1c3bd797896de0c989ae36db734e77a4ae77a71458ed2e53a8f2e",
+      "1e1513f859609d60bf202b6683d85c454622ae92bc86e5b14f31fe7fd1c014cf",
+      "3935601b0d1b268b1a063aa9add04cba2788bb390df0c0bfc0385bc4c9faef7f",
+      "621685560f7e2bb35fbdf7f12b8dcd473d58328e6df4c55f37da128bb698c37e",
+    },
+  };
+  for(unsigned ground = 0; ground < 2; ground++) {
+    state->melee = (MeleeScene){
+      .hero=F_GOKU, .enemy=F_KAIWAREMAN, .heroCard={5,5,1}, .enemyCard={1,2,4},
+      .hp=80, .ki=12, .power=416, .enemyHp=45, .enemyMaxHp=45,
+      .stage=EARTH_SEA_STAGE, .grounded=ground, .grade=4, .damage=37,
+      .move=FLYING_KICK, .groupKick=true
+    };
+    for(unsigned i = 0; i < 5; i++) {
+      state->meleeFrames = melee_duration(&state->melee);
+      CHECK(state->meleeFrames == 180);
+      check_sequence_input(&game,state->meleeFrames,presses[i],groupFrames[ground][i]);
+      CHECK(state->melee.confirmTick == presses[i] && !state->meleeFrames);
+      CHECK(!memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
+      state->melee.confirmTick = 0;
+      state->melee.cameraOffset = next_kick_offset(&state->melee);
+    }
+  }
+  CHECK(next_kick_offset(&(MeleeScene){.move=GUARDED_KICK}) == 256);
+  CHECK(next_kick_offset(&(MeleeScene){.move=FLYING_KICK_DODGE,.cameraOffset=96}) == 352);
   unsigned experience = state->party.heroes[0].experience;
   CHECK(step_field_game(&game, confirm) && fight->menu.step == CHOOSE_CARD);
   CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
@@ -4530,6 +4571,8 @@ static void test_field_battles(void) {
           unsigned base = basic_action(EARTH_FIELD,battle_surface(&game.terrain.map,game.field.player.position),
                                        level,turn->accuracy.attacker.card.attack,game.field.player.flying,
                                        turn->actionRoll);
+          CHECK(state->melee.groupKick == (fight->targets.count > 1));
+          if(fight->nextTarget == 1) CHECK(!state->melee.cameraOffset);
           if(fight->targets.count > 1) {
             CHECK(state->basicAction == (game.field.player.flying ? 14 : 15));
             CHECK(!turn->followedUp && !turn->countered);
@@ -4641,7 +4684,7 @@ static void test_field_battles(void) {
 
 /* Hash the sequence of lowercase RGB frame digests so the test needs
  * no external image files. */
-static void check_sequence(FieldGame *game, unsigned frames, const char *expected) {
+static void check_sequence_input(FieldGame *game, unsigned frames, unsigned confirmTick, const char *expected) {
   static FieldScreen screen;
   static uint8_t hashes[1025*64+1];
   char digest[65];
@@ -4649,7 +4692,7 @@ static void check_sequence(FieldGame *game, unsigned frames, const char *expecte
   for(unsigned tick = 0; tick < frames; tick++) {
     CHECK(render_field_game(game,screen));
     dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*tick);
-    CHECK(step_field_game(game,(FieldControls){0}));
+    CHECK(step_field_game(game,(FieldControls){.interact=tick+1 == confirmTick}));
   }
   dbz_sha256(hashes,frames*64,digest);
   CHECK(!strcmp(digest,expected));

@@ -148,7 +148,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $04:DA58–DE9E | 025A58–025E9E | 1,095 | Flight tile layouts |
+| $05:844E–847A | 02844E–02847A | 45 | reactions.s, continue an unfinished group attack |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
+| $05:8560–8583 | 028560–028583 | 36 | reactions.s, switch both background pages for the next pair |
 | $05:8B36–8B4C | 028B36–028B4C | 23 | reactions.s, skip reactions for group attacks |
 | $05:8E38–8E73 | 028E38–028E73 | 60 | training.s, ship victory and level display |
 | $05:96E2–96EC | 0296E2–0296EC | 11 | reactions.s, advance to the next fighter slot |
@@ -157,6 +159,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
 | $05:AA2A–AA83 | 02AA2A–02AA83 | 90 | reactions.s, start or continue a group attack |
 | $05:AC03–AC25 | 02AC03–02AC25 | 35 | raditz.s, prepare Goku’s hold |
+| $05:AD9D–ADC6 | 02AD9D–02ADC6 | 42 | reactions.s, load the actor and reuse a selected group target |
 | $05:ADC7–AE94 | 02ADC7–02AE94 | 206 | reactions.s, resolve the target and load the active fighters |
 | $05:AF59–B009 | 02AF59–02B009 | 177 | reactions.s, select a basic attack and apply overrides |
 | $05:B19D–B20D | 02B19D–02B20D | 113 | reactions.s, mark techniques that target the whole party |
@@ -175,6 +178,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:C293–C2B0 | 02C293–02C2B0 | 30 | Fade-out masks |
 | $05:C93A–C95A | 02C93A–02C95A | 33 | training.s, fetch next level threshold |
 | $05:D28D–D305 | 02D28D–02D305 | 121 | ginyu.s, exchange combatants during Body Change |
+| $05:D8DB–D90C | 02D8DB–02D90C | 50 | reactions.s, scroll the two layers after a kick |
 | $05:DFC2–DFE2 | 02DFC2–02DFE2 | 33 | Contact offset set for each fighter sheet |
 | $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
 | $06:D109–E034 | 035109–036034 | 3,884 | 83 event pointers, 1,389 commands and 16 paths |
@@ -309,7 +313,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 8,244 bytes of assembled code and local tables, 60
+The output contains 8,417 bytes of assembled code and local tables, 60
 header and vector bytes, and 613,375 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
@@ -322,7 +326,8 @@ adds one quarter of the fighter’s power. The comparison uses the low
 with a one-in-four or two-in-four chance depending on that comparison.
 The accuracy retry at $05:B62C shares its scoring logic with the
 first strike. The cartridge now builds the group target scan,
-selection of the active pair and the branch that skips reactions.
+selection of the active pair, the branch that skips reactions and
+the two background scroll changes between kicks.
 The remaining turn sequencing still comes from the supplied image.
 
 [Melee packing](flyers.c) splits each step in the [C combinations](../src/engine/melee.c)

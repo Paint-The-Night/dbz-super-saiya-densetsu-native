@@ -297,6 +297,7 @@ pickEnemy:
     stz $11
     bra @scan
 @found:
+loadEnemyTarget:
     stz $1452
 loadEnemy:
     sty enemyOffset
@@ -355,6 +356,7 @@ pickHero:
     bra @scan
 loadHero:
     stz $1412
+loadHeroRecord:
     sty heroOffset
     ldx #0
 @copy:
@@ -425,6 +427,105 @@ groupMove:
     beq @done
 @done:
     rts
+
+; After each hit keep only group mode, then look for another target.
+.segment "CONTINUE_GROUP"
+.org $05844e
+continueGroup:
+    stz $14e4
+    stz $1506
+    lda effects
+    and #4
+    sta effects
+    beq @newAction
+    lda $14ee
+    bne @special
+    jsl nextTarget
+    lda result
+    beq @newAction
+    lda effects
+    ora #$10
+    sta effects
+    lda flags
+    sta $03
+    jmp .loword(beginShot)
+@newAction:
+@special = $05849f
+
+; Flip the high bit of each 512-pixel background coordinate before
+; loading the next pair. This preserves the previous shot's pan.
+nearScroll = $17df
+farScroll = $17e3
+.segment "BEGIN_SHOT"
+.org $058560
+beginShot:
+    lda $01d6
+    bmi @load
+    lda nearScroll+1
+    eor #1
+    sta nearScroll+1
+    lda farScroll+1
+    eor #1
+    sta farScroll+1
+@load:
+    lda $14fd
+    sta $14fc
+    lda #$80
+    sta $14fd
+    jsl loadPair
+
+.segment "LOAD_PAIR"
+.org $05ad9d
+loadPair:
+    lda $14ed
+    cmp #$82
+    beq @selected
+    jsl $1d8b7c
+    cpy #$ffff
+    bne @selected
+    ldy #0
+    bra @hero
+@selected:
+    lda $03
+    bne enemyTurn
+    stz flags
+    jsl loadHeroRecord
+@hero:
+    ldy enemyOffset
+    lda effects
+    and #4
+    bne loadEnemyTarget
+
+; The animation command can switch the vertical page or pan both
+; layers to follow the defender. The command consumes one argument.
+.segment "KICK_CAMERA"
+.org $05d8db
+kickCamera:
+    lda $04
+    bne @pan
+    lda farScroll+3
+    eor #1
+    sta farScroll+3
+    bra @done
+@pan:
+    lda $14ff
+    and #$0c
+    bne @done
+    rep #$20
+    .a16
+    lda nearScroll
+    clc
+    adc #96
+    sta nearScroll
+    lda farScroll
+    clc
+    adc #96
+    sta farScroll
+    sep #$20
+    .a8
+@done:
+    lda #1
+    jmp $ca8d
 
 ; Resolve the ordinary attack first, then apply the kick or power
 ; override. Both choices read the current roll without advancing it.

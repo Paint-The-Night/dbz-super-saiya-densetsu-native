@@ -88,7 +88,7 @@ static inline int missed_kick_position(unsigned tick, bool reverse) {
   return kick_position(true,reverse,tick >= 14 ? tick-1 : tick,false);
 }
 bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick, bool recover);
+                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick, bool recover, unsigned offset);
 void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
                    unsigned fighter, bool enemy, bool reverse, int x, unsigned height);
 void elevated_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
@@ -110,9 +110,9 @@ bool draw_pursuit_rise(uint8_t screen[][256][3], const ChaseTiles *coast, Landin
                        bool reverse, int time);
 bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse,
-                     unsigned tick, unsigned jump, bool launch, bool kickRun, bool powerStrike, unsigned run);
+                     unsigned tick, unsigned jump, bool launch, bool kickRun, bool powerStrike, unsigned run, unsigned offset);
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                      LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick, bool shortLanding);
+                      LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick, bool shortLanding, unsigned offset);
 
 typedef enum { RECOVER_ABOVE_GROUND, HIT_GROUND, HIT_WATER } FallResult;
 bool draw_launch_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
@@ -142,6 +142,8 @@ bool counter_panel(uint8_t screen[][256][3], const TextFont *font, unsigned acto
                    unsigned tick, unsigned duration);
 bool rush_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
                        unsigned damage, bool reverse, unsigned age, bool message);
+bool group_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
+                        unsigned damage, unsigned tick, unsigned fastAge, bool allyTarget);
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
                          unsigned fastAge, bool message, bool allyTarget);
