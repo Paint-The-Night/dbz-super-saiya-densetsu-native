@@ -1113,6 +1113,27 @@ route was traced through battle entry. The full ROM replay used
 the fusion route. Battle effects, random card drops and animation
 timing remain incomplete.
 
+### Namekian survivors and Frieza’s transformation
+
+Script 262 starts event 60. The survivors offer cards 6 and 29 once
+if Piccolo is absent. With Piccolo present, the script trains him,
+flashes the palette and removes the survivors from the field. The
+second answer in script 267 keeps Dende. The first removes him and
+either grants more training or selects the level-48 form. That form
+requires the earlier Nail flag and both survivors. The field test
+forces the Nail flag for this branch. The ROM trace inserted Piccolo
+into the party to verify the special choice. Reaching that combination
+through ordinary play remains unverified.
+
+Event 62 runs groups 75, 70 and 72. Script 276 shows Frieza in group
+84 and requests a transformation before the command menu opens. The
+actual fight is group 89. Script 154 shows two indexed poses decoded
+from the original background tiles and sprites. The poses advance
+with the dialogue. The original animation timing is still missing. Script
+278 resumes field exploration. The test flies both legs, suppresses
+random battles and boosts party power for each wave. The ROM trace
+used forced positions and lowered enemy stats to isolate the sequence.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15

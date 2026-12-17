@@ -261,7 +261,19 @@ Fly north to y=1152. Choose one of two routes from there.
   west to x=584. Land and walk north. Piccolo leads the combined party.
 
 Both routes fight Frieza’s first and second forms in sequence. Advance
-with Z after the battle. The current route ends at (896, 2008).
+with Z after the battle. You regain control at (896, 2008).
+
+Fly north to y=1280 and east to x=1532. Follow the narrow gap north
+to y=1274, east to x=1540 and north to y=1184. Fly east to x=1656,
+land, and walk north to talk to the two Namekians. Without Piccolo,
+you receive the Grand Elder and Piccolo cards. With Piccolo, answer
+Yes to fuse with Dende or No to keep him in the party.
+
+To reach the guards from the Namekians, fly south to y=1278, west
+to x=1546, south to y=1388, then west to x=1530. Head south to
+y=1528 and east to x=1636. Turn north and land at y=1440. Walk north
+to start the three guard waves. The current route ends after the
+fight with Frieza’s third form.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards

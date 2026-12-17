@@ -1243,6 +1243,121 @@ static void piccolos_training(FieldGame *game) {
   }
 }
 
+/* Move at the normal two pixels per frame, suppressing random encounters. */
+static void fly_route(FieldGame *game, const WorldPoint *path, unsigned count) {
+  FieldControls toggle = {.direction=FACE_NONE,.toggleFlight=true};
+  CHECK(step_field_game(game, toggle));
+  for(unsigned leg = 0; leg < count; leg++) {
+    WorldPoint goal = path[leg];
+    for(unsigned i = 0; i < 1000; i++) {
+      WorldPoint at = game->field.player.position;
+      if(at.x == goal.x && at.y == goal.y) break;
+      Facing facing = at.x < goal.x ? FACE_RIGHT : at.x > goal.x ? FACE_LEFT :
+                      at.y < goal.y ? FACE_DOWN : FACE_UP;
+      game->field.clock.countdown = 255;
+      CHECK(step_field_game(game, (FieldControls){.direction=facing}));
+    }
+    CHECK(game->field.player.position.x == goal.x && game->field.player.position.y == goal.y);
+  }
+  CHECK(step_field_game(game, toggle));
+  for(unsigned i = 0; i < 120 && game->field.animating; i++)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE}));
+  CHECK(!game->field.animating && !game->field.player.flying);
+}
+
+static void challenge_guards(FieldGame *game) {
+  static FieldScreen screen;
+  const WorldPoint route[] = {{1656,1278},{1546,1278},{1546,1388},{1530,1388},
+                              {1530,1528},{1636,1528},{1636,1440}};
+  fly_route(game, route, POINT_COUNT(route));
+  for(unsigned i = 0; i < 50 && !game->event.active; i++)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP}));
+  CHECK(game->event.active && game->event.cursor.event == 62);
+  unsigned wave = 0, last = 0;
+  bool transform = false, escaped = false;
+  const unsigned groups[] = {75,70,72,89};
+  for(unsigned i = 0; i < 1500 && game->event.active; i++) {
+    FieldControls input = {.direction=FACE_NONE,.interact=true};
+    Encounter *fight = &game->battle.encounter;
+    if(game->talk.visible) {
+      if(game->talk.cursor.script == 154) {
+        CHECK(fight->group == 89 && fight->enemies.slots[0].type == F_FRIEZA100);
+        transform = true;
+      }
+      if(game->talk.cursor.script == 278) escaped = true;
+    } else if(fight->phase != NO_BATTLE) {
+      if(fight->group != last) {
+        CHECK(wave < 4 && groups[wave++] == fight->group);
+        last = fight->group;
+        for(unsigned j = 0; j < ALLY_SLOTS; j++)
+          if(fight->heroes[j].path < PATH_DENDE) fight->heroes[j].power = 2500000;
+      }
+      CHECK(fight->phase != DEFEAT && fight->storyEscape == ESCAPE_BLOCKED);
+      input.autoFight = fight->phase == ENTER_COMMANDS;
+      input.interact = !input.autoFight;
+    }
+    CHECK(step_field_game(game, input));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(wave == 4 && transform && escaped && !game->event.active);
+  CHECK((game->flags[2]&0xfc) == 0xfc);
+}
+
+static void meet_survivors(FieldGame *game, bool piccolo) {
+  static FieldGame before, normal;
+  static FieldScreen screen;
+  FieldParty *party = &game->battle.party;
+  const WorldPoint route[] = {{896,1280},{1532,1280},{1532,1274},{1540,1274},
+                              {1540,1184},{1656,1184}};
+  fly_route(game, route, POINT_COUNT(route));
+  for(unsigned i = 0; i < 12; i++)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP}));
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.interact=true}));
+  CHECK(game->talk.visible && game->talk.cursor.script == 262);
+  before = *game;
+  for(unsigned trial = 0; trial < (piccolo ? 3u : 1u); trial++) {
+    *game = before;
+    /* Force the earlier Nail flag only for the special level-48 form. */
+    if(trial == 2) game->flags[19] |= 4;
+    unsigned cards = game->inventory.count;
+    bool asked = false, event = false;
+    unsigned last = 0;
+    for(unsigned i = 0; i < 700 && (game->talk.visible || game->event.active); i++) {
+      FieldControls input = {.direction=FACE_NONE,.interact=true};
+      if(game->event.active) {
+        CHECK(game->event.cursor.event == 60);
+        event = true;
+      }
+      if(game->talk.visible) last = game->talk.cursor.script;
+      if(game->talk.prompt == DENDE_OFFER) {
+        if(trial == 1 && !asked) input = (FieldControls){.direction=FACE_DOWN};
+        asked = true;
+      }
+      CHECK(step_field_game(game, input));
+      CHECK(render_field_game(game, screen));
+    }
+    CHECK(event && !game->event.active && !game->talk.visible && asked == piccolo);
+    if(piccolo) {
+      CHECK(last == (trial == 0 ? 268u : trial == 1 ? 270u : 269u));
+      CHECK((game->flags[2]&3) == 3);
+      CHECK(!game->objects.walkers[0].occupied && !game->objects.walkers[1].occupied);
+      bool dende = false;
+      for(unsigned i = 0; i < ALLY_SLOTS; i++)
+        if(hero_available(&party->heroes[i]) && party->heroes[i].path == PATH_DENDE) dende = true;
+      CHECK(dende == (trial == 1));
+      CHECK(party->heroes[0].level == (trial == 0 ? 47 : trial == 1 ? 45 : 48));
+      if(trial == 2) CHECK(party->heroes[0].type == F_PICCOLO62 && party->heroes[0].level == 48);
+    } else {
+      CHECK(last == 263 && game->inventory.count == cards+2);
+      CHECK(game->inventory.cards[cards].type == CARD_GRAND_ELDER);
+      CHECK(game->inventory.cards[cards+1].type == CARD_PICCOLO);
+    }
+    if(!trial) normal = *game;
+  }
+  *game = normal;
+  challenge_guards(game);
+}
+
 static void return_to_frieza(FieldGame *game, bool fuse) {
   static FieldScreen screen;
   FieldParty *party = &game->battle.party;
@@ -1309,6 +1424,7 @@ static void return_to_frieza(FieldGame *game, bool fuse) {
   CHECK(party->heroes[0].path == (fuse ? PATH_GOHAN : PATH_PICCOLO));
   CHECK(game->objects.map == 24 && game->field.player.position.x == 896 &&
         game->field.player.position.y == 2008);
+  meet_survivors(game, !fuse);
 }
 
 static void face_frieza(FieldGame *game, bool vegeta) {

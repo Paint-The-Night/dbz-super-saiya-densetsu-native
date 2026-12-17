@@ -89,7 +89,8 @@ static bool show_page(FieldGame *game) {
     }
     game->balance = active->balance;
     if(result.effect == ACTION_EVENT &&
-       ((game->objects.map == 5 && result.event >= 6 && result.event <= 9) ||
+       ((game->objects.map == 24 && result.event == 60) ||
+        (game->objects.map == 5 && result.event >= 6 && result.event <= 9) ||
         (game->objects.map == 9 && (result.event == 20 || result.event == 21)))) {
       if(!start_event(game, result.event)) return false;
       talk->visible = false;
@@ -108,6 +109,16 @@ static bool show_page(FieldGame *game) {
       talk->visible = false;
       return true;
     }
+    if(result.effect == ACTION_TRANSFORM && game->event.cursor.event == 62) {
+      /* The second form only speaks. Scene 89 supplies the actual opponent. */
+      game->event.intro.active = false;
+      game->battle.encounter.phase = NO_BATTLE;
+      game->event.cursor.group = state.scene;
+      if(!start_field_battle(game, state.scene)) return false;
+      game->event.intro.active = true;
+      *talk = (ConversationView){.cursor.script=154};
+      continue;
+    }
     if(result.effect == ACTION_HIDE_COMPANIONS && game->event.intro.active) {
       game->event.intro.active = false;
       talk->visible = false;
@@ -120,6 +131,10 @@ static bool show_page(FieldGame *game) {
     if(result.effect == ACTION_REPLACE_CARD) {
       talk->prompt = REPLACE_CARD;
       talk->cardSlot = 0;
+      return true;
+    }
+    if(result.effect == ACTION_CHOICE && talk->cursor.choice.action == CONFIRM_FLAG_3) {
+      talk->prompt = DENDE_OFFER;
       return true;
     }
     if(result.effect == ACTION_CHOICE && talk->cursor.choice.action == CONFIRM_RESCUE) {
@@ -703,7 +718,7 @@ static bool step_field_event(FieldGame *game) {
       InteractionQuery query = {.position=player->position,.facing=player->facing,.map=game->objects.map};
       return apply_story_actor(&game->objects, cue, &query);
     }
-    case STORY_REMOVE_KIND: case STORY_REPLACE_KIND: case STORY_REMOVE_ACTOR:
+    case STORY_DISMISS_WALKERS: case STORY_REMOVE_KIND: case STORY_REPLACE_KIND: case STORY_REMOVE_ACTOR:
     case STORY_SHOW_WALKER: case STORY_HIDE_WALKER:
       return apply_story_actor(&game->objects, cue, NULL);
     case STORY_KEEP_WINDOW:
@@ -758,7 +773,7 @@ static bool step_field_event(FieldGame *game) {
                              battle->piccoloAllies, battle->piccoloAllyCount, rev1_story.piccoloPowers) &&
              apply_appearance(&game->look, cue);
     case STORY_RESET_FORM:
-    case STORY_REMOVE_HERO: case STORY_TRAIN_PARTY:
+    case STORY_FUSE_PICCOLO: case STORY_REMOVE_HERO: case STORY_TRAIN_PARTY:
     case STORY_SAVE_ORDER: case STORY_SNAPSHOT_PARTY: case STORY_RESTORE_HERO: case STORY_RECRUIT_PAIR:
     case STORY_SELECT_FIGHTERS: case STORY_RECALL_PARTY:
     case STORY_RECRUIT: case STORY_MOVE_GUEST_BACK:
@@ -813,9 +828,10 @@ static bool step_field_event(FieldGame *game) {
       }
       if(event->cursor.event == 54 &&
          !save_party_power(battle->story.basePowers, battle->party.heroes)) return false;
+      if(event->cursor.event == 62 && !refresh_walkers(&game->objects, -1, game->flags)) return false;
       if(!start_field_battle(game, event->cursor.group)) return false;
       switch(event->cursor.event) {
-        case 1: case 17: case 23: case 54: case 73: return show_fight_intro(game);
+        case 1: case 17: case 23: case 54: case 62: case 73: return show_fight_intro(game);
         default: return true;
       }
     case STORY_HIDE_ENEMIES:
@@ -853,6 +869,7 @@ static bool step_field_event(FieldGame *game) {
       return replace_screen_leader(&event->cast, &game->actors, cue) &&
              load_screen_tiles(event->intro.sprites.tiles, cue, 0);
     case STORY_TRANSITION:
+      if(event->cursor.event == 60) return cue.value == 16;
       if(event->cursor.event == 55) {
         if(cue.value == 16) {
           event->cast.backgroundShade = 0;
@@ -1035,6 +1052,8 @@ static bool step_field_event(FieldGame *game) {
         game->flags[1] |= 16;
         talk->offer = 0x4000 | CARD_ONE_STAR;
         talk->inserts[5] = game->cardNames.names[CARD_ONE_STAR];
+      } else if(event->cursor.event == 60 && talk->offer) {
+        if(!dialogue_insert(&talk->inserts[5], &talk->names[0], talk->offer)) return false;
       } else if(event->cursor.event == 30) {
         talk->reward = event->amount;
         if(!dialogue_insert(&talk->inserts[5], &talk->names[0], talk->offer)) return false;
@@ -1295,7 +1314,7 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
       }
       return show_page(game);
     }
-    case SEARCH_OFFER: {
+    case DENDE_OFFER: case SEARCH_OFFER: {
       DialogueState search = {.flags=game->flags, .acceptanceFlag=talk->acceptanceFlag};
       ActionResult reply = answer_dialogue(&talk->cursor, &search, pressed);
       if(reply.effect == ACTION_CHOICE) return true;
@@ -1494,7 +1513,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
      (game->event.cursor.event == 17 || game->event.cursor.event == 23 ||
       game->event.cursor.event == 46 || game->event.cursor.event == 54 ||
-      game->event.cursor.event == 58 || game->event.cursor.event == 73))
+      game->event.cursor.event == 58 || game->event.cursor.event == 62 || game->event.cursor.event == 73))
     game->event.intro.active = false;
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
@@ -1586,7 +1605,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return start_event(game, 41);
   if(update.step.walker && update.step.contact.kind == CONTACT_EVENT) {
     unsigned target = update.step.contact.target;
-    if(target == 24 || target == 29 || target == 40 || target == 51 || target == 54 || target == 57)
+    if(target == 24 || target == 29 || target == 40 || target == 51 || target == 54 ||
+       target == 57 || target == 62)
       return start_event(game, target);
   }
   if(game->objects.map == 10 && game->building < 0) {

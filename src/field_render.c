@@ -44,7 +44,7 @@ static const char *hero_name(const Hero *hero) {
     case F_GINYU: return "GINYU";
     case F_GOKU: case F_GOKU57: case F_GOKU58: return "GOKU";
     case F_GOHAN: case F_GOHAN66: return "GOHAN";
-    case F_PICCOLO: return "PICCOLO";
+    case F_PICCOLO: case F_PICCOLO61: case F_PICCOLO62: return "PICCOLO";
     case F_KRILLIN: case F_KRILLIN67: return "KRILLIN";
     case F_YAMCHA: case F_YAMCHA72: return "YAMCHA";
     case F_TIEN: case F_TIEN71: return "TIEN";
@@ -303,6 +303,7 @@ static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
     return;
   }
   if(talk->prompt == SWITCH_OFFER) strcpy(line, "PRESS THE SWITCH");
+  else if(talk->prompt == DENDE_OFFER) strcpy(line, "FUSE WITH DENDE");
   else if(talk->prompt == RESCUE_OFFER) strcpy(line, "OFFER A RECOVERY CARD");
   else if(talk->prompt == SEARCH_OFFER) snprintf(line, sizeof line, "SEARCH");
   else snprintf(line, sizeof line, "CREDITS %u     SESSIONS %u", game->balance, state->sessionsLeft);
@@ -541,6 +542,7 @@ static bool paint_snake_way(const FieldGame *game, FieldScreen screen, ActorFram
 #include "engine/ginyu_art.inc"
 #include "engine/recovery_art.inc"
 #include "engine/porunga_art.inc"
+#include "engine/frieza_art.inc"
 
 static void draw_carried_goku(FieldScreen screen, unsigned x, unsigned y) {
   for(unsigned v = 0; v < 24; v++)
@@ -776,6 +778,21 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
       (game->event.cursor.event == 55 && game->talk.cursor.script == 256) ||
       (game->event.cursor.event == 56 && game->talk.cursor.script == 134))) {
     memset(screen, 0, sizeof(FieldScreen));
+    paint_page(game, screen, &game->talk);
+    return true;
+  }
+  if(game->event.intro.active && game->talk.cursor.script == 154) {
+    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++)
+        color_pixel(screen[y][x], y < 176 ? 0x1540 : text_colors[7][3]);
+    bool changed = game->talk.cursor.position > 2;
+    const char (*pixels)[145] = changed ? thirdFormPixels : transformingPixels;
+    const uint16_t *colors = changed ? thirdFormColors : transformingColors;
+    for(unsigned y = 0; y < 144; y++)
+      for(unsigned x = 0; x < 144; x++) {
+        unsigned ink = pixels[y][x]-35;
+        if(ink) color_pixel(screen[16+y][56+x], colors[ink]);
+      }
     paint_page(game, screen, &game->talk);
     return true;
   }
