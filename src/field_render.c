@@ -552,6 +552,10 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
     if(support_menu_traits(type, fighting, fighting ? battle->group : 0) & CARD_LOCKED)
       description = "NOT AVAILABLE HERE";
     else if(type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) action = draw_hand_item(&panel, game, type);
+    else if(type == CARD_GRANDPA) {
+      description = "GRANDPA   STOP ONE ENEMY ACTION";
+      action = battle->grandpaUsed ? "USED THIS ROUND   X RETURN" : "Z CHOOSE ENEMY   X RETURN";
+    }
     else if(type == CARD_STORY_GOHAN) {
       description = "GOHAN DISTRACTS RADITZ";
       action = "Z USE   X RETURN";
@@ -939,7 +943,8 @@ static bool draw_techniques(TextPage *page, const CommandMenu *menu, const Battl
   return true;
 }
 
-static bool draw_target_list(TextPage *page, const Encounter *fight, unsigned age) {
+static bool draw_target_list(TextPage *page, const Encounter *fight, unsigned cursor,
+                             unsigned age, bool inBag) {
   draw_window(page,14,17,16,12,false);
   page->tiles[18][24] = 0x248a;
   page->tiles[18][25] = 0x248b;
@@ -956,11 +961,24 @@ static bool draw_target_list(TextPage *page, const Encounter *fight, unsigned ag
        !write_card_name(page,16,row,span)) return false;
     unsigned full = enemy->maxHp ? (4u*enemy->hp+enemy->maxHp-1)/enemy->maxHp : 0;
     for(unsigned j = 0; j < full && j < 4; j++) page->tiles[row][24+j] = 0x2154;
-    if(age < 7 || i != enemy_at_column(fight->menu.cursor)) continue;
+    if(age < 7 || i != enemy_at_column(cursor)) continue;
     unsigned blink = (age-7)/8%2;
     page->tiles[row][15] = 0x2928-blink;
-    unsigned x = enemy->position.x/8, y = enemy->position.y/8;
-    if(x && y >= 7) page->tiles[y-7][x-1] = 0x2970+blink;
+    if(inBag) {
+      /* The bag shifts the sky up 32 pixels. Outer fighters use tile
+       * origins, inner fighters use pixel anchors. Aim above the head. */
+      const EnemyType *type = &fight->rules.catalog->types[enemy->type];
+      int x = enemy->position.x, top = enemy->position.y;
+      if(i >= SPRITE_SLOTS) {
+        x = x*8 + type->shape.width*4;
+        top *= 8;
+      } else top += 3 - type->anchor.y;
+      int y = top > 48 ? (top-48)/8 : 1;
+      if(x/8 < TEXT_COLUMNS && y < 17) page->tiles[y][x/8] = 0x2970;
+    } else {
+      unsigned x = enemy->position.x/8, y = enemy->position.y/8;
+      if(x && y >= 7) page->tiles[y-7][x-1] = 0x2970+blink;
+    }
   }
   return true;
 }
@@ -1074,7 +1092,7 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     draw_window(&page,14,6,16,4,false);
     if(!dialogue_insert(&span,&name,0x2000 | id) || !write_card_name(&page,16,8,span)) return false;
   }
-  if(p->step == PICK_TARGET && !draw_target_list(&page,fight,p->delay ? p->age+p->delay-11 : p->age)) return false;
+  if(p->step == PICK_TARGET && !draw_target_list(&page,fight,fight->menu.cursor,p->delay ? p->age+p->delay-11 : p->age,false)) return false;
   paint_panel(screen,&sky,0,0,BATTLE_WIDTH,SKY_ROWS*8);
   memset(screen[0],0,sizeof screen[0]);
   for(unsigned y = 16; y < FIELD_HEIGHT; y++) {
@@ -1202,6 +1220,23 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     /* Frame the enemies between the inventory grid and the party panel. */
     memmove(sky.color, sky.color+40, 130*sizeof sky.color[0]);
     paint_panel(screen, &sky, 0, 8, BATTLE_WIDTH, 130);
+    if(game->bag.mode == BAG_ENEMY) {
+      const Encounter *fight = &game->battle.encounter;
+      unsigned column = game->bag.enemyColumn;
+      ConversationView list = {0};
+      if(!draw_target_list(&list.page,fight,column,7,true)) return false;
+      paint_page(game,screen,&list);
+      box(&sky,0,0,108,88,NAVY);
+      print_line(&sky,8,8,GOLD,"GRANDPA");
+      print_line(&sky,8,24,WHITE,"STOP ONE ACTION");
+      char line[24];
+      snprintf(line,sizeof line,"SKIPS QUEUED %u",fight->enemyStatus[enemy_at_column(column)].turnsLeft);
+      print_line(&sky,8,40,WHITE,line);
+      print_line(&sky,8,60,GOLD,"ARROWS SELECT");
+      print_line(&sky,8,72,WHITE,"Z USE   X BACK");
+      paint_panel(screen,&sky,4,140,108,88);
+      return true;
+    }
     return paint_bag(game, screen);
   }
   if(game->returnFrame && game->returnFrame <= MAP_RELOAD_FRAMES) {

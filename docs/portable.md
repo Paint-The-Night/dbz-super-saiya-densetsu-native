@@ -2880,6 +2880,28 @@ field test covers cancellation, separate targets, healing at 5 HP,
 victory and escape. Interactions with later transformations and the
 original menu timing still need verification.
 
+### Grandpa Gohan’s card
+
+Card 7 (じいちゃん) adds one missed action to an enemy. The cartridge
+looks up a column at $01:9DBC using the order 3, 1, 0, 2, 4. The
+portable menu skips empty positions and leaves the fighter selection
+unchanged when the player cancels. The outer two fighters occupy
+background tiles. The other three use sprite coordinates.
+
+$01:DFE3 increments the seven-bit duration without replacing the
+technique that set it. At 127 the timer wraps to zero, with the
+disable flag still set until the round ends. The CPU comparison
+checks all five columns with an inactive timer and every active
+duration, 645 cases in total. At $01:A456 the menu locks every other
+copy after use. The next round clears this restriction at $00:8FB6.
+The encounter test adds a turn to an existing technique effect and
+checks that the target resumes acting in the third round. The field
+test covers field restrictions, cancellation and selection across
+gaps in a three-enemy formation.
+
+The portable prompt adds an English counter for queued skips. The
+original prompt timing remains approximate.
+
 ### Support cards that change the hand
 
 Use the same inventory on the field or before committing a battle

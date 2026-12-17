@@ -1469,6 +1469,19 @@ static bool select_hand_target(HandChange *change, const PlayerHand *hand, unsig
   return false;
 }
 
+static bool select_enemy_card_target(FieldGame *game, int direction) {
+  const EnemyParty *party = &game->battle.encounter.enemies;
+  unsigned column = game->bag.enemyColumn;
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    column = (column+ENEMY_SLOTS+direction)%ENEMY_SLOTS;
+    if(party->slots[enemy_at_column(column)].present) {
+      game->bag.enemyColumn = column;
+      return true;
+    }
+  }
+  return false;
+}
+
 static bool step_bag(FieldGame *game, FieldControls controls) {
   if(game->bag.mode == BAG_POWER)
     return !tick_power_card(&game->battle.encounter,game->bag.hero) || consume_bag_item(game);
@@ -1497,7 +1510,8 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     return consume_bag_item(game);
   }
   if(controls.cards || controls.leave) {
-    bool picking = game->bag.mode == BAG_TARGET || game->bag.mode == BAG_HAND;
+    bool picking = game->bag.mode == BAG_TARGET || game->bag.mode == BAG_HAND ||
+                   game->bag.mode == BAG_ENEMY;
     game->bag.mode = !controls.cards && picking ? BAG_BROWSE : BAG_CLOSED;
     return true;
   }
@@ -1507,6 +1521,12 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
   game->bag.held = direction;
   unsigned type = cards->cards[game->bag.slot].type;
   bool power = fighting && (type == CARD_KING_KAI || type == CARD_GRAND_ELDER);
+  if(game->bag.mode == BAG_ENEMY) {
+    if(moved) select_enemy_card_target(game,direction == FACE_UP || direction == FACE_LEFT ? -1 : 1);
+    if(controls.interact && type == CARD_GRANDPA && play_grandpa_card(battle,game->bag.enemyColumn))
+      return consume_bag_item(game);
+    return true;
+  }
   if(game->bag.mode == BAG_HAND) {
     if(moved && type != REDRAW_CARD) {
       unsigned step = direction == FACE_UP || direction == FACE_LEFT ? HAND_SIZE-1 : 1;
@@ -1523,6 +1543,12 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     if(!controls.interact || (support_menu_traits(type, fighting, fighting ? battle->group : 0)
                               & CARD_LOCKED)) return true;
+    if(type == CARD_GRANDPA) {
+      if(battle->grandpaUsed) return true;
+      game->bag.enemyColumn = ENEMY_SLOTS-1;
+      if(select_enemy_card_target(game,1)) game->bag.mode = BAG_ENEMY;
+      return true;
+    }
     if(type == CARD_STORY_GOHAN) {
       if(!call_gohan(battle)) return true;
       if(!consume_bag_item(game)) return false;
@@ -1815,10 +1841,10 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return true;
   }
   if(game->bag.mode != BAG_CLOSED) {
-    unsigned slot = game->bag.slot, hero = game->bag.hero;
+    unsigned slot = game->bag.slot, hero = game->bag.hero, column = game->bag.enemyColumn;
     bool ok = step_bag(game, controls);
     if(controls.interact) game->soundCue = CUE_CONFIRM;
-    else if(slot != game->bag.slot || hero != game->bag.hero) game->soundCue = CUE_MOVE;
+    else if(slot != game->bag.slot || hero != game->bag.hero || column != game->bag.enemyColumn) game->soundCue = CUE_MOVE;
     return ok;
   }
   if(controls.cards && (fighting || !field->animating)) {

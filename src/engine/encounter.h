@@ -70,7 +70,7 @@ typedef struct {
     unsigned card;
     uint32_t original, goal;
   } powerCards[ALLY_SLOTS];
-  bool autoHeroes, marked[ALLY_SLOTS];
+  bool autoHeroes, grandpaUsed, marked[ALLY_SLOTS];
   uint8_t previousMask, lookupFamily;
   bool powerRaised[ENEMY_SLOTS], defenseLowered[ALLY_SLOTS];
   TurnStatus heroStatus[ALLY_SLOTS], enemyStatus[ENEMY_SLOTS];
@@ -324,6 +324,7 @@ bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, 
 /* Accept the low-Ki prompt to abandon a held charge and pick a new card. */
 bool cancel_charge(Encounter *battle);
 bool call_gohan(Encounter *battle);
+bool play_grandpa_card(Encounter *battle, unsigned column);
 bool can_raise_power(const Encounter *battle, unsigned card, unsigned slot);
 uint32_t power_card_goal(unsigned card, uint32_t power);
 bool begin_power_card(Encounter *battle, unsigned card, unsigned slot);

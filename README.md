@@ -415,6 +415,11 @@ raises it by 50%. Choose a living fighter with the arrows and press Z.
 Each fighter can receive one of these boosts per battle. While boosted,
 a fighter can still heal but misses the low-HP level bonus.
 
+Grandpa Gohan (じいちゃん) makes one enemy miss an action. Press Z to
+open the target list, then use the arrows to select a fighter. Z uses
+the card and X cancels. You can use one copy per round.
+This is separate from the Gohan card used against Raditz.
+
 Four more support cards modify your hand. They can set attack to 8,
 set defense to 8, change a card to the technique suit or redraw the
 whole hand. The Earth shop sells the defense and redraw cards on its
@@ -706,7 +711,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**733,361 bytes come from source.** The build copies 315,215 bytes from
+**733,566 bytes come from source.** The build copies 315,010 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

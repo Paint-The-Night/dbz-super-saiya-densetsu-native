@@ -2935,6 +2935,39 @@ static void test_hand_items(void) {
   }
 }
 
+static void test_grandpa_menu(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  CHECK(start_field_game(&game));
+  game.inventory = (SupportInventory){.count=2,.cards={{CARD_GRANDPA,CARD_BATTLE},{CARD_GRANDPA,CARD_BATTLE}}};
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_BROWSE && step_field_game(&game,back));
+  CHECK(start_field_battle(&game,2));
+  Encounter *b = &game.battle.encounter;
+  unsigned cursor = b->menu.cursor;
+  game.battle.prompt.step = BATTLE_OPTIONS;
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_ENEMY && game.bag.enemyColumn == 0);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && game.inventory.count == 2);
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_ENEMY);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}) && game.bag.enemyColumn == 4);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_LEFT}) && game.bag.enemyColumn == 2);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BROWSE);
+  CHECK(b->enemyStatus[0].active && b->enemyStatus[0].turnsLeft == 1);
+  CHECK(!b->enemyStatus[3].active && !b->enemyStatus[4].active);
+  CHECK(b->menu.cursor == cursor && game.inventory.count == 1);
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BROWSE);
+  CHECK(step_field_game(&game,back) && step_field_game(&game,open));
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BROWSE);
+  CHECK(game.inventory.count == 1 && b->enemyStatus[0].turnsLeft == 1);
+  CHECK(step_field_game(&game,back) && b->phase == ENTER_COMMANDS);
+}
+
 static void test_battle_items(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -6062,6 +6095,7 @@ int main(void) {
   test_falling_fighters();
   test_field_battles();
   test_hand_items();
+  test_grandpa_menu();
   test_battle_items();
   return 0;
 }

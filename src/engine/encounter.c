@@ -65,6 +65,7 @@ static void open_commands(Encounter *b) {
   b->orders = (RoundOrders){0};
   b->sequence = (AttackSequence){0};
   b->autoHeroes = false;
+  b->grandpaUsed = false; /* $00:8FB6 unlocks the card for a new round. */
   b->escapeLocked = false;
   b->round = (BattleRound){0};
   HeldCharge held = b->menu.charge;
@@ -236,6 +237,20 @@ EscapeResult battle_escape(Encounter *b, EscapeRule rule, RandomStreams *rng) {
   }
   b->escapeLocked = weaken_hand(&b->hand);
   return ESCAPE_FAILED;
+}
+
+/* $01:DFE3 increments the existing seven-bit timer without changing
+ * the technique that set it. A wrapped timer stays active until cleanup. */
+bool play_grandpa_card(Encounter *b, unsigned column) {
+  unsigned slot = enemy_at_column(column);
+  if(b->phase != ENTER_COMMANDS || b->grandpaUsed ||
+     slot >= ENEMY_SLOTS || !b->enemies.slots[slot].present)
+    return false;
+  TurnStatus *status = &b->enemyStatus[slot];
+  status->turnsLeft = (status->turnsLeft+1)&127;
+  status->active = true;
+  b->grandpaUsed = true;
+  return true;
 }
 
 bool can_raise_power(const Encounter *b, unsigned card, unsigned slot) {

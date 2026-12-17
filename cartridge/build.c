@@ -1,4 +1,5 @@
 #include "engine/ending.h"
+#include "engine/combat.h"
 #include "engine/roster.h"
 #include "compress.h"
 #include "art.h"
@@ -210,13 +211,17 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   basic_lines[sizeof basic_lines-1] = KEEP_LINE;
   uint8_t powerSteps[2*POWER_STEPS];
   for(unsigned i = 0; i < POWER_STEPS; i++) put_word(powerSteps+2*i,power_steps[i]);
+  uint8_t enemyColumns[ENEMY_SLOTS];
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) enemyColumns[i] = enemy_at_column(i);
   const Section fixed[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
     {0x0ae5, sizeof growth.identities, growth.identities},
-    {0x0d4e, 0x5e, NULL}, {0x1037, 0x2a, NULL},
+    {0x0d4e, 0x5e, NULL}, {0x0fb6, 8, NULL}, {0x1037, 0x2a, NULL},
     {0x16a9, 0x3e, NULL}, {0x1728, sizeof closing_roles, closing_roles},
     {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
-    {HEADER, 64, NULL}, {0xb317, 0x1c, NULL},
+    {HEADER, 64, NULL},
+    {0x9dbc, 0x10, NULL}, {0x9df9, sizeof enemyColumns, enemyColumns},
+    {0xa456, 0x39, NULL}, {0xb317, 0x1c, NULL},
     {0xc236, 0x58, NULL},
     {RANKS, sizeof deck.ranks, deck.ranks},
     {0xc535, 0x4f, NULL},
@@ -226,9 +231,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xcc0a, 0xaa, NULL},
     {0xccc4, 0xf1, NULL},
     {0xce6d, 0x50d, NULL},
-    {0xdf03, 0xc9, NULL}, {0xe547, 0x5b, NULL}, {0xe735, 0x34, NULL},
+    {0xdf03, 0xc9, NULL}, {0xdfcc, 0x4f, NULL},
+    {0xe547, 0x5b, NULL}, {0xe735, 0x34, NULL},
     {0xe769, sizeof powerSteps, powerSteps},
-    {0xec9d, 0xd, NULL},
+    {0xeb8a, 0xc, NULL},
+    {0xec9d, 0xd, NULL}, {0xf486, 0x1c, NULL},
     {0xf7f2, sizeof roster.variation, roster.variation},
     {0xfc2d, sizeof profiles.positions, profiles.positions},
     {0xfca7, sizeof profiles.sizes, profiles.sizes},

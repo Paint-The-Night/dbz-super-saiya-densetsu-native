@@ -16,6 +16,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:8887–88AD | 000887–0008AD | 39 | display.s, VRAM fill |
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
 | $00:8D4E–8DAB | 000D4E–000DAB | 94 | sound.s, field and room music selection |
+| $00:8FB6–8FBD | 000FB6–000FBD | 8 | hand.s, reset Grandpa’s card restriction |
 | $00:9037–9060 | 001037–001060 | 42 | sound.s, battle music selection |
 | $00:96A9–96E6 | 0016A9–0016E6 | 62 | field_events.s, select the survivors and test Goku’s form |
 | $00:9728–972F | 001728–00172F | 8 | Flight roles by growth path |
@@ -41,6 +42,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:83A0–83A3 | 0083A0–0083A3 | 4 | Directional camera flags |
 | $01:86D8–881C | 0086D8–00881C | 325 | Battle surface by landscape cell |
+| $01:9DBC–9DCB | 009DBC–009DCB | 16 | hand.s, resolve target column |
+| $01:9DF9–9DFD | 009DF9–009DFD | 5 | Enemy slots in target order |
+| $01:A456–A48E | 00A456–00A48E | 57 | hand.s, check battle card restrictions |
 | $01:B317–B332 | 00B317–00B332 | 28 | card_offer.s, six card positions and page index |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
@@ -53,10 +57,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:CCC4–CDB4 | 00CCC4–00CDB4 | 241 | text.s, dispatch the printer by speed and handle confirmation |
 | $01:CE6D–D379 | 00CE6D–00D379 | 1,293 | text.s, print glyphs, expand variables and phrases, position portraits and update prompts |
 | $01:DF03–DFCB | 00DF03–00DFCB | 201 | hand.s, King Kai and Grand Elder cards |
+| $01:DFCC–E01A | 00DFCC–00E01A | 79 | hand.s, choose an enemy and apply Grandpa Gohan’s card |
 | $01:E547–E5A1 | 00E547–00E5A1 | 91 | hand.s, advance and clamp battle power |
 | $01:E735–E768 | 00E735–00E768 | 52 | hand.s, select counter speed from target power |
 | $01:E769–E77A | 00E769–00E77A | 18 | Battle power counter increments |
+| $01:EB8A–EB95 | 00EB8A–00EB95 | 12 | hand.s, activate the card prompt |
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
+| $01:F486–F4A1 | 00F486–00F4A1 | 28 | hand.s, lock matching inventory slots |
 | $01:F7F2–F801 | 00F7F2–00F801 | 16 | Enemy power variation |
 | $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
 | $01:FCA7–FD0F | 00FCA7–00FD0F | 105 | Fighter size classes |
@@ -406,8 +413,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 18,213 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 715,084 bytes of C data. The same definitions drive the
+The output contains 18,413 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 715,089 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

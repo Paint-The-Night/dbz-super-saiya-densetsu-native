@@ -151,6 +151,8 @@ static void run_with_x(unsigned routine, uint16_t x) {
     if(entry == 0x05b760 && (pc == 0x05b77c || pc == 0x05b788)) return;
     if(entry == 0x05a46b && (pc == 0x05a483 || pc == 0x05a4a7 || pc == 0x05a4ac)) return;
     if(entry == 0x058fae && pc == 0x058fe1) return;
+    if(entry == 0x01a456 && pc == 0x01a480) return; /* Before the story flag check. */
+    if(entry == 0x008fb6 && pc == 0x008fbe) return;
     if(entry == 0x01df13 && pc == 0x01df9a) return; /* Rejection message. */
     if(entry == 0x01f4b6 && pc == 0x01f525) return;
     if(cpu.sp == stack && read_byte(NULL, pc) == 0x6b) {
@@ -755,6 +757,42 @@ static void run_effect(unsigned pc, unsigned action, unsigned stop) {
 
 static unsigned status_byte(TurnStatus s) {
   return s.active ? 128 + s.turnsLeft : 0;
+}
+
+static void test_grandpa_card(void) {
+  for(unsigned column = 0; column < ENEMY_SLOTS; column++) {
+    unsigned slot = enemy_at_column(column);
+    Encounter b = {.phase=ENTER_COMMANDS};
+    CHECK(!play_grandpa_card(&b,column));
+    b.enemies.slots[slot].present = true;
+    CHECK(!play_grandpa_card(&b,ENEMY_SLOTS));
+    for(unsigned value = 0; value <= 128; value++) {
+      memset(ram,0,sizeof ram);
+      ram[0xd62] = column;
+      ram[0x47] = 0x80;
+      ram[0xc35] = 0x24;
+      ram[0x73c] = 1;
+      b.grandpaUsed = false;
+      TurnStatus *status = &b.enemyStatus[slot];
+      *status = (TurnStatus){.kind=GROUP_DISABLE,.active=value != 0,.turnsLeft=value ? value-1 : 0};
+      ram[0xe19+32*slot] = status_byte(*status);
+      run(0x01dfe3);
+      CHECK(play_grandpa_card(&b,column));
+      CHECK(ram[0x73c] == 2 && ram[0xc35] == 0xa4 && status->kind == GROUP_DISABLE);
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++)
+        CHECK(status_byte(b.enemyStatus[i]) == ram[0xe19+32*i]);
+      ram[0x61] = 1;
+      ram[0x100] = ram[0x104] = CARD_GRANDPA;
+      ram[0x102] = CARD_KING_KAI;
+      ram[0x101] = ram[0x105] = CARD_BATTLE;
+      ram[0xc35] &= 0x80; /* Isolate Grandpa from the other card restrictions. */
+      run(0x01a456);
+      CHECK(ram[0x101] == (CARD_BATTLE|CARD_LOCKED) && ram[0x105] == ram[0x101]);
+      CHECK(!ram[0x103] && !play_grandpa_card(&b,column));
+      run(0x008fb6);
+      CHECK(!ram[0xc35]);
+    }
+  }
 }
 
 static void test_disable_moves(void) {
@@ -3499,6 +3537,7 @@ int main(int argc, char **argv) {
   test_story_forms();
   test_gravity_training();
   test_defense_reduction();
+  test_grandpa_card();
   test_disabled_turns();
   test_disable_moves();
   test_hp_transfer();

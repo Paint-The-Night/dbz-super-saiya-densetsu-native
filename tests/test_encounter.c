@@ -478,6 +478,36 @@ static void test_shared_defense_limit(void) {
   }
 }
 
+static void test_grandpa_turns(void) {
+  Hero heroes[ALLY_SLOTS] = {hero};
+  EnemyParty party = {.count=1,.slots={rival}};
+  PlayerHand hand = {.count=1,.cards={{1,2,0}}};
+  BattleCard cards[ENEMY_SLOTS] = {rival.card};
+  Encounter b;
+  CHECK(begin_encounter(&b,rules,0,heroes,&party,&hand));
+  RandomStreams rng = {0};
+  b.enemyStatus[0] = (TurnStatus){.kind=GROUP_DISABLE,.turnsLeft=1,.active=true};
+  for(unsigned round = 0; round < 3; round++) {
+    if(round) CHECK(begin_round(&b,&hand,cards));
+    CHECK(!b.grandpaUsed);
+    if(!round) {
+      CHECK(play_grandpa_card(&b,2) && !play_grandpa_card(&b,2));
+      CHECK(b.enemyStatus[0].kind == GROUP_DISABLE && b.enemyStatus[0].turnsLeft == 2);
+    }
+    confirm_default(&b);
+    bool acted = false;
+    for(unsigned i = 0; b.phase == TAKING_TURNS; i++) {
+      TurnResult result;
+      CHECK(i < 12 && play_turn(&b,&rng,(TurnInput){.blockReactions=true},&result));
+      if(b.phase == NEED_CARDS || result.actor.side != ENEMY_TURN) continue;
+      CHECK(result.skipped == (round < 2));
+      acted = true;
+    }
+    CHECK(acted && b.phase == NEED_CARDS);
+    CHECK(b.enemyStatus[0].active == (round == 0));
+  }
+}
+
 static void test_lost_turn(void) {
   Hero heroes[ALLY_SLOTS] = {hero};
   heroes[0].ki = heroes[0].maxKi = 20;
@@ -694,6 +724,7 @@ int main(void) {
   test_escape_menu();
   test_saved_power();
   test_field_party();
+  test_grandpa_turns();
   test_lost_turn();
   test_shared_defense_limit();
   test_group_attack();
