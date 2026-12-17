@@ -809,6 +809,41 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+/* Mosaic is applied to background layers before compositing sprites. */
+static void mosaic_background(FieldScreen screen, unsigned block) {
+  memset(screen[0],0,sizeof screen[0]);
+  if(block <= 1) return;
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    for(unsigned x = 0; x < FIELD_WIDTH; x++)
+      for(unsigned c = 0; c < 3; c++)
+        screen[y][x][c] = screen[y-(y-1)%block][x-x%block][c];
+}
+
+static void dim_screen(FieldScreen screen, unsigned brightness) {
+  if(brightness >= 15) return;
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    for(unsigned x = 0; x < FIELD_WIDTH; x++)
+      for(unsigned c = 0; c < 3; c++) screen[y][x][c] = screen[y][x][c]*brightness/15;
+}
+
+static bool render_arrival(const FieldGame *game, FieldScreen screen) {
+  const FieldBattle *battle = &game->battle;
+  const EncounterArrival *arrival = &battle->arrival;
+  if(arrival->tick < ENCOUNTER_SKY) {
+    memset(screen,0,sizeof(FieldScreen));
+    return true;
+  }
+  BattleImage sky = battle->backdrop;
+  if(arrival->reveal && arrival->tick >= arrival->reveal+12 &&
+     !draw_enemy_party(&sky,&battle->encounter.enemies,&battle->rules.catalog,battle->art)) return false;
+  paint_panel(screen,&sky,0,0,BATTLE_WIDTH,SKY_ROWS*8);
+  if(!draw_arrival_window(screen,&game->font,arrival)) return false;
+  unsigned light = arrival->tick-ENCOUNTER_SKY+1;
+  mosaic_background(screen,light < 15 ? 16-light : 1);
+  dim_screen(screen,light);
+  return true;
+}
+
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(game->opening) return render_opening(game, screen);
   if(game->ending) return render_ending(game, screen);
@@ -891,7 +926,10 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     if(game->talk.visible) paint_page(game, screen, &game->talk);
     return true;
   }
-  if(game->battle.encounter.phase != NO_BATTLE) {
+  const EncounterArrival *arrival = &game->battle.arrival;
+  bool entering = arrival->active;
+  if(entering && arrival->tick >= MAP_FADE_FRAMES) return render_arrival(game,screen);
+  if(!entering && game->battle.encounter.phase != NO_BATTLE) {
     if(game->bag.mode == BAG_CLOSED) return render_field_battle(game, screen);
     BattleImage sky = game->battle.backdrop;
     if(!draw_enemy_party(&sky, &game->battle.encounter.enemies, &game->battle.rules.catalog,
@@ -908,6 +946,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   }
   unsigned age = game->returnFrame ? game->returnFrame-1-MAP_RELOAD_FRAMES : 0;
   unsigned brightness = game->returnFrame && age < MAP_FADE_FRAMES ? age+1 : 15;
+  if(entering) brightness = MAP_FADE_FRAMES-arrival->tick;
   WorldPoint camera = game->field.camera.position;
   bool rescue = game->event.active && game->event.cursor.event == 22 &&
                 (game->talk.cursor.script == 346 || game->talk.cursor.script == 347);
@@ -915,25 +954,16 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   for(unsigned y = 0; y < FIELD_HEIGHT; y++)
     terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
                      FIELD_WIDTH, &screen[y][0][0]);
-  if(game->returnFrame) {
-    /* The terrain mosaic shrinks from 15 pixels to one. Sprites
-     * share the brightness ramp but stay at full resolution. */
-    memset(screen[0],0,sizeof screen[0]);
-    unsigned block = 16-brightness;
-    if(block > 1)
-      for(unsigned y = 1; y < FIELD_HEIGHT; y++)
-        for(unsigned x = 0; x < FIELD_WIDTH; x++)
-          for(unsigned c = 0; c < 3; c++)
-            screen[y][x][c] = screen[y-(y-1)%block][x-x%block][c];
-  }
+  if(game->returnFrame || entering) mosaic_background(screen,16-brightness);
   ActorFrame frame = {0};
   const PlayerMotion *p = &game->field.player;
   WorldPoint position = game->field.animating ? game->field.animation.sprite : p->position;
   if(game->event.lift.ascending) position = game->event.lift.sprite;
   int lift = game->look.playerKind == 1 ? 8 : 12;
   bool cruising = p->flying && !game->field.animating && !game->event.active && !game->returnFrame;
+  unsigned animationTick = game->tick + (entering ? arrival->tick : 0);
   if(!game->field.animating && p->flying) {
-    unsigned clock = game->event.active ? game->tick : flight_art_frame(game);
+    unsigned clock = game->event.active ? game->tick : flight_art_frame(game)+(entering ? arrival->tick : 0);
     lift = 36 - clock/8%2 - (game->returnFrame != 0);
   }
   if(game->boulder.phase != BOULDER_IDLE) {
@@ -960,7 +990,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
           *channel = *channel > shade ? *channel-shade : 0;
         }
   }
-  bool shadow = p->stopped || (cruising ? game->tick%2 == 0 : game->tick%2 != 0);
+  bool shadow = p->stopped || (cruising ? animationTick%2 == 0 : animationTick%2 != 0);
   if(game->field.animating || (p->flying && shadow)) {
     int y = p->position.y-camera.y;
     if(game->returnFrame) y += 9;
@@ -978,17 +1008,14 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
      !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, false))
     return false;
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
-                         game->tick)) return false;
+                         animationTick)) return false;
   if(cruising) {
     /* Object Y denotes the line before the first row of sprite pixels. */
     for(unsigned i = 0; i < frame.count; i++) frame.sprites[i].y++;
     memset(screen[0],0,sizeof screen[0]);
   }
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
-  if(brightness < 15)
-    for(unsigned y = 1; y < FIELD_HEIGHT; y++)
-      for(unsigned x = 0; x < FIELD_WIDTH; x++)
-        for(unsigned c = 0; c < 3; c++) screen[y][x][c] = screen[y][x][c]*brightness/15;
+  dim_screen(screen,brightness);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(game->talk.visible) {
     if(game->talk.prompt == RESCUE_CARD) {

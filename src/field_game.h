@@ -54,6 +54,7 @@ typedef struct {
 } VictorySequence;
 
 typedef struct {
+  EncounterArrival arrival;
   VictorySequence victory;
   BattleAssets rules;
   FieldParty party;

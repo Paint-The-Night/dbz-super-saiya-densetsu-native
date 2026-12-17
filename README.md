@@ -80,8 +80,11 @@ then right to the door. Face up and press Z. Speak to the three
 occupants to collect two support cards and 40 credits. The route
 remembers gifts when you return, including after loading a save.
 
-Press F outdoors and fly north for a random encounter. Choose a hero,
-then a card, then the indicated technique or target. Press Z to advance
+Press F outdoors and fly north for a random encounter. On a standard
+Earth flight encounter, the map fades to black for about three seconds.
+Press Z at the blinking arrow to reveal the enemy and again to reach
+the commands. X skips the entrance. Choose a hero, then a card, then
+the indicated technique or target. Press Z to advance
 through the turns and return to the field. On Earth and Namek, a heavy
 strike can knock a fighter straight down or send them sideways into
 a cliff. After a lighter downward strike, the defender can recover in

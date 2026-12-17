@@ -1633,6 +1633,20 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->returnFrame && step_map_return(game,controls)) return true;
   if(game->pursuit.active) return step_pursuit(game, controls);
   bool fighting = game->battle.encounter.phase != NO_BATTLE;
+  EncounterArrival *arrival = &game->battle.arrival;
+  if(arrival->active) {
+    /* Preserve direct commands for players skipping the transition. */
+    if(controls.leave || controls.cards || controls.escape || controls.autoFight ||
+       (controls.interact && arrival->tick < ENCOUNTER_ALERT)) {
+      arrival->active = false;
+      if(controls.leave) return true;
+    } else {
+      advance_encounter_arrival(arrival,controls.interact);
+      if(arrival->tick < MAP_FADE_FRAMES)
+        animate_earth_water(&game->background,flight_art_frame(game)+arrival->tick);
+      return true;
+    }
+  }
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
      game->event.cursor.event == 63 && game->event.intro.active) {
     game->event.intro.active = false;
@@ -1775,7 +1789,12 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       unsigned event = frieza_encounter(&game->battle.frieza, map, game->flags, game->frame);
       if(event) return start_event(game, event);
     }
-    return start_field_battle(game, update.group);
+    if(!start_field_battle(game, update.group)) return false;
+    if(map == 0 && field->player.flying && game->battle.encounter.opening == STANDARD_OPENING) {
+      game->battle.arrival.active = true;
+      animate_earth_water(&game->background,flight_art_frame(game));
+    }
+    return true;
   }
   Facing facing = game->field.player.facing;
   unsigned direction = facing == FACE_RIGHT ? FACE_LEFT : facing;

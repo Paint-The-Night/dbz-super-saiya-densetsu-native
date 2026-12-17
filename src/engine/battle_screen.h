@@ -16,6 +16,15 @@ extern const uint16_t road_colors[2][8];
 bool load_snake_way(uint8_t road[11][8][8], uint8_t goku[17][8][8]);
 bool load_sky_tiles(uint8_t tiles[SKY_TILES][8][8]);
 bool load_battle_sky(BattleImage *image);
+
+enum { ENCOUNTER_SKY = 181, ENCOUNTER_ALERT = 221 };
+typedef struct {
+  bool active;
+  unsigned tick, reveal, dismiss;
+} EncounterArrival;
+void advance_encounter_arrival(EncounterArrival *arrival, bool confirm);
+bool draw_arrival_window(uint8_t screen[][256][3], const TextFont *font,
+                         const EncounterArrival *arrival);
 bool battle_card_tiles(uint16_t tiles[6][4], BattleCard card);
 bool draw_battle_card(BattleImage *image, const TextFont *font, BattleCard card,
                       unsigned left, unsigned top, uint16_t background);

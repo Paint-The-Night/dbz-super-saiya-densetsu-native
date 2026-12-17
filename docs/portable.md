@@ -3149,8 +3149,33 @@ update by one frame. The test compares every pixel on frames 3102
 through 3315, from hovering to the last northward scroll before
 battle. For a westward comparison, replace the north input with
 `3114 180 040` and compare frame 3163 before and after a save.
-The takeoff menu and the transition into the battle command screen
-are outside the picture comparison.
+The takeoff menu is outside the picture comparison.
+
+The next 619 frames cover the alert and enemy reveal. Together the
+two tests check 833 consecutive pictures from 3102 through 3934.
+The Earth flight entrance runs only for standard openings on map
+zero. The other openings retain the field player's existing menus.
+
+| Frame | Action or change |
+|---|---|
+| 3316 | Final scroll, with the player and camera at their encounter positions |
+| 3317–3331 | Terrain mosaic grows while the terrain and sprites fade |
+| 3497–3511 | Sky and empty message window fade in together |
+| 3537 | Message 88 starts printing |
+| 3880 | Confirm the alert |
+| 3892 | Show Kaiwareman in his formation slot |
+| 3900 | Message 89 starts printing |
+| 3912 | Confirm the enemy announcement |
+| 3935 | Hand control to the portable battle menu |
+
+For a second comparison, keep the same flight inputs and replace
+all later presses with `3560 2 100`. The test checks 420 frames
+through 3735 while the second arrow continues to blink. Neither
+wait changes the C player's resolved formation or random streams.
+X skips the entrance. A direct battle command or a confirmation
+before the alert starts skips ahead and applies that command.
+The cartridge command menu and exact random timing remain separate
+work.
 
 Free flight uses a shared eight-tick clock for pose changes and
 Earth water highlights. The shadow flickers on alternate frames

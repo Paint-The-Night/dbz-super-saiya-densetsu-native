@@ -3147,11 +3147,28 @@ static void check_beam_defenses(const FieldGame *released) {
   }
 }
 
+/* Two confirm timings on the same approach. The first trace lets
+ * the second prompt blink. The other reaches the command menu. */
+static void check_encounter_arrival(FieldGame *game) {
+  static FieldGame early;
+  early = *game;
+  FieldBattle *battle = &game->battle;
+  CHECK(battle->arrival.active && !battle->arrival.tick);
+  check_sequence_input(&early,420,244,"7a42ed98cd0ca194f89bef909b812ce3e471eb1b7d5116d2e6968701f73a3f22");
+  CHECK(early.battle.arrival.active && early.battle.arrival.reveal == 244);
+  CHECK(!early.battle.arrival.dismiss);
+  check_sequence_presses(game,619,564,596,"7180abadaef8490f6fa37ed1113e5ca3e5d88de4eebe0ef3f4315d9e97cfbbca");
+  CHECK(!battle->arrival.active && battle->encounter.menu.step == CHOOSE_HERO);
+  CHECK(!memcmp(&battle->rng,&early.battle.rng,sizeof battle->rng));
+  CHECK(!memcmp(&battle->encounter,&early.battle.encounter,sizeof battle->encounter));
+}
+
 /* Select the technique through the field menu. The ROM captures replace
  * the move at $05:AA84, before it selects the corresponding line. */
 static void test_kamehameha(void) {
   static FieldGame game;
   fly_to_kaiwareman(&game);
+  check_encounter_arrival(&game);
   FieldBattle *b = &game.battle;
   Encounter *fight = &b->encounter;
   fight->hand.cards[0] = (BattleCard){8,5,5};
@@ -3510,6 +3527,9 @@ static void test_field_battles(void) {
   }
   CHECK(fight->phase == ENTER_COMMANDS && fight->group == 0);
   CHECK(game.field.player.position.y == 2444 && fight->enemies.slots[0].hp == 45);
+  CHECK(state->arrival.active && render_field_game(&game, screen));
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(!state->arrival.active && fight->menu.step == CHOOSE_HERO);
   CHECK(render_field_game(&game, screen));
   /* Frame 4692 has a level-one flying Goku, rank five and an odd spin roll. */
   BattleSurface surface = battle_surface(&game.terrain.map,game.field.player.position);

@@ -3,6 +3,7 @@
 #include "actors.h"
 #include "sprites.h"
 #include "graphics.h"
+#include "messages.h"
 #include <string.h>
 
 static const char *const sky_rows[][8] = {
@@ -202,6 +203,46 @@ bool load_battle_sky(BattleImage *image) {
           unsigned ink = tiles[cell.tile][y][cell.mirror ? 7-x : x];
           image->color[8*row+y][8*col+x] = sky_colors[cell.palette-4][ink];
         }
+    }
+  }
+  return true;
+}
+
+/* The alert and the enemy announcement wait independently for
+ * input. The sky remains visible throughout both pauses. */
+void advance_encounter_arrival(EncounterArrival *arrival, bool confirm) {
+  unsigned tick = ++arrival->tick;
+  if(arrival->dismiss) {
+    if(tick >= arrival->dismiss+23) arrival->active = false;
+  } else if(arrival->reveal) {
+    if(confirm && tick >= arrival->reveal+30) arrival->dismiss = tick;
+  } else if(confirm && tick >= ENCOUNTER_ALERT+8) arrival->reveal = tick;
+}
+
+bool draw_arrival_window(uint8_t screen[][256][3], const TextFont *font,
+                         const EncounterArrival *arrival) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  unsigned tick = arrival->tick;
+  bool second = arrival->reveal && tick >= arrival->reveal+2;
+  unsigned start = second ? arrival->reveal+20 : ENCOUNTER_ALERT;
+  if(tick >= start && (!arrival->dismiss || tick < arrival->dismiss+2)) {
+    MessageBuffer encoded;
+    if(!encode_message(&encoded,message_text(1,second ? 89 : 88))) return false;
+    TextMessage text = {{encoded.bytes,encoded.size},8,24,true};
+    TextSpan inserts[6] = {0};
+    unsigned frames = print_text(&page,text,inserts,tick-start,UINT32_MAX);
+    if(!frames) return false;
+    unsigned blink = (tick+6)%16;
+    if(tick-start >= frames+blink%8 && page.promptColumn < TEXT_COLUMNS)
+      page.tiles[page.promptRow][page.promptColumn] = blink < 8 ? 0x2929 : 0x292a;
+  }
+  for(unsigned y = 176; y < 240; y++) {
+    uint8_t pixels[256];
+    draw_text_row(pixels,font,&page,y);
+    for(unsigned x = 0; x < 256; x++) {
+      unsigned palette = (page.tiles[y/8][x/8]>>10)&7;
+      color_pixel(screen[y][x],pixels[x] ? text_colors[palette][pixels[x]] : text_colors[7][3]);
     }
   }
   return true;
