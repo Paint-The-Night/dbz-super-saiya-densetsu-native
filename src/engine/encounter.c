@@ -972,7 +972,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
                                           &out->accuracy,out->actionRoll);
   }
   /* Goku's rapid-fire technique samples strength at $05:B7AC,
-   * before the accuracy check at $05:AF84. The field player has
+   * before the accuracy check at $05:B5E3. The field player has
    * already taken the first wait and saved its starting sample. */
   unsigned bonusRoll = out->actionRoll;
   if(input.barrageWaits && !enemyActs && context.goku && out->move.id == 3) {

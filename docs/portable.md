@@ -347,17 +347,50 @@ The replay supplies 222,745 waits and one draw from each stream
 after three directional inputs. At $05:B7AC on frame 4337 the game
 samples $847A for the strength bonus. After another 220 waits and
 one extra second-stream draw, $05:AF84 on frame 4343 sees $FB1E and
-$FD01. The first damage calculation yields 206 at grade four.
+$FD01 during action selection. The accuracy roll at $05:B5E3 comes
+5,038 waits later on frame 4456, with $7EC8 and $E095. The first
+damage calculation yields 206 at grade four.
 Checking damage separately matters because a smaller hit can also
-defeat the enemy without changing a pixel.
-The player models the time to the reward roll as 50,956 waits and
+defeat the enemy without changing a pixel. In a second run, advancing
+only the first stream by eleven draws at $05:B7AC changes the hit
+score from three to two while preserving 206 damage. The accuracy
+sample is $E1CF. Sampling at action selection misses that change.
+
+The player models the time from accuracy to rewards as 45,918 waits and
 one extra draw from the first stream. That gives $02AB and $5689,
 matching $05:B131 on frame 5394. Interactive timing remains approximate.
 The comparison covers one airborne battle. A separate 255-frame
 animation test sets damage to 19 at $05:B9BD and the follow-up
 sample to 255 at $05:BB37. The speed lines continue to scroll while
 the surviving enemy takes damage. A knockout freezes them behind
-the messages. Misses and blocks still use the shorter result path.
+the messages.
+
+##### Defensive outcomes
+
+Three more comparisons isolate the animation after the combat calculation.
+Use the same input route through 4393 and release all controls. Each
+reference starts at 4466. In the C test the scene receives the selected
+outcome while the encounter and both random streams stay unchanged.
+
+| Outcome | Change to the Rev 1 reference on frame 4456 | Last frame | Frames |
+| --- | --- | ---: | ---: |
+| Miss | Set $10 to zero at $05:89A0 before the result is stored | 5235 | 770 |
+| Deflection | Set $14CD to zero at $05:B9BD | 5237 | 772 |
+| No damage | Set $14CD to one at $05:B9BD | 5368 | 903 |
+
+For the two grade overrides, set the low byte of $2F to 255 at
+$05:BB37 to suppress a follow-up. The timing of the miss matters.
+Changing $14CC only at $05:B9BD leaves the wrong action queued.
+
+All three paths share the first 447 frames. On a miss the defender
+moves under the high shot, over the low shot and out of the top of the
+screen. The camera follows the return with vertical speed lines.
+Deflection uses three bursts of red rays. Each burst starts with the
+target shaking two pixels sideways. A grade-one hit plays the full
+explosion and brings the target back in its ready stance.
+
+These captures verify the defensive animations in isolation. They
+do not establish how frequently each outcome occurs in live play.
 
 #### Taiyōken
 

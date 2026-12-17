@@ -270,6 +270,79 @@ static bool pack_burst_rows(Section *out) {
   return true;
 }
 
+/* $05:F8B2 expands each half-row into a centered 32-tile strip.
+ * Edge tiles run consecutively. Tile 1 fills the center, and the
+ * right half reflects the left. Round effects reuse their upper
+ * rows in reverse order below the midpoint. */
+typedef struct { uint8_t edge, fill; } EffectRow;
+typedef struct {
+  uint8_t top, firstTile;
+  bool round;
+  EffectRow rows[20];
+} EffectLayout;
+
+static const EffectLayout effectLayouts[] = {
+  {3,51,true,{{4,0},{6,0},{4,2},{4,4},{3,5},{2,6},{3,6},{2,7},{2,7}}},
+  {4,27,true,{{3,0},{6,0},{4,2},{3,4},{2,6},{2,6},{2,6},{2,6}}},
+  {7,13,true,{{3,0},{4,0},{3,2},{2,3},{2,3}}},
+  {8,4,true,{{2,0},{3,0},{2,2},{2,2}}},
+  {5,4,false,{{1,0},{2,0},{2,0},{3,0},{3,1},{2,2},{2,2},{2,2},{2,2},{2,2},
+              {4,0},{4,0},{2,0}}},
+  {4,35,false,{{1,0},{2,0},{3,0},{3,1},{3,2},{2,3},{2,3},{2,3},{2,3},{2,3},
+               {2,3},{5,0},{4,0},{3,0}}},
+  {2,71,false,{{1,0},{2,0},{3,0},{4,0},{4,1},{2,3},{3,3},{2,4},{2,4},{2,4},
+               {2,4},{2,4},{3,3},{3,3},{6,0},{5,0},{4,0}}},
+  {1,121,false,{{1,0},{2,0},{3,0},{4,0},{5,1},{4,2},{3,4},{3,4},{2,5},{3,5},
+                {3,5},{2,5},{3,5},{2,5},{4,4},{3,4},{7,0},{6,0},{6,0}}},
+  {11,12,false,{{2,9},{2,9},{2,9},{2,9}}}
+};
+
+static bool pack_effect_layouts(Section *out) {
+  enum { BLANK = 0x8c39, SECOND = 0x8d3c };
+  static uint8_t directory[BLANK-0x8add], roundRows[0x8cf0-BLANK], otherRows[0x8ed4-SECOND];
+  unsigned entry = 0, used = 1;
+  roundRows[0] = 32;
+  for(unsigned i = 0; i < sizeof effectLayouts/sizeof effectLayouts[0]; i++) {
+    const EffectLayout *layout = &effectLayouts[i];
+    uint8_t *data = layout->round ? roundRows : otherRows;
+    unsigned capacity = layout->round ? sizeof roundRows : sizeof otherRows;
+    unsigned base = layout->round ? BLANK : SECOND;
+    if(i == 4) {
+      if(used != sizeof roundRows) return false;
+      used = 0;
+    }
+    unsigned starts[20], count = 0, tile = layout->firstTile;
+    for(; count < 20 && layout->rows[count].edge; count++) {
+      EffectRow row = layout->rows[count];
+      unsigned width = row.edge+row.fill;
+      if(width > 16 || used+1+width > capacity) return false;
+      starts[count] = base+used;
+      data[used++] = 16-width;
+      /* The last strip skips tile 14 between its first two rows. */
+      if(i == 8 && count == 1) tile++;
+      for(unsigned x = 0; x < row.edge; x++) data[used++] = tile++;
+      for(unsigned x = 0; x < row.fill; x++) data[used++] = 1;
+    }
+    unsigned height = layout->top+count*(layout->round ? 2 : 1);
+    if(i == 0) height++; /* The widest circle includes a blank bottom row. */
+    if(entry+2*(height+1) > sizeof directory) return false;
+    for(unsigned y = 0; y < height; y++) {
+      unsigned row = y-layout->top;
+      unsigned offset = BLANK;
+      if(row < count) offset = starts[row];
+      else if(layout->round && row < 2*count) offset = starts[2*count-row-1];
+      word(directory+entry,offset);
+      entry += 2;
+    }
+    word(directory+entry,0);
+    entry += 2;
+  }
+  out[0] = (Section){0x80add,sizeof directory,directory};
+  out[1] = (Section){0x80c39,sizeof roundRows,roundRows};
+  out[2] = (Section){0x80d3c,sizeof otherRows,otherRows};
+  return entry == sizeof directory && used == sizeof otherRows;
+}
+
 bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   static uint8_t sheets[3][PACKED_CAPACITY(189*32)], maps[5][PACKED_CAPACITY(2048)];
   static uint8_t pointers[8*3], palettePointers[5*3], selections[3][2*IMPACT_VIEWS];
@@ -415,6 +488,14 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
       for(unsigned ink = 0; ink < 4; ink++)
         word(radialCycles[i]+8*phase+2*ink,radial_ink(i,phase,ink));
   out[36] = (Section){0x803bd,sizeof radialCycles,(const uint8_t *)radialCycles};
-  return out[35].length && out[29].length && out[30].length && out[25].length && out[26].length && out[27].length && out[28].length &&
+  static uint8_t burstColors[16], clouds[32];
+  for(unsigned i = 0; i < 8; i++) {
+    word(burstColors+2*i,burst_colors[i/4][i%4]);
+    word(clouds+2*i,smoke_colors[i]);
+    word(clouds+16+2*i,smoke_glow[i]);
+  }
+  out[42] = (Section){0x46e00,sizeof burstColors,burstColors};
+  out[43] = (Section){0x80abd,sizeof clouds,clouds};
+  return pack_effect_layouts(out+44) && out[35].length && out[29].length && out[30].length && out[25].length && out[26].length && out[27].length && out[28].length &&
          out[24].length && out[20].length && pack_combinations(out+18) && pack_burst_rows(out+37);
 }

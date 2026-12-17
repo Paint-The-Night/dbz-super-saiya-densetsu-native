@@ -92,7 +92,9 @@ the card and slide the remaining cards into place. On a technique
 card, use Up and Down to browse the Japanese move list. The number
 at the bottom shows the Ki cost. Goku’s opening moves are Shōgekiha
 (2 Ki), rapid-fire energy waves (4 Ki), Taiyōken (6 Ki) and Kamehameha
-(8 Ki). Taiyōken can blind the enemy for two turns.
+(8 Ki). Taiyōken can blind the enemy for two turns. Watch the enemy
+when Goku fires his second technique. It can dodge the shots, deflect
+them or emerge from the explosion unharmed.
 
 **These attacks contain rapid flashes.** Press X during the introduction
 to skip the animation. Press Z to advance through the turns and return
@@ -641,7 +643,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**645,116 bytes come from source.** The build copies 403,460 bytes from
+**646,103 bytes come from source.** The build copies 402,473 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

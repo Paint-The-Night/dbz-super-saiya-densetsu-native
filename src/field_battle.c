@@ -236,17 +236,13 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
         .heroCard=b->last.accuracy.attacker.card, .enemyCard=b->last.accuracy.target.card,
         .hp=health->allies[player], .ki=health->ki[player], .power=health->power[player],
         .enemyHp=health->opponents[opponent], .enemyMaxHp=b->encounter.enemies.slots[opponent].maxHp,
-        .beamImpact=outcome, .shockwave=shockwave,
+        .beamImpact=outcome, .shockwave=shockwave, .barrage=barrage,
         .grade=b->last.damage.grade, .damage=outcome == DEAL_DAMAGE ? b->last.damage.damage : 0,
         .defeated=b->last.hit.defeated
       };
       if(barrage) {
-        unsigned sheet = fighter_sprites[panel->target].sheet;
-        if(outcome == DEAL_DAMAGE && fighter_pose_layout(sheet,0) &&
-           fighter_pose_layout(sheet,4) && fighter_pose_layout(sheet,10) &&
-           fighter_pose_layout(sheet,3)) {
-          b->melee.barrage = true;
-          b->beamFrames = BARRAGE_FRAMES;
+        if(can_draw_beam_flight(&b->melee)) {
+          b->beamFrames = barrage_duration(outcome);
           b->beamFlightFrames = beam_flight_duration(&b->melee);
         }
       } else if(flare) {
@@ -280,7 +276,8 @@ static bool execute_turn(FieldGame *game) {
      * Resolve the interval up front so skipping the scene keeps the result. */
     if(input.field == EARTH_FIELD && input.surface == SEA_CELL && input.flying) {
       input.diveWaits = 44483-1;
-      input.barrageWaits = 220;
+      /* $05:B7AC to $05:AF84, then to the hit check at $05:B5E3. */
+      input.barrageWaits = 220+5038;
       input.flareWaits = 4912-1;
     }
   }
@@ -321,7 +318,7 @@ static bool execute_turn(FieldGame *game) {
      b->beamFlightFrames && b->melee.defeated && b->encounter.phase == VICTORY) {
     if(b->melee.shockwave) advance_waits(&b->rng,28491-1);
     if(b->melee.barrage) {
-      advance_waits(&b->rng,50956-1);
+      advance_waits(&b->rng,45918-1);
       next_random(&b->rng.first);
     }
   }

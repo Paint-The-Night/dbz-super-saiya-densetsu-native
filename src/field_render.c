@@ -231,7 +231,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     return draw_solar_flare(screen,&game->font,&b->melee,b->attackPanel,b->last.disableTurns != 0,b->flareFrames);
   if(b->beamFrames && b->melee.barrage)
     return draw_energy_barrage(screen,&game->pursuit.tiles,&game->font,&b->melee,b->attackPanel,
-                               BARRAGE_FRAMES-b->beamFrames);
+                               barrage_duration(b->melee.beamImpact)-b->beamFrames);
   if(b->beamFrames && b->melee.shockwave)
     return draw_shockwave(screen,&game->font,b->landingStage,b->attackPanel,SHOCKWAVE_FRAMES-b->beamFrames);
   if(b->beamFrames)

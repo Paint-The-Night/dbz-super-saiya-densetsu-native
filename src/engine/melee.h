@@ -6,6 +6,7 @@
 
 enum { DIAGONAL_TILES = 28, BEAM_TILES = 246, PROJECTILE_TILES = 157 };
 enum { BURST_TILES = 238, RADIAL_TILES = 374, SMOKE_TILES = 136 };
+extern const uint16_t burst_colors[2][4], smoke_colors[8], smoke_glow[8];
 extern const char smokeTiles[SMOKE_TILES][8][9];
 extern const char burstTiles[BURST_TILES][8][9], radialTiles[RADIAL_TILES][8][9];
 enum { RADIAL_RED, RADIAL_VIOLET, RADIAL_GREEN, RADIAL_BLUE, RADIAL_PALETTES };
@@ -101,6 +102,7 @@ bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
                        const LandingTiles *landing, const TextFont *font, LandingStage stage,
                        bool grounded, AttackPanel panel, unsigned tick, bool clearText);
 enum { KAMEHAMEHA_FRAMES = 357, SHOCKWAVE_FRAMES = 203, BARRAGE_FRAMES = 650 };
+unsigned barrage_duration(Impact impact);
 bool draw_energy_barrage(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
                          const MeleeScene *scene, AttackPanel panel, unsigned tick);
 unsigned solar_flare_duration(const MeleeScene *scene, bool blinded);

@@ -3322,6 +3322,37 @@ static void check_solar_flare(FieldGame *game) {
   CHECK(fight->enemies.slots[0].hp == 11);
 }
 
+/* Isolate the three defensive animations using the same command
+ * and status cards as the regular hit. The ROM overrides and frame
+ * boundaries for each reference are in docs/portable.md. */
+static void check_barrage_defenses(const FieldGame *cast) {
+  static const struct {
+    Impact impact;
+    unsigned frames;
+    const char *digest;
+  } cases[] = {
+    {ATTACK_MISSED,770,"cd22a4a7e32da704546a301a0d03dc44a8b8999040dfc6802cbb7dc2795cd863"},
+    {GRADE_ZERO,772,"dcf6c0e4e522c7b85e1b5387795c7e905c9bc1d305ed70b3d12814fc47c67d6e"},
+    {NO_DAMAGE,903,"95e0d373463b0c580356c1b1fbb6dfc06188ddf4350980c957bd4545ede84655"}
+  };
+  static FieldGame trial;
+  for(unsigned i = 0; i < sizeof cases/sizeof cases[0]; i++) {
+    trial = *cast;
+    FieldBattle *b = &trial.battle;
+    b->melee.beamImpact = cases[i].impact;
+    b->melee.damage = 0;
+    b->melee.defeated = false;
+    CHECK(can_draw_beam_flight(&b->melee));
+    b->beamFrames = barrage_duration(b->melee.beamImpact);
+    b->beamFlightFrames = beam_flight_duration(&b->melee);
+    CHECK(b->beamFrames+b->beamFlightFrames == cases[i].frames);
+    check_sequence(&trial,cases[i].frames,cases[i].digest);
+    CHECK(!b->beamFrames && !b->beamFlightFrames && !b->victory.count);
+    CHECK(!memcmp(&b->rng,&cast->battle.rng,sizeof b->rng));
+    CHECK(!memcmp(&b->encounter,&cast->battle.encounter,sizeof b->encounter));
+  }
+}
+
 /* Goku's second technique through the KO, experience and return to flight. */
 static void check_energy_barrage(FieldGame *game) {
   FieldBattle *b = &game->battle;
@@ -3332,11 +3363,18 @@ static void check_energy_barrage(FieldGame *game) {
   next_random(&b->rng.first);
   next_random(&b->rng.second);
   CHECK(b->rng.first == 0x847a && b->rng.second == 0xb8e8);
+  /* Eleven extra first-stream draws at $05:B7AC keep the same
+   * strength bonus. Only the later accuracy roll reaches $E1CF. */
+  static FieldGame skipped;
+  skipped = *game;
+  for(unsigned i = 0; i < 11; i++) next_random(&skipped.battle.rng.first);
+  CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE}));
+  CHECK(skipped.battle.last.score == 2 && skipped.battle.last.damage.damage == 206);
   check_sequence_input(game,130,57,"531e5d298fe467761e4e165272707f59bc7a1a75e7357720065205b97f5a23c0");
   CHECK(b->last.move.id == 3 && b->beamFrames == BARRAGE_FRAMES);
-  CHECK(b->last.damage.damage == 206 && b->last.damage.grade == 4);
+  CHECK(b->last.score == 3 && b->last.damage.damage == 206 && b->last.damage.grade == 4);
+  check_barrage_defenses(game);
   CHECK(b->encounter.heroes[0].ki == 8 && b->last.hit.defeated);
-  static FieldGame skipped;
   skipped = *game;
   CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.leave=true}));
   CHECK(!skipped.battle.beamFrames && !skipped.battle.beamFlightFrames);
