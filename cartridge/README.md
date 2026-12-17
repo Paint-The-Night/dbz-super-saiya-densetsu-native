@@ -4,7 +4,7 @@
 
 All ranges are inclusive. The linker emits the assembly sections
 without gaps. The C builder writes fighter, move, formation,
-growth, card, shop and training tables, story events, graphics and landscapes
+growth, card, shop and training tables, story events, graphics, landscapes and sound banks
 and calculates the header checksum. It takes every remaining range from the validated
 local cartridge. Only the following regions count toward reconstruction.
 
@@ -348,6 +348,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $17:86AC–87FA | 0B86AC–0B87FA | 335 | Follow-up speed lines, 22 rows of sky tiles |
 | $17:87FB–8AE9 | 0B87FB–0B8AE9 | 751 | Radial background layout |
 | $17:9033–91D3 | 0B9033–0B91D3 | 417 | Diagonal speed-line layout, 22 rows |
+| $18:8000–80D7 | 0C0000–0C00D7 | 216 | Bank A instruments, noise presets, levels and driver transfer header |
+| $18:C640–$19:B8A3 | 0C4640–0CB8A3 | 29,284 | Bank A directory, sample data and transfer framing |
+| $19:B8A4–B97B | 0CB8A4–0CB97B | 216 | Bank B instruments, noise presets, levels and driver transfer header |
+| $19:FBA6–$1A:F119 | 0CFBA6–0D7119 | 30,068 | Bank B directory, sample data and transfer framing |
 | $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |
 | $1C:806C–8135 | 0E006C–0E0135 | 202 | reactions.s, multiply 24-bit power by a 16-bit factor |
 | $1C:8136–8190 | 0E0136–0E0190 | 91 | reactions.s, divide two 40-bit numbers |
@@ -380,10 +384,40 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The output contains 16,781 bytes of assembled code and local tables, 60
-header and vector bytes, and 626,633 bytes produced by C. The same definitions drive the
+header and vector bytes, four checksum bytes and 689,042 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+### Instrument banks
+
+The [audio builder](audio.c) emits 59,784 bytes from the same
+[PCM recordings](../src/engine/waveforms.inc) used by the standalone
+sample player. Each bank provides 14 sampled instruments and 16 noise
+settings. Ten sounds are shared in full. Slot B5 ends 30 blocks before
+the end of A6, so 17 recordings cover all 28 slots.
+
+The two upload streams put their directories at sound RAM $4E00 and
+$4C00 respectively. Start and loop pointers address the contiguous
+sample buffer in sound RAM. The cartridge splits that buffer at a
+LoROM bank boundary, even within a sample block. Both transfers end
+with a zero count and entry address $0800. The driver payloads at
+file offsets 0C00D8–0C463F and 0CB97C–0CFBA5 still come from the ROM.
+
+The [encoder](../src/engine/samples.c) tests all four BRR predictors
+against each group of 16 PCM values. It chooses the largest exact
+power-of-two scale whose residuals fit signed four-bit integers,
+preferring the lower filter number on ties. One quiet tail in slot 13
+has several equally valid encodings. The source specifies those
+choices and the low bits discarded by the DSP at range zero.
+
+The [sample test](../tests/test_samples.c) plays each bank in slot
+order. It compares the first pass with the PCM source, then repeats
+each loop three times while preserving predictor history. The SHA-256
+reference covers 117,488 signed 16-bit values in little-endian order
+from the LakeSnes DSP decoder using the original transfer data.
+
+### Gameplay routines
 
 [The text printer](text.s) initializes the window, selects the drawing
 speed, inserts names and counts down the delay before clearing a

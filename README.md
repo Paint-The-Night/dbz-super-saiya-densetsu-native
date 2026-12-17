@@ -579,6 +579,21 @@ supplied tile. It reports an error for slots it cannot draw independently.
 See [the sheet index](src/engine/fighter_sheets.inc), [tile blocks](src/engine/action_tiles.inc)
 and [relative positions](src/engine/pose_offsets.inc).
 
+The sample tool exports the two sound banks without a ROM. Choose
+bank A or B and a slot from 0 through 13. Each command creates a new
+mono WAV file at 32 kHz.
+
+```sh
+build-engine/dbz-samples A 0 instrument.wav
+build-engine/dbz-samples B 5 short-sample.wav
+```
+
+One-shot sounds play once. Loops sustain for one second at unity pitch.
+These are individual instrument recordings. The portable field player
+still lacks music sequencing, effects playback and mixing. See the
+[waveforms](src/engine/waveforms.inc), [sample player](src/engine/samples.c)
+and [cartridge audio layout](cartridge/README.md#instrument-banks).
+
 The portrait tool also runs without a ROM. Use a speaker ID from 0 to
 151 or supply your own 32×32 tiles and palette. Choose new output paths.
 
@@ -649,7 +664,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**646,103 bytes come from source.** The build copies 402,473 bytes from
+**705,887 bytes come from source.** The build copies 342,689 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
