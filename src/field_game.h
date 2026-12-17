@@ -179,6 +179,13 @@ typedef struct {
   int building;
 } FieldGame;
 
+/* During free flight the first eight-tick pose change occurs on
+ * tick one. The return from battle restarts the cycle at the fade. */
+static inline unsigned flight_art_frame(const FieldGame *game) {
+  if(game->returnFrame > MAP_RELOAD_FRAMES) return game->returnFrame-1-MAP_RELOAD_FRAMES;
+  return game->tick+7;
+}
+
 /* Keep the game in place for the entire session. */
 bool start_field_game(FieldGame *game);
 bool save_field(const FieldGame *game, Battery *battery, unsigned slot);

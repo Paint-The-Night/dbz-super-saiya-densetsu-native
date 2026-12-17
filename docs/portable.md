@@ -455,10 +455,10 @@ wait. Battles that use the summary screen still return directly.
 
 The return test compares 278 frames through frame 6274. For the normal
 seven-XP run without level gains, the same frames start at 5872.
-The test supplies the captured player position (2160, 2444) and
-camera (2032, 2324). Selecting the attack through the portable menu
-puts the encounter two pixels farther south. The comparison covers
-the return rendering independently of this difference.
+The flight test reaches player position (2160, 2444) and camera
+(2032, 2324) through movement. These coordinates carry through
+the selected attack and the return without adjustment. Saving and
+reloading while hovering preserves the water and pose cycle.
 
 To test control timing, hold Up starting at successive offsets after
 the victory. In the no-level run, presses through frame 6061 leave
@@ -2968,8 +2968,8 @@ layouts and 16 rooms from the same map data as the cartridge builder.
 Use `--map 2 cave.ppm` for the cave. The field maps share 432 tiles and
 select ten base color schemes in `outdoor_colors.inc`. Scheme zero
 uses a fixed water animation frame in the standalone viewer. The
-field player cycles Earth palette 4 while returning from an animated
-victory and hovering. The four eight-frame phases select the base
+field player cycles Earth palette 4 during free flight and the
+return from an animated victory. The four eight-frame phases select the base
 palette, $0C:D1C0, $0C:D1E0 and $0C:D1C0 again. Cartridge packing
 preserves both animation palettes along with the original base colors.
 
@@ -3132,6 +3132,32 @@ counter. A miss increases pressure. On a hit the low three bits index
 one of eight encounter groups in the zone table at $02:D6EA. Scripted
 encounter overrides, battle execution and menu rendering remain outside
 this API.
+
+### First flight from Kame House
+
+In `tests/follow-up.inputs`, takeoff starts at frame 3042. The
+first northward movement reaches y=2686 on frame 3194. The ROM
+reads field counter $51 at 217 on this step, so the first encounter
+check waits until the next step. That check raises pressure from
+two to three. After 122 steps the clock reaches its next check on
+frame 3315 and selects group zero. Starting one tick later gives
+the clock an even first sample and moves the fight two pixels south.
+
+The C test checks the player, camera and encounter pressure at every
+update from takeoff to battle. The field picture follows the movement
+update by one frame. The test compares every pixel on frames 3102
+through 3315, from hovering to the last northward scroll before
+battle. For a westward comparison, replace the north input with
+`3114 180 040` and compare frame 3163 before and after a save.
+The takeoff menu and the transition into the battle command screen
+are outside the picture comparison.
+
+Free flight uses a shared eight-tick clock for pose changes and
+Earth water highlights. The shadow flickers on alternate frames
+while travelling and stays visible while hovering. Its origin is
+eight pixels lower over sea cells. Portable saves retain the
+post-battle hover phase in a previously unused byte. Zero still
+selects ordinary field rendering.
 
 ### Starting a new game
 

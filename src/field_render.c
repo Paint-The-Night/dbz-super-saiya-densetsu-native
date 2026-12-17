@@ -931,8 +931,11 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   WorldPoint position = game->field.animating ? game->field.animation.sprite : p->position;
   if(game->event.lift.ascending) position = game->event.lift.sprite;
   int lift = game->look.playerKind == 1 ? 8 : 12;
-  if(!game->field.animating && p->flying) lift = 36 - (game->tick/8)%2;
-  if(game->returnFrame && p->flying) lift = 35-age/8%2;
+  bool cruising = p->flying && !game->field.animating && !game->event.active && !game->returnFrame;
+  if(!game->field.animating && p->flying) {
+    unsigned clock = game->event.active ? game->tick : flight_art_frame(game);
+    lift = 36 - clock/8%2 - (game->returnFrame != 0);
+  }
   if(game->boulder.phase != BOULDER_IDLE) {
     StoryCast cast = {0};
     cast.actors[0] = (SceneActor){.present=true,.kind=56,.fixed=true,.pose=game->boulder.pose,
@@ -957,9 +960,14 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
           *channel = *channel > shade ? *channel-shade : 0;
         }
   }
-  if(game->field.animating || (p->flying && (p->stopped || game->tick%2)))
-    draw_pose(&frame, &game->poses[0], p->position.x-camera.x, p->position.y-camera.y+(game->returnFrame ? 9 : 0),
+  bool shadow = p->stopped || (cruising ? game->tick%2 == 0 : game->tick%2 != 0);
+  if(game->field.animating || (p->flying && shadow)) {
+    int y = p->position.y-camera.y;
+    if(game->returnFrame) y += 9;
+    if(cruising && battle_surface(&game->terrain.map,p->position) == SEA_CELL) y += 8;
+    draw_pose(&frame, &game->poses[0], p->position.x-camera.x, y,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
+  }
   if((game->event.burst.active || game->event.passing ||
       ((game->event.cursor.event == 31 || game->event.cursor.event == 32 ||
         game->event.cursor.event == 17 || game->event.cursor.event == 19 ||
@@ -971,6 +979,11 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     return false;
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
                          game->tick)) return false;
+  if(cruising) {
+    /* Object Y denotes the line before the first row of sprite pixels. */
+    for(unsigned i = 0; i < frame.count; i++) frame.sprites[i].y++;
+    memset(screen[0],0,sizeof screen[0]);
+  }
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
   if(brightness < 15)
     for(unsigned y = 1; y < FIELD_HEIGHT; y++)

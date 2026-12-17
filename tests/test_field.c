@@ -2783,6 +2783,34 @@ static void test_cave_player(void) {
   }
 }
 
+/* tests/follow-up.inputs. Takeoff begins at frame 3042 and the
+ * first northward step is at 3194. The picture follows the field
+ * update by one frame, through the last scroll before the fight. */
+static void fly_to_kaiwareman(FieldGame *game) {
+  static FieldScreen screen;
+  uint8_t hashes[214*64+1];
+  char digest[65];
+  CHECK(start_field_game(game));
+  for(unsigned tick = 0; tick < 274; tick++) {
+    CHECK(game->battle.encounter.phase == NO_BATTLE);
+    CHECK(step_field_game(game,(FieldControls){.direction=tick >= 152 ? FACE_UP : FACE_NONE,
+                                                .toggleFlight=tick == 0}));
+    unsigned steps = tick < 152 ? 0 : tick-151;
+    unsigned y = 2688-2*steps;
+    CHECK(game->field.player.position.y == y && game->field.player.position.x == 2160);
+    CHECK(game->field.camera.position.y == (y > 2680 ? 2560 : y-120));
+    CHECK(game->field.camera.position.x == 2032);
+    CHECK(game->field.clock.pressure == (steps < 2 ? 2 : 3));
+    if(tick >= 59 && tick < 273) {
+      CHECK(render_field_game(game,screen));
+      dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*(tick-59));
+    }
+  }
+  CHECK(game->battle.encounter.phase == ENTER_COMMANDS && game->battle.encounter.group == 0);
+  dbz_sha256(hashes,214*64,digest);
+  CHECK(!strcmp(digest,"2c7abb7e8c971b9709b67eb2749ae2ed0b2882323ef0180138d0569868bf4c4b"));
+}
+
 static void test_field_player(void) {
   static FieldGame game;
   CHECK(start_field_game(&game));
@@ -2827,7 +2855,7 @@ static void test_field_player(void) {
                                                 .toggleFlight=i == 0}));
   CHECK(game.field.player.flying && game.field.player.position.x == 2064);
   reload_outdoors(&game);
-  check_screen(&game, "99dc3d005db208b5448bd131d1f7cd8a211e4cf5db66b797df9dd3f62d8b4de4");
+  check_screen(&game, "735c11a315ed64d4285f0a58f5d01afa8fcffd08fbf4350ddf394cc92b34fcf4");
   CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.flight.stop=true}));
   CHECK(game.field.player.stopped);
 }
@@ -2939,8 +2967,7 @@ static void check_sequence(FieldGame *game, unsigned frames, const char *expecte
   check_sequence_input(game,frames,0,expected);
 }
 
-/* The menu-selected encounter starts one two-pixel flight step
- * south of the ROM trace. Align the test camera and player together. */
+/* Reuse the encounter's actual position and scroll on return. */
 static void check_map_return(const FieldGame *won) {
   static FieldGame game;
   static FieldScreen screen;
@@ -2948,8 +2975,7 @@ static void check_map_return(const FieldGame *won) {
   char digest[65];
   CHECK(won->returnFrame == 1 && won->field.player.stopped);
   game = *won;
-  game.field.player.position.y = 2444;
-  game.field.camera.position.y = 2324;
+  CHECK(game.field.player.position.y == 2444 && game.field.camera.position.y == 2324);
   CHECK(game.field.player.position.x == 2160 && game.field.camera.position.x == 2032);
   for(unsigned j = 0; j < 278; j++) {
     CHECK(render_field_game(&game,screen));
@@ -2958,6 +2984,7 @@ static void check_map_return(const FieldGame *won) {
     CHECK(game.field.player.position.y == 2444 && game.field.player.stopped);
   }
   dbz_sha256(hashes,278*64,digest);
+  reload_outdoors(&game);
   CHECK(!strcmp(digest,"aa8c07c0589d4b9d5a89f9e85102729c80cd3886f1cbea4c101e6d2e75d11aeb"));
   CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
   CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}));
@@ -3124,13 +3151,9 @@ static void check_beam_defenses(const FieldGame *released) {
  * the move at $05:AA84, before it selects the corresponding line. */
 static void test_kamehameha(void) {
   static FieldGame game;
-  CHECK(start_field_game(&game));
+  fly_to_kaiwareman(&game);
   FieldBattle *b = &game.battle;
   Encounter *fight = &b->encounter;
-  for(unsigned tick = 0; tick < 194; tick++)
-    CHECK(step_field_game(&game,(FieldControls){.direction=tick > 72 ? FACE_UP : FACE_NONE,
-                                                .toggleFlight=tick == 0}));
-  CHECK(fight->phase == ENTER_COMMANDS && fight->group == 0);
   fight->hand.cards[0] = (BattleCard){8,5,5};
   FieldControls confirm = {.direction=FACE_NONE,.interact=true};
   CHECK(step_field_game(&game,confirm) && fight->menu.step == CHOOSE_CARD);
@@ -3482,11 +3505,11 @@ static void test_field_battles(void) {
   FieldControls confirm = {.direction=FACE_NONE,.interact=true};
   for(unsigned tick = 0; tick < 194; tick++) {
     CHECK(fight->phase == NO_BATTLE);
-    CHECK(step_field_game(&game, (FieldControls){.direction=tick > 72 ? FACE_UP : FACE_NONE,
+    CHECK(step_field_game(&game, (FieldControls){.direction=tick >= 72 ? FACE_UP : FACE_NONE,
                                                 .toggleFlight=tick == 0}));
   }
   CHECK(fight->phase == ENTER_COMMANDS && fight->group == 0);
-  CHECK(game.field.player.position.y == 2446 && fight->enemies.slots[0].hp == 45);
+  CHECK(game.field.player.position.y == 2444 && fight->enemies.slots[0].hp == 45);
   CHECK(render_field_game(&game, screen));
   /* Frame 4692 has a level-one flying Goku, rank five and an odd spin roll. */
   BattleSurface surface = battle_surface(&game.terrain.map,game.field.player.position);
@@ -5025,7 +5048,7 @@ static void test_field_battles(void) {
   }
   CHECK(fight->phase == VICTORY && fight->rewards.experience == 7);
   CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
-  CHECK(game.field.player.flying && game.field.player.stopped && game.field.player.position.y == 2446);
+  CHECK(game.field.player.flying && game.field.player.stopped && game.field.player.position.y == 2444);
   CHECK(state->party.heroes[0].experience == experience+7 && state->party.hand.count == HAND_SIZE);
 
   CHECK(start_field_game(&game));

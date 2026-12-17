@@ -1681,6 +1681,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(field->animating) {
     tick_flight(field, game->tick%2);
     game->pose = field->animation.pose;
+    if(!field->animating && game->objects.map < MAP_COUNT && !outdoor_schemes[game->objects.map])
+      animate_earth_water(&game->background,field->player.flying ? flight_art_frame(game) : 8);
     return true;
   }
   Arrival start;
@@ -1779,6 +1781,10 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   unsigned direction = facing == FACE_RIGHT ? FACE_LEFT : facing;
   unsigned phase = (game->tick/8)%2;
   if(field->player.flying) {
+    /* The pose clock and water highlights change on the same tick. */
+    phase = flight_art_frame(game)/8%2;
+    if(map < MAP_COUNT && !outdoor_schemes[map])
+      animate_earth_water(&game->background,flight_art_frame(game));
     game->pose = (field->player.stopped ? 10+3*direction : 19+2*direction) + phase;
     return true;
   }

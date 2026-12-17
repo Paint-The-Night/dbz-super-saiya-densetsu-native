@@ -16,7 +16,7 @@ typedef struct {
   uint8_t wins, travelMode, gravity, history[3], exercises[GRAVITY_ROWS];
   uint8_t arrival[4], camera[4], savedArrival[4], savedCamera[4];
   uint8_t walkers[WALKER_SLOTS][8];
-  uint8_t boulder[6], occupied[WORLD_SLOTS];
+  uint8_t boulder[6], occupied[WORLD_SLOTS], hoverPhase;
 } FieldExtra;
 _Static_assert(EXTRA+sizeof(FieldExtra) <= MARKER, "field data overlaps save marker");
 
@@ -124,6 +124,10 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
   extra.course = motion->course;
   put_point(extra.speed,motion->speed);
   extra.pose = game->pose;
+  /* Older saves have zero in this unused byte. Save only the
+   * repeating water and hover cycle once controls are unlocked. */
+  if(game->returnFrame && motion->flying && motion->stopped)
+    extra.hoverPhase = 1+(game->returnFrame-MAP_RETURN_FRAMES)%32;
   extra.pressure = game->field.clock.pressure;
   extra.countdown = game->field.clock.countdown;
   extra.surface = game->field.surface;
@@ -276,6 +280,13 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
   game->tick = get(extra.tick,4);
   game->frame = get(extra.frame,4);
   game->pose = extra.pose;
+  if(extra.hoverPhase) {
+    if(extra.hoverPhase > 32 || !field->player.flying || !field->player.stopped) return false;
+    game->returnFrame = MAP_RETURN_FRAMES + extra.hoverPhase-1;
+    game->returnHeld = FACE_NONE;
+  }
+  if(field->player.flying && start.map < MAP_COUNT && !outdoor_schemes[start.map])
+    animate_earth_water(&game->background,flight_art_frame(game));
   for(unsigned i = 0; i < WALKER_SLOTS; i++) {
     const uint8_t *p = extra.walkers[i];
     WorldObject *walker = &game->objects.walkers[i];
