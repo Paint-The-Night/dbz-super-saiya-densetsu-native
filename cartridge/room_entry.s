@@ -51,3 +51,36 @@ checkRoomEntry:
 @exit:
     rtl
 .assert * = $03f7f9, error, "room entry size changed"
+
+; Outdoor dispatch after the Grand Elder visit. This is checked only
+; when the field loads, including the return from the spring cave.
+.segment "ZARBON_ENTRY"
+.org $03fb07
+.a8
+.i16
+checkNamekExit:
+    lda $01a0
+    cmp #11
+    beq @namek
+    jmp $fb42
+@namek:
+    lda #2
+    jsl $03aeac
+    lda $0170,x
+    and $11
+    beq @done
+    lda $1648
+    bmi @done
+    ldy $01a4
+    cpy #980
+    bcc @done
+    lda #46
+    jsl $03f7de
+    lda #9
+    jsl $0087f9
+    lda #15
+    jsl $0087f9
+    jsl $008324
+@done:
+    rtl
+.assert * = $03fb42, error, "Zarbon entry size changed"

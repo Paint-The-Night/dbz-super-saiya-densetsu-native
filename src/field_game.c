@@ -35,9 +35,18 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
   if(indoors && room_entry_event(building, game->flags) == 0 && !start_event(game, 0))
     return false;
   if(!indoors && !enter_battle_region(game)) return false;
+  /* $03:FB07 runs on entry, not while walking across the same latitude. */
+  if(!game->event.active && start.map == 11 && (game->flags[0]&4) && start.position.y >= 980) {
+    if(!start_event(game, 46)) return false;
+    game->look.playerArt = 9;
+    game->look.playerKind = 1;
+    game->look.fieldArt = 15;
+  }
   game->tick = 0;
   game->pose = 4 + 2*(start.facing == FACE_RIGHT ? FACE_LEFT : start.facing);
-  return select_field_appearance(&game->look, start.map, building, NULL, false) &&
+  const StoryCursor *script = game->event.active && game->event.cursor.event == 46 ?
+                              &game->event.cursor : NULL;
+  return select_field_appearance(&game->look, start.map, building, script, false) &&
          load_field_sprites(&game->sprites, game->look) &&
          load_player_poses(game->poses, game->look.playerKind);
 }
@@ -268,7 +277,7 @@ static bool advance_chapter(FieldGame *game) {
       return false;
     return show_page(game);
   }
-  if(game->chapter.narrating && direct == 21) return enter_capsule(game);
+  if(game->chapter.narrating && (direct == 21 || part->map == 20)) return enter_capsule(game);
   game->chapter.narrating = false;
   if(!direct && part->mode == RETURN_TO_FIELD) {
     Arrival start;
@@ -375,6 +384,21 @@ static bool step_field_event(FieldGame *game) {
   ConversationView *talk = &game->talk;
   FieldBattle *battle = &game->battle;
   if(game->chapter.active) return advance_chapter(game);
+  if(event->group.active) {
+    if(game->objects.map == 11) tick_fly_in(&event->group, &event->cast, game->tick++);
+    else {
+      tick_group_descent(&event->group, &event->cast, &event->cursor, true);
+      if(event->cursor.ended) {
+        /* The five arrivals lead straight into Goku's second voyage. */
+        game->chapter.index = 8;
+        game->chapter.active = true;
+        game->chapter.line = game->chapter.directScene = 0;
+        game->chapter.narrating = false;
+        return advance_chapter(game);
+      }
+    }
+    return true;
+  }
   if(event->lift.ascending) {
     DialogueState view = {0};
     if(!tick_room_ascent(&event->lift, &view)) return true;
@@ -431,6 +455,10 @@ static bool step_field_event(FieldGame *game) {
     game->field.player.position = walk->motion.position;
     game->field.player.facing = walk->motion.facing;
     game->pose = walk->pose;
+    if(game->field.player.flying && event->cursor.event == 46) {
+      Facing facing = walk->motion.facing;
+      game->pose = 19 + 2*(facing == FACE_RIGHT ? FACE_LEFT : facing) + (game->tick/8)%2;
+    }
     event->walking = !walk->motion.done;
     return true;
   }
@@ -454,6 +482,23 @@ static bool step_field_event(FieldGame *game) {
   FieldLossRule rule;
   if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
   switch(cue.op) {
+    case STORY_FLY_IN:
+      return begin_fly_in(&event->group, &event->cast, &game->inventory, cue);
+    case STORY_LOCKED_ARRIVAL: {
+      DialogueState view = {0};
+      if(!lock_story_arrival(&view, &event->cursor, &game->look, cue) ||
+         !arrive(game, (Arrival){view.map,view.arrival,FACE_DOWN}, -1)) return false;
+      game->field.camera.position = view.camera;
+      return true;
+    }
+    case STORY_DESCEND_GROUP:
+      begin_group_descent(&event->group, &event->cast);
+      return true;
+    case STORY_CLEAR_OBJECT:
+      if(!apply_story_actor(&game->objects, cue, NULL)) return false;
+      /* Restore the ordinary village sprites for the flight to Bulma. */
+      return select_field_appearance(&game->look, game->objects.map, -1, NULL, false) &&
+             load_field_sprites(&game->sprites, game->look);
     case STORY_EXIT_BUILDING: case STORY_ENTER_BUILDING: {
       /* Event 44 finishes the outdoor interaction and enters the house.
        * Event 43 brings the party back down from the upper floor. */
@@ -569,6 +614,9 @@ static bool step_field_event(FieldGame *game) {
       return true;
     case STORY_GRAVITY_REMAINING: case STORY_GRAVITY_GOAL: case STORY_LEAVE_ROOM:
       return true;
+    case STORY_GRAVITY_REWARD:
+      return award_gravity_training(&event->cursor, &game->gravityLog, rev1_story.gravityRewards,
+                                    &battle->party.heroes[0], battle->rules.growth);
     case STORY_GRAVITY_WIN:
       return record_gravity_win(&game->gravityLog, &event->cursor, game->flags);
     case STORY_RECORD_MAP:
@@ -614,6 +662,13 @@ static bool step_field_event(FieldGame *game) {
     case STORY_SKIP_INTRO:
       return true;
     case STORY_LOAD_BACKDROP:
+      if(event->cursor.event == 46) {
+        /* The backdrop command starts the fight after Vegeta joins.
+         * Victory resumes at the dialogue directly following it. */
+        event->cursor.awaitingBattle = true;
+        event->cursor.victory = event->cursor.next;
+        return start_field_battle(game, event->cursor.group) && show_fight_intro(game);
+      }
       if(event->cursor.group != 107) return false;
       event->intro.active = true;
       return load_enemy_art(&battle->art[0], F_GOKU);
@@ -624,6 +679,10 @@ static bool step_field_event(FieldGame *game) {
       return replace_screen_leader(&event->cast, &game->actors, cue) &&
              load_screen_tiles(event->intro.sprites.tiles, cue, 0);
     case STORY_TRANSITION:
+      if(event->cursor.event == 46) {
+        /* Flag 31 was cleared on approach. Bulma now waits by the ship. */
+        return cue.value == 4 && refresh_walkers(&game->objects, -1, game->flags);
+      }
       if(event->cursor.event == 32) {
         /* Opening the passage changes the terrain beneath the scene.
          * Retain the player, camera, actors and the original exit list. */
@@ -631,12 +690,13 @@ static bool step_field_event(FieldGame *game) {
       }
       if(event->cursor.event == 69) {
         Arrival start;
-        if(cue.value != 6 || event->nextMap != 1) return false;
+        unsigned map = event->nextMap;
+        if(cue.value != 6 || (map != 1 && map != 16)) return false;
         event->active = false;
         reset_chapter_flags(game->flags);
-        return enter_story_map(&battle->party, battle_rules(&battle->rules), 1, false) == 1 &&
-               load_portrait(&battle->portraits[0], battle->party.heroes[0].type) &&
-               story_arrival(&start, 1) && arrive(game, start, -1);
+        int count = enter_story_map(&battle->party, battle_rules(&battle->rules), map, false);
+        return count > 0 && load_portrait(&battle->portraits[0], battle->party.heroes[0].type) &&
+               story_arrival(&start, map) && arrive(game, start, -1);
       }
       if(event->cursor.event == 26) {
         if(cue.value == 16) return true;
@@ -721,7 +781,7 @@ static bool step_field_event(FieldGame *game) {
       game->chapter.narrating = false;
       return load_portrait(&game->chapter.kami, PORTRAIT_ELDER) &&
              load_portrait(&game->chapter.popo, PORTRAIT_POPO) && advance_chapter(game);
-    case STORY_TRAVEL_MODE: return cue.value == 16; /* Ground battle transition. */
+    case STORY_TRAVEL_MODE: return cue.value == 16 || cue.value == 0; /* Ground battle transition. */
     case STORY_SELECT_FLAGS: case STORY_MERGE_FLAGS:
     case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_INSERT: case STORY_FIXED_BATTLE:
       return true; /* Applied by step_story. */
@@ -748,6 +808,7 @@ static bool step_field_event(FieldGame *game) {
         if(!dialogue_insert(&talk->inserts[5], &talk->names[0], 0x8000 | name)) return false;
       } else if(talk->offer && (talk->offer & 255) < SUPPORT_TYPES)
         talk->inserts[5] = game->cardNames.names[talk->offer & 255];
+      if(cue.value == 341) talk->inserts[2] = (TextSpan){event->cursor.number,2};
       if(event->cursor.event == 21)
         talk->inserts[2] = (TextSpan){event->cursor.number,1};
       if(event->amount)
@@ -1171,12 +1232,14 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->pursuit.active) return step_pursuit(game, controls);
   bool fighting = game->battle.encounter.phase != NO_BATTLE;
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
-     (game->event.cursor.event == 17 || game->event.cursor.event == 23 || game->event.cursor.event == 73))
+     (game->event.cursor.event == 17 || game->event.cursor.event == 23 ||
+      game->event.cursor.event == 46 || game->event.cursor.event == 73))
     game->event.intro.active = false;
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
   advance_wait(&game->battle.rng);
-  if(game->chapter.active && (game->talk.cursor.script == 88 || game->chapter.directScene == 21))
+  if(game->chapter.active && (game->talk.cursor.script == 88 || game->talk.cursor.script == 120 ||
+                              game->chapter.directScene == 21))
     game->tick++;
   if(game->talk.visible && game->talk.prompt != READING) return step_prompt(game, controls);
   if(game->talk.visible) return !controls.interact || show_page(game);

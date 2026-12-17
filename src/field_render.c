@@ -51,6 +51,7 @@ static const char *hero_name(const Hero *hero) {
     case F_MAIMA: return "MAIMA";
     case F_CARGO: return "CARGO";
     case F_NAIL: return "NAIL";
+    case F_VEGETA80: return "VEGETA";
     case F_CHIAOTZU: case F_CHIAOTZU73: return "CHIAOTZU";
     default: return "ALLY";
   }
@@ -212,7 +213,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     print_line(&image, 171, 24, WHITE, info);
     unsigned limit = game->event.gravity.roundLimit;
     if(limit) snprintf(info, sizeof info, "ROUND %u/%u", game->event.rounds < limit ? game->event.rounds+1 : limit, limit);
-    else snprintf(info, sizeof info, "%uX  WIN %u/5", game->training.gravity, game->flags[16]);
+    else snprintf(info, sizeof info, "%uX  WIN %u/%u", game->training.gravity,
+                  game->flags[16], (game->flags[0]&2) ? 10u : 5u);
     print_line(&image, 171, 36, WHITE, info);
   } else if(!draw_enemy_party(&image, &battle->enemies, &b->rules.catalog, b->art)) return false;
   const CommandMenu *menu = &battle->menu;
@@ -284,7 +286,8 @@ static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
   char line[64];
   box(&panel, 0, 0, 240, 62, NAVY);
   if(talk->prompt == GRAVITY_SELECT) {
-    snprintf(line, sizeof line, "GRAVITY %uX    WINS %u/5", state->gravity, game->flags[16]);
+    snprintf(line, sizeof line, "GRAVITY %uX    WINS %u/%u", state->gravity,
+             game->flags[16], (game->flags[0]&2) ? 10u : 5u);
     print_line(&panel, 8, 12, GOLD, line);
     print_line(&panel, 8, 34, WHITE, "UP DOWN SELECT     Z BEGIN");
     paint_panel(screen, &panel, 8, 8, 240, 62);
@@ -546,11 +549,12 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     cast.slots[1] = (Enemy){.present=true,.type=F_ZARBON,.position={192,96}};
     if(!draw_enemy_party(&image, &cast, &game->battle.rules.catalog, game->battle.art)) return false;
     paint_panel(screen, &image, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
-  } else if(script == 99 || script == 100 || script == 126) {
-    unsigned top = script == 126 ? 3 : 2;
+  } else if(script == 99 || script == 100 || script == 120 || script == 126) {
+    bool capsule = script == 120 || script == 126;
+    unsigned top = capsule ? 3 : 2;
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x], text_colors[7][3]);
-    if(script == 126) {
+    if(capsule) {
       if(!draw_capsule_scene(screen, game->tick)) return false;
     } else if(!draw_village_scene(screen)) return false;
     ConversationView border = {0};
@@ -713,7 +717,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
       cast.actors[1] = (SceneActor){.present=true,.kind=57,.primaryTiles=true,.motion.position=position};
     if(!draw_story_cast(&frame, &game->actors, &cast, camera, game->tick, false)) return false;
   }
-  if(!rescue && game->boulder.phase != BOULDER_HIT)
+  bool descending = game->event.active && game->event.cursor.event == 46 && game->objects.map == 16;
+  if(!rescue && !descending && game->boulder.phase != BOULDER_HIT)
     draw_pose(&frame, &game->poses[game->event.lift.ascending ? game->event.lift.pose : game->pose],
               position.x-camera.x, position.y-camera.y-lift,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
@@ -724,7 +729,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
       ((game->event.cursor.event == 31 || game->event.cursor.event == 32 ||
         game->event.cursor.event == 17 || game->event.cursor.event == 19 ||
         game->event.cursor.event == 25 || game->event.cursor.event == 26 ||
-        game->event.cursor.event == 28) &&
+        game->event.cursor.event == 28 || game->event.cursor.event == 46) &&
        game->event.cast.actors[0].present)) &&
      !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, false))
     return false;

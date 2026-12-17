@@ -104,6 +104,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:F583–F5F5 | 01F583–01F5F5 | 115 | field_events.s, trigger Nail’s encounter, the lift and the Grand Elder |
 | $03:F5F6–F7A3 | 01F5F6–01F7A3 | 430 | field_events.s, boulder motion, collision, damage and recovery |
 | $03:F7A4–F7F8 | 01F7A4–01F7F8 | 85 | room_entry.s, room events and outdoor dispatch |
+| $03:FB07–FB41 | 01FB07–01FB41 | 59 | room_entry.s, check for Vegeta and Zarbon when returning to Namek |
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
@@ -193,7 +194,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 4,585 bytes of assembled code and local tables, 60
+The output contains 4,644 bytes of assembled code and local tables, 60
 header and vector bytes, and 273,658 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

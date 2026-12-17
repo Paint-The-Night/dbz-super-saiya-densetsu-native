@@ -212,8 +212,19 @@ Face up at (896, 544) and press Z. Walk straight up to take the lift.
 Press Z to advance the conversation. The Elder gives Gohan the
 one-star Dragon Ball and raises the party’s levels. If you skipped
 the cave encounter, Nail joins here. Walk down to return to the lower
-floor and leave the house. The current story route ends after Nail
-says goodbye outside.
+floor and leave the house. Nail says goodbye outside.
+
+Enter the tunnel at (600, 469) and head north. In the western cave,
+go around the south wall and north past Aprico’s former post. Leave
+at (640, 16). Walk east through the spring cave and take the south
+exit at (1664, 1513). Vegeta joins the party to face Zarbon. Win
+both battles and advance the dialogue with Z.
+
+After the flight to Bulma and the five arrivals on Namek, control
+returns to Goku. Use the ladder and repeat the gravity exercises.
+The win counter resumes at five. At ten wins Goku earns a bonus
+based on the gravity selected for each win. Control returns to
+Gohan’s party on Namek at (896, 2048), where the current route ends.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -444,7 +455,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**278,303 bytes come from source.** The build copies 770,273 bytes from
+**278,362 bytes come from source.** The build copies 770,214 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

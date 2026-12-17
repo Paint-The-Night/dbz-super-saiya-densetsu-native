@@ -39,6 +39,8 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
 
 unsigned field_location(void) {
   if(game.pursuit.active) return 10;
+  if(game.event.active && game.event.cursor.event == 46 &&
+     (game.event.intro.active || game.battle.encounter.phase == NO_BATTLE)) return 186;
   if(game.event.intro.active && game.objects.map == 5) return 8;
   if(game.event.intro.active) return game.event.cursor.event == 10 ? 4 : 3;
   if(game.battle.encounter.phase != NO_BATTLE) return gravity_group(game.battle.encounter.group) ? 7 : 1;
@@ -49,6 +51,12 @@ unsigned field_location(void) {
   if(game.objects.map == 11) {
     if(game.flags[3]&8) return 185;
     return game.flags[0]&8 ? 184 : 176;
+  }
+  if(game.objects.map == 16) return 187;
+  if(game.flags[0]&4) {
+    if(game.objects.map == 19) return 188;
+    if(game.objects.map == 15) return 189;
+    if(game.objects.map == 12) return 190;
   }
   if(game.objects.map == 12) return 177;
   if(game.objects.map == 13) return 178;

@@ -1099,6 +1099,81 @@ static void grand_elder(FieldGame *game, bool metNail, bool krillinPresent) {
   CHECK(step_field_game(game, wait) && !game->event.active);
 }
 
+static void face_zarbon(FieldGame *game) {
+  static FieldScreen screen;
+  const FieldControls up = {.direction=FACE_UP};
+  game->field.player.position = (WorldPoint){600,469};
+  game->field.camera.position = (WorldPoint){472,349};
+  CHECK(step_field_game(game, up) && game->objects.map == 19);
+  follow_corridor(game, 15, (WorldPoint[]){{128,24}}, 1);
+  const WorldPoint north[] = {
+    {1291,896},{1291,1024},{1035,1024},{1035,1520},
+    {523,1520},{523,367},{640,367},{640,16}
+  };
+  const WorldPoint springs[] = {
+    {372,896},{372,527},{1012,527},{1012,752},
+    {1284,752},{1284,1144},{1664,1144},{1664,1513}
+  };
+  follow_corridor(game, 12, north, POINT_COUNT(north));
+  follow_corridor(game, 11, springs, POINT_COUNT(springs));
+  CHECK(game->objects.map == 11 && game->event.active && game->event.cursor.event == 46);
+  CHECK(game->field.player.position.x == 856 && game->field.player.position.y == 984);
+  Encounter *fight = &game->battle.encounter;
+  unsigned group = 0, firstExperience = 0;
+  unsigned pages = 0, last = 0, approach = 0, descent = 0;
+  for(unsigned i = 0; i < 2400 && game->event.active; i++) {
+    FieldControls input = {.direction=FACE_NONE};
+    if(game->talk.visible) {
+      if(last != game->talk.cursor.script) {
+        last = game->talk.cursor.script;
+        const unsigned scripts[] = {235,236,237,238,120,352};
+        CHECK(pages < 6 && last == scripts[pages]);
+        if(last == 238) {
+          CHECK(game->objects.walkers[0].occupied && game->objects.walkers[0].id == 48+26);
+          CHECK(game->field.player.position.x == 2676 && game->field.player.position.y == 2672);
+        }
+        pages++;
+      }
+      input.interact = true;
+    } else if(fight->phase != NO_BATTLE) {
+      CHECK(fight->storyEscape == ESCAPE_BLOCKED && fight->phase != DEFEAT);
+      if(group != fight->group) {
+        Enemy *zarbon = &fight->enemies.slots[0];
+        CHECK(pages == 2);
+        if(!group) {
+          CHECK(fight->group == 56 && zarbon->type == F_ZARBON && zarbon->hp == 232);
+          firstExperience = fight->heroes[0].experience;
+          unsigned vegeta = 0;
+          for(unsigned j = 0; j < ALLY_SLOTS; j++)
+            if(fight->heroes[j].active && fight->heroes[j].path == PATH_VEGETA)
+              vegeta += fight->heroes[j].level;
+          CHECK(vegeta == 25);
+        } else {
+          CHECK(group == 56 && fight->group == 57);
+          CHECK(zarbon->type == F_ZARBONCHANGED && zarbon->hp == 320);
+          CHECK(fight->heroes[0].experience > firstExperience);
+        }
+        group = fight->group;
+      }
+      input.autoFight = fight->phase == ENTER_COMMANDS;
+      input.interact = !input.autoFight;
+    }
+    if(game->event.group.active) {
+      if(game->objects.map == 11) approach++;
+      else descent++;
+    }
+    CHECK(step_field_game(game, input));
+    CHECK(render_field_game(game, screen));
+  }
+  CHECK(group == 57 && pages == 6 && !game->event.active);
+  CHECK(approach == 117 && descent == 97);
+  CHECK(game->building == 159 && game->flags[16] == 5 && (game->flags[0]&2));
+  CHECK(game->battle.party.heroes[0].type == F_GOKU57 && game->battle.party.heroes[0].level == 24);
+  CHECK(game->battle.party.saved[PATH_VEGETA].active);
+  for(unsigned i = 0; i < 9; i++) CHECK(step_field_game(game, up));
+  CHECK(game->building == 158);
+}
+
 static void piccolos_training(FieldGame *game) {
   static FieldScreen screen;
   const FieldControls confirm = {.direction=FACE_NONE,.interact=true};
@@ -1168,13 +1243,15 @@ static void piccolos_training(FieldGame *game) {
   }
 }
 
-static void ship_training(FieldGame *game) {
+static void ship_training(FieldGame *game, bool second) {
   static FieldScreen screen;
   const FieldControls confirm = {.direction=FACE_NONE,.interact=true};
   const FieldControls up = {.direction=FACE_UP};
   for(unsigned i = 0; i < 14; i++) CHECK(step_field_game(game, (FieldControls){.direction=FACE_DOWN}));
   for(unsigned i = 0; i < 48; i++) CHECK(step_field_game(game, (FieldControls){.direction=FACE_RIGHT}));
-  for(unsigned visit = 0; visit < 6; visit++) {
+  unsigned goal = second ? 10 : 5;
+  bool reward = false;
+  for(unsigned visit = second ? 6 : 0; visit <= goal; visit++) {
     for(unsigned i = 0; i < 8 && !game->event.active; i++) CHECK(step_field_game(game, up));
     CHECK(game->field.player.position.x == 128 && game->field.player.position.y == 139);
     CHECK(game->event.active && game->event.cursor.event == 69);
@@ -1209,6 +1286,7 @@ static void ship_training(FieldGame *game) {
     for(unsigned i = 0; i < 500 && game->event.active; i++) {
       Encounter *fight = &game->battle.encounter;
       FieldControls input = confirm;
+      if(game->talk.visible && game->talk.cursor.script == 341) reward = true;
       if(fight->phase != NO_BATTLE) {
         CHECK(fight->group == (visit ? 91 : 100));
         fought = true;
@@ -1224,10 +1302,19 @@ static void ship_training(FieldGame *game) {
     }
     CHECK(fought && !game->event.active);
     CHECK(game->flags[16] == visit && game->gravityLog.wins[0] == visit);
-    if(visit < 5) {
+    if(visit < goal) {
       CHECK(game->building == 158 && game->field.player.position.y == 142);
       CHECK(game->battle.party.heroes[0].level == 14+2*visit);
     }
+  }
+  CHECK(reward == second);
+  if(second) {
+    const Hero *goku = &game->battle.party.saved[PATH_GOKU];
+    CHECK(goku->level == 34 && goku->experience == 54315+10*70);
+    CHECK(game->objects.map == 16 && game->building < 0);
+    CHECK(game->battle.party.heroes[0].type == F_GOHAN66);
+    CHECK(game->battle.party.heroes[5].path == PATH_VEGETA);
+    return;
   }
   CHECK(game->battle.party.saved[PATH_GOKU].level == 24);
   CHECK(game->objects.map == 1 && game->building < 0);
@@ -1293,7 +1380,7 @@ static void return_to_ship(FieldGame *game, bool yamcha) {
     FieldBattle *battle = &game->battle;
     CHECK(create_hero(&battle->party.saved[PATH_PICCOLO], battle->rules.growth,
                       &battle->rules.catalog, PATH_PICCOLO, 8));
-    ship_training(game);
+    ship_training(game, false);
     CHECK(battle->party.heroes[0].level == 14 && battle->party.heroes[0].hp == 230);
     piccolos_training(game);
     static FieldGame beforeCaves;
@@ -1309,6 +1396,8 @@ static void return_to_ship(FieldGame *game, bool yamcha) {
     western_guard(game);
     meet_nail(game);
     grand_elder(game, true, true);
+    face_zarbon(game);
+    ship_training(game, true);
     return;
   }
   CHECK(step_field_game(game, up));

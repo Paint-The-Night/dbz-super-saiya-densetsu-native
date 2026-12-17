@@ -956,6 +956,31 @@ Back on map 11 the routine at $03:F488 requests event 81 when flag 2
 is set and flag 27 is clear. Script 354 reuses the two-name farewell
 with the second name empty. Nail leaves and flag 27 prevents a repeat.
 
+### Vegeta, Zarbon and the return to Goku’s ship
+
+The outdoor entry routine at $03:FB07 checks map 11, flag 2, an
+idle script and Y at least 980. The field test starts outside the
+tunnel by the Elder’s house and walks maps 19, 15 and 12. Emerging
+at (856, 984) starts event 46. The approach lasts 117 updates and
+removes one Vegeta support card if present. The party gains Vegeta
+at level 25 before the battle introduction in script 236.
+
+Group 56 has Zarbon at 232 HP. The first victory awards experience
+and passes the surviving party and replenished hand into group 57
+with transformed Zarbon at 320 HP. Both fights block escape. The ROM
+trace used boosted party power and reduced enemy power to reach the
+later scenes. It confirms the two groups, dialogue order and travel
+positions. It does not validate damage or battle duration.
+
+The field test checks script 238 at (2676, 2672) after the flight
+to Bulma. Five actors descend on map 16 for 96 ticks and disappear
+on the next tick. Narration 120 and briefing 352 lead into the
+second half of gravity training. Event 69 keeps the gravity log
+from the first voyage, awards the total after ten wins and shows
+Goku’s new level in script 341. At 10× throughout, the test reaches
+level 34 with 55,015 XP, including the 700 XP bonus. Map 16 restores
+the saved party with Vegeta in slot six.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15

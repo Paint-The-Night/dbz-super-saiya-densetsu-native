@@ -107,7 +107,7 @@ function draw(){
   const next=api.field_location();
   if(next===place)return;
   place=next;
-  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',9:'Namek',10:'Dodoria',11:'Namek cave',12:'Namek cave',13:'Namek',14:'Namek',15:'Piccolo',176:'Namek',177:'Springs',178:'Switch cave',179:'Switch room',180:'West passage',181:'Nail',182:'West passage',183:'Namek cave',184:'Namek',185:'Namek',79:'Lift',66:'Grand Elder',38:'King Kai’s house',174:'Gravity room',175:'Goku’s ship',56:'Damaged house',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
+  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',9:'Namek',10:'Dodoria',11:'Namek cave',12:'Namek cave',13:'Namek',14:'Namek',15:'Piccolo',176:'Namek',177:'Springs',178:'Switch cave',179:'Switch room',180:'West passage',181:'Nail',182:'West passage',183:'Namek cave',184:'Namek',185:'Namek',186:'Zarbon',187:'Namek',188:'Namek cave',189:'West passage',190:'Springs',79:'Lift',66:'Grand Elder',38:'King Kai’s house',174:'Gravity room',175:'Goku’s ship',56:'Damaged house',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
   el('hint').textContent=({
     0:'Walk down a little, then right to the door. Face up and confirm to enter. Fly north for a battle. Back stops flight.',
     1:'Choose a hero and a card, or use Auto at the first hero prompt. Confirm advances each action.',
@@ -137,7 +137,12 @@ function draw(){
     184:'Approach the Grand Elder’s house at (896, 544). Face up and press Z.',
     79:'Walk straight up to ride the lift. The audience upstairs includes flashing light. X leaves the house.',
     66:'Advance the dialogue with Z. After the audience, walk down to return to the lower floor.',
-    185:'The current story route ends after Nail says goodbye outside the Grand Elder’s house.',
+    185:'Enter the tunnel at (600, 469). Return through the caves to meet Vegeta outside the springs.',
+    186:'Advance the scene with Z. Vegeta joins you for both forms of Zarbon.',
+    187:'Gohan’s party is back on Namek. The current story route ends here.',
+    188:'Walk north through the tunnel to the western passage.',
+    189:'Take the corridor around the south wall, then head north past Aprico’s former post and leave at (640, 16).',
+    190:'From the western spring, head east through the cave and take the south exit at (1664, 1513).',
     174:'Walk around to the front of the central machine and press Up. Choose gravity with Up or Down, then confirm.',
     175:'Advance the briefing with Z. Walk up the ladder on the left, then release Up on the next deck.',
     56:'Walk left around the table. Face the left jar by the cracked wall and confirm to search.',

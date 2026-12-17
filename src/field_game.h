@@ -59,6 +59,7 @@ typedef struct {
   TimedTraining gravity;
   unsigned rounds;
   StoryRoster roster;
+  GroupScene group;
   DiagonalPass pass;
   bool passing;
   StoryCast cast;
