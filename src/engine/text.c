@@ -1,5 +1,20 @@
 #include "text.h"
 
+TextSpan amount_text(uint8_t digits[8], uint32_t amount) {
+  /* The ROM stores the millions as a binary count, then reads its two
+   * nibbles as glyphs. Preserve that behavior above 9,999,999. */
+  amount &= 0xffffff;
+  for(unsigned i = 8; i > 2; i--) {
+    digits[i-1] = 0x80+amount%10;
+    amount /= 10;
+  }
+  digits[1] = 0x80+(amount&15);
+  digits[0] = 0x80+(amount>>4);
+  unsigned first = 0;
+  while(first < 7 && digits[first] == 0x80) first++;
+  return (TextSpan){digits+first,8-first};
+}
+
 static bool put_glyph(TextPage *page, unsigned x, unsigned y, unsigned code, bool inserted) {
   if(x >= TEXT_COLUMNS || y >= TEXT_ROWS) return false;
   if(!inserted && code >= 0xc8 && code <= 0xcc) {

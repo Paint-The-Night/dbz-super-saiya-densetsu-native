@@ -3644,6 +3644,22 @@ two active records at $1400 and $1440 during verification.
    alive at one HP. Four types can end a fight with positive HP. The
    caller handles defeat animations, roster changes and rewards.
 
+The technique bonus at $05:B7AC applies to resolved move IDs $03,
+$07, $0F and $37. Each point adds two to attack strength. The low
+four bits of the first random stream select one point for 0–2,
+two for 3–8, three for 9–12 and four for 13–15. The same flag that
+excludes a target from school bonuses limits this bonus to one.
+A held Raditz otherwise gives four. The portable engine samples
+the first stream after target selection. Exact animation timing for
+that sample still needs verification.
+
+The CPU comparison covers all 69 move IDs, 105 target records, both
+hold states and all 16 rolls. Separate tests compare the product,
+quotient and remainder for 196 input pairs, including a zero divisor.
+The text test compares 4,098 values from zero through $FFFFFF.
+The original converter counts millions in binary but displays its
+two nibbles as separate glyphs, even for values above 9,999,999.
+
 The reference CPU tests cover 10,752 target changes and repeats across
 all 14 slots, 16,384 damage cases and 4,160 HP changes. The victory replay
 checks both calculations and both HP changes. The escape replay expects

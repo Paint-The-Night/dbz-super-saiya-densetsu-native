@@ -836,6 +836,9 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
      * It survives the next card deal, even when the other side acts. */
     if(!out->score) b->gravityBonus = true;
     strike.bonus = b->gravityBonus;
+  } else {
+    strike.bonus = technique_bonus(out->move.id, strike.target.schoolBonusAllowed,
+                                   out->accuracy.forced, out->actionRoll);
   }
   out->damage = calculate_damage(&strike);
   if(!enemyActs && b->group == 5) {

@@ -9,6 +9,9 @@ typedef struct { uint8_t pixels[FONT_TILES][8][8]; } TextFont;
 bool load_text_font(TextFont *font);
 typedef struct { const uint8_t *data; size_t size; } TextSpan;
 
+/* A 24-bit amount as Rev 1 glyphs, without a terminator. */
+TextSpan amount_text(uint8_t digits[8], uint32_t amount);
+
 typedef struct {
   TextSpan source;
   unsigned column, row;

@@ -114,6 +114,29 @@ static void test_next_round(void) {
   CHECK(play_turn(&battle, &rng, input, &result) && result.actor.side == ENEMY_TURN);
 }
 
+static void test_technique_strength(void) {
+  Hero heroes[ALLY_SLOTS] = {hero};
+  EnemyParty party = {.count=1, .slots={rival}};
+  PlayerHand hand = {.count=1, .cards={{6,2,3}}};
+  Encounter battle;
+  CHECK(begin_encounter(&battle,rules,0,heroes,&party,&hand));
+  confirm_default(&battle);
+  battle.orders.ready = true;
+  battle.orders.heroes[0].move = (ResolvedMove){3,16,4};
+  for(unsigned seed = 0; seed < 16; seed++) {
+    Encounter trial = battle;
+    TurnResult result;
+    RandomStreams rng = {.first=seed};
+    CHECK(play_turn(&trial,&rng,(TurnInput){.blockReactions=true},&result));
+    CHECK(result.actor.side == ALLY_TURN && result.move.id == 3);
+    Strike strike = {.attacker=result.accuracy.attacker,.target=result.accuracy.target,
+                     .attackNumber=result.accuracy.attackNumber,
+                     .bonus=technique_bonus(3,true,false,result.actionRoll)};
+    DamageRoll expected = calculate_damage(&strike);
+    CHECK(result.damage.damage == expected.damage && result.damage.grade == expected.grade);
+  }
+}
+
 static void test_counter(void) {
   Hero heroes[ALLY_SLOTS] = {hero};
   heroes[0].power = heroes[0].hp = 1;
@@ -546,6 +569,7 @@ int main(void) {
   test_enemy_group();
   test_auto();
   test_enemy_tactics();
+  test_technique_strength();
   test_counter();
   test_failed_reward();
   test_retarget_and_growth();

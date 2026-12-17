@@ -143,6 +143,8 @@ typedef struct {
 /* Switching sides or slots resets the count, even if the attacker stays the same. */
 uint8_t record_target(AttackSequence *sequence, bool targetsHero, unsigned slot);
 
+uint8_t technique_bonus(unsigned move, bool schoolBonusAllowed, bool held, uint16_t sample);
+
 typedef struct {
   Fighter attacker, target;
   uint8_t attackNumber, bonus;

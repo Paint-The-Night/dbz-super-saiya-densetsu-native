@@ -1131,13 +1131,8 @@ static unsigned battle_message(TextPage *page, unsigned index, unsigned actor, u
   if(index != COUNTER && (!dialogue_insert(&inserts[4],&defender,0x8000|fighter) ||
                           inserts[4].size > 8)) return 0;
   if(!encode_message(&encoded,line)) return 0;
-  uint8_t digits[10];
-  size_t first = sizeof digits;
-  while(damage) {
-    digits[--first] = 0x80+damage%10;
-    damage /= 10;
-  }
-  inserts[2] = (TextSpan){digits+first,sizeof digits-first};
+  uint8_t digits[8];
+  inserts[2] = amount_text(digits,damage);
   TextMessage message = {{encoded.bytes,encoded.size},8,24,true};
   return print_text(page,message,inserts,age,fast);
 }

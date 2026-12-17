@@ -916,8 +916,30 @@ comparePower:
     rts
 .assert * = $05b760, error, "power comparison size changed"
 
-.segment "CARD_STARS"
-.org $05b789
+; Repeated attacks against the same side and slot erode the card
+; threshold. The first attack on a new target starts at one.
+recordTarget:
+    ldy heroOffset
+    lda flags
+    and #1
+    bne @compare
+    ldy enemyOffset
+@compare:
+    cmp $14dc
+    bne @new
+    cpy $14dd
+    bne @new
+    inc $14df
+    lda #0
+    rts
+@new:
+    sta $14dc
+    sty $14dd
+    lda #1
+    sta $14df
+    rts
+.assert * = $05b789, error, "target history size changed"
+
 attackThreshold:
     jsr .loword(defender)
     lda $0014,y
@@ -941,6 +963,294 @@ cardStars:
 @done:
     rtl
 .assert * = $05b7ac, error, "card rank size changed"
+
+; $05:8657 stores this count as the strength bonus. The identity
+; flag that prevents a school bonus also caps this count at one.
+techniqueBonus:
+    stz result
+    jsr .loword(attacker)
+    lda $0012,y
+    cmp #3
+    beq @apply
+    cmp #7
+    beq @apply
+    cmp #15
+    beq @apply
+    cmp #$37
+    bne @done
+@apply:
+    lda effects
+    ora #2
+    sta effects
+    inc result
+    jsr .loword(defender)
+    lda $0001,y
+    jsr .loword(schoolBonusAllowed)
+    beq @done
+    lda $14e8
+    cmp #2
+    bne @draw
+    lda #4
+    sta result
+    rtl
+@draw:
+    lda random
+    and #15
+    cmp #3
+    bcc @done
+    inc result
+    cmp #9
+    bcc @done
+    inc result
+    cmp #13
+    bcc @done
+    inc result
+@done:
+    rtl
+.assert * = $05b7fc, error, "technique bonus size changed"
+
+; calculate_damage in combat.c uses a 40-bit numerator and divisor.
+; The two entries differ by one right shift of the resistance.
+numerator = $05
+negative = $0a
+factor = $0e
+dividend = $17ea
+product = $17ef
+
+.macro multiplyPower
+    rep #$20
+    .a16
+    lda $17
+    sta dividend
+    lda factor
+    sta dividend+3
+    sep #$20
+    .a8
+    lda $19
+    sta dividend+2
+    jsl multiply24by16
+.endmacro
+
+doubleDamage:
+    ldy #3
+    bra damage
+normalDamage:
+    ldy #2
+damage:
+    phy
+    stz negative
+    jsr .loword(comparePower)
+    bcs @card
+    dec negative
+@card:
+    jsr .loword(attacker)
+    lda flags
+    and #2
+    bne @counter
+    lda $0014,y
+    bra @rank
+@counter:
+    lda $0015,y
+@rank:
+    jsl cardStars
+    clc
+    adc #4
+    sta $4202
+    jsl attackStrength
+    sta $4203
+    .repeat 4
+        nop
+    .endrepeat
+    rep #$20
+    .a16
+    lda $4216
+    sta factor
+    sep #$20
+    .a8
+    jsr .loword(attacker)
+    jsl attackPower
+    multiplyPower
+
+    ; Add the signed power difference left by comparePower.
+    lda negative
+    bne @subtract
+    rep #$20
+    .a16
+    lda product
+    clc
+    adc $07
+    sta numerator
+    lda product+2
+    adc $09
+    sta numerator+2
+    sep #$20
+    .a8
+    lda product+4
+    adc #0
+    sta numerator+4
+    bra @resistance
+@subtract:
+    rep #$20
+    .a16
+    lda $07
+    eor #$ffff
+    sta $07
+    lda $09
+    eor #$ffff
+    sta $09
+    lda product
+    clc
+    sbc $07
+    sta numerator
+    lda product+2
+    sbc $09
+    sta numerator+2
+    sep #$20
+    .a8
+    lda product+4
+    sbc #0
+    sta numerator+4
+    bcs @resistance
+    inc negative
+@resistance:
+    jsl defenseThreshold
+    clc
+    adc #4
+    sta $4202
+    jsl defenseStrength
+    sta $4203
+    .repeat 4
+        nop
+    .endrepeat
+    ldy $4216
+    sty $4204
+    lda #10
+    sta $4206
+    .repeat 8
+        nop
+    .endrepeat
+    ldy $4214
+    sty factor
+    jsr .loword(defender)
+    jsl attackPower
+    multiplyPower
+    ply
+@scale:
+    rep #$20
+    .a16
+    lsr product+3
+    ror product+1
+    sep #$20
+    .a8
+    ror product
+    dey
+    bpl @scale
+    rep #$20
+    .a16
+    lda numerator
+    sta dividend
+    lda numerator+2
+    sta dividend+2
+    sep #$20
+    .a8
+    lda numerator+4
+    sta dividend+4
+    jsl divide40
+
+    lda negative
+    bne @underflow
+    lda dividend
+    ora dividend+1
+    ora dividend+2
+    ora dividend+3
+    ora dividend+4
+    beq @underflow
+    stz product
+    jsr .loword(defender)
+    rep #$20
+    .a16
+    lda $000a,y
+    lsr
+    lsr
+    sta $00
+    lda $000a,y
+    sec
+    sbc $00
+    sta $02
+    ; Grade four starts at max HP minus one quarter.
+    ldx #4
+    lda dividend
+    sec
+    sbc $02
+    lda dividend+2
+    sbc #0
+    lda dividend+4
+    sbc #0
+    sep #$20
+    .a8
+    bcs @save
+    dex
+    ; Grade three starts at one eighth of max HP.
+    rep #$20
+    .a16
+    lsr $00
+    lda dividend
+    sec
+    sbc $00
+    lda dividend+2
+    sbc #0
+    lda dividend+4
+    sbc #0
+    sep #$20
+    .a8
+    bcs @save
+    dex
+    bra @save
+@underflow:
+    ldx #0
+    rep #$20
+    .a16
+    lda dividend
+    sec
+    sbc #20
+    lda dividend+2
+    sbc #0
+    sep #$20
+    .a8
+    lda dividend+4
+    sbc #0
+    bcs @save
+    inx
+@save:
+    stx result
+    stx grade
+    rep #$20
+    .a16
+    lda dividend+3
+    beq @store
+    lda #$ffff
+    sta dividend
+    sta dividend+2
+@store:
+    lda dividend
+    sta $14cf
+    sep #$20
+    .a8
+    lda dividend+2
+    sta $14d1
+    lda $0ea3
+    and #$fe
+    cmp #$38
+    bne @adjust
+    jsr .loword(defender)
+    lda $0001,y
+    jsr .loword(fighterType)
+    cmp #15
+    beq @skip
+@adjust:
+.assert * = $05b9d3, error, "damage size changed"
+@skip = $05b9f8
+
 
 .segment "FOLLOW_UP"
 .org $05ba8b
@@ -1065,8 +1375,51 @@ attackAccuracy:
     rtl
 .assert * = $05bb69, error, "attack accuracy size changed"
 
-.segment "BASIC_MOVE"
-.org $05bbaf
+; Reactions use the strength of the basic move. Other attacks use
+; the chosen technique. Each bonus point adds two before doubling.
+attackStrength:
+    jsr .loword(attacker)
+    lda flags
+    bit #8
+    bne @basic
+    bit #2
+    beq @chosen
+@basic:
+    jsl basicMove
+    rep #$20
+    .a16
+    asl
+    tay
+    sep #$20
+    .a8
+    iny
+    lda [$1a],y
+    bra @bonus
+@chosen:
+    lda $001e,y
+@bonus:
+    clc
+    adc $14d3
+    adc $14d3
+    pha
+    jsr .loword(attacker)
+    cpy #$1400
+    bne @done
+    lda $0001,y
+    jsr .loword(fighterType)
+    cmp #9
+    bne @done
+    lda $14ea
+    and #$40
+    beq @done
+    pla
+    asl
+    pha
+@done:
+    pla
+    rtl
+.assert * = $05bbaf, error, "attack strength size changed"
+
 basicMove:
     lda $0001,y
     jsl $038752
@@ -1075,6 +1428,41 @@ basicMove:
     lda [$1a]
     rtl
 .assert * = $05bbbc, error, "basic move size changed"
+
+; The defense penalty rounds each fraction down independently.
+defenseStrength:
+    bit effects
+    bvc rawDefense
+    jsl rawDefense
+    pha
+    jsr .loword(attacker)
+    lda $0012,y
+    cmp #$21
+    bne @status
+    pla
+    lsr
+    pha
+@status:
+    jsr $a93d
+    lda $152d,x
+    and #$0c
+    beq @done
+    pla
+    lsr
+    sta $17ff
+    lsr
+    clc
+    adc $17ff
+    pha
+@done:
+    pla
+    rtl
+rawDefense:
+    jsr .loword(defender)
+    lda $0017,y
+    rtl
+.assert * = $05bbf1, error, "defense strength size changed"
+
 
 .segment "COUNTER"
 .org $05bbf1
@@ -1130,4 +1518,261 @@ counter:
 @done:
     rtl
 .assert * = $05bc5b, error, "counter size changed"
+; Split a 24-bit amount into packed decimal pairs. The millions
+; count accumulates in one byte, even when it exceeds nine.
+.segment "DECIMAL"
+.org $06e969
+.macro extractPlace place, dest, high
+    .local again, done
+again:
+    lda $00
+    sec
+    sbc #<place
+    sta $07
+    lda $01
+    sbc #>place
+    .if place >= 10000
+        sta $08
+        lda $02
+        sbc #^place
+        bcc done
+        sta $02
+        lda $07
+        sta $00
+        lda $08
+        sta $01
+    .else
+        bcc done
+        sta $01
+        lda $07
+        sta $00
+    .endif
+    .if high
+        lda dest
+        clc
+        adc #$10
+        sta dest
+    .else
+        inc dest
+    .endif
+    bne again
+done:
+.endmacro
+
+packAmount:
+    sep #$20
+    stz $03
+    stz $04
+    stz $05
+    stz $06
+    extractPlace 1000000, $06, 0
+    extractPlace 100000, $05, 1
+    extractPlace 10000, $05, 0
+    extractPlace 1000, $04, 1
+    extractPlace 100, $04, 0
+@tens:
+    lda $00
+    sec
+    sbc #10
+    bcc @units
+    sta $00
+    lda $03
+    clc
+    adc #$10
+    sta $03
+    bne @tens
+@units:
+    lda $03
+    ora $00
+    sta $03
+    rtl
+
+.assert * = $06ea27, error, "decimal conversion size changed"
+amountGlyphs:
+    .repeat 4, pair
+        stz $0d73-2*pair
+        stz $0d72-2*pair
+        lda $06-pair
+        and #$f0
+        .repeat 4
+            asl
+            rol $0d73-2*pair
+        .endrepeat
+        lda $0d73-2*pair
+        ora #$80
+        sta $0d73-2*pair
+        lda $06-pair
+        and #$0f
+        ora #$80
+        sta $0d72-2*pair
+    .endrepeat
+    rtl
+.assert * = $06ead4, error, "amount glyph size changed"
+
+.segment "BATTLE_MATH"
+.org $1c8000
+; Scroll layers three and four for the battle camera.
+scrollBattle:
+    sep #$20
+    rep #$10
+    ldx #4
+    ldy #8
+@layer:
+    lda $17d7,y
+    sta $210d,x
+    lda $17d8,y
+    sta $210d,x
+    lda $17d9,y
+    sta $210e,x
+    lda $17da,y
+    sta $210e,x
+    .repeat 4
+        iny
+    .endrepeat
+    inx
+    inx
+    cpx #8
+    bcc @layer
+    rtl
+resetScroll:
+    ldx #15
+@clear:
+    stz $17d7,x
+    dex
+    bpl @clear
+    stz a:$33
+    stz a:$34
+    stz a:$35
+    stz a:$36
+    rtl
+
+; Reverse the decimal digits into the first text insert, skipping
+; leading zeroes but retaining a single zero for an empty amount.
+formatAmount:
+    jsl packAmount
+    jsl amountGlyphs
+    ldx #7
+@skip:
+    lda $0d6c,x
+    cmp #$80
+    bne @first
+    dex
+    bne @skip
+@first:
+    ldy #0
+@digit:
+    lda $0d6c,x
+    sta $1610,y
+    iny
+    dex
+    bpl @digit
+    lda #$ff
+    sta $1610,y
+    rtl
+
+; Multiply the three power bytes by the two factor bytes. The SNES
+; hardware returns each partial product after eight cycles.
+.macro multiplyBytes powerByte, factorByte
+    lda dividend+powerByte
+    sta $4202
+    lda dividend+3+factorByte
+    sta $4203
+    .repeat 4
+        nop
+    .endrepeat
+    rep #$20
+    .a16
+    lda $4216
+.endmacro
+
+.assert * = $1c806c, error, "battle display size changed"
+multiply24by16:
+    stz product+4
+    multiplyBytes 0,0
+    sta product
+    sep #$20
+    .a8
+    multiplyBytes 1,1
+    sta product+2
+    sep #$20
+    .a8
+    multiplyBytes 2,1
+    clc
+    adc product+3
+    sta product+3
+    sep #$20
+    .a8
+    .repeat 2, i
+        multiplyBytes 1-i,i
+        clc
+        adc product+1
+        sta product+1
+        lda product+3
+        adc #0
+        sta product+3
+        sep #$20
+        .a8
+    .endrepeat
+    multiplyBytes 2,0
+    clc
+    adc product+2
+    sta product+2
+    sep #$20
+    .a8
+    lda product+4
+    adc #0
+    sta product+4
+    rtl
+
+; Shift the dividend into the remainder one bit at a time. A successful
+; subtraction sets the new quotient bit. A zero divisor sets every bit.
+remainder = $17f4
+trial = $17fa
+.assert * = $1c8136, error, "power product size changed"
+divide40:
+    rep #$20
+    .a16
+    stz remainder
+    stz remainder+2
+    stz remainder+4
+    sep #$20
+    .a8
+    ldy #40
+@bit:
+    asl dividend
+    rep #$20
+    .a16
+    rol dividend+1
+    rol dividend+3
+    rol remainder
+    rol remainder+2
+    rol remainder+4
+    lda remainder
+    sec
+    sbc product
+    sta trial
+    lda remainder+2
+    sbc product+2
+    sta trial+2
+    sep #$20
+    .a8
+    lda remainder+4
+    sbc product+4
+    bcc @next
+    sta remainder+4
+    rep #$20
+    .a16
+    lda trial
+    sta remainder
+    lda trial+2
+    sta remainder+2
+    sep #$20
+    .a8
+    inc dividend
+@next:
+    dey
+    bne @bit
+    rtl
+.assert * = $1c8191, error, "damage division size changed"
+
 .endscope

@@ -478,6 +478,16 @@ DamageRoll follow_up_damage(AttackSequence *sequence, Strike attack, uint8_t bas
   return calculate_damage(&attack);
 }
 
+/* Four technique variants add two strength per bonus point.
+ * Sample the current first stream without advancing it. */
+uint8_t technique_bonus(unsigned move, bool schoolBonusAllowed, bool held, uint16_t sample) {
+  if(move != 3 && move != 7 && move != 15 && move != 0x37) return 0;
+  if(!schoolBonusAllowed) return 1;
+  if(held) return 4;
+  unsigned roll = sample % 16;
+  return 1 + (roll >= 3) + (roll >= 9) + (roll >= 13);
+}
+
 static unsigned attack_factor(const Strike *strike) {
   const Fighter *attacker = &strike->attacker;
   unsigned rank = strike->useDefenseCard ? attacker->card.defense : attacker->card.attack;

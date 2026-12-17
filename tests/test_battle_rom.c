@@ -1,5 +1,6 @@
 #include "engine/growth.h"
 #include "engine/impact.h"
+#include "engine/names.h"
 #include "engine/melee.h"
 #include "engine/save.h"
 #include "engine/ending.h"
@@ -1530,6 +1531,72 @@ static void test_raditz(void) {
   CHECK(ram[0x14e8] == GOKU_COMMITTED && ram[0xb12] == 0x3c);
   run_effect(0xa8d4, 0x5b, 0xa907);
   CHECK(ram[0x14e8] == RADITZ_HELD);
+}
+
+static uint64_t read40(unsigned address) {
+  uint64_t value = 0;
+  for(unsigned i = 5; i; i--) value = 256*value+ram[address+i-1];
+  return value;
+}
+
+static void test_damage_arithmetic(void) {
+  const uint64_t limit = (UINT64_C(1)<<40)-1;
+  const uint64_t values[] = {0,1,2,9,10,255,256,65535,65536,0xffffff,
+                             0x1000000,0xffffffff,UINT64_C(1)<<39,limit};
+  for(unsigned i = 0; i < sizeof values/sizeof values[0]; i++) {
+    for(unsigned j = 0; j < sizeof values/sizeof values[0]; j++) {
+      uint64_t a = values[i], b = values[j];
+      put24(0x17ea,a);
+      ram[0x17ed] = b;
+      ram[0x17ee] = b>>8;
+      run(0x1c806c);
+      CHECK(read40(0x17ef) == (a&0xffffff)*(b&0xffff));
+      for(unsigned byte = 0; byte < 5; byte++) {
+        ram[0x17ea+byte] = a>>(8*byte);
+        ram[0x17ef+byte] = b>>(8*byte);
+      }
+      run(0x1c8136);
+      CHECK(read40(0x17ea) == (b ? a/b : limit));
+      CHECK(read40(0x17f4) == (b ? a%b : a));
+    }
+  }
+}
+
+static void test_amount_text(void) {
+  for(unsigned amount = 0; ; amount += 4095) {
+    uint8_t digits[8];
+    TextSpan expected = amount_text(digits,amount);
+    put24(0,amount);
+    run(0x1c8044);
+    CHECK(!memcmp(ram+0x1610,expected.data,expected.size));
+    CHECK(ram[0x1610+expected.size] == 255);
+    if(amount == 0xffffff) break;
+  }
+}
+
+static void test_technique_bonus(void) {
+  memset(ram,0,sizeof ram);
+  for(unsigned move = 0; move < NAMED_TECHNIQUES; move++) {
+    for(type = 0; type < REV1_ENEMIES; type++) {
+      bool allowed = !check.assets.types[type].noSchoolBonus;
+      for(unsigned held = 0; held < 2; held++) {
+        for(first = 0; first < 16; first++) {
+          bool enemy = (move+type+first)&1;
+          ram[0x14c2] = enemy;
+          ram[0x14c7] = 0x40;
+          ram[0x14e8] = held ? 2 : 0;
+          ram[enemy ? 0x1452 : 0x1412] = move;
+          ram[enemy ? 0x1401 : 0x1441] = type;
+          ram[0x2f] = first+0x90;
+          run(0x05b7ac);
+          unsigned bonus = technique_bonus(move,allowed,held,first+0x90);
+          CHECK(ram[0x10] == bonus);
+          CHECK(ram[0x14c7] == (bonus ? 0x42 : 0x40));
+          CHECK(ram[0x2f] == first+0x90);
+        }
+      }
+    }
+  }
 }
 
 static void test_damage(void) {
@@ -3094,6 +3161,9 @@ int main(int argc, char **argv) {
   test_group_targets();
   test_accuracy();
   test_impacts();
+  test_damage_arithmetic();
+  test_amount_text();
+  test_technique_bonus();
   test_damage();
   test_goku_return_time();
   test_namek_return();

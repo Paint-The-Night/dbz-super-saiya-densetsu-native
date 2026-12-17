@@ -170,11 +170,16 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:B5E3–B654 | 02B5E3–02B654 | 114 | reactions.s, hit score and accuracy retry |
 | $05:B655–B6B1 | 02B655–02B6B1 | 93 | reactions.s, count eligible targets |
 | $05:B6B2–B75F | 02B6B2–02B75F | 174 | reactions.s, select both fighters, apply the school bonus and compare power |
+| $05:B760–B788 | 02B760–02B788 | 41 | reactions.s, count successive attacks against one target |
 | $05:B789–B7AB | 02B789–02B7AB | 35 | reactions.s, attack and defense thresholds and rank conversion |
+| $05:B7AC–B7FB | 02B7AC–02B7FB | 80 | reactions.s, roll the technique strength bonus |
+| $05:B7FC–B9D2 | 02B7FC–02B9D2 | 471 | reactions.s, scale attack and resistance, divide, grade and cap damage |
 | $05:B9D3–BA03 | 02B9D3–02BA03 | 49 | raditz.s, adjust impact against Raditz |
 | $05:BA04–BA8A | 02BA04–02BA8A | 135 | reactions.s, roll for a dash punch using both fighters’ effective power |
 | $05:BA8B–BB68 | 02BA8B–02BB68 | 222 | reactions.s, decide whether the attacker strikes again and select accuracy |
+| $05:BB69–BBAE | 02BB69–02BBAE | 70 | reactions.s, choose attack strength and apply bonuses |
 | $05:BBAF–BBBB | 02BBAF–02BBBB | 13 | reactions.s, look up the basic move |
+| $05:BBBC–BBF0 | 02BBBC–02BBF0 | 53 | reactions.s, apply technique and status penalties to defense |
 | $05:BBF1–BC5A | 02BBF1–02BC5A | 106 | reactions.s, decide whether the defender counters and exchange sides |
 | $05:BD3B–BDAE | 02BD3B–02BDAE | 116 | reactions.s, find the next target and return the attacker |
 | $05:C273–C290 | 02C273–02C290 | 30 | Fade-in masks |
@@ -189,6 +194,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $06:E555–E55E | 036555–03655E | 10 | Last outdoor surface row |
 | $06:E575–E7FE | 036575–0367FE | 650 | Room surfaces |
 | $06:E815–E81E | 036815–03681E | 10 | Last room surface row |
+| $06:E969–EAD3 | 036969–036AD3 | 363 | reactions.s, convert 24-bit amounts to packed decimal and glyphs |
 | $06:F1EE–F875 | 0371EE–037875 | 1,672 | Page and layout pointers, dimensions and page grids |
 | $06:F876–F935 | 037876–037935 | 192 | Outdoor and room palette pointers |
 | $06:F945–F98C | 037945–03798C | 72 | Field palette pointers |
@@ -291,6 +297,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
 | $16:872A–FF46 | 0B072A–0B7F46 | 30,749 | 34 portrait pairs |
 | $17:86AC–87FA | 0B86AC–0B87FA | 335 | Follow-up speed lines, 22 rows of sky tiles |
+| $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |
+| $1C:806C–8135 | 0E006C–0E0135 | 202 | reactions.s, multiply 24-bit power by a 16-bit factor |
+| $1C:8136–8190 | 0E0136–0E0190 | 91 | reactions.s, divide two 40-bit numbers |
 | $1C:81D1–8BBD | 0E01D1–0E0BBD | 2,541 | 847 drawing pointers across 31 sheets |
 | $1D:85F1–8608 | 0E85F1–0E8608 | 24 | Battle landscape pointers for the Namek shore |
 | $1D:8621–8638 | 0E8621–0E8638 | 24 | Battle landscape pointers for the Namek hills |
@@ -316,7 +325,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 10,121 bytes of assembled code and local tables, 60
+The output contains 11,600 bytes of assembled code and local tables, 60
 header and vector bytes, and 613,375 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
@@ -342,7 +351,11 @@ The accuracy retry at $05:B62C shares its scoring logic with the
 first strike. The cartridge now builds the group target scan,
 selection of the active pair, the branch that skips reactions and
 the two background scroll changes between kicks.
-The remaining turn sequencing still comes from the supplied image.
+The damage routines now build from the active pair through the
+24-bit damage cap, including the arithmetic in bank $1C. The portable
+C engine uses ordinary integer multiplication and division with an
+explicit 40-bit mask. The remaining turn sequencing still comes from
+the supplied image.
 
 [Melee packing](flyers.c) splits each step in the [C combinations](../src/engine/melee.c)
 into attack and guard commands. Both sides change pose and wait for the
