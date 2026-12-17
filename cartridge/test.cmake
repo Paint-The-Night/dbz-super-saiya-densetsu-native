@@ -42,8 +42,15 @@ execute_process(COMMAND "${LD65}" -C bad.cfg -o bad.bin bad.o WORKING_DIRECTORY 
   COMMAND_ERROR_IS_FATAL ANY)
 check_build(clean.sfc bad.bin bad.sfc "Mismatch at file offset 0x000000")
 # Replace the first reserved house index before the builder resolves it.
-# Linked sections through GOHAN_CARD precede the training routine.
-math(EXPR house "0x49c + 0x28 + 0x27 + 0x40 + 0x58 + 0x4f + 0x1d + 0x0d + 16")
+# Locate LDA $01bd followed by CMP #0, BEQ, INC $00, CMP #1. Linked
+# sections preceding TRAINING grow as more routines are reconstructed.
+file(READ "${sections}" linked HEX)
+string(FIND "${linked}" "adbd01c900f044e600c901" compare)
+math(EXPR alignment "${compare} % 2")
+if(compare LESS 0 OR NOT alignment EQUAL 0)
+  message(FATAL_ERROR "Missing training house comparison")
+endif()
+math(EXPR house "${compare} / 2 + 4")
 math(EXPR after "${house} + 1")
 file(WRITE "${work}/house.s" ".segment \"CODE\"\n .incbin \"sections.bin\", 0, ${house}\n .byte 1\n .incbin \"sections.bin\", ${after}\n")
 execute_process(COMMAND "${CA65}" house.s -o house.o WORKING_DIRECTORY "${work}"
