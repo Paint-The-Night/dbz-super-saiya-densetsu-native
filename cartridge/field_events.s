@@ -557,6 +557,100 @@ discardDuplicate:
     rtl
 .assert * = $03bf58, error, "Switch puzzle size changed"
 
+; The Force pursues the party outside the landing zone. Once the
+; second battle is over, use the smaller area around the ship.
+.segment "GINYU_TRIGGERS"
+.org $03f4ae
+.a8
+.i16
+ginyuTriggers:
+    lda #31
+    jsl $03aeac
+    lda $0170,x
+    and $11
+    bne @ship
+    rep #$20
+.a16
+    lda $01a2
+    cmp #384
+    bcc @outside
+    cmp #1408
+    bcs @outside
+    lda $01a4
+    cmp #1536
+    bcc @outside
+    cmp #2560
+    bcs @outside
+    sep #$20
+    rtl
+@outside:
+    sep #$20
+.a8
+    lda $0174
+    and #2
+    beq @pursuit
+    rtl
+@pursuit:
+    lda $01bc
+    lsr
+    bcc @flank
+    lda $0d88
+    bne @done
+    lda $0171
+    ora #2
+    sta $0171
+@flank:
+    lda #49
+    jmp $f7de
+@ship:
+    lda #34
+    jsl $03aeac
+    lda $0170,x
+    and $11
+    bne @afterCaptain
+    rep #$20
+.a16
+    lda $01a2
+    cmp #1856
+    bcc @done
+    cmp #2112
+    bcs @done
+    lda $01a4
+    cmp #736
+    bcc @done
+    cmp #992
+    bcs @done
+    sep #$20
+.a8
+    lda $01bc
+    lsr
+    bcc @captain
+    lda $0d88
+    bne @done
+    lda $0171
+    ora #1
+    sta $0171
+@captain:
+    lda #50
+    jmp $f7de
+@done:
+    sep #$20
+    rtl
+@afterCaptain:
+    lda #26
+    jsl $03aeac
+    lda $0170,x
+    and $11
+    beq @done
+    lda $1648
+    bmi @done
+    lda #52
+    jsl $03f7de
+    lda #17
+    sta $01d3
+    rtl
+.assert * = $03f560, error, "Ginyu trigger size changed"
+
 ; The two Nails, the lift in house 63 and the audience upstairs.
 .segment "ELDER_TRIGGERS"
 .org $03f583

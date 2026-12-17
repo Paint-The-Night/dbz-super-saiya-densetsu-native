@@ -665,6 +665,12 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   Hero *hero = &b->heroes[ally];
   Enemy *enemy = &b->enemies.slots[foe];
   if(!hero_available(hero) || !enemy->present) return false;
+  /* $05:87B8 substitutes retreat for the remaining fighter's action.
+   * Keep his HP for the story script after the battle. */
+  if(enemyActs && b->group == 78 && b->enemies.count == 1) {
+    b->phase = ENEMY_FLED;
+    return true;
+  }
 
   const EnemyType *stats = &b->rules.catalog->types[hero->type];
   Fighter player = {

@@ -140,7 +140,11 @@ static void describe_battle(const FieldBattle *b, char line[48]) {
   if(b->rejected) { strcpy(line, "UNAVAILABLE   X BACK"); return; }
   switch(battle->phase) {
     case VICTORY: snprintf(line, 48, "VICTORY   +%u EXP   Z RETURN", battle->rewards.experience); return;
-    case ENEMY_FLED: strcpy(line, "ENEMIES FLED   Z RETURN"); return;
+    case ENEMY_FLED:
+      if(battle->group == 78)
+        strcpy(line, battle->enemies.slots[1].hp ? "JEICE FLED   Z RETURN" : "BURTER FLED   Z RETURN");
+      else strcpy(line, "ENEMIES FLED   Z RETURN");
+      return;
     case PARTY_ESCAPED: strcpy(line, "ESCAPED   Z RETURN"); return;
     case DEFEAT:
       strcpy(line, battle->group == 29 ? "TRAINING ENDED   Z RETURN" : "DEFEAT   Z RESTART");

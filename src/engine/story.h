@@ -295,6 +295,7 @@ typedef struct {
   bool playSignal;
 } NamekTrigger;
 
+NamekTrigger ginyu_field_event(WorldPoint p, uint8_t flags[32], bool flying, bool animating, bool busy);
 NamekTrigger namek_field_event(WorldPoint position, uint8_t flags[32], uint8_t timer);
 
 typedef struct {

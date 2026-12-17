@@ -555,6 +555,24 @@ bool stage_story_field(const StoryCursor *story, FieldState *field,
   return false;
 }
 
+/* $03:F4AE. The second pair catches up if the party leaves the
+ * landing area. In flight the script must first land the player. */
+NamekTrigger ginyu_field_event(WorldPoint p, uint8_t flags[32], bool flying, bool animating, bool busy) {
+  if((flags[3]&128) && (flags[4]&4)) {
+    if((flags[3]&4) && !busy) return (NamekTrigger){.event=52,.actor=17};
+    return (NamekTrigger){0};
+  }
+  if(flying && animating) return (NamekTrigger){0};
+  if(!(flags[3]&128)) {
+    if(flags[4]&2 || (p.x >= 384 && p.x < 1408 && p.y >= 1536 && p.y < 2560)) return (NamekTrigger){0};
+    if(flying) flags[1] |= 2;
+    return (NamekTrigger){.event=49};
+  }
+  if(p.x < 1856 || p.x >= 2112 || p.y < 736 || p.y >= 992) return (NamekTrigger){0};
+  if(flying) flags[1] |= 1;
+  return (NamekTrigger){.event=50};
+}
+
 NamekTrigger namek_field_event(WorldPoint position, uint8_t flags[32], uint8_t timer) {
   NamekTrigger result = {.timer=timer};
   if(!(flags[0]&128) && position.x >= 808 && position.x < 960 &&

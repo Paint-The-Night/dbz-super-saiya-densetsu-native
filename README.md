@@ -227,7 +227,9 @@ based on the gravity selected for each win. Control returns to
 Gohan’s party on Namek at (896, 2048). Press Z through the Ginyu
 Force introduction. Goku arrives in time to fight Recoome and Guldo
 if he finished training below level 34. Otherwise Gohan’s party fights
-without him. The playable route currently ends after that battle.
+without him. Walk north to face Jeice and Burter, or leave the area
+and they will catch up with you. Goku joins this fight if he reached
+level 34 or 35. The playable route currently ends after this pair.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -458,7 +460,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**278,504 bytes come from source.** The build copies 770,072 bytes from
+**278,682 bytes come from source.** The build copies 769,894 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

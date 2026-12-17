@@ -2430,6 +2430,34 @@ static void test_namek_return(void) {
   }
 }
 
+static void test_ginyu_triggers(void) {
+  static const WorldPoint edges[] = {
+    {383,2048},{384,2048},{1407,2048},{1408,2048},{896,1535},{896,1536},{896,2559},{896,2560},
+    {1855,864},{1856,864},{2111,864},{2112,864},{1920,735},{1920,736},{1920,991},{1920,992}
+  };
+  for(unsigned mask = 0; mask < 128; mask++) {
+    for(unsigned i = 0; i < sizeof edges / sizeof edges[0]; i++) {
+      memset(ram, 0, sizeof ram);
+      uint8_t flags[32] = {0};
+      flags[3] = ((mask&1)<<7) | ((mask&32)>>3);
+      flags[4] = mask&6;
+      memcpy(ram+0x170, flags, sizeof flags);
+      WorldPoint p = edges[i];
+      ram[0x1a2] = p.x;
+      ram[0x1a3] = p.x>>8;
+      ram[0x1a4] = p.y;
+      ram[0x1a5] = p.y>>8;
+      ram[0x1bc] = (mask&8) != 0;
+      ram[0xd88] = mask&16;
+      ram[0x1648] = mask&64 ? 128 : 0;
+      run(0x03f4ae);
+      NamekTrigger trigger = ginyu_field_event(p, flags, mask&8, mask&16, mask&64);
+      CHECK(trigger.event == ram[0x1d8] && trigger.actor == ram[0x1d3]);
+      CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+    }
+  }
+}
+
 static void test_ginyu_arrival(void) {
   const unsigned paths[] = {1,3,4,5,6,7};
   for(unsigned mask = 0; mask < 64; mask++) {
@@ -2656,6 +2684,7 @@ int main(int argc, char **argv) {
   test_goku_return_time();
   test_namek_return();
   test_ginyu_arrival();
+  test_ginyu_triggers();
   test_capsule_arrival();
   test_namek_arrival();
   test_namek_triggers();

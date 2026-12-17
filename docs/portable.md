@@ -1000,6 +1000,22 @@ The introduction uses indexed artwork from the Rev 1 video memory
 during scenes 15 and 16. The zoom, action lines and timing are
 approximate. The group pose and landing use fixed poses.
 
+### Jeice and Burter
+
+Walking north into the pair starts event 48. Event 49 catches the
+party outside the landing area, lands them if flying, moves the pair
+to either side and adds script 239 before entering the same battle.
+Flag 17 calls Goku before group 78. At $05:87B8 the lone remaining
+fighter flees on his action. Event command 761 checks remaining HP
+to decide which fighter will be waiting at the ship.
+
+The field test follows all three approaches from the same checkpoint.
+The direct approach leaves Burter alive. Walking out defeats both and
+flying out leaves Jeice alive with these inputs. The outcome depends
+on battle order and damage. The ROM test exercises $03:F4AE at 16
+boundary points under 128 combinations of flags, flight, animation and event state.
+It includes the ship trigger for event 50, whose scene is still pending.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15

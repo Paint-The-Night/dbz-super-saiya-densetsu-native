@@ -552,7 +552,16 @@ static bool step_field_event(FieldGame *game) {
     case STORY_FACE:
       game->field.player.facing = cue.value;
       return true;
-    case STORY_FACE_PLAYER: {
+    case STORY_CHECK_SURVIVORS:
+      check_story_survivors(&battle->encounter.enemies, game->flags);
+      return refresh_walkers(&game->objects, -1, game->flags);
+    case STORY_SAVE_WALKERS:
+      return save_story_walkers(&event->cursor, &game->objects);
+    case STORY_CENTER_RETURN_VIEW:
+      center_return_view(&game->training, game->field.player.position);
+      game->field.camera.position = game->training.camera;
+      return true;
+    case STORY_FLANK_PLAYER: case STORY_FACE_PLAYER: {
       const PlayerMotion *player = &game->field.player;
       InteractionQuery query = {.position=player->position,.facing=player->facing,.map=game->objects.map};
       return apply_story_actor(&game->objects, cue, &query);
@@ -1312,6 +1321,12 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       return start_event(game, 45);
     if(update.step.ground.event == 43 || (update.step.ground.enter && held == FACE_DOWN))
       return start_event(game, 43);
+  }
+  if(map == 16 && !(game->flags[3]&128)) {
+    if(update.step.walker && update.step.contact.kind == CONTACT_EVENT && update.step.contact.target == 48)
+      return start_event(game, 48);
+    if(ginyu_field_event(at, game->flags, field->player.flying, field->animating, false).event == 49)
+      return start_event(game, 49);
   }
   if(map == 11) {
     if((game->flags[0]&4) && !(game->flags[3]&8)) return start_event(game, 81);

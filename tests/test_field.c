@@ -1243,6 +1243,48 @@ static void piccolos_training(FieldGame *game) {
   }
 }
 
+static void face_second_pair(FieldGame *game) {
+  static FieldGame checkpoint;
+  static FieldScreen screen;
+  checkpoint = *game;
+  for(unsigned route = 0; route < 3; route++) {
+    *game = checkpoint;
+    if(route) {
+      game->field.player.position.x = 383;
+      game->field.camera.position.x = 255;
+      game->field.player.flying = route == 2;
+    }
+    for(unsigned i = 0; i < 80 && !game->event.active; i++)
+      CHECK(step_field_game(game, (FieldControls){.direction=route ? FACE_NONE : FACE_UP}));
+    CHECK(game->event.active && game->event.cursor.event == (route ? 49 : 48));
+    bool fought = false, flanked = false, arrival = false;
+    for(unsigned i = 0; i < 1200 && game->event.active; i++) {
+      FieldControls input = {.direction=FACE_NONE,.interact=true};
+      if(game->talk.visible && game->talk.cursor.script == 239) flanked = true;
+      if(game->talk.visible && game->talk.cursor.script == 365) arrival = true;
+      Encounter *fight = &game->battle.encounter;
+      if(fight->phase != NO_BATTLE) {
+        CHECK(fight->group == 78 && fight->storyEscape == ESCAPE_BLOCKED);
+        CHECK(fight->enemies.slots[1].type == F_JEICE && fight->enemies.slots[2].type == F_BURTER);
+        CHECK(fight->heroes[6].active && fight->heroes[6].path == PATH_GOKU);
+        CHECK(fight->phase != DEFEAT);
+        fought = true;
+        input.autoFight = fight->phase == ENTER_COMMANDS;
+        input.interact = !input.autoFight;
+      }
+      CHECK(step_field_game(game, input));
+      CHECK(render_field_game(game, screen));
+    }
+    /* These three input sequences leave Burter, neither, and Jeice. */
+    const Enemy *enemies = game->battle.encounter.enemies.slots;
+    CHECK((enemies[1].hp != 0) == (route == 2));
+    CHECK((enemies[2].hp != 0) == (route == 0));
+    CHECK((game->flags[3]&0x30) == (route == 0 ? 0x20 : route == 1 ? 0x30 : 0x10));
+    CHECK(fought && !game->event.active && flanked == (route != 0) && arrival);
+    CHECK(!game->field.player.flying && (game->flags[3]&0x88) == 0x88);
+  }
+}
+
 static void face_ginyu(FieldGame *game) {
   static FieldGame checkpoint;
   static FieldScreen screen;
@@ -1445,6 +1487,7 @@ static void return_to_ship(FieldGame *game, bool yamcha) {
     face_zarbon(game);
     ship_training(game, true);
     face_ginyu(game);
+    face_second_pair(game);
     return;
   }
   CHECK(step_field_game(game, up));
