@@ -2983,6 +2983,29 @@ static void test_falling_fighters(void) {
   }
 }
 
+/* Reload frame 4340 and vary both cards and the two HP readings. The
+ * panel is already populated by frame 4495, before damage is applied. */
+static void test_melee_panel(void) {
+  static FieldScreen screen;
+  static ChaseTiles coast;
+  TextFont font;
+  CHECK(load_chase_tiles(&coast) && load_text_font(&font));
+  uint8_t hashes[46*64+1];
+  for(unsigned i = 0; i <= 45; i++) {
+    MeleeScene scene = {
+      .hero=F_GOKU, .enemy=F_KAIWAREMAN, .hp=i, .power=900000,
+      .enemyHp=i, .enemyMaxHp=45,
+      .heroCard={1+i%8,1+(2*i)%8,i%7},
+      .enemyCard={1+(i+1)%8,1+(2*i+1)%8,(i+1)%7}
+    };
+    CHECK(draw_melee(screen,&coast,&font,&scene,13));
+    dbz_sha256(&screen[168][0][0],72*sizeof screen[0],(char *)hashes+64*i);
+  }
+  char digest[65];
+  dbz_sha256(hashes,46*64,digest);
+  CHECK(!strcmp(digest,"0e677bd8a7d126fea9b362815306664096b1d82a1dbadb0eee2cd9fdec624b6d"));
+}
+
 static void test_impact_art(void) {
   /* Vary the stage and spin immediately before the impact in follow-up.inputs. */
   static const unsigned frames[] = {0,1,18,33,49,56,63,64,88,96};
@@ -3060,6 +3083,26 @@ static void test_field_battles(void) {
   CHECK(strike == 3);
   state->impact = impact_scene(EARTH_FIELD,surface,strike,true);
   state->impactFrames = IMPACT_FRAMES;
+  /* Frames 4482 through 4666 of follow-up.inputs, including both cards. */
+  CHECK(load_chase_tiles(&game.pursuit.tiles));
+  state->melee = (MeleeScene){.hero=F_GOKU,.enemy=F_KAIWAREMAN,.heroCard={5,5,1},
+    .enemyCard={1,2,4},.hp=80,.ki=12,.power=416,.enemyHp=45,.enemyMaxHp=45};
+  CHECK(can_draw_melee(&state->melee));
+  state->meleeFrames = melee_duration(&state->melee);
+  RandomStreams beforeMelee = state->rng;
+  check_sequence(&game,melee_duration(&state->melee),"47306ead84ef778394793c3dc06e845a060a212c54f1b2251846c02b28be0e86");
+  CHECK(!state->meleeFrames && state->impactFrames == IMPACT_FRAMES);
+  CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
+  CHECK(!draw_melee(screen,&game.pursuit.tiles,&game.font,&state->melee,melee_duration(&state->melee)));
+  /* Force the opposite side at the action lookup. Frames 4481–4667. */
+  state->melee.enemyAttacks = true;
+  state->meleeFrames = melee_duration(&state->melee);
+  CHECK(state->meleeFrames == 187);
+  check_sequence(&game,187,"f83c883bbd988832e7e91518bf5178db38913403dba8e470f6d8dd5ee413a331");
+  CHECK(!state->meleeFrames && state->impactFrames == IMPACT_FRAMES);
+  CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
+  state->melee.enemy = F_DENDE;
+  CHECK(!can_draw_melee(&state->melee));
   check_sequence(&game,IMPACT_FRAMES,"666b2cd399e1d3b8b26c1e0d2926e2d263360a478f8f707339a040e35ea74b45");
   CHECK(!state->impactFrames && fight->phase == ENTER_COMMANDS);
   /* Frames 4855 through 5047, after the cartridge loads the coastal scene. */
@@ -3158,6 +3201,7 @@ static void test_field_battles(void) {
   WorldPoint land = game.field.player.position;
   unsigned victories = 0, retreats = 0, escapes = 0, failures = 0;
   bool partyCliff = false, partyWater = false;
+  unsigned exchanges = 0;
   static const unsigned groups[] = {0,1,2,3,4,10,11,12};
   for(unsigned i = 0; i < sizeof groups/sizeof groups[0]; i++) {
     for(unsigned seed = 0; seed < 64; seed++) {
@@ -3179,6 +3223,11 @@ static void test_field_battles(void) {
         FieldControls action = confirm;
         action.autoFight = fight->phase == ENTER_COMMANDS;
         CHECK(step_field_game(&game, action));
+        if(state->meleeFrames) {
+          CHECK(state->impact.view == EARTH_WATER && state->meleeFrames == melee_duration(&state->melee));
+          CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
+          exchanges++;
+        }
         if(state->impactFrames) {
           CHECK(state->last.damage.grade == 4 && state->impactFrames == IMPACT_FRAMES);
           impacts++;
@@ -3199,6 +3248,10 @@ static void test_field_battles(void) {
             memcpy(&snapshot,fight,sizeof snapshot);
             RandomStreams rolls = state->rng;
             if(queued) combinations++;
+            unsigned melee = state->meleeFrames;
+            for(unsigned tick = 0; tick < melee; tick++)
+              CHECK(step_field_game(&game,(FieldControls){0}));
+            CHECK(!state->meleeFrames && state->impactFrames == IMPACT_FRAMES);
             for(unsigned tick = 0; tick < IMPACT_FRAMES; tick++)
               CHECK(step_field_game(&game,(FieldControls){0}));
             CHECK(!state->impactFrames && state->closeUpFrames == queued);
@@ -3218,7 +3271,7 @@ static void test_field_battles(void) {
             }
           } else {
             CHECK(step_field_game(&game,(FieldControls){.leave=true}));
-            CHECK(!state->impactFrames && !state->landingFrames && !state->closeUpFrames);
+            CHECK(!state->meleeFrames && !state->impactFrames && !state->landingFrames && !state->closeUpFrames);
           }
         }
         if(state->closeUpFrames && state->closeUp == FLY_GOKU && checked < 2) {
@@ -3243,7 +3296,7 @@ static void test_field_battles(void) {
       CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
     }
   }
-  CHECK(partyCliff && partyWater);
+  CHECK(partyCliff && partyWater && exchanges);
   CHECK(victories && retreats && escapes && failures && impacts && landings[0] && combinations && checked == 2);
 }
 
@@ -3347,6 +3400,7 @@ int main(void) {
   test_field_shop();
   test_field_recovery();
   test_follow_up_art();
+  test_melee_panel();
   test_impact_art();
   test_falling_fighters();
   test_field_battles();

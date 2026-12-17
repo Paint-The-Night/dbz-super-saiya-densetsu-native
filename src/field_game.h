@@ -4,6 +4,7 @@
 #include "engine/flyers.h"
 #include "engine/impact.h"
 #include "engine/landing.h"
+#include "engine/melee.h"
 #include "engine/recap.h"
 #include "engine/save.h"
 #include "engine/chase.h"
@@ -55,6 +56,8 @@ typedef struct {
   Enemy waitingFrieza;
   unsigned zoneId;
   TurnResult last;
+  MeleeScene melee;
+  unsigned meleeFrames;
   ImpactScene impact;
   unsigned impactFrames;
   LandingTiles landing;

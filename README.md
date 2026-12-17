@@ -82,7 +82,9 @@ remembers gifts when you return, including after loading a save.
 
 Press F outdoors and fly north for a random encounter. Choose a hero,
 then a card, then the indicated technique or target. Press Z to advance
-through the turns and return to the field. Heavy hits can trigger a dive toward
+through the turns and return to the field. Over Earth's ocean, a heavy
+downward strike can show both fighters exchanging blows above the cards
+and health panel. Heavy hits can trigger a dive toward
 the landscape, followed by a fighter close-up on an extra attack. These
 sequences contain bright flashes. X skips the animations and Z advances
 the turn. Victory preserves experience,

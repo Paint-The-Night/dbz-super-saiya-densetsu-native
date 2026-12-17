@@ -55,7 +55,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     if(!gravity_group(group) && foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
   }
   b->held = game->field.player.facing;
-  b->impactFrames = b->landingFrames = b->closeUpFrames = 0;
+  b->meleeFrames = b->impactFrames = b->landingFrames = b->closeUpFrames = 0;
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
   return true;
 }
@@ -90,7 +90,12 @@ static void move_cursor(Encounter *battle, Facing key) {
   }
 }
 
-static void queue_impact(FieldGame *game, unsigned sample) {
+/* The panel shows health before both the strike and any follow-up. */
+typedef struct {
+  uint16_t allies[ALLY_SLOTS], opponents[ENEMY_SLOTS];
+} StartingHealth;
+
+static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth *health) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
   Turn actor = b->last.actor;
@@ -121,6 +126,20 @@ static void queue_impact(FieldGame *game, unsigned sample) {
       b->allyTarget = !ally;
       b->fallingFighter = fighter;
       b->landingFrames = duration;
+      if(action == 3 && b->impact.view == EARTH_WATER) {
+        unsigned player = ally ? actor.slot : b->last.target;
+        unsigned opponent = ally ? b->last.target : actor.slot;
+        const Hero *hero = &battle->heroes[player];
+        const Enemy *enemy = &battle->enemies.slots[opponent];
+        b->melee = (MeleeScene){
+          .hero=hero->type, .enemy=enemy->type, .enemyAttacks=!ally,
+          .heroCard=battle->round.allies[player].card,
+          .enemyCard=battle->round.enemies[opponent].card,
+          .hp=health->allies[player], .ki=hero->ki, .power=hero->power,
+          .enemyHp=health->opponents[opponent], .enemyMaxHp=enemy->maxHp
+        };
+        if(can_draw_melee(&b->melee)) b->meleeFrames = melee_duration(&b->melee);
+      }
     }
   }
 }
@@ -133,6 +152,9 @@ static bool execute_turn(FieldGame *game) {
   input.effect = next_random(&b->rng.second);
   input.followUp = next_random(&b->rng.first);
   input.counter = next_random(&b->rng.second);
+  StartingHealth health;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) health.allies[i] = b->encounter.heroes[i].hp;
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) health.opponents[i] = b->encounter.enemies.slots[i].hp;
   if(!play_turn(&b->encounter, &b->rng, input, &b->last)) return false;
   /* On Namek the loss of either story lead ends the fight even
    * when a noncombatant such as Dende is still alive. */
@@ -147,7 +169,7 @@ static bool execute_turn(FieldGame *game) {
   if(b->encounter.phase == BODY_CHANGED &&
      !load_enemy_art(&b->art[0], b->encounter.enemies.slots[0].type)) return false;
   b->resolved = b->last.actor.side != ROUND_OVER;
-  queue_impact(game,input.effect);
+  queue_impact(game,input.effect,&health);
   /* $05:8BA4 sends the attacking fighter to the close-up on a follow-up.
    * Actions $51, $36 and $37 take separate animation paths. */
   unsigned action = b->last.move.id ? b->last.move.id+0x1f : 0;
@@ -167,8 +189,9 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   game->tick++;
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
-  if(b->impactFrames || b->landingFrames || b->closeUpFrames) {
-    if(controls.interact || controls.leave) b->impactFrames = b->landingFrames = b->closeUpFrames = 0;
+  if(b->meleeFrames || b->impactFrames || b->landingFrames || b->closeUpFrames) {
+    if(controls.interact || controls.leave) b->meleeFrames = b->impactFrames = b->landingFrames = b->closeUpFrames = 0;
+    else if(b->meleeFrames) b->meleeFrames--;
     else if(b->impactFrames) b->impactFrames--;
     else if(b->landingFrames) b->landingFrames--;
     else b->closeUpFrames--;

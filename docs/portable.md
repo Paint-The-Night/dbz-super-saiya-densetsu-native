@@ -86,7 +86,27 @@ of `tests/follow-up.inputs`. A second test checks seven frames per style against
 made by changing the selected style before the original animation loads.
 The angle table determines the direction of entry and how far the attacker
 turns. Seven styles use black speed lines against the bright background.
-Ordinary strikes and counters still use the battle results panel.
+Most ordinary strikes and counters still use the battle results panel.
+
+For a grade-four basic hit with action 3 over Earth's ocean, the player
+shows an airborne exchange before the camera dives. The two pose sequences
+in `src/engine/melee.c` describe the approach, guards, kicks and downward
+strike. A separate set of timings places six contact flashes. The hero
+draws in front of the opponent even when defending. The attacker's card
+overlaps the defender's card. The display uses health from before the
+strike, including when the follow-up has already ended the fight.
+
+The field test compares all 185 frames with frames 4482–4666 of
+`tests/follow-up.inputs`. For the reverse test, set bit zero of $14C2
+and exchange $1402–141F with $1442–145F at the action lookup. That
+controlled replay matches 187 frames from 4481–4667. Another test
+varies the two cards and HP readings after frame 4340 and checks
+the bottom 72 lines of frame 4495 for all 46 Kaiwareman HP readings.
+These comparisons cover Goku and Kaiwareman. Other fighters reuse
+the same timing and spark positions when their sheets support every
+required pose. Their timing and the game's choice of combinations
+remain unverified. The player skips the short camera transition
+between the knockdown and the dive.
 
 The 33 entries in the fighter directory select 31 sets of tile data.
 The alternate Gohan and Vegeta entries share their base sheets. In
