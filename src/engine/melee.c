@@ -3,6 +3,7 @@
 #include "battle_screen.h"
 #include "graphics.h"
 #include "melee_art.inc"
+#include "beam_art.inc"
 #include "landing.h"
 #include "portraits.h"
 #include "sprites.h"
@@ -1846,6 +1847,118 @@ const RushStreak rush_streaks[22] = {
   {1,12},{18,12},{4,17},{0,9},{7,13},{27,19},{7,13},{26,14},
   [16]={0,10},{29,11},{5,13},{19,23},{16,12},{2,16}
 };
+
+/* Each cut alternates the charging pose with a strip showing Goku's
+ * face. The background changes three frames before the sprites. */
+enum { BEAM_SKY = 15, BEAM_ENTRY = 19, BEAM_CUTS = 102, BEAM_RELEASE = 218,
+       BEAM_ORB = 220, BEAM_FIRE = 288, BEAM_FLASH = 349 };
+
+static bool beam_dim(unsigned tick) {
+  if(tick < BEAM_CUTS) return tick >= 22 && (tick-22)%8 < 4;
+  if(tick < 219) {
+    unsigned cycle = (tick-BEAM_CUTS)/25, age = (tick-BEAM_CUTS)%25;
+    return (cycle%2 == 0) != ((age >= 6 && age < 10) || (age >= 17 && age < 21));
+  }
+  if(tick < 275) return (tick-219)%8 >= 4;
+  return tick == 285 || (tick > 285 && (tick-286)%8 < 4);
+}
+
+static unsigned beam_ink(const char tiles[][8][9], unsigned cell, unsigned x, unsigned y) {
+  unsigned u = (cell&0x4000) ? 7-x%8 : x%8;
+  unsigned v = (cell&0x8000) ? 7-y%8 : y%8;
+  char ink = tiles[cell&1023][v][u];
+  return ink == '.' ? 0 : ink-'A'+1;
+}
+
+static void beam_backdrop(uint8_t screen[][256][3], unsigned tick, unsigned sky) {
+  const RushGradient *gradient = &rush_gradients[0];
+  bool dim = beam_dim(tick);
+  const uint16_t *colors = gradient->bands[dim];
+  bool horizontal = tick >= BEAM_CUTS && tick < BEAM_RELEASE &&
+                    (tick-BEAM_CUTS)%25 < 12;
+  static const unsigned shades[16] = {0,0,1,2,0,4,3,2,0,4,5,6,0,8,7,6};
+  memset(screen[0],0,sizeof screen[0]);
+  for(unsigned y = 1; y < 168; y++) {
+    unsigned row = y/8;
+    RushStreak streak = rush_streaks[row];
+    /* The bright phase shifts only the beam layer down two pixels. */
+    unsigned beamY = y-(dim ? 0 : 2);
+    for(unsigned x = 0; x < 256; x++) {
+      unsigned color;
+      if(tick < BEAM_SKY) color = sky;
+      else if(tick >= BEAM_FLASH) color = gradient->streak;
+      else if(horizontal) {
+        unsigned band = row < 8 ? 8-row : row < 16 ? 0 : row-15;
+        color = row >= 10 && row < 14 ? 0x17f : colors[band];
+        if(y%8 == 3 && (x-streak.start*8)%256 < streak.length*8u) color = gradient->streak;
+      } else {
+        unsigned cell = diagonalMap[row][x/8];
+        unsigned ink = beam_ink(diagonalTiles,cell,x,y);
+        color = ink ? colors[shades[((cell>>8)&12)+ink]] : gradient->streak;
+        if(tick >= BEAM_FIRE && beamY/8 < COUNT(beamMap)) {
+          unsigned light = beam_ink(beamTiles,beamMap[beamY/8][x/8],x,beamY);
+          unsigned phase = tick+1 == BEAM_FLASH ? 2 : (tick-BEAM_FIRE)%3;
+          if(light) color = rush_colors[GOLD_AURA][phase][light];
+        }
+      }
+      color_pixel(screen[y][x],color);
+    }
+  }
+}
+
+/* Four rows of tiles, with the outer corners omitted below the hair. */
+static bool beam_face(uint8_t screen[][256][3], unsigned actor) {
+  FighterSprite sprite = fighter_sprites[actor];
+  SpriteTile tiles[44];
+  if(read_fighter_pose(sprite.sheet,37,tiles,44) != 44) return false;
+  static const unsigned widths[] = {12,10,8,14};
+  unsigned tile = 0;
+  for(unsigned row = 0; row < COUNT(widths); row++)
+    for(unsigned col = 0; col < widths[row]; col++, tile++) {
+      /* The top right tile is absent from the displayed sprite list. */
+      if(tile == 11) continue;
+      unsigned left = 128-4*widths[row]+8*col;
+      for(unsigned y = 0; y < 8; y++)
+        for(unsigned x = 0; x < 8; x++) {
+          unsigned ink = tiles[tile][y][x];
+          if(ink) color_pixel(screen[80+row*8+y][left+x],fighter_colors[sprite.colors][ink]);
+        }
+    }
+  return true;
+}
+
+static void beam_orb(uint8_t screen[][256][3], const ChaseTiles *tiles, unsigned age) {
+  unsigned base = age >= 59 || (age+1)%8 < 4 ? 2 : 4;
+  unsigned phase = age >= 59 ? 0 : (age+2)%3;
+  for(unsigned y = 0; y < 32; y++)
+    for(unsigned x = 0; x < 32; x++) {
+      unsigned u = x < 16 ? x : 31-x, v = y < 16 ? y : 31-y;
+      unsigned ink = tiles->blasts[base+16*(v/8)+u/8][v%8][u%8];
+      if(ink) color_pixel(screen[81+y][96+x],rush_colors[GOLD_AURA][phase][ink]);
+    }
+}
+
+bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
+                     LandingStage stage, AttackPanel panel, unsigned tick) {
+  if(!tiles || !screen || !font || tick >= KAMEHAMEHA_FRAMES ||
+     panel.actor >= REV1_ENEMIES || fighter_sprites[panel.actor].sheet != SHEET_GOKU) return false;
+  unsigned sky = stage == EARTH_SEA_STAGE || stage == EARTH_PLAIN_STAGE
+                 ? coastalSkyColors[0] : skyColors[0];
+  beam_backdrop(screen,tick,sky);
+  if(tick >= BEAM_ORB && tick < 285) beam_orb(screen,tiles,tick-BEAM_ORB);
+  if(tick >= BEAM_ENTRY && tick < BEAM_FLASH) {
+    unsigned age = tick-BEAM_ENTRY;
+    if(tick >= BEAM_CUTS+3 && tick < BEAM_RELEASE && (tick-BEAM_CUTS-3)%25 < 13) {
+      if(!beam_face(screen,panel.actor)) return false;
+    } else {
+      int x = age < 53 ? 221-3*(int)age : tick < BEAM_CUTS+16 ? 62 : 64;
+      int y = age < 53 ? 58+(3*age+1)/2 : tick < BEAM_CUTS+16 ? 138 : 137;
+      unsigned pose = tick < BEAM_RELEASE ? 34 : 35;
+      if(!paint_pose(screen,panel.actor,pose,x,y,false,false,false,15)) return false;
+    }
+  }
+  return draw_attack_panel(screen,font,panel,UINT32_MAX,false);
+}
 
 static void rush_backdrop(uint8_t screen[][256][3], unsigned tick, bool reverse, bool direct,
                           unsigned actor) {

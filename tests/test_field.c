@@ -2929,6 +2929,45 @@ static void check_sequence(FieldGame *game, unsigned frames, const char *expecte
   check_sequence_input(game,frames,0,expected);
 }
 
+/* Select the technique through the field menu. The ROM captures replace
+ * the move at $05:AA84, before it selects the corresponding line. */
+static void test_kamehameha(void) {
+  static FieldGame game;
+  CHECK(start_field_game(&game));
+  FieldBattle *b = &game.battle;
+  Encounter *fight = &b->encounter;
+  for(unsigned tick = 0; tick < 194; tick++)
+    CHECK(step_field_game(&game,(FieldControls){.direction=tick > 72 ? FACE_UP : FACE_NONE,
+                                                .toggleFlight=tick == 0}));
+  CHECK(fight->phase == ENTER_COMMANDS && fight->group == 0);
+  fight->hand.cards[0] = (BattleCard){8,5,5};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  CHECK(step_field_game(&game,confirm) && fight->menu.step == CHOOSE_CARD);
+  CHECK(step_field_game(&game,confirm) && fight->menu.step == CHOOSE_TECHNIQUE);
+  fight->menu.cursor = 3;
+  CHECK(step_field_game(&game,confirm) && fight->menu.step == CHOOSE_TARGET);
+  for(unsigned i = 0; i < 4; i++) CHECK(step_field_game(&game,confirm));
+  CHECK(b->last.move.id == 5);
+  CHECK(b->beamFrames == KAMEHAMEHA_FRAMES && b->introFrames == 127);
+  CHECK(fight->heroes[0].ki == 4);
+  static const unsigned actors[] = {F_GOKU,F_GOKU57,F_GOKU58,F_GOKU59,F_GOKU60,F_GOKU};
+  static FieldGame trial;
+  for(unsigned i = 0; i < 6; i++) {
+    trial = game;
+    trial.battle.attackPanel.actor = actors[i];
+    if(i == 5) trial.battle.landingStage = NAMEK_SEA_STAGE;
+    const char *expected = i == 5 ? "f3e369da252a90c73522bc2ef9b2c469fda5920f3547ddd32c829d2851b68b5c" :
+                           i >= 3 ? "c210238aaeac1793939a87dc91a0a7f4b6639d315ecd8c0a3d2dfcaa1294e602" :
+                                    "11b8f289cd72682816c1b2c48c18dabc093d2e5ec4b3de2bc27be418b2ef7848";
+    check_sequence_input(&trial,484,i%2 ? 0 : 56,expected);
+    CHECK(!trial.battle.introFrames && !trial.battle.beamFrames);
+    CHECK(!memcmp(&trial.battle.rng,&b->rng,sizeof b->rng));
+    CHECK(!memcmp(&trial.battle.encounter,fight,sizeof *fight));
+  }
+  CHECK(step_field_game(&game,(FieldControls){.leave=true}));
+  CHECK(!b->introFrames && !b->beamFrames && fight->heroes[0].ki == 4);
+}
+
 /* One uninterrupted run from frame 4340 through 4693. Confirm
  * during printing changes the duration without consuming a roll. */
 static void test_attack_transition(void) {
@@ -5043,6 +5082,7 @@ int main(void) {
   test_field_training();
   test_field_shop();
   test_field_recovery();
+  test_kamehameha();
   test_attack_transition();
   test_attack_intro();
   test_attack_text();

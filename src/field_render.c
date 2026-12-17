@@ -212,6 +212,9 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     return draw_attack_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
                              !game->field.player.flying,b->attackPanel,game->tick-b->attackStart,
                              b->meleeFrames && b->introFrames <= ATTACK_WINDOW_CLEAR);
+  if(b->beamFrames)
+    return draw_kamehameha(screen,&game->pursuit.tiles,&game->font,b->landingStage,b->attackPanel,
+                           KAMEHAMEHA_FRAMES-b->beamFrames);
   if(b->meleeFrames)
     return draw_melee(screen,&game->pursuit.tiles,&b->landing,&game->font,&b->melee,
                       melee_duration(&b->melee)-b->meleeFrames);

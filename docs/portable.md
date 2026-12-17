@@ -274,8 +274,8 @@ All 4,200 panel frames match. These checks isolate the text window.
 The field player now opens single-target melee and paired techniques
 on Earth and Namek with both fighters in the scene. Group attacks
 and King Kai's planet still use the previous entry path. Solo Kaioken
-uses the result screen. Techniques currently return to the result
-screen after the introduction, pending their individual animations.
+uses the result screen. Goku's Kamehameha continues into the beam
+shot. Other techniques return to the result screen after the introduction.
 
 #### Entering the combat view
 
@@ -306,6 +306,34 @@ factor and held card through release. The battle tests exercise the
 Japanese panel with all 105 fighters and 64 nonzero move indices.
 When a repeat turn draws a fresh card, the field player bases the
 completed strike's animation and both displayed cards on the saved strike.
+
+#### Kamehameha
+
+Move 5 cuts from the paired introduction to Goku charging his attack.
+The player reuses the fighter sheet's large charging and release poses
+(34 and 35). Pose 37 supplies the face for five cuts. Its four rows
+have 12, 10, 8 and 14 tiles. The sprite list skips the last tile on
+the top row. The background changes three frames before the pose.
+
+The orb uses four mirrored quadrants of the energy sprites in
+`ChaseTiles.blasts`. It alternates sizes and cycles three gold palettes
+before holding the smaller size. The beam uses the separate two-bit
+sheet in `beam_art.inc`. The diagonal background pulses independently
+of the beam palette. During the bright phase the beam moves down two
+pixels. The shot ends with eight solid frames in the streak color.
+
+For the reference capture, use `tests/follow-up.inputs` and set $1412
+to 5 at $05:AA84 on frame 4340. Compare through frame 4823 inclusive.
+The 127-frame opening leads into 357 frames of charging and release.
+Repeat with $1401 set to fighter 57, 58, 59 or 60 at the same point.
+For the Namek sea variant set $01E7 to 5 after frame 4291. The test
+selects the move in the field menu, checks the eight Ki cost and
+compares all 2,904 frames across the six runs. Skipping or watching
+the shot preserves the resolved battle and the random streams.
+
+The travelling beam, impact and defender reaction are still pending.
+The current player returns to the result screen after the flash.
+Kaioken Kamehameha uses a different sequence.
 
 #### Group attacks
 

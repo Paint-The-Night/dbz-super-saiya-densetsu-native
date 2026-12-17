@@ -281,9 +281,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
 | $0E:A1F0–A6EA | 0721F0–0726EA | 1,275 | 110 two-bit combat effect tiles, including the rush aura |
+| $0E:BA2C–BAC2 | 073A2C–073AC2 | 151 | 28 diagonal speed-line tiles |
 | $0E:BAC3–C57B | 073AC3–07457B | 2,745 | 288 spray and debris tiles |
 | $0E:D7B5–DDC5 | 0757B5–075DC5 | 1,553 | 136 cliff base tiles |
 | $0E:DDC6–E4F1 | 075DC6–0764F1 | 1,836 | 188 rock and fragment tiles |
+| $0E:E4F2–EE44 | 0764F2–076E44 | 2,387 | 246 two-bit technique tiles including the Kamehameha beam |
 | $0F:8000–9F51 | 078000–079F51 | 8,018 | Field sheets 0–5 |
 | $0F:9F59–A22C | 079F59–07A22C | 724 | Field sheets 6–7 |
 | $0F:A241–B5C1 | 07A241–07B5C1 | 4,993 | Field sheets 8–17 |
@@ -326,6 +328,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
 | $16:872A–FF46 | 0B072A–0B7F46 | 30,749 | 34 portrait pairs |
 | $17:86AC–87FA | 0B86AC–0B87FA | 335 | Follow-up speed lines, 22 rows of sky tiles |
+| $17:9033–91D3 | 0B9033–0B91D3 | 417 | Diagonal speed-line layout, 22 rows |
 | $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |
 | $1C:806C–8135 | 0E006C–0E0135 | 202 | reactions.s, multiply 24-bit power by a 16-bit factor |
 | $1C:8136–8190 | 0E0136–0E0190 | 91 | reactions.s, divide two 40-bit numbers |
@@ -357,7 +360,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The output contains 16,781 bytes of assembled code and local tables, 60
-header and vector bytes, and 613,627 bytes produced by C. The same definitions drive the
+header and vector bytes, and 616,582 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

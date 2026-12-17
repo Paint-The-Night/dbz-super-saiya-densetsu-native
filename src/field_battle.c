@@ -19,7 +19,7 @@ bool enter_battle_region(FieldGame *game) {
 }
 
 static void clear_animations(FieldBattle *battle) {
-  battle->introFrames = 0;
+  battle->introFrames = battle->beamFrames = 0;
   battle->meleeFrames = battle->impactFrames = battle->landingFrames = 0;
   battle->closeUpFrames = battle->rushFrames = battle->counterFrames = 0;
 }
@@ -185,6 +185,14 @@ static void queue_impact(FieldGame *game, unsigned spinRoll, const StartingHealt
   }
 }
 
+static unsigned intro_duration(const FieldBattle *b) {
+  unsigned duration = attack_intro_duration(b->attackPanel);
+  /* The beam shot cuts eight frames after the hold. Melee waits
+   * fourteen frames for the combat cards. */
+  if(duration && b->beamFrames) duration = duration-ATTACK_WINDOW_CLEAR+8;
+  return duration;
+}
+
 /* Group attacks keep the camera running across targets. Techniques
  * with a solo transformation have their own scene. */
 static void queue_intro(FieldGame *game) {
@@ -215,8 +223,10 @@ static void queue_intro(FieldGame *game) {
     b->landingStage = landing_stage(view,map->layout[y*map->width+x]);
     if(b->landingStage >= KAI_HOUSE_STAGE || !load_chase_tiles(&game->pursuit.tiles) ||
        !load_landing_tiles(&b->landing)) return;
+    if(panel->ally && b->last.move.id == 5 && fighter_sprites[panel->actor].sheet == SHEET_GOKU)
+      b->beamFrames = KAMEHAMEHA_FRAMES;
   }
-  b->introFrames = attack_intro_duration(b->attackPanel);
+  b->introFrames = intro_duration(b);
 }
 
 static bool execute_turn(FieldGame *game) {
@@ -280,7 +290,7 @@ static bool accelerate_message(FieldBattle *b, unsigned now) {
   if(b->introFrames) {
     unsigned tick = now-b->attackStart;
     if(!accelerate_attack_panel(&b->attackPanel,tick)) return false;
-    b->introFrames = attack_intro_duration(b->attackPanel)-tick;
+    b->introFrames = intro_duration(b)-tick;
     return true;
   }
   if(b->meleeFrames) {
@@ -289,7 +299,7 @@ static bool accelerate_message(FieldBattle *b, unsigned now) {
     b->meleeFrames = melee_duration(&b->melee)-tick;
     return true;
   }
-  if(b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
+  if(b->beamFrames || b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
   if(b->rushFrames) {
     unsigned tick = follow_rush_duration(&b->rush)-b->rushFrames+1;
     if(!accelerate_rush_message(&b->rush,tick)) return false;
@@ -311,11 +321,12 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   game->tick++;
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
-  if(b->introFrames || b->meleeFrames || b->impactFrames || b->landingFrames ||
+  if(b->introFrames || b->beamFrames || b->meleeFrames || b->impactFrames || b->landingFrames ||
      b->closeUpFrames || b->rushFrames || b->counterFrames) {
     if(controls.interact && !controls.leave && accelerate_message(b,game->tick)) return true;
     if(controls.interact || controls.leave) clear_animations(b);
     else if(b->introFrames) b->introFrames--;
+    else if(b->beamFrames) b->beamFrames--;
     else if(b->meleeFrames) b->meleeFrames--;
     else if(b->impactFrames) b->impactFrames--;
     else if(b->landingFrames) b->landingFrames--;

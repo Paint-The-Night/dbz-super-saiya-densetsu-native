@@ -288,5 +288,24 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   }
   out[23] = (Section){0x802bd,sizeof gradients,(const uint8_t *)gradients};
   out[24] = pack_rush_backdrop();
-  return out[24].length && out[20].length && pack_combinations(out+18);
+  SpriteTile beam[BEAM_TILES];
+  static uint8_t diagonal[PACKED_CAPACITY(DIAGONAL_TILES*16)];
+  static uint8_t blast[PACKED_CAPACITY(BEAM_TILES*16)];
+  for(unsigned i = 0; i < DIAGONAL_TILES; i++)
+    if(!read_indexed_tile(beam[i],(const char *)diagonalTiles[i],9)) return false;
+  out[25] = (Section){0x73a2c,compress_tiles(beam,DIAGONAL_TILES,2,diagonal),diagonal};
+  for(unsigned i = 0; i < BEAM_TILES; i++)
+    if(!read_indexed_tile(beam[i],(const char *)beamTiles[i],9)) return false;
+  out[26] = (Section){0x764f2,compress_tiles(beam,BEAM_TILES,2,blast),blast};
+  uint8_t raw[22*64];
+  static uint8_t backdrop[PACKED_CAPACITY(sizeof raw)];
+  for(unsigned y = 0; y < 22; y++)
+    for(unsigned x = 0; x < 32; x++) {
+      unsigned index = y*64 + x/8*16 + x%8;
+      raw[index] = diagonalMap[y][x];
+      raw[index+8] = diagonalMap[y][x]>>8;
+    }
+  out[27] = (Section){0xb9033,pack_graphics(raw,sizeof raw,backdrop),backdrop};
+  return out[25].length && out[26].length && out[27].length &&
+         out[24].length && out[20].length && pack_combinations(out+18);
 }

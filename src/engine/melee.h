@@ -4,6 +4,10 @@
 #include "landing.h"
 #include "sprites.h"
 
+enum { DIAGONAL_TILES = 28, BEAM_TILES = 246 };
+extern const char diagonalTiles[DIAGONAL_TILES][8][9], beamTiles[BEAM_TILES][8][9];
+extern const uint16_t diagonalMap[22][32];
+
 enum { MELEE_EFFECT_TILES = 110 };
 extern const char meleeEffects[MELEE_EFFECT_TILES][8][9];
 
@@ -82,6 +86,9 @@ bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landi
 bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
                        const LandingTiles *landing, const TextFont *font, LandingStage stage,
                        bool grounded, AttackPanel panel, unsigned tick, bool clearText);
+enum { KAMEHAMEHA_FRAMES = 357 };
+bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
+                     LandingStage stage, AttackPanel panel, unsigned tick);
 bool can_draw_melee(const MeleeScene *scene);
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick);
