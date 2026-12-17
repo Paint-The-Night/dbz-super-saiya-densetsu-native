@@ -4,7 +4,8 @@
 #include "landing.h"
 #include "sprites.h"
 
-enum { DIAGONAL_TILES = 28, BEAM_TILES = 246 };
+enum { DIAGONAL_TILES = 28, BEAM_TILES = 246, PROJECTILE_TILES = 157 };
+extern const char projectileTiles[PROJECTILE_TILES][8][9];
 extern const char diagonalTiles[DIAGONAL_TILES][8][9], beamTiles[BEAM_TILES][8][9];
 extern const uint16_t diagonalMap[22][32];
 
@@ -89,6 +90,10 @@ bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
 enum { KAMEHAMEHA_FRAMES = 357 };
 bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
                      LandingStage stage, AttackPanel panel, unsigned tick);
+enum { BEAM_FLIGHT_FRAMES = 142 };
+bool can_draw_beam_flight(const MeleeScene *scene);
+bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
+                      const MeleeScene *scene, AttackPanel panel, unsigned tick);
 bool can_draw_melee(const MeleeScene *scene);
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick);

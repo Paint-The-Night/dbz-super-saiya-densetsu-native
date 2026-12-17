@@ -2949,6 +2949,10 @@ static void test_kamehameha(void) {
   for(unsigned i = 0; i < 4; i++) CHECK(step_field_game(&game,confirm));
   CHECK(b->last.move.id == 5);
   CHECK(b->beamFrames == KAMEHAMEHA_FRAMES && b->introFrames == 127);
+  CHECK(b->beamFlightFrames == BEAM_FLIGHT_FRAMES);
+  CHECK(b->melee.hp == 80 && b->melee.ki == 12 && b->melee.power == 416);
+  CHECK(b->melee.enemy == F_KAIWAREMAN && b->melee.enemyHp == 45 && b->melee.enemyMaxHp == 45);
+  CHECK(b->melee.heroCard.attack == 8);
   CHECK(fight->heroes[0].ki == 4);
   static const unsigned actors[] = {F_GOKU,F_GOKU57,F_GOKU58,F_GOKU59,F_GOKU60,F_GOKU};
   static FieldGame trial;
@@ -2961,11 +2965,19 @@ static void test_kamehameha(void) {
                                     "11b8f289cd72682816c1b2c48c18dabc093d2e5ec4b3de2bc27be418b2ef7848";
     check_sequence_input(&trial,484,i%2 ? 0 : 56,expected);
     CHECK(!trial.battle.introFrames && !trial.battle.beamFrames);
+    CHECK(trial.battle.beamFlightFrames == BEAM_FLIGHT_FRAMES);
+    if(i == 0) {
+      /* The forced move in the capture retained the ordinary attack cards. */
+      trial.battle.melee.heroCard = (BattleCard){5,5,1};
+      trial.battle.melee.enemyCard = (BattleCard){1,2,4};
+      check_sequence(&trial,142,"ce9aa2073dd9baace44c6a7650105b9b1a56f143fd38c1f0a517201876705702");
+      CHECK(!trial.battle.beamFlightFrames);
+    }
     CHECK(!memcmp(&trial.battle.rng,&b->rng,sizeof b->rng));
     CHECK(!memcmp(&trial.battle.encounter,fight,sizeof *fight));
   }
   CHECK(step_field_game(&game,(FieldControls){.leave=true}));
-  CHECK(!b->introFrames && !b->beamFrames && fight->heroes[0].ki == 4);
+  CHECK(!b->introFrames && !b->beamFrames && !b->beamFlightFrames && fight->heroes[0].ki == 4);
 }
 
 /* One uninterrupted run from frame 4340 through 4693. Confirm

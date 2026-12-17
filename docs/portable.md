@@ -331,8 +331,18 @@ selects the move in the field menu, checks the eight Ki cost and
 compares all 2,904 frames across the six runs. Skipping or watching
 the shot preserves the resolved battle and the random streams.
 
-The travelling beam, impact and defender reaction are still pending.
-The current player returns to the result screen after the flash.
+On a damaging hit the beam crosses the horizontal streaks twice.
+The attack message remains for two frames before the cards return
+with the pre-attack stats. The defender enters from the right on
+the second pass and stops at x = 118. A white flash covers the top
+of the screen for 41 frames while the cards stay visible.
+
+The Earth sea test continues through frame 4965 against Kaiwareman,
+checking all 142 additional frames. The ROM override retained the
+ordinary attack cards, so the comparison substitutes those two cards
+after separately checking the menu-selected card and Ki balance.
+Misses and guards currently stop after release. The explosion and
+defender reaction after the white flash are still pending.
 Kaioken Kamehameha uses a different sequence.
 
 #### Group attacks

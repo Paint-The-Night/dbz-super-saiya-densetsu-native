@@ -19,7 +19,7 @@ bool enter_battle_region(FieldGame *game) {
 }
 
 static void clear_animations(FieldBattle *battle) {
-  battle->introFrames = battle->beamFrames = 0;
+  battle->introFrames = battle->beamFrames = battle->beamFlightFrames = 0;
   battle->meleeFrames = battle->impactFrames = battle->landingFrames = 0;
   battle->closeUpFrames = battle->rushFrames = battle->counterFrames = 0;
 }
@@ -98,7 +98,8 @@ static void move_cursor(Encounter *battle, Facing key) {
 
 /* The panel shows health before both the strike and any follow-up. */
 typedef struct {
-  uint16_t allies[ALLY_SLOTS], opponents[ENEMY_SLOTS];
+  uint16_t allies[ALLY_SLOTS], opponents[ENEMY_SLOTS], ki[ALLY_SLOTS];
+  uint32_t power[ALLY_SLOTS];
 } StartingHealth;
 
 static void queue_impact(FieldGame *game, unsigned spinRoll, const StartingHealth *health) {
@@ -195,7 +196,7 @@ static unsigned intro_duration(const FieldBattle *b) {
 
 /* Group attacks keep the camera running across targets. Techniques
  * with a solo transformation have their own scene. */
-static void queue_intro(FieldGame *game) {
+static void queue_intro(FieldGame *game, const StartingHealth *health) {
   FieldBattle *b = &game->battle;
   if(!b->resolved || b->encounter.nextTarget != 1) return;
   if(b->meleeFrames) {
@@ -223,8 +224,20 @@ static void queue_intro(FieldGame *game) {
     b->landingStage = landing_stage(view,map->layout[y*map->width+x]);
     if(b->landingStage >= KAI_HOUSE_STAGE || !load_chase_tiles(&game->pursuit.tiles) ||
        !load_landing_tiles(&b->landing)) return;
-    if(panel->ally && b->last.move.id == 5 && fighter_sprites[panel->actor].sheet == SHEET_GOKU)
+    if(panel->ally && b->last.move.id == 5 && fighter_sprites[panel->actor].sheet == SHEET_GOKU) {
       b->beamFrames = KAMEHAMEHA_FRAMES;
+      if(classify_impact(b->last.score,b->last.damage) == DEAL_DAMAGE) {
+        unsigned player = b->last.actor.slot, opponent = b->last.target;
+        b->melee = (MeleeScene){
+          .hero=panel->actor, .enemy=panel->target, .stage=b->landingStage,
+          .heroCard=b->last.accuracy.attacker.card, .enemyCard=b->last.accuracy.target.card,
+          .hp=health->allies[player], .ki=health->ki[player], .power=health->power[player],
+          .enemyHp=health->opponents[opponent], .enemyMaxHp=b->encounter.enemies.slots[opponent].maxHp,
+          .grade=b->last.damage.grade, .damage=b->last.damage.damage
+        };
+        if(can_draw_beam_flight(&b->melee)) b->beamFlightFrames = BEAM_FLIGHT_FRAMES;
+      }
+    }
   }
   b->introFrames = intro_duration(b);
 }
@@ -238,7 +251,12 @@ static bool execute_turn(FieldGame *game) {
   input.followUp = next_random(&b->rng.first);
   input.counter = next_random(&b->rng.second);
   StartingHealth health;
-  for(unsigned i = 0; i < ALLY_SLOTS; i++) health.allies[i] = b->encounter.heroes[i].hp;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &b->encounter.heroes[i];
+    health.allies[i] = hero->hp;
+    health.ki[i] = hero->ki;
+    health.power[i] = hero->power;
+  }
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) health.opponents[i] = b->encounter.enemies.slots[i].hp;
   if(!play_turn(&b->encounter, &b->rng, input, &b->last)) return false;
   /* On Namek the loss of either story lead ends the fight even
@@ -260,7 +278,7 @@ static bool execute_turn(FieldGame *game) {
   /* The spin is selected later at contact. Until the animation wait
    * loop runs, the effect sample approximates that separate draw. */
   queue_impact(game,input.effect,&health);
-  queue_intro(game);
+  queue_intro(game,&health);
   /* $05:8BA4 sends the attacking fighter to the close-up on a follow-up.
    * Actions $51, $36 and $37 take separate animation paths. */
   unsigned action = b->last.move.id ? b->last.move.id+0x1f : 0;
@@ -299,7 +317,7 @@ static bool accelerate_message(FieldBattle *b, unsigned now) {
     b->meleeFrames = melee_duration(&b->melee)-tick;
     return true;
   }
-  if(b->beamFrames || b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
+  if(b->beamFrames || b->beamFlightFrames || b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
   if(b->rushFrames) {
     unsigned tick = follow_rush_duration(&b->rush)-b->rushFrames+1;
     if(!accelerate_rush_message(&b->rush,tick)) return false;
@@ -321,12 +339,13 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   game->tick++;
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
-  if(b->introFrames || b->beamFrames || b->meleeFrames || b->impactFrames || b->landingFrames ||
+  if(b->introFrames || b->beamFrames || b->beamFlightFrames || b->meleeFrames || b->impactFrames || b->landingFrames ||
      b->closeUpFrames || b->rushFrames || b->counterFrames) {
     if(controls.interact && !controls.leave && accelerate_message(b,game->tick)) return true;
     if(controls.interact || controls.leave) clear_animations(b);
     else if(b->introFrames) b->introFrames--;
     else if(b->beamFrames) b->beamFrames--;
+    else if(b->beamFlightFrames) b->beamFlightFrames--;
     else if(b->meleeFrames) b->meleeFrames--;
     else if(b->impactFrames) b->impactFrames--;
     else if(b->landingFrames) b->landingFrames--;

@@ -1960,6 +1960,21 @@ bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const Te
   return draw_attack_panel(screen,font,panel,UINT32_MAX,false);
 }
 
+static void horizontal_lines(uint8_t screen[][256][3], const RushGradient *gradient,
+                             unsigned scroll, bool dim, bool blank) {
+  memset(screen[0],0,sizeof screen[0]);
+  for(unsigned y = 1; y < 168; y++) {
+    unsigned row = y/8;
+    unsigned band = row < 8 ? 8-row : row < 16 ? 0 : row-15;
+    unsigned color = blank ? 0x7e45 : gradient->bands[dim][band];
+    unsigned left = rush_streaks[row].start*8, length = rush_streaks[row].length*8;
+    for(unsigned x = 0; x < 256; x++) {
+      bool line = !blank && y%8 == 3 && (x+scroll-left)%256 < length;
+      color_pixel(screen[y][x],line ? gradient->streak : color);
+    }
+  }
+}
+
 static void rush_backdrop(uint8_t screen[][256][3], unsigned tick, bool reverse, bool direct,
                           unsigned actor) {
   unsigned sheet = fighter_sprites[actor].sheet;
@@ -1970,17 +1985,58 @@ static void rush_backdrop(uint8_t screen[][256][3], unsigned tick, bool reverse,
   unsigned phase = tick < first ? 0 : tick-first-(tick >= 61u+reverse)-(tick >= 82)-(tick >= 85)-
                    (tick >= 116u+reverse)-(tick >= 121u+reverse)-(tick >= 130u+reverse);
   bool dim = tick >= first && tick < 178u+reverse && phase%8 < 4;
-  memset(screen[0],0,sizeof screen[0]);
-  for(unsigned y = 1; y < 168; y++) {
-    unsigned row = y/8;
-    unsigned band = row < 8 ? 8-row : row < 16 ? 0 : row-15;
-    unsigned color = tick < 15 ? 0x7e45 : gradient->bands[dim][band];
-    unsigned left = rush_streaks[row].start*8, length = rush_streaks[row].length*8;
-    for(unsigned x = 0; x < 256; x++) {
-      bool line = tick >= 15 && y%8 == 3 && (x+scroll-left)%256 < length;
-      color_pixel(screen[y][x],line ? gradient->streak : color);
+  horizontal_lines(screen,gradient,scroll,dim,tick < 15);
+}
+
+/* The head crosses the screen twice. Each pass starts outside the
+ * left edge and advances six pixels a frame. The tail grows in whole
+ * tiles, so its trailing edge can briefly come into view. */
+static void travelling_beam(uint8_t screen[][256][3], unsigned age, unsigned phase) {
+  static const unsigned head[2][6] = {{0,15,14,13,12,11},{18,17,1,1,1,16}};
+  static const int edge[] = {4,0,0,6,0,2,0,0};
+  int left = 6*(int)age-74;
+  int start = age < 13 ? 0 : edge[(age-13)%8];
+  for(unsigned y = 0; y < 32; y++) {
+    unsigned v = y < 16 ? y : 31-y;
+    for(int x = start; x < 256 && x < left+48; x++) {
+      unsigned tile = x < left ? (v < 8 ? 0 : 18) : head[v/8][(x-left)/8];
+      unsigned ink = beam_ink(projectileTiles,tile|0x4000,x-left,v);
+      if(ink) color_pixel(screen[80+y][x],rush_colors[GOLD_AURA][phase][ink]);
     }
   }
+}
+
+bool can_draw_beam_flight(const MeleeScene *scene) {
+  uint16_t card[6][4];
+  return scene && scene->hero < REV1_ENEMIES && scene->enemy < REV1_ENEMIES &&
+         fighter_stats[scene->hero].school < COUNT(suit_symbols) &&
+         fighter_stats[scene->enemy].school < COUNT(suit_symbols) &&
+         fighter_sprites[scene->enemy].colors && fighter_pose_layout(fighter_sprites[scene->enemy].sheet,0) &&
+         battle_card_tiles(card,scene->heroCard) && battle_card_tiles(card,scene->enemyCard);
+}
+
+bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
+                      const MeleeScene *scene, AttackPanel panel, unsigned tick) {
+  if(!screen || !font || !scene || tick >= BEAM_FLIGHT_FRAMES) return false;
+  if(tick >= 101) {
+    memset(screen[0],0,sizeof screen[0]);
+    memset(screen[1],255,167*sizeof screen[0]);
+  } else {
+    unsigned step = tick < 2 ? 0 : tick < 67 ? tick-1-(tick>=63)-(tick>=66) :
+                    tick < 92 ? tick-67 : 25;
+    bool dim = tick < 5 || (tick < 67 ? (tick-5)%8 >= 4 && tick < 61 :
+                            (tick-67)%8 < 4 || tick >= 91);
+    horizontal_lines(screen,&rush_gradients[0],step*16,dim,false);
+    if(tick >= 3 && tick < 62) travelling_beam(screen,tick-3,(tick-2)%3);
+    if(tick >= 68) {
+      unsigned age = tick < 92 ? tick-68 : 24;
+      travelling_beam(screen,age,age%3);
+      int x = tick < 91 ? 118+6*(91-(int)tick) : 118;
+      if(!paint_pose(screen,scene->enemy,0,x,96,true,false,false,15)) return false;
+    }
+  }
+  return tick < 2 ? draw_attack_panel(screen,font,panel,UINT32_MAX,false) :
+                    status_panel(screen,font,scene);
 }
 
 bool can_draw_follow_rush(unsigned actor, unsigned target) {

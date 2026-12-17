@@ -306,6 +306,10 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
       raw[index+8] = diagonalMap[y][x]>>8;
     }
   out[27] = (Section){0xb9033,pack_graphics(raw,sizeof raw,backdrop),backdrop};
-  return out[25].length && out[26].length && out[27].length &&
+  static uint8_t projectile[PACKED_CAPACITY(PROJECTILE_TILES*16)];
+  for(unsigned i = 0; i < PROJECTILE_TILES; i++)
+    if(!read_indexed_tile(beam[i],(const char *)projectileTiles[i],9)) return false;
+  out[28] = (Section){0x70000,compress_tiles(beam,PROJECTILE_TILES,2,projectile),projectile};
+  return out[25].length && out[26].length && out[27].length && out[28].length &&
          out[24].length && out[20].length && pack_combinations(out+18);
 }

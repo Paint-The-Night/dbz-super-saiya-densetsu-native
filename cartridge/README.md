@@ -280,6 +280,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0D:8269–829D | 068269–06829D | 53 | Action rates for 105 fighter records |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
+| $0E:8000–867B | 070000–07067B | 1,660 | 157 two-bit tiles for the travelling Kamehameha |
 | $0E:A1F0–A6EA | 0721F0–0726EA | 1,275 | 110 two-bit combat effect tiles, including the rush aura |
 | $0E:BA2C–BAC2 | 073A2C–073AC2 | 151 | 28 diagonal speed-line tiles |
 | $0E:BAC3–C57B | 073AC3–07457B | 2,745 | 288 spray and debris tiles |
@@ -360,7 +361,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The output contains 16,781 bytes of assembled code and local tables, 60
-header and vector bytes, and 616,582 bytes produced by C. The same definitions drive the
+header and vector bytes, and 618,242 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
