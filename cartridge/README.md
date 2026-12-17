@@ -149,13 +149,20 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $04:DA58–DE9E | 025A58–025E9E | 1,095 | Flight tile layouts |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
+| $05:8B36–8B4C | 028B36–028B4C | 23 | reactions.s, skip reactions for group attacks |
 | $05:8E38–8E73 | 028E38–028E73 | 60 | training.s, ship victory and level display |
+| $05:96E2–96EC | 0296E2–0296EC | 11 | reactions.s, advance to the next fighter slot |
+| $05:9C81–9CAE | 029C81–029CAE | 46 | reactions.s, clear group mode after the last strike |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
 | $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
+| $05:AA2A–AA83 | 02AA2A–02AA83 | 90 | reactions.s, start or continue a group attack |
 | $05:AC03–AC25 | 02AC03–02AC25 | 35 | raditz.s, prepare Goku’s hold |
+| $05:ADC7–AE94 | 02ADC7–02AE94 | 206 | reactions.s, resolve the target and load the active fighters |
 | $05:AF59–B009 | 02AF59–02B009 | 177 | reactions.s, select a basic attack and apply overrides |
+| $05:B19D–B20D | 02B19D–02B20D | 113 | reactions.s, mark techniques that target the whole party |
 | $05:B572–B593 | 02B572–02B593 | 34 | reactions.s, fighter type and school bonus eligibility |
 | $05:B5E3–B654 | 02B5E3–02B654 | 114 | reactions.s, hit score and accuracy retry |
+| $05:B655–B6B1 | 02B655–02B6B1 | 93 | reactions.s, count eligible targets |
 | $05:B6B2–B75F | 02B6B2–02B75F | 174 | reactions.s, select both fighters, apply the school bonus and compare power |
 | $05:B789–B7AB | 02B789–02B7AB | 35 | reactions.s, attack and defense thresholds and rank conversion |
 | $05:B9D3–BA03 | 02B9D3–02BA03 | 49 | raditz.s, adjust impact against Raditz |
@@ -163,6 +170,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:BA8B–BB68 | 02BA8B–02BB68 | 222 | reactions.s, decide whether the attacker strikes again and select accuracy |
 | $05:BBAF–BBBB | 02BBAF–02BBBB | 13 | reactions.s, look up the basic move |
 | $05:BBF1–BC5A | 02BBF1–02BC5A | 106 | reactions.s, decide whether the defender counters and exchange sides |
+| $05:BD3B–BDAE | 02BD3B–02BDAE | 116 | reactions.s, find the next target and return the attacker |
 | $05:C273–C290 | 02C273–02C290 | 30 | Fade-in masks |
 | $05:C293–C2B0 | 02C293–02C2B0 | 30 | Fade-out masks |
 | $05:C93A–C95A | 02C93A–02C95A | 33 | training.s, fetch next level threshold |
@@ -301,7 +309,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 7,546 bytes of assembled code and local tables, 60
+The output contains 8,244 bytes of assembled code and local tables, 60
 header and vector bytes, and 613,375 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
@@ -313,7 +321,9 @@ adds one quarter of the fighter’s power. The comparison uses the low
 24 bits of that sum. The defender can counter once on a miss or block,
 with a one-in-four or two-in-four chance depending on that comparison.
 The accuracy retry at $05:B62C shares its scoring logic with the
-first strike. The turn sequencer still comes from the supplied image.
+first strike. The cartridge now builds the group target scan,
+selection of the active pair and the branch that skips reactions.
+The remaining turn sequencing still comes from the supplied image.
 
 [Melee packing](flyers.c) splits each step in the [C combinations](../src/engine/melee.c)
 into attack and guard commands. Both sides change pose and wait for the

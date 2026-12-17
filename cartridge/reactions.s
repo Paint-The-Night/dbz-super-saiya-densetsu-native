@@ -14,6 +14,418 @@ score = $14cc
 grade = $14cd
 identities = $0d8200
 
+; Group attacks keep their target order even if the previous hit was
+; lethal. Enemy slots need a fighter and hero slots also need a card.
+effects = $14c7
+heroOffset = $14c3
+enemyOffset = $14c5
+heroes = $0b00
+enemies = $0e00
+
+.segment "NEXT_SLOT"
+.org $0596e2
+nextSlot:
+    rep #$20
+    .a16
+    tya
+    clc
+    adc #32
+    tay
+    sep #$20
+    .a8
+    rts
+
+.segment "END_GROUP"
+.org $059c81
+finishTarget:
+    lda effects
+    and #4
+    beq @done
+    ldx heroOffset
+    ldy #heroes
+    lda flags
+    and #1
+    bne @count
+    ldx enemyOffset
+    ldy #enemies
+@count:
+    stx $00
+    stz $02
+    jsl countRemaining
+    lda result
+    bne @done
+    lda effects
+    and #$fb
+    sta effects
+@done:
+
+.segment "BEGIN_GROUP"
+.org $05aa2a
+beginGroup:
+    ldy #heroes
+    lda flags
+    and #1
+    bne @count
+    ldy #enemies
+@count:
+    sty $00
+    stz $02
+    ldy #0
+    jsl countTargets
+    lda result
+    sta $1f
+    lda effects
+    and #4
+    bne @continue
+    jsr .loword(attacker)
+    lda $0000,y
+    and #$10
+    bne @check
+    lda $0018,y
+    and #8
+    beq @done
+@check:
+    lda $1f
+    cmp #2
+    bcs @continue
+    lda $0018,y
+    and #$f7
+    sta $0018,y
+    bra @done
+@continue:
+    lda effects
+    ora #4
+    sta effects
+    lda $0018,y
+    ora #8
+    sta $0018,y
+    ldy #$97
+    sty $14e0
+@done:
+
+.segment "COUNT_TARGETS"
+.org $05b655
+.macro saveList
+    rep #$20
+    .a16
+    phy
+    lda $00
+    pha
+    lda $02
+    pha
+    stz result
+.endmacro
+countRemaining:
+    saveList
+    jmp .loword(advanceTarget)
+countTargets:
+    saveList
+scanSlot:
+    lda [$00],y
+    and #$40
+    beq advanceTarget
+    tya
+    clc
+    adc $00
+    cmp #enemies
+    bcs include
+    tya
+    clc
+    adc #24
+    tay
+    lda [$00],y
+    and #$80
+    beq advanceTarget
+include:
+    inc result
+advanceTarget:
+    tya
+    and #$ffe0
+    clc
+    adc #32
+    tay
+    clc
+    adc $00
+    cmp #enemies
+    bcs @enemy
+    cmp #heroes+9*32
+    bra @check
+@enemy:
+    cmp #enemies+5*32
+@check:
+    bcc scanSlot
+    pla
+    sta $02
+    pla
+    sta $00
+    ply
+    sep #$20
+    .a8
+    rtl
+
+.segment "NEXT_TARGET"
+.org $05bd3b
+nextTarget:
+    stz result
+    lda flags
+    and #1
+    bne @hero
+    rep #$20
+    .a16
+    lda enemyOffset
+    clc
+    adc #enemies
+    tay
+    sep #$20
+    .a8
+    bra @next
+@hero:
+    rep #$20
+    .a16
+    lda heroOffset
+    clc
+    adc #heroes
+    tay
+    sep #$20
+    .a8
+    bra @next
+@check:
+    lda $0000,y
+    and #$40
+    beq @next
+    lda flags
+    and #1
+    beq @found
+    lda $0018,y
+    bmi @found
+@next:
+    jsr .loword(nextSlot)
+    cpy #heroes+9*32
+    beq @end
+    cpy #enemies+5*32
+    bne @check
+@end:
+    stz effects
+    rtl
+@found:
+    inc result
+    lda flags
+    and #1
+    sta $03
+    bne @updateHero
+    rep #$20
+    .a16
+    tya
+    sec
+    sbc #enemies
+    sta enemyOffset
+    sep #$20
+    .a8
+    ldy heroOffset
+    rtl
+@updateHero:
+    rep #$20
+    .a16
+    tya
+    sec
+    sbc #heroes
+    sta heroOffset
+    sep #$20
+    .a8
+    ldy enemyOffset
+    rtl
+
+; Group strikes skip the reaction phase, including on the last target.
+.segment "REACTION_GATE"
+.org $058b36
+reactionGate:
+    lda effects
+    and #4
+    beq @single
+    jmp $9c57
+@single:
+    jsl followUp
+    lda result
+    bne @attack
+    lda #9
+    sta $ab
+    rtl
+@attack:
+
+; Commands without a fixed opponent start from slot zero. Resolve
+; explicit and AI choices before searching forward for a live target.
+.segment "PICK_TARGET"
+.org $05adc7
+pickEnemy:
+    stz $11
+    stz $12
+    lda $1400
+    and #$10
+    bne @scan
+    lda $1418
+    and #$0f
+    cmp #8
+    bcs @scan
+    sta $11
+    cmp #7
+    beq @ai
+    lda $1401
+    cmp #$53
+    beq @scan
+    lda $0d81
+    beq @scan
+@ai:
+    lda $1401
+    jsl $05b2b9
+@scan:
+    rep #$20
+    .a16
+    lda $11
+    .repeat 5
+        asl
+    .endrepeat
+    tay
+    sep #$20
+    .a8
+    lda enemies,y
+    and #$40
+    bne @found
+    inc $11
+    lda $11
+    cmp #5
+    bcc @scan
+    stz $11
+    bra @scan
+@found:
+    stz $1452
+loadEnemy:
+    sty enemyOffset
+    ldx #0
+@copy:
+    lda enemies,y
+    sta $1440,x
+    iny
+    inx
+    cpx #32
+    bcc @copy
+    rtl
+
+enemyTurn:
+    lda #1
+    sta flags
+    jsl loadEnemy
+    ldy heroOffset
+    lda effects
+    and #4
+    bne loadHero
+pickHero:
+    stz $11
+    stz $12
+    lda $1440
+    and #$10
+    bne @scan
+    lda $1458
+    and #$0f
+    cmp #8
+    bcs @scan
+    sta $11
+    lda $1441
+    jsl $05b2b9
+@scan:
+    rep #$20
+    .a16
+    lda $11
+    .repeat 5
+        asl
+    .endrepeat
+    tay
+    sep #$20
+    .a8
+    lda heroes,y
+    and #$40
+    beq @next
+    lda heroes+24,y
+    bmi loadHero
+@next:
+    inc $11
+    lda $11
+    cmp #9
+    bcc @scan
+    stz $11
+    bra @scan
+loadHero:
+    stz $1412
+    sty heroOffset
+    ldx #0
+@copy:
+    lda heroes,y
+    sta $1400,x
+    iny
+    inx
+    cpx #32
+    bcc @copy
+    rtl
+
+; Expand the set of group commands after planning, as in targets_party.
+.segment "GROUP_MOVES"
+.org $05b19d
+markGroups:
+    ldy #0
+@hero:
+    lda heroes,y
+    and #$c0
+    cmp #$c0
+    bne @nextHero
+    lda heroes+24,y
+    bpl @nextHero
+    lda heroes+18,y
+    jsr .loword(groupMove)
+    bne @nextHero
+    lda heroes+24,y
+    ora #8
+    sta heroes+24,y
+@nextHero:
+    jsr .loword(nextSlot)
+    cpy #9*32
+    bcc @hero
+    ldy #0
+@enemy:
+    lda enemies,y
+    and #$40
+    beq @nextEnemy
+    lda enemies+24,y
+    bpl @nextEnemy
+    lda enemies+18,y
+    jsr .loword(groupMove)
+    beq @group
+    cmp #$1a
+    bne @nextEnemy
+    lda enemies+1,y
+    cmp #$27
+    bne @nextEnemy
+@group:
+    lda enemies+24,y
+    ora #8
+    sta enemies+24,y
+@nextEnemy:
+    jsr .loword(nextSlot)
+    cpy #5*32
+    bcc @enemy
+    rts
+groupMove:
+    cmp #$12
+    beq @done
+    cmp #$1c
+    beq @done
+    cmp #$22
+    beq @done
+    cmp #$23
+    beq @done
+    cmp #$27
+    beq @done
+@done:
+    rts
+
 ; Resolve the ordinary attack first, then apply the kick or power
 ; override. Both choices read the current roll without advancing it.
 .segment "BASIC_ACTION"

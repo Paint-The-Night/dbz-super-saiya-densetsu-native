@@ -114,7 +114,10 @@ static void queue_impact(FieldGame *game, unsigned spinRoll, const StartingHealt
   const Initiative *turn = ally ? &battle->round.allies[actor.slot] : &battle->round.enemies[actor.slot];
   bool flying = game->field.player.flying;
   unsigned base = basic_action(field,surface,level,turn->card.attack,flying,b->last.actionRoll);
-  b->basicAction = finish_basic_action(base,flying,false,&b->last.accuracy,b->last.actionRoll);
+  /* The group flag survives until after the final target's attack.
+   * Even if earlier opponents fell, keep the original target list. */
+  bool groupKick = battle->targets.count > 1;
+  b->basicAction = finish_basic_action(base,flying,groupKick,&b->last.accuracy,b->last.actionRoll);
   unsigned action = b->basicAction;
   unsigned grade = b->last.damage.grade;
   bool heavy = b->last.score && grade == 4;

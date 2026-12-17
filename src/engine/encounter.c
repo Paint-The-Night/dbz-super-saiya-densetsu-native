@@ -907,6 +907,10 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   }
   if(out->hit.defeated) return finish_defeat(b, enemyActs, out->target);
 
+  /* $05:8B36 jumps straight to cleanup while a group attack is
+   * active. The final target is still part of the same attack. */
+  if(b->targets.count > 1) return true;
+
   Exchange e = {
     .attack=out->accuracy, .action=out->move.id ? 0x1f + out->move.id : input.action,
     .score=out->score, .grade=out->damage.grade,

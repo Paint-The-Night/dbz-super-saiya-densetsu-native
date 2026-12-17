@@ -4473,13 +4473,13 @@ static void test_field_battles(void) {
   WorldPoint land = game.field.player.position;
   unsigned victories = 0, retreats = 0, escapes = 0, failures = 0;
   bool partyCliff = false, partyWater = false;
-  unsigned exchanges = 0, replies = 0, powerAttacks = 0;
+  unsigned exchanges = 0, replies = 0, powerAttacks = 0, groupKicks = 0;
   static const unsigned groups[] = {0,1,2,3,4,10,11,12};
   for(unsigned i = 0; i < sizeof groups/sizeof groups[0]; i++) {
     for(unsigned seed = 0; seed < 64; seed++) {
       state->party = initial;
       state->rng = (RandomStreams){seed*1001,seed*373};
-      bool testCliff = i == 0 && seed == 1;
+      bool testCliff = i == 0 && seed%2 == 1;
       bool overWater = i < 3 && !testCliff;
       game.field.player.position = overWater ? ocean : land;
       game.field.player.flying = overWater;
@@ -4530,8 +4530,14 @@ static void test_field_battles(void) {
           unsigned base = basic_action(EARTH_FIELD,battle_surface(&game.terrain.map,game.field.player.position),
                                        level,turn->accuracy.attacker.card.attack,game.field.player.flying,
                                        turn->actionRoll);
-          CHECK(state->basicAction == finish_basic_action(base,game.field.player.flying,false,
-                                                        &turn->accuracy,turn->actionRoll));
+          if(fight->targets.count > 1) {
+            CHECK(state->basicAction == (game.field.player.flying ? 14 : 15));
+            CHECK(!turn->followedUp && !turn->countered);
+            groupKicks |= turn->moreTargets ? 1 : 2;
+          } else {
+            CHECK(state->basicAction == finish_basic_action(base,game.field.player.flying,false,
+                                                          &turn->accuracy,turn->actionRoll));
+          }
           CHECK(state->melee.powerStrike == (state->basicAction >= 19));
           if(state->melee.powerStrike) {
             CHECK(!state->impactFrames && !state->landingFrames);
@@ -4628,6 +4634,7 @@ static void test_field_battles(void) {
       CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
     }
   }
+  CHECK(groupKicks == 3);
   CHECK(partyCliff && partyWater && exchanges && replies && powerAttacks);
   CHECK(victories && retreats && escapes && failures && impacts && landings[0] && combinations && checked == 2);
 }

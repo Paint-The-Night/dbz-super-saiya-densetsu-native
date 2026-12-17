@@ -210,6 +210,35 @@ static void test_auto(void) {
   CHECK(battle.hand.count == 2);
 }
 
+static void test_group_reactions(void) {
+  Hero heroes[ALLY_SLOTS] = {hero};
+  heroes[0].power = 1;
+  MoveList attacks[] = {moves[0], moves[1]};
+  attacks[0].entries[0].parameter = 0;
+  BattleRules custom = rules;
+  custom.moves = attacks;
+  PlayerHand hand = {.count=1, .cards={{5,2,1}}};
+  for(unsigned count = 1; count <= 2; count++) {
+    EnemyParty party = {.count=count, .slots={rival}};
+    if(count == 2) party.slots[4] = rival;
+    for(unsigned counter = 0; counter < 2; counter++) {
+      Encounter battle;
+      CHECK(begin_encounter(&battle, custom, 0, heroes, &party, &hand));
+      confirm_default(&battle);
+      RandomStreams rng = {0};
+      TurnInput input = {.accuracy=15, .followUp=counter ? 31 : 0, .counter=0};
+      for(unsigned i = 0; i < count; i++) {
+        TurnResult result;
+        CHECK(play_turn(&battle, &rng, input, &result));
+        CHECK(!result.score && result.target == 4*i);
+        CHECK(result.moreTargets == (i+1 < count));
+        CHECK(result.followedUp == (count == 1 && !counter));
+        CHECK(result.countered == (count == 1 && counter));
+      }
+    }
+  }
+}
+
 static void test_group_attack(void) {
   Hero heroes[ALLY_SLOTS] = {hero};
   heroes[0].maxKi = heroes[0].ki = 20;
@@ -513,6 +542,7 @@ int main(void) {
   test_lost_turn();
   test_shared_defense_limit();
   test_group_attack();
+  test_group_reactions();
   test_enemy_group();
   test_auto();
   test_enemy_tactics();

@@ -1275,6 +1275,25 @@ static void test_group_targets(void) {
       for(unsigned i = 0; i < targets.count; i++) {
         CHECK(ram[offset] + 256u*ram[offset+1] == 32u*targets.slots[i]);
         bool more = i+1 < targets.count;
+        /* The group flag is still live for the last action. Choose a
+         * power punch on a single target to test override priority. */
+        unsigned attacker = enemy ? 0x1440 : 0x1400;
+        ram[0x1401] = F_GOKU;
+        ram[0x1441] = F_KAIWAREMAN;
+        ram[attacker+2] = ram[attacker+20] = 1;
+        put24(attacker+7,400);
+        put24((enemy ? 0x1400 : 0x1440)+7,100);
+        seed(0,0);
+        for(unsigned air = 0; air < 2; air++) {
+          ram[0x17d2] = air;
+          run(0x05af59);
+          CHECK(ram[0xb7] == (targets.count > 1 ? 15 : 20)-air);
+        }
+        Cpu gate = {.read=read_byte, .write=write_byte, .idle=idle,
+                    .k=5, .pc=0x8b36, .sp=0x1ff, .mf=true, .i=true};
+        for(unsigned step = 0; step < 4 && gate.pc != 0x8b40; step++)
+          lakesnes_cpu_runOpcode(&gate);
+        CHECK(gate.pc == (targets.count > 1 ? 0x9c57 : 0x8b40));
         run(0x059c81);
         CHECK(!!(ram[0x14c7] & 4) == more);
         run(0x05bd3b);

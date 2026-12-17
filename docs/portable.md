@@ -195,9 +195,42 @@ The ROM test compares the base selector in 64,000 cases and checks
 8,192 power comparisons and final decisions. The live verifier counts
 completed selections in `basic_action_checks`. It checks the value at
 $05:AF84 before the animation starts. The portable battle loop latches
-the first random stream after target selection. The forced kick flag
-is checked in the verifier but its source is still missing from the
-portable player.
+the first random stream after target selection.
+
+#### Group attacks
+
+A group command with only one eligible target behaves like a single
+attack. At $05:AA2A the game counts present enemies or heroes with
+a committed card. Two or more targets keep group mode active. A
+basic attack then uses kick 14 in flight or 15 on the ground, even
+when the attacker qualifies for a dash punch. Techniques keep their
+own actions. At $05:8B36 group attacks skip both follow-ups and
+counters. The last opponent still counts as part of the group because
+$05:9C81 clears the flag after the reaction check. The portable
+player uses the original target count for those decisions and pays
+the Ki cost once at the end.
+
+The ROM test checks all 31 nonempty enemy and 511 nonempty hero
+slot combinations. It runs both grounded and airborne selections
+at each target, then checks the branch into reactions or cleanup.
+For a two-target replay, use `tests/follow-up.inputs` and at
+$05:AA2A on frame 4340 copy $0E00–0E1F to $0E20–0E3F and set
+bit 3 at $0B18 and $1418. Goku uses action 14 on frames 4346 and
+4682. Both Kaiwaremen go from 45 to 8 HP without a reaction.
+The group flag clears on frame 5011.
+
+The portable renderer still resets the camera between targets.
+The first kick starts at frame 4484 and matches 175 of 180 frames.
+The five differences are in the damage panel. For the second kick
+at frame 4828 the sky scroll starts at 96 and changes to 192 instead
+of the first shot’s 256 and 352. Supplying these values separately
+reproduces the upper 168 lines for all 180 frames. The timing of
+the damage text also differs. With four copies of the enemy in
+successive slots, the five kicks start at frames 4484, 4828, 5179,
+5531 and 5883. The top cloud layer advances 96 pixels per kick,
+wrapping every 256 pixels.
+
+#### Timing of a single attack
 
 | Decision in `tests/follow-up.inputs` | Frame | First stream |
 | --- | ---: | ---: |
