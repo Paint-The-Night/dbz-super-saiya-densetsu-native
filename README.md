@@ -589,7 +589,9 @@ build-engine/dbz-samples B 5 short-sample.wav
 ```
 
 One-shot sounds play once. Loops sustain for one second at unity pitch.
-These are individual instrument recordings. The portable field player
+These are individual instrument recordings. The [effect sequencer](src/engine/effects.c)
+provides timed notes and controls for 61 sound effects across both banks.
+The portable field player
 still lacks music sequencing, effects playback and mixing. See the
 [waveforms](src/engine/waveforms.inc), [sample player](src/engine/samples.c)
 and [cartridge audio layout](cartridge/README.md#instrument-banks).
@@ -664,7 +666,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**705,887 bytes come from source.** The build copies 342,689 bytes from
+**708,542 bytes come from source.** The build copies 340,034 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

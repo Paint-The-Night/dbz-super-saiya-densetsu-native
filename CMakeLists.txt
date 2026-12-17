@@ -13,7 +13,7 @@ option(DBZ_ENGINE_ONLY "Build the portable engine and its tests alone" OFF)
 enable_testing()
 add_library(dbz_engine STATIC
   src/rev1_battle.c src/story_assets.c
-  src/engine/samples.c src/engine/input.c src/engine/save.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
+  src/engine/samples.c src/engine/effects.c src/engine/input.c src/engine/save.c src/engine/actors.c src/engine/random.c src/engine/graphics.c
   src/engine/interaction.c src/engine/story.c src/engine/scenes.c src/engine/chase.c src/engine/dialogue.c src/engine/conversations.c src/engine/messages.c src/engine/ending.c src/engine/title.c src/engine/recap.c src/engine/flyers.c src/engine/impact.c src/engine/landing.c src/engine/melee.c src/engine/names.c src/engine/shop.c src/engine/support.c src/engine/recovery.c src/engine/text.c src/engine/terrain.c src/engine/landscape.c src/engine/scenery.c src/engine/field_art.c src/engine/world.c
   src/engine/cast.c src/engine/residents.c src/engine/travel.c
   src/engine/movement.c src/engine/flight.c
@@ -23,6 +23,9 @@ target_include_directories(dbz_engine PUBLIC src)
 add_executable(test-engine tests/test_engine.c)
 target_link_libraries(test-engine PRIVATE dbz_engine)
 add_test(NAME engine_input COMMAND test-engine)
+add_executable(test-effects tests/test_effects.c)
+target_link_libraries(test-effects PRIVATE dbz_engine)
+add_test(NAME engine_effects COMMAND test-effects)
 add_executable(test-rules tests/test_rules.c)
 target_link_libraries(test-rules PRIVATE dbz_engine)
 add_test(NAME engine_rules COMMAND test-rules)

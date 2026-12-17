@@ -349,8 +349,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $17:87FB–8AE9 | 0B87FB–0B8AE9 | 751 | Radial background layout |
 | $17:9033–91D3 | 0B9033–0B91D3 | 417 | Diagonal speed-line layout, 22 rows |
 | $18:8000–80D7 | 0C0000–0C00D7 | 216 | Bank A instruments, noise presets, levels and driver transfer header |
+| $18:C393–C63F | 0C4393–0C463F | 685 | Bank A sound effects and cue directory |
 | $18:C640–$19:B8A3 | 0C4640–0CB8A3 | 29,284 | Bank A directory, sample data and transfer framing |
 | $19:B8A4–B97B | 0CB8A4–0CB97B | 216 | Bank B instruments, noise presets, levels and driver transfer header |
+| $19:F3F4–FBA5 | 0CF3F4–0CFBA5 | 1,970 | Bank B sound effects and cue directory |
 | $19:FBA6–$1A:F119 | 0CFBA6–0D7119 | 30,068 | Bank B directory, sample data and transfer framing |
 | $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |
 | $1C:806C–8135 | 0E006C–0E0135 | 202 | reactions.s, multiply 24-bit power by a 16-bit factor |
@@ -384,7 +386,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The output contains 16,781 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 689,042 bytes of C data. The same definitions drive the
+header and vector bytes, four checksum bytes and 691,697 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
@@ -401,8 +403,20 @@ The two upload streams put their directories at sound RAM $4E00 and
 $4C00 respectively. Start and loop pointers address the contiguous
 sample buffer in sound RAM. The cartridge splits that buffer at a
 LoROM bank boundary, even within a sample block. Both transfers end
-with a zero count and entry address $0800. The driver payloads at
-file offsets 0C00D8–0C463F and 0CB97C–0CFBA5 still come from the ROM.
+with a zero count and entry address $0800. The driver and music at
+file offsets 0C00D8–0C4392 and 0CB97C–0CF3F3 still come from the ROM.
+
+The builder also emits 2,655 bytes from the [effect scores](../src/engine/effects.c).
+Bank A has 18 cues and bank B has 43 populated slots out of 56.
+The directory lists simultaneous parts in voice order. Bank B stores some
+parts out of cue order and includes an unreferenced phrase after cue 12.
+The builder recalculates each pointer and resolves loops by event index.
+
+The [sequencer test](../tests/test_effects.c) walks all 94 referenced parts.
+It checks note spacing and velocity changes in cue 1 and verifies that
+bank B cue 55 repeats the final note without replaying the opening slide.
+Timing is in driver ticks. Rendering those events to stereo samples and
+connecting them to the field player remain separate steps.
 
 The [encoder](../src/engine/samples.c) tests all four BRR predictors
 against each group of 16 PCM values. It chooses the largest exact

@@ -1,4 +1,5 @@
 #include "art.h"
+#include "engine/effects.h"
 #include "engine/samples.h"
 #include <string.h>
 
@@ -79,9 +80,95 @@ static bool pack_bank(unsigned bank, uint8_t *out, size_t size, size_t split) {
   return true;
 }
 
+/* The driver reads one length and optional gate/velocity before a note.
+ * Resolve loop labels against encoded event positions, including controls. */
+static size_t pack_part(const SoundPart *part, uint8_t *out, size_t capacity,
+                        unsigned address) {
+  unsigned positions[256];
+  size_t n = 0;
+  if(part->count > 256) return 0;
+  for(size_t i = 0; i < part->count; i++) {
+    SoundEvent e = part->events[i];
+    unsigned a = e.a;
+    positions[i] = address+n;
+    uint8_t bytes[4] = {0,e.a,e.b,e.c};
+    size_t length = 1;
+    switch(e.action) {
+      case SOUND_NOTE: bytes[0] = 0x80+a; break;
+      case SOUND_DRUM: bytes[0] = 0xca+a; break;
+      case SOUND_TIE: bytes[0] = 0xc8; break;
+      case SOUND_REST: bytes[0] = 0xc9; break;
+      case SOUND_TICKS: bytes[0] = a; break;
+      case SOUND_BEAT:
+        bytes[0] = a;
+        bytes[1] = (e.b<<4)|e.c;
+        length = 2;
+        break;
+      case SOUND_INSTRUMENT: bytes[0] = 0xe0; length = 2; break;
+      case SOUND_PAN: bytes[0] = 0xe1; length = 2; break;
+      case SOUND_VIBRATO: bytes[0] = 0xe3; length = 4; break;
+      case SOUND_VIBRATO_OFF: bytes[0] = 0xe4; break;
+      case SOUND_TREMOLO: bytes[0] = 0xeb; length = 4; break;
+      case SOUND_VOLUME: bytes[0] = 0xed; length = 2; break;
+      case SOUND_FADE: bytes[0] = 0xee; length = 3; break;
+      case SOUND_TUNE: bytes[0] = 0xf4; length = 2; break;
+      case SOUND_SLIDE: bytes[0] = 0xf9; bytes[3] += 0x80; length = 4; break;
+      case SOUND_STOP:
+        if(a > 2) return 0;
+        bytes[1] = 0;
+        length = 2+a;
+        break;
+      case SOUND_LOOP:
+        if(a >= i) return 0;
+        bytes[1] = 1;
+        word(bytes+2,positions[a]);
+        length = 4;
+        break;
+      default: return 0;
+    }
+    if(length > capacity-n) return 0;
+    memcpy(out+n,bytes,length);
+    n += length;
+  }
+  return n;
+}
+
+/* Each cue has a zero-terminated list of part addresses. A zero by
+ * itself reserves a silent cue. Physical order differs from cue order. */
+static bool pack_effects(unsigned bank, uint8_t *out, size_t size, unsigned base) {
+  const SoundBank *score = &effect_banks[bank];
+  unsigned addresses[128];
+  if(score->count > 128) return false;
+  size_t directory = 2*score->lastCue;
+  for(size_t i = 0; i < score->count; i++)
+    if(score->parts[i].cue) directory += 2;
+  if(directory > size) return false;
+  size_t used = directory;
+  for(size_t i = 0; i < score->count; i++) {
+    addresses[i] = base+used;
+    size_t length = pack_part(score->parts+i,out+used,size-used,addresses[i]);
+    if(!length) return false;
+    used += length;
+  }
+  size_t cursor = 0;
+  for(unsigned cue = 1; cue <= score->lastCue; cue++) {
+    const SoundPart *part;
+    for(unsigned voice = 0; (part = effect_part(bank,cue,voice)); voice++) {
+      word(out+cursor,addresses[part-score->parts]);
+      cursor += 2;
+    }
+    word(out+cursor,0);
+    cursor += 2;
+  }
+  return cursor == directory && used == size;
+}
+
 bool pack_audio(Section out[AUDIO_SECTIONS]) {
   static uint8_t headers[SAMPLE_BANKS][SETUP_BYTES];
   static uint8_t bankA[0xcb8a4-0xc4640], bankB[0xd711a-0xcfba6];
+  static uint8_t effectsA[0x4d68-0x4abb], effectsB[0x4a2a-0x4278];
+  if(!pack_effects(0,effectsA,sizeof effectsA,0x4abb) ||
+     !pack_effects(1,effectsB,sizeof effectsB,0x4278)) return false;
   setup(headers[0],0,0x4e00,0x4568);
   setup(headers[1],1,0x4c00,0x422a);
   if(!pack_bank(0,bankA,sizeof bankA,0x3974) ||
@@ -89,6 +176,8 @@ bool pack_audio(Section out[AUDIO_SECTIONS]) {
   out[0] = (Section){0xc0000,SETUP_BYTES,headers[0]};
   out[1] = (Section){0xc4640,sizeof bankA,bankA};
   out[2] = (Section){0xcb8a4,SETUP_BYTES,headers[1]};
+  out[4] = (Section){0xc4393,sizeof effectsA,effectsA};
+  out[5] = (Section){0xcf3f4,sizeof effectsB,effectsB};
   out[3] = (Section){0xcfba6,sizeof bankB,bankB};
   return true;
 }
