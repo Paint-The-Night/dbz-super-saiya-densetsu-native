@@ -243,7 +243,11 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   if(b->meleeFrames || b->impactFrames || b->landingFrames || b->closeUpFrames || b->rushFrames || b->counterFrames) {
     if(b->meleeFrames && controls.interact && !controls.leave) {
       unsigned tick = melee_duration(&b->melee)-b->meleeFrames+1;
-      if(accelerate_kick_message(&b->melee,tick)) controls.interact = false;
+      if(accelerate_kick_message(&b->melee,tick)) {
+        /* Shorten the remaining hold without skipping animation frames. */
+        b->meleeFrames = melee_duration(&b->melee)-tick;
+        return true;
+      }
     }
     if(controls.interact || controls.leave) clear_animations(b);
     else if(b->meleeFrames) b->meleeFrames--;

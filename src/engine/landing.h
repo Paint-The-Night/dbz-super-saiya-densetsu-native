@@ -142,8 +142,7 @@ bool counter_panel(uint8_t screen[][256][3], const TextFont *font, unsigned acto
                    unsigned tick, unsigned duration);
 bool rush_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
                        unsigned damage, bool reverse, unsigned age, bool message);
-bool group_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
-                        unsigned damage, unsigned tick, unsigned fastAge, bool allyTarget);
+unsigned group_message_frames(unsigned fighter, unsigned damage, bool dodge, unsigned fast);
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
                          unsigned fastAge, bool message, bool allyTarget);

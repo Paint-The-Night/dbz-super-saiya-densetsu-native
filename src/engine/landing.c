@@ -1112,29 +1112,60 @@ static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const 
   return true;
 }
 
-static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, unsigned age, unsigned fastAge, bool autoClear) {
+typedef struct {
+  unsigned particle, number, suffix, phrase;
+  bool fastNumber;
+} MessageTiming;
+
+static MessageTiming message_timing(unsigned length, unsigned damage, unsigned fast) {
+  MessageTiming at = {0};
+  /* The printer can insert two name glyphs per accelerated frame. */
+  at.particle = (fast < length ? fast+(length-fast)/2 : length)+1;
+  if(!damage) {
+    at.phrase = at.particle+1+(fast > at.particle+1);
+    return at;
+  }
+  at.fastNumber = fast <= at.particle+2;
+  at.number = at.particle+1+(fast > at.particle);
+  unsigned last = at.number;
+  if(!at.fastNumber)
+    for(unsigned n = damage; n >= 10; n /= 10) last++;
+  at.suffix = last+2-(!at.fastNumber && fast == last);
+  at.phrase = at.suffix+1+(fast > at.suffix);
+  return at;
+}
+
+/* After the last glyph the printer must also read the end command.
+ * At triple speed the command can share a frame with two glyphs. */
+unsigned group_message_frames(unsigned fighter, unsigned damage, bool dodge, unsigned fast) {
+  NameBuffer storage;
+  TextSpan name;
+  if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return 0;
+  MessageTiming at = message_timing(name.size,dodge ? 0 : damage,fast);
+  unsigned length = dodge ? 11 : damage ? 10 : 13;
+  unsigned slow = fast <= at.phrase ? 0 : fast-at.phrase;
+  if(slow > length) slow = length;
+  return at.phrase+slow+(length-slow)/3+1;
+}
+
+static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, unsigned age, unsigned fastAge) {
   NameBuffer storage;
   TextSpan name;
   if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
-  unsigned column = 8+name.size, delay = name.size+1;
-  /* Control codes between name, number and phrase take a frame at
-   * normal speed. Accelerated text can finish a run in one frame. */
+  unsigned column = 8+name.size;
+  MessageTiming at = message_timing(name.size,damage,fastAge);
   unsigned visible = age+1;
-  if(fastAge < name.size) {
-    unsigned remaining = name.size-fastAge;
-    delay = fastAge+remaining/2+1;
-    if(age >= fastAge) visible += age-fastAge+1;
-  }
+  if(age >= fastAge) visible += age-fastAge+1;
   if(visible < name.size) name.size = visible;
   if(!write_card_name(page,8,24,name)) return false;
-  if(age < delay) return true;
+  if(age < at.particle) return true;
   page->tiles[24][column++] = 0x241d; /* は */
 
   if(!damage) {
     /* ダメージを うけていない！！ */
     /* With confirm held, the first phrase starts one frame sooner
      * and three characters arrive on each frame. */
-    unsigned start = delay+1+(fastAge > delay+1);
+    unsigned start = at.phrase;
     if(age < start) return true;
     unsigned count = age-start+1;
     if(age >= fastAge) count += 2*(age-(fastAge > start ? fastAge : start)+1);
@@ -1150,34 +1181,21 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
   /* The space after は is fixed, even for one or four digits. */
   unsigned divisor = 1;
   while(damage/divisor >= 10) divisor *= 10;
-  bool fastNumber = delay+2 >= fastAge;
+  unsigned digit = at.number;
   column++;
-  if(delay < fastAge) delay++;
   while(divisor && column < 24) {
-    if(age < ++delay) return true;
-    if(fastNumber && divisor > 1) delay--;
+    if(age < digit) return true;
+    if(!at.fastNumber) digit++;
     page->tiles[24][column++] = 0x2480+(damage/divisor)%10;
     divisor /= 10;
   }
-  delay += !fastNumber && fastAge == delay ? 1 : 2;
-  if(age < delay) return true;
+  if(age < at.suffix) return true;
   page->tiles[24][column] = 0x241c; /* の */
-  delay += fastAge <= delay ? 1 : 2;
-  if(age < delay) return true;
+  if(age < at.phrase) return true;
   /* ダメージをうけた！！ */
   static const uint8_t phrase[] = {0xc3,0x65,0x43,0xbf,0x30,6,12,19};
-  /* Confirm speeds up the remaining text to three characters per frame.
-   * A group kick holds the completed ten-glyph phrase for 61 frames. */
-  unsigned slow = fastAge > delay ? fastAge-delay : 0;
-  unsigned count = age-delay+1;
-  if(autoClear) {
-    unsigned duration = slow >= 10 ? 10 : slow+(10-slow+2)/3;
-    if(count >= duration+61) {
-      *page = (TextPage){0};
-      draw_text_box(page,22,false);
-      return true;
-    }
-  }
+  unsigned slow = fastAge > at.phrase ? fastAge-at.phrase : 0;
+  unsigned count = age-at.phrase+1;
   if(count > slow) count += 2*(count-slow);
   if(!write_card_name(page,8,26,(TextSpan){phrase,count < 8 ? count : 8})) return false;
   if(count >= 9) page->tiles[26][16] = 0x2551;
@@ -1360,16 +1378,8 @@ bool rush_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
                        unsigned damage, bool reverse, unsigned age, bool message) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(message && age >= 8 && !damage_message(&page,target,damage,age-8,32,false)) return false;
+  if(message && age >= 8 && !damage_message(&page,target,damage,age-8,32)) return false;
   return draw_result(screen,font,&page,target,true,reverse);
-}
-
-bool group_damage_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
-                        unsigned damage, unsigned tick, unsigned fastAge, bool allyTarget) {
-  TextPage page = {0};
-  draw_text_box(&page,22,false);
-  if(tick >= 9 && !damage_message(&page,fighter,damage,tick-9,fastAge,true)) return false;
-  return draw_result(screen,font,&page,fighter,tick != 0,allyTarget);
 }
 
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
@@ -1378,7 +1388,7 @@ bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(tick >= 106 && message &&
-     !damage_message(&page,fighter,damage,tick-106,fastAge,false)) return false;
+     !damage_message(&page,fighter,damage,tick-106,fastAge)) return false;
   return draw_result(screen,font,&page,fighter,tick >= 98,allyTarget);
 }
 
@@ -1391,10 +1401,12 @@ bool dodge_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighte
     TextSpan name;
     if(!dialogue_insert(&name,&storage,0x8000|fighter) || name.size > 8) return false;
     unsigned age = tick-99;
-    bool quick = fast <= 99;
-    unsigned start = quick ? name.size/2+2 : name.size+3;
-    unsigned visible = (age+1)*(quick ? 2 : 1);
-    if(age >= start-(quick ? 1 : 2)) page.tiles[24][8+name.size] = 0x241d;
+    unsigned fastAge = fast > 99 ? fast-99 : 0;
+    MessageTiming at = message_timing(name.size,0,fastAge);
+    unsigned start = at.phrase;
+    unsigned visible = age+1;
+    if(age >= fastAge) visible += age-fastAge+1;
+    if(age >= at.particle) page.tiles[24][8+name.size] = 0x241d;
     if(visible < name.size) name.size = visible;
     if(!write_card_name(&page,8,24,name)) return false;
     if(age >= start) {
@@ -1402,8 +1414,8 @@ bool dodge_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighte
       static const uint8_t attack[] = {0x4d,0x46,0xbc,0x4a,0x30};
       static const uint8_t dodged[] = {9,47,15,19};
       unsigned count = age-start+1;
-      if(quick) count *= 3;
-      else if(tick >= fast) count += 2*(tick-fast+1);
+      unsigned slow = fastAge > start ? fastAge-start : 0;
+      if(count > slow) count += 2*(count-slow);
       if(!write_card_name(&page,12,26,(TextSpan){attack,count < 5 ? count : 5})) return false;
       if(count > 5 && !write_card_name(&page,18,26,(TextSpan){dodged,count < 9 ? count-5 : 4})) return false;
       if(count >= 10) page.tiles[26][22] = 0x2551;

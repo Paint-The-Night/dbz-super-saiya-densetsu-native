@@ -271,17 +271,35 @@ unsigned next_kick_offset(const MeleeScene *scene) {
 }
 
 static unsigned kick_text_start(const MeleeScene *scene) {
-  return 92+scene->enemyAttacks;
+  if(scene->move == GUARDED_KICK) return 44+scene->enemyAttacks;
+  if(scene->move == FLYING_KICK_DODGE)
+    return 100+scene->enemyAttacks+(scene->grounded ? GROUND_RISE_FRAMES : 0);
+  return (scene->grade == 2 ? 75 : 92)+scene->enemyAttacks;
+}
+
+static unsigned kick_fast_age(const MeleeScene *scene) {
+  if(!scene->confirmTick) return 32;
+  unsigned ready = scene->confirmTick+2;
+  return ready > kick_text_start(scene) ? ready-kick_text_start(scene) : 0;
+}
+
+static unsigned kick_clear(const MeleeScene *scene) {
+  unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
+  unsigned damage = scene->move == FLYING_KICK ? scene->damage : 0;
+  unsigned frames = group_message_frames(target,damage,scene->move == FLYING_KICK_DODGE,
+                                         kick_fast_age(scene));
+  return kick_text_start(scene)+frames+60;
 }
 
 bool accelerate_kick_message(MeleeScene *scene, unsigned tick) {
-  if(!scene->groupKick || scene->move != FLYING_KICK || scene->grade < 3 ||
-     scene->confirmTick || tick < kick_text_start(scene) || tick >= kick_text_start(scene)+24) return false;
+  if(!scene->groupKick || scene->confirmTick || !tick ||
+     tick+3 < kick_text_start(scene) || tick >= kick_clear(scene)-60) return false;
   scene->confirmTick = tick;
   return true;
 }
 
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && scene->groupKick) return kick_clear(scene)+10;
   if(scene && pursuit_guard(scene->move)) return pursuit_guard_duration(scene);
   if(scene && scene->move == GUARDED_LAUNCH) {
     if(!scene->enemyAttacks) return 429;
@@ -1217,7 +1235,9 @@ static bool guarded_kick(uint8_t screen[][256][3], const ChaseTiles *tiles,
   if(age < 9) contact_flash(screen,target,reverse,7,192,113,age%5 == 1 || age%5 == 2);
   unsigned start = 35+reverse;
   if(tick < start) return status_panel(screen,font,scene);
-  if(!damage_panel(screen,font,target,0,tick-start+97,0,tick < 114u-reverse,reverse)) return false;
+  unsigned fast = scene->groupKick ? kick_fast_age(scene) : 0;
+  unsigned clear = scene->groupKick ? kick_clear(scene) : 114u-reverse;
+  if(!damage_panel(screen,font,target,0,tick-start+97,fast,tick < clear,reverse)) return false;
   return tick != start || status_portraits(screen,scene);
 }
 
@@ -1554,6 +1574,10 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     if(scene->move == FLYING_KICK_DODGE) {
       if(scene->grounded || reverse) fast -= 1+reverse;
       clear -= reverse;
+      if(scene->groupKick) {
+        fast = 99+kick_fast_age(scene);
+        clear = kick_clear(scene)-(sceneTick-tick);
+      }
     }
     if(!dodge_panel(screen,font,target,tick,reverse,fast,clear)) return false;
     return tick >= 88 || status_portraits(screen,scene);
@@ -1615,12 +1639,9 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     bool recover = scene->grade == 2;
     unsigned start = (recover ? 66 : 83)+reverse;
     if(tick >= start) {
-      if(scene->groupKick && !recover) {
-        /* The input reaches the text printer two frames after the tap. */
-        unsigned fast = scene->confirmTick ? scene->confirmTick-kick_text_start(scene)+2 : 32;
-        if(!group_damage_panel(screen,font,target,scene->damage,tick-start,fast,reverse)) return false;
-      } else if(!damage_panel(screen,font,target,scene->damage,tick-start+97,recover ? 1 : 16,
-                              tick < (recover ? 147u : 171u),reverse)) return false;
+      unsigned fast = scene->groupKick ? kick_fast_age(scene) : recover ? 1 : 16;
+      unsigned clear = scene->groupKick ? kick_clear(scene) : recover ? 147 : 171;
+      if(!damage_panel(screen,font,target,scene->damage,tick-start+97,fast,tick < clear,reverse)) return false;
       return tick != start || status_portraits(screen,scene);
     }
   } else if(scene->move == DROP_STRIKE && tick >= 147) {

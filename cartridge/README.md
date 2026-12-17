@@ -45,7 +45,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:C584–C5AB | 00C584–00C5AB | 40 | Support card properties |
 | $01:C6AE–C6CA | 00C6AE–00C6CA | 29 | arrival.s, find a support card |
 | $01:CB8B–CBB2 | 00CB8B–00CBB2 | 40 | Support card prices |
+| $01:CC0A–CCB3 | 00CC0A–00CCB3 | 170 | text.s, open the window and select its text origin |
 | $01:CCB4–CCC3 | 00CCB4–00CCC3 | 16 | Text origins by bank |
+| $01:CCC4–CDB4 | 00CCC4–00CDB4 | 241 | text.s, dispatch the printer by speed and handle confirmation |
+| $01:CE6D–D0A0 | 00CE6D–00D0A0 | 564 | text.s, insert names, count down the hold, locate and print glyphs |
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
 | $01:F7F2–F801 | 00F7F2–00F801 | 16 | Enemy power variation |
 | $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
@@ -313,11 +316,19 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 8,417 bytes of assembled code and local tables, 60
+The output contains 9,392 bytes of assembled code and local tables, 60
 header and vector bytes, and 613,375 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+[The text printer](text.s) initializes the window, selects the drawing
+speed, inserts names and counts down the delay before clearing a
+message. At its fastest setting it processes up to three ordinary
+glyphs or two inserted glyphs per frame. The [C renderer](../src/engine/landing.c)
+uses those rates to time consecutive kicks. The cartridge still
+uses the supplied image for portrait commands, expansion of variables
+and other operations outside the listed ranges.
 
 [Battle reactions](reactions.s) implements the cartridge routines behind
 [the C combat rules](../src/engine/combat.c). A qualifying school match

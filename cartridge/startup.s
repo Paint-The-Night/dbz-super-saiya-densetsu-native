@@ -407,6 +407,7 @@ uploadFrame:
     .word reset, $ffff
 
 .include "hand.s"
+.include "text.s"
 
 .include "training.s"
 .include "field_events.s"

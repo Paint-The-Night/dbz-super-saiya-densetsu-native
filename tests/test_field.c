@@ -4456,39 +4456,86 @@ static void test_field_battles(void) {
     check_sequence(&game,state->meleeFrames,punches[i].digest);
     CHECK(!state->meleeFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
   }
-  /* Five opponents, repeated with the flight bit clear. Supply only
-   * the confirmation that reaches the printer during each shot. */
-  static const unsigned presses[] = {104,112,113,113,113};
-  static const char *const groupFrames[2][5] = {
-    {
-      "b8c46e5905cf61c2add9791de563d84eed9d196836a3c18279fb91f1c4386f3e",
-      "c086e9313884509e82c7efcd7468bbaacc060eacced31a3eb016d0f4d0229ac3",
-      "475285281fe39481f38728e010a4568bf6b31fe4137a17420ccaaeae472b0434",
-      "931ce9b2951d49d71cb5f8cd0a2ce4e095d85052ae4bf81942d905e36dd5acd0",
-      "bd4063eb44451240d95b1f0c4e3d6525ca36be6b3951cacf94e0501899b96d5b",
-    },
-    {
-      "ccacd77f40216d751e9ccbae8a23294dd3881dc7f692d356437e3ecc03ca0057",
-      "01f1d4a09ee1c3bd797896de0c989ae36db734e77a4ae77a71458ed2e53a8f2e",
-      "1e1513f859609d60bf202b6683d85c454622ae92bc86e5b14f31fe7fd1c014cf",
-      "3935601b0d1b268b1a063aa9add04cba2788bb390df0c0bfc0385bc4c9faef7f",
-      "621685560f7e2bb35fbdf7f12b8dcd473d58328e6df4c55f37da128bb698c37e",
-    },
+  /* Frame hashes through the page switch. Each set starts from the
+   * same encounter. Only pass taps inside the message input window. */
+  static const struct {
+    bool ground;
+    struct { unsigned grade, press, duration; const char *digest; } shots[5];
+  } kicks[] = {
+    /* Five hits in flight */
+    {false,{
+      {4,104,180,"b8c46e5905cf61c2add9791de563d84eed9d196836a3c18279fb91f1c4386f3e"},
+      {4,112,185,"13b98c74a79dd09fcd05e8a08a5c04e23e306d76cde801c9c2d3cafbea8af301"},
+      {4,113,186,"472f52b1260b9898a80b3a993248e40751f7a452b989a5086ef286d0c8482fd9"},
+      {4,113,186,"c254501e44e4464a510629791f4ca89a93afbc72f06fceaaa475b39967d0f827"},
+      {4,113,186,"c0ecf818c0e553b7dee88b4e72e84142a5c9dd105b48f73495b3329496c41ba0"},
+    }},
+    /* Five hits on the ground */
+    {true,{
+      {4,104,180,"ccacd77f40216d751e9ccbae8a23294dd3881dc7f692d356437e3ecc03ca0057"},
+      {4,112,185,"8e30c433441e4d9f5445bbdabe72fb783cc257bd95d30d4957afc92ba689ea7d"},
+      {4,113,186,"9a33609577c4d998302074ec59d750f8cebb9fda013b1fd96e69c1133daa3da1"},
+      {4,113,186,"42c226a819dc9a8bba5abd7de6f9e1ec3495968597b6f3f474dd13793bf40020"},
+      {4,113,186,"06f564d51cd05d2442fde336f00847c57e646486b6309ffe6d81b7c512d141e5"},
+    }},
+    /* Guard, hit, dodge and two hits in flight */
+    {false,{
+      {1,0,137,"67805bd2773447da5b7d7213b4be77e011a4e8474dcdeed6aabcfd7e95c19cf2"},
+      {4,102,179,"d9a407446d859940c06772a3026b2ff0d5043a1204b131143b320fdfae2d10b3"},
+      {5,0,191,"71746a97770b8dd8789717e704403104364229ae9a5d6922c67c0fe92afaa937"},
+      {4,115,187,"c6b38edc93a04c737360b322cea616be78bd4892dcea42e3357fd3f46027e497"},
+      {4,96,177,"8d5cfdccf2e9cc6f53acc45302d2a013924a72048f9fc6af97d7b0188f96aaaa"},
+    }},
+    /* The same sequence on the ground */
+    {true,{
+      {1,0,137,"e2e5b207a97cc0b385d9a6178a12d30e59528a1186a6cbba4c9f3bfe1f58b130"},
+      {4,102,179,"dbcb27cb14b66cb07150f8450036db986a75dd75f75c5d78df873441c33d4989"},
+      {5,0,220,"1759087e6a72a46360863be887377cbeccdfa403c2e9f54ff8fa72a6638bba6b"},
+      {4,102,179,"d6c4f8647306a6dec5eb98c089dc4c10aa9de258e7a0feb30db306d0bab3cd75"},
+      {4,92,175,"72d004cc51ddd63ea9b9c940c7ad2b9f9f0d221b2873c966c8dd36533e5e0ab6"},
+    }},
+    /* Five guards */
+    {false,{
+      {1,0,137,"67805bd2773447da5b7d7213b4be77e011a4e8474dcdeed6aabcfd7e95c19cf2"},
+      {1,0,137,"20549a76a424572f2909264ecb1725a5ff599f3e2d66fc011ecaf03f76c7df80"},
+      {1,51,128,"a989f7334e90163e5025f2ed425606b71b765f159a3f7a4b12c631e40aac3d21"},
+      {1,60,134,"be592199ae79876cd3594cc2abb500aafa8d21175fe6a5f723425fc351d43ae9"},
+      {1,62,135,"bd0f885f9a3759d954e90df8e4621df7b7f037bbe57f9f5134f891e3d627361a"},
+    }},
+    /* Five dodges */
+    {false,{
+      {5,104,182,"32bc334881fda0939012875f64f8c928c3cf8d24212aa6981ee93bfd27848eaa"},
+      {5,0,191,"20f7d9f26a3bb5e3c665ee1a049683d5e5633e8f6c827a0fffba1c3b975bbf4c"},
+      {5,100,180,"0afe5f2620fb86f745dad8c2e6440ea174f4122bb3193c0da574ef7a8c51f3e3"},
+      {5,0,191,"20f7d9f26a3bb5e3c665ee1a049683d5e5633e8f6c827a0fffba1c3b975bbf4c"},
+      {5,114,188,"520c07532a52e81db7d8e5ae6ba7579bd1fb88cd91e82a652c0347fce469e16c"},
+    }},
+    /* Five light hits */
+    {false,{
+      {2,72,157,"c34d7400172ee6f514c373e28a2fe79ec31a059d49f3b029b3f75c16b8606bc5"},
+      {2,75,158,"06ec188a3cbc0aa0c7d746c8c0afc284a689200db93f855544ab43b88d90185a"},
+      {2,87,163,"54790af41856e762a6fb940e2aab53a43d211331481f00218614b77100d2847d"},
+      {2,80,160,"8844124254d25b1a6d36fd1ca10b3af92eb46fc0a03fa5b436428256621f0614"},
+      {2,89,164,"f9a80d3db0ab6a5fffde671000172a6d5854dc27a3a526866aacdfcc92dbc36c"},
+    }},
   };
-  for(unsigned ground = 0; ground < 2; ground++) {
+  for(unsigned set = 0; set < sizeof kicks/sizeof kicks[0]; set++) {
     state->melee = (MeleeScene){
       .hero=F_GOKU, .enemy=F_KAIWAREMAN, .heroCard={5,5,1}, .enemyCard={1,2,4},
       .hp=80, .ki=12, .power=416, .enemyHp=45, .enemyMaxHp=45,
-      .stage=EARTH_SEA_STAGE, .grounded=ground, .grade=4, .damage=37,
-      .move=FLYING_KICK, .groupKick=true
+      .stage=EARTH_SEA_STAGE, .grounded=kicks[set].ground, .damage=37, .groupKick=true
     };
     for(unsigned i = 0; i < 5; i++) {
-      state->meleeFrames = melee_duration(&state->melee);
-      CHECK(state->meleeFrames == 180);
-      check_sequence_input(&game,state->meleeFrames,presses[i],groupFrames[ground][i]);
-      CHECK(state->melee.confirmTick == presses[i] && !state->meleeFrames);
-      CHECK(!memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
+      unsigned grade = kicks[set].shots[i].grade;
+      state->melee.grade = grade;
+      state->melee.move = melee_move(kicks[set].ground ? 15 : 14,grade != 5,grade);
       state->melee.confirmTick = 0;
+      state->meleeFrames = melee_duration(&state->melee);
+      check_sequence_input(&game,kicks[set].shots[i].duration,kicks[set].shots[i].press,
+                           kicks[set].shots[i].digest);
+      CHECK(state->melee.confirmTick == kicks[set].shots[i].press && !state->meleeFrames);
+      CHECK(melee_duration(&state->melee) == kicks[set].shots[i].duration);
+      CHECK(!memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
       state->melee.cameraOffset = next_kick_offset(&state->melee);
     }
   }

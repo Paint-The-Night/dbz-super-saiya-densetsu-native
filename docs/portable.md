@@ -240,19 +240,39 @@ confirmation tick relative to the first frame of each kick.
 | 4 | 5531 | 288 → 384 | 113 |
 | 5 | 5883 | 128 → 224 | 113 |
 
-The printer responds two frames after the press and holds the complete
-damage phrase for 61 frames. All 1,800 frames of the ten 180-frame
-shots match, including the panel. The comparisons feed the press
-during printing and omit the gaps between shots. The portable player
-uses other confirmation presses to advance the turn.
+The group kick animation ends at the background page switch. Its
+length depends on the fighter’s name, the damage, the result of the
+attack and the time of the first confirmation. The input reaches
+the printer two frames after the press. At maximum speed a frame
+can print two inserted name glyphs or three ordinary glyphs.
+The end command takes one slot. If the last glyph fills the frame
+the command executes on the next frame. The message stays up for
+60 more frames and the camera switches pages ten frames after the
+text clears. Shortening a message keeps the current animation frame
+and changes only the remaining time.
 
-A separate mixed replay at $05:B9BD sets $14CD to one on the first
-target and clears $14CC on the third. The shots start on frames
-4484, 4774, 5104, 5465 and 5804. The scroll carries through the guard
-and dodge. The second and fifth shots switch page after 179 and 177
-frames in the ROM. The fixed 180-frame player leaves four frames
-on the old page. Some message frames still differ, including the
-text after the guard and dodge.
+For mixed outcomes at $05:B9BD set $14CD to one on the first
+target and clear $14CC on the third. The table gives the number
+of frames from the start of each kick to the next page switch.
+For the final three rows apply the indicated outcome to all five
+targets. Grade two gives a light hit, grade one a guard and zero
+accuracy a dodge.
+
+| Goku against five Kaiwaremen | First | Second | Third | Fourth | Fifth |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Heavy hits in flight | 180 | 185 | 186 | 186 | 186 |
+| Heavy hits on the ground | 180 | 185 | 186 | 186 | 186 |
+| Mixed in flight | 137 | 179 | 191 | 187 | 177 |
+| Mixed on the ground | 137 | 179 | 220 | 179 | 175 |
+| Guards in flight | 137 | 137 | 128 | 134 | 135 |
+| Dodges in flight | 182 | 191 | 180 | 191 | 188 |
+| Light hits in flight | 157 | 158 | 163 | 160 | 164 |
+
+All 6,012 frames match the controlled coastal replays. The field
+test sends only confirmation presses in the text input window.
+It checks that every shot ends on the expected frame without
+advancing the random streams. Other fighters, landscapes and
+the intervals between shots still need comparisons.
 
 #### Timing of a single attack
 

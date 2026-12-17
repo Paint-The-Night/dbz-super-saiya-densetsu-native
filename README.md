@@ -132,8 +132,8 @@ a close-up first. Kaiwareman goes straight into the rush. The message
 box shows the damage if the defender survives. A defeated fighter
 flashes and disappears as the knockout message appears. These
 sequences contain bright flashes. X skips the animations and Z advances
-the turn. While damage text prints after a strong group kick, the first
-Z press speeds up the message. Press Z again to advance. Victory preserves experience,
+the turn. During a group kick, the first Z press while a hit, guard
+or dodge message prints speeds up the text. Press Z again to advance. Victory preserves experience,
 remaining HP and Ki, and the refilled hand. Defeat restarts this demo.
 
 Two openings northwest of the shop lead into the same cave. Land and
@@ -619,7 +619,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**621,852 bytes come from source.** The build copies 426,724 bytes from
+**622,827 bytes come from source.** The build copies 425,749 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
