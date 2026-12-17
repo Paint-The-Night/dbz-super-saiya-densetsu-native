@@ -404,6 +404,122 @@ beginGroup:
     sty $14e0
 @done:
 
+; Select the attacker's bank 1 line. The group setup falls through
+; with a default message that a technique can override.
+attackMessage:
+    stz $0e
+    jsr .loword(attacker)
+    lda $0016,y
+    cmp #7
+    beq @match
+    cmp $001b,y
+    bne @group
+    cmp #6
+    beq @six
+@match:
+    lda #$10
+    bra @merge
+@six:
+    lda #8
+@merge:
+    ora $0e
+    sta $0e
+@group:
+    lda $0000,y
+    and #$10
+    beq :+
+    lda $0e
+    ora #4
+    sta $0e
+:
+    lda $0000,y
+    and #$24
+    cmp #$20
+    bne :+
+    lda $0e
+    ora #2
+    sta $0e
+:
+    lda $0000,y
+    and #$24
+    cmp #$24
+    bne :+
+    lda $0e
+    ora #1
+    sta $0e
+:
+    lda $0e
+    beq @technique
+    ldx #0
+@search:
+    cmp f:$1d8df4,x
+    beq @found
+    inx
+    cpx #23
+    bcc @search
+@found:
+    stx $0e
+    asl $0e
+    lda effects
+    and #4
+    bne @select
+    lda $1f
+    cmp #2
+    bcs @select
+    inc $0e
+@select:
+    ldx $0e
+    lda f:$1d8e0b,x
+    cmp #$ff
+    beq @technique
+    sta $14e0
+    stz $14e1
+@technique:
+    jsr .loword(attacker)
+    lda #0
+    xba
+    lda $0012,y
+    beq @charge
+    tax
+    lda f:$1d8e3a,x
+    sta $14e0
+    stz $14e1
+    cmp #14
+    bne :+
+    jsr .loword(boostPower)
+    bra @charge
+:
+    cmp #15
+    bne :+
+    jsr .loword(formatFactor)
+    bra @charge
+:
+    cmp #16
+    bne @charge
+    lda spiritCharge
+    and #$8f
+    cmp #$85
+    bne @charge
+    lda #183
+    sta $14e0
+    bra @charge
+@charge:
+    jsr .loword(attacker)
+    lda $0001,y
+    jsr .loword(fighterType)
+    cmp #0
+    bne @done
+    bit spiritCharge
+    bpl @done
+    bvs @done
+    ldy #182
+    sty $14e0
+    lda #3
+    sta a:$b6
+@done:
+    rtl
+.assert * = $05ab60, error, "attack announcement size changed"
+
 .segment "COUNT_TARGETS"
 .org $05b655
 .macro saveList

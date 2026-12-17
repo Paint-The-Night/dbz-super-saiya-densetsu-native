@@ -639,6 +639,7 @@ static void pay_move_cost(Encounter *b, Hero *hero, Enemy *enemy, TurnResult *ou
   else enemy->ki = state.ki;
   if(first) b->surchargeDue = state.surcharge;
   if(out->restoredBaseForm) {
+    b->boostFactor = 0;
     hero->type = state.type;
     hero->power = state.power;
     b->tactics.surcharge = b->tactics.charging = b->tactics.releaseCharge = false;
@@ -901,6 +902,15 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
       return true;
     }
   }
+  AttackContext context = {
+    .suit=turn->card.suit, .school=enemyActs ? opponent.school : player.school,
+    .opponents=group_targets(&b->round,out->actor.side).count, .group=b->targets.count > 1,
+    .move=out->move.id, .goku=b->rules.catalog->types[type].identity == F_GOKU
+  };
+  out->attackerType = type;
+  out->defenderType = enemyActs ? hero->type : enemy->type;
+  out->announcement = attack_message(context,&b->tactics,context.group ? ALL_TARGETS : 0);
+  if(out->move.id == 0x34) out->factor = b->boostFactor;
   /* Auto requests Kaioken before it checks Ki. When the replacement
    * costs too much the fighter still changes form, then uses the move
    * that was already selected. */
@@ -909,6 +919,9 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     b->basePower = hero->power;
     if(!boosted_power(b->rules.boosts, hero->level, turn->card.attack,
                       b->basePower, &hero->power)) return false;
+    unsigned row = hero->level > 11 ? hero->level-11 : 0;
+    b->boostFactor = b->rules.boosts->factors[row][turn->card.attack-1];
+    if(out->move.id == 0x33) out->factor = b->boostFactor;
     hero->type = 0x3a;
     b->tactics.surcharge = true;
     out->transformed = true;

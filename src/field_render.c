@@ -279,6 +279,9 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     const char *name = t->actor.side == ENEMY_TURN ? (gravity ? "GRAVITY" : "ENEMY") :
                        hero_name(&battle->heroes[t->actor.slot]);
     if(t->gohanAttack) strcpy(line, "GOHAN CHARGES AT RADITZ");
+    else if(t->charge == BUILD_CHARGE) strcpy(line, "GOKU GATHERS ENERGY");
+    else if(t->move.id == 0x33 && t->transformed)
+      snprintf(line, sizeof line, "KAIOKEN X%u", t->factor);
     else if(t->grabbed) strcpy(line, "GOKU GRABS RADITZ");
     else if(t->gokuFell) strcpy(line, t->hit.defeated && !t->struggle ? "RADITZ AND GOKU FALL" : "GOKU FALLS");
     else if(t->struggle) snprintf(line, sizeof line, "RADITZ STRUGGLES   GOKU LOSES %u HP", t->damage.damage);
@@ -313,6 +316,12 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   }
   memset(screen, 0, sizeof(FieldScreen));
   paint_panel(screen, &image, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
+  /* Techniques currently share the result screen. Use the original
+   * announcement in the card area while waiting for confirmation. */
+  const TurnResult *t = &b->last;
+  if(b->resolved && !entering && t->move.id && t->announcement)
+    return attack_panel(screen,&game->font,t->announcement,t->attackerType,
+                        t->defenderType,t->factor,t->actor.side == ALLY_TURN);
   return true;
 }
 

@@ -111,9 +111,10 @@ static void queue_impact(FieldGame *game, unsigned spinRoll, const StartingHealt
   BattleSurface surface = battle_surface(&game->terrain.map,game->field.player.position);
   bool ally = actor.side == ALLY_TURN;
   unsigned level = ally ? battle->heroes[actor.slot].level : battle->enemies.slots[actor.slot].level;
-  const Initiative *turn = ally ? &battle->round.allies[actor.slot] : &battle->round.enemies[actor.slot];
+  /* A repeat action may already have drawn its next card. */
+  unsigned rank = b->last.accuracy.attacker.card.attack;
   bool flying = game->field.player.flying;
-  unsigned base = basic_action(field,surface,level,turn->card.attack,flying,b->last.actionRoll);
+  unsigned base = basic_action(field,surface,level,rank,flying,b->last.actionRoll);
   /* The group flag survives until after the final target's attack.
    * Even if earlier opponents fell, keep the original target list. */
   bool groupKick = battle->targets.count > 1;

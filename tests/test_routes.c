@@ -417,6 +417,7 @@ static void test_charged_rounds(unsigned releaseAt, unsigned initialKi) {
   CHECK(b.menu.step == CHOOSE_TARGET && battle_confirm(&b, b.menu.cursor));
   TurnResult result;
   CHECK(play_turn(&b, &rng, input, &result) && result.transformed);
+  CHECK(result.announcement == 14 && result.factor == 3);
   CHECK(b.heroes[0].power == 1125 && b.heroes[0].type == 0x3a);
   CHECK(b.heroes[0].ki == initialKi - 10 && b.enemies.slots[0].hp == 5000);
   CHECK(play_turn(&b, &rng, input, &result) && result.actor.side == ENEMY_TURN);
@@ -448,6 +449,7 @@ static void test_charged_rounds(unsigned releaseAt, unsigned initialKi) {
     CHECK(b.heroes[0].ki == initialKi - 10 - 30*(round+1));
     if(round == releaseAt) {
       CHECK(result.charge == RELEASE_CHARGE && !b.tactics.charging && !b.menu.charge.active);
+      CHECK(result.announcement == (round == 5 ? 183 : 16));
       CHECK(result.move.id == (round == 5 ? 0x36 : 0x35));
       CHECK(result.move.strength == (round == 5 ? 50 : 30));
       CHECK(b.enemies.slots[0].hp < 5000);
@@ -455,6 +457,7 @@ static void test_charged_rounds(unsigned releaseAt, unsigned initialKi) {
       if(result.restoredBaseForm) CHECK(b.heroes[0].type == 0x39 && b.heroes[0].power == 450);
       return;
     }
+    CHECK(result.announcement == 182);
     CHECK(result.charge == BUILD_CHARGE && b.tactics.chargeCount == round+1);
     CHECK(b.enemies.slots[0].hp == 5000 && !result.followedUp && !result.countered);
     CHECK(play_turn(&b, &rng, input, &result) && result.actor.side == ENEMY_TURN);

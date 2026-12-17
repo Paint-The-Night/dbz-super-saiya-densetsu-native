@@ -1126,8 +1126,7 @@ static unsigned battle_message(TextPage *page, unsigned index, unsigned actor, u
   MessageBuffer encoded;
   NameBuffer attacker, defender;
   TextSpan inserts[6] = {0};
-  if((index == FOLLOW || index == COUNTER) &&
-     !dialogue_insert(&inserts[5],&attacker,0x8000|actor)) return 0;
+  if(!dialogue_insert(&inserts[5],&attacker,0x8000|actor)) return 0;
   if(index != COUNTER && (!dialogue_insert(&inserts[4],&defender,0x8000|fighter) ||
                           inserts[4].size > 8)) return 0;
   if(!encode_message(&encoded,line)) return 0;
@@ -1165,6 +1164,14 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
         color_pixel(screen[176+y][(allyTarget ? 16 : 208)+x],face.palette.colors[face.pixels[y][x]]);
   }
   return true;
+}
+
+bool attack_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line,
+                  unsigned actor, unsigned target, unsigned factor, bool ally) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(!battle_message(&page,line,actor,target,factor,UINT32_MAX,UINT32_MAX)) return false;
+  return draw_result(screen,font,&page,actor,true,ally);
 }
 
 unsigned counter_announcement_frames(unsigned actor, unsigned fast) {

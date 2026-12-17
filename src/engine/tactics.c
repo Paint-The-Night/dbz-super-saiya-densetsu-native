@@ -10,6 +10,36 @@ bool boosted_power(const PowerBoostTable *table, unsigned level, unsigned rank,
   return true;
 }
 
+/* A matching school or a group effect can change the whole attack
+ * description. Suit six uses the powered-up line even on its own. */
+unsigned basic_attack_line(unsigned condition, bool solo, unsigned pending) {
+  if(!condition) return pending;
+  if(solo) return condition == GROUP_EFFECT ? pending : KI_RISE;
+  if(condition == SCHOOL_MATCH || condition == GROUP_EFFECT) return ALL_TARGETS;
+  return condition < GROUP_EFFECT ? KI_RISE : POWER_GROUP;
+}
+
+const uint8_t technique_lines[TECHNIQUE_LINES] = {
+  KEEP_LINE,6,8,9,10,13,19,20,21,22,17,61,39,40,42,43,
+  44,18,23,24,26,27,28,29,30,31,32,34,35,36,37,78,
+  45,46,47,49,50,79,51,52,53,54,81,55,56,82,57,152,
+  65,86,235,14,15,16,SUPER_BOMB,25,0,0,0,0,67,0,0,60,61
+};
+
+unsigned attack_message(AttackContext a, const TacticalMemory *memory, unsigned pending) {
+  if(a.goku && memory->charging && !memory->releaseCharge) return GATHER;
+  if(a.move && a.move < TECHNIQUE_LINES) {
+    if(a.move == 0x35 && memory->charging && memory->chargeCount == 5) return SUPER_BOMB;
+    return technique_lines[a.move];
+  }
+  unsigned condition = 0;
+  if(a.suit == 7 || a.suit == a.school)
+    condition = a.suit == 6 ? SIX_MATCH : SCHOOL_MATCH;
+  if(a.status & 0x10) condition += GROUP_EFFECT;
+  if(a.status & 0x20) condition += a.status & 4 ? 1 : 2;
+  return basic_attack_line(condition,!a.group && a.opponents < 2,pending);
+}
+
 static bool outpowered(const TacticalView *v) {
   for(unsigned i = 0; i < ENEMY_SLOTS; i++)
     if(v->enemyPower[i] > v->heroes[v->slot].power) return true;

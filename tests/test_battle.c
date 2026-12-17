@@ -1,4 +1,5 @@
 #include "engine/sprites.h"
+#include "engine/landing.h"
 #include "engine/battle_screen.h"
 #include "engine/profiles.h"
 #include "engine/tactics.h"
@@ -9,6 +10,16 @@
 #include <string.h>
 
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "line %d: %s\n", __LINE__, #expr); exit(1); } } while(0)
+
+static void test_attack_panels(void) {
+  static uint8_t screen[240][256][3];
+  TextFont font;
+  CHECK(load_text_font(&font));
+  for(unsigned actor = 0; actor < REV1_ENEMIES; actor++)
+    for(unsigned move = 1; move < TECHNIQUE_LINES; move++)
+      CHECK(attack_panel(screen,&font,technique_lines[move],actor,F_PICCOLO,20,actor == F_GOKU));
+  CHECK(attack_panel(screen,&font,GATHER,F_GOKU58,F_RADITZ,0,true));
+}
 
 static void test_enemy_drawing(void) {
   EnemyShape shape = {.width=3, .height=2, .tiles={1,EMPTY_TILE,2,EMPTY_TILE,3,4}};
@@ -493,6 +504,7 @@ int main(void) {
   test_roster();
   test_standard_growth();
   test_progression();
+  test_attack_panels();
   test_enemy_drawing();
   EnemyType types[2] = {{.hp=120, .ki=9, .power=441, .level=3, .school=1},
                         {.hp=999, .power=6000000, .school=2}};

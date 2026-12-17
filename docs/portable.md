@@ -238,6 +238,32 @@ completed selections in `basic_action_checks`. It checks the value at
 $05:AF84 before the animation starts. The portable battle loop latches
 the first random stream after target selection.
 
+#### Attack announcements
+
+At $05:AA84 the game chooses a line from message bank 1. A matching
+school and the wild suit can change a basic attack's text. With two
+eligible opponents the game can use the group wording even before it
+sets group mode. With one opponent and no group flag it uses the solo
+column. The cartridge also checks fighter status bits $10, $20 and $04.
+The selector accepts those bits for replay tests. The portable encounter
+currently supplies ordinary status, so special status wording can differ.
+
+A technique replaces the basic line. Kaioken and Kaioken Kamehameha
+insert the saved factor. Goku gathering energy takes precedence over
+the move name and uses line 182. Releasing uses line 16 or, at five
+charges, 183. The player displays technique announcements with the
+attacker portrait on the result screen. Matching the original animation
+and printer timing, and showing the opening line for basic attacks,
+remain separate work. For encounters starting in form $3A, callers
+can provide the earlier Kaioken factor in `Encounter.boostFactor`.
+
+The ROM tests compare 8,192 basic selections and 5,460 combinations
+of move, fighter, side and charge state. The route test checks the
+factor and held card through release. The battle tests exercise the
+Japanese panel with all 105 fighters and 64 nonzero move indices.
+When a repeat turn draws a fresh card, the field player bases the
+completed strike's animation on its saved attack rank.
+
 #### Group attacks
 
 A group command with only one eligible target behaves like a single

@@ -35,6 +35,23 @@ typedef struct {
   uint8_t chargeCount;
 } TacticalMemory;
 
+/* Bank 1 announcements. Each basic condition has a group and a solo line. */
+enum { TECHNIQUE_LINES = 65, GROUP_EFFECT = 4, SIX_MATCH = 8, SCHOOL_MATCH = 16 };
+enum { KI_RISE = 149, POWER_GROUP = 150, ALL_TARGETS = 151, KEEP_LINE = 255,
+       GATHER = 182, SUPER_BOMB = 183 };
+unsigned basic_attack_line(unsigned condition, bool solo, unsigned pending);
+extern const uint8_t technique_lines[TECHNIQUE_LINES];
+
+typedef struct {
+  unsigned suit, school, opponents;
+  bool group;
+  uint8_t status; /* Fighter status at the start of the strike. */
+  unsigned move;
+  bool goku;
+} AttackContext;
+
+unsigned attack_message(AttackContext attack, const TacticalMemory *memory, unsigned pending);
+
 typedef enum { NO_CHARGE, BUILD_CHARGE, RELEASE_CHARGE } ChargeEffect;
 /* Resolve the charge portion of a move before paying Ki. */
 ChargeEffect apply_charge(TacticalMemory *memory, unsigned moveId);

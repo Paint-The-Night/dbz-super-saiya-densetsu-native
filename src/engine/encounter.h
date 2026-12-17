@@ -64,6 +64,7 @@ typedef struct {
   /* A party starting in form $3A must supply its unboosted power here
    * after begin_encounter. Move $33 saves it automatically. */
   uint32_t basePower;
+  unsigned boostFactor;
   bool autoHeroes, marked[ALLY_SLOTS];
   uint8_t previousMask, lookupFamily;
   bool powerRaised[ENEMY_SLOTS], defenseLowered[ALLY_SLOTS];
@@ -115,6 +116,8 @@ typedef struct {
   unsigned sharedDamage;
   unsigned disableTurns;
   ResolvedMove move;
+  unsigned attackerType, defenderType; /* Before transformations or defeat. */
+  unsigned announcement, factor; /* Bank 1 line and Kaioken insert. */
   ChargeEffect charge;
   bool transformed, restoredBaseForm;
   uint16_t actionRoll; /* First stream after selecting the target. */

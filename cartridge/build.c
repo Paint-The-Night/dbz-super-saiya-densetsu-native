@@ -196,6 +196,17 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   if(staff[staffSize-2] == 0x4b && !staff[staffSize-1] &&
      !memcmp(pages+used-16, pages+used-14, 14))
     put_word(staff+staffSize-2, (2<<4) | (14-3));
+  /* The cartridge searches these combinations in order, then indexes
+   * a pair of lines. Preserve even the mutually exclusive conditions. */
+  static const uint8_t attack_conditions[] = {
+    16,8,4,2,1, 20,18,17,12,10,9, 22,21,14,13,19,11,7,23,15,6,5,3
+  };
+  uint8_t basic_lines[sizeof attack_conditions*2 + 1];
+  for(unsigned i = 0; i < sizeof attack_conditions; i++) {
+    basic_lines[2*i] = basic_attack_line(attack_conditions[i],false,KEEP_LINE);
+    basic_lines[2*i+1] = basic_attack_line(attack_conditions[i],true,KEEP_LINE);
+  }
+  basic_lines[sizeof basic_lines-1] = KEEP_LINE;
   const Section fixed[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
     {0x0ae5, sizeof growth.identities, growth.identities},
@@ -289,7 +300,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2a056, 0xe0, NULL},
     {0x2a394, 0x1a, NULL},
     {0x2a87b, 0x42, NULL},
-    {0x2aa2a, 0x5a, NULL},
+    {0x2aa2a, 0x136, NULL},
     {0x2ab60, 0xa3, NULL},
     {0x2ac03, 0x23, NULL},
     {0x2ac26, 0x16a, NULL},
@@ -323,6 +334,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe0000, 0x191, NULL},
     {0xe8cd0, sizeof profiles.ranks, profiles.ranks},
     {0xe8d70, sizeof enemy_suits, enemy_suits},
+    {0xe8df4, sizeof attack_conditions, attack_conditions},
+    {0xe8e0b, sizeof basic_lines, basic_lines},
+    {0xe8e3a, sizeof technique_lines, technique_lines},
     {0xe8e7b, sizeof profiles.boosts, profiles.boosts}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };

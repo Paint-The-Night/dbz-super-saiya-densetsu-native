@@ -179,6 +179,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
 | $05:A87B–A8BC | 02A87B–02A8BC | 66 | reactions.s, apply Kaioken and Spirit Bomb charge effects |
 | $05:AA2A–AA83 | 02AA2A–02AA83 | 90 | reactions.s, start or continue a group attack |
+| $05:AA84–AB5F | 02AA84–02AB5F | 220 | reactions.s, select attack text and prepare Kaioken or Spirit Bomb |
 | $05:AB60–AC02 | 02AB60–02AC02 | 163 | reactions.s, boost base power, format the factor and check defender HP |
 | $05:AC03–AC25 | 02AC03–02AC25 | 35 | raditz.s, prepare Goku’s hold |
 | $05:AC26–ACDD | 02AC26–02ACDD | 184 | reactions.s, check Gohan’s level, enemy power and party HP |
@@ -339,6 +340,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:8C67–8CCF | 0E8C67–0E8CCF | 105 | Fighter to flight drawing and palette selection |
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
 | $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
+| $1D:8DF4–8E39 | 0E8DF4–0E8E39 | 70 | Basic attack conditions, paired announcement lines and padding |
+| $1D:8E3A–8E7A | 0E8E3A–0E8E7A | 65 | Technique announcement lines |
 | $1D:8E7B–8FAA | 0E8E7B–0E8FAA | 304 | Power boost factors by level and rank |
 | $1D:8FEC–908B | 0E8FEC–0E908B | 160 | Eight sets of ten contact positions |
 | $1D:908C–9182 | 0E908C–0E9182 | 247 | Five attack scripts and pointers |
@@ -353,8 +356,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 16,561 bytes of assembled code and local tables, 60
-header and vector bytes, and 613,492 bytes produced by C. The same definitions drive the
+The output contains 16,781 bytes of assembled code and local tables, 60
+header and vector bytes, and 613,627 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

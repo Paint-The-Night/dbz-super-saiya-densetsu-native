@@ -901,6 +901,53 @@ static void test_enemy_boosts(void) {
   }
 }
 
+static void check_announcement(AttackContext a, unsigned side, unsigned fighter, unsigned charge) {
+  memset(ram,0,sizeof ram);
+  unsigned p = side ? 0x1440 : 0x1400;
+  ram[0x14c2] = side;
+  ram[p] = 0xc0 | a.status;
+  ram[p+1] = fighter;
+  ram[p+2] = 12;
+  ram[p+18] = a.move;
+  ram[p+20] = 4;
+  ram[p+22] = a.suit;
+  ram[p+27] = a.school;
+  ram[0x1f] = a.opponents;
+  ram[0x14c7] = a.group ? 4 : 0;
+  ram[0xc37] = charge;
+  ram[0x14e0] = 234;
+  ram[0xb6] = 2;
+  run(0x05aa84);
+  TacticalMemory memory = {.charging=(charge & 128) != 0, .releaseCharge=(charge & 64) != 0,
+                           .chargeCount=charge & 15};
+  a.goku = check.assets.catalog.types[fighter].identity == F_GOKU;
+  unsigned line = attack_message(a,&memory,234);
+  CHECK(line == ram[0x14e0] && !ram[0x14e1]);
+  CHECK(ram[0xb6] == (line == 182 ? 3 : 2));
+}
+
+static void test_attack_messages(void) {
+  const unsigned counts[] = {0,1,2,9}, fighters[] = {0,1,0x39,0x3a,0x3b,0x3c};
+  const unsigned charges[] = {0,0x80,0x84,0x85,0xc0,0xc4,0xc5};
+  for(unsigned side = 0; side < 2; side++) {
+    for(unsigned suit = 0; suit < 8; suit++)
+      for(unsigned school = 0; school < 8; school++)
+        for(unsigned flags = 0; flags < 8; flags++)
+          for(unsigned i = 0; i < 4; i++)
+            for(unsigned group = 0; group < 2; group++) {
+              AttackContext a = {.suit=suit,.school=school,.opponents=counts[i],.group=group,
+                                 .status=(flags & 4) | ((flags & 3) << 4)};
+              check_announcement(a,side,1,0);
+            }
+    for(unsigned move = 0; move < TECHNIQUE_LINES; move++)
+      for(unsigned i = 0; i < sizeof fighters/sizeof *fighters; i++)
+        for(unsigned j = 0; j < sizeof charges/sizeof *charges; j++) {
+          AttackContext a = {.move=move,.suit=7,.opponents=3,.group=true};
+          check_announcement(a,side,fighters[i],charges[j]);
+        }
+  }
+}
+
 static void test_boost(void) {
   const uint32_t powers[] = {1, 337, 999, 65535, 65536, 1000000, 0x800001, 0xffffff};
   for(unsigned level = 1; level <= MAX_LEVEL; level++) {
@@ -3463,6 +3510,7 @@ int main(int argc, char **argv) {
     run(0x01f4b6);
   }
   CHECK(check.backdrops == 92 + 46);
+  test_attack_messages();
   test_boost();
   test_charge_prompt();
   test_charge_effect();
