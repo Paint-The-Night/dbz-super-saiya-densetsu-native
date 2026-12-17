@@ -86,10 +86,10 @@ of `tests/follow-up.inputs`. A second test checks seven frames per style against
 made by changing the selected style before the original animation loads.
 The angle table determines the direction of entry and how far the attacker
 turns. Seven styles use black speed lines against the bright background.
-The battle results panel still handles most blocks and counters.
+The battle results panel still handles counters.
 
-The portable player handles all 16 basic attacks on a miss and at
-damage grades two, three and four. Actions 14 and 15 share a kick with different
+The portable player handles all 16 basic attacks on a miss, a block
+at grade zero or one, and a hit at grade two, three or four. Actions 14 and 15 share a kick with different
 backgrounds. The comparisons below cover individual shots, with the
 action and landscape set explicitly in most replays. Timing between
 shots and action selection during normal play still need verification.
@@ -217,6 +217,31 @@ camera stays in the air. Use the four land stages with flight enabled.
 The next scene first appears at frame 279, or 277 when Kaiwareman
 attacks on the Earth plain. Both block grades matched across all
 4,460 frames of these 16 replays.
+
+When the defender blocks a chase, the camera stops at contact. The
+defender slides back 48 pixels, then stands upright. A blocked charge
+or double strike moves the defender 18 pixels. The aura keeps cycling
+at full speed until two frames before the attacker straightens up.
+The surprise mark appears over the attacker for 16 frames. On a
+blocked launch the attacker flickers into view above the clouds and
+the defender turns upside down in place, as in the blocked drop.
+
+| Block | Flight action | Ground action | Frames |
+| --- | ---: | ---: | ---: |
+| Chase | 2 | 6 | 404 or 406 |
+| Charge | 9 | 10 | 314, 316 or 318 |
+| Double strike | 11 | 12 | 406, 408 or 410 |
+| Launch | — | 8 | 414, 424, 426 or 429 |
+
+Use the same positive score and grade override as for the flying kick.
+For the three pursuits use the six flight stages and four land stages.
+For the launch add King Kai’s house to the four land stages. Count up
+to the first forced blank or visible change to the next shot. All
+53,752 frames in 140 replays matched for Goku and Kaiwareman. Five of
+the 70 pairs cut away two frames earlier at one grade than at the
+other. The field test repeats these five at grade zero and checks the
+duration and frame digest of every grade-one sequence. The cut times
+are observations for this pair of fighters and input schedule.
 
 Action 3 also has two lighter outcomes. Both share the opening and
 downward pan with grade four. At grade two the camera slows as the

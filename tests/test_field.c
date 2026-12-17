@@ -3095,8 +3095,9 @@ static void test_field_battles(void) {
   CHECK(melee_move(16,true,4) == MELEE_MOVES);
   for(unsigned action = 0; action < 16; action++) {
     CHECK(melee_is_dodge(melee_move(action,false,4)));
-    for(unsigned grade = 2; grade <= 4; grade++) {
+    for(unsigned grade = 0; grade <= 4; grade++) {
       MeleeMove move = melee_move(action,true,grade);
+      CHECK(melee_is_guard(move) == (grade < 2));
       CHECK(move != MELEE_MOVES && !melee_is_dodge(move));
       if(grade < 4) CHECK(!melee_has_landing(move));
     }
@@ -3927,13 +3928,13 @@ static void test_field_battles(void) {
       CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));
     }
   }
-  /* Grade zero can shift individual scroll writes during the climb and descent.
+  /* Grade zero can shift individual scroll writes or the cut to the next scene.
    * Repeat only the traces whose reference pixels change between grades. */
   static const struct {
-    unsigned action, grade, frames, stages;
+    unsigned action, grade, stages, frames[12];
     const char *digests[12];
   } blocks[] = {
-    {13,1,279,4,{
+    {13,1,4,{279,279,279,279,277,279,279,279},{
       "138373219e61cb6f569abdef3c3680c5e3ebc59a31d701460dc6c9f75de7708a",
       "7b901436b7750c20115cd1b18688d8f99d0797a4cb77ffd626a5c39455e5a606",
       "d27ff65f18002eda25e0166ecfc50528d901971688e9e9f5c052f2a19448f3a6",
@@ -3943,7 +3944,7 @@ static void test_field_battles(void) {
       "552a18f4e0f671d6c732c49e45c3f9fdc674df8fd29537f746bbfa7702ef73c0",
       "52d822f44fa36877fc715df9499c5743707bc9d0481dbf15b8c544f7bc492471",
     }},
-    {0,1,212,6,{
+    {0,1,6,{212,212,212,212,212,212,212,212,212,212,212,212},{
       "8bc53a8d8484530faef94f859170b169dd31417555757313ef8b0eae9924f9be",
       "84ab9ec3c809e4550146e4e5cdc4304a0e14cdb37da91f00503d0b7fc0b8fae2",
       "d641553b4816c7d762e2baaf515959b678f9f6c56684b2386c633c0194d3625d",
@@ -3957,7 +3958,7 @@ static void test_field_battles(void) {
       "5a8136a188dc2db9ee76dd6aaea9375b9b1ca99d5c0574282d846b32ae9a2cfc",
       "10a5fd594bc8a96c86fc509e4bb9795449065f938b78022a86560dc8829e8914",
     }},
-    {4,1,212,4,{
+    {4,1,4,{212,212,212,212,212,212,212,212},{
       "defb90e45d2b1ec2645409a2001e264e35e490c9433f8cc4a77965457a6343ad",
       "381f992c24cff25d8831f04002279ea3f496c15711af70c596130ef47e8043ee",
       "6f28daa97733391097b17397b77575c49b409d2d03982a7216befca4b143a58b",
@@ -3967,7 +3968,7 @@ static void test_field_battles(void) {
       "3ba716b1fd23f4d8bacc57ac86867da89f3fd12f3634254fef9af47592bb8218",
       "40bcd29e4ec3218ebd360d8410b80300bbd521eac1346c9e27d21d493c998f0f",
     }},
-    {5,1,214,5,{
+    {5,1,5,{214,214,214,214,214,214,214,214,214,214},{
       "c2fabd10f3054a0be93ba0002af03c571426e58098095839bd510c2cac7342f9",
       "d8f22d8ab6ea175be2833c494069b364bda30c19c4c37450df920232745b5b24",
       "73229b297e913a0fb4a1d5a1bdd98b6c3761a1dcbd7bc25ebaa82728193061b4",
@@ -3979,7 +3980,7 @@ static void test_field_battles(void) {
       "f0716ca5807168d098e891c1bb037f9bb61992a31367de945ccb5b85d992d618",
       "c86871039d679912c4dc34b2b9755d0a9622205a8656deac9f3a42fe2f4c3bda",
     }},
-    {1,1,214,4,{
+    {1,1,4,{214,214,214,214,214,214,214,214},{
       "f254289fc926b7ca1bb4066371ecc93f074246d425551abfd657537b421fefd9",
       "19dc0c4b5a904b4316498a20f1a748f13f327d7b37ad1c41ada38196fdeae296",
       "7180049e7f9767be3f8f4643f5dafffb0439e392b481de07021f5dafea9dfdc0",
@@ -3989,7 +3990,7 @@ static void test_field_battles(void) {
       "a88197e7e9e697a2e3dbfd6d6f06971a7416eb3cc68d2859252dd4a18eb165cb",
       "d7ede7c4eb21835b4ceae2e8a497b54459137659dfafd94e5045698bb3d04168",
     }},
-    {7,1,246,5,{
+    {7,1,5,{246,246,246,246,246,246,246,246,246,246},{
       "eb592de01e7ab07ba7d9f0c037ed91253ca99b0c1cdc1f76c6b533468c9a76eb",
       "1802db828eb92ffc40ca6c5bc057fd0c6a7f12a8f87905e41f3b2517899faada",
       "de74fb91816009b38e64f762e42583b606a7f1a6adc6562b19e2a5255c5ce5d6",
@@ -4001,7 +4002,7 @@ static void test_field_battles(void) {
       "f71f78932ba7f7d7035b1a6833acd3bc2337f33bfed20f53caec8dbc9e5b0dc0",
       "cb03f53ab00853389eb8620983d49572aa5b7dee68165193be4e3fc702939a0c",
     }},
-    {5,0,214,5,{
+    {5,0,5,{214,214,214,214,214,214,214,214,214,214},{
       "19ed949acd51850d89a0ff7a4b9f615877368e0e5815122807d82c25d3fe8cd3",
       "df02ce1ab31148bc8462b7a15a5ea2480254d6924b6eb0b88204f3be280e864e",
       "b23cb33d24da5af4264b1387bb17ce9db43b7276b3c1c1318550e6c9e06574dd",
@@ -4013,7 +4014,7 @@ static void test_field_battles(void) {
       "d30ce13719895b7cdbd4ce36fa79d4bb6290974e710bff6fdba039fbb7437ab4",
       "9379926d57b8bb8265ecb718322aff5053ce62c83c2e48094349d160b62995f0",
     }},
-    {1,0,214,4,{
+    {1,0,4,{214,214,214,214,214,214,214,214},{
       NULL,
       NULL,
       NULL,
@@ -4021,6 +4022,154 @@ static void test_field_battles(void) {
       NULL,
       "81f6e592303dde42db87088310ac303252b221bcfb4be1f65329084ee9de6705",
       "cf90a1895e5f551e65022c3fb20733689b8271b4ddc2be71915e5bbbaaf412b6",
+      NULL,
+    }},
+    {2,1,6,{404,404,406,406,406,406,406,404,404,406,406,406},{
+      "ae5454adc61f6f0e704911a775e464d761e7f5bcb00da81d35e5876e9f29771a",
+      "7a38fcff6832aa4258c42373618af1b0e07f47deabcb601e9142330ff28a57d8",
+      "201c8742079a8213e1e18dfa3f27a9cee796558b5144e2a32e5840881d19f5eb",
+      "42d83c3ab33424f318449a0530d23ead8919a64bcf552d65c321ecb866ac0ae8",
+      "30a339ec38aa041cae8ab188749f0abae63c8d808e9ada2fa721c8b5847084d4",
+      "42d83c3ab33424f318449a0530d23ead8919a64bcf552d65c321ecb866ac0ae8",
+      "17bb167fecad3055e629fe7e900d4fcbd8e8117d83d941f551498a0e1ddd8a42",
+      "7d03f1d89989901bdc5e325a99903797f952dca0506444890c1b7b4530ff3780",
+      "49d2d97c131989f24c27226ef87a18ed72aeb4074cdd16c8dff6412f727083ae",
+      "80b7d8718451ae201145b95e33434e745a407ddad345cf0bf685bde9afa99f38",
+      "d05fe57b0fa8c7f2b5ff352676e49481ba28a206ca64ce13646801e2b301ee4b",
+      "80b7d8718451ae201145b95e33434e745a407ddad345cf0bf685bde9afa99f38",
+    }},
+    {6,1,4,{404,406,404,406,406,406,406,406},{
+      "196f364ae4f63ff580c7b1273cdbea36584c0d25f7eb1ebc54ab569aec9f14da",
+      "5879133ad19b9c97d0de73c5ec24fca837a2816f71c8d2c6b2d48b407e7bf2eb",
+      "364a5ce4e10a9549832c48d50edf8b343d3bb0abe9ca31346082e6cd6fa3ca0c",
+      "23dbdaab747b6e48fcb13c5310a3412a931c95f86728d992559b13a85f3cf8c9",
+      "42fb86ea16766e2221fe2fa048c2ea7123f9824c0ccef7b154e325af5fafe3c3",
+      "ac47788b9502e73dbfaca4bf99bb21e73bd97ee0a599c51b3cdca65a988cb694",
+      "d4299fe8da5ffb678f192a95de632e0db2cdffc76f28b4c3d5183d4bb12d00bd",
+      "b102f5c093823549279b8bb843f43e0a088cb280c2afc1a890239a1bc563d50f",
+    }},
+    {9,1,6,{318,318,318,318,316,318,316,316,316,314,316,316},{
+      "fbb096d80555e257507001705a0c16971173d7a99f9c2ec8bac17aebde95384d",
+      "beee8196fc3fa333a455ee465ae7d6a38973608a76f20c949029a00675f902f0",
+      "d5fa86a3949032458d6e71ce64598669f7f66f270e57e0104d6f174a60960ba6",
+      "89b609403d50971978623671caeb1415ab6f7b1dfbc1b234b2a723ed33308eea",
+      "c544175fdac0e440c87016ca9b36ea72e9812677394bd2cfb3be24e723903eeb",
+      "89b609403d50971978623671caeb1415ab6f7b1dfbc1b234b2a723ed33308eea",
+      "111ad145e33d6eb1a0f9b43b003c7df645defd3fd84eef81ea6ba80cbfea6d4b",
+      "6075b30911d9d9817f6d1338fffd14fbbd86a55db4a41e950e5628a9b27e6afc",
+      "fa415012d0c22cf8e6a00bbf580f220cf7a9d70122902bfc519b1ecc4084c437",
+      "92e991dd7d5430bebea86a063d401a3753c42766e5a44644eae9065b80c1c6f8",
+      "a85044460541cfcd9b519ba45b59b78a6abc210912d2351e6013dbfe83ac123e",
+      "2275333352d7194cf38d2bffe311ce763405949309a521c37be157af33623065",
+    }},
+    {10,1,4,{318,318,316,316,316,316,316,316},{
+      "a78cb3fc094e258076d5e114b204424089c0dfc7b4070798baff3fc7f76b433e",
+      "6288edfb9bb325f2abc8d0cbf95affc1c318f84eed36bc6181673f9877dd26c4",
+      "f516452e6e36ba5d2c5469e0be1bebef9c56bf55ab9a9233385cbeb7abf5402d",
+      "66cdc7107fe60afd00a72e6fb88a6ba2ac9b0fe79dfb903a73f07304bf3d2aea",
+      "49c1a91e198e107c51076667dd1fda402abeebdc1dd57cfd5c312fde7d2fcfb7",
+      "5e0cff1f2430a2fff4d627ac070e07feaac92e55dd41e37755724a36b55f1703",
+      "422f0c177d41c82840fbac57ed52050d49d451c3de485b27817824422fcd0f0e",
+      "cdfa43a36c221cdadfdea2f7db8ee53f22641dc19dd7af65b7c8dcc16c633567",
+    }},
+    {11,1,6,{410,410,410,410,410,410,408,408,408,408,408,408},{
+      "01c09cc67c303877ad069ad11c664b6c448848b2bceb4d030f9c3542aac3b7ba",
+      "8cec54cd536d695cdaf2ada584137d49a215cdd36e54ac5a31ff40736b1eb2dc",
+      "557a5f8d84653a0eeba231c1f43d8192e6f0ff3f74a4de9003d8a3e12de216fd",
+      "b1ecadf5622407ae51491e516cc22bcd81b2bd6d5557d366dce1f2049c0746ac",
+      "65af738c9aa9df0deb0ac3c55dc510514cac006c7d26da326bf5915117e386e8",
+      "b1ecadf5622407ae51491e516cc22bcd81b2bd6d5557d366dce1f2049c0746ac",
+      "1666f3d28dbaa013e11ae22fadd29ff0d7a1ab694f56075d573173912d4b24e6",
+      "ba2de22e78f7c0c8d0d88fa738c5a258dbff4a73f0412d9166cd8e0d895620b9",
+      "c48f04760debc65599a084e4c31a2e66408e79147cb3711e18adaaae286f7849",
+      "5b2ac4848b6643fd7a19f014181910160edf8bda38ca547b6e6897faa3841144",
+      "caed76de88ee04681e52fdbaacb02cb31aed168e896f9d48de7d856cbef9711a",
+      "5b2ac4848b6643fd7a19f014181910160edf8bda38ca547b6e6897faa3841144",
+    }},
+    {12,1,4,{408,410,410,410,408,408,408,408},{
+      "4a02a255a8325c3669b6d8fd1b776f482302e5c1692aee8c86e6e972081205b5",
+      "ad142902ac4eb92fc7f30c153b0927aa70a872c41015e6f4a241f96ff6297861",
+      "191ab4ebc9fbe436c8f9063507665995b4919d0271aafbc6f54af53ee4eb4af5",
+      "4b6b6eeef7b2ad80e1641a66198315ffe3d56775321bea99ad211c737a208207",
+      "105ba5b7b0c754f0473f9d889822dc31c9e7c08e08b49f8d5e06de0055a7f27d",
+      "d72f6b39626d6f8fc20f74db2030050370d07bbef25f72a1e901a2f312535501",
+      "857a2e9493f3d0ee9b234dbd9cbcfc9ca89f275a851c72d32fb2bf34725d711e",
+      "4891574e7cb48941a58560ab47e23db0afa4fec95b8908a54e4d987d94ccb827",
+    }},
+    {8,1,5,{429,429,429,429,429,426,424,426,426,414},{
+      "5d06ccc1e1bb02ca93f82c9e8c7ee61d4c44df6a610d6caa5aae71f6b96d005a",
+      "692f2b0b9eae0930de9c69c1a1c60ccfb0f21f8d7118af4f4145a7c3d920e749",
+      "84d1aa3aab9183faabfa86bbddd7035780a68842698e1c8fef8dd3d35481250d",
+      "e920d6dd582edf9632a24646d778b7b398a4debd8e60fafee3e2164ab93b81f5",
+      "88bb55aa333f50a89ab346282ec9a8cb6415c469e3c68e0cb4710e30025524f0",
+      "a585fdcd774678e3acbf773fe8c6fbb177b0fa2d14e8a9bad561756805ef09a0",
+      "73d16db3cc657798e90a9888befce578eccc4c5721efaf3a730dbb78872e5687",
+      "748cbde1b230a9692ad17012e31a759a1c2a8c54c98bb7d392c5e45f7417316b",
+      "bcb42bb53afaa6be0657b15fd632b242ae0fab5537281e701c893215094c623d",
+      "5f84ba6d8314ebc8df4acf4be7baaa4aebb41c19ea22435d729e58135957d06c",
+    }},
+    {2,0,6,{0,406,0,0,0,0,0,0,0,0,0,0},{
+      NULL,
+      "ee39c9ca1ec6d33fa695ab417777d01c3b91f58c2b5432a5e93bcc76be821176",
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+    }},
+    {9,0,6,{0,0,316,0,0,0,0,0,0,0,0,0},{
+      NULL,
+      NULL,
+      "d0ae66f221e59180cea89c026029cab62c3aeca906ac5d721844bb294ea48b86",
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+    }},
+    {11,0,6,{0,0,0,0,0,0,0,0,0,0,406,0},{
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      "6c7bb115a47350b5ef882de1910c7edaa59e732c83100dc1bf9345b154eccda0",
+      NULL,
+    }},
+    {12,0,4,{0,0,0,0,0,0,406,0},{
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      "f88aef22de2e81d02cce6d39a2f34aded83c41e5020e68b6f93c711ff81ff047",
+      NULL,
+    }},
+    {8,0,5,{0,0,0,0,0,424,0,0,0,0},{
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      "bba8014f988709950b3611a9b2a4b0797c08a45341afafa9665a256bd0f3e8d7",
+      NULL,
+      NULL,
+      NULL,
       NULL,
     }},
   };
@@ -4031,7 +4180,7 @@ static void test_field_battles(void) {
     CHECK(state->melee.move == melee_move(action,true,0));
     CHECK(melee_is_guard(state->melee.move));
     CHECK(!melee_has_landing(state->melee.move));
-    state->melee.grounded = action != 0 && action != 1 && action != 13;
+    state->melee.grounded = (action >= 4 && action <= 8) || action == 10 || action == 12;
     state->impactFrames = 0;
     for(unsigned j = 0; j < 2*stages; j++) {
       if(!blocks[i].digests[j]) continue;
@@ -4039,8 +4188,7 @@ static void test_field_battles(void) {
       state->melee.stage = stages <= 5 ? landStages[j%stages] : (LandingStage)(j%stages);
       CHECK(can_draw_melee(&state->melee));
       state->meleeFrames = melee_duration(&state->melee);
-      bool earlyCut = action == 13 && state->melee.enemyAttacks && state->melee.stage == EARTH_PLAIN_STAGE;
-      CHECK(state->meleeFrames == (earlyCut ? 277 : blocks[i].frames));
+      CHECK(state->meleeFrames == blocks[i].frames[j]);
       check_sequence(&game,state->meleeFrames,blocks[i].digests[j]);
       CHECK(!state->meleeFrames && !state->impactFrames);
       CHECK(!memcmp(&beforeMelee,&state->rng,sizeof beforeMelee));

@@ -94,10 +94,11 @@ can dodge upward and reappear above the clouds. From the ground,
 the camera follows the climb past the horizon, including outside
 King Kai’s house.
 
-All 16 basic attacks now have animations for misses and for hits
-at damage grades two, three and four. Nine also have block
-animations for grades zero and one. On a light
-hit, the defender slows down and turns upright. A harder flying kick
+All 16 basic attacks have animations for misses, blocks at grades
+zero and one, and hits at grades two through four. When a defender
+blocks a charge, the attacker stops short and a surprise mark appears.
+A blocked launch leaves both fighters high above the clouds.
+On a light hit, the defender slows down and turns upright. A harder flying kick
 leaves the defender shaking over the ground or high above the sea
 while the damage appears below. The fighters
 can also trade blows as they climb from the ground into the clouds.
