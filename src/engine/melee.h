@@ -22,7 +22,7 @@ typedef struct { AuraColor rush; uint8_t accent; } FighterEffects;
 extern const FighterEffects fighter_effects[SHEET_COUNT-1];
 extern const uint16_t rush_colors[AURA_COLORS][3][4];
 
-typedef enum { DOWNWARD_STRIKE, SKY_LAUNCH, SIDE_KICK, DESCENDING_STRIKE, CHASE_STRIKE, DOUBLE_STRIKE, BODY_CHARGE, DROP_STRIKE } MeleeMove;
+typedef enum { DOWNWARD_STRIKE, SKY_LAUNCH, SIDE_KICK, DESCENDING_STRIKE, CHASE_STRIKE, DOUBLE_STRIKE, BODY_CHARGE, DROP_STRIKE, FLYING_KICK } MeleeMove;
 typedef struct {
   unsigned hero, enemy;
   BattleCard heroCard, enemyCard;
@@ -30,6 +30,7 @@ typedef struct {
   bool enemyAttacks;
   LandingStage stage;
   MeleeMove move;
+  unsigned damage;
 } MeleeScene;
 
 unsigned melee_duration(const MeleeScene *scene);

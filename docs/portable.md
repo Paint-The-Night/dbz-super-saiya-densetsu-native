@@ -172,6 +172,17 @@ the cut. To check this replay, select 13 in the same four land settings.
 The field test compares all 322 frames per landscape and 325 in reverse,
 2,588 frames in total.
 
+Action 15 is a single flying kick from the ground. The camera cuts
+to the defender, who shakes briefly and holds the recoil pose. Both
+portraits remain on screen for the first frame of the switch from cards
+to the damage message. The scene ends here without a cliff or landing.
+
+For this test keep the low bit of $17D2 clear when read, then select 15
+in the four land settings. The field test compares the first 180 frames
+in each direction through the cleared message, 1,440 frames in all.
+The other controlled replays above start with the flight flag set.
+Grounded variations of those shots need separate checks.
+
 The rush palette comes from the upper half of the effect selection
 byte at $1D:95CD indexed by fighter sheet. The two Vegeta entries 75
 and 79 use gold. For a separate color check, replace $1401, $1420 and
@@ -185,7 +196,7 @@ The full frame comparisons cover Goku and Kaiwareman. Fighters with
 the required poses reuse the same timings and use their own sheet’s
 contact offsets. Their timing and the game's choice of combinations
 remain unverified. The player uses all five paired scripts across
-seven actions. The body charge skips the paired exchange.
+seven actions. The body charge and flying kick skip the paired exchange.
 
 A separate roster check confirms which offsets the game reads. In the
 Earth plains replay for action 1, replace $1441 and $1460 after frame

@@ -407,6 +407,44 @@ bool draw_drop_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
   return true;
 }
 
+/* Positions face right. The shadow stays on the line of travel while
+ * the attacker's extended leg shifts the pose a few pixels forward. */
+int kick_position(bool striking, bool reverse, unsigned tick) {
+  if(striking) {
+    if(tick < 5) return tick < 2 ? 64 : tick == 2 ? 70 : 76;
+    int step = tick < 13 ? tick-5 : tick < 15 ? tick-6 : 9;
+    return 85+9*step;
+  }
+  int time = (int)tick-reverse;
+  if(time < 35) return 184+sideways_displacement(time-21);
+  if(time < 53) return -31+9*(time-35);
+  int shake = time < 71 && (time-53)%4 < 2 ? 2 : 0;
+  return 122+(reverse ? -shake : shake);
+}
+
+bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick) {
+  if(!screen || !coast || !tiles || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
+  unsigned scroll = tick < 33u+reverse ? 256 : 352;
+  for(unsigned y = 0; y < 168; y++) {
+    LandscapeRow row = {scroll,y,scroll,(y+344)%256,false};
+    paint_landscape_row(screen,y,coast,&stages[stage],coast->shore,row);
+  }
+  for(unsigned side = 0; side < 2; side++) {
+    bool striking = side == reverse;
+    if(striking && tick >= 35u+reverse) continue;
+    unsigned fighter = side ? enemy : hero;
+    unsigned sheet = fall_sheet(fighter);
+    if(sheet >= SHEET_COUNT) return false;
+    int width = wide_shadow(sheet,fighter) ? 56 : 48;
+    int x = kick_position(striking,reverse,tick);
+    int center = (reverse ? 248-x : x)+(side ? 8 : 0);
+    if(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU) center -= 2;
+    draw_shadow(screen,tiles,center-width/2,109+fighter_layouts[fighter].anchor.y,width);
+  }
+  return true;
+}
+
 bool draw_pursuit_sky(uint8_t screen[][256][3], const ChaseTiles *coast,
                       LandingStage stage, int scroll) {
   if(!screen || !coast || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
@@ -788,7 +826,7 @@ static bool damage_message(TextPage *page, unsigned fighter, unsigned damage, un
   return true;
 }
 
-static bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
+bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
                          unsigned fastAge, bool message, bool allyTarget) {
   TextPage page = {0};

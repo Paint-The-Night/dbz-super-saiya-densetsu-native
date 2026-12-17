@@ -3025,6 +3025,7 @@ static void test_impact_art(void) {
   CHECK(!render_impact(screen,(ImpactScene){IMPACT_VIEWS,SPIN_LEFT},0));
   CHECK(!render_impact(screen,(ImpactScene){EARTH_WATER,SPIN_LEFT},IMPACT_FRAMES));
   CHECK(impact_scene(NAMEK_FIELD,SEA_CELL,8,false).view == NAMEK_WATER);
+  CHECK(impact_scene(EARTH_FIELD,LAND_CELL,15,false).view == IMPACT_VIEWS);
   CHECK(impact_scene(NAMEK_FIELD,ROCK_CELL,20,false).view == NAMEK_CLIFF);
   CHECK(impact_scene(KAI_FIELD,LAND_CELL,3,false).view == KAI_PLANET);
   CHECK(impact_scene(NO_FIELD,SEA_CELL,3,false).view == IMPACT_VIEWS);
@@ -3168,6 +3169,16 @@ static void test_field_battles(void) {
     "b6f936ebb3932f8a53282bc41640075d91d2e1d218a36888aa56630297b1ab92",
     "73fe1045c69c72befa1f3d65601930b800d6cdde6a142324ab65a031056e0909",
   };
+  static const char *const flyingDigests[] = {
+    "f704db397adb778054ad3f7be461d99d9474e477dd275893779d1de45fe307e0",
+    "c0978f461eeca4d18a20ca44292f1f5234abaf345575f1efc78cd2543be5db81",
+    "21ce808266ef33a529852d857bc8e1ff58053d814eb74e0953b2a937150fb142",
+    "b8ee4883af00e8b62b117f1e5e564806ece826a66f1dea9905dc807dd18212c1",
+    "e47fa48b984f6a3c74953a27797081bcf7b8f4e62bb397448ea2e19ffd48fe2e",
+    "eb8e6b6625231d49b2c600e6b7f78332dc5b934be761a4e8e8f8f69a28b2d6ee",
+    "8e0caebc6775df0518d4ed21aeaa5e93e707caf39ce955ccb07d55cdd54b4b64",
+    "100705e293b86eae1c2b02ed102cb244e19eece9b99fccfd65f863c0eebe1eb8",
+  };
   static const char *const doubleDigests[] = {
     "e3cbc68361f8df4ede4894bba5c8c2150c55935242a8bec594f208e9ec0f809e",
     "d64929bfa9aace301d3ecfb887409453732d3888412f88f6fffea7d3152a7529",
@@ -3193,8 +3204,10 @@ static void test_field_battles(void) {
     {CHASE_STRIKE,{331,332},4,chaseDigests},
     {BODY_CHARGE,{271,272},4,chargeDigests},
     {DROP_STRIKE,{322,325},4,dropDigests},
+    {FLYING_KICK,{180,180},4,flyingDigests},
     {DOUBLE_STRIKE,{341,341},4,doubleDigests}
   };
+  state->melee.damage = 37;
   RandomStreams beforeMelee = state->rng;
   for(unsigned i = 0; i < sizeof moves/sizeof moves[0]; i++) {
     state->melee.move = moves[i].move;
@@ -3346,6 +3359,12 @@ static void test_field_battles(void) {
                  state->melee.move == BODY_CHARGE || state->melee.move == DROP_STRIKE));
           CHECK(state->meleeFrames == melee_duration(&state->melee));
           CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
+          if(state->melee.move == FLYING_KICK) {
+            CHECK(!state->impactFrames && !state->landingFrames);
+            CHECK(state->melee.damage == state->last.damage.damage);
+            CHECK(step_field_game(&game,(FieldControls){.leave=true}));
+            CHECK(!state->meleeFrames && !state->closeUpFrames);
+          }
           exchanges++;
         }
         if(state->impactFrames) {

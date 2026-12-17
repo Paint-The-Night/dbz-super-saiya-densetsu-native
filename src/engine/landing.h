@@ -67,6 +67,9 @@ static inline unsigned drop_cut(bool reverse) { return drop_duration(reverse)-34
 int drop_displacement(unsigned tick, bool reverse);
 bool draw_drop_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                     LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick);
+int kick_position(bool striking, bool reverse, unsigned tick);
+bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick);
 bool draw_pursuit_sky(uint8_t screen[][256][3], const ChaseTiles *coast,
                       LandingStage stage, int scroll);
 bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
@@ -86,6 +89,9 @@ bool draw_cliff(uint8_t screen[][256][3], const ChaseTiles *coast, const Landing
 unsigned cliff_duration(unsigned fighter, bool allyTarget);
 unsigned landing_duration(LandingStage stage, unsigned fighter, bool allyTarget);
 bool load_landing_tiles(LandingTiles *tiles);
+bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
+                         unsigned fighter, unsigned damage, unsigned tick,
+                         unsigned fastAge, bool message, bool allyTarget);
 bool draw_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                  const TextFont *font, LandingStage stage, unsigned fighter, bool allyTarget,
                   unsigned damage, unsigned tick);

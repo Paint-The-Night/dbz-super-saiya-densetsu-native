@@ -110,51 +110,55 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
                                  game->field.player.flying,sample);
   b->impact = impact_scene(field,surface,action,sample%2 != 0);
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
-  bool cliff = cliff_impact(b->impact.view);
-  if(b->last.target < (ally ? ENEMY_SLOTS : ALLY_SLOTS)) {
-    const Terrain *map = &game->terrain.map;
-    WorldPoint position = game->field.player.position;
-    unsigned x = position.x/256, y = position.y/256;
-    if(map->indoors || x >= map->width || y >= map->height) return;
-    b->landingStage = landing_stage(b->impact.view,map->layout[y*map->width+x]);
-    unsigned fighter = ally ? battle->enemies.slots[b->last.target].type
-                            : battle->heroes[b->last.target].type;
-    unsigned duration = cliff ? cliff_duration(fighter,!ally) : landing_duration(b->landingStage,fighter,!ally);
-    if(duration && b->landingStage != LANDING_STAGES &&
-       load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&b->landing) &&
-       (!cliff || load_cliff_tiles(&b->landing.cliff))) {
-      b->allyTarget = !ally;
-      b->fallingFighter = fighter;
-      b->landingFrames = duration;
-      MeleeMove move;
-      switch(action) {
-        case 1: move = DESCENDING_STRIKE; break;
-        case 3: move = DOWNWARD_STRIKE; break;
-        case 4: move = SIDE_KICK; break;
-        case 6: move = CHASE_STRIKE; break;
-        case 8: move = SKY_LAUNCH; break;
-        case 10: move = BODY_CHARGE; break;
-        case 12: move = DOUBLE_STRIKE; break;
-        case 13: move = DROP_STRIKE; break;
-        default: return;
-      }
-      if(move == SKY_LAUNCH || b->landingStage < KAI_HOUSE_STAGE) {
-        unsigned player = ally ? actor.slot : b->last.target;
-        unsigned opponent = ally ? b->last.target : actor.slot;
-        const Hero *hero = &battle->heroes[player];
-        const Enemy *enemy = &battle->enemies.slots[opponent];
-        b->melee = (MeleeScene){
-          .move=move,
-          .hero=hero->type, .enemy=enemy->type, .enemyAttacks=!ally, .stage=b->landingStage,
-          .heroCard=battle->round.allies[player].card,
-          .enemyCard=battle->round.enemies[opponent].card,
-          .hp=health->allies[player], .ki=hero->ki, .power=hero->power,
-          .enemyHp=health->opponents[opponent], .enemyMaxHp=enemy->maxHp
-        };
-        if(can_draw_melee(&b->melee)) b->meleeFrames = melee_duration(&b->melee);
-      }
-    }
+  if(b->last.target >= (ally ? ENEMY_SLOTS : ALLY_SLOTS)) return;
+  const Terrain *map = &game->terrain.map;
+  WorldPoint position = game->field.player.position;
+  unsigned x = position.x/256, y = position.y/256;
+  if(map->indoors || x >= map->width || y >= map->height) return;
+
+  /* A flying kick ends on the battlefield. Its damage panel replaces
+   * the cards without a camera dive or separate landing sequence. */
+  bool kick = action == 15 && (field == EARTH_FIELD || field == NAMEK_FIELD);
+  ImpactView view = kick ? (field == EARTH_FIELD ? EARTH_LAND : NAMEK_LAND) : b->impact.view;
+  if(view == IMPACT_VIEWS) return;
+  b->landingStage = landing_stage(view,map->layout[y*map->width+x]);
+  if(b->landingStage == LANDING_STAGES || !load_chase_tiles(&game->pursuit.tiles) ||
+     !load_landing_tiles(&b->landing)) return;
+  unsigned player = ally ? actor.slot : b->last.target;
+  unsigned opponent = ally ? b->last.target : actor.slot;
+  const Hero *hero = &battle->heroes[player];
+  const Enemy *enemy = &battle->enemies.slots[opponent];
+  b->allyTarget = !ally;
+  if(!kick) {
+    bool cliff = cliff_impact(view);
+    if(cliff && !load_cliff_tiles(&b->landing.cliff)) return;
+    unsigned fighter = ally ? enemy->type : hero->type;
+    b->fallingFighter = fighter;
+    b->landingFrames = cliff ? cliff_duration(fighter,!ally) : landing_duration(b->landingStage,fighter,!ally);
+    if(!b->landingFrames) return;
   }
+  MeleeMove move;
+  switch(action) {
+    case 1: move = DESCENDING_STRIKE; break;
+    case 3: move = DOWNWARD_STRIKE; break;
+    case 4: move = SIDE_KICK; break;
+    case 6: move = CHASE_STRIKE; break;
+    case 8: move = SKY_LAUNCH; break;
+    case 10: move = BODY_CHARGE; break;
+    case 12: move = DOUBLE_STRIKE; break;
+    case 13: move = DROP_STRIKE; break;
+    case 15: move = FLYING_KICK; break;
+    default: return;
+  }
+  b->melee = (MeleeScene){
+    .move=move, .damage=b->last.damage.damage,
+    .hero=hero->type, .enemy=enemy->type, .enemyAttacks=!ally, .stage=b->landingStage,
+    .heroCard=battle->round.allies[player].card,
+    .enemyCard=battle->round.enemies[opponent].card,
+    .hp=health->allies[player], .ki=hero->ki, .power=hero->power,
+    .enemyHp=health->opponents[opponent], .enemyMaxHp=enemy->maxHp
+  };
+  if(can_draw_melee(&b->melee)) b->meleeFrames = melee_duration(&b->melee);
 }
 
 static bool execute_turn(FieldGame *game) {

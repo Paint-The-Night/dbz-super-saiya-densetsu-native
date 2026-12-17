@@ -122,7 +122,7 @@ ImpactScene impact_scene(BattleField field, BattleSurface surface, unsigned acti
       if(field == NAMEK_FIELD) view = surface == SEA_CELL ? NAMEK_WATER : NAMEK_LAND;
       return (ImpactScene){view,left ? SPIN_LEFT : SPIN_RIGHT};
     }
-    case 1: case 4: case 6: case 10: case 12: case 13: case 15: case 20:
+    case 1: case 4: case 6: case 10: case 12: case 13: case 20:
       return (ImpactScene){field == NAMEK_FIELD ? NAMEK_CLIFF : EARTH_CLIFF,STRAIGHT_DOWN};
     default: return none;
   }

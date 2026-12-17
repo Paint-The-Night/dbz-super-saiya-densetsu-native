@@ -84,7 +84,8 @@ Press F outdoors and fly north for a random encounter. Choose a hero,
 then a card, then the indicated technique or target. Press Z to advance
 through the turns and return to the field. On Earth and Namek, a heavy
 strike can knock a fighter straight down or send them sideways into
-a cliff. In one combination the fighters descend together and their
+a cliff. A flying kick can leave the defender shaking just above the
+ground while the damage appears below. In one combination the fighters descend together and their
 shadows grow as they near the ground. Longer attacks can send a fighter
 chasing an opponent through the clouds or rushing back for a second
 hit in a flashing gold, blue or violet aura. In a body charge the attacker
