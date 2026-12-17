@@ -19,6 +19,7 @@ bool enter_battle_region(FieldGame *game) {
 }
 
 static void clear_animations(FieldBattle *battle) {
+  battle->introFrames = 0;
   battle->meleeFrames = battle->impactFrames = battle->landingFrames = 0;
   battle->closeUpFrames = battle->rushFrames = battle->counterFrames = 0;
 }
@@ -163,8 +164,8 @@ static void queue_impact(FieldGame *game, unsigned spinRoll, const StartingHealt
     .cameraOffset=offset, .groupKick=groupKick,
     .move=move, .powerStrike=action == 19 || action == 20, .grade=grade, .damage=b->last.damage.damage, .grounded=!game->field.player.flying,
     .hero=hero->type, .enemy=enemy->type, .enemyAttacks=!ally, .stage=b->landingStage,
-    .heroCard=battle->round.allies[player].card,
-    .enemyCard=battle->round.enemies[opponent].card,
+    .heroCard=ally ? b->last.accuracy.attacker.card : b->last.accuracy.target.card,
+    .enemyCard=ally ? b->last.accuracy.target.card : b->last.accuracy.attacker.card,
     .hp=health->allies[player], .ki=hero->ki, .power=hero->power,
     .enemyHp=health->opponents[opponent], .enemyMaxHp=enemy->maxHp
   };
@@ -182,6 +183,40 @@ static void queue_impact(FieldGame *game, unsigned spinRoll, const StartingHealt
     b->counter.defeated = b->last.reactionHit.defeated;
     if(can_draw_melee(&b->counter)) b->counterFrames = counter_duration(&b->counter);
   }
+}
+
+/* Group attacks keep the camera running across targets. Techniques
+ * with a solo transformation have their own scene. */
+static void queue_intro(FieldGame *game) {
+  FieldBattle *b = &game->battle;
+  if(!b->resolved || b->encounter.nextTarget != 1) return;
+  if(b->meleeFrames) {
+    if(b->melee.groupKick || b->melee.stage >= KAI_HOUSE_STAGE) return;
+  } else {
+    const AttackPanel *panel = &b->attackPanel;
+    if(!b->last.move.id || !panel->line || panel->line == 14 ||
+       game->building >= 0 || game->objects.map >= MAP_COUNT ||
+       gravity_group(b->encounter.group) || b->encounter.targets.count > 1) return;
+    unsigned pair[] = {panel->actor,panel->target};
+    for(unsigned i = 0; i < 2; i++) {
+      if(pair[i] >= REV1_ENEMIES) return;
+      FighterSprite sprite = fighter_sprites[pair[i]];
+      if(!sprite.colors || !fighter_pose_layout(sprite.sheet,5)) return;
+    }
+    const Terrain *map = &game->terrain.map;
+    WorldPoint position = game->field.player.position;
+    unsigned x = position.x/256, y = position.y/256;
+    if(map->indoors || x >= map->width || y >= map->height) return;
+    BattleField field = battleFields[game->objects.map];
+    bool sea = battle_surface(map,position) == SEA_CELL;
+    if(field != EARTH_FIELD && field != NAMEK_FIELD) return;
+    ImpactView view = field == EARTH_FIELD ? (sea ? EARTH_WATER : EARTH_LAND)
+                                           : (sea ? NAMEK_WATER : NAMEK_LAND);
+    b->landingStage = landing_stage(view,map->layout[y*map->width+x]);
+    if(b->landingStage >= KAI_HOUSE_STAGE || !load_chase_tiles(&game->pursuit.tiles) ||
+       !load_landing_tiles(&b->landing)) return;
+  }
+  b->introFrames = attack_intro_duration(b->attackPanel);
 }
 
 static bool execute_turn(FieldGame *game) {
@@ -215,6 +250,7 @@ static bool execute_turn(FieldGame *game) {
   /* The spin is selected later at contact. Until the animation wait
    * loop runs, the effect sample approximates that separate draw. */
   queue_impact(game,input.effect,&health);
+  queue_intro(game);
   /* $05:8BA4 sends the attacking fighter to the close-up on a follow-up.
    * Actions $51, $36 and $37 take separate animation paths. */
   unsigned action = b->last.move.id ? b->last.move.id+0x1f : 0;
@@ -240,7 +276,13 @@ static bool execute_turn(FieldGame *game) {
 
 /* Only the visible shot accepts input. Preserve its current frame
  * when the faster printer shortens the remaining time. */
-static bool accelerate_message(FieldBattle *b) {
+static bool accelerate_message(FieldBattle *b, unsigned now) {
+  if(b->introFrames) {
+    unsigned tick = now-b->attackStart;
+    if(!accelerate_attack_panel(&b->attackPanel,tick)) return false;
+    b->introFrames = attack_intro_duration(b->attackPanel)-tick;
+    return true;
+  }
   if(b->meleeFrames) {
     unsigned tick = melee_duration(&b->melee)-b->meleeFrames+1;
     if(!accelerate_kick_message(&b->melee,tick)) return false;
@@ -269,9 +311,11 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   game->tick++;
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
-  if(b->meleeFrames || b->impactFrames || b->landingFrames || b->closeUpFrames || b->rushFrames || b->counterFrames) {
-    if(controls.interact && !controls.leave && accelerate_message(b)) return true;
+  if(b->introFrames || b->meleeFrames || b->impactFrames || b->landingFrames ||
+     b->closeUpFrames || b->rushFrames || b->counterFrames) {
+    if(controls.interact && !controls.leave && accelerate_message(b,game->tick)) return true;
     if(controls.interact || controls.leave) clear_animations(b);
+    else if(b->introFrames) b->introFrames--;
     else if(b->meleeFrames) b->meleeFrames--;
     else if(b->impactFrames) b->impactFrames--;
     else if(b->landingFrames) b->landingFrames--;

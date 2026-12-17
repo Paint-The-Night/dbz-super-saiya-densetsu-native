@@ -208,6 +208,10 @@ static void paint_panel(FieldScreen screen, const BattleImage *image, unsigned l
 static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
+  if(b->introFrames)
+    return draw_attack_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
+                             !game->field.player.flying,b->attackPanel,game->tick-b->attackStart,
+                             b->meleeFrames && b->introFrames <= ATTACK_WINDOW_CLEAR);
   if(b->meleeFrames)
     return draw_melee(screen,&game->pursuit.tiles,&b->landing,&game->font,&b->melee,
                       melee_duration(&b->melee)-b->meleeFrames);
@@ -320,7 +324,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
    * announcement in the card area while waiting for confirmation. */
   const TurnResult *t = &b->last;
   if(b->resolved && !entering && t->move.id && t->announcement)
-    return draw_attack_panel(screen,&game->font,b->attackPanel,game->tick-b->attackStart);
+    return draw_attack_panel(screen,&game->font,b->attackPanel,game->tick-b->attackStart,false);
   return true;
 }
 

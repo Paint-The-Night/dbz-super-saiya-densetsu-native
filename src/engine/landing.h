@@ -151,9 +151,11 @@ typedef struct {
   bool ally;
   unsigned confirmTick; /* First frame of faster printing, zero for normal speed. */
 } AttackPanel;
+enum { ATTACK_WINDOW_CLEAR = 14 };
+unsigned attack_intro_duration(AttackPanel panel);
 bool accelerate_attack_panel(AttackPanel *panel, unsigned tick);
 bool draw_attack_panel(uint8_t screen[][256][3], const TextFont *font,
-                       AttackPanel panel, unsigned tick);
+                       AttackPanel panel, unsigned tick, bool clearText);
 unsigned result_message_frames(unsigned fighter, unsigned damage, bool dodge, unsigned fast);
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,

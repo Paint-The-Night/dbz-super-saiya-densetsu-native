@@ -254,7 +254,7 @@ the move name and uses line 182. Releasing uses line 16 or, at five
 charges, 183. For encounters starting in form $3A, callers can provide
 the earlier Kaioken factor in `Encounter.boostFactor`.
 
-The portable player prints technique text on the result screen. With
+The portable player prints technique text in the battle window. With
 the opening of the text box as frame zero, both portraits normally
 appear on frame 13. Gathering energy brings Goku in on frame 5.
 Kaioken shows only Goku, starting on frame 11. Its text begins on
@@ -271,16 +271,41 @@ Each pair compares an input run and a no-input control after frame
 4337. Run the original 32-frame confirm cadence, a single press on
 4394 (4373 for Kaioken), then a held button starting at 4341.
 All 4,200 panel frames match. These checks isolate the text window.
-The upper scene, other fighter timings and the transition to the
-strike still need verification. The basic attack line is tested in
-isolation while the field player still opens directly on the melee.
+The field player now opens single-target melee and paired techniques
+on Earth and Namek with both fighters in the scene. Group attacks
+and King Kai's planet still use the previous entry path. Solo Kaioken
+uses the result screen. Techniques currently return to the result
+screen after the introduction, pending their individual animations.
+
+#### Entering the combat view
+
+The opening starts with ten frames of sky. The scenery appears before
+the fighters. At frame 13 the game reveals one in four columns of each
+fighter's ready pose. It changes the visible columns every three frames
+until frame 52 when both fighters and their ground shadows appear in
+full. A basic attack keeps the message for 60 frames after printing,
+then clears the window for 14 frames before the two cards appear.
+
+The field test covers 2,625 full airborne frames and 2,031 full ground
+frames. Use the six action 3 landscapes below and the four land settings
+with bit zero of $17D2 clear on reads. On the Earth sea and plains
+also try the following variations at $05:AA84 on frame 4340.
+
+- Set bit zero of $14C2 to give Kaiwareman the attack.
+- Set the attacker's suit at $1416 or $1456 to 4 for the plain line.
+
+Run each setup with and without confirm during printing. A separate
+test joins the original 142-frame Earth sea introduction to the
+212-frame downward strike. It checks every pixel of frames 4340–4693
+in one run through the player, including the card switch at 4482.
+Other fighter pairs and their text timings still need comparison.
 
 The ROM tests compare 8,192 basic selections and 5,460 combinations
 of move, fighter, side and charge state. The route test checks the
 factor and held card through release. The battle tests exercise the
 Japanese panel with all 105 fighters and 64 nonzero move indices.
 When a repeat turn draws a fresh card, the field player bases the
-completed strike's animation on its saved attack rank.
+completed strike's animation and both displayed cards on the saved strike.
 
 #### Group attacks
 

@@ -1182,6 +1182,17 @@ static unsigned attack_text_age(unsigned line, unsigned tick) {
   return age >= 9 ? 8 : age;
 }
 
+/* The paired introduction holds the printed line for one second.
+ * Basic attacks then show an empty window until the cards arrive. */
+unsigned attack_intro_duration(AttackPanel panel) {
+  TextPage page = {0};
+  unsigned start = attack_text_start(panel.line);
+  unsigned lead = attack_text_age(panel.line,start);
+  unsigned fast = panel.confirmTick < start ? UINT32_MAX : panel.confirmTick-start+lead;
+  unsigned duration = battle_message(&page,panel.line,panel.actor,panel.target,panel.factor,0,fast);
+  return duration ? start-lead+duration+60+ATTACK_WINDOW_CLEAR : 0;
+}
+
 bool accelerate_attack_panel(AttackPanel *panel, unsigned tick) {
   if(panel->confirmTick || tick < attack_text_start(panel->line)) return false;
   TextPage page = {0};
@@ -1193,19 +1204,16 @@ bool accelerate_attack_panel(AttackPanel *panel, unsigned tick) {
 }
 
 bool draw_attack_panel(uint8_t screen[][256][3], const TextFont *font,
-                       AttackPanel panel, unsigned tick) {
+                       AttackPanel panel, unsigned tick, bool clearText) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
   bool solo = panel.line == 14;
   bool gathering = panel.line == 182;
   unsigned start = attack_text_start(panel.line);
-  if(tick >= start) {
+  if(!clearText && tick >= start) {
     unsigned age = attack_text_age(panel.line,tick);
     unsigned fast = UINT32_MAX;
-    if(panel.confirmTick >= start) {
-      fast = panel.confirmTick-start;
-      if(!solo) fast += attack_text_age(panel.line,start);
-    }
+    if(panel.confirmTick >= start) fast = panel.confirmTick-start+attack_text_age(panel.line,start);
     if(!battle_message(&page,panel.line,panel.actor,panel.target,panel.factor,age,fast)) return false;
   }
   unsigned arrival = solo ? 11 : gathering ? 5 : 13;

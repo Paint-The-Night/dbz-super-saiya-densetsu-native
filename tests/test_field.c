@@ -2929,6 +2929,66 @@ static void check_sequence(FieldGame *game, unsigned frames, const char *expecte
   check_sequence_input(game,frames,0,expected);
 }
 
+/* One uninterrupted run from frame 4340 through 4693. Confirm
+ * during printing changes the duration without consuming a roll. */
+static void test_attack_transition(void) {
+  static FieldGame game;
+  CHECK(start_field_game(&game));
+  FieldBattle *b = &game.battle;
+  CHECK(load_chase_tiles(&game.pursuit.tiles) && load_landing_tiles(&b->landing));
+  game.field.player.flying = true;
+  b->encounter.phase = TAKING_TURNS;
+  b->attackPanel = (AttackPanel){KI_RISE,F_GOKU,F_KAIWAREMAN,0,true,0};
+  b->attackStart = game.tick;
+  b->introFrames = attack_intro_duration(b->attackPanel);
+  b->melee = (MeleeScene){.hero=F_GOKU,.enemy=F_KAIWAREMAN,.heroCard={5,5,1},
+    .enemyCard={1,2,4},.hp=80,.ki=12,.power=416,.enemyHp=45,.enemyMaxHp=45,
+    .move=DOWNWARD_STRIKE,.stage=EARTH_SEA_STAGE,.grade=4,.damage=37};
+  b->meleeFrames = melee_duration(&b->melee);
+  RandomStreams rolls = b->rng;
+  check_sequence_input(&game,354,56,"13a534d4e03466ded23cec38b6b8683299f61d1edca3770b217f55add83567b0");
+  CHECK(!b->introFrames && !b->meleeFrames && !memcmp(&rolls,&b->rng,sizeof rolls));
+}
+
+/* Goku and Kaiwareman, from the empty sky to the card transition.
+ * Compare both speeds, both directions and both plain and boosted text. */
+static void test_attack_intro(void) {
+  static FieldScreen screen;
+  static LandingTiles landing;
+  static ChaseTiles coast;
+  static uint8_t hashes[2625*64+1];
+  TextFont font;
+  CHECK(load_chase_tiles(&coast) && load_landing_tiles(&landing) && load_text_font(&font));
+  for(unsigned ground = 0; ground < 2; ground++) {
+    unsigned offset = 0;
+    for(unsigned i = 0; i < 18; i++) {
+      if(ground && i >= 8 && i < 12) continue;
+      LandingStage stage = i < 8 ? (ground ? EARTH_PLAIN_STAGE : EARTH_SEA_STAGE) : i/2-3;
+      bool enemy = i/2 == 1 || i/2 == 3;
+      bool plain = i >= 2 && i < 8;
+      AttackPanel panel = {plain ? 0 : KI_RISE,enemy ? F_KAIWAREMAN : F_GOKU,
+                           enemy ? F_GOKU : F_KAIWAREMAN,0,!enemy,0};
+      unsigned frames = attack_intro_duration(panel);
+      CHECK(frames == (plain ? 144 : 155));
+      for(unsigned tick = 0; tick < frames; tick++) {
+        if(!(i%2) && tick == 56) {
+          CHECK(accelerate_attack_panel(&panel,tick));
+          frames = attack_intro_duration(panel);
+          CHECK(frames == (plain ? 137 : 142));
+        }
+        CHECK(draw_attack_intro(screen,&coast,&landing,&font,stage,ground,panel,tick,
+                                tick+ATTACK_WINDOW_CLEAR >= frames));
+        dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+offset);
+        offset += 64;
+      }
+    }
+    char digest[65];
+    dbz_sha256(hashes,offset,digest);
+    CHECK(!strcmp(digest,ground ? "f0bc4dca64158676977dfa639d8b49be0af52742227851dfaf167e7b712ff2a8"
+                                : "ada370285902cb86bbe4b5b234742d80553bfcc6392546577a4fdb3dd6a0af1c"));
+  }
+}
+
 /* First hundred panel frames starting at 4340 of follow-up.inputs.
  * Compare two confirm timings, no input and an early held button. */
 static void test_attack_text(void) {
@@ -2949,7 +3009,7 @@ static void test_attack_text(void) {
       unsigned press = run == 0 ? 56 : run == 1 ? (i == 4 ? 33 : 54) : 1;
       for(unsigned tick = 0; tick < 100; tick++) {
         if(!(i%2) && tick == press) accelerate_attack_panel(&panel,tick);
-        CHECK(draw_attack_panel(screen,&font,panel,tick));
+        CHECK(draw_attack_panel(screen,&font,panel,tick,false));
         dbz_sha256(&screen[168][0][0],72*sizeof screen[0],(char *)hashes+offset);
         offset += 64;
       }
@@ -4788,6 +4848,12 @@ static void test_field_battles(void) {
                  state->melee.move == CHASE_STRIKE || state->melee.move == DOUBLE_STRIKE ||
                  state->melee.move == BODY_CHARGE || state->melee.move == DROP_STRIKE));
           CHECK(state->meleeFrames == melee_duration(&state->melee));
+          CHECK(state->melee.heroCard.attack == (state->allyTarget ? turn->accuracy.target.card.attack :
+                                                                    turn->accuracy.attacker.card.attack));
+          CHECK(state->melee.enemyCard.attack == (state->allyTarget ? turn->accuracy.attacker.card.attack :
+                                                                     turn->accuracy.target.card.attack));
+          if(!state->melee.groupKick && state->melee.stage < KAI_HOUSE_STAGE)
+            CHECK(state->introFrames == attack_intro_duration(state->attackPanel));
           CHECK(state->melee.enemyAttacks == state->allyTarget && render_field_game(&game,screen));
           CHECK(melee_is_dodge(state->melee.move) == !state->last.score);
           CHECK(melee_is_guard(state->melee.move) == (state->last.score && state->last.damage.grade < 2));
@@ -4819,7 +4885,7 @@ static void test_field_battles(void) {
             memcpy(&snapshot,fight,sizeof snapshot);
             RandomStreams rolls = state->rng;
             if(queued) combinations++;
-            unsigned melee = state->meleeFrames;
+            unsigned melee = state->introFrames+state->meleeFrames;
             for(unsigned tick = 0; tick < melee; tick++)
               CHECK(step_field_game(&game,(FieldControls){0}));
             CHECK(!state->meleeFrames && state->impactFrames == IMPACT_FRAMES);
@@ -4977,6 +5043,8 @@ int main(void) {
   test_field_training();
   test_field_shop();
   test_field_recovery();
+  test_attack_transition();
+  test_attack_intro();
   test_attack_text();
   test_follow_up_art();
   test_melee_panel();

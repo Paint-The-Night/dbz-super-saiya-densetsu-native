@@ -79,6 +79,9 @@ bool accelerate_counter_message(MeleeScene *scene, unsigned tick);
 unsigned counter_duration(const MeleeScene *scene);
 bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                   const TextFont *font, const MeleeScene *scene, unsigned tick);
+bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
+                       const LandingTiles *landing, const TextFont *font, LandingStage stage,
+                       bool grounded, AttackPanel panel, unsigned tick, bool clearText);
 bool can_draw_melee(const MeleeScene *scene);
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick);

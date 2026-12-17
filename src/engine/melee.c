@@ -1043,6 +1043,34 @@ static bool status_portraits(uint8_t screen[][256][3], const MeleeScene *s) {
   return true;
 }
 
+/* The pair materializes in four interleaved sets of sprite columns.
+ * Poses stay fixed until the cards replace the announcement. */
+bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
+                       const LandingTiles *landing, const TextFont *font, LandingStage stage,
+                       bool grounded, AttackPanel panel, unsigned tick, bool clearText) {
+  if(!screen || !tiles || !font || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
+  if(tick < 10) {
+    unsigned sky = stage == EARTH_SEA_STAGE || stage == EARTH_PLAIN_STAGE
+                   ? coastalSkyColors[0] : skyColors[0];
+    for(unsigned y = 0; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],y ? sky : 0);
+  } else if(!draw_retreat_view(screen,tiles,landing,stage,grounded,false)) return false;
+  if(tick >= 13) {
+    unsigned phase = (tick-13)/3;
+    unsigned hero = panel.ally ? panel.actor : panel.target;
+    unsigned enemy = panel.ally ? panel.target : panel.actor;
+    static const unsigned columns[] = {2,0,10,0,10,0,10,5,10,5,10,15,10};
+    unsigned mask = phase < COUNT(columns) ? columns[phase] : 15;
+    if(grounded && tick >= 52) {
+      ground_shadow(screen,landing,hero,false,false,64,0);
+      ground_shadow(screen,landing,enemy,true,false,184,0);
+    }
+    if(!paint_pose(screen,enemy,5,184,113,true,false,false,phase ? mask : 8) ||
+       !paint_pose(screen,hero,5,64,113,false,false,false,mask)) return false;
+  }
+  return draw_attack_panel(screen,font,panel,tick,clearText);
+}
+
 static bool status_panel(uint8_t screen[][256][3], const TextFont *font, const MeleeScene *s) {
   Panel page;
   for(unsigned y = 0; y < 8; y++)
