@@ -823,6 +823,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   strike.halveDefense = out->move.id == 0x21;
   strike.weakenDefense = out->move.id &&
     (target->kind == GROUP_DISABLE || target->kind == HIT_DISABLE);
+  out->actionRoll = rng->first;
   out->accuracy = (Accuracy){
     .attacker=strike.attacker, .target=strike.target, .attackNumber=strike.attackNumber,
     .forced=b->raditz.phase == RADITZ_HELD,

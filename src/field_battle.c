@@ -100,7 +100,7 @@ typedef struct {
   uint16_t allies[ALLY_SLOTS], opponents[ENEMY_SLOTS];
 } StartingHealth;
 
-static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth *health) {
+static void queue_impact(FieldGame *game, unsigned spinRoll, const StartingHealth *health) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
   Turn actor = b->last.actor;
@@ -112,13 +112,15 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   bool ally = actor.side == ALLY_TURN;
   unsigned level = ally ? battle->heroes[actor.slot].level : battle->enemies.slots[actor.slot].level;
   const Initiative *turn = ally ? &battle->round.allies[actor.slot] : &battle->round.enemies[actor.slot];
-  unsigned action = basic_action(field,surface,level,turn->card.attack,
-                                 game->field.player.flying,sample);
+  bool flying = game->field.player.flying;
+  unsigned base = basic_action(field,surface,level,turn->card.attack,flying,b->last.actionRoll);
+  b->basicAction = finish_basic_action(base,flying,false,&b->last.accuracy,b->last.actionRoll);
+  unsigned action = b->basicAction;
   unsigned grade = b->last.damage.grade;
   bool heavy = b->last.score && grade == 4;
   MeleeMove move = melee_move(action,b->last.score != 0,grade);
   if(move == MELEE_MOVES) return;
-  b->impact = heavy ? impact_scene(field,surface,action,sample%2 != 0)
+  b->impact = heavy && melee_has_landing(move) ? impact_scene(field,surface,action,spinRoll%2 != 0)
                     : (ImpactScene){IMPACT_VIEWS,STRAIGHT_DOWN};
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
   if(b->last.target >= (ally ? ENEMY_SLOTS : ALLY_SLOTS)) return;
@@ -153,7 +155,7 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
     if(!b->landingFrames) return;
   }
   b->melee = (MeleeScene){
-    .move=move, .grade=grade, .damage=b->last.damage.damage, .grounded=!game->field.player.flying,
+    .move=move, .powerStrike=action == 19 || action == 20, .grade=grade, .damage=b->last.damage.damage, .grounded=!game->field.player.flying,
     .hero=hero->type, .enemy=enemy->type, .enemyAttacks=!ally, .stage=b->landingStage,
     .heroCard=battle->round.allies[player].card,
     .enemyCard=battle->round.enemies[opponent].card,
@@ -167,6 +169,7 @@ static void queue_impact(FieldGame *game, unsigned sample, const StartingHealth 
   if(b->last.countered) {
     b->counter = b->melee;
     b->counter.enemyAttacks = ally;
+    b->counter.powerStrike = false;
     b->counter.grade = b->last.reactionDamage.grade;
     b->counter.move = melee_move(0,true,b->counter.grade);
     b->counter.damage = b->last.reactionDamage.damage;
@@ -200,6 +203,8 @@ static bool execute_turn(FieldGame *game) {
   if(b->encounter.phase == BODY_CHANGED &&
      !load_enemy_art(&b->art[0], b->encounter.enemies.slots[0].type)) return false;
   b->resolved = b->last.actor.side != ROUND_OVER;
+  /* The spin is selected later at contact. Until the animation wait
+   * loop runs, the effect sample approximates that separate draw. */
   queue_impact(game,input.effect,&health);
   /* $05:8BA4 sends the attacking fighter to the close-up on a follow-up.
    * Actions $51, $36 and $37 take separate animation paths. */

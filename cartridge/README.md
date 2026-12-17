@@ -153,11 +153,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
 | $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
 | $05:AC03–AC25 | 02AC03–02AC25 | 35 | raditz.s, prepare Goku’s hold |
+| $05:AF59–B009 | 02AF59–02B009 | 177 | reactions.s, select a basic attack and apply overrides |
 | $05:B572–B593 | 02B572–02B593 | 34 | reactions.s, fighter type and school bonus eligibility |
 | $05:B5E3–B654 | 02B5E3–02B654 | 114 | reactions.s, hit score and accuracy retry |
 | $05:B6B2–B75F | 02B6B2–02B75F | 174 | reactions.s, select both fighters, apply the school bonus and compare power |
 | $05:B789–B7AB | 02B789–02B7AB | 35 | reactions.s, attack and defense thresholds and rank conversion |
 | $05:B9D3–BA03 | 02B9D3–02BA03 | 49 | raditz.s, adjust impact against Raditz |
+| $05:BA04–BA8A | 02BA04–02BA8A | 135 | reactions.s, roll for a dash punch using both fighters’ effective power |
 | $05:BA8B–BB68 | 02BA8B–02BB68 | 222 | reactions.s, decide whether the attacker strikes again and select accuracy |
 | $05:BBAF–BBBB | 02BBAF–02BBBB | 13 | reactions.s, look up the basic move |
 | $05:BBF1–BC5A | 02BBF1–02BC5A | 106 | reactions.s, decide whether the defender counters and exchange sides |
@@ -299,7 +301,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 7,234 bytes of assembled code and local tables, 60
+The output contains 7,546 bytes of assembled code and local tables, 60
 header and vector bytes, and 613,375 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

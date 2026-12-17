@@ -40,6 +40,8 @@ typedef struct BattleCheck {
   KiState kiState;
   unsigned initialKi, kiAddress, charges, kiSpent;
   bool charging, kiReset;
+  unsigned basicActions, expectedAction;
+  bool choosingAction;
   unsigned exchangeSite, accuracyChecks, followUps, counters;
   uint8_t score, exchangeFlags, effectFlags;
   DamageRoll roll;

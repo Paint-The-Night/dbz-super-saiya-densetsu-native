@@ -115,6 +115,9 @@ typedef struct {
   bool forced, targetDisabled, openingAdvantage;
 } Accuracy;
 
+/* Number of successful rolls out of four at $05:BA04. */
+unsigned power_attack_chance(const Fighter *attacker, const Fighter *defender);
+unsigned finish_basic_action(unsigned base, bool flying, bool kick, const Accuracy *attack, uint16_t roll);
 uint8_t hit_score(const Accuracy *attack, uint16_t roll);
 
 typedef struct {

@@ -186,6 +186,7 @@
         "enemy_retreats": 0,
         "round_move_checks": 1,
         "initiative_checks": 1,
+        "basic_action_checks": 1,
         "accuracy_checks": 1,
         "follow_up_checks": 1,
         "counter_checks": 0,

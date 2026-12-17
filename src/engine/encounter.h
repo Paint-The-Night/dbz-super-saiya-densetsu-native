@@ -92,6 +92,7 @@ typedef struct {
   ResolvedMove move;
   ChargeEffect charge;
   bool transformed, restoredBaseForm;
+  uint16_t actionRoll; /* First stream after selecting the target. */
   Accuracy accuracy;
   uint8_t score;
   DamageRoll damage;

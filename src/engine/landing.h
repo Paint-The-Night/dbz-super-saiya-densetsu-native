@@ -110,7 +110,7 @@ bool draw_pursuit_rise(uint8_t screen[][256][3], const ChaseTiles *coast, Landin
                        bool reverse, int time);
 bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse,
-                     unsigned tick, unsigned jump, bool launch, bool kickRun, unsigned run);
+                     unsigned tick, unsigned jump, bool launch, bool kickRun, bool powerStrike, unsigned run);
 bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick, bool shortLanding);
 

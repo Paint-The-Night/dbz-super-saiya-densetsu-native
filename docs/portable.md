@@ -172,11 +172,54 @@ also checks that skipping a queued counter preserves the resolved
 battle and random streams. Other pairs, landscapes and input timing
 still need comparisons.
 
+#### Selecting a basic attack
+
 The portable player handles all 16 basic attacks on a miss, a block
 at grade zero or one, and a hit at grade two, three or four. Actions 14 and 15 share a kick with different
-backgrounds. The comparisons below cover individual shots, with the
-action and landscape set explicitly in most replays. Timing between
-shots and action selection during normal play still need verification.
+backgrounds. Actions 19 and 20 use the same approach with a punch.
+The attacker switches to pose seven on the sixth frame. In a dodge
+from the ground the sky scroll changes one scanline sooner.
+
+At $05:AF89 the game combines a six-level band with the card’s attack
+rank. Over water it takes the first airborne variant. On land it
+selects an airborne or grounded pair and checks the high bit of the
+random byte. King Kai’s planet uses the two low bits directly. At
+$05:AF59 the enclosing routine can replace the result with a forced
+kick or check both fighters’ effective power. The power check reuses
+the two low bits from the same draw. For ordinary positive power
+values the attacker needs at least twice the defender’s power and
+a roll of zero out of four to substitute a punch. The cartridge
+preserves 24-bit overflow behavior at extreme values.
+
+The ROM test compares the base selector in 64,000 cases and checks
+8,192 power comparisons and final decisions. The live verifier counts
+completed selections in `basic_action_checks`. It checks the value at
+$05:AF84 before the animation starts. The portable battle loop latches
+the first random stream after target selection. The forced kick flag
+is checked in the verifier but its source is still missing from the
+portable player.
+
+| Decision in `tests/follow-up.inputs` | Frame | First stream |
+| --- | ---: | ---: |
+| Select action 3 | 4346 | $19CE |
+| Check accuracy | 4475 | $873A |
+| Choose the impact spin | 4693 | $0A25 |
+| Allow a follow-up | 5047 | $76E5 |
+
+The portable player resolves the turn before showing the animation.
+It still approximates the spin with the effect roll. The timing of
+later draws and the intervals between shots need more work.
+
+For the punch tests, set the action at $05:AF84 on frame 4346 to
+19 or 20. Clear the low bit of $17D2 for the grounded shot. To
+reverse the attack, set bit zero of $14C2 and swap $1402–141F
+with $1442–145F. At $05:B9BD set $14CD to a grade
+from zero through four or clear $14CC for a miss. Compare from frame 4482 on
+offense and 4481 on defense. All 3,792 frames across the 24
+Goku and Kaiwareman shots matched. Grades zero and one share the
+same frames, as do grades three and four. The regression suite
+stores a digest for each distinct sequence. The tests below set the action
+and landscape explicitly for most comparisons.
 
 For a grade-four basic hit with action 3 on Earth or Namek, the player
 shows an airborne exchange before the camera dives. The five combinations

@@ -326,6 +326,29 @@ static uint32_t effective_power(const Fighter *fighter) {
   return power & 0xffffff;
 }
 
+unsigned power_attack_chance(const Fighter *attacker, const Fighter *defender) {
+  uint32_t power = effective_power(attacker);
+  uint32_t resistance = effective_power(defender);
+  if(power < 2*resistance) return 0;
+  /* Rev 1 shifts the doubled resistance in 24 bits before adding
+   * the original attack power. Only the addition checks overflow.
+   * In ordinary fights with positive resistance this leaves one
+   * chance in four, even for an overwhelmingly strong attacker. */
+  uint32_t threshold = power+((4*resistance) & 0xffffff);
+  if(threshold > 0xffffff) return 0;
+  if(power < threshold || threshold >= 0x800000) return 1;
+  return power < 2*threshold ? 2 : 3;
+}
+
+/* $05:AF59. Resolve the two overrides after the landscape lookup.
+ * These decisions reuse the selector's roll without drawing again. */
+unsigned finish_basic_action(unsigned base, bool flying, bool kick, const Accuracy *attack, uint16_t roll) {
+  if(kick) return flying ? 14 : 15;
+  if((roll & 3) < power_attack_chance(&attack->attacker,&attack->target))
+    return flying ? 19 : 20;
+  return base;
+}
+
 static unsigned stars(unsigned rank) {
   return rank == 8 ? 10 : rank;
 }

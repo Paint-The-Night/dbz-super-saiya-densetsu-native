@@ -1,4 +1,5 @@
 #include "engine/growth.h"
+#include "engine/impact.h"
 #include "engine/save.h"
 #include "engine/ending.h"
 #include "engine/roster.h"
@@ -88,7 +89,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
       return;
     }
     if(entry == 0x058e3f && pc == 0x058e55) return;
-    if(entry == 0x05cc25 && cpu.sp == stack && read_byte(NULL, pc) == 0x60) return;
+    if((entry == 0x05cc25 || entry == 0x05af89 || entry == 0x05ba04) && cpu.sp == stack && read_byte(NULL, pc) == 0x60) return;
     if((entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7) && pc == 0x05ca90) return;
     if(entry == 0x05d168 && pc == 0x05d1c1) return;
     if(entry == 0x059327 && pc == 0x0597c9) return;
@@ -98,6 +99,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
     if(entry == 0x05aa2a && pc == 0x05aa84) return;
     if(entry == 0x059c81 && pc == 0x059caf) return;
     observe_battle(&check, pc, ram, true, cpu.a, cpu.y);
+    if(entry == 0x05af59 && pc == 0x05af84) return;
     if(check.failed) {
       fprintf(stderr, "score %u/%u flags %x/%x effects %x/%x action %x\n",
               ram[16],check.score,ram[0x14c2],check.exchangeFlags,ram[0x14c7],check.effectFlags,ram[0xb7]);
@@ -1303,6 +1305,70 @@ static void test_targets(void) {
         CHECK(seq.targetsHero == ram[0x14dc] && 32*seq.slot == ram[0x14dd]+256u*ram[0x14de]);
       }
     }
+  }
+}
+
+/* $05:AF89 reads two low bits on King Kai's planet and the sign bit
+ * elsewhere. Exercise both sides of each level boundary, including
+ * rank eight's overlap with the next row. */
+static void test_basic_actions(void) {
+  static const uint8_t fields[] = {0,1,2,0x80,0x81};
+  static const uint8_t rolls[] = {0,1,2,3,127,128,254,255};
+  unsigned seen = 0;
+  memset(ram,0,sizeof ram);
+  for(unsigned field = 0; field < sizeof fields; field++)
+    for(unsigned sea = 0; sea < 2; sea++)
+      for(unsigned flying = 0; flying < 2; flying++)
+        for(unsigned level = 1; level <= 50; level++)
+          for(unsigned rank = 1; rank <= 8; rank++)
+            for(unsigned i = 0; i < sizeof rolls; i++) {
+              unsigned side = i%2;
+              unsigned actor = side ? 0x1440 : 0x1400;
+              ram[0x14c2] = side;
+              ram[0x1e7] = fields[field] | (sea ? 4 : 0);
+              ram[0x17d2] = flying;
+              ram[actor+2] = level;
+              ram[actor+20] = rank;
+              seed(rolls[i],255-rolls[i]);
+              run(0x05af89);
+              unsigned action = basic_action(field,sea ? SEA_CELL : LAND_CELL,level,rank,flying,first);
+              CHECK(action < 16 && action == ram[0xb7]);
+              seen |= 1u << action;
+            }
+  CHECK(seen == 0xffff);
+}
+
+static void test_power_attacks(void) {
+  static const unsigned powers[] = {0,1,2,399,400,401,0x3fffff,0x400000,0x800000,0xffffff};
+  memset(ram,0,sizeof ram);
+  ram[0x1401] = F_GOKU;
+  ram[0x1441] = F_KAIWAREMAN;
+  unsigned before = check.basicActions;
+  for(unsigned i = 0; i < 8192; i++) {
+    unsigned side = i%2;
+    ram[0x14c2] = side;
+    Fighter pair[2];
+    for(unsigned j = 0; j < 2; j++) {
+      unsigned p = j ? 0x1440 : 0x1400;
+      unsigned power = i < 800 ? powers[(i/(j ? 80 : 8))%10] : sample(0x1000000);
+      put24(p+7,power);
+      ram[p+22] = i < 800 ? 1 : sample(8);
+      ram[p+27] = sample(8);
+      pair[j] = (Fighter){.power=power,.card.suit=ram[p+22],.school=ram[p+27],
+        .schoolBonusAllowed=!check.assets.types[ram[p+1]].noSchoolBonus};
+    }
+    seed(i/2%4,0);
+    run(0x05ba04);
+    unsigned chance = power_attack_chance(&pair[side],&pair[1-side]);
+    CHECK(ram[0x11] == chance && ram[0x10] == (first < chance));
+    /* Run the selector with the same pair, including forced kicks. */
+    ram[0x14c7] = (i/8%2 ? 4 : 0) | (i/16%2 ? 64 : 0);
+    ram[0x17d2] = i/32%2;
+    ram[0x1e7] = i/64%2 ? 4 : 0;
+    ram[0x1402+side*64] = 1+sample(50);
+    ram[0x1414+side*64] = 1+sample(8);
+    run(0x05af59);
+    CHECK(!check.failed && check.basicActions == before+i+1);
   }
 }
 
@@ -3007,5 +3073,7 @@ int main(int argc, char **argv) {
   test_party_return();
   test_regroup_and_damage();
   test_story_handoffs();
+  test_basic_actions();
+  test_power_attacks();
   free(rom);
 }

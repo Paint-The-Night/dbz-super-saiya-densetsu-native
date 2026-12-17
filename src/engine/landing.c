@@ -661,7 +661,7 @@ bool draw_pursuit_rise(uint8_t screen[][256][3], const ChaseTiles *coast, Landin
 
 bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse,
-                     unsigned tick, unsigned jump, bool launch, bool kickRun, unsigned run) {
+                     unsigned tick, unsigned jump, bool launch, bool kickRun, bool powerStrike, unsigned run) {
   if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES) return false;
   const SpriteTile *ground = stage == KAI_HOUSE_STAGE ? tiles->lawn : coast->shore;
   unsigned step = tick < 35 ? 0 : tick-35;
@@ -677,7 +677,7 @@ bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const La
                                               : (jump == 17 ? kick : plain);
   for(unsigned y = 0; y < 168; y++) {
     unsigned climb = step+(split && y >= 80u-(reverse || kickRun));
-    unsigned sky = step+(split && y >= 80);
+    unsigned sky = step+(split && y >= (powerStrike ? 79u : 80u));
     unsigned near = climb > 11 ? 256 : (256+y-15*climb/2-(climb != 0))%256;
     unsigned left = 256;
     if(!kickRun && !reverse && split && y == 79 && early[step]) {
@@ -685,7 +685,7 @@ bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const La
       else near = y+1;
     }
     unsigned far = (sky >= 58 ? 0 : 344-6*sky)+y;
-    unsigned skyLeft = kickRun && reverse && y == 79 && (tick == 41 || tick == 45) ? 249 : 256;
+    unsigned skyLeft = kickRun && !powerStrike && reverse && y == 79 && (tick == 41 || tick == 45) ? 249 : 256;
     LandscapeRow row = {left,near,skyLeft,far%256,far < 256};
     paint_landscape_row(screen,y,coast,&stages[stage],ground,row);
   }

@@ -57,7 +57,7 @@ typedef struct {
   unsigned zoneId;
   TurnResult last;
   MeleeScene melee;
-  unsigned meleeFrames;
+  unsigned basicAction, meleeFrames;
   ImpactScene impact;
   unsigned impactFrames;
   LandingTiles landing;

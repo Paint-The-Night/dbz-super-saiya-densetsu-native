@@ -95,7 +95,10 @@ the camera follows the climb past the horizon, including outside
 King Kai’s house.
 
 All 16 basic attacks have animations for misses, blocks at grades
-zero and one, and hits at grades two through four. When a defender
+zero and one, and hits at grades two through four. A fighter with
+at least twice the defender’s effective power can rush forward and
+punch instead. This move works both in flight and on the ground.
+When a defender
 blocks a charge, the attacker stops short and a surprise mark appears.
 A blocked launch leaves both fighters high above the clouds.
 On a light hit, the defender slows down and turns upright. A harder flying kick
@@ -612,7 +615,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**620,669 bytes come from source.** The build copies 427,907 bytes from
+**620,981 bytes come from source.** The build copies 427,595 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

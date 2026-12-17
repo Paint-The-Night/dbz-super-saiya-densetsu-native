@@ -1,4 +1,5 @@
-; Cartridge counterparts of check_follow_up and can_counter in combat.c.
+; Cartridge counterparts of action selection, accuracy and reactions
+; in impact.c and combat.c.
 ; The active pair uses the same offsets in either direction. $14c2 bit
 ; zero selects the attacker, bit one marks a counter and bit three an
 ; extra strike. The caller reads the result from $10.
@@ -12,6 +13,199 @@ flags = $14c2
 score = $14cc
 grade = $14cd
 identities = $0d8200
+
+; Resolve the ordinary attack first, then apply the kick or power
+; override. Both choices read the current roll without advancing it.
+.segment "BASIC_ACTION"
+.org $05af59
+selectAction:
+    jsr .loword(baseAction)
+    lda $14c7
+    and #$44
+    cmp #4
+    bne @power
+    lda $17d2
+    and #1
+    eor #1
+    clc
+    adc #14
+    bra @replace
+@power:
+    jsr .loword(powerAttack)
+    lda result
+    beq @play
+    lda $17d2
+    and #1
+    eor #1
+    clc
+    adc #19
+@replace:
+    sta action
+@play:
+    lda action
+    jmp $c98f
+
+; Each row of the action table holds two air and two ground choices.
+; King Kai's planet selects from the last row without checking level.
+baseAction:
+    lda #0
+    xba
+    lda random
+    and #3
+    clc
+    adc #32
+    tax
+    lda $01e7
+    and #2
+    bne @lookup
+    jsr .loword(attacker)
+    lda $0002,y
+    dec
+    cmp #48
+    bcc @divide
+    lda #47
+@divide:
+    sta $4204
+    stz $4205
+    lda #6
+    sta $4206
+    .repeat 8
+        nop
+    .endrepeat
+    lda #0
+    xba
+    lda $4214
+    asl
+    asl
+    asl
+    ora $0014,y
+    tax
+    lda f:$1d9568,x
+    asl
+    asl
+    tax
+    lda $01e7
+    and #4
+    bne @lookup
+    lda $17d2
+    and #1
+    bne @variant
+    inx
+    inx
+@variant:
+    lda random
+    bpl @lookup
+    inx
+@lookup:
+    lda f:$1d95a9,x
+    sta action
+    cmp #13
+    beq @sea
+    cmp #5
+    beq @interior
+    cmp #8
+    bne @done
+@interior:
+    lda $01e7
+    bpl @done
+    inx
+    bra @lookup
+@sea:
+    lda $01e7
+    and #4
+    beq @done
+    lda #11
+    sta action
+@done:
+    rts
+.assert * = $05b00a, error, "basic action size changed"
+
+; Unlike comparePower, this routine puts the attacker's effective
+; power in $07 and the target's in $17. Y counts winning rolls.
+.segment "POWER_ATTACK"
+.org $05ba04
+powerAttack:
+    stz result
+    jsr .loword(attacker)
+    jsl defensePower
+    jsr .loword(defender)
+    jsl attackPower
+    ldy #0
+    rep #$20
+    .a16
+    lda $07
+    sta $0a
+    asl $17
+    sep #$20
+    .a8
+    lda $09
+    sta $0c
+    rol $19
+    bcs @roll
+    rep #$20
+    .a16
+    lda $07
+    sec
+    sbc $17
+    sep #$20
+    .a8
+    lda $09
+    sbc $19
+    bcc @roll
+
+    ; The shift wraps in 24 bits. Carry from the addition still
+    ; rejects the attack before Y increases.
+    asl $17
+    rep #$20
+    .a16
+    rol $18
+    lda $17
+    clc
+    adc $0a
+    sta $17
+    sep #$20
+    .a8
+    lda $19
+    adc $0c
+    sta $19
+    bcs @roll
+    ldy #1
+    rep #$20
+    .a16
+    lda $07
+    sec
+    sbc $17
+    sep #$20
+    .a8
+    lda $09
+    sbc $19
+    bcc @roll
+    asl $17
+    rol $18
+    rol $19
+    bcs @roll
+    ldy #2
+    rep #$20
+    .a16
+    lda $07
+    sec
+    sbc $17
+    sep #$20
+    .a8
+    lda $09
+    sbc $19
+    bcc @roll
+    ldy #3
+@roll:
+    sty $11
+    lda random
+    and #3
+    cmp $11
+    bcs @done
+    inc result
+@done:
+    rts
+.assert * = $05ba8b, error, "power attack size changed"
 
 .segment "BATTLE_ID"
 .org $05b572

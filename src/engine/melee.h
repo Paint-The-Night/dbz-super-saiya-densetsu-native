@@ -51,7 +51,7 @@ typedef struct {
   unsigned damage;
   bool grounded;
   unsigned grade;
-  bool defeated;
+  bool defeated, powerStrike;
 } MeleeScene;
 
 /* MELEE_MOVES means the outcome has no reconstructed animation yet. */

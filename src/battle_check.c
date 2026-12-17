@@ -1,4 +1,5 @@
 #include "battle_check.h"
+#include "engine/impact.h"
 #include "engine/dialogue.h"
 
 static unsigned word(const uint8_t *p) { return p[0] + 256u * p[1]; }
@@ -173,6 +174,21 @@ static void predict_status(BattleCheck *c, const uint8_t *ram, unsigned site) {
   disable_target(&c->status, action-0x1f, &attack, ram[0x2f], &c->statusScore, &roll);
   c->statusGrade = roll.grade;
   c->checkingStatus = true;
+}
+
+static unsigned predict_basic_action(const BattleCheck *c, const uint8_t *ram) {
+  bool enemy = ram[0x14c2] & 1;
+  const uint8_t *actor = ram+(enemy ? 0x1440 : 0x1400);
+  const uint8_t *target = ram+(enemy ? 0x1400 : 0x1440);
+  Accuracy attack = {.attacker=fighter(&c->assets,actor), .target=fighter(&c->assets,target)};
+  unsigned flags = ram[0x1e7];
+  BattleField field = flags & 2 ? KAI_FIELD : flags & 128 ? NO_FIELD :
+                      flags & 1 ? NAMEK_FIELD : EARTH_FIELD;
+  BattleSurface surface = flags & 4 ? SEA_CELL : LAND_CELL;
+  bool flying = ram[0x17d2] & 1;
+  unsigned roll = word(ram+0x2f);
+  unsigned base = basic_action(field,surface,actor[2],actor[20],flying,roll);
+  return finish_basic_action(base,flying,(ram[0x14c7] & 0x44) == 4,&attack,roll);
 }
 
 static bool predict_exchange(BattleCheck *c, const uint8_t *ram, unsigned site) {
@@ -594,6 +610,17 @@ void observe_battle(BattleCheck *c, unsigned site, const uint8_t *ram,
       c->failed |= !same_card(c->playerCard, ram+0x10) || !same_streams(c->playerRng, ram);
       c->playerDraws++;
       c->playerDrawing = false;
+      break;
+    case 0x05af59:
+      c->choosingAction = mapped;
+      if(mapped) c->expectedAction = predict_basic_action(c,ram);
+      else c->skipped++;
+      break;
+    case 0x05af84:
+      if(!c->choosingAction) return;
+      c->choosingAction = false;
+      c->failed |= c->expectedAction != ram[0xb7];
+      c->basicActions++;
       break;
     case 0x05b5e3: case 0x05ba8b: case 0x05bbf1:
       if(!mapped || !predict_exchange(c, ram, site)) c->skipped++;

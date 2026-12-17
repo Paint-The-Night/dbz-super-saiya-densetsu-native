@@ -4414,6 +4414,45 @@ static void test_field_battles(void) {
     CHECK(!state->counterFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
     CHECK(!draw_counter(screen,&game.pursuit.tiles,&state->landing,&game.font,&state->counter,counters[i].frames));
   }
+  /* Replace the action at $05:AF84 before loading the shot.
+   * The two sides retain their original cards and panel stats. */
+  static const struct {
+    unsigned action, grade;
+    bool hit, enemy, grounded;
+    unsigned frames;
+    const char *digest;
+  } punches[] = {
+    {19,4,true,false,false,180,"48ab3cdd9f1df738c1f06b8c4cc8ecfdde3f0722e597ac4526ac4c06870faee5"},
+    {20,4,true,false,true,180,"3596a4446f4278d9caf14c1e1459782c75d39985c237bd5e82c31842e746b097"},
+    {19,4,true,true,false,180,"8ad25cf3fa9c0cdbe700d43113496d2c47d7053cae8eee45b84282bd82cf7e44"},
+    {20,4,true,true,true,180,"4e65593e94fd0ddb0686f6de49adb34a11c13c1f86014c217a3bfd2a5bad9425"},
+    {19,2,true,false,false,154,"bd82b01594f8c925be773c4250266c33d450939699a92234700627aaa702c13e"},
+    {20,2,true,false,true,154,"24f34711100004bb9d8eeeac27a32013ce7f60e68ff93962c47b140fb8f751db"},
+    {19,2,true,true,false,154,"cf99ed0f939039990519fdc3e0af28e6133336c807d5dade27e9197f54934b39"},
+    {20,2,true,true,true,154,"223e6ee2d601b8ded28bfc7245bf35c5dd2f317013f1ab08f9b5cce0cc24bb00"},
+    {19,1,true,false,false,120,"b63441c008811550925d53c625097cc426385dcd20430c7a7e1449f9a2894c56"},
+    {20,1,true,false,true,120,"db585557d5a3a7cde7f4092441bd764c8a78b67cfd2d4e037d42273968874cca"},
+    {19,1,true,true,false,120,"e83ebc0bd669b3ad02899cf234f628dfd2fea5024f6f9a29f29b65e937a46084"},
+    {20,1,true,true,true,120,"f0230bdeb1784ce8069d13a7200dc8e566de07c5a49ff86ce1c4bcbbbb8d32b4"},
+    {19,4,false,false,false,179,"a9f40b3dde686697b652aaa02181253863d9901051d92b0721b41511e0ff78e0"},
+    {20,4,false,false,true,208,"be32c798a182e3f4fdf5251cf3ad9a8d08f9171c6315f179247f81db3dee6aee"},
+    {19,4,false,true,false,180,"02a5a43d9564a08e7cb7136715b5d0951f57b49a60ee5b85b00f2710ae4173aa"},
+    {20,4,false,true,true,209,"b7270e78e12e8349dbe909739187f92b8852bc15b5c39bf15cf887f67372300e"},
+  };
+  for(unsigned i = 0; i < sizeof punches/sizeof punches[0]; i++) {
+    state->melee = (MeleeScene){
+      .hero=F_GOKU, .enemy=F_KAIWAREMAN, .heroCard={5,5,1}, .enemyCard={1,2,4},
+      .hp=80, .ki=12, .power=416, .enemyHp=45, .enemyMaxHp=45,
+      .stage=EARTH_SEA_STAGE, .enemyAttacks=punches[i].enemy, .grounded=punches[i].grounded,
+      .grade=punches[i].grade, .damage=37, .powerStrike=true,
+      .move=melee_move(punches[i].action,punches[i].hit,punches[i].grade)
+    };
+    CHECK(can_draw_melee(&state->melee));
+    state->meleeFrames = melee_duration(&state->melee);
+    CHECK(state->meleeFrames == punches[i].frames);
+    check_sequence(&game,state->meleeFrames,punches[i].digest);
+    CHECK(!state->meleeFrames && !memcmp(&beforeLanding,&state->rng,sizeof beforeLanding));
+  }
   unsigned experience = state->party.heroes[0].experience;
   CHECK(step_field_game(&game, confirm) && fight->menu.step == CHOOSE_CARD);
   CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
@@ -4434,7 +4473,7 @@ static void test_field_battles(void) {
   WorldPoint land = game.field.player.position;
   unsigned victories = 0, retreats = 0, escapes = 0, failures = 0;
   bool partyCliff = false, partyWater = false;
-  unsigned exchanges = 0, replies = 0;
+  unsigned exchanges = 0, replies = 0, powerAttacks = 0;
   static const unsigned groups[] = {0,1,2,3,4,10,11,12};
   for(unsigned i = 0; i < sizeof groups/sizeof groups[0]; i++) {
     for(unsigned seed = 0; seed < 64; seed++) {
@@ -4445,8 +4484,9 @@ static void test_field_battles(void) {
       game.field.player.position = overWater ? ocean : land;
       game.field.player.flying = overWater;
       CHECK(start_field_battle(&game, groups[i]));
-      /* Give Kaiwareman enough power for heavy hits on land and at sea. */
-      if(testCliff || (i == 0 && seed == 38)) fight->enemies.slots[0].power = 10000;
+      /* Boost group zero across all rolls so both power punches and
+       * ordinary heavy hits occur on the coast. */
+      if(groups[i] == 0) fight->enemies.slots[0].power = 10000;
       CHECK(render_field_game(&game, screen));
       if(seed%4 == 0 && fight->phase == ENTER_COMMANDS) {
         CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.escape=true}));
@@ -4483,6 +4523,21 @@ static void test_field_battles(void) {
           CHECK((state->closeUpFrames != 0) == (battle_flyer(state->rush.actor) != FLYER_COUNT));
         }
         if(state->meleeFrames) {
+          const TurnResult *turn = &state->last;
+          unsigned slot = turn->actor.slot;
+          unsigned level = turn->actor.side == ALLY_TURN ? fight->heroes[slot].level :
+                                                            fight->enemies.slots[slot].level;
+          unsigned base = basic_action(EARTH_FIELD,battle_surface(&game.terrain.map,game.field.player.position),
+                                       level,turn->accuracy.attacker.card.attack,game.field.player.flying,
+                                       turn->actionRoll);
+          CHECK(state->basicAction == finish_basic_action(base,game.field.player.flying,false,
+                                                        &turn->accuracy,turn->actionRoll));
+          CHECK(state->melee.powerStrike == (state->basicAction >= 19));
+          if(state->melee.powerStrike) {
+            CHECK(!state->impactFrames && !state->landingFrames);
+            powerAttacks++;
+          }
+          CHECK(state->melee.move == melee_move(state->basicAction,turn->score != 0,turn->damage.grade));
           CHECK(state->melee.grounded == !game.field.player.flying);
           CHECK(state->melee.stage == state->landingStage && can_draw_melee(&state->melee));
           CHECK(cliff_impact(state->impact.view) ==
@@ -4573,7 +4628,7 @@ static void test_field_battles(void) {
       CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
     }
   }
-  CHECK(partyCliff && partyWater && exchanges && replies);
+  CHECK(partyCliff && partyWater && exchanges && replies && powerAttacks);
   CHECK(victories && retreats && escapes && failures && impacts && landings[0] && combinations && checked == 2);
 }
 
