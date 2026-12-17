@@ -7,6 +7,10 @@ typedef struct {
   uint32_t experience;
 } BattleRewards;
 
+enum { CARD_DROP_SLOTS = 3, NO_CARD_DROP = 0xff };
+typedef struct { uint8_t cards[CARD_DROP_SLOTS]; } CardDrops;
+CardDrops victory_cards(unsigned group, unsigned sample);
+
 void begin_rewards(BattleRewards *rewards, const EnemyParty *party);
 bool count_defeat(BattleRewards *rewards, const EnemyCatalog *catalog, unsigned slot);
 

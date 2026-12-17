@@ -166,4 +166,9 @@ bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
 bool draw_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                  const TextFont *font, LandingStage stage, unsigned fighter, bool allyTarget,
                   unsigned damage, unsigned tick);
+enum { SOLO_WIN = 95, TEAM_WIN, EXPERIENCE_WON, CARD_WON = 100, LEVEL_REACHED };
+typedef struct { unsigned line, hero, value; } VictoryPage;
+unsigned victory_frames(VictoryPage page, unsigned fast);
+bool victory_panel(uint8_t screen[][256][3], const TextFont *font, VictoryPage page,
+                   unsigned elapsed, unsigned start, unsigned fast, unsigned blink, bool portrait);
 #endif

@@ -107,4 +107,5 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
 bool can_draw_melee(const MeleeScene *scene);
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick);
+void victory_backdrop(uint8_t screen[][256][3], bool afterRush);
 #endif

@@ -2528,3 +2528,8 @@ bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, const Foll
   }
   return true;
 }
+
+void victory_backdrop(uint8_t screen[][256][3], bool afterRush) {
+  if(afterRush) rush_backdrop(screen,210,false,false,F_GOKU,true);
+  else beam_burst(screen,214,1);
+}

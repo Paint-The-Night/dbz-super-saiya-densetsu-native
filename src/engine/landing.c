@@ -1126,7 +1126,7 @@ static unsigned battle_message(TextPage *page, unsigned index, unsigned actor, u
   MessageBuffer encoded;
   NameBuffer attacker, defender;
   TextSpan inserts[6] = {0};
-  if(!dialogue_insert(&inserts[5],&attacker,0x8000|actor)) return 0;
+  if(!dialogue_insert(&inserts[5],&attacker,(index == CARD_WON ? 0x4000 : 0x8000)|actor)) return 0;
   if(index != COUNTER && (!dialogue_insert(&inserts[4],&defender,0x8000|fighter) ||
                           inserts[4].size > 8)) return 0;
   if(!encode_message(&encoded,line)) return 0;
@@ -1268,6 +1268,32 @@ static bool defeat_message(TextPage *page, unsigned target, bool ally, unsigned 
   if(!ally && prompt && page->promptColumn < TEXT_COLUMNS)
     page->tiles[page->promptRow][page->promptColumn] = prompt;
   return true;
+}
+
+static unsigned print_victory(TextPage *page, VictoryPage line, unsigned age, unsigned fast) {
+  unsigned name = line.line == CARD_WON ? line.value : line.hero;
+  return battle_message(page,line.line,name,0,line.value,age,fast);
+}
+
+unsigned victory_frames(VictoryPage line, unsigned fast) {
+  TextPage page = {0};
+  return print_victory(&page,line,0,fast);
+}
+
+bool victory_panel(uint8_t screen[][256][3], const TextFont *font, VictoryPage line,
+                   unsigned elapsed, unsigned start, unsigned fast, unsigned blink, bool portrait) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(elapsed >= start) {
+    unsigned age = elapsed-start;
+    unsigned frames = print_victory(&page,line,age,fast);
+    if(!frames) return false;
+    if(line.line == LEVEL_REACHED) blink++;
+    unsigned phase = (elapsed+16-blink)%16;
+    if(age+1 >= frames+phase%8 && page.promptColumn < TEXT_COLUMNS)
+      page.tiles[page.promptRow][page.promptColumn] = phase < 8 ? 0x292a : 0x2929;
+  }
+  return draw_result(screen,font,&page,line.hero,portrait,true);
 }
 
 unsigned beam_defeat_frames(unsigned target, unsigned fast) {

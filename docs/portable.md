@@ -365,7 +365,9 @@ The tests substitute those cards after checking the selected technique
 and Ki cost. The menu attack defeats Kaiwareman, so the survival
 and defense tests substitute the matching display outcomes. The
 player uses the encounter's score, grade, damage and defeat flag.
-Victory rewards still use the field player's result screen.
+An ordinary field victory by Kamehameha or its follow-up now leads
+into the Japanese victory dialogue. Other attacks retain the field
+player's result screen.
 
 Three defensive outcomes share the first pass. For controlled captures
 zero $14CF after frame 4500 and change the indicated byte. Frame counts
@@ -401,6 +403,19 @@ animation. It does not test the timing of the random roll that grants
 the extra attack. The field player keeps combat state and random
 streams unchanged during playback. Kaioken Kamehameha uses a different
 sequence.
+
+The victory window opens at frame 5657 after the rush, or 5241 for
+the direct knockout. Confirm at offsets 19, 51, 83 and every 32 frames
+thereafter. With the captured reward sample ($53), the party earns
+seven experience points and a Bulma card. The 215 frames through
+black bring the continuous comparison from frame 4340 to 5871 to
+1,532 frames. The direct knockout has a different arrow phase.
+
+Additional rush comparisons cover 120 frames waiting for input, 151
+frames with a failed card roll and 277 frames with Goku reaching
+level two. The last capture starts Goku at 65 experience. The display
+test supplies his resulting level. The engine checks growth separately.
+The return to the map still uses the field player's transition.
 
 #### Group attacks
 
@@ -4157,8 +4172,20 @@ who has no recruitment identity.
   difference, which matters for large or wrapped experience totals.
 
 The reference CPU tests cover 525 reward rosters, 1,050 additions and
-5,616 hero updates across the paths and levels. Special event bonuses,
-item drops and reward dialogue remain outside these functions.
+5,616 hero updates across the paths and levels.
+
+The card routine at $05:B131 reads the bottom four bits of the first
+random stream without advancing it. Each group has two entries at
+$1D:934E. A miss subtracts the weight from the sample. A hit sets
+the sample to 15, so a guaranteed second reward can still succeed.
+Group 54 supplies Bulma on a miss and group 104 adds a third card.
+The CPU test compares all three output slots for every group and
+sample, covering 1,792 cases.
+
+Ordinary field wins add cards once on return, including when the
+player skips the animation. The player currently leaves excess cards
+behind when the inventory is full. Replacement prompts, scripted
+battle rewards and exact random timing remain incomplete.
 
 ## Return to the field
 

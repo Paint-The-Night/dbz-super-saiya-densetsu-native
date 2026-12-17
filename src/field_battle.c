@@ -62,6 +62,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
   }
   b->held = game->field.player.facing;
   clear_animations(b);
+  b->victory = (VictorySequence){0};
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
   return true;
 }
@@ -308,9 +309,83 @@ static bool execute_turn(FieldGame *game) {
   return true;
 }
 
+static bool ordinary_win(const FieldGame *game) {
+  const Encounter *battle = &game->battle.encounter;
+  return battle->phase == VICTORY && !game->event.active && !game->training.trainingMatch &&
+         battle->group != 111 && !gravity_group(battle->group);
+}
+
+/* Preview the same drops that will be committed on return. No additional
+ * rolls are consumed by printing, pausing or skipping a page. */
+static void start_victory(FieldGame *game, bool afterRush) {
+  if(!ordinary_win(game)) return;
+  FieldBattle *b = &game->battle;
+  const Encounter *battle = &b->encounter;
+  unsigned living = 0, leader = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(!hero_available(&battle->heroes[i])) continue;
+    if(!living) leader = battle->heroes[i].type;
+    living++;
+  }
+  if(!living) return;
+  VictorySequence *v = &b->victory;
+  *v = (VictorySequence){.afterRush=afterRush,.start=9,.fast=UINT32_MAX};
+  v->pages[v->count++] = (VictoryPage){living == 1 ? SOLO_WIN : TEAM_WIN,leader,0};
+  v->pages[v->count++] = (VictoryPage){EXPERIENCE_WON,leader,battle->rewards.experience};
+  CardDrops drops = victory_cards(battle->group,b->rng.first);
+  unsigned held = game->inventory.count;
+  for(unsigned i = 0; i < CARD_DROP_SLOTS && held < SUPPORT_CAPACITY; i++)
+    if(drops.cards[i] < SUPPORT_TYPES) {
+      v->pages[v->count++] = (VictoryPage){CARD_WON,leader,drops.cards[i]};
+      held++;
+    }
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &battle->heroes[i];
+    if(hero_available(hero) && hero->level > b->party.heroes[i].level)
+      v->pages[v->count++] = (VictoryPage){LEVEL_REACHED,hero->type,hero->level};
+  }
+}
+
+static bool advance_victory(VictorySequence *v, bool confirm) {
+  unsigned tick = ++v->elapsed;
+  if(v->fade) return tick >= v->fade+15;
+  VictoryPage page = v->pages[v->index];
+  if(v->clear) {
+    if(tick == v->clear) {
+      v->clear = 0;
+      v->fast = UINT32_MAX;
+      if(v->index+1 == v->count) {
+        v->start = UINT32_MAX;
+        v->fade = tick + (page.line == LEVEL_REACHED ? 17 : 19);
+      } else {
+        unsigned next = v->pages[++v->index].line;
+        v->start = tick + (next == EXPERIENCE_WON ? 18 : next == CARD_WON ? 17 : 21);
+      }
+    }
+  } else if(confirm && tick >= v->start) {
+    unsigned age = tick-v->start;
+    if(age+1 >= victory_frames(page,v->fast)) v->clear = tick+2;
+    else if(v->fast == UINT32_MAX) v->fast = age+2;
+  }
+  return false;
+}
+
+static bool advance_finisher(FieldGame *game, bool rush, bool confirm) {
+  FieldBattle *b = &game->battle;
+  if(rush) {
+    if(!advance_follow_rush(&b->rush,&b->rushFrames,confirm)) return false;
+    if(!b->rushFrames && b->rush.afterBeam && b->rush.defeated) start_victory(game,true);
+  } else {
+    if(!advance_beam_flight(&b->melee,&b->beamFlightFrames,confirm)) return false;
+    if(!b->beamFlightFrames && b->melee.defeated) start_victory(game,false);
+  }
+  return true;
+}
+
 /* Only the visible shot accepts input. Preserve its current frame
  * when the faster printer shortens the remaining time. */
-static bool accelerate_message(FieldBattle *b, unsigned now) {
+static bool accelerate_message(FieldGame *game, unsigned now) {
+  FieldBattle *b = &game->battle;
   if(b->introFrames) {
     unsigned tick = now-b->attackStart;
     if(!accelerate_attack_panel(&b->attackPanel,tick)) return false;
@@ -324,9 +399,9 @@ static bool accelerate_message(FieldBattle *b, unsigned now) {
     return true;
   }
   if(b->beamFrames) return false;
-  if(b->beamFlightFrames) return advance_beam_flight(&b->melee,&b->beamFlightFrames,true);
+  if(b->beamFlightFrames) return advance_finisher(game,false,true);
   if(b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
-  if(b->rushFrames) return advance_follow_rush(&b->rush,&b->rushFrames,true);
+  if(b->rushFrames) return advance_finisher(game,true,true);
   if(b->counterFrames) {
     unsigned tick = counter_duration(&b->counter)-b->counterFrames+1;
     if(!accelerate_counter_message(&b->counter,tick)) return false;
@@ -340,20 +415,26 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
   game->tick++;
+  if(b->victory.count) {
+    if(!controls.leave && !advance_victory(&b->victory,controls.interact)) return true;
+    b->victory.count = 0;
+    b->resolved = false;
+    controls.interact = true;
+  }
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
   if(b->introFrames || b->beamFrames || b->beamFlightFrames || b->meleeFrames || b->impactFrames || b->landingFrames ||
      b->closeUpFrames || b->rushFrames || b->counterFrames) {
-    if(controls.interact && !controls.leave && accelerate_message(b,game->tick)) return true;
+    if(controls.interact && !controls.leave && accelerate_message(game,game->tick)) return true;
     if(controls.interact || controls.leave) clear_animations(b);
     else if(b->introFrames) b->introFrames--;
     else if(b->beamFrames) b->beamFrames--;
-    else if(b->beamFlightFrames) return advance_beam_flight(&b->melee,&b->beamFlightFrames,false);
+    else if(b->beamFlightFrames) return advance_finisher(game,false,false);
     else if(b->meleeFrames) b->meleeFrames--;
     else if(b->impactFrames) b->impactFrames--;
     else if(b->landingFrames) b->landingFrames--;
     else if(b->closeUpFrames) b->closeUpFrames--;
-    else if(b->rushFrames) return advance_follow_rush(&b->rush,&b->rushFrames,false);
+    else if(b->rushFrames) return advance_finisher(game,true,false);
     else b->counterFrames--;
     if(!controls.interact) return true;
   } else if(controls.interact && !controls.leave && b->resolved && b->last.move.id &&
@@ -426,7 +507,13 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     }
     if(battle->phase == DEFEAT) return start_field_game(game);
     BattlePhase outcome = battle->phase;
+    bool reward = ordinary_win(game);
+    CardDrops drops = victory_cards(battle->group,b->rng.first);
     if(!return_to_field(battle, &b->party, &b->rules.deck, &b->rng, game->tick)) return false;
+    if(reward)
+      for(unsigned i = 0; i < CARD_DROP_SLOTS; i++)
+        if(drops.cards[i] < SUPPORT_TYPES)
+          give_support_card(&game->inventory,support_attributes,drops.cards[i],battle->group);
     if(battle->group == 111 && game->endingTick == VEGETA_DUEL_TICK) {
       game->ending = true;
       game->endingTick = HOMECOMING_TICK;

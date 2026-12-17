@@ -43,6 +43,13 @@ typedef struct {
 } ConversationView;
 
 typedef struct {
+  VictoryPage pages[2 + CARD_DROP_SLOTS + ALLY_SLOTS];
+  unsigned count, index, elapsed, start, fast, clear, fade;
+  bool afterRush;
+} VictorySequence;
+
+typedef struct {
+  VictorySequence victory;
   BattleAssets rules;
   FieldParty party;
   StoryBattleState story;

@@ -1,4 +1,5 @@
 #include "engine/ending.h"
+#include "engine/roster.h"
 #include "compress.h"
 #include "art.h"
 #include "rev1_battle.h"
@@ -337,7 +338,8 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe8df4, sizeof attack_conditions, attack_conditions},
     {0xe8e0b, sizeof basic_lines, basic_lines},
     {0xe8e3a, sizeof technique_lines, technique_lines},
-    {0xe8e7b, sizeof profiles.boosts, profiles.boosts}
+    {0xe8e7b, sizeof profiles.boosts, profiles.boosts},
+    {0xe934e, sizeof card_drops, (const uint8_t *)card_drops}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
   Section sections[FIXED_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS];

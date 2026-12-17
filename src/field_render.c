@@ -208,6 +208,19 @@ static void paint_panel(FieldScreen screen, const BattleImage *image, unsigned l
 static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
+  if(b->victory.count) {
+    const VictorySequence *v = &b->victory;
+    victory_backdrop(screen,v->afterRush);
+    if(!victory_panel(screen,&game->font,v->pages[v->index],v->elapsed,v->start,v->fast,v->afterRush ? 12 : 1,
+                      !v->fade || v->elapsed < v->fade)) return false;
+    if(v->fade && v->elapsed >= v->fade) {
+      unsigned brightness = v->fade+14-v->elapsed;
+      for(unsigned y = 0; y < 240; y++)
+        for(unsigned x = 0; x < 256; x++)
+          for(unsigned c = 0; c < 3; c++) screen[y][x][c] = screen[y][x][c]*brightness/15;
+    }
+    return true;
+  }
   if(b->introFrames)
     return draw_attack_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
                              !game->field.player.flying,b->attackPanel,game->tick-b->attackStart,

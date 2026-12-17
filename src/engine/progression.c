@@ -2,6 +2,24 @@
 #include "growth.h"
 #include "progression.h"
 
+/* $05:B131. A winning entry resets the draw to 15. This still
+ * permits a second guaranteed card when both weights are 16. */
+CardDrops victory_cards(unsigned group, unsigned sample) {
+  CardDrops result = {{NO_CARD_DROP,NO_CARD_DROP,NO_CARD_DROP}};
+  if(group >= REV1_GROUPS) return result;
+  unsigned draw = sample%16, count = 0;
+  for(unsigned i = 0; i < 2; i++) {
+    CardDrop entry = card_drops[group][i];
+    if(draw < entry.weight) {
+      result.cards[count++] = entry.card;
+      draw = 15;
+    } else draw -= entry.weight;
+  }
+  if(group == 54 && !count) result.cards[0] = HP_25_CARD;
+  if(group == 104) result.cards[2] = MAX_DEFENSE_CARD;
+  return result;
+}
+
 void begin_rewards(BattleRewards *rewards, const EnemyParty *party) {
   rewards->experience = 0;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {

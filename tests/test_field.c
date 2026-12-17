@@ -2931,6 +2931,54 @@ static void check_sequence(FieldGame *game, unsigned frames, const char *expecte
 
 /* Continue from the last frame of the guard close-up. The ROM runs
  * use 89 damage for the knockout and 19 for the surviving target. */
+/* Replay the final knockout tick with the reference reward seed. The
+ * last two runs exercise an inventory at capacity and an early exit. */
+static void check_victory(const FieldGame *won, bool rush) {
+  static const char *expected[] = {
+    "3d79435aa276ddf202e819835ec9b8b387ebeff29de3aa3ed17f0b8c2b3b9592",
+    "33ae7ebd9de51865d49e4980a732959f4adbfabd4a4037246ed9dc7cff683999",
+    "48192970be71131381d86d5aac5d3487098ae85766157f0d579e23b8c0aec648",
+    "51351ec37e44660d8684f13306a9554f75f74de214b9ca6b6ba649fe1366b96b"
+  };
+  static const unsigned frames[] = {215,151,277,120,0,0};
+  static FieldGame game;
+  static FieldScreen screen;
+  CHECK(won->battle.victory.count);
+  for(unsigned i = 0; i < (rush ? 6u : 1u); i++) {
+    game = *won;
+    FieldBattle *b = &game.battle;
+    b->victory = (VictorySequence){0};
+    if(rush) b->rushFrames = 1;
+    else b->beamFlightFrames = 1;
+    b->rng.first = i == 1 ? 15 : 0x53;
+    if(i == 2) b->encounter.heroes[0].level = 2;
+    if(i == 4) game.inventory.count = SUPPORT_CAPACITY;
+    unsigned held = game.inventory.count;
+    CHECK(step_field_game(&game,(FieldControls){0}));
+    CHECK(b->victory.count == (i == 1 || i == 4 ? 2u : i == 2 ? 4u : 3u));
+    uint8_t hashes[277*64+1];
+    for(unsigned j = 0; j < frames[i]; j++) {
+      CHECK(render_field_game(&game,screen));
+      dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*j);
+      CHECK(game.inventory.count == held);
+      CHECK(step_field_game(&game,(FieldControls){.interact=i != 3 && j%32 == 18}));
+    }
+    if(frames[i]) {
+      char digest[65];
+      dbz_sha256(hashes,frames[i]*64,digest);
+      CHECK(!strcmp(digest,rush ? expected[i] :
+                    "12b2b7f4d3f106a43bb8b3ef8a04d0143f3c2659356ecc9510586787da7eaa04"));
+    }
+    if(i >= 3) {
+      CHECK(b->encounter.phase == VICTORY);
+      CHECK(step_field_game(&game,(FieldControls){.leave=true}));
+    }
+    CHECK(b->encounter.phase == NO_BATTLE && !b->victory.count);
+    if(i == 1 || i == 4) CHECK(game.inventory.count == held);
+    else CHECK(game.inventory.count == held+1 && game.inventory.cards[held].type == HP_25_CARD);
+  }
+}
+
 static void check_beam_rush(const FieldGame *afterCloseUp) {
   static FieldGame trial;
   for(unsigned i = 0; i < 3; i++) {
@@ -2941,6 +2989,7 @@ static void check_beam_rush(const FieldGame *afterCloseUp) {
     b->rushFrames = follow_rush_duration(&b->rush);
     if(i == 0) {
       check_sequence_presses(&trial,282,45,269,"d3e325fb820ea0aa3c494c9a05456cab2aca02cd51f46c9b8ae1c3a44569bd2c");
+      check_victory(&trial,true);
     } else if(i == 1) {
       check_sequence_input(&trial,374,45,"fb17af45ee2f5c4ca7737eab19692f652e31e357822dcea433af975b244214ec");
       CHECK(b->rushFrames && !b->rush.dismissTick);
@@ -3048,6 +3097,7 @@ static void test_kamehameha(void) {
           check_sequence(&trial,475,"c86538805b5ab86959af4544ad1f0af88a4740cf7341df1b39d77a503e95d6d2");
       } else if(i == 2) {
         check_sequence_presses(&trial,417,373,404,"48444617d812fd5b12d37e0544887dc189d0c491f1052bd231d0c14bdb7700ea");
+        check_victory(&trial,false);
       } else {
         check_sequence(&trial,476,"d0a6a99493a5f701ea32ecca0cdfd01205c81b3bea7591db6e8fe6ca8ad0f761");
         CHECK(shot->beamFlightFrames && !shot->melee.dismissTick);

@@ -49,6 +49,8 @@ typedef struct {
 } TechniqueSet;
 
 extern const FighterStats fighter_stats[REV1_ENEMIES];
+typedef struct { uint8_t weight, card; } CardDrop;
+extern const CardDrop card_drops[REV1_GROUPS][2];
 extern const EnemyFormation standard_groups[REV1_GROUPS];
 extern const uint16_t power_variation[8];
 extern const uint8_t technique_costs[KI_COST_COUNT];

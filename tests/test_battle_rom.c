@@ -1848,6 +1848,20 @@ static void test_hits(void) {
   CHECK(check.hits == trials);
 }
 
+static void test_card_drops(void) {
+  for(type = 0; type < REV1_GROUPS; type++) {
+    for(unsigned roll = 0; roll < 16; roll++) {
+      memset(ram,0,sizeof ram);
+      ram[0xea3] = type;
+      seed(0x7ab0+roll,0x2310);
+      CardDrops drops = victory_cards(type,0x7ab0+roll);
+      run(0x05b131);
+      CHECK(!memcmp(drops.cards,ram+0x14f6,CARD_DROP_SLOTS));
+      CHECK(ram[0x2f] == 0xb0+roll && ram[0x30] == 0x7a);
+    }
+  }
+}
+
 static void test_experience(void) {
   for(type = 0; type < REV1_ENEMIES; type++) {
     for(unsigned slot = 0; slot < ENEMY_SLOTS; slot++) {
@@ -3524,6 +3538,7 @@ int main(int argc, char **argv) {
   test_openings();
   test_escape_penalties();
   test_substitution();
+  test_card_drops();
   test_experience();
   test_move_tables();
   test_player_cards();
