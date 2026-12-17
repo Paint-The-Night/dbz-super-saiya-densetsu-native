@@ -593,7 +593,8 @@ These are individual instrument recordings. The [effect sequencer](src/engine/ef
 provides timed notes and controls for 61 sound effects across both banks.
 The Linux and browser players render cursor movement and confirmation
 from these scores. Press Z at the title to hear the confirmation sound.
-Battle menus use the second instrument bank. Music, simultaneous voices
+Battle menus use the second instrument bank. On Namek, the rescue card
+picker plays a separate phrase when it accepts a card. Music, simultaneous voices
 and the other effects are still missing. See the [menu renderer](src/engine/menu_audio.c),
 [waveforms](src/engine/waveforms.inc), [sample player](src/engine/samples.c)
 and [cartridge audio layout](cartridge/README.md#instrument-banks).
@@ -668,7 +669,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**708,542 bytes come from source.** The build copies 340,034 bytes from
+**708,988 bytes come from source.** The build copies 339,588 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

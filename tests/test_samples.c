@@ -65,6 +65,19 @@ int main(void) {
   }
   dbz_sha256(reference,used,digest);
   CHECK(!strcmp(digest,"78df09357f631321c8a843fb60a9292486cbc7207f0ade517b10f6a8cfe40234"));
+  /* The rescue cue starts at reference frame 466. Compare 32 ms,
+   * then check that the silent last beat stays in the score. */
+  render_menu_sound(&clip,0,CUE_RESCUE);
+  CHECK(clip.frames == 22186);
+  for(unsigned i = 0; i < 1024; i++) {
+    reference[2*i] = (uint8_t)clip.pcm[i];
+    reference[2*i+1] = (uint16_t)clip.pcm[i]>>8;
+  }
+  dbz_sha256(reference,2048,digest);
+  CHECK(!strcmp(digest,"1091c38506ab3062346100c15701bae6b2a76b0b81fb9ef26e60b72c4ed6fb08"));
+  for(unsigned i = 44*MENU_RATE/75; i < clip.frames; i++) CHECK(!clip.pcm[i]);
+  render_menu_sound(&clip,1,CUE_RESCUE);
+  CHECK(!clip.frames);
   render_menu_sound(&clip,2,CUE_MOVE);
   CHECK(!clip.frames);
   render_menu_sound(&clip,0,CUE_SILENT);

@@ -4,6 +4,10 @@
 #include <stdint.h>
 #include "samples.h"
 
+extern const uint16_t effect_scale[13];
+extern const uint8_t effect_pan[22], note_velocity[16];
+unsigned effect_level(unsigned volume, unsigned velocity, unsigned pan);
+
 typedef enum {
   SOUND_NOTE, SOUND_DRUM, SOUND_TIE, SOUND_REST, SOUND_TICKS, SOUND_BEAT,
   SOUND_INSTRUMENT, SOUND_PAN, SOUND_VOLUME, SOUND_FADE, SOUND_TUNE,

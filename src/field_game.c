@@ -1288,6 +1288,7 @@ static bool step_shop(FieldGame *game, unsigned pressed) {
   }
   if(talk->prompt == SHOP_LIST) {
     if(cancel) return shop_script(game, 27);
+    if(!confirm && pressed) game->menuSound = CUE_MOVE;
     talk->cardSlot = move_shop_cursor(talk->cardSlot, shop_cards(game)->count, pressed);
     if(confirm) talk->prompt = SHOP_CONFIRM;
     return true;
@@ -1345,6 +1346,7 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
         talk->visible = false;
         return true;
       }
+      if(!controls.interact && pressed) game->menuSound = CUE_MOVE;
       talk->cardSlot = move_shop_cursor(talk->cardSlot, bag->count, pressed);
       if(!controls.interact || (bag->cards[talk->cardSlot].attributes & CARD_PROTECTED)) return true;
       if(!discard_support_card(bag, talk->cardSlot)) return false;
@@ -1365,6 +1367,7 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
     case RESCUE_CARD:
       if(!tick_card_offer(&talk->rescue, &game->inventory, pressed, game->tick++,
                           &talk->page, game->cardNames.names)) return false;
+      game->menuSound = talk->rescue.sound;
       talk->visible = !talk->rescue.accepted;
       return true;
     case GRAVITY_SELECT: {

@@ -39,6 +39,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:83A0–83A3 | 0083A0–0083A3 | 4 | Directional camera flags |
 | $01:86D8–881C | 0086D8–00881C | 325 | Battle surface by landscape cell |
+| $01:B317–B332 | 00B317–00B332 | 28 | card_offer.s, six card positions and page index |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
 | $01:C535–C583 | 00C535–00C583 | 79 | raditz.s, inventory permissions by encounter and menu |
@@ -104,9 +105,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:9AA8–9AE5 | 019AA8–019AE5 | 62 | Scenery collision bounds |
 | $03:9DF1–9FD6 | 019DF1–019FD6 | 486 | Speaker pointers and 39 reply trees |
 | $03:A24B–A3A7 | 01A24B–01A3A7 | 349 | Search pointers and 28 reply trees |
+| $03:AA92–AB4C | 01AA92–01AB4C | 187 | card_offer.s, cursor movement and tile offset |
 | $03:B45D–B47B | 01B45D–01B47B | 31 | chapters.s, story scene request |
 | $03:B969–BA39 | 01B969–01BA39 | 209 | raditz.s, return position and portrait crossing |
 | $03:BA3A–BA70 | 01BA3A–01BA70 | 55 | sparring.s, select and save Piccolo and revive Gohan |
+| $03:BB87–BC0D | 01BB87–01BC0D | 135 | card_offer.s, rescue card selection and consumption |
 | $03:BEB8–BF57 | 01BEB8–01BF57 | 160 | field_events.s, track the last three switches and unlock the hidden passage |
 | $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
@@ -349,9 +352,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $17:87FB–8AE9 | 0B87FB–0B8AE9 | 751 | Radial background layout |
 | $17:9033–91D3 | 0B9033–0B91D3 | 417 | Diagonal speed-line layout, 22 rows |
 | $18:8000–80D7 | 0C0000–0C00D7 | 216 | Bank A instruments, noise presets, levels and driver transfer header |
+| $18:8D61–8D76 | 0C0D61–0C0D76 | 22 | Bank A pan curve |
+| $18:8DAA–8DC3 | 0C0DAA–0C0DC3 | 26 | Bank A note frequencies |
 | $18:C393–C63F | 0C4393–0C463F | 685 | Bank A sound effects and cue directory |
 | $18:C640–$19:B8A3 | 0C4640–0CB8A3 | 29,284 | Bank A directory, sample data and transfer framing |
 | $19:B8A4–B97B | 0CB8A4–0CB97B | 216 | Bank B instruments, noise presets, levels and driver transfer header |
+| $19:C605–C61A | 0CC605–0CC61A | 22 | Bank B pan curve |
+| $19:C64E–C667 | 0CC64E–0CC667 | 26 | Bank B note frequencies |
 | $19:F3F4–FBA5 | 0CF3F4–0CFBA5 | 1,970 | Bank B sound effects and cue directory |
 | $19:FBA6–$1A:F119 | 0CFBA6–0D7119 | 30,068 | Bank B directory, sample data and transfer framing |
 | $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |
@@ -385,8 +392,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 16,781 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 691,697 bytes of C data. The same definitions drive the
+The output contains 17,131 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 691,793 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
@@ -403,8 +410,9 @@ The two upload streams put their directories at sound RAM $4E00 and
 $4C00 respectively. Start and loop pointers address the contiguous
 sample buffer in sound RAM. The cartridge splits that buffer at a
 LoROM bank boundary, even within a sample block. Both transfers end
-with a zero count and entry address $0800. The driver and music at
-file offsets 0C00D8–0C4392 and 0CB97C–0CF3F3 still come from the ROM.
+with a zero count and entry address $0800. Within the driver and music regions
+0C00D8–0C4392 and 0CB97C–0CF3F3, the builder emits both copies of
+the pan curve and pitch scale (96 bytes). The rest still comes from the ROM.
 
 The builder also emits 2,655 bytes from the [effect scores](../src/engine/effects.c).
 Bank A has 18 cues and bank B has 43 populated slots out of 56.
@@ -416,13 +424,15 @@ The [sequencer test](../tests/test_effects.c) walks all 94 referenced parts.
 It checks note spacing and velocity changes in cue 1 and verifies that
 bank B cue 55 repeats the final note without replaying the opening slide.
 Timing is in driver ticks. The [menu renderer](../src/engine/menu_audio.c)
-plays cues 1 and 2 at 32 kHz, with one centered voice. It interpolates
+plays cues 1 and 2 in both banks and cue 3 in bank A at 32 kHz,
+with one centered voice. The driver scales each note by its velocity
+and track volume before squaring the level and applying pan. It interpolates
 the note scale, applies the bank tuning and wraps pitch to 14 bits.
 It uses Gaussian interpolation with the coefficients from
 [LakeSnes](../third_party/lakesnes/LICENSE.txt).
 
-The sample test compares the first 243 frames of each of the four
-variants with voice 7 of the original sound driver after 100 ms of idle
+The sample test compares the first 243 frames of the four movement and
+confirmation variants and 1,024 frames of the rescue cue with voice 7 of the original sound driver after 100 ms of idle
 time. These frames cover the attack and initial sustain. The renderer
 uses 75 ticks per second and a one-tick release window. The original
 driver schedules changes around other work, so later note boundaries
@@ -442,6 +452,12 @@ reference covers 117,488 signed 16-bit values in little-endian order
 from the LakeSnes DSP decoder using the original transfer data.
 
 ### Gameplay routines
+
+The [card picker](card_offer.s) and [C implementation](../src/engine/shop.c)
+show six cards per page. A directional press plays cue 1 even if the cursor
+is at the edge. During the Namek rescue, offering an ineligible card plays
+cue 2 and leaves the picker open. Offering a healing card, Shenron or
+Porunga consumes it, plays cue 3 and closes the picker.
 
 [The text printer](text.s) initializes the window, selects the drawing
 speed, inserts names and counts down the delay before clearing a

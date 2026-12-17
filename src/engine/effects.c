@@ -1,5 +1,27 @@
 #include "effects.h"
 
+/* The extra entry in each curve supplies the next interpolation point. */
+const uint16_t effect_scale[13] = {
+  2143,2270,2405,2548,2700,2860,3030,3211,3402,3604,3818,4045,4286
+};
+const uint8_t effect_pan[22] = {
+  0,1,3,7,13,21,30,41,52,66,81,94,103,110,115,119,122,124,125,126,127,127
+};
+const uint8_t note_velocity[16] = {
+  25,50,76,101,114,127,140,152,165,178,191,203,216,229,242,252
+};
+
+/* Rev 1 sound driver $1477 and $1212. Each multiplication discards
+ * its low byte before the next stage. Pan 10 is center. */
+unsigned effect_level(unsigned volume, unsigned velocity, unsigned pan) {
+  if(volume > 255 || velocity >= 16 || pan > 20) return 0;
+  unsigned level = 255*230/256;
+  level = level*note_velocity[velocity]/256;
+  level = level*volume/256;
+  level = level*level/256;
+  return level*(effect_pan[pan]+pan)/256;
+}
+
 #define COUNT(a) (sizeof(a)/sizeof(*(a)))
 #define Note(n) {SOUND_NOTE,n,0,0}
 #define Drum(n) {SOUND_DRUM,n,0,0}

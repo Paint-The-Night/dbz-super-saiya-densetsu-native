@@ -4,6 +4,16 @@
 #define CHECK(x) do { if(!(x)) { fprintf(stderr,"Line %d failed: %s\n",__LINE__,#x); return 1; } } while(0)
 
 int main(void) {
+  /* Vary only the first note velocity in cue 1. Rev 1 writes these
+   * left and right levels to voice 7 for centered volume 220. */
+  static const unsigned levels[] = {0,1,4,8,9,12,15,18,22,25,29,33,37,42,47,51};
+  for(unsigned i = 0; i < 16; i++) CHECK(effect_level(220,i,10) == levels[i]);
+  /* Sweep pan instead of fine tuning on the same note, velocity 15. */
+  static const unsigned left[] = {
+    0,1,2,5,9,14,20,27,33,42,51,59,65,69,73,75,78,79,80,82,83
+  };
+  for(unsigned i = 0; i <= 20; i++) CHECK(effect_level(220,15,i) == left[i]);
+  CHECK(effect_level(220,16,10) == 0 && effect_level(220,15,21) == 0);
   CHECK(!effect_part(0,0,0) && !effect_part(2,1,0));
   CHECK(!effect_part(1,19,0) && !effect_part(0,19,0));
   CHECK(effect_part(0,4,2) && !effect_part(0,4,3));

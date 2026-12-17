@@ -421,3 +421,4 @@ uploadFrame:
 .include "arrival.s"
 .include "ginyu.s"
 .include "save.s"
+.include "card_offer.s"

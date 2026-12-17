@@ -13,7 +13,7 @@ enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + DRAWING_COUNT + S
                            + POSE_LAYOUT_COUNT + SHEET_COUNT*SHEET_SLOTS };
 bool read_indexed_tile(SpriteTile tile, const char *pixels, unsigned stride);
 enum { TITLE_SECTIONS = 11, FLYER_SECTIONS = 33 };
-enum { AUDIO_SECTIONS = 6 };
+enum { AUDIO_SECTIONS = 10 };
 bool pack_audio(Section out[AUDIO_SECTIONS]);
 enum { IMPACT_SECTIONS = 47 };
 bool pack_impacts(Section out[IMPACT_SECTIONS]);

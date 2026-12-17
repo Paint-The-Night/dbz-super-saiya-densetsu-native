@@ -39,16 +39,13 @@ static const int16_t gaussian[512] = {
   0x513, 0x514, 0x514, 0x515, 0x516, 0x516, 0x517, 0x517, 0x517, 0x518, 0x518, 0x518, 0x518, 0x518, 0x519, 0x519
 };
 
-/* The two menu scores use the upper octaves. The driver stretches
+/* The menu scores use the upper octaves. The driver stretches
  * pitches above note 52 by one extra fraction per semitone. */
 static unsigned pitch(unsigned note, unsigned tune, unsigned tuning) {
-  static const unsigned scale[] = {
-    2143,2270,2405,2548,2700,2860,3030,3211,3402,3604,3818,4045,4286
-  };
   if(note >= 72) return 0;
   unsigned i = note%12;
   unsigned fraction = tune + (note > 52 ? note-52 : 0);
-  unsigned value = scale[i]+(scale[i+1]-scale[i])*fraction/256;
+  unsigned value = effect_scale[i]+(effect_scale[i+1]-effect_scale[i])*fraction/256;
   value >>= 5-note/12;
   return (value*tuning/256)&0x3fff;
 }
@@ -96,12 +93,17 @@ static void play_note(int16_t *output, unsigned length, unsigned step,
 
 void render_menu_sound(MenuClip *clip, unsigned bank, MenuSound cue) {
   clip->frames = 0;
-  if(bank >= SAMPLE_BANKS || (cue != CUE_MOVE && cue != CUE_CONFIRM)) return;
+  /* Bank B uses slot 3 for a looping battle effect. */
+  if(bank >= SAMPLE_BANKS || cue <= CUE_SILENT || cue > CUE_RESCUE ||
+     (cue == CUE_RESCUE && bank)) return;
   EffectCursor cursor = {.part=effect_part(bank,cue,0)};
   uint8_t encoded[2048];
   SampleVoice voice = {0};
   const Instrument *sound = NULL;
-  unsigned tune = 0;
+  /* The lower opening octave costs an extra shift. In the isolated
+   * cue trace this moves key-on to the next two-frame boundary. */
+  unsigned clockOffset = cue == CUE_RESCUE ? 2 : 0;
+  unsigned tune = 0, volume = 0;
   const SoundEvent *event;
   uint32_t start;
   while((event = next_effect_event(&cursor,&start))) {
@@ -112,16 +114,14 @@ void render_menu_sound(MenuClip *clip, unsigned bank, MenuSound cue) {
         if(!encode_sample(sound,encoded,sizeof encoded) ||
            !start_sample(&voice,sound,encoded,sizeof encoded)) return;
         break;
+      case SOUND_VOLUME: volume = event->a; break;
       case SOUND_TUNE: tune = event->a; break;
       case SOUND_NOTE: {
-        /* Center pan, track volume 220. Levels measured at voice 7
-         * for the four velocities used by these two scores. */
-        static const unsigned levels[16] = {[3]=8,[5]=12,[9]=25,[15]=51};
         unsigned end = frames(cursor.tick);
         if(!sound || end > MENU_CAPACITY || frames(start) != clip->frames) return;
         play_note(clip->pcm+clip->frames,end-clip->frames,
-                  pitch(event->a,tune,sound->tuning),levels[cursor.velocity],
-                  sound->envelope == 0xec ? 160 : 96,clip->frames,voice);
+                  pitch(event->a,tune,sound->tuning),effect_level(volume,cursor.velocity,10),
+                  sound->envelope == 0xec ? 160 : 96,clip->frames+clockOffset,voice);
         clip->frames = end;
         break;
       }

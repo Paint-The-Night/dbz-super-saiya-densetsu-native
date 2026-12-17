@@ -624,13 +624,16 @@ static void meet_namekians(FieldGame *game, bool cargoFirst) {
     }
     if(game->talk.visible && game->talk.prompt == RESCUE_CARD) {
       CHECK(!cargoFirst && !offered && game->inventory.cards[1].type == KI_10_CARD);
-      CHECK(step_field_game(game, confirm) && game->talk.rescue.sound == 2);
+      CHECK(step_field_game(game, confirm) && game->menuSound == CUE_CONFIRM);
+      CHECK(game->talk.visible && game->inventory.count == cards);
       CHECK(step_field_game(game, back) && game->talk.visible);
       CHECK(step_field_game(game, (FieldControls){.direction=FACE_RIGHT}));
       CHECK(game->talk.rescue.slot == 1 && game->inventory.count == cards);
+      CHECK(game->menuSound == CUE_MOVE);
       offered = true;
-    }
-    CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+      CHECK(step_field_game(game, confirm) && game->menuSound == CUE_RESCUE);
+      CHECK(!game->talk.visible && game->inventory.count == cards-1);
+    } else CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
     CHECK(render_field_game(game, screen));
   }
   CHECK(!game->event.active && !game->talk.visible && offered != cargoFirst);

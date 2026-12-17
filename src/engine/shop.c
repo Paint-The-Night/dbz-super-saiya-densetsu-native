@@ -88,20 +88,20 @@ bool tick_card_offer(CardOffer *offer, SupportInventory *inventory, unsigned pre
                      unsigned frame, TextPage *page, const TextSpan names[SUPPORT_TYPES]) {
   if(!offer || !inventory || !page || offer->accepted ||
      inventory->count > SUPPORT_CAPACITY || offer->slot >= inventory->count) return false;
-  offer->sound = 0;
+  offer->sound = CUE_SILENT;
   if(pressed & (1u<<PAD_A)) {
     unsigned type = inventory->cards[offer->slot].type;
     if(rescue_card(type)) {
-      offer->sound = 3;
+      offer->sound = CUE_RESCUE;
       offer->accepted = discard_support_card(inventory, offer->slot);
-    } else offer->sound = 2;
+    } else offer->sound = CUE_CONFIRM;
     return true;
   }
   if(pressed & ((1u<<PAD_LEFT)|(1u<<PAD_RIGHT)|(1u<<PAD_UP)|(1u<<PAD_DOWN))) {
     unsigned slot = move_shop_cursor(offer->slot, inventory->count, pressed);
     if(!draw_card_offer(page, names, inventory, slot)) return false;
     offer->slot = slot;
-    offer->sound = 1;
+    offer->sound = CUE_MOVE;
     frame = 0;
   }
   if(frame%8 == 0) {

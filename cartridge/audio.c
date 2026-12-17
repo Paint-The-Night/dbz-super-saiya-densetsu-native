@@ -22,10 +22,7 @@ static void setup(uint8_t *out, unsigned bank, unsigned directory, unsigned driv
   static const uint8_t noise[] = {
     10,12,14,16,18,20,22,23,24,25,26,27,28,29,30,31
   };
-  static const uint8_t levels[LEVELS] = {
-    50,101,127,152,178,203,229,252,25,50,76,101,
-    114,127,140,152,165,178,191,203,216,229,242,252
-  };
+  static const uint8_t gate[] = {50,101,127,152,178,203,229,252};
   transfer(out,INSTRUMENT_BYTES,directory+0x100);
   out += 4;
   for(unsigned i = 0; i < BANK_SAMPLES; i++,out+=6) {
@@ -44,7 +41,8 @@ static void setup(uint8_t *out, unsigned bank, unsigned directory, unsigned driv
     out[3] = out[4] = out[5] = 0;
   }
   transfer(out,LEVELS,directory+0x200);
-  memcpy(out+4,levels,LEVELS);
+  memcpy(out+4,gate,sizeof gate);
+  memcpy(out+4+sizeof gate,note_velocity,sizeof note_velocity);
   transfer(out+4+LEVELS,driverSize,DRIVER);
 }
 
@@ -164,6 +162,8 @@ static bool pack_effects(unsigned bank, uint8_t *out, size_t size, unsigned base
 }
 
 bool pack_audio(Section out[AUDIO_SECTIONS]) {
+  static uint8_t scale[26];
+  for(unsigned i = 0; i < 13; i++) word(scale+2*i,effect_scale[i]);
   static uint8_t headers[SAMPLE_BANKS][SETUP_BYTES];
   static uint8_t bankA[0xcb8a4-0xc4640], bankB[0xd711a-0xcfba6];
   static uint8_t effectsA[0x4d68-0x4abb], effectsB[0x4a2a-0x4278];
@@ -179,5 +179,9 @@ bool pack_audio(Section out[AUDIO_SECTIONS]) {
   out[4] = (Section){0xc4393,sizeof effectsA,effectsA};
   out[5] = (Section){0xcf3f4,sizeof effectsB,effectsB};
   out[3] = (Section){0xcfba6,sizeof bankB,bankB};
+  out[6] = (Section){0xc0d61,sizeof effect_pan,effect_pan};
+  out[7] = (Section){0xc0daa,sizeof scale,scale};
+  out[8] = (Section){0xcc605,sizeof effect_pan,effect_pan};
+  out[9] = (Section){0xcc64e,sizeof scale,scale};
   return true;
 }

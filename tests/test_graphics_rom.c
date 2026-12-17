@@ -2419,7 +2419,9 @@ static void test_shop_cursor(void) {
         ram[0xd62] = slot%6;
         ram[0xd63] = slot/6;
         ram[0x48] = pad;
+        memset(ram+0x1309,0,8);
         run(0x03aa92);
+        CHECK(ram[0x1309] == (pad ? CUE_MOVE : CUE_SILENT));
         unsigned pressed = (pad&1 ? 1u<<PAD_RIGHT : 0) | (pad&2 ? 1u<<PAD_LEFT : 0) |
                            (pad&4 ? 1u<<PAD_DOWN : 0) | (pad&8 ? 1u<<PAD_UP : 0);
         CHECK(move_shop_cursor(slot, count, pressed) == ram[0xd62]+6u*ram[0xd63]);
