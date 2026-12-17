@@ -185,8 +185,21 @@ three gravity exercises in 10, 6 and 3 rounds respectively. Recover
 at the house to the right when needed. Talk to King Kai again to
 fight Nappa and Raditz together. After winning, speak to him once
 more to finish training. Advance the Vegeta and Zarbon scene with Z.
-Control returns to Gohan on Namek at (2696, 2688). The current story
-route ends after the conversation there.
+Control returns to Gohan on Namek at (2696, 2688). Walk up from
+(1164, 1928) to collect the four-star Dragon Ball. Inside the house
+at (820, 1908), search the right-hand pot for 58 credits.
+
+Enter the southern cave from (304, 2725). Find the doors at
+(672, 1132), (648, 428) and (568, 220). Inside each room, face the
+north wall, press Z and choose the upper answer. The last three
+switches must be those three in any order. Walk east through the new
+passage and search the tablet from (1664, 324) to learn the passphrase.
+
+Return outside and enter the northern cave from (856, 981). Face up
+and press Z at the eastern spring (1920, 931) to recover HP and Ki.
+Do the same at the western spring (384, 931) to give the passphrase.
+Walk west through the opening to reach the next cave, where the
+current story route ends.
 
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
@@ -417,7 +430,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**277,879 bytes come from source.** The build copies 770,697 bytes from
+**278,039 bytes come from source.** The build copies 770,537 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

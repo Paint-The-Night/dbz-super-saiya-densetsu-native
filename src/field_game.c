@@ -67,7 +67,7 @@ static bool show_page(FieldGame *game) {
   while(!talk->more) {
     DialogueState state = {.inventory=&game->inventory,.flags=game->flags,.offer=talk->offer,
       .heroes=game->battle.party.heroes,
-      .balance=game->balance,.reward=talk->reward,.searched=talk->searched,
+      .balance=game->balance,.reward=talk->reward,.searched=talk->searched,.selectedCard=talk->selectedCard,
       .indoors=game->building >= 0,.building=game->building,.map=game->objects.map};
     ActionResult result;
     DialogueCue cue;
@@ -115,6 +115,11 @@ static bool show_page(FieldGame *game) {
     }
     if(result.effect == ACTION_CHOICE && talk->cursor.choice.action == CONFIRM_RESCUE) {
       talk->prompt = RESCUE_OFFER;
+      return true;
+    }
+    if(talk->searched && result.effect == ACTION_CHOICE &&
+       (talk->cursor.choice.action == CONFIRM_MAP_EVENT || talk->cursor.choice.action == ACKNOWLEDGE)) {
+      talk->prompt = SWITCH_OFFER;
       return true;
     }
     if(talk->searched && result.effect == ACTION_CHOICE && talk->cursor.choice.action == CONFIRM_OFFER) {
@@ -531,6 +536,12 @@ static bool step_field_event(FieldGame *game) {
       return true;
     case STORY_GRAVITY_WIN:
       return record_gravity_win(&game->gravityLog, &event->cursor, game->flags);
+    case STORY_RECORD_MAP:
+      game->training.map = game->objects.map;
+      return apply_story_condition(&game->training, cue, game->flags);
+    case STORY_SET_REWARD:
+      event->amount = cue.value;
+      return true;
     case STORY_COUNT_WIN:
       return apply_story_condition(&game->training, cue, game->flags);
     case STORY_RESET_SESSIONS: case STORY_RESET_TRAINING:
@@ -578,6 +589,11 @@ static bool step_field_event(FieldGame *game) {
       return replace_screen_leader(&event->cast, &game->actors, cue) &&
              load_screen_tiles(event->intro.sprites.tiles, cue, 0);
     case STORY_TRANSITION:
+      if(event->cursor.event == 32) {
+        /* Opening the passage changes the terrain beneath the scene.
+         * Retain the player, camera, actors and the original exit list. */
+        return load_field_map(&game->terrain, map_variant(game->objects.map, game->flags[19]));
+      }
       if(event->cursor.event == 69) {
         Arrival start;
         if(cue.value != 6 || event->nextMap != 1) return false;
@@ -671,6 +687,7 @@ static bool step_field_event(FieldGame *game) {
       return load_portrait(&game->chapter.kami, PORTRAIT_ELDER) &&
              load_portrait(&game->chapter.popo, PORTRAIT_POPO) && advance_chapter(game);
     case STORY_TRAVEL_MODE: return cue.value == 16; /* Ground battle transition. */
+    case STORY_SELECT_FLAGS: case STORY_MERGE_FLAGS:
     case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_INSERT: case STORY_FIXED_BATTLE:
       return true; /* Applied by step_story. */
     case STORY_FIELD_BURST: case STORY_TRAINING_BURST:
@@ -681,7 +698,10 @@ static bool step_field_event(FieldGame *game) {
              tick_card_offer(&talk->rescue, &game->inventory, 0, 0, &talk->page, game->cardNames.names);
     case STORY_DIALOGUE:
       *talk = (ConversationView){.cursor.script=cue.value,.offer=event->cursor.inserts[0],.held=FACE_NONE};
-      if(event->cursor.event == 28) {
+      if(event->cursor.event == 30) {
+        talk->reward = event->amount;
+        if(!dialogue_insert(&talk->inserts[5], &talk->names[0], talk->offer)) return false;
+      } else if(event->cursor.event == 28) {
         for(unsigned i = 0; i < 2; i++)
           if(!dialogue_insert(&talk->inserts[5-i], &talk->names[i], event->cursor.inserts[i]))
             return false;
@@ -719,16 +739,18 @@ static bool talk_nearby(FieldGame *game) {
     ConversationView *talk = &game->talk;
     *talk = (ConversationView){.cursor.script=script, .offer=state.offer, .reward=state.reward,
                                .searched=state.searched, .held=FACE_NONE,
-                               .quantity=state.quantity, .acceptanceFlag=state.acceptanceFlag};
+                               .quantity=state.quantity, .acceptanceFlag=state.acceptanceFlag,
+                               .selectedCard=state.selectedCard};
     if(state.offer && (state.offer & 255) < SUPPORT_TYPES)
       talk->inserts[5] = game->cardNames.names[state.offer & 255];
     if(state.quantity)
       talk->inserts[2] = (TextSpan){talk->digits,training_digits(talk->digits, state.quantity)};
     return show_page(game);
   }
-  if(!p->flying && (game->building < 0 || game->building == 40)) {
+  if(!p->flying && (game->building < 0 || game->building == 40 || game->building == 59)) {
     SearchResult terrain = search_terrain(&query, game->field.surface, game->building, game->flags);
-    if(terrain.event == 19) return start_event(game, 19);
+    if(terrain.event == 19 || (terrain.event >= 30 && terrain.event <= 32))
+      return start_event(game, terrain.event);
     if(terrain.script == 95) {
       game->talk = (ConversationView){.cursor.script=terrain.script};
       return show_page(game);
@@ -900,6 +922,17 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
       if(reply.effect != ACTION_CONTINUE || !select_gravity(&game->event.cursor, state->gravity))
         return false;
       talk->prompt = READING;
+      return show_page(game);
+    }
+    case SWITCH_OFFER: {
+      DialogueState choice = {.map=game->objects.map};
+      ActionResult reply = answer_dialogue(&talk->cursor, &choice, pressed);
+      if(reply.effect == ACTION_CHOICE) return true;
+      talk->prompt = READING;
+      if(reply.effect == ACTION_EVENT) {
+        talk->visible = false;
+        return reply.event >= 33 && reply.event <= 39 && start_event(game, reply.event);
+      }
       return show_page(game);
     }
     case SEARCH_OFFER: {
@@ -1123,7 +1156,9 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return true;
   }
   game->tick++;
-  if(!field->animating && controls.toggleFlight && game->building < 0 && game->objects.map != 10) {
+  unsigned map = game->objects.map;
+  bool inCave = (map >= 12 && map <= 15) || (map >= 35 && map <= 41) || map == 10 || map == 2;
+  if(!field->animating && controls.toggleFlight && game->building < 0 && !inCave) {
     field->animation.pose = game->pose;
     select_flight(field, &game->objects);
   }
@@ -1156,6 +1191,9 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       return arrive(game, start, -1);
     }
   }
+  if(game->objects.map == 11 && update.step.walker &&
+     update.step.contact.kind == CONTACT_EVENT && update.step.contact.target == 29)
+    return start_event(game, 29);
   if(game->objects.map == 10 && game->building < 0) {
     if(update.step.walker && update.step.contact.kind == CONTACT_EVENT &&
        update.step.contact.target == 24) return start_event(game, 24);

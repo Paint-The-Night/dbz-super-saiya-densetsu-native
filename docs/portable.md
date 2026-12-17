@@ -891,6 +891,31 @@ King Kai through script 215. It restores the saved Piccolo to level
 eight before the switch, undoing the earlier Earth combat fixture.
 Map 1 starts him at level 14 with 230 HP as in the reference trace.
 
+### The tablet and the two springs
+
+On map 11, touching the four-star ball starts event 29. The Rev 1
+trace enters script 217 at (1164, 1924) and awards support card 36.
+Searching the pot on the right in room 59 starts event 30. Script 218
+uses the credit insert and two digits from the event. Flag 22 prevents
+another payout.
+
+The seven switch rooms on map 13 dispatch events 33 through 39.
+The dialogue choice starts the event only on acceptance. The switch
+routine at $03:BEB8 rebuilds flags 35 through 41 from a three-entry
+history before removing duplicates. Rooms 36, 38 and 41 together set
+bit 6 of flag byte 19, selecting layout 27 when the party returns.
+Reading the tablet sets flag 4.
+
+On map 12, event 31 heals the party and sets flag 16. Subsequent
+visits use script 95. Event 32 tests flag 4 at the other spring.
+Script 221 leaves the rocks in place. With the passphrase, the event
+sets bit 7 of flag byte 19 and reloads layout 26 in place before
+script 223. Map 12 still supplies the exits. The field test positions
+the party at outdoor landmarks and the pot, then walks the cave
+corridors with random encounters suppressed. It checks refusal,
+incorrect and repeated switches, both spring responses and arrival
+on map 15.
+
 ### Screen actors
 
 Single screen actors use step 0 of `load_screen_tiles`. In event 15

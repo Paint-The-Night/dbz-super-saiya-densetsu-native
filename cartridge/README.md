@@ -78,6 +78,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:B45D–B47B | 01B45D–01B47B | 31 | chapters.s, story scene request |
 | $03:B969–BA39 | 01B969–01BA39 | 209 | raditz.s, return position and portrait crossing |
 | $03:BA3A–BA70 | 01BA3A–01BA70 | 55 | sparring.s, select and save Piccolo and revive Gohan |
+| $03:BEB8–BF57 | 01BEB8–01BF57 | 160 | field_events.s, track the last three switches and unlock the hidden passage |
 | $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
 | $03:D633–D66D | 01D633–01D66D | 59 | sparring.s, restore the opponent with a fresh battle card |
@@ -189,7 +190,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 302 | 28 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 17,037 | 114 compressed blocks containing 714 tiles |
 
-The output contains 4,161 bytes of assembled code and local tables, 60
+The output contains 4,321 bytes of assembled code and local tables, 60
 header and vector bytes, and 273,658 bytes produced by C. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

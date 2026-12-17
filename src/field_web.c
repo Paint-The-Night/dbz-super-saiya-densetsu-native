@@ -47,6 +47,10 @@ unsigned field_location(void) {
   if(game.chapter.active) return 4;
   if(game.objects.map == 1) return 15;
   if(game.objects.map == 11) return 176;
+  if(game.objects.map == 12) return 177;
+  if(game.objects.map == 13) return 178;
+  if(game.objects.map >= 35 && game.objects.map <= 41) return 179;
+  if(game.objects.map == 15) return 180;
   if(game.objects.map == 7) return 6;
   if(game.objects.map == 5) return 8;
   if(game.objects.map == 10) return game.flags[0]&1 ? 12 : 11;

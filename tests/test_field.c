@@ -806,6 +806,147 @@ static void six_star_cave(FieldGame *game, bool escape) {
   CHECK(step_field_game(game, wait) && !game->event.active);
 }
 
+#define POINT_COUNT(path) (sizeof(path) / sizeof((path)[0]))
+
+static void follow_corridor(FieldGame *game, unsigned destination, const WorldPoint *points, unsigned count) {
+  unsigned map = game->objects.map;
+  for(unsigned i = 0; i < count; i++) {
+    WorldPoint goal = points[i];
+    for(unsigned step = 0; step < 2000; step++) {
+      WorldPoint p = game->field.player.position;
+      if(p.x == goal.x && p.y == goal.y) break;
+      Facing d = p.x < goal.x ? FACE_RIGHT : p.x > goal.x ? FACE_LEFT :
+                 p.y < goal.y ? FACE_DOWN : FACE_UP;
+      game->field.clock.countdown = 255;
+      CHECK(step_field_game(game, (FieldControls){.direction=d}));
+      if(game->objects.map != map) {
+        CHECK(game->objects.map == destination && i+1 == count);
+        return;
+      }
+      CHECK(p.x != game->field.player.position.x || p.y != game->field.player.position.y);
+    }
+    CHECK(game->field.player.position.x == goal.x && game->field.player.position.y == goal.y);
+  }
+  CHECK(game->objects.map == destination);
+}
+
+static void finish_scene(FieldGame *game, unsigned script) {
+  static FieldScreen screen;
+  bool seen = false;
+  for(unsigned i = 0; i < 400 && (game->event.active || game->talk.visible); i++) {
+    if(game->talk.visible && game->talk.cursor.script == script) seen = true;
+    if(game->talk.visible || i%8 == 0) CHECK(render_field_game(game, screen));
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.interact=game->talk.visible}));
+  }
+  CHECK(seen && !game->event.active && !game->talk.visible);
+}
+
+static void namek_caves(FieldGame *game) {
+  const FieldControls up = {.direction=FACE_UP};
+  const FieldControls search = {.direction=FACE_UP,.interact=true};
+  game->field.player.position = (WorldPoint){1164,1928};
+  game->field.camera.position = (WorldPoint){1036,1808};
+  unsigned cards = game->inventory.count;
+  for(unsigned i = 0; i < 8 && !game->event.active; i++) CHECK(step_field_game(game, up));
+  CHECK(game->event.active && game->event.cursor.event == 29);
+  finish_scene(game, 217);
+  CHECK(game->inventory.count == cards+1 && game->inventory.cards[cards].type == CARD_FOUR_STAR);
+  CHECK((game->flags[0]&64) && !game->objects.walkers[1].occupied);
+  game->field.player.position = (WorldPoint){820,1908};
+  game->field.camera.position = (WorldPoint){692,1788};
+  CHECK(step_field_game(game, search) && game->building == 59);
+  unsigned before = game->balance;
+  game->field.player.position = (WorldPoint){184,131};
+  CHECK(step_field_game(game, search));
+  finish_scene(game, 218);
+  CHECK(game->balance == (before > 941 ? 999 : before+58) && (game->flags[2]&64));
+  CHECK(step_field_game(game, search) && !game->event.active);
+  finish_scene(game, 49);
+  CHECK(game->balance == (before > 941 ? 999 : before+58));
+  CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(game->building < 0);
+  game->field.player.position = (WorldPoint){304,2725};
+  game->field.camera.position = (WorldPoint){176,2605};
+  CHECK(step_field_game(game, up) && game->objects.map == 13);
+  const WorldPoint south[] = {{1408,1167},{672,1167},{672,1140}};
+  const WorldPoint middle[] = {{523,1148},{523,623},{648,623},{648,436}};
+  const WorldPoint north[] = {{648,448},{507,448},{507,303},{568,303},{568,228}};
+  const WorldPoint tablet[] = {{568,240},{772,240},{772,512},{1172,512},{1172,632},{1664,632},{1664,324}};
+  const WorldPoint back[] = {{1664,632},{1291,632},{1291,752},{1035,752},{1035,1144},{1408,1144},{1408,1513}};
+  const WorldPoint east[] = {
+    {1664,1167},{1291,1167},{1291,783},{1540,783},{1540,640},
+    {1908,640},{1908,832},{1899,832},{1899,932},{1920,931}};
+  const WorldPoint west[] = {
+    {1899,932},{1899,895},{1908,895},{1908,655},{1547,655},{1547,704},
+    {1275,704},{1275,527},{395,527},{395,832},{363,832},{363,932},{384,931}};
+  const WorldPoint open[] = {{384,896},{16,896}};
+  const WorldPoint *paths[] = {south,middle,north};
+  const unsigned lengths[] = {POINT_COUNT(south), POINT_COUNT(middle), POINT_COUNT(north)};
+  const unsigned rooms[] = {36,38,41};
+  for(unsigned i = 0; i < 3; i++) {
+    follow_corridor(game, rooms[i], paths[i], lengths[i]);
+    follow_corridor(game, rooms[i], (WorldPoint[]){{128,68}}, 1);
+    if(i == 0) {
+      CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.toggleFlight=true}));
+      CHECK(!game->field.animating);
+      CHECK(step_field_game(game, search));
+      for(unsigned j = 0; j < 8 && game->talk.prompt != SWITCH_OFFER; j++)
+        CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.interact=true}));
+      CHECK(game->talk.prompt == SWITCH_OFFER);
+      CHECK(step_field_game(game, (FieldControls){.direction=FACE_DOWN}));
+      CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.interact=true}));
+      CHECK(!game->event.active && !game->talk.visible && !game->training.recentMaps[0]);
+    }
+    CHECK(step_field_game(game, search));
+    finish_scene(game, 224);
+    CHECK(game->training.recentMaps[0] == rooms[i]);
+    follow_corridor(game, 13, (WorldPoint[]){{128,233}}, 1);
+    CHECK(!!(game->flags[19]&64) == (i == 2));
+    if(i == 0) {
+      /* Insert a wrong switch and repeat the first correct one. */
+      follow_corridor(game, 35, (WorldPoint[]){{472,1148},{472,1140}}, 2);
+      follow_corridor(game, 35, (WorldPoint[]){{128,68}}, 1);
+      CHECK(step_field_game(game, search));
+      finish_scene(game, 225);
+      CHECK(game->training.recentMaps[0] == 35 && !(game->flags[19]&64));
+      follow_corridor(game, 13, (WorldPoint[]){{128,233}}, 1);
+      follow_corridor(game, 36, (WorldPoint[]){{672,1148},{672,1140}}, 2);
+      follow_corridor(game, 36, (WorldPoint[]){{128,68}}, 1);
+      CHECK(step_field_game(game, search));
+      finish_scene(game, 224);
+      CHECK(!game->training.recentMaps[2] && !(game->flags[19]&64));
+      follow_corridor(game, 13, (WorldPoint[]){{128,233}}, 1);
+    }
+  }
+  follow_corridor(game, 13, tablet, POINT_COUNT(tablet));
+  CHECK(step_field_game(game, search));
+  finish_scene(game, 59);
+  CHECK(game->flags[0]&16);
+  follow_corridor(game, 11, back, POINT_COUNT(back));
+  game->field.player.position = (WorldPoint){856,981};
+  game->field.camera.position = (WorldPoint){728,861};
+  CHECK(step_field_game(game, up) && game->objects.map == 12);
+  follow_corridor(game, 12, east, POINT_COUNT(east));
+  Hero *gohan = game->battle.party.heroes;
+  gohan->hp = gohan->ki = 1;
+  CHECK(step_field_game(game, search));
+  finish_scene(game, 219);
+  CHECK(gohan->hp == gohan->maxHp && gohan->ki == gohan->maxKi && (game->flags[2]&1));
+  CHECK(step_field_game(game, search));
+  finish_scene(game, 95);
+  follow_corridor(game, 12, west, POINT_COUNT(west));
+  /* Try the same spring without knowledge of the passphrase. */
+  game->flags[0] &= ~16;
+  CHECK(step_field_game(game, search));
+  finish_scene(game, 221);
+  CHECK(!(game->flags[19]&128));
+  game->flags[0] |= 16;
+  CHECK(step_field_game(game, search));
+  finish_scene(game, 223);
+  CHECK(game->flags[19]&128);
+  follow_corridor(game, 15, open, POINT_COUNT(open));
+}
+
 static void piccolos_training(FieldGame *game) {
   static FieldScreen screen;
   const FieldControls confirm = {.direction=FACE_NONE,.interact=true};
@@ -1003,6 +1144,7 @@ static void return_to_ship(FieldGame *game, bool yamcha) {
     ship_training(game);
     CHECK(battle->party.heroes[0].level == 14 && battle->party.heroes[0].hp == 230);
     piccolos_training(game);
+    namek_caves(game);
     return;
   }
   CHECK(step_field_game(game, up));

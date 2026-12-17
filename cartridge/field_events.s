@@ -460,3 +460,77 @@ damageParty:
     bcc @next
     rtl
 .assert * = $03f7a4, error, "boulder size changed"
+
+; Switches in the southern Namek cave. See record_map in dialogue.c.
+.segment "CAVE_SWITCHES"
+.org $03beb8
+.a8
+.i16
+recordSwitch:
+    lda $0174
+    and #7
+    sta $0174
+    lda $0175
+    and #$fc
+    sta $0175
+    .repeat 3, i
+        .if i < 2
+            lda $01e9-i
+        .else
+            lda $01a0
+        .endif
+        sta $01ea-i
+        beq :+
+        jsl markSwitch
+:
+    .endrepeat
+    jsl discardDuplicate
+    .repeat 3, i
+        lda $01e8+i
+        jsl correctSwitch
+        bcc @done
+    .endrepeat
+    lda #0
+    jsl markSwitch
+    lda $0183
+    ora #$40
+    sta $0183
+@done:
+    rtl
+correctSwitch:
+    cmp #36
+    beq @yes
+    cmp #38
+    beq @yes
+    cmp #41
+    beq @yes
+    clc
+    rtl
+@yes:
+    sec
+    rtl
+markSwitch:
+    jsl $03aeac
+    lda $0170,x
+    ora $11
+    sta $0170,x
+    rtl
+discardDuplicate:
+    lda $01e8
+    cmp $01ea
+    bne @second
+@oldest:
+    stz $01ea
+    rtl
+@second:
+    lda $01e8
+    cmp $01e9
+    bne @previous
+    stz $01e9
+    rtl
+@previous:
+    lda $01e9
+    cmp $01ea
+    beq @oldest
+    rtl
+.assert * = $03bf58, error, "Switch puzzle size changed"

@@ -25,8 +25,8 @@ typedef struct {
   bool more, visible;
   uint16_t offer, reward;
   WorldObject *searched;
-  uint8_t digits[3], amount[3], quantity, acceptanceFlag;
-  enum { READING, GRAVITY_SELECT, SEARCH_OFFER, RESCUE_OFFER, RESCUE_CARD, REPLACE_CARD, TRAIN_OFFER, TRAIN_MENU, TRAIN_CONFIRM, TRAIN_AGAIN,
+  uint8_t digits[3], amount[3], quantity, acceptanceFlag, selectedCard;
+  enum { READING, SWITCH_OFFER, GRAVITY_SELECT, SEARCH_OFFER, RESCUE_OFFER, RESCUE_CARD, REPLACE_CARD, TRAIN_OFFER, TRAIN_MENU, TRAIN_CONFIRM, TRAIN_AGAIN,
          TRAIN_HERO, TRAIN_EXERCISE, SHOP_TRADE, SHOP_LIST, SHOP_CONFIRM, SHOP_MORE } prompt;
   unsigned selection;
   Facing held;

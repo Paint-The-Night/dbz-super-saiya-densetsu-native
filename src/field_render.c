@@ -289,7 +289,8 @@ static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
     paint_panel(screen, &panel, 8, 8, 240, 62);
     return;
   }
-  if(talk->prompt == RESCUE_OFFER) strcpy(line, "OFFER A RECOVERY CARD");
+  if(talk->prompt == SWITCH_OFFER) strcpy(line, "PRESS THE SWITCH");
+  else if(talk->prompt == RESCUE_OFFER) strcpy(line, "OFFER A RECOVERY CARD");
   else if(talk->prompt == SEARCH_OFFER) snprintf(line, sizeof line, "SEARCH");
   else snprintf(line, sizeof line, "CREDITS %u     SESSIONS %u", game->balance, state->sessionsLeft);
   print_line(&panel, 8, 5, CREAM, line);
@@ -717,7 +718,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     draw_pose(&frame, &game->poses[0], p->position.x-camera.x, p->position.y-camera.y,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
   if((game->event.burst.active || game->event.passing ||
-      ((game->event.cursor.event == 17 || game->event.cursor.event == 19 ||
+      ((game->event.cursor.event == 31 || game->event.cursor.event == 32 ||
+        game->event.cursor.event == 17 || game->event.cursor.event == 19 ||
         game->event.cursor.event == 25 || game->event.cursor.event == 26 ||
         game->event.cursor.event == 28) &&
        game->event.cast.actors[0].present)) &&

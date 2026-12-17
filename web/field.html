@@ -107,7 +107,7 @@ function draw(){
   const next=api.field_location();
   if(next===place)return;
   place=next;
-  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',9:'Namek',10:'Dodoria',11:'Namek cave',12:'Namek cave',13:'Namek',14:'Namek',15:'Piccolo',176:'Namek',38:'King Kai’s house',174:'Gravity room',175:'Goku’s ship',56:'Damaged house',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
+  el('place').textContent=({0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',9:'Namek',10:'Dodoria',11:'Namek cave',12:'Namek cave',13:'Namek',14:'Namek',15:'Piccolo',176:'Namek',177:'Springs',178:'Switch cave',179:'Switch room',180:'West passage',38:'King Kai’s house',174:'Gravity room',175:'Goku’s ship',56:'Damaged house',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
   el('hint').textContent=({
     0:'Walk down a little, then right to the door. Face up and confirm to enter. Fly north for a battle. Back stops flight.',
     1:'Choose a hero and a card, or use Auto at the first hero prompt. Confirm advances each action.',
@@ -126,7 +126,11 @@ function draw(){
     14:'Return to the ship on the northwest coast. Land beside it to face Dodoria.',
     15:'Talk to King Kai for three timed exercises, then face Nappa and Raditz. Speak to him again after winning.',
     38:'Talk across the counter to restore Piccolo’s HP and Ki. Back returns outside.',
-    176:'Advance the dialogue with Z. The current story route ends after the party lands on Namek.',
+    176:'Find the four-star ball near (1164, 1928). Enter the southern cave at (304, 2725), then the northern cave at (856, 981).',
+    177:'Face up and press Z at each spring. The eastern spring heals the party. The western one asks for the passphrase.',
+    178:'Use the switches behind the doors at (672, 1132), (648, 428) and (568, 220). Search the tablet in the east.',
+    179:'Walk to the north wall, face up and press Z. Choose the upper answer to press the switch.',
+    180:'You opened the western passage. The current story route ends here.',
     174:'Walk around to the front of the central machine and press Up. Choose gravity with Up or Down, then confirm.',
     175:'Advance the briefing with Z. Walk up the ladder on the left, then release Up on the next deck.',
     56:'Walk left around the table. Face the left jar by the cracked wall and confirm to search.',
