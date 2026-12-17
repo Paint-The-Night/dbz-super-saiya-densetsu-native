@@ -380,9 +380,27 @@ start at 4824, the first frame after release.
 In the guard capture with periodic input the damage line accelerates
 at 5196. After nine empty message frames the game blanks the screen
 for 16 frames and shows Goku's 86-frame close-up. The speed lines
-start one step earlier in their cycle than after melee. The subsequent
-rush after a technique is still pending. Kaioken Kamehameha uses a
-different sequence.
+start one step earlier in their cycle than after melee.
+
+The rush after Kamehameha begins with 22 black frames at frame 5375.
+The background turns red at 5397. Horizontal speed lines appear 15
+frames later and their first dim phase starts at tick 20. Confirm at
+5420 speeds up the announcement. The strike uses the resolved follow-up
+damage and defeat flag. The comparison runs cover three outcomes.
+
+| Follow-up capture | Frames from 5375 | Last frame |
+|---|---:|---:|
+| 89 damage, dismiss the knockout at 5644 | 282 | 5656 |
+| 89 damage, wait at the blinking prompt | 374 | 5748 |
+| Set $14CF to 19 after 5300, leaving 26 HP | 318 | 5692 |
+
+The first run matches 1,317 consecutive frames starting at 4340,
+including the charge, guard and close-up. The comparison forces the
+move and defense result and supplies the captured follow-up to the
+animation. It does not test the timing of the random roll that grants
+the extra attack. The field player keeps combat state and random
+streams unchanged during playback. Kaioken Kamehameha uses a different
+sequence.
 
 #### Group attacks
 

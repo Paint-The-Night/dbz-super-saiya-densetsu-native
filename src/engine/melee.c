@@ -1965,12 +1965,12 @@ bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const Te
 }
 
 static void horizontal_lines(uint8_t screen[][256][3], const RushGradient *gradient,
-                             unsigned scroll, bool dim, bool blank) {
+                             unsigned scroll, bool dim, unsigned blank) {
   memset(screen[0],0,sizeof screen[0]);
   for(unsigned y = 1; y < 168; y++) {
     unsigned row = y/8;
     unsigned band = row < 8 ? 8-row : row < 16 ? 0 : row-15;
-    unsigned color = blank ? 0x7e45 : gradient->bands[dim][band];
+    unsigned color = blank ? blank : gradient->bands[dim][band];
     unsigned left = rush_streaks[row].start*8, length = rush_streaks[row].length*8;
     for(unsigned x = 0; x < 256; x++) {
       bool line = !blank && y%8 == 3 && (x+scroll-left)%256 < length;
@@ -1980,16 +1980,16 @@ static void horizontal_lines(uint8_t screen[][256][3], const RushGradient *gradi
 }
 
 static void rush_backdrop(uint8_t screen[][256][3], unsigned tick, bool reverse, bool direct,
-                          unsigned actor) {
+                          unsigned actor, bool afterBeam) {
   unsigned sheet = fighter_sprites[actor].sheet;
   unsigned accent = sheet < COUNT(fighter_effects) ? fighter_effects[sheet].accent : 0;
   const RushGradient *gradient = &rush_gradients[accent];
   unsigned scroll = rush_scroll(tick,reverse);
-  unsigned first = direct ? 17 : 19;
+  unsigned first = direct ? 17 : afterBeam ? 20 : 19;
   unsigned phase = tick < first ? 0 : tick-first-(tick >= 61u+reverse)-(tick >= 82)-(tick >= 85)-
                    (tick >= 116u+reverse)-(tick >= 121u+reverse)-(tick >= 130u+reverse);
   bool dim = tick >= first && tick < 178u+reverse && phase%8 < 4;
-  horizontal_lines(screen,gradient,scroll,dim,tick < 15);
+  horizontal_lines(screen,gradient,scroll,dim,tick < 15 ? (afterBeam ? 0x001f : 0x7e45) : 0);
 }
 
 /* The head crosses the screen twice. Each pass starts outside the
@@ -2203,10 +2203,22 @@ enum {
 };
 
 /* During the fade the printer is polled on alternate frames. */
-static unsigned defeat_fast_age(unsigned confirm) {
+static unsigned defeat_fast_age(unsigned confirm, unsigned start) {
   if(!confirm) return UINT32_MAX;
-  if(confirm >= BEAM_DEFEAT-1) return confirm+9-BEAM_DEFEAT;
-  return confirm < BEAM_DEFEAT-16 ? 0 : (confirm+16-BEAM_DEFEAT)/2;
+  if(confirm >= start-1) return confirm+9-start;
+  return confirm < start-16 ? 0 : (confirm+16-start)/2;
+}
+
+/* The same text printer runs during the beam and rush knockouts.
+ * Keep looping the two arrow frames until the player dismisses it. */
+static void advance_defeat(unsigned enemy, unsigned start, unsigned tick,
+                           unsigned *speedUp, unsigned *dismiss) {
+  if(*dismiss) return;
+  unsigned frames = beam_defeat_frames(enemy,defeat_fast_age(*speedUp,start));
+  if(tick > start && tick+9 >= start+frames)
+    *dismiss = tick;
+  else if(!*speedUp && tick >= start-18 && (tick >= start-1 || (start-tick)%2 == 0))
+    *speedUp = tick;
 }
 
 static unsigned beam_text_start(const MeleeScene *scene) {
@@ -2238,13 +2250,7 @@ bool advance_beam_flight(MeleeScene *scene, unsigned *remaining, bool confirm) {
   unsigned tick = duration-*remaining+1;
   if(scene->defeated) {
     if(confirm && tick < BEAM_RESULT) return false;
-    if(confirm && !scene->dismissTick) {
-      unsigned frames = beam_defeat_frames(scene->enemy,defeat_fast_age(scene->confirmTick));
-      if(tick > BEAM_DEFEAT && tick+9 >= BEAM_DEFEAT+frames)
-        scene->dismissTick = tick;
-      else if(!scene->confirmTick && tick >= BEAM_DEFEAT-18 &&
-              (tick >= BEAM_DEFEAT-1 || tick%2)) scene->confirmTick = tick;
-    }
+    if(confirm) advance_defeat(scene->enemy,BEAM_DEFEAT,tick,&scene->confirmTick,&scene->dismissTick);
     if(!scene->dismissTick && tick == duration) tick -= 16;
   } else if(confirm) {
     if(scene->confirmTick || tick+3 < beam_text_start(scene) || tick >= duration-60-beam_clear_frames(scene)) return false;
@@ -2346,7 +2352,7 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
     }
   }
   if(tick >= BEAM_RESULT && scene->defeated) {
-    fast = defeat_fast_age(scene->confirmTick);
+    fast = defeat_fast_age(scene->confirmTick,BEAM_DEFEAT);
     bool message = !scene->dismissTick || tick < scene->dismissTick+2;
     if(!beam_defeat_panel(screen,font,scene->enemy,tick-BEAM_RESULT,fast,message)) return false;
     return tick != BEAM_RESULT || status_portraits(screen,scene);
@@ -2384,7 +2390,15 @@ static unsigned rush_fast_age(const FollowRush *rush) {
   return fast_age(rush_text_start(rush),rush->damageTick);
 }
 
-bool accelerate_rush_message(FollowRush *rush, unsigned tick) {
+enum { BEAM_RUSH_LOAD = 22, RUSH_DEFEAT = 209, RUSH_EXIT = 13 };
+
+static unsigned rush_load(const FollowRush *rush) {
+  return rush->afterBeam ? BEAM_RUSH_LOAD : 0;
+}
+
+static unsigned rush_duration(const FollowRush *rush);
+
+static bool accelerate_rush_message(FollowRush *rush, unsigned tick) {
   if(!rush || tick+3 < RUSH_ANNOUNCEMENT) return false;
   if(tick+3 < rush_text_start(rush)) {
     if(rush->announcementTick ||
@@ -2392,31 +2406,68 @@ bool accelerate_rush_message(FollowRush *rush, unsigned tick) {
     rush->announcementTick = tick;
     return true;
   }
-  if(rush->defeated || rush->damageTick || tick+70 >= follow_rush_duration(rush)) return false;
+  if(rush->defeated || rush->damageTick || tick+70+(rush->afterBeam ? RUSH_EXIT : 0) >= rush_duration(rush)) return false;
   rush->damageTick = tick;
   return true;
 }
 
-unsigned follow_rush_duration(const FollowRush *rush) {
+static unsigned rush_duration(const FollowRush *rush) {
   if(!rush) return 0;
   if(rush->defeated) {
+    if(rush->afterBeam)
+      return rush->dismissTick ? rush->dismissTick+RUSH_EXIT : RUSH_DEFEAT+7+24;
     if(!rush->enemyAttacks) return 229;
     return battle_flyer(rush->actor) == FLYER_COUNT ? 287 : 290;
   }
   if(rush->target >= REV1_ENEMIES) return 0;
   unsigned frames = result_message_frames(rush->target,rush->damage,false,rush_fast_age(rush));
-  return frames ? rush_text_start(rush)+frames+70 : 0;
+  return frames ? rush_text_start(rush)+frames+70+(rush->afterBeam ? RUSH_EXIT : 0) : 0;
+}
+
+unsigned follow_rush_duration(const FollowRush *rush) {
+  unsigned frames = rush_duration(rush);
+  return frames ? frames+rush_load(rush) : 0;
+}
+
+bool advance_follow_rush(FollowRush *rush, unsigned *remaining, bool confirm) {
+  unsigned duration = follow_rush_duration(rush);
+  if(!remaining || !*remaining || *remaining > duration) return false;
+  unsigned elapsed = duration-*remaining+1;
+  if(elapsed <= rush_load(rush)) {
+    if(confirm) return false;
+    (*remaining)--;
+    return true;
+  }
+  unsigned tick = elapsed-rush_load(rush);
+  if(rush->afterBeam && rush->defeated && tick >= 180) {
+    if(confirm) advance_defeat(rush->target,RUSH_DEFEAT,tick,&rush->damageTick,&rush->dismissTick);
+    if(!rush->dismissTick && elapsed == duration) tick -= 16;
+  } else if(confirm && !accelerate_rush_message(rush,tick)) return false;
+  *remaining = rush_duration(rush)-tick;
+  return true;
 }
 
 /* The first pass crosses the whole screen. On the second the attacker
  * stops just short of the defender while the tail keeps flashing. */
 bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, const FollowRush *rush, unsigned tick) {
   if(!screen || !font || !rush || tick >= follow_rush_duration(rush)) return false;
+  if(tick < rush_load(rush)) {
+    memset(screen,0,240*sizeof screen[0]);
+    return true;
+  }
+  tick -= rush_load(rush);
   unsigned actor = rush->actor, target = rush->target;
+  if(rush->afterBeam && !rush->defeated && tick+RUSH_EXIT >= rush_duration(rush)) {
+    memset(screen[0],0,sizeof screen[0]);
+    for(unsigned y = 1; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],rush_gradients[0].streak);
+    return damage_panel(screen,font,target,rush->damage,tick+RUSH_EXIT == rush_duration(rush) ? 98 : 97,
+                        rush_fast_age(rush),false,false);
+  }
   bool reverse = rush->enemyAttacks;
   if(actor >= REV1_ENEMIES || target >= REV1_ENEMIES) return false;
   bool direct = battle_flyer(actor) == FLYER_COUNT;
-  rush_backdrop(screen,tick,reverse,direct,actor);
+  rush_backdrop(screen,tick,reverse,direct,actor,rush->afterBeam);
   unsigned time = tick >= 60 ? tick-reverse : tick;
   bool flyby = tick >= 17 && tick < 60;
   bool strike = tick >= 86 && time < 131;
@@ -2456,9 +2507,12 @@ bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, const Foll
     unsigned age = time-117;
     contact_flash(screen,target,reverse,10,192,96,age%5 == 1 || age%5 == 2);
   }
+  if(rush->afterBeam && rush->defeated && tick >= 180)
+    return beam_defeat_panel(screen,font,target,tick-179,defeat_fast_age(rush->damageTick,RUSH_DEFEAT),
+                             !rush->dismissTick || tick < rush->dismissTick+2);
   if(!rush->defeated && tick >= 180u+reverse)
     return rush_damage_panel(screen,font,target,rush->damage,reverse,tick-180-reverse,
-                             rush_fast_age(rush),tick+10 < follow_rush_duration(rush));
+                             rush_fast_age(rush),tick+10+(rush->afterBeam ? RUSH_EXIT : 0) < rush_duration(rush));
   unsigned fast = fast_age(RUSH_ANNOUNCEMENT,rush->announcementTick);
   if(!follow_rush_panel(screen,font,actor,target,reverse,direct,tick,fast)) return false;
   /* Without a close-up the previous portrait remains until the other

@@ -2929,6 +2929,31 @@ static void check_sequence(FieldGame *game, unsigned frames, const char *expecte
   check_sequence_input(game,frames,0,expected);
 }
 
+/* Continue from the last frame of the guard close-up. The ROM runs
+ * use 89 damage for the knockout and 19 for the surviving target. */
+static void check_beam_rush(const FieldGame *afterCloseUp) {
+  static FieldGame trial;
+  for(unsigned i = 0; i < 3; i++) {
+    trial = *afterCloseUp;
+    FieldBattle *b = &trial.battle;
+    b->rush = (FollowRush){.actor=F_GOKU,.target=F_KAIWAREMAN,.damage=i == 2 ? 19 : 89,
+                           .defeated=i != 2,.afterBeam=true};
+    b->rushFrames = follow_rush_duration(&b->rush);
+    if(i == 0) {
+      check_sequence_presses(&trial,282,45,269,"d3e325fb820ea0aa3c494c9a05456cab2aca02cd51f46c9b8ae1c3a44569bd2c");
+    } else if(i == 1) {
+      check_sequence_input(&trial,374,45,"fb17af45ee2f5c4ca7737eab19692f652e31e357822dcea433af975b244214ec");
+      CHECK(b->rushFrames && !b->rush.dismissTick);
+      CHECK(step_field_game(&trial,(FieldControls){.leave=true}));
+    } else {
+      check_sequence_input(&trial,318,45,"41e04d4eace06f880a9497740fc55419ffe56c6bed2c83f21992f46799f65aa9");
+    }
+    CHECK(!b->rushFrames);
+    CHECK(!memcmp(&b->rng,&afterCloseUp->battle.rng,sizeof b->rng));
+    CHECK(!memcmp(&b->encounter,&afterCloseUp->battle.encounter,sizeof b->encounter));
+  }
+}
+
 /* Preserve the resolved encounter while replaying each defensive
  * outcome. The accelerated guard leads into Goku's follow-up. */
 static void check_beam_defenses(const FieldGame *released) {
@@ -2960,6 +2985,7 @@ static void check_beam_defenses(const FieldGame *released) {
     }
     check_sequence_input(&trial,shots[i].frames,shots[i].confirm,shots[i].digest);
     CHECK(!shot->beamFlightFrames && !shot->closeUpFrames);
+    if(shots[i].follow) check_beam_rush(&trial);
     CHECK(!memcmp(&shot->rng,&released->battle.rng,sizeof shot->rng));
     CHECK(!memcmp(&shot->encounter,&released->battle.encounter,sizeof shot->encounter));
   }
@@ -4608,7 +4634,7 @@ static void test_field_battles(void) {
   };
   for(unsigned i = 0; i < sizeof rushes/sizeof rushes[0]; i++) {
     state->rush = (FollowRush){rushes[i].actor,rushes[i].target,rushes[i].damage,
-                               rushes[i].reverse,rushes[i].defeated,0,0};
+                               rushes[i].reverse,rushes[i].defeated,0,0,false,0};
     state->rushFrames = follow_rush_duration(&state->rush);
     CHECK(state->rushFrames == rushes[i].frames);
     unsigned press = rushes[i].actor == F_GOKU ? 24 : 19;
@@ -4651,7 +4677,7 @@ static void test_field_battles(void) {
     bool enemy = accelerated[i].enemy;
     for(unsigned early = 0; early < 2; early++) {
       state->rush = (FollowRush){enemy ? F_KAIWAREMAN : F_GOKU,enemy ? F_GOKU : F_KAIWAREMAN,
-                                 accelerated[i].damage,enemy,false,0,0};
+                                 accelerated[i].damage,enemy,false,0,0,false,0};
       state->rushFrames = follow_rush_duration(&state->rush);
       CHECK(state->rushFrames > accelerated[i].frames);
       unsigned announcement = early ? (enemy ? 19 : 24) : 0;

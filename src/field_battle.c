@@ -296,10 +296,11 @@ static bool execute_turn(FieldGame *game) {
     /* Fighters without a close-up start directly on the rushing shot. */
     unsigned slot = b->last.target;
     bool enemy = actor.side == ENEMY_TURN;
-    if(!action && b->last.reactionDamage.grade >= 2 && slot < (enemy ? ALLY_SLOTS : ENEMY_SLOTS)) {
+    if((!action || b->beamFlightFrames) && b->last.reactionDamage.grade >= 2 && slot < (enemy ? ALLY_SLOTS : ENEMY_SLOTS)) {
       unsigned target = enemy ? b->encounter.heroes[slot].type : b->encounter.enemies.slots[slot].type;
       if(can_draw_follow_rush(fighter,target)) {
-        b->rush = (FollowRush){fighter,target,b->last.reactionDamage.damage,enemy,b->last.reactionHit.defeated,0,0};
+        b->rush = (FollowRush){.actor=fighter,.target=target,.damage=b->last.reactionDamage.damage,
+          .enemyAttacks=enemy,.defeated=b->last.reactionHit.defeated,.afterBeam=b->beamFlightFrames != 0};
         b->rushFrames = follow_rush_duration(&b->rush);
       }
     }
@@ -325,12 +326,7 @@ static bool accelerate_message(FieldBattle *b, unsigned now) {
   if(b->beamFrames) return false;
   if(b->beamFlightFrames) return advance_beam_flight(&b->melee,&b->beamFlightFrames,true);
   if(b->impactFrames || b->landingFrames || b->closeUpFrames) return false;
-  if(b->rushFrames) {
-    unsigned tick = follow_rush_duration(&b->rush)-b->rushFrames+1;
-    if(!accelerate_rush_message(&b->rush,tick)) return false;
-    b->rushFrames = follow_rush_duration(&b->rush)-tick;
-    return true;
-  }
+  if(b->rushFrames) return advance_follow_rush(&b->rush,&b->rushFrames,true);
   if(b->counterFrames) {
     unsigned tick = counter_duration(&b->counter)-b->counterFrames+1;
     if(!accelerate_counter_message(&b->counter,tick)) return false;
@@ -357,7 +353,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     else if(b->impactFrames) b->impactFrames--;
     else if(b->landingFrames) b->landingFrames--;
     else if(b->closeUpFrames) b->closeUpFrames--;
-    else if(b->rushFrames) b->rushFrames--;
+    else if(b->rushFrames) return advance_follow_rush(&b->rush,&b->rushFrames,false);
     else b->counterFrames--;
     if(!controls.interact) return true;
   } else if(controls.interact && !controls.leave && b->resolved && b->last.move.id &&
