@@ -1646,7 +1646,7 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
        !play_piccolo_card(battle,game->bag.enemyColumn)) return false;
     return game->bag.piccoloTicks < 2*PICCOLO_DELAY || consume_bag_item(game);
   }
-  if(game->bag.mode == BAG_BUBBLES) {
+  if(game->bag.mode == BAG_BUBBLES || game->bag.mode == BAG_SCOUTER) {
     if(controls.interact) game->bag.mode = BAG_BROWSE;
     return true;
   }
@@ -1766,6 +1766,12 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     if(type == CARD_TAIL) {
       if(can_use_tail(battle)) game->bag.mode = BAG_TAIL;
+      return true;
+    }
+    if(type == CARD_SCOUTER_A || type == CARD_SCOUTER_B) {
+      if(!consume_bag_item(game)) return false;
+      game->scouter = equip_scouter(type);
+      game->bag.mode = BAG_SCOUTER;
       return true;
     }
     if(type == CARD_BUBBLES) {
@@ -2048,6 +2054,18 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
         animate_earth_water(&game->background,flight_art_frame(game)+arrival->tick);
       return true;
     }
+  }
+  if(fighting && game->battle.scan.card) {
+    ScouterScan *scan = &game->battle.scan;
+    if(controls.leave || (scan->complete && controls.interact)) {
+      /* Skipping cannot save a device that would have overloaded. */
+      while(!scan->complete) tick_scan(scan,&game->scouter,&game->battle.encounter.enemies);
+      *scan = (ScouterScan){0};
+    } else {
+      do tick_scan(scan,&game->scouter,&game->battle.encounter.enemies);
+      while(controls.interact && !scan->complete);
+    }
+    return true;
   }
   if(fighting && game->battle.prompt.step && opening_command(game,&controls)) return true;
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&

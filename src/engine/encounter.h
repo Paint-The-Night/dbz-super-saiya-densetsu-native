@@ -353,6 +353,18 @@ typedef struct {
   uint16_t hp, ki;
 } WishEffect;
 
+/* A Scouter stays equipped between fights. The reading is local to
+ * one battle and never changes enemy power or combat rolls. */
+typedef struct { uint8_t card, remaining; } Scouter;
+typedef struct {
+  unsigned card, slot, nextSlot, pause;
+  uint32_t power;
+  bool complete, broken;
+} ScouterScan;
+Scouter equip_scouter(unsigned card);
+bool begin_scan(ScouterScan *scan, Scouter *device, const EnemyParty *enemies);
+void tick_scan(ScouterScan *scan, Scouter *device, const EnemyParty *enemies);
+
 bool can_wish_level(const Encounter *battle, unsigned slot);
 bool begin_wish(WishEffect *effect, Encounter *battle, Wish kind, unsigned hero);
 bool tick_wish(WishEffect *effect, Encounter *battle);

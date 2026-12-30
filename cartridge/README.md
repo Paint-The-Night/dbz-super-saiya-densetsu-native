@@ -49,6 +49,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:9DBC–9DCB | 009DBC–009DCB | 16 | hand.s, resolve target column |
 | $01:9DF9–9DFD | 009DF9–009DFD | 5 | Enemy slots in target order |
 | $01:A456–A48E | 00A456–00A48E | 57 | hand.s, check battle card restrictions |
+| $01:AB69–AB7D | 00AB69–00AB7D | 21 | hand.s, equip a Scouter |
 | $01:B130–B157 | 00B130–00B157 | 40 | hand.s, skip empty enemy positions |
 | $01:B317–B332 | 00B317–00B332 | 28 | card_offer.s, six card positions and page index |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
@@ -74,8 +75,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:E2A5–E546 | 00E2A5–00E546 | 674 | porunga.s, wish menu, hand upgrade, level gain and shared BP addition |
 | $01:E547–E5A1 | 00E547–00E5A1 | 91 | hand.s, advance and clamp battle power |
 | $01:E5A2–E614 | 00E5A2–00E614 | 115 | porunga.s, halve enemy HP |
+| $01:E615–E734 | 00E615–00E734 | 288 | hand.s, Scouter activation and BP counter |
 | $01:E735–E768 | 00E735–00E768 | 52 | hand.s, select counter speed from target power |
 | $01:E769–E77A | 00E769–00E77A | 18 | Battle power counter increments |
+| $01:E77B–E88E | 00E77B–00E88E | 276 | hand.s, advance to the next enemy, finish or break the Scouter |
 | $01:EA64–EA9D | 00EA64–00EA9D | 58 | hand.s, select Yajirobe’s target |
 | $01:EA9E–EB47 | 00EA9E–00EB47 | 170 | hand.s, temporary Vegeta recruitment and inventory update |
 | $01:EB48–EB72 | 00EB48–00EB72 | 43 | hand.s, confirm or cancel Tail and Moon |
@@ -86,7 +89,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
 | $01:ECED–ED2D | 00ECED–00ED2D | 65 | hand.s, Goku wild card |
 | $01:ED2E–EDF3 | 00ED2E–00EDF3 | 198 | hand.s, Piccolo targeting, preview and enemy card replacement |
+| $01:F150–F164 | 00F150–00F164 | 21 | hand.s, timed support card phases |
 | $01:F2FC–F2FE | 00F2FC–00F2FE | 3 | Porunga wish flags |
+| $01:F410–F454 | 00F410–00F454 | 69 | hand.s, Scouter limits and overload |
 | $01:F486–F4A1 | 00F486–00F4A1 | 28 | hand.s, lock matching inventory slots |
 | $01:F7F2–F801 | 00F7F2–00F801 | 16 | Enemy power variation |
 | $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
@@ -115,6 +120,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:D51A–D547 | 01551A–015547 | 46 | Encounter regions |
 | $02:D549–D811 | 015549–015811 | 713 | Regions, pressure, pointers and 25 encounter rows |
 | $02:D289–D313 | 015289–015313 | 139 | field_events.s, Frieza encounter selection on Namek |
+| $02:D314–D33B | 015314–01533B | 40 | hand.s, Scouter lifetime |
 | $02:D33C–D349 | 01533C–015349 | 14 | field_events.s, Bubbles counter |
 | $02:D428–D49B | 015428–01549B | 116 | field_events.s, suppress encounters by map, party and story progress |
 | $02:D812–D8A4 | 015812–0158A4 | 147 | field_events.s, store entry points and restore the outdoor view |
@@ -475,7 +481,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 25,020 bytes of assembled code and local tables, 60
+The output contains 25,735 bytes of assembled code and local tables, 60
 header and vector bytes, four checksum bytes and 717,047 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

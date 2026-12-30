@@ -1070,3 +1070,381 @@ bagOffset:
     rtl
 .assert * = $01eb48, error, "Vegeta item size changed"
 .endscope
+
+; Field activation and battle readings for both Scouter models.
+; See equip_scouter, begin_scan and tick_scan in encounter.c.
+.scope Scouter
+.a8
+.i16
+model = $01af
+uses = $01ae
+phase = $073c
+reading = $0740
+enemyBP = $0e07
+slot = $0d62
+modelA = 16
+modelB = 17
+
+.segment "EQUIP_SCOUTER"
+.org $01ab69
+    lda $0d7c
+    cmp #modelA
+    beq equip
+    cmp #modelB
+    beq equip
+    bra normal
+equip:
+    sta model
+    lda #$80
+    sta uses
+normal:
+.assert * = $01ab7e, error, "Scouter activation size changed"
+
+.segment "SCOUTER"
+.org $01e615
+    lda phase
+    jsr $bf44
+    .word $eb84, .loword(confirm), .loword(begin), $dd54, .loword(count)
+    .word $dd54, .loword(nextEnemy), .loword(finish), $dd54
+    .word .loword(overload), .loword(flash), .loword(breakDevice)
+confirm:
+    lda $47
+    bpl @wait
+    inc phase
+@wait:
+    rtl
+begin:
+    lda a:$0061
+    beq field
+    stz reading
+    stz reading+1
+    stz reading+2
+    inc phase
+    lda $073b
+    and #$bf
+    sta $073b
+    stz $0d6a
+    stz slot
+    lda $0ea0
+    lsr
+    bcs @odd
+    inc slot
+@odd:
+    jsl $01b61e
+    jsl screen
+    ldy #2
+    jsl $0089ac
+    stz $0d00
+    jsl $01f455
+    jmp $de06
+field:
+    inc uses
+    jmp $ddcf
+screen:
+    lda $0d66
+    pha
+    lda #$20
+    sta $0d66
+    jsl $01b72b
+    pla
+    sta $0d66
+    rtl
+count:
+    jsl $01f128
+    ldy $0748
+    jsl $01e88f
+    lda enemyBP+2,y
+    sta $02
+    rep #$20
+    .a16
+    lda enemyBP,y
+    sta $00
+    sep #$20
+    .a8
+    jsl $01e735
+    lda $4f
+    and #7
+    bne @advance
+    lda #$25
+    jsl $0485b6
+@advance:
+    rep #$20
+    .a16
+    txa
+    asl
+    tax
+    lda $01e769,x
+    sta $00
+    lda reading
+    clc
+    adc $00
+    sta reading
+    lda reading+2
+    adc #0
+    sta reading+2
+    sep #$20
+    .a8
+    cmp enemyBP+2,y
+    beq @low
+    bcc @draw
+@clamp:
+    sep #$20
+    inc phase
+    lda enemyBP+2,y
+    sta reading+2
+    rep #$20
+    .a16
+    lda enemyBP,y
+    sta reading
+    sep #$20
+    .a8
+    stz a:$0051
+    bra @draw
+@low:
+    rep #$20
+    .a16
+    lda enemyBP,y
+    cmp reading
+    bcc @clamp
+    sep #$20
+    .a8
+@draw:
+    jsl checkLimit
+    jsl digits
+    jsl $01f2ff
+    rtl
+digits:
+    jsl $01fc00
+    rep #$20
+    .a16
+    lda $00
+    sec
+    sbc #$c6
+    tax
+    sep #$20
+    .a8
+    cpy #$60
+    bcc @done
+    rep #$20
+    .a16
+    tax
+    clc
+    adc #2
+    tax
+    sep #$20
+    .a8
+@done:
+    rtl
+.assert * = $01e735, error, "Scouter scan size changed"
+
+.segment "SCOUTER_RESULTS"
+.org $01e77b
+nextEnemy:
+    stz reading
+    stz reading+1
+    stz reading+2
+    stz $22
+    jsl $01f128
+    ldy $0748
+    jsl digits
+    rep #$20
+    .a16
+    sec
+    sbc #$140
+    tax
+    sep #$20
+    .a8
+    stx $20
+@clearRow:
+    ldx $20
+    ldy #6
+    sty $0e
+    ldy #0
+    sty $10
+    jsl $01bc71
+    rep #$20
+    .a16
+    lda $20
+    clc
+    adc #64
+    sta $20
+    sep #$20
+    .a8
+    inc $22
+    lda $22
+    cmp #12
+    bcc @clearRow
+@next:
+    inc slot
+    lda slot
+    cmp #5
+    bcs @finished
+    jsl $01f128
+    ldy $0748
+    lda $0e00,y
+    beq @next
+    lda #4
+    bra @set
+@finished:
+    jsr .loword(resetScroll)
+    lda #7
+@set:
+    sta phase
+    rtl
+resetScroll:
+    lda a:$0062
+    and #$f7
+    sta a:$0062
+    lda #0
+    sta $2111
+    sta $2111
+    sta $2112
+    sta $2112
+    lda #$e0
+    sta $2132
+    stz $2130
+    rts
+finish:
+    jsl $01b61e
+    jsl $008996
+    lda $0c42
+    and #$40
+    beq @ordinary
+    lda #40
+    bra @message
+@ordinary:
+    lda #19
+@message:
+    jsl $01be70
+    lda $0c41
+    bpl @reset
+    lda #$37
+    sta $7e4800
+@reset:
+    stz phase
+    stz $073b
+    lda uses
+    and #7
+    bne @done
+    inc uses
+    jmp $ddcf
+@done:
+    rtl
+overload:
+    lda #$a6
+    jsl $0485b6
+    lda #$1e
+    jsl $0485b6
+    jsl $01b61e
+    jsl screen
+    ldy #4
+    jsl $0089ac
+    lda #4
+    sta $212c
+    jsr .loword(resetScroll)
+    inc phase
+    ldy #$7fff
+    sty $0200
+    inc $0715
+    rtl
+flash:
+    lda #96
+    jsl delay
+    rtl
+breakDevice:
+    ldy #$4786
+    sty $0200
+    inc $0715
+    lda #$17
+    sta $212c
+    stz phase
+    stz uses
+    stz model
+    lda #$9e
+    jsl $0485b6
+    rtl
+.assert * = $01e88f, error, "Scouter result size changed"
+
+.segment "SUPPORT_DELAY"
+.org $01f150
+delay:
+    sta $00
+    inc $073e
+    lda $073e
+    cmp $00
+    bcc @done
+    inc phase
+    lda #0
+    sta $073e
+@done:
+    rtl
+.assert * = $01f165, error, "Support delay size changed"
+
+.segment "SCOUTER_LIMIT"
+.org $01f410
+checkLimit:
+    lda model
+    cmp #modelA
+    beq @low
+    lda #.bankbyte(300000)
+    sta $02
+    rep #$20
+    .a16
+    lda #.loword(300000)
+    bra @check
+@low:
+    stz $02
+    rep #$20
+    lda #22000
+@check:
+    sta $00
+    lda $00
+    sec
+    sbc reading
+    sep #$20
+    .a8
+    lda $02
+    sbc reading+2
+    bcs @done
+    lda #$2b
+    jsl $0485b6
+    lda #8
+    sta phase
+    lda $02
+    sta reading+2
+    rep #$20
+    .a16
+    lda $00
+    dec
+    sta reading
+@done:
+    sep #$20
+    .a8
+    rtl
+.assert * = $01f455, error, "Scouter limit size changed"
+
+.segment "SCOUTER_USAGE"
+.org $02d314
+    lda uses
+    bpl done
+    inc uses
+    lda uses
+    and #7
+    sta $00
+    lda model
+    cmp #modelA
+    bne secondModel
+    lda $00
+    cmp #4
+    bcs expire
+    bra done
+secondModel:
+    lda $00
+    cmp #7
+    bcc done
+expire:
+    stz uses
+done:
+    rtl
+.endscope
+.assert * = $02d33c, error, "Scouter lifetime size changed"

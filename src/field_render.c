@@ -322,13 +322,40 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
       y = y*8 + shape.height*4;
     }
     if(x < 16 || x > 240 || y < 35 || y > 200) continue;
-    bool target = entering && menu->step == CHOOSE_TARGET && enemy_at_column(menu->cursor) == i;
+    bool target = b->scan.card ? b->scan.slot == i :
+                  entering && menu->step == CHOOSE_TARGET && enemy_at_column(menu->cursor) == i;
     box(&image, x-15, y-34, 30, 5, NAVY);
     unsigned width = 28u*enemy->hp/enemy->maxHp;
     box(&image, x-14, y-33, width > 28 ? 28 : width, 3, target ? GOLD : 0x3f67);
   }
   char line[48];
   describe_battle(b, line);
+  if(b->scan.card) {
+    const ScouterScan *scan = &b->scan;
+    bool a = scan->card == CARD_SCOUTER_A;
+    Portrait device;
+    if(!load_portrait(&device,a ? PORTRAIT_RED_SCOUTER : PORTRAIT_GREEN_SCOUTER)) return false;
+    box(&image,0,57,256,15,NAVY);
+    print_line(&image,8,61,GOLD,a ? "SCOUTER A" : "SCOUTER B");
+    print_line(&image,118,61,WHITE,scan->complete ? "Z CONTINUE" : "Z FAST   X SKIP");
+    box(&image,0,169,256,55,NAVY);
+    draw_portrait(&image,&device,10,180);
+    unsigned accent = scan->broken ? 0x295f : 0x3f67;
+    unsigned number = 1;
+    for(unsigned i = 0; i < scan->slot; i++) number += battle->enemies.slots[i].present;
+    snprintf(line,sizeof line,"ENEMY %u    BP %u",number,scan->power);
+    print_line(&image,54,178,WHITE,line);
+    uint32_t goal = battle->enemies.slots[scan->slot].power;
+    box(&image,54,191,188,3,0x4108);
+    box(&image,54,191,goal ? 188*scan->power/goal : 188,3,accent);
+    if(scan->broken) strcpy(line,"OVERLOAD   SCOUTER BROKEN");
+    else if(!scan->complete) strcpy(line,"READING BATTLE POWER");
+    else snprintf(line,sizeof line,"FIGHTS LEFT   %u",game->scouter.remaining);
+    print_line(&image,54,202,accent,line);
+    memset(screen,0,sizeof(FieldScreen));
+    paint_panel(screen,&image,0,8,BATTLE_WIDTH,BATTLE_HEIGHT);
+    return true;
+  }
   if(battle->phase == DEFEAT && king_kai_training(battle->group))
     strcpy(line, gravity && battle->heroes[0].hp ? "TIME UP   Z RETURN" : "TRAINING ENDED   Z RETURN");
   if(battle->phase == DEFEAT && game->event.active && game->event.cursor.event == 73)
@@ -597,12 +624,17 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   bool choosing = game->bag.mode != BAG_BROWSE;
   BattleImage panel;
   box(&panel, 0, 0, FIELD_WIDTH, 94, NAVY);
-  bool highlight = choosing && game->bag.mode != BAG_TAIL && game->bag.mode != BAG_PARTY && game->bag.mode != BAG_BUBBLES;
+  bool highlight = choosing && game->bag.mode != BAG_TAIL && game->bag.mode != BAG_PARTY &&
+                   game->bag.mode != BAG_BUBBLES && game->bag.mode != BAG_SCOUTER;
   draw_party(&panel, &game->battle, heroes, highlight ? game->bag.hero : ALLY_SLOTS);
   char power[40];
   const char *description = "NO SUPPORT CARDS";
   const char *action = "X RETURN";
-  if(game->bag.mode == BAG_BUBBLES) {
+  if(game->bag.mode == BAG_SCOUTER) {
+    description = game->scouter.card == CARD_SCOUTER_A ? "SCOUTER A READY   2 FIGHTS" :
+                                                         "SCOUTER B READY   5 FIGHTS";
+    action = "Z RETURN";
+  } else if(game->bag.mode == BAG_BUBBLES) {
     description = "BUBBLES WILL SKIP 5 RANDOM FIGHTS";
     action = "Z RETURN";
   } else if(cards->count) {
@@ -626,6 +658,11 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
       description = "FLIGHT   RETURN TO ENTRY POINT";
       action = flight_destination(game,&landing,&camera) ? "Z FLY BACK   X RETURN" :
                                                           "UNAVAILABLE   X RETURN";
+    }
+    else if(type == CARD_SCOUTER_A || type == CARD_SCOUTER_B) {
+      description = type == CARD_SCOUTER_A ? "SCOUTER A   LIMIT 22000 BP" :
+                                              "SCOUTER B   LIMIT 300000 BP";
+      action = game->scouter.remaining ? "Z REPLACE SCOUTER   X RETURN" : "Z EQUIP   X RETURN";
     }
     else if(type == CARD_BUBBLES) {
       description = "BUBBLES   SKIP 5 RANDOM FIGHTS";
@@ -1340,6 +1377,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   bool entering = arrival->active;
   if(entering && arrival->tick >= MAP_FADE_FRAMES) return render_arrival(game,screen);
   if(!entering && game->battle.encounter.phase != NO_BATTLE) {
+    if(game->battle.scan.card) return render_field_battle(game,screen);
     if(game->battle.prompt.step) return render_battle_prompt(game,screen);
     if(game->bag.mode == BAG_CLOSED) return render_field_battle(game, screen);
     BattleImage sky = game->battle.backdrop;

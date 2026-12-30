@@ -155,6 +155,12 @@ static void run_with_x(unsigned routine, uint16_t x) {
     if(entry == 0x058fae && pc == 0x058fe1) return;
     if(entry == 0x01a456 && pc == 0x01a480) return; /* Before the story flag check. */
     if(entry == 0x008fb6 && pc == 0x008fbe) return;
+    if(entry == 0x01ab69 && pc == 0x01ab7e) return;
+    if(entry == 0x01e63b && pc == 0x01ddcf) return;
+    if(entry == 0x01e69f) {
+      if(pc == 0x01e70d) return; /* Before drawing the number. */
+      if(pc == 0x01f43c) cpu.pc += 4; /* Skip the overload sound. */
+    }
     if(entry == 0x01e074 && (pc == 0x01e09c || pc == 0x01e0a6)) return; /* Menu redraw or refusal. */
     if(entry == 0x009222 && pc == 0x00922f) return;
     if(entry == 0x01df13 && pc == 0x01df9a) return; /* Rejection message. */
@@ -3608,6 +3614,49 @@ static void test_encounter_limits(void) {
     }
 }
 
+static void test_scouters(void) {
+  const unsigned powers[] = {0,5,75,1023,1024,5120,9984,21999,22000,22001,65536,
+                             131072,299999,300000,300001,524288,983040,5000000};
+  for(unsigned card = CARD_SCOUTER_A; card <= CARD_SCOUTER_B; card++) {
+    EnemyParty enemies = {.count=1,.slots={{.present=true}}};
+    memset(ram,0,sizeof ram);
+    ram[0xd7c] = card;
+    run(0x01ab69);
+    run(0x01e63b);
+    CHECK(ram[0x1af] == card && ram[0x1ae] == 0x81);
+    Scouter device = equip_scouter(card);
+    ScouterScan scan;
+    for(unsigned i = 0; i < 7; i++) {
+      run(0x02d314);
+      CHECK(begin_scan(&scan,&device,&enemies) == !!ram[0x1ae]);
+    }
+    for(unsigned i = 0; i < sizeof powers/sizeof *powers; i++) {
+      memset(ram,0,sizeof ram);
+      ram[0x4f] = 1; /* No periodic beep. */
+      ram[0x1af] = card;
+      enemies.slots[0].power = powers[i];
+      put24(0xe07,powers[i]);
+      device = equip_scouter(card);
+      CHECK(begin_scan(&scan,&device,&enemies));
+      ram[0x73c] = 3;
+      for(unsigned frame = 0; frame < 48; frame++) {
+        run(0x01dd54);
+        tick_scan(&scan,&device,&enemies);
+        CHECK((ram[0x73c] == 3) == !!scan.pause && !scan.power);
+      }
+      for(unsigned frame = 0; !scan.complete; frame++) {
+        CHECK(frame < 2000);
+        run(0x01e69f);
+        tick_scan(&scan,&device,&enemies);
+        CHECK(scan.power == ram[0x740]+256u*ram[0x741]+65536u*ram[0x742]);
+        CHECK(scan.complete == (ram[0x73c] != 4));
+        CHECK(scan.broken == (ram[0x73c] == 8));
+      }
+      CHECK(scan.broken == !device.remaining);
+    }
+  }
+}
+
 static void test_bubbles(void) {
   for(unsigned map = 0; map <= 24; map++) {
     memset(ram,0,sizeof ram);
@@ -3911,6 +3960,7 @@ int main(int argc, char **argv) {
   test_ending_cast();
   test_battery();
   test_encounter_limits();
+  test_scouters();
   test_bubbles();
   test_frieza_encounters();
   test_frieza_arrival();

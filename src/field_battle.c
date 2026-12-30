@@ -27,6 +27,10 @@ static void clear_animations(FieldBattle *battle) {
 
 bool start_field_battle(FieldGame *game, unsigned group) {
   FieldBattle *b = &game->battle;
+  bool scanning = game->scouter.remaining && !game->training.trainingMatch &&
+                  group != 111 && !game->event.intro.active &&
+                  !(game->event.active && (king_kai_training(group) || gravity_group(group) ||
+                                            game->event.cursor.event == 4));
   if(group == 111 || game->event.intro.active) {
     /* The alternate approach enters battle through a screen transition,
      * bypassing the ordinary encounter roll. */
@@ -50,9 +54,9 @@ bool start_field_battle(FieldGame *game, unsigned group) {
                                      &b->rng)) return false;
   } else if(game->event.active && game->event.cursor.awaitingBattle) {
     if(!begin_story_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
-                              b->rules.groups, REV1_GROUPS, &game->event.cursor, true, &b->rng))
+                              b->rules.groups, REV1_GROUPS, &game->event.cursor, !scanning, &b->rng))
       return false;
-  } else if(game->training.trainingMatch) {
+  } else if(game->training.trainingMatch || scanning) {
     if(!begin_group_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
                               b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
   } else if(!begin_field_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
@@ -65,6 +69,8 @@ bool start_field_battle(FieldGame *game, unsigned group) {
   clear_animations(b);
   b->prompt = (BattlePrompt){0};
   b->arrival = (EncounterArrival){0};
+  b->scan = (ScouterScan){0};
+  if(scanning) begin_scan(&b->scan,&game->scouter,&b->encounter.enemies);
   b->victory = (VictorySequence){0};
   b->awakening = (AwakeningSpeech){0};
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;

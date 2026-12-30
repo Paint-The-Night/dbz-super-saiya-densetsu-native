@@ -3209,6 +3209,31 @@ of 24 inventory positions. Field tests cover both Namek entrances,
 the Earth cave, an indoor departure, airborne use, battle restrictions,
 older saves and reloads before and after travel.
 
+### Scouters
+
+Items 16 and 17 share a handler. $01:AB69 sets the model and initializes
+the active counter to $80. Field use at $01:E67C increments it once
+and consumes the card. $02:D314 increments before each battle and
+clears the active flag at 4 for A or 7 for B. This leaves two or five
+scans respectively. Portable saves use the original progress offsets
+$AE and $AF. A fresh card replaces any previous device.
+
+An active Scouter bypasses the opening roll at $01:F879. Odd enemy
+counts start at slot zero and even counts at slot one. Empty slots
+are skipped. After a 48-frame pause, $01:E694 uses the same BP steps
+as King Kai. Reaching the target exactly leaves the counter running
+for another tick. $01:F410 checks the clamped reading. Power above
+22,000 for A or 300,000 for B breaks the Scouter and freezes the
+display one point below the limit. Skipping resolves all remaining
+readings, including any overload, without advancing combat randomness.
+
+The CPU comparison checks activation, expiry, the pause and every
+counter tick at 18 target powers for both models. The portable player
+uses a compact English panel and waits for confirmation on the final
+reading. The original screen effects and sounds remain to be matched.
+The player bypasses scans during training, sparring and special battle
+intros. Story exceptions still need full route comparisons.
+
 ### Bubbles
 
 Bubbles (item 21) blocks five successful random encounter rolls. A

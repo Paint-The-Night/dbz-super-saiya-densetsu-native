@@ -120,6 +120,12 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
   }
   memcpy(progress+0x70,game->flags,STORY_BYTES);
   progress[0xa0] = game->objects.map;
+  if(game->scouter.remaining) {
+    Scouter fresh = equip_scouter(game->scouter.card);
+    if(game->scouter.remaining > fresh.remaining) return false;
+    progress[0xae] = 0x81+fresh.remaining-game->scouter.remaining;
+    progress[0xaf] = fresh.card;
+  }
   put_point(progress+0xa2,motion->position);
   put_point(progress+0xa6,game->field.camera.position);
   put_point(progress+0xaa,motion->position);
@@ -307,6 +313,14 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
      field->camera.position.y/256 >= game->terrain.map.height) return false;
   if(extra.bubblesRolls > BUBBLES_SKIPS+1) return false;
   game->bubbles.rollsLeft = extra.bubblesRolls;
+  game->scouter = (Scouter){0};
+  if(progress[0xae]) {
+    Scouter device = equip_scouter(progress[0xaf]);
+    unsigned used = progress[0xae]-0x81;
+    if(used >= device.remaining) return false;
+    device.remaining -= used;
+    game->scouter = device;
+  }
   field->clock = (EncounterClock){extra.pressure,extra.countdown};
   field->surface = extra.surface;
   game->signalTimer = extra.signal;

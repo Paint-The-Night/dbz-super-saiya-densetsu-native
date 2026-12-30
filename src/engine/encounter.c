@@ -402,14 +402,75 @@ bool begin_power_card(Encounter *b, unsigned card, unsigned slot) {
   return true;
 }
 
-static bool tick_power(Hero *hero, uint32_t goal) {
+static unsigned power_increment(uint32_t goal) {
   /* $01:E735 picks a constant step from the final BP. */
   static const uint32_t thresholds[POWER_STEPS-1] = {
     0x400,0x1400,0x2700,0xc300,0x20000,0x80000,0xf0000,0x4c0000
   };
   unsigned row = 0;
   while(row < POWER_STEPS-1 && goal >= thresholds[row]) row++;
-  uint32_t next = hero->power + power_steps[row];
+  return power_steps[row];
+}
+
+/* $01:AB75 sets the use counter to zero. The field acknowledgement
+ * at $01:E67C and battle entry at $02:D314 both increment it.
+ * The fourth (A) or seventh (B) increment clears it before scanning. */
+Scouter equip_scouter(unsigned card) {
+  if(card == CARD_SCOUTER_A) return (Scouter){card,2};
+  if(card == CARD_SCOUTER_B) return (Scouter){card,5};
+  return (Scouter){0};
+}
+
+bool begin_scan(ScouterScan *scan, Scouter *device, const EnemyParty *enemies) {
+  *scan = (ScouterScan){0};
+  if(!device->remaining) return false;
+  scan->card = device->card;
+  if(--device->remaining == 0) *device = (Scouter){0};
+  /* Even formations start in slot one. Subsequent slots can be empty. */
+  scan->slot = !(enemies->count & 1);
+  while(scan->slot < ENEMY_SLOTS && !enemies->slots[scan->slot].present) scan->slot++;
+  if(scan->slot == ENEMY_SLOTS) {
+    *scan = (ScouterScan){0};
+    return false;
+  }
+  scan->nextSlot = scan->slot;
+  scan->pause = 48;
+  return true;
+}
+
+/* $01:E694 advances past the goal before clamping, so an exact
+ * multiple of the step holds for one more tick. $01:F410 tests the
+ * clamped value and freezes a broken meter one below its limit. */
+void tick_scan(ScouterScan *scan, Scouter *device, const EnemyParty *enemies) {
+  if(!scan->card || scan->complete) return;
+  if(scan->pause) {
+    if(--scan->pause == 0) {
+      scan->slot = scan->nextSlot;
+      scan->power = 0;
+    }
+    return;
+  }
+  uint32_t goal = enemies->slots[scan->slot].power;
+  uint32_t limit = scan->card == CARD_SCOUTER_A ? 22000 : 300000;
+  uint32_t next = scan->power + power_increment(goal);
+  scan->power = next > goal ? goal : next;
+  if(scan->power > limit) {
+    scan->power = limit-1;
+    scan->broken = scan->complete = true;
+    *device = (Scouter){0};
+  } else if(next > goal) {
+    unsigned slot = scan->slot+1;
+    while(slot < ENEMY_SLOTS && !enemies->slots[slot].present) slot++;
+    if(slot == ENEMY_SLOTS) scan->complete = true;
+    else {
+      scan->nextSlot = slot;
+      scan->pause = 48;
+    }
+  }
+}
+
+static bool tick_power(Hero *hero, uint32_t goal) {
+  uint32_t next = hero->power + power_increment(goal);
   hero->power = next < goal ? next : goal;
   return hero->power == goal;
 }

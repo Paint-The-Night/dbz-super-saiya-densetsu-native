@@ -465,6 +465,13 @@ with C and press Z on Flight. In the linked Namek caves you land at the
 entrance you used. The card works while airborne and costs one copy.
 For ordinary takeoff and landing use F.
 
+Scouter A and B (スカウター) measure enemy battle power. Press C on
+the field and select one with Z. Equipping a new Scouter replaces the
+old one. A lasts two fights and breaks above 22,000 BP. B lasts five
+and breaks above 300,000 BP. Press Z to finish scanning and Z again
+for commands, or X to skip. An overload still breaks the device if
+you skip. Saving preserves the remaining uses.
+
 Bubbles (バブルス) skips the next five random fights. Use it on the
 field and press Z to dismiss the message. Another copy resets the
 count. Scripted fights can still start.
@@ -763,7 +770,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**742,131 bytes come from source.** The build copies 306,445 bytes from
+**742,846 bytes come from source.** The build copies 305,730 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

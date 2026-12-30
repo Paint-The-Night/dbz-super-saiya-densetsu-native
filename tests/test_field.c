@@ -3224,6 +3224,58 @@ static void test_flight_card(void) {
   CHECK(game.bag.mode == BAG_BROWSE && !game.event.active && game.inventory.count == 1);
 }
 
+static void test_scouter_menu(void) {
+  /* A sparse formation, including a zero reading, must pause and then
+   * advance to the other occupied slot. */
+  EnemyParty pair = {.count=2,.slots={[1]={.present=true},[4]={.present=true,.power=22001}}};
+  Scouter device = equip_scouter(CARD_SCOUTER_A);
+  ScouterScan scan;
+  CHECK(begin_scan(&scan,&device,&pair) && scan.slot == 1);
+  for(unsigned tick = 0; tick < 97; tick++) {
+    CHECK(scan.slot == 1 && !scan.complete);
+    tick_scan(&scan,&device,&pair);
+  }
+  CHECK(scan.slot == 4 && !scan.power);
+  for(unsigned tick = 0; tick < 100; tick++) tick_scan(&scan,&device,&pair);
+  CHECK(scan.complete && scan.broken && scan.power == 21999 && !device.remaining);
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  for(unsigned card = CARD_SCOUTER_A; card <= CARD_SCOUTER_B; card++) {
+    CHECK(start_field_game(&game));
+    game.inventory = (SupportInventory){0};
+    CHECK(give_support_card(&game.inventory,support_attributes,card,0) == SUPPORT_ADDED);
+    CHECK(step_field_game(&game,open) && render_field_game(&game,screen));
+    CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_SCOUTER);
+    CHECK(!game.inventory.count && render_field_game(&game,screen));
+    CHECK(step_field_game(&game,confirm) && step_field_game(&game,back));
+    unsigned charges = card == CARD_SCOUTER_A ? 2 : 5;
+    CHECK(game.scouter.remaining == charges && game.scouter.card == card);
+    CHECK(save_field(&game,&battery,0));
+    game.scouter = (Scouter){0};
+    CHECK(load_field(&game,&battery,0) && game.scouter.remaining == charges);
+    CHECK(start_field_battle(&game,5));
+    FieldBattle *b = &game.battle;
+    CHECK(b->scan.card == card && b->encounter.opening == STANDARD_OPENING);
+    CHECK(game.scouter.remaining == charges-1 && render_field_game(&game,screen));
+    RandomStreams before = b->rng;
+    for(unsigned frame = 0; frame < 49; frame++)
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+    CHECK(b->scan.power && !b->scan.complete);
+    CHECK(step_field_game(&game,confirm) && b->scan.complete && !b->scan.broken);
+    CHECK(b->scan.power == b->encounter.enemies.slots[b->scan.slot].power);
+    CHECK(render_field_game(&game,screen));
+    CHECK(step_field_game(&game,confirm) && !b->scan.card);
+    CHECK(!memcmp(&before,&b->rng,sizeof before));
+    CHECK(load_field(&game,&battery,0) && start_field_battle(&game,5));
+    b->encounter.enemies.slots[b->scan.slot].power = 500000;
+    CHECK(step_field_game(&game,back) && !game.scouter.card && !b->scan.card);
+  }
+}
+
 static void test_bubbles_menu(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -6708,6 +6760,7 @@ int main(void) {
   test_frog_card();
   test_radar_menu();
   test_flight_card();
+  test_scouter_menu();
   test_bubbles_menu();
   test_porunga_menu();
   test_shenron_menu();
