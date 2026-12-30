@@ -1598,7 +1598,8 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       game->bag.mode = BAG_WISH;
       return true;
     }
-    bool picking = game->bag.mode == BAG_WISH || game->bag.mode == BAG_TARGET || game->bag.mode == BAG_HAND ||
+    bool picking = game->bag.mode == BAG_TAIL || game->bag.mode == BAG_WISH ||
+                   game->bag.mode == BAG_TARGET || game->bag.mode == BAG_HAND ||
                    game->bag.mode == BAG_ENEMY || game->bag.mode == BAG_PARTY;
     game->bag.mode = !controls.cards && picking ? BAG_BROWSE : BAG_CLOSED;
     return true;
@@ -1608,6 +1609,10 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
   bool moved = direction != FACE_NONE && direction != game->bag.held;
   game->bag.held = direction;
   unsigned type = cards->cards[game->bag.slot].type;
+  if(game->bag.mode == BAG_TAIL) {
+    if(controls.interact && use_tail(battle)) return consume_bag_item(game);
+    return true;
+  }
   bool power = fighting && (type == CARD_KING_KAI || type == CARD_GRAND_ELDER);
   if(game->bag.mode == BAG_WISH || game->bag.mode == BAG_WISH_TARGET)
     return step_wish(game,controls,moved);
@@ -1661,6 +1666,10 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     if(!controls.interact || (support_menu_traits(type, fighting, fighting ? battle->group : 0)
                               & CARD_LOCKED)) return true;
+    if(type == CARD_TAIL) {
+      if(can_use_tail(battle)) game->bag.mode = BAG_TAIL;
+      return true;
+    }
     if(type == CARD_BUBBLES) {
       if(!consume_bag_item(game)) return false;
       use_bubbles(&game->bubbles);

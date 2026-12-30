@@ -274,6 +274,43 @@ chooseAction:
     sta $ab
 .assert * = $0588d3, error, "charge selection size changed"
 
+.segment "APE_POWER"
+.org $05a612
+applyGreatApe:
+    cmp #$5a
+    beq @change
+    cmp #$3d
+    bne $05a658
+@change:
+    lda $0020,y
+    sta $0001,y
+    rep #$20
+    .a16
+    lda $0007,y
+    sta $17ea
+    lda #10
+    sta $17ed
+    sep #$20
+    .a8
+    lda $0009,y
+    sta $17ec
+    phy
+    jsl $1c806c
+    ply
+    rep #$20
+    .a16
+    lda $17ef
+    sta $0007,y
+    sep #$20
+    .a8
+    lda $17f1
+    sta $0009,y
+    jsr $b11d
+    ldx #8
+    ldy #$26
+    jmp $a907
+.assert * = $05a658, error, "Great Ape power size changed"
+
 .segment "CHARGE_EFFECT"
 .org $05a87b
 applyKaioken:
@@ -955,6 +992,43 @@ continueGroup:
     bcc @scan
 @special:
 .assert * = $05849f, error, "first strike size changed"
+
+.segment "TAIL_START"
+.org $05850f
+    lda $0c35
+    and #8
+    beq @ordinary
+    lda $0c35
+    and #$f7
+    sta $0c35
+    lda #9
+    jsr $ae95
+    bne @ordinary
+    sty heroOffset
+    ldx #0
+@copy:
+    lda $0b00,y
+    sta $1400,x
+    iny
+    inx
+    cpx #32
+    bcc @copy
+    lda #20
+    jsl $1d8a85
+    jsl $1d8ab3
+    lda #3
+    ldy #$148
+@announce:                     ; Raditz's guest action also enters here.
+    sty $14e0
+    sta $b6
+    stz flags
+    jsl $0593a9
+    ldy #0
+    jsl $05ae16
+    jmp $86de
+@ordinary:
+    jmp $9768
+.assert * = $058560, error, "Tail opening size changed"
 
 ; Flip the high bit of each 512-pixel background coordinate before
 ; loading the next pair. This preserves the previous shot's pan.
@@ -1696,6 +1770,53 @@ schoolBonusAllowed:
     eor #$80
     rts
 .assert * = $05b594, error, "fighter lookup size changed"
+
+.segment "APE_FORMS"
+.org $05b594
+apeForm:
+    phx
+    ldx #16
+    cmp #9
+    beq useForm
+    ldx #17
+    cmp #15
+    beq useForm
+    ldx #77
+    cmp #66
+    bra checkForm
+normalForm:
+    phx
+    ldx #9
+    cmp #16
+    beq useForm
+    ldx #15
+    cmp #17
+    beq useForm
+    ldx #66
+    cmp #77
+checkForm:
+    beq useForm
+    tax
+useForm:
+    txa
+    plx
+    rts
+restoreParty:
+    phy
+    ldy #0
+@hero:
+    lda $0b01,y
+    jsr .loword(normalForm)
+    sta $0b01,y
+    lda $0b00,y
+    and #$fd
+    sta $0b00,y
+    jsr .loword(nextSlot)
+    cpy #9*32
+    bcc @hero
+    ply
+    rtl
+.assert * = $05b5e3, error, "Great Ape form size changed"
 
 .segment "HIT_SCORE"
 .org $05b5e3

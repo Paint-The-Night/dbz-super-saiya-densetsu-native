@@ -289,6 +289,29 @@ done:
 .endscope
 .assert * = $01e01b, error, "Grandpa card handler size changed"
 
+.segment "TAIL_CARD"
+.org $01eb48
+    lda $073c
+    jsr $bf44
+    .word .loword(sharedPrompt), .loword(confirmTail), $ddcf
+confirmTail:
+    lda $47
+    bpl @back
+    lda $0c35
+    ora #8
+    sta $0c35
+    inc $073c
+    rtl
+@back:
+    lda $48
+    bpl @done
+    jsl $01bead
+    stz $073b
+    stz $073c
+@done:
+    rtl
+.assert * = $01eb73, error, "Tail prompt size changed"
+
 .segment "CARD_PROMPT"
 .org $01eb73
     lda $073c
@@ -297,6 +320,7 @@ done:
 startBubbles:
     lda #$80
     sta $01be
+sharedPrompt:
     lda #15
     jsl $01be70
 openCardPrompt:

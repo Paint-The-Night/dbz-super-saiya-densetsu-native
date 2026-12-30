@@ -45,7 +45,7 @@ static const char *hero_name(const Hero *hero) {
     case F_GINYU: return "GINYU";
     case F_GOKU: case F_GOKU57: case F_GOKU58: return "GOKU";
     case F_GOKU59: return "SS GOKU";
-    case F_GOHAN: case F_GOHAN66: return "GOHAN";
+    case F_GOHAN: case F_GOHAN66: case F_GOHAN16: case F_GOHAN77: return "GOHAN";
     case F_PICCOLO: case F_PICCOLO61: case F_PICCOLO62: return "PICCOLO";
     case F_KRILLIN: case F_KRILLIN67: return "KRILLIN";
     case F_YAMCHA: case F_YAMCHA72: return "YAMCHA";
@@ -291,7 +291,16 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const CommandMenu *menu = &battle->menu;
   bool entering = battle->phase == ENTER_COMMANDS;
   unsigned selected = menu->step == CHOOSE_HERO ? menu->cursor : menu->hero;
-  if(b->resolved && b->last.actor.side == ASSIST_TURN) {
+  if(b->resolved && b->last.greatApe) {
+    Portrait ape;
+    if(!load_portrait(&ape,b->last.attackerType)) return false;
+    char strength[32];
+    snprintf(strength,sizeof strength,"BP %u",battle->heroes[b->last.actor.slot].power);
+    box(&image,4,4,248,50,NAVY);
+    draw_portrait(&image,&ape,12,13);
+    print_line(&image,56,13,GOLD,"GOHAN   GREAT APE");
+    print_line(&image,56,31,WHITE,strength);
+  } else if(b->resolved && b->last.actor.side == ASSIST_TURN) {
     Portrait guest;
     if(!load_portrait(&guest,F_YAJIROBE)) return false;
     box(&image,4,4,248,50,NAVY);
@@ -331,6 +340,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
                        hero_name(&battle->heroes[t->actor.slot]);
     if(t->actor.side == ASSIST_TURN && classify_impact(t->score,t->damage) != DEAL_DAMAGE)
       strcpy(line,"YAJIROBE   MISS");
+    else if(t->greatApe) strcpy(line, "GOHAN TRANSFORMS   BP X10");
     else if(t->gohanAttack) strcpy(line, "GOHAN CHARGES AT RADITZ");
     else if(t->charge == BUILD_CHARGE) strcpy(line, "GOKU GATHERS ENERGY");
     else if(t->move.id == 0x33 && t->transformed)
@@ -574,7 +584,7 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   bool choosing = game->bag.mode != BAG_BROWSE;
   BattleImage panel;
   box(&panel, 0, 0, FIELD_WIDTH, 94, NAVY);
-  bool highlight = choosing && game->bag.mode != BAG_PARTY && game->bag.mode != BAG_BUBBLES;
+  bool highlight = choosing && game->bag.mode != BAG_TAIL && game->bag.mode != BAG_PARTY && game->bag.mode != BAG_BUBBLES;
   draw_party(&panel, &game->battle, heroes, highlight ? game->bag.hero : ALLY_SLOTS);
   char power[40];
   const char *description = "NO SUPPORT CARDS";
@@ -635,6 +645,11 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
       description = "SHENRON   RESTORE PARTY HP AND KI";
       action = game->bag.mode == BAG_SHENRON ? "RECOVERING" :
                choosing ? "Z HEAL PARTY   X BACK" : "Z SELECT   X RETURN";
+    }
+    else if(type == CARD_TAIL) {
+      description = "TAIL AND MOON   GOHAN BP X10";
+      action = game->bag.mode == BAG_TAIL ? "Z TRANSFORM   X BACK" :
+               can_use_tail(battle) ? "Z SELECT   X RETURN" : "UNAVAILABLE   X RETURN";
     }
     else if(type == CARD_VEGETA) {
       description = "VEGETA   JOINS FOR THIS BATTLE";

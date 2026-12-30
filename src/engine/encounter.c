@@ -301,6 +301,51 @@ bool call_vegeta(Encounter *b) {
 }
 
 /* $01:A456 locks the other copies until the pending attack is spent. */
+/* $01:A456 checks the growth path. The battle script then looks
+ * for Gohan's fighter identity, which includes his later costume. */
+static unsigned tail_slot(const Encounter *b) {
+  if(b->phase != ENTER_COMMANDS || b->tail.pending || b->tail.transformed) return ALLY_SLOTS;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *h = &b->heroes[i];
+    if(hero_available(h) && h->path == PATH_GOHAN &&
+       (h->type == F_GOHAN || h->type == F_GOHAN66)) return i;
+  }
+  return ALLY_SLOTS;
+}
+
+bool can_use_tail(const Encounter *b) {
+  return tail_slot(b) < ALLY_SLOTS;
+}
+
+bool use_tail(Encounter *b) {
+  unsigned slot = tail_slot(b);
+  if(slot == ALLY_SLOTS) return false;
+  b->tail.slot = slot;
+  b->tail.pending = true;
+  return true;
+}
+
+/* $05:D3E4 maps the costume and $05:A612 keeps the low 24 bits. */
+static TurnResult transform_gohan(Encounter *b) {
+  unsigned slot = b->tail.slot;
+  Hero *hero = &b->heroes[slot];
+  b->tail.pending = false;
+  b->tail.transformed = true;
+  b->tail.originalType = hero->type;
+  b->tail.originalPower = hero->power;
+  hero->type = hero->type == F_GOHAN ? F_GOHAN16 : F_GOHAN77;
+  hero->power = (hero->power * 10u) & 0xffffff;
+  return (TurnResult){.actor={ALLY_TURN,slot},.greatApe=true,.move={.id=0x3b},
+                      .attackerType=hero->type};
+}
+
+static void restore_gohan(const Encounter *b, unsigned slot, Hero *hero) {
+  if(b->tail.transformed && slot == b->tail.slot) {
+    hero->type = b->tail.originalType;
+    hero->power = b->tail.originalPower;
+  }
+}
+
 bool call_yajirobe(Encounter *b, unsigned column) {
   unsigned slot = enemy_at_column(column);
   if(b->phase != ENTER_COMMANDS || b->yajirobe.pending || slot >= ENEMY_SLOTS ||
@@ -458,6 +503,7 @@ bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
   bool guestLeft = false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero hero = b->heroes[i];
+    restore_gohan(b,i,&hero);
     if(b->powerCards[i].card) hero.power = b->powerCards[i].original;
     /* Guest removal clears a slot before the game compacts casualties. */
     if(hero.type == F_VEGETA74 && !guestLeft) {
@@ -821,6 +867,8 @@ static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
   }
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     if(!hero_available(&b->heroes[i])) continue;
+    restore_gohan(b,i,&b->heroes[i]);
+    if(b->tail.slot == i) b->tail.transformed = false;
     /* Restore battle-only BP before adding permanent level gains. */
     if(b->powerCards[i].card) {
       b->heroes[i].power = b->powerCards[i].original;
@@ -1432,6 +1480,12 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
     b.raditz.gohanPending = false;
     *result = (TurnResult){.actor={ALLY_TURN,b.raditz.goku},.gohanAttack=true,
                            .move={.id=0x3d},.hit={.hp=b.enemies.slots[0].hp}};
+    *battle = b;
+    *rng = rolls;
+    return true;
+  }
+  if(b.tail.pending) {
+    *result = transform_gohan(&b);
     *battle = b;
     *rng = rolls;
     return true;

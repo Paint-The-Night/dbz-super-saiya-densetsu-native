@@ -1,4 +1,5 @@
 #include "engine/chase.h"
+#include "engine/growth.h"
 #include "engine/recovery.h"
 #include "engine/encounter.h"
 #include "story_assets.h"
@@ -92,12 +93,17 @@ static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 static void run_with_a(unsigned entry, uint8_t value) {
   Cpu cpu = {.a=value, .read=read_byte, .write=write_byte, .idle=idle,
              .pc=(uint16_t)entry, .k=entry >> 16, .sp=0x1ff, .mf=true, .i=true};
+  if(entry == 0x05a612) cpu.y = 0x1400;
   if(entry == 0x00c120) cpu.x = ram[0x73]+256u*ram[0x74];
   if(entry == 0x05c8c5) cpu.y = ram[0x748]+256u*ram[0x749];
   if(entry == 0x01cfb2) cpu.y = ram[0x71d];
   ram[0x200] = 0xff;
   ram[0x201] = 0x8f;
   for(unsigned step = 0; step < 1000000; step++) {
+    /* Stop at message dispatch, sprite setup and speaker selection respectively. */
+    if(cpu.k == 5 && ((entry == 0x05850f && cpu.pc == 0x854f) ||
+                      (entry == 0x05d3d6 && cpu.pc == 0xd3fd) ||
+                      (entry == 0x05a612 && cpu.pc == 0xa64c))) return;
     if(entry == 0x01dbdc && cpu.k == 1 && cpu.pc == 0xe60c) return; /* Skip HP panel DMA. */
     if(entry == 0x04d89d && cpu.k == 4 && cpu.pc == 0xd8db) return;
     if(entry == 0x05c8c5 && cpu.k == 5 && (cpu.pc == 0xc8e0 || cpu.pc == 0xc8f3)) return;
@@ -2315,6 +2321,54 @@ static void test_inventory_shift(void) {
     }
 }
 
+static void test_tail_card(void) {
+  const unsigned powers[] = {250,65535,240000,1677722,0xffffff};
+  for(unsigned slot = 0; slot < ALLY_SLOTS; slot++)
+    for(unsigned trial = 0; trial < 10; trial++) {
+      source = slot*10+trial;
+      memset(ram,0,sizeof ram);
+      Encounter b = {.phase=ENTER_COMMANDS};
+      Hero *h = &b.heroes[slot];
+      unsigned base = 0xb00+32*slot;
+      *h = (Hero){.active=true,.path=PATH_GOHAN,.type=trial%2 ? F_GOHAN66 : F_GOHAN,
+                  .power=powers[trial/2]};
+      ram[base] = 0x80;
+      ram[base+1] = h->type;
+      ram[base+28] = PATH_GOHAN;
+      ram[0x61] = ram[0x1b2] = 1;
+      ram[0x100] = CARD_TAIL;
+      ram[0x101] = CARD_BATTLE;
+      run(0x01a456);
+      CHECK((ram[0x101]&CARD_LOCKED) && !can_use_tail(&b));
+      h->hp = 50;
+      ram[base] = 0xc0;
+      ram[0x101] = CARD_BATTLE;
+      run(0x01a456);
+      CHECK(!(ram[0x101]&CARD_LOCKED) && use_tail(&b) && !use_tail(&b));
+      ram[0x47] = 128;
+      run(0x01eb54);
+      CHECK(ram[0xc35] == 8);
+      for(unsigned j = 0; j < 3; j++) ram[base+7+j] = h->power >> (8*j);
+      run(0x05850f);
+      CHECK(!ram[0xc35] && !ram[0x1b2] && ram[0x14e0] == 0x48 && ram[0x14e1] == 1);
+      CHECK(ram[0x14c3]+256u*ram[0x14c4] == slot*32);
+      ram[0x1420] = ram[0x1401];
+      run(0x05d3d6);
+      run_with_a(0x05a612,0x5a);
+      b.phase = TAKING_TURNS;
+      b.orders.ready = true;
+      b.round.allies[slot].state = READY_TO_ACT;
+      RandomStreams rng = {0};
+      TurnResult turn;
+      CHECK(play_turn(&b,&rng,(TurnInput){0},&turn) && turn.greatApe);
+      CHECK(turn.actor.slot == slot && b.round.allies[slot].state == READY_TO_ACT);
+      CHECK(h->type == ram[0x1401] && h->power == ram[0x1407]+256u*ram[0x1408]+65536u*ram[0x1409]);
+      ram[base+1] = h->type;
+      run(0x05b5c4);
+      CHECK(ram[base+1] == b.tail.originalType);
+    }
+}
+
 static void test_vegeta_card(void) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets));
@@ -3580,6 +3634,7 @@ int main(int argc, char **argv) {
   test_recovery_cards();
   test_battle_recovery();
   test_inventory_shift();
+  test_tail_card();
   test_vegeta_card();
   test_yajirobe();
   test_piccolo_card();

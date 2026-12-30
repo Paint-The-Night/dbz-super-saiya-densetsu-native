@@ -3112,6 +3112,48 @@ static void test_launch_menu(void) {
   CHECK(step_field_game(&game,back) && b->phase == ENTER_COMMANDS);
 }
 
+static void test_tail_menu(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  FieldControls automatic = {.direction=FACE_NONE,.autoFight=true};
+  CHECK(start_field_game(&game));
+  game.inventory = (SupportInventory){.count=2,.cards={{CARD_TAIL,CARD_BATTLE},
+                                                       {CARD_TAIL,CARD_BATTLE}}};
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_BROWSE && step_field_game(&game,back));
+  Hero *hero = &game.battle.party.heroes[0];
+  CHECK(create_hero(hero,game.battle.rules.growth,&game.battle.rules.catalog,PATH_GOHAN,12));
+  unsigned base = hero->power;
+  CHECK(start_field_battle(&game,0));
+  Encounter *b = &game.battle.encounter;
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_TAIL && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && game.bag.mode == BAG_BROWSE && game.inventory.count == 2);
+  CHECK(step_field_game(&game,confirm) && step_field_game(&game,confirm));
+  CHECK(b->tail.pending && game.inventory.count == 1 && b->heroes[0].power == base);
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BROWSE);
+  CHECK(step_field_game(&game,back) && step_field_game(&game,automatic));
+  CHECK(game.battle.last.greatApe && b->heroes[0].type == F_GOHAN16);
+  CHECK(b->heroes[0].power == 10*base && render_field_game(&game,screen));
+  Encounter escape = *b;
+  FieldParty party = game.battle.party;
+  RandomStreams rolls = game.battle.rng;
+  escape.phase = PARTY_ESCAPED;
+  escape.heroes[0].hp--;
+  CHECK(return_to_field(&escape,&party,&game.battle.rules.deck,&rolls,0));
+  CHECK(party.heroes[0].type == F_GOHAN && party.heroes[0].power == base);
+  CHECK(party.heroes[0].hp == hero->hp-1);
+  for(unsigned tick = 0; tick < 1000 && b->phase != NO_BATTLE; tick++) {
+    CHECK(b->phase != DEFEAT);
+    CHECK(step_field_game(&game,b->phase == ENTER_COMMANDS ? automatic : confirm));
+  }
+  CHECK(b->phase == NO_BATTLE && hero->type == F_GOHAN && hero->power == base);
+  CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == CARD_TAIL);
+}
+
 static void test_vegeta_card_menu(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -6396,6 +6438,7 @@ int main(void) {
   test_porunga_menu();
   test_shenron_menu();
   test_launch_menu();
+  test_tail_menu();
   test_vegeta_card_menu();
   test_yajirobe_menu();
   test_piccolo_menu();

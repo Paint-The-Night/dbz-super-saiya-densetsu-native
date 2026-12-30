@@ -49,6 +49,12 @@ typedef struct {
     unsigned target;
     BattleCard card;
   } yajirobe;
+  struct {
+    bool pending, transformed;
+    unsigned slot;
+    uint8_t originalType;
+    uint32_t originalPower;
+  } tail;
   bool vegetaUsed;
   GohanReaction gohan; /* Reaction already used in this encounter. */
   BattlePhase phase;
@@ -130,7 +136,7 @@ typedef struct {
   unsigned target;
   bool moreTargets, skipped;
   VegetaReaction vegeta;
-  bool gohanAttack, grabbed, struggle, gokuFell;
+  bool greatApe, gohanAttack, grabbed, struggle, gokuFell;
   GohanReaction gohan; /* Announcement on this turn only. */
   unsigned sharedDamage;
   unsigned disableTurns;
@@ -344,6 +350,8 @@ bool play_launch(Encounter *battle, unsigned slot);
 enum { PICCOLO_DELAY = 48 };
 bool can_call_vegeta(const Encounter *battle);
 bool call_vegeta(Encounter *battle);
+bool can_use_tail(const Encounter *battle);
+bool use_tail(Encounter *battle);
 bool call_yajirobe(Encounter *battle, unsigned column);
 bool play_piccolo_card(Encounter *battle, unsigned column);
 bool play_grandpa_card(Encounter *battle, unsigned column);

@@ -2954,6 +2954,29 @@ selection the following round. The standalone inventory test checks
 cancellation and applying separate copies to Goku and Piccolo. The
 original refusal message and menu redraw timing remain unverified.
 
+### Tail and Moon
+
+Item 20 checks for a living party member on Gohan’s growth path at
+$01:A456. Confirming at $01:EB54 queues the transformation. At $05:850F
+the battle finds Gohan by identity, copies his record and takes the staged
+card out of the bag. The portable bag consumes one copy on confirmation
+and disables further copies during the fight. It skips the temporary
+inventory reinsertion at $1D:8B46.
+
+Action $5A changes fighter 9 to 16 or 66 to 77. The multiplication at
+$05:A612 keeps the low 24 bits of ten times current BP. The transformation
+leaves Gohan’s committed card and initiative intact. The engine saves
+his pre-transformation power for escape and victory, unwinding any earlier
+power card before permanent experience gains. The ROM comparison checks
+the lock, actor selection, form change, BP and reverse form lookup across
+nine slots, both costumes and five powers. Tests of the portable game
+also cover cancellation, duplicate cards, victory and escape.
+
+The player uses the Great Ape portrait and a BP panel for the change.
+The Rev 1 sprite directory points the transformed sheet at Gohan’s
+ordinary poses. The player still shows those poses during melee.
+Any additional transformation graphics or timing remain unverified.
+
 ### Vegeta’s card
 
 Item 19 adds the temporary version of Vegeta (fighter 74) in the first

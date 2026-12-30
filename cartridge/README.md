@@ -78,6 +78,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:E769–E77A | 00E769–00E77A | 18 | Battle power counter increments |
 | $01:EA64–EA9D | 00EA64–00EA9D | 58 | hand.s, select Yajirobe’s target |
 | $01:EA9E–EB47 | 00EA9E–00EB47 | 170 | hand.s, temporary Vegeta recruitment and inventory update |
+| $01:EB48–EB72 | 00EB48–00EB72 | 43 | hand.s, confirm or cancel Tail and Moon |
 | $01:EB73–EBA0 | 00EB73–00EBA0 | 46 | hand.s, Bubbles activation and shared card prompt |
 | $01:EC51–EC9C | 00EC51–00EC9C | 76 | hand.s, Turtle attack and defense swap |
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
@@ -198,6 +199,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:DA58–DE9E | 025A58–025E9E | 1,095 | Flight tile layouts |
 | $05:8403–849E | 028403–02849E | 156 | reactions.s, round announcements, group continuation and Vegeta’s first strike |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
+| $05:850F–855F | 02850F–02855F | 81 | reactions.s, stage Gohan and announce the transformation |
 | $05:8560–8583 | 028560–028583 | 36 | reactions.s, switch both background pages for the next pair |
 | $05:860A–865C | 02860A–02865C | 83 | reactions.s, trigger fear or hidden power on Gohan’s turn |
 | $05:86C0–86DD | 0286C0–0286DD | 30 | reactions.s, queue the first strike message |
@@ -218,6 +220,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:A056–A135 | 02A056–02A135 | 224 | reactions.s, draw and plan a repeat action for either side |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
 | $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
+| $05:A612–A657 | 02A612–02A657 | 70 | reactions.s, install Great Ape form and multiply battle power |
 | $05:A87B–A8BC | 02A87B–02A8BC | 66 | reactions.s, apply Kaioken and Spirit Bomb charge effects |
 | $05:AA2A–AA83 | 02AA2A–02AA83 | 90 | reactions.s, start or continue a group attack |
 | $05:AA84–AB5F | 02AA84–02AB5F | 220 | reactions.s, select attack text and prepare Kaioken or Spirit Bomb |
@@ -236,6 +239,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:B3ED–B414 | 02B3ED–02B414 | 40 | Cumulative thresholds from the C targeting weights |
 | $05:B415–B571 | 02B415–02B571 | 349 | reactions.s, compare HP, power and fighter identities |
 | $05:B572–B593 | 02B572–02B593 | 34 | reactions.s, fighter type and school bonus eligibility |
+| $05:B594–B5E2 | 02B594–02B5E2 | 79 | reactions.s, Great Ape forms and party restoration |
 | $05:B5E3–B654 | 02B5E3–02B654 | 114 | reactions.s, hit score and accuracy retry |
 | $05:B655–B6B1 | 02B655–02B6B1 | 93 | reactions.s, count eligible targets |
 | $05:B6B2–B75F | 02B6B2–02B75F | 174 | reactions.s, select both fighters, apply the school bonus and compare power |
@@ -439,7 +443,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 21,341 bytes of assembled code and local tables, 60
+The output contains 21,614 bytes of assembled code and local tables, 60
 header and vector bytes, four checksum bytes and 715,146 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
