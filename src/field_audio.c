@@ -62,6 +62,7 @@ void mix_field_audio(FieldAudio *audio, const FieldGame *game) {
     unsigned bank = game->battle.encounter.phase != NO_BATTLE;
     play_sound(&audio->effects,bank,game->soundCue,audio->frame);
     audio->effectOffset = 0;
+    audio->loopEffect = bank == BATTLE_BANK && game->soundCue == CUE_AWAKENING;
   }
   audio->frame++;
   audio->fraction += SOUND_RATE;
@@ -72,6 +73,7 @@ void mix_field_audio(FieldAudio *audio, const FieldGame *game) {
   memset(audio->pcm+filled,0,(audio->frames-filled)*sizeof audio->pcm[0]);
   const SoundClip *clip = &audio->effects.output;
   for(unsigned i = 0; i < audio->frames; i++) {
+    if(audio->loopEffect && audio->effectOffset == clip->frames) audio->effectOffset = 0;
     int effect = audio->effectOffset < clip->frames ? clip->pcm[audio->effectOffset++] : 0;
     for(unsigned side = 0; side < 2; side++) {
       int sample = audio->pcm[i][side]*3/4+effect;

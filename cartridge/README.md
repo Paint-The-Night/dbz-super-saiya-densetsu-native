@@ -280,6 +280,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:D531–D571 | 02D531–02D571 | 65 | reactions.s, time pose changes and waits |
 | $05:D7CE–D801 | 02D7CE–02D801 | 52 | reactions.s, update fighter appearance, overlay and pose |
 | $05:D8DB–D90C | 02D8DB–02D90C | 50 | reactions.s, scroll the two layers after a kick |
+| $05:DCDE–DD28 | 02DCDE–02DD28 | 75 | reactions.s, play a sound or release the last looping battle effect |
 | $05:DFC2–DFE2 | 02DFC2–02DFE2 | 33 | Contact offset set for each fighter sheet |
 | $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
 | $06:D109–E034 | 035109–036034 | 3,884 | 83 event pointers, 1,389 commands and 16 paths |
@@ -463,7 +464,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:9568–95A7 | 0E9568–0E95A7 | 64 | Attack patterns by level and rank |
 | $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |
 | $1D:95CD–95EC | 0E95CD–0E95EC | 32 | Effect colors by fighter sheet |
-| $1E:BC70–BCD7 | 0F3C70–0F3CD7 | 104 | melee.c, Super Saiyan face and portrait sequence |
+| $1E:BC2F–BCF1 | 0F3C2F–0F3CF1 | 195 | build.c and melee.c, Super Saiyan dialogue, staging, sound and portrait cuts |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
 | Multiple banks | offset_addresses.inc | 1,584 | 792 pointers to pose layouts |
 | Multiple banks | offset_addresses.inc | 30,574 | 616 lists of relative tile positions |
@@ -471,8 +472,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 24,811 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 716,956 bytes of C data. The same definitions drive the
+The output contains 24,886 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 717,047 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

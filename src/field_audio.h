@@ -10,6 +10,7 @@ typedef struct {
   unsigned track, frame, fraction, effectOffset;
   int16_t pcm[AUDIO_BLOCK][2];
   unsigned frames;
+  bool loopEffect;
 } FieldAudio;
 
 /* Keep playback outside the simulation and save data. Generate one

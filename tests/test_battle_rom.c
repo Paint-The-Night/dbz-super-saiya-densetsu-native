@@ -747,19 +747,20 @@ static void test_move_overrides(unsigned ki) {
 }
 
 /* Stop after the battle state writes, before decimal formatting and animation. */
-static void run_effect(unsigned pc, unsigned action, unsigned stop) {
+static uint8_t run_effect(unsigned pc, unsigned action, unsigned stop) {
   entry = 0x050000 + pc;
   ram[0xb7] = action;
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
              .k=5, .pc=pc, .a=action, .sp=0x1ff, .mf=true, .i=true};
   if(pc == 0xa9e2) cpu.y = 0x1400;
   for(unsigned i = 0; i < 600; i++) {
-    if(pc == 0xd531 && cpu.k == 5 && cpu.pc == 0xd555) return; /* Still holding. */
+    if(pc == 0xd531 && cpu.k == 5 && cpu.pc == 0xd555) return cpu.a; /* Still holding. */
     if(cpu.k == 5 && (cpu.pc == stop ||
-       (pc == 0xa7e5 && (cpu.pc == 0xa846 || cpu.pc == 0xa852)))) return;
+       (pc == 0xa7e5 && (cpu.pc == 0xa846 || cpu.pc == 0xa852)))) return cpu.a;
     lakesnes_cpu_runOpcode(&cpu);
   }
   CHECK(false);
+  return 0;
 }
 
 static unsigned status_byte(TurnStatus s) {
@@ -3371,6 +3372,11 @@ static void test_second_form_return(void) {
 static void test_awakening_poses(void) {
   memset(ram,0,sizeof ram);
   ram[0x21] = 0x14;
+  CHECK(rom[0xf3c6e] == 0x35 && rom[0xf3cef] == 0x35);
+  ram[4] = rom[0xf3c6f];
+  CHECK(run_effect(0xdcde,0,0x9621) == CUE_AWAKENING && ram[0x15da] == CUE_AWAKENING);
+  ram[4] = rom[0xf3cf0];
+  CHECK(run_effect(0xdcde,0,0x9621) == CUE_END_AWAKENING);
   unsigned age = 0;
   CHECK(rom[0xf3c6c] == 1 && rom[0xf3c6d] == AWAKENING_HOLD);
   while(age < rom[0xf3c6d]) {

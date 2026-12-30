@@ -95,6 +95,20 @@ int main(void) {
   b->victory.count = 2;
   CHECK(track(1,2));
   b->victory.count = 0;
+  game.soundCue = CUE_AWAKENING;
+  for(unsigned i = 0; i < 301; i++) {
+    CHECK(track(1,1));
+    game.soundCue = CUE_SILENT;
+    CHECK(audio.loopEffect && audio.effects.output.frames == 2*SOUND_RATE);
+    bool audible = false;
+    unsigned length = audio.effects.output.frames;
+    for(unsigned j = 0; j < audio.frames; j++)
+      audible |= audio.effects.output.pcm[(audio.effectOffset+length-1-j)%length] != 0;
+    CHECK(audible);
+  }
+  game.soundCue = CUE_END_AWAKENING;
+  CHECK(track(1,1) && !audio.loopEffect && !audio.effects.output.frames);
+  game.soundCue = CUE_SILENT;
   b->encounter.phase = NO_BATTLE;
   game.returnFrame = 1;
   CHECK(track(0,0));

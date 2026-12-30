@@ -3957,3 +3957,52 @@ changePortrait:
     lda #2
     jmp $dd51
 .assert * = $05d43d, error, "portrait change size changed"
+
+; Action $35 remembers the last looping battle sound. $ff releases
+; that voice even when the script has played other sounds since.
+.segment "ACTION_SOUND"
+.org $05dcde
+.scope ActionSound
+looping = $15da
+    lda $04
+    bpl start
+    cmp #$ff
+    bne send
+    lda looping
+    jsr .loword(repeats)
+    bne finish
+    ora #$80
+    bra send
+start:
+    jsr .loword(repeats)
+    bne send
+    sta looping
+send:
+    jsr $9621
+finish:
+    lda #1
+    jmp $ca8d
+repeats:
+    cmp #3
+    beq done
+    cmp #7
+    beq done
+    cmp #11
+    beq done
+    cmp #14
+    beq done
+    cmp #16
+    beq done
+    cmp #18
+    beq done
+    cmp #27
+    beq done
+    cmp #45
+    beq done
+    cmp #46
+    beq done
+    cmp #49
+done:
+    rts
+.endscope
+.assert * = $05dd29, error, "action sound size changed"

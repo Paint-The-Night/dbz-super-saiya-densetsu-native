@@ -366,6 +366,9 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
     /* Bound looping scores by the longest interval before the game
      * replaces or stops them. Finite scores end on their last beat. */
     switch(cue) {
+      /* A whole number of two-tick drum loops. The dialogue can
+       * remain open indefinitely, so the host repeats this buffer. */
+      case CUE_AWAKENING: clip->frames = beam_time(140); break;
       case CUE_DIVE: clip->frames = beam_time(154); break;
       case CUE_RUSH: clip->frames = 123*SOUND_RATE/60; break;
       case CUE_BEAM_ORB: clip->frames = 66*SOUND_RATE/60; break;

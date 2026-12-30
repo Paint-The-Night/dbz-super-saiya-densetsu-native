@@ -3000,6 +3000,14 @@ static void test_awakening_speech(void) {
       for(unsigned tick = 1; tick <= 146; tick++) {
         CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
         CHECK(render_field_game(&game,screen));
+        CHECK(game.soundCue == (tick == 30 ? CUE_AWAKENING : CUE_SILENT));
+        if(tick == 29 || tick == 31) {
+          static FieldGame skipped;
+          skipped = game;
+          CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.leave=true}));
+          CHECK(!skipped.battle.awakening.line && !skipped.battle.awakeningSound);
+          CHECK(skipped.soundCue == (tick == 29 ? CUE_SILENT : CUE_END_AWAKENING));
+        }
         bool gold = tick >= 126 || (tick >= 30 && (tick-30)%16 < 8);
         /* Compare the portrait separately from the animated backdrop. */
         bool same = true;
@@ -3014,6 +3022,7 @@ static void test_awakening_speech(void) {
     CHECK(step_field_game(&game,next));
   }
   CHECK(!game.battle.awakening.line);
+  CHECK(game.soundCue == CUE_END_AWAKENING && !game.battle.awakeningSound);
 }
 
 static void test_frog_card(void) {

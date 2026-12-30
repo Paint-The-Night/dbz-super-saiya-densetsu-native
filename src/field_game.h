@@ -83,6 +83,7 @@ typedef struct {
   unsigned attackStart, introFrames, flareFrames, beamFrames, beamFlightFrames;
   AttackPanel attackPanel;
   AwakeningSpeech awakening;
+  bool awakeningSound;
   MeleeScene melee;
   unsigned basicAction, meleeFrames;
   ImpactScene impact;

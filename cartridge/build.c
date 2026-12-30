@@ -211,11 +211,36 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     basic_lines[2*i+1] = basic_attack_line(attack_conditions[i],true,KEEP_LINE);
   }
   basic_lines[sizeof basic_lines-1] = KEEP_LINE;
-  /* Set the fighter, update the left portrait, then hold the pose. */
+  /* $1E:BC2F. Each message and pose command can be followed by
+   * more animation before the script waits for acknowledgement. */
+  enum {
+    END_SCENE = 0, WAIT = 1, POSE = 3, HIDE = 10, POSITION = 12,
+    BACKDROP = 0x27, LAYERS = 0x2b, HOLD_POSE = 0x33, SOUND = 0x35,
+    SCROLL = 0x3f, SHOW = 0x40, CENTER = 0x42, FORM = 0x44,
+    PORTRAIT = 0x4e, MESSAGE = 0x4f, WAIT_MESSAGE = 0x5f, MORE_ALLIES = 0x62
+  };
+#define LINE(id) MESSAGE, (id)&255, (id)>>8
+  const uint8_t speech[] = {
+    0x82,2, POSITION,128,0,112,0, HOLD_POSE,30,23, 0x2d,3,
+    LINE(ACCUSE_FRIEZA), WAIT_MESSAGE,
+    LINE(REMEMBER_ALLIES), WAIT_MESSAGE, MORE_ALLIES,0x3f,0xbc,
+    0x82,1, LAYERS,0, HIDE,0,
+    BACKDROP,0xf3,4,SHOW, BACKDROP,0x1f,3,SHOW, BACKDROP,0x2c,2,SHOW,
+    0x0e,4,8, LAYERS,0x18, CENTER, POSE,23,
+    LINE(NO_FORGIVENESS), WAIT_MESSAGE,
+    HOLD_POSE,1,37, LAYERS,0x1e, LINE(SHOUT_FRIEZA),
+    WAIT,AWAKENING_HOLD, SOUND,CUE_AWAKENING
+  };
+  const uint8_t transformed[] = {
+    WAIT_MESSAGE, HIDE,0, LAYERS,0x18, BACKDROP,0x2b,3, SCROLL,4, SHOW,
+    LAYERS,0x1c, CENTER, FORM,F_GOKU59, HOLD_POSE,30,33,
+    LINE(SUPER_SAIYAN), WAIT_MESSAGE, SOUND,0xff, END_SCENE
+  };
+#undef LINE
   uint8_t closeups[AWAKENING_CUTS][8];
   for(unsigned i = 0; i < AWAKENING_CUTS; i++) {
     AwakeningPose cut = awakening_cuts[i];
-    const uint8_t commands[] = {0x44,cut.fighter, 0x4e,0,cut.fighter, 0x33,cut.frames,cut.pose};
+    const uint8_t commands[] = {FORM,cut.fighter, PORTRAIT,0,cut.fighter, HOLD_POSE,cut.frames,cut.pose};
     memcpy(closeups[i],commands,sizeof commands);
   }
   uint8_t powerSteps[2*POWER_STEPS];
@@ -423,6 +448,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2d531, 0x41, NULL},
     {0x2d7ce, 0x34, NULL},
     {0x2d8db, 0x32, NULL},
+    {0x2dcde, 0x4b, NULL},
     {0x36969, 0x16b, NULL},
     {0x66be6, radarSize, radarArt},
     {0x68200, sizeof profiles.identities, profiles.identities},
@@ -445,7 +471,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe8e3a, sizeof technique_lines, technique_lines},
     {0xe8e7b, sizeof profiles.boosts, profiles.boosts},
     {0xe934e, sizeof card_drops, (const uint8_t *)card_drops},
-    {0xf3c70, sizeof closeups, closeups[0]}
+    {0xf3c2f, sizeof speech, speech},
+    {0xf3c70, sizeof closeups, closeups[0]},
+    {0xf3cd8, sizeof transformed, transformed}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
   Section sections[FIXED_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS];

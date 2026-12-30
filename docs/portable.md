@@ -2410,9 +2410,17 @@ the same thirteen entries as the player. The CPU test checks each
 hold against $05:D531 and the field test checks each displayed
 portrait without consuming battle randomness.
 
+At the first gold frame, $1E:BC6E starts battle effect 11. It loops
+through the final page. The player stops it on dismissal or an X skip.
+Skipping before the first flash bypasses the effect. The CPU test
+runs both sound commands through $05:DCDE and checks that the stop
+argument $FF becomes $8B. The mixer repeats two seconds of rendered
+noise while waiting for input.
+
 The portable player uses the Namek battle landscape and the existing
-Kamehameha speed lines. Background scrolling, palette effects, sound
-and timing between pages have yet to be matched to a full capture.
+Kamehameha speed lines. Background scrolling, palette effects, the
+exact noise waveform and timing between pages still need comparison
+with a full capture.
 
 The CPU tests check all 105 fighter records, all 127 nonempty lists
 of fallen companions and 128 combinations of transformation conditions.

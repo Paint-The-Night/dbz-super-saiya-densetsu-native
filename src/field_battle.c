@@ -584,12 +584,21 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   Encounter *battle = &b->encounter;
   game->tick++;
   if(b->awakening.line) {
+    if(!controls.leave && b->awakening.line == SHOUT_FRIEZA &&
+       game->tick-b->attackStart == AWAKENING_HOLD) {
+      game->soundCue = CUE_AWAKENING;
+      b->awakeningSound = true;
+    }
     if(controls.leave) b->awakening.line = 0;
     else if(controls.interact) {
       advance_awakening(&b->awakening);
       b->attackStart = game->tick;
     }
     if(b->awakening.line) return true;
+    if(b->awakeningSound) {
+      game->soundCue = CUE_END_AWAKENING;
+      b->awakeningSound = false;
+    }
     b->resolved = false;
     controls.interact = true;
   }
