@@ -155,6 +155,7 @@ typedef struct {
   unsigned line, actor, target, factor;
   bool ally;
   unsigned confirmTick; /* First frame of faster printing, zero for normal speed. */
+  BattleNames names;
 } AttackPanel;
 enum { NEXT_ATTACK = 93, ATTACK_WINDOW_CLEAR = 14 };
 unsigned attack_intro_duration(AttackPanel panel);

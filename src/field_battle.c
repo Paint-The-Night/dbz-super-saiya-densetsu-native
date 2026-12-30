@@ -319,7 +319,7 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
   b->resolved = b->last.actor.side != ROUND_OVER;
   b->attackStart = game->tick;
   b->attackPanel = (AttackPanel){b->last.announcement,b->last.attackerType,
-    b->last.defenderType,b->last.factor,b->last.actor.side == ALLY_TURN,0};
+    b->last.defenderType,b->last.factor,b->last.actor.side == ALLY_TURN,0,b->last.names};
   b->melee.beamFollowUp = false;
   queue_impact(game,&health);
   queue_intro(game,&health);

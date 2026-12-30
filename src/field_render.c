@@ -385,6 +385,13 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   /* Techniques currently share the result screen. Use the original
    * announcement in the card area while waiting for confirmation. */
   const TurnResult *t = &b->last;
+  /* $05:A683 selects bank 1 line $014B for the Frog, otherwise
+   * the high or low byte of $3A04. Show the completed result here. */
+  if(b->resolved && !entering && t->move.id == 0x2e && !t->skipped && !t->struggle) {
+    AttackPanel panel = b->attackPanel;
+    panel.line = t->frogUsed ? 331 : t->bodiesChanged ? 58 : 4;
+    return draw_attack_panel(screen,&game->font,panel,UINT32_MAX,false);
+  }
   if(b->resolved && !entering && t->move.id && t->announcement)
     return draw_attack_panel(screen,&game->font,b->attackPanel,game->tick-b->attackStart,false);
   return true;

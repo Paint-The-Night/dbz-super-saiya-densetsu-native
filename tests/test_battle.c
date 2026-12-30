@@ -15,10 +15,24 @@ static void test_attack_panels(void) {
   static uint8_t screen[240][256][3];
   TextFont font;
   CHECK(load_text_font(&font));
+  /* Printing and acceleration use the original fighters' names.
+   * The result must keep the borrowed bodies' portraits. */
+  static uint8_t ordinary[240][256][3], swapped[240][256][3];
+  AttackPanel base = {.line=58,.actor=F_GINYU,.target=F_PICCOLO};
+  AttackPanel change = {.line=58,.actor=F_PICCOLO,.target=F_GINYU,
+                        .names={true,F_GINYU,F_PICCOLO}};
+  CHECK(attack_intro_duration(base) == attack_intro_duration(change));
+  CHECK(accelerate_attack_panel(&base,55) && accelerate_attack_panel(&change,55));
+  CHECK(attack_intro_duration(base) == attack_intro_duration(change));
+  CHECK(draw_attack_panel(ordinary,&font,base,180,false));
+  CHECK(draw_attack_panel(swapped,&font,change,180,false));
+  for(unsigned y = 168; y < 240; y++)
+    CHECK(!memcmp(&ordinary[y][48],&swapped[y][48],160*3));
+  CHECK(memcmp(ordinary,swapped,sizeof ordinary));
   for(unsigned actor = 0; actor < REV1_ENEMIES; actor++)
     for(unsigned move = 1; move < TECHNIQUE_LINES; move++)
-      CHECK(draw_attack_panel(screen,&font,(AttackPanel){technique_lines[move],actor,F_PICCOLO,20,actor == F_GOKU,0},100,false));
-  CHECK(draw_attack_panel(screen,&font,(AttackPanel){GATHER,F_GOKU58,F_RADITZ,0,true,0},100,false));
+      CHECK(draw_attack_panel(screen,&font,(AttackPanel){technique_lines[move],actor,F_PICCOLO,20,actor == F_GOKU,0,{0}},100,false));
+  CHECK(draw_attack_panel(screen,&font,(AttackPanel){GATHER,F_GOKU58,F_RADITZ,0,true,0,{0}},100,false));
 }
 
 static void test_enemy_drawing(void) {

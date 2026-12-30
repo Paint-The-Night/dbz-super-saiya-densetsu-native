@@ -92,7 +92,7 @@ typedef struct {
   unsigned nextTarget;
   struct {
     bool active;
-    unsigned ally, foe, originalType, originalSchool;
+    unsigned ally, foe, originalAlly, originalType, originalSchool;
   } bodyChange;
   BattleRewards rewards;
 } Encounter;
@@ -147,6 +147,7 @@ typedef struct {
   unsigned disableTurns;
   ResolvedMove move;
   unsigned attackerType, defenderType; /* Before transformations or defeat. */
+  BattleNames names;
   unsigned announcement, factor; /* Bank 1 line and Kaioken insert. */
   ChargeEffect charge;
   bool transformed, restoredBaseForm;

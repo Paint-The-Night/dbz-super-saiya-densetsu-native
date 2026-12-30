@@ -3413,3 +3413,310 @@ repeatEnemy:
 .assert * = $05a136, error, "repeat action size changed"
 
 .endscope
+
+; $05:93A9 prepares the battle text window and its three insertions.
+.segment "BATTLE_MESSAGE"
+.org $059391
+.a8
+.i16
+.scope BattleMessage
+init:
+    ldy #$d79e
+    sty $0738
+    lda #7
+    sta $073a
+    ldy #$d001
+    sty $14e2
+    ldy #$ffff
+    sty $14e6
+    rts
+show:
+    sty $14e4
+    rep #$20
+.a16
+    lda #5
+    sta $10
+    ldx #$05ce
+@row:
+    lda #17
+    sta $12
+@tile:
+    lda #1
+    sta $7e3000,x
+    inx
+    inx
+    dec $12
+    bpl @tile
+    txa
+    clc
+    adc #28
+    tax
+    dec $10
+    bpl @row
+    sep #$20
+.a8
+; A borrowed body keeps its occupant's name only for the affected slot.
+names:
+    lda $15f1
+    cmp #2
+    bne @ally
+    ldy $14c3
+    cpy $15f2
+    bne @ally
+    lda $15f6
+    bra @saveAlly
+@ally:
+    lda $1401
+@saveAlly:
+    sta $1640
+    lda $15f1
+    cmp #2
+    bne @ordinary
+    ldy $14c5
+    cpy $15f4
+    bne @ordinary
+    lda $15f7
+    bra @saveEnemy
+@ordinary:
+    lda $14ee
+    bne @enemy
+    lda $145c
+    cmp #5
+    beq @saveEnemy
+@enemy:
+    lda $1441
+@saveEnemy:
+    sta $1642
+    lda $14c2
+    and #1
+    beq @move
+    lda $1640
+    pha
+    lda $1642
+    sta $1640
+    pla
+    sta $1642
+@move:
+    jsr $b6b2
+    lda $0012,y
+    sta $1644
+    lda #$80
+    sta $1641
+    sta $1643
+    lda #$20
+    sta $1645
+    ldy $14e4
+    cpy #$011e
+    bne @print
+; Line 286 takes up to two names from the defeat mask.
+    lda $14d2
+    sta $10
+    ldx #0
+@first:
+    lsr $10
+    bcs @found
+    inx
+    bra @first
+@found:
+    lda $05aa0b,x
+    sta $1640
+    jsr .loword(consume)
+    inx
+@second:
+    lsr $10
+    bcs @pair
+    beq @single
+    inx
+    bra @second
+@pair:
+    lda $05aa0b,x
+    sta $1642
+    jsr .loword(consume)
+    bra @print
+@single:
+    lda #$52
+    sta $1642
+@print:
+    ldy #60
+    sty $0726
+    ldy #0
+    jml $0089ac
+wait:
+    lda $071b
+    beq @done
+    pla
+    pla
+    pla
+@done:
+    rtl
+consume:
+    phx
+    jsr $a9f4
+    lda $00
+    eor #$ff
+    and $14d2
+    sta $14d2
+    plx
+    rts
+.assert * = $0594a1, error, "battle message size changed"
+.endscope
+
+; $05:94A1. See draw_enemy_card in src/engine/battle.c. The first
+; stream picks attack and also drives the special suit rules.
+.org $0594a1
+.scope DealOpponentCard
+deal:
+    phx
+    pha
+    pha
+    lda #0
+    xba
+    pla
+    asl
+    tax
+    rep #$20
+.a16
+    lda $0d829e,x
+    sta $03
+    sep #$20
+.a8
+    pla
+    sta $4202
+    lda #14
+    sta $4203
+    nop
+    nop
+    nop
+    nop
+    ldx $4216
+    lda $02b214,x
+    sta $05
+    stz $00
+    stz $01
+    stz $02
+    lda $03
+    and #$f0
+    bne @attack
+    lda $03
+    and #15
+    sta $02
+    lda $04
+    and #$f0
+    asl
+    sta $00
+    lda $04
+    and #15
+    asl
+    asl
+    asl
+    asl
+    asl
+    sta $01
+@attack:
+    jsl $0082a3
+    lda #0
+    xba
+    lda $2f
+    and #31
+    ora $00
+    tax
+    lda $1d8cd0,x
+    sta $00
+    jsl $0082b5
+    lda #0
+    xba
+    lda $31
+    and #31
+    ora $01
+    tax
+    lda $1d8cd0,x
+    sta $01
+@suit:
+    jsl $0082b5
+    lda #0
+    xba
+    lda $31
+    and #15
+    tax
+    lda $1d8d70,x
+    sta $03
+    lda $02
+    beq @random
+    cmp #3
+    bcs @school
+    cmp #1
+    bne @five
+    lda $2f
+    bmi @random
+@five:
+    lda $2f
+    and #3
+    cmp $02
+    bcs @random
+    lda #5
+    bra @save
+@school:
+    lda $02
+    cmp #3
+    bne @favor
+    lda $03
+    cmp $05
+    beq @suit
+@random:
+    lda $03
+    bra @save
+@favor:
+    lda $2f
+    bmi @own
+    lda $02
+    cmp #5
+    bne @random
+    lda #2
+    sta $02
+    bra @five
+@own:
+    lda $05
+@save:
+    sta $02
+    plx
+    rtl
+.assert * = $05956a, error, "opponent card size changed"
+.endscope
+
+; $1D:8C33. Award the experience of the original formation member
+; even if Body Change has replaced its current type.
+.segment "DEFEAT_EXPERIENCE"
+.org $1d8c33
+.a8
+.i16
+creditDefeat:
+    rep #$20
+.a16
+    lda $14c5
+    lsr
+    lsr
+    lsr
+    lsr
+    lsr
+    tax
+    lda $1d17c1,x
+    and #$00ff
+    asl
+    sta $00
+    asl
+    asl
+    asl
+    sec
+    sbc $00
+    tax
+    lda $02b21f,x
+    clc
+    adc $14f3
+    sta $14f3
+    sep #$20
+.a8
+    lda $02b221,x
+    adc $14f5
+    sta $14f5
+    rtl
+.assert * = $1d8c67, error, "experience size changed"

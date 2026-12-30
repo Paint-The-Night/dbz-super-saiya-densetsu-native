@@ -4460,7 +4460,7 @@ static void test_attack_transition(void) {
   CHECK(load_chase_tiles(&game.pursuit.tiles) && load_landing_tiles(&b->landing));
   game.field.player.flying = true;
   b->encounter.phase = TAKING_TURNS;
-  b->attackPanel = (AttackPanel){KI_RISE,F_GOKU,F_KAIWAREMAN,0,true,0};
+  b->attackPanel = (AttackPanel){KI_RISE,F_GOKU,F_KAIWAREMAN,0,true,0,{0}};
   b->attackStart = game.tick;
   b->introFrames = attack_intro_duration(b->attackPanel);
   b->melee = (MeleeScene){.hero=F_GOKU,.enemy=F_KAIWAREMAN,.heroCard={5,5,1},
@@ -4491,7 +4491,7 @@ static void test_attack_intro(void) {
       bool enemy = i/2 == 1 || i/2 == 3;
       bool plain = i >= 2 && i < 8;
       AttackPanel panel = {plain ? 0 : KI_RISE,enemy ? F_KAIWAREMAN : F_GOKU,
-                           enemy ? F_GOKU : F_KAIWAREMAN,0,!enemy,0};
+                           enemy ? F_GOKU : F_KAIWAREMAN,0,!enemy,0,{0}};
       unsigned frames = attack_intro_duration(panel);
       CHECK(frames == (plain ? 144 : 155));
       for(unsigned tick = 0; tick < frames; tick++) {
@@ -4529,7 +4529,7 @@ static void test_attack_text(void) {
   for(unsigned run = 0; run < 3; run++) {
     unsigned offset = 0;
     for(unsigned i = 0; i < 14; i++) {
-      AttackPanel panel = {lines[i/2],F_GOKU,F_KAIWAREMAN,i/2 == 2 ? 2 : 3,true,0};
+      AttackPanel panel = {lines[i/2],F_GOKU,F_KAIWAREMAN,i/2 == 2 ? 2 : 3,true,0,{0}};
       unsigned press = run == 0 ? 56 : run == 1 ? (i == 4 ? 33 : 54) : 1;
       for(unsigned tick = 0; tick < 100; tick++) {
         if(!(i%2) && tick == press) accelerate_attack_panel(&panel,tick);

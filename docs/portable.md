@@ -2257,8 +2257,19 @@ original CPU across seven ally slots and both forms of Ginyu.
 A second attempt against a different ally also restores the first
 body before checking the bag. The field test covers a hit and a
 miss through enemy move selection.
-The portable player shows the result and updates the opponent sprite.
+
+At $05:93D4 the text routine uses the original names for the two
+affected slots, even on a blow that ends the exchange. Other slots
+keep their current names. The attack panel uses these names for
+text and timing while drawing the current bodies’ portraits. Bank 1
+lines 58, 4 and 331 show the exchange, dodge and Frog results.
+The portable player shows the completed line in the result window.
 The original transformation animation remains to be recovered.
+
+At $1D:8C33 the reward uses the formation saved at the beginning
+of battle. A Frog interception credits 6,000 experience for Ginyu
+in Goku’s body or 7,000 for his ordinary form. The CPU test runs
+the reward routine with a different current body in the same slot.
 
 The ROM test runs $05:D28D with 64 pairs of fighter records. The two
 bodies exchange type, level, power, HP and Ki including their limits.

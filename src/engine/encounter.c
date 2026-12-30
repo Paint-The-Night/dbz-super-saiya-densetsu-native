@@ -867,6 +867,7 @@ static void exchange_bodies(Encounter *b, unsigned ally, unsigned foe) {
   b->bodyChange.active = b->group != 81;
   b->bodyChange.ally = ally;
   b->bodyChange.foe = foe;
+  b->bodyChange.originalAlly = b->heroes[ally].type;
   b->bodyChange.originalType = captain->type;
   b->bodyChange.originalSchool = captain->school;
   swap_body_stats(b,ally,foe);
@@ -1187,8 +1188,19 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   Initiative *turn = enemyActs ? &b->round.enemies[foe] : &b->round.allies[ally];
   TurnStatus *acting = enemyActs ? &b->enemyStatus[foe] : &b->heroStatus[ally];
   TurnStatus *target = enemyActs ? &b->heroStatus[ally] : &b->enemyStatus[foe];
+  out->attackerType = type;
+  out->defenderType = enemyActs ? hero->type : enemy->type;
+  /* $05:93D4 selects names before the attack can restore either body.
+   * A group strike may include fighters outside the exchanged pair. */
+  if(b->bodyChange.active) {
+    unsigned playerName = ally == b->bodyChange.ally ? b->bodyChange.originalAlly : hero->type;
+    unsigned enemyName = foe == b->bodyChange.foe ? b->bodyChange.originalType : enemy->type;
+    out->names = (BattleNames){true, enemyActs ? enemyName : playerName,
+                                    enemyActs ? playerName : enemyName};
+  }
   if(enemyActs && b->group == 81 && (enemy->hp == 1 || out->move.id == 0x2e)) {
     out->move.id = 0x2e;
+    out->bodiesChanged = true;
     return change_ginyu_bodies(b);
   }
   if(enemyActs && b->raditz.phase == RADITZ_HELD) {
@@ -1247,8 +1259,6 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     .opponents=group_targets(&b->round,out->actor.side).count, .group=b->targets.count > 1,
     .move=out->move.id, .goku=b->rules.catalog->types[type].identity == F_GOKU
   };
-  out->attackerType = type;
-  out->defenderType = enemyActs ? hero->type : enemy->type;
   /* $05:A2BE unwinds an earlier exchange even if this attempt fails. */
   if(out->move.id == 0x2e && b->bodyChange.active) {
     swap_body_stats(b,b->bodyChange.ally,b->bodyChange.foe);

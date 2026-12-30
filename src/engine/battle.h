@@ -9,6 +9,13 @@ enum { ENEMY_SLOTS = 5, EMPTY_ENEMY = 255, CARD_WEIGHTS = 32, SUIT_WEIGHTS = 16 
 
 enum { SPRITE_SLOTS = 3, SHAPE_SIDE = 9, EMPTY_TILE = 255, MAX_ENEMY_TILES = 63 };
 
+/* During Body Change the message names follow the people while
+ * portraits, sprites and techniques follow the bodies. */
+typedef struct {
+  bool exchanged;
+  unsigned actor, target;
+} BattleNames;
+
 /* Sprite positions are pixel centers. Background positions are tile origins. */
 typedef struct { uint8_t x, y; } EnemyPosition;
 typedef struct {

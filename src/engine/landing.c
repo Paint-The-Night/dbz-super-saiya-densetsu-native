@@ -1219,6 +1219,12 @@ static unsigned attack_fast_age(AttackPanel panel) {
   return panel.confirmTick-start+attack_text_age(panel.line,start);
 }
 
+static unsigned attack_text(TextPage *page, AttackPanel panel, unsigned age, unsigned fast) {
+  unsigned actor = panel.names.exchanged ? panel.names.actor : panel.actor;
+  unsigned target = panel.names.exchanged ? panel.names.target : panel.target;
+  return battle_message(page,panel.line,actor,target,panel.factor,age,fast);
+}
+
 /* The paired introduction holds the printed line for one second.
  * Basic attacks then show an empty window until the cards arrive. */
 unsigned attack_intro_duration(AttackPanel panel) {
@@ -1226,7 +1232,7 @@ unsigned attack_intro_duration(AttackPanel panel) {
   unsigned start = attack_text_start(panel.line);
   unsigned lead = attack_text_age(panel.line,start);
   unsigned fast = attack_fast_age(panel);
-  unsigned duration = battle_message(&page,panel.line,panel.actor,panel.target,panel.factor,0,fast);
+  unsigned duration = attack_text(&page,panel,0,fast);
   return duration ? start-lead+duration+60+ATTACK_WINDOW_CLEAR : 0;
 }
 
@@ -1238,8 +1244,7 @@ bool accelerate_attack_panel(AttackPanel *panel, unsigned tick) {
     return true;
   }
   TextPage page = {0};
-  unsigned duration = battle_message(&page,panel->line,panel->actor,panel->target,
-                                     panel->factor,0,UINT32_MAX);
+  unsigned duration = attack_text(&page,*panel,0,UINT32_MAX);
   if(attack_text_age(panel->line,tick)+1 >= duration) return false;
   panel->confirmTick = tick+2;
   return true;
@@ -1255,7 +1260,7 @@ bool draw_attack_panel(uint8_t screen[][256][3], const TextFont *font,
   if(!clearText && tick >= start) {
     unsigned age = attack_text_age(panel.line,tick);
     unsigned fast = attack_fast_age(panel);
-    if(!battle_message(&page,panel.line,panel.actor,panel.target,panel.factor,age,fast)) return false;
+    if(!attack_text(&page,panel,age,fast)) return false;
   }
   unsigned arrival = solo ? 11 : gathering ? 5 : 13;
   if(!draw_result(screen,font,&page,panel.actor,tick >= arrival,panel.ally)) return false;

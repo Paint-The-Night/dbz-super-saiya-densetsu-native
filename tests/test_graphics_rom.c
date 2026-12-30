@@ -109,7 +109,6 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(entry == 0x03cf71 && cpu.k == 3 && cpu.pc == 0xace3) return;
     if(entry == 0x05a2be && cpu.k == 5 && cpu.pc == 0x9000) return;
     if(entry == 0x05a683 && cpu.k == 5) {
-      if(cpu.pc == 0xa9b9) cpu.pc += 4; /* Enemy graphics. */
       if(cpu.pc == 0xa9d0) cpu.pc += 3; /* Wait 30 frames. */
       if(cpu.pc == 0xa690) return; /* Portrait setup. */
     }
@@ -3722,7 +3721,12 @@ static void test_body_change(void) {
       ram[0x1440] = 0xc0;
       ram[0x1443] = ram[0x1444] = 1;
       ram[0xea0] = 2;
+      ram[0x14c5] = 32;
+      unsigned original = score&1 ? F_GINYU98 : F_GINYU;
+      ram[0x17c2] = original;
+      ram[0x1441] = F_PICCOLO;
       run_with_a(0x05a683,0x4d);
+      CHECK(ram[0x14f3]+256u*ram[0x14f4]+65536u*ram[0x14f5] == fighter_stats[original].experience);
       CHECK(ram[0x1440] == 0x80 && !ram[0x1443] && !ram[0x1444] && ram[0xea0] == 1);
     }
     CHECK(ram[0x1b2] == bag.count);

@@ -3179,6 +3179,14 @@ static void test_rematch_exchange(void) {
     CHECK(play_turn(&repeat,&rng,(TurnInput){.frogAvailable=true},&out));
     CHECK(out.frogUsed && !repeat.bodyChange.active && !repeat.enemies.slots[foe].present);
     CHECK(repeat.heroes[other].hp == 50 && repeat.heroes[other].type == F_GOHAN);
+    /* $05:93D4 uses the saved captain but the new target's own name. */
+    ram[0x14c2] = 1;
+    ram[0x14c3] = 32*other;
+    ram[0x1401] = F_GOHAN;
+    run_effect(0x93d4,0,0x943f);
+    CHECK(out.names.exchanged && out.names.actor == ram[0x1640] && out.names.target == ram[0x1642]);
+    ram[0x14c3] = 32*ally;
+    ram[0x1401] = F_GINYU;
     run_effect(0xa2be,0x4d,0xa30b);
     CHECK(!ram[0x15f1]);
     compare_member(a,repeat.heroes[ally]);
@@ -3196,6 +3204,7 @@ static void test_rematch_exchange(void) {
     unsigned victim = allyFalls ? a : e;
     ram[victim+3] = ram[victim+4] = 0;
     ram[0x14c2] = allyFalls;
+    run_effect(0x93d4,0,0x943f);
     run_effect(0x9d97,0,0x9e2d);
     b.nextTarget = 0;
     b.pendingActor = allyFalls ? (Turn){ENEMY_TURN,foe} : (Turn){ALLY_TURN,ally};
@@ -3209,6 +3218,8 @@ static void test_rematch_exchange(void) {
     else enemy->hp = 1;
     CHECK(play_turn(&b,&rng,input,&out) && out.hit.defeated);
     CHECK(!b.bodyChange.active && !ram[0x15f1]);
+    CHECK(out.names.exchanged && out.names.actor == ram[0x1640] && out.names.target == ram[0x1642]);
+    CHECK(out.attackerType == (allyFalls ? F_PICCOLO : F_GINYU));
     compare_member(a,*hero);
     CHECK(enemy->type == ram[e+1] && enemy->school == ram[e+27]);
     CHECK(enemy->ki == ram[e+5] && enemy->hp == ram[e+3]+256u*ram[e+4]);
