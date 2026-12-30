@@ -425,7 +425,7 @@ static void start_victory(FieldGame *game, bool afterRush) {
     }
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &battle->heroes[i];
-    if(hero_available(hero) && hero->level > b->party.heroes[i].level)
+    if(hero_available(hero) && hero->type != F_VEGETA74 && hero->level > b->party.heroes[i].level)
       v->pages[v->count++] = (VictoryPage){LEVEL_REACHED,hero->type,hero->level,i};
   }
 }

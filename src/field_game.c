@@ -1678,12 +1678,14 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     if(type == CARD_GRANDPA || type == CARD_PICCOLO || type == CARD_YAJIROBE) {
       if(type == CARD_GRANDPA && battle->grandpaUsed) return true;
+      if(type == CARD_YAJIROBE && battle->yajirobe.pending) return true;
       game->bag.enemyColumn = ENEMY_SLOTS-1;
       if(select_enemy_card_target(game,1)) game->bag.mode = BAG_ENEMY;
       return true;
     }
-    if(type == CARD_STORY_GOHAN) {
-      if(!call_gohan(battle)) return true;
+    if(type == CARD_STORY_GOHAN || type == CARD_VEGETA) {
+      bool called = type == CARD_VEGETA ? call_vegeta(battle) : call_gohan(battle);
+      if(!called) return true;
       if(!consume_bag_item(game)) return false;
       game->bag.mode = BAG_CLOSED;
       game->battle.canUndo = game->battle.failedEscape = game->battle.rejected = false;

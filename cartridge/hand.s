@@ -911,3 +911,138 @@ interrupt:
     rtl
 .assert * = $1d8bdc, error, "Yajirobe interrupt size changed"
 .endscope
+
+; Shared menu and fighter offsets used by the Vegeta item.
+.scope VegetaCard
+.a8
+.i16
+.segment "CLEAR_MENU"
+.org $008996
+clearMenu:
+    rep #$20
+    ldx #$03fe
+    lda #$ffff
+@next:
+    sta $7e4800,x
+    dex
+    dex
+    bpl @next
+    stz $0d7d
+    sep #$20
+    rtl
+.assert * = $0089ac, error, "Menu clear size changed"
+
+.segment "RECORD_STEPS"
+.org $008af1
+nextHero:
+    rep #$20
+    tya
+    clc
+    adc #32
+    tay
+    sep #$20
+    rtl
+nextFighter:
+    rep #$20
+    txa
+    clc
+    adc #32
+    tax
+    sep #$20
+    rtl
+nextCardY:
+    .repeat 6
+        iny
+    .endrepeat
+    rtl
+nextCardX:
+    .repeat 6
+        inx
+    .endrepeat
+    rtl
+.assert * = $008b15, error, "Record steps size changed"
+
+.segment "BAG_OFFSET"
+.org $018bc1
+bagOffset:
+    lda #0
+    xba
+    lda $0d63
+    asl
+    asl
+    asl
+    clc
+    adc $0c3f
+    asl
+    tax
+    rtl
+.assert * = $018bd1, error, "Item offset size changed"
+
+.segment "VEGETA_CARD"
+.org $01ea9e
+    lda $0c35
+    ora #4
+    sta $0c35
+    jsl clearMenu
+    ldy #0
+@scan:
+    lda $0b00,y
+    bpl @join
+    jsl nextHero
+    cpy #$0100
+    bcc @scan
+; Rev 1 assumes slot nine is free if all eight preceding slots are occupied.
+@join:
+    inc $0c40
+    rep #$20
+    lda #250
+    sta $0b03,y
+    sta $0b0a,y
+    lda #58
+    sta $0b05,y
+    sta $0b0c,y
+    lda #24000
+    sta $0b07,y
+    lda #$2122
+    sta $7e4800
+    lda #0
+    sta $0b0f,y
+    sta $0d7d
+    sep #$20
+    sta $0b09,y
+    sta $0b11,y
+    lda #30
+    sta $0b17,y
+    lda #5
+    sta $0b0e,y
+    lda #$c0
+    sta $0b00,y
+    lda #$4a
+    sta $0b01,y
+    lda #7
+    sta $0b1c,y
+    lda #17
+    sta $0b02,y
+    lda #3
+    sta $0b1b,y
+    lda #12
+    sta $121b
+    lda #2
+    sta $121c
+    sta $121e
+    lda #$8c
+    sta a:$0024
+    jsl bagOffset
+    stz $0100,x
+    stz $0101,x
+    jsl $01c639
+    stz $073b
+    stz $073c
+    stz $0d62
+    stz $0d63
+    stz $110b
+    lda #$80
+    sta $0d9b
+    rtl
+.assert * = $01eb48, error, "Vegeta item size changed"
+.endscope

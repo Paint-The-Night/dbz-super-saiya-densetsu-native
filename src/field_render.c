@@ -55,7 +55,7 @@ static const char *hero_name(const Hero *hero) {
     case F_MAIMA: return "MAIMA";
     case F_CARGO: return "CARGO";
     case F_NAIL: return "NAIL";
-    case F_VEGETA80: return "VEGETA";
+    case F_VEGETA74: case F_VEGETA80: return "VEGETA";
     case F_CHIAOTZU: case F_CHIAOTZU73: return "CHIAOTZU";
     default: return "ALLY";
   }
@@ -636,9 +636,13 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
       action = game->bag.mode == BAG_SHENRON ? "RECOVERING" :
                choosing ? "Z HEAL PARTY   X BACK" : "Z SELECT   X RETURN";
     }
+    else if(type == CARD_VEGETA) {
+      description = "VEGETA   JOINS FOR THIS BATTLE";
+      action = can_call_vegeta(battle) ? "Z CALL VEGETA   X RETURN" : "UNAVAILABLE   X RETURN";
+    }
     else if(type == CARD_YAJIROBE) {
       description = "YAJIROBE   ONE EXTRA ATTACK";
-      action = battle->yajirobe.pending ? "Z REPLACE TARGET   X RETURN" : "Z CHOOSE ENEMY   X RETURN";
+      action = battle->yajirobe.pending ? "ALREADY CALLED   X RETURN" : "Z CHOOSE ENEMY   X RETURN";
     }
     else if(type == CARD_PICCOLO) {
       description = "PICCOLO   SET ONE ENEMY CARD TO 1/1";

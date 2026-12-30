@@ -70,6 +70,13 @@ static void plan_enemy_turn(Encounter *b, unsigned slot) {
   b->round.enemies[slot] = (Initiative){enemy->card, enemy->rating, READY_TO_ACT};
 }
 
+static CommandHero hero_commands(const Encounter *b, const Hero *hero) {
+  return (CommandHero){
+    .available=true, .rating=hero->rating, .school=b->rules.catalog->types[hero->type].school,
+    .moves=&b->rules.moves[hero->type], .ki=hero->ki, .path=hero->path
+  };
+}
+
 static void open_commands(Encounter *b) {
   b->orders = (RoundOrders){0};
   b->sequence = (AttackSequence){0};
@@ -85,10 +92,7 @@ static void open_commands(Encounter *b) {
     const Hero *hero = &b->heroes[i];
     if(!hero_available(hero)) continue;
     if(b->raditz.phase == RADITZ_HELD && i == b->raditz.goku) continue;
-    b->menu.heroes[i] = (CommandHero){
-      .available=true, .rating=hero->rating, .school=b->rules.catalog->types[hero->type].school,
-      .moves=&b->rules.moves[hero->type], .ki=hero->ki, .path=hero->path
-    };
+    b->menu.heroes[i] = hero_commands(b,hero);
   }
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *enemy = &b->enemies.slots[i];
@@ -262,11 +266,46 @@ bool play_launch(Encounter *b, unsigned slot) {
   return true;
 }
 
-/* $01:EA70 stores a single target. Another copy replaces that choice. */
+/* $01:EA9E uses the first empty slot. A fallen or withdrawn hero
+ * still occupies theirs. Keep the guest separate from story Vegeta. */
+static unsigned vegeta_slot(const Encounter *b) {
+  if(b->phase != ENTER_COMMANDS || b->menu.step != CHOOSE_HERO ||
+     !b->rules.catalog || !b->rules.catalog->types || !b->rules.moves ||
+     !valid_type(&b->rules,F_VEGETA74))
+    return ALLY_SLOTS;
+  unsigned vacant = ALLY_SLOTS;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(b->round.allies[i].state != UNCOMMITTED ||
+       (b->heroes[i].active && b->heroes[i].type == F_VEGETA74)) return ALLY_SLOTS;
+    if(!b->heroes[i].active && vacant == ALLY_SLOTS) vacant = i;
+  }
+  return vacant;
+}
+
+bool can_call_vegeta(const Encounter *b) {
+  return vegeta_slot(b) < ALLY_SLOTS;
+}
+
+bool call_vegeta(Encounter *b) {
+  unsigned slot = vegeta_slot(b);
+  if(slot == ALLY_SLOTS) return false;
+  const EnemyType *guest = &b->rules.catalog->types[F_VEGETA74];
+  b->heroes[slot] = (Hero){
+    .active=true, .type=F_VEGETA74, .path=PATH_VEGETA, .level=guest->level,
+    .hp=guest->hp, .maxHp=guest->hp, .ki=guest->ki, .maxKi=guest->ki,
+    .power=guest->power, .rating=guest->rating
+  };
+  b->menu.heroes[slot] = hero_commands(b,&b->heroes[slot]);
+  b->startingAllies++;
+  return true;
+}
+
+/* $01:A456 locks the other copies until the pending attack is spent. */
 bool call_yajirobe(Encounter *b, unsigned column) {
   unsigned slot = enemy_at_column(column);
-  if(b->phase != ENTER_COMMANDS || slot >= ENEMY_SLOTS || !b->enemies.slots[slot].present ||
-     !b->rules.catalog || b->rules.catalog->typeCount <= F_YAJIROBE) return false;
+  if(b->phase != ENTER_COMMANDS || b->yajirobe.pending || slot >= ENEMY_SLOTS ||
+     !b->enemies.slots[slot].present || !b->rules.catalog ||
+     b->rules.catalog->typeCount <= F_YAJIROBE) return false;
   b->yajirobe.pending = true;
   b->yajirobe.target = slot;
   return true;
@@ -421,7 +460,7 @@ bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
     Hero hero = b->heroes[i];
     if(b->powerCards[i].card) hero.power = b->powerCards[i].original;
     /* Guest removal clears a slot before the game compacts casualties. */
-    if(hero.type == 0x4a && !guestLeft) {
+    if(hero.type == F_VEGETA74 && !guestLeft) {
       guestLeft = true;
       slot++;
       continue;
@@ -494,7 +533,7 @@ bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, 
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &b.heroes[i];
     if(!hero_available(hero) || hero->path != PATH_VEGETA) continue;
-    if(hero->type == 0x4a && b.round.allies[i].state == UNCOMMITTED) {
+    if(hero->type == F_VEGETA74 && b.round.allies[i].state == UNCOMMITTED) {
       if(!deck || !rng) return false;
       BattleCard card = draw_player_card(deck, rng, phase);
       b.round.allies[i] = (Initiative){card, hero->rating, READY_TO_ACT};

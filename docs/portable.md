@@ -2954,11 +2954,35 @@ selection the following round. The standalone inventory test checks
 cancellation and applying separate copies to Goku and Piccolo. The
 original refusal message and menu redraw timing remain unverified.
 
+### Vegeta’s card
+
+Item 19 adds the temporary version of Vegeta (fighter 74) in the first
+empty slot. Fallen and withdrawn fighters keep their slots. Vegeta joins
+at level 17 with 250 HP, 58 Ki, 24,000 BP, defense 30 and rating 5.
+He uses school 3 and the techniques for fighter 74. His commands are
+available immediately. Calling him preserves earlier support effects
+and locks the other Vegeta cards for the battle.
+
+Auto can draw a separate card for him if the party has already used
+all five. Ordinary victory experience skips fighter 74. The guest
+leaves on the return to the field, without replacing the permanent
+Vegeta record. The portable player goes directly back to commands
+and omits the original arrival sequence.
+
+The comparison enters $01:EA9E for all 512 combinations of occupied
+slots, including knocked-out fighters. With any vacancy the party
+slot, fighter data and count match. With all nine occupied, Rev 1
+overwrites the last fighter. The portable player declines the card
+and keeps that fighter. A field test calls Vegeta after Launch, checks
+the duplicate restriction, selects him manually, switches to Auto
+and plays through victory and return.
+
 ### Yajirobe’s card
 
 Item 18 selects one enemy with the same cursor as Grandpa Gohan.
 X cancels before confirmation. The card sets one pending target at
-$01:EA70. A second copy before the round replaces that choice.
+$01:EA70. While that attack is pending, $01:A456 locks other copies.
+A further copy is available on the next round.
 The portable bag consumes the item on confirmation. The cartridge
 temporarily appends it again while the assist waits to act.
 

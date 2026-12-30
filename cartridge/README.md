@@ -14,7 +14,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:83CC–849B | 0003CC–00049B | 208 | display.s, fade and mosaic |
 | $00:86A0–86C7 | 0006A0–0006C7 | 40 | display.s, sprite hiding and palette clear |
 | $00:8887–88AD | 000887–0008AD | 39 | display.s, VRAM fill |
+| $00:8996–89AB | 000996–0009AB | 22 | hand.s, clear the menu command buffer |
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
+| $00:8AF1–8B14 | 000AF1–000B14 | 36 | hand.s, advance through fighter and card records |
 | $00:8D4E–8DAB | 000D4E–000DAB | 94 | sound.s, field and room music selection |
 | $00:8FB6–8FBD | 000FB6–000FBD | 8 | hand.s, reset Grandpa’s card restriction |
 | $00:9037–9060 | 001037–001060 | 42 | sound.s, battle music selection |
@@ -42,6 +44,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:83A0–83A3 | 0083A0–0083A3 | 4 | Directional camera flags |
 | $01:86D8–881C | 0086D8–00881C | 325 | Battle surface by landscape cell |
+| $01:8BC1–8BD0 | 008BC1–008BD0 | 16 | hand.s, selected inventory offset |
 | $01:9CF2–9CFB | 009CF2–009CFB | 10 | Enemy record offsets in target order |
 | $01:9DBC–9DCB | 009DBC–009DCB | 16 | hand.s, resolve target column |
 | $01:9DF9–9DFD | 009DF9–009DFD | 5 | Enemy slots in target order |
@@ -74,6 +77,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:E735–E768 | 00E735–00E768 | 52 | hand.s, select counter speed from target power |
 | $01:E769–E77A | 00E769–00E77A | 18 | Battle power counter increments |
 | $01:EA64–EA9D | 00EA64–00EA9D | 58 | hand.s, select Yajirobe’s target |
+| $01:EA9E–EB47 | 00EA9E–00EB47 | 170 | hand.s, temporary Vegeta recruitment and inventory update |
 | $01:EB73–EBA0 | 00EB73–00EBA0 | 46 | hand.s, Bubbles activation and shared card prompt |
 | $01:EC51–EC9C | 00EC51–00EC9C | 76 | hand.s, Turtle attack and defense swap |
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
@@ -435,7 +439,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 21,097 bytes of assembled code and local tables, 60
+The output contains 21,341 bytes of assembled code and local tables, 60
 header and vector bytes, four checksum bytes and 715,146 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

@@ -431,10 +431,14 @@ current round. Press C before choosing a fighter, select Launch, then
 choose the fighter and press Z. You can use another copy on a different
 fighter. The effect also applies when you choose Auto.
 
+Vegeta (ベジータ) joins your team for one battle at level 17 with
+24,000 BP. Use the card before assigning commands, then choose him
+like any other fighter or press A for Auto. He leaves after battle.
+
 Yajirobe (ヤジロベー) makes one extra attack. Choose an enemy before
 committing a fighter. Yajirobe draws his own card and interrupts when
 his attack rank ties or beats the next fighter’s. The interrupted
-fighter keeps their turn.
+fighter keeps their turn. You can call Yajirobe once per round.
 
 Piccolo (ピッコロ) changes one enemy’s card to 1 attack and 1 defense.
 Open the bag before choosing a fighter, select Piccolo and use the
@@ -742,7 +746,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**736,307 bytes come from source.** The build copies 312,269 bytes from
+**736,551 bytes come from source.** The build copies 312,025 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

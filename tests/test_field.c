@@ -3112,6 +3112,51 @@ static void test_launch_menu(void) {
   CHECK(step_field_game(&game,back) && b->phase == ENTER_COMMANDS);
 }
 
+static void test_vegeta_card_menu(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  FieldControls right = {.direction=FACE_RIGHT};
+  FieldControls idle = {.direction=FACE_NONE};
+  CHECK(start_field_game(&game));
+  game.inventory = (SupportInventory){.count=2,.cards={{CARD_VEGETA,CARD_BATTLE},
+                                                       {CARD_VEGETA,CARD_BATTLE}}};
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_BROWSE && game.inventory.count == 2 && step_field_game(&game,back));
+  CHECK(start_field_battle(&game,0));
+  Encounter *b = &game.battle.encounter;
+  CHECK(play_launch(b,0));
+  CHECK(step_field_game(&game,open) && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_CLOSED);
+  CHECK(b->menu.heroes[0].forceAuto && b->menu.heroes[2].available);
+  CHECK(game.inventory.count == 1 && b->heroes[2].type == F_VEGETA74);
+  CHECK(b->heroes[2].power == 24000 && b->heroes[2].hp == 250 && b->heroes[2].ki == 58);
+  CHECK(!game.battle.party.heroes[2].active && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_BROWSE && game.inventory.count == 1);
+  CHECK(step_field_game(&game,back) && step_field_game(&game,right));
+  CHECK(step_field_game(&game,idle) && step_field_game(&game,right));
+  CHECK(b->menu.cursor == 2 && step_field_game(&game,confirm));
+  CHECK(b->menu.step == CHOOSE_CARD && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && b->menu.step == CHOOSE_HERO);
+  CHECK(b->heroes[2].active && game.inventory.count == 1);
+  /* Auto assigns the strongest card to the guest. */
+  for(unsigned i = 0; i < HAND_SIZE; i++) b->hand.cards[i] = (BattleCard){i ? 2 : 8,5,1};
+  b->enemies.slots[0].card.attack = b->round.enemies[0].card.attack = 1;
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.autoFight=true}));
+  CHECK(game.battle.last.attackerType == F_VEGETA74 && b->heroes[2].experience == 0);
+  CHECK(render_field_game(&game,screen));
+  for(unsigned tick = 0; tick < 250 && b->phase != NO_BATTLE; tick++) {
+    CHECK(b->phase != DEFEAT);
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,
+          .interact=b->phase!=ENTER_COMMANDS,.autoFight=b->phase==ENTER_COMMANDS}));
+  }
+  CHECK(b->phase == NO_BATTLE && !game.battle.party.heroes[2].active);
+  CHECK(!game.battle.party.saved[PATH_VEGETA].active);
+}
+
 static void test_yajirobe_menu(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -3119,17 +3164,20 @@ static void test_yajirobe_menu(void) {
   FieldControls confirm = {.direction=FACE_NONE,.interact=true};
   FieldControls back = {.direction=FACE_NONE,.leave=true};
   CHECK(start_field_game(&game));
-  game.inventory = (SupportInventory){.count=1,.cards={{CARD_YAJIROBE,CARD_BATTLE}}};
+  game.inventory = (SupportInventory){.count=2,.cards={{CARD_YAJIROBE,CARD_BATTLE},
+                                                       {CARD_YAJIROBE,CARD_BATTLE}}};
   CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
   CHECK(game.bag.mode == BAG_BROWSE && step_field_game(&game,back));
   CHECK(start_field_battle(&game,2));
   Encounter *b = &game.battle.encounter;
   CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
   CHECK(game.bag.mode == BAG_ENEMY && render_field_game(&game,screen));
-  CHECK(step_field_game(&game,back) && !b->yajirobe.pending && game.inventory.count == 1);
+  CHECK(step_field_game(&game,back) && !b->yajirobe.pending && game.inventory.count == 2);
   CHECK(step_field_game(&game,confirm) && step_field_game(&game,(FieldControls){.direction=FACE_LEFT}));
   CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BROWSE);
-  CHECK(!game.inventory.count && b->yajirobe.pending && b->yajirobe.target == 4);
+  CHECK(game.inventory.count == 1 && b->yajirobe.pending && b->yajirobe.target == 4);
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BROWSE);
+  CHECK(game.inventory.count == 1 && b->yajirobe.target == 4 && render_field_game(&game,screen));
   CHECK(step_field_game(&game,back));
   /* All other actors have rank 1 so even a tied helper goes first. */
   for(unsigned i = 0; i < HAND_SIZE; i++) b->hand.cards[i] = (BattleCard){1,2,3};
@@ -6348,6 +6396,7 @@ int main(void) {
   test_porunga_menu();
   test_shenron_menu();
   test_launch_menu();
+  test_vegeta_card_menu();
   test_yajirobe_menu();
   test_piccolo_menu();
   test_grandpa_menu();

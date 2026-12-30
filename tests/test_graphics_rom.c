@@ -2315,6 +2315,57 @@ static void test_inventory_shift(void) {
     }
 }
 
+static void test_vegeta_card(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets));
+  for(unsigned mask = 0; mask < 1u<<ALLY_SLOTS; mask++) {
+    source = mask;
+    memset(ram,0,sizeof ram);
+    Encounter b = {.phase=ENTER_COMMANDS,.rules=battle_rules(&assets)};
+    b.menu.step = CHOOSE_HERO;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      if(!(mask & (1u<<i))) continue;
+      b.heroes[i] = (Hero){.active=true,.type=F_GOKU,.hp=i%2};
+      ram[0xb00+32*i] = i%2 ? 0xc0 : 0x80;
+      ram[0xb01+32*i] = F_GOKU;
+      if(i%2) b.startingAllies++;
+    }
+    ram[0xc40] = b.startingAllies;
+    ram[0xc35] = 0x40;
+    ram[0x1b2] = 3;
+    ram[0x100] = ram[0x102] = CARD_VEGETA;
+    ram[0x104] = CARD_YAJIROBE;
+    ram[0x101] = ram[0x103] = ram[0x105] = CARD_BATTLE;
+    run(0x01ea9e);
+    CHECK(ram[0xc35] == 0x44 && ram[0x1b2] == 2 && ram[0x104] == 0);
+    CHECK(ram[0x100] == CARD_VEGETA && ram[0x102] == CARD_YAJIROBE);
+    ram[0x61] = 1;
+    run(0x01a456);
+    CHECK((ram[0x101]&CARD_LOCKED) && (ram[0x103]&CARD_LOCKED));
+    if(mask == (1u<<ALLY_SLOTS)-1) {
+      /* Rev 1 overwrites the ninth member in a completely full party. */
+      CHECK(ram[0xc01] == F_VEGETA74);
+      CHECK(!can_call_vegeta(&b) && !call_vegeta(&b) && b.heroes[8].type == F_GOKU);
+      continue;
+    }
+    CHECK(can_call_vegeta(&b) && call_vegeta(&b) && !call_vegeta(&b));
+    CHECK(b.startingAllies == ram[0xc40]);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      const Hero *hero = &b.heroes[i];
+      const uint8_t *p = ram+0xb00+32*i;
+      CHECK(hero->active == !!(p[0]&128) && hero->type == p[1]);
+      if(hero->type != F_VEGETA74) continue;
+      CHECK(hero->level == p[2] && hero->path == p[28] && hero->rating == p[14]);
+      CHECK(hero->hp == p[3]+256u*p[4] && hero->maxHp == p[10]+256u*p[11]);
+      CHECK(hero->ki == p[5]+256u*p[6] && hero->maxKi == p[12]+256u*p[13]);
+      CHECK(hero->power == p[7]+256u*p[8]+65536u*p[9] && !hero->experience);
+      CHECK(b.menu.heroes[i].available && b.menu.heroes[i].school == p[27]);
+      CHECK(b.menu.heroes[i].moves == &assets.moves[F_VEGETA74]);
+      CHECK(assets.types[hero->type].defense == p[23]);
+    }
+  }
+}
+
 static void test_yajirobe(void) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets));
@@ -2332,6 +2383,7 @@ static void test_yajirobe(void) {
       run(0x01ea70);
       CHECK(call_yajirobe(&b,column) && ram[0xc35] == 0x40);
       CHECK(ram[0xc73] == b.yajirobe.target*32);
+      CHECK(!call_yajirobe(&b,column) && b.yajirobe.target == slot);
       RandomStreams rng = {trial*397u,65535-trial*241u};
       write_point(0x2f,(WorldPoint){rng.first,rng.second});
       run(0x1d8b46);
@@ -3528,6 +3580,7 @@ int main(int argc, char **argv) {
   test_recovery_cards();
   test_battle_recovery();
   test_inventory_shift();
+  test_vegeta_card();
   test_yajirobe();
   test_piccolo_card();
   test_porunga();
