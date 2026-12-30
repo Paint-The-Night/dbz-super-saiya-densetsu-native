@@ -90,6 +90,10 @@ typedef struct {
   ResolvedMove activeMove; /* Targeting can replace the attack without changing its price. */
   TargetList targets;
   unsigned nextTarget;
+  struct {
+    bool active;
+    unsigned ally, foe, originalType, originalSchool;
+  } bodyChange;
   BattleRewards rewards;
 } Encounter;
 
@@ -158,7 +162,7 @@ typedef struct {
   unsigned bolsteredSlot;
   bool followedUp, countered;
   DamageRoll reactionDamage;
-  bool frogUsed;
+  bool frogUsed, bodiesChanged;
   HitResult reactionHit;
 } TurnResult;
 

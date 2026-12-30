@@ -341,6 +341,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     if(t->actor.side == ASSIST_TURN && classify_impact(t->score,t->damage) != DEAL_DAMAGE)
       strcpy(line,"YAJIROBE   MISS");
     else if(t->frogUsed) strcpy(line, "GINYU CHANGES INTO A FROG");
+    else if(t->move.id == 0x2e)
+      strcpy(line, t->bodiesChanged ? "GINYU SWAPS BODIES" : "BODY CHANGE MISSES");
     else if(t->greatApe) strcpy(line, "GOHAN TRANSFORMS   BP X10");
     else if(t->gohanAttack) strcpy(line, "GOHAN CHARGES AT RADITZ");
     else if(t->charge == BUILD_CHARGE) strcpy(line, "GOKU GATHERS ENERGY");

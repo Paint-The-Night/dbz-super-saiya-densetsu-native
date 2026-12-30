@@ -839,7 +839,62 @@ bool awaken_super_saiyan(Encounter *b) {
   return true;
 }
 
+/* $05:D28D and $1D:8BFC exchange the live stats. Experience, growth
+ * path, initiative and the selected commands stay with their slots. */
+static void swap_body_stats(Encounter *b, unsigned ally, unsigned foe) {
+  Hero *hero = &b->heroes[ally];
+  Enemy *enemy = &b->enemies.slots[foe];
+  Hero before = *hero;
+  hero->type = enemy->type;
+  hero->level = enemy->level;
+  hero->power = enemy->power;
+  hero->maxHp = enemy->maxHp;
+  hero->hp = enemy->hp;
+  hero->maxKi = enemy->maxKi;
+  hero->ki = enemy->ki;
+  enemy->type = before.type;
+  enemy->level = before.level;
+  enemy->power = before.power;
+  enemy->hp = before.hp;
+  enemy->maxHp = before.maxHp;
+  enemy->ki = before.ki;
+  enemy->maxKi = before.maxKi;
+  enemy->school = b->rules.catalog->types[before.type].school;
+}
+
+static void exchange_bodies(Encounter *b, unsigned ally, unsigned foe) {
+  const Enemy *captain = &b->enemies.slots[foe];
+  b->bodyChange.active = b->group != 81;
+  b->bodyChange.ally = ally;
+  b->bodyChange.foe = foe;
+  b->bodyChange.originalType = captain->type;
+  b->bodyChange.originalSchool = captain->school;
+  swap_body_stats(b,ally,foe);
+  b->heroes[ally].type = F_GINYU;
+  b->heroes[ally].hp = 10;
+}
+
+/* $05:9D97 treats the two knockouts differently. A fallen ally
+ * gets the original body back, but Ginyu keeps the borrowed stats. */
+static void end_body_change(Encounter *b, bool hero, unsigned slot) {
+  unsigned ally = b->bodyChange.ally, foe = b->bodyChange.foe;
+  if(!b->bodyChange.active || slot != (hero ? ally : foe)) return;
+  Enemy *captain = &b->enemies.slots[foe];
+  Enemy borrowed = *captain;
+  swap_body_stats(b,ally,foe);
+  if(hero) {
+    *captain = borrowed;
+    captain->type = b->bodyChange.originalType;
+    captain->school = b->bodyChange.originalSchool;
+    b->heroes[ally].hp = 0;
+  } else {
+    b->heroes[ally].hp = 6;
+  }
+  b->bodyChange.active = false;
+}
+
 static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
+  end_body_change(b,hero,slot);
   if(hero) {
     b->round.allies[slot].state = UNCOMMITTED;
     awaken_super_saiyan(b);
@@ -1092,22 +1147,7 @@ bool change_ginyu_bodies(Encounter *b) {
   Enemy *captain = &b->enemies.slots[0];
   if(!goku->active || goku->path != PATH_GOKU || !captain->present || captain->type != F_GINYU)
     return false;
-  Hero before = *goku;
-  goku->type = F_GINYU;
-  goku->level = captain->level;
-  goku->power = captain->power;
-  goku->maxHp = captain->maxHp;
-  goku->hp = 10;
-  goku->maxKi = captain->maxKi;
-  goku->ki = captain->ki;
-  captain->type = before.type;
-  captain->level = before.level;
-  captain->power = before.power;
-  captain->hp = before.hp;
-  captain->maxHp = before.maxHp;
-  captain->ki = before.ki;
-  captain->maxKi = before.maxKi;
-  captain->school = b->rules.catalog->types[before.type].school;
+  exchange_bodies(b,0,0);
   b->phase = BODY_CHANGED;
   return true;
 }
@@ -1209,6 +1249,11 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   };
   out->attackerType = type;
   out->defenderType = enemyActs ? hero->type : enemy->type;
+  /* $05:A2BE unwinds an earlier exchange even if this attempt fails. */
+  if(out->move.id == 0x2e && b->bodyChange.active) {
+    swap_body_stats(b,b->bodyChange.ally,b->bodyChange.foe);
+    b->bodyChange.active = false;
+  }
   /* $05:A30B checks the bag before checking accuracy or damage grade.
    * The forced duel has already returned. The caster leaves the fight. */
   if(enemyActs && out->move.id == 0x2e && input.frogAvailable) {
@@ -1345,6 +1390,16 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
         b->powerRaised[actor] = true;
       }
       break;
+    case 0x2e:
+      out->damage.damage = 0;
+      out->announcement = 0;
+      if(out->score && out->damage.grade >= 2) {
+        exchange_bodies(b,ally,foe);
+        out->bodiesChanged = true;
+        out->hit.hp = *targetHp;
+      }
+      pay_move_cost(b,hero,enemy,out);
+      return true;
     case 0x2d:
       out->kiDrained = drain_ki(&strike, enemyActs ? &hero->ki : &enemy->ki,
                                 out->score, &out->damage, input.effect);

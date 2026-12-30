@@ -220,6 +220,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:9C57–9C80 | 029C57–029C80 | 42 | reactions.s, restore the acting side after counters |
 | $05:9C81–9CAE | 029C81–029CAE | 46 | reactions.s, clear group mode after the last strike |
 | $05:9CAF–9D8C | 029CAF–029D8C | 222 | reactions.s, pay Ki, expire Kaioken and write back both fighters |
+| $05:9D97–9E2C | 029D97–029E2C | 150 | ginyu.s, resolve a knockout after Body Change |
+| $05:9EC1–9F06 | 029EC1–029F06 | 70 | ginyu.s, force the duel exchange at 1 HP |
 | $05:9F07–9FA7 | 029F07–029FA7 | 161 | reactions.s, choose action cost and check for a redraw |
 | $05:A02A–A03D | 02A02A–02A03D | 20 | reactions.s, saturate spent points at seven |
 | $05:A03E–A055 | 02A03E–02A055 | 24 | Action costs by rate and random sample |
@@ -437,6 +439,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:8A85–8ABC | 0E8A85–0E8ABC | 56 | hand.s, stage and remove support cards during combat |
 | $1D:8B46–8BDB | 0E8B46–0E8BDB | 150 | hand.s, deal Yajirobe’s card and check initiative |
 | $1D:8BDC–8BFB | 0E8BDC–0E8BFB | 32 | Yajirobe’s temporary battle record |
+| $1D:8BFC–8C32 | 0E8BFC–0E8C32 | 55 | ginyu.s, restore both fighter records and schools |
 | $1D:8C67–8CCF | 0E8C67–0E8CCF | 105 | Fighter to flight drawing and palette selection |
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
 | $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
@@ -457,7 +460,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 23,608 bytes of assembled code and local tables, 60
+The output contains 23,883 bytes of assembled code and local tables, 60
 header and vector bytes, four checksum bytes and 716,729 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

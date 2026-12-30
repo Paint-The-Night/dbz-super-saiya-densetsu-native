@@ -2960,14 +2960,16 @@ static void test_frog_card(void) {
   static FieldGame game;
   static FieldScreen screen;
   const unsigned groups[] = {79,80,104,105,81};
-  for(unsigned i = 0; i < 5; i++) {
+  for(unsigned i = 0; i < 9; i++) {
+    unsigned group = groups[i%5];
     CHECK(start_field_game(&game));
-    CHECK(start_field_battle(&game,groups[i]));
+    CHECK(start_field_battle(&game,group));
     game.inventory = (SupportInventory){.count=4,
       .cards={{CARD_STORY_FROG,200},{CARD_FROG,201},{8,202},{CARD_FROG,203}},
       .wishes={0,0,1,0}};
     Encounter *b = &game.battle.encounter;
-    unsigned slot = groups[i] == 81 ? 0 : 1;
+    if(i >= 5) game.inventory.count = 1; /* Only the story Frog remains. */
+    unsigned slot = group == 81 ? 0 : 1;
     b->phase = TAKING_TURNS;
     Enemy *captain = &b->enemies.slots[slot];
     captain->hp = 1;
@@ -2979,7 +2981,21 @@ static void test_frog_card(void) {
     CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
     CHECK(render_field_game(&game,screen));
     CHECK(game.battle.last.move.id == 0x2e && game.battle.last.actor.slot == slot);
-    if(groups[i] == 81) {
+    if(i >= 5) {
+      CHECK(!game.battle.last.frogUsed && game.inventory.count == 1);
+      CHECK(b->phase == TAKING_TURNS && !game.battle.last.damage.damage);
+      /* With this deal, the two forms roll a hit and a miss respectively. */
+      if(group == 79 || group == 80) {
+        CHECK(game.battle.last.bodiesChanged && b->bodyChange.active);
+        CHECK(captain->type == before.type && captain->hp == before.hp);
+        CHECK(b->heroes[0].type == F_GINYU && b->heroes[0].hp == 10);
+      } else {
+        CHECK(!game.battle.last.bodiesChanged && !b->bodyChange.active);
+        CHECK(!memcmp(&b->heroes[0],&before,sizeof before) && captain->hp == 1);
+      }
+      continue;
+    }
+    if(group == 81) {
       CHECK(b->phase == BODY_CHANGED && !game.battle.last.frogUsed && game.inventory.count == 4);
       continue;
     }

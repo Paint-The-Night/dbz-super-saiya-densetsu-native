@@ -295,6 +295,8 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
     health.power[i] = hero->power;
   }
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) health.opponents[i] = b->encounter.enemies.slots[i].hp;
+  unsigned previousTypes[ENEMY_SLOTS];
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) previousTypes[i] = b->encounter.enemies.slots[i].type;
   unsigned frog = find_support_card(&game->inventory,CARD_FROG);
   input.frogAvailable = frog < game->inventory.count;
   if(!play_turn(&b->encounter, &b->rng, input, &b->last)) return false;
@@ -309,8 +311,11 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
         b->encounter.phase = DEFEAT;
     }
   }
-  if(b->encounter.phase == BODY_CHANGED &&
-     !load_enemy_art(&b->art[0], b->encounter.enemies.slots[0].type)) return false;
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    const Enemy *foe = &b->encounter.enemies.slots[i];
+    if(foe->present && foe->type != previousTypes[i] && !load_enemy_art(&b->art[i],foe->type))
+      return false;
+  }
   b->resolved = b->last.actor.side != ROUND_OVER;
   b->attackStart = game->tick;
   b->attackPanel = (AttackPanel){b->last.announcement,b->last.attackerType,

@@ -3123,6 +3123,99 @@ static void test_namek_return(void) {
   }
 }
 
+static void test_rematch_exchange(void) {
+  for(unsigned i = 0; i < 64; i++) {
+    memset(ram,0,sizeof ram);
+    unsigned ally = i%7, foe = 1;
+    unsigned a = 0xb00+32*ally, e = 0xe00+32*foe;
+    bool allyFalls = i&1;
+    Encounter b = {.rules=battle_rules(&check.assets),.group=i&2 ? 79 : 104,.phase=TAKING_TURNS};
+    Hero *hero = &b.heroes[ally];
+    *hero = (Hero){.active=true,.type=F_PICCOLO,.path=PATH_PICCOLO,.level=24,
+                   .hp=240+i,.maxHp=400,.ki=73+i,.maxKi=180,.power=80000+i,.rating=4};
+    Enemy *enemy = &b.enemies.slots[foe];
+    *enemy = (Enemy){.present=true,.type=i&2 ? F_GINYU98 : F_GINYU,.level=36,
+                     .hp=50+i,.maxHp=396,.ki=290,.maxKi=300,.power=120000,.school=4,
+                     .card={.attack=9,.defense=3,.suit=5}};
+    b.enemies.count = 2;
+    b.rewards.opponents.type[foe] = enemy->type;
+    put_member(0x1400,*hero);
+    put_member(0x1440,(Hero){.active=true,.type=enemy->type,.level=enemy->level,.hp=enemy->hp,
+                             .maxHp=enemy->maxHp,.ki=enemy->ki,.maxKi=enemy->maxKi,.power=enemy->power});
+    ram[0x1440] = 0x40;
+    ram[0x141b] = b.rules.catalog->types[hero->type].school;
+    ram[0x145b] = enemy->school;
+    ram[0xea3] = b.group;
+    ram[0x14c3] = 32*ally;
+    ram[0x14c5] = 32*foe;
+    run_effect(0xd28d,0,0xdd51);
+    memcpy(ram+a,ram+0x1400,32);
+    memcpy(ram+e,ram+0x1440,32);
+
+    b.orders.ready = true;
+    b.pendingActor = (Turn){ENEMY_TURN,foe};
+    b.targets.count = 1;
+    b.targets.slots[0] = ally;
+    b.activeMove = (ResolvedMove){0x2e,16,255};
+    b.orders.enemies[foe].move = b.activeMove;
+    b.heroStatus[ally].active = true;
+    RandomStreams rng = {123,456};
+    TurnResult out;
+    TurnInput input = {.blockReactions=true};
+    CHECK(play_turn(&b,&rng,input,&out) && out.bodiesChanged && b.bodyChange.active);
+    CHECK(b.phase == TAKING_TURNS && !out.damage.damage);
+    compare_member(a,*hero);
+    CHECK(enemy->type == ram[e+1] && enemy->hp == 240+i && enemy->power == 80000+i);
+
+    /* $05:A2BE restores the first ally before the bag is consulted,
+     * even when Ginyu targets someone else on the second attempt. */
+    Encounter repeat = b;
+    unsigned other = (ally+1)%7;
+    repeat.heroes[other] = (Hero){.active=true,.type=F_GOHAN,.path=PATH_GOHAN,.hp=50,.maxHp=70};
+    repeat.pendingActor = (Turn){ENEMY_TURN,foe};
+    repeat.nextTarget = 0;
+    repeat.targets.slots[0] = other;
+    repeat.activeMove = (ResolvedMove){0x2e,16,255};
+    CHECK(play_turn(&repeat,&rng,(TurnInput){.frogAvailable=true},&out));
+    CHECK(out.frogUsed && !repeat.bodyChange.active && !repeat.enemies.slots[foe].present);
+    CHECK(repeat.heroes[other].hp == 50 && repeat.heroes[other].type == F_GOHAN);
+    run_effect(0xa2be,0x4d,0xa30b);
+    CHECK(!ram[0x15f1]);
+    compare_member(a,repeat.heroes[ally]);
+
+    /* Return to the first exchange and inflict a lethal basic hit
+     * after both sides have spent some Ki. */
+    memcpy(ram+a,ram+0x1400,32);
+    ram[0x15f1] = 2;
+    hero->ki = 100+i;
+    enemy->ki = 30+i;
+    ram[a+5] = hero->ki;
+    ram[a+6] = 0;
+    ram[e+5] = enemy->ki;
+    ram[e+6] = 0;
+    unsigned victim = allyFalls ? a : e;
+    ram[victim+3] = ram[victim+4] = 0;
+    ram[0x14c2] = allyFalls;
+    run_effect(0x9d97,0,0x9e2d);
+    b.nextTarget = 0;
+    b.pendingActor = allyFalls ? (Turn){ENEMY_TURN,foe} : (Turn){ALLY_TURN,ally};
+    b.targets.slots[0] = allyFalls ? ally : foe;
+    b.activeMove = (ResolvedMove){0,16,255};
+    b.orders.enemies[foe].move = b.activeMove;
+    b.round.allies[ally].card = (BattleCard){.attack=9,.defense=2};
+    b.enemyStatus[foe].active = !allyFalls;
+    b.heroStatus[ally].active = allyFalls;
+    if(allyFalls) hero->hp = 1;
+    else enemy->hp = 1;
+    CHECK(play_turn(&b,&rng,input,&out) && out.hit.defeated);
+    CHECK(!b.bodyChange.active && !ram[0x15f1]);
+    compare_member(a,*hero);
+    CHECK(enemy->type == ram[e+1] && enemy->school == ram[e+27]);
+    CHECK(enemy->ki == ram[e+5] && enemy->hp == ram[e+3]+256u*ram[e+4]);
+    CHECK(enemy->present == allyFalls && hero->hp == (allyFalls ? 0 : 6));
+  }
+}
+
 static void test_body_change(void) {
   for(unsigned i = 0; i < 64; i++) {
     memset(ram, 0, sizeof ram);
@@ -3707,6 +3800,7 @@ int main(int argc, char **argv) {
   test_frieza_arrival();
   test_second_form_return();
   test_ginyu_triggers();
+  test_rematch_exchange();
   test_body_change();
   test_capsule_arrival();
   test_namek_arrival();

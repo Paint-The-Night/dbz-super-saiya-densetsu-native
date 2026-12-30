@@ -2241,9 +2241,24 @@ both the score and grade tests, so even a miss uses the Frog.
 The CPU test covers 320 combinations of bag contents, duel state,
 score and grade. The field test supplies the bag and a Ki card to
 exercise the captain’s move selection in all four rematches. The
-normal acquisition route for card 24 is unconfirmed. The portable
-engine still lacks the temporary exchange and restoration when
-Body Change succeeds without a Frog in a rematch.
+normal acquisition route for card 24 is unconfirmed.
+
+Without the battle Frog, a rematch exchange requires a nonzero
+hit score and a damage grade of at least two. The fight continues
+with the ally in Ginyu’s body at 10 HP. At $05:9D97 the original
+checks which participant fell. If the ally fell, they return to
+their own body at zero HP. Ginyu recovers his identity and school
+but keeps the borrowed stats. If Ginyu fell, $1D:8BFC swaps the
+live records back and the ally returns at 6 HP. Ki spent in a
+borrowed body stays with that body.
+
+The rematch test compares 64 exchanges and knockouts with the
+original CPU across seven ally slots and both forms of Ginyu.
+A second attempt against a different ally also restores the first
+body before checking the bag. The field test covers a hit and a
+miss through enemy move selection.
+The portable player shows the result and updates the opponent sprite.
+The original transformation animation remains to be recovered.
 
 The ROM test runs $05:D28D with 64 pairs of fighter records. The two
 bodies exchange type, level, power, HP and Ki including their limits.

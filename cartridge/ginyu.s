@@ -293,3 +293,140 @@ defeatMask:
 defeatOrder:
     .byte 9,1,15,10,11,12,13
 .assert * = $05aa12, error, "remove fighter size changed"
+
+.segment "CHANGE_KNOCKOUT"
+.org $059d97
+changeKnockout:
+    lda $15f1
+    cmp #2
+    beq @ally
+    jmp $9e2d
+@ally:
+    ldy $14c3
+    cpy $15f2
+    bne @enemy
+    lda $0b03,y
+    ora $0b04,y
+    bne @enemy
+    ldx $15f2
+    ldy $15f4
+    lda $0e1b,y
+    sta $0b1b,x
+    lda #12
+    sta $10
+@copy:
+    lda $0e01,y
+    sta $0b01,x
+    inx
+    iny
+    dec $10
+    bpl @copy
+    ldx $15f2
+    lda #0
+    sta $0b03,x
+    sta $0b04,x
+    ldy $15f4
+    lda $15f7
+    sta $0e01,y
+    lda $15f9
+    sta $0e1b,y
+    lda $0ea3
+    cmp #81
+    beq @enemy
+    stz $15f1
+@enemy:
+    ldy $14c5
+    cpy $15f4
+    bne @done
+    lda $0e03,y
+    ora $0e04,y
+    bne @done
+    jsl restoreBodies
+    ldy $15f4
+    lda #0
+    sta $0e00,y
+    ldy $15f2
+    lda $0b00,y
+    ora #$c0
+    sta $0b00,y
+    rep #$20
+.a16
+    lda #6
+    sta $0b03,y
+    sep #$20
+.a8
+    lda $0b01,y
+    pha
+    jsr $b6b2
+    pla
+    sta $0001,y
+@done:
+.assert * = $059e2d, error, "change knockout size changed"
+
+.segment "FORCE_CHANGE"
+.org $059ec1
+forceChange:
+    lda $0ea3
+    cmp #81
+    bne @done
+    jsr $b6c0
+    cpy #$1440
+    bne @done
+    rep #$20
+.a16
+    lda $0003,y
+    cmp #1
+    sep #$20
+.a8
+    bne @done
+    lda $15f1
+    cmp #2
+    beq @done
+    lda #$81
+    sta $15fa
+    lda #9
+    sta $0e14
+    lda #5
+    sta $0e16
+    lda #$2e
+    sta $0e12
+    lda $0e18
+    and #$8f
+    sta $0e18
+    lda $0b18
+    ora #$70
+    sta $0b18
+@done:
+.assert * = $059f07, error, "force change size changed"
+
+.segment "RESTORE_BODIES"
+.org $1d8bfc
+restoreBodies:
+    lda $15f1
+    cmp #2
+    bne @done
+    ldx $15f2
+    ldy $15f4
+    lda $0b1b,x
+    pha
+    lda $0e1b,y
+    sta $0b1b,x
+    pla
+    sta $0e1b,y
+    lda #13
+    sta $10
+@swap:
+    lda $0b00,x
+    pha
+    lda $0e00,y
+    sta $0b00,x
+    pla
+    sta $0e00,y
+    inx
+    iny
+    dec $10
+    bpl @swap
+    stz $15f1
+@done:
+    rtl
+.assert * = $1d8c33, error, "restore bodies size changed"
