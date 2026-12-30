@@ -356,3 +356,46 @@ lockCopies:
     cpx #48
     bcc @scan
     rtl
+
+; Launch adds the group-target bit before the player commits a card.
+; The other flag prevents selecting the same fighter twice this round.
+.segment "LAUNCH_CARD"
+.org $01e066
+.scope LaunchCard
+    lda $073c
+    jsr $bf44
+    .word .loword(apply), $dd54, $ddcf, .loword(refused)
+apply:
+    ldy $0748
+    lda $0b00,y
+    and #$10
+    bne reject
+    lda $0b00,y
+    ora #$10
+    sta $0b00,y
+    lda $0b18,y
+    ora #8
+    sta $0b18,y
+    inc $073c
+    rep #$20
+    lda #$2916
+    sta f:$7e3132
+    sep #$20
+    jsl $01b67a
+    rtl
+reject:
+    lda #3
+    sta $073c
+    jsl $01df90
+    rtl
+refused:
+    lda $47
+    bmi dismiss
+    lda $48
+    bpl waitKey
+dismiss:
+    jmp $dfb4
+waitKey:
+    rtl
+.endscope
+.assert * = $01e0b7, error, "Launch handler size changed"

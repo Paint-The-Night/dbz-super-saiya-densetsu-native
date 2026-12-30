@@ -144,7 +144,7 @@ bool assign_auto_card(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
   BattleCard card;
   if(!play_card(hand, index, &card)) return false;
   round->allies[slot] = (Initiative){card, hero->rating, READY_TO_ACT};
-  menu->targets[slot] = basic && card.suit == hero->school ? AUTO_TARGET : 0;
+  menu->targets[slot] = hero->forceAuto || (basic && card.suit == hero->school) ? AUTO_TARGET : 0;
   menu->moveIndices[slot] = moveIndex;
   return true;
 }

@@ -239,6 +239,20 @@ EscapeResult battle_escape(Encounter *b, EscapeRule rule, RandomStreams *rng) {
   return ESCAPE_FAILED;
 }
 
+/* Launch grants group targeting for this round. Opening the next
+ * command menu rebuilds the per-fighter flags, as at $00:9222. */
+bool can_play_launch(const Encounter *b, unsigned slot) {
+  return b->phase == ENTER_COMMANDS && slot < ALLY_SLOTS &&
+         b->menu.heroes[slot].available && !b->menu.heroes[slot].forceAuto &&
+         b->round.allies[slot].state == UNCOMMITTED;
+}
+
+bool play_launch(Encounter *b, unsigned slot) {
+  if(!can_play_launch(b,slot)) return false;
+  b->menu.heroes[slot].forceAuto = true;
+  return true;
+}
+
 /* $01:DFE3 increments the existing seven-bit timer without changing
  * the technique that set it. A wrapped timer stays active until cleanup. */
 bool play_grandpa_card(Encounter *b, unsigned column) {

@@ -489,6 +489,7 @@ static bool paint_shop(const FieldGame *game, FieldScreen screen) {
 
 static const char *card_description(unsigned type) {
   switch(type) {
+    case CARD_LAUNCH: return "LAUNCH   HIT ALL ENEMIES THIS ROUND";
     case CARD_KING_KAI: return "RAISE BP BY 25% THIS BATTLE";
     case CARD_GRAND_ELDER: return "RAISE BP BY 50% THIS BATTLE";
     case MAX_ATTACK_CARD: return "SET ATTACK TO 8";
@@ -560,28 +561,22 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
       description = "GOHAN DISTRACTS RADITZ";
       action = "Z USE   X RETURN";
     }
-    else if(type == CARD_KING_KAI || type == CARD_GRAND_ELDER) {
-      action = "NO VALID TARGET   X RETURN";
-      for(unsigned i = 0; i < ALLY_SLOTS; i++)
-        if(can_raise_power(battle,type,i)) action = "Z CHOOSE HERO   X RETURN";
-      if(choosing) {
-        unsigned hero = game->bag.hero;
-        unsigned current = heroes[hero].power;
-        if(game->bag.mode == BAG_POWER)
-          snprintf(power,sizeof power,"POWER UP   BP %u / %u",current,battle->powerCards[hero].goal);
-        else
-          snprintf(power,sizeof power,"BP %u TO %u  Z USE  X BACK",current,power_card_goal(type,current));
-        action = power;
-      }
+    else if(choosing && (type == CARD_KING_KAI || type == CARD_GRAND_ELDER)) {
+      unsigned hero = game->bag.hero;
+      unsigned current = heroes[hero].power;
+      if(game->bag.mode == BAG_POWER)
+        snprintf(power,sizeof power,"POWER UP   BP %u / %u",current,battle->powerCards[hero].goal);
+      else
+        snprintf(power,sizeof power,"BP %u TO %u  Z USE  X BACK",current,power_card_goal(type,current));
+      action = power;
     }
     else if(!description) description = "EFFECT NOT IMPLEMENTED";
     else if(game->bag.mode == BAG_RECOVER) action = "RECOVERING";
     else if(choosing) action = "ARROWS SELECT HERO   Z USE   X BACK";
     else {
       action = "NO VALID TARGET   X RETURN";
-      RecoveryGoal goal;
       for(unsigned i = 0; i < ALLY_SLOTS; i++)
-        if(plan_recovery(&goal, type, &heroes[i])) action = "Z CHOOSE HERO   X RETURN";
+        if(can_target_hero(game,type,i)) action = "Z CHOOSE HERO   X RETURN";
     }
   }
   print_line(&panel, 10, 58, GOLD, description);

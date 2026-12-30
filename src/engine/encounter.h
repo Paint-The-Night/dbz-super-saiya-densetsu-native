@@ -324,6 +324,8 @@ bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, 
 /* Accept the low-Ki prompt to abandon a held charge and pick a new card. */
 bool cancel_charge(Encounter *battle);
 bool call_gohan(Encounter *battle);
+bool can_play_launch(const Encounter *battle, unsigned slot);
+bool play_launch(Encounter *battle, unsigned slot);
 bool play_grandpa_card(Encounter *battle, unsigned column);
 bool can_raise_power(const Encounter *battle, unsigned card, unsigned slot);
 uint32_t power_card_goal(unsigned card, uint32_t power);

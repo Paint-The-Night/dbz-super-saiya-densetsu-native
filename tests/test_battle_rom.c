@@ -40,6 +40,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
   if(address >= 0x700000 && address < 0x702000) cartridge.bytes[address & 65535] = value;
   else if(address >= 0x7e2800 && address < 0x7e2bf0) ram[address & 65535] = value;
+  else if(address == 0x7e3132 || address == 0x7e3133) ram[address & 65535] = value;
   else if(address >= 0x7e3a00 && address <= 0x7e3b20) ram[address & 65535] = value;
   else if(address >= 0x7e4000 && address < 0x7e5300) ram[address & 65535] = value;
   else if(address < 8192) ram[address] = value;
@@ -153,6 +154,8 @@ static void run_with_x(unsigned routine, uint16_t x) {
     if(entry == 0x058fae && pc == 0x058fe1) return;
     if(entry == 0x01a456 && pc == 0x01a480) return; /* Before the story flag check. */
     if(entry == 0x008fb6 && pc == 0x008fbe) return;
+    if(entry == 0x01e074 && (pc == 0x01e09c || pc == 0x01e0a6)) return; /* Menu redraw or refusal. */
+    if(entry == 0x009222 && pc == 0x00922f) return;
     if(entry == 0x01df13 && pc == 0x01df9a) return; /* Rejection message. */
     if(entry == 0x01f4b6 && pc == 0x01f525) return;
     if(cpu.sp == stack && read_byte(NULL, pc) == 0x6b) {
@@ -757,6 +760,37 @@ static void run_effect(unsigned pc, unsigned action, unsigned stop) {
 
 static unsigned status_byte(TurnStatus s) {
   return s.active ? 128 + s.turnsLeft : 0;
+}
+
+static void test_launch_card(void) {
+  for(unsigned slot = 0; slot < ALLY_SLOTS; slot++) {
+    unsigned offset = 32*slot;
+    for(unsigned flags = 0; flags < 16; flags++) {
+      Encounter b = {.phase=ENTER_COMMANDS};
+      CHECK(!play_launch(&b,slot));
+      b.menu.heroes[slot] = (CommandHero){.available=true,.school=1};
+      memset(ram,0,sizeof ram);
+      put24(0x748,offset);
+      ram[0xb00+offset] = 0xc0|flags;
+      run(0x01e074);
+      CHECK(play_launch(&b,slot) && ram[0x73c] == 1);
+      CHECK(ram[0xb00+offset] == (0xd0|flags) && ram[0xb18+offset] == 8);
+      CHECK(ram[0x3132] == 0x16 && ram[0x3133] == 0x29);
+      run(0x01e074);
+      CHECK(!play_launch(&b,slot) && ram[0x73c] == 3);
+
+      /* The automatic player ORs its commitment into the existing target. */
+      ram[0x143] = 4;
+      ram[0x144] = 2;
+      ram[0x145] = 3;
+      run_with_x(0x038322,offset);
+      b.hand = (PlayerHand){.count=1,.cards={{4,2,3}}};
+      CHECK(assign_auto_card(&b.menu,&b.round,&b.hand,slot,&b.heroCycles[slot]));
+      CHECK(b.menu.targets[slot] == AUTO_TARGET && ram[0xb18+offset] == 0x88);
+      run_with_x(0x009222,offset);
+      CHECK(ram[0xb00+offset] == (0xc0|flags) && !ram[0xb18+offset]);
+    }
+  }
 }
 
 static void test_grandpa_card(void) {
@@ -3537,6 +3571,7 @@ int main(int argc, char **argv) {
   test_story_forms();
   test_gravity_training();
   test_defense_reduction();
+  test_launch_card();
   test_grandpa_card();
   test_disabled_turns();
   test_disable_moves();

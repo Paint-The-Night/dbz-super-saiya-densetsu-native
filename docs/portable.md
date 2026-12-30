@@ -2880,6 +2880,27 @@ field test covers cancellation, separate targets, healing at 5 HP,
 victory and escape. Interactions with later transformations and the
 original menu timing still need verification.
 
+### Launch’s card
+
+At $01:E074 the ordinary Launch card (9) marks one fighter for group
+targeting. A second copy cannot affect the same fighter that round.
+The inventory skips that fighter and lets the player choose another
+eligible ally. This leaves the separate story version (27) unchanged.
+
+The manual command menu uses the same group confirmation as a matching
+school card. Auto preserves the group flag when committing the card at
+$03:8322. The next round clears both the target and the duplicate-use
+restriction at $00:9222. The C engine keeps this state in the command
+menu and resets it when opening the next round.
+
+The CPU comparison covers all nine slots with 16 combinations of low
+status bits. It checks activation, the menu tile, duplicate rejection,
+automatic assignment and cleanup. The portable battle test follows
+manual and Auto attacks through both targets and checks single-target
+selection the following round. The standalone inventory test checks
+cancellation and applying separate copies to Goku and Piccolo. The
+original refusal message and menu redraw timing remain unverified.
+
 ### Grandpa Gohan’s card
 
 Card 7 (じいちゃん) adds one missed action to an enemy. The cartridge

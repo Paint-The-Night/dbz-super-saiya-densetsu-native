@@ -415,6 +415,11 @@ raises it by 50%. Choose a living fighter with the arrows and press Z.
 Each fighter can receive one of these boosts per battle. While boosted,
 a fighter can still heal but misses the low-HP level bonus.
 
+Launch (ランチ) lets one fighter attack the entire enemy group for the
+current round. Press C before choosing a fighter, select Launch, then
+choose the fighter and press Z. You can use another copy on a different
+fighter. The effect also applies when you choose Auto.
+
 Grandpa Gohan (じいちゃん) makes one enemy miss an action. Press Z to
 open the target list, then use the arrows to select a fighter. Z uses
 the card and X cancels. You can use one copy per round.
@@ -711,7 +716,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**733,566 bytes come from source.** The build copies 315,010 bytes from
+**733,647 bytes come from source.** The build copies 314,929 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

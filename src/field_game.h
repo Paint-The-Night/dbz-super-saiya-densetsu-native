@@ -210,6 +210,7 @@ typedef struct {
   unsigned directions;
 } FieldControls;
 unsigned chase_directions(bool right, bool left, bool down, bool up);
+bool can_target_hero(const FieldGame *game, unsigned card, unsigned slot);
 bool step_field_game(FieldGame *game, FieldControls controls);
 bool start_title(FieldGame *game);
 void step_opening(FieldGame *game, FieldControls controls);

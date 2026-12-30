@@ -1482,6 +1482,18 @@ static bool select_enemy_card_target(FieldGame *game, int direction) {
   return false;
 }
 
+/* The prompt, initial selection and cursor all use the same eligibility rules. */
+bool can_target_hero(const FieldGame *game, unsigned card, unsigned slot) {
+  if(slot >= ALLY_SLOTS) return false;
+  const Encounter *battle = &game->battle.encounter;
+  bool fighting = battle->phase != NO_BATTLE;
+  if(card == CARD_LAUNCH) return can_play_launch(battle,slot);
+  if(card == CARD_KING_KAI || card == CARD_GRAND_ELDER)
+    return fighting && can_raise_power(battle,card,slot);
+  RecoveryGoal goal;
+  return plan_recovery(&goal,card,fighting ? &battle->heroes[slot] : &game->battle.party.heroes[slot]);
+}
+
 static bool step_bag(FieldGame *game, FieldControls controls) {
   if(game->bag.mode == BAG_POWER)
     return !tick_power_card(&game->battle.encounter,game->bag.hero) || consume_bag_item(game);
@@ -1562,7 +1574,7 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       return true;
     }
     for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-      if(power ? can_raise_power(battle,type,i) : plan_recovery(&recovery->goal, type, &heroes[i])) {
+      if(can_target_hero(game,type,i)) {
         game->bag.hero = i;
         game->bag.mode = BAG_TARGET;
         break;
@@ -1574,7 +1586,7 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     unsigned step = direction == FACE_UP || direction == FACE_LEFT ? ALLY_SLOTS-1 : 1;
     for(unsigned i = 1; i <= ALLY_SLOTS; i++) {
       unsigned slot = (game->bag.hero+i*step)%ALLY_SLOTS;
-      if(power ? can_raise_power(battle,type,slot) : plan_recovery(&recovery->goal, type, &heroes[slot])) {
+      if(can_target_hero(game,type,slot)) {
         game->bag.hero = slot;
         break;
       }
@@ -1582,14 +1594,19 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
   }
   if(controls.interact) {
     Hero *hero = &heroes[game->bag.hero];
+    if(type == CARD_LAUNCH) {
+      if(!play_launch(battle,game->bag.hero)) return true;
+      return consume_bag_item(game);
+    }
     if(power) {
       if(begin_power_card(battle,type,game->bag.hero)) game->bag.mode = BAG_POWER;
       return true;
     }
     bool boosted = fighting && (battle->powerCards[game->bag.hero].card ||
                                 (!hero->path && battle->tactics.surcharge));
-    if(fighting && !begin_battle_recovery(recovery, type, hero, battle->rules.growth, boosted))
-      return false;
+    if(fighting) {
+      if(!begin_battle_recovery(recovery,type,hero,battle->rules.growth,boosted)) return false;
+    } else if(!plan_recovery(&recovery->goal,type,hero)) return false;
     game->bag.mode = BAG_RECOVER;
   }
   return true;

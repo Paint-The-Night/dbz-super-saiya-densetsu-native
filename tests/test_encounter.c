@@ -478,6 +478,34 @@ static void test_shared_defense_limit(void) {
   }
 }
 
+static void test_launch_turn(void) {
+  Hero heroes[ALLY_SLOTS] = {hero};
+  EnemyParty enemies = {.count=2,.slots={rival,rival}};
+  PlayerHand hand = {.count=1,.cards={{7,2,3}}};
+  BattleCard cards[ENEMY_SLOTS] = {rival.card,rival.card};
+  for(unsigned automatic = 0; automatic < 2; automatic++) {
+    Encounter b;
+    RandomStreams rng = {0};
+    CHECK(begin_encounter(&b,rules,0,heroes,&enemies,&hand));
+    CHECK(play_launch(&b,0) && !play_launch(&b,0));
+    CHECK(!play_launch(&b,1) && !play_launch(&b,ALLY_SLOTS));
+    if(automatic) CHECK(battle_auto(&b,NULL,&rng,0));
+    else confirm_default(&b);
+    CHECK(b.menu.targets[0] == AUTO_TARGET);
+    TurnResult t;
+    for(unsigned target = 0; target < 2; target++) {
+      CHECK(play_turn(&b,&rng,(TurnInput){.blockReactions=true},&t));
+      CHECK(t.actor.side == ALLY_TURN && t.target == target && t.moreTargets == !target);
+    }
+    for(unsigned tick = 0; b.phase == TAKING_TURNS; tick++)
+      CHECK(tick < 12 && play_turn(&b,&rng,(TurnInput){.blockReactions=true},&t));
+    CHECK(begin_round(&b,&hand,cards));
+    CHECK(!b.menu.heroes[0].forceAuto && can_play_launch(&b,0));
+    CHECK(battle_confirm(&b,0) && battle_confirm(&b,0));
+    CHECK(b.menu.step == CHOOSE_TARGET);
+  }
+}
+
 static void test_grandpa_turns(void) {
   Hero heroes[ALLY_SLOTS] = {hero};
   EnemyParty party = {.count=1,.slots={rival}};
@@ -724,6 +752,7 @@ int main(void) {
   test_escape_menu();
   test_saved_power();
   test_field_party();
+  test_launch_turn();
   test_grandpa_turns();
   test_lost_turn();
   test_shared_defense_limit();
