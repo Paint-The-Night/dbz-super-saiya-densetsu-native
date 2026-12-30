@@ -2077,10 +2077,25 @@ const AwakeningPose awakening_cuts[AWAKENING_CUTS] = {
 };
 #undef FACE_PAIR
 
+/* $1E:BC2F sets the opening position explicitly. The camera centers
+ * Goku before line 287. Only the first and last poses delay the
+ * printer, whereas the close-up flashes run alongside line 288. */
+AwakeningStage awakening_stage(unsigned line) {
+  switch(line) {
+    case ACCUSE_FRIEZA: return (AwakeningStage){128,112,23,30};
+    case REMEMBER_ALLIES: return (AwakeningStage){128,112,23,0};
+    case SHOUT_FRIEZA: return (AwakeningStage){128,95,37,0};
+    case SUPER_SAIYAN: return (AwakeningStage){128,95,33,30};
+    default: return (AwakeningStage){128,95,23,0};
+  }
+}
+
 AwakeningPose awakening_pose(unsigned line, unsigned age) {
-  if(line == SUPER_SAIYAN) return (AwakeningPose){F_GOKU59,33,30};
-  if(line != SHOUT_FRIEZA) return (AwakeningPose){F_GOKU,23,30};
-  if(age < AWAKENING_HOLD) return (AwakeningPose){F_GOKU,37,AWAKENING_HOLD};
+  if(line != SHOUT_FRIEZA || age < AWAKENING_HOLD) {
+    AwakeningStage stage = awakening_stage(line);
+    return (AwakeningPose){line == SUPER_SAIYAN ? F_GOKU59 : F_GOKU,stage.pose,
+                           line == SHOUT_FRIEZA ? AWAKENING_HOLD : stage.textDelay};
+  }
   age -= AWAKENING_HOLD;
   for(unsigned i = 0; i < AWAKENING_CUTS; i++) {
     if(age < awakening_cuts[i].frames) return awakening_cuts[i];
@@ -2102,9 +2117,9 @@ bool draw_awakening(uint8_t screen[][256][3], const ChaseTiles *tiles, const Lan
           color_pixel(screen[y][x],0x17f);
       }
   } else if(!draw_retreat_view(screen,tiles,landing,stage,false,false)) return false;
-  unsigned y = speech.line < NO_FORGIVENESS ? 113 : 96;
-  if(!paint_pose(screen,pose.fighter,pose.pose,128,y,false,false,false,15)) return false;
-  return draw_awakening_panel(screen,font,speech,pose.fighter);
+  AwakeningStage shot = awakening_stage(speech.line);
+  if(!paint_pose(screen,pose.fighter,pose.pose,shot.x,shot.y+1,false,false,false,15)) return false;
+  return draw_awakening_panel(screen,font,speech,pose.fighter,age,shot.textDelay);
 }
 
 static void rush_backdrop(uint8_t screen[][256][3], unsigned tick, bool reverse, bool direct,

@@ -2401,6 +2401,14 @@ shows the original Japanese lines 285–289 with portraits. Z advances
 a page and X skips the speech. The player applies the new stats at the
 start of the sequence.
 
+The opening pose at (128, 112) and the final Super Saiyan pose at
+(128, 95) each hold for 30 frames before the first glyph. These
+positions use the cartridge’s sprite coordinates. The camera centers
+Goku before line 287. Lines 286–288 begin printing as the page opens.
+Z can advance during the hold or while text is printing. Tests run
+the original positioning, pose timer and message wait routines and
+check the first visible glyph in the portable player.
+
 On line 288, the camera cuts to Goku’s face. After a 30-frame hold,
 $1E:BC70 alternates Super Saiyan pose 39 and normal pose 37 six times
 at eight frames each, then holds pose 39 for twenty frames. The

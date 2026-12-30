@@ -3369,6 +3369,42 @@ static void test_second_form_return(void) {
   }
 }
 
+static void test_awakening_staging(void) {
+  memset(ram,0,sizeof ram);
+  ram[0x21] = 0x14;
+  memcpy(ram+4,rom+0xf3c32,4);
+  for(unsigned line = ACCUSE_FRIEZA; line <= SUPER_SAIYAN; line++) {
+    AwakeningStage stage = awakening_stage(line);
+    if(line == ACCUSE_FRIEZA || line == NO_FORGIVENESS || line == SUPER_SAIYAN) {
+      ram[0x142e] = ram[0x142f] = 255;
+      run_effect(line == ACCUSE_FRIEZA ? 0xd955 : 0xd934,0,0xca8d);
+      CHECK(!ram[0x142e] && !ram[0x142f]);
+    }
+    CHECK(stage.x == ram[0x1424]+256*ram[0x1425]);
+    CHECK(stage.y == ram[0x1426]+256*ram[0x1427]);
+    if(line != ACCUSE_FRIEZA && line != SUPER_SAIYAN) {
+      CHECK(!stage.textDelay);
+      continue;
+    }
+    unsigned at = line == ACCUSE_FRIEZA ? 0xf3c36 : 0xf3ce8;
+    CHECK(rom[at] == 0x33 && stage.textDelay == rom[at+1]);
+    memcpy(ram+4,rom+at+1,2);
+    ram[0x1435] = 254;
+    ram[0x1436] = 0xbc;
+    for(unsigned frame = 0; frame < stage.textDelay; frame++) {
+      run_effect(0xd531,0,0xdd68);
+      CHECK(stage.pose == (ram[0x1421]&127));
+      bool done = frame+1 == stage.textDelay;
+      CHECK(ram[0x1435] == (done ? 1 : 254) && ram[0x1436] == (done ? 0xbd : 0xbc));
+      CHECK(ram[0x142b] == (done ? 0 : frame+1));
+    }
+  }
+  ram[0x71b] = 128;
+  CHECK(run_effect(0xd1d6,0,0xd1db) == 128);
+  ram[0x71b] = 0;
+  CHECK(!run_effect(0xd1d6,0,0xca8d));
+}
+
 static void test_awakening_poses(void) {
   memset(ram,0,sizeof ram);
   ram[0x21] = 0x14;
@@ -3868,6 +3904,7 @@ int main(int argc, char **argv) {
   test_goku_return_time();
   test_namek_return();
   test_ginyu_arrival();
+  test_awakening_staging();
   test_awakening_poses();
   test_awakening_names();
   test_super_saiyan();

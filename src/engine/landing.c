@@ -1197,10 +1197,11 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
 }
 
 bool draw_awakening_panel(uint8_t screen[][256][3], const TextFont *font,
-                          AwakeningSpeech speech, unsigned face) {
+                          AwakeningSpeech speech, unsigned face, unsigned age, unsigned delay) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(!battle_message(&page,speech.line,speech.first,speech.second,0,UINT32_MAX,UINT32_MAX))
+  if(age >= delay &&
+     !battle_message(&page,speech.line,speech.first,speech.second,0,age-delay,UINT32_MAX))
     return false;
   return draw_result(screen,font,&page,face,true,true);
 }

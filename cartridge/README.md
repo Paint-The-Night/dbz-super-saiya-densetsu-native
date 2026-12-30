@@ -275,12 +275,15 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:C293–C2B0 | 02C293–02C2B0 | 30 | Fade-out masks |
 | $05:C45F–C467 | 02C45F–02C467 | 9 | reactions.s, dispatch the form change |
 | $05:C93A–C95A | 02C93A–02C95A | 33 | training.s, fetch next level threshold |
+| $05:D1D6–D1E0 | 02D1D6–02D1E0 | 11 | reactions.s, wait for the battle message to finish |
 | $05:D28D–D305 | 02D28D–02D305 | 121 | ginyu.s, exchange combatants during Body Change |
 | $05:D408–D43C | 02D408–02D43C | 53 | reactions.s, change a battle portrait without replacing the fighter |
 | $05:D531–D571 | 02D531–02D571 | 65 | reactions.s, time pose changes and waits |
 | $05:D7CE–D801 | 02D7CE–02D801 | 52 | reactions.s, update fighter appearance, overlay and pose |
 | $05:D8DB–D90C | 02D8DB–02D90C | 50 | reactions.s, scroll the two layers after a kick |
+| $05:D90D–D96F | 02D90D–02D96F | 99 | reactions.s, set actor coordinates and center the pose |
 | $05:DCDE–DD28 | 02DCDE–02DD28 | 75 | reactions.s, play a sound or release the last looping battle effect |
+| $05:DD51–DD68 | 02DD51–02DD68 | 24 | reactions.s, advance the action script and reset its timer |
 | $05:DFC2–DFE2 | 02DFC2–02DFE2 | 33 | Contact offset set for each fighter sheet |
 | $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
 | $06:D109–E034 | 035109–036034 | 3,884 | 83 event pointers, 1,389 commands and 16 paths |
@@ -472,7 +475,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 24,886 bytes of assembled code and local tables, 60
+The output contains 25,020 bytes of assembled code and local tables, 60
 header and vector bytes, four checksum bytes and 717,047 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

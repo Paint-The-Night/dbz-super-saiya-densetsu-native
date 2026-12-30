@@ -103,6 +103,10 @@ bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landi
                   const TextFont *font, const MeleeScene *scene, unsigned tick);
 enum { AWAKENING_CUTS = 13, AWAKENING_HOLD = 30 };
 typedef struct { uint8_t fighter, pose, frames; } AwakeningPose;
+typedef struct {
+  uint8_t x, y, pose, textDelay;
+} AwakeningStage;
+AwakeningStage awakening_stage(unsigned line);
 extern const AwakeningPose awakening_cuts[AWAKENING_CUTS];
 AwakeningPose awakening_pose(unsigned line, unsigned age);
 bool draw_awakening(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,

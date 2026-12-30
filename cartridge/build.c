@@ -220,20 +220,22 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     PORTRAIT = 0x4e, MESSAGE = 0x4f, WAIT_MESSAGE = 0x5f, MORE_ALLIES = 0x62
   };
 #define LINE(id) MESSAGE, (id)&255, (id)>>8
+  AwakeningStage opening = awakening_stage(ACCUSE_FRIEZA);
+  AwakeningStage result = awakening_stage(SUPER_SAIYAN);
   const uint8_t speech[] = {
-    0x82,2, POSITION,128,0,112,0, HOLD_POSE,30,23, 0x2d,3,
+    0x82,2, POSITION,opening.x,0,opening.y,0, HOLD_POSE,opening.textDelay,opening.pose, 0x2d,3,
     LINE(ACCUSE_FRIEZA), WAIT_MESSAGE,
     LINE(REMEMBER_ALLIES), WAIT_MESSAGE, MORE_ALLIES,0x3f,0xbc,
     0x82,1, LAYERS,0, HIDE,0,
     BACKDROP,0xf3,4,SHOW, BACKDROP,0x1f,3,SHOW, BACKDROP,0x2c,2,SHOW,
-    0x0e,4,8, LAYERS,0x18, CENTER, POSE,23,
+    0x0e,4,8, LAYERS,0x18, CENTER, POSE,awakening_stage(NO_FORGIVENESS).pose,
     LINE(NO_FORGIVENESS), WAIT_MESSAGE,
-    HOLD_POSE,1,37, LAYERS,0x1e, LINE(SHOUT_FRIEZA),
+    HOLD_POSE,1,awakening_stage(SHOUT_FRIEZA).pose, LAYERS,0x1e, LINE(SHOUT_FRIEZA),
     WAIT,AWAKENING_HOLD, SOUND,CUE_AWAKENING
   };
   const uint8_t transformed[] = {
     WAIT_MESSAGE, HIDE,0, LAYERS,0x18, BACKDROP,0x2b,3, SCROLL,4, SHOW,
-    LAYERS,0x1c, CENTER, FORM,F_GOKU59, HOLD_POSE,30,33,
+    LAYERS,0x1c, CENTER, FORM,F_GOKU59, HOLD_POSE,result.textDelay,result.pose,
     LINE(SUPER_SAIYAN), WAIT_MESSAGE, SOUND,0xff, END_SCENE
   };
 #undef LINE
@@ -443,12 +445,15 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2bd3b, 0x74, NULL},
     {0x2c45f, 0x09, NULL},
     {0x2c93a, 0x21, NULL},
+    {0x2d1d6, 0x0b, NULL},
     {0x2d28d, 0x79, NULL},
     {0x2d408, 0x35, NULL},
     {0x2d531, 0x41, NULL},
     {0x2d7ce, 0x34, NULL},
     {0x2d8db, 0x32, NULL},
+    {0x2d90d, 0x63, NULL},
     {0x2dcde, 0x4b, NULL},
+    {0x2dd51, 0x18, NULL},
     {0x36969, 0x16b, NULL},
     {0x66be6, radarSize, radarArt},
     {0x68200, sizeof profiles.identities, profiles.identities},

@@ -2994,6 +2994,19 @@ static void test_awakening_speech(void) {
   for(unsigned i = 0; i < 6; i++) {
     AwakeningSpeech speech = game.battle.awakening;
     CHECK(speech.line == lines[i] && render_field_game(&game,screen));
+    if(speech.line == ACCUSE_FRIEZA || speech.line == SUPER_SAIYAN) {
+      static FieldScreen blank, first;
+      memcpy(blank,screen,sizeof blank);
+      for(unsigned frame = 1; frame <= 60; frame++) {
+        CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+        CHECK(render_field_game(&game,screen));
+        CHECK(!memcmp(blank,screen,168*sizeof screen[0]));
+        bool empty = !memcmp(blank+168,screen+168,72*sizeof screen[0]);
+        CHECK(empty == (frame < 30));
+        if(frame == 30) memcpy(first,screen,sizeof first);
+      }
+      CHECK(memcmp(first,screen,sizeof first));
+    }
     if(speech.line == SHOUT_FRIEZA) {
       static FieldScreen normal;
       memcpy(normal,screen,sizeof normal);

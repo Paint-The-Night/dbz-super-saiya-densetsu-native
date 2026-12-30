@@ -4006,3 +4006,95 @@ done:
     rts
 .endscope
 .assert * = $05dd29, error, "action sound size changed"
+
+.segment "WAIT_MESSAGE"
+.org $05d1d6
+    lda $071b
+    beq @ready
+    rts
+@ready:
+    lda #0
+    jmp $ca8d
+.assert * = $05d1e1, error, "message wait size changed"
+
+; $20 points to the current actor. Setting an absolute coordinate
+; clears the corresponding subpixel component.
+.segment "ACTOR_POSITION"
+.org $05d90d
+.scope ActorPosition
+xPos = $24
+yPos = $26
+xFraction = $2e
+yFraction = $2f
+setY:
+    rep #$20
+    .a16
+    ldy $20
+    lda $04
+    sta yPos,y
+    sep #$20
+    .a8
+    lda #0
+    sta yFraction,y
+    bra next
+setX:
+    rep #$20
+    .a16
+    ldy $20
+    lda $04
+    sta xPos,y
+    sep #$20
+    .a8
+    lda #0
+    sta xFraction,y
+next:
+    lda #2
+    jmp $ca8d
+center:
+    ldy $20
+    lda #128
+    sta xPos,y
+    lda #0
+    sta xPos+1,y
+    sta xFraction,y
+centerY:
+    ldy $20
+    lda #95
+    sta yPos,y
+    lda #0
+    sta yPos+1,y
+    sta yFraction,y
+    jmp $ca8d
+position:
+    rep #$20
+    .a16
+    ldy $20
+    lda $04
+    sta xPos,y
+    lda $06
+    sta yPos,y
+    lda #0
+    sta xFraction,y
+    sep #$20
+    .a8
+    lda #4
+    jmp $ca8d
+.endscope
+.assert * = $05d970, error, "actor position size changed"
+
+; Advance past the opcode and its operands. Reset the elapsed time
+; for the next hold without disturbing the actor's other counters.
+.segment "ACTION_NEXT"
+.org $05dd51
+    ldy $20
+    inc a
+    clc
+    adc $35,y
+    sta $35,y
+    lda $36,y
+    adc #0
+    sta $36,y
+    lda #0
+    sta $2b,y
+    rts
+.assert * = $05dd69, error, "action advance size changed"

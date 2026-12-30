@@ -159,7 +159,7 @@ typedef struct {
 } AttackPanel;
 enum { NEXT_ATTACK = 93, ATTACK_WINDOW_CLEAR = 14 };
 bool draw_awakening_panel(uint8_t screen[][256][3], const TextFont *font,
-                          AwakeningSpeech speech, unsigned face);
+                          AwakeningSpeech speech, unsigned face, unsigned age, unsigned delay);
 unsigned attack_intro_duration(AttackPanel panel);
 bool accelerate_attack_panel(AttackPanel *panel, unsigned tick);
 bool draw_attack_panel(uint8_t screen[][256][3], const TextFont *font,
