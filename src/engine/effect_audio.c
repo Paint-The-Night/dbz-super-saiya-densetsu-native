@@ -314,8 +314,54 @@ static void beam_noise(SoundClip *clip, SoundCue cue) {
   }
 }
 
+/* The radar ping has two voices, the second delayed by three ticks.
+ * Mix the original pan positions down to the player's mono effect bus. */
+static void radar_sound(SoundClip *clip, SoundCue cue) {
+  enum { MAX_FRAMES = 21*SOUND_RATE/75 };
+  int16_t part[MAX_FRAMES];
+  memset(clip->pcm,0,sizeof part);
+  for(unsigned layer = 0; layer < (cue == CUE_RADAR ? 2u : 1u); layer++) {
+    EffectCursor cursor = {.part=effect_part(0,cue,layer)};
+    unsigned slot = 0, volume = 0, tune = 0, pan = 10;
+    uint32_t start;
+    const SoundEvent *event;
+    while((event = next_effect_event(&cursor,&start))) {
+      if(event->action == SOUND_INSTRUMENT) slot = event->a;
+      if(event->action == SOUND_VOLUME) volume = event->a;
+      if(event->action == SOUND_TUNE) tune = event->a;
+      if(event->action == SOUND_PAN) pan = event->a;
+      unsigned end = frames(cursor.tick);
+      if(end > MAX_FRAMES) return;
+      if(end > clip->frames) clip->frames = end;
+      if(event->action != SOUND_NOTE && event->action != SOUND_DRUM) continue;
+      bool drum = event->action == SOUND_DRUM;
+      const Instrument *sound = &instruments[0][drum ? 11u+event->a : slot];
+      SampleVoice voice = {0};
+      uint8_t encoded[4096];
+      if(!encode_sample(sound,encoded,sizeof encoded) ||
+         !start_sample(&voice,sound,encoded,sizeof encoded)) return;
+      unsigned from = frames(start);
+      /* Gate 2 holds for 127/256 of a beat. Include one release tick. */
+      if(cursor.gate == 2) end = frames(start+cursor.duration*127/256+1);
+      unsigned level = (effect_level(volume,cursor.velocity,pan) +
+                        effect_level(volume,cursor.velocity,20-pan))/2;
+      memset(part,0,sizeof part);
+      play_note(part,end-from,sample_pitch(drum ? 36 : event->a,tune,sound->tuning),
+                level,sound->envelope == 0xec ? 160 : 96,from,voice,NULL);
+      for(unsigned i = from; i < end; i++) {
+        int mixed = clip->pcm[i]+part[i-from];
+        clip->pcm[i] = mixed < -32768 ? -32768 : mixed > 32767 ? 32767 : mixed;
+      }
+    }
+  }
+}
+
 void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
   clip->frames = 0;
+  if(!bank && (cue == CUE_RADAR || cue == CUE_RADAR_ZOOM)) {
+    radar_sound(clip,cue);
+    return;
+  }
   if(bank == 1) {
     /* Bound looping scores by the longest interval before the game
      * replaces or stops them. Finite scores end on their last beat. */

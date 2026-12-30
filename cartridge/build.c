@@ -1,3 +1,4 @@
+#include "engine/radar.h"
 #include "engine/ending.h"
 #include "engine/combat.h"
 #include "engine/roster.h"
@@ -223,6 +224,39 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   };
   put_word(yajirobe+7,guest->power);
   yajirobe[9] = guest->power>>16;
+  SpriteTile radarTiles[RADAR_TILES];
+  uint8_t radarArt[2048], radarData[0xf8ba-0xf5c6];
+  if(!load_radar_tiles(radarTiles)) return 0;
+  size_t radarSize = compress_tiles(radarTiles,RADAR_TILES,4,radarArt);
+  if(radarSize != 803) return 0;
+  size_t rp = 16;
+  for(unsigned i = 0; i < 7; i++) {
+    put_word(radarData+2*i,0xf5c6+rp);
+    for(const BallLocation *site = radar_sites[i]; site->stars; site++) {
+      radarData[rp++] = site->stars;
+      put_word(radarData+rp,site->position.x);
+      put_word(radarData+rp+2,site->position.y);
+      rp += 4;
+    }
+    radarData[rp++] = 255;
+  }
+  put_word(radarData+14,0xf5c6+rp);
+  memcpy(radarData+rp,radar_maps,MAP_COUNT);
+  rp += MAP_COUNT;
+  for(unsigned face = 0; face < 4; face++) {
+    radarData[rp++] = 0;
+    for(unsigned i = 0; i < (face < 2 ? 64u : 1u); i++) {
+      RadarPiece piece = face < 2 ? radar_faces[face][i] : (RadarPiece){-4,-4,32+face,0};
+      radarData[rp++] = piece.y;
+      radarData[rp++] = piece.tile;
+      radarData[rp++] = 0x30 | piece.flips;
+      radarData[rp++] = piece.x;
+    }
+    radarData[rp++] = 0x80;
+  }
+  for(unsigned i = RADAR_LEVELS; i; i--)
+    for(unsigned c = 0; c < 14; c++,rp+=2) put_word(radarData+rp,radar_colors[i-1][c]);
+  if(rp != sizeof radarData) return 0;
   const Section fixed[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
     {0x0996, 0x16, NULL},
@@ -251,6 +285,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xea64, 0x3a, NULL}, {0xea9e, 0xaa, NULL}, {0xeb48, 0x2b, NULL},
     {0xeb73, 0x2e, NULL},
     {0xeba1, 0x43, NULL},
+    {0xebe4, 0x68, NULL},
     {0xec51, 0x4c, NULL}, {0xec9d, 0xd, NULL}, {0xeced, 0x41, NULL}, {0xed2e, 0xc6, NULL},
     {0xf2fc, sizeof wish_flags, wish_flags}, {0xf486, 0x1c, NULL},
     {0xf7f2, sizeof roster.variation, roster.variation},
@@ -369,10 +404,15 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2d28d, 0x79, NULL},
     {0x2d8db, 0x32, NULL},
     {0x36969, 0x16b, NULL},
+    {0x66be6, radarSize, radarArt},
     {0x68200, sizeof profiles.identities, profiles.identities},
     {0x68269, sizeof profiles.rates, profiles.rates},
     {0x6829e, sizeof profiles.cards, profiles.cards},
     {0x68370, sizeof profiles.targets, profiles.targets},
+    {0xd711a, 0x245, NULL},
+    {0xd735f, sizeof radar_radius, radar_radius},
+    {0xd737e, 0x248, NULL},
+    {0xd75c6, sizeof radarData, radarData},
     {0xe0000, 0x191, NULL},
     {0xe8a85, 0x38, NULL}, {0xe8b46, 0x96, NULL},
     {0xe8bdc, sizeof yajirobe, yajirobe},

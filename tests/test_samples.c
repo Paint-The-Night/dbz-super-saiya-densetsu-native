@@ -65,6 +65,13 @@ int main(void) {
   }
   dbz_sha256(reference,used,digest);
   CHECK(!strcmp(digest,"78df09357f631321c8a843fb60a9292486cbc7207f0ade517b10f6a8cfe40234"));
+  for(unsigned i = 0; i < 2; i++) {
+    render_sound(&clip,0,i ? CUE_RADAR_ZOOM : CUE_RADAR);
+    CHECK(clip.frames == (i ? 6u : 21u)*SOUND_RATE/75);
+    unsigned audible = 0;
+    for(unsigned frame = 0; frame < clip.frames; frame++) audible += clip.pcm[frame] != 0;
+    CHECK(audible > 100);
+  }
   /* The rescue cue starts at reference frame 466. Compare 32 ms,
    * then check that the silent last beat stays in the score. */
   render_sound(&clip,0,CUE_RESCUE);

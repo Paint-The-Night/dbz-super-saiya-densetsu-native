@@ -3073,6 +3073,35 @@ gaps in a three-enemy formation.
 The portable prompt adds an English counter for queued skips. The
 original prompt timing remains approximate.
 
+### Dragon Radar
+
+Item 23 opens a reusable field display. The player pauses movement and
+encounters while the dial is open. Press Z to cycle the four ranges or
+X to close the bag. The English controls at the bottom are a host addition.
+
+The engine selects a list of Dragon Ball locations for the map. Carried
+balls move to the center. Maps 16 and 17 have their own story-dependent
+locations. In most interiors the center is the outdoor entrance, stored
+at progress offsets $DE–E1. Older portable saves use the current position
+until the party enters another interior. Map 10 uses the current position
+even underground. Room layouts 51 and 52 populate a separate list which
+the original projection routine skips.
+
+At the closest setting one radar pixel covers 16 world pixels. The
+other ranges use 32, 64 and 128. The game complements negative offsets
+before dividing, then clips the points using a radius table. A signal
+can blink for eight frames and disappear for eight. The center cross
+has priority over signals. The two button poses use different tile
+orders where the button and stem overlap.
+
+The ROM tests compare 15,872 scans and composite the cartridge’s
+sprite records for all 16 combinations of zoom, flash and button pose.
+The portable version draws the dial immediately and uses a two-frame
+button press. It mixes the two voices of field effect 10 to mono and
+plays field effect 12 on zoom. Sound tests check duration and audible
+output. Exact audio, controller timing and map transitions outside the
+tested routes remain unverified.
+
 ### Flight card
 
 Item 22 starts event 72 at $01:EBA1. The bag closes and the party

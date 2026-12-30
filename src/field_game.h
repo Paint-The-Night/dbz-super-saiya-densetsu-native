@@ -4,6 +4,7 @@
 #include "engine/cast.h"
 #include "engine/flyers.h"
 #include "engine/impact.h"
+#include "engine/radar.h"
 #include "engine/landing.h"
 #include "engine/melee.h"
 #include "engine/recap.h"
@@ -156,6 +157,7 @@ typedef struct {
   FieldAppearance look;
   ActorPose poses[PLAYER_POSES];
   FieldState field;
+  WorldPoint radarEntrance;
   FieldReturn flightOrigin;
   WorldPoint outdoorEntry, outdoorCamera;
   FieldObjects objects;
@@ -169,13 +171,15 @@ typedef struct {
   SupportInventory inventory;
   BubblesEffect bubbles;
   struct {
-    enum { BAG_CLOSED, BAG_BROWSE, BAG_TAIL, BAG_BUBBLES, BAG_TARGET, BAG_PARTY, BAG_SHENRON,
+    enum { BAG_CLOSED, BAG_BROWSE, BAG_RADAR, BAG_TAIL, BAG_BUBBLES, BAG_TARGET, BAG_PARTY, BAG_SHENRON,
            BAG_WISH, BAG_WISH_TARGET, BAG_WISHING, BAG_ENEMY, BAG_PICCOLO,
            BAG_POWER, BAG_RECOVER, BAG_HAND, BAG_CHANGING_HAND } mode;
     unsigned slot, hero, enemyColumn, piccoloTicks;
     Facing held;
     BattleRecovery recovery;
     PartyRecovery partyRecovery;
+    RadarLocation radar;
+    unsigned zoom, radarPress;
     WishEffect wish;
     HandChange change;
   } bag;

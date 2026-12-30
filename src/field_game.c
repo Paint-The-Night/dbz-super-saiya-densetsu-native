@@ -86,8 +86,10 @@ static bool load_destination(FieldGame *game, Arrival start, int building) {
  * leaves the outdoor return point alone. */
 static bool arrive(FieldGame *game, Arrival start, int building) {
   bool entering = game->building < 0 || game->event.active;
+  if(building >= 0 && game->building < 0) game->radarEntrance = game->field.player.position;
   if(!load_destination(game,start,building)) return false;
   if(entering && building < 0 && start.map < STORY_MAPS) {
+    game->radarEntrance = start.position;
     game->outdoorEntry = start.position;
     game->outdoorCamera = game->field.camera.position;
     game->flightOrigin = (FieldReturn){.position=start.position,.camera=game->field.camera.position,
@@ -1664,6 +1666,15 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
   bool moved = direction != FACE_NONE && direction != game->bag.held;
   game->bag.held = direction;
   unsigned type = cards->cards[game->bag.slot].type;
+  if(game->bag.mode == BAG_RADAR) {
+    if(game->bag.radarPress) game->bag.radarPress--;
+    else if(controls.interact) {
+      game->bag.zoom = (game->bag.zoom+1)%RADAR_LEVELS;
+      game->bag.radarPress = 2;
+      game->soundCue = CUE_RADAR_ZOOM;
+    } else if(!(game->frame&15)) game->soundCue = CUE_RADAR;
+    return true;
+  }
   if(game->bag.mode == BAG_TAIL) {
     if(controls.interact && use_tail(battle)) return consume_bag_item(game);
     return true;
@@ -1721,6 +1732,26 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     if(!controls.interact || (support_menu_traits(type, fighting, fighting ? battle->group : 0)
                               & CARD_LOCKED)) return true;
+    if(type == CARD_DRAGON_RADAR) {
+      unsigned map = game->objects.map;
+      bool indoors = game->building >= 0;
+      if(indoors) {
+        Arrival door;
+        if(!building_return(&door,game->building)) return true;
+        map = door.map;
+      }
+      if(map >= MAP_COUNT) return true;
+      BattleField environment = battleFields[map];
+      game->bag.radar = (RadarLocation){
+        .map=map,.indoors=indoors,.roomLayout=game->objects.map,
+        .player=game->field.player.position,.entrance=game->radarEntrance,
+        .interior=environment == NO_FIELD || environment == NAMEK_INTERIOR,
+        .story=game->flags[3],.progress=game->flags[19]
+      };
+      game->bag.zoom = game->bag.radarPress = 0;
+      game->bag.mode = BAG_RADAR;
+      return true;
+    }
     if(type == CARD_FLIGHT) {
       Arrival landing;
       WorldPoint camera;
@@ -2060,7 +2091,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     unsigned slot = game->bag.slot, hero = game->bag.hero, column = game->bag.enemyColumn;
     Wish wish = game->bag.wish.kind;
     bool ok = step_bag(game, controls);
-    if(controls.interact) game->soundCue = CUE_CONFIRM;
+    if(controls.interact && !game->soundCue) game->soundCue = CUE_CONFIRM;
     else if(slot != game->bag.slot || hero != game->bag.hero || column != game->bag.enemyColumn ||
             wish != game->bag.wish.kind) game->soundCue = CUE_MOVE;
     return ok;
@@ -2131,6 +2162,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       BattleField environment = battleFields[map];
       Travel route = {.map=map,.saved=game->flightOrigin.savedMap,
                       .preserveSaved=environment == NO_FIELD || environment == NAMEK_INTERIOR};
+      if(!route.preserveSaved) game->radarEntrance = field->player.position;
       take_exit(&route, gate, game->flags[19]);
       Facing facing = game->objects.map == 10 || route.map == 10 ? FACE_DOWN : field->player.facing;
       start = (Arrival){route.map, route.arrival, facing};

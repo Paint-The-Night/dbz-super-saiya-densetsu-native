@@ -603,6 +603,10 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
     if(support_menu_traits(type, fighting, fighting ? battle->group : 0) & CARD_LOCKED)
       description = "NOT AVAILABLE HERE";
     else if(changes_hand(type)) action = draw_hand_item(&panel, game, type);
+    else if(type == CARD_DRAGON_RADAR) {
+      description = "DRAGON RADAR   LOCATE DRAGON BALLS";
+      action = "Z SCAN   X RETURN";
+    }
     else if(type == CARD_FLIGHT) {
       Arrival landing;
       WorldPoint camera;
@@ -1442,6 +1446,19 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   }
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
   dim_screen(screen,brightness);
+  if(game->bag.mode == BAG_RADAR) {
+    unsigned zoom = game->bag.zoom;
+    RadarSignals signals = scan_radar(game->bag.radar,&game->inventory,zoom);
+    draw_radar(screen,signals,zoom,game->bag.radarPress != 0,!(game->frame&8));
+    BattleImage strip;
+    box(&strip,0,0,FIELD_WIDTH,20,NAVY);
+    char range[20];
+    snprintf(range,sizeof range,"RANGE X%u",1u<<zoom);
+    print_line(&strip,10,6,GOLD,range);
+    print_line(&strip,113,6,WHITE,"Z ZOOM     X CLOSE");
+    paint_panel(screen,&strip,0,212,FIELD_WIDTH,20);
+    return true;
+  }
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(game->talk.visible) {
     if(game->talk.prompt == RESCUE_CARD) {

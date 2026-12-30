@@ -260,10 +260,12 @@ static void test_field_recovery(void) {
   CHECK(game.tick == tick && game.bag.mode == BAG_BROWSE && game.balance == 34);
   CHECK(step_field_game(&game, back) && game.bag.mode == BAG_CLOSED);
 
-  game.inventory = (SupportInventory){.count=3,.cards={{23,68},{8,200},{25,210}}};
+  game.inventory = (SupportInventory){.count=3,.cards={{CARD_DRAGON_RADAR,CARD_FIELD|CARD_PROTECTED},{8,200},{25,210}}};
   heroes[0].hp = 0;
   heroes[1].ki = 0;
   CHECK(step_field_game(&game, open) && step_field_game(&game, confirm));
+  CHECK(game.bag.mode == BAG_RADAR && game.inventory.count == 3);
+  CHECK(step_field_game(&game,back) && step_field_game(&game,open));
   CHECK(game.bag.mode == BAG_BROWSE && game.inventory.count == 3);
   CHECK(step_field_game(&game, right) && step_field_game(&game, confirm));
   CHECK(game.bag.mode == BAG_TARGET && game.bag.hero == 1);
@@ -2952,6 +2954,44 @@ static void test_hand_items(void) {
       }
     }
   }
+}
+
+static void test_radar_menu(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls idle = {.direction=FACE_NONE};
+  FieldControls close = {.direction=FACE_NONE,.leave=true};
+  CHECK(start_field_game(&game));
+  game.inventory = (SupportInventory){0};
+  CHECK(give_support_card(&game.inventory,support_attributes,CARD_DRAGON_RADAR,0) == SUPPORT_ADDED);
+  CHECK(step_field_game(&game,open) && render_field_game(&game,screen));
+  unsigned tick = game.tick;
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_RADAR);
+  for(unsigned i = 0; i < 5; i++) {
+    CHECK(game.bag.zoom == i%4 && render_field_game(&game,screen));
+    RadarSignals dots = scan_radar(game.bag.radar,&game.inventory,game.bag.zoom);
+    CHECK(dots.count == (i == 3));
+    CHECK(step_field_game(&game,confirm) && game.bag.radarPress == 2);
+    CHECK(game.soundCue == CUE_RADAR_ZOOM);
+    CHECK(render_field_game(&game,screen));
+    CHECK(step_field_game(&game,idle) && step_field_game(&game,idle));
+  }
+  CHECK(step_field_game(&game,close) && game.bag.mode == BAG_CLOSED && game.tick == tick);
+  CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == CARD_DRAGON_RADAR);
+  game.field.player.position = (WorldPoint){856,864};
+  CHECK(step_field_game(&game,idle) && game.objects.map == 2);
+  reload_outdoors(&game);
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.zoom == 0 && game.bag.radar.interior && game.bag.radar.entrance.x == 856);
+  RadarSignals dots = scan_radar(game.bag.radar,&game.inventory,0);
+  CHECK(dots.count == 1 && dots.points[0].x == 114 && dots.points[0].y == 113);
+  CHECK(step_field_game(&game,close));
+  CHECK(start_field_game(&game) && start_field_battle(&game,0));
+  game.inventory = (SupportInventory){.count=1,.cards={{CARD_DRAGON_RADAR,CARD_FIELD|CARD_PROTECTED}}};
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_BROWSE && game.inventory.count == 1);
 }
 
 static void test_flight_card(void) {
@@ -6529,6 +6569,7 @@ int main(void) {
   test_falling_fighters();
   test_field_battles();
   test_hand_items();
+  test_radar_menu();
   test_flight_card();
   test_bubbles_menu();
   test_porunga_menu();

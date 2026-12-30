@@ -124,13 +124,14 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
   put_point(progress+0xa6,game->field.camera.position);
   put_point(progress+0xaa,motion->position);
   progress[0xbc] = motion->flying | (motion->stopped<<5);
+  put_point(progress+0xde,game->radarEntrance);
   put_point(progress+0xc0,game->flightOrigin.position);
   put_point(progress+0xc8,game->flightOrigin.camera);
   progress[0xe5] = game->flightOrigin.previousMap;
   progress[0xf0] = game->flightOrigin.savedMap;
   put_point(progress+0xc4,game->outdoorEntry);
   put_point(progress+0xcc,game->outdoorCamera);
-  progress[0xbf] = 1; /* Older portable saves lack a return point. */
+  progress[0xbf] = 2; /* 1 saved Flight only. 2 also saves the radar origin. */
   progress[0xe4] = training->sessionsLeft;
   extra.facing = motion->facing;
   extra.course = motion->course;
@@ -283,6 +284,8 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
   game->look = pending;
   FieldState *field = &game->field;
   field->camera.position = point(progress+0xa6);
+  game->radarEntrance = point(progress+0xde);
+  if(progress[0xbf] < 2) game->radarEntrance = start.position;
   if(progress[0xbf]) {
     game->outdoorEntry = point(progress+0xc4);
     game->outdoorCamera = point(progress+0xcc);

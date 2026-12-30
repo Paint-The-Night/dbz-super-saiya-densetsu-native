@@ -81,6 +81,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:EB48–EB72 | 00EB48–00EB72 | 43 | hand.s, confirm or cancel Tail and Moon |
 | $01:EB73–EBA0 | 00EB73–00EBA0 | 46 | hand.s, Bubbles activation and shared card prompt |
 | $01:EBA1–EBE3 | 00EBA1–00EBE3 | 67 | field_events.s, consume Flight and begin event 72 |
+| $01:EBE4–EC4B | 00EBE4–00EC4B | 104 | radar.s, open Dragon Radar and close the bag |
 | $01:EC51–EC9C | 00EC51–00EC9C | 76 | hand.s, Turtle attack and defense swap |
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
 | $01:ECED–ED2D | 00ECED–00ED2D | 65 | hand.s, Goku wild card |
@@ -328,6 +329,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple ranges in $0C | landscape.c | 2,240 | Seven room and ten outdoor color schemes plus two Earth water palettes |
 | $0C:DB00–E152 | 065B00–066152 | 1,619 | 136 four-bit smoke tiles |
 | $0C:E194–E49F | 066194–06649F | 780 | 92 energy effect tiles |
+| $0C:EBE6–EF08 | 066BE6–066F08 | 803 | Dragon Radar, 36 compressed four-bit tiles |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:8269–829D | 068269–06829D | 53 | Action rates for 105 fighter records |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
@@ -414,6 +416,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $19:CB15–F3F3 | 0CCB15–0CF3F3 | 10,463 | Bank B song orders, phrases and channel scores |
 | $19:F3F4–FBA5 | 0CF3F4–0CFBA5 | 1,970 | Bank B sound effects and cue directory |
 | $19:FBA6–$1A:F119 | 0CFBA6–0D7119 | 30,068 | Bank B directory, sample data and transfer framing |
+| $1A:F11A–F35E | 0D711A–0D735E | 581 | radar.s, controls, zoom palettes and projection |
+| $1A:F35F–F376 | 0D735F–0D7376 | 24 | Dragon Radar, visible radius by row |
+| $1A:F37E–F5C5 | 0D737E–0D75C5 | 584 | radar.s, blink, sprite placement, site selection and inventory check |
+| $1A:F5C6–F8B9 | 0D75C6–0D78B9 | 756 | Dragon Radar, location lists, map indices, layouts and palettes |
 | $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |
 | $1C:806C–8135 | 0E006C–0E0135 | 202 | reactions.s, multiply 24-bit power by a 16-bit factor |
 | $1C:8136–8190 | 0E0136–0E0190 | 91 | reactions.s, divide two 40-bit numbers |
@@ -448,8 +454,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 22,064 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 715,146 bytes of C data. The same definitions drive the
+The output contains 23,333 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 716,729 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
