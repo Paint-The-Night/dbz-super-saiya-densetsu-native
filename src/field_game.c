@@ -1584,6 +1584,11 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     return consume_bag_item(game);
   }
+  if(game->bag.mode == BAG_PICCOLO) {
+    if(++game->bag.piccoloTicks == PICCOLO_DELAY &&
+       !play_piccolo_card(battle,game->bag.enemyColumn)) return false;
+    return game->bag.piccoloTicks < 2*PICCOLO_DELAY || consume_bag_item(game);
+  }
   if(game->bag.mode == BAG_BUBBLES) {
     if(controls.interact) game->bag.mode = BAG_BROWSE;
     return true;
@@ -1630,6 +1635,10 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
   }
   if(game->bag.mode == BAG_ENEMY) {
     if(moved) select_enemy_card_target(game,direction == FACE_UP || direction == FACE_LEFT ? -1 : 1);
+    if(controls.interact && type == CARD_PICCOLO) {
+      game->bag.mode = BAG_PICCOLO;
+      game->bag.piccoloTicks = 0;
+    }
     if(controls.interact && type == CARD_GRANDPA && play_grandpa_card(battle,game->bag.enemyColumn))
       return consume_bag_item(game);
     return true;
@@ -1665,8 +1674,8 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       game->bag.mode = BAG_PARTY;
       return true;
     }
-    if(type == CARD_GRANDPA) {
-      if(battle->grandpaUsed) return true;
+    if(type == CARD_GRANDPA || type == CARD_PICCOLO) {
+      if(type == CARD_GRANDPA && battle->grandpaUsed) return true;
       game->bag.enemyColumn = ENEMY_SLOTS-1;
       if(select_enemy_card_target(game,1)) game->bag.mode = BAG_ENEMY;
       return true;

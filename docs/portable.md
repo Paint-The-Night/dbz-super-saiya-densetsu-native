@@ -2954,6 +2954,28 @@ selection the following round. The standalone inventory test checks
 cancellation and applying separate copies to Goku and Piccolo. The
 original refusal message and menu redraw timing remain unverified.
 
+### Piccolo’s card
+
+Item 29 lets the player inspect an enemy’s card before committing.
+The target list skips empty positions in screen order. Pressing Z
+starts a 48-update delay. The effect then sets attack, defense and
+suit to 1 and shows the new card for another 48 updates. The player
+can spend another copy in the same round.
+
+The cartridge applies the change at $01:EDC6. It calls the enemy
+command routine at $03:8F5F from $05:80BD after card selection. The
+portable engine prepares moves when the command menu opens. It saves
+each enemy’s starting position in its technique pattern so a changed
+card can replace the pending move without advancing that pattern.
+The new suit causes a basic attack with automatic targeting if the
+enemy’s school is 1. Initiative uses the updated card too.
+
+The comparison runs $01:ED2E and $03:8F5F for all 31 nonempty
+formations and five starting columns. It checks the selected slot,
+card values and resulting command. The portable player uses English
+prompts and a compact preview. The field test covers cancellation,
+field restrictions and using two copies before committing a turn.
+
 ### Grandpa Gohan’s card
 
 Card 7 (じいちゃん) adds one missed action to an enemy. The cartridge

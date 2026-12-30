@@ -61,6 +61,15 @@ unsigned raditz_grade(RaditzPhase phase, unsigned grade) {
 unsigned struggle_damage(uint16_t sample) { return 4 + (sample & 7); }
 unsigned shared_damage(unsigned amount) { return amount < 2 ? 1 : amount / 2; }
 
+/* Rev 1 chooses enemy moves at $05:80BD after the player commits.
+ * The portable menu prepares them early. Always replan from the same
+ * position if a support card changes the enemy hand before commitment. */
+static void plan_enemy_turn(Encounter *b, unsigned slot) {
+  const Enemy *enemy = &b->enemies.slots[slot];
+  b->plans[slot] = plan_enemy_command(&b->rules.moves[enemy->type],enemy,b->enemyCycleStart[slot]);
+  b->round.enemies[slot] = (Initiative){enemy->card, enemy->rating, READY_TO_ACT};
+}
+
 static void open_commands(Encounter *b) {
   b->orders = (RoundOrders){0};
   b->sequence = (AttackSequence){0};
@@ -84,8 +93,8 @@ static void open_commands(Encounter *b) {
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *enemy = &b->enemies.slots[i];
     if(!enemy->present) continue;
-    b->plans[i] = plan_enemy_command(&b->rules.moves[enemy->type], enemy, b->plans[i].nextPosition);
-    b->round.enemies[i] = (Initiative){enemy->card, enemy->rating, READY_TO_ACT};
+    b->enemyCycleStart[i] = b->plans[i].nextPosition;
+    plan_enemy_turn(b,i);
   }
   start_commands(&b->menu, &b->round, &b->hand);
   b->phase = ENTER_COMMANDS;
@@ -250,6 +259,16 @@ bool can_play_launch(const Encounter *b, unsigned slot) {
 bool play_launch(Encounter *b, unsigned slot) {
   if(!can_play_launch(b,slot)) return false;
   b->menu.heroes[slot].forceAuto = true;
+  return true;
+}
+
+/* $01:EDC6 changes all three card fields, including the suit. */
+bool play_piccolo_card(Encounter *b, unsigned column) {
+  unsigned slot = enemy_at_column(column);
+  if(b->phase != ENTER_COMMANDS || slot >= ENEMY_SLOTS || !b->enemies.slots[slot].present ||
+     !b->rules.moves) return false;
+  b->enemies.slots[slot].card = (BattleCard){1,1,1};
+  plan_enemy_turn(b,slot);
   return true;
 }
 

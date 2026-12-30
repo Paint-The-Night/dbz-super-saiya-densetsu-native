@@ -42,9 +42,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:83A0–83A3 | 0083A0–0083A3 | 4 | Directional camera flags |
 | $01:86D8–881C | 0086D8–00881C | 325 | Battle surface by landscape cell |
+| $01:9CF2–9CFB | 009CF2–009CFB | 10 | Enemy record offsets in target order |
 | $01:9DBC–9DCB | 009DBC–009DCB | 16 | hand.s, resolve target column |
 | $01:9DF9–9DFD | 009DF9–009DFD | 5 | Enemy slots in target order |
 | $01:A456–A48E | 00A456–00A48E | 57 | hand.s, check battle card restrictions |
+| $01:B130–B157 | 00B130–00B157 | 40 | hand.s, skip empty enemy positions |
 | $01:B317–B332 | 00B317–00B332 | 28 | card_offer.s, six card positions and page index |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
@@ -56,6 +58,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:CCB4–CCC3 | 00CCB4–00CCC3 | 16 | Text origins by bank |
 | $01:CCC4–CDB4 | 00CCC4–00CDB4 | 241 | text.s, dispatch the printer by speed and handle confirmation |
 | $01:CE6D–D379 | 00CE6D–00D379 | 1,293 | text.s, print glyphs, expand variables and phrases, position portraits and update prompts |
+| $01:DBDC–DC5F | 00DBDC–00DC5F | 132 | hand.s, support item dispatcher and 33 handler addresses |
 | $01:DC60–DD58 | 00DC60–00DD58 | 249 | recovery.s, HP recovery and low-HP stat changes |
 | $01:DE95–DECC | 00DE95–00DECC | 56 | recovery.s, Ki recovery |
 | $01:DF03–DFCB | 00DF03–00DFCB | 201 | hand.s, King Kai and Grand Elder cards |
@@ -73,6 +76,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:EC51–EC9C | 00EC51–00EC9C | 76 | hand.s, Turtle attack and defense swap |
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
 | $01:ECED–ED2D | 00ECED–00ED2D | 65 | hand.s, Goku wild card |
+| $01:ED2E–EDF3 | 00ED2E–00EDF3 | 198 | hand.s, Piccolo targeting, preview and enemy card replacement |
 | $01:F2FC–F2FE | 00F2FC–00F2FE | 3 | Porunga wish flags |
 | $01:F486–F4A1 | 00F486–00F4A1 | 28 | hand.s, lock matching inventory slots |
 | $01:F7F2–F801 | 00F7F2–00F801 | 16 | Enemy power variation |
@@ -426,8 +430,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 20,346 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 715,104 bytes of C data. The same definitions drive the
+The output contains 20,716 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 715,114 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

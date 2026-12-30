@@ -625,6 +625,10 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
       action = game->bag.mode == BAG_SHENRON ? "RECOVERING" :
                choosing ? "Z HEAL PARTY   X BACK" : "Z SELECT   X RETURN";
     }
+    else if(type == CARD_PICCOLO) {
+      description = "PICCOLO   SET ONE ENEMY CARD TO 1/1";
+      action = "Z CHOOSE ENEMY   X RETURN";
+    }
     else if(type == CARD_GRANDPA) {
       description = "GRANDPA   STOP ONE ENEMY ACTION";
       action = battle->grandpaUsed ? "USED THIS ROUND   X RETURN" : "Z CHOOSE ENEMY   X RETURN";
@@ -1287,20 +1291,30 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     /* Frame the enemies between the inventory grid and the party panel. */
     memmove(sky.color, sky.color+40, 130*sizeof sky.color[0]);
     paint_panel(screen, &sky, 0, 8, BATTLE_WIDTH, 130);
-    if(game->bag.mode == BAG_ENEMY) {
+    if(game->bag.mode == BAG_ENEMY || game->bag.mode == BAG_PICCOLO) {
       const Encounter *fight = &game->battle.encounter;
       unsigned column = game->bag.enemyColumn;
       ConversationView list = {0};
       if(!draw_target_list(&list.page,fight,column,7,true)) return false;
       paint_page(game,screen,&list);
       box(&sky,0,0,108,88,NAVY);
-      print_line(&sky,8,8,GOLD,"GRANDPA");
-      print_line(&sky,8,24,WHITE,"STOP ONE ACTION");
-      char line[24];
-      snprintf(line,sizeof line,"SKIPS QUEUED %u",fight->enemyStatus[enemy_at_column(column)].turnsLeft);
-      print_line(&sky,8,40,WHITE,line);
-      print_line(&sky,8,60,GOLD,"ARROWS SELECT");
-      print_line(&sky,8,72,WHITE,"Z USE   X BACK");
+      unsigned target = enemy_at_column(column);
+      bool applying = game->bag.mode == BAG_PICCOLO;
+      if(game->inventory.cards[game->bag.slot].type == CARD_PICCOLO) {
+        print_line(&sky,8,7,GOLD,"PICCOLO");
+        BattleCard card = fight->enemies.slots[target].card;
+        draw_card(&sky,game,card,8,20,false);
+        print_line(&sky,46,28,WHITE,"ENEMY");
+        print_line(&sky,46,42,WHITE,"TO 1/1");
+      } else {
+        print_line(&sky,8,8,GOLD,"GRANDPA");
+        print_line(&sky,8,24,WHITE,"STOP ONE ACTION");
+        char line[24];
+        snprintf(line,sizeof line,"SKIPS QUEUED %u",fight->enemyStatus[target].turnsLeft);
+        print_line(&sky,8,40,WHITE,line);
+        print_line(&sky,8,60,GOLD,"ARROWS SELECT");
+      }
+      print_line(&sky,8,74,WHITE,applying ? "APPLYING CARD" : "Z USE   X BACK");
       paint_panel(screen,&sky,4,140,108,88);
       return true;
     }

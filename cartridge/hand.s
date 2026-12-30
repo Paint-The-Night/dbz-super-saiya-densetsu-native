@@ -602,3 +602,162 @@ wild:
     rtl
 .assert * = $01ed2e, error, "Goku card size changed"
 .endscope
+
+; Iterate in screen order, skipping missing enemies. The offset table
+; is packed from enemy_at_column alongside the one-byte slot table.
+.segment "ENEMY_PICK"
+.org $01b130
+.a8
+.i16
+pickEnemy:
+    lda #0
+    xba
+    lda $0d62
+    asl
+    tax
+    rep #$20
+    lda $019cf2,x
+    tax
+    sep #$20
+    lda $0e00,x
+    and #$40
+    bne @found
+    inc $0d62
+    lda $0d62
+    cmp #5
+    bcc pickEnemy
+    stz $0d62
+    bra pickEnemy
+@found:
+    rtl
+.assert * = $01b158, error, "Enemy picker size changed"
+
+.segment "SUPPORT_DISPATCH"
+.org $01dbdc
+.scope SupportDispatch
+    lda $073b
+    bpl @idle
+    lda #0
+    xba
+    lda $0d7c
+    tax
+    lda $01c584,x
+    and #8
+    beq @hand
+    jsl $01f128
+    bra @input
+@hand:
+    lda $01c584,x
+    and #16
+    beq @input
+    jsl $01f13b
+@input:
+    lda $073b
+    and #$40
+    beq @dispatch
+    lda $0d67
+    beq @dispatch
+    jsl $01b7c4
+@dispatch:
+    lda #0
+    xba
+    lda $0d7c
+    asl
+    tax
+    jmp (.loword(handlers),x)
+@idle:
+    rtl
+handlers:
+    ; Same order as SupportType. Story-only cards beyond 32 have no entry.
+    .word $dc60, $de10, $de46, $de7c, $decd, $df03, $df03, $dfcc
+    .word $e01b, $e066, $e0b7, $e0f9, $e124, $e14f, $e1d3, $e2a5
+    .word $e615, $e615, $ea64, $ea9e, $eb48, $eb73, $eba1, $ebe4
+    .word $ec4c, $ec51, $ec9d, $ecaa, $eced, $ed2e, $edf4, $edf9
+    .word $edf9
+.endscope
+.assert * = $01dc60, error, "Support dispatch size changed"
+
+.segment "PICCOLO_CARD"
+.org $01ed2e
+.scope PiccoloCard
+phase = $073c
+cursor = $0d62
+    lda phase
+    jsr $bf44
+    .word .loword(open), .loword(select), $dd54, .loword(apply), .loword(finish)
+open:
+    jsl $01a3db
+    jsl $01b61e
+    jsl $01bf20
+    jsl $01bf20
+    lda #$1f
+    jsl $01be70
+    ldy #0
+    sty $0d7d
+    jmp .loword(openCardPrompt)
+select:
+    lda $47
+    bpl @back
+    lda $073b
+    and #$bf
+    sta $073b
+    inc phase
+    rtl
+@back:
+    lda $48
+    bpl @preview
+    stz cursor
+    rep #$20
+    lda #$0c0b
+    sta $7e4810
+    lda #$180d
+    sta $7e4812
+    lda #$ff0e
+    sta $7e4820
+    stz $0d7d
+    sep #$20
+    lda $1122
+    ora #$80
+    sta $1122
+    lda #2
+    sta $0d68
+    stz phase
+    stz $073b
+    stz $0d67
+    jsl $01b61e
+    rtl
+@preview:
+    jsl pickEnemy
+    ldy #$f2
+    sty $10
+    jsl $01f83d
+    rtl
+slotOffset:
+    lda cursor
+    .repeat 5
+        asl
+    .endrepeat
+    sta $00
+    stz $01
+    rtl
+apply:
+    jsl pickEnemy
+    rep #$20
+    lda #$0101
+    sta $0e14,x
+    sep #$20
+    sta $0e16,x
+    jsl $01f0e6
+    jmp $dd54
+finish:
+    jsl $01ddcf
+    lda #$13
+    jsl $01be70
+    lda $0c41
+    bpl @done
+    lda #$37
+    sta $7e4800
+@done:
+    rtl
+.endscope
+.assert * = $01edf4, error, "Piccolo card size changed"

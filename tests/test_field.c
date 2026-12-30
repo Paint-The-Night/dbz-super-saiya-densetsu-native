@@ -3112,6 +3112,45 @@ static void test_launch_menu(void) {
   CHECK(step_field_game(&game,back) && b->phase == ENTER_COMMANDS);
 }
 
+static void test_piccolo_menu(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  CHECK(start_field_game(&game));
+  game.inventory = (SupportInventory){.count=2,.cards={{CARD_PICCOLO,CARD_BATTLE},
+                                                       {CARD_PICCOLO,CARD_BATTLE}}};
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_BROWSE && step_field_game(&game,back));
+  CHECK(start_field_battle(&game,2));
+  Encounter *b = &game.battle.encounter;
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_ENEMY && game.bag.enemyColumn == 0);
+  CHECK(render_field_game(&game,screen) && step_field_game(&game,back));
+  CHECK(game.inventory.count == 2 && game.bag.mode == BAG_BROWSE);
+  for(unsigned use = 0; use < 2; use++) {
+    CHECK(step_field_game(&game,confirm));
+    if(!use) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_RIGHT}));
+    unsigned target = use ? 3 : 0;
+    CHECK(enemy_at_column(game.bag.enemyColumn) == target);
+    BattleCard old = b->enemies.slots[target].card;
+    CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_PICCOLO);
+    for(unsigned tick = 1; tick <= 96; tick++) {
+      CHECK(game.inventory.count == 2-use);
+      CHECK(step_field_game(&game,back));
+      BattleCard expected = tick < 48 ? old : (BattleCard){1,1,1};
+      check_card(b->enemies.slots[target].card,expected);
+      check_card(b->round.enemies[target].card,expected);
+      if(tick == 48) CHECK(render_field_game(&game,screen));
+    }
+    CHECK(!b->plans[target].moveIndex && b->plans[target].nextPosition == 0);
+    CHECK(game.bag.mode == BAG_BROWSE && game.inventory.count == 1-use);
+  }
+  CHECK(!b->grandpaUsed && step_field_game(&game,back));
+  CHECK(b->phase == ENTER_COMMANDS);
+}
+
 static void test_grandpa_menu(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -6276,6 +6315,7 @@ int main(void) {
   test_porunga_menu();
   test_shenron_menu();
   test_launch_menu();
+  test_piccolo_menu();
   test_grandpa_menu();
   test_battle_items();
   return 0;

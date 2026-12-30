@@ -211,8 +211,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   basic_lines[sizeof basic_lines-1] = KEEP_LINE;
   uint8_t powerSteps[2*POWER_STEPS];
   for(unsigned i = 0; i < POWER_STEPS; i++) put_word(powerSteps+2*i,power_steps[i]);
-  uint8_t enemyColumns[ENEMY_SLOTS];
-  for(unsigned i = 0; i < ENEMY_SLOTS; i++) enemyColumns[i] = enemy_at_column(i);
+  uint8_t enemyColumns[ENEMY_SLOTS], enemyOffsets[2*ENEMY_SLOTS];
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    enemyColumns[i] = enemy_at_column(i);
+    put_word(enemyOffsets+2*i,32*enemyColumns[i]);
+  }
   const Section fixed[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
     {0x0ae5, sizeof growth.identities, growth.identities},
@@ -220,8 +223,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x16a9, 0x3e, NULL}, {0x1728, sizeof closing_roles, closing_roles},
     {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
     {HEADER, 64, NULL},
+    {0x9cf2, sizeof enemyOffsets, enemyOffsets},
     {0x9dbc, 0x10, NULL}, {0x9df9, sizeof enemyColumns, enemyColumns},
-    {0xa456, 0x39, NULL}, {0xb317, 0x1c, NULL},
+    {0xa456, 0x39, NULL}, {0xb130, 0x28, NULL}, {0xb317, 0x1c, NULL},
     {0xc236, 0x58, NULL},
     {RANKS, sizeof deck.ranks, deck.ranks},
     {0xc535, 0x4f, NULL},
@@ -231,13 +235,13 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xcc0a, 0xaa, NULL},
     {0xccc4, 0xf1, NULL},
     {0xce6d, 0x50d, NULL},
-    {0xdc60, 0xf9, NULL}, {0xde95, 0x38, NULL},
+    {0xdbdc, 0x84, NULL}, {0xdc60, 0xf9, NULL}, {0xde95, 0x38, NULL},
     {0xdf03, 0xc9, NULL}, {0xdfcc, 0x4f, NULL},
     {0xe01b, 0x4b, NULL}, {0xe066, 0x51, NULL}, {0xe0b7, 0x11c, NULL}, {0xe1d3, 0xd2, NULL},
     {0xe2a5, 0x2a2, NULL}, {0xe547, 0x5b, NULL}, {0xe5a2, 0x73, NULL}, {0xe735, 0x34, NULL},
     {0xe769, sizeof powerSteps, powerSteps},
     {0xeb73, 0x2e, NULL},
-    {0xec51, 0x4c, NULL}, {0xec9d, 0xd, NULL}, {0xeced, 0x41, NULL},
+    {0xec51, 0x4c, NULL}, {0xec9d, 0xd, NULL}, {0xeced, 0x41, NULL}, {0xed2e, 0xc6, NULL},
     {0xf2fc, sizeof wish_flags, wish_flags}, {0xf486, 0x1c, NULL},
     {0xf7f2, sizeof roster.variation, roster.variation},
     {0xfc2d, sizeof profiles.positions, profiles.positions},

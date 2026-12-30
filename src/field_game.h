@@ -168,8 +168,9 @@ typedef struct {
   BubblesEffect bubbles;
   struct {
     enum { BAG_CLOSED, BAG_BROWSE, BAG_BUBBLES, BAG_TARGET, BAG_PARTY, BAG_SHENRON,
-           BAG_WISH, BAG_WISH_TARGET, BAG_WISHING, BAG_ENEMY, BAG_POWER, BAG_RECOVER, BAG_HAND, BAG_CHANGING_HAND } mode;
-    unsigned slot, hero, enemyColumn;
+           BAG_WISH, BAG_WISH_TARGET, BAG_WISHING, BAG_ENEMY, BAG_PICCOLO,
+           BAG_POWER, BAG_RECOVER, BAG_HAND, BAG_CHANGING_HAND } mode;
+    unsigned slot, hero, enemyColumn, piccoloTicks;
     Facing held;
     BattleRecovery recovery;
     PartyRecovery partyRecovery;

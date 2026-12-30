@@ -57,7 +57,7 @@ typedef struct {
   PlayerHand hand;
   BattleRound round;
   CommandMenu menu;
-  uint8_t heroCycles[ALLY_SLOTS];
+  uint8_t heroCycles[ALLY_SLOTS], enemyCycleStart[ENEMY_SLOTS];
   EnemyCommand plans[ENEMY_SLOTS];
   RoundOrders orders;
   TacticalMemory tactics;
@@ -336,6 +336,8 @@ bool begin_wish(WishEffect *effect, Encounter *battle, Wish kind, unsigned hero)
 bool tick_wish(WishEffect *effect, Encounter *battle);
 bool can_play_launch(const Encounter *battle, unsigned slot);
 bool play_launch(Encounter *battle, unsigned slot);
+enum { PICCOLO_DELAY = 48 };
+bool play_piccolo_card(Encounter *battle, unsigned column);
 bool play_grandpa_card(Encounter *battle, unsigned column);
 bool can_raise_power(const Encounter *battle, unsigned card, unsigned slot);
 uint32_t power_card_goal(unsigned card, uint32_t power);

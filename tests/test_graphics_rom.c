@@ -2285,6 +2285,60 @@ static void test_battle_recovery(void) {
   }
 }
 
+static void test_piccolo_card(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets));
+  for(unsigned mask = 1; mask < 1u<<ENEMY_SLOTS; mask++)
+    for(unsigned start = 0; start < ENEMY_SLOTS; start++) {
+      source = mask*ENEMY_SLOTS+start;
+      memset(ram,0,sizeof ram);
+      Encounter b = {.phase=ENTER_COMMANDS,.rules={.moves=assets.moves}};
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+        unsigned base = 0xe00+32*i;
+        bool present = mask & (1u<<i);
+        b.enemies.slots[i] = (Enemy){.present=present,.school=i%2,.card={8-i,3+i,5}};
+        b.round.enemies[i].card = b.enemies.slots[i].card;
+        b.enemyCycleStart[i] = 3;
+        b.plans[i] = (EnemyCommand){.moveIndex=1,.nextPosition=4};
+        ram[base] = present ? 0xc0 : 0;
+        ram[base+19] = b.enemyCycleStart[i];
+        ram[base+27] = b.enemies.slots[i].school;
+        ram[base+20] = 8-i;
+        ram[base+21] = 3+i;
+        ram[base+22] = 5;
+      }
+      ram[0xd62] = start;
+      ram[0x73c] = 1;
+      ram[0x47] = 0x80;
+      run(0x01ed2e);
+      CHECK(ram[0x73c] == 2);
+      for(unsigned tick = 0; tick < PICCOLO_DELAY; tick++) run(0x01ed2e);
+      CHECK(ram[0x73c] == 3);
+      unsigned column = start;
+      while(!b.enemies.slots[enemy_at_column(column)].present) {
+        CHECK(!play_piccolo_card(&b,column));
+        column = (column+1)%ENEMY_SLOTS;
+      }
+      CHECK(play_piccolo_card(&b,column));
+      for(unsigned tick = 0; tick < PICCOLO_DELAY; tick++) run(0x01ed2e);
+      CHECK(ram[0xd62] == column && ram[0x73c] == 4);
+      run(0x038f5f); /* Choose actual commands after applying Piccolo. */
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+        BattleCard card = b.enemies.slots[i].card;
+        const uint8_t *p = ram+0xe14+32*i;
+        CHECK(card.attack == p[0] && card.defense == p[1] && card.suit == p[2]);
+        CHECK(!memcmp(&card,&b.round.enemies[i].card,sizeof card));
+        bool hit = i == enemy_at_column(column);
+        CHECK(b.plans[i].moveIndex == !hit && b.plans[i].nextPosition == (hit ? 3 : 4));
+        if(hit) {
+          CHECK(b.plans[i].moveIndex == ram[0xe12+32*i]);
+          CHECK(b.plans[i].nextPosition == ram[0xe13+32*i]);
+          CHECK(b.plans[i].autoTarget == !!(ram[0xe18+32*i]&8));
+        }
+      }
+    }
+}
+
 static void test_porunga(void) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets));
@@ -3377,6 +3431,7 @@ int main(int argc, char **argv) {
   test_shops();
   test_recovery_cards();
   test_battle_recovery();
+  test_piccolo_card();
   test_porunga();
   test_shenron();
   test_shop_prompt();

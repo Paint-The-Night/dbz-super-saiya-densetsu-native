@@ -431,6 +431,10 @@ current round. Press C before choosing a fighter, select Launch, then
 choose the fighter and press Z. You can use another copy on a different
 fighter. The effect also applies when you choose Auto.
 
+Piccolo (ピッコロ) changes one enemy’s card to 1 attack and 1 defense.
+Open the bag before choosing a fighter, select Piccolo and use the
+arrows to preview each enemy’s card. Press Z to use it or X to cancel.
+
 Grandpa Gohan (じいちゃん) makes one enemy miss an action. Press Z to
 open the target list, then use the arrows to select a fighter. Z uses
 the card and X cancels. You can use one copy per round.
@@ -733,7 +737,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**735,514 bytes come from source.** The build copies 313,062 bytes from
+**735,894 bytes come from source.** The build copies 312,682 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
