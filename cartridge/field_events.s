@@ -1005,3 +1005,218 @@ endingCast:
     bra @nextPath
 @done:
 .assert * = $96e7, error, "Ending cast selector size changed"
+
+.scope FlightCard
+.a8
+.i16
+.segment "FLIGHT_CARD"
+.org $01eba1
+    jsl suspend
+    jsl $018bc1
+    stz $0100,x
+    stz $0101,x
+    jsl $01c639
+    lda #72
+    jsl $03f7de
+    stz $0d60
+    stz $073b
+    stz $073c
+    stz $073d
+    stz $0d6a
+    stz $0d68
+    stz $0d69
+    stz $0d63
+    lda #5
+    sta $25
+    lda $01bc
+    lsr
+    bcc @ground
+    lda $0174
+    ora #1
+    sta $0174
+@ground:
+    rtl
+.assert * = $01ebe4, error, "Flight card size changed"
+
+.segment "RETURN_POINTS"
+.org $02d812
+; The three special entries replace both the current and parent points.
+    cmp #$35
+    beq @both
+    cmp #$37
+    beq @both
+    cmp #$33
+    beq @both
+    rtl
+@both:
+    .repeat 4, i
+        .if i < 2
+            ldy $01a2+2*i
+            sty $01c0+2*i
+            sty $01c4+2*i
+        .else
+            ldy a:$0033+2*(i-2)
+            sty $01c8+2*(i-2)
+            sty $01cc+2*(i-2)
+        .endif
+    .endrepeat
+    rtl
+remember:
+    lda $24
+    cmp #5
+    bne @done
+    lda $01e7
+    bpl @parent
+    lda $01e5
+    cmp #32
+    bcc @which
+    cmp #48
+    bcs @which
+    stz $01e5
+    bra @done
+@which:
+    lda $01a0
+    cmp #32
+    bcc @save
+    cmp #48
+    bcc @done
+@save:
+    ldy $01a2
+    sty $01c0
+    ldy $01a4
+    sty $01c2
+    ldy a:$0033
+    sty $01c8
+    ldy a:$0035
+    sty $01ca
+@done:
+    rtl
+@parent:
+    lda $0d90
+    bmi @room
+    .repeat 4, i
+        ldy $01c4+(i/2)*8+(i .mod 2)*2
+        sty $01c0+(i/2)*8+(i .mod 2)*2
+    .endrepeat
+    rtl
+@room:
+    stz $0d90
+    rtl
+.assert * = $02d8a5, error, "Return point size changed"
+
+.segment "FLIGHT_LANDING"
+.org $03ca2d
+landing:
+    lda $1669
+    cmp #$81
+    beq @wait
+    lda #$81
+    sta $1669
+    sta $0716
+    lda $01a1
+    bpl @outdoor
+    lda #5
+    sta $24
+    rtl
+@outdoor:
+    stz $24
+@done:
+    rtl
+@wait:
+    lda $0716
+    bne @done
+    stz $1669
+    lda $01a0
+    cmp #8
+    beq @fixed
+    cmp #15
+    beq @fixed
+    cmp #12
+    beq @fixed
+    cmp #26
+    beq @fixed
+    cmp #19
+    beq @fixed
+    cmp #34
+    bne @ordinary
+@fixed:
+    lda $01f0
+    cmp #19
+    beq @north
+    sta $01a0
+    ldy #1664
+    sty $01aa
+    ldy #1504
+    sty $01ac
+    ldy #1536
+    sty $01a6
+    ldy #1280
+    sty $01a8
+    rtl
+@north:
+    sta $01a0
+    ldy #128
+    sty $01aa
+    ldy #480
+    sty $01ac
+    ldy #0
+    sty $01a6
+    ldy #256
+    sty $01a8
+    rtl
+@ordinary:
+    cmp #32
+    bcc restore
+    cmp #48
+    bcs restore
+    lda $01e5
+    sta $01a0
+restore:
+    ldy $01c0
+    sty $01aa
+    ldy $01c2
+    sty $01ac
+    ldy $01c8
+    sty $01a6
+    ldy $01ca
+    sty $01a8
+    lda $01e7
+    and #2
+    beq @done
+    ldy #0
+    sty $01a6
+    sty $01a8
+@done:
+    rtl
+.assert * = $03cae2, error, "Flight landing size changed"
+
+.segment "RESUME_EVENT"
+.org $03cf71
+    .repeat 3, i
+        lda $07bd+i
+        .if i = 0
+            sta $1648
+        .else
+            sta $01d7+i
+        .endif
+    .endrepeat
+    ldy $07c0
+    sty $01dc
+    jmp $ace3
+.assert * = $03cf8c, error, "Resume event size changed"
+
+.segment "SUSPEND_EVENT"
+.org $03fe0e
+suspend:
+    lda $1648
+    sta $07bd
+    lda $01d8
+    sta $07be
+    lda $01d9
+    sta $07bf
+    ldy $01dc
+    sty $07c0
+    stz $01d9
+    rtl
+.assert * = $03fe2a, error, "Suspend event size changed"
+.endscope

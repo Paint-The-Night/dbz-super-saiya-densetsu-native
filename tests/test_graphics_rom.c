@@ -104,6 +104,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(cpu.k == 5 && ((entry == 0x05850f && cpu.pc == 0x854f) ||
                       (entry == 0x05d3d6 && cpu.pc == 0xd3fd) ||
                       (entry == 0x05a612 && cpu.pc == 0xa64c))) return;
+    if(entry == 0x03cf71 && cpu.k == 3 && cpu.pc == 0xace3) return;
     if(entry == 0x01dbdc && cpu.k == 1 && cpu.pc == 0xe60c) return; /* Skip HP panel DMA. */
     if(entry == 0x04d89d && cpu.k == 4 && cpu.pc == 0xd8db) return;
     if(entry == 0x05c8c5 && cpu.k == 5 && (cpu.pc == 0xc8e0 || cpu.pc == 0xc8f3)) return;
@@ -2321,6 +2322,36 @@ static void test_inventory_shift(void) {
     }
 }
 
+static void test_flight_card(void) {
+  for(unsigned slot = 0; slot < SUPPORT_CAPACITY; slot++)
+    for(unsigned airborne = 0; airborne < 2; airborne++) {
+      source = 2*slot+airborne;
+      memset(ram,0,sizeof ram);
+      ram[0x1b2] = SUPPORT_CAPACITY;
+      for(unsigned i = 0; i < SUPPORT_CAPACITY; i++) {
+        ram[0x100+2*i] = i == slot ? CARD_FLIGHT : CARD_BUBBLES;
+        ram[0x101+2*i] = CARD_FIELD;
+      }
+      ram[0xd63] = slot/8;
+      ram[0xc3f] = slot%8;
+      ram[0x1bc] = 0x80 | airborne;
+      ram[0x174] = 0x40;
+      ram[0x1648] = 0x81;
+      ram[0x1d8] = 42;
+      ram[0x1d9] = 3;
+      ram[0x1dc] = 0x32;
+      ram[0x1dd] = 0xab;
+      run(0x01eba1);
+      CHECK(ram[0x1b2] == SUPPORT_CAPACITY-1 && !ram[0xd63]);
+      for(unsigned i = 0; i < SUPPORT_CAPACITY-1; i++) CHECK(ram[0x100+2*i] == CARD_BUBBLES);
+      CHECK(ram[0x174] == 0x40+airborne && ram[0x25] == 5);
+      CHECK(ram[0x1648] == 0x80 && ram[0x1d8] == 72 && !ram[0x1d9]);
+      run(0x03cf71);
+      CHECK(ram[0x1648] == 0x81 && ram[0x1d8] == 42 && ram[0x1d9] == 3);
+      CHECK(ram[0x1dc] == 0x32 && ram[0x1dd] == 0xab);
+    }
+}
+
 static void test_tail_card(void) {
   const unsigned powers[] = {250,65535,240000,1677722,0xffffff};
   for(unsigned slot = 0; slot < ALLY_SLOTS; slot++)
@@ -3634,6 +3665,7 @@ int main(int argc, char **argv) {
   test_recovery_cards();
   test_battle_recovery();
   test_inventory_shift();
+  test_flight_card();
   test_tail_card();
   test_vegeta_card();
   test_yajirobe();

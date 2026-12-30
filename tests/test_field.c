@@ -2954,6 +2954,101 @@ static void test_hand_items(void) {
   }
 }
 
+static void test_flight_card(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls idle = {.direction=FACE_NONE};
+  for(unsigned trial = 0; trial < 3; trial++) {
+    CHECK(start_field_game(&game));
+    game.inventory = (SupportInventory){.count=2,.cards={{CARD_FLIGHT,CARD_FIELD},
+                                                         {CARD_BUBBLES,CARD_FIELD}}};
+    if(trial == 2) {
+      game.field.player.position = (WorldPoint){856,864};
+      CHECK(step_field_game(&game,idle) && game.objects.map == 2);
+    }
+    WorldPoint entry = game.field.player.position, camera = game.field.camera.position;
+    game.field.player.position.x += 24;
+    if(trial == 1) {
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.toggleFlight=true}));
+      while(game.field.animating) CHECK(step_field_game(&game,idle));
+      CHECK(game.field.player.flying);
+    }
+    reload_outdoors(&game);
+    CHECK(step_field_game(&game,open) && render_field_game(&game,screen));
+    CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_CLOSED);
+    CHECK(game.event.active && game.event.cursor.event == 72);
+    CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == CARD_BUBBLES);
+    bool takeoff = false, landing = false;
+    for(unsigned tick = 0; game.event.active && tick < 320; tick++) {
+      CHECK(step_field_game(&game,idle) && render_field_game(&game,screen));
+      if(game.field.animating) {
+        takeoff |= game.field.animation.action == TAKE_OFF;
+        landing |= game.field.animation.action == LAND;
+      }
+    }
+    CHECK(!game.event.active && landing && takeoff == (trial != 1));
+    CHECK(!(game.flags[4]&1) && !game.field.player.flying && !game.field.animating);
+    CHECK(game.field.player.position.x == entry.x && game.field.player.position.y == entry.y);
+    CHECK(game.field.camera.position.x == camera.x && game.field.camera.position.y == camera.y);
+    CHECK(game.objects.map == (trial == 2 ? 2 : 0));
+    reload_outdoors(&game);
+  }
+  /* Simulate the portable format before it stored a Flight destination. */
+  CHECK(start_field_game(&game));
+  game.field.player.position.x += 32;
+  WorldPoint saved = game.field.player.position;
+  Battery battery = {0};
+  SaveRecord record;
+  CHECK(save_field(&game,&battery,0) && read_save(&battery,0,&record) == SAVE_PRIMARY);
+  memset(record.progress+0xbf,0,17);
+  CHECK(write_save(&battery,0,&record) && load_field(&game,&battery,0));
+  Arrival landing;
+  WorldPoint camera;
+  CHECK(flight_destination(&game,&landing,&camera));
+  CHECK(landing.position.x == saved.x && landing.position.y == saved.y);
+
+  CHECK(start_field_game(&game) && building_return(&landing,8));
+  game.field.player.position = landing.position;
+  game.field.player.facing = FACE_UP;
+  CHECK(step_field_game(&game,confirm) && game.building == 8);
+  game.inventory = (SupportInventory){.count=1,.cards={{CARD_FLIGHT,CARD_FIELD}}};
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.event.active && game.event.cursor.event == 72);
+  for(unsigned i = 0; game.event.active && i < 320; i++)
+    CHECK(step_field_game(&game,idle) && render_field_game(&game,screen));
+  CHECK(!game.event.active && game.building == -1 && game.objects.map == 0);
+  CHECK(game.field.player.position.x == story_starts[0].x);
+  CHECK(game.field.player.position.y == story_starts[0].y);
+
+  /* Enter the linked cave system from either end and use the card in
+   * the middle chamber. Both paths cross the same map before takeoff. */
+  for(unsigned north = 0; north < 2; north++) {
+    CHECK(start_field_game(&game));
+    WorldPoint door = north ? (WorldPoint){600,460} : (WorldPoint){856,972};
+    CHECK(load_saved_map(&game,(Arrival){11,door,FACE_UP}));
+    CHECK(step_field_game(&game,idle) && game.objects.map == (north ? 19 : 12));
+    game.field.player.position = north ? (WorldPoint){128,16} : (WorldPoint){16,896};
+    CHECK(step_field_game(&game,idle) && game.objects.map == 15);
+    game.inventory = (SupportInventory){.count=1,.cards={{CARD_FLIGHT,CARD_FIELD}}};
+    reload_outdoors(&game);
+    CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+    CHECK(game.event.active && !game.inventory.count);
+    for(unsigned tick = 0; game.event.active && tick < 320; tick++)
+      CHECK(step_field_game(&game,idle) && render_field_game(&game,screen));
+    CHECK(!game.event.active && game.objects.map == (north ? 19 : 12));
+    CHECK(game.field.player.position.x == (north ? 128 : 1664));
+    CHECK(game.field.player.position.y == (north ? 480 : 1504));
+    CHECK(game.field.camera.position.y == (north ? 256 : 1280));
+    reload_outdoors(&game);
+  }
+  CHECK(start_field_game(&game) && start_field_battle(&game,0));
+  game.inventory = (SupportInventory){.count=1,.cards={{CARD_FLIGHT,CARD_FIELD}}};
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_BROWSE && !game.event.active && game.inventory.count == 1);
+}
+
 static void test_bubbles_menu(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -6434,6 +6529,7 @@ int main(void) {
   test_falling_fighters();
   test_field_battles();
   test_hand_items();
+  test_flight_card();
   test_bubbles_menu();
   test_porunga_menu();
   test_shenron_menu();

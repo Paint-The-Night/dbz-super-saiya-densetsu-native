@@ -455,6 +455,11 @@ open the target list, then use the arrows to select a fighter. Z uses
 the card and X cancels. You can use one copy per round.
 This is separate from the Gohan card used against Raditz.
 
+Flight (ぶくうじゅつ) returns you to a stored entry point. Open the bag
+with C and press Z on Flight. In the linked Namek caves you land at the
+entrance you used. The card works while airborne and costs one copy.
+For ordinary takeoff and landing use F.
+
 Bubbles (バブルス) skips the next five random fights. Use it on the
 field and press Z to dismiss the message. Another copy resets the
 count. Scripted fights can still start.
@@ -752,7 +757,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**736,824 bytes come from source.** The build copies 311,752 bytes from
+**737,274 bytes come from source.** The build copies 311,302 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

@@ -80,6 +80,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:EA9E–EB47 | 00EA9E–00EB47 | 170 | hand.s, temporary Vegeta recruitment and inventory update |
 | $01:EB48–EB72 | 00EB48–00EB72 | 43 | hand.s, confirm or cancel Tail and Moon |
 | $01:EB73–EBA0 | 00EB73–00EBA0 | 46 | hand.s, Bubbles activation and shared card prompt |
+| $01:EBA1–EBE3 | 00EBA1–00EBE3 | 67 | field_events.s, consume Flight and begin event 72 |
 | $01:EC51–EC9C | 00EC51–00EC9C | 76 | hand.s, Turtle attack and defense swap |
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
 | $01:ECED–ED2D | 00ECED–00ED2D | 65 | hand.s, Goku wild card |
@@ -115,6 +116,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:D289–D313 | 015289–015313 | 139 | field_events.s, Frieza encounter selection on Namek |
 | $02:D33C–D349 | 01533C–015349 | 14 | field_events.s, Bubbles counter |
 | $02:D428–D49B | 015428–01549B | 116 | field_events.s, suppress encounters by map, party and story progress |
+| $02:D812–D8A4 | 015812–0158A4 | 147 | field_events.s, store entry points and restore the outdoor view |
 | $02:D8A5–D914 | 0158A5–015914 | 112 | training.s, group selection with 12 building IDs from C |
 | $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
 | $02:DC62–DD51 | 015C62–015D51 | 240 | Card ranks, suits and frame |
@@ -148,6 +150,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:BA3A–BA70 | 01BA3A–01BA70 | 55 | sparring.s, select and save Piccolo and revive Gohan |
 | $03:BB87–BC0D | 01BB87–01BC0D | 135 | card_offer.s, rescue card selection and consumption |
 | $03:BEB8–BF57 | 01BEB8–01BF57 | 160 | field_events.s, track the last three switches and unlock the hidden passage |
+| $03:CA2D–CAE1 | 01CA2D–01CAE1 | 181 | field_events.s, select the Flight landing map, position and camera |
+| $03:CF71–CF8B | 01CF71–01CF8B | 27 | field_events.s, resume the parent event |
 | $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
 | $03:D144–D1B3 | 01D144–01D1B3 | 112 | field_events.s, save, flash and restore the Grand Elder’s room palette |
@@ -182,6 +186,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:F7A4–F7F8 | 01F7A4–01F7F8 | 85 | room_entry.s, room events and outdoor dispatch |
 | $03:FB07–FB41 | 01FB07–01FB41 | 59 | room_entry.s, check for Vegeta and Zarbon when returning to Namek |
 | $03:FD64–FE0D | 01FD64–01FE0D | 170 | ginyu.s, restore the party for the ship rematch |
+| $03:FE0E–FE29 | 01FE0E–01FE29 | 28 | field_events.s, suspend the current event |
 | $04:81FE–827D | 0201FE–02027D | 128 | Flight arc samples used by the closing scene |
 | $04:844A–8673 | 02044A–020673 | 554 | sound.s, bank switching, command and effect queues, SPC700 upload |
 | $04:8A8F–8ABB | 020A8F–020ABB | 45 | Follow-up turn angles |
@@ -443,7 +448,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 21,614 bytes of assembled code and local tables, 60
+The output contains 22,064 bytes of assembled code and local tables, 60
 header and vector bytes, four checksum bytes and 715,146 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

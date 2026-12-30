@@ -25,7 +25,27 @@ bool load_saved_map(FieldGame *game, Arrival start) {
          load_player_poses(game->poses, game->look.playerKind) && enter_battle_region(game);
 }
 
-static bool arrive(FieldGame *game, Arrival start, int building) {
+/* Event 72 uses the stored map entry, even when selected inside a room.
+ * The linked Namek caves share one entrance. Small side rooms return to
+ * their parent map. Validate the destination before charging the card. */
+bool flight_destination(const FieldGame *game, Arrival *landing, WorldPoint *camera) {
+  Arrival start = {.map=game->objects.map};
+  if(game->building >= 0 && !building_return(&start,game->building)) return false;
+  if(start.map >= MAP_COUNT) return false;
+  DialogueState view = {.map=start.map};
+  FieldReturn origin = game->flightOrigin;
+  origin.resetCamera = battleFields[start.map] == KAI_FIELD;
+  if(!restore_field_map(&view,&origin) || view.map >= MAP_COUNT) return false;
+  unsigned map = map_variant(view.map,game->flags[19]);
+  const MapLayout *layout = &layouts[layout_sources[map]];
+  if(view.arrival.x/256 >= layout->width || view.arrival.y/256 >= layout->height ||
+     view.camera.x/256 >= layout->width || view.camera.y/256 >= layout->height) return false;
+  *landing = (Arrival){view.map,view.arrival,FACE_UP};
+  *camera = view.camera;
+  return true;
+}
+
+static bool load_destination(FieldGame *game, Arrival start, int building) {
   bool indoors = building >= 0;
   if(!load_arrival(&game->terrain, &game->field, &game->exits, start, game->flags[19])) return false;
   if(indoors) {
@@ -62,9 +82,24 @@ static bool arrive(FieldGame *game, Arrival start, int building) {
          load_player_poses(game->poses, game->look.playerKind);
 }
 
+/* New chapters set both checkpoints. Walking back out of a room
+ * leaves the outdoor return point alone. */
+static bool arrive(FieldGame *game, Arrival start, int building) {
+  bool entering = game->building < 0 || game->event.active;
+  if(!load_destination(game,start,building)) return false;
+  if(entering && building < 0 && start.map < STORY_MAPS) {
+    game->outdoorEntry = start.position;
+    game->outdoorCamera = game->field.camera.position;
+    game->flightOrigin = (FieldReturn){.position=start.position,.camera=game->field.camera.position,
+                                      .previousMap=start.map,.savedMap=start.map};
+  }
+  return true;
+}
+
 bool start_field_game(FieldGame *game) {
   if(!game) return false;
   memset(game, 0, sizeof *game);
+  game->building = -1;
   game->training.sessionsLeft = training_sessions[0];
   game->training.heroes = game->battle.party.heroes;
   Arrival start;
@@ -598,7 +633,7 @@ static bool step_field_event(FieldGame *game) {
     game->field.player.facing = walk->motion.facing;
     game->pose = walk->pose;
     if(game->field.player.flying && (event->cursor.event == 46 || event->cursor.event == 52 ||
-                                     event->cursor.event == 53)) {
+                                     event->cursor.event == 53 || event->cursor.event == 72)) {
       Facing facing = walk->motion.facing;
       game->pose = 19 + 2*(facing == FACE_RIGHT ? FACE_LEFT : facing) + (game->tick/8)%2;
     }
@@ -747,6 +782,20 @@ static bool step_field_event(FieldGame *game) {
       return refresh_walkers(&game->objects, -1, game->flags);
     case STORY_SAVE_WALKERS:
       return save_story_walkers(&event->cursor, &game->objects);
+    case STORY_RETURN_TO_MAP: {
+      Arrival landing;
+      WorldPoint camera;
+      if(!flight_destination(game,&landing,&camera) || !load_destination(game,landing,-1))
+        return false;
+      game->field.camera.position = camera;
+      game->field.player.flying = true;
+      game->pose = 13;
+      return true;
+    }
+    case STORY_HIDE_SCREEN_ACTOR: return apply_cast_command(&event->cast,cue);
+    case STORY_END_SIDE_EVENT:
+      event->active = false;
+      return true;
     case STORY_SET_RETURN_VIEW:
       return apply_story_view(&game->training, cue);
     case STORY_CENTER_RETURN_VIEW:
@@ -1099,7 +1148,13 @@ static bool step_field_event(FieldGame *game) {
       game->chapter.narrating = false;
       return load_portrait(&game->chapter.kami, PORTRAIT_ELDER) &&
              load_portrait(&game->chapter.popo, PORTRAIT_POPO) && advance_chapter(game);
-    case STORY_TRAVEL_MODE: return cue.value == 16 || cue.value == 0; /* Ground battle transition. */
+    case STORY_TRAVEL_MODE:
+      if(cue.value == 193) {
+        game->field.player.flying = true;
+        game->field.player.stopped = false;
+        return true;
+      }
+      return cue.value == 16 || cue.value == 0; /* Ground battle transition. */
     case STORY_SELECT_FLAGS: case STORY_MERGE_FLAGS:
     case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_INSERT: case STORY_FIXED_BATTLE:
       return true; /* Applied by step_story. */
@@ -1666,6 +1721,18 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     if(!controls.interact || (support_menu_traits(type, fighting, fighting ? battle->group : 0)
                               & CARD_LOCKED)) return true;
+    if(type == CARD_FLIGHT) {
+      Arrival landing;
+      WorldPoint camera;
+      if(!flight_destination(game,&landing,&camera)) return true;
+      StoryProgram program = story_program(&rev1_story);
+      FieldEvent side = {.active=true,.cursor=game->event.cursor};
+      if(!begin_side_event(&side.cursor,&program,72) || !consume_bag_item(game)) return false;
+      game->event = side;
+      game->bag.mode = BAG_CLOSED;
+      if(game->field.player.flying) game->flags[4] |= 1;
+      return true;
+    }
     if(type == CARD_TAIL) {
       if(can_use_tail(battle)) game->bag.mode = BAG_TAIL;
       return true;
@@ -2061,11 +2128,24 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(!field->player.flying && game->building < 0) {
     const MapExit *gate = find_exit(field->player.position, game->exits.entries, game->exits.count);
     if(gate) {
-      Travel route = {.map=game->objects.map};
+      BattleField environment = battleFields[map];
+      Travel route = {.map=map,.saved=game->flightOrigin.savedMap,
+                      .preserveSaved=environment == NO_FIELD || environment == NAMEK_INTERIOR};
       take_exit(&route, gate, game->flags[19]);
       Facing facing = game->objects.map == 10 || route.map == 10 ? FACE_DOWN : field->player.facing;
       start = (Arrival){route.map, route.arrival, facing};
-      return arrive(game, start, -1);
+      if(!load_destination(game,start,-1)) return false;
+      /* $02:D844 retains the cave entrance through side rooms, then
+       * recovers the outdoor checkpoint on exiting the cave system. */
+      if(map < STORY_MAPS && route.map < STORY_MAPS) {
+        BattleField next = battleFields[route.map];
+        bool cave = next == NO_FIELD || next == NAMEK_INTERIOR;
+        game->flightOrigin.position = cave ? start.position : game->outdoorEntry;
+        game->flightOrigin.camera = cave ? field->camera.position : game->outdoorCamera;
+      }
+      game->flightOrigin.previousMap = route.previous;
+      game->flightOrigin.savedMap = route.saved;
+      return true;
     }
   }
   if(map == 24 && game->building < 0 && goku_reaches_frieza(at, game->flags))

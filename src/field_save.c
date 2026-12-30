@@ -124,6 +124,13 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
   put_point(progress+0xa6,game->field.camera.position);
   put_point(progress+0xaa,motion->position);
   progress[0xbc] = motion->flying | (motion->stopped<<5);
+  put_point(progress+0xc0,game->flightOrigin.position);
+  put_point(progress+0xc8,game->flightOrigin.camera);
+  progress[0xe5] = game->flightOrigin.previousMap;
+  progress[0xf0] = game->flightOrigin.savedMap;
+  put_point(progress+0xc4,game->outdoorEntry);
+  put_point(progress+0xcc,game->outdoorCamera);
+  progress[0xbf] = 1; /* Older portable saves lack a return point. */
   progress[0xe4] = training->sessionsLeft;
   extra.facing = motion->facing;
   extra.course = motion->course;
@@ -276,6 +283,18 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
   game->look = pending;
   FieldState *field = &game->field;
   field->camera.position = point(progress+0xa6);
+  if(progress[0xbf]) {
+    game->outdoorEntry = point(progress+0xc4);
+    game->outdoorCamera = point(progress+0xcc);
+    if(progress[0xe5] >= MAP_COUNT || progress[0xf0] >= MAP_COUNT) return false;
+    game->flightOrigin = (FieldReturn){.position=point(progress+0xc0),.camera=point(progress+0xc8),
+      .previousMap=progress[0xe5],.savedMap=progress[0xf0]};
+  } else {
+    game->outdoorEntry = start.position;
+    game->outdoorCamera = field->camera.position;
+    game->flightOrigin = (FieldReturn){.position=start.position,.camera=field->camera.position,
+      .previousMap=start.map,.savedMap=start.map};
+  }
   field->player.speed = point(extra.speed);
   field->player.course = extra.course;
   field->player.flying = progress[0xbc]&1;

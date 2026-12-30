@@ -3073,6 +3073,30 @@ gaps in a three-enemy formation.
 The portable prompt adds an English counter for queued skips. The
 original prompt timing remains approximate.
 
+### Flight card
+
+Item 22 starts event 72 at $01:EBA1. The bag closes and the party
+waits 32 ticks. Flag 32 skips takeoff when already flying. Path 13
+carries the party up six pixels at a time with the camera fixed. After
+the delay the player reloads the destination, lands, clears the flag
+and ends the side event. The player runs the original command list.
+The map reload is immediate and the script’s sound and transition
+timing still need verification.
+
+The outdoor checkpoint and the current cave entry are separate. The
+exit handler keeps the original entry map across the linked Namek
+caves. Approaching map 15 via map 12 sends the party to (1664, 1504)
+on map 12. Entering via map 19 instead sends them to (128, 480) on
+map 19. Room exits retain the outdoor point. Portable saves store the
+two positions and cameras at progress offsets $C0–CF, the preceding
+map at $E5 and the saved map at $F0. Saves without the $BF marker use
+their current location as the starting checkpoint.
+
+The CPU tests run the handler on the ground and in flight for each
+of 24 inventory positions. Field tests cover both Namek entrances,
+the Earth cave, an indoor departure, airborne use, battle restrictions,
+older saves and reloads before and after travel.
+
 ### Bubbles
 
 Bubbles (item 21) blocks five successful random encounter rolls. A

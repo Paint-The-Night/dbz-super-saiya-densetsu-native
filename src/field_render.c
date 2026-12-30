@@ -603,6 +603,13 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
     if(support_menu_traits(type, fighting, fighting ? battle->group : 0) & CARD_LOCKED)
       description = "NOT AVAILABLE HERE";
     else if(changes_hand(type)) action = draw_hand_item(&panel, game, type);
+    else if(type == CARD_FLIGHT) {
+      Arrival landing;
+      WorldPoint camera;
+      description = "FLIGHT   RETURN TO ENTRY POINT";
+      action = flight_destination(game,&landing,&camera) ? "Z FLY BACK   X RETURN" :
+                                                          "UNAVAILABLE   X RETURN";
+    }
     else if(type == CARD_BUBBLES) {
       description = "BUBBLES   SKIP 5 RANDOM FIGHTS";
       action = game->bubbles.rollsLeft ? "Z RESET EFFECT   X RETURN" : "Z USE   X RETURN";

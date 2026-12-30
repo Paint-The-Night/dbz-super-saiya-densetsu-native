@@ -156,6 +156,8 @@ typedef struct {
   FieldAppearance look;
   ActorPose poses[PLAYER_POSES];
   FieldState field;
+  FieldReturn flightOrigin;
+  WorldPoint outdoorEntry, outdoorCamera;
   FieldObjects objects;
   DialogueBook book;
   TextFont font;
@@ -205,6 +207,7 @@ static inline unsigned flight_art_frame(const FieldGame *game) {
 
 /* Keep the game in place for the entire session. */
 bool start_field_game(FieldGame *game);
+bool flight_destination(const FieldGame *game, Arrival *landing, WorldPoint *camera);
 bool save_field(const FieldGame *game, Battery *battery, unsigned slot);
 bool load_field(FieldGame *game, const Battery *battery, unsigned slot);
 bool load_saved_map(FieldGame *game, Arrival start);
