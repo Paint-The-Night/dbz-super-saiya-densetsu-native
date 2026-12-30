@@ -145,3 +145,151 @@ bodyChange:
     lda #0
     jmp $dd51
 .assert * = $05d306, error, "body change size changed"
+
+; Restore any prior exchange before checking the new target.
+.segment "CHANGE_CHECK"
+.org $05a2be
+.a8
+.i16
+checkBodyChange:
+    cmp #$4d
+    bne @next
+    lda $15f1
+    beq @group
+    ldx $15f2
+    lda $0b1b,x
+    pha
+    lda $145b
+    sta $0b1b,x
+    pla
+    sta $145b
+    ldy #0
+    lda #13
+    sta $10
+@swap:
+    lda $0b00,x
+    pha
+    lda $1440,y
+    sta $0b00,x
+    pla
+    sta $1440,y
+    inx
+    iny
+    dec $10
+    bpl @swap
+    stz $15f1
+@group:
+    lda $0ea3
+    cmp #81
+    bne @bag
+    lda #3
+    sta $14cc
+    sta $14cd
+    lda #1
+    sta $15f1
+@done:
+    rts
+@bag:
+    lda #24
+    jsl $1d8a85
+    beq @frog
+    lda $14cc
+    beq @done
+    lda $14cd
+    cmp #2
+    bcc @done
+    lda #1
+    sta $15f1
+    rts
+@frog:
+    jsl $1d8ab3
+    lda #$80
+    sta $15f1
+    stz $14cc
+    rts
+@next:
+.assert * = $05a332, error, "change check size changed"
+
+.segment "CHANGE_MESSAGE"
+.org $05a683
+bodyChangeMessage:
+    cmp #$4d
+    bne @next
+    lda $15f1
+    bpl @normal
+    jsl removeFighter
+    jsl $1d8583
+    lda #4
+    sta $b6
+    ldx #1
+    ldy #$014b
+    jmp $a907
+@normal:
+    lda $14cc
+    beq @show
+    lda $14cd
+    cmp #2
+    bcc @show
+    lda #2
+    sta $b6
+@show:
+    ldx #1
+    ldy #$3a04
+    jmp $a8e9
+@next:
+.assert * = $05a6ba, error, "change message size changed"
+
+.segment "REMOVE_FIGHTER"
+.org $05a9aa
+removeFighter:
+    lda #$83
+    cpy #$1400
+    bne @enemy
+    sta $153b
+    bra @clear
+@enemy:
+    sta $153c
+    jsl $1d8c33
+@clear:
+    lda $0000,y
+    and #$bf
+    sta $0000,y
+    lda #0
+    sta $0003,y
+    sta $0004,y
+    phy
+    lda #30
+    jsr $c98f
+    ply
+    cpy #$1440
+    bne @ally
+    lda $14ee
+    bne @done
+    dec $0ea0
+@done:
+    rtl
+@ally:
+    lda $0001,y
+    jsr $b572
+    jsr .loword(defeatMask)
+    lda $14d2
+    ora $00
+    sta $14d2
+    rtl
+defeatMask:
+    ldx #1
+    stx $00
+    dex
+@search:
+    cmp f:defeatOrder,x
+    beq @done
+    asl $00
+    inx
+    cpx #7
+    bcc @search
+    stz $00
+@done:
+    rts
+defeatOrder:
+    .byte 9,1,15,10,11,12,13
+.assert * = $05aa12, error, "remove fighter size changed"

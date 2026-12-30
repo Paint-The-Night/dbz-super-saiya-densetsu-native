@@ -2956,6 +2956,43 @@ static void test_hand_items(void) {
   }
 }
 
+static void test_frog_card(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  const unsigned groups[] = {79,80,104,105,81};
+  for(unsigned i = 0; i < 5; i++) {
+    CHECK(start_field_game(&game));
+    CHECK(start_field_battle(&game,groups[i]));
+    game.inventory = (SupportInventory){.count=4,
+      .cards={{CARD_STORY_FROG,200},{CARD_FROG,201},{8,202},{CARD_FROG,203}},
+      .wishes={0,0,1,0}};
+    Encounter *b = &game.battle.encounter;
+    unsigned slot = groups[i] == 81 ? 0 : 1;
+    b->phase = TAKING_TURNS;
+    Enemy *captain = &b->enemies.slots[slot];
+    captain->hp = 1;
+    b->round.allies[0].state = ALREADY_ACTED;
+    captain->card = (BattleCard){.suit=5,.attack=9,.defense=4};
+    b->round.enemies[slot] = (Initiative){.rating=200,.state=READY_TO_ACT,.card=captain->card};
+    b->heroes[0].power = captain->power+1;
+    Hero before = b->heroes[0];
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+    CHECK(render_field_game(&game,screen));
+    CHECK(game.battle.last.move.id == 0x2e && game.battle.last.actor.slot == slot);
+    if(groups[i] == 81) {
+      CHECK(b->phase == BODY_CHANGED && !game.battle.last.frogUsed && game.inventory.count == 4);
+      continue;
+    }
+    CHECK(game.battle.last.frogUsed && !game.battle.last.announcement);
+    CHECK(!memcmp(&b->heroes[0],&before,sizeof before));
+    CHECK(!b->enemies.slots[slot].present && !b->enemies.slots[slot].hp);
+    CHECK(b->phase == TAKING_TURNS && b->enemies.count == 1 && b->enemies.slots[2].present);
+    CHECK(game.inventory.count == 3 && game.inventory.cards[0].type == CARD_STORY_FROG);
+    CHECK(game.inventory.cards[1].type == 8 && game.inventory.wishes[1] == 1);
+    CHECK(game.inventory.cards[2].type == CARD_FROG && game.inventory.cards[2].attributes == 203);
+  }
+}
+
 static void test_radar_menu(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -6569,6 +6606,7 @@ int main(void) {
   test_falling_fighters();
   test_field_battles();
   test_hand_items();
+  test_frog_card();
   test_radar_menu();
   test_flight_card();
   test_bubbles_menu();

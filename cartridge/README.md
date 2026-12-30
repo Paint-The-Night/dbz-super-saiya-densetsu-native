@@ -225,9 +225,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:A03E–A055 | 02A03E–02A055 | 24 | Action costs by rate and random sample |
 | $05:A056–A135 | 02A056–02A135 | 224 | reactions.s, draw and plan a repeat action for either side |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
+| $05:A2BE–A331 | 02A2BE–02A331 | 116 | ginyu.s, restore a prior exchange and check the duel, Frog and hit |
 | $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
 | $05:A612–A657 | 02A612–02A657 | 70 | reactions.s, install Great Ape form and multiply battle power |
+| $05:A683–A6B9 | 02A683–02A6B9 | 55 | ginyu.s, dispatch Body Change and Frog messages |
 | $05:A87B–A8BC | 02A87B–02A8BC | 66 | reactions.s, apply Kaioken and Spirit Bomb charge effects |
+| $05:A9AA–AA11 | 02A9AA–02AA11 | 104 | ginyu.s, remove a fighter and update the enemy count or ally defeat mask |
 | $05:AA2A–AA83 | 02AA2A–02AA83 | 90 | reactions.s, start or continue a group attack |
 | $05:AA84–AB5F | 02AA84–02AB5F | 220 | reactions.s, select attack text and prepare Kaioken or Spirit Bomb |
 | $05:AB60–AC02 | 02AB60–02AC02 | 163 | reactions.s, boost base power, format the factor and check defender HP |
@@ -454,7 +457,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 23,333 bytes of assembled code and local tables, 60
+The output contains 23,608 bytes of assembled code and local tables, 60
 header and vector bytes, four checksum bytes and 716,729 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

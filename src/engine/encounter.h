@@ -121,6 +121,7 @@ typedef struct {
   unsigned diveWaits; /* Extra wait iterations before testing a heavy dive follow-up. */
   bool blockReactions;
   uint8_t frame;
+  bool frogAvailable;
 } TurnInput;
 
 typedef enum { VEGETA_NORMAL, VEGETA_REFUSES, VEGETA_FIRST, VEGETA_SHIELD } VegetaAction;
@@ -157,6 +158,7 @@ typedef struct {
   unsigned bolsteredSlot;
   bool followedUp, countered;
   DamageRoll reactionDamage;
+  bool frogUsed;
   HitResult reactionHit;
 } TurnResult;
 

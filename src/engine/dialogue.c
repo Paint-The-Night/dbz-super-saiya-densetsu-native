@@ -340,7 +340,7 @@ void capture_story_view(DialogueState *state, const FieldState *field) {
   state->camera = field->camera.position;
 }
 
-static unsigned find_card(const SupportInventory *inventory, unsigned type) {
+unsigned find_support_card(const SupportInventory *inventory, unsigned type) {
   for(unsigned i = 0; i < inventory->count; i++)
     if(inventory->cards[i].type == type) return i;
   return inventory->count;
@@ -348,7 +348,7 @@ static unsigned find_card(const SupportInventory *inventory, unsigned type) {
 
 static void remove_dragon_balls(SupportInventory *cards) {
   for(unsigned type = CARD_ONE_STAR; type <= CARD_SEVEN_STAR; type++) {
-    unsigned slot = find_card(cards, type);
+    unsigned slot = find_support_card(cards, type);
     if(slot < cards->count) discard_support_card(cards, slot);
   }
 }
@@ -361,7 +361,7 @@ void prepare_ginyu_force(uint8_t flags[32], unsigned gokuLevel, SupportInventory
 
 void set_landing_flags(uint8_t flags[32], const Hero heroes[ALLY_SLOTS],
                        const SupportInventory *cards) {
-  if(find_card(cards, CARD_DRAGON_RADAR) < cards->count) flags[0] = 1;
+  if(find_support_card(cards, CARD_DRAGON_RADAR) < cards->count) flags[0] = 1;
   for(unsigned i = 0; i < 5; i++) {
     const Hero *hero = &heroes[i];
     if(hero_available(hero)) flags[hero->path/8] |= 1u << (hero->path%8);
@@ -414,9 +414,9 @@ bool apply_story_condition(DialogueState *state, StoryCommand cue, uint8_t flags
   if(!cards || cards->count > SUPPORT_CAPACITY) return false;
   switch(cue.op) {
     case STORY_TRADE_PAIR:
-      if(find_card(cards, CARD_SCOUTER_A) < cards->count && find_card(cards, CARD_SCOUTER_B) < cards->count) {
-        discard_support_card(cards, find_card(cards, CARD_SCOUTER_A));
-        discard_support_card(cards, find_card(cards, CARD_SCOUTER_B));
+      if(find_support_card(cards, CARD_SCOUTER_A) < cards->count && find_support_card(cards, CARD_SCOUTER_B) < cards->count) {
+        discard_support_card(cards, find_support_card(cards, CARD_SCOUTER_A));
+        discard_support_card(cards, find_support_card(cards, CARD_SCOUTER_B));
         flags[2] |= 16;
       }
       break;
@@ -425,7 +425,7 @@ bool apply_story_condition(DialogueState *state, StoryCommand cue, uint8_t flags
       if(state->battleRound >= 6) flags[0] |= 1;
       break;
     case STORY_CHECK_CARD:
-      if(find_card(cards, cue.value) < cards->count) flags[0] |= 1;
+      if(find_support_card(cards, cue.value) < cards->count) flags[0] |= 1;
       else flags[0] &= ~1u;
       break;
     default: return false;
@@ -983,7 +983,7 @@ bool choose_story_room(DialogueState *view, StoryCursor *story, WorldPoint *play
 bool begin_fly_in(GroupScene *scene, StoryCast *cast, SupportInventory *cards, StoryCommand cue) {
   if(!scene || !cast || !cards || cards->count > SUPPORT_CAPACITY || cue.op != STORY_FLY_IN)
     return false;
-  unsigned slot = find_card(cards, cue.value);
+  unsigned slot = find_support_card(cards, cue.value);
   if(slot < cards->count) discard_support_card(cards, slot);
   cast->actors[0] = (SceneActor){.present=true,.kind=52,
     .motion={.position={1000,948},.facing=FACE_UP}};

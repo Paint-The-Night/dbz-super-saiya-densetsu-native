@@ -1209,6 +1209,15 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   };
   out->attackerType = type;
   out->defenderType = enemyActs ? hero->type : enemy->type;
+  /* $05:A30B checks the bag before checking accuracy or damage grade.
+   * The forced duel has already returned. The caster leaves the fight. */
+  if(enemyActs && out->move.id == 0x2e && input.frogAvailable) {
+    out->frogUsed = true;
+    out->hit.hp = hero->hp;
+    out->moreTargets = false;
+    enemy->hp = 0;
+    return finish_defeat(b,false,foe);
+  }
   out->announcement = attack_message(context,&b->tactics,context.group ? ALL_TARGETS : 0);
   if(out->move.id == 0x34) out->factor = b->boostFactor;
   /* Auto requests Kaioken before it checks Ki. When the replacement

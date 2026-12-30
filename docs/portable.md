@@ -2232,6 +2232,19 @@ forces Body Change in that state. The portable battle performs the
 exchange on the captain’s action. It uses a single result screen in
 place of the attack animation.
 
+In a rematch, Body Change automatically consumes the first battle
+Frog (card 24) in the bag. Ginyu leaves the fight and his target
+keeps their body and HP. The story Frog (card 32) has no effect.
+The forced duel bypasses the bag. At $05:A30B the bag check precedes
+both the score and grade tests, so even a miss uses the Frog.
+
+The CPU test covers 320 combinations of bag contents, duel state,
+score and grade. The field test supplies the bag and a Ki card to
+exercise the captain’s move selection in all four rematches. The
+normal acquisition route for card 24 is unconfirmed. The portable
+engine still lacks the temporary exchange and restoration when
+Body Change succeeds without a Frog in a rematch.
+
 The ROM test runs $05:D28D with 64 pairs of fighter records. The two
 bodies exchange type, level, power, HP and Ki including their limits.
 The hero in Ginyu’s body gets 10 HP. Ratings, experience and the

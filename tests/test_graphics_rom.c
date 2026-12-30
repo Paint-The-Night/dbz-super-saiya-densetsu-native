@@ -94,6 +94,7 @@ static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 static void run_with_a(unsigned entry, uint8_t value) {
   Cpu cpu = {.a=value, .read=read_byte, .write=write_byte, .idle=idle,
              .pc=(uint16_t)entry, .k=entry >> 16, .sp=0x1ff, .mf=true, .i=true};
+  if(entry == 0x05a683) cpu.y = 0x1440;
   if(entry == 0x05a612) cpu.y = 0x1400;
   if(entry == 0x00c120) cpu.x = ram[0x73]+256u*ram[0x74];
   if(entry == 0x05c8c5) cpu.y = ram[0x748]+256u*ram[0x749];
@@ -106,6 +107,12 @@ static void run_with_a(unsigned entry, uint8_t value) {
                       (entry == 0x05d3d6 && cpu.pc == 0xd3fd) ||
                       (entry == 0x05a612 && cpu.pc == 0xa64c))) return;
     if(entry == 0x03cf71 && cpu.k == 3 && cpu.pc == 0xace3) return;
+    if(entry == 0x05a2be && cpu.k == 5 && cpu.pc == 0x9000) return;
+    if(entry == 0x05a683 && cpu.k == 5) {
+      if(cpu.pc == 0xa9b9) cpu.pc += 4; /* Enemy graphics. */
+      if(cpu.pc == 0xa9d0) cpu.pc += 3; /* Wait 30 frames. */
+      if(cpu.pc == 0xa690) return; /* Portrait setup. */
+    }
     if(entry == 0x1af25e && cpu.k == 0x1a && cpu.pc == 0x9000) return;
     if(entry == 0x01dbdc && cpu.k == 1 && cpu.pc == 0xe60c) return; /* Skip HP panel DMA. */
     if(entry == 0x04d89d && cpu.k == 4 && cpu.pc == 0xd8db) return;
@@ -3687,11 +3694,53 @@ static void test_snake_way(void) {
   }
 }
 
+static void test_body_change(void) {
+  for(unsigned duel = 0; duel < 2; duel++)
+  for(unsigned mask = 0; mask < 8; mask++)
+  for(unsigned score = 0; score <= 3; score++)
+  for(unsigned grade = 0; grade <= 4; grade++) {
+    memset(ram,0,sizeof ram);
+    SupportInventory bag = {.count=3};
+    ram[0x1b2] = bag.count;
+    for(unsigned i = 0; i < bag.count; i++) {
+      unsigned type = mask & (1u << i) ? CARD_FROG : CARD_STORY_FROG;
+      bag.cards[i].type = ram[0x100+2*i] = type;
+      bag.cards[i].attributes = ram[0x101+2*i] = 200+i;
+      bag.wishes[i] = ram[0x2ba0+2*i] = i+1;
+    }
+    ram[0xea3] = duel ? 81 : 79;
+    ram[0x14cc] = score;
+    ram[0x14cd] = grade;
+    run_with_a(0x05a2be,0x4d);
+    unsigned frog = find_support_card(&bag,CARD_FROG);
+    bool used = !duel && frog < bag.count;
+    CHECK(ram[0x15f1] == (used ? 128 : duel || (score && grade >= 2)));
+    CHECK(ram[0x14cc] == (duel ? 3 : used ? 0 : score));
+    CHECK(ram[0x14cd] == (duel ? 3 : grade));
+    if(used) {
+      CHECK(discard_support_card(&bag,frog));
+      ram[0x1440] = 0xc0;
+      ram[0x1443] = ram[0x1444] = 1;
+      ram[0xea0] = 2;
+      run_with_a(0x05a683,0x4d);
+      CHECK(ram[0x1440] == 0x80 && !ram[0x1443] && !ram[0x1444] && ram[0xea0] == 1);
+    }
+    CHECK(ram[0x1b2] == bag.count);
+    for(unsigned i = 0; i < bag.count; i++) {
+      CHECK(bag.cards[i].type == ram[0x100+2*i]);
+      CHECK(bag.cards[i].attributes == ram[0x101+2*i]);
+      CHECK(bag.wishes[i] == ram[0x2ba0+2*i]);
+    }
+  }
+  memset(ram,0,sizeof ram);
+}
+
 int main(int argc, char **argv) {
   CHECK(argc == 2);
   size_t size;
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom);
+  test_body_change();
   test_pose_sheets();
   test_snake_way();
   for(unsigned i = 0; i < NARRATION_COUNT; i++) {

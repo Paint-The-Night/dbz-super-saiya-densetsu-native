@@ -295,7 +295,10 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
     health.power[i] = hero->power;
   }
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) health.opponents[i] = b->encounter.enemies.slots[i].hp;
+  unsigned frog = find_support_card(&game->inventory,CARD_FROG);
+  input.frogAvailable = frog < game->inventory.count;
   if(!play_turn(&b->encounter, &b->rng, input, &b->last)) return false;
+  if(b->last.frogUsed && !discard_support_card(&game->inventory,frog)) return false;
   /* On Namek the loss of either story lead ends the fight even
    * when a noncombatant such as Dende is still alive. */
   if(game->objects.map == 22 && game->building < 0) {

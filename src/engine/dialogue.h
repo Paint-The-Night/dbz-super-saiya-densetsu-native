@@ -49,6 +49,8 @@ void set_landing_flags(uint8_t flags[32], const Hero heroes[ALLY_SLOTS],
 SupportResult give_support_card(SupportInventory *inventory, const uint8_t attributes[SUPPORT_TYPES],
                                 unsigned type, unsigned scene);
 
+/* Returns inventory->count when absent. */
+unsigned find_support_card(const SupportInventory *inventory, unsigned type);
 bool discard_support_card(SupportInventory *inventory, unsigned slot);
 
 /* Borrow the party and inventory from the field. Only actions that use
