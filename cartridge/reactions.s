@@ -3847,3 +3847,113 @@ transform:
     rtl
 .assert * = $0386eb, error, "awakening stats size changed"
 .endscope
+
+; $05:D531. Change pose only when needed, then hold the script
+; cursor until the frame counter reaches the command duration.
+.segment "POSE_TIMER"
+.org $05d531
+.a8
+.i16
+.scope PoseTimer
+hold:
+    ldy $20
+    lda $05
+    cmp #37
+    bne @compare
+    lda $001b,y
+    cmp #6
+    php
+    lda #37
+    plp
+    bne @compare
+    lda #39
+@compare:
+    cmp $0021,y
+    beq @tick
+    ora #$80
+    sta $0021,y
+@tick:
+    jsr .loword(elapsed)
+    bcs @advance
+    rts
+@advance:
+    lda #2
+    jmp $dd51
+wait:
+    jsr .loword(elapsed)
+    bcs @advance
+    rts
+@advance:
+    lda #1
+    jmp $dd51
+elapsed:
+    ldy $20
+    lda $002b,y
+    inc
+    sta $002b,y
+    cmp $04
+    rts
+.assert * = $05d572, error, "pose timer size changed"
+.endscope
+
+.segment "CHANGE_APPEARANCE"
+.org $05d7ce
+.scope ChangeAppearance
+fighter:
+    ldy $20
+    lda $04
+    sta $0020,y
+    lda $0021,y
+    ora #$80
+    sta $0021,y
+    jsr $c07b
+    lda #1
+    jmp $ca8d
+overlay:
+    lda $04
+    ora #$80
+    sta $1481
+    sta $14a1
+    lda #1
+    jmp $ca8d
+pose:
+    ldy $20
+    lda $04
+    ora #$80
+    sta $0021,y
+    lda #1
+    jmp $ca8d
+.assert * = $05d802, error, "appearance size changed"
+.endscope
+
+.segment "CHANGE_PORTRAIT"
+.org $05d408
+changePortrait:
+    lda $04
+    bne @right
+    lda $1420
+    pha
+    lda $05
+    cmp #$fe
+    beq @left
+    sta $1420
+@left:
+    jsl $1d8583
+    pla
+    sta $1420
+    bra @done
+@right:
+    lda $1460
+    pha
+    lda $05
+    cmp #$fe
+    beq @draw
+    sta $1460
+@draw:
+    jsl $1d859b
+    pla
+    sta $1460
+@done:
+    lda #2
+    jmp $dd51
+.assert * = $05d43d, error, "portrait change size changed"

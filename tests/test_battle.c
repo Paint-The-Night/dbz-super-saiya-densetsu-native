@@ -125,8 +125,10 @@ static void test_fighter_poses(void) {
       if(size > largest) largest = size;
     }
   }
-  CHECK(slots == 847 && largest == 69 && layouts == 819);
-  CHECK(!fighter_pose_layout(SHEET_GOKU,37));
+  CHECK(slots == 847 && largest == 69 && layouts == 820);
+  const PoseLayout *face = fighter_pose_layout(SHEET_GOKU,37);
+  CHECK(pose_fits(face,44) && !pose_fits(face,43));
+  CHECK(face->count == 43 && pose_tile(face,10) == 10 && pose_tile(face,11) == 12);
   CHECK(!fighter_pose_layout(SHEET_COUNT,0));
   CHECK(!fighter_pose_layout(SHEET_NAIL,28));
   CHECK(fighter_pose_layout(SHEET_NAIL,3) == fighter_pose_layout(SHEET_PICCOLO,3));

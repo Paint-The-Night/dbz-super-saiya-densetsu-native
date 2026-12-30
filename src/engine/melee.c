@@ -307,7 +307,7 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking, bool
   for(unsigned slot = 0; slot < SHEET_SLOTS; slot++) {
     if(!needed[slot]) continue;
     const PoseLayout *layout = fighter_pose_layout(sheet,slot);
-    if(!layout || read_fighter_pose(sheet,slot,tiles,MAX_POSE_TILES) != layout->count) return false;
+    if(!pose_fits(layout,read_fighter_pose(sheet,slot,tiles,MAX_POSE_TILES))) return false;
   }
   return true;
 }
@@ -495,7 +495,7 @@ static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned 
   FighterSprite sprite = fighter_sprites[fighter];
   const PoseLayout *layout = fighter_pose_layout(sprite.sheet,slot);
   SpriteTile tiles[MAX_POSE_TILES];
-  if(!layout || read_fighter_pose(sprite.sheet,slot,tiles,MAX_POSE_TILES) != layout->count)
+  if(!pose_fits(layout,read_fighter_pose(sprite.sheet,slot,tiles,MAX_POSE_TILES)))
     return false;
   for(unsigned i = 0; i < layout->count; i++) {
     PoseOffset offset = layout->tiles[i];
@@ -506,7 +506,7 @@ static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned 
     if((top+(tumble ? 8 : 0) < 0 || (!top && slot == 11)) && y <= 0) continue;
     for(int v = 0; v < 8; v++)
       for(int u = 0; u < 8; u++) {
-        unsigned ink = tiles[i][tumble ? 7-v : v][flip ? 7-u : u];
+        unsigned ink = tiles[pose_tile(layout,i)][tumble ? 7-v : v][flip ? 7-u : u];
         if(!ink || x+u < 0 || x+u >= 256 || y+v < 1 || y+v >= 168) continue;
         unsigned column = reverse ? 255-x-u : x+u;
         if(columns & (1u << (column%4))) {
@@ -2020,27 +2020,6 @@ static void beam_backdrop(uint8_t screen[][256][3], unsigned tick, unsigned sky)
   }
 }
 
-/* Four rows of tiles, with the outer corners omitted below the hair. */
-static bool beam_face(uint8_t screen[][256][3], unsigned actor) {
-  FighterSprite sprite = fighter_sprites[actor];
-  SpriteTile tiles[44];
-  if(read_fighter_pose(sprite.sheet,37,tiles,44) != 44) return false;
-  static const unsigned widths[] = {12,10,8,14};
-  unsigned tile = 0;
-  for(unsigned row = 0; row < COUNT(widths); row++)
-    for(unsigned col = 0; col < widths[row]; col++, tile++) {
-      /* The top right tile is absent from the displayed sprite list. */
-      if(tile == 11) continue;
-      unsigned left = 128-4*widths[row]+8*col;
-      for(unsigned y = 0; y < 8; y++)
-        for(unsigned x = 0; x < 8; x++) {
-          unsigned ink = tiles[tile][y][x];
-          if(ink) color_pixel(screen[80+row*8+y][left+x],fighter_colors[sprite.colors][ink]);
-        }
-    }
-  return true;
-}
-
 static void beam_orb(uint8_t screen[][256][3], const ChaseTiles *tiles, unsigned age) {
   unsigned base = age >= 59 || (age+1)%8 < 4 ? 2 : 4;
   unsigned phase = age >= 59 ? 0 : (age+2)%3;
@@ -2063,7 +2042,7 @@ bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const Te
   if(tick >= BEAM_ENTRY && tick < BEAM_FLASH) {
     unsigned age = tick-BEAM_ENTRY;
     if(tick >= BEAM_CUTS+3 && tick < BEAM_RELEASE && (tick-BEAM_CUTS-3)%25 < 13) {
-      if(!beam_face(screen,panel.actor)) return false;
+      if(!paint_pose(screen,panel.actor,37,128,96,false,false,false,15)) return false;
     } else {
       int x = age < 53 ? 221-3*(int)age : tick < BEAM_CUTS+16 ? 62 : 64;
       int y = age < 53 ? 58+(3*age+1)/2 : tick < BEAM_CUTS+16 ? 138 : 137;
@@ -2087,6 +2066,45 @@ static void horizontal_lines(uint8_t screen[][256][3], const RushGradient *gradi
       color_pixel(screen[y][x],line ? gradient->streak : color);
     }
   }
+}
+
+/* $1E:BC70 alternates the sheet palette, dialogue portrait and face
+ * pose together. Each 8-frame hold is a separate script instruction. */
+#define FACE_PAIR {F_GOKU59,39,8}, {F_GOKU,37,8}
+const AwakeningPose awakening_cuts[AWAKENING_CUTS] = {
+  FACE_PAIR, FACE_PAIR, FACE_PAIR, FACE_PAIR, FACE_PAIR, FACE_PAIR,
+  {F_GOKU59,39,20}
+};
+#undef FACE_PAIR
+
+AwakeningPose awakening_pose(unsigned line, unsigned age) {
+  if(line == SUPER_SAIYAN) return (AwakeningPose){F_GOKU59,33,30};
+  if(line != SHOUT_FRIEZA) return (AwakeningPose){F_GOKU,23,30};
+  if(age < AWAKENING_HOLD) return (AwakeningPose){F_GOKU,37,AWAKENING_HOLD};
+  age -= AWAKENING_HOLD;
+  for(unsigned i = 0; i < AWAKENING_CUTS; i++) {
+    if(age < awakening_cuts[i].frames) return awakening_cuts[i];
+    age -= awakening_cuts[i].frames;
+  }
+  return awakening_cuts[AWAKENING_CUTS-1];
+}
+
+bool draw_awakening(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
+                    LandingStage stage, const TextFont *font, AwakeningSpeech speech, unsigned age) {
+  AwakeningPose pose = awakening_pose(speech.line,age);
+  if(speech.line == SHOUT_FRIEZA) {
+    horizontal_lines(screen,&rush_gradients[0],age*16,pose.fighter == F_GOKU,0);
+    /* Use the same four-row accent as the Kamehameha face cut-in. */
+    for(unsigned y = 80; y < 112; y++)
+      for(unsigned x = 0; x < 256; x++) {
+        RushStreak streak = rush_streaks[y/8];
+        if(y%8 != 3 || (x+age*16-streak.start*8)%256 >= streak.length*8u)
+          color_pixel(screen[y][x],0x17f);
+      }
+  } else if(!draw_retreat_view(screen,tiles,landing,stage,false,false)) return false;
+  unsigned y = speech.line < NO_FORGIVENESS ? 113 : 96;
+  if(!paint_pose(screen,pose.fighter,pose.pose,128,y,false,false,false,15)) return false;
+  return draw_awakening_panel(screen,font,speech,pose.fighter);
 }
 
 static void rush_backdrop(uint8_t screen[][256][3], unsigned tick, bool reverse, bool direct,

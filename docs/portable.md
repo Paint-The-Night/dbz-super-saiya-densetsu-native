@@ -1152,9 +1152,11 @@ engine reads these in drawing order as signed horizontal and vertical
 offsets from the fighter’s position. The two heavy hit sequences reflect
 these offsets vertically around the falling origin (128, 98) or horizontally
 around the cliff origin (122, 113). The graphics test compares the offsets
-with the ROM. Mixed layouts, explicit tile references and animation
-commands still need work. Some slots supply a different number of tiles
-than their layout uses, so the preview skips them.
+with the ROM. Goku’s face in slot 37 uses a mixed layout at $15:8727.
+The first eleven tiles form the hair. The next 32 positions reference
+tiles 12–43 explicitly. This skips tile 11, even though the sheet
+supplies 44 tiles. The formation preview and both battle close-ups
+share this layout. Other mixed layouts remain to be decoded.
 
 Grade-four basic hits can trigger a 97-frame camera dive before the
 follow-up. `src/engine/impact.c` selects a view from the current map,
@@ -2397,7 +2399,20 @@ The second name is a space when only one remains. The branch at
 $1E:BC43 repeats line 286 until the list is empty. The portable player
 shows the original Japanese lines 285–289 with portraits. Z advances
 a page and X skips the speech. The player applies the new stats at the
-start of the sequence and still omits the original animated effects.
+start of the sequence.
+
+On line 288, the camera cuts to Goku’s face. After a 30-frame hold,
+$1E:BC70 alternates Super Saiyan pose 39 and normal pose 37 six times
+at eight frames each, then holds pose 39 for twenty frames. The
+portrait switches with the pose. The final image stays up until the
+player advances to line 289 and pose 33. The cartridge builder uses
+the same thirteen entries as the player. The CPU test checks each
+hold against $05:D531 and the field test checks each displayed
+portrait without consuming battle randomness.
+
+The portable player uses the Namek battle landscape and the existing
+Kamehameha speed lines. Background scrolling, palette effects, sound
+and timing between pages have yet to be matched to a full capture.
 
 The CPU tests check all 105 fighter records, all 127 nonempty lists
 of fallen companions and 128 combinations of transformation conditions.

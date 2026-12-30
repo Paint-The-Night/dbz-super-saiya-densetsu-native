@@ -137,7 +137,6 @@ static void draw_card(BattleImage *image, const FieldGame *game, BattleCard card
 }
 
 static void describe_battle(const FieldBattle *b, char line[48]) {
-  if(b->awakening.line) { strcpy(line, "Z CONTINUE   X SKIP"); return; }
   const Encounter *battle = &b->encounter;
   const CommandMenu *menu = &battle->menu;
   if(b->failedEscape) { strcpy(line, "RUN FAILED   CARDS WEAKENED"); return; }
@@ -210,6 +209,9 @@ static void paint_panel(FieldScreen screen, const BattleImage *image, unsigned l
 static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
+  if(b->awakening.line)
+    return draw_awakening(screen,&game->pursuit.tiles,&b->landing,b->landingStage,&game->font,
+                          b->awakening,game->tick-b->attackStart);
   if(b->victory.count) {
     const VictorySequence *v = &b->victory;
     if(v->backdrop == SPLASH_VICTORY) {
@@ -341,7 +343,6 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
                        hero_name(&battle->heroes[t->actor.slot]);
     if(t->actor.side == ASSIST_TURN && classify_impact(t->score,t->damage) != DEAL_DAMAGE)
       strcpy(line,"YAJIROBE   MISS");
-    else if(t->rememberedAllies) strcpy(line,"GOKU BECOMES A SUPER SAIYAN");
     else if(t->frogUsed) strcpy(line, "GINYU CHANGES INTO A FROG");
     else if(t->move.id == 0x2e)
       strcpy(line, t->bodiesChanged ? "GINYU SWAPS BODIES" : "BODY CHANGE MISSES");
@@ -384,7 +385,6 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   }
   memset(screen, 0, sizeof(FieldScreen));
   paint_panel(screen, &image, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
-  if(b->awakening.line) return draw_awakening(screen,&game->font,b->awakening);
   /* Techniques currently share the result screen. Use the original
    * announcement in the card area while waiting for confirmation. */
   const TurnResult *t = &b->last;

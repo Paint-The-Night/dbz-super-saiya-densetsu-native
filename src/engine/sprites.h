@@ -307,13 +307,20 @@ enum {
 #define LAYOUT(name, ...) name,
 #include "pose_offsets.inc"
 #undef LAYOUT
+  POS_GOKU_37,
   POSE_LAYOUT_COUNT
 };
 typedef struct { int8_t x, y; } PoseOffset;
 typedef struct {
   unsigned count;
   PoseOffset tiles[MAX_POSE_TILES];
+  unsigned sequential;
+  const uint8_t *references; /* Explicit tile numbers after the sequential run. */
 } PoseLayout;
+static inline unsigned pose_tile(const PoseLayout *layout, unsigned i) {
+  return i < layout->sequential ? i : layout->references[i-layout->sequential];
+}
+bool pose_fits(const PoseLayout *layout, unsigned supplied);
 extern const PoseLayout pose_layouts[POSE_LAYOUT_COUNT];
 extern const uint16_t pose_indices[SHEET_COUNT][SHEET_SLOTS];
 const PoseLayout *fighter_pose_layout(unsigned sheet, unsigned slot);

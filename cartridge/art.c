@@ -131,23 +131,34 @@ size_t pack_sprite_sections(Section *sections) {
   }
   sections[count++] = section(0x158060,sizeof directory,directory);
 
-  /* Sequential layouts store the last tile first, as (y,x) pairs.
-   * Explicit tile numbers and mixed layouts are separate formats. */
-  static uint8_t positions[POSE_LAYOUT_COUNT][3+2*MAX_POSE_TILES];
+  /* Each run stores the last tile first. Explicit entries interleave
+   * the tile number between the two coordinates. */
+  static uint8_t positions[POSE_LAYOUT_COUNT][3+3*MAX_POSE_TILES];
   static uint8_t links[SHEET_COUNT][SHEET_SLOTS][2];
   for(unsigned i = 1; i < POSE_LAYOUT_COUNT; i++) {
     const PoseLayout *layout = &pose_layouts[i];
-    if(!layout->count || layout->count > MAX_POSE_TILES) return 0;
+    if(!layout->count || layout->count > MAX_POSE_TILES ||
+       layout->sequential > layout->count ||
+       (layout->sequential < layout->count && !layout->references)) return 0;
     uint8_t *bytes = positions[i];
-    bytes[0] = 0x82;
-    bytes[1] = layout->count-1;
-    for(unsigned j = 0; j < layout->count; j++) {
-      PoseOffset point = layout->tiles[layout->count-1-j];
-      bytes[2+2*j] = point.y;
-      bytes[3+2*j] = point.x;
+    size_t used = 0;
+    if(layout->sequential) {
+      bytes[used++] = 0x82;
+      bytes[used++] = layout->sequential-1;
     }
-    bytes[2+2*layout->count] = 0x80;
-    sections[count++] = section(offset_address[i],3+2*layout->count,bytes);
+    for(unsigned j = layout->sequential; j > 0; j--) {
+      PoseOffset point = layout->tiles[j-1];
+      bytes[used++] = point.y;
+      bytes[used++] = point.x;
+    }
+    for(unsigned j = layout->count; j > layout->sequential; j--) {
+      PoseOffset point = layout->tiles[j-1];
+      bytes[used++] = point.y;
+      bytes[used++] = pose_tile(layout,j-1);
+      bytes[used++] = point.x;
+    }
+    bytes[used++] = 0x80;
+    sections[count++] = section(offset_address[i],used,bytes);
   }
   for(unsigned i = 0; i < SHEET_COUNT; i++)
     for(unsigned j = 0; j < SHEET_SLOTS; j++) {

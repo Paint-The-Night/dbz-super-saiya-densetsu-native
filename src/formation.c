@@ -36,20 +36,20 @@ static bool show_opening_hand(BattleImage *image) {
 }
 
 /* A drawing can rely on tiles loaded by a previous animation step.
- * Only preview layouts that use exactly the supplied tile strip. */
+ * Only preview layouts that can be drawn from the supplied strip. */
 static bool show_action(BattleImage *image, unsigned fighter, unsigned slot) {
   FighterSprite sprite = fighter_sprites[fighter];
   const PoseLayout *layout = fighter_pose_layout(sprite.sheet,slot);
   if(!sprite.colors || !layout) return false;
   SpriteTile tiles[MAX_POSE_TILES];
-  if(read_fighter_pose(sprite.sheet,slot,tiles,MAX_POSE_TILES) != layout->count) return false;
+  if(!pose_fits(layout,read_fighter_pose(sprite.sheet,slot,tiles,MAX_POSE_TILES))) return false;
   for(unsigned i = 0; i < layout->count; i++) {
     int left = BATTLE_WIDTH/2+layout->tiles[i].x;
     int top = BATTLE_HEIGHT/2+layout->tiles[i].y;
     if(left < 0 || left+8 > BATTLE_WIDTH || top < 0 || top+8 > BATTLE_HEIGHT) return false;
     for(unsigned y = 0; y < 8; y++)
       for(unsigned x = 0; x < 8; x++) {
-        unsigned ink = tiles[i][y][x];
+        unsigned ink = tiles[pose_tile(layout,i)][y][x];
         if(ink) image->color[top+y][left+x] = fighter_colors[sprite.colors][ink];
       }
   }

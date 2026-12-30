@@ -320,6 +320,12 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
   b->resolved = b->last.actor.side != ROUND_OVER;
   b->attackStart = game->tick;
   if(b->last.rememberedAllies) {
+    const Terrain *map = &game->terrain.map;
+    WorldPoint at = game->field.player.position;
+    unsigned x = at.x/256, y = at.y/256;
+    unsigned page = x < map->width && y < map->height ? map->layout[y*map->width+x] : 0;
+    b->landingStage = landing_stage(input.surface == SEA_CELL ? NAMEK_WATER : NAMEK_LAND,page);
+    if(!load_chase_tiles(&game->pursuit.tiles) || !load_landing_tiles(&b->landing)) return false;
     b->awakening = (AwakeningSpeech){.line=ACCUSE_FRIEZA,.remaining=b->last.rememberedAllies};
     return true;
   }
@@ -579,7 +585,10 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   game->tick++;
   if(b->awakening.line) {
     if(controls.leave) b->awakening.line = 0;
-    else if(controls.interact) advance_awakening(&b->awakening);
+    else if(controls.interact) {
+      advance_awakening(&b->awakening);
+      b->attackStart = game->tick;
+    }
     if(b->awakening.line) return true;
     b->resolved = false;
     controls.interact = true;

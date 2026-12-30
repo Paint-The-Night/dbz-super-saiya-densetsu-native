@@ -124,10 +124,36 @@ const uint16_t fighter_sheets[SHEET_COUNT][SHEET_SLOTS] = {
 };
 
 const PoseLayout pose_layouts[POSE_LAYOUT_COUNT] = {
-#define LAYOUT(name, count, ...) [name] = {count, {__VA_ARGS__}},
+#define LAYOUT(name, count, ...) [name] = {count, {__VA_ARGS__}, count, NULL},
 #include "pose_offsets.inc"
 #undef LAYOUT
+  /* The face cut-in starts with eleven hair tiles. The remaining
+   * rows use explicit tile numbers and omit the twelfth hair tile. */
+  [POS_GOKU_37] = {
+    .count=43, .sequential=11,
+    .references=(const uint8_t[]){
+      12,13,14,15,16,17,18,19,20,21,
+      22,23,24,25,26,27,28,29,
+      30,31,32,33,34,35,36,37,38,39,40,41,42,43
+    },
+    .tiles={
+      {-48,-16},{-40,-16},{-32,-16},{-24,-16},{-16,-16},{-8,-16},
+      {0,-16},{8,-16},{16,-16},{24,-16},{32,-16},
+      {-40,-8},{-32,-8},{-24,-8},{-16,-8},{-8,-8},{0,-8},{8,-8},{16,-8},{24,-8},{32,-8},
+      {-32,0},{-24,0},{-16,0},{-8,0},{0,0},{8,0},{16,0},{24,0},
+      {-56,8},{-48,8},{-40,8},{-32,8},{-24,8},{-16,8},{-8,8},
+      {0,8},{8,8},{16,8},{24,8},{32,8},{40,8},{48,8}
+    }
+  }
 };
+
+bool pose_fits(const PoseLayout *layout, unsigned supplied) {
+  if(!layout || !supplied || supplied < layout->sequential) return false;
+  if(!layout->references) return supplied == layout->count;
+  for(unsigned i = layout->sequential; i < layout->count; i++)
+    if(pose_tile(layout,i) >= supplied) return false;
+  return true;
+}
 
 const uint16_t pose_indices[SHEET_COUNT][SHEET_SLOTS] = {
 #include "pose_layouts.inc"

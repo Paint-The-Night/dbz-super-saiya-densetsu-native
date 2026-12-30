@@ -637,8 +637,9 @@ the viewer. The cartridge verification target requires unmodified data.
 
 With `--action=N`, the first argument is a fighter ID and N is the slot
 on that fighter’s animation sheet. For example, slot 12 shows Goku kicking.
-The viewer accepts sequential layouts with exactly one position per
-supplied tile. It reports an error for slots it cannot draw independently.
+Slot 37 shows the face used for Kamehameha and the Super Saiyan
+transformation. The viewer reads sequential and explicit tile positions.
+It reports an error for slots it cannot draw independently.
 See [the sheet index](src/engine/fighter_sheets.inc), [tile blocks](src/engine/action_tiles.inc)
 and [relative positions](src/engine/pose_offsets.inc).
 
@@ -762,7 +763,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**741,434 bytes come from source.** The build copies 307,142 bytes from
+**741,831 bytes come from source.** The build copies 306,745 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

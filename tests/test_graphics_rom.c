@@ -3639,13 +3639,19 @@ static void test_pose_sheets(void) {
       if(layout) {
         source = pose_pointer(0xa8063+6*sheet)+2*slot;
         unsigned start = (source & ~32767u)+(pose_word(source)&32767);
-        CHECK(rom[start] == 0x82 && rom[start+1]+1u == layout->count);
-        for(unsigned i = 0; i < layout->count; i++) {
-          unsigned at = start+2*(layout->count-i);
+        CHECK(rom[start] == 0x82 && rom[start+1]+1u == layout->sequential);
+        for(unsigned i = 0; i < layout->sequential; i++) {
+          unsigned at = start+2*(layout->sequential-i);
           CHECK(rom[at] == (uint8_t)layout->tiles[i].y);
           CHECK(rom[at+1] == (uint8_t)layout->tiles[i].x);
         }
-        CHECK(rom[start+2+layout->count*2] == 0x80);
+        unsigned cursor = start+2+layout->sequential*2;
+        for(unsigned i = layout->count; i > layout->sequential; i--) {
+          CHECK(rom[cursor++] == (uint8_t)layout->tiles[i-1].y);
+          CHECK(rom[cursor++] == pose_tile(layout,i-1));
+          CHECK(rom[cursor++] == (uint8_t)layout->tiles[i-1].x);
+        }
+        CHECK(rom[cursor] == 0x80);
       }
       source = table + slot*3;
       unsigned list = pose_pointer(source), used = 0;

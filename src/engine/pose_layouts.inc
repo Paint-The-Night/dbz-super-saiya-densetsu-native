@@ -1,4 +1,4 @@
-/* Zero marks a slot without a simple sequential layout. */
+/* Zero marks a slot without a decoded layout. */
   [SHEET_GOKU] = {
     POS_GOKU_0, POS_GOKU_1, POS_GOKU_2, POS_GOKU_3,
     POS_GOKU_4, POS_GOKU_5, POS_GOKU_6, POS_GOKU_7,
@@ -9,7 +9,7 @@
     POS_GOKU_24, POS_GOKU_24, POS_GOKU_26, POS_GOKU_27,
     POS_GOKU_28, POS_GOKU_29, POS_GOKU_30, POS_GOKU_31,
     POS_GOKU_32, POS_GOKU_33, POS_GOKU_34, POS_GOKU_35,
-    POS_GOKU_36, 0, POS_GOKU_0, POS_GOKU_39,
+    POS_GOKU_36, POS_GOKU_37, POS_GOKU_0, POS_GOKU_39,
   },
   [SHEET_PICCOLO] = {
     POS_PICCOLO_0, POS_PICCOLO_1, POS_PICCOLO_2, POS_PICCOLO_3,

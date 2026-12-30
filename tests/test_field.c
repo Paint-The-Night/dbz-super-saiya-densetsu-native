@@ -2994,6 +2994,20 @@ static void test_awakening_speech(void) {
   for(unsigned i = 0; i < 6; i++) {
     AwakeningSpeech speech = game.battle.awakening;
     CHECK(speech.line == lines[i] && render_field_game(&game,screen));
+    if(speech.line == SHOUT_FRIEZA) {
+      static FieldScreen normal;
+      memcpy(normal,screen,sizeof normal);
+      for(unsigned tick = 1; tick <= 146; tick++) {
+        CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+        CHECK(render_field_game(&game,screen));
+        bool gold = tick >= 126 || (tick >= 30 && (tick-30)%16 < 8);
+        /* Compare the portrait separately from the animated backdrop. */
+        bool same = true;
+        for(unsigned y = 176; y < 208; y++)
+          if(memcmp(&screen[y][16],&normal[y][16],32*3)) same = false;
+        CHECK(same != gold);
+      }
+    }
     if(i == 1) CHECK(speech.first == F_GOHAN && speech.second == F_PICCOLO);
     if(i == 2) CHECK(speech.first == F_KRILLIN && speech.second == F_UNKNOWN82);
     CHECK(!memcmp(&game.battle.rng,&before,sizeof before));

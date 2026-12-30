@@ -101,6 +101,12 @@ bool accelerate_counter_message(MeleeScene *scene, unsigned tick);
 unsigned counter_duration(const MeleeScene *scene);
 bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                   const TextFont *font, const MeleeScene *scene, unsigned tick);
+enum { AWAKENING_CUTS = 13, AWAKENING_HOLD = 30 };
+typedef struct { uint8_t fighter, pose, frames; } AwakeningPose;
+extern const AwakeningPose awakening_cuts[AWAKENING_CUTS];
+AwakeningPose awakening_pose(unsigned line, unsigned age);
+bool draw_awakening(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
+                    LandingStage stage, const TextFont *font, AwakeningSpeech speech, unsigned age);
 bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
                        const LandingTiles *landing, const TextFont *font, LandingStage stage,
                        bool grounded, AttackPanel panel, unsigned tick, bool clearText, unsigned offset);

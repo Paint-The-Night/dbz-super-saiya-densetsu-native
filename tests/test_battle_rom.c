@@ -754,6 +754,7 @@ static void run_effect(unsigned pc, unsigned action, unsigned stop) {
              .k=5, .pc=pc, .a=action, .sp=0x1ff, .mf=true, .i=true};
   if(pc == 0xa9e2) cpu.y = 0x1400;
   for(unsigned i = 0; i < 600; i++) {
+    if(pc == 0xd531 && cpu.k == 5 && cpu.pc == 0xd555) return; /* Still holding. */
     if(cpu.k == 5 && (cpu.pc == stop ||
        (pc == 0xa7e5 && (cpu.pc == 0xa846 || cpu.pc == 0xa852)))) return;
     lakesnes_cpu_runOpcode(&cpu);
@@ -3367,6 +3368,34 @@ static void test_second_form_return(void) {
   }
 }
 
+static void test_awakening_poses(void) {
+  memset(ram,0,sizeof ram);
+  ram[0x21] = 0x14;
+  unsigned age = 0;
+  CHECK(rom[0xf3c6c] == 1 && rom[0xf3c6d] == AWAKENING_HOLD);
+  while(age < rom[0xf3c6d]) {
+    AwakeningPose pose = awakening_pose(SHOUT_FRIEZA,age++);
+    CHECK(pose.fighter == F_GOKU && pose.pose == 37);
+  }
+  for(unsigned at = 0xf3c70; at < 0xf3cd8; at += 8) {
+    CHECK(rom[at] == 0x44 && rom[at+2] == 0x4e && !rom[at+3] && rom[at+5] == 0x33);
+    ram[4] = rom[at+1];
+    run_effect(0xd7ce,0,0xd7dd); /* Stop at the sheet load. */
+    ram[4] = rom[at+6];
+    ram[5] = rom[at+7];
+    ram[0x1435] = 0;
+    for(unsigned frame = 0; frame < rom[at+6]; frame++) {
+      run_effect(0xd531,0,0xdd68);
+      AwakeningPose pose = awakening_pose(SHOUT_FRIEZA,age++);
+      CHECK(pose.fighter == ram[0x1420] && pose.fighter == rom[at+4]);
+      CHECK(pose.pose == (ram[0x1421]&127));
+      CHECK(ram[0x1435] == (frame+1 == rom[at+6] ? 3 : 0));
+    }
+  }
+  CHECK(age == 146 && awakening_pose(SHOUT_FRIEZA,age).fighter == F_GOKU59);
+  CHECK(awakening_pose(SUPER_SAIYAN,0).pose == rom[0xf3cea]);
+}
+
 static void test_awakening_names(void) {
   for(unsigned fighter = 0; fighter < REV1_ENEMIES; fighter++) {
     memset(ram,0,sizeof ram);
@@ -3833,6 +3862,7 @@ int main(int argc, char **argv) {
   test_goku_return_time();
   test_namek_return();
   test_ginyu_arrival();
+  test_awakening_poses();
   test_awakening_names();
   test_super_saiyan();
   test_ending_cast();

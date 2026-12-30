@@ -33,6 +33,7 @@ static const unsigned offset_address[POSE_LAYOUT_COUNT] = {
   [POS_GOKU_34] = 0x15881d,
   [POS_GOKU_35] = 0x1587a0,
   [POS_GOKU_36] = 0x1588e1,
+  [POS_GOKU_37] = 0x158727,
   [POS_GOKU_39] = 0x1586d0,
   [POS_PICCOLO_0] = 0x15898a,
   [POS_PICCOLO_1] = 0x1589b3,

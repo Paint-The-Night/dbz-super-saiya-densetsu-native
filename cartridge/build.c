@@ -1,4 +1,5 @@
 #include "engine/radar.h"
+#include "engine/melee.h"
 #include "engine/ending.h"
 #include "engine/combat.h"
 #include "engine/roster.h"
@@ -210,6 +211,13 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     basic_lines[2*i+1] = basic_attack_line(attack_conditions[i],true,KEEP_LINE);
   }
   basic_lines[sizeof basic_lines-1] = KEEP_LINE;
+  /* Set the fighter, update the left portrait, then hold the pose. */
+  uint8_t closeups[AWAKENING_CUTS][8];
+  for(unsigned i = 0; i < AWAKENING_CUTS; i++) {
+    AwakeningPose cut = awakening_cuts[i];
+    const uint8_t commands[] = {0x44,cut.fighter, 0x4e,0,cut.fighter, 0x33,cut.frames,cut.pose};
+    memcpy(closeups[i],commands,sizeof commands);
+  }
   uint8_t powerSteps[2*POWER_STEPS];
   for(unsigned i = 0; i < POWER_STEPS; i++) put_word(powerSteps+2*i,power_steps[i]);
   uint8_t enemyColumns[ENEMY_SLOTS], enemyOffsets[2*ENEMY_SLOTS];
@@ -411,6 +419,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2c45f, 0x09, NULL},
     {0x2c93a, 0x21, NULL},
     {0x2d28d, 0x79, NULL},
+    {0x2d408, 0x35, NULL},
+    {0x2d531, 0x41, NULL},
+    {0x2d7ce, 0x34, NULL},
     {0x2d8db, 0x32, NULL},
     {0x36969, 0x16b, NULL},
     {0x66be6, radarSize, radarArt},
@@ -433,7 +444,8 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe8e0b, sizeof basic_lines, basic_lines},
     {0xe8e3a, sizeof technique_lines, technique_lines},
     {0xe8e7b, sizeof profiles.boosts, profiles.boosts},
-    {0xe934e, sizeof card_drops, (const uint8_t *)card_drops}
+    {0xe934e, sizeof card_drops, (const uint8_t *)card_drops},
+    {0xf3c70, sizeof closeups, closeups[0]}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
   Section sections[FIXED_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS];
