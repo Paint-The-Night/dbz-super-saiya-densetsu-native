@@ -269,7 +269,7 @@ const uint8_t defense_symbols[8][4] = {
   {188, 189, 204, 205},
   {190, 191, 206, 207},
 };
-const SuitSymbol suit_symbols[7] = {
+const SuitSymbol suit_symbols[8] = {
   {{244, 245, 258, 259}, 0},
   {{248, 249, 262, 263}, 0},
   {{242, 243, 256, 257}, 0},
@@ -277,6 +277,7 @@ const SuitSymbol suit_symbols[7] = {
   {{250, 251, 264, 265}, 3},
   {{240, 241, 301, 302}, 0},
   {{252, 253, 266, 267}, 6},
+  {{285, 286, 287, 288}, 6}, /* Wild suit uses layout $43 at $02:DFBF. */
 };
 const uint8_t card_frame[6][4] = {
   {3, 3, 148, 149},
@@ -289,7 +290,7 @@ const uint8_t card_frame[6][4] = {
 
 bool battle_card_tiles(uint16_t tiles[6][4], BattleCard card) {
   if(!tiles || !card.attack || card.attack > 8 || !card.defense ||
-     card.defense > 8 || card.suit > 6) return false;
+     card.defense > 8 || card.suit > 7) return false;
   const SuitSymbol *suit = &suit_symbols[card.suit];
   for(unsigned y = 0; y < 6; y++)
     for(unsigned x = 0; x < 4; x++) tiles[y][x] = 0x2c00 | card_frame[y][x];

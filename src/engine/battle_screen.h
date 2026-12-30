@@ -10,7 +10,7 @@ typedef struct { uint16_t tiles[4]; uint8_t palette; } SuitSymbol;
 extern const SkyCell sky_map[32][32];
 extern const uint16_t sky_colors[2][16], text_colors[8][4];
 extern const uint8_t attack_symbols[8][4], defense_symbols[8][4], card_frame[6][4];
-extern const SuitSymbol suit_symbols[7];
+extern const SuitSymbol suit_symbols[8];
 
 extern const uint16_t road_colors[2][8];
 bool load_snake_way(uint8_t road[11][8][8], uint8_t goku[17][8][8]);

@@ -495,6 +495,8 @@ static const char *card_description(unsigned type) {
     case MAX_ATTACK_CARD: return "SET ATTACK TO 8";
     case MAX_DEFENSE_CARD: return "SET DEFENSE TO 8";
     case TECHNIQUE_CARD: return "CHANGE SUIT TO TECHNIQUE";
+    case CARD_TURTLE: return "SWAP ATTACK AND DEFENSE ON ALL CARDS";
+    case CARD_GOKU: return "CHANGE ONE CARD TO 8/8 WILD";
     case REDRAW_CARD: return "REDRAW ALL FIVE CARDS";
     case FULL_HP_CARD: return "RESTORE ALL HP";
     case HP_50_CARD: return "RESTORE 50 HP";
@@ -520,12 +522,14 @@ static const char *draw_hand_item(BattleImage *panel, const FieldGame *game, uns
       box(panel, x, 6, 32, 48, CREAM);
       box(panel, x+2, 8, 28, 44, RED);
     } else {
-      bool selected = (picking || changing) && (type == REDRAW_CARD || i == game->bag.change.slot);
+      bool selected = (picking || changing) && (type == REDRAW_CARD || (picking && type == CARD_TURTLE) ||
+                                                i == game->bag.change.slot);
       draw_card(panel, game, hand->cards[i], x, 6, selected);
     }
   }
   if(changing) return "APPLYING CARD";
   if(!available) return "NO VALID TARGET   X RETURN";
+  if(type == CARD_TURTLE) return picking ? "Z SWAP ALL   X BACK" : "Z REVIEW HAND   X RETURN";
   if(!picking) return type == REDRAW_CARD ? "Z REVIEW HAND   X RETURN" : "Z CHOOSE CARD   X RETURN";
   return type == REDRAW_CARD ? "Z REDRAW   X BACK" : "ARROWS SELECT CARD   Z USE   X BACK";
 }
@@ -559,12 +563,15 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   bool choosing = game->bag.mode != BAG_BROWSE;
   BattleImage panel;
   box(&panel, 0, 0, FIELD_WIDTH, 94, NAVY);
-  bool highlight = choosing && game->bag.mode != BAG_PARTY;
+  bool highlight = choosing && game->bag.mode != BAG_PARTY && game->bag.mode != BAG_BUBBLES;
   draw_party(&panel, &game->battle, heroes, highlight ? game->bag.hero : ALLY_SLOTS);
   char power[40];
   const char *description = "NO SUPPORT CARDS";
   const char *action = "X RETURN";
-  if(cards->count) {
+  if(game->bag.mode == BAG_BUBBLES) {
+    description = "BUBBLES WILL SKIP 5 RANDOM FIGHTS";
+    action = "Z RETURN";
+  } else if(cards->count) {
     ConversationView view = {0};
     if(!draw_card_offer(&view.page, game->cardNames.names, cards, slot)) return false;
     view.page.tiles[4+2*(slot%6/2)][7+9*(slot%2)] = 0x2927;
@@ -574,7 +581,11 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
     bool fighting = battle->phase != NO_BATTLE;
     if(support_menu_traits(type, fighting, fighting ? battle->group : 0) & CARD_LOCKED)
       description = "NOT AVAILABLE HERE";
-    else if(type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) action = draw_hand_item(&panel, game, type);
+    else if(changes_hand(type)) action = draw_hand_item(&panel, game, type);
+    else if(type == CARD_BUBBLES) {
+      description = "BUBBLES   SKIP 5 RANDOM FIGHTS";
+      action = game->bubbles.rollsLeft ? "Z RESET EFFECT   X RETURN" : "Z USE   X RETURN";
+    }
     else if(type == CARD_PORUNGA) {
       const WishEffect *wish = &game->bag.wish;
       if(game->bag.mode == BAG_WISH) {

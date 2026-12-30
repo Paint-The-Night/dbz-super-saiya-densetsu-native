@@ -36,6 +36,8 @@ bool can_change_hand(const PlayerHand *hand, unsigned type, unsigned slot) {
     case MAX_ATTACK_CARD: return card.attack != 8;
     case MAX_DEFENSE_CARD: return card.defense != 8;
     case TECHNIQUE_CARD: return card.suit != 5;
+    case CARD_GOKU: return card.attack != 8 || card.defense != 8 || card.suit != 7;
+    case CARD_TURTLE:
     case REDRAW_CARD: return true;
     default: return false;
   }
@@ -49,6 +51,19 @@ bool hand_card_hidden(const HandChange *change, unsigned slot) {
 
 bool tick_hand_change(HandChange *change, PlayerHand *hand, const PlayerDeck *deck,
                       RandomStreams *rng, uint8_t phase) {
+  if(change->type == CARD_TURTLE) {
+    /* $01:EC51 swaps one pair, then holds it for 32 updates. */
+    if(change->slot >= HAND_SIZE) return true;
+    if(++change->elapsed == 96) {
+      BattleCard *card = &hand->cards[change->slot];
+      uint8_t attack = card->attack;
+      card->attack = card->defense;
+      card->defense = attack;
+    }
+    if(change->elapsed < 128) return false;
+    change->elapsed = 0;
+    return ++change->slot == HAND_SIZE;
+  }
   /* The redraw hides each card in turn, pauses, then reveals the new
    * hand in the same order. Targeted changes hold the result for 96 ticks. */
   unsigned delay = change->type == MAX_ATTACK_CARD ? 128 : 96;
@@ -60,6 +75,7 @@ bool tick_hand_change(HandChange *change, PlayerHand *hand, const PlayerDeck *de
       case MAX_ATTACK_CARD: card->attack = 8; break;
       case MAX_DEFENSE_CARD: card->defense = 8; break;
       case TECHNIQUE_CARD: card->suit = 5; break;
+      case CARD_GOKU: *card = (BattleCard){8,8,7}; break;
       case REDRAW_CARD:
         hand->count = 0;
         refill_hand(hand, deck, rng, phase);

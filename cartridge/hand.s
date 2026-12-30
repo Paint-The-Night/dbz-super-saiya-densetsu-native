@@ -290,13 +290,29 @@ done:
 .assert * = $01e01b, error, "Grandpa card handler size changed"
 
 .segment "CARD_PROMPT"
-.org $01eb8a
+.org $01eb73
+    lda $073c
+    jsr $bf44
+    .word .loword(startBubbles), .loword(acknowledgeBubbles), $ddcf
+startBubbles:
+    lda #$80
+    sta $01be
+    lda #15
+    jsl $01be70
 openCardPrompt:
     lda $073b
     ora #$40
     sta $073b
     inc $073c
     rtl
+acknowledgeBubbles:
+    lda $47
+    bpl @wait
+    inc $073c
+    stz $0d6a
+@wait:
+    rtl
+.assert * = $01eba1, error, "Bubbles card size changed"
 
 ; Reset only Grandpa on a fresh round. The remaining restrictions
 ; depend on the encounter or on story flags.
@@ -399,3 +415,190 @@ waitKey:
     rtl
 .endscope
 .assert * = $01e0b7, error, "Launch handler size changed"
+
+; Counterparts of tick_hand_change in engine/battle.c.
+.scope HandItems
+phase = $073c
+timer = $073e
+hold = $073f
+target = $0748
+cursor = $0d62
+attack = $0143
+defense = $0144
+suit = $0145
+.segment "HAND_ITEMS"
+.org $01e0b7
+.a8
+.i16
+    lda phase
+    jsr $bf44
+    .word .loword(maxAttack), .loword(reveal), $ddcf
+reveal:
+    lda #96
+delay:
+    sta $00
+    inc hold
+    lda hold
+    cmp $00
+    bcc @wait
+    inc phase
+    lda #0
+    sta hold
+@wait:
+    rtl
+
+.macro upgrade flag, duration, attribute, value
+.local done
+    lda #flag
+    sta $074a
+    jsl $01f165
+    bcc done
+    lda #duration
+    jsl $01f150
+    lda timer
+    bne done
+    ldy target
+    lda #value
+    sta attribute,y
+done:
+    rtl
+.endmacro
+maxAttack:
+    upgrade $20, 128, attack, 8
+    lda phase
+    jsr $bf44
+    .word .loword(maxDefense), .loword(reveal), $ddcf
+maxDefense:
+    upgrade $10, 96, defense, 8
+    lda phase
+    jsr $bf44
+    .word .loword(technique), .loword(reveal), $ddcf
+technique:
+    upgrade $08, 96, suit, 5
+
+    lda phase
+    jsr $bf44
+    .word .loword(hide), .loword(pause), .loword(show), .loword(pause), $ddcf
+pause:
+    lda #32
+    jmp $f150
+hide:
+    lda #16
+    jsl $01f150
+    bne @wait
+    stz phase
+    inc cursor
+    lda cursor
+    cmp #6
+    bcs @redraw
+    ldy target
+    lda $0140,y
+    ora #$40
+    sta $0140,y
+    rep #$20
+    tya
+    tax
+    sep #$20
+    jsl $01c18a
+    jsl $01b67a
+@wait:
+    rtl
+@redraw:
+    stz cursor
+    jsl $01c236
+    inc phase
+    rtl
+show:
+    lda #16
+    jsl $01f150
+    bne @wait
+    lda #2
+    sta phase
+    inc cursor
+    lda cursor
+    cmp #6
+    bcs @finish
+    ldy target
+    lda $0140,y
+    and #$bf
+    sta $0140,y
+    rep #$20
+    tya
+    tax
+    sep #$20
+    jsl $01c18a
+    jsl $01b67a
+@wait:
+    rtl
+@finish:
+    inc phase
+    rtl
+.assert * = $01e1d3, error, "Hand upgrades size changed"
+
+.segment "TURTLE"
+.org $01ec51
+    lda phase
+    jsr $bf44
+    .word .loword(swap), .loword(next), $ddcf
+swap:
+    lda #96
+    jsl $01f150
+    lda timer
+    bne @wait
+    ldy target
+    lda defense,y
+    sta $00
+    lda attack,y
+    sta defense,y
+    lda $00
+    sta attack,y
+@wait:
+    rtl
+next:
+    lda #32
+    jsl delay
+    lda hold
+    bne @wait
+    stz phase
+    inc cursor
+    lda cursor
+    cmp #5
+    bcc @wait
+    stz cursor
+    lda #2
+    sta phase
+@wait:
+    rtl
+.assert * = $01ec9d, error, "Turtle size changed"
+
+.segment "GOKU_CARD"
+.org $01eced
+    lda phase
+    jsr $bf44
+    .word .loword(wild), .loword(reveal), $ddcf
+wild:
+    ldx target
+    lda #8
+    cmp attack,x
+    bne @apply
+    cmp defense,x
+    bne @apply
+    lda suit,x
+    cmp #7
+    bne @apply
+    jmp $f1ad
+@apply:
+    lda #96
+    jsl $01f150
+    lda timer
+    bne @wait
+    ldy target
+    lda #7
+    sta suit,y
+    lda #8
+    sta attack,y
+    sta defense,y
+@wait:
+    rtl
+.assert * = $01ed2e, error, "Goku card size changed"
+.endscope

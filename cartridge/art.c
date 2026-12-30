@@ -204,6 +204,11 @@ bool pack_screen_sections(Section sections[SCREEN_SECTIONS]) {
   }
   card_header(p, 4, 6);
   memcpy(p+4, card_frame, sizeof card_frame);
+  static uint8_t wild[12];
+  card_header(wild, 2, 2);
+  for(unsigned j = 0; j < 4; j++)
+    write16(wild+4+2*j, 0x2000 | suit_symbols[7].palette<<10 | suit_symbols[7].tiles[j]);
+  sections[6] = section(0x02dfbf, sizeof wild, wild);
   sections[0] = section(0x02dc62, sizeof cards, cards);
   sections[1] = section(0x088000, fontSize, fontData);
   sections[2] = section(0x08dd44, sizeof textColors, textColors);

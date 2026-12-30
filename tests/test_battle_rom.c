@@ -59,7 +59,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
 static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 
 static CommandStep prompt;
-static bool missingFamily;
+static bool missingFamily, encounterBlocked;
 static void run_with_x(unsigned routine, uint16_t x) {
   entry = routine;
   /* Keep the native stack out of the saved progress page. */
@@ -159,6 +159,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
     if(entry == 0x01df13 && pc == 0x01df9a) return; /* Rejection message. */
     if(entry == 0x01f4b6 && pc == 0x01f525) return;
     if(cpu.sp == stack && read_byte(NULL, pc) == 0x6b) {
+      if(entry == 0x02d289) encounterBlocked = cpu.c;
       if(entry == 0x0387d6)
         CHECK(cpu.c == can_use_technique(&check.assets.moves[type], ram[0x1e] + 256u*ram[0x1f]));
       return;
@@ -3401,6 +3402,31 @@ static void test_encounter_limits(void) {
     }
 }
 
+static void test_bubbles(void) {
+  for(unsigned map = 0; map <= 24; map++) {
+    memset(ram,0,sizeof ram);
+    ram[0x1a0] = map;
+    ram[0x170] = ram[0x183] = 1;
+    ram[0x1b0] = 5; /* Maps 22 and 24 would normally force a story event. */
+    ram[0x1be] = 0x83;
+    run(0x01eb73);
+    CHECK(ram[0x1be] == 0x80 && ram[0x73c] == 1);
+    BubblesEffect effect = {2};
+    use_bubbles(&effect);
+    for(unsigned i = 0; i < 6; i++) {
+      run(0x02d289);
+      BubblesResult result = check_bubbles(&effect);
+      CHECK(!ram[0x1d8] && !ram[0x1b1]);
+      CHECK(result == (encounterBlocked ? SKIP_FIGHT : ORDINARY_FIGHT));
+      CHECK(effect.rollsLeft == (ram[0x1be] ? 0x86-ram[0x1be] : 0));
+    }
+    CHECK(check_bubbles(&effect) == NORMAL_ROLL);
+    run(0x02d289);
+    CHECK(encounterBlocked == (map == 22 || map == 24));
+    CHECK(ram[0x1d8] == (map == 22 ? 66 : map == 24 ? 61 : 0));
+  }
+}
+
 static void test_frieza_encounters(void) {
   static const WorldPoint island[] = {
     {2047,2688},{2048,2688},{2303,2688},{2304,2688},
@@ -3676,6 +3702,7 @@ int main(int argc, char **argv) {
   test_ending_cast();
   test_battery();
   test_encounter_limits();
+  test_bubbles();
   test_frieza_encounters();
   test_frieza_arrival();
   test_second_form_return();

@@ -46,11 +46,13 @@ static void test_field_saves(void) {
   for(unsigned slot = 0; slot < SAVE_SLOTS; slot++) {
     game.balance = 111*slot+8;
     game.battle.party.heroes[0].hp = 20+slot;
+    game.battle.party.hand.cards[slot] = (BattleCard){8,8,7};
     CHECK(save_field(&game,&battery,slot));
   }
   for(unsigned slot = 0; slot < SAVE_SLOTS; slot++) {
     CHECK(load_field(&game,&battery,slot));
     CHECK(game.balance == 111*slot+8 && game.battle.party.heroes[0].hp == 20+slot);
+    CHECK(game.battle.party.hand.cards[slot].suit == 7);
   }
   battery.bytes[0x100] ^= 1;
   CHECK(load_field(&game,&battery,0) && game.balance == 8);
@@ -2889,15 +2891,23 @@ static void test_hand_items(void) {
   FieldControls back = {.direction=FACE_NONE,.leave=true};
   FieldControls right = {.direction=FACE_RIGHT};
   for(unsigned fighting = 0; fighting < 2; fighting++) {
-    for(unsigned type = MAX_ATTACK_CARD; type <= REDRAW_CARD; type++) {
+    for(unsigned type = 0; type < SUPPORT_TYPES; type++) {
+      if(!changes_hand(type)) continue;
       CHECK(start_field_game(&game));
-      game.inventory = (SupportInventory){.count=2,.cards={{type,208},{25,210}}};
+      game.inventory = (SupportInventory){.count=2,.cards={{type,support_attributes[type]},{25,210}}};
       PlayerHand *field = &game.battle.party.hand;
       for(unsigned i = 0; i < HAND_SIZE; i++) field->cards[i] = (BattleCard){8,8,5};
       if(fighting) CHECK(start_field_battle(&game, 0));
       PlayerHand *hand = fighting ? &game.battle.encounter.hand : field;
       CHECK(step_field_game(&game, open) && game.bag.mode == BAG_BROWSE);
-      if(type != REDRAW_CARD) {
+      if(type == CARD_GOKU) {
+        if(!fighting) {
+          CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BROWSE);
+          continue;
+        }
+        for(unsigned i = 0; i < HAND_SIZE; i++) hand->cards[i].suit = 7;
+      }
+      if(!affects_whole_hand(type)) {
         CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_BROWSE);
         CHECK(game.inventory.count == 2);
       }
@@ -2906,15 +2916,24 @@ static void test_hand_items(void) {
       CHECK(step_field_game(&game, back) && game.bag.mode == BAG_BROWSE);
       CHECK(game.inventory.count == 2);
       CHECK(step_field_game(&game, confirm) && step_field_game(&game, right));
-      CHECK(game.bag.change.slot == (type == REDRAW_CARD ? 0u : 4u));
+      CHECK(game.bag.change.slot == (affects_whole_hand(type) ? 0u : 4u));
       CHECK(step_field_game(&game, confirm) && game.bag.mode == BAG_CHANGING_HAND);
       for(unsigned i = 0; game.bag.mode == BAG_CHANGING_HAND; i++) {
-        CHECK(i < 256 && game.inventory.count == 2);
+        CHECK(i < 640 && game.inventory.count == 2);
         if(i%16 == 0) CHECK(render_field_game(&game, screen));
         CHECK(step_field_game(&game, back));
       }
       CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == 25);
-      if(type == REDRAW_CARD) {
+      if(type == CARD_TURTLE) {
+        check_card(hand->cards[1], (BattleCard){2,1,3});
+        check_card(hand->cards[4], (BattleCard){2,1,3});
+      } else if(type == CARD_GOKU) {
+        check_card(hand->cards[1], (BattleCard){1,2,3});
+        check_card(hand->cards[4], (BattleCard){8,8,7});
+        uint16_t tiles[6][4];
+        CHECK(battle_card_tiles(tiles,hand->cards[4]));
+        CHECK(tiles[2][1] == 0x391d && tiles[3][2] == 0x3920);
+      } else if(type == REDRAW_CARD) {
         CHECK(hand->count == HAND_SIZE);
         CHECK(hand->cards[0].attack != 8 || hand->cards[0].defense != 8 || hand->cards[0].suit != 5);
       } else {
@@ -2931,6 +2950,39 @@ static void test_hand_items(void) {
         for(unsigned i = 0; i < HAND_SIZE; i++)
           check_card(game.battle.encounter.hand.cards[i], hand->cards[i]);
       }
+    }
+  }
+}
+
+static void test_bubbles_menu(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  CHECK(start_field_game(&game));
+  game.inventory = (SupportInventory){0};
+  CHECK(give_support_card(&game.inventory,support_attributes,CARD_BUBBLES,0) == SUPPORT_ADDED);
+  CHECK(step_field_game(&game,open) && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BUBBLES);
+  CHECK(!game.inventory.count && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && game.bag.mode == BAG_BUBBLES);
+  CHECK(step_field_game(&game,confirm) && step_field_game(&game,back));
+  CHECK(game.bag.mode == BAG_CLOSED && game.bubbles.rollsLeft == 6);
+  for(unsigned roll = 0; roll < 6; roll++) {
+    game.field.clock = (EncounterClock){15,0};
+    game.tick = 1;
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+    CHECK(game.bubbles.rollsLeft == 6-roll);
+    game.tick = 1;
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}));
+    CHECK(game.bubbles.rollsLeft == 5-roll);
+    CHECK((game.battle.encounter.phase == NO_BATTLE) == (roll < 5));
+    if(roll == 2) {
+      CHECK(save_field(&game,&battery,0));
+      game.bubbles.rollsLeft = 0;
+      CHECK(load_field(&game,&battery,0) && game.bubbles.rollsLeft == 3);
     }
   }
 }
@@ -6220,6 +6272,7 @@ int main(void) {
   test_falling_fighters();
   test_field_battles();
   test_hand_items();
+  test_bubbles_menu();
   test_porunga_menu();
   test_shenron_menu();
   test_launch_menu();

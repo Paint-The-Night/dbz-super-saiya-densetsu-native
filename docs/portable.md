@@ -2976,6 +2976,24 @@ gaps in a three-enemy formation.
 The portable prompt adds an English counter for queued skips. The
 original prompt timing remains approximate.
 
+### Bubbles
+
+Bubbles (item 21) blocks five successful random encounter rolls. A
+failed roll, a pause in movement or a scripted fight costs no charges.
+Using another copy restarts the effect. Portable saves preserve the
+remaining rolls, including the special expiry roll.
+
+The card handler at $01:EB73 sets $01BE to $80. The encounter selector
+at $02:D289 checks this byte before checking for a story interruption.
+The counter at $02:D33C returns carry set at $81 through $85. At $86 it
+clears the byte and returns carry clear. That sixth roll goes straight
+to an ordinary fight even if Frieza would have interrupted. The next
+roll goes through the usual checks.
+
+The CPU comparison covers map IDs 0 through 24, including both Namek
+interruption paths. The field test forces six successful rolls on Earth
+with a save and reload after the third.
+
 ### Support cards that change the hand
 
 Use the same inventory on the field or before committing a battle
@@ -2989,6 +3007,13 @@ and consumes one item when the effect completes.
 | 11 | Set defense to 8 | 96 | 192 |
 | 12 | Set suit to technique (5) | 96 | 192 |
 | 13 | Replace all five cards | 96 | 256 |
+| 25 | Swap attack and defense on all five cards | 96, 224, 352, 480, 608 | 640 |
+| 28 | Change one card to 8/8 wild in battle | 96 | 192 |
+
+Turtle ($01:EC51) leaves the suits and card order alone. Goku
+($01:ECED) rejects only a card already at 8/8 with suit 7. The wild
+symbol uses layout $43 at $02:DFBF, separate from the seven normal
+suits. Unlike a normal draw, a saved hand can contain this suit.
 
 The timing starts on the first update after confirmation. The redraw
 hides one card every 16 updates starting at update 16 and reveals each
@@ -2999,8 +3024,8 @@ rejection when the selected value is already set. On accepted uses it
 compares all five cards, their hidden flags, both random streams and
 the completion state after every update. The standalone host supplies
 its own input timing and phase, so a live redraw can differ from one
-in the original game. The route tests supply all four items directly
-and check cancellation, consumption and hand selection in both modes.
+in the original game. The route tests supply all six items directly
+and check cancellation, consumption, targeting and field restrictions.
 
 ### Support-card shops
 

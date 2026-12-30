@@ -49,12 +49,12 @@ static void test_battle_screen(void) {
   CHECK(load_text_font(&font) && load_battle_sky(&image));
   for(unsigned attack = 1; attack <= 8; attack++)
     for(unsigned defense = 1; defense <= 8; defense++)
-      for(unsigned suit = 0; suit < 7; suit++) {
+      for(unsigned suit = 0; suit < 8; suit++) {
         BattleCard card = {attack, defense, suit};
         CHECK(draw_battle_card(&image, &font, card, 224, 176, 0));
         CHECK(!draw_battle_card(&image, &font, card, 225, 176, 0));
       }
-  CHECK(!draw_battle_card(&image, &font, (BattleCard){1,1,7}, 0, 0, 0));
+  CHECK(!draw_battle_card(&image, &font, (BattleCard){1,1,8}, 0, 0, 0));
 }
 
 static void test_sprites(void) {

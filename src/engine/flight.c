@@ -104,6 +104,17 @@ void control_flight(PlayerMotion *player, EncounterClock *clock, FlightInput inp
   }
 }
 
+void use_bubbles(BubblesEffect *effect) {
+  effect->rollsLeft = BUBBLES_SKIPS+1;
+}
+
+/* $02:D289 checks Bubbles only after an encounter roll succeeds.
+ * $02:D33C returns carry set on rolls one through five. */
+BubblesResult check_bubbles(BubblesEffect *effect) {
+  if(!effect->rollsLeft) return NORMAL_ROLL;
+  return --effect->rollsLeft ? SKIP_FIGHT : ORDINARY_FIGHT;
+}
+
 EncounterResult advance_encounter(EncounterClock *clock, const PlayerMotion *player,
                                   bool walking, uint8_t frame, bool enabled, bool indoors) {
   if(!enabled || frame % 2) return NO_ENCOUNTER;

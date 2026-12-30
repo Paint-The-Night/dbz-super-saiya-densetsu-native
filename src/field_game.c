@@ -1584,6 +1584,10 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     return consume_bag_item(game);
   }
+  if(game->bag.mode == BAG_BUBBLES) {
+    if(controls.interact) game->bag.mode = BAG_BROWSE;
+    return true;
+  }
   if(controls.cards || controls.leave) {
     if(!controls.cards && game->bag.mode == BAG_WISH_TARGET) {
       game->bag.mode = BAG_WISH;
@@ -1631,7 +1635,7 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     return true;
   }
   if(game->bag.mode == BAG_HAND) {
-    if(moved && type != REDRAW_CARD) {
+    if(moved && !affects_whole_hand(type)) {
       unsigned step = direction == FACE_UP || direction == FACE_LEFT ? HAND_SIZE-1 : 1;
       select_hand_target(change, hand, step);
     }
@@ -1646,6 +1650,12 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     if(!controls.interact || (support_menu_traits(type, fighting, fighting ? battle->group : 0)
                               & CARD_LOCKED)) return true;
+    if(type == CARD_BUBBLES) {
+      if(!consume_bag_item(game)) return false;
+      use_bubbles(&game->bubbles);
+      game->bag.mode = BAG_BUBBLES;
+      return true;
+    }
     if(type == CARD_PORUNGA) {
       game->bag.wish.kind = WISH_COUNT-1;
       if(select_wish(game,1)) game->bag.mode = BAG_WISH;
@@ -1668,7 +1678,7 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       game->battle.canUndo = game->battle.failedEscape = game->battle.rejected = false;
       return true;
     }
-    if(type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) {
+    if(changes_hand(type)) {
       *change = (HandChange){.type=type,.slot=HAND_SIZE-1};
       if(select_hand_target(change, hand, 1)) game->bag.mode = BAG_HAND;
       return true;
@@ -2070,8 +2080,12 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->building < 0 && game->objects.map == 0 && !field->player.flying &&
      update.step.contact.kind != CONTACT_OBJECT &&
      raditz_approaches(&game->battle.party, game->flags)) return start_event(game, 2);
-  if(update.encounter == ENCOUNTER_DUE) {
-    if(map == 24) {
+  BubblesResult protection = NORMAL_ROLL;
+  if(update.encounter == ENCOUNTER_DUE) protection = check_bubbles(&game->bubbles);
+  if(update.encounter == ENCOUNTER_DUE && protection != SKIP_FIGHT) {
+    /* The expiry roll goes straight to the ordinary battle increment. */
+    if(map == 24 && protection == ORDINARY_FIGHT) game->battle.frieza.battles++;
+    else if(map == 24) {
       /* The encounter clock uses $51, but the interruption checks $4F,
        * which also advances while field movement is paused. */
       unsigned event = frieza_encounter(&game->battle.frieza, map, game->flags, game->frame);

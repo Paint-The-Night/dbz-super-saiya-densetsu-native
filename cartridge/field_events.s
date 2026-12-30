@@ -861,6 +861,18 @@ friezaEncounters:
     rtl
 .assert * = $02d314, error, "Frieza encounter selector size changed"
 
+; The carry from CMP tells the caller whether to skip the fight.
+.segment "BUBBLES"
+.org $02d33c
+    inc $01be
+    lda #$85
+    cmp $01be
+    bcs @done
+    stz $01be
+@done:
+    rtl
+.assert * = $02d34a, error, "Bubbles counter size changed"
+
 ; The map dispatcher has selected Namek. Check the high bytes of
 ; both world coordinates to catch Goku anywhere on the island page.
 .segment "GOKU_REUNION"

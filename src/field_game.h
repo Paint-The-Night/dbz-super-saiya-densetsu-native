@@ -165,8 +165,9 @@ typedef struct {
   CardShop shop;
   CardNames cardNames;
   SupportInventory inventory;
+  BubblesEffect bubbles;
   struct {
-    enum { BAG_CLOSED, BAG_BROWSE, BAG_TARGET, BAG_PARTY, BAG_SHENRON,
+    enum { BAG_CLOSED, BAG_BROWSE, BAG_BUBBLES, BAG_TARGET, BAG_PARTY, BAG_SHENRON,
            BAG_WISH, BAG_WISH_TARGET, BAG_WISHING, BAG_ENEMY, BAG_POWER, BAG_RECOVER, BAG_HAND, BAG_CHANGING_HAND } mode;
     unsigned slot, hero, enemyColumn;
     Facing held;

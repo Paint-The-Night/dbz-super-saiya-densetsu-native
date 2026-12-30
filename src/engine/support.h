@@ -51,6 +51,14 @@ static inline bool rescue_card(unsigned type) {
          type == CARD_SHENRON || type == CARD_PORUNGA;
 }
 
+static inline bool affects_whole_hand(unsigned type) {
+  return type == REDRAW_CARD || type == CARD_TURTLE;
+}
+static inline bool changes_hand(unsigned type) {
+  return (type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) ||
+         type == CARD_TURTLE || type == CARD_GOKU;
+}
+
 extern const uint8_t support_attributes[SUPPORT_TYPES];
 /* The current encounter can change permissions without changing the card. */
 uint8_t support_traits(const uint8_t attributes[SUPPORT_TYPES], unsigned type, unsigned group);

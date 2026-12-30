@@ -62,14 +62,17 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:DFCC–E01A | 00DFCC–00E01A | 79 | hand.s, choose an enemy and apply Grandpa Gohan’s card |
 | $01:E01B–E065 | 00E01B–00E065 | 75 | recovery.s, combined HP and Ki updates |
 | $01:E066–E0B6 | 00E066–00E0B6 | 81 | hand.s, apply Launch and reject duplicate use |
+| $01:E0B7–E1D2 | 00E0B7–00E1D2 | 284 | hand.s, rank changes, technique suit and redraw |
 | $01:E1D3–E2A4 | 00E1D3–00E2A4 | 210 | recovery.s, Shenron party recovery and level queue |
 | $01:E2A5–E546 | 00E2A5–00E546 | 674 | porunga.s, wish menu, hand upgrade, level gain and shared BP addition |
 | $01:E547–E5A1 | 00E547–00E5A1 | 91 | hand.s, advance and clamp battle power |
 | $01:E5A2–E614 | 00E5A2–00E614 | 115 | porunga.s, halve enemy HP |
 | $01:E735–E768 | 00E735–00E768 | 52 | hand.s, select counter speed from target power |
 | $01:E769–E77A | 00E769–00E77A | 18 | Battle power counter increments |
-| $01:EB8A–EB95 | 00EB8A–00EB95 | 12 | hand.s, activate the card prompt |
+| $01:EB73–EBA0 | 00EB73–00EBA0 | 46 | hand.s, Bubbles activation and shared card prompt |
+| $01:EC51–EC9C | 00EC51–00EC9C | 76 | hand.s, Turtle attack and defense swap |
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
+| $01:ECED–ED2D | 00ECED–00ED2D | 65 | hand.s, Goku wild card |
 | $01:F2FC–F2FE | 00F2FC–00F2FE | 3 | Porunga wish flags |
 | $01:F486–F4A1 | 00F486–00F4A1 | 28 | hand.s, lock matching inventory slots |
 | $01:F7F2–F801 | 00F7F2–00F801 | 16 | Enemy power variation |
@@ -99,10 +102,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:D51A–D547 | 01551A–015547 | 46 | Encounter regions |
 | $02:D549–D811 | 015549–015811 | 713 | Regions, pressure, pointers and 25 encounter rows |
 | $02:D289–D313 | 015289–015313 | 139 | field_events.s, Frieza encounter selection on Namek |
+| $02:D33C–D349 | 01533C–015349 | 14 | field_events.s, Bubbles counter |
 | $02:D428–D49B | 015428–01549B | 116 | field_events.s, suppress encounters by map, party and story progress |
 | $02:D8A5–D914 | 0158A5–015914 | 112 | training.s, group selection with 12 building IDs from C |
 | $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
 | $02:DC62–DD51 | 015C62–015D51 | 240 | Card ranks, suits and frame |
+| $02:DFBF–DFCA | 015FBF–015FCA | 12 | Wild card suit symbol |
 | $02:E112–E119 | 016112–016119 | 8 | Dialogue windows 8 and 9 |
 | $02:E3FB–E419 | 0163FB–016419 | 31 | Room layout by scenery kind |
 | $02:E41B–E44A | 01641B–01644A | 48 | Battle environment by map |
@@ -421,8 +426,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 19,873 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 715,092 bytes of C data. The same definitions drive the
+The output contains 20,346 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 715,104 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

@@ -24,6 +24,13 @@ typedef struct {
   uint8_t groups[8];
 } EncounterZone;
 
+/* The sixth roll bypasses the interception check but still starts a fight. */
+enum { BUBBLES_SKIPS = 5 };
+typedef struct { uint8_t rollsLeft; } BubblesEffect;
+typedef enum { NORMAL_ROLL, SKIP_FIGHT, ORDINARY_FIGHT } BubblesResult;
+void use_bubbles(BubblesEffect *effect);
+BubblesResult check_bubbles(BubblesEffect *effect);
+
 typedef enum { NO_ENCOUNTER, ENCOUNTER_DUE } EncounterResult;
 
 /* An animation tick runs instead of a normal field update. */

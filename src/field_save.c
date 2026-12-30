@@ -19,6 +19,7 @@ typedef struct {
   uint8_t boulder[6], occupied[WORLD_SLOTS], hoverPhase;
   /* Two three-bit masks per byte. Earlier files have zeroes in this space. */
   uint8_t wishes[SUPPORT_CAPACITY/2];
+  uint8_t bubblesRolls;
 } FieldExtra;
 _Static_assert(EXTRA+sizeof(FieldExtra) <= MARKER, "field data overlaps save marker");
 
@@ -132,6 +133,7 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
    * repeating water and hover cycle once controls are unlocked. */
   if(game->returnFrame && motion->flying && motion->stopped)
     extra.hoverPhase = 1+(game->returnFrame-MAP_RETURN_FRAMES)%32;
+  extra.bubblesRolls = game->bubbles.rollsLeft;
   extra.pressure = game->field.clock.pressure;
   extra.countdown = game->field.clock.countdown;
   extra.surface = game->field.surface;
@@ -245,7 +247,7 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
   party->hand.count = HAND_SIZE;
   for(unsigned i = 0; i < HAND_SIZE; i++) {
     const uint8_t *p = progress+0x43+6*i;
-    if(!p[0] || p[0] > 8 || !p[1] || p[1] > 8 || p[2] > 6) return false;
+    if(!p[0] || p[0] > 8 || !p[1] || p[1] > 8 || p[2] > 7) return false;
     party->hand.cards[i] = (BattleCard){p[0],p[1],p[2]};
   }
   memcpy(game->flags,progress+0x70,STORY_BYTES);
@@ -281,6 +283,8 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
   if(field->player.speed.x > 4 || field->player.speed.y > 4 ||
      field->camera.position.x/256 >= game->terrain.map.width ||
      field->camera.position.y/256 >= game->terrain.map.height) return false;
+  if(extra.bubblesRolls > BUBBLES_SKIPS+1) return false;
+  game->bubbles.rollsLeft = extra.bubblesRolls;
   field->clock = (EncounterClock){extra.pressure,extra.countdown};
   field->surface = extra.surface;
   game->signalTimer = extra.signal;

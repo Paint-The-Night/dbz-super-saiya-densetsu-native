@@ -2466,11 +2466,12 @@ static void test_shenron(void) {
 static void test_hand_items(void) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets));
-  for(unsigned type = 10; type <= 13; type++) {
+  for(unsigned type = 0; type < SUPPORT_TYPES; type++) {
+    if(!changes_hand(type)) continue;
     for(unsigned trial = 0; trial < 80; trial++) {
       source = type*256+trial;
       memset(ram, 0, sizeof ram);
-      unsigned slot = type == 13 ? 0 : trial%HAND_SIZE;
+      unsigned slot = affects_whole_hand(type) ? 0 : trial%HAND_SIZE;
       ram[0x73b] = 128;
       ram[0xd7c] = type;
       ram[0xd62] = slot;
@@ -2485,6 +2486,10 @@ static void test_hand_items(void) {
         p[0] = 1+(trial+i)%8;
         p[1] = 1+(trial+2*i)%8;
         p[2] = (trial+3*i)%7;
+        if(type == CARD_GOKU && trial%4 == 0 && i == slot) {
+          p[0] = p[1] = 8;
+          p[2] = 7;
+        }
         hand.cards[i] = (BattleCard){p[0],p[1],p[2]};
       }
       if(!can_change_hand(&hand, type, slot)) {
@@ -2494,10 +2499,10 @@ static void test_hand_items(void) {
       }
       HandChange change = {.type=type,.slot=slot};
       for(unsigned frame = 0; ; frame++) {
-        CHECK(frame < 260);
+        CHECK(frame < 640);
         run(0x01dbdc);
         bool done = tick_hand_change(&change, &hand, &assets.deck, &rng, trial);
-        CHECK(done == (ram[0x73c] == (type == 13 ? 4 : 2)));
+        CHECK(done == (ram[0x73c] == (type == REDRAW_CARD ? 4 : 2)));
         CHECK(rng.first == ram[0x2f]+256u*ram[0x30]);
         CHECK(rng.second == ram[0x31]+256u*ram[0x32]);
         for(unsigned i = 0; i < HAND_SIZE; i++) {
