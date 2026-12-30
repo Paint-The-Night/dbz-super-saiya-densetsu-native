@@ -406,9 +406,15 @@ Press C on the field or before choosing the first hero in a normal
 battle to see your cards and party stats. Training forbids card use.
 Select a recovery card with the arrows and press Z. Choose a living
 hero who needs recovery and press Z again. X cancels before use.
-Six cards restore HP, Ki or both.
+Six single-target cards restore HP, Ki or both.
 In combat, try a full HP recovery card when Goku has 1–5 HP. He can
 gain a level. Press X after recovery to return to battle commands.
+
+Shenron (シェンロン) restores HP and Ki for the party in order, both
+in battle and on the field. Select it and press Z again to confirm.
+X cancels before healing starts. The card is spent even when everyone
+is healthy. See [Shenron’s recovery rules](docs/portable.md#shenron)
+for the original game’s unusual handling of low HP and level gains.
 
 King Kai raises one fighter’s battle power by 25% and Grand Elder
 raises it by 50%. Choose a living fighter with the arrows and press Z.
@@ -716,7 +722,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**733,647 bytes come from source.** The build copies 314,929 bytes from
+**734,237 bytes come from source.** The build copies 314,339 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

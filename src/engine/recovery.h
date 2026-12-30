@@ -20,4 +20,17 @@ typedef struct {
 bool begin_battle_recovery(BattleRecovery *effect, unsigned type, Hero *hero,
                            const GrowthPath paths[GROWTH_PATHS], bool boosted);
 void finish_battle_recovery(Hero *hero, const BattleRecovery *effect);
+
+typedef struct {
+  unsigned first, slot;
+  uint32_t powerGain;
+  RecoveryGoal goal;
+  const Level *levels[ALLY_SLOTS];
+  bool levelScene;
+} PartyRecovery;
+
+/* Pass NULL for paths on the field. Boosted slots affect stat gains only. */
+bool begin_shenron(PartyRecovery *effect, Hero heroes[ALLY_SLOTS],
+                   const GrowthPath paths[GROWTH_PATHS], unsigned boosted);
+bool tick_shenron(PartyRecovery *effect, Hero heroes[ALLY_SLOTS]);
 #endif

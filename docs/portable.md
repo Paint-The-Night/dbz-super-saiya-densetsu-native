@@ -2858,6 +2858,32 @@ level 2 and returning to the field after victory. The host currently
 resumes command selection without spending a turn. Full menu timing
 and integration with later transformations still need verification.
 
+### Shenron
+
+Card 14 uses the same HP and Ki counters as full recovery. It visits
+each party member in turn, even when both stats are full. The player
+confirms the entire party once and the card leaves the inventory after
+the final fighter recovers.
+
+In battle, $01:E21A checks Goku, Gohan and Vegeta in that order. At
+1–5 HP the fighter enters the level queue. The stat update at $01:DCEA
+still targets the first recovery slot. In a Rev 1 test with Goku first
+and only Gohan at low HP, Gohan received the level and experience
+while Goku gained 84 BP and his maximum HP rose from 80 to 88. With
+both at low HP, Goku gained 168 BP. A power card suppresses that
+fighter’s contribution to the stat gain but leaves the level queued.
+
+The first fighter’s Ki goal is captured before the stat increase.
+In the two-fighter test Goku finished at 12 of 16 Ki. The ordinary
+post-recovery Ki update at $01:DDB0 applies to the final recipient.
+
+The CPU test runs 512 combinations of field and battle use, four
+party orders, low HP, depleted Ki and power boosts. It compares each
+counter update, card removal, levels, experience and stat changes.
+It skips the fixed portrait delays. The portable player visits living
+fighters and skips empty, withdrawn and fallen slots. These exceptional
+rosters and exact animation timing still need cartridge verification.
+
 ### Battle power cards
 
 King Kai and Grand Elder are battle-only cards. At $01:DF13 the

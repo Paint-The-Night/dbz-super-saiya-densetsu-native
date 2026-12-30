@@ -1509,6 +1509,20 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       return true;
     return consume_bag_item(game);
   }
+  if(game->bag.mode == BAG_SHENRON) {
+    PartyRecovery *party = &game->bag.partyRecovery;
+    bool finished = tick_shenron(party,heroes);
+    game->bag.hero = party->slot;
+    if(!finished) return true;
+    if(fighting) {
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        if(!hero_available(&heroes[i])) continue;
+        battle->menu.heroes[i].ki = heroes[i].ki;
+        battle->menu.heroes[i].rating = heroes[i].rating;
+      }
+    }
+    return consume_bag_item(game);
+  }
   if(game->bag.mode == BAG_RECOVER) {
     unsigned target = game->bag.hero;
     Hero *hero = &heroes[target];
@@ -1523,7 +1537,7 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
   }
   if(controls.cards || controls.leave) {
     bool picking = game->bag.mode == BAG_TARGET || game->bag.mode == BAG_HAND ||
-                   game->bag.mode == BAG_ENEMY;
+                   game->bag.mode == BAG_ENEMY || game->bag.mode == BAG_PARTY;
     game->bag.mode = !controls.cards && picking ? BAG_BROWSE : BAG_CLOSED;
     return true;
   }
@@ -1533,6 +1547,28 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
   game->bag.held = direction;
   unsigned type = cards->cards[game->bag.slot].type;
   bool power = fighting && (type == CARD_KING_KAI || type == CARD_GRAND_ELDER);
+  if(game->bag.mode == BAG_PARTY) {
+    if(!controls.interact) return true;
+    unsigned boosted = 0;
+    if(fighting) {
+      for(unsigned i = 0; i < ALLY_SLOTS; i++)
+        if(battle->powerCards[i].card || (!heroes[i].path && battle->tactics.surcharge))
+          boosted |= 1u<<i;
+    }
+    PartyRecovery *party = &game->bag.partyRecovery;
+    if(begin_shenron(party,heroes,fighting ? battle->rules.growth : NULL,boosted)) {
+      unsigned lead = party->first;
+      /* Permanent growth also updates the power restored after a boost. */
+      if(party->powerGain) {
+        if(!heroes[lead].path) battle->basePower = (battle->basePower+party->powerGain)&0xffffff;
+        if(battle->powerCards[lead].card)
+          battle->powerCards[lead].original = (battle->powerCards[lead].original+party->powerGain)&0xffffff;
+      }
+      game->bag.hero = lead;
+      game->bag.mode = BAG_SHENRON;
+    }
+    return true;
+  }
   if(game->bag.mode == BAG_ENEMY) {
     if(moved) select_enemy_card_target(game,direction == FACE_UP || direction == FACE_LEFT ? -1 : 1);
     if(controls.interact && type == CARD_GRANDPA && play_grandpa_card(battle,game->bag.enemyColumn))
@@ -1555,6 +1591,10 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     if(!controls.interact || (support_menu_traits(type, fighting, fighting ? battle->group : 0)
                               & CARD_LOCKED)) return true;
+    if(type == CARD_SHENRON) {
+      game->bag.mode = BAG_PARTY;
+      return true;
+    }
     if(type == CARD_GRANDPA) {
       if(battle->grandpaUsed) return true;
       game->bag.enemyColumn = ENEMY_SLOTS-1;

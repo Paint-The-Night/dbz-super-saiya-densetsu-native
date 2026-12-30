@@ -538,7 +538,8 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   bool choosing = game->bag.mode != BAG_BROWSE;
   BattleImage panel;
   box(&panel, 0, 0, FIELD_WIDTH, 94, NAVY);
-  draw_party(&panel, &game->battle, heroes, choosing ? game->bag.hero : ALLY_SLOTS);
+  bool highlight = choosing && game->bag.mode != BAG_PARTY;
+  draw_party(&panel, &game->battle, heroes, highlight ? game->bag.hero : ALLY_SLOTS);
   char power[40];
   const char *description = "NO SUPPORT CARDS";
   const char *action = "X RETURN";
@@ -553,6 +554,11 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
     if(support_menu_traits(type, fighting, fighting ? battle->group : 0) & CARD_LOCKED)
       description = "NOT AVAILABLE HERE";
     else if(type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) action = draw_hand_item(&panel, game, type);
+    else if(type == CARD_SHENRON) {
+      description = "SHENRON   RESTORE PARTY HP AND KI";
+      action = game->bag.mode == BAG_SHENRON ? "RECOVERING" :
+               choosing ? "Z HEAL PARTY   X BACK" : "Z SELECT   X RETURN";
+    }
     else if(type == CARD_GRANDPA) {
       description = "GRANDPA   STOP ONE ENEMY ACTION";
       action = battle->grandpaUsed ? "USED THIS ROUND   X RETURN" : "Z CHOOSE ENEMY   X RETURN";

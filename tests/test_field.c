@@ -2935,6 +2935,47 @@ static void test_hand_items(void) {
   }
 }
 
+static void test_shenron_menu(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  for(unsigned fighting = 0; fighting <= 1; fighting++) {
+    CHECK(start_field_game(&game));
+    game.inventory = (SupportInventory){.count=2,.cards={
+      {CARD_SHENRON,support_attributes[CARD_SHENRON]},{CARD_DRAGON_RADAR,CARD_PROTECTED}}};
+    Hero *field = game.battle.party.heroes;
+    field[0].hp = 4;
+    field[1].hp = 9;
+    field[0].ki = field[1].ki = 1;
+    if(fighting) CHECK(start_field_battle(&game,0));
+    Encounter *battle = &game.battle.encounter;
+    Hero *heroes = fighting ? battle->heroes : field;
+    CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+    CHECK(game.bag.mode == BAG_PARTY && render_field_game(&game,screen));
+    CHECK(step_field_game(&game,back) && game.bag.mode == BAG_BROWSE);
+    CHECK(game.inventory.count == 2 && heroes[0].hp == 4 && heroes[0].power == 416);
+    CHECK(step_field_game(&game,confirm) && step_field_game(&game,confirm));
+    CHECK(game.bag.mode == BAG_SHENRON && game.bag.hero == 0);
+    CHECK(step_field_game(&game,back) && heroes[0].hp == 15 && heroes[1].hp == 9);
+    for(unsigned tick = 0; game.bag.mode == BAG_SHENRON; tick++) {
+      CHECK(tick < 24 && game.inventory.count == 2);
+      CHECK(render_field_game(&game,screen) && step_field_game(&game,back));
+    }
+    CHECK(game.bag.mode == BAG_BROWSE && game.inventory.count == 1);
+    CHECK(game.inventory.cards[0].type == CARD_DRAGON_RADAR);
+    CHECK(heroes[0].hp == (fighting ? 88 : 80) && heroes[0].ki == 12);
+    CHECK(heroes[1].hp == heroes[1].maxHp && heroes[1].ki == heroes[1].maxKi);
+    CHECK(heroes[0].level == 1+fighting);
+    if(fighting) {
+      CHECK(battle->basePower == heroes[0].power && heroes[0].power == 500);
+      CHECK(battle->menu.heroes[0].ki == 12 && battle->menu.heroes[1].ki == heroes[1].ki);
+      CHECK(field[0].hp == 4 && field[1].hp == 9);
+    }
+  }
+}
+
 static void test_launch_menu(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -6124,6 +6165,7 @@ int main(void) {
   test_falling_fighters();
   test_field_battles();
   test_hand_items();
+  test_shenron_menu();
   test_launch_menu();
   test_grandpa_menu();
   test_battle_items();

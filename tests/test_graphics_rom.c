@@ -2283,6 +2283,89 @@ static void test_battle_recovery(void) {
   }
 }
 
+static void test_shenron(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets));
+  static const unsigned paths[] = {0,1,2,7};
+  for(unsigned order = 0; order < 4; order++)
+    for(unsigned trial = 0; trial < 128; trial++) {
+      Hero heroes[ALLY_SLOTS] = {0};
+      bool fighting = trial & 1;
+      unsigned boosted = trial&32 ? 2 : 0;
+      source = 128*order+trial;
+      memset(ram,0,sizeof ram);
+      ram[0xd7c] = CARD_SHENRON;
+      ram[0x1bb] = 4;
+      ram[0x61] = fighting;
+      ram[0x73b] = 128;
+      ram[0x4f] = 1;
+      for(unsigned i = 0; i < 4; i++) {
+        unsigned path = paths[(order+i)%4], base = 0xb00+32*i;
+        Hero *hero = &heroes[i];
+        CHECK(create_hero(hero,assets.growth,&assets.catalog,path,path == 7 ? 17 : 1));
+        hero->hp = trial & (2u<<i) ? 5 : hero->maxHp;
+        if(trial&64) hero->ki = 1;
+        ram[base] = boosted & (1u<<i) ? 0xe0 : 0xc0;
+        ram[base+1] = hero->type;
+        ram[base+2] = hero->level;
+        ram[base+14] = hero->rating;
+        ram[base+28] = path;
+        write_point(base+3,(WorldPoint){hero->hp,hero->ki});
+        write_point(base+10,(WorldPoint){hero->maxHp,hero->maxKi});
+        for(unsigned n = 0; n < 3; n++) {
+          ram[base+7+n] = hero->power>>(8*n);
+          ram[base+15+n] = hero->experience>>(8*n);
+        }
+      }
+      PartyRecovery effect;
+      CHECK(begin_shenron(&effect,heroes,fighting ? assets.growth : NULL,boosted));
+      run(0x01dc12);
+      CHECK(ram[0x73c] == 1 && effect.levelScene == !!ram[0xd95]);
+      for(unsigned frame = 0; ; frame++) {
+        CHECK(frame < 2048 && ram[0xd62] == effect.slot);
+        unsigned base = 0xb00+32*effect.slot;
+        Hero *hero = &heroes[effect.slot];
+        run(0x01dc12);
+        bool done = tick_shenron(&effect,heroes);
+        CHECK(hero->hp == ram[base+3]+256u*ram[base+4]);
+        CHECK(hero->ki == ram[base+5]+256u*ram[base+6]);
+        if(ram[0x73c] != 2) { CHECK(!done); continue; }
+        ram[0x73c] = 3; /* Skip the wait between portraits. */
+        run(0x01dc12);
+        CHECK(done == (ram[0x73c] == 5));
+        if(done) break;
+        CHECK(ram[0x73c] == 4);
+        run(0x01dc12);
+        CHECK(ram[0x73c] == 1);
+      }
+      ram[0x1b2] = 2;
+      ram[0x100] = CARD_SHENRON;
+      ram[0x101] = support_attributes[CARD_SHENRON];
+      ram[0x102] = CARD_DRAGON_RADAR;
+      ram[0x103] = support_attributes[CARD_DRAGON_RADAR];
+      ram[0xd7d] = 48;
+      run(0x01dc12);
+      CHECK(ram[0x1b2] == 1 && ram[0x100] == CARD_DRAGON_RADAR);
+      if(ram[0x24] == 0x84) {
+        for(unsigned i = 0; i < 3 && ram[0xd92+i] != 255; i++) {
+          ram[0x748] = 2*ram[0xd92+i];
+          run(0x05c8c5);
+        }
+      }
+      for(unsigned i = 0; i < 4; i++) {
+        unsigned base = 0xb00+32*i;
+        const Hero *hero = &heroes[i];
+        CHECK(hero->level == ram[base+2] && hero->rating == ram[base+14]);
+        CHECK(hero->maxHp == ram[base+10]+256u*ram[base+11]);
+        CHECK(hero->maxKi == ram[base+12]+256u*ram[base+13]);
+        for(unsigned n = 0; n < 3; n++) {
+          CHECK(ram[base+7+n] == ((hero->power>>(8*n))&255));
+          CHECK(ram[base+15+n] == ((hero->experience>>(8*n))&255));
+        }
+      }
+    }
+}
+
 static void test_hand_items(void) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets));
@@ -3192,6 +3275,7 @@ int main(int argc, char **argv) {
   test_shops();
   test_recovery_cards();
   test_battle_recovery();
+  test_shenron();
   test_shop_prompt();
   test_search();
   test_search_terrain();
