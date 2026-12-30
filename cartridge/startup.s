@@ -408,6 +408,7 @@ uploadFrame:
 
 .include "hand.s"
 .include "recovery.s"
+.include "porunga.s"
 .include "text.s"
 
 .include "training.s"

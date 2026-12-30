@@ -24,11 +24,19 @@ enum {
 };
 
 enum { SUPPORT_CAPACITY = 24, CARD_NAME_LENGTH = 8 };
+typedef enum { WISH_HAND, WISH_LEVEL, WISH_ENEMIES, WISH_COUNT } Wish;
+extern const uint8_t wish_flags[WISH_COUNT];
 typedef struct { uint8_t type, attributes; } SupportCard;
 typedef struct {
   SupportCard cards[SUPPORT_CAPACITY];
   unsigned count;
+  uint8_t wishes[SUPPORT_CAPACITY]; /* Spent wishes, tracked separately for each Porunga. */
 } SupportInventory;
+
+static inline bool wish_available(const SupportInventory *bag, unsigned slot, Wish wish) {
+  return slot < bag->count && bag->cards[slot].type == CARD_PORUNGA &&
+         (unsigned)wish < WISH_COUNT && !(bag->wishes[slot] & wish_flags[wish]);
+}
 
 typedef struct {
   uint8_t glyphs[SUPPORT_TYPES][CARD_NAME_LENGTH];

@@ -324,6 +324,16 @@ bool battle_auto(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, 
 /* Accept the low-Ki prompt to abandon a held charge and pick a new card. */
 bool cancel_charge(Encounter *battle);
 bool call_gohan(Encounter *battle);
+typedef struct {
+  Wish kind;
+  unsigned slot, ticks;
+  uint32_t power;
+  uint16_t hp, ki;
+} WishEffect;
+
+bool can_wish_level(const Encounter *battle, unsigned slot);
+bool begin_wish(WishEffect *effect, Encounter *battle, Wish kind, unsigned hero);
+bool tick_wish(WishEffect *effect, Encounter *battle);
 bool can_play_launch(const Encounter *battle, unsigned slot);
 bool play_launch(Encounter *battle, unsigned slot);
 bool play_grandpa_card(Encounter *battle, unsigned column);

@@ -530,6 +530,27 @@ static const char *draw_hand_item(BattleImage *panel, const FieldGame *game, uns
   return type == REDRAW_CARD ? "Z REDRAW   X BACK" : "ARROWS SELECT CARD   Z USE   X BACK";
 }
 
+static void draw_wishes(BattleImage *panel, const FieldGame *game) {
+  static const char *const choices[] = {"ALL CARDS 8/8 KI","LEVEL UP ONE HERO","HALVE ENEMY HP"};
+  const Encounter *battle = &game->battle.encounter;
+  const WishEffect *wish = &game->bag.wish;
+  bool eligible = false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(can_wish_level(battle,i)) eligible = true;
+  box(panel,0,0,FIELD_WIDTH,94,NAVY);
+  print_line(panel,10,6,GOLD,"PORUNGA");
+  for(unsigned i = 0; i < WISH_COUNT; i++) {
+    unsigned y = 21+15*i;
+    bool selected = wish->kind == i;
+    if(selected) box(panel,8,y-3,240,13,CREAM);
+    unsigned color = selected ? NAVY : WHITE;
+    print_line(panel,14,y,color,choices[i]);
+    if(!wish_available(&game->inventory,game->bag.slot,i)) print_line(panel,200,y,GOLD,"USED");
+    else if(i == WISH_LEVEL && !eligible) print_line(panel,176,y,color,"NO TARGET");
+  }
+  print_line(panel,10,76,WHITE,"ARROWS SELECT   Z WISH   X BACK");
+}
+
 static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   const SupportInventory *cards = &game->inventory;
   const Encounter *battle = &game->battle.encounter;
@@ -554,6 +575,40 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
     if(support_menu_traits(type, fighting, fighting ? battle->group : 0) & CARD_LOCKED)
       description = "NOT AVAILABLE HERE";
     else if(type >= MAX_ATTACK_CARD && type <= REDRAW_CARD) action = draw_hand_item(&panel, game, type);
+    else if(type == CARD_PORUNGA) {
+      const WishEffect *wish = &game->bag.wish;
+      if(game->bag.mode == BAG_WISH) {
+        draw_wishes(&panel,game);
+        paint_panel(screen,&panel,0,138,FIELD_WIDTH,94);
+        return true;
+      }
+      description = "PORUNGA   CHOOSE A WISH";
+      action = "Z SELECT   X RETURN";
+      if(game->bag.mode == BAG_WISH_TARGET) {
+        description = "LEVEL UP ONE HERO";
+        action = "ARROWS SELECT HERO   Z USE   X BACK";
+      } else if(game->bag.mode == BAG_WISHING) {
+        action = "GRANTING WISH";
+        if(wish->kind == WISH_HAND) {
+          description = "ALL CARDS 8/8 KI";
+          box(&panel,0,0,FIELD_WIDTH,56,NAVY);
+          for(unsigned i = 0; i < HAND_SIZE; i++)
+            draw_card(&panel,game,battle->hand.cards[i],16+48*i,6,i == wish->slot);
+        } else if(wish->kind == WISH_ENEMIES) {
+          description = "HALVE ENEMY HP";
+          box(&panel,0,0,FIELD_WIDTH,56,NAVY);
+          for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+            unsigned slot = enemy_at_column(i);
+            const Enemy *enemy = &battle->enemies.slots[slot];
+            if(!enemy->present) continue;
+            char hp[12];
+            snprintf(hp,sizeof hp,"%u",enemy->hp);
+            print_line(&panel,14+i*48,12,WHITE,"HP");
+            print_line(&panel,14+i*48,30,slot == wish->slot ? GOLD : WHITE,hp);
+          }
+        } else description = "LEVEL UP ONE HERO";
+      }
+    }
     else if(type == CARD_SHENRON) {
       description = "SHENRON   RESTORE PARTY HP AND KI";
       action = game->bag.mode == BAG_SHENRON ? "RECOVERING" :

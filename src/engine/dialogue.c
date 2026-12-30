@@ -167,14 +167,18 @@ SupportResult give_support_card(SupportInventory *inventory, const uint8_t attri
   if(type >= SUPPORT_TYPES || inventory->count > SUPPORT_CAPACITY) return INVALID_SUPPORT_CARD;
   if(inventory->count == SUPPORT_CAPACITY) return SUPPORT_FULL;
   uint8_t traits = support_traits(attributes, type, scene);
+  inventory->wishes[inventory->count] = 0;
   inventory->cards[inventory->count++] = (SupportCard){type, traits};
   return SUPPORT_ADDED;
 }
 
 bool discard_support_card(SupportInventory *inventory, unsigned slot) {
   if(!inventory || inventory->count > SUPPORT_CAPACITY || slot >= inventory->count) return false;
-  for(unsigned i = slot + 1; i < inventory->count; i++)
+  for(unsigned i = slot + 1; i < inventory->count; i++) {
     inventory->cards[i-1] = inventory->cards[i];
+    inventory->wishes[i-1] = inventory->wishes[i];
+  }
+  inventory->wishes[inventory->count-1] = 0;
   inventory->cards[--inventory->count] = (SupportCard){0};
   return true;
 }

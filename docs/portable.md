@@ -2858,6 +2858,33 @@ level 2 and returning to the field after victory. The host currently
 resumes command selection without spending a turn. Full menu timing
 and integration with later transformations still need verification.
 
+### Porunga
+
+The [reward from Nail’s duel](#the-last-six-dragon-balls-and-porunga)
+opens a three-choice menu in battle. Choose with the arrows and Z.
+X backs out of targeting or leaves the menu. The bag skips spent
+choices. Each copy remembers its own wishes through inventory changes,
+battle exits and portable saves. The third wish consumes that copy.
+
+* The hand wish changes each of the five cards on its 96th update
+  and moves on one update later. Each becomes an 8/8 Ki card.
+* The level wish requires a living, eligible fighter below the level
+  cap without a temporary power boost. Level, experience, rating and
+  battle power update immediately. Maximum HP and Ki rise by up to
+  11 and 4 per update. Current HP and Ki stay unchanged.
+* The enemy wish waits 32 updates per slot and subtracts 8 HP at a
+  time until it reaches half the starting HP, rounded down with a
+  minimum of 1. The portable engine prevents unsigned wraparound.
+  At 1 HP the original subtraction at $01:E5D4 produces 65,529 and
+  the counter can loop indefinitely. The cartridge retains that behavior.
+
+The Rev 1 comparison runs 36 cases per choice through the effect
+routines at $01:E2A5 and $01:E5A2. It checks the counters, card
+values, spent flag and remaining value. A separate case checks the
+first step of the 1 HP loop. The comparison skips panel transfers
+and the final hand display delay. The player uses a text menu and
+previews the changes with cards, portraits and HP counters.
+
 ### Shenron
 
 Card 14 uses the same HP and Ki counters as full recovery. It visits

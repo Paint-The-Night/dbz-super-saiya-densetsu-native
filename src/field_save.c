@@ -17,6 +17,8 @@ typedef struct {
   uint8_t arrival[4], camera[4], savedArrival[4], savedCamera[4];
   uint8_t walkers[WALKER_SLOTS][8];
   uint8_t boulder[6], occupied[WORLD_SLOTS], hoverPhase;
+  /* Two three-bit masks per byte. Earlier files have zeroes in this space. */
+  uint8_t wishes[SUPPORT_CAPACITY/2];
 } FieldExtra;
 _Static_assert(EXTRA+sizeof(FieldExtra) <= MARKER, "field data overlaps save marker");
 
@@ -101,6 +103,8 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
   progress[0x90+living] = 255;
   progress[0xbb] = living;
   for(unsigned i = 0; i < game->inventory.count; i++) {
+    if(game->inventory.cards[i].type == CARD_PORUNGA)
+      extra.wishes[i/2] |= (game->inventory.wishes[i]>>5) << (4*(i%2));
     progress[2*i] = game->inventory.cards[i].type;
     progress[2*i+1] = game->inventory.cards[i].attributes;
   }
@@ -233,6 +237,9 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
   for(unsigned i = 0; i < game->inventory.count; i++) {
     if(progress[2*i] >= SUPPORT_TYPES) return false;
     game->inventory.cards[i] = (SupportCard){progress[2*i],progress[2*i+1]};
+    unsigned spent = (extra.wishes[i/2] >> (4*(i%2))) & 7;
+    if(spent == 7 || (spent && progress[2*i] != CARD_PORUNGA)) return false;
+    game->inventory.wishes[i] = spent<<5;
   }
   game->balance = get(progress+0xb4,2);
   party->hand.count = HAND_SIZE;

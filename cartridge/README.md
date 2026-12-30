@@ -63,11 +63,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:E01B–E065 | 00E01B–00E065 | 75 | recovery.s, combined HP and Ki updates |
 | $01:E066–E0B6 | 00E066–00E0B6 | 81 | hand.s, apply Launch and reject duplicate use |
 | $01:E1D3–E2A4 | 00E1D3–00E2A4 | 210 | recovery.s, Shenron party recovery and level queue |
+| $01:E2A5–E546 | 00E2A5–00E546 | 674 | porunga.s, wish menu, hand upgrade, level gain and shared BP addition |
 | $01:E547–E5A1 | 00E547–00E5A1 | 91 | hand.s, advance and clamp battle power |
+| $01:E5A2–E614 | 00E5A2–00E614 | 115 | porunga.s, halve enemy HP |
 | $01:E735–E768 | 00E735–00E768 | 52 | hand.s, select counter speed from target power |
 | $01:E769–E77A | 00E769–00E77A | 18 | Battle power counter increments |
 | $01:EB8A–EB95 | 00EB8A–00EB95 | 12 | hand.s, activate the card prompt |
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
+| $01:F2FC–F2FE | 00F2FC–00F2FE | 3 | Porunga wish flags |
 | $01:F486–F4A1 | 00F486–00F4A1 | 28 | hand.s, lock matching inventory slots |
 | $01:F7F2–F801 | 00F7F2–00F801 | 16 | Enemy power variation |
 | $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
@@ -418,8 +421,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 19,084 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 715,089 bytes of C data. The same definitions drive the
+The output contains 19,873 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 715,092 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

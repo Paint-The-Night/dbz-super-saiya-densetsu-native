@@ -1,5 +1,6 @@
 #include "engine/chase.h"
 #include "engine/recovery.h"
+#include "engine/encounter.h"
 #include "story_assets.h"
 #include "engine/residents.h"
 #include "actor_check.h"
@@ -96,6 +97,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
   ram[0x200] = 0xff;
   ram[0x201] = 0x8f;
   for(unsigned step = 0; step < 1000000; step++) {
+    if(entry == 0x01dbdc && cpu.k == 1 && cpu.pc == 0xe60c) return; /* Skip HP panel DMA. */
     if(entry == 0x04d89d && cpu.k == 4 && cpu.pc == 0xd8db) return;
     if(entry == 0x05c8c5 && cpu.k == 5 && (cpu.pc == 0xc8e0 || cpu.pc == 0xc8f3)) return;
     if(entry == 0x00c120 && !cpu.k && (cpu.pc == 0xc11d || cpu.pc == 0xbb98)) {
@@ -2283,6 +2285,101 @@ static void test_battle_recovery(void) {
   }
 }
 
+static void test_porunga(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets));
+  static const unsigned hp[] = {0,8,9,10,14,16,17,33,76,99,128,555};
+  for(unsigned wish = 0; wish < WISH_COUNT; wish++)
+    for(unsigned trial = 0; trial < 36; trial++) {
+      memset(ram,0,sizeof ram);
+      source = 0xf000 + wish*256+trial;
+      unsigned slot = trial%ALLY_SLOTS, base = 0xb00+32*slot;
+      Encounter b = {.phase=ENTER_COMMANDS,.rules={.growth=assets.growth}};
+      Hero *hero = &b.heroes[slot];
+      unsigned path = trial%8;
+      CHECK(create_hero(hero,assets.growth,&assets.catalog,path,path == 7 ? 17 : 1));
+      ram[base] = 0xc0;
+      ram[base+1] = hero->type;
+      ram[base+2] = hero->level;
+      ram[base+28] = path;
+      write_point(base+3,(WorldPoint){hero->hp,hero->ki});
+      write_point(base+10,(WorldPoint){hero->maxHp,hero->maxKi});
+      for(unsigned n = 0; n < 3; n++) ram[base+7+n] = hero->power>>(8*n);
+      b.hand.count = HAND_SIZE;
+      for(unsigned i = 0; i < HAND_SIZE; i++) {
+        b.hand.cards[i] = (BattleCard){2,4,1};
+        ram[0x143+6*i] = 2;
+        ram[0x144+6*i] = 4;
+        ram[0x145+6*i] = 1;
+      }
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+        unsigned health = hp[(trial+i)%12];
+        b.enemies.slots[i] = (Enemy){.present=!!health,.hp=health};
+        ram[0xe00+32*i] = health ? 0xc0 : 0;
+        write_point(0xe03+32*i,(WorldPoint){health,0});
+      }
+      ram[0xd7c] = CARD_PORUNGA;
+      ram[0x61] = ram[0x4f] = 1;
+      ram[0x73b] = 0x80;
+      ram[0x73c] = wish == WISH_HAND ? 1 : wish == WISH_LEVEL ? 7 : 9;
+      ram[0x2ba1] = 150;
+      WishEffect effect;
+      CHECK(begin_wish(&effect,&b,wish,slot));
+      if(wish == WISH_LEVEL) {
+        ram[0xd62] = slot;
+        ram[0x47] = 0x80;
+        run(0x01dc12);
+        CHECK(ram[0x73c] == 8 && hero->level == ram[base+2]);
+        for(unsigned n = 0; n < 3; n++) CHECK(ram[base+7+n] == ((hero->power>>(8*n))&255));
+        CHECK(hero->rating == ram[base+14]);
+        for(unsigned n = 0; n < 3; n++)
+          CHECK(ram[base+15+n] == ((hero->experience>>(8*n))&255));
+      }
+      for(unsigned tick = 0; ; tick++) {
+        CHECK(tick < 18000);
+        run(0x01dbdc);
+        bool done = tick_wish(&effect,&b);
+        if(wish == WISH_HAND) {
+          for(unsigned i = 0; i < HAND_SIZE; i++) {
+            const BattleCard *card = &b.hand.cards[i];
+            CHECK(card->attack == ram[0x143+6*i] && card->defense == ram[0x144+6*i]);
+            CHECK(card->suit == ram[0x145+6*i]);
+          }
+          if(ram[0x73c] == 3) ram[0x73c] = 4; /* Skip the final display delay. */
+        } else if(wish == WISH_LEVEL) {
+          CHECK(hero->maxHp == ram[base+10]+256u*ram[base+11]);
+          CHECK(hero->maxKi == ram[base+12]+256u*ram[base+13]);
+          for(unsigned n = 0; n < 3; n++) CHECK(ram[base+7+n] == ((hero->power>>(8*n))&255));
+        } else {
+          for(unsigned i = 0; i < ENEMY_SLOTS; i++)
+            CHECK(!b.enemies.slots[i].present || b.enemies.slots[i].hp == ram[0xe03+32*i]+256u*ram[0xe04+32*i]);
+        }
+        CHECK(done == (ram[0x73c] == 4));
+        if(done) break;
+      }
+      CHECK(ram[0x2ba0] == wish_flags[wish] && ram[0x2ba1] == 100);
+    }
+
+  /* One step documents why the portable counter departs from Rev 1.
+   * Running the original to completion at 1 HP would hang the test. */
+  memset(ram,0,sizeof ram);
+  ram[0xd7c] = CARD_PORUNGA;
+  ram[0x61] = ram[0x4f] = 1;
+  ram[0x73b] = 0x80;
+  ram[0x73c] = 10;
+  ram[0xe00] = 0xc0;
+  ram[0xe03] = ram[0x740] = 1;
+  run(0x01dbdc);
+  CHECK(ram[0xe03]+256u*ram[0xe04] == 65529);
+  Encounter weak = {.phase=ENTER_COMMANDS};
+  weak.enemies.slots[0] = (Enemy){.present=true,.hp=1};
+  WishEffect drain;
+  CHECK(begin_wish(&drain,&weak,WISH_ENEMIES,0));
+  for(unsigned i = 0; i < 33*ENEMY_SLOTS; i++)
+    CHECK(tick_wish(&drain,&weak) == (i+1 == 33*ENEMY_SLOTS));
+  CHECK(weak.enemies.slots[0].hp == 1);
+}
+
 static void test_shenron(void) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets));
@@ -3275,6 +3372,7 @@ int main(int argc, char **argv) {
   test_shops();
   test_recovery_cards();
   test_battle_recovery();
+  test_porunga();
   test_shenron();
   test_shop_prompt();
   test_search();

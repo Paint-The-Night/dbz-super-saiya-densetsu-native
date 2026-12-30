@@ -416,6 +416,11 @@ X cancels before healing starts. The card is spent even when everyone
 is healthy. See [Shenron’s recovery rules](docs/portable.md#shenron)
 for the original game’s unusual handling of low HP and level gains.
 
+Porunga (ポルンガ) grants three [battle wishes](docs/portable.md#porunga).
+Use the arrows and Z to turn all five cards into 8/8 Ki cards, raise
+one fighter's level or halve enemy HP. Each wish works once per copy.
+Press X to leave the remaining wishes for another battle.
+
 King Kai raises one fighter’s battle power by 25% and Grand Elder
 raises it by 50%. Choose a living fighter with the arrows and press Z.
 Each fighter can receive one of these boosts per battle. While boosted,
@@ -722,7 +727,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**734,237 bytes come from source.** The build copies 314,339 bytes from
+**735,029 bytes come from source.** The build copies 313,547 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

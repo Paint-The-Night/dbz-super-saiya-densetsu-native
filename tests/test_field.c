@@ -2935,6 +2935,61 @@ static void test_hand_items(void) {
   }
 }
 
+static void test_porunga_menu(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  FieldControls down = {.direction=FACE_DOWN};
+  CHECK(start_field_game(&game));
+  SupportInventory *bag = &game.inventory;
+  *bag = (SupportInventory){0};
+  for(unsigned i = 0; i < 2; i++)
+    CHECK(give_support_card(bag,support_attributes,CARD_PORUNGA,0) == SUPPORT_ADDED);
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_BROWSE && step_field_game(&game,back));
+  CHECK(start_field_battle(&game,0));
+  Encounter *b = &game.battle.encounter;
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_WISH && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_WISHING);
+  for(unsigned i = 0; i < 485; i++) CHECK(step_field_game(&game,back));
+  CHECK(game.bag.mode == BAG_WISH && game.bag.wish.kind == WISH_LEVEL);
+  CHECK(!wish_available(bag,0,WISH_HAND) && wish_available(bag,1,WISH_HAND));
+  for(unsigned i = 0; i < HAND_SIZE; i++) check_card(b->hand.cards[i],(BattleCard){8,8,5});
+  CHECK(step_field_game(&game,back) && step_field_game(&game,back));
+  b->phase = PARTY_ESCAPED;
+  CHECK(step_field_game(&game,confirm) && save_field(&game,&battery,0));
+  bag->wishes[0] = 0;
+  CHECK(load_field(&game,&battery,0) && !wish_available(bag,0,WISH_HAND));
+  CHECK(start_field_battle(&game,0) && step_field_game(&game,open));
+  CHECK(step_field_game(&game,confirm) && game.bag.wish.kind == WISH_LEVEL);
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_WISH_TARGET);
+  CHECK(step_field_game(&game,back) && game.bag.mode == BAG_WISH);
+  CHECK(wish_available(bag,0,WISH_LEVEL));
+  CHECK(step_field_game(&game,down) && game.bag.wish.kind == WISH_ENEMIES);
+  b->enemies.slots[0].hp = 7;
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_WISHING);
+  for(unsigned i = 0; game.bag.mode == BAG_WISHING; i++) {
+    CHECK(i < 180 && step_field_game(&game,back));
+    if(i == 15) CHECK(render_field_game(&game,screen));
+  }
+  CHECK(b->enemies.slots[0].hp == 3 && game.bag.wish.kind == WISH_LEVEL);
+  CHECK(step_field_game(&game,confirm) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_WISHING);
+  for(unsigned i = 0; game.bag.mode == BAG_WISHING; i++)
+    CHECK(i < 20 && step_field_game(&game,back));
+  CHECK(b->heroes[0].level == 2 && b->basePower == 500 && b->heroes[0].power == 500);
+  CHECK(b->heroes[0].maxHp == 88 && b->heroes[0].hp == 80 && b->heroes[0].ki == 12);
+  CHECK(game.bag.mode == BAG_BROWSE && bag->count == 1 && !bag->wishes[0]);
+  bag->wishes[0] = wish_flags[WISH_LEVEL];
+  CHECK(give_support_card(bag,support_attributes,CARD_PORUNGA,0) == SUPPORT_ADDED);
+  bag->wishes[1] = wish_flags[WISH_ENEMIES];
+  CHECK(discard_support_card(bag,0) && bag->wishes[0] == wish_flags[WISH_ENEMIES]);
+}
+
 static void test_shenron_menu(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -6165,6 +6220,7 @@ int main(void) {
   test_falling_fighters();
   test_field_battles();
   test_hand_items();
+  test_porunga_menu();
   test_shenron_menu();
   test_launch_menu();
   test_grandpa_menu();

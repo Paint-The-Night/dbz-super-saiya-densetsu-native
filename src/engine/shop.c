@@ -29,6 +29,7 @@ TradeResult buy_card(DialogueState *player, const CardShop *shop, unsigned slot)
   unsigned price = shop->price[card.type];
   if(player->balance < price) return NOT_ENOUGH_CREDITS;
   player->balance -= price;
+  bag->wishes[bag->count] = 0;
   bag->cards[bag->count++] = card;
   return BOUGHT_CARD;
 }

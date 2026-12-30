@@ -1494,6 +1494,47 @@ bool can_target_hero(const FieldGame *game, unsigned card, unsigned slot) {
   return plan_recovery(&goal,card,fighting ? &battle->heroes[slot] : &game->battle.party.heroes[slot]);
 }
 
+static bool select_wish(FieldGame *game, unsigned step) {
+  for(unsigned i = 1; i <= WISH_COUNT; i++) {
+    Wish wish = (game->bag.wish.kind+i*step)%WISH_COUNT;
+    if(wish_available(&game->inventory,game->bag.slot,wish)) {
+      game->bag.wish.kind = wish;
+      return true;
+    }
+  }
+  return false;
+}
+
+static bool step_wish(FieldGame *game, FieldControls controls, bool moved) {
+  Encounter *battle = &game->battle.encounter;
+  WishEffect *wish = &game->bag.wish;
+  bool back = controls.direction == FACE_LEFT || controls.direction == FACE_UP;
+  if(game->bag.mode == BAG_WISH) {
+    if(moved) select_wish(game,back ? WISH_COUNT-1 : 1);
+    if(!controls.interact) return true;
+    if(wish->kind == WISH_LEVEL) {
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        if(!can_wish_level(battle,i)) continue;
+        game->bag.hero = i;
+        game->bag.mode = BAG_WISH_TARGET;
+        break;
+      }
+      return true;
+    }
+  } else if(moved) {
+    for(unsigned i = 1; i <= ALLY_SLOTS; i++) {
+      unsigned slot = (game->bag.hero+i*(back ? ALLY_SLOTS-1 : 1))%ALLY_SLOTS;
+      if(can_wish_level(battle,slot)) {
+        game->bag.hero = slot;
+        break;
+      }
+    }
+  }
+  if(controls.interact && begin_wish(wish,battle,wish->kind,game->bag.hero))
+    game->bag.mode = BAG_WISHING;
+  return true;
+}
+
 static bool step_bag(FieldGame *game, FieldControls controls) {
   if(game->bag.mode == BAG_POWER)
     return !tick_power_card(&game->battle.encounter,game->bag.hero) || consume_bag_item(game);
@@ -1508,6 +1549,14 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     if(!tick_hand_change(change, hand, &game->battle.rules.deck, &game->battle.rng, game->tick))
       return true;
     return consume_bag_item(game);
+  }
+  if(game->bag.mode == BAG_WISHING) {
+    WishEffect *wish = &game->bag.wish;
+    if(!tick_wish(wish,battle)) return true;
+    cards->wishes[game->bag.slot] |= wish_flags[wish->kind];
+    if(!select_wish(game,1)) return consume_bag_item(game);
+    game->bag.mode = BAG_WISH;
+    return true;
   }
   if(game->bag.mode == BAG_SHENRON) {
     PartyRecovery *party = &game->bag.partyRecovery;
@@ -1536,7 +1585,11 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     return consume_bag_item(game);
   }
   if(controls.cards || controls.leave) {
-    bool picking = game->bag.mode == BAG_TARGET || game->bag.mode == BAG_HAND ||
+    if(!controls.cards && game->bag.mode == BAG_WISH_TARGET) {
+      game->bag.mode = BAG_WISH;
+      return true;
+    }
+    bool picking = game->bag.mode == BAG_WISH || game->bag.mode == BAG_TARGET || game->bag.mode == BAG_HAND ||
                    game->bag.mode == BAG_ENEMY || game->bag.mode == BAG_PARTY;
     game->bag.mode = !controls.cards && picking ? BAG_BROWSE : BAG_CLOSED;
     return true;
@@ -1547,6 +1600,8 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
   game->bag.held = direction;
   unsigned type = cards->cards[game->bag.slot].type;
   bool power = fighting && (type == CARD_KING_KAI || type == CARD_GRAND_ELDER);
+  if(game->bag.mode == BAG_WISH || game->bag.mode == BAG_WISH_TARGET)
+    return step_wish(game,controls,moved);
   if(game->bag.mode == BAG_PARTY) {
     if(!controls.interact) return true;
     unsigned boosted = 0;
@@ -1591,6 +1646,11 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
     if(!controls.interact || (support_menu_traits(type, fighting, fighting ? battle->group : 0)
                               & CARD_LOCKED)) return true;
+    if(type == CARD_PORUNGA) {
+      game->bag.wish.kind = WISH_COUNT-1;
+      if(select_wish(game,1)) game->bag.mode = BAG_WISH;
+      return true;
+    }
     if(type == CARD_SHENRON) {
       game->bag.mode = BAG_PARTY;
       return true;
@@ -1899,9 +1959,11 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   }
   if(game->bag.mode != BAG_CLOSED) {
     unsigned slot = game->bag.slot, hero = game->bag.hero, column = game->bag.enemyColumn;
+    Wish wish = game->bag.wish.kind;
     bool ok = step_bag(game, controls);
     if(controls.interact) game->soundCue = CUE_CONFIRM;
-    else if(slot != game->bag.slot || hero != game->bag.hero || column != game->bag.enemyColumn) game->soundCue = CUE_MOVE;
+    else if(slot != game->bag.slot || hero != game->bag.hero || column != game->bag.enemyColumn ||
+            wish != game->bag.wish.kind) game->soundCue = CUE_MOVE;
     return ok;
   }
   if(controls.cards && (fighting || !field->animating)) {

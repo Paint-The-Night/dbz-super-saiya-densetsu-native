@@ -289,19 +289,93 @@ bool begin_power_card(Encounter *b, unsigned card, unsigned slot) {
   return true;
 }
 
-bool tick_power_card(Encounter *b, unsigned slot) {
-  if(slot >= ALLY_SLOTS || !b->powerCards[slot].card) return false;
-  uint32_t goal = b->powerCards[slot].goal;
+static bool tick_power(Hero *hero, uint32_t goal) {
   /* $01:E735 picks a constant step from the final BP. */
   static const uint32_t thresholds[POWER_STEPS-1] = {
     0x400,0x1400,0x2700,0xc300,0x20000,0x80000,0xf0000,0x4c0000
   };
   unsigned row = 0;
   while(row < POWER_STEPS-1 && goal >= thresholds[row]) row++;
-  Hero *hero = &b->heroes[slot];
   uint32_t next = hero->power + power_steps[row];
   hero->power = next < goal ? next : goal;
   return hero->power == goal;
+}
+
+bool tick_power_card(Encounter *b, unsigned slot) {
+  if(slot >= ALLY_SLOTS || !b->powerCards[slot].card) return false;
+  return tick_power(&b->heroes[slot],b->powerCards[slot].goal);
+}
+
+bool can_wish_level(const Encounter *b, unsigned slot) {
+  if(slot >= ALLY_SLOTS || !b->rules.growth) return false;
+  const Hero *hero = &b->heroes[slot];
+  return hero_available(hero) && hero->path < GROWTH_PATHS &&
+         hero->level < b->rules.growth[hero->path].maximum &&
+         !b->powerCards[slot].card && (hero->path || !b->tactics.surcharge);
+}
+
+bool begin_wish(WishEffect *effect, Encounter *b, Wish kind, unsigned slot) {
+  if(b->phase != ENTER_COMMANDS || (unsigned)kind >= WISH_COUNT) return false;
+  WishEffect next = {.kind=kind};
+  if(kind == WISH_HAND && b->hand.count != HAND_SIZE) return false;
+  if(kind == WISH_LEVEL) {
+    if(!can_wish_level(b,slot)) return false;
+    Hero *hero = &b->heroes[slot];
+    const Level *level = hero_level(b->rules.growth,hero->path,hero->level+1);
+    if(!level) return false;
+    next.slot = slot;
+    next.hp = level->maxHp;
+    next.ki = hero->maxKi+level->kiGain;
+    next.power = (hero->power+level->powerGain)&0xffffff;
+    hero->power = next.power; /* $01:E484 applies the gain before the counters start. */
+    hero->level++;
+    hero->experience = level->experience;
+    hero->rating = b->menu.heroes[slot].rating = level->rating;
+  }
+  *effect = next;
+  return true;
+}
+
+bool tick_wish(WishEffect *effect, Encounter *b) {
+  switch(effect->kind) {
+    case WISH_HAND:
+      if(effect->slot >= HAND_SIZE) return true;
+      if(++effect->ticks == 96) b->hand.cards[effect->slot] = (BattleCard){8,8,5};
+      if(effect->ticks < 97) return false;
+      effect->ticks = 0;
+      return ++effect->slot == HAND_SIZE;
+    case WISH_LEVEL: {
+      if(effect->slot >= ALLY_SLOTS) return false;
+      Hero *hero = &b->heroes[effect->slot];
+      /* $01:E4D4 raises the limits without refilling current HP or Ki. */
+      hero->maxHp = hero->maxHp+11 < effect->hp ? hero->maxHp+11 : effect->hp;
+      hero->maxKi = hero->maxKi+4 < effect->ki ? hero->maxKi+4 : effect->ki;
+      if(!tick_power(hero,effect->power) || hero->maxHp != effect->hp || hero->maxKi != effect->ki)
+        return false;
+      if(!hero->path) b->basePower = hero->power;
+      return true;
+    }
+    case WISH_ENEMIES: {
+      if(effect->slot >= ENEMY_SLOTS) return true;
+      Enemy *enemy = &b->enemies.slots[effect->slot];
+      if(effect->ticks < 32) {
+        if(++effect->ticks == 32) effect->hp = enemy->hp > 1 ? enemy->hp/2 : 1;
+        return false;
+      }
+      if(enemy->present) {
+        /* Clamp before subtracting. Rev 1 can wrap below 8 HP and never finish. */
+        unsigned reduced = enemy->hp >= 8 ? enemy->hp-8 : 0;
+        if(reduced >= effect->hp) {
+          enemy->hp = reduced;
+          return false;
+        }
+        enemy->hp = effect->hp;
+      }
+      effect->ticks = 0;
+      return ++effect->slot == ENEMY_SLOTS;
+    }
+    default: return false;
+  }
 }
 
 bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
