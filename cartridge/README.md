@@ -52,6 +52,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
 | $01:C535–C583 | 00C535–00C583 | 79 | raditz.s, inventory permissions by encounter and menu |
 | $01:C584–C5AB | 00C584–00C5AB | 40 | Support card properties |
+| $01:C639–C6AD | 00C639–00C6AD | 117 | card_offer.s, add, remove and shift inventory slots and wish records |
 | $01:C6AE–C6CA | 00C6AE–00C6CA | 29 | arrival.s, find a support card |
 | $01:CB8B–CBB2 | 00CB8B–00CBB2 | 40 | Support card prices |
 | $01:CC0A–CCB3 | 00CC0A–00CCB3 | 170 | text.s, open the window and select its text origin |
@@ -72,6 +73,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:E5A2–E614 | 00E5A2–00E614 | 115 | porunga.s, halve enemy HP |
 | $01:E735–E768 | 00E735–00E768 | 52 | hand.s, select counter speed from target power |
 | $01:E769–E77A | 00E769–00E77A | 18 | Battle power counter increments |
+| $01:EA64–EA9D | 00EA64–00EA9D | 58 | hand.s, select Yajirobe’s target |
 | $01:EB73–EBA0 | 00EB73–00EBA0 | 46 | hand.s, Bubbles activation and shared card prompt |
 | $01:EC51–EC9C | 00EC51–00EC9C | 76 | hand.s, Turtle attack and defense swap |
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
@@ -410,6 +412,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:8699–86B0 | 0E8699–0E86B0 | 24 | Battle landscape pointers for the Earth plains |
 | $1D:86C9–86E0 | 0E86C9–0E86E0 | 24 | Battle landscape pointers for the Earth sea |
 | $1D:86E1–86F8 | 0E86E1–0E86F8 | 24 | Battle landscape pointers for King Kai’s planet |
+| $1D:8A85–8ABC | 0E8A85–0E8ABC | 56 | hand.s, stage and remove support cards during combat |
+| $1D:8B46–8BDB | 0E8B46–0E8BDB | 150 | hand.s, deal Yajirobe’s card and check initiative |
+| $1D:8BDC–8BFB | 0E8BDC–0E8BFB | 32 | Yajirobe’s temporary battle record |
 | $1D:8C67–8CCF | 0E8C67–0E8CCF | 105 | Fighter to flight drawing and palette selection |
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
 | $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
@@ -430,8 +435,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 20,716 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 715,114 bytes of C data. The same definitions drive the
+The output contains 21,097 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 715,146 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

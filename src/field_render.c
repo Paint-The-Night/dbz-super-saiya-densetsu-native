@@ -291,7 +291,15 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const CommandMenu *menu = &battle->menu;
   bool entering = battle->phase == ENTER_COMMANDS;
   unsigned selected = menu->step == CHOOSE_HERO ? menu->cursor : menu->hero;
-  draw_party(&image, b, battle->heroes, entering ? selected : ALLY_SLOTS);
+  if(b->resolved && b->last.actor.side == ASSIST_TURN) {
+    Portrait guest;
+    if(!load_portrait(&guest,F_YAJIROBE)) return false;
+    box(&image,4,4,248,50,NAVY);
+    draw_portrait(&image,&guest,12,13);
+    print_line(&image,56,13,GOLD,"YAJIROBE");
+    print_line(&image,56,31,WHITE,"SUPPORT ATTACK");
+    draw_card(&image,game,b->last.accuracy.attacker.card,208,5,false);
+  } else draw_party(&image, b, battle->heroes, entering ? selected : ALLY_SLOTS);
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *enemy = &battle->enemies.slots[i];
     if(gravity || !enemy->present || !enemy->maxHp) continue;
@@ -318,9 +326,12 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   print_line(&image, 128-3*strlen(line), 61, WHITE, line);
   if(b->resolved && battle->phase != BODY_CHANGED && battle->phase != ENEMY_FLED) {
     const TurnResult *t = &b->last;
-    const char *name = t->actor.side == ENEMY_TURN ? (gravity ? "GRAVITY" : "ENEMY") :
+    const char *name = t->actor.side == ASSIST_TURN ? "YAJIROBE" :
+                       t->actor.side == ENEMY_TURN ? (gravity ? "GRAVITY" : "ENEMY") :
                        hero_name(&battle->heroes[t->actor.slot]);
-    if(t->gohanAttack) strcpy(line, "GOHAN CHARGES AT RADITZ");
+    if(t->actor.side == ASSIST_TURN && classify_impact(t->score,t->damage) != DEAL_DAMAGE)
+      strcpy(line,"YAJIROBE   MISS");
+    else if(t->gohanAttack) strcpy(line, "GOHAN CHARGES AT RADITZ");
     else if(t->charge == BUILD_CHARGE) strcpy(line, "GOKU GATHERS ENERGY");
     else if(t->move.id == 0x33 && t->transformed)
       snprintf(line, sizeof line, "KAIOKEN X%u", t->factor);
@@ -624,6 +635,10 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
       description = "SHENRON   RESTORE PARTY HP AND KI";
       action = game->bag.mode == BAG_SHENRON ? "RECOVERING" :
                choosing ? "Z HEAL PARTY   X BACK" : "Z SELECT   X RETURN";
+    }
+    else if(type == CARD_YAJIROBE) {
+      description = "YAJIROBE   ONE EXTRA ATTACK";
+      action = battle->yajirobe.pending ? "Z REPLACE TARGET   X RETURN" : "Z CHOOSE ENEMY   X RETURN";
     }
     else if(type == CARD_PICCOLO) {
       description = "PICCOLO   SET ONE ENEMY CARD TO 1/1";
@@ -1306,6 +1321,11 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
         draw_card(&sky,game,card,8,20,false);
         print_line(&sky,46,28,WHITE,"ENEMY");
         print_line(&sky,46,42,WHITE,"TO 1/1");
+      } else if(game->inventory.cards[game->bag.slot].type == CARD_YAJIROBE) {
+        print_line(&sky,8,8,GOLD,"YAJIROBE");
+        print_line(&sky,8,24,WHITE,"EXTRA ATTACK");
+        print_line(&sky,8,40,WHITE,"THIS ROUND");
+        print_line(&sky,8,60,GOLD,"ARROWS SELECT");
       } else {
         print_line(&sky,8,8,GOLD,"GRANDPA");
         print_line(&sky,8,24,WHITE,"STOP ONE ACTION");

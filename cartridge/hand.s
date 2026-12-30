@@ -761,3 +761,153 @@ finish:
     rtl
 .endscope
 .assert * = $01edf4, error, "Piccolo card size changed"
+
+.scope Yajirobe
+.a8
+.i16
+flags = $0c35
+target = $0c73
+count = $01b2
+card = $14d8
+.segment "YAJIROBE_CARD"
+.org $01ea64
+    lda $073c
+    jsr $bf44
+    .word $dfd8, .loword(choose), $ddcf
+choose:
+    lda $47
+    bpl @back
+    lda flags
+    ora #$40
+    sta flags
+    lda #0
+    xba
+    lda $0d62
+    asl
+    tax
+    lda $019cf2,x
+    sta target
+    inc $073c
+    rtl
+@back:
+    lda $48
+    bpl @done
+    jsl $01bead
+    stz $073b
+    stz $073c
+@done:
+    rtl
+.assert * = $01ea9e, error, "Yajirobe item size changed"
+
+.segment "ROUND_BAG"
+.org $1d8a85
+; The original stages pending cards at the end of the bag.
+find:
+    sta $11
+    lda count
+    beq @missing
+    sta $10
+    ldx #0
+@next:
+    lda $1d0100,x
+    cmp $11
+    beq @found
+    inx
+    inx
+    dec $10
+    bne @next
+@missing:
+    lda #$ff
+@found:
+    rtl
+append:
+    pha
+    lda #0
+    xba
+    lda count
+    asl
+    tax
+    pla
+    sta $0100,x
+    inc count
+    rtl
+remove:
+    lda #0
+    sta $1d0101,x
+    jml $01c639
+.assert * = $1d8abd, error, "Round bag size changed"
+
+.segment "YAJIROBE_TURN"
+.org $1d8b46
+deal:
+    lda flags
+    and #8
+    beq @clear
+    lda #20
+    jsl append
+@clear:
+    stz card
+    lda flags
+    and #$40
+    beq @done
+    lda #18
+    jsl append
+    lda flags
+    and #$bf
+    sta flags
+    lda #$53
+    jsl $0594a1
+    ldy $00
+    sty card
+    lda $02
+    sta card+2
+@done:
+    rtl
+interrupt:
+    lda card
+    beq @done
+    lda $04
+    beq @copy
+    ldx #$0b14
+    lda $03
+    beq @compare
+    ldx #$0e14
+@compare:
+    stx $00
+    lda #$1d
+    sta $02
+    lda card
+    cmp [$00],y
+    bcc @done
+@copy:
+    ldx #31
+@byte:
+    lda $1d8bdc,x
+    sta $1400,x
+    dex
+    bpl @byte
+    ldy card
+    sty $1414
+    lda card+2
+    sta $1416
+    lda target
+    .repeat 5
+        lsr
+    .endrepeat
+    ora $1418
+    sta $1418
+    lda #0
+    xba
+    lda count
+    dec
+    asl
+    tax
+    jsl remove
+    stz card
+    ldy #$ffff
+    stz $14c2
+    stz $03
+@done:
+    rtl
+.assert * = $1d8bdc, error, "Yajirobe interrupt size changed"
+.endscope

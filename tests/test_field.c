@@ -3112,6 +3112,39 @@ static void test_launch_menu(void) {
   CHECK(step_field_game(&game,back) && b->phase == ENTER_COMMANDS);
 }
 
+static void test_yajirobe_menu(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls open = {.direction=FACE_NONE,.cards=true};
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  CHECK(start_field_game(&game));
+  game.inventory = (SupportInventory){.count=1,.cards={{CARD_YAJIROBE,CARD_BATTLE}}};
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_BROWSE && step_field_game(&game,back));
+  CHECK(start_field_battle(&game,2));
+  Encounter *b = &game.battle.encounter;
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_ENEMY && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && !b->yajirobe.pending && game.inventory.count == 1);
+  CHECK(step_field_game(&game,confirm) && step_field_game(&game,(FieldControls){.direction=FACE_LEFT}));
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BROWSE);
+  CHECK(!game.inventory.count && b->yajirobe.pending && b->yajirobe.target == 4);
+  CHECK(step_field_game(&game,back));
+  /* All other actors have rank 1 so even a tied helper goes first. */
+  for(unsigned i = 0; i < HAND_SIZE; i++) b->hand.cards[i] = (BattleCard){1,2,3};
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    b->enemies.slots[i].card.attack = b->round.enemies[i].card.attack = 1;
+    b->enemies.slots[i].hp = b->enemies.slots[i].maxHp = 5000;
+  }
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.autoFight=true}));
+  CHECK(game.battle.last.actor.side == ASSIST_TURN && game.battle.last.target == 4);
+  CHECK(!b->yajirobe.pending && b->phase == TAKING_TURNS && render_field_game(&game,screen));
+  CHECK(b->round.allies[0].state == READY_TO_ACT && b->round.allies[1].state == READY_TO_ACT);
+  CHECK(b->round.enemies[4].state == READY_TO_ACT);
+  CHECK(step_field_game(&game,confirm) && game.battle.last.actor.side != ASSIST_TURN);
+}
+
 static void test_piccolo_menu(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -6315,6 +6348,7 @@ int main(void) {
   test_porunga_menu();
   test_shenron_menu();
   test_launch_menu();
+  test_yajirobe_menu();
   test_piccolo_menu();
   test_grandpa_menu();
   test_battle_items();

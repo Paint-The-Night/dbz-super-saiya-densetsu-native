@@ -2954,6 +2954,34 @@ selection the following round. The standalone inventory test checks
 cancellation and applying separate copies to Goku and Piccolo. The
 original refusal message and menu redraw timing remain unverified.
 
+### Yajirobe’s card
+
+Item 18 selects one enemy with the same cursor as Grandpa Gohan.
+X cancels before confirmation. The card sets one pending target at
+$01:EA70. A second copy before the round replaces that choice.
+The portable bag consumes the item on confirmation. The cartridge
+temporarily appends it again while the assist waits to act.
+
+At $1D:8B46 the helper draws from fighter 83’s rank and suit tables.
+At $1D:8B7C he interrupts when his attack rank equals or exceeds the
+next actor’s. Defense and rating do not break this tie. If nobody
+is left to act, the helper still gets his turn. The temporary record
+at $1D:8BDC gives him 750 BP. If his target has fallen, $05:AD9D
+scans forward in slot order and wraps around. The original actor
+remains eligible for initiative. The assist never takes a party slot.
+
+The CPU comparison covers five starting targets and 128 random seeds
+each. It checks the card, both random streams, higher ranks, ties,
+target replacement and temporary fighter data. The portable player
+uses the shared hit and damage routines and shows the portrait, card
+and result. Yajirobe’s action $6B animation and exact impact timing
+remain unverified. The field test covers cancellation, consumption,
+Auto and resuming ordinary turns.
+
+The bag test removes each possible slot from inventories of one to
+24 cards. It compares all 300 results with $01:C639, including the
+spent wish flags that move with each Porunga card.
+
 ### Piccolo’s card
 
 Item 29 lets the player inspect an enemy’s card before committing.

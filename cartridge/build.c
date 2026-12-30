@@ -216,6 +216,13 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     enemyColumns[i] = enemy_at_column(i);
     put_word(enemyOffsets+2*i,32*enemyColumns[i]);
   }
+  const FighterStats *guest = &fighter_stats[F_YAJIROBE];
+  uint8_t yajirobe[32] = {
+    [0]=0xc0, [1]=F_YAJIROBE, [2]=guest->level, [14]=guest->rating,
+    [20]=1, [21]=1, [22]=1, [24]=0x80, [27]=guest->school, [29]=16, [30]=4
+  };
+  put_word(yajirobe+7,guest->power);
+  yajirobe[9] = guest->power>>16;
   const Section fixed[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
     {0x0ae5, sizeof growth.identities, growth.identities},
@@ -230,7 +237,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {RANKS, sizeof deck.ranks, deck.ranks},
     {0xc535, 0x4f, NULL},
     {0xc584, sizeof support_attributes, support_attributes},
-    {0xc6ae, 0x1d, NULL},
+    {0xc639, 0x75, NULL}, {0xc6ae, 0x1d, NULL},
     {0xcb8b, sizeof support_prices, support_prices},
     {0xcc0a, 0xaa, NULL},
     {0xccc4, 0xf1, NULL},
@@ -240,7 +247,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe01b, 0x4b, NULL}, {0xe066, 0x51, NULL}, {0xe0b7, 0x11c, NULL}, {0xe1d3, 0xd2, NULL},
     {0xe2a5, 0x2a2, NULL}, {0xe547, 0x5b, NULL}, {0xe5a2, 0x73, NULL}, {0xe735, 0x34, NULL},
     {0xe769, sizeof powerSteps, powerSteps},
-    {0xeb73, 0x2e, NULL},
+    {0xea64, 0x3a, NULL}, {0xeb73, 0x2e, NULL},
     {0xec51, 0x4c, NULL}, {0xec9d, 0xd, NULL}, {0xeced, 0x41, NULL}, {0xed2e, 0xc6, NULL},
     {0xf2fc, sizeof wish_flags, wish_flags}, {0xf486, 0x1c, NULL},
     {0xf7f2, sizeof roster.variation, roster.variation},
@@ -357,6 +364,8 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x6829e, sizeof profiles.cards, profiles.cards},
     {0x68370, sizeof profiles.targets, profiles.targets},
     {0xe0000, 0x191, NULL},
+    {0xe8a85, 0x38, NULL}, {0xe8b46, 0x96, NULL},
+    {0xe8bdc, sizeof yajirobe, yajirobe},
     {0xe8cd0, sizeof profiles.ranks, profiles.ranks},
     {0xe8d70, sizeof enemy_suits, enemy_suits},
     {0xe8df4, sizeof attack_conditions, attack_conditions},

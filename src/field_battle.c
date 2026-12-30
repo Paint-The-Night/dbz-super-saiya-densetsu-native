@@ -110,7 +110,7 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
   Turn actor = b->last.actor;
-  if(!b->resolved || b->last.move.id || b->last.skipped || b->last.grabbed || b->last.struggle ||
+  if(!b->resolved || actor.side == ASSIST_TURN || b->last.move.id || b->last.skipped || b->last.grabbed || b->last.struggle ||
      battle->phase == ENEMY_FLED ||
      game->building >= 0 || game->objects.map >= MAP_COUNT || gravity_group(battle->group)) return;
   BattleField field = battleFields[game->objects.map];

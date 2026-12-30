@@ -44,6 +44,11 @@ typedef struct {
 typedef struct {
   BattleRules rules;
   RaditzFight raditz;
+  struct {
+    bool pending;
+    unsigned target;
+    BattleCard card;
+  } yajirobe;
   bool vegetaUsed;
   GohanReaction gohan; /* Reaction already used in this encounter. */
   BattlePhase phase;
@@ -337,6 +342,7 @@ bool tick_wish(WishEffect *effect, Encounter *battle);
 bool can_play_launch(const Encounter *battle, unsigned slot);
 bool play_launch(Encounter *battle, unsigned slot);
 enum { PICCOLO_DELAY = 48 };
+bool call_yajirobe(Encounter *battle, unsigned column);
 bool play_piccolo_card(Encounter *battle, unsigned column);
 bool play_grandpa_card(Encounter *battle, unsigned column);
 bool can_raise_power(const Encounter *battle, unsigned card, unsigned slot);

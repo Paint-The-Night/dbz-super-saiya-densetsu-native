@@ -11,7 +11,7 @@ typedef struct {
 typedef struct {
   Initiative allies[ALLY_SLOTS], enemies[ENEMY_SLOTS];
 } BattleRound;
-typedef enum { ROUND_OVER, ALLY_TURN, ENEMY_TURN } TurnSide;
+typedef enum { ROUND_OVER, ALLY_TURN, ENEMY_TURN, ASSIST_TURN } TurnSide;
 typedef struct { TurnSide side; unsigned slot; } Turn;
 
 /* The caller marks a fighter ALREADY_ACTED after resolving the turn. */

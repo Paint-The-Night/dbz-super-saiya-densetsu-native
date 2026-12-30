@@ -184,3 +184,71 @@ offerRescueCard:
     jsl $01c639
     stz $1669
     rtl
+
+; Inventory operations shared by shops, dialogue and support items.
+; See give_support_card and discard_support_card in engine/dialogue.c.
+.scope Inventory
+.segment "INVENTORY"
+.org $01c639
+.a8
+.i16
+compact:
+    ldx #0
+@scan:
+    lda $0101,x
+    bne @next
+    jsr .loword(shift)
+@next:
+    inx
+    inx
+    cpx #48
+    bcc @scan
+    dec $01b2
+    bpl @done
+    stz $01b2
+@done:
+    rtl
+shift:
+    rep #$20
+    lda $0102,x
+    sta $0100,x
+    stz $0102,x
+    lda $7e2ba2,x
+    sta $7e2ba0,x
+    lda #0
+    sta $7e2ba2,x
+    sep #$20
+    rts
+give:
+    lda #0
+    xba
+    lda $01b2
+    asl
+    tay
+    lda $1640
+    sta $0100,y
+    tax
+    cpx #26
+    bne @normal
+    lda $0ea3
+    cmp #5
+    bne @normal
+    lda #$84
+    bra @store
+@normal:
+    lda $01c584,x
+@store:
+    sta $0101,y
+    inc $01b2
+    rtl
+discardByType:
+    jsl $01c6ae
+    bcs @done
+    lda #0
+    sta $0100,y
+    sta $0101,y
+    jsl compact
+@done:
+    rtl
+.assert * = $01c6ae, error, "Inventory size changed"
+.endscope

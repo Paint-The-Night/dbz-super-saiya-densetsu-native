@@ -50,6 +50,7 @@ static uint8_t read_byte(void *bus, uint32_t address) {
 static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
   if(address >= 0x7e0000 && address < 0x800000) ram[address - 0x7e0000] = value;
+  else if(address >= 0x1d0100 && address < 0x1d0130) ram[address & 65535] = value;
   else if(address < 0x2000) ram[address] = value;
   else switch(address & 65535) {
     case 0x4202: factor = value; break;
@@ -2285,6 +2286,101 @@ static void test_battle_recovery(void) {
   }
 }
 
+static void test_inventory_shift(void) {
+  for(unsigned count = 1; count <= SUPPORT_CAPACITY; count++)
+    for(unsigned remove = 0; remove < count; remove++) {
+      source = 32*count+remove;
+      memset(ram,0,sizeof ram);
+      SupportInventory bag = {.count=count};
+      ram[0x1b2] = count;
+      for(unsigned i = 0; i < count; i++) {
+        unsigned type = i%2 ? CARD_PORUNGA : CARD_YAJIROBE;
+        bag.cards[i] = (SupportCard){type,support_attributes[type]};
+        ram[0x100+2*i] = type;
+        ram[0x101+2*i] = bag.cards[i].attributes;
+        if(type == CARD_PORUNGA) {
+          bag.wishes[i] = wish_flags[i%WISH_COUNT];
+          ram[0x2ba0+2*i] = bag.wishes[i];
+          ram[0x2ba1+2*i] = 100;
+        }
+      }
+      ram[0x100+2*remove] = ram[0x101+2*remove] = 0;
+      run(0x01c639);
+      CHECK(discard_support_card(&bag,remove) && bag.count == ram[0x1b2]);
+      for(unsigned i = 0; i < SUPPORT_CAPACITY; i++) {
+        CHECK(bag.cards[i].type == ram[0x100+2*i]);
+        CHECK(bag.cards[i].attributes == ram[0x101+2*i]);
+        CHECK(bag.wishes[i] == ram[0x2ba0+2*i]);
+      }
+    }
+}
+
+static void test_yajirobe(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets));
+  for(unsigned column = 0; column < ENEMY_SLOTS; column++)
+    for(unsigned trial = 0; trial < 128; trial++) {
+      source = column*128+trial;
+      memset(ram,0,sizeof ram);
+      Encounter b = {.phase=ENTER_COMMANDS,.rules=battle_rules(&assets)};
+      CHECK(!call_yajirobe(&b,column));
+      unsigned slot = enemy_at_column(column);
+      b.enemies.slots[slot].present = true;
+      ram[0xd62] = column;
+      ram[0x47] = 128;
+      ram[0x73c] = 1;
+      run(0x01ea70);
+      CHECK(call_yajirobe(&b,column) && ram[0xc35] == 0x40);
+      CHECK(ram[0xc73] == b.yajirobe.target*32);
+      RandomStreams rng = {trial*397u,65535-trial*241u};
+      write_point(0x2f,(WorldPoint){rng.first,rng.second});
+      run(0x1d8b46);
+      b.phase = TAKING_TURNS;
+      CHECK(prepare_round_moves(&b,&rng));
+      CHECK(b.yajirobe.card.attack == ram[0x14d8] && b.yajirobe.card.defense == ram[0x14d9]);
+      CHECK(b.yajirobe.card.suit == ram[0x14da]);
+      CHECK(rng.first == ram[0x2f]+256u*ram[0x30] && rng.second == ram[0x31]+256u*ram[0x32]);
+      /* If the original target fell, the scan advances through slot order. */
+      b.enemies.slots[slot].present = false;
+      unsigned live = (slot+trial)%ENEMY_SLOTS;
+      b.enemies.slots[live] = (Enemy){.present=true,.hp=5000,.maxHp=5000,.power=400,
+                                     .card={2,5,1},.defense=14};
+      b.enemies.count = 1;
+      ram[0xe00+32*live] = 0xc0;
+      ram[0x04] = 1;
+      ram[0x03] = trial&1;
+      unsigned base = ram[3] ? 0xe14 : 0xb14;
+      b.heroes[0] = (Hero){.active=true,.type=F_GOKU,.hp=5000,.maxHp=5000,.power=400};
+      b.round.allies[0].state = ALREADY_ACTED;
+      Initiative *actor = ram[3] ? &b.round.enemies[live] : &b.round.allies[0];
+      actor->state = READY_TO_ACT;
+      TurnSide side = ram[3] ? ENEMY_TURN : ALLY_TURN;
+      for(unsigned rank = 8; rank > b.yajirobe.card.attack; rank--) {
+        ram[base] = rank;
+        run(0x1d8b7c);
+        CHECK(ram[0x14d8] && !ram[0x1401]);
+        actor->card = (BattleCard){rank,5,1};
+        Encounter faster = b;
+        RandomStreams copy = rng;
+        TurnResult regular;
+        CHECK(play_turn(&faster,&copy,(TurnInput){.blockReactions=true},&regular));
+        CHECK(regular.actor.side == side && faster.yajirobe.pending);
+      }
+      actor->card = (BattleCard){b.yajirobe.card.attack,8,1};
+      ram[base] = b.yajirobe.card.attack;
+      run(0x05ad9d);
+      TurnResult out;
+      CHECK(play_turn(&b,&rng,(TurnInput){0},&out));
+      CHECK(out.actor.side == ASSIST_TURN && !b.yajirobe.pending && !ram[0x14d8]);
+      CHECK(actor->state == READY_TO_ACT);
+      CHECK(out.target == live && out.target*32 == ram[0x14c5]);
+      CHECK(out.attackerType == ram[0x1401] && out.accuracy.attacker.power == ram[0x1407]+256u*ram[0x1408]);
+      CHECK(out.accuracy.attacker.school == ram[0x141b] && out.move.strength == ram[0x141e]);
+      CHECK(out.move.parameter == ram[0x141d] && ram[0x1418] == 128+slot);
+      CHECK(!ram[0x1b2]);
+    }
+}
+
 static void test_piccolo_card(void) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets));
@@ -3431,6 +3527,8 @@ int main(int argc, char **argv) {
   test_shops();
   test_recovery_cards();
   test_battle_recovery();
+  test_inventory_shift();
+  test_yajirobe();
   test_piccolo_card();
   test_porunga();
   test_shenron();

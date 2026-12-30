@@ -262,6 +262,16 @@ bool play_launch(Encounter *b, unsigned slot) {
   return true;
 }
 
+/* $01:EA70 stores a single target. Another copy replaces that choice. */
+bool call_yajirobe(Encounter *b, unsigned column) {
+  unsigned slot = enemy_at_column(column);
+  if(b->phase != ENTER_COMMANDS || slot >= ENEMY_SLOTS || !b->enemies.slots[slot].present ||
+     !b->rules.catalog || b->rules.catalog->typeCount <= F_YAJIROBE) return false;
+  b->yajirobe.pending = true;
+  b->yajirobe.target = slot;
+  return true;
+}
+
 /* $01:EDC6 changes all three card fields, including the suit. */
 bool play_piccolo_card(Encounter *b, unsigned column) {
   unsigned slot = enemy_at_column(column);
@@ -706,6 +716,8 @@ static bool plan_moves(Encounter *b, RandomStreams *rng) {
     if(b->round.enemies[i].state == READY_TO_ACT &&
        !prepare_move(b, &view, true, i, rng, &b->orders.enemies[i])) return false;
   b->orders.gohan = plan_gohan_reaction(b);
+  if(b->yajirobe.pending)
+    b->yajirobe.card = draw_enemy_card(&b->rules.catalog->types[F_YAJIROBE],rng);
   b->orders.ready = true;
   return true;
 }
@@ -787,6 +799,41 @@ static HitResult damage_target(uint16_t *hp, HitRules rules, unsigned score, Dam
   HitResult hit = apply_hit(*hp, roll.damage, rules);
   *hp = hit.hp;
   return hit;
+}
+
+/* $1D:8B7C compares attack alone. A tie goes to the helper and
+ * the interrupted fighter remains ready for the next selection. */
+static bool yajirobe_first(const Encounter *b, Turn next) {
+  if(!b->yajirobe.pending) return false;
+  if(next.side == ROUND_OVER) return true;
+  const Initiative *actor = next.side == ENEMY_TURN ? &b->round.enemies[next.slot]
+                                                    : &b->round.allies[next.slot];
+  return b->yajirobe.card.attack >= actor->card.attack;
+}
+
+/* The temporary fighter at $1D:8BDC never occupies a party slot. */
+static bool yajirobe_strike(Encounter *b, TurnInput input, TurnResult *out) {
+  unsigned slot = resolve_target(&b->enemies,b->yajirobe.target);
+  if(slot == ENEMY_SLOTS) return false;
+  Enemy *enemy = &b->enemies.slots[slot];
+  const EnemyType *types = b->rules.catalog->types;
+  Strike strike = {
+    .attacker={.power=types[F_YAJIROBE].power,.card=b->yajirobe.card,.school=1,
+               .strength=4,.schoolBonusAllowed=!types[F_YAJIROBE].noSchoolBonus},
+    .target={.power=enemy->power,.card=enemy->card,.maxHp=enemy->maxHp,
+             .school=enemy->school,.defense=enemy->defense,
+             .schoolBonusAllowed=!types[enemy->type].noSchoolBonus},
+    .attackNumber=record_target(&b->sequence,false,slot)
+  };
+  *out = (TurnResult){.actor={ASSIST_TURN,0},.target=slot,.attackerType=F_YAJIROBE,
+    .defenderType=enemy->type,.basicAction=0x6b,.move={.parameter=16,.strength=4},
+    .accuracy={.attacker=strike.attacker,.target=strike.target,.attackNumber=strike.attackNumber,
+               .parameter=16,.targetRating=enemy->rating,.targetDisabled=b->enemyStatus[slot].active}};
+  out->score = hit_score(&out->accuracy,input.accuracy);
+  out->damage = calculate_damage(&strike);
+  out->hit = damage_target(&enemy->hp,enemy_hit_rules(enemy->type,b->group,false),out->score,out->damage);
+  b->yajirobe.pending = false;
+  return !out->hit.defeated || finish_defeat(b,false,slot);
 }
 
 static void pay_move_cost(Encounter *b, Hero *hero, Enemy *enemy, TurnResult *out) {
@@ -1363,6 +1410,13 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
         *result = out;
         return true;
       }
+    }
+    if(out.vegeta.action == VEGETA_NORMAL && yajirobe_first(&b,out.actor)) {
+      if(!yajirobe_strike(&b,input,&out)) return false;
+      *battle = b;
+      *rng = rolls;
+      *result = out;
+      return true;
     }
     if(out.actor.side == ROUND_OVER) {
       for(unsigned i = 0; i < ALLY_SLOTS; i++) finish_status_round(&b.heroStatus[i]);
