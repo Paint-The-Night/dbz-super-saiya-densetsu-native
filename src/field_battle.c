@@ -66,6 +66,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
   b->prompt = (BattlePrompt){0};
   b->arrival = (EncounterArrival){0};
   b->victory = (VictorySequence){0};
+  b->awakening = (AwakeningSpeech){0};
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
   return true;
 }
@@ -318,6 +319,10 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
   }
   b->resolved = b->last.actor.side != ROUND_OVER;
   b->attackStart = game->tick;
+  if(b->last.rememberedAllies) {
+    b->awakening = (AwakeningSpeech){.line=ACCUSE_FRIEZA,.remaining=b->last.rememberedAllies};
+    return true;
+  }
   b->attackPanel = (AttackPanel){b->last.announcement,b->last.attackerType,
     b->last.defenderType,b->last.factor,b->last.actor.side == ALLY_TURN,0,b->last.names};
   b->melee.beamFollowUp = false;
@@ -572,6 +577,13 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
   game->tick++;
+  if(b->awakening.line) {
+    if(controls.leave) b->awakening.line = 0;
+    else if(controls.interact) advance_awakening(&b->awakening);
+    if(b->awakening.line) return true;
+    b->resolved = false;
+    controls.interact = true;
+  }
   if(b->victory.count) {
     if(!controls.leave && !advance_victory(game,controls.interact)) return true;
     b->resolved = false;

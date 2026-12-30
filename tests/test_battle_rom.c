@@ -67,7 +67,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
   Cpu cpu = {.x=x, .read=read_byte, .write=write_byte, .idle=idle, .a=type,
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=stack, .mf=true, .i=true};
   if(entry == 0x01e54b) cpu.y = ram[0x748] + 256u*ram[0x749];
-  if(entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7) cpu.y = 1;
+  if(entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7 || entry == 0x05d444) cpu.y = 1;
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
@@ -110,6 +110,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
     if(entry == 0x058e3f && pc == 0x058e55) return;
     if((entry == 0x05cc25 || entry == 0x05af89 || entry == 0x05ba04) && cpu.sp == stack && read_byte(NULL, pc) == 0x60) return;
     if((entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7) && pc == 0x05ca90) return;
+    if(entry == 0x05d444 && (pc == 0x05ca90 || pc == 0x05dd68)) return;
     if(entry == 0x05d168 && pc == 0x05d1c1) return;
     if(entry == 0x059327 && pc == 0x0597c9) return;
     if(entry == 0x03b1e3 && pc == 0x03acd7) return;
@@ -751,6 +752,7 @@ static void run_effect(unsigned pc, unsigned action, unsigned stop) {
   ram[0xb7] = action;
   Cpu cpu = {.read=read_byte, .write=write_byte, .idle=idle,
              .k=5, .pc=pc, .a=action, .sp=0x1ff, .mf=true, .i=true};
+  if(pc == 0xa9e2) cpu.y = 0x1400;
   for(unsigned i = 0; i < 600; i++) {
     if(cpu.k == 5 && (cpu.pc == stop ||
        (pc == 0xa7e5 && (cpu.pc == 0xa846 || cpu.pc == 0xa852)))) return;
@@ -2312,9 +2314,9 @@ static void compare_member(unsigned p, Hero hero) {
   CHECK(hero.experience == record[15]+256u*record[16]+65536u*record[17]);
 }
 
-/* Execute the original event 79 script operations up to their return
+/* Execute a battle animation script operation up to its return
  * to the animation dispatcher. Keep its script cursor in the first actor. */
-static void ki_operation(unsigned opcode, unsigned offset) {
+static void animation_operation(unsigned opcode, unsigned offset) {
   unsigned table = 0x2cafa + opcode*2;
   unsigned routine = 0x50000 + rom[table] + 256u*rom[table+1];
   CHECK(rom[0xf0000+offset] == opcode);
@@ -2340,7 +2342,7 @@ static void test_ki_exercise(void) {
       unsigned pressed = (type&1 ? 1u<<PAD_X : 0) | (type&2 ? 1u<<PAD_A : 0) |
                          (type&4 ? 1u<<PAD_Y : 0) | (type&8 ? 1u<<PAD_B : 0);
       ram[0x1540] = 0;
-      ki_operation(0x7a, 0x3ef9);
+      animation_operation(0x7a, 0x3ef9);
       unsigned tier = tick_ki_exercise(&exercise, pressed);
       CHECK(exercise.presses == ram[0x14cc]);
       CHECK(exercise.frames == ram[0x14cd]+256u*ram[0x14ce]);
@@ -2357,7 +2359,7 @@ static void test_ki_exercise(void) {
       if(hero.ki && type == 0) {
         hero.ki--;
         put_member(0xb00, hero);
-        ki_operation(0x7b, 0x3ece);
+        animation_operation(0x7b, 0x3ece);
         CHECK(start_ki_exercise(&exercise, &state) && exercise.stage == KI_TOO_LOW);
         CHECK(0x3ece + ram[0x1435] == 0x3f2b);
         ram[0x14e4] = rom[0xf3f2c];
@@ -2369,19 +2371,19 @@ static void test_ki_exercise(void) {
         exercise = (KiExercise){0};
       }
       put_member(0xb00, hero);
-      ki_operation(0x7b, 0x3ece);
+      animation_operation(0x7b, 0x3ece);
       CHECK(start_ki_exercise(&exercise, &state) && exercise.stage == KI_RUNNING);
       CHECK(ram[0x1435] == 2);
       exercise.frames = KI_EXERCISE_FRAMES;
       ram[0x14cc] = exercise.presses = type;
       ram[0x1e4] = state.sessionsLeft;
-      ki_operation(0x79, 0x3f15);
+      animation_operation(0x79, 0x3f15);
       unsigned next = 0x3f15 + ram[0x1435];
       CHECK(next == 0x3f18 || next == 0x3f1d);
       /* The miss message jumps past the gain message but rejoins
        * the success path at the wait preceding the cost message. */
       if(next == 0x3f18) {
-        ki_operation(0x37, 0x3f1b);
+        animation_operation(0x37, 0x3f1b);
         CHECK(0x3f1b + ram[0x1435] == 0x3f25);
       }
       ram[4] = ram[0x14e4] = rom[0xf3f27];
@@ -3365,6 +3367,35 @@ static void test_second_form_return(void) {
   }
 }
 
+static void test_awakening_names(void) {
+  for(unsigned fighter = 0; fighter < REV1_ENEMIES; fighter++) {
+    memset(ram,0,sizeof ram);
+    ram[0x1401] = fighter;
+    run_effect(0xa9e2,0,0xa9f3);
+    CHECK(fallen_ally_bit(check.assets.catalog.types[fighter].identity) == ram[0x14d2]);
+  }
+  for(unsigned mask = 1; mask < 128; mask++) {
+    memset(ram,0,sizeof ram);
+    ram[0x14d2] = mask;
+    AwakeningSpeech speech = {.line=ACCUSE_FRIEZA,.remaining=mask};
+    while(ram[0x14d2]) {
+      run_effect(0x9447,0,0x947b);
+      advance_awakening(&speech);
+      CHECK(speech.line == REMEMBER_ALLIES && speech.remaining == ram[0x14d2]);
+      CHECK(speech.first == ram[0x1640] && speech.second == ram[0x1642]);
+      animation_operation(0x62,0x3c43);
+      uint16_t resume = 0xbc43 + ram[0x1435] + 256u*ram[0x1436];
+      CHECK(resume == (speech.remaining ? 0xbc3f : 0xbc46));
+    }
+    for(unsigned line = NO_FORGIVENESS; line <= SUPER_SAIYAN; line++) {
+      advance_awakening(&speech);
+      CHECK(speech.line == line);
+    }
+    advance_awakening(&speech);
+    CHECK(!speech.line);
+  }
+}
+
 static void test_super_saiyan(void) {
   for(unsigned flags = 0; flags < 128; flags++) {
     memset(ram, 0, sizeof ram);
@@ -3802,6 +3833,7 @@ int main(int argc, char **argv) {
   test_goku_return_time();
   test_namek_return();
   test_ginyu_arrival();
+  test_awakening_names();
   test_super_saiyan();
   test_ending_cast();
   test_battery();

@@ -818,6 +818,40 @@ bool prepare_round_moves(Encounter *battle, RandomStreams *rng) {
   return true;
 }
 
+/* $05:AA0B defines the order independently of party slots and KO order. */
+static const uint8_t remembered[] = {
+  F_GOHAN, F_PICCOLO, F_VEGETA, F_KRILLIN, F_TIEN, F_YAMCHA, F_CHIAOTZU
+};
+
+uint8_t fallen_ally_bit(unsigned identity) {
+  for(unsigned i = 0; i < sizeof remembered; i++)
+    if(remembered[i] == identity) return 1u << i;
+  return 0;
+}
+
+static unsigned take_name(uint8_t *remaining) {
+  for(unsigned i = 0; i < sizeof remembered; i++) {
+    unsigned bit = 1u << i;
+    if(*remaining & bit) {
+      *remaining &= ~bit;
+      return remembered[i];
+    }
+  }
+  return F_UNKNOWN82; /* A space when the last name stands alone. */
+}
+
+/* $1E:BC3B loops over line 286 until $05:9447 has used every name. */
+void advance_awakening(AwakeningSpeech *speech) {
+  if(speech->line == ACCUSE_FRIEZA || speech->line == REMEMBER_ALLIES) {
+    if(speech->remaining) {
+      speech->line = REMEMBER_ALLIES;
+      speech->first = take_name(&speech->remaining);
+      speech->second = take_name(&speech->remaining);
+    } else speech->line = NO_FORGIVENESS;
+  } else if(speech->line == SUPER_SAIYAN) speech->line = 0;
+  else if(speech->line) speech->line++;
+}
+
 /* $03:8683 compares the surviving party against the count at entry.
  * No particular ally has to fall. The animation dispatcher only calls
  * this once per transformation. */
@@ -898,7 +932,8 @@ static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
   end_body_change(b,hero,slot);
   if(hero) {
     b->round.allies[slot].state = UNCOMMITTED;
-    awaken_super_saiyan(b);
+    unsigned type = b->heroes[slot].type;
+    b->fallenAllies |= fallen_ally_bit(b->rules.catalog->types[type].identity);
     /* Earth requires both heroes until Raditz is defeated. */
     if(b->group == 5 && (b->heroes[slot].path == PATH_GOKU ||
                          b->heroes[slot].path == PATH_PICCOLO)) {
@@ -1172,6 +1207,17 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   }
 
   const EnemyType *stats = &b->rules.catalog->types[hero->type];
+  /* $05:8772 checks the acting fighter. $05:92E0 spends Goku's
+   * entire turn, including any repeat, in place of the planned move. */
+  if(!enemyActs && b->fallenAllies && stats->identity == F_GOKU && stats->school != 6 &&
+     awaken_super_saiyan(b)) {
+    out->rememberedAllies = b->fallenAllies;
+    b->fallenAllies = 0;
+    out->moreTargets = false;
+    b->round.allies[ally].state = ALREADY_ACTED;
+    b->orders.allySpent[ally] = 7;
+    return true;
+  }
   Fighter player = {
     .power=hero->power, .maxHp=hero->maxHp, .school=stats->school, .defense=stats->defense,
     .card=b->round.allies[ally].card, .schoolBonusAllowed=!stats->noSchoolBonus
@@ -1596,7 +1642,7 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
     if(b.phase != TAKING_TURNS || (out.countered && out.reactionHit.defeated))
       out.moreTargets = false;
     if(!out.moreTargets) {
-      if(b.phase == TAKING_TURNS && b.raditz.phase == RADITZ_FREE &&
+      if(!out.rememberedAllies && b.phase == TAKING_TURNS && b.raditz.phase == RADITZ_FREE &&
          !finish_action(&b,&out,input.blockReactions,&rolls)) return false;
       b.pendingActor = (Turn){0};
     }

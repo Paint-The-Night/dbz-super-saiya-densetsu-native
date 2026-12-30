@@ -2382,14 +2382,27 @@ used forced positions and lowered enemy stats to isolate the sequence.
 
 ### Super Saiyan Goku
 
-The battle records the number of available allies on entry. In group 86,
-a loss lowers this count and can trigger Goku’s level 48 form. The game
-uses absolute stats from the last growth row and preserves experience.
-The ROM test compares 128 combinations against $03:8683. The player
-checks for the change on defeat, skips any pending Kaioken and omits
-the transformation animation. The field test lowers ally HP and power
-to provoke a casualty and weakens Frieza after the transformation.
-It checks the resulting cast with and without Vegeta in the party.
+In the final Frieza battle (group 86), losing a companion can trigger
+Goku’s Super Saiyan transformation. The game checks the attacker at
+$05:8772. Goku must be at least level 47 and have a fallen companion
+on the list below. The transformation uses his turn, including any
+repeat attack, and replaces his chosen move. The check at $03:8683
+also requires fewer survivors than at battle entry. It applies the
+absolute stats from growth row 48 and preserves experience.
+
+Goku names up to two companions per page. The game uses the order
+Gohan, Piccolo, Vegeta, Krillin, Tien, Yamcha and Chiaotzu, regardless
+of who fell first. Alternate forms share their base fighter’s place.
+The second name is a space when only one remains. The branch at
+$1E:BC43 repeats line 286 until the list is empty. The portable player
+shows the original Japanese lines 285–289 with portraits. Z advances
+a page and X skips the speech. The player applies the new stats at the
+start of the sequence and still omits the original animated effects.
+
+The CPU tests check all 105 fighter records, all 127 nonempty lists
+of fallen companions and 128 combinations of transformation conditions.
+The field tests cover a queued Kaioken, an odd number of names, and
+the resulting ending cast with and without Vegeta in the party.
 
 ### Battery saves
 

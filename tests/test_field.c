@@ -2956,6 +2956,52 @@ static void test_hand_items(void) {
   }
 }
 
+static void test_awakening_speech(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  CHECK(start_field_game(&game) && start_field_battle(&game,86));
+  FieldControls next = {.direction=FACE_NONE,.interact=true};
+  Encounter *b = &game.battle.encounter;
+  CHECK(create_hero(&b->heroes[0],b->rules.growth,b->rules.catalog,PATH_GOKU,47));
+  b->phase = TAKING_TURNS;
+  b->orders.ready = true;
+  b->heroes[1].hp = 1;
+  b->heroStatus[1].active = true;
+  b->pendingActor = (Turn){ENEMY_TURN,0};
+  b->activeMove = (ResolvedMove){1,16,255};
+  b->targets.count = 1;
+  b->targets.slots[0] = 1;
+  b->round.allies[1].state = READY_TO_ACT;
+  b->round.enemies[0].state = READY_TO_ACT;
+  b->orders.enemySpent[0] = 7;
+  CHECK(step_field_game(&game,next));
+  CHECK(!b->heroes[1].hp && b->fallenAllies == fallen_ally_bit(F_PICCOLO));
+  CHECK(b->heroes[0].type != F_GOKU59 && !game.battle.awakening.line);
+
+  /* Give Goku a queued Kaioken and two additional losses from earlier hits. */
+  b->fallenAllies |= fallen_ally_bit(F_KRILLIN) | fallen_ally_bit(F_GOHAN);
+  b->pendingActor = (Turn){ALLY_TURN,0};
+  b->activeMove = (ResolvedMove){0x33,16,20};
+  b->orders.heroes[0].transform = true;
+  b->targets.slots[0] = b->nextTarget = 0;
+  b->round.allies[0].state = READY_TO_ACT;
+  unsigned hp = b->enemies.slots[0].hp;
+  for(unsigned i = 0; i < 5 && !game.battle.awakening.line; i++) CHECK(step_field_game(&game,next));
+  CHECK(b->heroes[0].type == F_GOKU59 && b->heroes[0].ki == 189 && b->heroes[0].hp == 800);
+  CHECK(!b->fallenAllies && b->orders.allySpent[0] == 7 && b->enemies.slots[0].hp == hp);
+  const unsigned lines[] = {285,286,286,287,288,289};
+  RandomStreams before = game.battle.rng;
+  for(unsigned i = 0; i < 6; i++) {
+    AwakeningSpeech speech = game.battle.awakening;
+    CHECK(speech.line == lines[i] && render_field_game(&game,screen));
+    if(i == 1) CHECK(speech.first == F_GOHAN && speech.second == F_PICCOLO);
+    if(i == 2) CHECK(speech.first == F_KRILLIN && speech.second == F_UNKNOWN82);
+    CHECK(!memcmp(&game.battle.rng,&before,sizeof before));
+    CHECK(step_field_game(&game,next));
+  }
+  CHECK(!game.battle.awakening.line);
+}
+
 static void test_frog_card(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -6622,6 +6668,7 @@ int main(void) {
   test_falling_fighters();
   test_field_battles();
   test_hand_items();
+  test_awakening_speech();
   test_frog_card();
   test_radar_menu();
   test_flight_card();

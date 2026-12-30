@@ -16,6 +16,12 @@ typedef struct {
   unsigned actor, target;
 } BattleNames;
 
+enum { ACCUSE_FRIEZA = 285, REMEMBER_ALLIES, NO_FORGIVENESS, SHOUT_FRIEZA, SUPER_SAIYAN };
+typedef struct {
+  unsigned line, first, second;
+  uint8_t remaining;
+} AwakeningSpeech;
+
 /* Sprite positions are pixel centers. Background positions are tile origins. */
 typedef struct { uint8_t x, y; } EnemyPosition;
 typedef struct {

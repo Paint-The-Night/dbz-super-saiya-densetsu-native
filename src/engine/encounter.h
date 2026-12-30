@@ -63,6 +63,7 @@ typedef struct {
   bool escapeLocked;
   bool gravityBonus;
   unsigned group, startingAllies;
+  uint8_t fallenAllies; /* Unique identities in Goku’s speech order. */
   Hero heroes[ALLY_SLOTS];
   EnemyParty enemies;
   PlayerHand hand;
@@ -99,6 +100,8 @@ typedef struct {
 
 /* Check the final Frieza battle after a casualty. */
 bool awaken_super_saiyan(Encounter *battle);
+uint8_t fallen_ally_bit(unsigned identity);
+void advance_awakening(AwakeningSpeech *speech);
 
 /* The duel ends with the two combatants in each other's bodies. */
 bool change_ginyu_bodies(Encounter *battle);
@@ -164,6 +167,7 @@ typedef struct {
   bool followedUp, countered;
   DamageRoll reactionDamage;
   bool frogUsed, bodiesChanged;
+  uint8_t rememberedAllies; /* Nonzero only on the transformation turn. */
   HitResult reactionHit;
 } TurnResult;
 

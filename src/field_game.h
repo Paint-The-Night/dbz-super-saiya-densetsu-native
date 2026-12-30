@@ -82,6 +82,7 @@ typedef struct {
   TurnResult last;
   unsigned attackStart, introFrames, flareFrames, beamFrames, beamFlightFrames;
   AttackPanel attackPanel;
+  AwakeningSpeech awakening;
   MeleeScene melee;
   unsigned basicAction, meleeFrames;
   ImpactScene impact;

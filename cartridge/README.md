@@ -131,6 +131,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:ED17–EE7D | 016D17–016E7D | 359 | Occupant pointers and first room lists |
 | $02:EE80–EF4D | 016E80–016F4D | 206 | Remaining room lists, records and visibility flags |
 | $03:850E–851A | 01850E–01851A | 13 | Experience level caps |
+| $03:8683–86EA | 018683–0186EA | 104 | reactions.s, apply Goku’s final form and reset Kaioken |
 | $03:8752–884A | 018752–01884A | 249 | techniques.s, menu rows, Ki checks, move parameters and family lookup |
 | $03:884B–8892 | 01884B–018892 | 72 | Ki costs |
 | $03:8893–89F1 | 018893–0189F1 | 351 | techniques.s, select attack tiers and apply tactical choices |
@@ -210,10 +211,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:860A–865C | 02860A–02865C | 83 | reactions.s, trigger fear or hidden power on Gohan’s turn |
 | $05:86C0–86DD | 0286C0–0286DD | 30 | reactions.s, queue the first strike message |
 | $05:871D–8729 | 02871D–028729 | 13 | reactions.s, clear the effect slots |
+| $05:8772–87B7 | 028772–0287B7 | 70 | reactions.s, check the attacker and fallen allies for Super Saiyan |
 | $05:8887–88D2 | 028887–0288D2 | 76 | reactions.s, select technique animation and Spirit Bomb charge or release |
 | $05:8B36–8B4C | 028B36–028B4C | 23 | reactions.s, skip reactions for group attacks |
 | $05:8DAE–8DC3 | 028DAE–028DC3 | 22 | reactions.s, resume the attack or end the turn after Gohan’s message |
 | $05:8E38–8E73 | 028E38–028E73 | 60 | training.s, ship victory and level display |
+| $05:92C9–92FA | 0292C9–0292FA | 50 | reactions.s, finish the transformation turn |
 | $05:9391–94A0 | 029391–0294A0 | 272 | reactions.s, prepare the battle text window, names and technique inserts |
 | $05:94A1–9569 | 0294A1–029569 | 201 | reactions.s, draw enemy attack, defense and suit from the two random streams |
 | $05:95F6–9625 | 0295F6–029625 | 48 | reactions.s, select impact sound by attacker pose and frame parity |
@@ -270,6 +273,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:BD3B–BDAE | 02BD3B–02BDAE | 116 | reactions.s, find the next target and return the attacker |
 | $05:C273–C290 | 02C273–02C290 | 30 | Fade-in masks |
 | $05:C293–C2B0 | 02C293–02C2B0 | 30 | Fade-out masks |
+| $05:C45F–C467 | 02C45F–02C467 | 9 | reactions.s, dispatch the form change |
 | $05:C93A–C95A | 02C93A–02C95A | 33 | training.s, fetch next level threshold |
 | $05:D28D–D305 | 02D28D–02D305 | 121 | ginyu.s, exchange combatants during Body Change |
 | $05:D8DB–D90C | 02D8DB–02D90C | 50 | reactions.s, scroll the two layers after a kick |
@@ -463,7 +467,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 24,408 bytes of assembled code and local tables, 60
+The output contains 24,641 bytes of assembled code and local tables, 60
 header and vector bytes, four checksum bytes and 716,729 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

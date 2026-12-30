@@ -3720,3 +3720,130 @@ creditDefeat:
     sta $14f5
     rtl
 .assert * = $1d8c67, error, "experience size changed"
+
+; The final Frieza battle tests the acting fighter before replacing
+; the selected attack with the Super Saiyan sequence.
+.segment "AWAKEN_CHECK"
+.org $058772
+.a8
+.i16
+.scope Awakening
+check:
+    lda $0ea3
+    cmp #86
+    beq @actor
+    cmp #110
+    bne @ordinary
+@actor:
+    jsr $b6b2
+    lda $0001,y
+    jsr $b572
+    cmp #0
+    bne @ordinary
+    lda $001b,y
+    cmp #6
+    beq @ordinary
+    lda $0002,y
+    cmp #47
+    bcc @ordinary
+    lda $14d2
+    beq @ordinary
+    lda #104
+    jsr $c98f
+    stz $1429
+    jsr $ca07
+    stz $0c37
+    stz $0c36
+    stz $01ee
+    lda #26
+    sta $ab
+    stz $ac
+    rtl
+@ordinary:
+.assert * = $0587b8, error, "awakening check size changed"
+
+.segment "AWAKEN_TURN"
+.org $0592c9
+turn:
+    ldy #$1400
+    jsl $05ca10
+    ldy #$1440
+    jsl $05ca10
+    jsl $05dfe3
+    lda #0
+    jsr .loword(apply)
+    lda #0
+    jsr $ae95
+    lda $0b18,y
+    ora #$70
+    sta $0b18,y
+    stz $153b
+    lda #5
+    sta $b6
+    stz $ac
+    lda #1
+    sta $ab
+    rtl
+.assert * = $0592fb, error, "awakening turn size changed"
+
+.segment "AWAKEN_APPLY"
+.org $05c45f
+apply:
+    cmp #0
+    bne @done
+    jsl transform
+@done:
+    rts
+.assert * = $05c468, error, "awakening dispatch size changed"
+
+.segment "AWAKEN_STATS"
+.org $038683
+transform:
+    lda #0
+    jsl $03f021
+    bcs @done
+    lda $0b02,y
+    cmp #47
+    bcc @done
+    lda $0ea3
+    cmp #86
+    bne @done
+    lda $01bb
+    cmp $0d9a
+    bcc @change
+    ldy #0
+    stz $00
+@count:
+    lda $0b00,y
+    cmp #$c0
+    bcc @next
+    inc $00
+@next:
+    jsl $008af1
+    cpy #$0120
+    bcc @count
+    lda $00
+    cmp $0d9a
+    bcs @done
+@change:
+    lda #0
+    jsl $0385f0
+    lda #6
+    sta $0b1b,y
+    lda $0b09,y
+    sta $7e4c02
+    rep #$20
+.a16
+    lda $0b07,y
+    sta $7e4c00
+    sep #$20
+.a8
+    lda $0b00,y
+    and #$d9
+    sta $0b00,y
+    stz $0c36
+    stz $0c37
+@done:
+    rtl
+.assert * = $0386eb, error, "awakening stats size changed"
+.endscope

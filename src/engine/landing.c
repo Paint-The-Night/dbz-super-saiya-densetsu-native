@@ -1196,6 +1196,15 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
   return !portrait || panel_portrait(screen,fighter,allyTarget);
 }
 
+bool draw_awakening(uint8_t screen[][256][3], const TextFont *font, AwakeningSpeech speech) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(!battle_message(&page,speech.line,speech.first,speech.second,0,UINT32_MAX,UINT32_MAX))
+    return false;
+  unsigned face = speech.line == SUPER_SAIYAN ? F_GOKU59 : F_GOKU;
+  return draw_result(screen,font,&page,face,true,true);
+}
+
 /* Time starts when the battle window opens. On the paired shot the
  * printer runs behind the camera cut. A leading name costs one extra
  * step. Kaioken instead pauses for two frames after its factor. */
