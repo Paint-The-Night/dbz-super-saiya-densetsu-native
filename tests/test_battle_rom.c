@@ -3008,6 +3008,37 @@ static void test_double_pass(void) {
   }
 }
 
+/* The adjacent bytes $10 $0F are a fade with a duration operand.
+ * A standalone $0F instead waits for the camera to stop. */
+static void test_story_actor_commands(void) {
+  for(unsigned side = 0; side < 2; side++) {
+    memset(ram,0,sizeof ram);
+    ram[0x14c2] = side;
+    unsigned actor = side ? 0x1440 : 0x1400;
+    unsigned target = side ? 0x1400 : 0x1440;
+    ram[0x14ff] = 1;
+    CHECK(actor_command(0x1b,actor,4) == 6 && ram[actor+0x29] == 15);
+    CHECK(!ram[target+0x29]);
+    CHECK(actor_command(0x1b,target,2) == 4 && ram[target+0x29] == 15);
+    CHECK(ram[0x14ff] == 1);
+    for(unsigned tick = 1; tick <= 30; tick++)
+      CHECK(actor_command(0x1b,actor,6) == (tick == 30 ? 8 : 6));
+
+    /* Nail and Frieza meet after entering from the same edge. */
+    CHECK(actor_command(0x1a,actor,5) == 10);
+    CHECK(actor_command(0x1a,target,0) == 5);
+    CHECK(ram[actor+0x24] == 32 && ram[actor+0x25] == 1 && ram[actor+0x26] == 80);
+    CHECK(ram[target+0x24] == 96 && ram[target+0x25] == 1 && ram[target+0x26] == 72);
+    CHECK(actor_command(0x1a,actor,30) == 35);
+    CHECK(actor_command(0x1a,target,17) == 22);
+    CHECK(ram[actor+0x24] == 64 && ram[target+0x24] == 192);
+    ram[0x14ff] = 128;
+    CHECK(actor_command(3,target,97) == 97);
+    ram[0x14ff] = 0;
+    CHECK(actor_command(3,target,97) == 98);
+  }
+}
+
 static void test_form_changes(void) {
   unsigned actor = 0x1440;
   memset(ram,0,sizeof ram);
@@ -3020,7 +3051,7 @@ static void test_form_changes(void) {
   CHECK(actor_command(0x2a,actor,33) == 35 && inspectCue == CUE_FORM_CHANGE);
   CHECK(actor_command(0x2a,actor,37) == 39 && inspectCue == CUE_FORM_CHANGE);
   unsigned cursor = 35;
-  for(unsigned tick = ZARBON_WINDUP; tick < ZARBON_FRAMES-FORM_HOLD; tick++) {
+  for(unsigned tick = ZARBON_WINDUP; tick < ZARBON_SCRIPT_TICKS-FORM_HOLD; tick++) {
     unsigned next = actor_command(0x2a,actor,cursor);
     if(next != cursor) {
       if(next == 37) next = 39; /* second sound */
@@ -3030,7 +3061,7 @@ static void test_form_changes(void) {
       CHECK(ram[actor+0x34] == fighter_sprites[zarbon_form(tick+1)].sheet);
     }
   }
-  CHECK(cursor == 57 && zarbon_form(ZARBON_FRAMES-1) == F_ZARBONCHANGED);
+  CHECK(cursor == 57 && zarbon_form(ZARBON_SCRIPT_TICKS-1) == F_ZARBONCHANGED);
 
   ram[actor+1] = F_FRIEZA1;
   ram[actor+0x34] = SHEET_FRIEZA1;
@@ -5406,6 +5437,7 @@ int main(int argc, char **argv) {
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets));
   test_power_cards();
   test_double_pass();
+  test_story_actor_commands();
   test_form_changes();
   test_projectile_casts();
   test_barrage_scripts();

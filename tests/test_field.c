@@ -1817,9 +1817,8 @@ static void check_form_change(FieldGame *game, BossChange kind) {
     CHECK(render_field_game(game,screen));
     SoundCue cue = CUE_SILENT;
     /* Action $2A on the enemy side. Compare the battle area
-     * separately from the dialogue panel for both Frieza forms. */
-    if(kind != ZARBON_CHANGE)
-      dbz_sha256(&screen[0][0][0],168*sizeof screen[0],(char *)hashes+64*tick);
+     * separately from the dialogue panel for all three changes. */
+    dbz_sha256(&screen[0][0][0],168*sizeof screen[0],(char *)hashes+64*tick);
     if(final) {
       if(tick == 136) cue = CUE_AWAKENING;
       if(tick == 221) cue = CUE_END_AWAKENING;
@@ -1843,12 +1842,12 @@ static void check_form_change(FieldGame *game, BossChange kind) {
         CHECK(midway.soundCue == CUE_END_AWAKENING && !midway.battle.form.kind);
         CHECK(midway.talk.visible && midway.talk.cursor.script == 271);
       }
-    } else if(tick == 60 || tick == 65) cue = CUE_FORM_CHANGE;
+    } else if(tick == 61 || tick == 66) cue = CUE_FORM_CHANGE;
     CHECK(game->soundCue == cue);
     CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.autoFight=true}));
   }
   char digest[65];
-  if(kind != ZARBON_CHANGE) dbz_sha256(hashes,64*form_duration(kind),digest);
+  dbz_sha256(hashes,64*form_duration(kind),digest);
   if(final) {
     CHECK(!strcmp(digest,"ebdcf189152965e6d6e484bba5b237bd952484b75011e3b37303218fbeaac672"));
     CHECK(game->talk.visible == skipped.talk.visible && game->event.rounds == 1);
@@ -1857,6 +1856,8 @@ static void check_form_change(FieldGame *game, BossChange kind) {
     CHECK(!strcmp(digest,"c7edee5761ac6a6c16bd836fb747df4999e04db92f57d6c8e21b40421c30568c"));
     CHECK(game->talk.visible && game->talk.cursor.script == 271);
     CHECK(skipped.talk.visible && skipped.talk.cursor.script == 271);
+  } else {
+    CHECK(!strcmp(digest,"8e3f1c54fe643cfd472f556318bbf88a18799c3974b97e3a41c278f3d0df6ef6"));
   }
   CHECK(!b->form.kind && !memcmp(&b->rng,&skipped.battle.rng,sizeof b->rng));
   CHECK(!memcmp(&b->encounter,&skipped.battle.encounter,sizeof b->encounter));

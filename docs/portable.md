@@ -140,6 +140,15 @@ the party fights Zarbon. In event 52, Nail faces Frieza record 53 for
 the scene and record 78 in the playable duel. The portable player still
 skips the intervening battle animation.
 
+The cartridge builds both sides of actions $1A–1D, $60–67 and
+$69–6C from `cartridge/battle_scenes.c`. This includes the pair
+movements, dialogue numbers and the signals that keep the actors
+in sync. The dispatcher test runs the position commands for Nail
+and Frieza and the fade and delay commands for Gohan and Vegeta
+with the attacker on either side. Command $10 takes a fade timer
+operand. Command $0F on its own waits for the camera to stop.
+The test holds the camera active and releases it to check both paths.
+
 The Rev 1 dispatcher at $05:C468 consumes cues 26 and 27 immediately.
 Cue 24 unwinds to the caller after display setup. Cue 23 searches the
 party for the first available hero and cue 30 uses the first of three
@@ -2738,12 +2747,19 @@ The field player shows Zarbon’s two pages from battle text bank 1.
 Confirm each page with Z or skip the scene with X. The animation
 holds pose 23 for 60 ticks, triggers effect 5 twice, and changes sheets
 five times at five-tick intervals. The last form stays for 60 ticks.
-These are script durations. The portable player uses the encounter
-backdrop, omits transfer stalls and shows each page immediately.
-The full sequence has not been matched frame by frame. The test
-plays it and skips it from the same deal, then compares both battle
-states and random streams. The player also handles Frieza’s form
-changes in events 58 and 63, described below.
+These 145 script ticks occupy 160 displayed frames. The player
+switches from green diamonds to radial rays on frame 62 (counting
+from zero). The displayed fighter changes on frames 70, 77, 84,
+91 and 100. The last switch includes an extra sheet reload.
+
+The field test compares all 160 battle images using the RGB digest
+method below. For the controlled replay described under Frieza’s
+first transformation, use fighter 30, sheet 15 and Zarbon’s palette
+instead. Capture frames 4498–4657 inclusive. Dialogue pages appear
+immediately in the player and are outside the frame comparison.
+Playing and skipping the change lead to the same encounter and
+random streams. The player also handles Frieza’s form changes in
+events 58 and 63.
 
 The field test checks script 238 at (2676, 2672) after the flight
 to Bulma. Five actors descend on map 16 for 96 ticks and disappear

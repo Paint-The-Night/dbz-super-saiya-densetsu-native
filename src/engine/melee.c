@@ -3261,9 +3261,10 @@ const uint16_t diamond_colors[DIAMOND_COLORS][3][RUSH_BANDS] = {
 
 /* Four-tile bands of diamonds move vertically. Adjacent edges meet
  * on alternating scanlines and the right half mirrors the left. */
-static void growth_backdrop(uint8_t screen[][256][3], unsigned step, bool lateScroll) {
+static void diamond_backdrop(uint8_t screen[][256][3], unsigned palette,
+                             unsigned step, unsigned clock, bool lateScroll) {
   static const unsigned cycle[] = {2,1,0,1};
-  const uint16_t *colors = diamond_colors[DIAMOND_VIOLET][cycle[(step+3)/4%4]];
+  const uint16_t *colors = diamond_colors[palette][cycle[(clock+3)/4%4]];
   for(unsigned y = 1; y < 168; y++) {
     unsigned row = (y+10*(step-(lateScroll && y == 1)))%32;
     unsigned d = row < 16 ? row : 31-row;
@@ -3379,7 +3380,7 @@ bool draw_frieza_charge(uint8_t screen[][256][3], unsigned tick) {
     unsigned age = tick-CLOSEUP;
     scroll = 186+(age < 60 ? age : age == 60 ? 59 : 60);
   }
-  growth_backdrop(screen,scroll,false);
+  diamond_backdrop(screen,DIAMOND_VIOLET,scroll,scroll,false);
   if(!visible) return true;
   if(tier) charge_aura(screen,SHEET_FRIEZA3,tier,phase,0);
   if(face)
@@ -3516,7 +3517,7 @@ static bool draw_first_change(uint8_t screen[][256][3], unsigned tick) {
   unsigned pose;
   bool late;
   unsigned step = growth_frame(tick,&pose,&late);
-  growth_backdrop(screen,step,late);
+  diamond_backdrop(screen,DIAMOND_VIOLET,step,step,late);
   if(tick > FRIEZA_BREAK && tick <= FRIEZA_BREAK+10 &&
      !armor_fragments(screen,tick-FRIEZA_BREAK-1)) return false;
   if(tick < 2) return true;
@@ -3538,6 +3539,31 @@ unsigned zarbon_form(unsigned tick) {
   if(tick < ZARBON_WINDUP) return F_ZARBON;
   unsigned step = (tick-ZARBON_WINDUP)/FORM_INTERVAL;
   return step >= ZARBON_SWITCHES || step%2 ? F_ZARBONCHANGED : F_ZARBON;
+}
+
+/* The script clock stops during tile uploads. The first four
+ * changes take two extra frames each. The last one also reloads
+ * the fighter, holding the old drawing for two more frames. */
+static bool draw_zarbon_change(uint8_t screen[][256][3], unsigned tick) {
+  memset(screen[0],0,sizeof screen[0]);
+  unsigned fighter = F_ZARBON;
+  if(tick < ZARBON_RAYS) {
+    unsigned scroll = tick > 2 ? tick-2 : 0;
+    unsigned clock = tick > 4 ? tick-4 : 0;
+    diamond_backdrop(screen,DIAMOND_GREEN,scroll,clock,false);
+    if(tick < 3) return true;
+  } else {
+    unsigned clock = tick-ZARBON_RAYS;
+    static const unsigned pauses[] = {68,75,82,89,95,99};
+    for(unsigned i = 0; i < COUNT(pauses) && tick >= pauses[i]; i++)
+      clock -= tick == pauses[i] ? 1 : 2;
+    draw_burst_map(screen,NULL,32,0,(2+(clock+1)/2)%4,false,RADIAL_GREEN);
+    static const unsigned visible[ZARBON_SWITCHES] = {70,77,84,91,ZARBON_FRAMES-FORM_HOLD};
+    unsigned changes = 0;
+    while(changes < COUNT(visible) && tick >= visible[changes]) changes++;
+    fighter = zarbon_form(ZARBON_WINDUP+changes*FORM_INTERVAL);
+  }
+  return paint_pose(screen,fighter,PALM_READY,120,96,true,false,false,15);
 }
 
 unsigned form_duration(BossChange kind) {
@@ -3562,7 +3588,7 @@ SoundCue form_sound(FormScene scene) {
     if(scene.tick == FRIEZA_RELOAD-1) return CUE_END_AWAKENING;
   }
   if(scene.kind == ZARBON_CHANGE &&
-     (scene.tick == ZARBON_WINDUP || scene.tick == ZARBON_WINDUP+FORM_INTERVAL))
+     (scene.tick == ZARBON_RAYS-1 || scene.tick == ZARBON_RAYS-1+FORM_INTERVAL))
     return CUE_FORM_CHANGE;
   return CUE_SILENT;
 }
@@ -3570,22 +3596,20 @@ SoundCue form_sound(FormScene scene) {
 bool draw_form_change(uint8_t screen[][256][3], const TextFont *font,
                       const BattleImage *backdrop, FormScene scene) {
   if(!screen || !font || !backdrop || scene.tick >= form_duration(scene.kind)) return false;
-  bool frieza = scene.kind != ZARBON_CHANGE;
-  unsigned actor = scene.kind == FRIEZA_FINAL_FORM ? F_FRIEZA3 : frieza ? F_FRIEZA1 : F_ZARBON;
-  if(frieza && !scene.page) {
-    if(scene.kind == FRIEZA_FINAL_FORM) {
-      if(!draw_final_change(screen,scene.tick)) return false;
-    } else if(!draw_first_change(screen,scene.tick)) return false;
-  } else {
+  unsigned actor = scene.kind == FRIEZA_FINAL_FORM ? F_FRIEZA3 :
+                   scene.kind == FRIEZA_SECOND_FORM ? F_FRIEZA1 : F_ZARBON;
+  if(scene.page) {
     memset(screen[0],0,sizeof screen[0]);
-    if(scene.page || scene.tick >= ZARBON_WINDUP) {
-      for(unsigned y = 1; y < 168; y++)
-        for(unsigned x = 0; x < 256; x++)
-          color_pixel(screen[y][x],backdrop->color[y-1][x]);
-    } else if(!vertical_lines(screen,10*scene.tick,(scene.tick%8)>=4)) return false;
-    unsigned fighter = scene.page ? actor : zarbon_form(scene.tick);
-    if(!paint_pose(screen,fighter,PALM_READY,128,96,!frieza,false,false,15)) return false;
-  }
+    for(unsigned y = 1; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++)
+        color_pixel(screen[y][x],backdrop->color[y-1][x]);
+    bool mirror = actor == F_ZARBON;
+    if(!paint_pose(screen,actor,PALM_READY,mirror ? 120 : 128,96,mirror,false,false,15)) return false;
+  } else if(scene.kind == ZARBON_CHANGE) {
+    if(!draw_zarbon_change(screen,scene.tick)) return false;
+  } else if(scene.kind == FRIEZA_FINAL_FORM) {
+    if(!draw_final_change(screen,scene.tick)) return false;
+  } else if(!draw_first_change(screen,scene.tick)) return false;
   return draw_form_panel(screen,font,actor,scene.page);
 }
 

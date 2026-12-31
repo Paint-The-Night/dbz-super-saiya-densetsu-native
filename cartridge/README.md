@@ -752,15 +752,20 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:FC8B–FFFF | 0EFC8B–0EFFFF | 885 | $FF padding |
 | $1E:8000–8023 | 0F0000–0F0023 | 36 | melee.c, attacker pointers for actions 0–17 |
 | $1E:8026–8029 | 0F0026–0F0029 | 4 | melee.c, attacker pointers for actions 19–20 |
+| $1E:8034–803B | 0F0034–0F003B | 8 | battle_scenes.c, attacker pointers for actions $1A–1D |
 | $1E:803E–805D | 0F003E–0F005D | 32 | techniques.c, attacker pointers for actions $1F–2E |
 | $1E:8070–8071 | 0F0070–0F0071 | 2 | techniques.c, attacker pointer for action $38 |
+| $1E:807E–807F | 0F007E–0F007F | 2 | battle_scenes.c, Dodoria’s shared cast for action $3F |
 | $1E:808A–808B | 0F008A–0F008B | 2 | techniques.c, attacker pointer for action $45 |
 | $1E:8092–8093 | 0F0092–0F0093 | 2 | techniques.c, attacker pointer for action $49 |
+| $1E:80C0–80CF | 0F00C0–0F00CF | 16 | battle_scenes.c, attacker pointers for actions $60–67 |
 | $1E:80D0–80D1 | 0F00D0–0F00D1 | 2 | Super Saiyan attacker script pointer |
+| $1E:80D2–80D9 | 0F00D2–0F00D9 | 8 | battle_scenes.c, attacker pointers for actions $69–6C |
 | $1E:80E0–80F7 | 0F00E0–0F00F7 | 24 | Attacker pointers for actions $70–7B |
 | $1E:80F8–80F9 | 0F00F8–0F00F9 | 2 | Ki exercise attacker script pointer |
 | $1E:80FA–811D | 0F00FA–0F011D | 36 | melee.c, defender pointers for actions 0–17 |
 | $1E:8120–8123 | 0F0120–0F0123 | 4 | melee.c, defender pointers for actions 19–20 |
+| $1E:812E–8135 | 0F012E–0F0135 | 8 | battle_scenes.c, defender pointers for actions $1A–1D |
 | $1E:8138–8157 | 0F0138–0F0157 | 32 | techniques.c, defender pointers for actions $1F–2E |
 | $1E:815A–815B | 0F015A–0F015B | 2 | techniques.c, defender pointer for action $30 |
 | $1E:815E–815F | 0F015E–0F015F | 2 | techniques.c, defender pointer for action $32 |
@@ -776,7 +781,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:819C–819D | 0F019C–0F019D | 2 | techniques.c, defender pointer for action $51 |
 | $1E:81A0–81A5 | 0F01A0–0F01A5 | 6 | techniques.c, defender pointers for actions $53–55 |
 | $1E:81AA–81AB | 0F01AA–0F01AB | 2 | techniques.c, defender pointer for action $58 |
+| $1E:81BA–81C9 | 0F01BA–0F01C9 | 16 | battle_scenes.c, defender pointers for actions $60–67 |
 | $1E:81CA–81CB | 0F01CA–0F01CB | 2 | Super Saiyan defender script pointer |
+| $1E:81CC–81D3 | 0F01CC–0F01D3 | 8 | battle_scenes.c, defender pointers for actions $69–6C |
 | $1E:81DA–81F1 | 0F01DA–0F01F1 | 24 | Defender pointers for actions $70–7B |
 | $1E:81F2–81F3 | 0F01F2–0F01F3 | 2 | Ki exercise defender script pointer |
 | $1E:81F4–81F6 | 0F01F4–0F01F6 | 3 | techniques.c, shared 20-tick wait for action $1F |
@@ -797,8 +804,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:99F8–9D02 | 0F19F8–0F1D02 | 779 | techniques.c, actions $27 and $29, fighter and sheet selection and alternate casts |
 | $1E:9D03–9E80 | 0F1D03–0F1E80 | 382 | techniques.c, Zarbon and Frieza form changes, including the idle target |
 | $1E:9E81–9F11 | 0F1E81–0F1F11 | 145 | techniques.c, action $2C charge, second pass and defender branches |
+| $1E:ABE6–AC32 | 0F2BE6–0F2C32 | 77 | battle_scenes.c, Dodoria’s cast and scene branches |
 | $1E:ACF5–AD72 | 0F2CF5–0F2D72 | 126 | techniques.c, action $45, Sofuto entrance and shared finish with Nappa |
+| $1E:B875–BC2E | 0F3875–0F3C2E | 954 | battle_scenes.c, Yajirobe, Nail, Vegeta, training, Dende’s rescue and Piccolo’s power-up |
 | $1E:BC2F–BCF1 | 0F3C2F–0F3CF1 | 195 | build.c and melee.c, Super Saiyan dialogue, staging, sound and portrait cuts |
+| $1E:BCF2–BEB7 | 0F3CF2–0F3EB7 | 454 | battle_scenes.c, Dende, Nappa’s last attack, Nail’s portrait and revival |
 | $1E:BEB8–BF2F | 0F3EB8–0F3F2F | 120 | build.c, Ki exercise camera, instructions, charge and result branches |
 | $1E:BF30–C0C5 | 0F3F30–0F40C5 | 406 | Six training motions with paired finishes, generated from training_motion.c |
 | $1E:C0C6–CB05 | 0F40C6–0F4B05 | 2,624 | Battle effect maps $51–64 and their map pointers |
