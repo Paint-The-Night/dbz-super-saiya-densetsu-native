@@ -426,10 +426,38 @@ static bool enemy_number(TextPage *page, unsigned x, unsigned y, unsigned value)
   return write_card_name(page,x,y,amount_text(digits,value));
 }
 
+static bool enemy_row(TextPage *page, const Enemy *enemy, unsigned x, unsigned y, bool stats) {
+  NameBuffer name;
+  TextSpan span;
+  if(!dialogue_insert(&span,&name,0x8000|enemy->type) ||
+     !write_card_name(page,x,y,span)) return false;
+  if(stats) return enemy_number(page,x+8,y,enemy->hp);
+  enemy_health_bar(&page->tiles[y][x+8],enemy);
+  return true;
+}
+
+static bool has_scouter(unsigned card) {
+  return card == CARD_SCOUTER_A || card == CARD_SCOUTER_B;
+}
+
+/* $01:AE52. Selecting a target shows HP even after A stops revealing cards. */
+bool enemy_target_tiles(TextPage *page, const EnemyParty *party, unsigned scouter) {
+  page->tiles[18][24] = 0x248a;
+  page->tiles[18][25] = 0x248b;
+  for(unsigned column = 0; column < ENEMY_SLOTS; column++) {
+    const Enemy *enemy = &party->slots[enemy_at_column(column)];
+    if(!enemy->present) continue;
+    unsigned row = 19+2*column;
+    for(unsigned x = 24; x < 27; x++) page->tiles[row][x] = 0x2401;
+    if(!enemy_row(page,enemy,16,row,has_scouter(scouter))) return false;
+  }
+  return true;
+}
+
 /* $01:AF27. The roster is listed in screen order. Scouter A reveals
  * the first hand only, while B also reveals replacement cards. */
 bool enemy_status_tiles(TextPage *page, const EnemyParty *party, unsigned scouter, bool laterRound) {
-  bool stats = scouter == CARD_SCOUTER_A || scouter == CARD_SCOUTER_B;
+  bool stats = has_scouter(scouter);
   bool cards = stats && (!laterRound || scouter == CARD_SCOUTER_B);
   const uint16_t labels[] = {0x248a,0x248b,0x2401,0x2401,0x2401,0x248d,0x248e};
   memcpy(&page->tiles[3][12],labels,sizeof labels);
@@ -439,14 +467,8 @@ bool enemy_status_tiles(TextPage *page, const EnemyParty *party, unsigned scoute
     const Enemy *enemy = &party->slots[enemy_at_column(column)];
     if(!enemy->present) continue;
     unsigned row = 4+2*column;
-    NameBuffer name;
-    TextSpan span;
-    if(!dialogue_insert(&span,&name,0x8000|enemy->type) ||
-       !write_card_name(page,4,row,span)) return false;
-    if(stats) {
-      if(!enemy_number(page,12,row,enemy->hp) ||
-         !enemy_number(page,17,row,enemy->ki)) return false;
-    } else enemy_health_bar(&page->tiles[row][12],enemy);
+    if(!enemy_row(page,enemy,4,row,stats)) return false;
+    if(stats && !enemy_number(page,17,row,enemy->ki)) return false;
     if(enemy->power && !enemy_number(page,21,row,enemy->power)) return false;
     if(cards) {
       uint16_t tiles[6][4];

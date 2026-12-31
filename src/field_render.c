@@ -225,7 +225,7 @@ static bool render_enemy_info(const FieldGame *game, FieldScreen screen) {
   const char *source = battle->scouter == CARD_SCOUTER_A ? "SCOUTER A" :
                        battle->scouter == CARD_SCOUTER_B ? "SCOUTER B" : "ENEMIES";
   print_line(&image,16,186,GOLD,source);
-  print_line(&image,184,186,WHITE,"X RETURN");
+  print_line(&image,168,186,WHITE,"RELEASE F");
   const char *detail = !battle->scouter ? "HP GAUGE AND BATTLE POWER" :
                        battle->scouter == CARD_SCOUTER_A && battle->openingHandEnded ?
                        "HP   KI   BP" : "HP   KI   BP   BATTLE CARDS";
@@ -1155,39 +1155,28 @@ static bool draw_techniques(TextPage *page, const CommandMenu *menu, const Battl
 static bool draw_target_list(TextPage *page, const Encounter *fight, unsigned cursor,
                              unsigned age, bool inBag) {
   draw_window(page,14,17,16,12,false);
-  page->tiles[18][24] = 0x248a;
-  page->tiles[18][25] = 0x248b;
-  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
-    const Enemy *enemy = &fight->enemies.slots[i];
-    if(!enemy->present) continue;
-    unsigned column = 0;
-    while(column < ENEMY_SLOTS && enemy_at_column(column) != i) column++;
-    if(column == ENEMY_SLOTS) return false;
-    unsigned row = 19+2*column;
-    NameBuffer name;
-    TextSpan span;
-    if(!dialogue_insert(&span,&name,0x8000 | enemy->type) ||
-       !write_card_name(page,16,row,span)) return false;
-    unsigned full = enemy->maxHp ? (4u*enemy->hp+enemy->maxHp-1)/enemy->maxHp : 0;
-    for(unsigned j = 0; j < full && j < 4; j++) page->tiles[row][24+j] = 0x2154;
-    if(age < 7 || i != enemy_at_column(cursor)) continue;
-    unsigned blink = (age-7)/8%2;
-    page->tiles[row][15] = 0x2928-blink;
-    if(inBag) {
-      /* The bag shifts the sky up 32 pixels. Outer fighters use tile
-       * origins, inner fighters use pixel anchors. Aim above the head. */
-      const EnemyType *type = &fight->rules.catalog->types[enemy->type];
-      int x = enemy->position.x, top = enemy->position.y;
-      if(i >= SPRITE_SLOTS) {
-        x = x*8 + type->shape.width*4;
-        top *= 8;
-      } else top += 3 - type->anchor.y;
-      int y = top > 48 ? (top-48)/8 : 1;
-      if(x/8 < TEXT_COLUMNS && y < 17) page->tiles[y][x/8] = 0x2970;
-    } else {
-      unsigned x = enemy->position.x/8, y = enemy->position.y/8;
-      if(x && y >= 7) page->tiles[y-7][x-1] = 0x2970+blink;
-    }
+  if(!enemy_target_tiles(page,&fight->enemies,fight->scouter)) return false;
+  if(age < 7 || cursor >= ENEMY_SLOTS) return true;
+  unsigned i = enemy_at_column(cursor);
+  const Enemy *enemy = &fight->enemies.slots[i];
+  if(!enemy->present) return true;
+  unsigned row = 19+2*cursor;
+  unsigned blink = (age-7)/8%2;
+  page->tiles[row][15] = 0x2928-blink;
+  if(inBag) {
+    /* The bag shifts the sky up 32 pixels. Outer fighters use tile
+     * origins, inner fighters use pixel anchors. Aim above the head. */
+    const EnemyType *type = &fight->rules.catalog->types[enemy->type];
+    int x = enemy->position.x, top = enemy->position.y;
+    if(i >= SPRITE_SLOTS) {
+      x = x*8 + type->shape.width*4;
+      top *= 8;
+    } else top += 3 - type->anchor.y;
+    int y = top > 48 ? (top-48)/8 : 1;
+    if(x/8 < TEXT_COLUMNS && y < 17) page->tiles[y][x/8] = 0x2970;
+  } else {
+    unsigned x = enemy->position.x/8, y = enemy->position.y/8;
+    if(x && y >= 7) page->tiles[y-7][x-1] = 0x2970+blink;
   }
   return true;
 }
@@ -1280,8 +1269,8 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     page.tiles[(p->step == BATTLE_OPTIONS ? 21 : 25)+2*p->cursor][3] = p->delay ? 0x2928 : 0x2927+blink;
   for(unsigned i = 0; i < fight->hand.count; i++) {
     uint16_t tiles[6][4];
-    /* Only the leftmost card is visible beside the technique list. */
-    unsigned slot = technique && !i ? p->card : i;
+    /* $01:AEC0 moves the chosen card beside the target list. */
+    unsigned slot = (technique || p->step == PICK_TARGET) && !i ? p->card : i;
     if(!battle_card_tiles(tiles,fight->hand.cards[slot])) return false;
     for(unsigned y = 0; y < 6; y++)
       memcpy(&page.tiles[23+y][hand_column(p,i)],tiles[y],sizeof tiles[y]);

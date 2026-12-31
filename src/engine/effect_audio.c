@@ -318,10 +318,10 @@ static void beam_noise(SoundClip *clip, SoundCue cue) {
  * The Scouter uses a single gated tone from the battle bank.
  * Mix the original pan positions down to the player's mono effect bus. */
 static void scanner_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
-  enum { MAX_FRAMES = 21*SOUND_RATE/75 };
+  enum { MAX_FRAMES = 23*SOUND_RATE/75 };
   int16_t part[MAX_FRAMES];
   memset(clip->pcm,0,sizeof part);
-  for(unsigned layer = 0; layer < (cue == CUE_RADAR ? 2u : 1u); layer++) {
+  for(unsigned layer = 0; layer < ((cue == CUE_RADAR || cue == CUE_DENIED) ? 2u : 1u); layer++) {
     EffectCursor cursor = {.part=effect_part(bank,cue,layer)};
     unsigned slot = 0, volume = 0, tune = 0, pan = 10;
     uint32_t start;
@@ -360,7 +360,7 @@ static void scanner_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
 void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
   clip->frames = 0;
   if((!bank && (cue == CUE_RADAR || cue == CUE_RADAR_ZOOM)) ||
-     (bank == 1 && (cue == CUE_SCAN || cue == CUE_OVERLOAD))) {
+     (bank == 1 && (cue == CUE_SCAN || cue == CUE_DENIED || cue == CUE_OVERLOAD))) {
     scanner_sound(clip,bank,cue);
     return;
   }

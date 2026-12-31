@@ -2128,3 +2128,148 @@ stamp:
     rts
 .assert * = $01c236, error, "hand tile size changed"
 .endscope
+
+.segment "TARGET_LIST"
+.org $01ae52
+.scope TargetList
+    ldx #$04b0
+    lda #$19
+    sta $03
+    jsl $01bc0b
+    stz $0d60
+    rep #$20
+    .a16
+    lda #$05e0
+    sta $20
+    sta $18
+    stz $22
+    sep #$20
+    .a8
+row:
+    ldy $22
+    ldx $20
+    lda $0e00,y
+    beq skip
+    jsl $01bc46
+    rep #$20
+    .a16
+    lda $20
+    clc
+    adc #16
+    sta $20
+    ldx $20
+    lda #$2401
+    sta $7e3000,x
+    sta $7e3002,x
+    sta $7e3004,x
+    sep #$20
+    .a8
+    lda $01ae
+    bpl gauge
+    jsl $01bfd9
+    bra skip
+gauge:
+    jsl EnemyStatus::healthBar
+skip:
+    jsl nextTarget
+    cmp #5
+    bcc row
+    lda $073b
+    bmi done
+    ldy $0c22
+    lda $0b1c,y
+    bne selected
+    lda $0c37
+    bmi assigned
+selected:
+    lda #0
+    xba
+    lda $0c39
+    tax
+place:
+    rep #$20
+    .a16
+    lda #$05d4
+    sta $0141,x
+    sep #$20
+    .a8
+    jsl HandTiles::drawSlot
+    lda $1128
+    and #$7f
+    sta $0d62
+done:
+    rtl
+assigned:
+    ldy $0c22
+    ldx #42
+    rep #$20
+    lda $0b14,y
+    sta $0143,x
+    sep #$20
+    lda $0b16,y
+    sta $0145,x
+    bra place
+nextTarget:
+    jsl nextFighter
+    pha
+    rep #$20
+    lda $01af1c,x
+    sta $18
+    sta $20
+    sep #$20
+    pla
+    rtl
+.assert * = $01af09, error, "target list size changed"
+.endscope
+
+.segment "INSPECT"
+.org $0197a1
+.scope Inspect
+    lda $0ea4
+    bmi held
+    lda $47
+    bmi confirm
+    and #$40
+    beq done
+    lda $0e00
+    and #$40
+    beq show
+    lda $0e01
+    ; Frieza records in the center block inspection.
+    .repeat 4, form
+        cmp #53+form
+        beq denied
+    .endrepeat
+    cmp #78
+    beq denied
+    cmp #99
+    beq denied
+    cmp #100
+    beq denied
+    cmp #104
+    beq denied
+show:
+    lda #2
+    jsl $0485b6
+    lda #$1a
+    jsl $01be70
+    stz $0d60
+    lda #$80
+    sta $0ea4
+done:
+    rtl
+denied:
+    lda #38
+    jsl $0485b6
+    rtl
+held:
+    lda $43
+    and #$40
+    bne keep
+    jsl $01bead
+    stz $0ea4
+keep:
+    rtl
+confirm:
+.assert * = $019802, error, "enemy inspection size changed"
+.endscope

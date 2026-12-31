@@ -46,7 +46,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
     scanScroll[address-0x7e6c00] = value;
   else if(entry == 0x01e88f && address >= 0x4330 && address < 0x4338)
     scanDma[address-0x4330] = value;
-  else if((entry == 0x01e70d || entry == 0x01af27) && address >= 0x7e3000 && address < 0x7e3800)
+  else if((entry == 0x01e70d || entry == 0x01af27 || entry == 0x01ae52) && address >= 0x7e3000 && address < 0x7e3800)
     ram[address & 65535] = value;
   else if(address == 0x7e3132 || address == 0x7e3133) ram[address & 65535] = value;
   else if(address >= 0x7e3a00 && address <= 0x7e3b20) ram[address & 65535] = value;
@@ -68,6 +68,7 @@ static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 
 static CommandStep prompt;
 static bool missingFamily, encounterBlocked;
+static unsigned inspectCue;
 static void run_with_x(unsigned routine, uint16_t x) {
   entry = routine;
   /* Keep the native stack out of the saved progress page. */
@@ -81,6 +82,10 @@ static void run_with_x(unsigned routine, uint16_t x) {
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x0197a1 && pc == 0x0485b6) {
+      inspectCue = cpu.a & 255;
+      return;
+    }
     if((entry == 0x05ac26 || entry == 0x05acde || entry == 0x05a056 || entry == 0x05a0c6) &&
        cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
     if(entry == 0x059f07 && (pc == 0x059fa8 || pc == 0x05a056 || pc == 0x05a0c6)) return;
@@ -3628,6 +3633,17 @@ static void test_encounter_limits(void) {
 }
 
 static void test_enemy_status(void) {
+  for(unsigned id = 0; id < REV1_ENEMIES; id++)
+    for(unsigned present = 0; present < 2; present++) {
+      EnemyParty enemies = {.slots={{.type=id,.present=present}}};
+      memset(ram,0,sizeof ram);
+      ram[0x47] = 0x40;
+      ram[0xe00] = present ? 0x40 : 0;
+      ram[0xe01] = id;
+      inspectCue = 0;
+      run(0x0197a1);
+      CHECK(inspectCue == (can_inspect_enemies(&enemies) ? CUE_CONFIRM : CUE_DENIED));
+    }
   const unsigned devices[] = {0,CARD_SCOUTER_A,CARD_SCOUTER_B};
   for(unsigned model = 0; model < 3; model++)
     for(unsigned trial = 0; trial < REV1_ENEMIES; trial++) {
@@ -3656,14 +3672,31 @@ static void test_enemy_status(void) {
         enemy->card.defense = ram[at+21] = 8-(trial+i)%8;
         enemy->card.suit = ram[at+22] = (trial+i)%8;
       }
-      run(0x01af27);
-      TextPage page = {0};
-      CHECK(enemy_status_tiles(&page,&party,device,trial%2));
-      for(unsigned y = 0; y < TEXT_ROWS; y++)
-        for(unsigned x = 0; x < TEXT_COLUMNS; x++) {
-          unsigned at = 0x3000+2*(y*TEXT_COLUMNS+x);
-          CHECK(page.tiles[y][x] == ram[at]+256*ram[at+1]);
+      for(unsigned target = 0; target < 3; target++) {
+        memset(ram+0x3000,0,0x800);
+        /* Item targeting skips the hand. Ordinary attacks redraw the chosen card. */
+        ram[0x73b] = target == 2 ? 0 : 0x80;
+        unsigned slot = ram[0xc39] = 6*(trial%HAND_SIZE);
+        BattleCard chosen = party.slots[0].card;
+        ram[0x143+slot] = chosen.attack;
+        ram[0x144+slot] = chosen.defense;
+        ram[0x145+slot] = chosen.suit;
+        run(target ? 0x01ae52 : 0x01af27);
+        TextPage page = {0};
+        if(target) CHECK(enemy_target_tiles(&page,&party,device));
+        else CHECK(enemy_status_tiles(&page,&party,device,trial%2));
+        if(target == 2) {
+          uint16_t tiles[6][4];
+          CHECK(battle_card_tiles(tiles,chosen));
+          for(unsigned row = 0; row < 6; row++)
+            memcpy(&page.tiles[23+row][10],tiles[row],sizeof tiles[row]);
         }
+        for(unsigned y = 0; y < TEXT_ROWS; y++)
+          for(unsigned x = 0; x < TEXT_COLUMNS; x++) {
+            unsigned at = 0x3000+2*(y*TEXT_COLUMNS+x);
+            CHECK(page.tiles[y][x] == ram[at]+256*ram[at+1]);
+          }
+      }
     }
 }
 

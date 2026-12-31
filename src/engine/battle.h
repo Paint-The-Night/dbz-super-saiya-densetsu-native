@@ -148,6 +148,7 @@ typedef struct {
 
 /* Vacated slots retain their type for subsequent card draws. Zero-initialize
  * a fresh party, or reuse the existing one for a new encounter. */
+bool can_inspect_enemies(const EnemyParty *party);
 void arrange_enemies(EnemyParty *party, const EnemyFormation *formation);
 bool initialize_enemies(EnemyParty *party, const EnemyCatalog *catalog, RandomStreams *rng);
 BattleCard draw_enemy_card(const EnemyType *type, RandomStreams *rng);

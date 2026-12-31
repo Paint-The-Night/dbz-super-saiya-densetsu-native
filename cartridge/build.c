@@ -263,11 +263,12 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   }
   uint8_t powerSteps[2*POWER_STEPS];
   for(unsigned i = 0; i < POWER_STEPS; i++) put_word(powerSteps+2*i,power_steps[i]);
-  uint8_t enemyRows[2*ENEMY_SLOTS], enemyCards[2*ENEMY_SLOTS];
+  uint8_t targetRows[2*ENEMY_SLOTS], enemyRows[2*ENEMY_SLOTS], enemyCards[2*ENEMY_SLOTS];
   uint8_t enemyColumns[ENEMY_SLOTS], enemyOffsets[2*ENEMY_SLOTS];
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     enemyColumns[i] = enemy_at_column(i);
     unsigned slot = enemyColumns[i];
+    put_word(targetRows+2*slot,2*(32*(19+2*i)+16));
     put_word(enemyRows+2*slot,2*(32*(4+2*i)+4));
     put_word(enemyCards+2*slot,2*(32*14+4+5*i));
     put_word(enemyOffsets+2*i,32*enemyColumns[i]);
@@ -320,10 +321,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x16a9, 0x3e, NULL}, {0x1728, sizeof closing_roles, closing_roles},
     {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
     {HEADER, 64, NULL},
-    {0x8bc1, 0x10, NULL}, {0x9cf2, sizeof enemyOffsets, enemyOffsets},
+    {0x8bc1, 0x10, NULL}, {0x97a1, 0x61, NULL}, {0x9cf2, sizeof enemyOffsets, enemyOffsets},
     {0x9dbc, 0x10, NULL}, {0x9df9, sizeof enemyColumns, enemyColumns},
     {0xa456, 0x39, NULL}, {0xab69, 0x15, NULL},
-    {0xaf09, 0x13, NULL}, {0xaf27, 0x9b, NULL}, {0xafc2, sizeof enemyRows, enemyRows}, {0xafcc, 0xbc, NULL},
+    {0xae52, 0xb7, NULL}, {0xaf09, 0x13, NULL}, {0xaf1c, sizeof targetRows, targetRows},
+    {0xaf27, 0x9b, NULL}, {0xafc2, sizeof enemyRows, enemyRows}, {0xafcc, 0xbc, NULL},
     {0xb130, 0x28, NULL}, {0xb317, 0x1c, NULL},
     {0xc129, 0x10d, NULL}, {0xc236, 0x58, NULL},
     {RANKS, sizeof deck.ranks, deck.ranks},

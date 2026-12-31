@@ -1,4 +1,17 @@
 #include "battle.h"
+#include "roster.h"
+
+/* $01:97AE checks the central fighter only. */
+bool can_inspect_enemies(const EnemyParty *party) {
+  const Enemy *center = &party->slots[0];
+  if(!center->present) return true;
+  switch(center->type) {
+    case F_FRIEZA1: case F_FRIEZA2: case F_FRIEZA3: case F_FRIEZA4:
+    case F_FRIEZA78: case F_FRIEZA99: case F_FRIEZA100: case F_FRIEZA104:
+      return false;
+    default: return true;
+  }
+}
 
 PlayerDeck standard_player_deck(void) {
   /* Symmetric probabilities for ranks 1 through 8, out of 32 rolls. */

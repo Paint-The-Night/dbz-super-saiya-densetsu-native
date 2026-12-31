@@ -2003,11 +2003,7 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
   if(p->step == FIGHT_MODE) key->autoFight = true;
   else if(p->cursor == 1) key->cards = true;
   else if(p->cursor == 2) key->escape = true;
-  else {
-    b->enemyInfo = true;
-    game->soundCue = CUE_CONFIRM;
-    return true;
-  }
+  /* Menu currently switches to compact commands. */
   p->step = PROMPT_CLOSED;
   return false;
 }
@@ -2085,17 +2081,16 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return true;
   }
   if(fighting && game->battle.enemyInfo) {
-    if(controls.toggleFlight || controls.leave || controls.interact) {
-      game->battle.enemyInfo = false;
-      game->soundCue = CUE_CONFIRM;
-    }
+    game->battle.enemyInfo = controls.inspectEnemies;
     return true;
   }
-  if(fighting && controls.toggleFlight && game->battle.encounter.phase == ENTER_COMMANDS &&
+  if(fighting && controls.toggleFlight && !controls.interact &&
+     game->battle.encounter.phase == ENTER_COMMANDS &&
      !gravity_group(game->battle.encounter.group) && !game->event.intro.active &&
-     !game->talk.visible && game->bag.mode == BAG_CLOSED && game->battle.prompt.step != SLIDE_HAND) {
-    game->battle.enemyInfo = true;
-    game->soundCue = CUE_CONFIRM;
+     !game->talk.visible && game->bag.mode == BAG_CLOSED &&
+     (!game->battle.prompt.step || game->battle.prompt.step == BATTLE_OPTIONS)) {
+    game->battle.enemyInfo = can_inspect_enemies(&game->battle.encounter.enemies);
+    game->soundCue = game->battle.enemyInfo ? CUE_CONFIRM : CUE_DENIED;
     return true;
   }
   if(fighting && game->battle.prompt.step && opening_command(game,&controls)) return true;

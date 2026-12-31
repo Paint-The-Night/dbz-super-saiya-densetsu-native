@@ -3281,8 +3281,10 @@ static void test_scouter_menu(void) {
     CHECK(step_field_game(&game,confirm) && b->encounter.openingHandEnded);
     CHECK(b->encounter.phase == ENTER_COMMANDS && b->encounter.scouter == card);
     b->prompt = (BattlePrompt){.step=BATTLE_OPTIONS,.cursor=3};
-    CHECK(step_field_game(&game,confirm) && b->enemyInfo && render_field_game(&game,screen));
-    CHECK(step_field_game(&game,confirm) && !b->enemyInfo);
+    CHECK(step_field_game(&game,info) && b->enemyInfo && render_field_game(&game,screen));
+    FieldControls hold = {.direction=FACE_NONE,.inspectEnemies=true};
+    CHECK(step_field_game(&game,hold) && b->enemyInfo && game.soundCue == CUE_SILENT);
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}) && !b->enemyInfo);
     CHECK(b->prompt.step == BATTLE_OPTIONS && b->prompt.cursor == 3);
     CHECK(load_field(&game,&battery,0));
     game.scouter.remaining = 1;
@@ -3307,7 +3309,9 @@ static void test_scouter_menu(void) {
     CHECK(step_field_game(&game,back) && !game.scouter.card && !b->scan.card);
     CHECK(!b->encounter.scouter && step_field_game(&game,info) && b->enemyInfo);
     CHECK(render_field_game(&game,screen));
-    CHECK(step_field_game(&game,info) && !b->enemyInfo);
+    CHECK(step_field_game(&game,back) && !b->enemyInfo);
+    b->encounter.enemies.slots[0].type = F_FRIEZA1;
+    CHECK(step_field_game(&game,info) && !b->enemyInfo && game.soundCue == CUE_DENIED);
   }
 }
 

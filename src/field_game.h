@@ -223,7 +223,7 @@ bool load_field(FieldGame *game, const Battery *battery, unsigned slot);
 bool load_saved_map(FieldGame *game, Arrival start);
 typedef struct {
   Facing direction;
-  bool interact, leave, toggleFlight, autoFight, escape, cards;
+  bool interact, leave, toggleFlight, inspectEnemies, autoFight, escape, cards;
   FlightInput flight;
   unsigned directions;
 } FieldControls;

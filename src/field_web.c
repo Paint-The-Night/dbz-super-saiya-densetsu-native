@@ -46,7 +46,7 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
     .directions=chase_directions(direction & RIGHT, direction & LEFT, direction & DOWN, direction & UP),
     .direction=direction_pressed(direction & RIGHT, direction & LEFT, direction & DOWN, direction & UP),
     .interact=pressed & CONFIRM, .leave=pressed & CANCEL, .cards=pressed & CARDS,
-    .toggleFlight=pressed & FLIGHT, .autoFight=pressed & AUTO, .escape=pressed & ESCAPE,
+    .toggleFlight=pressed & FLIGHT, .inspectEnemies=held & FLIGHT, .autoFight=pressed & AUTO, .escape=pressed & ESCAPE,
     .flight={.stop=pressed & CANCEL,.boost=pressed & BOOST,.slow=released & BOOST}
   };
   if(!step_field_game(&game,input)) return false;

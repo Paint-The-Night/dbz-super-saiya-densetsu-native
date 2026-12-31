@@ -3247,10 +3247,18 @@ route comparisons.
 
 ### Enemy status
 
-The player opens enemy status with F during battle commands. The
-fourth command (メニュー) goes directly to this page pending recovery
-of the full submenu. F, Z or X returns to the same cursor. The English
-control strip is specific to the portable player.
+At $01:97A1 the game tests a new press of bit $40 in $47. It plays
+effect 2 and pushes script $1A, which selects page $2A at $02:E3C4.
+$01:97F4 watches the held bit in $43 and pops the page on release.
+The portable player maps this to holding F at the main battle prompt.
+The English control strip and the compact commands under メニュー
+are specific to the portable player.
+
+An occupied center with ID 53–56, 78, 99, 100 or 104 (Frieza) blocks
+the page and plays effect 38. This cue has two voices lasting 23 ticks.
+The CPU test checks the sound request for all 105 IDs with and without
+the occupied flag. The sound test checks duration and audible output
+after the first three ticks.
 
 $01:AF27 lists occupied enemy slots in screen order (3, 1, 0, 2, 4).
 An empty slot leaves a gap. Nonzero BP is visible with either model
@@ -3265,6 +3273,12 @@ a replacement hand or calling Vegeta at $01:EABB ends that reveal.
 Model B ignores the counter. The CPU test compares all 1,024 tile
 words after $01:AF27 for 315 cases across the three device states,
 varying formation gaps, names, card values and the round counter.
+
+$01:AE52 uses the same HP rules on the target list. Names start in
+column 16 and HP in column 24. $01:AEC0 redraws the selected hand
+card at column 10, row 23. Item targeting skips this redraw when
+$073B has its high bit set. The CPU test runs the same 315 cases in
+both modes, comparing the entire tile map including the card face.
 
 ### Bubbles
 
