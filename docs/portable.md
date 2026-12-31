@@ -3305,6 +3305,26 @@ eight-bit counter wraps at 256. Crossing a threshold signals a visual
 change on the next tick. The displayed aura persists across a counter
 wrap. The final score still uses the wrapped value.
 
+The cartridge builder emits the 120-byte script at $1E:BEB8 and
+uses the same `ki_gain` and `ki_cost_percent` tables as the field player.
+The score selects a percentage of the old maximum, rounded down.
+The maximum increases only after the cost is paid.
+
+| Presses | Maximum Ki gained | Cost |
+| --- | ---: | ---: |
+| 0–8 | 0 | 10% |
+| 9–20 | 1 | 20% |
+| 21–34 | 2 | 30% |
+| 35–48 | 3 | 40% |
+| 49–255 | 5 | 50% |
+
+The CPU test enters the actor dispatcher at $05:CA90. It checks
+all 16 button combinations over the full charge and all 256 scores
+against 28 starting maxima. The test bypasses window drawing and
+decimal formatting to compare the numbers sent to the messages.
+It also switches the acting side for both the Ki exercise and the
+Super Saiyan sequence to verify which actor finishes immediately.
+
 `draw_ki_charge` places the solo fighter on the battle backdrop and
 mirrors four half-layouts using 187 two-bit tiles. The palette cycles
 and fighter flashes depend on when the player finished the instructions.

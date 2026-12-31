@@ -1322,7 +1322,7 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
 
 unsigned training_release_frames(unsigned fast) {
   TextPage page = {0};
-  return battle_message(&page,214,0,0,0,0,fast);
+  return battle_message(&page,KI_RELEASE_LINE,0,0,0,0,fast);
 }
 
 bool gravity_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,

@@ -4191,7 +4191,28 @@ repeatEnemy:
 
 ; $05:93A9 prepares the battle text window and its three insertions.
 .segment "BATTLE_MESSAGE"
-.org $059391
+; The two five-byte Ki tables immediately before this routine
+; are emitted by build.c from the portable exercise rules.
+.org $059370
+loadGuest:
+    lda $01d6
+    bpl @absent
+    lda $01e7
+    and #2
+    beq @absent
+    ldx #15
+@copy:
+    lda $1d9522,x
+    sta $1480,x
+    dex
+    bpl @copy
+    ldy #$1460
+    jsr $c07b
+@absent:
+    rts
+
+    rtl
+.assert * = $059391, error, "guest setup size changed"
 .a8
 .i16
 .scope BattleMessage
@@ -4573,6 +4594,55 @@ turn:
     sta $ab
     rtl
 .assert * = $0592fb, error, "awakening turn size changed"
+; Finish both actor scripts before using their result.
+finishTarget:
+    ldy #$1400
+    jsl $05ca10
+    ldy #$1440
+    jsl $05ca10
+    jsl $05dfe3
+    lda #1
+    jsr $ae95
+    jmp $91f1
+finishExercise:
+    ldy #$1400
+    jsl $05ca10
+    ldy #$1440
+    jsl $05ca10
+    jsl $05dfe3
+    ldy $14e4
+    cpy #197
+    beq @leave
+    dec $01e4
+    jsr .loword(kiTier)
+    lda $059366,x
+    clc
+    adc $0b0c
+    sta $0b0c
+    lda $0b0d
+    adc #0
+    sta $0b0d
+@leave:
+    jmp $97c9
+kiTier:
+    lda $14cc
+    ldx #0
+    cmp #9
+    bcc @done
+    inx
+    cmp #21
+    bcc @done
+    inx
+    cmp #35
+    bcc @done
+    inx
+    cmp #49
+    bcc @done
+    inx
+@done:
+    rts
+.assert * = $059366, error, "Ki result size changed"
+
 
 .segment "AWAKEN_APPLY"
 .org $05c45f
@@ -5311,6 +5381,157 @@ changePortrait:
     lda #2
     jmp $dd51
 .assert * = $05d43d, error, "portrait change size changed"
+.scope ScriptBranch
+exchange:
+    lda $14c7
+    and #$10
+    bra test
+fallen:
+    lda $14d2
+test:
+    bne relative
+    lda #2
+    jmp $dd51
+loop:
+    lda $b9
+    cmp $04
+    beq @match
+    lda #3
+    jmp $ca8d
+@match:
+    rep #$20
+    lda $05
+    sta $04
+relative:
+    rep #$20
+    dey
+    tya
+    clc
+    adc $00
+    sta $00
+    lda $04
+    sec
+    sbc $00
+    sta $04
+    sep #$20
+    ldy $20
+    rep #$20
+    lda $04
+    clc
+    adc $0035,y
+    sta $0035,y
+    sep #$20
+    lda #$ff
+    jmp $ca8d
+setParameter:
+    lda $04
+    sta $14d4
+oneByte:
+    lda #1
+    jmp $ca8d
+flags:
+    lda $01e7
+    bmi skip
+    iny
+    bit #4
+    bne skip
+    iny
+    lda $17d2
+    and #1
+    beq skip
+    iny
+    bra skip
+scene:
+    lda $14c1
+    bra compare
+action:
+    lda $04
+    cmp #$ff
+    bne @read
+    lda $14e8
+    cmp #2
+    bne @read
+    lda #40
+    sta $04
+@read:
+    lda $b7
+    bra compare
+card:
+    phy
+    ldy $20
+    lda $0014,y
+    ply
+    cmp #9
+    bne oneByte
+    bra skip
+bonus:
+    lda $14d3
+compare:
+    cmp $04
+    bra check
+attacker:
+    phy
+    jsr $b6b2
+    tyx
+    ply
+    lda $04
+    bmi @sheet
+    cmp $01,x
+    bra check
+@sheet:
+    and #$7f
+    cmp $34,x
+check:
+    bne advanceCommand
+offset:
+    iny
+skip:
+    lda [$00],y
+    dec
+    jmp $ca8d
+advanceCommand:
+    lda #2
+    jmp $ca8d
+target:
+    phy
+    jsr $b6c0
+    lda $0000,y
+    ply
+    and #$40
+    bne skip
+    lda #1
+    jmp $ca8d
+score:
+    lda $14cc
+    cmp $04
+    bcc advanceCommand
+    iny
+    bra skip
+identity:
+    phy
+    jsr $b6c0
+    lda $04
+    bne @read
+    jsr $b6b2
+@read:
+    lda $0001,y
+    ply
+    jsr $b582
+    bra check
+; One completion bit per side. Both are required to exit the action.
+complete:
+    jsr $b6b2
+    lda #$80
+    cpy $20
+    beq @save
+    lda #$40
+@save:
+    ora $b8
+    sta $b8
+    rts
+.endscope
+.assert * = $05d531, error, "actor branch size changed"
+
 
 ; Action $35 remembers the last looping battle sound. $ff releases
 ; that voice even when the script has played other sounds since.
@@ -5362,7 +5583,93 @@ done:
 .assert * = $05dd29, error, "action sound size changed"
 
 .segment "WAIT_MESSAGE"
-.org $05d1d6
+.org $05d118
+.scope ScriptMessage
+level:
+    lda #47
+    sta $04
+    ldy $20
+    lda $0001,y
+    jsr $b572
+    cmp #9
+    bne @cap
+    inc $04
+@cap:
+    lda $0002,y
+    cmp $04
+    ldy #311
+    bcc @show
+    iny
+@show:
+    jsl $0593a9
+    lda #0
+    jmp $ca8d
+
+show:
+    ldy $04
+    jsl $0593a9
+    lda $b7
+    cmp #$62
+    beq @hold
+    cmp #$67
+    bne @gain
+@hold:
+    ldy #$ffff
+    sty $0726
+@gain:
+    ldy $04
+    cpy #189
+    bne cost
+    jsr $934b
+    lda $059366,x
+    sta $00
+    stz $01
+    bra number
+; The two multiprecision helpers compute floor(maximum * percent / 100).
+cost:
+    ldy $04
+    cpy #202
+    bne next
+    jsr $934b
+    ldy $0b0c
+    sty $17ed
+    lda $05936b,x
+    sta $17ea
+    stz $17eb
+    stz $17ec
+    jsl $1c806c
+    ldy $17ef
+    sty $17ea
+    ldy $17f1
+    sty $17ec
+    lda $17f3
+    sta $17ee
+    ldy #100
+    sty $17ef
+    stz $17f1
+    stz $17f2
+    stz $17f3
+    jsl $1c8136
+    lda $0b05
+    sec
+    sbc $17ea
+    sta $0b05
+    lda $0b06
+    sbc $17eb
+    sta $0b06
+    lda $17ea
+    sta $00
+    lda $17eb
+    sta $01
+number:
+    stz $02
+    jsl $1c8044
+next:
+    lda #2
+    jmp $ca8d
+.endscope
+.assert * = $05d1d6, error, "message handling size changed"
+
     lda $071b
     beq @ready
     rts

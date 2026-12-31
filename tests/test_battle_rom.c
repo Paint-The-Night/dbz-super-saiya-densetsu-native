@@ -92,7 +92,6 @@ static void run_with_x(unsigned routine, uint16_t x) {
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=stack, .mf=true, .i=true};
   if(entry == 0x01e70d || entry == 0x01e88f || entry == 0x05c07b || entry == 0x05c341) cpu.y = x;
   if(entry == 0x01e54b) cpu.y = ram[0x748] + 256u*ram[0x749];
-  if(entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7 || entry == 0x05d444) cpu.y = 1;
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
@@ -218,10 +217,23 @@ static void run_with_x(unsigned routine, uint16_t x) {
       return;
     }
     if(entry == 0x058e3f && pc == 0x058e55) return;
-    if((entry == 0x05b045 || entry == 0x05c07b || entry == 0x05cc25 || entry == 0x05af89 || entry == 0x05ba04) && cpu.sp == stack && read_byte(NULL, pc) == 0x60) return;
-    if((entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7) && pc == 0x05ca90) return;
-    if(entry == 0x05d444 && (pc == 0x05ca90 || pc == 0x05dd68)) return;
-    if(entry == 0x05d168 && pc == 0x05d1c1) return;
+    if((entry == 0x05b045 || entry == 0x05c07b || entry == 0x05af89 || entry == 0x05ba04) && cpu.sp == stack && read_byte(NULL, pc) == 0x60) return;
+    if(entry == 0x05ca90) {
+      if(i && (pc == entry || (cpu.sp == stack && read_byte(NULL,pc) == 0x60))) return;
+      /* Omit window drawing and decimal formatting, retaining the
+       * original message ID and the numeric argument. */
+      if(pc == 0x05d140) {
+        ram[0x14e4] = cpu.y;
+        ram[0x14e5] = cpu.y >> 8;
+        cpu.pc += 4;
+        continue;
+      }
+      if(pc == 0x05d1cd) {
+        inspectCue = ram[0]+256u*ram[1];
+        cpu.pc += 4;
+        continue;
+      }
+    }
     if(entry == 0x059327 && pc == 0x0597c9) return;
     if(entry == 0x03b1e3 && pc == 0x03acd7) return;
     if(entry == 0x05b19d && pc == 0x05b1f8) return;
@@ -2810,24 +2822,38 @@ static void compare_member(unsigned p, Hero hero) {
   CHECK(hero.experience == record[15]+256u*record[16]+65536u*record[17]);
 }
 
-/* Execute a battle animation script operation up to its return
- * to the animation dispatcher. Keep its script cursor in the first actor. */
-static void animation_operation(unsigned opcode, unsigned offset) {
-  unsigned table = 0x2cafa + opcode*2;
-  unsigned routine = 0x50000 + rom[table] + 256u*rom[table+1];
-  CHECK(rom[0xf0000+offset] == opcode);
-  ram[0x20] = 0;
-  ram[0x21] = 0x14;
-  ram[0] = offset;
-  ram[1] = 0x80 + (offset>>8);
-  ram[2] = 0x1e;
-  ram[4] = rom[0xf0001+offset];
-  ram[5] = rom[0xf0002+offset];
-  ram[0x1435] = ram[0x1436] = 0;
-  run(routine);
+/* Run one command through the ROM's actor dispatcher. The actor
+ * stores a relative cursor, even for jumps to absolute addresses. */
+static unsigned actor_command(unsigned action, unsigned actor, unsigned cursor) {
+  ram[0xb7] = action;
+  ram[0x20] = actor;
+  ram[0x21] = actor>>8;
+  ram[actor+0x35] = cursor;
+  ram[actor+0x36] = cursor>>8;
+  inspectCue = UINT32_MAX;
+  run(0x05ca90);
+  return ram[actor+0x35]+256u*ram[actor+0x36];
+}
+
+static unsigned ki_command(unsigned offset) {
+  return 0x3eb8 + actor_command(0x7c,0x1400,offset-0x3eb8);
 }
 
 static void test_ki_exercise(void) {
+  /* The inactive opponent immediately sets its completion bit.
+   * Swapping sides must still pick the same two scripts. */
+  for(unsigned side = 0; side < 2; side++) {
+    for(unsigned scene = 0; scene < 2; scene++) {
+      memset(ram,0,sizeof ram);
+      ram[0x14c2] = side;
+      unsigned action = scene ? 0x7c : 0x68;
+      unsigned last = scene ? 0x3f2f-0x3eb8 : 0x3cf1-0x3c2f;
+      actor_command(action,side ? 0x1400 : 0x1440,0);
+      CHECK(ram[0xb8] == 0x40);
+      actor_command(action,side ? 0x1440 : 0x1400,last);
+      CHECK(ram[0xb8] == 0xc0);
+    }
+  }
   for(type = 0; type < 16; type++) {
     memset(ram, 0, sizeof ram);
     KiExercise exercise = {.stage=KI_RUNNING};
@@ -2838,12 +2864,12 @@ static void test_ki_exercise(void) {
       unsigned pressed = (type&1 ? 1u<<PAD_X : 0) | (type&2 ? 1u<<PAD_A : 0) |
                          (type&4 ? 1u<<PAD_Y : 0) | (type&8 ? 1u<<PAD_B : 0);
       ram[0x1540] = 0;
-      animation_operation(0x7a, 0x3ef9);
+      unsigned next = ki_command(0x3ef9);
       unsigned tier = tick_ki_exercise(&exercise, pressed);
       CHECK(exercise.presses == ram[0x14cc]);
       CHECK(exercise.frames == ram[0x14cd]+256u*ram[0x14ce]);
       CHECK(ram[0x1540] == (tier ? 39+tier : 0));
-      CHECK(ram[0x1435] == (exercise.frames == KI_EXERCISE_FRAMES));
+      CHECK(next == 0x3ef9u + (exercise.frames == KI_EXERCISE_FRAMES));
     }
   }
   for(type = 0; type < 256; type++) {
@@ -2855,10 +2881,9 @@ static void test_ki_exercise(void) {
       if(hero.ki && type == 0) {
         hero.ki--;
         put_member(0xb00, hero);
-        animation_operation(0x7b, 0x3ece);
+        CHECK(ki_command(0x3ece) == 0x3f2b);
         CHECK(start_ki_exercise(&exercise, &state) && exercise.stage == KI_TOO_LOW);
-        CHECK(0x3ece + ram[0x1435] == 0x3f2b);
-        ram[0x14e4] = rom[0xf3f2c];
+        CHECK(ki_command(0x3f2b) == 0x3f2e);
         ram[0x1e4] = 3;
         run(0x059327);
         CHECK(state.sessionsLeft == ram[0x1e4]);
@@ -2867,26 +2892,26 @@ static void test_ki_exercise(void) {
         exercise = (KiExercise){0};
       }
       put_member(0xb00, hero);
-      animation_operation(0x7b, 0x3ece);
+      CHECK(ki_command(0x3ece) == 0x3ed0);
       CHECK(start_ki_exercise(&exercise, &state) && exercise.stage == KI_RUNNING);
-      CHECK(ram[0x1435] == 2);
       exercise.frames = KI_EXERCISE_FRAMES;
       ram[0x14cc] = exercise.presses = type;
       ram[0x1e4] = state.sessionsLeft;
-      animation_operation(0x79, 0x3f15);
-      unsigned next = 0x3f15 + ram[0x1435];
+      unsigned next = ki_command(0x3f15);
       CHECK(next == 0x3f18 || next == 0x3f1d);
       /* The miss message jumps past the gain message but rejoins
        * the success path at the wait preceding the cost message. */
       if(next == 0x3f18) {
-        animation_operation(0x37, 0x3f1b);
-        CHECK(0x3f1b + ram[0x1435] == 0x3f25);
+        CHECK(ki_command(next) == 0x3f1b);
+        CHECK(ki_command(0x3f1b) == 0x3f25);
+      } else {
+        CHECK(ki_command(0x3f22) == 0x3f25);
+        CHECK(inspectCue == ki_gain[ki_tier(type)]);
       }
-      ram[4] = ram[0x14e4] = rom[0xf3f27];
-      ram[5] = ram[0x14e5] = rom[0xf3f28];
-      run(0x05d168);
+      CHECK(ki_command(0x3f26) == 0x3f29);
       run(0x059327);
       CHECK(resolve_ki_exercise(&exercise, &state));
+      CHECK(exercise.spent == inspectCue);
       CHECK(exercise.stage == (next == 0x3f18 ? KI_MISSED : KI_GAINED));
       CHECK(state.sessionsLeft == ram[0x1e4]);
       compare_member(0xb00, hero);
@@ -4012,8 +4037,7 @@ static void test_awakening_names(void) {
       advance_awakening(&speech);
       CHECK(speech.line == REMEMBER_ALLIES && speech.remaining == ram[0x14d2]);
       CHECK(speech.first == ram[0x1640] && speech.second == ram[0x1642]);
-      animation_operation(0x62,0x3c43);
-      uint16_t resume = 0xbc43 + ram[0x1435] + 256u*ram[0x1436];
+      uint16_t resume = 0xbc2f + actor_command(0x68,0x1400,0xbc43-0xbc2f);
       CHECK(resume == (speech.remaining ? 0xbc3f : 0xbc46));
     }
     for(unsigned line = NO_FORGIVENESS; line <= SUPER_SAIYAN; line++) {

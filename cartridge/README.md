@@ -411,6 +411,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:8DC4–90B2 | 028DC4–0290B2 | 751 | training.s, battle results, ship victory, card drops, experience and level display |
 | $05:92A4–92C8 | 0292A4–0292C8 | 37 | reactions.s, dispatch the next scripted battle step |
 | $05:92C9–92FA | 0292C9–0292FA | 50 | reactions.s, finish the transformation turn |
+| $05:92FB–9365 | 0292FB–029365 | 107 | reactions.s, finish actor updates, count a session and apply the Ki award |
+| $05:9366–936F | 029366–02936F | 10 | dialogue.c, five maximum Ki gains and five costs in percent |
+| $05:9370–9390 | 029370–029390 | 33 | reactions.s, load the optional guest sprite |
 | $05:9391–94A0 | 029391–0294A0 | 272 | reactions.s, prepare the battle text window, names and technique inserts |
 | $05:94A1–9569 | 0294A1–029569 | 201 | reactions.s, draw enemy attack, defense and suit from the two random streams |
 | $05:95F6–9625 | 0295F6–029625 | 48 | reactions.s, select impact sound by attacker pose and frame parity |
@@ -495,9 +498,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:C93A–C95A | 02C93A–02C95A | 33 | training.s, fetch next level threshold |
 | $05:C95B–C98E | 02C95B–02C98E | 52 | training.s, solo exercise setup |
 | $05:C98F–CA0F | 02C98F–02CA0F | 129 | training.s, start an action and clear effects |
+| $05:CA10–CAF9 | 02CA10–02CAF9 | 234 | training.s, update actors, select attacker or defender scripts and dispatch commands |
+| $05:CC04–CC91 | 02CC04–02CC91 | 142 | training.s, set flags, check Ki, count presses and trigger aura changes |
+| $05:D118–D1D5 | 02D118–02D1D5 | 190 | reactions.s, level messages, Ki gain and cost calculations |
 | $05:D1D6–D1E0 | 02D1D6–02D1E0 | 11 | reactions.s, wait for the battle message to finish |
 | $05:D28D–D305 | 02D28D–02D305 | 121 | ginyu.s, exchange combatants during Body Change |
 | $05:D408–D43C | 02D408–02D43C | 53 | reactions.s, change a battle portrait without replacing the fighter |
+| $05:D43D–D530 | 02D43D–02D530 | 244 | reactions.s, actor script branches, jumps and completion bits |
 | $05:D531–D571 | 02D531–02D571 | 65 | reactions.s, time pose changes and waits |
 | $05:D7CE–D801 | 02D7CE–02D801 | 52 | reactions.s, update fighter appearance, overlay and pose |
 | $05:D8DB–D90C | 02D8DB–02D90C | 50 | reactions.s, scroll the two layers after a kick |
@@ -729,9 +736,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |
 | $1D:95CD–95EC | 0E95CD–0E95EC | 32 | Effect colors by fighter sheet |
 | $1D:FC8B–FFFF | 0EFC8B–0EFFFF | 885 | $FF padding |
+| $1E:80D0–80D1 | 0F00D0–0F00D1 | 2 | Super Saiyan attacker script pointer |
 | $1E:80E0–80F7 | 0F00E0–0F00F7 | 24 | Attacker pointers for actions $70–7B |
+| $1E:80F8–80F9 | 0F00F8–0F00F9 | 2 | Ki exercise attacker script pointer |
+| $1E:81CA–81CB | 0F01CA–0F01CB | 2 | Super Saiyan defender script pointer |
 | $1E:81DA–81F1 | 0F01DA–0F01F1 | 24 | Defender pointers for actions $70–7B |
+| $1E:81F2–81F3 | 0F01F2–0F01F3 | 2 | Ki exercise defender script pointer |
 | $1E:BC2F–BCF1 | 0F3C2F–0F3CF1 | 195 | build.c and melee.c, Super Saiyan dialogue, staging, sound and portrait cuts |
+| $1E:BEB8–BF2F | 0F3EB8–0F3F2F | 120 | build.c, Ki exercise camera, instructions, charge and result branches |
 | $1E:BF30–C0C5 | 0F3F30–0F40C5 | 406 | Six training motions with paired finishes, generated from training_motion.c |
 | $1E:C0C6–CB05 | 0F40C6–0F4B05 | 2,624 | Battle effect maps $51–64 and their map pointers |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |

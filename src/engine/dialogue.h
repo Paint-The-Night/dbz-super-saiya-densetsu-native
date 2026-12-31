@@ -175,7 +175,8 @@ typedef enum { PICK_TRAINEE, INVALID_TRAINEE, CANCEL_KI, START_KI } TraineeResul
  * identifies the trainee for event 79. */
 TraineeResult choose_trainee(DialogueState *state, unsigned *slot, unsigned pressed);
 
-enum { KI_EXERCISE_FRAMES = 300 };
+enum { KI_EXERCISE_FRAMES = 300, KI_TIERS = 5 };
+extern const uint8_t ki_gain[KI_TIERS], ki_cost_percent[KI_TIERS];
 typedef enum { KI_NOT_STARTED, KI_RUNNING, KI_TOO_LOW, KI_MISSED, KI_GAINED } KiStage;
 typedef struct {
   KiStage stage;

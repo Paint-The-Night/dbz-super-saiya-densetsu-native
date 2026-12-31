@@ -173,7 +173,11 @@ enum { NEXT_ATTACK = 93, ATTACK_WINDOW_CLEAR = 14 };
 bool draw_training_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line, unsigned amount,
                          unsigned age, unsigned fast);
 unsigned training_release_frames(unsigned fast);
-enum { KI_GAIN_LINE = 189, KI_MISS_LINE = 193, KI_FIRST_COST_LINE = 198, KI_LAST_COST_LINE = 202 };
+enum {
+  KI_GAIN_LINE = 189, KI_START_LINE = 190, KI_MISS_LINE = 193, KI_LOW_LINE = 197,
+  KI_FIRST_COST_LINE = 198, KI_LAST_COST_LINE = 202, KI_OVERVIEW_LINE = 209,
+  KI_INSTRUCTION_LINE = 211, KI_BUTTONS_LINE, KI_READY_LINE, KI_RELEASE_LINE
+};
 bool draw_awakening_panel(uint8_t screen[][256][3], const TextFont *font,
                           AwakeningSpeech speech, unsigned face, unsigned age, unsigned delay);
 unsigned attack_intro_duration(AttackPanel panel);

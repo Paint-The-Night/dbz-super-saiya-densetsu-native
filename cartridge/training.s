@@ -542,6 +542,218 @@ resetPair:
     sta $1467
     rts
 .assert * = $05ca10, error, "action reset size changed"
+; $20 selects the actor. Hidden actors still mark their script done.
+.scope ActorScript
+update:
+    sty $20
+    lda $0020,y
+    bpl @active
+    jsr $d521
+    ldy $20
+    bra @after
+@active:
+    lda $1506
+    ora #1
+    sta $1506
+    jsr .loword(dispatch)
+    jsr $dec3
+    ldy $20
+    cpy #$1440
+    bne @pose
+    ldy #$1460
+    sty $20
+    jsr $dec3
+    ldy #$1440
+    sty $20
+@pose:
+    lda #0
+    xba
+    ldy $20
+    lda $0031,y
+    beq @after
+    inc
+    bne @store
+    ora #$80
+@store:
+    sta $0031,y
+    lsr
+    and #3
+    pha
+    tax
+    lda f:offsets,x
+    sta $04
+    jsr $da64
+    pla
+    lsr
+    lda #$84
+    bcc @frame
+    dec
+@frame:
+    sta $0021,y
+@after:
+    cpy #$1440
+    bne @return
+    jsr $e102
+    jsr $ff33
+    lda $b8
+    and #$c0
+    cmp #$c0
+    bne @finish
+    lda $51
+    and #$f9
+    ora #2
+    sta $51
+@finish:
+    jsr $f9b0
+@return:
+    rtl
+offsets:
+    .byte 0,$c0,$c0,0
+advanceCommand:
+    jsr $dd51
+dispatch:
+    ldy $20
+    lda $0033,y
+    ldy #$81f7
+    cmp #1
+    beq @script
+    ldy #$821d
+    cmp #2
+    beq @script
+    ldy #$8240
+    cmp #3
+    bne @action
+    beq @script
+@action:
+    lda #0
+    xba
+    lda $b7
+    asl
+    tax
+    jsr $b6b2
+    cpy $20
+    rep #$20
+    bne @defender
+    lda $1e8000,x
+    bra @base
+@defender:
+    lda $1e80fa,x
+@base:
+    tay
+    sep #$20
+@script:
+    sty $00
+    lda #$1e
+    sta $02
+    ldy $20
+    rep #$20
+    lda $0035,y
+    clc
+    adc $00
+    sta $00
+    sep #$20
+; Read four argument bytes ahead. Each command consumes its own length.
+    ldy #0
+    tya
+    xba
+    lda [$00],y
+    rep #$20
+    asl
+    tax
+    iny
+    phy
+    lda [$00],y
+    sta $04
+    iny
+    iny
+    lda [$00],y
+    sta $06
+    sep #$20
+    ply
+    jmp ($cafa,x)
+.assert * = $05cafa, error, "actor script dispatch size changed"
+.endscope
+
+; The opcode table occupies $CAFA through $CC03.
+.org $05cc04
+.scope Charge
+setFlags:
+    lda $04
+    sta $1506
+    lda #1
+    jmp $ca8d
+checkKi:
+    rep #$20
+    lda $0b0c
+    lsr
+    cmp $0b05
+    sep #$20
+    beq @enough
+    bcs @low
+@enough:
+    lda #1
+    jmp $ca8d
+@low:
+    jmp $d4e7
+tick:
+    lda #$82
+    sta $153b
+    lda $47
+    bit #$80
+    bne @press
+    lda $48
+    bit #$80
+    bne @press
+    lda $47
+    bit #$40
+    bne @press
+    lda $48
+    bit #$40
+    beq @time
+@press:
+    inc $14cc
+    ldx #0
+    lda $14cc
+    cmp #9
+    beq @aura
+    inx
+    cmp #21
+    beq @aura
+    inx
+    cmp #35
+    beq @aura
+    inx
+    cmp #49
+    bne @time
+@aura:
+    txa
+    clc
+    adc #40
+    sta $1540
+    phy
+    jsr $f85e
+    jsr $e073
+    lda #$80
+    sta $1546
+    stz $1548
+    stz $1570
+    ply
+@time:
+    rep #$20
+    inc $14cd
+    lda $14cd
+    cmp #300
+    sep #$20
+    bcs @done
+    rts
+@done:
+    lda #$80
+    sta $153b
+    lda #0
+    jmp $dd51
+.assert * = $05cc92, error, "Ki charge size changed"
+.endscope
+
 
 ; The result selects the next game state after resetting round data.
 ; Trainer battles use the ordinary game-over state on a loss. The

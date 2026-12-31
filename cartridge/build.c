@@ -1,5 +1,7 @@
 #include "engine/battle_screen.h"
 #include "engine/names.h"
+#include "engine/landing.h"
+#include "engine/dialogue.h"
 #include "engine/title.h"
 #include "engine/radar.h"
 #include "engine/melee.h"
@@ -296,7 +298,41 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     LAYERS,0x1c, CENTER, FORM,F_GOKU59, HOLD_POSE,result.textDelay,result.pose,
     LINE(SUPER_SAIYAN), WAIT_MESSAGE, SOUND,0xff, END_SCENE
   };
+  /* $1E:BEB8. Branch distances count from the command byte.
+   * A miss skips the burst and joins the wait before the Ki cost. */
+  enum {
+    PAN_IN = 2, PAN_OUT = 7, CAMERA_MODE = 14, SET_X = 19,
+    BURST = 0x2a, SKIP = 0x37, CHECK_SCORE = 0x79, CHARGE = 0x7a,
+    CHECK_KI = 0x7b
+  };
+  const uint8_t exercise[] = {
+    LAYERS,0x1c, BACKDROP,6,17, SCROLL,4, SCROLL,8, SCROLL,12,
+    BACKDROP,1,2, SHOW, POSITION,0x80,0xff,112,0, POSE,5,
+    CHECK_KI,93,
+    LINE(KI_OVERVIEW_LINE), WAIT_MESSAGE,
+    CAMERA_MODE,1,6, PAN_IN,64,128, PAN_IN,64,120, SET_X,128,0, CAMERA_MODE,0,
+    LINE(KI_INSTRUCTION_LINE), WAIT_MESSAGE,
+    LINE(KI_BUTTONS_LINE), WAIT_MESSAGE,
+    LINE(KI_READY_LINE), WAIT_MESSAGE,
+    LINE(KI_START_LINE), WAIT_MESSAGE,
+    BACKDROP,40,2, SCROLL,4, SOUND,11, CHARGE, SOUND,0xff,
+    LINE(KI_RELEASE_LINE), WAIT_MESSAGE,
+    WAIT,20, LAYERS,0x1c, BACKDROP,1,2, SHOW, CAMERA_MODE,2,6,
+    PAN_OUT,64,128, PAN_OUT,64,128, CAMERA_MODE,0, WAIT,10,
+    CHECK_SCORE,9,8, LINE(KI_MISS_LINE), SKIP,10,
+    BURST, SOUND,31, WAIT,20, LINE(KI_GAIN_LINE), WAIT_MESSAGE,
+    LINE(KI_LAST_COST_LINE), WAIT_MESSAGE, END_SCENE,
+    LINE(KI_LOW_LINE), WAIT_MESSAGE, END_SCENE
+  };
 #undef LINE
+  /* Both sequences have an idle defender pointing at the attacker's
+   * last END_SCENE. The Ki script has a second ending for low Ki. */
+  enum { SPEECH_START = 0xbc2f, EXERCISE_START = 0xbf30 - sizeof exercise };
+  uint8_t speechActor[2], speechTarget[2], exerciseActor[2], exerciseTarget[2];
+  put_word(speechActor,SPEECH_START);
+  put_word(speechTarget,0xbcd8+sizeof transformed-1);
+  put_word(exerciseActor,EXERCISE_START);
+  put_word(exerciseTarget,EXERCISE_START+sizeof exercise-1);
   uint8_t closeups[AWAKENING_CUTS][8];
   for(unsigned i = 0; i < AWAKENING_CUTS; i++) {
     AwakeningPose cut = awakening_cuts[i];
@@ -645,8 +681,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x28b36, 0x17, NULL},
     {0x28dae, 0x16, NULL},
     {0x28dc4, 0x2ef, NULL},
-    {0x292a4, 0x57, NULL},
-    {0x29391, 0x1d9, NULL},
+    {0x292a4, 0xc2, NULL},
+    {0x29366, sizeof ki_gain, ki_gain},
+    {0x2936b, sizeof ki_cost_percent, ki_cost_percent},
+    {0x29370, 0x1fa, NULL},
     {0x295f6, 0x30, NULL},
     {0x296d7, 0x16, NULL},
     {0x29701, 0xc8, NULL},
@@ -696,10 +734,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2c2b3, 0x19d, NULL},
     {0x2c450, sizeof battle_exit_states, battle_exit_states},
     {0x2c45f, 0x4be, NULL},
-    {0x2c91d, 0xf3, NULL},
-    {0x2d1d6, 0x0b, NULL},
+    {0x2c91d, 0x1dd, NULL},
+    {0x2cc04, 0x8e, NULL},
+    {0x2d118, 0xc9, NULL},
     {0x2d28d, 0x79, NULL},
-    {0x2d408, 0x35, NULL},
+    {0x2d408, 0x129, NULL},
     {0x2d531, 0x41, NULL},
     {0x2d7ce, 0x34, NULL},
     {0x2d8db, 0x32, NULL},
@@ -730,9 +769,14 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe8e3a, sizeof technique_lines, technique_lines},
     {0xe8e7b, sizeof profiles.boosts, profiles.boosts},
     {0xe934e, sizeof card_drops, (const uint8_t *)card_drops},
-    {0xf3c2f, sizeof speech, speech},
+    {0xf00d0, sizeof speechActor, speechActor},
+    {0xf00f8, sizeof exerciseActor, exerciseActor},
+    {0xf01ca, sizeof speechTarget, speechTarget},
+    {0xf01f2, sizeof exerciseTarget, exerciseTarget},
+    {0xe8000+SPEECH_START, sizeof speech, speech},
     {0xf3c70, sizeof closeups, closeups[0]},
-    {0xf3cd8, sizeof transformed, transformed}
+    {0xf3cd8, sizeof transformed, transformed},
+    {0xe8000+EXERCISE_START, sizeof exercise, exercise}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
   Section sections[FIXED_COUNT + FILL_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS + MENU_SECTIONS + EFFECT_MAP_SECTIONS + TRAINING_MOTION_SECTIONS];

@@ -614,6 +614,10 @@ TraineeResult choose_trainee(DialogueState *state, unsigned *slot, unsigned pres
   return PICK_TRAINEE;
 }
 
+/* $05:9366 and $05:936B. The miss consumes Ki too. */
+const uint8_t ki_gain[KI_TIERS] = {0,1,2,3,5};
+const uint8_t ki_cost_percent[KI_TIERS] = {10,20,30,40,50};
+
 unsigned ki_tier(unsigned presses) {
   if(presses >= 49) return 4;
   if(presses >= 35) return 3;
@@ -649,12 +653,11 @@ bool resolve_ki_exercise(KiExercise *exercise, DialogueState *state) {
      !state->sessionsLeft || !state->heroes) return false;
   Hero *hero = state->heroes;
   unsigned tier = ki_tier(exercise->presses);
-  static const uint8_t gain[] = {0,1,2,3,5};
-  /* The cost uses the old maximum. A miss still costs ten percent. */
-  unsigned cost = (unsigned)hero->maxKi * (tier+1) / 10;
+  /* The cost uses the maximum before the award. */
+  unsigned cost = (uint32_t)hero->maxKi * ki_cost_percent[tier] / 100;
   if(!hero_available(hero) || hero->path >= 8 || hero->ki < cost) return false;
   exercise->stage = tier ? KI_GAINED : KI_MISSED;
-  exercise->gain = gain[tier];
+  exercise->gain = ki_gain[tier];
   exercise->spent = cost;
   hero->ki -= cost;
   hero->maxKi += exercise->gain;

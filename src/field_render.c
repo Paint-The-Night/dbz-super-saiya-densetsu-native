@@ -2431,7 +2431,7 @@ static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
     return victory_panel(screen,&game->font,talk->kiMessage,talk->kiAge,talk->kiStart,
                          talk->kiFast,talk->kiBlink,0,false);
   bool release = talk->kiPage == KI_BURST && talk->kiAge >= KI_TEXT_START && talk->kiAge < talk->kiClear;
-  if(!draw_training_panel(screen,&game->font,release ? 214 : 0,0,
+  if(!draw_training_panel(screen,&game->font,release ? KI_RELEASE_LINE : 0,0,
                           release ? talk->kiAge-KI_TEXT_START : 0,talk->kiFast)) return false;
   if(talk->kiPage == KI_FADE && talk->kiAge >= talk->kiStart)
     dim_screen(screen,MAP_FADE_FRAMES-1-(talk->kiAge-talk->kiStart));

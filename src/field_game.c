@@ -663,7 +663,7 @@ static bool start_field_ki_training(FieldGame *game, unsigned slot) {
   talk->kiLoading = false;
   talk->kiAge = 0;
   talk->kiBlink = 1;
-  set_training_message(talk,talk->exercise.stage == KI_TOO_LOW ? 197 : 209,0,32);
+  set_training_message(talk,talk->exercise.stage == KI_TOO_LOW ? KI_LOW_LINE : KI_OVERVIEW_LINE,0,32);
   return load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&game->battle.landing) &&
          load_cliff_tiles(&game->battle.landing.cliff);
 }
@@ -1690,7 +1690,9 @@ static void training_receipt(ConversationView *talk, bool cost, unsigned start) 
 /* The first message describes the cliff. After dismissal, the
  * camera moves to the trainee before the four instruction pages. */
 static bool step_training_message(ConversationView *talk, bool confirm, bool piccolo) {
-  static const unsigned instructions[] = {211,212,213,190};
+  static const unsigned instructions[] = {
+    KI_INSTRUCTION_LINE, KI_BUTTONS_LINE, KI_READY_LINE, KI_START_LINE
+  };
   unsigned tick = ++talk->kiAge;
   if(talk->kiPage == KI_FADE) return tick >= talk->kiStart+MAP_FADE_FRAMES;
   if(talk->kiPage == KI_COUNTDOWN) {
