@@ -190,6 +190,13 @@ static void test_field_training(void) {
   FieldControls down = {.direction=FACE_DOWN};
   FieldControls cancel = {.direction=FACE_NONE,.leave=true};
   visit_trainer(&game, 0);
+  CHECK(step_field_game(&game, down) && step_field_game(&game, confirm));
+  CHECK(step_field_game(&game, down) && game.talk.prompt == TRAIN_QUESTION);
+  CHECK(step_field_game(&game, confirm) && game.talk.selection == 0);
+  CHECK(step_field_game(&game, down) && game.talk.selection == 3);
+  CHECK(step_field_game(&game, confirm) && game.talk.prompt == TRAIN_HERO);
+  CHECK(step_field_game(&game, cancel) && game.talk.prompt == TRAIN_MENU);
+  CHECK(!game.talk.selection && game.training.sessionsLeft == 10);
   CHECK(step_field_game(&game, cancel) && game.talk.cursor.script == 330);
   CHECK(step_field_game(&game, confirm) && !game.talk.visible);
   visit_trainer(&game, 19);
@@ -242,6 +249,8 @@ static void test_field_training(void) {
     if(low) heroes[1].ki = 0;
     unsigned maximum = heroes[1].maxKi, current = heroes[1].ki;
     CHECK(step_field_game(&game, down) && step_field_game(&game, confirm));
+    CHECK(game.talk.prompt == TRAIN_QUESTION && render_field_game(&game, screen));
+    CHECK(step_field_game(&game, confirm));
     CHECK(game.talk.prompt == TRAIN_HERO && render_field_game(&game, screen));
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_RIGHT}));
     CHECK(step_field_game(&game, confirm));

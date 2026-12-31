@@ -56,8 +56,8 @@ static bool load_destination(FieldGame *game, Arrival start, int building) {
        !load_regions(&game->battle.regions, start.map) ||
        !load_field_objects(&game->objects, start.map, game->flags)) return false;
   }
-  if(ship_deck(building)) {
-    /* The ship retains the green backdrop from the Namek field palette. */
+  if(ship_deck(building) || building == 8) {
+    /* The ship and Earth trainer retain the green field backdrop. */
     for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
   }
   game->building = building;
@@ -222,6 +222,7 @@ static bool show_page(FieldGame *game) {
     if(trainer) {
       if(result.effect == ACTION_REDIRECT) continue;
       if(result.effect == ACTION_CHOICE) {
+        talk->trainerAge = 0;
         talk->prompt = talk->cursor.choice.action == CHOOSE_NEXT_MATCH ? TRAIN_AGAIN : TRAIN_OFFER;
         return true;
       }
@@ -269,9 +270,10 @@ static bool layout_page(FieldGame *game) {
     talk->held = FACE_NONE;
   }
   if(talk->service == TRAINING_HOUSE && !talk->more) {
+    talk->trainerAge = 0;
     switch(talk->cursor.script) {
       case 63: talk->prompt = TRAIN_MENU; break;
-      case 64: talk->prompt = TRAIN_HERO; break;
+      case 64: talk->prompt = TRAIN_QUESTION; break;
       case 66: talk->prompt = TRAIN_CONFIRM; break;
     }
   }
@@ -1687,6 +1689,12 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
       if(!enter_battle_training(state)) return false;
       game->balance = state->balance;
       return enter_training_floor(game,75);
+    case TRAIN_QUESTION:
+      if(controls.interact) {
+        talk->prompt = TRAIN_HERO;
+        talk->trainerAge = 0;
+      }
+      return true;
     case TRAIN_HERO:
       switch(choose_trainee(state, &talk->selection, pressed)) {
         case START_KI:
@@ -2953,6 +2961,10 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     game->tick++;
   if(game->talk.visible) {
     ConversationView *talk = &game->talk;
+    if(talk->service == TRAINING_HOUSE && talk->prompt != TRAIN_EXERCISE) {
+      game->tick++;
+      talk->trainerAge++;
+    }
     if(talk->soundDelay) {
       if(--talk->soundDelay) return true;
       game->soundCue = talk->nextSound;

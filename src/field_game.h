@@ -51,11 +51,12 @@ typedef struct {
   uint8_t digits[3], amount[3], quantity, acceptanceFlag, selectedCard;
   enum { NO_SERVICE, CARD_SHOP, TRAINING_HOUSE } service;
   enum { READING, CHOOSE_COUNTER_SERVICE, THIRD_WISH, DENDE_OFFER, ROBOT_OFFER, MEDICAL_OFFER, SWITCH_OFFER, GRAVITY_SELECT, SEARCH_OFFER, RESCUE_OFFER, RESCUE_CARD, REPLACE_CARD, TRAIN_OFFER, TRAIN_MENU, TRAIN_CONFIRM, TRAIN_AGAIN,
-         TRAIN_HERO, TRAIN_EXERCISE, SHOP_TRADE, SHOP_LIST, SHOP_CONFIRM, SHOP_MORE } prompt;
+         TRAIN_QUESTION, TRAIN_HERO, TRAIN_EXERCISE, SHOP_TRADE, SHOP_LIST, SHOP_CONFIRM, SHOP_MORE } prompt;
   unsigned selection;
   Facing held;
   CardOffer rescue;
   KiExercise exercise;
+  unsigned trainerAge;
   unsigned kiAge, kiFast, kiClear, kiStart, kiBlink;
   VictoryPage kiMessage;
   bool kiLoading;

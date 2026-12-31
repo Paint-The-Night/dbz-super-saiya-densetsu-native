@@ -357,12 +357,14 @@ static void compare_game_over(const uint8_t *rom, size_t size, const char *path)
 
 /* Resume outside the Earth trainer, enter, speak across the counter,
  * choose Ki training and pick one of the two starting heroes. */
-typedef enum { GOKU_TRAINING, PICCOLO_TRAINING, MISSED_TRAINING, LOW_KI_TRAINING } TrainingRoute;
+typedef enum { GOKU_TRAINING, PICCOLO_TRAINING, MISSED_TRAINING, LOW_KI_TRAINING, BATTLE_OFFER } TrainingRoute;
 
 static unsigned training_buttons(unsigned frame, TrainingRoute route) {
   if(frame == 320 || frame == 540 || frame == 601) return 8;
   if(frame == 580 || (route == PICCOLO_TRAINING && frame == 2000)) return 128;
   if(frame == 690 || (frame >= 1200 && frame < 1310) || (frame >= 1450 && frame < 1565)) return 16;
+  if(route == BATTLE_OFFER && frame >= 1860)
+    return frame == 1890 || frame == 2050 || frame == 2200 || frame == 2350 ? 256 : 0;
   if(frame == 900 || frame == 930 || frame == 1860) return 32;
   static const unsigned confirm[] = {
     720,960,1580,1650,1700,1750,1890,1970,2040,2100,2160,2220,2360,2410,2460
@@ -376,23 +378,33 @@ static unsigned training_buttons(unsigned frame, TrainingRoute route) {
   return frame >= 2632 && frame%4 == 0 ? 256 : 0;
 }
 
-/* Use the field player to enter the building and select the exercise.
- * The counter menus still run at a different speed from the cartridge. */
-static void approach_trainer(FieldGame *game, TrainingRoute route) {
-  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
-  CHECK(step_field_game(game,confirm) && game->building == 8);
-  for(unsigned i = 0; i < 64; i++)
-    CHECK(step_field_game(game,(FieldControls){.direction=FACE_UP}));
-  for(unsigned i = 0; i < 3; i++) CHECK(step_field_game(game,confirm));
-  CHECK(game->talk.prompt == TRAIN_MENU);
-  CHECK(step_field_game(game,(FieldControls){.direction=FACE_DOWN}));
-  CHECK(step_field_game(game,confirm) && game->talk.prompt == TRAIN_HERO);
-  if(route == PICCOLO_TRAINING)
-    CHECK(step_field_game(game,(FieldControls){.direction=FACE_RIGHT}));
-  CHECK(step_field_game(game,confirm));
-  for(unsigned i = 0; i < 80 && !game->talk.visible; i++)
-    CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE}));
-  CHECK(game->talk.visible && game->talk.prompt == TRAIN_EXERCISE);
+/* Align the last walking pose and the room animation before Talk.
+ * The portable player can interact directly without the command window. */
+static void approach_trainer(FieldGame *game) {
+  CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.interact=true}) && game->building == 8);
+  for(unsigned i = 0; i < 99; i++)
+    CHECK(step_field_game(game,(FieldControls){.direction=i < 78 ? FACE_UP : FACE_NONE}));
+}
+
+/* Issue commands at their visible page or cursor change. This compares
+ * the full display sequence independently of controller polling latency. */
+static void trainer_menu(FieldGame *game, TrainingRoute route, unsigned frame) {
+  FieldControls input = {.direction=FACE_NONE};
+  if(route == BATTLE_OFFER && frame >= 1860) {
+    input.interact = frame == 1894 || frame == 2052 || frame == 2202 || frame == 2352;
+  } else switch(frame) {
+    case 1651: case 1701: case 1754: case 1894: case 1972: case 2043:
+      input.interact = true;
+      break;
+    case 1863: input.direction = FACE_DOWN; break;
+    case 2007: if(route == PICCOLO_TRAINING) input.direction = FACE_RIGHT; break;
+  }
+  CHECK(step_field_game(game,input));
+  if(frame == 2043 && route != BATTLE_OFFER) {
+    for(unsigned i = 0; i < 80 && !game->talk.visible; i++)
+      CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE}));
+    CHECK(game->talk.visible && game->talk.prompt == TRAIN_EXERCISE);
+  }
 }
 
 static void compare_training(const uint8_t *rom, size_t size, TrainingRoute route) {
@@ -410,20 +422,28 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
-  approach_trainer(&game,route);
+  approach_trainer(&game);
   /* Keep tapping with Goku, wait for each result arrow on the other
    * routes. Compare from the first landscape frame through room reload. */
   static const unsigned black[] = {
     [GOKU_TRAINING]=3193, [PICCOLO_TRAINING]=3305, [MISSED_TRAINING]=3306, [LOW_KI_TRAINING]=2386
   };
   unsigned matched = 0;
-  for(unsigned frame = 0; frame <= black[route]; frame++) {
+  unsigned last = route == BATTLE_OFFER ? 2519 : black[route];
+  for(unsigned frame = 0; frame <= last; frame++) {
     unsigned buttons = training_buttons(frame,route);
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
     int16_t samples[534*2];
     snes_setSamples(snes,samples,533);
-    if(frame < 2278) continue;
+    if(frame >= 1651 && (frame <= 2043 || route == BATTLE_OFFER)) {
+      trainer_menu(&game,route,frame);
+      if(frame >= 1662 && (frame <= 2042 || route == BATTLE_OFFER)) {
+        CHECK(render_field_game(&game,screen));
+        compare_screen(snes,screen,frame);
+      }
+    }
+    if(route == BATTLE_OFFER || frame < 2278) continue;
     unsigned tick = snes->ram[0x14cd]+256u*snes->ram[0x14ce];
     if(frame > 2278) {
       FieldControls input = {.direction=FACE_NONE,.interact=training_buttons(frame-1,route) == 256};
@@ -436,6 +456,11 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
     }
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
+  }
+  if(route == BATTLE_OFFER) {
+    CHECK(game.talk.prompt == TRAIN_CONFIRM && game.balance == 40);
+    snes_free(snes);
+    return;
   }
   CHECK(game.talk.kiPage == KI_FADE);
   if(route == LOW_KI_TRAINING) {
@@ -465,12 +490,13 @@ int main(int argc, char **argv) {
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
   if(argc == 3 && !strcmp(argv[2],"--ki")) {
+    compare_training(rom,size,BATTLE_OFFER);
     compare_training(rom,size,GOKU_TRAINING);
     compare_training(rom,size,PICCOLO_TRAINING);
     compare_training(rom,size,MISSED_TRAINING);
     compare_training(rom,size,LOW_KI_TRAINING);
     free(rom);
-    puts("Matched four Ki training replays from the opening cliff through the room reload.");
+    puts("Matched the battle training offer and four Ki routes from the trainer menu through room reload.");
     return 0;
   }
   if(argc == 3) {

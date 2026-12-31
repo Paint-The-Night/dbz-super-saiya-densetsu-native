@@ -2919,7 +2919,11 @@ The player restores the parent event and clears travel mode on exit.
 
 In the Ki exercise Z, X, A and R map to the
 four face buttons. The host accepts one press per frame at 60 Hz.
-The trainer menu is still in English. The exercise uses the Japanese
+The counter uses the Japanese dialogue and the field portraits. The
+session count stays between the portraits while the trainer explains
+the two options. Script 64 asks who will train. Confirm to see a
+three-by-three grid with a marker in each slot. Cancel from the grid
+to return to the choice of training. The exercise uses the Japanese
 instructions and result messages. The opening shot shows the cliff.
 If the fighter lacks Ki the trainer gives a warning here and the scene
 fades out. Otherwise, confirming the explanation starts a 42-frame
@@ -3015,9 +3019,17 @@ after the reward clears, or 18 frames after a miss. After the cost
 clears, the scene holds for nine frames and fades out over 15 frames.
 
 The ROM test `ki_training_equivalence` loads a save outside the Earth
-trainer. It compares every pixel from the first landscape frame through
-the first 200 frames after the fade to black. The four runs cover
-3,882 display frames, including the return to the room.
+trainer. It compares every pixel in 6,264 frames across five runs.
+The battle route covers 858 frames from the opening dialogue through
+the entry confirmation, including the three pages explaining the rules
+and fees. Each Ki route checks 381 frames from the opening dialogue
+through fighter selection. The test synchronizes counter inputs with
+visible page and cursor changes. It skips the command window, controller
+polling delays and the transition from the counter to the cliff.
+
+The four Ki routes then compare 3,882 more frames from the first
+landscape frame through the first 200 frames after the fade to black,
+including the return to the room.
 
 | Route | Frames |
 | --- | ---: |

@@ -583,12 +583,15 @@ eligible card, then press Z again to confirm. X cancels before use.
 
 For training, fly northwest to the white dome near the northern coast
 at (660, 356). Land, enter and walk straight up to the counter. Press Z
-to speak, use Up or Down to choose and press Z to confirm. Battle
-training requires 20 credits at starting levels. You pay 10 to enter
+to speak. The number between the two portraits shows the sessions left.
+Choose はい (yes), then バトルしゅぎょう (battle training) or
+きあいしゅぎょう (Ki training). Use Up or Down to choose and Z to confirm.
+Battle training requires 20 credits at starting levels. You pay 10 to enter
 and another 10 if you flee. Escape is guaranteed before you commit
 a card. Losing a required fighter here still means game over.
 After winning you can take the prize or fight again.
-For Ki training choose Goku or Piccolo with the arrows and press Z.
+For Ki training, press Z at the question to open the fighter list.
+Use the arrows to select Goku (ゴクウ) or Piccolo (ピッコロ), then press Z.
 After the walk from the counter, press Z to advance the explanation
 at the cliff and the four instruction pages. With too little Ki, the
 trainer sends you back without taking a session. When the final

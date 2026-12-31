@@ -500,37 +500,15 @@ static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
   else if(talk->prompt == SEARCH_OFFER) snprintf(line, sizeof line, "SEARCH");
   else snprintf(line, sizeof line, "CREDITS %u     SESSIONS %u", game->balance, state->sessionsLeft);
   print_line(&panel, 8, 5, CREAM, line);
-  if(talk->prompt == TRAIN_HERO) {
-    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-      const Hero *hero = &state->heroes[i];
-      print_line(&panel, 8+76*(i%3), 20+14*(i/3), talk->selection == i ? GOLD : WHITE,
-                 hero_available(hero) ? (hero_name(hero)) : "EMPTY");
-    }
-  } else {
-    unsigned row = talk->selection;
-    const char *first = "YES", *second = "NO";
-    if(talk->prompt == TRAIN_MENU) {
-      first = "BATTLE TRAINING";
-      second = "KI TRAINING";
-    } else if(talk->prompt == TRAIN_CONFIRM) {
-      snprintf(line, sizeof line, "ENTER FOR %u CREDITS", state->stake);
-      first = line;
-      second = "LEAVE";
-    } else {
-      row = talk->cursor.choice.row;
-      if(talk->prompt == CHOOSE_COUNTER_SERVICE) {
-        first = "HEAL PARTY";
-        second = "CARD SHOP";
-      }
-      if(talk->prompt == TRAIN_AGAIN) {
-        first = "NEXT MATCH";
-        second = "TAKE PRIZE";
-      }
-    }
-    print_line(&panel, 8, 24, row ? WHITE : GOLD, first);
-    print_line(&panel, 8, 42, row ? GOLD : WHITE, second);
-    box(&panel, 8, 33+18*row, 6*strlen(row ? second : first), 1, GOLD);
+  unsigned row = talk->cursor.choice.row;
+  const char *first = "YES", *second = "NO";
+  if(talk->prompt == CHOOSE_COUNTER_SERVICE) {
+    first = "HEAL PARTY";
+    second = "CARD SHOP";
   }
+  print_line(&panel, 8, 24, row ? WHITE : GOLD, first);
+  print_line(&panel, 8, 42, row ? GOLD : WHITE, second);
+  box(&panel, 8, 33+18*row, 6*strlen(row ? second : first), 1, GOLD);
   paint_panel(screen, &panel, 8, 8, 240, 62);
 }
 
@@ -1367,7 +1345,7 @@ static bool inventory_window(const FieldGame *game) {
          game->bag.mode == BAG_HAND_WARNING);
 }
 
-static bool inventory_label(TextPage *page, unsigned x, unsigned y, const char *label) {
+static bool menu_label(TextPage *page, unsigned x, unsigned y, const char *label) {
   uint8_t glyphs[32];
   TextSpan span;
   return encode_name(&span,glyphs,sizeof glyphs,label) && write_card_name(page,x,y,span);
@@ -1420,8 +1398,8 @@ static bool inventory_portrait(FieldScreen screen, unsigned face, unsigned palet
 
 static bool no_effect_window(TextPage *page, unsigned age, bool restoring) {
   if(age >= 2 || restoring) {
-    if(!draw_menu_layout(page,LAYOUT_NO_EFFECT,0) || !inventory_label(page,19,12,"このカードを") ||
-       !inventory_label(page,23,14,"つかっても") || !inventory_label(page,19,16,"いみがありません‼"))
+    if(!draw_menu_layout(page,LAYOUT_NO_EFFECT,0) || !menu_label(page,19,12,"このカードを") ||
+       !menu_label(page,23,14,"つかっても") || !menu_label(page,19,16,"いみがありません‼"))
       return false;
   }
   return true;
@@ -1509,10 +1487,10 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   unsigned type = cards->cards[slot].type;
   static const char *const uses[] = {"バトル","マップ","そのた"};
   for(unsigned i = 0; i < 3; i++) {
-    if(!inventory_label(&page,16,6+2*i,uses[i])) return false;
+    if(!menu_label(&page,16,6+2*i,uses[i])) return false;
     page.tiles[6+2*i][15] = support_attributes[type] & (CARD_BATTLE>>i) ? 0x2927 : 0x2401;
   }
-  if(!inventory_label(&page,15,19,"クレジット ")) return false;
+  if(!menu_label(&page,15,19,"クレジット ")) return false;
   for(unsigned i = 0, value = game->balance; i < 3; i++, value /= 10)
     page.tiles[19][23-i] = 0x2480+value%10;
   page.tiles[19][24] = 0x248b;
@@ -1536,18 +1514,18 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
     /* A new window waits for the first blink update to show its arrow. */
     bool visible = restoring || age >= 9 || game->bag.movedCursor;
     if(!draw_menu_layout(&page,LAYOUT_CARD_ACTION,0) ||
-       !inventory_label(&page,22,13,"つかう") || !inventory_label(&page,22,15,"すてる")) return false;
+       !menu_label(&page,22,13,"つかう") || !menu_label(&page,22,15,"すてる")) return false;
     bool discard = game->bag.mode == BAG_DISCARD || dropping || game->bag.secondChoice;
     if((!action || visible) &&
        !draw_menu_cursor(&page,CARD_ACTION_WINDOW,discard,action && blink)) return false;
     bool no = restoring ? game->bag.heldChoice : game->bag.secondChoice;
     if(confirm &&
-       (!draw_menu_layout(&page,LAYOUT_DISCARD,0) || !inventory_label(&page,18,23,"すてて いいですか？") ||
+       (!draw_menu_layout(&page,LAYOUT_DISCARD,0) || !menu_label(&page,18,23,"すてて いいですか？") ||
         !draw_battle_labels(&page,ORDER_LABELS) ||
         (visible && !draw_menu_cursor(&page,DISCARD_WINDOW,no,blink)))) return false;
     if(warning) {
-      if(!draw_menu_layout(&page,LAYOUT_PROTECTED,0) || !inventory_label(&page,16,6,"このカードは") ||
-         !inventory_label(&page,discard ? 17 : 20,8,
+      if(!draw_menu_layout(&page,LAYOUT_PROTECTED,0) || !menu_label(&page,16,6,"このカードは") ||
+         !menu_label(&page,discard ? 17 : 20,8,
                           discard ? "すてちゃいけません" : "つかえません")) return false;
       page.tiles[8][26] = 0x243f; /* Double exclamation mark. */
     }
@@ -1565,6 +1543,77 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
     face = game->inventory.cards[game->bag.slot].type;
   bool oldPalette = (moving && delay == 7) || (dropping && game->bag.redrawTicks == 5);
   return inventory_portrait(screen,face,oldPalette ? type : face,160,32);
+}
+
+static bool trainer_counter(const FieldGame *game) {
+  return game->talk.service == TRAINING_HOUSE &&
+         (game->talk.visible || (game->event.active && game->event.cursor.event == 79));
+}
+
+static bool render_trainer(const FieldGame *game, FieldScreen screen) {
+  ConversationView view = game->talk;
+  TextPage *page = &view.page;
+  unsigned slot = view.selection;
+  unsigned age = view.trainerAge;
+  /* The cursor is uploaded on eight-frame boundaries. */
+  unsigned phase = game->tick%8;
+  unsigned arrow = 0x2927+((game->tick/8)&1);
+  if(!view.visible) *page = (TextPage){0};
+  else switch(view.prompt) {
+    case READING:
+      if(view.cursor.script != 29 && view.cursor.script != 65) break;
+      /* fall through */
+    case TRAIN_MENU: case TRAIN_QUESTION: case TRAIN_CONFIRM: {
+      /* The welcome and the entry offer open fresh windows. Pages
+       * within the battle explanation reuse the same window. */
+      unsigned first = 8;
+      if(view.cursor.script == 29) first = 19;
+      if(view.cursor.script == 65 && view.cursor.position > 2) first++;
+      if(view.prompt == TRAIN_CONFIRM) first = 18;
+      if(!draw_window(page,2,21,28,8,false)) return false;
+      if(age < first) break;
+      unsigned duration = print_text_speed(page,view.message,view.inserts,age-first,
+                                           UINT32_MAX,game->messageSpeed);
+      if(!duration) return false;
+      if(age < first+duration+phase) break;
+      if(view.prompt == TRAIN_QUESTION || view.cursor.script == 65) {
+        if(page->promptRow >= TEXT_ROWS || page->promptColumn >= TEXT_COLUMNS) return false;
+        page->tiles[page->promptRow][page->promptColumn] = arrow+2;
+      } else if(age >= first+duration+phase+8) {
+        if(view.prompt == TRAIN_MENU) page->tiles[23+2*slot][14] = arrow;
+        if(view.prompt == TRAIN_CONFIRM) page->tiles[25+2*slot][19] = arrow;
+      }
+      break;
+    }
+    case TRAIN_OFFER:
+      if(age >= 8+phase) page->tiles[25+2*view.cursor.choice.row][20] = arrow;
+      break;
+    case TRAIN_AGAIN:
+      page->tiles[24+2*view.cursor.choice.row][16] = arrow;
+      break;
+    case TRAIN_HERO:
+      if(!draw_window(page,2,21,28,8,false)) return false;
+      if(age < 8+phase) break;
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        unsigned x = 5+8*(i%3), y = 23+2*(i/3);
+        const Hero *hero = &game->training.heroes[i];
+        page->tiles[y][x] = 0x2532;
+        if(hero->active && (hero->path >= GROWTH_PATHS ||
+           !menu_label(page,x+1,y,fighter_names[hero->path]))) return false;
+      }
+      page->tiles[23+2*(slot/3)][4+8*(slot%3)] = arrow;
+      break;
+    default: break;
+  }
+  uint8_t digits[8];
+  TextSpan count = amount_text(digits,game->training.sessionsLeft);
+  if(!draw_window(page,6,2,20,4,false) ||
+     !menu_label(page,8,4,"しゅぎょうのこりかいすう") ||
+     !write_card_name(page,24-count.size,4,count)) return false;
+  paint_page(game,screen,&view);
+  StatusParty party = status_party(&game->battle);
+  return stats_portrait(screen,&party,0,2,2) &&
+         (!party.heroes[1].active || stats_portrait(screen,&party,1,26,2));
 }
 
 static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
@@ -1771,17 +1820,23 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
   bool commands = game->fieldMenu && game->battle.prompt.step == FIELD_COMMANDS;
   unsigned commandAge = game->battle.prompt.age;
   bool inventory = inventory_window(game);
-  if(inventory || (commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
+  bool trainer = trainer_counter(game);
+  /* Color math affects the room tiles, leaving the backdrop untouched. */
+  uint8_t backdrop[3];
+  color_pixel(backdrop,game->background.colors[0][0]);
+  if(trainer || inventory || (commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
     bool air = game->field.player.flying;
     unsigned first = commands && commandAge == COMMAND_DIM ? (air ? 80 : 69) : 0;
-    unsigned end = commands || inventory ? FIELD_HEIGHT : game->commandClosing ? (game->bag.target.closing ? 44 : 40) : (air ? 53 : 43);
+    unsigned end = commands || inventory || trainer ? FIELD_HEIGHT : game->commandClosing ? (game->bag.target.closing ? 44 : 40) : (air ? 53 : 43);
     for(unsigned y = first; y < end; y++)
-      for(unsigned x = 0; x < FIELD_WIDTH; x++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++) {
+        if(game->building == 8 && !memcmp(screen[y][x],backdrop,sizeof backdrop)) continue;
         for(unsigned c = 0; c < 3; c++) {
           unsigned value = screen[y][x][c]>>3;
           value = value > 12 ? value-12 : 0;
           screen[y][x][c] = (value<<3)|(value>>2);
         }
+      }
   }
 }
 
@@ -2069,7 +2124,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     return false;
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
                          animationTick)) return false;
-  if(cruising || game->returnFromSave || game->returnFromTraining || game->mapCycle) {
+  if(cruising || game->building == 8 || game->returnFromSave || game->returnFromTraining || game->mapCycle) {
     /* Object Y denotes the line before the first row of sprite pixels. */
     for(unsigned i = 0; i < frame.count; i++) frame.sprites[i].y++;
     memset(screen[0],0,sizeof screen[0]);
@@ -2094,6 +2149,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(inventory_window(game) || (game->fieldMenu && game->bag.closingTicks)) return render_inventory(game,screen);
   if(game->fieldMenu || game->flightMenuAge || game->commandClosing) return render_field_commands(game,screen);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
+  if(trainer_counter(game)) return render_trainer(game,screen);
   if(game->talk.visible && !game->talk.fadeFrame && !game->talk.flashFrame) {
     if(game->talk.prompt == RESCUE_CARD) {
       paint_page(game, screen, &game->talk);
