@@ -325,6 +325,7 @@ typedef struct {
   Facing returnHeld;
   struct {
     bool active, narrating;
+    unsigned podFrame;
     unsigned index, line, directScene;
     Portrait kami, popo;
   } chapter;

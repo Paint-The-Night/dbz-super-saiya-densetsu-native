@@ -755,6 +755,47 @@ static void prepare_rescue(FieldGame *game, bool rescued) {
   game->inventory.cards[1] = (SupportCard){KI_10_CARD,support_attributes[KI_10_CARD]};
 }
 
+/* Request scene 2 on the loaded field. Compare from the first completed
+ * line through a full wrap of the slower star layer, then check the
+ * remaining seven pages after the original text printer catches up. */
+static void compare_pods(const uint8_t *rom, size_t size) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  prepare_rescue(&game,false);
+  CHECK(save_field(&game,&battery,2));
+  Snes *snes = snes_init();
+  CHECK(snes && snes_loadRom(snes,rom,size));
+  CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
+  enum { FIRST_PROMPT = 1618, FIRST_PRESS = FIRST_PROMPT+1024+159, PAGE_TIME = 160 };
+  for(unsigned frame = 0; frame < FIRST_PRESS+7*PAGE_TIME; frame++) {
+    if(frame == 1200) {
+      snes->ram[0x121f] = 2;
+      snes->ram[0x24] = 7;
+      snes->ram[0x716] = 0xa1;
+      snes->ram[0x25] = 3;
+    }
+    unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
+    bool advance = frame >= FIRST_PRESS && (frame-FIRST_PRESS)%PAGE_TIME == 0;
+    if(advance || (frame > 1300 && frame < 1580 && frame%20 == 0)) buttons = 1u<<PAD_A;
+    for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
+    snes_runFrame(snes);
+    int16_t samples[1068];
+    snes_setSamples(snes,samples,533);
+    if(frame < FIRST_PROMPT) continue;
+    if(frame == FIRST_PROMPT) {
+      game.event.active = game.chapter.active = game.chapter.narrating = true;
+      game.chapter.index = 1;
+    }
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=advance}));
+    if(frame >= FIRST_PRESS && (frame-FIRST_PRESS)%PAGE_TIME < 100) continue;
+    CHECK(game.talk.visible && game.talk.cursor.script == 87 && snes->ram[0x72c] == 87);
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+  }
+  snes_free(snes);
+}
+
 static void compare_namek_rescue(const uint8_t *rom, size_t size, RescueRoute route) {
   bool decline = route == DECLINE_AID, empty = route == EMPTY_BAG_AID;
   static FieldGame game;
@@ -1188,6 +1229,12 @@ int main(int argc, char **argv) {
   CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3 && !strcmp(argv[2],"--pods")) {
+    compare_pods(rom,size);
+    free(rom);
+    puts("Matched both Saiyan pods and star layers through a full scroll cycle.");
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--stats")) {
     for(StatsRoute route = PICCOLO_COSTS; route <= FULL_GRID; route++)
       compare_field_stats(rom,size,route);

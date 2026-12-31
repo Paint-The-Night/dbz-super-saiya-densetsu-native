@@ -102,5 +102,6 @@ typedef struct {
 } CapsuleTiles;
 extern const uint16_t starColors[16], launchColors[32], launchSky[32][32];
 bool load_capsule_tiles(CapsuleTiles *tiles);
+bool draw_pod_scene(uint8_t screen[][256][3], unsigned frame);
 bool draw_capsule_scene(uint8_t screen[][256][3], unsigned tick);
 #endif

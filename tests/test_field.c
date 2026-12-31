@@ -3138,6 +3138,9 @@ static void test_raditz_routes(void) {
       CHECK(step_field_game(&game, reading ? confirm : wait) && render_field_game(&game, screen));
       if(!reading && game.talk.visible) {
         CHECK(seen < sizeof scripts / sizeof *scripts && game.talk.cursor.script == scripts[seen]);
+        if(scripts[seen] == 87) {
+          check_screen(&game,"16c5cecce33ae503dece9c2c4a2c5848b7dbc084a92bdefc16d017ca38e99efa");
+        }
         seen++;
       }
     }

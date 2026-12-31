@@ -199,6 +199,7 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
   add_test(NAME field_save_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --save-menu)
   add_test(NAME field_hand_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --hand)
   add_test(NAME field_stats_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --stats)
+  add_test(NAME pod_scene_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --pods)
   add_test(NAME ki_training_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --ki)
   add_test(NAME game_over_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/victory.inputs")

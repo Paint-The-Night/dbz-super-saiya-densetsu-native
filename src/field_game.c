@@ -444,6 +444,7 @@ static bool advance_chapter(FieldGame *game) {
   if(scene == 18 && script == 173 && (game->flags[0]&1)) script = 174;
   if(scene == 18 && script == 176 && !(game->flags[0]&128)) script = 0;
   if(script) {
+    if(scene == 2) game->chapter.podFrame = 0;
     if(scene == 18) {
       game->tick = 0;
       if(script == 176 && !load_enemy_art(&game->battle.art[0], F_VEGETA80)) return false;
@@ -3571,6 +3572,9 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   unsigned entry = game->event.trainingEntryFrame;
   if(game->event.cursor.event != 75 || entry < MATCH_LOAD_START || entry >= MATCH_LOAD_END)
     advance_wait(&game->battle.rng);
+  /* Switching dialogue pages holds the pod and star animation for one frame. */
+  if(game->chapter.active && game->talk.cursor.script == 87 && !controls.interact)
+    game->chapter.podFrame++;
   if(game->chapter.active && (game->talk.cursor.script == 88 || game->talk.cursor.script == 120 ||
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))

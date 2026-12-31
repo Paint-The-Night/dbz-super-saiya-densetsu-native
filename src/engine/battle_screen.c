@@ -975,6 +975,29 @@ bool load_capsule_tiles(CapsuleTiles *tiles) {
          load_strips(tiles->stars, 27, 16, starRows, 4);
 }
 
+static unsigned star_color(uint8_t stars[27][8][8], unsigned x, unsigned y,
+                           unsigned farX, unsigned farY) {
+  unsigned ink = stars[nearStars[y/8][x/8]][y%8][x%8];
+  if(!ink) ink = stars[distantStars[farY/8][farX/8]][farY%8][farX%8];
+  return starColors[ink];
+}
+
+/* Scene 2. Both layers wrap at 256 pixels. At the first dialogue
+ * pause the near layer has moved 101 pixels and the far layer 51. */
+bool draw_pod_scene(uint8_t screen[][256][3], unsigned frame) {
+  uint8_t stars[27][8][8];
+  if(!load_strips(stars, 27, 16, starRows, 4)) return false;
+  unsigned near = 101 + (frame+1)/2, far = 51 + (frame+1)/4;
+  /* The prompt update leaves the first visible scanline blank. */
+  unsigned top = frame%8 == 0 ? 2 : 1;
+  memset(screen, 0, top*sizeof *screen);
+  for(unsigned y = top; y < 240; y++)
+    for(unsigned x = 0; x < 256; x++)
+      color_pixel(screen[y][x], star_color(stars, (x-near)%256, (y-32)%256,
+                                          (x-far)%256, (y+80)%256));
+  return true;
+}
+
 /* Scene 21. Keep the capsule centered as the city drops away. */
 bool draw_capsule_scene(uint8_t screen[][256][3], unsigned tick) {
   CapsuleTiles tiles;
@@ -992,9 +1015,7 @@ bool draw_capsule_scene(uint8_t screen[][256][3], unsigned tick) {
       } else {
         unsigned t = tick-192;
         unsigned near = (y-t)%256, far = (y-t/3)%256;
-        unsigned ink = tiles.stars[nearStars[near/8][x/8]][near%8][x%8];
-        if(!ink) ink = tiles.stars[distantStars[far/8][x/8]][far%8][x%8];
-        color = starColors[ink];
+        color = star_color(tiles.stars, x, near, x, far);
       }
       color_pixel(screen[y][x], color);
     }

@@ -2018,9 +2018,23 @@ narration 0, then alternates the following scenes and narrations.
 
 The cartridge reads five tables at $04:D937. The CPU comparison
 checks all 32 entries for script, mode, scene, map and event, including
-values that keep the old destination. The C player uses entries 0 through 7, 9 and 10. It displays the original Japanese text and portraits
-with static poses sampled at dialogue stops. Motion, transitions,
-the star field and the airborne training animation are still missing.
+values that keep the old destination. The C player uses entries 0
+through 7, 9 and 10. Most scenes display the original Japanese text
+and portraits with static poses sampled at dialogue stops. Transitions
+and the airborne training animation are still missing.
+
+In scene 2 the two pods drift together and apart over 64 frames.
+The near stars move one pixel every two frames and the distant stars
+move one every four. Both layers use the same maps as the capsule
+launch. Each page change holds the motion for one frame.
+
+The `pod_scene_equivalence` test requests scene 2 on a loaded field
+in Rev 1. It compares every pixel for 1,183 frames at the first
+dialogue prompt and 60 frames on each of the seven following pages.
+The C scene starts at the first prompt and displays complete pages.
+The comparison skips the approach and the time the cartridge takes
+to print each new page. Both Raditz routes also check the first
+frame through normal story progression.
 
 Narration 4 selects map 3. Both routes test Gohan's level, the initial
 position (128, 56), the saved Piccolo's recovery, walking and opening
