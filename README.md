@@ -289,6 +289,11 @@ after the flight. Confirm the story pages to reach Namek. Your surviving
 companions land at (384, 880). After the pods fly past, you receive
 the Dragon Radar if you need one.
 
+For a free recovery near the landing site, enter the medical machine
+room from (452, 772). Walk straight up until the prompt opens.
+Press Z on the upper line to restore HP and Ki for living party members.
+The lower line turns you back toward the exit without healing.
+
 On Namek, enter the damaged house from (644, 1732), southeast of the
 ship. Walk around the left side of the table. Face the left jar at
 the back of the room and press Z to find Cargo. Fly northeast and land
@@ -858,8 +863,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**770,553 bytes come from source**, including 335 bytes of bank fill.
-The build copies 278,023 bytes from
+**771,564 bytes come from source**, including 335 bytes of bank fill.
+The build copies 277,012 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

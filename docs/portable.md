@@ -1767,13 +1767,28 @@ on the last movement tick and the player faces right one tick after
 the second pass. The tests compare both positions and the sprite list
 at two camera locations against $03:BA7C and $03:B625.
 
-Event 27 moves the first field object down to room height 88. Run
-`tick_healing_scene` with the current fade status. The host starts
-each requested transition once. The game waits 65 ticks before fading
-out, heals living party members when the fade completes, then waits
-65 more ticks before returning the object to height 48 and the player
-to height 168. The comparison includes a low-byte wrap and checks
-each party member's HP and Ki throughout the sequence.
+Event 27 starts on contact with surface $40 indoors. Script 212
+asks whether to use the machine. Declining turns the player south.
+Accepting follows path 5 and lowers the platform from Y 48 to 88.
+After 65 ticks the room fades out. The machine heals living party
+members when the fade finishes, waits another 65 ticks, then returns
+the platform to Y 48 and the player to (128, 168) for the fade-in.
+
+`advance_machine` runs the ordinary speed-one fade clock. The CPU test
+compares brightness, sound requests, positions and each hero’s HP and Ki
+with $00:83CC and $03:BDFF. A second run supplies variable fade waits
+to `tick_healing_scene` and checks a low-byte wrap. Field tests load
+the outdoor doorway for each of the 31 placed machines, enter, decline,
+accept and walk back outside. Map 16 omits building record 116.
+
+The medical machine and gravity reward use field sound 17. The portable
+mixer uses the two original voices with approximate tremolo. Script 341
+waits 97 ticks before stopping the motor and showing Goku’s last line.
+The cave switches loop the noise pattern from sound 18 until scripts
+224 and 225 stop it and resume the dialogue. The effect mix is approximate.
+The route tests preserve the random streams across the extra pages and
+motor delay to replay fixed battle commands. In play the streams advance
+throughout the sequence.
 
 Event 51 uses `load_story_enemy` to prepare the standing art for enemy
 type 5 outside combat. It reuses the battle graphics decoder and shape

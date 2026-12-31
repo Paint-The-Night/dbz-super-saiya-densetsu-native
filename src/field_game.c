@@ -144,6 +144,13 @@ static bool show_page(FieldGame *game) {
       return true;
     }
     game->balance = active->balance;
+    if(result.effect == ACTION_SOUND) {
+      game->soundCue = result.sound;
+      if(!result.delay) continue;
+      talk->soundDelay = result.delay;
+      talk->nextSound = result.nextSound;
+      return true;
+    }
     if(result.effect == ACTION_HEAL_FADE || result.effect == ACTION_HEAL_FLASH) {
       if(result.effect == ACTION_HEAL_FADE) talk->fadeFrame = 1;
       else talk->flashFrame = 1;
@@ -270,7 +277,7 @@ static bool layout_page(FieldGame *game) {
   }
   if(status == TEXT_PROMPT || (talk->cursor.script == 31 && !talk->more)) {
     unsigned script = talk->cursor.script;
-    if(script == 291 || script == 31 || script == 27) {
+    if(script == 212 || script == 291 || script == 31 || script == 27) {
       DialogueCue cue;
       ActionResult result;
       DialogueState state = {.inventory=&game->inventory,.heroes=game->battle.party.heroes,
@@ -278,6 +285,7 @@ static bool layout_page(FieldGame *game) {
       if(!advance_dialogue(&cue,&result,&talk->cursor,&state) || result.effect != ACTION_CHOICE)
         return false;
       switch(talk->cursor.choice.action) {
+        case CONFIRM_MEDICAL_MACHINE: talk->prompt = MEDICAL_OFFER; break;
         case CONFIRM_HEALING: talk->prompt = ROBOT_OFFER; break;
         case CHOOSE_SERVICE: talk->prompt = CHOOSE_COUNTER_SERVICE; break;
         case CHOOSE_TRADE: talk->prompt = SHOP_TRADE; break;
@@ -553,6 +561,13 @@ static bool step_field_event(FieldGame *game) {
   FieldEvent *event = &game->event;
   ConversationView *talk = &game->talk;
   FieldBattle *battle = &game->battle;
+  if(event->usingMachine) {
+    advance_machine(&event->machine,&game->field.player.position,
+                    &game->objects.objects[0],battle->party.heroes);
+    if(event->machine.sound) game->soundCue = CUE_END_MACHINE;
+    if(event->machine.phase == HEALING_DONE) event->usingMachine = false;
+    return true;
+  }
   if(event->recoveryFrames) {
     event->recoveryFrames--;
     return true;
@@ -822,6 +837,15 @@ static bool step_field_event(FieldGame *game) {
       return true;
     }
     case STORY_HIDE_SCREEN_ACTOR: return apply_cast_command(&event->cast,cue);
+    case STORY_SOUND:
+      if(cue.value == CUE_MACHINE && event->cursor.event == 27) game->soundCue = CUE_MACHINE;
+      if(cue.value == CUE_SWITCH && event->cursor.event >= 33 && event->cursor.event <= 39)
+        game->soundCue = CUE_SWITCH;
+      return true;
+    case STORY_HEALING_SCENE:
+      event->machine = (HealingScene){0};
+      event->usingMachine = true;
+      return true;
     case STORY_END_SIDE_EVENT:
       event->active = false;
       return true;
@@ -980,7 +1004,7 @@ static bool step_field_event(FieldGame *game) {
     case STORY_SAVE_VIEW: case STORY_RESTORE_VIEW: case STORY_LOCK_CAMERA:
     case STORY_CHECK_PROGRESS: case STORY_SET_FLAGS: case STORY_BATTLE_STAGE:
     case STORY_DIALOGUE_FRAME: case STORY_RESET_INTERLUDE_PART: case STORY_RESET_TEXT_TIMER:
-    case STORY_RESET_FLIGHT_PHASE: case STORY_MUSIC: case STORY_SOUND: case STORY_NOOP:
+    case STORY_RESET_FLIGHT_PHASE: case STORY_MUSIC: case STORY_NOOP:
     case STORY_SET_GROUP: case STORY_BATTLE_VARIANT: case STORY_INTRO_VARIANT:
       return true;
     case STORY_CALL: case STORY_RETURN: case STORY_RESTORE_BEFORE_BATTLE:
@@ -1483,6 +1507,21 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
         return false;
       talk->prompt = READING;
       return show_page(game);
+    }
+    case MEDICAL_OFFER: {
+      DialogueState machine = {0};
+      ActionResult reply = answer_dialogue(&talk->cursor,&machine,pressed);
+      if(reply.effect == ACTION_CHOICE) {
+        talk->selection = talk->cursor.choice.row;
+        return true;
+      }
+      talk->visible = false;
+      if(reply.effect == ACTION_RESUME_EVENT) return true;
+      if(reply.effect != ACTION_CANCEL_EVENT) return false;
+      game->event.active = false;
+      game->field.player.facing = FACE_DOWN;
+      game->pose = field_pose(POSE_WALK,FACE_DOWN,0);
+      return true;
     }
     case SWITCH_OFFER: {
       DialogueState choice = {.map=game->objects.map};
@@ -2752,6 +2791,11 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     game->tick++;
   if(game->talk.visible) {
     ConversationView *talk = &game->talk;
+    if(talk->soundDelay) {
+      if(--talk->soundDelay) return true;
+      game->soundCue = talk->nextSound;
+      return show_page(game);
+    }
     /* The refill has run once. Hold the script cursor until the effect
      * completes, then resume at the following message or end marker. */
     if(talk->fadeFrame || talk->flashFrame) {
@@ -2770,7 +2814,12 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       game->soundCue = CUE_MOVE;
     return ok;
   }
-  if(game->event.active && (!fighting || game->event.intro.active)) return step_field_event(game);
+  if(game->event.active && (!fighting || game->event.intro.active)) {
+    if(!step_field_event(game)) return false;
+    /* Walking into the machine is not a new press on its Yes/No menu. */
+    if(game->talk.visible && game->talk.prompt == MEDICAL_OFFER) game->talk.held = held;
+    return true;
+  }
   FieldState *field = &game->field;
   if(game->boulder.phase == BOULDER_HIT || game->boulder.phase == BOULDER_RECOVER) {
     tick_cave_boulder(&game->boulder, field->player.position, ++game->tick,
@@ -2889,6 +2938,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   }
   if(map == 11 && update.step.contact.kind == CONTACT_EVENT && update.step.contact.target == 44)
     return start_event(game, 44);
+  if(update.step.ground.event == 27 && held != FACE_NONE)
+    return start_event(game, 27);
   if(game->building == 158 && update.step.ground.event == 69 && held != FACE_NONE)
     return start_event(game, 69);
   if(ship_deck(game->building) && update.step.contact.kind == CONTACT_MAP) {

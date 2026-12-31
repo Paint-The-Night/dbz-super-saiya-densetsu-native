@@ -1365,15 +1365,21 @@ static void test_story_commands(void) {
           }
           write_point(0x1a2, player);
           write_point(0x1002, platform.position);
+          ram[0x29] = 15;
           run(0x03ac41);
           unsigned wait = 0;
           while(scene.phase != HEALING_DONE) {
             CHECK(++wait < 300);
-            if(wait%7 == 0) ram[0x716] = 0;
+            if(!trial) run(0x0083cc);
+            else if(wait%7 == 0) ram[0x716] = 0;
             bool fading = ram[0x716] != 0;
             memset(ram+0x1309, 0, 8);
             run(0x03ac41);
-            tick_healing_scene(&scene, &player, &platform, heroes, fading);
+            if(trial) tick_healing_scene(&scene, &player, &platform, heroes, fading);
+            else {
+              advance_machine(&scene,&player,&platform,heroes);
+              CHECK(machine_brightness(&scene) == ram[0x29]);
+            }
             CHECK((scene.phase == HEALING_DONE) == !ram[0x1669]);
             CHECK(scene.sound == ram[0x1309]);
             if(!fading) CHECK(scene.transition == ram[0x716]);

@@ -6,8 +6,8 @@
 
 enum { DIALOGUE_SPEAKERS = 103, MAX_REPLIES = 6, NO_DIALOGUE = 65535 };
 /* The robot and recovery counters hold the screen black between fades. */
-enum { ROBOT_FADE_FRAMES = 1+15+17, ROBOT_HOLD_FRAMES = 64,
-       ROBOT_RECOVERY_FRAMES = 1+2*ROBOT_FADE_FRAMES+ROBOT_HOLD_FRAMES,
+enum { RECOVERY_FADE_FRAMES = 1+15+17, ROBOT_HOLD_FRAMES = 64,
+       ROBOT_RECOVERY_FRAMES = 1+2*RECOVERY_FADE_FRAMES+ROBOT_HOLD_FRAMES,
        HEAL_FLASH_FRAMES = 96 };
 unsigned healing_flash(unsigned frame, unsigned elapsed);
 unsigned recovery_brightness(unsigned frame);
@@ -89,9 +89,14 @@ typedef struct {
 typedef struct {
   enum { LOWER_PLATFORM, WAIT_BEFORE_HEAL, HEAL_FADE_OUT, RESTORE_PARTY,
          WAIT_AFTER_HEAL, HEAL_FADE_IN, LEAVE_PLATFORM, HEALING_DONE } phase;
-  unsigned delay;
+  unsigned delay, fadeRemaining;
   uint8_t sound, transition;
 } HealingScene;
+
+/* Run with the cartridge's normal speed-one brightness transitions. */
+void advance_machine(HealingScene *scene, WorldPoint *player, WorldObject *platform,
+                     Hero heroes[ALLY_SLOTS]);
+unsigned machine_brightness(const HealingScene *scene);
 
 /* Tick from zero initialization. The host reports when each fade ends. */
 void tick_healing_scene(HealingScene *scene, WorldPoint *player, WorldObject *platform,

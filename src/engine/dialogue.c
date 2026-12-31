@@ -190,7 +190,7 @@ bool discard_support_card(SupportInventory *inventory, unsigned slot) {
 unsigned recovery_brightness(unsigned frame) {
   if(frame <= 2) return 15;
   if(frame < 17) return 17-frame;
-  unsigned brighten = 2+ROBOT_FADE_FRAMES+ROBOT_HOLD_FRAMES;
+  unsigned brighten = 2+RECOVERY_FADE_FRAMES+ROBOT_HOLD_FRAMES;
   if(frame <= brighten) return 0;
   return frame-brighten < 15 ? frame-brighten : 15;
 }
@@ -210,6 +210,21 @@ static void heal_party(Hero heroes[ALLY_SLOTS]) {
     hero->hp = hero->maxHp;
     hero->ki = hero->maxKi;
   }
+}
+
+void advance_machine(HealingScene *scene, WorldPoint *player, WorldObject *platform,
+                     Hero heroes[ALLY_SLOTS]) {
+  if(scene->fadeRemaining) scene->fadeRemaining--;
+  tick_healing_scene(scene, player, platform, heroes, scene->fadeRemaining != 0);
+  if(scene->transition) scene->fadeRemaining = RECOVERY_FADE_FRAMES;
+}
+
+unsigned machine_brightness(const HealingScene *scene) {
+  if(scene->phase == WAIT_AFTER_HEAL || scene->phase == HEAL_FADE_IN) return 0;
+  if(scene->phase != RESTORE_PARTY && scene->phase != LEAVE_PLATFORM) return 15;
+  unsigned elapsed = RECOVERY_FADE_FRAMES-scene->fadeRemaining;
+  unsigned level = elapsed <= 1 ? 0 : elapsed > 15 ? 15 : elapsed-1;
+  return scene->phase == RESTORE_PARTY ? 15-level : level;
 }
 
 void tick_healing_scene(HealingScene *scene, WorldPoint *player, WorldObject *platform,

@@ -62,7 +62,8 @@ void mix_field_audio(FieldAudio *audio, const FieldGame *game) {
     unsigned bank = game->battle.encounter.phase != NO_BATTLE;
     play_sound(&audio->effects,bank,game->soundCue,audio->frame);
     audio->effectOffset = 0;
-    audio->loopEffect = bank == BATTLE_BANK && game->soundCue == CUE_AWAKENING;
+    audio->loopEffect = bank == BATTLE_BANK ? game->soundCue == CUE_AWAKENING
+                                            : game->soundCue == CUE_SWITCH;
   }
   audio->frame++;
   audio->fraction += SOUND_RATE;

@@ -119,7 +119,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:D5D1–D6F0 | 00D5D1–00D6F0 | 288 | text.s, balance, trade, receipts, service choice and support-card award |
 | $01:D6F1–D7B4 | 00D6F1–00D7B4 | 196 | text.s, party HP and Ki recovery, fade waits and flash colors |
 | $01:D7B5–D84E | 00D7B5–00D84E | 154 | text.s, battle and event requests, credit rewards and trade card removal |
+| $01:D84F–D98C | 00D84F–00D98C | 318 | text.s, rescue and medical choices, switches, fusion and field transitions |
 | $01:D98D–D9DF | 00D98D–00D9DF | 83 | text.s, ship recovery prompt and event 68 |
+| $01:D9E0–DBDB | 00D9E0–00DBDB | 508 | text.s, searches, training, gravity, sound commands, party snapshot and flight |
 | $01:DBDC–DC5F | 00DBDC–00DC5F | 132 | hand.s, support item dispatcher and 33 handler addresses |
 | $01:DC60–DD58 | 00DC60–00DD58 | 249 | recovery.s, HP recovery and low-HP stat changes |
 | $01:DD59–DE94 | 00DD59–00DE94 | 316 | recovery.s, consume card, resume field or battle, restore 50 or 25 HP and start full Ki recovery |
@@ -265,6 +267,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:B969–BA39 | 01B969–01BA39 | 209 | raditz.s, return position and portrait crossing |
 | $03:BA3A–BA70 | 01BA3A–01BA70 | 55 | sparring.s, select and save Piccolo and revive Gohan |
 | $03:BB87–BC0D | 01BB87–01BC0D | 135 | card_offer.s, rescue card selection and consumption |
+| $03:BDFF–BE88 | 01BDFF–01BE88 | 138 | field_events.s, medical machine platform, fade and recovery |
+| $03:BE89–BEB7 | 01BE89–01BEB7 | 47 | field_events.s, view capture, removal, window and flag helpers |
 | $03:BEB8–BF57 | 01BEB8–01BF57 | 160 | field_events.s, track the last three switches and unlock the hidden passage |
 | $03:CA2D–CAE1 | 01CA2D–01CAE1 | 181 | field_events.s, select the Flight landing map, position and camera |
 | $03:CF71–CF8B | 01CF71–01CF8B | 27 | field_events.s, resume the parent event |

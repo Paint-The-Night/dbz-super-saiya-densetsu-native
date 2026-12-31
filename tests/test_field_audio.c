@@ -66,6 +66,23 @@ int main(void) {
   CHECK(track(0,9));
   game.objects.map = 9;
   CHECK(track(0,12));
+  game.soundCue = CUE_SWITCH;
+  CHECK(track(0,12) && audio.loopEffect);
+  game.soundCue = CUE_SILENT;
+  for(unsigned tick = 0; tick < 60; tick++) {
+    CHECK(track(0,12) && audio.loopEffect);
+    CHECK(audio.effectOffset <= audio.effects.output.frames);
+  }
+  game.soundCue = CUE_END_SWITCH;
+  CHECK(track(0,12) && !audio.loopEffect && !audio.effects.output.frames);
+  game.soundCue = CUE_MACHINE;
+  CHECK(track(0,12) && !audio.loopEffect);
+  game.soundCue = CUE_SILENT;
+  for(unsigned tick = 1; tick < 97; tick++)
+    CHECK(track(0,12) && audio.effectOffset < audio.effects.output.frames);
+  game.soundCue = CUE_END_MACHINE;
+  CHECK(track(0,12) && !audio.effects.output.frames);
+  game.soundCue = CUE_SILENT;
   game.objects.map = 8;
   CHECK(track(0,7));
   game.objects.map = 0;

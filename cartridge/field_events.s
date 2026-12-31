@@ -663,6 +663,105 @@ damageParty:
     rtl
 .assert * = $03f7a4, error, "boulder size changed"
 
+; Event 27. The platform uses the first scenery slot in room 55.
+.segment "MEDICAL_MACHINE"
+.org $03bdff
+.scope MedicalMachine
+.a8
+.i16
+stage = $1669
+delay = $1649
+platformY = $1004
+fade = $0716
+    ldy #$8010
+    sty $a8
+    lda stage
+    and #$7f
+    jsr $8000
+    .addr lower,wait,fadeOut,heal,wait,fadeIn,finish
+lower:
+    lda #$80
+    sta stage
+    sta $01a2
+    inc platformY
+    lda platformY
+    cmp #88
+    bcc @done
+    inc stage
+    lda #64
+    sta delay
+    lda #$91
+    jsl $0485b6
+@done:
+    rtl
+wait:
+    dec delay
+    bpl @done
+    stz delay
+    inc stage
+@done:
+    rtl
+fadeOut:
+    lda #$81
+    sta fade
+    lda #$80
+    sta $0717
+    inc stage
+    rtl
+heal:
+    lda fade
+    bne @done
+    jsl $01d718
+    inc stage
+    lda #64
+    sta delay
+@done:
+    rtl
+fadeIn:
+    lda #48
+    sta platformY
+    ldy #168
+    sty $01a4
+    lda #$41
+    sta fade
+    lda $25
+    sta a:$27
+    inc stage
+    rtl
+finish:
+    lda fade
+    bne @done
+    sta stage
+@done:
+    rtl
+.assert * = $03be89, error, "medical machine length"
+.endscope
+
+; Save the player and camera before switching views.
+captureView:
+    ldy $01a2
+    sty $01aa
+    ldy $01a4
+    sty $01ac
+    ldy $33
+    sty $01a6
+    ldy $35
+    sty $01a8
+    rtl
+removeKindFour:
+    lda #4
+    jmp $bc33
+clearWindow:
+    jsl $01b61e
+    jsl $01b67a
+    rtl
+mergeFlags:
+    lda $0183
+    ora $164f
+    sta $0183
+    rtl
+.assert * = $03beb8, error, "room event helpers length"
+
 ; Switches in the southern Namek cave. See record_map in dialogue.c.
 .segment "CAVE_SWITCHES"
 .org $03beb8

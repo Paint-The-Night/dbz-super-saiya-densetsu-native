@@ -357,7 +357,78 @@ static void scanner_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
   }
 }
 
+/* The cave switch alternates the two noise presets in field cue 18.
+ * Render whole cycles so the host can repeat it until command 146. */
+static void switch_sound(SoundClip *clip) {
+  EffectCursor cursor = {.part=effect_part(0,CUE_SWITCH,0)};
+  Noise noise = {0x4000,1};
+  unsigned volume = 0, pan = 10;
+  uint32_t tick;
+  const SoundEvent *event;
+  while((event = next_effect_event(&cursor,&tick)) && tick < 30) {
+    if(event->action == SOUND_VOLUME) volume = event->a;
+    if(event->action == SOUND_PAN) pan = event->a;
+    if(event->action != SOUND_DRUM) continue;
+    noise.period = noise_period(11+event->a-BANK_SAMPLES);
+    unsigned gain = effect_level(volume,cursor.velocity,pan);
+    for(unsigned i = frames(tick); i < frames(cursor.tick); i++)
+      clip->pcm[i] = (noise_sample(&noise,i)*(int)gain)>>7;
+    clip->frames = frames(cursor.tick);
+  }
+}
+
+/* Field sound 17 sustains two voices. The machine stops after its
+ * descent, while the gravity room holds the first tie for 97 frames. */
+static void machine_motor(SoundClip *clip) {
+  enum { LENGTH = 2*SOUND_RATE };
+  int16_t part[LENGTH];
+  memset(clip->pcm,0,sizeof part);
+  for(unsigned layer = 0; layer < 2; layer++) {
+    EffectCursor cursor = {.part=effect_part(0,CUE_MACHINE,layer)};
+    unsigned slot = 0, volume = 0, pan = 10, rate = 0, depth = 0;
+    uint32_t start;
+    const SoundEvent *event;
+    while((event = next_effect_event(&cursor,&start))) {
+      if(event->action == SOUND_INSTRUMENT) slot = event->a;
+      if(event->action == SOUND_VOLUME) volume = event->a;
+      if(event->action == SOUND_PAN) pan = event->a;
+      if(event->action == SOUND_TREMOLO) {
+        rate = event->b;
+        depth = event->c;
+      }
+      if(event->action != SOUND_NOTE) continue;
+      const Instrument *sound = &instruments[0][slot];
+      SampleVoice voice = {0};
+      uint8_t encoded[8192];
+      if(!encode_sample(sound,encoded,sizeof encoded) ||
+         !start_sample(&voice,sound,encoded,sizeof encoded)) return;
+      unsigned level = (effect_level(volume,cursor.velocity,pan)+
+                        effect_level(volume,cursor.velocity,20-pan))/2;
+      memset(part,0,sizeof part);
+      play_note(part,LENGTH,sample_pitch(event->a,0,sound->tuning),level,
+                sound->envelope == 0xec ? 160 : 96,0,voice,NULL);
+      for(unsigned i = 0; i < LENGTH; i++) {
+        /* Approximate the driver's tremolo with a triangle wave. */
+        unsigned phase = i*75*rate/SOUND_RATE%256;
+        int gain = 256-(phase < 128 ? phase : 255-phase)*depth/128;
+        int mixed = clip->pcm[i]+part[i]*gain/256;
+        clip->pcm[i] = mixed < -32768 ? -32768 : mixed > 32767 ? 32767 : mixed;
+      }
+      break;
+    }
+  }
+  clip->frames = LENGTH;
+}
+
 void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
+  if(bank == 0 && cue == CUE_SWITCH) {
+    switch_sound(clip);
+    return;
+  }
+  if(bank == 0 && cue == CUE_MACHINE) {
+    machine_motor(clip);
+    return;
+  }
   clip->frames = 0;
   if((!bank && (cue == CUE_RADAR || cue == CUE_RADAR_ZOOM)) ||
      (bank == 1 && (cue == CUE_SCAN || cue == CUE_DENIED || cue == CUE_OVERLOAD))) {

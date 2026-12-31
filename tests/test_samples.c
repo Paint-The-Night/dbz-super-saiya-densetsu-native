@@ -89,6 +89,17 @@ int main(void) {
     for(unsigned frame = 0; frame < clip.frames; frame++) audible += clip.pcm[frame] != 0;
     CHECK(audible > 100);
   }
+  render_sound(&clip,0,CUE_MACHINE);
+  CHECK(clip.frames == 2*SOUND_RATE);
+  unsigned motor = 0;
+  for(unsigned j = SOUND_RATE/2; j < 2*SOUND_RATE/3; j++) motor += clip.pcm[j] != 0;
+  CHECK(motor > 100);
+  render_sound(&clip,0,CUE_END_MACHINE);
+  CHECK(clip.frames == 0);
+  render_sound(&clip,0,CUE_SWITCH);
+  CHECK(clip.frames == 30*SOUND_RATE/75 && clip.pcm[0]);
+  render_sound(&clip,0,CUE_END_SWITCH);
+  CHECK(!clip.frames);
   /* The rescue cue starts at reference frame 466. Compare 32 ms,
    * then check that the silent last beat stays in the score. */
   render_sound(&clip,0,CUE_RESCUE);

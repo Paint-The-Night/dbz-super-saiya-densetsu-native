@@ -289,6 +289,77 @@ static void speak_to_trader(FieldGame *game, unsigned script) {
   CHECK(seen && !game->talk.visible && !game->event.active);
 }
 
+static void test_medical_machine(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls up = {.direction=FACE_UP}, down = {.direction=FACE_DOWN};
+  FieldControls yes = {.direction=FACE_NONE,.interact=true}, idle = {.direction=FACE_NONE};
+  unsigned rooms = 0;
+  for(unsigned b = 0; b < BUILDING_COUNT; b++) {
+    if(scenery_records[b].kind != 12) continue;
+    CHECK(start_field_game(&game));
+    Arrival door;
+    CHECK(building_return(&door,b));
+    if(door.map == 16) game.flags[3] |= 128;
+    door.facing = FACE_UP;
+    CHECK(select_field_appearance(&game.look,door.map,-1,NULL,false));
+    CHECK(load_saved_map(&game,door));
+    /* Map 16 never places building 116 in its scenery list. */
+    if(b == 116) {
+      for(unsigned i = 0; i < WORLD_SLOTS; i++)
+        CHECK(!game.objects.objects[i].occupied || game.objects.objects[i].id != b);
+      continue;
+    }
+    CHECK(step_field_game(&game,yes) && game.building == (int)b);
+    Hero *party = game.battle.party.heroes;
+    party[0].hp = 1;
+    party[0].ki = 0;
+    party[1].hp = 0;
+    party[1].ki = 0;
+    for(unsigned i = 0; i < 80 && !game.talk.visible; i++) CHECK(step_field_game(&game,up));
+    CHECK(game.event.active && game.event.cursor.event == 27);
+    CHECK(game.talk.prompt == MEDICAL_OFFER && game.talk.cursor.script == 212);
+    CHECK(render_field_game(&game,screen));
+    CHECK(step_field_game(&game,up) && game.talk.cursor.choice.row == 0);
+    CHECK(step_field_game(&game,down) && game.talk.cursor.choice.row == 1);
+    CHECK(render_field_game(&game,screen));
+    CHECK(step_field_game(&game,yes));
+    CHECK(!game.talk.visible && !game.event.active && game.field.player.facing == FACE_DOWN);
+    CHECK(party[0].hp == 1 && party[0].ki == 0);
+    CHECK(step_field_game(&game,idle) && !game.event.active);
+    for(unsigned i = 0; i < 8 && !game.talk.visible; i++) CHECK(step_field_game(&game,up));
+    CHECK(game.talk.prompt == MEDICAL_OFFER && game.talk.cursor.choice.row == 0);
+    CHECK(step_field_game(&game,yes) && game.event.active && !game.talk.visible);
+    unsigned motor = 0, stopped = 0, heights = 0, before = 0, after = 0;
+    for(unsigned tick = 0; tick < 440 && game.event.active; tick++) {
+      CHECK(step_field_game(&game,idle));
+      if(game.soundCue == CUE_MACHINE) motor++;
+      if(game.soundCue == CUE_END_MACHINE) stopped++;
+      if(!game.event.usingMachine) continue;
+      unsigned y = game.objects.objects[0].position.y;
+      if(game.event.machine.phase == LOWER_PLATFORM) CHECK(y == 48+heights++);
+      if(game.event.machine.phase == WAIT_BEFORE_HEAL) {
+        CHECK(party[0].hp == 1 && y == 88);
+        before++;
+      }
+      if(game.event.machine.phase == WAIT_AFTER_HEAL) {
+        CHECK(party[0].hp == party[0].maxHp && party[0].ki == party[0].maxKi);
+        after++;
+      }
+      if(!rooms) CHECK(render_field_game(&game,screen));
+    }
+    CHECK(motor == 1 && stopped == 1);
+    CHECK(!game.event.active && heights == 40 && before == 65 && after == 65);
+    CHECK(game.field.player.position.x == 128 && game.field.player.position.y == 168);
+    CHECK(!party[1].hp && !party[1].ki && game.objects.objects[0].position.y == 48);
+    for(unsigned tick = 0; tick < 30 && game.building >= 0; tick++)
+      CHECK(step_field_game(&game,down));
+    CHECK(game.building == -1 && game.objects.map == door.map);
+    rooms++;
+  }
+  CHECK(rooms == 31);
+}
+
 static void test_resident_trades(void) {
   static FieldGame game;
   CHECK(start_field_game(&game));
@@ -1155,10 +1226,14 @@ static void finish_scene(FieldGame *game, unsigned script) {
     if(game->talk.visible && game->talk.cursor.script == script) seen = true;
     if(game->talk.visible || i%8 == 0) CHECK(render_field_game(game, screen));
     /* The subsequent Ginyu encounters use fixed command samples. */
+    bool extraPage = game->talk.visible && game->talk.cursor.bank == 2 &&
+                     (script == 224 || script == 225);
     bool flashing = game->talk.flashFrame != 0;
     RandomStreams rolls = game->battle.rng;
     CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.interact=game->talk.visible}));
-    if(flashing) game->battle.rng = rolls;
+    if(game->soundCue == CUE_END_SWITCH)
+      CHECK(game->talk.visible && game->talk.cursor.bank == 2 && game->talk.cursor.position == 5);
+    if(flashing || extraPage) game->battle.rng = rolls;
   }
   CHECK(seen && !game->event.active && !game->talk.visible);
 }
@@ -2418,6 +2493,7 @@ static void ship_training(FieldGame *game, bool second) {
   for(unsigned i = 0; i < 48; i++) CHECK(step_field_game(game, (FieldControls){.direction=FACE_RIGHT}));
   unsigned goal = second ? 10 : 5;
   bool reward = false;
+  unsigned motorTicks = 0;
   for(unsigned visit = second ? 6 : 0; visit <= goal; visit++) {
     for(unsigned i = 0; i < 8 && !game->event.active; i++) CHECK(step_field_game(game, up));
     CHECK(game->field.player.position.x == 128 && game->field.player.position.y == 139);
@@ -2453,7 +2529,13 @@ static void ship_training(FieldGame *game, bool second) {
     for(unsigned i = 0; i < 500 && game->event.active && !game->chapter.active; i++) {
       Encounter *fight = &game->battle.encounter;
       FieldControls input = confirm;
-      if(game->talk.visible && game->talk.cursor.script == 341) reward = true;
+      if(game->talk.visible && game->talk.cursor.script == 341) {
+        if(game->talk.soundDelay) motorTicks++;
+        if(game->soundCue == CUE_END_MACHINE) {
+          CHECK(game->talk.cursor.bank == 2 && game->talk.cursor.position == 6);
+          reward = true;
+        }
+      }
       if(fight->phase != NO_BATTLE) {
         CHECK(fight->group == (visit ? 91 : 100));
         fought = true;
@@ -2464,7 +2546,13 @@ static void ship_training(FieldGame *game, bool second) {
         }
         CHECK(fight->phase != DEFEAT);
       }
+      /* Keep the subsequent command replay on its recorded battle rolls
+       * while exercising the restored motor delay and final page. */
+      bool rewardPause = game->talk.visible && game->talk.cursor.script == 341 &&
+                         game->talk.cursor.position >= 5;
+      RandomStreams rolls = game->battle.rng;
       CHECK(step_field_game(game, input));
+      if(rewardPause) game->battle.rng = rolls;
       CHECK(render_field_game(game, screen));
     }
     CHECK(fought && (!game->event.active || (second && visit == 10 && game->chapter.active)));
@@ -2474,7 +2562,7 @@ static void ship_training(FieldGame *game, bool second) {
       CHECK(game->battle.party.heroes[0].level == 14+2*visit);
     }
   }
-  CHECK(reward == second);
+  CHECK(reward == second && motorTicks == (second ? 97u : 0u));
   if(second) {
     const Hero *goku = &game->battle.party.saved[PATH_GOKU];
     CHECK(goku->level == 34 && goku->experience == 54315+10*70);
@@ -7434,6 +7522,7 @@ int main(void) {
   test_raditz_routes();
   test_field_player();
   test_field_training();
+  test_medical_machine();
   test_resident_trades();
   test_counters();
   test_field_shop();

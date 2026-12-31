@@ -974,10 +974,10 @@ dispatch:
     .addr battleIntro,refresh,opening,retreat,offer,search,training,stake
     .addr showBalance,chooseTrade,shopResult,chooseService,giveSupport,healWithFade,healWithFlash,storyBattle
     .addr eventFive,scriptEvent,hideCompanions,eventFour,payReward,tradeLaunch,tradeStoryFrog,eventTwenty
-    .addr eventTwentyOne,$d84f,$d8b1,$d8bf,$d8e8,$d90e,$d91f,$d92c
-    .addr $d94c,$d969,$d97e,$d981,$d982,robotOffer,$d9e0,$d9e9
-    .addr $da0e,$da29,$da32,$da6c,$da7f,$da96,$db44,$db52
-    .addr $db81,$db8a,$db9d,$dbd6
+    .addr eventTwentyOne,rescueOffer,resumeEvent,askMachine,askSwitch,acknowledge,eventSixty,askFusion
+    .addr transformFrieza,restoreField,resumeField,unusedAction,changeLeader,robotOffer,fieldDamage,consumeSelection
+    .addr openObject,searchReward,nextMatch,leaveTraining,checkSessions,chooseGravity,initialGravity,timedSound
+    .addr stopSwitch,completeTraining,saveParty,endFlight
 battleIntro:
     jsl closeBox
     lda #$80
@@ -1245,7 +1245,6 @@ giveSupport:
 
 ; Actions 13 and 14 share the refill. The robot offer (37) uses
 ; the same fade waits, then requests the completion dialogue.
-.segment "HEAL_ACTIONS"
 .org $01d6f1
 step = $072f
 delay = $0725
@@ -1419,7 +1418,158 @@ eventTwentyOne:
     jmp .loword(queueEvent)
 .assert * = $01d84f, error, "reward and trade length"
 
-.segment "ROBOT_OFFER"
+; Actions 25–36. Confirm with A. A declined machine visit also
+; drops the active side event and turns the player toward the exit.
+rescueOffer:
+    jsl yesNo
+    lda a:$47
+    bmi :+
+    rtl
+:   lda choice
+    bne @decline
+    stz $11
+    lda $01b2
+    asl
+    sta $10
+    ldy #0
+@scan:
+    lda $0100,y
+    cmp #5
+    bcc @select
+    cmp #8
+    beq @select
+    cmp #14
+    beq @select
+    cmp #15
+    beq @select
+    iny
+    iny
+    cpy $10
+    bcc @scan
+@decline:
+    lda #32
+    jsl $03aeac
+    lda $0170,x
+    ora $11
+    sta $0170,x
+    jmp .loword(finish)
+@select:
+    rep #$20
+    lda #63
+    ldx #$0100
+    ldy #$2220
+    mvn #$00,#$7e
+    sep #$20
+    lda #0
+    pha
+    plb
+    lda $01b2
+    sta f:$7e2261
+    jmp .loword(finish)
+
+resumeEvent:
+    jsl $01b61e
+    jsl $01b67a
+    stz a:$25
+    jmp .loword(finish)
+askMachine:
+    ldx #$0662
+    jsl loadYesNo
+    lda a:$47
+    bmi :+
+    rtl
+:   jsl $01b61e
+    jsl $01b67a
+    lda choice
+    beq @done
+    stz $1648
+    stz a:$25
+    stz $0d59
+    stz $01d9
+@done:
+    jmp .loword(finish)
+
+askSwitch:
+    jsl yesNo
+    lda a:$47
+    bpl @done
+    lda choice
+    bne @close
+    lda #$80
+    sta $1648
+    lda $01a0
+    sec
+    sbc #2
+    sta $01d8
+@close:
+    stz mode
+    stz action
+    stz choice
+@done:
+    rtl
+acknowledge:
+    jsl yesNo
+    lda a:$47
+    bpl @done
+    jsl $01b72b
+    jmp .loword(continueText)
+@done:
+    rtl
+eventSixty:
+    lda #60
+    sta $01d8
+    lda #$80
+    sta $1648
+    jmp .loword(finish)
+askFusion:
+    ldx #$06a0
+    jsl loadYesNo
+    lda a:$47
+    bpl @done
+    lda choice
+    beq @continue
+    stz choice
+    lda $0170
+    ora #8
+    sta $0170
+@continue:
+    jmp .loword(continueText)
+@done:
+    rtl
+transformFrieza:
+    lda #89
+    sta $0ea3
+    lda #26
+    sta $121f
+    lda #7
+    sta $24
+    lda #$a1
+    sta $0716
+    lda #3
+    sta $25
+    stz $07b5
+    jmp .loword(finish)
+restoreField:
+    jsl $03b301
+fadeToField:
+    lda #$a1
+    sta $0716
+    stz $24
+    lda #3
+    sta $25
+    stz $07b5
+    jmp .loword(finish)
+resumeField:
+    jmp .loword(fadeToField)
+unusedAction:
+    rtl
+changeLeader:
+    lda #57
+    sta $0b01
+    stz $0b1b
+    jmp .loword(continueText)
+.assert * = $01d98d, error, "dialogue choices length"
+
 .org $01d98d
 robotOffer:
     lda step
@@ -1454,6 +1604,246 @@ finishRobot:
     sta $1648
     jmp .loword(finish)
 .assert * = $01d9e0, error, "robot offer length"
+
+; Actions 38–41. Consume the chosen item or open the searched object.
+fieldDamage:
+    lda #70
+requestEvent:
+    jsl $03f7de
+    jmp .loword(finish)
+consumeSelection:
+    lda #0
+    xba
+    lda $7e2262
+    tax
+    lda #0
+    sta $0100,x
+    sta $0101,x
+    jsl $01c639
+    lda #14
+    jsl $039b7f
+    lda $0170,x
+    ora $11
+    sta $0170,x
+    jmp .loword(continueText)
+openObject:
+    jsl $03977c
+    lda $1000,x
+    and #$e0
+    ora #$10
+    sta $1000,x
+    lda #71
+startSearch:
+    jsl requestEvent
+    stz action
+    stz mode
+    rtl
+searchReward:
+    jsl $03977c
+    lda #74
+    jmp .loword(startSearch)
+
+; Battle training and the gravity selector.
+nextMatch:
+    ldx #$0622
+    jsl loadYesNo
+    lda a:$47
+    bpl @done
+    stz $1661
+    lda choice
+    beq @again
+    jsl $01b72b
+    jsl $03a636
+    jmp .loword(continueText)
+@again:
+    stz $0c40
+    jsl finish
+    inc $10c5
+    lda #2
+    sta $24
+    lda #$a1
+    sta $0716
+    lda #3
+    sta $25
+    stz $15fa
+@done:
+    rtl
+leaveTraining:
+    jsl finish
+    stz $01d6
+    stz $24
+    lda #$a1
+    sta $0716
+    lda #3
+    sta $25
+    rtl
+checkSessions:
+    lda $01e4
+    bne @available
+    jsl finish
+    ldy #334
+    jsl $0089ac
+    stz $01d6
+    rtl
+@available:
+    jmp .loword(continueText)
+
+chooseGravity:
+    ldx #$06ea
+    lda a:$47
+    bpl @move
+    lda choice
+    cmp #9
+    beq @hundred
+    lda #$ff
+    sta $1612
+    bra @confirm
+@hundred:
+    ldy #$8081
+    sty $1610
+    ldy #$ff80
+    sty $1612
+@confirm:
+    jmp .loword(continueText)
+@move:
+    lda a:$48
+    and #12
+    beq @done
+    cmp #8
+    beq @up
+    inc choice
+    lda choice
+    cmp #10
+    bcc @draw
+    stz choice
+    bra @draw
+@up:
+    dec choice
+    bpl @draw
+    lda #9
+    sta choice
+@draw:
+    lda choice
+    cmp #9
+    beq @drawHundred
+    inc
+    ora #$80
+    pha
+    rep #$20
+    lda #$2401
+    sta $7e3000,x
+    inx
+    inx
+    sep #$20
+    pla
+    sta $7e3000,x
+    sta $1610
+    lda #$24
+    sta $7e3001,x
+    bra @zero
+@done:
+    rtl
+@drawHundred:
+    rep #$20
+    lda #$2481
+    sta $7e3000,x
+    inx
+    inx
+    lda #$2480
+    sta $7e3000,x
+@zero:
+    rep #$20
+    inx
+    inx
+    lda #$2480
+    sta $7e3000,x
+    sta $1611
+    sep #$20
+    jsl $01b67a
+    lda choice
+    cmp #10
+    bcc :+
+    lda #9
+    sta choice
+:   sta $1651
+    clc
+    adc #91
+    sta $0ea3
+    rtl
+initialGravity:
+    ldy #$8081
+    sty $1610
+    lda #$ff
+    sta $1612
+    jmp .loword(continueText)
+
+; Keep the motor running through the reward pause. Stop the cave
+; switch immediately when the first message is acknowledged.
+timedSound:
+    lda step
+    jsr $bf44
+    .addr startMotor,waitMotor
+startMotor:
+    lda #17
+    jsl $0485b6
+    inc step
+    lda #96
+    sta $0726
+    rtl
+waitMotor:
+    dec $0726
+    bpl @done
+    stz $0726
+    stz step
+    jsl continueText
+    lda #$91
+    jsl $0485b6
+@done:
+    rtl
+stopSwitch:
+    lda #$92
+    jsl $0485b6
+    jmp .loword(continueText)
+completeTraining:
+    jsl finish
+    lda #3
+    sta $25
+    lda #$a1
+    sta $0716
+    stz $24
+    stz $01d6
+    rtl
+saveParty:
+    lda #20
+    jsl removeTail
+    jsl $03e419
+    lda $01bb
+    cmp #1
+    beq :+
+    jsl $03e4d1
+:   jmp .loword(continueText)
+removeTail:
+    sta $00
+    ldy #0
+@scan:
+    lda $0100,y
+    cmp $00
+    beq @remove
+    iny
+    iny
+    cpy #48
+    bcc @scan
+    rtl
+@remove:
+    lda #0
+    sta $0100,y
+    sta $0101,y
+    jsl $01c639
+    rtl
+endFlight:
+    stz $01bc
+    jmp .loword(continueText)
+.assert * = $01dbdc, error, "end of dialogue handlers"
 .endscope
 
 

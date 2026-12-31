@@ -590,6 +590,8 @@ void paint_page(const FieldGame *game, FieldScreen screen, const ConversationVie
 static bool paint_choice(const FieldGame *game, FieldScreen screen) {
   ConversationView view = game->talk;
   TextPage *page = &view.page;
+  if(view.prompt == MEDICAL_OFFER)
+    page->tiles[25+2*view.cursor.choice.row][17] = 0x2927+((game->frame/8)&1);
   if(view.prompt == ROBOT_OFFER) {
     /* $01:D99F uses offset $0664, with a two-row stride. */
     page->tiles[25+2*view.cursor.choice.row][18] = 0x2927+((game->frame/8)&1);
@@ -1937,6 +1939,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(entering) brightness = MAP_FADE_FRAMES-arrival->tick;
   if(game->event.recoveryFrames)
     brightness = recovery_brightness(ROBOT_RECOVERY_FRAMES-game->event.recoveryFrames);
+  if(game->event.usingMachine) brightness = machine_brightness(&game->event.machine);
   if(game->talk.fadeFrame) brightness = recovery_brightness(game->talk.fadeFrame);
   WorldPoint camera = game->field.camera.position;
   bool rescue = game->event.active && game->event.cursor.event == 22 &&
@@ -2072,7 +2075,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
       bool locked = game->inventory.cards[slot].attributes & CARD_PROTECTED;
       print_line(&panel, 8, 20, GOLD, locked ? "PROTECTED CARD" : "Z DISCARD SELECTED CARD");
       paint_panel(screen, &panel, 8, 178, 240, 36);
-    } else if(game->talk.service == CARD_SHOP || game->talk.prompt == ROBOT_OFFER) {
+    } else if(game->talk.service == CARD_SHOP || game->talk.prompt == ROBOT_OFFER ||
+              game->talk.prompt == MEDICAL_OFFER) {
       if(!paint_choice(game, screen)) return false;
       if(game->talk.service == CARD_SHOP) draw_shop_status(game, screen);
     } else {
