@@ -1410,6 +1410,7 @@ static bool talk_nearby(FieldGame *game, FieldAction action) {
        ((script == 56 && state.searched->kind == 15) || (script == 6 && state.searched->kind == 16))) {
       talk->search.active = talk->visible = true;
       talk->search.opening = script == 56;
+      talk->search.first = SEARCH_TEXT+(talk->search.opening ? SEARCH_OPEN : 0);
       talk->search.fast = UINT32_MAX;
       return talk->search.opening || show_page(game);
     }
@@ -2655,9 +2656,37 @@ FieldCommandMenu field_command_menu(const FieldGame *game) {
   return (FieldCommandMenu){WALK_WINDOW,WALK_LABELS,5};
 }
 
+static void open_field_inventory(FieldGame *game, Facing held, unsigned age) {
+  close_field_menu(game);
+  game->bag.fromMenu = true;
+  game->bag.redraw = LIST_READY;
+  game->bag.refreshTicks = 1;
+  game->bag.closingTicks = 0;
+  game->bag.listDelay = 12-age;
+  game->bag.movedCursor = false;
+  game->bag.cursorAge = age;
+  game->bag.mode = BAG_BROWSE;
+  game->bag.slot = 0;
+  game->bag.held = held;
+}
+
+/* The pending award stays at the same script position while bank 3
+ * explains the capacity limit. Only a successful replacement retries it. */
+static bool capsule_page(ConversationView *talk, CapsulePage page) {
+  DialogueCue cue = {.kind=DIALOGUE_TEXT,.value=page,.text=message_text(3,page)};
+  talk->search.page = page;
+  talk->search.age = talk->search.closeAge = 0;
+  talk->search.opening = talk->search.acknowledged = false;
+  talk->search.first = page == CAPSULE_WARNING ? 11 : page == BAG_QUESTION ? 9 : 8;
+  talk->search.fast = UINT32_MAX;
+  talk->selection = 0;
+  talk->held = FACE_NONE;
+  return dialogue_message(&talk->message,&cue,3,&talk->encoded);
+}
+
 /* Separate the flag written by the search from the action that opens
  * the capsule and the later inventory update after confirmation. */
-static bool step_search_message(FieldGame *game, bool confirm) {
+static bool step_search_message(FieldGame *game, FieldControls key) {
   ConversationView *talk = &game->talk;
   command_clock(game,COMMAND_CURSOR);
   if(!game->mapCycle && game->building < 0) game->tick++;
@@ -2665,29 +2694,81 @@ static bool step_search_message(FieldGame *game, bool confirm) {
   if(talk->search.opening && age == SEARCH_OPEN) return show_page(game);
   if(talk->search.acknowledged) {
     unsigned elapsed = ++talk->search.closeAge;
-    if(elapsed == SEARCH_ACCEPT && !show_page(game)) return false;
-    if(talk->prompt == REPLACE_CARD) {
-      talk->search.active = talk->search.acknowledged = false;
-      close_field_menu(game);
-    } else if(elapsed == SEARCH_CLOSE+(talk->search.opening ? 1u : 0u)) {
+    if(talk->search.page == BAG_QUESTION) {
+      if(talk->selection) return capsule_page(talk,CARD_DECLINED);
+      /* The outgoing question remains on screen while the list loads. */
+      if(elapsed == 10) {
+        talk->search.active = talk->search.acknowledged = talk->visible = false;
+        talk->search.replacing = true;
+        open_field_inventory(game,key.direction,9);
+      }
+      return true;
+    }
+    if(elapsed == SEARCH_ACCEPT && talk->search.page == SEARCH_RESULT) {
+      if(!show_page(game)) return false;
+      if(talk->prompt == REPLACE_CARD) return capsule_page(talk,CAPSULE_WARNING);
+    }
+    unsigned close = talk->search.page == CARD_DECLINED ? 9u : SEARCH_CLOSE+(talk->search.opening ? 1u : 0u);
+    if(elapsed == close) {
+      talk->visible = false;
       talk->search.active = false;
       close_field_menu(game);
       game->commandClosing = true;
     }
     return true;
   }
-  if(!confirm) return true;
-  unsigned first = SEARCH_TEXT+(talk->search.opening ? SEARCH_OPEN : 0);
+  bool confirm = key.interact || key.menu;
+  bool question = talk->search.page == BAG_QUESTION;
+  if(!confirm && !question) return true;
+  unsigned first = talk->search.first;
   if(age < first) return true;
   TextPage page = {0};
   unsigned ticks = print_text_speed(&page,talk->message,talk->inserts,age-first,
                                     talk->search.fast,game->messageSpeed);
   if(!ticks) return false;
   if(age-first < ticks) {
-    if(talk->search.fast == UINT32_MAX) talk->search.fast = age-first;
+    if(confirm && talk->search.fast == UINT32_MAX) talk->search.fast = age-first;
+  } else if(question) {
+    if(!(field_art_frame(game)%8)) talk->search.displayedRow = talk->selection;
+    if(key.direction != talk->held && (key.direction == FACE_UP || key.direction == FACE_DOWN)) {
+      talk->selection ^= 1;
+      game->soundCue = CUE_MOVE;
+    }
+    talk->held = key.direction;
+    if(!confirm && !key.leave) return true;
+    game->soundCue = CUE_CONFIRM;
+    /* Even a custom save with only protected cards must have a way out. */
+    bool canDiscard = false;
+    for(unsigned i = 0; i < game->inventory.count; i++)
+      if(!(game->inventory.cards[i].attributes & CARD_PROTECTED)) canDiscard = true;
+    if(key.leave || !canDiscard) talk->selection = 1;
+    talk->search.acknowledged = true;
+  } else if(talk->search.page == CAPSULE_WARNING) {
+    game->soundCue = CUE_CONFIRM;
+    return capsule_page(talk,BAG_QUESTION);
   } else {
     talk->search.acknowledged = true;
     game->soundCue = CUE_CONFIRM;
+  }
+  return true;
+}
+
+static bool resume_capsule_search(FieldGame *game, Facing held) {
+  /* Returning from a reusable tool such as the radar frees no slot. */
+  if(game->inventory.count == SUPPORT_CAPACITY) {
+    if(game->bag.mode == BAG_CLOSED) open_field_inventory(game,held,9);
+    return true;
+  }
+  game->talk.search.replacing = false;
+  game->talk.prompt = READING;
+  if(!show_page(game)) return false;
+  if(game->bag.mode == BAG_BROWSE) game->bag.mode = BAG_CLOSED;
+  if(game->bag.redraw == DROP_CARD || game->bag.target.closing) {
+    /* A pending award keeps the map dim for one more sprite update. */
+    game->commandClosing = false;
+    game->bag.redraw = LIST_READY;
+    game->talk.search.closing = game->fieldMenu = true;
+    game->battle.prompt = (BattlePrompt){.step=FIELD_COMMANDS,.age=COMMAND_CURSOR};
   }
   return true;
 }
@@ -2752,17 +2833,7 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
         game->soundCue = CUE_DENIED;
         return true;
       }
-      close_field_menu(game);
-      game->bag.fromMenu = true;
-      game->bag.redraw = LIST_READY;
-      game->bag.refreshTicks = 1;
-      game->bag.closingTicks = 0;
-      game->bag.listDelay = 12;
-      game->bag.movedCursor = false;
-      game->bag.cursorAge = 0;
-      game->bag.mode = BAG_BROWSE;
-      game->bag.slot = 0;
-      game->bag.held = key->direction;
+      open_field_inventory(game,key->direction,0);
     } else if(game->field.player.flying || p->cursor == 2) {
       game->field.animation.pose = game->pose;
       if(flight_allowed(game) && select_flight(&game->field,&game->objects)) {
@@ -3076,7 +3147,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))
     game->tick++;
-  if(game->talk.search.active) return step_search_message(game,controls.interact);
+  if(game->talk.search.active) return step_search_message(game,controls);
   if(game->talk.visible) {
     ConversationView *talk = &game->talk;
     if(talk->service == TRAINING_HOUSE && talk->prompt != TRAIN_EXERCISE) {
@@ -3128,10 +3199,22 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
                        game->battle.party.heroes, game->flags);
     return true;
   }
+  if(game->talk.search.closing) {
+    game->talk.search.closing = false;
+    game->talk.search.acknowledged = game->commandClosing = true;
+    close_field_menu(game);
+    return true;
+  }
   if(game->bag.mode != BAG_CLOSED) {
     unsigned slot = game->bag.slot, hero = game->bag.hero, column = game->bag.enemyColumn;
     Wish wish = game->bag.wish.kind;
+    if(game->talk.search.replacing) {
+      controls.cards = false;
+      if(game->bag.mode == BAG_BROWSE) controls.leave = false;
+    }
     bool ok = step_bag(game, controls);
+    if(ok && game->talk.search.replacing && !resume_capsule_search(game,controls.direction))
+      return false;
     if(game->bag.fromMenu) {
       if(game->bag.refreshTicks) game->bag.refreshTicks--;
       else command_clock(game,COMMAND_DIM);

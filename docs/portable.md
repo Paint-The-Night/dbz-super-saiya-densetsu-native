@@ -4180,10 +4180,21 @@ flag byte, object kind, inventory count and the card type and attributes.
 The first shaded scanline is based on observations beside the closed
 and open capsule. Other positions may have different timing.
 
-With a full bag the original shows a warning and asks whether to use
-or discard a card. The portable player still goes straight to replacement.
-C tests cover cancellation, protected cards and replacement at capacity.
-The frame comparisons above use a bag with space.
+At capacity the award stays pending while bank 3 messages 42–44
+show the warning, ask whether to use or discard a card and, if declined,
+name the card left behind. The capsule stays open either way. Accepting
+opens the same list used by Cards. Cancel returns from a submenu to the
+list. The player has to free a slot before leaving it. The portable player
+declines automatically if every card in a custom save is protected.
+
+Three more comparisons cover declining (1,258 frames), discarding
+the first of 24 cards (1,258) and using it to heal Goku from 3 to 80 HP
+(1,359). All check every slot, including the field-use flags. The ROM
+updates the list on frame 1781 for discard or 1838 for healing. The
+portable simulation applies the change one frame later, in sync with
+the display. C tests also cover protected-card refusal and returning
+from the radar without losing the pending award. Direct interaction
+outside the command menu retains the simplified replacement prompt.
 
 Exit tables are selected before the story-dependent map variant. The
 five opening shapes and the first-match rule are in `src/engine/world.c`.

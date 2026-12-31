@@ -39,6 +39,11 @@ enum {
 enum { FIELD_WIDTH = 256, FIELD_HEIGHT = 240 };
 typedef uint8_t FieldScreen[FIELD_HEIGHT][FIELD_WIDTH][3];
 
+/* Follow-up pages use their indices in message bank 3. */
+typedef enum {
+  SEARCH_RESULT, CAPSULE_WARNING = 42, BAG_QUESTION = 43, CARD_DECLINED = 44
+} CapsulePage;
+
 typedef struct {
   DialogueCursor cursor;
   TextMessage message;
@@ -65,8 +70,9 @@ typedef struct {
   KiExercise exercise;
   unsigned trainerAge, commandHold;
   struct {
-    bool active, opening, acknowledged;
-    unsigned age, fast, closeAge;
+    bool active, opening, acknowledged, replacing, closing;
+    CapsulePage page;
+    unsigned age, first, fast, closeAge, displayedRow;
   } search;
   unsigned kiAge, kiFast, kiClear, kiStart, kiBlink;
   VictoryPage kiMessage;

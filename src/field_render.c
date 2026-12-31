@@ -1460,9 +1460,9 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
                       game->bag.target.previousHero : game->bag.hero;
   if(portrait >= ALLY_SLOTS) return false;
   if(party.heroes[portrait].active && !stats_portrait(screen,&party,portrait,26,2)) return false;
-  if(!draw_menu_window(&page,root.window,0) ||
+  if(!game->talk.search.replacing && (!draw_menu_window(&page,root.window,0) ||
      !draw_battle_labels(&page,root.labels) ||
-     !draw_menu_cursor(&page,root.window,root.rows-2,false)) return false;
+     !draw_menu_cursor(&page,root.window,root.rows-2,false))) return false;
   if(opening && delay > 3) {
     if(!stats_portrait(screen,&party,0,2,2)) return false;
     paint_command_page(game,screen,NULL,&page,FIELD_HEIGHT);
@@ -1630,23 +1630,35 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
     } else if(!stats_portrait(screen,&party,game->bag.hero,26,2)) return false;
     return inventory_portrait(screen,type,type,32,184);
   }
+  if(game->talk.search.closing) {
+    unsigned type = game->bag.beforeDrop.cards[game->bag.previousSlot].type;
+    if(!inventory_portrait(screen,type,type,160,32)) return false;
+  }
+  if(game->commandClosing && game->talk.search.acknowledged && game->talk.search.page != SEARCH_RESULT)
+    return true;
   if(changing || game->commandClosing || (rootMenu && p->age >= COMMAND_PORTRAITS)) {
     StatusParty party = status_party(b);
     if(!stats_portrait(screen,&party,0,2,2)) return false;
     if(party.heroes[1].active && !stats_portrait(screen,&party,1,26,2)) return false;
   }
-  if(game->talk.search.active && game->talk.search.age >= SEARCH_WINDOW) {
+  if(game->talk.search.closing) return true;
+  if(game->talk.search.active && (game->talk.search.page != SEARCH_RESULT || game->talk.search.age >= SEARCH_WINDOW)) {
     ConversationView view = game->talk;
     view.page = (TextPage){0};
     if(!draw_window(&view.page,2,21,28,8,false)) return false;
-    unsigned first = SEARCH_TEXT+(view.search.opening ? SEARCH_OPEN : 0);
-    if(!view.search.acknowledged && view.search.age >= first) {
+    if(view.search.page == CARD_DECLINED && view.search.closeAge >= SEARCH_ACCEPT) return true;
+    unsigned first = view.search.first;
+    if((!view.search.acknowledged || view.search.page == BAG_QUESTION) && view.search.age >= first) {
       unsigned tick = view.search.age-first;
       unsigned duration = print_text_speed(&view.page,view.message,view.inserts,tick,
                                            view.search.fast,game->messageSpeed);
       if(!duration) return false;
       unsigned clock = field_art_frame(game);
-      if(tick >= duration+clock%8 && view.page.promptRow < TEXT_ROWS &&
+      if(view.search.page == BAG_QUESTION) {
+        if(view.search.acknowledged) clock = (clock+32-view.search.closeAge)%32;
+        if(tick >= duration+clock%8+8)
+          view.page.tiles[25+2*view.search.displayedRow][21] = 0x2927+((clock/8)&1);
+      } else if(tick >= duration+clock%8 && view.page.promptRow < TEXT_ROWS &&
          view.page.promptColumn < TEXT_COLUMNS)
         view.page.tiles[view.page.promptRow][view.page.promptColumn] = 0x2929+((clock/8)&1);
     }

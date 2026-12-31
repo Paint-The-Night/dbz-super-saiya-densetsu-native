@@ -235,8 +235,14 @@ select Search, then Z. Tap Z to speed up the text and press it again
 at the arrow to collect the card. Search again to see the empty capsule
 message. Pressing Z directly on the map skips the menu animation.
 
-If the bag is full, the C player uses a shorter prompt. Select
-an unprotected card and press Z to discard it, or X to decline the gift.
+If all 24 slots are full, press Z after the warning. Choose いいえ (No)
+to leave the reward behind. The capsule stays open. Choose はい (Yes)
+to make room. Select a card with Up or Down and press Z. Choose つかう
+(Use) or すてる (Discard). Confirming a discard or consuming a card
+adds the reward in the last slot. The Dragon Radar is protected.
+
+The direct Z shortcut still uses a shorter replacement prompt.
+
 At (692, 736), face up and search. Accepting triggers a one-time trap
 that deals 10 to 50 damage to each starting hero. Declining leaves it armed.
 

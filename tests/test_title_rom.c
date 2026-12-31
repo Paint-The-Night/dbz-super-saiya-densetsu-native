@@ -17,7 +17,8 @@ static Facing movement(unsigned frame) {
   return FACE_NONE;
 }
 
-typedef enum { WALK, CAVE_WALK, CAVE_CAPSULE, SEARCH_CAPSULE, FAST_CAPSULE, CRUISE, BOOST, CHANGE_ALTITUDE, DISCARD_CARD, KEEP_RADAR, PAGE_CARDS,
+typedef enum { WALK, CAVE_WALK, CAVE_CAPSULE, SEARCH_CAPSULE, FAST_CAPSULE, FULL_CAPSULE, REPLACE_CAPSULE, HEAL_CAPSULE,
+               CRUISE, BOOST, CHANGE_ALTITUDE, DISCARD_CARD, KEEP_RADAR, PAGE_CARDS,
                DROP_LAST, CANCEL_DROP, LOCKED_USE, HEAL, RESTORE_KI, RESTORE_BOTH,
                CANCEL_HEAL, FULL_HEALTH, ATTACK_UP, DEFENSE_UP, MAKE_TECHNIQUE,
                CANCEL_UPGRADE, MAXED_OUT, SWAP_HAND, REDEAL, REDEAL_LATE } Route;
@@ -103,13 +104,23 @@ static void compare_screen(Snes *snes, FieldScreen screen, unsigned frame) {
     }
 }
 
-/* Approach the Redraw capsule and search twice, including the empty reply. */
-static FieldControls capsule_search(unsigned frame, bool fast) {
+/* Search twice with room, or decline or replace a card with a full bag. */
+static FieldControls capsule_search(unsigned frame, Route route) {
   FieldControls key = {.direction=FACE_NONE};
   if(frame >= 1200 && frame < 1204) key.direction = FACE_UP;
-  if(frame == 1210 || frame == 1510) key.menu = true;
+  if((route == REPLACE_CAPSULE || route == HEAL_CAPSULE) && frame > 1510) {
+    key.interact = frame == 1590 || frame == 1660 || frame == 1720 || frame == 1780;
+    if(route == REPLACE_CAPSULE && frame == 1690) key.direction = FACE_DOWN;
+    return key;
+  }
+  if(frame == 1210) key.menu = true;
+  if(frame == 1510) {
+    if(route == REPLACE_CAPSULE || route == HEAL_CAPSULE || route == FULL_CAPSULE) key.interact = true;
+    else key.menu = true;
+    return key;
+  }
   if(frame == 1260 || frame == 1560) key.direction = FACE_DOWN;
-  key.interact = (fast && (frame == 1314 || frame == 1605)) ||
+  key.interact = (route == FAST_CAPSULE && (frame == 1314 || frame == 1605)) ||
                  frame == 1290 || frame == 1430 || frame == 1590 || frame == 1730;
   return key;
 }
@@ -124,7 +135,8 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   static FieldScreen screen;
   Battery battery = {0};
   CHECK(start_field_game(&game));
-  bool searching = route == SEARCH_CAPSULE || route == FAST_CAPSULE;
+  bool full = route == FULL_CAPSULE || route == REPLACE_CAPSULE || route == HEAL_CAPSULE;
+  bool searching = route == SEARCH_CAPSULE || route == FAST_CAPSULE || full;
   if(route == CAVE_WALK) {
     /* Keep the Earth cave entrance in view through scrolling and reload. */
     game.field.player.position = (WorldPoint){856,916};
@@ -139,6 +151,12 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
     CHECK(select_field_appearance(&game.look,2,-1,NULL,false));
     CHECK(load_saved_map(&game,(Arrival){2,{344,620},FACE_DOWN}));
     CHECK(game.objects.objects[3].id == 184);
+    if(route == HEAL_CAPSULE) game.battle.party.heroes[0].hp = 3;
+    if(full) {
+      game.inventory.count = SUPPORT_CAPACITY;
+      for(unsigned i = 0; i < SUPPORT_CAPACITY; i++)
+        game.inventory.cards[i] = (SupportCard){i%10,support_menu_traits(i%10,false,0)};
+    }
   }
   bool radar = route == KEEP_RADAR;
   bool paging = route == PAGE_CARDS;
@@ -188,7 +206,7 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   WorldPoint at = {0};
   unsigned last = inventory ? 1610 : altitude ? 1620 : 1339;
   if(route == CAVE_CAPSULE) last = 1410;
-  if(searching) last = 1799;
+  if(searching) last = route == HEAL_CAPSULE ? 1900 : 1799;
   if(healing || paging || locked || route == CANCEL_DROP) last = 1700;
   RandomStreams animationStart = {0};
   if(upgrade) last = route == SWAP_HAND ? 2200 :
@@ -196,7 +214,7 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   for(unsigned frame = 0; frame <= last; frame++) {
     FieldControls command = inventory ? inventory_menu(frame,route) : altitude ? flight_menu(frame) : idle;
     if(route == CAVE_CAPSULE && frame == 1340) command.menu = true;
-    if(searching) command = capsule_search(frame,route == FAST_CAPSULE);
+    if(searching) command = capsule_search(frame,route);
     Facing direction = altitude || inventory || searching ? command.direction : movement(frame);
     snes_setButtonState(snes,1,0,command.leave);
     snes_setButtonState(snes,1,3,frame == 320 || frame == 540 || frame == 601);
@@ -221,7 +239,7 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
       if(frame == 901 || frame == 931) key.direction = FACE_DOWN;
       /* The field updates coordinates on the next tick and presents
        * the new scroll and sprites on the following video frame. */
-      if(searching && frame >= 1202) key = capsule_search(frame-2,route == FAST_CAPSULE);
+      if(searching && frame >= 1202) key = capsule_search(frame-2,route);
       else if(inventory && frame >= 1202) key = inventory_menu(frame-2,route);
       else if(altitude && frame >= 1202) key = flight_menu(frame-2);
       else if(frame >= 1212) key.direction = movement(frame-2);
@@ -300,14 +318,29 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
           CHECK(game.flags[0] == snes->ram[0x170]);
           CHECK(game.objects.objects[3].kind == (snes->ram[0x1012]&31));
           CHECK(game.inventory.count == snes->ram[0x1b2]);
-          CHECK(game.inventory.count == (frame >= 1440));
-          if(game.inventory.count) {
+          CHECK(game.inventory.count == (full ? SUPPORT_CAPACITY : (frame >= 1440)));
+          if(full) {
+            /* The cartridge commits one frame before the displayed confirmation. */
+            unsigned award = route == REPLACE_CAPSULE ? 1781 : route == HEAL_CAPSULE ? 1838 : UINT32_MAX;
+            bool swapped = frame >= award;
+            for(unsigned i = 0; i < SUPPORT_CAPACITY; i++) {
+              unsigned type = swapped ? (i+1 == SUPPORT_CAPACITY ? REDRAW_CARD : (i+1)%10) : i%10;
+              CHECK(type == snes->ram[0x100+2*i]);
+              CHECK(support_menu_traits(type,false,0) == snes->ram[0x101+2*i]);
+              if(frame == award) type = i%10;
+              CHECK(game.inventory.cards[i].type == type);
+              CHECK(game.inventory.cards[i].attributes == support_menu_traits(type,false,0));
+            }
+          } else if(game.inventory.count) {
             CHECK(game.inventory.cards[0].type == REDRAW_CARD);
             CHECK(game.inventory.cards[0].type == snes->ram[0x100]);
             CHECK(game.inventory.cards[0].attributes == snes->ram[0x101]);
           }
         }
-        if(frame == last) CHECK(!game.fieldMenu && !game.talk.visible);
+        if(frame == last) {
+          CHECK(!game.fieldMenu && !game.talk.visible && game.bag.mode == BAG_CLOSED);
+          if(route == HEAL_CAPSULE) CHECK(game.battle.party.heroes[0].hp == 80);
+        }
       } else if(altitude) {
         if(frame == 1300 || frame == 1430) CHECK(game.field.animating);
         if(frame == 1350) CHECK(game.field.player.flying && game.field.player.stopped);
@@ -594,6 +627,9 @@ int main(int argc, char **argv) {
   compare_continue(rom,size,CAVE_CAPSULE);
   compare_continue(rom,size,SEARCH_CAPSULE);
   compare_continue(rom,size,FAST_CAPSULE);
+  compare_continue(rom,size,FULL_CAPSULE);
+  compare_continue(rom,size,REPLACE_CAPSULE);
+  compare_continue(rom,size,HEAL_CAPSULE);
   compare_continue(rom,size,CRUISE);
   compare_continue(rom,size,BOOST);
   free(rom);
@@ -601,6 +637,7 @@ int main(int argc, char **argv) {
   puts("Matched 1,159 continuous frames through inventory paging and returning to the field.");
   puts("Matched discard, empty inventory, cancellation, locked use and Dragon Radar protection frame by frame.");
   puts("Matched 2,516 frames through capsule pickup and the second search with normal and accelerated text.");
+  puts("Matched 3,875 full-bag frames through declining, discarding and healing.");
   puts("Matched four 798-frame movement routes, 869 cave frames and 1,079 frames of takeoff, landing and menu cancellation.");
   return 0;
 }

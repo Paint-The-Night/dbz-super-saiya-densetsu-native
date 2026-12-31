@@ -3399,13 +3399,14 @@ static void test_full_capsule(void) {
   static FieldGame game;
   static FieldScreen screen;
   FieldControls idle = {.direction=FACE_NONE}, confirm = {.direction=FACE_NONE,.interact=true};
-  for(unsigned replace = 0; replace < 2; replace++) {
+  enum { USE_HEAL, DISCARD_OLD, ALL_PROTECTED };
+  for(unsigned action = USE_HEAL; action <= ALL_PROTECTED; action++) {
     CHECK(start_field_game(&game));
     CHECK(select_field_appearance(&game.look,2,-1,NULL,false));
     CHECK(load_saved_map(&game,(Arrival){2,{344,616},FACE_UP}));
     for(unsigned i = 0; i < SUPPORT_CAPACITY; i++)
       CHECK(give_support_card(&game.inventory,support_attributes,
-                              i ? HP_50_CARD : CARD_DRAGON_RADAR,0) == SUPPORT_ADDED);
+                              i && action != ALL_PROTECTED ? HP_50_CARD : CARD_DRAGON_RADAR,0) == SUPPORT_ADDED);
     SupportInventory before = game.inventory;
     CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.menu=true}));
     for(unsigned i = 0; i < 30; i++) CHECK(step_field_game(&game,idle));
@@ -3415,19 +3416,50 @@ static void test_full_capsule(void) {
     CHECK(render_field_game(&game,screen) && game.talk.searched->kind == 16);
     CHECK(step_field_game(&game,confirm));
     for(unsigned i = 0; i < 8; i++) CHECK(step_field_game(&game,idle));
-    CHECK(!game.fieldMenu && !game.talk.search.active && game.talk.visible);
-    CHECK(game.talk.prompt == REPLACE_CARD && render_field_game(&game,screen));
-    CHECK(!memcmp(&game.inventory,&before,sizeof before));
-    if(replace) {
-      CHECK(step_field_game(&game,confirm) && game.talk.visible);
-      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_RIGHT}));
+    CHECK(game.fieldMenu && game.talk.search.page == CAPSULE_WARNING);
+    for(unsigned i = 0; i < 80; i++) CHECK(step_field_game(&game,idle));
+    CHECK(step_field_game(&game,confirm) && game.talk.search.page == BAG_QUESTION);
+    for(unsigned i = 0; i < 80; i++) CHECK(step_field_game(&game,idle));
+    CHECK(step_field_game(&game,confirm));
+    for(unsigned i = 0; i < 12; i++) CHECK(step_field_game(&game,idle));
+    if(action == ALL_PROTECTED) {
+      CHECK(game.talk.search.page == CARD_DECLINED && game.bag.mode == BAG_CLOSED);
+      for(unsigned i = 0; i < 80; i++) CHECK(step_field_game(&game,idle));
       CHECK(step_field_game(&game,confirm));
-      CHECK(game.inventory.count == SUPPORT_CAPACITY && game.inventory.cards[0].type == CARD_DRAGON_RADAR);
-      CHECK(game.inventory.cards[SUPPORT_CAPACITY-1].type == REDRAW_CARD);
-    } else {
-      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.leave=true}));
-      CHECK(!memcmp(&game.inventory,&before,sizeof before));
+      for(unsigned i = 0; i < 12; i++) CHECK(step_field_game(&game,idle));
+      CHECK(!game.talk.visible && !game.fieldMenu && !memcmp(&game.inventory,&before,sizeof before));
+      continue;
     }
+    CHECK(game.talk.search.replacing && game.bag.mode == BAG_BROWSE && render_field_game(&game,screen));
+    FieldControls down = {.direction=FACE_DOWN}, cancel = {.direction=FACE_NONE,.leave=true};
+    CHECK(step_field_game(&game,cancel) && game.bag.mode == BAG_BROWSE);
+    CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_ACTION);
+    CHECK(step_field_game(&game,down));
+    CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_WARNING);
+    CHECK(step_field_game(&game,cancel) && game.bag.mode == BAG_ACTION);
+    CHECK(step_field_game(&game,cancel) && game.bag.mode == BAG_BROWSE);
+    CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_ACTION);
+    CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_RADAR);
+    CHECK(step_field_game(&game,cancel) && game.bag.mode == BAG_BROWSE);
+    CHECK(!memcmp(&game.inventory,&before,sizeof before));
+    CHECK(step_field_game(&game,down) && game.bag.slot == 1);
+    CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_ACTION);
+    if(action == DISCARD_OLD) {
+      CHECK(step_field_game(&game,down));
+      CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_DISCARD);
+      CHECK(step_field_game(&game,confirm));
+    } else {
+      game.battle.party.heroes[0].hp = 1;
+      CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_TARGET);
+      CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_RECOVER);
+      for(unsigned i = 0; i < 200 && game.bag.mode != BAG_CLOSED; i++) CHECK(step_field_game(&game,idle));
+      CHECK(game.battle.party.heroes[0].hp > 1);
+    }
+    CHECK(game.bag.mode == BAG_CLOSED && !game.talk.search.replacing);
+    CHECK(game.inventory.count == SUPPORT_CAPACITY && game.inventory.cards[0].type == CARD_DRAGON_RADAR);
+    CHECK(game.inventory.cards[SUPPORT_CAPACITY-1].type == REDRAW_CARD);
+    for(unsigned i = 0; i < 3; i++) CHECK(step_field_game(&game,idle));
+    CHECK(!game.fieldMenu && render_field_game(&game,screen));
     CHECK(!game.talk.visible);
   }
 }
