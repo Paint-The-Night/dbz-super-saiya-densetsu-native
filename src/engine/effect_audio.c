@@ -223,9 +223,9 @@ static void impact(SoundClip *clip, SoundCue cue) {
 /* The orb and beam share the same sampled instrument. Render the
  * rising and falling slides from the score, including partial notes
  * cut short by the stop commands on frames 4751 and 4915. */
-static void slide_voice(SoundClip *clip, unsigned bank, SoundCue cue) {
+static void slide_voice(int16_t *pcm, unsigned length, unsigned bank, SoundCue cue, unsigned lane) {
   unsigned (*time_at)(unsigned) = bank ? beam_time : frames;
-  EffectCursor cursor = {.part=effect_part(bank,cue,cue == CUE_DEFLECT)};
+  EffectCursor cursor = {.part=effect_part(bank,cue,lane)};
   unsigned tune = 0, fade = 0, target = 0;
   const Instrument *sound = NULL;
   SampleVoice voice;
@@ -248,7 +248,7 @@ static void slide_voice(SoundClip *clip, unsigned bank, SoundCue cue) {
     }
     if(event->action != SOUND_NOTE || !sound) continue;
     unsigned start = time_at(tick+offset);
-    if(start >= clip->frames) break;
+    if(start >= length) break;
     const SoundEvent *next = cursor.next < cursor.part->count ?
                              cursor.part->events+cursor.next : NULL;
     PitchSlide bend = {event->a,sound->tuning,tune,
@@ -263,16 +263,16 @@ static void slide_voice(SoundClip *clip, unsigned bank, SoundCue cue) {
       }
     }
     /* The last dive note sustains through the tie while fading out. */
-    unsigned end = (!bank || (cue == CUE_DIVE && tick)) ? clip->frames : time_at(cursor.tick+offset);
-    if(end > clip->frames) end = clip->frames;
+    unsigned end = (!bank || (cue == CUE_DIVE && tick)) ? length : time_at(cursor.tick+offset);
+    if(end > length) end = length;
     unsigned gain = effect_level(fade && target > volume ? target : volume,cursor.velocity,10);
-    play_note(clip->pcm+start,end-start,0,gain,0,start,voice,&bend);
+    play_note(pcm+start,end-start,0,gain,0,start,voice,&bend);
     if(fade && gain) {
       unsigned origin = bank ? start : time_at(cursor.tick);
       for(unsigned i = start; i < end; i++) {
         unsigned age = i < origin ? 0 : i-origin < fade ? i-origin : fade;
         unsigned level = (volume*(fade-age)+target*age)/fade;
-        clip->pcm[i] = clip->pcm[i]*(int)effect_level(level,cursor.velocity,10)/(int)gain;
+        pcm[i] = pcm[i]*(int)effect_level(level,cursor.velocity,10)/(int)gain;
       }
       volume = target;
       fade = 0;
@@ -437,7 +437,7 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
     /* A fresh explosion interrupts this tail every eight field frames. */
     clip->frames = frames(192);
     memset(clip->pcm,0,clip->frames*sizeof *clip->pcm);
-    slide_voice(clip,bank,cue);
+    slide_voice(clip->pcm,clip->frames,bank,cue,cue == CUE_DEFLECT);
     noise_voice(clip,bank,cue);
     return;
   }
@@ -477,10 +477,23 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
     if(clip->frames) {
       memset(clip->pcm,0,clip->frames*sizeof *clip->pcm);
       if(cue == CUE_DIVE || cue == CUE_BEAM_ORB || cue == CUE_BEAM_FLIGHT ||
-         cue == CUE_DODGE || cue == CUE_DEFLECT) slide_voice(clip,bank,cue);
+         cue == CUE_DODGE || cue == CUE_DEFLECT) slide_voice(clip->pcm,clip->frames,bank,cue,cue == CUE_DEFLECT);
       if(cue != CUE_DIVE && cue != CUE_BEAM_ORB && cue != CUE_DODGE) noise_voice(clip,bank,cue);
       return;
     }
+  }
+  if(bank == 1 && cue == CUE_FORM_CHANGE) {
+    /* The softer voice echoes the first five ticks later. */
+    int16_t echo[37*SOUND_RATE/70] = {0};
+    clip->frames = beam_time(37);
+    memset(clip->pcm,0,clip->frames*sizeof *clip->pcm);
+    slide_voice(clip->pcm,clip->frames,bank,cue,0);
+    slide_voice(echo,clip->frames,bank,cue,1);
+    for(unsigned i = 0; i < clip->frames; i++) {
+      int sum = clip->pcm[i]+echo[i];
+      clip->pcm[i] = sum < -32768 ? -32768 : sum > 32767 ? 32767 : sum;
+    }
+    return;
   }
   if(bank == 1 && cue == CUE_SHOCK_CHARGE) {
     charge(clip);

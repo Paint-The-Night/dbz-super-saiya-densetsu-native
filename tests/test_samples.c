@@ -47,6 +47,11 @@ int main(void) {
    * Compare channel 7, after voice volume and before the master mix,
    * from frame 464 up to the first release envelope change. */
   static SoundClip clip;
+  render_sound(&clip,1,CUE_FORM_CHANGE);
+  CHECK(clip.frames == 37*SOUND_RATE/70);
+  unsigned echoSamples = 0;
+  for(unsigned i = 32*SOUND_RATE/70; i < clip.frames; i++) echoSamples += clip.pcm[i] != 0;
+  CHECK(echoSamples > 0);
   render_sound(&clip,1,CUE_DENIED);
   CHECK(clip.frames == 23*SOUND_RATE/75);
   unsigned audibleTail = 0;

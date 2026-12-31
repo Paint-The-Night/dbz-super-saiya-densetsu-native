@@ -1796,6 +1796,30 @@ static void check_ship_robot(FieldGame *game) {
   *game = arrival;
 }
 
+static void check_zarbon_change(FieldGame *game) {
+  static FieldScreen screen;
+  static FieldGame skipped;
+  FieldBattle *b = &game->battle;
+  CHECK(b->zarbonFrames == ZARBON_FRAMES && b->zarbonPage == 1);
+  skipped = *game;
+  CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(!skipped.battle.zarbonFrames && !skipped.battle.zarbonPage);
+  for(unsigned page = 1; page <= 2; page++) {
+    CHECK(b->zarbonPage == page && render_field_game(game,screen));
+    CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE}));
+    CHECK(b->zarbonPage == page && b->zarbonFrames == ZARBON_FRAMES);
+    CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+  }
+  for(unsigned tick = 0; tick < ZARBON_FRAMES; tick++) {
+    CHECK(!b->zarbonPage && b->zarbonFrames == ZARBON_FRAMES-tick);
+    CHECK(render_field_game(game,screen));
+    CHECK(game->soundCue == (tick == 60 || tick == 65 ? CUE_FORM_CHANGE : CUE_SILENT));
+    CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.autoFight=true}));
+  }
+  CHECK(!b->zarbonFrames && !memcmp(&b->rng,&skipped.battle.rng,sizeof b->rng));
+  CHECK(!memcmp(&b->encounter,&skipped.battle.encounter,sizeof b->encounter));
+}
+
 static void face_zarbon(FieldGame *game) {
   static FieldScreen screen;
   const FieldControls up = {.direction=FACE_UP};
@@ -1850,6 +1874,7 @@ static void face_zarbon(FieldGame *game) {
           CHECK(vegeta == 25);
         } else {
           CHECK(group == 56 && fight->group == 57);
+          check_zarbon_change(game);
           CHECK(zarbon->type == F_ZARBONCHANGED && zarbon->hp == 320);
           CHECK(fight->heroes[0].experience > firstExperience);
         }

@@ -2716,6 +2716,25 @@ trace used boosted party power and reduced enemy power to reach the
 later scenes. It confirms the two groups, dialogue order and travel
 positions. It does not validate damage or battle duration.
 
+At $05:9010 the game checks for three fighters after victory. Zarbon
+gets battle message 314, first-form Frieza gets 248 and third-form
+Frieza gets 257. The enemy then runs action $2A. Its attacker script
+starts at $1E:9D03 and the other actor starts on the final stop byte.
+The first and third Frieza sheets branch to separate sequences. The
+first form alternates each new pose with the previous drawing four
+times and holds it for 30 ticks. The ROM test checks all 36 pose holds.
+
+The field player shows Zarbon’s two pages from battle text bank 1.
+Confirm each page with Z or skip the scene with X. The animation
+holds pose 23 for 60 ticks, triggers effect 5 twice, and changes sheets
+five times at five-tick intervals. The last form stays for 60 ticks.
+These are script durations. The portable player uses the encounter
+backdrop, omits transfer stalls and shows each page immediately.
+The full sequence has not been matched frame by frame. The test
+plays it and skips it from the same deal, then compares both battle
+states and random streams. The Frieza branches are reconstructed
+in the cartridge but still need integration in the player.
+
 The field test checks script 238 at (2676, 2672) after the flight
 to Bulma. Five actors descend on map 16 for 96 ticks and disappear
 on the next tick. Narration 120 and briefing 352 lead into the

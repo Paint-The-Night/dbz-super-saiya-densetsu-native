@@ -1,3 +1,4 @@
+#include <string.h>
 #include "landing.h"
 #include "battle_screen.h"
 #include "portraits.h"
@@ -1332,6 +1333,27 @@ bool gravity_panel(uint8_t screen[][256][3], const TextFont *font, unsigned figh
   if(line && !battle_message(&page,line,fighter,fighter,0,age,UINT32_MAX)) return false;
   return draw_result(screen,font,&page,fighter,hero,true) &&
          (!planet || panel_portrait(screen,F_GRAVITY1,false));
+}
+
+bool draw_zarbon_panel(uint8_t screen[][256][3], const TextFont *font, unsigned number) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(number) {
+    const char *speech = message_text(1,ZARBON_LINE);
+    const char *split = speech ? strstr(speech,"{page}") : NULL;
+    if(!split || number > 2) return false;
+    char first[MESSAGE_CAPACITY];
+    size_t length = split-speech;
+    if(length >= sizeof first) return false;
+    memcpy(first,speech,length);
+    first[length] = 0;
+    MessageBuffer encoded;
+    if(!encode_message(&encoded,number == 1 ? first : split+6)) return false;
+    TextMessage message = {{encoded.bytes,encoded.size},8,24,true};
+    TextSpan inserts[6] = {0};
+    if(!print_text_speed(&page,message,inserts,512,UINT32_MAX,2)) return false;
+  }
+  return draw_result(screen,font,&page,F_ZARBON,number != 0,false);
 }
 
 bool draw_training_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line, unsigned amount,

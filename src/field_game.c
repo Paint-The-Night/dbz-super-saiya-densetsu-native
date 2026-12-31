@@ -3720,6 +3720,22 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   game->closingAfterSettings = false;
   game->soundCue = CUE_SILENT;
   game->saveRequest = 0;
+  /* The second encounter is already dealt. Reading Zarbon's speech
+   * or skipping the change must not advance its random streams. */
+  if(game->battle.zarbonFrames) {
+    FieldBattle *battle = &game->battle;
+    if(controls.leave) {
+      battle->zarbonPage = battle->zarbonFrames = 0;
+    } else if(battle->zarbonPage) {
+      if(controls.interact || controls.autoFight)
+        battle->zarbonPage = battle->zarbonPage == 1 ? 2 : 0;
+    } else {
+      unsigned tick = ZARBON_FRAMES - --battle->zarbonFrames;
+      if(tick == ZARBON_WINDUP || tick == ZARBON_WINDUP+FORM_INTERVAL)
+        game->soundCue = CUE_FORM_CHANGE;
+    }
+    return true;
+  }
   if(game->loadMenu.active) return step_load_menu(game,controls);
   if(game->opening) {
     step_opening(game, controls);

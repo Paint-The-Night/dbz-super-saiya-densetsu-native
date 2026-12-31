@@ -330,8 +330,61 @@ static const uint8_t sofutoCast[] = {
   BACKDROP,21,2, SHOW, JUMP,WORD(0x82a3)
 };
 
+/* $2A runs on the enemy actor between consecutive encounters. FORM
+ * changes the sprite, then RELOAD_FIGHTER reloads that side's artwork. */
+static const uint8_t changeStart[] = {
+  LAYERS,0, BACKDROP,0xf3,3, SHOW, BACKDROP,0xf2,4, SHOW, WAIT_EFFECT,
+  IF_ATTACKER,128+SHEET_FRIEZA1,53, IF_ATTACKER,128+SHEET_FRIEZA3,47,
+  FOCUS_CAST, HOLD_POSE,ZARBON_WINDUP,PALM_READY, CAMERA_MODE,0,
+  LOAD_EFFECT,0xf2,4, LAYERS,24, SOUND,CUE_FORM_CHANGE, WAIT,FORM_INTERVAL, SOUND,CUE_FORM_CHANGE
+};
+static const uint8_t firstForm[] = {
+  RELOAD_FIGHTER, WAIT,FORM_HOLD, END_SCENE,
+  JUMP,WORD(0x9de5),
+  BACKDROP,41,2, SHOW, WAIT_EFFECT, FOCUS_CAST, TURN_ACTOR,15,
+  HOLD_POSE,60,PALM_READY, TREMBLE,40, HOLD_POSE,10,28,
+  SOUND,22, LOAD_EFFECT,128,17, SHOW, WAIT_EFFECT, SOUND,CUE_AWAKENING, LAYERS,22, WAIT,30
+};
+#define PULSE(pose,layers) HOLD_POSE,1,pose, LAYERS,layers, WAIT,10
+#define AURA_MAP(id) MAP_FRAME(id,2,8)
+static const uint8_t laterForms[] = {
+  STOP_LOOP, CAMERA_MODE,0, LAYERS,0, FORM,F_FRIEZA2, HOLD_POSE,2,PALM_READY,
+  LOAD_EFFECT,0xf2,4, LAYERS,24, RELOAD_FIGHTER, WAIT,FORM_HOLD, END_SCENE,
+
+  /* Third form. Alternate the fighter and effect layers, then flash
+   * the two background maps before returning to the common exit. */
+  BACKDROP,31,2, SHOW, WAIT_EFFECT, FOCUS_CAST, SET_Y,WORD(96), TURN_ACTOR,15,
+  HOLD_POSE,30,PALM_READY, PULSE(27,22), PULSE(PALM_READY,20),
+  PULSE(27,22), PULSE(PALM_READY,20), PULSE(27,22), PULSE(PALM_READY,20), PULSE(27,22),
+  LAYERS,4, HOLD_POSE,2,PALM_READY, BACKDROP,42,2, SCROLL,4, SHOW, WAIT_EFFECT,
+  LAYERS,22, SOUND,CUE_AWAKENING, WAIT,8,
+  AURA_MAP(43), AURA_MAP(42), AURA_MAP(43), AURA_MAP(42), AURA_MAP(43), AURA_MAP(42), AURA_MAP(43),
+  STOP_LOOP, LAYERS,20, BACKDROP,31,2, SHOW, WAIT_EFFECT, HOLD_POSE,1,27,
+  LAYERS,22, WAIT,60, JUMP,WORD(0x840c),
+  FORM,F_FRIEZA4, CENTER, POSE,PALM_READY, RELOAD_FIGHTER, WAIT,FORM_HOLD, END_SCENE,
+  /* The target starts on this same END_SCENE at $9E80. */
+};
+
+/* $2C. The target waits for the second pass, then either jumps clear
+ * or takes the hit. Both sides rendezvous again at signal three. */
+#define WIDE_ENTRY SIDE_X,WORD(0xffc0),WORD(320)
+static const uint8_t doublePass[] = {
+  LAYERS,0, BACKDROP,0xf3,3, SHOW, LAYERS,20, CAMERA_MODE,36,10, CENTER,
+  POSE,PALM_READY, WAIT,60, SCENE_CUE, LAYERS,0, CENTER_Y, WIDE_ENTRY,
+  BACKDROP,0xf1,3, SHOW, LAYERS,20, FOCUS,0, CAMERA_MODE,3,16, POSE,2,
+  SOUND,CUE_RUSH, PAN_IN,96,192, PAN_IN,96,192, SIGNAL_ACTOR,1, WAIT_SIGNAL,0,
+  WAIT,30, WIDE_ENTRY, POSE,2, PAN_IN,96,172, SIGNAL_ACTOR,2, BY_GRADE,5,21,21,21,
+  PAN_IN,96,176, WAIT,10, WIDE_ENTRY, PAN_IN,96,172, SIGNAL_ACTOR,3, END_SCENE,
+  SIDE_X,WORD(120),WORD(136), CAMERA_MODE,0, HOLD_POSE,20,0, SIGNAL_ACTOR,3, END_SCENE,
+
+  WAIT_SIGNAL,1, SIGNAL_ACTOR,0, SHIFT_LAYERS,1, POSE,0, CENTER_Y,
+  SIDE_X,WORD(0xfff0),WORD(272), POSE,0, PAN_IN,64,136, WAIT,20, WAIT_SIGNAL,2,
+  BY_GRADE,5,13,13,13, SET_Y,WORD(80), POSE,11, JUMP_UP,96,160, WAIT_SIGNAL,3,
+  IF_ATTACKER,F_TENNENMAN,6, JUMP,WORD(0x8372), JUMP,WORD(0x840c)
+};
+
 bool pack_techniques(Section out[TECHNIQUE_SECTIONS]) {
-  static uint8_t scripts[0x9d03-SHOCK];
+  static uint8_t scripts[0x9f12-SHOCK];
   uint8_t *dst = scripts;
   size_t left = sizeof scripts;
 #define APPEND(a) do { if(sizeof(a) > left) return false; \
@@ -398,6 +451,23 @@ bool pack_techniques(Section out[TECHNIQUE_SECTIONS]) {
   APPEND(ginyuCast);
   APPEND(friezaCast);
   APPEND(finalCast);
+  APPEND(changeStart);
+  for(unsigned i = 1; i <= ZARBON_SWITCHES; i++) {
+    const uint8_t form[] = {FORM,zarbon_form(ZARBON_WINDUP+i*FORM_INTERVAL)};
+    const uint8_t wait[] = {WAIT,FORM_INTERVAL};
+    APPEND(form);
+    if(i < ZARBON_SWITCHES) APPEND(wait);
+  }
+  APPEND(firstForm);
+  for(unsigned stage = 0; stage < FRIEZA_STAGES; stage++) {
+    for(unsigned cut = 0; cut < FRIEZA_STAGE_CUTS; cut++) {
+      AwakeningPose pose = frieza_growth(stage,cut);
+      const uint8_t hold[] = {HOLD_POSE,pose.frames,pose.pose};
+      APPEND(hold);
+    }
+  }
+  APPEND(laterForms);
+  APPEND(doublePass);
 #undef APPEND
   if(left) return false;
 
@@ -406,17 +476,19 @@ bool pack_techniques(Section out[TECHNIQUE_SECTIONS]) {
   static const uint8_t cast[] = {
     WORD(SHOCK),WORD(PROJECTILE),WORD(BARRAGE),WORD(FLARE),WORD(KAME),
     WORD(PROJECTILE),WORD(BARRAGE),WORD(SHARED_CAST),WORD(NEXT_BEAM),WORD(SHARED_CAST),
-    WORD(PROJECTILE),WORD(PROJECTILE),WORD(BARRAGE),WORD(PROJECTILE),WORD(SOFUTO_CAST),WORD(BARRAGE)
+    WORD(0x9d03),WORD(PROJECTILE),WORD(0x9e81),WORD(PROJECTILE),WORD(BARRAGE),
+    WORD(PROJECTILE),WORD(SOFUTO_CAST),WORD(BARRAGE)
   };
   static const uint8_t receive[] = {
     WORD(PROJECTILE_TARGET),WORD(PROJECTILE_TARGET),WORD(BARRAGE_TARGET),WORD(FLARE_TARGET),
     WORD(BEAM_TARGET),WORD(PROJECTILE_TARGET),WORD(BARRAGE_TARGET),WORD(PROJECTILE_TARGET),
-    WORD(BEAM_TARGET),WORD(ALTERNATE_TARGET),WORD(PROJECTILE_TARGET),WORD(PROJECTILE_TARGET),
+    WORD(BEAM_TARGET),WORD(ALTERNATE_TARGET),WORD(0x9e80),WORD(PROJECTILE_TARGET),
+    WORD(0x9ee3),WORD(PROJECTILE_TARGET),
     WORD(BARRAGE_TARGET),WORD(PROJECTILE_TARGET),WORD(PROJECTILE_TARGET),WORD(0xa477)
   };
   /* Action $49 branches away after the cast and uses its own target. */
   static const struct { unsigned action, count; } groups[] = {
-    {0x20,10}, {0x2b,1}, {0x2d,2}, {0x38,1}, {0x45,1}, {0x49,1}
+    {0x20,15}, {0x38,1}, {0x45,1}, {0x49,1}
   };
   enum { GROUPS = sizeof groups / sizeof groups[0] };
   unsigned offset = 0;

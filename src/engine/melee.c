@@ -3172,6 +3172,37 @@ bool draw_solar_flare(uint8_t screen[][256][3], const TextFont *font, const Mele
   return tick != FLARE_RESULT || status_portraits(screen,scene);
 }
 
+/* First to second form. Each growth stage flickers between the
+ * previous and next drawings four times before holding the new one. */
+AwakeningPose frieza_growth(unsigned stage, unsigned cut) {
+  if(stage >= FRIEZA_STAGES || cut >= FRIEZA_STAGE_CUTS) return (AwakeningPose){0};
+  unsigned current = 36+stage;
+  unsigned previous = stage ? current-1 : 28;
+  return (AwakeningPose){F_FRIEZA1,cut%2 ? previous : current,
+                         cut+1 == FRIEZA_STAGE_CUTS ? 30 : 5};
+}
+
+/* The FORM command swaps the graphics, leaving the encounter stats
+ * alone. Alternate the two sheets four times before settling. */
+unsigned zarbon_form(unsigned tick) {
+  if(tick < ZARBON_WINDUP) return F_ZARBON;
+  unsigned step = (tick-ZARBON_WINDUP)/FORM_INTERVAL;
+  return step >= ZARBON_SWITCHES || step%2 ? F_ZARBONCHANGED : F_ZARBON;
+}
+
+bool draw_zarbon_change(uint8_t screen[][256][3], const TextFont *font, const BattleImage *backdrop,
+                        unsigned page, unsigned tick) {
+  if(!screen || !font || !backdrop || tick >= ZARBON_FRAMES) return false;
+  memset(screen[0],0,sizeof screen[0]);
+  if(page || tick >= ZARBON_WINDUP) {
+    for(unsigned y = 1; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++)
+        color_pixel(screen[y][x],backdrop->color[y-1][x]);
+  } else if(!vertical_lines(screen,10*tick,(tick%8)>=4)) return false;
+  if(!paint_pose(screen,zarbon_form(tick),PALM_READY,128,96,true,false,false,15)) return false;
+  return draw_zarbon_panel(screen,font,page);
+}
+
 /* Shōgekiha clears the battlefield while loading the speed lines.
  * The scroll pauses for one frame before Goku extends his palm. */
 bool draw_shockwave(uint8_t screen[][256][3], const TextFont *font, LandingStage stage,

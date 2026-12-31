@@ -187,6 +187,19 @@ bool draw_awakening(uint8_t screen[][256][3], const ChaseTiles *tiles, const Lan
 bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
                        const LandingTiles *landing, const TextFont *font, LandingStage stage,
                        bool grounded, AttackPanel panel, unsigned tick, bool clearText, unsigned offset);
+/* $05:903F selects this speech before action $2A. The two text pages
+ * precede the timed part of the scene and wait for confirmation. */
+enum {
+  ZARBON_WINDUP = 60, FORM_INTERVAL = 5,
+  ZARBON_SWITCHES = 5, FORM_HOLD = 60,
+  ZARBON_FRAMES = ZARBON_WINDUP + FORM_INTERVAL*ZARBON_SWITCHES + FORM_HOLD,
+  FRIEZA_STAGES = 4, FRIEZA_STAGE_CUTS = 9
+};
+AwakeningPose frieza_growth(unsigned stage, unsigned cut);
+unsigned zarbon_form(unsigned tick);
+bool draw_zarbon_change(uint8_t screen[][256][3], const TextFont *font, const BattleImage *backdrop,
+                        unsigned page, unsigned tick);
+
 /* Moves $08 and $0A share a cast. Alternate records can reuse an
  * actor's artwork without inheriting a fighter-specific entrance. */
 typedef enum {

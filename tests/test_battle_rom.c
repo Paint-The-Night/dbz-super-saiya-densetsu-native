@@ -2985,6 +2985,74 @@ static void check_held_pose(unsigned action, unsigned actor, unsigned cursor,
   }
 }
 
+static void test_double_pass(void) {
+  for(unsigned side = 0; side < 2; side++) {
+    memset(ram,0,sizeof ram);
+    ram[0x14c2] = side;
+    unsigned actor = side ? 0x1440 : 0x1400;
+    unsigned target = side ? 0x1400 : 0x1440;
+    CHECK(actor_command(0x2c,actor,16) == 17 && ram[0x15e8] == 2);
+    CHECK(actor_command(0x2c,actor,38) == 40 && inspectCue == CUE_RUSH);
+    for(unsigned hit = 0; hit < 2; hit++) {
+      ram[0x14cc] = hit;
+      for(unsigned grade = 0; grade <= 4; grade++) {
+        ram[0x14cd] = grade;
+        CHECK(actor_command(0x2c,actor,64) == (hit ? 85 : 69));
+        CHECK(actor_command(0x2c,target,23) == (hit ? 36 : 28));
+      }
+    }
+    ram[actor+1] = F_TENNENMAN;
+    CHECK(actor_command(0x2c,target,38) == 44);
+    ram[actor+1] = F_SAIBAMAN;
+    CHECK(actor_command(0x2c,target,38) == 41);
+  }
+}
+
+static void test_form_changes(void) {
+  unsigned actor = 0x1440;
+  memset(ram,0,sizeof ram);
+  ram[0x14c2] = 1;
+  ram[actor+1] = F_ZARBON;
+  ram[actor+0x34] = SHEET_ZARBON;
+  CHECK(actor_command(0x2a,actor,11) == 14);
+  CHECK(actor_command(0x2a,actor,14) == 17);
+  check_held_pose(0x2a,actor,23,ZARBON_WINDUP,PALM_READY);
+  CHECK(actor_command(0x2a,actor,33) == 35 && inspectCue == CUE_FORM_CHANGE);
+  CHECK(actor_command(0x2a,actor,37) == 39 && inspectCue == CUE_FORM_CHANGE);
+  unsigned cursor = 35;
+  for(unsigned tick = ZARBON_WINDUP; tick < ZARBON_FRAMES-FORM_HOLD; tick++) {
+    unsigned next = actor_command(0x2a,actor,cursor);
+    if(next != cursor) {
+      if(next == 37) next = 39; /* second sound */
+      cursor = actor_command(0x2a,actor,next);
+      CHECK(ram[actor+1] == F_ZARBON);
+      CHECK(ram[actor+0x20] == zarbon_form(tick+1));
+      CHECK(ram[actor+0x34] == fighter_sprites[zarbon_form(tick+1)].sheet);
+    }
+  }
+  CHECK(cursor == 57 && zarbon_form(ZARBON_FRAMES-1) == F_ZARBONCHANGED);
+
+  ram[actor+1] = F_FRIEZA1;
+  ram[actor+0x34] = SHEET_FRIEZA1;
+  CHECK(actor_command(0x2a,actor,11) == 64);
+  cursor = 98;
+  for(unsigned stage = 0; stage < FRIEZA_STAGES; stage++) {
+    for(unsigned cut = 0; cut < FRIEZA_STAGE_CUTS; cut++) {
+      AwakeningPose pose = frieza_growth(stage,cut);
+      check_held_pose(0x2a,actor,cursor,pose.frames,pose.pose);
+      cursor += 3;
+    }
+  }
+  CHECK(cursor == 206);
+  CHECK(actor_command(0x2a,actor,212) == 214 && ram[actor+0x20] == F_FRIEZA2);
+  ram[actor+1] = F_FRIEZA3;
+  ram[actor+0x34] = SHEET_FRIEZA3;
+  CHECK(actor_command(0x2a,actor,11) == 14);
+  CHECK(actor_command(0x2a,actor,14) == 61);
+  CHECK(actor_command(0x2a,actor,61) == 226);
+  CHECK(actor_command(0x2a,actor,373) == 375 && ram[actor+0x20] == F_FRIEZA4);
+}
+
 static void test_projectile_casts(void) {
   /* Follow the selector and its long jumps until the first frame
    * command. Check even mismatched records and sheets so that either
@@ -5337,6 +5405,8 @@ int main(int argc, char **argv) {
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets));
   test_power_cards();
+  test_double_pass();
+  test_form_changes();
   test_projectile_casts();
   test_barrage_scripts();
   test_technique_scripts();
