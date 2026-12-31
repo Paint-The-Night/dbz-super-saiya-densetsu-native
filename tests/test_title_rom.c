@@ -1,4 +1,5 @@
-/* Compare Continue through the return to Kame House with Rev 1. */
+/* Compare Continue and the game-over scene with Rev 1. */
+#include "engine/roster.h"
 #include "field_game.h"
 #include "rom.h"
 #include "snes.h"
@@ -85,6 +86,22 @@ static void check_deal(const PlayerHand *hand, const uint8_t *ram) {
   }
 }
 
+static void compare_screen(Snes *snes, FieldScreen screen, unsigned frame) {
+  static uint8_t pixels[512*480*4];
+  snes_setPixels(snes,pixels);
+  for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+    for(unsigned x = 0; x < FIELD_WIDTH; x++) {
+      const uint8_t *p = pixels+8*(512*y+x);
+      for(unsigned c = 0; c < 3; c++) {
+        if(screen[y][x][c] != p[3-c]) {
+          fprintf(stderr,"Frame %u at (%u,%u), channel %u: C %u, ROM %u\n",
+                  frame,x,y,c,screen[y][x][c],p[3-c]);
+          exit(1);
+        }
+      }
+    }
+}
+
 static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   bool flying = route == CRUISE || route == BOOST;
   bool boost = route == BOOST;
@@ -93,7 +110,6 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   CHECK(rom && snes && snes_loadRom(snes,rom,size));
   static FieldGame game;
   static FieldScreen screen;
-  static uint8_t pixels[512*480*4];
   Battery battery = {0};
   CHECK(start_field_game(&game));
   bool radar = route == KEEP_RADAR;
@@ -264,27 +280,90 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
       CHECK(load_field(&game,&battery,0));
     }
     CHECK(render_field_game(&game,screen));
-    snes_setPixels(snes,pixels);
-    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
-      for(unsigned x = 0; x < FIELD_WIDTH; x++) {
-        const uint8_t *p = pixels+8*(512*y+x);
-        for(unsigned c = 0; c < 3; c++) {
-          if(screen[y][x][c] != p[3-c]) {
-            fprintf(stderr,"Frame %u at (%u,%u), channel %u: C %u, ROM %u\n",
-                    frame,x,y,c,screen[y][x][c],p[3-c]);
-            exit(1);
-          }
-        }
-      }
+    compare_screen(snes,screen,frame);
   }
+  snes_free(snes);
+}
+
+/* Turn the opening battle in victory.inputs into a loss without
+ * skipping the original battle result, fade or scene dispatcher. */
+static void compare_game_over(const uint8_t *rom, size_t size, const char *path) {
+  static FieldGame game;
+  static FieldScreen screen;
+  static unsigned buttons[7000];
+  FILE *input = fopen(path,"r");
+  CHECK(input);
+  char line[128];
+  unsigned start, duration, mask;
+  while(fgets(line,sizeof line,input)) {
+    if(line[0] == '#') continue;
+    CHECK(sscanf(line,"%u %u %x",&start,&duration,&mask) == 3);
+    CHECK(start < 7000 && duration <= 7000-start);
+    for(unsigned i = 0; i < duration; i++) buttons[start+i] = mask;
+  }
+  fclose(input);
+  Snes *snes = snes_init();
+  CHECK(snes && snes_loadRom(snes,rom,size));
+  unsigned first = 0;
+  for(unsigned frame = 0; frame < 7000; frame++) {
+    for(unsigned i = 0; i < 12; i++) snes_setButtonState(snes,1,i,(buttons[frame]>>i)&1);
+    uint8_t *ram = snes->ram;
+    if(frame == 3860) {
+      /* Both heroes have one HP. Raise the enemy's HP and battle power. */
+      ram[0xb03] = ram[0xb23] = 1;
+      ram[0xb04] = ram[0xb24] = 0;
+      ram[0xe03] = ram[0xe04] = 0x3f;
+      ram[0xe07] = ram[0xe08] = 0xff;
+    }
+    snes_runFrame(snes);
+    int16_t samples[534*2];
+    snes_setSamples(snes,samples,533);
+    if(!first && frame > 3860 && (ram[0x24]&127) == 13) first = frame+120;
+    if(first && frame == first-60) break;
+  }
+  CHECK(first);
+  /* Reuse the same loss and random stream for all six animation
+   * variants. Only the selector at $82 changes on the cartridge. */
+  int length = snes_saveState(snes,NULL);
+  uint8_t *state = malloc(length);
+  CHECK(state && snes_saveState(snes,state) == length);
+  static const unsigned villains[] = {
+    F_VEGETA, F_VEGETA75, F_FRIEZA1, F_FRIEZA2, F_FRIEZA3, F_FRIEZA4
+  };
+  for(unsigned variant = 0; variant < 6; variant++) {
+    CHECK(snes_loadState(snes,state,length));
+    CHECK(!snes->ram[0x82]);
+    snes->ram[0x82] = variant;
+    CHECK(start_field_game(&game));
+    game.battle.rng.first = 0x2a27;
+    game.objects.map = variant ? 9 : 0;
+    game.battle.encounter.enemies.slots[0].type = villains[variant];
+    CHECK(begin_game_over(&game));
+    for(int frame = -59; frame < 831; frame++) {
+      snes_runFrame(snes);
+      int16_t samples[534*2];
+      snes_setSamples(snes,samples,533);
+      if(frame < 0) continue;
+      if(frame) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+      CHECK(render_field_game(&game,screen));
+      compare_screen(snes,screen,frame);
+    }
+    printf("Matched 831 game-over frames for fighter %u.\n",villains[variant]);
+  }
+  free(state);
   snes_free(snes);
 }
 
 int main(int argc, char **argv) {
   size_t size;
-  CHECK(argc == 2);
+  CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3) {
+    compare_game_over(rom,size,argv[2]);
+    free(rom);
+    return 0;
+  }
   for(Route r = ATTACK_UP; r <= REDEAL_LATE; r++) compare_continue(rom,size,r);
   puts("Matched hand boosts, swap, cancellation, warning and two redeals from shared starting seeds.");
   compare_continue(rom,size,RESTORE_KI);

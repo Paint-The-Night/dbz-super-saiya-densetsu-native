@@ -19,6 +19,7 @@ static Track soundtrack(const FieldGame *game) {
       /* The music stops before the last columns disappear. */
       if(game->openingTick >= 3312) return (Track){0};
       return (Track){FIELD_BANK,1};
+    case GAME_OVER: return (Track){FIELD_BANK,6};
     case CLOUD_FLIGHT: case TITLE_SCREEN: return (Track){FIELD_BANK,1};
     case RADITZ_ARRIVES: case OPENING_STORY: case RADITZ_DEPARTS:
       return (Track){FIELD_BANK,2};

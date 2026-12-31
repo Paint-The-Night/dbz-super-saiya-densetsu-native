@@ -3,6 +3,7 @@
 #include "engine/title.h"
 #include "engine/sprites.h"
 #include "engine/random.h"
+#include "engine/scenery.h"
 #include "nimbus_art.inc"
 #include <string.h>
 
@@ -81,9 +82,129 @@ static void choose_start(FieldGame *game, FieldControls controls) {
   }
 }
 
+/* $00:9535 and $02:D9D9 choose the villain before title setup clears
+ * the encounter. The gravity room always uses first-form Frieza. */
+static unsigned defeat_fighter(const FieldGame *game) {
+  if(game->training.travelMode & 16) return F_FRIEZA1;
+  unsigned map = game->objects.map;
+  if((unsigned)game->building < BUILDING_COUNT) map = scenery_records[game->building].returnMap;
+  BattleField field = map < MAP_COUNT ? battleFields[map] : NO_FIELD;
+  if(field != NAMEK_FIELD && field != NAMEK_INTERIOR) return F_VEGETA;
+  switch(game->battle.encounter.enemies.slots[0].type) {
+    case F_VEGETA75: return F_VEGETA75;
+    case F_FRIEZA2: return F_FRIEZA2;
+    case F_FRIEZA3: case F_FRIEZA100: return F_FRIEZA3;
+    case F_FRIEZA4: case F_FRIEZA104: return F_FRIEZA4;
+    default: return F_FRIEZA1;
+  }
+}
+
+enum {
+  LAST_STREAKS = 385, ZOOM_START = 465, CLOSE_UP = ZOOM_START+192,
+  LETTERS_START = 681, LETTERS_SETTLED = LETTERS_START+43
+};
+
+/* Pose changes consume an extra display frame apiece. The counter
+ * also stops while the close-up is loaded and for 65 blank frames. */
+static unsigned approach_tick(unsigned frame) {
+  return frame - (frame >= 145) - (frame >= 226);
+}
+
+/* $00:ABB5. Five stars start four frames apart. Each spends twelve
+ * frames moving inward and twelve hidden before picking a new angle. */
+static void advance_sparks(FieldGame *game, unsigned tick) {
+  for(unsigned i = 0; i < 5; i++) {
+    if(tick == 0) game->defeat.spark[i].age = 12+2*i;
+    unsigned age = game->defeat.spark[i].age;
+    if(!(tick&1)) {
+      if(++age == 24 || age == 12) {
+        age = 0;
+        game->defeat.spark[i].radius = 128;
+        game->defeat.spark[i].angle = next_random(&game->defeat.seed);
+      }
+      game->defeat.spark[i].age = age;
+    }
+    if(age < 12 && game->defeat.spark[i].radius)
+      game->defeat.spark[i].radius -= 8;
+  }
+}
+
+static bool large_frieza(unsigned fighter) {
+  return fighter == F_FRIEZA2 || fighter == F_FRIEZA3;
+}
+
+static void advance_defeat(FieldGame *game) {
+  unsigned frame = game->openingTick;
+  /* The two largest forms need an extra frame for the turn and
+   * two more for the close-up upload. The stars pause with the pose. */
+  if(large_frieza(game->defeat.fighter)) {
+    if(frame == 145) game->defeat.uploadWait = 1;
+    if(frame == LAST_STREAKS+1) game->defeat.uploadWait = 2;
+  }
+  if(frame >= LETTERS_START) {
+    game->defeat.scale = frame >= LETTERS_SETTLED ? 258 : (frame-LETTERS_START)*6;
+    if(frame >= LETTERS_START+2) advance_sparks(game,frame-LETTERS_START-2);
+  } else if(frame >= ZOOM_START) {
+    if(frame > ZOOM_START && frame < CLOSE_UP)
+      advance_sparks(game,frame-ZOOM_START-1);
+    int scale = game->defeat.scale;
+    if(frame == ZOOM_START) game->defeat.scale = 16384;
+    else if(frame > ZOOM_START+64)
+      game->defeat.scale = scale <= 256 ? 256 : scale-(scale>>5)-4;
+  } else if(frame <= LAST_STREAKS+1 && frame != 145 && frame != 226) {
+    unsigned tick = approach_tick(frame)-1;
+    for(int i = 15; i >= 0; i--) {
+      unsigned speed = 2+(2*i)%8;
+      if(tick >= 256) speed *= 8;
+      unsigned x = game->defeat.x[i]+(speed+tick%4)/4;
+      game->defeat.x[i] = x;
+      if(x >= 256) game->defeat.y[i] = next_random(&game->defeat.seed);
+    }
+    int center = game->defeat.centerX;
+    if(tick >= 128 && center >= -64) {
+      int distance = tick < 224 ? center-128 : 128-center;
+      if(distance || tick >= 224)
+        game->defeat.centerX -= 2*((distance/4+1+(int)(tick%4))/4);
+    }
+  }
+}
+
+bool begin_game_over(FieldGame *game) {
+  unsigned fighter = defeat_fighter(game);
+  uint16_t seed = game->battle.rng.first;
+  if(!start_title(game)) return false;
+  game->opening = GAME_OVER;
+  game->defeat.fighter = fighter;
+  game->defeat.centerX = 320;
+  for(int i = 15; i >= 0; i--) {
+    game->defeat.y[i] = next_random(&seed);
+    game->defeat.x[i] = next_random(&seed);
+  }
+  game->defeat.seed = seed;
+  /* The smaller first-form pose is ready one frame earlier. */
+  if(fighter == F_FRIEZA1) {
+    game->openingTick = 1;
+    advance_defeat(game);
+  }
+  return true;
+}
+
 void step_opening(FieldGame *game, FieldControls controls) {
   if(game->titleMenu.active) {
     choose_start(game,controls);
+    return;
+  }
+  if(game->opening == GAME_OVER) {
+    if(controls.interact || controls.menu || controls.leave) {
+      game->opening = TITLE_SCREEN;
+      game->openingTick = 0;
+    } else if(game->defeat.uploadWait) {
+      game->defeat.uploadWait--;
+    } else {
+      if(game->openingTick == LETTERS_SETTLED+24) game->openingTick -= 24;
+      game->openingTick++;
+      advance_defeat(game);
+    }
     return;
   }
   if(controls.leave) {
@@ -136,7 +257,7 @@ void step_opening(FieldGame *game, FieldControls controls) {
     case RADITZ_DEPARTS:
       if(controls.interact || game->openingTick >= DURATION(departure)) game->opening = PLAYING;
       break;
-    case PLAYING: break;
+    case GAME_OVER: case PLAYING: break;
   }
 }
 
@@ -248,6 +369,82 @@ static void project_row(FieldScreen screen, int y, int scale, int tilt, int h, i
     char ink = art[(w/256)*(width+1)+u/256];
     if(ink != '.') color_pixel(screen[y][x],colors[ink-'A']);
   }
+}
+
+#include "defeat_art.inc"
+
+static int sine(unsigned angle);
+
+static void paint_star(FieldScreen screen, int x, int y, unsigned tile) {
+  if(y >= 4 && y < 244)
+    paint_strip(screen,x-4,y-3,8,8,(const char *)stars[tile],defeatStarColors);
+}
+
+static bool render_defeat(const FieldGame *game, FieldScreen screen) {
+  memset(screen,0,sizeof(FieldScreen));
+  unsigned frame = game->openingTick;
+  unsigned fighter = game->defeat.fighter;
+  if(frame < ZOOM_START) {
+    if(!frame || frame > LAST_STREAKS) return true;
+    for(int i = 0; i < 16; i++)
+      paint_star(screen,game->defeat.x[i],game->defeat.y[i],i%6);
+    unsigned tick = approach_tick(frame)-1;
+    if(frame == LAST_STREAKS) {
+      /* The last frame is cut short when the graphics upload begins. */
+      unsigned blank = large_frieza(fighter) ? 91 : fighter == F_FRIEZA4 ? 82 : 78;
+      memset(screen[blank],0,(FIELD_HEIGHT-blank)*sizeof screen[0]);
+      return true;
+    }
+    if(tick < 128) return true;
+    unsigned slot = tick >= 144 && tick < 224 ? 9 : 2;
+    bool flip = tick < 176 || tick >= 208;
+    FighterSprite sprite = fighter_sprites[fighter];
+    const PoseLayout *layout = fighter_pose_layout(sprite.sheet,slot);
+    SpriteTile tiles[MAX_POSE_TILES];
+    unsigned count = read_fighter_pose(sprite.sheet,slot,tiles,MAX_POSE_TILES);
+    /* Vegeta's approach loads 17 tiles but displays only the first 14. */
+    if(!layout || count < layout->count) return false;
+    for(unsigned i = 0; i < layout->count; i++) {
+      if(pose_tile(layout,i) >= count) return false;
+      PoseOffset offset = layout->tiles[i];
+      int left = game->defeat.centerX+(flip ? -8-offset.x : offset.x);
+      int top = 129+offset.y;
+      for(int y = 0; y < 8; y++) {
+        if(top+y < 1 || top+y >= FIELD_HEIGHT) continue;
+        for(int x = 0; x < 8; x++) {
+          unsigned ink = tiles[pose_tile(layout,i)][y][flip ? 7-x : x];
+          if(ink && left+x >= 0 && left+x < FIELD_WIDTH)
+            color_pixel(screen[top+y][left+x],fighter_colors[sprite.colors][ink]);
+        }
+      }
+    }
+    return true;
+  }
+  if((frame > ZOOM_START && frame < CLOSE_UP) || frame >= LETTERS_START+2) {
+    for(int i = 4; i >= 0; i--) {
+      unsigned age = game->defeat.spark[i].age;
+      if(age >= 6) continue;
+      int radius = game->defeat.spark[i].radius;
+      unsigned angle = game->defeat.spark[i].angle;
+      paint_star(screen,128+radius*sine(angle)/256,120+radius*sine(angle+64)/256,age);
+    }
+  }
+  const FlightStyle *style = &flightStyles[battle_flyer(fighter)];
+  const FlightDrawing *art = &flightDrawings[style->drawing];
+  int scale = game->defeat.scale;
+  /* The drawing switches from the scaling background to stationary
+   * sprites while the same plane is reused for the lettering. */
+  if(frame >= CLOSE_UP)
+    paint_strip(screen,art->left,art->top,art->width,art->height,art->pixels,style->colors+1);
+  else
+    for(int y = 1; y < FIELD_HEIGHT; y++)
+      project_row(screen,y,scale,0,-128,-120,128-art->left,120-art->top,
+                  art->width,art->height,art->pixels,style->colors+1);
+  if(frame >= LETTERS_START && scale)
+    for(int y = 1; y < FIELD_HEIGHT; y++)
+      project_row(screen,y,scale,0,-128,-120,128-16,120-64,224,120,
+                  (const char *)defeatLetters,defeatLettersColors);
+  return true;
 }
 
 static void fly_in(FieldScreen screen, Flyer id, FlightPose pose) {
@@ -566,6 +763,7 @@ bool render_opening(const FieldGame *game, FieldScreen screen) {
     20083,17969,15855,17969,20081,22193,24241,26355,28469,30583,32697,30583,28469
   };
   unsigned tick = game->openingTick;
+  if(game->opening == GAME_OVER) return render_defeat(game,screen);
   if(game->opening == TITLE_RECAP) return render_recap(&game->recap,screen,tick);
   bool logoScene = game->opening == TITLE_SCREEN || game->opening == CLOUD_FLIGHT;
   unsigned background = logoScene ? 31744 : 30583;

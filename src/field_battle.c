@@ -757,7 +757,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       return refresh_walkers(&game->objects, -1, game->flags) && start_field_battle(game, group);
     }
     if(battle->phase == DEFEAT && game->event.active && game->event.cursor.event == 69)
-      return start_title(game);
+      return begin_game_over(game);
     if(game->event.active && (game->event.cursor.event == 4 || game->event.cursor.event == 67 ||
                               game->event.cursor.event == 76 || game->event.cursor.event == 73 ||
                               game->event.cursor.event == 69)) {
@@ -772,7 +772,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       return finish_temporary_battle(battle, &b->party, &b->rules.deck, &b->rng, game->tick) &&
              resolve_story_battle(&game->event.cursor, won);
     }
-    if(battle->phase == DEFEAT) return start_title(game);
+    if(battle->phase == DEFEAT) return begin_game_over(game);
     BattlePhase outcome = battle->phase;
     /* Scripts with temporary parties return above. Standard story
      * victories use the same reward routine as random encounters. */

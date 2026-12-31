@@ -3190,7 +3190,7 @@ static void test_exploding_chests(void) {
     }
     CHECK(names == (n == 1 || n == 2) && !game.event.active);
     if(n == 2) {
-      CHECK(game.opening == CLOUD_FLIGHT && game.objects.map == 0);
+      CHECK(game.opening == GAME_OVER && game.objects.map == 0);
       continue;
     }
     CHECK(load_saved_map(&game,(Arrival){map,at,FACE_UP}));
@@ -3526,6 +3526,46 @@ static void test_hand_items(void) {
   }
 }
 
+static void test_game_over(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  static char hashes[831*64+1];
+  char digest[65];
+  FieldControls idle = {.direction=FACE_NONE};
+  CHECK(start_field_game(&game));
+  /* Rev 1 battle loss, from the first black frame before the stars
+   * through the looping sign. Seed immediately before the 32 draws. */
+  game.battle.rng.first = 0x2a27;
+  CHECK(begin_game_over(&game) && game.defeat.fighter == F_VEGETA);
+  for(unsigned i = 0; i < 831; i++) {
+    CHECK(game.opening == GAME_OVER && render_field_game(&game,screen));
+    dbz_sha256(&screen[0][0][0],sizeof screen,hashes+64*i);
+    CHECK(step_field_game(&game,idle));
+  }
+  dbz_sha256((uint8_t *)hashes,sizeof hashes-1,digest);
+  CHECK(!strcmp(digest,"0b057a9dc1901ee44730ca2fb77ee89ff80f60ae50c67e5fa1bf5b0eca959df6"));
+  CHECK(step_field_game(&game,(FieldControls){.menu=true,.direction=FACE_NONE}));
+  CHECK(game.opening == TITLE_SCREEN && !game.openingTick);
+
+  static const struct { unsigned foe, drawing; } variants[] = {
+    {F_VEGETA75,F_VEGETA75}, {F_FRIEZA1,F_FRIEZA1}, {F_FRIEZA2,F_FRIEZA2},
+    {F_FRIEZA3,F_FRIEZA3}, {F_FRIEZA4,F_FRIEZA4}, {F_FRIEZA99,F_FRIEZA1},
+    {F_FRIEZA100,F_FRIEZA3}, {F_FRIEZA104,F_FRIEZA4}, {F_RADITZ,F_FRIEZA1}
+  };
+  for(unsigned i = 0; i < sizeof variants/sizeof *variants; i++) {
+    game.objects.map = 9;
+    game.battle.encounter.enemies.slots[0].type = variants[i].foe;
+    CHECK(begin_game_over(&game) && game.defeat.fighter == variants[i].drawing);
+    for(unsigned tick = 1; tick <= 730; tick++) {
+      CHECK(step_field_game(&game,idle));
+      if(tick == 140 || tick == 180 || tick == 640 || tick == 730)
+        CHECK(render_field_game(&game,screen));
+    }
+  }
+  game.training.travelMode = 16;
+  CHECK(begin_game_over(&game) && game.defeat.fighter == F_FRIEZA1);
+}
+
 static void test_required_fighter(void) {
   static FieldGame game;
   Battery battery = {0};
@@ -3566,7 +3606,7 @@ static void test_required_fighter(void) {
     CHECK(b->phase == (scene == 3 ? TAKING_TURNS : DEFEAT));
     if(scene == 0) {
       for(unsigned i = 0; i < 20 && b->phase != NO_BATTLE; i++) CHECK(step_field_game(&game,next));
-      CHECK(game.opening == CLOUD_FLIGHT && !game.event.active && !game.training.trainingMatch);
+      CHECK(game.opening == GAME_OVER && !game.event.active && !game.training.trainingMatch);
       CHECK(step_field_game(&game,next) && game.opening == TITLE_SCREEN);
       FieldControls idle = {.direction=FACE_NONE};
       for(unsigned i = 0; i < 146; i++) CHECK(step_field_game(&game,idle));
@@ -7613,7 +7653,7 @@ static void test_field_battles(void) {
       bool lost = fight->phase == DEFEAT;
       CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
       if(lost) {
-        CHECK(game.opening == CLOUD_FLIGHT);
+        CHECK(game.opening == GAME_OVER);
         CHECK(start_field_game(&game));
       }
     }
@@ -7746,6 +7786,7 @@ int main(void) {
   test_field_scenery();
   test_field_battles();
   test_hand_items();
+  test_game_over();
   test_required_fighter();
   test_awakening_speech();
   test_frog_card();

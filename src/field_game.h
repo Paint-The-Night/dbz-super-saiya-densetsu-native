@@ -248,7 +248,13 @@ typedef struct {
   uint8_t flags[STORY_BYTES], signalTimer;
   Recap recap;
   uint16_t cloudSeed;
-  enum { PLAYING, CLOUD_FLIGHT, TITLE_SCREEN, TITLE_RECAP, RADITZ_ARRIVES, OPENING_STORY, RADITZ_DEPARTS } opening;
+  struct {
+    uint8_t fighter, uploadWait, x[16], y[16];
+    uint16_t seed;
+    int centerX, scale;
+    struct { uint8_t age, radius, angle; } spark[5];
+  } defeat;
+  enum { PLAYING, CLOUD_FLIGHT, TITLE_SCREEN, TITLE_RECAP, RADITZ_ARRIVES, OPENING_STORY, RADITZ_DEPARTS, GAME_OVER } opening;
   LoadMenu loadMenu;
   struct {
     bool active, resume, moving;
@@ -309,6 +315,7 @@ void open_load_menu(FieldGame *game, const Battery *battery);
 bool step_load_menu(FieldGame *game, FieldControls controls);
 bool step_field_game(FieldGame *game, FieldControls controls);
 bool start_title(FieldGame *game);
+bool begin_game_over(FieldGame *game);
 void step_opening(FieldGame *game, FieldControls controls);
 enum { FOLLOW_UP_FRAMES = 86, BEAM_TO_CLOSE_UP = 16 };
 bool render_beam_follow_up(FieldScreen screen, Flyer id, unsigned remaining);

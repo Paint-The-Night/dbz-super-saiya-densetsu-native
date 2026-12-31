@@ -711,7 +711,7 @@ static bool step_field_event(FieldGame *game) {
       return dialogue_insert(&talk->inserts[5], &talk->names[0], event->cursor.inserts[0]) &&
              show_page(game);
     }
-    if(!event->damage.active && event->damage.gameOver) return start_title(game);
+    if(!event->damage.active && event->damage.gameOver) return begin_game_over(game);
     return true;
   }
   StoryProgram program = story_program(&rev1_story);

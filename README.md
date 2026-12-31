@@ -222,8 +222,9 @@ about 2.7 seconds before the map fades in. X skips the wait. Release
 and press a direction again to resume flight.
 Keep Goku and Piccolo alive on the opening map and in the Earth cave.
 If either falls, the battle ends even if the other can still fight.
-After a game over, press Z to return to the opening flight and Z again
-to skip to the title. You can choose Continue if you have a save.
+After a loss, watch Vegeta or Frieza fly past the stars and zoom into
+view. Press Z to skip the animation or leave the GAME OVER screen.
+At the title, choose Continue if you have a save.
 
 Two openings northwest of the shop lead into the same cave. Land and
 walk up from (856, 880) or down from (800, 784). To return, reverse

@@ -2922,12 +2922,31 @@ four face buttons. The host accepts one press per frame at 60 Hz.
 The English menu and progress bar are temporary. The original Ki
 animations and backdrop are still missing. The ROM test for building
 8 follows a fallen Piccolo through result $81, state 13 and the reset
-branch at $00:9535. The field player returns to the opening flight.
-It skips the game-over presentation at $00:A568. The cartridge source
-includes that animation in `title.s`. The field test continues from the
-title through slot selection, checks the saved credit balance and confirms
-Piccolo is alive again. The separate sparring event 4 returns to the field
-instead.
+branch at $00:9535. The separate sparring event 4 returns to the field.
+The field test skips the GAME OVER scene, continues from the title through
+slot selection, checks the saved credit balance and confirms Piccolo is
+alive again.
+
+The game-over scene at $00:A568 is in `cartridge/title.s` and
+`src/field_opening.c`. Before clearing the encounter, the player selects
+Vegeta on Earth, first-form Frieza in the gravity room, or the variant
+from $02:D9D9 on Namek. Six variants share the battle poses and the
+close-up drawings. Sixteen stars move horizontally during the approach.
+The background scales around (128,120) while five stars travel inward.
+The close-up then becomes a stationary sprite layer behind the expanding
+letters. The final scale holds at 258 while the stars continue to move.
+
+With DBZ_TEST_ROM configured, `game_over_equivalence` replays
+`tests/victory.inputs` with both heroes reduced to one HP and the enemy
+strengthened on frame 3860. The cartridge runs its normal loss handler.
+The test saves emulator state 60 frames into state 13. It replays from
+there for each of the six villains, changing only the selector at $82.
+Comparison starts 120 frames after state 13, with the portable renderer
+seeded at $2A27 just before the first star draw. It compares all 256 by
+240 RGB pixels on 831 consecutive frames per variant. The graphics
+upload blanks the last frame of the approach at scanline 78, 91 or 82
+depending on the fighter. The preceding battle fade and audio are
+outside this comparison. Separate field tests cover variant selection.
 
 The field route test places the player outside the door, walks to the
 counter and fixes the random streams before the conversation. It
