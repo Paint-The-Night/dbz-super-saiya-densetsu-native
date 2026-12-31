@@ -215,6 +215,18 @@ typedef struct {
 
 typedef enum { LIST_READY, DROP_CARD, KEEP_CARD, DISMISS_WARNING, CLOSE_ACTION, CLOSE_TARGET, DISMISS_NO_EFFECT, CLOSE_HAND, DISMISS_HAND_WARNING } InventoryRedraw;
 
+enum {
+  POD_WINDOW = 170, POD_OPENING = 180, POD_NEXT_PAGE = 5, POD_NEW_MESSAGE = 13,
+  POD_BLINK_PHASE = 3, POD_BLINK_PERIOD = 8, POD_EXIT_FRAMES = 149
+};
+typedef struct {
+  unsigned motion, pageAge, printStart, ready;
+  size_t offset;
+  bool clearEarly;
+  TextPage previous;
+  Portrait speaker;
+} PodScene;
+
 typedef struct {
   FieldEvent event;
   SoundCue soundCue;
@@ -325,7 +337,7 @@ typedef struct {
   Facing returnHeld;
   struct {
     bool active, narrating;
-    unsigned podFrame;
+    PodScene pods;
     unsigned index, line, directScene;
     Portrait kami, popo;
   } chapter;

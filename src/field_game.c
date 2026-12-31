@@ -252,6 +252,22 @@ static bool show_page(FieldGame *game) {
 
 static bool layout_page(FieldGame *game) {
   ConversationView *talk = &game->talk;
+  if(game->chapter.active && talk->cursor.script == 87) {
+    PodScene *pods = &game->chapter.pods;
+    pods->offset = talk->offset;
+    TextMessage message = talk->message;
+    if(pods->offset >= message.source.size) return false;
+    message.source.data += pods->offset;
+    message.source.size -= pods->offset;
+    TextPage page = {0};
+    unsigned duration = print_text_speed(&page,message,talk->inserts,UINT32_MAX,UINT32_MAX,game->messageSpeed);
+    if(!duration) return false;
+    /* The portrait upload costs one motion tick. Wait for the next
+     * eight-frame prompt update after printing the last character. */
+    pods->ready = pods->printStart+duration;
+    unsigned finished = pods->motion+pods->ready-1;
+    pods->ready += (POD_BLINK_PHASE-finished)%POD_BLINK_PERIOD;
+  }
   TextStatus status = layout_text(&talk->page, talk->message, &talk->offset, talk->inserts);
   if(status == TEXT_INVALID) return false;
   if(talk->cursor.bank >= 1 && talk->cursor.bank <= 4) {
@@ -444,7 +460,7 @@ static bool advance_chapter(FieldGame *game) {
   if(scene == 18 && script == 173 && (game->flags[0]&1)) script = 174;
   if(scene == 18 && script == 176 && !(game->flags[0]&128)) script = 0;
   if(script) {
-    if(scene == 2) game->chapter.podFrame = 0;
+    if(scene == 2) game->chapter.pods = (PodScene){.printStart=POD_OPENING};
     if(scene == 18) {
       game->tick = 0;
       if(script == 176 && !load_enemy_art(&game->battle.art[0], F_VEGETA80)) return false;
@@ -3567,14 +3583,38 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     game->event.intro.active = false;
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
+  /* After the last line the pods leave before narration resumes. */
+  if(game->chapter.active && game->talk.cursor.script == 87 && !game->talk.visible &&
+     !controls.interact && game->chapter.pods.pageAge+1 < POD_EXIT_FRAMES) {
+    game->chapter.pods.pageAge++;
+    game->chapter.pods.motion++;
+    return true;
+  }
+  if(game->chapter.active && game->talk.cursor.script == 87 && game->talk.visible) {
+    PodScene *pods = &game->chapter.pods;
+    ConversationView *talk = &game->talk;
+    if(controls.interact && pods->pageAge < pods->ready) {
+      /* A tap reveals the rest of this page. A second tap advances. */
+      pods->motion += pods->ready-pods->pageAge-(pods->pageAge+2 < pods->printStart);
+      pods->pageAge = pods->ready;
+      return true;
+    }
+    if(controls.interact) {
+      pods->previous = talk->page;
+      pods->speaker = talk->face;
+      pods->printStart = talk->more ? POD_NEXT_PAGE : POD_NEW_MESSAGE;
+      pods->pageAge = 0;
+      /* New messages clear the old text before loading the next face.
+       * Within a message the same happens if the cursor update is due. */
+      pods->clearEarly = !talk->more || pods->motion%POD_BLINK_PERIOD == 0;
+    } else pods->pageAge++;
+    if(pods->pageAge+2 != pods->printStart) pods->motion++;
+  }
   /* The first match samples the current stream at $02:D8A5 while
    * the arena loads. No frame waits occur during those transfers. */
   unsigned entry = game->event.trainingEntryFrame;
   if(game->event.cursor.event != 75 || entry < MATCH_LOAD_START || entry >= MATCH_LOAD_END)
     advance_wait(&game->battle.rng);
-  /* Switching dialogue pages holds the pod and star animation for one frame. */
-  if(game->chapter.active && game->talk.cursor.script == 87 && !controls.interact)
-    game->chapter.podFrame++;
   if(game->chapter.active && (game->talk.cursor.script == 88 || game->talk.cursor.script == 120 ||
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))

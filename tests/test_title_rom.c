@@ -755,9 +755,8 @@ static void prepare_rescue(FieldGame *game, bool rescued) {
   game->inventory.cards[1] = (SupportCard){KI_10_CARD,support_attributes[KI_10_CARD]};
 }
 
-/* Request scene 2 on the loaded field. Compare from the first completed
- * line through a full wrap of the slower star layer, then check the
- * remaining seven pages after the original text printer catches up. */
+/* Request scene 2 on the loaded field. Hold the first prompt through a
+ * full wrap of the slower stars, then read the other seven pages. */
 static void compare_pods(const uint8_t *rom, size_t size) {
   static FieldGame game;
   static FieldScreen screen;
@@ -767,8 +766,9 @@ static void compare_pods(const uint8_t *rom, size_t size) {
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
-  enum { FIRST_PROMPT = 1618, FIRST_PRESS = FIRST_PROMPT+1024+159, PAGE_TIME = 160 };
-  for(unsigned frame = 0; frame < FIRST_PRESS+7*PAGE_TIME; frame++) {
+  enum { FADE_START = 1414, FIRST_PROMPT = 1618, FIRST_PRESS = FIRST_PROMPT+1024+159, PAGE_TIME = 160 };
+  unsigned lastPress = FIRST_PRESS+7*PAGE_TIME;
+  for(unsigned frame = 0; frame <= lastPress+148; frame++) {
     if(frame == 1200) {
       snes->ram[0x121f] = 2;
       snes->ram[0x24] = 7;
@@ -782,17 +782,19 @@ static void compare_pods(const uint8_t *rom, size_t size) {
     snes_runFrame(snes);
     int16_t samples[1068];
     snes_setSamples(snes,samples,533);
-    if(frame < FIRST_PROMPT) continue;
-    if(frame == FIRST_PROMPT) {
+    if(frame < FADE_START) continue;
+    if(frame == FADE_START) {
       game.event.active = game.chapter.active = game.chapter.narrating = true;
       game.chapter.index = 1;
     }
     CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=advance}));
-    if(frame >= FIRST_PRESS && (frame-FIRST_PRESS)%PAGE_TIME < 100) continue;
-    CHECK(game.talk.visible && game.talk.cursor.script == 87 && snes->ram[0x72c] == 87);
+    CHECK(game.talk.visible == (frame < lastPress) && game.talk.cursor.script == 87);
+    if(frame >= FIRST_PROMPT) CHECK(snes->ram[0x72c] == 87);
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
   }
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+  CHECK(game.talk.visible && game.talk.cursor.script == 114);
   snes_free(snes);
 }
 
@@ -1232,7 +1234,7 @@ int main(int argc, char **argv) {
   if(argc == 3 && !strcmp(argv[2],"--pods")) {
     compare_pods(rom,size);
     free(rom);
-    puts("Matched both Saiyan pods and star layers through a full scroll cycle.");
+    puts("Matched both Saiyan pods from fade-in through all eight pages and departure.");
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--stats")) {

@@ -3135,10 +3135,13 @@ static void test_raditz_routes(void) {
     unsigned seen = 0;
     for(unsigned i = 0; i < 170 && game.event.active; i++) {
       bool reading = game.talk.visible;
-      CHECK(step_field_game(&game, reading ? confirm : wait) && render_field_game(&game, screen));
+      bool departing = !reading && game.talk.cursor.script == 87;
+      CHECK(step_field_game(&game, reading || departing ? confirm : wait) && render_field_game(&game, screen));
       if(!reading && game.talk.visible) {
         CHECK(seen < sizeof scripts / sizeof *scripts && game.talk.cursor.script == scripts[seen]);
         if(scripts[seen] == 87) {
+          CHECK(step_field_game(&game,confirm));
+          CHECK(game.talk.cursor.script == 87 && game.chapter.pods.pageAge == 204);
           check_screen(&game,"16c5cecce33ae503dece9c2c4a2c5848b7dbc084a92bdefc16d017ca38e99efa");
         }
         seen++;

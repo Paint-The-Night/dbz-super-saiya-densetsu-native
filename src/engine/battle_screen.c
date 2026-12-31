@@ -986,16 +986,14 @@ static unsigned star_color(uint8_t stars[27][8][8], unsigned x, unsigned y,
   return starColors[ink];
 }
 
-/* Scene 2. Both layers wrap at 256 pixels. At the first dialogue
- * pause the near layer has moved 101 pixels and the far layer 51. */
+/* Scene 2. Both layers wrap at 256 pixels. The distant layer
+ * starts half a step ahead of the nearer stars. */
 bool draw_pod_scene(uint8_t screen[][256][3], unsigned frame) {
   uint8_t stars[27][8][8];
   if(!load_strips(stars, 27, 16, starRows, 4)) return false;
-  unsigned near = 101 + (frame+1)/2, far = 51 + (frame+1)/4;
-  /* The prompt update leaves the first visible scanline blank. */
-  unsigned top = frame%8 == 0 ? 2 : 1;
-  memset(screen, 0, top*sizeof *screen);
-  for(unsigned y = top; y < 240; y++)
+  unsigned near = frame/2, far = (frame+2)/4;
+  memset(screen, 0, sizeof *screen);
+  for(unsigned y = 1; y < 240; y++)
     for(unsigned x = 0; x < 256; x++)
       color_pixel(screen[y][x], star_color(stars, (x-near)%256, (y-32)%256,
                                           (x-far)%256, (y+80)%256));

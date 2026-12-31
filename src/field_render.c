@@ -833,6 +833,84 @@ static void paint_introduction(FieldScreen screen, unsigned member, unsigned tic
   }
 }
 
+static void dim_screen(FieldScreen screen, unsigned brightness);
+
+static bool paint_pods(const FieldGame *game, FieldScreen screen) {
+  static const SpritePart tiles[] = {
+    {0,0,99,0x2d}, {-8,0,98,0x2d}, {0,-8,97,0x2d}, {-8,-8,96,0x2d}
+  };
+  const ActorPose pod = {tiles,4,false};
+  ActorFrame frame = {0};
+  const PodScene *pods = &game->chapter.pods;
+  unsigned motion = pods->motion, age = pods->pageAge;
+  bool leaving = !game->talk.visible;
+  enum { CLOSE_WINDOW = 10, DEPART = 76, FADE = 103, BLACK = FADE+28 };
+  if(leaving && age >= BLACK) return true;
+  if(!draw_pod_scene(screen,motion)) return false;
+  /* The second pod enters eight frames behind the first. They brake
+   * together, then drift in opposite directions every eight frames. */
+  if(motion >= 33 && (!leaving || age < DEPART+16)) {
+    /* Keep the current spacing as both pods fly left at eight pixels per frame. */
+    unsigned departing = leaving && age > DEPART ? age-DEPART : 0;
+    int travel = 8*(int)departing;
+    unsigned formation = motion-departing;
+    int front;
+    if(motion >= 105) {
+      unsigned phase = formation < 123 ? 2 : (3+(formation-123)/8)%8;
+      front = 108 + (int)(phase <= 4 ? phase : 8-phase);
+    } else front = 254 - 2*(int)(motion-33);
+    int rear = motion < 105 ? front+16 : 236-front;
+    if(front >= travel) draw_pose(&frame,&pod,front-travel,97,0,true,FIELD_HEIGHT,false);
+    if(motion >= 41 && rear >= travel)
+      draw_pose(&frame,&pod,rear-travel,113,0,true,FIELD_HEIGHT,false);
+    paint_field_sprites(screen,FIELD_HEIGHT,&game->sprites,&frame);
+  }
+  if(leaving && age >= CLOSE_WINDOW) {
+    if(age >= FADE) dim_screen(screen,14-(age-FADE)/2);
+    return true;
+  }
+  dim_screen(screen,motion);
+  if(motion < POD_WINDOW) return true;
+
+  ConversationView view = game->talk;
+  TextPage *page = &view.page;
+  unsigned first = pods->printStart;
+  unsigned blink = motion-POD_BLINK_PHASE;
+  bool upload = false, arrow = false;
+  if(age < first && first != POD_OPENING) {
+    if(leaving || age+1 < first) view.face = pods->speaker;
+    if(pods->clearEarly && age >= 2) {
+      *page = (TextPage){.portrait=true};
+      if(!draw_menu_layout(page,0,0)) return false;
+      upload = age == 2;
+    } else {
+      *page = pods->previous;
+      arrow = true;
+    }
+  } else {
+    *page = (TextPage){0};
+    if(!draw_menu_layout(page,0,0)) return false;
+    if(age >= first) {
+      size_t offset = pods->offset;
+      view.message.source.data += offset;
+      view.message.source.size -= offset;
+      unsigned tick = age-first;
+      unsigned length = print_text_speed(page,view.message,view.inserts,tick,UINT32_MAX,game->messageSpeed);
+      if(!length) return false;
+      upload = tick < length;
+      arrow = age >= pods->ready;
+    }
+  }
+  if(arrow) {
+    if(page->promptRow >= TEXT_ROWS || page->promptColumn >= TEXT_COLUMNS) return false;
+    page->tiles[page->promptRow][page->promptColumn] = 0x292a-((blink/POD_BLINK_PERIOD)&1);
+  }
+  paint_page(game,screen,&view);
+  /* Updating the text layer blanks the first visible scanline. */
+  if(upload || (arrow && blink%POD_BLINK_PERIOD == 0)) memset(screen[1],0,sizeof screen[1]);
+  return true;
+}
+
 static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   unsigned script = game->talk.cursor.script;
   memset(screen, 0, sizeof(FieldScreen));
@@ -972,17 +1050,7 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   } else if(script == 88) {
     if(!paint_snake_way(game, screen, &frame)) return false;
   } else if(script == 87) {
-    static const SpritePart tiles[] = {
-      {0,0,99,0x2d}, {-8,0,98,0x2d}, {0,-8,97,0x2d}, {-8,-8,96,0x2d}
-    };
-    const ActorPose pod = {tiles,4,false};
-    unsigned age = game->chapter.podFrame;
-    if(!draw_pod_scene(screen, age)) return false;
-    /* The pods approach each other for 32 frames, then drift apart. */
-    unsigned phase = (age/8+5)%8;
-    int drift = phase <= 4 ? phase : 8-phase;
-    draw_pose(&frame, &pod, 108+drift, 97, 0, true, FIELD_HEIGHT, false);
-    draw_pose(&frame, &pod, 128-drift, 113, 0, true, FIELD_HEIGHT, false);
+    return paint_pods(game,screen);
   } else if(!game->chapter.narrating) {
     bool clearing = script >= 74;
     WorldPoint camera = clearing ? (WorldPoint){768,1280} : (WorldPoint){512,576};
@@ -1003,13 +1071,7 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     }
   }
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
-  if(script == 87 && game->talk.visible) {
-    ConversationView view = game->talk;
-    TextPage *page = &view.page;
-    if(page->promptRow >= TEXT_ROWS || page->promptColumn >= TEXT_COLUMNS) return false;
-    page->tiles[page->promptRow][page->promptColumn] = 0x2929+((game->chapter.podFrame/8)&1);
-    paint_page(game, screen, &view);
-  } else paint_page(game, screen, &game->talk);
+  paint_page(game, screen, &game->talk);
   if(game->talk.prompt == THIRD_WISH) {
     unsigned middle = 116 + 32*game->talk.selection;
     for(unsigned row = 0; row < 4; row++)

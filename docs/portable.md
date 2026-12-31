@@ -2035,12 +2035,21 @@ transparent tiles. The cartridge builder preserves the flagged cells
 and compresses the chart to its original 365 bytes.
 
 The `pod_scene_equivalence` test requests scene 2 on a loaded field
-in Rev 1. It compares every pixel for 1,183 frames at the first
-dialogue prompt and 60 frames on each of the seven following pages.
-The C scene starts at the first prompt and displays complete pages.
-The comparison skips the approach and the time the cartridge takes
-to print each new page. Both Raditz routes also check the first
-frame through normal story progression.
+in Rev 1. It compares every pixel for 2,656 consecutive frames from
+the first black frame of the fade through the pods’ departure.
+The pods enter eight frames apart. The dialogue box opens at frame
+170 and the portrait appears at 180. At default message speed the
+first prompt appears at 204. Each page uses the field text printer
+and waits for the next eight-frame cursor update. After the last
+confirmation the text clears first. The portrait stays up for eight
+more frames. Both pods then fly off to the left at eight pixels per
+frame and the stars fade out. The test checks that the C engine
+resumes narration 114 after the fade.
+
+In the portable player an early confirm reveals the current page,
+and the next press advances. Both Raditz routes check this shortcut
+against the first completed page. The frame comparison covers normal
+reading at default speed, without the shortcut.
 
 Narration 4 selects map 3. Both routes test Gohan's level, the initial
 position (128, 56), the saved Piccolo's recovery, walking and opening
