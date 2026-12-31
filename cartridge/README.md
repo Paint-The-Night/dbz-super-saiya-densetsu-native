@@ -118,6 +118,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:D37A–D5D0 | 00D37A–00D5D0 | 599 | text.s, script cues, window selection, 52 action addresses, actions 0–7 and Yes/No input |
 | $01:D5D1–D6F0 | 00D5D1–00D6F0 | 288 | text.s, balance, trade, receipts, service choice and support-card award |
 | $01:D6F1–D7B4 | 00D6F1–00D7B4 | 196 | text.s, party HP and Ki recovery, fade waits and flash colors |
+| $01:D7B5–D84E | 00D7B5–00D84E | 154 | text.s, battle and event requests, credit rewards and trade card removal |
 | $01:D98D–D9DF | 00D98D–00D9DF | 83 | text.s, ship recovery prompt and event 68 |
 | $01:DBDC–DC5F | 00DBDC–00DC5F | 132 | hand.s, support item dispatcher and 33 handler addresses |
 | $01:DC60–DD58 | 00DC60–00DD58 | 249 | recovery.s, HP recovery and low-HP stat changes |
@@ -253,9 +254,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:92AF–92C9 | 0192AF–0192C9 | 27 | Scenery change flags |
 | $03:97C5–982E | 0197C5–01982E | 106 | text.s, merchant lookup, stock copy and card attributes |
 | $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |
-| $03:9AE8–9C21 | 019AE8–019C21 | 314 | text.s, speaker selection, story flag rules and counter reach |
 | $03:9A28–9AA7 | 019A28–019AA7 | 128 | Walker collision bounds |
 | $03:9AA8–9AE5 | 019AA8–019AE5 | 62 | Scenery collision bounds |
+| $03:9AE8–9C21 | 019AE8–019C21 | 314 | text.s, speaker selection, story flag rules and counter reach |
+| $03:9C22–9DF0 | 019C22–019DF0 | 463 | text.s, 96 speaker actions, gift setup, inventory and party checks |
 | $03:9DF1–9FD6 | 019DF1–019FD6 | 486 | Speaker pointers and 39 reply trees |
 | $03:A24B–A3A7 | 01A24B–01A3A7 | 349 | Search pointers and 28 reply trees |
 | $03:AA92–AB4C | 01AA92–01AB4C | 187 | card_offer.s, cursor movement and tile offset |

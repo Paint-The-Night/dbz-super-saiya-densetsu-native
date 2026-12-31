@@ -799,7 +799,7 @@ static bool step_field_event(FieldGame *game) {
     case STORY_REFRESH_FIELD_CAST: case STORY_REFRESH_ROOM_CAST:
       return refresh_walkers(&game->objects, game->building, game->flags) &&
              load_field_palettes(game->sprites.palettes, game->look);
-    case STORY_CHECK_CARD:
+    case STORY_CHECK_CARD: case STORY_TRADE_PAIR:
       return apply_story_condition(&(DialogueState){.inventory=&game->inventory}, cue, game->flags);
     case STORY_FREEZE_CAST: case STORY_RESUME_WALKERS: case STORY_CLEAR_FROZEN_CAST:
       return apply_story_actor(&game->objects, cue, NULL) && apply_cast_command(&event->cast, cue);
@@ -1292,7 +1292,7 @@ static bool talk_nearby(FieldGame *game, FieldAction action) {
   }
   if(action == SEARCH_ONLY) return true;
   TalkResult reply;
-  TalkContext context = {.leaderHp=game->battle.party.heroes[0].hp};
+  TalkContext context = {.inventory=&game->inventory,.leaderHp=game->battle.party.heroes[0].hp};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &game->battle.party.heroes[i];
     if(hero_available(hero)) context.presentPaths |= 1u << hero->path;
@@ -1300,7 +1300,7 @@ static bool talk_nearby(FieldGame *game, FieldAction action) {
   if(!talk_to_character(&reply, &game->book, &query, game->objects.walkers,
                         game->field.surface == 0x44,
                         context, game->flags)) return true;
-  if(reply.event == 55 || reply.event == 67 || reply.event == 76) return start_event(game, reply.event);
+  if(reply.event) return start_event(game, reply.event);
   if(reply.script == NO_DIALOGUE) return true;
   ConversationView *talk = &game->talk;
   *talk = (ConversationView){.cursor.script=reply.script,.offer=reply.inserts[0],.held=FACE_NONE};

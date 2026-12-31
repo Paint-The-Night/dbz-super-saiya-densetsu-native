@@ -495,6 +495,16 @@ current round. Press C before choosing a fighter, select Launch, then
 choose the fighter and press Z. You can use another copy on a different
 fighter. The effect also applies when you choose Auto.
 
+You can also trade a regular Launch card during the Saiyan invasion.
+Talk to Yajirobe at (891, 1387) on map 5, then visit Oolong at
+(1172, 564). Talk to Oolong again after he asks for Launch. Bring
+the frog he gives you back to Yajirobe for his support card.
+
+On Namek, enter at (1668, 1908) on map 11 and walk around the left
+side of the table. After the first conversation, return with both
+Scouter A and Scouter B to receive Frog and Piccolo. This Frog card
+automatically intercepts Ginyu’s Body Change. The one from Oolong is a quest item.
+
 Tail and Moon (シッポとつき) turns Gohan into a Great Ape for the battle.
 With Gohan conscious, open the bag before assigning commands. Select the
 card with Z, then press Z again to confirm or X to cancel. Once you give
@@ -848,8 +858,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**769,936 bytes come from source**, including 335 bytes of bank fill.
-The build copies 278,640 bytes from
+**770,553 bytes come from source**, including 335 bytes of bank fill.
+The build copies 278,023 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

@@ -972,9 +972,9 @@ dispatch:
     and #$7f
     jsr $bf44
     .addr battleIntro,refresh,opening,retreat,offer,search,training,stake
-    .addr showBalance,chooseTrade,shopResult,chooseService,giveSupport,healWithFade,healWithFlash,$d7b5
-    .addr $d7c2,$d7cf,$d7e0,$d7ec,$d7f9,$d812,$d81b,$d845
-    .addr $d84a,$d84f,$d8b1,$d8bf,$d8e8,$d90e,$d91f,$d92c
+    .addr showBalance,chooseTrade,shopResult,chooseService,giveSupport,healWithFade,healWithFlash,storyBattle
+    .addr eventFive,scriptEvent,hideCompanions,eventFour,payReward,tradeLaunch,tradeStoryFrog,eventTwenty
+    .addr eventTwentyOne,$d84f,$d8b1,$d8bf,$d8e8,$d90e,$d91f,$d92c
     .addr $d94c,$d969,$d97e,$d981,$d982,robotOffer,$d9e0,$d9e9
     .addr $da0e,$da29,$da32,$da6c,$da7f,$da96,$db44,$db52
     .addr $db81,$db8a,$db9d,$dbd6
@@ -1340,6 +1340,85 @@ endFlash:
     jmp .loword(endRecovery)
 .assert * = $01d7b5, error, "healing action length"
 
+; Dialogue actions 15–24. Trades return to the script to issue the reward.
+storyBattle:
+    lda #2
+    sta a:$25
+    lda #$84
+    sta a:$24
+    jmp .loword(finish)
+eventFive:
+    lda #5
+    sta $01d8
+    lda #$80
+    sta $1648
+    jmp .loword(finish)
+scriptEvent:
+    lda $072c
+    sec
+    sbc #102
+    sta $01d8
+    lda #$80
+    sta $1648
+    jmp .loword(finish)
+hideCompanions:
+    stz $0d08
+    stz $0d04
+    stz $0d0c
+    jmp .loword(finish)
+eventFour:
+    lda #4
+queueEvent:
+    sta $01d8
+    lda #$80
+    sta $1648
+    jmp .loword(finish)
+payReward:
+    rep #$20
+    lda $01b4
+    clc
+    adc $0d53
+    cmp #999
+    bcc :+
+    lda #999
+:   sta $01b4
+    sep #$20
+    jmp .loword(finish)
+
+tradeLaunch:
+    lda #9
+    jsl takeCard
+    jmp .loword(continueText)
+tradeStoryFrog:
+    lda #32
+    jsl takeCard
+    jmp .loword(continueText)
+takeCard:
+    sta $10
+    ldx #0
+@scan:
+    lda $0100,x
+    cmp $10
+    beq @remove
+    inx
+    inx
+    cpx #48
+    bcc @scan
+    rtl
+@remove:
+    lda #0
+    sta $0100,x
+    sta $0101,x
+    jsl $01c639
+    rtl
+eventTwenty:
+    lda #20
+    jmp .loword(queueEvent)
+eventTwentyOne:
+    lda #21
+    jmp .loword(queueEvent)
+.assert * = $01d84f, error, "reward and trade length"
+
 .segment "ROBOT_OFFER"
 .org $01d98d
 robotOffer:
@@ -1452,7 +1531,7 @@ talk:
     rtl
 @found:
     phx
-    jsl $039c22
+    jsl prepareReply
     plx
     lda $1181,x
     cmp #103
@@ -1608,4 +1687,175 @@ setX:
     sep #$20
     rtl
 .assert * = $039c22, error, "talk length"
+
+; Each speaker can prepare a reward, update conditions, or start an event
+; before the shared dialogue rules at $03:9DF1 select a line.
+prepareReply:
+    lda #0
+    xba
+    lda $1181,x
+    cmp #96
+    bcs @done
+    asl
+    tax
+    jmp (.loword(speakerActions),x)
+@done:
+    rtl
+speakerActions:
+    .addr turtle,credits,radar,idle,idle,idle,idle,idle
+    .addr idle,gohan,idle2,idle2,idle2,idle2,idle2,training
+    .addr idle3,partyCheck,partyCheck,partyCheck,partyCheck,oolong,idle4,idle4
+    .addr idle4,kiCard,training,idle5,idle5,idle5,training,piccolo
+    .addr yajirobe,yajirobe,yajirobe,yajirobe,yajirobe,yajirobe,yajirobe,idle
+    .addr yajirobe,scouterTrade,idle,idle,idle,idle,idle,idle
+    .repeat 8
+        .addr outdoor
+    .endrepeat
+    .addr healthCheck,outdoor,outdoor,outdoor,names,names,outdoor,outdoor
+    .repeat 28
+        .addr outdoor
+    .endrepeat
+    .addr start55,outdoor,outdoor,outdoor
+turtle:
+    lda #25
+card:
+    sta $1640
+    lda #$40
+    sta $1641
+    rtl
+credits:
+    lda #$84
+    sta $1610
+    lda #$80
+    sta $1611
+    lda #$ff
+    sta $1612
+    lda #40
+    sta $0d53
+    stz $0d54
+    rtl
+radar:
+    lda #23
+radarStoryCard:
+    sta $1640
+    lda #$50
+    sta $1641
+    rtl
+idle:
+    rtl
+gohan:
+    lda #26
+    bra radarStoryCard
+idle2:
+    rtl
+training:
+    lda #$40
+    sta $01d6
+    lda #1
+    sta $0725
+    rtl
+idle3:
+    rtl
+partyCheck:
+    lda #5
+    jsl $03f021
+    bcc @clear
+    lda $0172
+    and #2
+    beq @clear
+    lda $0172
+    ora #$20
+    sta $0172
+    bra @give
+@clear:
+    lda $0172
+    and #$df
+    sta $0172
+@give:
+    lda #4
+    jmp .loword(card)
+
+; Oolong remembers seeing Launch in the bag (story flag 13).
+oolong:
+    ldx #0
+    lda $01b2
+    dec
+    sta $00
+@check:
+    lda $0100,x
+    cmp #9
+    bne @next
+    lda #13
+    jsl flagMask
+    lda $0170,x
+    ora $11
+    sta $0170,x
+    bra @food
+@next:
+    inx
+    inx
+    dec $00
+    bpl @check
+@food:
+    lda #32
+    jmp .loword(card)
+idle4:
+    rtl
+kiCard:
+    lda #4
+    jmp .loword(card)
+    lda #24
+    jmp .loword(card)
+idle5:
+    rtl
+piccolo:
+    lda #29
+    jmp .loword(card)
+yajirobe:
+    lda #18
+    jmp .loword(card)
+scouterTrade:
+    lda #65
+    jsl $03f7de
+    rtl
+outdoor:
+    rtl
+healthCheck:
+    rep #$20
+    lda $0b03
+    cmp #14
+    bcs @healthy
+    sep #$20
+    lda $0170
+    ora #4
+    bra @save
+@healthy:
+    sep #$20
+    lda $0170
+    and #$fb
+@save:
+    sta $0170
+    rtl
+names:
+    ldy #$8052
+    sty $1640
+    sty $1642
+    lda #11
+    jsl $03f021
+    bcs :+
+    ldy #$8061
+    sty $1640
+:   lda #12
+    jsl $03f021
+    bcs :+
+    ldy #$8054
+    sty $1642
+:   rtl
+start55:
+    lda #$e0
+    sta $2132
+    lda #55
+    jsl $03f7de
+    rtl
+.assert * = $039df1, error, "speaker actions length"
 .endscope

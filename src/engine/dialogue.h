@@ -30,7 +30,7 @@ typedef struct {
 
 typedef struct {
   uint16_t presentPaths, leaderHp;
-  bool hasItem9;
+  const SupportInventory *inventory;
 } TalkContext;
 
 typedef struct {
@@ -231,8 +231,8 @@ typedef enum {
   HIDE_COMPANIONS = 18,
   START_EVENT_4 = 19,
   PAY_REWARD = 20,
-  TRADE_CARD_9 = 21,
-  TRADE_CARD_32 = 22,
+  TRADE_LAUNCH = 21,
+  TRADE_STORY_FROG = 22,
   START_EVENT_20 = 23,
   START_EVENT_21 = 24,
   CONFIRM_RESCUE = 25,

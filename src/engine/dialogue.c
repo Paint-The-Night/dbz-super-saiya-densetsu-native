@@ -13,7 +13,8 @@ static uint32_t prepare_reply(unsigned id, TalkContext context, uint32_t flags, 
       out->inserts[0] = 0x4000 | KI_10_CARD;
       break;
     case 21:
-      if(context.hasItem9) flags |= 1u<<13;
+      if(context.inventory && find_support_card(context.inventory, CARD_LAUNCH) < context.inventory->count)
+        flags |= 1u<<13;
       out->inserts[0] = 0x4000 | CARD_STORY_FROG;
       break;
     case 25: out->inserts[0] = 0x4000 | KI_10_CARD; break;
@@ -141,6 +142,7 @@ SearchResult search_terrain(const InteractionQuery *query, unsigned surface,
 bool talk_to_character(TalkResult *out, const DialogueBook *book, const InteractionQuery *query,
                        const WorldObject walkers[WALKER_SLOTS], bool acrossCounter,
                        TalkContext context, uint8_t flags[4]) {
+  if(context.inventory && context.inventory->count > SUPPORT_CAPACITY) return false;
   unsigned slot = find_speaker(query, walkers, acrossCounter);
   TalkResult result = {.slot=slot, .script=NO_DIALOGUE};
   if(slot == WALKER_SLOTS) {
@@ -783,15 +785,11 @@ ActionResult apply_dialogue_action(DialogueState *state, unsigned script, unsign
       state->balance = total > 999 ? 999 : total;
       return (ActionResult){.effect=ACTION_CLOSE};
     }
-    case TRADE_CARD_9: case TRADE_CARD_32: {
+    case TRADE_LAUNCH: case TRADE_STORY_FROG: {
       if(!inventory || inventory->count > SUPPORT_CAPACITY) return invalid;
-      unsigned type = action == TRADE_CARD_9 ? CARD_LAUNCH : CARD_STORY_FROG;
-      for(unsigned i = 0; i < inventory->count; i++) {
-        if(inventory->cards[i].type == type) {
-          discard_support_card(inventory, i);
-          break;
-        }
-      }
+      unsigned type = action == TRADE_LAUNCH ? CARD_LAUNCH : CARD_STORY_FROG;
+      unsigned slot = find_support_card(inventory, type);
+      if(slot < inventory->count) discard_support_card(inventory, slot);
       return (ActionResult){.effect=ACTION_CONTINUE};
     }
     case START_EVENT_20: return (ActionResult){.effect=ACTION_EVENT, .event=20};

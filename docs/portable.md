@@ -2687,10 +2687,26 @@ on selection and a script number. The engine can use a custom
 first character in reach, extending the search by 16 pixels across
 a counter (surface $44). Pass the low four bytes of the same flag
 array used for character placement and a `TalkContext` containing
-the present party paths, leader HP and possession of item 9. Talking
+the present party paths, leader HP and a pointer to the current bag. Talking
 with nobody in reach selects script 49. Speaker IDs 0–102 use the
 reply table. IDs 103 and 108 request events directly. Other IDs
 outside the verified table return false.
+
+The field tests start at each outdoor doorway, enter with Z and walk
+to the speaker. They supply the cards directly and carry the inventory
+and story flags between visits. They skip travel between buildings.
+
+* Building 30 starts Yajirobe’s request (178). In building 15, Oolong
+  records seeing Launch (type 9) in flag 13. The first request (37)
+  sets flag 12. Script 39 consumes one Launch and gives the protected
+  frog (32). The other Launch (27) does not qualify. Back in building
+  30, script 180 trades the frog for Yajirobe (18). Script 181 gives
+  no second reward.
+* In building 62 the resident starts event 65 with no ordinary reply.
+  After script 284, an incomplete pair leads to 283. With both scouters,
+  scripts 358 and 359 give the ordinary Frog (24) and Piccolo (29).
+  The two removals make room even in a full bag. Flag 21 hides the
+  resident when the event refreshes the room.
 
 The result includes script selection, two optional text substitutions,
 an event number and requests for additional scene effects. The names
@@ -2754,7 +2770,7 @@ and handles the transition into training.
 | 16, 17, 19, 23, 24, 30, 38 | End the conversation and request a field event |
 | 18 | Request that the host hide the three companion sprites and close |
 | 20 | Add the pending payout using 16-bit addition and cap the result at 999 |
-| 21, 22 | Remove the first card of type 9 or 32 if present and continue |
+| 21, 22 | Remove the first Launch (9) or quest frog (32) if present and continue |
 | 25 | Check rescue cards, save the inventory on success or set flag 32 |
 | 26 | Close the window and resume the current event |
 | 27 | Resume or cancel the medical machine event |

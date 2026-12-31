@@ -558,7 +558,8 @@ static void test_talk(void) {
       ram[0x1b2] = 2;
       ram[0x100] = (y&1) ? 9 : 1;
       ram[0xb03] = (y&2) ? 14 : 13;
-      TalkContext context = {.hasItem9=y&1, .leaderHp=ram[0xb03]};
+      SupportInventory bag = {.count=2,.cards={{ram[0x100],0},{0,0}}};
+      TalkContext context = {.inventory=&bag, .leaderHp=ram[0xb03]};
       for(unsigned i = 0; i < 3; i++) {
         if(!(y & (4u<<i))) continue;
         unsigned path = i ? i+10 : 5;

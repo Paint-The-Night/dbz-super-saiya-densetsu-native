@@ -254,6 +254,78 @@ static void visit_card_shop(FieldGame *game, unsigned credits) {
   CHECK(game->talk.cursor.script == 27 && game->shop.stock.count == 10);
 }
 
+static void visit_trader(FieldGame *game, unsigned building) {
+  Arrival door;
+  CHECK(building_return(&door,building));
+  door.facing = FACE_UP;
+  game->building = -1;
+  CHECK(select_field_appearance(&game->look,door.map,-1,NULL,false));
+  CHECK(load_saved_map(game,door));
+  CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+  CHECK(game->building == (int)building);
+  for(unsigned tick = 0; tick < 70; tick++)
+    CHECK(step_field_game(game,(FieldControls){.direction=FACE_UP}));
+  if(building == 62) {
+    /* Approach from the left side of the table. */
+    for(unsigned i = 0; i < 50; i++) CHECK(step_field_game(game,(FieldControls){.direction=FACE_LEFT}));
+    for(unsigned i = 0; i < 35; i++) CHECK(step_field_game(game,(FieldControls){.direction=FACE_UP}));
+    for(unsigned i = 0; i < 46; i++) CHECK(step_field_game(game,(FieldControls){.direction=FACE_RIGHT}));
+  }
+}
+
+static void speak_to_trader(FieldGame *game, unsigned script) {
+  static FieldScreen screen;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  CHECK(step_field_game(game,confirm));
+  bool seen = false;
+  for(unsigned tick = 0; tick < 160 && (game->talk.visible || game->event.active); tick++) {
+    if(game->talk.visible) {
+      if(!seen) CHECK(game->talk.cursor.script == script);
+      seen = true;
+      CHECK(render_field_game(game,screen));
+    }
+    CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.interact=game->talk.visible}));
+  }
+  CHECK(seen && !game->talk.visible && !game->event.active);
+}
+
+static void test_resident_trades(void) {
+  static FieldGame game;
+  CHECK(start_field_game(&game));
+  visit_trader(&game,15);
+  speak_to_trader(&game,38);
+  visit_trader(&game,30);
+  speak_to_trader(&game,178);
+  visit_trader(&game,15);
+  speak_to_trader(&game,37);
+  game.inventory = (SupportInventory){.count=2,.cards={{CARD_STORY_LAUNCH,0},{CARD_TURTLE,0}}};
+  speak_to_trader(&game,37);
+  game.inventory.cards[game.inventory.count++].type = CARD_LAUNCH;
+  speak_to_trader(&game,39);
+  CHECK(game.inventory.count == 3 && game.inventory.cards[0].type == CARD_STORY_LAUNCH);
+  CHECK(game.inventory.cards[1].type == CARD_TURTLE && game.inventory.cards[2].type == CARD_STORY_FROG);
+  visit_trader(&game,30);
+  speak_to_trader(&game,180);
+  CHECK(game.inventory.count == 3 && game.inventory.cards[2].type == CARD_YAJIROBE);
+  speak_to_trader(&game,181);
+  CHECK(game.inventory.count == 3);
+
+  CHECK(start_field_game(&game));
+  visit_trader(&game,62);
+  speak_to_trader(&game,284);
+  game.inventory = (SupportInventory){.count=2,.cards={{CARD_SCOUTER_B,0},{CARD_TURTLE,0}}};
+  speak_to_trader(&game,283);
+  CHECK(game.inventory.count == 2 && game.inventory.cards[0].type == CARD_SCOUTER_B);
+  game.inventory.count = SUPPORT_CAPACITY;
+  game.inventory.cards[SUPPORT_CAPACITY-1].type = CARD_SCOUTER_A;
+  speak_to_trader(&game,358);
+  CHECK(game.inventory.count == SUPPORT_CAPACITY && game.inventory.cards[0].type == CARD_TURTLE);
+  CHECK(game.inventory.cards[SUPPORT_CAPACITY-2].type == CARD_FROG);
+  CHECK(game.inventory.cards[SUPPORT_CAPACITY-1].type == CARD_PICCOLO);
+  CHECK(!game.objects.walkers[0].occupied);
+  CHECK((game.flags[2] & 0x38) == 0x38);
+}
+
 static void test_counters(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -281,6 +353,8 @@ static void test_counters(void) {
     CHECK(load_room_art(&game.background,room.map));
     game.building = b;
     game.objects = residents;
+    CHECK(select_field_appearance(&game.look,room.map,b,NULL,false));
+    CHECK(load_field_sprites(&game.sprites,game.look));
     if(room.map == 54) game.field.player.position = (WorldPoint){128,112};
     else for(unsigned tick = 0; tick < 70; tick++)
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}));
@@ -7360,6 +7434,7 @@ int main(void) {
   test_raditz_routes();
   test_field_player();
   test_field_training();
+  test_resident_trades();
   test_counters();
   test_field_shop();
   test_field_recovery();
