@@ -200,6 +200,8 @@ enum {
 enum { DIAMOND_GOLD, DIAMOND_SILVER, DIAMOND_VIOLET, DIAMOND_GREEN, DIAMOND_COLORS };
 extern const uint16_t diamond_colors[DIAMOND_COLORS][3][RUSH_BANDS];
 AwakeningPose frieza_growth(unsigned stage, unsigned cut);
+enum { FRIEZA_CHARGE_FRAMES = 299 };
+bool draw_frieza_charge(uint8_t screen[][256][3], unsigned tick);
 unsigned zarbon_form(unsigned tick);
 typedef enum { NO_CHANGE, ZARBON_CHANGE, FRIEZA_SECOND_FORM } BossChange;
 typedef struct { BossChange kind; unsigned page, tick; } FormScene;

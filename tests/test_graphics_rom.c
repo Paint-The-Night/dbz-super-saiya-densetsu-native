@@ -4054,17 +4054,35 @@ static void test_pose_sheets(void) {
       if(layout) {
         source = pose_pointer(0xa8063+6*sheet)+2*slot;
         unsigned start = (source & ~32767u)+(pose_word(source)&32767);
-        CHECK(rom[start] == 0x82 && rom[start+1]+1u == layout->sequential);
-        for(unsigned i = 0; i < layout->sequential; i++) {
-          unsigned at = start+2*(layout->sequential-i);
-          CHECK(rom[at] == (uint8_t)layout->tiles[i].y);
-          CHECK(rom[at+1] == (uint8_t)layout->tiles[i].x);
-        }
-        unsigned cursor = start+2+layout->sequential*2;
-        for(unsigned i = layout->count; i > layout->sequential; i--) {
-          CHECK(rom[cursor++] == (uint8_t)layout->tiles[i-1].y);
-          CHECK(rom[cursor++] == pose_tile(layout,i-1));
-          CHECK(rom[cursor++] == (uint8_t)layout->tiles[i-1].x);
+        unsigned cursor = start, drawn = 0;
+        bool mirrored = false;
+        if(layout->runs[0].references || layout->runs[1].count) CHECK(pose_fits(layout,count));
+        while(drawn < layout->count) {
+          if(rom[cursor] == 0x81) {
+            mirrored = true;
+            cursor++;
+          }
+          CHECK(mirrored == (layout->mirrorFrom && drawn >= layout->mirrorFrom));
+          bool numbered = rom[cursor] != 0x82;
+          unsigned length = 0;
+          if(numbered) {
+            while(rom[cursor+3*length] < 0x80 || rom[cursor+3*length] > 0x82) {
+              length++;
+              CHECK(length <= layout->count-drawn);
+            }
+          } else {
+            length = rom[cursor+1]+1;
+            cursor += 2;
+          }
+          CHECK(length && length <= layout->count-drawn);
+          for(unsigned j = length; j > 0; j--) {
+            unsigned index = drawn+j-1;
+            CHECK(rom[cursor++] == (uint8_t)layout->tiles[index].y);
+            unsigned tile = numbered ? rom[cursor++] : j-1;
+            CHECK(tile == pose_tile(layout,index));
+            CHECK(rom[cursor++] == (uint8_t)layout->tiles[index].x);
+          }
+          drawn += length;
         }
         CHECK(rom[cursor] == 0x80);
       }

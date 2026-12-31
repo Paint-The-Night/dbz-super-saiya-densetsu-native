@@ -1311,7 +1311,17 @@ with the ROM. Goku’s face in slot 37 uses a mixed layout at $15:8727.
 The first eleven tiles form the hair. The next 32 positions reference
 tiles 12–43 explicitly. This skips tile 11, even though the sheet
 supplies 44 tiles. The formation preview and both battle close-ups
-share this layout. Other mixed layouts remain to be decoded.
+share this layout.
+
+The renderer now has positions for 837 of the 847 drawing slots.
+A single pose can combine up to four runs. Each run either numbers
+tiles from zero or names each tile explicitly. The cartridge writes
+each run backwards. Command $81 mirrors subsequent tiles in place.
+At $14:9942, Frieza’s third-form close-up places 37 uploaded tiles
+at 78 positions. Two copies of tile 4 and a run of 37 draw the left
+side. The mirrored right side uses five explicit references and a
+run of 34. The engine keeps the limit on uploaded tiles separate
+from the number of positions. Ten slots still lack decoded layouts.
 
 Grade-four basic hits can trigger a 97-frame camera dive before the
 follow-up. `src/engine/impact.c` selects a view from the current map,
@@ -2946,6 +2956,21 @@ hashes the top 256 × 168 RGB pixels in row order. It compares the
 SHA-256 of the concatenated lowercase hex digests against the replay.
 This checks all 676 battle images. It excludes the lower dialogue
 panel, text timing and audio waveforms.
+
+#### Third-form close-up and charge
+
+The branch at $1E:9DE5 opens with four close-ups. A two-frame
+transfer pauses the scrolling diamonds before each switch. Frieza
+then disappears briefly while the aura loads. It alternates between
+sizes three and four before one last close-up and the white flash.
+
+To reproduce the animation test, repeat the action $2A replay above
+with fighter 55 in all three fighter locations and sheet 26 instead
+of 24. Use fighter 55’s palette. The test compares the battle area
+over frames 4503–4801 using the same sequence of RGB hashes. This
+covers the charge only. The explosion, smoke and final-form reveal
+follow that range. The field player still goes directly to the
+next fight’s introduction.
 
 ### Namekian survivors and Frieza’s transformation
 

@@ -308,17 +308,44 @@ enum {
 #include "pose_offsets.inc"
 #undef LAYOUT
   POS_GOKU_37,
+  POS_PICCOLO_29,
+  POS_GOHAN_19,
+  POS_VEGETA_33,
+  POS_VEGETA_34,
+  POS_JEICE_12,
+  POS_GINYU_29,
+  POS_KINGKAI_24,
+  POS_FRIEZA1_22,
+  POS_FRIEZA1_30,
+  POS_FRIEZA1_31,
+  POS_FRIEZA1_32,
+  POS_FRIEZA1_33,
+  POS_FRIEZA1_34,
+  POS_FRIEZA1_35,
+  POS_FRIEZA3_27,
   POSE_LAYOUT_COUNT
 };
 typedef struct { int8_t x, y; } PoseOffset;
+/* A drawing can place the same uploaded tile more than once. Each
+ * run either starts again at tile zero or supplies its own numbers. */
+enum { MAX_POSE_PLACEMENTS = 78, MAX_POSE_RUNS = 4 };
 typedef struct {
   unsigned count;
-  PoseOffset tiles[MAX_POSE_TILES];
-  unsigned sequential;
-  const uint8_t *references; /* Explicit tile numbers after the sequential run. */
+  const uint8_t *references;
+} PoseRun;
+typedef struct {
+  unsigned count;
+  PoseOffset tiles[MAX_POSE_PLACEMENTS];
+  PoseRun runs[MAX_POSE_RUNS];
+  unsigned mirrorFrom; /* Zero for an entirely unmirrored drawing. */
 } PoseLayout;
 static inline unsigned pose_tile(const PoseLayout *layout, unsigned i) {
-  return i < layout->sequential ? i : layout->references[i-layout->sequential];
+  for(unsigned r = 0; r < MAX_POSE_RUNS; r++) {
+    PoseRun run = layout->runs[r];
+    if(i < run.count) return run.references ? run.references[i] : i;
+    i -= run.count;
+  }
+  return MAX_POSE_TILES;
 }
 bool pose_fits(const PoseLayout *layout, unsigned supplied);
 extern const PoseLayout pose_layouts[POSE_LAYOUT_COUNT];

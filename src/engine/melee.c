@@ -676,6 +676,8 @@ static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned 
     return false;
   for(unsigned i = 0; i < layout->count; i++) {
     PoseOffset offset = layout->tiles[i];
+    bool reflect = flip != (layout->mirrorFrom && i >= layout->mirrorFrom);
+    SpriteTile *tile = &tiles[pose_tile(layout,i)];
     int x = left+(flip ? -offset.x : offset.x);
     int y = top+(tumble ? -offset.y : offset.y);
     /* On entry the game drops whole tiles until the pose origin is visible. */
@@ -683,7 +685,7 @@ static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned 
     if((top+(tumble ? 8 : 0) < 0 || (!top && slot == 11)) && y <= 0) continue;
     for(int v = 0; v < 8; v++)
       for(int u = 0; u < 8; u++) {
-        unsigned ink = tiles[pose_tile(layout,i)][tumble ? 7-v : v][flip ? 7-u : u];
+        unsigned ink = (*tile)[tumble ? 7-v : v][reflect ? 7-u : u];
         if(!ink || x+u < 0 || x+u >= 256 || y+v < 1 || y+v >= 168) continue;
         unsigned column = reverse ? 255-x-u : x+u;
         if(columns & (1u << (column%4))) {
@@ -3286,6 +3288,54 @@ static bool armor_fragments(uint8_t screen[][256][3], int tick) {
       }
   }
   return true;
+}
+
+/* $1E:9DE5. The diamond pattern scrolls only while the sprite
+ * transfers are idle. The close-up and the body share an origin. */
+bool draw_frieza_charge(uint8_t screen[][256][3], unsigned tick) {
+  enum { ENTRY = 2, CUTS = ENTRY+30, CUT_LENGTH = 13,
+         HIDE = CUTS+7*CUT_LENGTH-1, AURA = HIDE+15,
+         FADE = AURA+86, CLOSEUP = FADE+6 };
+  if(!screen || tick >= FRIEZA_CHARGE_FRAMES) return false;
+  memset(screen[0],0,sizeof screen[0]);
+  bool visible = tick >= ENTRY, face = false;
+  unsigned scroll = 0, tier = 0, phase = 0;
+  if(tick < HIDE) {
+    if(visible) scroll = tick-ENTRY+1;
+    /* Each switch holds the previous pose for two extra frames. */
+    for(unsigned cut = CUTS; cut <= tick; cut += CUT_LENGTH) {
+      scroll -= tick == cut ? 1 : 2;
+      if(tick >= cut+2) face = !face;
+    }
+  } else if(tick < AURA) {
+    visible = false;
+    /* Body and aura tiles transfer while the actor is hidden. */
+    unsigned age = tick-HIDE;
+    scroll = 106+(age >= 1)+(age >= 4)+(age >= 10)+(age >= 11)+(age >= 14);
+  } else if(tick < FADE) {
+    unsigned age = tick-AURA;
+    scroll = 112+age;
+    tier = 3;
+    for(unsigned change = 8; change <= age; change += 11) {
+      scroll -= age == change ? 1 : 2;
+      if(age >= change+2) tier = 7-tier;
+    }
+    phase = scroll-112+2;
+  } else if(tick < CLOSEUP) {
+    unsigned age = tick-FADE;
+    scroll = 183+(age >= 2)+(age >= 3);
+  } else {
+    face = true;
+    unsigned age = tick-CLOSEUP;
+    scroll = 186+(age < 60 ? age : age == 60 ? 59 : 60);
+  }
+  growth_backdrop(screen,scroll,false);
+  if(!visible) return true;
+  if(tier) charge_aura(screen,SHEET_FRIEZA3,tier,phase,0);
+  if(face)
+    for(unsigned y = 80; y < 112; y++)
+      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],0x7d37);
+  return paint_pose(screen,F_FRIEZA3,face ? 27 : PALM_READY,128,97,false,false,false,15);
 }
 
 static bool draw_first_change(uint8_t screen[][256][3], unsigned tick) {

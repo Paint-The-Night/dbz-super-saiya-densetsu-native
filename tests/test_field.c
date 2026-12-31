@@ -8194,7 +8194,22 @@ static void test_opening(void) {
   CHECK(load_field(&game,&battery,0) && game.opening == PLAYING);
 }
 
+/* Action $2A with fighter 55, through the last diamond frame. */
+static void test_frieza_charge(void) {
+  static uint8_t screen[168][256][3];
+  uint8_t hashes[64*FRIEZA_CHARGE_FRAMES+1];
+  for(unsigned tick = 0; tick < FRIEZA_CHARGE_FRAMES; tick++) {
+    CHECK(draw_frieza_charge(screen,tick));
+    dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*tick);
+  }
+  CHECK(!draw_frieza_charge(screen,FRIEZA_CHARGE_FRAMES));
+  char digest[65];
+  dbz_sha256(hashes,sizeof hashes-1,digest);
+  CHECK(!strcmp(digest,"1e4cfd7c7179624c4ffb1fe9d4506e28bbeff9e42d0a1824cbadc5a4cbef6f54"));
+}
+
 int main(void) {
+  test_frieza_charge();
   test_cloud_flight();
   test_opening();
   test_title_choice();

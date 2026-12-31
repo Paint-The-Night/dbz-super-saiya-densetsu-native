@@ -793,8 +793,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:C0C6–CB05 | 0F40C6–0F4B05 | 2,624 | Battle effect maps $51–64 and their map pointers |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
 | $1E:FF68–FFFF | 0F7F68–0F7FFF | 152 | $FF padding |
-| Multiple banks | offset_addresses.inc | 1,584 | 792 pointers to pose layouts |
-| Multiple banks | offset_addresses.inc | 30,574 | 616 lists of relative tile positions |
+| Multiple banks | offset_addresses.inc | 1,618 | 809 pointers to pose layouts |
+| Multiple banks | offset_addresses.inc | 31,434 | 631 lists of relative tile positions |
 | Multiple banks | sprite_addresses.inc | 1,888 | 59 fighter palettes |
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |

@@ -133,29 +133,29 @@ size_t pack_sprite_sections(Section *sections) {
 
   /* Each run stores the last tile first. Explicit entries interleave
    * the tile number between the two coordinates. */
-  static uint8_t positions[POSE_LAYOUT_COUNT][3+3*MAX_POSE_TILES];
+  static uint8_t positions[POSE_LAYOUT_COUNT][2+2*MAX_POSE_RUNS+3*MAX_POSE_PLACEMENTS];
   static uint8_t links[SHEET_COUNT][SHEET_SLOTS][2];
   for(unsigned i = 1; i < POSE_LAYOUT_COUNT; i++) {
     const PoseLayout *layout = &pose_layouts[i];
-    if(!layout->count || layout->count > MAX_POSE_TILES ||
-       layout->sequential > layout->count ||
-       (layout->sequential < layout->count && !layout->references)) return 0;
+    if(!pose_fits(layout,MAX_POSE_TILES)) return 0;
     uint8_t *bytes = positions[i];
     size_t used = 0;
-    if(layout->sequential) {
-      bytes[used++] = 0x82;
-      bytes[used++] = layout->sequential-1;
-    }
-    for(unsigned j = layout->sequential; j > 0; j--) {
-      PoseOffset point = layout->tiles[j-1];
-      bytes[used++] = point.y;
-      bytes[used++] = point.x;
-    }
-    for(unsigned j = layout->count; j > layout->sequential; j--) {
-      PoseOffset point = layout->tiles[j-1];
-      bytes[used++] = point.y;
-      bytes[used++] = pose_tile(layout,j-1);
-      bytes[used++] = point.x;
+    unsigned first = 0;
+    for(unsigned r = 0; first < layout->count && r < MAX_POSE_RUNS; r++) {
+      PoseRun run = layout->runs[r];
+      if(!run.count) return 0;
+      if(first && first == layout->mirrorFrom) bytes[used++] = 0x81;
+      if(!run.references) {
+        bytes[used++] = 0x82;
+        bytes[used++] = run.count-1;
+      }
+      for(unsigned j = run.count; j > 0; j--) {
+        PoseOffset point = layout->tiles[first+j-1];
+        bytes[used++] = point.y;
+        if(run.references) bytes[used++] = run.references[j-1];
+        bytes[used++] = point.x;
+      }
+      first += run.count;
     }
     bytes[used++] = 0x80;
     sections[count++] = section(offset_address[i],used,bytes);

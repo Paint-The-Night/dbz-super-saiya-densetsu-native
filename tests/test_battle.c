@@ -111,7 +111,7 @@ static void test_fighter_poses(void) {
       unsigned size = read_fighter_pose(sheet,slot,tiles,MAX_POSE_TILES);
       const PoseLayout *layout = fighter_pose_layout(sheet,slot);
       if(layout) {
-        CHECK(drawing && layout->count && layout->count <= MAX_POSE_TILES);
+        CHECK(drawing && layout->count && layout->count <= MAX_POSE_PLACEMENTS);
         layouts++;
       }
       if(!drawing) {
@@ -125,7 +125,7 @@ static void test_fighter_poses(void) {
       if(size > largest) largest = size;
     }
   }
-  CHECK(slots == 847 && largest == 69 && layouts == 820);
+  CHECK(slots == 847 && largest == 69 && layouts == 837);
   const PoseLayout *armor = fighter_pose_layout(SHEET_FRIEZA1,28);
   unsigned supplied = read_fighter_pose(SHEET_FRIEZA1,28,tiles,MAX_POSE_TILES);
   CHECK(supplied == 69 && armor && armor->count == 20);
@@ -136,6 +136,11 @@ static void test_fighter_poses(void) {
   const PoseLayout *face = fighter_pose_layout(SHEET_GOKU,37);
   CHECK(pose_fits(face,44) && !pose_fits(face,43));
   CHECK(face->count == 43 && pose_tile(face,10) == 10 && pose_tile(face,11) == 12);
+  face = fighter_pose_layout(SHEET_FRIEZA3,27);
+  CHECK(pose_fits(face,37) && !pose_fits(face,36));
+  CHECK(face->count == 78 && face->mirrorFrom == 39);
+  CHECK(pose_tile(face,0) == 4 && pose_tile(face,38) == 36);
+  CHECK(pose_tile(face,39) == 34 && pose_tile(face,44) == 0);
   CHECK(!fighter_pose_layout(SHEET_COUNT,0));
   CHECK(!fighter_pose_layout(SHEET_NAIL,28));
   CHECK(fighter_pose_layout(SHEET_NAIL,3) == fighter_pose_layout(SHEET_PICCOLO,3));
