@@ -555,6 +555,20 @@ static bool show_dragon_ball(FieldGame *game) {
 
 /* Dialogue and battle take control until dismissed. Movement, fades and
  * delays advance here while ordinary field input is suspended. */
+static bool next_match(FieldGame *game) {
+  FieldBattle *battle = &game->battle;
+  StoryCursor *story = &game->event.cursor;
+  Arrival outside;
+  if(!building_return(&outside,game->building) || outside.map >= MAP_COUNT) return false;
+  BattleField region = battleFields[outside.map];
+  /* Subsequent opponents use the same arena without repeating the walk. */
+  story->awaitingBattle = true;
+  story->group = training_group(&battle->rules.training,game->building,battle->rng);
+  game->talk.visible = false;
+  return prepare_side_battle(story,region == NAMEK_FIELD || region == NAMEK_INTERIOR) &&
+         start_field_battle(game,story->group);
+}
+
 static bool step_field_event(FieldGame *game) {
   /* Scripted camera jumps leave the scrolling window behind. */
   game->mapCycle = 0;
@@ -703,6 +717,7 @@ static bool step_field_event(FieldGame *game) {
   StoryProgram program = story_program(&rev1_story);
   StoryCommand cue;
   FieldLossRule rule;
+  unsigned currentEvent = event->cursor.event;
   if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
   switch(cue.op) {
     case STORY_CLEAR_CONTACT:
@@ -856,7 +871,18 @@ static bool step_field_event(FieldGame *game) {
       event->machine = (HealingScene){0};
       event->usingMachine = true;
       return true;
+    case STORY_SIDE_BATTLE:
+      return next_match(game);
+    case STORY_KI_EXERCISE:
+      talk->visible = true;
+      talk->prompt = TRAIN_EXERCISE;
+      return begin_ki_training(&battle->party,talk->selection) &&
+             start_ki_exercise(&talk->exercise,&game->training);
     case STORY_END_SIDE_EVENT:
+      if(currentEvent == 75 || currentEvent == 79) {
+        game->training.travelMode = 0;
+        game->training.trainingAccess = 0;
+      }
       event->active = false;
       return true;
     case STORY_SET_RETURN_VIEW:
@@ -1212,6 +1238,8 @@ static bool step_field_event(FieldGame *game) {
       return load_portrait(&game->chapter.kami, PORTRAIT_ELDER) &&
              load_portrait(&game->chapter.popo, PORTRAIT_POPO) && advance_chapter(game);
     case STORY_TRAVEL_MODE:
+      if(event->cursor.event == 75 || event->cursor.event == 79)
+        return apply_story_view(&game->training,cue);
       if(cue.value == 193) {
         game->field.player.flying = true;
         game->field.player.stopped = false;
@@ -1359,17 +1387,20 @@ static bool trainer_script(FieldGame *game, unsigned script) {
   return show_page(game);
 }
 
-static bool next_match(FieldGame *game) {
-  FieldBattle *battle = &game->battle;
+static bool enter_training_floor(FieldGame *game, unsigned id) {
+  StoryProgram program = story_program(&rev1_story);
+  FieldEvent side = {.active=true,.cursor=game->event.cursor};
+  if(!begin_side_event(&side.cursor,&program,id)) return false;
+  game->event = side;
   game->talk.visible = false;
-  unsigned group = training_group(&battle->rules.training, game->building, battle->rng);
-  return start_field_battle(game, group);
+  return true;
 }
 
 bool finish_field_training(FieldGame *game, BattlePhase outcome) {
   DialogueState *state = &game->training;
+  if(!resolve_story_battle(&game->event.cursor,outcome == VICTORY)) return false;
   if(outcome == PARTY_ESCAPED) {
-    if(!flee_battle_training(state)) return false;
+    if(!flee_battle_training(state) || !step_field_event(game)) return false;
     game->balance = state->balance;
     return true;
   }
@@ -1570,12 +1601,11 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
       if(!controls.interact) return true;
       if(!enter_battle_training(state)) return false;
       game->balance = state->balance;
-      return next_match(game);
+      return enter_training_floor(game,75);
     case TRAIN_HERO:
       switch(choose_trainee(state, &talk->selection, pressed)) {
         case START_KI:
-          talk->prompt = TRAIN_EXERCISE;
-          return begin_ki_training(party, talk->selection) && start_ki_exercise(&talk->exercise, state);
+          return enter_training_floor(game,79);
         case CANCEL_KI: return trainer_script(game, 63);
         default: return true;
       }
@@ -1588,7 +1618,7 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
       }
       if(!controls.interact) return true;
       talk->visible = false;
-      return finish_ki_training(party);
+      return finish_ki_training(party) && step_field_event(game);
     default: return false;
   }
 }
@@ -2817,7 +2847,13 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       return show_page(game);
     }
     if(controls.interact) game->soundCue = CUE_CONFIRM;
-    if(game->talk.prompt == READING) return !controls.interact || show_page(game);
+    if(game->talk.prompt == READING) {
+      if(!controls.interact) return true;
+      if(!show_page(game)) return false;
+      if(!talk->visible && game->event.active && game->event.cursor.event == 75)
+        return step_field_event(game);
+      return true;
+    }
     unsigned selection = game->talk.selection;
     bool ok = step_prompt(game, controls);
     if(!controls.interact && !controls.leave && selection != game->talk.selection)

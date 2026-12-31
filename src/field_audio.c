@@ -26,6 +26,12 @@ static Track soundtrack(const FieldGame *game) {
   }
   if(game->ending) return (Track){0};
   if(game->returnFrame && game->returnFrame < MAP_RELOAD_FRAMES) return (Track){0};
+  /* $00:967E switches to bank B. Ki training ($60) selects track 7,
+   * while a trainer battle uses the standard battle theme. */
+  if(game->event.active && game->talk.visible && game->training.travelMode == 16) {
+    if(game->event.cursor.event == 79) return (Track){BATTLE_BANK,7};
+    if(game->event.cursor.event == 75) return (Track){BATTLE_BANK,1};
+  }
   const FieldBattle *battle = &game->battle;
   if(battle->encounter.phase != NO_BATTLE && !game->event.intro.active) {
     if(battle->arrival.active && battle->arrival.tick < ENCOUNTER_SKY-1)

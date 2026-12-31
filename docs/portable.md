@@ -2175,7 +2175,7 @@ the growth rows. A separate trace with reduced HP and power ended
 in game over. The field test starts all ten groups, checks defeat,
 quits at 100× and wins five sessions at 10×. The reference trace
 for the switch to Piccolo started with four wins and reduced enemy HP.
-The player uses a temporary battle sky, direct card selection and
+The player uses the gravity room backdrop, direct card selection and
 abbreviated transitions. The second visit after Zarbon continues the
 same win counter toward ten.
 
@@ -2878,12 +2878,22 @@ The standalone player connects this building to both training routes.
 Walk straight up from the doorway to the counter. The player stops
 at y=115 and the trainer stands at y=87. The talk probe extends one
 extra tile here. The session count is initialized once on Earth and
-survives room changes. In the Ki exercise Z, X, A and R map to the
+survives room changes.
+
+Both choices start a side event. Event 75 handles battle training and
+event 79 handles Ki training. Path 15 moves the player south 63 pixels
+to y=178 before either activity starts. A second fight keeps the player
+on the training floor. The battle uses the terrain of the region outside
+the building and skips the opening roll. Fleeing before committing a
+card always succeeds. Both events request fade $84. The portable player
+cuts directly to B1 for a match or B7 for Ki training ($00:967E).
+The player restores the parent event and clears travel mode on exit.
+
+In the Ki exercise Z, X, A and R map to the
 four face buttons. The host accepts one press per frame at 60 Hz.
-The English menu and progress bar are temporary. The original training
-animations, backdrop and defeat sequence are still missing. The demo
-restarts on defeat and counts an enemy retreat as a win, pending
-verification of these branches.
+The English menu and progress bar are temporary. The original Ki
+animations and backdrop are still missing. The player restarts on
+defeat pending verification of that branch.
 
 The field route test places the player outside the door, walks to the
 counter and fixes the random streams before the conversation. It
@@ -3987,7 +3997,7 @@ place the player on each approach and walk into map 2 and back using
 directional input. They reposition the player beside the chests to
 check the three rewards and revisit them after reloading the map.
 The full bag prompt is provisional. The search at (692, 720) runs
-event 74. Cave battles still use the sky background.
+event 74. Ground encounters in the cave use the cave backdrop.
 
 Exit tables are selected before the story-dependent map variant. The
 five opening shapes and the first-match rule are in `src/engine/world.c`.

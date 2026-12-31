@@ -23,7 +23,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:8DE4–8DF5 | 000DE4–000DF5 | 18 | Portrait VRAM word addresses by party slot |
 | $00:8FB6–8FBD | 000FB6–000FBD | 8 | hand.s, reset Grandpa’s card restriction |
 | $00:9037–9060 | 001037–001060 | 42 | sound.s, battle music selection |
-| $00:96A9–96E6 | 0016A9–0016E6 | 62 | field_events.s, select the survivors and test Goku’s form |
+| $00:967E–96E6 | 00167E–0016E6 | 105 | field_events.s, training music transition, select the survivors and test Goku’s form |
 | $00:9728–972F | 001728–00172F | 8 | Flight roles by growth path |
 | $00:A956–AAE0 | 002956–002AE0 | 395 | title.s, title input, save detection, expanding strip and selection |
 | $00:AAE1–AAF6 | 002AE1–002AF6 | 22 | Game Start and Continue lettering |
@@ -264,6 +264,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:9DF1–9FD6 | 019DF1–019FD6 | 486 | Speaker pointers and 39 reply trees |
 | $03:9FD7–A24A | 019FD7–01A24A | 628 | text.s, search dialogue, rewards and traps |
 | $03:A24B–A3A7 | 01A24B–01A3A7 | 349 | Search pointers and 28 reply trees |
+| $03:A3A8–A6E0 | 01A3A8–01A6E0 | 825 | field_events.s, training menu, trainee selection, fees, payout and party restoration |
 | $03:AA92–AB4C | 01AA92–01AB4C | 187 | card_offer.s, cursor movement and tile offset |
 | $03:B45D–B47B | 01B45D–01B47B | 31 | chapters.s, story scene request |
 | $03:B969–BA39 | 01B969–01BA39 | 209 | raditz.s, return position and portrait crossing |
@@ -274,6 +275,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:BEB8–BF57 | 01BEB8–01BF57 | 160 | field_events.s, track the last three switches and unlock the hidden passage |
 | $03:CA2D–CAE1 | 01CA2D–01CAE1 | 181 | field_events.s, select the Flight landing map, position and camera |
 | $03:CDE7–CE24 | 01CDE7–01CE24 | 62 | field_events.s, ship door choice and room transition |
+| $03:CE25–CF70 | 01CE25–01CF70 | 332 | field_events.s, survivor flags, panel, Ki trainee setup and chase damage |
 | $03:CF71–CF8B | 01CF71–01CF8B | 27 | field_events.s, resume the parent event |
 | $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |

@@ -63,9 +63,9 @@ bool start_field_battle(FieldGame *game, unsigned group) {
                                      &b->rng)) return false;
   } else if(game->event.active && game->event.cursor.awaitingBattle) {
     if(!begin_story_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
-                              b->rules.groups, REV1_GROUPS, &game->event.cursor, !scanning, &b->rng))
+                              b->rules.groups, REV1_GROUPS, &game->event.cursor, !scanning && !game->training.trainingMatch, &b->rng))
       return false;
-  } else if(game->training.trainingMatch || scanning) {
+  } else if(scanning) {
     if(!begin_group_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
                               b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
   } else if(!begin_field_encounter(&b->encounter, battle_rules(&b->rules), &b->party,

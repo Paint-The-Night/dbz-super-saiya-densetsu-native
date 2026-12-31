@@ -1245,9 +1245,37 @@ encounterLimits:
     rtl
 .assert * = $02d49c, error, "Encounter restrictions size changed"
 
-; Select the surviving fighters for the flight over Namek.
+
 .segment "ENDING_CAST"
-.org $96a9
+.org $967e
+.a8
+.i16
+; State 16 loads the battle sound bank. Ki training shares the
+; track used on King Kai's planet.
+.scope TrainingTransition
+    lda #$82
+    sta $1303
+    jsl $04844a
+    lda $01d6
+    beq @ordinary
+    cmp #$60
+    beq @ki
+    lda #1
+    bra @play
+@ki:
+    lda #7
+@play:
+    jsl $0485a1
+    lda #4
+    sta $24
+    jmp $91b6
+@ordinary:
+    lda #1
+    bra @play
+.endscope
+; Select the surviving fighters for the flight over Namek.
+    jsl $03f08d
+.assert * = $96a9, error, "training transition length"
 .a8
 .i16
 endingCast:
@@ -1533,4 +1561,552 @@ broken:
     inc $01a4
     rtl
 .assert * = $03ce25, error, "ship doors length"
+.endscope
+
+.segment "TRAINER"
+.org $03a3a8
+.a8
+.i16
+.scope Trainer
+mode = $07af
+phase = $07b0
+column = $0734
+row = $0735
+stake = $10c6
+wins = $10c5
+balance = $01b4
+    and #$40
+    bne dispatch
+    jsl $01cbe0
+    lda $0d67
+    bmi :+
+    jsl $01a4eb
+:   lda $071b
+    bpl dispatch
+    rtl
+dispatch:
+    lda mode
+    and #63
+    jsr $8000
+    .addr training, $a6e1, $ab4d
+training:
+    lda phase
+    jsr $8000
+    .addr menu, choose, kiIntro, roster, trainee, battleIntro, confirm, cancel
+menu:
+    ldy #63
+    lda #$80
+    sta $0d67
+message:
+    jsl $0089ac
+    inc phase
+    rtl
+choose:
+    ldx #$05dc
+    jsl $01d54f
+    lda $47
+    bpl @back
+    stz $1661
+    lda column
+    sta $07b1
+    stz column
+    beq @battle
+    inc phase
+    rtl
+@battle:
+    lda #5
+    sta phase
+    rtl
+@back:
+    lda a:$0048
+    bpl :+
+    lda #7
+    sta phase
+:   rtl
+kiIntro:
+    ldy #64
+    jmp .loword(message)
+roster:
+    jsl $01b72b
+    ldy #0
+@hero:
+    lda $0b00,y
+    and #$40
+    beq @next
+    rep #$20
+    tya
+    .repeat 4
+        lsr
+    .endrepeat
+    tax
+    lda f:cells,x
+    inc
+    inc
+    tax
+    sep #$20
+    lda $0b01,y
+    phy
+    jsl $01bc49
+    ply
+@next:
+    jsl $008af1
+    cpy #$120
+    bcc @hero
+    inc phase
+    stz $10
+    stz $11
+    rep #$20
+@grid:
+    lda $10
+    cmp #9
+    bcs @done
+    asl
+    tax
+    lda f:cells,x
+    tax
+    lda #$2532
+    sta $7e3000,x
+    inc $10
+    bra @grid
+@done:
+    sep #$20
+    rtl
+cells:
+    .word $05ca,$05da,$05ea, $064a,$065a,$066a, $06ca,$06da,$06ea
+trainee:
+    jsl $0188eb
+    lda $48
+    and #15
+    beq @draw
+    jsl cursor
+    jsl move
+    rep #$20
+    lda #$2801
+    sta $7e3000,x
+    sep #$20
+@draw:
+    jsl cursor
+    jsl $01d206
+    lda $47
+    bpl @back
+    lda #0
+    xba
+    lda row
+    asl
+    clc
+    adc row
+    adc column
+    rep #$20
+    .repeat 5
+        asl
+    .endrepeat
+    tay
+    sep #$20
+    lda $0b00,y
+    and #$40
+    beq @done
+    lda $0b1c,y
+    cmp #8
+    bcc @accept
+@refuse:
+    lda #11
+    jsl $0485b6
+    rtl
+@accept:
+    stz $0d86
+    stz mode
+    sty $07b9
+    lda #$60
+    sta $01d6
+    jsl $03fe0e
+    lda #79
+    jsl $03f7de
+@reset:
+    stz phase
+    stz column
+@done: rtl
+@back:
+    lda a:$0048
+    bmi @reset
+    rtl
+cursor:
+    lda #0
+    xba
+    lda row
+    asl
+    clc
+    adc row
+    adc column
+    asl
+    tax
+    rep #$20
+    lda f:cells,x
+    tax
+    dex
+    dex
+    sep #$20
+    rtl
+move:
+    lda $48
+    and #15
+    beq @done
+    lda #1
+    jsl $0485b6
+    lda $48
+    lsr
+    bcc @left
+    inc column
+    lda column
+    cmp #3
+    bcc @done
+    stz column
+@done:
+    rtl
+@left:
+    lsr
+    bcc @down
+    dec column
+    lda column
+    bpl @done
+    lda #2
+    sta column
+    rtl
+@down:
+    lsr
+    bcc @up
+    inc row
+    lda row
+    cmp #3
+    bcc @done
+    stz row
+    rtl
+@up:
+    lsr
+    bcc @done
+    dec row
+    lda row
+    bpl @done
+    lda #2
+    sta row
+    rtl
+battleIntro:
+    jsl quote
+    ldy #65
+    jsl $0089ac
+    inc phase
+    rtl
+
+; The highest level among living heroes sets the stake. The player
+; must also be able to pay the extra stake charged for fleeing.
+quote:
+    stz $00
+    ldy #0
+    sty $10
+@hero:
+    lda $0b00,y
+    cmp #$c0
+    bcc @next
+    lda $0b02,y
+    cmp $00
+    bcc @next
+    sta $00
+@next:
+    jsl $008af1
+    cpy #$120
+    bcc @hero
+    lda $00
+    .repeat 4, i
+        cmp #(11+i*10)
+        bcc @price
+        inc $10
+    .endrepeat
+@price:
+    ldx $10
+    lda #0
+    xba
+    lda f:fees,x
+    sta stake
+    tay
+    jsl digits
+    lda $0d6d
+    sta $1610
+    lda $0d6c
+    sta $1611
+    lda #$ff
+    sta $1612
+    lda #0
+    xba
+    lda stake
+    asl
+    tay
+amount:
+    jsl digits
+    cpy #100
+    bcs @three
+    lda $0d6d
+    sta $1620
+    lda $0d6c
+    sta $1621
+    lda #$ff
+    sta $1622
+    rtl
+@three:
+    lda $0d6e
+    sta $1620
+    lda $0d6d
+    sta $1621
+    lda $0d6c
+    sta $1622
+    lda #$ff
+    sta $1623
+    rtl
+digits:
+    phy
+    sty $00
+    stz $02
+    stz $03
+    stz $04
+    jsl $06e9db
+    jsl $06ea7d
+    ply
+    rtl
+fees:
+    .byte 10,20,30,40,50
+payout:
+    lda wins
+    sta $4202
+    lda stake
+    sta $4203
+    sta $10
+    stz $11
+    nop
+    nop
+    ldy $4216
+    sty $00
+    rep #$20
+    tya
+    lsr
+    clc
+    adc $10
+    tay
+    clc
+    adc balance
+    cmp #999
+    bcc :+
+    lda #999
+:   sta balance
+    sep #$20
+    jsl amount
+    rtl
+confirm:
+    ldx #$0666
+    jsl $01d54f
+    lda $47
+    bpl @done
+    lda column
+    bne @decline
+    lda stake
+    sta $10
+    stz $11
+    rep #$20
+    lda balance
+    sec
+    sbc $10
+    sta balance
+    sep #$20
+    dec $01e4
+    lda #1
+    sta wins
+    jsl $03fe0e
+    lda #75
+    jsl $03f7de
+@close:
+    stz mode
+    stz $0d86
+    stz phase
+    stz column
+@done: rtl
+@decline:
+    ldy #67
+    jsl $0089ac
+    stz $01d6
+    bra @close
+cancel:
+    ldy #330
+    jsl $0089ac
+    stz mode
+    stz phase
+    stz $01d6
+    rtl
+restoreParty:
+    lda $01d6
+    cmp #$60
+    bne :+
+    stz $01d6
+    jsl $03e419
+    jsl $03e4f4
+    stz $01bc
+:   rtl
+.assert * = $03a6e1, error, "training menu length"
+.endscope
+
+.segment "SIDE_ACTIONS"
+.org $03ce25
+.a8
+.i16
+.scope SideActions
+; Prefer the second enemy slot if both party members survived.
+survivors:
+    ldy #$20
+@slot:
+    rep #$20
+    lda $0e03,y
+    bne @alive
+    sep #$20
+    jsl $008af1
+    cpy #$60
+    bcc @slot
+    sep #$20
+    rtl
+@alive:
+    sep #$20
+    cpy #$20
+    beq @second
+    lda $0173
+    and #$ef
+    sta $0173
+    bra @refresh
+@second:
+    lda $0173
+    and #$df
+    sta $0173
+@refresh:
+    jsl $0393fa
+    rtl
+
+panel:
+    lda $1669
+    bmi @close
+    lda #$c0
+    sta $0d75
+    stz $0d01
+    lda #$a1
+    sta $0d00
+    ldy #$1200
+    sty $0d7a
+    ldy #$20c8
+    sty $0d02
+    jsl $01c987
+    lda #$51
+    sta $1669
+    rtl
+@close:
+    lda $0d00
+    ora #$80
+    sta $0d00
+    stz $0d04
+    stz $1669
+    rtl
+
+; Save the roster by growth path and load only the selected trainee.
+ki:
+    jsl $03e4d1
+    jsl $03e419
+    ldy $07b9
+    lda $0b1c,y
+    pha
+    jsl $03effd
+    pla
+    ldy #0
+    jsl $03e461
+    lda #16
+    sta $24
+    lda #3
+    sta $25
+    lda #$a1
+    sta $0716
+    lda #$84
+    jsl $0485a1
+    rtl
+
+; Each chase hit costs max(1, low byte of HP / 10). Leave at least six HP.
+returnFromChase:
+    stz $00
+    stz $01
+    ldy #$2000
+    sty $02
+    ldy #$2000
+    sty $2116
+    jsl $008887
+    jsl $00c08a
+    lda #$84
+    jsl $0485a1
+    stz $01bc
+    lda $7f
+    bne @penalty
+    lda $0172
+    ora #8
+    sta $0172
+    bra @place
+@penalty:
+    ldx #0
+@hero:
+    lda $0b00,x
+    cmp #$c0
+    bcc @next
+    rep #$20
+    lda $0b03,x
+    sta $4204
+    sep #$20
+    lda #10
+    sta $4206
+    .repeat 8
+        nop
+    .endrepeat
+    ldy $4214
+    tya
+    bne :+
+    lda #1
+:   sta $4202
+    lda $7f
+    sta $4203
+    xba
+    xba
+    nop
+    ldy $4216
+    sty $00
+    lda $0b1c,y
+    cmp #12
+    beq @next
+    rep #$20
+    lda $0b03,x
+    sec
+    sbc $00
+    bcc @floor
+    cmp #6
+    bcs @store
+@floor:
+    lda #6
+@store:
+    sta $0b03,x
+@next:
+    sep #$20
+    jsl $008afc
+    cpx #$120
+    bcc @hero
+@place:
+    lda $0183
+    ora #2
+    sta $0183
+    ldy #$0a00
+    sty $01a6
+    sty $01a8
+    ldy #$0a80
+    sty $01aa
+    ldy #$0a78
+    sty $01ac
+    lda #$80
+    sta $24
+    rtl
+.assert * = $03cf71, error, "side actions length"
 .endscope

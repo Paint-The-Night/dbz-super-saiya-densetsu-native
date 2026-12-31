@@ -578,9 +578,12 @@ eligible card, then press Z again to confirm. X cancels before use.
 For training, fly northwest to the white dome near the northern coast
 at (660, 356). Land, enter and walk straight up to the counter. Press Z
 to speak, use Up or Down to choose and press Z to confirm. Battle
-training requires 20 credits at starting levels. After winning you can
-take the prize or fight again. For Ki training choose Goku or Piccolo
-with the arrows, press Z and tap Z, X, A or R for five seconds.
+training requires 20 credits at starting levels. You pay 10 to enter
+and another 10 if you flee. Escape is guaranteed before you commit
+a card. After winning you can take the prize or fight again.
+For Ki training choose Goku or Piccolo with the arrows and press Z.
+Wait for the walk from the counter to finish, then tap Z, X, A or R
+for five seconds.
 Press Z after the result to return to the room.
 
 The opening leads to Kame House on Earth. Field text is Japanese.
@@ -867,8 +870,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**772,901 bytes come from source**, including 335 bytes of bank fill.
-The build copies 275,675 bytes from
+**774,101 bytes come from source**, including 335 bytes of bank fill.
+The build copies 274,475 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
