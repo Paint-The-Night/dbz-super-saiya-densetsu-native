@@ -2260,7 +2260,8 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   } else if(effect || (p->step == PICK_CARD && p->delay)) page.tiles[22][11+4*p->card] = 0x2d11;
   else if(p->step == PICK_CARD) {
     unsigned column = fight->menu.cursor;
-    page.tiles[22][11+4*column] = 0x2d11-((column && p->age < 8) || (p->age/8)%2);
+    bool justMoved = lesson ? p->cursorTick && p->cursorTick/8 == p->age/8 : column && p->age < 8;
+    page.tiles[22][11+4*column] = 0x2d11-(justMoved || (p->age/8)%2);
   }
   if(p->step == CARD_EFFECT && !draw_card_effect(&page)) return false;
   if(p->step == PICK_TECHNIQUE && !draw_techniques(&page,&fight->menu,p)) return false;

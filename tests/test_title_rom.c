@@ -819,6 +819,45 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
   snes_free(snes);
 }
 
+static RandomStreams lesson_streams(const uint8_t *ram) {
+  return (RandomStreams){ram[0x2f]+256u*ram[0x30],ram[0x31]+256u*ram[0x32]};
+}
+
+static void check_lesson_deal(const FieldBattle *battle, const EnemyParty *party, const uint8_t *ram) {
+  RandomStreams streams = lesson_streams(ram);
+  CHECK(battle->rng.first == streams.first && battle->rng.second == streams.second);
+  BattleCard card = party->slots[0].card;
+  CHECK(card.attack == ram[0xe14] && card.defense == ram[0xe15] && card.suit == ram[0xe16]);
+}
+
+/* Branch from the card cursor without replaying the title for each slot. */
+static void compare_lesson_cards(Snes *snes, const FieldGame *start) {
+  static FieldGame game;
+  static FieldScreen screen;
+  int size = snes_saveState(snes,NULL);
+  uint8_t *state = malloc(size);
+  CHECK(state && snes_saveState(snes,state) == size);
+  for(unsigned slot = 1; slot < HAND_SIZE; slot++) {
+    CHECK(snes_loadState(snes,state,size));
+    game = *start;
+    for(unsigned frame = 3516; frame <= 3653-11*slot; frame++) {
+      bool move = frame >= 3520 && frame < 3520+6*slot && (frame-3520)%6 == 0;
+      snes_setButtonState(snes,1,PAD_RIGHT,move);
+      snes_setButtonState(snes,1,PAD_A,frame == 3550);
+      snes_runFrame(snes);
+      int16_t samples[1068];
+      snes_setSamples(snes,samples,533);
+      CHECK(step_field_game(&game,(FieldControls){.direction=move ? FACE_RIGHT : FACE_NONE,
+                                                  .interact=frame == 3550}));
+      CHECK(render_field_game(&game,screen));
+      compare_screen(snes,screen,frame);
+    }
+    CHECK(game.battle.prompt.card == slot && game.battle.encounter.hand.count == HAND_SIZE-1);
+  }
+  CHECK(snes_loadState(snes,state,size));
+  free(state);
+}
+
 /* Continue one step south of King Kai. The two players reach the
  * start of script 301 independently, then receive identical inputs. */
 static void compare_gravity(const uint8_t *rom, size_t size, bool quit) {
@@ -859,9 +898,13 @@ static void compare_gravity(const uint8_t *rom, size_t size, bool quit) {
     int16_t samples[1068];
     snes_setSamples(snes,samples,533);
     if(frame < 2345) continue;
+    /* Align on either side of the instruction and menu waits. */
     if(frame > 2345) CHECK(step_field_game(&game,controls));
+    if(frame == 2575 || (!quit && frame == 3549)) game.battle.rng = lesson_streams(snes->ram);
+    if(frame == 2576) check_lesson_deal(&game.battle,&game.event.lesson.gravity,snes->ram);
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
+    if(!quit && frame == 3515) compare_lesson_cards(snes,&game);
   }
   if(quit) {
     CHECK(!game.event.active && !game.returnFrame && game.battle.encounter.phase == NO_BATTLE);
@@ -872,6 +915,31 @@ static void compare_gravity(const uint8_t *rom, size_t size, bool quit) {
     CHECK(game.battle.encounter.hand.count == HAND_SIZE-1);
     CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
     CHECK(!game.battle.prompt.step && render_field_game(&game,screen));
+    /* The C player can skip the attacks. Compare their results at
+     * the ROM's damage calculations and the next opposing deal. */
+    FieldBattle *battle = &game.battle;
+    Encounter *fight = &battle->encounter;
+    for(unsigned frame = 3654; frame <= 4304; frame++) {
+      snes_runFrame(snes);
+      int16_t samples[1068];
+      snes_setSamples(snes,samples,533);
+      if(frame == 3763 || frame == 4069) {
+        if(frame == 4069) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+        CHECK(battle->last.score == snes->ram[0x14cc]);
+        CHECK(battle->last.damage.damage == snes->ram[0x14cf]);
+        CHECK(battle->last.actor.side == (frame == 3763 ? ALLY_TURN : ENEMY_TURN));
+      }
+    }
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+    CHECK(fight->heroes[0].hp == snes->ram[0xb03] && fight->enemies.slots[0].hp == snes->ram[0xe03]);
+    CHECK(fight->phase == ENTER_COMMANDS && fight->hand.count == HAND_SIZE-1);
+    for(unsigned i = 0; i < fight->hand.count; i++) {
+      BattleCard card = fight->hand.cards[i];
+      uint8_t *face = snes->ram+0x143+6*i;
+      CHECK(card.attack == face[0] && card.defense == face[1] && card.suit == face[2]);
+    }
+    CHECK(snes->ram[0x140+6*fight->hand.count] & 128);
+    check_lesson_deal(battle,&fight->enemies,snes->ram);
   }
   snes_free(snes);
 }
@@ -1313,7 +1381,7 @@ int main(int argc, char **argv) {
     compare_gravity(rom,size,false);
     compare_gravity(rom,size,true);
     free(rom);
-    puts("Matched King Kai's gravity instructions, card menu and return after quitting.");
+    puts("Matched King Kai’s gravity menu, five card choices, first exchange, next deal and quit route.");
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--snake-way")) {

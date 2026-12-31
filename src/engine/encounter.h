@@ -136,6 +136,7 @@ typedef struct {
   unsigned flareWaits; /* Elapsed waits before Taiyōken checks accuracy. */
   unsigned diveAccuracyWaits; /* From action selection to the hit check after Shōgekiha. */
   unsigned diveWaits; /* Extra wait iterations before testing a heavy dive follow-up. */
+  unsigned lessonWaits; /* After target selection, before the gravity accuracy sample. */
   bool blockReactions;
   uint8_t frame;
   bool frogAvailable;
@@ -349,7 +350,8 @@ bool return_to_field(Encounter *battle, FieldParty *party, const PlayerDeck *dec
                      RandomStreams *rng, uint8_t phase);
 
 /* At NEED_CARDS, deal the enemies first. The host supplies the delay
- * in wait iterations before the player refill and the phase at refill. */
+ * in wait iterations before the player refill and the phase at refill.
+ * Group 26 skips both the delay and refill while any cards remain. */
 bool deal_next_round(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng,
                      unsigned waits, uint8_t phase);
 /* Alternatively supply a scripted hand and enemy cards. */

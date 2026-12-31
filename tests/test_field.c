@@ -856,6 +856,17 @@ static void check_gravity_strike(const FieldBattle *battle) {
   CHECK(begin_round(&fight, &hand, gravity) && choose_gravity_card(&fight, 0));
   CHECK(play_turn(&fight, &rng, (TurnInput){.blockReactions=true}, &turn));
   CHECK(turn.actor.side == ALLY_TURN && turn.damage.damage == 13 && fight.enemies.slots[0].hp == 28);
+
+  /* On the fifth turn of the map 7 replay the hand is empty.
+   * $01:F802 runs at frame 8708 and $01:C2AE at frame 8756. */
+  fight.phase = NEED_CARDS;
+  fight.hand.count = 0;
+  for(unsigned i = 1; i < ENEMY_SLOTS; i++) fight.enemies.slots[i].type = 0;
+  rng = (RandomStreams){0x9cf0,0xe14f};
+  CHECK(deal_next_round(&fight,&battle->rules.deck,&rng,10832,0x29));
+  CHECK(fight.hand.count == HAND_SIZE);
+  const BattleCard expected[] = {{1,7,5},{6,5,2},{3,5,4},{6,1,6},{5,6,0}};
+  for(unsigned i = 0; i < HAND_SIZE; i++) check_card(fight.hand.cards[i],expected[i]);
 }
 
 static void train_with_kai(FieldGame *game, bool early) {
@@ -869,6 +880,20 @@ static void train_with_kai(FieldGame *game, bool early) {
   walk_to(game, FACE_UP, 96);
   CHECK(game->field.player.position.x == 128);
   for(unsigned visit = 0; visit < 100; visit++) {
+    /* On alternate attempts spend the oldest cards first. Always
+     * playing the strongest leaves weak cards in hand indefinitely. */
+    bool cycle = game->training.trainingWins == 2 && visit%2;
+    if(game->training.trainingWins == 3) {
+      /* Use the same sparring fixtures regardless of the number of
+       * gravity attempts. Later invasion tests depend on this deal. */
+      static const PlayerHand hands[] = {
+        {.count=5,.cards={{1,5,6},{1,5,3},{1,3,5},{1,1,2},{2,4,5}}},
+        {.count=5,.cards={{1,4,1},{1,8,3},{1,7,5},{1,8,5},{6,6,1}}}
+      };
+      game->battle.party.hand = hands[early];
+      game->battle.rng = early ? (RandomStreams){61670,53475} : (RandomStreams){35890,1236};
+      game->tick = 98;
+    } else for(unsigned idle = 0; idle < visit; idle++) CHECK(step_field_game(game,wait));
     CHECK(step_field_game(game, confirm));
     CHECK(game->event.active && game->event.cursor.event == 67);
     unsigned wins = game->training.trainingWins;
@@ -902,9 +927,9 @@ static void train_with_kai(FieldGame *game, bool early) {
       }
       CHECK(game->event.gravity.roundLimit == (wins == 0 ? 10 : wins == 1 ? 6 : 3));
     } else CHECK(fight->group == 27);
-    for(unsigned tick = 0; tick < 200 && fight->phase < VICTORY; tick++) {
+    for(unsigned tick = 0; tick < 500 && fight->phase < VICTORY; tick++) {
       CHECK(render_field_game(game, screen));
-      CHECK(step_field_game(game, fight->phase == ENTER_COMMANDS
+      CHECK(step_field_game(game, !cycle && fight->phase == ENTER_COMMANDS
             ? (FieldControls){.direction=FACE_NONE,.autoFight=true} : confirm));
     }
     CHECK(fight->phase == VICTORY || fight->phase == DEFEAT);
@@ -2858,6 +2883,9 @@ static void return_to_ship(FieldGame *game, bool yamcha) {
     ship_training(game, false);
     CHECK(battle->party.heroes[0].level == 14 && battle->party.heroes[0].hp == 230);
     piccolos_training(game);
+    /* Keep the separate Namek cave scenarios on their original deal. */
+    battle->rng = (RandomStreams){53959,27825};
+    battle->party.hand = (PlayerHand){.count=5,.cards={{1,2,3},{1,2,6},{3,1,1},{3,2,3},{1,7,3}}};
     static FieldGame beforeCaves;
     beforeCaves = *game;
     grand_elder(game, false, true);

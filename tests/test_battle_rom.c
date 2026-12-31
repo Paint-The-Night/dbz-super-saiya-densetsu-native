@@ -109,7 +109,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
       inspectCue = cpu.a & 255;
       return;
     }
-    if((entry == 0x01bd44 || entry == 0x05ac26 || entry == 0x05acde || entry == 0x05a056 || entry == 0x05a0c6) &&
+    if((entry == 0x05899c || entry == 0x01bd44 || entry == 0x05ac26 || entry == 0x05acde || entry == 0x05a056 || entry == 0x05a0c6) &&
        cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
     /* Stop before the next attack is chosen on the continue branch. */
     if(entry == 0x059fa8 && pc == 0x05a00a) return;
@@ -1992,6 +1992,69 @@ static void test_damage(void) {
     run(i & 4 ? 0x05b7fc : 0x05b801);
   }
   CHECK(check.rolls == 16384);
+}
+
+/* Map 7, script 301. Run the entire strike routine for either side,
+ * varying both attack ranks, every accuracy sample and the prior miss. */
+static void test_gravity_strikes(void) {
+  BattleRules rules = battle_rules(&check.assets);
+  Hero heroes[ALLY_SLOTS] = {{.active=true,.type=F_GOKU,.level=8,.hp=157,.maxHp=157,
+                             .power=3150,.rating=2,.ki=40,.maxKi=40}};
+  EnemyParty foes = {.count=1,.slots={{.present=true,.type=F_GRAVITY1,.level=5,.hp=50,
+                                      .maxHp=50,.power=9800,.rating=2,.defense=20}}};
+  unsigned misses = 0, hits = 0;
+  for(unsigned n = 0; n < 4096; n++) {
+    bool enemy = n & 1, bonus = n & 2;
+    BattleCard goku = {1+n/4%8,1+n/32%8,n/16%8};
+    BattleCard gravity = {1+n/32%8,1+n/4%8,n/8%8};
+    foes.slots[0].card = gravity;
+    PlayerHand hand = {.count=1,.cards={goku}};
+    Encounter b;
+    CHECK(begin_encounter(&b,rules,26,heroes,&foes,&hand));
+    CHECK(choose_gravity_card(&b,0));
+    b.gravityBonus = bonus;
+    /* Start after initiative and targeting. Gravity has already
+     * sampled the strategy and selected Goku by this point. */
+    RandomStreams setup = {0};
+    CHECK(prepare_round_moves(&b,&setup));
+    b.pendingActor = (Turn){enemy ? ENEMY_TURN : ALLY_TURN,0};
+    b.activeMove = enemy ? b.orders.enemies[0].move : b.orders.heroes[0].move;
+    b.targets = (TargetList){.count=1};
+    memset(ram,0,sizeof ram);
+    seed(n/256,123);
+    ram[0xb7] = enemy ? 0x71 : 0x72;
+    ram[0x14c2] = enemy;
+    ram[0x14d3] = bonus;
+    for(unsigned i = 0; i < 2; i++) {
+      unsigned at = i ? 0x1440 : 0x1400;
+      BattleCard card = i ? gravity : goku;
+      ram[at] = i ? 0x40 : 0xc0;
+      ram[at+1] = i ? F_GRAVITY1 : F_GOKU;
+      ram[at+2] = i ? 5 : 8;
+      ram[at+3] = ram[at+10] = i ? 50 : 157;
+      put24(at+7,i ? 9800 : 3150);
+      ram[at+14] = 2;
+      ram[at+20] = card.attack;
+      ram[at+21] = card.defense;
+      ram[at+22] = card.suit;
+      ram[at+23] = i ? 20 : 30;
+      ram[at+27] = i ? 0 : 1;
+      ram[at+29] = 16;
+      ram[at+30] = i ? 1 : 4;
+    }
+    run(0x05899c);
+    RandomStreams rng = {first,second};
+    TurnResult turn;
+    CHECK(play_turn(&b,&rng,(TurnInput){.accuracy=first,.blockReactions=true},&turn));
+    CHECK(turn.actor.side == (enemy ? ENEMY_TURN : ALLY_TURN));
+    CHECK(turn.score == ram[0x14cc] && b.gravityBonus == ram[0x14d3]);
+    CHECK(turn.damage.damage == ram[0x14cf]+256u*ram[0x14d0]+65536u*ram[0x14d1]);
+    CHECK(turn.damage.grade == ram[0x14cd]);
+    CHECK(rng.first == ram[0x2f]+256u*ram[0x30] && rng.second == ram[0x31]+256u*ram[0x32]);
+    if(turn.score) hits++;
+    else misses++;
+  }
+  CHECK(misses && hits);
 }
 
 static void test_hits(void) {
@@ -4600,6 +4663,7 @@ int main(int argc, char **argv) {
   test_raditz();
   test_ki_drain();
   test_hits();
+  test_gravity_strikes();
   test_turns();
   test_commands();
   test_techniques();

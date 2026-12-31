@@ -3115,6 +3115,9 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
     return false;
   }
   bool lesson = b->encounter.group == 26;
+  /* Input waits keep both streams running between commands. */
+  if(lesson && !game->event.lesson.exit && !p->delay && !key->interact && !key->autoFight)
+    advance_waits(&b->rng,264);
   if(lesson && game->event.lesson.exit) {
     /* The menu fades first, then the map loads under forced blank. */
     if(++game->event.lesson.exit < LESSON_RETURN) return true;
@@ -3235,6 +3238,7 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
   }
   if(!key->interact) return true;
   if(lesson && p->step == BATTLE_OPTIONS && p->cursor != OPTION_MENU) {
+    p->cursorTick = 0;
     p->next = p->cursor == OPTION_RUN ? QUIT_LESSON : PICK_CARD;
     p->delay = p->next == QUIT_LESSON ? LESSON_CONFIRM : LESSON_PICK;
     b->encounter.menu.cursor = 0;
@@ -3771,7 +3775,15 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   /* The first match samples the current stream at $02:D8A5 while
    * the arena loads. No frame waits occur during those transfers. */
   unsigned entry = game->event.trainingEntryFrame;
-  if(game->event.cursor.event != 75 || entry < MATCH_LOAD_START || entry >= MATCH_LOAD_END)
+  if(game->event.active && game->event.lesson.tick == LESSON_DEAL) {
+    /* $01:F802 deals under forced blank, before the instructions.
+     * Reading the text slowly cannot change the opposing card. */
+    FieldBattle *battle = &game->battle;
+    EnemyParty *gravity = &game->event.lesson.gravity;
+    for(unsigned i = 0; i < ENEMY_SLOTS; i++) gravity->slots[i].type = battle->party.enemyTypes[i];
+    if(!prepare_enemy_party(gravity,&battle->rules.groups[26],&battle->rules.catalog,&battle->rng))
+      return false;
+  } else if(game->event.cursor.event != 75 || entry < MATCH_LOAD_START || entry >= MATCH_LOAD_END)
     advance_wait(&game->battle.rng);
   if(game->chapter.active && (game->talk.cursor.script == 88 || game->talk.cursor.script == 120 ||
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||

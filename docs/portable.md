@@ -1301,8 +1301,9 @@ from 2 to 98 while the map clock is paused. The quick-use shortcut and
 battle menu have separate timing.
 It accounts separately for the airborne Earth encounter transition
 described under [First flight from Kame House](#first-flight-from-kame-house).
-It draws effect and reaction samples in a fixed order and supplies
-zero animation waits at the next deal. These
+Outside King Kai’s gravity lesson it draws effect and reaction
+samples in a fixed order and supplies zero animation waits at
+the next deal. These
 choices allow interactive play before the animation timeline is
 recovered. They can change encounters, damage and cards compared with
 an original session.
@@ -2110,13 +2111,35 @@ first greeting ends. The first replay checks 1,309 frames from the
 field fade through Goku’s stance on the hill, the two instruction
 pages and the first card selection. The remaining cards move left
 one tile every three frames before the screen blanks for the attack.
-The second replay checks 1,686 frames, including
-accelerated text, the quit prompt and the return to the field.
+Branches at the card cursor check another 442 frames covering
+the other four choices. Each card to the left of the chosen slot
+takes two frames to scan. Each card to its right takes thirteen to
+slide, so choosing one slot farther right saves eleven frames.
+The quit replay checks 1,686 frames, including accelerated text,
+the quit prompt and the return to the field.
 Quitting before choosing a card leaves HP and wins unchanged.
 
 Group 26 uses one card per round with no technique or target menu.
-In a Rev 1 trace,
-a level-eight Goku with 3,150 BP used a 5/5 card of his own school
+Gravity draws a fresh card every round. The player keeps unused cards
+until the hand empties. On a five-round trace, the enemy deal at
+frame 8708 preceded the full refill at frame 8756 by 10,832 wait
+iterations. The field test checks all five cards at that refill.
+
+The comparison aligns both random streams with the cartridge before
+the initial enemy deal (frame 2575) and before the first card press
+(frame 3549). The opposing card is dealt before the instructions.
+The C player estimates the waits from card selection to initiative,
+then samples accuracy after targeting. Even with only one opponent,
+gravity draws for strategy and target. The replay checks both strikes
+and the next deal without another alignment. Goku deals nine damage
+and takes five. Both streams, both HP totals, the four remaining
+cards and gravity’s new 2/2 card match at frame 4304.
+
+A separate CPU test compares $05:899C across 4,096 cases covering
+both attackers, both attack ranks from one through eight, all sixteen
+accuracy samples and the two states of the bonus after a miss.
+In another Rev 1 trace, a level-eight Goku with 3,150 BP used a 5/5
+card of his own school
 against a 3/1 card. Gravity fell from 50 HP to 41. The return strike missed. At
 $05:899C the first miss set a shared bonus that survived the card
 deal. A later 8/4 card dealt 13 damage against a 1/3 card. The
@@ -2125,8 +2148,10 @@ with Goku at level nine. A separate trace with HP reduced to one
 showed six HP after defeat. Event 67 preserves the win count on a
 loss or timeout. The portable game uses the standard strike and
 initiative rules. After card selection, the attack display remains
-temporary. Random draws and attack animation timing have not been
-synchronized to that trace.
+temporary. Menu polling and animation waits vary with input timing.
+The estimates above do not reproduce every random stream history.
+The story tests use fixed hands and random seeds for the subsequent
+sparring and Namek scenarios so retries cannot change those fixtures.
 
 After three gravity wins, scripts 288 and 289 lead to group 27. A
 victory sets flag 3. Talk again for script 290, which changes Goku

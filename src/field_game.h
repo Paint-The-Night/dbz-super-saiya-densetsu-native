@@ -22,6 +22,7 @@ enum {
   KI_PAN_DELAY = 3, KI_RESULT_FRAME = 86,
   MAP_RELOAD_FRAMES = 160, MAP_FADE_FRAMES = 15,
   LESSON_BLACK = MAP_FADE_FRAMES+1, LESSON_REVEAL = LESSON_BLACK+224,
+  LESSON_DEAL = LESSON_REVEAL-9,
   LESSON_TEXT = LESSON_REVEAL+40, LESSON_NEXT = 11, LESSON_MENU = 14,
   LESSON_LOAD = 41, LESSON_CONFIRM = 4, LESSON_PICK = 9, LESSON_QUIT_FADE = 4, LESSON_RETURN = 23,
   MAP_RETURN_FRAMES = MAP_RELOAD_FRAMES + MAP_FADE_FRAMES + 15,
@@ -165,6 +166,7 @@ typedef struct {
   StoryCursor cursor;
   TimedTraining gravity;
   struct {
+    EnemyParty gravity;
     unsigned tick, first, fast, clear, exit;
     bool skipped;
   } lesson;

@@ -48,8 +48,12 @@ bool start_field_battle(FieldGame *game, unsigned group) {
                               b->rules.groups, REV1_GROUPS, group, &b->rng)) return false;
     b->encounter.storyEscape = ESCAPE_BLOCKED;
   } else if(game->event.active && (king_kai_training(group) || gravity_group(group))) {
-    if(!begin_story_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
-                              b->rules.groups, REV1_GROUPS, &game->event.cursor, false, &b->rng))
+    if(group == 26 && game->event.lesson.gravity.count) {
+      if(!begin_encounter(&b->encounter,battle_rules(&b->rules),group,b->party.heroes,
+                          &game->event.lesson.gravity,&b->party.hand)) return false;
+      b->encounter.storyEscape = game->event.cursor.escape;
+    } else if(!begin_story_encounter(&b->encounter, battle_rules(&b->rules), &b->party,
+                                    b->rules.groups, REV1_GROUPS, &game->event.cursor, false, &b->rng))
       return false;
     /* Gravity counts each round. A duel counts once on entry. */
     if(game->event.cursor.event == 67) b->trainingTime++;
@@ -309,9 +313,17 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
       input.flareWaits = 4912-1;
     }
   }
-  input.effect = next_random(&b->rng.second);
-  input.followUp = next_random(&b->rng.first);
-  input.counter = next_random(&b->rng.second);
+  bool lesson = b->encounter.group == 26;
+  if(lesson) {
+    /* The lesson has no reaction rolls. Sample accuracy after initiative
+     * and targeting, which can consume the first stream independently. */
+    input.surface = 0;
+    input.lessonWaits = 6299;
+  } else {
+    input.effect = next_random(&b->rng.second);
+    input.followUp = next_random(&b->rng.first);
+    input.counter = next_random(&b->rng.second);
+  }
   StartingHealth health;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &b->encounter.heroes[i];
@@ -325,6 +337,13 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
   unsigned frog = find_support_card(&game->inventory,CARD_FROG);
   input.frogAvailable = frog < game->inventory.count;
   if(!play_turn(&b->encounter, &b->rng, input, &b->last)) return false;
+  if(lesson && b->last.actor.side != ROUND_OVER) {
+    /* Estimated from $05:899C to the next $05:B20E. A miss skips
+     * the damage display. Resolve it here even when skipping playback. */
+    bool hit = classify_impact(b->last.score,b->last.damage) == DEAL_DAMAGE;
+    bool goku = b->last.actor.side == ALLY_TURN;
+    advance_waits(&b->rng,goku ? (hit ? 10603 : 9835) : (hit ? 11548 : 10862));
+  }
   if(b->last.frogUsed && !discard_support_card(&game->inventory,frog)) return false;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *foe = &b->encounter.enemies.slots[i];
@@ -759,7 +778,14 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
         battle->phase = DEFEAT;
         return true;
       }
-      if(!deal_next_round(battle, &b->rules.deck, &b->rng, 0, game->tick)) return false;
+      if(battle->group == 26) {
+        /* The return to the hill finishes the interrupted wait. */
+        next_random(&b->rng.second);
+        next_random(&b->rng.second);
+      }
+      bool emptyLesson = battle->group == 26 && !battle->hand.count;
+      unsigned waits = emptyLesson ? 10832 : 0;
+      if(!deal_next_round(battle, &b->rules.deck, &b->rng, waits, game->tick)) return false;
       if(gravity_group(battle->group)) {
         if(game->event.cursor.event == 67) b->trainingTime++;
         battle->menu.step = CHOOSE_CARD;
@@ -868,7 +894,10 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       battle->phase = PARTY_ESCAPED;
       return true;
     }
-    if(moved) move_cursor(battle, controls.direction);
+    if(moved) {
+      move_cursor(battle, controls.direction);
+      b->prompt.cursorTick = b->prompt.age;
+    }
     if(!controls.interact && !controls.autoFight) return true;
     if(controls.autoFight) {
       for(unsigned i = 0; i < battle->hand.count; i++)
@@ -877,10 +906,17 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     }
     unsigned card = battle->menu.cursor;
     if(!choose_gravity_card(battle,card)) return false;
+    if(battle->group == 26) {
+      /* The menu scan and each card slide have different costs.
+       * Estimate the waits through the first initiative check. */
+      advance_waits(&b->rng,4843+(11005*(battle->hand.count-card)+2)/4);
+    }
     if(battle->group == 26 && !controls.autoFight) {
-      /* Hold the chosen card for one interval before closing the gap. */
-      b->prompt = (BattlePrompt){.step=SLIDE_HAND,.card=card,.slideStart=13,
-                                  .slideEnd=11+13*(battle->hand.count-card)};
+      /* Scanning a kept card takes two frames. Each card after
+       * the chosen one slides four tiles over thirteen frames. */
+      unsigned start = 13+2*card;
+      b->prompt = (BattlePrompt){.step=SLIDE_HAND,.card=card,.slideStart=start,
+                                  .slideEnd=start-2+13*(battle->hand.count-card)};
       return true;
     }
     b->prompt = (BattlePrompt){0};

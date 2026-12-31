@@ -671,8 +671,12 @@ bool deal_next_round(Encounter *b, const PlayerDeck *deck, RandomStreams *rng,
   EnemyParty party = b->enemies;
   RandomStreams rolls = *rng;
   if(!deal_enemy_cards(&party, b->rules.catalog, &rolls)) return false;
-  advance_waits(&rolls,waits);
-  refill_hand(&b->hand, deck, &rolls, phase);
+  /* King Kai deals a new opposing card every round. Goku must
+   * finish the whole hand before the next five cards are drawn. */
+  if(b->group != 26 || !b->hand.count) {
+    advance_waits(&rolls,waits);
+    refill_hand(&b->hand, deck, &rolls, phase);
+  }
   b->enemies = party;
   *rng = rolls;
   open_commands(b);
@@ -1491,11 +1495,8 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   if(out->charge == RELEASE_CHARGE) b->menu.charge.active = false;
   Strike strike = {
     .attacker=enemyActs ? opponent : player, .target=enemyActs ? player : opponent,
-    .attackNumber=record_target(&b->sequence, enemyActs, out->target)
+    .attackNumber=gravity_group(b->group) ? 0 : record_target(&b->sequence, enemyActs, out->target)
   };
-  /* Gravity duels leave the target count at zero. Even a one-star
-   * defense card keeps its full rank on the opening strike. */
-  if(gravity_group(b->group)) strike.attackNumber = 0;
   strike.attacker.strength = out->move.strength;
   strike.doubleStrength = !enemyActs && gohan && b->gohan == GOHAN_POWER;
   strike.halveDefense = out->move.id == 0x21;
@@ -1532,6 +1533,16 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   if(input.diveAccuracyWaits && !out->move.id && out->basicAction == 3) {
     advance_waits(rng,input.diveAccuracyWaits);
     input.accuracy = rng->first;
+  }
+  if(input.lessonWaits && b->group == 26) {
+    if(enemyActs) {
+      /* The opposing animation adds 1,073 complete frame waits
+       * and one partial wait before $05:899C. */
+      advance_waits(rng,input.lessonWaits+1073);
+      next_random(&rng->first);
+    } else advance_waits(rng,input.lessonWaits);
+    input.accuracy = rng->first;
+    out->actionRoll = input.accuracy;
   }
   out->score = hit_score(&out->accuracy, input.accuracy);
   if(gravity_group(b->group)) {
