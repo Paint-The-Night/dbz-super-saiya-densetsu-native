@@ -2108,12 +2108,6 @@ static void test_impact_commands(void) {
             ram[0x2f] = left;
             run(0x05da9c);
             ImpactScene scene = impact_scene(field,surface,action,left);
-            /* Forcing the cut command on a flying kick selects a cliff.
-             * The observed flying kick replay itself has no landing. */
-            if(action == 15 && field <= KAI_FIELD) {
-              CHECK(scene.view == IMPACT_VIEWS);
-              scene = impact_scene(field,surface,1,left);
-            }
             if(grade != 4 || scene.view == IMPACT_VIEWS) {
               CHECK(!ram[0x15e8]);
             } else {
@@ -2981,6 +2975,101 @@ static unsigned actor_command(unsigned action, unsigned actor, unsigned cursor) 
   inspectCue = UINT32_MAX;
   run(0x05ca90);
   return ram[actor+0x35]+256u*ram[actor+0x36];
+}
+
+/* Relative offsets of the paired exchange commands on a successful hit.
+ * The ROM has separate attack and guard streams even when both actions
+ * share a combination. Exercise each stream through its own pointer. */
+static void test_melee_openings(void) {
+  static const struct { unsigned action, attack, guard; } hits[] = {
+    {0,50,38}, {1,42,38}, {2,8,5}, {3,34,22}, {4,50,38}, {5,18,38},
+    {6,8,5}, {7,39,27}, {8,18,10}, {11,8,5}, {12,8,5}, {13,16,10}
+  };
+  for(unsigned side = 0; side < 2; side++)
+    for(unsigned i = 0; i < sizeof hits/sizeof *hits; i++) {
+      unsigned action = hits[i].action;
+      unsigned attack = side ? 0x1440 : 0x1400;
+      unsigned guard = side ? 0x1400 : 0x1440;
+      memset(ram,0,sizeof ram);
+      ram[0x14c2] = side;
+      CHECK(actor_command(action,attack,hits[i].attack) == hits[i].attack+2);
+      CHECK(actor_command(action,guard,hits[i].guard) == hits[i].guard+2);
+      unsigned pair = ram[attack+0x2c];
+      CHECK(pair >= 128 && pair < 128+COMBINATIONS && ram[guard+0x2c] == pair);
+      for(unsigned grade = 0; grade <= 4; grade++) {
+        MeleeMove move = melee_move(action,true,grade);
+        CHECK(move != MELEE_MOVES);
+        CHECK(melee_opening(move) == &combinations[pair-128]);
+      }
+    }
+}
+
+static void test_dash_scripts(void) {
+  const unsigned actions[] = {14,15,16,17,19,20};
+  for(unsigned side = 0; side < 2; side++)
+    for(unsigned i = 0; i < sizeof actions/sizeof *actions; i++) {
+      unsigned action = actions[i];
+      unsigned attack = side ? 0x1440 : 0x1400;
+      unsigned guard = side ? 0x1400 : 0x1440;
+      memset(ram,0,sizeof ram);
+      ram[0x14c2] = side;
+      CHECK(actor_command(action,attack,0) == 2);
+      CHECK(ram[attack+0x21] == 128+DASH_START);
+      CHECK(actor_command(action,attack,5) == 7);
+      CHECK(ram[attack+0x21] == 128+dash_strike_pose(action >= 19));
+      /* The defender remains blocked until the attack reaches it. */
+      CHECK(actor_command(action,guard,0) == 0);
+      CHECK(actor_command(action,attack,10) == 12);
+      CHECK(actor_command(action,guard,0) == 2);
+      CHECK(actor_command(action,attack,12) == 12);
+      CHECK(actor_command(action,guard,2) == 4);
+      CHECK(actor_command(action,attack,12) == 14);
+      CHECK(actor_command(action,attack,17) == 19);
+      ram[0x14cc] = 1;
+      for(unsigned grade = 0; grade <= 4; grade++) {
+        ram[0x14cd] = grade;
+        unsigned branch = actor_command(action,guard,4);
+        CHECK(branch == (grade < 2 ? 9 : 23));
+        CHECK(actor_command(action,guard,branch) == branch+2);
+        if(grade < 2) continue;
+        ram[0x1e7] = 128;
+        CHECK(actor_command(action,guard,39) == 44);
+        ram[0x1e7] = 0;
+        CHECK(actor_command(action,guard,39) == 46);
+        CHECK(actor_command(action,guard,60) == (grade == 2 ? 65 : 73));
+        if(grade == 2) continue;
+        /* The cliff selector recognizes 15 and 20 but neither gets
+         * there. The other variants enter it and request no cut. */
+        unsigned cursor = actor_command(action,guard,76);
+        if(cursor == 79) cursor = actor_command(action,guard,cursor);
+        CHECK(cursor == (action == 15 || action == 20 ? 84 : 82));
+        if(cursor == 82) CHECK(actor_command(action,guard,cursor) == 84);
+        CHECK(!ram[0x15e8]);
+      }
+      /* Score zero changes the script base. The shared dodge starts
+       * with pose 10 and has a shorter jump in rooms. */
+      ram[0x14cc] = 0;
+      CHECK(actor_command(action,guard,4) == 0);
+      CHECK(ram[guard+0x33] == 1);
+      CHECK(actor_command(action,guard,3) == 4);
+      CHECK(ram[guard+0x26] == 95);
+      CHECK(actor_command(action,guard,4) == 6);
+      CHECK(ram[guard+0x21] == 128+11);
+      CHECK(actor_command(action,guard,8) == 13);
+      ram[0x1e7] = 0x81;
+      CHECK(actor_command(action,guard,8) == 32);
+
+      /* Inside, the impact command runs earlier with operand one.
+       * A heavy hit transfers to script three without a cliff view. */
+      ram[guard+0x33] = 0;
+      ram[0x14cc] = 1;
+      ram[0x14cd] = 4;
+      CHECK(actor_command(action,guard,44) == 0);
+      CHECK(ram[guard+0x33] == 3 && !ram[0x15e8]);
+      CHECK(actor_command(action,guard,7) == 12);
+      CHECK(ram[guard+0x24] == (side ? 32 : 224));
+      CHECK(ram[guard+0x25] == (side ? 1 : 255));
+    }
 }
 
 static unsigned ki_command(unsigned offset) {
@@ -5070,6 +5159,8 @@ int main(int argc, char **argv) {
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets));
   test_power_cards();
+  test_melee_openings();
+  test_dash_scripts();
   test_ki_exercise();
   test_new_party();
   test_story_party();

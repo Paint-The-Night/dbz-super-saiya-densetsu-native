@@ -32,5 +32,7 @@ unsigned basic_action(BattleField field, BattleSurface surface, unsigned level,
                       unsigned rank, bool flying, unsigned sample);
 BattleSurface battle_surface(const Terrain *map, WorldPoint position);
 int flight_shadow_offset(BattleSurface surface);
+/* View requested by the impact command itself. The defender skips this
+ * command for actions 15 and 20. Check melee_has_landing before playback. */
 ImpactScene impact_scene(BattleField field, BattleSurface surface, unsigned action, bool left);
 #endif

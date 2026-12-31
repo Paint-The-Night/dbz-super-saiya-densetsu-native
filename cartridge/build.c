@@ -298,13 +298,13 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     LAYERS,0x1c, CENTER, FORM,F_GOKU59, HOLD_POSE,result.textDelay,result.pose,
     LINE(SUPER_SAIYAN), WAIT_MESSAGE, SOUND,0xff, END_SCENE
   };
-  /* $1E:BEB8. Branch distances count from the command byte.
-   * A miss skips the burst and joins the wait before the Ki cost. */
   enum {
     PAN_IN = 2, PAN_OUT = 7, CAMERA_MODE = 14, SET_X = 19,
     BURST = 0x2a, SKIP = 0x37, CHECK_SCORE = 0x79, CHARGE = 0x7a,
     CHECK_KI = 0x7b
   };
+  /* $1E:BEB8. Branch distances count from the command byte.
+   * A miss skips the burst and joins the wait before the Ki cost. */
   const uint8_t exercise[] = {
     LAYERS,0x1c, BACKDROP,6,17, SCROLL,4, SCROLL,8, SCROLL,12,
     BACKDROP,1,2, SHOW, POSITION,0x80,0xff,112,0, POSE,5,
@@ -798,7 +798,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe8000+EXERCISE_START, sizeof exercise, exercise}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
-  Section sections[FIXED_COUNT + FILL_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS + MENU_SECTIONS + EFFECT_MAP_SECTIONS + TRAINING_MOTION_SECTIONS];
+  Section sections[FIXED_COUNT + FILL_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS + MENU_SECTIONS + EFFECT_MAP_SECTIONS + TRAINING_MOTION_SECTIONS + MELEE_SECTIONS];
   memcpy(sections, fixed, sizeof fixed);
   size_t artCount = pack_sprite_sections(sections+FIXED_COUNT);
   if(!artCount) {
@@ -898,6 +898,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     return 0;
   }
   artCount += TRAINING_MOTION_SECTIONS;
+  if(!pack_melee(sections+FIXED_COUNT+artCount)) {
+    fprintf(stderr,"Cannot encode melee scripts\n");
+    return 0;
+  }
+  artCount += MELEE_SECTIONS;
   size_t filled = 0;
   for(unsigned i = 0; i < FILL_COUNT; i++) {
     size_t length = padding[i].end-padding[i].start;

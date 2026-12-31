@@ -130,7 +130,7 @@ bool select_attack_effect(uint8_t *out, uint8_t command, unsigned attacker, unsi
   return true;
 }
 
-static const Combination *opening(MeleeMove move) {
+const Combination *melee_opening(MeleeMove move) {
   switch(move) {
     case GUARDED_COMBO:
     case GUARDED_SIDE_KICK:
@@ -195,6 +195,12 @@ SoundCue strike_sound(unsigned pose, bool oddFrame) {
   }
 }
 
+/* The single kick and punch follow the same path. The pose also
+ * selects the contact sound when the defender signals a hit. */
+unsigned dash_strike_pose(bool powerStrike) {
+  return powerStrike ? DASH_PUNCH : DASH_KICK;
+}
+
 SoundCue melee_sound(const MeleeScene *scene, unsigned tick) {
   MeleeMove move = scene->move;
   unsigned finish;
@@ -236,7 +242,7 @@ SoundCue melee_sound(const MeleeScene *scene, unsigned tick) {
       return tick == 14 ? CUE_DODGE : CUE_SILENT;
     case FLYING_KICK: case GUARDED_KICK:
       if(tick != 14u+scene->enemyAttacks) return CUE_SILENT;
-      return scene->powerStrike ? CUE_STRIKE : CUE_HEAVY_STRIKE;
+      return strike_sound(dash_strike_pose(scene->powerStrike),false);
     case SIDE_KICK: case AIR_COMBO: case GUARDED_SIDE_KICK: case GUARDED_COMBO:
       finish = 111; last = CUE_HEAVY_STRIKE; break;
     case DESCENDING_STRIKE: case DESCENDING_COMBO: case CLIMBING_STRIKE:
@@ -264,7 +270,7 @@ SoundCue melee_sound(const MeleeScene *scene, unsigned tick) {
    * follow-up replay the enemy starts one frame earlier, reversing
    * the phase of the alternating strikes. */
   if(tick < 9) return CUE_SILENT;
-  CombinationFrame frame = combination_frame(opening(move),tick-9,2);
+  CombinationFrame frame = combination_frame(melee_opening(move),tick-9,2);
   return frame.point && !frame.flashAge ?
          strike_sound(frame.previousAttack,(tick+scene->enemyAttacks)&1) : CUE_SILENT;
 }
@@ -365,17 +371,17 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking, bool
   SpriteTile tiles[MAX_POSE_TILES];
   bool needed[SHEET_SLOTS] = {[5]=true};
   if(melee_is_dodge(move)) {
-    if(move == FLYING_KICK_DODGE) needed[8] = needed[powerStrike ? 7 : 12] = striking;
+    if(move == FLYING_KICK_DODGE) needed[DASH_START] = needed[dash_strike_pose(powerStrike)] = striking;
     else {
       needed[9] = true;
       needed[6] = striking;
     }
     needed[10] = needed[11] = !striking;
   } else if(move == GUARDED_KICK) {
-    needed[8] = needed[powerStrike ? 7 : 12] = striking;
+    needed[DASH_START] = needed[dash_strike_pose(powerStrike)] = striking;
     needed[0] = !striking;
   } else if(move == FLYING_KICK) {
-    needed[8] = needed[powerStrike ? 7 : 12] = striking;
+    needed[DASH_START] = needed[dash_strike_pose(powerStrike)] = striking;
   } else if(move == BODY_CHARGE) {
     needed[9] = needed[10] = needed[2] = striking;
   } else {
@@ -383,7 +389,7 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking, bool
     if(melee_is_guard(move)) needed[10] = true;
     if(move == GUARDED_SIDE_KICK || move == GUARDED_DESCENT || move == GUARDED_RISE)
       needed[8] = true;
-    const Combination *sequence = opening(move);
+    const Combination *sequence = melee_opening(move);
     for(unsigned i = 0; i < sequence->count; i++) {
       MeleeStep step = sequence->steps[i];
       needed[striking ? step.attack : step.guard] = true;
@@ -779,7 +785,7 @@ static unsigned opening_pose(MeleeMove move, bool striking, unsigned tick) {
   if(tick < 3) return 5;
   unsigned start = striking ? 14 : 12;
   if(tick < start) return 9;
-  CombinationFrame frame = combination_frame(opening(move),tick-start,2);
+  CombinationFrame frame = combination_frame(melee_opening(move),tick-start,2);
   return striking ? frame.attack : frame.guard;
 }
 
@@ -889,7 +895,7 @@ static void contact_flash(uint8_t screen[][256][3], unsigned target, bool revers
 
 static void spark(uint8_t screen[][256][3], unsigned tick, unsigned target, bool reverse, MeleeMove move) {
   if(tick < 12) return;
-  CombinationFrame frame = combination_frame(opening(move),tick-12,2);
+  CombinationFrame frame = combination_frame(melee_opening(move),tick-12,2);
   unsigned point = frame.point, age = frame.flashAge;
   bool shortFlash = frame.shortFlash;
   bool sideways = sideways_attack(move);
@@ -1081,17 +1087,20 @@ static bool rising_kick_actor(uint8_t screen[][256][3], unsigned fighter, bool s
   return paint_pose(screen,fighter,4,136,y,true,false,reverse,15);
 }
 
+/* Hits, guards and misses use the same attacker drawings. The camera
+ * determines the horizontal position separately for a miss. */
+static MeleePose dash_attacker(unsigned tick, int x, bool reverse, bool powerStrike) {
+  unsigned slot = tick < 2 ? 5 : tick < 5 ? DASH_START : dash_strike_pose(powerStrike);
+  int y = slot == DASH_START ? 111-reverse : slot == DASH_PUNCH ? 115+reverse : 113;
+  return (MeleePose){slot,x,y,false,false,false};
+}
+
 static bool flying_kick_actor(uint8_t screen[][256][3], unsigned fighter, bool striking,
                               bool reverse, unsigned tick, bool recover, bool powerStrike) {
   int x = kick_position(striking,reverse,tick,recover);
   if(striking) {
     if(tick >= 35u+reverse) return true;
-    if(powerStrike && tick >= 5)
-      return paint_pose(screen,fighter,7,x,115+reverse,false,false,reverse,15);
-    unsigned slot = tick < 2 ? 5 : tick < 5 ? 8 : 12;
-    if(slot == 12) x += 2+reverse;
-    int y = slot == 8 ? 111-reverse : 113;
-    return paint_pose(screen,fighter,slot,x,y,false,false,reverse,15);
+    return draw_melee_pose(screen,fighter,reverse,dash_attacker(tick,x,reverse,powerStrike));
   }
   int time = (int)tick-reverse;
   unsigned slot = time < 21 ? 5 : time < 26 ? 4 : 3;
@@ -1919,10 +1928,8 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
       /* The attacker holds the approach for an extra frame as the
        * defender jumps, then stays in the shot until the camera rises. */
       if(tick < 36) {
-        unsigned slot = sceneTick < 2 ? 5 : sceneTick < 5 ? 8 : scene->powerStrike ? 7 : 12;
         int left = missed_kick_position(sceneTick,reverse);
-        int top = slot == 8 ? 111-reverse : slot == 7 ? 115+reverse : 113;
-        MeleePose pose = {slot,left,top,false,false,false};
+        MeleePose pose = dash_attacker(sceneTick,left,reverse,scene->powerStrike);
         if(!draw_melee_pose(screen,fighter,reverse,pose)) return false;
       }
     } else if(melee_is_dodge(scene->move) && !striking && tick >= 66 && tick < 94) {

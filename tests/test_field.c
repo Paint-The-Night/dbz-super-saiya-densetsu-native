@@ -6160,7 +6160,7 @@ static void test_impact_art(void) {
   CHECK(!render_impact(screen,(ImpactScene){IMPACT_VIEWS,SPIN_LEFT},0));
   CHECK(!render_impact(screen,(ImpactScene){EARTH_WATER,SPIN_LEFT},IMPACT_FRAMES));
   CHECK(impact_scene(NAMEK_FIELD,SEA_CELL,8,false).view == NAMEK_WATER);
-  CHECK(impact_scene(EARTH_FIELD,LAND_CELL,15,false).view == IMPACT_VIEWS);
+  CHECK(impact_scene(EARTH_FIELD,LAND_CELL,15,false).view == EARTH_CLIFF);
   CHECK(impact_scene(NAMEK_FIELD,ROCK_CELL,20,false).view == NAMEK_CLIFF);
   CHECK(impact_scene(KAI_FIELD,LAND_CELL,3,false).view == KAI_PLANET);
   CHECK(impact_scene(NO_FIELD,SEA_CELL,3,false).view == IMPACT_VIEWS);
@@ -6292,7 +6292,8 @@ static void test_field_battles(void) {
   }
   static const struct { unsigned action; MeleeMove move; } sharedHits[] = {
     {0,AIR_COMBO}, {2,AIR_CHASE}, {5,CLIMBING_STRIKE}, {7,RISING_KICK}, {9,AIR_CHARGE},
-    {11,AIR_DOUBLE_STRIKE}, {14,FLYING_KICK}, {15,FLYING_KICK}
+    {11,AIR_DOUBLE_STRIKE}, {14,FLYING_KICK}, {15,FLYING_KICK},
+    {19,FLYING_KICK}, {20,FLYING_KICK}
   };
   for(unsigned i = 0; i < sizeof sharedHits/sizeof sharedHits[0]; i++) {
     unsigned action = sharedHits[i].action;

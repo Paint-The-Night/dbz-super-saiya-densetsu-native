@@ -749,12 +749,20 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |
 | $1D:95CD–95EC | 0E95CD–0E95EC | 32 | Effect colors by fighter sheet |
 | $1D:FC8B–FFFF | 0EFC8B–0EFFFF | 885 | $FF padding |
+| $1E:8000–8023 | 0F0000–0F0023 | 36 | melee.c, attacker pointers for actions 0–17 |
+| $1E:8026–8029 | 0F0026–0F0029 | 4 | melee.c, attacker pointers for actions 19–20 |
 | $1E:80D0–80D1 | 0F00D0–0F00D1 | 2 | Super Saiyan attacker script pointer |
 | $1E:80E0–80F7 | 0F00E0–0F00F7 | 24 | Attacker pointers for actions $70–7B |
 | $1E:80F8–80F9 | 0F00F8–0F00F9 | 2 | Ki exercise attacker script pointer |
+| $1E:80FA–811D | 0F00FA–0F011D | 36 | melee.c, defender pointers for actions 0–17 |
+| $1E:8120–8123 | 0F0120–0F0123 | 4 | melee.c, defender pointers for actions 19–20 |
 | $1E:81CA–81CB | 0F01CA–0F01CB | 2 | Super Saiyan defender script pointer |
 | $1E:81DA–81F1 | 0F01DA–0F01F1 | 24 | Defender pointers for actions $70–7B |
 | $1E:81F2–81F3 | 0F01F2–0F01F3 | 2 | Ki exercise defender script pointer |
+| $1E:81F7–821C | 0F01F7–0F021C | 38 | melee.c, shared dodge and short indoor jump |
+| $1E:821D–823F | 0F021D–0F023F | 35 | melee.c, first recoil script |
+| $1E:8240–8265 | 0F0240–0F0265 | 38 | melee.c, indoor recoil script |
+| $1E:8570–8C7B | 0F0570–0F0C7B | 1,804 | melee.c, paired attacks, guards, chases, charges, kicks and punches |
 | $1E:BC2F–BCF1 | 0F3C2F–0F3CF1 | 195 | build.c and melee.c, Super Saiyan dialogue, staging, sound and portrait cuts |
 | $1E:BEB8–BF2F | 0F3EB8–0F3F2F | 120 | build.c, Ki exercise camera, instructions, charge and result branches |
 | $1E:BF30–C0C5 | 0F3F30–0F40C5 | 406 | Six training motions with paired finishes, generated from training_motion.c |

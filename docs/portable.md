@@ -1182,9 +1182,14 @@ matched for all 85 eligible attackers.
 
 The full frame comparisons cover Goku and Kaiwareman. Fighters with
 the required poses reuse the same timings and use their own sheet’s
-contact offsets. Their timing and the game's choice of combinations
-remain unverified. The player uses all five paired scripts across
-twelve actions. The body charge and flying kick skip the paired exchange.
+contact offsets. Their full timing remains unverified.
+
+The cartridge builder and C player share the five opening combinations.
+The dispatcher test reads the attack and guard commands for twelve
+basic actions in both directions and compares their combination IDs
+with the C choices for grades zero through four. The test starts at
+the paired commands. It does not test every path leading to them.
+The body charge and flying kick skip the paired exchange.
 
 The C player uses `combination_frame` for both poses and strike timing.
 The CPU comparison steps each of the five scripts on both sides without
@@ -1201,10 +1206,21 @@ C selector share the three lookup tables and their fallback choices.
 The CPU test checks both sides for every fighter and skips $E3–EF,
 which have no defined family. This verifies effect selection only.
 
-Forcing $05:DA9C on a grade-four flying kick (action 15) outdoors
-selects the same cliff as action 1. The recorded kick has no landing.
-The test checks this distinction separately from the field replay.
-Whether the kick reaches that command at grade four remains unresolved.
+The shared defender at $1E:8C23 explains why the flying kick ends
+without a cliff. In the grounded Earth replay, frame 4533 reaches
+offset $4C with action 15 and grade four. The action test jumps eight
+bytes to $54, where the defender starts shaking. Action 20 takes the
+second branch at $4F to the same destination. Actions 14 and 19 reach
+the impact command at $52, but the view selector has no cliff for them.
+Calling $05:DA9C directly bypasses these branches, so its raw view
+selection includes cliffs for both 15 and 20. The field player checks
+`melee_has_landing` before calling `impact_scene`.
+
+The dispatcher test also checks the earlier indoor branch, where a
+grade-four hit switches to the recoil at $1E:8240 without changing
+the view. A miss restarts the defender at $1E:81F7. Actions 16 and 17
+share the kick pointers, but the basic attack selector never chooses
+them. These script checks do not establish full indoor rendering.
 
 A separate roster check confirms which offsets the game reads. In the
 Earth plains replay for action 1, replace $1441 and $1460 after frame

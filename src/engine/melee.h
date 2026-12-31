@@ -146,9 +146,13 @@ FighterSprite battle_sprite(unsigned fighter, unsigned action, unsigned pose);
 
 /* MELEE_MOVES means the outcome has no reconstructed animation yet. */
 MeleeMove melee_move(unsigned action, bool hit, unsigned grade);
+/* For moves with a paired exchange, before the individual finish. */
+const Combination *melee_opening(MeleeMove move);
 bool melee_is_guard(MeleeMove move);
 bool melee_is_dodge(MeleeMove move);
 bool melee_has_landing(MeleeMove move);
+enum { DASH_START = 8, DASH_KICK = 12, DASH_PUNCH = 7 };
+unsigned dash_strike_pose(bool powerStrike);
 bool accelerate_kick_message(MeleeScene *scene, unsigned tick);
 unsigned next_kick_offset(const MeleeScene *scene);
 SoundCue melee_sound(const MeleeScene *scene, unsigned tick);
