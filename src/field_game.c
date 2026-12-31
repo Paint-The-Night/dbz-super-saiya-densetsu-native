@@ -312,11 +312,17 @@ static bool layout_page(FieldGame *game) {
     if(talk->prompt == SHOP_TRADE) {
       talk->merchant.first = 20;
       talk->merchant.clock = game->tick-1;
+      if(talk->merchant.fromList) {
+        talk->merchant.first--;
+        talk->merchant.clock -= 4;
+      }
     } else if(talk->prompt == SHOP_LIST) {
       talk->merchant.first = talk->merchant.returning ? 1 : 11;
       talk->merchant.clock -= 2;
-    } else if(talk->cursor.script == BOUGHT_CARD && talk->cursor.position > 2) {
-      talk->merchant.first = 19;
+    } else if(talk->cursor.script == BOUGHT_CARD) {
+      /* Each balance update costs one cursor tick. Keep the phase
+       * established by the last card movement across the receipt. */
+      if(talk->cursor.position > 2) talk->merchant.first = 19;
       talk->merchant.clock--;
     } else talk->merchant.clock = game->tick-1;
   }
@@ -1514,6 +1520,10 @@ static const SupportInventory *shop_cards(const FieldGame *game) {
 
 static bool shop_script(FieldGame *game, unsigned script) {
   ConversationView *talk = &game->talk;
+  unsigned clock = talk->merchant.clock;
+  talk->merchant.fromList = talk->prompt == SHOP_LIST && script == 27;
+  if(talk->merchant.fromList && talk->cardSlot < shop_cards(game)->count)
+    talk->merchant.previousType = shop_cards(game)->cards[talk->cardSlot].type;
   talk->merchant.refused = talk->cursor.script == NO_CARD_SPACE ||
                            talk->cursor.script == NOT_ENOUGH_CREDITS ||
                            talk->cursor.script == PROTECTED_CARD;
@@ -1522,6 +1532,10 @@ static bool shop_script(FieldGame *game, unsigned script) {
   talk->selection = 0;
   talk->more = false;
   if(!show_page(game)) return false;
+  if(script == 76) {
+    talk->merchant.first = 20;
+    talk->merchant.clock = clock-1;
+  }
   if(talk->merchant.refused) {
     talk->merchant.first = talk->selling ? 18 : 27;
     if(!talk->selling) talk->merchant.clock--;
@@ -1534,15 +1548,29 @@ static bool step_shop(FieldGame *game, unsigned pressed) {
   DialogueState state = {.inventory=&game->inventory,.balance=game->balance};
   bool cancel = pressed & (1u<<PAD_B), confirm = pressed & (1u<<PAD_A);
   if(talk->prompt == SHOP_TRADE) {
+    unsigned row = talk->cursor.choice.row;
     ActionResult reply = answer_dialogue(&talk->cursor, &state, pressed);
-    if(reply.effect == ACTION_CHOICE) return true;
+    if(reply.effect == ACTION_CHOICE) {
+      if(row != talk->cursor.choice.row) game->soundCue = CUE_MOVE;
+      return true;
+    }
     if(reply.effect == ACTION_BUY || reply.effect == ACTION_SELL) {
       talk->selling = reply.effect == ACTION_SELL;
       talk->cardSlot = 0;
       return shop_script(game, talk->selling ? 69 : 80);
     }
+    if(reply.effect == ACTION_REDIRECT) {
+      /* With an empty inventory the question stays up until the
+       * merchant replaces it with the no-cards message. */
+      talk->merchant.emptyDelay = 9;
+      return true;
+    }
+    unsigned clock = talk->merchant.clock;
     talk->prompt = READING;
-    return show_page(game);
+    if(!show_page(game)) return false;
+    talk->merchant.first = 12;
+    talk->merchant.clock = clock-1;
+    return true;
   }
   if(talk->prompt == SHOP_MORE) {
     if(pressed & ((1u<<PAD_UP)|(1u<<PAD_DOWN))) talk->selection ^= 1;
@@ -1556,8 +1584,10 @@ static bool step_shop(FieldGame *game, unsigned pressed) {
   if(!confirm) {
     const SupportInventory *cards = shop_cards(game);
     unsigned slot = move_shop_cursor(talk->cardSlot,cards->count,pressed);
-    if(slot != talk->cardSlot) {
+    /* The grid acknowledges even a direction blocked at its edge. */
+    if(pressed & ((1u<<PAD_LEFT)|(1u<<PAD_RIGHT)|(1u<<PAD_UP)|(1u<<PAD_DOWN)))
       game->soundCue = CUE_MOVE;
+    if(slot != talk->cardSlot) {
       talk->merchant.previousType = cards->cards[talk->cardSlot].type;
       talk->merchant.moveAge = 0;
       /* The price changes immediately. Portrait tiles and palette
@@ -3052,14 +3082,37 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
 static bool step_merchant(FieldGame *game, FieldControls controls) {
   ConversationView *talk = &game->talk;
   game->tick++;
-  talk->merchant.clock++;
+  if(talk->merchant.holdClock) talk->merchant.holdClock = false;
+  else talk->merchant.clock++;
   if(talk->commandHold) {
     if(!--talk->commandHold) close_field_menu(game);
     return true;
   }
+  if(talk->merchant.closing) {
+    /* The balance and text clear together. The speaker and party
+     * portraits disappear on separate sprite updates. */
+    if(++talk->merchant.closeAge == 9u + (talk->cursor.script == 27 && !talk->merchant.fromList)) {
+      talk->visible = false;
+      game->commandClosing = true;
+    }
+    return true;
+  }
+  if(talk->merchant.emptyDelay) {
+    if(!--talk->merchant.emptyDelay) {
+      talk->prompt = READING;
+      if(!show_page(game)) return false;
+      talk->merchant.first = 3;
+      talk->merchant.clock--;
+    }
+    return true;
+  }
   if(talk->merchant.repeatDelay) {
     if(!--talk->merchant.repeatDelay) {
-      if(talk->cardSlot >= shop_cards(game)->count) talk->cardSlot = 0;
+      /* $03:A7F5 backs up one entry when the sale emptied the
+       * selected slot, including slot zero of a later page. */
+      unsigned count = shop_cards(game)->count;
+      if(!count) return shop_script(game,27);
+      if(talk->cardSlot >= count) talk->cardSlot = count-1;
       talk->merchant.returning = true;
       return shop_script(game,talk->selling ? 69 : 80);
     }
@@ -3080,6 +3133,14 @@ static bool step_merchant(FieldGame *game, FieldControls controls) {
       delay = 12;
       talk->merchant.priceAt = first+duration+12;
     }
+    /* The receipt can finish on the cursor refresh itself. Its
+     * first arrow then precedes the normal blink cycle by one tick. */
+    bool receiptEdge = talk->cursor.script == BOUGHT_CARD && talk->cursor.position == 4 &&
+                       tick == duration && talk->merchant.clock%8 == 7;
+    if(receiptEdge) {
+      talk->merchant.clock++;
+      talk->merchant.holdClock = true;
+    }
     if(tick < duration+delay+talk->merchant.clock%8) {
       if(controls.interact && tick < duration && talk->merchant.fast == UINT32_MAX)
         talk->merchant.fast = tick+1;
@@ -3091,12 +3152,19 @@ static bool step_merchant(FieldGame *game, FieldControls controls) {
   if(!(talk->merchant.clock%8))
     talk->merchant.displayedRow = talk->prompt == SHOP_TRADE ? talk->cursor.choice.row : talk->selection;
   if(controls.interact) game->soundCue = CUE_CONFIRM;
+  else if(controls.leave && talk->prompt != READING) game->soundCue = CUE_RESCUE;
   if(talk->prompt == READING) {
     if(!controls.interact) return true;
     switch(talk->cursor.script) {
       case NO_CARD_SPACE: case NOT_ENOUGH_CREDITS: return shop_script(game,27);
       case PROTECTED_CARD: return shop_script(game,69);
-      default: return show_page(game);
+      default:
+        if(!show_page(game)) return false;
+        if(!talk->visible) {
+          talk->visible = talk->merchant.closing = true;
+          talk->merchant.closeAge = 0;
+        }
+        return true;
     }
   }
   unsigned selection = talk->selection;
@@ -3121,7 +3189,10 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->bag.closingTicks) game->bag.closingTicks--;
   game->bag.target.closing = false;
   bool afterCancel = game->commandClosing;
-  if(afterCancel) game->talk.search.acknowledged = false;
+  if(afterCancel) {
+    game->talk.search.acknowledged = false;
+    game->talk.merchant.closing = false;
+  }
   game->commandClosing = false;
   game->soundCue = CUE_SILENT;
   game->saveRequest = 0;

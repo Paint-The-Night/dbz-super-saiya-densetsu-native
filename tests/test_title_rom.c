@@ -601,9 +601,26 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
 
 /* Replay the same inputs at the command or text update that consumes
  * them, comparing every rendered frame from the indoor menu onward. */
-typedef enum { BUY_ITEM, SELL_ITEM, SELL_RADAR, BAG_FULL, LOW_CREDIT } ShopRoute;
+typedef enum {
+  BUY_ITEM, SELL_ITEM, SELL_RADAR, BAG_FULL, LOW_CREDIT,
+  LEAVE_COUNTER, LEAVE_LIST, LEAVE_AFTER_BUY, EMPTY_SALE, LAST_SALE
+} ShopRoute;
+
+/* Each step records the frame the button was sent to the cartridge
+ * and the frame the corresponding update reaches the screen. */
+typedef struct { unsigned press, update, button; } ShopKey;
+static const ShopKey shopExit[][7] = {
+  [LEAVE_COUNTER]   = {{1810,1812,PAD_B},{1930,1932,PAD_A}},
+  [LEAVE_LIST]      = {{1810,1812,PAD_A},{1950,1953,PAD_B},{2110,2112,PAD_B},{2230,2232,PAD_A}},
+  [LEAVE_AFTER_BUY] = {{1810,1812,PAD_A},{1950,1952,PAD_A},{2050,2052,PAD_A},
+                       {2140,2142,PAD_A},{2240,2243,PAD_B},{2370,2372,PAD_A}},
+  [EMPTY_SALE]      = {{1780,1781,PAD_DOWN},{1810,1811,PAD_A},{1950,1952,PAD_A}},
+  [LAST_SALE]       = {{1780,1781,PAD_DOWN},{1810,1812,PAD_A},{1950,1953,PAD_A},
+                       {2100,2102,PAD_B},{2250,2252,PAD_A}}
+};
 
 static void compare_shop(const uint8_t *rom, size_t size, ShopRoute route) {
+  bool exiting = route >= LEAVE_COUNTER;
   bool selling = route == SELL_ITEM || route == SELL_RADAR;
   bool refused = route == BAG_FULL || route == LOW_CREDIT;
   static FieldGame game;
@@ -616,6 +633,10 @@ static void compare_shop(const uint8_t *rom, size_t size, ShopRoute route) {
   game.field.camera.position = (WorldPoint){door.position.x-128,door.position.y-120};
   game.balance = route == LOW_CREDIT ? 0 : 40;
   if(route == BAG_FULL) game.inventory.count = SUPPORT_CAPACITY;
+  if(route == LAST_SALE) {
+    game.inventory.count = 1;
+    game.inventory.cards[0] = (SupportCard){FULL_HP_CARD,support_attributes[FULL_HP_CARD]};
+  }
   if(selling) {
     game.inventory.count = 2;
     for(unsigned i = 0; i < 2; i++)
@@ -633,10 +654,18 @@ static void compare_shop(const uint8_t *rom, size_t size, ShopRoute route) {
     CHECK(step_field_game(&game,(FieldControls){.direction=i < 78 ? FACE_UP : FACE_NONE}));
   SupportInventory before = game.inventory;
   unsigned last = selling ? 2116 : refused ? 2196 : 2295;
+  if(exiting) {
+    for(const ShopKey *step = shopExit[route]; step->press; step++) last = step->update+30;
+  }
+  unsigned pendingCue = 0;
   for(unsigned frame = 0; frame <= last; frame++) {
     unsigned buttons = 0;
     if(frame <= 1650) buttons = training_buttons(frame,GOKU_TRAINING);
-    else if(selling && frame == 1780) buttons = 32;
+    else if(exiting) {
+      if(frame == 1700) buttons = 1u<<PAD_A;
+      for(const ShopKey *step = shopExit[route]; step->press; step++)
+        if(frame == step->press) buttons = 1u<<step->button;
+    } else if(selling && frame == 1780) buttons = 32;
     else if(frame == 1900) buttons = 128;
     else if((route != BUY_ITEM && frame == 1700) || frame == 1810 || frame == 1950 || frame == 2050 ||
             (!refused && frame == 2140) || frame == 2240) buttons = 256;
@@ -651,11 +680,39 @@ static void compare_shop(const uint8_t *rom, size_t size, ShopRoute route) {
     key.interact = frame == 1651 || (route != BUY_ITEM && frame == 1701) ||
                    frame == 1812 || frame == 1952 || frame == 2052 ||
                    (!refused && frame == 2142) || frame == 2242;
+    if(exiting && frame > 1701) {
+      key = (FieldControls){.direction=FACE_NONE};
+      for(const ShopKey *step = shopExit[route]; step->press; step++) {
+        if(frame != step->update) continue;
+        key.interact = step->button == PAD_A;
+        key.leave = step->button == PAD_B;
+        if(step->button == PAD_DOWN) key.direction = FACE_DOWN;
+      }
+    }
     CHECK(step_field_game(&game,key));
+    if(exiting && frame >= 1651) {
+      /* The APU sees the cue before the corresponding graphics upload. */
+      unsigned sound = snes->apu->inPorts[1];
+      if(sound) {
+        CHECK(!pendingCue);
+        pendingCue = sound;
+      }
+      if(game.soundCue) {
+        CHECK(pendingCue == (unsigned)game.soundCue);
+        pendingCue = 0;
+      }
+    }
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
   }
-  if(refused || route == SELL_RADAR) {
+  if(exiting) {
+    CHECK(!pendingCue && game.building == 7 && !game.talk.visible && !game.fieldMenu);
+    if(route == LEAVE_AFTER_BUY) {
+      CHECK(game.balance == 30 && game.inventory.count == 1);
+      CHECK(game.inventory.cards[0].type == FULL_HP_CARD);
+    } else if(route == LAST_SALE) CHECK(game.balance == 50 && !game.inventory.count);
+    else CHECK(game.balance == credits && !memcmp(&before,&game.inventory,sizeof before));
+  } else if(refused || route == SELL_RADAR) {
     CHECK(game.balance == credits && !memcmp(&before,&game.inventory,sizeof before));
     CHECK(game.talk.prompt == (selling ? SHOP_LIST : SHOP_TRADE));
   } else {
@@ -671,9 +728,9 @@ int main(int argc, char **argv) {
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
   if(argc == 3 && !strcmp(argv[2],"--shop")) {
-    for(ShopRoute route = BUY_ITEM; route <= LOW_CREDIT; route++) compare_shop(rom,size,route);
+    for(ShopRoute route = BUY_ITEM; route <= LAST_SALE; route++) compare_shop(rom,size,route);
     free(rom);
-    puts("Matched five continuous shop routes through trades, repeat offers and refusals.");
+    puts("Matched ten shop routes through trades, refusals, cancellation and room return.");
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--ki")) {

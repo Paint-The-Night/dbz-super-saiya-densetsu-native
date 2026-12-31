@@ -373,7 +373,8 @@ static bool shop_action(FieldGame *game, FieldControls key) {
   for(unsigned i = 0; i < 400; i++) {
     ConversationView *talk = &game->talk;
     if(!talk->visible || talk->service != CARD_SHOP ||
-       (talk->merchant.ready && !talk->merchant.repeatDelay)) return true;
+       (talk->merchant.ready && !talk->merchant.repeatDelay &&
+        !talk->merchant.emptyDelay && !talk->merchant.closing)) return true;
     if(!step_field_game(game,(FieldControls){.direction=FACE_NONE})) return false;
   }
   return false;
@@ -644,6 +645,28 @@ static void test_shop_speed(void) {
       CHECK(step_field_game(&game,confirm) && game.inventory.count == 1 && game.balance == 30);
     }
   }
+}
+
+static void test_repeat_sale(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls down = {.direction=FACE_DOWN}, idle = {.direction=FACE_NONE};
+  visit_card_shop(&game,40);
+  game.inventory.count = 7;
+  for(unsigned i = 0; i < game.inventory.count; i++)
+    game.inventory.cards[i] = (SupportCard){i,support_attributes[i]};
+  CHECK(shop_action(&game,down) && shop_action(&game,confirm));
+  for(unsigned row = 0; row < 3; row++)
+    CHECK(shop_action(&game,down) && shop_action(&game,idle));
+  CHECK(game.talk.cardSlot == 6 && game.talk.selling);
+  CHECK(shop_action(&game,down) && game.soundCue == CUE_MOVE && game.talk.cardSlot == 6);
+  CHECK(shop_action(&game,confirm) && game.talk.prompt == SHOP_MORE);
+  CHECK(game.inventory.count == 6 && game.balance == 40+support_prices[CARD_GRAND_ELDER]);
+  CHECK(shop_action(&game,confirm) && game.talk.prompt == SHOP_LIST);
+  CHECK(game.talk.cardSlot == 5 && render_field_game(&game,screen));
+  CHECK(shop_action(&game,confirm) && game.inventory.count == 5);
+  CHECK(game.balance == 40+support_prices[CARD_GRAND_ELDER]+support_prices[CARD_KING_KAI]);
 }
 
 static void test_field_shop(void) {
@@ -8040,6 +8063,7 @@ int main(void) {
   test_medical_machine();
   test_resident_trades();
   test_counters();
+  test_repeat_sale();
   test_shop_speed();
   test_field_shop();
   test_field_recovery();

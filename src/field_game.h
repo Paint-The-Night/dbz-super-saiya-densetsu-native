@@ -83,6 +83,8 @@ typedef struct {
     unsigned age, first, fast, clock, displayedRow;
     unsigned previousType, moveAge, repeatDelay, priceAt;
     bool opening, returning, refused, ready;
+    bool fromList, closing, holdClock;
+    unsigned closeAge, emptyDelay;
   } merchant;
   unsigned cardSlot;
 } ConversationView;

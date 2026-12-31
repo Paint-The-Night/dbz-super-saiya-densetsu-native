@@ -20,7 +20,428 @@ firstCardOnPage:
     rtl
 
 .segment "CARD_CURSOR"
-.org $03aa92
+.org $03a6e1
+; The same six-slot grid shows the bag for sales and stock for purchases.
+; Keep the working list separate until the player accepts a trade.
+.scope Merchant
+phase = $07b0
+slot = $0d62
+page = $0d63
+index = $0c3f
+card = $0d7c
+price = $07b2
+count = $01b2
+balance = $01b4
+inventory = $0100
+listing = $7e2220
+size = $7e2261
+prices = $01cb8b
+dispatch:
+    lda phase
+    jsr $8000
+    .addr openGrid, sellPrompt, sell, preview, moreSales
+    .addr openGrid, buyPrompt, buy, previewStock, morePurchases, finish
+openGrid:
+    jsl firstCardOnPage
+    clc
+    adc slot
+    sta index
+    lda #$a0
+    sta $0d00
+    inc phase
+drawGrid:
+    lda #$3b
+    sta $0d66
+    jsl $01a4eb
+    jsl $01b67a
+    rtl
+sellPrompt:
+    jsl openMessage
+    ldy #69
+    jsl $03a3eb
+    rtl
+openMessage:
+    lda #$a0
+    sta $0d00
+    jsl refresh
+    jsl $01d5de
+    inc phase
+    rtl
+sell:
+    jsl $0188eb
+    lda #$a0
+    sta $0d00
+    jsl showPrice
+    lda $47
+    bmi checkProtection
+    lda $48
+    bpl :+
+    jmp .loword(restart)
+:   jsl navigate
+    rtl
+checkProtection:
+    lda #0
+    xba
+    lda index
+    asl
+    tax
+    lda listing+1,x
+    and #4
+    beq creditSale
+    stz $0d04
+    ldx #$0350
+    stx $10
+    lda #$2e
+    jsl $01a74e
+    jsl $01b67a
+    inc $0725
+    jsl refresh
+    jsl $01d5de
+    ldy #85
+    jsl $0089ac
+    stz phase
+    rtl
+creditSale:
+    lda #0
+    xba
+    lda card
+    tax
+    lda prices,x
+    sta price
+    rep #$20
+.a16
+    clc
+    adc balance
+    cmp #1000
+    bcc :+
+    lda #999
+:   sta balance
+    sep #$20
+.a8
+    dec count
+    lda #0
+    xba
+    lda index
+    asl
+    tay
+    lda #0
+    sta inventory+1,y
+    stz $0d04
+    ; Clear both the name and the row of kana marks above it.
+    xba
+    lda slot
+    asl
+    tax
+    rep #$20
+.a16
+    lda cardNameOffsets,x
+    tax
+    sep #$20
+.a8
+    phx
+    jsl $01c630
+    plx
+    rep #$20
+.a16
+    txa
+    sec
+    sbc #64
+    tax
+    sep #$20
+.a8
+    jsl $01c630
+    ldx #$0350
+    stx $10
+    lda #$2e
+    jsl $01a74e
+    jsl $01b67a
+    ; Selling the final entry moves back one slot, even across pages.
+    lda index
+    inc
+    cmp size
+    bcc askAgain
+    dec slot
+    bpl askAgain
+    dec page
+    bpl previousPage
+    stz page
+    jmp .loword(restart)
+previousPage:
+    lda #5
+    sta slot
+askAgain:
+    jsl refresh
+    jsl $01d5de
+    inc $0725
+    ldy #70
+    jsl $03a3eb
+    inc phase
+    rtl
+restart:
+    stz slot
+    stz page
+    stz $0d86
+    stz $07af
+    stz phase
+    jsl $01b61e
+    jsl refresh
+    jsl $01d5de
+    inc $0725
+    ldy #27
+    jsl $0089ac
+    stz $0d04
+    rtl
+preview:
+    lda #$a0
+    sta $0d00
+    lda #$80
+    sta $0d86
+    ldy #$0e80
+    sty $0d7a
+    lda #$91
+    sta $0d75
+    lda #$92
+    sta $0d04
+    ldy #$5068
+    sty $0d06
+    lda #0
+    xba
+    lda index
+    asl
+    tax
+    lda listing,x
+    sta $0d05
+    lda #2
+    sta phase
+    rtl
+moreSales:
+    lda #$a0
+    sta $0d00
+    ldx #$0628
+    jsl $01d54f
+    lda $47
+    bpl cancelSale
+    ; Compact the inventory and copy it back to the selection buffer.
+    jsl $01c639
+    inc count
+    rep #$20
+.a16
+    lda #63
+    ldx #inventory
+    ldy #$2220
+    mvn #$00,#$7e
+    sep #$20
+.a8
+    lda #0
+    pha
+    plb
+    lda count
+    sta size
+    lda $0734
+    bne farewell
+    stz phase
+    rtl
+cancelSale:
+    lda $48
+    bpl :+
+farewell:
+    jsl $01c639
+    inc count
+    ldy #76
+    stz $0d86
+    stz $07af
+    stz phase
+    jsl $0089ac
+:   rtl
+buyPrompt:
+    jsl openMessage
+    jsl firstCardOnPage
+    clc
+    adc slot
+    sta index
+    ldy #80
+    jsl $03a3eb
+    rtl
+buy:
+    jsl $0188eb
+    lda #$a0
+    sta $0d00
+    jsl showPrice
+    lda $47
+    bmi checkSpace
+    lda $48
+    bpl :+
+    jmp .loword(restart)
+:   jsl navigate
+    rtl
+checkSpace:
+    lda count
+    cmp #24
+    bcc quote
+    jsl refresh
+    jsl $01d5de
+    inc $0725
+    ldy #83
+    jmp .loword(reject)
+quote:
+    lda #0
+    xba
+    lda card
+    tax
+    lda prices,x
+    sta price
+    sta $00
+    stz $01
+    stz $03
+    stz $04
+    jsl $06e9f7
+    jsl $06ea7d
+    lda $0d6e
+    sta $1610
+    lda $0d6d
+    sta $1611
+    lda $0d6c
+    sta $1612
+    lda #$ff
+    sta $1613
+    lda price
+    sta $10
+    stz $11
+    rep #$20
+.a16
+    lda balance
+    sec
+    sbc $10
+    tay
+    sep #$20
+.a8
+    bcc shortOfFunds
+    sty balance
+    ; Append the type and its attributes as one entry.
+    lda #0
+    xba
+    lda count
+    asl
+    tay
+    lda index
+    asl
+    tax
+    rep #$20
+.a16
+    lda listing,x
+    sta inventory,y
+    sep #$20
+.a8
+    inc count
+    jsl refresh
+    jsl $01d5de
+    inc $0725
+    ldy #81
+    jsl $03a3eb
+    inc phase
+    rtl
+shortOfFunds:
+    jsl refresh
+    jsl $01d5de
+    inc $0725
+    ldy #82
+reject:
+    jsl $03a3eb
+    lda #10
+    sta phase
+    rtl
+previewStock:
+    jsl preview
+    lda #7
+    sta phase
+    rtl
+morePurchases:
+    lda #$a0
+    sta $0d00
+    ldx #$0628
+    jsl $01d54f
+    lda $47
+    bpl cancelPurchase
+    lda $0734
+    bne leave
+    lda #5
+    sta phase
+    rtl
+cancelPurchase:
+    lda $48
+    bpl :+
+leave:
+    ldy #76
+    stz $0d86
+    stz $07af
+    stz phase
+    jsl $0089ac
+:   rtl
+finish:
+    ldx #$0350
+    stx $10
+    lda #$2e
+    jsl $01a74e
+    jsl $01b67a
+    lda #$a0
+    sta $0d00
+    jmp .loword(restart)
+refresh:
+    lda #8
+    sta $0d66
+    jsl $01b72b
+    jsl $01d33a
+    inc $0725
+    rtl
+navigate:
+    lda $48
+    and #15
+    beq :+
+    jsl cardCursorOffset
+    jsl moveCardCursor
+    jsl firstCardOnPage
+    clc
+    adc slot
+    sta index
+    inc phase
+    jsl showPrice
+    jsl drawGrid
+    stz a:$004f
+:   jsl cardCursorOffset
+    jsl $01d206
+    rtl
+showPrice:
+    lda #0
+    xba
+    lda index
+    asl
+    tax
+    lda listing,x
+    sta card
+    ldy #$03d0
+    sty $10
+    sty $22
+    lda #$2d
+    sta $00
+    jsl $009cd8
+    lda card
+    cmp #15
+    bne regular
+    lda #0
+    xba
+    lda index
+    asl
+    tax
+    lda $7e2ba1,x
+    jsl $01caf5
+    rtl
+regular:
+    jsl $01cacb
+    jsl $01b67a
+    rtl
+.endscope
+.assert * = $03aa92, error, "merchant length"
+
 moveCardCursor:
     lda $48
     and #15

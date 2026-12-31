@@ -316,6 +316,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:9FD7–A24A | 019FD7–01A24A | 628 | text.s, search dialogue, rewards and traps |
 | $03:A24B–A3A7 | 01A24B–01A3A7 | 349 | Search pointers and 28 reply trees |
 | $03:A3A8–A6E0 | 01A3A8–01A6E0 | 825 | field_events.s, training menu, trainee selection, fees, payout and party restoration |
+| $03:A6E1–AA91 | 01A6E1–01AA91 | 945 | card_offer.s, merchant dispatch, sale, purchase, receipts, repeat prompts and price display |
 | $03:AA92–AB4C | 01AA92–01AB4C | 187 | card_offer.s, cursor movement and tile offset |
 | $03:B45D–B47B | 01B45D–01B47B | 31 | chapters.s, story scene request |
 | $03:B969–BA39 | 01B969–01BA39 | 209 | raditz.s, return position and portrait crossing |
@@ -864,6 +865,13 @@ reference covers 117,488 signed 16-bit values in little-endian order
 from the LakeSnes DSP decoder using the original transfer data.
 
 ### Gameplay routines
+
+The [merchant dispatcher](card_offer.s) at $03:A6E1 selects one of
+eleven steps using the shop phase. Sales check the protection flag,
+cap the balance at 999 and adjust the cursor before compacting the bag.
+Purchases check capacity before credits and append the selected type
+and attributes together. The [portable merchant](../src/field_game.c)
+implements these interactions using the [shop rules](../src/engine/shop.c).
 
 The [card picker](card_offer.s) and [C implementation](../src/engine/shop.c)
 show six cards per page. A directional press plays cue 1 even if the cursor

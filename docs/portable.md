@@ -3904,7 +3904,7 @@ even when selling the last card in a row. The second choice on the
 repeat prompt ends the conversation.
 
 `shop_equivalence` resumes a save outside building 7 in the Rev 1 ROM
-and compares all 3,014 frames of five routes against the C player.
+and compares all 5,999 frames of ten routes against the C player.
 Each starts when the indoor command menu opens. The test aligns C
 input with the update that consumes the button on the cartridge.
 
@@ -3916,7 +3916,24 @@ input with the update that consumes the button on the cartridge.
 | Try to buy with a full bag | 615 | The merchant returns to the greeting |
 | Try to buy with no credits | 615 | The merchant returns to the greeting |
 
-The purchase route lets the greeting print normally. The other four
+The following routes continue through dismissal of the merchant window
+and the return to the room. The tests check the balance, bag and party
+portraits after the conversation ends.
+
+| Route | Frames | Result |
+|---|---:|---|
+| Cancel at the greeting | 381 | Farewell, with no trade |
+| Cancel the list and then the greeting | 681 | The greeting returns before the farewell |
+| Cancel after buying the first card | 821 | The bag keeps the card and the balance stays at 30 |
+| Sell with an empty bag | 401 | The merchant explains that there are no cards to sell |
+| Sell the last card and leave | 701 | The bag empties, the balance rises to 50 and the greeting returns |
+
+The exit tests also compare the move, confirm and cancel cues with the
+sound commands sent to APU port 1. They allow for the delay between a
+sound command and the corresponding screen update. They do not compare
+audio samples.
+
+The second-card purchase lets the greeting print normally. The other nine
 accelerate it with A. The cursor blinks every eight frames. When the
 player changes cards, the badge changes immediately, the new portrait
 tiles appear two frames later and their palette follows one frame
@@ -3925,8 +3942,11 @@ and verifies that refusals preserve both credits and inventory.
 
 Portable tests also exercise all five message speeds with and without
 acceleration. A press while the list is printing must leave the bag
-and the balance alone. The ROM comparisons do not cover every speed,
-other rooms, sound timing or the entire exit sequence.
+and the balance alone. A separate sale test starts with seven cards.
+After selling the only entry on page two, the next selection is the
+sixth card on page one, matching the decrement at $03:A7F5.
+The ROM comparisons do not cover every speed, other rooms or exact
+sound timing.
 
 The CPU tests check 330 listings, 1,320 purchase attempts, 160 sale
 attempts, 128 buy/sell prompts and 4,800 cursor movements. A portable

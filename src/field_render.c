@@ -1496,19 +1496,27 @@ static bool render_shop(const FieldGame *game, FieldScreen screen) {
   unsigned age = view.merchant.age, first = view.merchant.first;
   unsigned arrow = 0x2927+((view.merchant.clock/8)&1);
   unsigned script = view.cursor.script;
-  if(!view.merchant.ready) {
+  if(view.merchant.closing) {
+    *page = (TextPage){.portrait=view.merchant.closeAge < 9};
+    if(!draw_menu_layout(page,0,0)) return false;
+    if(!page->portrait) {
+      for(unsigned y = 20; y < 24; y++)
+        for(unsigned x = 4; x < 8; x++) page->tiles[y][x] = 0;
+    }
+  } else if(!view.merchant.ready) {
     *page = (TextPage){0};
     if(!draw_menu_layout(page,0,0)) return false;
     if(age >= first && !print_shop_text(page,view.message,view.inserts,age-first,
                                          view.merchant.fast,game->messageSpeed)) return false;
-    if(!view.merchant.opening) page->portrait = true;
+    if(!view.merchant.opening && script != 76 && script != 366) page->portrait = true;
   }
   unsigned creditStart = 0;
   if(view.merchant.refused) creditStart = view.selling ? 17 : 8;
-  else if(view.prompt == SHOP_TRADE) creditStart = 17;
+  else if(view.prompt == SHOP_TRADE) creditStart = view.merchant.fromList ? 0 : 17;
+  else if(script == 76) creditStart = 17;
   else if(script == BOUGHT_CARD && view.cursor.position > 2)
     creditStart = view.prompt == SHOP_MORE ? 18 : 9;
-  if(age >= creditStart) {
+  if(!view.merchant.closing && age >= creditStart) {
     if(!menu_label(page,3,25,"クレジット")) return false;
     for(unsigned i = 0, value = game->balance; i < 3; i++, value /= 10)
       page->tiles[27][6-i] = 0x2480+value%10;
@@ -1516,6 +1524,8 @@ static bool render_shop(const FieldGame *game, FieldScreen screen) {
   }
   /* Hold the repeat cursor during the ten-frame handoff. The grid
    * cursor disappears one update later than the selection. */
+  if(view.merchant.emptyDelay)
+    arrow = 0x2927+(((view.merchant.clock+view.merchant.emptyDelay-9)/8)&1);
   if(view.merchant.repeatDelay)
     arrow = 0x2927+(((view.merchant.clock+view.merchant.repeatDelay-10)/8)&1);
   if(view.merchant.ready) {
@@ -1529,7 +1539,7 @@ static bool render_shop(const FieldGame *game, FieldScreen screen) {
                (script == BOUGHT_CARD && (view.cursor.position == 2 ||
                                          (view.cursor.position == 4 && age < 9)));
   bool grid = oldGrid || (list && (age || view.merchant.returning)) || view.prompt == SHOP_MORE ||
-              script == BOUGHT_CARD || script == PROTECTED_CARD || price;
+              script == BOUGHT_CARD || script == PROTECTED_CARD || script == 76 || price;
   if(grid) {
     const SupportInventory *cards = view.selling ? &game->inventory : &game->shop.stock;
     unsigned slot = view.cardSlot;
@@ -1550,12 +1560,15 @@ static bool render_shop(const FieldGame *game, FieldScreen screen) {
       if(!inventory_portrait(screen,type,type,64,88)) return false;
     }
   }
-  if(view.merchant.refused && !view.selling && age == 8) {
+  if((view.merchant.refused && !view.selling && age == 8) ||
+     (view.merchant.fromList && view.prompt == SHOP_TRADE && !age)) {
     unsigned type = view.merchant.previousType;
     if(!inventory_portrait(screen,type,type,64,88)) return false;
   }
-  if(view.prompt == READING && view.merchant.ready && page->promptRow < TEXT_ROWS && page->promptColumn < TEXT_COLUMNS)
+  if(view.prompt == READING && view.merchant.ready && !view.merchant.closing &&
+     page->promptRow < TEXT_ROWS && page->promptColumn < TEXT_COLUMNS) {
     page->tiles[page->promptRow][page->promptColumn] = arrow+2;
+  }
   paint_page(game,screen,&view);
   StatusParty party = status_party(&game->battle);
   return stats_portrait(screen,&party,0,2,2) &&
@@ -1933,6 +1946,7 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
   bool commands = game->fieldMenu && game->battle.prompt.step == FIELD_COMMANDS;
   unsigned commandAge = game->battle.prompt.age;
   bool inventory = inventory_window(game);
+  if(game->commandClosing && game->talk.merchant.closing) return;
   bool counter = trainer_counter(game) || (game->talk.visible && game->talk.service == CARD_SHOP);
   /* Color math affects the room tiles, leaving the backdrop untouched. */
   uint8_t backdrop[3];
