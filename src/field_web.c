@@ -5,6 +5,7 @@
 /* WebAssembly entry points. The browser supplies one button sample
  * per update and copies RGBA pixels directly into an ImageData. */
 static FieldGame game;
+static Battery battery;
 static FieldAudio audio;
 static bool audioReady;
 
@@ -49,7 +50,13 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
     .toggleFlight=pressed & FLIGHT, .inspectEnemies=held & FLIGHT, .autoFight=pressed & AUTO, .escape=pressed & ESCAPE,
     .flight={.stop=pressed & CANCEL,.boost=pressed & BOOST,.slow=released & BOOST}
   };
+  if(input.menu && game.opening == TITLE_SCREEN && !game.loadMenu.active) {
+    open_load_menu(&game,&battery);
+    input = (FieldControls){.direction=FACE_NONE};
+  }
+  bool selecting = game.loadMenu.active;
   if(!step_field_game(&game,input)) return false;
+  if(selecting && game.opening == PLAYING) reset_audio();
   mix_field_audio(&audio,&game);
   audioReady = true;
   /* Zero signals failure, one a normal frame, and 2..4 a save request. */
@@ -65,6 +72,8 @@ const int16_t *field_audio(void) {
 unsigned field_audio_frames(void) { return audio.frames; }
 
 unsigned field_location(void) {
+  if(game.loadMenu.delay) return 210;
+  if(game.loadMenu.active) return game.loadMenu.confirming ? 209 : 208;
   if(game.opening == TITLE_RECAP) return 207;
   if(game.opening == CLOUD_FLIGHT) return 206;
   if(game.opening) return game.opening == TITLE_SCREEN ? 204 : 205;
@@ -122,7 +131,6 @@ unsigned field_location(void) {
 
 /* The browser owns persistence. Refresh the battery before each action
  * so that a second tab cannot silently revert the other slots. */
-static Battery battery;
 uint8_t *field_battery(void) { return battery.bytes; }
 void field_save_finished(int success) { finish_field_save(&game,success != 0); }
 int field_save(unsigned slot) { return save_field(&game,&battery,slot); }
@@ -131,4 +139,5 @@ int field_load(unsigned slot) {
   reset_audio();
   return true;
 }
+unsigned field_selection(void) { return game.loadMenu.slot; }
 int field_slot(unsigned slot) { return read_save(&battery,slot,NULL); }

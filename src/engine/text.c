@@ -153,9 +153,13 @@ unsigned print_text_speed(TextPage *page, TextMessage message, const TextSpan su
 void draw_text_row(uint8_t pixels[TEXT_COLUMNS*8], const TextFont *font,
                    const TextPage *page, unsigned y) {
   for(unsigned x = 0; x < TEXT_COLUMNS; x++) {
-    unsigned tile = y < TEXT_ROWS*8 ? page->tiles[y/8][x] & 1023 : 0;
-    for(unsigned i = 0; i < 8; i++)
-      pixels[8*x+i] = tile && tile < FONT_TILES ? font->pixels[tile][y%8][i] : 0;
+    unsigned cell = y < TEXT_ROWS*8 ? page->tiles[y/8][x] : 0;
+    unsigned tile = cell & 1023;
+    unsigned row = cell & 0x8000 ? 7-y%8 : y%8;
+    for(unsigned i = 0; i < 8; i++) {
+      unsigned col = cell & 0x4000 ? 7-i : i;
+      pixels[8*x+i] = tile && tile < FONT_TILES ? font->pixels[tile][row][col] : 0;
+    }
   }
 }
 

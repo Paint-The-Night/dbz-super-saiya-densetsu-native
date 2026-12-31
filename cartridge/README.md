@@ -156,6 +156,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:ABC6–AC01 | 012BC6–012C01 | 60 | Party names and credit label |
 | $02:AC11–AC27 | 012C11–012C27 | 23 | Speed, next level and Ki labels |
 | $02:AC61–AC74 | 012C61–012C74 | 20 | Reorder and save questions |
+| $02:ACB4–ACBF | 012CB4–012CBF | 12 | Load slot question |
+| $02:ACDB–ACE7 | 012CDB–012CE7 | 13 | Damaged save message |
 | $02:ACE8–AEA5 | 012CE8–012EA5 | 446 | 105 fighter pointers and remaining names |
 | $02:AEA6–B0D8 | 012EA6–0130D8 | 563 | 69 technique and training pointers and names |
 | $02:B0D9–B203 | 0130D9–013203 | 299 | Card name pointers and length-prefixed text |
@@ -187,6 +189,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:DFBF–DFCA | 015FBF–015FCA | 12 | Wild card suit symbol |
 | $02:DFEB–E00C | 015FEB–01600C | 34 | Save slot labels |
 | $02:E00D–E048 | 01600D–016048 | 60 | Three numbered save slot badges |
+| $02:E049–E068 | 016049–016068 | 32 | Load confirmation and Yes/No options |
 | $02:E0F2–E231 | 0160F2–016231 | 320 | 80 window records including dialogue frames 8 and 9 |
 | $02:E232–E321 | 016232–016321 | 240 | Cursor counts and positions by window |
 | $02:E322–E3FA | 016322–0163FA | 217 | 49 window group pointers and ordered window IDs |
@@ -229,6 +232,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:E461–E48F | 01E461–01E48F | 47 | arrival.s, load a saved party member |
 | $03:E4BF–E513 | 01E4BF–01E513 | 85 | arrival.s, clear active slots, save and restore marching order |
 | $03:E556–E80B | 01E556–01E80B | 694 | save.s, save, load, resume and check all three battery slots |
+| $03:E80C–EA1D | 01E80C–01EA1D | 530 | save.s, title slot list, party grid, confirmation and resume |
 | $03:EB23–EB52 | 01EB23–01EB52 | 48 | sparring.s, start Gohan at level 5 and heal Piccolo |
 | $03:EBC9–EC20 | 01EBC9–01EC20 | 88 | arrival.s, schedule Goku’s return and start event 78 |
 | $03:EC63–ECE7 | 01EC63–01ECE7 | 133 | arrival.s, restore the Namek team and start event 18 |
@@ -542,8 +546,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 32,747 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 718,990 bytes of C data. The same definitions drive the
+The output contains 33,277 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 719,047 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

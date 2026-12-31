@@ -5,11 +5,13 @@
 #include <string.h>
 
 static const char openingTitle[] =
-  "Super Saiya Densetsu  |  Z advance   X skip   1–3 slot   F9 load";
+  "Super Saiya Densetsu  |  Z advance   X skip   M load menu at title   1–3 slot   F9 load";
 static const char fieldTitle[] =
   "Earth  |  Arrows move   Z talk / enter   M menu   A stats   C cards   F fly / land   1–3 slot   F5 save   F9 load";
 
-static const char *access_slot(FieldGame *game, unsigned slot, bool save, bool *success) {
+typedef enum { READ_SLOT, WRITE_SLOT, LIST_SLOTS } SlotAction;
+
+static const char *access_slot(FieldGame *game, unsigned slot, SlotAction action, bool *success) {
   char *directory = SDL_GetPrefPath("Paint-The-Night","dbz-field");
   if(!directory) return "Cannot open save directory";
   char path[4096], temp[4096];
@@ -28,8 +30,13 @@ static const char *access_slot(FieldGame *game, unsigned slot, bool save, bool *
     if(!valid) return "Cannot read save file";
   } else if(errno != ENOENT) return "Cannot open save file";
 
+  if(action == LIST_SLOTS) {
+    open_load_menu(game,&battery);
+    *success = true;
+    return "Up/Down select   Z confirm   X back";
+  }
   SaveStatus status = read_save(&battery,slot,NULL);
-  if(!save) {
+  if(action == READ_SLOT) {
     if(status == SAVE_ABSENT) return "Empty";
     if(!load_field(game,&battery,slot)) return "Cannot load this slot";
     *success = true;
@@ -69,7 +76,7 @@ static bool play(FieldGame *game, SDL_AudioDeviceID audio, SDL_Window *window, S
         if(key >= SDLK_1 && key <= SDLK_3) slot = key-SDLK_1;
         else {
           bool success = false;
-          message = access_slot(game,slot,key == SDLK_F5,&success);
+          message = access_slot(game,slot,key == SDLK_F5 ? WRITE_SLOT : READ_SLOT,&success);
           if(audio && success && key == SDLK_F9) {
             SDL_ClearQueuedAudio(audio);
             memset(&mix,0,sizeof mix);
@@ -109,14 +116,27 @@ static bool play(FieldGame *game, SDL_AudioDeviceID audio, SDL_Window *window, S
                                           keys[SDL_SCANCODE_DOWN], keys[SDL_SCANCODE_UP]);
     controls.direction = direction_pressed(keys[SDL_SCANCODE_RIGHT], keys[SDL_SCANCODE_LEFT],
                                     keys[SDL_SCANCODE_DOWN], keys[SDL_SCANCODE_UP]);
+    if(controls.menu && game->opening == TITLE_SCREEN && !game->loadMenu.active) {
+      bool success = false;
+      SDL_SetWindowTitle(window,access_slot(game,slot,LIST_SLOTS,&success));
+      noticeUntil = SDL_GetTicks()+3500;
+      controls = (FieldControls){.direction=FACE_NONE};
+    }
+    bool selecting = game->loadMenu.active;
+    unsigned selected = game->loadMenu.slot;
     if(!step_field_game(game, controls)) {
       fprintf(stderr, "Field update failed in building %d at frame %u\n", game->building, game->tick);
       return false;
     }
+    if(selecting && game->opening == PLAYING) {
+      slot = selected;
+      if(audio) SDL_ClearQueuedAudio(audio);
+      memset(&mix,0,sizeof mix);
+    }
     if(game->saveRequest) {
       slot = game->saveRequest-1;
       bool success = false;
-      const char *message = access_slot(game,slot,true,&success);
+      const char *message = access_slot(game,slot,WRITE_SLOT,&success);
       finish_field_save(game,success);
       char title[128];
       snprintf(title,sizeof title,"Slot %u  |  %s",slot+1,message);

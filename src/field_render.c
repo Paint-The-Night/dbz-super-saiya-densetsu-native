@@ -1272,6 +1272,8 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const BattlePrompt *p = &b->prompt;
   StatusParty party = status_party(b);
+  bool loading = game->loadMenu.confirming;
+  if(loading) party.heroes = game->loadMenu.heroes[game->loadMenu.slot];
   TextPage page = {0};
   if(party.battle) {
     paint_panel(screen,&b->backdrop,0,0,BATTLE_WIDTH,SKY_ROWS*8);
@@ -1279,7 +1281,7 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
       for(unsigned x = 0; x < BATTLE_WIDTH; x++) color_pixel(screen[y][x],text_colors[7][3]);
   }
   unsigned arrow = 0x2927+(p->age/8)%2;
-  if(p->step == VIEW_STATS) {
+  if(loading || p->step == VIEW_STATS) {
     if(!draw_menu_layout(&page,LAYOUT_STATS,0)) return false;
     TextPage frame = page;
     status_grid_frame(&frame,party.battle != NULL);
@@ -1294,7 +1296,10 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
           memcpy(&page.tiles[row][x],&frame.tiles[row][x],4*sizeof(uint16_t));
       }
     }
-    page.tiles[3+8*(p->cursor/3)][9+8*(p->cursor%3)] = arrow;
+    if(loading && !game->loadMenu.delay) {
+      if(!draw_menu_window(&page,69,0) || !draw_battle_labels(&page,LOAD_LABELS)) return false;
+      page.tiles[25+2*game->loadMenu.decline][25] = 0x2927+(game->loadMenu.age/8)%2;
+    } else if(!loading) page.tiles[3+8*(p->cursor/3)][9+8*(p->cursor%3)] = arrow;
   } else {
     if(!draw_menu_layout(&page,LAYOUT_FIGHTER,0)) return false;
     if(!fighter_status_tiles(&page,&party,p->actor,p->cursor) ||
@@ -1302,6 +1307,23 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
     if(!draw_menu_cursor(&page,TECHNIQUE_WINDOW,p->cursor,(p->age/8)%2)) return false;
   }
   paint_command_page(game,screen,NULL,&page,party.battle ? BATTLE_HEIGHT : FIELD_HEIGHT);
+  return true;
+}
+
+static bool render_load_menu(const FieldGame *game, FieldScreen screen) {
+  memset(screen,0,sizeof(FieldScreen));
+  if(game->loadMenu.confirming) return render_stats(game,screen);
+  TextPage page = {0};
+  TextSpan question;
+  uint8_t glyphs[11];
+  if(!draw_menu_window(&page,65,0) ||
+     !encode_name(&question,glyphs,sizeof glyphs,load_question) ||
+     !write_card_name(&page,18,4,question)) return false;
+  for(unsigned i = 0; i < SAVE_SLOTS; i++)
+    if(!draw_menu_window(&page,66+i,0) ||
+       !draw_save_preview(&page,i,game->loadMenu.status[i],game->loadMenu.heroes[i])) return false;
+  page.tiles[7+7*game->loadMenu.slot][25] = 0x2927+(game->loadMenu.age/8)%2;
+  paint_command_page(game,screen,NULL,&page,FIELD_HEIGHT);
   return true;
 }
 
@@ -1476,6 +1498,7 @@ static bool render_arrival(const FieldGame *game, FieldScreen screen) {
 }
 
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
+  if(game->loadMenu.active) return render_load_menu(game,screen);
   if(game->opening) return render_opening(game, screen);
   if(game->ending) return render_ending(game, screen);
   if(game->pursuit.active) {

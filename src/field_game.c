@@ -2261,6 +2261,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(!game || (unsigned)held > FACE_NONE) return false;
   game->soundCue = CUE_SILENT;
   game->saveRequest = 0;
+  if(game->loadMenu.active) return step_load_menu(game,controls);
   if(game->opening) {
     step_opening(game, controls);
     return true;

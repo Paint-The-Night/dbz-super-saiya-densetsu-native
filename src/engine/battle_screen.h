@@ -41,7 +41,7 @@ bool draw_arrival_window(uint8_t screen[][256][3], const TextFont *font,
 /* The caller supplies the window so the tile contents can also be
  * compared against the standalone cartridge drawing routine. */
 typedef enum { MAIN_LABELS, FIGHT_LABELS, MENU_LABELS, SPEED_LABELS, ORDER_LABELS, LOCKED_LABELS,
-               WALK_LABELS, FIELD_LABELS, FLY_LABELS, SLOT_LABELS, SAVED_LABELS } BattleLabels;
+               WALK_LABELS, FIELD_LABELS, FLY_LABELS, SLOT_LABELS, SAVED_LABELS, LOAD_LABELS } BattleLabels;
 enum { MENU_LABEL_BYTES = 34 };
 /* One final interval elapses after the fifth face before dismissal. */
 enum { HAND_REVEAL_INTERVAL = 17, HAND_REVEAL_TICKS = HAND_REVEAL_INTERVAL*(HAND_SIZE+1) };
@@ -50,6 +50,7 @@ bool field_hand_tiles(TextPage *page, const PlayerHand *hand, unsigned age);
 extern const char *const menu_questions[2];
 unsigned encode_battle_labels(uint8_t out[MENU_LABEL_BYTES], BattleLabels labels);
 bool draw_battle_labels(TextPage *page, BattleLabels labels);
+extern const char load_question[], damaged_save[];
 void slot_badge(uint16_t tiles[8], unsigned slot);
 bool draw_save_preview(TextPage *page, unsigned slot, SaveStatus status, const Hero *heroes);
 extern const char *const status_labels[4];

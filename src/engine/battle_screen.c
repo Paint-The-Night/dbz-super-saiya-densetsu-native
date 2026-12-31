@@ -466,7 +466,8 @@ unsigned encode_battle_labels(uint8_t out[MENU_LABEL_BYTES], BattleLabels labels
     [FIELD_LABELS] = {12,19,6,5,"バトルカードのうりょく ならびかえ スピード  セーブ   "},
     [FLY_LABELS] = {4,23,5,3,"ちゃくりくカード  メニュー "},
     [SLOT_LABELS] = {19,19,6,5,"なんばんに セーブする？  ０１    ０２    ０３  "},
-    [SAVED_LABELS] = {15,4,10,2,"セーブしゅうりょう      しました‼"}
+    [SAVED_LABELS] = {15,4,10,2,"セーブしゅうりょう      しました‼"},
+    [LOAD_LABELS] = {15,25,14,2,"これでいいですか？  はい            いいえ"}
   };
   if((unsigned)labels >= sizeof blocks/sizeof *blocks) return 0;
   unsigned dest = 2*(32*blocks[labels].y+blocks[labels].x);
@@ -576,6 +577,9 @@ static bool status_text(TextPage *page, unsigned x, unsigned y, const char *text
          write_card_name(page,x,y,span);
 }
 
+const char load_question[] = "どのデータにしますか？";
+const char damaged_save[] = "データが こわれました‼";
+
 /* $01:B35D, B434 and B453 place the numbered badges seven rows apart.
  * The stored block origins advance eight rows and are overridden at draw time. */
 void slot_badge(uint16_t tiles[8], unsigned slot) {
@@ -594,7 +598,7 @@ bool draw_save_preview(TextPage *page, unsigned slot, SaveStatus status, const H
   const uint8_t headings[] = {0x8a,0x8b,1,1,1,0x8d,0x8e};
   if(!write_card_name(page,12,top+1,(TextSpan){headings,sizeof headings}) ||
      !write_card_name(page,21,top+1,(TextSpan){status_headings[6],2})) return false;
-  if(status == SAVE_DAMAGED) return status_text(page,8,top+4,"データが こわれました‼");
+  if(status == SAVE_DAMAGED) return status_text(page,8,top+4,damaged_save);
   if(status == SAVE_ABSENT) return true;
   if(!heroes) return false;
   unsigned row = top+2;

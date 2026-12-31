@@ -286,6 +286,13 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     put_word(block+2,0x1b4+slot*0x200);
     for(unsigned i = 0; i < 8; i++) put_word(block+4+2*i,tiles[i]);
   }
+  uint8_t loadQuestion[12] = {11}, damagedSave[13] = {12};
+  TextSpan encoded;
+  if(!encode_name(&encoded,loadQuestion+1,11,load_question) || encoded.size != 11 ||
+     !encode_name(&encoded,damagedSave+1,12,damaged_save) || encoded.size != 12) return 0;
+  uint8_t loadLabels[32];
+  if(encode_battle_labels(labels,LOAD_LABELS) != sizeof loadLabels) return 0;
+  memcpy(loadLabels,labels,sizeof loadLabels);
   uint8_t savedLabels[24];
   if(encode_battle_labels(labels,SAVED_LABELS) != sizeof savedLabels) return 0;
   memcpy(savedLabels,labels,sizeof savedLabels);
@@ -466,6 +473,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xfd79, sizeof profiles.anchors, profiles.anchors},
     {HERO_NAMES, sizeof tables.heroes, tables.heroes},
     {0x12c11, sizeof statusNames, statusNames},
+    {0x12c61, sizeof questions, questions},
+    {0x12cb4, sizeof loadQuestion, loadQuestion},
+    {0x12cdb, sizeof damagedSave, damagedSave},
     {NAME_TABLE, sizeof tables.names, tables.names},
     {0x13214, sizeof roster.stats, roster.stats},
     {0x137d2, sizeof roster.moves, roster.moves},
@@ -476,7 +486,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x15812, 0x93, NULL},
     {0x158a5, 0x70, NULL},
     {0x15915, sizeof profiles.groups, profiles.groups},
-    {0x12c61, sizeof questions, questions}, {0x15ab6, sizeof fieldLabels, fieldLabels},
+    {0x15ab6, sizeof fieldLabels, fieldLabels},
     {0x15b03, sizeof settings, settings}, {0x15b51, sizeof savedLabels, savedLabels},
     {0x15be3, sizeof statusBlocks, statusBlocks},
     {0x15d6e, sizeof cardBack, cardBack},
@@ -485,6 +495,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x15faf, sizeof locked, locked},
     {0x15feb, sizeof slotLabels, slotLabels},
     {0x1600d, sizeof badges, badges},
+    {0x16049, sizeof loadLabels, loadLabels},
     {0x1850e, sizeof growth.limits, growth.limits},
     {0x18683, 0x68, NULL},
     {0x18752, 0xf9, NULL},
@@ -510,6 +521,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x1e461, 0x2f, NULL},
     {0x1e4bf, 0x55, NULL},
     {0x1e556, 0x2b6, NULL},
+    {0x1e80c, 0x212, NULL},
     {0x1eb23, 0x30, NULL},
     {0x1ebc9, 0x58, NULL},
     {0x1ec63, 0x85, NULL},

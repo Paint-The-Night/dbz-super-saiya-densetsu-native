@@ -361,3 +361,252 @@ clearSlot:
 .a8
     rtl
 .assert * = $03e80c, error, "battery routines length"
+
+; Title load screens. See step_load_menu, draw_save_preview and render_stats.
+.segment "LOAD_MENU"
+.org $03e80c
+.scope LoadMenu
+phase = $0d8d
+slot = $0d8e
+choices = $0d8f
+cursor = $0734
+window = $0d66
+delay = $0059
+drawWindow = $01a4eb
+sound = $0485b6
+
+draw:
+    lda #2
+    sta a:$61
+    lda phase
+    jsr $8000
+    .word .loword(list),.loword(detail)
+list:
+    jsl clear
+    lda #65
+    sta window
+    jsl drawWindow
+    stz slot
+    inc window
+    jsl preview
+    .repeat 2
+        inc slot
+        inc window
+        jsl preview
+    .endrepeat
+    jsl $01b67a
+    jsl $008324
+    lda #$14
+    sta $212c
+    rtl
+preview:
+    jsl $03effd
+    jsl readSlot
+    jsl drawWindow
+    rtl
+detail:
+    stz $0200
+    stz $0201
+    jsl preview
+    jsl $01b61e
+    lda #15
+    sta window
+    jsl drawWindow
+    jsl $0190d4
+    jsl $019245
+    jsl $01b67a
+    jsl $01b6bf
+    jsl $008324
+    lda #$15
+    sta $212c
+    lda #64
+    sta a:delay
+    rtl
+clear:
+    ldx #$07fe
+    rep #$20
+    .a16
+    lda #$3d40
+:   sta $7e3000,x
+    dex
+    dex
+    bpl :-
+    sep #$20
+    .a8
+    rtl
+
+input:
+    lda phase
+    jsr $8000
+    .word .loword(select),.loword(showQuestion),.loword(confirm)
+    .word .loword(wait),.loword(dismiss)
+select:
+    lda a:$47
+    bpl navigate
+    lda cursor
+    sta slot
+    jsl readSlot
+    jsl checkMarker
+    bcs found
+    lda #11
+    jsl sound
+    rtl
+found:
+    lda #2
+    jsl sound
+    inc phase
+    jsl reopen
+navigate:
+    jsl update
+    rtl
+reopen:
+    lda #$81
+    sta $0716
+    lda #3
+    sta $25
+    lda #14
+    sta $24
+    rtl
+showQuestion:
+    dec a:delay
+    bpl ready
+    stz cursor
+    inc phase
+    lda #69
+    sta window
+    jsl drawWindow
+    jsl $01b67a
+ready:
+    rtl
+confirm:
+    ldx #$0672
+    jsl $01d54f
+    lda a:$48
+    and #12
+    beq :+
+    lda #1
+    jsl sound
+:   lda a:$47
+    bpl checkBack
+    lda #2
+    jsl sound
+    lda cursor
+    bne decline
+    jsl readSlot
+    lda $01bc
+    lsr
+    bcc resume
+    ; Resume in flight with movement stopped and the correct speed.
+    lda $01bc
+    ora #$20
+    sta $01bc
+    lda $01bc
+    and #$40
+    beq slow
+    ldy #4
+    sty $0d55
+    sty $0d57
+    bra resume
+slow:
+    ldy #2
+    sty $0d55
+    sty $0d57
+resume:
+    lda #$81
+    sta $0716
+    lda #3
+    sta $25
+    stz $24
+    stz phase
+    stz $0d68
+    rtl
+checkBack:
+    lda a:$48
+    bpl done
+decline:
+    stz phase
+    stz cursor
+    jsl reopen
+done:
+    rtl
+wait:
+    dec a:delay
+    bpl :+
+    stz a:delay
+    inc phase
+:   rtl
+dismiss:
+    lda a:$47
+    bmi :+
+    lda a:$48
+    bpl :++
+:   lda #14
+    sta $24
+    lda #$81
+    sta $0716
+    stz phase
+:   rtl
+
+update:
+    jsl moveCursor
+    jsl eraseCursor
+    jsl $01d206
+    rtl
+moveCursor:
+    lda #3
+    sta choices
+    lda $48
+    lsr
+    lsr
+    lsr
+    bcs down
+    lsr
+    bcc :+
+    lda #1
+    jsl sound
+    jsl eraseCursor
+    dec cursor
+    bpl :+
+    lda choices
+    dec
+    sta cursor
+:   rtl
+down:
+    lda #1
+    jsl sound
+    jsl eraseCursor
+    inc cursor
+    lda cursor
+    cmp choices
+    bcc :+
+    stz cursor
+:   rtl
+eraseCursor:
+    jsl locate
+    ldx $0728
+    rep #$20
+    .a16
+    lda #$2801
+    sta $7e3000,x
+    sep #$20
+    .a8
+    rtl
+locate:
+    lda #0
+    xba
+    lda cursor
+    asl
+    tax
+    rep #$20
+    .a16
+    lda f:positions,x
+    sta $0728
+    sep #$20
+    .a8
+    rtl
+positions:
+    .repeat 3, i
+        .word 2*(32*(7+i*7)+25)
+    .endrepeat
+.assert * = $03ea1e, error, "title load screen length"
+.endscope

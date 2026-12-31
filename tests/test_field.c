@@ -37,6 +37,54 @@ static void reload_outdoors(FieldGame *game) {
   CHECK(!memcmp(&battery,&again,sizeof battery));
 }
 
+static void test_load_menu(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  FieldControls ok = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true}, up = {.direction=FACE_UP};
+  CHECK(start_field_game(&game));
+  game.balance = 381;
+  game.battle.party.heroes[0].hp = 17;
+  CHECK(save_field(&game,&battery,2));
+  CHECK(save_field(&game,&battery,1));
+  SaveRecord bad;
+  CHECK(read_save(&battery,1,&bad) == SAVE_PRIMARY);
+  bad.progress[0xa0] = 255;
+  CHECK(write_save(&battery,1,&bad));
+  CHECK(start_title(&game) && step_field_game(&game,ok));
+  CHECK(game.opening == TITLE_SCREEN);
+  open_load_menu(&game,&battery);
+  CHECK(game.loadMenu.status[0] == SAVE_ABSENT && game.loadMenu.status[1] == SAVE_DAMAGED);
+  CHECK(game.loadMenu.status[2] == SAVE_PRIMARY && game.loadMenu.heroes[2][0].hp == 17);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,ok) && !game.loadMenu.confirming);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_DOWN}) && game.loadMenu.slot == 1);
+  CHECK(step_field_game(&game,ok) && !game.loadMenu.confirming);
+  CHECK(step_field_game(&game,back) && !game.loadMenu.active && game.opening == TITLE_SCREEN);
+  battery.bytes[0xb00] ^= 1;
+  open_load_menu(&game,&battery);
+  CHECK(game.loadMenu.status[2] == SAVE_BACKUP);
+  CHECK(step_field_game(&game,up) && game.loadMenu.slot == 2);
+  CHECK(step_field_game(&game,up) && game.loadMenu.slot == 2);
+  check_screen(&game,"657701188b972cc0a068e0dd85e2559f3d07e52f8fb937c881d21050869ef154");
+  CHECK(step_field_game(&game,ok) && game.loadMenu.confirming);
+  CHECK(render_field_game(&game,screen));
+  for(unsigned i = 0; i < 65; i++) {
+    CHECK(game.loadMenu.delay == 65-i);
+    CHECK(step_field_game(&game,ok) && game.loadMenu.confirming);
+  }
+  CHECK(!game.loadMenu.delay);
+  check_screen(&game,"a12dede0758fee66642345c3b9b8c4d3f4b756faa65d2dc8b1f4bbeea34dceea");
+  CHECK(step_field_game(&game,up) && game.loadMenu.decline);
+  CHECK(step_field_game(&game,ok) && !game.loadMenu.confirming && game.loadMenu.slot == 2);
+  CHECK(step_field_game(&game,ok) && !game.loadMenu.decline);
+  for(unsigned i = 0; i < 65; i++) CHECK(step_field_game(&game,ok));
+  memset(&battery,0,sizeof battery);
+  CHECK(step_field_game(&game,ok) && game.opening == PLAYING && !game.loadMenu.active);
+  CHECK(game.balance == 381 && game.battle.party.heroes[0].hp == 17);
+}
+
 static void test_field_saves(void) {
   static FieldGame game;
   Battery battery = {0};
@@ -6984,6 +7032,7 @@ static void test_opening(void) {
 int main(void) {
   test_cloud_flight();
   test_opening();
+  test_load_menu();
   test_field_saves();
   test_cave_player();
   test_cave_trap();

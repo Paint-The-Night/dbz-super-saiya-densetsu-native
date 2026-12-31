@@ -116,7 +116,7 @@ if(DBZ_FIELD_WEB)
     COMMAND "${ZIG_EXECUTABLE}" cc -target wasm32-wasi -mexec-model=reactor
       -O2 -g0 -std=c11 -Isrc -Wl,-z,stack-size=1048576
       -Wl,--export=field_title -Wl,--export=field_start -Wl,--export=field_step -Wl,--export=field_draw
-      -Wl,--export=field_battery -Wl,--export=field_save -Wl,--export=field_save_finished -Wl,--export=field_load -Wl,--export=field_slot
+      -Wl,--export=field_battery -Wl,--export=field_save -Wl,--export=field_save_finished -Wl,--export=field_load -Wl,--export=field_slot -Wl,--export=field_selection
       -Wl,--export=field_audio -Wl,--export=field_audio_frames -Wl,--export=field_location src/field_web.c ${FIELD_SOURCES} ${ENGINE_SOURCES}
       -o "${FIELD_WASM}"
     COMMAND "${Python3_EXECUTABLE}" tools/embed-field.py "${FIELD_WASM}"

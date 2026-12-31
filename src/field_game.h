@@ -200,6 +200,14 @@ typedef struct {
   Recap recap;
   uint16_t cloudSeed;
   enum { PLAYING, CLOUD_FLIGHT, TITLE_SCREEN, TITLE_RECAP, RADITZ_ARRIVES, OPENING_STORY, RADITZ_DEPARTS } opening;
+  struct {
+    bool active, confirming, decline;
+    unsigned slot, age, delay;
+    Facing held;
+    SaveStatus status[SAVE_SLOTS];
+    SaveRecord records[SAVE_SLOTS];
+    Hero heroes[SAVE_SLOTS][ALLY_SLOTS];
+  } loadMenu;
   unsigned openingTick, pageTick, openingPage;
   bool ending;
   uint8_t endingCast;
@@ -237,6 +245,8 @@ unsigned chase_directions(bool right, bool left, bool down, bool up);
 StatusParty status_party(const FieldBattle *battle);
 bool can_target_hero(const FieldGame *game, unsigned card, unsigned slot);
 void finish_field_save(FieldGame *game, bool success);
+void open_load_menu(FieldGame *game, const Battery *battery);
+bool step_load_menu(FieldGame *game, FieldControls controls);
 bool step_field_game(FieldGame *game, FieldControls controls);
 bool start_title(FieldGame *game);
 void step_opening(FieldGame *game, FieldControls controls);

@@ -52,7 +52,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
     scanDma[address-0x4330] = value;
   else if((entry == 0x01e70d || entry == 0x01af27 || entry == 0x01ae52 ||
            entry == 0x01ace5 || entry == 0x01acee || entry == 0x01acf2 ||
-           entry == 0x01b35d || entry == 0x01b434 || entry == 0x01b453 ||
+           entry == 0x01b474 || entry == 0x01b35d || entry == 0x01b434 || entry == 0x01b453 ||
            entry == 0x0196d9 || entry == 0x01a66c || entry == 0x01a595 || entry == 0x01a5bd || entry == 0x01a68c || entry == 0x01b348 || entry == 0x01a674 ||
            entry == 0x01a65a || entry == 0x01a63c || entry == 0x01b28f ||
            entry == 0x01904b || entry == 0x01907c ||
@@ -3933,8 +3933,8 @@ static void test_party_order(void) {
 
 static void test_battle_labels(void) {
   const unsigned routines[] = {0x01ace5,0x01acee,0x01acf2,0x01a65a,0x01a63c,0x01b28f,
-                                0x01a595,0x01a5bd,0x01a68c,0x01b348,0x01a674};
-  for(unsigned i = MAIN_LABELS; i <= SAVED_LABELS; i++) {
+                                0x01a595,0x01a5bd,0x01a68c,0x01b348,0x01a674,0x01b474};
+  for(unsigned i = MAIN_LABELS; i <= LOAD_LABELS; i++) {
     memset(ram,0,sizeof ram);
     run(routines[i]);
     TextPage page = {0};

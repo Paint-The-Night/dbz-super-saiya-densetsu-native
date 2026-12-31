@@ -357,13 +357,78 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
   return true;
 }
 
+static bool validate_record(const SaveRecord *record, Hero *heroes) {
+  /* Assets borrow pointers within their own FieldGame. Validate in
+   * isolation and reconstruct in place once the player accepts. */
+  static FieldGame trial;
+  static FieldScreen preview;
+  if(!restore(&trial,record) || !render_field_game(&trial,preview)) return false;
+  if(heroes) memcpy(heroes,trial.battle.party.heroes,ALLY_SLOTS*sizeof *heroes);
+  return true;
+}
+
 bool load_field(FieldGame *game, const Battery *battery, unsigned slot) {
   SaveRecord record;
   SaveStatus status = read_save(battery,slot,&record);
   if(!game || (status != SAVE_PRIMARY && status != SAVE_BACKUP)) return false;
-  /* Validate in isolation. The assets borrow pointers within their own
-   * FieldGame, so reconstruct them in place instead of copying pointers. */
-  static FieldGame trial;
-  static FieldScreen preview;
-  return restore(&trial,&record) && render_field_game(&trial,preview) && restore(game,&record);
+  return validate_record(&record,NULL) && restore(game,&record);
+}
+
+/* Keep the records shown on screen stable even if another tab saves. */
+void open_load_menu(FieldGame *game, const Battery *battery) {
+  if(game->opening != TITLE_SCREEN || game->loadMenu.active) return;
+  memset(&game->loadMenu,0,sizeof game->loadMenu);
+  game->loadMenu.active = true;
+  game->loadMenu.held = FACE_NONE;
+  for(unsigned i = 0; i < SAVE_SLOTS; i++) {
+    SaveRecord *record = &game->loadMenu.records[i];
+    SaveStatus status = read_save(battery,i,record);
+    if((status == SAVE_PRIMARY || status == SAVE_BACKUP) &&
+       !validate_record(record,game->loadMenu.heroes[i])) status = SAVE_DAMAGED;
+    game->loadMenu.status[i] = status;
+  }
+}
+
+/* $03:E8BA selects a record. $03:E90F confirms from the party grid. */
+bool step_load_menu(FieldGame *game, FieldControls key) {
+  unsigned slot = game->loadMenu.slot;
+  bool moved = key.direction != game->loadMenu.held;
+  game->loadMenu.held = key.direction;
+  game->loadMenu.age++;
+  if(key.leave || key.menu) {
+    game->loadMenu.delay = 0;
+    if(game->loadMenu.confirming && !key.menu) game->loadMenu.confirming = false;
+    else {
+      game->loadMenu.active = false;
+      game->openingTick = 0;
+    }
+    return true;
+  }
+  if(game->loadMenu.delay) {
+    game->loadMenu.delay--;
+    return true;
+  }
+  if(moved && (key.direction == FACE_UP || key.direction == FACE_DOWN)) {
+    if(game->loadMenu.confirming) game->loadMenu.decline = !game->loadMenu.decline;
+    else game->loadMenu.slot = (slot+(key.direction == FACE_UP ? SAVE_SLOTS-1 : 1))%SAVE_SLOTS;
+    game->soundCue = CUE_MOVE;
+    return true;
+  }
+  if(!key.interact) return true;
+  SaveStatus status = game->loadMenu.status[slot];
+  if(status != SAVE_PRIMARY && status != SAVE_BACKUP) return true;
+  game->soundCue = CUE_CONFIRM;
+  if(!game->loadMenu.confirming) {
+    game->loadMenu.confirming = true;
+    /* $03:E88C sets 64 and $03:E8F6 waits until it goes negative. */
+    game->loadMenu.delay = 65;
+    game->loadMenu.decline = false;
+  } else if(game->loadMenu.decline) {
+    game->loadMenu.confirming = false;
+  } else {
+    /* start_field_game clears the menu along with the previous game. */
+    SaveRecord record = game->loadMenu.records[slot];
+    return restore(game,&record);
+  }
+  return true;
 }

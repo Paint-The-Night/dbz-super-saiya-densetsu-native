@@ -157,9 +157,7 @@ el('restart').onclick=()=>{
   }
 };
 const storageKey='dbz.field.battery.v1';
-function useSlot(save){
-  if(!api)return;
-  const slot=Number(el('slot').value), label='Slot '+(slot+1);
+function readBattery(){
   const notice=el('notice');
   const data=new Uint8Array(api.memory.buffer,api.field_battery(),8192);
   try{
@@ -174,6 +172,14 @@ function useSlot(save){
     notice.textContent='Cannot read browser storage. Your game is unchanged.';
     return;
   }
+  return data;
+}
+function useSlot(save){
+  if(!api)return;
+  const slot=Number(el('slot').value), label='Slot '+(slot+1);
+  const notice=el('notice');
+  const data=readBattery();
+  if(!data)return;
   const status=api.field_slot(slot);
   if(save){
     if(status && !confirm('Replace the save in '+label+'?'))return;
@@ -206,11 +212,14 @@ function draw(){
   place=next;
   el('partyLabel').textContent=place===1||place===7?'Auto':place===24?'Stats / Ki':'Stats';
   el('flightLabel').textContent=place===1?'Enemies':'Fly';
-  el('place').textContent=({207:'Goku’s story',206:'Flying Nimbus',204:'Title',205:'Prologue',0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',9:'Namek',10:'Dodoria',11:'Namek cave',12:'Namek cave',13:'Namek',14:'Namek',15:'Piccolo',176:'Namek',177:'Springs',178:'Switch cave',179:'Switch room',180:'West passage',181:'Nail',182:'West passage',183:'Namek cave',184:'Namek',185:'Namek',186:'Zarbon',187:'Namek',191:'Namek',192:'Namek',193:'Dragon Ball cave',194:'Dragon Ball cave',195:'Namek',196:'Piccolo',197:'Namek',198:'Guards',199:'Namek',200:'Frieza',201:'Epilogue',203:'The end',202:'Goku',188:'Namek cave',189:'West passage',190:'Springs',79:'Lift',66:'Grand Elder',38:'King Kai’s house',174:'Gravity room',175:'Goku’s ship',56:'Damaged house',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
+  el('place').textContent=({210:'Saved party',208:'Saved games',209:'Load game',207:'Goku’s story',206:'Flying Nimbus',204:'Title',205:'Prologue',0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',9:'Namek',10:'Dodoria',11:'Namek cave',12:'Namek cave',13:'Namek',14:'Namek',15:'Piccolo',176:'Namek',177:'Springs',178:'Switch cave',179:'Switch room',180:'West passage',181:'Nail',182:'West passage',183:'Namek cave',184:'Namek',185:'Namek',186:'Zarbon',187:'Namek',191:'Namek',192:'Namek',193:'Dragon Ball cave',194:'Dragon Ball cave',195:'Namek',196:'Piccolo',197:'Namek',198:'Guards',199:'Namek',200:'Frieza',201:'Epilogue',203:'The end',202:'Goku',188:'Namek cave',189:'West passage',190:'Springs',79:'Lift',66:'Grand Elder',38:'King Kai’s house',174:'Gravity room',175:'Goku’s ship',56:'Damaged house',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
   el('hint').textContent=({
     207:'Confirm returns to the title. Back skips to Kame House. Load resumes a save.',
     206:'Confirm skips to the title. Back goes straight to Kame House. Load resumes a save.',
-    204:'Confirm to begin, Back to skip the opening, or Load to resume a save.',
+    204:'Confirm to begin, Back to skip the opening, or Menu to browse saved games.',
+    208:'Up and Down select a slot. Confirm shows its party. Back returns to the title.',
+    210:'Review the party. The load prompt will appear shortly.',
+    209:'Load this party? Choose Yes (はい) or No (いいえ) with Up and Down, then Confirm.',
     205:'Confirm advances the story. Back skips to Kame House.',
     0:'Walk down a little, then right to the door. Face up and confirm to enter. Fly north for a battle. Back stops flight.',
     1:'Hold F at the main command menu to check enemies. Choose a hero and a card, or use Auto at the first hero prompt. Confirm advances each action.',
@@ -278,7 +287,9 @@ function frame(now){
     credit+=last?Math.min(now-last,100):0;last=now;
     let changed=false;
     while(credit>=1000/60){
+      if((pressed&2048) && api.field_location()===204 && !readBattery())pressed&=~2048;
       const result=api.field_step(held,pressed,released);
+      if(api.field_location()===208)el('slot').value=String(api.field_selection());
       if(result>1){el('slot').value=String(result-2);api.field_save_finished(useSlot(true)?1:0)}
       if(!result)return fail(Error('Field update failed. Reload the page to restart.'));
       playBlock();

@@ -3310,7 +3310,21 @@ The load preview renderer follows $01:B35D, $01:B434 and $01:B453.
 It checks the first three party records and packs available fighters
 into consecutive rows. The CPU comparison checks every tile for each
 of the eight fighter combinations, an empty slot and a damaged slot
-in all three positions. Connecting these panels to the title is pending.
+in all three positions. The slot badges reuse their left corners by
+flipping tiles horizontally and vertically.
+
+Press M at the title to read the three portable slots. The title timer
+pauses while the list is open. The player validates each record using
+the same restore and rendering checks as F9. Where a primary checksum
+fails, a valid backup supplies both the preview and the loaded party.
+Each selection uses a snapshot so a concurrent browser save cannot
+change the party between preview and confirmation.
+
+$03:E80C draws the list and the party grid. $03:E8BA selects a record
+and $03:E90F confirms the choice. The portable version keeps the Z and
+X title shortcuts and matches the 65 updates between showing
+the party and opening the confirmation. Both portable hosts restore the
+saved movement state just as they do with direct loading.
 
 ### Menu windows
 

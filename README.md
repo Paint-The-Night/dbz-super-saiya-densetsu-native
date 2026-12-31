@@ -53,7 +53,7 @@ build-field/dbz-field
 | --- | --- |
 | Arrows | Walk, steer or change battle selection |
 | Z, Space or Enter | Enter, talk, advance text, confirm or step through combat |
-| M | Open or close the field command menu |
+| M | Browse saves at the title or toggle the field command menu during play |
 | C | Open or close the support-card inventory |
 | F | Take off or land on clear ground, or hold at the main battle menu to inspect enemies |
 | Shift | Speed up during flight |
@@ -90,8 +90,12 @@ A still opens Stats directly from the map. Press it again to resume.
 Press Z to skip the cloud flight, start at the title screen and advance
 each of the three opening pages. Leave the title idle for about 8.5 seconds
 to see the Japanese recap of Goku’s earlier adventures. Z during the recap
-returns to the title. X skips straight to the island beside Kame House. You can also
-load a save from the title. Walk a few pixels down and
+returns to the title. X skips straight to the island beside Kame House. Press M
+on the title screen to browse the three saved parties. Use Up and Down
+to choose a slot and Z to inspect the full party. Choose はい and press Z
+to load, or X to go back. Empty and damaged slots cannot be selected.
+
+Walk a few pixels down and
 then right to the door. Face up and press Z. Speak to the three
 occupants to collect two support cards and 40 credits. The route
 remembers gifts when you return, including after loading a save.
@@ -801,7 +805,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**751,801 bytes come from source.** The build copies 296,775 bytes from
+**752,388 bytes come from source.** The build copies 296,188 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
