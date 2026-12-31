@@ -582,8 +582,11 @@ Select the item with Z, use the arrows to choose an
 eligible card, then press Z again to confirm. X cancels before use.
 
 For training, fly northwest to the white dome near the northern coast
-at (660, 356). Land, enter and walk straight up to the counter. Press Z
-to speak. The number between the two portraits shows the sessions left.
+at (660, 356). Land, enter and walk straight up to the counter.
+Press M to open the indoor menu. It lists はなす (Talk), しらべる (Search),
+カード (Cards) and メニュー (Menu). Select Talk with Z, or press Z at
+the counter to speak directly. The number between the two portraits
+shows the sessions left.
 Choose はい (yes), then バトルしゅぎょう (battle training) or
 きあいしゅぎょう (Ki training). Use Up or Down to choose and Z to confirm.
 Battle training requires 20 credits at starting levels. You pay 10 to enter

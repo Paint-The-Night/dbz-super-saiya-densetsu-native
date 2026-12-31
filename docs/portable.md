@@ -3041,23 +3041,26 @@ after the reward clears, or 18 frames after a miss. After the cost
 clears, the scene holds for nine frames and fades out over 15 frames.
 
 The ROM test `ki_training_equivalence` loads a save outside the Earth
-trainer. It compares every pixel in 8,005 frames across five runs.
-Each comparison starts when the dialogue box opens. It continues
-through the walk to the door, the fade and loading. The battle route
-selects Run, accelerates the message, checks the fee and session count
+trainer. It compares every pixel in 8,405 frames across five runs.
+Each comparison starts when the indoor command menu begins opening.
+It includes the room dimming, both portraits, the blinking arrow and
+the 11 frames that keep the menu visible after Talk is selected.
+The comparison continues through dialogue, the walk to the door,
+the fade and loading. The battle route selects Run, accelerates
+the message, checks the fee and session count
 against RAM and walks back to the counter. Each Ki route includes the first
 200 frames after the final fade to black, covering the room reload.
 
 | Route | Frames |
 | --- | ---: |
-| First battle, escape and walk back to the trainer | 1,659 |
-| Goku keeps tapping through the results | 1,732 |
-| Piccolo delays the final instruction and waits for the result arrows | 1,844 |
-| Goku misses with zero presses | 1,845 |
-| Goku has insufficient Ki | 925 |
+| First battle, escape and walk back to the trainer | 1,739 |
+| Goku keeps tapping through the results | 1,812 |
+| Piccolo delays the final instruction and waits for the result arrows | 1,924 |
+| Goku misses with zero presses | 1,925 |
+| Goku has insufficient Ki | 1,005 |
 
-The portable approach skips the field command window. The test aligns
-counter inputs with visible page and cursor changes. For the first
+The test aligns the last walking pose before opening the command
+window and times counter inputs to visible page and cursor changes. For the first
 battle it copies both random streams from the running cartridge once
 at the start of the arena load, then checks the hold and the opponent
 group against the cartridge. The comparison leaves the earlier input
@@ -3561,8 +3564,13 @@ and the complete audio sequence remain unverified.
 ### Field commands
 
 M opens the field menu. $01:8908 selects among Talk, Search, Fly,
-Cards and Menu on foot. Flying uses Land, Cards and Menu. The two
-interaction commands use separate character and scenery queries.
+Cards and Menu on foot outdoors. Flying uses Land, Cards and Menu.
+Buildings use window 71 and block 74 for Talk, Search, Cards and Menu.
+The four-row layout and animation were checked at the Earth trainer.
+The first dimming pass there starts on scanline 56. The trainer
+continues moving behind the window. Cards and settings both return
+to the selected row when cancelled.
+Talk and Search use separate character and scenery queries.
 The Z shortcut still checks both and handles building entry.
 
 On the Continue route, the map clock runs at half speed for 18 ticks
@@ -3572,8 +3580,8 @@ tick 22 and the cursor at tick 28. The water palette stays fixed
 during the selection and altitude change. The portraits disappear
 one frame after the command window. F bypasses the menu directly.
 
-The first and last frames of the shade effect use scanlines measured
-on the Kame House route. The renderer does not simulate CPU timing
+The outdoor shade effect uses scanlines measured on the Kame House
+route. The renderer does not simulate CPU timing
 within a frame. Cancelling four frames later in a separate trace
 cleared the shade at scanline 53 instead of 40.
 

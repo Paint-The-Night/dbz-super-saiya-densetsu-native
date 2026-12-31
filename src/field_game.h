@@ -61,7 +61,7 @@ typedef struct {
   Facing held;
   CardOffer rescue;
   KiExercise exercise;
-  unsigned trainerAge;
+  unsigned trainerAge, commandHold;
   unsigned kiAge, kiFast, kiClear, kiStart, kiBlink;
   VictoryPage kiMessage;
   bool kiLoading;
@@ -293,6 +293,14 @@ typedef struct {
   } chapter;
   int building;
 } FieldGame;
+
+/* Cards and settings are always the last two rows. */
+typedef struct {
+  unsigned window;
+  BattleLabels labels;
+  unsigned rows;
+} FieldCommandMenu;
+FieldCommandMenu field_command_menu(const FieldGame *game);
 
 /* The list holds the initial arrow for two blink intervals.
  * Movement starts with the alternate arrow. */

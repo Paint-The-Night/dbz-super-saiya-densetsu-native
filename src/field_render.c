@@ -1451,8 +1451,7 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   unsigned start = slot/8*8, rows = cards->count-start;
   if(rows > 8) rows = 8;
   TextPage page = {0};
-  bool flying = game->field.player.flying;
-  unsigned root = flying ? FLY_WINDOW : WALK_WINDOW;
+  FieldCommandMenu root = field_command_menu(game);
   StatusParty party = status_party(&game->battle);
   bool target = (game->bag.mode == BAG_TARGET && game->bag.cursorAge >= 4) ||
                 game->bag.mode == BAG_RECOVER || game->bag.mode == BAG_NO_EFFECT ||
@@ -1461,9 +1460,9 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
                       game->bag.target.previousHero : game->bag.hero;
   if(portrait >= ALLY_SLOTS) return false;
   if(party.heroes[portrait].active && !stats_portrait(screen,&party,portrait,26,2)) return false;
-  if(!draw_menu_window(&page,root,0) ||
-     !draw_battle_labels(&page,flying ? FLY_LABELS : WALK_LABELS) ||
-     !draw_menu_cursor(&page,root,flying ? 1 : 3,false)) return false;
+  if(!draw_menu_window(&page,root.window,0) ||
+     !draw_battle_labels(&page,root.labels) ||
+     !draw_menu_cursor(&page,root.window,root.rows-2,false)) return false;
   if(opening && delay > 3) {
     if(!stats_portrait(screen,&party,0,2,2)) return false;
     paint_command_page(game,screen,NULL,&page,FIELD_HEIGHT);
@@ -1619,7 +1618,7 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   const BattlePrompt *p = &b->prompt;
   TextPage page = {0};
   bool changing = game->flightMenuAge != 0;
-  bool flying = game->field.player.flying;
+  FieldCommandMenu root = field_command_menu(game);
   bool rootMenu = p->step == FIELD_COMMANDS;
   if(rootMenu && p->age < COMMAND_WINDOW) return true;
   if(game->bag.target.closing) {
@@ -1646,14 +1645,14 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   /* A move draws the alternate arrow until the next eight-frame update. */
   if(rootMenu && p->cursorTick >= COMMAND_WINDOW &&
      (p->age-COMMAND_WINDOW+1)/8 == (p->cursorTick-COMMAND_WINDOW+1)/8) blink = 1;
-  if(!draw_menu_window(&page,flying ? FLY_WINDOW : WALK_WINDOW,0) ||
-     !draw_battle_labels(&page,flying ? FLY_LABELS : WALK_LABELS)) return false;
+  if(!draw_menu_window(&page,root.window,0) ||
+     !draw_battle_labels(&page,root.labels)) return false;
   if(changing) {
-    if(!draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,flying ? 0 : 2,false)) return false;
+    if(!draw_menu_cursor(&page,root.window,game->field.player.flying ? 0 : 2,false)) return false;
   } else if(rootMenu) {
-    if(!p->delay && p->age >= COMMAND_CURSOR && !draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,p->cursor,blink)) return false;
+    if(!p->delay && p->age >= COMMAND_CURSOR && !draw_menu_cursor(&page,root.window,p->cursor,blink)) return false;
   } else {
-    if(!draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,flying ? 2 : 4,false)) return false;
+    if(!draw_menu_cursor(&page,root.window,root.rows-1,false)) return false;
     bool slots = p->step == CHOOSE_SAVE_SLOT || p->step == SAVE_COMPLETE;
     if(p->step != FIELD_SETTINGS) {
       if(!draw_menu_layout(&page,LAYOUT_FIELD,0) || !draw_battle_labels(&page,FIELD_LABELS)) return false;
@@ -1869,7 +1868,7 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
   color_pixel(backdrop,game->background.colors[0][0]);
   if(trainer || inventory || (commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
     bool air = game->field.player.flying;
-    unsigned first = commands && commandAge == COMMAND_DIM ? (air ? 80 : 69) : 0;
+    unsigned first = commands && commandAge == COMMAND_DIM ? (air ? 80 : game->building == 8 ? 56 : 69) : 0;
     unsigned end = commands || inventory || trainer ? FIELD_HEIGHT : game->commandClosing ? (game->bag.target.closing ? 44 : 40) : (air ? 53 : 43);
     for(unsigned y = first; y < end; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++) {

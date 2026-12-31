@@ -3999,8 +3999,30 @@ static void test_field_commands(void) {
   FieldControls down = {.direction=FACE_DOWN}, up = {.direction=FACE_UP};
   FieldControls idle = {.direction=FACE_NONE}, right = {.direction=FACE_RIGHT};
   Battery battery = {0};
+  /* The trainer's room has Talk, Search, Cards and Menu. Walk the
+   * wraparound in both directions and return from both submenus. */
   CHECK(start_field_game(&game));
   BattlePrompt *p = &game.battle.prompt;
+  Arrival door;
+  CHECK(building_return(&door,8));
+  game.field.player.position = door.position;
+  game.field.player.facing = FACE_UP;
+  CHECK(step_field_game(&game,ok) && game.building == 8);
+  CHECK(step_field_game(&game,menu) && game.fieldMenu);
+  CHECK(step_field_game(&game,up) && p->cursor == 3);
+  CHECK(step_field_game(&game,ok) && p->step == FIELD_SETTINGS);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && p->step == FIELD_COMMANDS && p->cursor == 3);
+  CHECK(step_field_game(&game,down) && p->cursor == 0);
+  CHECK(step_field_game(&game,idle) && step_field_game(&game,down) && p->cursor == 1);
+  CHECK(step_field_game(&game,idle) && step_field_game(&game,down) && p->cursor == 2);
+  game.inventory = (SupportInventory){.count=1,.cards={{FULL_HP_CARD,support_attributes[FULL_HP_CARD]}}};
+  CHECK(step_field_game(&game,ok) && game.bag.mode == BAG_BROWSE);
+  for(unsigned i = 0; i < 16; i++) CHECK(step_field_game(&game,idle));
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && game.fieldMenu && p->cursor == 2);
+  CHECK(!game.field.player.flying && !game.field.animating);
+  CHECK(start_field_game(&game));
   FieldParty *party = &game.battle.party;
   PlayerHand hand = party->hand;
   CHECK(step_field_game(&game,menu) && game.fieldMenu && p->step == FIELD_COMMANDS);

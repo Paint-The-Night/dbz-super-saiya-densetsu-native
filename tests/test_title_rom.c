@@ -383,11 +383,11 @@ static unsigned training_buttons(unsigned frame, TrainingRoute route) {
   return frame >= 2632 && frame%4 == 0 ? 256 : 0;
 }
 
-/* Align the last walking pose and the room animation before Talk.
- * The portable player can interact directly without the command window. */
+/* Align the last walking pose and room animation before opening
+ * the four-command indoor menu. */
 static void approach_trainer(FieldGame *game) {
   CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.interact=true}) && game->building == 8);
-  for(unsigned i = 0; i < 99; i++)
+  for(unsigned i = 0; i < 96; i++)
     CHECK(step_field_game(game,(FieldControls){.direction=i < 78 ? FACE_UP : FACE_NONE}));
 }
 
@@ -424,7 +424,7 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
   approach_trainer(&game);
   /* Keep tapping with Goku, wait for each result arrow on the other
-   * routes. Compare from the first dialogue window through room reload. */
+   * routes. Compare from the indoor command menu through room reload. */
   static const unsigned black[] = {
     [GOKU_TRAINING]=3193, [PICCOLO_TRAINING]=3305, [MISSED_TRAINING]=3306, [LOW_KI_TRAINING]=2386
   };
@@ -436,8 +436,10 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
     snes_runFrame(snes);
     int16_t samples[534*2];
     snes_setSamples(snes,samples,533);
-    if(frame < 1651) continue;
-    if(frame <= 2043 || (route == FIRST_MATCH && frame <= 2503)) {
+    if(frame < 1582) continue;
+    if(frame < 1651) {
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.menu=frame == 1582}));
+    } else if(frame <= 2043 || (route == FIRST_MATCH && frame <= 2503)) {
       trainer_menu(&game,route,frame);
     } else {
       unsigned previous = training_buttons(frame-1,route);
@@ -449,7 +451,7 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
     }
     if(route == FIRST_MATCH) {
       /* Align the two random streams once at the start of the arena
-       * load. The portable approach skips the original command menu. */
+       * load. Earlier controller polling still differs. */
       if(frame == 2612) {
         game.battle.rng.first = snes->ram[0x2f]+256u*snes->ram[0x30];
         game.battle.rng.second = snes->ram[0x31]+256u*snes->ram[0x32];
@@ -468,7 +470,6 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
         CHECK(game.training.sessionsLeft == snes->ram[0x1e4]);
       }
     }
-    if(frame < 1662) continue;
     unsigned tick = snes->ram[0x14cd]+256u*snes->ram[0x14ce];
     if(game.talk.kiPage >= KI_CHARGE && route != LOW_KI_TRAINING) {
       CHECK(game.talk.exercise.frames == tick);

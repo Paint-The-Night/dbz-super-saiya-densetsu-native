@@ -46,7 +46,7 @@ enum {
   WALK_WINDOW = 0, FIELD_WINDOW = 1, ORDER_WINDOW = 2, ORDER_CONFIRM_WINDOW = 4,
   SPEED_WINDOW = 5, SAVE_WINDOW = 6, FLY_WINDOW = 10, INVENTORY_WINDOW = 11,
   CARD_ACTION_WINDOW = 14, TECHNIQUE_WINDOW = 19, RECOVERY_WINDOW = 20, DISCARD_WINDOW = 25,
-  SETTINGS_WINDOW = 36, SLOT_WINDOW = 64
+  SETTINGS_WINDOW = 36, SLOT_WINDOW = 64, INDOOR_WINDOW = 71
 };
 bool draw_menu_cursor(TextPage *page, unsigned window, unsigned choice, bool blink);
 extern const MenuWindow menu_windows[MENU_WINDOWS];

@@ -2171,7 +2171,7 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       game->bag.listDelay = 0;
       game->fieldMenu = true;
       game->battle.prompt = (BattlePrompt){.step=FIELD_COMMANDS,
-        .cursor=game->field.player.flying ? 1 : 3,.age=COMMAND_CURSOR+7};
+        .cursor=field_command_menu(game).rows-2,.age=COMMAND_CURSOR+7};
       game->battle.held = controls.direction;
       game->soundCue = CUE_RESCUE;
       return true;
@@ -2631,6 +2631,8 @@ void finish_field_save(FieldGame *game, bool success) {
  * Once the window is visible, the water palette stays fixed until the
  * command completes. Movement and encounters are paused throughout. */
 static void command_clock(FieldGame *game, unsigned age) {
+  /* Indoor walkers keep moving except during the initial dimming pass. */
+  if(game->building >= 0 && age && age != COMMAND_DIM) game->tick++;
   if(!game->mapCycle || (age < COMMAND_DIM && (age&1))) return;
   game->mapCycle = 1+game->mapCycle%32;
   unsigned phase = field_art_frame(game);
@@ -2640,12 +2642,18 @@ static void command_clock(FieldGame *game, unsigned age) {
     game->pose = field_pose(POSE_HOVER,game->field.player.facing,phase/8%2);
 }
 
-/* $01:8908 and $01:8F4B. The flying menu starts at Land and shares
- * the last two commands with the walking menu. */
+/* Block 74 omits Fly inside buildings. Flying replaces the first
+ * three outdoor commands with Land. */
+FieldCommandMenu field_command_menu(const FieldGame *game) {
+  if(game->field.player.flying) return (FieldCommandMenu){FLY_WINDOW,FLY_LABELS,3};
+  if(game->building >= 0) return (FieldCommandMenu){INDOOR_WINDOW,INDOOR_LABELS,4};
+  return (FieldCommandMenu){WALK_WINDOW,WALK_LABELS,5};
+}
+
 static bool field_commands(FieldGame *game, const FieldControls *key) {
   FieldBattle *b = &game->battle;
   BattlePrompt *p = &b->prompt;
-  bool flying = game->field.player.flying;
+  FieldCommandMenu root = field_command_menu(game);
   if(key->menu) {
     close_field_menu(game);
     return true;
@@ -2672,7 +2680,7 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
         close_field_menu(game);
         break;
       case FIELD_SETTINGS:
-        *p = (BattlePrompt){.step=FIELD_COMMANDS,.cursor=flying ? 2 : 4,.age=COMMAND_CURSOR};
+        *p = (BattlePrompt){.step=FIELD_COMMANDS,.cursor=root.rows-1,.age=COMMAND_CURSOR};
         break;
       case VIEW_HAND: *p = (BattlePrompt){.step=FIELD_SETTINGS}; break;
       case CONFIRM_SAVE: *p = (BattlePrompt){.step=FIELD_SETTINGS,.cursor=4}; break;
@@ -2687,7 +2695,7 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
   }
   if(moved && (key->direction == FACE_UP || key->direction == FACE_DOWN)) {
     unsigned count = p->step == CONFIRM_SAVE ? 2 : p->step == CHOOSE_SAVE_SLOT ? SAVE_SLOTS :
-                     p->step == FIELD_COMMANDS && flying ? 3 : 5;
+                     p->step == FIELD_COMMANDS ? root.rows : 5;
     p->cursor = (p->cursor+(key->direction == FACE_UP ? count-1 : 1))%count;
     if(p->step == FIELD_COMMANDS) p->cursorTick = p->age;
     game->soundCue = CUE_MOVE;
@@ -2695,10 +2703,9 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
   if(!key->interact) return true;
   game->soundCue = CUE_CONFIRM;
   if(p->step == FIELD_COMMANDS) {
-    unsigned action = p->cursor+(flying ? 2 : 0);
-    if(action == 4) {
+    if(p->cursor == root.rows-1) {
       *p = (BattlePrompt){.step=FIELD_SETTINGS};
-    } else if(action == 3) {
+    } else if(p->cursor == root.rows-2) {
       if(!game->inventory.count) {
         game->soundCue = CUE_DENIED;
         return true;
@@ -2714,7 +2721,7 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
       game->bag.mode = BAG_BROWSE;
       game->bag.slot = 0;
       game->bag.held = key->direction;
-    } else if(action == 2) {
+    } else if(game->field.player.flying || p->cursor == 2) {
       game->field.animation.pose = game->pose;
       if(flight_allowed(game) && select_flight(&game->field,&game->objects)) {
         game->flightMenuAge = FLIGHT_MENU_START;
@@ -2722,8 +2729,18 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
       }
       else game->soundCue = CUE_DENIED;
     } else {
+      bool search = p->cursor == 1;
+      if(!search && game->building == 8 && p->age > COMMAND_CURSOR) {
+        if(!talk_nearby(game,TALK_ONLY)) return false;
+        if(game->talk.visible && game->talk.service == TRAINING_HOUSE) {
+          /* Keep the last cursor on screen during the welcome delay. */
+          p->age--;
+          game->talk.commandHold = 11;
+        } else close_field_menu(game);
+        return true;
+      }
       close_field_menu(game);
-      return talk_nearby(game,action ? SEARCH_ONLY : TALK_ONLY);
+      return talk_nearby(game,search ? SEARCH_ONLY : TALK_ONLY);
     }
   } else if(p->step == FIELD_SETTINGS) {
     switch(p->cursor) {
@@ -3016,6 +3033,10 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     if(talk->service == TRAINING_HOUSE && talk->prompt != TRAIN_EXERCISE) {
       game->tick++;
       talk->trainerAge++;
+      if(talk->commandHold) {
+        if(!--talk->commandHold) close_field_menu(game);
+        return true;
+      }
     }
     if(talk->soundDelay) {
       if(--talk->soundDelay) return true;
