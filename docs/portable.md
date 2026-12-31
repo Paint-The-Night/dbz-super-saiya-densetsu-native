@@ -406,6 +406,30 @@ Japanese panel with all 105 fighters and 64 nonzero move indices.
 When a repeat turn draws a fresh card, the field player bases the
 completed strike's animation and both displayed cards on the saved strike.
 
+#### Shared projectile entrances
+
+Moves $08 and $0A (actions $27 and $29) start at $1E:99F8.
+The game checks Nappa and Sofuto by fighter ID first. Sofuto uses
+Recoome’s artwork, but only Sofuto takes the jump to action $45.
+Nappa joins that sequence after the initial beam at $1E:AD26.
+
+The remaining tests use the sprite sheet. Vegeta, Dodoria, Zarbon,
+Ginyu, and Frieza have alternate casts. Both Zarbon sheets enter at
+$9B75 and then select different backdrops. Frieza’s first two forms
+share an entrance at $9C45. His third uses the standard route and
+his fourth enters at $9CB1. Gohan changes the standard backdrop.
+
+The target checks the attacker separately. Action $27 uses the ordinary
+projectile response. Action $29 uses the extended impact only for
+Frieza’s second and fourth sheets. Actions $24, $28, $30, $3C, $53 and
+$54 use it for school 6. Action $55 always selects it.
+
+The battle ROM test runs both sides through the original dispatcher
+with every combination of fighter record and sheet. Separate tests
+vary the school and check the target branch. This verifies selection
+and the cartridge scripts. The field player still needs the additional
+casting animations.
+
 #### Rapid-fire energy waves
 
 **The attack contains rapid flashes.** X skips the sequence, including

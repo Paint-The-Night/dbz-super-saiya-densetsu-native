@@ -2985,6 +2985,53 @@ static void check_held_pose(unsigned action, unsigned actor, unsigned cursor,
   }
 }
 
+static void test_projectile_casts(void) {
+  /* Follow the selector and its long jumps until the first frame
+   * command. Check even mismatched records and sheets so that either
+   * kind of comparison taking priority by mistake will fail. */
+  static const unsigned entrance[CAST_STYLE_COUNT] = {
+    [CAST_STANDARD]=0x9a18, [CAST_NAPPA]=0x9a81, [CAST_SOFUTO]=0xacf5,
+    [CAST_VEGETA]=0x9ab1, [CAST_DODORIA]=0x9b30, [CAST_ZARBON]=0x9b75,
+    [CAST_GINYU]=0x9be1, [CAST_FRIEZA]=0x9c45, [CAST_FINAL_FORM]=0x9cb1
+  };
+  for(unsigned side = 0; side < 2; side++) {
+    unsigned actor = side ? 0x1440 : 0x1400;
+    unsigned target = side ? 0x1400 : 0x1440;
+    memset(ram,0,sizeof ram);
+    ram[0x14c2] = side;
+    for(unsigned sheet = 0; sheet < SHEET_COUNT; sheet++) {
+      ram[actor+0x34] = sheet;
+      for(unsigned action = 0x27; action <= 0x29; action += 2) {
+        for(unsigned fighter = 0; fighter < REV1_ENEMIES; fighter++) {
+          ram[actor+1] = fighter;
+          unsigned cursor = 2;
+          while(cursor < 32) {
+            unsigned next = actor_command(action,actor,cursor);
+            CHECK(next > cursor);
+            cursor = next;
+          }
+          if(cursor >= 119 && cursor <= 134) cursor = actor_command(action,actor,cursor);
+          CHECK(0x99f8+cursor == entrance[projectile_cast(fighter,sheet)]);
+        }
+        CHECK(actor_command(action,actor,54) == (sheet == SHEET_GOHAN ? 63 : 57));
+        CHECK(actor_command(action,actor,404) == (sheet == SHEET_ZARBON ? 415 : 407));
+        CHECK(actor_command(action,actor,609) == (sheet == SHEET_FRIEZA2 ? 667 : 612));
+      }
+      static const unsigned actions[] = {0x24,0x27,0x28,0x29,0x30,0x3c,0x53,0x54,0x55};
+      for(unsigned school = 0; school < 8; school++) {
+        ram[actor+0x1b] = school;
+        for(unsigned i = 0; i < sizeof actions/sizeof actions[0]; i++) {
+          unsigned action = actions[i];
+          unsigned cursor = actor_command(action,target,0);
+          bool extended = uses_extended_impact(action-0x1f,sheet,school);
+          unsigned skip = action == 0x29 ? 10 : 5;
+          CHECK(cursor == (extended ? skip : 2));
+        }
+      }
+    }
+  }
+}
+
 static void test_barrage_scripts(void) {
   /* Ages of alternating stop and launch commands from the sound port.
    * The last launch is the explosion, which replaces the flight loop. */
@@ -5290,6 +5337,7 @@ int main(int argc, char **argv) {
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets));
   test_power_cards();
+  test_projectile_casts();
   test_barrage_scripts();
   test_technique_scripts();
   test_melee_openings();

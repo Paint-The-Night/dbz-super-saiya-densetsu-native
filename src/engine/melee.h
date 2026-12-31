@@ -187,6 +187,18 @@ bool draw_awakening(uint8_t screen[][256][3], const ChaseTiles *tiles, const Lan
 bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
                        const LandingTiles *landing, const TextFont *font, LandingStage stage,
                        bool grounded, AttackPanel panel, unsigned tick, bool clearText, unsigned offset);
+/* Moves $08 and $0A share a cast. Alternate records can reuse an
+ * actor's artwork without inheriting a fighter-specific entrance. */
+typedef enum {
+  CAST_STANDARD, CAST_NAPPA, CAST_SOFUTO, CAST_VEGETA, CAST_DODORIA,
+  CAST_ZARBON, CAST_GINYU, CAST_FRIEZA, CAST_FINAL_FORM, CAST_STYLE_COUNT
+} CastStyle;
+typedef struct { bool bySheet; unsigned id; CastStyle style; } CastRule;
+enum { CAST_RULES = 10 };
+extern const CastRule cast_rules[CAST_RULES];
+CastStyle projectile_cast(unsigned fighter, unsigned sheet);
+bool uses_extended_impact(unsigned move, unsigned sheet, unsigned school);
+
 typedef enum { BEAM_LEFT, BEAM_RIGHT, BEAM_CLOSEUPS } BeamStyle;
 typedef struct { uint8_t x, y, charge, release, backdrop; } BeamEntrance;
 BeamStyle beam_style(unsigned sheet);

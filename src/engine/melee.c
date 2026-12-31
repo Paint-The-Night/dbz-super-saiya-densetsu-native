@@ -2213,6 +2213,34 @@ static const BeamEntrance beamEntrances[] = {
   [BEAM_CLOSEUPS] = {224,56,34,35,0x1f}
 };
 
+const CastRule cast_rules[CAST_RULES] = {
+  {false,F_NAPPA,CAST_NAPPA}, {false,F_SOFUTO,CAST_SOFUTO},
+  {true,SHEET_VEGETA,CAST_VEGETA}, {true,SHEET_DODORIA,CAST_DODORIA},
+  {true,SHEET_ZARBON,CAST_ZARBON}, {true,SHEET_ZARBONCHANGED,CAST_ZARBON},
+  {true,SHEET_GINYU,CAST_GINYU}, {true,SHEET_FRIEZA1,CAST_FRIEZA},
+  {true,SHEET_FRIEZA2,CAST_FRIEZA}, {true,SHEET_FRIEZA4,CAST_FINAL_FORM}
+};
+
+CastStyle projectile_cast(unsigned fighter, unsigned sheet) {
+  for(unsigned i = 0; i < CAST_RULES; i++) {
+    const CastRule *rule = &cast_rules[i];
+    if(rule->id == (rule->bySheet ? sheet : fighter)) return rule->style;
+  }
+  return CAST_STANDARD;
+}
+
+/* The two entry points at $9229 and $922E skip the same fallback
+ * jump. A shared attacker animation does not imply a shared impact. */
+bool uses_extended_impact(unsigned move, unsigned sheet, unsigned school) {
+  switch(move) {
+    case 10: return sheet == SHEET_FRIEZA2 || sheet == SHEET_FRIEZA4;
+    case 5: case 9: case 17: case 29:
+    case 52: case 53: return school == 6;
+    case 54: return true;
+    default: return false;
+  }
+}
+
 BeamStyle beam_style(unsigned sheet) {
   if(sheet == SHEET_GOKU) return BEAM_CLOSEUPS;
   if(sheet == SHEET_KRILLIN) return BEAM_RIGHT;
