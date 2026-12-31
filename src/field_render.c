@@ -247,7 +247,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
   if(b->gravityFrames) {
-    unsigned duration = b->melee.enemyAttacks ? GRAVITY_PRESS_FRAMES : GRAVITY_JUMP_FRAMES;
+    unsigned duration = gravity_strike_frames(&b->melee);
     return draw_gravity_strike(screen,&game->pursuit.tiles,&b->landing,&game->font,
                                &b->melee,duration-b->gravityFrames);
   }

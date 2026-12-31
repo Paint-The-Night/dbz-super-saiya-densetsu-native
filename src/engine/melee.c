@@ -3271,13 +3271,20 @@ void victory_backdrop(uint8_t screen[][256][3], VictoryBackdrop backdrop) {
 
 /* Eight pixels per stride, two frames per pixel and one to change feet.
  * Sprite uploads briefly hold the runner while Goku changes pose. */
-static unsigned running_time(unsigned age) {
-  static const struct { unsigned start, length; } holds[] = {
+static unsigned running_time(unsigned age, bool high) {
+  typedef struct { unsigned start, length; } Pause;
+  static const Pause highHolds[] = {
+    {109,4},{115,2},{129,1},{141,1},{157,1},{168,1},{286,3},
+    {405,4},{411,2},{425,1},{436,1},{452,1},{464,1},{475,1}
+  };
+  static const Pause jumpHolds[] = {
     {71,4},{77,2},{90,1},{101,1},{113,1},{137,1},{157,1},{257,3},
     {376,3},{381,3},{395,1},{406,1},{424,1},{436,1},{448,1}
   };
+  const Pause *holds = high ? highHolds : jumpHolds;
+  unsigned count = high ? COUNT(highHolds) : COUNT(jumpHolds);
   unsigned ticks = age;
-  for(unsigned i = 0; i < COUNT(holds); i++) {
+  for(unsigned i = 0; i < count; i++) {
     if(age <= holds[i].start) break;
     unsigned elapsed = age-holds[i].start;
     ticks -= elapsed < holds[i].length ? elapsed : holds[i].length;
@@ -3293,18 +3300,32 @@ static void bubbles_tile(uint8_t screen[][256][3], unsigned tile, int x, int y, 
     }
 }
 
-static void draw_bubbles(uint8_t screen[][256][3], unsigned age) {
+static int stride_distance(unsigned ticks) {
+  unsigned foot = ticks%17;
+  return (int)(ticks/17*8+(foot == 16 ? 7 : foot/2));
+}
+
+static void draw_bubbles(uint8_t screen[][256][3], unsigned age, bool high) {
   /* Tail behind the body. At the far side Bubbles turns around
    * with two short hops before heading back to the left. */
-  bool back = age >= 537;
-  bool hop = back && age >= 540 && age < 608 && (age-540)/17%2 == 0;
-  bool still = (age >= 22 && age < 39) || (age >= 540 && age < 608 && !hop);
-  unsigned time = running_time(age < 39 ? 0 : age-39);
-  unsigned stride = time/17;
-  int x = age < 39 ? -28 : -27+(int)(stride*8+(time%17 == 16 ? 7 : time%17/2));
-  if(back) x = age < 608 ? 180 : 179-(int)(age-608)/2;
-  bool mirror = back ? age >= 608 : (stride & 1);
-  unsigned tail = still || (!back && mirror) || (back && age < 540) ? 16 : 14;
+  unsigned pause = high ? 497 : 540;
+  bool back = age >= (high ? 573 : 537);
+  bool hopping = age >= pause && age < pause+68;
+  bool hop = hopping && (age-pause)/17%2 == 0;
+  bool still = (!high && age >= 22 && age < 39) || (hopping && !hop);
+  unsigned time = high ? running_time(age,true)+3 : running_time(age < 39 ? 0 : age-39,false);
+  int x = (high ? -32 : -27)+stride_distance(time);
+  bool mirror = time/17%2;
+  if(!high && age < 39) x = -28;
+  if(high && hopping) x = 191;
+  if(high && age >= 565 && !back) { x = 192+(int)(age-565)/2; mirror = false; }
+  if(back) {
+    unsigned step = age >= pause+68 ? age-pause-68 : 0;
+    x = (high ? 184 : 179)-stride_distance(step);
+    if(age < pause+68) x = 180;
+    mirror = age >= pause+68 && !(step/17%2);
+  }
+  unsigned tail = still || (!hop && mirror != back) ? 16 : 14;
   int top = hop ? 45 : 49;
   bubbles_tile(screen,tail,x,top+12,back);
   bubbles_tile(screen,tail+1,x+(back ? -8 : 8),top+12,back);
@@ -3315,7 +3336,7 @@ static void draw_bubbles(uint8_t screen[][256][3], unsigned age) {
       for(int col = -edge; col <= edge; col++) {
         int distance = col < 0 ? -col : col;
         int tile = row*5+edge+(hop ? -distance : distance);
-        bool flip = hop ? col >= 0 : back && row < 2 ? col <= 0 : col < 0;
+        bool flip = hop ? (high ? col > 0 : col >= 0) : back && row < 2 ? col <= 0 : col < 0;
         bubbles_tile(screen,tile,center+8*col,top+row*8,flip);
       }
     }
@@ -3333,8 +3354,32 @@ static void draw_bubbles(uint8_t screen[][256][3], unsigned age) {
   }
 }
 
+static bool high_jump(uint8_t screen[][256][3], const LandingTiles *tiles, unsigned fighter, unsigned tick) {
+  unsigned pose = 23, height = 0;
+  int x = 128, y = 113;
+  if(tick >= 118) pose = 5;
+  if(tick >= 130) { pose = 10; y = 115; }
+  if(tick >= 142) {
+    unsigned rise = tick-142;
+    if(rise > 14) rise = 14;
+    pose = 8;
+    y = 108-9*rise/4;
+    height = (tick >= 145)+(tick >= 148)+(tick >= 152)+(tick >= 155);
+  }
+  if(tick >= 159) { pose = 10; y = 81; }
+  if(tick >= 170) {
+    unsigned distance = tick-169-(tick >= 176);
+    if(distance > 16) distance = 16;
+    pose = 17;
+    x += 3*distance;
+    y = 81-(3*distance+1)/2;
+  }
+  ground_shadow(screen,tiles,fighter,false,false,x,height);
+  return paint_pose(screen,fighter,pose,x,y,false,false,false,15);
+}
+
 static bool gravity_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
-                         unsigned fighter, unsigned tick, bool pressed) {
+                         unsigned fighter, unsigned tick, bool pressed, bool high) {
   unsigned pose = 23, height = 0;
   int x = 128, y = 113;
   if(!pressed) {
@@ -3358,7 +3403,7 @@ static bool gravity_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
     if(tick >= 128) pose = 5;
     if(tick >= 140) { pose = 10; y = 115; }
     if(tick >= 151) {
-      unsigned rise = tick-151-(tick >= 155);
+      unsigned rise = tick-151-(tick >= (high ? 156u : 155u));
       if(rise > 14) rise = 14;
       pose = 8;
       y = 108-9*rise/4;
@@ -3369,16 +3414,23 @@ static bool gravity_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
     if(tick >= 191) {
       static const unsigned tremble[] = {0,0,1,2,2,2,1,0};
       pose = 3;
-      y = tick < 219 ? 79-tremble[(tick-191-(tick >= 209))%8] : 77;
+      unsigned hold = high ? 210 : 209;
+      y = tick < 219 ? 79-tremble[(tick-191+(high && tick == 192)-(tick >= hold))%8] : 77;
     }
   }
   ground_shadow(screen,tiles,fighter,false,false,x,height);
   return paint_pose(screen,fighter,pose,x,y,false,false,false,15);
 }
 
+unsigned gravity_strike_frames(const MeleeScene *scene) {
+  if(scene->enemyAttacks) return GRAVITY_PRESS_FRAMES;
+  return scene->highJump ? GRAVITY_HIGH_FRAMES : GRAVITY_JUMP_FRAMES;
+}
+
 bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                          const TextFont *font, const MeleeScene *s, unsigned tick) {
   bool pressed = s->enemyAttacks;
+  bool high = s->highJump && !pressed;
   unsigned enter = pressed ? 22 : 10;
   if(pressed && tick >= 326) {
     memset(screen,0,240*256*3);
@@ -3389,25 +3441,31 @@ bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, cons
       for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],y ? 0x739f : 0);
   } else {
     draw_training_lawn(screen,coast,tiles);
-    draw_bubbles(screen,tick+(pressed ? GRAVITY_JUMP_FRAMES : 0));
-    if(!gravity_jump(screen,tiles,s->hero,tick,pressed)) return false;
+    unsigned jump = s->highJump ? GRAVITY_HIGH_FRAMES : GRAVITY_JUMP_FRAMES;
+    draw_bubbles(screen,tick+(pressed ? jump : 0),s->highJump);
+    if(high) {
+      if(!high_jump(screen,tiles,s->hero,tick)) return false;
+    } else if(!gravity_jump(screen,tiles,s->hero,tick,pressed,s->highJump)) return false;
   }
-  unsigned cards = pressed ? 125 : 115, result = pressed ? 180 : 197;
+  unsigned cards = pressed ? 125 : 115, result = pressed ? 180 : high ? 170 : 197;
   if(tick >= cards && tick < result) return status_panel(screen,font,s);
   unsigned start = enter+9, line = pressed ? 165 : 164;
   bool hero = tick > enter, planet = hero || (pressed && !tick);
+  if(high) start++;
   if(tick >= result) {
-    start = pressed ? 232 : 206;
+    start = pressed ? 232 : high ? 196 : 206;
     line = pressed ? 170 : 171;
     if(pressed) planet = tick < 224;
-    else hero = tick == result;
-    if(tick >= (pressed ? 316u : 285u)) line = 0;
+    else hero = high ? tick < 188 : tick == result;
+    if(tick >= (pressed ? 316u : high ? 275u : 285u)) line = 0;
   }
   /* Sprite transfers interrupt the text printer for two frames.
    * The first glyph after the transfer catches up one step. */
   unsigned age = tick >= start ? tick-start : 0;
   unsigned pause = tick < result ? (pressed ? 14 : 2) : (pressed ? 11 : 13);
-  if(age >= pause) age -= age == pause+1 ? 2 : 1;
-  if(line == 164 && age >= 18) age -= age == 19 ? 2 : 1;
+  if(pressed && s->highJump) pause++;
+  if(high) pause = 10;
+  if((!high || line == 164) && age >= pause) age -= age == pause+1 ? 2 : 1;
+  if(!high && line == 164 && age >= 18) age -= age == 19 ? 2 : 1;
   return gravity_panel(screen,font,s->hero,tick >= start ? line : 0,age,hero,planet);
 }

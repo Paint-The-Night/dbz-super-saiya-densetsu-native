@@ -150,12 +150,12 @@ static void queue_gravity_strike(FieldGame *game, const StartingHealth *health) 
               : battle->round.enemies[0].state != READY_TO_ACT)) return;
   if(!load_chase_tiles(&game->pursuit.tiles) || !load_landing_tiles(&b->landing)) return;
   b->melee = (MeleeScene){
-    .hero=hero->type, .enemy=gravity->type, .enemyAttacks=pressed,
+    .hero=hero->type, .enemy=gravity->type, .enemyAttacks=pressed, .highJump=b->melee.highJump,
     .heroCard=battle->round.allies[0].card, .enemyCard=gravity->card,
     .hp=health->allies[0], .ki=hero->ki, .power=hero->power,
     .enemyHp=health->opponents[0], .enemyMaxHp=gravity->maxHp
   };
-  b->gravityFrames = pressed ? GRAVITY_PRESS_FRAMES : GRAVITY_JUMP_FRAMES;
+  b->gravityFrames = gravity_strike_frames(&b->melee);
 }
 
 static void queue_impact(FieldGame *game, const StartingHealth *health) {
@@ -345,7 +345,7 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
     /* The lesson has no reaction rolls. Sample accuracy after initiative
      * and targeting, which can consume the first stream independently. */
     input.surface = 0;
-    input.lessonWaits = 6299;
+    input.lessonWaits = b->melee.highJump ? 6298 : 6299;
   } else {
     input.effect = next_random(&b->rng.second);
     input.followUp = next_random(&b->rng.first);
@@ -369,7 +369,10 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
      * the damage display. Resolve it here even when skipping playback. */
     bool hit = classify_impact(b->last.score,b->last.damage) == DEAL_DAMAGE;
     bool goku = b->last.actor.side == ALLY_TURN;
-    advance_waits(&b->rng,goku ? (hit ? 10603 : 9835) : (hit ? 11548 : 10862));
+    unsigned waits = goku ? 9835 : 10862;
+    if(hit && b->melee.highJump) waits = goku ? 9837 : 11550;
+    else if(hit) waits = goku ? 10603 : 11548;
+    advance_waits(&b->rng,waits);
   }
   if(b->last.frogUsed && !discard_support_card(&game->inventory,frog)) return false;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
@@ -945,6 +948,12 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       /* The menu scan and each card slide have different costs.
        * Estimate the waits through the first initiative check. */
       advance_waits(&b->rng,4843+(11005*(battle->hand.count-card)+2)/4);
+      /* $05:AF00 selects jump $70 or $72 before accuracy is sampled.
+       * Peek ahead to that point without spending the waits twice. */
+      RandomStreams jump = b->rng;
+      bool gokuFirst = next_turn(&battle->round,&jump).side == ALLY_TURN;
+      advance_waits(&jump,221);
+      b->melee.highJump = gokuFirst && !(jump.first & 2);
     }
     if(battle->group == 26 && !controls.autoFight) {
       /* Scanning a kept card takes two frames. Each card after

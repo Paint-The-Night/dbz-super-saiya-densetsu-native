@@ -880,9 +880,14 @@ static void train_with_kai(FieldGame *game, bool early) {
   walk_to(game, FACE_UP, 96);
   CHECK(game->field.player.position.x == 128);
   for(unsigned visit = 0; visit < 100; visit++) {
-    /* On alternate attempts spend the oldest cards first. Always
-     * playing the strongest leaves weak cards in hand indefinitely. */
-    bool cycle = game->training.trainingWins == 2 && visit%2;
+    if(game->training.trainingWins == 2) {
+      /* Replay the hand and streams from a successful three-round
+       * challenge. Earlier retries otherwise change both fixtures. */
+      game->battle.party.hand = (PlayerHand){
+        .count=5,.cards={{1,2,4},{8,3,6},{1,4,3},{6,5,5},{8,4,2}}
+      };
+      game->battle.rng = (RandomStreams){47453,15529};
+    }
     if(game->training.trainingWins == 3) {
       /* Use the same sparring fixtures regardless of the number of
        * gravity attempts. Later invasion tests depend on this deal. */
@@ -893,7 +898,10 @@ static void train_with_kai(FieldGame *game, bool early) {
       game->battle.party.hand = hands[early];
       game->battle.rng = early ? (RandomStreams){61670,53475} : (RandomStreams){35890,1236};
       game->tick = 98;
-    } else for(unsigned idle = 0; idle < visit; idle++) CHECK(step_field_game(game,wait));
+    } else {
+      unsigned delay = game->training.trainingWins == 2 ? 24 : visit;
+      for(unsigned idle = 0; idle < delay; idle++) CHECK(step_field_game(game,wait));
+    }
     CHECK(step_field_game(game, confirm));
     CHECK(game->event.active && game->event.cursor.event == 67);
     unsigned wins = game->training.trainingWins;
@@ -929,11 +937,12 @@ static void train_with_kai(FieldGame *game, bool early) {
     } else CHECK(fight->group == 27);
     for(unsigned tick = 0; tick < 500 && fight->phase < VICTORY; tick++) {
       CHECK(render_field_game(game, screen));
-      CHECK(step_field_game(game, !cycle && fight->phase == ENTER_COMMANDS
+      CHECK(step_field_game(game, fight->phase == ENTER_COMMANDS
             ? (FieldControls){.direction=FACE_NONE,.autoFight=true} : confirm));
     }
     CHECK(fight->phase == VICTORY || fight->phase == DEFEAT);
     bool won = fight->phase == VICTORY;
+    if(wins == 2) CHECK(won && game->event.rounds == 2);
     if(wins < 3 && !won && fight->heroes[0].hp)
       CHECK(game->event.rounds == game->event.gravity.roundLimit);
     unsigned extra = wins == 3 ? 0 : game->event.rounds;

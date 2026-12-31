@@ -2134,8 +2134,9 @@ transition, including just before the first card press (frame 3549).
 The C player accounts for each page’s printing and reading time when
 the player confirms it. Redrawing the cursor every eighth frame
 leaves less time for the random loop. A second replay waits 40 more
-frames on the first page and compares 441 frames through the train
-command. The delay adds 10,627 complete wait iterations. It changes
+frames on the first page and compares 1,330 frames from that branch
+through the next command menu. The delay adds 10,627 complete wait
+iterations. It changes
 both streams while leaving gravity’s already dealt card in place.
 These timings estimate polling costs for the observed message speed.
 They do not model individual CPU cycles or every possible button delay.
@@ -2148,13 +2149,22 @@ and takes five. Both streams, both HP totals, the four remaining
 cards and gravity’s new 2/2 card match at the deal under forced
 blank (frame 4304).
 
-The replay compares 746 more frames after card selection. Goku’s
-jump takes 296 frames. The return strike takes 363, including
-the blank screen while the hill loads. Bubbles runs across the lawn,
-pauses during sprite transfers and turns back after two hops.
-The last 87 frames cover the mosaic fade and blinking command cursor.
-The test also skips both strikes with Z and checks that HP, cards
-and both random streams agree when the command menu returns.
+At $05:AF00 the game reads bit one of the first random stream to
+choose Goku’s animation. The original timing selects $72, a vertical
+jump lasting 296 frames. The delayed replay selects $70, a higher
+diagonal jump lasting 286 frames. Both use the same 5/5 card, deal
+nine damage and take five. The return strike takes 363 frames,
+including the blank screen while the hill loads. Bubbles pauses
+during sprite transfers and hops twice near the edge of the lawn.
+
+The tests compare every pixel for 746 frames after the first card
+slide and 736 after the delayed slide. Both include 87 frames of
+the returning command menu. They check the accuracy sample at each
+strike and both streams at the next deal. They also skip both
+strikes with Z and check that HP, cards and both random streams
+agree with uninterrupted playback. Intermediate timing is approximate.
+For example, just before the delayed card press the first stream is
+one draw behind the cartridge. It agrees at both accuracy checks.
 
 A separate CPU test compares $05:899C across 4,096 cases covering
 both attackers, both attack ranks from one through eight, all sixteen
@@ -2174,8 +2184,10 @@ Other grades, misses, reversed initiative and finishing blows still
 use the short result display. Menu polling and animation waits vary
 with input timing.
 The estimates above do not reproduce every random stream history.
-The story tests use fixed hands and random seeds for the subsequent
-sparring and Namek scenarios so retries cannot change those fixtures.
+The story tests replay a winning hand, random seeds and a 24-frame
+wait for the three-round challenge. They check the win on the third
+round. Sparring and Namek also use fixed hands and seeds so earlier
+retries cannot change those scenarios.
 
 After three gravity wins, scripts 288 and 289 lead to group 27. A
 victory sets flag 3. Talk again for script 290, which changes Goku
