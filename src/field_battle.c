@@ -78,11 +78,11 @@ bool start_field_battle(FieldGame *game, unsigned group) {
   if(!field_loss_rule(&b->encounter.lossRule,game->objects.map,game->building,group)) return false;
   int variant = game->event.active ? game->event.cursor.variant : -1;
   unsigned map = game->objects.map;
-  BattleScene scene = select_battle_scene(map,game->field.player.flying,gravity_group(group),variant);
+  BattleScene scene = select_battle_scene(map,game->field.player.flying,gravity_group(group) && group != 26,variant);
   if(!load_battle_scene(&b->backdrop,scene,map)) return false;
   b->held = game->field.player.facing;
   clear_animations(b);
-  b->prompt = (BattlePrompt){0};
+  b->prompt = (BattlePrompt){.step=group == 26 ? BATTLE_OPTIONS : PROMPT_CLOSED};
   b->arrival = (EncounterArrival){0};
   b->scan = (ScouterScan){0};
   b->overloadFrames = 0;
@@ -763,6 +763,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       if(gravity_group(battle->group)) {
         if(game->event.cursor.event == 67) b->trainingTime++;
         battle->menu.step = CHOOSE_CARD;
+        if(battle->group == 26) b->prompt = (BattlePrompt){.step=BATTLE_OPTIONS};
       }
       return true;
     }
@@ -874,7 +875,16 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
         if(battle->hand.cards[i].attack > battle->hand.cards[battle->menu.cursor].attack)
           battle->menu.cursor = i;
     }
-    return choose_gravity_card(battle, battle->menu.cursor) && execute_turn(game,false);
+    unsigned card = battle->menu.cursor;
+    if(!choose_gravity_card(battle,card)) return false;
+    if(battle->group == 26 && !controls.autoFight) {
+      /* Hold the chosen card for one interval before closing the gap. */
+      b->prompt = (BattlePrompt){.step=SLIDE_HAND,.card=card,.slideStart=13,
+                                  .slideEnd=11+13*(battle->hand.count-card)};
+      return true;
+    }
+    b->prompt = (BattlePrompt){0};
+    return execute_turn(game,false);
   }
   if(controls.escape) {
     EscapeResult result = battle_escape(battle, ESCAPE_NORMAL, &b->rng);

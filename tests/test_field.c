@@ -880,7 +880,26 @@ static void train_with_kai(FieldGame *game, bool early) {
     uint8_t started = game->battle.trainingTime;
     if(wins < 3) {
       CHECK(fight->group == 26 && fight->menu.step == CHOOSE_CARD);
-      if(!visit) check_gravity_strike(&game->battle);
+      if(!visit) {
+        check_gravity_strike(&game->battle);
+        BattlePrompt *prompt = &game->battle.prompt;
+        FieldControls down = {.direction=FACE_DOWN};
+        CHECK(step_field_game(game, down));
+        CHECK(prompt->step == BATTLE_OPTIONS && prompt->cursor == OPTION_RUN);
+        CHECK(step_field_game(game, confirm));
+        for(unsigned n = 0; n < LESSON_CONFIRM; n++) CHECK(step_field_game(game, wait));
+        CHECK(prompt->step == QUIT_LESSON && !prompt->cursor);
+        CHECK(step_field_game(game, down));
+        CHECK(step_field_game(game, confirm));
+        CHECK(prompt->step == BATTLE_OPTIONS && prompt->cursor == OPTION_RUN);
+        CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP}));
+        CHECK(step_field_game(game, confirm));
+        for(unsigned n = 0; n < LESSON_PICK; n++) CHECK(step_field_game(game, wait));
+        CHECK(prompt->step == PICK_CARD);
+        CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.leave=true}));
+        CHECK(prompt->step == BATTLE_OPTIONS && !prompt->cursor);
+        CHECK(fight->hand.count == HAND_SIZE && game->battle.trainingTime == started);
+      }
       CHECK(game->event.gravity.roundLimit == (wins == 0 ? 10 : wins == 1 ? 6 : 3));
     } else CHECK(fight->group == 27);
     for(unsigned tick = 0; tick < 200 && fight->phase < VICTORY; tick++) {

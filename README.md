@@ -280,8 +280,10 @@ follow Goku along Snake Way. Let the narration finish, then press
 Z once to watch the approach to King Kai’s planet. An extra press
 skips the transition.
 
-Walk right 16 pixels and up 32 to speak to King Kai. Select a card and
-press Z to attack gravity. Reduce its 50 HP to zero within 10 rounds,
+Walk right 16 pixels and up 32 to speak to King Kai. After his
+instructions, press Z on とっくん (train), select a card and press Z
+to attack gravity. To quit, choose やめる and confirm はい (yes).
+Reduce gravity’s 50 HP to zero within 10 rounds,
 then 6, then 3. Each time you need to recover, walk to the house on
 the right and talk across the counter. Return to King Kai for each
 attempt. After three wins, spar with him and speak to him again to

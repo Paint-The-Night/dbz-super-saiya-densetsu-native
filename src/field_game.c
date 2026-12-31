@@ -1108,6 +1108,14 @@ static bool step_field_event(FieldGame *game) {
     case STORY_TIMED_TRAINING:
       if(!prepare_timed_training(&event->gravity, &event->cursor, &game->training,
                                  game->look.playerKind, cue)) return false;
+      if(event->cursor.event == 67) {
+        if(!load_battle_scene(&battle->backdrop,KAI_GROUND,7) ||
+           !load_enemy_art(&battle->art[0],F_GOKU)) return false;
+        game->pose = field_pose(POSE_WALK,game->field.player.facing,1);
+        event->lesson.tick = 1;
+        event->lesson.first = LESSON_TEXT;
+        event->lesson.fast = UINT32_MAX;
+      }
       *talk = (ConversationView){.cursor.script=301};
       talk->inserts[2] = (TextSpan){event->cursor.number,event->gravity.roundLimit >= 10 ? 2 : 1};
       return dialogue_insert(&talk->inserts[5], &talk->names[0], event->cursor.inserts[0]) &&
@@ -3099,13 +3107,46 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
     /* The next portrait loads over four frames. At the end of the
      * round the screen blanks while the attack art loads instead. */
     bool last = b->encounter.phase == TAKING_TURNS;
-    if(p->age < p->slideEnd+(last ? 45 : 4)) return true;
+    unsigned load = b->encounter.group == 26 ? LESSON_LOAD : 45;
+    if(p->age < p->slideEnd+(last ? load : 4)) return true;
     *p = (BattlePrompt){.step=last ? PROMPT_CLOSED : PICK_FIGHTER};
     if(!last) return true;
     *key = (FieldControls){.direction=FACE_NONE,.interact=true};
     return false;
   }
-  if(key->cards && game->training.trainingMatch) return true;
+  bool lesson = b->encounter.group == 26;
+  if(lesson && game->event.lesson.exit) {
+    /* The menu fades first, then the map loads under forced blank. */
+    if(++game->event.lesson.exit < LESSON_RETURN) return true;
+    game->returnFrame = 1;
+    b->encounter.phase = PARTY_ESCAPED;
+    *p = (BattlePrompt){0};
+    *key = (FieldControls){.direction=FACE_NONE,.interact=true};
+    return false;
+  }
+  if(lesson && !key->autoFight) {
+    if(p->step == QUIT_LESSON) {
+      if(key->direction != b->held && (key->direction == FACE_UP || key->direction == FACE_DOWN))
+        p->cursor ^= 1;
+      b->held = key->direction;
+      if(key->leave || (key->interact && p->cursor))
+        *p = (BattlePrompt){.step=BATTLE_OPTIONS,.cursor=OPTION_RUN};
+      else if(key->interact) {
+        game->event.lesson.exit = 1;
+        game->soundCue = CUE_CONFIRM;
+      }
+      return true;
+    }
+    if(key->escape) {
+      *p = (BattlePrompt){.step=QUIT_LESSON};
+      return true;
+    }
+    if(key->leave && p->step == PICK_CARD) {
+      *p = (BattlePrompt){.step=BATTLE_OPTIONS};
+      return true;
+    }
+  }
+  if(key->cards && (game->training.trainingMatch || lesson)) return true;
   if(key->autoFight || key->escape || key->cards) {
     p->step = PROMPT_CLOSED;
     return false;
@@ -3183,16 +3224,23 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
   }
   if(moved && (key->direction == FACE_DOWN || key->direction == FACE_UP)) {
     if(p->step == BATTLE_OPTIONS) {
-      if(game->training.trainingMatch) {
+      if(game->training.trainingMatch || lesson) {
         p->previousOption = p->cursor;
-        p->cursorTick = p->age+1;
+        p->cursorTick = p->age+1+lesson;
       }
       do {
-        p->cursor = cycle_battle_option(p->cursor,key->direction == FACE_UP,b->encounter.escapeLocked);
-      } while(game->training.trainingMatch && p->cursor == OPTION_CARDS);
+        p->cursor = cycle_battle_option(p->cursor,key->direction == FACE_UP,!lesson && b->encounter.escapeLocked);
+      } while((game->training.trainingMatch || lesson) && p->cursor == OPTION_CARDS);
     } else p->cursor ^= 1;
   }
   if(!key->interact) return true;
+  if(lesson && p->step == BATTLE_OPTIONS && p->cursor != OPTION_MENU) {
+    p->next = p->cursor == OPTION_RUN ? QUIT_LESSON : PICK_CARD;
+    p->delay = p->next == QUIT_LESSON ? LESSON_CONFIRM : LESSON_PICK;
+    b->encounter.menu.cursor = 0;
+    game->soundCue = CUE_CONFIRM;
+    return true;
+  }
   if(!p->cursor) {
     p->next = p->step == BATTLE_OPTIONS ? FIGHT_MODE : PICK_FIGHTER;
     p->delay = p->step == BATTLE_OPTIONS ? 4 : 6;
@@ -3517,6 +3565,44 @@ static bool step_timed_chapter(FieldGame *game, bool confirm) {
   return false;
 }
 
+/* Keep the text visible until the second display update after A.
+ * Script 301 gives the rules first, then inserts the current round limit. */
+static bool step_lesson(FieldGame *game, bool confirm) {
+  FieldEvent *event = &game->event;
+  ConversationView *talk = &game->talk;
+  unsigned tick = event->lesson.tick++;
+  if(event->lesson.clear) {
+    if(tick == event->lesson.clear && !show_page(game)) return false;
+    if(!talk->visible && tick+2 >= event->lesson.clear+LESSON_MENU) {
+      event->lesson.tick = 0;
+      return step_field_event(game);
+    }
+    if(talk->visible && tick == event->lesson.clear) {
+      event->lesson.first = tick+LESSON_NEXT-2;
+      event->lesson.fast = UINT32_MAX;
+      event->lesson.clear = 0;
+    }
+    return true;
+  }
+  if(!confirm) return true;
+  if(tick < event->lesson.first || event->lesson.skipped) {
+    /* The portable skip shortcut advances directly to the next page
+     * without leaving the hill or consuming another round of input. */
+    if(!show_page(game)) return false;
+    event->lesson.skipped = true;
+    event->lesson.tick = talk->visible ? LESSON_TEXT+1 : 0;
+    return true;
+  }
+  TextPage page = {0};
+  unsigned length = print_text_speed(&page,talk->message,talk->inserts,UINT32_MAX,
+                                     event->lesson.fast,game->messageSpeed);
+  unsigned age = tick-event->lesson.first;
+  if(age < length) {
+    if(event->lesson.fast == UINT32_MAX) event->lesson.fast = age+2;
+  } else event->lesson.clear = tick+2;
+  return true;
+}
+
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
@@ -3581,6 +3667,13 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   }
   game->frame++;
   if(game->returnFrame) {
+    /* Event 67 runs its reset and end commands while the map reloads.
+     * The field walker cycle restarts at the first visible scanline. */
+    if(game->event.active && game->event.cursor.event == 67 &&
+       game->event.lesson.exit == LESSON_RETURN) {
+      game->tick = 2*WALKER_PERIOD-1;
+      if(!step_field_event(game)) return false;
+    }
     if(step_map_return(game,controls)) return true;
   } else if(game->matchResume && --game->matchResume) {
     /* The first step is sampled on room entry. Event 75 then holds
@@ -3684,6 +3777,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))
     game->tick++;
+  if(game->event.active && game->event.lesson.tick) return step_lesson(game,controls.interact);
   if(game->aid.active) return step_namek_aid(game,controls);
   if(game->talk.search.active) return step_search_message(game,controls);
   if(game->talk.visible) {

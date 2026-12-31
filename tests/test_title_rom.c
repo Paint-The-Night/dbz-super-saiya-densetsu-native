@@ -819,6 +819,63 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
   snes_free(snes);
 }
 
+/* Continue one step south of King Kai. The two players reach the
+ * start of script 301 independently, then receive identical inputs. */
+static void compare_gravity(const uint8_t *rom, size_t size, bool quit) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  CHECK(start_field_game(&game));
+  CHECK(enter_story_map(&game.battle.party,battle_rules(&game.battle.rules),7,false) == 1);
+  CHECK(select_field_appearance(&game.look,7,-1,NULL,false));
+  CHECK(load_saved_map(&game,(Arrival){7,{128,112},FACE_UP}));
+  CHECK(save_field(&game,&battery,2));
+  Snes *snes = snes_init();
+  CHECK(snes && snes_loadRom(snes,rom,size));
+  CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
+  CHECK(load_saved_map(&game,(Arrival){7,{128,96},FACE_UP}));
+  unsigned hp = game.battle.party.heroes[0].hp;
+  for(unsigned i = 0; i < 50 && !game.event.lesson.tick; i++)
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=!i || game.talk.visible}));
+  CHECK(game.event.lesson.tick == 1 && game.talk.cursor.script == 301);
+  CHECK(game.event.gravity.roundLimit == 10);
+  unsigned end = quit ? 4030 : 3653;
+  for(unsigned frame = 0; frame <= end; frame++) {
+    unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
+    if(frame >= 1200 && frame < 1216) buttons = 1u<<PAD_UP;
+    if(frame >= 1216 && frame < 2400 && frame%160 == 80) buttons = 1u<<PAD_A;
+    FieldControls controls = {.direction=FACE_NONE};
+    if(quit && frame == 3400) {
+      buttons = 1u<<PAD_DOWN;
+      controls.direction = FACE_DOWN;
+    }
+    if(frame == 3100 || frame == 3280 || frame == 3500 ||
+       (!quit && frame == 3550) || (quit && (frame == 2640 || frame == 3700))) {
+      buttons = 1u<<PAD_A;
+      controls.interact = true;
+    }
+    for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
+    snes_runFrame(snes);
+    int16_t samples[1068];
+    snes_setSamples(snes,samples,533);
+    if(frame < 2345) continue;
+    if(frame > 2345) CHECK(step_field_game(&game,controls));
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+  }
+  if(quit) {
+    CHECK(!game.event.active && !game.returnFrame && game.battle.encounter.phase == NO_BATTLE);
+    CHECK(!game.training.trainingWins && game.battle.party.heroes[0].hp == hp);
+    CHECK(game.objects.map == 7 && game.field.player.position.y == 96);
+  } else {
+    CHECK(game.battle.prompt.step == SLIDE_HAND && game.battle.encounter.group == 26);
+    CHECK(game.battle.encounter.hand.count == HAND_SIZE-1);
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+    CHECK(!game.battle.prompt.step && render_field_game(&game,screen));
+  }
+  snes_free(snes);
+}
+
 static void compare_namek_rescue(const uint8_t *rom, size_t size, RescueRoute route) {
   bool decline = route == DECLINE_AID, empty = route == EMPTY_BAG_AID;
   static FieldGame game;
@@ -1252,6 +1309,13 @@ int main(int argc, char **argv) {
   CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3 && !strcmp(argv[2],"--gravity")) {
+    compare_gravity(rom,size,false);
+    compare_gravity(rom,size,true);
+    free(rom);
+    puts("Matched King Kai's gravity instructions, card menu and return after quitting.");
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--snake-way")) {
     /* A long pause lets Goku drift farther left and shortens his exit. */
     FlightTrace flight = {

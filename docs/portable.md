@@ -2104,8 +2104,18 @@ him. Scripts 286 and 287 use separate first and repeat greetings.
 The HP check precedes each match. Script 339 refuses a tired Goku.
 Building 21 uses script 40 across the counter to restore HP and Ki.
 
-Script 301 displays Goku’s name and the round limit. Group 26 uses
-one card per round with no technique or target menu. In a Rev 1 trace,
+Script 301 displays Goku’s name and the round limit. The
+`gravity_lesson_equivalence` test starts both comparisons as the
+first greeting ends. The first replay checks 1,309 frames from the
+field fade through Goku’s stance on the hill, the two instruction
+pages and the first card selection. The remaining cards move left
+one tile every three frames before the screen blanks for the attack.
+The second replay checks 1,686 frames, including
+accelerated text, the quit prompt and the return to the field.
+Quitting before choosing a card leaves HP and wins unchanged.
+
+Group 26 uses one card per round with no technique or target menu.
+In a Rev 1 trace,
 a level-eight Goku with 3,150 BP used a 5/5 card of his own school
 against a 3/1 card. Gravity fell from 50 HP to 41. The return strike missed. At
 $05:899C the first miss set a shared bonus that survived the card
@@ -2114,8 +2124,9 @@ strike test checks both hits and the miss. The fight ended
 with Goku at level nine. A separate trace with HP reduced to one
 showed six HP after defeat. Event 67 preserves the win count on a
 loss or timeout. The portable game uses the standard strike and
-initiative rules and a temporary sky backdrop. Random draws and
-animation timing have not been synchronized to that trace.
+initiative rules. After card selection, the attack display remains
+temporary. Random draws and attack animation timing have not been
+synchronized to that trace.
 
 After three gravity wins, scripts 288 and 289 lead to group 27. A
 victory sets flag 3. Talk again for script 290, which changes Goku
