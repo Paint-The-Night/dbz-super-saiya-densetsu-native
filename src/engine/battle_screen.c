@@ -386,7 +386,13 @@ bool load_battle_sky(BattleImage *image) {
  * input. The sky remains visible throughout both pauses. */
 void advance_encounter_arrival(EncounterArrival *arrival, bool confirm) {
   unsigned tick = ++arrival->tick;
-  if(arrival->dismiss) {
+  if(arrival->training) {
+    /* A match has just one announcement. Confirm clears it, reveals
+     * the opponents and opens the party and card windows. */
+    if(arrival->reveal) {
+      if(tick >= arrival->reveal+22) arrival->active = false;
+    } else if(confirm && tick >= ENCOUNTER_ALERT+9) arrival->reveal = tick;
+  } else if(arrival->dismiss) {
     if(tick >= arrival->dismiss+23) arrival->active = false;
   } else if(arrival->reveal) {
     if(confirm && tick >= arrival->reveal+30) arrival->dismiss = tick;
@@ -398,16 +404,23 @@ bool draw_arrival_window(uint8_t screen[][256][3], const TextFont *font,
   TextPage page = {0};
   draw_text_box(&page,22,false);
   unsigned tick = arrival->tick;
-  bool second = arrival->reveal && tick >= arrival->reveal+2;
-  unsigned start = second ? arrival->reveal+20 : ENCOUNTER_ALERT;
-  if(tick >= start && (!arrival->dismiss || tick < arrival->dismiss+2)) {
+  bool training = arrival->training;
+  bool second = !training && arrival->reveal && tick >= arrival->reveal+2;
+  unsigned start = second ? arrival->reveal+20 : ENCOUNTER_ALERT+(training ? 1u : 0u);
+  bool cleared = training ? arrival->reveal && tick > arrival->reveal :
+                            arrival->dismiss && tick >= arrival->dismiss+2;
+  if(tick >= start && !cleared) {
     MessageBuffer encoded;
-    if(!encode_message(&encoded,message_text(1,second ? 89 : 88))) return false;
+    unsigned line = training ? 313 : second ? 89 : 88;
+    if(!encode_message(&encoded,message_text(1,line))) return false;
     TextMessage text = {{encoded.bytes,encoded.size},8,24,true};
     TextSpan inserts[6] = {0};
+    NameBuffer name;
+    if(training && (arrival->leader >= GROWTH_PATHS ||
+       !encode_name(&inserts[5],name.glyphs,sizeof name.glyphs,fighter_names[arrival->leader]))) return false;
     unsigned frames = print_text(&page,text,inserts,tick-start,UINT32_MAX);
     if(!frames) return false;
-    unsigned blink = (tick+6)%16;
+    unsigned blink = (tick+(training ? 2 : 6))%16;
     if(tick-start >= frames+blink%8 && page.promptColumn < TEXT_COLUMNS)
       page.tiles[page.promptRow][page.promptColumn] = blink < 8 ? 0x2929 : 0x292a;
   }

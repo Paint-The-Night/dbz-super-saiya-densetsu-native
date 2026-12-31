@@ -565,10 +565,17 @@ static bool next_match(FieldGame *game) {
   BattleField region = battleFields[outside.map];
   /* Subsequent opponents use the same arena without repeating the walk. */
   story->awaitingBattle = true;
-  story->group = training_group(&battle->rules.training,game->building,battle->rng);
+  if(game->training.trainingMatch > 1)
+    story->group = training_group(&battle->rules.training,game->building,battle->rng);
   game->talk.visible = false;
-  return prepare_side_battle(story,region == NAMEK_FIELD || region == NAMEK_INTERIOR) &&
-         start_field_battle(game,story->group);
+  if(!prepare_side_battle(story,region == NAMEK_FIELD || region == NAMEK_INTERIOR) ||
+     !start_field_battle(game,story->group)) return false;
+  if(game->training.trainingMatch == 1) {
+    /* The room has already faded. Start on the first frame of the arena. */
+    battle->arrival = (EncounterArrival){.active=true,.tick=ENCOUNTER_SKY,
+      .training=true,.leader=battle->party.heroes[0].path};
+  }
+  return true;
 }
 
 static void set_training_message(ConversationView *talk, unsigned line, unsigned value, unsigned start) {
@@ -612,6 +619,21 @@ static bool step_field_event(FieldGame *game) {
   FieldEvent *event = &game->event;
   ConversationView *talk = &game->talk;
   FieldBattle *battle = &game->battle;
+  if(event->trainingEntryFrame) {
+    bool ki = event->cursor.event == 79;
+    unsigned hold = ki ? KI_DOOR_HOLD : MATCH_DOOR_HOLD;
+    unsigned black = ki ? KI_ENTRY_BLACK : MATCH_ENTRY_BLACK;
+    unsigned frame = ++event->trainingEntryFrame;
+    if(!ki && frame == MATCH_GROUP_DRAW)
+      event->cursor.group = training_group(&battle->rules.training,game->building,battle->rng);
+    if(frame < hold+MAP_FADE_FRAMES+black) {
+      game->tick++;
+      return true;
+    }
+    event->trainingEntryFrame = 0;
+    if(ki) return start_field_ki_training(game,talk->selection);
+    /* Event 75 resumes at STORY_SIDE_BATTLE after the fade. */
+  }
   if(event->usingMachine) {
     advance_machine(&event->machine,&game->field.player.position,
                     &game->objects.objects[0],battle->party.heroes);
@@ -755,6 +777,8 @@ static bool step_field_event(FieldGame *game) {
   StoryCommand cue;
   FieldLossRule rule;
   unsigned currentEvent = event->cursor.event;
+  /* The trainer keeps animating between path commands and during the fade. */
+  if(currentEvent == 75 || currentEvent == 79) game->tick++;
   if(!step_story(&event->cursor, &program, game->flags, &cue)) return false;
   switch(cue.op) {
     case STORY_CLEAR_CONTACT:
@@ -910,8 +934,13 @@ static bool step_field_event(FieldGame *game) {
       return true;
     case STORY_SIDE_BATTLE:
       return next_match(game);
+    case STORY_FIXED_BATTLE:
+      if(currentEvent != 75) return true;
+      /* fall through */
     case STORY_KI_EXERCISE:
-      return start_field_ki_training(game,talk->selection);
+      /* Hide the player at the door, then fade the room. */
+      event->trainingEntryFrame = 1;
+      return true;
     case STORY_END_SIDE_EVENT:
       if(currentEvent == 75 || currentEvent == 79) {
         game->training.travelMode = 0;
@@ -1281,7 +1310,7 @@ static bool step_field_event(FieldGame *game) {
       }
       return cue.value == 16 || cue.value == 0; /* Ground battle transition. */
     case STORY_SELECT_FLAGS: case STORY_MERGE_FLAGS:
-    case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_INSERT: case STORY_FIXED_BATTLE:
+    case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_INSERT:
       return true; /* Applied by step_story. */
     case STORY_FIELD_BURST: case STORY_OBJECT_BURST: case STORY_TRAINING_BURST:
       return begin_burst(&event->burst, cue.op, &event->cast, &game->objects, event->object);
@@ -1425,6 +1454,7 @@ static bool enter_training_floor(FieldGame *game, unsigned id) {
   StoryProgram program = story_program(&rev1_story);
   FieldEvent side = {.active=true,.cursor=game->event.cursor};
   if(!begin_side_event(&side.cursor,&program,id)) return false;
+  side.delay = 3; /* Clear the menu before starting path 15. */
   game->event = side;
   game->talk.visible = false;
   return true;
@@ -2735,6 +2765,7 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
     *key = (FieldControls){.direction=FACE_NONE,.interact=true};
     return false;
   }
+  if(key->cards && game->training.trainingMatch) return true;
   if(key->autoFight || key->escape || key->cards) {
     p->step = PROMPT_CLOSED;
     return false;
@@ -2811,9 +2842,11 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
     return true;
   }
   if(moved && (key->direction == FACE_DOWN || key->direction == FACE_UP)) {
-    if(p->step == BATTLE_OPTIONS)
-      p->cursor = cycle_battle_option(p->cursor,key->direction == FACE_UP,b->encounter.escapeLocked);
-    else p->cursor ^= 1;
+    if(p->step == BATTLE_OPTIONS) {
+      do {
+        p->cursor = cycle_battle_option(p->cursor,key->direction == FACE_UP,b->encounter.escapeLocked);
+      } while(game->training.trainingMatch && p->cursor == OPTION_CARDS);
+    } else p->cursor ^= 1;
   }
   if(!key->interact) return true;
   if(!p->cursor) {
@@ -2954,7 +2987,11 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     game->event.intro.active = false;
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
-  advance_wait(&game->battle.rng);
+  /* The first match samples the current stream at $02:D8A5 while
+   * the arena loads. No frame waits occur during those transfers. */
+  unsigned entry = game->event.trainingEntryFrame;
+  if(game->event.cursor.event != 75 || entry < MATCH_LOAD_START || entry >= MATCH_LOAD_END)
+    advance_wait(&game->battle.rng);
   if(game->chapter.active && (game->talk.cursor.script == 88 || game->talk.cursor.script == 120 ||
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))

@@ -2913,9 +2913,23 @@ event 79 handles Ki training. Path 15 moves the player south 63 pixels
 to y=178 before either activity starts. A second fight keeps the player
 on the training floor. The battle uses the terrain of the region outside
 the building and skips the opening roll. Fleeing before committing a
-card always succeeds. Both events request fade $84. The portable player
-cuts directly to B1 for a match or B7 for Ki training ($00:967E).
-The player restores the parent event and clears travel mode on exit.
+card always succeeds. The first match and the Ki exercise use fade $84.
+After the menu closes, the player pauses for three frames before path 15
+starts. The player disappears at the door. The room and portrait strip
+break into blocks while the trainer keeps animating. Both routes reach
+black on the fifteenth fade frame.
+
+| Destination | Hold at door | Black frames | Frames from menu close to first landscape |
+| --- | ---: | ---: | ---: |
+| First match | 6 | 137 | 229 |
+| Ki exercise | 3 | 146 | 235 |
+
+The first match samples the opponents during loading at $02:D8A5.
+The random streams stay fixed from entry frame 38 through 150, with
+the player disappearing on frame 1 and the group selected on frame 66.
+The arena fades in before the announcer names the party leader. Confirm
+to reveal the enemies and open Fight, Run and Menu. The player restores
+the parent event and clears travel mode on exit.
 
 In the Ki exercise Z, X, A and R map to the
 four face buttons. The host accepts one press per frame at 60 Hz.
@@ -3019,24 +3033,26 @@ after the reward clears, or 18 frames after a miss. After the cost
 clears, the scene holds for nine frames and fades out over 15 frames.
 
 The ROM test `ki_training_equivalence` loads a save outside the Earth
-trainer. It compares every pixel in 6,264 frames across five runs.
-The battle route covers 858 frames from the opening dialogue through
-the entry confirmation, including the three pages explaining the rules
-and fees. Each Ki route checks 381 frames from the opening dialogue
-through fighter selection. The test synchronizes counter inputs with
-visible page and cursor changes. It skips the command window, controller
-polling delays and the transition from the counter to the cliff.
-
-The four Ki routes then compare 3,882 more frames from the first
-landscape frame through the first 200 frames after the fade to black,
-including the return to the room.
+trainer. It compares every pixel in 7,615 frames across five runs.
+Each comparison starts when the dialogue box opens. It continues
+through the walk to the door, the fade and loading. The battle route
+ends at the first command menu. Each Ki route includes the first
+200 frames after the final fade to black, covering the room reload.
 
 | Route | Frames |
 | --- | ---: |
-| Goku keeps tapping through the results | 1,116 |
-| Piccolo delays the final instruction and waits for the result arrows | 1,228 |
-| Goku misses with zero presses | 1,229 |
-| Goku has insufficient Ki | 309 |
+| First battle, opponent reveal and command menu | 1,269 |
+| Goku keeps tapping through the results | 1,732 |
+| Piccolo delays the final instruction and waits for the result arrows | 1,844 |
+| Goku misses with zero presses | 1,845 |
+| Goku has insufficient Ki | 925 |
+
+The portable approach skips the field command window. The test aligns
+counter inputs with visible page and cursor changes. For the first
+battle it copies both random streams from the running cartridge once
+at the start of the arena load, then checks the hold and the opponent
+group against the cartridge. The comparison leaves the earlier input
+latency and random stream history unverified.
 
 Event 79 restores the original party and reloads the building at
 (128, 168) facing down. The walk to the training floor ended at

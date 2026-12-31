@@ -1547,7 +1547,8 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
 
 static bool trainer_counter(const FieldGame *game) {
   return game->talk.service == TRAINING_HOUSE &&
-         (game->talk.visible || (game->event.active && game->event.cursor.event == 79));
+         (game->talk.visible || (game->event.active && (game->event.cursor.event == 79 ||
+          (game->event.cursor.event == 75 && !game->event.cursor.awaitingBattle))));
 }
 
 static bool render_trainer(const FieldGame *game, FieldScreen screen) {
@@ -1607,6 +1608,7 @@ static bool render_trainer(const FieldGame *game, FieldScreen screen) {
   }
   uint8_t digits[8];
   TextSpan count = amount_text(digits,game->training.sessionsLeft);
+  if(count.size == 1) count = (TextSpan){digits+6,2};
   if(!draw_window(page,6,2,20,4,false) ||
      !menu_label(page,8,4,"しゅぎょうのこりかいすう") ||
      !write_card_name(page,24-count.size,4,count)) return false;
@@ -1744,9 +1746,14 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
       page.tiles[detail ? 4+2*i : 3][(detail ? 17 : 11+5*i)+j] = 0x2400+labels[i][j];
 
   if(order) page = (TextPage){0};
-  unsigned firstRow = fight->escapeLocked ? 23 : 21;
+  bool training = game->training.trainingMatch != 0;
+  unsigned firstRow = 21+2*training+2*fight->escapeLocked;
   draw_window(&page,2,firstRow-2,8,31-firstRow,false);
-  if(!draw_battle_labels(&page,fight->escapeLocked ? LOCKED_LABELS : MAIN_LABELS)) return false;
+  if(training) {
+    if(!menu_label(&page,4,firstRow,"たたかう") ||
+       (!fight->escapeLocked && !menu_label(&page,4,25,"にげる")) ||
+       !menu_label(&page,4,27,"メニュー")) return false;
+  } else if(!draw_battle_labels(&page,fight->escapeLocked ? LOCKED_LABELS : MAIN_LABELS)) return false;
   if(!settings && p->step != BATTLE_OPTIONS) {
     draw_window(&page,2,23,8,6,false);
     if(!draw_battle_labels(&page,FIGHT_LABELS)) return false;
@@ -1758,6 +1765,7 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   else if(!settings && p->age >= 7) {
     unsigned y = p->step == BATTLE_OPTIONS ? firstRow : 25;
     y += 2*p->cursor;
+    if(p->step == BATTLE_OPTIONS && p->cursor == OPTION_RUN) y = 25;
     if(p->step == BATTLE_OPTIONS && p->cursor == OPTION_MENU) y = 27;
     page.tiles[y][3] = p->delay ? 0x2928 : 0x2927+blink;
   }
@@ -1804,7 +1812,7 @@ static bool render_arrival(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   BattleImage sky = battle->backdrop;
-  if(arrival->reveal && arrival->tick >= arrival->reveal+12 &&
+  if(arrival->reveal && arrival->tick >= arrival->reveal+(arrival->training ? 11 : 12) &&
      !standing_enemies(&sky,game,&battle->encounter.enemies)) return false;
   paint_panel(screen,&sky,0,0,BATTLE_WIDTH,SKY_ROWS*8);
   if(!draw_arrival_window(screen,&game->font,arrival)) return false;
@@ -2023,12 +2031,16 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     }
     return paint_bag(game, screen);
   }
-  if(game->returnFrame && game->returnFrame <= MAP_RELOAD_FRAMES) {
+  unsigned entry = game->event.trainingEntryFrame;
+  unsigned hold = game->event.cursor.event == 79 ? KI_DOOR_HOLD : MATCH_DOOR_HOLD;
+  if(entry >= hold+MAP_FADE_FRAMES ||
+     (game->returnFrame && game->returnFrame <= MAP_RELOAD_FRAMES)) {
     memset(screen,0,sizeof(FieldScreen));
     return true;
   }
   unsigned age = game->returnFrame ? game->returnFrame-1-MAP_RELOAD_FRAMES : 0;
   unsigned brightness = game->returnFrame && age < MAP_FADE_FRAMES ? age+1 : 15;
+  if(entry > hold) brightness = MAP_FADE_FRAMES-(entry-hold);
   if(entering) brightness = MAP_FADE_FRAMES-arrival->tick;
   if(game->event.recoveryFrames)
     brightness = recovery_brightness(ROBOT_RECOVERY_FRAMES-game->event.recoveryFrames);
@@ -2046,7 +2058,10 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
       terrain_scanline(&game->terrain.map,&game->background,start,FIELD_WIDTH,&screen[y][0][0]);
   }
   shade_command_map(game,screen);
-  if(game->returnFrame || entering || game->event.recoveryFrames || game->talk.fadeFrame)
+  /* The trainer header belongs to the background. The trainer sprite
+   * remains sharp while the room and portraits break into blocks. */
+  if(entry && !render_trainer(game,screen)) return false;
+  if(entry || game->returnFrame || entering || game->event.recoveryFrames || game->talk.fadeFrame)
     mosaic_background(screen,16-brightness);
   if(game->talk.flashFrame) {
     unsigned channels = healing_flash(game->frame,game->talk.flashFrame-1);
@@ -2081,7 +2096,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   bool descending = game->event.active && game->event.cursor.event == 46 && game->objects.map == 16;
   bool interlude = game->event.active && game->event.cursor.event == 52 &&
                    (game->objects.map == 11 || game->building == 50);
-  if(!rescue && !descending && !interlude && game->boulder.phase != BOULDER_HIT)
+  if(!entry && !rescue && !descending && !interlude && game->boulder.phase != BOULDER_HIT)
     draw_pose(&frame, &game->poses[game->event.lift.ascending ? game->event.lift.pose : game->pose],
               position.x-camera.x, position.y-camera.y-lift,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
@@ -2149,7 +2164,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(inventory_window(game) || (game->fieldMenu && game->bag.closingTicks)) return render_inventory(game,screen);
   if(game->fieldMenu || game->flightMenuAge || game->commandClosing) return render_field_commands(game,screen);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
-  if(trainer_counter(game)) return render_trainer(game,screen);
+  if(!entry && trainer_counter(game)) return render_trainer(game,screen);
   if(game->talk.visible && !game->talk.fadeFrame && !game->talk.flashFrame) {
     if(game->talk.prompt == RESCUE_CARD) {
       paint_page(game, screen, &game->talk);

@@ -22,6 +22,9 @@ enum {
   KI_PAN_DELAY = 3, KI_RESULT_FRAME = 86,
   MAP_RELOAD_FRAMES = 160, MAP_FADE_FRAMES = 15,
   MAP_RETURN_FRAMES = MAP_RELOAD_FRAMES + MAP_FADE_FRAMES + 15,
+  KI_DOOR_HOLD = 3, KI_ENTRY_BLACK = 146,
+  MATCH_DOOR_HOLD = 6, MATCH_ENTRY_BLACK = 137,
+  MATCH_LOAD_START = 38, MATCH_GROUP_DRAW = 66, MATCH_LOAD_END = 150,
   KI_ROOM_BLACK = 151, KI_ROOM_READY = MAP_RETURN_FRAMES + 1,
   SAVE_MAP_READY = MAP_RETURN_FRAMES + 2,
   SAVE_MAP_BLACK = 79,
@@ -160,7 +163,7 @@ typedef struct {
   FieldDamage damage;
   unsigned object;
   uint8_t amount, partyCount;
-  unsigned recoveryFrames;
+  unsigned recoveryFrames, trainingEntryFrame;
   HealingScene machine;
   bool usingMachine;
   bool active;

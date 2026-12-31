@@ -46,6 +46,8 @@ enum { ENCOUNTER_SKY = 181, ENCOUNTER_ALERT = 221 };
 typedef struct {
   bool active;
   unsigned tick, reveal, dismiss;
+  bool training;
+  unsigned leader;
 } EncounterArrival;
 void advance_encounter_arrival(EncounterArrival *arrival, bool confirm);
 bool draw_arrival_window(uint8_t screen[][256][3], const TextFont *font,

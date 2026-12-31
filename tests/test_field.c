@@ -172,8 +172,11 @@ static void visit_trainer(FieldGame *game, unsigned credits) {
 static void walk_to_training_floor(FieldGame *game, unsigned event) {
   CHECK(game->event.active && game->event.cursor.event == event && !game->talk.visible);
   WorldPoint start = game->field.player.position;
-  for(unsigned i = 0; i < 80 && game->battle.encounter.phase == NO_BATTLE && !game->talk.visible; i++)
+  unsigned duration = event == 75 ? 229 : 235;
+  for(unsigned i = 0; i < duration; i++) {
+    CHECK(game->battle.encounter.phase == NO_BATTLE && !game->talk.visible);
     CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE}));
+  }
   CHECK(game->field.player.position.x == start.x && game->field.player.position.y == start.y+63);
   CHECK(game->training.travelMode == 16);
   if(event == 75) {
@@ -231,7 +234,16 @@ static void test_field_training(void) {
   for(unsigned i = 0; i < 5; i++) CHECK(step_field_game(&game, confirm));
   CHECK(game.balance == 10 && game.training.trainingMatch == 1);
   walk_to_training_floor(&game,75);
-  CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.escape=true}));
+  FieldControls idle = {.direction=FACE_NONE};
+  CHECK(game.battle.arrival.training && game.battle.arrival.active);
+  for(unsigned i = 0; i < 100; i++) CHECK(step_field_game(&game,idle));
+  CHECK(step_field_game(&game,confirm));
+  for(unsigned i = 0; i < 22; i++) CHECK(step_field_game(&game,idle));
+  CHECK(game.battle.prompt.step == BATTLE_OPTIONS && game.battle.prompt.cursor == OPTION_FIGHT);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.cards=true}));
+  CHECK(game.bag.mode == BAG_CLOSED && game.battle.prompt.step == BATTLE_OPTIONS);
+  CHECK(step_field_game(&game,down) && game.battle.prompt.cursor == OPTION_RUN);
+  CHECK(step_field_game(&game,confirm));
   CHECK(game.battle.encounter.phase == PARTY_ESCAPED);
   CHECK(step_field_game(&game, confirm) && game.balance == 0 && !game.training.trainingMatch);
   CHECK(game.building == 8 && game.training.sessionsLeft == 9);
