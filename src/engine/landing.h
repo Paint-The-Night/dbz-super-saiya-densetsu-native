@@ -1,6 +1,7 @@
 #ifndef ENGINE_LANDING_H
 #define ENGINE_LANDING_H
 #include "chase.h"
+#include "battle.h"
 #include "impact.h"
 
 typedef enum {
@@ -87,6 +88,7 @@ int kick_position(bool striking, bool reverse, unsigned tick, bool recover);
 static inline int missed_kick_position(unsigned tick, bool reverse) {
   return kick_position(true,reverse,tick >= 14 ? tick-1 : tick,false);
 }
+bool draw_formation_ground(BattleImage *image, const EnemyParty *party, LandingStage stage);
 bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick, bool recover, unsigned offset);
 void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,

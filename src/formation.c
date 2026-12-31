@@ -1,3 +1,4 @@
+#include "engine/landing.h"
 #include "engine/battle_screen.h"
 #include "engine/profiles.h"
 #include "engine/sprites.h"
@@ -5,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static bool render(BattleImage *image, unsigned group, EnemyAppearance appearance) {
+static bool render(BattleImage *image, unsigned group, EnemyAppearance appearance, bool ground) {
   EnemyType types[REV1_ENEMIES];
   EnemyCatalog catalog = {.types=types, .typeCount=REV1_ENEMIES};
   EnemyParty party = {0}, lineup;
@@ -18,17 +19,18 @@ static bool render(BattleImage *image, unsigned group, EnemyAppearance appearanc
     const Enemy *enemy = &lineup.slots[i];
     if(enemy->present && !load_enemy_art(&art[i], enemy->type)) return false;
   }
+  if(ground && !draw_formation_ground(image,&lineup,EARTH_PLAIN_STAGE)) return false;
   return draw_enemy_party(image, &lineup, &catalog, art);
 }
 
-static bool show_opening_hand(BattleImage *image) {
+static bool show_opening_hand(BattleImage *image, bool ground) {
   TextFont font;
   if(!load_text_font(&font)) return false;
   PlayerHand hand = {0};
   PlayerDeck deck = standard_player_deck();
   RandomStreams opening = {0};
   refill_hand(&hand, &deck, &opening, 0);
-  for(unsigned y = SKY_ROWS*8; y < BATTLE_HEIGHT; y++)
+  for(unsigned y = ground ? 168 : SKY_ROWS*8; y < BATTLE_HEIGHT; y++)
     for(unsigned x = 0; x < BATTLE_WIDTH; x++) image->color[y][x] = 0x2083;
   for(unsigned i = 0; i < hand.count; i++)
     if(!draw_battle_card(image, &font, hand.cards[i], 16+48*i, SKY_ROWS*8, 0x2083)) return false;
@@ -59,11 +61,12 @@ static bool show_action(BattleImage *image, unsigned fighter, unsigned slot) {
 int main(int argc, char **argv) {
   char *end = NULL;
   EnemyAppearance appearance = ORIGINAL_POSE;
-  bool battle = false;
+  bool battle = false, ground = false;
   unsigned action = SHEET_SLOTS;
   while(argc > 1 && !strncmp(argv[argc-1], "--", 2)) {
     const char *arg = argv[--argc];
     if(!battle && !strcmp(arg, "--battle")) battle = true;
+    else if(!ground && !strcmp(arg, "--ground")) ground = true;
     else if(action == SHEET_SLOTS && !strncmp(arg,"--action=",9)) {
       unsigned long slot = strtoul(arg+9,&end,10);
       if(end == arg+9 || *end || slot >= SHEET_SLOTS) {
@@ -83,18 +86,18 @@ int main(int argc, char **argv) {
   int arg = argc == 4 ? 2 : 1;
   unsigned long group = argc == arg+2 ? strtoul(argv[arg], &end, 10) : REV1_GROUPS;
   bool single = action < SHEET_SLOTS;
-  if((single && appearance != ORIGINAL_POSE) || group >= (single ? REV1_ENEMIES : REV1_GROUPS) ||
+  if((single && (ground || appearance != ORIGINAL_POSE)) || group >= (single ? REV1_ENEMIES : REV1_GROUPS) ||
      end == argv[arg] || *end) {
-    fprintf(stderr, "Usage: dbz-formation group-number output.ppm [--battle] [--pose=0|--pose=1]\n"
+    fprintf(stderr, "Usage: dbz-formation group-number output.ppm [--battle] [--ground] [--pose=0|--pose=1]\n"
                     "       dbz-formation fighter-number output.ppm --action=slot [--battle]\n");
     return 1;
   }
   static BattleImage image;
   for(unsigned y = 0; y < BATTLE_HEIGHT; y++)
     for(unsigned x = 0; x < BATTLE_WIDTH; x++) image.color[y][x] = 0x20c4;
-  bool ok = (!battle || load_battle_sky(&image)) &&
-            (single ? show_action(&image,group,action) : render(&image,group,appearance)) &&
-            (!battle || show_opening_hand(&image));
+  bool ok = (!battle || ground || load_battle_sky(&image)) &&
+            (single ? show_action(&image,group,action) : render(&image,group,appearance,ground)) &&
+            (!battle || show_opening_hand(&image,ground));
   if(!ok) {
     if(single) fprintf(stderr,"Cannot draw fighter %lu slot %u independently\n",group,action);
     else fprintf(stderr, "Cannot draw group %lu with this pose\n", group);

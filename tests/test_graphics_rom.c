@@ -1,3 +1,5 @@
+#include "engine/profiles.h"
+#include "engine/landing.h"
 #include "engine/radar.h"
 #include "engine/chase.h"
 #include "engine/growth.h"
@@ -173,6 +175,53 @@ static void test_enemy_art(void) {
   CHECK(loaded == 91);
 }
 
+/* Front shadows occupy a row in the tile map. Outer shadows instead
+ * use sprite coordinates after the cartridge converts the enemy origins. */
+static void test_formation_shadows(void) {
+  for(source = 0; source < REV1_ENEMIES; source++) {
+    const FighterLayout *layout = &fighter_layouts[source];
+    for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+      Enemy enemy = {.present=true,.type=source,.position=battle_positions[layout->size][i]};
+      if(!enemy.position.x) continue;
+      memset(ram,0,sizeof ram);
+      uint8_t *slot = ram+0xe00+32*i;
+      slot[0] = 64;
+      slot[1] = source;
+      slot[15] = enemy.position.x;
+      slot[16] = enemy.position.y;
+      FormationShadow shadow;
+      bool visible = formation_shadow(&shadow,&enemy,i);
+      if(i < SPRITE_SLOTS) {
+        run(0x01fbbc);
+        uint16_t expected[32*32] = {0};
+        if(visible) {
+          CHECK(shadow.left >= 0 && shadow.left%8 == 0 && shadow.top%8 == 0);
+          for(unsigned j = 0; j < shadow.tiles; j++) {
+            unsigned end = shadow.tiles-1-j;
+            unsigned tile = j < 2 ? j : end < 2 ? end : 2;
+            expected[shadow.top/8*32+shadow.left/8+j] = (end < 2 ? 0x6806 : 0x2806)+tile;
+          }
+        }
+        for(unsigned j = 0; j < 32*32; j++)
+          CHECK(expected[j] == ram[0x4000+2*j]+256*ram[0x4001+2*j]);
+      } else {
+        CHECK(visible);
+        run(0x01fa1a);
+        run(0x01f9ac);
+        CHECK(ram[0x55] == shadow.tiles*4);
+        for(unsigned j = 0; j < shadow.tiles; j++) {
+          const uint8_t *piece = ram+0x400+4*j;
+          CHECK(piece[0] == shadow.left+8*(int)j && piece[1]+1 == shadow.top);
+        }
+        ram[0x1bc] = 1;
+        ram[0x55] = 0;
+        run(0x01f9ac);
+        CHECK(!ram[0x55]);
+      }
+    }
+  }
+}
+
 static void test_formations(void) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets));
@@ -204,6 +253,15 @@ static void test_formations(void) {
     for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
       const Enemy *enemy = &party.slots[i];
       if(enemy->present) CHECK(load_enemy_art(&art[i], enemy->type) == available);
+    }
+    if(source == 17) {
+      CHECK(draw_formation_ground(&image,&party,EARTH_PLAIN_STAGE));
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+        FormationShadow shadow;
+        CHECK(formation_shadow(&shadow,&party.slots[i],i));
+        for(unsigned x = 0; x < 8*shadow.tiles; x++)
+          CHECK(image.color[shadow.top+3][shadow.left+x] == 0x18c6);
+      }
     }
     CHECK(draw_enemy_party(&image, &party, &assets.catalog, art) == available);
     if(!available) {
@@ -3837,6 +3895,7 @@ int main(int argc, char **argv) {
   test_search_terrain();
   test_card_removal();
   test_enemy_art();
+  test_formation_shadows();
   test_formations();
   free(rom);
 }

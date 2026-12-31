@@ -164,10 +164,18 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:F802–F83C | 00F802–00F83C | 59 | enemy_setup.s, deal or retain enemy cards |
 | $01:F83D–F866 | 00F83D–00F866 | 42 | hand.s, reveal enemy cards |
 | $01:F867–F870 | 00F867–00F870 | 10 | Enemy card positions |
+| $01:F871–F91C | 00F871–00F91C | 172 | enemy_setup.s, opening advantage and power comparisons |
+| $01:F91D–FA85 | 00F91D–00FA85 | 361 | enemy_setup.s, standing sprites, outer shadows and origin adjustment |
+| $01:FA86–FBFF | 00FA86–00FBFF | 378 | enemy_setup.s, palette staging, sprite composition and front shadow rows |
 | $01:FC00–FC22 | 00FC00–00FC22 | 35 | hand.s, locate the target in the tile map |
+| $01:FC23–FC2C | 00FC23–00FC2C | 10 | Tile bases for three sprite and two background slots |
 | $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
+| $01:FC87–FCA6 | 00FC87–00FCA6 | 32 | Foot positions for the two outer enemies |
 | $01:FCA7–FD0F | 00FCA7–00FD0F | 105 | Fighter size classes |
+| $01:FD10–FD78 | 00FD10–00FD78 | 105 | Standing shadow widths in tiles beyond the first four |
 | $01:FD79–FE4A | 00FD79–00FE4A | 210 | Fighter anchors |
+| $01:FE4B–FEB0 | 00FE4B–00FEB0 | 102 | enemy_setup.s, save and restore power by growth path |
+| $01:FEB1–FFFF | 00FEB1–00FFFF | 335 | Unused bank tail filled with $FF |
 | $02:8000–802D | 010000–01002D | 46 | Player pose list pointers |
 | $02:802E–806B | 01002E–01006B | 62 | Scenery pose pointers |
 | $02:806C–82FD | 01006C–0102FD | 658 | Walker lists and three player pose sets |
@@ -177,6 +185,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:A264–A283 | 012264–012283 | 32 | Screen pose pointers |
 | $02:A284–A58E | 012284–01258E | 779 | 152 palette pointers, 152 portrait pointers and 19 face selection bytes |
 | $02:A597–AA93 | 012597–012A93 | 1,277 | 105 shape pointers and 26 standing layouts |
+| $02:AA94–AB1F | 012A94–012B1F | 140 | Five shadow sprite lists and pointers |
+| $02:AB20–AB65 | 012B20–012B65 | 70 | Five shadow tile rows and pointers |
 | $02:ABBE–ABC5 | 012BBE–012BC5 | 8 | Shared Goku and Gohan names |
 | $02:ABC6–AC01 | 012BC6–012C01 | 60 | Party names and credit label |
 | $02:AC11–AC27 | 012C11–012C27 | 23 | Speed, next level and Ki labels |

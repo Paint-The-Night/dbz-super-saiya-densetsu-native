@@ -141,17 +141,21 @@ typedef struct {
   bool aboveHorizon;
 } LandscapeRow;
 
+static uint16_t landscape_color(const ChaseTiles *coast, const LandingArt *art,
+                                const SpriteTile *ground, LandscapeRow row, unsigned x) {
+  unsigned gx = (x+row.groundX)%512, sx = (x+row.skyX)%512;
+  const uint16_t (*page)[32] = gx < 256 ? art->west : art->ground;
+  const uint16_t (*sky)[32] = row.aboveHorizon ? upperSky : sx < 256 ? art->skyWest : art->sky;
+  unsigned ink = row.groundY < 168
+    ? landscape_ink(ground,page[row.groundY/8][gx%256/8],gx,row.groundY) : 0;
+  return ink ? art->groundPalette[ink] :
+    art->skyPalette[landscape_ink(coast->sky,sky[row.skyY/8][sx%256/8],sx,row.skyY)];
+}
+
 static void paint_landscape_row(uint8_t screen[][256][3], unsigned y, const ChaseTiles *coast,
                                 const LandingArt *art, const SpriteTile *ground, LandscapeRow row) {
   for(unsigned x = 0; x < 256; x++) {
-    unsigned gx = (x+row.groundX)%512, sx = (x+row.skyX)%512;
-    const uint16_t (*page)[32] = gx < 256 ? art->west : art->ground;
-    const uint16_t (*sky)[32] = row.aboveHorizon ? upperSky : sx < 256 ? art->skyWest : art->sky;
-    unsigned ink = row.groundY < 168
-      ? landscape_ink(ground,page[row.groundY/8][gx%256/8],gx,row.groundY) : 0;
-    unsigned color = ink ? art->groundPalette[ink] :
-      art->skyPalette[landscape_ink(coast->sky,sky[row.skyY/8][sx%256/8],sx,row.skyY)];
-    color_pixel(screen[y][x],y ? color : 0);
+    color_pixel(screen[y][x],y ? landscape_color(coast,art,ground,row,x) : 0);
   }
 }
 
@@ -180,12 +184,45 @@ static bool wide_shadow(unsigned sheet, unsigned fighter) {
          fighter == F_FRIEZA99 || fighter == F_GOHAN102;
 }
 
+static bool shadow_pixel(const LandingTiles *tiles, int x, unsigned y, int width) {
+  int u = x < width/2 ? x : width-1-x;
+  return u >= 16 || tiles->shadow[u/8][y][u%8];
+}
+
+static const SpriteTile *ground_tiles(const ChaseTiles *coast, const LandingTiles *tiles, LandingStage stage) {
+  return stage == KAI_HOUSE_STAGE ? tiles->lawn : coast->shore;
+}
+
+bool draw_formation_ground(BattleImage *image, const EnemyParty *party, LandingStage stage) {
+  ChaseTiles coast;
+  LandingTiles tiles;
+  if(!image || !party || (unsigned)stage >= LANDING_STAGES ||
+     !load_chase_tiles(&coast) || !load_landing_tiles(&tiles)) return false;
+  const SpriteTile *ground = ground_tiles(&coast,&tiles,stage);
+  for(unsigned y = 0; y < 168; y++) {
+    LandscapeRow row = {256,y,256,(y+344)%256,false};
+    for(unsigned x = 0; x < BATTLE_WIDTH; x++)
+      image->color[y][x] = landscape_color(&coast,&stages[stage],ground,row,x);
+  }
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    FormationShadow shadow;
+    if(!formation_shadow(&shadow,&party->slots[i],i)) continue;
+    int width = shadow.tiles*8;
+    for(unsigned y = 0; y < 8; y++)
+      for(int x = 0; x < width; x++) {
+        int px = shadow.left+x, py = shadow.top+(int)y;
+        if(px >= 0 && px < BATTLE_WIDTH && py >= 0 && py < 168 && shadow_pixel(&tiles,x,y,width))
+          image->color[py][px] = 0x18c6;
+      }
+  }
+  return true;
+}
+
 static void draw_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
                         int left, unsigned top, int width) {
   for(unsigned y = 0; y < 8 && top+y < 168; y++)
     for(int x = 0; x < width; x++) {
-      int u = x < width/2 ? x : width-1-x;
-      if(left+x >= 0 && left+x < 256 && (u >= 16 || tiles->shadow[u/8][y][u%8]))
+      if(left+x >= 0 && left+x < 256 && shadow_pixel(tiles,x,y,width))
         color_pixel(screen[y+top][left+x],0x18c6);
     }
 }
@@ -478,7 +515,7 @@ bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const L
 bool draw_retreat_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                        LandingStage stage, bool land, bool descent) {
   if(!screen || !tiles || !coast || (unsigned)stage >= LANDING_STAGES) return false;
-  const SpriteTile *ground = stage == KAI_HOUSE_STAGE ? tiles->lawn : coast->shore;
+  const SpriteTile *ground = ground_tiles(coast,tiles,stage);
   for(unsigned y = 0; y < 168; y++) {
     unsigned sky = y+(land ? 344 : 172);
     unsigned near = !land ? 256 : descent ? (y+254)%256 : y;
@@ -667,7 +704,7 @@ bool draw_dodge_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const La
                      LandingStage stage, unsigned hero, unsigned enemy, bool reverse,
                      unsigned tick, unsigned jump, bool launch, bool kickRun, bool powerStrike, unsigned run, unsigned offset) {
   if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES) return false;
-  const SpriteTile *ground = stage == KAI_HOUSE_STAGE ? tiles->lawn : coast->shore;
+  const SpriteTile *ground = ground_tiles(coast,tiles,stage);
   unsigned step = tick < 35 ? 0 : tick-35;
   bool split = tick >= 35 && tick <= 45;
   /* On the last line before the scroll update the ground can show

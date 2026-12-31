@@ -16,7 +16,13 @@ typedef struct {
 typedef struct {
   uint8_t size;
   EnemyPosition anchor;
+  uint8_t shadowTiles;
 } FighterLayout;
+
+/* Ground shadows use background tiles in the center and sprites at the sides. */
+typedef struct { int left, top; unsigned tiles; } FormationShadow;
+extern const EnemyPosition outer_feet[ENEMY_SLOTS-SPRITE_SLOTS][SIZE_CLASSES-1];
+bool formation_shadow(FormationShadow *out, const Enemy *enemy, unsigned slot);
 
 extern const BattleProfile battle_profiles[REV1_ENEMIES];
 extern const FighterLayout fighter_layouts[REV1_ENEMIES];

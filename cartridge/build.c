@@ -89,12 +89,52 @@ typedef struct {
   uint8_t costs[ACTION_RATES*4];
   uint8_t rates[(REV1_ENEMIES+1)/2];
   uint8_t identities[REV1_ENEMIES], cards[REV1_ENEMIES*2], targets[REV1_ENEMIES];
+  uint8_t feet[2*(ENEMY_SLOTS-SPRITE_SLOTS)*(SIZE_CLASSES-1)], widths[REV1_ENEMIES];
+  uint8_t shadowSprites[0xab20-0xaa94], shadowRows[0xab66-0xab20];
   uint8_t sizes[REV1_ENEMIES], anchors[REV1_ENEMIES*2];
+  uint8_t tileBases[2*ENEMY_SLOTS];
   uint8_t positions[ENEMY_SLOTS*SIZE_CLASSES*2], ranks[RANK_SETS*CARD_WEIGHTS];
   uint8_t boosts[BOOST_LEVELS*ATTACK_RANKS], groups[(TRAINING_HOUSES+1)*TRAINING_CHOICES];
 } ProfileTables;
 
+/* $02:AA94 and $02:AB20 describe the same five shadows. The outer
+ * pair uses centered sprite strips, the middle three use tile rows. */
+static bool pack_shadows(ProfileTables *out) {
+  for(unsigned side = 0; side < ENEMY_SLOTS-SPRITE_SLOTS; side++)
+    for(unsigned size = 0; size < SIZE_CLASSES-1; size++) {
+      EnemyPosition feet = outer_feet[side][size];
+      unsigned i = 2*(side*(SIZE_CLASSES-1)+size);
+      out->feet[i] = feet.x;
+      out->feet[i+1] = feet.y;
+    }
+  for(unsigned i = 0; i < REV1_ENEMIES; i++) {
+    unsigned width = fighter_layouts[i].shadowTiles;
+    if(width < 4 || width > 8) return false;
+    out->widths[i] = width-4;
+  }
+  unsigned sprite = 10, row = 10;
+  for(unsigned width = 4; width <= 8; width++) {
+    put_word(out->shadowSprites+2*(width-4),0xaa94+sprite);
+    put_word(out->shadowRows+2*(width-4),0xab20+row);
+    out->shadowSprites[sprite++] = 0;
+    for(unsigned x = 0; x < width; x++) {
+      unsigned right = width-1-x;
+      unsigned tile = 6 + (x < 2 ? x : right < 2 ? right : 2);
+      unsigned flags = right < 2 ? 0x60 : 0x20;
+      out->shadowSprites[sprite++] = -4;
+      out->shadowSprites[sprite++] = tile;
+      out->shadowSprites[sprite++] = flags;
+      out->shadowSprites[sprite++] = 8*x-4*width;
+      put_word(out->shadowRows+row,((flags|8)<<8) | tile);
+      row += 2;
+    }
+    out->shadowSprites[sprite++] = 0x80;
+  }
+  return sprite == sizeof out->shadowSprites && row == sizeof out->shadowRows;
+}
+
 static bool pack_profiles(ProfileTables *out) {
+  if(!pack_shadows(out)) return false;
   static const uint8_t targetCode[] = {
     [TARGET_RANDOM]=1, [TARGET_FRONT]=2, [TARGET_HIGH_HP]=4, [TARGET_LOW_HP]=7,
     [TARGET_STRONGEST]=5, [TARGET_WEAKEST]=8, [TARGET_LEADER]=9,
@@ -132,6 +172,13 @@ static bool pack_profiles(ProfileTables *out) {
         targetCode[profile->first] + 16*targetCode[profile->second];
   }
 
+  /* Each slot has 64 four-bit tiles. The outer two use the background
+   * character area starting at VRAM word $5000. */
+  for(unsigned slot = 0; slot < ENEMY_SLOTS; slot++) {
+    unsigned base = slot < SPRITE_SLOTS ? 0 : 0x5000;
+    unsigned index = slot < SPRITE_SLOTS ? slot : slot-SPRITE_SLOTS;
+    put_word(out->tileBases+2*slot,base+64*16*(index+1));
+  }
   for(unsigned size = 0; size < SIZE_CLASSES; size++) {
     for(unsigned slot = 0; slot < ENEMY_SLOTS; slot++) {
       EnemyPosition pos = battle_positions[size][slot];
@@ -159,6 +206,8 @@ static int by_offset(const void *left, const void *right) {
 
 static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *linked) {
   PlayerDeck deck = standard_player_deck();
+  uint8_t bankTail[0x10000-0xfeb1];
+  memset(bankTail,0xff,sizeof bankTail);
   ProfileTables profiles;
   if(!pack_profiles(&profiles)) {
     fprintf(stderr, "Invalid fighter profile or placement\n");
@@ -483,9 +532,16 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xf7f2, sizeof roster.variation, roster.variation},
     {0xf802, 0x3b, NULL},
     {0xf83d, 0x2a, NULL}, {0xf867, sizeof enemyCards, enemyCards},
-    {0xfc00, 0x23, NULL}, {0xfc2d, sizeof profiles.positions, profiles.positions},
+    {0xf871, 0x38f, NULL},
+    {0xfc00, 0x23, NULL}, {0xfc23, sizeof profiles.tileBases, profiles.tileBases},
+    {0xfc2d, sizeof profiles.positions, profiles.positions},
+    {0xfc87, sizeof profiles.feet, profiles.feet},
     {0xfca7, sizeof profiles.sizes, profiles.sizes},
+    {0xfd10, sizeof profiles.widths, profiles.widths},
     {0xfd79, sizeof profiles.anchors, profiles.anchors},
+    {0xfe4b, 0x66, NULL}, {0xfeb1, sizeof bankTail, bankTail},
+    {0x12a94, sizeof profiles.shadowSprites, profiles.shadowSprites},
+    {0x12b20, sizeof profiles.shadowRows, profiles.shadowRows},
     {HERO_NAMES, sizeof tables.heroes, tables.heroes},
     {0x12c11, sizeof statusNames, statusNames},
     {0x12c61, sizeof questions, questions},
@@ -801,8 +857,8 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     return 0;
   }
   printf("Partial rebuild of %zu bytes\n", size);
-  printf("  %zu assembled code, 60 header and vectors, 4 checksum, %zu C tables, graphics and sound\n",
-         assembled-64, generated);
+  printf("  %zu assembled code, 60 header and vectors, 4 checksum, %zu C tables, graphics and sound, %zu bank fill\n",
+         assembled-64, generated-sizeof bankTail, sizeof bankTail);
   printf("  %zu reconstructed, %zu copied from Rev 1\n",
          assembled+generated, size-assembled-generated);
   printf("Verified byte for byte, SHA-256 %s\n", hash);
