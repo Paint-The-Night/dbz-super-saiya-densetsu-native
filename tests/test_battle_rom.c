@@ -2985,6 +2985,57 @@ static void check_held_pose(unsigned action, unsigned actor, unsigned cursor,
   }
 }
 
+static void test_barrage_scripts(void) {
+  /* Ages of alternating stop and launch commands from the sound port.
+   * The last launch is the explosion, which replaces the flight loop. */
+  static const unsigned cues[4][8] = {
+    {415,419,479,483,543,547,574,583},
+    {415,419,479,483,512,559,587,596},
+    {415,419,448,495,525,572,600,609},
+    {384,428,458,505,535,582,610,619}
+  };
+  for(unsigned hits = 1; hits <= 4; hits++) {
+    MeleeScene scene = {.beamImpact=DEAL_DAMAGE,.barrageHits=hits};
+    unsigned next = 0;
+    for(unsigned age = 297; age < barrage_duration(&scene); age++) {
+      SoundCue expected = CUE_SILENT;
+      if(next < 8 && age == cues[hits-1][next]) {
+        expected = next == 7 ? CUE_BEAM_HIT : next%2 ? CUE_BARRAGE_FLIGHT : CUE_STOP;
+        next++;
+      }
+      CHECK(barrage_sound(&scene,age) == expected);
+    }
+    CHECK(next == 8);
+  }
+
+  static const unsigned actions[] = {0x22,0x26,0x2e,0x49};
+  static const unsigned cast[] = {216,241,266}, castJump[] = {303,342,381};
+  static const unsigned defend[] = {26,48,73}, defendJump[] = {79,179,285};
+  for(unsigned side = 0; side < 2; side++) {
+    unsigned actor = side ? 0x1440 : 0x1400;
+    unsigned target = side ? 0x1400 : 0x1440;
+    memset(ram,0,sizeof ram);
+    ram[0x14c2] = side;
+    for(unsigned i = 0; i < 4; i++) {
+      unsigned action = actions[i];
+      /* $49 redirects both actors before the hit-count decisions. */
+      CHECK(actor_command(action,actor,170) == (action == 0x49 ? 175 : 173));
+      if(action == 0x49) continue;
+      for(unsigned hits = 1; hits <= 4; hits++) {
+        ram[0x14d3] = hits;
+        for(unsigned j = 0; j < 3; j++) {
+          bool taken = hits == 4-j;
+          CHECK(actor_command(action,actor,cast[j]) == (taken ? castJump[j] : cast[j]+3));
+          CHECK(actor_command(action,target,defend[j]) == (taken ? defendJump[j] : defend[j]+3));
+          ram[0x14d4] = 0;
+          CHECK(actor_command(action,actor,cast[j]+11) == cast[j]+13);
+          CHECK(ram[0x14d4] == j+1);
+        }
+      }
+    }
+  }
+}
+
 static void test_technique_scripts(void) {
   for(unsigned side = 0; side < 2; side++) {
     unsigned actor = side ? 0x1440 : 0x1400;
@@ -5239,6 +5290,7 @@ int main(int argc, char **argv) {
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets));
   test_power_cards();
+  test_barrage_scripts();
   test_technique_scripts();
   test_melee_openings();
   test_dash_scripts();

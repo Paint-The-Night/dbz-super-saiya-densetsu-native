@@ -98,6 +98,96 @@ static const uint8_t projectile[] = {
   BACKDROP,0xf5,4, SHOW, WAIT_EFFECT, JUMP,WORD(0xb48d)
 };
 
+/* $1E:93ED. The attacker broadcasts which hand is releasing each
+ * ball. After the cast both sides branch independently on the same
+ * damage bonus to decide which pass first hits the defender. */
+#define WINDUP HOLD_POSE,10,PALM_READY, LAYERS,26, HOLD_POSE,10,27, LAYERS,24
+#define READY_HAND POSE,PALM_READY, POSE_FOR_SHEET,SHEET_KAIWAREMAN,24, POSE_FOR_FIGHTER,F_FRIEZA3,26, WAIT,10
+#define THROW(hand) SOUND,CUE_BARRAGE_CAST, SIGNAL_ACTOR,hand, LOAD_EFFECT,35,17, SHOW, WAIT_EFFECT
+#define LEFT_THROW POSE,PALM_RELEASE, POSE_FOR_SHEET,SHEET_KAIWAREMAN,25, WAIT,4, THROW(10)
+#define CROSS PAN_IN,64,160
+#define SEND_SHOT(n) SET_PASS,n, BACKDROP,0xe2,2, SHOW, SOUND,CUE_BARRAGE_FLIGHT, SIGNAL_ACTOR,2*(n)+1, SHOW, CROSS
+#define HIT_PAUSE(n) STOP_LOOP, WAIT_SIGNAL,2*(n), CLEAR_EFFECT, LAYERS,16, BACKDROP,0xf1,4, SHOW, LAYERS,24, CAMERA_MODE,3,32
+static const uint8_t barrage[] = {
+  LAYERS,0, BACKDROP,35,17, BACKDROP,31,2, SHOW, BACKDROP,0xf2,3, SHOW, WAIT_EFFECT,
+  BACKDROP,0xf1,4, SHOW, LAYERS,24, CAMERA_MODE,3,32, CENTER, TURN_ACTOR,15,
+  IF_ATTACKER,128+SHEET_FRIEZA3,6, JUMP,WORD(0x942b),
+  WINDUP, WINDUP, WINDUP,
+  HOLD_POSE,20,PALM_READY, POSE_FOR_SHEET,SHEET_KAIWAREMAN,24, POSE_FOR_FIGHTER,F_FRIEZA3,26, WAIT,10,
+  LEFT_THROW, READY_HAND, HOLD_POSE,4,25, THROW(11), READY_HAND, LEFT_THROW, READY_HAND,
+  CAMERA_MODE,0, LOAD_EFFECT,0xf2,3, LAYERS,20, HOLD_POSE,4,25, SOUND,CUE_BARRAGE_CAST,
+  LOAD_EFFECT,33,17, SHOW, WAIT_EFFECT, HIDE,0, FLASH,30, WAIT,30,
+  IF_ACTION,0x49,5, SKIP,5, JUMP,WORD(0xa3da),
+  LOAD_EFFECT,0xf1,4, LAYERS,24, IF_SCENE,23,5, FOCUS,0, CAMERA_MODE,3,32,
+  BACKDROP,0xe2,2, SHOW, LAYERS,26, SOUND,CUE_BARRAGE_FLIGHT, CROSS, CROSS,
+  CLEAR_EFFECT, SIGNAL_ACTOR,1, WAIT_SIGNAL,0, WAIT,2, SHOW,
+  CROSS, IF_BONUS,4,87, CROSS, STOP_LOOP, SIGNAL_ACTOR,2, CLEAR_EFFECT,
+  SEND_SHOT(1), IF_BONUS,3,101, CROSS, STOP_LOOP, SIGNAL_ACTOR,4, CLEAR_EFFECT,
+  SEND_SHOT(2), IF_BONUS,2,115, CROSS, STOP_LOOP, SIGNAL_ACTOR,6, CLEAR_EFFECT,
+  SEND_SHOT(3), BY_RESULT,6,6,6,9,9, PAN_IN,64,208, STOP_LOOP, END_SCENE,
+
+  /* Two or more hits. A low grade lets the ball cross the screen
+   * before the next pass, even though the defender reacts. */
+  BY_RESULT,9,9,6,9,9, CROSS, HIT_PAUSE(1), SEND_SHOT(1),
+  BY_RESULT,9,9,6,9,9, CROSS, HIT_PAUSE(2), SEND_SHOT(2),
+  BY_RESULT,6,6,39,6,6, HIT_PAUSE(3), SEND_SHOT(3), STOP_LOOP, END_SCENE,
+  CROSS, STOP_LOOP, WAIT_SIGNAL,6, CLEAR_EFFECT, CAMERA_MODE,3,32,
+  SEND_SHOT(3), CROSS, STOP_LOOP, END_SCENE
+};
+
+#define MEET_SHOT APPROACH_TARGET,64,160
+#define RECOIL_POSE POSE,4, PREPARE_TARGET
+#define BEGIN_HIT CLEAR_EFFECT, RECOIL_POSE, WAIT,4, FLASH,30
+#define LEAVE_PASS(n) HIDE,0, HIDE,2, SIGNAL_ACTOR,2*(n), WAIT_SIGNAL,2*(n)+1
+#define BLOCK_SHOT SOUND,6, TREMBLE,20, WAIT,20, HIDE,0, CLEAR_EFFECT
+#define DEFLECT POSE,0, CLEAR_EFFECT, LOAD_EFFECT,0xf2,3, SOUND,CUE_DEFLECT, LAYERS,20, SWAY_ACTOR,20, WAIT,20
+#define NEXT_DEFLECT(n) LAYERS,0, HIDE,0, CLEAR_EFFECT, SIGNAL_ACTOR,2*(n), LOAD_EFFECT,0xe2,2, WAIT_SIGNAL,2*(n)+1
+#define APE_PASS(n) WAIT_SIGNAL,2*(n), PLACE_APE,0,16,WORD(0x8100), WAIT_SIGNAL,2*(n)+1
+static const uint8_t barrageTarget[] = {
+  HIDE,0, WAIT_SIGNAL,1, IF_APE,1,5, SKIP,5, JUMP,WORD(0x979e),
+  SIGNAL_ACTOR,0, CENTER_Y, ENTER_FROM_SIDE, POSE,0, PREPARE_TARGET,
+  MEET_SHOT, IF_BONUS,4,53, POSE,10, WAIT_SIGNAL,2, HIDE,0, WAIT_SIGNAL,3,
+  SET_Y,WORD(BARRAGE_HIGH), ENTER_FROM_SIDE, MEET_SHOT, IF_BONUS,3,131,
+  SET_Y,WORD(BARRAGE_LOW), POSE,9, WAIT_SIGNAL,4, HIDE,0, WAIT_SIGNAL,5,
+  SET_Y,WORD(BARRAGE_LOW), ENTER_FROM_SIDE, MEET_SHOT, IF_BONUS,2,212, JUMP,WORD(0x9749),
+
+  /* The first contact can occur in the middle, high or low lane. */
+  CAMERA_MODE,0, BY_RESULT,6,6,30,6,61,
+  BEGIN_HIT, WAIT,30, LEAVE_PASS(1), RECOIL_POSE, JUMP,WORD(0x962f),
+  CENTER_Y, POSE,9, BLOCK_SHOT, SIGNAL_ACTOR,2, WAIT_SIGNAL,3,
+  SET_Y,WORD(BARRAGE_HIGH), ENTER_FROM_SIDE, PREPARE_TARGET, MEET_SHOT, JUMP,WORD(0x9663),
+  DEFLECT, NEXT_DEFLECT(1), SET_Y,WORD(BARRAGE_HIGH), ENTER_FROM_SIDE, CROSS,
+
+  CAMERA_MODE,0, BY_RESULT,6,6,34,6,67,
+  BEGIN_HIT, SET_Y,WORD(BARRAGE_HIGH), PREPARE_TARGET, WAIT,30,
+  LEAVE_PASS(2), RECOIL_POSE, JUMP,WORD(0x9699),
+  SET_Y,WORD(BARRAGE_HIGH), POSE,9, BLOCK_SHOT, SIGNAL_ACTOR,4, WAIT_SIGNAL,5,
+  SET_Y,WORD(BARRAGE_LOW), ENTER_FROM_SIDE, PREPARE_TARGET, MEET_SHOT, JUMP,WORD(0x96cd),
+  DEFLECT, NEXT_DEFLECT(2), SET_Y,WORD(BARRAGE_LOW), ENTER_FROM_SIDE, CROSS,
+
+  CAMERA_MODE,0, BY_RESULT,6,6,47,6,82,
+  BEGIN_HIT, SET_Y,WORD(BARRAGE_LOW), PREPARE_TARGET, WAIT,30,
+  LEAVE_PASS(3), RECOIL_POSE, CENTER_Y, ENTER_FROM_SIDE, PREPARE_TARGET, MEET_SHOT,
+  CAMERA_MODE,0, CLEAR_EFFECT, JUMP,WORD(0x82f8),
+  POSE,17, BLOCK_SHOT, SIGNAL_ACTOR,6, WAIT_SIGNAL,7, CENTER_Y, ENTER_FROM_SIDE,
+  CROSS, CAMERA_MODE,0, SET_Y,WORD(BARRAGE_HIGH), TREMBLE,30, CLEAR_EFFECT, WAIT,20, END_SCENE,
+  DEFLECT, NEXT_DEFLECT(3), CENTER_Y, ENTER_FROM_SIDE, CROSS, CAMERA_MODE,0, JUMP,WORD(0x978f),
+
+  /* One hit. The last shot also handles a miss and a deflection. */
+  POSE,10, PREPARE_TARGET, WAIT_SIGNAL,6, HIDE,0, HIDE,2, WAIT_SIGNAL,7, CENTER_Y,
+  ENTER_FROM_SIDE, PREPARE_TARGET, MEET_SHOT, CAMERA_MODE,0,
+  BY_RESULT,6,19,9,19,47, JUMP,WORD(0x8266),
+  POSE,17, SOUND,6, TREMBLE,30, CLEAR_EFFECT, WAIT,20, END_SCENE,
+  CLEAR_EFFECT, IF_ATTACKER,128+SHEET_FRIEZA2,6, JUMP,WORD(0x82f8), JUMP,WORD(0x8372),
+  BY_RESULT,0,12,0,6,0, POSE,3, PREPARE_TARGET, WAIT,30, END_SCENE,
+  POSE,0, PREPARE_TARGET, WAIT,30, END_SCENE, DEFLECT, END_SCENE,
+
+  APE_BACKGROUND, LOAD_APE,0,3,0, PLACE_APE,0,16,WORD(0x8100), WAIT_APE,0, RESTORE_EFFECT,
+  SIGNAL_ACTOR,0, LAYERS,28, APE_FORWARD,0,64,160, RESET_APE,0, APE_PASS(1),
+  APE_FORWARD,0,64,160, EXIT_APE,0,32, APE_PASS(2), APE_FORWARD,0,64,160,
+  RESET_APE,0, APE_PASS(3), JUMP,WORD(0x92d6)
+};
+
 static const uint8_t flare[] = {
   LAYERS,0, BACKDROP,0xf2,2, SHOW, WAIT_EFFECT, BACKDROP,0xf1,3, SHOW, LAYERS,20,
   CAMERA_MODE,1,16, CENTER, HOLD_POSE,FLARE_WINDUP,PALM_READY, CAMERA_MODE,0,
@@ -140,17 +230,16 @@ static const uint8_t nextBeam[] = {
 };
 
 bool pack_techniques(Section out[TECHNIQUE_SECTIONS]) {
-  static uint8_t first[0x93ed-SHOCK], second[0x99f8-FLARE];
-  uint8_t *dst = first;
-  size_t left = sizeof first;
+  static uint8_t scripts[0x99f8-SHOCK];
+  uint8_t *dst = scripts;
+  size_t left = sizeof scripts;
 #define APPEND(a) do { if(sizeof(a) > left) return false; \
   memcpy(dst,(a),sizeof(a)); dst += sizeof(a); left -= sizeof(a); } while(0)
   APPEND(shock);
   APPEND(target);
   APPEND(projectile);
-  if(left) return false;
-  dst = second;
-  left = sizeof second;
+  APPEND(barrage);
+  APPEND(barrageTarget);
   APPEND(flare);
   for(unsigned i = 0; i < FLARE_REACTIONS; i++) {
     const uint8_t pose[] = {HOLD_POSE,FLARE_HOLD,flare_reaction(i)};
@@ -189,19 +278,28 @@ bool pack_techniques(Section out[TECHNIQUE_SECTIONS]) {
 #undef APPEND
   if(left) return false;
 
-  /* The action index is the technique number plus $1F. Keep the gap
-   * for the barrage, whose two scripts are independent. */
-  static const uint8_t cast[] = {WORD(SHOCK),WORD(PROJECTILE),WORD(FLARE),WORD(KAME),
-                                 WORD(PROJECTILE),WORD(NEXT_BEAM),WORD(PROJECTILE)};
-  static const uint8_t receive[] = {WORD(PROJECTILE_TARGET),WORD(PROJECTILE_TARGET),
-    WORD(FLARE_TARGET),WORD(BEAM_TARGET),WORD(PROJECTILE_TARGET),WORD(BEAM_TARGET),WORD(PROJECTILE_TARGET)};
-  out[0] = (Section){0xf0040,4,cast};
-  out[1] = (Section){0xf0046,6,cast+4};
-  out[2] = (Section){0xf0050,2,cast+10};
-  out[3] = (Section){0xf0056,2,cast+12};
-  for(unsigned i = 0; i < 4; i++)
-    out[4+i] = (Section){out[i].start+250,out[i].length,receive+(out[i].data-cast)};
-  out[8] = (Section){0xf1133,sizeof first,first};
-  out[9] = (Section){0xf17eb,sizeof second,second};
-  return true;
+  /* The action index is the technique number plus $1F. */
+  enum { BARRAGE = 0x93ed, BARRAGE_TARGET = 0x95b0 };
+  static const uint8_t cast[] = {
+    WORD(SHOCK),WORD(PROJECTILE),WORD(BARRAGE),WORD(FLARE),WORD(KAME),
+    WORD(PROJECTILE),WORD(BARRAGE),WORD(NEXT_BEAM),WORD(PROJECTILE),WORD(BARRAGE),WORD(BARRAGE)
+  };
+  static const uint8_t receive[] = {
+    WORD(PROJECTILE_TARGET),WORD(PROJECTILE_TARGET),WORD(BARRAGE_TARGET),WORD(FLARE_TARGET),
+    WORD(BEAM_TARGET),WORD(PROJECTILE_TARGET),WORD(BARRAGE_TARGET),WORD(BEAM_TARGET),
+    WORD(PROJECTILE_TARGET),WORD(BARRAGE_TARGET),WORD(0xa477)
+  };
+  /* Action $49 branches away after the cast and uses its own target. */
+  static const struct { unsigned action, count; } groups[] = {
+    {0x20,7}, {0x28,1}, {0x2b,1}, {0x2e,1}, {0x49,1}
+  };
+  unsigned offset = 0;
+  for(unsigned i = 0; i < 5; i++) {
+    unsigned index = 2*groups[i].action, bytes = 2*groups[i].count;
+    out[i] = (Section){0xf0000+index,bytes,cast+offset};
+    out[5+i] = (Section){0xf00fa+index,bytes,receive+offset};
+    offset += bytes;
+  }
+  out[10] = (Section){0xf1133,sizeof scripts,scripts};
+  return offset == sizeof cast && offset == sizeof receive;
 }

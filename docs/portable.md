@@ -435,6 +435,29 @@ No support card drops. Skipping leaves the same party and inventory.
 | 5334 | The victory sequence begins |
 | 5485 | The map reload starts at zero brightness |
 
+The timeline above shows the three-hit result. Goku throws four balls
+on every route. The same strength bonus used for damage tells both
+actors how many of the last shots connect. The player keeps that bonus
+with the resolved turn so playing the attack consumes no new random draws.
+
+| Bonus | Shots that connect | Frames through the white flash | Last frame before damage text |
+| ---: | --- | ---: | ---: |
+| 1 | Fourth | 624 | 5226 |
+| 2 | Third and fourth | 637 | 5239 |
+| 3 | Second through fourth | 650 | 5252 |
+| 4 | All four | 660 | 5262 |
+
+To isolate the animation, release the controls after frame 4393 and
+set only $14D3 after frame 4456, leaving damage and the knockout fixed.
+The field test compares 3,119 RGB frames across the four runs starting
+at 4466, including the 137 frames after each white flash. The defensive
+replays and reward timing below use the original three-hit bonus.
+
+In bank $1E, actions $22, $26 and $2E share the casting script at $93ED
+and target script at $95B0. Action $49 uses the same cast with a different
+target at $A477. The command tests exercise both sides of the screen.
+The field player currently uses this animation for move $03.
+
 The seven charging sizes mirror the upper left quadrant of the blast
 tiles. The two energy ball layouts and two explosion layouts used after
 impact also feed the cartridge builder. Each row starts at a byte offset

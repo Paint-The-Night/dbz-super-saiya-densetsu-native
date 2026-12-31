@@ -751,19 +751,21 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:FC8B–FFFF | 0EFC8B–0EFFFF | 885 | $FF padding |
 | $1E:8000–8023 | 0F0000–0F0023 | 36 | melee.c, attacker pointers for actions 0–17 |
 | $1E:8026–8029 | 0F0026–0F0029 | 4 | melee.c, attacker pointers for actions 19–20 |
-| $1E:8040–8043 | 0F0040–0F0043 | 4 | techniques.c, attacker pointers for actions $20–21 |
-| $1E:8046–804B | 0F0046–0F004B | 6 | techniques.c, attacker pointers for actions $23–25 |
+| $1E:8040–804D | 0F0040–0F004D | 14 | techniques.c, attacker pointers for actions $20–26 |
 | $1E:8050–8051 | 0F0050–0F0051 | 2 | techniques.c, attacker pointers for action $28 |
 | $1E:8056–8057 | 0F0056–0F0057 | 2 | techniques.c, attacker pointers for action $2B |
+| $1E:805C–805D | 0F005C–0F005D | 2 | techniques.c, attacker pointer for action $2E |
+| $1E:8092–8093 | 0F0092–0F0093 | 2 | techniques.c, attacker pointer for action $49 |
 | $1E:80D0–80D1 | 0F00D0–0F00D1 | 2 | Super Saiyan attacker script pointer |
 | $1E:80E0–80F7 | 0F00E0–0F00F7 | 24 | Attacker pointers for actions $70–7B |
 | $1E:80F8–80F9 | 0F00F8–0F00F9 | 2 | Ki exercise attacker script pointer |
 | $1E:80FA–811D | 0F00FA–0F011D | 36 | melee.c, defender pointers for actions 0–17 |
 | $1E:8120–8123 | 0F0120–0F0123 | 4 | melee.c, defender pointers for actions 19–20 |
-| $1E:813A–813D | 0F013A–0F013D | 4 | techniques.c, defender pointers for actions $20–21 |
-| $1E:8140–8145 | 0F0140–0F0145 | 6 | techniques.c, defender pointers for actions $23–25 |
+| $1E:813A–8147 | 0F013A–0F0147 | 14 | techniques.c, defender pointers for actions $20–26 |
 | $1E:814A–814B | 0F014A–0F014B | 2 | techniques.c, defender pointers for action $28 |
 | $1E:8150–8151 | 0F0150–0F0151 | 2 | techniques.c, defender pointers for action $2B |
+| $1E:8156–8157 | 0F0156–0F0157 | 2 | techniques.c, defender pointer for action $2E |
+| $1E:818C–818D | 0F018C–0F018D | 2 | techniques.c, defender pointer for action $49 |
 | $1E:81CA–81CB | 0F01CA–0F01CB | 2 | Super Saiyan defender script pointer |
 | $1E:81DA–81F1 | 0F01DA–0F01F1 | 24 | Defender pointers for actions $70–7B |
 | $1E:81F2–81F3 | 0F01F2–0F01F3 | 2 | Ki exercise defender script pointer |
@@ -774,6 +776,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:9133–9169 | 0F1133–0F1169 | 55 | techniques.c, Shōgekiha cast |
 | $1E:916A–933A | 0F116A–0F133A | 465 | techniques.c, projectile, beam and Great Ape reactions |
 | $1E:933B–93EC | 0F133B–0F13EC | 178 | techniques.c, shared projectile cast and Great Ape variant |
+| $1E:93ED–95AF | 0F13ED–0F15AF | 451 | techniques.c, rapid-fire casting and projectile passes |
+| $1E:95B0–97EA | 0F15B0–0F17EA | 571 | techniques.c, rapid-fire target reactions and Great Ape branches |
 | $1E:97EB–9881 | 0F17EB–0F1881 | 151 | techniques.c, Solar Flare and target responses |
 | $1E:9882–996C | 0F1882–0F196C | 235 | techniques.c, three Kamehameha entrances and release |
 | $1E:996D–99F7 | 0F196D–0F19F7 | 139 | techniques.c, action $28 beam and backdrop sequence |

@@ -113,6 +113,7 @@ typedef struct {
   unsigned counterAnnouncementTick;
   Impact beamImpact;
   bool beamFollowUp, shockwave, barrage, highJump;
+  unsigned barrageHits;
   unsigned trainingAction, openingAction;
   unsigned dismissTick; /* Confirm at the knockout prompt. */
 } MeleeScene;
@@ -196,8 +197,10 @@ enum { BEAM_CLOSEUP_COUNT = 5, BEAM_CLOSEUP_POSE = 37, BEAM_HOLD = 10,
        SHOCK_WINDUP = 80, PALM_READY = 23, PALM_RELEASE = 24 };
 unsigned flare_reaction(unsigned step);
 SoundCue kamehameha_sound(unsigned tick);
-enum { KAMEHAMEHA_FRAMES = 357, SHOCKWAVE_FRAMES = 203, BARRAGE_FRAMES = 650 };
-unsigned barrage_duration(Impact impact);
+enum { BARRAGE_HIGH = 88, BARRAGE_LOW = 104 };
+enum { KAMEHAMEHA_FRAMES = 357, SHOCKWAVE_FRAMES = 203 };
+SoundCue barrage_sound(const MeleeScene *scene, unsigned age);
+unsigned barrage_duration(const MeleeScene *scene);
 bool draw_energy_barrage(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
                          const MeleeScene *scene, AttackPanel panel, unsigned tick);
 unsigned solar_flare_duration(const MeleeScene *scene, bool blinded);

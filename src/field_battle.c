@@ -303,13 +303,13 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
         .heroCard=b->last.accuracy.attacker.card, .enemyCard=b->last.accuracy.target.card,
         .hp=health->allies[player], .ki=health->ki[player], .power=health->power[player],
         .enemyHp=health->opponents[opponent], .enemyMaxHp=b->encounter.enemies.slots[opponent].maxHp,
-        .beamImpact=outcome, .shockwave=shockwave, .barrage=barrage,
+        .beamImpact=outcome, .shockwave=shockwave, .barrage=barrage, .barrageHits=b->last.techniqueBonus,
         .grade=b->last.damage.grade, .damage=outcome == DEAL_DAMAGE ? b->last.damage.damage : 0,
         .defeated=b->last.hit.defeated
       };
       if(barrage) {
         if(can_draw_beam_flight(&b->melee)) {
-          b->beamFrames = barrage_duration(outcome);
+          b->beamFrames = barrage_duration(&b->melee);
           b->beamFlightFrames = beam_flight_duration(&b->melee);
         }
       } else if(flare) {
@@ -654,28 +654,6 @@ static bool accelerate_message(FieldGame *game, unsigned now) {
   return false;
 }
 
-/* Age zero is the first frame of sky after the attack announcement.
- * Stop commands for a projectile that has already been replaced must
- * leave the newer sound playing. */
-static SoundCue barrage_sound(Impact outcome, unsigned age) {
-  if(age >= 79 && age <= 202 && (age-79)%41 == 0) return CUE_BARRAGE_CAST;
-  if(age == 296 || age == 419) return CUE_BARRAGE_FLIGHT;
-  if(age == 415) return CUE_STOP;
-  if(outcome == ATTACK_MISSED) {
-    if(age == 479 || age == 543 || age == 621) return CUE_STOP;
-    if(age == 483 || age == 547) return CUE_BARRAGE_FLIGHT;
-    if(age == 574) return CUE_DODGE;
-  } else if(outcome == GRADE_ZERO) {
-    if(age == 446 || age == 528 || age == 610) return CUE_DEFLECT;
-    if(age == 501 || age == 583) return CUE_BARRAGE_FLIGHT;
-  } else {
-    if(age == 448 || age == 525 || age == 600) return CUE_STOP;
-    if(age == 495 || age == 572) return CUE_BARRAGE_FLIGHT;
-    if(age == 609) return CUE_BEAM_HIT;
-  }
-  return CUE_SILENT;
-}
-
 unsigned training_escape_text(const FieldGame *game, TextPage *page, unsigned tick) {
   const FieldBattle *b = &game->battle;
   MessageBuffer encoded;
@@ -767,8 +745,8 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     } else if(b->beamFrames) {
       b->beamFrames--;
       if(b->melee.barrage)
-        game->soundCue = barrage_sound(b->melee.beamImpact,
-                          barrage_duration(b->melee.beamImpact)-b->beamFrames);
+        game->soundCue = barrage_sound(&b->melee,
+                          barrage_duration(&b->melee)-b->beamFrames);
       if(b->melee.shockwave && SHOCKWAVE_FRAMES-b->beamFrames == 108)
         game->soundCue = CUE_SHOCK_CHARGE;
       if(!b->melee.shockwave && !b->melee.barrage) {
@@ -778,8 +756,8 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     } else if(b->beamFlightFrames) {
       unsigned age = beam_flight_duration(&b->melee)-b->beamFlightFrames+1;
       if(b->melee.barrage) {
-        game->soundCue = barrage_sound(b->melee.beamImpact,
-                          barrage_duration(b->melee.beamImpact)+age);
+        game->soundCue = barrage_sound(&b->melee,
+                          barrage_duration(&b->melee)+age);
       } else if(!b->melee.shockwave) {
         if(age == 91) game->soundCue = CUE_STOP;
         if(age == 118 && b->melee.beamImpact == DEAL_DAMAGE) game->soundCue = CUE_BEAM_HIT;

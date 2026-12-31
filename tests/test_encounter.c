@@ -265,6 +265,19 @@ static void test_technique_strength(void) {
                      .attackNumber=result.accuracy.attackNumber,
                      .bonus=technique_bonus(3,true,false,result.actionRoll)};
     DamageRoll expected = calculate_damage(&strike);
+    CHECK(result.techniqueBonus == strike.bonus);
+    CHECK(result.damage.damage == expected.damage && result.damage.grade == expected.grade);
+
+    /* The field samples strength before waiting for the accuracy roll.
+     * Keep the later stream fixed while varying only the first sample. */
+    static const unsigned hits[] = {1,1,1,2,2,2,2,2,2,3,3,3,3,4,4,4};
+    trial = battle;
+    rng = (RandomStreams){.first=0x847a};
+    TurnInput field = {.blockReactions=true,.accuracy=seed,.barrageWaits=5038};
+    CHECK(play_turn(&trial,&rng,field,&result));
+    CHECK(result.techniqueBonus == hits[seed]);
+    strike.bonus = hits[seed];
+    expected = calculate_damage(&strike);
     CHECK(result.damage.damage == expected.damage && result.damage.grade == expected.grade);
   }
 }

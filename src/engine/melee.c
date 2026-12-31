@@ -2938,50 +2938,131 @@ static bool barrage_flight(uint8_t screen[][256][3], const MeleeScene *scene, un
   return true;
 }
 
-/* Each hit flashes the screen, then the camera picks up the next
- * projectile above or below the previous trajectory. */
-static bool barrage_hit(uint8_t screen[][256][3], unsigned enemy, unsigned age) {
-  if(age >= 158) {
+/* The strength roll tells the defender which of the four passes
+ * connects first. A hit interrupts the pan for a flash, so the next
+ * pass starts 77 frames later instead of the 64 after a sidestep. */
+enum { BARRAGE_FLIGHT = 294, FIRST_SIDESTEP = 447, HIT_INTERVAL = 77 };
+static const unsigned firstFlash[] = {0,0,516,452,385};
+static const unsigned explosion[] = {0,584,597,610,620};
+
+/* The first missed passes last 64 frames each. Connecting shots
+ * interrupt the flight sound until the camera picks up the next one. */
+SoundCue barrage_sound(const MeleeScene *scene, unsigned age) {
+  if(age >= 79 && age <= 202 && (age-79)%41 == 0) return CUE_BARRAGE_CAST;
+  if(age == 296) return CUE_BARRAGE_FLIGHT;
+  Impact outcome = scene->beamImpact;
+  unsigned hits = scene->barrageHits;
+  if(outcome == ATTACK_MISSED || outcome == GRADE_ZERO) {
+    if(age == 419) return CUE_BARRAGE_FLIGHT;
+    if(age == 415) return CUE_STOP;
+    if(outcome == ATTACK_MISSED) {
+      if(age == 479 || age == 543 || age == 621) return CUE_STOP;
+      if(age == 483 || age == 547) return CUE_BARRAGE_FLIGHT;
+      if(age == 574) return CUE_DODGE;
+    } else {
+      if(age == 446 || age == 528 || age == 610) return CUE_DEFLECT;
+      if(age == 501 || age == 583) return CUE_BARRAGE_FLIGHT;
+    }
+    return CUE_SILENT;
+  }
+  if(!hits || hits > 4) return CUE_SILENT;
+  for(unsigned i = 0; i < 4-hits; i++) {
+    if(age == 415+64*i) return CUE_STOP;
+    if(age == 419+64*i) return CUE_BARRAGE_FLIGHT;
+  }
+  for(unsigned i = 0; i+1 < hits; i++) {
+    unsigned start = firstFlash[hits]+i*HIT_INTERVAL;
+    if(age == start-(!i && hits == 4 ? 1 : 4)) return CUE_STOP;
+    if(age == start+43) return CUE_BARRAGE_FLIGHT;
+  }
+  if(age == explosion[hits]-10) return CUE_STOP;
+  if(age == explosion[hits]-1) return CUE_BEAM_HIT;
+  return CUE_SILENT;
+}
+
+unsigned barrage_duration(const MeleeScene *scene) {
+  if(scene->beamImpact == ATTACK_MISSED || scene->beamImpact == GRADE_ZERO)
+    return FIRST_SIDESTEP;
+  return scene->barrageHits <= 4 && scene->barrageHits ? explosion[scene->barrageHits]+40 : 0;
+}
+
+static bool barrage_dodge(uint8_t screen[][256][3], const MeleeScene *scene, unsigned tick);
+
+static bool barrage_hit(uint8_t screen[][256][3], const MeleeScene *scene, unsigned elapsed) {
+  unsigned hits = scene->barrageHits;
+  unsigned enemy = scene->enemy;
+  if(elapsed >= explosion[hits]) {
     horizontal_lines(screen,&rush_gradients[0],0,false,0x7fff);
     return true;
   }
-  bool last = age >= 77;
-  unsigned tick = last ? age-77 : age;
+  if(hits == 1) {
+    unsigned age = elapsed-FIRST_SIDESTEP;
+    if(age < 128) return barrage_dodge(screen,scene,age);
+    horizontal_lines(screen,&rush_gradients[0],16,true,0);
+    return paint_pose(screen,enemy,10,118,99,true,false,false,15);
+  }
+  if(elapsed < firstFlash[hits]) {
+    if(hits == 3) return barrage_flight(screen,scene,elapsed-BARRAGE_FLIGHT);
+    if(hits == 2 && elapsed < firstFlash[hits]-5) return barrage_dodge(screen,scene,elapsed-FIRST_SIDESTEP);
+    unsigned age = elapsed-(firstFlash[hits]-5);
+    unsigned step = hits == 4 ? 3 : 8;
+    horizontal_lines(screen,&rush_gradients[0],16*step,hits == 4 ? age >= 4 : age < 3,0);
+    if(age < 2) return paint_pose(screen,enemy,hits == 4 ? 0 : 9,118,hits == 4 ? 96 : 105,true,false,false,15);
+    return paint_pose(screen,enemy,4,118,hits == 4 ? 96 : 105,true,false,false,15);
+  }
+
+  /* The palette cycle continues across passes. Record the phase at
+   * the start of each flash and at the resumption of scrolling. */
+  typedef struct {
+    unsigned flash, scroll;
+    bool endsWhite, dimTransition;
+    unsigned dimFrom, dimUntil;
+  } PassLight;
+  static const PassLight phases[3][3] = {
+    {{2,7,false,false,0,0}},
+    {{1,6,false,false,72,74}, {3,0,true,false,0,0}},
+    {{5,2,true,true,74,77}, {7,4,false,true,72,76}, {1,6,false,false,72,81}}
+  };
+  static const unsigned height[] = {96,BARRAGE_HIGH+1,BARRAGE_LOW+1,96};
+  unsigned pass = (elapsed-firstFlash[hits])/HIT_INTERVAL;
+  if(pass >= hits-1) pass = hits-2;
+  unsigned shot = 4-hits+pass;
+  unsigned tick = elapsed-firstFlash[hits]-HIT_INTERVAL*pass;
+  PassLight light = phases[hits-2][pass];
   if(tick < 39) {
-    bool white = last ? tick >= 32 || (tick+3)%8 < 4 : tick < 27 && (tick+1)%8 < 4;
+    bool white = tick >= 30 ? light.endsWhite : (tick+light.flash)%8 < 4;
     horizontal_lines(screen,&rush_gradients[0],0,false,white ? 0x7fff : 0x4ccc);
-    return tick >= 32 || paint_pose(screen,enemy,4,118,last ? 105 : 89,true,false,false,15);
+    return tick >= 32 || paint_pose(screen,enemy,4,118,height[shot],true,false,false,15);
   }
   if(tick == 39) {
-    /* The streaks retain the flash color for one frame. */
     RushGradient gradient = rush_gradients[0];
-    gradient.streak = last ? 0x7fff : 0x4ccc;
-    horizontal_lines(screen,&gradient,0,false,0);
+    gradient.streak = light.endsWhite ? 0x7fff : 0x4ccc;
+    horizontal_lines(screen,&gradient,0,light.dimTransition,0);
     return true;
   }
   unsigned step = tick < 46 ? (tick-40)/2 : tick < 72 ? tick-43 : 29;
-  bool dim = last ? step%8 < 4 : tick < 74 && (step+2)%8 >= 4;
+  bool dim = tick < 72 ? (step+light.scroll)%8 < 4 :
+             tick >= light.dimFrom && tick < light.dimUntil;
   horizontal_lines(screen,&rush_gradients[0],16*step,dim,0);
   if(tick >= 51 && tick < 72)
-    narrow_beam(screen,tick-51,last ? 96 : 112,(tick-49)%3);
+    narrow_beam(screen,tick-51,shot == 0 ? 80 : shot == 1 ? 112 : 96,(tick-49+(!shot && tick < 61))%3);
   if(tick < 48) return true;
   int x = tick < 72 ? 118+6*(72-(int)tick) : 118;
-  return paint_pose(screen,enemy,4,x,last ? 96 : 105,true,false,false,15);
-}
-
-unsigned barrage_duration(Impact impact) {
-  return impact == ATTACK_MISSED || impact == GRADE_ZERO ? 447 : BARRAGE_FRAMES;
+  return paint_pose(screen,enemy,4,x,height[shot+1],true,false,false,15);
 }
 
 bool draw_energy_barrage(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
                          const MeleeScene *scene, AttackPanel panel, unsigned tick) {
-  if(!screen || !tiles || !font || !scene || tick >= barrage_duration(scene->beamImpact)) return false;
-  enum { FLIGHT = 294, HIT = FLIGHT+158 };
+  if(!screen || !tiles || !font || !scene || tick >= barrage_duration(scene)) return false;
+  enum { FLIGHT = BARRAGE_FLIGHT };
+  bool allHit = scene->barrageHits == 4 && scene->beamImpact != ATTACK_MISSED &&
+                scene->beamImpact != GRADE_ZERO;
+  unsigned contact = allHit ? firstFlash[4]-5 : FIRST_SIDESTEP;
   if(tick < FLIGHT) {
     if(!barrage_cast(screen,tiles,scene,tick)) return false;
-  } else if(tick < HIT) {
+  } else if(tick < contact) {
     if(!barrage_flight(screen,scene,tick-FLIGHT)) return false;
-  } else if(!barrage_hit(screen,scene->enemy,tick-HIT)) return false;
+  } else if(!barrage_hit(screen,scene,tick)) return false;
   if(tick < FLIGHT+2) return draw_attack_panel(screen,font,panel,UINT32_MAX,false);
   return status_panel(screen,font,scene);
 }
@@ -3188,25 +3269,36 @@ static bool barrage_result(uint8_t screen[][256][3], const MeleeScene *scene, un
   memset(screen[0],0,sizeof screen[0]);
   if(scene->beamImpact == ATTACK_MISSED) return barrage_dodge(screen,scene,tick);
   if(scene->beamImpact == GRADE_ZERO) return barrage_cancel(screen,scene->enemy,tick);
+  /* The palette keeps cycling during the approach. Relative to
+   * three hits, the other routes enter the explosion 1 or 2 palette
+   * ticks earlier in that cycle. */
+  unsigned lag = scene->barrageHits == 3 ? 0 : scene->barrageHits == 2 ? 1 : 2;
   if(tick < 51) {
     bool large = tick == 50 || (tick >= 8 && (tick-8)%12 < 6);
-    unsigned phase = (2+(tick < 50 ? tick/2 : 24))%4;
+    unsigned phase = ((4+(tick < 50 ? tick : 49)-lag)/2)%4;
     draw_burst_map(screen,large ? orbMap : smallOrbMap,large ? 10 : 6,0,phase,false);
   } else if(tick < 62) {
     memset(screen[1],255,167*sizeof screen[0]);
   } else if(tick < 101) {
     bool large = (tick >= 67 && tick < 87 && (tick-67)%8 < 4) || tick >= 96;
-    unsigned phase = tick < 90 ? (tick-62)/2%4 : tick < 98 ? 2 : 3;
+    /* Hold the palette at frame 90 until the final expansion. */
+    unsigned paletteTick = tick;
+    if(tick > 90) paletteTick = 90;
+    if(tick > 96) paletteTick += tick < 100 ? tick-96 : 3;
+    unsigned phase = ((paletteTick-54-lag)/2)%4;
+    int shift = 0;
+    if(large && !lag && tick%8 != 6) shift = -2;
+    if(large && lag && phase < 2) shift = 2;
     draw_burst_map(screen,large ? middleBurstMap : smallBurstMap,large ? 16 : 12,
-                   large && tick%8 != 6 ? -2 : 0,phase,phase < 2);
+                   shift,phase,phase < 2);
   } else if(tick < 105) {
-    horizontal_lines(screen,&rush_gradients[0],0,false,0x029f);
+    horizontal_lines(screen,&rush_gradients[0],0,false,lag == 2 ? 0x015f : 0x029f);
   } else {
     /* The knockout freezes the lines. A surviving fighter keeps
      * drifting through a bright background during the damage text. */
     unsigned step = tick <= 106 ? 0 : tick-106;
     if(scene->defeated && step > 30) step = 30;
-    horizontal_lines(screen,&rush_gradients[0],16*step,step < 30 && (step+2)%8 >= 4,0);
+    horizontal_lines(screen,&rush_gradients[0],16*step,step < 30 && (step+2-lag)%8 >= 4,0);
     if(tick < 107) return true;
     if(scene->beamImpact == NO_DAMAGE)
       return paint_pose(screen,scene->enemy,0,120,96,true,false,false,15);

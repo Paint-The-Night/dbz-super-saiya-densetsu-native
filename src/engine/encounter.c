@@ -1590,6 +1590,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   } else {
     strike.bonus = technique_bonus(out->move.id, strike.target.schoolBonusAllowed,
                                    out->accuracy.forced, bonusRoll);
+    out->techniqueBonus = strike.bonus;
   }
   out->damage = calculate_damage(&strike);
   if(!enemyActs && b->group == 5) {

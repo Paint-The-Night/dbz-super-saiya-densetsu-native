@@ -5457,7 +5457,7 @@ static void check_technique_defenses(const FieldGame *cast) {
     b->melee.damage = 0;
     b->melee.defeated = false;
     CHECK(can_draw_beam_flight(&b->melee));
-    if(rapid) b->beamFrames = barrage_duration(b->melee.beamImpact);
+    if(rapid) b->beamFrames = barrage_duration(&b->melee);
     b->beamFlightFrames = beam_flight_duration(&b->melee);
     CHECK(b->beamFrames+b->beamFlightFrames == cases[i].frames);
     if(rapid) check_barrage_sounds(&trial);
@@ -5486,7 +5486,24 @@ static void check_energy_barrage(FieldGame *game) {
   CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE}));
   CHECK(skipped.battle.last.score == 2 && skipped.battle.last.damage.damage == 206);
   check_sequence_input(game,130,57,"531e5d298fe467761e4e165272707f59bc7a1a75e7357720065205b97f5a23c0");
-  CHECK(b->last.move.id == 3 && b->beamFrames == BARRAGE_FRAMES);
+  CHECK(b->last.move.id == 3 && b->beamFrames == 650);
+  /* Override only $14D3 after damage on frame 4456. Hold the same
+   * attack, target and result while varying the number of hits. */
+  static const struct { unsigned frames; const char *digest; } variants[] = {
+    {761,"b2c4435cd79058de23d01bb94925960a7d1182ac328f2a46ef852de2257e3bad"},
+    {774,"0ebfbc754bb8b6f3a8903af2a0445dd3db56cfb08e7bd74d1c71ecb6ffda7a1a"},
+    {787,"17b9ada40459b5d1726745640885606506aba4be54a44212d00637f406a26770"},
+    {797,"191dad2c1463c77eaed110159c38c08550f8381b0c50c4d9199a99a78c50d3fa"}
+  };
+  CHECK(b->last.techniqueBonus == 3 && b->melee.barrageHits == 3);
+  for(unsigned i = 0; i < 4; i++) {
+    skipped = *game;
+    skipped.battle.melee.barrageHits = i+1;
+    skipped.battle.beamFrames = barrage_duration(&skipped.battle.melee);
+    CHECK(skipped.battle.beamFrames+137 == variants[i].frames);
+    check_sequence(&skipped,variants[i].frames,variants[i].digest);
+    CHECK(!memcmp(&b->rng,&skipped.battle.rng,sizeof b->rng));
+  }
   check_barrage_sounds(game);
   CHECK(b->last.score == 3 && b->last.damage.damage == 206 && b->last.damage.grade == 4);
   check_technique_defenses(game);

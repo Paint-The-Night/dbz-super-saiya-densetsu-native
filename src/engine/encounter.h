@@ -168,6 +168,7 @@ typedef struct {
   ChargeEffect charge;
   bool transformed, restoredBaseForm;
   uint16_t motionRoll; /* First stream at animation selection. */
+  uint8_t techniqueBonus; /* Also sets the number of barrage hits. */
   uint16_t actionRoll; /* Gravity uses the later accuracy sample. */
   unsigned basicAction;
   Accuracy accuracy;
