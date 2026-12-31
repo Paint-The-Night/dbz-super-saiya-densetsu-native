@@ -74,7 +74,8 @@ player saves. Keep them separate from emulator battery files.
 
 Press **M** on the map or tap **Menu**. Use the arrows to move, Z to
 confirm and X to go back. On foot, the choices are Talk, Search, Fly,
-Cards and Menu. In flight, they are Land, Cards and Menu.
+Cards and Menu. Buildings, caves and King Kai's maps omit Fly.
+In flight, the choices are Land, Cards and Menu.
 
 Choose Cards (カード) with a nonempty inventory. Up and Down scroll through
 up to 24 cards in pages of eight. Press Z for Use (つかう) or Discard
@@ -892,8 +893,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**824,695 bytes come from source**, including 42,528 bytes of bank fill.
-The build copies 223,881 bytes from
+**826,268 bytes come from source**, including 42,528 bytes of bank fill.
+The build copies 222,308 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

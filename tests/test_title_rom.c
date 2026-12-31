@@ -17,7 +17,7 @@ static Facing movement(unsigned frame) {
   return FACE_NONE;
 }
 
-typedef enum { WALK, CAVE_WALK, CRUISE, BOOST, CHANGE_ALTITUDE, DISCARD_CARD, KEEP_RADAR, PAGE_CARDS,
+typedef enum { WALK, CAVE_WALK, CAVE_CAPSULE, CRUISE, BOOST, CHANGE_ALTITUDE, DISCARD_CARD, KEEP_RADAR, PAGE_CARDS,
                DROP_LAST, CANCEL_DROP, LOCKED_USE, HEAL, RESTORE_KI, RESTORE_BOTH,
                CANCEL_HEAL, FULL_HEALTH, ATTACK_UP, DEFENSE_UP, MAKE_TECHNIQUE,
                CANCEL_UPGRADE, MAXED_OUT, SWAP_HAND, REDEAL, REDEAL_LATE } Route;
@@ -117,6 +117,12 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
     /* Keep the Earth cave entrance in view through scrolling and reload. */
     game.field.player.position = (WorldPoint){856,916};
     game.field.camera.position = (WorldPoint){728,796};
+  } else if(route == CAVE_CAPSULE) {
+    /* The capsule at (344,600) starts four pixels beyond the left edge.
+     * Its right half comes into view again as the player walks west. */
+    CHECK(select_field_appearance(&game.look,2,-1,NULL,false));
+    CHECK(load_saved_map(&game,(Arrival){2,{476,600},FACE_DOWN}));
+    CHECK(game.field.camera.position.x == 348);
   }
   bool radar = route == KEEP_RADAR;
   bool paging = route == PAGE_CARDS;
@@ -165,12 +171,14 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
    * corresponding C inputs follow the visible cartridge updates. */
   WorldPoint at = {0};
   unsigned last = inventory ? 1610 : altitude ? 1620 : 1339;
+  if(route == CAVE_CAPSULE) last = 1410;
   if(healing || paging || locked || route == CANCEL_DROP) last = 1700;
   RandomStreams animationStart = {0};
   if(upgrade) last = route == SWAP_HAND ? 2200 :
                      route == CANCEL_UPGRADE || route == MAXED_OUT ? 1730 : 1900;
   for(unsigned frame = 0; frame <= last; frame++) {
     FieldControls command = inventory ? inventory_menu(frame,route) : altitude ? flight_menu(frame) : idle;
+    if(route == CAVE_CAPSULE && frame == 1340) command.menu = true;
     Facing direction = altitude || inventory ? command.direction : movement(frame);
     snes_setButtonState(snes,1,0,command.leave);
     snes_setButtonState(snes,1,3,frame == 320 || frame == 540 || frame == 601);
@@ -198,6 +206,7 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
       if(inventory && frame >= 1202) key = inventory_menu(frame-2,route);
       else if(altitude && frame >= 1202) key = flight_menu(frame-2);
       else if(frame >= 1212) key.direction = movement(frame-2);
+      if(route == CAVE_CAPSULE && frame == 1342) key.menu = true;
       CHECK(step_field_game(&game,key));
       if(upgrade) {
         /* Match only the starting seeds. The C player presents the
@@ -550,12 +559,13 @@ int main(int argc, char **argv) {
   compare_continue(rom,size,CHANGE_ALTITUDE);
   compare_continue(rom,size,WALK);
   compare_continue(rom,size,CAVE_WALK);
+  compare_continue(rom,size,CAVE_CAPSULE);
   compare_continue(rom,size,CRUISE);
   compare_continue(rom,size,BOOST);
   free(rom);
   puts("Matched field recovery, cancellation and full-health warning frame by frame.");
   puts("Matched 1,159 continuous frames through inventory paging and returning to the field.");
   puts("Matched discard, empty inventory, cancellation, locked use and Dragon Radar protection frame by frame.");
-  puts("Matched four 798-frame movement routes and 1,079 frames of takeoff, landing and menu cancellation.");
+  puts("Matched four 798-frame movement routes, 869 cave frames and 1,079 frames of takeoff, landing and menu cancellation.");
   return 0;
 }

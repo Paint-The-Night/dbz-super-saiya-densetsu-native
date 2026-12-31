@@ -1868,7 +1868,12 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
   color_pixel(backdrop,game->background.colors[0][0]);
   if(trainer || inventory || (commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
     bool air = game->field.player.flying;
-    unsigned first = commands && commandAge == COMMAND_DIM ? (air ? 80 : game->building == 8 ? 56 : 69) : 0;
+    unsigned first = 0;
+    if(commands && commandAge == COMMAND_DIM) {
+      first = air ? 80 : 69;
+      if(game->building == 8) first = 56;
+      else if(game->objects.map == 2) first = 71;
+    }
     unsigned end = commands || inventory || trainer ? FIELD_HEIGHT : game->commandClosing ? (game->bag.target.closing ? 44 : 40) : (air ? 53 : 43);
     for(unsigned y = first; y < end; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++) {
@@ -2171,8 +2176,10 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
        game->event.cast.actors[0].present)) &&
      !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, false))
     return false;
-  if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
-                         animationTick)) return false;
+  /* In caves a capsule can still be visible with its anchor offscreen.
+   * Outdoor maps reject the entire pose before drawing its parts. */
+  WorldView view = {.camera=camera,.clipParts=interior_map(game->objects.map),.bottom=FIELD_HEIGHT};
+  if(!draw_field_objects(&frame,&game->actors,&game->objects,view,animationTick)) return false;
   if(cruising || game->building == 8 || game->returnFromSave || game->returnFromTraining || game->mapCycle) {
     /* Object Y denotes the line before the first row of sprite pixels. */
     for(unsigned i = 0; i < frame.count; i++) frame.sprites[i].y++;

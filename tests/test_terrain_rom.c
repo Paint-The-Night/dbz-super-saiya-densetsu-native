@@ -12,6 +12,7 @@
 static uint8_t *rom, ram[8192];
 static unsigned factor, product, x, y;
 static bool clearedColor;
+static uint8_t commandWindow;
 static TerrainCheck check;
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr, "x=%u y=%u line %d: %s\n", x, y, __LINE__, #expr); exit(1); } } while(0)
 
@@ -28,6 +29,8 @@ static uint8_t read_byte(void *bus, uint32_t address) {
 static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
   if(address < sizeof ram) ram[address] = value;
+  else if(address == 0x7e4800) commandWindow = value;
+  else if(address > 0x7e4800 && address < 0x7e4c00) CHECK(value == 255);
   else if(address == 0x2132) { CHECK(value == 0xe0); clearedColor = true; }
   else if(address == 0x4202) factor = value;
   else if(address == 0x4203) product = factor * value;
@@ -438,7 +441,9 @@ static void test_field_overlays(void) {
 }
 
 static void compare_population_sprites(const FieldObjects *objects, const ActorAssets *art) {
-  WorldView view = {.bottom=240};
+  WorldView view = {.clipParts=interior_map(objects->map),.bottom=240};
+  ram[0x1e7] = x < MAP_COUNT ? rom[0x1641b+x] : 0;
+  CHECK(view.clipParts == !!(ram[0x1e7]&128));
   if(x < MAP_COUNT) {
     const WorldObject *focus = objects->walkers[0].occupied ? objects->walkers : objects->objects;
     if(focus->occupied) {
@@ -456,12 +461,25 @@ static void compare_population_sprites(const FieldObjects *objects, const ActorA
     ram[0x4f] = 16*phase;
     ActorFrame frame = {0};
     CHECK(draw_field_objects(&frame, art, objects, view, ram[0x4f]));
+    ram[0x0e] = view.bottom;
     call_map(0x039158);
     call_map(0x0394a7);
     call_map(0x0399b3);
     call_map(0x03994c);
     check_sprites(&frame);
   }
+}
+
+static void test_ground_commands(void) {
+  for(x = 0; x < MAP_COUNT; x++)
+    for(y = 0; y < 2; y++) {
+      memset(ram,0,sizeof ram);
+      ram[0x1a1] = y ? 128 : 0;
+      ram[0x1e7] = rom[0x1641b+x];
+      commandWindow = 255;
+      call_map(0x00982c);
+      CHECK(commandWindow == (map_allows_flight(x,y) ? WALK_WINDOW : INDOOR_WINDOW));
+    }
 }
 
 static void test_population(void) {
@@ -927,6 +945,7 @@ int main(int argc, char **argv) {
   test_dialogue_names();
   test_cues();
   test_talk();
+  test_ground_commands();
   test_field_overlays();
   test_population();
   test_arrivals();

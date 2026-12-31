@@ -131,7 +131,11 @@ size_t pack_field_art(Section *out) {
   out[count++] = (Section){0x1002e, sizeof shapes, shapes};
   out[count++] = (Section){0x163fb, sizeof rooms, rooms};
   out[count++] = (Section){0x19aa8, sizeof bounds, bounds};
-  out[count++] = (Section){0x192af, sizeof scenery_flags, scenery_flags};
+  /* The last five bytes before the map loader are unused and zero. */
+  static uint8_t changeFlags[32];
+  _Static_assert(sizeof scenery_flags <= sizeof changeFlags, "scenery flag capacity");
+  memcpy(changeFlags,scenery_flags,sizeof scenery_flags);
+  out[count++] = (Section){0x192af, sizeof changeFlags, changeFlags};
   for(unsigned i = 0; i < SCENERY_COUNT; i++) {
     SceneryRecord object = scenery_records[i];
     records[5*i] = object.kind;

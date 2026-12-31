@@ -2152,3 +2152,315 @@ loadConfirm:
     rtl
 .assert * = $01b47d, error, "save windows size changed"
 .endscope
+
+; $00:97FD requests the field commands. $00:982C chooses the walking
+; layout from the environment and building flags before the first draw.
+.scope OpenFieldMenu
+.segment "OPEN_FIELD_MENU"
+.org $0097fd
+.a8
+.i16
+    lda $25
+    bne @done
+    lda $47
+    and #$80
+    beq @done
+    stz $0d96
+    stz $0d97
+    lda #15
+    sta $25
+    sta $27
+    lda #0
+    sta $0d62
+    sta $0d63
+    lda #1
+    jsl $01c116
+    lda #2
+    jsl $0485b6
+    jsl $01c535
+@done:
+    rtl
+.assert * = $00982c, error, "field menu layout"
+    jsl $008996
+    lda $01e7
+    bmi @limited
+    and #2
+    bne @limited
+    lda $01a1
+    bpl @outdoors
+@limited:
+    lda #71
+    bra @store
+@outdoors:
+    lda #0
+@store:
+    sta $7e4800
+    stz $0d67
+    stz $0d60
+    rtl
+.assert * = $00984f, error, "field command update"
+update:
+    jsl drawActors
+    jsl $01822b
+    jsl $039158
+    jsl $0394a7
+    jsl $03994c
+    lda $1648
+    bpl :+
+    lda #5
+    sta $25
+:   lda #0
+    xba
+    lda $26
+    asl
+    tax
+    jmp (.loword(states),x)
+states:
+    .addr commands, close
+commands:
+    lda $07af
+    bpl @normal
+    jsl $03a3a8
+    bra @status
+@normal:
+    jsl $01881f
+@status:
+    lda $01d6
+    and #$40
+    beq @refresh
+    lda $0d66
+    pha
+    lda #77
+    sta $0d66
+    jsl $01a4eb
+    pla
+    sta $0d66
+@refresh:
+    lda $0800
+    bmi @done
+    jsl $01c987
+    lda $0d67
+    bpl @done
+    lda $0d74
+    bpl @done
+    jsl $01b6bf
+@done:
+    rtl
+close:
+    lda #$e0
+    sta $2132
+    jsl $01b6ac
+    jsl $01b6bf
+    stz $25
+    stz $26
+    stz $0d00
+    stz $0d04
+    jsl $01c116
+    rtl
+
+; Eight screen actors. The field can share a palette slot across the
+; group, whereas battles select each actor's palette independently.
+.assert * = $0098d5, error, "screen actors"
+drawActors:
+    ldx #0
+@actor:
+    lda $0d00,x
+    bpl @next
+    phx
+    lda $0d01,x
+    sta $04
+    lda $61
+    bne @own
+    lda $0d86
+    bmi @own
+    lda $0d85
+    asl
+    bra @palette
+@own:
+    lda $0d00,x
+@palette:
+    and #15
+    sta $03
+    jsl selectPalette
+    inc $0715
+    plx
+    jsl drawActor
+@next:
+    .repeat 4
+        inx
+    .endrepeat
+    cpx #8*4
+    bcc @actor
+    rtl
+.assert * = $00990f, error, "message menu"
+message:
+    lda #0
+    xba
+    lda $26
+    asl
+    tax
+    jmp (.loword(options),x)
+options:
+    .addr active, close
+active:
+    lda $0ea1
+    bpl :+
+    jsl $01f91f
+:   jsl $03dd83
+    lda $0d89
+    bmi @text
+    jsl $01881f
+    bra @actors
+@text:
+    jsl $01cbe0
+@actors:
+    jsl drawActors
+    lda $0800
+    bmi @done
+    jsl $01c987
+    lda $0d67
+    bpl @done
+    lda $0d74
+    bpl @done
+    jsl $01b6bf
+@done:
+    rtl
+.assert * = $009955, error, "message menu length"
+
+.segment "ACTOR_PALETTES"
+.org $01c885
+copyPalette:
+    lda #9
+    sta $02
+    ldy #0
+    lda #0
+    xba
+    lda $03
+    and #$fe
+    rep #$20
+.a16
+    .repeat 4
+        asl
+    .endrepeat
+    tax
+@color:
+    lda [$00],y
+    sta $0300,x
+    iny
+    iny
+    inx
+    inx
+    cpy #32
+    bcc @color
+    sep #$20
+.a8
+    rtl
+
+.macro actorColors table
+    lda #2
+    sta $02
+    lda #0
+    xba
+    lda $04
+    rep #$20
+.a16
+    asl
+    tay
+    lda #table
+    sta $00
+    lda [$00],y
+    sta $00
+    sep #$20
+.a8
+    jsl copyPalette
+    rtl
+.endmacro
+fighter:
+    actorColors $a284
+alternate:
+    actorColors $a284
+elder:
+    actorColors $a356
+.delmacro actorColors
+ball:
+    lda #0
+    xba
+    lda $04
+    asl
+    tay
+    lda #2
+    sta $02
+    rep #$20
+.a16
+    lda #$a398
+    sta $00
+    lda [$00],y
+    sta $00
+    sep #$20
+.a8
+    jsl copyPalette
+    rtl
+.assert * = $01c91f, error, "screen pose"
+drawActor:
+    jsr .loword(poseIndex)
+    rep #$20
+.a16
+    lda [$00],y
+    sta $00
+    sep #$20
+.a8
+    lda $0d02,x
+    dec
+    sta $0a
+    lda $0d03,x
+    sta $0c
+    lda $0d00,x
+    and #1
+    sta $10
+    stz $12
+    jsl $0085f5
+    rtl
+poseIndex:
+    lda #2
+    sta $02
+    rep #$20
+.a16
+    lda #$a264
+    sta $00
+    txa
+    lsr
+    lsr
+    tay
+    sep #$20
+.a8
+    lda $0d40,y
+    asl
+    tay
+    rts
+selectPalette:
+    lda $0d00,x
+    asl
+    asl
+    bcc :+
+    jml fighter
+:   asl
+    bcc :+
+    jml alternate
+:   asl
+    bcc :+
+    jml elder
+:   jml ball
+    rtl
+freeSlot:
+    ldx #0
+@check:
+    lda $0d00,x
+    bpl @found
+    .repeat 4
+        inx
+    .endrepeat
+    bra @check
+@found:
+    rtl
+.assert * = $01c987, error, "screen palette length"
+.endscope

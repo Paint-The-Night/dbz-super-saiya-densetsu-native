@@ -2291,11 +2291,10 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
         map = door.map;
       }
       if(map >= MAP_COUNT) return true;
-      BattleField environment = battleFields[map];
       game->bag.radar = (RadarLocation){
         .map=map,.indoors=indoors,.roomLayout=game->objects.map,
         .player=game->field.player.position,.entrance=game->radarEntrance,
-        .interior=environment == NO_FIELD || environment == NAMEK_INTERIOR,
+        .interior=interior_map(map),
         .story=game->flags[3],.progress=game->flags[19]
       };
       game->bag.zoom = game->bag.radarPress = 0;
@@ -2610,10 +2609,7 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
 }
 
 static bool flight_allowed(const FieldGame *game) {
-  unsigned map = game->objects.map;
-  bool cave = map == 2 || map == 10 || (map >= 12 && map <= 15) ||
-              map == 19 || (map >= 34 && map <= 41);
-  return game->building < 0 && !cave;
+  return map_allows_flight(game->objects.map,game->building >= 0);
 }
 
 /* The host reports persistence in the same tick. Only acknowledge a
@@ -2642,11 +2638,11 @@ static void command_clock(FieldGame *game, unsigned age) {
     game->pose = field_pose(POSE_HOVER,game->field.player.facing,phase/8%2);
 }
 
-/* Block 74 omits Fly inside buildings. Flying replaces the first
+/* Block 74 omits Fly wherever takeoff is unavailable. Flying replaces the first
  * three outdoor commands with Land. */
 FieldCommandMenu field_command_menu(const FieldGame *game) {
   if(game->field.player.flying) return (FieldCommandMenu){FLY_WINDOW,FLY_LABELS,3};
-  if(game->building >= 0) return (FieldCommandMenu){INDOOR_WINDOW,INDOOR_LABELS,4};
+  if(!flight_allowed(game)) return (FieldCommandMenu){INDOOR_WINDOW,INDOOR_LABELS,4};
   return (FieldCommandMenu){WALK_WINDOW,WALK_LABELS,5};
 }
 
@@ -3203,9 +3199,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(!field->player.flying && game->building < 0) {
     const MapExit *gate = find_exit(field->player.position, game->exits.entries, game->exits.count);
     if(gate) {
-      BattleField environment = battleFields[map];
       Travel route = {.map=map,.saved=game->flightOrigin.savedMap,
-                      .preserveSaved=environment == NO_FIELD || environment == NAMEK_INTERIOR};
+                      .preserveSaved=interior_map(map)};
       if(!route.preserveSaved) game->radarEntrance = field->player.position;
       take_exit(&route, gate, game->flags[19]);
       Facing facing = game->objects.map == 10 || route.map == 10 ? FACE_DOWN : field->player.facing;
@@ -3214,8 +3209,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       /* $02:D844 retains the cave entrance through side rooms, then
        * recovers the outdoor checkpoint on exiting the cave system. */
       if(map < STORY_MAPS && route.map < STORY_MAPS) {
-        BattleField next = battleFields[route.map];
-        bool cave = next == NO_FIELD || next == NAMEK_INTERIOR;
+        bool cave = interior_map(route.map);
         game->flightOrigin.position = cave ? start.position : game->outdoorEntry;
         game->flightOrigin.camera = cave ? field->camera.position : game->outdoorCamera;
       }

@@ -1394,6 +1394,12 @@ reported as unsupported. The largest supported pose has 60 parts.
 The standard pass discards origins outside the interval 0 through 254 on
 either axis relative to the camera. When bit 7 of $01E7 is set, the second
 pass instead clips individual parts against a caller-supplied bottom edge.
+The field player selects this mode for interior maps and uses a lower
+boundary of 240. The cave replay loads a save with the capsule at
+(344, 600) four pixels beyond the left edge, checks the visible part,
+walks back into view and opens the four-row menu. It compares 869
+consecutive frames starting at Continue.
+
 Coordinates wrap at 65,536. The portable tests compare 2,048 generated world
 scenes against the original interpreter. A further 128 cases compare the
 timed adapter with the CPU state and ordered bus accesses after every step.
@@ -3574,8 +3580,12 @@ and the complete audio sequence remain unverified.
 
 M opens the field menu. $01:8908 selects among Talk, Search, Fly,
 Cards and Menu on foot outdoors. Flying uses Land, Cards and Menu.
-Buildings use window 71 and block 74 for Talk, Search, Cards and Menu.
-The four-row layout and animation were checked at the Earth trainer.
+At $00:982C, buildings, interior maps and King Kai's maps select
+window 71 and block 74 for Talk, Search, Cards and Menu. The F shortcut
+uses the same takeoff rule. Tests run the cartridge's window selector
+with every map code both inside and outside a building. The Earth cave
+replay starts dimming at scanline 71. The four-row layout and animation
+were also checked at the Earth trainer.
 The first dimming pass there starts on scanline 56. The trainer
 continues moving behind the window. Cards and settings both return
 to the selected row when cancelled.

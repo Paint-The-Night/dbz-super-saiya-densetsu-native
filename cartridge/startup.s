@@ -419,6 +419,7 @@ uploadFrame:
 .include "text.s"
 
 .include "training.s"
+.include "population.s"
 .include "field_events.s"
 .include "walker_event.s"
 .include "room_entry.s"

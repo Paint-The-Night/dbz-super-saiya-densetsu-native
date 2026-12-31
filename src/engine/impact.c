@@ -26,6 +26,16 @@ const BattleField battleFields[MAP_COUNT] = {
   NAMEK_INTERIOR, NAMEK_INTERIOR, NAMEK_INTERIOR, NAMEK_INTERIOR, NAMEK_INTERIOR, EARTH_FIELD,
 };
 
+bool interior_map(unsigned map) {
+  return map < MAP_COUNT && (battleFields[map] == NO_FIELD || battleFields[map] == NAMEK_INTERIOR);
+}
+
+/* $00:982C omits Fly on interior maps, on Kai's planet and in rooms. */
+bool map_allows_flight(unsigned map, bool insideBuilding) {
+  return !insideBuilding && map < MAP_COUNT &&
+         (battleFields[map] == EARTH_FIELD || battleFields[map] == NAMEK_FIELD);
+}
+
 const BattleSurface battleSurfaces[SURFACE_CELLS] = {
   LAND_CELL, LAND_CELL, LAND_CELL, LAND_CELL, ROCK_CELL, ROCK_CELL, ROCK_CELL, LAND_CELL,
   LAND_CELL, ROCK_CELL, LAND_CELL, ROCK_CELL, LAND_CELL, ROCK_CELL, ROCK_CELL, ROCK_CELL,

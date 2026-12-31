@@ -26,6 +26,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:9535–9578 | 001535–001578 | 68 | training.s, game over and sparring exception |
 | $00:967E–96E6 | 00167E–0016E6 | 105 | field_events.s, training music transition, select the survivors and test Goku’s form |
 | $00:9728–972F | 001728–00172F | 8 | Flight roles by growth path |
+| $00:97FD–984E | 0017FD–00184E | 82 | menu.s, open commands and choose the four or five rows on foot |
+| $00:984F–98D4 | 00184F–0018D4 | 134 | menu.s, draw field and dispatch menu updates |
+| $00:98D5–990E | 0018D5–00190E | 58 | menu.s, draw eight screen actors with shared or individual palettes |
+| $00:990F–9954 | 00190F–001954 | 70 | menu.s, update messages and menu actors |
 | $00:A568–A955 | 002568–002955 | 1,006 | title.s, game-over animation, sprite list, zoom and star positions |
 | $00:A956–AAE0 | 002956–002AE0 | 395 | title.s, title input, save detection, expanding strip and selection |
 | $00:AAE1–AAF6 | 002AE1–002AF6 | 22 | Game Start and Continue lettering |
@@ -123,6 +127,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:C6AE–C6CA | 00C6AE–00C6CA | 29 | arrival.s, find a support card |
 | $01:C6CB–C832 | 00C6CB–00C832 | 360 | status.s, load portrait tiles and colors and draw the four rows |
 | $01:C833–C884 | 00C833–00C884 | 82 | Field portrait positions, tile origins and palette attributes |
+| $01:C885–C986 | 00C885–00C986 | 258 | menu.s, copy palettes, dispatch portrait colors, draw a pose and find a free slot |
 | $01:CB8B–CBB2 | 00CB8B–00CBB2 | 40 | Support card prices |
 | $01:CC0A–CCB3 | 00CC0A–00CCB3 | 170 | text.s, open the window and select its text origin |
 | $01:CCB4–CCC3 | 00CCB4–00CCC3 | 16 | Text origins by bank |
@@ -281,7 +286,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:8FB5–903C | 018FB5–01903C | 136 | Cycle pointers and 17 move cycles |
 | $03:903D–90A5 | 01903D–0190A5 | 105 | Fighter cycle selections |
 | $03:90A6–9157 | 0190A6–019157 | 178 | techniques.s, resolve hero and enemy orders and mark group attacks |
-| $03:92AF–92C9 | 0192AF–0192C9 | 27 | Scenery change flags |
+| $03:9158–91FB | 019158–0191FB | 164 | population.s, draw scenery with anchor or part clipping |
+| $03:91FC–92AE | 0191FC–0192AE | 179 | population.s, load scenery, change or remove objects by story flag |
+| $03:92AF–92CE | 0192AF–0192CE | 32 | 27 scenery change flags and five reserved zero bytes |
+| $03:92CF–9335 | 0192CF–019335 | 103 | population.s, select map and building scenery lists |
+| $03:9336–93F9 | 019336–0193F9 | 196 | population.s, load indoor residents and check visibility |
+| $03:93FA–94A6 | 0193FA–0194A6 | 173 | population.s, load outdoor residents and starting poses |
+| $03:94A7–953D | 0194A7–01953D | 151 | population.s, animate, mirror and draw residents |
 | $03:953E–97C4 | 01953E–0197C4 | 647 | text.s, talk range, collisions, door and ladder contact, search radius |
 | $03:97C5–982E | 0197C5–01982E | 106 | text.s, merchant lookup, stock copy and card attributes |
 | $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |

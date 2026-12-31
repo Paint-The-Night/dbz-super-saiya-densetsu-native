@@ -3410,6 +3410,7 @@ static void test_cave_player(void) {
     for(unsigned i = 0; i < 8+entrance; i++)
       CHECK(step_field_game(&game, (FieldControls){.direction=entrance ? FACE_DOWN : FACE_UP}));
     CHECK(game.objects.map == 2 && game.building == -1 && game.battle.zoneId == 1);
+    CHECK(field_command_menu(&game).window == INDOOR_WINDOW);
     CHECK(game.battle.zone.groups[0] == 1 && game.battle.zone.groups[7] == 4);
     CHECK(player->position.x == cave[entrance].x && player->position.y == cave[entrance].y);
     CHECK(render_field_game(&game, screen));
@@ -3999,8 +4000,16 @@ static void test_field_commands(void) {
   FieldControls down = {.direction=FACE_DOWN}, up = {.direction=FACE_UP};
   FieldControls idle = {.direction=FACE_NONE}, right = {.direction=FACE_RIGHT};
   Battery battery = {0};
-  /* The trainer's room has Talk, Search, Cards and Menu. Walk the
-   * wraparound in both directions and return from both submenus. */
+  CHECK(start_field_game(&game));
+  CHECK(field_command_menu(&game).window == WALK_WINDOW);
+  Arrival kai;
+  CHECK(story_arrival(&kai,1) && select_field_appearance(&game.look,kai.map,-1,NULL,false));
+  CHECK(load_saved_map(&game,kai));
+  CHECK(field_command_menu(&game).window == INDOOR_WINDOW);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.toggleFlight=true}));
+  CHECK(!game.field.player.flying && !game.field.animating);
+
+  /* Wrap in both directions and return from both indoor submenus. */
   CHECK(start_field_game(&game));
   BattlePrompt *p = &game.battle.prompt;
   Arrival door;

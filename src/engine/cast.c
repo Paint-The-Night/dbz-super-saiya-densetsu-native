@@ -49,8 +49,8 @@ bool decode_actor(Actor *actor, const ActorAssets *assets, const uint8_t record[
   /* The first two dispatch paths use the same palette table. */
   unsigned index = record[1];
   if(!(flags & 0x60)) {
-    if(flags & 0x10) index += (0xa356 - 0xa284) / 2;
-    else index = (index & 0x7f) + (0xa398 - 0xa284) / 2;
+    if(flags & 0x10) index += PORTRAIT_ELDER;
+    else index = (index & 0x7f) + PORTRAIT_BALL_1;
   }
   if(index >= ACTOR_PALETTES) return false;
   *actor = (Actor){
