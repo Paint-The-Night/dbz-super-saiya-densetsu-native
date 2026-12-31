@@ -3241,7 +3241,15 @@ static void test_battle_settings(void) {
   RandomStreams before = b->rng;
   CHECK(step_field_game(&game,ok) && b->prompt.step == BATTLE_MENU && render_field_game(&game,screen));
   CHECK(step_field_game(&game,ok) && b->prompt.step == VIEW_STATS && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,down) && b->prompt.cursor == 3);
+  CHECK(step_field_game(&game,ok) && b->prompt.step == VIEW_STATS);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}) && b->prompt.cursor == 0);
+  CHECK(step_field_game(&game,ok) && b->prompt.step == FIGHTER_STATS && render_field_game(&game,screen));
   CHECK(step_field_game(&game,down) && b->prompt.cursor == 1 && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && b->prompt.step == VIEW_STATS && !b->prompt.cursor);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_RIGHT}) && b->prompt.cursor == 1);
+  CHECK(step_field_game(&game,ok) && b->prompt.actor == 1 && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && b->prompt.cursor == 1);
   CHECK(step_field_game(&game,back) && b->prompt.step == BATTLE_MENU);
   CHECK(step_field_game(&game,down) && step_field_game(&game,ok) && b->prompt.step == SET_ORDER);
   CHECK(step_field_game(&game,down) && b->prompt.cursor == 1 && render_field_game(&game,screen));

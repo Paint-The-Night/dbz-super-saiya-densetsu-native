@@ -1,4 +1,5 @@
 #include "engine/battle_screen.h"
+#include "engine/names.h"
 #include "engine/radar.h"
 #include "engine/melee.h"
 #include "engine/ending.h"
@@ -277,6 +278,44 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   uint8_t locked[16];
   if(encode_battle_labels(labels,LOCKED_LABELS) != sizeof locked) return 0;
   memcpy(locked,labels,sizeof locked);
+  /* The status page shares the menu font. Its first three labels
+   * use a length prefix and its technique heading is a text block. */
+  uint8_t statusNames[23], statusBlocks[75] = {0,22,0,0};
+  unsigned nameBytes = 0;
+  for(unsigned i = 0; i < 3; i++) {
+    TextSpan span;
+    if(!encode_name(&span,labels,sizeof labels,status_labels[i])) return 0;
+    unsigned width = span.size+(i == 2 ? 2 : 0);
+    if(nameBytes+1+width > sizeof statusNames) return 0;
+    statusNames[nameBytes++] = width;
+    memcpy(statusNames+nameBytes,labels,span.size);
+    nameBytes += span.size;
+    if(i == 2) {
+      statusNames[nameBytes++] = 0x8d;
+      statusNames[nameBytes++] = 0x8e;
+    }
+  }
+  if(nameBytes != sizeof statusNames) return 0;
+  memset(statusBlocks+4,0x7b,23);
+  statusBlocks[27] = 1;
+  statusBlocks[28] = 6;
+  memcpy(statusBlocks+31,status_headings,sizeof status_headings);
+  statusBlocks[45] = statusBlocks[46] = 3;
+  statusBlocks[65] = 5;
+  put_word(statusBlocks+67,2*(5*32+19));
+  TextSpan heading;
+  if(!encode_name(&heading,statusBlocks+69,6,status_labels[3]) || heading.size != 6) return 0;
+  uint8_t fallen[72] = {6,7};
+  memcpy(fallen+4,fallen_figures,sizeof fallen_figures);
+  fallen[60] = fallen[61] = 1;
+  for(unsigned i = 0; i < 4; i++) put_word(fallen+64+2*i,0x292b | i<<14);
+  uint8_t statRows[2*ALLY_SLOTS], portraitRows[2*ALLY_SLOTS], cursorRows[2*ALLY_SLOTS];
+  for(unsigned slot = 0; slot < ALLY_SLOTS; slot++) {
+    unsigned at = 2*(32*(3+8*(slot/3))+6+8*(slot%3));
+    put_word(statRows+2*slot,at);
+    put_word(portraitRows+2*slot,at+2*(4-32));
+    put_word(cursorRows+2*slot,at+6);
+  }
   uint8_t targetRows[2*ENEMY_SLOTS], enemyRows[2*ENEMY_SLOTS], enemyCards[2*ENEMY_SLOTS];
   uint8_t enemyColumns[ENEMY_SLOTS], enemyOffsets[2*ENEMY_SLOTS];
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
@@ -335,14 +374,18 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x16a9, 0x3e, NULL}, {0x1728, sizeof closing_roles, closing_roles},
     {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
     {HEADER, 64, NULL},
-    {0x8bc1, 0x10, NULL}, {0x93e8, 0x6d, NULL}, {0x9547, 0xb1, NULL},
+    {0x8bc1, 0x10, NULL}, {0x90c4, 0x94, NULL}, {0x9158, sizeof statRows, statRows}, {0x916a, 0x17f, NULL},
+    {0x92e9, sizeof portraitRows, portraitRows}, {0x92fb, 0xa0, NULL},
+    {0x93e8, 0x6d, NULL}, {0x9547, 0xb1, NULL},
     {0x96ad, 0x20, NULL}, {0x97a1, 0x61, NULL}, {0x9802, 0x8a, NULL},
     {0x9cf2, sizeof enemyOffsets, enemyOffsets},
     {0x9dbc, 0x10, NULL}, {0x9df9, sizeof enemyColumns, enemyColumns},
-    {0xa456, 0x39, NULL}, {0xab69, 0x15, NULL}, {0xace5, 0x11, NULL},
+    {0xa456, 0x39, NULL}, {0xa77b, 0x29d, NULL},
+    {0xab69, 0x15, NULL}, {0xace5, 0x11, NULL},
     {0xae52, 0xb7, NULL}, {0xaf09, 0x13, NULL}, {0xaf1c, sizeof targetRows, targetRows},
     {0xaf27, 0x9b, NULL}, {0xafc2, sizeof enemyRows, enemyRows}, {0xafcc, 0xbc, NULL},
     {0xb130, 0x28, NULL}, {0xb317, 0x1c, NULL},
+    {0xbccd, 0x65, NULL}, {0xbd32, sizeof cursorRows, cursorRows}, {0xbd44, 0x40, NULL},
     {0xc129, 0x10d, NULL}, {0xc236, 0x58, NULL},
     {RANKS, sizeof deck.ranks, deck.ranks},
     {0xc535, 0x4f, NULL},
@@ -372,6 +415,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xfca7, sizeof profiles.sizes, profiles.sizes},
     {0xfd79, sizeof profiles.anchors, profiles.anchors},
     {HERO_NAMES, sizeof tables.heroes, tables.heroes},
+    {0x12c11, sizeof statusNames, statusNames},
     {NAME_TABLE, sizeof tables.names, tables.names},
     {0x13214, sizeof roster.stats, roster.stats},
     {0x137d2, sizeof roster.moves, roster.moves},
@@ -382,7 +426,8 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x15812, 0x93, NULL},
     {0x158a5, 0x70, NULL},
     {0x15915, sizeof profiles.groups, profiles.groups},
-    {0x15b03, sizeof settings, settings}, {0x15eb1, sizeof commands, commands},
+    {0x15b03, sizeof settings, settings}, {0x15be3, sizeof statusBlocks, statusBlocks},
+    {0x15e16, sizeof fallen, fallen}, {0x15eb1, sizeof commands, commands},
     {0x15f0c, sizeof scouterTiles, scouterTiles},
     {0x15faf, sizeof locked, locked},
     {0x1850e, sizeof growth.limits, growth.limits},

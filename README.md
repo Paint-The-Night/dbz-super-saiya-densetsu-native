@@ -89,7 +89,7 @@ Manual and Auto. Menu opens three options.
 
 | Menu option | Controls |
 | --- | --- |
-| のうりょく (Stats) | Use Up and Down to view each fighter’s portrait, level, school, HP, Ki and BP. |
+| のうりょく (Stats) | Use the arrows to select a fighter in the party grid. Z opens stats and techniques. Up and Down reveal each move’s Ki cost. X returns to the grid. |
 | ならびかえ (Reorder) | Pick fighters with Z in the order you want. The last fighter fills the remaining slot. Choose はい to apply or いいえ to start again. X undoes a choice. |
 | スピード (Message Speed) | Choose 1 (fastest) through 5 (slowest) with Left and Right. Z saves the setting and X cancels. It currently affects victory and reward messages. |
 
@@ -785,7 +785,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**745,314 bytes come from source.** The build copies 303,262 bytes from
+**747,063 bytes come from source.** The build copies 301,513 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

@@ -1918,6 +1918,36 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
   BattlePrompt *p = &b->prompt;
   bool moved = key->direction != FACE_NONE && key->direction != b->held;
   b->held = key->direction;
+  if(p->step == VIEW_STATS || p->step == FIGHTER_STATS) {
+    p->age++;
+    if(key->leave) {
+      if(p->step == FIGHTER_STATS) *p = (BattlePrompt){.step=VIEW_STATS,.cursor=p->actor};
+      else *p = (BattlePrompt){.step=BATTLE_MENU};
+      return true;
+    }
+    if(key->interact) {
+      if(p->step == VIEW_STATS) {
+        if(!b->encounter.heroes[p->cursor].active) return true;
+        *p = (BattlePrompt){.step=FIGHTER_STATS,.actor=p->cursor};
+      } else *p = (BattlePrompt){.step=BATTLE_MENU};
+      game->soundCue = CUE_CONFIRM;
+      return true;
+    }
+    if(!moved) return true;
+    bool vertical = key->direction == FACE_UP || key->direction == FACE_DOWN;
+    if(p->step == VIEW_STATS) {
+      p->cursor = status_neighbor(p->cursor,vertical,key->direction == FACE_UP || key->direction == FACE_LEFT);
+    } else {
+      if(!vertical) return true;
+      const MoveList *moves = &b->rules.moves[b->encounter.heroes[p->actor].type];
+      unsigned rows = 0;
+      while(technique_index(moves,rows)) rows++;
+      if(rows < 2) return true;
+      p->cursor = (p->cursor+(key->direction == FACE_UP ? rows-1 : 1))%rows;
+    }
+    game->soundCue = CUE_MOVE;
+    return true;
+  }
   if(key->leave) {
     if(p->step == BATTLE_MENU) *p = (BattlePrompt){.step=BATTLE_OPTIONS,.cursor=3};
     else if(p->step == SET_ORDER && p->chosen) p->cursor = p->order[--p->chosen];
@@ -1935,7 +1965,7 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
   bool horizontal = p->step == SET_SPEED;
   bool backwards = key->direction == (horizontal ? FACE_LEFT : FACE_UP);
   if(moved && (backwards || key->direction == (horizontal ? FACE_RIGHT : FACE_DOWN))) {
-    if(p->step == SET_ORDER || p->step == VIEW_STATS)
+    if(p->step == SET_ORDER)
       p->cursor = next_member(&b->encounter,p,p->cursor,backwards);
     else {
       unsigned count = horizontal ? 5 : p->step == BATTLE_MENU ? 3 : 2;
@@ -1951,8 +1981,7 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
       *p = (BattlePrompt){.step=p->cursor ? SET_ORDER : VIEW_STATS};
       p->cursor = next_member(&b->encounter,p,ALLY_SLOTS-1,false);
     }
-  } else if(p->step == VIEW_STATS) *p = (BattlePrompt){.step=BATTLE_MENU};
-  else if(p->step == SET_SPEED) {
+  } else if(p->step == SET_SPEED) {
     game->messageSpeed = p->cursor;
     *p = (BattlePrompt){.step=BATTLE_MENU,.cursor=2};
   } else if(p->step == SET_ORDER) {

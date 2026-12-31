@@ -3253,9 +3253,8 @@ The Japanese opening menu is available on standard Earth flight
 encounters with up to three allies. Encounters that start with compact
 commands still use those controls.
 
-* のうりょく shows the selected fighter using the portable portrait
-  and combat stats panel. Up and Down cycle through active slots.
-  The full status pages called by $03:9AE8 remain to be recovered.
+* のうりょく opens the party grid. Z selects a fighter, X backs up
+  one page and Z on the detail page returns to the submenu.
 * ならびかえ builds an ordered list without modifying the roster.
   $01:9547 stages one 32-byte fighter record. $01:93E8 appends the
   last fighter automatically. At confirmation, X undoes that pair
@@ -3276,8 +3275,35 @@ The CPU tests compare six whole tile maps for the command labels,
 including the version without Run. They check all three script choices,
 all five initial and saved speeds, and 45 party orders across one to
 nine fighters. The order comparison stops before the original name
-redraw and guest cleanup. Frame timing of the submenu transitions,
-status layout and the complete audio sequence remain unverified.
+redraw and guest cleanup. Frame timing of the submenu transitions
+and the complete audio sequence remain unverified.
+
+### Party and fighter status
+
+Script 8 selects page $0F through $02:E39A. The page dispatcher at
+$01:A4EB calls $01:A77B to draw the dividers and headings. $01:90D4
+fills in level, HP, Ki and BP. The three rows and three columns wrap
+independently at $01:BD44. The cursor can visit an empty slot, but
+only an occupied one opens a fighter page. $01:92B6 substitutes a
+zeroed display and a flipped four-tile marker for a fallen fighter.
+
+$01:A808 adds speed, total experience and the amount still needed
+to level up. Both experience values use seven digits. The next
+threshold comes from the following growth row. At the level cap
+and for fixed-stat recruits the remaining amount is zero.
+$01:A976 adds the name by party identity. $01:A9D0 draws the school
+symbol and portrait, and lists the current form’s techniques.
+$03:86F3 maps a zero move to たたかえません (cannot fight).
+The Ki display uses the selected move’s base cost.
+
+The CPU comparison checks 36 directional moves and 1,172 complete
+32-by-32 text maps. Nine maps cover party sizes one through nine,
+including fallen fighters. Another 1,163 cover the normal growth
+levels and visible move selections, rotating through all nine slots.
+These tests compare the text layer. The portable player composites
+portraits separately and restores the grid behind vacant cells.
+Portrait transfer timing, temporary condition icons and special
+story substitutions still need scene comparisons.
 
 ### Enemy status
 

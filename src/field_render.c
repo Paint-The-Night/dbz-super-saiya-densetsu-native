@@ -1197,7 +1197,7 @@ static bool draw_settings(TextPage *page, const Encounter *battle, const BattleP
   draw_window(page,10,21,9,8,false);
   if(!draw_battle_labels(page,MENU_LABELS)) return false;
   unsigned choice = p->step == BATTLE_MENU ? p->cursor :
-                    p->step == SET_SPEED ? 2 : p->step == VIEW_STATS ? 0 : 1;
+                    p->step == SET_SPEED ? 2 : 1;
   page->tiles[23+choice*2][11] = p->step == BATTLE_MENU ? 0x2927+blink : 0x2927;
   if(p->step == SET_SPEED) {
     draw_window(page,17,21,13,8,false);
@@ -1235,6 +1235,67 @@ static bool draw_settings(TextPage *page, const Encounter *battle, const BattleP
   return true;
 }
 
+static void paint_command_page(const FieldGame *game, FieldScreen screen, const BattleImage *image,
+                               const TextPage *page, unsigned height) {
+  paint_panel(screen,image,0,0,BATTLE_WIDTH,height);
+  memset(screen[0],0,sizeof screen[0]);
+  for(unsigned y = 16; y < FIELD_HEIGHT; y++) {
+    uint8_t pixels[FIELD_WIDTH];
+    draw_text_row(pixels,&game->font,page,y);
+    for(unsigned x = 0; x < FIELD_WIDTH; x++) {
+      unsigned palette = (page->tiles[y/8][x/8]>>10)&7;
+      if(pixels[x]) color_pixel(screen[y][x],text_colors[palette][pixels[x]]);
+      else if(y >= height) color_pixel(screen[y][x],text_colors[7][3]);
+    }
+  }
+}
+
+static bool stats_portrait(BattleImage *image, const Hero *hero, unsigned x, unsigned y) {
+  Portrait portrait;
+  if(!load_portrait(&portrait,hero->type)) return false;
+  draw_portrait(image,&portrait,x*8,y*8);
+  return true;
+}
+
+static bool render_stats(const FieldGame *game, FieldScreen screen) {
+  const FieldBattle *b = &game->battle;
+  const BattlePrompt *p = &b->prompt;
+  const Encounter *fight = &b->encounter;
+  BattleImage image = b->backdrop;
+  TextPage page = {0};
+  box(&image,0,SKY_ROWS*8,BATTLE_WIDTH,BATTLE_HEIGHT-SKY_ROWS*8,text_colors[7][3]);
+  unsigned arrow = 0x2927+(p->age/8)%2;
+  if(p->step == VIEW_STATS) {
+    draw_window(&page,2,2,28,25,false);
+    TextPage frame = page;
+    status_grid_frame(&frame);
+    if(!party_status_tiles(&page,fight->heroes)) return false;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      unsigned x = 10+8*(i%3), y = 2+8*(i/3);
+      if(fight->heroes[i].active) {
+        if(!stats_portrait(&image,&fight->heroes[i],x,y)) return false;
+      } else {
+        /* The portable background has no portrait layer behind vacant cells. */
+        for(unsigned row = y; row < y+4; row++)
+          memcpy(&page.tiles[row][x],&frame.tiles[row][x],4*sizeof(uint16_t));
+      }
+    }
+    page.tiles[3+8*(p->cursor/3)][9+8*(p->cursor%3)] = arrow;
+  } else {
+    const Hero *hero = &fight->heroes[p->actor];
+    draw_window(&page,2,2,12,18,false);
+    draw_window(&page,15,2,11,6,false);
+    draw_window(&page,15,8,15,4,false);
+    draw_window(&page,15,12,15,17,false);
+    if(!fighter_status_tiles(&page,hero,b->rules.growth,&b->rules.moves[hero->type],
+                             b->rules.types[hero->type].school,p->cursor) ||
+       !stats_portrait(&image,hero,6,22)) return false;
+    page.tiles[14+2*p->cursor][16] = arrow;
+  }
+  paint_command_page(game,screen,&image,&page,BATTLE_HEIGHT);
+  return true;
+}
+
 static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const BattlePrompt *p = &b->prompt;
@@ -1245,7 +1306,7 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   draw_window(&page,2,2,28,8,false);
   bool settings = p->step >= BATTLE_MENU;
   bool order = p->step == SET_ORDER || p->step == CONFIRM_ORDER;
-  bool detail = p->step == VIEW_STATS || (!settings && p->step != BATTLE_OPTIONS && p->step != FIGHT_MODE);
+  bool detail = !settings && p->step != BATTLE_OPTIONS && p->step != FIGHT_MODE;
   bool sliding = p->step == SLIDE_HAND;
   bool changing = sliding && p->age >= p->slideEnd;
   if(changing && fight->phase == TAKING_TURNS) {
@@ -1259,7 +1320,6 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   bool technique = p->step == PICK_TECHNIQUE || techniqueTarget;
   bool effect = p->step == CARD_EFFECT || p->step == PICK_TARGET || technique;
   unsigned selected = fight->menu.step == CHOOSE_HERO ? fight->menu.cursor : fight->menu.hero;
-  if(p->step == VIEW_STATS) selected = p->cursor;
   unsigned panel = sliding ? p->actor : selected;
   if(sliding && !changing) selected = panel;
   unsigned blink = ((p->age+1)/8)%2;
@@ -1277,8 +1337,7 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
       stat_value(&page,21,row,hero->power);
     } else {
       if(i == selected) {
-        if(p->step == VIEW_STATS) page.tiles[row][3] = 0x2927+blink;
-        else if(techniqueTarget) page.tiles[row][3] = 0x2927;
+        if(techniqueTarget) page.tiles[row][3] = 0x2927;
         else if(sliding) page.tiles[row][3] = changing ? 0x2928 : 0x2927;
         else page.tiles[row][3] = p->step != PICK_FIGHTER || (p->delay && p->delay <= 9) ? 0x2928 : 0x2927+blink;
       } else if(fight->round.allies[i].state == READY_TO_ACT && i != panel)
@@ -1343,17 +1402,7 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     if(!dialogue_insert(&span,&name,0x2000 | id) || !write_card_name(&page,16,8,span)) return false;
   }
   if(p->step == PICK_TARGET && !draw_target_list(&page,fight,fight->menu.cursor,p->delay ? p->age+p->delay-11 : p->age,false)) return false;
-  paint_panel(screen,&sky,0,0,BATTLE_WIDTH,SKY_ROWS*8);
-  memset(screen[0],0,sizeof screen[0]);
-  for(unsigned y = 16; y < FIELD_HEIGHT; y++) {
-    uint8_t pixels[FIELD_WIDTH];
-    draw_text_row(pixels,&game->font,&page,y);
-    for(unsigned x = 0; x < FIELD_WIDTH; x++) {
-      unsigned palette = (page.tiles[y/8][x/8]>>10)&7;
-      if(pixels[x]) color_pixel(screen[y][x],text_colors[palette][pixels[x]]);
-      else if(y >= SKY_ROWS*8) color_pixel(screen[y][x],text_colors[7][3]);
-    }
-  }
+  paint_command_page(game,screen,&sky,&page,SKY_ROWS*8);
   return true;
 }
 
@@ -1463,6 +1512,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(!entering && game->battle.encounter.phase != NO_BATTLE) {
     if(game->battle.enemyInfo) return render_enemy_info(game,screen);
     if(game->battle.scan.card) return render_field_battle(game,screen);
+    if(game->battle.prompt.step == VIEW_STATS || game->battle.prompt.step == FIGHTER_STATS)
+      return render_stats(game,screen);
     if(game->battle.prompt.step) return render_battle_prompt(game,screen);
     if(game->bag.mode == BAG_CLOSED) return render_field_battle(game, screen);
     BattleImage sky = game->battle.backdrop;

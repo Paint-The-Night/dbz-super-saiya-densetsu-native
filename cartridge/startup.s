@@ -407,6 +407,7 @@ uploadFrame:
     .word reset, $ffff
 
 .include "hand.s"
+.include "status.s"
 .include "radar.s"
 .include "recovery.s"
 .include "porunga.s"

@@ -1,6 +1,6 @@
 #ifndef ENGINE_BATTLE_SCREEN_H
 #define ENGINE_BATTLE_SCREEN_H
-#include "battle.h"
+#include "progression.h"
 #include "text.h"
 
 enum { SKY_TILES = 439, SKY_ROWS = 22 };
@@ -42,6 +42,13 @@ bool draw_arrival_window(uint8_t screen[][256][3], const TextFont *font,
 typedef enum { MAIN_LABELS, FIGHT_LABELS, MENU_LABELS, SPEED_LABELS, ORDER_LABELS, LOCKED_LABELS } BattleLabels;
 unsigned encode_battle_labels(uint8_t out[31], BattleLabels labels);
 bool draw_battle_labels(TextPage *page, BattleLabels labels);
+extern const char *const status_labels[4];
+void status_grid_frame(TextPage *page);
+extern const uint8_t status_headings[7][2], fallen_figures[8][7];
+unsigned status_neighbor(unsigned slot, bool vertical, bool backwards);
+bool party_status_tiles(TextPage *page, const Hero heroes[ALLY_SLOTS]);
+bool fighter_status_tiles(TextPage *page, const Hero *hero, const GrowthPath *growth,
+                          const MoveList *moves, unsigned school, unsigned selected);
 bool enemy_target_tiles(TextPage *page, const EnemyParty *party, unsigned scouter);
 bool enemy_status_tiles(TextPage *page, const EnemyParty *party, unsigned scouter, bool laterRound);
 bool battle_card_tiles(uint16_t tiles[6][4], BattleCard card);

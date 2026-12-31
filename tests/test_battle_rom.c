@@ -51,7 +51,9 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
     scanDma[address-0x4330] = value;
   else if((entry == 0x01e70d || entry == 0x01af27 || entry == 0x01ae52 ||
            entry == 0x01ace5 || entry == 0x01acee || entry == 0x01acf2 ||
-           entry == 0x01a65a || entry == 0x01a63c || entry == 0x01b28f) && address >= 0x7e3000 && address < 0x7e3800)
+           entry == 0x01a65a || entry == 0x01a63c || entry == 0x01b28f ||
+           entry == 0x01a77b || entry == 0x0190d4 || entry == 0x019245 ||
+           entry == 0x01a808 || entry == 0x01a976 || entry == 0x01a999 || entry == 0x01a9d0) && address >= 0x7e3000 && address < 0x7e3800)
     ram[address & 65535] = value;
   else if(address == 0x7e3132 || address == 0x7e3133) ram[address & 65535] = value;
   else if(address >= 0x7e3a00 && address <= 0x7e3b20) ram[address & 65535] = value;
@@ -87,6 +89,8 @@ static void run_with_x(unsigned routine, uint16_t x) {
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x01a77b && pc == 0x01a7ac) return; /* Before the background transfer. */
+    if(entry == 0x01a999 && pc == 0x01a9a8) return; /* Cost written. */
     if(entry == 0x019547 && pc == 0x019589) return; /* Record copied, before name redraw. */
     if(entry == 0x019430 && pc == 0x019444) return; /* Order applied, before guest cleanup. */
     if(entry == 0x0196ad && pc == 0x01bead) return;
@@ -94,7 +98,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
       inspectCue = cpu.a & 255;
       return;
     }
-    if((entry == 0x05ac26 || entry == 0x05acde || entry == 0x05a056 || entry == 0x05a0c6) &&
+    if((entry == 0x01bd44 || entry == 0x05ac26 || entry == 0x05acde || entry == 0x05a056 || entry == 0x05a0c6) &&
        cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
     if(entry == 0x059f07 && (pc == 0x059fa8 || pc == 0x05a056 || pc == 0x05a0c6)) return;
     if(entry == 0x05860a) {
@@ -3640,6 +3644,91 @@ static void test_encounter_limits(void) {
     }
 }
 
+static void store_stats(unsigned slot, const Hero *hero) {
+  unsigned at = 0xb00+32*slot;
+  ram[at] = hero_available(hero) ? 0xc0 : 0x80;
+  ram[at+1] = hero->type;
+  ram[at+2] = hero->level;
+  put24(at+3,hero->hp);
+  put24(at+5,hero->ki);
+  put24(at+7,hero->power);
+  put24(at+10,hero->maxHp);
+  put24(at+12,hero->maxKi);
+  ram[at+14] = hero->rating;
+  put24(at+15,hero->experience);
+  ram[at+27] = check.assets.types[hero->type].school;
+  ram[at+28] = hero->path;
+}
+
+static void check_status_page(const TextPage *page) {
+  for(unsigned y = 0; y < TEXT_ROWS; y++)
+    for(unsigned x = 0; x < TEXT_COLUMNS; x++) {
+      unsigned at = 0x3000+2*(y*TEXT_COLUMNS+x);
+      CHECK(page->tiles[y][x] == ram[at]+256*ram[at+1]);
+    }
+}
+
+static void test_stats(void) {
+  for(unsigned slot = 0; slot < ALLY_SLOTS; slot++)
+    for(unsigned key = 0; key < 4; key++) {
+      memset(ram,0,sizeof ram);
+      ram[0xd62] = slot%3;
+      ram[0xd63] = slot/3;
+      ram[0x48] = 1u<<key;
+      run(0x01bd44);
+      CHECK(status_neighbor(slot,key >= 2,key%2) == ram[0xd62]+3u*ram[0xd63]);
+    }
+  for(unsigned count = 1; count <= ALLY_SLOTS; count++) {
+    Hero heroes[ALLY_SLOTS] = {0};
+    memset(ram,0,sizeof ram);
+    ram[0x61] = 1;
+    ram[0x1bb] = count;
+    for(unsigned i = 0; i < count; i++) {
+      heroes[i] = (Hero){.active=true,.path=i,.type=standard_growth[i].heroType,
+        .hp=i%3 ? 444+i : 0,.maxHp=1200,.ki=i*11,.maxKi=112,.power=400000+i,.level=21};
+      store_stats(i,&heroes[i]);
+    }
+    run(0x01a77b);
+    run(0x0190d4);
+    /* $01:9245 fills the trailing portrait spaces. */
+    if(count < ALLY_SLOTS) run(0x019245);
+    TextPage page = {0};
+    CHECK(party_status_tiles(&page,heroes));
+    check_status_page(&page);
+  }
+  for(unsigned path = 0; path < PATH_GUEST; path++) {
+    const GrowthPath *growth = &standard_growth[path];
+    unsigned minimum = growth->minimum ? growth->minimum : 1;
+    unsigned maximum = growth->fixedStats ? minimum : growth->maximum;
+    for(unsigned level = minimum; level <= maximum; level++) {
+      Hero hero = {.active=true,.type=growth->heroType,.path=path,.level=level,.rating=level%9,
+                   .hp=43,.maxHp=198,.ki=level%2 ? 0 : 56,.maxKi=87,.power=500+level,
+                   .experience=growth->levels[level-1].experience};
+      memset(ram,0,sizeof ram);
+      ram[0x61] = 1;
+      unsigned slot = (level+path)%ALLY_SLOTS;
+      ram[0x1bb] = slot+1;
+      ram[0xd62] = slot%3;
+      ram[0xd63] = slot/3;
+      ram[0xd68] = 3;
+      store_stats(slot,&hero);
+      const MoveList *moves = &check.assets.moves[hero.type];
+      ram[0xd66] = 16;
+      run(0x01a808);
+      run(0x01a976);
+      for(unsigned row = 0; !row || technique_index(moves,row); row++) {
+        ram[0xd62] = row;
+        run(0x01a999);
+        if(!row) run(0x01a9d0);
+        TextPage page = {0};
+        CHECK(fighter_status_tiles(&page,&hero,standard_growth,moves,
+                                   check.assets.types[hero.type].school,row));
+        check_status_page(&page);
+      }
+    }
+  }
+}
+
 static void test_party_order(void) {
   for(unsigned count = 1; count <= ALLY_SLOTS; count++)
     for(unsigned firstSlot = 0; firstSlot < count; firstSlot++) {
@@ -4171,6 +4260,7 @@ int main(int argc, char **argv) {
   test_ending_cast();
   test_battery();
   test_encounter_limits();
+  test_stats();
   test_party_order();
   test_battle_labels();
   test_enemy_status();

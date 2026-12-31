@@ -421,7 +421,7 @@ static void enemy_health_bar(uint16_t *tiles, const Enemy *enemy) {
   }
 }
 
-static bool enemy_number(TextPage *page, unsigned x, unsigned y, unsigned value) {
+static bool status_number(TextPage *page, unsigned x, unsigned y, unsigned value) {
   uint8_t digits[8];
   return write_card_name(page,x,y,amount_text(digits,value));
 }
@@ -464,12 +464,144 @@ bool draw_battle_labels(TextPage *page, BattleLabels labels) {
   return true;
 }
 
+/* $01:90D4 and $01:A808 share the same block of per-fighter figures. */
+const char *const status_labels[4] = {"スピード","つぎの  まで あと","しょうひ","ひっさつわざ"};
+const uint8_t status_headings[7][2] = {
+  {0xee,0xef},{1,1},{0x8a,0x8b},{1,1},{1,1},{0x8d,0x8e},{0x8c,0x8b}
+};
+const uint8_t fallen_figures[8][7] = {
+  {128,128,1,1,0,0,0},{1,1,1,1,0,0,0},{128,128,128,128,0,0,0},
+  {143,128,128,128,128,1,1},{1,1,1,1,1,1,1},{128,128,128,143,128,128,128},
+  {1,1,1,1,1,1,1},{128,128,128,128,128,128,128}
+};
+
+static void status_header(TextPage *page, unsigned y) {
+  for(unsigned i = 0; i < 7; i++)
+    for(unsigned j = 0; j < 2; j++) page->tiles[y+i][3+j] = 0x2400+status_headings[i][j];
+}
+
+static void status_digits(TextPage *page, unsigned x, unsigned y, unsigned value, unsigned width) {
+  uint8_t digits[8];
+  amount_text(digits,value);
+  for(unsigned i = 0; i < width; i++) page->tiles[y][x+i] = 0x2400+digits[8-width+i];
+}
+
+static void portrait_space(TextPage *page, unsigned x, unsigned y) {
+  for(unsigned i = 0; i < 4; i++)
+    for(unsigned j = 0; j < 4; j++) page->tiles[y+i][x+j] = 0x2400;
+}
+
+static bool status_values(TextPage *page, unsigned x, unsigned y, const Hero *hero) {
+  status_digits(page,x,y,hero->level,2);
+  page->tiles[y+3][x] = 0x248f;
+  uint8_t digits[8];
+  TextSpan ki = amount_text(digits,hero->ki);
+  if(!write_card_name(page,x,y+5,ki)) return false;
+  page->tiles[y+5][x+ki.size] = 0x248f;
+  return status_number(page,x,y+2,hero->hp) &&
+         status_number(page,x+1,y+3,hero->maxHp) &&
+         (!hero->maxKi || status_number(page,x+ki.size+1,y+5,hero->maxKi)) &&
+         (!hero->power || status_number(page,x,y+6,hero->power));
+}
+
+/* $01:BD44 wraps rows and columns independently, including empty slots. */
+unsigned status_neighbor(unsigned slot, bool vertical, bool backwards) {
+  unsigned row = slot/3, column = slot%3, delta = backwards ? 2 : 1;
+  if(vertical) row = (row+delta)%3;
+  else column = (column+delta)%3;
+  return row*3+column;
+}
+
+void status_grid_frame(TextPage *page) {
+  for(unsigned y = 27; y < TEXT_ROWS; y++)
+    for(unsigned x = 0; x < TEXT_COLUMNS; x++) page->tiles[y][x] = 0x3d40;
+  for(unsigned y = 10; y <= 18; y += 8)
+    for(unsigned x = 3; x < 29; x++) page->tiles[y][x] = 0x2525;
+  for(unsigned y = 3; y < 26; y++)
+    page->tiles[y][13] = page->tiles[y][21] = 0x247b;
+  for(unsigned y = 3; y <= 19; y += 8) status_header(page,y);
+}
+
+bool party_status_tiles(TextPage *page, const Hero heroes[ALLY_SLOTS]) {
+  status_grid_frame(page);
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    unsigned x = 6+8*(i%3), y = 3+8*(i/3);
+    const Hero *hero = &heroes[i];
+    if(hero_available(hero) && !status_values(page,x,y,hero)) return false;
+    portrait_space(page,x+4,y-1);
+    if(hero->active && !hero_available(hero)) {
+      for(unsigned r = 0; r < 8; r++)
+        for(unsigned c = 0; c < 7; c++)
+          page->tiles[y+r][x+c] = 0x2400+fallen_figures[r][c];
+      for(unsigned j = 0; j < 4; j++)
+        page->tiles[y+j/2][x+5+j%2] = 0x292b | j<<14;
+    }
+  }
+  return true;
+}
+
+static bool status_text(TextPage *page, unsigned x, unsigned y, const char *text) {
+  NameBuffer storage;
+  TextSpan span;
+  return encode_name(&span,storage.glyphs,sizeof storage.glyphs,text) &&
+         write_card_name(page,x,y,span);
+}
+
+/* $01:A808 prints total XP and XP remaining as seven fixed digits. */
+bool fighter_status_tiles(TextPage *page, const Hero *hero, const GrowthPath *growth,
+                          const MoveList *moves, unsigned school, unsigned selected) {
+  if(!hero->active || hero->path >= GROWTH_PATHS || school >= 8) return false;
+  status_header(page,3);
+  if(hero_available(hero) && !status_values(page,6,3,hero)) return false;
+  portrait_space(page,6,22);
+  if(!status_text(page,3,12,status_labels[0]) || !status_text(page,3,16,status_labels[1]) ||
+     !status_text(page,16,10,status_labels[2]) || !status_text(page,19,5,status_labels[3])) return false;
+  TextSpan owner;
+  NameBuffer nameGlyphs;
+  if(!encode_name(&owner,nameGlyphs.glyphs,sizeof nameGlyphs.glyphs,fighter_names[hero->path]) ||
+     !write_card_name(page,16,4,owner)) return false;
+  page->tiles[4][16+owner.size] = 0x241c; /* の */
+  page->tiles[16][6] = 0x24ee;
+  page->tiles[16][7] = 0x24ef;
+  page->tiles[14][3] = 0x24eb;
+  page->tiles[14][4] = 0x250e;
+  page->tiles[10][20] = 0x248d;
+  page->tiles[10][21] = 0x248e;
+  status_digits(page,8,12,hero->rating,2);
+  status_digits(page,6,14,hero->experience,7);
+  const Level *next = hero_level(growth,hero->path,hero->level+1);
+  unsigned left = next && !growth[hero->path].fixedStats ? next->experience-hero->experience : 0;
+  status_digits(page,6,18,left,7);
+  page->tiles[26][6] = 0x2d17;
+  page->tiles[26][9] = 0x2c95;
+  page->tiles[27][6] = 0x2ca2;
+  page->tiles[27][9] = 0x2d18;
+  const SuitSymbol *symbol = &suit_symbols[school];
+  for(unsigned j = 0; j < 4; j++)
+    page->tiles[26+j/2][7+j%2] = 0x2000 | symbol->palette<<10 | symbol->tiles[j];
+  status_digits(page,26,10,0,3);
+  /* $03:86F3 maps a zero technique to たたかえません. */
+  if(!technique_index(moves,0))
+    return status_text(page,17,14,technique_names[technique_name_index[0x44]]);
+  for(unsigned row = 0; row < MAX_MOVES-1; row++) {
+    unsigned index = technique_index(moves,row);
+    if(!index) break;
+    BattleMove move = moves->entries[index];
+    NameBuffer name;
+    TextSpan span;
+    if(!dialogue_insert(&span,&name,0x2000 | move.id) ||
+       !write_card_name(page,17,14+2*row,span)) return false;
+    if(row == selected) status_digits(page,26,10,move.kiCost,3);
+  }
+  return true;
+}
+
 static bool enemy_row(TextPage *page, const Enemy *enemy, unsigned x, unsigned y, bool stats) {
   NameBuffer name;
   TextSpan span;
   if(!dialogue_insert(&span,&name,0x8000|enemy->type) ||
      !write_card_name(page,x,y,span)) return false;
-  if(stats) return enemy_number(page,x+8,y,enemy->hp);
+  if(stats) return status_number(page,x+8,y,enemy->hp);
   enemy_health_bar(&page->tiles[y][x+8],enemy);
   return true;
 }
@@ -506,8 +638,8 @@ bool enemy_status_tiles(TextPage *page, const EnemyParty *party, unsigned scoute
     if(!enemy->present) continue;
     unsigned row = 4+2*column;
     if(!enemy_row(page,enemy,4,row,stats)) return false;
-    if(stats && !enemy_number(page,17,row,enemy->ki)) return false;
-    if(enemy->power && !enemy_number(page,21,row,enemy->power)) return false;
+    if(stats && !status_number(page,17,row,enemy->ki)) return false;
+    if(enemy->power && !status_number(page,21,row,enemy->power)) return false;
     if(cards) {
       uint16_t tiles[6][4];
       if(!battle_card_tiles(tiles,enemy->card)) return false;
