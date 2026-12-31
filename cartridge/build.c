@@ -707,7 +707,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xf3cd8, sizeof transformed, transformed}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
-  Section sections[FIXED_COUNT + FILL_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS + MENU_SECTIONS + EFFECT_MAP_SECTIONS];
+  Section sections[FIXED_COUNT + FILL_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS + MENU_SECTIONS + EFFECT_MAP_SECTIONS + TRAINING_MOTION_SECTIONS];
   memcpy(sections, fixed, sizeof fixed);
   size_t artCount = pack_sprite_sections(sections+FIXED_COUNT);
   if(!artCount) {
@@ -802,6 +802,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     return 0;
   }
   artCount += EFFECT_MAP_SECTIONS;
+  if(!pack_training_motion(sections+FIXED_COUNT+artCount)) {
+    fprintf(stderr,"Cannot encode training motions\n");
+    return 0;
+  }
+  artCount += TRAINING_MOTION_SECTIONS;
   size_t filled = 0;
   for(unsigned i = 0; i < FILL_COUNT; i++) {
     size_t length = padding[i].end-padding[i].start;

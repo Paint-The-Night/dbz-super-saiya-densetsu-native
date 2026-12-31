@@ -1,3 +1,4 @@
+#include "training_motion.h"
 #include "melee.h"
 #include "flyers.h"
 #include "battle_screen.h"
@@ -3354,72 +3355,61 @@ static void draw_bubbles(uint8_t screen[][256][3], unsigned age, bool high) {
   }
 }
 
-static bool high_jump(uint8_t screen[][256][3], const LandingTiles *tiles, unsigned fighter, unsigned tick) {
-  unsigned pose = 23, height = 0;
-  int x = 128, y = 113;
-  if(tick >= 118) pose = 5;
-  if(tick >= 130) { pose = 10; y = 115; }
-  if(tick >= 142) {
-    unsigned rise = tick-142;
-    if(rise > 14) rise = 14;
-    pose = 8;
-    y = 108-9*rise/4;
-    height = (tick >= 145)+(tick >= 148)+(tick >= 152)+(tick >= 155);
+/* Display frames include pauses for card and sprite transfers. Translate
+ * those frames into the actor's own update clock on King Kai's planet. */
+static unsigned jump_update(unsigned tick, bool pressed, bool high) {
+  if(pressed) {
+    if(tick < 140) return 0;
+    if(tick < 151) return 10;
+    if(tick < 168) {
+      unsigned rise = tick-151-(tick >= (high ? 156u : 155u));
+      return 20+(rise > 14 ? 14 : rise);
+    }
+    if(tick < 180) return 35;
+    if(tick < 191) return 45;
+    if(tick >= 219) return 58;
+    unsigned shake = tick-191+(high && tick == 192)-(tick >= (high ? 210u : 209u));
+    return shake ? 54+shake : 55;
   }
-  if(tick >= 159) { pose = 10; y = 81; }
-  if(tick >= 170) {
-    unsigned distance = tick-169-(tick >= 176);
-    if(distance > 16) distance = 16;
-    pose = 17;
-    x += 3*distance;
-    y = 81-(3*distance+1)/2;
+  if(high) {
+    if(tick < 130) return 0;
+    if(tick < 142) return 10;
+    if(tick < 159) return tick < 157 ? 20+tick-142 : 34;
+    if(tick < 170) return 35;
+    return 45+tick-170-(tick >= 176);
   }
-  ground_shadow(screen,tiles,fighter,false,false,x,height);
-  return paint_pose(screen,fighter,pose,x,y,false,false,false,15);
+  if(tick < 129) return 0;
+  if(tick < 141) return 10;
+  if(tick < 153) return 20;
+  if(tick < 177) return 30+tick-153-(tick >= 166)-(tick >= 176);
+  if(tick < 188) return 52;
+  if(tick < 197) return tick < 196 ? 62+tick-188 : 69;
+  return 70;
+}
+
+static unsigned jump_shadow(unsigned tick, bool pressed, bool high) {
+  if(pressed) return (tick >= 154)+(tick >= 158)+(tick >= 162)+(tick >= 165);
+  if(high) return (tick >= 145)+(tick >= 148)+(tick >= 152)+(tick >= 155);
+  if(tick < 177) return (tick >= 157)+(tick >= 163)+(tick >= 169)+(tick >= 174);
+  return (tick < 189)+(tick < 190)+(tick < 192)+(tick < 194);
 }
 
 static bool gravity_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
                          unsigned fighter, unsigned tick, bool pressed, bool high) {
-  unsigned pose = 23, height = 0;
-  int x = 128, y = 113;
-  if(!pressed) {
-    if(tick >= 118) pose = 5;
-    if(tick >= 129 && tick < 141) { pose = 8; y = 111; }
-    if(tick >= 141 && tick < 153) { pose = 10; y = 115; }
-    if(tick >= 153 && tick < 177) {
-      unsigned rise = tick-153-(tick >= 166)-(tick >= 176);
-      pose = 11;
-      y = 111-3*rise/2;
-      height = (tick >= 157)+(tick >= 163)+(tick >= 169)+(tick >= 174);
-    }
-    if(tick >= 177) x = 124;
-    if(tick >= 177 && tick < 197) {
-      pose = 17;
-      unsigned drop = tick <= 187 ? 0 : tick < 195 ? tick-187 : 8;
-      y = 79+9*drop/2;
-      height = (tick < 189)+(tick < 190)+(tick < 192)+(tick < 194);
-    }
-  } else {
-    if(tick >= 128) pose = 5;
-    if(tick >= 140) { pose = 10; y = 115; }
-    if(tick >= 151) {
-      unsigned rise = tick-151-(tick >= (high ? 156u : 155u));
-      if(rise > 14) rise = 14;
-      pose = 8;
-      y = 108-9*rise/4;
-      height = (tick >= 154)+(tick >= 158)+(tick >= 162)+(tick >= 165);
-    }
-    if(tick >= 168) { pose = 10; y = 81; }
-    if(tick >= 180) pose = 17;
-    if(tick >= 191) {
-      static const unsigned tremble[] = {0,0,1,2,2,2,1,0};
-      pose = 3;
-      unsigned hold = high ? 210 : 209;
-      y = tick < 219 ? 79-tremble[(tick-191+(high && tick == 192)-(tick >= hold))%8] : 77;
-    }
+  TrainingActor actor;
+  unsigned action = pressed ? 0x71 : high ? 0x70 : 0x72;
+  if(!start_training_motion(&actor,action,pressed ? 2 : 3,false)) return false;
+  actor.pose = 23;
+  if(tick >= (pressed ? 128u : 118u)) {
+    unsigned update = jump_update(tick,pressed,high);
+    for(unsigned i = 0; i <= update; i++)
+      if(!step_training_motion(&actor)) break;
   }
-  ground_shadow(screen,tiles,fighter,false,false,x,height);
-  return paint_pose(screen,fighter,pose,x,y,false,false,false,15);
+  int x = actor.x256/256, y = actor.y256/256;
+  /* Pose origins differ from the shadow anchor. */
+  y += actor.pose == 8 ? -1 : actor.pose == 10 || actor.pose == 17 ? 3 : 1;
+  ground_shadow(screen,tiles,fighter,false,false,x,jump_shadow(tick,pressed,high));
+  return paint_pose(screen,fighter,actor.pose,x,y,false,false,false,15);
 }
 
 unsigned gravity_strike_frames(const MeleeScene *scene) {
@@ -3443,9 +3433,7 @@ bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, cons
     draw_training_lawn(screen,coast,tiles);
     unsigned jump = s->highJump ? GRAVITY_HIGH_FRAMES : GRAVITY_JUMP_FRAMES;
     draw_bubbles(screen,tick+(pressed ? jump : 0),s->highJump);
-    if(high) {
-      if(!high_jump(screen,tiles,s->hero,tick)) return false;
-    } else if(!gravity_jump(screen,tiles,s->hero,tick,pressed,s->highJump)) return false;
+    if(!gravity_jump(screen,tiles,s->hero,tick,pressed,s->highJump)) return false;
   }
   unsigned cards = pressed ? 125 : 115, result = pressed ? 180 : high ? 170 : 197;
   if(tick >= cards && tick < result) return status_panel(screen,font,s);

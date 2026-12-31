@@ -705,7 +705,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |
 | $1D:95CD–95EC | 0E95CD–0E95EC | 32 | Effect colors by fighter sheet |
 | $1D:FC8B–FFFF | 0EFC8B–0EFFFF | 885 | $FF padding |
+| $1E:80E0–80F7 | 0F00E0–0F00F7 | 24 | Attacker pointers for actions $70–7B |
+| $1E:81DA–81F1 | 0F01DA–0F01F1 | 24 | Defender pointers for actions $70–7B |
 | $1E:BC2F–BCF1 | 0F3C2F–0F3CF1 | 195 | build.c and melee.c, Super Saiyan dialogue, staging, sound and portrait cuts |
+| $1E:BF30–C0C5 | 0F3F30–0F40C5 | 406 | Six training motions with paired finishes, generated from training_motion.c |
 | $1E:C0C6–CB05 | 0F40C6–0F4B05 | 2,624 | Battle effect maps $51–64 and their map pointers |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
 | $1E:FF68–FFFF | 0F7F68–0F7FFF | 152 | $FF padding |
@@ -715,11 +718,27 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 38,049 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 719,148 bytes of C data. The same definitions drive the
-portable engine. Host C functions such as draw_player_card
-and next_random express the gameplay rules. Their cartridge counterparts
-preserve the original instruction choices and addressing modes.
+The builder reports the number of bytes emitted by the assembler and C
+packers, plus header, checksum and fill bytes. The [rebuild summary](../README.md#partial-cartridge-rebuild)
+tracks how much still comes from the input cartridge. Host C functions
+such as draw_player_card and next_random express the gameplay rules.
+Their cartridge counterparts preserve the original instruction choices
+and addressing modes.
+
+### Training motions
+
+Edit the pose, movement and timing sequences in
+[`src/engine/training_motion.c`](../src/engine/training_motion.c).
+Each pair of actions shares an opening. Grades zero and one select the
+strain finish for even actions. Grades two and three select the release.
+Odd actions reverse those choices. The builder computes the branch
+distances and writes both participants’ pointers to the same script.
+
+`graphics_equivalence` compares the actor after each update with the
+original dispatcher at $05:CA90 for all twelve actions, both sides and
+four grades. The portable King Kai scene uses the first two pairs.
+`gravity_lesson_equivalence` checks the first exchange on both jump
+paths, including display frames when the motion clock pauses.
 
 ### Title and ending artwork
 

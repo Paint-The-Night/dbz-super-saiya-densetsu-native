@@ -1,3 +1,4 @@
+#include "engine/training_motion.h"
 #include "engine/backdrops.h"
 #include "engine/effect_maps.h"
 #include "engine/profiles.h"
@@ -28,7 +29,7 @@ static const unsigned sources[] = {
   0x0fb171, 0x0fd70b, 0x128afc, 0x13ea49, 0x168000, 0x168367, 0x16f1e8,
   0x1ca57a, 0x1ca5a6, 0x1ca688, 0x1ca724, 0x1ca742
 };
-static unsigned chasePad;
+static unsigned chasePad, matrixA, matrixProduct;
 static uint8_t *rom, ram[0x20000];
 static bool cleared, introWindow;
 static unsigned colorSource, colorMode, fixedColor;
@@ -44,6 +45,7 @@ static uint8_t read_byte(void *bus, uint32_t address) {
   unsigned offset = address & 65535;
   if(offset == 0x4212 || offset == 0x4218 || offset == 0x421a || offset == 0x421b) return 0;
   if(offset == 0x4219) return chasePad;
+  if(offset >= 0x2134 && offset <= 0x2136) return matrixProduct >> (8*(offset-0x2134));
   if(offset == 0x4214) return quotient;
   if(offset == 0x4215) return quotient >> 8;
   if(offset == 0x4216) return product;
@@ -68,6 +70,8 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
       quotient = dividend/value;
       product = dividend%value;
       break;
+    case 0x211b: matrixA = (matrixA>>8) | (value<<8); break;
+    case 0x211c: matrixProduct = (int16_t)matrixA * (int8_t)value; break;
     case 0x2115: break;
     case 0x2100: CHECK(value == ram[0x29]); break;
     case 0x2116: tileAddress = value; break;
@@ -143,6 +147,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(cpu.k == 5 && ((entry == 0x05eb08 && cpu.pc == 0xeb27) ||
        ((entry == 0x05ea8f || entry == 0x05ea72) && cpu.pc == 0xeac6))) return;
     lakesnes_cpu_runOpcode(&cpu);
+    if(entry == 0x05ca90 && cpu.k == 5 && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
     if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == 0x202) return;
   }
   CHECK(false);
@@ -4146,6 +4151,48 @@ static void test_body_change(void) {
   memset(ram,0,sizeof ram);
 }
 
+static void test_training_motion(void) {
+  TrainingActor actor;
+  CHECK(!start_training_motion(&actor,0x6f,0,false));
+  CHECK(!start_training_motion(&actor,0x7c,0,false));
+  for(unsigned action = 0x70; action <= 0x7b; action++)
+    for(unsigned side = 0; side < 2; side++)
+      for(unsigned grade = 0; grade <= 3; grade++) {
+        memset(ram,0,sizeof ram);
+        unsigned base = 0x1400+side*64;
+        ram[0x20] = base;
+        ram[0x21] = base>>8;
+        ram[0xb7] = action;
+        ram[0x14c2] = side;
+        ram[0x14c8] = 24;
+        ram[0x14cc] = grade != 0;
+        ram[0x14cd] = grade;
+        ram[base+0x24] = 128;
+        ram[base+0x26] = 112;
+        ram[base+0x32] = side*64;
+        CHECK(start_training_motion(&actor,action,grade,side));
+        for(unsigned tick = 0; ; tick++) {
+          CHECK(tick < 300);
+          source = 0x05ca90;
+          run(source);
+          bool moving = step_training_motion(&actor);
+          unsigned x = ram[base+0x2e]+256u*ram[base+0x24]+65536u*ram[base+0x25];
+          unsigned y = ram[base+0x2f]+256u*ram[base+0x26]+65536u*ram[base+0x27];
+          CHECK(x == (actor.x256 & 0xffffffu));
+          CHECK(y == (actor.y256 & 0xffffffu));
+          CHECK((ram[base+0x21]&127) == actor.pose);
+          CHECK(ram[base+0x2b] == actor.elapsed);
+          CHECK(ram[base+0x31] == actor.spin);
+          CHECK(ram[base+0x22] == 64*actor.mirror+128*actor.upsideDown);
+          CHECK(ram[0xb6] == actor.focus);
+          CHECK(moving == !ram[0xb8]);
+          if(!moving) break;
+        }
+      }
+  source = 0;
+  memset(ram,0,sizeof ram);
+}
+
 static void test_battle_backdrops(void) {
   uint16_t cells[BACKDROP_CELLS];
   CHECK(!battle_backdrop(BATTLE_BACKDROPS,cells));
@@ -4199,6 +4246,7 @@ int main(int argc, char **argv) {
   size_t size;
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom);
+  test_training_motion();
   test_battle_backdrops();
   test_effect_maps();
   test_body_change();

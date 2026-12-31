@@ -1,0 +1,31 @@
+#ifndef TRAINING_MOTION_H
+#define TRAINING_MOTION_H
+#include <stdbool.h>
+#include <stdint.h>
+
+/* Actions $70–7B use six paired routines. Distance is measured in pixels,
+ * speed in sixteenths of a pixel before the battle's 1.5x motion scale. */
+typedef enum {
+  HOLD_POSE, SET_POSE, WAIT_STILL, TREMBLE, PLACE, RISE, FALL, FORWARD,
+  RISE_FORWARD, RISE_BACK, FALL_FORWARD, FALL_BACK, TURN, SPIN, FOCUS
+} TrainingMove;
+
+/* Movement takes speed and distance. HOLD_POSE takes duration and pose,
+ * PLACE takes pixel coordinates, TURN takes mirror and upside-down flags. */
+typedef struct { TrainingMove move; int a, b; } TrainingCue;
+typedef struct { const TrainingCue *cues; unsigned count; } TrainingSequence;
+typedef struct { TrainingSequence opening, strain, release; } TrainingMotion;
+enum { TRAINING_ACTION = 0x70, TRAINING_MOTIONS = 6 };
+extern const TrainingMotion training_motions[TRAINING_MOTIONS];
+
+typedef struct {
+  TrainingSequence current, finish;
+  unsigned elapsed, pose, focus, spin;
+  int x256, y256;
+  bool mirror, upsideDown, facingLeft;
+} TrainingActor;
+
+bool start_training_motion(TrainingActor *actor, unsigned action, unsigned grade, bool facingLeft);
+/* One call per action update. Returns false once the actor has finished. */
+bool step_training_motion(TrainingActor *actor);
+#endif
