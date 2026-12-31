@@ -29,6 +29,19 @@ The 32 Japanese lines in `src/engine/recap.c` scroll over animated columns
 of light. The scene uses the title font and mirrors seven poses of Goku.
 Confirm skips the flight or returns from the recap to the title.
 
+At $00:A9C1 the original checks for an eight-byte marker in each of the
+three primary slots. With no marker, Start begins the prologue directly.
+With a marker, it waits until the credits finish scrolling and opens
+GAME START / CONTINUE. The strip expands for 16 frames. Left and Right
+toggle the choice, clearing the arrow for one frame. The portable player
+also accepts Back to return to the title and Menu to jump to the slot list.
+The choice and the list share one snapshot of the battery.
+
+With DBZ_TEST_ROM configured, the title_equivalence test compares all
+256 by 240 pixels on 59 consecutive frames against the emulated cartridge.
+It seeds slot three, skips Nimbus, presses Start at the title and moves
+the arrow to Continue. The comparison begins at the tile map upload.
+
 `src/field_opening.c` animates separate logo layers,
 projects Raditz with interpolated scale and rotation, and draws messages
 692–694 with the shared font and portraits. Confirm advances the current

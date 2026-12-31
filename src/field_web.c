@@ -50,9 +50,10 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
     .toggleFlight=pressed & FLIGHT, .inspectEnemies=held & FLIGHT, .autoFight=pressed & AUTO, .escape=pressed & ESCAPE,
     .flight={.stop=pressed & CANCEL,.boost=pressed & BOOST,.slow=released & BOOST}
   };
-  if(input.menu && game.opening == TITLE_SCREEN && !game.loadMenu.active) {
-    open_load_menu(&game,&battery);
-    input = (FieldControls){.direction=FACE_NONE};
+  if(game.opening == TITLE_SCREEN && !game.loadMenu.active && !game.titleMenu.active) {
+    if(input.menu) open_load_menu(&game,&battery);
+    if(input.menu || (input.interact && offer_continue(&game,&battery)))
+      input = (FieldControls){.direction=FACE_NONE};
   }
   bool selecting = game.loadMenu.active;
   if(!step_field_game(&game,input)) return false;
@@ -72,6 +73,7 @@ const int16_t *field_audio(void) {
 unsigned field_audio_frames(void) { return audio.frames; }
 
 unsigned field_location(void) {
+  if(game.titleMenu.active) return 211;
   if(game.loadMenu.delay) return 210;
   if(game.loadMenu.active) return game.loadMenu.confirming ? 209 : 208;
   if(game.opening == TITLE_RECAP) return 207;

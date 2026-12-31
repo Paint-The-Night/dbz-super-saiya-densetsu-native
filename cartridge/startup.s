@@ -389,6 +389,7 @@ uploadFrame:
 .assert * = $83cc, error, "frame upload size changed"
 
 .include "display.s"
+.include "title.s"
 
 .segment "HEADER"
 .org $ffc0

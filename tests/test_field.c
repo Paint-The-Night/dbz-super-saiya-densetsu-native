@@ -37,6 +37,24 @@ static void reload_outdoors(FieldGame *game) {
   CHECK(!memcmp(&battery,&again,sizeof battery));
 }
 
+static void test_title_choice(void) {
+  static FieldGame game;
+  Battery battery = {0};
+  FieldControls ok = {.direction=FACE_NONE,.interact=true}, idle = {.direction=FACE_NONE};
+  CHECK(start_field_game(&game) && save_field(&game,&battery,2));
+  CHECK(start_title(&game) && step_field_game(&game,ok));
+  CHECK(offer_continue(&game,&battery) && !game.titleMenu.active);
+  for(unsigned i = 0; i < 146; i++) CHECK(step_field_game(&game,idle));
+  CHECK(offer_continue(&game,&battery) && game.titleMenu.active);
+  for(unsigned i = 0; i < 16; i++) CHECK(step_field_game(&game,ok) && game.titleMenu.active);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_LEFT}) && game.titleMenu.resume);
+  CHECK(step_field_game(&game,(FieldControls){.leave=true}) && !game.titleMenu.active);
+  CHECK(game.opening == TITLE_SCREEN && offer_continue(&game,&battery));
+  CHECK(!game.titleMenu.resume);
+  for(unsigned i = 0; i < 520; i++) CHECK(step_field_game(&game,idle));
+  CHECK(step_field_game(&game,ok) && game.opening == RADITZ_ARRIVES);
+}
+
 static void test_load_menu(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -7032,6 +7050,7 @@ static void test_opening(void) {
 int main(void) {
   test_cloud_flight();
   test_opening();
+  test_title_choice();
   test_load_menu();
   test_field_saves();
   test_cave_player();

@@ -1,5 +1,6 @@
 #include "engine/battle_screen.h"
 #include "engine/names.h"
+#include "engine/title.h"
 #include "engine/radar.h"
 #include "engine/melee.h"
 #include "engine/ending.h"
@@ -286,6 +287,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     put_word(block+2,0x1b4+slot*0x200);
     for(unsigned i = 0; i < 8; i++) put_word(block+4+2*i,tiles[i]);
   }
+  uint8_t titleOptions[TITLE_OPTIONS], menuColors[sizeof title_menu_colors];
+  title_options(titleOptions);
+  for(unsigned i = 0; i < sizeof menuColors/2; i++) put_word(menuColors+2*i,title_menu_colors[i]);
   uint8_t loadQuestion[12] = {11}, damagedSave[13] = {12};
   TextSpan encoded;
   if(!encode_name(&encoded,loadQuestion+1,11,load_question) || encoded.size != 11 ||
@@ -422,6 +426,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x0d4e, 0x5e, NULL}, {0x0de4, sizeof faceVram, faceVram},
     {0x0fb6, 8, NULL}, {0x1037, 0x2a, NULL},
     {0x16a9, 0x3e, NULL}, {0x1728, sizeof closing_roles, closing_roles},
+    {0x2956, 0x18b, NULL},
+    {0x2ae1, sizeof titleOptions, titleOptions},
+    {0x2af7, 0x35, NULL}, {0x2dd3, 0x97, NULL},
+    {0x2fe1, sizeof menuColors, menuColors},
     {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
     {HEADER, 64, NULL},
     {0x88eb, 0xdc, NULL},

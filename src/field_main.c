@@ -9,7 +9,7 @@ static const char openingTitle[] =
 static const char fieldTitle[] =
   "Earth  |  Arrows move   Z talk / enter   M menu   A stats   C cards   F fly / land   1–3 slot   F5 save   F9 load";
 
-typedef enum { READ_SLOT, WRITE_SLOT, LIST_SLOTS } SlotAction;
+typedef enum { READ_SLOT, WRITE_SLOT, LIST_SLOTS, CHECK_TITLE } SlotAction;
 
 static const char *access_slot(FieldGame *game, unsigned slot, SlotAction action, bool *success) {
   char *directory = SDL_GetPrefPath("Paint-The-Night","dbz-field");
@@ -30,6 +30,10 @@ static const char *access_slot(FieldGame *game, unsigned slot, SlotAction action
     if(!valid) return "Cannot read save file";
   } else if(errno != ENOENT) return "Cannot open save file";
 
+  if(action == CHECK_TITLE) {
+    *success = offer_continue(game,&battery);
+    return "Left/Right select   Z confirm   X back";
+  }
   if(action == LIST_SLOTS) {
     open_load_menu(game,&battery);
     *success = true;
@@ -116,11 +120,15 @@ static bool play(FieldGame *game, SDL_AudioDeviceID audio, SDL_Window *window, S
                                           keys[SDL_SCANCODE_DOWN], keys[SDL_SCANCODE_UP]);
     controls.direction = direction_pressed(keys[SDL_SCANCODE_RIGHT], keys[SDL_SCANCODE_LEFT],
                                     keys[SDL_SCANCODE_DOWN], keys[SDL_SCANCODE_UP]);
-    if(controls.menu && game->opening == TITLE_SCREEN && !game->loadMenu.active) {
-      bool success = false;
-      SDL_SetWindowTitle(window,access_slot(game,slot,LIST_SLOTS,&success));
-      noticeUntil = SDL_GetTicks()+3500;
-      controls = (FieldControls){.direction=FACE_NONE};
+    if((controls.menu || controls.interact) && game->opening == TITLE_SCREEN &&
+       !game->loadMenu.active && !game->titleMenu.active) {
+      bool handled = false;
+      const char *message = access_slot(game,slot,controls.menu ? LIST_SLOTS : CHECK_TITLE,&handled);
+      if(handled || controls.menu) {
+        SDL_SetWindowTitle(window,message);
+        noticeUntil = SDL_GetTicks()+3500;
+        controls = (FieldControls){.direction=FACE_NONE};
+      }
     }
     bool selecting = game->loadMenu.active;
     unsigned selected = game->loadMenu.slot;

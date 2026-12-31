@@ -87,11 +87,16 @@ last row (メニュー) to reach these commands.
 
 A still opens Stats directly from the map. Press it again to resume.
 
-Press Z to skip the cloud flight, start at the title screen and advance
-each of the three opening pages. Leave the title idle for about 8.5 seconds
+Press Z to skip the cloud flight. At the title, wait for PUSH START!!
+and press Z. With a save present, use Left or Right to choose **GAME START**
+or **CONTINUE** and press Z. With no saves, the opening begins directly.
+Z advances the three opening pages. X during the opening skips to the
+island beside Kame House. Leave the title idle for about 8.5 seconds
 to see the Japanese recap of Goku’s earlier adventures. Z during the recap
-returns to the title. X skips straight to the island beside Kame House. Press M
-on the title screen to browse the three saved parties. Use Up and Down
+returns to the title.
+
+Choose CONTINUE or press M at the title to browse the three saved parties.
+Use Up and Down
 to choose a slot and Z to inspect the full party. Choose はい and press Z
 to load, or X to go back. Empty and damaged slots cannot be selected.
 
@@ -805,7 +810,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**752,388 bytes come from source.** The build copies 296,188 bytes from
+**753,047 bytes come from source.** The build copies 295,529 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

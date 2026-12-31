@@ -20,6 +20,23 @@ static bool encode(uint8_t *out, size_t width, const char *line) {
   return !*line;
 }
 
+/* $00:AAE1 uses the two-row alphabet. Each bottom tile is 16
+ * positions beyond the corresponding top tile, except for spaces. */
+void title_options(uint8_t tiles[TITLE_OPTIONS]) {
+  static const char options[] = "GAME START    CONTINUE";
+  for(unsigned i = 0; i < TITLE_OPTIONS; i++) {
+    char c = options[i];
+    tiles[i] = c == ' ' ? 1 : (c <= 'P' ? 0x90 : 0xa0)+c-'A';
+  }
+}
+
+/* $00:AFE1 loads colors starting at index 1. The title menu uses
+ * palette one for the lettering and palette four for the arrow. */
+const uint16_t title_menu_colors[19] = {
+  0,0x0c7f,0x7fff,0x7c00, 0,0x7e8f,0x7fb7,0x7c00,
+  0x67bf,0x015f,0x0010,0x7c00, 0,0x03f3,0x0288,0x4786, 0,0x10bf,0x079f
+};
+
 bool title_text(TitleText *text) {
   if(!text) return false;
   *text = (TitleText){0};

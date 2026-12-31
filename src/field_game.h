@@ -208,6 +208,11 @@ typedef struct {
     SaveRecord records[SAVE_SLOTS];
     Hero heroes[SAVE_SLOTS][ALLY_SLOTS];
   } loadMenu;
+  struct {
+    bool active, resume, moving;
+    Facing held;
+    unsigned age;
+  } titleMenu;
   unsigned openingTick, pageTick, openingPage;
   bool ending;
   uint8_t endingCast;
@@ -245,6 +250,7 @@ unsigned chase_directions(bool right, bool left, bool down, bool up);
 StatusParty status_party(const FieldBattle *battle);
 bool can_target_hero(const FieldGame *game, unsigned card, unsigned slot);
 void finish_field_save(FieldGame *game, bool success);
+bool offer_continue(FieldGame *game, const Battery *battery);
 void open_load_menu(FieldGame *game, const Battery *battery);
 bool step_load_menu(FieldGame *game, FieldControls controls);
 bool step_field_game(FieldGame *game, FieldControls controls);

@@ -24,11 +24,16 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:9037–9060 | 001037–001060 | 42 | sound.s, battle music selection |
 | $00:96A9–96E6 | 0016A9–0016E6 | 62 | field_events.s, select the survivors and test Goku’s form |
 | $00:9728–972F | 001728–00172F | 8 | Flight roles by growth path |
+| $00:A956–AAE0 | 002956–002AE0 | 395 | title.s, title input, save detection, expanding strip and selection |
+| $00:AAE1–AAF6 | 002AE1–002AF6 | 22 | Game Start and Continue lettering |
+| $00:AAF7–AB2B | 002AF7–002B2B | 53 | title.s, scanline table and layer scroll |
+| $00:ADD3–AE69 | 002DD3–002E69 | 151 | title.s, blinking Start prompt and graphics transfers |
 | $00:AE6A–AED2 | 002E6A–002ED2 | 105 | Three title credit lines, start prompt and blank prompt |
 | $00:AED3–AF12 | 002ED3–002F12 | 64 | Dim and bright logo colors |
 | $00:AF13–AF44 | 002F13–002F44 | 50 | Flying Nimbus and cloud palettes |
 | $00:AF45–AF7E | 002F45–002F7E | 58 | Subtitle, spark and Dragon Ball palettes |
 | $00:AF7F–AFC6 | 002F7F–002FC6 | 72 | Recap palette cycle |
+| $00:AFE1–B006 | 002FE1–003006 | 38 | Title text and selection arrow colors |
 | $00:BD87–C089 | 003D87–004089 | 771 | Five ending passages, including Vegeta’s challenge |
 | $00:C259–C26C | 004259–00426C | 20 | Dodoria chase attack patterns |
 | $00:C3D3–C412 | 0043D3–004412 | 64 | Dodoria and party flight colors |
@@ -546,8 +551,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 33,277 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 719,047 bytes of C data. The same definitions drive the
+The output contains 33,876 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 719,107 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

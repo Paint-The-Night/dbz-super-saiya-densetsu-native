@@ -33,7 +33,56 @@ bool start_title(FieldGame *game) {
   return true;
 }
 
+/* $00:A9C1 checks the three markers before interrupting the title.
+ * Keep the same snapshot for the slot list if Continue is selected. */
+bool offer_continue(FieldGame *game, const Battery *battery) {
+  if(game->opening != TITLE_SCREEN || game->titleMenu.active || game->loadMenu.active) return false;
+  for(unsigned i = 0; i < SAVE_SLOTS; i++) {
+    if(read_save(battery,i,NULL) == SAVE_ABSENT) continue;
+    if(game->openingTick < 146) return true; /* Credits are still scrolling. */
+    open_load_menu(game,battery);
+    game->loadMenu.active = false;
+    game->titleMenu.active = true;
+    game->titleMenu.resume = false;
+    game->titleMenu.age = 0;
+    game->titleMenu.held = FACE_NONE;
+    return true;
+  }
+  return false;
+}
+
+static void begin_prologue(FieldGame *game) {
+  game->soundCue = CUE_CONFIRM;
+  game->opening = RADITZ_ARRIVES;
+  game->openingTick = 0;
+}
+
+static void choose_start(FieldGame *game, FieldControls controls) {
+  bool moved = controls.direction != game->titleMenu.held;
+  game->titleMenu.held = controls.direction;
+  game->titleMenu.moving = false;
+  if(++game->titleMenu.age <= TITLE_REVEAL) return;
+  if(controls.leave) {
+    game->titleMenu.active = false;
+    game->openingTick = 146;
+  } else if(controls.menu) {
+    game->titleMenu.active = false;
+    game->loadMenu.active = true;
+  } else if(moved && (controls.direction == FACE_LEFT || controls.direction == FACE_RIGHT)) {
+    game->titleMenu.resume = !game->titleMenu.resume;
+    game->titleMenu.moving = true;
+  } else if(controls.interact) {
+    game->titleMenu.active = false;
+    if(game->titleMenu.resume) game->loadMenu.active = true;
+    else begin_prologue(game);
+  }
+}
+
 void step_opening(FieldGame *game, FieldControls controls) {
+  if(game->titleMenu.active) {
+    choose_start(game,controls);
+    return;
+  }
   if(controls.leave) {
     game->opening = PLAYING;
     return;
@@ -48,9 +97,7 @@ void step_opening(FieldGame *game, FieldControls controls) {
       break;
     case TITLE_SCREEN:
       if(controls.interact) {
-        game->soundCue = CUE_CONFIRM;
-        game->opening = RADITZ_ARRIVES;
-        game->openingTick = 0;
+        begin_prologue(game);
       } else if(game->openingTick == 512) {
         game->opening = TITLE_RECAP;
         game->openingTick = 0;
@@ -99,7 +146,38 @@ static void title_line(FieldScreen screen, int top, const uint8_t *line, unsigne
       }
 }
 
-static bool title(FieldScreen screen, unsigned tick) {
+static void title_choice(const FieldGame *game, FieldScreen screen) {
+  unsigned age = game->titleMenu.age;
+  uint8_t letters[TITLE_OPTIONS];
+  title_options(letters);
+  /* $00:AA70 expands the visible strip by two scanlines per frame.
+   * When HDMA ends the entire four-row background becomes visible. */
+  unsigned first = age < TITLE_REVEAL ? 216-age : 192;
+  unsigned end = age < 8 ? 216+age : 224;
+  for(unsigned y = first; y < end; y++) {
+    memset(screen[y],0,sizeof screen[y]);
+    if(y < 200 || y >= 216) continue;
+    for(unsigned i = 0; i < TITLE_OPTIONS; i++) {
+      unsigned tile = letters[i];
+      if(y >= 208 && tile != 1) tile += 16;
+      for(unsigned x = 0; x < 8; x++) {
+        unsigned ink = titleFont[tile][y%8][x]-'0';
+        if(ink) color_pixel(screen[y][32+i*8+x],title_menu_colors[3+ink]);
+      }
+    }
+  }
+  if(age <= TITLE_REVEAL || game->titleMenu.moving) return;
+  unsigned phase = 512-game->openingTick+age-TITLE_REVEAL;
+  unsigned arrow = 0x33+((phase>>3)&1);
+  unsigned left = game->titleMenu.resume ? 136 : 24;
+  for(unsigned y = 0; y < 8; y++)
+    for(unsigned x = 0; x < 8; x++) {
+      unsigned ink = titleFont[arrow][y][x]-'0';
+      if(ink) color_pixel(screen[200+y][left+x],title_menu_colors[15+ink]);
+    }
+}
+
+static bool title(const FieldGame *game, FieldScreen screen, unsigned tick) {
   TitleText text;
   if(!title_text(&text)) return false;
   paint_strip(screen,33,16,sizeof titleLogo[0]-1,COUNT(titleLogo),(const char *)titleLogo,
@@ -126,6 +204,10 @@ static bool title(FieldScreen screen, unsigned tick) {
   if(tick > 57) {
     int left = tick < 85 ? 256-8*((int)tick-57) : tick < 91 ? 41+(int)tick-85 : 47;
     paint_strip(screen,left,144,160,40,(const char *)titleSubtitle,titleSubtitleColors+1);
+  }
+  if(game && game->titleMenu.active) {
+    title_choice(game,screen);
+    return true;
   }
   if(tick >= 90) {
     int top = tick < 146 ? 240-((int)tick-90) : 184;
@@ -428,7 +510,7 @@ static bool render_recap(const Recap *scene, FieldScreen screen, unsigned tick) 
   if(tick < 30) {
     for(unsigned y = 1; y < FIELD_HEIGHT; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++) screen[y][x][2] = 255;
-    if(!title(screen,512)) return false;
+    if(!title(NULL,screen,512)) return false;
     for(unsigned y = 1; y < FIELD_HEIGHT; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++)
         for(unsigned c = 0; c < 3; c++) screen[y][x][c] = screen[y][x][c]*(15-tick/2)/15;
@@ -501,7 +583,7 @@ bool render_opening(const FieldGame *game, FieldScreen screen) {
       if(tick) riders(screen,tick-1);
       memset(screen[0],0,sizeof screen[0]);
     } else rising_logo(screen,(int)tick-761);
-  } else if(logoScene) return title(screen,tick);
+  } else if(logoScene) return title(game,screen,tick);
   else {
     if(game->opening != RADITZ_DEPARTS)
       speed_lines(screen,tick + (game->opening == OPENING_STORY ? 0 : 6),32767);

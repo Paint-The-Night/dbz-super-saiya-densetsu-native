@@ -138,7 +138,24 @@ assert.equal(api.field_audio(),0);
 frame('735c11a315ed64d4285f0a58f5d01afa8fcffd08fbf4350ddf394cc92b34fcf4');
 assert.ok(api.field_title());
 step(0,16);
-step(0,2048);
+step(0,16); // With saved games, wait for the title credits to settle.
+assert.equal(api.field_location(),204);
+for(let i=0;i<145;i++)step();
+step(0,16);
+assert.equal(api.field_location(),211);
+for(let i=0;i<15;i++)step(0,16);
+assert.equal(api.field_location(),211);
+step(0,16);
+assert.equal(api.field_location(),205); // Game Start is the default.
+assert.ok(api.field_title());
+step(0,16);
+for(let i=0;i<186;i++)step();
+step(0,16);
+for(let i=0;i<20;i++)step();
+assert.ok(api.field_draw());
+step(8);
+step(8);
+step(0,16);
 assert.equal(api.field_location(),208);
 assert.equal(api.field_selection(),0);
 assert.ok(api.field_draw());
