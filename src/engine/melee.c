@@ -3593,6 +3593,45 @@ SoundCue form_sound(FormScene scene) {
   return CUE_SILENT;
 }
 
+/* The first stripe is aligned to the pose. Subsequent stripes alternate
+ * screen columns. Shadows return only when the last stripe has cleared. */
+static unsigned arrival_columns(unsigned step, bool pursuit, bool enemy) {
+  if(step >= STORY_FADE_FRAMES-1) return 15;
+  if(step == 1) return pursuit ? (enemy ? 8 : 4) : (enemy ? 2 : 8);
+  unsigned mask = actor_fade_mask(FADE_IN,STORY_FADE_FRAMES-1-step);
+  if(pursuit && !enemy) return mask & 15;
+  return ((mask & 5)<<1) | ((mask & 10)>>1);
+}
+
+bool draw_namek_pair(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                     unsigned hero, unsigned enemy, bool pursuit, unsigned frame) {
+  /* Action $1A pans the foreground twice as fast as the distant sky.
+   * Both fighters fly left at four and a half pixels per update. */
+  unsigned elapsed = pursuit && frame > 3 ? frame-3 : 0;
+  draw_rocky_plain(screen,coast,4*(elapsed < 130 ? elapsed : 130));
+  if(pursuit && frame < 165) {
+    int x = 280-(int)((9*elapsed+1)/2);
+    return paint_pose(screen,hero,2,x,81,true,false,false,15) &&
+           paint_pose(screen,enemy,2,x+64,73,true,false,false,15);
+  }
+  if(!pursuit && frame < 3) return true;
+  for(unsigned side = 0; side < 2; side++) {
+    unsigned fighter = side ? enemy : hero;
+    int x = side ? 184 : 64;
+    /* Action $1B displays both stances briefly before the fade.
+     * In $1A Frieza begins materializing one step before Nail. */
+    unsigned start = pursuit ? (side ? 165 : 169) : 6;
+    unsigned end = pursuit ? (side ? 221 : 224) : 48;
+    unsigned columns = 15;
+    if(frame >= start && frame < end)
+      columns = arrival_columns((frame-start)/(pursuit ? 4 : 3),pursuit,side);
+    else if(pursuit && frame < start) continue;
+    else ground_shadow(screen,tiles,fighter,side,false,x,0);
+    if(!paint_pose(screen,fighter,5,x,113,side,false,false,columns)) return false;
+  }
+  return true;
+}
+
 bool draw_form_change(uint8_t screen[][256][3], const TextFont *font,
                       const BattleImage *backdrop, FormScene scene) {
   if(!screen || !font || !backdrop || scene.tick >= form_duration(scene.kind)) return false;

@@ -2439,6 +2439,21 @@ static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
 }
 
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
+  if(game->event.battleSceneFrame) {
+    const ScriptedBattle *scene = &game->event.battleScene;
+    unsigned frame = game->event.battleSceneFrame;
+    bool pursuit = scene->cue == NAIL_PURSUIT;
+    unsigned fade = pursuit ? PURSUIT_FADE : WARNING_FADE;
+    unsigned age = !pursuit && frame >= WARNING_TEXT && frame < WARNING_CLEAR
+      ? frame-WARNING_TEXT+1 : 0;
+    if(!draw_namek_pair(screen,&game->pursuit.tiles,&game->battle.landing,
+                        scene->hero,scene->enemy,pursuit,frame) ||
+       !draw_warning_panel(screen,&game->font,scene->hero,scene->enemy,
+                           frame >= (pursuit ? 5u : 9u),age,age > WARNING_PROMPT-WARNING_TEXT))
+      return false;
+    if(frame >= fade) dim_screen(screen,SCENE_FADE_FRAMES-1-(frame-fade));
+    return true;
+  }
   if(game->battle.form.kind)
     return draw_form_change(screen,&game->font,&game->battle.backdrop,game->battle.form);
   if(game->loadMenu.active) return render_load_menu(game,screen);

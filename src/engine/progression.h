@@ -49,6 +49,10 @@ static inline bool hero_available(const Hero *hero) {
   return hero->active && hero->hp && !hero->withdrawn;
 }
 
+enum { VEGETA_WARNING = 22, NAIL_PURSUIT = 25 };
+enum { WARNING_TEXT = 72, WARNING_PROMPT = 84, WARNING_CLEAR = 88,
+       WARNING_FADE = 97, PURSUIT_FADE = 270, SCENE_FADE_FRAMES = 15 };
+
 /* The field can consume a cue without creating any battle actors. */
 typedef enum { SCENE_PASS, SCENE_CANCEL, SCENE_PAIR, SCENE_EXERCISE } ScriptedBattleKind;
 typedef struct {

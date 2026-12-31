@@ -1335,6 +1335,24 @@ bool gravity_panel(uint8_t screen[][256][3], const TextFont *font, unsigned figh
          (!planet || panel_portrait(screen,F_GRAVITY1,false));
 }
 
+void draw_rocky_plain(uint8_t screen[][256][3], const ChaseTiles *coast, unsigned pan) {
+  for(unsigned y = 0; y < 168; y++) {
+    LandscapeRow row = {(512-2*pan%512)%512,y,(512-pan%512)%512,y+88,false};
+    paint_landscape_row(screen,y,coast,&stages[NAMEK_ROCK_STAGE],coast->shore,row);
+  }
+}
+
+bool draw_warning_panel(uint8_t screen[][256][3], const TextFont *font, unsigned hero,
+                        unsigned enemy, bool faces, unsigned age, bool prompt) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(age && !battle_message(&page,229,hero,enemy,0,age-1,0)) return false;
+  if(prompt && page.promptColumn < TEXT_COLUMNS)
+    page.tiles[page.promptRow][page.promptColumn] = 0x292a;
+  return draw_result(screen,font,&page,hero,faces,true) &&
+         (!faces || panel_portrait(screen,enemy,false));
+}
+
 bool draw_form_panel(uint8_t screen[][256][3], const TextFont *font,
                      unsigned fighter, unsigned number) {
   TextPage page = {0};

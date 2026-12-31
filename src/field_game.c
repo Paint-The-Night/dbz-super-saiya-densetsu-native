@@ -945,8 +945,14 @@ static bool step_field_event(FieldGame *game) {
     case STORY_SELECT_KIND: case STORY_HIDE_OBJECT_ON_RETURN:
       return true;
     case STORY_BATTLE_ANIMATION:
-      return prepare_scripted_battle(&event->battleScene, cue.value, false,
-                                     battle->party.heroes, NULL, 0);
+      if(!prepare_scripted_battle(&event->battleScene,cue.value,false,
+                                  battle->party.heroes,NULL,0)) return false;
+      if(cue.value == VEGETA_WARNING || cue.value == NAIL_PURSUIT) {
+        if(!load_chase_tiles(&game->pursuit.tiles) || !load_landing_tiles(&battle->landing))
+          return false;
+        event->battleSceneFrame = 1;
+      }
+      return true;
     case STORY_GUEST_LINE:
       if(!begin_story_lines(&event->lines, cue, &event->cursor, &event->cast)) return false;
       *talk = (ConversationView){.cursor.script=cue.value};
@@ -3720,6 +3726,17 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   game->closingAfterSettings = false;
   game->soundCue = CUE_SILENT;
   game->saveRequest = 0;
+  if(game->event.battleSceneFrame) {
+    unsigned *frame = &game->event.battleSceneFrame;
+    bool warning = game->event.battleScene.cue == VEGETA_WARNING;
+    unsigned fade = warning ? WARNING_FADE : PURSUIT_FADE;
+    if(controls.leave || *frame == fade+SCENE_FADE_FRAMES-1) *frame = 0;
+    else if(warning && *frame >= WARNING_PROMPT && *frame < WARNING_CLEAR) {
+      if(controls.interact || controls.autoFight) *frame = WARNING_CLEAR;
+    }
+    else (*frame)++;
+    return true;
+  }
   /* The new encounter is already dealt. Reading or skipping the
    * speech must leave both random streams at the same position. */
   FormScene *form = &game->battle.form;

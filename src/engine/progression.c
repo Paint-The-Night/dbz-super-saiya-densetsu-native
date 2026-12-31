@@ -127,7 +127,7 @@ bool prepare_scripted_battle(ScriptedBattle *out, unsigned cue, bool exercise,
       scene.action = 0x62;
       scene.hero = F_GOKU;
       break;
-    case 22:
+    case VEGETA_WARNING:
       scene.action = 0x1b;
       scene.hero = F_GOHAN;
       scene.enemy = F_VEGETA;
@@ -135,7 +135,7 @@ bool prepare_scripted_battle(ScriptedBattle *out, unsigned cue, bool exercise,
     case 24:
       scene = (ScriptedBattle){.kind=SCENE_CANCEL};
       break;
-    case 25:
+    case NAIL_PURSUIT:
       scene.action = 0x1a;
       scene.hero = F_NAIL;
       scene.enemy = F_FRIEZA1;

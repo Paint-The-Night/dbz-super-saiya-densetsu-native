@@ -137,8 +137,22 @@ ending still have missing cues. Echo and pitch envelopes are absent.
 scene before an encounter. The field stores this separately from the
 playable formation. For example, event 46 pairs Gohan with Vegeta before
 the party fights Zarbon. In event 52, Nail faces Frieza record 53 for
-the scene and record 78 in the playable duel. The portable player still
-skips the intervening battle animation.
+the scene and record 78 in the playable duel.
+
+The player now shows both scenes. In cue 22 Gohan and Vegeta appear
+before Vegeta senses Zarbon. Press Z at the arrow to clear battle
+message 229. Cue 25 follows Nail and Frieza across the Namek plain.
+They fly left at 4½ pixels per update while the foreground pans eight
+pixels and the sky pans four. They reappear facing one another.
+X skips either scene without advancing the battle random sequence.
+
+The field test hashes all 256 × 240 pixels of each frame through the
+fade to black. The Rev 1 reference for cue 22 covers 111 frames with
+a four-frame pause at the arrow. The 284-frame cue 25 reference
+uses the same setup with the cue changed at $05:C468. This checks
+the action in isolation. The C route separately checks that event 52
+plays it before group 87. The prompt stays visible until confirmation
+in the player. Longer waits and scene audio are outside these checks.
 
 The cartridge builds both sides of actions $1A–1D, $60–67 and
 $69–6C from `cartridge/battle_scenes.c`. This includes the pair

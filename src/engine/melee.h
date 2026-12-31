@@ -210,6 +210,8 @@ typedef enum { NO_CHANGE, ZARBON_CHANGE, FRIEZA_SECOND_FORM, FRIEZA_FINAL_FORM }
 typedef struct { BossChange kind; unsigned page, tick; } FormScene;
 unsigned form_duration(BossChange kind);
 SoundCue form_sound(FormScene scene);
+bool draw_namek_pair(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                     unsigned hero, unsigned enemy, bool pursuit, unsigned frame);
 bool draw_form_change(uint8_t screen[][256][3], const TextFont *font,
                       const BattleImage *backdrop, FormScene scene);
 

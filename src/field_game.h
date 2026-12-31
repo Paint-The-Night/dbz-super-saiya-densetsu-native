@@ -165,6 +165,7 @@ typedef struct {
 
 typedef struct {
   StoryCursor cursor;
+  unsigned battleSceneFrame; /* One-based while the event waits for playback. */
   ScriptedBattle battleScene;
   TimedTraining gravity;
   struct {

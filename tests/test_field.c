@@ -1796,6 +1796,34 @@ static void check_ship_robot(FieldGame *game) {
   *game = arrival;
 }
 
+/* Rev 1 full frames, including the two portraits, message and fade.
+ * The pursuit capture substituted cue 25 at the same scene dispatcher. */
+static void check_namek_scene(FieldGame *game, unsigned cue) {
+  static FieldScreen screen;
+  static FieldGame skipped;
+  static uint8_t hashes[284*64+1];
+  bool warning = cue == VEGETA_WARNING;
+  unsigned frames = warning ? 111 : 284;
+  CHECK(game->event.battleScene.cue == cue);
+  skipped = *game;
+  CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(!skipped.event.battleSceneFrame);
+  for(unsigned frame = 1; frame <= frames; frame++) {
+    unsigned expected = warning && frame >= 84 && frame <= 87 ? 84 : frame;
+    CHECK(game->event.battleSceneFrame == expected && render_field_game(game,screen));
+    dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*(frame-1));
+    CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.interact=warning && frame == 87}));
+  }
+  char digest[65];
+  dbz_sha256(hashes,64*frames,digest);
+  CHECK(!strcmp(digest,warning ? "619f8bc59fdfe00d2550a9adb8f4e136286d52e8bb78236b7f6b5e5799a44630"
+                              : "23b705c502d35b61b370e809c918c90fe0d217b6e09fadb86d9ddf1ebaa734e7"));
+  CHECK(!game->event.battleSceneFrame);
+  CHECK(!memcmp(&game->event.cursor,&skipped.event.cursor,sizeof game->event.cursor));
+  CHECK(!memcmp(&game->battle.rng,&skipped.battle.rng,sizeof game->battle.rng));
+  CHECK(!memcmp(&game->battle.encounter,&skipped.battle.encounter,sizeof game->battle.encounter));
+}
+
 static void check_form_change(FieldGame *game, BossChange kind) {
   static FieldScreen screen;
   static FieldGame skipped;
@@ -1884,9 +1912,16 @@ static void face_zarbon(FieldGame *game) {
   CHECK(game->field.player.position.x == 856 && game->field.player.position.y == 984);
   Encounter *fight = &game->battle.encounter;
   unsigned group = 0, firstExperience = 0;
+  bool warning = false;
   unsigned pages = 0, last = 0, approach = 0, descent = 0;
   for(unsigned i = 0; i < 2400 && game->event.active; i++) {
     FieldControls input = {.direction=FACE_NONE};
+    if(game->event.battleSceneFrame) {
+      CHECK(!warning && pages == 1);
+      check_namek_scene(game,VEGETA_WARNING);
+      warning = true;
+      continue;
+    }
     if(game->talk.visible) {
       if(last != game->talk.cursor.script) {
         last = game->talk.cursor.script;
@@ -1933,7 +1968,7 @@ static void face_zarbon(FieldGame *game) {
     CHECK(step_field_game(game, input));
     CHECK(render_field_game(game, screen));
   }
-  CHECK(group == 57 && pages == 6 && !game->event.active);
+  CHECK(warning && group == 57 && pages == 6 && !game->event.active);
   CHECK(approach == 117 && descent == 97);
   CHECK(game->building == 159 && game->flags[16] == 5 && (game->flags[0]&2));
   CHECK(game->battle.party.heroes[0].type == F_GOKU57 && game->battle.party.heroes[0].level == 24);
@@ -2562,11 +2597,17 @@ static void summon_porunga(FieldGame *game) {
         if(member->path == PATH_KRILLIN) member->hp = 0;
       }
     }
-    bool duel = false, wish = false, landing = false, choice = false;
+    bool pursuit = false, duel = false, wish = false, landing = false, choice = false;
     unsigned last = 0;
     for(unsigned i = 0; i < 2200 && game->event.active; i++) {
       FieldControls input = {.direction=FACE_NONE,.interact=true};
       Encounter *fight = &game->battle.encounter;
+      if(game->event.battleSceneFrame) {
+        CHECK(!pursuit && !duel);
+        check_namek_scene(game,NAIL_PURSUIT);
+        pursuit = true;
+        continue;
+      }
       if(fight->phase != NO_BATTLE) {
         const ScriptedBattle *scene = &game->event.battleScene;
         CHECK(scene->kind == SCENE_PAIR && scene->action == 0x1a);
@@ -2591,7 +2632,7 @@ static void summon_porunga(FieldGame *game) {
       CHECK(step_field_game(game, input));
       CHECK(render_field_game(game, screen));
     }
-    CHECK(duel && wish && landing && !game->event.active && choice == (trial != 0));
+    CHECK(pursuit && duel && wish && landing && !game->event.active && choice == (trial != 0));
     CHECK(game->objects.map == 22 && game->field.player.position.x == 1136 &&
           game->field.player.position.y == 2480 && !game->field.player.flying);
     reload_outdoors(game);

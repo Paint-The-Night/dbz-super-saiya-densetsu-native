@@ -171,6 +171,9 @@ typedef struct {
 } AttackPanel;
 enum { NEXT_ATTACK = 93, ATTACK_WINDOW_CLEAR = 14 };
 enum { ZARBON_LINE = 314, FRIEZA_CHANGE_LINE = 248, FRIEZA_FINAL_LINE = 257 };
+void draw_rocky_plain(uint8_t screen[][256][3], const ChaseTiles *coast, unsigned pan);
+bool draw_warning_panel(uint8_t screen[][256][3], const TextFont *font, unsigned hero,
+                        unsigned enemy, bool faces, unsigned age, bool prompt);
 bool draw_form_panel(uint8_t screen[][256][3], const TextFont *font,
                      unsigned fighter, unsigned number);
 bool draw_training_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line, unsigned amount,
