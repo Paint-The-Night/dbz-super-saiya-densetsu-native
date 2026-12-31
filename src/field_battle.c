@@ -1,4 +1,5 @@
 #include "field_game.h"
+#include "story_assets.h"
 #include "engine/growth.h"
 #include "engine/ending.h"
 
@@ -74,6 +75,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     const Enemy *foe = &b->encounter.enemies.slots[i];
     if(!gravity_group(group) && foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
   }
+  if(!field_loss_rule(&b->encounter.lossRule,game->objects.map,game->building,group)) return false;
   int variant = game->event.active ? game->event.cursor.variant : -1;
   unsigned map = game->objects.map;
   BattleScene scene = select_battle_scene(map,game->field.player.flying,gravity_group(group),variant);
@@ -323,16 +325,6 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
   input.frogAvailable = frog < game->inventory.count;
   if(!play_turn(&b->encounter, &b->rng, input, &b->last)) return false;
   if(b->last.frogUsed && !discard_support_card(&game->inventory,frog)) return false;
-  /* On Namek the loss of either story lead ends the fight even
-   * when a noncombatant such as Dende is still alive. */
-  if(game->objects.map == 22 && game->building < 0) {
-    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-      const Hero *hero = &b->encounter.heroes[i];
-      if((hero->path == PATH_GOHAN || hero->path == PATH_PICCOLO) &&
-         hero_available(&b->party.heroes[i]) && !hero_available(hero))
-        b->encounter.phase = DEFEAT;
-    }
-  }
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *foe = &b->encounter.enemies.slots[i];
     if(foe->present && foe->type != previousTypes[i] && !load_enemy_art(&b->art[i],foe->type))
@@ -765,7 +757,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       return refresh_walkers(&game->objects, -1, game->flags) && start_field_battle(game, group);
     }
     if(battle->phase == DEFEAT && game->event.active && game->event.cursor.event == 69)
-      return start_field_game(game);
+      return start_title(game);
     if(game->event.active && (game->event.cursor.event == 4 || game->event.cursor.event == 67 ||
                               game->event.cursor.event == 76 || game->event.cursor.event == 73 ||
                               game->event.cursor.event == 69)) {
@@ -780,7 +772,7 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
       return finish_temporary_battle(battle, &b->party, &b->rules.deck, &b->rng, game->tick) &&
              resolve_story_battle(&game->event.cursor, won);
     }
-    if(battle->phase == DEFEAT) return start_field_game(game);
+    if(battle->phase == DEFEAT) return start_title(game);
     BattlePhase outcome = battle->phase;
     /* Scripts with temporary parties return above. Standard story
      * victories use the same reward routine as random encounters. */

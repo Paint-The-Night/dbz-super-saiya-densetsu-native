@@ -23,8 +23,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:8DE4–8DF5 | 000DE4–000DF5 | 18 | Portrait VRAM word addresses by party slot |
 | $00:8FB6–8FBD | 000FB6–000FBD | 8 | hand.s, reset Grandpa’s card restriction |
 | $00:9037–9060 | 001037–001060 | 42 | sound.s, battle music selection |
+| $00:9535–9578 | 001535–001578 | 68 | training.s, game over and sparring exception |
 | $00:967E–96E6 | 00167E–0016E6 | 105 | field_events.s, training music transition, select the survivors and test Goku’s form |
 | $00:9728–972F | 001728–00172F | 8 | Flight roles by growth path |
+| $00:A568–A955 | 002568–002955 | 1,006 | title.s, game-over animation, sprite list, zoom and star positions |
 | $00:A956–AAE0 | 002956–002AE0 | 395 | title.s, title input, save detection, expanding strip and selection |
 | $00:AAE1–AAF6 | 002AE1–002AF6 | 22 | Game Start and Continue lettering |
 | $00:AAF7–AB2B | 002AF7–002B2B | 53 | title.s, scanline table and layer scroll |
@@ -342,23 +344,27 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:8887–88D2 | 028887–0288D2 | 76 | reactions.s, select technique animation and Spirit Bomb charge or release |
 | $05:8B36–8B4C | 028B36–028B4C | 23 | reactions.s, skip reactions for group attacks |
 | $05:8DAE–8DC3 | 028DAE–028DC3 | 22 | reactions.s, resume the attack or end the turn after Gohan’s message |
-| $05:8E38–8E73 | 028E38–028E73 | 60 | training.s, ship victory and level display |
+| $05:8DC4–90B2 | 028DC4–0290B2 | 751 | training.s, battle results, ship victory, card drops, experience and level display |
 | $05:92C9–92FA | 0292C9–0292FA | 50 | reactions.s, finish the transformation turn |
 | $05:9391–94A0 | 029391–0294A0 | 272 | reactions.s, prepare the battle text window, names and technique inserts |
 | $05:94A1–9569 | 0294A1–029569 | 201 | reactions.s, draw enemy attack, defense and suit from the two random streams |
 | $05:95F6–9625 | 0295F6–029625 | 48 | reactions.s, select impact sound by attacker pose and frame parity |
 | $05:96D7–96EC | 0296D7–0296EC | 22 | reactions.s, advance to the next fighter slot |
 | $05:9701–97C8 | 029701–0297C8 | 200 | reactions.s, reset battle state, record initial enemies and expire turn effects |
+| $05:97C9–9885 | 0297C9–029885 | 189 | training.s, select field, game over, rematch or ending |
 | $05:9C57–9C80 | 029C57–029C80 | 42 | reactions.s, restore the acting side after counters |
 | $05:9C81–9CAE | 029C81–029CAE | 46 | reactions.s, clear group mode after the last strike |
 | $05:9CAF–9D8C | 029CAF–029D8C | 222 | reactions.s, pay Ki, expire Kaioken and write back both fighters |
 | $05:9D97–9E2C | 029D97–029E2C | 150 | ginyu.s, resolve a knockout after Body Change |
 | $05:9EC1–9F06 | 029EC1–029F06 | 70 | ginyu.s, force the duel exchange at 1 HP |
 | $05:9F07–9FA7 | 029F07–029FA7 | 161 | reactions.s, choose action cost and check for a redraw |
+| $05:9FA8–A029 | 029FA8–02A029 | 130 | reactions.s, check defeat, victory and training timeout |
 | $05:A02A–A03D | 02A02A–02A03D | 20 | reactions.s, saturate spent points at seven |
 | $05:A03E–A055 | 02A03E–02A055 | 24 | Action costs by rate and random sample |
 | $05:A056–A135 | 02A056–02A135 | 224 | reactions.s, draw and plan a repeat action for either side |
+| $05:A136–A15E | 02A136–02A15E | 41 | reactions.s, select regional or group-specific loss check |
 | $05:A15F–A17E | 02A15F–02A17E | 32 | Field defeat rules |
+| $05:A17F–A27D | 02A17F–02A27D | 255 | reactions.s, required fighters, committed commands and opponent checks |
 | $05:A2BE–A331 | 02A2BE–02A331 | 116 | ginyu.s, restore a prior exchange and check the duel, Frog and hit |
 | $05:A394–A3AD | 02A394–02A3AD | 26 | raditz.s, Special Beam Cannon during the hold |
 | $05:A612–A657 | 02A612–02A657 | 70 | reactions.s, install Great Ape form and multiply battle power |

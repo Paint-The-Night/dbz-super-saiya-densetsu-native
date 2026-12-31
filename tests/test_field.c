@@ -2723,6 +2723,12 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
           ambush = true;
         } else {
           CHECK(missing == ambush);
+          if(stage == 4) {
+            /* Keep Gohan alive against Nappa using only input timing.
+             * The arrival wave and the ambush change the random stream. */
+            unsigned frames = delay == 1 ? 1 : delay == 4 ? 17 : !delay && missing ? 5 : 0;
+            for(unsigned i = 0; i < frames; i++) CHECK(step_field_game(game,wait));
+          }
           CHECK(fight->group == (waves < 3 ? 18+waves : 21));
           if(!waves) {
             CHECK(game->event.partyCount == (missing ? 2u : 6u)+!delay);
@@ -3036,6 +3042,9 @@ static void test_popo_rescue(void) {
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.escape=true}));
     CHECK(b->failedEscape && b->encounter.phase == ENTER_COMMANDS);
     CHECK(render_field_game(&game, screen));
+    /* An immediate Auto loses Piccolo. Wait at the command window
+     * for a sequence that rescues Popo with both heroes alive. */
+    for(unsigned i = 0; i < 84; i++) CHECK(step_field_game(&game,wait));
     for(unsigned i = 0; i < 240 && b->encounter.phase < VICTORY; i++) {
       bool autoFight = b->encounter.phase == ENTER_COMMANDS;
       CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,
@@ -3181,7 +3190,7 @@ static void test_exploding_chests(void) {
     }
     CHECK(names == (n == 1 || n == 2) && !game.event.active);
     if(n == 2) {
-      CHECK(game.objects.map == 0);
+      CHECK(game.opening == CLOUD_FLIGHT && game.objects.map == 0);
       continue;
     }
     CHECK(load_saved_map(&game,(Arrival){map,at,FACE_UP}));
@@ -3517,10 +3526,69 @@ static void test_hand_items(void) {
   }
 }
 
+static void test_required_fighter(void) {
+  static FieldGame game;
+  Battery battery = {0};
+  CHECK(start_field_game(&game));
+  game.balance = 85;
+  CHECK(save_field(&game,&battery,0));
+  FieldControls next = {.direction=FACE_NONE,.interact=true};
+  for(unsigned scene = 0; scene < 4; scene++) {
+    if(scene == 0) {
+      visit_trainer(&game,40);
+      for(unsigned i = 0; i < 5; i++) CHECK(step_field_game(&game,next));
+      walk_to_training_floor(&game,75);
+    } else {
+      CHECK(start_field_game(&game));
+      game.objects.map = scene == 1 ? 2 : scene == 2 ? 22 : 25;
+      CHECK(start_field_battle(&game,86));
+    }
+    /* The same knockout ends Earth training, the Earth cave fight and
+     * the eastern Namek fight, but Goku can fight on in the final area. */
+    Encounter *b = &game.battle.encounter;
+    b->phase = TAKING_TURNS;
+    b->orders.ready = true;
+    b->heroes[1].hp = 1;
+    b->heroStatus[1].active = true;
+    unsigned foe = 0;
+    while(foe < ENEMY_SLOTS && !b->enemies.slots[foe].present) foe++;
+    CHECK(foe < ENEMY_SLOTS);
+    b->pendingActor = (Turn){ENEMY_TURN,foe};
+    b->activeMove = (ResolvedMove){1,16,255};
+    b->targets.count = 1;
+    b->targets.slots[0] = 1;
+    b->round.allies[0].state = ALREADY_ACTED;
+    b->round.allies[1].state = READY_TO_ACT;
+    b->round.enemies[foe].state = READY_TO_ACT;
+    b->orders.enemySpent[foe] = 7;
+    CHECK(step_field_game(&game,next));
+    CHECK(hero_available(&b->heroes[0]) && !b->heroes[1].hp);
+    CHECK(b->phase == (scene == 3 ? TAKING_TURNS : DEFEAT));
+    if(scene == 0) {
+      for(unsigned i = 0; i < 20 && b->phase != NO_BATTLE; i++) CHECK(step_field_game(&game,next));
+      CHECK(game.opening == CLOUD_FLIGHT && !game.event.active && !game.training.trainingMatch);
+      CHECK(step_field_game(&game,next) && game.opening == TITLE_SCREEN);
+      FieldControls idle = {.direction=FACE_NONE};
+      for(unsigned i = 0; i < 146; i++) CHECK(step_field_game(&game,idle));
+      CHECK(offer_continue(&game,&battery) && game.titleMenu.active);
+      for(unsigned i = 0; i < 16; i++) CHECK(step_field_game(&game,idle));
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_LEFT}) && game.titleMenu.resume);
+      CHECK(step_field_game(&game,next) && game.loadMenu.active);
+      for(unsigned i = 0; i < SLOT_INPUT_START; i++) CHECK(step_field_game(&game,idle));
+      CHECK(step_field_game(&game,next) && game.loadMenu.confirming);
+      for(unsigned i = 0; i < LOAD_QUESTION+SAVE_EXIT_FRAMES; i++) CHECK(step_field_game(&game,next));
+      CHECK(game.opening == PLAYING && game.returnFromSave && game.balance == 85);
+      CHECK(hero_available(&game.battle.party.heroes[1]));
+    }
+  }
+}
+
 static void test_awakening_speech(void) {
   static FieldGame game;
   static FieldScreen screen;
-  CHECK(start_field_game(&game) && start_field_battle(&game,86));
+  CHECK(start_field_game(&game));
+  game.objects.map = 25; /* Final battle on Namek, where Piccolo may fall. */
+  CHECK(start_field_battle(&game,86));
   FieldControls next = {.direction=FACE_NONE,.interact=true};
   Encounter *b = &game.battle.encounter;
   CHECK(create_hero(&b->heroes[0],b->rules.growth,b->rules.catalog,PATH_GOKU,47));
@@ -7542,7 +7610,12 @@ static void test_field_battles(void) {
       else if(fight->phase == PARTY_ESCAPED) escapes++;
       else if(fight->phase == ENEMY_FLED) retreats++;
       else CHECK(fight->phase == DEFEAT);
+      bool lost = fight->phase == DEFEAT;
       CHECK(step_field_game(&game, confirm) && fight->phase == NO_BATTLE);
+      if(lost) {
+        CHECK(game.opening == CLOUD_FLIGHT);
+        CHECK(start_field_game(&game));
+      }
     }
   }
   CHECK(groupKicks == 3);
@@ -7673,6 +7746,7 @@ int main(void) {
   test_field_scenery();
   test_field_battles();
   test_hand_items();
+  test_required_fighter();
   test_awakening_speech();
   test_frog_card();
   test_radar_menu();

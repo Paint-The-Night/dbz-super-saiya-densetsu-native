@@ -35,15 +35,110 @@ chooseTrainingGroup:
 trainingGroups:
 .assert * = $02d915, error, "training selector size changed"
 
-; See advance_ship_training in src/engine/encounter.c.
-.segment "SHIP_LEVELS"
-.org $058e38
+; State 13. The cave sparring event is the one defeat that branches
+; directly back to the field here instead of restarting the game.
+.segment "GAME_OVER"
+.org $9535
 .a8
 .i16
+.scope GameOver
+    lda $01e7
+    and #16
+    beq @region
+    lda #2
+    bra @save
+@region:
+    lda $01e7
+    lsr
+    bcc @earth
+    jsl $02d9d9
+    bra @save
+@earth:
+    lda #0
+@save:
+    sta $82
+    jsl $009569
+    bcc @restart
+    jmp $8b7a
+@restart:
+    jsl $00a568
+    stz $071b
+    stz $1648
+    stz $01d9
+    jmp $8000
+sparring:
+    lda $1648
+    bpl :+
+    lda $01d8
+    cmp #4
+    beq @resume
+:   clc
+    rtl
+@resume:
+    sec
+    rtl
+.assert * = $9579, error, "game over length"
+.endscope
+
+; $05:8DC4. Keep the original order of result messages, card drops
+; and experience. The caller advances one phase at a time.
+.segment "BATTLE_RESULTS"
+.org $058dc4
+.a8
+.i16
+    lda #0
+    xba
+    lda $ac
+    asl
+    tax
+    jmp (.loword(resultStages),x)
+resultStages:
+    .addr decideResult, rewardMessage, dropCards, gainExperience, levelMessage, closeMessage
+decideResult:
+    jsl $01fe7e
+    jsl $05b5c4
+    jsr .loword(wonOrKai)
+    bcs reward
+    lda $0ea3
+    cmp #81
+    bne @other
+    ; Keep Goku alive at one HP after the ship duel.
+    lda $0b00
+    ora #$40
+    sta $0b00
+    ldy #1
+    sty $0b03
+@leave:
+    jmp .loword(leaveBattle)
+@other:
+    bit $01d6
+    bpl @pair
+    ldy #73
+    jsl $0593a9
+    jmp .loword(nextStage)
+@pair:
+    lda $0ea3
+    cmp #38
+    bne @leave
+    lda $0e20
+    and $0e40
+    and #$40
+    bne @leave
+    ldy #263
+    jmp .loword(showResult)
+reward:
+    stz $14c2
+    lda #2
+    jsl $0485a1
+    bit $01d6
+    bvc :+
+    jmp .loword(leaveBattle)
+:   bpl ordinaryRewards
+; See advance_ship_training in src/engine/encounter.c.
 shipVictory:
     lda $01e7
     and #2
-    bne @ordinaryRewards
+    bne ordinaryRewards
     ldx #0
     jsr .loword(nextThreshold)
     jsr .loword(nextThreshold)
@@ -64,8 +159,263 @@ shipVictory:
     lda #3
     jsl $0485a1
     rtl
-@ordinaryRewards:
-.assert * = $058e74, error, "Ship level award size changed"
+ordinaryRewards:
+    lda $14f3
+    ora $14f4
+    ora $14f5
+    bne victoryLine
+    lda $01e7
+    and #2
+    beq leaveBattle
+    ldy #32
+    bit $01d6
+    bmi @amount
+    ldy #48
+    lda $0ea3
+    cmp #82
+    bne @amount
+    ldy #200
+@amount:
+    sty $14f3
+    ldy #168
+    lda $15fa
+    cmp #$82
+    beq showResult
+    lda $0b00
+    ora #$40
+    sta $0b00
+    ldy #6
+    sty $0b03
+    bra nextStage
+leaveBattle:
+    jmp .loword(exitScene)
+victoryLine:
+    lda $0ea3
+    cmp #56
+    beq nextStage
+    cmp #83
+    beq nextStage
+    cmp #84
+    beq nextStage
+    cmp #85
+    beq nextStage
+    ldy #$0b00
+    sty $00
+    stz $02
+    ldy #0
+    jsl $05b663
+    jsr $a417
+    ldy #166
+    lda $01d6
+    bmi :+
+    ldy #95
+    lda $10
+    cmp #2
+    bcc :+
+    iny
+:   jsl $0593a9
+nextStage:
+    inc $ac
+    rtl
+rewardMessage:
+    jsl $059488
+    jsr .loword(wonOrKai)
+    bcs experienceMessage
+    bit $01d6
+    bmi leaveBattle
+    ldy #264
+showResult:
+    jsl $0593a9
+    inc $ac
+    rtl
+experienceMessage:
+    ldy #319
+    lda $0ea3
+    cmp #83
+    beq :+
+    cmp #84
+    beq :+
+    ldy #97
+:   jsl $0593a9
+    ldy $14f3
+    sty $00
+    lda $14f5
+    sta $02
+    jsl $1c8044
+    jsl $05b131
+    inc $ac
+    rtl
+
+dropCards:
+    jsl $059488
+    jsr .loword(wonOrKai)
+    bcs :+
+    jmp .loword(exitScene)
+:   lda $15fa
+    cmp #$80
+    bne @done
+    lda $01b2
+    cmp #24
+    bcs @done
+    ldx #0
+@slot:
+    lda $14f6,x
+    cmp #$ff
+    bne @give
+    inx
+    cpx #3
+    bcc @slot
+@done:
+    rep #$20
+    stz $14f9
+    sep #$20
+    inc $ac
+    rtl
+@give:
+    pha
+    lda #$ff
+    sta $14f6,x
+    ldy #100
+    jsl $0593a9
+    lda #$40
+    sta $1641
+    pla
+    sta $1640
+    jsl $1d8aa2
+    lda #15
+    jsr $9621
+    rtl
+closeMessage:
+    jsl $059488
+    jmp .loword(exitScene)
+levelMessage:
+    dec $ac
+    lda $1402
+    sta $00
+    stz $01
+    stz $02
+    jsl $1c8044
+    ldy #101
+    jmp $93a9
+
+; Add the full 24-bit award to each survivor except guest 74.
+gainExperience:
+    jsl $059488
+    stz $1f
+    ldy $14f9
+    cpy #$120
+    bcs exitScene
+    lda $0b00,y
+    and #$40
+    beq @next
+    lda $0b01,y
+    cmp #74
+    beq @next
+    rep #$20
+    lda $0b0f,y
+    clc
+    adc $14f3
+    sta $0b0f,y
+    sep #$20
+    lda $0b11,y
+    adc $14f5
+    sta $0b11,y
+    jsl $03841e
+@next:
+    tyx
+    jsr $96e2
+    sty $14f9
+    lda $1f
+    bpl @done
+    lda #3
+    jsl $0485a1
+    lda $1420
+    pha
+    lda $0b01,x
+    sta $1401
+    sta $1420
+    lda $0b02,x
+    sta $1402
+    jsl $1d8583
+    pla
+    sta $1420
+    inc $ac
+@done:
+    rtl
+exitScene:
+    jsr .loword(wonOrKai)
+    bcc resetScene
+    lda $1441
+    cmp #30
+    beq specialEnding
+    cmp #53
+    beq specialEnding
+    cmp #55
+    beq specialEnding
+    lda $0ea3
+    cmp #20
+    beq special
+resetScene:
+    jmp $97c9
+specialEnding:
+    lda #1
+    sta $14c2
+    stz $153c
+    lda $15db
+    ora #$40
+    jsl $0485a1
+    lda $1441
+    ldy #314
+    cmp #30
+    beq :+
+    ldy #248
+    cmp #53
+    beq :+
+    ldy #257
+:   sty $14e0
+    jsl $0593a9
+    jsr $9886
+    stz $b0
+    jsr $b045
+    jsr $ca07
+    lda #42
+    jsr $c98f
+    lda #22
+    sta $ab
+    lda #4
+    sta $b6
+    stz $ac
+    rtl
+special:
+    lda #1
+    jsr $ae95
+    bne resetScene
+    stz $153b
+    jsl $05ae81
+    lda #1
+    sta $14c2
+    jsr $9886
+    stz $b0
+    jsr $b045
+    jsr $ca07
+    lda #105
+    jsr $c98f
+    lda #4
+    jsl $0485a1
+    lda #27
+    sta $ab
+    stz $ac
+    rtl
+wonOrKai:
+    lda $15fa
+    cmp #$80
+    sec
+    beq :+
+    lda $01e7
+    lsr
+    lsr
+:   rts
+.assert * = $0590b3, error, "result sequence length"
 
 .segment "NEXT_THRESHOLD"
 .org $05c93a
@@ -86,3 +436,102 @@ nextThreshold:
     inc $0b02,x
     rts
 .assert * = $05c95b, error, "Growth threshold size changed"
+
+; The result selects the next game state after resetting round data.
+; Trainer battles use the ordinary game-over state on a loss. The
+; solo Ki exercise has its own return path.
+.segment "RESULT_EXIT"
+.org $0597c9
+.a8
+.i16
+.scope ResultExit
+    jsl $059768
+    ldx #0
+@hero:
+    lda $0b00,x
+    and #$c0
+    sta $0b00,x
+    jsr $96d7
+    cpx #$120
+    bcc @hero
+    stz $14f3
+    rep #$20
+    stz $14f4
+    sep #$20
+    lda $01d6
+    and #$60
+    cmp #$60
+    beq field
+    lda $0ea3
+    cmp #81
+    beq returnToFight
+    cmp #87
+    beq field
+    cmp #84
+    bne @result
+    ldy $0e03
+    cpy #21
+    bcc field
+@result:
+    jsr .loword(wonOrKai)
+    bcs @victory
+    lda #13
+    jmp .loword(setState)
+@victory:
+    lda $ab
+    cmp #22
+    beq rematch
+    lda $0ea3
+    ldy #17
+    cmp #110
+    beq ending
+    cmp #86
+    beq ending
+    iny
+    cmp #111
+    beq ending
+    lda #3
+    sta $25
+field:
+    lda #0
+    jmp .loword(setState)
+ending:
+    tya
+    jmp .loword(setState)
+rematch:
+    lda $1460
+    ldy #57
+    cmp #31
+    beq :+
+    ldy #84
+    cmp #54
+    beq :+
+    ldy #110
+:   tya
+    sta $0ea3
+    jsl $01f692
+    jsl $01f719
+returnToFight:
+    lda #2
+    jmp .loword(setState)
+setState:
+    and #$7f
+    sta $24
+    lda #$81
+    sta $0716
+    lda $24
+    cmp #2
+    beq @finish
+    lda $14c1
+    cmp #30
+    beq @finish
+    lda #$84
+    jsl $0485a1
+@finish:
+    lda $14c1
+    cmp #16
+    bcs :+
+    rtl
+:   jmp $c41f
+.assert * = $059886, error, "battle exit length"
+.endscope

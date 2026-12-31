@@ -1,3 +1,4 @@
+#include "engine/scenery.h"
 #include "engine/growth.h"
 #include "engine/portraits.h"
 #include "engine/battle_screen.h"
@@ -110,6 +111,17 @@ static void run_with_x(unsigned routine, uint16_t x) {
     }
     if((entry == 0x01bd44 || entry == 0x05ac26 || entry == 0x05acde || entry == 0x05a056 || entry == 0x05a0c6) &&
        cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
+    /* Stop before the next attack is chosen on the continue branch. */
+    if(entry == 0x059fa8 && pc == 0x05a00a) return;
+    if(entry == 0x009535) {
+      if(pc == 0x009559) cpu.pc += 4; /* Skip the presentation. */
+      if(pc == 0x008000 || pc == 0x008b7a) {
+        CHECK(pc == (ram[0x1d8] == 4 ? 0x008b7a : 0x008000));
+        return;
+      }
+    }
+    /* The exit state has been written. Stop before the fade. */
+    if(entry == 0x058de3 && pc == 0x059863) return;
     if(entry == 0x059f07 && (pc == 0x059fa8 || pc == 0x05a056 || pc == 0x05a0c6)) return;
     if(entry == 0x05860a) {
       if(pc == 0x058651) return;
@@ -2505,6 +2517,70 @@ static void check_saved_power(const StoryBattleState *state) {
   }
 }
 
+static void test_training_loss_exit(void) {
+  /* Building 8, group 4. The first hero is alive but Piccolo fell.
+   * Training permits escape, not the loss of a required fighter. */
+  memset(ram,0,sizeof ram);
+  ram[0x1a1] = 0x80;
+  ram[0x1bd] = 8;
+  ram[0x1d6] = 0x40;
+  ram[0xea3] = 4;
+  ram[0xb00] = ram[0xe00] = 0xc0;
+  ram[0xb18] = ram[0xb20] = 0x80;
+  ram[0xb21] = F_PICCOLO;
+  run(0x059fa8);
+  CHECK(ram[0x15fa] == 0x81 && ram[0xab] == 19);
+  run(0x058de3);
+  CHECK(ram[0x24] == 13);
+  ram[0x1648] = 0x80;
+  ram[0x1d8] = 75;
+  run(0x009535);
+  CHECK(!ram[0x1648]);
+  ram[0x1648] = 0x80;
+  ram[0x1d8] = 4;
+  run(0x009535);
+  CHECK(ram[0x1648] == 0x80);
+}
+
+static void test_battle_loss(void) {
+  BattleRules rules = battle_rules(&check.assets);
+  /* Test every outdoor rule and every door, including the separate
+   * group 38 check and Raditz's exception when his slot is empty. */
+  for(unsigned area = 0; area < MAP_COUNT+BUILDING_COUNT; area++) {
+    int building = area < MAP_COUNT ? -1 : (int)area-MAP_COUNT;
+    for(unsigned sample = 0; sample < 128; sample++) {
+      memset(ram,0,sizeof ram);
+      unsigned group = sample >= 96 ? 38 : sample >= 64 ? 5 : 0;
+      Encounter b = {.rules=rules,.group=group};
+      CHECK(field_loss_rule(&b.lossRule,area%MAP_COUNT,building,group));
+      ram[0x1a0] = area%MAP_COUNT;
+      ram[0x1a1] = building < 0 ? 0 : 128;
+      ram[0x1bd] = building < 0 ? 0 : building;
+      ram[0xea3] = group;
+      ram[0x1d6] = building < 0 ? 0 : 0x40;
+      for(unsigned i = 0; i < 3; i++) {
+        bool alive = i == 2 || (sample & (8u<<i));
+        b.enemies.slots[i] = (Enemy){.type=35+i,.present=alive};
+        ram[0xe00+32*i] = alive ? 0xc0 : 0;
+        ram[0xe01+32*i] = 35+i;
+      }
+      static const unsigned types[] = {F_GOKU,F_PICCOLO,F_GOHAN,F_KRILLIN};
+      for(unsigned i = 0; i < 4; i++) {
+        if(!i && (sample&32)) continue;
+        Hero hero = {.active=true,.type=types[i],.hp=i == 3 || (sample & (1u<<i)) ? 10 : 0};
+        b.heroes[i] = hero;
+        put_member(0xb00+32*i,hero);
+        if((sample+i)%3) {
+          b.round.allies[i].state = (sample+i)%2 ? ALREADY_ACTED : READY_TO_ACT;
+          ram[0xb18+32*i] = b.round.allies[i].state == ALREADY_ACTED ? 0xf0 : 0x80;
+        }
+      }
+      run(0x059fa8);
+      CHECK(ram[0x15fa] == (battle_lost(&b) ? 0x81 : 0));
+    }
+  }
+}
+
 static void test_regroup_and_damage(void) {
   StoryCommand regroup = {0}, hit = {0};
   for(unsigned i = 0; i < REV1_COMMANDS; i++) {
@@ -4513,6 +4589,8 @@ int main(int argc, char **argv) {
   test_ki();
   test_exchange_cost();
   test_party_return();
+  test_training_loss_exit();
+  test_battle_loss();
   test_regroup_and_damage();
   test_story_handoffs();
   test_group_camera();

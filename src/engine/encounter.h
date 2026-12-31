@@ -33,6 +33,12 @@ typedef struct {
   bool ready;
 } RoundOrders;
 
+typedef enum {
+  LOSS_NO_READY_HERO, LOSS_GOKU_OR_PICCOLO, LOSS_GOHAN, LOSS_GOKU_OR_GOHAN,
+  LOSS_GOKU, LOSS_GOHAN_OR_PICCOLO, LOSS_PICCOLO, LOSS_GOHAN_WITHOUT_GOKU,
+  LOSS_GOKU_AND_GOHAN, LOSS_GROUP_38, LOSS_PARTY_WIPE
+} FieldLossRule;
+
 typedef enum { NO_BATTLE, ENTER_COMMANDS, TAKING_TURNS, NEED_CARDS, VICTORY, DEFEAT, ENEMY_FLED, PARTY_ESCAPED, BODY_CHANGED } BattlePhase;
 typedef enum { RADITZ_FREE, GOKU_COMMITTED, RADITZ_HELD, HOLD_BROKEN } RaditzPhase;
 typedef struct {
@@ -58,6 +64,7 @@ typedef struct {
   bool vegetaUsed;
   GohanReaction gohan; /* Reaction already used in this encounter. */
   BattlePhase phase;
+  FieldLossRule lossRule;
   BattleOpening opening;
   EscapeRule storyEscape;
   bool escapeLocked;
@@ -277,11 +284,7 @@ bool regroup_piccolo(FieldParty *party, BattleRules rules, uint8_t *count,
                      const uint8_t *companions, unsigned size,
                      const uint32_t powers[PICCOLO_POWER_ROWS]);
 
-typedef enum {
-  LOSS_NO_READY_HERO, LOSS_GOKU_OR_PICCOLO, LOSS_GOHAN, LOSS_GOKU_OR_GOHAN,
-  LOSS_GOKU, LOSS_GOHAN_OR_PICCOLO, LOSS_PICCOLO, LOSS_GOHAN_WITHOUT_GOKU,
-  LOSS_GOKU_AND_GOHAN, LOSS_GROUP_38
-} FieldLossRule;
+bool battle_lost(const Encounter *battle);
 
 typedef struct {
   unsigned next;

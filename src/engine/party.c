@@ -754,12 +754,12 @@ bool regroup_piccolo(FieldParty *party, BattleRules rules, uint8_t *count,
   return true;
 }
 
-static bool loses_on_field(const FieldParty *party, FieldLossRule rule, unsigned group,
+static bool party_defeated(const Hero heroes[ALLY_SLOTS], FieldLossRule rule, unsigned group,
                            const BattleRound *round,
                            const EnemyParty *enemies, const EnemyCatalog *catalog) {
   bool living = false, found[10] = {0}, down[10] = {0};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-    const Hero *hero = &party->heroes[i];
+    const Hero *hero = &heroes[i];
     if(!hero->active) continue;
     living |= hero_available(hero);
     unsigned id = catalog->types[hero->type].identity;
@@ -770,10 +770,11 @@ static bool loses_on_field(const FieldParty *party, FieldLossRule rule, unsigned
   }
   if(!living) return true;
   switch(rule) {
+    case LOSS_PARTY_WIPE: return false; /* At least one living hero. */
     case LOSS_NO_READY_HERO:
       /* $05:B663 counts only living heroes with a committed action. */
       for(unsigned i = 0; round && i < ALLY_SLOTS; i++)
-        if(hero_available(&party->heroes[i]) && round->allies[i].state == READY_TO_ACT)
+        if(hero_available(&heroes[i]) && round->allies[i].state != UNCOMMITTED)
           return false;
       return true;
     case LOSS_GOKU_OR_PICCOLO:
@@ -798,6 +799,13 @@ static bool loses_on_field(const FieldParty *party, FieldLossRule rule, unsigned
     }
   }
   return false;
+}
+
+/* $05:9FA8 uses the same roster test as field damage. The command
+ * marker survives spending the last action point in a round. */
+bool battle_lost(const Encounter *battle) {
+  return party_defeated(battle->heroes,battle->lossRule,battle->group,&battle->round,
+                        &battle->enemies,battle->rules.catalog);
 }
 
 bool begin_field_damage(FieldDamage *damage, FieldParty *party, unsigned amount,
@@ -825,7 +833,7 @@ bool begin_field_damage(FieldDamage *damage, FieldParty *party, unsigned amount,
     else hero->hp = 0;
   }
   *damage = (FieldDamage){.active=true,.message=cue.value,
-    .gameOver=loses_on_field(party, rule, group, round, enemies, catalog)};
+    .gameOver=party_defeated(party->heroes, rule, group, round, enemies, catalog)};
   return true;
 }
 

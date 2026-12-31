@@ -184,6 +184,9 @@ bool begin_encounter(Encounter *battle, BattleRules rules, unsigned group,
     opponents++;
   }
   if(!living || !opponents || opponents != enemies->count) return false;
+  /* Standalone fights have no map. Field battles supply the local
+   * rule at entry, including the outdoor origin of indoor fights. */
+  b.lossRule = group == 5 ? LOSS_GOKU_OR_PICCOLO : LOSS_PARTY_WIPE;
   b.startingAllies = living;
   begin_rewards(&b.rewards, enemies);
   open_commands(&b);
@@ -1045,14 +1048,7 @@ static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
     b->round.allies[slot].state = UNCOMMITTED;
     unsigned type = b->heroes[slot].type;
     b->fallenAllies |= fallen_ally_bit(b->rules.catalog->types[type].identity);
-    /* Earth requires both heroes until Raditz is defeated. */
-    if(b->group == 5 && (b->heroes[slot].path == PATH_GOKU ||
-                         b->heroes[slot].path == PATH_PICCOLO)) {
-      b->phase = DEFEAT;
-      return true;
-    }
-    for(unsigned i = 0; i < ALLY_SLOTS; i++)
-      if(hero_available(&b->heroes[i])) return true;
+    if(!battle_lost(b)) return true;
     /* $05:8DE7 keeps Goku alive when the duel ends before Body Change. */
     if(b->group == 81) b->heroes[0].hp = 1;
     b->phase = DEFEAT;
@@ -1061,7 +1057,14 @@ static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
   if(!count_defeat(&b->rewards, b->rules.catalog, slot)) return false;
   b->enemies.slots[slot].present = false;
   b->round.enemies[slot].state = UNCOMMITTED;
-  if(--b->enemies.count) return true;
+  b->enemies.count--;
+  /* Group 38 requires both injured Namekians to survive. The loss
+   * check precedes victory even if this was the last enemy. */
+  if(b->lossRule == LOSS_GROUP_38 && battle_lost(b)) {
+    b->phase = DEFEAT;
+    return true;
+  }
+  if(b->enemies.count) return true;
   if(gravity_group(b->group) && b->group != 26) {
     if(!advance_ship_training(&b->heroes[0], b->rules.growth)) return false;
     b->phase = VICTORY;

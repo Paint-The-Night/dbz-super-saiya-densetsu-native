@@ -153,7 +153,7 @@ static void describe_battle(const FieldBattle *b, char line[48]) {
     case DEFEAT:
       if(battle->group == 87) { strcpy(line, "NAIL FALLS   Z CONTINUE"); return; }
       if(battle->group == 81) { strcpy(line, "GOKU FALLS   Z REJOIN PARTY"); return; }
-      strcpy(line, battle->group == 29 ? "TRAINING ENDED   Z RETURN" : "DEFEAT   Z RESTART");
+      strcpy(line, battle->group == 29 ? "TRAINING ENDED   Z RETURN" : "DEFEAT   Z TITLE");
       return;
     case TAKING_TURNS: strcpy(line, "Z NEXT TURN"); return;
     case NEED_CARDS: strcpy(line, "Z DRAW CARDS"); return;

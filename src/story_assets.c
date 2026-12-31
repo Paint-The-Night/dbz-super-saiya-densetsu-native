@@ -80,8 +80,8 @@ bool field_loss_rule(FieldLossRule *out, unsigned map, int building, unsigned gr
     return true;
   }
   if(building >= 0) map = scenery_records[building].returnMap;
-  if(map >= 32) return false;
-  *out = field_loss_rules[map];
+  if(map >= MAP_COUNT) return false;
+  *out = field_loss_rules[map & 31];
   return true;
 }
 

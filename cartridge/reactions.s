@@ -4098,3 +4098,241 @@ position:
     sta $2b,y
     rts
 .assert * = $05dd69, error, "action advance size changed"
+
+; After each action, check for a loss before counting surviving enemies.
+.segment "BATTLE_OUTCOME"
+.org $059fa8
+.a8
+.i16
+.scope Outcome
+    lda #5
+    sta $b6
+    stz $ac
+    ldy #$0b00
+    sty $00
+    stz $02
+    jsl checkLoss
+    beq opponents
+    lda #$81
+    bra finish
+opponents:
+    ldy #$0e00
+    sty $00
+    stz $02
+    ldy #0
+    jsl $05b663
+    lda $10
+    bne timeLimit
+    jsr .loword(trainingCards)
+    lda #3
+    sta $b6
+    lda #$80
+finish:
+    sta $15fa
+    lda #$13
+    sta $ab
+    rtl
+timeLimit:
+    bit $01d6
+    bpl continue
+    lda $01e7
+    and #2
+    beq continue
+    lda $0e18
+    and $0b18
+    and #$f0
+    cmp #$f0
+    bne continue
+    lda $0c40
+    inc
+    cmp $07b7
+    bcc continue
+    jsr .loword(trainingCards)
+    lda #$82
+    bra finish
+continue:
+    jsr $b19d
+    lda #1
+    sta $ab
+    rtl
+trainingCards:
+    bit $01d6
+    bpl :+
+    lda $1401
+    sta $1420
+    lda $1441
+    sta $1460
+    stz $1421
+    stz $1461
+:   rts
+.assert * = $05a02a, error, "battle outcome length"
+
+.segment "LOSS_SELECTOR"
+.org $05a136
+checkLoss:
+    ldx #20
+    lda $0ea3
+    cmp #38
+    beq dispatch
+    lda #0
+    xba
+    lda $01a0
+    bit $01a1
+    bpl outdoor
+    lda $01bd
+    tax
+    lda $06f98d,x
+outdoor:
+    and #31
+    tax
+    lda $05a15f,x
+    asl
+    tax
+dispatch:
+    jmp (.loword(rules),x)
+.assert * = $05a15f, error, "loss table offset"
+
+.segment "LOSS_CHECKS"
+.org $05a17f
+rules:
+    .addr noCommands, earth, bothEarth, gohan, gohanOrPiccolo, gokuOrGohan
+    .addr bothSaiyans, pair, goku, piccolo, injuredPair, gohanWithoutGoku
+
+gohanWithoutGoku:
+    lda #9
+    jsr .loword(down)
+    beq @done
+    lda #0
+    jsr .loword(down)
+    bne @done
+    cpy #$120
+    bne @alive
+    lda #$ff
+    rtl
+@alive:
+    lda #0
+@done:
+    rtl
+noCommands:
+    stz $00
+    stz $01
+    stz $02
+    ldy #$0b00
+    jsl $05b663
+    lda $10
+    beq @lost
+    lda #0
+    rtl
+@lost:
+    lda #$ff
+    rtl
+earth:
+    lda $0ea3
+    cmp #5
+    bne @checkGoku
+    lda $0e00
+    and #$40
+    beq @checkPiccolo
+@checkGoku:
+    lda #0
+    jsr .loword(down)
+    bne @done
+@checkPiccolo:
+    lda #1
+    jsr .loword(down)
+@done:
+    rtl
+bothEarth:
+    lda #0
+    jsr .loword(down)
+    beq :+
+    lda #1
+    jsr .loword(down)
+:   rtl
+gohan:
+    lda #9
+    jsr .loword(down)
+    rtl
+gohanOrPiccolo:
+    lda #9
+    jsr .loword(down)
+    bne :+
+    lda #1
+    jsr .loword(down)
+:   rtl
+gokuOrGohan:
+    lda #0
+    jsr .loword(down)
+    bne :+
+    lda #9
+    jsr .loword(down)
+:   rtl
+bothSaiyans:
+    lda #0
+    jsr .loword(down)
+    beq :+
+    lda #9
+    jsr .loword(down)
+:   rtl
+injuredPair:
+    lda #9
+    jsr .loword(down)
+    bne done
+pair:
+    lda $0ea3
+    cmp #38
+    beq checkPair
+    lda #0
+done:
+    rtl
+checkPair:
+    lda #35
+    jsr $aeb6
+    bne done
+    lda #36
+    jsr $aeb6
+    rtl
+goku:
+    lda #0
+    jsr .loword(down)
+    rtl
+piccolo:
+    lda #1
+    jsr .loword(down)
+    rtl
+
+; Match identity across costume changes. A missing hero only counts
+; as fallen when there is nobody else alive.
+down:
+    sta $00
+    stz $01
+    ldy #0
+@hero:
+    lda $0b01,y
+    jsr $b572
+    cmp $00
+    bne @other
+    lda $0b00,y
+    bpl @other
+    and #$40
+    eor #$40
+    rts
+@other:
+    lda $0b00,y
+    bpl @next
+    and #$40
+    beq @next
+    inc $01
+@next:
+    jsr $96e2
+    cpy #$120
+    bcc @hero
+    lda $01
+    beq @lost
+    lda #0
+    rts
+@lost:
+    lda #$ff
+    rts
+.assert * = $05a27e, error, "loss checks length"
+.endscope

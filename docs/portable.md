@@ -1579,6 +1579,34 @@ rows at $03:C5BA. The saved record retains its earlier power. Custom
 levels outside 33–40 are rejected because the next bytes are executable
 code. The comparison covers all eight rows with zero to seven companions.
 
+### Who must survive a battle
+
+At $05:9FA8 the cartridge checks for defeat before counting the
+surviving enemies. The field player selects a rule when it starts a
+battle. A building uses its outside map. The low five bits select one
+of 32 entries, so outdoor maps 32 through 47 reuse the first 16.
+The engine checks the same roster identities for combat and field
+damage. A costume change preserves the fighter’s identity.
+
+| Map or fight | What ends the fight in defeat |
+| --- | --- |
+| 0 and 2 | Goku or Piccolo falls. Goku can sacrifice himself if Raditz is already down. |
+| 5 and 16 | Goku or Gohan falls |
+| 8–13, 15, 17, 26 and 27 | Gohan falls |
+| 20 and 21 | Goku falls |
+| 22 | Gohan or Piccolo falls |
+| 23 | Piccolo falls |
+| 24 | Gohan falls with Goku absent or down |
+| 25 | Both Goku and Gohan are down |
+| Group 38 | Gohan falls or either opponent with identity 35 or 36 is lost |
+| Other entries | No living hero has a committed command, including commands already spent |
+
+A complete party wipe also ends combat. Group 38 takes precedence over
+the map. The CPU comparison runs 128 combinations for each of 48 map
+IDs and 160 buildings, checking the battle result byte at $15FA. A
+separate player test gives Piccolo one HP and follows the same knockout
+in the trainer’s room, Earth cave, eastern Namek and final area.
+
 ### Damage on the field
 
 Events 70 and 71 use `field_loss_rule` with an outdoor map or indoor
@@ -2892,8 +2920,14 @@ The player restores the parent event and clears travel mode on exit.
 In the Ki exercise Z, X, A and R map to the
 four face buttons. The host accepts one press per frame at 60 Hz.
 The English menu and progress bar are temporary. The original Ki
-animations and backdrop are still missing. The player restarts on
-defeat pending verification of that branch.
+animations and backdrop are still missing. The ROM test for building
+8 follows a fallen Piccolo through result $81, state 13 and the reset
+branch at $00:9535. The field player returns to the opening flight.
+It skips the game-over presentation at $00:A568. The cartridge source
+includes that animation in `title.s`. The field test continues from the
+title through slot selection, checks the saved credit balance and confirms
+Piccolo is alive again. The separate sparring event 4 returns to the field
+instead.
 
 The field route test places the player outside the door, walks to the
 counter and fixes the random streams before the conversation. It
@@ -2963,7 +2997,7 @@ it does. On confirmation, `enter_battle_training` spends one session
 and one fee. `flee_battle_training` charges the additional fee. These
 functions model the credit changes, leaving the host to report the
 battle outcome. The extra deduction at $01:988C is tested in isolation.
-The defeat path has not been traced through to completion.
+The trainer permits escape but retains the region’s normal defeat rule.
 
 Pass each win to `win_training_match`. Script 331 offers another match
 or pays the fee plus half the fee for each win. Win ten triggers

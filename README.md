@@ -220,7 +220,10 @@ in the 24-card inventory because excess battle drops are lost.
 After an animated victory, the screen stays black for
 about 2.7 seconds before the map fades in. X skips the wait. Release
 and press a direction again to resume flight.
-Defeat restarts this demo.
+Keep Goku and Piccolo alive on the opening map and in the Earth cave.
+If either falls, the battle ends even if the other can still fight.
+After a game over, press Z to return to the opening flight and Z again
+to skip to the title. You can choose Continue if you have a save.
 
 Two openings northwest of the shop lead into the same cave. Land and
 walk up from (856, 880) or down from (800, 784). To return, reverse
@@ -283,9 +286,11 @@ cards to the strongest available fighters.
 Head north from Tien toward Nappa (1312, 1120) and Vegeta (1324, 1144).
 Land to the west and walk right toward Nappa. If you missed any of the
 four recruits, they face Nappa separately before control returns to
-your team. Fight one Saibaman, then five, then Nappa. With especially
-long training, your team faces Vegeta too. Goku fights Vegeta alone
-after the flight. Confirm the story pages to reach Namek. Your surviving
+your team. Fight one Saibaman, then five, then Nappa. Keep Gohan
+alive throughout the invasion. Once Goku joins, losing him also ends
+the game. With especially long training, your team faces Vegeta too.
+Goku fights Vegeta alone
+Confirm the story pages to reach Namek. Your surviving
 companions land at (384, 880). After the pods fly past, you receive
 the Dragon Radar if you need one.
 
@@ -580,7 +585,8 @@ at (660, 356). Land, enter and walk straight up to the counter. Press Z
 to speak, use Up or Down to choose and press Z to confirm. Battle
 training requires 20 credits at starting levels. You pay 10 to enter
 and another 10 if you flee. Escape is guaranteed before you commit
-a card. After winning you can take the prize or fight again.
+a card. Losing a required fighter here still means game over.
+After winning you can take the prize or fight again.
 For Ki training choose Goku or Piccolo with the arrows and press Z.
 Wait for the walk from the counter to finish, then tap Z, X, A or R
 for five seconds.
@@ -870,8 +876,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**774,101 bytes come from source**, including 335 bytes of bank fill.
-The build copies 274,475 bytes from
+**776,481 bytes come from source**, including 335 bytes of bank fill.
+The build copies 272,095 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
