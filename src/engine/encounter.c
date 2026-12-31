@@ -77,6 +77,44 @@ static CommandHero hero_commands(const Encounter *b, const Hero *hero) {
   };
 }
 
+/* $01:93E8 builds a separate list and $01:9430 commits it. In the
+ * portable battle, per-fighter state lives in several parallel arrays. */
+bool reorder_party(Encounter *b, FieldParty *party, const uint8_t order[ALLY_SLOTS]) {
+  if(b->phase != ENTER_COMMANDS || b->menu.step != CHOOSE_HERO) return false;
+  unsigned destinations[ALLY_SLOTS], count = 0;
+  bool used[ALLY_SLOTS] = {0};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(!b->heroes[i].active) continue;
+    unsigned from = order[count++];
+    if(from >= ALLY_SLOTS || !b->heroes[from].active || used[from]) return false;
+    destinations[from] = i;
+    used[from] = true;
+  }
+  Encounter old = *b;
+  FieldParty field = *party;
+  for(unsigned from = 0; from < ALLY_SLOTS; from++) {
+    if(!used[from]) continue;
+    unsigned to = destinations[from];
+    b->heroes[to] = old.heroes[from];
+    party->heroes[to] = field.heroes[from];
+    b->round.allies[to] = old.round.allies[from];
+    b->menu.heroes[to] = old.menu.heroes[from];
+    b->menu.targets[to] = old.menu.targets[from];
+    b->menu.moveIndices[to] = old.menu.moveIndices[from];
+    b->heroCycles[to] = old.heroCycles[from];
+    b->heroStatus[to] = old.heroStatus[from];
+    b->powerCards[to] = old.powerCards[from];
+    b->marked[to] = old.marked[from];
+    b->powerRaised[to] = old.powerRaised[from];
+    b->defenseLowered[to] = old.defenseLowered[from];
+    if(old.menu.charge.active && old.menu.charge.hero == from) b->menu.charge.hero = to;
+    if(old.raditz.goku == from) b->raditz.goku = to;
+    if(old.bodyChange.active && old.bodyChange.ally == from) b->bodyChange.ally = to;
+  }
+  start_commands(&b->menu,&b->round,&b->hand);
+  return true;
+}
+
 static void open_commands(Encounter *b) {
   if(b->phase == NEED_CARDS) b->openingHandEnded = true;
   b->orders = (RoundOrders){0};

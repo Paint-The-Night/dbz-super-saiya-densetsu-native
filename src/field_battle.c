@@ -441,19 +441,19 @@ static void start_victory(FieldGame *game, bool afterRush) {
     v->backdrop = b->melee.barrage ? BARRAGE_VICTORY : b->melee.shockwave ? SHOCKWAVE_VICTORY : BEAM_VICTORY;
     v->blink = b->melee.barrage ? 4 : b->melee.shockwave ? 10 : 1;
   }
-  v->pages[v->count++] = (VictoryPage){living == 1 ? SOLO_WIN : TEAM_WIN,leader,0,0};
-  v->pages[v->count++] = (VictoryPage){EXPERIENCE_WON,leader,battle->rewards.experience,0};
+  v->pages[v->count++] = (VictoryPage){living == 1 ? SOLO_WIN : TEAM_WIN,leader,0,0,game->messageSpeed};
+  v->pages[v->count++] = (VictoryPage){EXPERIENCE_WON,leader,battle->rewards.experience,0,game->messageSpeed};
   v->pending = victory_cards(battle->group,b->rng.first);
   unsigned held = game->inventory.count;
   for(unsigned i = 0; i < CARD_DROP_SLOTS && held < SUPPORT_CAPACITY; i++)
     if(v->pending.cards[i] < SUPPORT_TYPES) {
-      v->pages[v->count++] = (VictoryPage){CARD_WON,leader,v->pending.cards[i],0};
+      v->pages[v->count++] = (VictoryPage){CARD_WON,leader,v->pending.cards[i],0,game->messageSpeed};
       held++;
     }
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *hero = &battle->heroes[i];
     if(hero_available(hero) && hero->type != F_VEGETA74 && hero->level > b->party.heroes[i].level)
-      v->pages[v->count++] = (VictoryPage){LEVEL_REACHED,hero->type,hero->level,i};
+      v->pages[v->count++] = (VictoryPage){LEVEL_REACHED,hero->type,hero->level,i,game->messageSpeed};
   }
 }
 

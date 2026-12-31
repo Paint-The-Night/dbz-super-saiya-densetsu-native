@@ -39,6 +39,9 @@ bool draw_arrival_window(uint8_t screen[][256][3], const TextFont *font,
                          const EncounterArrival *arrival);
 /* The caller supplies the window so the tile contents can also be
  * compared against the standalone cartridge drawing routine. */
+typedef enum { MAIN_LABELS, FIGHT_LABELS, MENU_LABELS, SPEED_LABELS, ORDER_LABELS, LOCKED_LABELS } BattleLabels;
+unsigned encode_battle_labels(uint8_t out[31], BattleLabels labels);
+bool draw_battle_labels(TextPage *page, BattleLabels labels);
 bool enemy_target_tiles(TextPage *page, const EnemyParty *party, unsigned scouter);
 bool enemy_status_tiles(TextPage *page, const EnemyParty *party, unsigned scouter, bool laterRound);
 bool battle_card_tiles(uint16_t tiles[6][4], BattleCard card);

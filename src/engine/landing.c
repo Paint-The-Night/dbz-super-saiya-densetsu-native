@@ -1143,8 +1143,8 @@ enum {
   BLINDED = 11, NO_EFFECT = 12, COUNTER = 87, ENEMY_LOST = 103
 };
 
-static unsigned battle_message(TextPage *page, unsigned index, unsigned actor, unsigned fighter,
-                               unsigned damage, unsigned age, unsigned fast) {
+static unsigned timed_message(TextPage *page, unsigned index, unsigned actor, unsigned fighter,
+                               unsigned damage, unsigned age, unsigned fast, unsigned speed) {
   const char *line = message_text(1,index);
   MessageBuffer encoded;
   NameBuffer attacker, defender;
@@ -1156,7 +1156,12 @@ static unsigned battle_message(TextPage *page, unsigned index, unsigned actor, u
   uint8_t digits[8];
   inserts[2] = amount_text(digits,damage);
   TextMessage message = {{encoded.bytes,encoded.size},8,24,true};
-  return print_text(page,message,inserts,age,fast);
+  return print_text_speed(page,message,inserts,age,fast,speed);
+}
+
+static unsigned battle_message(TextPage *page, unsigned index, unsigned actor, unsigned fighter,
+                               unsigned damage, unsigned age, unsigned fast) {
+  return timed_message(page,index,actor,fighter,damage,age,fast,2);
 }
 
 static unsigned hit_message(TextPage *page, unsigned fighter, unsigned damage, bool dodge,
@@ -1328,7 +1333,7 @@ static bool defeat_message(TextPage *page, unsigned target, bool ally, unsigned 
 
 static unsigned print_victory(TextPage *page, VictoryPage line, unsigned age, unsigned fast) {
   unsigned name = line.line == CARD_WON ? line.value : line.hero;
-  return battle_message(page,line.line,name,0,line.value,age,fast);
+  return timed_message(page,line.line,name,0,line.value,age,fast,line.speed);
 }
 
 unsigned victory_frames(VictoryPage line, unsigned fast) {

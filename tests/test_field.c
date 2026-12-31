@@ -3224,6 +3224,77 @@ static void test_flight_card(void) {
   CHECK(game.bag.mode == BAG_BROWSE && !game.event.active && game.inventory.count == 1);
 }
 
+static void test_battle_settings(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  FieldControls ok = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  FieldControls down = {.direction=FACE_DOWN};
+  FieldControls left = {.direction=FACE_LEFT};
+  FieldControls idle = {.direction=FACE_NONE};
+  CHECK(start_field_game(&game) && game.messageSpeed == 2);
+  CHECK(start_field_battle(&game,5));
+  FieldBattle *b = &game.battle;
+  Encounter *fight = &b->encounter;
+  b->prompt = (BattlePrompt){.step=BATTLE_OPTIONS,.cursor=3};
+  RandomStreams before = b->rng;
+  CHECK(step_field_game(&game,ok) && b->prompt.step == BATTLE_MENU && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,ok) && b->prompt.step == VIEW_STATS && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,down) && b->prompt.cursor == 1 && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && b->prompt.step == BATTLE_MENU);
+  CHECK(step_field_game(&game,down) && step_field_game(&game,ok) && b->prompt.step == SET_ORDER);
+  CHECK(step_field_game(&game,down) && b->prompt.cursor == 1 && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,ok) && b->prompt.step == CONFIRM_ORDER && render_field_game(&game,screen));
+  CHECK(fight->heroes[0].type == F_GOKU && b->prompt.order[0] == 1 && b->prompt.order[1] == 0);
+  CHECK(step_field_game(&game,back) && b->prompt.step == SET_ORDER);
+  CHECK(!b->prompt.chosen && fight->heroes[0].type == F_GOKU);
+  uint8_t invalid[ALLY_SLOTS] = {1,1};
+  CHECK(!reorder_party(fight,&b->party,invalid));
+  CHECK(fight->heroes[0].type == F_GOKU);
+  fight->heroes[1].hp = 11;
+  fight->heroStatus[1] = (TurnStatus){SINGLE_DISABLE,2,true};
+  fight->menu.charge = (HeldCharge){.active=true,.hero=1};
+  CHECK(step_field_game(&game,down) && step_field_game(&game,ok) && step_field_game(&game,ok));
+  CHECK(b->prompt.step == BATTLE_MENU && b->prompt.cursor == 1);
+  CHECK(fight->heroes[0].type == F_PICCOLO && fight->heroes[0].hp == 11);
+  CHECK(b->party.heroes[0].type == F_PICCOLO && fight->heroStatus[0].turnsLeft == 2);
+  CHECK(fight->menu.charge.hero == 0 && fight->menu.heroes[0].path == fight->heroes[0].path);
+  CHECK(step_field_game(&game,down) && step_field_game(&game,ok) && b->prompt.step == SET_SPEED);
+  CHECK(b->prompt.cursor == 2 && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,left) && step_field_game(&game,back) && game.messageSpeed == 2);
+  CHECK(step_field_game(&game,ok) && step_field_game(&game,left) && step_field_game(&game,idle));
+  CHECK(step_field_game(&game,left) && step_field_game(&game,ok) && game.messageSpeed == 0);
+  CHECK(step_field_game(&game,back) && b->prompt.step == BATTLE_OPTIONS && b->prompt.cursor == 3);
+  CHECK(!memcmp(&before,&b->rng,sizeof before));
+  /* Three allies distinguish backing up one choice from starting over. */
+  fight->heroes[2] = fight->heroes[1];
+  fight->heroes[2].type = F_GOHAN;
+  b->prompt = (BattlePrompt){.step=SET_ORDER};
+  CHECK(step_field_game(&game,ok) && b->prompt.chosen == 1);
+  CHECK(step_field_game(&game,ok) && b->prompt.step == CONFIRM_ORDER);
+  CHECK(step_field_game(&game,back) && b->prompt.chosen == 1 && b->prompt.cursor == 2);
+  CHECK(step_field_game(&game,back) && b->prompt.chosen == 0);
+  CHECK(step_field_game(&game,back) && b->prompt.step == BATTLE_MENU);
+  CHECK(step_field_game(&game,back) && b->prompt.step == BATTLE_OPTIONS);
+  fight->escapeLocked = true;
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}) && b->prompt.cursor == OPTION_CARDS);
+  CHECK(step_field_game(&game,down) && b->prompt.cursor == OPTION_MENU && render_field_game(&game,screen));
+  CHECK(start_field_game(&game));
+  unsigned previous = 0;
+  for(unsigned speed = 0; speed < 5; speed++) {
+    game.messageSpeed = speed;
+    CHECK(save_field(&game,&battery,0));
+    game.messageSpeed = 99;
+    CHECK(load_field(&game,&battery,0) && game.messageSpeed == speed);
+    VictoryPage page = {EXPERIENCE_WON,F_GOKU,100,0,speed};
+    unsigned length = victory_frames(page,UINT32_MAX);
+    CHECK(length > previous);
+    CHECK(victory_frames(page,0) == victory_frames((VictoryPage){EXPERIENCE_WON,F_GOKU,100,0,0},UINT32_MAX));
+    previous = length;
+  }
+}
+
 static void test_scouter_menu(void) {
   /* A sparse formation, including a zero reading, must pause and then
    * advance to the other occupied slot. */
@@ -6799,6 +6870,7 @@ int main(void) {
   test_frog_card();
   test_radar_menu();
   test_flight_card();
+  test_battle_settings();
   test_scouter_menu();
   test_bubbles_menu();
   test_porunga_menu();

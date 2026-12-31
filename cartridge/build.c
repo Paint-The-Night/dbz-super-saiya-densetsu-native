@@ -263,6 +263,20 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   }
   uint8_t powerSteps[2*POWER_STEPS];
   for(unsigned i = 0; i < POWER_STEPS; i++) put_word(powerSteps+2*i,power_steps[i]);
+  uint8_t commands[53], settings[44], labels[31];
+  unsigned menuBytes = 0;
+  for(unsigned i = MAIN_LABELS; i <= MENU_LABELS; i++) {
+    unsigned size = encode_battle_labels(labels,i);
+    if(!size || menuBytes+size > sizeof commands) return 0;
+    memcpy(commands+menuBytes,labels,size);
+    menuBytes += size;
+  }
+  if(menuBytes != sizeof commands || encode_battle_labels(labels,ORDER_LABELS) != 13) return 0;
+  memcpy(settings,labels,13);
+  if(encode_battle_labels(settings+13,SPEED_LABELS) != 31) return 0;
+  uint8_t locked[16];
+  if(encode_battle_labels(labels,LOCKED_LABELS) != sizeof locked) return 0;
+  memcpy(locked,labels,sizeof locked);
   uint8_t targetRows[2*ENEMY_SLOTS], enemyRows[2*ENEMY_SLOTS], enemyCards[2*ENEMY_SLOTS];
   uint8_t enemyColumns[ENEMY_SLOTS], enemyOffsets[2*ENEMY_SLOTS];
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
@@ -321,9 +335,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x16a9, 0x3e, NULL}, {0x1728, sizeof closing_roles, closing_roles},
     {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
     {HEADER, 64, NULL},
-    {0x8bc1, 0x10, NULL}, {0x97a1, 0x61, NULL}, {0x9cf2, sizeof enemyOffsets, enemyOffsets},
+    {0x8bc1, 0x10, NULL}, {0x93e8, 0x6d, NULL}, {0x9547, 0xb1, NULL},
+    {0x96ad, 0x20, NULL}, {0x97a1, 0x61, NULL}, {0x9802, 0x8a, NULL},
+    {0x9cf2, sizeof enemyOffsets, enemyOffsets},
     {0x9dbc, 0x10, NULL}, {0x9df9, sizeof enemyColumns, enemyColumns},
-    {0xa456, 0x39, NULL}, {0xab69, 0x15, NULL},
+    {0xa456, 0x39, NULL}, {0xab69, 0x15, NULL}, {0xace5, 0x11, NULL},
     {0xae52, 0xb7, NULL}, {0xaf09, 0x13, NULL}, {0xaf1c, sizeof targetRows, targetRows},
     {0xaf27, 0x9b, NULL}, {0xafc2, sizeof enemyRows, enemyRows}, {0xafcc, 0xbc, NULL},
     {0xb130, 0x28, NULL}, {0xb317, 0x1c, NULL},
@@ -366,7 +382,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x15812, 0x93, NULL},
     {0x158a5, 0x70, NULL},
     {0x15915, sizeof profiles.groups, profiles.groups},
+    {0x15b03, sizeof settings, settings}, {0x15eb1, sizeof commands, commands},
     {0x15f0c, sizeof scouterTiles, scouterTiles},
+    {0x15faf, sizeof locked, locked},
     {0x1850e, sizeof growth.limits, growth.limits},
     {0x18683, 0x68, NULL},
     {0x18752, 0xf9, NULL},

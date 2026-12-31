@@ -32,6 +32,8 @@ TextStatus layout_text(TextPage *page, TextMessage message, size_t *offset,
                        const TextSpan substitutions[6]);
 /* Draw the first page over an existing window through tick, counting
  * from the first visible glyph. Return its duration or zero on error. */
+unsigned print_text_speed(TextPage *page, TextMessage message, const TextSpan substitutions[6],
+                          unsigned tick, unsigned fast, unsigned speed);
 unsigned print_text(TextPage *page, TextMessage message, const TextSpan substitutions[6],
                     unsigned tick, unsigned fast);
 void draw_story_frame(TextPage *page, bool preserveInterior);

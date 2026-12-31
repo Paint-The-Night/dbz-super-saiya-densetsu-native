@@ -102,6 +102,7 @@ bool start_field_game(FieldGame *game) {
   if(!game) return false;
   memset(game, 0, sizeof *game);
   game->building = -1;
+  game->messageSpeed = 2;
   game->training.sessionsLeft = training_sessions[0];
   game->training.heroes = game->battle.party.heroes;
   Arrival start;
@@ -1898,6 +1899,85 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
   return true;
 }
 
+static bool picked_slot(const BattlePrompt *p, unsigned slot) {
+  for(unsigned i = 0; i < p->chosen; i++) if(p->order[i] == slot) return true;
+  return false;
+}
+
+static unsigned next_member(const Encounter *battle, const BattlePrompt *p, unsigned slot,
+                            bool backwards) {
+  for(unsigned j = 0; j < ALLY_SLOTS; j++) {
+    slot = (slot+(backwards ? ALLY_SLOTS-1 : 1))%ALLY_SLOTS;
+    if(battle->heroes[slot].active && !picked_slot(p,slot)) return slot;
+  }
+  return ALLY_SLOTS;
+}
+
+static bool battle_settings(FieldGame *game, const FieldControls *key) {
+  FieldBattle *b = &game->battle;
+  BattlePrompt *p = &b->prompt;
+  bool moved = key->direction != FACE_NONE && key->direction != b->held;
+  b->held = key->direction;
+  if(key->leave) {
+    if(p->step == BATTLE_MENU) *p = (BattlePrompt){.step=BATTLE_OPTIONS,.cursor=3};
+    else if(p->step == SET_ORDER && p->chosen) p->cursor = p->order[--p->chosen];
+    else if(p->step == CONFIRM_ORDER) {
+      /* $01:9487 undoes the automatic final slot and the preceding choice. */
+      p->step = SET_ORDER;
+      p->cursor = p->order[p->chosen-1];
+      p->chosen = p->chosen > 1 ? p->chosen-2 : 0;
+    } else {
+      unsigned choice = p->step == SET_SPEED ? 2 : p->step == SET_ORDER ? 1 : 0;
+      *p = (BattlePrompt){.step=BATTLE_MENU,.cursor=choice};
+    }
+    return true;
+  }
+  bool horizontal = p->step == SET_SPEED;
+  bool backwards = key->direction == (horizontal ? FACE_LEFT : FACE_UP);
+  if(moved && (backwards || key->direction == (horizontal ? FACE_RIGHT : FACE_DOWN))) {
+    if(p->step == SET_ORDER || p->step == VIEW_STATS)
+      p->cursor = next_member(&b->encounter,p,p->cursor,backwards);
+    else {
+      unsigned count = horizontal ? 5 : p->step == BATTLE_MENU ? 3 : 2;
+      p->cursor = (p->cursor+(backwards ? count-1 : 1))%count;
+    }
+    game->soundCue = CUE_MOVE;
+  }
+  if(!key->interact) return true;
+  game->soundCue = CUE_CONFIRM;
+  if(p->step == BATTLE_MENU) {
+    if(p->cursor == 2) *p = (BattlePrompt){.step=SET_SPEED,.cursor=game->messageSpeed};
+    else {
+      *p = (BattlePrompt){.step=p->cursor ? SET_ORDER : VIEW_STATS};
+      p->cursor = next_member(&b->encounter,p,ALLY_SLOTS-1,false);
+    }
+  } else if(p->step == VIEW_STATS) *p = (BattlePrompt){.step=BATTLE_MENU};
+  else if(p->step == SET_SPEED) {
+    game->messageSpeed = p->cursor;
+    *p = (BattlePrompt){.step=BATTLE_MENU,.cursor=2};
+  } else if(p->step == SET_ORDER) {
+    p->order[p->chosen++] = p->cursor;
+    p->cursor = next_member(&b->encounter,p,p->cursor,false);
+    /* The final remaining fighter is appended automatically. */
+    if(p->cursor < ALLY_SLOTS && next_member(&b->encounter,p,p->cursor,false) == p->cursor) {
+      p->order[p->chosen++] = p->cursor;
+      p->cursor = ALLY_SLOTS;
+    }
+    if(p->cursor == ALLY_SLOTS) {
+      p->step = CONFIRM_ORDER;
+      p->cursor = 0;
+    }
+  } else if(p->cursor) {
+    *p = (BattlePrompt){.step=SET_ORDER};
+    p->cursor = next_member(&b->encounter,p,ALLY_SLOTS-1,false);
+  } else {
+    if(!reorder_party(&b->encounter,&b->party,p->order)) return false;
+    b->canUndo = false;
+    *p = (BattlePrompt){.step=BATTLE_MENU,.cursor=1};
+  }
+  return true;
+}
+
 /* A selection stays visible until its replacement window has been drawn.
  * Combat only starts processing input when the player picks a fighter. */
 static bool opening_command(FieldGame *game, FieldControls *key) {
@@ -1989,9 +2069,11 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
     *p = (BattlePrompt){.step=BATTLE_OPTIONS};
     return true;
   }
-  unsigned count = p->step == BATTLE_OPTIONS ? 4 : 2;
-  if(moved && (key->direction == FACE_DOWN || key->direction == FACE_UP))
-    p->cursor = (p->cursor+(key->direction == FACE_UP ? count-1 : 1))%count;
+  if(moved && (key->direction == FACE_DOWN || key->direction == FACE_UP)) {
+    if(p->step == BATTLE_OPTIONS)
+      p->cursor = cycle_battle_option(p->cursor,key->direction == FACE_UP,b->encounter.escapeLocked);
+    else p->cursor ^= 1;
+  }
   if(!key->interact) return true;
   if(!p->cursor) {
     p->next = p->step == BATTLE_OPTIONS ? FIGHT_MODE : PICK_FIGHTER;
@@ -2003,7 +2085,11 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
   if(p->step == FIGHT_MODE) key->autoFight = true;
   else if(p->cursor == 1) key->cards = true;
   else if(p->cursor == 2) key->escape = true;
-  /* Menu currently switches to compact commands. */
+  else {
+    *p = (BattlePrompt){.step=BATTLE_MENU};
+    game->soundCue = CUE_CONFIRM;
+    return true;
+  }
   p->step = PROMPT_CLOSED;
   return false;
 }
@@ -2093,6 +2179,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     game->soundCue = game->battle.enemyInfo ? CUE_CONFIRM : CUE_DENIED;
     return true;
   }
+  if(fighting && game->battle.prompt.step >= BATTLE_MENU)
+    return battle_settings(game,&controls);
   if(fighting && game->battle.prompt.step && opening_command(game,&controls)) return true;
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
      game->event.cursor.event == 63 && game->event.intro.active) {

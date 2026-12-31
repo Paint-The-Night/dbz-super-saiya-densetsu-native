@@ -85,8 +85,15 @@ Earth flight encounter, the map fades to black for about three seconds.
 Press Z at the blinking arrow to reveal the enemy and again to reach
 the commands. X skips the entrance. For parties of up to three, the
 opening Japanese menu lists Fight, Cards, Run and Menu. Fight offers
-Manual and Auto. Menu opens the compact English controls. In Manual,
-choose a hero and a card. A matching school card opens the group attack
+Manual and Auto. Menu opens three options.
+
+| Menu option | Controls |
+| --- | --- |
+| のうりょく (Stats) | Use Up and Down to view each fighter’s portrait, level, school, HP, Ki and BP. |
+| ならびかえ (Reorder) | Pick fighters with Z in the order you want. The last fighter fills the remaining slot. Choose はい to apply or いいえ to start again. X undoes a choice. |
+| スピード (Message Speed) | Choose 1 (fastest) through 5 (slowest) with Left and Right. Z saves the setting and X cancels. It currently affects victory and reward messages. |
+
+In Manual, choose a hero and a card. A matching school card opens the group attack
 message. Otherwise, select a target or technique. Confirm with Z to play
 the card and slide the remaining cards into place. On a technique
 card, use Up and Down to browse the Japanese move list. The number
@@ -778,7 +785,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**744,728 bytes come from source.** The build copies 303,848 bytes from
+**745,314 bytes come from source.** The build copies 303,262 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

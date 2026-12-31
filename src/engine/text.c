@@ -43,16 +43,21 @@ static bool put_glyph(TextPage *page, unsigned x, unsigned y, unsigned code, boo
  * three glyphs per accelerated frame, the insert printer reads two.
  * Spaces advance the cursor without using a glyph slot. */
 typedef struct {
-  unsigned frame, used, fast;
+  unsigned frame, used, fast, speed;
 } Printer;
 
 static void next_frame(Printer *printer) {
-  printer->frame++;
+  unsigned delay = printer->speed > 2 ? 2*(printer->speed-2) : 1;
+  if(printer->frame >= printer->fast) delay = 1;
+  else if(delay > printer->fast-printer->frame) delay = printer->fast-printer->frame;
+  printer->frame += delay;
   printer->used = 0;
 }
 
 static void consume(Printer *printer, unsigned rate) {
-  unsigned budget = printer->frame < printer->fast ? 1 : rate;
+  unsigned budget = rate;
+  if(printer->frame < printer->fast && printer->speed)
+    budget = printer->speed == 1 && rate == 3 ? 2 : 1;
   if(++printer->used == budget) next_frame(printer);
 }
 
@@ -130,8 +135,17 @@ TextStatus layout_text(TextPage *page, TextMessage message, size_t *offset,
 
 unsigned print_text(TextPage *page, TextMessage message, const TextSpan substitutions[6],
                     unsigned tick, unsigned fast) {
+  return print_text_speed(page,message,substitutions,tick,fast,2);
+}
+
+/* $01:CCE3 selects three, two or one glyph per update, then one
+ * every two or four updates. Confirm switches to the fastest rate. */
+unsigned print_text_speed(TextPage *page, TextMessage message, const TextSpan substitutions[6],
+                          unsigned tick, unsigned fast, unsigned speed) {
+  if(speed > 4) return 0;
   size_t offset = 0;
-  Printer printer = {.fast=fast};
+  Printer printer = {.fast=fast,.speed=speed,.frame=speed > 2 ? 2*(speed-2)-1 : 0};
+  if(printer.frame > fast) printer.frame = fast;
   if(print_page(page,message,&offset,substitutions,&printer,tick) == TEXT_INVALID) return 0;
   return printer.frame;
 }

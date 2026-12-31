@@ -426,6 +426,44 @@ static bool enemy_number(TextPage *page, unsigned x, unsigned y, unsigned value)
   return write_card_name(page,x,y,amount_text(digits,value));
 }
 
+/* $02:DA16 indexes rectangular text blocks. Dimensions are stored
+ * minus one and the destination is a byte offset into a 32-wide map. */
+unsigned encode_battle_labels(uint8_t out[31], BattleLabels labels) {
+  static const struct {
+    uint8_t x, y, width, height;
+    const char *text;
+  } blocks[] = {
+    [MAIN_LABELS] = {4,21,4,4,"たたかうカード にげる メニュー"},
+    [FIGHT_LABELS] = {4,25,5,2,"マニュアルオート  "},
+    [MENU_LABELS] = {12,23,5,3,"のうりょくならびかえスピード "},
+    [SPEED_LABELS] = {19,23,9,3,"メッセージスピードはやい   おそい１ ２ ３ ４ ５"},
+    [ORDER_LABELS] = {25,25,3,3,"はい    いいえ"},
+    [LOCKED_LABELS] = {4,23,4,3,"たたかうカード メニュー"}
+  };
+  if((unsigned)labels >= sizeof blocks/sizeof *blocks) return 0;
+  unsigned dest = 2*(32*blocks[labels].y+blocks[labels].x);
+  out[0] = blocks[labels].width-1;
+  out[1] = blocks[labels].height-1;
+  out[2] = dest;
+  out[3] = dest>>8;
+  TextSpan text;
+  if(!encode_name(&text,out+4,27,blocks[labels].text) ||
+     text.size != blocks[labels].height*blocks[labels].width) return 0;
+  return 4+text.size;
+}
+
+bool draw_battle_labels(TextPage *page, BattleLabels labels) {
+  uint8_t block[31];
+  if(!encode_battle_labels(block,labels)) return false;
+  unsigned dest = (block[2]+256*block[3])/2;
+  unsigned width = block[0]+1;
+  for(unsigned row = 0; row <= block[1]; row++) {
+    TextSpan line = {block+4+row*width,width};
+    if(!write_card_name(page,dest%32,dest/32+(labels == ORDER_LABELS ? row : 2*row),line)) return false;
+  }
+  return true;
+}
+
 static bool enemy_row(TextPage *page, const Enemy *enemy, unsigned x, unsigned y, bool stats) {
   NameBuffer name;
   TextSpan span;

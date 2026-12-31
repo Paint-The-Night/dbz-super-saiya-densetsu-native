@@ -57,9 +57,11 @@ typedef struct {
 
 typedef struct {
   enum { PROMPT_CLOSED, BATTLE_OPTIONS, FIGHT_MODE, PICK_FIGHTER, PICK_CARD,
-         CARD_EFFECT, PICK_TECHNIQUE, PICK_TARGET, SLIDE_HAND } step, next;
+         CARD_EFFECT, PICK_TECHNIQUE, PICK_TARGET, SLIDE_HAND, BATTLE_MENU, VIEW_STATS,
+         SET_ORDER, CONFIRM_ORDER, SET_SPEED } step, next;
   unsigned age, cursor, delay, card, actor, slideStart, slideEnd;
   unsigned moveDelay, cursorTick;
+  uint8_t order[ALLY_SLOTS], chosen;
   Facing direction;
 } BattlePrompt;
 
@@ -176,6 +178,7 @@ typedef struct {
   SupportInventory inventory;
   BubblesEffect bubbles;
   Scouter scouter;
+  uint8_t messageSpeed;
   struct {
     enum { BAG_CLOSED, BAG_BROWSE, BAG_RADAR, BAG_TAIL, BAG_BUBBLES, BAG_SCOUTER, BAG_TARGET, BAG_PARTY, BAG_SHENRON,
            BAG_WISH, BAG_WISH_TARGET, BAG_WISHING, BAG_ENEMY, BAG_PICCOLO,

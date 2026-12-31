@@ -109,6 +109,8 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
     progress[2*i] = game->inventory.cards[i].type;
     progress[2*i+1] = game->inventory.cards[i].attributes;
   }
+  progress[0xd0] = game->messageSpeed;
+  progress[0xd1] = 1; /* Older portable saves left this pair blank. */
   progress[0xb2] = game->inventory.count;
   put(progress+0xb4,2,game->balance);
   for(unsigned i = 0; i < HAND_SIZE; i++) {
@@ -249,6 +251,10 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
   battle->frieza = (FriezaPursuit){extra.battles,extra.interceptions};
   battle->rng = (RandomStreams){get(extra.random,2),get(extra.random+2,2)};
 
+  if(progress[0xd1]) {
+    if(progress[0xd0] >= 5) return false;
+    game->messageSpeed = progress[0xd0];
+  }
   game->inventory.count = progress[0xb2];
   for(unsigned i = 0; i < game->inventory.count; i++) {
     if(progress[2*i] >= SUPPORT_TYPES) return false;

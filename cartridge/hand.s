@@ -2273,3 +2273,269 @@ keep:
 confirm:
 .assert * = $019802, error, "enemy inspection size changed"
 .endscope
+
+; $01:96AD. Both the field and the battle menus write the same speed.
+.segment "MESSAGE_CHOICE"
+.org $0196ad
+.scope MessageChoice
+    lda $47
+    bpl close
+    lda $0d62
+    sta $01d0
+    lda a:$0061
+    bne close
+    jmp $894a
+close:
+    stz $0d6a
+    jsl $01bead
+    stz $0d60
+    stz $0d68
+    rtl
+.endscope
+
+.segment "BATTLE_CHOICES"
+.org $019802
+.scope BattleChoices
+    lda $0c41
+    bpl normal
+    jmp .loword(locked)
+normal:
+    lda $0d62
+    jsr $bf44
+    .addr fight, cards, flee, settings
+fight:
+    lda #$14
+    bra pushPage
+cards:
+    lda $0ea3
+    cmp #$51
+    beq denied
+    lda $01b2
+    bne inventory
+    lda #$2c
+    bra pushPage
+inventory:
+    lda #2
+    bra pushPage
+denied:
+    lda #38
+    jsl $0485b6
+    rtl
+flee:
+    lda #$16
+    bra pushPage
+settings:
+    lda #$15
+pushPage:
+    jsl $01be70
+    stz $0d60
+    rtl
+locked:
+    lda $0d62
+    jsr $bf44
+    .addr fight, cards, settings
+fightMode:
+    lda $47
+    bpl cancel
+    lda $0d62
+    bne automatic
+    lda #$17
+    jsl $01be70
+    rtl
+automatic:
+    lda #$80
+    sta $0d81
+    jsl $01bead
+    stz $0d62
+    jmp $9e54
+submenu:
+    lda $47
+    bpl cancel
+    lda #0
+    xba
+    lda $0d62
+    tax
+    lda f:scripts,x
+    jsl $01be70
+    rtl
+cancel:
+    jsl $01bead
+    rtl
+scripts:
+    .byte 8,9,10
+.assert * = $01988c, error, "battle choice size changed"
+.endscope
+
+.segment "BATTLE_LABELS"
+.org $01ace5
+.scope BattleLabels
+options:
+    lda #$35
+print:
+    sta $00
+    jsl $009c67
+    rtl
+fightMode:
+    lda #$36
+    bra print
+submenu:
+    lda #$37
+    bra print
+.endscope
+
+; $01:93E8. Stage each selection, then apply the whole party at once.
+.segment "ORDER_INPUT"
+.org $0193e8
+.scope PartyOrder
+    lda $47
+    bpl undo
+    jsr .loword(choose)
+    lda $01bb
+    cmp #1
+    beq ask
+    lda $0d6b
+    inc
+    cmp $01bb
+    bcc wait
+    jsr .loword(choose)
+    lda $0d62
+    sta $0c20
+    bra ask
+wait:
+    rtl
+undo:
+    dec $0d6b
+    lda $0d6b
+    bpl restore
+    stz $0d6b
+    jmp $96bf
+restore:
+    jsr $95f8
+    rtl
+ask:
+    inc $0d68
+    lda #$0e
+    jsl $01be70
+    rtl
+confirm:
+    lda $47
+    bpl cancel
+    lda $0d62
+    bne retry
+    rep #$20
+    .a16
+    lda #9*32-1
+    ldx #$3800
+    ldy #$0b00
+    mvn #$7e,#$00
+    sep #$20
+    .a8
+    lda #0
+    pha
+    plb
+    jsl $01967a
+    jsl $01c715
+    lda #3
+    sta $0d68
+    inc $0d60
+    rtl
+retry = $019455
+cancel = $019487
+
+.segment "ORDER_MEMBER"
+.org $019547
+choose:
+    ldx #0
+    txa
+    xba
+    lda $0d6b
+    asl
+    tax
+    lda $0d62
+    asl
+    rep #$20
+    .a16
+    sta $08
+    lda $01bf61,x
+    clc
+    adc #$012c
+    sta $10
+    lda $01bf61,x
+    lsr
+    lsr
+    clc
+    adc #$3800
+    tay
+    ldx $08
+    lda $01bf61,x
+    lsr
+    lsr
+    sta $08
+    clc
+    adc #$0b00
+    tax
+    lda #31
+    sep #$20
+    .a8
+    mvn #$00,#$7e
+    lda #0
+    pha
+    plb
+    ldy $08
+    lda $0b00,y
+    and #$7f
+    sta $0b00,y
+    lda #$11
+    sta $03
+    rep #$20
+    .a16
+    lda $08
+    asl
+    asl
+    clc
+    adc #$0106
+    sta $00
+    sec
+    sbc #$40
+    sta $14
+    sep #$20
+    .a8
+    jsl $01bc09
+    lda #$10
+    sta $03
+    rep #$20
+    lda $14
+    sta $00
+    sep #$20
+    jsl $01bc09
+    lda #0
+    xba
+    lda $08
+    tay
+    ldy $08
+    lda $0b1c,y
+    sta $03
+    lda $0d6b
+    rep #$20
+    .a16
+    asl
+    tax
+    lda $01bf61,x
+    clc
+    adc #$012c
+    sta $00
+    sep #$20
+    .a8
+    jsl $01bc09
+    lda #4
+    sta $48
+    lda $0d6b
+    inc
+    cmp $01bb
+    bcs finish
+    jsl $01b7c4
+finish:
+    inc $0d6b
+    rts
+.assert * = $0195f8, error, "party staging size changed"
+.endscope

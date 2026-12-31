@@ -3245,14 +3245,47 @@ needs a full capture. The player bypasses scans during training,
 sparring and special battle intros. Story exceptions still need full
 route comparisons.
 
+### Battle submenu
+
+The fourth command (メニュー) pushes script $15 at $01:983B.
+Its three choices dispatch scripts 8, 9 and 10 through $01:9870.
+The Japanese opening menu is available on standard Earth flight
+encounters with up to three allies. Encounters that start with compact
+commands still use those controls.
+
+* のうりょく shows the selected fighter using the portable portrait
+  and combat stats panel. Up and Down cycle through active slots.
+  The full status pages called by $03:9AE8 remain to be recovered.
+* ならびかえ builds an ordered list without modifying the roster.
+  $01:9547 stages one 32-byte fighter record. $01:93E8 appends the
+  last fighter automatically. At confirmation, X undoes that pair
+  while いいえ restarts the list. はい commits the complete order at
+  $01:9430. The C player also moves the corresponding field records,
+  charge owner, status effects, power changes and command data.
+* スピード opens at the current setting. Left and Right select 1–5.
+  $01:96AD saves the zero-based choice to $01D0. The portable save
+  uses progress byte $D1 to distinguish an explicit fastest setting
+  from an older blank pair. Older saves default to 3 as at reset.
+  The ordinary printer selects three, two or one glyph per update,
+  then one every two or four updates. Inserts have their own limits.
+  The portable player applies this setting to victory, experience,
+  card and level announcements. Other dialogue and attack sequences
+  still use their existing timings.
+
+The CPU tests compare six whole tile maps for the command labels,
+including the version without Run. They check all three script choices,
+all five initial and saved speeds, and 45 party orders across one to
+nine fighters. The order comparison stops before the original name
+redraw and guest cleanup. Frame timing of the submenu transitions,
+status layout and the complete audio sequence remain unverified.
+
 ### Enemy status
 
 At $01:97A1 the game tests a new press of bit $40 in $47. It plays
 effect 2 and pushes script $1A, which selects page $2A at $02:E3C4.
 $01:97F4 watches the held bit in $43 and pops the page on release.
 The portable player maps this to holding F at the main battle prompt.
-The English control strip and the compact commands under メニュー
-are specific to the portable player.
+The English control strip is specific to the portable player.
 
 An occupied center with ID 53–56, 78, 99, 100 or 104 (Frieza) blocks
 the page and plays effect 38. This cue has two voices lasting 23 ticks.

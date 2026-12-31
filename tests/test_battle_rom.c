@@ -27,6 +27,7 @@ static uint8_t read_byte(void *bus, uint32_t address) {
   (void)bus;
   unsigned offset = address & 65535;
   if(address >= 0x700000 && address < 0x702000) return cartridge.bytes[offset];
+  if(entry == 0x019430 && address >= 0x7e3800 && address < 0x7e3920) return ram[offset];
   if(offset < 8192 || (address >= 0x7e2800 && address < 0x7e2bf0) ||
      (address >= 0x7e4c00 && address <= 0x7e4e20)) return ram[offset];
   if(offset == 0x4214) return quotient;
@@ -41,12 +42,16 @@ static uint8_t scanScroll[8], scanDma[8];
 static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
   if(address >= 0x700000 && address < 0x702000) cartridge.bytes[address & 65535] = value;
+  else if(entry == 0x019547 && address >= 0x7e3800 && address < 0x7e3920)
+    ram[address & 65535] = value;
   else if(address >= 0x7e2800 && address < 0x7e2bf0) ram[address & 65535] = value;
   else if(entry == 0x01e88f && address >= 0x7e6c00 && address < 0x7e6c08)
     scanScroll[address-0x7e6c00] = value;
   else if(entry == 0x01e88f && address >= 0x4330 && address < 0x4338)
     scanDma[address-0x4330] = value;
-  else if((entry == 0x01e70d || entry == 0x01af27 || entry == 0x01ae52) && address >= 0x7e3000 && address < 0x7e3800)
+  else if((entry == 0x01e70d || entry == 0x01af27 || entry == 0x01ae52 ||
+           entry == 0x01ace5 || entry == 0x01acee || entry == 0x01acf2 ||
+           entry == 0x01a65a || entry == 0x01a63c || entry == 0x01b28f) && address >= 0x7e3000 && address < 0x7e3800)
     ram[address & 65535] = value;
   else if(address == 0x7e3132 || address == 0x7e3133) ram[address & 65535] = value;
   else if(address >= 0x7e3a00 && address <= 0x7e3b20) ram[address & 65535] = value;
@@ -82,6 +87,9 @@ static void run_with_x(unsigned routine, uint16_t x) {
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x019547 && pc == 0x019589) return; /* Record copied, before name redraw. */
+    if(entry == 0x019430 && pc == 0x019444) return; /* Order applied, before guest cleanup. */
+    if(entry == 0x0196ad && pc == 0x01bead) return;
     if(entry == 0x0197a1 && pc == 0x0485b6) {
       inspectCue = cpu.a & 255;
       return;
@@ -3632,6 +3640,81 @@ static void test_encounter_limits(void) {
     }
 }
 
+static void test_party_order(void) {
+  for(unsigned count = 1; count <= ALLY_SLOTS; count++)
+    for(unsigned firstSlot = 0; firstSlot < count; firstSlot++) {
+      Encounter battle = {.phase=ENTER_COMMANDS};
+      FieldParty party = {0};
+      uint8_t order[ALLY_SLOTS] = {0};
+      memset(ram,0,sizeof ram);
+      ram[0x1bb] = count;
+      for(unsigned i = 0; i < count; i++) {
+        Hero hero = {.active=true,.type=i,.hp=100+i,.ki=31+i,.level=10+i};
+        battle.heroes[i] = party.heroes[i] = hero;
+        unsigned at = 0xb00+32*i;
+        ram[at] = 0xc0;
+        ram[at+1] = hero.type;
+        ram[at+2] = hero.level;
+        ram[at+3] = hero.hp;
+        ram[at+5] = hero.ki;
+        order[i] = (firstSlot+count-i)%count;
+      }
+      for(unsigned i = 0; i < count; i++) {
+        ram[0xd62] = order[i];
+        ram[0xd6b] = i;
+        run(0x019547);
+      }
+      run(0x019430);
+      CHECK(reorder_party(&battle,&party,order));
+      for(unsigned i = 0; i < count; i++) {
+        unsigned at = 0xb00+32*i;
+        CHECK(battle.heroes[i].type == ram[at+1] && party.heroes[i].type == ram[at+1]);
+        CHECK(battle.heroes[i].level == ram[at+2] && battle.heroes[i].hp == ram[at+3]);
+        CHECK(battle.heroes[i].ki == ram[at+5]);
+      }
+    }
+}
+
+static void test_battle_labels(void) {
+  const unsigned routines[] = {0x01ace5,0x01acee,0x01acf2,0x01a65a,0x01a63c,0x01b28f};
+  for(unsigned i = MAIN_LABELS; i <= LOCKED_LABELS; i++) {
+    memset(ram,0,sizeof ram);
+    run(routines[i]);
+    TextPage page = {0};
+    CHECK(draw_battle_labels(&page,i));
+    if(i == ORDER_LABELS) {
+      uint8_t glyphs[10];
+      TextSpan question;
+      CHECK(encode_name(&question,glyphs,sizeof glyphs,"これで いいですか？"));
+      CHECK(write_card_name(&page,18,23,question));
+    }
+    for(unsigned y = 0; y < TEXT_ROWS; y++)
+      for(unsigned x = 0; x < TEXT_COLUMNS; x++) {
+        unsigned at = 0x3000+2*(y*TEXT_COLUMNS+x);
+        CHECK(page.tiles[y][x] == ram[at]+256*ram[at+1]);
+      }
+  }
+  for(unsigned choice = 0; choice < 3; choice++) {
+    memset(ram,0,sizeof ram);
+    ram[0x47] = 0x80;
+    ram[0xd62] = choice;
+    run(0x019870);
+    const uint8_t firstPage[] = {0x0f,2,5};
+    CHECK(ram[0x4800] == firstPage[choice]);
+  }
+  for(unsigned speed = 0; speed < 5; speed++) {
+    memset(ram,0,sizeof ram);
+    ram[0x1d0] = speed;
+    run(0x01a65a);
+    CHECK(ram[0xd62] == speed);
+    ram[0x47] = 0x80;
+    ram[0x61] = 1;
+    ram[0xd62] = 4-speed;
+    run(0x0196ad);
+    CHECK(ram[0x1d0] == 4-speed);
+  }
+}
+
 static void test_enemy_status(void) {
   for(unsigned id = 0; id < REV1_ENEMIES; id++)
     for(unsigned present = 0; present < 2; present++) {
@@ -4088,6 +4171,8 @@ int main(int argc, char **argv) {
   test_ending_cast();
   test_battery();
   test_encounter_limits();
+  test_party_order();
+  test_battle_labels();
   test_enemy_status();
   test_scouter_screen();
   test_scouters();
