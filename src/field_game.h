@@ -55,8 +55,9 @@ typedef struct {
   Facing held;
   CardOffer rescue;
   KiExercise exercise;
-  unsigned kiAge, kiFast, kiClear;
-  enum { KI_INSTRUCTIONS, KI_RELEASE, KI_READY, KI_START, KI_CHARGE, KI_BURST, KI_IMPACT, KI_RESULT, KI_COST } kiPage;
+  unsigned kiAge, kiFast, kiClear, kiStart, kiBlink;
+  VictoryPage kiReceipt;
+  enum { KI_INSTRUCTIONS, KI_RELEASE, KI_READY, KI_START, KI_CHARGE, KI_BURST, KI_IMPACT, KI_RESULT, KI_COST, KI_FADE } kiPage;
   bool selling;
   unsigned cardSlot;
 } ConversationView;

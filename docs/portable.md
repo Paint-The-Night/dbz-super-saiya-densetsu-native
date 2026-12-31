@@ -2921,9 +2921,9 @@ In the Ki exercise Z, X, A and R map to the
 four face buttons. The host accepts one press per frame at 60 Hz.
 The trainer menu is still in English. The exercise uses the Japanese
 instructions and result messages. The player advances the instructions
-and receipts a page at a time. The release message prints automatically
-and responds to confirm. The original printing speed for the instructions
-and receipts remains to be restored.
+a page at a time. The release message prints automatically. The result
+and Ki cost use the battle text printer, including the flashing arrow.
+The instruction pages and low Ki warning still appear all at once.
 
 The ROM test for building 8 follows a fallen Piccolo through result $81, state 13 and the reset
 branch at $00:9535. The separate sparring event 4 returns to the field.
@@ -2995,7 +2995,7 @@ wrap. The final score still uses the wrapped value.
 mirrors four half-layouts using 187 two-bit tiles. The palette cycles
 and fighter flashes run on the exercise clock. The ROM test
 `ki_training_equivalence` loads a save outside the Earth trainer and
-plays through to the exercise twice, once each for Goku and Piccolo.
+runs three routes through the exercise, including a miss with Goku.
 It compares the score and screen at ticks 0 through 299, skipping
 duplicate display frames while the SNES loads larger auras.
 
@@ -3007,12 +3007,19 @@ The wrapped score selects the velocity multiplier from 0, ½, 1, 1½ and 2.
 Odd negative components round down. The slowest burst repeats four
 frames. Fragments keep moving while the result box is open.
 
-The same ROM test compares every display frame from the final input to
-the start of the reward text. Goku keeps tapping through the release
-message (196 frames) and Piccolo lets it print normally (211 frames).
-Both reach the strongest burst. The field test also checks a playfield
-snapshot for each of the five scores 0, 9, 21, 35 and 49. These checks
-do not cover other fighters, Namek or the timing of the receipts.
+A tap during printing accelerates the remaining glyphs. A later tap
+clears the finished message. The first cost glyph appears 17 frames
+after the reward clears, or 18 frames after a miss. After the cost
+clears, the scene holds for nine frames and fades out over 15 frames.
+
+The ROM test compares every display frame from the final input through
+the first fully black frame. Goku keeps tapping through the results
+(267 frames). Piccolo waits for each arrow (379 frames). Both reach
+the strongest burst. In the third run Goku makes no presses during
+the exercise and waits for the failure and cost messages (384 frames).
+The field test also checks a playfield snapshot at each of the five
+scores 0, 9, 21, 35 and 49. Other fighters, Namek, the lead-in and
+the transition back to the room remain outside this comparison.
 
 Call `resolve_ki_exercise` once after the last frame. Each completed attempt
 uses one session. The game deducts the percentage of the old maximum

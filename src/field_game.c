@@ -1475,6 +1475,42 @@ static bool step_shop(FieldGame *game, unsigned pressed) {
   return shop_script(game, result);
 }
 
+/* The trainer uses the battle printer. A tap while printing speeds
+ * up the remaining glyphs. A later tap dismisses the completed page. */
+static void training_receipt(ConversationView *talk, bool cost, unsigned start) {
+  const KiExercise *ki = &talk->exercise;
+  unsigned line = ki->stage == KI_MISSED ? KI_MISS_LINE : KI_GAIN_LINE;
+  if(cost) line = KI_FIRST_COST_LINE+ki_tier(ki->presses);
+  talk->kiPage = cost ? KI_COST : KI_RESULT;
+  talk->kiReceipt = (VictoryPage){.line=line,.value=cost ? ki->spent : ki->gain,.speed=2};
+  talk->kiStart = start;
+  talk->kiFast = UINT32_MAX;
+  talk->kiClear = 0;
+}
+
+static bool step_training_receipt(ConversationView *talk, bool confirm) {
+  unsigned tick = ++talk->kiAge;
+  bool missed = talk->exercise.stage == KI_MISSED;
+  if(talk->kiPage == KI_FADE) return tick >= talk->kiStart+MAP_FADE_FRAMES;
+  if(talk->kiClear) {
+    if(tick == talk->kiClear) {
+      if(talk->kiPage == KI_RESULT) {
+        if(missed) talk->kiBlink = (talk->kiBlink+2)%16;
+        training_receipt(talk,true,tick+(missed ? 18 : 17));
+      } else {
+        talk->kiPage = KI_FADE;
+        talk->kiStart = tick+9;
+      }
+    }
+  } else if(confirm && tick >= talk->kiStart) {
+    unsigned age = tick-talk->kiStart;
+    if(age >= victory_frames(talk->kiReceipt,talk->kiFast))
+      talk->kiClear = tick+(missed ? 2 : 1);
+    else if(talk->kiFast == UINT32_MAX) talk->kiFast = age+1;
+  }
+  return false;
+}
+
 static bool step_prompt(FieldGame *game, FieldControls controls) {
   ConversationView *talk = &game->talk;
   DialogueState *state = &game->training;
@@ -1637,21 +1673,25 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
         }
         if(talk->kiAge >= talk->kiClear+KI_RELEASE_DELAY) {
           talk->kiPage = KI_IMPACT;
+          /* The arrow follows the palette clock, including the time
+           * spent on the release message. Piccolo leads by one frame. */
+          unsigned stalls = ki_tier(talk->exercise.presses) == 1 ? 3 : 0;
+          talk->kiBlink = (6+stalls-talk->kiAge-(state->heroes[0].type == F_PICCOLO))%16;
           talk->kiAge = 0;
         }
         return true;
       }
       if(talk->kiPage == KI_IMPACT) {
-        if(++talk->kiAge >= KI_RESULT_FRAME) talk->kiPage = KI_RESULT;
+        /* A miss skips the burst. The slowest burst pauses for
+         * three sprite updates before the result starts printing. */
+        unsigned tier = ki_tier(talk->exercise.presses);
+        unsigned start = !tier ? KI_RESULT_FRAME-20 : KI_RESULT_FRAME+(tier == 1 ? 3 : 0);
+        if(++talk->kiAge == start) training_receipt(talk,false,start);
         return true;
       }
-      /* Chips continue moving behind the result and cost messages. */
-      if(talk->kiAge < 200) talk->kiAge++;
-      if(!controls.interact) return true;
-      if(talk->kiPage == KI_RESULT && talk->exercise.stage != KI_TOO_LOW) {
-        talk->kiPage = KI_COST;
-        return true;
-      }
+      if(talk->exercise.stage == KI_TOO_LOW) {
+        if(!controls.interact) return true;
+      } else if(!step_training_receipt(talk,controls.interact)) return true;
       talk->visible = false;
       return finish_ki_training(party) && step_field_event(game);
     default: return false;

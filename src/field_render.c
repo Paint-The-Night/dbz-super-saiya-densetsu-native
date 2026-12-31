@@ -1789,7 +1789,7 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
 static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
   const ConversationView *talk = &game->talk;
   const KiExercise *ki = &talk->exercise;
-  unsigned line = 0, number = 0;
+  unsigned line = 0;
   switch(talk->kiPage) {
     case KI_INSTRUCTIONS: line = 211; break;
     case KI_RELEASE: line = 212; break;
@@ -1801,10 +1801,9 @@ static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
         line = 214;
       break;
     case KI_RESULT:
-      line = ki->stage == KI_TOO_LOW ? 197 : ki->stage == KI_MISSED ? 193 : 189;
-      number = ki->gain;
+      if(ki->stage == KI_TOO_LOW) line = 197;
       break;
-    case KI_COST: line = 202; number = ki->spent; break;
+    case KI_COST: case KI_FADE: break;
   }
   unsigned fighter = game->training.heroes[0].type;
   Arrival outside;
@@ -1815,7 +1814,11 @@ static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
   const ChaseTiles *coast = &game->pursuit.tiles;
   if(talk->kiPage >= KI_IMPACT && ki->stage != KI_TOO_LOW) {
     unsigned tick = talk->kiAge > KI_PAN_DELAY ? talk->kiAge-KI_PAN_DELAY : 0;
+    if(tick > 200) tick = 200; /* All chips have left the screen. */
     if(!draw_ki_impact(screen,coast,landing,stage,fighter,ki_tier(ki->presses),tick)) return false;
+    if(talk->kiPage == KI_RESULT || talk->kiPage == KI_COST)
+      return victory_panel(screen,&game->font,talk->kiReceipt,talk->kiAge,talk->kiStart,
+                           talk->kiFast,talk->kiBlink,0,false);
   } else {
     unsigned tick = ki->frames;
     if(talk->kiPage == KI_BURST) {
@@ -1825,8 +1828,11 @@ static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
     }
     if(!draw_ki_charge(screen,coast,landing,stage,fighter,ki->aura,tick)) return false;
   }
-  return draw_training_panel(screen,&game->font,line,number,line == 214 ? talk->kiAge-KI_TEXT_START : 1024,
-                             line == 214 ? talk->kiFast : UINT32_MAX);
+  if(!draw_training_panel(screen,&game->font,line,0,line == 214 ? talk->kiAge-KI_TEXT_START : 1024,
+                          line == 214 ? talk->kiFast : UINT32_MAX)) return false;
+  if(talk->kiPage == KI_FADE && talk->kiAge >= talk->kiStart)
+    dim_screen(screen,MAP_FADE_FRAMES-1-(talk->kiAge-talk->kiStart));
+  return true;
 }
 
 bool render_field_game(const FieldGame *game, FieldScreen screen) {

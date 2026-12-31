@@ -260,16 +260,32 @@ static void test_field_training(void) {
       CHECK(game.talk.exercise.presses == (miss ? 0 : 50));
       CHECK(game.talk.exercise.aura == (miss ? 0 : 4));
       CHECK(game.talk.kiPage == KI_BURST);
-      for(unsigned i = 0; i < 211; i++) {
+      for(unsigned i = 0; i < (miss ? 191 : 211); i++) {
         CHECK(game.talk.kiPage == (i < 125 ? KI_BURST : KI_IMPACT));
         if(i == 40 || i == 150 || i == 190) CHECK(render_field_game(&game,screen));
         CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
       }
       CHECK(game.talk.kiPage == KI_RESULT && render_field_game(&game,screen));
-      CHECK(step_field_game(&game,confirm) && game.talk.kiPage == KI_COST);
-    } else CHECK(game.talk.exercise.stage == KI_TOO_LOW);
-    CHECK(render_field_game(&game, screen));
-    CHECK(step_field_game(&game, confirm) && !game.talk.visible);
+      FieldControls wait = {.direction=FACE_NONE};
+      CHECK(step_field_game(&game,confirm) && game.talk.kiPage == KI_RESULT);
+      CHECK(game.talk.kiFast == 2);
+      for(unsigned i = 0; i < 30; i++) CHECK(step_field_game(&game,wait));
+      CHECK(step_field_game(&game,confirm));
+      for(unsigned i = 0; i < (miss ? 2 : 1); i++) CHECK(step_field_game(&game,wait));
+      CHECK(game.talk.kiPage == KI_COST && render_field_game(&game,screen));
+      for(unsigned i = 0; i < 50; i++) CHECK(step_field_game(&game,wait));
+      CHECK(render_field_game(&game,screen) && step_field_game(&game,confirm));
+      for(unsigned i = 0; i < (miss ? 2 : 1); i++) CHECK(step_field_game(&game,wait));
+      CHECK(game.talk.kiPage == KI_FADE);
+      for(unsigned i = 0; i < 23; i++) CHECK(step_field_game(&game,wait));
+      CHECK(render_field_game(&game,screen));
+      static const FieldScreen black;
+      CHECK(!memcmp(black,screen,sizeof screen));
+      CHECK(step_field_game(&game,wait) && !game.talk.visible);
+    } else {
+      CHECK(game.talk.exercise.stage == KI_TOO_LOW && render_field_game(&game,screen));
+      CHECK(step_field_game(&game,confirm) && !game.talk.visible);
+    }
     CHECK(!game.event.active && !game.training.travelMode && !game.training.trainingAccess);
     CHECK(heroes[0].type == 0 && heroes[1].type == 1 && game.training.sessionsLeft == 9+low);
     CHECK(heroes[1].maxKi == maximum+(low || miss ? 0 : 5));

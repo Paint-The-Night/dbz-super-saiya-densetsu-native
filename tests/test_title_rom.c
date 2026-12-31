@@ -357,9 +357,11 @@ static void compare_game_over(const uint8_t *rom, size_t size, const char *path)
 
 /* Resume outside the Earth trainer, enter, speak across the counter,
  * choose Ki training and pick one of the two starting heroes. */
-static unsigned training_buttons(unsigned frame, unsigned slot) {
+typedef enum { GOKU_TRAINING, PICCOLO_TRAINING, MISSED_TRAINING } TrainingRoute;
+
+static unsigned training_buttons(unsigned frame, TrainingRoute route) {
   if(frame == 320 || frame == 540 || frame == 601) return 8;
-  if(frame == 580 || (slot && frame == 2000)) return 128;
+  if(frame == 580 || (route == PICCOLO_TRAINING && frame == 2000)) return 128;
   if(frame == 690 || (frame >= 1200 && frame < 1310) || (frame >= 1450 && frame < 1565)) return 16;
   if(frame == 900 || frame == 930 || frame == 1860) return 32;
   static const unsigned confirm[] = {
@@ -367,10 +369,12 @@ static unsigned training_buttons(unsigned frame, unsigned slot) {
   };
   for(unsigned i = 0; i < sizeof confirm/sizeof *confirm; i++) if(frame == confirm[i]) return 256;
   if(frame >= 2500 && frame < 2632 && (frame-2500)%12 == 0) return 256;
+  if(frame == 3200 || frame == 3280) return 256;
+  if(route == MISSED_TRAINING || (route == PICCOLO_TRAINING && frame >= 2927)) return 0;
   return frame >= 2632 && frame%4 == 0 ? 256 : 0;
 }
 
-static void compare_training(const uint8_t *rom, size_t size, unsigned slot) {
+static void compare_training(const uint8_t *rom, size_t size, TrainingRoute route) {
   static FieldGame game;
   static FieldScreen screen;
   Battery battery = {0};
@@ -384,7 +388,7 @@ static void compare_training(const uint8_t *rom, size_t size, unsigned slot) {
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
-  CHECK(begin_ki_training(&game.battle.party,slot));
+  CHECK(begin_ki_training(&game.battle.party,route == PICCOLO_TRAINING));
   CHECK(start_ki_exercise(&game.talk.exercise,&game.training));
   CHECK(load_chase_tiles(&game.pursuit.tiles) && load_landing_tiles(&game.battle.landing));
   CHECK(load_cliff_tiles(&game.battle.landing.cliff));
@@ -394,7 +398,7 @@ static void compare_training(const uint8_t *rom, size_t size, unsigned slot) {
   game.talk.kiPage = KI_CHARGE;
   unsigned matched = 0, frame = 0;
   for(; frame < 3000 && matched < KI_EXERCISE_FRAMES; frame++) {
-    unsigned buttons = training_buttons(frame,slot);
+    unsigned buttons = training_buttons(frame,route);
     for(unsigned i = 0; i < 12; i++) snes_setButtonState(snes,1,i,(buttons>>i)&1);
     snes_runFrame(snes);
     int16_t samples[534*2];
@@ -406,7 +410,7 @@ static void compare_training(const uint8_t *rom, size_t size, unsigned slot) {
     if(tick < matched) continue;
     CHECK(tick == matched);
     if(tick) {
-      FieldControls key = {.direction=FACE_NONE,.interact=training_buttons(frame-1,slot) == 256};
+      FieldControls key = {.direction=FACE_NONE,.interact=training_buttons(frame-1,route) == 256};
       CHECK(step_field_game(&game,key));
     }
     CHECK(game.talk.exercise.frames == tick);
@@ -415,25 +419,25 @@ static void compare_training(const uint8_t *rom, size_t size, unsigned slot) {
     compare_screen(snes,screen,frame);
     matched++;
   }
-  CHECK(matched == KI_EXERCISE_FRAMES && game.talk.exercise.aura == 4);
-  /* Continue tapping with Goku, let Piccolo's message print normally.
-   * From the last input through impact compare every display frame. */
-  unsigned finish = slot ? 211 : 196;
-  for(unsigned i = 0; i < finish; i++, frame++) {
-    unsigned buttons = slot ? 0 : training_buttons(frame,slot);
+  CHECK(matched == KI_EXERCISE_FRAMES);
+  CHECK(game.talk.exercise.aura == (route == MISSED_TRAINING ? 0 : 4));
+  /* Keep tapping with Goku. For Piccolo and the missed exercise, wait
+   * for each arrow. Compare every frame through the fade to black. */
+  unsigned black = route == GOKU_TRAINING ? 3193 : route == PICCOLO_TRAINING ? 3305 : 3306;
+  for(; frame <= black; frame++) {
+    unsigned buttons = training_buttons(frame,route);
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
     int16_t samples[534*2];
     snes_setSamples(snes,samples,533);
-    FieldControls input = {.direction=FACE_NONE,.interact=!slot && training_buttons(frame-1,slot) == 256};
+    FieldControls input = {.direction=FACE_NONE,.interact=training_buttons(frame-1,route) == 256};
     CHECK(step_field_game(&game,input));
     CHECK(game.talk.exercise.presses == snes->ram[0x14cc]);
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
   }
-  CHECK(game.talk.kiPage == KI_IMPACT);
-  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
-  CHECK(game.talk.kiPage == KI_RESULT);
+  CHECK(game.talk.kiPage == KI_FADE);
+  CHECK(game.talk.exercise.stage == (route == MISSED_TRAINING ? KI_MISSED : KI_GAINED));
   snes_free(snes);
 }
 
@@ -443,10 +447,11 @@ int main(int argc, char **argv) {
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
   if(argc == 3 && !strcmp(argv[2],"--ki")) {
-    compare_training(rom,size,0);
-    compare_training(rom,size,1);
+    compare_training(rom,size,GOKU_TRAINING);
+    compare_training(rom,size,PICCOLO_TRAINING);
+    compare_training(rom,size,MISSED_TRAINING);
     free(rom);
-    puts("Matched 600 Ki exercise ticks and 407 release and impact frames.");
+    puts("Matched three Ki training replays from charge through result and fade.");
     return 0;
   }
   if(argc == 3) {

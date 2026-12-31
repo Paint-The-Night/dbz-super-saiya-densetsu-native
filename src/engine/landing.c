@@ -1434,9 +1434,11 @@ bool victory_panel(uint8_t screen[][256][3], const TextFont *font, VictoryPage l
     unsigned frames = print_victory(&page,line,age,fast);
     if(!frames) return false;
     unsigned phase = (elapsed+16-blink)%16;
-    /* Level messages and accelerated text release the prompt after the
-     * final glyph, even when it falls on a blink boundary. */
-    unsigned ready = frames - (line.line != LEVEL_REACHED && fast == UINT32_MAX);
+    /* Level, training and accelerated messages release the prompt
+     * after the final glyph, even on a blink boundary. */
+    bool training = line.line == KI_GAIN_LINE || line.line == KI_MISS_LINE ||
+                    (line.line >= KI_FIRST_COST_LINE && line.line <= KI_LAST_COST_LINE);
+    unsigned ready = frames - (!training && line.line != LEVEL_REACHED && fast == UINT32_MAX);
     if(age >= ready+phase%8 && page.promptColumn < TEXT_COLUMNS)
       page.tiles[page.promptRow][page.promptColumn] = phase < 8 ? 0x292a : 0x2929;
   }
