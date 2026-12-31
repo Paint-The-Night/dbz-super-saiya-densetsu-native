@@ -1532,6 +1532,90 @@ saved:
     rtl
 .assert * = $01970f, error, "save choice size changed"
 
+; Restricted command list. A support card still needs a non-empty bag.
+shortMenu:
+    lda $47
+    asl
+    bcs @choose
+    jmp .loword(close)
+@choose:
+    jsl $01ba01
+    lda #0
+    xba
+    lda choice
+    tax
+    lda f:shortGroups,x
+    cmp #2
+    beq @cards
+@open:
+    jsl pushGroup
+    rtl
+@cards:
+    jsl hasCards
+    lda #2
+    bcs @open
+    rtl
+shortGroups:
+    .byte 0,1,2,3
+    rtl
+
+; Start a reading only when a Scouter is equipped and scans are allowed.
+tryScan:
+    lda $01ae
+    bpl battleCommands
+    lda $01d6
+    and #$40
+    bne battleCommands
+    jsl $01e615
+    lda #1
+    sta state
+@done:
+    rtl
+
+; Replace the current group with the appropriate battle command list.
+battleCommands:
+    stz step
+    jsl popGroup
+    stz state
+    lda $01d6
+    and #$40
+    bne @limited
+    lda $0c35
+    and #$20
+    beq @normal
+    lda $0c42
+    bne @normal
+    lda #$40
+    sta $0c42
+    lda #40
+    bra @open
+@normal:
+    lda #19
+@open:
+    jsl pushGroup
+    rtl
+@limited:
+    lda #48
+    bra @open
+
+battleChoice:
+    lda $0ea3
+    cmp #$51
+    bne @sound
+    lda choice
+    cmp #1
+    beq @check
+@sound:
+    jsl inputSound
+@check:
+    lda $0c3e
+    bpl $0197a1
+    lda #22
+    sta layout
+@done:
+    rtl
+.assert * = $0197a1, error, "battle command dispatch size changed"
+
 .segment "FIELD_LABELS"
 .org $01a595
 walking:

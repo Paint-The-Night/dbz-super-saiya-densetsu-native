@@ -95,8 +95,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:95F8–96AC | 0095F8–0096AC | 181 | hand.s, restore a fighter by growth path and clear unused slots while preserving Cargo |
 | $01:96AD–96CC | 0096AD–0096CC | 32 | hand.s, set message speed or cancel |
 | $01:96CD–970E | 0096CD–00970E | 66 | menu.s, save confirmation, slot selection and result |
+| $01:970F–97A0 | 00970F–0097A0 | 146 | menu.s, restricted commands, Scouter check and battle command groups |
 | $01:97A1–9801 | 0097A1–009801 | 97 | hand.s, hold for enemy status and check Frieza restrictions |
 | $01:9802–988B | 009802–00988B | 138 | hand.s, battle commands, fight mode and submenu dispatch |
+| $01:988C–991D | 00988C–00991D | 146 | hand.s, training fee, escape and five-card check |
 | $01:9CF2–9CFB | 009CF2–009CFB | 10 | Enemy record offsets in target order |
 | $01:9DBC–9DCB | 009DBC–009DCB | 16 | hand.s, resolve target column |
 | $01:9DF9–9DFD | 009DF9–009DFD | 5 | Enemy slots in target order |

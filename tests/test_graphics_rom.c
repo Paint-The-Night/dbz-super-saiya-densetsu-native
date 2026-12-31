@@ -3275,6 +3275,36 @@ static void check_training_number(unsigned address, unsigned credits) {
   CHECK(n && !memcmp(ram+address, digits, n) && ram[address+n] == 255);
 }
 
+/* The penalty may remove Run from the next menu. Exercise every
+ * combination of attack and defense ranks that can stay above one. */
+static void test_escape_penalty(void) {
+  for(unsigned mask = 0; mask < (1u << (2*HAND_SIZE)); mask++) {
+    source = mask;
+    PlayerHand hand = {.count=HAND_SIZE};
+    for(unsigned i = 0; i < HAND_SIZE; i++) {
+      unsigned attack = mask & (1u << (2*i)) ? 3+i : 1+i%2;
+      unsigned defense = mask & (2u << (2*i)) ? 8-i : 2-i%2;
+      hand.cards[i] = (BattleCard){attack,defense,1};
+      ram[0x143+6*i] = attack;
+      ram[0x144+6*i] = defense;
+    }
+    bool locked = weaken_hand(&hand);
+    run(0x01c492);
+    for(unsigned i = 0; i < HAND_SIZE; i++) {
+      CHECK(hand.cards[i].attack == ram[0x143+6*i]);
+      CHECK(hand.cards[i].defense == ram[0x144+6*i]);
+    }
+    for(unsigned mode = 0; mode < 4; mode++) {
+      ram[0xc41] = 0xc0;
+      ram[0xc42] = mode << 5;
+      ram[0x4800] = 19;
+      run(0x0198df);
+      CHECK(ram[0xc41] == (locked ? 0xc0 : 0x40));
+      CHECK(ram[0x4800] == (!locked ? 19 : mode == 0 || mode == 3 ? 55 : 58));
+    }
+  }
+}
+
 static void test_battle_training(void) {
   for(unsigned map = 0; map < 32; map++) {
     ram[0x1a0] = map;
@@ -4086,6 +4116,7 @@ int main(int argc, char **argv) {
   test_training();
   test_ki_party();
   test_training_menu();
+  test_escape_penalty();
   test_battle_training();
   test_card_offers();
   test_shop_cursor();

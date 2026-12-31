@@ -257,11 +257,11 @@ typedef struct {
   BubblesEffect bubbles;
   Scouter scouter;
   uint8_t messageSpeed;
-  bool fieldMenu, commandClosing;
+  bool fieldMenu, commandClosing, closingAfterSettings;
   /* The old portraits remain in video memory while the party changes. */
   Hero menuPortraits[ALLY_SLOTS];
-  BattlePrompt previousOrder;
-  unsigned orderExit, menuHold;
+  BattlePrompt previousMenu;
+  unsigned settingsExit, menuHold;
   /* The command window stays on screen while changing altitude. */
   unsigned flightMenuAge;
   unsigned saveRequest; /* Selected slot plus one, for the host to handle this frame. */

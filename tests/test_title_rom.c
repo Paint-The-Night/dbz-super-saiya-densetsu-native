@@ -743,20 +743,24 @@ static void add_cargo_party(FieldGame *game) {
                           (StoryCommand){.op=STORY_ADD_GUEST},&regular));
 }
 
+static void prepare_rescue(FieldGame *game) {
+  CHECK(start_field_game(game));
+  game->flags[0] = 56;
+  game->flags[3] = 16;
+  CHECK(select_field_appearance(&game->look,9,-1,NULL,false));
+  CHECK(load_saved_map(game,(Arrival){9,{2432,588},FACE_UP}));
+  game->field.camera.position = (WorldPoint){2304,468};
+  game->inventory.count = 2;
+  game->inventory.cards[0] = (SupportCard){CARD_KING_KAI,support_attributes[CARD_KING_KAI]};
+  game->inventory.cards[1] = (SupportCard){KI_10_CARD,support_attributes[KI_10_CARD]};
+}
+
 static void compare_namek_rescue(const uint8_t *rom, size_t size, RescueRoute route) {
   bool decline = route == DECLINE_AID, empty = route == EMPTY_BAG_AID;
   static FieldGame game;
   static FieldScreen screen;
   Battery battery = {0};
-  CHECK(start_field_game(&game));
-  game.flags[0] = 56;
-  game.flags[3] = 16;
-  CHECK(select_field_appearance(&game.look,9,-1,NULL,false));
-  CHECK(load_saved_map(&game,(Arrival){9,{2432,588},FACE_UP}));
-  game.field.camera.position = (WorldPoint){2304,468};
-  game.inventory.count = 2;
-  game.inventory.cards[0] = (SupportCard){CARD_KING_KAI,support_attributes[CARD_KING_KAI]};
-  game.inventory.cards[1] = (SupportCard){KI_10_CARD,support_attributes[KI_10_CARD]};
+  prepare_rescue(&game);
   if(empty) game.inventory = (SupportInventory){0};
   if(route == GIVE_KI) add_cargo_party(&game);
   CHECK(save_field(&game,&battery,2));
@@ -925,11 +929,84 @@ static void compare_field_order(const uint8_t *rom, size_t size, OrderRoute rout
   snes_free(snes);
 }
 
+/* The selector stores zero-based speeds. Sweep both boundaries on the
+ * slowest route and back out without applying a change on the last. */
+enum { CANCEL_SPEED = 5 };
+
+static FieldControls speed_buttons(unsigned speed, unsigned frame) {
+  FieldControls key = {.direction=FACE_NONE};
+  key.menu = frame == 1250;
+  key.interact = frame == 1360 || frame == 1540;
+  if(frame == 1320) key.direction = FACE_UP;
+  if(frame == 1420 || frame == 1460 || frame == 1500) key.direction = FACE_DOWN;
+  if(speed == 4 && (frame == 1600 || frame == 1640 || frame == 1680)) key.direction = FACE_RIGHT;
+  if(speed == 3 && frame == 1600) key.direction = FACE_RIGHT;
+  if(((speed < 2 || speed == CANCEL_SPEED) && frame == 1600) ||
+     (speed == 0 && frame == 1640) || (speed == 4 && frame == 1720)) key.direction = FACE_LEFT;
+  if(speed == CANCEL_SPEED) key.leave = frame == 1690 || frame == 1760 || frame == 1830;
+  else {
+    key.interact |= frame == 1760;
+    key.menu |= frame == 1840;
+  }
+  return key;
+}
+
+static void compare_field_speed(const uint8_t *rom, size_t size, unsigned speed) {
+  static FieldGame game, restored;
+  static FieldScreen screen;
+  Battery battery = {0};
+  prepare_rescue(&game);
+  CHECK(save_field(&game,&battery,2));
+  Snes *snes = snes_init();
+  CHECK(snes && snes_loadRom(snes,rom,size));
+  CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
+  fill_terrain_window(&game.mapWindow,&game.terrain.map,game.field.camera.position);
+  game.mapCycle = 15;
+  game.pose = field_pose(POSE_WALK,FACE_UP,1);
+
+  bool cancel = speed == CANCEL_SPEED;
+  for(unsigned frame = 0; frame <= (cancel ? 1870u : 2170u); frame++) {
+    unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
+    FieldControls pad = speed_buttons(speed,frame);
+    if(frame == 1200 || pad.direction == FACE_UP) buttons = 1u<<PAD_UP;
+    if(pad.direction == FACE_DOWN) buttons = 1u<<PAD_DOWN;
+    if(pad.direction == FACE_LEFT) buttons = 1u<<PAD_LEFT;
+    if(pad.direction == FACE_RIGHT) buttons = 1u<<PAD_RIGHT;
+    if(pad.menu || pad.interact || (!cancel && frame == 1920)) buttons = 1u<<PAD_A;
+    if(pad.leave) buttons = 1u<<PAD_B;
+    for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
+    snes_runFrame(snes);
+    int16_t samples[1068];
+    snes_setSamples(snes,samples,533);
+    if(frame < 1252) continue;
+    FieldControls key = speed_buttons(speed,frame-2);
+    /* Talk starts one frame before the command cursor locks. */
+    if(frame == 1921) key.interact = true;
+    CHECK(step_field_game(&game,key));
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+    CHECK(game.messageSpeed == (cancel || frame < 1762 ? 2 : speed));
+    if(frame == (cancel ? 1860u : 1820u)) {
+      CHECK(!game.fieldMenu && game.messageSpeed == snes->ram[0x1d0]);
+      CHECK(save_field(&game,&battery,1) && load_field(&restored,&battery,1));
+      CHECK(restored.messageSpeed == game.messageSpeed);
+    }
+  }
+  if(!cancel) CHECK(game.aid.ready && game.talk.cursor.script == CARGO_PLEA);
+  snes_free(snes);
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3 && !strcmp(argv[2],"--speed")) {
+    for(unsigned speed = 0; speed <= CANCEL_SPEED; speed++) compare_field_speed(rom,size,speed);
+    free(rom);
+    puts("Matched all five message speeds and cancellation, including save and reload.");
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--order")) {
     for(OrderRoute route = APPLY_ORDER; route <= SWAP_TWO; route++) compare_field_order(rom,size,route);
     free(rom);

@@ -2648,8 +2648,8 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
       p->cursorTick = 0;
     } else {
       unsigned choice = p->step == SET_SPEED ? 2 : p->step == SET_ORDER ? 1 : 0;
-      if(game->fieldMenu && p->step == SET_ORDER) {
-        game->previousOrder = *p;
+      if(game->fieldMenu && (p->step == SET_ORDER || p->step == SET_SPEED)) {
+        game->previousMenu = *p;
         game->menuHold = 4;
       }
       *p = game->fieldMenu ? (BattlePrompt){.step=FIELD_SETTINGS,.cursor=choice+1,.age=2,.returning=true}
@@ -2680,8 +2680,12 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
     }
   } else if(p->step == SET_SPEED) {
     game->messageSpeed = p->cursor;
-    if(game->fieldMenu) close_field_menu(game);
-    else *p = (BattlePrompt){.step=BATTLE_MENU,.cursor=2};
+    if(game->fieldMenu) {
+      memcpy(game->menuPortraits,b->party.heroes,sizeof game->menuPortraits);
+      game->previousMenu = *p;
+      game->settingsExit = 1;
+      close_field_menu(game);
+    } else *p = (BattlePrompt){.step=BATTLE_MENU,.cursor=2};
   } else if(p->step == SET_ORDER) {
     p->cursorTick = p->age;
     p->order[p->chosen++] = p->cursor;
@@ -2698,7 +2702,7 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
     }
   } else if(p->cursor) {
     if(game->fieldMenu) {
-      game->previousOrder = *p;
+      game->previousMenu = *p;
       game->menuHold = 7;
     }
     *p = (BattlePrompt){.step=SET_ORDER,.age=3,.returning=true};
@@ -2707,8 +2711,8 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
     if(game->fieldMenu) {
       memcpy(game->menuPortraits,b->party.heroes,sizeof game->menuPortraits);
       if(!reorder_field_party(&b->party,p->order)) return false;
-      game->previousOrder = *p;
-      game->orderExit = 2;
+      game->previousMenu = *p;
+      game->settingsExit = 2;
       close_field_menu(game);
       return true;
     }
@@ -2903,10 +2907,11 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
     switch(p->step) {
       case FIELD_COMMANDS:
         game->commandClosing = p->age >= COMMAND_PORTRAITS;
+        game->closingAfterSettings = p->returning;
         close_field_menu(game);
         break;
       case FIELD_SETTINGS:
-        game->previousOrder = *p;
+        game->previousMenu = *p;
         game->menuHold = 2;
         *p = (BattlePrompt){.step=FIELD_COMMANDS,.cursor=root.rows-1,.age=COMMAND_WINDOW,.returning=true};
         break;
@@ -2955,7 +2960,7 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
           game->aid.active = true;
           memcpy(game->menuPortraits,game->battle.party.heroes,sizeof game->menuPortraits);
           game->aid.clock = field_art_frame(game) - game->menuPortraits[6].active;
-          game->aid.firstGlyph = 14;
+          game->aid.firstGlyph = game->messageSpeed < 2 ? 13 : 14;
           game->aid.fast = UINT32_MAX;
           game->talk.commandHold = 3;
         } else close_field_menu(game);
@@ -3388,10 +3393,10 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       return true;
     }
   }
-  if(game->orderExit) {
-    game->orderExit--;
-    if(menuInput) game->orderExit = 0;
-    if(game->orderExit) {
+  if(game->settingsExit) {
+    game->settingsExit--;
+    if(menuInput) game->settingsExit = 0;
+    if(game->settingsExit) {
       game->soundCue = CUE_SILENT;
       return true;
     }
@@ -3402,6 +3407,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     game->talk.merchant.closing = false;
   }
   game->commandClosing = false;
+  game->closingAfterSettings = false;
   game->soundCue = CUE_SILENT;
   game->saveRequest = 0;
   if(game->loadMenu.active) return step_load_menu(game,controls);

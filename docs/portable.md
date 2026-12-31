@@ -3666,6 +3666,14 @@ checks all 103 maps from the initial backs through the final pause.
 The last card turns at tick 85. The original accepts confirmation
 or cancellation after tick 102.
 
+After an unsuccessful escape, $01:C492 reduces attack and defense
+by one on each of the five cards, with a floor of one. $01:98DF
+keeps Run locked if every rank is now one. Otherwise it clears the
+lock and preserves the other battle flags. The graphics ROM test
+compares `weaken_hand` with these routines for all 1,024 combinations
+of ranks above or at the floor after the penalty. It checks four menu
+modes per hand, including the choice of replacement window group.
+
 The field and battle menus share the same grid and order editor.
 Field reordering moves the active records in the persistent party.
 The battle version also carries temporary effects, planned moves
@@ -3687,6 +3695,20 @@ compares the final fighter IDs and growth paths with Rev 1. The old
 portraits stay behind the lists until the window closes. Reopening the
 menu shows the new portraits. The first and last shade scanlines use
 measurements from these saves and can vary on other maps or timings.
+
+The message speed window opens two frames after selection. Its cursor
+appears seven frames later. Left and Right wrap across the five speeds.
+Confirm applies the choice and closes the command menu. Back restores
+the settings list and leaves the old speed in effect. Save slots store
+the zero-based index, so the fastest choice is zero.
+
+The `field_speed_equivalence` test compares 5,214 frames on Namek.
+Each of the five speeds runs from opening the field menu through the
+first page of Cargo’s plea. The two fastest settings start the portrait
+one frame earlier. A sixth route moves the cursor and cancels all
+three menus. Each route checks the selected speed against Rev 1 and
+reloads it from a separate portable save slot. The closing shade
+positions were measured on this map with two party members.
 
 The Save command shows the original confirmation and slot labels.
 The host handles storage and reports the outcome. Linux uses the same

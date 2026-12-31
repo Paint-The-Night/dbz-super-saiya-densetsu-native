@@ -1165,7 +1165,7 @@ static bool draw_settings(TextPage *page, const Hero *heroes, const BattlePrompt
   if(p->step == SET_SPEED) {
     if(!draw_menu_layout(page,LAYOUT_SPEED,0)) return false;
     if(!draw_battle_labels(page,SPEED_LABELS)) return false;
-    return draw_menu_cursor(page,SPEED_WINDOW,p->cursor,blink);
+    return !showCursor || draw_menu_cursor(page,SPEED_WINDOW,p->cursor,blink);
   } else if(p->step == SET_ORDER || p->step == CONFIRM_ORDER) {
     unsigned count = 0;
     for(unsigned i = 0; i < ALLY_SLOTS; i++) count += heroes[i].active;
@@ -1717,13 +1717,13 @@ static bool render_trainer(const FieldGame *game, FieldScreen screen) {
          (!party.heroes[1].active || stats_portrait(screen,&party,1,26,2));
 }
 
-static bool order_window(unsigned step) {
-  return step == FIELD_SETTINGS || step == SET_ORDER || step == CONFIRM_ORDER;
+static bool settings_window(unsigned step) {
+  return step == FIELD_SETTINGS || step == SET_SPEED || step == SET_ORDER || step == CONFIRM_ORDER;
 }
 
 /* Settings and confirmation take two frames to appear. The longer
  * list takes three. The cursor follows seven frames after each box. */
-static bool draw_field_order(TextPage *page, const Hero *heroes, const BattlePrompt *p,
+static bool draw_field_settings(TextPage *page, const Hero *heroes, const BattlePrompt *p,
                              bool closing) {
   unsigned wait = p->step == SET_ORDER ? 3 : 2;
   if(p->age < wait && p->step != CONFIRM_ORDER) return true;
@@ -1743,8 +1743,8 @@ static bool draw_field_order(TextPage *page, const Hero *heroes, const BattlePro
 
 static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
-  const BattlePrompt *p = game->orderExit || game->menuHold ? &game->previousOrder : &b->prompt;
-  const Hero *heroes = game->orderExit ? game->menuPortraits : b->party.heroes;
+  const BattlePrompt *p = game->settingsExit || game->menuHold ? &game->previousMenu : &b->prompt;
+  const Hero *heroes = game->settingsExit ? game->menuPortraits : b->party.heroes;
   TextPage page = {0};
   bool changing = game->flightMenuAge != 0;
   FieldCommandMenu root = field_command_menu(game);
@@ -1765,9 +1765,9 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   }
   if(game->commandClosing && game->talk.search.acknowledged && game->talk.search.page != SEARCH_RESULT)
     return true;
-  if(changing || game->commandClosing || order_window(p->step) || (rootMenu && (p->returning || p->age >= COMMAND_PORTRAITS))) {
+  if(changing || game->commandClosing || settings_window(p->step) || (rootMenu && (p->returning || p->age >= COMMAND_PORTRAITS))) {
     if(!command_portraits(screen,heroes)) return false;
-    if(game->orderExit == 1) return true;
+    if(game->settingsExit == 1) return true;
   }
   if(game->talk.search.closing) return true;
   if(game->talk.search.active && (game->talk.search.page != SEARCH_RESULT || game->talk.search.age >= SEARCH_WINDOW)) {
@@ -1809,7 +1809,7 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
     if(!draw_menu_cursor(&page,root.window,game->field.player.flying ? 0 : 2,false)) return false;
   } else if(rootMenu) {
     if(!p->delay && (p->returning || p->age >= COMMAND_CURSOR) &&
-       !draw_menu_cursor(&page,root.window,p->cursor,blink && !game->talk.search.active)) return false;
+       !draw_menu_cursor(&page,root.window,p->cursor,blink && !game->talk.search.active && !(game->aid.active && game->aid.age))) return false;
   } else {
     if(!draw_menu_cursor(&page,root.window,root.rows-1,false)) return false;
     if(p->step == FIELD_SETTINGS && p->age < 2) {
@@ -1834,8 +1834,8 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
         if(p->step == SAVE_COMPLETE &&
            (!draw_menu_layout(&page,LAYOUT_SAVED,0) || !draw_battle_labels(&page,SAVED_LABELS))) return false;
       }
-    } else if(order_window(p->step)) {
-      if(!draw_field_order(&page,heroes,p,game->orderExit != 0)) return false;
+    } else if(settings_window(p->step)) {
+      if(!draw_field_settings(&page,heroes,p,game->settingsExit != 0)) return false;
     } else if(!draw_settings(&page,heroes,p,blink,true)) return false;
   }
   paint_command_page(game,screen,NULL,&page,FIELD_HEIGHT);
@@ -2052,7 +2052,7 @@ static unsigned menu_dim_line(const FieldGame *game) {
 static void shade_command_map(const FieldGame *game, FieldScreen screen) {
   /* The field menu subtracts 12 from each five-bit background channel.
    * The first and last updates occur partway through a scanline pass. */
-  bool nested = game->orderExit || game->menuHold || (game->fieldMenu && order_window(game->battle.prompt.step));
+  bool nested = game->settingsExit || game->menuHold || (game->fieldMenu && settings_window(game->battle.prompt.step));
   bool commands = game->fieldMenu && game->battle.prompt.step == FIELD_COMMANDS;
   unsigned commandAge = game->battle.prompt.age;
   bool inventory = inventory_window(game);
@@ -2067,10 +2067,11 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
     unsigned end = FIELD_HEIGHT;
     if(game->aid.active && game->aid.phase == AID_RETURN)
       end = game->talk.cursor.script == AID_REFUSED ? 83 : game->inventory.count == 1 ? 63 : 66;
-    if(game->orderExit == 1) end = game->menuPortraits[8].active ? 77 : 65;
+    if(game->settingsExit == 1) end = game->previousMenu.step == SET_SPEED ? 96 : game->menuPortraits[8].active ? 77 : 65;
     if(!nested && !commands && !inventory && !counter && !game->aid.active) {
       if(game->commandClosing)
         end = game->bag.target.closing || game->talk.search.acknowledged ? 44 :
+              game->closingAfterSettings ? 83 :
               game->battle.party.heroes[8].active ? 65 : 40;
       else end = air ? 53 : 43;
     }
@@ -2412,7 +2413,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(game->battle.prompt.step == VIEW_STATS || game->battle.prompt.step == FIGHTER_STATS)
     return render_stats(game,screen);
   if(inventory_window(game) || (game->fieldMenu && game->bag.closingTicks)) return render_inventory(game,screen);
-  if(game->fieldMenu || game->orderExit || game->flightMenuAge || game->commandClosing) return render_field_commands(game,screen);
+  if(game->fieldMenu || game->settingsExit || game->flightMenuAge || game->commandClosing) return render_field_commands(game,screen);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(!entry && trainer_counter(game)) return render_trainer(game,screen);
   if(game->aid.active) return render_namek_aid(game,screen);

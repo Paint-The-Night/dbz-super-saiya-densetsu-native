@@ -3084,6 +3084,81 @@ cancel:
 scripts:
     .byte 8,9,10
 .assert * = $01988c, error, "battle choice size changed"
+
+; Collect the training fee once before checking whether escape is locked.
+escape:
+    lda $01d6
+    and #$40
+    beq @check
+    stz $01d6
+    lda $10c6
+    sta $10
+    stz $11
+    rep #$20
+    lda $01b4
+    sec
+    sbc $10
+    sta $01b4
+    sep #$20
+@check:
+    lda $0c41
+    bpl @leave
+    jsl $01bead
+    jsl $01c492
+    jsl checkHand
+    rtl
+@leave:
+    stz $24
+    lda #$84
+    jsl $0485a1
+    lda #3
+    sta $25
+    lda #$a1
+    sta $0716
+    stz $0d60
+    lda #$86
+    sta $0d8c
+    lda #$81
+    sta $15fa
+    jsl $01fe7e
+    rtl
+
+; All five cards must have one attack star and one defense star.
+checkHand:
+    ldy #0
+@card:
+    lda $0143,y
+    cmp #1
+    bne @unlock
+    lda $0144,y
+    cmp #1
+    bne @unlock
+    rep #$20
+    tya
+    clc
+    adc #6
+    tay
+    sep #$20
+    cpy #30
+    bcc @card
+    lda $0c42
+    beq @standard
+    and #$60
+    cmp #$60
+    beq @standard
+    lda #58
+    bra @store
+@standard:
+    lda #55
+@store:
+    sta f:$7e4800
+    rtl
+@unlock:
+    lda $0c41
+    and #$7f
+    sta $0c41
+    rtl
+.assert * = $01991e, error, "escape and hand check size changed"
 .endscope
 
 .segment "BATTLE_LABELS"
