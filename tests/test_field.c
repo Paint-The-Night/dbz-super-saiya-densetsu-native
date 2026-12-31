@@ -3378,6 +3378,7 @@ static void test_field_commands(void) {
   for(unsigned i = 0; i < SUPPORT_CAPACITY; i++)
     game.inventory.cards[i] = (SupportCard){FULL_HP_CARD,support_attributes[FULL_HP_CARD]};
   CHECK(step_field_game(&game,ok) && !game.fieldMenu && game.bag.mode == BAG_BROWSE);
+  for(unsigned i = 0; i < 12; i++) CHECK(step_field_game(&game,idle));
   for(unsigned i = 0; i < SUPPORT_TYPES; i++) {
     game.inventory.cards[0] = (SupportCard){i,support_attributes[i]};
     CHECK(render_field_game(&game,screen));
@@ -3394,10 +3395,9 @@ static void test_field_commands(void) {
   CHECK(game.bag.mode == BAG_DISCARD && step_field_game(&game,ok));
   CHECK(game.inventory.count == SUPPORT_CAPACITY-1 && game.bag.slot == SUPPORT_CAPACITY-2);
   CHECK(step_field_game(&game,back) && game.bag.mode == BAG_CLOSED);
+  CHECK(game.fieldMenu && p->step == FIELD_COMMANDS && p->cursor == 3);
   game.inventory.count = 1;
   game.inventory.cards[0] = (SupportCard){CARD_SCOUTER_A,support_attributes[CARD_SCOUTER_A]};
-  CHECK(step_field_game(&game,menu) && step_field_game(&game,up));
-  CHECK(step_field_game(&game,idle) && step_field_game(&game,up));
   CHECK(step_field_game(&game,ok) && step_field_game(&game,ok) && game.bag.mode == BAG_ACTION);
   CHECK(step_field_game(&game,ok) && game.bag.mode == BAG_SCOUTER && !game.inventory.count);
   CHECK(step_field_game(&game,ok) && game.bag.mode == BAG_CLOSED && render_field_game(&game,screen));
@@ -3411,6 +3411,12 @@ static void test_field_commands(void) {
   CHECK(render_field_game(&game,screen));
   CHECK(step_field_game(&game,up) && p->cursor == 2 && step_field_game(&game,ok));
   CHECK(p->step == FIELD_SETTINGS && step_field_game(&game,back) && p->cursor == 2);
+  game.inventory.count = 1;
+  game.inventory.cards[0] = (SupportCard){CARD_DRAGON_RADAR,support_attributes[CARD_DRAGON_RADAR]};
+  CHECK(step_field_game(&game,up) && p->cursor == 1 && step_field_game(&game,ok));
+  CHECK(game.bag.mode == BAG_BROWSE && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && game.fieldMenu && game.bag.mode == BAG_CLOSED);
+  CHECK(p->step == FIELD_COMMANDS && p->cursor == 1 && game.field.player.flying);
   CHECK(step_field_game(&game,menu) && !game.fieldMenu);
 }
 

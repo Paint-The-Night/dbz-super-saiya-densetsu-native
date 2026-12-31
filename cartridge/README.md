@@ -96,6 +96,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:C163–C235 | 00C163–00C235 | 211 | hand.s, player hand and shared card face drawing |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
+| $01:C2AE–C413 | 00C2AE–00C413 | 358 | hand.s, compact, refill and animate the five battle cards |
+| $01:C414–C4B8 | 00C414–00C4B8 | 165 | hand.s, restore a selected card and weaken hand ranks |
+| $01:C4B9–C534 | 00C4B9–00C534 | 124 | hand.s, three inventory pages and card name drawing |
 | $01:C535–C583 | 00C535–00C583 | 79 | raditz.s, inventory permissions by encounter and menu |
 | $01:C584–C5AB | 00C584–00C5AB | 40 | Support card properties |
 | $01:C5AC–C638 | 00C5AC–00C638 | 141 | card_offer.s, card usage indicators and selected row removal |

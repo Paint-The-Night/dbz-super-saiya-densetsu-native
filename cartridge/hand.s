@@ -47,6 +47,339 @@ drawCard:
 ranks:
 .assert * = $01c28e, error, "hand routine size changed"
 
+; $01:C2AE. Five six-byte records followed by an empty sentinel.
+; See play_card, refill_hand and weaken_hand in engine/battle.c.
+.segment "HAND_SLIDE"
+.org $01c2ae
+.scope HandSlide
+flags = $0140
+position = $0141
+attack = $0143
+defense = $0144
+suit = $0145
+slot = $0c39
+phase = $0c3b
+destination = $0c3c
+refill = $0c3e
+cardSize = 6
+handSize = 5*cardSize
+
+compact:
+    lda #$80
+    sta flags+handSize
+    ldy #0
+@scan:
+    lda flags,y
+    bpl @next
+    lda refill
+    bmi @deal
+    rep #$20
+    .repeat 3, word
+        lda flags+cardSize+2*word,y
+        sta flags+2*word,y
+    .endrepeat
+    sep #$20
+    lda #$80
+    sta flags+cardSize,y
+@next:
+    rep #$20
+    tya
+    clc
+    adc #cardSize
+    tay
+    sep #$20
+    cpy #handSize
+    bcc @scan
+    rtl
+@deal:
+    jsl drawCard
+    lda $12
+    sta suit,y
+    rep #$20
+    lda $10
+    sta attack,y
+    sep #$20
+    lda #$20
+    sta flags,y
+    rep #$20
+    lda #$05f8
+    sta position,y
+    sep #$20
+    bra @next
+
+animate:
+    lda phase
+    jsr $bf44
+    .addr waitForHand,chooseDestination,slide,checkPosition,nextCard
+waitForHand:
+    stz slot
+    lda #8
+    jsl delay
+    bne :+
+    jsl compact
+:   rtl
+delay:
+    sta $00
+    inc a:$59
+    lda a:$59
+    cmp $00
+    bcc :+
+    inc phase
+    lda #0
+    sta a:$59
+:   rtl
+chooseDestination:
+    lda #0
+    xba
+    lda slot
+    asl
+    tax
+    rep #$20
+    lda f:positions,x
+    sta destination
+    sep #$20
+    inc phase
+    rtl
+positions:
+    .repeat 5, i
+        .word $05d4+8*i
+    .endrepeat
+slide:
+    jsr .loword(cardOffset)
+    lda flags,x
+    and #$df
+    sta flags,x
+    ldy position,x
+    cpy destination
+    beq nextCard
+    ; Move one tile left and clear the column left behind.
+    rep #$20
+    lda position,x
+    clc
+    adc #6
+    pha
+    dec position,x
+    dec position,x
+    sep #$20
+    jsl $01c18a
+    rep #$20
+    pla
+    sta $10
+    sep #$20
+    lda #25
+    sta $0f
+    lda #57
+    sta $00
+    jsl $009cde
+    jsl $01b67a
+    inc phase
+    rtl
+cardOffset:
+    lda #0
+    xba
+    lda slot
+    asl
+    sta $00
+    asl
+    clc
+    adc $00
+    tax
+    rts
+checkPosition:
+    inc phase
+    jsr .loword(cardOffset)
+    ldy position,x
+    sty $00
+    ldy destination
+    cpy $00
+    bcs :+
+    lda #1
+    sta phase
+:   rtl
+nextCard:
+    inc slot
+    jsr .loword(cardOffset)
+    lda flags,x
+    bpl @more
+    stz $0d68
+    stz phase
+    lda refill
+    bpl @done
+    stz refill
+    lda $01d6
+    bpl :+
+    lda #25
+    bra @menu
+:   and #$40
+    beq :+
+    lda #29
+    bra @menu
+:   lda $0c42
+    beq @normal
+    and #$60
+    cmp #$60
+    beq @normal
+    lda #23
+    bra @menu
+@normal:
+    lda #17
+@menu:
+    sta $0d5f
+@done:
+    rtl
+@more:
+    lda #1
+    sta phase
+    rtl
+
+; Return an assigned card to its original place, shifting later
+; cards to the right. X indexes the fighter's command record.
+restore:
+    lda #0
+    xba
+    lda $0b1a,x
+    tay
+    lda flags,y
+    bmi @insert
+    sty $00
+    ldy #handSize-cardSize
+@shift:
+    rep #$20
+    .repeat 3, word
+        lda flags+2*word,y
+        sta flags+cardSize+2*word,y
+    .endrepeat
+    tya
+    sec
+    sbc #cardSize
+    tay
+    bmi @first
+    sep #$20
+    cpy $00
+    bcs @shift
+@first:
+    sep #$20
+    ldy $00
+@insert:
+    sty $00
+    jsl slotNumber
+    lda #0
+    sta flags,y
+    .repeat 3, byte
+        lda $0b14+byte,x
+        sta attack+byte,y
+    .endrepeat
+    rep #$20
+    lda $00
+    asl
+    tax
+    lda f:positions,x
+    sta position,y
+    sep #$20
+    rtl
+slotNumber:
+    phy
+    ldy $00
+    sty $4204
+    lda #cardSize
+    sta $4206
+    .repeat 8
+        nop
+    .endrepeat
+    ldy $4214
+    sty $00
+    ply
+    rtl
+weaken:
+    ldx #0
+@card:
+    .repeat 2, rank
+        dec attack+rank,x
+        bne :+
+        lda #1
+        sta attack+rank,x
+:
+    .endrepeat
+    rep #$20
+    txa
+    clc
+    adc #cardSize
+    tax
+    sep #$20
+    cpx #handSize
+    bcc @card
+    rtl
+.endscope
+
+.scope InventoryList
+; The menu has three pages. Stop at the page limit, inventory count
+; or first unused slot, whichever comes first.
+draw:
+    lda #0
+    sta $0f
+    xba
+    lda $0d63
+    tax
+    tay
+    lda f:limits,x
+    sta $0e
+    lda f:starts,x
+    asl
+    tax
+    lda $01b2
+    cmp $0e
+    bcc :+
+    lda $0e
+:   asl
+    sta $0e
+    ldy #$0108
+    sty a:$5d
+@row:
+    lda $0101,x
+    beq @done
+    lda $0100,x
+    sta $03
+    ldy a:$5d
+    sty $00
+    phx
+    jsl writeName
+    plx
+    rep #$20
+    lda a:$5d
+    clc
+    adc #128
+    sta a:$5d
+    sep #$20
+    inx
+    inx
+    cpx $0e
+    bcc @row
+@done:
+    rtl
+starts:
+    .byte 0,8,16
+limits:
+    .byte 8,16,24
+bottomRows:
+    .word $0208,$0188,$0108
+writeName:
+    ldx $00
+    stz $04
+    lda #2
+    sta $02
+    rep #$20
+    asl $03
+    ldy $03
+    lda #$b0d9
+    sta $00
+    lda [$00],y
+    sta $00
+    sep #$20
+    jsl $01bc22
+    rtl
+.endscope
+.assert * = $01c535, error, "hand animation and inventory length"
+
 ; Battle power support cards. The corresponding gameplay code lives in
 ; begin_power_card and tick_power_card in src/engine/encounter.c.
 .scope PowerCard

@@ -213,7 +213,9 @@ typedef struct {
            BAG_POWER, BAG_RECOVER, BAG_HAND, BAG_CHANGING_HAND } mode;
     unsigned slot, hero, enemyColumn, piccoloTicks;
     bool fromMenu, secondChoice, movedCursor;
-    unsigned cursorAge;
+    unsigned cursorAge, refreshTicks;
+    unsigned previousSlot, listDelay, closingTicks;
+    bool previousBlink;
     Facing held;
     BattleRecovery recovery;
     PartyRecovery partyRecovery;
@@ -250,6 +252,13 @@ typedef struct {
   } chapter;
   int building;
 } FieldGame;
+
+/* The list holds the initial arrow for two blink intervals.
+ * Movement starts with the alternate arrow. */
+static inline bool inventory_blink(const FieldGame *game) {
+  unsigned age = game->bag.cursorAge;
+  return age < 16 ? game->bag.movedCursor : ((age/8)%2 == game->bag.movedCursor);
+}
 
 /* During free flight the first eight-tick pose change occurs on
  * tick one. The return from battle restarts the cycle at the fade. */

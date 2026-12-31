@@ -452,7 +452,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xbe70, 0x11b, NULL}, {0xbf8b, 0x19e, NULL},
     {0xc129, 0x10d, NULL}, {0xc236, 0x58, NULL},
     {RANKS, sizeof deck.ranks, deck.ranks},
-    {0xc535, 0x4f, NULL},
+    {0xc2ae, 0x287, NULL}, {0xc535, 0x4f, NULL},
     {0xc584, sizeof support_attributes, support_attributes},
     {0xc5ac, 0x102, NULL}, {0xc6ae, 0x1d, NULL},
     {0xc6cb, 0x168, NULL}, {0xc833, sizeof facePositions, facePositions},

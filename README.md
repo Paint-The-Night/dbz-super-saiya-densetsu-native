@@ -79,7 +79,10 @@ Cards and Menu. In flight, they are Land, Cards and Menu.
 Choose Cards (カード) with a nonempty inventory. Up and Down scroll through
 up to 24 cards in pages of eight. Press Z for Use (つかう) or Discard
 (すてる). Confirm with はい to remove the card. The Dragon Radar and other
-protected cards display a warning instead. C still opens the quick-use screen.
+protected cards display a warning instead. On a short final page, names below
+the lower border remain visible from the previous page. Only rows inside the
+border can be selected. X returns to Cards in the walking or flying menu.
+C still opens the quick-use screen.
 
 Select the last row (メニュー) to reach these commands.
 
@@ -818,7 +821,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**757,402 bytes come from source.** The build copies 291,174 bytes from
+**758,049 bytes come from source.** The build copies 290,527 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
@@ -867,6 +870,14 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
 
 Without a local test ROM, CTest runs the portable engine tests and
 the progress checks. The differential tests run when a test ROM is available.
+
+Run `ctest --test-dir build -R '^title_equivalence$' --output-on-failure`
+to compare the C player with the cartridge from Continue through field
+commands. The paging route compares every pixel for 1,159 consecutive
+frames, including selection at both ends of a ten-card inventory, scrolling
+onto a short second page and backing out to the map. Two further routes
+check discard and Dragon Radar protection. Those action windows still
+use snapshots because the C player opens them immediately.
 
 The test suite compares the translated routines with the actual original ROM
 instructions across exhaustive and randomized cases. It also verifies that a

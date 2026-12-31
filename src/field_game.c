@@ -1703,7 +1703,11 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
   }
   bool use = false;
   if(game->bag.fromMenu) {
-    game->bag.cursorAge++;
+    bool previousBlink = inventory_blink(game);
+    if(game->bag.listDelay) game->bag.listDelay--;
+    if(controls.direction != FACE_NONE && controls.direction != game->bag.held)
+      game->bag.previousBlink = previousBlink;
+    if(!game->bag.refreshTicks || !game->bag.movedCursor) game->bag.cursorAge++;
     if(!controls.cards && (game->bag.mode == BAG_ACTION || game->bag.mode == BAG_DISCARD ||
                            game->bag.mode == BAG_PROTECTED)) {
       if(game->bag.slot >= cards->count) return false;
@@ -1714,6 +1718,18 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     }
   }
   if(controls.cards || controls.leave) {
+    if(!controls.cards && game->bag.fromMenu && game->bag.mode == BAG_BROWSE) {
+      /* Cancelling the list restores the parent window and its saved cursor. */
+      game->bag.mode = BAG_CLOSED;
+      game->bag.closingTicks = 2;
+      game->bag.listDelay = 0;
+      game->fieldMenu = true;
+      game->battle.prompt = (BattlePrompt){.step=FIELD_COMMANDS,
+        .cursor=game->field.player.flying ? 1 : 3,.age=COMMAND_CURSOR+7};
+      game->battle.held = controls.direction;
+      game->soundCue = CUE_RESCUE;
+      return true;
+    }
     if(!controls.cards && game->bag.mode == BAG_WISH_TARGET) {
       game->bag.mode = BAG_WISH;
       return true;
@@ -1791,15 +1807,22 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     if(game->bag.fromMenu && !use) {
       if(controls.interact) {
         game->bag.mode = BAG_ACTION;
+        game->bag.listDelay = 0;
         game->bag.cursorAge = 0;
         game->bag.secondChoice = false;
       } else if(moved) {
         unsigned before = game->bag.slot;
         if(direction == FACE_DOWN && game->bag.slot+1 < cards->count) game->bag.slot++;
         if(direction == FACE_UP && game->bag.slot) game->bag.slot--;
-        if(before != game->bag.slot) {
+        if(direction == FACE_UP || direction == FACE_DOWN) {
           game->bag.cursorAge = 0;
           game->bag.movedCursor = true;
+          /* A list redraw holds the map clock for one extra video
+           * frame at either end and when crossing a page boundary. */
+          bool redraw = before == game->bag.slot || before/8 != game->bag.slot/8;
+          game->bag.previousSlot = before;
+          game->bag.refreshTicks = redraw ? 2 : 1;
+          game->bag.listDelay = 7+game->bag.refreshTicks;
           game->soundCue = CUE_MOVE;
         }
       }
@@ -2219,6 +2242,9 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
       }
       close_field_menu(game);
       game->bag.fromMenu = true;
+      game->bag.refreshTicks = 1;
+      game->bag.closingTicks = 0;
+      game->bag.listDelay = 12;
       game->bag.movedCursor = false;
       game->bag.cursorAge = 0;
       game->bag.mode = BAG_BROWSE;
@@ -2378,6 +2404,7 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
+  if(game->bag.closingTicks) game->bag.closingTicks--;
   bool afterCancel = game->commandClosing;
   game->commandClosing = false;
   game->soundCue = CUE_SILENT;
@@ -2508,6 +2535,10 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     unsigned slot = game->bag.slot, hero = game->bag.hero, column = game->bag.enemyColumn;
     Wish wish = game->bag.wish.kind;
     bool ok = step_bag(game, controls);
+    if(game->bag.fromMenu) {
+      if(game->bag.refreshTicks) game->bag.refreshTicks--;
+      else command_clock(game,COMMAND_DIM);
+    }
     /* Some effects show a result after consuming the final card. */
     if(game->bag.fromMenu && game->bag.mode == BAG_BROWSE && !game->inventory.count)
       game->bag.mode = BAG_CLOSED;

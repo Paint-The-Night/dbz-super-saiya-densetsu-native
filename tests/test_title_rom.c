@@ -15,13 +15,20 @@ static Facing movement(unsigned frame) {
   return FACE_NONE;
 }
 
-typedef enum { WALK, CRUISE, BOOST, CHANGE_ALTITUDE, DISCARD_CARD, KEEP_RADAR } Route;
+typedef enum { WALK, CRUISE, BOOST, CHANGE_ALTITUDE, DISCARD_CARD, KEEP_RADAR, PAGE_CARDS } Route;
 
-static FieldControls inventory_menu(unsigned frame, bool radar) {
+static FieldControls inventory_menu(unsigned frame, Route route) {
   FieldControls key = {.direction=FACE_NONE};
   key.menu = frame == 1200;
   if(frame == 1240 || frame == 1260) key.direction = FACE_UP;
-  if(frame == 1360 || (radar && frame == 1380) || frame == 1440) key.direction = FACE_DOWN;
+  if(route == PAGE_CARDS) {
+    if(frame == 1320) key.direction = FACE_UP;
+    if(frame >= 1340 && frame <= 1520 && frame%20 == 0) key.direction = FACE_DOWN;
+    key.interact = frame == 1280;
+    key.leave = frame == 1580 || frame == 1650;
+    return key;
+  }
+  if(frame == 1360 || (route == KEEP_RADAR && frame == 1380) || frame == 1440) key.direction = FACE_DOWN;
   key.interact = frame == 1280 || frame == 1400 || frame == 1480 || frame == 1540;
   return key;
 }
@@ -47,7 +54,8 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   Battery battery = {0};
   CHECK(start_field_game(&game));
   bool radar = route == KEEP_RADAR;
-  bool inventory = radar || route == DISCARD_CARD;
+  bool paging = route == PAGE_CARDS;
+  bool inventory = paging || radar || route == DISCARD_CARD;
   if(inventory) {
     game.inventory.count = 10;
     for(unsigned i = 0; i < game.inventory.count; i++) {
@@ -71,9 +79,9 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   /* Continue, wrap upward to slot three, inspect its party. The
    * corresponding C inputs follow the visible cartridge updates. */
   WorldPoint at = {0};
-  unsigned last = radar ? 1530 : inventory ? 1610 : altitude ? 1620 : 1339;
+  unsigned last = paging ? 1700 : radar ? 1530 : inventory ? 1610 : altitude ? 1620 : 1339;
   for(unsigned frame = 0; frame <= last; frame++) {
-    FieldControls command = inventory ? inventory_menu(frame,radar) : altitude ? flight_menu(frame) : idle;
+    FieldControls command = inventory ? inventory_menu(frame,route) : altitude ? flight_menu(frame) : idle;
     Facing direction = altitude || inventory ? command.direction : movement(frame);
     snes_setButtonState(snes,1,0,command.leave);
     snes_setButtonState(snes,1,3,frame == 320 || frame == 540 || frame == 601);
@@ -93,19 +101,24 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
       if(frame == 901 || frame == 931) key.direction = FACE_DOWN;
       /* The field updates coordinates on the next tick and presents
        * the new scroll and sprites on the following video frame. */
-      if(inventory && frame >= 1202) key = inventory_menu(frame-2,radar);
+      if(inventory && frame >= 1202) key = inventory_menu(frame-2,route);
       else if(altitude && frame >= 1202) key = flight_menu(frame-2);
       else if(frame >= 1212) key.direction = movement(frame-2);
       CHECK(step_field_game(&game,key));
-      if(inventory) {
+      if(paging) {
+        if(frame == 1498) CHECK(game.bag.slot == 8);
+        if(frame == 1578) CHECK(game.bag.slot == 9 && game.inventory.count == 10);
+        if(frame == 1610) CHECK(game.fieldMenu && game.battle.prompt.cursor == 3);
+        if(frame == last) CHECK(!game.fieldMenu && game.bag.mode == BAG_CLOSED);
+      } else if(inventory) {
         if(frame == last) {
           CHECK(game.inventory.count == (radar ? 10 : 9));
           CHECK(game.inventory.cards[radar ? 2 : 1].type == CARD_DRAGON_RADAR);
           CHECK(game.bag.mode == (radar ? BAG_PROTECTED : BAG_BROWSE));
         }
-        /* Compare settled windows. The C menu draws without the
-         * cartridge's intermediate tile upload delays. */
-        if(frame >= 1282 && frame != 1340 && frame != 1395 && frame != 1435 &&
+        /* The action and confirmation overlays still open immediately.
+         * Compare their settled states after the continuous list replay. */
+        if(frame >= 1402 && frame != 1435 &&
            frame != 1470 && frame != 1530 && frame != last) continue;
       } else if(altitude) {
         if(frame == 1300 || frame == 1430) CHECK(game.field.animating);
@@ -147,6 +160,7 @@ int main(int argc, char **argv) {
   CHECK(argc == 2);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  compare_continue(rom,size,PAGE_CARDS);
   compare_continue(rom,size,DISCARD_CARD);
   compare_continue(rom,size,KEEP_RADAR);
   compare_continue(rom,size,CHANGE_ALTITUDE);
@@ -154,6 +168,7 @@ int main(int argc, char **argv) {
   compare_continue(rom,size,CRUISE);
   compare_continue(rom,size,BOOST);
   free(rom);
+  puts("Matched 1,159 continuous frames through inventory paging and returning to the field.");
   puts("Matched card discard and Dragon Radar protection at 11 inventory snapshots.");
   puts("Matched three 798-frame movement routes and 1,079 frames of takeoff, landing and menu cancellation.");
   return 0;
