@@ -943,7 +943,10 @@ static bool step_field_event(FieldGame *game) {
     }
     case STORY_ACTOR_FRAME: return apply_story_actor(&game->objects, cue, NULL);
     case STORY_SELECT_KIND: case STORY_HIDE_OBJECT_ON_RETURN:
-    case STORY_BATTLE_ANIMATION: return true;
+      return true;
+    case STORY_BATTLE_ANIMATION:
+      return prepare_scripted_battle(&event->battleScene, cue.value, false,
+                                     battle->party.heroes, NULL, 0);
     case STORY_GUEST_LINE:
       if(!begin_story_lines(&event->lines, cue, &event->cursor, &event->cast)) return false;
       *talk = (ConversationView){.cursor.script=cue.value};

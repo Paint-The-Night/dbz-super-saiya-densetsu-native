@@ -49,6 +49,20 @@ static inline bool hero_available(const Hero *hero) {
   return hero->active && hero->hp && !hero->withdrawn;
 }
 
+/* The field can consume a cue without creating any battle actors. */
+typedef enum { SCENE_PASS, SCENE_CANCEL, SCENE_PAIR, SCENE_EXERCISE } ScriptedBattleKind;
+typedef struct {
+  ScriptedBattleKind kind;
+  uint8_t action, hero, enemy, guest, guestX, guestY;
+  uint8_t result, savedResult, score, grade;
+  bool enemyFirst;
+} ScriptedBattle;
+
+/* Selections use party slot numbers, with EMPTY_ENEMY for empty entries. */
+bool prepare_scripted_battle(ScriptedBattle *out, unsigned cue, bool exercise,
+                             const Hero party[ALLY_SLOTS], const uint8_t selections[3],
+                             uint8_t previousResult);
+
 /* Fusion and Super Saiyan replace stats from a form-only row, preserving XP. */
 bool enter_hero_form(Hero *hero, const GrowthPath paths[GROWTH_PATHS], uint8_t type);
 

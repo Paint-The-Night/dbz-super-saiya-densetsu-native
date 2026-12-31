@@ -131,6 +131,28 @@ between tracks and skips cartridge bank transfer delays. Some shorter
 encounters skip the introduction or rewards. Scripted scenes and the
 ending still have missing cues. Echo and pitch envelopes are absent.
 
+### Scripted battle setup
+
+`prepare_scripted_battle` in `src/engine/progression.c` resolves the
+scene before an encounter. The field stores this separately from the
+playable formation. For example, event 46 pairs Gohan with Vegeta before
+the party fights Zarbon. In event 52, Nail faces Frieza record 53 for
+the scene and record 78 in the playable duel. The portable player still
+skips the intervening battle animation.
+
+The Rev 1 dispatcher at $05:C468 consumes cues 26 and 27 immediately.
+Cue 24 unwinds to the caller after display setup. Cue 23 searches the
+party for the first available hero and cue 30 uses the first of three
+occupied selections, preserving the pending battle result. The C API
+rejects missing actors in those searches. Solo exercise takes precedence
+over the story cue.
+
+The ROM test runs 17 inputs across nine party positions, including a
+below-range cue and the exercise override. It executes the dispatch,
+party searches and action reset on the emulated CPU, skipping external
+display, audio and sprite loaders. It checks the action, cast, guest
+position, starting side, score, grade and result before playback.
+
 ### Field battles
 
 The field player loads the Earth regions and starts the pressure clock

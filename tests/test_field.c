@@ -1838,6 +1838,9 @@ static void face_zarbon(FieldGame *game) {
         Enemy *zarbon = &fight->enemies.slots[0];
         CHECK(pages == 2);
         if(!group) {
+          const ScriptedBattle *scene = &game->event.battleScene;
+          CHECK(scene->kind == SCENE_PAIR && scene->action == 0x1b);
+          CHECK(scene->hero == F_GOHAN && scene->enemy == F_VEGETA);
           CHECK(fight->group == 56 && zarbon->type == F_ZARBON && zarbon->hp == 232);
           firstExperience = fight->heroes[0].experience;
           unsigned vegeta = 0;
@@ -2485,6 +2488,9 @@ static void summon_porunga(FieldGame *game) {
       FieldControls input = {.direction=FACE_NONE,.interact=true};
       Encounter *fight = &game->battle.encounter;
       if(fight->phase != NO_BATTLE) {
+        const ScriptedBattle *scene = &game->event.battleScene;
+        CHECK(scene->kind == SCENE_PAIR && scene->action == 0x1a);
+        CHECK(scene->hero == F_NAIL && scene->enemy == F_FRIEZA1);
         CHECK(fight->group == 87 && fight->storyEscape == ESCAPE_BLOCKED);
         CHECK(fight->heroes[0].path == PATH_NAIL && !fight->heroes[1].active);
         CHECK(fight->enemies.slots[0].type == F_FRIEZA78);

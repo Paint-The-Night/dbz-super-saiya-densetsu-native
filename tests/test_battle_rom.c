@@ -45,6 +45,7 @@ static uint8_t read_byte(void *bus, uint32_t address) {
 static uint8_t scanScroll[8], scanDma[8];
 static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
+  if(entry == 0x05c468 && address == 0x210b) return;
   if(address >= 0x700000 && address < 0x702000) cartridge.bytes[address & 65535] = value;
   else if(entry == 0x019547 && address >= 0x7e3800 && address < 0x7e3920)
     ram[address & 65535] = value;
@@ -96,6 +97,25 @@ static void run_with_x(unsigned routine, uint16_t x) {
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x05c468) {
+      unsigned op = read_byte(NULL,pc);
+      if(cpu.sp == stack && op == 0x60) {
+        inspectCue = ram[0xb7];
+        return;
+      }
+      if(pc == 0x05c4e2) { inspectCue = 255; return; } /* Stack unwind. */
+      /* Run the original dispatch, actor substitutions and both party
+       * searches. Bypass display, audio and sprite loading. */
+      if(op == 0x22) { cpu.pc += 4; continue; }
+      if(op == 0x20) {
+        unsigned target = read_byte(NULL,pc+1) + 256u*read_byte(NULL,pc+2);
+        if(target == 0xc4c0 || target == 0xb110 || target == 0xb045 ||
+           target == 0x9886 || target == 0xc07b) {
+          cpu.pc += 3;
+          continue;
+        }
+      }
+    }
     if(entry == 0x05c1c8 && cpu.sp == stack && read_byte(NULL,pc) == 0x60) {
       inspectCue = cpu.a & 255;
       return;
@@ -2030,6 +2050,55 @@ static void check_actor_colors(unsigned slot, FighterSprite sprite) {
   if(sprite.colors == NO_COLORS) return;
   for(unsigned i = 0; i < 16; i++)
     CHECK(fighter_colors[sprite.colors][i] == ram[start+2*i]+256u*ram[start+2*i+1]);
+}
+
+static void test_scripted_battles(void) {
+  Hero party[ALLY_SLOTS] = {0};
+  ScriptedBattle scene;
+  uint8_t selections[3] = {255,255,255};
+  CHECK(!prepare_scripted_battle(&scene,31,false,party,selections,0));
+  CHECK(!prepare_scripted_battle(&scene,23,false,party,selections,0));
+  CHECK(!prepare_scripted_battle(&scene,30,false,party,selections,0));
+  for(unsigned slot = 0; slot < ALLY_SLOTS; slot++) {
+    for(unsigned cue = 15; cue <= 31; cue++) {
+      bool exercise = cue == 31;
+      memset(ram,0,sizeof ram);
+      ram[0x1d6] = exercise ? 0x60 : (slot%3)*32;
+      ram[0x15e8] = cue;
+      ram[0xb8] = ram[0xb9] = ram[0x1433] = ram[0x1473] = 0xff;
+      memset(ram+0x1502,0xff,4);
+      ram[0x14e8] = 7;
+      ram[0x14c2] = ram[0x14cc] = ram[0x14cd] = 255;
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        party[i] = (Hero){.active=true,.hp=i >= slot,.type=i+1};
+        ram[0xb00+32*i] = i >= slot ? 0xc0 : 0x80;
+        ram[0xb01+32*i] = party[i].type;
+      }
+      for(unsigned i = 0; i < 3; i++) {
+        selections[i] = i < slot%3 ? 255 : (slot+i+1)%ALLY_SLOTS;
+        ram[0xd92+i] = selections[i] == 255 ? 255 : 16*selections[i];
+      }
+      CHECK(prepare_scripted_battle(&scene,cue,exercise,party,selections,7));
+      inspectCue = 0;
+      run(0x05c468);
+      CHECK(ram[0x15e8] == (exercise || cue < 16 ? cue : 0));
+      if(!inspectCue) {
+        CHECK(scene.kind == SCENE_PASS);
+      } else if(inspectCue == 255) {
+        CHECK(scene.kind == SCENE_CANCEL);
+      } else {
+        CHECK(scene.kind == (ram[0xab] == 28 ? SCENE_EXERCISE : SCENE_PAIR));
+        CHECK(scene.action == inspectCue && scene.hero == ram[0x1401] && scene.enemy == ram[0x1441]);
+        CHECK(!ram[0xb8] && !ram[0xb9] && !ram[0x1433] && !ram[0x1473]);
+        for(unsigned i = 0; i < 4; i++) CHECK(!ram[0x1502+i]);
+        CHECK(scene.score == ram[0x14cc] && scene.grade == ram[0x14cd]);
+        CHECK(scene.result == ram[0x14e8] && scene.savedResult == ram[0x14e9]);
+        CHECK(scene.enemyFirst == ram[0x14c2]);
+        CHECK(scene.guest == (ram[0x1480] ? ram[0x1480] : EMPTY_ENEMY));
+        CHECK(scene.guestX == ram[0x1484] && scene.guestY == ram[0x1486]);
+      }
+    }
+  }
 }
 
 static void test_battle_effects(void) {
@@ -4916,6 +4985,7 @@ int main(int argc, char **argv) {
   test_raditz();
   test_ki_drain();
   test_hits();
+  test_scripted_battles();
   test_battle_effects();
   test_actor_setup();
   test_fighter_flashes();

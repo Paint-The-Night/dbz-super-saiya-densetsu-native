@@ -418,7 +418,29 @@ wonOrKai:
 .assert * = $0590b3, error, "result sequence length"
 
 .segment "NEXT_THRESHOLD"
-.org $05c93a
+.org $05c91d
+; The three selections are offsets in words into the party.
+firstSelection:
+    ldx #0
+@scan:
+    lda $0d92,x
+    cmp #$ff
+    beq @empty
+    xba
+    lda #0
+    xba
+    rep #$20
+    asl
+    sep #$20
+    tay
+    clc
+    rts
+@empty:
+    inx
+    cpx #3
+    bcc @scan
+    rts
+.assert * = $05c93a, error, "selection size changed"
 nextThreshold:
     jsl $0385d6
     lda $0b02,x
@@ -436,6 +458,90 @@ nextThreshold:
     inc $0b02,x
     rts
 .assert * = $05c95b, error, "Growth threshold size changed"
+
+kiScene:
+    jsl $05974a
+    jsr $c4c0
+    jsl $0598c8
+    stz $14c2
+    stz $0716
+    lda #$7c
+    jsr $c525
+    lda #28
+    sta a:$00ab
+    lda $0b01
+    sta $1401
+    jsr $b045
+    jsr $9886
+    jsr $ca07
+    stz $14cc
+    stz $14cd
+    stz $14ce
+    rts
+.assert * = $05c98f, error, "exercise scene size changed"
+
+; Set up a new action. Action $1e retains its background state.
+beginAction:
+    sta $b7
+    cmp #$1e
+    beq @clear
+    lda $b7
+    cmp #$12
+    beq @restart
+    cmp #$15
+    beq @restart
+    cmp #$17
+    bne @clear
+@restart:
+    stz $b0
+@clear:
+    stz $b8
+    stz $b9
+    stz $1433
+    stz $1473
+    stz $1435
+    stz $1475
+    stz $1436
+    stz $1476
+    stz $14ff
+    stz $1546
+    stz $14d7
+    stz $153d
+    stz $1558
+    stz $1560
+    stz $1568
+    lda $b7
+    cmp #$1e
+    beq @guest
+    stz $1507
+    stz $1517
+    lda #$32
+    sta $210b
+@guest:
+    lda $1480
+    bne @refresh
+    lda $14e8
+    cmp #2
+    beq @finish
+@refresh:
+    jsl $05870b
+@finish:
+    jsr .loword(clearEffects)
+    lda #24
+    sta $14c8
+    rts
+clearEffects:
+    stz $1502
+    stz $1503
+    stz $1504
+    stz $1505
+    rts
+resetPair:
+    lda #2
+    sta $1427
+    sta $1467
+    rts
+.assert * = $05ca10, error, "action reset size changed"
 
 ; The result selects the next game state after resetting round data.
 ; Trainer battles use the ordinary game-over state on a loss. The

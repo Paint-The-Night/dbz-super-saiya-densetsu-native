@@ -20,6 +20,93 @@ CardDrops victory_cards(unsigned group, unsigned sample) {
   return result;
 }
 
+/* $05:C468. The two defaults are real sprite records. Several scenes
+ * change just one of them, even when both are present on screen. */
+bool prepare_scripted_battle(ScriptedBattle *out, unsigned cue, bool exercise,
+                             const Hero party[ALLY_SLOTS], const uint8_t selections[3],
+                             uint8_t previousResult) {
+  if(!out) return false;
+  ScriptedBattle scene = {.kind=SCENE_PAIR, .hero=F_TSUMURI, .enemy=F_DODORIA,
+                       .guest=EMPTY_ENEMY, .result=2, .score=3, .grade=3};
+  if(exercise) {
+    if(!party) return false;
+    scene.kind = SCENE_EXERCISE;
+    scene.hero = party[0].type;
+    scene.action = 0x7c;
+    scene.score = scene.grade = 0;
+  } else if(cue < FIRST_BATTLE_EXIT || cue == 26 || cue == 27) {
+    scene = (ScriptedBattle){.kind=SCENE_PASS};
+  } else switch(cue) {
+    case 16:
+      scene.action = 0x63;
+      scene.hero = F_TIEN;
+      scene.enemy = F_YAMCHA;
+      break;
+    case 17: case 21:
+      scene.action = cue == 17 ? 0x60 : 0x61;
+      scene.enemyFirst = true;
+      break;
+    case 18:
+      scene.action = 0x64;
+      scene.enemyFirst = true;
+      scene.hero = F_GOHAN;
+      scene.guest = F_DENDE;
+      scene.guestX = 64;
+      scene.guestY = 104;
+      break;
+    case 19: case 23:
+      scene.action = 0x1f;
+      scene.enemyFirst = true;
+      scene.result = 0;
+      if(cue == 19) {
+        scene.hero = F_VEGETA;
+        scene.enemy = F_ZARBON;
+      } else {
+        if(!party) return false;
+        unsigned slot = 0;
+        while(slot < ALLY_SLOTS && !hero_available(&party[slot])) slot++;
+        if(slot == ALLY_SLOTS) return false;
+        scene.hero = party[slot].type;
+        scene.enemy = F_NAPPA;
+      }
+      break;
+    case 20:
+      scene.action = 0x62;
+      scene.hero = F_GOKU;
+      break;
+    case 22:
+      scene.action = 0x1b;
+      scene.hero = F_GOHAN;
+      scene.enemy = F_VEGETA;
+      break;
+    case 24:
+      scene = (ScriptedBattle){.kind=SCENE_CANCEL};
+      break;
+    case 25:
+      scene.action = 0x1a;
+      scene.hero = F_NAIL;
+      scene.enemy = F_FRIEZA1;
+      break;
+    case 28: case 29:
+      scene.action = cue == 28 ? 0x67 : 0x6a;
+      scene.hero = F_PICCOLO;
+      break;
+    case 30: {
+      if(!party || !selections) return false;
+      unsigned i = 0;
+      while(i < 3 && selections[i] == EMPTY_ENEMY) i++;
+      if(i == 3 || selections[i] >= ALLY_SLOTS) return false;
+      scene.action = 0x6c;
+      scene.hero = party[selections[i]].type;
+      scene.savedResult = previousResult;
+      break;
+    }
+    default: return false;
+  }
+  *out = scene;
+  return true;
+}
+
 /* $05:C41F. The last exit restores the pending result instead of
  * playing the return sound. State seven advances the event counter. */
 const uint8_t battle_exit_states[BATTLE_EXITS] = {

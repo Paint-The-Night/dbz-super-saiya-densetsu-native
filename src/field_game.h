@@ -164,6 +164,7 @@ typedef struct {
 
 typedef struct {
   StoryCursor cursor;
+  ScriptedBattle battleScene;
   TimedTraining gravity;
   struct {
     EnemyParty gravity;

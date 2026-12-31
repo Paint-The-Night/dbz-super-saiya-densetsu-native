@@ -485,7 +485,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:C41F–C44F | 02C41F–02C44F | 49 | reactions.s, resume play after scripted fights |
 | $05:C450–C45E | 02C450–02C45E | 15 | Scripted exit states from progression.c |
 | $05:C45F–C467 | 02C45F–02C467 | 9 | reactions.s, dispatch the form change |
+| $05:C468–C6C6 | 02C468–02C6C6 | 607 | reactions.s, dispatch story scenes and set up the fighters and guest |
+| $05:C91D–C939 | 02C91D–02C939 | 29 | training.s, find first occupied selection |
 | $05:C93A–C95A | 02C93A–02C95A | 33 | training.s, fetch next level threshold |
+| $05:C95B–C98E | 02C95B–02C98E | 52 | training.s, solo exercise setup |
+| $05:C98F–CA0F | 02C98F–02CA0F | 129 | training.s, start an action and clear effects |
 | $05:D1D6–D1E0 | 02D1D6–02D1E0 | 11 | reactions.s, wait for the battle message to finish |
 | $05:D28D–D305 | 02D28D–02D305 | 121 | ginyu.s, exchange combatants during Body Change |
 | $05:D408–D43C | 02D408–02D43C | 53 | reactions.s, change a battle portrait without replacing the fighter |

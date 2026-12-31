@@ -4571,6 +4571,263 @@ apply:
     rts
 .assert * = $05c468, error, "awakening dispatch size changed"
 
+
+.scope Scripted
+start:
+    lda $01d6
+    and #$60
+    cmp #$60
+    bne @story
+    jmp $c95b
+@story:
+    lda $15e8
+    cmp #16
+    bcc @done
+    sta $14c1
+    stz $15e8
+    cmp #26
+    beq @done
+    cmp #27
+    beq @done
+    jsl $05974a
+    jsr .loword(dispatch)
+@done:
+    rts
+dispatch:
+    jsr .loword(resetDisplay)
+    lda #0
+    xba
+    lda $14c1
+    sec
+    sbc #16
+    asl
+    tax
+    jmp (.loword(scenes),x)
+scenes:
+    .word .loword(tien), .loword(opening), .loword(dende), .loword(zarbon)
+    .word .loword(goku), .loword(counter), .loword(vegeta), .loword(nappa)
+    .word .loword(cancel), .loword(nail), .loword(cancel), .loword(cancel)
+    .word .loword(piccolo), .loword(piccoloAgain), .loword(selected)
+resetDisplay:
+    stz $ac
+    stz $2106
+    stz $2123
+    stz $2124
+    stz $2125
+    lda #$ff
+    sta $2126
+    sta $2128
+    lda #15
+    sta $29
+    ldy #0
+    sty $33
+    sty $35
+    rts
+cancel:
+    jsl $05985f
+    stz $0716
+    lda $24
+    ora #$80
+    sta $24
+    ply
+    ply
+    rtl
+tien:
+    lda #1
+    sta $17d2
+    jsl $0598c8
+    stz $14c2
+    stz $0716
+    lda #$63
+    jsr .loword(pair)
+    lda #11
+    sta $1401
+    inc
+    sta $1441
+    jsr $b045
+    jsr $9886
+    jsr $ca07
+    rts
+opening:
+    lda #1
+    sta $14c2
+    sta $14fc
+    lda #$60
+    bra pair
+; Each scene starts with the same two records before any substitutions.
+pair:
+    jsr $c98f
+    stz $b0
+    lda #2
+    sta $14e8
+    lda #3
+    sta $14cc
+    sta $14cd
+    lda #25
+    sta $ab
+    ldy #$1400
+    jsr $b110
+    ldy #$1440
+    jsr $b110
+    lda #$c0
+    sta $1400
+    sta $1440
+    lda #35
+    sta $1401
+    lda #27
+    sta $1441
+    sta $145c
+    jsr $b045
+    jsr $ca07
+    rts
+dende:
+    lda #1
+    sta $14c2
+    sta $14fc
+    lda #$64
+    jsr .loword(pair)
+    lda #9
+    sta $1401
+    jsr $b045
+    jsr $ca07
+    lda #97
+    sta $1480
+    ldy #$010a
+    sty $1482
+    ldy #64
+    sty $1484
+    ldy #104
+    sty $1486
+    stz $1489
+    ldy #$1460
+    jsr $c07b
+    rts
+zarbon:
+    stz $17d2
+    jsl $0598c8
+    stz $0716
+    lda #$1f
+    jsr .loword(pair)
+    lda #15
+    sta $1401
+    lda #30
+    sta $1441
+    sta $145c
+    jsr $b045
+    jsr $9886
+    stz $14e8
+    lda #1
+    sta $14c2
+    ldy #0
+    jsl $0593a9
+    rts
+goku:
+    stz $14c2
+    lda #1
+    sta $14fc
+    lda #$62
+    jsr .loword(pair)
+    stz $1401
+    jsr $b045
+    jsr $ca07
+    rts
+counter:
+    lda #1
+    sta $14c2
+    sta $14fc
+    lda #$61
+    jmp .loword(pair)
+vegeta:
+    stz $17d2
+    jsl $0598c8
+    stz $0716
+    lda #$1b
+    jsr .loword(pair)
+    lda #9
+    sta $1401
+    lda #15
+    sta $1441
+    sta $145c
+    jsr $b045
+    jsr $9886
+    stz $14c2
+    rts
+nappa:
+    stz $17d2
+    jsl $0598c8
+    stz $0716
+    lda #$1f
+    jsr .loword(pair)
+    ldy #0
+@next:
+    lda $0b00,y
+    cmp #$c0
+    bcs @found
+    jsr $96e2
+    bra @next
+@found:
+    lda $0b01,y
+    sta $1401
+    lda #14
+    sta $1441
+    sta $145c
+    jsr $b045
+    jsr $9886
+    stz $14e8
+    lda #1
+    sta $14c2
+    ldy #0
+    jsl $0593a9
+    rts
+nail:
+    stz $17d2
+    jsl $0598c8
+    stz $0716
+    lda #$1a
+    jsr .loword(pair)
+    lda #34
+    sta $1401
+    lda #53
+    sta $1441
+    sta $145c
+    jsr $b045
+    jsr $9886
+    jsr $ca07
+    stz $14c2
+    rts
+piccolo:
+    stz $0716
+    lda #$67
+piccoloPair:
+    jsr .loword(pair)
+    lda #1
+    sta $1401
+    sta $14fc
+    stz $14c2
+    jsr $b045
+    jsr $ca07
+    rts
+piccoloAgain:
+    stz $0716
+    lda #$6a
+    bra piccoloPair
+selected:
+    stz $14c2
+    lda $14e8
+    sta $14e9
+    lda #1
+    sta $14fc
+    lda #$6c
+    jsr .loword(pair)
+    jsr $c91d
+    lda $0b01,y
+    sta $1401
+    jsr $b045
+    jsr $ca07
+    rts
+.assert * = $05c6c7, error, "scene setup size changed"
+.endscope
+
 .segment "AWAKEN_STATS"
 .org $038683
 transform:
