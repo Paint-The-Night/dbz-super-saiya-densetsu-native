@@ -1335,14 +1335,15 @@ static bool render_load_menu(const FieldGame *game, FieldScreen screen) {
   unsigned elapsed = LOAD_QUESTION-menu->delay;
   bool party = menu->confirming && elapsed >= PARTY_FADE_START;
   int light;
-  if(party) light = (int)elapsed-PARTY_FADE_START+1;
+  if(menu->fadeOut) light = SAVE_EXIT_FRAMES-(int)menu->fadeOut;
+  else if(party) light = (int)elapsed-PARTY_FADE_START+1;
   else if(menu->confirming) light = 16-(int)elapsed;
   else light = menu->age < SLOT_FADE_START ? 0 : (int)(menu->age-SLOT_FADE_START)+1;
   memset(screen,0,sizeof(FieldScreen));
   if(light <= 0) return true;
   if(!(party ? render_stats(game,screen) : render_slots(game,screen))) return false;
   if(light < 15) {
-    if(party || !menu->confirming) mosaic_background(screen,16-light);
+    if(!menu->fadeOut && (party || !menu->confirming)) mosaic_background(screen,16-light);
     dim_screen(screen,light);
   }
   return true;
@@ -1673,10 +1674,11 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(game->event.lift.ascending) position = game->event.lift.sprite;
   int lift = game->look.playerKind == 1 ? 8 : 12;
   bool cruising = p->flying && !game->field.animating && !game->event.active && !game->returnFrame;
+  bool battleReturn = game->returnFrame && !game->returnFromSave;
   unsigned animationTick = game->tick + (entering ? arrival->tick : 0);
   if(!game->field.animating && p->flying) {
     unsigned clock = game->event.active ? game->tick : flight_art_frame(game)+(entering ? arrival->tick : 0);
-    lift = 36 - clock/8%2 - (game->returnFrame != 0);
+    lift = 36 - clock/8%2 - battleReturn;
   }
   if(game->boulder.phase != BOULDER_IDLE) {
     StoryCast cast = {0};
@@ -1705,7 +1707,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   bool shadow = p->stopped || (cruising ? animationTick%2 == 0 : animationTick%2 != 0);
   if(game->field.animating || (p->flying && shadow)) {
     int y = p->position.y-camera.y;
-    if(game->returnFrame) y += 9;
+    if(battleReturn) y += 9;
+    if(game->returnFromSave) y += 8;
     if(cruising && battle_surface(&game->terrain.map,p->position) == SEA_CELL) y += 8;
     draw_pose(&frame, &game->poses[0], p->position.x-camera.x, y,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
@@ -1721,7 +1724,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     return false;
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
                          animationTick)) return false;
-  if(cruising) {
+  if(cruising || game->returnFromSave) {
     /* Object Y denotes the line before the first row of sprite pixels. */
     for(unsigned i = 0; i < frame.count; i++) frame.sprites[i].y++;
     memset(screen[0],0,sizeof screen[0]);

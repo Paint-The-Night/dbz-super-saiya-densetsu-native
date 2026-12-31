@@ -104,7 +104,16 @@ static void test_load_menu(void) {
   CHECK(step_field_game(&game,ok) && !game.loadMenu.decline);
   for(unsigned i = 0; i < LOAD_QUESTION; i++) CHECK(step_field_game(&game,ok));
   memset(&battery,0,sizeof battery);
-  CHECK(step_field_game(&game,ok) && game.opening == PLAYING && !game.loadMenu.active);
+  CHECK(step_field_game(&game,ok) && game.loadMenu.fadeOut);
+  for(unsigned i = 1; i < SAVE_EXIT_FRAMES; i++) CHECK(step_field_game(&game,ok));
+  CHECK(game.opening == PLAYING && !game.loadMenu.active);
+  CHECK(!save_field(&game,&battery,0));
+  CHECK(game.returnFromSave && render_field_game(&game,screen));
+  for(unsigned i = 0; i < SAVE_MAP_BLACK+31; i++) CHECK(step_field_game(&game,ok));
+  CHECK(game.returnFrame == SAVE_MAP_READY && save_field(&game,&battery,0));
+  reload_outdoors(&game);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.menu=true}));
+  CHECK(game.fieldMenu && !game.returnFrame && !game.returnFromSave);
   CHECK(game.balance == 381 && game.battle.party.heroes[0].hp == 17);
 }
 

@@ -19,7 +19,10 @@
 
 enum {
   MAP_RELOAD_FRAMES = 160, MAP_FADE_FRAMES = 15,
-  MAP_RETURN_FRAMES = MAP_RELOAD_FRAMES + MAP_FADE_FRAMES + 15
+  MAP_RETURN_FRAMES = MAP_RELOAD_FRAMES + MAP_FADE_FRAMES + 15,
+  SAVE_MAP_READY = MAP_RETURN_FRAMES + 2,
+  SAVE_MAP_BLACK = 79,
+  SAVE_EXIT_FRAMES = 17
 };
 enum { FIELD_WIDTH = 256, FIELD_HEIGHT = 240 };
 typedef uint8_t FieldScreen[FIELD_HEIGHT][FIELD_WIDTH][3];
@@ -154,7 +157,7 @@ enum {
 };
 typedef struct {
   bool active, confirming, decline;
-  unsigned slot, age, delay;
+  unsigned slot, age, delay, fadeOut;
   unsigned cursor;
   uint16_t arrow;
   Facing held;
@@ -228,6 +231,7 @@ typedef struct {
   uint8_t endingCast;
   unsigned endingTick;
   unsigned tick, pose, frame, returnFrame;
+  bool returnFromSave;
   Facing returnHeld;
   struct {
     bool active, narrating;

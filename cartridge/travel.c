@@ -1,5 +1,6 @@
 #include "art.h"
 #include "engine/travel.h"
+#include "engine/flight.h"
 #include "travel_addresses.inc"
 #include <string.h>
 
@@ -62,7 +63,25 @@ bool pack_travel(Section out[TRAVEL_SECTIONS]) {
     memcpy(encounters+(0xd74a-0xd4a4)+8*i, encounter_rows[i].groups, 8);
 
   /* Emit only referenced ranges. Unused runs between lists stay in the input. */
-  out[0] = (Section){0x83a0, sizeof scroll_flags, scroll_flags};
+  /* The three directional pose tables share their generator with
+   * the player. The four entries are down, up, left and right. */
+  static uint8_t player[0x83cd-0x83a0];
+  const uint8_t auraFlip[] = {0,0x80,0,0x40}, auraPose[] = {3,3,1,1};
+  const uint8_t course[] = {4,8,2,1};
+  memcpy(player,scroll_flags,sizeof scroll_flags);
+  memcpy(player+4,auraFlip,sizeof auraFlip);
+  for(unsigned i = 0; i < 4; i++) {
+    for(unsigned phase = 0; phase < 2; phase++) {
+      player[8+2*i+phase] = field_pose(POSE_WALK,i,phase);
+      player[16+2*i+phase] = field_pose(POSE_FLY,i,phase);
+    }
+    for(unsigned phase = 0; phase < 3; phase++)
+      player[29+3*i+phase] = field_pose(POSE_HOVER,i,phase);
+  }
+  memcpy(player+24,auraPose,sizeof auraPose);
+  player[28] = 0;
+  memcpy(player+41,course,sizeof course);
+  out[0] = (Section){0x83a0, sizeof player, player};
   out[1] = (Section){0x154a4, 0xd519-0xd4a4, encounters};
   out[2] = (Section){0x1551a, 0xd548-0xd51a, encounters+(0xd51a-0xd4a4)};
   out[3] = (Section){0x15549, 0xd812-0xd549, encounters+(0xd549-0xd4a4)};

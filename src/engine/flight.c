@@ -4,12 +4,15 @@ static void increase_pressure(EncounterClock *clock) {
   if(clock->pressure < 15) clock->pressure++;
 }
 
-static uint8_t standing_pose(Facing facing) {
-  return 4 + 2 * (facing == FACE_RIGHT ? FACE_LEFT : facing);
-}
-
-static uint8_t hovering_pose(Facing facing) {
-  return 10 + 3 * (facing == FACE_RIGHT ? FACE_LEFT : facing);
+/* $01:83A8 and $01:83BD. Right-facing art mirrors the left pose. */
+uint8_t field_pose(PlayerGait gait, Facing facing, unsigned phase) {
+  unsigned row = facing == FACE_RIGHT ? FACE_LEFT : facing;
+  switch(gait) {
+    case POSE_WALK: return 4 + 2*row + phase;
+    case POSE_HOVER: return 10 + 3*row + phase;
+    case POSE_FLY: return 19 + 2*row + phase;
+  }
+  return 0;
 }
 
 void animate_flight(FlightAnimation *a, PlayerMotion *player, EncounterClock *clock,
@@ -24,7 +27,7 @@ void animate_flight(FlightAnimation *a, PlayerMotion *player, EncounterClock *cl
         increase_pressure(clock);
       } else {
         a->sprite.y -= 24;
-        a->pose = hovering_pose(player->facing) + 2;
+        a->pose = field_pose(POSE_HOVER,player->facing,2);
       }
       a->phase = PAUSE;
       break;
@@ -42,13 +45,13 @@ void animate_flight(FlightAnimation *a, PlayerMotion *player, EncounterClock *cl
         /* The takeoff passes the threshold before changing pose. */
         a->sprite.y--;
         if(a->sprite.y < (uint16_t)(a->targetY + 16)) {
-          a->pose = hovering_pose(player->facing);
+          a->pose = field_pose(POSE_HOVER,player->facing,0);
           a->phase = SECOND_LIFT;
         }
       } else if(oddFrame) {
         a->sprite.y++;
         if(a->sprite.y >= (uint16_t)(a->targetY - 8)) {
-          a->pose = standing_pose(player->facing);
+          a->pose = field_pose(POSE_WALK,player->facing,0);
           a->phase = SECOND_LIFT;
         }
       }
@@ -76,7 +79,7 @@ void animate_flight(FlightAnimation *a, PlayerMotion *player, EncounterClock *cl
       player->stopped = rising;
       player->course = FACE_NONE;
       player->speed = rising ? (WorldPoint){2,2} : (WorldPoint){1,1};
-      if(!rising) a->pose = standing_pose(player->facing);
+      if(!rising) a->pose = field_pose(POSE_WALK,player->facing,0);
       a->phase = COMPLETE;
       break;
 

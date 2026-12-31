@@ -1,4 +1,4 @@
-/* Compare the title choice, slot list and party confirmation to Rev 1. */
+/* Compare Continue through the return to Kame House with Rev 1. */
 #include "field_game.h"
 #include "rom.h"
 #include "snes.h"
@@ -7,18 +7,18 @@
 
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr,"line %d: %s\n",__LINE__,#expr); exit(1); } } while(0)
 
-int main(int argc, char **argv) {
-  size_t size;
-  CHECK(argc == 2);
-  uint8_t *rom = dbz_read_rom(argv[1],&size);
+static void compare_continue(const uint8_t *rom, size_t size, bool flying) {
   Snes *snes = snes_init();
   CHECK(rom && snes && snes_loadRom(snes,rom,size));
-  free(rom);
   static FieldGame game;
   static FieldScreen screen;
   static uint8_t pixels[512*480*4];
   Battery battery = {0};
-  CHECK(start_field_game(&game) && save_field(&game,&battery,2));
+  CHECK(start_field_game(&game));
+  if(flying)
+    for(unsigned i = 0; i <= 120; i++)
+      CHECK(step_field_game(&game,(FieldControls){.direction=i>72?FACE_LEFT:FACE_NONE,.toggleFlight=i==0}));
+  CHECK(save_field(&game,&battery,2));
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
   CHECK(start_title(&game));
   FieldControls ok = {.direction=FACE_NONE,.interact=true}, idle = {.direction=FACE_NONE};
@@ -29,19 +29,19 @@ int main(int argc, char **argv) {
   CHECK(offer_continue(&game,&battery) && game.titleMenu.active);
   /* Continue, wrap upward to slot three, inspect its party. The
    * corresponding C inputs follow the visible cartridge updates. */
-  for(unsigned frame = 0; frame <= 960; frame++) {
+  for(unsigned frame = 0; frame <= 1210; frame++) {
     snes_setButtonState(snes,1,3,frame == 320 || frame == 540 || frame == 601);
     snes_setButtonState(snes,1,7,frame == 580);
     snes_setButtonState(snes,1,4,frame == 690);
     snes_setButtonState(snes,1,5,frame == 900 || frame == 930);
-    snes_setButtonState(snes,1,8,frame == 720);
+    snes_setButtonState(snes,1,8,frame == 720 || frame == 960);
     snes_runFrame(snes);
     int16_t samples[2*534];
     snes_setSamples(snes,samples,533);
     if(frame < 542) continue;
     if(frame > 542) {
       FieldControls key = frame == 581 ? (FieldControls){.direction=FACE_RIGHT} : idle;
-      if(frame == 602 || frame == 721) key = ok;
+      if(frame == 602 || frame == 721 || frame == 961) key = ok;
       if(frame == 691) key.direction = FACE_UP;
       if(frame == 901 || frame == 931) key.direction = FACE_DOWN;
       CHECK(step_field_game(&game,key));
@@ -55,13 +55,28 @@ int main(int argc, char **argv) {
           if(screen[y][x][c] != p[3-c]) {
             fprintf(stderr,"Frame %u at (%u,%u), channel %u: C %u, ROM %u\n",
                     frame,x,y,c,screen[y][x][c],p[3-c]);
-            return 1;
+            exit(1);
           }
         }
       }
   }
-  CHECK(step_field_game(&game,ok) && game.opening == PLAYING);
+  CHECK(game.opening == PLAYING && game.field.player.flying == flying);
+  CHECK(!flying || game.field.player.stopped);
+  WorldPoint at = game.field.player.position;
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_RIGHT}));
+  CHECK(!game.returnFromSave && !game.returnFrame);
+  CHECK(game.field.player.position.x > at.x);
   snes_free(snes);
-  puts("Matched 419 full frames from Continue through the load confirmation.");
+}
+
+int main(int argc, char **argv) {
+  size_t size;
+  CHECK(argc == 2);
+  uint8_t *rom = dbz_read_rom(argv[1],&size);
+  CHECK(rom);
+  compare_continue(rom,size,false);
+  compare_continue(rom,size,true);
+  free(rom);
+  puts("Matched 669 frames from Continue through map return on foot and in flight.");
   return 0;
 }

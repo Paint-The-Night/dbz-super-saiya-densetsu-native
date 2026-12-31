@@ -99,6 +99,8 @@ Choose CONTINUE or press M at the title to browse the three saved parties.
 Once the cursor appears, use Up and Down to choose a slot and Z to
 inspect the full party. Wait for the prompt, choose はい and press Z
 to load, or X to go back. Empty and damaged slots cannot be selected.
+Continue fades back to the map with the party facing down. If you saved
+in flight, you start hovering. Direct quick-load keeps your saved motion.
 
 Walk a few pixels down and
 then right to the door. Face up and press Z. Speak to the three
@@ -810,7 +812,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**753,646 bytes come from source.** The build copies 294,930 bytes from
+**754,615 bytes come from source.** The build copies 293,961 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

@@ -19,7 +19,7 @@ typedef struct {
   uint8_t boulder[6], occupied[WORLD_SLOTS], hoverPhase;
   /* Two three-bit masks per byte. Earlier files have zeroes in this space. */
   uint8_t wishes[SUPPORT_CAPACITY/2];
-  uint8_t bubblesRolls;
+  uint8_t bubblesRolls, resumePhase;
 } FieldExtra;
 _Static_assert(EXTRA+sizeof(FieldExtra) <= MARKER, "field data overlaps save marker");
 
@@ -71,7 +71,7 @@ static bool read_hero(Hero *hero, const uint8_t *p, unsigned path) {
 
 bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
   if(!game || !battery || slot >= SAVE_SLOTS || game->building >= 0 || game->opening || game->ending ||
-     (game->returnFrame && game->returnFrame < MAP_RETURN_FRAMES) ||
+     (game->returnFrame && game->returnFrame < (game->returnFromSave ? SAVE_MAP_READY : MAP_RETURN_FRAMES)) ||
      game->event.active || game->chapter.active || game->talk.visible || game->pursuit.active ||
      game->fieldMenu || game->battle.prompt.step == VIEW_STATS || game->battle.prompt.step == FIGHTER_STATS ||
      game->bag.mode != BAG_CLOSED || game->field.animating || game->boulder.phase >= BOULDER_HIT ||
@@ -132,7 +132,10 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
   put_point(progress+0xa2,motion->position);
   put_point(progress+0xa6,game->field.camera.position);
   put_point(progress+0xaa,motion->position);
-  progress[0xbc] = motion->flying | (motion->stopped<<5);
+  /* The upper bit enables the airborne player layer. The low bit
+   * alone only restores the flying movement mode and shadow. */
+  progress[0xbc] = (motion->flying ? 0x81 : 0) | (motion->stopped<<5);
+  if(motion->flying && motion->speed.x == 4) progress[0xbc] |= 0x40;
   put_point(progress+0xde,game->radarEntrance);
   put_point(progress+0xc0,game->flightOrigin.position);
   put_point(progress+0xc8,game->flightOrigin.camera);
@@ -148,7 +151,9 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
   extra.pose = game->pose;
   /* Older saves have zero in this unused byte. Save only the
    * repeating water and hover cycle once controls are unlocked. */
-  if(game->returnFrame && motion->flying && motion->stopped)
+  if(game->returnFromSave)
+    extra.resumePhase = 1+(game->returnFrame-SAVE_MAP_READY)%32;
+  else if(game->returnFrame && motion->flying && motion->stopped)
     extra.hoverPhase = 1+(game->returnFrame-MAP_RETURN_FRAMES)%32;
   extra.bubblesRolls = game->bubbles.rollsLeft;
   extra.pressure = game->field.clock.pressure;
@@ -334,12 +339,18 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
   game->tick = get(extra.tick,4);
   game->frame = get(extra.frame,4);
   game->pose = extra.pose;
-  if(extra.hoverPhase) {
+  if(extra.resumePhase) {
+    if(extra.resumePhase > 32 || extra.hoverPhase || (field->player.flying && !field->player.stopped))
+      return false;
+    game->returnFromSave = true;
+    game->returnFrame = SAVE_MAP_READY + extra.resumePhase-1;
+    game->returnHeld = FACE_NONE;
+  } else if(extra.hoverPhase) {
     if(extra.hoverPhase > 32 || !field->player.flying || !field->player.stopped) return false;
     game->returnFrame = MAP_RETURN_FRAMES + extra.hoverPhase-1;
     game->returnHeld = FACE_NONE;
   }
-  if(field->player.flying && start.map < MAP_COUNT && !outdoor_schemes[start.map])
+  if((field->player.flying || game->returnFromSave) && start.map < MAP_COUNT && !outdoor_schemes[start.map])
     animate_earth_water(&game->background,flight_art_frame(game));
   for(unsigned i = 0; i < WALKER_SLOTS; i++) {
     const uint8_t *p = extra.walkers[i];
@@ -407,9 +418,34 @@ static void show_load_cursor(LoadMenu *menu, unsigned selection) {
   menu->arrow = 0x2927+(((menu->age-SLOT_FADE_START)/8)&1);
 }
 
+/* $03:E933 restores a stopped hover on aerial saves. The quick-load
+ * shortcut keeps the saved motion exactly, including an active flight. */
+static bool resume_slot(FieldGame *game) {
+  SaveRecord record = game->loadMenu.records[game->loadMenu.slot];
+  if(!restore(game,&record)) return false;
+  PlayerMotion *player = &game->field.player;
+  player->facing = FACE_DOWN;
+  if(player->flying) {
+    player->stopped = true;
+    player->course = FACE_NONE;
+    unsigned speed = record.progress[0xbc]&64 ? 4 : 2;
+    player->speed = (WorldPoint){speed,speed};
+  }
+  /* The title reload takes 79 black frames before the first scanline
+   * of the map fade. Reuse the battle return's map animation. */
+  game->returnFrame = MAP_RELOAD_FRAMES-SAVE_MAP_BLACK+1;
+  game->returnFromSave = true;
+  game->returnHeld = FACE_NONE;
+  return true;
+}
+
 /* $03:E8BA selects a record. $03:E90F confirms from the party grid. */
 bool step_load_menu(FieldGame *game, FieldControls key) {
   LoadMenu *menu = &game->loadMenu;
+  if(menu->fadeOut) {
+    if(++menu->fadeOut == SAVE_EXIT_FRAMES) return resume_slot(game);
+    return true;
+  }
   bool moved = key.direction != menu->held;
   menu->held = key.direction;
   menu->age++;
@@ -450,9 +486,7 @@ bool step_load_menu(FieldGame *game, FieldControls key) {
   } else if(menu->decline) {
     return_to_slots(menu);
   } else {
-    /* start_field_game clears the menu along with the previous game. */
-    SaveRecord record = menu->records[menu->slot];
-    return restore(game,&record);
+    menu->fadeOut = 1;
   }
   return true;
 }

@@ -38,11 +38,15 @@ also accepts Back to return to the title and Menu to jump to the slot list.
 The choice and the list share one snapshot of the battery.
 
 With DBZ_TEST_ROM configured, the title_equivalence test compares all
-256 by 240 pixels on 419 consecutive frames against the emulated cartridge.
+256 by 240 pixels on 669 consecutive frames per route against the emulated
+cartridge. One save starts on foot near Kame House and the other in
+flight over the ocean.
 It seeds slot three, skips Nimbus, presses Start at the title and moves
 the arrow to Continue. The comparison starts at the tile map upload,
 wraps from the first slot to the third, opens the party grid and moves
-the cursor to No and back to Yes. It ends before loading the map.
+the cursor to No and back to Yes. It checks the confirmation fade, the
+return to the map and the idle animation, then checks that steering
+right moves the party.
 
 `src/field_opening.c` animates separate logo layers,
 projects Raditz with interpolated scale and rotation, and draws messages
@@ -3342,8 +3346,12 @@ list immediately. After the player chooses a valid slot the list fades
 out, the party grid begins fading in at tick 58, and the 65-tick wait
 starts at tick 89. The prompt appears at tick 154. The displayed arrow
 updates every eight ticks at $01:D206. Empty portrait cells expose
-the black background. Both portable hosts restore the saved movement
-state just as they do with direct loading.
+the black background. After confirmation the prompt fades out
+and the screen stays black for 79 frames before the map fades in.
+Continue faces the player down and stops aerial movement. In the
+cartridge record at offset $BC, bit 0 selects flight, bit 7 draws
+the airborne player, bit 5 indicates a stop and bit 6 selects boost.
+Direct quick-load preserves the saved motion and animation phase.
 
 ### Menu windows
 

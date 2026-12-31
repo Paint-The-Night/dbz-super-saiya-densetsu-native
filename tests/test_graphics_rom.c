@@ -685,9 +685,8 @@ static void test_field_drawing(void) {
         write_point(0x1a2, (WorldPoint){2160,2688});
         write_point(0x33, (WorldPoint){2032,2560});
         run(mode ? 0x01816f : 0x018000);
-        unsigned dir = facing == FACE_RIGHT ? FACE_LEFT : facing;
-        unsigned pose = mode == 2 ? 10+3*dir : mode == 1 ? 19+2*dir : 4+2*dir;
-        pose += tick/8;
+        PlayerGait gait = mode == 2 ? POSE_HOVER : mode == 1 ? POSE_FLY : POSE_WALK;
+        unsigned pose = field_pose(gait,facing,tick/8);
         CHECK(ram[0x1e3] == pose);
         castCheck.expected = (ActorFrame){0};
         draw_pose(&castCheck.expected, &poses[pose], 128, mode ? 92+tick/8 : 116,

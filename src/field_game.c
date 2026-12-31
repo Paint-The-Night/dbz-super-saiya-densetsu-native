@@ -74,7 +74,7 @@ static bool load_destination(FieldGame *game, Arrival start, int building) {
     game->look.fieldArt = 15;
   }
   game->tick = 0;
-  game->pose = 4 + 2*(start.facing == FACE_RIGHT ? FACE_LEFT : start.facing);
+  game->pose = field_pose(POSE_WALK,start.facing,0);
   const StoryCursor *script = game->event.active && game->event.cursor.event == 46 ?
                               &game->event.cursor : NULL;
   return select_field_appearance(&game->look, start.map, building, script, false) &&
@@ -637,7 +637,7 @@ static bool step_field_event(FieldGame *game) {
     if(game->field.player.flying && (event->cursor.event == 46 || event->cursor.event == 52 ||
                                      event->cursor.event == 53 || event->cursor.event == 72)) {
       Facing facing = walk->motion.facing;
-      game->pose = 19 + 2*(facing == FACE_RIGHT ? FACE_LEFT : facing) + (game->tick/8)%2;
+      game->pose = field_pose(POSE_FLY,facing,(game->tick/8)%2);
     }
     event->walking = !walk->motion.done;
     return true;
@@ -1880,11 +1880,15 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
   unsigned elapsed = game->returnFrame;
   bool water = game->objects.map < MAP_COUNT && !outdoor_schemes[game->objects.map];
   PlayerMotion *player = &game->field.player;
-  if(elapsed < MAP_RETURN_FRAMES) game->returnHeld = controls.direction;
+  unsigned ready = game->returnFromSave ? SAVE_MAP_READY : MAP_RETURN_FRAMES;
+  if(elapsed < ready) game->returnHeld = controls.direction;
   bool steer = controls.direction != FACE_NONE && controls.direction != game->returnHeld;
   bool resume = steer || controls.interact || controls.toggleFlight || controls.cards ||
-                controls.flight.slow || controls.flight.boost;
-  if(controls.leave || (elapsed >= MAP_RETURN_FRAMES && (resume || !player->flying))) {
+                controls.flight.slow || controls.flight.boost || controls.menu || controls.autoFight;
+  if(!player->flying) resume |= !game->returnFromSave || controls.direction != FACE_NONE;
+  bool skip = controls.leave && !game->returnFromSave;
+  if(skip || (elapsed >= ready && (resume || controls.leave))) {
+    game->returnFromSave = false;
     if(water) animate_earth_water(&game->background,8);
     game->returnFrame = 0;
     return false;
@@ -1896,8 +1900,8 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
   if(water && age%8 == 0) animate_earth_water(&game->background,age);
   advance_wait(&game->battle.rng);
   game->tick++;
-  unsigned direction = player->facing == FACE_RIGHT ? FACE_LEFT : player->facing;
-  game->pose = player->flying ? 10+3*direction+age/8%2 : 4+2*direction;
+  game->pose = player->flying ? field_pose(POSE_HOVER,player->facing,age/8%2)
+                              : field_pose(POSE_WALK,player->facing,0);
   return true;
 }
 
@@ -2554,17 +2558,16 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return true;
   }
   Facing facing = game->field.player.facing;
-  unsigned direction = facing == FACE_RIGHT ? FACE_LEFT : facing;
   unsigned phase = (game->tick/8)%2;
   if(field->player.flying) {
     /* The pose clock and water highlights change on the same tick. */
     phase = flight_art_frame(game)/8%2;
     if(map < MAP_COUNT && !outdoor_schemes[map])
       animate_earth_water(&game->background,flight_art_frame(game));
-    game->pose = (field->player.stopped ? 10+3*direction : 19+2*direction) + phase;
+    game->pose = field_pose(field->player.stopped ? POSE_HOVER : POSE_FLY,facing,phase);
     return true;
   }
-  if(held != FACE_NONE) game->pose = 4 + 2*direction + phase;
+  if(held != FACE_NONE) game->pose = field_pose(POSE_WALK,facing,phase);
   if(game->building >= 0 && !ship_deck(game->building) && update.step.ground.enter && held == FACE_DOWN)
     return building_return(&start, game->building) && arrive(game, start, -1);
   if(!controls.interact) return true;

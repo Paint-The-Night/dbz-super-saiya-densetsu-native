@@ -2,6 +2,10 @@
 #define ENGINE_FLIGHT_H
 #include "movement.h"
 
+typedef enum { POSE_WALK, POSE_HOVER, POSE_FLY } PlayerGait;
+/* Phase 0 or 1 selects a stride. Hover also has phase 2 for takeoff. */
+uint8_t field_pose(PlayerGait gait, Facing facing, unsigned phase);
+
 typedef enum { TAKE_OFF, LAND } FlightAction;
 typedef enum { PREPARE, PAUSE, FIRST_LIFT, SECOND_LIFT, SETTLE, FINISH, COMPLETE } FlightPhase;
 typedef struct {

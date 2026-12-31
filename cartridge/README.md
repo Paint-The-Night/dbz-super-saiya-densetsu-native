@@ -49,7 +49,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:F130–F503 | 007130–007503 | 980 | Two pages of recap lettering |
 | $00:FA73–FAB6 | 007A73–007AB6 | 68 | Chase projectile pointers and poses |
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
-| $01:83A0–83A3 | 0083A0–0083A3 | 4 | Directional camera flags |
+| $01:8000–839F | 008000–00839F | 928 | player.s, movement, altitude changes, poses, boost and shadow |
+| $01:83A0–83CC | 0083A0–0083CC | 45 | Camera flags, player poses, boost effects and flight directions |
 | $01:86D8–881C | 0086D8–00881C | 325 | Battle surface by landscape cell |
 | $01:88EB–89C6 | 0088EB–0089C6 | 220 | menu.s, field choices, confirmation sounds and closing the menu |
 | $01:8BC1–8BD0 | 008BC1–008BD0 | 16 | hand.s, selected inventory offset |
@@ -552,8 +553,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 34,475 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 719,107 bytes of C data. The same definitions drive the
+The output contains 35,403 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 719,148 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
