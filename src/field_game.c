@@ -600,15 +600,15 @@ static bool start_field_ki_training(FieldGame *game, unsigned slot) {
          load_cliff_tiles(&game->battle.landing.cliff);
 }
 
-/* Event 79 reloads the building at its normal entrance.
+/* Ki training and escape reload the building at its normal entrance.
  * The field palette is restored before the mosaic. */
-static bool return_from_ki_training(FieldGame *game) {
+static bool return_from_training(FieldGame *game) {
   Arrival room;
   if(!building_arrival(&room,game->building,FACE_DOWN,false) ||
      !arrive(game,room,game->building)) return false;
   for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
   game->returnFromTraining = true;
-  game->returnFrame = MAP_RELOAD_FRAMES+1-KI_ROOM_BLACK;
+  game->returnFrame = MAP_RELOAD_FRAMES+1-TRAINING_ROOM_BLACK;
   game->tick = 31; /* The first visible frame begins a new walker cycle. */
   return true;
 }
@@ -947,7 +947,7 @@ static bool step_field_event(FieldGame *game) {
         game->training.trainingAccess = 0;
       }
       event->active = false;
-      return currentEvent != 79 || return_from_ki_training(game);
+      return currentEvent != 79 || return_from_training(game);
     case STORY_SET_RETURN_VIEW:
       return apply_story_view(&game->training, cue);
     case STORY_CENTER_RETURN_VIEW:
@@ -1464,8 +1464,8 @@ bool finish_field_training(FieldGame *game, BattlePhase outcome) {
   DialogueState *state = &game->training;
   if(!resolve_story_battle(&game->event.cursor,outcome == VICTORY)) return false;
   if(outcome == PARTY_ESCAPED) {
-    if(!flee_battle_training(state) || !step_field_event(game)) return false;
-    game->balance = state->balance;
+    if(!step_field_event(game) || !return_from_training(game)) return false;
+    game->matchResume = MATCH_RESUME_FRAMES;
     return true;
   }
   unsigned script = win_training_match(state);
@@ -2441,7 +2441,7 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
   unsigned elapsed = game->returnFrame;
   PlayerMotion *player = &game->field.player;
   unsigned ready = game->returnFromSave ? SAVE_MAP_READY :
-                   game->returnFromTraining ? KI_ROOM_READY : MAP_RETURN_FRAMES;
+                   game->returnFromTraining ? TRAINING_ROOM_READY : MAP_RETURN_FRAMES;
   if(elapsed < ready) game->returnHeld = controls.direction;
   bool steer = controls.direction != FACE_NONE && controls.direction != game->returnHeld;
   bool resume = steer || controls.interact || controls.toggleFlight || controls.cards ||
@@ -2843,6 +2843,10 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
   }
   if(moved && (key->direction == FACE_DOWN || key->direction == FACE_UP)) {
     if(p->step == BATTLE_OPTIONS) {
+      if(game->training.trainingMatch) {
+        p->previousOption = p->cursor;
+        p->cursorTick = p->age+1;
+      }
       do {
         p->cursor = cycle_battle_option(p->cursor,key->direction == FACE_UP,b->encounter.escapeLocked);
       } while(game->training.trainingMatch && p->cursor == OPTION_CARDS);
@@ -2906,7 +2910,17 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return true;
   }
   game->frame++;
-  if(game->returnFrame && step_map_return(game,controls)) return true;
+  if(game->returnFrame) {
+    if(step_map_return(game,controls)) return true;
+  } else if(game->matchResume && --game->matchResume) {
+    /* The first step is sampled on room entry. Event 75 then holds
+     * the walker while control returns to the parent event. */
+    game->tick++;
+    game->mapCycle = 1+game->mapCycle%32;
+    if(game->matchResume == MATCH_RESUME_FRAMES-MATCH_SHOW_PLAYER && controls.direction != FACE_NONE)
+      game->pose = field_pose(POSE_WALK,game->field.player.facing,field_art_frame(game)/8%2);
+    return true;
+  }
   if(game->pursuit.active) return step_pursuit(game, controls);
   bool fighting = game->battle.encounter.phase != NO_BATTLE;
   EncounterArrival *arrival = &game->battle.arrival;
@@ -2955,6 +2969,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     }
     return true;
   }
+  if(fighting && game->battle.runAge) return step_field_battle(game,controls);
   if(fighting && game->battle.enemyInfo) {
     game->battle.enemyInfo = controls.inspectEnemies;
     return true;

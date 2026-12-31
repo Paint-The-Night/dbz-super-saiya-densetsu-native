@@ -363,8 +363,13 @@ static unsigned training_buttons(unsigned frame, TrainingRoute route) {
   if(frame == 320 || frame == 540 || frame == 601) return 8;
   if(frame == 580 || (route == PICCOLO_TRAINING && frame == 2000)) return 128;
   if(frame == 690 || (frame >= 1200 && frame < 1310) || (frame >= 1450 && frame < 1565)) return 16;
-  if(route == FIRST_MATCH && frame >= 1860)
-    return frame == 1890 || frame == 2050 || frame == 2200 || frame == 2350 || frame == 2500 || frame == 2840 ? 256 : 0;
+  if(route == FIRST_MATCH && frame >= 1860) {
+    if(frame == 2940) return 32;
+    if(frame >= 3200) return 16;
+    /* Select Run, speed up its message and acknowledge the prompt. */
+    return frame == 1890 || frame == 2050 || frame == 2200 || frame == 2350 ||
+           frame == 2500 || frame == 2840 || frame == 2980 || frame == 2996 || frame == 3050 ? 256 : 0;
+  }
   if(frame == 900 || frame == 930 || frame == 1860) return 32;
   static const unsigned confirm[] = {
     720,960,1580,1650,1700,1750,1890,1970,2040,2100,2160,2220,2360,2410,2460
@@ -424,7 +429,7 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
     [GOKU_TRAINING]=3193, [PICCOLO_TRAINING]=3305, [MISSED_TRAINING]=3306, [LOW_KI_TRAINING]=2386
   };
   unsigned matched = 0;
-  unsigned last = route == FIRST_MATCH ? 2930 : black[route];
+  unsigned last = route == FIRST_MATCH ? 3320 : black[route];
   for(unsigned frame = 0; frame <= last; frame++) {
     unsigned buttons = training_buttons(frame,route);
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
@@ -435,7 +440,9 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
     if(frame <= 2043 || (route == FIRST_MATCH && frame <= 2503)) {
       trainer_menu(&game,route,frame);
     } else {
-      FieldControls input = {.direction=FACE_NONE,.interact=training_buttons(frame-1,route) == 256};
+      unsigned previous = training_buttons(frame-1,route);
+      FieldControls input = {.direction=previous == 16 ? FACE_UP : previous == 32 ? FACE_DOWN : FACE_NONE,
+                             .interact=previous == 256};
       CHECK(step_field_game(&game,input));
       if(frame == 2278 && route != FIRST_MATCH)
         CHECK(game.talk.visible && game.talk.prompt == TRAIN_EXERCISE && !game.talk.kiAge);
@@ -451,7 +458,15 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
         CHECK(game.battle.rng.first == snes->ram[0x2f]+256u*snes->ram[0x30]);
         CHECK(game.battle.rng.second == snes->ram[0x31]+256u*snes->ram[0x32]);
       }
-      if(frame >= 2640) CHECK(game.event.cursor.group == snes->ram[0xea3]);
+      if(frame >= 2640 && frame <= 3060) CHECK(game.event.cursor.group == snes->ram[0xea3]);
+      if(frame == 2930) {
+        CHECK(game.battle.arrival.reveal && !game.battle.arrival.active);
+        CHECK(game.battle.prompt.step == BATTLE_OPTIONS && game.battle.encounter.phase == ENTER_COMMANDS);
+      }
+      if(frame >= 2930) {
+        CHECK(game.balance == snes->ram[0x1b4]+256u*snes->ram[0x1b5]);
+        CHECK(game.training.sessionsLeft == snes->ram[0x1e4]);
+      }
     }
     if(frame < 1662) continue;
     unsigned tick = snes->ram[0x14cd]+256u*snes->ram[0x14ce];
@@ -464,10 +479,10 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
     compare_screen(snes,screen,frame);
   }
   if(route == FIRST_MATCH) {
-    CHECK(game.balance == 30 && game.training.sessionsLeft == 9);
-    CHECK(game.battle.arrival.reveal);
-    CHECK(!game.battle.arrival.active && game.battle.prompt.step == BATTLE_OPTIONS);
-    CHECK(game.battle.encounter.phase == ENTER_COMMANDS);
+    CHECK(game.balance == 20 && game.training.sessionsLeft == 9);
+    CHECK(!game.training.trainingMatch && !game.training.travelMode && !game.event.active);
+    CHECK(game.battle.encounter.phase == NO_BATTLE && game.building == 8);
+    CHECK(game.field.player.position.y == 115 && game.field.player.facing == FACE_UP);
     snes_free(snes);
     return;
   }
@@ -505,7 +520,7 @@ int main(int argc, char **argv) {
     compare_training(rom,size,MISSED_TRAINING);
     compare_training(rom,size,LOW_KI_TRAINING);
     free(rom);
-    puts("Matched the opening battle menu and four Ki routes through room reload.");
+    puts("Matched the training escape and four Ki routes through room reload.");
     return 0;
   }
   if(argc == 3) {

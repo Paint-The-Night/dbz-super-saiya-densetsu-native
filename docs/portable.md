@@ -2928,8 +2928,16 @@ The first match samples the opponents during loading at $02:D8A5.
 The random streams stay fixed from entry frame 38 through 150, with
 the player disappearing on frame 1 and the group selected on frame 66.
 The arena fades in before the announcer names the party leader. Confirm
-to reveal the enemies and open Fight, Run and Menu. The player restores
-the parent event and clears travel mode on exit.
+to reveal the enemies and open Fight, Run and Menu.
+
+Run replaces the hand with bank 7 message 4. Confirm while printing
+to speed it up, then confirm again to leave. The trainer collects
+the additional fee on the eleventh frame of dismissal. The arena
+breaks into blocks while the enemies and shadows remain sharp. On
+return the player starts at the room entrance facing down. The first
+step can register before the player sprite reappears. The escape
+uses no additional session. Both routes restore the parent event and
+clear travel mode on exit.
 
 In the Ki exercise Z, X, A and R map to the
 four face buttons. The host accepts one press per frame at 60 Hz.
@@ -3033,15 +3041,16 @@ after the reward clears, or 18 frames after a miss. After the cost
 clears, the scene holds for nine frames and fades out over 15 frames.
 
 The ROM test `ki_training_equivalence` loads a save outside the Earth
-trainer. It compares every pixel in 7,615 frames across five runs.
+trainer. It compares every pixel in 8,005 frames across five runs.
 Each comparison starts when the dialogue box opens. It continues
 through the walk to the door, the fade and loading. The battle route
-ends at the first command menu. Each Ki route includes the first
+selects Run, accelerates the message, checks the fee and session count
+against RAM and walks back to the counter. Each Ki route includes the first
 200 frames after the final fade to black, covering the room reload.
 
 | Route | Frames |
 | --- | ---: |
-| First battle, opponent reveal and command menu | 1,269 |
+| First battle, escape and walk back to the trainer | 1,659 |
 | Goku keeps tapping through the results | 1,732 |
 | Piccolo delays the final instruction and waits for the result arrows | 1,844 |
 | Goku misses with zero presses | 1,845 |

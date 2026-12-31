@@ -90,6 +90,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
   if(scanning) begin_scan(&b->scan,&game->scouter,&b->encounter.enemies);
   b->victory = (VictorySequence){0};
   b->awakening = (AwakeningSpeech){0};
+  b->runAge = b->runExit = 0;
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
   return true;
 }
@@ -592,10 +593,40 @@ static SoundCue barrage_sound(Impact outcome, unsigned age) {
   return CUE_SILENT;
 }
 
+unsigned training_escape_text(const FieldGame *game, TextPage *page, unsigned tick) {
+  const FieldBattle *b = &game->battle;
+  MessageBuffer encoded;
+  if(!encode_message(&encoded,message_text(7,4))) return 0;
+  TextMessage text = {{encoded.bytes,encoded.size},12,23,false};
+  return print_text_speed(page,text,NULL,tick,b->runFast,game->messageSpeed);
+}
+
 bool step_field_battle(FieldGame *game, FieldControls controls) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
   game->tick++;
+  if(b->runAge) {
+    b->runAge++;
+    if(!b->runExit) {
+      if(!controls.interact || b->runAge < RUN_MESSAGE_START) return true;
+      TextPage page = {0};
+      unsigned duration = training_escape_text(game,&page,b->runAge-RUN_MESSAGE_START);
+      if(!duration) return false;
+      if(b->runAge < RUN_MESSAGE_START+duration) {
+        if(b->runFast == UINT32_MAX) b->runFast = b->runAge-RUN_MESSAGE_START+2;
+        return true;
+      }
+    }
+    if(++b->runExit == RUN_FINE) {
+      if(!flee_battle_training(&game->training)) return false;
+      game->balance = game->training.balance;
+    }
+    if(b->runExit <= RUN_FADE_HOLD+MAP_FADE_FRAMES) return true;
+    b->runAge = b->runExit = 0;
+    b->prompt = (BattlePrompt){0};
+    if(!return_to_field(battle,&b->party,&b->rules.deck,&b->rng,game->tick)) return false;
+    return finish_field_training(game,PARTY_ESCAPED);
+  }
   if(b->awakening.line) {
     if(!controls.leave && b->awakening.line == SHOUT_FRIEZA &&
        game->tick-b->attackStart == AWAKENING_HOLD) {
@@ -847,6 +878,12 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
   }
   if(controls.escape) {
     EscapeResult result = battle_escape(battle, ESCAPE_NORMAL, &b->rng);
+    if(result == ESCAPE_SUCCEEDED && game->training.trainingMatch) {
+      b->runAge = 1;
+      b->runFast = UINT32_MAX;
+      b->prompt.step = BATTLE_OPTIONS;
+      b->prompt.cursor = OPTION_RUN;
+    }
     b->failedEscape = result == ESCAPE_FAILED;
     b->rejected = result == ESCAPE_UNAVAILABLE;
     return true;

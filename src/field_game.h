@@ -25,7 +25,9 @@ enum {
   KI_DOOR_HOLD = 3, KI_ENTRY_BLACK = 146,
   MATCH_DOOR_HOLD = 6, MATCH_ENTRY_BLACK = 137,
   MATCH_LOAD_START = 38, MATCH_GROUP_DRAW = 66, MATCH_LOAD_END = 150,
-  KI_ROOM_BLACK = 151, KI_ROOM_READY = MAP_RETURN_FRAMES + 1,
+  MATCH_RESUME_FRAMES = 7, MATCH_SHOW_PLAYER = 3,
+  RUN_MESSAGE_START = 12, RUN_FINE = 11, RUN_FADE_HOLD = 12,
+  TRAINING_ROOM_BLACK = 151, TRAINING_ROOM_READY = MAP_RETURN_FRAMES + 1,
   SAVE_MAP_READY = MAP_RETURN_FRAMES + 2,
   SAVE_MAP_BLACK = 79,
   SAVE_EXIT_FRAMES = 17,
@@ -81,7 +83,7 @@ typedef struct {
          SET_ORDER, CONFIRM_ORDER, SET_SPEED, FIELD_COMMANDS, FIELD_SETTINGS, VIEW_HAND,
          CONFIRM_SAVE, CHOOSE_SAVE_SLOT, SAVE_COMPLETE } step, next;
   unsigned age, cursor, delay, card, actor, slideStart, slideEnd;
-  unsigned moveDelay, cursorTick;
+  unsigned moveDelay, cursorTick, previousOption;
   uint8_t order[ALLY_SLOTS], chosen;
   Facing direction;
 } BattlePrompt;
@@ -124,6 +126,7 @@ typedef struct {
   unsigned rushFrames;
   MeleeScene counter;
   unsigned counterFrames;
+  unsigned runAge, runFast, runExit;
   bool resolved, canUndo, rejected, failedEscape;
   Facing held;
   BattleImage backdrop;
@@ -278,6 +281,7 @@ typedef struct {
   unsigned endingTick;
   unsigned tick, pose, frame, returnFrame;
   bool returnFromSave, returnFromTraining;
+  unsigned matchResume;
   /* After a map fade, retain its 32-frame visual cycle independently
    * of the saved encounter clock. Zero means no fade has run. */
   uint8_t mapCycle;
@@ -336,6 +340,7 @@ bool render_opening(const FieldGame *game, FieldScreen screen);
 void paint_page(const FieldGame *game, FieldScreen screen, const ConversationView *talk);
 bool render_ending(const FieldGame *game, FieldScreen screen);
 bool render_field_game(const FieldGame *game, FieldScreen screen);
+unsigned training_escape_text(const FieldGame *game, TextPage *page, unsigned tick);
 bool finish_field_training(FieldGame *game, BattlePhase outcome);
 bool load_battle_region(FieldGame *game);
 bool enter_battle_region(FieldGame *game);

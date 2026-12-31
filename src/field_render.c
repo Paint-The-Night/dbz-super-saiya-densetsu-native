@@ -1682,6 +1682,38 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static bool render_training_escape(const FieldGame *game, FieldScreen screen,
+                                   BattleImage *sky, TextPage *page) {
+  const FieldBattle *battle = &game->battle;
+  if(!draw_window(page,10,21,20,8,false)) return false;
+  if(battle->runExit < 2) {
+    unsigned tick = battle->runAge-RUN_MESSAGE_START;
+    unsigned duration = training_escape_text(game,page,tick);
+    if(!duration) return false;
+    unsigned blink = (tick+11)%16;
+    if(tick >= duration+blink%8) page->tiles[page->promptRow][page->promptColumn] = 0x2929+blink/8;
+    else if(battle->runFast < duration && tick+1 >= duration) {
+      /* An incomplete accelerated batch uploads with the prompt. */
+      if(!draw_window(page,10,21,20,8,false) || !training_escape_text(game,page,duration-2)) return false;
+    }
+  }
+  unsigned fade = battle->runExit > RUN_FADE_HOLD ? battle->runExit-RUN_FADE_HOLD : 0;
+  if(!fade) {
+    paint_command_page(game,screen,sky,page,SKY_ROWS*8);
+    return true;
+  }
+  /* Only the background layers use the mosaic. */
+  paint_command_page(game,screen,&battle->backdrop,page,SKY_ROWS*8);
+  mosaic_background(screen,fade+1);
+  memset(sky,0xff,sizeof *sky);
+  if(!standing_enemies(sky,game,&battle->encounter.enemies)) return false;
+  for(unsigned y = 1; y < SKY_ROWS*8; y++)
+    for(unsigned x = 0; x < BATTLE_WIDTH; x++)
+      if(sky->color[y][x] != 0xffff) color_pixel(screen[y][x],sky->color[y][x]);
+  dim_screen(screen,MAP_FADE_FRAMES-fade);
+  return true;
+}
+
 static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const BattlePrompt *p = &b->prompt;
@@ -1746,7 +1778,7 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
       page.tiles[detail ? 4+2*i : 3][(detail ? 17 : 11+5*i)+j] = 0x2400+labels[i][j];
 
   if(order) page = (TextPage){0};
-  bool training = game->training.trainingMatch != 0;
+  bool training = game->training.trainingMatch != 0 || b->runAge;
   unsigned firstRow = 21+2*training+2*fight->escapeLocked;
   draw_window(&page,2,firstRow-2,8,31-firstRow,false);
   if(training) {
@@ -1759,14 +1791,22 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     if(!draw_battle_labels(&page,FIGHT_LABELS)) return false;
   }
   unsigned arrow = sliding || fight->hand.count < HAND_SIZE ? 0x2927 : 0x2928;
-  if(settings) page.tiles[27][3] = arrow;
+  if(b->runAge > 1) {
+    page.tiles[25][3] = 0x2928;
+    if(b->runAge >= RUN_MESSAGE_START) return render_training_escape(game,screen,&sky,&page);
+  } else if(settings) page.tiles[27][3] = arrow;
   else if(p->step != BATTLE_OPTIONS) page.tiles[firstRow][3] = arrow;
   if(detail && !settings) page.tiles[25][3] = arrow;
-  else if(!settings && p->age >= 7) {
+  else if(!settings && p->age >= 7 && b->runAge <= 1) {
     unsigned y = p->step == BATTLE_OPTIONS ? firstRow : 25;
-    y += 2*p->cursor;
-    if(p->step == BATTLE_OPTIONS && p->cursor == OPTION_RUN) y = 25;
-    if(p->step == BATTLE_OPTIONS && p->cursor == OPTION_MENU) y = 27;
+    unsigned choice = p->cursor;
+    if(training && p->step == BATTLE_OPTIONS && p->cursorTick) {
+      if(p->age < p->cursorTick) choice = p->previousOption;
+      else if((p->age+1)/8 == (p->cursorTick+1)/8) blink = 1;
+    }
+    y += 2*choice;
+    if(p->step == BATTLE_OPTIONS && choice == OPTION_RUN) y = 25;
+    if(p->step == BATTLE_OPTIONS && choice == OPTION_MENU) y = 27;
     page.tiles[y][3] = p->delay ? 0x2928 : 0x2927+blink;
   }
   for(unsigned i = 0; i < fight->hand.count; i++) {
@@ -2096,7 +2136,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   bool descending = game->event.active && game->event.cursor.event == 46 && game->objects.map == 16;
   bool interlude = game->event.active && game->event.cursor.event == 52 &&
                    (game->objects.map == 11 || game->building == 50);
-  if(!entry && !rescue && !descending && !interlude && game->boulder.phase != BOULDER_HIT)
+  if(!entry && game->matchResume <= MATCH_RESUME_FRAMES-MATCH_SHOW_PLAYER && !rescue && !descending && !interlude && game->boulder.phase != BOULDER_HIT)
     draw_pose(&frame, &game->poses[game->event.lift.ascending ? game->event.lift.pose : game->pose],
               position.x-camera.x, position.y-camera.y-lift,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);

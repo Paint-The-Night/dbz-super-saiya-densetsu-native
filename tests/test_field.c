@@ -245,8 +245,17 @@ static void test_field_training(void) {
   CHECK(step_field_game(&game,down) && game.battle.prompt.cursor == OPTION_RUN);
   CHECK(step_field_game(&game,confirm));
   CHECK(game.battle.encounter.phase == PARTY_ESCAPED);
-  CHECK(step_field_game(&game, confirm) && game.balance == 0 && !game.training.trainingMatch);
+  for(unsigned i = 0; i < 40; i++) CHECK(step_field_game(&game,idle));
+  CHECK(step_field_game(&game,confirm));
+  for(unsigned i = 1; i <= 27; i++) {
+    CHECK(game.balance == (i < 11 ? 10 : 0));
+    CHECK(game.training.sessionsLeft == 9);
+    CHECK(step_field_game(&game,idle));
+  }
+  CHECK(!game.training.trainingMatch && game.returnFromTraining);
+  for(unsigned i = 0; i < 200; i++) CHECK(step_field_game(&game,idle));
   CHECK(game.building == 8 && game.training.sessionsLeft == 9);
+  CHECK(game.field.player.position.y == 168 && game.field.player.facing == FACE_DOWN);
   CHECK(!game.event.active && !game.training.travelMode);
   game.training.sessionsLeft = 0;
   for(unsigned i = 0; i < 64; i++)

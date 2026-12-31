@@ -590,7 +590,8 @@ Battle training requires 20 credits at starting levels. You pay 10 to enter
 and another 10 if you flee. After the walk to the doorway and the
 arena fade, press Z at the announcement to reveal your opponents.
 The three commands are Fight, Run and Menu. Escape is guaranteed
-before you commit a card. Losing a required fighter here still means game over.
+before you commit a card. Press Z after the escape message to return
+to the doorway. Losing a required fighter here still means game over.
 After winning you can take the prize or fight again.
 For Ki training, press Z at the question to open the fighter list.
 Use the arrows to select Goku (ゴクウ) or Piccolo (ピッコロ), then press Z.
