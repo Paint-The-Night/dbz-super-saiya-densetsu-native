@@ -48,6 +48,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:86D8–881C | 0086D8–00881C | 325 | Battle surface by landscape cell |
 | $01:88EB–89C6 | 0088EB–0089C6 | 220 | menu.s, field choices, confirmation sounds and closing the menu |
 | $01:8BC1–8BD0 | 008BC1–008BD0 | 16 | hand.s, selected inventory offset |
+| $01:8F4B–90C3 | 008F4B–0090C3 | 377 | menu.s, field settings, landing and five-card reveal |
 | $01:90C4–9157 | 0090C4–009157 | 148 | status.s, draw party records in a three-by-three grid |
 | $01:9158–9169 | 009158–009169 | 18 | Party figure positions |
 | $01:916A–92E8 | 00916A–0092E8 | 383 | status.s, print values, mask portraits and mark fallen fighters |
@@ -56,12 +57,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:93E8–9454 | 0093E8–009454 | 109 | hand.s, select and confirm a new party order |
 | $01:9547–95F7 | 009547–0095F7 | 177 | hand.s, stage one fighter and redraw names |
 | $01:96AD–96CC | 0096AD–0096CC | 32 | hand.s, set message speed or cancel |
+| $01:96CD–970E | 0096CD–00970E | 66 | menu.s, save confirmation, slot selection and result |
 | $01:97A1–9801 | 0097A1–009801 | 97 | hand.s, hold for enemy status and check Frieza restrictions |
 | $01:9802–988B | 009802–00988B | 138 | hand.s, battle commands, fight mode and submenu dispatch |
 | $01:9CF2–9CFB | 009CF2–009CFB | 10 | Enemy record offsets in target order |
 | $01:9DBC–9DCB | 009DBC–009DCB | 16 | hand.s, resolve target column |
 | $01:9DF9–9DFD | 009DF9–009DFD | 5 | Enemy slots in target order |
 | $01:A456–A48E | 00A456–00A48E | 57 | hand.s, check battle card restrictions |
+| $01:A595–A690 | 00A595–00A690 | 252 | menu.s, walking and flying labels, reorder lists, speed and save questions |
 | $01:A77B–AA17 | 00A77B–00AA17 | 669 | status.s, party frame, speed, experience, school and technique list |
 | $01:AB69–AB7D | 00AB69–00AB7D | 21 | hand.s, equip a Scouter |
 | $01:ACE5–ACF5 | 00ACE5–00ACF5 | 17 | hand.s, battle command label selection |
@@ -75,6 +78,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:B179–B1A3 | 00B179–00B1A3 | 43 | status.s, switch technique lists during Body Change |
 | $01:B317–B332 | 00B317–00B332 | 28 | card_offer.s, six card positions and page index |
 | $01:B55A–B7C3 | 00B55A–00B7C3 | 618 | menu.s, frame drawing, variable list heights, map clearing and transfers |
+| $01:B7C4–BA29 | 00B7C4–00BA29 | 614 | menu.s, cursor animation, enemy markers and variable row counts |
 | $01:BCCD–BD31 | 00BCCD–00BD31 | 101 | status.s, blink and erase the grid cursor |
 | $01:BD32–BD43 | 00BD32–00BD43 | 18 | Cursor positions in party order |
 | $01:BD44–BD83 | 00BD44–00BD83 | 64 | status.s, wrap the row and column independently |
@@ -150,6 +154,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:ABBE–ABC5 | 012BBE–012BC5 | 8 | Shared Goku and Gohan names |
 | $02:ABC6–AC01 | 012BC6–012C01 | 60 | Party names and credit label |
 | $02:AC11–AC27 | 012C11–012C27 | 23 | Speed, next level and Ki labels |
+| $02:AC61–AC74 | 012C61–012C74 | 20 | Reorder and save questions |
 | $02:ACE8–AEA5 | 012CE8–012EA5 | 446 | 105 fighter pointers and remaining names |
 | $02:AEA6–B0D8 | 012EA6–0130D8 | 563 | 69 technique and training pointers and names |
 | $02:B0D9–B203 | 0130D9–013203 | 299 | Card name pointers and length-prefixed text |
@@ -168,15 +173,19 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:D812–D8A4 | 015812–0158A4 | 147 | field_events.s, store entry points and restore the outdoor view |
 | $02:D8A5–D914 | 0158A5–015914 | 112 | training.s, group selection with 12 building IDs from C |
 | $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
+| $02:DAB6–DB02 | 015AB6–015B02 | 77 | Field commands, settings and flying options |
 | $02:DB03–DB2E | 015B03–015B2E | 44 | Confirmation and message speed labels |
 | $02:DBE3–DC2D | 015BE3–015C2D | 75 | Status dividers, headings and portrait mask |
 | $02:DC62–DD51 | 015C62–015D51 | 240 | Card ranks, suits and frame |
+| $02:DD6E–DDA1 | 015D6E–015DA1 | 52 | Battle card back and palette attributes |
 | $02:DE16–DE5D | 015E16–015E5D | 72 | Fallen fighter values and marker |
 | $02:DEB1–DEE5 | 015EB1–015EE5 | 53 | Battle, fight mode and menu labels |
 | $02:DF0C–DF6B | 015F0C–015F6B | 96 | Scouter sights and arrow tile maps |
 | $02:DFAF–DFBE | 015FAF–015FBE | 16 | Battle labels with Run locked |
 | $02:DFBF–DFCA | 015FBF–015FCA | 12 | Wild card suit symbol |
+| $02:DFEB–E00C | 015FEB–01600C | 34 | Save slot labels |
 | $02:E0F2–E231 | 0160F2–016231 | 320 | 80 window records including dialogue frames 8 and 9 |
+| $02:E232–E321 | 016232–016321 | 240 | Cursor counts and positions by window |
 | $02:E322–E3FA | 016322–0163FA | 217 | 49 window group pointers and ordered window IDs |
 | $02:E3FB–E419 | 0163FB–016419 | 31 | Room layout by scenery kind |
 | $02:E41B–E44A | 01641B–01644A | 48 | Battle environment by map |
@@ -530,8 +539,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 31,108 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 718,483 bytes of C data. The same definitions drive the
+The output contains 32,417 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 718,906 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

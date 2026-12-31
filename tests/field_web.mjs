@@ -100,6 +100,18 @@ step(0,32);
 assert.equal(api.field_save(0),0);
 step(0,32);
 assert.ok(api.field_save(0));
+// Menu, Up, submenu, Up, Save, Yes, third slot. The host persists it.
+step(0,2048);
+assert.equal(api.field_save(0),0);
+for(const key of [1,16,1,16,16,1]){
+  step(0,key);
+  assert.ok(api.field_draw());
+}
+assert.equal(api.field_step(0,16,0),4);
+assert.equal(api.field_slot(2),0);
+assert.ok(api.field_save(2));
+assert.equal(api.field_slot(2),1);
+assert.equal(api.field_step(0,0,0),1);
 // Reopen the same file after restarting the player. Corrupt each copy
 // separately to exercise fallback and rejection without losing the game.
 assert.ok(api.field_start());

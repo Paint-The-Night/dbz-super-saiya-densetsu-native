@@ -52,8 +52,10 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
     scanDma[address-0x4330] = value;
   else if((entry == 0x01e70d || entry == 0x01af27 || entry == 0x01ae52 ||
            entry == 0x01ace5 || entry == 0x01acee || entry == 0x01acf2 ||
+           entry == 0x0196d9 || entry == 0x01a66c || entry == 0x01a595 || entry == 0x01a5bd || entry == 0x01a68c || entry == 0x01b348 ||
            entry == 0x01a65a || entry == 0x01a63c || entry == 0x01b28f ||
-           entry == 0x01b72b || entry == 0x01a77b || entry == 0x0190d4 || entry == 0x019245 ||
+           entry == 0x01904b || entry == 0x01907c ||
+           entry == 0x018f4b || entry == 0x01b90f || entry == 0x01b72b || entry == 0x01a77b || entry == 0x0190d4 || entry == 0x019245 ||
            entry == 0x01a808 || entry == 0x01a976 || entry == 0x01a999 || entry == 0x01a9d0) && address >= 0x7e3000 && address < 0x7e3800)
     ram[address & 65535] = value;
   else if(address == 0x7e3132 || address == 0x7e3133) ram[address & 65535] = value;
@@ -90,6 +92,12 @@ static void run_with_x(unsigned routine, uint16_t x) {
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x01904b || entry == 0x01907c) {
+      if(pc == 0x019077 || pc == 0x0190ac) {
+        cpu.pc += 4; /* Skip the VRAM transfer after drawing the hand. */
+        continue;
+      }
+    }
     if(entry == 0x01a77b && pc == 0x01a7ac) return; /* Before the background transfer. */
     if(entry == 0x01a999 && pc == 0x01a9a8) return; /* Cost written. */
     if(entry == 0x019547 && pc == 0x019589) return; /* Record copied, before name redraw. */
@@ -3702,6 +3710,24 @@ static void draw_rom_layout(unsigned layout) {
 }
 
 static void test_menu_layouts(void) {
+  for(unsigned window = 0; window < MENU_WINDOWS; window++) {
+    unsigned count = menu_cursors[window].count;
+    if(window == 45) count = 7;
+    for(unsigned i = 0; i < count; i++)
+      for(unsigned blink = 0; blink < 2; blink++) {
+        memset(ram,0,sizeof ram);
+        ram[0x1bb] = ram[0x1b3] = ram[0xc34] = ram[0xea0] = count;
+        ram[0xd66] = window;
+        ram[0xd62] = i;
+        ram[0xd6a] = window == SPEED_WINDOW ? 128 : 0;
+        ram[0] = (window == SPEED_WINDOW ? 0x29 : 0x27)+blink;
+        run(0x01b90f);
+        CHECK(ram[0xd64] == count);
+        TextPage page = {0};
+        CHECK(draw_menu_cursor(&page,window,i,blink));
+        check_status_page(&page);
+      }
+  }
   for(unsigned layout = 0; layout < MENU_LAYOUTS; layout++) {
     unsigned limit = 1;
     if(layout == 2) limit = 24; /* Three pages of eight cards. */
@@ -3722,8 +3748,27 @@ static void test_menu_layouts(void) {
   }
 }
 
+static void test_field_hand(void) {
+  memset(ram,0,sizeof ram);
+  PlayerHand hand = {.count=HAND_SIZE};
+  for(unsigned i = 0; i < HAND_SIZE; i++) {
+    hand.cards[i] = (BattleCard){i+1,8-i,i};
+    ram[0x143+6*i] = i+1;
+    ram[0x144+6*i] = 8-i;
+    ram[0x145+6*i] = i;
+  }
+  for(unsigned age = 0; age <= HAND_REVEAL_TICKS; age++) {
+    run(age ? 0x01907c : 0x01904b);
+    CHECK(ram[0xd68] == (age == HAND_REVEAL_TICKS ? 2 : 1));
+    TextPage page = {0};
+    CHECK(field_hand_tiles(&page,&hand,age));
+    check_status_page(&page);
+  }
+}
+
 static void test_stats(void) {
   test_menu_layouts();
+  test_field_hand();
   memset(ram,0,sizeof ram);
   run(0x008908);
   check_face_colors(0x2c0,F_GOKU);
@@ -3851,9 +3896,12 @@ static void test_party_order(void) {
         run(0x019547);
       }
       run(0x019430);
+      FieldParty outdoor = party;
+      CHECK(reorder_field_party(&outdoor,order));
       CHECK(reorder_party(&battle,&party,order));
       for(unsigned i = 0; i < count; i++) {
         unsigned at = 0xb00+32*i;
+        CHECK(outdoor.heroes[i].type == ram[at+1] && outdoor.heroes[i].hp == ram[at+3]);
         CHECK(battle.heroes[i].type == ram[at+1] && party.heroes[i].type == ram[at+1]);
         CHECK(battle.heroes[i].level == ram[at+2] && battle.heroes[i].hp == ram[at+3]);
         CHECK(battle.heroes[i].ki == ram[at+5]);
@@ -3862,8 +3910,9 @@ static void test_party_order(void) {
 }
 
 static void test_battle_labels(void) {
-  const unsigned routines[] = {0x01ace5,0x01acee,0x01acf2,0x01a65a,0x01a63c,0x01b28f};
-  for(unsigned i = MAIN_LABELS; i <= LOCKED_LABELS; i++) {
+  const unsigned routines[] = {0x01ace5,0x01acee,0x01acf2,0x01a65a,0x01a63c,0x01b28f,
+                                0x01a595,0x01a5bd,0x01a68c,0x01b348};
+  for(unsigned i = MAIN_LABELS; i <= SLOT_LABELS; i++) {
     memset(ram,0,sizeof ram);
     run(routines[i]);
     TextPage page = {0};
@@ -3879,6 +3928,28 @@ static void test_battle_labels(void) {
         unsigned at = 0x3000+2*(y*TEXT_COLUMNS+x);
         CHECK(page.tiles[y][x] == ram[at]+256*ram[at+1]);
       }
+  }
+  memset(ram,0,sizeof ram);
+  run(0x01a66c);
+  TextPage confirm = {0};
+  uint8_t glyphs[10];
+  TextSpan question;
+  CHECK(encode_name(&question,glyphs,sizeof glyphs,menu_questions[1]));
+  CHECK(write_card_name(&confirm,18,23,question) && draw_battle_labels(&confirm,ORDER_LABELS));
+  check_status_page(&confirm);
+  ram[0x47] = 0x80;
+  ram[0xd66] = SAVE_WINDOW;
+  run(0x0196d9);
+  CHECK(ram[0x4800] == SLOT_WINDOW && ram[0xd68] == 1);
+  for(unsigned choice = 0; choice < 5; choice++) {
+    memset(ram,0,sizeof ram);
+    ram[0x47] = 0x80;
+    ram[0xd62] = choice;
+    ram[0xd66] = FIELD_WINDOW;
+    run(0x018f4b);
+    const uint8_t pages[] = {0,15,ORDER_WINDOW,SPEED_WINDOW,SAVE_WINDOW};
+    if(!choice) CHECK(ram[0xd5f] == 6 && ram[0xd60] == 6);
+    else CHECK(ram[0x4800] == pages[choice]);
   }
   for(unsigned choice = 0; choice < 3; choice++) {
     memset(ram,0,sizeof ram);

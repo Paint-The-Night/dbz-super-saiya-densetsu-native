@@ -7,7 +7,7 @@
 static const char openingTitle[] =
   "Super Saiya Densetsu  |  Z advance   X skip   1–3 slot   F9 load";
 static const char fieldTitle[] =
-  "Earth  |  Arrows move   Z talk / enter   A stats   C cards   F fly / land   1–3 slot   F5 save   F9 load";
+  "Earth  |  Arrows move   Z talk / enter   M menu   A stats   C cards   F fly / land   1–3 slot   F5 save   F9 load";
 
 static const char *access_slot(FieldGame *game, unsigned slot, bool save, bool *loaded) {
   char *directory = SDL_GetPrefPath("Paint-The-Night","dbz-field");
@@ -87,6 +87,7 @@ static bool play(FieldGame *game, SDL_AudioDeviceID audio, SDL_Window *window, S
         case SDLK_ESCAPE: return true;
         case SDLK_SPACE: case SDLK_RETURN: case SDLK_z: controls.interact = true; break;
         case SDLK_BACKSPACE: case SDLK_x: controls.leave = controls.flight.stop = true; break;
+        case SDLK_m: controls.menu = true; break;
         case SDLK_c: controls.cards = true; break;
         case SDLK_a: controls.autoFight = true; break;
         case SDLK_r: controls.escape = true; break;
@@ -110,6 +111,15 @@ static bool play(FieldGame *game, SDL_AudioDeviceID audio, SDL_Window *window, S
     if(!step_field_game(game, controls) || !render_field_game(game, screen)) {
       fprintf(stderr, "Field update failed in building %d at frame %u\n", game->building, game->tick);
       return false;
+    }
+    if(game->saveRequest) {
+      slot = game->saveRequest-1;
+      bool loaded = false;
+      const char *message = access_slot(game,slot,true,&loaded);
+      char title[128];
+      snprintf(title,sizeof title,"Slot %u  |  %s",slot+1,message);
+      SDL_SetWindowTitle(window,title);
+      noticeUntil = SDL_GetTicks()+3500;
     }
     if(audio) {
       mix_field_audio(&mix,game);

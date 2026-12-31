@@ -17,7 +17,7 @@ static uint8_t pixels[FIELD_HEIGHT][FIELD_WIDTH][4];
 
 enum {
   UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, CONFIRM = 16, CANCEL = 32,
-  CARDS = 64, FLIGHT = 128, AUTO = 256, ESCAPE = 512, BOOST = 1024
+  CARDS = 64, FLIGHT = 128, AUTO = 256, ESCAPE = 512, BOOST = 1024, MENU = 2048
 };
 
 uint8_t *field_draw(void) {
@@ -45,14 +45,15 @@ int field_step(unsigned held, unsigned pressed, unsigned released) {
   FieldControls input = {
     .directions=chase_directions(direction & RIGHT, direction & LEFT, direction & DOWN, direction & UP),
     .direction=direction_pressed(direction & RIGHT, direction & LEFT, direction & DOWN, direction & UP),
-    .interact=pressed & CONFIRM, .leave=pressed & CANCEL, .cards=pressed & CARDS,
+    .interact=pressed & CONFIRM, .leave=pressed & CANCEL, .cards=pressed & CARDS, .menu=pressed & MENU,
     .toggleFlight=pressed & FLIGHT, .inspectEnemies=held & FLIGHT, .autoFight=pressed & AUTO, .escape=pressed & ESCAPE,
     .flight={.stop=pressed & CANCEL,.boost=pressed & BOOST,.slow=released & BOOST}
   };
   if(!step_field_game(&game,input)) return false;
   mix_field_audio(&audio,&game);
   audioReady = true;
-  return true;
+  /* Zero signals failure, one a normal frame, and 2..4 a save request. */
+  return 1+game.saveRequest;
 }
 
 const int16_t *field_audio(void) {

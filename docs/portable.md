@@ -3278,6 +3278,32 @@ nine fighters. The order comparison stops before the original name
 redraw and guest cleanup. Frame timing of the submenu transitions
 and the complete audio sequence remain unverified.
 
+### Field commands
+
+M opens the field menu. $01:8908 selects among Talk, Search, Fly,
+Cards and Menu on foot. Flying uses Land, Cards and Menu. The two
+interaction commands use separate character and scenery queries.
+The Z shortcut still checks both and handles building entry.
+
+$01:8F4B dispatches the five settings. The first choice displays the
+current hand without drawing from the deck. $01:904B draws five backs
+and $01:907C turns one card over every 17 ticks. The CPU comparison
+checks all 103 maps from the initial backs through the final pause.
+The last card turns at tick 85. The original accepts confirmation
+or cancellation after tick 102.
+
+The field and battle menus share the same grid and order editor.
+Field reordering moves the active records in the persistent party.
+The battle version also carries temporary effects, planned moves
+and targets along with each fighter. The tests compare 45 permutations
+against the cartridge routines.
+
+The Save command shows the original confirmation and slot labels.
+The host handles storage and reports the outcome. Linux uses the same
+battery file as F5. Browser builds select the corresponding slot and
+retain the existing overwrite check. The original completion popup,
+menu opening animations and exact input delays are still pending.
+
 ### Menu windows
 
 The field and battle screens share 80 window records at $02:E0F2.
@@ -3289,6 +3315,11 @@ fill the interior. The C renderer draws the groups in the same order.
 The comparison runs all 49 groups, including all nine party sizes for
 both variable party layouts and all 24 inventory counts on their last
 page. Each of the 88 cases compares a complete 32-by-32 tile map.
+
+$02:E232 gives each window a cursor count and starting tile.
+$01:B90F advances two rows for a vertical choice or two columns
+for message speed. Variable lists use their live row counts. The
+tests compare both arrow frames in 310 cases across the table.
 
 ### Party and fighter status
 
@@ -3325,8 +3356,8 @@ field party and leaves the map visible through transparent tiles.
 The lower five tile rows start at $2400 on the field and $3D40 in
 battle. Group 12 opens the four fighter windows. Confirming on that
 page closes the field display or returns to battle settings. Back
-returns to the same party slot. The full field menu and its transitions
-are still incomplete.
+returns to the same party slot. The grid returns to the settings list
+when opened from the menu, or to the map when opened with A.
 
 The CPU comparison checks 36 directional moves and 2,356 complete
 status tile maps with their frames. Field and battle each cover nine

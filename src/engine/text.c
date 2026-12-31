@@ -208,6 +208,40 @@ const MenuWindow menu_windows[MENU_WINDOWS] = {
   [78] = {2,21,8,8,false},  [79] = {9,8,14,6,false},
 };
 
+/* $02:E232. Variable lists use the current party, card or technique
+ * count. The message speed slider advances by two columns per choice. */
+const MenuCursor menu_cursors[MENU_WINDOWS] = {
+  [0] = {3,19,5,false},  [1] = {11,19,5,false},  [2] = {3,4,9,true},
+  [3] = {20,4,9,false},  [4] = {24,25,2,false},  [5] = {19,26,5,false},
+  [6] = {24,25,2,false},  [10] = {3,23,3,false},  [11] = {3,4,8,true},
+  [12] = {15,6,3,false},  [13] = {3,24,3,false},  [14] = {21,13,2,false},
+  [19] = {16,14,8,true},  [20] = {3,4,9,true},  [23] = {10,3,5,false},
+  [25] = {24,25,2,false},  [26] = {28,8,0,false},  [27] = {28,16,0,false},
+  [31] = {3,2,10,false},  [34] = {3,21,4,false},  [35] = {3,25,2,false},
+  [36] = {11,23,3,false},  [38] = {3,4,3,true},  [40] = {15,19,5,false},
+  [43] = {24,18,2,false},  [44] = {28,20,0,false},  [45] = {15,12,0,true},
+  [49] = {24,18,2,false},  [50] = {24,20,0,false},  [52] = {28,8,0,false},
+  [53] = {28,27,0,false},  [55] = {3,23,3,false},  [56] = {3,19,5,false},
+  [57] = {8,25,0,false},  [58] = {3,21,4,false},  [59] = {3,22,4,false},
+  [60] = {3,22,4,false},  [63] = {24,20,0,false},  [64] = {20,23,3,false},
+  [71] = {3,21,4,false},  [73] = {3,23,3,false},  [75] = {24,25,2,false},
+  [76] = {24,18,2,false},  [78] = {3,23,3,false},
+};
+
+bool draw_menu_cursor(TextPage *page, unsigned window, unsigned choice, bool blink) {
+  if(!page || window >= MENU_WINDOWS) return false;
+  const MenuCursor *cursor = &menu_cursors[window];
+  unsigned count = cursor->count;
+  if(cursor->variable && !count) count = 7; /* Visible technique rows during card selection. */
+  if(choice >= count) return false;
+  bool horizontal = window == SPEED_WINDOW;
+  unsigned x = cursor->x+(horizontal ? 2*choice : 0);
+  unsigned y = cursor->y+(horizontal ? 0 : 2*choice);
+  if(x >= TEXT_COLUMNS || y >= TEXT_ROWS) return false;
+  page->tiles[y][x] = (horizontal ? 0x2929 : 0x2927)+blink;
+  return true;
+}
+
 /* $01:BE70 opens all windows in a group in drawing order. */
 const MenuLayout menu_layouts[MENU_LAYOUTS] = {
   [0] = {1,{8}},  [1] = {1,{9}},  [2] = {4,{11,12,13,24}},  [3] = {1,{1}},
@@ -225,16 +259,20 @@ const MenuLayout menu_layouts[MENU_LAYOUTS] = {
   [48] = {2,{78,33}},
 };
 
+bool draw_menu_window(TextPage *page, unsigned window, unsigned rows) {
+  if(!page || window >= MENU_WINDOWS) return false;
+  const MenuWindow *w = &menu_windows[window];
+  if(!w->width) return true;
+  if(w->variable && (!rows || rows > (window == 11 ? 8u : 9u))) return false;
+  unsigned height = w->variable ? 2+2*rows : w->height;
+  return draw_window(page,w->x,w->y,w->width,height,false);
+}
+
 bool draw_menu_layout(TextPage *page, unsigned layout, unsigned rows) {
   if(!page || layout >= MENU_LAYOUTS) return false;
   const MenuLayout *group = &menu_layouts[layout];
-  for(unsigned i = 0; i < group->count; i++) {
-    const MenuWindow *w = &menu_windows[group->windows[i]];
-    if(!w->width) continue;
-    if(w->variable && (!rows || rows > (group->windows[i] == 11 ? 8u : 9u))) return false;
-    unsigned height = w->variable ? 2+2*rows : w->height;
-    if(!draw_window(page,w->x,w->y,w->width,height,false)) return false;
-  }
+  for(unsigned i = 0; i < group->count; i++)
+    if(!draw_menu_window(page,group->windows[i],rows)) return false;
   return true;
 }
 

@@ -575,4 +575,675 @@ dispatch:
         .word i*4
     .endrepeat
 .assert * = $01bf8b, error, "menu stack size changed"
+
+.segment "FIELD_SETTINGS"
+.org $018f4b
+settings:
+    lda $47
+    bpl back
+    jsl fixArrow
+    lda #0
+    xba
+    lda choice
+    tax
+    lda f:groups,x
+    beq hand
+    jsl pushGroup
+    stz $0d63
+    rtl
+hand:
+    lda #6
+    sta layout
+    sta state
+    rtl
+back:
+    jsl popGroup
+    stz state
+    stz step
+    rtl
+groups:
+    .byte 0,8,9,10,11
+
+; Landing lowers the party from 24 pixels above the map in two stages.
+land:
+    lda step
+    jsr .loword(dispatch)
+    .addr startLanding, slow, descend, fast, touchDown, fast, landed
+slow:
+    dec $0d8a
+    bne :+
+    lda #1
+    sta $0d8a
+:   lda #16
+    bra animate
+fast:
+    lda #2
+animate:
+    jmp $8a24
+startLanding:
+    lda #$e0
+    sta $2132
+    lda #$82
+    sta $01bc
+    rep #$20
+    .a16
+    lda $01a4
+    sta $5b
+    sec
+    sbc #24
+    sta $0d5c
+    lda $01a2
+    sta $0d5a
+    sep #$20
+    .a8
+    jsl $018a0e
+    inc $01e3
+    inc $01e3
+    inc step
+    rtl
+descend:
+    lda $4f
+    lsr
+    bcc waitLanding
+    rep #$20
+    .a16
+    lda $5b
+    sec
+    sbc #8
+    sta $00
+    inc $0d5c
+    lda $0d5c
+    cmp $00
+    sep #$20
+    .a8
+    bcc waitLanding
+    inc step
+    inc step
+    lda #0
+    xba
+    lda $0d59
+    asl
+    tax
+    lda $0183a8,x
+    sta $01e3
+waitLanding:
+    rtl
+touchDown:
+    lda $4f
+    lsr
+    bcc waitTouch
+    rep #$20
+    inc $0d5c
+    sep #$20
+    lda $0d5c
+    cmp $5b
+    bne waitTouch
+    inc step
+    stz $5b
+waitTouch:
+    rtl
+landed:
+    lda #$80
+    sta $01bc
+    lda #1
+    sta $0d55
+    sta $0d57
+    stz $0d5e
+    lda $01e7
+    and #$fb
+    sta $01e7
+    jsl $018092
+    jmp .loword(close)
+
+; Each of the five cards occupies six bytes in the live hand.
+viewHand:
+    lda step
+    jsr .loword(dispatch)
+    .addr backs, reveal, finishHand
+backs:
+    lda #7
+    sta page
+    ldx #0
+    lda #$40
+:   sta $0140,x
+    .repeat 6
+        inx
+    .endrepeat
+    cpx #30
+    bcc :-
+    ldy #2*(23*32+10)
+    sty $0141
+    jsl $01c163
+    inc step
+    stz $0d69
+    lda #16
+    sta $59
+    jsl sendText
+    rtl
+reveal:
+    jsl $01a3db
+    dec $59
+    bpl hold
+    lda #0
+    xba
+    lda $0d69
+    asl
+    sta $00
+    asl
+    clc
+    adc $00
+    tax
+    cpx #25
+    bcc turnOver
+    inc step
+    stz $0d69
+    stz state
+    rtl
+turnOver:
+    stz $0140,x
+    jsl $01c18a
+    lda #16
+    sta $59
+    jsl sendText
+    inc $0d69
+hold:
+    rtl
+finishHand:
+    lda $47
+    bpl :+
+    jmp .loword(close)
+:   ldy #$30
+    sty depth
+    jmp $96bf
+.assert * = $0190c4, error, "field hand size changed"
+
+.segment "FIELD_SAVE"
+.org $0196cd
+    lda step
+    jsr .loword(dispatch)
+    .addr confirmSave, selectSlot, saved
+confirmSave:
+    lda $47
+    bpl $0196bf
+    lda choice
+    bne $0196bf
+    jsl fixArrow
+    inc step
+    lda #43
+    jsl pushGroup
+waitSaved:
+    rtl
+selectSlot:
+    lda $47
+    bpl $0196bf
+    jsl $03e556
+    inc step
+    lda #13
+    jsl pushGroup
+    rtl
+saved:
+    lda $47
+    bpl waitSaved
+    jmp .loword(close)
+    jsl popGroup
+    rtl
+    rtl
+.assert * = $01970f, error, "save choice size changed"
+
+.segment "FIELD_LABELS"
+.org $01a595
+walking:
+    lda $01bc
+    and #15
+    cmp #1
+    bne :+
+    jsl clearText
+    lda #10
+    sta page
+    sta windows
+    jsl draw
+    jsl restoreArrow
+    jmp .loword(flying)
+:   stz $00
+    jsl $009c67
+    rtl
+submenu:
+    lda #1
+label:
+    sta $00
+    jsl $009c67
+    stz choice
+    rtl
+orderNames:
+    rep #$20
+    .a16
+    lda #9*32-1
+    ldy #$3800
+    ldx #$0b00
+    mvn #$00,#$7e
+    sep #$20
+    .a8
+    lda #0
+    pha
+    plb
+    lda #1
+    sta state
+    lda partySize
+    dec
+    sta $20
+    ldy #$0108
+    sty $14
+    ldx #0
+:   ldy $14
+    sty $00
+    lda $0b1c,x
+    sta $03
+    phx
+    jsl $01bc09
+    plx
+    rep #$20
+    .a16
+    lda $14
+    clc
+    adc #$80
+    sta $14
+    txa
+    clc
+    adc #32
+    tax
+    sep #$20
+    .a8
+    dec $20
+    bpl :-
+    rtl
+orderNumbers:
+    ldx #$012a
+    ldy #$2481
+    lda partySize
+    dec
+    sta $00
+:   rep #$20
+    .a16
+    tya
+    sta text,x
+    iny
+    txa
+    clc
+    adc #$80
+    tax
+    sep #$20
+    .a8
+    dec $00
+    bpl :-
+    lda #2
+    sta page
+    rtl
+confirmOrder:
+    ldx #$05e4
+    lda #30
+question:
+    sta $03
+    jsl $01bc0b
+    ldx #$0672
+    stx $10
+    lda #3
+    sta $00
+    stz $0f
+    jsl $009cde
+    stz choice
+    rtl
+speed:
+    lda #$80
+    sta $0d6a
+    lda #4
+    jsl label
+    lda $01d0
+    sta choice
+    rtl
+saveQuestion:
+    ldx #$05e4
+    lda #31
+    jmp .loword(question)
+savedMessage:
+    lda #6
+    jmp .loword(label)
+    inc state
+    jsl $039ae8
+    rtl
+    inc state
+    stz $07ad
+    jsl $039fd7
+    rtl
+flying:
+    lda #2
+    jmp .loword(label)
+.assert * = $01a691, error, "field label size changed"
+
+.segment "MENU_ARROWS"
+.org $01b7c4
+horizontal = $0d6a
+choicesOnPage = $0d64
+savedChoices = $1100
+arrows:
+    lda page
+    cmp #40
+    bne axis
+    lda $48
+    and #3
+    beq axis
+    and #2
+    beq down
+    lda #8
+    bra translate
+down:
+    lda #4
+translate:
+    sta a:$00
+    lda $48
+    ora a:$00
+    sta $48
+axis:
+    lda page
+    cmp #15
+    beq $01b781
+    cmp #23
+    beq $01b781
+    lda horizontal
+    bpl vertical
+    lda #3
+    bra mask
+vertical:
+    lda #12
+mask:
+    sta $0c
+    lda $48
+    and $0c
+    beq navigate
+    lda #1
+    sta $00
+    jsl arrowTile
+navigate:
+    jsr $ba2a
+    lda page
+    cmp #2
+    bne remember
+    lda #0
+    xba
+    lda choice
+    asl
+    tax
+    rep #$20
+    lda $01bf61,x
+    lsr
+    lsr
+    tay
+    sep #$20
+    lda $0b00,y
+    bpl navigate
+remember:
+    jsl storeArrow
+    lda $47
+    bmi pressed
+    lda $48
+    and $0c
+    bne pressed
+    lda $51
+    and #7
+    bne quiet
+    lda $51
+    and #8
+    bne pressed
+    lda horizontal
+    bpl :+
+    lda #$29
+    bra show
+:   lda #$27
+    bra show
+pressed:
+    lda horizontal
+    bpl :+
+    lda #$2a
+    bra show
+:   lda #$28
+show:
+    sta $00
+    jsl arrowTile
+    jsl sendText
+quiet:
+    rtl
+storeArrow:
+    lda #0
+    xba
+    lda page
+    tay
+    lda choice
+    sta savedChoices,y
+    rtl
+
+; Page 40 also places a marker on the selected enemy.
+enemyMarker:
+    lda page
+    cmp #40
+    beq :+
+    rtl
+:   lda #0
+    xba
+    lda choice
+    sta $10
+    lda $48
+    and #12
+    beq :+
+    lda $0d65
+    jsl markerPosition
+    rep #$20
+    .a16
+    lda #0
+    sta text,x
+    sep #$20
+    .a8
+:   lda choice
+    sta $0d65
+    lda $10
+    jsl markerPosition
+    rep #$20
+    .a16
+    lda $51
+    and #8
+    beq :+
+    lda #$2970
+    bra :++
+:   lda #$2971
+:   sta text,x
+    sep #$20
+    .a8
+    rtl
+markerPosition:
+    xba
+    lda #0
+    xba
+    asl
+    tax
+    rep #$20
+    lda f:positions,x
+    tax
+    sep #$20
+    rtl
+positions:
+    .word $028c,$02d4,$031e,$02e8,$02b2
+    stz $0ea5
+    lda $0ea0
+    cmp #2
+    beq two
+    cmp #3
+    beq three
+    cmp #4
+    beq four
+    rtl
+two:
+    lda $0e20
+    bne offset4
+    beq offset3
+three:
+    lda $0e20
+    bne offset2
+    beq offset1
+four:
+    inc $0ea5
+offset4:
+    inc $0ea5
+offset3:
+    inc $0ea5
+offset2:
+    inc $0ea5
+offset1:
+    inc $0ea5
+    rtl
+
+; $02:E232 records contain a count followed by a word offset in bytes.
+arrowTile:
+    lda #0
+    xba
+    lda page
+    cmp #51
+    beq checkCount
+    asl
+    clc
+    adc page
+    tax
+    lda $02e232,x
+    bmi countRows
+setCount:
+    sta choicesOnPage
+checkCount:
+    beq noArrow
+    lda choice
+    sta $10
+
+    inx
+    phx
+    lda #0
+    xba
+    lda $10
+    asl
+    tax
+    lda horizontal
+    bpl :+
+    rep #$20
+    lda $01bf79,x
+    bra :++
+:   rep #$20
+    lda $01bf61,x
+:   sta $04
+    plx
+    .a16
+    lda $02e232,x
+    clc
+    adc $04
+    tax
+    lda #0
+    sep #$20
+    .a8
+    lda $00
+    sta text,x
+    cmp #1
+    beq :+
+    lda #$29
+    bne :++
+:   lda #$28
+:   sta text+1,x
+noArrow:
+    rtl
+countRows:
+    lda page
+    cmp #2
+    beq members
+    cmp #11
+    beq items
+    cmp #20
+    beq members
+    cmp #38
+    beq groupRows
+    cmp #40
+    beq enemies
+    cmp #19
+    beq moves
+    cmp #45
+    beq moves
+    bra setCount
+members:
+    lda partySize
+    bra setCount
+items:
+    lda $01b3
+    jmp .loword(setCount)
+groupRows:
+    lda #0
+    xba
+    lda $0d63
+    phx
+    tax
+    lda f:ends,x
+    sta $0f
+    plx
+    lda partySize
+    cmp $0f
+    bcs fullGroup
+    stz $0e
+    lda partySize
+    cmp #4
+    bcc remainder
+    cmp #7
+    bcc :+
+    lda #6
+    bra :++
+:   lda #3
+:   sta $0e
+remainder:
+    lda partySize
+    sec
+    sbc $0e
+    and #3
+    jmp .loword(setCount)
+fullGroup:
+    lda #3
+    jmp .loword(setCount)
+enemies:
+    lda $0ea0
+    jmp .loword(setCount)
+moves:
+    lda $0c34
+    jmp .loword(setCount)
+ends:
+    .byte 3,6,9
+restoreArrow:
+    lda #0
+    xba
+    lda page
+    tay
+    lda savedChoices,y
+    bpl restored
+    and #$7f
+    sta savedChoices,y
+    sta choice
+    lda page
+    cmp #23
+    beq restored
+fixArrow:
+    lda #$27
+    sta $00
+    jsl arrowTile
+restored:
+    rtl
+    .word $0206,$0186,$0106
+.macro movementSound directions
+    lda $48
+    and #directions
+    beq :+
+    lda #1
+    jsl $0485b6
+:   rtl
+.endmacro
+    movementSound 12
+    movementSound 3
+.assert * = $01ba2a, error, "menu arrow size changed"
 .endscope

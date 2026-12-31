@@ -52,7 +52,8 @@ footer button,#sound{padding:0 12px;min-height:36px;background:transparent}
 <button data-bit="16"><kbd>Z</kbd>Confirm</button><button data-bit="32"><kbd>X</kbd>Back</button>
 <button data-bit="128"><kbd>F</kbd><span id="flightLabel">Fly</span></button><button data-bit="1024"><kbd>Shift</kbd>Boost</button>
 <button data-bit="64"><kbd>C</kbd>Cards</button><button data-bit="256"><kbd>A</kbd><span id="partyLabel">Stats</span></button>
-<button data-bit="512"><kbd>R</kbd>Escape</button><button id="pause">Pause</button>
+<button data-bit="512"><kbd>R</kbd>Escape</button><button data-bit="2048"><kbd>M</kbd>Menu</button>
+<button id="pause" style="grid-column:1/-1">Pause</button>
 </div>
 <p id="hint"></p>
 <div id="storage">
@@ -68,7 +69,7 @@ const bytes=Uint8Array.from(atob('FIELD_WASM_BASE64'),c=>c.charCodeAt(0));
 const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d',{alpha:false});
 const el=id=>document.getElementById(id);
 const keys={ArrowUp:1,ArrowDown:2,ArrowLeft:4,ArrowRight:8,KeyZ:16,Space:16,Enter:16,
-  KeyX:32,Backspace:32,KeyC:64,KeyF:128,KeyA:256,KeyR:512,ShiftLeft:1024,ShiftRight:1024};
+  KeyX:32,Backspace:32,KeyC:64,KeyM:2048,KeyF:128,KeyA:256,KeyR:512,ShiftLeft:1024,ShiftRight:1024};
 const buttons=[...document.querySelectorAll('[data-bit]')], inputs=new Map();
 let api, held=0, pressed=0, released=0, paused=false, last=0, credit=0, place=-1;
 let audio, muted=false, nextAudioTime=0;
@@ -275,7 +276,9 @@ function frame(now){
     credit+=last?Math.min(now-last,100):0;last=now;
     let changed=false;
     while(credit>=1000/60){
-      if(!api.field_step(held,pressed,released))return fail(Error('Field update failed. Reload the page to restart.'));
+      const result=api.field_step(held,pressed,released);
+      if(result>1){el('slot').value=String(result-2);useSlot(true)}
+      if(!result)return fail(Error('Field update failed. Reload the page to restart.'));
       playBlock();
       credit-=1000/60;pressed=released=0;changed=true;
     }

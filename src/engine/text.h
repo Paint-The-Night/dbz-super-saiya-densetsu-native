@@ -40,14 +40,23 @@ void draw_story_frame(TextPage *page, bool preserveInterior);
 enum { MENU_WINDOWS = 80, MENU_LAYOUTS = 49 };
 typedef struct { uint8_t x, y, width, height; bool variable; } MenuWindow;
 typedef struct { uint8_t count, windows[4]; } MenuLayout;
+typedef struct { uint8_t x, y, count; bool variable; } MenuCursor;
+extern const MenuCursor menu_cursors[MENU_WINDOWS];
+enum {
+  WALK_WINDOW = 0, FIELD_WINDOW = 1, ORDER_WINDOW = 2, ORDER_CONFIRM_WINDOW = 4,
+  SPEED_WINDOW = 5, SAVE_WINDOW = 6, FLY_WINDOW = 10, TECHNIQUE_WINDOW = 19,
+  SETTINGS_WINDOW = 36, SLOT_WINDOW = 64
+};
+bool draw_menu_cursor(TextPage *page, unsigned window, unsigned choice, bool blink);
 extern const MenuWindow menu_windows[MENU_WINDOWS];
 extern const MenuLayout menu_layouts[MENU_LAYOUTS];
 typedef enum {
-  LAYOUT_STATS = 8, LAYOUT_REORDER = 9, LAYOUT_ORDER_CONFIRM = 10,
-  LAYOUT_SPEED = 11, LAYOUT_FIGHTER = 12, LAYOUT_SETTINGS = 21,
-  LAYOUT_TECHNIQUES = 29, LAYOUT_CARD_EFFECT = 38
+  LAYOUT_FIELD = 3, LAYOUT_STATS = 8, LAYOUT_REORDER = 9, LAYOUT_SPEED = 10,
+  LAYOUT_SAVE = 11, LAYOUT_FIGHTER = 12, LAYOUT_ORDER_CONFIRM = 14, LAYOUT_SETTINGS = 21,
+  LAYOUT_TECHNIQUES = 29, LAYOUT_CARD_EFFECT = 38, LAYOUT_SAVE_SLOTS = 43
 } MenuLayoutId;
 /* Variable windows take one two-tile row per visible party member or card. */
+bool draw_menu_window(TextPage *page, unsigned window, unsigned rows);
 bool draw_menu_layout(TextPage *page, unsigned layout, unsigned rows);
 bool draw_window(TextPage *page, unsigned left, unsigned top, unsigned width, unsigned height,
                  bool preserveInterior);

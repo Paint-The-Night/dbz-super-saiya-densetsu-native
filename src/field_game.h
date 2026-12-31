@@ -58,7 +58,8 @@ typedef struct {
 typedef struct {
   enum { PROMPT_CLOSED, BATTLE_OPTIONS, FIGHT_MODE, PICK_FIGHTER, PICK_CARD,
          CARD_EFFECT, PICK_TECHNIQUE, PICK_TARGET, SLIDE_HAND, BATTLE_MENU, VIEW_STATS, FIGHTER_STATS,
-         SET_ORDER, CONFIRM_ORDER, SET_SPEED } step, next;
+         SET_ORDER, CONFIRM_ORDER, SET_SPEED, FIELD_COMMANDS, FIELD_SETTINGS, VIEW_HAND,
+         CONFIRM_SAVE, CHOOSE_SAVE_SLOT } step, next;
   unsigned age, cursor, delay, card, actor, slideStart, slideEnd;
   unsigned moveDelay, cursorTick;
   uint8_t order[ALLY_SLOTS], chosen;
@@ -179,6 +180,8 @@ typedef struct {
   BubblesEffect bubbles;
   Scouter scouter;
   uint8_t messageSpeed;
+  bool fieldMenu;
+  unsigned saveRequest; /* Selected slot plus one, for the host to handle this frame. */
   struct {
     enum { BAG_CLOSED, BAG_BROWSE, BAG_RADAR, BAG_TAIL, BAG_BUBBLES, BAG_SCOUTER, BAG_TARGET, BAG_PARTY, BAG_SHENRON,
            BAG_WISH, BAG_WISH_TARGET, BAG_WISHING, BAG_ENEMY, BAG_PICCOLO,
@@ -226,7 +229,7 @@ bool load_field(FieldGame *game, const Battery *battery, unsigned slot);
 bool load_saved_map(FieldGame *game, Arrival start);
 typedef struct {
   Facing direction;
-  bool interact, leave, toggleFlight, inspectEnemies, autoFight, escape, cards; /* A doubles as Stats in the field. */
+  bool interact, leave, toggleFlight, inspectEnemies, autoFight, escape, cards, menu; /* A doubles as Stats in the field. */
   FlightInput flight;
   unsigned directions;
 } FieldControls;

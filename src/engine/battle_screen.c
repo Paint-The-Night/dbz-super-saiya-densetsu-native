@@ -426,9 +426,32 @@ static bool status_number(TextPage *page, unsigned x, unsigned y, unsigned value
   return write_card_name(page,x,y,amount_text(digits,value));
 }
 
+/* $02:DD6E reuses tile E5 in both middle positions of the bottom edge. */
+const uint16_t field_card_back[6][4] = {
+  {0x38d0,0x38d1,0x38d2,0x38d3}, {0x38d4,0x34d5,0x34d6,0x38d7},
+  {0x38d8,0x34d9,0x34da,0x38db}, {0x38dc,0x34dd,0x34de,0x38df},
+  {0x38e0,0x34e1,0x34e2,0x38e3}, {0x38e4,0x38e5,0x38e5,0x38e7}
+};
+
+/* $01:904B starts with all five backs. A countdown from 16 through
+ * zero expires on the seventeenth update, revealing one more card. */
+bool field_hand_tiles(TextPage *page, const PlayerHand *hand, unsigned age) {
+  if(!page || !hand || hand->count > HAND_SIZE) return false;
+  for(unsigned i = 0; i < hand->count; i++) {
+    uint16_t tiles[6][4];
+    if(i >= age/HAND_REVEAL_INTERVAL) memcpy(tiles,field_card_back,sizeof tiles);
+    else if(!battle_card_tiles(tiles,hand->cards[i])) return false;
+    for(unsigned y = 0; y < 6; y++)
+      memcpy(&page->tiles[23+y][10+4*i],tiles[y],sizeof tiles[y]);
+  }
+  return true;
+}
+
+const char *const menu_questions[2] = {"これで いいですか？","セーブしますか？"};
+
 /* $02:DA16 indexes rectangular text blocks. Dimensions are stored
  * minus one and the destination is a byte offset into a 32-wide map. */
-unsigned encode_battle_labels(uint8_t out[31], BattleLabels labels) {
+unsigned encode_battle_labels(uint8_t out[MENU_LABEL_BYTES], BattleLabels labels) {
   static const struct {
     uint8_t x, y, width, height;
     const char *text;
@@ -438,7 +461,11 @@ unsigned encode_battle_labels(uint8_t out[31], BattleLabels labels) {
     [MENU_LABELS] = {12,23,5,3,"のうりょくならびかえスピード "},
     [SPEED_LABELS] = {19,23,9,3,"メッセージスピードはやい   おそい１ ２ ３ ４ ５"},
     [ORDER_LABELS] = {25,25,3,3,"はい    いいえ"},
-    [LOCKED_LABELS] = {4,23,4,3,"たたかうカード メニュー"}
+    [LOCKED_LABELS] = {4,23,4,3,"たたかうカード メニュー"},
+    [WALK_LABELS] = {4,19,4,5,"はなす しらべるひこう カード メニュー"},
+    [FIELD_LABELS] = {12,19,6,5,"バトルカードのうりょく ならびかえ スピード  セーブ   "},
+    [FLY_LABELS] = {4,23,5,3,"ちゃくりくカード  メニュー "},
+    [SLOT_LABELS] = {19,19,6,5,"なんばんに セーブする？  ０１    ０２    ０３  "}
   };
   if((unsigned)labels >= sizeof blocks/sizeof *blocks) return 0;
   unsigned dest = 2*(32*blocks[labels].y+blocks[labels].x);
@@ -447,13 +474,13 @@ unsigned encode_battle_labels(uint8_t out[31], BattleLabels labels) {
   out[2] = dest;
   out[3] = dest>>8;
   TextSpan text;
-  if(!encode_name(&text,out+4,27,blocks[labels].text) ||
+  if(!encode_name(&text,out+4,MENU_LABEL_BYTES-4,blocks[labels].text) ||
      text.size != blocks[labels].height*blocks[labels].width) return 0;
   return 4+text.size;
 }
 
 bool draw_battle_labels(TextPage *page, BattleLabels labels) {
-  uint8_t block[31];
+  uint8_t block[MENU_LABEL_BYTES];
   if(!encode_battle_labels(block,labels)) return false;
   unsigned dest = (block[2]+256*block[3])/2;
   unsigned width = block[0]+1;

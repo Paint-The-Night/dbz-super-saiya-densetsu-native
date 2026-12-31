@@ -53,6 +53,7 @@ build-field/dbz-field
 | --- | --- |
 | Arrows | Walk, steer or change battle selection |
 | Z, Space or Enter | Enter, talk, advance text, confirm or step through combat |
+| M | Open or close the field command menu |
 | C | Open or close the support-card inventory |
 | F | Take off or land on clear ground, or hold at the main battle menu to inspect enemies |
 | Shift | Speed up during flight |
@@ -71,11 +72,20 @@ the three slots in `Paint-The-Night/dbz-field/field-v1.sav` under the SDL
 preferences directory (normally `~/.local/share`). These are standalone
 player saves. Keep them separate from emulator battery files.
 
-On the map, press A or tap Stats to inspect the party without starting a
-battle. Use the arrows to select a fighter and press Z for details.
-Up and Down show the Ki cost for each technique. X returns to the grid.
-Press A again to resume play. This shortcut opens the original status
-pages directly. The full field command menu is still being reconstructed.
+Press **M** on the map or tap **Menu**. Use the arrows to move, Z to
+confirm and X to go back. On foot, the choices are Talk, Search, Fly,
+Cards and Menu. In flight, they are Land, Cards and Menu. Select the
+last row (メニュー) to reach these commands.
+
+| Command | Action |
+| --- | --- |
+| バトルカード | Reveal your five battle cards without playing them. |
+| のうりょく | Inspect the party. Press Z on a fighter and use Up and Down to see technique costs. |
+| ならびかえ | Choose the new party order and confirm it with はい. |
+| スピード | Pick a message speed from 1 to 5 with Left and Right. |
+| セーブ | Outdoors, choose はい, select a slot and press Z. Linux replaces that slot. The browser asks before replacing an existing save. |
+
+A still opens Stats directly from the map. Press it again to resume.
 
 Press Z to skip the cloud flight, start at the title screen and advance
 each of the three opening pages. Leave the title idle for about 8.5 seconds
@@ -791,7 +801,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**749,655 bytes come from source.** The build copies 298,921 bytes from
+**751,387 bytes come from source.** The build copies 297,189 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

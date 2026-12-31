@@ -52,12 +52,16 @@ bool pack_messages(Section out[MESSAGE_SECTIONS]) {
   }
   out[0] = (Section){0x30000, sizeof dialogue, dialogue};
   out[1] = (Section){0x38f16, sizeof menus, menus};
-  static uint8_t windows[4*MENU_WINDOWS], layouts[2*MENU_LAYOUTS+0x77];
+  static uint8_t windows[7*MENU_WINDOWS], layouts[2*MENU_LAYOUTS+0x77];
   for(unsigned i = 0; i < MENU_WINDOWS; i++) {
     const MenuWindow *w = &menu_windows[i];
     windows[4*i] = w->width;
     windows[4*i+1] = w->height | (w->variable ? 128 : 0);
     word(windows+4*i+2,2*(TEXT_COLUMNS*w->y+w->x));
+    const MenuCursor *cursor = &menu_cursors[i];
+    uint8_t *record = windows+4*MENU_WINDOWS+3*i;
+    record[0] = cursor->count | (cursor->variable ? 128 : 0);
+    word(record+1,2*(TEXT_COLUMNS*cursor->y+cursor->x));
   }
   unsigned layoutSize = 2*MENU_LAYOUTS;
   for(unsigned i = 0; i < MENU_LAYOUTS; i++) {

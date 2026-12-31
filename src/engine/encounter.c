@@ -1,6 +1,7 @@
 #include "roster.h"
 #include "growth.h"
 #include "encounter.h"
+#include <string.h>
 
 /* Seven points exhaust the command. The low two bits are sampled
  * without a draw. A second action competes for initiative again. */
@@ -77,23 +78,39 @@ static CommandHero hero_commands(const Encounter *b, const Hero *hero) {
   };
 }
 
+static bool party_destinations(const Hero heroes[ALLY_SLOTS], const uint8_t order[ALLY_SLOTS],
+                               unsigned destinations[ALLY_SLOTS]) {
+  unsigned count = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) destinations[i] = ALLY_SLOTS;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(!heroes[i].active) continue;
+    unsigned from = order[count++];
+    if(from >= ALLY_SLOTS || !heroes[from].active || destinations[from] != ALLY_SLOTS) return false;
+    destinations[from] = i;
+  }
+  return true;
+}
+
+bool reorder_field_party(FieldParty *party, const uint8_t order[ALLY_SLOTS]) {
+  unsigned destinations[ALLY_SLOTS];
+  if(!party_destinations(party->heroes,order,destinations)) return false;
+  Hero before[ALLY_SLOTS];
+  memcpy(before,party->heroes,sizeof before);
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(destinations[i] != ALLY_SLOTS) party->heroes[destinations[i]] = before[i];
+  return true;
+}
+
 /* $01:93E8 builds a separate list and $01:9430 commits it. In the
  * portable battle, per-fighter state lives in several parallel arrays. */
 bool reorder_party(Encounter *b, FieldParty *party, const uint8_t order[ALLY_SLOTS]) {
   if(b->phase != ENTER_COMMANDS || b->menu.step != CHOOSE_HERO) return false;
-  unsigned destinations[ALLY_SLOTS], count = 0;
-  bool used[ALLY_SLOTS] = {0};
-  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-    if(!b->heroes[i].active) continue;
-    unsigned from = order[count++];
-    if(from >= ALLY_SLOTS || !b->heroes[from].active || used[from]) return false;
-    destinations[from] = i;
-    used[from] = true;
-  }
+  unsigned destinations[ALLY_SLOTS];
+  if(!party_destinations(b->heroes,order,destinations)) return false;
   Encounter old = *b;
   FieldParty field = *party;
   for(unsigned from = 0; from < ALLY_SLOTS; from++) {
-    if(!used[from]) continue;
+    if(destinations[from] == ALLY_SLOTS) continue;
     unsigned to = destinations[from];
     b->heroes[to] = old.heroes[from];
     party->heroes[to] = field.heroes[from];

@@ -188,6 +188,7 @@ typedef struct {
 } FieldParty;
 
 /* Each destination names a source slot. Only active slots participate. */
+bool reorder_field_party(FieldParty *party, const uint8_t order[ALLY_SLOTS]);
 bool reorder_party(Encounter *battle, FieldParty *party, const uint8_t order[ALLY_SLOTS]);
 
 /* Earth event 2 is the level-triggered alternative to walking into Raditz. */

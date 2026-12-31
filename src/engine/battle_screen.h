@@ -39,8 +39,15 @@ bool draw_arrival_window(uint8_t screen[][256][3], const TextFont *font,
                          const EncounterArrival *arrival);
 /* The caller supplies the window so the tile contents can also be
  * compared against the standalone cartridge drawing routine. */
-typedef enum { MAIN_LABELS, FIGHT_LABELS, MENU_LABELS, SPEED_LABELS, ORDER_LABELS, LOCKED_LABELS } BattleLabels;
-unsigned encode_battle_labels(uint8_t out[31], BattleLabels labels);
+typedef enum { MAIN_LABELS, FIGHT_LABELS, MENU_LABELS, SPEED_LABELS, ORDER_LABELS, LOCKED_LABELS,
+               WALK_LABELS, FIELD_LABELS, FLY_LABELS, SLOT_LABELS } BattleLabels;
+enum { MENU_LABEL_BYTES = 34 };
+/* One final interval elapses after the fifth face before dismissal. */
+enum { HAND_REVEAL_INTERVAL = 17, HAND_REVEAL_TICKS = HAND_REVEAL_INTERVAL*(HAND_SIZE+1) };
+extern const uint16_t field_card_back[6][4];
+bool field_hand_tiles(TextPage *page, const PlayerHand *hand, unsigned age);
+extern const char *const menu_questions[2];
+unsigned encode_battle_labels(uint8_t out[MENU_LABEL_BYTES], BattleLabels labels);
 bool draw_battle_labels(TextPage *page, BattleLabels labels);
 extern const char *const status_labels[4];
 /* Field and battle pages share the layout. Only a live encounter

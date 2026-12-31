@@ -73,7 +73,7 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
   if(!game || !battery || slot >= SAVE_SLOTS || game->building >= 0 || game->opening || game->ending ||
      (game->returnFrame && game->returnFrame < MAP_RETURN_FRAMES) ||
      game->event.active || game->chapter.active || game->talk.visible || game->pursuit.active ||
-     game->battle.prompt.step == VIEW_STATS || game->battle.prompt.step == FIGHTER_STATS ||
+     game->fieldMenu || game->battle.prompt.step == VIEW_STATS || game->battle.prompt.step == FIGHTER_STATS ||
      game->bag.mode != BAG_CLOSED || game->field.animating || game->boulder.phase >= BOULDER_HIT ||
      game->battle.encounter.phase != NO_BATTLE) return false;
   const FieldBattle *battle = &game->battle;

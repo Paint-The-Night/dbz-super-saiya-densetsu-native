@@ -1232,10 +1232,12 @@ static bool step_field_event(FieldGame *game) {
   }
 }
 
-static bool talk_nearby(FieldGame *game) {
+typedef enum { INTERACT_NEARBY, TALK_ONLY, SEARCH_ONLY } FieldAction;
+
+static bool talk_nearby(FieldGame *game, FieldAction action) {
   PlayerMotion *p = &game->field.player;
   InteractionQuery query = {.position=p->position,.facing=p->facing,.map=game->objects.map};
-  if(game->building < 0 && find_search_object(&query, game->objects.objects) != WORLD_SLOTS) {
+  if(action != TALK_ONLY && game->building < 0 && find_search_object(&query, game->objects.objects) != WORLD_SLOTS) {
     DialogueState state = {.inventory=&game->inventory, .flags=game->flags,
                            .balance=game->balance, .map=game->objects.map};
     unsigned script = search_scenery(&state, &game->book, &query, game->objects.objects,
@@ -1252,7 +1254,7 @@ static bool talk_nearby(FieldGame *game) {
       talk->inserts[2] = (TextSpan){talk->digits,training_digits(talk->digits, state.quantity)};
     return show_page(game);
   }
-  if(!p->flying && (game->building < 0 || game->building == 40 || game->building == 59)) {
+  if(action != TALK_ONLY && !p->flying && (game->building < 0 || game->building == 40 || game->building == 59)) {
     SearchResult terrain = search_terrain(&query, game->field.surface, game->building, game->flags);
     if(terrain.event == 19 || (terrain.event >= 30 && terrain.event <= 32))
       return start_event(game, terrain.event);
@@ -1261,6 +1263,7 @@ static bool talk_nearby(FieldGame *game) {
       return show_page(game);
     }
   }
+  if(action == SEARCH_ONLY) return true;
   TalkResult reply;
   TalkContext context = {.leaderHp=game->battle.party.heroes[0].hp};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
@@ -1903,11 +1906,11 @@ static bool picked_slot(const BattlePrompt *p, unsigned slot) {
   return false;
 }
 
-static unsigned next_member(const Encounter *battle, const BattlePrompt *p, unsigned slot,
+static unsigned next_member(const Hero *heroes, const BattlePrompt *p, unsigned slot,
                             bool backwards) {
   for(unsigned j = 0; j < ALLY_SLOTS; j++) {
     slot = (slot+(backwards ? ALLY_SLOTS-1 : 1))%ALLY_SLOTS;
-    if(battle->heroes[slot].active && !picked_slot(p,slot)) return slot;
+    if(heroes[slot].active && !picked_slot(p,slot)) return slot;
   }
   return ALLY_SLOTS;
 }
@@ -1918,6 +1921,11 @@ StatusParty status_party(const FieldBattle *b) {
   return (StatusParty){b->party.heroes,battle_rules(&b->rules),NULL};
 }
 
+static void close_field_menu(FieldGame *game) {
+  game->fieldMenu = false;
+  game->battle.prompt = (BattlePrompt){0};
+}
+
 static bool step_stats(FieldGame *game, const FieldControls *key, bool moved) {
   BattlePrompt *p = &game->battle.prompt;
   StatusParty party = status_party(&game->battle);
@@ -1926,14 +1934,17 @@ static bool step_stats(FieldGame *game, const FieldControls *key, bool moved) {
   if(key->leave || close) {
     game->soundCue = party.battle ? CUE_CONFIRM : CUE_RESCUE;
     if(!close && p->step == FIGHTER_STATS) *p = (BattlePrompt){.step=VIEW_STATS,.cursor=p->actor};
-    else *p = (BattlePrompt){.step=party.battle ? BATTLE_MENU : PROMPT_CLOSED};
+    else if(game->fieldMenu && !close) *p = (BattlePrompt){.step=FIELD_SETTINGS,.cursor=1};
+    else if(party.battle) *p = (BattlePrompt){.step=BATTLE_MENU};
+    else close_field_menu(game);
     return true;
   }
   if(key->interact) {
     if(p->step == VIEW_STATS) {
       if(!party.heroes[p->cursor].active) return true;
       *p = (BattlePrompt){.step=FIGHTER_STATS,.actor=p->cursor};
-    } else *p = (BattlePrompt){.step=party.battle ? BATTLE_MENU : PROMPT_CLOSED};
+    } else if(party.battle) *p = (BattlePrompt){.step=BATTLE_MENU};
+    else close_field_menu(game);
     game->soundCue = CUE_CONFIRM;
     return true;
   }
@@ -1959,6 +1970,8 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
   bool moved = key->direction != FACE_NONE && key->direction != b->held;
   b->held = key->direction;
   if(p->step == VIEW_STATS || p->step == FIGHTER_STATS) return step_stats(game,key,moved);
+  p->age++;
+  const Hero *heroes = status_party(b).heroes;
   if(key->leave) {
     if(p->step == BATTLE_MENU) *p = (BattlePrompt){.step=BATTLE_OPTIONS,.cursor=3};
     else if(p->step == SET_ORDER && p->chosen) p->cursor = p->order[--p->chosen];
@@ -1969,7 +1982,8 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
       p->chosen = p->chosen > 1 ? p->chosen-2 : 0;
     } else {
       unsigned choice = p->step == SET_SPEED ? 2 : p->step == SET_ORDER ? 1 : 0;
-      *p = (BattlePrompt){.step=BATTLE_MENU,.cursor=choice};
+      *p = game->fieldMenu ? (BattlePrompt){.step=FIELD_SETTINGS,.cursor=choice+1}
+                           : (BattlePrompt){.step=BATTLE_MENU,.cursor=choice};
     }
     return true;
   }
@@ -1977,7 +1991,7 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
   bool backwards = key->direction == (horizontal ? FACE_LEFT : FACE_UP);
   if(moved && (backwards || key->direction == (horizontal ? FACE_RIGHT : FACE_DOWN))) {
     if(p->step == SET_ORDER)
-      p->cursor = next_member(&b->encounter,p,p->cursor,backwards);
+      p->cursor = next_member(heroes,p,p->cursor,backwards);
     else {
       unsigned count = horizontal ? 5 : p->step == BATTLE_MENU ? 3 : 2;
       p->cursor = (p->cursor+(backwards ? count-1 : 1))%count;
@@ -1990,16 +2004,17 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
     if(p->cursor == 2) *p = (BattlePrompt){.step=SET_SPEED,.cursor=game->messageSpeed};
     else {
       *p = (BattlePrompt){.step=p->cursor ? SET_ORDER : VIEW_STATS};
-      p->cursor = next_member(&b->encounter,p,ALLY_SLOTS-1,false);
+      p->cursor = next_member(heroes,p,ALLY_SLOTS-1,false);
     }
   } else if(p->step == SET_SPEED) {
     game->messageSpeed = p->cursor;
-    *p = (BattlePrompt){.step=BATTLE_MENU,.cursor=2};
+    if(game->fieldMenu) close_field_menu(game);
+    else *p = (BattlePrompt){.step=BATTLE_MENU,.cursor=2};
   } else if(p->step == SET_ORDER) {
     p->order[p->chosen++] = p->cursor;
-    p->cursor = next_member(&b->encounter,p,p->cursor,false);
+    p->cursor = next_member(heroes,p,p->cursor,false);
     /* The final remaining fighter is appended automatically. */
-    if(p->cursor < ALLY_SLOTS && next_member(&b->encounter,p,p->cursor,false) == p->cursor) {
+    if(p->cursor < ALLY_SLOTS && next_member(heroes,p,p->cursor,false) == p->cursor) {
       p->order[p->chosen++] = p->cursor;
       p->cursor = ALLY_SLOTS;
     }
@@ -2009,11 +2024,103 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
     }
   } else if(p->cursor) {
     *p = (BattlePrompt){.step=SET_ORDER};
-    p->cursor = next_member(&b->encounter,p,ALLY_SLOTS-1,false);
+    p->cursor = next_member(heroes,p,ALLY_SLOTS-1,false);
   } else {
+    if(game->fieldMenu) {
+      if(!reorder_field_party(&b->party,p->order)) return false;
+      close_field_menu(game);
+      return true;
+    }
     if(!reorder_party(&b->encounter,&b->party,p->order)) return false;
     b->canUndo = false;
     *p = (BattlePrompt){.step=BATTLE_MENU,.cursor=1};
+  }
+  return true;
+}
+
+static bool flight_allowed(const FieldGame *game) {
+  unsigned map = game->objects.map;
+  bool cave = map == 2 || map == 10 || (map >= 12 && map <= 15) ||
+              map == 19 || (map >= 34 && map <= 41);
+  return game->building < 0 && !cave;
+}
+
+/* $01:8908 and $01:8F4B. The flying menu starts at Land and shares
+ * the last two commands with the walking menu. */
+static bool field_commands(FieldGame *game, const FieldControls *key) {
+  FieldBattle *b = &game->battle;
+  BattlePrompt *p = &b->prompt;
+  bool flying = game->field.player.flying;
+  if(key->menu) {
+    close_field_menu(game);
+    return true;
+  }
+  if(p->step == VIEW_STATS || p->step == FIGHTER_STATS || p->step == SET_ORDER ||
+     p->step == CONFIRM_ORDER || p->step == SET_SPEED) return battle_settings(game,key);
+  p->age++;
+  if(p->step == VIEW_HAND && p->age <= HAND_REVEAL_TICKS) return true;
+  bool moved = b->held != key->direction;
+  b->held = key->direction;
+  if(key->leave) {
+    game->soundCue = CUE_RESCUE;
+    switch(p->step) {
+      case FIELD_SETTINGS: *p = (BattlePrompt){.step=FIELD_COMMANDS,.cursor=flying ? 2 : 4}; break;
+      case VIEW_HAND: *p = (BattlePrompt){.step=FIELD_SETTINGS}; break;
+      case CONFIRM_SAVE: *p = (BattlePrompt){.step=FIELD_SETTINGS,.cursor=4}; break;
+      case CHOOSE_SAVE_SLOT: *p = (BattlePrompt){.step=CONFIRM_SAVE}; break;
+      default: close_field_menu(game); break;
+    }
+    return true;
+  }
+  if(p->step == VIEW_HAND) {
+    if(key->interact) close_field_menu(game);
+    return true;
+  }
+  if(moved && (key->direction == FACE_UP || key->direction == FACE_DOWN)) {
+    unsigned count = p->step == CONFIRM_SAVE ? 2 : p->step == CHOOSE_SAVE_SLOT ? SAVE_SLOTS :
+                     p->step == FIELD_COMMANDS && flying ? 3 : 5;
+    p->cursor = (p->cursor+(key->direction == FACE_UP ? count-1 : 1))%count;
+    game->soundCue = CUE_MOVE;
+  }
+  if(!key->interact) return true;
+  game->soundCue = CUE_CONFIRM;
+  if(p->step == FIELD_COMMANDS) {
+    unsigned action = p->cursor+(flying ? 2 : 0);
+    if(action == 4) {
+      *p = (BattlePrompt){.step=FIELD_SETTINGS};
+    } else if(action == 3) {
+      close_field_menu(game);
+      game->bag.mode = BAG_BROWSE;
+      game->bag.slot = 0;
+      game->bag.held = key->direction;
+    } else if(action == 2) {
+      game->field.animation.pose = game->pose;
+      if(flight_allowed(game) && select_flight(&game->field,&game->objects)) close_field_menu(game);
+      else game->soundCue = CUE_DENIED;
+    } else {
+      close_field_menu(game);
+      return talk_nearby(game,action ? SEARCH_ONLY : TALK_ONLY);
+    }
+  } else if(p->step == FIELD_SETTINGS) {
+    switch(p->cursor) {
+      case 0: *p = (BattlePrompt){.step=VIEW_HAND}; break;
+      case 1: *p = (BattlePrompt){.step=VIEW_STATS}; break;
+      case 2:
+        *p = (BattlePrompt){.step=SET_ORDER};
+        p->cursor = next_member(b->party.heroes,p,ALLY_SLOTS-1,false);
+        break;
+      case 3: *p = (BattlePrompt){.step=SET_SPEED,.cursor=game->messageSpeed}; break;
+      case 4:
+        if(game->building >= 0) game->soundCue = CUE_DENIED;
+        else *p = (BattlePrompt){.step=CONFIRM_SAVE};
+        break;
+    }
+  } else if(p->step == CONFIRM_SAVE) {
+    *p = p->cursor ? (BattlePrompt){.step=FIELD_SETTINGS,.cursor=4}
+                   : (BattlePrompt){.step=CHOOSE_SAVE_SLOT};
+  } else if(p->step == CHOOSE_SAVE_SLOT) {
+    game->saveRequest = 1+p->cursor;
+    close_field_menu(game);
   }
   return true;
 }
@@ -2138,6 +2245,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
   game->soundCue = CUE_SILENT;
+  game->saveRequest = 0;
   if(game->opening) {
     step_opening(game, controls);
     return true;
@@ -2270,8 +2378,16 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   }
   if(!fighting && !field->animating) {
     BattlePrompt *prompt = &game->battle.prompt;
+    if(game->fieldMenu) return field_commands(game,&controls);
     if(prompt->step == VIEW_STATS || prompt->step == FIGHTER_STATS)
       return battle_settings(game,&controls);
+    if(controls.menu) {
+      game->fieldMenu = true;
+      *prompt = (BattlePrompt){.step=FIELD_COMMANDS};
+      game->battle.held = held;
+      game->soundCue = CUE_CONFIRM;
+      return true;
+    }
     /* The same button selects Auto in battle and Stats on the map. */
     if(controls.autoFight) {
       *prompt = (BattlePrompt){.step=VIEW_STATS};
@@ -2288,9 +2404,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   }
   game->tick++;
   unsigned map = game->objects.map;
-  bool inCave = map == 2 || map == 10 || (map >= 12 && map <= 15) ||
-                map == 19 || (map >= 34 && map <= 41);
-  if(!field->animating && controls.toggleFlight && game->building < 0 && !inCave) {
+
+  if(!field->animating && controls.toggleFlight && flight_allowed(game)) {
     field->animation.pose = game->pose;
     select_flight(field, &game->objects);
   }
@@ -2442,5 +2557,5 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     if(!building_arrival(&start, contact.target, facing, false)) return false;
     return arrive(game, start, contact.target);
   }
-  return talk_nearby(game);
+  return talk_nearby(game,INTERACT_NEARBY);
 }

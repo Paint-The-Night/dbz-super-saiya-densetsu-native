@@ -2755,6 +2755,10 @@ static void test_cave_player(void) {
     for(unsigned i = 0; i < 3; i++) {
       player->position = chests[i];
       player->facing = FACE_UP;
+      if(entrance) {
+        CHECK(step_field_game(&game,(FieldControls){.menu=true,.direction=FACE_NONE}));
+        CHECK(step_field_game(&game,(FieldControls){.direction=FACE_DOWN}));
+      }
       CHECK(step_field_game(&game, talk) && game.talk.visible);
       CHECK(game.talk.cursor.script == (entrance ? 6u : 56u));
       CHECK(game.talk.searched->kind == 16 && render_field_game(&game, screen));
@@ -2849,6 +2853,7 @@ static void test_field_player(void) {
     if(!visit) check_screen(&game, "a77471f8f0d22912363f97d5d76681c2f99156d3374fc3e04b4c8ad4cff5f699");
     for(unsigned i = 0; i < 41; i++)
       CHECK(step_field_game(&game, (FieldControls){.direction=i < 9 ? FACE_LEFT : FACE_UP}));
+    if(visit) CHECK(step_field_game(&game,(FieldControls){.menu=true,.direction=FACE_NONE}));
     CHECK(step_field_game(&game, talk));
     CHECK(game.talk.visible && game.talk.cursor.script == (visit ? 21u : 19u));
     if(!visit) check_screen(&game, "9311b5aeb5b87e3d6294960cc570c839df7bfbe5e29bb129c2e35ca5d474e3fd");
@@ -3222,6 +3227,75 @@ static void test_flight_card(void) {
   game.inventory = (SupportInventory){.count=1,.cards={{CARD_FLIGHT,CARD_FIELD}}};
   CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
   CHECK(game.bag.mode == BAG_BROWSE && !game.event.active && game.inventory.count == 1);
+}
+
+static void test_field_commands(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls menu = {.direction=FACE_NONE,.menu=true};
+  FieldControls ok = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  FieldControls down = {.direction=FACE_DOWN}, up = {.direction=FACE_UP};
+  FieldControls idle = {.direction=FACE_NONE}, right = {.direction=FACE_RIGHT};
+  Battery battery = {0};
+  CHECK(start_field_game(&game));
+  BattlePrompt *p = &game.battle.prompt;
+  FieldParty *party = &game.battle.party;
+  PlayerHand hand = party->hand;
+  CHECK(step_field_game(&game,menu) && game.fieldMenu && p->step == FIELD_COMMANDS);
+  CHECK(render_field_game(&game,screen));
+  CHECK(!save_field(&game,&battery,0));
+  CHECK(step_field_game(&game,up) && p->cursor == 4);
+  CHECK(step_field_game(&game,ok) && p->step == FIELD_SETTINGS);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,ok) && p->step == VIEW_HAND);
+  CHECK(render_field_game(&game,screen));
+  for(unsigned i = 0; i < HAND_REVEAL_TICKS; i++)
+    CHECK(step_field_game(&game,i%2 ? back : ok) && p->step == VIEW_HAND);
+  CHECK(render_field_game(&game,screen));
+  CHECK(!memcmp(&hand,&party->hand,sizeof hand));
+  CHECK(step_field_game(&game,back) && p->step == FIELD_SETTINGS);
+  CHECK(step_field_game(&game,down) && step_field_game(&game,ok) && p->step == VIEW_STATS);
+  CHECK(step_field_game(&game,back) && p->step == FIELD_SETTINGS && p->cursor == 1);
+  CHECK(step_field_game(&game,down) && step_field_game(&game,ok) && p->step == SET_ORDER);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,down) && p->cursor == 1);
+  CHECK(step_field_game(&game,ok) && p->step == CONFIRM_ORDER);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && step_field_game(&game,back));
+  CHECK(p->step == FIELD_SETTINGS && p->cursor == 2 && party->heroes[0].type == F_GOKU);
+  CHECK(step_field_game(&game,ok) && step_field_game(&game,down));
+  CHECK(step_field_game(&game,ok) && step_field_game(&game,ok) && !game.fieldMenu);
+  CHECK(party->heroes[0].type == F_PICCOLO && party->heroes[1].type == F_GOKU);
+  CHECK(step_field_game(&game,menu) && step_field_game(&game,up) && step_field_game(&game,ok));
+  CHECK(step_field_game(&game,up) && step_field_game(&game,idle) && step_field_game(&game,up));
+  CHECK(step_field_game(&game,ok) && p->step == SET_SPEED);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,right) && step_field_game(&game,ok) && !game.fieldMenu);
+  CHECK(game.messageSpeed == 3);
+  CHECK(step_field_game(&game,menu) && step_field_game(&game,up) && step_field_game(&game,ok));
+  CHECK(step_field_game(&game,up) && step_field_game(&game,ok) && p->step == CONFIRM_SAVE);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,ok) && p->step == CHOOSE_SAVE_SLOT);
+  CHECK(step_field_game(&game,down) && p->cursor == 1 && !game.saveRequest);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,ok) && !game.fieldMenu && game.saveRequest == 2);
+  CHECK(save_field(&game,&battery,game.saveRequest-1));
+  CHECK(step_field_game(&game,menu) && !game.saveRequest);
+  CHECK(step_field_game(&game,up) && step_field_game(&game,idle) && step_field_game(&game,up));
+  CHECK(step_field_game(&game,ok) && !game.fieldMenu && game.bag.mode == BAG_BROWSE);
+  CHECK(step_field_game(&game,back) && game.bag.mode == BAG_CLOSED);
+  CHECK(start_field_game(&game) && load_field(&game,&battery,1));
+  CHECK(party->heroes[0].type == F_PICCOLO && game.messageSpeed == 3);
+  CHECK(step_field_game(&game,menu) && step_field_game(&game,down));
+  CHECK(step_field_game(&game,idle) && step_field_game(&game,down));
+  CHECK(step_field_game(&game,ok) && !game.fieldMenu && game.field.animating);
+  for(unsigned i = 0; i < 180 && game.field.animating; i++) CHECK(step_field_game(&game,idle));
+  CHECK(game.field.player.flying && step_field_game(&game,menu));
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,up) && p->cursor == 2 && step_field_game(&game,ok));
+  CHECK(p->step == FIELD_SETTINGS && step_field_game(&game,back) && p->cursor == 2);
+  CHECK(step_field_game(&game,menu) && !game.fieldMenu);
 }
 
 static void test_field_stats(void) {
@@ -6928,6 +7002,7 @@ int main(void) {
   test_frog_card();
   test_radar_menu();
   test_flight_card();
+  test_field_commands();
   test_field_stats();
   test_battle_settings();
   test_scouter_menu();
