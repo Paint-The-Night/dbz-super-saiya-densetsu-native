@@ -79,7 +79,8 @@ Cards and Menu. In flight, they are Land, Cards and Menu.
 Choose Cards (カード) with a nonempty inventory. Up and Down scroll through
 up to 24 cards in pages of eight. Press Z for Use (つかう) or Discard
 (すてる). Confirm with はい to remove the card. The Dragon Radar and other
-protected cards display a warning instead. On a short final page, names below
+protected cards display a warning instead. Discarding the last card returns
+to Talk on foot or Land in flight. On a short final page, names below
 the lower border remain visible from the previous page. Only rows inside the
 border can be selected. X returns to Cards in the walking or flying menu.
 C still opens the quick-use screen.
@@ -821,7 +822,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**758,049 bytes come from source.** The build copies 290,527 bytes from
+**758,939 bytes come from source.** The build copies 289,637 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
@@ -875,9 +876,10 @@ Run `ctest --test-dir build -R '^title_equivalence$' --output-on-failure`
 to compare the C player with the cartridge from Continue through field
 commands. The paging route compares every pixel for 1,159 consecutive
 frames, including selection at both ends of a ten-card inventory, scrolling
-onto a short second page and backing out to the map. Two further routes
-check discard and Dragon Radar protection. Those action windows still
-use snapshots because the C player opens them immediately.
+onto a short second page and backing out to the map. Five other routes
+compare every frame while discarding a card, discarding the last card,
+choosing No, trying to discard the Dragon Radar and trying to use King
+Kai’s battle-only card on the map.
 
 The test suite compares the translated routines with the actual original ROM
 instructions across exhaustive and randomized cases. It also verifies that a

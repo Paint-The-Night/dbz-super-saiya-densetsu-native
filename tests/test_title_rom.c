@@ -15,7 +15,8 @@ static Facing movement(unsigned frame) {
   return FACE_NONE;
 }
 
-typedef enum { WALK, CRUISE, BOOST, CHANGE_ALTITUDE, DISCARD_CARD, KEEP_RADAR, PAGE_CARDS } Route;
+typedef enum { WALK, CRUISE, BOOST, CHANGE_ALTITUDE, DISCARD_CARD, KEEP_RADAR, PAGE_CARDS,
+               DROP_LAST, CANCEL_DROP, LOCKED_USE } Route;
 
 static FieldControls inventory_menu(unsigned frame, Route route) {
   FieldControls key = {.direction=FACE_NONE};
@@ -28,7 +29,9 @@ static FieldControls inventory_menu(unsigned frame, Route route) {
     key.leave = frame == 1580 || frame == 1650;
     return key;
   }
-  if(frame == 1360 || (route == KEEP_RADAR && frame == 1380) || frame == 1440) key.direction = FACE_DOWN;
+  if((frame == 1360 && route != DROP_LAST) || (route == KEEP_RADAR && frame == 1380) ||
+     (route != LOCKED_USE && frame == 1440) || (route == CANCEL_DROP && frame == 1510)) key.direction = FACE_DOWN;
+  if(route == CANCEL_DROP || route == LOCKED_USE) key.leave = frame == 1600 || frame == 1660;
   key.interact = frame == 1280 || frame == 1400 || frame == 1480 || frame == 1540;
   return key;
 }
@@ -55,11 +58,14 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   CHECK(start_field_game(&game));
   bool radar = route == KEEP_RADAR;
   bool paging = route == PAGE_CARDS;
-  bool inventory = paging || radar || route == DISCARD_CARD;
+  bool locked = route == LOCKED_USE;
+  bool inventory = paging || radar || locked || route == DISCARD_CARD ||
+                   route == CANCEL_DROP || route == DROP_LAST;
   if(inventory) {
-    game.inventory.count = 10;
+    game.inventory.count = route == DROP_LAST ? 1 : 10;
     for(unsigned i = 0; i < game.inventory.count; i++) {
       unsigned type = i == 2 ? CARD_DRAGON_RADAR : i;
+      if(locked && i == 1) type = CARD_KING_KAI;
       game.inventory.cards[i] = (SupportCard){type,support_attributes[type]};
     }
   }
@@ -79,7 +85,8 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   /* Continue, wrap upward to slot three, inspect its party. The
    * corresponding C inputs follow the visible cartridge updates. */
   WorldPoint at = {0};
-  unsigned last = paging ? 1700 : radar ? 1530 : inventory ? 1610 : altitude ? 1620 : 1339;
+  unsigned last = inventory ? 1610 : altitude ? 1620 : 1339;
+  if(paging || locked || route == CANCEL_DROP) last = 1700;
   for(unsigned frame = 0; frame <= last; frame++) {
     FieldControls command = inventory ? inventory_menu(frame,route) : altitude ? flight_menu(frame) : idle;
     Facing direction = altitude || inventory ? command.direction : movement(frame);
@@ -111,15 +118,24 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
         if(frame == 1610) CHECK(game.fieldMenu && game.battle.prompt.cursor == 3);
         if(frame == last) CHECK(!game.fieldMenu && game.bag.mode == BAG_CLOSED);
       } else if(inventory) {
-        if(frame == last) {
-          CHECK(game.inventory.count == (radar ? 10 : 9));
-          CHECK(game.inventory.cards[radar ? 2 : 1].type == CARD_DRAGON_RADAR);
-          CHECK(game.bag.mode == (radar ? BAG_PROTECTED : BAG_BROWSE));
+        if(frame == 1530) CHECK(game.bag.mode == (radar || locked ? BAG_WARNING : BAG_DISCARD));
+        if(frame == 1580 && (radar || locked || route == CANCEL_DROP)) {
+          CHECK(game.bag.mode == BAG_ACTION && game.bag.secondChoice == !locked);
         }
-        /* The action and confirmation overlays still open immediately.
-         * Compare their settled states after the continuous list replay. */
-        if(frame >= 1402 && frame != 1435 &&
-           frame != 1470 && frame != 1530 && frame != last) continue;
+        if(frame == last) {
+          if(route == DROP_LAST) {
+            CHECK(!game.inventory.count && game.bag.mode == BAG_CLOSED);
+            CHECK(game.fieldMenu && game.battle.prompt.cursor == 0);
+          } else if(locked || route == CANCEL_DROP) {
+            CHECK(game.inventory.count == 10);
+            CHECK(game.inventory.cards[1].type == (locked ? CARD_KING_KAI : HP_50_CARD));
+            CHECK(game.fieldMenu && game.battle.prompt.cursor == 3);
+          } else {
+            CHECK(game.inventory.count == (radar ? 10 : 9));
+            CHECK(game.inventory.cards[radar ? 2 : 1].type == CARD_DRAGON_RADAR);
+            CHECK(game.bag.mode == (radar ? BAG_ACTION : BAG_BROWSE));
+          }
+        }
       } else if(altitude) {
         if(frame == 1300 || frame == 1430) CHECK(game.field.animating);
         if(frame == 1350) CHECK(game.field.player.flying && game.field.player.stopped);
@@ -161,6 +177,9 @@ int main(int argc, char **argv) {
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
   compare_continue(rom,size,PAGE_CARDS);
+  compare_continue(rom,size,LOCKED_USE);
+  compare_continue(rom,size,DROP_LAST);
+  compare_continue(rom,size,CANCEL_DROP);
   compare_continue(rom,size,DISCARD_CARD);
   compare_continue(rom,size,KEEP_RADAR);
   compare_continue(rom,size,CHANGE_ALTITUDE);
@@ -169,7 +188,7 @@ int main(int argc, char **argv) {
   compare_continue(rom,size,BOOST);
   free(rom);
   puts("Matched 1,159 continuous frames through inventory paging and returning to the field.");
-  puts("Matched card discard and Dragon Radar protection at 11 inventory snapshots.");
+  puts("Matched discard, empty inventory, cancellation, locked use and Dragon Radar protection frame by frame.");
   puts("Matched three 798-frame movement routes and 1,079 frames of takeoff, landing and menu cancellation.");
   return 0;
 }

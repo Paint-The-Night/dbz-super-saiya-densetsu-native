@@ -1351,7 +1351,7 @@ static bool render_load_menu(const FieldGame *game, FieldScreen screen) {
 
 static bool inventory_window(const FieldGame *game) {
   return game->bag.fromMenu && (game->bag.mode == BAG_BROWSE || game->bag.mode == BAG_ACTION ||
-         game->bag.mode == BAG_DISCARD || game->bag.mode == BAG_PROTECTED);
+         game->bag.mode == BAG_DISCARD || game->bag.mode == BAG_WARNING);
 }
 
 static bool inventory_label(TextPage *page, unsigned x, unsigned y, const char *label) {
@@ -1377,19 +1377,37 @@ static void inventory_price(TextPage *page, unsigned price) {
   for(unsigned i = 0; i < 8; i++) page->tiles[8+i/4][20+i%4] = badge[i];
 }
 
-static bool inventory_rows(TextPage *page, const FieldGame *game, unsigned start, unsigned rows) {
+static bool inventory_rows(TextPage *page, const FieldGame *game, const SupportInventory *cards,
+                           unsigned start, unsigned rows) {
   if(!draw_menu_window(page,INVENTORY_WINDOW,rows)) return false;
   for(unsigned i = 0; i < rows; i++) {
-    unsigned type = game->inventory.cards[start+i].type;
+    unsigned type = cards->cards[start+i].type;
     if(type >= SUPPORT_TYPES || !write_card_name(page,4,4+2*i,game->cardNames.names[type])) return false;
   }
   if(start) page->tiles[2][4] = 0x2926;
-  if(start+rows < game->inventory.count) page->tiles[19][4] = 0x2913;
+  if(start+rows < cards->count) page->tiles[19][4] = 0x2913;
+  return true;
+}
+
+static bool inventory_portrait(FieldScreen screen, unsigned face, unsigned palette) {
+  Portrait portrait;
+  if(!load_portrait(&portrait,PORTRAIT_ELDER+face)) return false;
+  if(face != palette) {
+    Portrait previous;
+    if(!load_portrait(&previous,PORTRAIT_ELDER+palette)) return false;
+    portrait.palette = previous.palette;
+  }
+  for(unsigned y = 0; y < PORTRAIT_SIZE; y++)
+    for(unsigned x = 0; x < PORTRAIT_SIZE; x++) {
+      unsigned ink = portrait.pixels[y][x];
+      if(ink) color_pixel(screen[32+y][160+x],portrait.palette.colors[ink]);
+    }
   return true;
 }
 
 static bool render_inventory(const FieldGame *game, FieldScreen screen) {
-  const SupportInventory *cards = &game->inventory;
+  bool dropping = game->bag.redraw == DROP_CARD;
+  const SupportInventory *cards = dropping ? &game->bag.beforeDrop : &game->inventory;
   /* The portrait tiles arrive first, then the palette, then the
    * list and description. Keep the previous selection visible until
    * its replacement reaches the screen. */
@@ -1397,7 +1415,7 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   bool opening = delay && !game->bag.movedCursor;
   bool moving = delay && game->bag.movedCursor;
   bool closing = game->bag.closingTicks != 0;
-  unsigned slot = moving ? game->bag.previousSlot : game->bag.slot;
+  unsigned slot = moving || dropping ? game->bag.previousSlot : game->bag.slot;
   if(slot >= cards->count || game->bag.slot >= cards->count || cards->count > SUPPORT_CAPACITY) return false;
   unsigned start = slot/8*8, rows = cards->count-start;
   if(rows > 8) rows = 8;
@@ -1417,12 +1435,15 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   if(!draw_menu_layout(&page,LAYOUT_INVENTORY,rows)) return false;
   /* The cartridge redraws just the new window. A short final page
    * leaves the lower rows of the preceding page visible but inactive. */
-  if(start && rows < 8 && !inventory_rows(&page,game,start-8,8)) return false;
-  if(!inventory_rows(&page,game,start,rows)) return false;
+  if(start && rows < 8 && !inventory_rows(&page,game,cards,start-8,8)) return false;
+  if(!inventory_rows(&page,game,cards,start,rows)) return false;
   unsigned age = game->bag.cursorAge;
-  bool browsing = game->bag.mode == BAG_BROWSE || closing;
-  bool blink = browsing ? inventory_blink(game) : (age && ((age-1)/8)%2);
+  bool restoring = game->bag.redraw != LIST_READY;
+  bool browsing = !restoring && (game->bag.mode == BAG_BROWSE || closing);
+  bool blink = restoring ? game->bag.heldBlink :
+               browsing ? inventory_blink(game) : (age && ((age-1)/8)%2);
   if(moving) blink = game->bag.previousBlink;
+  if(!restoring && !browsing && game->bag.movedCursor) blink = true;
   if(!draw_menu_cursor(&page,INVENTORY_WINDOW,slot-start,browsing && blink)) return false;
 
   unsigned type = cards->cards[slot].type;
@@ -1445,36 +1466,39 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   TextSpan inserts[6] = {0};
   if(!print_text(&page,text,inserts,UINT32_MAX,0)) return false;
 
-  if(!browsing) {
-    bool action = game->bag.mode == BAG_ACTION;
+  bool warning = game->bag.redraw == DISMISS_WARNING ||
+                 (game->bag.mode == BAG_WARNING && age >= 2);
+  bool confirm = dropping || game->bag.redraw == KEEP_CARD ||
+                 (game->bag.mode == BAG_DISCARD && age >= 2);
+  if(!browsing && (restoring || game->bag.mode != BAG_ACTION || age >= 2)) {
+    bool action = game->bag.redraw == CLOSE_ACTION ||
+                  (!restoring && game->bag.mode == BAG_ACTION);
+    /* A new window waits for the first blink update to show its arrow. */
+    bool visible = restoring || age >= 9 || game->bag.movedCursor;
     if(!draw_menu_layout(&page,LAYOUT_CARD_ACTION,0) ||
-       !inventory_label(&page,22,13,"つかう") || !inventory_label(&page,22,15,"すてる") ||
-       !draw_menu_cursor(&page,CARD_ACTION_WINDOW,!action || game->bag.secondChoice,action && blink)) return false;
-    if(game->bag.mode == BAG_DISCARD &&
+       !inventory_label(&page,22,13,"つかう") || !inventory_label(&page,22,15,"すてる")) return false;
+    bool discard = game->bag.mode == BAG_DISCARD || dropping || game->bag.secondChoice;
+    if((!action || visible) &&
+       !draw_menu_cursor(&page,CARD_ACTION_WINDOW,discard,action && blink)) return false;
+    bool no = restoring ? game->bag.heldChoice : game->bag.secondChoice;
+    if(confirm &&
        (!draw_menu_layout(&page,LAYOUT_DISCARD,0) || !inventory_label(&page,18,23,"すてて いいですか？") ||
         !draw_battle_labels(&page,ORDER_LABELS) ||
-        !draw_menu_cursor(&page,DISCARD_WINDOW,game->bag.secondChoice,blink))) return false;
-    if(game->bag.mode == BAG_PROTECTED &&
-       (!draw_menu_layout(&page,LAYOUT_PROTECTED,0) || !inventory_label(&page,16,6,"このカードは") ||
-        !inventory_label(&page,17,8,"すてちゃいけません"))) return false;
-    if(game->bag.mode == BAG_PROTECTED) page.tiles[8][26] = 0x243f; /* Double exclamation mark. */
+        (visible && !draw_menu_cursor(&page,DISCARD_WINDOW,no,blink)))) return false;
+    if(warning) {
+      if(!draw_menu_layout(&page,LAYOUT_PROTECTED,0) || !inventory_label(&page,16,6,"このカードは") ||
+         !inventory_label(&page,discard ? 17 : 20,8,
+                          discard ? "すてちゃいけません" : "つかえません")) return false;
+      page.tiles[8][26] = 0x243f; /* Double exclamation mark. */
+    }
   }
   paint_command_page(game,screen,NULL,&page,FIELD_HEIGHT);
-  if(game->bag.mode == BAG_PROTECTED || opening || game->bag.closingTicks == 1) return true;
-  Portrait portrait;
-  unsigned face = moving && delay <= 7 ? cards->cards[game->bag.slot].type : type;
-  if(!load_portrait(&portrait,PORTRAIT_ELDER+face)) return false;
-  if(moving && delay == 7) {
-    Portrait previous;
-    if(!load_portrait(&previous,PORTRAIT_ELDER+type)) return false;
-    portrait.palette = previous.palette;
-  }
-  for(unsigned y = 0; y < PORTRAIT_SIZE; y++)
-    for(unsigned x = 0; x < PORTRAIT_SIZE; x++) {
-      unsigned ink = portrait.pixels[y][x];
-      if(ink) color_pixel(screen[32+y][160+x],portrait.palette.colors[ink]);
-    }
-  return true;
+  if(warning || opening || game->bag.closingTicks == 1) return true;
+  unsigned face = type;
+  if((moving && delay <= 7) || (dropping && game->bag.redrawTicks <= 5))
+    face = game->inventory.cards[game->bag.slot].type;
+  bool oldPalette = (moving && delay == 7) || (dropping && game->bag.redrawTicks == 5);
+  return inventory_portrait(screen,face,oldPalette ? type : face);
 }
 
 static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
@@ -1490,6 +1514,11 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
     if(!stats_portrait(screen,&party,0,2,2)) return false;
     if(party.heroes[1].active && !stats_portrait(screen,&party,1,26,2)) return false;
   }
+  if(game->bag.redraw == DROP_CARD && !game->inventory.count) {
+    /* The last discard clears all windows before restoring Talk or Land. */
+    unsigned type = game->bag.beforeDrop.cards[0].type;
+    return game->bag.redrawTicks != 2 || inventory_portrait(screen,type,type);
+  }
   if(game->commandClosing || (changing && game->field.animation.phase == FINISH)) return true;
   unsigned blink = rootMenu ? ((p->age-COMMAND_WINDOW+1)/8)%2 : (p->age/8)%2;
   /* A move draws the alternate arrow until the next eight-frame update. */
@@ -1500,7 +1529,7 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   if(changing) {
     if(!draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,flying ? 0 : 2,false)) return false;
   } else if(rootMenu) {
-    if(p->age >= COMMAND_CURSOR && !draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,p->cursor,blink)) return false;
+    if(!p->delay && p->age >= COMMAND_CURSOR && !draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,p->cursor,blink)) return false;
   } else {
     if(!draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,flying ? 2 : 4,false)) return false;
     bool slots = p->step == CHOOSE_SAVE_SLOT || p->step == SAVE_COMPLETE;

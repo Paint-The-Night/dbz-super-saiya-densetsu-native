@@ -55,6 +55,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:86D8–881C | 0086D8–00881C | 325 | Battle surface by landscape cell |
 | $01:881D–8BC0 | 00881D–008BC0 | 932 | menu.s, field menu dispatch, command selection, takeoff and support card selection |
 | $01:8BC1–8BD0 | 008BC1–008BD0 | 16 | hand.s, selected inventory offset |
+| $01:8BD1–8D04 | 008BD1–008D04 | 308 | menu.s, support card use, eligibility, warnings, radar and flight |
+| $01:8D05–8E41 | 008D05–008E41 | 317 | menu.s, hero and battle card targets, fighter display |
+| $01:8E42–8F4A | 008E42–008F4A | 265 | menu.s, discard, restore selection and resume card effects |
 | $01:8F4B–90C3 | 008F4B–0090C3 | 377 | menu.s, field settings, landing and five-card reveal |
 | $01:90C4–9157 | 0090C4–009157 | 148 | status.s, draw party records in a three-by-three grid |
 | $01:9158–9169 | 009158–009169 | 18 | Party figure positions |

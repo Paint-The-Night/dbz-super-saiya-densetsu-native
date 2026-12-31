@@ -3396,7 +3396,24 @@ static void test_field_commands(void) {
   CHECK(game.inventory.count == SUPPORT_CAPACITY-1 && game.bag.slot == SUPPORT_CAPACITY-2);
   CHECK(step_field_game(&game,back) && game.bag.mode == BAG_CLOSED);
   CHECK(game.fieldMenu && p->step == FIELD_COMMANDS && p->cursor == 3);
-  game.inventory.count = 1;
+  /* A battle-only card cannot be used here, but can be discarded.
+   * Check the wish record when the next card shifts across a page. */
+  game.inventory.count = 10;
+  game.inventory.cards[8] = (SupportCard){CARD_KING_KAI,support_attributes[CARD_KING_KAI]};
+  game.inventory.cards[9] = (SupportCard){CARD_PORUNGA,support_attributes[CARD_PORUNGA]};
+  game.inventory.wishes[9] = wish_flags[0];
+  CHECK(step_field_game(&game,ok));
+  for(unsigned i = 0; i < 8; i++)
+    CHECK(step_field_game(&game,down) && step_field_game(&game,idle));
+  CHECK(game.bag.slot == 8 && step_field_game(&game,ok) && step_field_game(&game,ok));
+  CHECK(game.bag.mode == BAG_WARNING && !game.bag.secondChoice && game.inventory.count == 10);
+  CHECK(step_field_game(&game,back) && game.bag.mode == BAG_ACTION);
+  CHECK(step_field_game(&game,down) && step_field_game(&game,ok) && game.bag.mode == BAG_DISCARD);
+  CHECK(step_field_game(&game,ok) && game.inventory.count == 9 && game.bag.slot == 7);
+  CHECK(game.inventory.cards[8].type == CARD_PORUNGA && game.inventory.wishes[8] == wish_flags[0]);
+  CHECK(!game.inventory.wishes[9] && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && game.fieldMenu);
+  game.inventory = (SupportInventory){.count=1};
   game.inventory.cards[0] = (SupportCard){CARD_SCOUTER_A,support_attributes[CARD_SCOUTER_A]};
   CHECK(step_field_game(&game,ok) && step_field_game(&game,ok) && game.bag.mode == BAG_ACTION);
   CHECK(step_field_game(&game,ok) && game.bag.mode == BAG_SCOUTER && !game.inventory.count);

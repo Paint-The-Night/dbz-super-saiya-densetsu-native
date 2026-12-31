@@ -1598,6 +1598,19 @@ static bool step_wish(FieldGame *game, FieldControls controls, bool moved) {
   return true;
 }
 
+/* Keep the outgoing prompt on screen until the replacement tiles
+ * are ready. Inventory changes take effect on the confirmation tick. */
+static void redraw_inventory(FieldGame *game, InventoryRedraw redraw, unsigned ticks) {
+  game->bag.redraw = redraw;
+  unsigned age = game->bag.cursorAge;
+  game->bag.heldChoice = game->bag.secondChoice;
+  /* The outgoing arrow retains its last displayed phase. */
+  game->bag.heldBlink = age >= 2 && ((age-2)/8)%2;
+  game->bag.redrawTicks = ticks;
+  game->bag.cursorAge = 0;
+  game->bag.movedCursor = false;
+}
+
 /* $01:8B96 and $01:8E42. Discard is separate from using a card.
  * A battle-only card can still be removed outside combat. */
 static bool choose_card_action(FieldGame *game, FieldControls controls, bool moved) {
@@ -1605,41 +1618,61 @@ static bool choose_card_action(FieldGame *game, FieldControls controls, bool mov
   unsigned slot = game->bag.slot;
   unsigned type = cards->cards[slot].type;
   unsigned traits = support_menu_traits(type,false,0);
-  if(game->bag.mode == BAG_PROTECTED) {
-    if(controls.interact || controls.leave) game->bag.mode = BAG_ACTION;
+  if(game->bag.mode == BAG_WARNING) {
+    if(controls.interact || controls.leave) {
+      game->bag.mode = BAG_ACTION;
+      redraw_inventory(game,DISMISS_WARNING,13);
+    }
     return false;
   }
   if(controls.leave) {
     if(game->bag.mode == BAG_DISCARD) {
       game->bag.mode = BAG_ACTION;
+      redraw_inventory(game,KEEP_CARD,14);
       game->bag.secondChoice = true;
-    } else game->bag.mode = BAG_BROWSE;
+    } else {
+      game->bag.mode = BAG_BROWSE;
+      redraw_inventory(game,CLOSE_ACTION,11);
+    }
     return false;
   }
   if(moved && (controls.direction == FACE_UP || controls.direction == FACE_DOWN)) {
     game->bag.secondChoice = !game->bag.secondChoice;
+    game->bag.movedCursor = true;
     game->soundCue = CUE_MOVE;
   }
   if(!controls.interact) return false;
-  game->bag.cursorAge = 0;
-  game->bag.movedCursor = false;
   if(game->bag.mode == BAG_DISCARD) {
     if(game->bag.secondChoice) {
       game->bag.mode = BAG_ACTION;
+      redraw_inventory(game,KEEP_CARD,14);
       return false;
     }
-    if(!(traits & CARD_PROTECTED) && discard_support_card(cards,slot)) {
-      game->bag.slot = slot ? slot-1 : 0;
-      game->bag.mode = cards->count ? BAG_BROWSE : BAG_CLOSED;
+    if(traits & CARD_PROTECTED) return false;
+    game->bag.beforeDrop = *cards;
+    if(!discard_support_card(cards,slot)) return false;
+    game->bag.previousSlot = slot;
+    game->bag.slot = slot ? slot-1 : 0;
+    redraw_inventory(game,DROP_CARD,cards->count ? 11 : 2);
+    game->bag.mode = cards->count ? BAG_BROWSE : BAG_CLOSED;
+    if(!cards->count) {
+      game->fieldMenu = true;
+      game->battle.prompt = (BattlePrompt){.step=FIELD_COMMANDS,.age=COMMAND_CURSOR+7,.delay=9};
+      game->battle.held = controls.direction;
     }
-  } else if(game->bag.secondChoice) {
-    if(traits & CARD_PROTECTED) game->bag.mode = BAG_PROTECTED;
-    else {
+  } else {
+    bool discard = game->bag.secondChoice;
+    if(!discard && !(traits & CARD_LOCKED)) return true;
+    game->bag.cursorAge = 0;
+    game->bag.movedCursor = false;
+    if(!discard || (traits & CARD_PROTECTED)) {
+      game->bag.mode = BAG_WARNING;
+      game->soundCue = CUE_DENIED;
+    } else {
       game->bag.mode = BAG_DISCARD;
       game->bag.secondChoice = false;
     }
-  } else if(traits & CARD_LOCKED) game->soundCue = CUE_DENIED;
-  else return true;
+  }
   return false;
 }
 
@@ -1709,8 +1742,9 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       game->bag.previousBlink = previousBlink;
     if(!game->bag.refreshTicks || !game->bag.movedCursor) game->bag.cursorAge++;
     if(!controls.cards && (game->bag.mode == BAG_ACTION || game->bag.mode == BAG_DISCARD ||
-                           game->bag.mode == BAG_PROTECTED)) {
+                           game->bag.mode == BAG_WARNING)) {
       if(game->bag.slot >= cards->count) return false;
+      if(game->bag.cursorAge%8 == 1) game->bag.movedCursor = false;
       use = choose_card_action(game,controls,controls.direction != game->bag.held);
       game->bag.held = controls.direction;
       if(!use) return true;
@@ -1807,6 +1841,7 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     if(game->bag.fromMenu && !use) {
       if(controls.interact) {
         game->bag.mode = BAG_ACTION;
+        game->bag.movedCursor = false;
         game->bag.listDelay = 0;
         game->bag.cursorAge = 0;
         game->bag.secondChoice = false;
@@ -2197,7 +2232,10 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
   if(p->step == VIEW_STATS || p->step == FIGHTER_STATS || p->step == SET_ORDER ||
      p->step == CONFIRM_ORDER || p->step == SET_SPEED) return battle_settings(game,key);
   p->age++;
-  if(p->step == FIELD_COMMANDS) command_clock(game,p->age);
+  if(p->step == FIELD_COMMANDS) {
+    command_clock(game,p->age);
+    if(p->delay) p->delay--;
+  }
   if(p->step == VIEW_HAND && p->age <= HAND_REVEAL_TICKS) return true;
   bool moved = b->held != key->direction;
   b->held = key->direction;
@@ -2242,6 +2280,7 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
       }
       close_field_menu(game);
       game->bag.fromMenu = true;
+      game->bag.redraw = LIST_READY;
       game->bag.refreshTicks = 1;
       game->bag.closingTicks = 0;
       game->bag.listDelay = 12;
@@ -2404,6 +2443,14 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
+  if(game->bag.redraw != LIST_READY) {
+    if(controls.interact || controls.leave || controls.cards || controls.menu ||
+       controls.direction != FACE_NONE || !--game->bag.redrawTicks) {
+      game->bag.redraw = LIST_READY;
+      /* A restored action cursor is visible from its first frame. */
+      game->bag.cursorAge = game->bag.mode == BAG_BROWSE ? 8 : 17;
+    }
+  }
   if(game->bag.closingTicks) game->bag.closingTicks--;
   bool afterCancel = game->commandClosing;
   game->commandClosing = false;

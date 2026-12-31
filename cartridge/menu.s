@@ -312,8 +312,8 @@ hover:
 cardGrid:
     lda step
     jsr .loword(dispatch)
-    .addr openCards,selectCard,cardAction,$8d05,$8d0e,$8e17
-    .addr $8e42,$8eb0,$8ec7,$8f10,$8f16
+    .addr openCards,selectCard,cardAction,startHeroChoice,chooseCardHero,chooseHandCard
+    .addr confirmDiscard,returnToActions,dismissCardWarning,runCardEffect,resumeTarget
 openCards:
     inc step
     lda #1
@@ -380,7 +380,7 @@ selectCard:
     stz $0724
     stz $0733
     sta $0d01
-    jsl $018ee0
+    jsl clearDescription
     lda #$90
     sta $0d75
     lda a:$61
@@ -435,14 +435,14 @@ cardAction:
     jsl $01a456
     lda $47
     bmi :+
-    jmp $8c8b
+    jmp .loword(cancelAction)
 :   jsl $01ba01
     lda choice
-    beq $018bd1
+    beq useSelected
     jsl $018bc1
     lda $0101,x
     and #4
-    bne $018c01
+    bne cardWarning
     lda #6
     sta step
     lda #7
@@ -890,6 +890,433 @@ dispatch:
         .word i*4
     .endrepeat
 .assert * = $01bf8b, error, "menu stack size changed"
+
+.segment "CARD_ACTIONS"
+.org $018bd1
+.a8
+.i16
+selectedCard = $0d7c
+cardEffect = $073b
+bagPage = $0d63
+cardFlags = $0101
+
+; A locked card shares the warning window with protected discards.
+useSelected:
+    jsl $018bc1
+    lda cardFlags,x
+    and #1
+    bne cardWarning
+    lda cardFlags,x
+    and #$10
+    bne handTarget
+    lda cardFlags,x
+    and #8
+    bne heroTarget
+    lda selectedCard
+    cmp #22
+    beq :++
+    cmp #23
+    beq :+
+    lda #$80
+    sta cardEffect
+    rtl
+:   jmp .loword(openRadar)
+:   jmp .loword(flightCard)
+cardWarning:
+    lda #15
+    jsl pushGroup
+    lda #8
+    sta step
+    rtl
+handTarget:
+    lda a:$61
+    beq @checkGroup
+    lda $0100,x
+    cmp #15
+    bne @checkGroup
+    jmp .loword(activateCard)
+@checkGroup:
+    lda cardFlags,x
+    and #2
+    beq @selectHand
+    inc cardEffect
+    lda $0100,x
+    cmp #25
+    beq @choose
+    jsl $01f22f
+    lda cardEffect
+    bne @choose
+    jsl $01f1a4
+    rtl
+@choose:
+    stz cardEffect
+@selectHand:
+    lda #5
+    jsl pushGroup
+    lda #5
+    bra setTarget
+heroTarget:
+    lda cardFlags,x
+    and #2
+    beq @single
+    inc cardEffect
+    jsl $01f202
+    lda cardEffect
+    bne @choose
+    jsl $01f1a4
+    rtl
+@choose:
+    stz cardEffect
+@single:
+    lda selectedCard
+    cmp #9
+    beq launch
+chooseHero:
+    lda #6
+    jsl pushGroup
+    lda #3
+setTarget:
+    sta step
+    sta state
+    rtl
+launch:
+    lda a:$2f
+    and #3
+    bne chooseHero
+    lda #27
+    sta selectedCard
+    lda #$80
+    sta cardEffect
+    rtl
+cancelAction:
+    lda $48
+    bpl :+
+    stz $0d6a
+resumeList:
+    jsl popGroup
+    lda #1
+    sta step
+    sta state
+:   rtl
+openRadar:
+    jsl $01b61e
+    jsl $01b67a
+    lda #$80
+    sta cardEffect
+    rtl
+flightCard:
+    lda $01e7
+    and #2
+    beq :+
+:   lda $01a0
+    cmp #3
+    bne @clear
+    lda #11
+    jsl $0485b6
+    rtl
+@clear:
+    ldx #62
+    lda #$ff
+:   sta windows,x
+    dex
+    dex
+    bpl :-
+    stz depth
+    stz depth+1
+    jsl $01b61e
+    lda #16
+    jsl pushGroup
+    lda #9
+    sta step
+    sta state
+    rtl
+markSelection:
+    lda $1100,y
+    ora #$80
+    sta $1100,y
+    rts
+restoreCursor:
+    lda $01bc
+    and #15
+    cmp #1
+    beq :+
+    ldy #0
+    bra :++
+:   ldy #10
+:   jmp .loword(markSelection)
+
+startHeroChoice:
+    lda #20
+    sta page
+    inc step
+    rtl
+chooseCardHero:
+    lda selectedCard
+    cmp #14
+    beq activateCard
+    jsl inputSound
+    lda $47
+    bpl checkTargetCancel
+activateCard:
+    lda #$80
+    sta cardEffect
+    stz state
+    rtl
+checkTargetCancel:
+    lda $48
+    bpl moveHeroChoice
+leaveTarget:
+    jsl $01a3db
+    lda #7
+    sta step
+targetIdle:
+    rtl
+moveHeroChoice:
+    and #12
+    beq targetIdle
+    lda page
+    pha
+    lda #21
+    sta page
+    jsl $01b72b
+    pla
+    sta page
+    jsl $01aad3
+    jsl $01a3e3
+    ; Refresh the fighter panel after switching the recovery target.
+    ldy $0c20
+    sty $22
+    rep #$20
+    sep #$20
+    ldx #$0132
+    ldy $22
+    lda $0b00,y
+    and #$20
+    bne @status
+    lda $0b18,y
+    and #8
+    beq @stats
+    ldy #$2916
+    bra @icon
+@status:
+    ldy #$2532
+@icon:
+    rep #$20
+    tya
+    sta text,x
+@stats:
+    rep #$20
+    ldx #$012c
+    stx $20
+    jsl $01bf8b
+    ldx #$01ec
+    stx $20
+    jsl $01bfa9
+    rep #$20
+    ldx #$022c
+    lda #$248f
+    sta text,x
+    ldx #$022e
+    stx $20
+    jsl $01bfeb
+    ldx #$02ac
+    stx $20
+    jsl $01bffb
+    rep #$20
+    lda #$248f
+    sta text,x
+    inx
+    inx
+    stx $20
+    jsl $01c01f
+    ldx #$032c
+    stx $20
+    jsl $01c02f
+    sep #$20
+    phx
+    ldy $22
+    phy
+    ldx #$01b4
+    jsl $01c0ce
+    ply
+    sty $22
+    plx
+    ldy $22
+    lda #0
+    xba
+    lda $0b1c,y
+    asl
+    tax
+    lda a:$61
+    beq @field
+    lda $0b01,y
+    sta $0d05
+    ldy #$e020
+    sty $0d06
+    lda #$c1
+    sta $0d75
+    sta $0d04
+    ldy #$1080
+    sty $0d7a
+    rtl
+@field:
+    rep #$20
+    lda #$00b4
+    sta $20
+    tya
+    .repeat 4
+        lsr
+    .endrepeat
+    tax
+    sep #$20
+    jsl $01c75b
+    rtl
+chooseHandCard:
+    ldy #$00d2
+    sty $00
+    jsl $01bd84
+    lda selectedCard
+    cmp #15
+    beq @use
+    cmp #13
+    beq @use
+    cmp #25
+    beq @use
+    jsl inputSound
+    lda $47
+    bpl @cancel
+@use:
+    jmp .loword(activateCard)
+@cancel:
+    lda $48
+    bpl :+
+    jmp .loword(leaveTarget)
+:   rtl
+
+; Yes removes the card and its wish record. Move back one slot,
+; crossing to the preceding page when the removed card was row zero.
+confirmDiscard:
+    lda $47
+    bpl keepCard
+    lda choice
+    bne keepCard
+    jsl $01c5f4
+    jsl $01c639
+    lda $07af
+    bpl @checkCount
+    jmp .loword(exitCardMenu)
+@checkCount:
+    lda itemCount
+    bne @remaining
+    jsl $01b61e
+    rep #$20
+    lda windows
+    pha
+    sep #$20
+    jsl $008996
+    rep #$20
+    pla
+    sta windows
+    sep #$20
+    stz $0d67
+    stz $0d00
+    stz step
+    rtl
+@remaining:
+    ldy #48
+    sty depth
+    lda #$ff
+    sta windows+48
+    dec $110b
+    bpl @resume
+    lda bagPage
+    bne @previousPage
+    stz $110b
+    bra @resume
+@previousPage:
+    lda #7
+    sta $110b
+    dec bagPage
+@resume:
+    jmp .loword(resumeList)
+keepCard:
+    inc state
+    jmp .loword(leaveTarget)
+returnToActions:
+    jsr .loword(restoreCursor)
+    jsl popGroup
+    lda #2
+    sta step
+    stz state
+    stz $0d6a
+    jsl $01c715
+    rtl
+dismissCardWarning:
+    jmp .loword(returnToActions)
+exitCardMenu:
+    stz $0d00
+    lda a:$61
+    bne :+
+    jmp $894a
+:   stz bagPage
+    stz $110b
+    lda #3
+    jmp $9539
+clearDescription:
+    jsl $01a3db
+    lda #$c0
+    sta $071b
+    lda #7
+    sta $0725
+    lda #5
+    sta $00
+    ldx #$0598
+    stx $20
+@line:
+    ldx $20
+    lda #16
+    jsl $01bc67
+    rep #$20
+    lda $20
+    clc
+    adc #64
+    sta $20
+    sep #$20
+    dec $00
+    bpl @line
+    rtl
+runCardEffect:
+    lda #$80
+    sta cardEffect
+    rtl
+resumeTarget:
+    stz $0d6a
+    jsl popGroup
+    lda #0
+    xba
+    lda selectedCard
+    rep #$20
+    tax
+    sep #$20
+    lda $01c584,x
+    and #2
+    beq @single
+    lda #2
+    bra @select
+@single:
+    lda $01c584,x
+    and #$10
+    beq @hero
+    lda #5
+    bne @select
+@hero:
+    lda #3
+@select:
+    sta step
+    lda #$80
+    sta $0d69
+    rtl
+.assert * = $018f4b, error, "card action length"
 
 .segment "FIELD_SETTINGS"
 .org $018f4b
