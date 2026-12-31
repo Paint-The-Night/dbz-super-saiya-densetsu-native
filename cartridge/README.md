@@ -322,6 +322,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:B969–BA39 | 01B969–01BA39 | 209 | raditz.s, return position and portrait crossing |
 | $03:BA3A–BA70 | 01BA3A–01BA70 | 55 | sparring.s, select and save Piccolo and revive Gohan |
 | $03:BB87–BC0D | 01BB87–01BC0D | 135 | card_offer.s, rescue card selection and consumption |
+| $03:BC0E–BC74 | 01BC0E–01BC74 | 103 | card_offer.s, stand the pair up, find and dismiss walkers by kind |
 | $03:BDFF–BE88 | 01BDFF–01BE88 | 138 | field_events.s, medical machine platform, fade and recovery |
 | $03:BE89–BEB7 | 01BE89–01BEB7 | 47 | field_events.s, view capture, removal, window and flag helpers |
 | $03:BEB8–BF57 | 01BEB8–01BF57 | 160 | field_events.s, track the last three switches and unlock the hidden passage |

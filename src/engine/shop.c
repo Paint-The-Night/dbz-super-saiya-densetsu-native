@@ -71,11 +71,14 @@ void shop_price_digits(uint8_t digits[3], uint8_t price) {
 
 bool draw_card_offer(TextPage *page, const TextSpan names[SUPPORT_TYPES],
                      const SupportInventory *inventory, unsigned slot) {
-  if(!page || !names || !inventory || slot >= inventory->count ||
-     inventory->count > SUPPORT_CAPACITY) return false;
+  if(!page || !names || !inventory || inventory->count > SUPPORT_CAPACITY) return false;
+  /* As in CONFIRM_RESCUE, the original reads the first slot even
+   * when the bag is empty. A cleared record displays Kami. */
+  unsigned count = inventory->count ? inventory->count : 1;
+  if(slot >= count) return false;
   unsigned start = slot/6*6;
   draw_text_box(page, 2, false);
-  for(unsigned i = 0; i < 6 && start+i < inventory->count; i++) {
+  for(unsigned i = 0; i < 6 && start+i < count; i++) {
     unsigned id = inventory->cards[start+i].type;
     if(id >= SUPPORT_TYPES || !write_card_name(page, 8+9*(i%2), 4+2*(i/2), names[id]))
       return false;
@@ -88,13 +91,13 @@ bool draw_card_offer(TextPage *page, const TextSpan names[SUPPORT_TYPES],
 bool tick_card_offer(CardOffer *offer, SupportInventory *inventory, unsigned pressed,
                      unsigned frame, TextPage *page, const TextSpan names[SUPPORT_TYPES]) {
   if(!offer || !inventory || !page || offer->accepted ||
-     inventory->count > SUPPORT_CAPACITY || offer->slot >= inventory->count) return false;
+     inventory->count > SUPPORT_CAPACITY || (offer->slot && offer->slot >= inventory->count)) return false;
   offer->sound = CUE_SILENT;
   if(pressed & (1u<<PAD_A)) {
     unsigned type = inventory->cards[offer->slot].type;
     if(rescue_card(type)) {
       offer->sound = CUE_RESCUE;
-      offer->accepted = discard_support_card(inventory, offer->slot);
+      offer->accepted = !inventory->count || discard_support_card(inventory, offer->slot);
     } else offer->sound = CUE_CONFIRM;
     return true;
   }

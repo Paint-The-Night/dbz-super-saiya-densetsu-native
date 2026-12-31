@@ -2153,6 +2153,19 @@ reward. In the other order script 207 leads directly to event 21
 and script 208. Both routes check the nine occupied slots, Cargo’s
 position behind the new recruits and the pair’s absence on reload.
 
+The ROM test `namek_rescue_equivalence` loads a save at (2432, 588)
+and compares every frame from opening the field menu through the
+reply. The 1,270-frame route tries King Kai twice before giving a
+small Ki card. The question stays below the list, the two wounded
+sprites stand up and the list remains through four pages of dialogue.
+The 399-frame route chooses No. Another 498 frames cover the empty
+bag through the start of the reply. Rev 1 reads slot zero even with a
+count of zero. A cleared slot shows Kami and the game accepts it.
+The C engine keeps the bag empty until the reward. All three tests
+then advance the event in C and check the reward or refusal flag.
+The pixel comparison stops before the reward message. Direct interaction with Z
+uses the shorter dialogue path.
+
 ### Cui and the six-star Dragon Ball
 
 Cui is at (592, 1336) on map 9 until flag 30 hides him. Event 23

@@ -193,6 +193,7 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
   target_link_libraries(test-title-rom PRIVATE dbz_core)
   add_test(NAME title_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}")
   add_test(NAME shop_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --shop)
+  add_test(NAME namek_rescue_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --namek)
   add_test(NAME ki_training_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --ki)
   add_test(NAME game_over_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/victory.inputs")

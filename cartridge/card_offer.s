@@ -606,6 +606,74 @@ offerRescueCard:
     stz $1669
     rtl
 
+; Event 21 changes every occupied walker of kind 40 into kind 39.
+; The two high bits retain occupancy and the walker's display state.
+; See apply_story_actor in the portable engine.
+.scope Walkers
+records = $1180
+kind = $10
+standUp:
+    ldy #0
+@next:
+    lda records,y
+    bpl @skip
+    and #$3f
+    cmp #40
+    bne @skip
+    lda records,y
+    and #$c0
+    ora #39
+    sta records,y
+@skip:
+    jsl $008b07
+    iny
+    cpy #$70
+    bcc @next
+    rtl
+
+dismissPair:
+    lda #39
+dismissKind:
+    sta kind
+    ldy #0
+@next:
+    lda records,y
+    bpl @skip
+    and #$3f
+    cmp kind
+    bne @skip
+    lda #0
+    sta records,y
+@skip:
+    jsl $008b07
+    iny
+    cpy #$70
+    bcc @next
+    rtl
+
+findKind:
+    sta kind
+    ldy #0
+@next:
+    lda records,y
+    bpl @skip
+    and #$3f
+    cmp kind
+    bne @skip
+    rtl
+@skip:
+    jsl $008b07
+    iny
+    cpy #$70
+    bcc @next
+    rtl
+
+dismissSelected:
+    lda $164f
+    jmp .loword(dismissKind)
+.assert * = $03bc75, error, "Walker routines changed size"
+.endscope
+
 ; Inventory operations shared by shops, dialogue and support items.
 ; See give_support_card and discard_support_card in engine/dialogue.c.
 .scope Inventory

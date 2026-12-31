@@ -722,11 +722,85 @@ static void compare_shop(const uint8_t *rom, size_t size, ShopRoute route) {
   snes_free(snes);
 }
 
+/* Continue on Namek after meeting the injured pair. Compare from the
+ * command window into the reply, then complete the event in C. */
+typedef enum { GIVE_KI, DECLINE_AID, EMPTY_BAG_AID } RescueRoute;
+
+static void compare_namek_rescue(const uint8_t *rom, size_t size, RescueRoute route) {
+  bool decline = route == DECLINE_AID, empty = route == EMPTY_BAG_AID;
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  CHECK(start_field_game(&game));
+  game.flags[0] = 56;
+  game.flags[3] = 16;
+  CHECK(select_field_appearance(&game.look,9,-1,NULL,false));
+  CHECK(load_saved_map(&game,(Arrival){9,{2432,588},FACE_UP}));
+  game.field.camera.position = (WorldPoint){2304,468};
+  game.inventory.count = 2;
+  game.inventory.cards[0] = (SupportCard){CARD_KING_KAI,support_attributes[CARD_KING_KAI]};
+  game.inventory.cards[1] = (SupportCard){KI_10_CARD,support_attributes[KI_10_CARD]};
+  if(empty) game.inventory = (SupportInventory){0};
+  CHECK(save_field(&game,&battery,2));
+  Snes *snes = snes_init();
+  CHECK(snes && snes_loadRom(snes,rom,size));
+  CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
+  fill_terrain_window(&game.mapWindow,&game.terrain.map,game.field.camera.position);
+  game.mapCycle = 15;
+  game.pose = field_pose(POSE_WALK,FACE_UP,1);
+  unsigned last = decline ? 1650 : empty ? 1749 : 2521;
+  for(unsigned frame = 0; frame <= last; frame++) {
+    unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
+    if(frame == 1200) buttons = 1u<<PAD_UP;
+    if(frame == 1250 || frame == 1320 || frame == 1430 || frame == 1550 ||
+       frame == 1650 || frame == 1750 || frame == 1860 || frame == 2020 ||
+       frame == 2190 || frame == 2350) buttons = 1u<<PAD_A;
+    if(decline && frame == 1525) buttons = 1u<<PAD_DOWN;
+    if(frame == 1800) buttons = 1u<<PAD_RIGHT;
+    for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
+    snes_runFrame(snes);
+    int16_t samples[1068];
+    snes_setSamples(snes,samples,533);
+    if(frame < 1252) continue;
+    FieldControls key = {.direction=decline && frame == 1527 ? FACE_DOWN :
+                                     frame == 1802 ? FACE_RIGHT : FACE_NONE,
+                         .menu=frame == 1252,
+                         .interact=frame == 1321 || frame == 1432 || frame == 1551 ||
+                                   frame == 1651 || frame == 1751 || frame == 1861 ||
+                                   frame == 2022 || frame == 2192 || frame == 2352};
+    CHECK(step_field_game(&game,key));
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+    if(!empty && (frame == 1651 || frame == 1751))
+      CHECK(game.inventory.count == 2 && game.talk.prompt == RESCUE_CARD);
+    if(frame == (empty ? 1651u : 1861u)) CHECK(game.soundCue == CUE_RESCUE);
+  }
+  CHECK(game.talk.visible && game.talk.cursor.script == (decline ? 195u : 196u));
+  CHECK(game.inventory.count == (decline ? 2 : empty ? 0 : 1));
+  if(!empty) CHECK(game.inventory.cards[0].type == CARD_KING_KAI);
+  /* Finish with portable controls and check the event released the menu. */
+  for(unsigned i = 0; i < 300 && (game.event.active || game.talk.visible); i++) {
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=game.talk.visible}));
+  }
+  CHECK(!game.event.active && !game.talk.visible && !game.aid.active && !game.fieldMenu);
+  if(decline) CHECK(game.flags[2] & 128);
+  else CHECK(game.inventory.count && game.inventory.cards[game.inventory.count-1].type == CARD_TWO_STAR);
+  snes_free(snes);
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3 && !strcmp(argv[2],"--namek")) {
+    compare_namek_rescue(rom,size,GIVE_KI);
+    compare_namek_rescue(rom,size,DECLINE_AID);
+    compare_namek_rescue(rom,size,EMPTY_BAG_AID);
+    free(rom);
+    puts("Matched the Namek rescue question, card selection and both responses.");
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--shop")) {
     for(ShopRoute route = BUY_ITEM; route <= LAST_SALE; route++) compare_shop(rom,size,route);
     free(rom);

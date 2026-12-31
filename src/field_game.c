@@ -646,7 +646,7 @@ static bool return_from_training(FieldGame *game) {
 
 static bool step_field_event(FieldGame *game) {
   /* Scripted camera jumps leave the scrolling window behind. */
-  game->mapCycle = 0;
+  if(!game->aid.active) game->mapCycle = 0;
   FieldEvent *event = &game->event;
   ConversationView *talk = &game->talk;
   FieldBattle *battle = &game->battle;
@@ -996,7 +996,7 @@ static bool step_field_event(FieldGame *game) {
     case STORY_KEEP_WINDOW:
       /* The next instruction supplies the text in the same window. */
       return true;
-    case STORY_DELAY: event->delay = cue.value; return true;
+    case STORY_DELAY: event->delay = cue.value + game->aid.active; return true;
     case STORY_ACTOR_ART:
       return load_story_art(&event->art, cue, event->tiles, sizeof event->tiles);
     case STORY_TAKE_OFF: case STORY_LAND:
@@ -1346,10 +1346,25 @@ static bool step_field_event(FieldGame *game) {
     case STORY_FIELD_BURST: case STORY_OBJECT_BURST: case STORY_TRAINING_BURST:
       return begin_burst(&event->burst, cue.op, &event->cast, &game->objects, event->object);
     case STORY_OFFER_CARD:
-      *talk = (ConversationView){.visible=true,.prompt=RESCUE_CARD,.held=FACE_NONE};
+      /* The offer is drawn above the question in the same tile map. */
+      talk->visible = true;
+      talk->prompt = RESCUE_CARD;
+      talk->held = FACE_NONE;
+      talk->rescue = (CardOffer){0};
+      talk->page.tiles[25][20] = 0x2927;
+      if(game->aid.active) {
+        game->aid.grid = true;
+        game->aid.clock = 7;
+      }
       return draw_card_offer(&talk->page, game->cardNames.names, &game->inventory, 0) &&
-             tick_card_offer(&talk->rescue, &game->inventory, 0, 0, &talk->page, game->cardNames.names);
+             (game->aid.active || tick_card_offer(&talk->rescue, &game->inventory, 0, 0, &talk->page, game->cardNames.names));
     case STORY_DIALOGUE:
+      if(game->aid.active) {
+        game->aid.age = 0;
+        game->aid.firstGlyph = cue.value == 196 ? 11 : 8;
+        game->aid.fast = UINT32_MAX;
+        game->aid.ready = false;
+      }
       *talk = (ConversationView){.cursor.script=cue.value,.offer=event->cursor.inserts[0],.held=FACE_NONE};
       if(event->cursor.event == 52 && (cue.value == 250 || cue.value == 311 || cue.value == 313)) {
         unsigned name = talk->offer ? talk->offer : (0x8000 | F_FRIEZA1);
@@ -1711,7 +1726,7 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
       return true;
     }
     case RESCUE_CARD:
-      if(!tick_card_offer(&talk->rescue, &game->inventory, pressed, game->tick++,
+      if(!tick_card_offer(&talk->rescue, &game->inventory, pressed, game->aid.active ? game->aid.clock : game->tick++,
                           &talk->page, game->cardNames.names)) return false;
       game->soundCue = talk->rescue.sound;
       talk->visible = !talk->rescue.accepted;
@@ -2911,6 +2926,18 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
       else game->soundCue = CUE_DENIED;
     } else {
       bool search = p->cursor == 1;
+      if(!search && game->objects.map == 9 && p->age > COMMAND_CURSOR) {
+        if(!talk_nearby(game,TALK_ONLY)) return false;
+        if(game->talk.visible && game->talk.cursor.script == 193 && (game->flags[3]&16)) {
+          memset(&game->aid,0,sizeof game->aid);
+          game->aid.active = true;
+          game->aid.clock = field_art_frame(game);
+          game->aid.firstGlyph = 14;
+          game->aid.fast = UINT32_MAX;
+          game->talk.commandHold = 3;
+        } else close_field_menu(game);
+        return true;
+      }
       if(!search && (game->building == 7 || game->building == 8) && p->age > COMMAND_CURSOR) {
         if(!talk_nearby(game,TALK_ONLY)) return false;
         if(game->talk.visible && game->talk.service == CARD_SHOP) {
@@ -3174,6 +3201,92 @@ static bool step_merchant(FieldGame *game, FieldControls controls) {
   return true;
 }
 
+/* Cargo's plea, the recovery-card question and the injured pair's
+ * response share a dimmed field. Story commands run between pages. */
+static bool step_namek_aid(FieldGame *game, FieldControls key) {
+  ConversationView *talk = &game->talk;
+  game->aid.clock++;
+  if(!talk->visible) {
+    if(!step_field_event(game)) return false;
+    if(!game->event.active) game->aid.active = false;
+    return true;
+  }
+  if(talk->prompt == RESCUE_CARD) {
+    if(!step_prompt(game,key)) return false;
+    if(game->soundCue == CUE_MOVE) game->aid.clock = 0;
+    if(!talk->visible) {
+      game->aid.offer = talk->page;
+      game->event.delay = 4;
+    }
+    return true;
+  }
+  unsigned age = ++game->aid.age;
+  /* The first reply pauses the walkers just after the new box appears. */
+  if(talk->cursor.script == 196 && !game->aid.nextPage && age == 2) game->aid.clock--;
+  if(talk->commandHold) {
+    if(!--talk->commandHold) close_field_menu(game);
+    return true;
+  }
+  unsigned script = talk->cursor.script;
+  if(!game->aid.ready) {
+    unsigned first = game->aid.firstGlyph;
+    if(age < first) return true;
+    unsigned tick = age-first;
+    TextPage progress = {0};
+    unsigned duration = print_text_speed(&progress,talk->message,talk->inserts,tick,
+                                         game->aid.fast,game->messageSpeed);
+    if(!duration) return false;
+    unsigned delay = script == 194 ? 8 : 0;
+    if(tick < duration+delay+game->aid.clock%8) {
+      if(key.interact && tick < duration && game->aid.fast == UINT32_MAX)
+        game->aid.fast = tick+1;
+      return true;
+    }
+    game->aid.ready = true;
+    if(script == 194 && !show_page(game)) return false;
+  }
+  if(talk->prompt == RESCUE_OFFER) {
+    if(!(game->aid.clock%8)) game->aid.row = talk->cursor.choice.row;
+    unsigned row = talk->cursor.choice.row;
+    if(!step_prompt(game,key)) return false;
+    if(!talk->visible) {
+      game->soundCue = CUE_CONFIRM;
+      game->aid.answered = true;
+      game->event.delay = 4;
+    } else if(talk->cursor.choice.row != row) game->soundCue = CUE_MOVE;
+    return true;
+  }
+  if(!key.interact) return true;
+  game->soundCue = CUE_CONFIRM;
+  if(script == 196 && talk->more) {
+    /* A page turn pauses the walkers for one tick. The new speaker
+     * appears before the previous line is erased. */
+    game->aid.clock--;
+    game->aid.previous = talk->face;
+    memcpy(game->aid.offer.tiles+10,talk->page.tiles+10,
+           (TEXT_ROWS-10)*sizeof talk->page.tiles[0]);
+    if(talk->page.promptRow >= TEXT_ROWS || talk->page.promptColumn >= TEXT_COLUMNS) return false;
+    game->aid.offer.tiles[talk->page.promptRow][talk->page.promptColumn] =
+      0x2929+((game->aid.clock/8)&1);
+    game->aid.nextPage = true;
+    game->aid.firstGlyph = 3;
+    game->aid.age = 0;
+    game->aid.fast = UINT32_MAX;
+    game->aid.ready = false;
+    talk->message.source.data += talk->offset;
+    talk->message.source.size -= talk->offset;
+    talk->offset = 0;
+    return show_page(game);
+  }
+  if(!show_page(game)) return false;
+  if(script == 193) {
+    game->aid.previous = talk->face;
+    game->event.delay = 20;
+  }
+  else game->aid.active = false;
+  return true;
+}
+
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
@@ -3318,6 +3431,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))
     game->tick++;
+  if(game->aid.active) return step_namek_aid(game,controls);
   if(game->talk.search.active) return step_search_message(game,controls);
   if(game->talk.visible) {
     ConversationView *talk = &game->talk;

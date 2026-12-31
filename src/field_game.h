@@ -237,6 +237,14 @@ typedef struct {
   DialogueBook book;
   TextFont font;
   ConversationView talk;
+  /* Event 21 keeps the question and the chosen card visible while
+   * the two injured Namekians stand up. */
+  struct {
+    bool active, ready, grid, answered, nextPage;
+    unsigned age, clock, fast, row, firstGlyph;
+    TextPage offer;
+    Portrait previous;
+  } aid;
   DialogueState training;
   GravityLog gravityLog;
   CardShop shop;

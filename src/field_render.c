@@ -496,7 +496,6 @@ static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
   if(talk->prompt == CHOOSE_COUNTER_SERVICE) strcpy(line, "CHOOSE A SERVICE");
   else if(talk->prompt == SWITCH_OFFER) strcpy(line, "PRESS THE SWITCH");
   else if(talk->prompt == DENDE_OFFER) strcpy(line, "FUSE WITH DENDE");
-  else if(talk->prompt == RESCUE_OFFER) strcpy(line, "OFFER A RECOVERY CARD");
   else if(talk->prompt == SEARCH_OFFER) snprintf(line, sizeof line, "SEARCH");
   else snprintf(line, sizeof line, "CREDITS %u     SESSIONS %u", game->balance, state->sessionsLeft);
   print_line(&panel, 8, 5, CREAM, line);
@@ -1490,6 +1489,45 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   return inventory_portrait(screen,face,oldPalette ? type : face,160,32);
 }
 
+static bool render_namek_aid(const FieldGame *game, FieldScreen screen) {
+  ConversationView view = game->talk;
+  TextPage *page = &view.page;
+  unsigned script = view.cursor.script;
+  unsigned age = game->aid.age;
+  unsigned arrow = 0x2927+((game->aid.clock/8)&1);
+  if(game->aid.nextPage && age < 3) {
+    *page = game->aid.offer;
+    page->portrait = true;
+    if(age < 2) view.face = game->aid.previous;
+  } else if(script == 196 && !age) {
+    *page = game->aid.offer;
+  } else if(view.prompt == RESCUE_OFFER) {
+    page->tiles[25+2*game->aid.row][20] = game->aid.answered ? 0x2927 : arrow;
+  } else if(view.prompt != RESCUE_CARD) {
+    if(!game->aid.ready || !view.visible) {
+      *page = (TextPage){0};
+      if(!draw_menu_layout(page,view.cursor.bank-2,0)) return false;
+      unsigned first = game->aid.firstGlyph;
+      if(!view.visible) page->portrait = true;
+      else if(age >= first && !print_text_speed(page,view.message,view.inserts,age-first,
+                                                game->aid.fast,game->messageSpeed)) return false;
+    } else if(page->promptRow < TEXT_ROWS && page->promptColumn < TEXT_COLUMNS)
+      page->tiles[page->promptRow][page->promptColumn] = arrow+2;
+    if(game->aid.grid) memcpy(page->tiles,game->aid.offer.tiles,10*sizeof page->tiles[0]);
+  }
+  /* The top row of Cargo’s portrait survives the first window update. */
+  if(script == 194 && !age) {
+    view.face = game->aid.previous;
+    memset(view.face.pixels+8,0,(PORTRAIT_SIZE-8)*sizeof view.face.pixels[0]);
+    view.placement = (PortraitPlacement){.x=32,.y=160};
+    page->portrait = true;
+  }
+  paint_page(game,screen,&view);
+  StatusParty party = status_party(&game->battle);
+  return stats_portrait(screen,&party,0,2,2) &&
+         (!party.heroes[1].active || stats_portrait(screen,&party,1,26,2));
+}
+
 static bool render_shop(const FieldGame *game, FieldScreen screen) {
   ConversationView view = game->talk;
   TextPage *page = &view.page;
@@ -1927,6 +1965,7 @@ static bool render_arrival(const FieldGame *game, FieldScreen screen) {
  * as for the outdoor menu and the training house. */
 static unsigned menu_dim_line(const FieldGame *game) {
   if(game->field.player.flying) return 80;
+  if(game->objects.map == 9) return 112;
   if(game->building == 7) return 59;
   if(game->building == 8) return 56;
   if(game->objects.map != 2) return 69;
@@ -1951,11 +1990,11 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
   /* Color math affects the room tiles, leaving the backdrop untouched. */
   uint8_t backdrop[3];
   color_pixel(backdrop,game->background.colors[0][0]);
-  if(counter || inventory || (commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
+  if(game->aid.active || counter || inventory || (commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
     bool air = game->field.player.flying;
     unsigned first = commands && commandAge == COMMAND_DIM ? menu_dim_line(game) : 0;
     unsigned end = FIELD_HEIGHT;
-    if(!commands && !inventory && !counter) {
+    if(!commands && !inventory && !counter && !game->aid.active) {
       if(game->commandClosing)
         end = game->bag.target.closing || game->talk.search.acknowledged ? 44 : 40;
       else end = air ? 53 : 43;
@@ -2204,6 +2243,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   bool cruising = p->flying && !game->field.animating && !game->event.active && !game->returnFrame;
   bool battleReturn = game->returnFrame && !game->returnFromSave;
   unsigned animationTick = game->tick + (entering ? arrival->tick : 0);
+  if(game->aid.active) animationTick = game->aid.clock;
   unsigned artTick = field_art_frame(game)+(entering ? arrival->tick : 0);
   if(!changing && p->flying) {
     unsigned clock = game->event.active ? game->tick : artTick;
@@ -2300,13 +2340,13 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(game->fieldMenu || game->flightMenuAge || game->commandClosing) return render_field_commands(game,screen);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(!entry && trainer_counter(game)) return render_trainer(game,screen);
+  if(game->aid.active) return render_namek_aid(game,screen);
   if(game->talk.visible && !game->talk.fadeFrame && !game->talk.flashFrame) {
-    if(game->talk.prompt == RESCUE_CARD) {
-      paint_page(game, screen, &game->talk);
-      BattleImage panel;
-      box(&panel, 0, 0, 240, 22, NAVY);
-      print_line(&panel, 8, 7, CREAM, "SELECT A RECOVERY CARD   Z GIVE");
-      paint_panel(screen, &panel, 8, 178, 240, 22);
+    if(game->talk.prompt == RESCUE_CARD || game->talk.prompt == RESCUE_OFFER) {
+      ConversationView view = game->talk;
+      if(view.prompt == RESCUE_OFFER)
+        view.page.tiles[25+2*view.cursor.choice.row][20] = 0x2927+((game->frame/8)&1);
+      paint_page(game,screen,&view);
     } else if(game->talk.prompt == REPLACE_CARD) {
       ConversationView view = {0};
       unsigned slot = game->talk.cardSlot;
