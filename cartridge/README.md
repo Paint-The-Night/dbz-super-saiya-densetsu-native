@@ -630,6 +630,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $10:81ED–827C | 0801ED–08027C | 144 | Eight layouts for timed effects and shadows from landing.c |
 | $10:82BD–83BC | 0802BD–0803BC | 256 | Four follow-up speed-line gradients and their dim phases |
 | $10:83BD–843C | 0803BD–08043C | 128 | Red, violet, green and blue radial palette cycles |
+| $10:843D–85BC | 08043D–0805BC | 384 | Four diamond gradients with three brightness levels each |
 | $10:87BD–87DC | 0807BD–0807DC | 32 | Dust cloud palettes |
 | $10:87DD–87FC | 0807DD–0807FC | 32 | Namek spray palettes |
 | $10:87FD–881C | 0807FD–08081C | 32 | Earth spray palettes |

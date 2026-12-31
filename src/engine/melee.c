@@ -704,7 +704,7 @@ const uint16_t kiAuraColors[4][4][3] = {
 
 /* Each size uses consecutive edge tiles around a white core.
  * A single half-row determines both sides of the glow. */
-static void charge_aura(uint8_t screen[][256][3], unsigned sheet, unsigned tier, unsigned tick) {
+static void charge_aura(uint8_t screen[][256][3], unsigned sheet, unsigned tier, unsigned tick, unsigned origin) {
   unsigned accent = sheet == SHEET_VEGETA17 ? 1 : fighter_effects[sheet].accent;
   unsigned phase = (tick+1)/2;
   if(sheet == SHEET_GOKU || sheet == SHEET_PICCOLO) phase += 2;
@@ -715,7 +715,7 @@ static void charge_aura(uint8_t screen[][256][3], unsigned sheet, unsigned tier,
   for(unsigned i = 0; i < COUNT(layout->rows); i++) {
     EffectRow row = layout->rows[i];
     if(!row.edge) break;
-    unsigned top = 16+8*(layout->top+i);
+    unsigned top = origin+8*(layout->top+i);
     unsigned left = 128-8*(row.edge+row.fill);
     for(unsigned col = 0; col < row.edge+row.fill; col++) {
       unsigned id = col < row.edge ? tile++ : 1;
@@ -739,7 +739,7 @@ bool draw_ki_charge(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
   unsigned sheet = fighter_sprites[fighter].sheet;
   /* The palette clock runs during the instructions. The first flash
    * starts between three and ten frames after the timer starts. */
-  if(tier) charge_aura(screen,sheet,tier,tick+phase);
+  if(tier) charge_aura(screen,sheet,tier,tick+phase,16);
   unsigned first = 10-phase%8;
   bool flash = tick >= first && tick < KI_EXERCISE_FRAMES+2 && (tick-first)%8 < 4;
   PoseLight light = flash ? KI_FLASH : NORMAL_POSE;
@@ -3182,6 +3182,146 @@ AwakeningPose frieza_growth(unsigned stage, unsigned cut) {
                          cut+1 == FRIEZA_STAGE_CUTS ? 30 : 5};
 }
 
+/* $10:843D. Each palette has three brightness levels. The warm and
+ * silver ramps run in the opposite order to the violet and green. */
+const uint16_t diamond_colors[DIAMOND_COLORS][3][RUSH_BANDS] = {
+  [DIAMOND_GOLD] = {
+    {0x3f3f,0x477f,0x53bf,0x63ff,0x7fff,0x7fff,0x7fff,0x7fff,0x7fff},
+    {0x01df,0x0a7f,0x1b3f,0x379f,0x4fff,0x7fff,0x7fff,0x7fff,0x7fff},
+    {0x00d5,0x0119,0x099e,0x1a7f,0x273f,0x37bf,0x53ff,0x7fff,0x7fff}
+  },
+  [DIAMOND_SILVER] = {
+    {0x5d4a,0x65ad,0x6e31,0x72b5,0x7f39,0x7f9c,0x7fff,0x7fff,0x7fff},
+    {0x54e7,0x5d4a,0x65ad,0x6e31,0x72b5,0x7f39,0x7f9c,0x7fff,0x7fff},
+    {0x4042,0x4ca5,0x5908,0x5d8c,0x6210,0x6a73,0x72f7,0x7b7b,0x7fff}
+  },
+  [DIAMOND_VIOLET] = {
+    {0x58cd,0x68f0,0x6d72,0x75d5,0x7a37,0x7e99,0x7efb,0x7f5d,0x7fff},
+    {0x5d50,0x6992,0x6df4,0x7256,0x7698,0x7efb,0x7f5d,0x7fff,0x7fff},
+    {0x6992,0x6df4,0x7256,0x7698,0x7efb,0x7f5d,0x7fff,0x7fff,0x7fff}
+  },
+  [DIAMOND_GREEN] = {
+    {0x09e2,0x1244,0x1ea7,0x2aea,0x3b2e,0x4b72,0x5bb6,0x6bda,0x7fff},
+    {0x1244,0x1ea7,0x2aea,0x3b2e,0x4b72,0x5bb6,0x6bda,0x7fff,0x7fff},
+    {0x1ea7,0x2aea,0x3b2e,0x4b72,0x5bb6,0x6bda,0x7fff,0x7fff,0x7fff}
+  }
+};
+
+/* Four-tile bands of diamonds move vertically. Adjacent edges meet
+ * on alternating scanlines and the right half mirrors the left. */
+static void growth_backdrop(uint8_t screen[][256][3], unsigned step, bool lateScroll) {
+  static const unsigned cycle[] = {2,1,0,1};
+  const uint16_t *colors = diamond_colors[DIAMOND_VIOLET][cycle[(step+3)/4%4]];
+  for(unsigned y = 1; y < 168; y++) {
+    unsigned row = (y+10*(step-(lateScroll && y == 1)))%32;
+    unsigned d = row < 16 ? row : 31-row;
+    unsigned a = (d+1)/2, b = d ? d/2+1 : 0;
+    unsigned edge[] = {a,8-b,b,8-a};
+    for(unsigned x = 0; x < 128; x++) {
+      unsigned band = 0;
+      if(x >= 96) band = 8;
+      else if(x >= 32) {
+        unsigned tile = x/8-4;
+        band = tile+(x%8 >= edge[tile%4]);
+      }
+      color_pixel(screen[y][x],colors[band]);
+      color_pixel(screen[y][255-x],colors[band]);
+    }
+  }
+}
+
+/* Large drawings hold both the old sprite and the palette clock
+ * while the next set of tiles transfers. Pose 28 costs three frames. */
+static unsigned growth_transfer(unsigned pose) {
+  if(pose == 28) return 3;
+  return pose >= 38 ? 2 : 1;
+}
+
+/* Scroll starts one frame after the backdrop appears. The first
+ * scanline still has the old scroll on the frame pose 28 arrives. */
+static unsigned growth_frame(unsigned tick, unsigned *pose, bool *lateScroll) {
+  *lateScroll = false;
+  unsigned step = tick ? tick-1 : 0;
+  *pose = PALM_READY;
+  unsigned start = FRIEZA_SHAKE + FRIEZA_TREMBLE - 1;
+  if(tick < start) return step;
+  unsigned upload = growth_transfer(28);
+  if(tick < start+upload) return start-2;
+  *lateScroll = tick == start+upload;
+  step -= upload;
+  *pose = 28;
+  start = FRIEZA_GROWTH_START;
+  for(unsigned stage = 0; stage < FRIEZA_STAGES; stage++) {
+    for(unsigned cut = 0; cut < FRIEZA_STAGE_CUTS; cut++) {
+      if(tick < start) return step;
+      AwakeningPose next = frieza_growth(stage,cut);
+      unsigned delay = growth_transfer(next.pose);
+      if(tick < start+delay) return step-(tick-start+1);
+      step -= delay;
+      *pose = next.pose;
+      *lateScroll = next.pose == 28 && tick == start+delay;
+      start += delay+next.frames;
+    }
+  }
+  return step;
+}
+
+/* Seven armor pieces travel independently of the body for ten frames.
+ * The body is earlier in the sprite list and covers overlapping debris. */
+static bool armor_fragments(uint8_t screen[][256][3], int tick) {
+  static const struct { int x, y, dx, dy; } piece[] = {
+    {108,97,-2,1}, {116,89,-4,0}, {108,81,-3,-2}, {124,89,5,-2},
+    {132,81,3,2}, {140,89,4,0}, {136,97,2,1}
+  };
+  SpriteTile tiles[COUNT(piece)];
+  if(read_sprite_block(PART_FRIEZA1_28_7,tiles,COUNT(piece)) != COUNT(piece)) return false;
+  const uint16_t *colors = fighter_colors[fighter_sprites[F_FRIEZA1].colors];
+  for(unsigned i = COUNT(piece); i-- > 0;) {
+    int left = piece[i].x+tick*piece[i].dx;
+    int top = piece[i].y+tick*piece[i].dy;
+    for(unsigned y = 0; y < 8; y++)
+      for(unsigned x = 0; x < 8; x++) {
+        unsigned ink = tiles[i][y][x];
+        if(ink) color_pixel(screen[top+y][left+x],colors[ink]);
+      }
+  }
+  return true;
+}
+
+static bool draw_first_change(uint8_t screen[][256][3], unsigned tick) {
+  memset(screen[0],0,sizeof screen[0]);
+  if(tick >= FRIEZA_RELOAD) {
+    if(tick < FRIEZA_REVEAL) {
+      horizontal_lines(screen,&rush_gradients[0],0,false,0x6198);
+      return true;
+    }
+    unsigned phase = (tick-FRIEZA_REVEAL+1)/2%4;
+    for(unsigned y = 1; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++) {
+        unsigned ink = beam_ink(radialTiles,radialMap[y/8*32+x/8],x,y);
+        color_pixel(screen[y][x],radial_ink(RADIAL_VIOLET,phase,ink));
+      }
+    return paint_pose(screen,F_FRIEZA2,PALM_READY,128,96,false,false,false,15);
+  }
+  unsigned pose;
+  bool late;
+  unsigned step = growth_frame(tick,&pose,&late);
+  growth_backdrop(screen,step,late);
+  if(tick > FRIEZA_BREAK && tick <= FRIEZA_BREAK+10 &&
+     !armor_fragments(screen,tick-FRIEZA_BREAK-1)) return false;
+  if(tick < 2) return true;
+  if(tick >= FRIEZA_GLOW) {
+    unsigned glowStart = FRIEZA_GLOW-1-growth_transfer(28);
+    charge_aura(screen,SHEET_FRIEZA1,2,step-glowStart,0);
+  }
+  int top = 96;
+  if(tick >= FRIEZA_SHAKE && tick < FRIEZA_SHAKE+FRIEZA_TREMBLE) {
+    static const int shake[] = {-1,-2,-2,-2,-1,0,0,0};
+    top += shake[(tick-FRIEZA_SHAKE)%COUNT(shake)];
+  }
+  return paint_pose(screen,F_FRIEZA1,pose,128,top,false,false,false,15);
+}
+
 /* The FORM command swaps the graphics, leaving the encounter stats
  * alone. Alternate the two sheets four times before settling. */
 unsigned zarbon_form(unsigned tick) {
@@ -3190,17 +3330,45 @@ unsigned zarbon_form(unsigned tick) {
   return step >= ZARBON_SWITCHES || step%2 ? F_ZARBONCHANGED : F_ZARBON;
 }
 
-bool draw_zarbon_change(uint8_t screen[][256][3], const TextFont *font, const BattleImage *backdrop,
-                        unsigned page, unsigned tick) {
-  if(!screen || !font || !backdrop || tick >= ZARBON_FRAMES) return false;
-  memset(screen[0],0,sizeof screen[0]);
-  if(page || tick >= ZARBON_WINDUP) {
-    for(unsigned y = 1; y < 168; y++)
-      for(unsigned x = 0; x < 256; x++)
-        color_pixel(screen[y][x],backdrop->color[y-1][x]);
-  } else if(!vertical_lines(screen,10*tick,(tick%8)>=4)) return false;
-  if(!paint_pose(screen,zarbon_form(tick),PALM_READY,128,96,true,false,false,15)) return false;
-  return draw_zarbon_panel(screen,font,page);
+unsigned form_duration(BossChange kind) {
+  switch(kind) {
+    case ZARBON_CHANGE: return ZARBON_FRAMES;
+    case FRIEZA_SECOND_FORM: return FRIEZA_CHANGE_FRAMES;
+    default: return 0;
+  }
+}
+
+SoundCue form_sound(FormScene scene) {
+  if(scene.page) return CUE_SILENT;
+  if(scene.kind == FRIEZA_SECOND_FORM) {
+    if(scene.tick == FRIEZA_BREAK) return CUE_ARMOR_BREAK;
+    if(scene.tick == FRIEZA_GLOW-1) return CUE_AWAKENING;
+    if(scene.tick == FRIEZA_RELOAD-1) return CUE_END_AWAKENING;
+  }
+  if(scene.kind == ZARBON_CHANGE &&
+     (scene.tick == ZARBON_WINDUP || scene.tick == ZARBON_WINDUP+FORM_INTERVAL))
+    return CUE_FORM_CHANGE;
+  return CUE_SILENT;
+}
+
+bool draw_form_change(uint8_t screen[][256][3], const TextFont *font,
+                      const BattleImage *backdrop, FormScene scene) {
+  if(!screen || !font || !backdrop || scene.tick >= form_duration(scene.kind)) return false;
+  bool frieza = scene.kind == FRIEZA_SECOND_FORM;
+  unsigned actor = frieza ? F_FRIEZA1 : F_ZARBON;
+  if(frieza && !scene.page) {
+    if(!draw_first_change(screen,scene.tick)) return false;
+  } else {
+    memset(screen[0],0,sizeof screen[0]);
+    if(scene.page || scene.tick >= ZARBON_WINDUP) {
+      for(unsigned y = 1; y < 168; y++)
+        for(unsigned x = 0; x < 256; x++)
+          color_pixel(screen[y][x],backdrop->color[y-1][x]);
+    } else if(!vertical_lines(screen,10*scene.tick,(scene.tick%8)>=4)) return false;
+    unsigned fighter = scene.page ? actor : zarbon_form(scene.tick);
+    if(!paint_pose(screen,fighter,PALM_READY,128,96,!frieza,false,false,15)) return false;
+  }
+  return draw_form_panel(screen,font,actor,scene.page);
 }
 
 /* Shōgekiha clears the battlefield while loading the speed lines.

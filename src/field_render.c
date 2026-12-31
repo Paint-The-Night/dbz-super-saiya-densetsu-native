@@ -2439,9 +2439,8 @@ static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
 }
 
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
-  if(game->battle.zarbonFrames)
-    return draw_zarbon_change(screen,&game->font,&game->battle.backdrop,game->battle.zarbonPage,
-                              ZARBON_FRAMES-game->battle.zarbonFrames);
+  if(game->battle.form.kind)
+    return draw_form_change(screen,&game->font,&game->battle.backdrop,game->battle.form);
   if(game->loadMenu.active) return render_load_menu(game,screen);
   if(game->opening) return render_opening(game, screen);
   if(game->ending) return render_ending(game, screen);

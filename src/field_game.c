@@ -3720,19 +3720,22 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   game->closingAfterSettings = false;
   game->soundCue = CUE_SILENT;
   game->saveRequest = 0;
-  /* The second encounter is already dealt. Reading Zarbon's speech
-   * or skipping the change must not advance its random streams. */
-  if(game->battle.zarbonFrames) {
-    FieldBattle *battle = &game->battle;
-    if(controls.leave) {
-      battle->zarbonPage = battle->zarbonFrames = 0;
-    } else if(battle->zarbonPage) {
-      if(controls.interact || controls.autoFight)
-        battle->zarbonPage = battle->zarbonPage == 1 ? 2 : 0;
+  /* The new encounter is already dealt. Reading or skipping the
+   * speech must leave both random streams at the same position. */
+  FormScene *form = &game->battle.form;
+  if(form->kind) {
+    if(controls.leave || (!form->page && form->tick+1 == form_duration(form->kind))) {
+      bool intro = form->kind == FRIEZA_SECOND_FORM;
+      if(intro && form->tick >= FRIEZA_GLOW-1 && form->tick < FRIEZA_RELOAD-1)
+        game->soundCue = CUE_END_AWAKENING;
+      *form = (FormScene){0};
+      return !intro || show_fight_intro(game);
+    }
+    if(form->page) {
+      if(controls.interact || controls.autoFight) form->page = form->page == 1 ? 2 : 0;
     } else {
-      unsigned tick = ZARBON_FRAMES - --battle->zarbonFrames;
-      if(tick == ZARBON_WINDUP || tick == ZARBON_WINDUP+FORM_INTERVAL)
-        game->soundCue = CUE_FORM_CHANGE;
+      form->tick++;
+      game->soundCue = form_sound(*form);
     }
     return true;
   }

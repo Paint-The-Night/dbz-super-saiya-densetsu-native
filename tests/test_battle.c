@@ -126,6 +126,13 @@ static void test_fighter_poses(void) {
     }
   }
   CHECK(slots == 847 && largest == 69 && layouts == 820);
+  const PoseLayout *armor = fighter_pose_layout(SHEET_FRIEZA1,28);
+  unsigned supplied = read_fighter_pose(SHEET_FRIEZA1,28,tiles,MAX_POSE_TILES);
+  CHECK(supplied == 69 && armor && armor->count == 20);
+  CHECK(pose_fits(armor,supplied) && !pose_fits(armor,19));
+  /* The seven fragments follow the body, repeated in the upload. */
+  for(unsigned i = 27; i < supplied; i++)
+    CHECK(!memcmp(tiles[i],tiles[i-7],sizeof tiles[i]));
   const PoseLayout *face = fighter_pose_layout(SHEET_GOKU,37);
   CHECK(pose_fits(face,44) && !pose_fits(face,43));
   CHECK(face->count == 43 && pose_tile(face,10) == 10 && pose_tile(face,11) == 12);

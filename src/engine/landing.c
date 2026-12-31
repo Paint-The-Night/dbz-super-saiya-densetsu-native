@@ -1335,11 +1335,12 @@ bool gravity_panel(uint8_t screen[][256][3], const TextFont *font, unsigned figh
          (!planet || panel_portrait(screen,F_GRAVITY1,false));
 }
 
-bool draw_zarbon_panel(uint8_t screen[][256][3], const TextFont *font, unsigned number) {
+bool draw_form_panel(uint8_t screen[][256][3], const TextFont *font,
+                     unsigned fighter, unsigned number) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(number) {
-    const char *speech = message_text(1,ZARBON_LINE);
+    const char *speech = message_text(1,fighter == F_FRIEZA1 ? FRIEZA_CHANGE_LINE : ZARBON_LINE);
     const char *split = speech ? strstr(speech,"{page}") : NULL;
     if(!split || number > 2) return false;
     char first[MESSAGE_CAPACITY];
@@ -1353,7 +1354,7 @@ bool draw_zarbon_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
     TextSpan inserts[6] = {0};
     if(!print_text_speed(&page,message,inserts,512,UINT32_MAX,2)) return false;
   }
-  return draw_result(screen,font,&page,F_ZARBON,number != 0,false);
+  return draw_result(screen,font,&page,fighter,number != 0,false);
 }
 
 bool draw_training_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line, unsigned amount,

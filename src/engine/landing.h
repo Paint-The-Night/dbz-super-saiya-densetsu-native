@@ -170,8 +170,9 @@ typedef struct {
   BattleNames names;
 } AttackPanel;
 enum { NEXT_ATTACK = 93, ATTACK_WINDOW_CLEAR = 14 };
-enum { ZARBON_LINE = 314 };
-bool draw_zarbon_panel(uint8_t screen[][256][3], const TextFont *font, unsigned number);
+enum { ZARBON_LINE = 314, FRIEZA_CHANGE_LINE = 248 };
+bool draw_form_panel(uint8_t screen[][256][3], const TextFont *font,
+                     unsigned fighter, unsigned number);
 bool draw_training_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line, unsigned amount,
                          unsigned age, unsigned fast);
 unsigned training_release_frames(unsigned fast);

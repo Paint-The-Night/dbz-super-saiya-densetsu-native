@@ -193,12 +193,20 @@ enum {
   ZARBON_WINDUP = 60, FORM_INTERVAL = 5,
   ZARBON_SWITCHES = 5, FORM_HOLD = 60,
   ZARBON_FRAMES = ZARBON_WINDUP + FORM_INTERVAL*ZARBON_SWITCHES + FORM_HOLD,
-  FRIEZA_STAGES = 4, FRIEZA_STAGE_CUTS = 9
+  FRIEZA_STAGES = 4, FRIEZA_STAGE_CUTS = 9,
+  FRIEZA_SHAKE = 63, FRIEZA_TREMBLE = 40, FRIEZA_BREAK = 113, FRIEZA_GLOW = 242, FRIEZA_GROWTH_START = 273,
+  FRIEZA_RELOAD = 610, FRIEZA_REVEAL = 616, FRIEZA_CHANGE_FRAMES = 676
 };
+enum { DIAMOND_GOLD, DIAMOND_SILVER, DIAMOND_VIOLET, DIAMOND_GREEN, DIAMOND_COLORS };
+extern const uint16_t diamond_colors[DIAMOND_COLORS][3][RUSH_BANDS];
 AwakeningPose frieza_growth(unsigned stage, unsigned cut);
 unsigned zarbon_form(unsigned tick);
-bool draw_zarbon_change(uint8_t screen[][256][3], const TextFont *font, const BattleImage *backdrop,
-                        unsigned page, unsigned tick);
+typedef enum { NO_CHANGE, ZARBON_CHANGE, FRIEZA_SECOND_FORM } BossChange;
+typedef struct { BossChange kind; unsigned page, tick; } FormScene;
+unsigned form_duration(BossChange kind);
+SoundCue form_sound(FormScene scene);
+bool draw_form_change(uint8_t screen[][256][3], const TextFont *font,
+                      const BattleImage *backdrop, FormScene scene);
 
 /* Moves $08 and $0A share a cast. Alternate records can reuse an
  * actor's artwork without inheriting a fighter-specific entrance. */

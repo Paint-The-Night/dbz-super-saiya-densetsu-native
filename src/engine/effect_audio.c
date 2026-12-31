@@ -482,6 +482,15 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
       return;
     }
   }
+  if(bank == 1 && cue == CUE_ARMOR_BREAK) {
+    /* The first voice fades the noise burst over the sampled drum. */
+    ImpactPart drum = {.cursor.part=effect_part(bank,cue,1)};
+    clip->frames = beam_time(96);
+    memset(clip->pcm,0,clip->frames*sizeof *clip->pcm);
+    begin_impact_note(&drum,clip->pcm,0);
+    noise_voice(clip,bank,cue);
+    return;
+  }
   if(bank == 1 && cue == CUE_FORM_CHANGE) {
     /* The softer voice echoes the first five ticks later. */
     int16_t echo[37*SOUND_RATE/70] = {0};

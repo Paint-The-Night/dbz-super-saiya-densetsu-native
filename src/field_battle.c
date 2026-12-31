@@ -95,7 +95,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
   b->enemyInfo = false;
   if(scanning) begin_scan(&b->scan,&game->scouter,&b->encounter.enemies);
   b->victory = (VictorySequence){0};
-  b->zarbonPage = b->zarbonFrames = 0;
+  b->form = (FormScene){0};
   b->awakening = (AwakeningSpeech){0};
   b->runAge = b->runExit = 0;
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
@@ -914,15 +914,16 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       }
       if(game->event.cursor.event == 58 && battle->group == 83 && outcome == VICTORY) {
         game->event.cursor.group = 84;
-        return start_field_battle(game, 84) && show_fight_intro(game);
+        if(!start_field_battle(game,84)) return false;
+        b->form = (FormScene){.kind=FRIEZA_SECOND_FORM,.page=1};
+        return true;
       }
       /* Zarbon transforms after the first victory and its experience
        * award. Start a new encounter with the surviving party. */
       if(game->event.cursor.event == 46 && game->event.cursor.group == 56 && outcome == VICTORY) {
         game->event.cursor.group = 57;
         if(!start_field_battle(game,57)) return false;
-        b->zarbonPage = 1;
-        b->zarbonFrames = ZARBON_FRAMES;
+        b->form = (FormScene){.kind=ZARBON_CHANGE,.page=1};
         return true;
       }
       return resolve_story_battle(&game->event.cursor, outcome == VICTORY);

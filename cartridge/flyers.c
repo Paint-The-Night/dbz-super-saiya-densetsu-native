@@ -289,6 +289,19 @@ static bool pack_effect_layouts(Section *out) {
   return entry == sizeof directory && used == sizeof otherRows;
 }
 
+/* Adjacent four-color groups share their boundary band. The
+ * diamond gradients are numbered inwards from the edge. */
+static void pack_gradient(uint8_t *dst, uint16_t base, const uint16_t *bands, bool inward) {
+  static const uint8_t order[4][3] = {{0,1,2},{4,3,2},{4,5,6},{8,7,6}};
+  for(unsigned group = 0; group < 4; group++) {
+    word(dst+8*group,base);
+    for(unsigned j = 0; j < 3; j++) {
+      unsigned index = order[group][j];
+      word(dst+8*group+2+2*j,bands[inward ? RUSH_BANDS-1-index : index]);
+    }
+  }
+}
+
 bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   static uint8_t sheets[3][PACKED_CAPACITY(189*32)], maps[5][PACKED_CAPACITY(2048)];
   static uint8_t pointers[8*3], palettePointers[5*3], selections[3][2*IMPACT_VIEWS];
@@ -360,21 +373,18 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
     choices[i] = 16*fighter_effects[i].rush+fighter_effects[i].accent;
   out[21] = (Section){0x809fd,sizeof cycles,(const uint8_t *)cycles};
   out[22] = (Section){0xe95cd,sizeof choices,choices};
-  /* Each pair of gradients stores both bright palettes before the
-   * dim ones. Adjacent four-color groups share their boundary band. */
+  /* Each pair of gradients stores both bright palettes before the dim ones. */
   static uint8_t gradients[RUSH_GRADIENTS][2][32];
-  static const uint8_t order[4][3] = {{0,1,2},{4,3,2},{4,5,6},{8,7,6}};
   for(unsigned i = 0; i < RUSH_GRADIENTS; i++) {
     const RushGradient *g = &rush_gradients[i];
-    for(unsigned dim = 0; dim < 2; dim++) {
-      uint8_t *palette = gradients[i/2*2+dim][i%2];
-      for(unsigned group = 0; group < 4; group++) {
-        word(palette+8*group,g->streak);
-        for(unsigned j = 0; j < 3; j++)
-          word(palette+8*group+2+2*j,g->bands[dim][order[group][j]]);
-      }
-    }
+    for(unsigned dim = 0; dim < 2; dim++)
+      pack_gradient(gradients[i/2*2+dim][i%2],g->streak,g->bands[dim],false);
   }
+  static uint8_t diamonds[DIAMOND_COLORS][3][32];
+  for(unsigned i = 0; i < DIAMOND_COLORS; i++)
+    for(unsigned phase = 0; phase < 3; phase++)
+      pack_gradient(diamonds[i][phase],0x6198,diamond_colors[i][phase],true);
+  out[49] = (Section){0x8043d,sizeof diamonds,(const uint8_t *)diamonds};
   out[23] = (Section){0x802bd,sizeof gradients,(const uint8_t *)gradients};
   out[24] = pack_backdrop(RUSH_LINES);
   SpriteTile beam[RADIAL_TILES];

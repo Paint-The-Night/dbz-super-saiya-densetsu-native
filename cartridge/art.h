@@ -28,7 +28,7 @@ bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]);
 bool pack_menu_sections(Section *sections, size_t count);
 enum { AUDIO_SECTIONS = 16 };
 bool pack_audio(Section out[AUDIO_SECTIONS]);
-enum { IMPACT_SECTIONS = 49 };
+enum { IMPACT_SECTIONS = 50 };
 bool pack_impacts(Section out[IMPACT_SECTIONS]);
 bool pack_flyers(Section out[FLYER_SECTIONS]);
 bool pack_title(Section out[TITLE_SECTIONS]);

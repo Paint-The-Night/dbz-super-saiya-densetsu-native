@@ -2732,8 +2732,9 @@ These are script durations. The portable player uses the encounter
 backdrop, omits transfer stalls and shows each page immediately.
 The full sequence has not been matched frame by frame. The test
 plays it and skips it from the same deal, then compares both battle
-states and random streams. The Frieza branches are reconstructed
-in the cartridge but still need integration in the player.
+states and random streams. The player also handles Frieza’s first
+transformation in event 58. His third-to-fourth form animation still
+needs integration.
 
 The field test checks script 238 at (2676, 2672) after the flight
 to Bulma. Five actors descend on map 16 for 96 ticks and disappear
@@ -2914,6 +2915,37 @@ used forced approach positions and reduced enemy HP. The direct
 route was traced through battle entry. The full ROM replay used
 the fusion route. Battle effects, random draw timing and animation
 timing remain incomplete.
+
+#### Frieza’s first transformation
+
+On victory over group 83 the player prepares group 84 and holds the
+deal while Frieza speaks (battle bank 1, message 248). Press Z for
+each of the two pages or X to skip the scene. The field test plays
+both Piccolo routes, checks that skipping during the aura stops its
+sound, and compares the encounter and random state after playback
+and a skip. Both paths lead to script 271.
+
+The animation test uses a controlled Rev 1 replay to isolate action
+$2A. Use tests/disable.inputs without the Down press at frame 4062
+and release all controls after the press at 4393. Set $14D3 to 53
+(decimal) before frame 4457. At $05:CA90 when
+$B7 is $22, set $B7 to $2A and $14C2 to 1 (enemy side). Set $1441
+and $1460 to fighter 53 and $1474 to sheet 24 (decimal). Load that
+fighter’s 16 colors into CGRAM starting at entry 160 and into the
+palette copies at $0340 and $1721.
+
+The diamond background appears at frame 4505. Frieza shakes at
+4568–4607. Pose 28 uses the first 20 tiles for the body and stores
+the seven armor fragments separately. The fragments fly apart at
+4619–4628. The aura starts at 4747 and the four growth stages begin
+at 4779, 4866, 4946 and 5030. After six blank frames, the second
+form appears against radial rays at 5121.
+
+For each frame from 4505 through 5180 inclusive, check_form_change
+hashes the top 256 × 168 RGB pixels in row order. It compares the
+SHA-256 of the concatenated lowercase hex digests against the replay.
+This checks all 676 battle images. It excludes the lower dialogue
+panel, text timing and audio waveforms.
 
 ### Namekian survivors and Frieza’s transformation
 

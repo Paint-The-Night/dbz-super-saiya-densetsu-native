@@ -149,7 +149,9 @@ const PoseLayout pose_layouts[POSE_LAYOUT_COUNT] = {
 
 bool pose_fits(const PoseLayout *layout, unsigned supplied) {
   if(!layout || !supplied || supplied < layout->sequential) return false;
-  if(!layout->references) return supplied == layout->count;
+  /* The display list may stop before the tile upload ends. Frieza's
+   * change loads 69 tiles for pose 28 but positions only 20. */
+  if(!layout->references) return supplied >= layout->count;
   for(unsigned i = layout->sequential; i < layout->count; i++)
     if(pose_tile(layout,i) >= supplied) return false;
   return true;
