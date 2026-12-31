@@ -1,5 +1,6 @@
 #include "support.h"
 #include "names.h"
+#include <string.h>
 
 uint8_t support_traits(const uint8_t attributes[SUPPORT_TYPES], unsigned type, unsigned group) {
   if(type >= SUPPORT_TYPES) return CARD_LOCKED;
@@ -123,6 +124,35 @@ const uint8_t support_attributes[SUPPORT_TYPES] = {
 };
 
 const uint8_t wish_flags[WISH_COUNT] = {0x80,0x40,0x20};
+/* $01:CACB. The price uses two rows of tiles, with flipped halves for
+ * symmetrical digits. Story cards have their own symbol instead. */
+bool draw_card_price(TextPage *page, const SupportInventory *cards, unsigned slot, unsigned x, unsigned y) {
+  if(!page || !cards || cards->count > SUPPORT_CAPACITY || slot >= cards->count ||
+     x > TEXT_COLUMNS-4 || y > TEXT_ROWS-2) return false;
+  unsigned type = cards->cards[slot].type;
+  if(type >= SUPPORT_TYPES) return false;
+  unsigned price = support_prices[type];
+  /* The badge shows remaining wish points. Shops still pay the catalog price. */
+  if(type == CARD_PORUNGA) {
+    price = 0;
+    for(unsigned i = 0; i < WISH_COUNT; i++)
+      if(wish_available(cards,slot,i)) price += 50;
+  }
+  uint16_t badge[] = {0x3560,0x3561,0x3562,0x7560,0xb560,0xb561,0xb562,0x3573};
+  if(price == 255) {
+    static const uint16_t special[] = {0x2d17,0x2121,0x2122,0x2c95,0x2ca2,0x2123,0x2124,0x2d18};
+    memcpy(badge,special,sizeof badge);
+  } else {
+    for(int i = 2; i >= 0 && (i == 2 || price); i--, price /= 10) {
+      unsigned digit = price%10;
+      badge[i] = i == 0 ? 0x356c+digit : digit ? 0x3563+digit : 0x3562;
+      badge[i+4] = digit == 0 || digit == 6 ? 0xb562 : digit == 8 ? 0xb56b : badge[i]+16;
+    }
+  }
+  for(unsigned i = 0; i < 8; i++) page->tiles[y+i/4][x+i%4] = badge[i];
+  return true;
+}
+
 const uint16_t power_steps[POWER_STEPS] = {5,22,88,333,777,3333,7777,33333,44444};
 
 const uint8_t support_prices[SUPPORT_TYPES] = {

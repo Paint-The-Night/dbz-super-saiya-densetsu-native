@@ -20,7 +20,27 @@ tileMap = $7e3000
 glyph = $04
 
 .segment "TEXT_OPEN"
-.org $01cc0a
+.org $01cbde
+update:
+    sep #$20
+    lda mode
+    bpl @done
+    lda $072e
+    bpl @dispatch
+    jsl $01d433
+@done:
+    rtl
+@dispatch:
+    lda #0
+    xba
+    lda mode
+    and #15
+    asl
+    tax
+    jmp (.loword(states),x)
+states:
+    .addr openBox,printText,waitForPage,finishText,restartText,insert,waitForClear
+.assert * = $01cc0a, error, "printer dispatch size changed"
 openBox:
     lda timer
     bne @wait
@@ -54,11 +74,11 @@ openBox:
     lda $13
     cmp #$e0
     bne @other
-    jmp $ce2f
+    jmp .loword(specialText)
 @other:
     cmp #$f0
     bne setOrigin
-    jmp $ce03
+    jmp .loword(closeBox)
 
 setOrigin:
     lda #0
@@ -205,6 +225,89 @@ instant:
     bra instant
 @done:
     rtl
+
+; A page break waits for A. The final page also accepts B.
+waitForPage:
+    jsl pagePrompt
+    lda a:$0047
+    bpl waitInput
+    lda #2
+    jsl $0485b6
+    jsl setOrigin
+    jsl $01b72b
+    jsl $01d33a
+    lda mode
+    and #$f0
+    ora #1
+    sta mode
+    rtl
+finishText:
+    lda mode
+    and #$60
+    bne closeBox
+    lda mode
+    and #$10
+    beq @manual
+    jmp .loword(timed)
+@manual:
+    jsl pagePrompt
+    lda a:$0047
+    bmi @accept
+    lda a:$0048
+    bpl waitInput
+@accept:
+    lda #2
+    jsl $0485b6
+    jmp .loword(clearPage)
+closeBox:
+    stz mode
+    ldy #0
+    sty $072a
+    stz $0730
+    lda bankIndex
+    cmp #2
+    bne @reset
+    lda $07b3
+    bmi @reset
+    stz $0d00
+@reset:
+    stz $07b3
+    stz $07b5
+    lda a:$0047
+    bpl waitInput
+    and #$80
+    sta $0730
+waitInput:
+    rtl
+specialText:
+    lda [$00],y
+    ora #$80
+    sta $072e
+    rtl
+clearPage:
+    jsl $01b72b
+    jsl $01d33a
+    jsl $01b67a
+    lda mode
+    and #$f0
+    sta mode
+    rtl
+timed:
+    lda mode
+    and #$f0
+    ora #6
+    sta mode
+    rtl
+restartText:
+    stz timer
+    jsl $01d33a
+    jsl $01b67a
+    lda mode
+    and #$f0
+    ora #1
+    sta mode
+    rtl
+.assert * = $01ce6d, error, "page controls size changed"
 
 .segment "TEXT_INSERT"
 .org $01ce6d

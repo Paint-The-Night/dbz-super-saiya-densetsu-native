@@ -4508,9 +4508,20 @@ static void test_porunga_menu(void) {
   CHECK(step_field_game(&game,back) && step_field_game(&game,back));
   b->phase = PARTY_ESCAPED;
   CHECK(step_field_game(&game,confirm) && save_field(&game,&battery,0));
+  CHECK((bag->cards[0].attributes & CARD_LOCKED) && (bag->cards[1].attributes & CARD_LOCKED));
   bag->wishes[0] = 0;
   CHECK(load_field(&game,&battery,0) && !wish_available(bag,0,WISH_HAND));
-  CHECK(start_field_battle(&game,0) && step_field_game(&game,open));
+  /* After a save and reload, the two copies show 100 and 150 points. */
+  TextPage prices = {0};
+  CHECK(draw_card_price(&prices,bag,0,0,0) && draw_card_price(&prices,bag,1,4,0));
+  CHECK(prices.tiles[0][0] == 0x356d && prices.tiles[0][4] == 0x356d);
+  CHECK(prices.tiles[0][1] == 0x3562 && prices.tiles[0][5] == 0x3568);
+  CHECK(!draw_card_price(&prices,bag,bag->count,0,0));
+  CHECK(!draw_card_price(&prices,bag,0,TEXT_COLUMNS-3,0));
+  CHECK(!draw_card_price(&prices,bag,0,0,TEXT_ROWS-1));
+  CHECK(start_field_battle(&game,0));
+  CHECK(!(bag->cards[0].attributes & CARD_LOCKED) && !(bag->cards[1].attributes & CARD_LOCKED));
+  CHECK(step_field_game(&game,open));
   CHECK(step_field_game(&game,confirm) && game.bag.wish.kind == WISH_LEVEL);
   CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_WISH_TARGET);
   CHECK(step_field_game(&game,back) && game.bag.mode == BAG_WISH);
@@ -4668,6 +4679,7 @@ static void test_vegeta_card_menu(void) {
   CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_CLOSED);
   CHECK(b->menu.heroes[0].forceAuto && b->menu.heroes[2].available);
   CHECK(game.inventory.count == 1 && b->heroes[2].type == F_VEGETA74);
+  CHECK(game.inventory.cards[0].attributes == (CARD_BATTLE|CARD_LOCKED));
   CHECK(b->heroes[2].power == 24000 && b->heroes[2].hp == 250 && b->heroes[2].ki == 58);
   CHECK(!game.battle.party.heroes[2].active && render_field_game(&game,screen));
   CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
@@ -4712,6 +4724,7 @@ static void test_yajirobe_menu(void) {
   CHECK(step_field_game(&game,confirm) && step_field_game(&game,(FieldControls){.direction=FACE_LEFT}));
   CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BROWSE);
   CHECK(game.inventory.count == 1 && b->yajirobe.pending && b->yajirobe.target == 4);
+  CHECK(game.inventory.cards[0].attributes == (CARD_BATTLE|CARD_LOCKED));
   CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BROWSE);
   CHECK(game.inventory.count == 1 && b->yajirobe.target == 4 && render_field_game(&game,screen));
   CHECK(step_field_game(&game,back));
@@ -4794,11 +4807,16 @@ static void test_grandpa_menu(void) {
   CHECK(b->enemyStatus[0].active && b->enemyStatus[0].turnsLeft == 1);
   CHECK(!b->enemyStatus[3].active && !b->enemyStatus[4].active);
   CHECK(b->menu.cursor == cursor && game.inventory.count == 1);
+  CHECK(game.inventory.cards[0].attributes == (CARD_BATTLE|CARD_LOCKED));
   CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BROWSE);
   CHECK(step_field_game(&game,back) && step_field_game(&game,open));
   CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_BROWSE);
   CHECK(game.inventory.count == 1 && b->enemyStatus[0].turnsLeft == 1);
+  CHECK(render_field_game(&game,screen));
   CHECK(step_field_game(&game,back) && b->phase == ENTER_COMMANDS);
+  b->phase = NEED_CARDS;
+  CHECK(step_field_game(&game,confirm) && b->phase == ENTER_COMMANDS);
+  CHECK(!b->grandpaUsed && game.inventory.cards[0].attributes == CARD_BATTLE);
 }
 
 static void test_battle_items(void) {

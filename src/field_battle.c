@@ -92,7 +92,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
   b->awakening = (AwakeningSpeech){0};
   b->runAge = b->runExit = 0;
   b->resolved = b->rejected = b->canUndo = b->failedEscape = false;
-  return true;
+  return refresh_card_permissions(&game->inventory,true,b->encounter.group);
 }
 
 static bool selectable(const Encounter *battle, unsigned cursor) {
@@ -601,7 +601,7 @@ unsigned training_escape_text(const FieldGame *game, TextPage *page, unsigned ti
   return print_text_speed(page,text,NULL,tick,b->runFast,game->messageSpeed);
 }
 
-bool step_field_battle(FieldGame *game, FieldControls controls) {
+static bool advance_field_battle(FieldGame *game, FieldControls controls) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
   game->tick++;
@@ -930,5 +930,16 @@ bool step_field_battle(FieldGame *game, FieldControls controls) {
     }
   }
   if(battle->phase == TAKING_TURNS) return execute_turn(game,false);
+  return true;
+}
+
+bool step_field_battle(FieldGame *game, FieldControls controls) {
+  BattlePhase before = game->battle.encounter.phase;
+  if(!advance_field_battle(game,controls)) return false;
+  const Encounter *battle = &game->battle.encounter;
+  if(battle->phase == NO_BATTLE)
+    return refresh_card_permissions(&game->inventory,false,0);
+  if(before != ENTER_COMMANDS && battle->phase == ENTER_COMMANDS)
+    return refresh_battle_cards(&game->inventory,battle);
   return true;
 }

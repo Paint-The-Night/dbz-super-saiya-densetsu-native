@@ -385,6 +385,8 @@ bool tick_wish(WishEffect *effect, Encounter *battle);
 bool can_play_launch(const Encounter *battle, unsigned slot);
 bool play_launch(Encounter *battle, unsigned slot);
 enum { PICCOLO_DELAY = 48 };
+/* Rebuild the battle list, including restrictions on duplicate cards. */
+bool refresh_battle_cards(SupportInventory *inventory, const Encounter *battle);
 bool can_call_vegeta(const Encounter *battle);
 bool call_vegeta(Encounter *battle);
 bool can_use_tail(const Encounter *battle);

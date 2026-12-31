@@ -3587,7 +3587,73 @@ static void test_card_removal(void) {
   }
 }
 
+static void test_battle_card_locks(void) {
+  const unsigned types[] = {CARD_GRANDPA,CARD_YAJIROBE,CARD_VEGETA,CARD_TAIL,
+                            CARD_STORY_GOHAN,CARD_DRAGON_RADAR,HP_50_CARD,CARD_LAUNCH};
+  for(unsigned mask = 0; mask < 16; mask++) {
+    memset(ram,0,sizeof ram);
+    Encounter battle = {.group=5,.phase=ENTER_COMMANDS};
+    SupportInventory bag = {.count=SUPPORT_CAPACITY};
+    ram[0x61] = 1;
+    ram[0xea3] = battle.group;
+    ram[0x1b2] = bag.count;
+    battle.grandpaUsed = (mask&1) != 0;
+    battle.yajirobe.pending = (mask&2) != 0;
+    if(mask&4) battle.heroes[1] = (Hero){.active=true,.type=F_VEGETA74};
+    battle.heroes[8] = (Hero){.active=true,.hp=(mask&8) ? 0 : 10,.path=PATH_GOHAN};
+    ram[0xc00] = (mask&8) ? 0x80 : 0xc0;
+    ram[0xc1c] = PATH_GOHAN;
+    ram[0xc35] = ((mask&1) ? 128 : 0) | ((mask&2) ? 64 : 0) | (mask&4);
+    for(unsigned i = 0; i < bag.count; i++) {
+      unsigned type = types[i%8];
+      bag.cards[i] = (SupportCard){type,255};
+      ram[0x100+2*i] = type;
+    }
+    run(0x01c535);
+    run(0x01a456);
+    CHECK(refresh_battle_cards(&bag,&battle));
+    for(unsigned i = 0; i < bag.count; i++) {
+      CHECK(bag.cards[i].type == ram[0x100+2*i]);
+      CHECK(bag.cards[i].attributes == ram[0x101+2*i]);
+    }
+  }
+}
+
+static void test_card_prices(void) {
+  const uint16_t empty[] = {0x3560,0x3561,0x3562,0x7560,0xb560,0xb561,0xb562,0x3573};
+  SupportInventory bag = {.count=SUPPORT_CAPACITY};
+  for(source = 0; source < SUPPORT_TYPES; source++) {
+    for(unsigned slot = 0; slot < bag.count; slot++) {
+      memset(ram,0,sizeof ram);
+      TextPage page = {0};
+      bag.cards[slot].type = source;
+      ram[0xd7c] = source;
+      ram[0xd63] = slot/8;
+      ram[0xc3f] = slot%8;
+      if(source == CARD_PORUNGA) {
+        unsigned mask = slot%8;
+        bag.wishes[slot] = mask<<5;
+        unsigned used = (mask&1) + ((mask>>1)&1) + (mask>>2);
+        ram[0x2ba1+2*slot] = 150-50*used;
+      }
+      for(unsigned i = 0; i < 8; i++) {
+        unsigned addr = 0x3000+64*(i/4)+2*(i%4);
+        ram[addr] = empty[i]&255;
+        ram[addr+1] = empty[i]>>8;
+      }
+      run(0x01cacb);
+      CHECK(draw_card_price(&page,&bag,slot,20,8));
+      for(unsigned i = 0; i < 8; i++) {
+        unsigned addr = 0x3000+64*(i/4)+2*(i%4);
+        CHECK(page.tiles[8+i/4][20+i%4] == ram[addr]+256u*ram[addr+1]);
+      }
+    }
+  }
+}
+
 static void test_support_cards(void) {
+  test_card_prices();
+  test_battle_card_locks();
   for(unsigned group = 4; group <= 6; group++) {
     for(unsigned fighting = 0; fighting < 2; fighting++) {
       for(source = 0; source < SUPPORT_TYPES; source++) {

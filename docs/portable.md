@@ -3177,6 +3177,18 @@ all 40 card types in both menu contexts and groups 4, 5 and 6. The full
 capsule replays also start with battle permissions in the save file
 and check the field permissions before opening the menu.
 
+Battle entry at $00:8F85 restores battle permissions. Opening the bag
+or spending a card applies the restrictions from $01:A456 to every
+remaining copy. Grandpa is locked until the next round, Yajirobe while
+his attack is pending and Vegeta while the guest occupies a party slot.
+Tail and Moon checks for a living member on Gohan's growth path. The
+separate transformation checks his costume and whether he has already
+transformed. Returning to the field restores field permissions.
+
+The ROM test runs all 16 combinations of these four conditions with
+three copies each of eight cards. It compares all 24 slots after both
+the permission reset and the battle restrictions have run.
+
 The story Gohan card is protected and available in
 battle only for group 5. Using it consumes the card and queues one
 guest attack before ordinary initiative. Goku can commit to the hold
@@ -3256,6 +3268,14 @@ opens a three-choice menu in battle. Choose with the arrows and Z.
 X backs out of targeting or leaves the menu. The bag skips spent
 choices. Each copy remembers its own wishes through inventory changes,
 battle exits and portable saves. The third wish consumes that copy.
+
+The field inventory badge at $01:CACB starts at 150 points and loses
+50 per spent wish. The shop still uses the full catalog price for the
+sale at $03:A790. The C renderer derives the badge from the selected
+copy's wish flags. The graphics test compares all eight tiles against
+Rev 1 for every card in every slot, including all eight wish masks.
+The hundreds column uses its own glyph for 1. Digits 0, 6 and 8 reuse
+flipped tiles in their bottom halves.
 
 * The hand wish changes each of the five cards on its 96th update
   and moves on one update later. Each becomes an 8/8 Ki card.

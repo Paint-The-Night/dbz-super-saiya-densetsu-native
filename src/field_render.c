@@ -579,6 +579,8 @@ static bool paint_choice(const FieldGame *game, FieldScreen screen) {
 
 static const char *card_description(unsigned type) {
   switch(type) {
+    case CARD_GRANDPA: return "GRANDPA   STOP ONE ENEMY ACTION";
+    case CARD_YAJIROBE: return "YAJIROBE   ONE EXTRA ATTACK";
     case CARD_LAUNCH: return "LAUNCH   HIT ALL ENEMIES THIS ROUND";
     case CARD_KING_KAI: return "RAISE BP BY 25% THIS BATTLE";
     case CARD_GRAND_ELDER: return "RAISE BP BY 50% THIS BATTLE";
@@ -674,8 +676,12 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
     unsigned type = cards->cards[slot].type;
     description = card_description(type);
     bool fighting = battle->phase != NO_BATTLE;
-    if(support_menu_traits(type, fighting, fighting ? battle->group : 0) & CARD_LOCKED)
-      description = "NOT AVAILABLE HERE";
+    unsigned traits = fighting ? cards->cards[slot].attributes : support_menu_traits(type,false,0);
+    if(traits & CARD_LOCKED) {
+      if(fighting && type == CARD_GRANDPA) action = "USED THIS ROUND   X RETURN";
+      else if(fighting && type == CARD_YAJIROBE) action = "ALREADY CALLED   X RETURN";
+      else description = "NOT AVAILABLE HERE";
+    }
     else if(changes_hand(type)) action = draw_hand_item(&panel, game, type);
     else if(type == CARD_DRAGON_RADAR) {
       description = "DRAGON RADAR   LOCATE DRAGON BALLS";
@@ -745,17 +751,12 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
       description = "VEGETA   JOINS FOR THIS BATTLE";
       action = can_call_vegeta(battle) ? "Z CALL VEGETA   X RETURN" : "UNAVAILABLE   X RETURN";
     }
-    else if(type == CARD_YAJIROBE) {
-      description = "YAJIROBE   ONE EXTRA ATTACK";
-      action = battle->yajirobe.pending ? "ALREADY CALLED   X RETURN" : "Z CHOOSE ENEMY   X RETURN";
-    }
     else if(type == CARD_PICCOLO) {
       description = "PICCOLO   SET ONE ENEMY CARD TO 1/1";
       action = "Z CHOOSE ENEMY   X RETURN";
     }
-    else if(type == CARD_GRANDPA) {
-      description = "GRANDPA   STOP ONE ENEMY ACTION";
-      action = battle->grandpaUsed ? "USED THIS ROUND   X RETURN" : "Z CHOOSE ENEMY   X RETURN";
+    else if(type == CARD_GRANDPA || type == CARD_YAJIROBE) {
+      action = "Z CHOOSE ENEMY   X RETURN";
     }
     else if(type == CARD_STORY_GOHAN) {
       description = "GOHAN DISTRACTS RADITZ";
@@ -1351,23 +1352,6 @@ static bool menu_label(TextPage *page, unsigned x, unsigned y, const char *label
   return encode_name(&span,glyphs,sizeof glyphs,label) && write_card_name(page,x,y,span);
 }
 
-/* $01:CACB. The price uses two rows of tiles, with flipped halves for
- * symmetrical digits. Story cards have their own symbol instead. */
-static void inventory_price(TextPage *page, unsigned price, unsigned x, unsigned y) {
-  uint16_t badge[] = {0x3560,0x3561,0x3562,0x7560,0xb560,0xb561,0xb562,0x3573};
-  if(price == 255) {
-    static const uint16_t special[] = {0x2d17,0x2121,0x2122,0x2c95,0x2ca2,0x2123,0x2124,0x2d18};
-    memcpy(badge,special,sizeof badge);
-  } else {
-    for(int i = 2; i >= 0 && price; i--, price /= 10) {
-      unsigned digit = price%10;
-      badge[i] = digit ? 0x3563+digit : 0x3562;
-      badge[i+4] = digit == 0 || digit == 6 ? 0xb562 : digit == 8 ? 0xb56b : badge[i]+16;
-    }
-  }
-  for(unsigned i = 0; i < 8; i++) page->tiles[y+i/4][x+i%4] = badge[i];
-}
-
 static bool inventory_rows(TextPage *page, const FieldGame *game, const SupportInventory *cards,
                            unsigned start, unsigned rows) {
   if(!draw_menu_window(page,INVENTORY_WINDOW,rows)) return false;
@@ -1404,11 +1388,10 @@ static bool no_effect_window(TextPage *page, unsigned age, bool restoring) {
   return true;
 }
 
-static bool draw_recovery_menu(const FieldGame *game, TextPage *page, const StatusParty *party,
-                               unsigned type) {
+static bool draw_recovery_menu(const FieldGame *game, TextPage *page, const StatusParty *party) {
   unsigned slot = game->bag.hero, age = game->bag.cursorAge;
   if(!recovery_target_tiles(page,party,slot)) return false;
-  inventory_price(page,support_prices[type],4,27);
+  if(!draw_card_price(page,&game->inventory,game->bag.slot,4,27)) return false;
   unsigned row = 0;
   for(unsigned i = 0; i < slot; i++) row += hero_available(&party->heroes[i]);
   bool noEffect = game->bag.mode == BAG_NO_EFFECT || game->bag.redraw == DISMISS_NO_EFFECT;
@@ -1424,7 +1407,7 @@ static bool draw_field_hand(const FieldGame *game, TextPage *page) {
   const HandChange *change = &game->bag.change;
   unsigned age = game->bag.cursorAge;
   if(!hand_item_tiles(page,&game->battle.party.hand,change)) return false;
-  inventory_price(page,support_prices[change->type],4,27);
+  if(!draw_card_price(page,&game->inventory,game->bag.slot,4,27)) return false;
   if(affects_whole_hand(change->type)) return true;
   bool warning = game->bag.mode == BAG_HAND_WARNING || game->bag.redraw == DISMISS_HAND_WARNING;
   bool picking = game->bag.mode == BAG_HAND && !warning;
@@ -1494,7 +1477,7 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   /* Transparent portrait pixels reveal the dimmed map. */
   for(unsigned y = 4; y < 8; y++)
     for(unsigned x = 20; x < 24; x++) page.tiles[y][x] = 0x2400;
-  inventory_price(&page,support_prices[type],20,8);
+  if(!draw_card_price(&page,cards,slot,20,8)) return false;
   MessageBuffer encoded;
   if(!encode_message(&encoded,message_text(0,type))) return false;
   TextMessage text = {{encoded.bytes,encoded.size},12,23,false};
@@ -1529,7 +1512,7 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
               game->bag.mode == BAG_HAND_WARNING || game->bag.redraw == CLOSE_HAND ||
               game->bag.redraw == DISMISS_HAND_WARNING;
   if(hand && !draw_field_hand(game,&page)) return false;
-  if(target && !draw_recovery_menu(game,&page,&party,type)) return false;
+  if(target && !draw_recovery_menu(game,&page,&party)) return false;
   paint_command_page(game,screen,NULL,&page,FIELD_HEIGHT);
   if(target || hand) return inventory_portrait(screen,type,type,32,184);
   if(warning || opening || game->bag.closingTicks == 1) return true;

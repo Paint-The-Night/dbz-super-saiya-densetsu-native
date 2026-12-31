@@ -67,6 +67,7 @@ bool refresh_card_permissions(SupportInventory *inventory, bool fighting, unsign
 enum { POWER_STEPS = 9 };
 extern const uint16_t power_steps[POWER_STEPS];
 extern const uint8_t support_prices[SUPPORT_TYPES];
+bool draw_card_price(TextPage *page, const SupportInventory *cards, unsigned slot, unsigned x, unsigned y);
 enum { TRAINING_MAPS = 32 };
 extern const uint8_t training_sessions[TRAINING_MAPS];
 

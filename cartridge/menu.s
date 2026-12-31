@@ -2464,3 +2464,300 @@ freeSlot:
     rtl
 .assert * = $01c987, error, "screen palette length"
 .endscope
+
+; Portrait graphics are stored as pairs. The selection bit chooses the
+; left or right half of both tile rows after decompression.
+.scope PortraitUpload
+.a8
+.i16
+request = $0d75
+source = $0d77
+destination = $00
+face = $12
+side = $03
+queue:
+    lda request
+    bpl @done
+    lda #0
+    xba
+    lda request
+    and #15
+    tay
+    asl
+    asl
+    tax
+    lda $0d01,x
+    sta face
+    stz face+1
+    rep #$20
+    .a16
+    asl
+    clc
+    adc face
+    tax
+    lda $0d7a
+    sta destination
+    and #$0ff0
+    sep #$20
+    .a8
+    and #$80
+    beq @even
+    lda #1
+@even:
+    sta $10
+    xba
+    clc
+    adc $10
+    sta $0d40,y
+    lda request
+    asl
+    asl
+    bcc @next
+    jmp .loword(actor)
+@next:
+    asl
+    bcc @other
+    jmp .loword(actor)
+@other:
+    asl
+    bcc @support
+    jmp .loword(secondary)
+@support:
+    jmp .loword(tertiary)
+@done:
+    rtl
+
+; Each directory holds three-byte stream addresses followed by a
+; packed side table. Callers supply X = face * 3.
+.macro lookupFaceStream streams, sides
+    rep #$20
+    .a16
+    lda f:streams,x
+    sta source
+    sep #$20
+    .a8
+    lda f:streams+2,x
+    sta source+2
+    rep #$20
+    .a16
+    lda face
+    lsr
+    lsr
+    lsr
+    tax
+    lda f:sides,x
+.endmacro
+secondary:
+    lookupFaceStream $02a4ef, $02a58f
+    bra selectHalf
+actor:
+    lookupFaceStream $02a3b4, $02a57c
+selectHalf:
+    sta $10
+    lda face
+    and #7
+    tax
+    sep #$20
+    .a8
+    lda f:$039b9b,x
+    sta $14
+    lda $10
+    and $14
+    beq @left
+    lda #1
+@left:
+    sta side
+    jmp .loword(unpack)
+tertiary:
+    lookupFaceStream $02a552, $02a595
+    bra selectHalf
+
+    sep #$20
+    .a8
+unpack:
+    stz $0800
+    stz $0808
+    jsl decompress
+    ldx #0
+    lda side
+    beq @left
+    ldy #$9100
+    bra @top
+@left:
+    ldy #$9000
+@top:
+    sty source
+    jsl queueHalf
+    jsl $008711
+    rep #$20
+    .a16
+    lda source
+    clc
+    adc #$200
+    sta source
+    lda destination
+    clc
+    adc #$100
+    sta destination
+    sep #$20
+    .a8
+    jsl queueHalf
+    stz request
+    rtl
+decompress:
+    ldy source
+    sty $83
+    lda source+2
+    sta $85
+    jsl $00c559
+    jsl $00c68c
+    rtl
+queueHalf:
+    lda #$80
+    sta $0800,x
+    rep #$20
+    .a16
+    lda destination
+    sta $0801,x
+    lda source
+    sta $0803,x
+    lda #$100
+    sta $0806,x
+    sep #$20
+    .a8
+    lda #$7e
+    sta $0805,x
+    rtl
+.assert * = $01cacb, error, "portrait upload size changed"
+.endscope
+
+; Price badge at the current tile offset. See draw_card_price.
+.scope CardPrice
+.a8
+.i16
+draw:
+    lda #0
+    xba
+    lda $0d7c
+    tax
+    cmp #15
+    bne @catalog
+    jsl $018bc1
+    lda f:$7e2ba1,x
+    bra digits
+@catalog:
+    lda f:$01cb8b,x
+    cmp #255
+    bne digits
+    ldy $22
+    sty $10
+    lda #$2f
+    sta $00
+    jsl $009cd8
+    rtl
+
+digits:
+    sta $00
+    stz $01
+    stz $03
+    stz $04
+    jsl $06e9f7
+    jsl $06ea7d
+    lda $0d6e
+    and #15
+    bne @hundreds
+    inc $22
+    inc $22
+    bra @tens
+@hundreds:
+    sta $00
+    ldy #$356c
+    sty $03
+    jsl putDigit
+@tens:
+    lda $0d6d
+    and #15
+    sta $00
+    bne @nonzero
+    lda $0d6e
+    and #15
+    bne @zero
+    inc $22
+    inc $22
+    bra @ones
+@zero:
+    ldy #$3562
+    sty $03
+    bra @write
+@nonzero:
+    ldy #$3563
+    sty $03
+@write:
+    jsl putDigit
+@ones:
+    lda $0d6c
+    and #15
+    sta $00
+    bne @positive
+    ldy #$3562
+    sty $03
+    bra putDigit
+@positive:
+    ldy #$3563
+    sty $03
+putDigit:
+    stz $01
+    rep #$20
+    .a16
+    lda a:$0022
+    pha
+    lda $00
+    clc
+    adc $03
+    sta $00
+    ldx $22
+    sta f:$7e3000,x
+    lda $22
+    clc
+    adc #64
+    tax
+    lda $00
+    clc
+    adc #16
+    jsl lowerHalf
+    sta f:$7e3000,x
+    pla
+    inc
+    inc
+    sta a:$0022
+    sep #$20
+    .a8
+    rtl
+.assert * = $01cb8b, error, "price drawing size changed"
+; The 40 prices separating these routines come from support.c.
+.org $01cbb3
+lowerHalf:
+    rep #$20
+    .a16
+    sta $10
+    and #$ff
+    cmp #$72
+    beq @round
+    cmp #$79
+    beq @round
+    cmp #$7b
+    bne @ordinary
+    lda $10
+    and #$ff00
+    ora #$806b
+    rtl
+@ordinary:
+    lda $10
+    rtl
+@round:
+    lda $10
+    and #$ff00
+    ora #$8062
+    rtl
+.assert * = $01cbde, error, "price digit size changed"
+.endscope

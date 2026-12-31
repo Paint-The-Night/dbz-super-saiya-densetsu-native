@@ -1807,7 +1807,8 @@ static bool consume_bag_item(FieldGame *game) {
   if(!discard_support_card(&game->inventory, game->bag.slot)) return false;
   if(game->bag.slot && game->bag.slot >= game->inventory.count) game->bag.slot--;
   game->bag.mode = BAG_BROWSE;
-  return true;
+  const Encounter *battle = &game->battle.encounter;
+  return battle->phase == NO_BATTLE || refresh_battle_cards(&game->inventory,battle);
 }
 
 static bool select_hand_target(HandChange *change, const PlayerHand *hand, unsigned step) {
@@ -2292,8 +2293,8 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       game->bag.slot = move_shop_cursor(game->bag.slot, cards->count, 1u<<buttons[direction]);
       return true;
     }
-    if(!controls.interact || (support_menu_traits(type, fighting, fighting ? battle->group : 0)
-                              & CARD_LOCKED)) return true;
+    unsigned traits = fighting ? cards->cards[game->bag.slot].attributes : support_menu_traits(type,false,0);
+    if(!controls.interact || (traits & CARD_LOCKED)) return true;
     if(type == CARD_DRAGON_RADAR) {
       unsigned map = game->objects.map;
       bool indoors = game->building >= 0;
@@ -2351,8 +2352,6 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       return true;
     }
     if(type == CARD_GRANDPA || type == CARD_PICCOLO || type == CARD_YAJIROBE) {
-      if(type == CARD_GRANDPA && battle->grandpaUsed) return true;
-      if(type == CARD_YAJIROBE && battle->yajirobe.pending) return true;
       game->bag.enemyColumn = ENEMY_SLOTS-1;
       if(select_enemy_card_target(game,1)) game->bag.mode = BAG_ENEMY;
       return true;
@@ -3132,6 +3131,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     /* Frieza issues the challenge here. Commands open only after the march. */
     if(game->event.cursor.group == 89) {
       game->battle.encounter.phase = NO_BATTLE;
+      if(!refresh_card_permissions(&game->inventory,false,0)) return false;
       return resolve_story_battle(&game->event.cursor, true);
     }
   }
@@ -3253,6 +3253,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     }
   }
   if(controls.cards && (fighting || !field->animating)) {
+    if(fighting && !refresh_battle_cards(&game->inventory,&game->battle.encounter)) return false;
     game->bag.fromMenu = false;
     game->bag.mode = BAG_BROWSE;
     game->bag.held = held;

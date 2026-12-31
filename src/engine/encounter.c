@@ -361,7 +361,28 @@ bool call_vegeta(Encounter *b) {
   return true;
 }
 
-/* $01:A456 locks the other copies until the pending attack is spent. */
+/* $01:C535 resets the per-slot attributes. $01:A456 then disables all
+ * copies of a restricted card. The Tail check at $03:F021 tests the
+ * growth path, independent of the costume and transformation script. */
+bool refresh_battle_cards(SupportInventory *inventory, const Encounter *battle) {
+  if(!refresh_card_permissions(inventory,true,battle->group)) return false;
+  bool gohanAvailable = false, vegetaCalled = false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &battle->heroes[i];
+    if(hero_available(hero) && hero->path == PATH_GOHAN) gohanAvailable = true;
+    if(hero->active && hero->type == F_VEGETA74) vegetaCalled = true;
+  }
+  for(unsigned i = 0; i < inventory->count; i++) {
+    SupportCard *card = &inventory->cards[i];
+    if((card->type == CARD_GRANDPA && battle->grandpaUsed) ||
+       (card->type == CARD_YAJIROBE && battle->yajirobe.pending) ||
+       (card->type == CARD_VEGETA && vegetaCalled) ||
+       (card->type == CARD_TAIL && !gohanAvailable))
+      card->attributes |= CARD_LOCKED;
+  }
+  return true;
+}
+
 /* $01:A456 checks the growth path. The battle script then looks
  * for Gohan's fighter identity, which includes his later costume. */
 static unsigned tail_slot(const Encounter *b) {

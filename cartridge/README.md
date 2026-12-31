@@ -134,10 +134,15 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:C6CB–C832 | 00C6CB–00C832 | 360 | status.s, load portrait tiles and colors and draw the four rows |
 | $01:C833–C884 | 00C833–00C884 | 82 | Field portrait positions, tile origins and palette attributes |
 | $01:C885–C986 | 00C885–00C986 | 258 | menu.s, copy palettes, dispatch portrait colors, draw a pose and find a free slot |
+| $01:C987–CACA | 00C987–00CACA | 324 | menu.s, portrait directories, pair selection and tile transfers |
+| $01:CACB–CB8A | 00CACB–00CB8A | 192 | menu.s, card prices, remaining wishes and story symbols |
 | $01:CB8B–CBB2 | 00CB8B–00CBB2 | 40 | Support card prices |
+| $01:CBB3–CBDD | 00CBB3–00CBDD | 43 | menu.s, flip shared lower halves of price digits |
+| $01:CBDE–CC09 | 00CBDE–00CC09 | 44 | text.s, dispatch the message window by mode |
 | $01:CC0A–CCB3 | 00CC0A–00CCB3 | 170 | text.s, open the window and select its text origin |
 | $01:CCB4–CCC3 | 00CCB4–00CCC3 | 16 | Text origins by bank |
 | $01:CCC4–CDB4 | 00CCC4–00CDB4 | 241 | text.s, dispatch the printer by speed and handle confirmation |
+| $01:CDB5–CE6C | 00CDB5–00CE6C | 184 | text.s, page breaks, input, timed close and restart |
 | $01:CE6D–D379 | 00CE6D–00D379 | 1,293 | text.s, print glyphs, expand variables and phrases, position portraits and update prompts |
 | $01:D37A–D5D0 | 00D37A–00D5D0 | 599 | text.s, script cues, window selection, 52 action addresses, actions 0–7 and Yes/No input |
 | $01:D5D1–D6F0 | 00D5D1–00D6F0 | 288 | text.s, balance, trade, receipts, service choice and support-card award |

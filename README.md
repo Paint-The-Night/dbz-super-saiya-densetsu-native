@@ -510,7 +510,9 @@ for the original game’s unusual handling of low HP and level gains.
 Porunga (ポルンガ) grants three [battle wishes](docs/portable.md#porunga).
 Use the arrows and Z to turn all five cards into 8/8 Ki cards, raise
 one fighter's level or halve enemy HP. Each wish works once per copy.
-Press X to leave the remaining wishes for another battle.
+Press X to leave the remaining wishes for another battle. In the field
+inventory each copy shows 50 points per wish left, starting at 150.
+The shop still pays 150 credits for a partially used copy.
 
 King Kai raises one fighter’s battle power by 25% and Grand Elder
 raises it by 50%. Choose a living fighter with the arrows and press Z.
@@ -904,8 +906,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**827,623 bytes come from source**, including 42,528 bytes of bank fill.
-The build copies 220,953 bytes from
+**828,410 bytes come from source**, including 42,528 bytes of bank fill.
+The build copies 220,166 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
