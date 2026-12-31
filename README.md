@@ -91,6 +91,12 @@ power. X returns to Use. If the card would have no effect, dismiss the
 warning with Z or X to pick again. Successful recovery spends one card and
 returns to the map.
 
+For an attack, defense or technique card, choose Use and move Left or
+Right across your five cards. Z confirms and X returns to Use. You can
+select a card that already has the upgrade. The game warns you and lets
+you pick again without spending the item. Turtle swaps attack and defense
+on all five cards in order. Redraw replaces the entire hand.
+
 Select the last row (メニュー) to reach these commands.
 
 | Command | Action |
@@ -828,7 +834,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**759,716 bytes come from source.** The build copies 288,860 bytes from
+**760,576 bytes come from source.** The build copies 288,000 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
@@ -888,6 +894,12 @@ choosing No, trying to discard the Dragon Radar and trying to use King
 Kai’s battle-only card on the map. Five recovery routes each compare
 1,159 frames. They cover restoring HP, restoring Ki, restoring both,
 cancelling the fighter selection and dismissing the full-health warning.
+Seven hand routes cover the three upgrades, cancellation, the maximum-rank
+warning, Turtle and Redraw. The Turtle test compares 1,659 frames through
+the return to the map. For Redraw, the test supplies the cartridge’s new
+faces to the C renderer during the reveal and restores the native hand
+before each logic update. This checks animation timing while leaving
+random draw equivalence unverified.
 
 The test suite compares the translated routines with the actual original ROM
 instructions across exhaustive and randomized cases. It also verifies that a

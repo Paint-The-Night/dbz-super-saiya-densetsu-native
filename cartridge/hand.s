@@ -1698,6 +1698,393 @@ breakDevice:
     rtl
 .assert * = $01e88f, error, "Scouter result size changed"
 
+.segment "ITEM_PREVIEW"
+.org $01edf4
+.scope ItemPreview
+.a8
+.i16
+phase = $073c
+timer = $073e
+offset = $0748
+cursor = $0d62
+    jsl $01eb73
+    rtl
+    rtl
+dispatch:
+    lda $073b
+    bpl @done
+    lda #0
+    xba
+    lda $0d7c
+    asl
+    tax
+    jmp (.loword(callbacks),x)
+@done:
+    rtl
+callbacks:
+    .addr hp,hp,hp,ki,ki,power,power,skip7,both,skip9
+    .addr attack,defense,technique,skip13,partyHeal,allRanks
+    .addr skip16,skip16,skip16,skip19,skip19,skip19,skip19,skip19
+    .addr turtle,turtle,skip26,skip26,wild,enemy,skip30,skip31,skip31
+
+.macro refreshHero
+    ldy offset
+    sty $22
+    jsl $018d58
+    lda $073d
+    cmp #1
+    beq :+
+    stz $0d75
+:
+    rtl
+.endmacro
+hp:
+    ldy offset
+    jsl statRow
+    jsl drawHp
+    refreshHero
+drawHp:
+    ldy offset
+    rep #$20
+    lda $0b03,y
+    sta $00
+    sep #$20
+drawStat:
+    ldx $20
+    stz $1f
+    stz $03
+    stz $04
+    jsl $06e9db
+    jsl $06ea7d
+    jsl $01921c
+    jsl $01b675
+    rtl
+statRow:
+    lda #0
+    xba
+    lda cursor
+    tax
+    rep #$20
+    .a16
+    lda #$96
+@next:
+    clc
+    adc #$80
+    dex
+    bpl @next
+    sta $20
+    sep #$20
+    .a8
+    rtl
+ki:
+    jsl statRow
+    rep #$20
+    .a16
+    lda $20
+    clc
+    adc #10
+    sta $20
+    ldy offset
+    lda $0b05,y
+    sta $00
+    sep #$20
+    .a8
+    jsl drawStat
+    refreshHero
+power:
+    lda $1114
+    sta cursor
+    jsl heroOffset
+    ldy offset
+    lda $0b09,y
+    sta $02
+    rep #$20
+    ldx #$32c
+    stx $20
+    lda $0b07,y
+    sta $00
+    stz $03
+    sep #$20
+    ldx $20
+    stz $1f
+    jsl $06e969
+    jsl $06ea27
+    jsl $0191fb
+    jsl $01b675
+    rtl
+skip7:
+    rtl
+both:
+    jsl hp
+    jsl ki
+    rtl
+skip9:
+    rtl
+
+; Each face occupies four tile columns (eight bytes).
+.macro multiplyCursor stride
+    lda cursor
+    sta $4202
+    lda #stride
+    sta $4203
+    xba
+    xba
+    nop
+    ldy $4216
+.endmacro
+.macro positionFace base
+    multiplyCursor 8
+    rep #$20
+    .a16
+    tya
+    clc
+    adc #base
+    sta $10
+    sep #$20
+    .a8
+.endmacro
+attack:
+    jsl attackTiles
+paint:
+    lda #8
+    sta $0f
+    lda timer
+    and #1
+    bne @done
+    lda timer
+    and #4
+    bne @flash
+    lda $01
+    sta $00
+    jsl $009cde
+@upload:
+    jsl $01b675
+@done:
+    rtl
+@flash:
+    lda $02
+    sta $00
+    jsl $009cd8
+    bra @upload
+
+.macro previewRank field, first, base, flashTile
+    ldy offset
+    lda timer
+    cmp #48
+    bcs :+
+    lda field,y
+    clc
+    adc #first
+    bra :++
+:
+    lda #first+8
+:
+    sta $01
+    positionFace base
+    lda #flashTile
+    sta $02
+    rtl
+.endmacro
+attackTiles:
+    previewRank $0143,15,$112,$3e
+defense:
+    jsl defenseTiles
+    jmp .loword(paint)
+defenseTiles:
+    previewRank $0144,23,$216,$3f
+technique:
+    ldy offset
+    lda timer
+    cmp #48
+    bcs @new
+    lda $0145,y
+    cmp #7
+    bne @normal
+    lda #$43
+    bra @set
+@normal:
+    clc
+    adc #$20
+    bra @set
+@new:
+    lda #$25
+@set:
+    sta $01
+paintSuit:
+    positionFace $194
+    lda timer
+    and #1
+    bne @done
+    lda timer
+    and #4
+    bne @flash
+    lda $01
+    bra @write
+@flash:
+    lda #$40
+@write:
+    sta $00
+    jsl $009cd8
+    jsl $01b675
+@done:
+    rtl
+skip13:
+    rtl
+partyHeal:
+    lda $0d74
+    bmi @wait
+    jsl both
+    rtl
+@wait:
+    lda a:$61
+    beq @done
+    jsl both
+    stz $0800
+    stz $0d74
+@done:
+    rtl
+allRanks:
+    lda phase
+    cmp #1
+    beq @show
+    cmp #2
+    beq @show
+    rtl
+@show:
+    jsl attack
+    jsl defense
+    jmp .loword(technique)
+skip16:
+    rtl
+skip19:
+    rtl
+turtle:
+    jsl attackTiles
+    ldy offset
+    lda timer
+    cmp #48
+    bcc :+
+    lda $0144,y
+    clc
+    adc #15
+    sta $01
+:
+    jsl paint
+    jsl defenseTiles
+    ldy offset
+    lda timer
+    cmp #64
+    bcc :+
+    lda $0143,y
+    clc
+    adc #23
+    sta $01
+:
+    jsl paint
+    rtl
+skip26:
+    rtl
+wild:
+    jsl attackTiles
+    jsl paint
+    jsl defenseTiles
+    jsl paint
+    ldy offset
+    lda timer
+    cmp #48
+    bcs @wild
+    lda $0145,y
+    cmp #7
+    beq @wild
+    clc
+    adc #$20
+    bra @set
+@wild:
+    lda #$43
+@set:
+    sta $01
+    jmp .loword(paintSuit)
+enemy:
+    lda phase
+    cmp #2
+    bne enemyDone
+    jsl $01b130
+    rep #$20
+    txa
+    tay
+    sep #$20
+    lda timer
+    and #1
+    bne enemyDone
+    lda timer
+    and #4
+    beq @weak
+    lda $0e14,y
+    clc
+    adc #15
+    sta $1a
+    lda $0e15,y
+    clc
+    adc #23
+    sta $1b
+    lda $0e16,y
+    clc
+    adc #$20
+    sta $1c
+    bra @show
+@weak:
+    lda #16
+    sta $1a
+    lda #24
+    sta $1b
+    lda #$21
+    sta $1c
+@show:
+    ldx #$f2
+    stx $10
+    lda $1a
+    jsl enemyRank
+    ldx #$1f6
+    stx $10
+    lda $1b
+    jsl enemyRank
+    ldx #$174
+    stx $10
+    lda $1c
+    sta $00
+    jsl $009cd8
+    bra enemyUpload
+enemyRank:
+    sta $00
+    lda #8
+    sta $0f
+    jsl $009cde
+enemyUpload:
+    jsl $01b675
+enemyDone:
+    rtl
+skip30:
+    rtl
+skip31:
+    rtl
+heroOffset:
+    lda #0
+    xba
+    lda cursor
+    rep #$20
+    .repeat 5
+        asl
+    .endrepeat
+    sta offset
+    sep #$20
+    rtl
+cardOffset:
+    multiplyCursor 6
+    sty offset
+    rtl
+.assert * = $01f150, error, "support preview size changed"
+.endscope
+
 .segment "SUPPORT_DELAY"
 .org $01f150
 delay:

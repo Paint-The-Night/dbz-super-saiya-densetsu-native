@@ -145,6 +145,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
 | $01:ECED–ED2D | 00ECED–00ED2D | 65 | hand.s, Goku wild card |
 | $01:ED2E–EDF3 | 00ED2E–00EDF3 | 198 | hand.s, Piccolo targeting, preview and enemy card replacement |
+| $01:EDF4–F14F | 00EDF4–00F14F | 860 | hand.s, support card display callbacks, stat and rank previews, target offsets |
 | $01:F150–F164 | 00F150–00F164 | 21 | hand.s, timed support card phases |
 | $01:F165–F247 | 00F165–00F247 | 227 | recovery.s, check fighter and hand targets, show no-effect warning |
 | $01:F248–F2FB | 00F248–00F2FB | 180 | recovery.s, Porunga cursor and spent wish checks |

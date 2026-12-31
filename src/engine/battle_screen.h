@@ -46,6 +46,7 @@ enum { MENU_LABEL_BYTES = 34 };
 /* One final interval elapses after the fifth face before dismissal. */
 enum { HAND_REVEAL_INTERVAL = 17, HAND_REVEAL_TICKS = HAND_REVEAL_INTERVAL*(HAND_SIZE+1) };
 extern const uint16_t field_card_back[6][4];
+bool hand_item_tiles(TextPage *page, const PlayerHand *hand, const HandChange *change);
 bool field_hand_tiles(TextPage *page, const PlayerHand *hand, unsigned age);
 extern const char *const menu_questions[2];
 unsigned encode_battle_labels(uint8_t out[MENU_LABEL_BYTES], BattleLabels labels);

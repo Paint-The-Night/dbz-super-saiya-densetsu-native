@@ -168,7 +168,7 @@ typedef struct {
   Hero heroes[SAVE_SLOTS][ALLY_SLOTS];
 } LoadMenu;
 
-typedef enum { LIST_READY, DROP_CARD, KEEP_CARD, DISMISS_WARNING, CLOSE_ACTION, CLOSE_TARGET, DISMISS_NO_EFFECT } InventoryRedraw;
+typedef enum { LIST_READY, DROP_CARD, KEEP_CARD, DISMISS_WARNING, CLOSE_ACTION, CLOSE_TARGET, DISMISS_NO_EFFECT, CLOSE_HAND, DISMISS_HAND_WARNING } InventoryRedraw;
 
 typedef struct {
   FieldEvent event;
@@ -212,7 +212,7 @@ typedef struct {
   struct {
     enum { BAG_CLOSED, BAG_BROWSE, BAG_ACTION, BAG_DISCARD, BAG_WARNING, BAG_RADAR, BAG_TAIL, BAG_BUBBLES, BAG_SCOUTER, BAG_TARGET, BAG_NO_EFFECT, BAG_PARTY, BAG_SHENRON,
            BAG_WISH, BAG_WISH_TARGET, BAG_WISHING, BAG_ENEMY, BAG_PICCOLO,
-           BAG_POWER, BAG_RECOVER, BAG_HAND, BAG_CHANGING_HAND } mode;
+           BAG_POWER, BAG_RECOVER, BAG_HAND, BAG_HAND_WARNING, BAG_CHANGING_HAND } mode;
     unsigned slot, hero, enemyColumn, piccoloTicks;
     bool fromMenu, secondChoice, movedCursor;
     unsigned cursorAge, refreshTicks;
@@ -234,6 +234,8 @@ typedef struct {
     unsigned zoom, radarPress;
     WishEffect wish;
     HandChange change;
+    unsigned dealDelay;
+    bool handFinished;
   } bag;
   uint16_t balance;
   uint8_t flags[STORY_BYTES], signalTimer;

@@ -433,6 +433,59 @@ const uint16_t field_card_back[6][4] = {
   {0x38e0,0x34e1,0x34e2,0x38e3}, {0x38e4,0x38e5,0x38e5,0x38e7}
 };
 
+static void portrait_space(TextPage *page, unsigned x, unsigned y) {
+  for(unsigned i = 0; i < 4; i++)
+    for(unsigned j = 0; j < 4; j++) page->tiles[y+i][x+j] = 0x2400;
+}
+
+/* $01:EF1B–F07E. The display previews an upgrade before the
+ * underlying hand changes. The white flash alternates every four ticks. */
+static void hand_item_face(uint16_t tiles[6][4], BattleCard card, const HandChange *change) {
+  unsigned age = change->elapsed, type = change->type;
+  bool swap = type == CARD_TURTLE;
+  unsigned duration = type == MAX_ATTACK_CARD ? 128 : 96;
+  if(age >= duration || type == REDRAW_CARD) return;
+  if(age >= 48) {
+    BattleCard preview = card;
+    if(type == MAX_ATTACK_CARD || swap) preview.attack = swap ? card.defense : 8;
+    if(type == MAX_DEFENSE_CARD || swap) preview.defense = swap && age >= 64 ? card.attack : 8;
+    if(type == TECHNIQUE_CARD) preview.suit = 5;
+    battle_card_tiles(tiles,preview);
+  }
+  if(!(age & 4)) return;
+  for(unsigned i = 0; i < 4; i++) {
+    if(type == MAX_ATTACK_CARD || swap) tiles[i/2][i%2] = 0x2d19+i;
+    if(type == MAX_DEFENSE_CARD || swap) tiles[4+i/2][2+i%2] = 0x2d4c+i;
+    if(type == TECHNIQUE_CARD) tiles[2+i/2][1+i%2] = 0x2114;
+  }
+}
+
+bool hand_item_tiles(TextPage *page, const PlayerHand *hand, const HandChange *change) {
+  if(!page || !hand || !change || change->slot > HAND_SIZE ||
+     hand->count != HAND_SIZE || !draw_menu_layout(page,LAYOUT_HAND_TARGET,0)) return false;
+  portrait_space(page,4,23);
+  for(unsigned i = 0; i < HAND_SIZE; i++) {
+    uint16_t tiles[6][4];
+    BattleCard card = hand->cards[i];
+    if(hand_card_hidden(change,i)) memcpy(tiles,field_card_back,sizeof tiles);
+    else {
+      /* At a Turtle handoff the previous ranks survive for two frames.
+       * The suit always belongs to the current card. */
+      if(change->type == CARD_TURTLE && change->slot && change->elapsed < 2 &&
+         change->slot%HAND_SIZE == i) {
+        BattleCard previous = hand->cards[change->slot-1];
+        card.attack = previous.attack;
+        card.defense = previous.defense;
+      }
+      if(!battle_card_tiles(tiles,card)) return false;
+      if(i == change->slot) hand_item_face(tiles,card,change);
+    }
+    for(unsigned y = 0; y < 6; y++)
+      memcpy(&page->tiles[4+y][9+4*i],tiles[y],sizeof tiles[y]);
+  }
+  return true;
+}
+
 /* $01:904B starts with all five backs. A countdown from 16 through
  * zero expires on the seventeenth update, revealing one more card. */
 bool field_hand_tiles(TextPage *page, const PlayerHand *hand, unsigned age) {
@@ -513,11 +566,6 @@ static void status_digits(TextPage *page, unsigned x, unsigned y, unsigned value
   uint8_t digits[8];
   amount_text(digits,value);
   for(unsigned i = 0; i < width; i++) page->tiles[y][x+i] = 0x2400+digits[8-width+i];
-}
-
-static void portrait_space(TextPage *page, unsigned x, unsigned y) {
-  for(unsigned i = 0; i < 4; i++)
-    for(unsigned j = 0; j < 4; j++) page->tiles[y+i][x+j] = 0x2400;
 }
 
 static bool status_vitals(TextPage *page, unsigned x, unsigned hpRow, unsigned powerRow,

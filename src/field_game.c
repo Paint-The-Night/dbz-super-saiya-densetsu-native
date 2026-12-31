@@ -1676,6 +1676,16 @@ static bool choose_card_action(FieldGame *game, FieldControls controls, bool mov
   return false;
 }
 
+static bool finish_field_card(FieldGame *game) {
+  game->bag.beforeDrop = game->inventory;
+  game->bag.previousSlot = game->bag.slot;
+  if(!consume_bag_item(game)) return false;
+  game->bag.mode = BAG_CLOSED;
+  game->bag.target.closing = true;
+  game->commandClosing = true;
+  return true;
+}
+
 /* $01:8D05. Field healing cards open a party list first. Eligibility
  * for healing is checked only when the player confirms a fighter. */
 static bool step_recovery_target(FieldGame *game, FieldControls key) {
@@ -1693,13 +1703,7 @@ static bool step_recovery_target(FieldGame *game, FieldControls key) {
       return true;
     }
     if(--game->bag.target.hold) return true;
-    game->bag.beforeDrop = game->inventory;
-    game->bag.previousSlot = game->bag.slot;
-    if(!consume_bag_item(game)) return false;
-    game->bag.mode = BAG_CLOSED;
-    game->bag.target.closing = true;
-    game->commandClosing = true;
-    return true;
+    return finish_field_card(game);
   }
   if(key.cards) {
     game->bag.mode = BAG_CLOSED;
@@ -1742,7 +1746,59 @@ static bool step_recovery_target(FieldGame *game, FieldControls key) {
   return true;
 }
 
+/* $01:8E17. A single card is checked when confirmed. Turtle and
+ * redraw begin automatically after the five faces have been uploaded. */
+static bool step_hand_item(FieldGame *game, FieldControls key) {
+  PlayerHand *hand = &game->battle.party.hand;
+  HandChange *change = &game->bag.change;
+  if(hand->count != HAND_SIZE) return false;
+  game->bag.cursorAge++;
+  if(game->bag.mode == BAG_CHANGING_HAND) {
+    if(game->bag.handFinished) return finish_field_card(game);
+    if(game->bag.dealDelay) {
+      game->bag.dealDelay--;
+      return true;
+    }
+    game->bag.handFinished = tick_hand_change(change,hand,&game->battle.rules.deck,
+                                               &game->battle.rng,game->tick);
+    return true;
+  }
+  if(key.cards) {
+    game->bag.mode = BAG_CLOSED;
+    return true;
+  }
+  if(game->bag.mode == BAG_HAND_WARNING) {
+    if(key.interact || key.leave) {
+      game->bag.mode = BAG_HAND;
+      redraw_inventory(game,DISMISS_HAND_WARNING,16);
+    }
+    return true;
+  }
+  if(key.leave) {
+    game->bag.mode = BAG_ACTION;
+    redraw_inventory(game,CLOSE_HAND,14);
+    return true;
+  }
+  if(key.direction != game->bag.held && (key.direction == FACE_LEFT || key.direction == FACE_RIGHT)) {
+    unsigned step = key.direction == FACE_LEFT ? HAND_SIZE-1 : 1;
+    change->slot = (change->slot+step)%HAND_SIZE;
+    game->soundCue = CUE_MOVE;
+  }
+  game->bag.held = key.direction;
+  if(key.interact) {
+    if(can_change_hand(hand,change->type,change->slot)) game->bag.mode = BAG_CHANGING_HAND;
+    else {
+      game->bag.mode = BAG_HAND_WARNING;
+      game->bag.cursorAge = 0;
+      game->soundCue = CUE_DENIED;
+    }
+  }
+  return true;
+}
+
 static bool step_bag(FieldGame *game, FieldControls controls) {
+  if(game->bag.fromMenu && (game->bag.mode == BAG_HAND || game->bag.mode == BAG_HAND_WARNING ||
+                            game->bag.mode == BAG_CHANGING_HAND)) return step_hand_item(game,controls);
   if(game->bag.fromMenu && (game->bag.mode == BAG_TARGET || game->bag.mode == BAG_NO_EFFECT ||
                             game->bag.mode == BAG_RECOVER)) {
     game->bag.cursorAge++;
@@ -2014,6 +2070,15 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       return true;
     }
     if(changes_hand(type)) {
+      if(game->bag.fromMenu) {
+        bool whole = affects_whole_hand(type);
+        *change = (HandChange){.type=type};
+        game->bag.dealDelay = whole ? 4 : 0;
+        game->bag.handFinished = false;
+        game->bag.cursorAge = 0;
+        game->bag.mode = whole ? BAG_CHANGING_HAND : BAG_HAND;
+        return true;
+      }
       *change = (HandChange){.type=type,.slot=HAND_SIZE-1};
       if(select_hand_target(change, hand, 1)) game->bag.mode = BAG_HAND;
       return true;
@@ -2524,7 +2589,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
        controls.direction != FACE_NONE || !--game->bag.redrawTicks) {
       game->bag.redraw = LIST_READY;
       /* A restored action cursor is visible from its first frame. */
-      game->bag.cursorAge = game->bag.mode == BAG_BROWSE ? 8 :
+      game->bag.cursorAge = game->bag.mode == BAG_HAND ? 2 : game->bag.mode == BAG_BROWSE ? 8 :
                             game->bag.mode == BAG_TARGET ? 19 : 17;
     }
   }

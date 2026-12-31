@@ -1352,7 +1352,9 @@ static bool render_load_menu(const FieldGame *game, FieldScreen screen) {
 static bool inventory_window(const FieldGame *game) {
   return game->bag.fromMenu && (game->bag.mode == BAG_BROWSE || game->bag.mode == BAG_ACTION ||
          game->bag.mode == BAG_DISCARD || game->bag.mode == BAG_WARNING ||
-         game->bag.mode == BAG_TARGET || game->bag.mode == BAG_RECOVER || game->bag.mode == BAG_NO_EFFECT);
+         game->bag.mode == BAG_TARGET || game->bag.mode == BAG_RECOVER || game->bag.mode == BAG_NO_EFFECT ||
+         game->bag.mode == BAG_HAND || game->bag.mode == BAG_CHANGING_HAND ||
+         game->bag.mode == BAG_HAND_WARNING);
 }
 
 static bool inventory_label(TextPage *page, unsigned x, unsigned y, const char *label) {
@@ -1406,6 +1408,15 @@ static bool inventory_portrait(FieldScreen screen, unsigned face, unsigned palet
   return true;
 }
 
+static bool no_effect_window(TextPage *page, unsigned age, bool restoring) {
+  if(age >= 2 || restoring) {
+    if(!draw_menu_layout(page,LAYOUT_NO_EFFECT,0) || !inventory_label(page,19,12,"このカードを") ||
+       !inventory_label(page,23,14,"つかっても") || !inventory_label(page,19,16,"いみがありません‼"))
+      return false;
+  }
+  return true;
+}
+
 static bool draw_recovery_menu(const FieldGame *game, TextPage *page, const StatusParty *party,
                                unsigned type) {
   unsigned slot = game->bag.hero, age = game->bag.cursorAge;
@@ -1419,12 +1430,23 @@ static bool draw_recovery_menu(const FieldGame *game, TextPage *page, const Stat
   if(game->bag.redraw == CLOSE_TARGET) blink = game->bag.heldBlink;
   if((applying || age >= 11 || game->bag.redraw == CLOSE_TARGET) &&
      !draw_menu_cursor(page,RECOVERY_WINDOW,row,blink)) return false;
-  if(noEffect && (age >= 2 || game->bag.redraw == DISMISS_NO_EFFECT)) {
-    if(!draw_menu_layout(page,LAYOUT_NO_EFFECT,0) || !inventory_label(page,19,12,"このカードを") ||
-       !inventory_label(page,23,14,"つかっても") || !inventory_label(page,19,16,"いみがありません‼"))
-      return false;
+  return !noEffect || no_effect_window(page,age,game->bag.redraw == DISMISS_NO_EFFECT);
+}
+
+static bool draw_field_hand(const FieldGame *game, TextPage *page) {
+  const HandChange *change = &game->bag.change;
+  unsigned age = game->bag.cursorAge;
+  if(!hand_item_tiles(page,&game->battle.party.hand,change)) return false;
+  inventory_price(page,support_prices[change->type],4,27);
+  if(affects_whole_hand(change->type)) return true;
+  bool warning = game->bag.mode == BAG_HAND_WARNING || game->bag.redraw == DISMISS_HAND_WARNING;
+  bool picking = game->bag.mode == BAG_HAND && !warning;
+  bool closing = game->bag.redraw == CLOSE_HAND;
+  if(!picking || closing || age >= 10) {
+    bool blink = closing ? game->bag.heldBlink : picking && ((age-2)/8)%2;
+    page->tiles[3][9+4*change->slot] = 0x2929+blink;
   }
-  return true;
+  return !warning || no_effect_window(page,age,game->bag.redraw == DISMISS_HAND_WARNING);
 }
 
 static bool render_inventory(const FieldGame *game, FieldScreen screen) {
@@ -1520,9 +1542,13 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
       page.tiles[8][26] = 0x243f; /* Double exclamation mark. */
     }
   }
+  bool hand = ((game->bag.mode == BAG_HAND || game->bag.mode == BAG_CHANGING_HAND) && age >= 3) ||
+              game->bag.mode == BAG_HAND_WARNING || game->bag.redraw == CLOSE_HAND ||
+              game->bag.redraw == DISMISS_HAND_WARNING;
+  if(hand && !draw_field_hand(game,&page)) return false;
   if(target && !draw_recovery_menu(game,&page,&party,type)) return false;
   paint_command_page(game,screen,NULL,&page,FIELD_HEIGHT);
-  if(target) return inventory_portrait(screen,type,type,32,184);
+  if(target || hand) return inventory_portrait(screen,type,type,32,184);
   if(warning || opening || game->bag.closingTicks == 1) return true;
   unsigned face = type;
   if((moving && delay <= 7) || (dropping && game->bag.redrawTicks <= 5))
@@ -1542,8 +1568,11 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   if(game->bag.target.closing) {
     StatusParty party = status_party(b);
     unsigned type = game->bag.beforeDrop.cards[game->bag.previousSlot].type;
-    return stats_portrait(screen,&party,game->bag.hero,26,2) &&
-           inventory_portrait(screen,type,type,32,184);
+    if(changes_hand(type)) {
+      if(!stats_portrait(screen,&party,0,2,2)) return false;
+      if(party.heroes[1].active && !stats_portrait(screen,&party,1,26,2)) return false;
+    } else if(!stats_portrait(screen,&party,game->bag.hero,26,2)) return false;
+    return inventory_portrait(screen,type,type,32,184);
   }
   if(changing || game->commandClosing || (rootMenu && p->age >= COMMAND_PORTRAITS)) {
     StatusParty party = status_party(b);
