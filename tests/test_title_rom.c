@@ -1,4 +1,5 @@
 /* Compare Continue and the game-over scene with Rev 1. */
+#include "engine/growth.h"
 #include "engine/roster.h"
 #include "field_game.h"
 #include "rom.h"
@@ -723,8 +724,13 @@ static void compare_shop(const uint8_t *rom, size_t size, ShopRoute route) {
 }
 
 /* Continue on Namek after meeting the injured pair. Compare from the
- * command window into the reply, then complete the event in C. */
+ * command window through the first unshaded frames back on Namek. */
 typedef enum { GIVE_KI, DECLINE_AID, EMPTY_BAG_AID } RescueRoute;
+
+static bool rescue_advance(unsigned frame) {
+  return frame == 2020 || frame == 2190 || frame == 2350 || frame == 2520 ||
+         frame == 2680 || frame == 2840 || frame == 3000 || frame == 3160 || frame == 3320;
+}
 
 static void compare_namek_rescue(const uint8_t *rom, size_t size, RescueRoute route) {
   bool decline = route == DECLINE_AID, empty = route == EMPTY_BAG_AID;
@@ -741,6 +747,16 @@ static void compare_namek_rescue(const uint8_t *rom, size_t size, RescueRoute ro
   game.inventory.cards[0] = (SupportCard){CARD_KING_KAI,support_attributes[CARD_KING_KAI]};
   game.inventory.cards[1] = (SupportCard){KI_10_CARD,support_attributes[KI_10_CARD]};
   if(empty) game.inventory = (SupportInventory){0};
+  if(route == GIVE_KI) {
+    /* Leave the last three slots for Cargo and the two recruits. */
+    const unsigned paths[] = {PATH_GOHAN,PATH_KRILLIN,PATH_TIEN,PATH_YAMCHA};
+    for(unsigned i = 0; i < 4; i++)
+      CHECK(create_hero(&game.battle.party.heroes[2+i],game.battle.rules.growth,
+                        &game.battle.rules.catalog,paths[i],5));
+    uint8_t regular = story_party_count(&game.battle.party);
+    CHECK(apply_story_party(&game.battle.party,(BattleRules){0},
+                            (StoryCommand){.op=STORY_ADD_GUEST},&regular));
+  }
   CHECK(save_field(&game,&battery,2));
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
@@ -748,41 +764,64 @@ static void compare_namek_rescue(const uint8_t *rom, size_t size, RescueRoute ro
   fill_terrain_window(&game.mapWindow,&game.terrain.map,game.field.camera.position);
   game.mapCycle = 15;
   game.pose = field_pose(POSE_WALK,FACE_UP,1);
-  unsigned last = decline ? 1650 : empty ? 1749 : 2521;
+  /* The empty bag skips the two unsuccessful attempts. Keep the
+   * remaining inputs at the same intervals from card acceptance. */
+  unsigned last = decline ? 1980 : empty ? 3270 : 3520;
   for(unsigned frame = 0; frame <= last; frame++) {
     unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
+    unsigned reply = empty ? frame+210 : frame;
+    bool advance = !decline && rescue_advance(reply);
     if(frame == 1200) buttons = 1u<<PAD_UP;
     if(frame == 1250 || frame == 1320 || frame == 1430 || frame == 1550 ||
-       frame == 1650 || frame == 1750 || frame == 1860 || frame == 2020 ||
-       frame == 2190 || frame == 2350) buttons = 1u<<PAD_A;
+       frame == 1650 || (!empty && (frame == 1750 || frame == 1860)) || advance)
+      buttons = 1u<<PAD_A;
     if(decline && frame == 1525) buttons = 1u<<PAD_DOWN;
-    if(frame == 1800) buttons = 1u<<PAD_RIGHT;
+    if(route == GIVE_KI && frame == 3420) buttons = 1u<<PAD_A;
+    if(route == GIVE_KI && frame == 1800) buttons = 1u<<PAD_RIGHT;
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
     int16_t samples[1068];
     snes_setSamples(snes,samples,533);
     if(frame < 1252) continue;
     FieldControls key = {.direction=decline && frame == 1527 ? FACE_DOWN :
-                                     frame == 1802 ? FACE_RIGHT : FACE_NONE,
-                         .menu=frame == 1252,
-                         .interact=frame == 1321 || frame == 1432 || frame == 1551 ||
-                                   frame == 1651 || frame == 1751 || frame == 1861 ||
-                                   frame == 2022 || frame == 2192 || frame == 2352};
+                                     route == GIVE_KI && frame == 1802 ? FACE_RIGHT : FACE_NONE,
+                         .menu=frame == 1252 || frame == 3422,
+                         .interact=frame == 1321 || frame == 1432 || frame == 1551};
+    if(decline) key.interact |= frame == 1652 || frame == 1752 || frame == 1862;
+    else {
+      key.interact |= frame == 1651 || (route == GIVE_KI && (frame == 1751 || frame == 1861));
+      key.interact |= rescue_advance(reply-2);
+    }
     CHECK(step_field_game(&game,key));
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
-    if(!empty && (frame == 1651 || frame == 1751))
+    if(route == GIVE_KI && (frame == 1651 || frame == 1751))
       CHECK(game.inventory.count == 2 && game.talk.prompt == RESCUE_CARD);
-    if(frame == (empty ? 1651u : 1861u)) CHECK(game.soundCue == CUE_RESCUE);
+    if(!decline && reply == 1861) CHECK(game.soundCue == CUE_RESCUE);
+    if(!decline && reply >= 3320) {
+      CHECK(game.inventory.count == snes->ram[0x1b2]);
+      /* Continue counts the guest in $01BB. The engine tracks
+       * regular fighters separately from Cargo. */
+      unsigned occupied = game.event.partyCount + (route == GIVE_KI);
+      CHECK(occupied <= ALLY_SLOTS && occupied == snes->ram[0x1bb]);
+      for(unsigned i = 0; i < occupied; i++) {
+        const Hero *hero = &game.battle.party.heroes[i];
+        CHECK(hero->active && hero->type == snes->ram[0xb01+32*i]);
+        CHECK(hero->path == snes->ram[0xb1c+32*i]);
+      }
+      if(route == GIVE_KI) CHECK(game.battle.party.heroes[occupied-1].type == F_CARGO);
+    }
   }
-  CHECK(game.talk.visible && game.talk.cursor.script == (decline ? 195u : 196u));
-  CHECK(game.inventory.count == (decline ? 2 : empty ? 0 : 1));
+  CHECK(game.inventory.count == (empty ? 1 : 2));
   if(!empty) CHECK(game.inventory.cards[0].type == CARD_KING_KAI);
-  /* Finish with portable controls and check the event released the menu. */
-  for(unsigned i = 0; i < 300 && (game.event.active || game.talk.visible); i++) {
-    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=game.talk.visible}));
+  CHECK(game.flags[0] == snes->ram[0x170]);
+  CHECK(!game.event.active && !game.talk.visible && !game.aid.active);
+  CHECK(game.fieldMenu == (route == GIVE_KI));
+  if(route == GIVE_KI) {
+    CHECK(game.battle.party.heroes[6].type == F_TSUMURI);
+    CHECK(game.battle.party.heroes[7].type == F_MAIMA);
+    CHECK(game.battle.party.heroes[8].type == F_CARGO);
   }
-  CHECK(!game.event.active && !game.talk.visible && !game.aid.active && !game.fieldMenu);
   if(decline) CHECK(game.flags[2] & 128);
   else CHECK(game.inventory.count && game.inventory.cards[game.inventory.count-1].type == CARD_TWO_STAR);
   snes_free(snes);

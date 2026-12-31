@@ -321,8 +321,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:B45D–B47B | 01B45D–01B47B | 31 | chapters.s, story scene request |
 | $03:B969–BA39 | 01B969–01BA39 | 209 | raditz.s, return position and portrait crossing |
 | $03:BA3A–BA70 | 01BA3A–01BA70 | 55 | sparring.s, select and save Piccolo and revive Gohan |
-| $03:BB87–BC0D | 01BB87–01BC0D | 135 | card_offer.s, rescue card selection and consumption |
-| $03:BC0E–BC74 | 01BC0E–01BC74 | 103 | card_offer.s, stand the pair up, find and dismiss walkers by kind |
+| $03:BA71–BB07 | 01BA71–01BB07 | 151 | namek.s, battle rules and both diagonal passes |
+| $03:BB08–BB86 | 01BB08–01BB86 | 127 | namek.s, place Cargo and initialize his guest record |
+| $03:BB87–BC0D | 01BB87–01BC0D | 135 | namek.s, rescue card selection and consumption |
+| $03:BC0E–BC74 | 01BC0E–01BC74 | 103 | namek.s, stand the pair up, find and dismiss walkers by kind |
+| $03:BC75–BD53 | 01BC75–01BD53 | 223 | namek.s, save the guest, load the two recruits and restore the guest |
+| $03:BD54–BDFE | 01BD54–01BDFE | 171 | namek.s, animate the four field sparks and play the effect cue |
 | $03:BDFF–BE88 | 01BDFF–01BE88 | 138 | field_events.s, medical machine platform, fade and recovery |
 | $03:BE89–BEB7 | 01BE89–01BEB7 | 47 | field_events.s, view capture, removal, window and flag helpers |
 | $03:BEB8–BF57 | 01BEB8–01BF57 | 160 | field_events.s, track the last three switches and unlock the hidden passage |
@@ -874,7 +878,7 @@ Purchases check capacity before credits and append the selected type
 and attributes together. The [portable merchant](../src/field_game.c)
 implements these interactions using the [shop rules](../src/engine/shop.c).
 
-The [card picker](card_offer.s) and [C implementation](../src/engine/shop.c)
+The [rescue card picker](namek.s) and [C implementation](../src/engine/shop.c)
 show six cards per page. A directional press plays cue 1 even if the cursor
 is at the edge. During the Namek rescue, offering an ineligible card plays
 cue 2 and leaves the picker open. Offering a healing card, Shenron or

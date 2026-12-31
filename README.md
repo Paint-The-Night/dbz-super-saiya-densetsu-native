@@ -325,7 +325,9 @@ press M, then Z on はなす (Talk). Advance Cargo’s plea with Z and
 choose はい (Yes). The card list opens above the question. Use the
 arrows and Z to give a recovery card such as Yamcha’s Ki card.
 An unsuitable card stays in your bag and leaves the list open.
-Choosing いいえ (No) closes this opportunity.
+Choosing いいえ (No) closes this opportunity. After a successful
+rescue, finish the dialogue to receive the two-star Dragon Ball.
+Press M again to see Tsumuri and Maima ahead of Cargo in the party.
 
 To rescue Dende, land in the northwestern village near (832, 336)
 or walk north from (832, 400). With all nine party slots occupied,
@@ -912,8 +914,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**829,458 bytes come from source**, including 42,528 bytes of bank fill.
-The build copies 219,118 bytes from
+**830,130 bytes come from source**, including 42,528 bytes of bank fill.
+The build copies 218,446 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

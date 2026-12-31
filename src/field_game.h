@@ -36,6 +36,8 @@ enum {
   SEARCH_ACCEPT = 8, SEARCH_CLOSE = 10,
   FLIGHT_MENU_START = 1, FLIGHT_MENU_SPRITE = 3
 };
+/* Dialogue scripts used in the injured Namekians' branch of event 21. */
+enum { CARGO_PLEA = 193, AID_QUESTION, AID_REFUSED, AID_ACCEPTED };
 enum { FIELD_WIDTH = 256, FIELD_HEIGHT = 240 };
 typedef uint8_t FieldScreen[FIELD_HEIGHT][FIELD_WIDTH][3];
 
@@ -240,8 +242,10 @@ typedef struct {
   /* Event 21 keeps the question and the chosen card visible while
    * the two injured Namekians stand up. */
   struct {
-    bool active, ready, grid, answered, nextPage;
+    bool active, ready, grid, answered;
+    enum { AID_MESSAGE, AID_PAGE, AID_WINDOW, AID_CLOSING, AID_RETURN } phase;
     unsigned age, clock, fast, row, firstGlyph;
+    Hero portraits[ALLY_SLOTS]; /* Frozen until the menu closes. */
     TextPage offer;
     Portrait previous;
   } aid;

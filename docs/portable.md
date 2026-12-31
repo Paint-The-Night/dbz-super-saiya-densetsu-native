@@ -2154,17 +2154,29 @@ and script 208. Both routes check the nine occupied slots, Cargo’s
 position behind the new recruits and the pair’s absence on reload.
 
 The ROM test `namek_rescue_equivalence` loads a save at (2432, 588)
-and compares every frame from opening the field menu through the
-reply. The 1,270-frame route tries King Kai twice before giving a
-small Ki card. The question stays below the list, the two wounded
-sprites stand up and the list remains through four pages of dialogue.
-The 399-frame route chooses No. Another 498 frames cover the empty
-bag through the start of the reply. Rev 1 reads slot zero even with a
-count of zero. A cleared slot shows Kami and the game accepts it.
-The C engine keeps the bag empty until the reward. All three tests
-then advance the event in C and check the reward or refusal flag.
-The pixel comparison stops before the reward message. Direct interaction with Z
-uses the shorter dialogue path.
+and compares 5,017 frames from the field menu through the return to
+Namek. Direct interaction with Z uses the shorter dialogue path.
+
+| Route | Frames | What the player sees |
+| --- | ---: | --- |
+| Give a Ki card | 2,269 | King Kai is rejected twice. The brothers stand up, join and hand over the two-star Dragon Ball. Reopening the menu shows all nine portraits. |
+| Decline | 729 | Cargo responds, the window closes and the field brightens. The refusal flag is set. |
+| Empty bag | 2,019 | Rev 1 reads slot zero even with a count of zero. A cleared slot shows Kami. Accepting it leaves the bag empty until the reward. |
+
+On the first route the seven portraits stay in place while the
+dialogue runs. The card list disappears when the recruitment message
+opens. The game writes the Dragon Ball to the bag on frame 3330 and
+inserts Tsumuri and Maima ahead of Cargo on frame 3333. The test checks
+the inventory count, party order and growth paths against cartridge
+RAM during this handoff. Continue includes Cargo in $01BB while
+`story_party_count` counts regular fighters only. The new portraits
+appear the next time the menu opens. The ninth portrait sits on the
+right to leave room for the command list.
+
+The [cartridge routines](../cartridge/namek.s) preserve the guest record
+in WRAM while loading both recruits from the fighter catalog. The
+[portable party code](../src/engine/party.c) moves the guest directly
+into the third slot and uses the same fixed stats.
 
 ### Cui and the six-star Dragon Ball
 

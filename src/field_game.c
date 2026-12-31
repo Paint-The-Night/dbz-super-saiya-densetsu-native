@@ -1354,14 +1354,14 @@ static bool step_field_event(FieldGame *game) {
       talk->page.tiles[25][20] = 0x2927;
       if(game->aid.active) {
         game->aid.grid = true;
-        game->aid.clock = 7;
+        game->aid.clock = 7 - game->aid.portraits[6].active;
       }
       return draw_card_offer(&talk->page, game->cardNames.names, &game->inventory, 0) &&
              (game->aid.active || tick_card_offer(&talk->rescue, &game->inventory, 0, 0, &talk->page, game->cardNames.names));
     case STORY_DIALOGUE:
       if(game->aid.active) {
         game->aid.age = 0;
-        game->aid.firstGlyph = cue.value == 196 ? 11 : 8;
+        game->aid.firstGlyph = cue.value == AID_ACCEPTED ? 11 : 8;
         game->aid.fast = UINT32_MAX;
         game->aid.ready = false;
       }
@@ -2928,10 +2928,11 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
       bool search = p->cursor == 1;
       if(!search && game->objects.map == 9 && p->age > COMMAND_CURSOR) {
         if(!talk_nearby(game,TALK_ONLY)) return false;
-        if(game->talk.visible && game->talk.cursor.script == 193 && (game->flags[3]&16)) {
+        if(game->talk.visible && game->talk.cursor.script == CARGO_PLEA && (game->flags[3]&16)) {
           memset(&game->aid,0,sizeof game->aid);
           game->aid.active = true;
-          game->aid.clock = field_art_frame(game);
+          memcpy(game->aid.portraits,game->battle.party.heroes,sizeof game->aid.portraits);
+          game->aid.clock = field_art_frame(game) - game->aid.portraits[6].active;
           game->aid.firstGlyph = 14;
           game->aid.fast = UINT32_MAX;
           game->talk.commandHold = 3;
@@ -3206,6 +3207,28 @@ static bool step_merchant(FieldGame *game, FieldControls controls) {
 static bool step_namek_aid(FieldGame *game, FieldControls key) {
   ConversationView *talk = &game->talk;
   game->aid.clock++;
+  if(game->aid.phase == AID_RETURN) {
+    game->aid.active = false;
+    return true;
+  }
+  if(game->aid.phase == AID_CLOSING) {
+    unsigned age = ++game->aid.age;
+    bool saved = talk->cursor.script == AID_ACCEPTED;
+    /* The award is written when the empty box closes. Recruitment
+     * follows three ticks later, before the two walkers disappear. */
+    if(age == 8) {
+      if(!show_page(game)) return false;
+      if(talk->visible) {
+        game->aid.active = false; /* Standard bag replacement dialog. */
+        return true;
+      }
+      game->event.delay = saved ? 2 : 4;
+    }
+    if(age > 8 && game->event.active && !step_field_event(game)) return false;
+    if(saved && age == 11) game->event.delay = 5;
+    if(age == (saved ? 23u : 19u)) game->aid.phase = AID_RETURN;
+    return true;
+  }
   if(!talk->visible) {
     if(!step_field_event(game)) return false;
     if(!game->event.active) game->aid.active = false;
@@ -3214,6 +3237,11 @@ static bool step_namek_aid(FieldGame *game, FieldControls key) {
   if(talk->prompt == RESCUE_CARD) {
     if(!step_prompt(game,key)) return false;
     if(game->soundCue == CUE_MOVE) game->aid.clock = 0;
+    /* An unsuccessful offer leaves the grid blinking. */
+    if(game->soundCue == CUE_CONFIRM && !(game->aid.clock%8)) {
+      unsigned slot = talk->rescue.slot;
+      talk->page.tiles[4+2*(slot%6/2)][7+9*(slot%2)] = 0x2927+((game->aid.clock/8)&1);
+    }
     if(!talk->visible) {
       game->aid.offer = talk->page;
       game->event.delay = 4;
@@ -3222,7 +3250,9 @@ static bool step_namek_aid(FieldGame *game, FieldControls key) {
   }
   unsigned age = ++game->aid.age;
   /* The first reply pauses the walkers just after the new box appears. */
-  if(talk->cursor.script == 196 && !game->aid.nextPage && age == 2) game->aid.clock--;
+  if((game->aid.phase == AID_MESSAGE && talk->cursor.script == AID_ACCEPTED && age == 2) ||
+     (game->aid.phase == AID_WINDOW && talk->cursor.bank == 2 && age == 10))
+    game->aid.clock--;
   if(talk->commandHold) {
     if(!--talk->commandHold) close_field_menu(game);
     return true;
@@ -3236,14 +3266,14 @@ static bool step_namek_aid(FieldGame *game, FieldControls key) {
     unsigned duration = print_text_speed(&progress,talk->message,talk->inserts,tick,
                                          game->aid.fast,game->messageSpeed);
     if(!duration) return false;
-    unsigned delay = script == 194 ? 8 : 0;
+    unsigned delay = script == AID_QUESTION ? 8 : 0;
     if(tick < duration+delay+game->aid.clock%8) {
       if(key.interact && tick < duration && game->aid.fast == UINT32_MAX)
         game->aid.fast = tick+1;
       return true;
     }
     game->aid.ready = true;
-    if(script == 194 && !show_page(game)) return false;
+    if(script == AID_QUESTION && !show_page(game)) return false;
   }
   if(talk->prompt == RESCUE_OFFER) {
     if(!(game->aid.clock%8)) game->aid.row = talk->cursor.choice.row;
@@ -3258,17 +3288,18 @@ static bool step_namek_aid(FieldGame *game, FieldControls key) {
   }
   if(!key.interact) return true;
   game->soundCue = CUE_CONFIRM;
-  if(script == 196 && talk->more) {
+  if(talk->more) {
     /* A page turn pauses the walkers for one tick. The new speaker
      * appears before the previous line is erased. */
     game->aid.clock--;
     game->aid.previous = talk->face;
+    if(!game->aid.grid) memset(game->aid.offer.tiles,0,10*sizeof talk->page.tiles[0]);
     memcpy(game->aid.offer.tiles+10,talk->page.tiles+10,
            (TEXT_ROWS-10)*sizeof talk->page.tiles[0]);
     if(talk->page.promptRow >= TEXT_ROWS || talk->page.promptColumn >= TEXT_COLUMNS) return false;
     game->aid.offer.tiles[talk->page.promptRow][talk->page.promptColumn] =
       0x2929+((game->aid.clock/8)&1);
-    game->aid.nextPage = true;
+    game->aid.phase = AID_PAGE;
     game->aid.firstGlyph = 3;
     game->aid.age = 0;
     game->aid.fast = UINT32_MAX;
@@ -3278,8 +3309,30 @@ static bool step_namek_aid(FieldGame *game, FieldControls key) {
     talk->offset = 0;
     return show_page(game);
   }
+  if(script == AID_REFUSED || script == AID_ACCEPTED) {
+    /* Changing between a speaking character and a narration box
+     * clears the text before replacing the window. */
+    game->aid.previous = talk->face;
+    game->aid.ready = false;
+    game->aid.age = 0;
+    game->aid.fast = UINT32_MAX;
+    game->aid.grid = false;
+    if((script == AID_ACCEPTED && talk->cursor.position == 8) ||
+       (script == AID_REFUSED && talk->cursor.position == 4)) {
+      game->aid.phase = AID_CLOSING;
+      return true;
+    }
+    if(!show_page(game)) return false;
+    if(!talk->visible || talk->prompt == REPLACE_CARD) {
+      game->aid.active = false;
+      return true;
+    }
+    game->aid.phase = AID_WINDOW;
+    game->aid.firstGlyph = talk->cursor.bank == 2 ? 11 : 9;
+    return true;
+  }
   if(!show_page(game)) return false;
-  if(script == 193) {
+  if(script == CARGO_PLEA) {
     game->aid.previous = talk->face;
     game->event.delay = 20;
   }

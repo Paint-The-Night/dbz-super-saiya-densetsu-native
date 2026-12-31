@@ -1489,17 +1489,50 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   return inventory_portrait(screen,face,oldPalette ? type : face,160,32);
 }
 
+static bool command_portraits(FieldScreen screen, const Hero *heroes) {
+  StatusParty party = {.heroes=heroes};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    /* The ninth portrait goes on the right, clear of the commands. */
+    unsigned column = (i%2 || i == 8) ? 26 : 2;
+    if(heroes[i].active && !stats_portrait(screen,&party,i,column,2+4*(i/2)))
+      return false;
+  }
+  return true;
+}
+
 static bool render_namek_aid(const FieldGame *game, FieldScreen screen) {
   ConversationView view = game->talk;
   TextPage *page = &view.page;
   unsigned script = view.cursor.script;
   unsigned age = game->aid.age;
   unsigned arrow = 0x2927+((game->aid.clock/8)&1);
-  if(game->aid.nextPage && age < 3) {
+  if(game->aid.phase == AID_RETURN) {
+    *page = (TextPage){0};
+  } else if(game->aid.phase == AID_CLOSING) {
+    *page = (TextPage){0};
+    if(!draw_menu_layout(page,view.cursor.bank-2,0)) return false;
+    page->portrait = view.cursor.bank == 2;
+    if(page->portrait && age >= 9) {
+      page->portrait = false;
+      for(unsigned y = 20; y < 24; y++) memset(&page->tiles[y][4],0,4*sizeof(uint16_t));
+    }
+  } else if(game->aid.phase == AID_WINDOW && !age) {
+    unsigned oldBank = view.cursor.bank == 2 ? 3 : 2;
+    *page = (TextPage){0};
+    if(!draw_menu_layout(page,oldBank-2,0)) return false;
+    if(oldBank == 2) {
+      page->portrait = true;
+      view.face = game->aid.previous;
+      view.placement = (PortraitPlacement){.x=32,.y=160};
+      if(view.cursor.position == 4)
+        memcpy(page->tiles,game->aid.offer.tiles,10*sizeof page->tiles[0]);
+    }
+  } else if(game->aid.phase == AID_PAGE && age < 3) {
     *page = game->aid.offer;
     page->portrait = true;
     if(age < 2) view.face = game->aid.previous;
-  } else if(script == 196 && !age) {
+    else view.face.palette = game->aid.previous.palette;
+  } else if(script == AID_ACCEPTED && !age) {
     *page = game->aid.offer;
   } else if(view.prompt == RESCUE_OFFER) {
     page->tiles[25+2*game->aid.row][20] = game->aid.answered ? 0x2927 : arrow;
@@ -1515,17 +1548,15 @@ static bool render_namek_aid(const FieldGame *game, FieldScreen screen) {
       page->tiles[page->promptRow][page->promptColumn] = arrow+2;
     if(game->aid.grid) memcpy(page->tiles,game->aid.offer.tiles,10*sizeof page->tiles[0]);
   }
-  /* The top row of Cargo’s portrait survives the first window update. */
-  if(script == 194 && !age) {
+  /* The top row of the previous portrait survives one window update. */
+  if((script == AID_QUESTION && !age) || (game->aid.phase == AID_WINDOW && view.cursor.bank == 3 && age == 1)) {
     view.face = game->aid.previous;
     memset(view.face.pixels+8,0,(PORTRAIT_SIZE-8)*sizeof view.face.pixels[0]);
     view.placement = (PortraitPlacement){.x=32,.y=160};
     page->portrait = true;
   }
   paint_page(game,screen,&view);
-  StatusParty party = status_party(&game->battle);
-  return stats_portrait(screen,&party,0,2,2) &&
-         (!party.heroes[1].active || stats_portrait(screen,&party,1,26,2));
+  return command_portraits(screen,game->aid.portraits);
 }
 
 static bool render_shop(const FieldGame *game, FieldScreen screen) {
@@ -1710,9 +1741,7 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   if(game->commandClosing && game->talk.search.acknowledged && game->talk.search.page != SEARCH_RESULT)
     return true;
   if(changing || game->commandClosing || (rootMenu && p->age >= COMMAND_PORTRAITS)) {
-    StatusParty party = status_party(b);
-    if(!stats_portrait(screen,&party,0,2,2)) return false;
-    if(party.heroes[1].active && !stats_portrait(screen,&party,1,26,2)) return false;
+    if(!command_portraits(screen,b->party.heroes)) return false;
   }
   if(game->talk.search.closing) return true;
   if(game->talk.search.active && (game->talk.search.page != SEARCH_RESULT || game->talk.search.age >= SEARCH_WINDOW)) {
@@ -1965,7 +1994,10 @@ static bool render_arrival(const FieldGame *game, FieldScreen screen) {
  * as for the outdoor menu and the training house. */
 static unsigned menu_dim_line(const FieldGame *game) {
   if(game->field.player.flying) return 80;
-  if(game->objects.map == 9) return 112;
+  if(game->objects.map == 9) {
+    if(game->battle.party.heroes[8].active) return 92;
+    return game->battle.party.heroes[6].active ? 115 : 112;
+  }
   if(game->building == 7) return 59;
   if(game->building == 8) return 56;
   if(game->objects.map != 2) return 69;
@@ -1994,6 +2026,8 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
     bool air = game->field.player.flying;
     unsigned first = commands && commandAge == COMMAND_DIM ? menu_dim_line(game) : 0;
     unsigned end = FIELD_HEIGHT;
+    if(game->aid.active && game->aid.phase == AID_RETURN)
+      end = game->talk.cursor.script == AID_REFUSED ? 83 : game->inventory.count == 1 ? 63 : 66;
     if(!commands && !inventory && !counter && !game->aid.active) {
       if(game->commandClosing)
         end = game->bag.target.closing || game->talk.search.acknowledged ? 44 : 40;

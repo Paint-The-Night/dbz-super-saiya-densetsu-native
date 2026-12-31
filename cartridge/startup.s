@@ -432,6 +432,7 @@ uploadFrame:
 .include "ginyu.s"
 .include "save.s"
 .include "card_offer.s"
+.include "namek.s"
 .include "sound.s"
 ; Append to the packed segments opened by hand.s and sound.s.
 .include "field_load.s"
