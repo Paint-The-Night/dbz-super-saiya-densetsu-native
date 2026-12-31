@@ -106,6 +106,7 @@ typedef struct {
   unsigned age, cursor, delay, card, actor, slideStart, slideEnd;
   unsigned moveDelay, cursorTick, previousOption;
   uint8_t order[ALLY_SLOTS], chosen;
+  bool returning;
   Facing direction;
 } BattlePrompt;
 
@@ -245,7 +246,6 @@ typedef struct {
     bool active, ready, grid, answered;
     enum { AID_MESSAGE, AID_PAGE, AID_WINDOW, AID_CLOSING, AID_RETURN } phase;
     unsigned age, clock, fast, row, firstGlyph;
-    Hero portraits[ALLY_SLOTS]; /* Frozen until the menu closes. */
     TextPage offer;
     Portrait previous;
   } aid;
@@ -258,6 +258,10 @@ typedef struct {
   Scouter scouter;
   uint8_t messageSpeed;
   bool fieldMenu, commandClosing;
+  /* The old portraits remain in video memory while the party changes. */
+  Hero menuPortraits[ALLY_SLOTS];
+  BattlePrompt previousOrder;
+  unsigned orderExit, menuHold;
   /* The command window stays on screen while changing altitude. */
   unsigned flightMenuAge;
   unsigned saveRequest; /* Selected slot plus one, for the host to handle this frame. */

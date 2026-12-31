@@ -732,6 +732,17 @@ static bool rescue_advance(unsigned frame) {
          frame == 2680 || frame == 2840 || frame == 3000 || frame == 3160 || frame == 3320;
 }
 
+static void add_cargo_party(FieldGame *game) {
+  /* Leave the last three slots for Cargo and the two recruits. */
+  const unsigned paths[] = {PATH_GOHAN,PATH_KRILLIN,PATH_TIEN,PATH_YAMCHA};
+  for(unsigned i = 0; i < 4; i++)
+    CHECK(create_hero(&game->battle.party.heroes[2+i],game->battle.rules.growth,
+                      &game->battle.rules.catalog,paths[i],5));
+  uint8_t regular = story_party_count(&game->battle.party);
+  CHECK(apply_story_party(&game->battle.party,(BattleRules){0},
+                          (StoryCommand){.op=STORY_ADD_GUEST},&regular));
+}
+
 static void compare_namek_rescue(const uint8_t *rom, size_t size, RescueRoute route) {
   bool decline = route == DECLINE_AID, empty = route == EMPTY_BAG_AID;
   static FieldGame game;
@@ -747,16 +758,7 @@ static void compare_namek_rescue(const uint8_t *rom, size_t size, RescueRoute ro
   game.inventory.cards[0] = (SupportCard){CARD_KING_KAI,support_attributes[CARD_KING_KAI]};
   game.inventory.cards[1] = (SupportCard){KI_10_CARD,support_attributes[KI_10_CARD]};
   if(empty) game.inventory = (SupportInventory){0};
-  if(route == GIVE_KI) {
-    /* Leave the last three slots for Cargo and the two recruits. */
-    const unsigned paths[] = {PATH_GOHAN,PATH_KRILLIN,PATH_TIEN,PATH_YAMCHA};
-    for(unsigned i = 0; i < 4; i++)
-      CHECK(create_hero(&game.battle.party.heroes[2+i],game.battle.rules.growth,
-                        &game.battle.rules.catalog,paths[i],5));
-    uint8_t regular = story_party_count(&game.battle.party);
-    CHECK(apply_story_party(&game.battle.party,(BattleRules){0},
-                            (StoryCommand){.op=STORY_ADD_GUEST},&regular));
-  }
+  if(route == GIVE_KI) add_cargo_party(&game);
   CHECK(save_field(&game,&battery,2));
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
@@ -827,11 +829,113 @@ static void compare_namek_rescue(const uint8_t *rom, size_t size, RescueRoute ro
   snes_free(snes);
 }
 
+typedef enum { APPLY_ORDER, REJECT_ORDER, UNDO_ORDER, SWAP_TWO } OrderRoute;
+
+/* One controller script drives both implementations. Pick Piccolo
+ * first and leave Goku for the automatic final slot. */
+static FieldControls order_buttons(OrderRoute route, unsigned frame) {
+  FieldControls key = {.direction=FACE_NONE};
+  if(frame == 1250) key.menu = true;
+  if(frame == 1320) key.direction = FACE_UP;
+  if(frame == 1420 || frame == 1460 || frame == 1570) key.direction = FACE_DOWN;
+  if(frame == 1360 || frame == 1500 || frame == 1610) key.interact = true;
+  if(route == SWAP_TWO) {
+    if(frame == 1680) key.interact = true;
+    if(frame == 1760) key.menu = true;
+    return key;
+  }
+  if(frame >= 1650 && frame <= 1890 && (frame-1650)%40 == 0) key.interact = true;
+  if(route == UNDO_ORDER) {
+    key.leave = frame == 1930 || frame == 1970;
+    if(frame == 2010 || frame == 2050 || frame == 2090) key.interact = true;
+    if(frame == 2130) key.menu = true;
+  } else {
+    if(frame == 1930) key.interact = true;
+    if(route == REJECT_ORDER) {
+      if(frame == 1910) key.direction = FACE_DOWN;
+      key.leave = frame == 1950 || frame == 1990 || frame == 2030;
+    } else if(frame == 2010) key.menu = true;
+  }
+  return key;
+}
+
+/* A fresh Continue followed by one step north puts the player
+ * just above the rescue site. */
+static void compare_field_order(const uint8_t *rom, size_t size, OrderRoute route) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  CHECK(start_field_game(&game));
+  game.flags[0] = 0x78;
+  game.flags[3] = 0x58;
+  CHECK(select_field_appearance(&game.look,9,-1,NULL,false));
+  CHECK(load_saved_map(&game,(Arrival){9,{2432,588},FACE_UP}));
+  game.field.camera.position = (WorldPoint){2304,480};
+  game.inventory.count = 2;
+  game.inventory.cards[0] = (SupportCard){CARD_KING_KAI,support_attributes[CARD_KING_KAI]};
+  game.inventory.cards[1] = (SupportCard){KI_10_CARD,support_attributes[KI_10_CARD]};
+  FieldParty *party = &game.battle.party;
+  if(route != SWAP_TWO) {
+    add_cargo_party(&game);
+    uint8_t count = story_party_count(party);
+    CHECK(apply_story_party(party,battle_rules(&game.battle.rules),
+                            (StoryCommand){.op=STORY_RECRUIT_PAIR},&count));
+  }
+  CHECK(save_field(&game,&battery,2));
+  Hero original[ALLY_SLOTS];
+  memcpy(original,party->heroes,sizeof original);
+  Snes *snes = snes_init();
+  CHECK(snes && snes_loadRom(snes,rom,size));
+  CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
+  game.field.player.position.y--;
+  game.field.camera.position.y = 467;
+  fill_terrain_window(&game.mapWindow,&game.terrain.map,game.field.camera.position);
+  game.mapCycle = 15;
+  game.pose = field_pose(POSE_WALK,FACE_UP,1);
+
+  static const unsigned last[] = {2099,2200,2200,1830};
+  static const unsigned commit[] = {1932,0,2092,1682};
+  for(unsigned frame = 0; frame <= last[route]; frame++) {
+    unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
+    FieldControls pad = order_buttons(route,frame);
+    if(frame == 1200 || pad.direction == FACE_UP) buttons = 1u<<PAD_UP;
+    if(pad.direction == FACE_DOWN) buttons = 1u<<PAD_DOWN;
+    if(pad.interact || pad.menu) buttons = 1u<<PAD_A;
+    if(pad.leave) buttons = 1u<<PAD_B;
+    for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
+    snes_runFrame(snes);
+    int16_t samples[1068];
+    snes_setSamples(snes,samples,533);
+    if(frame < 1252) continue;
+    /* Ordinary input arrives after two frames. Removing a staged
+     * fighter requires one additional frame to restore the name. */
+    FieldControls key = order_buttons(route,frame-2);
+    if(route == UNDO_ORDER) key.leave = order_buttons(route,frame-3).leave;
+    CHECK(step_field_game(&game,key));
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+    if(!commit[route] || frame < commit[route]) CHECK(!memcmp(original,party->heroes,sizeof original));
+  }
+  CHECK(game.fieldMenu == (route != REJECT_ORDER));
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(!party->heroes[i].active) continue;
+    CHECK(party->heroes[i].type == snes->ram[0xb01+32*i]);
+    CHECK(party->heroes[i].path == snes->ram[0xb1c+32*i]);
+  }
+  snes_free(snes);
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3 && !strcmp(argv[2],"--order")) {
+    for(OrderRoute route = APPLY_ORDER; route <= SWAP_TWO; route++) compare_field_order(rom,size,route);
+    free(rom);
+    puts("Matched party order selection, rejection, undo and return to the map.");
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--namek")) {
     compare_namek_rescue(rom,size,GIVE_KI);
     compare_namek_rescue(rom,size,DECLINE_AID);

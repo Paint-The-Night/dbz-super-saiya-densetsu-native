@@ -88,8 +88,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:916A–92E8 | 00916A–0092E8 | 383 | status.s, print values, mask portraits and mark fallen fighters |
 | $01:92E9–92FA | 0092E9–0092FA | 18 | Party portrait positions |
 | $01:92FB–939A | 0092FB–00939A | 160 | status.s, select a fighter and update the technique cost |
+| $01:939B–93E7 | 00939B–0093E7 | 77 | hand.s, open the order menu and copy the party to temporary storage |
 | $01:93E8–9454 | 0093E8–009454 | 109 | hand.s, select and confirm a new party order |
+| $01:9455–9546 | 009455–009546 | 242 | hand.s, restart the list, undo the final pair or return to field and battle commands |
 | $01:9547–95F7 | 009547–0095F7 | 177 | hand.s, stage one fighter and redraw names |
+| $01:95F8–96AC | 0095F8–0096AC | 181 | hand.s, restore a fighter by growth path and clear unused slots while preserving Cargo |
 | $01:96AD–96CC | 0096AD–0096CC | 32 | hand.s, set message speed or cancel |
 | $01:96CD–970E | 0096CD–00970E | 66 | menu.s, save confirmation, slot selection and result |
 | $01:97A1–9801 | 0097A1–009801 | 97 | hand.s, hold for enemy status and check Frieza restrictions |

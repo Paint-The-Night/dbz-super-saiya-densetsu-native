@@ -104,9 +104,14 @@ Select the last row (メニュー) to reach these commands.
 | --- | --- |
 | バトルカード | Reveal your five battle cards without playing them. |
 | のうりょく | Inspect the party. Press Z on a fighter and use Up and Down to see technique costs. |
-| ならびかえ | Choose the new party order and confirm it with はい. |
+| ならびかえ | Use Up, Down and Z to fill the new order. The last fighter moves automatically. Choose はい to apply or いいえ to start over. |
 | スピード | Pick a message speed from 1 to 5 with Left and Right. |
 | セーブ | Outdoors, choose はい, select a slot and press Z. Linux replaces that slot. The browser asks before replacing an existing save. Press Z to dismiss the saved message. |
+
+In the order list, X restores the last name you selected and keeps
+the cursor in place. At the confirmation question, X returns both
+the last fighter and your preceding pick to the list. Reopen the
+menu with M after confirming to see the new party order.
 
 A still opens Stats directly from the map. Press it again to resume.
 
@@ -914,8 +919,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**830,130 bytes come from source**, including 42,528 bytes of bank fill.
-The build copies 218,446 bytes from
+**830,630 bytes come from source**, including 42,528 bytes of bank fill.
+The build copies 217,946 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

@@ -3672,6 +3672,22 @@ The battle version also carries temporary effects, planned moves
 and targets along with each fighter. The tests compare 45 permutations
 against the cartridge routines.
 
+The [party order routines](../cartridge/hand.s) at $01:939B–96AC
+copy all nine records to WRAM at $7E:3800. Back restores a name by
+growth path. The C player keeps a list of selected slots and leaves
+the active records unchanged until you accept. When you undo a single
+pick the cursor stays on the same fighter. Back at confirmation first
+restores the automatically selected fighter, then your previous pick.
+
+The `field_order_equivalence` test compares 3,325 frames on Namek.
+Three routes start with nine members including Cargo. They accept a
+new order, reject it and back out, or undo two steps and choose again.
+A fourth swaps Goku and Piccolo in a two-member party. Each route
+compares the final fighter IDs and growth paths with Rev 1. The old
+portraits stay behind the lists until the window closes. Reopening the
+menu shows the new portraits. The first and last shade scanlines use
+measurements from these saves and can vary on other maps or timings.
+
 The Save command shows the original confirmation and slot labels.
 The host handles storage and reports the outcome. Linux uses the same
 battery file as F5. Browser builds select the corresponding slot and

@@ -1354,7 +1354,7 @@ static bool step_field_event(FieldGame *game) {
       talk->page.tiles[25][20] = 0x2927;
       if(game->aid.active) {
         game->aid.grid = true;
-        game->aid.clock = 7 - game->aid.portraits[6].active;
+        game->aid.clock = 7 - game->menuPortraits[6].active;
       }
       return draw_card_offer(&talk->page, game->cardNames.names, &game->inventory, 0) &&
              (game->aid.active || tick_card_offer(&talk->rescue, &game->inventory, 0, 0, &talk->page, game->cardNames.names));
@@ -2635,22 +2635,33 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
   const Hero *heroes = status_party(b).heroes;
   if(key->leave) {
     if(p->step == BATTLE_MENU) *p = (BattlePrompt){.step=BATTLE_OPTIONS,.cursor=3};
-    else if(p->step == SET_ORDER && p->chosen) p->cursor = p->order[--p->chosen];
-    else if(p->step == CONFIRM_ORDER) {
+    else if(p->step == SET_ORDER && p->chosen) {
+      /* Restore the most recent name without moving the current cursor. */
+      p->chosen--;
+    } else if(p->step == CONFIRM_ORDER) {
       /* $01:9487 undoes the automatic final slot and the preceding choice. */
       p->step = SET_ORDER;
       p->cursor = p->order[p->chosen-1];
       p->chosen = p->chosen > 1 ? p->chosen-2 : 0;
+      p->returning = true;
+      p->age = 10;
+      p->cursorTick = 0;
     } else {
       unsigned choice = p->step == SET_SPEED ? 2 : p->step == SET_ORDER ? 1 : 0;
-      *p = game->fieldMenu ? (BattlePrompt){.step=FIELD_SETTINGS,.cursor=choice+1}
+      if(game->fieldMenu && p->step == SET_ORDER) {
+        game->previousOrder = *p;
+        game->menuHold = 4;
+      }
+      *p = game->fieldMenu ? (BattlePrompt){.step=FIELD_SETTINGS,.cursor=choice+1,.age=2,.returning=true}
                            : (BattlePrompt){.step=BATTLE_MENU,.cursor=choice};
     }
+    game->soundCue = CUE_RESCUE;
     return true;
   }
   bool horizontal = p->step == SET_SPEED;
   bool backwards = key->direction == (horizontal ? FACE_LEFT : FACE_UP);
   if(moved && (backwards || key->direction == (horizontal ? FACE_RIGHT : FACE_DOWN))) {
+    p->cursorTick = p->age;
     if(p->step == SET_ORDER)
       p->cursor = next_member(heroes,p,p->cursor,backwards);
     else {
@@ -2672,6 +2683,7 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
     if(game->fieldMenu) close_field_menu(game);
     else *p = (BattlePrompt){.step=BATTLE_MENU,.cursor=2};
   } else if(p->step == SET_ORDER) {
+    p->cursorTick = p->age;
     p->order[p->chosen++] = p->cursor;
     p->cursor = next_member(heroes,p,p->cursor,false);
     /* The final remaining fighter is appended automatically. */
@@ -2681,14 +2693,22 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
     }
     if(p->cursor == ALLY_SLOTS) {
       p->step = CONFIRM_ORDER;
+      p->age = p->cursorTick = 0;
       p->cursor = 0;
     }
   } else if(p->cursor) {
-    *p = (BattlePrompt){.step=SET_ORDER};
+    if(game->fieldMenu) {
+      game->previousOrder = *p;
+      game->menuHold = 7;
+    }
+    *p = (BattlePrompt){.step=SET_ORDER,.age=3,.returning=true};
     p->cursor = next_member(heroes,p,ALLY_SLOTS-1,false);
   } else {
     if(game->fieldMenu) {
+      memcpy(game->menuPortraits,b->party.heroes,sizeof game->menuPortraits);
       if(!reorder_field_party(&b->party,p->order)) return false;
+      game->previousOrder = *p;
+      game->orderExit = 2;
       close_field_menu(game);
       return true;
     }
@@ -2886,7 +2906,9 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
         close_field_menu(game);
         break;
       case FIELD_SETTINGS:
-        *p = (BattlePrompt){.step=FIELD_COMMANDS,.cursor=root.rows-1,.age=COMMAND_CURSOR};
+        game->previousOrder = *p;
+        game->menuHold = 2;
+        *p = (BattlePrompt){.step=FIELD_COMMANDS,.cursor=root.rows-1,.age=COMMAND_WINDOW,.returning=true};
         break;
       case VIEW_HAND: *p = (BattlePrompt){.step=FIELD_SETTINGS}; break;
       case CONFIRM_SAVE: *p = (BattlePrompt){.step=FIELD_SETTINGS,.cursor=4}; break;
@@ -2903,7 +2925,7 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
     unsigned count = p->step == CONFIRM_SAVE ? 2 : p->step == CHOOSE_SAVE_SLOT ? SAVE_SLOTS :
                      p->step == FIELD_COMMANDS ? root.rows : 5;
     p->cursor = (p->cursor+(key->direction == FACE_UP ? count-1 : 1))%count;
-    if(p->step == FIELD_COMMANDS) p->cursorTick = p->age;
+    p->cursorTick = p->age;
     game->soundCue = CUE_MOVE;
   }
   if(!key->interact) return true;
@@ -2931,8 +2953,8 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
         if(game->talk.visible && game->talk.cursor.script == CARGO_PLEA && (game->flags[3]&16)) {
           memset(&game->aid,0,sizeof game->aid);
           game->aid.active = true;
-          memcpy(game->aid.portraits,game->battle.party.heroes,sizeof game->aid.portraits);
-          game->aid.clock = field_art_frame(game) - game->aid.portraits[6].active;
+          memcpy(game->menuPortraits,game->battle.party.heroes,sizeof game->menuPortraits);
+          game->aid.clock = field_art_frame(game) - game->menuPortraits[6].active;
           game->aid.firstGlyph = 14;
           game->aid.fast = UINT32_MAX;
           game->talk.commandHold = 3;
@@ -3354,6 +3376,26 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   }
   if(game->bag.closingTicks) game->bag.closingTicks--;
   game->bag.target.closing = false;
+  /* Redrawing the previous window takes longer for a whole list
+   * than for a single box. An immediate key still acts on the new menu. */
+  bool menuInput = controls.menu || controls.interact || controls.leave || controls.cards || held != FACE_NONE;
+  if(game->menuHold) {
+    if(menuInput)
+      game->menuHold = 0;
+    else {
+      game->menuHold--;
+      game->soundCue = CUE_SILENT;
+      return true;
+    }
+  }
+  if(game->orderExit) {
+    game->orderExit--;
+    if(menuInput) game->orderExit = 0;
+    if(game->orderExit) {
+      game->soundCue = CUE_SILENT;
+      return true;
+    }
+  }
   bool afterCancel = game->commandClosing;
   if(afterCancel) {
     game->talk.search.acknowledged = false;

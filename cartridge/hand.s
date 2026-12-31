@@ -3103,10 +3103,45 @@ submenu:
     bra print
 .endscope
 
-; $01:93E8. Stage each selection, then apply the whole party at once.
+; Party order for both the field and battle menus. The live and
+; temporary arrays each hold nine 32-byte fighter records.
 .segment "ORDER_INPUT"
-.org $0193e8
+.org $01939b
 .scope PartyOrder
+dispatch:
+    lda $0d68
+    jsr $bf44
+    .addr beginOrder, input, confirm, leaveMenu
+beginOrder:
+    ldy $15f2
+    sty $0ea6
+    stz $0d62
+    stz $0d6b
+    stz $0d60
+    inc $0d68
+    ldx #0
+@init:
+    lda #$80
+    sta $7e3801,x
+    rep #$20
+    txa
+    clc
+    adc #32
+    tax
+    sep #$20
+    cpx #9*32
+    bcc @init
+    rep #$20
+    lda #9*32-1
+    ldy #$3800
+    ldx #$0b00
+    mvn #$00,#$7e
+    sep #$20
+    lda #0
+    pha
+    plb
+    rtl
+input:
     lda $47
     bpl undo
     jsr .loword(choose)
@@ -3130,7 +3165,7 @@ undo:
     stz $0d6b
     jmp $96bf
 restore:
-    jsr $95f8
+    jsr .loword(restoreMember)
     rtl
 ask:
     inc $0d68
@@ -3153,17 +3188,124 @@ confirm:
     lda #0
     pha
     plb
-    jsl $01967a
+    jsl clearUnused
     jsl $01c715
     lda #3
     sta $0d68
     inc $0d60
     rtl
-retry = $019455
-cancel = $019487
+; No restarts the selection. The high bits of each live record
+; mark that fighter as available again.
+retry:
+    stz $1102
+    jsl $01bead
+    stz $0d68
+    stz $0d6b
+    lda #0
+    xba
+    lda $01bb
+    rep #$20
+    .repeat 5
+        asl
+    .endrepeat
+    sta $10
+    sep #$20
+    ldy #0
+@enable:
+    lda $0b00,y
+    ora #$c0
+    sta $0b00,y
+    jsl $008af1
+    cpy $10
+    bcc @enable
+    rtl
 
-.segment "ORDER_MEMBER"
-.org $019547
+; Back from confirmation removes both the automatic final fighter
+; and the last manual choice. Restore the cursor to the final slot.
+cancel:
+    lda $01bb
+    cmp #1
+    beq @single
+    jsl undo
+@single:
+    jsl undo
+    lda #$ff
+    sta $7e4830
+    ldy #48
+    sty $0d7d
+    lda #1
+    sta $0d68
+    lda #2
+    sta $0d66
+    lda $0c20
+    sta $0d62
+    ldx #$0566
+    stx $20
+@row:
+    lda a:$0061
+    bne @battle
+    ldy #$2400
+    sty $10
+    bra @clear
+@battle:
+    ldy #$2c03
+    sty $10
+@clear:
+    lda #11
+    sta $0e
+    ldx $20
+    jsl $01bc71
+    rep #$20
+    lda $20
+    clc
+    adc #64
+    sta $20
+    tax
+    sep #$20
+    cpx #$07a6
+    bcc @row
+    lda a:$0061
+    bne @redrawBattle
+    lda #15
+    sta $00
+    ldx #$0562
+    stx $10
+    stz $0f
+    jsl $009cd8
+    rtl
+@redrawBattle:
+    ldy #$2400
+    sty $10
+    lda #11
+    sta $0e
+    ldx #$0566
+    jsl $01bc71
+    ldy #$05d4
+    sty $0141
+    jsl $01c163
+    lda $0d66
+    pha
+    lda #$24
+    sta $0d66
+    jsl $01a4eb
+    jsl $01b9e6
+    pla
+    sta $0d66
+    rtl
+leaveMenu:
+    ldy $0ea6
+    sty $15f2
+    lda a:$0061
+    bne @battle
+    jmp $894a
+@battle:
+    lda #2
+    jsl $01bf08
+    stz $0d68
+    stz $0d69
+    stz $0d6a
+    rtl
+
 choose:
     ldx #0
     txa
@@ -3257,7 +3399,106 @@ choose:
 finish:
     inc $0d6b
     rts
-.assert * = $0195f8, error, "party staging size changed"
+; Erase the last entry from the destination list, then match the
+; staged growth path to its original row and put the name back.
+restoreMember:
+    lda #16
+    sta $03
+    lda #0
+    xba
+    lda $0d6b
+    rep #$20
+    asl
+    tax
+    lda $01bf61,x
+    clc
+    adc #$012c
+    sta $00
+    sec
+    sbc #64
+    sta $14
+    sep #$20
+    jsl $01bc09
+    lda #16
+    sta $03
+    rep #$20
+    lda $14
+    sta $00
+    sep #$20
+    jsl $01bc09
+    lda #0
+    xba
+    lda $0d6b
+    asl
+    rep #$20
+    tax
+    lda $01bf61,x
+    lsr
+    lsr
+    tax
+    sep #$20
+    lda $7e381c,x
+    sta $03
+    ldx #0
+@find:
+    lda $0b1c,x
+    cmp $03
+    beq @found
+    rep #$20
+    txa
+    clc
+    adc #32
+    tax
+    sep #$20
+    cpx #9*32
+    bcc @find
+    rts
+@found:
+    rep #$20
+    lda $0b00,x
+    ora #$00c0
+    sta $0b00,x
+    txa
+    asl
+    asl
+    clc
+    adc #$0108
+    sta $00
+    sep #$20
+    jsl $01bc09
+    rts
+
+; Preserve Cargo if he follows the regular fighters.
+clearUnused:
+    ldy #0
+    tya
+    xba
+    lda $01bb
+    cmp #9
+    bcs @done
+    rep #$20
+    .repeat 5
+        asl
+    .endrepeat
+    tay
+    sep #$20
+@slot:
+    lda $0b00,y
+    cmp #$c0
+    bcc @clear
+    lda $0b01,y
+    cmp #84
+    beq @next
+@clear:
+    lda #0
+    sta $0b00,y
+@next:
+    jsl $008af1
+    cpy #9*32
+    bcc @slot
+@done:
+    rtl
+.assert * = $0196ad, error, "party order size changed"
 .endscope
 
 .segment "FROG_CARD"
