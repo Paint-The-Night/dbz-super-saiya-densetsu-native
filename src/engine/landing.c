@@ -1340,7 +1340,9 @@ bool draw_form_panel(uint8_t screen[][256][3], const TextFont *font,
   TextPage page = {0};
   draw_text_box(&page,22,false);
   if(number) {
-    const char *speech = message_text(1,fighter == F_FRIEZA1 ? FRIEZA_CHANGE_LINE : ZARBON_LINE);
+    unsigned line = fighter == F_FRIEZA3 ? FRIEZA_FINAL_LINE :
+                    fighter == F_FRIEZA1 ? FRIEZA_CHANGE_LINE : ZARBON_LINE;
+    const char *speech = message_text(1,line);
     const char *split = speech ? strstr(speech,"{page}") : NULL;
     if(!split || number > 2) return false;
     char first[MESSAGE_CAPACITY];
@@ -1349,7 +1351,10 @@ bool draw_form_panel(uint8_t screen[][256][3], const TextFont *font,
     memcpy(first,speech,length);
     first[length] = 0;
     MessageBuffer encoded;
-    if(!encode_message(&encoded,number == 1 ? first : split+6)) return false;
+    const char *text = number == 1 ? first : split+6;
+    /* draw_result already supplies the right-hand portrait. */
+    if(fighter == F_FRIEZA3 && !strncmp(text,"{right:55}",10)) text += 10;
+    if(!encode_message(&encoded,text)) return false;
     TextMessage message = {{encoded.bytes,encoded.size},8,24,true};
     TextSpan inserts[6] = {0};
     if(!print_text_speed(&page,message,inserts,512,UINT32_MAX,2)) return false;

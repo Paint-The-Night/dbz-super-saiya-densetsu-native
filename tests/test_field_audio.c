@@ -140,6 +140,10 @@ int main(void) {
   }
   game.soundCue = CUE_END_AWAKENING;
   CHECK(track(1,1) && !audio.loopEffect && !audio.effects.output.frames);
+  game.soundCue = CUE_FINAL_BLAST;
+  CHECK(track(1,1) && !audio.loopEffect && audio.effects.output.frames == 392*SOUND_RATE/70);
+  game.soundCue = CUE_STOP;
+  CHECK(track(1,1) && !audio.loopEffect && !audio.effects.output.frames);
   game.soundCue = CUE_SILENT;
   b->encounter.phase = NO_BATTLE;
   game.returnFrame = 1;

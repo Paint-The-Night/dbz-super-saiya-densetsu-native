@@ -2524,17 +2524,63 @@ const uint16_t burst_colors[2][4] = {
 const uint16_t smoke_colors[8] = {0,0x7fff,0x6739,0x5294,0x7fff};
 const uint16_t smoke_glow[8] = {0,0x7fff,0x1fff,0x1f3f,0x3fff};
 
+/* The last explosion in the directory uses tiles 119–204 of the
+ * same sheet. Mirror one quadrant about the center of a 32 by 24
+ * tile screen. The compressed map ends after eight cells of row 23. */
+void wide_explosion(uint16_t map[744]) {
+  static const uint8_t quadrant[12][16] = {
+    {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,119,  0},
+    {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,120,  0},
+    {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,122,123,124,125,126,127},
+    {  0,  0,  0,  0,  0,  0,  0,  0,  0,128,129,130,131,132,133,134},
+    {  0,  0,  0,  0,135,136,  0,  0,137,138,139,140,141,142,143,144},
+    {  0,  0,  0,  0,  0,145,146,147,148,149,150,151,152,  2,  2,153},
+    {  0,  0,  0,  0,  0,  0,154,155,156,157,158,159,160,161,162,163},
+    {  0,  0,  0,  0,164,165,166,167,168,169,170,  2,171,172,  2,  2},
+    {  0,  0,  0,  0,  0,173,174,175,176,177,  2,  2,  2,  2,178,179},
+    {  0,  0,  0,  0,  0,180,181,182,183,184,  2,  2,185,186,187,188},
+    {  0,  0,189,189,189,189,190,191,192,  2,  2,193,194,  1,  1,  1},
+    {  0,  0,  0,195,196,197,198,199,200,  2,201,202,203,204,  1,  1},
+  };
+  for(unsigned i = 0; i < 744; i++) {
+    unsigned x = i%32, y = i/32;
+    unsigned tile = quadrant[y < 12 ? y : 23-y][x < 16 ? x : 31-x];
+    /* Rev 1 flips two transparent cells below the left and right
+     * spikes, and swaps the vertical flip on two solid tiles. */
+    bool flippedBlank = y == 19 && (x == 2 || x == 29);
+    if(tile || flippedBlank) {
+      if(x >= 16) tile |= 0x4000;
+      if(y >= 12) tile |= 0x8000;
+      if((x == 22 && y == 11) || (x == 9 && y == 12)) tile ^= 0x8000;
+    }
+    map[i] = tile;
+  }
+}
+
 static void draw_burst_map(uint8_t screen[][256][3], const uint16_t *map, unsigned width,
-                           int shift, unsigned phase, bool white) {
+                           int shift, unsigned phase, bool white, unsigned palette) {
+  /* Upward scroll exposes the last row of the old diamond map.
+   * Its indices now select explosion tiles. Only palette zero has
+   * colors, so the outer bands mask the rays with black. */
+  static const uint16_t lastRow[] = {
+    1,1,1,1,0x4009,0xc00a,0x800a,9,0x4009,0xc00a,0x800a,9,0x4001,0x4001,0x4001,0x4001
+  };
   const uint16_t *gold = burst_colors[white ? 0 : 1];
   for(unsigned y = 1; y < 168; y++) {
     unsigned v = y+shift;
-    unsigned row = width == 32 ? y/8 : v/8+width/2-12;
+    unsigned row = width == 32 ? v/8 : v/8+width/2-12;
     for(unsigned x = 0; x < 256; x++) {
       unsigned column = x/8+width/2-16;
       unsigned ink = map && row < width && column < width ?
         beam_ink(burstTiles,map[row*width+column],x,v) : 0;
-      color_pixel(screen[y][x],ink ? gold[ink] : radial_color(x,y,phase));
+      unsigned ray = beam_ink(radialTiles,radialMap[y/8*32+x/8],x,y);
+      uint16_t color = ink ? gold[ink] : radial_ink(palette,phase,ray);
+      if(v > 255 && palette == RADIAL_VIOLET) {
+        unsigned u = x < 128 ? x : 255-x;
+        ink = beam_ink(burstTiles,lastRow[u/8],u,v);
+        if(ink) color = u < 80 ? 0 : gold[ink];
+      }
+      color_pixel(screen[y][x],color);
     }
   }
 }
@@ -2565,7 +2611,7 @@ static void beam_burst(uint8_t screen[][256][3], unsigned tick, unsigned phase) 
     }
   }
   bool white = tick < 51 ? map == raysMap && phase < 2 : phase < 2;
-  draw_burst_map(screen,map,width,shift,phase,white);
+  draw_burst_map(screen,map,width,shift,phase,white,RADIAL_RED);
 }
 
 typedef enum { LARGE_PUFF, SMALL_PUFF, WISP, FADING_WISP } PuffSize;
@@ -2588,6 +2634,17 @@ static void smoke_puff(uint8_t screen[][256][3], const SmokePuff *track, unsigne
     unsigned tile = track->size == LARGE_PUFF ? tiles[i] :
                     track->size == SMALL_PUFF ? 130+i : track->size == WISP ? 134 : 135;
     if(tile) smoke_tile(screen,tile,track->x-size*4+i%size*8,track->y-size*4+i/size*8);
+  }
+}
+
+static void smoke_cloud(uint8_t screen[][256][3], unsigned age) {
+  unsigned phase = age/8%3, width = 4-phase;
+  unsigned left = 128-width*8, top = 97-width*8;
+  for(unsigned i = 0; i < width*width; i++) {
+    unsigned block = (phase == 0 ? 0 : phase == 1 ? 16 : 25)+i;
+    unsigned tile = block/8*32+block%8*2;
+    for(unsigned j = 0; j < 4; j++)
+      smoke_tile(screen,tile+j%2+j/2*16,left+i%width*16+j%2*8,top+i/width*16+j/2*8);
   }
 }
 
@@ -2668,14 +2725,7 @@ static void beam_smoke(uint8_t screen[][256][3], unsigned age, bool guard) {
     {52,107,115,WISP},
     {58,117,109,LARGE_PUFF},
   };
-  unsigned phase = age/8%3, width = 4-phase;
-  unsigned left = 128-width*8, top = 97-width*8;
-  for(unsigned i = 0; i < width*width; i++) {
-    unsigned block = (phase == 0 ? 0 : phase == 1 ? 16 : 25)+i;
-    unsigned tile = block/8*32+block%8*2;
-    for(unsigned j = 0; j < 4; j++)
-      smoke_tile(screen,tile+j%2+j/2*16,left+i%width*16+j%2*8,top+i/width*16+j/2*8);
-  }
+  smoke_cloud(screen,age);
   if(guard) {
     smoke_puff(screen,guardBack,COUNT(guardBack),age);
     smoke_puff(screen,guardFront,COUNT(guardFront),age);
@@ -3338,6 +3388,116 @@ bool draw_frieza_charge(uint8_t screen[][256][3], unsigned tick) {
   return paint_pose(screen,F_FRIEZA3,face ? 27 : PALM_READY,128,97,false,false,false,15);
 }
 
+/* The two outer puffs follow the positions from the fighter 55 replay. */
+static void final_smoke(uint8_t screen[][256][3], unsigned age) {
+  static const SmokePuff front[] = {
+    {0,143,73,WISP},
+    {4,151,84,WISP},
+    {7,113,76,LARGE_PUFF},
+    {10,114,84,SMALL_PUFF},
+    {13,144,120,FADING_WISP},
+    {20,111,120,WISP},
+    {27,138,83,SMALL_PUFF},
+    {33,136,83,FADING_WISP},
+    {39,104,77,FADING_WISP},
+    {47,116,108,FADING_WISP},
+    {50,143,82,WISP},
+    {51,145,79,LARGE_PUFF},
+    {53,140,108,FADING_WISP},
+    {56,136,110,FADING_WISP},
+    {61,143,81,WISP},
+  };
+  static const SmokePuff back[] = {
+    {0,109,111,LARGE_PUFF},
+    {2,150,86,SMALL_PUFF},
+    {7,111,106,WISP},
+    {8,110,87,SMALL_PUFF},
+    {10,136,114,FADING_WISP},
+    {11,108,106,FADING_WISP},
+    {12,145,81,LARGE_PUFF},
+    {16,139,76,WISP},
+    {19,109,80,LARGE_PUFF},
+    {26,141,110,LARGE_PUFF},
+    {31,144,108,FADING_WISP},
+    {34,108,120,FADING_WISP},
+    {41,106,107,SMALL_PUFF},
+    {47,138,74,SMALL_PUFF},
+    {48,142,84,SMALL_PUFF},
+    {51,143,117,WISP},
+    {59,105,118,LARGE_PUFF},
+  };
+  smoke_cloud(screen,age);
+  smoke_puff(screen,back,COUNT(back),age);
+  smoke_puff(screen,front,COUNT(front),age);
+}
+
+/* Each change of explosion size can stall the palette clock while
+ * the next map loads. These are the first frames of each new phase. */
+static unsigned final_burst_phase(unsigned age) {
+  static const uint8_t changes[] = {
+    2,4,6,10,12,14,18,20,24,26,28,31,33,36,38,40,43,45,49,51,53,57,59,63,65,67,70,72,75,83
+  };
+  unsigned phase = 2;
+  for(unsigned i = 0; i < COUNT(changes) && age >= changes[i]; i++) phase++;
+  return phase%4;
+}
+
+static void final_burst(uint8_t screen[][256][3], unsigned age) {
+  /* The blast expands and contracts twice. Camera movement affects
+   * the explosion layer independently of the background rays. */
+  enum { SMALL, MEDIUM, LARGE, WIDE };
+  static const struct { unsigned start, size; int shift; } frames[] = {
+    {0,SMALL,0}, {4,MEDIUM,2}, {10,MEDIUM,0}, {11,LARGE,0},
+    {18,WIDE,0}, {20,WIDE,-2}, {25,LARGE,0}, {31,MEDIUM,-2},
+    {36,MEDIUM,0}, {37,SMALL,0}, {43,MEDIUM,0}, {45,MEDIUM,2},
+    {50,LARGE,0}, {57,WIDE,2}, {63,WIDE,0}, {64,LARGE,0},
+    {70,MEDIUM,0}, {72,MEDIUM,-2}, {82,SMALL,0}
+  };
+  unsigned frame = 0;
+  while(frame+1 < COUNT(frames) && age >= frames[frame+1].start) frame++;
+  unsigned size = frames[frame].size;
+  int shift = frames[frame].shift;
+  uint16_t wide[744];
+  if(size == WIDE) wide_explosion(wide);
+  const uint16_t *maps[] = {smallBurstMap,middleBurstMap,largeBurstMap,wide};
+  static const unsigned widths[] = {12,16,32,32};
+  unsigned phase = final_burst_phase(age);
+  draw_burst_map(screen,maps[size],widths[size],shift,phase,phase < 2,RADIAL_VIOLET);
+}
+
+/* $1E:840C. Two white flashes separate the small orb, the rays
+ * and the expanding cloud. The final form holds for sixty frames. */
+static bool draw_final_change(uint8_t screen[][256][3], unsigned tick) {
+  enum { ORB = FRIEZA_CHARGE_FRAMES+40, RAYS = ORB+63, BLAST = RAYS+62,
+         SMOKE = BLAST+85, REVEAL = SMOKE+68 };
+  if(tick < FRIEZA_CHARGE_FRAMES) return draw_frieza_charge(screen,tick);
+  memset(screen[0],0,sizeof screen[0]);
+  if(tick >= SMOKE) {
+    unsigned age = tick-SMOKE;
+    unsigned cycle = age-(age >= 64)-(age >= 65)-(age >= 68);
+    draw_burst_map(screen,NULL,32,0,(cycle/2+1)%4,false,RADIAL_VIOLET);
+    /* Hold the last smoke frame while the final pose loads. */
+    if(age && age < 66) final_smoke(screen,age == 65 ? 63 : age-1);
+    return tick < REVEAL || paint_pose(screen,F_FRIEZA4,PALM_READY,128,96,false,false,false,15);
+  }
+  if(tick >= BLAST) {
+    final_burst(screen,tick-BLAST);
+    return true;
+  }
+  bool rays = tick >= RAYS;
+  unsigned age = tick < ORB ? 0 : tick-(rays ? RAYS : ORB);
+  if(tick < ORB || age >= 51) {
+    memset(screen[1],255,167*sizeof screen[0]);
+    return true;
+  }
+  bool expanded = age >= 8 && ((age-8)%12 < 6 || age == 50);
+  unsigned phase = ((age == 50 ? 49 : age)/2+(rays ? 0 : 2))%4;
+  const uint16_t *map = expanded ? (rays ? raysMap : orbMap) : (rays ? orbMap : smallOrbMap);
+  unsigned width = expanded ? (rays ? 32 : 10) : (rays ? 10 : 6);
+  draw_burst_map(screen,map,width,0,phase,false,RADIAL_VIOLET);
+  return true;
+}
+
 static bool draw_first_change(uint8_t screen[][256][3], unsigned tick) {
   memset(screen[0],0,sizeof screen[0]);
   if(tick >= FRIEZA_RELOAD) {
@@ -3383,6 +3543,7 @@ unsigned zarbon_form(unsigned tick) {
 unsigned form_duration(BossChange kind) {
   switch(kind) {
     case ZARBON_CHANGE: return ZARBON_FRAMES;
+    case FRIEZA_FINAL_FORM: return FRIEZA_FINAL_FRAMES;
     case FRIEZA_SECOND_FORM: return FRIEZA_CHANGE_FRAMES;
     default: return 0;
   }
@@ -3390,6 +3551,11 @@ unsigned form_duration(BossChange kind) {
 
 SoundCue form_sound(FormScene scene) {
   if(scene.page) return CUE_SILENT;
+  if(scene.kind == FRIEZA_FINAL_FORM) {
+    if(scene.tick == FINAL_AURA_START) return CUE_AWAKENING;
+    if(scene.tick == FINAL_AURA_END) return CUE_END_AWAKENING;
+    if(scene.tick == FINAL_BLAST_SOUND) return CUE_FINAL_BLAST;
+  }
   if(scene.kind == FRIEZA_SECOND_FORM) {
     if(scene.tick == FRIEZA_BREAK) return CUE_ARMOR_BREAK;
     if(scene.tick == FRIEZA_GLOW-1) return CUE_AWAKENING;
@@ -3404,10 +3570,12 @@ SoundCue form_sound(FormScene scene) {
 bool draw_form_change(uint8_t screen[][256][3], const TextFont *font,
                       const BattleImage *backdrop, FormScene scene) {
   if(!screen || !font || !backdrop || scene.tick >= form_duration(scene.kind)) return false;
-  bool frieza = scene.kind == FRIEZA_SECOND_FORM;
-  unsigned actor = frieza ? F_FRIEZA1 : F_ZARBON;
+  bool frieza = scene.kind != ZARBON_CHANGE;
+  unsigned actor = scene.kind == FRIEZA_FINAL_FORM ? F_FRIEZA3 : frieza ? F_FRIEZA1 : F_ZARBON;
   if(frieza && !scene.page) {
-    if(!draw_first_change(screen,scene.tick)) return false;
+    if(scene.kind == FRIEZA_FINAL_FORM) {
+      if(!draw_final_change(screen,scene.tick)) return false;
+    } else if(!draw_first_change(screen,scene.tick)) return false;
   } else {
     memset(screen[0],0,sizeof screen[0]);
     if(scene.page || scene.tick >= ZARBON_WINDUP) {
@@ -3553,7 +3721,7 @@ static bool barrage_result(uint8_t screen[][256][3], const MeleeScene *scene, un
   if(tick < 51) {
     bool large = tick == 50 || (tick >= 8 && (tick-8)%12 < 6);
     unsigned phase = ((4+(tick < 50 ? tick : 49)-lag)/2)%4;
-    draw_burst_map(screen,large ? orbMap : smallOrbMap,large ? 10 : 6,0,phase,false);
+    draw_burst_map(screen,large ? orbMap : smallOrbMap,large ? 10 : 6,0,phase,false,RADIAL_RED);
   } else if(tick < 62) {
     memset(screen[1],255,167*sizeof screen[0]);
   } else if(tick < 101) {
@@ -3567,7 +3735,7 @@ static bool barrage_result(uint8_t screen[][256][3], const MeleeScene *scene, un
     if(large && !lag && tick%8 != 6) shift = -2;
     if(large && lag && phase < 2) shift = 2;
     draw_burst_map(screen,large ? middleBurstMap : smallBurstMap,large ? 16 : 12,
-                   shift,phase,phase < 2);
+                   shift,phase,phase < 2,RADIAL_RED);
   } else if(tick < 105) {
     horizontal_lines(screen,&rush_gradients[0],0,false,lag == 2 ? 0x015f : 0x029f);
   } else {

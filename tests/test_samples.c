@@ -47,6 +47,11 @@ int main(void) {
    * Compare channel 7, after voice volume and before the master mix,
    * from frame 464 up to the first release envelope change. */
   static SoundClip clip;
+  render_sound(&clip,1,CUE_FINAL_BLAST);
+  CHECK(clip.frames == 392*SOUND_RATE/70);
+  unsigned sustained = 0;
+  for(unsigned i = 300*SOUND_RATE/70; i < clip.frames; i++) sustained += clip.pcm[i] != 0;
+  CHECK(sustained > 1000);
   render_sound(&clip,1,CUE_ARMOR_BREAK);
   CHECK(clip.frames == 96*SOUND_RATE/70);
   unsigned fragments = 0;

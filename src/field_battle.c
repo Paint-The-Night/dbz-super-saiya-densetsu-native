@@ -910,7 +910,11 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
           if(!apply_story_party(&b->party, battle_rules(&b->rules), remove,
                                 &game->event.partyCount)) return false;
         }
-        return start_field_battle(game, 110);
+        /* Keep the prepared introduction behind the transformation.
+         * Script 281 depends on Dende being present before the deal. */
+        if(!start_field_battle(game,110)) return false;
+        b->form = (FormScene){.kind=FRIEZA_FINAL_FORM,.page=1};
+        return true;
       }
       if(game->event.cursor.event == 58 && battle->group == 83 && outcome == VICTORY) {
         game->event.cursor.group = 84;

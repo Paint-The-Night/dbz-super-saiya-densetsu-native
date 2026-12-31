@@ -264,11 +264,18 @@ static void slide_voice(int16_t *pcm, unsigned length, unsigned bank, SoundCue c
     }
     /* The last dive note sustains through the tie while fading out. */
     unsigned end = (!bank || (cue == CUE_DIVE && tick)) ? length : time_at(cursor.tick+offset);
+    /* Cue 47 sustains the slide for three ties and fades to
+     * silence over the final two ties. */
+    if(cue == CUE_FINAL_BLAST) {
+      end = length;
+      fade = beam_time(192);
+      target = 0;
+    }
     if(end > length) end = length;
     unsigned gain = effect_level(fade && target > volume ? target : volume,cursor.velocity,10);
     play_note(pcm+start,end-start,0,gain,0,start,voice,&bend);
     if(fade && gain) {
-      unsigned origin = bank ? start : time_at(cursor.tick);
+      unsigned origin = cue == CUE_FINAL_BLAST ? beam_time(200) : bank ? start : time_at(cursor.tick);
       for(unsigned i = start; i < end; i++) {
         unsigned age = i < origin ? 0 : i-origin < fade ? i-origin : fade;
         unsigned level = (volume*(fade-age)+target*age)/fade;
@@ -283,7 +290,7 @@ static void slide_voice(int16_t *pcm, unsigned length, unsigned bank, SoundCue c
 /* Beam flight adds a second voice to the melody. The explosion uses
  * the same noise presets and sustains the last drum across two ties. */
 static void noise_voice(SoundClip *clip, unsigned bank, SoundCue cue) {
-  unsigned voice = bank == 0 || cue == CUE_BEAM_FLIGHT || cue == CUE_BARRAGE_CAST;
+  unsigned voice = bank == 0 || cue == CUE_FINAL_BLAST || cue == CUE_BEAM_FLIGHT || cue == CUE_BARRAGE_CAST;
   unsigned (*time_at)(unsigned) = bank ? beam_time : frames;
   EffectCursor cursor = {.part=effect_part(bank,cue,voice)};
   unsigned pan = 10;
@@ -465,6 +472,7 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
       case CUE_DIVE: clip->frames = beam_time(154); break;
       case CUE_RUSH: clip->frames = 123*SOUND_RATE/60; break;
       case CUE_BEAM_ORB: clip->frames = 66*SOUND_RATE/60; break;
+      case CUE_FINAL_BLAST: clip->frames = beam_time(392); break;
       case CUE_BEAM_FLIGHT: clip->frames = 161*SOUND_RATE/60; break;
       case CUE_BEAM_HIT: clip->frames = beam_time(288); break;
       case CUE_BARRAGE_CAST: clip->frames = beam_time(192); break;
@@ -477,7 +485,8 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
     if(clip->frames) {
       memset(clip->pcm,0,clip->frames*sizeof *clip->pcm);
       if(cue == CUE_DIVE || cue == CUE_BEAM_ORB || cue == CUE_BEAM_FLIGHT ||
-         cue == CUE_DODGE || cue == CUE_DEFLECT) slide_voice(clip->pcm,clip->frames,bank,cue,cue == CUE_DEFLECT);
+         cue == CUE_FINAL_BLAST || cue == CUE_DODGE || cue == CUE_DEFLECT)
+        slide_voice(clip->pcm,clip->frames,bank,cue,cue == CUE_DEFLECT);
       if(cue != CUE_DIVE && cue != CUE_BEAM_ORB && cue != CUE_DODGE) noise_voice(clip,bank,cue);
       return;
     }
@@ -556,7 +565,7 @@ void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
 const SoundClip *play_sound(SoundPlayer *player, unsigned bank, SoundCue cue, unsigned frame) {
   SoundClip *out = &player->output;
   unsigned elapsed = frame-player->started;
-  unsigned skip = elapsed >= 5*60 ? CLIP_CAPACITY : elapsed*SOUND_RATE/60;
+  unsigned skip = elapsed >= CLIP_CAPACITY/SOUND_RATE*60 ? CLIP_CAPACITY : elapsed*SOUND_RATE/60;
   player->started = frame;
   if(bank == 1 && cue == CUE_END_RUSH) {
     SoundClip *tail = &player->foreground;

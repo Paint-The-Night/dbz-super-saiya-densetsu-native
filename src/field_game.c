@@ -3728,6 +3728,11 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       bool intro = form->kind == FRIEZA_SECOND_FORM;
       if(intro && form->tick >= FRIEZA_GLOW-1 && form->tick < FRIEZA_RELOAD-1)
         game->soundCue = CUE_END_AWAKENING;
+      if(form->kind == FRIEZA_FINAL_FORM && controls.leave) {
+        if(form->tick >= FINAL_AURA_START && form->tick < FINAL_AURA_END)
+          game->soundCue = CUE_END_AWAKENING;
+        if(form->tick >= FINAL_BLAST_SOUND) game->soundCue = CUE_STOP;
+      }
       *form = (FormScene){0};
       return !intro || show_fight_intro(game);
     }

@@ -1799,9 +1799,9 @@ static void check_ship_robot(FieldGame *game) {
 static void check_form_change(FieldGame *game, BossChange kind) {
   static FieldScreen screen;
   static FieldGame skipped;
-  static uint8_t hashes[FRIEZA_CHANGE_FRAMES*64+1];
+  static uint8_t hashes[FRIEZA_FINAL_FRAMES*64+1];
   FieldBattle *b = &game->battle;
-  bool frieza = kind == FRIEZA_SECOND_FORM;
+  bool final = kind == FRIEZA_FINAL_FORM;
   CHECK(b->form.kind == kind && b->form.page == 1);
   skipped = *game;
   CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.leave=true}));
@@ -1816,10 +1816,23 @@ static void check_form_change(FieldGame *game, BossChange kind) {
     CHECK(!b->form.page && b->form.tick == tick && b->form.kind == kind);
     CHECK(render_field_game(game,screen));
     SoundCue cue = CUE_SILENT;
-    if(frieza) {
-      /* Action $2A on the enemy side, frames 4505 through 5180.
-       * Compare the battle area separately from the dialogue panel. */
+    /* Action $2A on the enemy side. Compare the battle area
+     * separately from the dialogue panel for both Frieza forms. */
+    if(kind != ZARBON_CHANGE)
       dbz_sha256(&screen[0][0][0],168*sizeof screen[0],(char *)hashes+64*tick);
+    if(final) {
+      if(tick == 136) cue = CUE_AWAKENING;
+      if(tick == 221) cue = CUE_END_AWAKENING;
+      if(tick == 288) cue = CUE_FINAL_BLAST;
+      if(tick == 180 || tick == 400) {
+        static FieldGame midway;
+        midway = *game;
+        CHECK(step_field_game(&midway,(FieldControls){.direction=FACE_NONE,.leave=true}));
+        CHECK(!midway.battle.form.kind);
+        CHECK(midway.soundCue == (tick == 180 ? CUE_END_AWAKENING : CUE_STOP));
+        CHECK(!memcmp(&midway.battle.encounter,&skipped.battle.encounter,sizeof b->encounter));
+      }
+    } else if(kind == FRIEZA_SECOND_FORM) {
       if(tick == 113) cue = CUE_ARMOR_BREAK;
       if(tick == 241) cue = CUE_AWAKENING;
       if(tick == 609) cue = CUE_END_AWAKENING;
@@ -1834,9 +1847,13 @@ static void check_form_change(FieldGame *game, BossChange kind) {
     CHECK(game->soundCue == cue);
     CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.autoFight=true}));
   }
-  if(frieza) {
-    char digest[65];
-    dbz_sha256(hashes,sizeof hashes-1,digest);
+  char digest[65];
+  if(kind != ZARBON_CHANGE) dbz_sha256(hashes,64*form_duration(kind),digest);
+  if(final) {
+    CHECK(!strcmp(digest,"ebdcf189152965e6d6e484bba5b237bd952484b75011e3b37303218fbeaac672"));
+    CHECK(game->talk.visible == skipped.talk.visible && game->event.rounds == 1);
+    CHECK(!game->talk.visible || game->talk.cursor.script == 281);
+  } else if(kind == FRIEZA_SECOND_FORM) {
     CHECK(!strcmp(digest,"c7edee5761ac6a6c16bd836fb747df4999e04db92f57d6c8e21b40421c30568c"));
     CHECK(game->talk.visible && game->talk.cursor.script == 271);
     CHECK(skipped.talk.visible && skipped.talk.cursor.script == 271);
@@ -2241,7 +2258,13 @@ static void pursue_frieza(FieldGame *game) {
     CHECK(ordinary >= 3 && ordinary <= 5);
     CHECK(game->event.active && game->event.cursor.event == (visit == 4 ? 63u : 61u));
     unsigned last = 0, scenes = 0;
+    bool transformed = false;
     for(unsigned i = 0; i < 2000 && game->event.active; i++) {
+      if(battle->form.kind) {
+        CHECK(visit == 4 && last == 85 && !transformed);
+        check_form_change(game,FRIEZA_FINAL_FORM);
+        transformed = true;
+      }
       FieldControls input = {.direction=FACE_NONE,.interact=true};
       if(game->talk.visible) {
         unsigned script = game->talk.cursor.script;
@@ -2269,6 +2292,7 @@ static void pursue_frieza(FieldGame *game) {
       CHECK(step_field_game(game, input));
       CHECK(render_field_game(game, screen));
     }
+    CHECK(transformed == (visit == 4));
     CHECK(!game->event.active && last == (visit < 4 ? 89u : 110u));
     CHECK(!battle->frieza.battles && battle->frieza.interceptions == visit%4);
     CHECK(scenes == (visit < 4 ? 0u : dende ? 7u : 3u));

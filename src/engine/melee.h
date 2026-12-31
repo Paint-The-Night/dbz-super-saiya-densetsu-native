@@ -14,6 +14,7 @@ extern const char burstTiles[BURST_TILES][8][9], radialTiles[RADIAL_TILES][8][9]
 enum { RADIAL_RED, RADIAL_VIOLET, RADIAL_GREEN, RADIAL_BLUE, RADIAL_PALETTES };
 uint16_t radial_ink(unsigned palette, unsigned phase, unsigned ink);
 extern const uint16_t smallOrbMap[36], orbMap[100], smallBurstMap[144], middleBurstMap[256];
+void wide_explosion(uint16_t map[744]);
 extern const uint16_t radialMap[704], raysMap[744], largeBurstMap[744];
 extern const char projectileTiles[PROJECTILE_TILES][8][9];
 extern const char diagonalTiles[DIAGONAL_TILES][8][9], beamTiles[BEAM_TILES][8][9];
@@ -200,10 +201,11 @@ enum {
 enum { DIAMOND_GOLD, DIAMOND_SILVER, DIAMOND_VIOLET, DIAMOND_GREEN, DIAMOND_COLORS };
 extern const uint16_t diamond_colors[DIAMOND_COLORS][3][RUSH_BANDS];
 AwakeningPose frieza_growth(unsigned stage, unsigned cut);
-enum { FRIEZA_CHARGE_FRAMES = 299 };
+enum { FRIEZA_CHARGE_FRAMES = 299, FRIEZA_FINAL_FRAMES = 677,
+       FINAL_AURA_START = 136, FINAL_AURA_END = 221, FINAL_BLAST_SOUND = 288 };
 bool draw_frieza_charge(uint8_t screen[][256][3], unsigned tick);
 unsigned zarbon_form(unsigned tick);
-typedef enum { NO_CHANGE, ZARBON_CHANGE, FRIEZA_SECOND_FORM } BossChange;
+typedef enum { NO_CHANGE, ZARBON_CHANGE, FRIEZA_SECOND_FORM, FRIEZA_FINAL_FORM } BossChange;
 typedef struct { BossChange kind; unsigned page, tick; } FormScene;
 unsigned form_duration(BossChange kind);
 SoundCue form_sound(FormScene scene);

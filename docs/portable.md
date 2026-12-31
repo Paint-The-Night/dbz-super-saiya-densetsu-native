@@ -2742,9 +2742,8 @@ These are script durations. The portable player uses the encounter
 backdrop, omits transfer stalls and shows each page immediately.
 The full sequence has not been matched frame by frame. The test
 plays it and skips it from the same deal, then compares both battle
-states and random streams. The player also handles Frieza’s first
-transformation in event 58. His third-to-fourth form animation still
-needs integration.
+states and random streams. The player also handles Frieza’s form
+changes in events 58 and 63, described below.
 
 The field test checks script 238 at (2676, 2672) after the flight
 to Bulma. Five actors descend on map 16 for 96 ticks and disappear
@@ -2957,20 +2956,37 @@ SHA-256 of the concatenated lowercase hex digests against the replay.
 This checks all 676 battle images. It excludes the lower dialogue
 panel, text timing and audio waveforms.
 
-#### Third-form close-up and charge
+#### Frieza’s final transformation
 
 The branch at $1E:9DE5 opens with four close-ups. A two-frame
 transfer pauses the scrolling diamonds before each switch. Frieza
 then disappears briefly while the aura loads. It alternates between
 sizes three and four before one last close-up and the white flash.
 
+After the fourth interception on Namek, winning group 85 in event
+63 opens battle message 257. Press Z to advance each page or X to
+skip the transformation. The game selects the introduction while
+Dende is still present. If he was in the party, script 281 follows
+the reveal and Dende sits out the fight. Both paths start group 110
+on round one. The route test checks that playback and skipping leave
+the same encounter and random streams. It also skips during the aura
+and during the explosion to check sound cancellation.
+
+The script jumps to the shared full blast at $1E:840C. Two pulses
+alternate orb sizes and then extend rays across the screen. The
+explosion grows and shrinks twice. A two-pixel vertical shake briefly
+exposes the last row of the previous diamond map, now drawn with
+explosion tiles. The smoke layer at $1E:84F4 leads back to $1E:9E78
+for action $2A. Frieza holds the new pose for 60 frames.
+
 To reproduce the animation test, repeat the action $2A replay above
 with fighter 55 in all three fighter locations and sheet 26 instead
-of 24. Use fighter 55’s palette. The test compares the battle area
-over frames 4503–4801 using the same sequence of RGB hashes. This
-covers the charge only. The explosion, smoke and final-form reveal
-follow that range. The field player still goes directly to the
-next fight’s introduction.
+of 24. Use fighter 55’s palette. The charge test compares frames
+4503–4801. The story test compares frames 4503–5179 inclusive using
+the same 256 × 168 RGB digest method. The two drifting smoke puffs
+use the positions from this replay. Their variation with other random
+seeds is unverified. The tests check cue timing and the duration of
+the two-voice blast, excluding exact audio samples and dialogue timing.
 
 ### Namekian survivors and Frieza’s transformation
 

@@ -172,39 +172,6 @@ static bool pack_combinations(Section *out) {
   return true;
 }
 
-/* The last explosion in the directory uses tiles 119–204 of the
- * same sheet. Mirror one quadrant about the center of a 32 by 24
- * tile screen. The compressed map ends after eight cells of row 23. */
-static void wide_explosion(uint16_t map[744]) {
-  static const uint8_t quadrant[12][16] = {
-    {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,119,  0},
-    {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,120,  0},
-    {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,122,123,124,125,126,127},
-    {  0,  0,  0,  0,  0,  0,  0,  0,  0,128,129,130,131,132,133,134},
-    {  0,  0,  0,  0,135,136,  0,  0,137,138,139,140,141,142,143,144},
-    {  0,  0,  0,  0,  0,145,146,147,148,149,150,151,152,  2,  2,153},
-    {  0,  0,  0,  0,  0,  0,154,155,156,157,158,159,160,161,162,163},
-    {  0,  0,  0,  0,164,165,166,167,168,169,170,  2,171,172,  2,  2},
-    {  0,  0,  0,  0,  0,173,174,175,176,177,  2,  2,  2,  2,178,179},
-    {  0,  0,  0,  0,  0,180,181,182,183,184,  2,  2,185,186,187,188},
-    {  0,  0,189,189,189,189,190,191,192,  2,  2,193,194,  1,  1,  1},
-    {  0,  0,  0,195,196,197,198,199,200,  2,201,202,203,204,  1,  1},
-  };
-  for(unsigned i = 0; i < 744; i++) {
-    unsigned x = i%32, y = i/32;
-    unsigned tile = quadrant[y < 12 ? y : 23-y][x < 16 ? x : 31-x];
-    /* Rev 1 flips two transparent cells below the left and right
-     * spikes, and swaps the vertical flip on two solid tiles. */
-    bool flippedBlank = y == 19 && (x == 2 || x == 29);
-    if(tile || flippedBlank) {
-      if(x >= 16) tile |= 0x4000;
-      if(y >= 12) tile |= 0x8000;
-      if((x == 22 && y == 11) || (x == 9 && y == 12)) tile ^= 0x8000;
-    }
-    map[i] = tile;
-  }
-}
-
 /* Small effects overwrite a centered rectangle of the 32-column
  * background. Each row starts with a byte offset and omits blank
  * margins. Interior blanks still overwrite the underlying tiles. */

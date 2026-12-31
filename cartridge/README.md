@@ -752,7 +752,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:FC8B–FFFF | 0EFC8B–0EFFFF | 885 | $FF padding |
 | $1E:8000–8023 | 0F0000–0F0023 | 36 | melee.c, attacker pointers for actions 0–17 |
 | $1E:8026–8029 | 0F0026–0F0029 | 4 | melee.c, attacker pointers for actions 19–20 |
-| $1E:8040–805D | 0F0040–0F005D | 30 | techniques.c, attacker pointers for actions $20–2E |
+| $1E:803E–805D | 0F003E–0F005D | 32 | techniques.c, attacker pointers for actions $1F–2E |
 | $1E:8070–8071 | 0F0070–0F0071 | 2 | techniques.c, attacker pointer for action $38 |
 | $1E:808A–808B | 0F008A–0F008B | 2 | techniques.c, attacker pointer for action $45 |
 | $1E:8092–8093 | 0F0092–0F0093 | 2 | techniques.c, attacker pointer for action $49 |
@@ -761,19 +761,30 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:80F8–80F9 | 0F00F8–0F00F9 | 2 | Ki exercise attacker script pointer |
 | $1E:80FA–811D | 0F00FA–0F011D | 36 | melee.c, defender pointers for actions 0–17 |
 | $1E:8120–8123 | 0F0120–0F0123 | 4 | melee.c, defender pointers for actions 19–20 |
-| $1E:813A–8157 | 0F013A–0F0157 | 30 | techniques.c, defender pointers for actions $20–2E |
+| $1E:8138–8157 | 0F0138–0F0157 | 32 | techniques.c, defender pointers for actions $1F–2E |
 | $1E:815A–815B | 0F015A–0F015B | 2 | techniques.c, defender pointer for action $30 |
+| $1E:815E–815F | 0F015E–0F015F | 2 | techniques.c, defender pointer for action $32 |
 | $1E:816A–816B | 0F016A–0F016B | 2 | techniques.c, defender pointer for action $38 |
 | $1E:8172–8173 | 0F0172–0F0173 | 2 | techniques.c, defender pointer for action $3C |
+| $1E:8176–8177 | 0F0176–0F0177 | 2 | techniques.c, defender pointer for action $3E |
+| $1E:8178–8179 | 0F0178–0F0179 | 2 | techniques.c, defender pointer for action $3F |
 | $1E:8184–8185 | 0F0184–0F0185 | 2 | techniques.c, defender pointer for action $45 |
 | $1E:818C–818D | 0F018C–0F018D | 2 | techniques.c, defender pointer for action $49 |
+| $1E:818E–818F | 0F018E–0F018F | 2 | techniques.c, defender pointer for action $4A |
+| $1E:8192–8193 | 0F0192–0F0193 | 2 | techniques.c, defender pointer for action $4C |
+| $1E:8198–8199 | 0F0198–0F0199 | 2 | techniques.c, defender pointer for action $4F |
+| $1E:819C–819D | 0F019C–0F019D | 2 | techniques.c, defender pointer for action $51 |
 | $1E:81A0–81A5 | 0F01A0–0F01A5 | 6 | techniques.c, defender pointers for actions $53–55 |
+| $1E:81AA–81AB | 0F01AA–0F01AB | 2 | techniques.c, defender pointer for action $58 |
 | $1E:81CA–81CB | 0F01CA–0F01CB | 2 | Super Saiyan defender script pointer |
 | $1E:81DA–81F1 | 0F01DA–0F01F1 | 24 | Defender pointers for actions $70–7B |
 | $1E:81F2–81F3 | 0F01F2–0F01F3 | 2 | Ki exercise defender script pointer |
+| $1E:81F4–81F6 | 0F01F4–0F01F6 | 3 | techniques.c, shared 20-tick wait for action $1F |
 | $1E:81F7–821C | 0F01F7–0F021C | 38 | melee.c, shared dodge and short indoor jump |
 | $1E:821D–823F | 0F021D–0F023F | 35 | melee.c, first recoil script |
 | $1E:8240–8265 | 0F0240–0F0265 | 38 | melee.c, indoor recoil script |
+| $1E:8266–82F7 | 0F0266–0F02F7 | 146 | techniques.c, projectile dodge and shared flight paths |
+| $1E:82F8–856F | 0F02F8–0F056F | 632 | techniques.c, three explosion sizes, smoke, target reactions and return to Frieza’s form change |
 | $1E:8570–8C7B | 0F0570–0F0C7B | 1,804 | melee.c, paired attacks, guards, chases, charges, kicks and punches |
 | $1E:9133–9169 | 0F1133–0F1169 | 55 | techniques.c, Shōgekiha cast |
 | $1E:916A–933A | 0F116A–0F133A | 465 | techniques.c, projectile, beam and Great Ape reactions |
