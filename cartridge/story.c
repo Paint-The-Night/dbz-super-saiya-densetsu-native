@@ -333,7 +333,11 @@ static bool pack_capsule(Section *out) {
   out[2] = (Section){0x55200, pack_graphics(page, sizeof page, sky), sky};
   out[3] = (Section){0x9e582, 32, colors};
   out[4] = (Section){0x45d84, 64, colors+32};
-  return out[0].length && out[1].length && out[2].length;
+  static uint8_t chart[PACKED_CAPACITY(1536)];
+  for(unsigned y = 0; y < 24; y++)
+    for(unsigned x = 0; x < 32; x++) word(page+64*y+2*x, starChart[y][x]);
+  out[5] = (Section){0x9e7bd, pack_graphics(page, 1536, chart), chart};
+  return out[0].length && out[1].length && out[2].length && out[5].length;
 }
 
 bool pack_story(Section out[STORY_SECTIONS]) {
@@ -377,5 +381,5 @@ bool pack_story(Section out[STORY_SECTIONS]) {
     for(unsigned j = 0; j < 8; j++) word(colors[i]+2*j, road_colors[i][j]);
   out[8] = (Section){0x9e9c9, sizeof colors, &colors[0][0]};
   return pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
-         pack_capsule(out+30) && pack_landing(out+35);
+         pack_capsule(out+30) && pack_landing(out+36);
 }

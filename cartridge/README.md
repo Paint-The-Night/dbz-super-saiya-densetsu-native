@@ -630,6 +630,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:E542–E561 | 09E542–09E561 | 32 | Frieza and hover pod colors |
 | $13:E582–E5A1 | 09E582–09E5A1 | 32 | Star colors
 | $13:E5A2–E7BC | 09E5A2–09E7BC | 539 | 27 star tiles |
+| $13:E7BD–E929 | 09E7BD–09E929 | 365 | shared star chart for the pods and capsule launch |
 | $13:E92A–E9C8 | 09E92A–09E9C8 | 159 | Snake Way and cloud tiles |
 | $13:E9C9–EA48 | 09E9C9–09EA48 | 128 | Snake Way palettes |
 | $13:ED87–FFFF | 09ED87–09FFFF | 4,729 | $FF padding |

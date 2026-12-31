@@ -100,6 +100,7 @@ bool draw_battle_card(BattleImage *image, const TextFont *font, BattleCard card,
 typedef struct {
   uint8_t ship[169][8][8], stars[27][8][8];
 } CapsuleTiles;
+extern const uint16_t starChart[24][32];
 extern const uint16_t starColors[16], launchColors[32], launchSky[32][32];
 bool load_capsule_tiles(CapsuleTiles *tiles);
 bool draw_pod_scene(uint8_t screen[][256][3], unsigned frame);

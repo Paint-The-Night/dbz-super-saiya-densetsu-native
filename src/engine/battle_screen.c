@@ -977,8 +977,12 @@ bool load_capsule_tiles(CapsuleTiles *tiles) {
 
 static unsigned star_color(uint8_t stars[27][8][8], unsigned x, unsigned y,
                            unsigned farX, unsigned farY) {
-  unsigned ink = stars[nearStars[y/8][x/8]][y%8][x%8];
-  if(!ink) ink = stars[distantStars[farY/8][farX/8]][farY%8][farX%8];
+  /* $04:9D01 reads full tile words, so flagged cells are skipped.
+   * Tile 24 is transparent. $04:9D2C repeats the first 16 distant rows. */
+  unsigned near = y < 192 ? starChart[y/8][x/8] : 24;
+  unsigned far = starChart[(farY/8)%16][farX/8];
+  unsigned ink = stars[near >= 24 && near < 27 ? near : 24][y%8][x%8];
+  if(!ink) ink = stars[far < 24 ? far : 0][farY%8][farX%8];
   return starColors[ink];
 }
 

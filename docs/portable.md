@@ -2025,8 +2025,14 @@ and the airborne training animation are still missing.
 
 In scene 2 the two pods drift together and apart over 64 frames.
 The near stars move one pixel every two frames and the distant stars
-move one every four. Both layers use the same maps as the capsule
-launch. Each page change holds the motion for one frame.
+move one every four. Each page change holds the motion for one frame.
+Scene 2 and the capsule launch share a 32 by 24 tile chart at
+$13:E7BD. The cartridge compares whole tile words at $04:9D01 and
+$04:9D2C. Cells with flip flags therefore fall outside both ranges.
+The far layer repeats the first 16 rows. The near layer includes
+the star in row 17 (counting from zero) and pads the bottom with
+transparent tiles. The cartridge builder preserves the flagged cells
+and compresses the chart to its original 365 bytes.
 
 The `pod_scene_equivalence` test requests scene 2 on a loaded field
 in Rev 1. It compares every pixel for 1,183 frames at the first
