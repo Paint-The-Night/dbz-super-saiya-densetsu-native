@@ -121,6 +121,67 @@ bool start_training_motion(TrainingActor *actor, unsigned action, unsigned grade
   return true;
 }
 
+/* $05:DFF3 scales a speed in sixteenths of a pixel by scale/16.
+ * Diagonals have a separate vertical speed of one pixel before scaling.
+ * Completion uses elapsed distance, so keep the entire last step. */
+MotionStep actor_travel(TrainingCue cue, bool facingLeft, uint8_t scale, uint8_t elapsed) {
+  uint8_t age = elapsed+1;
+  /* The cartridge uses signed Mode 7 multiplication twice. Scaling
+   * drops the lowest four bits of its 24-bit result. The distance
+   * comparison treats the second product as unsigned, so a negative
+   * product (e.g. frame 128) ends the movement immediately. */
+  uint32_t product = (uint8_t)cue.a * (int8_t)scale;
+  int speed = product & 0xfffff;
+  int vertical = (16 * (int8_t)scale) & 0xfffff;
+  unsigned travelled = (int16_t)speed * (int8_t)age;
+  MotionStep step = {.finished=travelled >= (unsigned)(uint8_t)cue.b*256};
+  switch(cue.move) {
+    case RISE: step.dy256 = -speed; break;
+    case FALL: step.dy256 = speed; break;
+    case FORWARD: step.dx256 = facingLeft ? -speed : speed; break;
+    case BACKWARD: step.dx256 = facingLeft ? speed : -speed; break;
+    case RISE_FORWARD: case FALL_FORWARD:
+      step.dx256 = facingLeft ? -speed : speed;
+      step.dy256 = cue.move == RISE_FORWARD ? -vertical : vertical;
+      break;
+    case RISE_BACK: case FALL_BACK:
+      step.dx256 = facingLeft ? speed : -speed;
+      step.dy256 = cue.move == RISE_BACK ? -vertical : vertical;
+      break;
+    case RISE_LEFT: step.dx256 = -speed; step.dy256 = -vertical; break;
+    case RISE_RIGHT: step.dx256 = speed; step.dy256 = -vertical; break;
+    case MOVE_RIGHT: step.dx256 = speed; break;
+    case RISE_BACK_EQUAL:
+      step.dx256 = facingLeft ? speed : -speed;
+      step.dy256 = -speed;
+      break;
+    case FALL_BACK_HALF: case FALL_LEFT_HALF:
+      step.dx256 = cue.move == FALL_BACK_HALF && facingLeft ? speed : -speed;
+      step.dy256 = (product >> 1) & 0xfffff;
+      break;
+    case SWAY: case TREMBLE:
+      step.finished = age >= cue.a;
+      if(!step.finished && cue.move == SWAY && (age & 1))
+        step.dx256 = age & 2 ? -512 : 512;
+      if(!step.finished && cue.move == TREMBLE && (age & 2))
+        step.dy256 = age & 4 ? 256 : -256;
+      break;
+    default: step.finished = true; break;
+  }
+  return step;
+}
+
+/* $05:CA40 updates the spin after the script runs, independently
+ * of the current movement timer. Zero ends a spin, so wrap to 128. */
+void advance_actor_spin(TrainingActor *actor) {
+  if(!actor->spin) return;
+  actor->spin = actor->spin == 255 ? 128 : actor->spin+1;
+  unsigned phase = actor->spin/2 % 4;
+  actor->pose = phase%2 ? 3 : 4;
+  actor->upsideDown = phase == 1 || phase == 2;
+  actor->mirror = actor->upsideDown != actor->facingLeft;
+}
+
 bool step_training_motion(TrainingActor *actor) {
   while(actor) {
     if(!actor->current.count) {
@@ -129,15 +190,13 @@ bool step_training_motion(TrainingActor *actor) {
       actor->finish.count = 0;
     }
     TrainingCue cue = *actor->current.cues;
-    unsigned age = ++actor->elapsed;
-    unsigned duration = 0;
+    bool timed = false, finished = true;
     switch(cue.move) {
       case SET_POSE: actor->pose = cue.a; break;
-      case HOLD_POSE: actor->pose = cue.b; duration = cue.a; break;
-      case WAIT_STILL: duration = cue.a; break;
-      case TREMBLE:
-        duration = cue.a;
-        if(age < duration && (age & 2)) actor->y256 += age & 4 ? 256 : -256;
+      case HOLD_POSE: case WAIT_STILL:
+        if(cue.move == HOLD_POSE) actor->pose = cue.b;
+        timed = true;
+        finished = actor->elapsed+1 >= (unsigned)cue.a;
         break;
       case PLACE: actor->x256 = cue.a*256; actor->y256 = cue.b*256; break;
       case FOCUS: actor->focus = cue.a ? (unsigned)cue.a : actor->facingLeft; break;
@@ -153,23 +212,20 @@ bool step_training_motion(TrainingActor *actor) {
         }
         break;
       default: {
-        int speed = cue.a*24;
-        duration = (cue.b*256+speed-1)/speed;
-        bool reverse = cue.move == RISE_BACK || cue.move == FALL_BACK;
-        if(cue.move != RISE && cue.move != FALL)
-          actor->x256 += reverse != actor->facingLeft ? -speed : speed;
-        if(cue.move == RISE || cue.move == FALL) actor->y256 += cue.move == RISE ? -speed : speed;
-        else if(cue.move != FORWARD)
-          actor->y256 += cue.move == RISE_FORWARD || cue.move == RISE_BACK ? -384 : 384;
+        MotionStep step = actor_travel(cue,actor->facingLeft,NORMAL_MOTION_SCALE,actor->elapsed);
+        actor->x256 += step.dx256;
+        actor->y256 += step.dy256;
+        timed = true;
+        finished = step.finished;
         break;
       }
     }
-    if(age >= duration) {
+    if(finished) {
       actor->current.cues++;
       actor->current.count--;
       actor->elapsed = 0;
-    }
-    if(duration) return true;
+    } else actor->elapsed = (uint8_t)(actor->elapsed+1);
+    if(timed) return true;
   }
   return false;
 }

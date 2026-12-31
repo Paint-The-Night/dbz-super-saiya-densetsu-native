@@ -3540,11 +3540,7 @@ static bool travelling_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
     if((frame+2-start-uploads)%17 == 0) continue;
     visible = actor;
     if(!step_training_motion(&actor) && actor.pose == visible.pose) break;
-    if(actor.spin) {
-      unsigned phase = visible.spin ? visible.elapsed : 0;
-      actor.pose = phase%4 < 2 ? 3 : 4;
-      actor.mirror = actor.upsideDown = phase%8 < 4;
-    }
+    advance_actor_spin(&actor);
     loading = actor.pose != visible.pose || actor.spin || visible.spin;
     if(loading && frame+2 <= tick) uploads++;
   }

@@ -2253,6 +2253,23 @@ three and four and reverses both axes every four motion updates.
 | 18 | $78 | Run offscreen and spin down from above | 371 |
 | 18 | $7A | Jump across the lawn, double back and launch again | 423 |
 
+The portable renderer calls `actor_travel` for battle movement during
+gravity training. A speed of 32 means two pixels per update before
+scaling. At the usual scale of 24 sixteenths, this moves the fighter
+three pixels. The last step keeps the full displacement even when
+the target lies between steps. The spin counter advances separately
+after each script update and wraps from 255 to 128. Zero stops it.
+
+The ROM comparison checks 16 commands from both sides, with six
+scales and 256 combinations of speed, distance and elapsed time per
+scale. These 49,152 cases include synthetic extremes to check the
+signed multiplication used for timing. For example, an elapsed count
+of 128 acts as a negative multiplier. The unsigned distance comparison
+then ends the move for a positive speed. Another 512 cases check all
+spin counter values, both flip flags and the pose. These checks cover
+individual commands. The full training scripts also run through the
+ROM dispatcher for both sides and all four grades.
+
 Gravity chooses its reply using the HP remaining after Goku hits.
 The same nine damage leaves 25 HP on the first route and 16 on
 the second. At 25 HP, the two recordings select the climb. Goku

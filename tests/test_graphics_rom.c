@@ -147,7 +147,9 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(cpu.k == 5 && ((entry == 0x05eb08 && cpu.pc == 0xeb27) ||
        ((entry == 0x05ea8f || entry == 0x05ea72) && cpu.pc == 0xeac6))) return;
     lakesnes_cpu_runOpcode(&cpu);
-    if(entry == 0x05ca90 && cpu.k == 5 && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
+    if(entry == 0x05ca40 && cpu.k == 5 && cpu.pc == 0xca6a) return;
+    if((entry == 0x05ca90 || (entry >= 0x05d572 && entry < 0x05d7ce)) &&
+       cpu.k == 5 && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
     if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == 0x202) return;
   }
   CHECK(false);
@@ -4158,6 +4160,65 @@ static void test_body_change(void) {
   memset(ram,0,sizeof ram);
 }
 
+static void test_actor_motion(void) {
+  static const struct { TrainingMove move; unsigned opcode; } commands[] = {
+    {FORWARD,2},{BACKWARD,7},{RISE,9},{FALL,0x19},
+    {RISE_FORWARD,0x16},{RISE_BACK,0x17},{FALL_FORWARD,0x5d},{FALL_BACK,0x5e},
+    {RISE_LEFT,0x7d},{RISE_RIGHT,0x7c},{MOVE_RIGHT,0x7f},
+    {RISE_BACK_EQUAL,0x25},{FALL_BACK_HALF,0x41},{FALL_LEFT_HALF,0x7e},
+    {SWAY,0x2f},{TREMBLE,0x30}
+  };
+  static const unsigned scales[] = {0,8,16,24,32,255};
+  for(unsigned side = 0; side < 2; side++) {
+    unsigned base = side ? 0x1440 : 0x1400;
+    memset(ram,0,sizeof ram);
+    ram[0x20] = base;
+    ram[0x21] = base>>8;
+    ram[0xb7] = TRAINING_ACTION;
+    ram[base+0x32] = side*64;
+    for(unsigned i = 0; i < sizeof commands/sizeof *commands; i++) {
+      unsigned table = 0x2cafa + 2*commands[i].opcode;
+      source = 0x50000 + rom[table] + 256u*rom[table+1];
+      bool shake = commands[i].move == SWAY || commands[i].move == TREMBLE;
+      for(unsigned n = 0; n < sizeof scales/sizeof *scales; n++) {
+        unsigned scale = ram[0x14c8] = scales[n];
+        for(unsigned sample = 0; sample < 256; sample++) {
+          unsigned speed = ram[4] = sample;
+          unsigned distance = ram[5] = (sample*73+19)&255;
+          unsigned elapsed = ram[base+0x2b] = (sample*31+7)&255;
+          ram[base+0x35] = 0;
+          ram[base+0x24] = 127;
+          ram[base+0x26] = 11;
+          ram[base+0x25] = ram[base+0x27] = 0;
+          ram[base+0x2e] = 245;
+          ram[base+0x2f] = 13;
+          run(source);
+          MotionStep step = actor_travel((TrainingCue){commands[i].move,speed,distance},
+                                         side,scale,elapsed);
+          unsigned x = ram[base+0x2e]+256u*ram[base+0x24]+65536u*ram[base+0x25];
+          unsigned y = ram[base+0x2f]+256u*ram[base+0x26]+65536u*ram[base+0x27];
+          CHECK(x == ((127*256+245+step.dx256)&0xffffffu));
+          CHECK(y == ((11*256+13+step.dy256)&0xffffffu));
+          CHECK(ram[base+0x35] == (step.finished ? (shake ? 2 : 3) : 0));
+          CHECK(ram[base+0x2b] == (step.finished ? 0 : (elapsed+1)%256));
+        }
+      }
+    }
+    for(unsigned spin = 0; spin <= 255; spin++) {
+      TrainingActor actor = {.spin=spin,.facingLeft=side,.pose=11};
+      ram[base+0x31] = spin;
+      ram[base+0x22] = 0;
+      ram[base+0x21] = actor.pose;
+      source = 0x05ca40;
+      run(source);
+      advance_actor_spin(&actor);
+      CHECK(ram[base+0x31] == actor.spin);
+      CHECK((ram[base+0x21]&127) == actor.pose);
+      CHECK(ram[base+0x22] == 64*actor.mirror + 128*actor.upsideDown);
+    }
+  }
+}
+
 static void test_training_motion(void) {
   TrainingActor actor;
   CHECK(!start_training_motion(&actor,0x6f,0,false));
@@ -4253,6 +4314,7 @@ int main(int argc, char **argv) {
   size_t size;
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom);
+  test_actor_motion();
   test_training_motion();
   test_battle_backdrops();
   test_effect_maps();

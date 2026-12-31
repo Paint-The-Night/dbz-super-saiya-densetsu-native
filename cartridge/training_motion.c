@@ -13,11 +13,13 @@ static bool sequence(uint8_t *out, size_t *pos, TrainingSequence part) {
     [HOLD_POSE]=0x33, [SET_POSE]=0x03, [WAIT_STILL]=0x01, [TREMBLE]=0x30,
     [PLACE]=0x0c, [RISE]=0x09, [FALL]=0x19, [FORWARD]=0x02, [RISE_FORWARD]=0x16,
     [RISE_BACK]=0x17, [FALL_FORWARD]=0x5d, [FALL_BACK]=0x5e, [TURN]=0x1a,
-    [SPIN]=0x20, [FOCUS]=0x2d
+    [BACKWARD]=0x07, [RISE_LEFT]=0x7d, [RISE_RIGHT]=0x7c, [MOVE_RIGHT]=0x7f,
+    [RISE_BACK_EQUAL]=0x25, [FALL_BACK_HALF]=0x41, [FALL_LEFT_HALF]=0x7e,
+    [SWAY]=0x2f, [SPIN]=0x20, [FOCUS]=0x2d
   };
   for(unsigned i = 0; i < part.count; i++) {
     TrainingCue cue = part.cues[i];
-    if(*pos+5 > SCRIPT_BYTES) return false;
+    if(*pos+5 > SCRIPT_BYTES || (unsigned)cue.move >= sizeof commands) return false;
     out[(*pos)++] = commands[cue.move];
     if(cue.move == PLACE) {
       write_word(out+*pos,cue.a);
@@ -27,7 +29,7 @@ static bool sequence(uint8_t *out, size_t *pos, TrainingSequence part) {
       out[(*pos)++] = 0x0f | (cue.a ? 64 : 0) | (cue.b ? 128 : 0);
     } else {
       out[(*pos)++] = cue.a;
-      if(cue.move == HOLD_POSE || (cue.move >= RISE && cue.move <= FALL_BACK))
+      if(cue.move == HOLD_POSE || (cue.move >= RISE && cue.move <= FALL_LEFT_HALF))
         out[(*pos)++] = cue.b;
     }
   }

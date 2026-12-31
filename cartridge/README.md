@@ -506,12 +506,17 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:D408–D43C | 02D408–02D43C | 53 | reactions.s, change a battle portrait without replacing the fighter |
 | $05:D43D–D530 | 02D43D–02D530 | 244 | reactions.s, actor script branches, jumps and completion bits |
 | $05:D531–D571 | 02D531–02D571 | 65 | reactions.s, time pose changes and waits |
+| $05:D572–D7CD | 02D572–02D7CD | 604 | reactions.s, actor movement, ground limits, sway and tremble |
 | $05:D7CE–D801 | 02D7CE–02D801 | 52 | reactions.s, update fighter appearance, overlay and pose |
+| $05:D802–D8DA | 02D802–02D8DA | 217 | reactions.s, conditional poses, grade branches and actor visibility |
 | $05:D8DB–D90C | 02D8DB–02D90C | 50 | reactions.s, scroll the two layers after a kick |
 | $05:D90D–D96F | 02D90D–02D96F | 99 | reactions.s, set actor coordinates and center the pose |
+| $05:D970–DA8C | 02D970–02DA8C | 285 | reactions.s, side positioning, camera control, synchronization, flips and spin |
 | $05:DCDE–DD28 | 02DCDE–02DD28 | 75 | reactions.s, play a sound or release the last looping battle effect |
 | $05:DD51–DD68 | 02DD51–02DD68 | 24 | reactions.s, advance the action script and reset its timer |
+| $05:DD69–DDF3 | 02DD69–02DDF3 | 139 | reactions.s, fractional coordinate updates and paired power check |
 | $05:DFC2–DFE2 | 02DFC2–02DFE2 | 33 | Contact offset set for each fighter sheet |
+| $05:DFE3–E017 | 02DFE3–02E017 | 53 | reactions.s, check both actors for completion and scale movement speed |
 | $05:F886–F8A0 | 02F886–02F8A0 | 27 | Nine battle backdrop pointers |
 | $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
 | $06:D109–E034 | 035109–036034 | 3,884 | 83 event pointers, 1,389 commands and 16 paths |

@@ -8,12 +8,21 @@
  * speed in sixteenths of a pixel before the battle's 1.5x motion scale. */
 typedef enum {
   HOLD_POSE, SET_POSE, WAIT_STILL, TREMBLE, PLACE, RISE, FALL, FORWARD,
-  RISE_FORWARD, RISE_BACK, FALL_FORWARD, FALL_BACK, TURN, SPIN, FOCUS
+  RISE_FORWARD, RISE_BACK, FALL_FORWARD, FALL_BACK, BACKWARD,
+  RISE_LEFT, RISE_RIGHT, MOVE_RIGHT, RISE_BACK_EQUAL, FALL_BACK_HALF,
+  FALL_LEFT_HALF, SWAY, TURN, SPIN, FOCUS
 } TrainingMove;
 
 /* Movement takes speed and distance. HOLD_POSE takes duration and pose,
  * PLACE takes pixel coordinates, TURN takes mirror and upside-down flags. */
 typedef struct { TrainingMove move; int a, b; } TrainingCue;
+
+/* One battle animation update. Coordinates use 1/256 pixel units.
+ * The caller supplies the number of updates already taken. */
+enum { NORMAL_MOTION_SCALE = 24 };
+typedef struct { int dx256, dy256; bool finished; } MotionStep;
+MotionStep actor_travel(TrainingCue cue, bool facingLeft, uint8_t scale, uint8_t elapsed);
+
 typedef struct { const TrainingCue *cues; unsigned count; } TrainingSequence;
 typedef struct { TrainingSequence opening, strain, release; } TrainingMotion;
 enum { TRAINING_ACTION = 0x70, TRAINING_MOTIONS = 6 };
@@ -25,6 +34,7 @@ typedef struct {
   int x256, y256;
   bool mirror, upsideDown, facingLeft;
 } TrainingActor;
+void advance_actor_spin(TrainingActor *actor);
 
 typedef struct {
   unsigned result, hideActor, text, pause, clear, frames;

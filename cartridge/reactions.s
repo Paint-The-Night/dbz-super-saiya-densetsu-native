@@ -5318,6 +5318,275 @@ elapsed:
     cmp $04
     rts
 .assert * = $05d572, error, "pose timer size changed"
+
+.scope Travel
+; Convert the speed operand from sixteenths to 1/256 pixel units.
+.macro travelSpeed shifts
+    lda #0
+    xba
+    lda $04
+    rep #$20
+    .repeat shifts
+    asl
+    .endrepeat
+    tax
+    sep #$20
+.endmacro
+.macro verticalStep routine
+    ldx #256
+    jsr $dff3
+    jsr routine
+.endmacro
+.macro distanceMoved
+    lda $002b,y
+    inc
+    sta $002b,y
+    sta $02
+    rep #$20
+    lda $14c9
+    sta $00
+    sep #$20
+    jsl $0086fc
+    lda $02
+.endmacro
+riseRight:
+    verticalStep $ddb7
+    ldy $20
+    travelSpeed 4
+    jsr $dff3
+    jsr $dd69
+    distanceMoved
+    bne @end
+    lda $05
+    cmp $01
+    beq @end
+    bcc @end
+    rts
+@end:
+    lda #2
+    jmp $dd51
+fall:
+    travelSpeed 4
+    jsr $dff3
+    jsr $dd9d
+; Basic attacks can finish early when the fighter reaches the ground.
+    lda $b7
+    cmp #$20
+    bcs @time
+    rep #$20
+    .a16
+    lda $17e5
+    cmp #296
+    bcc @time
+    lda $0026,y
+    bmi @time
+    lda #112
+    cmp $0026,y
+    bcs @check
+    sta $0026,y
+@check:
+    sep #$20
+    bcc @end
+@time:
+    sep #$20
+    .a8
+    jmp .loword(measure)
+@end:
+    lda #2
+    jmp $dd51
+liftGuest:
+    jsr .loword(rise)
+    rep #$20
+    .a16
+    ldy $20
+    lda $0026,y
+    clc
+    adc #8
+    sta $1486
+    sep #$20
+    .a8
+    rts
+rise:
+    travelSpeed 4
+    jsr $dff3
+    jsr $ddb7
+    jmp .loword(measure)
+riseBackFast:
+    travelSpeed 4
+    jmp .loword(upBack)
+fallBackFast:
+    travelSpeed 4
+    bra downBack
+fallLeft:
+    travelSpeed 3
+    jsr $dff3
+    jsr $dd9d
+    ldy $20
+    lda #$40
+    jmp .loword(horizontal)
+fallBackHalf:
+    travelSpeed 3
+    jsr $dff3
+    jsr $dd9d
+    bra backward
+fallBack:
+    verticalStep $dd9d
+    bra backward
+groundBack:
+    lda $17d2
+    lsr
+    bcs riseBack
+    ldx #256
+downBack:
+    jsr $dff3
+    jsr $dd9d
+    lda #112
+    cmp $0026,y
+    bcs backward
+    sta $0026,y
+    bra backward
+reflectBack:
+    ldy $20
+    lda $1486
+    sta $0026,y
+    jsr .loword(riseBack)
+    ldy $20
+    rep #$20
+    .a16
+    lda $0024,y
+    sta $1484
+    lda $0026,y
+    sta $1486
+    lda #190
+    sec
+    sbc $0026,y
+    sta $0026,y
+    sep #$20
+    .a8
+    rts
+riseLeft:
+    verticalStep $ddb7
+    ldy $20
+    lda #$40
+    bra horizontal
+right:
+    ldy $20
+    lda #0
+    bra horizontal
+riseBack:
+    ldx #256
+upBack:
+    jsr $dff3
+    jsr $ddb7
+backward:
+    ldy $20
+    lda $0032,y
+    eor #$40
+    bra horizontal
+fallForward:
+    verticalStep $dd9d
+    bra forward
+groundForward:
+    lda $17d2
+    lsr
+    bcs riseForward
+    verticalStep $dd9d
+    lda #112
+    cmp $0026,y
+    bcs forward
+    sta $0026,y
+    bra forward
+reflectForward:
+    jsr .loword(riseForward)
+    ldy $20
+    rep #$20
+    .a16
+    lda $0024,y
+    sta $1484
+    lda #190
+    sec
+    sbc $0026,y
+    sta $1486
+    sep #$20
+    .a8
+    rts
+riseRightFixed:
+    verticalStep $ddb7
+    ldy $20
+    lda #0
+    bra horizontal
+riseForward:
+    verticalStep $ddb7
+forward:
+    ldy $20
+    lda $0032,y
+horizontal:
+    pha
+    travelSpeed 4
+    jsr $dff3
+    pla
+    and #$40
+    bne @left
+    jsr $dd69
+    bra measure
+@left:
+    jsr $dd83
+measure:
+    distanceMoved
+    bne @end
+    lda $01
+    cmp $05
+    bcs @end
+    rts
+@end:
+    lda #2
+    jmp $dd51
+sway:
+    jsr $d566
+    bcs @end
+    lsr
+    bcc @rest
+    lsr
+    rep #$20
+    .a16
+    lda $0024,y
+    bcc @right
+    sbc #4
+    clc
+@right:
+    adc #2
+    sta $0024,y
+    sep #$20
+    .a8
+@rest:
+    rts
+@end:
+    lda #1
+    jmp $dd51
+tremble:
+    jsr $d566
+    bcs @end
+    lsr
+    lsr
+    bcc @rest
+    lsr
+    rep #$20
+    lda $0026,y
+    bcc @up
+    inc
+    inc
+@up:
+    dec
+    sta $0026,y
+    sep #$20
+@rest:
+    rts
+@end:
+    lda #1
+    jmp $dd51
+.endscope
+.assert * = $05d7ce, error, "actor travel size changed"
+
 .endscope
 
 .segment "CHANGE_APPEARANCE"
@@ -5348,6 +5617,129 @@ pose:
     lda #1
     jmp $ca8d
 .assert * = $05d802, error, "appearance size changed"
+
+.scope ScriptPose
+fighterPose:
+    ldy $20
+    lda $0001,y
+compare:
+    cmp $04
+    bne @done
+    lda $05
+    ora #$80
+    sta $0021,y
+@done:
+    lda #2
+    jmp $ca8d
+sheetPose:
+    ldy $20
+    lda $0034,y
+    bra compare
+start:
+    ldy $20
+    lda $04
+    ora #$80
+    sta $002c,y
+    lda #0
+    sta $002d,y
+    sta $0030,y
+    lda $b7
+    cmp #$2f
+    beq @extra
+    cmp #$43
+    bne @done
+@extra:
+    lda #$83
+    sta $148c
+    stz $148d
+    stz $1490
+@done:
+    lda #1
+    jmp $dd51
+wait:
+    ldy $20
+    lda $0030,y
+    cmp #$ff
+    beq @done
+    rts
+@done:
+    lda #0
+    jmp $dd51
+; Both tables reserve index zero for a miss. Only the longer
+; table has a separate entry for a hit with grade zero.
+fiveWays:
+    sty $06
+    lda #0
+    xba
+    lda $14cc
+    beq select
+    lda $14cd
+    bne @grade
+    lda #4
+    bra select
+@grade:
+    cmp #4
+    bcc select
+    lda #3
+    bra select
+fourWays:
+    sty $06
+    lda #0
+    xba
+    lda $14cc
+    beq select
+    lda $14cd
+    bne @grade
+    lda #1
+@grade:
+    cmp #4
+    bcc select
+    lda #3
+select:
+    rep #$20
+    clc
+    adc $06
+    tay
+    sep #$20
+    lda [$00],y
+    beq @fallback
+    dec
+    jmp $ca8d
+@fallback:
+    lda #1
+    jsr .loword(restart)
+    jmp $ca90
+restart:
+    ldy $20
+    sta $0033,y
+    lda #0
+    sta $0035,y
+    sta $0036,y
+    sta $002b,y
+    rts
+hide:
+    ldy $20
+    lda $04
+    beq @mark
+    cmp #1
+    beq @other
+    ldy #$1460
+    cmp #2
+    beq @mark
+    ldy #$1480
+    bra @mark
+@other:
+    ldy #$1400
+    cpy $20
+    bne @mark
+    ldy #$1440
+@mark:
+    lda #1
+    sta $0027,y
+    jmp $ca8d
+.endscope
+.assert * = $05d8db, error, "pose branch size changed"
+
 .endscope
 
 .segment "CHANGE_PORTRAIT"
@@ -5743,6 +6135,169 @@ position:
 .endscope
 .assert * = $05d970, error, "actor position size changed"
 
+.scope ScriptCamera
+xBySide:
+    rep #$20
+    ldy $20
+    cpy #$1400
+    bne @second
+    lda $04
+    bra @store
+@second:
+    lda $06
+@store:
+    sta $0024,y
+    sta $0037,y
+    sep #$20
+    lda #4
+    jmp $ca8d
+yByScene:
+    rep #$20
+    lda $17d2
+    lsr
+    bcs @second
+    lda $04
+    bra @store
+@second:
+    lda $06
+@store:
+    ldy $20
+    sta $0026,y
+    sep #$20
+    lda #4
+    jmp $ca8d
+pan:
+    lda $01e7
+    bpl @mode
+    lda $b7
+    cmp #$20
+    bcs @mode
+    cmp #$16
+    beq @mode
+    lda $04
+    and #$f3
+    sta $04
+@mode:
+    ldx $04
+    stx $14ff
+    stz $1501
+    lda $04
+    beq @stop
+    and #15
+    cmp #3
+    bne @speed
+    lda $14c2
+    lsr
+    lda #1
+    bcs @direction
+    lda #2
+@direction:
+    bit $04
+    bpl @set
+    eor #3
+@set:
+    sta $14ff
+@speed:
+    lda #2
+    bra @next
+@stop:
+    lda #1
+@next:
+    jmp $ca8d
+reset:
+    stz $14ff
+    ldy #0
+    sty $17db
+    sty $17dd
+    sty $17df
+    sty $17e1
+    sty $17e3
+    sty $17e5
+    bra resume
+wait:
+    lda $14ff
+    beq resume
+    rts
+resume:
+    lda #0
+    jmp $ca8d
+range:
+    lda $17e5
+    cmp $04
+    bcc @wait
+    cmp $05
+    bcc @reached
+@wait:
+    rts
+@reached:
+    lda $04
+    sta $17e5
+    lda #2
+    jmp $ca8d
+actorFlag:
+    ldy $20
+    lda $04
+    sta $0029,y
+    lda #1
+    jmp $ca8d
+signal:
+    lda $04
+    sta $b9
+    lda #1
+    jmp $ca8d
+awaitSignal:
+    lda $b9
+    cmp $04
+    beq @ready
+    rts
+@ready:
+    lda #1
+    jmp $ca8d
+; Low nibble $f requests absolute flips. Other values are
+; relative to the side of the screen the fighter starts on.
+turn:
+    ldy $20
+    lda $04
+    and #$0f
+    cmp #$0f
+    bne @relative
+    lda $04
+    and #$f0
+    sta $04
+    lda #0
+    jsr .loword(applyFlip)
+    bra @next
+@relative:
+    jsr .loword(relativeFlip)
+@next:
+    lda #1
+    jmp $ca8d
+relativeFlip:
+    lda #0
+    cpy #$1400
+    beq applyFlip
+    lda #$40
+applyFlip:
+    sta $05
+    lda $0022,y
+    and #$3f
+    ora $05
+    eor $04
+    sta $0022,y
+    rts
+spin:
+    ldy $20
+    lda $04
+    sta $0031,y
+    bne @next
+    jsr .loword(relativeFlip)
+@next:
+    lda #1
+    jmp $ca8d
+.endscope
+.assert * = $05da8d, error, "actor camera size changed"
+
+
 ; Advance past the opcode and its operands. Reset the elapsed time
 ; for the next hold without disturbing the actor's other counters.
 .segment "ACTION_NEXT"
@@ -5759,6 +6314,91 @@ position:
     sta $2b,y
     rts
 .assert * = $05dd69, error, "action advance size changed"
+
+; Fractional bytes are separate from the signed pixel coordinates.
+; Carry or borrow propagates across all three bytes of an axis.
+.scope Displacement
+.macro shiftAxis fraction, position, flag, operation
+    ldy $20
+    lda fraction,y
+    flag
+    operation $14c9
+    sta fraction,y
+    rep #$20
+    lda position,y
+    operation $14ca
+    sta position,y
+    sep #$20
+    rts
+.endmacro
+right:
+    shiftAxis $2e, $24, clc, adc
+left:
+    shiftAxis $2e, $24, sec, sbc
+down:
+    shiftAxis $2f, $26, clc, adc
+up:
+    shiftAxis $2f, $26, sec, sbc
+bothStrong:
+    rep #$20
+    .a16
+    lda $1407
+    sec
+    sbc #10000
+    sep #$20
+    .a8
+    lda $1409
+    sbc #0
+    bcc @done
+    rep #$20
+    .a16
+    lda $1447
+    sec
+    sbc #10000
+    sep #$20
+    .a8
+    lda $1449
+    sbc #0
+@done:
+    rts
+.assert * = $05ddf4, error, "coordinate update size changed"
+
+.org $05dfe3
+; Discard the long return to the caller until both actors finish.
+awaitPair:
+    lda $b8
+    and #$c0
+    cmp #$c0
+    beq @ready
+    pla
+    pla
+    pla
+    rtl
+@ready:
+    jsr $c9fa
+    rtl
+scaleSpeed:
+    stx $00
+    lda $14c8
+    sta $02
+    jsl $0086fc
+    lda $02
+    ldx #3
+@scale:
+    lsr
+    ror $01
+    ror $00
+    dex
+    bpl @scale
+    sta $14cb
+    rep #$20
+    lda $00
+    sta $14c9
+    sep #$20
+    rts
+.endscope
+.assert * = $05e018, error, "scaled speed size changed"
+
 
 ; After each action, check for a loss before counting surviving enemies.
 .segment "BATTLE_OUTCOME"
