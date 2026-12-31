@@ -486,6 +486,14 @@ void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
   elevated_shadow(screen,tiles,fighter,enemy,reverse,x,height,0);
 }
 
+/* The training lawn uses the west page with a stationary sky. */
+void draw_training_lawn(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles) {
+  for(unsigned y = 0; y < 168; y++) {
+    LandscapeRow row = {0,y,0,(y+88)%256,false};
+    paint_landscape_row(screen,y,coast,&stages[KAI_HOUSE_STAGE],tiles->lawn,row);
+  }
+}
+
 bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick, bool recover, unsigned offset) {
   if(!screen || !coast || !tiles || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
@@ -1272,6 +1280,15 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
 unsigned training_release_frames(unsigned fast) {
   TextPage page = {0};
   return battle_message(&page,214,0,0,0,0,fast);
+}
+
+bool gravity_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
+                   unsigned line, unsigned age, bool hero, bool planet) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(line && !battle_message(&page,line,fighter,fighter,0,age,UINT32_MAX)) return false;
+  return draw_result(screen,font,&page,fighter,hero,true) &&
+         (!planet || panel_portrait(screen,F_GRAVITY1,false));
 }
 
 bool draw_training_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line, unsigned amount,

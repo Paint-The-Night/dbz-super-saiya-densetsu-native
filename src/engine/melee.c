@@ -3266,3 +3266,148 @@ void victory_backdrop(uint8_t screen[][256][3], VictoryBackdrop backdrop) {
   else if(backdrop == RUSH_VICTORY) rush_backdrop(screen,210,false,false,F_GOKU,AFTER_MELEE);
   else beam_burst(screen,214,1);
 }
+
+#include "bubbles.inc"
+
+/* Eight pixels per stride, two frames per pixel and one to change feet.
+ * Sprite uploads briefly hold the runner while Goku changes pose. */
+static unsigned running_time(unsigned age) {
+  static const struct { unsigned start, length; } holds[] = {
+    {71,4},{77,2},{90,1},{101,1},{113,1},{137,1},{157,1},{257,3},
+    {376,3},{381,3},{395,1},{406,1},{424,1},{436,1},{448,1}
+  };
+  unsigned ticks = age;
+  for(unsigned i = 0; i < COUNT(holds); i++) {
+    if(age <= holds[i].start) break;
+    unsigned elapsed = age-holds[i].start;
+    ticks -= elapsed < holds[i].length ? elapsed : holds[i].length;
+  }
+  return ticks;
+}
+
+static void bubbles_tile(uint8_t screen[][256][3], unsigned tile, int x, int y, bool flip) {
+  for(int v = 0; v < 8; v++)
+    for(int u = 0; u < 8; u++) {
+      unsigned ink = bubblesTiles[tile][v][flip ? 7-u : u]-'0';
+      if(ink && x+u >= 0 && x+u < 256) color_pixel(screen[y+v][x+u],bubblesColors[ink]);
+    }
+}
+
+static void draw_bubbles(uint8_t screen[][256][3], unsigned age) {
+  /* Tail behind the body. At the far side Bubbles turns around
+   * with two short hops before heading back to the left. */
+  bool back = age >= 537;
+  bool hop = back && age >= 540 && age < 608 && (age-540)/17%2 == 0;
+  bool still = (age >= 22 && age < 39) || (age >= 540 && age < 608 && !hop);
+  unsigned time = running_time(age < 39 ? 0 : age-39);
+  unsigned stride = time/17;
+  int x = age < 39 ? -28 : -27+(int)(stride*8+(time%17 == 16 ? 7 : time%17/2));
+  if(back) x = age < 608 ? 180 : 179-(int)(age-608)/2;
+  bool mirror = back ? age >= 608 : (stride & 1);
+  unsigned tail = still || (!back && mirror) || (back && age < 540) ? 16 : 14;
+  int top = hop ? 45 : 49;
+  bubbles_tile(screen,tail,x,top+12,back);
+  bubbles_tile(screen,tail+1,x+(back ? -8 : 8),top+12,back);
+  if(still || hop) {
+    int center = x+(back ? 8 : -8);
+    for(int row = 0; row < 3; row++) {
+      int edge = row == 2 ? 1 : 2;
+      for(int col = -edge; col <= edge; col++) {
+        int distance = col < 0 ? -col : col;
+        int tile = row*5+edge+(hop ? -distance : distance);
+        bool flip = hop ? col >= 0 : back && row < 2 ? col <= 0 : col < 0;
+        bubbles_tile(screen,tile,center+8*col,top+row*8,flip);
+      }
+    }
+    if(!hop) {
+      bubbles_tile(screen,13,center-8,top+24,back);
+      bubbles_tile(screen,13,center+8,top+24,!back);
+    }
+  } else {
+    int center = x+(back ? 8 : -8);
+    for(int tile = 0; tile < 14; tile++) {
+      int col = tile < 10 ? tile%5-2 : tile < 13 ? tile-11 : 1;
+      int row = tile < 10 ? tile/5 : tile < 13 ? 2 : 3;
+      bubbles_tile(screen,tile,center+(mirror ? -8 : 8)*col,top+8*row,mirror);
+    }
+  }
+}
+
+static bool gravity_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
+                         unsigned fighter, unsigned tick, bool pressed) {
+  unsigned pose = 23, height = 0;
+  int x = 128, y = 113;
+  if(!pressed) {
+    if(tick >= 118) pose = 5;
+    if(tick >= 129 && tick < 141) { pose = 8; y = 111; }
+    if(tick >= 141 && tick < 153) { pose = 10; y = 115; }
+    if(tick >= 153 && tick < 177) {
+      unsigned rise = tick-153-(tick >= 166)-(tick >= 176);
+      pose = 11;
+      y = 111-3*rise/2;
+      height = (tick >= 157)+(tick >= 163)+(tick >= 169)+(tick >= 174);
+    }
+    if(tick >= 177) x = 124;
+    if(tick >= 177 && tick < 197) {
+      pose = 17;
+      unsigned drop = tick <= 187 ? 0 : tick < 195 ? tick-187 : 8;
+      y = 79+9*drop/2;
+      height = (tick < 189)+(tick < 190)+(tick < 192)+(tick < 194);
+    }
+  } else {
+    if(tick >= 128) pose = 5;
+    if(tick >= 140) { pose = 10; y = 115; }
+    if(tick >= 151) {
+      unsigned rise = tick-151-(tick >= 155);
+      if(rise > 14) rise = 14;
+      pose = 8;
+      y = 108-9*rise/4;
+      height = (tick >= 154)+(tick >= 158)+(tick >= 162)+(tick >= 165);
+    }
+    if(tick >= 168) { pose = 10; y = 81; }
+    if(tick >= 180) pose = 17;
+    if(tick >= 191) {
+      static const unsigned tremble[] = {0,0,1,2,2,2,1,0};
+      pose = 3;
+      y = tick < 219 ? 79-tremble[(tick-191-(tick >= 209))%8] : 77;
+    }
+  }
+  ground_shadow(screen,tiles,fighter,false,false,x,height);
+  return paint_pose(screen,fighter,pose,x,y,false,false,false,15);
+}
+
+bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                         const TextFont *font, const MeleeScene *s, unsigned tick) {
+  bool pressed = s->enemyAttacks;
+  unsigned enter = pressed ? 22 : 10;
+  if(pressed && tick >= 326) {
+    memset(screen,0,240*256*3);
+    return true;
+  }
+  if(tick < enter) {
+    for(unsigned y = 0; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],y ? 0x739f : 0);
+  } else {
+    draw_training_lawn(screen,coast,tiles);
+    draw_bubbles(screen,tick+(pressed ? GRAVITY_JUMP_FRAMES : 0));
+    if(!gravity_jump(screen,tiles,s->hero,tick,pressed)) return false;
+  }
+  unsigned cards = pressed ? 125 : 115, result = pressed ? 180 : 197;
+  if(tick >= cards && tick < result) return status_panel(screen,font,s);
+  unsigned start = enter+9, line = pressed ? 165 : 164;
+  bool hero = tick > enter, planet = hero || (pressed && !tick);
+  if(tick >= result) {
+    start = pressed ? 232 : 206;
+    line = pressed ? 170 : 171;
+    if(pressed) planet = tick < 224;
+    else hero = tick == result;
+    if(tick >= (pressed ? 316u : 285u)) line = 0;
+  }
+  /* Sprite transfers interrupt the text printer for two frames.
+   * The first glyph after the transfer catches up one step. */
+  unsigned age = tick >= start ? tick-start : 0;
+  unsigned pause = tick < result ? (pressed ? 14 : 2) : (pressed ? 11 : 13);
+  if(age >= pause) age -= age == pause+1 ? 2 : 1;
+  if(line == 164 && age >= 18) age -= age == 19 ? 2 : 1;
+  return gravity_panel(screen,font,s->hero,tick >= start ? line : 0,age,hero,planet);
+}

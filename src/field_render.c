@@ -246,6 +246,11 @@ static bool standing_enemies(BattleImage *image, const FieldGame *game, const En
 static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
+  if(b->gravityFrames) {
+    unsigned duration = b->melee.enemyAttacks ? GRAVITY_PRESS_FRAMES : GRAVITY_JUMP_FRAMES;
+    return draw_gravity_strike(screen,&game->pursuit.tiles,&b->landing,&game->font,
+                               &b->melee,duration-b->gravityFrames);
+  }
   if(b->awakening.line)
     return draw_awakening(screen,&game->pursuit.tiles,&b->landing,b->landingStage,&game->font,
                           b->awakening,game->tick-b->attackStart);
@@ -2060,6 +2065,18 @@ static bool paint_lesson_fighter(const FieldGame *game, FieldScreen screen, Batt
   return true;
 }
 
+static bool reveal_lesson(const FieldGame *game, FieldScreen screen, const TextPage *page, unsigned light) {
+  BattleImage hill = game->battle.backdrop;
+  EnemyParty pose = {0};
+  pose.slots[0] = (Enemy){.type=F_GOKU,.present=true,.position={128,152}};
+  draw_formation_shadows(&hill,&pose);
+  paint_command_page(game,screen,&hill,page,SKY_ROWS*8);
+  if(light < 15) mosaic_background(screen,16-light);
+  if(!paint_lesson_fighter(game,screen,&hill,&pose)) return false;
+  dim_screen(screen,light);
+  return true;
+}
+
 static bool render_lesson(const FieldGame *game, FieldScreen screen) {
   const FieldEvent *event = &game->event;
   const ConversationView *talk = &game->talk;
@@ -2081,16 +2098,7 @@ static bool render_lesson(const FieldGame *game, FieldScreen screen) {
     if(age >= length+blink%8)
       page.tiles[page.promptRow][page.promptColumn] = 0x292a-(blink/8)%2;
   }
-  BattleImage hill = game->battle.backdrop;
-  EnemyParty pose = {0};
-  pose.slots[0] = (Enemy){.type=F_GOKU,.present=true,.position={128,152}};
-  draw_formation_shadows(&hill,&pose);
-  paint_command_page(game,screen,&hill,&page,SKY_ROWS*8);
-  unsigned light = tick-LESSON_REVEAL+1;
-  if(light < 15) mosaic_background(screen,16-light);
-  if(!paint_lesson_fighter(game,screen,&hill,&pose)) return false;
-  dim_screen(screen,light);
-  return true;
+  return reveal_lesson(game,screen,&page,tick-LESSON_REVEAL+1);
 }
 
 static bool render_training_escape(const FieldGame *game, FieldScreen screen,
@@ -2215,7 +2223,7 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   else if(settings) page.tiles[27][3] = arrow;
   else if(p->step != BATTLE_OPTIONS) page.tiles[firstRow][3] = arrow;
   if(detail && !settings) page.tiles[25][3] = arrow;
-  else if(!settings && p->age >= 7 && b->runAge <= 1 && (!lesson || p->step == BATTLE_OPTIONS)) {
+  else if(!settings && p->age >= (p->lessonReturn ? LESSON_RESUME : 7) && b->runAge <= 1 && (!lesson || p->step == BATTLE_OPTIONS)) {
     unsigned y = p->step == BATTLE_OPTIONS ? firstRow : 25;
     unsigned choice = p->cursor;
     if((training || lesson) && p->step == BATTLE_OPTIONS && p->cursorTick) {
@@ -2274,6 +2282,8 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     if(!dialogue_insert(&span,&name,0x2000 | id) || !write_card_name(&page,16,8,span)) return false;
   }
   if(p->step == PICK_TARGET && !draw_target_list(&page,fight,fight->menu.cursor,p->delay ? p->age+p->delay-11 : p->age,false)) return false;
+  if(lesson && p->lessonReturn && p->age < MAP_FADE_FRAMES-1)
+    return reveal_lesson(game,screen,&page,p->age+1);
   if(lesson && game->event.lesson.exit >= LESSON_QUIT_FADE) {
     unsigned fade = game->event.lesson.exit-LESSON_QUIT_FADE+1;
     if(fade >= MAP_FADE_FRAMES) {

@@ -188,4 +188,8 @@ unsigned victory_frames(VictoryPage page, unsigned fast);
 bool victory_panel(uint8_t screen[][256][3], const TextFont *font, VictoryPage page,
                    unsigned elapsed, unsigned start, unsigned fast, unsigned blink,
                    unsigned previousHero, bool portrait);
+/* The training lawn uses the west page with a stationary sky. */
+void draw_training_lawn(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles);
+bool gravity_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
+                   unsigned line, unsigned age, bool hero, bool planet);
 #endif

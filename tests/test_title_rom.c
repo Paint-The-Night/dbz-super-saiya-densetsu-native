@@ -915,22 +915,37 @@ static void compare_gravity(const uint8_t *rom, size_t size, bool quit) {
     CHECK(game.battle.encounter.hand.count == HAND_SIZE-1);
     CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
     CHECK(!game.battle.prompt.step && render_field_game(&game,screen));
-    /* The C player can skip the attacks. Compare their results at
-     * the ROM's damage calculations and the next opposing deal. */
+    static FieldGame skipped;
+    skipped = game;
+    FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+    CHECK(step_field_game(&skipped,confirm) && skipped.battle.gravityFrames == GRAVITY_PRESS_FRAMES);
+    CHECK(step_field_game(&skipped,confirm) && skipped.battle.prompt.step == BATTLE_OPTIONS);
+
     FieldBattle *battle = &game.battle;
     Encounter *fight = &battle->encounter;
-    for(unsigned frame = 3654; frame <= 4304; frame++) {
+    for(unsigned frame = 3654; frame <= 4399; frame++) {
       snes_runFrame(snes);
       int16_t samples[1068];
       snes_setSamples(snes,samples,533);
+      if(frame > 3654) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+      CHECK(render_field_game(&game,screen));
+      compare_screen(snes,screen,frame);
       if(frame == 3763 || frame == 4069) {
-        if(frame == 4069) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
         CHECK(battle->last.score == snes->ram[0x14cc]);
         CHECK(battle->last.damage.damage == snes->ram[0x14cf]);
         CHECK(battle->last.actor.side == (frame == 3763 ? ALLY_TURN : ENEMY_TURN));
       }
+      /* The ROM deals under forced blank, before the hill reappears. */
+      if(frame == 4304) check_lesson_deal(&skipped.battle,&skipped.battle.encounter.enemies,snes->ram);
+      if(frame == 4313) {
+        const Encounter *fast = &skipped.battle.encounter;
+        CHECK(battle->rng.first == skipped.battle.rng.first && battle->rng.second == skipped.battle.rng.second);
+        CHECK(fight->heroes[0].hp == fast->heroes[0].hp && fight->enemies.slots[0].hp == fast->enemies.slots[0].hp);
+        CHECK(fight->hand.count == fast->hand.count);
+        CHECK(!memcmp(fight->hand.cards,fast->hand.cards,fight->hand.count*sizeof(BattleCard)));
+        CHECK(!memcmp(&fight->enemies.slots[0].card,&fast->enemies.slots[0].card,sizeof(BattleCard)));
+      }
     }
-    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
     CHECK(fight->heroes[0].hp == snes->ram[0xb03] && fight->enemies.slots[0].hp == snes->ram[0xe03]);
     CHECK(fight->phase == ENTER_COMMANDS && fight->hand.count == HAND_SIZE-1);
     for(unsigned i = 0; i < fight->hand.count; i++) {
@@ -939,7 +954,6 @@ static void compare_gravity(const uint8_t *rom, size_t size, bool quit) {
       CHECK(card.attack == face[0] && card.defense == face[1] && card.suit == face[2]);
     }
     CHECK(snes->ram[0x140+6*fight->hand.count] & 128);
-    check_lesson_deal(battle,&fight->enemies,snes->ram);
   }
   snes_free(snes);
 }

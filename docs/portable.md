@@ -2133,7 +2133,16 @@ then samples accuracy after targeting. Even with only one opponent,
 gravity draws for strategy and target. The replay checks both strikes
 and the next deal without another alignment. Goku deals nine damage
 and takes five. Both streams, both HP totals, the four remaining
-cards and gravity’s new 2/2 card match at frame 4304.
+cards and gravity’s new 2/2 card match at the deal under forced
+blank (frame 4304).
+
+The replay compares 746 more frames after card selection. Goku’s
+jump takes 296 frames. The return strike takes 363, including
+the blank screen while the hill loads. Bubbles runs across the lawn,
+pauses during sprite transfers and turns back after two hops.
+The last 87 frames cover the mosaic fade and blinking command cursor.
+The test also skips both strikes with Z and checks that HP, cards
+and both random streams agree when the command menu returns.
 
 A separate CPU test compares $05:899C across 4,096 cases covering
 both attackers, both attack ranks from one through eight, all sixteen
@@ -2147,8 +2156,11 @@ strike test checks both hits and the miss. The fight ended
 with Goku at level nine. A separate trace with HP reduced to one
 showed six HP after defeat. Event 67 preserves the win count on a
 loss or timeout. The portable game uses the standard strike and
-initiative rules. After card selection, the attack display remains
-temporary. Menu polling and animation waits vary with input timing.
+initiative rules. The animated exchange covers Goku acting first
+with a grade-three hit and gravity answering with a grade-two hit.
+Other grades, misses, reversed initiative and finishing blows still
+use the short result display. Menu polling and animation waits vary
+with input timing.
 The estimates above do not reproduce every random stream history.
 The story tests use fixed hands and random seeds for the subsequent
 sparring and Namek scenarios so retries cannot change those fixtures.

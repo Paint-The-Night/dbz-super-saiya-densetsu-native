@@ -30,6 +30,7 @@ bool load_battle_region(FieldGame *game) {
 
 static void clear_animations(FieldBattle *battle) {
   battle->introFrames = battle->flareFrames = battle->beamFrames = battle->beamFlightFrames = 0;
+  battle->gravityFrames = 0;
   battle->meleeFrames = battle->impactFrames = battle->landingFrames = 0;
   battle->sceneLoadFrames = 0;
   battle->closeUpFrames = battle->rushFrames = battle->counterFrames = 0;
@@ -135,10 +136,36 @@ typedef struct {
   uint32_t power[ALLY_SLOTS];
 } StartingHealth;
 
+static void queue_gravity_strike(FieldGame *game, const StartingHealth *health) {
+  FieldBattle *b = &game->battle;
+  const Encounter *battle = &b->encounter;
+  const Hero *hero = &battle->heroes[0];
+  const Enemy *gravity = &battle->enemies.slots[0];
+  bool pressed = b->last.actor.side == ENEMY_TURN;
+  /* Goku jumps first, then gravity pushes him back down. Other grades
+   * and finishing blows still use the short result display. */
+  if(game->event.cursor.event != 67 || battle->phase != TAKING_TURNS ||
+     hero->type != F_GOKU || !b->last.score || b->last.damage.grade != (pressed ? 2 : 3) ||
+     (pressed ? battle->round.allies[0].state != ALREADY_ACTED
+              : battle->round.enemies[0].state != READY_TO_ACT)) return;
+  if(!load_chase_tiles(&game->pursuit.tiles) || !load_landing_tiles(&b->landing)) return;
+  b->melee = (MeleeScene){
+    .hero=hero->type, .enemy=gravity->type, .enemyAttacks=pressed,
+    .heroCard=battle->round.allies[0].card, .enemyCard=gravity->card,
+    .hp=health->allies[0], .ki=hero->ki, .power=hero->power,
+    .enemyHp=health->opponents[0], .enemyMaxHp=gravity->maxHp
+  };
+  b->gravityFrames = pressed ? GRAVITY_PRESS_FRAMES : GRAVITY_JUMP_FRAMES;
+}
+
 static void queue_impact(FieldGame *game, const StartingHealth *health) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
   Turn actor = b->last.actor;
+  if(battle->group == 26 && b->resolved && !b->last.skipped) {
+    queue_gravity_strike(game,health);
+    return;
+  }
   if(!b->resolved || actor.side == ASSIST_TURN || b->last.move.id || b->last.skipped || b->last.grabbed || b->last.struggle ||
      battle->phase == ENEMY_FLED ||
      game->building >= 0 || game->objects.map >= MAP_COUNT || gravity_group(battle->group)) return;
@@ -623,6 +650,14 @@ unsigned training_escape_text(const FieldGame *game, TextPage *page, unsigned ti
 static bool advance_field_battle(FieldGame *game, FieldControls controls) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
+  bool lessonReturn = b->gravityFrames == 1 && b->melee.enemyAttacks &&
+                      !controls.interact && !controls.leave;
+  if(b->gravityFrames) {
+    /* execute_turn already accounted for waits during the animation. */
+    if(!controls.interact && !controls.leave && --b->gravityFrames) return true;
+    b->gravityFrames = 0;
+    controls.interact = true;
+  }
   game->tick++;
   if(b->runAge) {
     b->runAge++;
@@ -789,7 +824,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       if(gravity_group(battle->group)) {
         if(game->event.cursor.event == 67) b->trainingTime++;
         battle->menu.step = CHOOSE_CARD;
-        if(battle->group == 26) b->prompt = (BattlePrompt){.step=BATTLE_OPTIONS};
+        if(battle->group == 26) b->prompt = (BattlePrompt){.step=BATTLE_OPTIONS,.lessonReturn=lessonReturn};
       }
       return true;
     }

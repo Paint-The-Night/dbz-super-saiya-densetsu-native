@@ -3115,6 +3115,7 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
     return false;
   }
   bool lesson = b->encounter.group == 26;
+  if(p->lessonReturn && p->age < LESSON_RESUME) return true;
   /* Input waits keep both streams running between commands. */
   if(lesson && !game->event.lesson.exit && !p->delay && !key->interact && !key->autoFight)
     advance_waits(&b->rng,264);

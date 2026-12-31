@@ -160,4 +160,7 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
                 const TextFont *font, const MeleeScene *scene, unsigned tick);
 typedef enum { BEAM_VICTORY, RUSH_VICTORY, SHOCKWAVE_VICTORY, BARRAGE_VICTORY, SPLASH_VICTORY } VictoryBackdrop;
 void victory_backdrop(uint8_t screen[][256][3], VictoryBackdrop backdrop);
+enum { GRAVITY_JUMP_FRAMES = 296, GRAVITY_PRESS_FRAMES = 363 };
+bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                         const TextFont *font, const MeleeScene *s, unsigned tick);
 #endif

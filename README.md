@@ -282,7 +282,8 @@ skips the transition.
 
 Walk right 16 pixels and up 32 to speak to King Kai. After his
 instructions, press Z on とっくん (train), select a card and press Z
-to attack gravity. To quit, choose やめる and confirm はい (yes).
+to attack gravity. Press Z during a jump or return strike to skip
+that animation. To quit, choose やめる and confirm はい (yes).
 You keep the unused cards each round and get five new cards when
 you run out. Reduce gravity’s 50 HP to zero within 10 rounds, then
 6, then 3. Each time you need to recover, walk to the house on

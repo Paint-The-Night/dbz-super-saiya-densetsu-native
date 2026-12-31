@@ -24,7 +24,7 @@ enum {
   LESSON_BLACK = MAP_FADE_FRAMES+1, LESSON_REVEAL = LESSON_BLACK+224,
   LESSON_DEAL = LESSON_REVEAL-9,
   LESSON_TEXT = LESSON_REVEAL+40, LESSON_NEXT = 11, LESSON_MENU = 14,
-  LESSON_LOAD = 41, LESSON_CONFIRM = 4, LESSON_PICK = 9, LESSON_QUIT_FADE = 4, LESSON_RETURN = 23,
+  LESSON_LOAD = 41, LESSON_RESUME = 39, LESSON_CONFIRM = 4, LESSON_PICK = 9, LESSON_QUIT_FADE = 4, LESSON_RETURN = 23,
   MAP_RETURN_FRAMES = MAP_RELOAD_FRAMES + MAP_FADE_FRAMES + 15,
   KI_DOOR_HOLD = 3, KI_ENTRY_BLACK = 146,
   MATCH_DOOR_HOLD = 6, MATCH_ENTRY_BLACK = 137,
@@ -112,7 +112,7 @@ typedef struct {
   unsigned age, cursor, delay, card, actor, slideStart, slideEnd;
   unsigned moveDelay, cursorTick, previousOption;
   uint8_t order[ALLY_SLOTS], chosen;
-  bool returning;
+  bool returning, lessonReturn;
   Facing direction;
 } BattlePrompt;
 
@@ -141,7 +141,7 @@ typedef struct {
   AwakeningSpeech awakening;
   bool awakeningSound;
   MeleeScene melee;
-  unsigned basicAction, meleeFrames;
+  unsigned basicAction, meleeFrames, gravityFrames;
   ImpactScene impact;
   unsigned impactFrames, sceneLoadFrames;
   LandingTiles landing;
