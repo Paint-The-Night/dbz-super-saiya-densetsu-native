@@ -3280,7 +3280,16 @@ static void test_field_commands(void) {
   CHECK(step_field_game(&game,down) && p->cursor == 1 && !game.saveRequest);
   CHECK(render_field_game(&game,screen));
   CHECK(step_field_game(&game,ok) && !game.fieldMenu && game.saveRequest == 2);
+  finish_field_save(&game,false);
+  CHECK(game.fieldMenu && !game.saveRequest && p->step == CHOOSE_SAVE_SLOT && p->cursor == 1);
+  CHECK(step_field_game(&game,ok) && game.saveRequest == 2);
   CHECK(save_field(&game,&battery,game.saveRequest-1));
+  finish_field_save(&game,true);
+  CHECK(game.fieldMenu && !game.saveRequest && p->step == SAVE_COMPLETE);
+  CHECK(render_field_game(&game,screen));
+  finish_field_save(&game,false);
+  CHECK(step_field_game(&game,back) && p->step == SAVE_COMPLETE);
+  CHECK(step_field_game(&game,ok) && !game.fieldMenu);
   CHECK(step_field_game(&game,menu) && !game.saveRequest);
   CHECK(step_field_game(&game,up) && step_field_game(&game,idle) && step_field_game(&game,up));
   CHECK(step_field_game(&game,ok) && !game.fieldMenu && game.bag.mode == BAG_BROWSE);

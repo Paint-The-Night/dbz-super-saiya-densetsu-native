@@ -176,14 +176,16 @@ function useSlot(save){
   }
   const status=api.field_slot(slot);
   if(save){
+    if(status && !confirm('Replace the save in '+label+'?'))return;
+    const previous=data.slice();
     if(!api.field_save(slot)){
       notice.textContent='Return outdoors and finish any action before saving.';
       return;
     }
-    if(status && !confirm('Replace the save in '+label+'?'))return;
     try{localStorage.setItem(storageKey,btoa(String.fromCharCode(...data)))}
-    catch{notice.textContent='Save failed. Check browser storage permissions.';return}
+    catch{data.set(previous);notice.textContent='Save failed. Check browser storage permissions.';return}
     notice.textContent=label+' saved on this device.';
+    return true;
   }else{
     if(!status){notice.textContent=label+' is empty.';return}
     if(!confirm('Load '+label+' and discard unsaved progress?'))return;
@@ -277,7 +279,7 @@ function frame(now){
     let changed=false;
     while(credit>=1000/60){
       const result=api.field_step(held,pressed,released);
-      if(result>1){el('slot').value=String(result-2);useSlot(true)}
+      if(result>1){el('slot').value=String(result-2);api.field_save_finished(useSlot(true)?1:0)}
       if(!result)return fail(Error('Field update failed. Reload the page to restart.'));
       playBlock();
       credit-=1000/60;pressed=released=0;changed=true;

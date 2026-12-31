@@ -52,7 +52,8 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
     scanDma[address-0x4330] = value;
   else if((entry == 0x01e70d || entry == 0x01af27 || entry == 0x01ae52 ||
            entry == 0x01ace5 || entry == 0x01acee || entry == 0x01acf2 ||
-           entry == 0x0196d9 || entry == 0x01a66c || entry == 0x01a595 || entry == 0x01a5bd || entry == 0x01a68c || entry == 0x01b348 ||
+           entry == 0x01b35d || entry == 0x01b434 || entry == 0x01b453 ||
+           entry == 0x0196d9 || entry == 0x01a66c || entry == 0x01a595 || entry == 0x01a5bd || entry == 0x01a68c || entry == 0x01b348 || entry == 0x01a674 ||
            entry == 0x01a65a || entry == 0x01a63c || entry == 0x01b28f ||
            entry == 0x01904b || entry == 0x01907c ||
            entry == 0x018f4b || entry == 0x01b90f || entry == 0x01b72b || entry == 0x01a77b || entry == 0x0190d4 || entry == 0x019245 ||
@@ -3677,6 +3678,27 @@ static void check_status_page(const TextPage *page) {
     }
 }
 
+static void test_save_previews(void) {
+  const unsigned routines[] = {0x01b35d,0x01b434,0x01b453};
+  for(unsigned slot = 0; slot < SAVE_SLOTS; slot++)
+    for(unsigned mask = 0; mask < 10; mask++) {
+      memset(ram,0,sizeof ram);
+      Hero heroes[3];
+      SaveStatus status = mask == 9 ? SAVE_DAMAGED : mask == 8 ? SAVE_ABSENT : SAVE_PRIMARY;
+      if(status != SAVE_ABSENT) memcpy(ram+0x2be0,rom+0x1e5f4,8);
+      if(status == SAVE_DAMAGED) ram[0x4e20] = 1u<<slot;
+      for(unsigned i = 0; i < 3; i++) {
+        heroes[i] = (Hero){.active=true,.path=i,.type=standard_growth[i].heroType,
+          .hp=(mask & (1u<<i)) ? 400+i : 0,.ki=i*11,.power=i*123456,.level=21};
+        store_stats(i,&heroes[i]);
+      }
+      run(routines[slot]);
+      TextPage page = {0};
+      CHECK(draw_save_preview(&page,slot,status,heroes));
+      check_status_page(&page);
+    }
+}
+
 static void check_status_face(const StatusParty *party, unsigned slot, unsigned x, unsigned y) {
   unsigned first = portrait_origin(slot) | (status_palette(party,slot)<<10);
   const unsigned rows[] = {0,16,4,20};
@@ -3911,8 +3933,8 @@ static void test_party_order(void) {
 
 static void test_battle_labels(void) {
   const unsigned routines[] = {0x01ace5,0x01acee,0x01acf2,0x01a65a,0x01a63c,0x01b28f,
-                                0x01a595,0x01a5bd,0x01a68c,0x01b348};
-  for(unsigned i = MAIN_LABELS; i <= SLOT_LABELS; i++) {
+                                0x01a595,0x01a5bd,0x01a68c,0x01b348,0x01a674};
+  for(unsigned i = MAIN_LABELS; i <= SAVED_LABELS; i++) {
     memset(ram,0,sizeof ram);
     run(routines[i]);
     TextPage page = {0};
@@ -4430,6 +4452,7 @@ int main(int argc, char **argv) {
   test_encounter_limits();
   test_stats();
   test_party_order();
+  test_save_previews();
   test_battle_labels();
   test_enemy_status();
   test_scouter_screen();

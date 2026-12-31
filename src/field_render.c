@@ -1317,20 +1317,23 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
     if(!draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,p->cursor,blink)) return false;
   } else {
     if(!draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,flying ? 2 : 4,false)) return false;
+    bool slots = p->step == CHOOSE_SAVE_SLOT || p->step == SAVE_COMPLETE;
     if(p->step != FIELD_SETTINGS) {
       if(!draw_menu_layout(&page,LAYOUT_FIELD,0) || !draw_battle_labels(&page,FIELD_LABELS)) return false;
       unsigned choice = p->step == VIEW_HAND ? 0 : p->step == SET_SPEED ? 3 :
-                        p->step == CONFIRM_SAVE || p->step == CHOOSE_SAVE_SLOT ? 4 : 2;
+                        p->step == CONFIRM_SAVE || slots ? 4 : 2;
       if(!draw_menu_cursor(&page,FIELD_WINDOW,choice,false)) return false;
     }
     if(p->step == VIEW_HAND) {
       if(!field_hand_tiles(&page,&b->party.hand,p->age)) return false;
-    } else if(p->step == CONFIRM_SAVE || p->step == CHOOSE_SAVE_SLOT) {
+    } else if(p->step == CONFIRM_SAVE || slots) {
       if(!draw_menu_layout(&page,LAYOUT_SAVE,0) ||
          !draw_confirmation(&page,p->step == CONFIRM_SAVE ? p->cursor : 0,blink,true)) return false;
-      if(p->step == CHOOSE_SAVE_SLOT) {
+      if(slots) {
         if(!draw_menu_layout(&page,LAYOUT_SAVE_SLOTS,0) || !draw_battle_labels(&page,SLOT_LABELS)) return false;
-        if(!draw_menu_cursor(&page,SLOT_WINDOW,p->cursor,blink)) return false;
+        if(!draw_menu_cursor(&page,SLOT_WINDOW,p->cursor,blink && p->step == CHOOSE_SAVE_SLOT)) return false;
+        if(p->step == SAVE_COMPLETE &&
+           (!draw_menu_layout(&page,LAYOUT_SAVED,0) || !draw_battle_labels(&page,SAVED_LABELS))) return false;
       }
     } else if(!draw_settings(&page,b->party.heroes,p,blink)) return false;
   }

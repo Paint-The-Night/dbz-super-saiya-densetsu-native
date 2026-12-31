@@ -465,7 +465,8 @@ unsigned encode_battle_labels(uint8_t out[MENU_LABEL_BYTES], BattleLabels labels
     [WALK_LABELS] = {4,19,4,5,"はなす しらべるひこう カード メニュー"},
     [FIELD_LABELS] = {12,19,6,5,"バトルカードのうりょく ならびかえ スピード  セーブ   "},
     [FLY_LABELS] = {4,23,5,3,"ちゃくりくカード  メニュー "},
-    [SLOT_LABELS] = {19,19,6,5,"なんばんに セーブする？  ０１    ０２    ０３  "}
+    [SLOT_LABELS] = {19,19,6,5,"なんばんに セーブする？  ０１    ０２    ０３  "},
+    [SAVED_LABELS] = {15,4,10,2,"セーブしゅうりょう      しました‼"}
   };
   if((unsigned)labels >= sizeof blocks/sizeof *blocks) return 0;
   unsigned dest = 2*(32*blocks[labels].y+blocks[labels].x);
@@ -573,6 +574,39 @@ static bool status_text(TextPage *page, unsigned x, unsigned y, const char *text
   TextSpan span;
   return encode_name(&span,storage.glyphs,sizeof storage.glyphs,text) &&
          write_card_name(page,x,y,span);
+}
+
+/* $01:B35D, B434 and B453 place the numbered badges seven rows apart.
+ * The stored block origins advance eight rows and are overridden at draw time. */
+void slot_badge(uint16_t tiles[8], unsigned slot) {
+  const uint16_t badge[8] = {0x3560,0x3562,0x3564,0x7560,0xb560,0xb562,0x3574,0xf560};
+  memcpy(tiles,badge,sizeof badge);
+  tiles[2] += slot;
+  tiles[6] += slot;
+}
+
+bool draw_save_preview(TextPage *page, unsigned slot, SaveStatus status, const Hero *heroes) {
+  if(slot >= SAVE_SLOTS) return false;
+  unsigned top = 6+7*slot;
+  uint16_t badge[8];
+  slot_badge(badge,slot);
+  for(unsigned i = 0; i < 8; i++) page->tiles[top+i/4][26+i%4] = badge[i];
+  const uint8_t headings[] = {0x8a,0x8b,1,1,1,0x8d,0x8e};
+  if(!write_card_name(page,12,top+1,(TextSpan){headings,sizeof headings}) ||
+     !write_card_name(page,21,top+1,(TextSpan){status_headings[6],2})) return false;
+  if(status == SAVE_DAMAGED) return status_text(page,8,top+4,"データが こわれました‼");
+  if(status == SAVE_ABSENT) return true;
+  if(!heroes) return false;
+  unsigned row = top+2;
+  for(unsigned i = 0; i < 3; i++) {
+    const Hero *hero = &heroes[i];
+    if(!hero_available(hero)) continue;
+    if(hero->path >= GROWTH_PATHS || !status_text(page,4,row,fighter_names[hero->path]) ||
+       !status_number(page,12,row,hero->hp) || !status_number(page,17,row,hero->ki) ||
+       (hero->power && !status_number(page,21,row,hero->power))) return false;
+    row += 2;
+  }
+  return true;
 }
 
 /* $01:C845. Slots 11 and 12 share the second half of a tile strip. */

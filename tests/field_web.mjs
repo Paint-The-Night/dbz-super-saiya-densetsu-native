@@ -109,7 +109,13 @@ for(const key of [1,16,1,16,16,1]){
 }
 assert.equal(api.field_step(0,16,0),4);
 assert.equal(api.field_slot(2),0);
+api.field_save_finished(0);
+assert.ok(api.field_draw());
+assert.equal(api.field_step(0,16,0),4);
 assert.ok(api.field_save(2));
+api.field_save_finished(1);
+assert.ok(api.field_draw());
+assert.equal(api.field_step(0,16,0),1);
 assert.equal(api.field_slot(2),1);
 assert.equal(api.field_step(0,0,0),1);
 // Reopen the same file after restarting the player. Corrupt each copy

@@ -2045,6 +2045,17 @@ static bool flight_allowed(const FieldGame *game) {
   return game->building < 0 && !cave;
 }
 
+/* The host reports persistence in the same tick. Only acknowledge a
+ * committed save. A cancelled overwrite or failed write keeps the slot. */
+void finish_field_save(FieldGame *game, bool success) {
+  if(!game->saveRequest) return;
+  game->fieldMenu = true;
+  game->battle.prompt = (BattlePrompt){
+    .step=success ? SAVE_COMPLETE : CHOOSE_SAVE_SLOT, .cursor=game->saveRequest-1
+  };
+  game->saveRequest = 0;
+}
+
 /* $01:8908 and $01:8F4B. The flying menu starts at Land and shares
  * the last two commands with the walking menu. */
 static bool field_commands(FieldGame *game, const FieldControls *key) {
@@ -2053,6 +2064,10 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
   bool flying = game->field.player.flying;
   if(key->menu) {
     close_field_menu(game);
+    return true;
+  }
+  if(p->step == SAVE_COMPLETE) {
+    if(key->interact) close_field_menu(game);
     return true;
   }
   if(p->step == VIEW_STATS || p->step == FIGHTER_STATS || p->step == SET_ORDER ||

@@ -37,7 +37,8 @@ file(COPY "${sections}" DESTINATION "${work}")
 file(WRITE "${work}/bad.s" ".segment \"CODE\"\n nop\n .incbin \"sections.bin\", 1\n")
 execute_process(COMMAND "${CA65}" bad.s -o bad.o WORKING_DIRECTORY "${work}"
   COMMAND_ERROR_IS_FATAL ANY)
-file(WRITE "${work}/bad.cfg" "MEMORY { ROM: start = $8000, size = $8000; }\nSEGMENTS { CODE: load = ROM, type = ro; }\n")
+file(SIZE "${sections}" linked_size)
+file(WRITE "${work}/bad.cfg" "MEMORY { ROM: start = 0, size = ${linked_size}; }\nSEGMENTS { CODE: load = ROM, type = ro; }\n")
 execute_process(COMMAND "${LD65}" -C bad.cfg -o bad.bin bad.o WORKING_DIRECTORY "${work}"
   COMMAND_ERROR_IS_FATAL ANY)
 check_build(clean.sfc bad.bin bad.sfc "Mismatch at file offset 0x000000")

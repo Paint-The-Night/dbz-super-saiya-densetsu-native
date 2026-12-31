@@ -3301,8 +3301,16 @@ against the cartridge routines.
 The Save command shows the original confirmation and slot labels.
 The host handles storage and reports the outcome. Linux uses the same
 battery file as F5. Browser builds select the corresponding slot and
-retain the existing overwrite check. The original completion popup,
-menu opening animations and exact input delays are still pending.
+ask before overwriting an occupied slot. Only a successful write opens
+the $01:A674 completion message. Press Z to dismiss it. Cancelling
+or failing a write returns to the selected slot for another attempt.
+Menu opening animations and exact input delays are still pending.
+
+The load preview renderer follows $01:B35D, $01:B434 and $01:B453.
+It checks the first three party records and packs available fighters
+into consecutive rows. The CPU comparison checks every tile for each
+of the eight fighter combinations, an empty slot and a damaged slot
+in all three positions. Connecting these panels to the title is pending.
 
 ### Menu windows
 

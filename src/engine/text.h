@@ -52,7 +52,7 @@ extern const MenuWindow menu_windows[MENU_WINDOWS];
 extern const MenuLayout menu_layouts[MENU_LAYOUTS];
 typedef enum {
   LAYOUT_FIELD = 3, LAYOUT_STATS = 8, LAYOUT_REORDER = 9, LAYOUT_SPEED = 10,
-  LAYOUT_SAVE = 11, LAYOUT_FIGHTER = 12, LAYOUT_ORDER_CONFIRM = 14, LAYOUT_SETTINGS = 21,
+  LAYOUT_SAVE = 11, LAYOUT_FIGHTER = 12, LAYOUT_SAVED = 13, LAYOUT_ORDER_CONFIRM = 14, LAYOUT_SETTINGS = 21,
   LAYOUT_TECHNIQUES = 29, LAYOUT_CARD_EFFECT = 38, LAYOUT_SAVE_SLOTS = 43
 } MenuLayoutId;
 /* Variable windows take one two-tile row per visible party member or card. */

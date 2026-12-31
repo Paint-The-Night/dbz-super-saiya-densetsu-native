@@ -276,6 +276,19 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   memcpy(settings,labels,13);
   if(encode_battle_labels(labels,SPEED_LABELS) != 31) return 0;
   memcpy(settings+13,labels,31);
+  uint8_t badges[SAVE_SLOTS*20];
+  for(unsigned slot = 0; slot < SAVE_SLOTS; slot++) {
+    uint8_t *block = badges+20*slot;
+    uint16_t tiles[8];
+    slot_badge(tiles,slot);
+    block[0] = 3;
+    block[1] = 1;
+    put_word(block+2,0x1b4+slot*0x200);
+    for(unsigned i = 0; i < 8; i++) put_word(block+4+2*i,tiles[i]);
+  }
+  uint8_t savedLabels[24];
+  if(encode_battle_labels(labels,SAVED_LABELS) != sizeof savedLabels) return 0;
+  memcpy(savedLabels,labels,sizeof savedLabels);
   uint8_t fieldLabels[77], slotLabels[MENU_LABEL_BYTES], questions[20], cardBack[52] = {3,5};
   unsigned fieldSize = 0, questionSize = 0;
   for(unsigned i = WALK_LABELS; i <= FLY_LABELS; i++) {
@@ -417,6 +430,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xae52, 0xb7, NULL}, {0xaf09, 0x13, NULL}, {0xaf1c, sizeof targetRows, targetRows},
     {0xaf27, 0x9b, NULL}, {0xafc2, sizeof enemyRows, enemyRows}, {0xafcc, 0xbc, NULL},
     {0xb130, 0x28, NULL}, {0xb179, 0x2b, NULL}, {0xb317, 0x1c, NULL},
+    {0xb333, 0x14a, NULL},
     {0xb55a, 0x26a, NULL}, {0xb7c4, 0x266, NULL},
     {0xbccd, 0x65, NULL}, {0xbd32, sizeof cursorRows, cursorRows}, {0xbd44, 0x40, NULL},
     {0xbe70, 0x11b, NULL}, {0xbf8b, 0x19e, NULL},
@@ -463,12 +477,14 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x158a5, 0x70, NULL},
     {0x15915, sizeof profiles.groups, profiles.groups},
     {0x12c61, sizeof questions, questions}, {0x15ab6, sizeof fieldLabels, fieldLabels},
-    {0x15b03, sizeof settings, settings}, {0x15be3, sizeof statusBlocks, statusBlocks},
+    {0x15b03, sizeof settings, settings}, {0x15b51, sizeof savedLabels, savedLabels},
+    {0x15be3, sizeof statusBlocks, statusBlocks},
     {0x15d6e, sizeof cardBack, cardBack},
     {0x15e16, sizeof fallen, fallen}, {0x15eb1, sizeof commands, commands},
     {0x15f0c, sizeof scouterTiles, scouterTiles},
     {0x15faf, sizeof locked, locked},
     {0x15feb, sizeof slotLabels, slotLabels},
+    {0x1600d, sizeof badges, badges},
     {0x1850e, sizeof growth.limits, growth.limits},
     {0x18683, 0x68, NULL},
     {0x18752, 0xf9, NULL},

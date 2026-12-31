@@ -124,6 +124,7 @@ unsigned field_location(void) {
  * so that a second tab cannot silently revert the other slots. */
 static Battery battery;
 uint8_t *field_battery(void) { return battery.bytes; }
+void field_save_finished(int success) { finish_field_save(&game,success != 0); }
 int field_save(unsigned slot) { return save_field(&game,&battery,slot); }
 int field_load(unsigned slot) {
   if(!load_field(&game,&battery,slot)) return false;

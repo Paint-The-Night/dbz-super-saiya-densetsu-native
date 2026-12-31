@@ -59,7 +59,7 @@ typedef struct {
   enum { PROMPT_CLOSED, BATTLE_OPTIONS, FIGHT_MODE, PICK_FIGHTER, PICK_CARD,
          CARD_EFFECT, PICK_TECHNIQUE, PICK_TARGET, SLIDE_HAND, BATTLE_MENU, VIEW_STATS, FIGHTER_STATS,
          SET_ORDER, CONFIRM_ORDER, SET_SPEED, FIELD_COMMANDS, FIELD_SETTINGS, VIEW_HAND,
-         CONFIRM_SAVE, CHOOSE_SAVE_SLOT } step, next;
+         CONFIRM_SAVE, CHOOSE_SAVE_SLOT, SAVE_COMPLETE } step, next;
   unsigned age, cursor, delay, card, actor, slideStart, slideEnd;
   unsigned moveDelay, cursorTick;
   uint8_t order[ALLY_SLOTS], chosen;
@@ -236,6 +236,7 @@ typedef struct {
 unsigned chase_directions(bool right, bool left, bool down, bool up);
 StatusParty status_party(const FieldBattle *battle);
 bool can_target_hero(const FieldGame *game, unsigned card, unsigned slot);
+void finish_field_save(FieldGame *game, bool success);
 bool step_field_game(FieldGame *game, FieldControls controls);
 bool start_title(FieldGame *game);
 void step_opening(FieldGame *game, FieldControls controls);

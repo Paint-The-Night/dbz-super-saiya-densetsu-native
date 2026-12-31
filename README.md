@@ -83,7 +83,7 @@ last row (メニュー) to reach these commands.
 | のうりょく | Inspect the party. Press Z on a fighter and use Up and Down to see technique costs. |
 | ならびかえ | Choose the new party order and confirm it with はい. |
 | スピード | Pick a message speed from 1 to 5 with Left and Right. |
-| セーブ | Outdoors, choose はい, select a slot and press Z. Linux replaces that slot. The browser asks before replacing an existing save. |
+| セーブ | Outdoors, choose はい, select a slot and press Z. Linux replaces that slot. The browser asks before replacing an existing save. Press Z to dismiss the saved message. |
 
 A still opens Stats directly from the map. Press it again to resume.
 
@@ -801,7 +801,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**751,387 bytes come from source.** The build copies 297,189 bytes from
+**751,801 bytes come from source.** The build copies 296,775 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

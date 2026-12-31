@@ -77,6 +77,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:B130–B157 | 00B130–00B157 | 40 | hand.s, skip empty enemy positions |
 | $01:B179–B1A3 | 00B179–00B1A3 | 43 | status.s, switch technique lists during Body Change |
 | $01:B317–B332 | 00B317–00B332 | 28 | card_offer.s, six card positions and page index |
+| $01:B333–B47C | 00B333–00B47C | 330 | menu.s, speed and save windows, load prompt and three party previews |
 | $01:B55A–B7C3 | 00B55A–00B7C3 | 618 | menu.s, frame drawing, variable list heights, map clearing and transfers |
 | $01:B7C4–BA29 | 00B7C4–00BA29 | 614 | menu.s, cursor animation, enemy markers and variable row counts |
 | $01:BCCD–BD31 | 00BCCD–00BD31 | 101 | status.s, blink and erase the grid cursor |
@@ -175,6 +176,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
 | $02:DAB6–DB02 | 015AB6–015B02 | 77 | Field commands, settings and flying options |
 | $02:DB03–DB2E | 015B03–015B2E | 44 | Confirmation and message speed labels |
+| $02:DB51–DB68 | 015B51–015B68 | 24 | Save completion message |
 | $02:DBE3–DC2D | 015BE3–015C2D | 75 | Status dividers, headings and portrait mask |
 | $02:DC62–DD51 | 015C62–015D51 | 240 | Card ranks, suits and frame |
 | $02:DD6E–DDA1 | 015D6E–015DA1 | 52 | Battle card back and palette attributes |
@@ -184,6 +186,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:DFAF–DFBE | 015FAF–015FBE | 16 | Battle labels with Run locked |
 | $02:DFBF–DFCA | 015FBF–015FCA | 12 | Wild card suit symbol |
 | $02:DFEB–E00C | 015FEB–01600C | 34 | Save slot labels |
+| $02:E00D–E048 | 01600D–016048 | 60 | Three numbered save slot badges |
 | $02:E0F2–E231 | 0160F2–016231 | 320 | 80 window records including dialogue frames 8 and 9 |
 | $02:E232–E321 | 016232–016321 | 240 | Cursor counts and positions by window |
 | $02:E322–E3FA | 016322–0163FA | 217 | 49 window group pointers and ordered window IDs |
@@ -539,8 +542,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 32,417 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 718,906 bytes of C data. The same definitions drive the
+The output contains 32,747 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 718,990 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

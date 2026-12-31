@@ -1246,4 +1246,167 @@ restored:
     movementSound 12
     movementSound 3
 .assert * = $01ba2a, error, "menu arrow size changed"
+
+.segment "SAVE_WINDOWS"
+.org $01b333
+    rtl
+    rtl
+speedWindow:
+    lda #63
+    sta page
+    lda #21
+    sta layout
+    lda #68
+    sta $00
+    jsl $009c67
+    rtl
+slotList:
+    lda #69
+    sta $00
+    jsl $009c67
+    rtl
+loadQuestion:
+    ldx #$0124
+    lda #40
+    sta $03
+    jsl $01bc0b
+    rtl
+firstSlot:
+    ldy #$01b4
+    sty $10
+    lda #70
+    jsl slotBadge
+    stz choice
+    ldx #$01d8
+preview:
+    stx $20
+    jsl headings
+    lda #$30
+    jsl advanceColumn
+    lda #0
+    xba
+    lda choice
+    tax
+    lda f:slotBits,x
+    sta $1a
+    lda $7e4e20
+    and $1a
+    beq :+
+    jmp .loword(damaged)
+:   jsl $03e655          ; battery signature
+    bcc previewDone
+    lda $0d8d
+    bne :+
+:   ldy #0
+member:
+    sty $22
+    lda $0b00,y
+    cmp #$c0
+    bne nextMember
+    ldx $20
+    ldy $22
+    lda $0b1c,y
+    sta $03
+    jsl $01bc0b          ; name
+    lda #16
+    jsl advanceColumn
+    jsl $01bfa9          ; HP
+    lda #10
+    jsl advanceColumn
+    jsl $01bffb          ; Ki
+    lda #8
+    jsl advanceColumn
+    jsl $01c02f          ; BP
+    lda #$5e
+    jsl advanceColumn
+nextMember:
+    ldy $22
+    jsl $008af1
+    cpy #3*32
+    bcc member
+previewDone:
+    rtl
+slotBits:
+    .byte 1,2,4
+advanceColumn:
+    xba
+    lda #0
+    xba
+    rep #$20
+    .a16
+    clc
+    adc $20
+    sta $20
+    sep #$20
+    .a8
+    rtl
+headings:
+    phx
+    lda #23
+    sta $03
+    jsl $01bc0b
+    plx
+    rep #$20
+    .a16
+    txa
+    clc
+    adc #18
+    tax
+    sep #$20
+    .a8
+    lda #28
+    sta $03
+    jsl $01bc0b
+    rtl
+damaged:
+    lda #0
+    xba
+    lda choice
+    asl
+    tax
+    rep #$20
+    .a16
+    lda f:damageRows,x
+    tax
+    sep #$20
+    .a8
+    lda #43
+    sta $03
+    jsl $01bc0b
+    rtl
+damageRows:
+    .word $0290,$0450,$0610
+secondSlot:
+    ldy #$0374
+    sty $10
+    lda #71
+    jsl slotBadge
+    lda #1
+    sta choice
+    ldx #$0398
+    jmp .loword(preview)
+slotBadge:
+    sta $00
+    stz $0f
+    jsl $009cd8
+    rtl
+thirdSlot:
+    ldy #$0534
+    sty $10
+    lda #72
+    jsl slotBadge
+    lda #2
+    sta choice
+    ldx #$0558
+    jsl preview
+    lda #0
+    sta $7e4e20
+    sta choice
+    rtl
+loadConfirm:
+    lda #73
+    sta $00
+    jsl $009c67
+    rtl
+.assert * = $01b47d, error, "save windows size changed"
 .endscope
