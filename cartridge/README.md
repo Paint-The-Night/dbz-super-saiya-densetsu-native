@@ -119,9 +119,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:B333–B47C | 00B333–00B47C | 330 | menu.s, speed and save windows, load prompt and three party previews |
 | $01:B55A–B7C3 | 00B55A–00B7C3 | 618 | menu.s, frame drawing, variable list heights, map clearing and transfers |
 | $01:B7C4–BA29 | 00B7C4–00BA29 | 614 | menu.s, cursor animation, enemy markers and variable row counts |
+| $01:BA2A–BC08 | 00BA2A–00BC08 | 479 | menu.s, direction handling, bag pages, party and enemy targeting |
+| $01:BC09–BCCC | 00BC09–00BCCC | 196 | menu.s, menu and enemy names, kana accents and erasing text |
 | $01:BCCD–BD31 | 00BCCD–00BD31 | 101 | status.s, blink and erase the grid cursor |
 | $01:BD32–BD43 | 00BD32–00BD43 | 18 | Cursor positions in party order |
 | $01:BD44–BD83 | 00BD44–00BD83 | 64 | status.s, wrap the row and column independently |
+| $01:BD84–BE6F | 00BD84–00BE6F | 236 | menu.s, field and battle hand cursor, card count and selection memory |
 | $01:BE70–BF8A | 00BE70–00BF8A | 283 | menu.s, stack of window groups, local dispatch and offsets |
 | $01:BF8B–C128 | 00BF8B–00C128 | 414 | status.s, format stats, draw condition icons and school symbols, reset offsets |
 | $01:C129–C162 | 00C129–00C162 | 58 | hand.s, unsigned 24-bit division |
@@ -230,12 +233,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:A597–AA93 | 012597–012A93 | 1,277 | 105 shape pointers and 26 standing layouts |
 | $02:AA94–AB1F | 012A94–012B1F | 140 | Five shadow sprite lists and pointers |
 | $02:AB20–AB65 | 012B20–012B65 | 70 | Five shadow tile rows and pointers |
-| $02:ABBE–ABC5 | 012BBE–012BC5 | 8 | Shared Goku and Gohan names |
-| $02:ABC6–AC01 | 012BC6–012C01 | 60 | Party names and credit label |
-| $02:AC11–AC27 | 012C11–012C27 | 23 | Speed, next level and Ki labels |
-| $02:AC61–AC74 | 012C61–012C74 | 20 | Reorder and save questions |
-| $02:ACB4–ACBF | 012CB4–012CBF | 12 | Load slot question |
-| $02:ACDB–ACE7 | 012CDB–012CE7 | 13 | Damaged save message |
+| $02:AB66–ABBD | 012B66–012BBD | 88 | names.c, 44 pointers for the party and menu strings |
+| $02:ABBE–ACE7 | 012BBE–012CE7 | 298 | names.c, shared hero names, stats, training, card and save text |
 | $02:ACE8–AEA5 | 012CE8–012EA5 | 446 | 105 fighter pointers and remaining names |
 | $02:AEA6–B0D8 | 012EA6–0130D8 | 563 | 69 technique and training pointers and names |
 | $02:B0D9–B203 | 0130D9–013203 | 299 | Card name pointers and length-prefixed text |

@@ -744,7 +744,123 @@ roster:
 .assert * = $01b7c4, error, "variable window size changed"
 
 .segment "MENU_STACK"
-.org $01be70
+.org $01bd84
+; Select one of the five hand cards. In battle, stop at the first
+; unavailable card. $00 is the caller's tile offset for the first arrow.
+.scope HandCursor
+select:
+    lda #23
+    sta page
+    lda #$80
+    sta $0d6a
+    stz $03
+    lda a:$61
+    beq @field
+    ldy #0
+@count:
+    lda $0140,y
+    bmi @ready
+    inc $03
+    rep #$20
+    tya
+    clc
+    adc #6
+    tay
+    sep #$20
+    cpy #30
+    bcc @count
+@ready:
+    lda $03
+    bra @size
+@field:
+    lda #5
+@size:
+    sta $0d64
+    jsr .loword(position)
+    lda $48
+    and #3
+    beq @blink
+    jsr .loword(erase)
+    jsl $01b67a
+    jsr $ba2a
+    lda #0
+    xba
+    lda page
+    tay
+    lda choice
+    sta $1100,y
+    jsr .loword(position)
+    bra @draw
+@blink:
+    lda $51
+    and #7
+    bne @done
+    phx
+    jsl $01b67a
+    plx
+    lda $51
+    and #8
+    bne @alternate
+@draw:
+    jsr .loword(first)
+    bra @done
+@alternate:
+    jsr .loword(second)
+@done:
+    stz $0d6a
+    rtl
+
+; Layout 2 uses the field tiles. Other layouts use the battle palette.
+.macro arrow battleTile, fieldTile
+    lda layout
+    cmp #2
+    beq :+
+    rep #$20
+    lda #battleTile
+    bra :++
+:   rep #$20
+    lda #fieldTile
+:   sta text,x
+.endmacro
+erase:
+    arrow $3d40, $2401
+    inx
+    inx
+    sep #$20
+    rts
+first:
+    arrow $2d10, $2929
+    sep #$20
+    rts
+second:
+    arrow $2d11, $292a
+    sep #$20
+    rts
+position:
+    lda #0
+    xba
+    lda choice
+    rep #$20
+    asl
+    asl
+    asl
+    clc
+    adc $00
+    tax
+    sep #$20
+    rts
+restore:
+    rep #$20
+    lda page
+    and #$ff
+    tay
+    sep #$20
+    lda $1100,y
+    and #$7f
+    sta choice
+    rtl
+.assert * = $01be70, error, "hand cursor length"
+.endscope
 ; Each group occupies a 16-byte slot. Only window IDs are copied.
 pushGroup:
     pha
@@ -2072,6 +2188,377 @@ restored:
     movementSound 12
     movementSound 3
 .assert * = $01ba2a, error, "menu arrow size changed"
+
+; Horizontal and vertical pages share wrapping. The bag and the
+; three-column party list can also scroll to the next group.
+.scope Navigation
+group = $0d63
+move:
+    lda horizontal
+    bmi across
+    jsl $01ba10
+    lda page
+    cmp #40
+    bne vertical
+    jmp .loword(enemy)
+vertical:
+    lda $48
+    lsr
+    lsr
+    lsr
+    bcc tryUp
+nextChoice:
+    inc choice
+    lda choice
+    cmp choicesOnPage
+    bcc within
+    stz choice
+    lda page
+    cmp #11
+    beq nextBagPage
+    cmp #38
+    beq nextParty
+done:
+    rts
+within:
+    lda page
+    cmp #38
+    bne done
+    jmp .loword(checkNext)
+nextParty:
+    jmp .loword(nextPartyPage)
+tryUp:
+    lsr
+    bcc done
+retreat:
+    dec choice
+    bpl previous
+    lda choicesOnPage
+    dec
+    bpl :+
+    lda #0
+:   sta choice
+    lda page
+    cmp #11
+    beq previousBagPage
+    cmp #38
+    bne done
+    jmp .loword(previousPartyPage)
+previous:
+    lda page
+    cmp #38
+    bne done
+    jmp .loword(checkPrevious)
+across:
+    jsl $01ba1d
+    lda $48
+    lsr
+    bcs nextChoice
+    lsr
+    bcs retreat
+    rts
+
+nextBagPage:
+    lda #0
+    xba
+    lda group
+    tax
+    lda $018b74,x
+    cmp itemCount
+    bcs last
+    inc group
+    lda group
+    cmp #3
+    bcc refreshBag
+    lda #3
+    sta group
+last:
+    lda choicesOnPage
+    dec
+    bpl :+
+    lda #0
+:   sta choice
+refreshBag:
+    jsl $01a4eb
+    rts
+
+previousBagPage:
+    lda group
+    beq first
+    dec group
+    lda #8
+    sta choice
+    bra redraw
+first:
+    stz choice
+redraw:
+    jsl $01a4eb
+    dec choice
+    bpl :+
+    stz choice
+:   rts
+.assert * = $01baf1, error, "bag navigation length"
+
+nextPartyPage:
+    lda choicesOnPage
+    cmp #3
+    bcs :++
+    lda choicesOnPage
+    dec
+    bpl :+
+    lda #0
+:   sta choice
+:   lda #0
+    xba
+    lda group
+    tax
+    lda f:ends,x
+    cmp partySize
+    beq endParty
+    bcs checkNext
+    inc group
+    lda group
+    cmp #3
+    bcc checkNext
+    lda #2
+    sta group
+endParty:
+    lda choicesOnPage
+    dec
+    bpl :+
+    lda #0
+:   sta choice
+checkNext:
+    jsl $019abe
+    lda $0b00,y
+    beq skipPrevious
+    lda $0b1c,y
+    cmp #12
+    beq skipPrevious
+    lda $0b01,y
+    cmp #$4a
+    beq skipPrevious
+    lda $0b18,y
+    bpl $01baf0
+    ; Find the page containing the final fighter.
+    lda partySize
+    dec
+    sta $0e
+    stz $0f
+    ldy $0e
+    sty $4204
+    lda #3
+    sta $4206
+    .repeat 8
+        nop
+    .endrepeat
+    ldy $4214
+    sty $0e
+    lda group
+    cmp $0e
+    bcc skipNext
+    lda choicesOnPage
+    dec
+    sta $0f
+    lda choice
+    cmp $0f
+    bcs skipPrevious
+skipNext:
+    jmp .loword(nextChoice)
+ends:
+    .byte 3,6,9
+previousPartyPage:
+    lda #2
+    sta choice
+    dec group
+    bpl checkPrevious
+    stz group
+    stz choice
+checkPrevious:
+    jsl $019abe
+    lda $0b18,y
+    bpl stop
+    ldy choice
+    beq skipNext
+skipPrevious:
+    jmp .loword(retreat)
+stop:
+    rts
+.assert * = $01bba6, error, "party navigation length"
+
+; Enemy records are displayed in column order. Skip fallen targets.
+enemy:
+    jsl findEnemy
+    lda $0e00,y
+    bne direction
+    inc choice
+    bra enemy
+direction:
+    lda $48
+    lsr
+    lsr
+    lsr
+    bcc enemyUp
+enemyDown:
+    inc choice
+    lda choice
+    cmp choicesOnPage
+    bcc :+
+    stz choice
+:   jsl findEnemy
+    lda $0e00,y
+    and #$40
+    beq enemyDown
+    rts
+enemyUp:
+    lsr
+    bcc enemyDone
+enemyBack:
+    dec choice
+    lda choice
+    bpl :++
+    lda choicesOnPage
+    dec
+    bpl :+
+    lda #0
+:   sta choice
+:   jsl findEnemy
+    lda $0e00,y
+    and #$40
+    beq enemyBack
+enemyDone:
+    rts
+findEnemy:
+    lda #0
+    xba
+    lda choice
+    tax
+    lda f:offsets,x
+    tay
+    rtl
+offsets:
+    .byte $60,$20,$00,$40,$80
+.assert * = $01bc09, error, "enemy navigation length"
+.endscope
+
+; Write a length-prefixed name. The two tables contain low words of
+; bank $02 pointers. A voiced kana draws its accent in the row above.
+.scope MenuName
+party:
+    ldx $00
+    stz $04
+    lda #2
+    sta $02
+    rep #$20
+    asl $03
+    ldy $03
+    lda #$ab66
+    sta $00
+    lda [$00],y
+    sta $00
+    sep #$20
+write:
+    ldy #0
+    lda [$00],y
+    sta $04
+    iny
+@next:
+    lda [$00],y
+    cmp #$a0
+    bcc :+
+    jsl accent
+:   sta text,x
+    iny
+    inx
+    lda #$24
+    sta text,x
+    inx
+    dec $04
+    bne @next
+    rtl
+enemy:
+    lda $0e1c,y
+    sta $03
+    stz $04
+    lda #2
+    sta $02
+    rep #$20
+    asl $03
+    ldy $03
+    lda #$ace8
+    sta $00
+    lda [$00],y
+    sta $00
+    sep #$20
+    jsl write
+    rtl
+erase:
+    sta $0e
+    lda #1
+    sta $10
+    lda #$24
+    sta $11
+    stz $0f
+    ldy #0
+    rep #$20
+    lda $10
+@blank:
+    sta text,x
+    inx
+    inx
+    iny
+    cpy $0e
+    bcc @blank
+    sep #$20
+    rtl
+accent:
+    cmp #$b9
+    bcs @second
+    sec
+    sbc #$97
+    bra @voiced
+@second:
+    cmp #$d2
+    bcs @third
+    sec
+    sbc #$70
+@voiced:
+    sta $12
+    lda #$40
+    bra @mark
+@third:
+    cmp #$d7
+    bcs @fourth
+    sec
+    sbc #$b5
+    bra @half
+@fourth:
+    cmp #$e8
+    bcs @done
+    sec
+    sbc #$7a
+@half:
+    sta $12
+    lda #$41
+@mark:
+    sta $10
+    lda #$24
+    sta $11
+    rep #$20
+    phx
+    txa
+    sec
+    sbc #64
+    tax
+    lda $10
+    sta text,x
+    plx
+    sep #$20
+    lda $12
+@done:
+    rtl
+.assert * = $01bccd, error, "menu name drawing length"
+.endscope
 
 .segment "SAVE_WINDOWS"
 .org $01b333

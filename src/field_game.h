@@ -98,6 +98,8 @@ typedef struct {
   VictoryBackdrop backdrop;
 } VictorySequence;
 
+enum { STATS_RETURN_MENU = 50, STATS_RETURN_MAP = 67 };
+
 typedef struct {
   enum { PROMPT_CLOSED, BATTLE_OPTIONS, FIGHT_MODE, PICK_FIGHTER, PICK_CARD,
          CARD_EFFECT, PICK_TECHNIQUE, PICK_TARGET, SLIDE_HAND, BATTLE_MENU, VIEW_STATS, FIGHTER_STATS,

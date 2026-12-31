@@ -26,13 +26,13 @@ static void put_word(uint8_t *out, unsigned value) {
 }
 
 typedef struct {
-  uint8_t heroes[8], names[0x13204-NAME_TABLE], shops[0x1994c-SHOPS];
+  uint8_t names[0x13204-NAME_TABLE], shops[0x1994c-SHOPS];
 } CardTables;
 
 static bool pack_names(CardTables *out) {
   CardNames storage;
   if(!encode_card_names(&storage)) return false;
-  size_t cursor = 2*SUPPORT_TYPES, shared = 0;
+  size_t cursor = 2*SUPPORT_TYPES;
   for(unsigned i = 0; i < SUPPORT_TYPES; i++) {
     TextSpan name = storage.names[i];
     uint8_t *pointer = out->names+2*i;
@@ -45,23 +45,18 @@ static bool pack_names(CardTables *out) {
       memcpy(pointer, out->names+2*alias, 2);
       continue;
     }
-    uint8_t *record;
     if(i == CARD_GOKU || i == CARD_STORY_GOHAN) {
-      size_t offset = i == CARD_GOKU ? 0 : 4;
-      if(name.size != 3) return false;
-      record = out->heroes+offset;
-      put_word(pointer, HERO_NAMES-0x8000+offset);
-      shared += 4;
-    } else {
-      if(cursor+1+name.size > sizeof out->names) return false;
-      record = out->names+cursor;
-      put_word(pointer, NAME_TABLE-0x8000+cursor);
-      cursor += 1+name.size;
+      put_word(pointer,HERO_NAMES-0x8000+(i == CARD_GOKU ? 0 : 4));
+      continue;
     }
+    if(cursor+1+name.size > sizeof out->names) return false;
+    uint8_t *record = out->names+cursor;
+    put_word(pointer,NAME_TABLE-0x8000+cursor);
+    cursor += 1+name.size;
     record[0] = name.size;
     memcpy(record+1, name.data, name.size);
   }
-  return cursor == sizeof out->names && shared == sizeof out->heroes;
+  return cursor == sizeof out->names;
 }
 
 static bool pack_shops(CardTables *out) {
@@ -350,18 +345,14 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   uint8_t titleOptions[TITLE_OPTIONS], menuColors[sizeof title_menu_colors];
   title_options(titleOptions);
   for(unsigned i = 0; i < sizeof menuColors/2; i++) put_word(menuColors+2*i,title_menu_colors[i]);
-  uint8_t loadQuestion[12] = {11}, damagedSave[13] = {12};
-  TextSpan encoded;
-  if(!encode_name(&encoded,loadQuestion+1,11,load_question) || encoded.size != 11 ||
-     !encode_name(&encoded,damagedSave+1,12,damaged_save) || encoded.size != 12) return 0;
   uint8_t loadLabels[32];
   if(encode_battle_labels(labels,LOAD_LABELS) != sizeof loadLabels) return 0;
   memcpy(loadLabels,labels,sizeof loadLabels);
   uint8_t savedLabels[24];
   if(encode_battle_labels(labels,SAVED_LABELS) != sizeof savedLabels) return 0;
   memcpy(savedLabels,labels,sizeof savedLabels);
-  uint8_t fieldLabels[77], slotLabels[34], questions[20], cardBack[52] = {3,5};
-  unsigned fieldSize = 0, questionSize = 0;
+  uint8_t fieldLabels[77], slotLabels[34], cardBack[52] = {3,5};
+  unsigned fieldSize = 0;
   for(unsigned i = WALK_LABELS; i <= FLY_LABELS; i++) {
     unsigned size = encode_battle_labels(labels,i);
     if(!size || fieldSize+size > sizeof fieldLabels) return 0;
@@ -370,37 +361,12 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   }
   if(fieldSize != sizeof fieldLabels || encode_battle_labels(labels,SLOT_LABELS) != sizeof slotLabels) return 0;
   memcpy(slotLabels,labels,sizeof slotLabels);
-  for(unsigned i = 0; i < 2; i++) {
-    TextSpan text;
-    if(questionSize >= sizeof questions ||
-       !encode_name(&text,questions+questionSize+1,sizeof questions-questionSize-1,menu_questions[i])) return 0;
-    questions[questionSize] = text.size;
-    questionSize += 1+text.size;
-  }
-  if(questionSize != sizeof questions) return 0;
   for(unsigned y = 0; y < 6; y++)
     for(unsigned x = 0; x < 4; x++) put_word(cardBack+4+2*(4*y+x),field_card_back[y][x]);
   uint8_t locked[16];
   if(encode_battle_labels(labels,LOCKED_LABELS) != sizeof locked) return 0;
   memcpy(locked,labels,sizeof locked);
-  /* The status page shares the menu font. Its first three labels
-   * use a length prefix and its technique heading is a text block. */
-  uint8_t statusNames[23], statusBlocks[75] = {0,22,0,0};
-  unsigned nameBytes = 0;
-  for(unsigned i = 0; i < 3; i++) {
-    TextSpan span;
-    if(!encode_name(&span,labels,sizeof labels,status_labels[i])) return 0;
-    unsigned width = span.size+(i == 2 ? 2 : 0);
-    if(nameBytes+1+width > sizeof statusNames) return 0;
-    statusNames[nameBytes++] = width;
-    memcpy(statusNames+nameBytes,labels,span.size);
-    nameBytes += span.size;
-    if(i == 2) {
-      statusNames[nameBytes++] = 0x8d;
-      statusNames[nameBytes++] = 0x8e;
-    }
-  }
-  if(nameBytes != sizeof statusNames) return 0;
+  uint8_t statusBlocks[75] = {0,22,0,0};
   memset(statusBlocks+4,0x7b,23);
   statusBlocks[27] = 1;
   statusBlocks[28] = 6;
@@ -512,9 +478,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xaf27, 0x9b, NULL}, {0xafc2, sizeof enemyRows, enemyRows}, {0xafcc, 0xbc, NULL},
     {0xb130, 0x28, NULL}, {0xb179, 0x2b, NULL}, {0xb317, 0x1c, NULL},
     {0xb333, 0x14a, NULL},
-    {0xb55a, 0x26a, NULL}, {0xb7c4, 0x266, NULL},
+    {0xb55a, 0x26a, NULL}, {0xb7c4, 0x509, NULL},
     {0xbccd, 0x65, NULL}, {0xbd32, sizeof cursorRows, cursorRows}, {0xbd44, 0x40, NULL},
-    {0xbe70, 0x11b, NULL}, {0xbf8b, 0x19e, NULL},
+    {0xbd84, 0x207, NULL}, {0xbf8b, 0x19e, NULL},
     {0xc129, 0x10d, NULL}, {0xc236, 0x58, NULL},
     {RANKS, sizeof deck.ranks, deck.ranks},
     {0xc2ae, 0x287, NULL}, {0xc535, 0x4f, NULL},
@@ -559,11 +525,6 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xfe4b, 0x66, NULL},
     {0x12a94, sizeof profiles.shadowSprites, profiles.shadowSprites},
     {0x12b20, sizeof profiles.shadowRows, profiles.shadowRows},
-    {HERO_NAMES, sizeof tables.heroes, tables.heroes},
-    {0x12c11, sizeof statusNames, statusNames},
-    {0x12c61, sizeof questions, questions},
-    {0x12cb4, sizeof loadQuestion, loadQuestion},
-    {0x12cdb, sizeof damagedSave, damagedSave},
     {NAME_TABLE, sizeof tables.names, tables.names},
     {0x13214, sizeof roster.stats, roster.stats},
     {0x137d2, sizeof roster.moves, roster.moves},

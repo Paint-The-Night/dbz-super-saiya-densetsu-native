@@ -2598,22 +2598,32 @@ static void close_field_settings(FieldGame *game) {
 static bool step_stats(FieldGame *game, const FieldControls *key, bool moved) {
   BattlePrompt *p = &game->battle.prompt;
   StatusParty party = status_party(&game->battle);
-  p->age++;
   bool close = !party.battle && key->autoFight;
+  if(game->fieldMenu && (key->leave || key->interact)) game->previousMenu = *p;
+  p->age++;
   if(key->leave || close) {
     game->soundCue = party.battle ? CUE_CONFIRM : CUE_RESCUE;
-    if(!close && p->step == FIGHTER_STATS) *p = (BattlePrompt){.step=VIEW_STATS,.cursor=p->actor};
-    else if(game->fieldMenu && !close) *p = (BattlePrompt){.step=FIELD_SETTINGS,.cursor=1};
-    else if(party.battle) *p = (BattlePrompt){.step=BATTLE_MENU};
+    if(!close && p->step == FIGHTER_STATS)
+      *p = (BattlePrompt){.step=VIEW_STATS,.cursor=p->actor,.returning=true};
+    else if(game->fieldMenu && !close) {
+      game->menuHold = STATS_RETURN_MENU;
+      *p = (BattlePrompt){.step=FIELD_SETTINGS,.cursor=1,.age=2,.returning=true,.delay=25};
+    } else if(party.battle) *p = (BattlePrompt){.step=BATTLE_MENU};
     else close_field_menu(game);
     return true;
   }
   if(key->interact) {
     if(p->step == VIEW_STATS) {
-      if(!party.heroes[p->cursor].active) return true;
+      if(!party.heroes[p->cursor].active) {
+        if(game->fieldMenu) game->soundCue = CUE_CONFIRM;
+        return true;
+      }
       *p = (BattlePrompt){.step=FIGHTER_STATS,.actor=p->cursor};
     } else if(party.battle) *p = (BattlePrompt){.step=BATTLE_MENU};
-    else close_field_menu(game);
+    else {
+      if(game->fieldMenu) game->settingsExit = STATS_RETURN_MAP;
+      close_field_menu(game);
+    }
     game->soundCue = CUE_CONFIRM;
     return true;
   }
@@ -2629,6 +2639,7 @@ static bool step_stats(FieldGame *game, const FieldControls *key, bool moved) {
     if(rows < 2) return true;
     p->cursor = (p->cursor+(key->direction == FACE_UP ? rows-1 : 1))%rows;
   }
+  p->cursorTick = p->age;
   game->soundCue = CUE_MOVE;
   return true;
 }
@@ -2920,6 +2931,8 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
   p->age++;
   if(p->step == FIELD_COMMANDS) {
     command_clock(game,p->age);
+    if(p->age > COMMAND_DIM && game->previousMenu.step == FIGHTER_STATS)
+      game->previousMenu = (BattlePrompt){0};
     if(p->delay) p->delay--;
   }
   if(p->step == VIEW_HAND && p->age <= HAND_REVEAL_TICKS) return true;
@@ -3014,7 +3027,10 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
   } else if(p->step == FIELD_SETTINGS) {
     switch(p->cursor) {
       case 0: *p = (BattlePrompt){.step=VIEW_HAND}; break;
-      case 1: *p = (BattlePrompt){.step=VIEW_STATS}; break;
+      case 1:
+        game->previousMenu = *p;
+        *p = (BattlePrompt){.step=VIEW_STATS};
+        break;
       case 2:
         *p = (BattlePrompt){.step=SET_ORDER};
         p->cursor = next_member(b->party.heroes,p,ALLY_SLOTS-1,false);

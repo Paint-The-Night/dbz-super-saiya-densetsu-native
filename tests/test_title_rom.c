@@ -743,10 +743,10 @@ static void add_cargo_party(FieldGame *game) {
                           (StoryCommand){.op=STORY_ADD_GUEST},&regular));
 }
 
-static void prepare_rescue(FieldGame *game) {
+static void prepare_rescue(FieldGame *game, bool rescued) {
   CHECK(start_field_game(game));
-  game->flags[0] = 56;
-  game->flags[3] = 16;
+  game->flags[0] = rescued ? 0x78 : 0x38;
+  game->flags[3] = rescued ? 0x58 : 0x10;
   CHECK(select_field_appearance(&game->look,9,-1,NULL,false));
   CHECK(load_saved_map(game,(Arrival){9,{2432,588},FACE_UP}));
   game->field.camera.position = (WorldPoint){2304,468};
@@ -760,7 +760,7 @@ static void compare_namek_rescue(const uint8_t *rom, size_t size, RescueRoute ro
   static FieldGame game;
   static FieldScreen screen;
   Battery battery = {0};
-  prepare_rescue(&game);
+  prepare_rescue(&game,false);
   if(empty) game.inventory = (SupportInventory){0};
   if(route == GIVE_KI) add_cargo_party(&game);
   CHECK(save_field(&game,&battery,2));
@@ -951,12 +951,25 @@ static FieldControls speed_buttons(unsigned speed, unsigned frame) {
   return key;
 }
 
-static Snes *start_settings_test(FieldGame *game, Battery *battery, const uint8_t *rom, size_t size) {
-  prepare_rescue(game);
+static Snes *start_settings_test(FieldGame *game, Battery *battery, const uint8_t *rom,
+                                 size_t size, bool fullParty) {
+  prepare_rescue(game,fullParty);
+  if(fullParty) {
+    add_cargo_party(game);
+    FieldParty *party = &game->battle.party;
+    uint8_t count = story_party_count(party);
+    CHECK(apply_story_party(party,battle_rules(&game->battle.rules),
+                            (StoryCommand){.op=STORY_RECRUIT_PAIR},&count));
+  }
   CHECK(save_field(game,battery,2));
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
   CHECK(snes_loadBattery(snes,battery->bytes,sizeof *battery));
+  /* Without the injured Namekians in front, the first step moves north. */
+  if(fullParty) {
+    game->field.player.position.y--;
+    game->field.camera.position.y--;
+  }
   fill_terrain_window(&game->mapWindow,&game->terrain.map,game->field.camera.position);
   game->mapCycle = 15;
   game->pose = field_pose(POSE_WALK,FACE_UP,1);
@@ -981,7 +994,7 @@ static void compare_field_speed(const uint8_t *rom, size_t size, unsigned speed)
   static FieldGame game, restored;
   static FieldScreen screen;
   Battery battery = {0};
-  Snes *snes = start_settings_test(&game,&battery,rom,size);
+  Snes *snes = start_settings_test(&game,&battery,rom,size,false);
   bool cancel = speed == CANCEL_SPEED;
   for(unsigned frame = 0; frame <= (cancel ? 1870u : 2170u); frame++) {
     FieldControls pad = speed_buttons(speed,frame);
@@ -1041,7 +1054,7 @@ static void compare_save_menu(const uint8_t *rom, size_t size, unsigned route) {
   static FieldGame game, restored;
   static FieldScreen screen;
   Battery battery = {0}, cartridge;
-  Snes *snes = start_settings_test(&game,&battery,rom,size);
+  Snes *snes = start_settings_test(&game,&battery,rom,size,false);
   bool wrote = false;
   for(unsigned frame = 0; frame <= 2040; frame++) {
     run_settings_frame(snes,frame,save_buttons(route,frame));
@@ -1095,7 +1108,7 @@ static void compare_field_hand(const uint8_t *rom, size_t size, bool cancel) {
   static FieldGame game;
   static FieldScreen screen;
   Battery battery = {0};
-  Snes *snes = start_settings_test(&game,&battery,rom,size);
+  Snes *snes = start_settings_test(&game,&battery,rom,size,false);
   const PlayerHand original = game.battle.party.hand;
   for(unsigned frame = 0; frame <= 1810; frame++) {
     run_settings_frame(snes,frame,hand_buttons(cancel,frame));
@@ -1109,11 +1122,79 @@ static void compare_field_hand(const uint8_t *rom, size_t size, bool cancel) {
   snes_free(snes);
 }
 
+typedef enum { PICCOLO_COSTS, GOKU_BACK, EMPTY_CELL, FULL_GRID } StatsRoute;
+
+static FieldControls stats_buttons(StatsRoute route, unsigned frame) {
+  FieldControls key = {.direction=FACE_NONE,.menu=frame == 1250,
+                       .interact=frame == 1360 || frame == 1460};
+  if(frame == 1320) key.direction = FACE_UP;
+  if(frame == 1420) key.direction = FACE_DOWN;
+  switch(route) {
+    case PICCOLO_COSTS:
+      if(frame == 1540) key.direction = FACE_RIGHT;
+      if(frame == 1700 || frame == 1750) key.direction = FACE_DOWN;
+      if(frame == 1810) key.direction = FACE_UP;
+      key.interact |= frame == 1610 || frame == 1900;
+      key.menu |= frame == 1980;
+      break;
+    case GOKU_BACK:
+      key.interact |= frame == 1540;
+      if(frame == 1620) key.direction = FACE_DOWN;
+      key.leave = frame == 1700 || frame == 1790 || frame == 1860 || frame == 1930;
+      break;
+    case EMPTY_CELL:
+      if(frame == 1560) key.direction = FACE_LEFT;
+      if(frame == 1690) key.direction = FACE_RIGHT;
+      if(frame == 1810) key.direction = FACE_UP;
+      key.interact |= frame == 1620 || frame == 1750 || frame == 1900;
+      break;
+    case FULL_GRID:
+      if(frame == 1580) key.direction = FACE_UP;
+      if(frame == 1630) key.direction = FACE_LEFT;
+      key.interact |= frame == 1690;
+      key.leave = frame == 1780 || frame == 1870 || frame == 1980;
+      break;
+  }
+  return key;
+}
+
+static void compare_field_stats(const uint8_t *rom, size_t size, StatsRoute route) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  Snes *snes = start_settings_test(&game,&battery,rom,size,route == FULL_GRID);
+  Hero original[ALLY_SLOTS];
+  memcpy(original,game.battle.party.heroes,sizeof original);
+  for(unsigned frame = 0; frame <= 2040; frame++) {
+    run_settings_frame(snes,frame,stats_buttons(route,frame));
+    if(frame < 1252) continue;
+    CHECK(step_field_game(&game,stats_buttons(route,frame-2)));
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+    const BattlePrompt *p = &game.battle.prompt;
+    if(route == EMPTY_CELL && frame == 1622)
+      CHECK(p->step == VIEW_STATS && p->cursor == 2 && game.soundCue == CUE_CONFIRM);
+    if(route == PICCOLO_COSTS && frame == 1702)
+      CHECK(p->step == FIGHTER_STATS && p->actor == 1 && p->cursor == 1);
+    if(route == FULL_GRID && frame == 1830) CHECK(p->step == VIEW_STATS && p->cursor == 8);
+  }
+  CHECK(!memcmp(original,game.battle.party.heroes,sizeof original));
+  CHECK(game.fieldMenu == (route == PICCOLO_COSTS || route == FULL_GRID));
+  snes_free(snes);
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3 && !strcmp(argv[2],"--stats")) {
+    for(StatsRoute route = PICCOLO_COSTS; route <= FULL_GRID; route++)
+      compare_field_stats(rom,size,route);
+    free(rom);
+    puts("Matched party stats, grid navigation, technique costs and both exits.");
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--hand")) {
     compare_field_hand(rom,size,false);
     compare_field_hand(rom,size,true);

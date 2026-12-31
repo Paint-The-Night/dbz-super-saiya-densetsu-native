@@ -3681,6 +3681,30 @@ compares `weaken_hand` with these routines for all 1,024 combinations
 of ranks above or at the floor after the penalty. It checks four menu
 modes per hand, including the choice of replacement window group.
 
+The field Stats command fades the current menu out, clears the map
+and fades the party grid in over black. Vacant positions leave black
+holes for portraits. Selecting a member replaces the text one frame
+before the portrait sprites. The technique cursor moves the Ki cost
+and arrow together. Back restores the selected member. Confirm on a
+fighter page returns directly to the map.
+
+The `field_stats_equivalence` test compares 3,156 frames across four
+Namek routes. These cover Piccolo’s technique costs, backing out of
+Goku’s page, trying a vacant position, and wrapping both axes of a
+full grid to select Cargo. The test checks the roster after each route.
+A full grid takes one extra frame to load. The last shade change on
+the return to the field is calibrated to scanline 74. Delaying confirm
+by 20 frames in a separate trace moved it to scanline 70 for a single
+frame. The renderer does not model the CPU timing behind that shift.
+
+[Menu names](../cartridge/names.c) at $02:AB66 share 44 pointers
+between the party names, credit label, status headings and prompts.
+Three entries point to the same credit label. The graphics test runs
+the original name writer at $01:BC09 for every pointer and compares
+all tiles with `write_card_name`, including kana marks one row above.
+It also checks both directions of the hand cursor at $01:BD84 in
+the field and for each remaining hand size in battle.
+
 The field and battle menus share the same grid and order editor.
 Field reordering moves the active records in the persistent party.
 The battle version also carries temporary effects, planned moves

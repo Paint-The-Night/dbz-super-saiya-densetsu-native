@@ -734,6 +734,48 @@ static void compare_menu(const TextPage *page) {
     }
 }
 
+static void test_menu_strings(void) {
+  /* Pass the same encoded text to both writers. Compare the entire page
+   * so marks on the preceding row and clear tiles are checked too. */
+  for(source = 0; source < 44; source++) {
+    const uint8_t *pointer = rom+0x12b66+2*source;
+    const uint8_t *record = rom+0x8000+pointer[0]+256u*pointer[1];
+    TextPage page = {0};
+    CHECK(write_card_name(&page,4,1,(TextSpan){record+1,record[0]}));
+    memset(ram,0,sizeof ram);
+    ram[0] = 2*(TEXT_COLUMNS+4);
+    ram[3] = source;
+    run(0x01bc09);
+    compare_menu(&page);
+  }
+}
+
+static void test_hand_cursor(void) {
+  for(unsigned battle = 0; battle <= 1; battle++) {
+    for(unsigned count = battle ? 1 : HAND_SIZE; count <= HAND_SIZE; count++) {
+      for(unsigned slot = 0; slot < count; slot++) {
+        for(unsigned direction = 1; direction <= 2; direction++) {
+          source = 1000*battle+100*count+10*slot+direction;
+          memset(ram,0,sizeof ram);
+          ram[0] = 0xd2;
+          ram[0x61] = battle;
+          ram[0xd5f] = battle ? 1 : 2;
+          ram[0xd62] = slot;
+          ram[0x48] = direction;
+          if(count < HAND_SIZE) ram[0x140+6*count] = 0x80;
+          run(0x01bd84);
+          unsigned next = (slot+(direction == 1 ? 1 : count-1))%count;
+          CHECK(ram[0xd64] == count && ram[0xd62] == next && ram[0x1100+23] == next);
+          TextPage page = {0};
+          page.tiles[3][9+4*slot] = battle ? 0x3d40 : 0x2401;
+          page.tiles[3][9+4*next] = battle ? 0x2d10 : 0x2929;
+          compare_menu(&page);
+        }
+      }
+    }
+  }
+}
+
 static void test_card_offers(void) {
   CardNames storage;
   const TextSpan *names = storage.names;
@@ -4162,6 +4204,8 @@ int main(int argc, char **argv) {
   test_training_menu();
   test_escape_penalty();
   test_battle_training();
+  test_menu_strings();
+  test_hand_cursor();
   test_card_offers();
   test_shop_cursor();
   test_hand_items();

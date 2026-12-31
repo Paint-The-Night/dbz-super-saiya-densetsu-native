@@ -1223,9 +1223,9 @@ static bool stats_portrait(FieldScreen screen, const StatusParty *party, unsigne
   return true;
 }
 
-static bool render_stats(const FieldGame *game, FieldScreen screen) {
+static bool draw_stats(const FieldGame *game, FieldScreen screen, const BattlePrompt *p,
+                       bool field, bool portraits) {
   const FieldBattle *b = &game->battle;
-  const BattlePrompt *p = &b->prompt;
   StatusParty party = status_party(b);
   bool loading = game->loadMenu.confirming;
   if(loading) party.heroes = game->loadMenu.heroes[game->loadMenu.slot];
@@ -1235,7 +1235,17 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
     for(unsigned y = SKY_ROWS*8; y < BATTLE_HEIGHT; y++)
       for(unsigned x = 0; x < BATTLE_WIDTH; x++) color_pixel(screen[y][x],text_colors[7][3]);
   }
-  unsigned arrow = 0x2927+(p->age/8)%2;
+  bool showCursor = true, blink = (p->age/8)%2;
+  if(field) {
+    memset(screen,0,sizeof(FieldScreen));
+    unsigned start = p->step == FIGHTER_STATS ? 12 : (p->returning ? 14 : 74)+party.heroes[8].active;
+    showCursor = p->age >= start;
+    if(showCursor) {
+      unsigned phase = (p->age-start)/8;
+      blink = !(phase&1) || (p->cursorTick >= start && (p->cursorTick-start)/8 == phase);
+    }
+  }
+  unsigned arrow = 0x2927+blink;
   if(loading || p->step == VIEW_STATS) {
     if(!draw_menu_layout(&page,LAYOUT_STATS,0)) return false;
     TextPage frame = page;
@@ -1244,8 +1254,8 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
     for(unsigned i = 0; i < ALLY_SLOTS; i++) {
       unsigned x = 10+8*(i%3), y = 2+8*(i/3);
       if(party.heroes[i].active) {
-        if(!stats_portrait(screen,&party,i,x,y)) return false;
-      } else if(!loading) {
+        if(portraits && !stats_portrait(screen,&party,i,x,y)) return false;
+      } else if(!loading && !field) {
         /* The portable background has no portrait layer behind vacant cells. */
         for(unsigned row = y; row < y+4; row++)
           memcpy(&page.tiles[row][x],&frame.tiles[row][x],4*sizeof(uint16_t));
@@ -1255,15 +1265,24 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
       if(!draw_menu_window(&page,69,0) || !draw_battle_labels(&page,LOAD_LABELS)) return false;
       if(game->loadMenu.arrow)
         page.tiles[25+2*game->loadMenu.cursor][25] = game->loadMenu.arrow;
-    } else if(!loading) page.tiles[3+8*(p->cursor/3)][9+8*(p->cursor%3)] = arrow;
+    } else if(!loading && showCursor) page.tiles[3+8*(p->cursor/3)][9+8*(p->cursor%3)] = arrow;
   } else {
+    /* The previous sprites survive the first frame under the new text. */
+    if(!portraits) {
+      for(unsigned i = 0; i < ALLY_SLOTS; i++)
+        if(party.heroes[i].active && !stats_portrait(screen,&party,i,10+8*(i%3),2+8*(i/3))) return false;
+    }
     if(!draw_menu_layout(&page,LAYOUT_FIGHTER,0)) return false;
     if(!fighter_status_tiles(&page,&party,p->actor,p->cursor) ||
-       !stats_portrait(screen,&party,p->actor,6,22)) return false;
-    if(!draw_menu_cursor(&page,TECHNIQUE_WINDOW,p->cursor,(p->age/8)%2)) return false;
+       (portraits && !stats_portrait(screen,&party,p->actor,6,22))) return false;
+    if(showCursor && !draw_menu_cursor(&page,TECHNIQUE_WINDOW,p->cursor,blink)) return false;
   }
   paint_command_page(game,screen,NULL,&page,party.battle ? BATTLE_HEIGHT : FIELD_HEIGHT);
   return true;
+}
+
+static bool render_stats(const FieldGame *game, FieldScreen screen) {
+  return draw_stats(game,screen,&game->battle.prompt,false,true);
 }
 
 static bool render_slots(const FieldGame *game, FieldScreen screen) {
@@ -1718,7 +1737,8 @@ static bool render_trainer(const FieldGame *game, FieldScreen screen) {
 }
 
 static bool settings_window(unsigned step) {
-  return step == FIELD_SETTINGS || step == VIEW_HAND || step == SET_SPEED || step == SET_ORDER || step == CONFIRM_ORDER ||
+  return step == VIEW_STATS || step == FIGHTER_STATS || step == FIELD_SETTINGS ||
+         step == VIEW_HAND || step == SET_SPEED || step == SET_ORDER || step == CONFIRM_ORDER ||
          step == CONFIRM_SAVE || step == CHOOSE_SAVE_SLOT || step == SAVE_COMPLETE;
 }
 
@@ -1738,6 +1758,12 @@ static bool draw_field_settings(TextPage *page, const Hero *heroes, const Battle
   unsigned phase = p->age >= wait ? (p->age+1-wait)/8 : 0;
   bool moved = p->cursorTick >= wait && (p->cursorTick+1-wait)/8 == phase;
   bool blink = closing || moved || (phase&1);
+  /* After the full-screen fade the settings cursor stays fixed for
+   * the remainder of the transfer before blinking resumes. */
+  if(p->step == FIELD_SETTINGS && p->delay && !p->cursorTick) {
+    unsigned start = wait+p->delay;
+    blink = p->age >= start && !(((p->age-start)/8)&1);
+  }
   if(p->step == CONFIRM_SAVE)
     return draw_menu_layout(page,LAYOUT_SAVE,0) &&
            draw_confirmation(page,p->cursor,blink,true,showCursor);
@@ -1757,9 +1783,8 @@ static bool draw_field_settings(TextPage *page, const Hero *heroes, const Battle
   return true;
 }
 
-static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
+static bool render_field_commands(const FieldGame *game, FieldScreen screen, const BattlePrompt *p) {
   const FieldBattle *b = &game->battle;
-  const BattlePrompt *p = game->settingsExit || game->menuHold ? &game->previousMenu : &b->prompt;
   const Hero *heroes = game->settingsExit ? game->menuPortraits : b->party.heroes;
   TextPage page = {0};
   bool changing = game->flightMenuAge != 0;
@@ -1848,6 +1873,43 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   }
   paint_command_page(game,screen,NULL,&page,FIELD_HEIGHT);
   return true;
+}
+
+/* The field stats command blanks the map during a full-screen transfer.
+ * Changing between the grid and one fighter only replaces the text and
+ * portraits, on successive frames. */
+static bool render_field_stats(const FieldGame *game, FieldScreen screen) {
+  const BattlePrompt *p = &game->battle.prompt, *previous = &game->previousMenu;
+  if(game->settingsExit || game->menuHold) {
+    bool map = game->settingsExit != 0;
+    unsigned age = map ? STATS_RETURN_MAP-game->settingsExit : STATS_RETURN_MENU-game->menuHold;
+    unsigned hold = map ? 0 : 1;
+    if(age <= hold+15) {
+      if(!draw_stats(game,screen,previous,true,true)) return false;
+      dim_screen(screen,age <= hold ? 15 : 15+hold-age);
+    } else {
+      if(!map && !render_field_commands(game,screen,p)) return false;
+      dim_screen(screen,age < 35+hold ? 0 : age-34-hold);
+    }
+    return true;
+  }
+  /* Loading the last portrait can take another transfer. */
+  unsigned extra = game->battle.party.heroes[8].active;
+  if(p->step == VIEW_STATS && !p->returning) {
+    unsigned age = p->age > extra ? p->age-extra : 0;
+    if(age < 19) {
+      if(!render_field_commands(game,screen,previous)) return false;
+      dim_screen(screen,age < 5 ? 15 : 19-age);
+    } else if(age < 39) memset(screen,0,sizeof(FieldScreen));
+    else {
+      if(!draw_stats(game,screen,p,true,true)) return false;
+      dim_screen(screen,age-38);
+    }
+    return true;
+  }
+  unsigned delay = p->step == VIEW_STATS ? 9+extra : 5;
+  if(p->age < delay) return draw_stats(game,screen,previous,true,true);
+  return draw_stats(game,screen,p,true,p->age > delay);
 }
 
 static bool render_training_escape(const FieldGame *game, FieldScreen screen,
@@ -2042,6 +2104,8 @@ static unsigned menu_dim_line(const FieldGame *game) {
       return game->battle.party.heroes[0].type == F_GOKU ? 97 : 96;
     }
     if(game->flags[0]&64) return 93;
+    /* The first dimming pass after the stats screen starts two lines later. */
+    if(game->previousMenu.step == FIGHTER_STATS) return 114;
     return game->battle.party.heroes[6].active ? 115 : 112;
   }
   if(game->building == 7) return 59;
@@ -2075,7 +2139,11 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
     unsigned end = FIELD_HEIGHT;
     if(game->aid.active && game->aid.phase == AID_RETURN)
       end = game->talk.cursor.script == AID_REFUSED ? 83 : game->inventory.count == 1 ? 63 : 66;
-    if(game->settingsExit == 1) end = game->previousMenu.step != CONFIRM_ORDER ? 96 : game->menuPortraits[8].active ? 77 : 65;
+    if(game->settingsExit == 1) {
+      if(game->previousMenu.step == FIGHTER_STATS) end = 74;
+      else if(game->previousMenu.step == CONFIRM_ORDER) end = game->menuPortraits[8].active ? 77 : 65;
+      else end = 96;
+    }
     if(!nested && !commands && !inventory && !counter && !game->aid.active) {
       if(game->commandClosing)
         end = game->bag.target.closing || game->talk.search.acknowledged ? 44 :
@@ -2417,10 +2485,13 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     paint_panel(screen,&strip,0,212,FIELD_WIDTH,20);
     return true;
   }
-  if(game->battle.prompt.step == VIEW_STATS || game->battle.prompt.step == FIGHTER_STATS)
+  const BattlePrompt *visible = game->settingsExit || game->menuHold ? &game->previousMenu : &game->battle.prompt;
+  if(visible->step == VIEW_STATS || visible->step == FIGHTER_STATS) {
+    if(game->fieldMenu || game->settingsExit) return render_field_stats(game,screen);
     return render_stats(game,screen);
+  }
   if(inventory_window(game) || (game->fieldMenu && game->bag.closingTicks)) return render_inventory(game,screen);
-  if(game->fieldMenu || game->settingsExit || game->flightMenuAge || game->commandClosing) return render_field_commands(game,screen);
+  if(game->fieldMenu || game->settingsExit || game->flightMenuAge || game->commandClosing) return render_field_commands(game,screen,visible);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(!entry && trainer_counter(game)) return render_trainer(game,screen);
   if(game->aid.active) return render_namek_aid(game,screen);
