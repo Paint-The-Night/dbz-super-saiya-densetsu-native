@@ -25,7 +25,33 @@ enemies = $0e00
 ; The attacker still holds the preceding pose when contact begins.
 ; Ignore the facing bit. Other poses alternate with the frame clock.
 .segment "STRIKE_SOUND"
-.org $0595f6
+.org $0595c9
+; A missing flight drawing leaves the current battle view active.
+queueFlyer:
+    sta $00
+    jsr .loword(attacker)
+    lda #0
+    xba
+    lda $0020,y
+    and #$7f
+    tax
+    lda $1d8c67,x
+    cmp #$ff
+    beq noFlyer
+    sta $121b
+    lda $00
+queueView:
+    sta $121c
+    lda #1
+    sta $15e8
+    lda #4
+    sta $121e
+    lda #$8c
+    sta $24
+noFlyer:
+    rts
+.assert * = $0595f6, error, "flight view size changed"
+
 strikeSound:
     jsr .loword(attacker)
     lda $0021,y
@@ -5928,7 +5954,321 @@ complete:
 ; Action $35 remembers the last looping battle sound. $ff releases
 ; that voice even when the script has played other sounds since.
 .segment "ACTION_SOUND"
-.org $05dcde
+.org $05da8d
+.scope ActionEffects
+flyer:
+    lda #$82
+    jsr $95c9
+    lda #2
+    sta $15e8
+    lda #0
+    jmp $dd51
+
+; A top grade hit can switch to a second view of the impact.
+impact:
+    lda $14cd
+    cmp #4
+    bne ordinary
+    lda $01e7
+    bmi resume
+    lda $b7
+    cmp #1
+    beq side
+    cmp #3
+    beq drop
+    cmp #4
+    beq side
+    cmp #6
+    beq side
+    cmp #8
+    beq drop
+    cmp #10
+    beq side
+    cmp #12
+    beq side
+    cmp #13
+    beq side
+    cmp #15
+    beq side
+    cmp #20
+    beq side
+ordinary:
+    lda #1
+    jmp $ca8d
+side:
+    ldy #$85
+    lda $01e7
+    lsr
+    bcs @set
+    iny
+@set:
+    tya
+    sta $121b
+    lda #4
+    bra queue
+drop:
+    ldy #$80
+    lda $01e7
+    bit #2
+    bne @set
+    ldy #$81
+    lsr
+    bcs @water
+    ldy #$83
+@water:
+    lsr
+    lsr
+    bcc @set
+    iny
+@set:
+    tya
+    sta $121b
+    lda $2f
+    and #1
+    clc
+    adc #5
+queue:
+    jsr $95e4
+    lda #2
+    sta $15e8
+resume:
+    lda #2
+    sta $1425
+    sta $1465
+    lda $04
+    cmp #2
+    bcs @skip
+    inc
+    inc
+    jmp $d8a2
+@skip:
+    dec
+    jmp $dd51
+
+; Large spark at a fixed offset relative to the current pose.
+largeSpark:
+    lda #$82
+    sta $1552
+    ldy $20
+    rep #$20
+    .a16
+    lda $0026,y
+    sec
+    sbc #32
+    sta $1556
+    lda $0032,y
+    and #$40
+    bne @left
+    lda $0024,y
+    clc
+    adc #16
+    bra @save
+@left:
+    lda $0024,y
+    sec
+    sbc #16
+@save:
+    sta $1554
+    sep #$20
+    .a8
+    lda #16
+    sta $1553
+    lda #0
+    jmp $ca8d
+spark:
+    lda $04
+    jsr $df60
+    lda #1
+    jmp $ca8d
+burst:
+    lda #$80
+    sta $1546
+    stz $1547
+    lda $01e7
+    lsr
+    lsr
+    and #1
+    clc
+    adc #31
+    jsr $9621
+    lda #0
+    jmp $ca8d
+waitSecond:
+    lda $1551
+    bra wait
+waitFirst:
+    lda $1546
+wait:
+    bpl @ready
+    rts
+@ready:
+    lda #0
+    jmp $ca8d
+load:
+    jsr .loword(setSide)
+    jsr $ddf4
+    jsr .loword(terrain)
+    sta $1540
+    jsr $f85e
+    jsr $e073
+    lda #2
+    jmp $ca8d
+start:
+    jsr .loword(setSide)
+    jsr $ddf4
+    jsr .loword(terrain)
+    lda $04
+    jsr $e018
+    stz $14fe
+    lda #2
+    jmp $dd51
+effect_transfer:
+    lda $04
+    pha
+    lda $1540
+    jsr $e01e
+    pla
+    sta $01
+    stz $00
+    rep #$20
+    .a16
+    lda $0801
+    clc
+    adc $00
+    sta $0801
+    lda #$0800
+    sta $0806
+    asl $00
+    lda $00
+    sta $0803
+    sep #$20
+    .a8
+    lda #1
+    jmp $dd51
+setSide:
+    lda $05
+    and #$7f
+    sta $1541
+sideFlags:
+    bit #16
+    beq @done
+    lsr
+    lda $14c2
+    bcc @slot
+    eor #1
+@slot:
+    and #1
+    ldx #0
+    bit $05
+    bpl @save
+    ldx #8
+@save:
+    sta $155e,x
+    lda #0
+    sta $1559,x
+    sta $155f,x
+@done:
+    rts
+terrain:
+    lda $04
+    bne @checkWater
+    lda $01e7
+    bmi @done
+    inc $04
+    bra @done
+@checkWater:
+    cmp #2
+    bne @done
+    lda $01e7
+    bit #4
+    bne @done
+    inc $04
+    bra @done
+@done:
+    rts
+play:
+    lda #$80
+    sta $1546
+    stz $1548
+    lda #0
+    jmp $dd51
+repeat:
+    lda $04
+    cmp #$96
+    bne @match
+    lda #$80
+    sta $1551
+    lda #$91
+    sta $05
+    jsr .loword(sideFlags)
+    bra @done
+@match:
+    jsr $ddf4
+    lda $1540
+    cmp $04
+    bne @done
+    cmp #5
+    bne @restart
+    jsr $ddd1
+    bcc @done
+@restart:
+    lda #$80
+    sta $1546
+    stz $1548
+@done:
+    lda #1
+    jmp $dd51
+clear:
+    lda $b0
+    and #$fd
+    sta $b0
+    stz $1546
+    stz $1558
+    stz $1560
+    stz $1568
+    lda #0
+    jmp $ca8d
+fragment:
+    jsl $1d89df
+    lda #0
+    jmp $ca8d
+layers:
+    lda $1540
+    cmp #32
+    bne @save
+    lda $04
+    and #$fd
+    sta $04
+@save:
+    lda $04
+    sta $b0
+    lda #1
+    jmp $ca8d
+display:
+    lda #0
+    xba
+    lda $04
+    tax
+    lda $05
+    sta $2106,x
+    lda #2
+    jmp $ca8d
+reset:
+    lda #16
+    sta $b0
+    lda $04
+    sta $153d
+    beq @done
+    jsr $c9fa
+    ldy #$ffff
+    sty $0200
+    inc $0715
+@done:
+    lda #1
+    jmp $ca8d
+.endscope
+.assert * = $05dcde, error, "action effects size changed"
+
 .scope ActionSound
 looping = $15da
     lda $04
@@ -6298,10 +6638,36 @@ spin:
 .assert * = $05da8d, error, "actor camera size changed"
 
 
+.segment "ACTION_NEXT"
+.org $05dd29
+.scope Focus
+    lda $04
+    bne @mode
+    lda $14c2
+    and #1
+    bra @store
+@mode:
+    cmp #$80
+    beq @relative
+    cmp #$81
+    bne @store
+@relative:
+    and #1
+    sta $b6
+    lda $14c2
+    and #1
+    eor $b6
+    clc
+    adc #3
+@store:
+    sta $b6
+    lda #1
+    jmp $ca8d
+.endscope
+.assert * = $05dd51, error, "battle focus size changed"
+
 ; Advance past the opcode and its operands. Reset the elapsed time
 ; for the next hold without disturbing the actor's other counters.
-.segment "ACTION_NEXT"
-.org $05dd51
     ldy $20
     inc a
     clc
@@ -6362,6 +6728,240 @@ bothStrong:
 @done:
     rts
 .assert * = $05ddf4, error, "coordinate update size changed"
+
+.scope Effects
+resolve:
+    lda $04
+    cmp #$f0
+    bcc @family
+    and #15
+    clc
+    adc #7
+    sta $04
+    rts
+@family:
+    cmp #$e0
+    bcc @direct
+    and #15
+    asl
+    xba
+    lda #0
+    xba
+    tax
+    jmp .loword(lookup)
+@direct:
+    cmp #$91
+    beq @gohan
+    cmp #$92
+    bne @ordinary
+@gohan:
+    ldy $20
+    lda $0001,y
+    cmp #16
+    bne @done
+    inc $04
+@done:
+    rts
+@ordinary:
+    rts
+
+; The table pairs base identities with effect variants. A final
+; $ff entry supplies the default for each family.
+lookup:
+    rep #$20
+    lda $05de63,x
+    sta $00
+    sep #$20
+    lda #5
+    sta $02
+    jsr $b6b2
+    lda $0020,y
+    jsr $b572
+    sta $03
+    ldy #0
+@find:
+    lda [$00],y
+    iny
+    cmp #$ff
+    beq @found
+    cmp $03
+    beq @found
+    iny
+    bra @find
+@found:
+    lda [$00],y
+    jsr .loword(variant)
+    sta $04
+    cmp #32
+    bne @done
+    lda #16
+    sta $05
+    jsr $dbf3
+@done:
+    rts
+.assert * = $05de63, error, "effect family lookup size changed"
+
+.org $05dea1
+variant:
+    bmi @special
+    and #31
+    xba
+    lda #0
+    xba
+    tax
+    lda $05deb2,x
+    rts
+@special:
+    lda #32
+    rts
+.assert * = $05deb2, error, "effect variant size changed"
+.endscope
+
+.org $05dec3
+.scope Combination
+; Each side keeps its own command offset and hold timer.
+; The guest uses the attack stream even when the enemy leads.
+update:
+    ldy $20
+    lda #0
+    xba
+    lda $002c,y
+    bmi @active
+    rts
+@active:
+    asl
+    tax
+    jsr $b6b2
+    cpy $20
+    rep #$20
+    beq @attack
+    ldy $20
+    cpy #$1460
+    bne @guard
+@attack:
+    lda $1d908c,x
+    bra @script
+@guard:
+    lda $1d9183,x
+@script:
+    sta $00
+    sep #$20
+    lda #$1d
+    sta $02
+    ldy $20
+    lda #0
+    xba
+    lda $0030,y
+    tay
+    lda [$00],y
+    cmp #0
+    bne @pose
+    ldy $20
+    lda #$ff
+    sta $0030,y
+    lda #0
+    sta $002c,y
+    rts
+@pose:
+    cmp #3
+    bne @hold
+    iny
+    lda [$00],y
+    ldy $20
+    ora #$80
+    sta $0021,y
+    lda #2
+    jsr .loword(consume)
+    jmp .loword(update)
+@hold:
+    cmp #1
+    bne @spark
+    iny
+    lda [$00],y
+    sta $04
+    ldy $20
+    lda $002d,y
+    inc
+    sta $002d,y
+    cmp $04
+    lda #2
+    bcs consume
+    rts
+@spark:
+    cmp #$22
+    bne consume
+    iny
+    lda [$00],y
+    sta $04
+    jsr .loword(contact)
+    lda #2
+    jsr .loword(consume)
+    jmp .loword(update)
+consume:
+    ldy $20
+    clc
+    adc $0030,y
+    sta $0030,y
+    lda #0
+    sta $002d,y
+    rts
+
+; Each sheet selects ten (x,y) byte pairs. The target's side
+; determines the sign of X. Y always wraps to eight bits.
+contact:
+    dec $04
+    asl $04
+    jsr $b6c0
+    lda #0
+    xba
+    lda $0034,y
+    tax
+    lda $05dfc2,x
+    asl
+    asl
+    sta $00
+    asl
+    asl
+    clc
+    adc $00
+    clc
+    adc $04
+    tax
+    lda $0026,y
+    sec
+    sbc $1d8fed,x
+    sta $1556
+    lda $1d8fec,x
+    sta $00
+    stz $01
+    rep #$20
+    .a16
+    lda $0024,y
+    cpy #$1400
+    bne @right
+    clc
+    adc $00
+    bra @clip
+@right:
+    sec
+    sbc $00
+@clip:
+    cmp #256
+    sep #$20
+    .a8
+    bcs @sound
+    sta $1554
+    lda #$80
+    sta $1552
+    lda #8
+    sta $1553
+    stz $1555
+    stz $1557
+@sound:
+    jsr $95f6
+    rts
+.endscope
+.assert * = $05dfc2, error, "paired strike size changed"
 
 .org $05dfe3
 ; Discard the long return to the caller until both actors finish.

@@ -218,6 +218,17 @@ static void run_with_x(unsigned routine, uint16_t x) {
     }
     if(entry == 0x058e3f && pc == 0x058e55) return;
     if((entry == 0x05b045 || entry == 0x05c07b || entry == 0x05af89 || entry == 0x05ba04) && cpu.sp == stack && read_byte(NULL, pc) == 0x60) return;
+    if(entry == 0x05da9c && (pc == 0x05ca8d || pc == 0x05dd51 || pc == 0x05d8a2)) return;
+    if(entry == 0x05dd29 && pc == 0x05ca8d) return;
+    if(entry == 0x05ddf4 && cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
+    if(entry == 0x05df60 || entry == 0x05dec3) {
+      if(pc == 0x059621) {
+        inspectCue = cpu.a & 255;
+        cpu.pc += 4; /* Observe the strike without running the audio driver. */
+        continue;
+      }
+      if(cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
+    }
     if(entry == 0x05ca90) {
       if(i && (pc == entry || (cpu.sp == stack && read_byte(NULL,pc) == 0x60))) return;
       /* Omit window drawing and decimal formatting, retaining the
@@ -2080,6 +2091,143 @@ static void check_actor_colors(unsigned slot, FighterSprite sprite) {
   if(sprite.colors == NO_COLORS) return;
   for(unsigned i = 0; i < 16; i++)
     CHECK(fighter_colors[sprite.colors][i] == ram[start+2*i]+256u*ram[start+2*i+1]);
+}
+
+static void test_impact_commands(void) {
+  static const uint8_t environments[] = {0,1,2,0x80,0x81};
+  for(unsigned field = EARTH_FIELD; field <= NAMEK_INTERIOR; field++)
+    for(unsigned surface = SEA_CELL; surface <= ROCK_CELL; surface++)
+      for(unsigned left = 0; left < 2; left++)
+        for(unsigned action = 0; action <= 20; action++)
+          for(unsigned grade = 0; grade <= 4; grade++) {
+            memset(ram,0,sizeof ram);
+            ram[4] = 2;
+            ram[0x14cd] = grade;
+            ram[0x1e7] = environments[field] | (surface == SEA_CELL ? 4 : 0);
+            ram[0xb7] = action;
+            ram[0x2f] = left;
+            run(0x05da9c);
+            ImpactScene scene = impact_scene(field,surface,action,left);
+            /* Forcing the cut command on a flying kick selects a cliff.
+             * The observed flying kick replay itself has no landing. */
+            if(action == 15 && field <= KAI_FIELD) {
+              CHECK(scene.view == IMPACT_VIEWS);
+              scene = impact_scene(field,surface,1,left);
+            }
+            if(grade != 4 || scene.view == IMPACT_VIEWS) {
+              CHECK(!ram[0x15e8]);
+            } else {
+              CHECK(ram[0x15e8] == 2);
+              CHECK(ram[0x121b] == 128+scene.view);
+              CHECK(ram[0x121c] == 4+scene.motion);
+            }
+          }
+}
+
+static void test_attack_effects(void) {
+  uint8_t effect;
+  for(unsigned command = 0xe3; command < 0xf0; command++)
+    CHECK(!select_attack_effect(&effect,command,F_GOKU,F_GOKU));
+  for(unsigned side = 0; side < 2; side++) {
+    unsigned attacker = side ? 0x1440 : 0x1400;
+    unsigned actor = side ? 0x1400 : 0x1440;
+    memset(ram,0,sizeof ram);
+    ram[0x14c2] = side;
+    ram[0x20] = actor;
+    ram[0x21] = actor>>8;
+    for(unsigned command = 0; command < 256; command++) {
+      ram[4] = command;
+      run(0x05dd29);
+      CHECK(ram[0xb6] == battle_focus(command,side));
+      if(command >= 0xe3 && command < 0xf0) continue;
+      for(unsigned fighter = 0; fighter < REV1_ENEMIES; fighter++) {
+        unsigned current = (fighter+1)%REV1_ENEMIES;
+        ram[4] = command;
+        ram[attacker+0x20] = fighter;
+        ram[actor+1] = current;
+        run(0x05ddf4);
+        CHECK(select_attack_effect(&effect,command,fighter,current));
+        CHECK(effect == ram[4]);
+      }
+    }
+  }
+}
+
+static void test_contacts(void) {
+  EnemyPosition hit;
+  CHECK(!melee_contact(&hit,SHEET_COUNT,1,false,128,112));
+  CHECK(!melee_contact(&hit,0,0,false,128,112));
+  CHECK(!melee_contact(&hit,0,CONTACT_POINTS+1,true,128,112));
+  const int positions[] = {-24,-1,0,12,128,244,255,256,279};
+  for(unsigned left = 0; left < 2; left++) {
+    unsigned target = left ? 0x1400 : 0x1440;
+    unsigned attacker = left ? 0x1440 : 0x1400;
+    memset(ram,0,sizeof ram);
+    ram[0x14c2] = left;
+    for(unsigned sheet = 0; sheet < SHEET_COUNT; sheet++)
+      for(unsigned point = 1; point <= CONTACT_POINTS; point++)
+        for(unsigned i = 0; i < sizeof positions/sizeof *positions; i++) {
+          int x = positions[i], y = (point+sheet+i)%3*127;
+          unsigned pose = (sheet*10+point)%128;
+          ram[4] = point;
+          ram[0x4f] = i;
+          ram[attacker+0x21] = 128+pose;
+          ram[target+0x34] = sheet;
+          ram[target+0x24] = x;
+          ram[target+0x25] = (uint16_t)x >> 8;
+          ram[target+0x26] = y;
+          ram[0x1552] = 0;
+          inspectCue = CUE_SILENT;
+          run(0x05df60);
+          bool shown = melee_contact(&hit,sheet,point,left,x,y);
+          CHECK(shown == (ram[0x1552] == 128));
+          CHECK(inspectCue == strike_sound(pose,i&1));
+          if(shown) CHECK(hit.x == ram[0x1554] && hit.y == ram[0x1556]);
+        }
+  }
+}
+
+static void test_combinations(void) {
+  for(unsigned side = 0; side < 2; side++)
+    for(unsigned id = 0; id < COMBINATIONS; id++) {
+      memset(ram,0,sizeof ram);
+      unsigned attack = side ? 0x1440 : 0x1400;
+      unsigned guard = side ? 0x1400 : 0x1440;
+      ram[0x14c2] = side;
+      ram[attack+0x2c] = ram[guard+0x2c] = 128+id;
+      ram[attack+0x21] = ram[guard+0x21] = 9;
+      ram[guard+0x24] = 128;
+      ram[guard+0x26] = 112;
+      ram[guard+0x34] = SHEET_NAPPA;
+      for(unsigned tick = 0; ; tick++) {
+        CHECK(tick < 256);
+        CombinationFrame frame = combination_frame(&combinations[id],tick,0);
+        ram[0x1552] = 0;
+        ram[0x4f] = tick;
+        inspectCue = CUE_SILENT;
+        /* Let the guard request contact while the previous attack
+         * pose is still visible. No sprite transfer delays here. */
+        ram[0x20] = guard;
+        ram[0x21] = guard >> 8;
+        run(0x05dec3);
+        ram[0x20] = attack;
+        ram[0x21] = attack >> 8;
+        run(0x05dec3);
+        CHECK(frame.finished == (ram[guard+0x30] == 255));
+        CHECK(frame.finished == (ram[attack+0x30] == 255));
+        CHECK(frame.attack == (ram[attack+0x21]&127));
+        CHECK(frame.guard == (ram[guard+0x21]&127));
+        bool contact = frame.point && !frame.flashAge;
+        CHECK(contact == !!ram[0x1552]);
+        CHECK(inspectCue == (contact ? strike_sound(frame.previousAttack,tick&1) : CUE_SILENT));
+        if(contact) {
+          EnemyPosition hit;
+          CHECK(melee_contact(&hit,SHEET_NAPPA,frame.point,side,128,112));
+          CHECK(hit.x == ram[0x1554] && hit.y == ram[0x1556]);
+        }
+        if(frame.finished) break;
+      }
+    }
 }
 
 static void test_battle_sequences(void) {
@@ -5061,6 +5209,10 @@ int main(int argc, char **argv) {
   test_ki_drain();
   test_hits();
   test_scripted_battles();
+  test_impact_commands();
+  test_attack_effects();
+  test_contacts();
+  test_combinations();
   test_battle_sequences();
   test_battle_effects();
   test_actor_setup();

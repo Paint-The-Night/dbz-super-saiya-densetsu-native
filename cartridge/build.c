@@ -339,6 +339,20 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     const uint8_t commands[] = {FORM,cut.fighter, PORTRAIT,0,cut.fighter, HOLD_POSE,cut.frames,cut.pose};
     memcpy(closeups[i],commands,sizeof commands);
   }
+  uint8_t variants[0xdea1-0xde63];
+  size_t variantPos = 2*EFFECT_FAMILIES;
+  for(unsigned i = 0; i < EFFECT_FAMILIES; i++) {
+    const EffectFamily *family = &attack_effects[i];
+    if(variantPos + 2*(family->count+1) > sizeof variants) return 0;
+    put_word(variants+2*i,0xde63+variantPos);
+    for(unsigned j = 0; j < family->count; j++) {
+      variants[variantPos++] = family->choices[j].fighter;
+      variants[variantPos++] = family->choices[j].variant;
+    }
+    variants[variantPos++] = 255;
+    variants[variantPos++] = family->fallback;
+  }
+  if(variantPos != sizeof variants) return 0;
   uint8_t effects[144];
   size_t effectSize = 2*GROUND_EFFECTS;
   for(unsigned i = 0; i < GROUND_EFFECTS; i++) {
@@ -685,7 +699,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x29366, sizeof ki_gain, ki_gain},
     {0x2936b, sizeof ki_cost_percent, ki_cost_percent},
     {0x29370, 0x1fa, NULL},
-    {0x295f6, 0x30, NULL},
+    {0x295c9, 0x5d, NULL},
     {0x296d7, 0x16, NULL},
     {0x29701, 0xc8, NULL},
     {0x297c9, 0xbd, NULL},
@@ -743,8 +757,12 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2d7ce, 0x10d, NULL},
     {0x2d8db, 0x32, NULL},
     {0x2d90d, 0x180, NULL},
-    {0x2dcde, 0x4b, NULL},
-    {0x2dd51, 0xa3, NULL},
+    {0x2da8d, 0x29c, NULL},
+    {0x2dd29, 0x13a, NULL},
+    {0x2de63, sizeof variants, variants},
+    {0x2dea1, 0x11, NULL},
+    {0x2deb2, sizeof attack_effect_ids, attack_effect_ids},
+    {0x2dec3, 0xff, NULL},
     {0x2dfe3, 0x35, NULL},
     {0x36969, 0x16b, NULL}, {0x36ad4, 0xed, NULL}, {0x36bc1, 0x1a8, NULL},
     {0x36d69, 0x483, NULL},

@@ -54,6 +54,22 @@ extern const Combination combinations[COMBINATIONS];
 extern const uint8_t contact_sets[SHEET_COUNT];
 extern const ContactOffset contact_offsets[CONTACT_SETS][CONTACT_POINTS];
 
+typedef struct {
+  unsigned attack, guard, previousAttack, point, flashAge;
+  bool shortFlash, finished;
+} CombinationFrame;
+CombinationFrame combination_frame(const Combination *sequence, unsigned tick, unsigned uploadFrames);
+bool melee_contact(EnemyPosition *out, unsigned sheet, unsigned point, bool targetLeft,
+                   int x, int y);
+SoundCue strike_sound(unsigned pose, bool oddFrame);
+
+enum { EFFECT_FAMILIES = 3, EFFECT_VARIANTS = 17 };
+typedef struct { uint8_t fighter, variant; } EffectChoice;
+typedef struct { const EffectChoice *choices; unsigned count; uint8_t fallback; } EffectFamily;
+extern const EffectFamily attack_effects[EFFECT_FAMILIES];
+extern const uint8_t attack_effect_ids[EFFECT_VARIANTS];
+bool select_attack_effect(uint8_t *out, uint8_t command, unsigned attacker, unsigned actor);
+
 /* The last Vegeta sheet uses a roster override instead of a table entry. */
 typedef enum { GOLD_AURA, BLUE_AURA, VIOLET_AURA, AURA_COLORS } AuraColor;
 typedef struct { AuraColor rush; uint8_t accent; } FighterEffects;

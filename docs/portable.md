@@ -1186,6 +1186,26 @@ contact offsets. Their timing and the game's choice of combinations
 remain unverified. The player uses all five paired scripts across
 twelve actions. The body charge and flying kick skip the paired exchange.
 
+The C player uses `combination_frame` for both poses and strike timing.
+The CPU comparison steps each of the five scripts on both sides without
+sprite transfers. The renderer adds two frames per pose pair. The sound
+uses the attack pose visible before contact. A step without contact lets
+the last flash finish. Across 5,940 contact checks on 33 sheets, a strike
+outside columns 0–255 still played its sound but drew no flash. Vertical
+positions wrapped at 256.
+
+The effect selector at $05:DDF4 uses the attacker's base identity for
+$E0–E2, even when the defender runs the command. Commands $91 and $92
+check the current actor for alternate Gohan instead. The cartridge and
+C selector share the three lookup tables and their fallback choices.
+The CPU test checks both sides for every fighter and skips $E3–EF,
+which have no defined family. This verifies effect selection only.
+
+Forcing $05:DA9C on a grade-four flying kick (action 15) outdoors
+selects the same cliff as action 1. The recorded kick has no landing.
+The test checks this distinction separately from the field replay.
+Whether the kick reaches that command at grade four remains unresolved.
+
 A separate roster check confirms which offsets the game reads. In the
 Earth plains replay for action 1, replace $1441 and $1460 after frame
 4347 with each of the 91 combatant IDs. At frame 4510 the sheet at

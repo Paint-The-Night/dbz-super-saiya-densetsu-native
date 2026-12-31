@@ -86,6 +86,50 @@ const ContactOffset contact_offsets[CONTACT_SETS][CONTACT_POINTS] = {
   {{14,23}, {17,12}, {15,3}, {16,12}, {20,3}, {14,-4}, {9,7}, {10,-2}, {0,24}, {12,0}},
 };
 
+/* $05:DE63. The actor running a command can be the defender, but
+ * the three effect families always look up the attacker's identity. */
+static const EffectChoice firstEffects[] = {
+  {F_RADITZ,2}, {F_SAIBAMAN,5}, {F_JINKOMAN,0x87}, {F_GOHAN,2},
+  {F_NAPPA,2}, {F_VEGETA,2}, {F_DODORIA,2}, {F_GOMAN,2},
+  {F_FRIEZA1,2}, {F_FRIEZA2,3}, {F_LEMON,0x87}, {F_PANIRA,0x87}
+};
+static const EffectChoice secondEffects[] = {{F_PICCOLO,1}};
+static const EffectChoice thirdEffects[] = {
+  {F_RADITZ,2}, {F_JINKOMAN,0x87}, {F_GOHAN,2}, {F_NAPPA,2},
+  {F_VEGETA,2}, {F_LEMON,0x87}, {F_DODORIA,2}, {F_GOMAN,2},
+  {F_APRICO,2}, {F_PANIRA,0x87}, {F_FRIEZA1,2}, {F_FRIEZA2,3}
+};
+const EffectFamily attack_effects[EFFECT_FAMILIES] = {
+  {firstEffects,COUNT(firstEffects),0}, {secondEffects,COUNT(secondEffects),3},
+  {thirdEffects,COUNT(thirdEffects),0}
+};
+const uint8_t attack_effect_ids[EFFECT_VARIANTS] = {
+  16,17,18,19,21,22,23,16,16,16,16,16,24,25,20,26,27
+};
+
+bool select_attack_effect(uint8_t *out, uint8_t command, unsigned attacker, unsigned actor) {
+  if(!out || actor >= REV1_ENEMIES || attacker >= REV1_ENEMIES) return false;
+  if(command >= 0xf0) {
+    *out = 7 + (command-0xf0);
+  } else if(command >= 0xe0) {
+    unsigned index = command-0xe0;
+    if(index >= EFFECT_FAMILIES) return false;
+    const EffectFamily *family = &attack_effects[index];
+    unsigned id = base_identity(attacker);
+    unsigned variant = family->fallback;
+    for(unsigned i = 0; i < family->count; i++) {
+      if(family->choices[i].fighter != id) continue;
+      variant = family->choices[i].variant;
+      break;
+    }
+    *out = variant & 0x80 ? 32 : attack_effect_ids[variant];
+  } else {
+    bool alternate = actor == F_GOHAN16 && (command == 0x91 || command == 0x92);
+    *out = command + alternate;
+  }
+  return true;
+}
+
 static const Combination *opening(MeleeMove move) {
   switch(move) {
     case GUARDED_COMBO:
@@ -105,9 +149,45 @@ static const Combination *opening(MeleeMove move) {
   }
 }
 
+/* $05:DEC3 has separate attack and guard streams with matching waits.
+ * The script clock pauses for sprite transfers on the display clock.
+ * A new pose doesn't cancel a flash from an earlier step. */
+CombinationFrame combination_frame(const Combination *sequence, unsigned tick, unsigned uploadFrames) {
+  CombinationFrame frame = {.attack=9,.guard=9};
+  for(unsigned i = 0; i < sequence->count; i++) {
+    MeleeStep step = sequence->steps[i];
+    frame.previousAttack = frame.attack;
+    frame.attack = step.attack;
+    frame.guard = step.guard;
+    if(step.contact) {
+      frame.point = step.contact;
+      frame.flashAge = tick;
+      frame.shortFlash = step.delay == 9;
+    }
+    unsigned duration = step.delay+uploadFrames;
+    if(tick < duration) return frame;
+    tick -= duration;
+  }
+  frame.finished = true;
+  return frame;
+}
+
+/* $05:DF60. Contact points are numbered from one. Horizontal
+ * positions outside the screen suppress the flash but keep the sound.
+ * Vertical positions wrap within the sprite's eight-bit coordinate. */
+bool melee_contact(EnemyPosition *out, unsigned sheet, unsigned point, bool targetLeft,
+                   int x, int y) {
+  if(!out || sheet >= SHEET_COUNT || !point || point > CONTACT_POINTS) return false;
+  ContactOffset offset = contact_offsets[contact_sets[sheet]][point-1];
+  unsigned column = (uint16_t)((unsigned)x + (targetLeft ? offset.x : -offset.x));
+  if(column >= 256) return false;
+  *out = (EnemyPosition){column,(uint8_t)((unsigned)y-offset.y)};
+  return true;
+}
+
 /* Rev 1 $05:95F6 reads the pose still on screen when the guard
  * starts a contact. The new attack pose hasn't been loaded yet. */
-static SoundCue strike_sound(unsigned pose, bool oddFrame) {
+SoundCue strike_sound(unsigned pose, bool oddFrame) {
   switch(pose) {
     case 6: case 7: case 15: return CUE_STRIKE;
     case 12: case 13: case 16: return CUE_HEAVY_STRIKE;
@@ -183,16 +263,10 @@ SoundCue melee_sound(const MeleeScene *scene, unsigned tick) {
   /* The audio command leads the spark by three frames. In the
    * follow-up replay the enemy starts one frame earlier, reversing
    * the phase of the alternating strikes. */
-  const Combination *sequence = opening(move);
-  unsigned start = 12-3, pose = 9;
-  for(unsigned i = 0; i < sequence->count && start <= tick; i++) {
-    MeleeStep step = sequence->steps[i];
-    if(start == tick && step.contact)
-      return strike_sound(pose,(tick+scene->enemyAttacks)&1);
-    start += step.delay+2;
-    pose = step.attack;
-  }
-  return CUE_SILENT;
+  if(tick < 9) return CUE_SILENT;
+  CombinationFrame frame = combination_frame(opening(move),tick-9,2);
+  return frame.point && !frame.flashAge ?
+         strike_sound(frame.previousAttack,(tick+scene->enemyAttacks)&1) : CUE_SILENT;
 }
 
 MeleeMove melee_move(unsigned action, bool hit, unsigned grade) {
@@ -705,14 +779,8 @@ static unsigned opening_pose(MeleeMove move, bool striking, unsigned tick) {
   if(tick < 3) return 5;
   unsigned start = striking ? 14 : 12;
   if(tick < start) return 9;
-  const Combination *sequence = opening(move);
-  unsigned slot = 9;
-  for(unsigned i = 0; i < sequence->count && start <= tick; i++) {
-    MeleeStep step = sequence->steps[i];
-    slot = striking ? step.attack : step.guard;
-    start += step.delay+2;
-  }
-  return slot;
+  CombinationFrame frame = combination_frame(opening(move),tick-start,2);
+  return striking ? frame.attack : frame.guard;
 }
 
 /* Keep the position before the pose offset so both the sprite and its
@@ -806,31 +874,24 @@ static void flash(uint8_t screen[][256][3], unsigned centerX, unsigned centerY, 
     for(unsigned x = 0; x < size; x++) {
       char ink = burst ? quarter[y < 8 ? y : 15-y][x < 8 ? x : 15-x] : small[y][x];
       unsigned column = centerX+x-size/2;
-      if(ink == '*') color_pixel(screen[centerY+y-size/2][column],0x7fff);
+      unsigned row = centerY+y-size/2;
+      if(ink == '*' && column < 256 && row < 240) color_pixel(screen[row][column],0x7fff);
     }
 }
 
 static void contact_flash(uint8_t screen[][256][3], unsigned target, bool reverse,
                           unsigned point, unsigned center, unsigned top, bool burst) {
-  if(target >= REV1_ENEMIES || !point || point > CONTACT_POINTS) return;
-  unsigned sheet = fighter_sprites[target].sheet;
-  ContactOffset offset = contact_offsets[contact_sets[sheet]][point-1];
-  flash(screen,reverse ? 256-center+offset.x : center-offset.x,top-offset.y,burst);
+  if(target >= REV1_ENEMIES) return;
+  EnemyPosition hit;
+  if(melee_contact(&hit,fighter_sprites[target].sheet,point,reverse,reverse ? 256-center : center,top))
+    flash(screen,hit.x,hit.y,burst);
 }
 
 static void spark(uint8_t screen[][256][3], unsigned tick, unsigned target, bool reverse, MeleeMove move) {
-  unsigned start = 12, point = 0, age = 0;
-  bool shortFlash = false;
-  const Combination *sequence = opening(move);
-  for(unsigned i = 0; i < sequence->count && start <= tick; i++) {
-    MeleeStep step = sequence->steps[i];
-    if(step.contact) {
-      point = step.contact;
-      shortFlash = step.delay == 9;
-      age = tick-start;
-    }
-    start += step.delay+2;
-  }
+  if(tick < 12) return;
+  CombinationFrame frame = combination_frame(opening(move),tick-12,2);
+  unsigned point = frame.point, age = frame.flashAge;
+  bool shortFlash = frame.shortFlash;
   bool sideways = sideways_attack(move);
   unsigned final = !sideways ? 160 : move == SIDE_KICK || move == AIR_COMBO ? 114 : 116;
   bool finish = move != GUARDED_STRIKE && move != CHASE_STRIKE && move != DOUBLE_STRIKE && tick >= final;

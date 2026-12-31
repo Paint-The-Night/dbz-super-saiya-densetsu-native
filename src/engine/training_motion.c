@@ -182,6 +182,14 @@ void advance_actor_spin(TrainingActor *actor) {
   actor->mirror = actor->upsideDown != actor->facingLeft;
 }
 
+/* $05:DD29. Zero follows the attacker. The two relative modes
+ * choose the same or opposite side within the second focus pair. */
+unsigned battle_focus(uint8_t command, bool enemyAttacks) {
+  if(!command) return enemyAttacks;
+  if(command == 0x80 || command == 0x81) return 3 + ((command & 1) != enemyAttacks);
+  return command;
+}
+
 bool step_training_motion(TrainingActor *actor) {
   while(actor) {
     if(!actor->current.count) {
@@ -199,7 +207,7 @@ bool step_training_motion(TrainingActor *actor) {
         finished = actor->elapsed+1 >= (unsigned)cue.a;
         break;
       case PLACE: actor->x256 = cue.a*256; actor->y256 = cue.b*256; break;
-      case FOCUS: actor->focus = cue.a ? (unsigned)cue.a : actor->facingLeft; break;
+      case FOCUS: actor->focus = battle_focus(cue.a,actor->facingLeft); break;
       case TURN:
         actor->mirror = cue.a;
         actor->upsideDown = cue.b;

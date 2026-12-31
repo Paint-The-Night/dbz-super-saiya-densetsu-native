@@ -416,6 +416,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:9370–9390 | 029370–029390 | 33 | reactions.s, load the optional guest sprite |
 | $05:9391–94A0 | 029391–0294A0 | 272 | reactions.s, prepare the battle text window, names and technique inserts |
 | $05:94A1–9569 | 0294A1–029569 | 201 | reactions.s, draw enemy attack, defense and suit from the two random streams |
+| $05:95C9–95F5 | 0295C9–0295F5 | 45 | reactions.s, queue the attacker’s flight view |
 | $05:95F6–9625 | 0295F6–029625 | 48 | reactions.s, select impact sound by attacker pose and frame parity |
 | $05:96D7–96EC | 0296D7–0296EC | 22 | reactions.s, advance to the next fighter slot |
 | $05:9701–97C8 | 029701–0297C8 | 200 | reactions.s, reset battle state, record initial enemies and expire turn effects |
@@ -512,9 +513,16 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:D8DB–D90C | 02D8DB–02D90C | 50 | reactions.s, scroll the two layers after a kick |
 | $05:D90D–D96F | 02D90D–02D96F | 99 | reactions.s, set actor coordinates and center the pose |
 | $05:D970–DA8C | 02D970–02DA8C | 285 | reactions.s, side positioning, camera control, synchronization, flips and spin |
+| $05:DA8D–DCDD | 02DA8D–02DCDD | 593 | reactions.s, impact views, sparks and terrain effects |
 | $05:DCDE–DD28 | 02DCDE–02DD28 | 75 | reactions.s, play a sound or release the last looping battle effect |
+| $05:DD29–DD50 | 02DD29–02DD50 | 40 | reactions.s, focus the view relative to the attacker |
 | $05:DD51–DD68 | 02DD51–02DD68 | 24 | reactions.s, advance the action script and reset its timer |
 | $05:DD69–DDF3 | 02DD69–02DDF3 | 139 | reactions.s, fractional coordinate updates and paired power check |
+| $05:DDF4–DE62 | 02DDF4–02DE62 | 111 | reactions.s, resolve fighter-specific effects |
+| $05:DE63–DEA0 | 02DE63–02DEA0 | 62 | melee.c and build.c, three effect families with fallback choices |
+| $05:DEA1–DEB1 | 02DEA1–02DEB1 | 17 | reactions.s, convert a variant to an effect number |
+| $05:DEB2–DEC2 | 02DEB2–02DEC2 | 17 | melee.c, attack effect IDs |
+| $05:DEC3–DFC1 | 02DEC3–02DFC1 | 255 | reactions.s, paired poses, contact positions and strike sound |
 | $05:DFC2–DFE2 | 02DFC2–02DFE2 | 33 | Contact offset set for each fighter sheet |
 | $05:DFE3–E017 | 02DFE3–02E017 | 53 | reactions.s, check both actors for completion and scale movement speed |
 | $05:F886–F8A0 | 02F886–02F8A0 | 27 | Nine battle backdrop pointers |

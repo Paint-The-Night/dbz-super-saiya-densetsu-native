@@ -34,6 +34,7 @@ typedef struct {
   int x256, y256;
   bool mirror, upsideDown, facingLeft;
 } TrainingActor;
+unsigned battle_focus(uint8_t command, bool enemyAttacks);
 void advance_actor_spin(TrainingActor *actor);
 
 typedef struct {
