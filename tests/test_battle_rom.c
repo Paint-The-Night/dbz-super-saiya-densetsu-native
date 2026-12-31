@@ -46,7 +46,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
     scanScroll[address-0x7e6c00] = value;
   else if(entry == 0x01e88f && address >= 0x4330 && address < 0x4338)
     scanDma[address-0x4330] = value;
-  else if(entry == 0x01e70d && address >= 0x7e3000 && address < 0x7e3800)
+  else if((entry == 0x01e70d || entry == 0x01af27) && address >= 0x7e3000 && address < 0x7e3800)
     ram[address & 65535] = value;
   else if(address == 0x7e3132 || address == 0x7e3133) ram[address & 65535] = value;
   else if(address >= 0x7e3a00 && address <= 0x7e3b20) ram[address & 65535] = value;
@@ -3627,6 +3627,46 @@ static void test_encounter_limits(void) {
     }
 }
 
+static void test_enemy_status(void) {
+  const unsigned devices[] = {0,CARD_SCOUTER_A,CARD_SCOUTER_B};
+  for(unsigned model = 0; model < 3; model++)
+    for(unsigned trial = 0; trial < REV1_ENEMIES; trial++) {
+      EnemyParty party = {0};
+      memset(ram,0,sizeof ram);
+      unsigned device = devices[model];
+      ram[0x1ae] = device ? 0x82 : 0;
+      ram[0x1af] = device;
+      ram[0xc40] = trial%2;
+      for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+        if(i && (trial & (1u<<i))) continue;
+        unsigned at = 0xe00+i*32;
+        Enemy *enemy = &party.slots[i];
+        enemy->present = true;
+        ram[at] = 0x40;
+        enemy->type = ram[at+28] = (trial+i)%REV1_ENEMIES;
+        enemy->maxHp = 100+trial*30;
+        enemy->hp = trial*29+i;
+        enemy->ki = trial+i;
+        enemy->power = 31415*trial+i;
+        put24(at+3,enemy->hp);
+        put24(at+5,enemy->ki);
+        put24(at+7,enemy->power);
+        put24(at+10,enemy->maxHp);
+        enemy->card.attack = ram[at+20] = 1+(trial+i)%8;
+        enemy->card.defense = ram[at+21] = 8-(trial+i)%8;
+        enemy->card.suit = ram[at+22] = (trial+i)%8;
+      }
+      run(0x01af27);
+      TextPage page = {0};
+      CHECK(enemy_status_tiles(&page,&party,device,trial%2));
+      for(unsigned y = 0; y < TEXT_ROWS; y++)
+        for(unsigned x = 0; x < TEXT_COLUMNS; x++) {
+          unsigned at = 0x3000+2*(y*TEXT_COLUMNS+x);
+          CHECK(page.tiles[y][x] == ram[at]+256*ram[at+1]);
+        }
+    }
+}
+
 static void test_scouter_screen(void) {
   for(unsigned layer = 0; layer < 2; layer++) {
     unsigned slot = layer ? SPRITE_SLOTS : 0;
@@ -4015,6 +4055,7 @@ int main(int argc, char **argv) {
   test_ending_cast();
   test_battery();
   test_encounter_limits();
+  test_enemy_status();
   test_scouter_screen();
   test_scouters();
   test_bubbles();

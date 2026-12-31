@@ -4,6 +4,8 @@
 #include "sprites.h"
 #include "graphics.h"
 #include "messages.h"
+#include "names.h"
+#include "combat.h"
 #include <string.h>
 
 /* $02:DF0C. The right and bottom quadrants reuse flipped tiles. */
@@ -401,6 +403,57 @@ bool battle_card_tiles(uint16_t tiles[6][4], BattleCard card) {
     tiles[i/2][i%2] = 0x2c00 | attack_symbols[card.attack-1][i];
     tiles[2+i/2][1+i%2] = 0x2000 | (suit->palette<<10) | suit->tiles[i];
     tiles[4+i/2][2+i%2] = 0x2c00 | defense_symbols[card.defense-1][i];
+  }
+  return true;
+}
+
+/* $01:AFE4 divides max HP into 32 steps before measuring current
+ * HP. A partial bar never looks empty or completely full. */
+static void enemy_health_bar(uint16_t *tiles, const Enemy *enemy) {
+  unsigned step = (uint16_t)(enemy->maxHp*8u);
+  unsigned fill = step ? 256u*enemy->hp/step : 32;
+  if(!fill) fill = 1;
+  if(enemy->hp < enemy->maxHp && fill >= 32) fill = 31;
+  for(unsigned i = 0; i < 4; i++) {
+    unsigned pixels = fill < 8 ? fill : 8;
+    tiles[i] = 0x215c-pixels;
+    fill -= pixels;
+  }
+}
+
+static bool enemy_number(TextPage *page, unsigned x, unsigned y, unsigned value) {
+  uint8_t digits[8];
+  return write_card_name(page,x,y,amount_text(digits,value));
+}
+
+/* $01:AF27. The roster is listed in screen order. Scouter A reveals
+ * the first hand only, while B also reveals replacement cards. */
+bool enemy_status_tiles(TextPage *page, const EnemyParty *party, unsigned scouter, bool laterRound) {
+  bool stats = scouter == CARD_SCOUTER_A || scouter == CARD_SCOUTER_B;
+  bool cards = stats && (!laterRound || scouter == CARD_SCOUTER_B);
+  const uint16_t labels[] = {0x248a,0x248b,0x2401,0x2401,0x2401,0x248d,0x248e};
+  memcpy(&page->tiles[3][12],labels,sizeof labels);
+  page->tiles[3][22] = 0x248c;
+  page->tiles[3][23] = 0x248b;
+  for(unsigned column = 0; column < ENEMY_SLOTS; column++) {
+    const Enemy *enemy = &party->slots[enemy_at_column(column)];
+    if(!enemy->present) continue;
+    unsigned row = 4+2*column;
+    NameBuffer name;
+    TextSpan span;
+    if(!dialogue_insert(&span,&name,0x8000|enemy->type) ||
+       !write_card_name(page,4,row,span)) return false;
+    if(stats) {
+      if(!enemy_number(page,12,row,enemy->hp) ||
+         !enemy_number(page,17,row,enemy->ki)) return false;
+    } else enemy_health_bar(&page->tiles[row][12],enemy);
+    if(enemy->power && !enemy_number(page,21,row,enemy->power)) return false;
+    if(cards) {
+      uint16_t tiles[6][4];
+      if(!battle_card_tiles(tiles,enemy->card)) return false;
+      for(unsigned y = 0; y < 6; y++)
+        memcpy(&page->tiles[14+y][4+5*column],tiles[y],sizeof tiles[y]);
+    }
   }
   return true;
 }

@@ -3245,6 +3245,27 @@ needs a full capture. The player bypasses scans during training,
 sparring and special battle intros. Story exceptions still need full
 route comparisons.
 
+### Enemy status
+
+The player opens enemy status with F during battle commands. The
+fourth command (メニュー) goes directly to this page pending recovery
+of the full submenu. F, Z or X returns to the same cursor. The English
+control strip is specific to the portable player.
+
+$01:AF27 lists occupied enemy slots in screen order (3, 1, 0, 2, 4).
+An empty slot leaves a gap. Nonzero BP is visible with either model
+or no device. Without a Scouter, $01:AFE4 scales HP to a 32-pixel
+gauge and leaves Ki blank. The last charge still gives exact HP and
+Ki until the battle ends. An overload cancels both readings and card
+visibility, including when the player skips the scan.
+
+$01:F83D draws each revealed card using the same face routine as the
+player hand at $01:C1D0. Model A checks for zero at $0C40. Drawing
+a replacement hand or calling Vegeta at $01:EABB ends that reveal.
+Model B ignores the counter. The CPU test compares all 1,024 tile
+words after $01:AF27 for 315 cases across the three device states,
+varying formation gaps, names, card values and the round counter.
+
 ### Bubbles
 
 Bubbles (item 21) blocks five successful random encounter rolls. A

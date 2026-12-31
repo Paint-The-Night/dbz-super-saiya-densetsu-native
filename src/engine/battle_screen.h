@@ -37,6 +37,9 @@ typedef struct {
 void advance_encounter_arrival(EncounterArrival *arrival, bool confirm);
 bool draw_arrival_window(uint8_t screen[][256][3], const TextFont *font,
                          const EncounterArrival *arrival);
+/* The caller supplies the window so the tile contents can also be
+ * compared against the standalone cartridge drawing routine. */
+bool enemy_status_tiles(TextPage *page, const EnemyParty *party, unsigned scouter, bool laterRound);
 bool battle_card_tiles(uint16_t tiles[6][4], BattleCard card);
 bool draw_battle_card(BattleImage *image, const TextFont *font, BattleCard card,
                       unsigned left, unsigned top, uint16_t background);

@@ -206,6 +206,35 @@ static void paint_panel(FieldScreen screen, const BattleImage *image, unsigned l
     }
 }
 
+static bool render_enemy_info(const FieldGame *game, FieldScreen screen) {
+  const Encounter *battle = &game->battle.encounter;
+  TextPage page = {0};
+  draw_window(&page,2,2,28,12,false);
+  if(!enemy_status_tiles(&page,&battle->enemies,battle->scouter,battle->openingHandEnded))
+    return false;
+  BattleImage image = game->battle.backdrop;
+  for(unsigned y = 0; y < 20*8; y++) {
+    uint8_t pixels[BATTLE_WIDTH];
+    draw_text_row(pixels,&game->font,&page,y);
+    for(unsigned x = 0; x < BATTLE_WIDTH; x++) {
+      unsigned cell = page.tiles[y/8][x/8];
+      if(cell) image.color[y][x] = pixels[x] ? text_colors[(cell>>10)&7][pixels[x]] : NAVY;
+    }
+  }
+  box(&image,0,176,256,48,NAVY);
+  const char *source = battle->scouter == CARD_SCOUTER_A ? "SCOUTER A" :
+                       battle->scouter == CARD_SCOUTER_B ? "SCOUTER B" : "ENEMIES";
+  print_line(&image,16,186,GOLD,source);
+  print_line(&image,184,186,WHITE,"X RETURN");
+  const char *detail = !battle->scouter ? "HP GAUGE AND BATTLE POWER" :
+                       battle->scouter == CARD_SCOUTER_A && battle->openingHandEnded ?
+                       "HP   KI   BP" : "HP   KI   BP   BATTLE CARDS";
+  print_line(&image,16,204,WHITE,detail);
+  memset(screen,0,sizeof(FieldScreen));
+  paint_panel(screen,&image,0,8,BATTLE_WIDTH,BATTLE_HEIGHT);
+  return true;
+}
+
 static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
@@ -1391,6 +1420,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   bool entering = arrival->active;
   if(entering && arrival->tick >= MAP_FADE_FRAMES) return render_arrival(game,screen);
   if(!entering && game->battle.encounter.phase != NO_BATTLE) {
+    if(game->battle.enemyInfo) return render_enemy_info(game,screen);
     if(game->battle.scan.card) return render_field_battle(game,screen);
     if(game->battle.prompt.step) return render_battle_prompt(game,screen);
     if(game->bag.mode == BAG_CLOSED) return render_field_battle(game, screen);

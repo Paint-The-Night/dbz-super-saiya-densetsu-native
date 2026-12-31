@@ -66,6 +66,9 @@ typedef struct {
   uint8_t fallenAllies; /* Unique identities in Goku’s speech order. */
   Hero heroes[ALLY_SLOTS];
   EnemyParty enemies;
+  /* Keep the model even when this scan used the last field charge. */
+  unsigned scouter;
+  bool openingHandEnded;
   PlayerHand hand;
   BattleRound round;
   CommandMenu menu;

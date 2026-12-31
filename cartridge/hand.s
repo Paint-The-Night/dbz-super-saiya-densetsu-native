@@ -1713,3 +1713,418 @@ number:
     rtl
 .assert * = $01fc23, error, "target center size changed"
 .endscope
+
+; $01:AF27 draws the same roster as enemy_status_tiles. The formation
+; stores the center enemy first, so rows and cards use separate tables.
+.scope EnemyStatus
+.a8
+.i16
+destination = $20
+fighter = $22
+hp = $0e03
+maximum = $0e0a
+.segment "ENEMY_STATUS"
+.org $01af27
+    ldx #$d8
+    lda #23
+    sta $03
+    jsl $01bc0b
+    ldx #$ec
+    lda #28
+    sta $03
+    jsl $01bc0b
+    ldy #0
+    sty fighter
+    ldx #$208
+    stx destination
+    stx $18
+row:
+    ldy fighter
+    ldx destination
+    lda $0e00,y
+    beq advanceEnemy
+    jsl $01bc46
+    rep #$20
+    .a16
+    lda destination
+    clc
+    adc #16
+    sta destination
+    sep #$20
+    .a8
+    lda $01ae
+    bpl gauge
+    jsl $01bfd9
+    rep #$20
+    .a16
+    lda destination
+    clc
+    adc #10
+    sta destination
+    sep #$20
+    .a8
+    jsl $01c00d
+    rep #$20
+    .a16
+    lda destination
+    clc
+    adc #8
+    sta destination
+    sep #$20
+    .a8
+    jsl $01c052
+    lda $01af
+    cmp #16
+    bne second
+    lda $0c40
+    beq reveal
+    bra advanceEnemy
+second:
+    cmp #17
+    bne advanceEnemy
+reveal:
+    ldy fighter
+    jsl showCard
+advanceEnemy:
+    jsl nextRow
+    cmp #5
+    bcc row
+    inc $0d60
+    rtl
+nextRow:
+    jsl $01af09
+    pha
+    rep #$20
+    .a16
+    lda $01afc2,x
+    sta $18
+    sta destination
+    sep #$20
+    .a8
+    pla
+    rtl
+.assert * = $01afc2, error, "enemy status size changed"
+
+.segment "ENEMY_GAUGE"
+.org $01afcc
+gauge:
+    jsl healthBar
+    rep #$20
+    .a16
+    lda destination
+    clc
+    adc #18
+    tax
+    sta destination
+    sep #$20
+    .a8
+    jsl $01c052
+    jmp .loword(advanceEnemy)
+healthBar:
+    ldy fighter
+    rep #$20
+    .a16
+    lda maximum,y
+    sta $01
+    lda #32
+    sta $03
+    sep #$20
+    .a8
+    stz $00
+    phy
+    jsl $01c129
+    ply
+    rep #$20
+    .a16
+    lda $00
+    sta $03
+    lda hp,y
+    sta $01
+    sep #$20
+    .a8
+    stz $00
+    lda $02
+    bne measure
+    rep #$20
+    .a16
+    lda $00
+    cmp $03
+    bcc minimum
+    sep #$20
+    .a8
+measure:
+    phy
+    jsl $01c129
+    ply
+    rep #$20
+    .a16
+    lda hp,y
+    cmp maximum,y
+    bcs paint
+    lda $00
+    cmp #32
+    bcc paint
+    lda #31
+    sta $00
+    bra paint
+minimum:
+    lda #1
+    sta $00
+paint:
+    sep #$20
+    .a8
+    ldx destination
+    .repeat 4
+        jsl segment
+    .endrepeat
+    rtl
+segment:
+    lda $00
+    cmp #8
+    bcc partial
+    lda $00
+    sec
+    sbc #8
+    bpl full
+    lda #0
+full:
+    sta $00
+    lda #$54
+tile:
+    sta $10
+    lda #$21
+    sta $11
+    rep #$20
+    .a16
+    lda $10
+    sta $7e3000,x
+    inx
+    inx
+    sep #$20
+    .a8
+    rtl
+partial:
+    lda $00
+    and #7
+    sta $02
+    stz $00
+    stz $01
+    lda #$5c
+    sec
+    sbc $02
+    bra tile
+.assert * = $01b088, error, "enemy gauge size changed"
+
+.segment "REVEAL_CARD"
+.org $01f83d
+drawCard:
+    ldy $10
+    sty $12
+    ldy $0e14,x
+    sty $14
+    lda $0e16,x
+    sta $16
+    jsl $01c1d0
+    rtl
+showCard:
+    rep #$20
+    .a16
+    tya
+    .repeat 4
+        lsr
+    .endrepeat
+    tax
+    lda $01f867,x
+    sta $10
+    tya
+    tax
+    sep #$20
+    .a8
+    jsl drawCard
+    rtl
+.assert * = $01f867, error, "enemy card size changed"
+.endscope
+
+.segment "NEXT_FIGHTER"
+.org $01af09
+nextFighter:
+    rep #$20
+    .a16
+    lda $22
+    clc
+    adc #32
+    sta $22
+    sep #$20
+    .a8
+    .repeat 4
+        lsr
+    .endrepeat
+    tax
+    lsr
+    rtl
+
+.segment "CARD_TILES"
+.org $01c129
+; Divide $00..02 by $03..04 in place. $05..07 holds the remainder.
+divide24:
+    rep #$20
+    stz $05
+    stz $07
+    sep #$20
+    ldy #24
+@bit:
+    asl $00
+    rol $01
+    rol $02
+    rol $05
+    rol $06
+    rol $07
+    sec
+    lda $05
+    sbc $03
+    sta $08
+    lda $06
+    sbc $04
+    sta $09
+    lda $07
+    sbc #0
+    bcc @restore
+    sta $07
+    lda $09
+    sta $06
+    lda $08
+    sta $05
+    inc $00
+@restore:
+    dey
+    bne @bit
+    rtl
+
+.scope HandTiles
+draw:
+    ldx #0
+@card:
+    sep #$20
+    jsl drawSlot
+    rep #$20
+    .a16
+    lda $0141,x
+    pha
+    .repeat 6
+        inx
+    .endrepeat
+    pla
+    cpx #25
+    bcs @done
+    clc
+    adc #8
+    sta $0141,x
+    bra @card
+@done:
+    sep #$20
+    .a8
+    rtl
+drawSlot:
+    ldy $0141,x
+    sty $10
+    sty $12
+    ldy $0143,x
+    sty $14
+    lda $0145,x
+    sta $16
+    lda $0140,x
+    bpl @checkHidden
+    lda a:$0061
+    beq @normal
+    lda #$19
+    sta $0f
+    lda #$38
+    bra @back
+@normal:
+    stz $0f
+    lda #$28
+@back:
+    sta $00
+    phx
+    jsl $009cde
+    plx
+    rtl
+@checkHidden:
+    and #$40
+    beq @checkBlank
+    lda #$29
+    sta $00
+    phx
+    jsl $009cd8
+    plx
+@return:
+    rtl
+@checkBlank:
+    lda $0140,x
+    and #$20
+    bne @return
+
+; Both the hand and the Scouter use this face, attack, suit and defense.
+.assert * = $01c1d0, error, "card face moved"
+face:
+    lda #$27
+    sta $00
+    lda #8
+    sta $0f
+    jsr .loword(stamp)
+    lda $14
+    clc
+    adc #$0f
+    sta $00
+    rep #$20
+    lda $12
+    sta $10
+    sep #$20
+    lda #8
+    sta $0f
+    jsr .loword(stamp)
+    lda $16
+    cmp #7
+    bne @suit
+    lda #$43
+    bra @symbol
+@suit:
+    clc
+    adc #$20
+@symbol:
+    sta $00
+    stz $0f
+    rep #$20
+    .a16
+    lda $12
+    clc
+    adc #$82
+    sta $10
+    sep #$20
+    .a8
+    phx
+    jsl $009cd8
+    plx
+    lda $15
+    clc
+    adc #$17
+    sta $00
+    rep #$20
+    .a16
+    lda $12
+    clc
+    adc #$104
+    sta $10
+    sep #$20
+    .a8
+    lda #8
+    sta $0f
+    jsr .loword(stamp)
+    rtl
+stamp:
+    phx
+    jsl $009cde
+    plx
+    rts
+.assert * = $01c236, error, "hand tile size changed"
+.endscope

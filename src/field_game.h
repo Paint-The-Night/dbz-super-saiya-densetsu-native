@@ -68,6 +68,7 @@ typedef struct {
   EncounterArrival arrival;
   ScouterScan scan;
   unsigned overloadFrames;
+  bool enemyInfo;
   VictorySequence victory;
   BattleAssets rules;
   FieldParty party;

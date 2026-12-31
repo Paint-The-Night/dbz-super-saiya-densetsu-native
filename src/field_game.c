@@ -2003,7 +2003,11 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
   if(p->step == FIGHT_MODE) key->autoFight = true;
   else if(p->cursor == 1) key->cards = true;
   else if(p->cursor == 2) key->escape = true;
-  /* Menu switches to the compact command view. */
+  else {
+    b->enemyInfo = true;
+    game->soundCue = CUE_CONFIRM;
+    return true;
+  }
   p->step = PROMPT_CLOSED;
   return false;
 }
@@ -2060,6 +2064,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     if(controls.leave || (scan->complete && controls.interact)) {
       /* Skipping cannot save a device that would have overloaded. */
       while(!scan->complete) tick_scan(scan,&game->scouter,&game->battle.encounter.enemies);
+      game->battle.encounter.scouter = scan->broken ? 0 : scan->card;
       *scan = (ScouterScan){0};
       game->battle.overloadFrames = 0;
       if(controls.leave) game->soundCue = CUE_STOP;
@@ -2077,6 +2082,20 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
         game->battle.overloadFrames = 48+96;
       }
     }
+    return true;
+  }
+  if(fighting && game->battle.enemyInfo) {
+    if(controls.toggleFlight || controls.leave || controls.interact) {
+      game->battle.enemyInfo = false;
+      game->soundCue = CUE_CONFIRM;
+    }
+    return true;
+  }
+  if(fighting && controls.toggleFlight && game->battle.encounter.phase == ENTER_COMMANDS &&
+     !gravity_group(game->battle.encounter.group) && !game->event.intro.active &&
+     !game->talk.visible && game->bag.mode == BAG_CLOSED && game->battle.prompt.step != SLIDE_HAND) {
+    game->battle.enemyInfo = true;
+    game->soundCue = CUE_CONFIRM;
     return true;
   }
   if(fighting && game->battle.prompt.step && opening_command(game,&controls)) return true;

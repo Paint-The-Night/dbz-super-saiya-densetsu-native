@@ -54,7 +54,7 @@ build-field/dbz-field
 | Arrows | Walk, steer or change battle selection |
 | Z, Space or Enter | Enter, talk, advance text, confirm or step through combat |
 | C | Open or close the support-card inventory |
-| F | Take off or land on clear ground |
+| F | Take off or land on clear ground, or inspect enemies during battle commands |
 | Shift | Speed up during flight |
 | X or Backspace | Stop flying, leave a room or undo a pending hero selection |
 | A | Assign the whole round automatically before choosing a hero |
@@ -85,7 +85,7 @@ Earth flight encounter, the map fades to black for about three seconds.
 Press Z at the blinking arrow to reveal the enemy and again to reach
 the commands. X skips the entrance. For parties of up to three, the
 opening Japanese menu lists Fight, Cards, Run and Menu. Fight offers
-Manual and Auto. Menu opens the compact English controls. In Manual,
+Manual and Auto. Menu opens enemy status. In Manual,
 choose a hero and a card. A matching school card opens the group attack
 message. Otherwise, select a target or technique. Confirm with Z to play
 the card and slide the remaining cards into place. On a technique
@@ -472,6 +472,11 @@ and breaks above 300,000 BP. Press Z to finish scanning and Z again
 for commands, or X to skip. An overload still breaks the device if
 you skip. Saving preserves the remaining uses.
 
+Press F during battle commands to inspect the enemy party. Press F,
+Z or X to return. Without a Scouter you see an HP gauge and battle
+power. A working Scouter shows exact HP and Ki, even on its last use.
+A reveals the opening enemy cards. B also reveals replacement cards.
+
 Bubbles (バブルス) skips the next five random fights. Use it on the
 field and press Z to dismiss the message. Another copy resets the
 count. Scripted fights can still start.
@@ -770,7 +775,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**743,745 bytes come from source.** The build copies 304,831 bytes from
+**744,438 bytes come from source.** The build copies 304,138 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

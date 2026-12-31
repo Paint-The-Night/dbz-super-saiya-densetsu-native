@@ -50,8 +50,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:9DF9–9DFD | 009DF9–009DFD | 5 | Enemy slots in target order |
 | $01:A456–A48E | 00A456–00A48E | 57 | hand.s, check battle card restrictions |
 | $01:AB69–AB7D | 00AB69–00AB7D | 21 | hand.s, equip a Scouter |
+| $01:AF09–AF1B | 00AF09–00AF1B | 19 | hand.s, advance to the next fighter record |
+| $01:AF27–AFC1 | 00AF27–00AFC1 | 155 | hand.s, enemy status and Scouter checks |
+| $01:AFC2–AFCB | 00AFC2–00AFCB | 10 | Enemy status row offsets |
+| $01:AFCC–B087 | 00AFCC–00B087 | 188 | hand.s, enemy HP gauge |
 | $01:B130–B157 | 00B130–00B157 | 40 | hand.s, skip empty enemy positions |
 | $01:B317–B332 | 00B317–00B332 | 28 | card_offer.s, six card positions and page index |
+| $01:C129–C161 | 00C129–00C161 | 57 | hand.s, unsigned 24-bit division |
+| $01:C162–C235 | 00C162–00C235 | 212 | hand.s, player hand and shared card face drawing |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
 | $01:C535–C583 | 00C535–00C583 | 79 | raditz.s, inventory permissions by encounter and menu |
@@ -100,6 +106,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:F455–F46E | 00F455–00F46E | 26 | hand.s, subtract a fixed color from the battle sky |
 | $01:F486–F4A1 | 00F486–00F4A1 | 28 | hand.s, lock matching inventory slots |
 | $01:F7F2–F801 | 00F7F2–00F801 | 16 | Enemy power variation |
+| $01:F83D–F866 | 00F83D–00F866 | 42 | hand.s, reveal enemy cards |
+| $01:F867–F870 | 00F867–00F870 | 10 | Enemy card positions |
 | $01:FC00–FC22 | 00FC00–00FC22 | 35 | hand.s, locate the target in the tile map |
 | $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
 | $01:FCA7–FD0F | 00FCA7–00FD0F | 105 | Fighter size classes |
@@ -489,8 +497,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 26,194 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 717,487 bytes of C data. The same definitions drive the
+The output contains 26,867 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 717,507 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

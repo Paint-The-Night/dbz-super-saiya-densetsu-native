@@ -3272,7 +3272,23 @@ static void test_scouter_menu(void) {
     CHECK(b->scan.power == b->encounter.enemies.slots[b->scan.slot].power);
     CHECK(render_field_game(&game,screen));
     CHECK(step_field_game(&game,confirm) && !b->scan.card);
+    CHECK(b->encounter.scouter == card && !b->encounter.openingHandEnded);
+    FieldControls info = {.direction=FACE_NONE,.toggleFlight=true};
+    CHECK(step_field_game(&game,info) && b->enemyInfo && render_field_game(&game,screen));
+    CHECK(step_field_game(&game,back) && !b->enemyInfo);
     CHECK(!memcmp(&before,&b->rng,sizeof before));
+    b->encounter.phase = NEED_CARDS;
+    CHECK(step_field_game(&game,confirm) && b->encounter.openingHandEnded);
+    CHECK(b->encounter.phase == ENTER_COMMANDS && b->encounter.scouter == card);
+    b->prompt = (BattlePrompt){.step=BATTLE_OPTIONS,.cursor=3};
+    CHECK(step_field_game(&game,confirm) && b->enemyInfo && render_field_game(&game,screen));
+    CHECK(step_field_game(&game,confirm) && !b->enemyInfo);
+    CHECK(b->prompt.step == BATTLE_OPTIONS && b->prompt.cursor == 3);
+    CHECK(load_field(&game,&battery,0));
+    game.scouter.remaining = 1;
+    CHECK(start_field_battle(&game,5) && step_field_game(&game,back));
+    CHECK(!game.scouter.remaining && b->encounter.scouter == card);
+    CHECK(step_field_game(&game,info) && b->enemyInfo && render_field_game(&game,screen));
     CHECK(load_field(&game,&battery,0) && start_field_battle(&game,5));
     b->encounter.enemies.slots[b->scan.slot].power = 500000;
     if(card == CARD_SCOUTER_B) {
@@ -3289,6 +3305,9 @@ static void test_scouter_menu(void) {
       }
     }
     CHECK(step_field_game(&game,back) && !game.scouter.card && !b->scan.card);
+    CHECK(!b->encounter.scouter && step_field_game(&game,info) && b->enemyInfo);
+    CHECK(render_field_game(&game,screen));
+    CHECK(step_field_game(&game,info) && !b->enemyInfo);
   }
 }
 

@@ -78,6 +78,7 @@ static CommandHero hero_commands(const Encounter *b, const Hero *hero) {
 }
 
 static void open_commands(Encounter *b) {
+  if(b->phase == NEED_CARDS) b->openingHandEnded = true;
   b->orders = (RoundOrders){0};
   b->sequence = (AttackSequence){0};
   b->autoHeroes = false;
@@ -297,6 +298,8 @@ bool call_vegeta(Encounter *b) {
   };
   b->menu.heroes[slot] = hero_commands(b,&b->heroes[slot]);
   b->startingAllies++;
+  /* $01:EABB increments the same counter that hides Scouter A cards. */
+  b->openingHandEnded = true;
   return true;
 }
 

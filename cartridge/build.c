@@ -263,9 +263,13 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   }
   uint8_t powerSteps[2*POWER_STEPS];
   for(unsigned i = 0; i < POWER_STEPS; i++) put_word(powerSteps+2*i,power_steps[i]);
+  uint8_t enemyRows[2*ENEMY_SLOTS], enemyCards[2*ENEMY_SLOTS];
   uint8_t enemyColumns[ENEMY_SLOTS], enemyOffsets[2*ENEMY_SLOTS];
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     enemyColumns[i] = enemy_at_column(i);
+    unsigned slot = enemyColumns[i];
+    put_word(enemyRows+2*slot,2*(32*(4+2*i)+4));
+    put_word(enemyCards+2*slot,2*(32*14+4+5*i));
     put_word(enemyOffsets+2*i,32*enemyColumns[i]);
   }
   const FighterStats *guest = &fighter_stats[F_YAJIROBE];
@@ -318,8 +322,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {HEADER, 64, NULL},
     {0x8bc1, 0x10, NULL}, {0x9cf2, sizeof enemyOffsets, enemyOffsets},
     {0x9dbc, 0x10, NULL}, {0x9df9, sizeof enemyColumns, enemyColumns},
-    {0xa456, 0x39, NULL}, {0xab69, 0x15, NULL}, {0xb130, 0x28, NULL}, {0xb317, 0x1c, NULL},
-    {0xc236, 0x58, NULL},
+    {0xa456, 0x39, NULL}, {0xab69, 0x15, NULL},
+    {0xaf09, 0x13, NULL}, {0xaf27, 0x9b, NULL}, {0xafc2, sizeof enemyRows, enemyRows}, {0xafcc, 0xbc, NULL},
+    {0xb130, 0x28, NULL}, {0xb317, 0x1c, NULL},
+    {0xc129, 0x10d, NULL}, {0xc236, 0x58, NULL},
     {RANKS, sizeof deck.ranks, deck.ranks},
     {0xc535, 0x4f, NULL},
     {0xc584, sizeof support_attributes, support_attributes},
@@ -343,6 +349,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xf2ff, 0xb2, NULL}, {0xf3b1, sizeof scouter_meter, scouter_meter[0]},
     {0xf3bd, 0x53, NULL}, {0xf410, 0x45, NULL}, {0xf455, 0x1a, NULL}, {0xf486, 0x1c, NULL},
     {0xf7f2, sizeof roster.variation, roster.variation},
+    {0xf83d, 0x2a, NULL}, {0xf867, sizeof enemyCards, enemyCards},
     {0xfc00, 0x23, NULL}, {0xfc2d, sizeof profiles.positions, profiles.positions},
     {0xfca7, sizeof profiles.sizes, profiles.sizes},
     {0xfd79, sizeof profiles.anchors, profiles.anchors},
