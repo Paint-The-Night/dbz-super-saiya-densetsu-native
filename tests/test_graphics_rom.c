@@ -1,3 +1,4 @@
+#include "engine/effect_maps.h"
 #include "engine/profiles.h"
 #include "engine/landing.h"
 #include "engine/radar.h"
@@ -135,6 +136,9 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(cpu.k == 6 && cpu.pc == 0xedad) cameraUpdate = UPDATE_COLUMN;
     if(cpu.k == 6 && cpu.pc == 0xedb2) cameraUpdate = UPDATE_ROW;
     if(entry == 0x00877e && cpu.k == 0 && cpu.pc == 0x87d0) return;
+    /* Effect tilemap is complete before the display helpers run. */
+    if(cpu.k == 5 && ((entry == 0x05eb08 && cpu.pc == 0xeb27) ||
+       ((entry == 0x05ea8f || entry == 0x05ea72) && cpu.pc == 0xeac6))) return;
     lakesnes_cpu_runOpcode(&cpu);
     if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == 0x202) return;
   }
@@ -4139,11 +4143,39 @@ static void test_body_change(void) {
   memset(ram,0,sizeof ram);
 }
 
+static void test_effect_maps(void) {
+  uint16_t screen[EFFECT_ROWS][EFFECT_COLUMNS];
+  CHECK(!apply_battle_effect(screen,0x2f));
+  CHECK(!apply_battle_effect(screen,0x65));
+  for(unsigned id = 0x30; id <= 0x64; id++) {
+    /* Start after the screen clear so untouched cells are observable. */
+    bool compressed = id == 0x41 || id == 0x42 || id == 0x4b;
+    source = compressed ? 0x05eb08 : id < 0x51 ? 0x05ea8f : 0x05ea72;
+    for(unsigned fill = 0; fill <= 0xa5; fill += 0xa5) {
+      memset(ram,0,sizeof ram);
+      memset(ram+0x10000,fill,sizeof screen);
+      memset(screen,fill,sizeof screen);
+      ram[0x1540] = id;
+      run(source);
+      CHECK(apply_battle_effect(screen,id));
+      for(unsigned y = 0; y < EFFECT_ROWS; y++) {
+        for(unsigned x = 0; x < EFFECT_COLUMNS; x++) {
+          unsigned pos = 0x10000 + 2*(y*32+x);
+          CHECK(screen[y][x] == ram[pos]+256u*ram[pos+1]);
+        }
+      }
+    }
+  }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
 int main(int argc, char **argv) {
   CHECK(argc == 2);
   size_t size;
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom);
+  test_effect_maps();
   test_body_change();
   test_pose_sheets();
   test_snake_way();

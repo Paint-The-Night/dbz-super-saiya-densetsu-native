@@ -647,6 +647,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $17:86AC–87FA | 0B86AC–0B87FA | 335 | Follow-up speed lines, 22 rows of sky tiles |
 | $17:87FB–8AE9 | 0B87FB–0B8AE9 | 751 | Radial background layout |
 | $17:9033–91D3 | 0B9033–0B91D3 | 417 | Diagonal speed-line layout, 22 rows |
+| $17:969C–BA58 | 0B969C–0BBA58 | 9,149 | Battle effect maps $30–50, including three compressed screens and three shared stages |
 | $18:8000–80D7 | 0C0000–0C00D7 | 216 | Bank A instruments, noise presets, levels and driver transfer header |
 | $18:8D61–8D76 | 0C0D61–0C0D76 | 22 | Bank A pan curve |
 | $18:8DAA–8DC3 | 0C0DAA–0C0DC3 | 26 | Bank A note frequencies |
@@ -699,6 +700,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:95CD–95EC | 0E95CD–0E95EC | 32 | Effect colors by fighter sheet |
 | $1D:FC8B–FFFF | 0EFC8B–0EFFFF | 885 | $FF padding |
 | $1E:BC2F–BCF1 | 0F3C2F–0F3CF1 | 195 | build.c and melee.c, Super Saiyan dialogue, staging, sound and portrait cuts |
+| $1E:C0C6–CB05 | 0F40C6–0F4B05 | 2,624 | Battle effect maps $51–64 and their map pointers |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
 | $1E:FF68–FFFF | 0F7F68–0F7FFF | 152 | $FF padding |
 | Multiple banks | offset_addresses.inc | 1,584 | 792 pointers to pose layouts |
