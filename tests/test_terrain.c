@@ -274,6 +274,22 @@ int main(void) {
   terrain_column(&map,(WorldPoint){512,248},&col);
   CHECK(col.destination == 0 && col.tiles[31] == 2017 && col.tiles[0] == 1);
 
+  /* The first tile of page 1 shares a slot with the tile 256 pixels
+   * above it. Keep the old contents until the camera requests a row. */
+  TerrainWindow window;
+  const uint8_t alternating[] = {0,1,1,1,0,0};
+  Terrain alternatingMap = {3,2,alternating,pages,false};
+  fill_terrain_window(&window,&alternatingMap,(WorldPoint){4,0});
+  FollowCamera follow = {.position={4,18}};
+  scroll_terrain_window(&window,&alternatingMap,&follow,KEEP_TILES);
+  CHECK(window.tiles[0] == 1);
+  follow.position.y = 20;
+  scroll_terrain_window(&window,&alternatingMap,&follow,UPDATE_ROW);
+  CHECK(window.tiles[0] == 1025 && window.tiles[1025] == 2);
+  follow.position = (WorldPoint){248,8};
+  scroll_terrain_window(&window,&alternatingMap,&follow,UPDATE_COLUMN);
+  CHECK(window.tiles[0] == 1025 && window.tiles[32] == 1057);
+
   TerrainArt art = {0};
   art.colors[2][3] = 31;
   art.colors[2][4] = 31 * 32;

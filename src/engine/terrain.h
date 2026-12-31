@@ -65,4 +65,14 @@ typedef struct {
 
 TerrainUpdate follow_player(FollowCamera *camera, const Terrain *map, WorldPoint player);
 WorldPoint incoming_column(const FollowCamera *camera);
+
+/* Two side-by-side tile maps wrap every 512 by 256 pixels. */
+typedef struct {
+  uint16_t tiles[2*PAGE_TILES*PAGE_TILES];
+} TerrainWindow;
+void fill_terrain_window(TerrainWindow *window, const Terrain *map, WorldPoint camera);
+void scroll_terrain_window(TerrainWindow *window, const Terrain *map,
+                           const FollowCamera *camera, TerrainUpdate update);
+void window_scanline(const TerrainWindow *window, const TerrainArt *art, WorldPoint start,
+                     unsigned width, uint8_t *rgb);
 #endif

@@ -74,6 +74,7 @@ static bool load_destination(FieldGame *game, Arrival start, int building) {
     game->look.fieldArt = 15;
   }
   game->tick = 0;
+  game->mapCycle = 0;
   game->pose = field_pose(POSE_WALK,start.facing,0);
   const StoryCursor *script = game->event.active && game->event.cursor.event == 46 ?
                               &game->event.cursor : NULL;
@@ -527,6 +528,8 @@ static bool show_dragon_ball(FieldGame *game) {
 /* Dialogue and battle take control until dismissed. Movement, fades and
  * delays advance here while ordinary field input is suspended. */
 static bool step_field_event(FieldGame *game) {
+  /* Scripted camera jumps leave the scrolling window behind. */
+  game->mapCycle = 0;
   FieldEvent *event = &game->event;
   ConversationView *talk = &game->talk;
   FieldBattle *battle = &game->battle;
@@ -1888,8 +1891,14 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
   if(!player->flying) resume |= !game->returnFromSave || controls.direction != FACE_NONE;
   bool skip = controls.leave && !game->returnFromSave;
   if(skip || (elapsed >= ready && (resume || controls.leave))) {
+    if(game->returnFromSave) {
+      game->mapCycle = 1+field_art_frame(game)%32;
+      fill_terrain_window(&game->mapWindow,&game->terrain.map,game->field.camera.position);
+    } else {
+      game->mapCycle = 0;
+      if(water) animate_earth_water(&game->background,8);
+    }
     game->returnFromSave = false;
-    if(water) animate_earth_water(&game->background,8);
     game->returnFrame = 0;
     return false;
   }
@@ -2305,7 +2314,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
           b->prompt.step = BATTLE_OPTIONS;
       }
       if(arrival->tick < MAP_FADE_FRAMES)
-        animate_earth_water(&game->background,flight_art_frame(game)+arrival->tick);
+        animate_earth_water(&game->background,field_art_frame(game)+arrival->tick);
       return true;
     }
   }
@@ -2424,6 +2433,11 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   }
   game->tick++;
   unsigned map = game->objects.map;
+  if(game->mapCycle) {
+    game->mapCycle = 1+game->mapCycle%32;
+    if(map < MAP_COUNT && !outdoor_schemes[map])
+      animate_earth_water(&game->background,field_art_frame(game));
+  }
 
   if(!field->animating && controls.toggleFlight && flight_allowed(game)) {
     field->animation.pose = game->pose;
@@ -2433,7 +2447,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     tick_flight(field, game->tick%2);
     game->pose = field->animation.pose;
     if(!field->animating && game->objects.map < MAP_COUNT && !outdoor_schemes[game->objects.map])
-      animate_earth_water(&game->background,field->player.flying ? flight_art_frame(game) : 8);
+      animate_earth_water(&game->background,(field->player.flying || game->mapCycle) ? field_art_frame(game) : 8);
     return true;
   }
   Arrival start;
@@ -2444,6 +2458,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   const EncounterZone *zone = game->building < 0 && game->battle.zoneId ? &game->battle.zone : NULL;
   FieldResult update = tick_field(&game->field, &game->terrain.map, &game->objects,
                                   input, zone, game->tick);
+  if(game->mapCycle)
+    scroll_terrain_window(&game->mapWindow,&game->terrain.map,&field->camera,update.step.update);
   WorldPoint at = field->player.position;
   if(game->building == 63 && at.x >= 120 && at.x < 136 && at.y >= 108 && at.y < 120)
     return start_event(game, 42);
@@ -2553,17 +2569,16 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     if(!start_field_battle(game, update.group)) return false;
     if(airborneEarth && game->battle.encounter.opening == STANDARD_OPENING) {
       game->battle.arrival.active = true;
-      animate_earth_water(&game->background,flight_art_frame(game));
+      animate_earth_water(&game->background,field_art_frame(game));
     }
     return true;
   }
   Facing facing = game->field.player.facing;
-  unsigned phase = (game->tick/8)%2;
+  unsigned phase = field_art_frame(game)/8%2;
   if(field->player.flying) {
     /* The pose clock and water highlights change on the same tick. */
-    phase = flight_art_frame(game)/8%2;
-    if(map < MAP_COUNT && !outdoor_schemes[map])
-      animate_earth_water(&game->background,flight_art_frame(game));
+    if(!game->mapCycle && map < MAP_COUNT && !outdoor_schemes[map])
+      animate_earth_water(&game->background,field_art_frame(game));
     game->pose = field_pose(field->player.stopped ? POSE_HOVER : POSE_FLY,facing,phase);
     return true;
   }

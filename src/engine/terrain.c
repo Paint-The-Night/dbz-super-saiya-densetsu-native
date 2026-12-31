@@ -1,4 +1,5 @@
 #include "terrain.h"
+#include <string.h>
 
 uint16_t terrain_tile(const Terrain *map, WorldPoint pixel) {
   unsigned x = pixel.x / 256, y = pixel.y / 256;
@@ -53,10 +54,10 @@ WorldPoint terrain_column_start(WorldPoint camera, unsigned index) {
   return (WorldPoint){(camera.x / 8 + index) * 8, y * 8};
 }
 
-void terrain_scanline(const Terrain *map, const TerrainArt *art, WorldPoint start,
-                      unsigned width, uint8_t *rgb) {
+static void scanline(const Terrain *map, const TerrainWindow *window, const TerrainArt *art,
+                     WorldPoint start, unsigned width, uint8_t *rgb) {
   while(width) {
-    unsigned tile = terrain_tile(map, start);
+    unsigned tile = window ? window->tiles[tile_offset(start)] : terrain_tile(map,start);
     unsigned index = tile & 1023;
     unsigned palette = (tile >> 10) & 7;
     bool flipX = tile & 0x4000, flipY = tile & 0x8000;
@@ -69,6 +70,52 @@ void terrain_scanline(const Terrain *map, const TerrainArt *art, WorldPoint star
         unsigned intensity = color & 31;
         *rgb++ = (intensity << 3) | (intensity >> 2);
       }
+    }
+  }
+}
+
+void terrain_scanline(const Terrain *map, const TerrainArt *art, WorldPoint start,
+                      unsigned width, uint8_t *rgb) {
+  scanline(map,NULL,art,start,width,rgb);
+}
+
+void window_scanline(const TerrainWindow *window, const TerrainArt *art, WorldPoint start,
+                     unsigned width, uint8_t *rgb) {
+  scanline(NULL,window,art,start,width,rgb);
+}
+
+static void upload_column(TerrainWindow *window, const Terrain *map, WorldPoint start) {
+  TerrainColumn column;
+  terrain_column(map,start,&column);
+  for(unsigned i = 0; i < PAGE_TILES; i++)
+    window->tiles[column.destination+i*PAGE_TILES] = column.tiles[i];
+}
+
+void fill_terrain_window(TerrainWindow *window, const Terrain *map, WorldPoint camera) {
+  memset(window,0,sizeof *window);
+  /* A portable reload may occur mid-tile. Start at the visible tile. */
+  camera.x -= camera.x%8;
+  for(unsigned i = 0; i < INITIAL_COLUMNS; i++)
+    upload_column(window,map,terrain_column_start(camera,i));
+  /* A reversal can expose the north and west edges before the first
+   * half-tile refresh, especially at the bottom of the map. */
+  FollowCamera edge = {.position=camera,.up=true,.loadWest=true};
+  scroll_terrain_window(window,map,&edge,UPDATE_COLUMN);
+  scroll_terrain_window(window,map,&edge,UPDATE_ROW);
+}
+
+/* A transfer replaces one strip, leaving the previous contents visible
+ * at the edge until the camera reaches the next half-tile boundary. */
+void scroll_terrain_window(TerrainWindow *window, const Terrain *map,
+                           const FollowCamera *camera, TerrainUpdate update) {
+  if(update == UPDATE_COLUMN) {
+    upload_column(window,map,incoming_column(camera));
+  } else if(update == UPDATE_ROW) {
+    TerrainRow row;
+    terrain_row(map,camera->position,camera->up,&row);
+    for(unsigned i = 0; i < row.count; i++) {
+      TileRun run = row.runs[i];
+      memcpy(window->tiles+run.destination,row.tiles+run.first,run.count*sizeof *row.tiles);
     }
   }
 }

@@ -1664,9 +1664,13 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   bool rescue = game->event.active && game->event.cursor.event == 22 &&
                 (game->talk.cursor.script == 346 || game->talk.cursor.script == 347);
   if(rescue) camera = (WorldPoint){264,752};
-  for(unsigned y = 0; y < FIELD_HEIGHT; y++)
-    terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
-                     FIELD_WIDTH, &screen[y][0][0]);
+  for(unsigned y = 0; y < FIELD_HEIGHT; y++) {
+    WorldPoint start = {camera.x,camera.y+y};
+    if(game->mapCycle && !game->event.active && !game->returnFrame)
+      window_scanline(&game->mapWindow,&game->background,start,FIELD_WIDTH,&screen[y][0][0]);
+    else
+      terrain_scanline(&game->terrain.map,&game->background,start,FIELD_WIDTH,&screen[y][0][0]);
+  }
   if(game->returnFrame || entering) mosaic_background(screen,16-brightness);
   ActorFrame frame = {0};
   const PlayerMotion *p = &game->field.player;
@@ -1676,8 +1680,9 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   bool cruising = p->flying && !game->field.animating && !game->event.active && !game->returnFrame;
   bool battleReturn = game->returnFrame && !game->returnFromSave;
   unsigned animationTick = game->tick + (entering ? arrival->tick : 0);
+  unsigned artTick = field_art_frame(game)+(entering ? arrival->tick : 0);
   if(!game->field.animating && p->flying) {
-    unsigned clock = game->event.active ? game->tick : flight_art_frame(game)+(entering ? arrival->tick : 0);
+    unsigned clock = game->event.active ? game->tick : artTick;
     lift = 36 - clock/8%2 - battleReturn;
   }
   if(game->boulder.phase != BOULDER_IDLE) {
@@ -1706,12 +1711,12 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   }
   /* Boost flashes on the same frames as the moving shadow. */
   if((cruising || game->returnFrame) && p->flying && p->speed.x == 4 &&
-     (flight_art_frame(game)&1)) {
+     (artTick&1)) {
     FlightAura aura = flight_aura(p->facing,p->stopped);
     draw_pose_flipped(&frame,&game->poses[aura.pose],position.x-camera.x,position.y-camera.y-lift,
                       0,false,FIELD_HEIGHT,aura.mirrorX,aura.mirrorY);
   }
-  bool shadow = p->stopped || (cruising ? animationTick%2 == 0 : animationTick%2 != 0);
+  bool shadow = p->stopped || (cruising ? (artTick&1) : animationTick%2 != 0);
   if(game->field.animating || (p->flying && shadow)) {
     int y = p->position.y-camera.y;
     if(battleReturn) y += 9;
@@ -1731,7 +1736,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     return false;
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
                          animationTick)) return false;
-  if(cruising || game->returnFromSave) {
+  if(cruising || game->returnFromSave || game->mapCycle) {
     /* Object Y denotes the line before the first row of sprite pixels. */
     for(unsigned i = 0; i < frame.count; i++) frame.sprites[i].y++;
     memset(screen[0],0,sizeof screen[0]);

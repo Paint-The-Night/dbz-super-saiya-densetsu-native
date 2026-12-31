@@ -19,7 +19,7 @@ typedef struct {
   uint8_t boulder[6], occupied[WORLD_SLOTS], hoverPhase;
   /* Two three-bit masks per byte. Earlier files have zeroes in this space. */
   uint8_t wishes[SUPPORT_CAPACITY/2];
-  uint8_t bubblesRolls, resumePhase;
+  uint8_t bubblesRolls, resumePhase, mapCycle;
 } FieldExtra;
 _Static_assert(EXTRA+sizeof(FieldExtra) <= MARKER, "field data overlaps save marker");
 
@@ -149,6 +149,7 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
   extra.course = motion->course;
   put_point(extra.speed,motion->speed);
   extra.pose = game->pose;
+  extra.mapCycle = game->mapCycle;
   /* Older saves have zero in this unused byte. Save only the
    * repeating water and hover cycle once controls are unlocked. */
   if(game->returnFromSave)
@@ -339,6 +340,10 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
   game->tick = get(extra.tick,4);
   game->frame = get(extra.frame,4);
   game->pose = extra.pose;
+  if(extra.mapCycle > 32) return false;
+  game->mapCycle = extra.mapCycle;
+  if(game->mapCycle)
+    fill_terrain_window(&game->mapWindow,&game->terrain.map,field->camera.position);
   if(extra.resumePhase) {
     if(extra.resumePhase > 32 || extra.hoverPhase || (field->player.flying && !field->player.stopped))
       return false;
@@ -350,8 +355,8 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
     game->returnFrame = MAP_RETURN_FRAMES + extra.hoverPhase-1;
     game->returnHeld = FACE_NONE;
   }
-  if((field->player.flying || game->returnFromSave) && start.map < MAP_COUNT && !outdoor_schemes[start.map])
-    animate_earth_water(&game->background,flight_art_frame(game));
+  if((field->player.flying || game->returnFromSave || game->mapCycle) && start.map < MAP_COUNT && !outdoor_schemes[start.map])
+    animate_earth_water(&game->background,field_art_frame(game));
   for(unsigned i = 0; i < WALKER_SLOTS; i++) {
     const uint8_t *p = extra.walkers[i];
     WorldObject *walker = &game->objects.walkers[i];
@@ -433,6 +438,7 @@ static bool resume_slot(FieldGame *game) {
   }
   /* The title reload takes 79 black frames before the first scanline
    * of the map fade. Reuse the battle return's map animation. */
+  game->mapCycle = 0;
   game->returnFrame = MAP_RELOAD_FRAMES-SAVE_MAP_BLACK+1;
   game->returnFromSave = true;
   game->returnHeld = FACE_NONE;

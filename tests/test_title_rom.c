@@ -7,6 +7,14 @@
 
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr,"line %d: %s\n",__LINE__,#expr); exit(1); } } while(0)
 
+static Facing movement(unsigned frame) {
+  if(frame >= 1210 && frame < 1226) return FACE_RIGHT;
+  if(frame >= 1240 && frame < 1256) return FACE_UP;
+  if(frame >= 1260 && frame < 1290) return FACE_LEFT;
+  if(frame >= 1290 && frame < 1322) return FACE_DOWN;
+  return FACE_NONE;
+}
+
 static void compare_continue(const uint8_t *rom, size_t size, bool flying, bool boost) {
   Snes *snes = snes_init();
   CHECK(rom && snes && snes_loadRom(snes,rom,size));
@@ -30,11 +38,14 @@ static void compare_continue(const uint8_t *rom, size_t size, bool flying, bool 
   CHECK(offer_continue(&game,&battery) && game.titleMenu.active);
   /* Continue, wrap upward to slot three, inspect its party. The
    * corresponding C inputs follow the visible cartridge updates. */
-  for(unsigned frame = 0; frame <= 1210; frame++) {
+  WorldPoint at = {0};
+  for(unsigned frame = 0; frame <= 1339; frame++) {
+    Facing direction = movement(frame);
     snes_setButtonState(snes,1,3,frame == 320 || frame == 540 || frame == 601);
-    snes_setButtonState(snes,1,7,frame == 580);
-    snes_setButtonState(snes,1,4,frame == 690);
-    snes_setButtonState(snes,1,5,frame == 900 || frame == 930);
+    snes_setButtonState(snes,1,7,frame == 580 || direction == FACE_RIGHT);
+    snes_setButtonState(snes,1,4,frame == 690 || direction == FACE_UP);
+    snes_setButtonState(snes,1,5,frame == 900 || frame == 930 || direction == FACE_DOWN);
+    snes_setButtonState(snes,1,6,direction == FACE_LEFT);
     snes_setButtonState(snes,1,8,frame == 720 || frame == 960);
     snes_runFrame(snes);
     int16_t samples[2*534];
@@ -45,7 +56,24 @@ static void compare_continue(const uint8_t *rom, size_t size, bool flying, bool 
       if(frame == 602 || frame == 721 || frame == 961) key = ok;
       if(frame == 691) key.direction = FACE_UP;
       if(frame == 901 || frame == 931) key.direction = FACE_DOWN;
+      /* The field updates coordinates on the next tick and presents
+       * the new scroll and sprites on the following video frame. */
+      if(frame >= 1212) key.direction = movement(frame-2);
       CHECK(step_field_game(&game,key));
+      if(frame == 1211) {
+        CHECK(game.opening == PLAYING && game.field.player.flying == flying);
+        CHECK(!flying || game.field.player.stopped);
+        CHECK(!flying || game.field.player.speed.x == (boost ? 4 : 2));
+        at = game.field.player.position;
+      }
+      if(frame == 1212) {
+        CHECK(!game.returnFromSave && !game.returnFrame);
+        CHECK(game.field.player.position.x > at.x);
+      }
+    }
+    if(frame == 1221) {
+      CHECK(save_field(&game,&battery,0));
+      CHECK(load_field(&game,&battery,0));
     }
     CHECK(render_field_game(&game,screen));
     snes_setPixels(snes,pixels);
@@ -61,13 +89,6 @@ static void compare_continue(const uint8_t *rom, size_t size, bool flying, bool 
         }
       }
   }
-  CHECK(game.opening == PLAYING && game.field.player.flying == flying);
-  CHECK(!flying || game.field.player.stopped);
-  CHECK(!flying || game.field.player.speed.x == (boost ? 4 : 2));
-  WorldPoint at = game.field.player.position;
-  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_RIGHT}));
-  CHECK(!game.returnFromSave && !game.returnFrame);
-  CHECK(game.field.player.position.x > at.x);
   snes_free(snes);
 }
 
@@ -80,6 +101,6 @@ int main(int argc, char **argv) {
   compare_continue(rom,size,true,false);
   compare_continue(rom,size,true,true);
   free(rom);
-  puts("Matched 669 frames each on foot, in flight and with flight boost after Continue.");
+  puts("Matched 798 frames each on foot, in flight and with flight boost after Continue.");
   return 0;
 }

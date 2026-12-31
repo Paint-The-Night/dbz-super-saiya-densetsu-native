@@ -180,6 +180,7 @@ typedef struct {
   TerrainAssets terrain;
   MapExits exits;
   TerrainArt background;
+  TerrainWindow mapWindow;
   ActorAssets actors;
   FieldSpriteArt sprites;
   FieldAppearance look;
@@ -232,6 +233,9 @@ typedef struct {
   unsigned endingTick;
   unsigned tick, pose, frame, returnFrame;
   bool returnFromSave;
+  /* After a map fade, retain its 32-frame visual cycle independently
+   * of the saved encounter clock. Zero means no fade has run. */
+  uint8_t mapCycle;
   Facing returnHeld;
   struct {
     bool active, narrating;
@@ -243,9 +247,10 @@ typedef struct {
 
 /* During free flight the first eight-tick pose change occurs on
  * tick one. The return from battle restarts the cycle at the fade. */
-static inline unsigned flight_art_frame(const FieldGame *game) {
+static inline unsigned field_art_frame(const FieldGame *game) {
   if(game->returnFrame > MAP_RELOAD_FRAMES) return game->returnFrame-1-MAP_RELOAD_FRAMES;
-  return game->tick+7;
+  if(game->mapCycle) return game->mapCycle-1;
+  return game->tick + (game->field.player.flying ? 7 : 0);
 }
 
 /* Keep the game in place for the entire session. */

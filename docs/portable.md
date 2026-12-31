@@ -38,15 +38,17 @@ also accepts Back to return to the title and Menu to jump to the slot list.
 The choice and the list share one snapshot of the battery.
 
 With DBZ_TEST_ROM configured, the title_equivalence test compares all
-256 by 240 pixels on 669 consecutive frames per route against the emulated
+256 by 240 pixels on 798 consecutive frames per route against the emulated
 cartridge. One save starts on foot near Kame House. Two start in flight
 over the ocean, one at normal speed and one with boost.
 It seeds slot three, skips Nimbus, presses Start at the title and moves
 the arrow to Continue. The comparison starts at the tile map upload,
 wraps from the first slot to the third, opens the party grid and moves
 the cursor to No and back to Yes. It checks the confirmation fade, the
-return to the map and the idle animation, then checks that steering
-right moves the party.
+return to the map, the idle animation and travel in all four directions.
+The C player also quick-saves and reloads during the first right turn
+while the cartridge continues uninterrupted. Movement appears two video
+frames after input, one for the position update and one for display.
 
 `src/field_opening.c` animates separate logo layers,
 projects Raditz with interpolated scale and rotation, and draws messages
@@ -3352,6 +3354,16 @@ Continue faces the player down and stops aerial movement. In the
 cartridge record at offset $BC, bit 0 selects flight, bit 7 draws
 the airborne player, bit 5 indicates a stop and bit 6 selects boost.
 Direct quick-load preserves the saved motion and animation phase.
+
+After Continue, the 32-frame cycle that drives the water, poses, shadow
+and aura continues from the map fade when movement starts. It runs
+independently of the encounter clock. The scrolling background uses
+two adjacent 32 by 32 tile maps. As the camera moves, the field code
+updates one row or column at a time. A strip can briefly show old tiles
+along the bottom edge before the next transfer. Rendering directly from
+the world map would replace them too early. Quick-load refills the window
+from the saved camera position. Scripted camera jumps and map changes
+end this scrolling mode.
 
 ### Menu windows
 
