@@ -322,6 +322,10 @@ continue north to leave. If you already defeated Cui on the surface
 near (592, 1336), you can leave safely. Otherwise he ambushes you
 outside. Escape is available only in the first encounter.
 
+Three chests in the six-star cave are traps. Watch out at (384, 640),
+(384, 896) and (640, 1136). Each explosion can cost the party up to
+50 HP. The chest stays gone when you return.
+
 After finding Cargo, meeting Tsumuri and Maima, rescuing Dende and
 getting the six-star ball, return to your ship on Namek. Land near
 (336, 916) to face Dodoria. You cannot flee this fight. Victory
@@ -863,8 +867,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**771,564 bytes come from source**, including 335 bytes of bank fill.
-The build copies 277,012 bytes from
+**772,901 bytes come from source**, including 335 bytes of bank fill.
+The build copies 275,675 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

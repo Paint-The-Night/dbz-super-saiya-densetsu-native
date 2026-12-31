@@ -89,6 +89,11 @@ int main(void) {
     for(unsigned frame = 0; frame < clip.frames; frame++) audible += clip.pcm[frame] != 0;
     CHECK(audible > 100);
   }
+  render_sound(&clip,0,CUE_FIELD_BURST);
+  CHECK(clip.frames == 192*SOUND_RATE/75);
+  unsigned burst = 0;
+  for(unsigned j = 0; j < 8*SOUND_RATE/60; j++) burst += clip.pcm[j] != 0;
+  CHECK(burst > 1000);
   render_sound(&clip,0,CUE_MACHINE);
   CHECK(clip.frames == 2*SOUND_RATE);
   unsigned motor = 0;

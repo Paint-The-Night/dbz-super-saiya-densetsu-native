@@ -1847,6 +1847,340 @@ endFlight:
 .endscope
 
 
+; Player-facing probe and interaction with buildings, ladders and chests.
+.segment "FIELD_CONTACT"
+.org $03953e
+.a8
+.i16
+.scope Contact
+; The half-open hit box is centered on the probe. Adding the radius
+; before the unsigned comparison rejects either side in one branch.
+.macro insideProbe slot, miss
+    rep #$20
+    lda slot+2,x
+    sec
+    sbc $00
+    clc
+    adc $04
+    cmp $14
+    bcs miss
+    lda slot+4,x
+    sec
+    sbc $02
+    clc
+    adc $06
+    cmp $16
+    bcs miss
+    sep #$20
+.endmacro
+
+talk:
+    lda $01bc
+    lsr
+    bcs @none
+    jsl facingPoint
+    ldx #0
+@resident:
+    lda $1180,x
+    bpl @miss
+    jsl residentBounds
+    insideProbe $1180, @miss
+    phx
+    jsl $03f0a7
+    plx
+    clc
+    rtl
+@miss:
+    sep #$20
+@advance:
+    jsl $008b0e
+    inx
+    cpx #$70
+    bcs @none
+    bra @resident
+@none:
+    sec
+    rtl
+
+.macro playerPoint
+    ldy $01a2
+    sty $00
+    ldy $01a4
+    sty $02
+.endmacro
+
+facingPoint:
+    playerPoint
+    lda $0d59
+    and #3
+    jsr $8000
+    .addr @down, @up, @left, @right
+@down:
+    rep #$20
+    lda $02
+    clc
+    adc #4
+    bra @vertical
+@up:
+    rep #$20
+    lda $02
+    sec
+    sbc #8
+@vertical:
+    sta $02
+    sep #$20
+    rtl
+@left:
+    rep #$20
+    lda $00
+    sec
+    sbc #4
+    bra @horizontal
+@right:
+    rep #$20
+    lda $00
+    clc
+    adc #4
+@horizontal:
+    sta $00
+    sep #$20
+    rtl
+
+residentBounds:
+    phx
+    and #63
+    xba
+    lda #0
+    sta $05
+    sta $15
+    sta $07
+    sta $17
+    xba
+    rep #$20
+    asl
+    tax
+    sep #$20
+    lda $039a28,x
+    sta $04
+    asl
+    sta $14
+    inx
+    lda $039a28,x
+    sta $06
+    asl
+    sta $16
+    plx
+    rtl
+
+; A match returns with carry clear. Scenery takes priority over residents.
+atPlayer:
+    playerPoint
+    jsl bounds
+    ldx #0
+@object:
+    lda $1000,x
+    bpl @outside
+    insideProbe $1000, @outside
+    rtl
+@outside:
+    sep #$20
+@nextObject:
+    jsl $008b0e
+    cpx #$c0
+    bcc @object
+    playerPoint
+    ldx #0
+@person:
+    lda $1180,x
+    bpl @far
+    jsl residentBounds
+    insideProbe $1180, @far
+    rtl
+@far:
+    sep #$20
+@nextPerson:
+    jsl $008b0e
+    inx
+    cpx #$70
+    bcc @person
+    rtl
+
+door:
+    jsl facingPoint
+    lda $01bc
+    lsr
+    bcc scan
+    sec
+    rtl
+scan:
+    ldx #0
+scanNext:
+    lda $1000,x
+    bmi :+
+    jmp .loword(nextObject)
+:   jsl bounds
+    rep #$20
+    lda $1002,x
+    sec
+    sbc $00
+    clc
+    adc $04
+    cmp $14
+    bcs @miss
+    lda $1004,x
+    sec
+    sbc $02
+    clc
+    adc $06
+    cmp $16
+    bcc @hit
+@miss:
+    jmp .loword(nextObject)
+@hit:
+    sep #$20
+    lda $1000,x
+    and #31
+    cmp #25
+    bne @ladder
+    lda $0d59
+    lsr
+    bcc @action
+    jmp .loword(deck21)
+@ladder:
+    cmp #26
+    bne @action
+    jmp .loword(deck20)
+@action:
+    lda $1000,x
+    cmp #$c0
+    bcs @blocked
+    lda $1001,x
+    cmp #160
+    bcs @blocked
+    lda a:$44
+    and #15
+    cmp #8
+    bne @blocked
+    lda $1000,x
+    and #31
+    cmp #10
+    beq @blocked
+    cmp #5
+    bne @enter
+    lda $01a0
+    cmp #11
+    bne @enter
+    lda #44
+    sta $01d8
+    lda #$80
+    sta $1648
+    clc
+    rtl
+@enter:
+    lda #$84
+    jsl $0485a1
+    lda $1001,x
+    sta $01bd
+    lda #1
+    sta $24
+    lda #3
+    sta $25
+    lda #$a1
+    sta $0716
+    lda $1000,x
+    and #63
+    sta $0d87
+@blocked:
+    clc
+    rtl
+repeatScan:
+    jmp .loword(scanNext)
+nextObject:
+    sep #$20
+    jsl $008b0e
+    cpx #192
+    bcc repeatScan
+    sec
+    rtl
+deck21:
+    lda #21
+    bra changeDeck
+deck20:
+    lda #20
+changeDeck:
+    sta $01a0
+    lda #3
+    sta $25
+    stz $24
+    lda #$a1
+    sta $0716
+    rtl
+
+bounds:
+    phx
+    and #63
+    xba
+    lda #0
+    sta $05
+    sta $15
+    sta $07
+    sta $17
+    xba
+    rep #$20
+    asl
+    tax
+    sep #$20
+    lda $039aa8,x
+    sta $04
+    asl
+    sta $14
+    inx
+    lda $039aa8,x
+    sta $06
+    asl
+    sta $16
+    plx
+    rtl
+
+; Search accepts scenery IDs 160–210 within a twelve-pixel radius.
+findSearchObject:
+    jsl facingPoint
+    ldx #0
+@slot:
+    lda $1000,x
+    bpl @advance
+    lda $1001,x
+    cmp #160
+    bcc @advance
+    cmp #211
+    bcs @advance
+    rep #$20
+    lda $1002,x
+    sec
+    sbc $00
+    clc
+    adc #12
+    cmp #24
+    bcs @advance
+    lda $1004,x
+    sec
+    sbc $02
+    clc
+    adc #12
+    cmp #24
+    bcs @advance
+    sep #$20
+    rtl
+@advance:
+    sep #$20
+    jsl $008b0e
+    cpx #192
+    bcc @slot
+    sep #$20
+    sec
+    rtl
+.assert * = $0397c5, error, "field contact length"
+.endscope
 .segment "SHOP_STOCK"
 .org $0397c5
 .a8
@@ -2030,7 +2364,7 @@ findSpeaker:
     ldy $01a4
     sty $0d5c
     jsl stepForward
-    jsl $03953e
+    jsl Contact::talk
     php
     ldy $0d5a
     sty $01a2
@@ -2039,7 +2373,7 @@ findSpeaker:
     plp
     rtl
 @near:
-    jsl $03953e
+    jsl Contact::talk
     rtl
 
 stepForward:
@@ -2248,4 +2582,296 @@ start55:
     jsl $03f7de
     rtl
 .assert * = $039df1, error, "speaker actions length"
+.endscope
+
+; Search shares Talk's story flag interpreter. A missed object search
+; checks the terrain, then the two rooms with hidden rewards.
+.segment "SEARCH_FIELD"
+.org $039fd7
+.a8
+.i16
+.scope SearchField
+    jsl Contact::findSearchObject
+    bcc found
+    jsl terrain
+    bcs @done
+    jsl rooms
+    bcs @done
+    ldy #6
+    jsl $0089ac
+@done:
+    rtl
+found:
+    phx
+    jsl prepare
+    plx
+    txa
+    sta $7e2264
+    lda $1001,x
+    sec
+    sbc #160
+    asl
+    sta a:$00
+    stz a:$01
+    lda #3
+    sta $02
+    rep #$20
+    lda #$a24b
+    clc
+    adc $00
+    sta $00
+    lda [$00]
+    sta $00
+    sep #$20
+    jmp $9b28
+terrain:
+    jsl $018627
+    lda $0d88
+    and #$40
+    bne :+
+    clc
+    rtl
+:   lda $0d88
+    and #63
+    beq :+
+    clc
+    rtl
+:   lda $01a0
+    cmp #12
+    beq @spring
+@heal:
+    ldy #95
+    jsl $0089ac
+    sec
+    rtl
+@spring:
+    jsl $01b61e
+    lda $01a3
+    cmp #7
+    bne @west
+    lda #16
+    jsl Counters::flagMask
+    lda $0170,x
+    and $11
+    bne @heal
+    lda #$e0
+    sta $2132
+    lda #31
+    jmp .loword(startEvent)
+@west:
+    lda #$e0
+    sta $2132
+    lda #32
+    jmp .loword(startEvent)
+rooms:
+    lda $01a1
+    bmi :+
+@miss:
+    clc
+    rtl
+:   lda $01bd
+    cmp #40
+    bne :+
+    jmp .loword(cargo)
+:   cmp #59
+    bne @miss
+    jmp .loword(credits)
+cargo:
+    lda $0d59
+    lsr
+    bcc @miss
+    lda $01a2
+    cmp #104
+    bcc @miss
+    cmp #112
+    bcc @right
+    cmp #128
+    bcs @miss
+    lda $0d59
+    cmp #1
+    bne @miss
+    lda $01a4
+    cmp #100
+    bcc @test
+@miss:
+    clc
+    rtl
+@right:
+    lda $0d59
+    cmp #3
+    bne @miss
+    lda $01a4
+    cmp #84
+    bcc @miss
+    cmp #100
+    bcs @miss
+@test:
+    lda #3
+    jsl Counters::flagMask
+    lda $0170,x
+    and $11
+    bne @miss
+    lda #19
+startEvent:
+    sta $01d8
+    lda #$80
+    sta $1648
+    sec
+    rtl
+credits:
+    lda $01a2
+    bpl @miss
+    lda $0d88
+    cmp #$41
+    bne @miss
+    lda #22
+    jsl Counters::flagMask
+    lda $0170,x
+    and $11
+    bne @miss
+    jsl $01b61e
+    lda #30
+    jmp .loword(startEvent)
+@miss:
+    clc
+    rtl
+
+prepare:
+    lda #0
+    xba
+    lda $1001,x
+    sec
+    sbc #160
+    asl
+    tax
+    jmp (.loword(rewards),x)
+    rtl
+rewards:
+    .addr hp50,damage,empty,damage,empty,hp50,empty,shenron
+    .addr damage,emptyJar,yajirobe,loseCard,damage,shenron,blank,blank
+    .addr blank,blank,blank,blank,blank,blank,blank,blank
+    .addr redraw,attack,flight,kai,flight,recovery,noGift,noGift
+    .addr shenron,hpFull,fortyCredits,trap,empty,recovery,trap,grandpa
+    .addr goku,trap,technique,recovery,trap,scouter,flight,grandpa
+    .addr trap,piccolo,elder
+hp50:
+    lda #1
+    jmp .loword(Counters::card)
+damage:
+    sep #$20
+    lda #0
+    xba
+    lda a:$2f
+    and #7
+    tax
+    lda f:tens,x
+    ora #$80
+    sta $1610
+    lda #$80
+    sta $1611
+    lda #$ff
+    sta $1612
+    sta $1613
+    lda f:amounts,x
+    sta $1651
+    lda #0
+    sta $1652
+    rtl
+tens:
+    .byte 1,1,1,2,2,3,4,5
+amounts:
+    .byte 10,10,10,20,20,30,40,50
+empty:
+    rtl
+recovery:
+    lda #8
+    jmp .loword(Counters::card)
+emptyJar:
+    rtl
+yajirobe:
+    lda #18
+    jmp .loword(Counters::card)
+
+; The first unprotected card is taken. If all are protected, flag 14
+; selects the empty response instead.
+loseCard:
+    ldx #0
+    txa
+    xba
+    lda $01b2
+    asl
+    tay
+    sty $10
+@scan:
+    lda $0101,x
+    and #4
+    beq @select
+    inx
+    inx
+    cpx $10
+    bcc @scan
+    lda #14
+    jsl Counters::flagMask
+    lda $0170,x
+    ora $11
+    sta $0170,x
+    rtl
+@select:
+    txa
+    sta $7e2262
+    lda $0100,x
+    jmp .loword(Counters::card)
+shenron:
+    lda #14
+    jmp .loword(Counters::card)
+blank:
+    rtl
+redraw:
+    lda #13
+    jmp .loword(Counters::card)
+attack:
+    lda #10
+    jmp .loword(Counters::card)
+flight:
+    lda #22
+    jmp .loword(Counters::card)
+kai:
+    lda #5
+    jmp .loword(Counters::card)
+noGift:
+    rtl
+hpFull:
+    lda #0
+    jmp .loword(Counters::card)
+fortyCredits:
+    lda #$84
+    sta $1610
+    lda #$80
+    sta $1611
+    lda #$ff
+    sta $1612
+    lda #40
+    sta $0d53
+    rtl
+trap:
+    jmp .loword(damage)
+grandpa:
+    lda #7
+    jmp .loword(Counters::card)
+goku:
+    lda #28
+    jmp .loword(Counters::card)
+technique:
+    lda #12
+    jmp .loword(Counters::card)
+scouter:
+    lda #17
+    jmp .loword(Counters::card)
+piccolo:
+    lda #29
+    jmp .loword(Counters::card)
+elder:
+    lda #6
+    jmp .loword(Counters::card)
+.assert * = $03a24b, error, "search length"
 .endscope

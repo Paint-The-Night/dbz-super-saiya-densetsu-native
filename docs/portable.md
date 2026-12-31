@@ -1487,6 +1487,16 @@ for 128 ticks, then script 300 displays the amount. Event 70 applies
 that same amount and calls script 294 for each fallen hero. The player
 restarts on defeat. Flag 6 prevents a second hit on a repeat search.
 
+Six Namek chest placements use event 71. Map 10 has objects 195, 198
+and 201. Maps 12 and 26 share object 204, and map 15 has object 208.
+Script 61 passes the selected slot and a single damage roll to the event.
+The burst plays field cue 14 every eight ticks for 128 ticks. The mix
+approximates the original slide and noise. The chest disappears before
+script 295 reports the damage. Event 70 then applies that roll (10–50 HP)
+to the party. The tests load each map beside its chest and check the
+animation, sound count and damage, including a fallen companion, defeat
+and returning to a spent trap.
+
 The stream contains 1,389 commands, including 177 dialogue calls.
 Every command has a named operation. The tests reject any generic `STORY_SCENE`
 request in Rev 1. A host still has to play each cue and handle audio,
@@ -1849,6 +1859,11 @@ two saved destinations, both camera reset settings and both indoor states.
 Event 77 uses `choose_story_room`. On the left it saves the room number
 and ends the event with a transition into building 127. On the right it
 moves the player down two pixels and clears flag 23 before testing it.
+The field player starts this event on surface 45 in room 63. The left
+door leads to the medical machine in room 55. The right door displays
+script 342 (door out of order). Rev 1 blocks normal entry to type 10
+buildings at $03:96EF. The route test checks that restriction at building
+133 on map 24, then loads the interior directly to exercise both doors.
 
 Event 23 refreshes characters inside a building. Event 18 refreshes
 outdoor characters and reloads the eight sprite palettes. Call
@@ -3971,9 +3986,8 @@ The standalone route checks exits on foot after movement. The tests
 place the player on each approach and walk into map 2 and back using
 directional input. They reposition the player beside the chests to
 check the three rewards and revisit them after reloading the map.
-The full bag prompt is provisional. The search at (692, 720) still
-lacks the event 74 sequence in the player, and cave battles still
-use the sky background.
+The full bag prompt is provisional. The search at (692, 720) runs
+event 74. Cave battles still use the sky background.
 
 Exit tables are selected before the story-dependent map variant. The
 five opening shapes and the first-match rule are in `src/engine/world.c`.

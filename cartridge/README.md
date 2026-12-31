@@ -254,6 +254,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:903D–90A5 | 01903D–0190A5 | 105 | Fighter cycle selections |
 | $03:90A6–9157 | 0190A6–019157 | 178 | techniques.s, resolve hero and enemy orders and mark group attacks |
 | $03:92AF–92C9 | 0192AF–0192C9 | 27 | Scenery change flags |
+| $03:953E–97C4 | 01953E–0197C4 | 647 | text.s, talk range, collisions, door and ladder contact, search radius |
 | $03:97C5–982E | 0197C5–01982E | 106 | text.s, merchant lookup, stock copy and card attributes |
 | $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |
 | $03:9A28–9AA7 | 019A28–019AA7 | 128 | Walker collision bounds |
@@ -261,6 +262,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:9AE8–9C21 | 019AE8–019C21 | 314 | text.s, speaker selection, story flag rules and counter reach |
 | $03:9C22–9DF0 | 019C22–019DF0 | 463 | text.s, 96 speaker actions, gift setup, inventory and party checks |
 | $03:9DF1–9FD6 | 019DF1–019FD6 | 486 | Speaker pointers and 39 reply trees |
+| $03:9FD7–A24A | 019FD7–01A24A | 628 | text.s, search dialogue, rewards and traps |
 | $03:A24B–A3A7 | 01A24B–01A3A7 | 349 | Search pointers and 28 reply trees |
 | $03:AA92–AB4C | 01AA92–01AB4C | 187 | card_offer.s, cursor movement and tile offset |
 | $03:B45D–B47B | 01B45D–01B47B | 31 | chapters.s, story scene request |
@@ -271,6 +273,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:BE89–BEB7 | 01BE89–01BEB7 | 47 | field_events.s, view capture, removal, window and flag helpers |
 | $03:BEB8–BF57 | 01BEB8–01BF57 | 160 | field_events.s, track the last three switches and unlock the hidden passage |
 | $03:CA2D–CAE1 | 01CA2D–01CAE1 | 181 | field_events.s, select the Flight landing map, position and camera |
+| $03:CDE7–CE24 | 01CDE7–01CE24 | 62 | field_events.s, ship door choice and room transition |
 | $03:CF71–CF8B | 01CF71–01CF8B | 27 | field_events.s, resume the parent event |
 | $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |

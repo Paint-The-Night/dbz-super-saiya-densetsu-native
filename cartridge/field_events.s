@@ -1499,3 +1499,38 @@ suspend:
     rtl
 .assert * = $03fe2a, error, "Suspend event size changed"
 .endscope
+
+; Room 63 has a working door on the left and a broken one on the right.
+.segment "ROOM_FORK"
+.org $03cde7
+.a8
+.i16
+.scope RoomFork
+    lda $01a2
+    bmi broken
+    lda $0181
+    ora #1
+    sta $0181
+    lda $01bd
+    sta $0182
+    lda #127
+    sta $01bd
+    lda #$a1
+    sta $0716
+    stz $24
+    lda #3
+    sta $25
+    stz $1648
+    stz $01d9
+    lda #12
+    sta $0d87
+    rtl
+broken:
+    lda $0172
+    and #$7f
+    sta $0172
+    inc $01a4
+    inc $01a4
+    rtl
+.assert * = $03ce25, error, "ship doors length"
+.endscope

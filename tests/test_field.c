@@ -3105,6 +3105,113 @@ static void test_cave_impostor(void) {
   CHECK(game.objects.map == 2 && !game.objects.walkers[0].occupied);
 }
 
+static void test_exploding_chests(void) {
+  static const unsigned traps[][2] = {
+    {10,195},{10,198},{10,201},{12,204},{26,204},{15,208}
+  };
+  static FieldGame game;
+  static FieldScreen screen;
+  const FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  const FieldControls idle = {.direction=FACE_NONE};
+  for(unsigned n = 0; n < sizeof traps / sizeof *traps; n++) {
+    unsigned map = traps[n][0], id = traps[n][1];
+    WorldPoint at = scenery_records[id].position;
+    at.y += 16;
+    CHECK(start_field_game(&game));
+    CHECK(select_field_appearance(&game.look,map,-1,NULL,false));
+    CHECK(load_saved_map(&game,(Arrival){map,at,FACE_UP}));
+    Hero *heroes = game.battle.party.heroes;
+    heroes[0].type = F_GOHAN66;
+    heroes[0].path = PATH_GOHAN;
+    heroes[0].hp = n == 2 ? 6 : 100;
+    heroes[1].hp = n == 1 ? 6 : 100;
+    CHECK(step_field_game(&game,confirm));
+    CHECK(game.talk.visible && game.talk.cursor.script == 61);
+    unsigned amount = game.talk.quantity;
+    CHECK(amount >= 10 && amount <= 50);
+    CHECK(step_field_game(&game,confirm) && !game.talk.visible && game.event.active);
+    CHECK(game.event.cursor.event == 71 && game.event.amount == amount);
+    unsigned slot = game.event.object;
+    WorldObject *object = &game.objects.objects[slot];
+    CHECK(object->id == id && object->occupied && object->kind == 16);
+    CHECK(step_field_game(&game,idle) && game.event.burst.active);
+    unsigned sounds = 0;
+    for(unsigned tick = 0; tick < 128; tick++) {
+      CHECK(game.event.burst.elapsed == tick && object->occupied);
+      CHECK(step_field_game(&game,idle) && render_field_game(&game,screen));
+      if(game.soundCue == CUE_FIELD_BURST) sounds++;
+    }
+    CHECK(sounds == 16 && !object->occupied && !game.event.burst.active);
+    CHECK(step_field_game(&game,idle) && game.talk.visible && game.talk.cursor.script == 295);
+    CHECK(render_field_game(&game,screen));
+    CHECK(heroes[0].hp == (n == 2 ? 6 : 100));
+    CHECK(step_field_game(&game,confirm));
+    for(unsigned i = 0; i < 5 && !game.event.damage.active; i++) CHECK(step_field_game(&game,idle));
+    CHECK(game.event.damage.active);
+    CHECK(heroes[0].hp == (n == 2 ? 0 : 100-amount));
+    CHECK(heroes[1].hp == (n == 1 ? 0 : 100-amount));
+    unsigned names = 0;
+    for(unsigned i = 0; i < 20 && game.event.active; i++) {
+      if(game.talk.visible) {
+        CHECK(game.talk.cursor.script == 294 && render_field_game(&game,screen));
+        names++;
+      }
+      CHECK(step_field_game(&game,game.talk.visible ? confirm : idle));
+    }
+    CHECK(names == (n == 1 || n == 2) && !game.event.active);
+    if(n == 2) {
+      CHECK(game.objects.map == 0);
+      continue;
+    }
+    CHECK(load_saved_map(&game,(Arrival){map,at,FACE_UP}));
+    CHECK(!game.objects.objects[slot].occupied);
+    CHECK(step_field_game(&game,confirm) && !game.event.active && heroes[0].hp == 100-amount);
+  }
+}
+
+static void test_ship_doors(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  for(unsigned right = 0; right < 2; right++) {
+    CHECK(start_field_game(&game));
+    /* Type 10 rejects ordinary entry. Exercise the indoor script
+     * without making the ship accessible from the overworld. */
+    Arrival door;
+    CHECK(building_return(&door,133));
+    door.facing = FACE_UP;
+    CHECK(load_saved_map(&game,door));
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+    CHECK(game.building < 0);
+    CHECK(start_field_game(&game));
+    Arrival room;
+    CHECK(building_arrival(&room,133,FACE_UP,false) && room.map == 63);
+    CHECK(load_arrival(&game.terrain,&game.field,&game.exits,room,0));
+    CHECK(load_room_art(&game.background,room.map));
+    CHECK(load_room_objects(&game.objects,133,game.flags));
+    game.building = 133;
+    game.flags[2] = 128;
+    game.field.player.position = (WorldPoint){right ? 184 : 72,88};
+    for(unsigned i = 0; i < 16 && !game.event.active; i++)
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}));
+    CHECK(game.event.active && game.event.cursor.event == 77);
+    unsigned y = game.field.player.position.y;
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+    if(!right) {
+      CHECK(!game.event.active && game.building == 127 && game.objects.map == 55);
+      CHECK(game.flags[18] == 133 && (game.flags[17]&1));
+    } else {
+      CHECK(game.field.player.position.y == y+2 && !(game.flags[2]&128));
+      for(unsigned i = 0; i < 6 && !game.talk.visible; i++)
+        CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+      CHECK(game.talk.visible && game.talk.cursor.script == 342);
+      CHECK(render_field_game(&game,screen));
+      for(unsigned i = 0; i < 8 && game.event.active; i++)
+        CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+      CHECK(!game.event.active && game.building == 133);
+    }
+  }
+}
+
 static void test_cave_trap(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -7516,6 +7623,8 @@ int main(void) {
   test_load_menu();
   test_field_saves();
   test_cave_player();
+  test_ship_doors();
+  test_exploding_chests();
   test_cave_trap();
   test_cave_impostor();
   test_popo_rescue();

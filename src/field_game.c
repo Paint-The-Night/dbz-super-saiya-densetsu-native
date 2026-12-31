@@ -170,7 +170,7 @@ static bool show_page(FieldGame *game) {
       talk->visible = false;
       return true;
     }
-    if(result.effect == ACTION_EVENT && result.event == 74 && talk->searched) {
+    if(result.effect == ACTION_EVENT && talk->searched && (result.event == 71 || result.event == 74)) {
       if(!start_event(game, result.event)) return false;
       game->event.amount = talk->quantity;
       game->event.object = talk->searched-game->objects.objects;
@@ -687,6 +687,7 @@ static bool step_field_event(FieldGame *game) {
   if(event->burst.active) {
     tick_burst(&event->burst, &event->cast, &game->objects, game->tick++,
                game->look.playerKind, event->cursor.variant);
+    if(event->burst.sound) game->soundCue = event->burst.sound;
     return true;
   }
   if(event->damage.active) {
@@ -776,6 +777,15 @@ static bool step_field_event(FieldGame *game) {
         return false;
       event->active = !event->cursor.ended;
       return arrive(game, room, cue.value);
+    }
+    case STORY_ROOM_FORK: {
+      DialogueState view = {.building=game->building};
+      if(!choose_story_room(&view,&event->cursor,&game->field.player.position,game->flags,cue))
+        return false;
+      if(!event->cursor.ended) return true;
+      event->active = false;
+      Arrival room;
+      return building_arrival(&room,view.building,FACE_UP,true) && arrive(game,room,view.building);
     }
     case STORY_ASCEND_TO_ROOM: {
       DialogueState view = {0};
@@ -1211,7 +1221,7 @@ static bool step_field_event(FieldGame *game) {
     case STORY_SELECT_FLAGS: case STORY_MERGE_FLAGS:
     case STORY_SET_FLAG: case STORY_CLEAR_FLAG: case STORY_INSERT: case STORY_FIXED_BATTLE:
       return true; /* Applied by step_story. */
-    case STORY_FIELD_BURST: case STORY_TRAINING_BURST:
+    case STORY_FIELD_BURST: case STORY_OBJECT_BURST: case STORY_TRAINING_BURST:
       return begin_burst(&event->burst, cue.op, &event->cast, &game->objects, event->object);
     case STORY_OFFER_CARD:
       *talk = (ConversationView){.visible=true,.prompt=RESCUE_CARD,.held=FACE_NONE};
@@ -2938,8 +2948,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   }
   if(map == 11 && update.step.contact.kind == CONTACT_EVENT && update.step.contact.target == 44)
     return start_event(game, 44);
-  if(update.step.ground.event == 27 && held != FACE_NONE)
-    return start_event(game, 27);
+  if(held != FACE_NONE && (update.step.ground.event == 27 || update.step.ground.event == 77))
+    return start_event(game,update.step.ground.event);
   if(game->building == 158 && update.step.ground.event == 69 && held != FACE_NONE)
     return start_event(game, 69);
   if(ship_deck(game->building) && update.step.contact.kind == CONTACT_MAP) {
