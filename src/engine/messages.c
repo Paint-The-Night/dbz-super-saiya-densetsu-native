@@ -4,9 +4,6 @@
 #include "messages.inc"
 #include "message_glyphs.inc"
 
-/* Windows 8 and 9 for dialogue banks 2 and 3. */
-const DialogueWindow dialogue_windows[2] = {{2,18,28,12}, {2,21,28,8}};
-
 #define BANK(list) {list, sizeof list / sizeof *list}
 const MessageBank message_banks[TEXT_BANKS] = {
   BANK(bank0), BANK(bank1), BANK(bank2), BANK(bank3),

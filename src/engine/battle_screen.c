@@ -512,9 +512,9 @@ unsigned status_neighbor(unsigned slot, bool vertical, bool backwards) {
   return row*3+column;
 }
 
-void status_grid_frame(TextPage *page) {
+void status_grid_frame(TextPage *page, bool inBattle) {
   for(unsigned y = 27; y < TEXT_ROWS; y++)
-    for(unsigned x = 0; x < TEXT_COLUMNS; x++) page->tiles[y][x] = 0x3d40;
+    for(unsigned x = 0; x < TEXT_COLUMNS; x++) page->tiles[y][x] = inBattle ? 0x3d40 : 0x2400;
   for(unsigned y = 10; y <= 18; y += 8)
     for(unsigned x = 3; x < 29; x++) page->tiles[y][x] = 0x2525;
   for(unsigned y = 3; y < 26; y++)
@@ -522,8 +522,9 @@ void status_grid_frame(TextPage *page) {
   for(unsigned y = 3; y <= 19; y += 8) status_header(page,y);
 }
 
-bool party_status_tiles(TextPage *page, const Hero heroes[ALLY_SLOTS]) {
-  status_grid_frame(page);
+bool party_status_tiles(TextPage *page, const StatusParty *party) {
+  status_grid_frame(page,party->battle != NULL);
+  const Hero *heroes = party->heroes;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     unsigned x = 6+8*(i%3), y = 3+8*(i/3);
     const Hero *hero = &heroes[i];
@@ -556,33 +557,34 @@ unsigned portrait_origin(unsigned slot) {
 const uint8_t portrait_palettes[PORTRAIT_SLOTS] = {6,6,7,6,6,6,6,6,7,7,7,7,7,6,6,5};
 
 static bool changed_body(const Encounter *fight, unsigned slot) {
-  return fight->bodyChange.active && fight->bodyChange.ally == slot;
+  return fight && fight->bodyChange.active && fight->bodyChange.ally == slot;
 }
 
-unsigned status_palette(const Encounter *fight, unsigned slot) {
-  unsigned path = fight->heroes[slot].path;
-  return portrait_palettes[fight->marked[slot] || changed_body(fight,slot) ? 15 : path];
+unsigned status_palette(const StatusParty *party, unsigned slot) {
+  unsigned path = party->heroes[slot].path;
+  bool marked = party->battle && party->battle->marked[slot];
+  return portrait_palettes[marked || changed_body(party->battle,slot) ? 15 : path];
 }
 
 /* $01:B179 temporarily selects list $65 while printing the technique names.
  * The original school stays with the ally, and Ki costs use the current body. */
-const MoveList *status_moves(const Encounter *fight, unsigned slot) {
-  return &fight->rules.moves[changed_body(fight,slot) ? F_PICCOLO101 : fight->heroes[slot].type];
+const MoveList *status_moves(const StatusParty *party, unsigned slot) {
+  return &party->rules.moves[changed_body(party->battle,slot) ? F_PICCOLO101 : party->heroes[slot].type];
 }
 
 /* $01:A808 prints total XP and XP remaining as seven fixed digits. */
-bool fighter_status_tiles(TextPage *page, const Encounter *fight, unsigned slot, unsigned selected) {
+bool fighter_status_tiles(TextPage *page, const StatusParty *party, unsigned slot, unsigned selected) {
   if(slot >= ALLY_SLOTS) return false;
-  const Hero *hero = &fight->heroes[slot];
-  const GrowthPath *growth = fight->rules.growth;
-  const MoveList *moves = status_moves(fight,slot);
-  unsigned ownerType = changed_body(fight,slot) ? fight->bodyChange.originalAlly : hero->type;
-  unsigned school = fight->rules.catalog->types[ownerType].school;
+  const Hero *hero = &party->heroes[slot];
+  const GrowthPath *growth = party->rules.growth;
+  const MoveList *moves = status_moves(party,slot);
+  unsigned ownerType = changed_body(party->battle,slot) ? party->battle->bodyChange.originalAlly : hero->type;
+  unsigned school = party->rules.catalog->types[ownerType].school;
   if(!hero->active || hero->path >= GROWTH_PATHS || school >= 8) return false;
   status_header(page,3);
   if(hero_available(hero) && !status_values(page,6,3,hero)) return false;
-  if(fight->heroStatus[slot].active) page->tiles[3][11] = 0x2130;
-  if(fight->powerCards[slot].card) page->tiles[3][12] = 0x2132;
+  if(party->battle && party->battle->heroStatus[slot].active) page->tiles[3][11] = 0x2130;
+  if(party->battle && party->battle->powerCards[slot].card) page->tiles[3][12] = 0x2132;
   portrait_space(page,6,22);
   if(!status_text(page,3,12,status_labels[0]) || !status_text(page,3,16,status_labels[1]) ||
      !status_text(page,16,10,status_labels[2]) || !status_text(page,19,5,status_labels[3])) return false;
@@ -609,7 +611,7 @@ bool fighter_status_tiles(TextPage *page, const Encounter *fight, unsigned slot,
   const SuitSymbol *symbol = &suit_symbols[school];
   for(unsigned j = 0; j < 4; j++)
     page->tiles[26+j/2][7+j%2] = 0x2000 | symbol->palette<<10 | symbol->tiles[j];
-  const MoveList *body = &fight->rules.moves[hero->type];
+  const MoveList *body = &party->rules.moves[hero->type];
   unsigned costIndex = technique_index(body,selected);
   status_digits(page,26,10,costIndex ? body->entries[costIndex].kiCost : 0,3);
   /* $03:86F3 maps a zero technique to たたかえません. */

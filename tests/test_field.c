@@ -148,7 +148,7 @@ static void test_field_training(void) {
     CHECK(heroes[0].type == 1 && !heroes[1].active);
     if(!low) {
       for(unsigned i = 0; i < KI_EXERCISE_FRAMES; i++)
-        CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.interact=i%6==0}));
+        CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.interact=i%12==0,.autoFight=i%12==6}));
       CHECK(game.talk.exercise.stage == KI_GAINED && game.talk.exercise.presses == 50);
     } else CHECK(game.talk.exercise.stage == KI_TOO_LOW);
     CHECK(render_field_game(&game, screen));
@@ -3222,6 +3222,46 @@ static void test_flight_card(void) {
   game.inventory = (SupportInventory){.count=1,.cards={{CARD_FLIGHT,CARD_FIELD}}};
   CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
   CHECK(game.bag.mode == BAG_BROWSE && !game.event.active && game.inventory.count == 1);
+}
+
+static void test_field_stats(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  FieldControls stats = {.direction=FACE_NONE,.autoFight=true};
+  FieldControls ok = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  FieldControls down = {.direction=FACE_DOWN};
+  CHECK(start_field_game(&game));
+  FieldBattle *b = &game.battle;
+  BattlePrompt *p = &b->prompt;
+  FieldParty party = b->party;
+  WorldPoint start = game.field.player.position;
+  unsigned tick = game.tick;
+  /* Out-of-battle pages must ignore the previous encounter. */
+  b->encounter.heroStatus[0].active = true;
+  CHECK(step_field_game(&game,stats) && p->step == VIEW_STATS);
+  CHECK(render_field_game(&game,screen));
+  CHECK(!save_field(&game,&battery,0));
+  CHECK(step_field_game(&game,down) && p->cursor == 3);
+  CHECK(step_field_game(&game,down) && p->cursor == 3);
+  CHECK(step_field_game(&game,ok) && p->step == VIEW_STATS);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}) && !p->cursor);
+  CHECK(step_field_game(&game,ok) && p->step == FIGHTER_STATS);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,down) && p->cursor == 1);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && p->step == VIEW_STATS);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_RIGHT}) && p->cursor == 1);
+  CHECK(step_field_game(&game,ok) && p->actor == 1);
+  CHECK(render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && p->step == VIEW_STATS && p->cursor == 1);
+  CHECK(step_field_game(&game,back) && !p->step);
+  CHECK(step_field_game(&game,stats) && step_field_game(&game,ok) && step_field_game(&game,ok));
+  CHECK(!p->step && step_field_game(&game,stats) && step_field_game(&game,stats) && !p->step);
+  CHECK(game.field.player.position.x == start.x && game.field.player.position.y == start.y);
+  CHECK(game.tick == tick && !memcmp(&party,&b->party,sizeof party));
+  CHECK(save_field(&game,&battery,0));
 }
 
 static void test_battle_settings(void) {
@@ -6888,6 +6928,7 @@ int main(void) {
   test_frog_card();
   test_radar_menu();
   test_flight_card();
+  test_field_stats();
   test_battle_settings();
   test_scouter_menu();
   test_bubbles_menu();

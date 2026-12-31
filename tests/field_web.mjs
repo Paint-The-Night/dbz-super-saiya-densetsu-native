@@ -88,6 +88,18 @@ for(let i = 0; i < 25 && api.field_location() === 1; i++) {
   step(0, 16);
 }
 assert.equal(api.field_location(), 0);
+// The field shortcut freezes movement while the two status pages are open.
+assert.ok(api.field_start());
+step(0,256);
+assert.equal(api.field_save(0),0);
+assert.ok(api.field_draw());
+step(0,16);
+step(2);
+assert.ok(api.field_draw());
+step(0,32);
+assert.equal(api.field_save(0),0);
+step(0,32);
+assert.ok(api.field_save(0));
 // Reopen the same file after restarting the player. Corrupt each copy
 // separately to exercise fallback and rejection without losing the game.
 assert.ok(api.field_start());

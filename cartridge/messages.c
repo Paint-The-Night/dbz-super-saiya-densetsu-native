@@ -52,13 +52,24 @@ bool pack_messages(Section out[MESSAGE_SECTIONS]) {
   }
   out[0] = (Section){0x30000, sizeof dialogue, dialogue};
   out[1] = (Section){0x38f16, sizeof menus, menus};
-  static uint8_t boxes[8];
-  for(unsigned i = 0; i < 2; i++) {
-    DialogueWindow box = dialogue_windows[i];
-    boxes[4*i] = box.width;
-    boxes[4*i+1] = box.height;
-    word(boxes+4*i+2, 64*box.top+2*box.left);
+  static uint8_t windows[4*MENU_WINDOWS], layouts[2*MENU_LAYOUTS+0x77];
+  for(unsigned i = 0; i < MENU_WINDOWS; i++) {
+    const MenuWindow *w = &menu_windows[i];
+    windows[4*i] = w->width;
+    windows[4*i+1] = w->height | (w->variable ? 128 : 0);
+    word(windows+4*i+2,2*(TEXT_COLUMNS*w->y+w->x));
   }
-  out[2] = (Section){0x16112, sizeof boxes, boxes};
+  unsigned layoutSize = 2*MENU_LAYOUTS;
+  for(unsigned i = 0; i < MENU_LAYOUTS; i++) {
+    const MenuLayout *group = &menu_layouts[i];
+    if(group->count > sizeof group->windows || layoutSize+1+group->count > sizeof layouts) return false;
+    word(layouts+2*i,0xe322+layoutSize);
+    layouts[layoutSize++] = group->count;
+    memcpy(layouts+layoutSize,group->windows,group->count);
+    layoutSize += group->count;
+  }
+  if(layoutSize != sizeof layouts) return false;
+  out[2] = (Section){0x160f2, sizeof windows, windows};
+  out[3] = (Section){0x16322, sizeof layouts, layouts};
   return pos == menuStart;
 }

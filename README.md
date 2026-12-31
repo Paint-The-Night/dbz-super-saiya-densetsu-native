@@ -57,7 +57,7 @@ build-field/dbz-field
 | F | Take off or land on clear ground, or hold at the main battle menu to inspect enemies |
 | Shift | Speed up during flight |
 | X or Backspace | Stop flying, leave a room or undo a pending hero selection |
-| A | Assign the whole round automatically before choosing a hero |
+| A | Open or close Stats on the field, or assign the whole round automatically before choosing a hero in battle |
 | R | Attempt to escape before choosing a hero |
 | 1, 2, 3 | Select a Linux save slot (default 1) |
 | F5 | Save outdoors, replacing the selected Linux slot |
@@ -70,6 +70,12 @@ Save or Load. On Linux, the window title reports the result. Linux stores
 the three slots in `Paint-The-Night/dbz-field/field-v1.sav` under the SDL
 preferences directory (normally `~/.local/share`). These are standalone
 player saves. Keep them separate from emulator battery files.
+
+On the map, press A or tap Stats to inspect the party without starting a
+battle. Use the arrows to select a fighter and press Z for details.
+Up and Down show the Ki cost for each technique. X returns to the grid.
+Press A again to resume play. This shortcut opens the original status
+pages directly. The full field command menu is still being reconstructed.
 
 Press Z to skip the cloud flight, start at the title screen and advance
 each of the three opening pages. Leave the title idle for about 8.5 seconds
@@ -785,7 +791,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**748,005 bytes come from source.** The build copies 300,571 bytes from
+**749,655 bytes come from source.** The build copies 298,921 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

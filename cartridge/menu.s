@@ -1,0 +1,578 @@
+; Shared menu frames and the stack of open layouts.
+; See draw_menu_layout and draw_window in engine/text.c.
+.scope Menu
+.a8
+.i16
+layout = $0d5f
+state = $0d60
+choice = $0d62
+page = $0d66
+step = $0d68
+depth = $0d7d
+windows = $7e4800
+text = $7e3000
+portraits = $7e4000
+queue = $0800
+itemCount = $01b2
+partySize = $01bb
+
+.segment "FIELD_MENU"
+.org $0188eb
+inputSound:
+    lda $47
+    bmi confirm
+    lda $48
+    bpl silent
+    lda a:$61
+    lsr
+    bcc cancel
+    lda #2
+    bra play
+cancel:
+    lda #3
+    bra play
+confirm:
+    lda #2
+play:
+    jsl $0485b6
+silent:
+    rtl
+
+fieldChoice:
+    stz $110b
+    lda $47
+    asl
+    bcc close
+    jsl $01ba01
+    lda $01bc
+    and #15
+    cmp #1
+    beq limited
+    lda #0
+    xba
+    lda choice
+    tax
+    lda f:choices,x
+    bmi changePage
+    cmp #2
+    beq cards
+open:
+    jsl pushGroup
+    rtl
+cards:
+    jsl hasCards
+    lda #2
+    bcs open
+    rtl
+changePage:
+    lda #1
+    sta state
+    sta layout
+    lda #7
+    sta page
+    rtl
+close:
+    jsl clearText
+    jsl sendText
+    stz layout
+    stz state
+    stz page
+    stz step
+    stz $0d69
+    stz choice
+    stz $0d63
+    stz $0d6a
+    lda #1
+    sta $26
+    rtl
+limited:
+    lda choice
+    beq checkAction
+    cmp #1
+    bne last
+    jsl hasCards
+    bcc blocked
+    lda #2
+    bra openLimited
+last:
+    lda #3
+openLimited:
+    jsl pushGroup
+blocked:
+    rtl
+checkAction:
+    jsl available
+    bcc refuse
+    lda #$80
+    jsl $0485b6
+    lda #5
+    sta layout
+    lda #1
+    sta state
+    rtl
+refuse:
+    lda #11
+    jsl $0485b6
+    rtl
+hasCards:
+    lda itemCount
+    bne stocked
+    lda #37
+    jsl pushGroup
+    clc
+    rtl
+stocked:
+    sec
+    rtl
+choices:
+    .byte 0,1,$80,2,3
+available:
+    lda $0d88
+    bne :+
+    jsl $0395fc
+    rtl
+:   clc
+    rtl
+.assert * = $0189c7, error, "field menu size changed"
+
+.segment "WINDOWS"
+.org $01b55a
+width = $00
+height = $01
+dest = $02
+column = $10
+row = $11
+transparent = $07b4
+
+.macro tile id
+    rep #$20
+    .a16
+    lda #id
+    sta text,x
+    .a8
+.endmacro
+.macro nextColumn
+    inx
+    inx
+    sep #$20
+    inc column
+.endmacro
+.macro nextRow
+    .a16
+    lda dest
+    clc
+    adc #64
+    sta dest
+    ldx dest
+    sep #$20
+    .a8
+.endmacro
+.macro edge left, middle, right
+    .local test, finish
+    rep #$20
+    ldx dest
+    .a16
+    lda #left
+    sta text,x
+    .a8
+    nextColumn
+test:
+    lda column
+    inc
+    cmp width
+    beq finish
+    tile middle
+    nextColumn
+    bra test
+finish:
+    tile right
+.endmacro
+frame:
+    stz column
+    stz row
+    edge $2832,$2833,$2834
+    nextRow
+sides:
+    stz column
+    inc row
+    lda row
+    inc
+    cmp height
+    beq bottom
+    tile $2835
+    nextColumn
+inside:
+    lda transparent
+    bne :+
+    tile $2801
+:   sep #$20
+    inx
+    inx
+    inc column
+    lda column
+    inc
+    cmp width
+    bne inside
+    tile $2836
+    nextRow
+    bra sides
+bottom:
+    tile $283b
+    nextColumn
+:   lda column
+    inc
+    cmp width
+    beq :+
+    tile $283c
+    nextColumn
+    bra :-
+:   tile $283d
+    sep #$20
+    stz transparent
+    rtl
+
+clearText:
+    lda page
+    cmp #$1d
+    beq cleared
+    lda a:$61
+    cmp #1
+    beq battleText
+    rep #$20
+    .a16
+    ldx #$07fe
+wholePage:
+    lda #0
+:   sta text,x
+    dex
+    dex
+    bpl :-
+    sep #$20
+    .a8
+cleared:
+    rtl
+battleText:
+    jsl clearBottom
+    rep #$20
+    bra wholePage
+clearBottom:
+    rep #$20
+    .a16
+    ldx #$07fe
+    lda #$3d40
+:   sta text,x
+    dex
+    dex
+    cpx #$0580
+    bcs :-
+    sep #$20
+    .a8
+    rtl
+    stx $0e
+    jsl clearBottom
+    rep #$20
+    .a16
+    lda #0
+:   sta text,x
+    dex
+    dex
+    cpx $0e
+    bcs :-
+    sep #$20
+    .a8
+    rtl
+
+.macro reserveTransfer
+    jsl $008711
+    jsl $008724
+.endmacro
+.macro transfer vram, source, size
+    sep #$20
+    lda #$80
+    sta queue,x
+    rep #$20
+    .a16
+    lda #vram
+    sta queue+1,x
+    lda #source
+    sta queue+3,x
+    lda #size
+    sta queue+6,x
+    sep #$20
+    .a8
+    lda #$7e
+    sta queue+5,x
+.endmacro
+.macro clearMap address, size
+    rep #$20
+    .a16
+    ldx #size-2
+    lda #$ff
+:   sta address,x
+    dex
+    dex
+    bpl :-
+    sep #$20
+    .a8
+    rtl
+.endmacro
+    ldx #0
+    bra textTransfer
+sendText:
+    lda page
+    cmp #$1d
+    beq skipTransfer
+    reserveTransfer
+textTransfer:
+    transfer $2c00,$3000,$800
+skipTransfer:
+    rtl
+clearFaces:
+    clearMap portraits,$800
+    reserveTransfer
+    transfer $6800,$4000,$800
+    stz $0d74
+    rtl
+    clearMap $7e8000,$1000
+    reserveTransfer
+    transfer $6000,$8000,$1000
+    rtl
+.assert * = $01b72b, error, "window selection moved"
+
+draw:
+    lda #0
+    xba
+    lda page
+    cmp #41
+    beq done
+    rep #$20
+    asl
+    asl
+    tax
+    lda $02e0f2,x
+    bmi variable
+    sta width
+    inx
+    inx
+    lda $02e0f2,x
+    sta dest
+    sep #$20
+    jsl frame
+    rtl
+variable:
+    rep #$20
+    inx
+    inx
+    lda $02e0f2,x
+    sta dest
+    sep #$20
+    lda page
+    cmp #2
+    beq order
+    cmp #3
+    beq order
+    cmp #11
+    beq inventory
+    cmp #20
+    beq roster
+    rtl
+order:
+    lda #9
+party:
+    sta width
+    lda partySize
+rowCount:
+    asl
+    inc
+    inc
+    sta height
+    jsl frame
+done:
+    rtl
+inventory:
+    lda #10
+    sta width
+    lda $0d63
+    beq firstPage
+    cmp #1
+    beq secondPage
+    lda itemCount
+    sec
+    sbc #24
+    bcs full
+partial:
+    adc #8
+visible:
+    sta $01b3
+    bra rowCount
+firstPage:
+    lda itemCount
+    cmp #8
+    bcc visible
+full:
+    lda #8
+    bra visible
+secondPage:
+    lda itemCount
+    sec
+    sbc #16
+    bcs full
+    adc #8
+    bra visible
+roster:
+    lda #18
+    jmp .loword(party)
+    lda #28
+    sta width
+    lda $0ea0
+    jmp .loword(rowCount)
+.assert * = $01b7c4, error, "variable window size changed"
+
+.segment "MENU_STACK"
+.org $01be70
+; Each group occupies a 16-byte slot. Only window IDs are copied.
+pushGroup:
+    pha
+    lda #2
+    sta $02
+    lda #0
+    xba
+    pla
+    rep #$20
+    .a16
+    asl
+    sta $00
+    lda #$e322
+    clc
+    adc $00
+    sta $00
+    lda [$00]
+    sta $00
+    sep #$20
+    .a8
+    ldx depth
+    ldy #0
+    lda [$00],y
+    inc
+    sta $03
+    stz $04
+    iny
+:   lda [$00],y
+    sta windows,x
+    inx
+    iny
+    cpy $03
+    bcc :-
+    stz $0d67
+    stz choice
+    rtl
+popGroup:
+    jsl clearText
+    rep #$20
+    .a16
+    lda depth
+    sec
+    sbc #16
+    tax
+    stz depth
+    lda #0
+    sep #$20
+    .a8
+    lda windows,x
+    bmi empty
+    tay
+    lda #0
+    sta $1100,y
+empty:
+    ldy #16
+    lda #$ff
+:   sta windows,x
+    inx
+    dey
+    bpl :-
+refresh:
+    stz $0d67
+    stz queue
+    phx
+    phy
+    ldx #0
+    lda #0
+    xba
+:   lda windows,x
+    bmi finished
+    tay
+    lda $1100,y
+    ora #$80
+    sta $1100,y
+    rep #$20
+    .a16
+    txa
+    clc
+    adc #16
+    tax
+    sep #$20
+    .a8
+    bra :-
+finished:
+    ply
+    plx
+    rtl
+dropGroups:
+    dec
+    sta $00
+:   jsl drop
+    dec $00
+    bpl :-
+    stz depth
+    stz depth+1
+    jsl clearText
+    jmp .loword(refresh)
+drop:
+    phx
+    rep #$20
+    .a16
+    lda depth
+    sec
+    sbc #16
+    sta depth
+    tax
+    ldy #0
+    lda #$ffff
+:   sta windows,x
+    inx
+    inx
+    iny
+    cpy #8
+    bcc :-
+    sep #$20
+    .a8
+    plx
+    rtl
+
+; Dispatch through a table of local addresses following the caller's JSR.
+dispatch:
+    sep #$30
+    asl
+    tay
+    iny
+    pla
+    sta $2a
+    pla
+    sta $2b
+    lda #1
+    sta $2c
+    lda [$2a],y
+    sta $2d
+    iny
+    lda [$2a],y
+    sta $2e
+    rep #$10
+    jmp ($002d)
+    .repeat 12, i
+        .word i*$80
+    .endrepeat
+    .repeat 9, i
+        .word i*4
+    .endrepeat
+.assert * = $01bf8b, error, "menu stack size changed"
+.endscope

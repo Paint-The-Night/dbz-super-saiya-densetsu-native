@@ -3278,6 +3278,18 @@ nine fighters. The order comparison stops before the original name
 redraw and guest cleanup. Frame timing of the submenu transitions
 and the complete audio sequence remain unverified.
 
+### Menu windows
+
+The field and battle screens share 80 window records at $02:E0F2.
+Each stores a size and a byte offset into the 32-column text layer.
+$01:BE70 reads a group from $02:E322 and copies its window IDs to a
+16-byte stack slot. $01:B72B computes variable heights from the party
+size or visible card count, then calls $01:B55A to draw borders and
+fill the interior. The C renderer draws the groups in the same order.
+The comparison runs all 49 groups, including all nine party sizes for
+both variable party layouts and all 24 inventory counts on their last
+page. Each of the 88 cases compares a complete 32-by-32 tile map.
+
 ### Party and fighter status
 
 Script 8 selects page $0F through $02:E39A. The page dispatcher at
@@ -3308,15 +3320,21 @@ The other two palettes are shared. Each portrait spans two strips of
 tiles in VRAM. The first holds rows one and three, the second rows
 two and four. The portable player draws the decoded pixels directly.
 
-The CPU comparison checks 36 directional moves and 1,184 complete
-32-by-32 text maps. Nine maps cover party sizes one through nine,
-including fallen fighters. Another 1,163 cover the normal growth
-levels and visible move selections, rotating through all nine slots
-and combinations of the two icons. Twelve cover Body Change across
-the playable growth paths. The tests also compare all 16 tile entries
-of each occupied portrait and the three palettes with Ginyu as the
-special case. Portrait transfer timing and the backgrounds behind
-vacant cells still need full scene comparisons.
+The portable field shortcut opens group 8 directly. It uses the current
+field party and leaves the map visible through transparent tiles.
+The lower five tile rows start at $2400 on the field and $3D40 in
+battle. Group 12 opens the four fighter windows. Confirming on that
+page closes the field display or returns to battle settings. Back
+returns to the same party slot. The full field menu and its transitions
+are still incomplete.
+
+The CPU comparison checks 36 directional moves and 2,356 complete
+status tile maps with their frames. Field and battle each cover nine
+party sizes and 1,163 growth level and technique selections. Twelve
+additional battle cases cover Body Change. Tests also compare all 16
+tile entries of each occupied portrait and three palettes with Ginyu
+as the special case. Portrait transfer timing and the backgrounds
+behind vacant cells still need full scene comparisons.
 
 ### Enemy status
 

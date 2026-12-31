@@ -25,7 +25,7 @@ enum { STORY_SECTIONS = 76 };
 bool pack_story(Section out[STORY_SECTIONS]);
 enum { NAME_SECTIONS = 4 };
 bool pack_actor_names(Section out[NAME_SECTIONS]);
-enum { MESSAGE_SECTIONS = 3 };
+enum { MESSAGE_SECTIONS = 4 };
 bool pack_messages(Section out[MESSAGE_SECTIONS]);
 enum { CONVERSATION_SECTIONS = 4 };
 bool pack_conversations(Section out[CONVERSATION_SECTIONS]);

@@ -237,8 +237,7 @@ static bool layout_page(FieldGame *game) {
     else if(talk->cursor.bank == 4) {
       if(!draw_window(&framed, 16, 2, 13, 26, false)) return false;
     } else {
-      DialogueWindow box = dialogue_windows[talk->cursor.bank-2];
-      if(!draw_window(&framed, box.left, box.top, box.width, box.height, false)) return false;
+      if(!draw_menu_layout(&framed,talk->cursor.bank-2,0)) return false;
     }
     for(unsigned y = 0; y < TEXT_ROWS; y++)
       for(unsigned x = 0; x < TEXT_COLUMNS; x++)
@@ -1913,41 +1912,53 @@ static unsigned next_member(const Encounter *battle, const BattlePrompt *p, unsi
   return ALLY_SLOTS;
 }
 
+StatusParty status_party(const FieldBattle *b) {
+  if(b->encounter.phase != NO_BATTLE)
+    return (StatusParty){b->encounter.heroes,b->encounter.rules,&b->encounter};
+  return (StatusParty){b->party.heroes,battle_rules(&b->rules),NULL};
+}
+
+static bool step_stats(FieldGame *game, const FieldControls *key, bool moved) {
+  BattlePrompt *p = &game->battle.prompt;
+  StatusParty party = status_party(&game->battle);
+  p->age++;
+  bool close = !party.battle && key->autoFight;
+  if(key->leave || close) {
+    game->soundCue = party.battle ? CUE_CONFIRM : CUE_RESCUE;
+    if(!close && p->step == FIGHTER_STATS) *p = (BattlePrompt){.step=VIEW_STATS,.cursor=p->actor};
+    else *p = (BattlePrompt){.step=party.battle ? BATTLE_MENU : PROMPT_CLOSED};
+    return true;
+  }
+  if(key->interact) {
+    if(p->step == VIEW_STATS) {
+      if(!party.heroes[p->cursor].active) return true;
+      *p = (BattlePrompt){.step=FIGHTER_STATS,.actor=p->cursor};
+    } else *p = (BattlePrompt){.step=party.battle ? BATTLE_MENU : PROMPT_CLOSED};
+    game->soundCue = CUE_CONFIRM;
+    return true;
+  }
+  if(!moved) return true;
+  bool vertical = key->direction == FACE_UP || key->direction == FACE_DOWN;
+  if(p->step == VIEW_STATS) {
+    p->cursor = status_neighbor(p->cursor,vertical,key->direction == FACE_UP || key->direction == FACE_LEFT);
+  } else {
+    if(!vertical) return true;
+    const MoveList *moves = status_moves(&party,p->actor);
+    unsigned rows = 0;
+    while(technique_index(moves,rows)) rows++;
+    if(rows < 2) return true;
+    p->cursor = (p->cursor+(key->direction == FACE_UP ? rows-1 : 1))%rows;
+  }
+  game->soundCue = CUE_MOVE;
+  return true;
+}
+
 static bool battle_settings(FieldGame *game, const FieldControls *key) {
   FieldBattle *b = &game->battle;
   BattlePrompt *p = &b->prompt;
   bool moved = key->direction != FACE_NONE && key->direction != b->held;
   b->held = key->direction;
-  if(p->step == VIEW_STATS || p->step == FIGHTER_STATS) {
-    p->age++;
-    if(key->leave) {
-      if(p->step == FIGHTER_STATS) *p = (BattlePrompt){.step=VIEW_STATS,.cursor=p->actor};
-      else *p = (BattlePrompt){.step=BATTLE_MENU};
-      return true;
-    }
-    if(key->interact) {
-      if(p->step == VIEW_STATS) {
-        if(!b->encounter.heroes[p->cursor].active) return true;
-        *p = (BattlePrompt){.step=FIGHTER_STATS,.actor=p->cursor};
-      } else *p = (BattlePrompt){.step=BATTLE_MENU};
-      game->soundCue = CUE_CONFIRM;
-      return true;
-    }
-    if(!moved) return true;
-    bool vertical = key->direction == FACE_UP || key->direction == FACE_DOWN;
-    if(p->step == VIEW_STATS) {
-      p->cursor = status_neighbor(p->cursor,vertical,key->direction == FACE_UP || key->direction == FACE_LEFT);
-    } else {
-      if(!vertical) return true;
-      const MoveList *moves = status_moves(&b->encounter,p->actor);
-      unsigned rows = 0;
-      while(technique_index(moves,rows)) rows++;
-      if(rows < 2) return true;
-      p->cursor = (p->cursor+(key->direction == FACE_UP ? rows-1 : 1))%rows;
-    }
-    game->soundCue = CUE_MOVE;
-    return true;
-  }
+  if(p->step == VIEW_STATS || p->step == FIGHTER_STATS) return step_stats(game,key,moved);
   if(key->leave) {
     if(p->step == BATTLE_MENU) *p = (BattlePrompt){.step=BATTLE_OPTIONS,.cursor=3};
     else if(p->step == SET_ORDER && p->chosen) p->cursor = p->order[--p->chosen];
@@ -2256,6 +2267,18 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     else if(slot != game->bag.slot || hero != game->bag.hero || column != game->bag.enemyColumn ||
             wish != game->bag.wish.kind) game->soundCue = CUE_MOVE;
     return ok;
+  }
+  if(!fighting && !field->animating) {
+    BattlePrompt *prompt = &game->battle.prompt;
+    if(prompt->step == VIEW_STATS || prompt->step == FIGHTER_STATS)
+      return battle_settings(game,&controls);
+    /* The same button selects Auto in battle and Stats on the map. */
+    if(controls.autoFight) {
+      *prompt = (BattlePrompt){.step=VIEW_STATS};
+      game->battle.held = held;
+      game->soundCue = CUE_CONFIRM;
+      return true;
+    }
   }
   if(controls.cards && (fighting || !field->animating)) {
     game->bag.mode = BAG_BROWSE;

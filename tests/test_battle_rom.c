@@ -53,7 +53,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
   else if((entry == 0x01e70d || entry == 0x01af27 || entry == 0x01ae52 ||
            entry == 0x01ace5 || entry == 0x01acee || entry == 0x01acf2 ||
            entry == 0x01a65a || entry == 0x01a63c || entry == 0x01b28f ||
-           entry == 0x01a77b || entry == 0x0190d4 || entry == 0x019245 ||
+           entry == 0x01b72b || entry == 0x01a77b || entry == 0x0190d4 || entry == 0x019245 ||
            entry == 0x01a808 || entry == 0x01a976 || entry == 0x01a999 || entry == 0x01a9d0) && address >= 0x7e3000 && address < 0x7e3800)
     ram[address & 65535] = value;
   else if(address == 0x7e3132 || address == 0x7e3133) ram[address & 65535] = value;
@@ -3669,8 +3669,8 @@ static void check_status_page(const TextPage *page) {
     }
 }
 
-static void check_status_face(const Encounter *fight, unsigned slot, unsigned x, unsigned y) {
-  unsigned first = portrait_origin(slot) | (status_palette(fight,slot)<<10);
+static void check_status_face(const StatusParty *party, unsigned slot, unsigned x, unsigned y) {
+  unsigned first = portrait_origin(slot) | (status_palette(party,slot)<<10);
   const unsigned rows[] = {0,16,4,20};
   for(unsigned j = 0; j < 4; j++)
     for(unsigned i = 0; i < 4; i++) {
@@ -3688,7 +3688,42 @@ static void check_face_colors(unsigned address, unsigned typeId) {
   }
 }
 
+static void draw_rom_layout(unsigned layout) {
+  type = layout;
+  run(0x01be70);
+  const MenuLayout *group = &menu_layouts[layout];
+  CHECK(ram[3] == group->count+1);
+  for(unsigned i = 0; i < group->count; i++) {
+    ram[0xd66] = ram[0x4800+i];
+    CHECK(ram[0xd66] == group->windows[i]);
+    run(0x01b72b);
+  }
+  type = 0;
+}
+
+static void test_menu_layouts(void) {
+  for(unsigned layout = 0; layout < MENU_LAYOUTS; layout++) {
+    unsigned limit = 1;
+    if(layout == 2) limit = 24; /* Three pages of eight cards. */
+    if(layout == 6 || layout == LAYOUT_REORDER) limit = ALLY_SLOTS;
+    for(unsigned count = 1; count <= limit; count++) {
+      memset(ram,0,sizeof ram);
+      unsigned rows = count;
+      if(layout == 2) {
+        ram[0x1b2] = count;
+        ram[0xd63] = (count-1)/8;
+        rows = 1+(count-1)%8;
+      } else ram[0x1bb] = count;
+      draw_rom_layout(layout);
+      TextPage page = {0};
+      CHECK(draw_menu_layout(&page,layout,rows));
+      check_status_page(&page);
+    }
+  }
+}
+
 static void test_stats(void) {
+  test_menu_layouts();
   memset(ram,0,sizeof ram);
   run(0x008908);
   check_face_colors(0x2c0,F_GOKU);
@@ -3705,77 +3740,87 @@ static void test_stats(void) {
       run(0x01bd44);
       CHECK(status_neighbor(slot,key >= 2,key%2) == ram[0xd62]+3u*ram[0xd63]);
     }
-  for(unsigned count = 1; count <= ALLY_SLOTS; count++) {
-    Encounter fight = {0};
-    Hero *heroes = fight.heroes;
-    memset(ram,0,sizeof ram);
-    ram[0x61] = 1;
-    ram[0x1bb] = count;
-    for(unsigned i = 0; i < count; i++) {
-      heroes[i] = (Hero){.active=true,.path=i,.type=standard_growth[i].heroType,
-        .hp=i%3 ? 444+i : 0,.maxHp=1200,.ki=i*11,.maxKi=112,.power=400000+i,.level=21};
-      store_stats(i,&heroes[i]);
-      if(i%3 == 1) {
-        fight.marked[i] = true;
-        ram[0xb00+32*i] |= 2;
+  for(unsigned battle = 0; battle < 2; battle++) {
+    for(unsigned count = 1; count <= ALLY_SLOTS; count++) {
+      Encounter fight = {0};
+      Hero *heroes = fight.heroes;
+      StatusParty party = {.heroes=heroes,.battle=battle ? &fight : NULL};
+      memset(ram,0,sizeof ram);
+      ram[0x61] = battle;
+      ram[0x1bb] = count;
+      for(unsigned i = 0; i < count; i++) {
+        heroes[i] = (Hero){.active=true,.path=i,.type=standard_growth[i].heroType,
+          .hp=i%3 ? 444+i : 0,.maxHp=1200,.ki=i*11,.maxKi=112,.power=400000+i,.level=21};
+        store_stats(i,&heroes[i]);
+        if(battle && i%3 == 1) {
+          fight.marked[i] = true;
+          ram[0xb00+32*i] |= 2;
+        }
       }
+      draw_rom_layout(LAYOUT_STATS);
+      run(0x01a77b);
+      run(0x0190d4);
+      /* $01:9245 fills the trailing portrait spaces. */
+      run(count < ALLY_SLOTS ? 0x019245 : 0x01925d);
+      for(unsigned i = 0; i < count; i++)
+        check_status_face(&party,i,10+8*(i%3),2+8*(i/3));
+      TextPage page = {0};
+      CHECK(draw_menu_layout(&page,LAYOUT_STATS,0));
+      CHECK(party_status_tiles(&page,&party));
+      check_status_page(&page);
     }
-    run(0x01a77b);
-    run(0x0190d4);
-    /* $01:9245 fills the trailing portrait spaces. */
-    run(count < ALLY_SLOTS ? 0x019245 : 0x01925d);
-    for(unsigned i = 0; i < count; i++)
-      check_status_face(&fight,i,10+8*(i%3),2+8*(i/3));
-    TextPage page = {0};
-    CHECK(party_status_tiles(&page,heroes));
-    check_status_page(&page);
   }
   for(unsigned path = 0; path < PATH_GUEST; path++) {
     const GrowthPath *growth = &standard_growth[path];
     unsigned minimum = growth->minimum ? growth->minimum : 1;
     unsigned maximum = growth->fixedStats ? minimum : growth->maximum;
-    for(unsigned level = minimum; level <= maximum+1; level++) {
-      bool swapped = level > maximum;
-      unsigned actual = swapped ? minimum : level;
-      Hero hero = {.active=true,.type=growth->heroType,.path=path,.level=actual,.rating=level%9,
-                   .hp=43,.maxHp=198,.ki=level%2 ? 0 : 56,.maxKi=87,.power=500+level,
-                   .experience=growth->levels[actual-1].experience};
-      memset(ram,0,sizeof ram);
-      ram[0x61] = 1;
-      unsigned slot = (level+path)%ALLY_SLOTS;
-      ram[0x1bb] = slot+1;
-      ram[0xd62] = slot%3;
-      ram[0xd63] = slot/3;
-      ram[0xd68] = 3;
-      store_stats(slot,&hero);
-      Encounter fight = {.rules=battle_rules(&check.assets)};
-      unsigned at = 0xb00+32*slot;
-      if(swapped) {
-        fight.bodyChange.active = true;
-        fight.bodyChange.ally = slot;
-        fight.bodyChange.originalAlly = hero.type;
-        ram[0x15f1] = 2;
-        put24(0x15f2,32*slot);
-        ram[at+1] = hero.type = F_GINYU;
-      }
-      fight.heroes[slot] = hero;
-      fight.heroStatus[slot].active = level&1;
-      fight.powerCards[slot].card = level&2 ? 5 : 0;
-      if(level&1) ram[at+25] = 0x82;
-      if(level&2) ram[at] |= 0x20;
-      const MoveList *moves = status_moves(&fight,slot);
-      ram[0xd66] = 16;
-      run(0x01a808);
-      run(0x01a976);
-      for(unsigned row = 0; !row || technique_index(moves,row); row++) {
-        ram[0xd62] = row;
-        run(0x01a999);
-        if(!row) run(0x01a9d0);
-        TextPage page = {0};
-        CHECK(ram[at+1] == hero.type);
-        CHECK(fighter_status_tiles(&page,&fight,slot,row));
-        check_status_face(&fight,slot,6,22);
-        check_status_page(&page);
+    for(unsigned battle = 0; battle < 2; battle++) {
+      for(unsigned level = minimum; level <= maximum+battle; level++) {
+        bool swapped = level > maximum;
+        unsigned actual = swapped ? minimum : level;
+        Hero hero = {.active=true,.type=growth->heroType,.path=path,.level=actual,.rating=level%9,
+                     .hp=43,.maxHp=198,.ki=level%2 ? 0 : 56,.maxKi=87,.power=500+level,
+                     .experience=growth->levels[actual-1].experience};
+        memset(ram,0,sizeof ram);
+        ram[0x61] = battle;
+        unsigned slot = (level+path)%ALLY_SLOTS;
+        draw_rom_layout(LAYOUT_FIGHTER);
+        ram[0x1bb] = slot+1;
+        ram[0xd62] = slot%3;
+        ram[0xd63] = slot/3;
+        ram[0xd68] = 3;
+        store_stats(slot,&hero);
+        Encounter fight = {.rules=battle_rules(&check.assets)};
+        unsigned at = 0xb00+32*slot;
+        if(swapped) {
+          fight.bodyChange.active = true;
+          fight.bodyChange.ally = slot;
+          fight.bodyChange.originalAlly = hero.type;
+          ram[0x15f1] = 2;
+          put24(0x15f2,32*slot);
+          ram[at+1] = hero.type = F_GINYU;
+        }
+        fight.heroes[slot] = hero;
+        fight.heroStatus[slot].active = level&1;
+        fight.powerCards[slot].card = level&2 ? 5 : 0;
+        if(battle && (level&1)) ram[at+25] = 0x82;
+        if(battle && (level&2)) ram[at] |= 0x20;
+        StatusParty party = {fight.heroes,fight.rules,battle ? &fight : NULL};
+        const MoveList *moves = status_moves(&party,slot);
+        ram[0xd66] = 16;
+        run(0x01a808);
+        run(0x01a976);
+        for(unsigned row = 0; !row || technique_index(moves,row); row++) {
+          ram[0xd62] = row;
+          run(0x01a999);
+          if(!row) run(0x01a9d0);
+          TextPage page = {0};
+          CHECK(ram[at+1] == hero.type);
+          CHECK(draw_menu_layout(&page,LAYOUT_FIGHTER,0));
+          CHECK(fighter_status_tiles(&page,&party,slot,row));
+          check_status_face(&party,slot,6,22);
+          check_status_page(&page);
+        }
       }
     }
   }

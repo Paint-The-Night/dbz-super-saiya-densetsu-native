@@ -1114,7 +1114,7 @@ static bool draw_card_effect(TextPage *page) {
   if(!encode_message(&encoded,message_text(7,6))) return false;
   TextMessage text = {{encoded.bytes,encoded.size},16,23,false};
   TextSpan inserts[6] = {0};
-  draw_window(page,14,21,16,8,false);
+  if(!draw_menu_layout(page,LAYOUT_CARD_EFFECT,0)) return false;
   return print_text(page,text,inserts,UINT32_MAX,0) != 0;
 }
 
@@ -1125,8 +1125,7 @@ static bool draw_techniques(TextPage *page, const CommandMenu *menu, const Battl
   const MoveList *moves = hero->moves;
   unsigned selected = technique_index(moves,cursor);
   if(!selected) return false;
-  draw_window(page,14,10,16,16,false);
-  draw_window(page,14,25,16,4,false);
+  if(!draw_menu_layout(page,LAYOUT_TECHNIQUES,0)) return false;
   unsigned first = cursor < 7 ? 0 : cursor-6;
   for(unsigned row = 0; row < 7; row++) {
     unsigned index = technique_index(moves,first+row);
@@ -1194,20 +1193,19 @@ static unsigned hand_column(const BattlePrompt *p, unsigned index) {
 
 static bool draw_settings(TextPage *page, const Encounter *battle, const BattlePrompt *p,
                           unsigned blink) {
-  draw_window(page,10,21,9,8,false);
+  if(!draw_menu_layout(page,LAYOUT_SETTINGS,0)) return false;
   if(!draw_battle_labels(page,MENU_LABELS)) return false;
   unsigned choice = p->step == BATTLE_MENU ? p->cursor :
                     p->step == SET_SPEED ? 2 : 1;
   page->tiles[23+choice*2][11] = p->step == BATTLE_MENU ? 0x2927+blink : 0x2927;
   if(p->step == SET_SPEED) {
-    draw_window(page,17,21,13,8,false);
+    if(!draw_menu_layout(page,LAYOUT_SPEED,0)) return false;
     if(!draw_battle_labels(page,SPEED_LABELS)) return false;
     page->tiles[27][18+2*p->cursor] = 0x2927+blink;
   } else if(p->step == SET_ORDER || p->step == CONFIRM_ORDER) {
     unsigned count = 0;
     for(unsigned i = 0; i < ALLY_SLOTS; i++) count += battle->heroes[i].active;
-    draw_window(page,2,2,9,2+2*count,false);
-    draw_window(page,20,2,9,2+2*count,false);
+    if(!draw_menu_layout(page,LAYOUT_REORDER,count)) return false;
     unsigned row = 4;
     for(unsigned i = 0; i < ALLY_SLOTS; i++) {
       if(!battle->heroes[i].active) continue;
@@ -1224,7 +1222,7 @@ static bool draw_settings(TextPage *page, const Encounter *battle, const BattleP
       row += 2;
     }
     if(p->step == CONFIRM_ORDER) {
-      draw_window(page,17,21,13,8,false);
+      if(!draw_menu_layout(page,LAYOUT_ORDER_CONFIRM,0)) return false;
       uint8_t glyphs[10];
       TextSpan question;
       if(!encode_name(&question,glyphs,sizeof glyphs,"これで いいですか？") ||
@@ -1237,7 +1235,7 @@ static bool draw_settings(TextPage *page, const Encounter *battle, const BattleP
 
 static void paint_command_page(const FieldGame *game, FieldScreen screen, const BattleImage *image,
                                const TextPage *page, unsigned height) {
-  paint_panel(screen,image,0,0,BATTLE_WIDTH,height);
+  if(image) paint_panel(screen,image,0,0,BATTLE_WIDTH,height);
   memset(screen[0],0,sizeof screen[0]);
   for(unsigned y = 16; y < FIELD_HEIGHT; y++) {
     uint8_t pixels[FIELD_WIDTH];
@@ -1250,33 +1248,40 @@ static void paint_command_page(const FieldGame *game, FieldScreen screen, const 
   }
 }
 
-static bool stats_portrait(BattleImage *image, const Encounter *fight, unsigned slot, unsigned x, unsigned y) {
-  const Hero *hero = &fight->heroes[slot];
+static bool stats_portrait(FieldScreen screen, const StatusParty *party, unsigned slot, unsigned x, unsigned y) {
+  const Hero *hero = &party->heroes[slot];
   Portrait portrait;
   if(hero->path >= GROWTH_PATHS || !load_portrait(&portrait,hero->type)) return false;
-  unsigned palette = status_palette(fight,slot);
+  unsigned palette = status_palette(party,slot);
   if(palette != 5 && !actor_palette(&portrait.palette,palette == 7 ? F_PICCOLO : F_GOKU)) return false;
-  draw_portrait(image,&portrait,x*8,y*8);
+  for(unsigned row = 0; row < PORTRAIT_SIZE; row++)
+    for(unsigned col = 0; col < PORTRAIT_SIZE; col++) {
+      unsigned ink = portrait.pixels[row][col];
+      if(ink) color_pixel(screen[y*8+row][x*8+col],portrait.palette.colors[ink]);
+    }
   return true;
 }
 
 static bool render_stats(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const BattlePrompt *p = &b->prompt;
-  const Encounter *fight = &b->encounter;
-  BattleImage image = b->backdrop;
+  StatusParty party = status_party(b);
   TextPage page = {0};
-  box(&image,0,SKY_ROWS*8,BATTLE_WIDTH,BATTLE_HEIGHT-SKY_ROWS*8,text_colors[7][3]);
+  if(party.battle) {
+    paint_panel(screen,&b->backdrop,0,0,BATTLE_WIDTH,SKY_ROWS*8);
+    for(unsigned y = SKY_ROWS*8; y < BATTLE_HEIGHT; y++)
+      for(unsigned x = 0; x < BATTLE_WIDTH; x++) color_pixel(screen[y][x],text_colors[7][3]);
+  }
   unsigned arrow = 0x2927+(p->age/8)%2;
   if(p->step == VIEW_STATS) {
-    draw_window(&page,2,2,28,25,false);
+    if(!draw_menu_layout(&page,LAYOUT_STATS,0)) return false;
     TextPage frame = page;
-    status_grid_frame(&frame);
-    if(!party_status_tiles(&page,fight->heroes)) return false;
+    status_grid_frame(&frame,party.battle != NULL);
+    if(!party_status_tiles(&page,&party)) return false;
     for(unsigned i = 0; i < ALLY_SLOTS; i++) {
       unsigned x = 10+8*(i%3), y = 2+8*(i/3);
-      if(fight->heroes[i].active) {
-        if(!stats_portrait(&image,fight,i,x,y)) return false;
+      if(party.heroes[i].active) {
+        if(!stats_portrait(screen,&party,i,x,y)) return false;
       } else {
         /* The portable background has no portrait layer behind vacant cells. */
         for(unsigned row = y; row < y+4; row++)
@@ -1285,15 +1290,12 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
     }
     page.tiles[3+8*(p->cursor/3)][9+8*(p->cursor%3)] = arrow;
   } else {
-    draw_window(&page,2,2,12,18,false);
-    draw_window(&page,15,2,11,6,false);
-    draw_window(&page,15,8,15,4,false);
-    draw_window(&page,15,12,15,17,false);
-    if(!fighter_status_tiles(&page,fight,p->actor,p->cursor) ||
-       !stats_portrait(&image,fight,p->actor,6,22)) return false;
+    if(!draw_menu_layout(&page,LAYOUT_FIGHTER,0)) return false;
+    if(!fighter_status_tiles(&page,&party,p->actor,p->cursor) ||
+       !stats_portrait(screen,&party,p->actor,6,22)) return false;
     page.tiles[14+2*p->cursor][16] = arrow;
   }
-  paint_command_page(game,screen,&image,&page,BATTLE_HEIGHT);
+  paint_command_page(game,screen,NULL,&page,party.battle ? BATTLE_HEIGHT : FIELD_HEIGHT);
   return true;
 }
 
@@ -1647,6 +1649,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     paint_panel(screen,&strip,0,212,FIELD_WIDTH,20);
     return true;
   }
+  if(game->battle.prompt.step == VIEW_STATS || game->battle.prompt.step == FIGHTER_STATS)
+    return render_stats(game,screen);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(game->talk.visible) {
     if(game->talk.prompt == RESCUE_CARD) {

@@ -34,7 +34,7 @@ sharedColors:
 .segment "STAT_GRID"
 .org $0190c4
     lda step
-    jsr $bf44
+    jsr .loword(Menu::dispatch)
     .addr active, vacant, selectMember, selectMove, $939a
 active:
     ldy #0
@@ -328,7 +328,7 @@ selectMember:
     lda a:$0061
     lsr
     bcs :+
-    jsl $0188eb
+    jsl Menu::inputSound
 :
     jsl $01bccd
     lda #1
@@ -342,11 +342,11 @@ selectMember:
     lda column
     pha
     lda #12
-    jsl $01be70
+    jsl Menu::pushGroup
     pla
     sta column
     jsl $01a3db
-    jsl $01b61e
+    jsl Menu::clearText
     inc step
     stz state
     rtl
@@ -360,21 +360,21 @@ back:
 unoccupied:
     rtl
 selectMove:
-    jsl $0188eb
+    jsl Menu::inputSound
     lda $47
     bpl moveBack
     stz row
-    jsl $01b6ac
+    jsl Menu::clearFaces
     lda a:$0061
     bne closeParty
-    jsl $01894a
+    jsl Menu::close
     bra finish
 moveBack:
     lda $48
     bpl costChange
     stz state
     stz step
-    jsl $01bead
+    jsl Menu::popGroup
     jsl fieldFaces
     stz $0d74
     rtl
@@ -421,7 +421,7 @@ nextBlock:
     bcc block
     lda #1
     sta state
-    jsl $01b6ac
+    jsl Menu::clearFaces
     jsl $01a4b7
     jsl $01a3db
     rtl
@@ -671,7 +671,7 @@ kiDigits:
 techniques:
     lda #3
     sta step
-    jsl $01b6ac
+    jsl Menu::clearFaces
     ldx #$058c
     stx dest
     ldy member
@@ -1054,7 +1054,7 @@ drawn:
 fieldFaces:
     lda a:$61
     bne inBattle
-    jsl $01b6ac
+    jsl Menu::clearFaces
     lda #$80
     sta $0d74
     ldx #0

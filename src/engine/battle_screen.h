@@ -43,16 +43,23 @@ typedef enum { MAIN_LABELS, FIGHT_LABELS, MENU_LABELS, SPEED_LABELS, ORDER_LABEL
 unsigned encode_battle_labels(uint8_t out[31], BattleLabels labels);
 bool draw_battle_labels(TextPage *page, BattleLabels labels);
 extern const char *const status_labels[4];
-void status_grid_frame(TextPage *page);
+/* Field and battle pages share the layout. Only a live encounter
+ * supplies temporary effects and the Body Change substitution. */
+typedef struct {
+  const Hero *heroes;
+  BattleRules rules;
+  const Encounter *battle;
+} StatusParty;
+void status_grid_frame(TextPage *page, bool inBattle);
 extern const uint8_t status_headings[7][2], fallen_figures[8][7];
 unsigned status_neighbor(unsigned slot, bool vertical, bool backwards);
-bool party_status_tiles(TextPage *page, const Hero heroes[ALLY_SLOTS]);
+bool party_status_tiles(TextPage *page, const StatusParty *party);
 enum { PORTRAIT_SLOTS = 16 };
 extern const uint8_t portrait_palettes[PORTRAIT_SLOTS];
 unsigned portrait_origin(unsigned slot);
-unsigned status_palette(const Encounter *fight, unsigned slot);
-const MoveList *status_moves(const Encounter *fight, unsigned slot);
-bool fighter_status_tiles(TextPage *page, const Encounter *fight, unsigned slot, unsigned selected);
+unsigned status_palette(const StatusParty *party, unsigned slot);
+const MoveList *status_moves(const StatusParty *party, unsigned slot);
+bool fighter_status_tiles(TextPage *page, const StatusParty *party, unsigned slot, unsigned selected);
 bool enemy_target_tiles(TextPage *page, const EnemyParty *party, unsigned scouter);
 bool enemy_status_tiles(TextPage *page, const EnemyParty *party, unsigned scouter, bool laterRound);
 bool battle_card_tiles(uint16_t tiles[6][4], BattleCard card);

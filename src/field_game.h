@@ -226,11 +226,12 @@ bool load_field(FieldGame *game, const Battery *battery, unsigned slot);
 bool load_saved_map(FieldGame *game, Arrival start);
 typedef struct {
   Facing direction;
-  bool interact, leave, toggleFlight, inspectEnemies, autoFight, escape, cards;
+  bool interact, leave, toggleFlight, inspectEnemies, autoFight, escape, cards; /* A doubles as Stats in the field. */
   FlightInput flight;
   unsigned directions;
 } FieldControls;
 unsigned chase_directions(bool right, bool left, bool down, bool up);
+StatusParty status_party(const FieldBattle *battle);
 bool can_target_hero(const FieldGame *game, unsigned card, unsigned slot);
 bool step_field_game(FieldGame *game, FieldControls controls);
 bool start_title(FieldGame *game);

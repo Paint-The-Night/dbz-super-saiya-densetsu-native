@@ -7,7 +7,7 @@
 static const char openingTitle[] =
   "Super Saiya Densetsu  |  Z advance   X skip   1–3 slot   F9 load";
 static const char fieldTitle[] =
-  "Earth  |  Arrows move   Z talk / enter   C cards   F fly / land   1–3 slot   F5 save   F9 load";
+  "Earth  |  Arrows move   Z talk / enter   A stats   C cards   F fly / land   1–3 slot   F5 save   F9 load";
 
 static const char *access_slot(FieldGame *game, unsigned slot, bool save, bool *loaded) {
   char *directory = SDL_GetPrefPath("Paint-The-Night","dbz-field");

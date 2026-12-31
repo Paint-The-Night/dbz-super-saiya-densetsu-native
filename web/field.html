@@ -51,7 +51,7 @@ footer button,#sound{padding:0 12px;min-height:36px;background:transparent}
 <div id="controls">
 <button data-bit="16"><kbd>Z</kbd>Confirm</button><button data-bit="32"><kbd>X</kbd>Back</button>
 <button data-bit="128"><kbd>F</kbd><span id="flightLabel">Fly</span></button><button data-bit="1024"><kbd>Shift</kbd>Boost</button>
-<button data-bit="64"><kbd>C</kbd>Cards</button><button data-bit="256"><kbd>A</kbd>Auto</button>
+<button data-bit="64"><kbd>C</kbd>Cards</button><button data-bit="256"><kbd>A</kbd><span id="partyLabel">Stats</span></button>
 <button data-bit="512"><kbd>R</kbd>Escape</button><button id="pause">Pause</button>
 </div>
 <p id="hint"></p>
@@ -201,6 +201,7 @@ function draw(){
   const next=api.field_location();
   if(next===place)return;
   place=next;
+  el('partyLabel').textContent=place===1||place===7?'Auto':place===24?'Stats / Ki':'Stats';
   el('flightLabel').textContent=place===1?'Enemies':'Fly';
   el('place').textContent=({207:'Goku’s story',206:'Flying Nimbus',204:'Title',205:'Prologue',0:'Earth',1:'Battle',2:'Cave',3:'Raditz',4:'Story',5:'Gohan',6:'King Kai',7:'Gravity',8:'Saiyan arrival',9:'Namek',10:'Dodoria',11:'Namek cave',12:'Namek cave',13:'Namek',14:'Namek',15:'Piccolo',176:'Namek',177:'Springs',178:'Switch cave',179:'Switch room',180:'West passage',181:'Nail',182:'West passage',183:'Namek cave',184:'Namek',185:'Namek',186:'Zarbon',187:'Namek',191:'Namek',192:'Namek',193:'Dragon Ball cave',194:'Dragon Ball cave',195:'Namek',196:'Piccolo',197:'Namek',198:'Guards',199:'Namek',200:'Frieza',201:'Epilogue',203:'The end',202:'Goku',188:'Namek cave',189:'West passage',190:'Springs',79:'Lift',66:'Grand Elder',38:'King Kai’s house',174:'Gravity room',175:'Goku’s ship',56:'Damaged house',37:'King Kai’s house',16:'Kame House',20:'Mr. Popo',23:'Card shop',24:'Training'})[place]||'Building';
   el('hint').textContent=({

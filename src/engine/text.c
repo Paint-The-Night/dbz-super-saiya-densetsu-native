@@ -175,6 +175,69 @@ bool write_card_name(TextPage *page, unsigned x, unsigned y, TextSpan name) {
   return true;
 }
 
+/* $02:E0F2 stores sizes and byte offsets into a 32-column tile map.
+ * The size routine skips window 41 and computes variable heights from
+ * the item count, including a 20-tile frame for nine members in window 20. */
+const MenuWindow menu_windows[MENU_WINDOWS] = {
+  [0] = {2,18,8,11,false},  [1] = {10,17,10,12,false},  [2] = {2,2,9,20,true},
+  [3] = {20,2,9,20,true},  [4] = {17,21,13,8,false},  [5] = {17,21,13,8,false},
+  [6] = {17,21,13,8,false},  [7] = {14,2,12,6,false},  [8] = {2,18,28,12,false},
+  [9] = {2,21,28,8,false},  [10] = {2,21,8,8,false},  [11] = {2,2,10,18,true},
+  [12] = {10,21,20,8,false},  [13] = {14,4,10,8,false},  [14] = {20,11,7,6,false},
+  [15] = {2,2,28,25,false},  [16] = {2,2,12,18,false},  [17] = {15,2,11,6,false},
+  [18] = {15,8,15,4,false},  [19] = {15,12,15,17,false},  [20] = {2,2,18,19,true},
+  [21] = {20,2,10,12,false},  [22] = {2,22,8,8,false},  [23] = {8,2,22,9,false},
+  [24] = {14,17,12,4,false},  [25] = {17,21,13,8,false},  [26] = {14,4,16,6,false},
+  [27] = {17,10,13,8,false},  [28] = {10,22,20,8,false},  [29] = {6,22,20,8,false},
+  [30] = {6,22,20,8,false},  [31] = {0,0,0,0,false},  [32] = {6,22,20,8,false},
+  [33] = {2,2,28,8,false},  [34] = {2,19,8,10,false},  [35] = {2,23,8,6,false},
+  [36] = {10,21,9,8,false},  [37] = {10,21,20,8,false},  [38] = {2,2,9,8,false},
+  [39] = {10,2,20,8,false},  [40] = {14,17,16,12,false},  [41] = {0,0,0,0,false},
+  [42] = {2,2,28,12,false},  [43] = {11,14,19,8,false},  [44] = {14,16,16,6,false},
+  [45] = {14,10,16,16,false},  [46] = {14,25,16,4,false},  [47] = {24,2,6,8,false},
+  [48] = {14,6,16,4,false},  [49] = {11,14,19,8,false},  [50] = {11,18,16,4,false},
+  [51] = {2,2,28,10,false},  [52] = {14,4,16,6,false},  [53] = {14,21,16,8,false},
+  [54] = {10,21,20,8,false},  [55] = {2,21,8,8,false},  [56] = {2,17,8,12,false},
+  [57] = {6,22,20,8,false},  [58] = {2,19,8,10,false},  [59] = {6,2,20,8,false},
+  [60] = {16,2,13,26,false},  [61] = {3,3,26,17,false},  [62] = {6,3,20,16,false},
+  [63] = {11,14,19,8,false},  [64] = {17,17,9,12,false},  [65] = {17,2,13,4,false},
+  [66] = {2,6,28,8,false},  [67] = {2,13,28,8,false},  [68] = {2,20,28,8,false},
+  [69] = {14,23,16,6,false},  [70] = {10,22,20,8,false},  [71] = {2,20,8,9,false},
+  [72] = {6,22,20,8,false},  [73] = {2,21,8,8,false},  [74] = {2,2,28,8,false},
+  [75] = {10,21,20,8,false},  [76] = {11,14,19,8,false},  [77] = {6,2,20,4,false},
+  [78] = {2,21,8,8,false},  [79] = {9,8,14,6,false},
+};
+
+/* $01:BE70 opens all windows in a group in drawing order. */
+const MenuLayout menu_layouts[MENU_LAYOUTS] = {
+  [0] = {1,{8}},  [1] = {1,{9}},  [2] = {4,{11,12,13,24}},  [3] = {1,{1}},
+  [4] = {1,{14}},  [5] = {2,{23,22}},  [6] = {3,{20,21,22}},  [7] = {1,{25}},
+  [8] = {1,{15}},  [9] = {2,{2,3}},  [10] = {1,{5}},  [11] = {1,{6}},
+  [12] = {4,{16,17,18,19}},  [13] = {1,{7}},  [14] = {1,{4}},  [15] = {1,{26}},
+  [16] = {1,{22}},  [17] = {1,{27}},  [18] = {1,{32}},  [19] = {2,{34,33}},
+  [20] = {1,{35}},  [21] = {1,{36}},  [22] = {1,{37}},  [23] = {2,{38,39}},
+  [24] = {1,{40}},  [25] = {1,{41}},  [26] = {1,{42}},  [27] = {1,{43}},
+  [28] = {1,{44}},  [29] = {2,{45,46}},  [30] = {1,{46}},  [31] = {3,{40,22,47}},
+  [32] = {2,{40,48}},  [33] = {1,{49}},  [34] = {1,{50}},  [35] = {2,{51,22}},
+  [36] = {2,{52,22}},  [37] = {1,{28}},  [38] = {1,{53}},  [39] = {1,{54}},
+  [40] = {2,{56,33}},  [41] = {1,{57}},  [42] = {1,{58}},  [43] = {1,{64}},
+  [44] = {1,{70}},  [45] = {2,{73,74}},  [46] = {1,{75}},  [47] = {1,{76}},
+  [48] = {2,{78,33}},
+};
+
+bool draw_menu_layout(TextPage *page, unsigned layout, unsigned rows) {
+  if(!page || layout >= MENU_LAYOUTS) return false;
+  const MenuLayout *group = &menu_layouts[layout];
+  for(unsigned i = 0; i < group->count; i++) {
+    const MenuWindow *w = &menu_windows[group->windows[i]];
+    if(!w->width) continue;
+    if(w->variable && (!rows || rows > (group->windows[i] == 11 ? 8u : 9u))) return false;
+    unsigned height = w->variable ? 2+2*rows : w->height;
+    if(!draw_window(page,w->x,w->y,w->width,height,false)) return false;
+  }
+  return true;
+}
+
 bool draw_window(TextPage *page, unsigned left, unsigned top, unsigned width, unsigned height,
                  bool preserveInterior) {
   if(!page || width < 2 || height < 2 || width > TEXT_COLUMNS || height > TEXT_ROWS ||
