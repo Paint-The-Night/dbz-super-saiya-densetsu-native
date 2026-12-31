@@ -1078,11 +1078,49 @@ static void compare_save_menu(const uint8_t *rom, size_t size, unsigned route) {
   snes_free(snes);
 }
 
+static FieldControls hand_buttons(bool cancel, unsigned frame) {
+  FieldControls key = {.direction=frame == 1320 ? FACE_UP : FACE_NONE,
+                       .menu=frame == 1250, .interact=frame == 1360 || frame == 1420};
+  /* An early press between the second and third flips must not skip the others. */
+  if(frame == 1465 || frame == 1580) {
+    key.leave = cancel;
+    key.interact = !cancel;
+  }
+  if(cancel) key.leave |= frame == 1650 || frame == 1720;
+  else key.menu |= frame == 1660;
+  return key;
+}
+
+static void compare_field_hand(const uint8_t *rom, size_t size, bool cancel) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  Snes *snes = start_settings_test(&game,&battery,rom,size);
+  const PlayerHand original = game.battle.party.hand;
+  for(unsigned frame = 0; frame <= 1810; frame++) {
+    run_settings_frame(snes,frame,hand_buttons(cancel,frame));
+    if(frame < 1252) continue;
+    CHECK(step_field_game(&game,hand_buttons(cancel,frame-2)));
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+    CHECK(!memcmp(&game.battle.party.hand,&original,sizeof original));
+  }
+  CHECK(game.fieldMenu == !cancel);
+  snes_free(snes);
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3 && !strcmp(argv[2],"--hand")) {
+    compare_field_hand(rom,size,false);
+    compare_field_hand(rom,size,true);
+    free(rom);
+    puts("Matched all five field card reveals, confirmation and cancellation.");
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--save-menu")) {
     for(unsigned route = 0; route <= DECLINE_SAVE; route++) compare_save_menu(rom,size,route);
     free(rom);

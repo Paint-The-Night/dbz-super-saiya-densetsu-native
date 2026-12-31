@@ -1718,7 +1718,7 @@ static bool render_trainer(const FieldGame *game, FieldScreen screen) {
 }
 
 static bool settings_window(unsigned step) {
-  return step == FIELD_SETTINGS || step == SET_SPEED || step == SET_ORDER || step == CONFIRM_ORDER ||
+  return step == FIELD_SETTINGS || step == VIEW_HAND || step == SET_SPEED || step == SET_ORDER || step == CONFIRM_ORDER ||
          step == CONFIRM_SAVE || step == CHOOSE_SAVE_SLOT || step == SAVE_COMPLETE;
 }
 
@@ -1840,7 +1840,8 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
       if(!draw_menu_cursor(&page,FIELD_WINDOW,choice,false)) return false;
     }
     if(p->step == VIEW_HAND) {
-      if(!field_hand_tiles(&page,&b->party.hand,p->age)) return false;
+      /* The first transfer displays the backs one frame after selection. */
+      if(p->age && !field_hand_tiles(&page,&b->party.hand,p->age-1)) return false;
     } else if(settings_window(p->step)) {
       if(!draw_field_settings(&page,heroes,p,game->settingsExit != 0)) return false;
     } else if(!draw_settings(&page,heroes,p,blink,true)) return false;

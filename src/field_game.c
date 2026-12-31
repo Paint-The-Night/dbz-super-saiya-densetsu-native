@@ -2887,7 +2887,7 @@ static bool resume_capsule_search(FieldGame *game, Facing held) {
 }
 
 /* The old box stays in video memory while the menu beneath it is redrawn. */
-static void back_from_save(FieldGame *game) {
+static void back_from_settings_page(FieldGame *game) {
   BattlePrompt *p = &game->battle.prompt;
   game->previousMenu = *p;
   if(p->step == CHOOSE_SAVE_SLOT) {
@@ -2895,7 +2895,7 @@ static void back_from_save(FieldGame *game) {
     *p = (BattlePrompt){.step=CONFIRM_SAVE,.age=2,.returning=true};
   } else {
     game->menuHold = 4;
-    *p = (BattlePrompt){.step=FIELD_SETTINGS,.cursor=4,.age=2,.returning=true};
+    *p = (BattlePrompt){.step=FIELD_SETTINGS,.cursor=p->step == VIEW_HAND ? 0 : 4,.age=2,.returning=true};
   }
 }
 
@@ -2938,15 +2938,18 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
         game->menuHold = 2;
         *p = (BattlePrompt){.step=FIELD_COMMANDS,.cursor=root.rows-1,.age=COMMAND_WINDOW,.returning=true};
         break;
-      case VIEW_HAND: *p = (BattlePrompt){.step=FIELD_SETTINGS}; break;
+      case VIEW_HAND:
       case CONFIRM_SAVE:
-      case CHOOSE_SAVE_SLOT: back_from_save(game); break;
+      case CHOOSE_SAVE_SLOT: back_from_settings_page(game); break;
       default: close_field_menu(game); break;
     }
     return true;
   }
   if(p->step == VIEW_HAND) {
-    if(key->interact) close_field_menu(game);
+    if(key->interact) {
+      game->soundCue = CUE_CONFIRM;
+      close_field_settings(game);
+    }
     return true;
   }
   if(moved && (key->direction == FACE_UP || key->direction == FACE_DOWN)) {
@@ -3023,7 +3026,7 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
         break;
     }
   } else if(p->step == CONFIRM_SAVE) {
-    if(p->cursor) back_from_save(game);
+    if(p->cursor) back_from_settings_page(game);
     else *p = (BattlePrompt){.step=CHOOSE_SAVE_SLOT};
   } else if(p->step == CHOOSE_SAVE_SLOT) {
     game->previousMenu = *p;

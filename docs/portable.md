@@ -3666,6 +3666,13 @@ checks all 103 maps from the initial backs through the final pause.
 The last card turns at tick 85. The original accepts confirmation
 or cancellation after tick 102.
 
+The `field_hand_equivalence` test checks 1,118 displayed frames on
+Namek. The backs reach the screen one frame after selection, then
+each flip follows at 17-frame intervals. An early press during the
+reveal leaves the sequence running. Afterward, confirm closes the
+menu and Back restores the settings list. Both routes preserve the
+five cards and their order.
+
 After an unsuccessful escape, $01:C492 reduces attack and defense
 by one on each of the five cards, with a floor of one. $01:98DF
 keeps Run locked if every rank is now one. Otherwise it clears the
