@@ -1117,14 +1117,14 @@ static int training_speed(int speed, unsigned tier) {
 }
 
 void draw_training_rocks(uint8_t screen[][256][3], const CliffTiles *tiles, LandingStage stage,
-                         unsigned tier, unsigned tick) {
-  int pan = tick < 44 ? 6*tick : 264;
-  CliffView view = {.wall=256-pan};
+                         int wall, int offset, bool bouldersVisible, unsigned tier, unsigned tick) {
+  CliffView view = {.wall=wall};
   for(int y = 80; y < 168; y++)
     for(int x = 40; x < 208 && x+view.wall < 256; x++) {
       unsigned ink = cliff_ink(tiles,x,y);
       if(ink) color_pixel(screen[y][x+view.wall],cliffBaseColors[ink]);
     }
+  if(!bouldersVisible) return;
   const uint16_t *colors = stage == EARTH_PLAIN_STAGE ? earthRocks : namekRocks;
   int time = (int)tick-33;
   /* The slowest burst stalls while the most sprites overlap. */
@@ -1136,8 +1136,6 @@ void draw_training_rocks(uint8_t screen[][256][3], const CliffTiles *tiles, Land
       rock_piece(screen,tiles,colors,c.x-20-c.dx+training_speed(c.dx,tier)*age,
                  c.y-c.dy+training_speed(c.dy,tier)*age,c.tile,&view);
     }
-  /* The sprites follow the camera a frame later than the cliff. */
-  int offset = tick < 45 ? 198-6*(int)tick : -72;
   for(int i = 10; i >= 0; i--) {
     const Boulder *b = &boulders[i];
     int age = time < b->start ? 0 : time-b->start+1;

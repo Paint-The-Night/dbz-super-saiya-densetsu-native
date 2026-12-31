@@ -1789,22 +1789,6 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
 static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
   const ConversationView *talk = &game->talk;
   const KiExercise *ki = &talk->exercise;
-  unsigned line = 0;
-  switch(talk->kiPage) {
-    case KI_INSTRUCTIONS: line = 211; break;
-    case KI_RELEASE: line = 212; break;
-    case KI_READY: line = 213; break;
-    case KI_START: line = 190; break;
-    case KI_CHARGE: case KI_IMPACT: break;
-    case KI_BURST:
-      if(talk->kiAge >= KI_TEXT_START && talk->kiAge < talk->kiClear)
-        line = 214;
-      break;
-    case KI_RESULT:
-      if(ki->stage == KI_TOO_LOW) line = 197;
-      break;
-    case KI_COST: case KI_FADE: break;
-  }
   unsigned fighter = game->training.heroes[0].type;
   Arrival outside;
   bool namek = building_return(&outside,game->building) && outside.map < MAP_COUNT &&
@@ -1812,13 +1796,22 @@ static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
   LandingStage stage = namek ? NAMEK_SHORE_STAGE : EARTH_PLAIN_STAGE;
   const LandingTiles *landing = &game->battle.landing;
   const ChaseTiles *coast = &game->pursuit.tiles;
-  if(talk->kiPage >= KI_IMPACT && ki->stage != KI_TOO_LOW) {
+  if(talk->kiPage <= KI_INSTRUCTIONS || ki->stage == KI_TOO_LOW) {
+    unsigned step = 0;
+    /* The pan finishes nine frames before the first instruction. */
+    unsigned lead = KI_PAN_FRAMES+9;
+    if(talk->kiPage == KI_INSTRUCTIONS && talk->kiAge+lead > talk->kiStart)
+      step = talk->kiAge+lead-talk->kiStart;
+    if(!draw_ki_intro(screen,coast,landing,stage,fighter,talk->kiAge,step)) return false;
+    if(talk->kiAge < 11-(fighter == F_PICCOLO)) {
+      for(unsigned y = 168; y < 240; y++)
+        for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],0x7e45);
+      return true;
+    }
+  } else if(talk->kiPage >= KI_IMPACT) {
     unsigned tick = talk->kiAge > KI_PAN_DELAY ? talk->kiAge-KI_PAN_DELAY : 0;
     if(tick > 200) tick = 200; /* All chips have left the screen. */
     if(!draw_ki_impact(screen,coast,landing,stage,fighter,ki_tier(ki->presses),tick)) return false;
-    if(talk->kiPage == KI_RESULT || talk->kiPage == KI_COST)
-      return victory_panel(screen,&game->font,talk->kiReceipt,talk->kiAge,talk->kiStart,
-                           talk->kiFast,talk->kiBlink,0,false);
   } else {
     unsigned tick = ki->frames;
     if(talk->kiPage == KI_BURST) {
@@ -1826,10 +1819,15 @@ static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
       unsigned freeze = talk->kiClear+KI_RELEASE_DELAY-4;
       tick += talk->kiAge < freeze ? talk->kiAge : freeze;
     }
-    if(!draw_ki_charge(screen,coast,landing,stage,fighter,ki->aura,tick)) return false;
+    unsigned phase = (talk->kiStart+1-talk->kiBlink)%8;
+    if(!draw_ki_charge(screen,coast,landing,stage,fighter,ki->aura,tick,phase)) return false;
   }
-  if(!draw_training_panel(screen,&game->font,line,0,line == 214 ? talk->kiAge-KI_TEXT_START : 1024,
-                          line == 214 ? talk->kiFast : UINT32_MAX)) return false;
+  if(talk->kiPage <= KI_START || talk->kiPage == KI_RESULT || talk->kiPage == KI_COST)
+    return victory_panel(screen,&game->font,talk->kiMessage,talk->kiAge,talk->kiStart,
+                         talk->kiFast,talk->kiBlink,0,false);
+  bool release = talk->kiPage == KI_BURST && talk->kiAge >= KI_TEXT_START && talk->kiAge < talk->kiClear;
+  if(!draw_training_panel(screen,&game->font,release ? 214 : 0,0,
+                          release ? talk->kiAge-KI_TEXT_START : 0,talk->kiFast)) return false;
   if(talk->kiPage == KI_FADE && talk->kiAge >= talk->kiStart)
     dim_screen(screen,MAP_FADE_FRAMES-1-(talk->kiAge-talk->kiStart));
   return true;

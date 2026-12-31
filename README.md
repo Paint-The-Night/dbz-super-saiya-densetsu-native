@@ -589,8 +589,10 @@ and another 10 if you flee. Escape is guaranteed before you commit
 a card. Losing a required fighter here still means game over.
 After winning you can take the prize or fight again.
 For Ki training choose Goku or Piccolo with the arrows and press Z.
-After the walk from the counter, press Z through four instruction
-pages. When the text clears, tap Z, X, A or R for five seconds.
+After the walk from the counter, press Z to advance the explanation
+at the cliff and the four instruction pages. With too little Ki, the
+trainer sends you back without taking a session. When the final
+message clears, tap Z, X, A or R for five seconds.
 The aura grows at 9, 21, 35 and 49 presses. When time runs out,
 the camera pans to the rocks. A miss leaves them intact. Higher
 scores send them flying faster. Press Z while the result is printing

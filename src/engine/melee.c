@@ -581,16 +581,33 @@ static void charge_aura(uint8_t screen[][256][3], unsigned sheet, unsigned tier,
 }
 
 bool draw_ki_charge(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *landing,
-                    LandingStage stage, unsigned fighter, unsigned tier, unsigned tick) {
+                    LandingStage stage, unsigned fighter, unsigned tier, unsigned tick, unsigned phase) {
   if(fighter >= REV1_ENEMIES || tier > KI_AURA_STAGES || !landing ||
      !draw_pursuit_view(screen,coast,stage,386,260,true)) return false;
   ground_shadow(screen,landing,fighter,false,false,128,0);
   unsigned sheet = fighter_sprites[fighter].sheet;
-  /* Piccolo reaches the palette update one frame before Goku. */
-  if(sheet == SHEET_PICCOLO) tick++;
-  if(tier) charge_aura(screen,sheet,tier,tick);
-  PoseLight light = tick >= 10 && tick < KI_EXERCISE_FRAMES+2 && (tick-10)%8 < 4 ? KI_FLASH : NORMAL_POSE;
+  /* The palette clock runs during the instructions. The first flash
+   * starts between three and ten frames after the timer starts. */
+  if(tier) charge_aura(screen,sheet,tier,tick+phase);
+  unsigned first = 10-phase%8;
+  bool flash = tick >= first && tick < KI_EXERCISE_FRAMES+2 && (tick-first)%8 < 4;
+  PoseLight light = flash ? KI_FLASH : NORMAL_POSE;
   return paint_pose_lit(screen,fighter,5,128,113,false,false,false,15,light);
+}
+
+/* The opening shot starts at the cliff. The sky moves half as
+ * fast as the ground and the fighter settles one frame later. */
+bool draw_ki_intro(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *landing,
+                   LandingStage stage, unsigned fighter, unsigned age, unsigned step) {
+  int pan = 6*(step < KI_PAN_FRAMES ? step : KI_PAN_FRAMES);
+  if(!landing || fighter >= REV1_ENEMIES ||
+     !draw_pursuit_view(screen,coast,stage,512-pan/2,512-pan,true)) return false;
+  if(age >= 20 && pan < 222)
+    draw_training_rocks(screen,&landing->cliff,stage,pan,(pan ? pan-6 : 0)-64,age >= 21,0,0);
+  if(pan < 88) return true;
+  int x = step > KI_PAN_FRAMES ? 128 : pan-128;
+  ground_shadow(screen,landing,fighter,false,false,x,0);
+  return paint_pose_lit(screen,fighter,5,x,113,false,false,false,15,NORMAL_POSE);
 }
 
 bool draw_ki_impact(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *landing,
@@ -598,7 +615,9 @@ bool draw_ki_impact(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
   int pan = tick < 44 ? 6*tick : 264;
   if(!landing || fighter >= REV1_ENEMIES || tier > KI_AURA_STAGES ||
      !draw_pursuit_view(screen,coast,stage,386+pan/2,260+pan,true)) return false;
-  draw_training_rocks(screen,&landing->cliff,stage,tier,tick);
+  /* The sprites follow the camera a frame later than the cliff. */
+  int offset = tick < 45 ? 198-6*(int)tick : -72;
+  draw_training_rocks(screen,&landing->cliff,stage,256-pan,offset,true,tier,tick);
   if(pan >= 168) return true;
   ground_shadow(screen,landing,fighter,false,false,128-pan,0);
   return paint_pose_lit(screen,fighter,5,128-pan,113,false,false,false,15,NORMAL_POSE);

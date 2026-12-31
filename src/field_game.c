@@ -569,6 +569,28 @@ static bool next_match(FieldGame *game) {
          start_field_battle(game,story->group);
 }
 
+static void set_training_message(ConversationView *talk, unsigned line, unsigned value, unsigned start) {
+  talk->kiMessage = (VictoryPage){.line=line,.value=value,.speed=2};
+  talk->kiStart = start;
+  talk->kiFast = UINT32_MAX;
+  talk->kiClear = 0;
+}
+
+bool start_field_ki_training(FieldGame *game, unsigned slot) {
+  ConversationView *talk = &game->talk;
+  if(!begin_ki_training(&game->battle.party,slot) ||
+     !start_ki_exercise(&talk->exercise,&game->training)) return false;
+  talk->visible = true;
+  talk->prompt = TRAIN_EXERCISE;
+  talk->kiPage = KI_OVERVIEW;
+  talk->kiLoading = false;
+  talk->kiAge = 0;
+  talk->kiBlink = 1;
+  set_training_message(talk,talk->exercise.stage == KI_TOO_LOW ? 197 : 209,0,32);
+  return load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&game->battle.landing) &&
+         load_cliff_tiles(&game->battle.landing.cliff);
+}
+
 static bool step_field_event(FieldGame *game) {
   /* Scripted camera jumps leave the scrolling window behind. */
   game->mapCycle = 0;
@@ -874,13 +896,7 @@ static bool step_field_event(FieldGame *game) {
     case STORY_SIDE_BATTLE:
       return next_match(game);
     case STORY_KI_EXERCISE:
-      talk->visible = true;
-      talk->prompt = TRAIN_EXERCISE;
-      if(!begin_ki_training(&battle->party,talk->selection) ||
-         !start_ki_exercise(&talk->exercise,&game->training)) return false;
-      talk->kiPage = talk->exercise.stage == KI_TOO_LOW ? KI_RESULT : KI_INSTRUCTIONS;
-      return load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&battle->landing) &&
-             load_cliff_tiles(&battle->landing.cliff);
+      return start_field_ki_training(game,talk->selection);
     case STORY_END_SIDE_EVENT:
       if(currentEvent == 75 || currentEvent == 79) {
         game->training.travelMode = 0;
@@ -1482,31 +1498,48 @@ static void training_receipt(ConversationView *talk, bool cost, unsigned start) 
   unsigned line = ki->stage == KI_MISSED ? KI_MISS_LINE : KI_GAIN_LINE;
   if(cost) line = KI_FIRST_COST_LINE+ki_tier(ki->presses);
   talk->kiPage = cost ? KI_COST : KI_RESULT;
-  talk->kiReceipt = (VictoryPage){.line=line,.value=cost ? ki->spent : ki->gain,.speed=2};
-  talk->kiStart = start;
-  talk->kiFast = UINT32_MAX;
-  talk->kiClear = 0;
+  set_training_message(talk,line,cost ? ki->spent : ki->gain,start);
 }
 
-static bool step_training_receipt(ConversationView *talk, bool confirm) {
+/* The first message describes the cliff. After dismissal, the
+ * camera moves to the trainee before the four instruction pages. */
+static bool step_training_message(ConversationView *talk, bool confirm, bool piccolo) {
+  static const unsigned instructions[] = {211,212,213,190};
   unsigned tick = ++talk->kiAge;
-  bool missed = talk->exercise.stage == KI_MISSED;
   if(talk->kiPage == KI_FADE) return tick >= talk->kiStart+MAP_FADE_FRAMES;
-  if(talk->kiClear) {
-    if(tick == talk->kiClear) {
-      if(talk->kiPage == KI_RESULT) {
-        if(missed) talk->kiBlink = (talk->kiBlink+2)%16;
-        training_receipt(talk,true,tick+(missed ? 18 : 17));
-      } else {
-        talk->kiPage = KI_FADE;
-        talk->kiStart = tick+9;
-      }
-    }
-  } else if(confirm && tick >= talk->kiStart) {
+  if(talk->kiPage == KI_COUNTDOWN) {
+    if(tick == talk->kiStart) talk->kiPage = KI_CHARGE;
+    return false;
+  }
+
+  bool missed = talk->exercise.stage == KI_MISSED;
+  bool overview = talk->kiPage == KI_OVERVIEW;
+  if(!talk->kiClear) {
+    if(!confirm || tick < talk->kiStart) return false;
     unsigned age = tick-talk->kiStart;
-    if(age >= victory_frames(talk->kiReceipt,talk->kiFast))
-      talk->kiClear = tick+(missed ? 2 : 1);
+    /* Instructions accept confirm on the last printing frame. */
+    unsigned ready = victory_frames(talk->kiMessage,talk->kiFast);
+    if(age+(talk->kiPage < KI_CHARGE) >= ready)
+      talk->kiClear = tick+1+(missed || (overview && !piccolo));
     else if(talk->kiFast == UINT32_MAX) talk->kiFast = age+1;
+    return false;
+  }
+  if(tick != talk->kiClear) return false;
+
+  if(talk->kiPage == KI_COST || talk->exercise.stage == KI_TOO_LOW) {
+    talk->kiPage = KI_FADE;
+    talk->kiStart = tick+9;
+  } else if(talk->kiPage == KI_RESULT) {
+    if(missed) talk->kiBlink = (talk->kiBlink+2)%16;
+    training_receipt(talk,true,tick+(missed ? 18 : 17));
+  } else if(talk->kiPage == KI_START) {
+    talk->kiPage = KI_COUNTDOWN;
+    talk->kiStart = tick+13;
+  } else {
+    if(overview && !piccolo) talk->kiBlink++;
+    talk->kiPage++;
+    unsigned start = tick+17+(overview ? KI_PAN_FRAMES : 0);
+    set_training_message(talk,instructions[talk->kiPage-KI_INSTRUCTIONS],0,start);
   }
   return false;
 }
@@ -1649,14 +1682,16 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
         default: return true;
       }
     case TRAIN_EXERCISE:
-      if(talk->kiPage < KI_CHARGE) {
-        if(controls.interact) talk->kiPage++;
-        return true;
-      }
       if(talk->kiPage == KI_CHARGE) {
         if(controls.autoFight) pressed |= 1u<<PAD_X;
         if(controls.escape) pressed |= 1u<<PAD_Y;
-        tick_ki_exercise(&talk->exercise, pressed);
+        /* Uploading a larger aura holds the display for one frame.
+         * No timer tick or button press is consumed during the upload. */
+        if(talk->kiLoading) {
+          talk->kiLoading = false;
+          return true;
+        }
+        talk->kiLoading = tick_ki_exercise(&talk->exercise,pressed) != 0;
         if(talk->exercise.frames < KI_EXERCISE_FRAMES) return true;
         talk->kiAge = 0;
         talk->kiFast = UINT32_MAX;
@@ -1673,10 +1708,10 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
         }
         if(talk->kiAge >= talk->kiClear+KI_RELEASE_DELAY) {
           talk->kiPage = KI_IMPACT;
-          /* The arrow follows the palette clock, including the time
-           * spent on the release message. Piccolo leads by one frame. */
+          /* Rebase the arrow clock at impact. It runs through the
+           * instructions and release but pauses during sprite uploads. */
           unsigned stalls = ki_tier(talk->exercise.presses) == 1 ? 3 : 0;
-          talk->kiBlink = (6+stalls-talk->kiAge-(state->heroes[0].type == F_PICCOLO))%16;
+          talk->kiBlink = (talk->kiBlink+13+stalls-talk->kiStart-talk->kiAge)%16;
           talk->kiAge = 0;
         }
         return true;
@@ -1689,9 +1724,7 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
         if(++talk->kiAge == start) training_receipt(talk,false,start);
         return true;
       }
-      if(talk->exercise.stage == KI_TOO_LOW) {
-        if(!controls.interact) return true;
-      } else if(!step_training_receipt(talk,controls.interact)) return true;
+      if(!step_training_message(talk,controls.interact,state->heroes[0].type == F_PICCOLO)) return true;
       talk->visible = false;
       return finish_ki_training(party) && step_field_event(game);
     default: return false;

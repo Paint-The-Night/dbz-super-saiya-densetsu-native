@@ -2920,10 +2920,12 @@ The player restores the parent event and clears travel mode on exit.
 In the Ki exercise Z, X, A and R map to the
 four face buttons. The host accepts one press per frame at 60 Hz.
 The trainer menu is still in English. The exercise uses the Japanese
-instructions and result messages. The player advances the instructions
-a page at a time. The release message prints automatically. The result
-and Ki cost use the battle text printer, including the flashing arrow.
-The instruction pages and low Ki warning still appear all at once.
+instructions and result messages. The opening shot shows the cliff.
+If the fighter lacks Ki the trainer gives a warning here and the scene
+fades out. Otherwise, confirming the explanation starts a 42-frame
+pan back to the trainee. Four pages of instructions follow. These
+pages, the warning and the results use the battle text printer and
+its flashing arrow. The release message advances automatically.
 
 The ROM test for building 8 follows a fallen Piccolo through result $81, state 13 and the reset
 branch at $00:9535. The separate sparring event 4 returns to the field.
@@ -2993,11 +2995,11 @@ wrap. The final score still uses the wrapped value.
 
 `draw_ki_charge` places the solo fighter on the battle backdrop and
 mirrors four half-layouts using 187 two-bit tiles. The palette cycles
-and fighter flashes run on the exercise clock. The ROM test
-`ki_training_equivalence` loads a save outside the Earth trainer and
-runs three routes through the exercise, including a miss with Goku.
-It compares the score and screen at ticks 0 through 299, skipping
-duplicate display frames while the SNES loads larger auras.
+and fighter flashes depend on when the player finished the instructions.
+There are 13 frames between clearing the last message and tick zero.
+Loading a larger aura holds the image for one extra display frame.
+The timer and input count pause for that frame, so the strongest
+burst takes 304 display frames for 300 scored ticks.
 
 After the last input, the release message stays up for 60 frames after
 printing. The camera moves six pixels per frame for 44 frames. The sky
@@ -3012,14 +3014,20 @@ clears the finished message. The first cost glyph appears 17 frames
 after the reward clears, or 18 frames after a miss. After the cost
 clears, the scene holds for nine frames and fades out over 15 frames.
 
-The ROM test compares every display frame from the final input through
-the first fully black frame. Goku keeps tapping through the results
-(267 frames). Piccolo waits for each arrow (379 frames). Both reach
-the strongest burst. In the third run Goku makes no presses during
-the exercise and waits for the failure and cost messages (384 frames).
+The ROM test `ki_training_equivalence` loads a save outside the Earth
+trainer. It compares every pixel from the first landscape frame through
+the first fully black frame. The four runs cover 3,082 display frames.
+
+| Route | Frames |
+| --- | ---: |
+| Goku keeps tapping through the results | 916 |
+| Piccolo delays the final instruction and waits for the result arrows | 1,028 |
+| Goku misses with zero presses | 1,029 |
+| Goku has insufficient Ki | 109 |
+
 The field test also checks a playfield snapshot at each of the five
-scores 0, 9, 21, 35 and 49. Other fighters, Namek, the lead-in and
-the transition back to the room remain outside this comparison.
+scores 0, 9, 21, 35 and 49. Other fighters, Namek, the trainer menu
+and the transition back to the room remain outside this comparison.
 
 Call `resolve_ki_exercise` once after the last frame. Each completed attempt
 uses one session. The game deducts the percentage of the old maximum
