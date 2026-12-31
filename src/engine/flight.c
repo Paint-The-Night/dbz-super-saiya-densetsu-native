@@ -15,6 +15,13 @@ uint8_t field_pose(PlayerGait gait, Facing facing, unsigned phase) {
   return 0;
 }
 
+/* $01:8136 uses a round aura while hovering and a trailing one
+ * while moving. The vertical trail points up in the source art. */
+FlightAura flight_aura(Facing facing, bool stopped) {
+  bool vertical = facing == FACE_DOWN || facing == FACE_UP;
+  return (FlightAura){stopped ? 2 : vertical ? 3 : 1, facing == FACE_RIGHT, facing == FACE_UP};
+}
+
 void animate_flight(FlightAnimation *a, PlayerMotion *player, EncounterClock *clock,
                     bool oddFrame) {
   bool rising = a->action == TAKE_OFF;

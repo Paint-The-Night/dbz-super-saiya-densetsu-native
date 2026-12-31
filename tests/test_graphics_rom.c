@@ -694,6 +694,17 @@ static void test_field_drawing(void) {
         castCheck.pending = true;
         check_actors(&castCheck, ram);
         CHECK(!castCheck.failed);
+        if(mode) {
+          run(0x018136);
+          if(tick&1) {
+            FlightAura aura = flight_aura(facing,mode == 2);
+            draw_pose_flipped(&castCheck.expected,&poses[aura.pose],128,92+tick/8,
+                              0,false,240,aura.mirrorX,aura.mirrorY);
+          }
+          castCheck.pending = true;
+          check_actors(&castCheck,ram);
+          CHECK(!castCheck.failed);
+        }
       }
     }
   }

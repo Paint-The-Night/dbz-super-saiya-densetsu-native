@@ -7,7 +7,7 @@
 
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr,"line %d: %s\n",__LINE__,#expr); exit(1); } } while(0)
 
-static void compare_continue(const uint8_t *rom, size_t size, bool flying) {
+static void compare_continue(const uint8_t *rom, size_t size, bool flying, bool boost) {
   Snes *snes = snes_init();
   CHECK(rom && snes && snes_loadRom(snes,rom,size));
   static FieldGame game;
@@ -18,6 +18,7 @@ static void compare_continue(const uint8_t *rom, size_t size, bool flying) {
   if(flying)
     for(unsigned i = 0; i <= 120; i++)
       CHECK(step_field_game(&game,(FieldControls){.direction=i>72?FACE_LEFT:FACE_NONE,.toggleFlight=i==0}));
+  if(boost) control_flight(&game.field.player,&game.field.clock,(FlightInput){.boost=true});
   CHECK(save_field(&game,&battery,2));
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
   CHECK(start_title(&game));
@@ -62,6 +63,7 @@ static void compare_continue(const uint8_t *rom, size_t size, bool flying) {
   }
   CHECK(game.opening == PLAYING && game.field.player.flying == flying);
   CHECK(!flying || game.field.player.stopped);
+  CHECK(!flying || game.field.player.speed.x == (boost ? 4 : 2));
   WorldPoint at = game.field.player.position;
   CHECK(step_field_game(&game,(FieldControls){.direction=FACE_RIGHT}));
   CHECK(!game.returnFromSave && !game.returnFrame);
@@ -74,9 +76,10 @@ int main(int argc, char **argv) {
   CHECK(argc == 2);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
-  compare_continue(rom,size,false);
-  compare_continue(rom,size,true);
+  compare_continue(rom,size,false,false);
+  compare_continue(rom,size,true,false);
+  compare_continue(rom,size,true,true);
   free(rom);
-  puts("Matched 669 frames from Continue through map return on foot and in flight.");
+  puts("Matched 669 frames each on foot, in flight and with flight boost after Continue.");
   return 0;
 }

@@ -39,8 +39,8 @@ The choice and the list share one snapshot of the battery.
 
 With DBZ_TEST_ROM configured, the title_equivalence test compares all
 256 by 240 pixels on 669 consecutive frames per route against the emulated
-cartridge. One save starts on foot near Kame House and the other in
-flight over the ocean.
+cartridge. One save starts on foot near Kame House. Two start in flight
+over the ocean, one at normal speed and one with boost.
 It seeds slot three, skips Nimbus, presses Start at the title and moves
 the arrow to Continue. The comparison starts at the tile map upload,
 wraps from the first slot to the third, opens the party grid and moves
@@ -3908,6 +3908,13 @@ compares the new routines against it.
   and checks for an encounter. Supply the zone for the current camera
   page or NULL to disable encounters. On encounter entry the scene
   controller calls `pause_flight`.
+
+At boosted speed, $01:8136 draws an aura on odd animation ticks.
+The player and aura share a vertical bob. A stopped player gets a round
+aura, while moving players leave a trail behind them. The C renderer
+and cartridge builder share `flight_aura` for the pose and flip flags.
+The graphics test compares the resulting sprite entries with Rev 1
+for all four directions across 16 ticks of motion and hovering.
 
 The region adapter decodes the 48 map entries at $02:D4A4. The first
 matching rectangle wins. Encounter pressure starts from the region's

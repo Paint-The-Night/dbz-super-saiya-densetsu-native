@@ -7,9 +7,14 @@ static int wrapped_delta(uint16_t value, uint16_t origin) {
 
 void draw_pose(ActorFrame *frame, const ActorPose *pose, int originX, int originY,
                unsigned palette, bool alternateTiles, int bottom, bool mirror) {
+  draw_pose_flipped(frame,pose,originX,originY,palette,alternateTiles,bottom,mirror,false);
+}
+
+void draw_pose_flipped(ActorFrame *frame, const ActorPose *pose, int originX, int originY,
+               unsigned palette, bool alternateTiles, int bottom, bool mirror, bool invert) {
   for(unsigned i = 0; i < pose->count && frame->count < SPRITE_LIMIT; i++) {
     const SpritePart *part = &pose->parts[i];
-    int y = originY + part->dy;
+    int y = originY + (invert ? -8 - part->dy : part->dy);
     /* Mirror around the origin, accounting for the tile's width. */
     int x = originX + (mirror ? -8 - part->dx : part->dx);
     if(y < 0 || y >= bottom || x < -256 || x > 255) continue;
@@ -18,6 +23,7 @@ void draw_pose(ActorFrame *frame, const ActorPose *pose, int originX, int origin
     uint8_t attributes = part->attributes ^ (palette << 1);
     if(alternateTiles) attributes |= 1;
     if(mirror) attributes ^= 0x40;
+    if(invert) attributes ^= 0x80;
     frame->sprites[frame->count++] = (Sprite){
       .x = x, .y = (uint8_t)y, .tile = part->tile,
       .attributes = attributes, .large = pose->large

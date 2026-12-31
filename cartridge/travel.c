@@ -66,11 +66,12 @@ bool pack_travel(Section out[TRAVEL_SECTIONS]) {
   /* The three directional pose tables share their generator with
    * the player. The four entries are down, up, left and right. */
   static uint8_t player[0x83cd-0x83a0];
-  const uint8_t auraFlip[] = {0,0x80,0,0x40}, auraPose[] = {3,3,1,1};
   const uint8_t course[] = {4,8,2,1};
   memcpy(player,scroll_flags,sizeof scroll_flags);
-  memcpy(player+4,auraFlip,sizeof auraFlip);
   for(unsigned i = 0; i < 4; i++) {
+    FlightAura aura = flight_aura(i,false);
+    player[4+i] = (aura.mirrorX<<6) | (aura.mirrorY<<7);
+    player[24+i] = aura.pose;
     for(unsigned phase = 0; phase < 2; phase++) {
       player[8+2*i+phase] = field_pose(POSE_WALK,i,phase);
       player[16+2*i+phase] = field_pose(POSE_FLY,i,phase);
@@ -78,7 +79,6 @@ bool pack_travel(Section out[TRAVEL_SECTIONS]) {
     for(unsigned phase = 0; phase < 3; phase++)
       player[29+3*i+phase] = field_pose(POSE_HOVER,i,phase);
   }
-  memcpy(player+24,auraPose,sizeof auraPose);
   player[28] = 0;
   memcpy(player+41,course,sizeof course);
   out[0] = (Section){0x83a0, sizeof player, player};

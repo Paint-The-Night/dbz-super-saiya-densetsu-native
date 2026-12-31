@@ -1704,6 +1704,13 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
           *channel = *channel > shade ? *channel-shade : 0;
         }
   }
+  /* Boost flashes on the same frames as the moving shadow. */
+  if((cruising || game->returnFrame) && p->flying && p->speed.x == 4 &&
+     (flight_art_frame(game)&1)) {
+    FlightAura aura = flight_aura(p->facing,p->stopped);
+    draw_pose_flipped(&frame,&game->poses[aura.pose],position.x-camera.x,position.y-camera.y-lift,
+                      0,false,FIELD_HEIGHT,aura.mirrorX,aura.mirrorY);
+  }
   bool shadow = p->stopped || (cruising ? animationTick%2 == 0 : animationTick%2 != 0);
   if(game->field.animating || (p->flying && shadow)) {
     int y = p->position.y-camera.y;

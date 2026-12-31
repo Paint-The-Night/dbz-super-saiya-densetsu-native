@@ -38,6 +38,8 @@ typedef struct {
   unsigned count;
 } ActorFrame;
 
+void draw_pose_flipped(ActorFrame *frame, const ActorPose *pose, int originX, int originY,
+               unsigned palette, bool alternateTiles, int bottom, bool mirror, bool invert);
 void draw_pose(ActorFrame *frame, const ActorPose *pose, int originX, int originY,
                unsigned palette, bool alternateTiles, int bottom, bool mirror);
 
