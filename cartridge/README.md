@@ -482,6 +482,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:DCDE–DD28 | 02DCDE–02DD28 | 75 | reactions.s, play a sound or release the last looping battle effect |
 | $05:DD51–DD68 | 02DD51–02DD68 | 24 | reactions.s, advance the action script and reset its timer |
 | $05:DFC2–DFE2 | 02DFC2–02DFE2 | 33 | Contact offset set for each fighter sheet |
+| $05:F886–F8A0 | 02F886–02F8A0 | 27 | Nine battle backdrop pointers |
 | $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
 | $06:D109–E034 | 035109–036034 | 3,884 | 83 event pointers, 1,389 commands and 16 paths |
 | $06:E035–E53E | 036035–03653E | 1,290 | Outdoor surfaces |
@@ -646,7 +647,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $16:FF47–FFFF | 0B7F47–0B7FFF | 185 | $FF padding |
 | $17:86AC–87FA | 0B86AC–0B87FA | 335 | Follow-up speed lines, 22 rows of sky tiles |
 | $17:87FB–8AE9 | 0B87FB–0B8AE9 | 751 | Radial background layout |
+| $17:8AEA–8C2E | 0B8AEA–0B8C2E | 325 | Repeating column bands |
+| $17:8C2F–8D3D | 0B8C2F–0B8D3D | 271 | Horizontal bands |
+| $17:8D3E–9032 | 0B8D3E–0B9032 | 757 | Off-center burst |
 | $17:9033–91D3 | 0B9033–0B91D3 | 417 | Diagonal speed-line layout, 22 rows |
+| $17:91D4–92ED | 0B91D4–0B92ED | 282 | Diagonal gradient band |
+| $17:92EE–969B | 0B92EE–0B969B | 942 | Mirrored color rings and partial final row |
 | $17:969C–BA58 | 0B969C–0BBA58 | 9,149 | Battle effect maps $30–50, including three compressed screens and three shared stages |
 | $18:8000–80D7 | 0C0000–0C00D7 | 216 | Bank A instruments, noise presets, levels and driver transfer header |
 | $18:8D61–8D76 | 0C0D61–0C0D76 | 22 | Bank A pan curve |

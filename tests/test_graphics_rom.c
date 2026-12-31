@@ -1,3 +1,4 @@
+#include "engine/backdrops.h"
 #include "engine/effect_maps.h"
 #include "engine/profiles.h"
 #include "engine/landing.h"
@@ -103,6 +104,7 @@ static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 static void run_with_a(unsigned entry, uint8_t value) {
   Cpu cpu = {.a=value, .read=read_byte, .write=write_byte, .idle=idle,
              .pc=(uint16_t)entry, .k=entry >> 16, .sp=0x1ff, .mf=true, .i=true};
+  if(entry == 0x05f831) cpu.x = 3*value;
   if(entry == 0x05a683) cpu.y = 0x1440;
   if(entry == 0x05a612) cpu.y = 0x1400;
   if(entry == 0x00c120) cpu.x = ram[0x73]+256u*ram[0x74];
@@ -136,6 +138,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(cpu.k == 6 && cpu.pc == 0xedad) cameraUpdate = UPDATE_COLUMN;
     if(cpu.k == 6 && cpu.pc == 0xedb2) cameraUpdate = UPDATE_ROW;
     if(entry == 0x00877e && cpu.k == 0 && cpu.pc == 0x87d0) return;
+    if(entry == 0x05f831 && cpu.k == 5 && cpu.pc == 0xf844) return;
     /* Effect tilemap is complete before the display helpers run. */
     if(cpu.k == 5 && ((entry == 0x05eb08 && cpu.pc == 0xeb27) ||
        ((entry == 0x05ea8f || entry == 0x05ea72) && cpu.pc == 0xeac6))) return;
@@ -4143,6 +4146,27 @@ static void test_body_change(void) {
   memset(ram,0,sizeof ram);
 }
 
+static void test_battle_backdrops(void) {
+  uint16_t cells[BACKDROP_CELLS];
+  CHECK(!battle_backdrop(BATTLE_BACKDROPS,cells));
+  for(unsigned id = 0; id < BATTLE_BACKDROPS; id++) {
+    memset(ram,0,sizeof ram);
+    source = 0x05f831;
+    run_with_a(source,id);
+    size_t count = battle_backdrop(id,cells);
+    CHECK(count && count*2 == pose_word(pose_pointer(0x2f886+3*id)));
+    for(unsigned i = 0; i < count; i++) {
+      unsigned pos = 0x10000+2*i;
+      unsigned expected = ram[pos]+256u*ram[pos+1];
+      if(cells[i] != expected)
+        fprintf(stderr,"Backdrop %u (%u,%u) got %04x expected %04x\n",id,i%32,i/32,cells[i],expected);
+      CHECK(cells[i] == expected);
+    }
+  }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
 static void test_effect_maps(void) {
   uint16_t screen[EFFECT_ROWS][EFFECT_COLUMNS];
   CHECK(!apply_battle_effect(screen,0x2f));
@@ -4175,6 +4199,7 @@ int main(int argc, char **argv) {
   size_t size;
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom);
+  test_battle_backdrops();
   test_effect_maps();
   test_body_change();
   test_pose_sheets();

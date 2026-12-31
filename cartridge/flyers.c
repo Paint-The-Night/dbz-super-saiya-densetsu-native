@@ -172,33 +172,6 @@ static bool pack_combinations(Section *out) {
   return true;
 }
 
-/* Sky tiles 1–3 are solid shades. Tiles 25–27 add a streak.
- * The lower half flips the plain tiles vertically. The center keeps
- * the original four-tile mirror pattern even on a solid fill. */
-static Section pack_rush_backdrop(void) {
-  static const uint16_t shades[9] = {
-    1,2,3,0x402,0x401,0x802,0x803,0xc02,0xc01
-  };
-  uint8_t raw[22*64];
-  static uint8_t packed[PACKED_CAPACITY(sizeof raw)];
-  for(unsigned y = 0; y < 22; y++) {
-    unsigned band = y < 8 ? 8-y : y < 16 ? 0 : y-15;
-    RushStreak streak = rush_streaks[y];
-    for(unsigned x = 0; x < 32; x++) {
-      unsigned cell = shades[band];
-      if((x+32-streak.start)%32 < streak.length) {
-        cell += 24;
-        if(band == 6) cell |= 0x400; /* shared boundary shade */
-      } else if(y >= 16) cell |= 0x8000;
-      else if(!band && (x < 16 ? x : 31-x)%8 < 4) cell |= 0x4000;
-      unsigned block = y*64 + x/8*16;
-      raw[block+x%8] = cell;
-      raw[block+8+x%8] = cell>>8;
-    }
-  }
-  return (Section){0xb86ac,pack_graphics(raw,sizeof raw,packed),packed};
-}
-
 /* The last explosion in the directory uses tiles 119–204 of the
  * same sheet. Mirror one quadrant about the center of a 32 by 24
  * tile screen. The compressed map ends after eight cells of row 23. */
@@ -403,7 +376,7 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
     }
   }
   out[23] = (Section){0x802bd,sizeof gradients,(const uint8_t *)gradients};
-  out[24] = pack_rush_backdrop();
+  out[24] = pack_backdrop(RUSH_LINES);
   SpriteTile beam[RADIAL_TILES];
   static uint8_t diagonal[PACKED_CAPACITY(DIAGONAL_TILES*16)];
   static uint8_t blast[PACKED_CAPACITY(BEAM_TILES*16)];
@@ -413,15 +386,7 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   for(unsigned i = 0; i < BEAM_TILES; i++)
     if(!read_indexed_tile(beam[i],(const char *)beamTiles[i],9)) return false;
   out[26] = (Section){0x764f2,compress_tiles(beam,BEAM_TILES,2,blast),blast};
-  uint8_t raw[22*64];
-  static uint8_t backdrop[PACKED_CAPACITY(sizeof raw)];
-  for(unsigned y = 0; y < 22; y++)
-    for(unsigned x = 0; x < 32; x++) {
-      unsigned index = y*64 + x/8*16 + x%8;
-      raw[index] = diagonalMap[y][x];
-      raw[index+8] = diagonalMap[y][x]>>8;
-    }
-  out[27] = (Section){0xb9033,pack_graphics(raw,sizeof raw,backdrop),backdrop};
+  out[27] = pack_backdrop(DIAGONAL_LINES);
   static uint8_t projectile[PACKED_CAPACITY(PROJECTILE_TILES*16)];
   for(unsigned i = 0; i < PROJECTILE_TILES; i++)
     if(!read_indexed_tile(beam[i],(const char *)projectileTiles[i],9)) return false;
@@ -435,20 +400,15 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   out[30] = (Section){0x726eb,compress_tiles(beam,RADIAL_TILES,2,radial),radial};
   uint16_t wide[744];
   wide_explosion(wide);
-  const uint16_t *burstMaps[] = {radialMap,raysMap,largeBurstMap,wide};
-  const size_t sizes[] = {sizeof radialMap,sizeof raysMap,sizeof largeBurstMap,sizeof wide};
-  const unsigned addresses[] = {0xb87fb,0x81b69,0x81693,0x81825};
-  static uint8_t packedMaps[4][PACKED_CAPACITY(sizeof raysMap)];
-  for(unsigned i = 0; i < 4; i++) {
-    uint8_t bytes[sizeof raysMap];
-    for(unsigned j = 0; j < sizes[i]/2; j++) {
-      unsigned index = j/8*16+j%8;
-      bytes[index] = burstMaps[i][j];
-      bytes[index+8] = burstMaps[i][j]>>8;
-    }
-    size_t length = pack_graphics(bytes,sizes[i],packedMaps[i]);
+  out[31] = pack_backdrop(RADIAL_LINES);
+  const uint16_t *burstMaps[] = {raysMap,largeBurstMap,wide};
+  const size_t sizes[] = {sizeof raysMap,sizeof largeBurstMap,sizeof wide};
+  const unsigned addresses[] = {0x81b69,0x81693,0x81825};
+  static uint8_t packedMaps[3][PACKED_CAPACITY(sizeof raysMap)];
+  for(unsigned i = 0; i < 3; i++) {
+    size_t length = pack_battle_layer(burstMaps[i],sizes[i]/2,packedMaps[i]);
     if(!length) return false;
-    out[31+i] = (Section){addresses[i],length,packedMaps[i]};
+    out[32+i] = (Section){addresses[i],length,packedMaps[i]};
   }
   static uint8_t smoke[PACKED_CAPACITY(SMOKE_TILES*32)];
   for(unsigned i = 0; i < SMOKE_TILES; i++)
@@ -478,6 +438,6 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
       for(unsigned ink = 0; ink < 3; ink++)
         word(auraColors+32*(3-accent)+8*phase+2*(ink+1),kiAuraColors[accent][phase][ink]);
   out[48] = (Section){0x8083d,sizeof auraColors,auraColors};
-  return out[47].length && pack_effect_layouts(out+44) && out[35].length && out[29].length && out[30].length && out[25].length && out[26].length && out[27].length && out[28].length &&
+  return out[31].length && out[47].length && pack_effect_layouts(out+44) && out[35].length && out[29].length && out[30].length && out[25].length && out[26].length && out[27].length && out[28].length &&
          out[24].length && out[20].length && pack_combinations(out+18) && pack_burst_rows(out+37);
 }

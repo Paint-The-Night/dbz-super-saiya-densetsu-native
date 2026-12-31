@@ -1,6 +1,7 @@
 #ifndef CARTRIDGE_ART_H
 #define CARTRIDGE_ART_H
 #include "engine/sprites.h"
+#include "engine/backdrops.h"
 #include "engine/scenery.h"
 
 typedef struct {
@@ -14,7 +15,9 @@ enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + DRAWING_COUNT + S
 bool read_indexed_tile(SpriteTile tile, const char *pixels, unsigned stride);
 enum { TITLE_SECTIONS = 19, FLYER_SECTIONS = 33 };
 enum { MENU_SECTIONS = 30 };
-enum { EFFECT_MAP_SECTIONS = 2 };
+enum { EFFECT_MAP_SECTIONS = 8 };
+size_t pack_battle_layer(const uint16_t *cells, size_t count, uint8_t *packed);
+Section pack_backdrop(BattleBackdrop id);
 bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]);
 bool pack_menu_sections(Section *sections, size_t count);
 enum { AUDIO_SECTIONS = 16 };

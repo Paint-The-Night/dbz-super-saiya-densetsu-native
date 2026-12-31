@@ -84,8 +84,8 @@ static void palette(uint8_t *out, const uint16_t *colors, unsigned count) {
 /* Each eight-cell span stores its eight tile indices followed by the
  * eight attributes. The text spans both halves of the scrolling screen. */
 static bool pack_recap(Section *out) {
-  static uint8_t colors[72], sky[PACKED_CAPACITY(2048)], text[PACKED_CAPACITY(4096)];
-  uint8_t background[2048], letters[4096] = {0};
+  static uint8_t colors[72], text[PACKED_CAPACITY(4096)];
+  uint8_t letters[4096] = {0};
   Recap scene;
   if(!load_recap(&scene)) return false;
   for(unsigned i = 0; i < 9; i++) palette(colors+8*i,recapColors[i%6],4);
@@ -93,16 +93,11 @@ static bool pack_recap(Section *out) {
     for(unsigned x = 0; x < 32; x++) {
       unsigned at = y*64 + (x/8)*16 + x%8;
       letters[at] = scene.lettering[y][x];
-      if(y < 32) {
-        LightColumn light = scene.sky[y][x];
-        background[at] = light.shade + (light.slit ? 21 : 0);
-        background[at+8] = (light.band<<2) | (light.flipX ? 64 : 0) | (light.flipY ? 128 : 0);
-      }
     }
   out[0] = (Section){0x2f7f,sizeof colors,colors};
-  out[1] = (Section){0x6fe3,pack_graphics(background,sizeof background,sky),sky};
+  out[1] = pack_backdrop(LIGHT_COLUMNS);
   out[2] = (Section){0x7130,pack_graphics(letters,sizeof letters,text),text};
-  return true;
+  return out[1].length != 0;
 }
 
 static bool pack_signs(Section *out) {
