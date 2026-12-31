@@ -108,7 +108,10 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
     if(game->inventory.cards[i].type == CARD_PORUNGA)
       extra.wishes[i/2] |= (game->inventory.wishes[i]>>5) << (4*(i%2));
     progress[2*i] = game->inventory.cards[i].type;
-    progress[2*i+1] = game->inventory.cards[i].attributes;
+    /* Store the permissions Continue will rebuild, even for a newly
+     * received card that has never appeared in a menu. */
+    if(progress[2*i] >= SUPPORT_TYPES) return false;
+    progress[2*i+1] = support_menu_traits(progress[2*i],false,0);
   }
   progress[0xd0] = game->messageSpeed;
   progress[0xd1] = 1; /* Older portable saves left this pair blank. */

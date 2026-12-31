@@ -3165,9 +3165,19 @@ The host presents these tile maps.
 
 ### Support card permissions
 
-The inventory menu recalculates permissions on each visit. The test
-compares all 40 card types in both menu contexts against $01:C535 for
-groups 4, 5 and 6. The story Gohan card is protected and available in
+On field entry, $00:8CEE calls $01:C535 to rebuild the permissions
+of every occupied card slot. The portable player does this on Continue,
+on changing maps and on opening Cards. A battle-only card becomes
+locked while exploring. The card order and Porunga's spent wishes stay
+intact. The portable save writer stores field permissions even for newly
+acquired cards so saving immediately after Continue gives the same bytes.
+
+The graphics test compares the complete inventory against $01:C535 for
+all 40 card types in both menu contexts and groups 4, 5 and 6. The full
+capsule replays also start with battle permissions in the save file
+and check the field permissions before opening the menu.
+
+The story Gohan card is protected and available in
 battle only for group 5. Using it consumes the card and queues one
 guest attack before ordinary initiative. Goku can commit to the hold
 without spending a hand card or Ki. Auto commits him on the player's

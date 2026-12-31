@@ -673,7 +673,7 @@ acknowledgeBubbles:
 
 ; Reset only Grandpa on a fresh round. The remaining restrictions
 ; depend on the encounter or on story flags.
-.segment "ROUND_CARDS"
+.segment "BATTLE_INTRO"
 .org $8fb6
     lda $0c35
     and #$7f
@@ -1289,7 +1289,7 @@ clearMenu:
     rtl
 .assert * = $0089ac, error, "Menu clear size changed"
 
-.segment "RECORD_STEPS"
+.segment "FIELD_ENTRY"
 .org $008af1
 nextHero:
     rep #$20

@@ -123,6 +123,10 @@ static void test_field_saves(void) {
   CHECK(start_field_game(&game));
   CHECK(!load_field(&game,&battery,0));
   CHECK(!save_field(&game,&battery,SAVE_SLOTS));
+  /* A new card may not have been through the field menu yet. Changing
+   * its permissions must not reset Porunga's spent wishes. */
+  game.inventory = (SupportInventory){.count=2,
+    .cards={{CARD_PORUNGA,0},{CARD_DRAGON_RADAR,0}},.wishes={0x60,0}};
   for(unsigned slot = 0; slot < SAVE_SLOTS; slot++) {
     game.balance = 111*slot+8;
     game.battle.party.heroes[0].hp = 20+slot;
@@ -133,7 +137,12 @@ static void test_field_saves(void) {
     CHECK(load_field(&game,&battery,slot));
     CHECK(game.balance == 111*slot+8 && game.battle.party.heroes[0].hp == 20+slot);
     CHECK(game.battle.party.hand.cards[slot].suit == 7);
+    CHECK(game.inventory.count == 2 && game.inventory.wishes[0] == 0x60);
+    CHECK(game.inventory.cards[0].attributes == (CARD_BATTLE|CARD_HAND_TARGET|CARD_GROUP|CARD_LOCKED));
+    CHECK(game.inventory.cards[1].attributes == (CARD_FIELD|CARD_PROTECTED));
   }
+  game.inventory.cards[1].type = SUPPORT_TYPES;
+  CHECK(!save_field(&game,&battery,0));
   battery.bytes[0x100] ^= 1;
   CHECK(load_field(&game,&battery,0) && game.balance == 8);
   battery.bytes[0x1100] ^= 1;

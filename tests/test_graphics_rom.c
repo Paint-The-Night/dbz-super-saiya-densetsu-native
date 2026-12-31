@@ -3595,15 +3595,20 @@ static void test_support_cards(void) {
         ram[0xea3] = group;
         ram[0x61] = fighting;
         ram[0x1b2] = SUPPORT_CAPACITY;
+        SupportInventory bag = {.count=SUPPORT_CAPACITY};
         for(unsigned i = 0; i < SUPPORT_CAPACITY; i++) {
+          bag.cards[i] = (SupportCard){(source+i)%SUPPORT_TYPES,255};
+          bag.wishes[i] = i;
           ram[0x100+2*i] = (source+i)%SUPPORT_TYPES;
           ram[0x101+2*i] = 255;
         }
         run(0x01c535);
+        CHECK(refresh_card_permissions(&bag,fighting,group));
         for(unsigned i = 0; i < SUPPORT_CAPACITY; i++) {
           unsigned type = (source+i)%SUPPORT_TYPES;
           CHECK(ram[0x100+2*i] == type);
-          CHECK(ram[0x101+2*i] == support_menu_traits(type, fighting, group));
+          CHECK(bag.cards[i].type == type && bag.wishes[i] == i);
+          CHECK(ram[0x101+2*i] == bag.cards[i].attributes);
         }
       }
     }

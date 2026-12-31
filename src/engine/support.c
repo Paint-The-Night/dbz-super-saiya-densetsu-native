@@ -14,6 +14,20 @@ uint8_t support_menu_traits(unsigned type, bool fighting, unsigned group) {
   return traits;
 }
 
+/* $01:C535 rewrites permissions on field entry and when opening Cards.
+ * A save can contain flags from another context. Preserve the order and
+ * Porunga wish history while rebuilding the derived attributes. */
+bool refresh_card_permissions(SupportInventory *inventory, bool fighting, unsigned group) {
+  if(inventory->count > SUPPORT_CAPACITY) return false;
+  for(unsigned i = 0; i < inventory->count; i++)
+    if(inventory->cards[i].type >= SUPPORT_TYPES) return false;
+  for(unsigned i = 0; i < inventory->count; i++) {
+    SupportCard *card = &inventory->cards[i];
+    card->attributes = support_menu_traits(card->type,fighting,group);
+  }
+  return true;
+}
+
 const char *const card_names[SUPPORT_TYPES] = {
   [FULL_HP_CARD] = "かみさま",
   [HP_50_CARD] = "かめせんにん",

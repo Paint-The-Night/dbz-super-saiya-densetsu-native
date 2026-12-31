@@ -155,7 +155,7 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
     if(full) {
       game.inventory.count = SUPPORT_CAPACITY;
       for(unsigned i = 0; i < SUPPORT_CAPACITY; i++)
-        game.inventory.cards[i] = (SupportCard){i%10,support_menu_traits(i%10,false,0)};
+        game.inventory.cards[i] = (SupportCard){i%10,support_attributes[i%10]};
     }
   }
   bool radar = route == KEEP_RADAR;
@@ -193,6 +193,17 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
       CHECK(step_field_game(&game,(FieldControls){.direction=i>72?FACE_LEFT:FACE_NONE,.toggleFlight=i==0}));
   if(boost) control_flight(&game.field.player,&game.field.clock,(FlightInput){.boost=true});
   CHECK(save_field(&game,&battery,2));
+  if(full) {
+    /* Supply flags from a battle menu. Both versions must recompute
+     * the field locks on Continue, before anyone opens the inventory. */
+    SaveRecord record;
+    CHECK(read_save(&battery,2,&record) == SAVE_PRIMARY);
+    for(unsigned i = 0; i < SUPPORT_CAPACITY; i++) {
+      CHECK(record.progress[2*i+1] == support_menu_traits(i%10,false,0));
+      record.progress[2*i+1] = support_menu_traits(i%10,true,0);
+    }
+    CHECK(write_save(&battery,2,&record));
+  }
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
   CHECK(start_title(&game));
   FieldControls ok = {.direction=FACE_NONE,.interact=true}, idle = {.direction=FACE_NONE};

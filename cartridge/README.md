@@ -19,10 +19,16 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:8996–89AB | 000996–0009AB | 22 | hand.s, clear the menu command buffer |
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
 | $00:8AF1–8B14 | 000AF1–000B14 | 36 | hand.s, advance through fighter and card records |
+| $00:8B15–8D4D | 000B15–000D4D | 569 | field_load.s, scene dispatch, field entry, ship decks and room map lookup |
 | $00:8D4E–8DAB | 000D4E–000DAB | 94 | sound.s, field and room music selection |
+| $00:8DAC–8DE3 | 000DAC–000DE3 | 56 | field_load.s, upload the nine party portraits |
 | $00:8DE4–8DF5 | 000DE4–000DF5 | 18 | Portrait VRAM word addresses by party slot |
+| $00:8DF6–8E75 | 000DF6–000E75 | 128 | field_load.s, standing poses, map graphics and layout headers |
+| $00:8E76–8FB5 | 000E76–000FB5 | 320 | field_load.s, building entry and the transition to battle |
 | $00:8FB6–8FBD | 000FB6–000FBD | 8 | hand.s, reset Grandpa’s card restriction |
+| $00:8FBE–9036 | 000FBE–001036 | 121 | field_load.s, battle introduction and window setup |
 | $00:9037–9060 | 001037–001060 | 42 | sound.s, battle music selection |
+| $00:9061–9101 | 001061–001101 | 161 | field_load.s, alternate introduction, font loading and tile transfer |
 | $00:9535–9578 | 001535–001578 | 68 | training.s, game over and sparring exception |
 | $00:967E–96E6 | 00167E–0016E6 | 105 | field_events.s, training music transition, select the survivors and test Goku’s form |
 | $00:9728–972F | 001728–00172F | 8 | Flight roles by growth path |

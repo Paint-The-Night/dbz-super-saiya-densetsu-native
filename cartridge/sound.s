@@ -323,7 +323,7 @@ upload:
 
 ; Return to the current map. Bit 3 selects the alternate sound bank.
 ; The room flag takes priority over the outdoor environment flags.
-.segment "FIELD_THEME"
+.segment "FIELD_RESOURCES"
 .org $008d4e
 .a8
 .i16
@@ -390,7 +390,7 @@ selectTheme:
     bra @play
 .assert * = $008dac, error, "field music size changed"
 
-.segment "BATTLE_THEME"
+.segment "BATTLE_DISPLAY"
 .org $009037
 ; Inline portion of encounter setup. Event 64 takes precedence over
 ; the King Kai environment. All three themes use bank B.

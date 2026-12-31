@@ -22,7 +22,8 @@ bool load_saved_map(FieldGame *game, Arrival start) {
          load_regions(&game->battle.regions, start.map) &&
          load_field_objects(&game->objects, start.map, game->flags) &&
          load_field_sprites(&game->sprites, game->look) &&
-         load_player_poses(game->poses, game->look.playerKind) && load_battle_region(game);
+         load_player_poses(game->poses, game->look.playerKind) && load_battle_region(game) &&
+         refresh_card_permissions(&game->inventory,false,0);
 }
 
 /* Event 72 uses the stored map entry, even when selected inside a room.
@@ -79,7 +80,8 @@ static bool load_destination(FieldGame *game, Arrival start, int building) {
                               &game->event.cursor : NULL;
   return select_field_appearance(&game->look, start.map, building, script, false) &&
          load_field_sprites(&game->sprites, game->look) &&
-         load_player_poses(game->poses, game->look.playerKind);
+         load_player_poses(game->poses, game->look.playerKind) &&
+         refresh_card_permissions(&game->inventory,false,0);
 }
 
 /* New chapters set both checkpoints. Walking back out of a room
@@ -2656,7 +2658,8 @@ FieldCommandMenu field_command_menu(const FieldGame *game) {
   return (FieldCommandMenu){WALK_WINDOW,WALK_LABELS,5};
 }
 
-static void open_field_inventory(FieldGame *game, Facing held, unsigned age) {
+static bool open_field_inventory(FieldGame *game, Facing held, unsigned age) {
+  if(!refresh_card_permissions(&game->inventory,false,0)) return false;
   close_field_menu(game);
   game->bag.fromMenu = true;
   game->bag.redraw = LIST_READY;
@@ -2668,6 +2671,7 @@ static void open_field_inventory(FieldGame *game, Facing held, unsigned age) {
   game->bag.mode = BAG_BROWSE;
   game->bag.slot = 0;
   game->bag.held = held;
+  return true;
 }
 
 /* The pending award stays at the same script position while bank 3
@@ -2700,7 +2704,7 @@ static bool step_search_message(FieldGame *game, FieldControls key) {
       if(elapsed == 10) {
         talk->search.active = talk->search.acknowledged = talk->visible = false;
         talk->search.replacing = true;
-        open_field_inventory(game,key.direction,9);
+        return open_field_inventory(game,key.direction,9);
       }
       return true;
     }
@@ -2756,7 +2760,7 @@ static bool step_search_message(FieldGame *game, FieldControls key) {
 static bool resume_capsule_search(FieldGame *game, Facing held) {
   /* Returning from a reusable tool such as the radar frees no slot. */
   if(game->inventory.count == SUPPORT_CAPACITY) {
-    if(game->bag.mode == BAG_CLOSED) open_field_inventory(game,held,9);
+    if(game->bag.mode == BAG_CLOSED) return open_field_inventory(game,held,9);
     return true;
   }
   game->talk.search.replacing = false;
@@ -2833,7 +2837,7 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
         game->soundCue = CUE_DENIED;
         return true;
       }
-      open_field_inventory(game,key->direction,0);
+      return open_field_inventory(game,key->direction,0);
     } else if(game->field.player.flying || p->cursor == 2) {
       game->field.animation.pose = game->pose;
       if(flight_allowed(game) && select_flight(&game->field,&game->objects)) {

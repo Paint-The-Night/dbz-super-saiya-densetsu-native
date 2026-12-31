@@ -63,6 +63,7 @@ extern const uint8_t support_attributes[SUPPORT_TYPES];
 /* The current encounter can change permissions without changing the card. */
 uint8_t support_traits(const uint8_t attributes[SUPPORT_TYPES], unsigned type, unsigned group);
 uint8_t support_menu_traits(unsigned type, bool fighting, unsigned group);
+bool refresh_card_permissions(SupportInventory *inventory, bool fighting, unsigned group);
 enum { POWER_STEPS = 9 };
 extern const uint16_t power_steps[POWER_STEPS];
 extern const uint8_t support_prices[SUPPORT_TYPES];
