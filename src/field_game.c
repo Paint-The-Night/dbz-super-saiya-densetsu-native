@@ -60,7 +60,6 @@ static bool load_destination(FieldGame *game, Arrival start, int building) {
     /* The ship retains the green backdrop from the Namek field palette. */
     for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
   }
-  if(building == 7 && !load_card_shop(&game->shop, building)) return false;
   game->building = building;
   game->boulder = (CaveBoulder){0};
   if(indoors && room_entry_event(building, game->flags) == 0 && !start_event(game, 0))
@@ -130,7 +129,14 @@ static bool show_page(FieldGame *game) {
       .indoors=game->building >= 0,.building=game->building,.map=game->objects.map};
     ActionResult result;
     DialogueCue cue;
-    bool trainer = game->building == 8;
+    /* A single speaker can offer both healing and trade. Open the
+     * inventory only once the conversation actually enters script 27. */
+    if(!talk->cursor.position && talk->cursor.script == 27) {
+      if(game->building < 0 || !load_card_shop(&game->shop,game->building)) return false;
+      talk->service = CARD_SHOP;
+    }
+    if(!talk->cursor.position && talk->cursor.script == 29) talk->service = TRAINING_HOUSE;
+    bool trainer = talk->service == TRAINING_HOUSE;
     DialogueState *active = (trainer || game->building == 158) ? &game->training : &state;
     active->balance = game->balance;
     if(talk->cursor.ended || !advance_dialogue(&cue, &result, &talk->cursor, active)) {
@@ -138,6 +144,11 @@ static bool show_page(FieldGame *game) {
       return true;
     }
     game->balance = active->balance;
+    if(result.effect == ACTION_HEAL_FADE || result.effect == ACTION_HEAL_FLASH) {
+      if(result.effect == ACTION_HEAL_FADE) talk->fadeFrame = 1;
+      else talk->flashFrame = 1;
+      return true;
+    }
     if(result.effect == ACTION_EVENT &&
        ((game->objects.map == 24 && result.event == 60) ||
         (game->objects.map == 5 && result.event >= 6 && result.event <= 9) ||
@@ -200,7 +211,7 @@ static bool show_page(FieldGame *game) {
       talk->prompt = SEARCH_OFFER;
       return true;
     }
-    if(game->building == 7 && result.effect == ACTION_BALANCE) continue;
+    if(talk->service == CARD_SHOP && result.effect == ACTION_BALANCE) continue;
     if(trainer) {
       if(result.effect == ACTION_REDIRECT) continue;
       if(result.effect == ACTION_CHOICE) {
@@ -250,30 +261,29 @@ static bool layout_page(FieldGame *game) {
     talk->prompt = THIRD_WISH;
     talk->held = FACE_NONE;
   }
-  if(game->building == 8 && !talk->more) {
+  if(talk->service == TRAINING_HOUSE && !talk->more) {
     switch(talk->cursor.script) {
       case 63: talk->prompt = TRAIN_MENU; break;
       case 64: talk->prompt = TRAIN_HERO; break;
       case 66: talk->prompt = TRAIN_CONFIRM; break;
     }
   }
-  if(talk->cursor.script == 291 && status == TEXT_PROMPT) {
-    DialogueCue cue;
-    ActionResult result;
-    DialogueState state = {.heroes=game->battle.party.heroes};
-    if(!advance_dialogue(&cue,&result,&talk->cursor,&state) ||
-       result.effect != ACTION_CHOICE || talk->cursor.choice.action != CONFIRM_HEALING) return false;
-    talk->prompt = ROBOT_OFFER;
-  }
-  if(game->building == 7 && status == TEXT_PROMPT) {
-    if(talk->cursor.script == 27) {
+  if(status == TEXT_PROMPT || (talk->cursor.script == 31 && !talk->more)) {
+    unsigned script = talk->cursor.script;
+    if(script == 291 || script == 31 || script == 27) {
       DialogueCue cue;
       ActionResult result;
-      DialogueState state = {.inventory=&game->inventory,.balance=game->balance};
-      if(!advance_dialogue(&cue, &result, &talk->cursor, &state) ||
-         result.effect != ACTION_CHOICE || talk->cursor.choice.action != CHOOSE_TRADE) return false;
-      talk->prompt = SHOP_TRADE;
-    } else talk->prompt = SHOP_MORE;
+      DialogueState state = {.inventory=&game->inventory,.heroes=game->battle.party.heroes,
+                             .balance=game->balance};
+      if(!advance_dialogue(&cue,&result,&talk->cursor,&state) || result.effect != ACTION_CHOICE)
+        return false;
+      switch(talk->cursor.choice.action) {
+        case CONFIRM_HEALING: talk->prompt = ROBOT_OFFER; break;
+        case CHOOSE_SERVICE: talk->prompt = CHOOSE_COUNTER_SERVICE; break;
+        case CHOOSE_TRADE: talk->prompt = SHOP_TRADE; break;
+        default: return false;
+      }
+    } else if(talk->service == CARD_SHOP) talk->prompt = SHOP_MORE;
   }
   talk->placement = place_portrait(&talk->page, talk->message.pairedPortrait, game->objects.map, false);
   return !talk->page.portrait || load_portrait(&talk->face, talk->placement.speaker);
@@ -1288,7 +1298,7 @@ static bool talk_nearby(FieldGame *game, FieldAction action) {
     if(hero_available(hero)) context.presentPaths |= 1u << hero->path;
   }
   if(!talk_to_character(&reply, &game->book, &query, game->objects.walkers,
-                        game->building == 7 || game->building == 8 || game->building == 21 || game->building == 22,
+                        game->field.surface == 0x44,
                         context, game->flags)) return true;
   if(reply.event == 55 || reply.event == 67 || reply.event == 76) return start_event(game, reply.event);
   if(reply.script == NO_DIALOGUE) return true;
@@ -1311,7 +1321,7 @@ static bool talk_nearby(FieldGame *game, FieldAction action) {
 }
 
 static bool trainer_script(FieldGame *game, unsigned script) {
-  game->talk = (ConversationView){.cursor.script=script,.held=game->talk.held};
+  game->talk = (ConversationView){.cursor.script=script,.held=game->talk.held,.service=TRAINING_HOUSE};
   return show_page(game);
 }
 
@@ -1408,7 +1418,7 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
   talk->held = controls.direction;
   if(controls.interact) pressed |= 1u<<PAD_A;
   if(controls.leave) pressed |= 1u<<PAD_B;
-  if(game->building == 7) return step_shop(game, pressed);
+  if(talk->service == CARD_SHOP) return step_shop(game, pressed);
   switch(talk->prompt) {
     case THIRD_WISH:
       if(pressed & ((1u<<PAD_UP)|(1u<<PAD_DOWN))) talk->selection ^= 1;
@@ -1447,7 +1457,7 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
       game->soundCue = talk->rescue.sound;
       talk->visible = !talk->rescue.accepted;
       return true;
-    case ROBOT_OFFER: {
+    case CHOOSE_COUNTER_SERVICE: case ROBOT_OFFER: {
       DialogueState recovery = {.heroes=party->heroes};
       ActionResult reply = answer_dialogue(&talk->cursor,&recovery,pressed);
       if(reply.effect == ACTION_CHOICE) {
@@ -1455,6 +1465,7 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
         return true;
       }
       talk->prompt = READING;
+      if(reply.effect == ACTION_REDIRECT) return shop_script(game,reply.script);
       if(reply.effect == ACTION_CONTINUE) return show_page(game);
       if(reply.effect != ACTION_HEAL_FADE || !start_event(game,reply.event)) return false;
       talk->visible = false;
@@ -2740,6 +2751,17 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))
     game->tick++;
   if(game->talk.visible) {
+    ConversationView *talk = &game->talk;
+    /* The refill has run once. Hold the script cursor until the effect
+     * completes, then resume at the following message or end marker. */
+    if(talk->fadeFrame || talk->flashFrame) {
+      if(!controls.leave) {
+        if(talk->fadeFrame && ++talk->fadeFrame <= ROBOT_RECOVERY_FRAMES) return true;
+        if(talk->flashFrame && ++talk->flashFrame <= HEAL_FLASH_FRAMES+1) return true;
+      }
+      talk->fadeFrame = talk->flashFrame = 0;
+      return show_page(game);
+    }
     if(controls.interact) game->soundCue = CUE_CONFIRM;
     if(game->talk.prompt == READING) return !controls.interact || show_page(game);
     unsigned selection = game->talk.selection;

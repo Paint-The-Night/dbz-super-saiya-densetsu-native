@@ -492,7 +492,9 @@ static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
     paint_panel(screen, &panel, 8, 8, 240, 62);
     return;
   }
-  if(talk->prompt == SWITCH_OFFER) strcpy(line, "PRESS THE SWITCH");
+  /* Script 31 ends on advice about cards, with no labels for action 11. */
+  if(talk->prompt == CHOOSE_COUNTER_SERVICE) strcpy(line, "CHOOSE A SERVICE");
+  else if(talk->prompt == SWITCH_OFFER) strcpy(line, "PRESS THE SWITCH");
   else if(talk->prompt == DENDE_OFFER) strcpy(line, "FUSE WITH DENDE");
   else if(talk->prompt == RESCUE_OFFER) strcpy(line, "OFFER A RECOVERY CARD");
   else if(talk->prompt == SEARCH_OFFER) snprintf(line, sizeof line, "SEARCH");
@@ -528,6 +530,10 @@ static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
       second = "LEAVE";
     } else {
       row = talk->cursor.choice.row;
+      if(talk->prompt == CHOOSE_COUNTER_SERVICE) {
+        first = "HEAL PARTY";
+        second = "CARD SHOP";
+      }
       if(talk->prompt == TRAIN_AGAIN) {
         first = "NEXT MATCH";
         second = "TAKE PRIZE";
@@ -1931,6 +1937,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(entering) brightness = MAP_FADE_FRAMES-arrival->tick;
   if(game->event.recoveryFrames)
     brightness = recovery_brightness(ROBOT_RECOVERY_FRAMES-game->event.recoveryFrames);
+  if(game->talk.fadeFrame) brightness = recovery_brightness(game->talk.fadeFrame);
   WorldPoint camera = game->field.camera.position;
   bool rescue = game->event.active && game->event.cursor.event == 22 &&
                 (game->talk.cursor.script == 346 || game->talk.cursor.script == 347);
@@ -1943,7 +1950,16 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
       terrain_scanline(&game->terrain.map,&game->background,start,FIELD_WIDTH,&screen[y][0][0]);
   }
   shade_command_map(game,screen);
-  if(game->returnFrame || entering || game->event.recoveryFrames) mosaic_background(screen,16-brightness);
+  if(game->returnFrame || entering || game->event.recoveryFrames || game->talk.fadeFrame)
+    mosaic_background(screen,16-brightness);
+  if(game->talk.flashFrame) {
+    unsigned channels = healing_flash(game->frame,game->talk.flashFrame-1);
+    for(unsigned c = 0; c < 3; c++) {
+      if(!(channels & (1u<<c))) continue;
+      for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+        for(unsigned x = 0; x < FIELD_WIDTH; x++) screen[y][x][c] = 255;
+    }
+  }
   ActorFrame frame = {0};
   const PlayerMotion *p = &game->field.player;
   bool changing = game->field.animating && (!game->flightMenuAge || game->flightMenuAge >= FLIGHT_MENU_SPRITE);
@@ -2037,7 +2053,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(inventory_window(game) || (game->fieldMenu && game->bag.closingTicks)) return render_inventory(game,screen);
   if(game->fieldMenu || game->flightMenuAge || game->commandClosing) return render_field_commands(game,screen);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
-  if(game->talk.visible) {
+  if(game->talk.visible && !game->talk.fadeFrame && !game->talk.flashFrame) {
     if(game->talk.prompt == RESCUE_CARD) {
       paint_page(game, screen, &game->talk);
       BattleImage panel;
@@ -2056,9 +2072,9 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
       bool locked = game->inventory.cards[slot].attributes & CARD_PROTECTED;
       print_line(&panel, 8, 20, GOLD, locked ? "PROTECTED CARD" : "Z DISCARD SELECTED CARD");
       paint_panel(screen, &panel, 8, 178, 240, 36);
-    } else if(game->building == 7 || game->talk.prompt == ROBOT_OFFER) {
+    } else if(game->talk.service == CARD_SHOP || game->talk.prompt == ROBOT_OFFER) {
       if(!paint_choice(game, screen)) return false;
-      if(game->building == 7) draw_shop_status(game, screen);
+      if(game->talk.service == CARD_SHOP) draw_shop_status(game, screen);
     } else {
       if(game->talk.prompt != TRAIN_EXERCISE) paint_page(game, screen, &game->talk);
       if(game->talk.prompt != READING) draw_dialogue_menu(game, screen);

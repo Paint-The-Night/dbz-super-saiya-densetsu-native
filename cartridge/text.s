@@ -972,7 +972,7 @@ dispatch:
     and #$7f
     jsr $bf44
     .addr battleIntro,refresh,opening,retreat,offer,search,training,stake
-    .addr $d5d1,$d607,$d69a,$d6b1,$d6d5,healWithFade,healWithFlash,$d7b5
+    .addr showBalance,chooseTrade,shopResult,chooseService,giveSupport,healWithFade,healWithFlash,$d7b5
     .addr $d7c2,$d7cf,$d7e0,$d7ec,$d7f9,$d812,$d81b,$d845
     .addr $d84a,$d84f,$d8b1,$d8bf,$d8e8,$d90e,$d91f,$d92c
     .addr $d94c,$d969,$d97e,$d981,$d982,robotOffer,$d9e0,$d9e9
@@ -1116,6 +1116,133 @@ stake:
     rtl
 .assert * = $01d5d1, error, "dialogue actions length"
 
+; Actions 8–12. The sell menu operates on a snapshot of the bag.
+showBalance:
+    stz $0c3f
+    stz action
+    jsl printBalance
+    jmp .loword(continueText)
+printBalance:
+    ldx #$0646
+    lda #15
+    sta $03
+    jsl $01bc0b
+    ldx #$06c8
+    ldy $01b4
+    sty $00
+    stz $03
+    stz $04
+    stz $05
+    jsl $01a9b4
+    rep #$20
+    lda #$288b
+    sta f:$7e3000,x
+    sep #$20
+    rtl
+
+chooseTrade:
+    ldx #$0630
+    jsl loadYesNo
+    lda a:$47
+    bpl @cancel
+    lda #$80
+    sta $0d67
+    lda choice
+    beq @buy
+    ldy $01b4
+    cpy #999
+    bcc @sell
+    lda #11
+    jsl $0485b6
+    rtl
+@sell:
+    rep #$20
+    lda #63
+    ldx #$0100
+    ldy #$2220
+    mvn #$00,#$7e
+    sep #$20
+    lda #0
+    pha
+    plb
+    lda $01b2
+    beq @empty
+    sta f:$7e2261
+    lda #$81
+    sta $07af
+    jsl closeBox
+    jsl showBalance
+    stz mode
+    rtl
+@empty:
+    stz action
+    jsl $01b72b
+    inc $0725
+    stz mode
+    jsl showBalance
+    ldy #366
+    jsl $0089ac
+    rtl
+@buy:
+    jsl loadStock
+    lda #5
+    sta $07b0
+    lda #$81
+    sta $07af
+    jsl closeBox
+    jsl showBalance
+    stz mode
+    rtl
+@cancel:
+    lda a:$48
+    bmi :+
+    rtl
+:   jsl closeBox
+    jmp .loword(showBalance)
+
+shopResult:
+    jsl showBalance
+    stz $0d04
+    ldx #$0350
+    stx $10
+    lda #$2e
+    jsl $01a74e
+    jsl $01b67a
+    rtl
+
+chooseService:
+    ldx #$0620
+    jsl loadYesNo
+    lda a:$47
+    bpl @done
+    stz action
+    stz mode
+    lda choice
+    beq :+
+    ldy #27
+    bra @open
+:   ldy #28
+@open:
+    jsl $0089ac
+@done:
+    rtl
+
+giveSupport:
+    lda $01b2
+    cmp #24
+    bcc @space
+    lda #$82
+    sta $07af
+    sta $0d67
+@done:
+    stz mode
+    stz action
+    rtl
+@space:
+    jsl $01c671
+    bra @done
+.assert * = $01d6f1, error, "counter actions length"
+
 ; Actions 13 and 14 share the refill. The robot offer (37) uses
 ; the same fade waits, then requests the completion dialogue.
 .segment "HEAL_ACTIONS"
@@ -1248,4 +1375,237 @@ finishRobot:
     sta $1648
     jmp .loword(finish)
 .assert * = $01d9e0, error, "robot offer length"
+.endscope
+
+
+.segment "SHOP_STOCK"
+.org $0397c5
+.a8
+.i16
+cards = $7e2220
+count = $7e2261
+loadStock:
+.scope Counters
+    lda #3
+    sta $02
+    ldx #0
+@find:
+    lda $03982f,x
+    cmp $01bd
+    beq @stock
+    inx
+    bra @find
+@stock:
+    rep #$20
+    txa
+    asl
+    clc
+    adc #$9851
+    sta $00
+    lda [$00]
+    sta $00
+    sep #$20
+    lda #0
+    sta count
+    ldx #0
+    ldy #0
+@copy:
+    lda [$00],y
+    cmp #$ff
+    beq @attributes
+    sta cards,x
+    lda count
+    inc
+    sta count
+    iny
+    inx
+    inx
+    bra @copy
+@attributes:
+    lda count
+    sta $00
+    ldx #0
+@next:
+    lda cards,x
+    phx
+    xba
+    lda #0
+    xba
+    tax
+    lda $01c584,x
+    plx
+    sta cards+1,x
+    inx
+    inx
+    dec $00
+    bpl @next
+    rtl
+.assert * = $03982f, error, "shop stock length"
+
+.segment "TALK"
+.org $039ae8
+talk:
+    jsl findSpeaker
+    bcc @found
+    ldy #49
+    jsl $0089ac
+    rtl
+@found:
+    phx
+    jsl $039c22
+    plx
+    lda $1181,x
+    cmp #103
+    bne :+
+    jmp .loword(firstEvent)
+:   cmp #108
+    bne :+
+    jmp .loword(secondEvent)
+:   asl
+    sta a:$00
+    stz a:$01
+    lda #3
+    sta $02
+    rep #$20
+    lda #$9df1
+    clc
+    adc $00
+    sta $00
+    lda [$00]
+    sta $00
+    sep #$20
+    ldy #0
+@rule:
+    lda [$00],y
+    bmi @test
+    and #$40
+    bne @set
+    jmp .loword(openScript)
+@test:
+    and #31
+    sta $07ad
+    jsl flagMask
+    lda $0170,x
+    and $11
+    bne @jump
+    iny
+    iny
+    iny
+    bra @rule
+@jump:
+    iny
+    lda [$00],y
+    sec
+    sbc $00
+    tay
+    bra @rule
+@set:
+    lda [$00],y
+    and #31
+    sta $07ae
+    jsl flagMask
+    lda $0170,x
+    ora $11
+    sta $0170,x
+    iny
+    bra @rule
+openScript:
+    rep #$20
+    iny
+    lda [$00],y
+    cmp #$ffff
+    beq @silent
+    tay
+    sep #$20
+    jsl $0089ac
+    rtl
+@silent:
+    sep #$20
+    rtl
+
+flagMask:
+    and #31
+    sta $10
+    lsr
+    lsr
+    lsr
+    sta $12
+    stz $13
+    lda #0
+    xba
+    lda $10
+    and #7
+    tax
+    lda f:masks,x
+    sta $11
+    ldx $12
+    rtl
+masks:
+    .byte 1,2,4,8,16,32,64,128
+firstEvent:
+    lda #67
+    jsl $03f7de
+    rtl
+secondEvent:
+    lda #76
+    jsl $03f7de
+    rtl
+
+; Only counter tiles borrow one extra step for the interaction probe.
+findSpeaker:
+    lda $0d88
+    cmp #$44
+    bne @near
+    ldy $01a2
+    sty $0d5a
+    ldy $01a4
+    sty $0d5c
+    jsl stepForward
+    jsl $03953e
+    php
+    ldy $0d5a
+    sty $01a2
+    ldy $0d5c
+    sty $01a4
+    plp
+    rtl
+@near:
+    jsl $03953e
+    rtl
+
+stepForward:
+    lda $0d59
+    jsr $8000
+    .addr down,up,left,right
+down:
+    rep #$20
+    lda $01a4
+    clc
+    adc #16
+    bra setY
+up:
+    rep #$20
+    lda $01a4
+    sec
+    sbc #16
+setY:
+    sta $01a4
+    sep #$20
+    rtl
+left:
+    rep #$20
+    lda $01a2
+    sec
+    sbc #16
+    bra setX
+right:
+    rep #$20
+    lda $01a2
+    clc
+    adc #16
+setX:
+    sta $01a2
+    sep #$20
+    rtl
+.assert * = $039c22, error, "talk length"
 .endscope

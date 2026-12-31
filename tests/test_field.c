@@ -254,6 +254,80 @@ static void visit_card_shop(FieldGame *game, unsigned credits) {
   CHECK(game->talk.cursor.script == 27 && game->shop.stock.count == 10);
 }
 
+static void test_counters(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls yes = {.direction=FACE_NONE,.interact=true};
+  FieldControls down = {.direction=FACE_DOWN};
+  unsigned shops = 0, trainers = 0, healers = 0;
+  for(unsigned b = 0; b < BUILDING_COUNT; b++) {
+    CardShop stock;
+    bool shop = load_card_shop(&stock,b);
+    FieldObjects residents;
+    uint8_t flags[STORY_BYTES] = {1};
+    CHECK(load_room_objects(&residents,b,flags));
+    if(!residents.walkers[0].occupied) continue;
+    unsigned speaker = residents.walkers[0].id;
+    bool trainer = speaker == 15 || speaker == 26 || speaker == 30;
+    bool healer = speaker == 3 || speaker == 23 || (speaker >= 33 && speaker <= 35);
+    if(!shop && !trainer && !healer) continue;
+    CHECK(start_field_game(&game));
+    game.flags[0] = 1;
+    game.balance = 400;
+    game.training.sessionsLeft = 4;
+    Arrival room;
+    CHECK(building_arrival(&room,b,FACE_UP,false));
+    CHECK(load_arrival(&game.terrain,&game.field,&game.exits,room,0));
+    CHECK(load_room_art(&game.background,room.map));
+    game.building = b;
+    game.objects = residents;
+    if(room.map == 54) game.field.player.position = (WorldPoint){128,112};
+    else for(unsigned tick = 0; tick < 70; tick++)
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}));
+    CHECK(step_field_game(&game,yes) && game.talk.visible);
+    if(b == 9) {
+      for(unsigned i = 0; i < 8 && game.talk.more; i++) CHECK(step_field_game(&game,yes));
+      CHECK(game.talk.prompt == CHOOSE_COUNTER_SERVICE && render_field_game(&game,screen));
+      static FieldGame counter;
+      counter = game;
+      CHECK(step_field_game(&game,yes) && game.talk.cursor.script == 28);
+      CHECK(game.talk.service == NO_SERVICE && game.talk.visible);
+      game = counter;
+      CHECK(step_field_game(&game,down) && step_field_game(&game,yes));
+    }
+    if(shop) {
+      CHECK(game.talk.prompt == SHOP_TRADE && game.talk.cursor.script == 27);
+      CHECK(step_field_game(&game,yes) && game.talk.prompt == SHOP_LIST);
+      CHECK(game.shop.stock.count == stock.stock.count && render_field_game(&game,screen));
+      CHECK(step_field_game(&game,yes) && step_field_game(&game,yes));
+      unsigned type = stock.stock.cards[0].type;
+      CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == type);
+      CHECK(game.balance == 400-stock.price[type]);
+      shops++;
+    } else if(trainer) {
+      CHECK(game.talk.cursor.script == 29 && step_field_game(&game,yes));
+      CHECK(game.talk.prompt == TRAIN_OFFER && step_field_game(&game,yes));
+      CHECK(game.talk.prompt == TRAIN_MENU && render_field_game(&game,screen));
+      for(unsigned i = 0; i < 5; i++) CHECK(step_field_game(&game,yes));
+      CHECK(game.training.trainingMatch == 1 && game.training.sessionsLeft == 3);
+      CHECK(game.battle.encounter.phase == ENTER_COMMANDS);
+      trainers++;
+    } else {
+      CHECK(game.talk.cursor.script == (speaker == 3 ? 28 : speaker == 23 ? 40 : 44));
+      Hero *leader = game.battle.party.heroes;
+      leader->hp = 1;
+      leader->ki = 0;
+      for(unsigned i = 0; i < 6 && !game.talk.fadeFrame; i++) CHECK(step_field_game(&game,yes));
+      CHECK(game.talk.fadeFrame && leader->hp == leader->maxHp && leader->ki == leader->maxKi);
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.leave=true}));
+      CHECK(!game.talk.fadeFrame && game.talk.visible);
+      CHECK(step_field_game(&game,yes) && !game.talk.visible);
+      healers++;
+    }
+  }
+  CHECK(shops == MERCHANT_COUNT && trainers == 18 && healers == 9);
+}
+
 static void test_field_shop(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -393,10 +467,21 @@ static void recover_at_kais_house(FieldGame *game) {
   walk_to(game, FACE_UP, 102);
   CHECK(step_field_game(game, confirm));
   CHECK(game->building == (leader->type == F_PICCOLO ? 22 : 21));
+  /* Keep the fixed gravity and Kaioken battle rolls independent of
+   * the walk to the counter and the length of the recovery fade. */
   walk_to(game, FACE_UP, 118);
+  RandomStreams battleRolls = game->battle.rng;
+  advance_waits(&battleRolls,2);
+  walk_to(game, FACE_UP, 115);
   CHECK(step_field_game(game, confirm));
   CHECK(game->talk.visible && game->talk.cursor.script == 40);
-  while(game->talk.visible) CHECK(step_field_game(game, confirm));
+  unsigned fade = 0;
+  while(game->talk.visible) {
+    CHECK(step_field_game(game, confirm));
+    if(game->talk.fadeFrame) fade++;
+  }
+  CHECK(fade == ROBOT_RECOVERY_FRAMES);
+  game->battle.rng = battleRolls;
   CHECK(leader->hp == leader->maxHp && leader->ki == leader->maxKi);
   CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.leave=true}));
   CHECK(game->building < 0 && game->objects.map == (leader->type == F_PICCOLO ? 1 : 7));
@@ -585,6 +670,10 @@ static void spar_with_piccolo(FieldGame *game, bool escape) {
       CHECK(step_field_game(game, confirm) && game->talk.cursor.script == 95);
       CHECK(step_field_game(game, confirm));
       CHECK(gohan->hp == gohan->maxHp && gohan->ki == gohan->maxKi);
+      RandomStreams sparringRolls = game->battle.rng;
+      CHECK(game->talk.flashFrame && step_field_game(game,(FieldControls){.direction=FACE_NONE,.leave=true}));
+      game->battle.rng = sparringRolls;
+      CHECK(!game->talk.visible);
     }
   }
   CHECK(false);
@@ -991,7 +1080,11 @@ static void finish_scene(FieldGame *game, unsigned script) {
   for(unsigned i = 0; i < 400 && (game->event.active || game->talk.visible); i++) {
     if(game->talk.visible && game->talk.cursor.script == script) seen = true;
     if(game->talk.visible || i%8 == 0) CHECK(render_field_game(game, screen));
+    /* The subsequent Ginyu encounters use fixed command samples. */
+    bool flashing = game->talk.flashFrame != 0;
+    RandomStreams rolls = game->battle.rng;
     CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.interact=game->talk.visible}));
+    if(flashing) game->battle.rng = rolls;
   }
   CHECK(seen && !game->event.active && !game->talk.visible);
 }
@@ -7267,6 +7360,7 @@ int main(void) {
   test_raditz_routes();
   test_field_player();
   test_field_training();
+  test_counters();
   test_field_shop();
   test_field_recovery();
   check_flight_deal(false);

@@ -3590,8 +3590,27 @@ and check cancellation, consumption, targeting and field restrictions.
 
 ### Support-card shops
 
-The standalone Earth route connects building 7 to speaker 14 across
-the counter. The field test starts outside at (708, 1116), enters,
+The field checks surface $44 to reach one tile farther across a counter
+($03:9BB1). The speaker’s script opens the service. Script 27 looks up
+stock by building, and script 29 starts training. In building 9, script
+31 ends on advice about cards. The portable menu adds English labels
+for the two branches of action 11. Heal Party opens script 28 and
+Card Shop opens script 27.
+
+The room tests load interiors directly, buy the first item at each of
+34 merchants, start a match at 18 trainers and check nine healers.
+They position the player near the counter on layout 54. These checks
+do not establish that every doorway is reachable in normal play.
+
+Scripts 28, 40 and 44 refill HP and Ki and fade the room out and back
+with a 64-frame hold. Scripts 95 and 219 use a 96-frame color sequence
+instead. X skips the effect and resumes the script. The ROM tests check
+fade waits and color selection across all 256 starting frame values
+for the flashes. They do not compare every composited pixel.
+Some route tests preserve the random streams across recovery to replay
+fixed battle commands. In play the streams keep advancing.
+
+On Earth, building 7 uses speaker 14. The field test starts outside at (708, 1116), enters,
 walks to the counter and opens script 27. It browses both pages, cancels
 a purchase, buys the second card for six credits and sells it back.
 Separate checks cover rejected sales, insufficient credits and a full bag.

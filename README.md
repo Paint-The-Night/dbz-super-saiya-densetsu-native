@@ -455,6 +455,10 @@ credits. Vegeta leaves the party and challenges the remaining fighters.
 Defeat him to see the Capsule ship return to Kame House. Both endings
 let you press Z at the end title to start over.
 
+**Flashing light warning.** Some scripted recoveries, including healing
+during Gohan’s sparring, flash the background rapidly for 96 frames.
+Press X to skip a healing effect. The party keeps the recovered HP and Ki.
+
 The card shop is west of Kame House. Enter from (708, 1116), walk
 straight up to the counter and press Z. The upper choice buys cards
 and the lower choice sells them. Use the arrows to browse, including
@@ -844,8 +848,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**769,228 bytes come from source**, including 335 bytes of bank fill.
-The build copies 279,348 bytes from
+**769,936 bytes come from source**, including 335 bytes of bank fill.
+The build copies 278,640 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

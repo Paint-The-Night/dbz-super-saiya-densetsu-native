@@ -83,7 +83,12 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
     }
     case 0x2130: colorSource = value; break;
     case 0x2131: CHECK(value == 0x22 || value == 0x82); colorMode = value; break;
-    case 0x2132: CHECK(value == 0xe0 || value == 0xec); fixedColor = value; cleared = true; break;
+    case 0x2132:
+      CHECK(value == 0xe0 || value == 0xec || value == 0x3f || value == 0x5f ||
+            value == 0x7f || value == 0x9f);
+      fixedColor = value;
+      cleared = true;
+      break;
     case 0x2181: port = value; break;
     case 0x2182: port |= (unsigned)value << 8; break;
     case 0x2183: port |= (unsigned)(value & 1) << 16; break;
@@ -3388,6 +3393,35 @@ static void test_training(void) {
   }
 }
 
+static void test_recovery_effects(void) {
+  memset(ram,0,sizeof ram);
+  ram[0x29] = 15;
+  ram[0x72e] = 128+HEAL_WITH_FADE;
+  run(0x01d433);
+  for(unsigned frame = 2; frame <= ROBOT_RECOVERY_FRAMES; frame++) {
+    run(0x0083cc);
+    run(0x01d433);
+    CHECK(ram[0x72e] && ram[0x29] == recovery_brightness(frame));
+  }
+  run(0x01d433);
+  CHECK(!ram[0x72e] && ram[0x71b] == 128);
+  for(unsigned start = 0; start < 256; start++) {
+    memset(ram,0,sizeof ram);
+    fixedColor = 0xe0;
+    ram[0x72e] = 128+HEAL_WITH_FLASH;
+    run(0x01d433);
+    CHECK(colorMode == 0x22);
+    for(unsigned elapsed = 1; elapsed <= HEAL_FLASH_FRAMES; elapsed++) {
+      ram[0x4f] = start+elapsed;
+      run(0x01d433);
+      unsigned mask = fixedColor == 0xe0 ? 0 : fixedColor>>5;
+      CHECK(ram[0x72e] && mask == healing_flash(ram[0x4f],elapsed));
+    }
+    run(0x01d433);
+    CHECK(fixedColor == 0xe0 && !ram[0x72e] && ram[0x71b] == 128);
+  }
+}
+
 static void test_robot_fade(void) {
   memset(ram,0,sizeof ram);
   ram[0x29] = 15;
@@ -3969,6 +4003,7 @@ int main(int argc, char **argv) {
   test_story_commands();
   test_story_actions();
   test_story_cards();
+  test_recovery_effects();
   test_robot_fade();
   test_choices();
   test_training();

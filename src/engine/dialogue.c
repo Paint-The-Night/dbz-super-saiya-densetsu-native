@@ -193,6 +193,14 @@ unsigned recovery_brightness(unsigned frame) {
   return frame-brighten < 15 ? frame-brighten : 15;
 }
 
+/* $01:D782 adds a fixed color to the terrain every fourth field tick.
+ * Return a mask of RGB channels, retaining the last color between ticks. */
+unsigned healing_flash(unsigned frame, unsigned elapsed) {
+  if(elapsed <= frame%4 || elapsed > HEAL_FLASH_FRAMES) return 0;
+  static const unsigned channels[] = {1,2,3,4};
+  return channels[frame/4%4];
+}
+
 static void heal_party(Hero heroes[ALLY_SLOTS]) {
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero *hero = &heroes[i];
