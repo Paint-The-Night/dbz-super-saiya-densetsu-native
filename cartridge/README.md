@@ -79,6 +79,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:E735–E768 | 00E735–00E768 | 52 | hand.s, select counter speed from target power |
 | $01:E769–E77A | 00E769–00E77A | 18 | Battle power counter increments |
 | $01:E77B–E88E | 00E77B–00E88E | 276 | hand.s, advance to the next enemy, finish or break the Scouter |
+| $01:E88F–E917 | 00E88F–00E917 | 137 | hand.s, horizontal and vertical Scouter scroll setup |
+| $01:E918–EA63 | 00E918–00EA63 | 332 | Two sets of Scouter offsets for 83 fighters |
 | $01:EA64–EA9D | 00EA64–00EA9D | 58 | hand.s, select Yajirobe’s target |
 | $01:EA9E–EB47 | 00EA9E–00EB47 | 170 | hand.s, temporary Vegeta recruitment and inventory update |
 | $01:EB48–EB72 | 00EB48–00EB72 | 43 | hand.s, confirm or cancel Tail and Moon |
@@ -91,9 +93,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:ED2E–EDF3 | 00ED2E–00EDF3 | 198 | hand.s, Piccolo targeting, preview and enemy card replacement |
 | $01:F150–F164 | 00F150–00F164 | 21 | hand.s, timed support card phases |
 | $01:F2FC–F2FE | 00F2FC–00F2FE | 3 | Porunga wish flags |
+| $01:F2FF–F3B0 | 00F2FF–00F3B0 | 178 | hand.s, Scouter sights and animated meter |
+| $01:F3B1–F3BC | 00F3B1–00F3BC | 12 | Four meter phases |
+| $01:F3BD–F40F | 00F3BD–00F40F | 83 | hand.s, BP label and six decimal digits |
 | $01:F410–F454 | 00F410–00F454 | 69 | hand.s, Scouter limits and overload |
+| $01:F455–F46E | 00F455–00F46E | 26 | hand.s, subtract a fixed color from the battle sky |
 | $01:F486–F4A1 | 00F486–00F4A1 | 28 | hand.s, lock matching inventory slots |
 | $01:F7F2–F801 | 00F7F2–00F801 | 16 | Enemy power variation |
+| $01:FC00–FC22 | 00FC00–00FC22 | 35 | hand.s, locate the target in the tile map |
 | $01:FC2D–FC86 | 00FC2D–00FC86 | 90 | Sprite and background positions |
 | $01:FCA7–FD0F | 00FCA7–00FD0F | 105 | Fighter size classes |
 | $01:FD79–FE4A | 00FD79–00FE4A | 210 | Fighter anchors |
@@ -127,6 +134,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:D8A5–D914 | 0158A5–015914 | 112 | training.s, group selection with 12 building IDs from C |
 | $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
 | $02:DC62–DD51 | 015C62–015D51 | 240 | Card ranks, suits and frame |
+| $02:DF0C–DF6B | 015F0C–015F6B | 96 | Scouter sights and arrow tile maps |
 | $02:DFBF–DFCA | 015FBF–015FCA | 12 | Wild card suit symbol |
 | $02:E112–E119 | 016112–016119 | 8 | Dialogue windows 8 and 9 |
 | $02:E3FB–E419 | 0163FB–016419 | 31 | Room layout by scenery kind |
@@ -481,8 +489,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 25,735 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 717,047 bytes of C data. The same definitions drive the
+The output contains 26,194 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 717,487 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

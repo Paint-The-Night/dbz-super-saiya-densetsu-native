@@ -2061,9 +2061,21 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       /* Skipping cannot save a device that would have overloaded. */
       while(!scan->complete) tick_scan(scan,&game->scouter,&game->battle.encounter.enemies);
       *scan = (ScouterScan){0};
-    } else {
+      game->battle.overloadFrames = 0;
+      if(controls.leave) game->soundCue = CUE_STOP;
+    } else if(scan->broken) {
+      /* Phase 8 holds the last reading, then $01:E83A triggers
+       * the same burst as a beam impact for the 96-frame flash. */
+      if(game->battle.overloadFrames && --game->battle.overloadFrames == 96)
+        game->soundCue = CUE_BEAM_HIT;
+    } else if(!scan->complete) {
+      if(!scan->pause && !(game->frame&7)) game->soundCue = CUE_SCAN;
       do tick_scan(scan,&game->scouter,&game->battle.encounter.enemies);
       while(controls.interact && !scan->complete);
+      if(scan->broken) {
+        game->soundCue = CUE_OVERLOAD;
+        game->battle.overloadFrames = 48+96;
+      }
     }
     return true;
   }

@@ -47,6 +47,18 @@ int main(void) {
    * Compare channel 7, after voice volume and before the master mix,
    * from frame 464 up to the first release envelope change. */
   static SoundClip clip;
+  const SoundCue scanner[] = {CUE_SCAN,CUE_OVERLOAD};
+  for(unsigned i = 0; i < 2; i++) {
+    render_sound(&clip,0,scanner[i]);
+    CHECK(!clip.frames);
+    render_sound(&clip,1,scanner[i]);
+    CHECK(clip.frames == (8u<<i)*SOUND_RATE/75);
+    unsigned release = (4u<<i)*SOUND_RATE/75;
+    bool audible = false;
+    for(unsigned j = 0; j < release; j++) audible |= clip.pcm[j] != 0;
+    CHECK(audible);
+    for(unsigned j = release; j < clip.frames; j++) CHECK(!clip.pcm[j]);
+  }
   used = 0;
   for(unsigned cue = CUE_MOVE; cue <= CUE_CONFIRM; cue++) {
     for(unsigned bank = 0; bank < SAMPLE_BANKS; bank++) {

@@ -273,6 +273,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     return draw_counter(screen,&game->pursuit.tiles,&b->landing,&game->font,&b->counter,
                         counter_duration(&b->counter)-b->counterFrames);
   BattleImage image = b->backdrop;
+  if(b->scan.card) tint_scouter_sky(&image);
   bool gravity = gravity_group(battle->group);
   if(gravity) {
     EnemyParty pose = {0};
@@ -311,7 +312,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     print_line(&image,56,13,GOLD,"YAJIROBE");
     print_line(&image,56,31,WHITE,"SUPPORT ATTACK");
     draw_card(&image,game,b->last.accuracy.attacker.card,208,5,false);
-  } else draw_party(&image, b, battle->heroes, entering ? selected : ALLY_SLOTS);
+  } else if(!b->scan.card) draw_party(&image, b, battle->heroes, entering ? selected : ALLY_SLOTS);
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     const Enemy *enemy = &battle->enemies.slots[i];
     if(gravity || !enemy->present || !enemy->maxHp) continue;
@@ -322,8 +323,8 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
       y = y*8 + shape.height*4;
     }
     if(x < 16 || x > 240 || y < 35 || y > 200) continue;
-    bool target = b->scan.card ? b->scan.slot == i :
-                  entering && menu->step == CHOOSE_TARGET && enemy_at_column(menu->cursor) == i;
+    if(b->scan.card) continue;
+    bool target = entering && menu->step == CHOOSE_TARGET && enemy_at_column(menu->cursor) == i;
     box(&image, x-15, y-34, 30, 5, NAVY);
     unsigned width = 28u*enemy->hp/enemy->maxHp;
     box(&image, x-14, y-33, width > 28 ? 28 : width, 3, target ? GOLD : 0x3f67);
@@ -335,23 +336,36 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     bool a = scan->card == CARD_SCOUTER_A;
     Portrait device;
     if(!load_portrait(&device,a ? PORTRAIT_RED_SCOUTER : PORTRAIT_GREEN_SCOUTER)) return false;
-    box(&image,0,57,256,15,NAVY);
-    print_line(&image,8,61,GOLD,a ? "SCOUTER A" : "SCOUTER B");
-    print_line(&image,118,61,WHITE,scan->complete ? "Z CONTINUE" : "Z FAST   X SKIP");
-    box(&image,0,169,256,55,NAVY);
-    draw_portrait(&image,&device,10,180);
+    box(&image,0,0,256,18,NAVY);
+    print_line(&image,8,5,GOLD,a ? "SCOUTER A" : "SCOUTER B");
+    print_line(&image,147,5,WHITE,scan->complete ? "Z CONTINUE" : "Z FAST   X SKIP");
+    box(&image,0,184,256,40,NAVY);
+    draw_portrait(&image,&device,10,188);
     unsigned accent = scan->broken ? 0x295f : 0x3f67;
     unsigned number = 1;
     for(unsigned i = 0; i < scan->slot; i++) number += battle->enemies.slots[i].present;
-    snprintf(line,sizeof line,"ENEMY %u    BP %u",number,scan->power);
-    print_line(&image,54,178,WHITE,line);
-    uint32_t goal = battle->enemies.slots[scan->slot].power;
-    box(&image,54,191,188,3,0x4108);
-    box(&image,54,191,goal ? 188*scan->power/goal : 188,3,accent);
+    snprintf(line,sizeof line,"ENEMY %u",number);
+    print_line(&image,54,190,WHITE,line);
     if(scan->broken) strcpy(line,"OVERLOAD   SCOUTER BROKEN");
     else if(!scan->complete) strcpy(line,"READING BATTLE POWER");
     else snprintf(line,sizeof line,"FIGHTS LEFT   %u",game->scouter.remaining);
-    print_line(&image,54,202,accent,line);
+    print_line(&image,54,206,accent,line);
+    if(b->overloadFrames && b->overloadFrames <= 96) {
+      box(&image,0,18,256,166,0x7fff);
+    } else {
+      const Enemy *enemy = battle->enemies.slots+scan->slot;
+      EnemyPosition center = enemy->position;
+      bool background = scan->slot >= SPRITE_SLOTS;
+      if(background) {
+        const EnemyShape *shape = &b->rules.types[enemy->type].shape;
+        center.x = center.x*8+shape->width*4;
+        center.y = center.y*8+shape->height*4;
+      }
+      TextPage page = {0};
+      scouter_reading(&page,center,background,scan->power,scan->complete ? 0 : game->frame);
+      if(!scan->pause || scan->slot != scan->nextSlot)
+        paint_scouter(&image,&game->font,&page,enemy->type,background);
+    }
     memset(screen,0,sizeof(FieldScreen));
     paint_panel(screen,&image,0,8,BATTLE_WIDTH,BATTLE_HEIGHT);
     return true;

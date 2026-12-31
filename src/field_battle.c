@@ -70,6 +70,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
   b->prompt = (BattlePrompt){0};
   b->arrival = (EncounterArrival){0};
   b->scan = (ScouterScan){0};
+  b->overloadFrames = 0;
   if(scanning) begin_scan(&b->scan,&game->scouter,&b->encounter.enemies);
   b->victory = (VictorySequence){0};
   b->awakening = (AwakeningSpeech){0};

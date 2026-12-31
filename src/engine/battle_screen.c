@@ -6,6 +6,109 @@
 #include "messages.h"
 #include <string.h>
 
+/* $02:DF0C. The right and bottom quadrants reuse flipped tiles. */
+#define EMPTY 0x3000
+const uint16_t scouter_sights[2][16] = {
+  {EMPTY,EMPTY,0x3144,0x7144, EMPTY,EMPTY,0xb144,0xf144,
+   0x3146,EMPTY,0x3143,0x7143, 0xb146,EMPTY,0xb143,0xf143},
+  {EMPTY,EMPTY,EMPTY,EMPTY, EMPTY,EMPTY,EMPTY,EMPTY,
+   0x3145,EMPTY,0x3144,0x7144, 0xb145,EMPTY,0xb144,0xf144}
+};
+const uint16_t scouter_arrows[2][4] = {
+  {0x3142,0x3141,0x313f,0xf142}, {EMPTY,EMPTY,EMPTY,EMPTY}
+};
+#undef EMPTY
+const uint8_t scouter_meter[4][3] = {
+  {71,72,73}, {71,72,72}, {71,72,0}, {71,73,0}
+};
+
+/* Horizontal and vertical BG3 scroll in pixels by fighter. The second
+ * table covers the two opponents painted as background tiles. */
+const ScouterScroll scouter_scroll[2][SCOUTER_TARGETS] = {
+  {
+    {-2, 0},{ 0, 0},{ 0, 0},{-2, 0},{-2, 0},{-2, 0},{-2, 0},{-2, 0},
+    {-2, 0},{ 0, 0},{ 0, 0},{-1, 0},{-2, 0},{ 0, 0},{-2, 0},{-4,-4},
+    { 0, 0},{ 0, 0},{-4, 0},{-4, 0},{-4, 0},{-2, 2},{-2, 2},{-2, 2},
+    {-4, 4},{-4, 4},{-4, 4},{ 0, 0},{ 0, 0},{ 0, 0},{ 0, 0},{-2, 0},
+    {-2, 0},{-2, 0},{ 0, 0},{ 0, 0},{ 0, 0},{-10,-4},{-10,-4},{-10,-4},
+    {-4, 0},{-4, 0},{-4, 0},{-4, 0},{-4, 0},{-4, 0},{ 4, 0},{ 4, 0},
+    { 4, 0},{ 0, 4},{ 0, 4},{ 0, 4},{-8,-8},{-2, 0},{ 4, 0},{-4, 6},
+    {-4, 2},{-2, 0},{-2, 0},{-2, 0},{-2, 0},{ 0, 0},{ 0, 0},{ 0, 0},
+    { 0, 0},{ 0, 0},{ 0, 0},{ 0, 0},{-1, 0},{-2, 0},{ 0, 0},{-1, 0},
+    {-2, 0},{ 0, 0},{-4,-4},{-4,-4},{ 0, 0},{ 0, 0},{-2, 0},{ 0, 0},
+    {-2, 0},{ 0, 0},{ 0, 0},
+  },
+  {
+    { 2, 4},{ 6, 0},{ 4, 4},{ 2, 2},{ 2, 2},{ 2, 2},{ 2, 2},{ 2, 2},
+    { 2, 2},{ 8, 0},{ 8, 0},{ 4, 6},{ 2, 4},{ 8, 0},{12, 0},{ 0, 0},
+    { 0, 0},{ 0, 0},{ 2, 0},{ 2, 0},{ 2, 0},{ 2, 4},{ 2, 4},{ 2, 4},
+    { 2, 4},{ 2, 4},{ 2, 4},{ 4, 4},{ 4, 4},{ 4, 4},{ 4, 4},{ 4, 2},
+    { 4, 2},{ 4, 2},{ 4, 4},{ 4, 4},{ 4, 4},{ 0,-6},{ 0,-6},{ 0,-6},
+    { 2, 8},{ 2, 8},{ 2, 8},{ 2,12},{ 2,12},{ 2,12},{ 8, 0},{ 8, 0},
+    { 8, 0},{14, 6},{14, 6},{14, 6},{ 0, 0},{ 0, 0},{ 0, 0},{ 0, 0},
+    { 0, 0},{ 2, 4},{ 2, 4},{ 2, 4},{ 2, 4},{ 6, 0},{ 6, 0},{ 8, 0},
+    { 8, 0},{ 8, 0},{ 8, 0},{ 8, 0},{ 4, 6},{ 2, 4},{ 8, 0},{ 4, 6},
+    { 2, 4},{ 8, 0},{ 8, 0},{ 8, 0},{ 0, 0},{ 0, 0},{ 0, 0},{ 0, 0},
+    { 8, 0},{ 4, 4},{ 4, 4},
+  }
+};
+
+/* $01:F455 subtracts a fixed color from the sky and backdrop. */
+void tint_scouter_sky(BattleImage *image) {
+  for(unsigned y = 0; y < SKY_ROWS*8; y++)
+    for(unsigned x = 0; x < BATTLE_WIDTH; x++) {
+      int color = image->color[y][x];
+      int r = (color&31)-18, g = ((color>>5)&31)-14, b = ((color>>10)&31)-29;
+      image->color[y][x] = (r > 0 ? r : 0) | (g > 0 ? g<<5 : 0) | (b > 0 ? b<<10 : 0);
+    }
+}
+
+/* $01:E88F both runs use the same scroll pointer. The sprite
+ * and background layouts restore zero scroll at different heights. */
+void paint_scouter(BattleImage *image, const TextFont *font, const TextPage *page,
+                   unsigned fighter, bool background) {
+  ScouterScroll scroll = {0};
+  if(fighter < SCOUTER_TARGETS) scroll = scouter_scroll[background][fighter];
+  for(unsigned y = 0; y < BATTLE_HEIGHT; y++) {
+    bool shifted = y < (background ? 152u : 168u);
+    unsigned row = (y+(shifted ? scroll.y : 0))&255;
+    for(unsigned x = 0; x < BATTLE_WIDTH; x++) {
+      unsigned col = (x+(shifted ? scroll.x : 0))&255;
+      unsigned cell = page->tiles[row/8][col/8];
+      unsigned tile = cell&1023;
+      if(!tile || tile >= FONT_TILES) continue;
+      unsigned u = (col%8) ^ (cell&0x4000 ? 7 : 0);
+      unsigned v = (row%8) ^ (cell&0x8000 ? 7 : 0);
+      unsigned ink = font->pixels[tile][v][u];
+      if(ink) image->color[y][x] = text_colors[(cell>>10)&7][ink];
+    }
+  }
+}
+
+/* $01:FC00 rounds the X position to a tile. $01:E716 shifts the
+ * origin three tiles up and left. Background actors shift right one.
+ * Phases 2 and 3 retain the previous sight as the meter changes. */
+void scouter_reading(TextPage *page, EnemyPosition center, bool background,
+                     uint32_t power, unsigned tick) {
+  int x = (center.x+4)/8-3+background, y = center.y/8-3;
+  if(x < 0 || x+6 > TEXT_COLUMNS || y < 5 || y+6 >= TEXT_ROWS) return;
+  unsigned phase = (tick/4)%4, sight = phase != 0;
+  page->tiles[y-5][x] = 0x3133;
+  page->tiles[y-5][x+1] = 0x3134;
+  for(int i = 5; i >= 0; i--) {
+    page->tiles[y-4][x+i] = 0x3135+power%10;
+    power /= 10;
+  }
+  for(unsigned i = 0; i < 16; i++)
+    page->tiles[y+i/4][x+i%4] = scouter_sights[sight][i];
+  for(unsigned i = 0; i < 4; i++)
+    page->tiles[y-2+i/2][x+4+i%2] = scouter_arrows[sight][i];
+  for(unsigned i = 0; i < 3; i++) {
+    unsigned tile = scouter_meter[phase][i];
+    page->tiles[y+6][x+i] = tile ? 0x3100+tile : 0x3000;
+  }
+}
+
 static const char *const sky_rows[][8] = {
 #include "sky_tiles.inc"
 };

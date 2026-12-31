@@ -1,4 +1,5 @@
 #include "engine/growth.h"
+#include "engine/battle_screen.h"
 #include "engine/impact.h"
 #include "engine/names.h"
 #include "engine/melee.h"
@@ -36,10 +37,17 @@ static uint8_t read_byte(void *bus, uint32_t address) {
   return rom[(address >> 16) * 32768 + offset - 32768];
 }
 
+static uint8_t scanScroll[8], scanDma[8];
 static void write_byte(void *bus, uint32_t address, uint8_t value) {
   (void)bus;
   if(address >= 0x700000 && address < 0x702000) cartridge.bytes[address & 65535] = value;
   else if(address >= 0x7e2800 && address < 0x7e2bf0) ram[address & 65535] = value;
+  else if(entry == 0x01e88f && address >= 0x7e6c00 && address < 0x7e6c08)
+    scanScroll[address-0x7e6c00] = value;
+  else if(entry == 0x01e88f && address >= 0x4330 && address < 0x4338)
+    scanDma[address-0x4330] = value;
+  else if(entry == 0x01e70d && address >= 0x7e3000 && address < 0x7e3800)
+    ram[address & 65535] = value;
   else if(address == 0x7e3132 || address == 0x7e3133) ram[address & 65535] = value;
   else if(address >= 0x7e3a00 && address <= 0x7e3b20) ram[address & 65535] = value;
   else if(address >= 0x7e4000 && address < 0x7e5300) ram[address & 65535] = value;
@@ -66,6 +74,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
   unsigned stack = routine == 0x03e556 || routine == 0x03e5fc ? 0xfff : 0x1ff;
   Cpu cpu = {.x=x, .read=read_byte, .write=write_byte, .idle=idle, .a=type,
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=stack, .mf=true, .i=true};
+  if(entry == 0x01e70d || entry == 0x01e88f) cpu.y = x;
   if(entry == 0x01e54b) cpu.y = ram[0x748] + 256u*ram[0x749];
   if(entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7 || entry == 0x05d444) cpu.y = 1;
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
@@ -155,11 +164,15 @@ static void run_with_x(unsigned routine, uint16_t x) {
     if(entry == 0x058fae && pc == 0x058fe1) return;
     if(entry == 0x01a456 && pc == 0x01a480) return; /* Before the story flag check. */
     if(entry == 0x008fb6 && pc == 0x008fbe) return;
+    if(entry == 0x01e70d && pc == 0x01f307) cpu.pc += 4; /* Skip VRAM queue setup. */
     if(entry == 0x01ab69 && pc == 0x01ab7e) return;
     if(entry == 0x01e63b && pc == 0x01ddcf) return;
     if(entry == 0x01e69f) {
       if(pc == 0x01e70d) return; /* Before drawing the number. */
-      if(pc == 0x01f43c) cpu.pc += 4; /* Skip the overload sound. */
+      if(pc == 0x01f43c || pc == 0x01e6b9) {
+        CHECK((cpu.a&255) == (pc == 0x01f43c ? CUE_OVERLOAD : CUE_SCAN));
+        cpu.pc += 4; /* Skip the audio driver. */
+      }
     }
     if(entry == 0x01e074 && (pc == 0x01e09c || pc == 0x01e0a6)) return; /* Menu redraw or refusal. */
     if(entry == 0x009222 && pc == 0x00922f) return;
@@ -3614,6 +3627,48 @@ static void test_encounter_limits(void) {
     }
 }
 
+static void test_scouter_screen(void) {
+  for(unsigned layer = 0; layer < 2; layer++) {
+    unsigned slot = layer ? SPRITE_SLOTS : 0;
+    for(unsigned fighter = 0; fighter < SCOUTER_TARGETS; fighter++) {
+      memset(ram,0,sizeof ram);
+      memset(scanScroll,255,sizeof scanScroll);
+      ram[0xe01+slot*32] = fighter;
+      run_with_x(0x01e88f,slot*32);
+      ScouterScroll offset = scouter_scroll[layer][fighter];
+      CHECK((int8_t)scanScroll[0] == offset.x && (int8_t)scanScroll[2] == offset.y);
+      CHECK(!scanScroll[1] && !scanScroll[3] && !scanScroll[4] && !scanScroll[5] &&
+            !scanScroll[6] && !scanScroll[7]);
+      CHECK(scanDma[0] == 0x43 && scanDma[1] == 0x11 && ram[0x62] == 8);
+      unsigned at = scanDma[2]+256*scanDma[3];
+      CHECK(scanDma[4] == 1 && rom[at]+rom[at+3] == (layer ? 152 : 168));
+    }
+  }
+  static const uint32_t readings[] = {0,5,1500,21999,22000,299999,300000};
+  static const EnemyPosition centers[] = {{128,152},{88,144},{168,144},{48,112},{200,112}};
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    memset(ram,0,sizeof ram);
+    ram[0x1ae] = 0x82;
+    EnemyPosition pos = centers[i];
+    ram[0xe0f+32*i] = pos.x;
+    ram[0xe10+32*i] = pos.y;
+    for(unsigned j = 0; j < sizeof readings/sizeof *readings; j++) {
+      for(unsigned phase = 0; phase < 4; phase++) {
+        ram[0x51] = phase*4;
+        put24(0x740,readings[j]);
+        run_with_x(0x01e70d,32*i);
+        TextPage page = {0};
+        scouter_reading(&page,pos,i >= SPRITE_SLOTS,readings[j],phase*4);
+        for(unsigned y = 0; y < TEXT_ROWS; y++)
+          for(unsigned x = 0; x < TEXT_COLUMNS; x++) {
+            unsigned at = 0x3000+2*(y*TEXT_COLUMNS+x);
+            CHECK(page.tiles[y][x] == ram[at]+256*ram[at+1]);
+          }
+      }
+    }
+  }
+}
+
 static void test_scouters(void) {
   const unsigned powers[] = {0,5,75,1023,1024,5120,9984,21999,22000,22001,65536,
                              131072,299999,300000,300001,524288,983040,5000000};
@@ -3632,7 +3687,6 @@ static void test_scouters(void) {
     }
     for(unsigned i = 0; i < sizeof powers/sizeof *powers; i++) {
       memset(ram,0,sizeof ram);
-      ram[0x4f] = 1; /* No periodic beep. */
       ram[0x1af] = card;
       enemies.slots[0].power = powers[i];
       put24(0xe07,powers[i]);
@@ -3646,6 +3700,7 @@ static void test_scouters(void) {
       }
       for(unsigned frame = 0; !scan.complete; frame++) {
         CHECK(frame < 2000);
+        ram[0x4f] = frame;
         run(0x01e69f);
         tick_scan(&scan,&device,&enemies);
         CHECK(scan.power == ram[0x740]+256u*ram[0x741]+65536u*ram[0x742]);
@@ -3960,6 +4015,7 @@ int main(int argc, char **argv) {
   test_ending_cast();
   test_battery();
   test_encounter_limits();
+  test_scouter_screen();
   test_scouters();
   test_bubbles();
   test_frieza_encounters();

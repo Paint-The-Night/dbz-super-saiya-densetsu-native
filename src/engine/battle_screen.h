@@ -17,6 +17,18 @@ bool load_snake_way(uint8_t road[11][8][8], uint8_t goku[17][8][8]);
 bool load_sky_tiles(uint8_t tiles[SKY_TILES][8][8]);
 bool load_battle_sky(BattleImage *image);
 
+/* The Scouter draws two alternating sights and a four-phase meter. */
+extern const uint16_t scouter_sights[2][16], scouter_arrows[2][4];
+extern const uint8_t scouter_meter[4][3];
+enum { SCOUTER_TARGETS = 83 };
+typedef struct { int8_t x,y; } ScouterScroll;
+extern const ScouterScroll scouter_scroll[2][SCOUTER_TARGETS];
+void tint_scouter_sky(BattleImage *image);
+void paint_scouter(BattleImage *image, const TextFont *font, const TextPage *page,
+                   unsigned fighter, bool background);
+void scouter_reading(TextPage *page, EnemyPosition center, bool background,
+                     uint32_t power, unsigned tick);
+
 enum { ENCOUNTER_SKY = 181, ENCOUNTER_ALERT = 221 };
 typedef struct {
   bool active;

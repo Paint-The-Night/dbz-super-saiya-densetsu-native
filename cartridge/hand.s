@@ -1448,3 +1448,268 @@ done:
     rtl
 .endscope
 .assert * = $02d33c, error, "Scouter lifetime size changed"
+
+; Scouter overlay. Battle_screen.c builds the matching tile cells.
+.scope ScanOverlay
+.a8
+.i16
+origin = $20
+tilemap = $7e3000
+.segment "SCAN_SCROLL"
+.org $01e88f
+    lda #0
+    xba
+    lda $0e01,y
+    asl
+    tax
+    rep #$20
+    .a16
+    cpy #$60
+    bcc @sprite
+    lda $01e9be,x
+    bra @write
+@sprite:
+    lda $01e918,x
+@write:
+    sta $10
+    sep #$20
+    .a8
+    sta $7e6c00
+    lda #0
+    sta $7e6c01
+    lda $11
+    sta $7e6c02
+    lda #0
+    sta $7e6c03
+    rep #$20
+    .a16
+    lda #0
+    sta $7e6c04
+    sta $7e6c06
+    sep #$20
+    .a8
+    lda #$43
+    sta $4330
+    lda #$11
+    sta $4331
+    cpy #$60
+    bcc @front
+    ldx #.loword(backRows)
+    bra @table
+@front:
+    ldx #.loword(frontRows)
+@table:
+    stx $4332
+    lda #1
+    sta $4334
+    ldx #$6c00
+    stx $4335
+    lda #$7e
+    sta $4337
+    lda a:$0062
+    ora #8
+    sta a:$0062
+    rtl
+.macro scrollRows rows
+    .byte 96
+    .word $6c00
+    .byte rows
+    .word $6c00
+    .byte 1
+    .word $6c04
+    .byte 0
+.endmacro
+frontRows: scrollRows 72
+backRows: scrollRows 56
+.assert * = $01e918, error, "Scouter scroll size changed"
+
+.segment "SCAN_OVERLAY"
+.org $01f2ff
+    stx origin
+    lda $01ae
+    bmi @active
+    rtl
+@active:
+    jsl $01b67a
+    jsl number
+    lda #0
+    xba
+    lda a:$0051
+    and #12
+    lsr
+    lsr
+    pha
+    jsl meter
+    pla
+    jsr $bf44
+    .word .loword(wide), .loword(narrow), .loword(hold), .loword(hold)
+wide:
+    lda #58
+    ldx origin
+    stx $10
+    jsl stamp
+    lda #60
+arrow:
+    sta $00
+    rep #$20
+    .a16
+    lda origin
+    sec
+    sbc #120
+    sta $10
+    sep #$20
+    .a8
+    bra paint
+stamp:
+    sta $00
+paint:
+    stz $0f
+    ldx origin
+    phx
+    jsl $009cd8
+    plx
+    stx origin
+    rtl
+hold:
+    rtl
+narrow:
+    lda #59
+    ldx origin
+    stx $10
+    jsl stamp
+    lda #61
+    jmp .loword(arrow)
+meter:
+    sta $00
+    sta $10
+    asl
+    clc
+    adc $00
+    tax
+    rep #$20
+    .a16
+    lda $01f3b1,x
+    sta $00
+    sep #$20
+    .a8
+    lda $01f3b3,x
+    sta $02
+    rep #$20
+    .a16
+    lda origin
+    clc
+    adc #6*64
+    tax
+    sep #$20
+    .a8
+    ldy #0
+@cell:
+    lda $0000,y
+    sta tilemap,x
+    inx
+    lda $10
+    cmp #2
+    bcc @visible
+    cpy #2
+    bcc @visible
+    lda #$30
+    bra @attributes
+@visible:
+    lda #$31
+@attributes:
+    sta tilemap,x
+    inx
+    iny
+    cpy #3
+    bcc @cell
+    rtl
+.assert * = $01f3b1, error, "Scouter overlay size changed"
+
+.segment "SCAN_DIGITS"
+.org $01f3bd
+number:
+    rep #$20
+    .a16
+    lda origin
+    sec
+    sbc #5*64
+    tax
+    lda #$3133
+    sta tilemap,x
+    lda #$3134
+    sta tilemap+2,x
+    lda $0740
+    sta $00
+    stz $03
+    stz $05
+    sep #$20
+    .a8
+    lda $0742
+    sta $02
+    jsl $06e994
+    jsl $06ea52
+    rep #$20
+    .a16
+    lda origin
+    sec
+    sbc #4*64
+    tax
+    sep #$20
+    .a8
+    ldy #5
+@digit:
+    lda $0d6c,y
+    sec
+    sbc #$4b
+    sta tilemap,x
+    inx
+    lda #$31
+    sta tilemap,x
+    inx
+    dey
+    bpl @digit
+    rtl
+.assert * = $01f410, error, "Scouter digits size changed"
+
+.segment "SCAN_COLOR"
+.org $01f455
+    lda #1
+    sta $2130
+    lda #$a2
+    sta $2131
+    lda #$80+29
+    sta $2132
+    lda #$40+14
+    sta $2132
+    lda #$20+18
+    sta $2132
+    rtl
+.assert * = $01f46f, error, "Scouter tint size changed"
+
+.segment "TARGET_CENTER"
+.org $01fc00
+    lda $0e0f,y
+    clc
+    adc #4
+    lsr
+    lsr
+    and #$fe
+    sta $00
+    stz $01
+    lda #0
+    xba
+    lda $0e10,y
+    and #$f8
+    rep #$20
+    .a16
+    asl
+    asl
+    asl
+    clc
+    adc $00
+    sta $00
+    sep #$20
+    .a8
+    rtl
+.assert * = $01fc23, error, "target center size changed"
+.endscope

@@ -315,13 +315,14 @@ static void beam_noise(SoundClip *clip, SoundCue cue) {
 }
 
 /* The radar ping has two voices, the second delayed by three ticks.
+ * The Scouter uses a single gated tone from the battle bank.
  * Mix the original pan positions down to the player's mono effect bus. */
-static void radar_sound(SoundClip *clip, SoundCue cue) {
+static void scanner_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
   enum { MAX_FRAMES = 21*SOUND_RATE/75 };
   int16_t part[MAX_FRAMES];
   memset(clip->pcm,0,sizeof part);
   for(unsigned layer = 0; layer < (cue == CUE_RADAR ? 2u : 1u); layer++) {
-    EffectCursor cursor = {.part=effect_part(0,cue,layer)};
+    EffectCursor cursor = {.part=effect_part(bank,cue,layer)};
     unsigned slot = 0, volume = 0, tune = 0, pan = 10;
     uint32_t start;
     const SoundEvent *event;
@@ -335,7 +336,7 @@ static void radar_sound(SoundClip *clip, SoundCue cue) {
       if(end > clip->frames) clip->frames = end;
       if(event->action != SOUND_NOTE && event->action != SOUND_DRUM) continue;
       bool drum = event->action == SOUND_DRUM;
-      const Instrument *sound = &instruments[0][drum ? 11u+event->a : slot];
+      const Instrument *sound = &instruments[bank][drum ? 11u+event->a : slot];
       SampleVoice voice = {0};
       uint8_t encoded[4096];
       if(!encode_sample(sound,encoded,sizeof encoded) ||
@@ -358,8 +359,9 @@ static void radar_sound(SoundClip *clip, SoundCue cue) {
 
 void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
   clip->frames = 0;
-  if(!bank && (cue == CUE_RADAR || cue == CUE_RADAR_ZOOM)) {
-    radar_sound(clip,cue);
+  if((!bank && (cue == CUE_RADAR || cue == CUE_RADAR_ZOOM)) ||
+     (bank == 1 && (cue == CUE_SCAN || cue == CUE_OVERLOAD))) {
+    scanner_sound(clip,bank,cue);
     return;
   }
   if(bank == 1) {

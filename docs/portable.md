@@ -3228,11 +3228,22 @@ display one point below the limit. Skipping resolves all remaining
 readings, including any overload, without advancing combat randomness.
 
 The CPU comparison checks activation, expiry, the pause and every
-counter tick at 18 target powers for both models. The portable player
-uses a compact English panel and waits for confirmation on the final
-reading. The original screen effects and sounds remain to be matched.
-The player bypasses scans during training, sparring and special battle
-intros. Story exceptions still need full route comparisons.
+counter tick at 18 target powers for both models. The overlay uses
+the original six digits, sight, arrow and four meter phases. The CPU
+test compares the full tile map for seven readings at five centers
+and four phases. It also checks both scroll tables for 83 fighters.
+The two background slots use centers estimated from the fighter shape.
+The sky uses the fixed color subtraction from $01:F455.
+
+During counting, the frame clock cues effect 37 every eight frames.
+An overload plays effect 43 and holds the frozen reading for 48 frames.
+Effect 30 accompanies the 96-frame flash. The portable player keeps
+its English controls visible and waits for confirmation on the final
+reading. It uses the field clock for meter animation and holds the
+first phase at completion. Exact video and audio synchronization still
+needs a full capture. The player bypasses scans during training,
+sparring and special battle intros. Story exceptions still need full
+route comparisons.
 
 ### Bubbles
 

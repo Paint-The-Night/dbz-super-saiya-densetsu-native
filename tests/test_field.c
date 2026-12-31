@@ -3262,8 +3262,11 @@ static void test_scouter_menu(void) {
     CHECK(b->scan.card == card && b->encounter.opening == STANDARD_OPENING);
     CHECK(game.scouter.remaining == charges-1 && render_field_game(&game,screen));
     RandomStreams before = b->rng;
-    for(unsigned frame = 0; frame < 49; frame++)
+    for(unsigned frame = 0; frame < 64; frame++) {
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+      bool beep = frame >= 48 && !(game.frame&7);
+      CHECK(game.soundCue == (beep ? CUE_SCAN : CUE_SILENT));
+    }
     CHECK(b->scan.power && !b->scan.complete);
     CHECK(step_field_game(&game,confirm) && b->scan.complete && !b->scan.broken);
     CHECK(b->scan.power == b->encounter.enemies.slots[b->scan.slot].power);
@@ -3272,6 +3275,19 @@ static void test_scouter_menu(void) {
     CHECK(!memcmp(&before,&b->rng,sizeof before));
     CHECK(load_field(&game,&battery,0) && start_field_battle(&game,5));
     b->encounter.enemies.slots[b->scan.slot].power = 500000;
+    if(card == CARD_SCOUTER_B) {
+      CHECK(step_field_game(&game,confirm) && game.soundCue == CUE_OVERLOAD);
+      CHECK(b->scan.power == 299999 && b->scan.broken && render_field_game(&game,screen));
+      for(unsigned frame = 1; frame <= 144; frame++) {
+        CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+        CHECK(game.soundCue == (frame == 48 ? CUE_BEAM_HIT : CUE_SILENT));
+        if(frame == 48 || frame == 144) {
+          CHECK(render_field_game(&game,screen));
+          CHECK((screen[120][128][0] == 255 && screen[120][128][1] == 255 &&
+                 screen[120][128][2] == 255) == (frame == 48));
+        }
+      }
+    }
     CHECK(step_field_game(&game,back) && !game.scouter.card && !b->scan.card);
   }
 }

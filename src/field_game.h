@@ -67,6 +67,7 @@ typedef struct {
   BattlePrompt prompt;
   EncounterArrival arrival;
   ScouterScan scan;
+  unsigned overloadFrames;
   VictorySequence victory;
   BattleAssets rules;
   FieldParty party;

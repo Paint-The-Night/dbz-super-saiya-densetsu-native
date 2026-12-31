@@ -1,3 +1,4 @@
+#include "engine/battle_screen.h"
 #include "engine/radar.h"
 #include "engine/melee.h"
 #include "engine/ending.h"
@@ -245,6 +246,21 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     const uint8_t commands[] = {FORM,cut.fighter, PORTRAIT,0,cut.fighter, HOLD_POSE,cut.frames,cut.pose};
     memcpy(closeups[i],commands,sizeof commands);
   }
+  uint8_t scroll[2*SCOUTER_TARGETS*2];
+  for(unsigned layer = 0; layer < 2; layer++)
+    for(unsigned i = 0; i < SCOUTER_TARGETS; i++) {
+      unsigned at = 2*(layer*SCOUTER_TARGETS+i);
+      scroll[at] = scouter_scroll[layer][i].x;
+      scroll[at+1] = scouter_scroll[layer][i].y;
+    }
+  uint8_t scouterTiles[96] = {0};
+  for(unsigned i = 0; i < 4; i++) {
+    unsigned side = i < 2 ? 4 : 2;
+    uint8_t *block = scouterTiles+(i < 2 ? i*36 : 72+(i-2)*12);
+    const uint16_t *tiles = i < 2 ? scouter_sights[i] : scouter_arrows[i-2];
+    block[0] = block[1] = side-1;
+    for(unsigned j = 0; j < side*side; j++) put_word(block+4+2*j,tiles[j]);
+  }
   uint8_t powerSteps[2*POWER_STEPS];
   for(unsigned i = 0; i < POWER_STEPS; i++) put_word(powerSteps+2*i,power_steps[i]);
   uint8_t enemyColumns[ENEMY_SLOTS], enemyOffsets[2*ENEMY_SLOTS];
@@ -317,14 +333,17 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe01b, 0x4b, NULL}, {0xe066, 0x51, NULL}, {0xe0b7, 0x11c, NULL}, {0xe1d3, 0xd2, NULL},
     {0xe2a5, 0x2a2, NULL}, {0xe547, 0x5b, NULL}, {0xe5a2, 0x73, NULL}, {0xe615, 0x120, NULL}, {0xe735, 0x34, NULL},
     {0xe769, sizeof powerSteps, powerSteps}, {0xe77b, 0x114, NULL},
+    {0xe88f, 0x89, NULL}, {0xe918, sizeof scroll, scroll},
     {0xea64, 0x3a, NULL}, {0xea9e, 0xaa, NULL}, {0xeb48, 0x2b, NULL},
     {0xeb73, 0x2e, NULL},
     {0xeba1, 0x43, NULL},
     {0xebe4, 0x68, NULL},
     {0xec51, 0x4c, NULL}, {0xec9d, 0xd, NULL}, {0xeced, 0x41, NULL}, {0xed2e, 0xc6, NULL},
-    {0xf150, 0x15, NULL}, {0xf2fc, sizeof wish_flags, wish_flags}, {0xf410, 0x45, NULL}, {0xf486, 0x1c, NULL},
+    {0xf150, 0x15, NULL}, {0xf2fc, sizeof wish_flags, wish_flags},
+    {0xf2ff, 0xb2, NULL}, {0xf3b1, sizeof scouter_meter, scouter_meter[0]},
+    {0xf3bd, 0x53, NULL}, {0xf410, 0x45, NULL}, {0xf455, 0x1a, NULL}, {0xf486, 0x1c, NULL},
     {0xf7f2, sizeof roster.variation, roster.variation},
-    {0xfc2d, sizeof profiles.positions, profiles.positions},
+    {0xfc00, 0x23, NULL}, {0xfc2d, sizeof profiles.positions, profiles.positions},
     {0xfca7, sizeof profiles.sizes, profiles.sizes},
     {0xfd79, sizeof profiles.anchors, profiles.anchors},
     {HERO_NAMES, sizeof tables.heroes, tables.heroes},
@@ -338,6 +357,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x15812, 0x93, NULL},
     {0x158a5, 0x70, NULL},
     {0x15915, sizeof profiles.groups, profiles.groups},
+    {0x15f0c, sizeof scouterTiles, scouterTiles},
     {0x1850e, sizeof growth.limits, growth.limits},
     {0x18683, 0x68, NULL},
     {0x18752, 0xf9, NULL},
