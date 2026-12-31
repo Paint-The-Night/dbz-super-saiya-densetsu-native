@@ -1,4 +1,5 @@
 #include "roster.h"
+#include "training_motion.h"
 #include "growth.h"
 #include "encounter.h"
 #include <string.h>
@@ -418,6 +419,7 @@ static TurnResult transform_gohan(Encounter *b) {
   hero->type = hero->type == F_GOHAN ? F_GOHAN16 : F_GOHAN77;
   hero->power = (hero->power * 10u) & 0xffffff;
   return (TurnResult){.actor={ALLY_TURN,slot},.greatApe=true,.move={.id=0x3b},
+                      .basicAction=special_action(b->tail.originalType,true,NULL),
                       .attackerType=hero->type};
 }
 
@@ -756,6 +758,15 @@ bool cancel_charge(Encounter *b) {
  * strike, without the hero, technique or target prompts. */
 bool gravity_group(unsigned group) {
   return group == 26 || (group >= 91 && group <= 100);
+}
+
+/* Guest and scripted attacks precede the large-form tests. The same
+ * identity flag that disables school bonuses selects these animations. */
+unsigned special_action(unsigned hero, bool tailOpening, const Accuracy *attack) {
+  if(hero == F_YAJIROBE) return 0x6b;
+  if(tailOpening) return 0x5a;
+  unsigned large = !attack->attacker.schoolBonusAllowed + 2*!attack->target.schoolBonusAllowed;
+  return large ? 0x6c + large : 0;
 }
 
 /* $05:8E42 sets experience to the threshold two levels ahead, then
@@ -1143,7 +1154,7 @@ static bool yajirobe_strike(Encounter *b, TurnInput input, TurnResult *out) {
     .attackNumber=record_target(&b->sequence,false,slot)
   };
   *out = (TurnResult){.actor={ASSIST_TURN,0},.target=slot,.attackerType=F_YAJIROBE,
-    .defenderType=enemy->type,.basicAction=0x6b,.move={.parameter=16,.strength=4},
+    .defenderType=enemy->type,.basicAction=special_action(F_YAJIROBE,false,NULL),.move={.parameter=16,.strength=4},
     .accuracy={.attacker=strike.attacker,.target=strike.target,.attackNumber=strike.attackNumber,
                .parameter=16,.targetRating=enemy->rating,.targetDisabled=b->enemyStatus[slot].active}};
   out->score = hit_score(&out->accuracy,input.accuracy);
@@ -1509,8 +1520,21 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     .targetDisabled=target->active, .parameter=out->move.parameter,
     .targetRating=enemyActs ? hero->rating : enemy->rating
   };
+  /* $05:AF00 reads the first stream without drawing. The reply waits
+   * 1,202 more full iterations and one first-stream draw before that read. */
+  bool lesson = b->group == 26 && input.lessonActionWaits;
+  if(lesson) {
+    advance_waits(rng,input.lessonActionWaits + (enemyActs ? 1202 : 0));
+    if(enemyActs) next_random(&rng->first);
+  }
+  out->motionRoll = rng->first;
   out->basicAction = input.action;
-  if(!out->move.id && input.surface) {
+  unsigned special = special_action(hero->type,false,&out->accuracy);
+  if(gravity_group(b->group)) {
+    out->basicAction = training_action(enemy->hp,enemy->maxHp,enemyActs,out->motionRoll);
+  } else if(!out->move.id && special) {
+    out->basicAction = special;
+  } else if(!out->move.id && input.surface) {
     unsigned level = enemyActs ? enemy->level : hero->level;
     unsigned base = basic_action(input.field,input.surface,level,strike.attacker.card.attack,
                                  input.flying,out->actionRoll);
@@ -1534,13 +1558,9 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     advance_waits(rng,input.diveAccuracyWaits);
     input.accuracy = rng->first;
   }
-  if(input.lessonWaits && b->group == 26) {
-    if(enemyActs) {
-      /* The opposing animation adds 1,073 complete frame waits
-       * and one partial wait before $05:899C. */
-      advance_waits(rng,input.lessonWaits+1073);
-      next_random(&rng->first);
-    } else advance_waits(rng,input.lessonWaits);
+  if(lesson) {
+    /* $05:AF00 to the hit check at $05:899C on both jump paths. */
+    advance_waits(rng,enemyActs ? 5949 : 6078);
     input.accuracy = rng->first;
     out->actionRoll = input.accuracy;
   }

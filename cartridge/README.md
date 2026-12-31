@@ -445,7 +445,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:AD9D–ADC6 | 02AD9D–02ADC6 | 42 | reactions.s, load the actor and reuse a selected group target |
 | $05:ADC7–AE94 | 02ADC7–02AE94 | 206 | reactions.s, resolve the target and load the active fighters |
 | $05:AE95–AED6 | 02AE95–02AED6 | 66 | reactions.s, find a fighter by base identity on either side |
+| $05:AED7–AF58 | 02AED7–02AF58 | 130 | Select gravity, guest, scripted and large-form animations |
 | $05:AF59–B009 | 02AF59–02B009 | 177 | reactions.s, select a basic attack and apply overrides |
+| $05:B00A–B044 | 02B00A–02B044 | 59 | Compute remaining gravity HP in tenths |
 | $05:B19D–B20D | 02B19D–02B20D | 113 | reactions.s, mark techniques that target the whole party |
 | $05:B20E–B2B8 | 02B20E–02B2B8 | 171 | reactions.s, compare initiative and resolve ties |
 | $05:B2B9–B3EC | 02B2B9–02B3EC | 308 | reactions.s, select a strategy, body exchange fallback and random targets |
@@ -729,6 +731,12 @@ and addressing modes.
 
 Edit the pose, movement and timing sequences in
 [`src/engine/training_motion.c`](../src/engine/training_motion.c).
+The selector at $05:AED7 samples gravity’s HP before damage. At 70%
+or higher it uses actions $70–73. From 40% up to 70% it uses $74–77.
+Below 40% it uses $78–7B. Bit one of the first random stream chooses
+a pair without advancing the stream. Gravity takes the odd action.
+The later accuracy sample determines whether the hit connects.
+
 Each pair of actions shares an opening. Grades zero and one select the
 strain finish for even actions. Grades two and three select the release.
 Odd actions reverse those choices. The builder computes the branch

@@ -168,7 +168,7 @@ typedef struct {
   struct {
     EnemyParty gravity;
     unsigned tick, first, fast, clear, exit, waitPhase;
-    bool skipped, earlyPoll;
+    bool skipped, earlyPoll, shortWait;
   } lesson;
   StoryCommand soloBattle;
   unsigned rounds;

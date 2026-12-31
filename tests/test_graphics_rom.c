@@ -2703,6 +2703,7 @@ static void test_tail_card(void) {
       RandomStreams rng = {0};
       TurnResult turn;
       CHECK(play_turn(&b,&rng,(TurnInput){0},&turn) && turn.greatApe);
+      CHECK(turn.basicAction == 0x5a);
       CHECK(turn.actor.slot == slot && b.round.allies[slot].state == READY_TO_ACT);
       CHECK(h->type == ram[0x1401] && h->power == ram[0x1407]+256u*ram[0x1408]+65536u*ram[0x1409]);
       ram[base+1] = h->type;

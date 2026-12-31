@@ -878,6 +878,9 @@ static void compare_lesson_exchange(Snes *snes, FieldGame *game, bool high) {
     CHECK(render_field_game(game,screen));
     compare_screen(snes,screen,frame);
     if(frame == start+109 || frame == reply+119) {
+      CHECK(battle->last.basicAction == snes->ram[0xb7]);
+      CHECK(battle->last.motionRoll == (frame == start+109 ? (high ? 0x26c4 : 0x528e)
+                                                         : (high ? 0xe728 : 0xe64d)));
       CHECK(battle->last.actionRoll == lesson_streams(snes->ram).first);
       CHECK(battle->last.score == snes->ram[0x14cc]);
       CHECK(battle->last.damage.damage == snes->ram[0x14cf]);

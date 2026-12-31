@@ -144,6 +144,7 @@ static void queue_gravity_strike(FieldGame *game, const StartingHealth *health) 
   bool pressed = b->last.actor.side == ENEMY_TURN;
   /* Goku jumps first, then gravity pushes him back down. Other grades
    * and finishing blows still use the short result display. */
+  if(b->last.basicAction != (pressed ? 0x71u : b->melee.highJump ? 0x70u : 0x72u)) return;
   if(game->event.cursor.event != 67 || battle->phase != TAKING_TURNS ||
      hero->type != F_GOKU || !b->last.score || b->last.damage.grade != (pressed ? 2 : 3) ||
      (pressed ? battle->round.allies[0].state != ALREADY_ACTED
@@ -345,7 +346,7 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
     /* The lesson has no reaction rolls. Sample accuracy after initiative
      * and targeting, which can consume the first stream independently. */
     input.surface = 0;
-    input.lessonWaits = b->melee.highJump ? 6298 : 6299;
+    input.lessonActionWaits = game->event.lesson.shortWait ? 220 : 221;
   } else {
     input.effect = next_random(&b->rng.second);
     input.followUp = next_random(&b->rng.first);
@@ -369,8 +370,9 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
      * the damage display. Resolve it here even when skipping playback. */
     bool hit = classify_impact(b->last.score,b->last.damage) == DEAL_DAMAGE;
     bool goku = b->last.actor.side == ALLY_TURN;
+    if(goku) b->melee.highJump = b->last.basicAction == 0x70;
     unsigned waits = goku ? 9835 : 10862;
-    if(hit && b->melee.highJump) waits = goku ? 9837 : 11550;
+    if(hit && game->event.lesson.shortWait) waits = goku ? 9837 : 11550;
     else if(hit) waits = goku ? 10603 : 11548;
     advance_waits(&b->rng,waits);
   }
@@ -950,12 +952,13 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       unsigned waits = 4843+(11005*(battle->hand.count-card)+2)/4;
       unsigned *phase = &game->event.lesson.waitPhase;
       advance_wait_clocks(&b->rng,phase,waits*WAIT_CLOCKS-*phase);
-      /* $05:AF00 selects jump $70 or $72 before accuracy is sampled.
-       * Peek ahead to that point without spending the waits twice. */
+      /* Estimate whether the first action starts a wait early. The
+       * encounter samples the actual animation after targeting. */
       RandomStreams jump = b->rng;
       bool gokuFirst = next_turn(&battle->round,&jump).side == ALLY_TURN;
       advance_waits(&jump,221);
-      b->melee.highJump = gokuFirst && !(jump.first & 2);
+      game->event.lesson.shortWait = gokuFirst && !(jump.first & 2);
+      b->melee.highJump = false;
     }
     if(battle->group == 26 && !controls.autoFight) {
       /* Scanning a kept card takes two frames. Each card after

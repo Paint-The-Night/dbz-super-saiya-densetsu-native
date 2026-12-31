@@ -73,6 +73,14 @@ const TrainingMotion training_motions[TRAINING_MOTIONS] = {
   {SEQ(shuttle),SEQ(shuttleStrain),SEQ(shuttleRelease)}
 };
 
+/* $05:AED7 picks the family from the opponent's HP before the hit.
+ * A zero divisor leaves the cartridge quotient at all ones. */
+unsigned training_action(uint16_t hp, uint16_t maxHp, bool gravityActs, uint16_t sample) {
+  unsigned tenths = maxHp ? 10u*hp/maxHp : 10;
+  unsigned family = tenths >= 7 ? 0 : tenths >= 4 ? 1 : 2;
+  return TRAINING_ACTION + family*4 + (sample & 2) + gravityActs;
+}
+
 bool start_training_motion(TrainingActor *actor, unsigned action, unsigned grade, bool facingLeft) {
   unsigned pair = (action-TRAINING_ACTION)/2;
   if(!actor || pair >= TRAINING_MOTIONS) return false;

@@ -1105,10 +1105,81 @@ kickCamera:
     lda #1
     jmp $ca8d
 
+; training_action and special_action run before landscape selection.
+; Gravity uses the opponent's HP on both turns. Pairs $70/$71 and
+; $72/$73 cover the top band, then each lower band advances by four.
+.segment "BASIC_ACTION"
+.org $05aed7
+chooseAnimation:
+    lda $01d6
+    bpl @ordinary
+    lda #2
+    sta $b6
+    jsr .loword(gravityTenths)
+    ldy #0
+    lda $17ea
+    cmp #7
+    bcs @family
+    ldy #4
+    cmp #4
+    bcs @family
+    ldy #8
+@family:
+    sty $00
+    lda flags
+    and #1
+    sta $01
+    lda random
+    and #2
+    ora #$70
+    ora $00
+    ora $01
+    jmp $c98f
+@ordinary:
+    lda $1401
+    cmp #$53
+    bne @message
+    lda #$6b
+    bra replaceAction
+@message:
+    ldy $14e4
+    cpy #$0148
+    bne @forms
+    lda #$5a
+    bra replaceAction
+@forms:
+    stz $00
+    lda flags
+    lsr
+    lda $1401
+    bcc @attacker
+    lda $1441
+@attacker:
+    jsr .loword(schoolBonusAllowed)
+    bne @target
+    inc $00
+@target:
+    lda flags
+    lsr
+    lda $1401
+    bcs @defender
+    lda $1441
+@defender:
+    jsr .loword(schoolBonusAllowed)
+    bne @check
+    lda $00
+    ora #2
+    sta $00
+@check:
+    lda $00
+    beq selectAction
+    clc
+    adc #$6c
+    bra replaceAction
+.assert * = $05af59, error, "animation selection size changed"
+
 ; Resolve the ordinary attack first, then apply the kick or power
 ; override. Both choices read the current roll without advancing it.
-.segment "BASIC_ACTION"
-.org $05af59
 selectAction:
     jsr .loword(baseAction)
     lda $14c7
@@ -1120,19 +1191,19 @@ selectAction:
     eor #1
     clc
     adc #14
-    bra @replace
+    bra replaceAction
 @power:
     jsr .loword(powerAttack)
     lda result
-    beq @play
+    beq playAction
     lda $17d2
     and #1
     eor #1
     clc
     adc #19
-@replace:
+replaceAction:
     sta action
-@play:
+playAction:
     lda action
     jmp $c98f
 
@@ -1210,6 +1281,31 @@ baseAction:
 @done:
     rts
 .assert * = $05b00a, error, "basic action size changed"
+
+; Compute floor(10 * current HP / maximum HP) using the shared
+; 24-by-16 product and 40-bit division routines.
+gravityTenths:
+    lda #10
+    sta $17ea
+    ldy #0
+    sty $17eb
+    ldy enemies+3
+    sty $17ed
+    jsl multiply24by16
+    ldy $17ef
+    sty $17ea
+    ldy $17f1
+    sty $17ec
+    lda $17f3
+    sta $17ee
+    ldy enemies+10
+    sty $17ef
+    stz $17f1
+    stz $17f2
+    stz $17f3
+    jsl divide40
+    rts
+.assert * = $05b045, error, "gravity ratio size changed"
 
 ; Unlike comparePower, this routine puts the attacker's effective
 ; power in $07 and the target's in $17. Y counts winning rolls.

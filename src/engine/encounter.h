@@ -136,7 +136,7 @@ typedef struct {
   unsigned flareWaits; /* Elapsed waits before Taiyōken checks accuracy. */
   unsigned diveAccuracyWaits; /* From action selection to the hit check after Shōgekiha. */
   unsigned diveWaits; /* Extra wait iterations before testing a heavy dive follow-up. */
-  unsigned lessonWaits; /* After target selection, before the gravity accuracy sample. */
+  unsigned lessonActionWaits; /* From targeting to Goku's animation choice. */
   bool blockReactions;
   uint8_t frame;
   bool frogAvailable;
@@ -165,7 +165,8 @@ typedef struct {
   unsigned announcement, factor; /* Bank 1 line and Kaioken insert. */
   ChargeEffect charge;
   bool transformed, restoredBaseForm;
-  uint16_t actionRoll; /* First stream after selecting the target. */
+  uint16_t motionRoll; /* First stream at animation selection. */
+  uint16_t actionRoll; /* Gravity uses the later accuracy sample. */
   unsigned basicAction;
   Accuracy accuracy;
   uint8_t score;
@@ -405,6 +406,8 @@ unsigned struggle_damage(uint16_t sample);
 unsigned shared_damage(unsigned amount);
 bool king_kai_training(unsigned group);
 bool gravity_group(unsigned group);
+/* Returns zero when the landscape and card should select a basic attack. */
+unsigned special_action(unsigned hero, bool tailOpening, const Accuracy *attack);
 bool advance_ship_training(Hero *hero, const GrowthPath paths[GROWTH_PATHS]);
 bool choose_gravity_card(Encounter *battle, unsigned index);
 bool battle_confirm(Encounter *battle, unsigned cursor);

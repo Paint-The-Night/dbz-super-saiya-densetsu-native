@@ -25,6 +25,7 @@ typedef struct {
   bool mirror, upsideDown, facingLeft;
 } TrainingActor;
 
+unsigned training_action(uint16_t hp, uint16_t maxHp, bool gravityActs, uint16_t sample);
 bool start_training_motion(TrainingActor *actor, unsigned action, unsigned grade, bool facingLeft);
 /* One call per action update. Returns false once the actor has finished. */
 bool step_training_motion(TrainingActor *actor);

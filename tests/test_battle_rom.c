@@ -1,3 +1,4 @@
+#include "engine/training_motion.h"
 #include "engine/scenery.h"
 #include "engine/growth.h"
 #include "engine/portraits.h"
@@ -168,6 +169,11 @@ static void run_with_x(unsigned routine, uint16_t x) {
     if(entry == 0x058560 && pc == 0x058575) return;
     if(entry == 0x05aa2a && pc == 0x05aa84) return;
     if(entry == 0x059c81 && pc == 0x059caf) return;
+    /* Stop before the ordinary-action observer or the animation loader. */
+    if(entry == 0x05aed7 && (pc == 0x05c98f || pc == 0x05af82 || pc == 0x05af59)) {
+      inspectCue = pc == 0x05af59 ? 0 : cpu.a & 255;
+      return;
+    }
     observe_battle(&check, pc, ram, true, cpu.a, cpu.y);
     if(entry == 0x05af59 && pc == 0x05af84) return;
     if(check.failed) {
@@ -1996,6 +2002,57 @@ static void test_damage(void) {
 
 /* Map 7, script 301. Run the entire strike routine for either side,
  * varying both attack ranks, every accuracy sample and the prior miss. */
+static void test_animation_selection(void) {
+  static const unsigned limits[] = {0,1,9,10,50,101,1000,65535};
+  unsigned seen = 0;
+  for(unsigned i = 0; i < sizeof limits/sizeof *limits; i++) {
+    unsigned max = limits[i];
+    for(unsigned hp = 0; hp <= max; hp++) {
+      /* Cover every HP for small encounters, both sides of each threshold
+       * and the endpoints for larger training opponents. */
+      if(max > 101 && hp && hp != max && (10*hp+10 < 4*max || 10*hp > 4*max+10) &&
+         (10*hp+10 < 7*max || 10*hp > 7*max+10)) continue;
+      for(unsigned side = 0; side < 2; side++) {
+        for(unsigned roll = 0; roll < 4; roll++) {
+          memset(ram,0,sizeof ram);
+          seed(0xfffc+roll,123);
+          ram[0x1d6] = 128;
+          ram[0x14c2] = side;
+          ram[0xe03] = hp;
+          ram[0xe04] = hp>>8;
+          ram[0xe0a] = max;
+          ram[0xe0b] = max>>8;
+          run(0x05aed7);
+          unsigned action = training_action(hp,max,side,first);
+          CHECK(inspectCue == action && ram[0xb6] == 2);
+          CHECK(first == ram[0x2f]+256u*ram[0x30]);
+          CHECK(action >= TRAINING_ACTION && action < TRAINING_ACTION+12);
+          seen |= 1u << (action-TRAINING_ACTION);
+        }
+      }
+    }
+  }
+  CHECK(seen == 0xfff);
+  const unsigned heroes[] = {F_GOKU,F_YAJIROBE,F_GOHAN16};
+  for(unsigned i = 0; i < 3; i++)
+    for(unsigned large = 0; large < 2; large++)
+      for(unsigned side = 0; side < 2; side++)
+        for(unsigned message = 327; message <= 329; message++) {
+          memset(ram,0,sizeof ram);
+          ram[0x1401] = heroes[i];
+          ram[0x1441] = large ? F_VEGETA17 : F_RADITZ;
+          ram[0x14c2] = side;
+          ram[0x14e4] = message;
+          ram[0x14e5] = message>>8;
+          Accuracy attack = {
+            .attacker.schoolBonusAllowed = side ? !large : i != 2,
+            .target.schoolBonusAllowed = side ? i != 2 : !large
+          };
+          run(0x05aed7);
+          CHECK(inspectCue == special_action(heroes[i],message == 0x148,&attack));
+        }
+}
+
 static void test_gravity_strikes(void) {
   BattleRules rules = battle_rules(&check.assets);
   Hero heroes[ALLY_SLOTS] = {{.active=true,.type=F_GOKU,.level=8,.hp=157,.maxHp=157,
@@ -2047,6 +2104,7 @@ static void test_gravity_strikes(void) {
     TurnResult turn;
     CHECK(play_turn(&b,&rng,(TurnInput){.accuracy=first,.blockReactions=true},&turn));
     CHECK(turn.actor.side == (enemy ? ENEMY_TURN : ALLY_TURN));
+    CHECK(turn.basicAction == training_action(50,50,enemy,first));
     CHECK(turn.score == ram[0x14cc] && b.gravityBonus == ram[0x14d3]);
     CHECK(turn.damage.damage == ram[0x14cf]+256u*ram[0x14d0]+65536u*ram[0x14d1]);
     CHECK(turn.damage.grade == ram[0x14cd]);
@@ -4663,6 +4721,7 @@ int main(int argc, char **argv) {
   test_raditz();
   test_ki_drain();
   test_hits();
+  test_animation_selection();
   test_gravity_strikes();
   test_turns();
   test_commands();
