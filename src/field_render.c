@@ -2439,6 +2439,9 @@ static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
 }
 
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
+  if(game->battle.gohanChangeFrames)
+    return draw_gohan_change(screen,&game->font,game->battle.encounter.tail.originalType,
+                             GOHAN_CHANGE_FRAMES-game->battle.gohanChangeFrames);
   if(game->event.battleSceneFrame) {
     const ScriptedBattle *scene = &game->event.battleScene;
     unsigned frame = game->event.battleSceneFrame;

@@ -559,6 +559,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $08:DF84–DFC3 | 045F84–045FC3 | 64 | Sky palettes |
 | $08:E004–E083 | 046004–046083 | 128 | King Kai’s battle palette and empty rows |
 | $08:E9C4–EA03 | 0469C4–046A03 | 64 | Zarbon and Dodoria colors |
+| $08:ED80–EDFF | 046D80–046DFF | 128 | Great Ape body and arm palettes for Vegeta and Gohan |
 | $08:EE00–EE0F | 046E00–046E0F | 16 | Bright and dim explosion colors |
 | $08:FA00–FF13 | 047A00–047F13 | 1,300 | Room atlas |
 | $08:FF40–FF53 | 047F40–047F53 | 20 | Last room atlas row |
@@ -612,6 +613,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
 | $0D:FFAF–FFFF | 06FFAF–06FFFF | 81 | $FF padding |
 | $0E:8000–867B | 070000–07067B | 1,660 | 157 two-bit tiles for the travelling Kamehameha |
+| $0E:867E–91EF | 07067E–0711EF | 2,930 | Four Great Ape sheets, 316 two-bit body and arm tiles |
 | $0E:91F0–997C | 0711F0–07197C | 1,933 | 238 two-bit explosion tiles |
 | $0E:997D–A1EF | 07197D–0721EF | 2,163 | 187 two-bit Ki training aura tiles |
 | $0E:A1F0–A6EA | 0721F0–0726EA | 1,275 | 110 two-bit combat effect tiles, including the rush aura |
@@ -627,6 +629,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0F:A241–B5C1 | 07A241–07B5C1 | 4,993 | Field sheets 8–17 |
 | $0F:B5D5–C8C9 | 07B5D5–07C8C9 | 4,853 | Field sheets 18–28 |
 | $0F:C8CF–D72E | 07C8CF–07D72E | 3,680 | Field sheets 29–37 |
+| $0F:D730–EC78 | 07D730–07EC78 | 5,449 | Great Ape faces, two four-bit sheets with 80 shared tiles |
 | $0F:F9C6–FFFF | 07F9C6–07FFFF | 1,594 | $FF padding |
 | $10:81ED–827C | 0801ED–08027C | 144 | Eight layouts for timed effects and shadows from landing.c |
 | $10:82BD–83BC | 0802BD–0803BC | 256 | Four follow-up speed-line gradients and their dim phases |
@@ -700,6 +703,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $17:91D4–92ED | 0B91D4–0B92ED | 282 | Diagonal gradient band |
 | $17:92EE–969B | 0B92EE–0B969B | 942 | Mirrored color rings and partial final row |
 | $17:969C–BA58 | 0B969C–0BBA58 | 9,149 | Battle effect maps $30–50, including three compressed screens and three shared stages |
+| $17:BA59–C178 | 0BBA59–0BC178 | 1,824 | Seven sprite layouts, four Great Ape tile maps and the face palette |
 | $18:8000–80D7 | 0C0000–0C00D7 | 216 | Bank A instruments, noise presets, levels and driver transfer header |
 | $18:8D61–8D76 | 0C0D61–0C0D76 | 22 | Bank A pan curve |
 | $18:8DAA–8DC3 | 0C0DAA–0C0DC3 | 26 | Bank A note frequencies |

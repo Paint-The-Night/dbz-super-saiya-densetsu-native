@@ -3726,6 +3726,20 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   game->closingAfterSettings = false;
   game->soundCue = CUE_SILENT;
   game->saveRequest = 0;
+  if(game->battle.gohanChangeFrames) {
+    /* The two alternating noise drums begin on the rise command. */
+    enum { ROAR = 123, STOP = ROAR+APE_ROAR_FRAMES };
+    unsigned tick = GOHAN_CHANGE_FRAMES-game->battle.gohanChangeFrames;
+    if(controls.leave) {
+      if(tick >= ROAR && tick < STOP) game->soundCue = CUE_STOP;
+      game->battle.gohanChangeFrames = 0;
+    } else {
+      if(tick+1 == ROAR) game->soundCue = CUE_APE_ROAR;
+      if(tick+1 == STOP) game->soundCue = CUE_STOP;
+      game->battle.gohanChangeFrames--;
+    }
+    return true;
+  }
   if(game->event.battleSceneFrame) {
     unsigned *frame = &game->event.battleSceneFrame;
     bool warning = game->event.battleScene.cue == VEGETA_WARNING;

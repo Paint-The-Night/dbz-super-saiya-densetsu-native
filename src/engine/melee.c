@@ -1,3 +1,4 @@
+#include "ape_art.h"
 #include "training_motion.h"
 #include "profiles.h"
 #include "story.h"
@@ -3332,6 +3333,74 @@ static void diamond_backdrop(uint8_t screen[][256][3], unsigned palette,
       color_pixel(screen[y][255-x],colors[band]);
     }
   }
+}
+
+static bool draw_ape(uint8_t screen[][256][3], GreatApe ape, unsigned pose) {
+  /* Face sprites sit behind the high-priority body layer. Map cells
+   * use 2-bit ink and select a four-color group independently. */
+  SpriteTile tiles[APE_SHEET_TILES];
+  unsigned layer = ape.gohan ? GOHAN_BODY : VEGETA_BODY;
+  const BattleEffectMap *map = &apeMaps[layer];
+  const uint16_t *colors = apeBodyColors+(ape.gohan ? 32 : 0);
+  unsigned count = load_ape_face(tiles,ape.gohan);
+  const ApeLayout *face = &apeLayouts[pose];
+  for(unsigned i = 0; i < face->count; i++) {
+    ApePiece part = face->pieces[i];
+    for(int y = 0; y < 16; y++) {
+      int v = ape.y+65+part.y+y;
+      if(v < 1 || v >= 168) continue;
+      for(int x = 0; x < 16; x++) {
+        int u = 116+part.x+x;
+        u = ape.x+(ape.mirrored ? 255-u : u);
+        unsigned tile = part.tile+16*(y/8)+x/8;
+        if(tile >= count) return false;
+        unsigned ink = tiles[tile][y%8][x%8];
+        if(ink && u >= 0 && u < 256) color_pixel(screen[v][u],apeFaceColors[ink]);
+      }
+    }
+  }
+  count = load_ape_layer(tiles,layer);
+  for(unsigned row = 0; row < map->height; row++) {
+    const BattleEffectRow *run = &map->rows[row];
+    for(unsigned i = 0; i < run->count; i++) {
+      unsigned cell = run->tiles[i], tile = cell & 1023;
+      if(tile >= count) return false;
+      for(int y = 0; y < 8; y++) {
+        int v = ape.y+8*(map->top+row)+y;
+        if(v < 1 || v >= 168) continue;
+        for(int x = 0; x < 8; x++) {
+          int u = 8*(run->left+i)+x;
+          u = ape.x+(ape.mirrored ? 255-u : u);
+          unsigned ink = tiles[tile][y][cell & 0x4000 ? 7-x : x];
+          if(ink && u >= 0 && u < 256)
+            color_pixel(screen[v][u],colors[4*((cell>>10)&7)+ink]);
+        }
+      }
+    }
+  }
+  return true;
+}
+
+bool draw_gohan_change(uint8_t screen[][256][3], const TextFont *font, unsigned fighter, unsigned tick) {
+  if(!screen || !font || tick >= GOHAN_CHANGE_FRAMES) return false;
+  /* $1E:AB41 after the camera centers. The palette and scroll pause
+   * together during four tile transfer frames. */
+  unsigned step = tick+1-(tick>=115)-(tick>=118)-(tick>=119)-(tick>=121);
+  memset(screen[0],0,sizeof screen[0]);
+  diamond_backdrop(screen,DIAMOND_GOLD,step,step+11,false);
+  if(tick < 115) {
+    /* Rise from below the window, hold for 30 frames, then descend. */
+    int top = 96+3*(tick < 42 ? 42-tick : tick > 72 ? tick-72 : 0);
+    if(!paint_pose(screen,fighter,0,128,top,false,false,false,15)) return false;
+  }
+  if(tick >= 126) {
+    GreatApe ape = great_ape_layer(fighter,false,false,false);
+    ape.y = tick < 198 ? 2*(198-tick) : 0;
+    if(!draw_ape(screen,ape,tick < 228 ? 0 : tick < 233 ? 1 : 2)) return false;
+  }
+  /* The portrait drawing arrives one frame before its palette. */
+  return draw_change_panel(screen,font,tick < 116 ? fighter : F_GOHAN16,
+                           tick < 117 ? fighter : F_GOHAN16);
 }
 
 /* Large drawings hold both the old sprite and the palette clock

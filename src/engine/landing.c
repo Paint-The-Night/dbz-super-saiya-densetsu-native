@@ -1353,6 +1353,12 @@ bool draw_warning_panel(uint8_t screen[][256][3], const TextFont *font, unsigned
          (!faces || panel_portrait(screen,enemy,false));
 }
 
+bool draw_change_panel(uint8_t screen[][256][3], const TextFont *font, unsigned face, unsigned palette) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  return draw_result(screen,font,&page,face,false,true) && draw_face(screen,face,palette,true);
+}
+
 bool draw_form_panel(uint8_t screen[][256][3], const TextFont *font,
                      unsigned fighter, unsigned number) {
   TextPage page = {0};

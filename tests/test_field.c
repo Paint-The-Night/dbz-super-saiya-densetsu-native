@@ -4903,6 +4903,34 @@ static void test_tail_menu(void) {
   CHECK(step_field_game(&game,back) && step_field_game(&game,automatic));
   CHECK(game.battle.last.greatApe && b->heroes[0].type == F_GOHAN16);
   CHECK(b->heroes[0].power == 10*base && render_field_game(&game,screen));
+  /* Rev 1 action $5A, Gohan alone on the left. The captured range
+   * begins just after the camera cut and ends before the fade. */
+  static FieldGame skipped;
+  skipped = game;
+  CHECK(step_field_game(&skipped,back) && !skipped.battle.gohanChangeFrames);
+  uint8_t hashes[GOHAN_CHANGE_FRAMES*64+1];
+  for(unsigned tick = 0; tick < GOHAN_CHANGE_FRAMES; tick++) {
+    if(tick) CHECK(game.soundCue == (tick == 123 ? CUE_APE_ROAR : tick == 261 ? CUE_STOP : CUE_SILENT));
+    if(tick == 180) {
+      skipped = game;
+      CHECK(step_field_game(&skipped,back) && !skipped.battle.gohanChangeFrames);
+      CHECK(skipped.soundCue == CUE_STOP);
+    }
+    CHECK(game.battle.gohanChangeFrames == GOHAN_CHANGE_FRAMES-tick);
+    CHECK(render_field_game(&game,screen));
+    /* The 66 to 77 variant has the same pixels in both captures. */
+    static FieldScreen alternate;
+    CHECK(draw_gohan_change(alternate,&game.font,F_GOHAN66,tick));
+    CHECK(!memcmp(screen,alternate,sizeof screen));
+    dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+64*tick);
+    CHECK(step_field_game(&game,confirm));
+  }
+  char digest[65];
+  dbz_sha256(hashes,sizeof hashes-1,digest);
+  CHECK(!strcmp(digest,"f39bfcf3a3e5387f1905405cdfe91d17799790d3a04a5e84fcfd3a54fb0e612f"));
+  CHECK(!game.battle.gohanChangeFrames && render_field_game(&game,screen));
+  CHECK(!memcmp(&skipped.battle.encounter,b,sizeof *b));
+  CHECK(!memcmp(&skipped.battle.rng,&game.battle.rng,sizeof game.battle.rng));
   Encounter escape = *b;
   FieldParty party = game.battle.party;
   RandomStreams rolls = game.battle.rng;

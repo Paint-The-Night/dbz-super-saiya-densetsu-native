@@ -416,6 +416,7 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
       return false;
   }
   b->resolved = b->last.actor.side != ROUND_OVER;
+  b->gohanChangeFrames = b->last.greatApe ? GOHAN_CHANGE_FRAMES : 0;
   b->attackStart = game->tick;
   if(b->last.rememberedAllies) {
     const Terrain *map = &game->terrain.map;

@@ -3917,11 +3917,25 @@ the lock, actor selection, form change, BP and reverse form lookup across
 nine slots, both costumes and five powers. Tests of the portable game
 also cover cancellation, duplicate cards, victory and escape.
 
-The player uses the Great Ape portrait and a BP panel for the change.
-The Rev 1 sprite directory points the transformed sheet at Gohan’s
-ordinary poses. Large sprites have their own placement and movement
-commands at $05:CC92–CF07. The player still needs the large sprite
-graphics and their integration into combat.
+Tail and Moon plays the transformation before the BP panel. X skips
+the animation without changing the turn order or the random streams.
+The Rev 1 reference uses action $5A in the scene dispatcher with Gohan
+on the left and the other fighter hidden. The field test checks every
+pixel of the 263 frames from the centered camera through the last
+expression. The earlier setup and subsequent fade are outside this
+comparison. A second capture forced fighter 66 before the change
+to fighter 77. Both costumes produced identical frames. Battle
+sound 27 alternates two noise
+presets for 138 updates. Tests check the cue timing, sustained output
+and cutoff on skip. The waveform has not been compared to the console.
+
+Large sprites use separate placement and movement commands at
+$05:CC92–CF07. In `ape_art.inc`, the four-color body tiles cover
+the bottom edge of the sixteen-color face sprites. The head sheets
+share tiles 0–71 and 80–87. The remaining tiles change the expression
+and silhouette. The C player draws Gohan’s rise and three expressions.
+The cartridge builder also packs Vegeta’s sheet and the two punching
+arms. Those attack animations still need integration into combat.
 
 The C motion functions in `melee.c` treat $8100 as a request to enter
 from the edge of the next move. At normal tempo 24, speed 64 moves

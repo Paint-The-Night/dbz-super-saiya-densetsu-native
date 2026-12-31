@@ -1,3 +1,5 @@
+#include "ape_art.h"
+#include "graphics.h"
 #include "effect_maps.h"
 #include <string.h>
 
@@ -23,4 +25,28 @@ bool apply_battle_effect(uint16_t screen[EFFECT_ROWS][EFFECT_COLUMNS], unsigned 
     memcpy(screen[map->top+y]+row->left,row->tiles,row->count*sizeof(uint16_t));
   }
   return true;
+}
+
+#include "ape_art.inc"
+
+/* The overlapping face sheets have two runs of common tiles, with
+ * one row of expression tiles between them. */
+unsigned load_ape_face(SpriteTile *tiles, bool gohan) {
+  const char *const (*face)[8] = gohan ? gohanFace : vegetaFace;
+  unsigned count = gohan ? 148 : 256;
+  if(!load_strips(tiles,72,16,sharedFace,9) ||
+     !load_strips(tiles+72,8,16,face,1) ||
+     !load_strips(tiles+80,8,16,sharedFace+9,1) ||
+     !load_strips(tiles+88,count-88,16,face+1,(count-88+7)/8)) return 0;
+  return count;
+}
+
+unsigned load_ape_layer(SpriteTile *tiles, ApeLayer layer) {
+  static const struct { const char *const (*rows)[8]; unsigned count; } art[] = {
+    [VEGETA_BODY]={vegetaBody,89}, [VEGETA_ARM]={vegetaArm,69},
+    [GOHAN_BODY]={gohanBody,74}, [GOHAN_ARM]={gohanArm,84}
+  };
+  if((unsigned)layer >= APE_LAYERS) return 0;
+  unsigned count = art[layer].count;
+  return load_strips(tiles,count,4,art[layer].rows,(count+7)/8) ? count : 0;
 }

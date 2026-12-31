@@ -1,3 +1,4 @@
+#include "engine/ape_art.h"
 #include "art.h"
 #include "compress.h"
 #include "engine/effect_maps.h"
@@ -98,6 +99,64 @@ bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]) {
   for(unsigned i = 0; i < sizeof extra/sizeof *extra; i++) {
     out[3+i] = pack_backdrop(extra[i]);
     if(!out[3+i].length) return false;
+  }
+  return true;
+}
+
+
+/* Seven sprite layouts (five faces and two detached parts), followed
+ * by the two body/arm pairs. Each directory uses bank-local pointers. */
+static bool pack_ape_layouts(uint8_t *out, size_t capacity) {
+  size_t pos = 2*APE_LAYOUTS;
+  for(unsigned i = 0; i < APE_LAYOUTS; i++) {
+    const ApeLayout *layout = &apeLayouts[i];
+    if(pos+2+4*layout->count > capacity) return false;
+    word(out+2*i,0xba59+pos);
+    out[pos++] = layout->size == 16;
+    for(unsigned j = 0; j < layout->count; j++) {
+      ApePiece piece = layout->pieces[j];
+      out[pos++] = piece.y;
+      word(out+pos,piece.tile);
+      pos += 2;
+      out[pos++] = piece.x;
+    }
+    out[pos++] = 0x80;
+  }
+  size_t directory = pos;
+  pos += 2*APE_LAYERS;
+  if(pos > capacity) return false;
+  for(unsigned i = 0; i < APE_LAYERS; i++) {
+    const BattleEffectMap *map = &apeMaps[i];
+    word(out+directory+2*i,0xba59+pos);
+    for(unsigned y = 0; y < map->height; y++) {
+      const BattleEffectRow *row = &map->rows[y];
+      if(pos+4+2*row->count > capacity) return false;
+      word(out+pos,2*((map->top+y)*EFFECT_COLUMNS+row->left));
+      pos += 2;
+      for(unsigned x = 0; x < row->count; x++,pos += 2) word(out+pos,row->tiles[x]);
+      word(out+pos,y+1 == map->height ? 0xffff : 0xfffe);
+      pos += 2;
+    }
+  }
+  if(pos+32 != capacity) return false;
+  for(unsigned i = 0; i < 16; i++) word(out+pos+2*i,apeFaceColors[i]);
+  return true;
+}
+
+bool pack_ape_art(Section out[APE_SECTIONS]) {
+  static uint8_t layouts[0xbc179-0xbba59], colors[128];
+  static uint8_t sheets[6][PACKED_CAPACITY(32*APE_SHEET_TILES)];
+  const unsigned offsets[] = {0x7067e,0x70a1c,0x70c93,0x70eed,0x7d730,0x7deed};
+  if(!pack_ape_layouts(layouts,sizeof layouts)) return false;
+  out[0] = (Section){0xbba59,sizeof layouts,layouts};
+  for(unsigned i = 0; i < 64; i++) word(colors+2*i,apeBodyColors[i]);
+  out[1] = (Section){0x46d80,sizeof colors,colors};
+  SpriteTile tiles[APE_SHEET_TILES];
+  for(unsigned i = 0; i < 6; i++) {
+    unsigned count = i < APE_LAYERS ? load_ape_layer(tiles,i) : load_ape_face(tiles,i == 4);
+    size_t length = compress_tiles(tiles,count,i < APE_LAYERS ? 2 : 4,sheets[i]);
+    if(!length) return false;
+    out[2+i] = (Section){offsets[i],length,sheets[i]};
   }
   return true;
 }

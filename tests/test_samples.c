@@ -52,6 +52,14 @@ int main(void) {
   unsigned sustained = 0;
   for(unsigned i = 300*SOUND_RATE/70; i < clip.frames; i++) sustained += clip.pcm[i] != 0;
   CHECK(sustained > 1000);
+  render_sound(&clip,1,CUE_APE_ROAR);
+  CHECK(clip.frames == 138*SOUND_RATE/60);
+  for(unsigned frame = 0; frame < 138; frame++) {
+    unsigned audible = 0;
+    for(unsigned i = frame*SOUND_RATE/60; i < (frame+1)*SOUND_RATE/60; i++)
+      audible += clip.pcm[i] != 0;
+    CHECK(audible > 100);
+  }
   render_sound(&clip,1,CUE_ARMOR_BREAK);
   CHECK(clip.frames == 96*SOUND_RATE/70);
   unsigned fragments = 0;
