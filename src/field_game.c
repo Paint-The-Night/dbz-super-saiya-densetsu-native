@@ -3097,6 +3097,23 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
   return true;
 }
 
+/* Redrawing the cursor every eighth frame leaves fewer iterations of
+ * the random loop. Measure full blink periods separately so fractional
+ * waits accumulate across periods, then add the ordinary polling frames. */
+typedef struct {
+  unsigned waits, periods, waitsPerTwoFrames;
+} LessonPollRate;
+
+static const LessonPollRate instructionRate = {10627,5,536};
+static const LessonPollRate commandRate = {52696,25,531};
+static const LessonPollRate cardRate = {10481,5,528};
+
+static unsigned lesson_polls(unsigned frames, LessonPollRate rate) {
+  uint64_t cycles = frames/8;
+  unsigned full = (unsigned)((cycles*rate.waits+rate.periods/2)/rate.periods);
+  return full + ((frames%8)*rate.waitsPerTwoFrames+1)/2;
+}
+
 /* A selection stays visible until its replacement window has been drawn.
  * Combat only starts processing input when the player picks a fighter. */
 static bool opening_command(FieldGame *game, FieldControls *key) {
@@ -3117,8 +3134,14 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
   bool lesson = b->encounter.group == 26;
   if(p->lessonReturn && p->age < LESSON_RESUME) return true;
   /* Input waits keep both streams running between commands. */
-  if(lesson && !game->event.lesson.exit && !p->delay && !key->interact && !key->autoFight)
-    advance_waits(&b->rng,264);
+  if(lesson && !game->event.lesson.exit && !p->delay && !key->autoFight &&
+     (!key->interact || p->step == BATTLE_OPTIONS)) {
+    unsigned age = p->age;
+    if(p->step == BATTLE_OPTIONS || p->step == PICK_CARD) {
+      LessonPollRate rate = p->step == BATTLE_OPTIONS ? commandRate : cardRate;
+      advance_waits(&b->rng,lesson_polls(age,rate)-lesson_polls(age-1,rate));
+    } else advance_waits(&b->rng,264);
+  }
   if(lesson && game->event.lesson.exit) {
     /* The menu fades first, then the map loads under forced blank. */
     if(++game->event.lesson.exit < LESSON_RETURN) return true;
@@ -3171,6 +3194,7 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
   }
   if(p->delay) {
     if(!--p->delay) {
+      if(lesson && p->next == PICK_CARD) advance_waits(&b->rng,2322);
       p->step = p->next;
       p->age = p->cursor = 0;
       if(p->step == SLIDE_HAND) {
@@ -3576,13 +3600,30 @@ static bool step_lesson(FieldGame *game, bool confirm) {
   FieldEvent *event = &game->event;
   ConversationView *talk = &game->talk;
   unsigned tick = event->lesson.tick++;
+  FieldBattle *battle = &game->battle;
+  /* The fade finishes mid-wait. The load under forced blank does
+   * not poll the controller. $01:F802 deals before the hill appears. */
+  if(tick == LESSON_DEAL) {
+    EnemyParty *gravity = &event->lesson.gravity;
+    for(unsigned i = 0; i < ENEMY_SLOTS; i++) gravity->slots[i].type = battle->party.enemyTypes[i];
+    if(!prepare_enemy_party(gravity,&battle->rules.groups[26],&battle->rules.catalog,&battle->rng))
+      return false;
+  } else if(event->lesson.skipped || (confirm && tick < event->lesson.first)) {
+    advance_wait(&battle->rng);
+  } else if(tick == 2*LESSON_BLACK) {
+    advance_waits(&battle->rng,7286);
+    next_random(&battle->rng.second);
+  } else if(tick == LESSON_TEXT-1) advance_waits(&battle->rng,11300);
+
   if(event->lesson.clear) {
     if(tick == event->lesson.clear && !show_page(game)) return false;
     if(!talk->visible && tick+2 >= event->lesson.clear+LESSON_MENU) {
+      advance_waits(&game->battle.rng,3327); /* Clear the message and load commands. */
       event->lesson.tick = 0;
       return step_field_event(game);
     }
     if(talk->visible && tick == event->lesson.clear) {
+      advance_waits(&game->battle.rng,2588); /* Clear and start the second page. */
       event->lesson.first = tick+LESSON_NEXT-2;
       event->lesson.fast = UINT32_MAX;
       event->lesson.clear = 0;
@@ -3604,7 +3645,23 @@ static bool step_lesson(FieldGame *game, bool confirm) {
   unsigned age = tick-event->lesson.first;
   if(age < length) {
     if(event->lesson.fast == UINT32_MAX) event->lesson.fast = age+2;
-  } else event->lesson.clear = tick+2;
+  } else {
+    /* No rolls occur during a page. Charge printing and reading together
+     * on confirmation. The first page ends partway through a wait, and
+     * the second page completes its outstanding second-stream draw. */
+    bool first = event->lesson.first == LESSON_TEXT;
+    unsigned frames = age+1;
+    unsigned printing = length+(first ? 3 : 2);
+    unsigned reading = frames > printing ? frames-printing : 0;
+    /* At normal speed the two pages print in 30 and 33 frames. */
+    unsigned writing = first ? 7494*(frames-reading)/30 : 8215*(frames-reading)/33;
+    unsigned waits = writing + lesson_polls(reading,instructionRate);
+    RandomStreams *rng = &game->battle.rng;
+    advance_waits(rng,waits-first);
+    if(first) next_random(&rng->first);
+    next_random(&rng->second);
+    event->lesson.clear = tick+2;
+  }
   return true;
 }
 
@@ -3773,24 +3830,16 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     return step_field_battle(game, controls);
   if(game->chapter.active && timed_chapter(game->talk.cursor.script) &&
      step_timed_chapter(game,controls.interact)) return true;
+  if(game->event.active && game->event.lesson.tick) return step_lesson(game,controls.interact);
   /* The first match samples the current stream at $02:D8A5 while
    * the arena loads. No frame waits occur during those transfers. */
   unsigned entry = game->event.trainingEntryFrame;
-  if(game->event.active && game->event.lesson.tick == LESSON_DEAL) {
-    /* $01:F802 deals under forced blank, before the instructions.
-     * Reading the text slowly cannot change the opposing card. */
-    FieldBattle *battle = &game->battle;
-    EnemyParty *gravity = &game->event.lesson.gravity;
-    for(unsigned i = 0; i < ENEMY_SLOTS; i++) gravity->slots[i].type = battle->party.enemyTypes[i];
-    if(!prepare_enemy_party(gravity,&battle->rules.groups[26],&battle->rules.catalog,&battle->rng))
-      return false;
-  } else if(game->event.cursor.event != 75 || entry < MATCH_LOAD_START || entry >= MATCH_LOAD_END)
+  if(game->event.cursor.event != 75 || entry < MATCH_LOAD_START || entry >= MATCH_LOAD_END)
     advance_wait(&game->battle.rng);
   if(game->chapter.active && (game->talk.cursor.script == 88 || game->talk.cursor.script == 120 ||
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))
     game->tick++;
-  if(game->event.active && game->event.lesson.tick) return step_lesson(game,controls.interact);
   if(game->aid.active) return step_namek_aid(game,controls);
   if(game->talk.search.active) return step_search_message(game,controls);
   if(game->talk.visible) {

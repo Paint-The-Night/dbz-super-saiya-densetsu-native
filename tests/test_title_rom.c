@@ -823,11 +823,39 @@ static RandomStreams lesson_streams(const uint8_t *ram) {
   return (RandomStreams){ram[0x2f]+256u*ram[0x30],ram[0x31]+256u*ram[0x32]};
 }
 
-static void check_lesson_deal(const FieldBattle *battle, const EnemyParty *party, const uint8_t *ram) {
+static void check_lesson_streams(const FieldBattle *battle, const uint8_t *ram) {
   RandomStreams streams = lesson_streams(ram);
   CHECK(battle->rng.first == streams.first && battle->rng.second == streams.second);
+}
+
+static void check_lesson_deal(const FieldBattle *battle, const EnemyParty *party, const uint8_t *ram) {
+  check_lesson_streams(battle,ram);
   BattleCard card = party->slots[0].card;
   CHECK(card.attack == ram[0xe14] && card.defense == ram[0xe15] && card.suit == ram[0xe16]);
+}
+
+/* Wait five extra cursor updates before confirming the instructions.
+ * The initial opposing card is fixed, but initiative depends on the delay. */
+static void compare_lesson_delay(Snes *snes, const FieldGame *start) {
+  static FieldGame game;
+  static FieldScreen screen;
+  int size = snes_saveState(snes,NULL);
+  uint8_t *state = malloc(size);
+  CHECK(state && snes_saveState(snes,state) == size);
+  game = *start;
+  for(unsigned frame = 3100; frame <= 3540; frame++) {
+    bool press = frame == 3140 || frame == 3320 || frame == 3540;
+    snes_setButtonState(snes,1,PAD_A,press);
+    snes_runFrame(snes);
+    int16_t samples[1068];
+    snes_setSamples(snes,samples,533);
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=press}));
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+    if(press) check_lesson_streams(&game.battle,snes->ram);
+  }
+  CHECK(snes_loadState(snes,state,size));
+  free(state);
 }
 
 /* Branch from the card cursor without replaying the title for each slot. */
@@ -898,12 +926,15 @@ static void compare_gravity(const uint8_t *rom, size_t size, bool quit) {
     int16_t samples[1068];
     snes_setSamples(snes,samples,533);
     if(frame < 2345) continue;
-    /* Align on either side of the instruction and menu waits. */
-    if(frame > 2345) CHECK(step_field_game(&game,controls));
-    if(frame == 2575 || (!quit && frame == 3549)) game.battle.rng = lesson_streams(snes->ram);
+    if(frame == 2345) game.battle.rng = lesson_streams(snes->ram);
+    else CHECK(step_field_game(&game,controls));
+    if(!quit && (frame == 2575 || frame == 2624 || frame == 3100 || frame == 3110 ||
+                 frame == 3280 || frame == 3294 || frame == 3500 || frame == 3509 || frame == 3549))
+      check_lesson_streams(&game.battle,snes->ram);
     if(frame == 2576) check_lesson_deal(&game.battle,&game.event.lesson.gravity,snes->ram);
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
+    if(!quit && frame == 3099) compare_lesson_delay(snes,&game);
     if(!quit && frame == 3515) compare_lesson_cards(snes,&game);
   }
   if(quit) {

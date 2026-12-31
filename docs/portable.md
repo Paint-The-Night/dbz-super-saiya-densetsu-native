@@ -2125,9 +2125,21 @@ until the hand empties. On a five-round trace, the enemy deal at
 frame 8708 preceded the full refill at frame 8756 by 10,832 wait
 iterations. The field test checks all five cards at that refill.
 
-The comparison aligns both random streams with the cartridge before
-the initial enemy deal (frame 2575) and before the first card press
-(frame 3549). The opposing card is dealt before the instructions.
+The comparison copies both random streams once when script 301
+starts (frame 2345). From there the C player advances them through
+the fade, the enemy deal under forced blank, both instruction pages
+and the command and card menus. It checks the streams at each
+transition, including just before the first card press (frame 3549).
+
+The C player accounts for each page’s printing and reading time when
+the player confirms it. Redrawing the cursor every eighth frame
+leaves less time for the random loop. A second replay waits 40 more
+frames on the first page and compares 441 frames through the train
+command. The delay adds 10,627 complete wait iterations. It changes
+both streams while leaving gravity’s already dealt card in place.
+These timings estimate polling costs for the observed message speed.
+They do not model individual CPU cycles or every possible button delay.
+
 The C player estimates the waits from card selection to initiative,
 then samples accuracy after targeting. Even with only one opponent,
 gravity draws for strategy and target. The replay checks both strikes
