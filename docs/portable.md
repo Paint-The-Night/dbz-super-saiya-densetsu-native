@@ -3894,8 +3894,24 @@ capacity before funds. Successful purchases copy the complete stock
 entry. For script 81, use `shop_price_digits` to fill the three bytes
 of insert $F8. Sales reject protected cards and cap the balance at
 999. The C function closes the inventory gap immediately. The original
-finishes that step during the following prompt. The host handles
-the menu graphics, sounds, and timing of further purchases or sales.
+finishes that step during the following prompt.
+
+The field player uses script 80 for the stock list and 69 for sales.
+The balance appears below the merchant at the lower left. The selected
+card appears under the grid with its point value. A commits the trade
+immediately. The grid cursor stays in place while the receipt prints,
+even when selling the last card in a row. The second choice on the
+repeat prompt ends the conversation.
+
+`shop_equivalence` resumes a save outside building 7 in the Rev 1 ROM
+and compares 27 complete screens against the C player. Buying the
+second card takes 40 credits down to 34. Selling it from a two-card
+inventory takes 40 up to 46. A full bag or insufficient funds returns
+the player to the greeting. Trying to sell the Dragon Radar returns
+the cursor to that card. The test checks that all three refusals
+preserve credits and inventory. These checks cover settled windows.
+The player still advances whole messages on input. Text speed, window
+transitions and sound timing remain to be matched.
 
 The CPU tests check 330 listings, 1,320 purchase attempts, 160 sale
 attempts, 128 buy/sell prompts and 4,800 cursor movements. A portable

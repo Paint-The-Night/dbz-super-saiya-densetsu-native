@@ -512,28 +512,6 @@ static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
   paint_panel(screen, &panel, 8, 8, 240, 62);
 }
 
-static void draw_shop_status(const FieldGame *game, FieldScreen screen) {
-  const ConversationView *talk = &game->talk;
-  BattleImage panel;
-  char line[48];
-  box(&panel, 0, 0, 224, 38, NAVY);
-  snprintf(line, sizeof line, "CREDITS %u      CARDS %u/%u", game->balance,
-           game->inventory.count, SUPPORT_CAPACITY);
-  print_line(&panel, 8, 4, CREAM, line);
-  bool list = talk->prompt == SHOP_LIST || talk->prompt == SHOP_CONFIRM;
-  if(list) {
-    const SupportInventory *cards = talk->selling ? &game->inventory : &game->shop.stock;
-    unsigned price = game->shop.price[cards->cards[talk->cardSlot].type];
-    snprintf(line, sizeof line, "%s FOR %u", talk->selling ? "SELL" : "BUY", price);
-    print_line(&panel, 8, 21, WHITE, line);
-    if(talk->prompt == SHOP_CONFIRM) {
-      print_line(&panel, 114, 21, talk->selection ? WHITE : GOLD, "YES");
-      print_line(&panel, 165, 21, talk->selection ? GOLD : WHITE, "NO");
-    } else print_line(&panel, 114, 21, GOLD, "Z PICK   X BACK");
-  }
-  paint_panel(screen, &panel, 16, list ? 88 : 8, 224, list ? 38 : 16);
-}
-
 void paint_page(const FieldGame *game, FieldScreen screen, const ConversationView *talk) {
   PortraitPlacement at = talk->placement;
   for(unsigned y = 0; y < FIELD_HEIGHT; y++) {
@@ -561,17 +539,6 @@ static bool paint_choice(const FieldGame *game, FieldScreen screen) {
   if(view.prompt == ROBOT_OFFER) {
     /* $01:D99F uses offset $0664, with a two-row stride. */
     page->tiles[25+2*view.cursor.choice.row][18] = 0x2927+((game->frame/8)&1);
-  }
-  if(view.prompt == SHOP_TRADE || view.prompt == SHOP_MORE) {
-    unsigned row = view.prompt == SHOP_TRADE ? view.cursor.choice.row : view.selection;
-    unsigned x = view.prompt == SHOP_TRADE ? 24 : 21;
-    page->tiles[24+2*row][x] = 0x2927;
-  }
-  if(view.prompt == SHOP_LIST || view.prompt == SHOP_CONFIRM) {
-    const SupportInventory *cards = view.selling ? &game->inventory : &game->shop.stock;
-    *page = (TextPage){0};
-    if(!draw_card_offer(page, game->cardNames.names, cards, view.cardSlot)) return false;
-    page->tiles[4+2*(view.cardSlot%6/2)][7+9*(view.cardSlot%2)] = 0x2927;
   }
   paint_page(game, screen, &view);
   return true;
@@ -1523,6 +1490,41 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   return inventory_portrait(screen,face,oldPalette ? type : face,160,32);
 }
 
+static bool render_shop(const FieldGame *game, FieldScreen screen) {
+  ConversationView view = game->talk;
+  TextPage *page = &view.page;
+  unsigned arrow = 0x2927+((game->frame/8)&1);
+  if(!menu_label(page,3,25,"クレジット")) return false;
+  for(unsigned i = 0, value = game->balance; i < 3; i++, value /= 10)
+    page->tiles[27][6-i] = 0x2480+value%10;
+  page->tiles[27][7] = 0x288b;
+  if(view.prompt == SHOP_TRADE) page->tiles[24+2*view.cursor.choice.row][24] = arrow;
+  if(view.prompt == SHOP_MORE) page->tiles[24+2*view.selection][20] = arrow;
+  unsigned script = view.cursor.script;
+  bool price = view.prompt == SHOP_LIST || script == NO_CARD_SPACE || script == NOT_ENOUGH_CREDITS ||
+               (script == BOUGHT_CARD && view.cursor.position == 2);
+  bool grid = price || view.prompt == SHOP_MORE || script == BOUGHT_CARD || script == PROTECTED_CARD;
+  if(grid) {
+    const SupportInventory *cards = view.selling ? &game->inventory : &game->shop.stock;
+    unsigned slot = view.cardSlot;
+    if(!cards->count || !draw_card_offer(page,game->cardNames.names,cards,
+                                        slot < cards->count ? slot : cards->count-1)) return false;
+    page->tiles[4+2*(slot%6/2)][7+9*(slot%2)] =
+      view.prompt == SHOP_LIST ? arrow : 0x2927u+view.shopCursorPhase;
+    if(price) {
+      if(!draw_card_price(page,cards,slot,8,15)) return false;
+      unsigned type = cards->cards[slot].type;
+      if(!inventory_portrait(screen,type,type,64,88)) return false;
+    }
+  }
+  if(view.prompt == READING && page->promptRow < TEXT_ROWS && page->promptColumn < TEXT_COLUMNS)
+    page->tiles[page->promptRow][page->promptColumn] = arrow+2;
+  paint_page(game,screen,&view);
+  StatusParty party = status_party(&game->battle);
+  return stats_portrait(screen,&party,0,2,2) &&
+         (!party.heroes[1].active || stats_portrait(screen,&party,1,26,2));
+}
+
 static bool trainer_counter(const FieldGame *game) {
   return game->talk.service == TRAINING_HOUSE &&
          (game->talk.visible || (game->event.active && (game->event.cursor.event == 79 ||
@@ -1875,7 +1877,7 @@ static bool render_arrival(const FieldGame *game, FieldScreen screen) {
  * as for the outdoor menu and the training house. */
 static unsigned menu_dim_line(const FieldGame *game) {
   if(game->field.player.flying) return 80;
-  if(game->building == 8) return 56;
+  if(game->building == 7 || game->building == 8) return 56;
   if(game->objects.map != 2) return 69;
   InteractionQuery query = {.map=2,.position=game->field.player.position,
                             .facing=game->field.player.facing};
@@ -1893,22 +1895,22 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
   bool commands = game->fieldMenu && game->battle.prompt.step == FIELD_COMMANDS;
   unsigned commandAge = game->battle.prompt.age;
   bool inventory = inventory_window(game);
-  bool trainer = trainer_counter(game);
+  bool counter = trainer_counter(game) || (game->talk.visible && game->talk.service == CARD_SHOP);
   /* Color math affects the room tiles, leaving the backdrop untouched. */
   uint8_t backdrop[3];
   color_pixel(backdrop,game->background.colors[0][0]);
-  if(trainer || inventory || (commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
+  if(counter || inventory || (commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
     bool air = game->field.player.flying;
     unsigned first = commands && commandAge == COMMAND_DIM ? menu_dim_line(game) : 0;
     unsigned end = FIELD_HEIGHT;
-    if(!commands && !inventory && !trainer) {
+    if(!commands && !inventory && !counter) {
       if(game->commandClosing)
         end = game->bag.target.closing || game->talk.search.acknowledged ? 44 : 40;
       else end = air ? 53 : 43;
     }
     for(unsigned y = first; y < end; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++) {
-        if(game->building == 8 && !memcmp(screen[y][x],backdrop,sizeof backdrop)) continue;
+        if((counter || game->building == 8 || game->building == 7) && !memcmp(screen[y][x],backdrop,sizeof backdrop)) continue;
         for(unsigned c = 0; c < 3; c++) {
           unsigned value = screen[y][x][c]>>3;
           value = value > 12 ? value-12 : 0;
@@ -2220,7 +2222,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     objects = &previous;
   }
   if(!draw_field_objects(&frame,&game->actors,objects,view,animationTick)) return false;
-  if(cruising || game->building == 8 || game->returnFromSave || game->returnFromTraining || game->mapCycle) {
+  if(cruising || game->building == 7 || game->building == 8 || game->returnFromSave || game->returnFromTraining || game->mapCycle) {
     /* Object Y denotes the line before the first row of sprite pixels. */
     for(unsigned i = 0; i < frame.count; i++) frame.sprites[i].y++;
     memset(screen[0],0,sizeof screen[0]);
@@ -2265,10 +2267,10 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
       bool locked = game->inventory.cards[slot].attributes & CARD_PROTECTED;
       print_line(&panel, 8, 20, GOLD, locked ? "PROTECTED CARD" : "Z DISCARD SELECTED CARD");
       paint_panel(screen, &panel, 8, 178, 240, 36);
-    } else if(game->talk.service == CARD_SHOP || game->talk.prompt == ROBOT_OFFER ||
-              game->talk.prompt == MEDICAL_OFFER) {
+    } else if(game->talk.service == CARD_SHOP) {
+      return render_shop(game,screen);
+    } else if(game->talk.prompt == ROBOT_OFFER || game->talk.prompt == MEDICAL_OFFER) {
       if(!paint_choice(game, screen)) return false;
-      if(game->talk.service == CARD_SHOP) draw_shop_status(game, screen);
     } else {
       paint_page(game, screen, &game->talk);
       if(game->talk.prompt != READING) draw_dialogue_menu(game, screen);

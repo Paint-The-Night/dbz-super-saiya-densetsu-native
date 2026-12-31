@@ -57,8 +57,8 @@ static bool load_destination(FieldGame *game, Arrival start, int building) {
        !load_regions(&game->battle.regions, start.map) ||
        !load_field_objects(&game->objects, start.map, game->flags)) return false;
   }
-  if(ship_deck(building) || building == 8) {
-    /* The ship and Earth trainer retain the green field backdrop. */
+  if(ship_deck(building) || building == 7 || building == 8) {
+    /* The ship, Earth shop and trainer retain the green field backdrop. */
     for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
   }
   game->building = building;
@@ -295,7 +295,9 @@ static bool layout_page(FieldGame *game) {
         case CHOOSE_TRADE: talk->prompt = SHOP_TRADE; break;
         default: return false;
       }
-    } else if(talk->service == CARD_SHOP) talk->prompt = SHOP_MORE;
+    } else if(talk->service == CARD_SHOP) {
+      talk->prompt = script == 69 || script == 80 ? SHOP_LIST : SHOP_MORE;
+    }
   }
   talk->placement = place_portrait(&talk->page, talk->message.pairedPortrait, game->objects.map, false);
   return !talk->page.portrait || load_portrait(&talk->face, talk->placement.speaker);
@@ -1508,34 +1510,28 @@ static bool step_shop(FieldGame *game, unsigned pressed) {
     if(reply.effect == ACTION_BUY || reply.effect == ACTION_SELL) {
       talk->selling = reply.effect == ACTION_SELL;
       talk->cardSlot = 0;
-      talk->prompt = SHOP_LIST;
-      return true;
+      return shop_script(game, talk->selling ? 69 : 80);
     }
     talk->prompt = READING;
     return show_page(game);
   }
-  if(talk->prompt == SHOP_LIST) {
-    if(cancel) return shop_script(game, 27);
-    if(!confirm && pressed) game->soundCue = CUE_MOVE;
-    talk->cardSlot = move_shop_cursor(talk->cardSlot, shop_cards(game)->count, pressed);
-    if(confirm) talk->prompt = SHOP_CONFIRM;
-    return true;
-  }
-  if(pressed & ((1u<<PAD_UP)|(1u<<PAD_DOWN))) talk->selection ^= 1;
-  if(!confirm && !cancel) return true;
-  bool yes = confirm && !talk->selection;
-  talk->selection = 0;
   if(talk->prompt == SHOP_MORE) {
-    if(!yes) return shop_script(game, 76);
+    if(pressed & ((1u<<PAD_UP)|(1u<<PAD_DOWN))) talk->selection ^= 1;
+    if(!confirm && !cancel) return true;
+    if(cancel || talk->selection) return shop_script(game, 76);
     if(talk->selling && state.balance == 999) return shop_script(game, 27);
     if(talk->cardSlot >= shop_cards(game)->count) talk->cardSlot = 0;
-    talk->prompt = SHOP_LIST;
+    return shop_script(game, talk->selling ? 69 : 80);
+  }
+  if(cancel) return shop_script(game, 27);
+  if(!confirm) {
+    if(pressed) game->soundCue = CUE_MOVE;
+    talk->cardSlot = move_shop_cursor(talk->cardSlot, shop_cards(game)->count, pressed);
     return true;
   }
-  if(!yes) {
-    talk->prompt = SHOP_LIST;
-    return true;
-  }
+  /* A commits the highlighted trade. The next question asks whether
+   * to keep shopping, after the balance has already changed. */
+  talk->shopCursorPhase = (game->frame/8)&1;
   TradeResult result = talk->selling ? sell_card(&state, &game->shop, talk->cardSlot)
                                      : buy_card(&state, &game->shop, talk->cardSlot);
   if(result == TRADE_INVALID) return false;
@@ -3180,6 +3176,14 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     if(controls.interact) game->soundCue = CUE_CONFIRM;
     if(game->talk.prompt == READING) {
       if(!controls.interact) return true;
+      if(talk->service == CARD_SHOP) {
+        /* Failed purchases restart the greeting. A refused sale
+         * returns to the same card in the player's inventory. */
+        switch(talk->cursor.script) {
+          case NO_CARD_SPACE: case NOT_ENOUGH_CREDITS: return shop_script(game,27);
+          case PROTECTED_CARD: return shop_script(game,69);
+        }
+      }
       if(!show_page(game)) return false;
       if(!talk->visible && game->event.active && game->event.cursor.event == 75)
         return step_field_event(game);

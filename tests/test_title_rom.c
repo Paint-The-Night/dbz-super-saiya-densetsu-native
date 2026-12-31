@@ -599,11 +599,82 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
   snes_free(snes);
 }
 
+/* Match settled windows, including the cursor phase. The portable
+ * shop still advances whole messages on input. The cartridge needs
+ * extra frames to print each message and upload the card graphics. */
+typedef enum { BUY_ITEM, SELL_ITEM, SELL_RADAR, BAG_FULL, LOW_CREDIT } ShopRoute;
+
+static void compare_shop(const uint8_t *rom, size_t size, ShopRoute route) {
+  bool selling = route == SELL_ITEM || route == SELL_RADAR;
+  bool refused = route == BAG_FULL || route == LOW_CREDIT;
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  Arrival door;
+  CHECK(start_field_game(&game) && building_return(&door,7));
+  game.field.player.position = door.position;
+  game.field.player.facing = FACE_UP;
+  game.field.camera.position = (WorldPoint){door.position.x-128,door.position.y-120};
+  game.balance = route == LOW_CREDIT ? 0 : 40;
+  if(route == BAG_FULL) game.inventory.count = SUPPORT_CAPACITY;
+  if(selling) {
+    game.inventory.count = 2;
+    for(unsigned i = 0; i < 2; i++)
+      game.inventory.cards[i] = (SupportCard){i,support_attributes[i]};
+    if(route == SELL_RADAR) game.inventory.cards[1] = (SupportCard){CARD_DRAGON_RADAR,CARD_PROTECTED};
+  }
+  unsigned credits = game.balance;
+  CHECK(save_field(&game,&battery,2));
+  Snes *snes = snes_init();
+  CHECK(snes && snes_loadRom(snes,rom,size));
+  CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  CHECK(step_field_game(&game,confirm) && game.building == 7);
+  for(unsigned i = 0; i < 78; i++) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}));
+  CHECK(step_field_game(&game,confirm) && game.talk.prompt == SHOP_TRADE);
+  if(selling) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_DOWN}));
+  SupportInventory before = game.inventory;
+  unsigned last = selling ? 2116 : refused ? 2196 : 2295;
+  for(unsigned frame = 0; frame <= last; frame++) {
+    unsigned buttons = 0;
+    if(frame <= 1650) buttons = training_buttons(frame,GOKU_TRAINING);
+    else if(selling && frame == 1780) buttons = 32;
+    else if(frame == 1900) buttons = 128;
+    else if(frame == 1700 || frame == 1810 || frame == 1950 || frame == 2050 ||
+            (!refused && frame == 2140) || frame == 2240) buttons = 256;
+    for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
+    snes_runFrame(snes);
+    int16_t samples[534*2];
+    snes_setSamples(snes,samples,533);
+    if(frame == 1940) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_RIGHT}));
+    else if(frame == 1880 || frame == 2036 || frame == (refused ? 2196u : 2116u) ||
+            frame == 2215 || frame == 2295)
+      CHECK(step_field_game(&game,confirm));
+    else if(frame != 1796) continue;
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+  }
+  if(refused || route == SELL_RADAR) {
+    CHECK(game.balance == credits && !memcmp(&before,&game.inventory,sizeof before));
+    CHECK(game.talk.prompt == (selling ? SHOP_LIST : SHOP_TRADE));
+  } else {
+    CHECK(game.balance == (selling ? 46 : 34) && game.inventory.count == 1);
+    CHECK(game.inventory.cards[0].type == (selling ? 0 : 1));
+  }
+  snes_free(snes);
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3 && !strcmp(argv[2],"--shop")) {
+    for(ShopRoute route = BUY_ITEM; route <= LOW_CREDIT; route++) compare_shop(rom,size,route);
+    free(rom);
+    puts("Matched 27 card shop screens through trades, repeat offers and refusals.");
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--ki")) {
     compare_training(rom,size,FIRST_MATCH);
     compare_training(rom,size,GOKU_TRAINING);
