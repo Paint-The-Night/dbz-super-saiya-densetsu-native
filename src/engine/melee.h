@@ -6,6 +6,19 @@
 #include "landing.h"
 #include "sprites.h"
 
+/* Great Apes use a separate scrolling layer in place of a fighter pose. */
+typedef struct {
+  int x, y;
+  unsigned travelFrames;
+  bool mirrored, gohan, defender, visible, entering;
+} GreatApe;
+
+GreatApe great_ape_layer(unsigned fighter, bool rightSide, bool defender, bool reverse);
+void place_great_ape(GreatApe *ape, int x, int y);
+void enter_great_ape(GreatApe *ape, int y);
+bool move_great_ape(GreatApe *ape, bool retreat, uint8_t speed, uint8_t distance, uint8_t tempo);
+bool lower_great_ape(GreatApe *ape, unsigned stop, unsigned frame);
+
 enum { DIAGONAL_TILES = 28, BEAM_TILES = 246, PROJECTILE_TILES = 157 };
 enum { BURST_TILES = 238, RADIAL_TILES = 374, SMOKE_TILES = 136 };
 extern const uint16_t burst_colors[2][4], smoke_colors[8], smoke_glow[8];

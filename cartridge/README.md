@@ -501,6 +501,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:C98F–CA0F | 02C98F–02CA0F | 129 | training.s, start an action and clear effects |
 | $05:CA10–CAF9 | 02CA10–02CAF9 | 234 | training.s, update actors, select attacker or defender scripts and dispatch commands |
 | $05:CC04–CC91 | 02CC04–02CC91 | 142 | training.s, set flags, check Ki, count presses and trigger aura changes |
+| $05:CC92–CF07 | 02CC92–02CF07 | 630 | ape.s, load, place, move and release large battle sprites, save and restore effects |
 | $05:D118–D1D5 | 02D118–02D1D5 | 190 | reactions.s, level messages, Ki gain and cost calculations |
 | $05:D1D6–D1E0 | 02D1D6–02D1E0 | 11 | reactions.s, wait for the battle message to finish |
 | $05:D28D–D305 | 02D28D–02D305 | 121 | ginyu.s, exchange combatants during Body Change |

@@ -22,6 +22,9 @@
 static uint8_t *rom, ram[0x5300];
 static BattleCheck check;
 static Battery cartridge;
+/* The original movement code uses the signed Mode 7 multiplier. */
+static uint16_t mode7Factor;
+static uint32_t mode7Product;
 static unsigned dividend, quotient, factor, product, entry, type, first, second;
 #define CHECK(expr) do { if(!(expr)) { \
   fprintf(stderr, "entry %06x type %u seeds %u/%u line %d: %s\n", \
@@ -34,6 +37,7 @@ static uint8_t read_byte(void *bus, uint32_t address) {
   if(entry == 0x019430 && address >= 0x7e3800 && address < 0x7e3920) return ram[offset];
   if(offset < 8192 || (address >= 0x7e2800 && address < 0x7e2bf0) ||
      (address >= 0x7e4c00 && address <= 0x7e4e20)) return ram[offset];
+  if(offset >= 0x2134 && offset <= 0x2136) return mode7Product >> (8*(offset-0x2134));
   if(offset == 0x4214) return quotient;
   if(offset == 0x4215) return quotient >> 8;
   if(offset == 0x4216) return product;
@@ -68,6 +72,8 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
   else if(address >= 0x7e4000 && address < 0x7e5300) ram[address & 65535] = value;
   else if(address < 8192) ram[address] = value;
   else if(address == 0x2132 && entry == 0x03f612) CHECK(value == 0xe0);
+  else if(address == 0x211b) mode7Factor = (mode7Factor>>8) | (value<<8);
+  else if(address == 0x211c) mode7Product = (int16_t)mode7Factor * (int8_t)value;
   else if(address == 0x4202) factor = value;
   else if(address == 0x4203) product = factor * value;
   else if(address == 0x4204) dividend = value;
@@ -2985,6 +2991,82 @@ static void check_held_pose(unsigned action, unsigned actor, unsigned cursor,
   }
 }
 
+static void check_ape_travel(GreatApe *ape, unsigned target, unsigned cursor,
+                             bool retreat, unsigned distance, unsigned tempo) {
+  ram[0x14c8] = tempo;
+  for(unsigned frame = 1; frame <= 120; frame++) {
+    unsigned next = actor_command(0x20,target,cursor);
+    bool finished = move_great_ape(ape,retreat,64,distance,tempo);
+    CHECK(next == cursor+(finished ? 4 : 0));
+    CHECK(ape->x == (int16_t)(ram[0x150b]+256*ram[0x150c]));
+    CHECK(ape->travelFrames == ram[0x1512]);
+    if(finished) return;
+  }
+  CHECK(false);
+}
+
+/* $1E:92BB is the Great Ape target branch of action $20. Follow both
+ * sides through the approach and the recoil after a hit. */
+static void test_ape_layer(void) {
+  const unsigned branch = 0x92bb-0x918c;
+  const unsigned tempos[] = {16,21,24,32};
+  for(unsigned side = 0; side < 2; side++)
+    for(unsigned gohan = 0; gohan < 2; gohan++)
+      for(unsigned i = 0; i < sizeof tempos/sizeof tempos[0]; i++) {
+        memset(ram,0,sizeof ram);
+        ram[0x14c2] = side;
+        unsigned target = side ? 0x1400 : 0x1440;
+        unsigned id = gohan ? F_GOHAN16 : F_VEGETA17;
+        ram[target+1] = id;
+        GreatApe ape = great_ape_layer(id,!side,true,false);
+        CHECK(actor_command(0x20,target,branch+12) == branch+16);
+        CHECK(ram[0x1507] == 1 && ram[0x1508] == 2*ape.gohan);
+        CHECK(ram[0x150f] == 64*ape.mirrored && ram[0x1510] == ape.defender);
+        CHECK(actor_command(0x20,target,branch+16) == branch+21);
+        enter_great_ape(&ape,16);
+        CHECK(ram[0x150d] == ape.y && ram[0x150c] == 0x81);
+        CHECK(actor_command(0x20,target,branch+21) == branch+21);
+        ram[0x1507] = 5; /* Sprite upload complete. */
+        CHECK(actor_command(0x20,target,branch+21) == branch+23);
+        check_ape_travel(&ape,target,branch+27,false,160,tempos[i]);
+        CHECK(actor_command(0x20,target,branch+58) == branch+63);
+        place_great_ape(&ape,0,24);
+        CHECK(ram[0x150d] == ape.y);
+        check_ape_travel(&ape,target,branch+63,true,24,tempos[i]);
+      }
+}
+
+static void test_ape_exit(void) {
+  /* The first two reactions share the target slot. The last one
+   * removes the attacker as soon as the beam leaves the screen. */
+  static const struct {
+    unsigned action, cursor, stop;
+    bool attacker;
+  } exits[] = {
+    {0x6b,0xb96a-0xb8c8,0,false},
+    {0x22,0x97cd-0x95b0,32,false},
+    {0x21,0x93e2-0x933b,1,true}
+  };
+  for(unsigned i = 0; i < sizeof exits/sizeof exits[0]; i++) {
+    memset(ram,0,sizeof ram);
+    unsigned actor = exits[i].attacker ? 0x1400 : 0x1440;
+    unsigned cursor = exits[i].cursor;
+    GreatApe ape = great_ape_layer(F_GOHAN16,!exits[i].attacker,!exits[i].attacker,false);
+    ram[0x1507] = 5;
+    ram[0x1560] = 1;
+    unsigned duration = exits[i].stop ? exits[i].stop : 148;
+    for(unsigned frame = 0; frame < duration; frame++) {
+      ram[0x4f] = frame;
+      unsigned next = actor_command(exits[i].action,actor,cursor);
+      bool done = lower_great_ape(&ape,exits[i].stop,frame);
+      CHECK(done == (frame+1 == duration) && next == cursor+(done ? 3 : 0));
+      CHECK(ape.x == (int16_t)(ram[0x150b]+256*ram[0x150c]));
+      CHECK(ape.y == ram[0x150d]);
+      CHECK(ape.visible == (ram[0x1507] != 0) && ape.visible == ram[0x1560]);
+    }
+  }
+}
+
 static void test_double_pass(void) {
   for(unsigned side = 0; side < 2; side++) {
     memset(ram,0,sizeof ram);
@@ -5436,6 +5518,8 @@ int main(int argc, char **argv) {
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets));
   test_power_cards();
+  test_ape_layer();
+  test_ape_exit();
   test_double_pass();
   test_story_actor_commands();
   test_form_changes();

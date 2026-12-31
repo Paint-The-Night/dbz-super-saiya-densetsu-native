@@ -3919,8 +3919,18 @@ also cover cancellation, duplicate cards, victory and escape.
 
 The player uses the Great Ape portrait and a BP panel for the change.
 The Rev 1 sprite directory points the transformed sheet at Gohan’s
-ordinary poses. The player still shows those poses during melee.
-Any additional transformation graphics or timing remain unverified.
+ordinary poses. Large sprites have their own placement and movement
+commands at $05:CC92–CF07. The player still needs the large sprite
+graphics and their integration into combat.
+
+The C motion functions in `melee.c` treat $8100 as a request to enter
+from the edge of the next move. At normal tempo 24, speed 64 moves
+six pixels per update. At tempo 21 the step is 5¼ pixels. The layer
+moves five pixels each time, but the distance check retains the
+quarter pixel. The battle test compares each step of action $20’s
+advance and recoil against the original dispatcher for Gohan and
+Vegeta on both sides at four tempos. It also checks the swaying
+exit in $6B, the partial descent in $22 and immediate removal in $21.
 
 ### Vegeta’s card
 

@@ -576,6 +576,57 @@ bool can_draw_melee(const MeleeScene *scene) {
          supports_poses(target,path,false,pursuit_dodge(scene->move),false);
 }
 
+/* $05:CE8B. Action $3A reverses the usual facing. The layer scrolls
+ * under the camera, so its horizontal offset decreases on a right-side
+ * fighter's advance. */
+GreatApe great_ape_layer(unsigned fighter, bool rightSide, bool defender, bool reverse) {
+  return (GreatApe){.mirrored=rightSide == reverse, .gohan=base_identity(fighter) == F_GOHAN,
+                    .defender=defender, .visible=true};
+}
+
+void place_great_ape(GreatApe *ape, int x, int y) {
+  ape->x = x;
+  ape->y = y;
+  ape->visible = true;
+  ape->entering = false;
+}
+
+/* $8100 in a placement script defers the choice of edge until the
+ * next movement command specifies advance or retreat. */
+void enter_great_ape(GreatApe *ape, int y) {
+  place_great_ape(ape,0,y);
+  ape->entering = true;
+}
+
+bool move_great_ape(GreatApe *ape, bool retreat, uint8_t speed, uint8_t distance, uint8_t tempo) {
+  int direction = ape->mirrored != retreat ? 1 : -1;
+  if(ape->entering) {
+    ape->x = -192*direction;
+    ape->travelFrames = 0;
+    ape->entering = false;
+  }
+  /* $05:CD38 drops the fractional pixels on every step, but keeps
+   * them when checking how much of the scripted distance has elapsed. */
+  unsigned stride = speed*tempo;
+  ape->x += direction*(int)(stride/256);
+  ape->travelFrames++;
+  if(ape->travelFrames*stride < 256u*distance) return false;
+  ape->travelFrames = 0;
+  return true;
+}
+
+bool lower_great_ape(GreatApe *ape, unsigned stop, unsigned frame) {
+  /* Zero requests the full swaying exit. Intermediate stops such as
+   * row 32 leave the sprite available for the next pass. */
+  if(!stop) {
+    stop = 148;
+    ape->x += frame%4 < 2 ? -2 : 2;
+  }
+  if(++ape->y < (int)stop) return false;
+  if(stop == 1 || stop == 148) ape->visible = false;
+  return true;
+}
+
 /* $05:C1EE. Recoome and Burter skip the entrance fade. A pending
  * pose upload consumes a tick but leaves the transfer buffer alone. */
 bool tick_fighter_fade(FighterFade *fade, unsigned opponentSheet, uint8_t *mask) {
