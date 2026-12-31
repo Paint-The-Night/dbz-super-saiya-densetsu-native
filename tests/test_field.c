@@ -3395,7 +3395,45 @@ static void test_cave_trap(void) {
   }
 }
 
+static void test_full_capsule(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls idle = {.direction=FACE_NONE}, confirm = {.direction=FACE_NONE,.interact=true};
+  for(unsigned replace = 0; replace < 2; replace++) {
+    CHECK(start_field_game(&game));
+    CHECK(select_field_appearance(&game.look,2,-1,NULL,false));
+    CHECK(load_saved_map(&game,(Arrival){2,{344,616},FACE_UP}));
+    for(unsigned i = 0; i < SUPPORT_CAPACITY; i++)
+      CHECK(give_support_card(&game.inventory,support_attributes,
+                              i ? HP_50_CARD : CARD_DRAGON_RADAR,0) == SUPPORT_ADDED);
+    SupportInventory before = game.inventory;
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.menu=true}));
+    for(unsigned i = 0; i < 30; i++) CHECK(step_field_game(&game,idle));
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_DOWN}));
+    CHECK(step_field_game(&game,confirm) && game.talk.search.active);
+    for(unsigned i = 0; i < 120; i++) CHECK(step_field_game(&game,idle));
+    CHECK(render_field_game(&game,screen) && game.talk.searched->kind == 16);
+    CHECK(step_field_game(&game,confirm));
+    for(unsigned i = 0; i < 8; i++) CHECK(step_field_game(&game,idle));
+    CHECK(!game.fieldMenu && !game.talk.search.active && game.talk.visible);
+    CHECK(game.talk.prompt == REPLACE_CARD && render_field_game(&game,screen));
+    CHECK(!memcmp(&game.inventory,&before,sizeof before));
+    if(replace) {
+      CHECK(step_field_game(&game,confirm) && game.talk.visible);
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_RIGHT}));
+      CHECK(step_field_game(&game,confirm));
+      CHECK(game.inventory.count == SUPPORT_CAPACITY && game.inventory.cards[0].type == CARD_DRAGON_RADAR);
+      CHECK(game.inventory.cards[SUPPORT_CAPACITY-1].type == REDRAW_CARD);
+    } else {
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.leave=true}));
+      CHECK(!memcmp(&game.inventory,&before,sizeof before));
+    }
+    CHECK(!game.talk.visible);
+  }
+}
+
 static void test_cave_player(void) {
+  test_full_capsule();
   static FieldGame game;
   static FieldScreen screen;
   CHECK(start_field_game(&game));

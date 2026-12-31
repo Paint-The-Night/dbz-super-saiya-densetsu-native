@@ -229,8 +229,13 @@ At the title, choose Continue if you have a save.
 
 Two openings northwest of the shop lead into the same cave. Land and
 walk up from (856, 880) or down from (800, 784). To return, reverse
-direction through the passage. Face a chest and press Z to search.
-The game tracks which chests you have opened. If the bag is full, select
+direction through the passage. For the Oolong (Redraw) card, stand at
+(344, 616) facing up. Press M, wait for the cursor, press Down to
+select Search, then Z. Tap Z to speed up the text and press it again
+at the arrow to collect the card. Search again to see the empty capsule
+message. Pressing Z directly on the map skips the menu animation.
+
+If the bag is full, the C player uses a shorter prompt. Select
 an unprotected card and press Z to discard it, or X to decline the gift.
 At (692, 736), face up and search. Accepting triggers a one-time trap
 that deals 10 to 50 damage to each starting hero. Declining leaves it armed.

@@ -1404,6 +1404,15 @@ static bool talk_nearby(FieldGame *game, FieldAction action) {
       talk->inserts[5] = game->cardNames.names[state.offer & 255];
     if(state.quantity)
       talk->inserts[2] = (TextSpan){talk->digits,training_digits(talk->digits, state.quantity)};
+    /* The field menu keeps the portraits and shaded map until the
+     * search message closes. Direct interaction skips the transition. */
+    if(action == SEARCH_ONLY && game->fieldMenu && state.searched &&
+       ((script == 56 && state.searched->kind == 15) || (script == 6 && state.searched->kind == 16))) {
+      talk->search.active = talk->visible = true;
+      talk->search.opening = script == 56;
+      talk->search.fast = UINT32_MAX;
+      return talk->search.opening || show_page(game);
+    }
     return show_page(game);
   }
   if(action != TALK_ONLY && !p->flying && (game->building < 0 || game->building == 40 || game->building == 59)) {
@@ -2646,6 +2655,43 @@ FieldCommandMenu field_command_menu(const FieldGame *game) {
   return (FieldCommandMenu){WALK_WINDOW,WALK_LABELS,5};
 }
 
+/* Separate the flag written by the search from the action that opens
+ * the capsule and the later inventory update after confirmation. */
+static bool step_search_message(FieldGame *game, bool confirm) {
+  ConversationView *talk = &game->talk;
+  command_clock(game,COMMAND_CURSOR);
+  if(!game->mapCycle && game->building < 0) game->tick++;
+  unsigned age = ++talk->search.age;
+  if(talk->search.opening && age == SEARCH_OPEN) return show_page(game);
+  if(talk->search.acknowledged) {
+    unsigned elapsed = ++talk->search.closeAge;
+    if(elapsed == SEARCH_ACCEPT && !show_page(game)) return false;
+    if(talk->prompt == REPLACE_CARD) {
+      talk->search.active = talk->search.acknowledged = false;
+      close_field_menu(game);
+    } else if(elapsed == SEARCH_CLOSE+(talk->search.opening ? 1u : 0u)) {
+      talk->search.active = false;
+      close_field_menu(game);
+      game->commandClosing = true;
+    }
+    return true;
+  }
+  if(!confirm) return true;
+  unsigned first = SEARCH_TEXT+(talk->search.opening ? SEARCH_OPEN : 0);
+  if(age < first) return true;
+  TextPage page = {0};
+  unsigned ticks = print_text_speed(&page,talk->message,talk->inserts,age-first,
+                                    talk->search.fast,game->messageSpeed);
+  if(!ticks) return false;
+  if(age-first < ticks) {
+    if(talk->search.fast == UINT32_MAX) talk->search.fast = age-first;
+  } else {
+    talk->search.acknowledged = true;
+    game->soundCue = CUE_CONFIRM;
+  }
+  return true;
+}
+
 static bool field_commands(FieldGame *game, const FieldControls *key) {
   FieldBattle *b = &game->battle;
   BattlePrompt *p = &b->prompt;
@@ -2733,6 +2779,11 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
           p->age--;
           game->talk.commandHold = 11;
         } else close_field_menu(game);
+        return true;
+      }
+      if(search && p->age > COMMAND_CURSOR) {
+        if(!talk_nearby(game,SEARCH_ONLY)) return false;
+        if(!game->talk.search.active) close_field_menu(game);
         return true;
       }
       close_field_menu(game);
@@ -2900,6 +2951,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->bag.closingTicks) game->bag.closingTicks--;
   game->bag.target.closing = false;
   bool afterCancel = game->commandClosing;
+  if(afterCancel) game->talk.search.acknowledged = false;
   game->commandClosing = false;
   game->soundCue = CUE_SILENT;
   game->saveRequest = 0;
@@ -3024,6 +3076,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))
     game->tick++;
+  if(game->talk.search.active) return step_search_message(game,controls.interact);
   if(game->talk.visible) {
     ConversationView *talk = &game->talk;
     if(talk->service == TRAINING_HOUSE && talk->prompt != TRAIN_EXERCISE) {

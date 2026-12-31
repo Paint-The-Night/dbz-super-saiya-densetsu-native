@@ -4163,8 +4163,27 @@ The standalone route checks exits on foot after movement. The tests
 place the player on each approach and walk into map 2 and back using
 directional input. They reposition the player beside the chests to
 check the three rewards and revisit them after reloading the map.
-The full bag prompt is provisional. The search at (692, 720) runs
-event 74. Ground encounters in the cave use the cave backdrop.
+The search at (692, 720) runs event 74. Ground encounters in the cave
+use the cave backdrop.
+
+The menu route for the Oolong capsule starts with Continue on map 2
+at (344, 620). Walk north four pixels and select Search. Script 56 sets
+the story bit on selection. The object changes from kind 15 to 16 nine
+frames later, and the displayed sprite catches up two frames after that.
+Text starts on frame 19. Confirming the message adds the card eight
+frames later. Searching the open capsule runs script 6 and starts text
+on frame 10 without granting another card.
+
+The title replay compares 1,258 consecutive frames twice, with and
+without extra confirms during printing. It checks pixels, the story
+flag byte, object kind, inventory count and the card type and attributes.
+The first shaded scanline is based on observations beside the closed
+and open capsule. Other positions may have different timing.
+
+With a full bag the original shows a warning and asks whether to use
+or discard a card. The portable player still goes straight to replacement.
+C tests cover cancellation, protected cards and replacement at capacity.
+The frame comparisons above use a bag with space.
 
 Exit tables are selected before the story-dependent map variant. The
 five opening shapes and the first-match rule are in `src/engine/world.c`.

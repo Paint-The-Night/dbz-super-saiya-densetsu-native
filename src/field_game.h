@@ -32,6 +32,8 @@ enum {
   SAVE_MAP_BLACK = 79,
   SAVE_EXIT_FRAMES = 17,
   COMMAND_DIM = 18, COMMAND_WINDOW = 21, COMMAND_PORTRAITS = 22, COMMAND_CURSOR = 28,
+  SEARCH_WINDOW = 2, SEARCH_OPEN = 9, SEARCH_SPRITE = 11, SEARCH_TEXT = 10,
+  SEARCH_ACCEPT = 8, SEARCH_CLOSE = 10,
   FLIGHT_MENU_START = 1, FLIGHT_MENU_SPRITE = 3
 };
 enum { FIELD_WIDTH = 256, FIELD_HEIGHT = 240 };
@@ -62,6 +64,10 @@ typedef struct {
   CardOffer rescue;
   KiExercise exercise;
   unsigned trainerAge, commandHold;
+  struct {
+    bool active, opening, acknowledged;
+    unsigned age, fast, closeAge;
+  } search;
   unsigned kiAge, kiFast, kiClear, kiStart, kiBlink;
   VictoryPage kiMessage;
   bool kiLoading;

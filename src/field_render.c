@@ -1635,6 +1635,24 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
     if(!stats_portrait(screen,&party,0,2,2)) return false;
     if(party.heroes[1].active && !stats_portrait(screen,&party,1,26,2)) return false;
   }
+  if(game->talk.search.active && game->talk.search.age >= SEARCH_WINDOW) {
+    ConversationView view = game->talk;
+    view.page = (TextPage){0};
+    if(!draw_window(&view.page,2,21,28,8,false)) return false;
+    unsigned first = SEARCH_TEXT+(view.search.opening ? SEARCH_OPEN : 0);
+    if(!view.search.acknowledged && view.search.age >= first) {
+      unsigned tick = view.search.age-first;
+      unsigned duration = print_text_speed(&view.page,view.message,view.inserts,tick,
+                                           view.search.fast,game->messageSpeed);
+      if(!duration) return false;
+      unsigned clock = field_art_frame(game);
+      if(tick >= duration+clock%8 && view.page.promptRow < TEXT_ROWS &&
+         view.page.promptColumn < TEXT_COLUMNS)
+        view.page.tiles[view.page.promptRow][view.page.promptColumn] = 0x2929+((clock/8)&1);
+    }
+    paint_page(game,screen,&view);
+    return true;
+  }
   if(game->bag.redraw == DROP_CARD && !game->inventory.count) {
     /* The last discard clears all windows before restoring Talk or Land. */
     unsigned type = game->bag.beforeDrop.cards[0].type;
@@ -1650,7 +1668,8 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   if(changing) {
     if(!draw_menu_cursor(&page,root.window,game->field.player.flying ? 0 : 2,false)) return false;
   } else if(rootMenu) {
-    if(!p->delay && p->age >= COMMAND_CURSOR && !draw_menu_cursor(&page,root.window,p->cursor,blink)) return false;
+    if(!p->delay && p->age >= COMMAND_CURSOR &&
+       !draw_menu_cursor(&page,root.window,p->cursor,blink && !game->talk.search.active)) return false;
   } else {
     if(!draw_menu_cursor(&page,root.window,root.rows-1,false)) return false;
     bool slots = p->step == CHOOSE_SAVE_SLOT || p->step == SAVE_COMPLETE;
@@ -1856,6 +1875,23 @@ static bool render_arrival(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+/* Opening the cave menu after drawing the lid of an opened capsule
+ * pushes the color change down a few lines. These are measured scanlines,
+ * as for the outdoor menu and the training house. */
+static unsigned menu_dim_line(const FieldGame *game) {
+  if(game->field.player.flying) return 80;
+  if(game->building == 8) return 56;
+  if(game->objects.map != 2) return 69;
+  InteractionQuery query = {.map=2,.position=game->field.player.position,
+                            .facing=game->field.player.facing};
+  unsigned slot = find_search_object(&query,game->objects.objects);
+  if(slot < WORLD_SLOTS) {
+    if(game->objects.objects[slot].kind == 15) return 70;
+    if(game->objects.objects[slot].kind == 16) return 73;
+  }
+  return 71;
+}
+
 static void shade_command_map(const FieldGame *game, FieldScreen screen) {
   /* The field menu subtracts 12 from each five-bit background channel.
    * The first and last updates occur partway through a scanline pass. */
@@ -1868,13 +1904,13 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
   color_pixel(backdrop,game->background.colors[0][0]);
   if(trainer || inventory || (commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
     bool air = game->field.player.flying;
-    unsigned first = 0;
-    if(commands && commandAge == COMMAND_DIM) {
-      first = air ? 80 : 69;
-      if(game->building == 8) first = 56;
-      else if(game->objects.map == 2) first = 71;
+    unsigned first = commands && commandAge == COMMAND_DIM ? menu_dim_line(game) : 0;
+    unsigned end = FIELD_HEIGHT;
+    if(!commands && !inventory && !trainer) {
+      if(game->commandClosing)
+        end = game->bag.target.closing || game->talk.search.acknowledged ? 44 : 40;
+      else end = air ? 53 : 43;
     }
-    unsigned end = commands || inventory || trainer ? FIELD_HEIGHT : game->commandClosing ? (game->bag.target.closing ? 44 : 40) : (air ? 53 : 43);
     for(unsigned y = first; y < end; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++) {
         if(game->building == 8 && !memcmp(screen[y][x],backdrop,sizeof backdrop)) continue;
@@ -2179,7 +2215,16 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   /* In caves a capsule can still be visible with its anchor offscreen.
    * Outdoor maps reject the entire pose before drawing its parts. */
   WorldView view = {.camera=camera,.clipParts=interior_map(game->objects.map),.bottom=FIELD_HEIGHT};
-  if(!draw_field_objects(&frame,&game->actors,&game->objects,view,animationTick)) return false;
+  const FieldObjects *objects = &game->objects;
+  FieldObjects previous;
+  if(game->talk.search.active && game->talk.search.opening &&
+     game->talk.search.age >= SEARCH_OPEN && game->talk.search.age < SEARCH_SPRITE) {
+    /* The sprite list displayed by the PPU trails the map update. */
+    previous = *objects;
+    previous.objects[game->talk.searched-objects->objects].kind = 15;
+    objects = &previous;
+  }
+  if(!draw_field_objects(&frame,&game->actors,objects,view,animationTick)) return false;
   if(cruising || game->building == 8 || game->returnFromSave || game->returnFromTraining || game->mapCycle) {
     /* Object Y denotes the line before the first row of sprite pixels. */
     for(unsigned i = 0; i < frame.count; i++) frame.sprites[i].y++;
