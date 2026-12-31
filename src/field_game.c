@@ -257,6 +257,14 @@ static bool layout_page(FieldGame *game) {
       case 66: talk->prompt = TRAIN_CONFIRM; break;
     }
   }
+  if(talk->cursor.script == 291 && status == TEXT_PROMPT) {
+    DialogueCue cue;
+    ActionResult result;
+    DialogueState state = {.heroes=game->battle.party.heroes};
+    if(!advance_dialogue(&cue,&result,&talk->cursor,&state) ||
+       result.effect != ACTION_CHOICE || talk->cursor.choice.action != CONFIRM_HEALING) return false;
+    talk->prompt = ROBOT_OFFER;
+  }
   if(game->building == 7 && status == TEXT_PROMPT) {
     if(talk->cursor.script == 27) {
       DialogueCue cue;
@@ -535,6 +543,10 @@ static bool step_field_event(FieldGame *game) {
   FieldEvent *event = &game->event;
   ConversationView *talk = &game->talk;
   FieldBattle *battle = &game->battle;
+  if(event->recoveryFrames) {
+    event->recoveryFrames--;
+    return true;
+  }
   if(game->chapter.active) {
     /* After the conversation outside, carry Goku through the ship. */
     if(game->chapter.directScene == 17 && talk->cursor.script == 163 && game->tick < 136) {
@@ -1435,6 +1447,20 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
       game->soundCue = talk->rescue.sound;
       talk->visible = !talk->rescue.accepted;
       return true;
+    case ROBOT_OFFER: {
+      DialogueState recovery = {.heroes=party->heroes};
+      ActionResult reply = answer_dialogue(&talk->cursor,&recovery,pressed);
+      if(reply.effect == ACTION_CHOICE) {
+        talk->selection = talk->cursor.choice.row;
+        return true;
+      }
+      talk->prompt = READING;
+      if(reply.effect == ACTION_CONTINUE) return show_page(game);
+      if(reply.effect != ACTION_HEAL_FADE || !start_event(game,reply.event)) return false;
+      talk->visible = false;
+      game->event.recoveryFrames = ROBOT_RECOVERY_FRAMES;
+      return true;
+    }
     case GRAVITY_SELECT: {
       ActionResult reply = answer_dialogue(&talk->cursor, state, pressed);
       if(reply.effect == ACTION_CHOICE) {

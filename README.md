@@ -322,6 +322,10 @@ getting the six-star ball, return to your ship on Namek. Land near
 (336, 916) to face Dodoria. You cannot flee this fight. Victory
 switches the story to Goku.
 
+On either visit, Goku can recover HP and Ki for free on the lower deck.
+Stand just below the center console, face up and press Z. Choose the
+first answer to recover or the second to decline. X also declines.
+
 After the briefing, walk up the ladder and release Up as soon as you
 change decks. Walk down, then right to stand below the central machine.
 Walk up into its base. Advance the dialogue with Z, choose 10× to 100×
@@ -840,8 +844,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**768,737 bytes come from source**, including 335 bytes of bank fill.
-The build copies 279,839 bytes from
+**769,228 bytes come from source**, including 335 bytes of bank fill.
+The build copies 279,348 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

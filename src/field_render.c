@@ -581,9 +581,13 @@ void paint_page(const FieldGame *game, FieldScreen screen, const ConversationVie
   }
 }
 
-static bool paint_shop(const FieldGame *game, FieldScreen screen) {
+static bool paint_choice(const FieldGame *game, FieldScreen screen) {
   ConversationView view = game->talk;
   TextPage *page = &view.page;
+  if(view.prompt == ROBOT_OFFER) {
+    /* $01:D99F uses offset $0664, with a two-row stride. */
+    page->tiles[25+2*view.cursor.choice.row][18] = 0x2927+((game->frame/8)&1);
+  }
   if(view.prompt == SHOP_TRADE || view.prompt == SHOP_MORE) {
     unsigned row = view.prompt == SHOP_TRADE ? view.cursor.choice.row : view.selection;
     unsigned x = view.prompt == SHOP_TRADE ? 24 : 21;
@@ -1925,6 +1929,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   unsigned age = game->returnFrame ? game->returnFrame-1-MAP_RELOAD_FRAMES : 0;
   unsigned brightness = game->returnFrame && age < MAP_FADE_FRAMES ? age+1 : 15;
   if(entering) brightness = MAP_FADE_FRAMES-arrival->tick;
+  if(game->event.recoveryFrames)
+    brightness = recovery_brightness(ROBOT_RECOVERY_FRAMES-game->event.recoveryFrames);
   WorldPoint camera = game->field.camera.position;
   bool rescue = game->event.active && game->event.cursor.event == 22 &&
                 (game->talk.cursor.script == 346 || game->talk.cursor.script == 347);
@@ -1937,7 +1943,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
       terrain_scanline(&game->terrain.map,&game->background,start,FIELD_WIDTH,&screen[y][0][0]);
   }
   shade_command_map(game,screen);
-  if(game->returnFrame || entering) mosaic_background(screen,16-brightness);
+  if(game->returnFrame || entering || game->event.recoveryFrames) mosaic_background(screen,16-brightness);
   ActorFrame frame = {0};
   const PlayerMotion *p = &game->field.player;
   bool changing = game->field.animating && (!game->flightMenuAge || game->flightMenuAge >= FLIGHT_MENU_SPRITE);
@@ -2050,9 +2056,9 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
       bool locked = game->inventory.cards[slot].attributes & CARD_PROTECTED;
       print_line(&panel, 8, 20, GOLD, locked ? "PROTECTED CARD" : "Z DISCARD SELECTED CARD");
       paint_panel(screen, &panel, 8, 178, 240, 36);
-    } else if(game->building == 7) {
-      if(!paint_shop(game, screen)) return false;
-      draw_shop_status(game, screen);
+    } else if(game->building == 7 || game->talk.prompt == ROBOT_OFFER) {
+      if(!paint_choice(game, screen)) return false;
+      if(game->building == 7) draw_shop_status(game, screen);
     } else {
       if(game->talk.prompt != TRAIN_EXERCISE) paint_page(game, screen, &game->talk);
       if(game->talk.prompt != READING) draw_dialogue_menu(game, screen);

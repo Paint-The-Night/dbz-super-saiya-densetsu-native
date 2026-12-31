@@ -116,6 +116,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:CCC4–CDB4 | 00CCC4–00CDB4 | 241 | text.s, dispatch the printer by speed and handle confirmation |
 | $01:CE6D–D379 | 00CE6D–00D379 | 1,293 | text.s, print glyphs, expand variables and phrases, position portraits and update prompts |
 | $01:D37A–D5D0 | 00D37A–00D5D0 | 599 | text.s, script cues, window selection, 52 action addresses, actions 0–7 and Yes/No input |
+| $01:D6F1–D7B4 | 00D6F1–00D7B4 | 196 | text.s, party HP and Ki recovery, fade waits and flash colors |
+| $01:D98D–D9DF | 00D98D–00D9DF | 83 | text.s, ship recovery prompt and event 68 |
 | $01:DBDC–DC5F | 00DBDC–00DC5F | 132 | hand.s, support item dispatcher and 33 handler addresses |
 | $01:DC60–DD58 | 00DC60–00DD58 | 249 | recovery.s, HP recovery and low-HP stat changes |
 | $01:DD59–DE94 | 00DD59–00DE94 | 316 | recovery.s, consume card, resume field or battle, restore 50 or 25 HP and start full Ki recovery |
@@ -280,6 +282,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:EE74–EEE0 | 01EE74–01EEE0 | 109 | arrival.s, restore the party after Porunga and start event 53 |
 | $03:EEE2–EF18 | 01EEE2–01EF18 | 55 | arrival.s, restore marching order and start event 59 |
 | $03:EF1A–EF28 | 01EF1A–01EF28 | 15 | sparring.s, clear chapter flags |
+| $03:EF29–EFFC | 01EF29–01EFFC | 212 | arrival.s, save fallen allies, close their gaps and clear temporary teams |
 | $03:EFFD–F020 | 01EFFD–01F020 | 36 | arrival.s, clear field and enemy teams |
 | $03:F021–F04E | 01F021–01F04E | 46 | field_events.s, party lookup and training session reset |
 | $03:F04F–F06E | 01F04F–01F06E | 32 | Training sessions per story map |

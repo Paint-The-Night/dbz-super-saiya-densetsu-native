@@ -972,10 +972,10 @@ dispatch:
     and #$7f
     jsr $bf44
     .addr battleIntro,refresh,opening,retreat,offer,search,training,stake
-    .addr $d5d1,$d607,$d69a,$d6b1,$d6d5,$d6f1,$d764,$d7b5
+    .addr $d5d1,$d607,$d69a,$d6b1,$d6d5,healWithFade,healWithFlash,$d7b5
     .addr $d7c2,$d7cf,$d7e0,$d7ec,$d7f9,$d812,$d81b,$d845
     .addr $d84a,$d84f,$d8b1,$d8bf,$d8e8,$d90e,$d91f,$d92c
-    .addr $d94c,$d969,$d97e,$d981,$d982,$d98d,$d9e0,$d9e9
+    .addr $d94c,$d969,$d97e,$d981,$d982,robotOffer,$d9e0,$d9e9
     .addr $da0e,$da29,$da32,$da6c,$da7f,$da96,$db44,$db52
     .addr $db81,$db8a,$db9d,$dbd6
 battleIntro:
@@ -1115,4 +1115,137 @@ stake:
     jsl $0089ac
     rtl
 .assert * = $01d5d1, error, "dialogue actions length"
+
+; Actions 13 and 14 share the refill. The robot offer (37) uses
+; the same fade waits, then requests the completion dialogue.
+.segment "HEAL_ACTIONS"
+.org $01d6f1
+step = $072f
+delay = $0725
+healWithFade:
+    lda step
+    jsr $bf44
+    .addr darkenRoom, waitFade, waitDark, waitFade, endRecovery
+darkenRoom:
+    jsl healParty
+    lda #$a1
+    sta $0716
+    lda #$80
+    sta $0717
+    inc step
+    lda #64
+    sta delay
+    rtl
+healParty:
+    ldy #0
+@next:
+    lda $0b00,y
+    and #$c0
+    cmp #$c0
+    bne @skip
+    rep #$20
+    lda $0b0a,y
+    sta $0b03,y
+    lda $0b0c,y
+    sta $0b05,y
+@skip:
+    sep #$20
+    jsl $008af1
+    cpy #9*32
+    bcc @next
+    rtl
+waitFade:
+    lda $0716
+    bne :+
+    inc step
+:   rtl
+waitDark:
+    dec delay
+    bne :+
+    lda #$61
+    sta $0716
+    lda a:$25
+    sta a:$27
+    inc step
+:   rtl
+endRecovery:
+    stz step
+    stz delay
+    jmp .loword(continueText)
+
+healWithFlash:
+    lda step
+    jsr $bf44
+    .addr beginFlash, flash, endFlash
+beginFlash:
+    jsl healParty
+    lda #96
+    sta delay
+    inc step
+    lda #$22
+    sta $2131
+    rtl
+flash:
+    lda #0
+    xba
+    lda a:$4f
+    and #3
+    bne @tick
+    lda a:$4f
+    lsr
+    lsr
+    and #3
+    tax
+    lda #$e0
+    sta $2132
+    lda f:flashColors,x
+    sta $2132
+@tick:
+    dec delay
+    bne :+
+    inc step
+:   rtl
+flashColors:
+    .byte $3f,$5f,$7f,$9f
+endFlash:
+    lda #$e0
+    sta $2132
+    jmp .loword(endRecovery)
+.assert * = $01d7b5, error, "healing action length"
+
+.segment "ROBOT_OFFER"
+.org $01d98d
+robotOffer:
+    lda step
+    jsr $bf44
+    .addr askRobot, darkenRoom, waitFade, waitDark, waitFade, finishRobot
+askRobot:
+    ldx #$0664
+    jsl loadYesNo
+    lda a:$47
+    bpl @cancel
+    lda choice
+    beq @heal
+@decline:
+    stz choice
+    jsl $01b61e
+    jsl $01b72b
+    jsl $01b67a
+    jmp .loword(continueText)
+@cancel:
+    lda a:$48
+    bmi @decline
+    rtl
+@heal:
+    inc step
+    rtl
+finishRobot:
+    jsl finish
+    stz step
+    lda #68
+    sta $01d8
+    lda #$80
+    sta $1648
+    jmp .loword(finish)
+.assert * = $01d9e0, error, "robot offer length"
 .endscope

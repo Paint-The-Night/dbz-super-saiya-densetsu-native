@@ -1255,6 +1255,54 @@ static void grand_elder(FieldGame *game, bool metNail, bool krillinPresent) {
   CHECK(step_field_game(game, wait) && !game->event.active);
 }
 
+static void check_ship_robot(FieldGame *game) {
+  static FieldGame arrival;
+  static FieldScreen screen, black;
+  const FieldControls yes = {.direction=FACE_NONE,.interact=true};
+  const FieldControls cancel = {.direction=FACE_NONE,.leave=true};
+  const FieldControls down = {.direction=FACE_DOWN};
+  const FieldControls idle = {.direction=FACE_NONE};
+  arrival = *game;
+  Hero *goku = game->battle.party.heroes;
+  for(unsigned choice = 0; choice < 3; choice++) {
+    *game = arrival;
+    game->field.player.position = (WorldPoint){128,88};
+    game->field.player.facing = FACE_UP;
+    goku->hp = 6;
+    goku->ki = 0;
+    CHECK(step_field_game(game,yes) && game->talk.cursor.script == 291);
+    CHECK(game->talk.visible && game->talk.prompt == ROBOT_OFFER);
+    CHECK(render_field_game(game,screen));
+    if(choice == 1) {
+      CHECK(step_field_game(game,down) && game->talk.cursor.choice.row == 1);
+      CHECK(render_field_game(game,screen));
+    }
+    CHECK(step_field_game(game,choice == 2 ? cancel : yes));
+    if(choice) {
+      CHECK(!game->event.active && game->talk.visible && game->talk.prompt == READING);
+      CHECK(goku->hp == 6 && !goku->ki);
+      CHECK(step_field_game(game,yes) && !game->talk.visible);
+      continue;
+    }
+    CHECK(!game->talk.visible && game->event.active && game->event.cursor.event == 68);
+    CHECK(goku->hp == goku->maxHp && goku->ki == goku->maxKi);
+    for(unsigned frame = 1; frame <= ROBOT_RECOVERY_FRAMES; frame++) {
+      CHECK(step_field_game(game,down) && !game->talk.visible);
+      CHECK(game->field.player.position.y == 88);
+      if(frame == 1 || frame == 60 || frame == ROBOT_RECOVERY_FRAMES) {
+        CHECK(render_field_game(game,screen));
+        CHECK((memcmp(black,screen,sizeof screen) == 0) == (frame == 60));
+      }
+    }
+    CHECK(step_field_game(game,idle) && game->talk.visible && game->talk.cursor.script == 292);
+    for(unsigned tick = 0; tick < 8 && game->event.active; tick++)
+      CHECK(step_field_game(game,game->talk.visible ? yes : idle));
+    CHECK(!game->talk.visible && !game->event.active && game->building == 159);
+    CHECK(game->balance == arrival.balance && game->flags[16] == arrival.flags[16]);
+  }
+  *game = arrival;
+}
+
 static void face_zarbon(FieldGame *game) {
   static FieldScreen screen;
   const FieldControls up = {.direction=FACE_UP};
@@ -1326,6 +1374,7 @@ static void face_zarbon(FieldGame *game) {
   CHECK(game->building == 159 && game->flags[16] == 5 && (game->flags[0]&2));
   CHECK(game->battle.party.heroes[0].type == F_GOKU57 && game->battle.party.heroes[0].level == 24);
   CHECK(game->battle.party.saved[PATH_VEGETA].active);
+  check_ship_robot(game);
   for(unsigned i = 0; i < 9; i++) CHECK(step_field_game(game, up));
   CHECK(game->building == 158);
 }
@@ -2315,6 +2364,7 @@ static void return_to_ship(FieldGame *game, bool yamcha) {
   CHECK(fought && pages == 5 && !game->event.active);
   CHECK(game->objects.map == 62 && game->building == 159);
   CHECK(game->field.player.position.x == 76 && game->field.player.position.y == 112);
+  check_ship_robot(game);
   Hero hero = game->battle.party.heroes[0];
   CHECK(hero.type == F_GOKU57 && hero.level == 14 && !game->battle.party.heroes[1].active);
   const FieldControls up = {.direction=FACE_UP};

@@ -67,6 +67,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
       product = dividend%value;
       break;
     case 0x2115: break;
+    case 0x2100: CHECK(value == ram[0x29]); break;
     case 0x2116: tileAddress = value; break;
     case 0x2117: tileAddress += 256u*value; break;
     case 0x4300: case 0x4301: case 0x4302: case 0x4303:
@@ -3387,6 +3388,23 @@ static void test_training(void) {
   }
 }
 
+static void test_robot_fade(void) {
+  memset(ram,0,sizeof ram);
+  ram[0x29] = 15;
+  ram[0x47] = 128;
+  ram[0x4f] = 1;
+  ram[0x72e] = 128+CONFIRM_HEALING;
+  run(0x01d433);
+  CHECK(ram[0x72f] == 1);
+  for(unsigned frame = 1; frame <= ROBOT_RECOVERY_FRAMES; frame++) {
+    run(0x0083cc);
+    run(0x01d433);
+    CHECK(!ram[0x1d8] && ram[0x29] == recovery_brightness(frame));
+  }
+  run(0x01d433);
+  CHECK(ram[0x1d8] == 68 && !ram[0x72e]);
+}
+
 static void test_choices(void) {
   static const unsigned scripts[][2] = {{53,4},{29,6},{31,11},{227,28},{228,29},{267,31},{291,37}};
   for(unsigned i = 0; i < sizeof scripts / sizeof *scripts; i++) {
@@ -3951,6 +3969,7 @@ int main(int argc, char **argv) {
   test_story_commands();
   test_story_actions();
   test_story_cards();
+  test_robot_fade();
   test_choices();
   test_training();
   test_ki_party();

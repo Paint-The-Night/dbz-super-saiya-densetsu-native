@@ -157,6 +157,111 @@ restorePartyOrder:
     rtl
 .assert * = $03e514, error, "party order size changed"
 
+; $03:EF29. See remove_fallen_heroes. Piccolo sparring keeps the
+; original roster so that Gohan can continue training after defeat.
+.segment "FALLEN_HEROES"
+.org $03ef29
+.a8
+.i16
+removeFallen:
+    lda $1648
+    bpl @begin
+    lda $01d8
+    cmp #4
+    bne @begin
+    rtl
+@begin:
+    ldy #0
+@save:
+    lda $0b00,y
+    bpl @next
+    and #$40
+    bne @next
+    lda #0
+    sta $0b18,y
+    sta $0b19,y
+    sta $0b12,y
+    sta $0b13,y
+    jsl storeHero
+@next:
+    jsl $008af1
+    cpy #9*32
+    bcc @save
+    jsl clearSurvivors
+    stz $10
+    ldx #0
+    ldy #0
+@scan:
+    lda $0b00,x
+    bpl @keep
+    and #$40
+    bne @keep
+    inc $10
+    bra @advance
+@keep:
+    jsl copySurvivor
+    jsl $008af1
+@advance:
+    jsl $008afc
+    cpx #9*32
+    bcc @scan
+    lda $01bb
+    sec
+    sbc $10
+    sta $01bb
+    rep #$20
+    lda #9*32-1
+    ldy #$0b00
+    ldx #$4d00
+    mvn #$7e,#$00
+    sep #$20
+    lda #0
+    pha
+    plb
+    rtl
+
+copySurvivor:
+    phx
+    phy
+    rep #$20
+    tya
+    clc
+    adc #$4d00
+    tay
+    txa
+    clc
+    adc #$0b00
+    tax
+    lda #31
+    mvn #$00,#$7e
+    sep #$20
+    ply
+    plx
+    lda #0
+    pha
+    plb
+    rtl
+
+.macro clearRoster base
+    ldx #9*32-2
+    rep #$20
+    lda #0
+:   sta f:base,x
+    dex
+    dex
+    bpl :-
+    sep #$20
+    rtl
+.endmacro
+clearSurvivors:
+    clearRoster $7e4d00
+clearRosterBackup:
+    clearRoster $7e29a0
+clearDeparting:
+    clearRoster $7e3a00
+.delmacro clearRoster
+.assert * = $03effd, error, "fallen hero routine length"
+
 .segment "CLEAR_TEAMS"
 .org $03effd
 clearFieldTeam:

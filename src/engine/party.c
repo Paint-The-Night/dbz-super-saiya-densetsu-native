@@ -324,6 +324,23 @@ bool train_story_reserves(StoryBattleState *state, FieldParty *party, BattleRule
   return true;
 }
 
+/* $03:EF29. Empty slots survive in order, including a space left by
+ * a departing guest. A second casualty on the same path replaces the
+ * first in the reserve roster. */
+unsigned remove_fallen_heroes(FieldParty *party) {
+  unsigned dest = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    Hero hero = party->heroes[i];
+    if(hero.active && !hero_available(&hero) && hero.path < GROWTH_PATHS)
+      party->saved[hero.path] = hero;
+    else
+      party->heroes[dest++] = hero;
+  }
+  unsigned lost = ALLY_SLOTS-dest;
+  while(dest < ALLY_SLOTS) party->heroes[dest++] = (Hero){0};
+  return lost;
+}
+
 uint8_t story_party_count(const FieldParty *party) {
   uint8_t count = 0;
   for(unsigned i = 0; i < ALLY_SLOTS; i++)
@@ -826,17 +843,9 @@ bool tick_field_damage(FieldDamage *damage, StoryCursor *story, FieldParty *part
     damage->waiting = true;
     return true;
   }
-  /* Preserve empty slots, compact only fallen members after all names
-   * have been displayed, and keep their records for later revival. */
-  unsigned dest = 0;
-  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-    Hero hero = party->heroes[i];
-    if(hero.active && !hero_available(&hero)) {
-      party->saved[hero.path] = hero;
-      if(*count) (*count)--;
-    } else party->heroes[dest++] = hero;
-  }
-  while(dest < ALLY_SLOTS) party->heroes[dest++] = (Hero){0};
+  /* Wait for the last name to leave the dialogue window. */
+  unsigned lost = remove_fallen_heroes(party);
+  *count = lost < *count ? *count-lost : 0;
   damage->active = false;
   return false;
 }

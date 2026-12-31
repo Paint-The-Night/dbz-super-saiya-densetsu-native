@@ -618,7 +618,6 @@ bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
   next.hand = b->hand;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) next.enemyTypes[i] = b->enemies.slots[i].type;
-  unsigned slot = 0;
   bool guestLeft = false;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero hero = b->heroes[i];
@@ -627,22 +626,15 @@ bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
     /* Guest removal clears a slot before the game compacts casualties. */
     if(hero.type == F_VEGETA74 && !guestLeft) {
       guestLeft = true;
-      slot++;
       continue;
     }
-    if(!hero.active) {
-      slot++;
-      continue;
-    }
+    if(!hero.active) continue;
     if(hero.path >= GROWTH_PATHS) return false;
     if(hero.type == 0x3a) hero.type = 0x39;
-    if(!hero_available(&hero)) {
-      next.saved[hero.path] = hero;
-      continue;
-    }
-    if(!refresh_hero_rating(&hero, b->rules.growth)) return false;
-    next.heroes[slot++] = hero;
+    if(hero_available(&hero) && !refresh_hero_rating(&hero, b->rules.growth)) return false;
+    next.heroes[i] = hero;
   }
+  remove_fallen_heroes(&next);
   refill_hand(&next.hand, deck, rng, phase);
   *party = next;
   b->phase = NO_BATTLE;

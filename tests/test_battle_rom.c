@@ -3611,6 +3611,40 @@ static void test_battery(void) {
   }
 }
 
+static void test_fallen_heroes(void) {
+  /* All 3^9 arrangements of empty, surviving and fallen slots. Use
+   * distinct paths so a misplaced save cannot be hidden by a later one. */
+  for(first = 0; first < 19683; first++) {
+    memset(ram,0,sizeof ram);
+    FieldParty party = {0};
+    unsigned pattern = first;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++, pattern /= 3) {
+      unsigned state = pattern%3;
+      if(!state) continue;
+      Hero hero = {.active=true,.type=i,.level=10+i,.path=8-i,.maxHp=280,
+                   .hp=state == 1 ? 102 : 0,.ki=12+i,.maxKi=67,
+                   .power=150000+i,.experience=5120+i,.rating=i};
+      if(state == 2 && (i&1)) {
+        hero.withdrawn = true;
+        hero.hp = 6;
+      }
+      party.heroes[i] = hero;
+      put_member(0xb00+32*i,hero);
+      ram[0x1bb]++;
+    }
+    unsigned count = ram[0x1bb];
+    run(0x03ef29);
+    CHECK(count-remove_fallen_heroes(&party) == ram[0x1bb]);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      compare_member(0xb00+32*i,party.heroes[i]);
+      CHECK(!party.heroes[i].active || hero_available(&party.heroes[i]));
+    }
+    for(unsigned i = 0; i < GROWTH_PATHS; i++)
+      compare_member(0x2800+32*i,party.saved[i]);
+    CHECK(!remove_fallen_heroes(&party));
+  }
+}
+
 static void test_ending_cast(void) {
   for(unsigned mask = 0; mask < 512; mask++) {
     memset(ram, 0, sizeof ram);
@@ -4447,6 +4481,7 @@ int main(int argc, char **argv) {
   test_awakening_poses();
   test_awakening_names();
   test_super_saiyan();
+  test_fallen_heroes();
   test_ending_cast();
   test_battery();
   test_encounter_limits();

@@ -183,6 +183,16 @@ bool discard_support_card(SupportInventory *inventory, unsigned slot) {
   return true;
 }
 
+/* $01:D98D starts the darkening on the first tick after confirmation.
+ * Each fade has a setup tick, 15 brightness changes and a 17-tick wait. */
+unsigned recovery_brightness(unsigned frame) {
+  if(frame <= 2) return 15;
+  if(frame < 17) return 17-frame;
+  unsigned brighten = 2+ROBOT_FADE_FRAMES+ROBOT_HOLD_FRAMES;
+  if(frame <= brighten) return 0;
+  return frame-brighten < 15 ? frame-brighten : 15;
+}
+
 static void heal_party(Hero heroes[ALLY_SLOTS]) {
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero *hero = &heroes[i];

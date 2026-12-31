@@ -320,6 +320,9 @@ bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
                               StoryCommand cue, uint8_t *count, const Enemy *opponent);
 
 /* The guest occupies a slot outside the normal story party count. */
+/* After combat or field damage, save the fallen and close only their
+ * gaps. Active heroes must have valid growth paths. Returns losses. */
+unsigned remove_fallen_heroes(FieldParty *party);
 uint8_t story_party_count(const FieldParty *party);
 
 /* Apply a recruitment, removal or training cue. */

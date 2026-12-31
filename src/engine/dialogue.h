@@ -5,6 +5,11 @@
 #include "interaction.h"
 
 enum { DIALOGUE_SPEAKERS = 103, MAX_REPLIES = 6, NO_DIALOGUE = 65535 };
+/* The ship recovery robot holds the screen black between two fades. */
+enum { ROBOT_FADE_FRAMES = 1+15+17, ROBOT_HOLD_FRAMES = 64,
+       ROBOT_RECOVERY_FRAMES = 1+2*ROBOT_FADE_FRAMES+ROBOT_HOLD_FRAMES };
+unsigned recovery_brightness(unsigned frame);
+
 typedef struct {
   uint32_t required, forbidden, setFlags;
   uint16_t script;

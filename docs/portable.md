@@ -1584,6 +1584,12 @@ Path 11 keeps at least six HP and path 12 is exempt. When
 name insert and check `gameOver` for the defeat transition. Supply
 the dialogue busy state on subsequent ticks. After all messages the
 engine saves fallen members and closes their gaps in the party.
+The same C function, `remove_fallen_heroes`, runs on the return from
+ordinary battles. It preserves preexisting empty slots and the order of
+survivors. The battle test compares all 19,683 arrangements of empty,
+surviving and fallen party slots against $03:EF29, including the saved
+records by growth path. Piccolo sparring uses a temporary battle roster
+and skips this cleanup.
 The ROM test exercises 32 outdoor maps and 160 buildings across 32
 combinations of party state, opponents and actions per location.
 
@@ -2140,8 +2146,20 @@ in game over. The field test starts all ten groups, checks defeat,
 quits at 100× and wins five sessions at 10×. The reference trace
 for the switch to Piccolo started with four wins and reduced enemy HP.
 The player uses a temporary battle sky, direct card selection and
-abbreviated transitions. The recovery robot and second visit remain
-unconnected.
+abbreviated transitions. The second visit after Zarbon continues the
+same win counter toward ten.
+
+On both visits, face the recovery robot at (128, 72) on the lower deck.
+Script 291 places the cursor on the first answer. Down selects the
+second answer. Either the second answer or Cancel continues to line
+151 without spending credits or changing HP and Ki. Accepting restores
+HP and Ki for available heroes and locks movement until the two fades
+and the 64-tick hold finish. Event 68 then shows script 292.
+
+The field test places Goku at (128, 88) and checks all three responses
+on both visits. The graphics test runs $01:D433 and $00:83CC together,
+comparing every brightness step and the tick that requests event 68.
+This checks the fade timing separately from the text and sprite layout.
 
 ### Piccolo’s training and the return to Namek
 
