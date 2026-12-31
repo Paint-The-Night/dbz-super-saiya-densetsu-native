@@ -18,10 +18,14 @@ static Facing movement(unsigned frame) {
 typedef enum { WALK, CRUISE, BOOST, CHANGE_ALTITUDE, DISCARD_CARD, KEEP_RADAR, PAGE_CARDS,
                DROP_LAST, CANCEL_DROP, LOCKED_USE, HEAL, RESTORE_KI, RESTORE_BOTH,
                CANCEL_HEAL, FULL_HEALTH, ATTACK_UP, DEFENSE_UP, MAKE_TECHNIQUE,
-               CANCEL_UPGRADE, MAXED_OUT, SWAP_HAND, REDEAL } Route;
+               CANCEL_UPGRADE, MAXED_OUT, SWAP_HAND, REDEAL, REDEAL_LATE } Route;
 
 static bool hand_route(Route route) {
-  return route >= ATTACK_UP && route <= REDEAL;
+  return route >= ATTACK_UP && route <= REDEAL_LATE;
+}
+
+static unsigned use_frame(Route route) {
+  return route == REDEAL_LATE ? 1500 : 1480;
 }
 
 static bool recovery_route(Route route) {
@@ -36,7 +40,7 @@ static FieldControls inventory_menu(unsigned frame, Route route) {
   if(hand_route(route)) {
     if(frame == 1360) key.direction = FACE_DOWN;
     if(frame == 1530 && route != SWAP_HAND) key.direction = FACE_RIGHT;
-    key.interact = frame == 1280 || frame == 1400 || frame == 1480 ||
+    key.interact = frame == 1280 || frame == 1400 || frame == use_frame(route) ||
                    (frame == 1580 && route != CANCEL_UPGRADE && route != SWAP_HAND);
     key.leave = (frame == 1580 && route == CANCEL_UPGRADE) || (frame == 1640 && route == MAXED_OUT);
     return key;
@@ -71,6 +75,16 @@ static FieldControls flight_menu(unsigned frame) {
   return key;
 }
 
+static void check_deal(const PlayerHand *hand, const uint8_t *ram) {
+  CHECK(hand->count == HAND_SIZE);
+  for(unsigned i = 0; i < HAND_SIZE; i++) {
+    const uint8_t *face = ram + 0x143 + 6*i;
+    CHECK(hand->cards[i].attack == face[0]);
+    CHECK(hand->cards[i].defense == face[1]);
+    CHECK(hand->cards[i].suit == face[2]);
+  }
+}
+
 static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   bool flying = route == CRUISE || route == BOOST;
   bool boost = route == BOOST;
@@ -92,6 +106,7 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
     if(route == RESTORE_KI || route == RESTORE_BOTH) game.battle.party.heroes[1].ki = 1;
   }
   bool upgrade = hand_route(route);
+  bool redeal = route == REDEAL || route == REDEAL_LATE;
   if(upgrade)
     for(unsigned i = 0; i < HAND_SIZE; i++)
       game.battle.party.hand.cards[i] = (BattleCard){route == MAXED_OUT && i == 1 ? 8 : i+1,7-i,i};
@@ -103,7 +118,7 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
       unsigned type = i == 2 ? CARD_DRAGON_RADAR : i;
       if(upgrade && i == 1) {
         type = route == DEFENSE_UP ? MAX_DEFENSE_CARD : route == MAKE_TECHNIQUE ? TECHNIQUE_CARD :
-               route == SWAP_HAND ? CARD_TURTLE : route == REDEAL ? REDRAW_CARD : MAX_ATTACK_CARD;
+               route == SWAP_HAND ? CARD_TURTLE : redeal ? REDRAW_CARD : MAX_ATTACK_CARD;
       }
       if(locked && i == 1) type = CARD_KING_KAI;
       if(route == RESTORE_KI && i == 1) type = KI_10_CARD;
@@ -129,7 +144,7 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   WorldPoint at = {0};
   unsigned last = inventory ? 1610 : altitude ? 1620 : 1339;
   if(healing || paging || locked || route == CANCEL_DROP) last = 1700;
-  /* The redeal RNG streams diverge when the first new face appears. */
+  RandomStreams animationStart = {0};
   if(upgrade) last = route == SWAP_HAND ? 2200 :
                      route == CANCEL_UPGRADE || route == MAXED_OUT ? 1730 : 1900;
   for(unsigned frame = 0; frame <= last; frame++) {
@@ -146,6 +161,11 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
     int16_t samples[2*534];
     snes_setSamples(snes,samples,533);
     if(frame < 542) continue;
+    if(redeal && frame == use_frame(route)+4) {
+      const uint8_t *r = snes->ram;
+      CHECK(r[0x51] == 2);
+      animationStart = (RandomStreams){r[0x2f]+256*r[0x30],r[0x31]+256*r[0x32]};
+    }
     if(frame > 542) {
       FieldControls key = frame == 581 ? (FieldControls){.direction=FACE_RIGHT} : idle;
       if(frame == 602 || frame == 721 || frame == 961) key = ok;
@@ -158,6 +178,17 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
       else if(frame >= 1212) key.direction = movement(frame-2);
       CHECK(step_field_game(&game,key));
       if(upgrade) {
+        /* Match only the starting seeds. The C player presents the
+         * input two frames later and computes all five cards itself. */
+        if(redeal && frame == use_frame(route)+6) {
+          CHECK(game.bag.mode == BAG_CHANGING_HAND && !game.bag.dealDelay);
+          CHECK(game.bag.change.elapsed == 0);
+          game.battle.rng = animationStart;
+        }
+        if(redeal && frame == use_frame(route)+6+REDRAW_DEAL_TICK) {
+          CHECK(game.bag.change.elapsed == REDRAW_DEAL_TICK);
+          check_deal(&game.battle.party.hand,snes->ram);
+        }
         if(frame == 1560 && route < SWAP_HAND) CHECK(game.bag.change.slot == 1);
         if(frame == 1610 && route == MAXED_OUT) CHECK(game.bag.mode == BAG_HAND_WARNING);
         if(frame == last) {
@@ -167,7 +198,8 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
           if(route == CANCEL_UPGRADE) CHECK(game.bag.mode == BAG_ACTION);
           if(route == MAXED_OUT) CHECK(game.bag.mode == BAG_HAND && game.bag.change.slot == 1);
           CHECK(game.battle.party.hand.count == HAND_SIZE);
-          if(route != REDEAL) for(unsigned i = 0; i < HAND_SIZE; i++) {
+          if(redeal) check_deal(&game.battle.party.hand,snes->ram);
+          else for(unsigned i = 0; i < HAND_SIZE; i++) {
             BattleCard card = game.battle.party.hand.cards[i];
             bool maxAttack = i == 1 && (route == ATTACK_UP || route == MAXED_OUT);
             CHECK(card.attack == (route == SWAP_HAND ? 7-i : maxAttack ? 8 : i+1));
@@ -231,17 +263,7 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
       CHECK(save_field(&game,&battery,0));
       CHECK(load_field(&game,&battery,0));
     }
-    /* Supply the same random faces to both renderers during the reveal.
-     * Keep the native hand intact for the next logic tick. */
-    PlayerHand native = game.battle.party.hand;
-    if(route == REDEAL && frame >= 1630 && game.bag.mode == BAG_CHANGING_HAND) {
-      for(unsigned i = 0; i < HAND_SIZE; i++) {
-        const uint8_t *face = snes->ram + 0x143 + 6*i;
-        game.battle.party.hand.cards[i] = (BattleCard){face[0],face[1],face[2]};
-      }
-    }
     CHECK(render_field_game(&game,screen));
-    game.battle.party.hand = native;
     snes_setPixels(snes,pixels);
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++) {
@@ -263,8 +285,8 @@ int main(int argc, char **argv) {
   CHECK(argc == 2);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
-  for(Route r = ATTACK_UP; r <= REDEAL; r++) compare_continue(rom,size,r);
-  puts("Matched hand boosts, swap, cancellation, warning and redeal with shared random faces.");
+  for(Route r = ATTACK_UP; r <= REDEAL_LATE; r++) compare_continue(rom,size,r);
+  puts("Matched hand boosts, swap, cancellation, warning and two redeals from shared starting seeds.");
   compare_continue(rom,size,RESTORE_KI);
   compare_continue(rom,size,RESTORE_BOTH);
   compare_continue(rom,size,HEAL);

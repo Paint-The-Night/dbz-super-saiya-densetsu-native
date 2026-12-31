@@ -1292,6 +1292,13 @@ This difference can change the spin direction. Special attack overrides
 remain incomplete.
 
 The portable host normally takes one wait sample per field update.
+During Redraw in the field menu, the cartridge advances the first random
+stream 22,775 times and the second 45,550 times over 96 updates. These
+counts were stable across six confirmation timings at Kame House.
+The C player batches the extra waits immediately before drawing the
+five cards. The suit calculation uses the menu clock, which advances
+from 2 to 98 while the map clock is paused. The quick-use shortcut and
+battle menu have separate timing.
 It accounts separately for the airborne Earth encounter transition
 described under [First flight from Kame House](#first-flight-from-kame-house).
 It draws effect and reaction samples in a fixed order and supplies

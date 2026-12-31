@@ -834,7 +834,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**760,576 bytes come from source.** The build copies 288,000 bytes from
+**761,578 bytes come from source.** The build copies 286,998 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
@@ -894,12 +894,14 @@ choosing No, trying to discard the Dragon Radar and trying to use King
 Kai’s battle-only card on the map. Five recovery routes each compare
 1,159 frames. They cover restoring HP, restoring Ki, restoring both,
 cancelling the fighter selection and dismissing the full-health warning.
-Seven hand routes cover the three upgrades, cancellation, the maximum-rank
-warning, Turtle and Redraw. The Turtle test compares 1,659 frames through
-the return to the map. For Redraw, the test supplies the cartridge’s new
-faces to the C renderer during the reveal and restores the native hand
-before each logic update. This checks animation timing while leaving
-random draw equivalence unverified.
+Eight hand routes cover the three upgrades, cancellation, the maximum-rank
+warning, Turtle and two Redraw timings. The Turtle test compares 1,659
+frames through the return to the map. Each Redraw test synchronizes the
+two random seeds once at the start of the animation. The C player then
+draws all five cards independently. Tests compare attack, defense and
+suit while the cards are still hidden, every frame of the reveal and
+the final hand on the map. Earlier menu timing can still change the
+starting seeds in an uninterrupted game.
 
 The test suite compares the translated routines with the actual original ROM
 instructions across exhaustive and randomized cases. It also verifies that a

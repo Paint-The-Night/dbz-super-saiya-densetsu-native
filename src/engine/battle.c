@@ -58,8 +58,8 @@ bool can_change_hand(const PlayerHand *hand, unsigned type, unsigned slot) {
 
 bool hand_card_hidden(const HandChange *change, unsigned slot) {
   if(change->type != REDRAW_CARD || slot >= HAND_SIZE) return false;
-  unsigned hide = 16*(slot+1);
-  return change->elapsed >= hide && change->elapsed < hide+128;
+  unsigned hide = REDRAW_INTERVAL*(slot+1);
+  return change->elapsed >= hide && change->elapsed < hide+REDRAW_DEAL_TICK+32;
 }
 
 bool tick_hand_change(HandChange *change, PlayerHand *hand, const PlayerDeck *deck,
@@ -79,8 +79,9 @@ bool tick_hand_change(HandChange *change, PlayerHand *hand, const PlayerDeck *de
   }
   /* The redraw hides each card in turn, pauses, then reveals the new
    * hand in the same order. Targeted changes hold the result for 96 ticks. */
-  unsigned delay = change->type == MAX_ATTACK_CARD ? 128 : 96;
-  unsigned duration = delay + (change->type == REDRAW_CARD ? 160 : 96);
+  unsigned delay = change->type == REDRAW_CARD ? REDRAW_DEAL_TICK :
+                   change->type == MAX_ATTACK_CARD ? 128 : 96;
+  unsigned duration = delay + (change->type == REDRAW_CARD ? REDRAW_DEAL_TICK+64 : 96);
   if(change->elapsed >= duration) return true;
   if(++change->elapsed == delay) {
     BattleCard *card = &hand->cards[change->slot];

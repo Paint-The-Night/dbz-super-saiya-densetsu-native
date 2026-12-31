@@ -141,8 +141,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:EB73–EBA0 | 00EB73–00EBA0 | 46 | hand.s, Bubbles activation and shared card prompt |
 | $01:EBA1–EBE3 | 00EBA1–00EBE3 | 67 | field_events.s, consume Flight and begin event 72 |
 | $01:EBE4–EC4B | 00EBE4–00EC4B | 104 | radar.s, open Dragon Radar and close the bag |
+| $01:EC4C–EC50 | 00EC4C–00EC50 | 5 | hand.s, Frog card prompt |
 | $01:EC51–EC9C | 00EC51–00EC9C | 76 | hand.s, Turtle attack and defense swap |
 | $01:EC9D–ECA9 | 00EC9D–00ECA9 | 13 | raditz.s, activate the Gohan card |
+| $01:ECAA–ECEC | 00ECAA–00ECEC | 67 | hand.s, story Launch message and confirmation |
 | $01:ECED–ED2D | 00ECED–00ED2D | 65 | hand.s, Goku wild card |
 | $01:ED2E–EDF3 | 00ED2E–00EDF3 | 198 | hand.s, Piccolo targeting, preview and enemy card replacement |
 | $01:EDF4–F14F | 00EDF4–00F14F | 860 | hand.s, support card display callbacks, stat and rank previews, target offsets |
@@ -155,8 +157,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:F3BD–F40F | 00F3BD–00F40F | 83 | hand.s, BP label and six decimal digits |
 | $01:F410–F454 | 00F410–00F454 | 69 | hand.s, Scouter limits and overload |
 | $01:F455–F46E | 00F455–00F46E | 26 | hand.s, subtract a fixed color from the battle sky |
+| $01:F46F–F485 | 00F46F–00F485 | 23 | hand.s, alternating power counter sound |
 | $01:F486–F4A1 | 00F486–00F4A1 | 28 | hand.s, lock matching inventory slots |
+| $01:F4A2–F7F1 | 00F4A2–00F7F1 | 848 | enemy_setup.s, enemy graphics, positions, formations, stats and power variation |
 | $01:F7F2–F801 | 00F7F2–00F801 | 16 | Enemy power variation |
+| $01:F802–F83C | 00F802–00F83C | 59 | enemy_setup.s, deal or retain enemy cards |
 | $01:F83D–F866 | 00F83D–00F866 | 42 | hand.s, reveal enemy cards |
 | $01:F867–F870 | 00F867–00F870 | 10 | Enemy card positions |
 | $01:FC00–FC22 | 00FC00–00FC22 | 35 | hand.s, locate the target in the tile map |

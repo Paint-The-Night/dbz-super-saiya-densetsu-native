@@ -66,7 +66,11 @@ typedef struct {
 
 bool can_use_technique(const MoveList *moves, uint16_t ki);
 
-enum { HAND_SIZE = 5 };
+enum {
+  HAND_SIZE = 5,
+  REDRAW_INTERVAL = 16,
+  REDRAW_DEAL_TICK = (HAND_SIZE+1)*REDRAW_INTERVAL
+};
 typedef struct { uint8_t ranks[CARD_WEIGHTS]; } PlayerDeck;
 typedef struct {
   BattleCard cards[HAND_SIZE];

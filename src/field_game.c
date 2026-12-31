@@ -1759,8 +1759,16 @@ static bool step_hand_item(FieldGame *game, FieldControls key) {
       game->bag.dealDelay--;
       return true;
     }
+    /* $01:E164 hides five cards, then deals on the sixth interval.
+     * Rev 1 runs 22,775 wait loops between starting the animation and
+     * drawing the hand. The field loop already accounts for one per
+     * update. The menu clock starts at two and supplies the suit phase. */
+    enum { dealWaits = 22775 };
+    if(change->type == REDRAW_CARD && change->elapsed+1 == REDRAW_DEAL_TICK)
+      advance_waits(&game->battle.rng,dealWaits-REDRAW_DEAL_TICK);
+    uint8_t phase = 2 + (change->elapsed + 1);
     game->bag.handFinished = tick_hand_change(change,hand,&game->battle.rules.deck,
-                                               &game->battle.rng,game->tick);
+                                               &game->battle.rng,phase);
     return true;
   }
   if(key.cards) {

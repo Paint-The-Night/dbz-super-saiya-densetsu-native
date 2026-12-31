@@ -410,6 +410,7 @@ uploadFrame:
 .include "player.s"
 .include "camera.s"
 .include "hand.s"
+.include "enemy_setup.s"
 .include "menu.s"
 .include "status.s"
 .include "radar.s"

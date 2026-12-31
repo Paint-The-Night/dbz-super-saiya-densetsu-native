@@ -3259,3 +3259,61 @@ finish:
     rts
 .assert * = $0195f8, error, "party staging size changed"
 .endscope
+
+.segment "FROG_CARD"
+.org $01ec4c
+    jsl $01eb73
+    rtl
+
+.segment "STORY_LAUNCH"
+.org $01ecaa
+.scope StoryLaunch
+    lda $073c
+    jsr $bf44
+    .addr open,pause,confirm,$ddcf
+open:
+    lda #$24
+    jsl $01be70
+    inc $073c
+    rtl
+pause:
+    lda #48
+    jsl $01f150
+    bne @done
+    ldy #7
+    jsl $0089ac
+    lda #$80
+    sta $071c
+@done:
+    rtl
+confirm:
+    lda #$34
+    sta $0d66
+    lda $071b
+    bmi @done
+    lda $47
+    bmi @accepted
+    lda $48
+    bpl @done
+@accepted:
+    inc $073c
+@done:
+    rtl
+.endscope
+
+.segment "SCAN_SOUND"
+.org $01f46f
+    lda $4f
+    and #7
+    bne @done
+    lda a:$61
+    lsr
+    bcc @low
+    lda #$23
+    bra @play
+@low:
+    lda #9
+@play:
+    jsl $0485b6
+@done:
+    rtl
