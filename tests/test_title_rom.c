@@ -387,12 +387,13 @@ static void compare_training(const uint8_t *rom, size_t size, unsigned slot) {
   CHECK(begin_ki_training(&game.battle.party,slot));
   CHECK(start_ki_exercise(&game.talk.exercise,&game.training));
   CHECK(load_chase_tiles(&game.pursuit.tiles) && load_landing_tiles(&game.battle.landing));
+  CHECK(load_cliff_tiles(&game.battle.landing.cliff));
   game.building = 8;
   game.talk.visible = true;
   game.talk.prompt = TRAIN_EXERCISE;
   game.talk.kiPage = KI_CHARGE;
-  unsigned matched = 0;
-  for(unsigned frame = 0; frame < 3000 && matched < 300; frame++) {
+  unsigned matched = 0, frame = 0;
+  for(; frame < 3000 && matched < KI_EXERCISE_FRAMES; frame++) {
     unsigned buttons = training_buttons(frame,slot);
     for(unsigned i = 0; i < 12; i++) snes_setButtonState(snes,1,i,(buttons>>i)&1);
     snes_runFrame(snes);
@@ -414,7 +415,25 @@ static void compare_training(const uint8_t *rom, size_t size, unsigned slot) {
     compare_screen(snes,screen,frame);
     matched++;
   }
-  CHECK(matched == 300 && game.talk.exercise.aura == 4);
+  CHECK(matched == KI_EXERCISE_FRAMES && game.talk.exercise.aura == 4);
+  /* Continue tapping with Goku, let Piccolo's message print normally.
+   * From the last input through impact compare every display frame. */
+  unsigned finish = slot ? 211 : 196;
+  for(unsigned i = 0; i < finish; i++, frame++) {
+    unsigned buttons = slot ? 0 : training_buttons(frame,slot);
+    for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
+    snes_runFrame(snes);
+    int16_t samples[534*2];
+    snes_setSamples(snes,samples,533);
+    FieldControls input = {.direction=FACE_NONE,.interact=!slot && training_buttons(frame-1,slot) == 256};
+    CHECK(step_field_game(&game,input));
+    CHECK(game.talk.exercise.presses == snes->ram[0x14cc]);
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+  }
+  CHECK(game.talk.kiPage == KI_IMPACT);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+  CHECK(game.talk.kiPage == KI_RESULT);
   snes_free(snes);
 }
 
@@ -427,7 +446,7 @@ int main(int argc, char **argv) {
     compare_training(rom,size,0);
     compare_training(rom,size,1);
     free(rom);
-    puts("Matched 300 Ki exercise ticks for Goku and Piccolo.");
+    puts("Matched 600 Ki exercise ticks and 407 release and impact frames.");
     return 0;
   }
   if(argc == 3) {

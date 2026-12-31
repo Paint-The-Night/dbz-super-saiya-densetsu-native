@@ -18,6 +18,8 @@
 #include "engine/residents.h"
 
 enum {
+  KI_TEXT_START = 11, KI_TEXT_HOLD = 60, KI_RELEASE_DELAY = 31,
+  KI_PAN_DELAY = 3, KI_RESULT_FRAME = 86,
   MAP_RELOAD_FRAMES = 160, MAP_FADE_FRAMES = 15,
   MAP_RETURN_FRAMES = MAP_RELOAD_FRAMES + MAP_FADE_FRAMES + 15,
   SAVE_MAP_READY = MAP_RETURN_FRAMES + 2,
@@ -53,7 +55,8 @@ typedef struct {
   Facing held;
   CardOffer rescue;
   KiExercise exercise;
-  enum { KI_INSTRUCTIONS, KI_RELEASE, KI_READY, KI_START, KI_CHARGE, KI_RESULT, KI_COST } kiPage;
+  unsigned kiAge, kiFast, kiClear;
+  enum { KI_INSTRUCTIONS, KI_RELEASE, KI_READY, KI_START, KI_CHARGE, KI_BURST, KI_IMPACT, KI_RESULT, KI_COST } kiPage;
   bool selling;
   unsigned cardSlot;
 } ConversationView;

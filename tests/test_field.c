@@ -259,6 +259,12 @@ static void test_field_training(void) {
       CHECK(game.talk.exercise.stage == (miss ? KI_MISSED : KI_GAINED));
       CHECK(game.talk.exercise.presses == (miss ? 0 : 50));
       CHECK(game.talk.exercise.aura == (miss ? 0 : 4));
+      CHECK(game.talk.kiPage == KI_BURST);
+      for(unsigned i = 0; i < 211; i++) {
+        CHECK(game.talk.kiPage == (i < 125 ? KI_BURST : KI_IMPACT));
+        if(i == 40 || i == 150 || i == 190) CHECK(render_field_game(&game,screen));
+        CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+      }
       CHECK(game.talk.kiPage == KI_RESULT && render_field_game(&game,screen));
       CHECK(step_field_game(&game,confirm) && game.talk.kiPage == KI_COST);
     } else CHECK(game.talk.exercise.stage == KI_TOO_LOW);
@@ -268,6 +274,23 @@ static void test_field_training(void) {
     CHECK(heroes[0].type == 0 && heroes[1].type == 1 && game.training.sessionsLeft == 9+low);
     CHECK(heroes[1].maxKi == maximum+(low || miss ? 0 : 5));
     CHECK(heroes[1].ki == current-(low ? 0 : miss ? maximum/10 : maximum/2));
+  }
+
+  /* Earth trainer, Rev 1. Compare the playfield above the text box
+   * after the camera stops, including the slowest burst's pauses. */
+  static const struct { unsigned presses, tick; const char *hash; } impacts[] = {
+    { 0,72,"e6b3202e2fb92957629a4372dea3501d44d10bf9298fa20409717b16c87a3e46"},
+    { 9,72,"e49ab5cd10de26a7a907034102a762d41204463b8b2ab3ea7542d46636dbc5cb"},
+    {21,71,"9caf7b5cbd3fafec2dbafdf01c0e72b2825608253a7535bc4c1d8eb083d5c4d8"},
+    {35,66,"b27550b7f34a3571d89b046d3dfe6b9180c9c3568125d92a4bc6c7adae46c536"},
+    {49,67,"ee297582618fc6081e3355b2c848a9fe43e2dc954ab62ac1ce66e8c19ca93056"},
+  };
+  for(unsigned i = 0; i < sizeof impacts/sizeof *impacts; i++) {
+    char digest[65];
+    CHECK(draw_ki_impact(screen,&game.pursuit.tiles,&game.battle.landing,EARTH_PLAIN_STAGE,
+                         F_GOKU,ki_tier(impacts[i].presses),impacts[i].tick));
+    dbz_sha256(&screen[0][0][0],168*sizeof screen[0],digest);
+    CHECK(!strcmp(digest,impacts[i].hash));
   }
 }
 

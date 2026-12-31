@@ -97,6 +97,8 @@ void elevated_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
                      unsigned fighter, bool enemy, bool reverse, int x, unsigned height, unsigned rise);
 bool draw_retreat_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                        LandingStage stage, bool land, bool descent);
+void draw_training_rocks(uint8_t screen[][256][3], const CliffTiles *tiles, LandingStage stage,
+                         unsigned tier, unsigned tick);
 bool draw_pursuit_view(uint8_t screen[][256][3], const ChaseTiles *coast,
                       LandingStage stage, int scroll, int ground, bool grounded);
 typedef enum { KICK_LEVEL, KICK_DESCENT, KICK_CLIMB, KICK_CLIMB_LIGHT, KICK_AIR } KickCamera;
@@ -160,7 +162,9 @@ typedef struct {
   BattleNames names;
 } AttackPanel;
 enum { NEXT_ATTACK = 93, ATTACK_WINDOW_CLEAR = 14 };
-bool draw_training_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line, unsigned amount);
+bool draw_training_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line, unsigned amount,
+                         unsigned age, unsigned fast);
+unsigned training_release_frames(unsigned fast);
 bool draw_awakening_panel(uint8_t screen[][256][3], const TextFont *font,
                           AwakeningSpeech speech, unsigned face, unsigned age, unsigned delay);
 unsigned attack_intro_duration(AttackPanel panel);

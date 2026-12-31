@@ -33,6 +33,8 @@ enum { KI_AURA_TILES = 187, KI_AURA_FIRST = 4, KI_AURA_STAGES = 4 };
 extern const EffectLayout effectLayouts[9];
 extern const uint16_t kiAuraColors[4][4][3];
 extern const char kiAuraTiles[KI_AURA_TILES][8][9];
+bool draw_ki_impact(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *landing,
+                    LandingStage stage, unsigned fighter, unsigned tier, unsigned tick);
 bool draw_ki_charge(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *landing,
                     LandingStage stage, unsigned fighter, unsigned tier, unsigned tick);
 

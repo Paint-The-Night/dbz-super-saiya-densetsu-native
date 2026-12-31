@@ -589,8 +589,19 @@ bool draw_ki_charge(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
   /* Piccolo reaches the palette update one frame before Goku. */
   if(sheet == SHEET_PICCOLO) tick++;
   if(tier) charge_aura(screen,sheet,tier,tick);
-  PoseLight light = tick >= 10 && (tick-10)%8 < 4 ? KI_FLASH : NORMAL_POSE;
+  PoseLight light = tick >= 10 && tick < KI_EXERCISE_FRAMES+2 && (tick-10)%8 < 4 ? KI_FLASH : NORMAL_POSE;
   return paint_pose_lit(screen,fighter,5,128,113,false,false,false,15,light);
+}
+
+bool draw_ki_impact(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *landing,
+                    LandingStage stage, unsigned fighter, unsigned tier, unsigned tick) {
+  int pan = tick < 44 ? 6*tick : 264;
+  if(!landing || fighter >= REV1_ENEMIES || tier > KI_AURA_STAGES ||
+     !draw_pursuit_view(screen,coast,stage,386+pan/2,260+pan,true)) return false;
+  draw_training_rocks(screen,&landing->cliff,stage,tier,tick);
+  if(pan >= 168) return true;
+  ground_shadow(screen,landing,fighter,false,false,128-pan,0);
+  return paint_pose_lit(screen,fighter,5,128-pan,113,false,false,false,15,NORMAL_POSE);
 }
 
 static bool paint_pose(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,

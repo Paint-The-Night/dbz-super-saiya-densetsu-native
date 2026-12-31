@@ -1109,6 +1109,47 @@ static void scatter_rocks(uint8_t screen[][256][3], const CliffTiles *tiles,
   }
 }
 
+/* Training uses the cliff impact sprites at half, normal, one-and-a-half
+ * or double speed. Odd negative velocities round toward minus infinity. */
+static int training_speed(int speed, unsigned tier) {
+  int scaled = speed*(int)tier;
+  return (scaled-(scaled < 0))/2;
+}
+
+void draw_training_rocks(uint8_t screen[][256][3], const CliffTiles *tiles, LandingStage stage,
+                         unsigned tier, unsigned tick) {
+  int pan = tick < 44 ? 6*tick : 264;
+  CliffView view = {.wall=256-pan};
+  for(int y = 80; y < 168; y++)
+    for(int x = 40; x < 208 && x+view.wall < 256; x++) {
+      unsigned ink = cliff_ink(tiles,x,y);
+      if(ink) color_pixel(screen[y][x+view.wall],cliffBaseColors[ink]);
+    }
+  const uint16_t *colors = stage == EARTH_PLAIN_STAGE ? earthRocks : namekRocks;
+  int time = (int)tick-33;
+  /* The slowest burst stalls while the most sprites overlap. */
+  if(tier == 1) time -= (tick >= 67) + (tick >= 69) + (tick >= 76) + (tick >= 113);
+  if(tier && time >= 34)
+    for(int i = 9; i >= 0; i--) {
+      Chip c = chips[i];
+      int age = time-33;
+      rock_piece(screen,tiles,colors,c.x-20-c.dx+training_speed(c.dx,tier)*age,
+                 c.y-c.dy+training_speed(c.dy,tier)*age,c.tile,&view);
+    }
+  /* The sprites follow the camera a frame later than the cliff. */
+  int offset = tick < 45 ? 198-6*(int)tick : -72;
+  for(int i = 10; i >= 0; i--) {
+    const Boulder *b = &boulders[i];
+    int age = time < b->start ? 0 : time-b->start+1;
+    int left = b->x+offset+training_speed(b->dx,tier)*age;
+    int top = b->y+training_speed(b->dy,tier)*age;
+    for(int j = b->count-1; j >= 0; j--) {
+      RockPiece p = b->pieces[j];
+      rock_piece(screen,tiles,colors,left+p.x,top+p.y,p.tile,&view);
+    }
+  }
+}
+
 static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                        const LandingArt *art, unsigned fighter, unsigned sheet, bool allyTarget, int tick) {
   const PoseLayout *layout = fighter_pose_layout(sheet,POSE_CRASH);
@@ -1230,10 +1271,16 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
   return !portrait || panel_portrait(screen,fighter,allyTarget);
 }
 
-bool draw_training_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line, unsigned amount) {
+unsigned training_release_frames(unsigned fast) {
+  TextPage page = {0};
+  return battle_message(&page,214,0,0,0,0,fast);
+}
+
+bool draw_training_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line, unsigned amount,
+                         unsigned age, unsigned fast) {
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  if(line && !battle_message(&page,line,0,0,amount,1024,UINT32_MAX)) return false;
+  if(line && !battle_message(&page,line,0,0,amount,age,fast)) return false;
   return draw_result(screen,font,&page,0,false,false);
 }
 

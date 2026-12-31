@@ -591,8 +591,10 @@ After winning you can take the prize or fight again.
 For Ki training choose Goku or Piccolo with the arrows and press Z.
 After the walk from the counter, press Z through four instruction
 pages. When the text clears, tap Z, X, A or R for five seconds.
-The aura grows at 9, 21, 35 and 49 presses. Press Z to advance
-through the result and Ki cost and return to the room.
+The aura grows at 9, 21, 35 and 49 presses. When time runs out,
+the camera pans to the rocks. A miss leaves them intact. Higher
+scores send them flying faster. Press Z through the result and Ki
+cost to return to the room.
 
 The opening leads to Kame House on Earth. Field text is Japanese.
 The English command panel and turn timing are provisional. Other support

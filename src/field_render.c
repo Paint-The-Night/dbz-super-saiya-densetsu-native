@@ -1795,7 +1795,11 @@ static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
     case KI_RELEASE: line = 212; break;
     case KI_READY: line = 213; break;
     case KI_START: line = 190; break;
-    case KI_CHARGE: break;
+    case KI_CHARGE: case KI_IMPACT: break;
+    case KI_BURST:
+      if(talk->kiAge >= KI_TEXT_START && talk->kiAge < talk->kiClear)
+        line = 214;
+      break;
     case KI_RESULT:
       line = ki->stage == KI_TOO_LOW ? 197 : ki->stage == KI_MISSED ? 193 : 189;
       number = ki->gain;
@@ -1806,10 +1810,23 @@ static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
   Arrival outside;
   bool namek = building_return(&outside,game->building) && outside.map < MAP_COUNT &&
                (battleFields[outside.map] == NAMEK_FIELD || battleFields[outside.map] == NAMEK_INTERIOR);
-  return draw_ki_charge(screen,&game->pursuit.tiles,&game->battle.landing,
-                        namek ? NAMEK_SHORE_STAGE : EARTH_PLAIN_STAGE,fighter,
-                        line ? 0 : ki->aura,line ? 0 : ki->frames) &&
-         draw_training_panel(screen,&game->font,line,number);
+  LandingStage stage = namek ? NAMEK_SHORE_STAGE : EARTH_PLAIN_STAGE;
+  const LandingTiles *landing = &game->battle.landing;
+  const ChaseTiles *coast = &game->pursuit.tiles;
+  if(talk->kiPage >= KI_IMPACT && ki->stage != KI_TOO_LOW) {
+    unsigned tick = talk->kiAge > KI_PAN_DELAY ? talk->kiAge-KI_PAN_DELAY : 0;
+    if(!draw_ki_impact(screen,coast,landing,stage,fighter,ki_tier(ki->presses),tick)) return false;
+  } else {
+    unsigned tick = ki->frames;
+    if(talk->kiPage == KI_BURST) {
+      /* The last palette holds for four frames while the cliff loads. */
+      unsigned freeze = talk->kiClear+KI_RELEASE_DELAY-4;
+      tick += talk->kiAge < freeze ? talk->kiAge : freeze;
+    }
+    if(!draw_ki_charge(screen,coast,landing,stage,fighter,ki->aura,tick)) return false;
+  }
+  return draw_training_panel(screen,&game->font,line,number,line == 214 ? talk->kiAge-KI_TEXT_START : 1024,
+                             line == 214 ? talk->kiFast : UINT32_MAX);
 }
 
 bool render_field_game(const FieldGame *game, FieldScreen screen) {

@@ -614,7 +614,7 @@ TraineeResult choose_trainee(DialogueState *state, unsigned *slot, unsigned pres
   return PICK_TRAINEE;
 }
 
-static unsigned ki_tier(unsigned presses) {
+unsigned ki_tier(unsigned presses) {
   if(presses >= 49) return 4;
   if(presses >= 35) return 3;
   if(presses >= 21) return 2;

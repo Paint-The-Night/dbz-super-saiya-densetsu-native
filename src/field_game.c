@@ -879,7 +879,8 @@ static bool step_field_event(FieldGame *game) {
       if(!begin_ki_training(&battle->party,talk->selection) ||
          !start_ki_exercise(&talk->exercise,&game->training)) return false;
       talk->kiPage = talk->exercise.stage == KI_TOO_LOW ? KI_RESULT : KI_INSTRUCTIONS;
-      return load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&battle->landing);
+      return load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&battle->landing) &&
+             load_cliff_tiles(&battle->landing.cliff);
     case STORY_END_SIDE_EVENT:
       if(currentEvent == 75 || currentEvent == 79) {
         game->training.travelMode = 0;
@@ -1621,9 +1622,31 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
         if(controls.escape) pressed |= 1u<<PAD_Y;
         tick_ki_exercise(&talk->exercise, pressed);
         if(talk->exercise.frames < KI_EXERCISE_FRAMES) return true;
-        talk->kiPage = KI_RESULT;
+        talk->kiAge = 0;
+        talk->kiFast = UINT32_MAX;
+        talk->kiClear = KI_TEXT_START+training_release_frames(talk->kiFast)+KI_TEXT_HOLD;
+        talk->kiPage = KI_BURST;
         return resolve_ki_exercise(&talk->exercise,state);
       }
+      if(talk->kiPage == KI_BURST) {
+        talk->kiAge++;
+        /* Input can speed up the printer one frame before the first glyph. */
+        if(controls.interact && talk->kiAge+1 >= KI_TEXT_START && talk->kiFast == UINT32_MAX) {
+          talk->kiFast = talk->kiAge+1-KI_TEXT_START;
+          talk->kiClear = KI_TEXT_START+training_release_frames(talk->kiFast)+KI_TEXT_HOLD;
+        }
+        if(talk->kiAge >= talk->kiClear+KI_RELEASE_DELAY) {
+          talk->kiPage = KI_IMPACT;
+          talk->kiAge = 0;
+        }
+        return true;
+      }
+      if(talk->kiPage == KI_IMPACT) {
+        if(++talk->kiAge >= KI_RESULT_FRAME) talk->kiPage = KI_RESULT;
+        return true;
+      }
+      /* Chips continue moving behind the result and cost messages. */
+      if(talk->kiAge < 200) talk->kiAge++;
       if(!controls.interact) return true;
       if(talk->kiPage == KI_RESULT && talk->exercise.stage != KI_TOO_LOW) {
         talk->kiPage = KI_COST;

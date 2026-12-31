@@ -187,6 +187,7 @@ typedef struct {
 /* Use after begin_ki_training, with heroes pointing to the solo roster.
  * Pass newly pressed buttons once per exercise frame. A positive return
  * is the new visual tier (1 through 4), zero means no change. */
+unsigned ki_tier(unsigned presses);
 bool start_ki_exercise(KiExercise *exercise, const DialogueState *state);
 unsigned tick_ki_exercise(KiExercise *exercise, unsigned pressed);
 bool resolve_ki_exercise(KiExercise *exercise, DialogueState *state);

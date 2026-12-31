@@ -2920,9 +2920,10 @@ The player restores the parent event and clears travel mode on exit.
 In the Ki exercise Z, X, A and R map to the
 four face buttons. The host accepts one press per frame at 60 Hz.
 The trainer menu is still in English. The exercise uses the Japanese
-instructions and result messages. The player advances a page at a
-time and goes straight from charging to the result. The rock-breaking
-sequence and original message timing remain to be restored.
+instructions and result messages. The player advances the instructions
+and receipts a page at a time. The release message prints automatically
+and responds to confirm. The original printing speed for the instructions
+and receipts remains to be restored.
 
 The ROM test for building 8 follows a fallen Piccolo through result $81, state 13 and the reset
 branch at $00:9535. The separate sparring event 4 returns to the field.
@@ -2996,9 +2997,22 @@ and fighter flashes run on the exercise clock. The ROM test
 `ki_training_equivalence` loads a save outside the Earth trainer and
 plays through to the exercise twice, once each for Goku and Piccolo.
 It compares the score and screen at ticks 0 through 299, skipping
-duplicate display frames while the SNES loads larger auras. This
-comparison covers the charge only. It does not establish a match for
-other fighters, Namek or the surrounding dialogue.
+duplicate display frames while the SNES loads larger auras.
+
+After the last input, the release message stays up for 60 frames after
+printing. The camera moves six pixels per frame for 44 frames. The sky
+travels at half speed and the boulders follow the cliff one frame later.
+The eleven boulders and ten chips use the existing battle impact art.
+The wrapped score selects the velocity multiplier from 0, ½, 1, 1½ and 2.
+Odd negative components round down. The slowest burst repeats four
+frames. Fragments keep moving while the result box is open.
+
+The same ROM test compares every display frame from the final input to
+the start of the reward text. Goku keeps tapping through the release
+message (196 frames) and Piccolo lets it print normally (211 frames).
+Both reach the strongest burst. The field test also checks a playfield
+snapshot for each of the five scores 0, 9, 21, 35 and 49. These checks
+do not cover other fighters, Namek or the timing of the receipts.
 
 Call `resolve_ki_exercise` once after the last frame. Each completed attempt
 uses one session. The game deducts the percentage of the old maximum
