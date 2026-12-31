@@ -11,6 +11,15 @@ enum { CARD_DROP_SLOTS = 3, NO_CARD_DROP = 0xff };
 typedef struct { uint8_t cards[CARD_DROP_SLOTS]; } CardDrops;
 CardDrops victory_cards(unsigned group, unsigned sample);
 
+/* Scripted battle exits 16 through 30 select the next field state. */
+enum { FIRST_BATTLE_EXIT = 16, BATTLE_EXITS = 15 };
+extern const uint8_t battle_exit_states[BATTLE_EXITS];
+typedef struct {
+  unsigned state, result;
+  bool advance, playSound;
+} BattleExit;
+bool scripted_battle_exit(BattleExit *out, unsigned scene, unsigned savedResult);
+
 void begin_rewards(BattleRewards *rewards, const EnemyParty *party);
 bool count_defeat(BattleRewards *rewards, const EnemyCatalog *catalog, unsigned slot);
 

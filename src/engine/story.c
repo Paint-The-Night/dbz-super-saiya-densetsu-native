@@ -480,6 +480,18 @@ bool tick_cast(StoryCast *cast, const StoryPath *path) {
   return true;
 }
 
+const StoryFade sprite_fade = {.masks = {
+  [FADE_OUT] = {0xff,0x55,0xff,0x55,0xaa,0x55,0xaa,0x55,0x00,0x55,0x00,0x11,0x00,0x11,0x00},
+  [FADE_IN]  = {0x00,0x11,0x00,0x55,0x00,0x55,0x00,0x55,0xaa,0x55,0xaa,0x55,0xff,0x55,0xff}
+}, .lead = {[FADE_OUT]=0x55, [FADE_IN]=0x11}};
+
+/* $05:C20D counts down before masking the pending sprite upload. */
+uint8_t actor_fade_mask(FadeDirection direction, unsigned remaining) {
+  if((unsigned)direction > FADE_IN || remaining > STORY_FADE_FRAMES) return 0xff;
+  if(remaining == STORY_FADE_FRAMES) return sprite_fade.lead[direction];
+  return sprite_fade.masks[direction][STORY_FADE_FRAMES-1-remaining];
+}
+
 bool tick_story_art(StoryArt *art, const StoryFade *fade, uint8_t *out, size_t capacity) {
   if(!art || !fade || !out || !art->source || !art->length || capacity < art->length ||
      art->frame >= STORY_FADE_FRAMES || (unsigned)art->direction > FADE_IN) return false;

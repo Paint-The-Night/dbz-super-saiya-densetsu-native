@@ -101,7 +101,15 @@ typedef struct {
   unsigned dismissTick; /* Confirm at the knockout prompt. */
 } MeleeScene;
 
+typedef struct {
+  unsigned remaining;
+  bool leaving, reload;
+} FighterFade;
+/* Return true when a freshly loaded drawing can be masked this tick. */
+bool tick_fighter_fade(FighterFade *fade, unsigned opponentSheet, uint8_t *mask);
+
 typedef enum { NORMAL_POSE, RED_FLASH, KI_FLASH, KNOCKOUT_FLASH } PoseLight;
+PoseLight fighter_light(unsigned fighter, bool gokuBoost, bool active, bool strong);
 enum { FIGHTER_FLASH_COUNT = 3 };
 typedef struct { uint16_t add, outline; } FighterFlash;
 extern const FighterFlash fighter_flashes[FIGHTER_FLASH_COUNT];

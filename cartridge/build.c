@@ -303,6 +303,23 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     const uint8_t commands[] = {FORM,cut.fighter, PORTRAIT,0,cut.fighter, HOLD_POSE,cut.frames,cut.pose};
     memcpy(closeups[i],commands,sizeof commands);
   }
+  uint8_t effects[144];
+  size_t effectSize = 2*GROUND_EFFECTS;
+  for(unsigned i = 0; i < GROUND_EFFECTS; i++) {
+    const ActorPose *pose = &ground_effects[i];
+    if(effectSize+2+4*pose->count > sizeof effects) return false;
+    put_word(effects+2*i,0x81ed+effectSize);
+    effects[effectSize++] = pose->large;
+    for(unsigned j = 0; j < pose->count; j++) {
+      const SpritePart *part = &pose->parts[j];
+      effects[effectSize++] = part->dy;
+      effects[effectSize++] = part->tile;
+      effects[effectSize++] = part->attributes;
+      effects[effectSize++] = part->dx;
+    }
+    effects[effectSize++] = 0x80;
+  }
+  if(effectSize != sizeof effects) return false;
   uint8_t flashes[4*FIGHTER_FLASH_COUNT];
   for(unsigned i = 0; i < FIGHTER_FLASH_COUNT; i++) {
     put_word(flashes+4*i,fighter_flashes[i].add);
@@ -675,6 +692,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2bd3b, 0x74, NULL},
     {0x2c07b, 0x141, NULL},
     {0x2c1bc, sizeof flashes, flashes},
+    {0x2c1c8, 0xab, NULL},
+    {0x2c2b3, 0x19d, NULL},
+    {0x2c450, sizeof battle_exit_states, battle_exit_states},
     {0x2c45f, 0x09, NULL},
     {0x2c93a, 0x21, NULL},
     {0x2d1d6, 0x0b, NULL},
@@ -693,6 +713,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x68269, sizeof profiles.rates, profiles.rates},
     {0x6829e, sizeof profiles.cards, profiles.cards},
     {0x68370, sizeof profiles.targets, profiles.targets},
+    {0x801ed, sizeof effects, effects},
     {0xd711a, 0x245, NULL},
     {0xd735f, sizeof radar_radius, radar_radius},
     {0xd737e, 0x248, NULL},

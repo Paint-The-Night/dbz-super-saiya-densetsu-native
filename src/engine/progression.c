@@ -20,6 +20,22 @@ CardDrops victory_cards(unsigned group, unsigned sample) {
   return result;
 }
 
+/* $05:C41F. The last exit restores the pending result instead of
+ * playing the return sound. State seven advances the event counter. */
+const uint8_t battle_exit_states[BATTLE_EXITS] = {
+  7,7,7,7,7, 0,0,0,0,0, 8,8,0,0,2
+};
+
+bool scripted_battle_exit(BattleExit *out, unsigned scene, unsigned savedResult) {
+  unsigned index = scene-FIRST_BATTLE_EXIT;
+  if(!out || index >= BATTLE_EXITS) return false;
+  unsigned state = battle_exit_states[index];
+  bool restore = index == BATTLE_EXITS-1;
+  *out = (BattleExit){.state=state, .result=restore ? savedResult : 0,
+                      .advance=state == 7, .playSound=!restore};
+  return true;
+}
+
 void begin_rewards(BattleRewards *rewards, const EnemyParty *party) {
   rewards->experience = 0;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {

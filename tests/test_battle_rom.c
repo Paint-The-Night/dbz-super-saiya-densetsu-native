@@ -6,6 +6,7 @@
 #include "engine/impact.h"
 #include "engine/names.h"
 #include "engine/melee.h"
+#include "engine/profiles.h"
 #include "engine/save.h"
 #include "engine/ending.h"
 #include "engine/roster.h"
@@ -88,13 +89,35 @@ static void run_with_x(unsigned routine, uint16_t x) {
   unsigned stack = routine == 0x03e556 || routine == 0x03e5fc ? 0xfff : 0x1ff;
   Cpu cpu = {.x=x, .read=read_byte, .write=write_byte, .idle=idle, .a=type,
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=stack, .mf=true, .i=true};
-  if(entry == 0x01e70d || entry == 0x01e88f || entry == 0x05c07b) cpu.y = x;
+  if(entry == 0x01e70d || entry == 0x01e88f || entry == 0x05c07b || entry == 0x05c341) cpu.y = x;
   if(entry == 0x01e54b) cpu.y = ram[0x748] + 256u*ram[0x749];
   if(entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7 || entry == 0x05d444) cpu.y = 1;
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x05c1c8 && cpu.sp == stack && read_byte(NULL,pc) == 0x60) {
+      inspectCue = cpu.a & 255;
+      return;
+    }
+    if(entry == 0x05c2e2 && pc == 0x05c314) {
+      inspectCue = 1; /* Both shadows requested. */
+      return;
+    }
+    if(entry == 0x05c2b3 && pc == 0x05c418) {
+      inspectCue = cpu.x/2;
+      cpu.pc += 4; /* Skip the sprite writer, keep the timer update. */
+      continue;
+    }
+    if(entry == 0x05c341 && pc == 0x0085b9) {
+      inspectCue = cpu.x/2; /* Stop at the sprite writer. */
+      return;
+    }
+    if(entry == 0x05c41f && pc == 0x05c448) {
+      inspectCue = cpu.a & 255;
+      cpu.pc += 4; /* Skip the sound driver. */
+      continue;
+    }
     if(entry == 0x01904b || entry == 0x01907c) {
       if(pc == 0x019077 || pc == 0x0190ac) {
         cpu.pc += 4; /* Skip the VRAM transfer after drawing the hand. */
@@ -2007,6 +2030,88 @@ static void check_actor_colors(unsigned slot, FighterSprite sprite) {
   if(sprite.colors == NO_COLORS) return;
   for(unsigned i = 0; i < 16; i++)
     CHECK(fighter_colors[sprite.colors][i] == ram[start+2*i]+256u*ram[start+2*i+1]);
+}
+
+static void test_battle_effects(void) {
+  for(unsigned fighter = 0; fighter < REV1_ENEMIES; fighter++) {
+    memset(ram,0,sizeof ram);
+    ram[0x1420] = fighter;
+    ram[0x1434] = fighter_sprites[fighter].sheet;
+    ram[0x1424] = 64;
+    ram[0x17ea] = 112;
+    for(int height = -5; height <= 32; height++) {
+      ram[0x1426] = 112-height;
+      inspectCue = EMPTY_SHADOW;
+      run_with_x(0x05c341,0x1400);
+      CHECK(inspectCue == shadow_layout(fighter,height));
+      if(inspectCue != EMPTY_SHADOW) {
+        CHECK(ram[10] == 112+fighter_layouts[fighter].anchor.y);
+        CHECK(ram[12] == (ram[0x1434] == 0 || ram[0x1434] == 5 ? 62 : 64));
+      }
+    }
+    for(unsigned flags = 0; flags < 8; flags++) {
+      ram[0x1400] = (flags & 2 ? 32 : 0) | (flags & 4 ? 4 : 0);
+      ram[0x1ee] = flags & 1 ? 128 : 0;
+      run_with_x(0x05c1c8,0x1400);
+      CHECK(inspectCue == 128u+fighter_light(fighter,flags&1,flags&2,flags&4));
+    }
+  }
+  for(unsigned action = 0; action < 128; action++)
+    for(unsigned mode = 0; mode < 4; mode++)
+      for(unsigned scene = 18; scene <= 24; scene++) {
+        ram[0xb7] = action;
+        ram[0x1506] = mode;
+        ram[0x14c1] = scene;
+        inspectCue = 0;
+        run(0x05c2e2);
+        CHECK(inspectCue == show_battle_shadows(action,scene,mode == 1));
+      }
+
+  const unsigned effects[] = {1,2,128};
+  for(unsigned i = 0; i < sizeof effects/sizeof *effects; i++) {
+    memset(ram,0,sizeof ram);
+    ram[0x1552] = effects[i];
+    ram[0x1553] = 12;
+    for(int left = 12; left >= 0; left--) {
+      inspectCue = EMPTY_SHADOW;
+      run(0x05c2b3);
+      CHECK(inspectCue == timed_ground_layout(effects[i],left));
+      CHECK(ram[0x1552] == (left > 1 ? effects[i] : 0));
+    }
+  }
+
+  for(unsigned sheet = 18; sheet <= 21; sheet++)
+    for(unsigned d = 0; d < 2; d++)
+      for(unsigned pending = 0; pending < 2; pending++)
+        for(unsigned left = 0; left <= STORY_FADE_FRAMES; left++) {
+          memset(ram,0,sizeof ram);
+          ram[0x1474] = sheet;
+          ram[0x1421] = pending ? 128 : 0;
+          ram[0x1429] = (d == FADE_OUT ? 128 : 0) + left+1;
+          ram[0x804] = 16; /* Pending eight-byte transfer at $00:1000. */
+          ram[0x806] = 8;
+          memset(ram+0x1000,255,8);
+          run(0x05c1ee);
+          FighterFade fade = {.remaining=left+1, .leaving=d == FADE_OUT, .reload=pending};
+          uint8_t mask = 255;
+          bool masked = tick_fighter_fade(&fade,sheet,&mask);
+          CHECK(masked == (!pending && (fade.leaving || sheet == 18 || sheet == 21)));
+          for(unsigned i = 0; i < 8; i++) CHECK(ram[0x1000+i] == mask);
+          CHECK((ram[0x1429]&127) == fade.remaining && ram[0x1421] == 128*fade.reload);
+        }
+
+  for(unsigned scene = 16; scene <= 30; scene++) {
+    memset(ram,0,sizeof ram);
+    ram[0x14c1] = scene;
+    ram[0x14e9] = 42;
+    inspectCue = 0;
+    run(0x05c41f);
+    BattleExit exitState;
+    CHECK(scripted_battle_exit(&exitState,scene,42));
+    CHECK(exitState.state == ram[0x24] && exitState.result == ram[0x14e8]);
+    CHECK(!ram[0x14c1] && ram[0x1220] == exitState.advance);
+    CHECK(inspectCue == (exitState.playSound ? 0x84 : 0));
+  }
 }
 
 static void test_actor_setup(void) {
@@ -4811,6 +4916,7 @@ int main(int argc, char **argv) {
   test_raditz();
   test_ki_drain();
   test_hits();
+  test_battle_effects();
   test_actor_setup();
   test_fighter_flashes();
   test_animation_selection();

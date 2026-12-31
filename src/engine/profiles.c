@@ -136,7 +136,7 @@ const BattleProfile battle_profiles[REV1_ENEMIES] = {
 };
 
 /* Alternate forms use the base identity for targeting and school checks. */
-static unsigned base_identity(unsigned id) {
+unsigned base_identity(unsigned id) {
   switch(id) {
     case F_GOKU57: case F_GOKU58: case F_GOKU59: case F_GOKU60:
       return F_GOKU;

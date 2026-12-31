@@ -1007,7 +1007,7 @@ static void test_scene_battle(void) {
         CHECK(load_story_art(&block, cue, tiles, sizeof tiles));
         CHECK(block.length == sizeof tiles && block.direction == (transitions ? FADE_OUT : FADE_IN));
         for(unsigned frame = 0; frame < STORY_FADE_FRAMES; frame++)
-          CHECK(tick_story_art(&block, &rev1_story.fade, output, sizeof output));
+          CHECK(tick_story_art(&block, &sprite_fade, output, sizeof output));
         if(!transitions) CHECK(!memcmp(output, tiles, sizeof tiles));
         else for(unsigned i = 0; i < sizeof output; i++) CHECK(output[i] == 0);
         transitions++;
@@ -2121,7 +2121,7 @@ static void test_rescue_event(void) {
           CHECK(load_story_art(&art, command, tiles, sizeof tiles));
           CHECK(art.destination == 0x3400 && art.length == sizeof tiles);
           while(art.frame < STORY_FADE_FRAMES)
-            CHECK(tick_story_art(&art, &rev1_story.fade, output, sizeof output));
+            CHECK(tick_story_art(&art, &sprite_fade, output, sizeof output));
           break;
         }
         case STORY_TRAVEL_MODE: CHECK(command.value == 16); break;

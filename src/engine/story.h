@@ -177,7 +177,10 @@ enum { STORY_FADE_FRAMES = 15 };
 typedef enum { FADE_OUT, FADE_IN } FadeDirection;
 typedef struct {
   uint8_t masks[2][STORY_FADE_FRAMES];
+  uint8_t lead[2]; /* Extra first step for a 16-tick actor fade. */
 } StoryFade;
+extern const StoryFade sprite_fade;
+uint8_t actor_fade_mask(FadeDirection direction, unsigned remaining);
 typedef struct {
   const uint8_t *source;
   size_t length;

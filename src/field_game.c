@@ -602,7 +602,7 @@ static bool advance_arrival(FieldGame *game) {
     /* Applying the same bit mask to each tile plane selects whole
      * columns in the decoded sprite. Work from the intact image. */
     EnemyArt *art = &game->battle.art[0];
-    unsigned mask = rev1_story.fade.masks[FADE_IN][event->intro.fadeFrame++];
+    unsigned mask = sprite_fade.masks[FADE_IN][event->intro.fadeFrame++];
     for(unsigned tile = 0; tile < art->count; tile++)
       for(unsigned y = 0; y < 8; y++)
         for(unsigned x = 0; x < 8; x++)
@@ -773,7 +773,7 @@ static bool step_field_event(FieldGame *game) {
   if(event->art.source) {
     StoryArt *art = &event->art;
     if(art->destination >= FIELD_SPRITE_BYTES ||
-       !tick_story_art(art, &rev1_story.fade, game->sprites.tiles+art->destination,
+       !tick_story_art(art, &sprite_fade, game->sprites.tiles+art->destination,
                        FIELD_SPRITE_BYTES-art->destination)) return false;
     if(art->frame == STORY_FADE_FRAMES) {
       art->source = NULL;

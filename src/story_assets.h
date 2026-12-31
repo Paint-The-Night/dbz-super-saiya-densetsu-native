@@ -4,7 +4,6 @@
 
 enum { REV1_EVENTS = 83, REV1_PATHS = 16, REV1_COMMANDS = 1389 };
 typedef struct {
-  StoryFade fade;
   uint32_t piccoloPowers[PICCOLO_POWER_ROWS];
   uint16_t gravityRewards[GRAVITY_ROWS];
   StoryPath paths[REV1_PATHS];

@@ -11,7 +11,6 @@
  * is the first scanline using the new shoreline position. */
 typedef struct {
   unsigned delay, scrollLine, allyDelay, allyScrollLine;
-  bool wideShadow;
 } FallTiming;
 #include "landing_art.inc"
 
@@ -178,10 +177,54 @@ static void draw_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
   }
 }
 
-/* Alternate roster entries can keep the drawing but change its shadow. */
-static bool wide_shadow(unsigned sheet, unsigned fighter) {
-  return fallTiming[sheet].wideShadow || fighter == F_FRIEZA78 ||
-         fighter == F_FRIEZA99 || fighter == F_GOHAN102;
+/* $10:81ED. Shadow pieces run from right to left. The outer tiles
+ * mirror across the centre and wider layouts repeat the inner tile. */
+#define FLAT(x,tile) {x,-4,tile,0x30}
+#define FLIPPED(x,tile) {x,-4,tile,0x70}
+const ActorPose ground_effects[GROUND_EFFECTS] = {
+  { (const SpritePart[]){FLAT(-4,247)}, 1, false },
+  { (const SpritePart[]){
+    {0,0,248,0xf0}, {0,-8,248,0x70},
+    {-8,0,248,0xb0}, {-8,-8,248,0x30}}, 4, false },
+  { (const SpritePart[]){
+    {0,0,252,0x30}, {-8,0,251,0x30}, {0,-8,250,0x30}, {-8,-8,249,0x30}}, 4, false },
+  { (const SpritePart[]){FLIPPED(0,253), FLAT(-8,253)}, 2, false },
+  { (const SpritePart[]){FLIPPED(8,253), FLIPPED(0,254), FLAT(-8,254), FLAT(-16,253)}, 4, false },
+  { (const SpritePart[]){FLAT(0,255), FLIPPED(16,253), FLIPPED(8,254),
+                         FLAT(-8,255), FLAT(-16,254), FLAT(-24,253)}, 6, false },
+  { (const SpritePart[]){FLIPPED(20,253), FLIPPED(12,254), FLAT(4,255),
+                         FLAT(-4,255), FLAT(-12,255), FLAT(-20,254), FLAT(-28,253)}, 7, false },
+  {0}
+};
+#undef FLAT
+#undef FLIPPED
+
+/* $05:C2B3 alternates the first two drawings every two frames. */
+unsigned timed_ground_layout(unsigned effect, unsigned remaining) {
+  if(!remaining || !effect) return EMPTY_SHADOW;
+  if(effect == 0x80) return remaining/2%2;
+  return effect < GROUND_EFFECTS ? effect : EMPTY_SHADOW;
+}
+
+/* $05:C341 tests first-form Frieza before reducing alternate records
+ * to their base identity. The sprite sheet alone cannot tell them apart. */
+static bool wide_shadow(unsigned fighter) {
+  unsigned id = base_identity(fighter);
+  return fighter != F_FRIEZA1 && id != F_CHIAOTZU && id != F_VEGETA && id != F_KINGKAI &&
+         (id < F_KAIWAREMAN || id > F_KRILLIN) && (id < F_GULDO || id > F_PURIN);
+}
+
+unsigned shadow_layout(unsigned fighter, int height) {
+  if(fighter >= REV1_ENEMIES || height < -4 || height >= 32) return EMPTY_SHADOW;
+  unsigned layout = (wide_shadow(fighter) ? 6 : 5) - height/8;
+  return layout < FIRST_SHADOW ? EMPTY_SHADOW : layout;
+}
+
+bool show_battle_shadows(unsigned action, unsigned scene, bool specialView) {
+  if(action == 0x12) return false;
+  if(!specialView || action >= 0x70) return true;
+  if(action == 0x1f) return scene == 19 || scene == 23;
+  return action < 0x15 || action == 0x1a || action == 0x1b;
 }
 
 static bool shadow_pixel(const LandingTiles *tiles, int x, unsigned y, int width) {
@@ -252,7 +295,7 @@ static bool falling_pose(uint8_t screen[][256][3], const LandingTiles *tiles,
 
 static bool draw_fall(uint8_t screen[][256][3], const LandingTiles *tiles,
                       unsigned fighter, unsigned sheet, bool allyTarget, int tick) {
-  bool wide = wide_shadow(sheet,fighter);
+  bool wide = wide_shadow(fighter);
   unsigned width = tick >= 17 ? (wide ? 48 : 32) : (wide && tick == 16 ? 16 : 0);
   int drop = tick < 17 ? 9*(tick-17) : tick == 24 ? 7 : 0;
   return falling_pose(screen,tiles,fighter,sheet,allyTarget,98+drop,tick < 6,width,117);
@@ -315,7 +358,7 @@ bool draw_airborne_view(uint8_t screen[][256][3], const ChaseTiles *coast, const
   unsigned sheet = fall_sheet(target);
   if(!tiles || sheet >= SHEET_COUNT) return false;
   int centerY = tick < 19 ? 9*(int)tick-66 : 105;
-  unsigned width = frame == AIRBORNE_PAN_FRAMES && wide_shadow(sheet,target) ? 16 : 0;
+  unsigned width = frame == AIRBORNE_PAN_FRAMES && wide_shadow(target) ? 16 : 0;
   return falling_pose(screen,tiles,target,sheet,allyTarget,centerY,tick < 7,width,137);
 }
 
@@ -367,7 +410,7 @@ static void fighter_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
   static const unsigned heights[] = {159,156,152,152,148,148,144,141,137};
   unsigned top = tick >= 86 ? 133 : heights[tick-77];
   int width = tick >= 85 ? 56 : tick >= 83 ? 48 : tick >= 79 ? 32 : 16;
-  if(!wide_shadow(sheet,fighter)) width -= tick >= 85 ? 8 : 16;
+  if(!wide_shadow(fighter)) width -= tick >= 85 ? 8 : 16;
   int center = hero ? 112 : 144;
   if(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU) center -= 2;
   if(moving && tick >= 120) {
@@ -432,7 +475,7 @@ static void drop_shadow(uint8_t screen[][256][3], const LandingTiles *tiles, uns
   if(!moving && tick >= drop_cut(reverse)) return;
   int top = time < 236 ? 153 : time < 238 ? 148 : time < 240 ? 141 : 133;
   int width = time < 236 ? 16 : time < 240 ? 32 : 48;
-  if(!wide_shadow(sheet,fighter)) width -= 16;
+  if(!wide_shadow(fighter)) width -= 16;
   int center = hero ? 112 : 144;
   if(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU) center -= 2;
   if(moving) {
@@ -473,9 +516,9 @@ void elevated_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
                    unsigned fighter, bool enemy, bool reverse, int x, unsigned height, unsigned rise) {
   unsigned sheet = fall_sheet(fighter);
   if(sheet >= SHEET_COUNT) return;
-  int size = (wide_shadow(sheet,fighter) ? 4 : 3)-(int)height;
-  if(size <= 0) return;
-  int width = size == 4 ? 56 : 16*size;
+  if(height >= 4) return;
+  int width = 8*ground_effects[shadow_layout(fighter,8*height)].count;
+  if(!width) return;
   int center = (reverse ? 248-x : x)+(enemy ? 8 : 0);
   if(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU) center -= 2;
   draw_shadow(screen,tiles,center-width/2,109+rise+fighter_layouts[fighter].anchor.y,width);
@@ -776,7 +819,7 @@ bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const L
     paint_landscape_row(screen,y,coast,art,kai ? tiles->lawn : coast->shore,row);
   }
   unsigned sheet = fall_sheet(target);
-  if(tick >= 400 && sheet < SHEET_COUNT && wide_shadow(sheet,target)) {
+  if(tick >= 400 && sheet < SHEET_COUNT && wide_shadow(target)) {
     draw_shadow(screen,tiles,allyTarget ? 102 : 138,157,16);
   }
   return true;
@@ -1172,7 +1215,7 @@ static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const 
   cliff_background(screen,coast,art,step,allyTarget);
   if(tick < 8) return true;
   int shift = tick < 10 ? -162 : tick < 28 ? 9*(tick-28) : 0;
-  bool wide = wide_shadow(sheet,fighter);
+  bool wide = wide_shadow(fighter);
   int width = wide ? 56 : 48;
   int center = allyTarget ? 126-shift : 130+shift;
   if(sheet == SHEET_KRILLIN || sheet == SHEET_GOKU) center -= 2;

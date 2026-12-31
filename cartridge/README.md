@@ -476,8 +476,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:C07B–C0EC | 02C07B–02C0EC | 114 | reactions.s, load fighter sheet and palette, saving colours for flash recovery |
 | $05:C0ED–C1BB | 02C0ED–02C1BB | 207 | reactions.s, alternate fighter flashes with saved colours every four frames |
 | $05:C1BC–C1C7 | 02C1BC–02C1C7 | 12 | Red, yellow and white highlights and outline colours from melee.c |
-| $05:C273–C290 | 02C273–02C290 | 30 | Fade-in masks |
-| $05:C293–C2B0 | 02C293–02C2B0 | 30 | Fade-out masks |
+| $05:C1C8–C1ED | 02C1C8–02C1ED | 38 | reactions.s, select a fighter flash |
+| $05:C1EE–C272 | 02C1EE–02C272 | 133 | reactions.s, apply a fade to a pending sprite transfer |
+| $05:C273–C292 | 02C273–02C292 | 32 | Fade-in masks, including the extra opening step |
+| $05:C293–C2B2 | 02C293–02C2B2 | 32 | Fade-out masks, including the extra opening step |
+| $05:C2B3–C2E1 | 02C2B3–02C2E1 | 47 | reactions.s, advance the timed effect |
+| $05:C2E2–C41E | 02C2E2–02C41E | 317 | reactions.s, place and scale fighter shadows |
+| $05:C41F–C44F | 02C41F–02C44F | 49 | reactions.s, resume play after scripted fights |
+| $05:C450–C45E | 02C450–02C45E | 15 | Scripted exit states from progression.c |
 | $05:C45F–C467 | 02C45F–02C467 | 9 | reactions.s, dispatch the form change |
 | $05:C93A–C95A | 02C93A–02C95A | 33 | training.s, fetch next level threshold |
 | $05:D1D6–D1E0 | 02D1D6–02D1E0 | 11 | reactions.s, wait for the battle message to finish |
@@ -592,6 +598,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0F:B5D5–C8C9 | 07B5D5–07C8C9 | 4,853 | Field sheets 18–28 |
 | $0F:C8CF–D72E | 07C8CF–07D72E | 3,680 | Field sheets 29–37 |
 | $0F:F9C6–FFFF | 07F9C6–07FFFF | 1,594 | $FF padding |
+| $10:81ED–827C | 0801ED–08027C | 144 | Eight layouts for timed effects and shadows from landing.c |
 | $10:82BD–83BC | 0802BD–0803BC | 256 | Four follow-up speed-line gradients and their dim phases |
 | $10:83BD–843C | 0803BD–08043C | 128 | Red, violet, green and blue radial palette cycles |
 | $10:87BD–87DC | 0807BD–0807DC | 32 | Dust cloud palettes |

@@ -1,5 +1,6 @@
 #include "training_motion.h"
 #include "profiles.h"
+#include "story.h"
 #include "melee.h"
 #include "flyers.h"
 #include "battle_screen.h"
@@ -493,6 +494,26 @@ bool can_draw_melee(const MeleeScene *scene) {
   if(path == RECOVERING_FALL || path == SHORT_FALL) path = DOWNWARD_STRIKE;
   return supports_poses(actor,path,true,false,scene->powerStrike) &&
          supports_poses(target,path,false,pursuit_dodge(scene->move),false);
+}
+
+/* $05:C1EE. Recoome and Burter skip the entrance fade. A pending
+ * pose upload consumes a tick but leaves the transfer buffer alone. */
+bool tick_fighter_fade(FighterFade *fade, unsigned opponentSheet, uint8_t *mask) {
+  if(!fade->leaving && (opponentSheet == SHEET_RECOOME || opponentSheet == SHEET_BURTER))
+    fade->remaining = 0;
+  if(!fade->remaining) return false;
+  fade->remaining--;
+  if(fade->reload) return false;
+  *mask = actor_fade_mask(fade->leaving ? FADE_OUT : FADE_IN,fade->remaining);
+  fade->reload = fade->remaining != 0;
+  return true;
+}
+
+/* $05:C1C8 uses the base identity, including Goku's later forms. */
+PoseLight fighter_light(unsigned fighter, bool gokuBoost, bool active, bool strong) {
+  if(gokuBoost && base_identity(fighter) == F_GOKU) return RED_FLASH;
+  if(!active) return NORMAL_POSE;
+  return strong ? KNOCKOUT_FLASH : KI_FLASH;
 }
 
 /* $05:C116. Black outlines have their own highlight. Other inks
@@ -1972,9 +1993,8 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
 /* The defeat effect removes alternating columns in two-frame steps.
  * The last flicker leaves one column out of every four. */
 static unsigned fade_columns(unsigned step, bool odd, unsigned last) {
-  static const uint8_t fade[] = {15,5,15,5,10,5,10,5,0,5,0,1,0,1};
-  if(step >= COUNT(fade)) return 0;
-  unsigned mask = fade[step];
+  if(step >= STORY_FADE_FRAMES) return 0;
+  unsigned mask = sprite_fade.masks[FADE_OUT][step] & 15;
   if(mask == 1) return last;
   return odd ? ((mask & 5)<<1) | ((mask & 10)>>1) : mask;
 }

@@ -1,6 +1,7 @@
 #ifndef ENGINE_LANDING_H
 #define ENGINE_LANDING_H
 #include "chase.h"
+#include "actors.h"
 #include "battle.h"
 #include "impact.h"
 
@@ -12,6 +13,13 @@ typedef enum {
 static inline bool cliff_impact(ImpactView view) {
   return view == EARTH_CLIFF || view == NAMEK_CLIFF;
 }
+
+/* Three temporary effects, four shadow sizes and an empty drawing. */
+enum { FIRST_SHADOW = 3, EMPTY_SHADOW = 7, GROUND_EFFECTS = 8 };
+extern const ActorPose ground_effects[GROUND_EFFECTS];
+unsigned timed_ground_layout(unsigned effect, unsigned remaining);
+unsigned shadow_layout(unsigned fighter, int height);
+bool show_battle_shadows(unsigned action, unsigned scene, bool specialView);
 
 LandingStage landing_stage(ImpactView view, unsigned page);
 

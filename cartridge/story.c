@@ -416,7 +416,7 @@ static bool pack_streaks(Section out[3]) {
 
 bool pack_story(Section out[STORY_SECTIONS]) {
   static uint8_t program[END-DIRECTORY], powers[3*PICCOLO_POWER_ROWS], rewards[2*GRAVITY_ROWS];
-  static uint8_t loss[32], masks[2][2*STORY_FADE_FRAMES];
+  static uint8_t loss[32], masks[2][2*(STORY_FADE_FRAMES+1)];
   if(!pack_program(program)) return false;
   for(unsigned i = 0; i < PICCOLO_POWER_ROWS; i++) {
     unsigned value = rev1_story.piccoloPowers[i];
@@ -429,8 +429,8 @@ bool pack_story(Section out[STORY_SECTIONS]) {
     loss[i] = loss_codes[field_loss_rules[i]];
   }
   for(unsigned d = 0; d < 2; d++)
-    for(unsigned i = 0; i < STORY_FADE_FRAMES; i++)
-      memset(masks[d]+2*i, rev1_story.fade.masks[d][STORY_FADE_FRAMES-1-i], 2);
+    for(unsigned timer = 0; timer <= STORY_FADE_FRAMES; timer++)
+      memset(masks[d]+2*timer,actor_fade_mask(d,timer),2);
   out[0] = (Section){0x1c5ba, sizeof powers, powers};
   out[1] = (Section){0x1cdb1, sizeof rewards, rewards};
   out[2] = (Section){0x2a15f, sizeof loss, loss};

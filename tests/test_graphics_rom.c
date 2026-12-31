@@ -1988,11 +1988,11 @@ static void test_story_commands(void) {
           if(cue.op == STORY_SCREEN_EFFECT)
             for(unsigned k = 0; k < 2048; k++) tiles[k] = ram[0x10000+k] = k*13+trial;
           CHECK(load_story_art(&art, cue, tiles, sizeof tiles));
-          CHECK(!tick_story_art(&art, &rev1_story.fade, output, art.length-1) && !art.frame);
+          CHECK(!tick_story_art(&art, &sprite_fade, output, art.length-1) && !art.frame);
           for(unsigned step = 0; step < STORY_FADE_FRAMES; step++) {
             memset(ram+0x800, 0, 256);
             run(0x03ac41);
-            CHECK(tick_story_art(&art, &rev1_story.fade, output, sizeof output));
+            CHECK(tick_story_art(&art, &sprite_fade, output, sizeof output));
             unsigned transfer = 0x800+ram[0x15e9]+256u*ram[0x15ea];
             CHECK(transfer < 0x900);
             const uint8_t *job = ram+transfer;
@@ -2002,7 +2002,7 @@ static void test_story_commands(void) {
             CHECK(buffer <= sizeof ram-art.length && !memcmp(output, ram+buffer, art.length));
             CHECK(!!(ram[0x1648]&64) == (art.frame == STORY_FADE_FRAMES));
           }
-          CHECK(!tick_story_art(&art, &rev1_story.fade, output, sizeof output));
+          CHECK(!tick_story_art(&art, &sprite_fade, output, sizeof output));
           break;
         }
         case STORY_SHARED_PALETTE: case STORY_HIDE_SCREEN_ACTOR: case STORY_CLEAR_SCENE_ACTOR: {

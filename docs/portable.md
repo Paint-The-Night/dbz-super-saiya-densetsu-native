@@ -2183,6 +2183,16 @@ Black outlines use a separate colour. The CPU test checks all 32,768
 RGB555 inputs for each highlight and stops a flash during the hold
 to verify immediate restoration.
 
+Battle shadows use the fighter’s identity and distance above the
+ground. Most fighters start with a 56-pixel shadow. Smaller fighters
+start at 48 pixels. First-form Frieza uses the smaller shadow even
+though some other records with his base identity use the larger one.
+Every eight pixels of height removes one size until the shadow
+disappears. The CPU comparison checks all 105 fighters from five
+pixels below ground to 32 above it. The cartridge builder packs the
+eight layouts in `ground_effects` into the pointer table and sprite
+lists at $10:81ED.
+
 At $05:AF00 the game reads bit one of the first random stream to
 choose Goku’s animation. The original timing selects $72, a vertical
 jump lasting 296 frames. The delayed replay selects $70, a higher
@@ -2951,6 +2961,13 @@ to a separate buffer using the masks at $05:C273. The host copies the
 result to the byte offset in `destination`. The CPU comparison checks
 the destination, length and every output byte on all 15 frames of
 31 actor art commands and four screen effects.
+
+Battle and story fades share `sprite_fade`. A battle can use one
+additional mask before the 15 story frames. Recoome and Burter skip
+the entrance fade. A pending pose upload advances the countdown
+without masking the buffer. The CPU comparison covers both fade
+directions, all 16 timer values, four opponent sheets and both
+upload states.
 
 The event 25 route starts with two heroes trained to level 35 and
 a fixed camera. It places a character, fades in the graphics, runs

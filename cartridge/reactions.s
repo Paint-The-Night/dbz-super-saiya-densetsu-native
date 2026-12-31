@@ -942,7 +942,7 @@ roundReactions:
     adc #heroes
     tax
     sep #$20
-    jsr $c1d9
+    jsr .loword(statusFlash)
     sta $153b
 @resume:
     jsl $1d8b46
@@ -1664,6 +1664,334 @@ flashFighter:
     rts
 .assert * = $05c1bc, error, "battle flash size changed"
 
+; The active Goku effect takes priority over the two status bits.
+.segment "ACTOR_FADE"
+.org $05c1c8
+chooseFlash:
+    lda $20,x
+    jsr .loword(fighterType)
+    cmp #0
+    bne statusFlash
+    lda $01ee
+    bpl statusFlash
+    lda #$81
+    rts
+statusFlash:
+    lda $00,x
+    and #$24
+    cmp #$20
+    bne :+
+    lda #$82
+    rts
+:   cmp #$24
+    bne :+
+    lda #$83
+    rts
+:   lda #$80
+    rts
+
+; The two special sheets skip the entrance fade. An outgoing fade
+; still runs, as does an explicit call to fadeActor.
+checkActorFade:
+    rep #$20
+    .a16
+    lda f:$059b89,x
+    tay
+    sep #$20
+    .a8
+    lda $1474
+    cmp #19
+    beq @skip
+    cmp #20
+    bne fadeTimer
+@skip:
+    lda $0029,y
+    bmi fadeTimer
+    lda #0
+    sta $0029,y
+    rtl
+fadeActor:
+    rep #$20
+    .a16
+    lda f:$059b89,x
+    tay
+    sep #$20
+    .a8
+fadeTimer:
+    lda $0029,y
+    and #$7f
+    beq @done
+    lda $0029,y
+    dec
+    sta $0029,y
+    lda $0021,y
+    bmi @done
+    lda $0029,y
+    and #$7f
+    beq :+
+    lda $0021,y
+    ora #$80
+    sta $0021,y
+:   lda $0029,y
+    bpl :+
+    and #$7f
+    ora #16
+:   asl
+    pha
+    lda #0
+    xba
+    pla
+    phx
+    tax
+    rep #$20
+    .a16
+    lda f:$05c273,x
+    sta $10
+    plx
+    lda $15e9,x
+    tay
+    lda $0803,y
+    sta $00
+    lda $0805,y
+    sta $02
+    lda $0806,y
+    tay
+    dey
+    dey
+@mask:
+    lda [$00],y
+    and $10
+    sta [$00],y
+    dey
+    dey
+    bpl @mask
+    sep #$20
+    .a8
+@done:
+    rtl
+.assert * = $05c273, error, "actor fade size changed"
+
+.segment "BATTLE_SHADOWS"
+.org $05c2b3
+timedEffect:
+    lda #0
+    xba
+    lda $1552
+    beq @done
+    cmp #$80
+    bne :+
+    lda $1553
+    lsr
+    and #1
+:   asl
+    tax
+    lda #32
+    sta $03
+    ldy $1554
+    sty $0c
+    ldy $1556
+    sty $0a
+    jsl drawBattleEffect
+    dec $1553
+    bne @done
+    stz $1552
+@done:
+    rtl
+
+battleShadows:
+    lda action
+    cmp #$12
+    beq @done
+    lda $1506
+    lsr
+    bcc @both
+    lsr
+    bcs @both
+    lda action
+    cmp #$70
+    bcs @both
+    cmp #$1f
+    bne :+
+    lda $14c1
+    cmp #19
+    beq @both
+    cmp #23
+    beq @both
+    bne @done
+:   cmp #$1a
+    beq @both
+    cmp #$1b
+    beq @both
+    cmp #$15
+    bcs @done
+@both:
+    ldx $17e5
+    ldy #456
+    lda $b0
+    and #4
+    beq :+
+    ldx $17e1
+    ldy #112
+:   stx a:$0035
+    sty $17ea
+    ldy #$1400
+    jsl fighterShadow
+    ldy #$1440
+    jsl fighterShadow
+    stz a:$0035
+    stz a:$0036
+@done:
+    rtl
+
+; Select a shadow from the fighter's identity, then shrink it one
+; size per eight pixels above the ground. Index 7 is an empty layout.
+fighterShadow:
+    lda $0029,y
+    bne :+
+    lda #0
+    xba
+    lda $0020,y
+    bpl @active
+:   rtl
+@active:
+    rep #$20
+    .a16
+    asl
+    clc
+    adc #$fd79
+    sta $00
+    lda $0024,y
+    sta $0c
+    lda $0026,y
+    sta $0e
+    lda $17ea
+    sta $0a
+    sep #$20
+    .a8
+    lda #1
+    sta $02
+    lda $0034,y
+    beq :+
+    cmp #5
+    bne @size
+:   rep #$20
+    .a16
+    dec $0c
+    dec $0c
+    sep #$20
+    .a8
+@size:
+    ldx #10
+    lda $0020,y
+    and #$7f
+    cmp #53
+    beq @anchor
+    jsl baseFighter
+    cmp #13
+    beq @anchor
+    cmp #15
+    beq @anchor
+    cmp #52
+    beq @anchor
+    cmp #3
+    bcc @wide
+    cmp #11
+    bcc @anchor
+    cmp #37
+    bcc @wide
+    cmp #40
+    bcc @anchor
+@wide:
+    ldx #12
+@anchor:
+    ldy #1
+    lda [$00],y
+    clc
+    adc $0a
+    sta $0a
+    lda $0b
+    adc #0
+    sta $0b
+    rep #$20
+    .a16
+    lda $0e
+    clc
+    adc a:$0035
+    sta $0e
+    lda $17ea
+    sec
+    sbc $0e
+    bcs @height
+    cmp #$fffc
+    bcs @check
+    bcc effectDone
+@height:
+    cmp #8
+    bcc @check
+    dex
+    dex
+    cmp #16
+    bcc @check
+    dex
+    dex
+    cmp #24
+    bcc @check
+    dex
+    dex
+    cmp #32
+    bcc @check
+    ldx #14
+@check:
+    cpx #6
+    bcs drawBattleEffect
+    ldx #14
+drawBattleEffect:
+    rep #$20
+    lda f:$1081ed,x
+    sta $00
+    sep #$20
+    .a8
+    lda #$10
+    sta $02
+    lda #32
+    sta $03
+    lda flags
+    and #1
+    sta $09
+    lda #168
+    sta $0e
+    jsl $0085b9
+effectDone:
+    sep #$20
+    rtl
+
+; Scripted exits 16 through 30 override the normal field return.
+scriptedExit:
+    lda #0
+    xba
+    lda $14c1
+    sec
+    sbc #16
+    tax
+    lda f:$05c450,x
+    sta $24
+    cmp #7
+    bne :+
+    inc $1220
+:   stz $14e8
+    cpx #14
+    bne @sound
+    lda $14e9
+    sta $14e8
+    bra @done
+@sound:
+    lda #$84
+    jsl $0485a1
+@done:
+    stz $14c1
+    rtl
+.assert * = $05c450, error, "battle shadow and exit size changed"
+
 ; Unlike comparePower, this routine puts the attacker's effective
 ; power in $07 and the target's in $17. Y counts winning rolls.
 .segment "POWER_ATTACK"
@@ -2197,8 +2525,6 @@ baseFighter:
     rtl
 .assert * = $05b572, error, "target comparisons size changed"
 
-.segment "BATTLE_ID"
-.org $05b572
 fighterType:
     phx
     and #$7f
@@ -2224,8 +2550,6 @@ schoolBonusAllowed:
     rts
 .assert * = $05b594, error, "fighter lookup size changed"
 
-.segment "APE_FORMS"
-.org $05b594
 apeForm:
     phx
     ldx #16
@@ -2271,8 +2595,6 @@ restoreParty:
     rtl
 .assert * = $05b5e3, error, "Great Ape form size changed"
 
-.segment "HIT_SCORE"
-.org $05b5e3
 hitScore:
     stz result
     lda $14e8
