@@ -4215,7 +4215,14 @@ each outcome occurs.
 Other encounters can use the compact English command menu.
 
 Free flight uses a shared eight-tick clock for pose changes and
-Earth water highlights. The shadow flickers on alternate frames
+water highlights. Earth and Kai share a blue palette. Namek uses green
+highlights. Each cycle moves from the base palette to two successive
+highlights, then back through the first highlight. The graphics test
+compares all 16 colors with $06:EBC1 for 256 ticks on each of the 48
+maps. The field test saves and reloads during the second highlight
+while hovering over a cave entrance on Namek.
+
+The shadow flickers on alternate frames
 while travelling and stays visible while hovering. At $01:842E the
 game samples the upper left cell of each 32-pixel square. The same
 surface selects the battle backdrop and places the shadow eight pixels

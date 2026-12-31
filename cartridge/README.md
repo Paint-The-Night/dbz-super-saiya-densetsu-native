@@ -401,6 +401,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $06:E815–E81E | 036815–03681E | 10 | Last room surface row |
 | $06:E969–EAD3 | 036969–036AD3 | 363 | reactions.s, convert 24-bit amounts to packed decimal and glyphs |
 | $06:EAD4–EBC0 | 036AD4–036BC0 | 237 | display.s, select battle palette and tile map |
+| $06:EBC1–EC11 | 036BC1–036C11 | 81 | camera.s, water palette cycle and pointers |
+| $06:EC12–ED68 | 036C12–036D68 | 343 | camera.s, load exits, apply story variants, test doors and map boundaries |
 | $06:ED69–F1EB | 036D69–0371EB | 1,155 | camera.s, camera tracking, row and column transfers, tile lookup and initial view |
 | $06:F1EE–F875 | 0371EE–037875 | 1,672 | Page and layout pointers, dimensions and page grids |
 | $06:F876–F935 | 037876–037935 | 192 | Outdoor and room palette pointers |
@@ -459,7 +461,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0B:8000–FFFF | 058000–05FFFF | 32,768 | 64 outdoor pages |
 | $0C:8000–C3FF | 060000–0643FF | 17,408 | 21 outdoor and 13 indoor pages |
 | $0C:C600–C9FF | 064600–0649FF | 1,024 | Two indoor pages |
-| Multiple ranges in $0C | landscape.c | 2,240 | Seven room and ten outdoor color schemes plus two Earth water palettes |
+| Multiple ranges in $0C | landscape.c | 2,304 | Seven room and ten outdoor color schemes plus four water palettes for Earth and Namek |
 | $0C:DB00–E152 | 065B00–066152 | 1,619 | 136 four-bit smoke tiles |
 | $0C:E194–E49F | 066194–06649F | 780 | 92 energy effect tiles |
 | $0C:EBE6–EF08 | 066BE6–066F08 | 803 | Dragon Radar, 36 compressed four-bit tiles |

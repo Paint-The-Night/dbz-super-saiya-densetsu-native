@@ -355,8 +355,8 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
     game->returnFrame = MAP_RETURN_FRAMES + extra.hoverPhase-1;
     game->returnHeld = FACE_NONE;
   }
-  if((field->player.flying || game->returnFromSave || game->mapCycle) && start.map < MAP_COUNT && !outdoor_schemes[start.map])
-    animate_earth_water(&game->background,field_art_frame(game));
+  if(field->player.flying || game->returnFromSave || game->mapCycle)
+    animate_map_water(&game->background,start.map,field_art_frame(game));
   for(unsigned i = 0; i < WALKER_SLOTS; i++) {
     const uint8_t *p = extra.walkers[i];
     WorldObject *walker = &game->objects.walkers[i];

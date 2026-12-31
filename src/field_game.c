@@ -2162,7 +2162,6 @@ static bool step_pursuit(FieldGame *game, FieldControls controls) {
  * and player restart together, before the first accepted direction. */
 static bool step_map_return(FieldGame *game, FieldControls controls) {
   unsigned elapsed = game->returnFrame;
-  bool water = game->objects.map < MAP_COUNT && !outdoor_schemes[game->objects.map];
   PlayerMotion *player = &game->field.player;
   unsigned ready = game->returnFromSave ? SAVE_MAP_READY : MAP_RETURN_FRAMES;
   if(elapsed < ready) game->returnHeld = controls.direction;
@@ -2177,7 +2176,7 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
       fill_terrain_window(&game->mapWindow,&game->terrain.map,game->field.camera.position);
     } else {
       game->mapCycle = 0;
-      if(water) animate_earth_water(&game->background,8);
+      animate_map_water(&game->background,game->objects.map,8);
     }
     game->returnFromSave = false;
     game->returnFrame = 0;
@@ -2187,7 +2186,7 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
   game->returnFrame++;
   if(elapsed < MAP_RELOAD_FRAMES) return true;
   unsigned age = elapsed-MAP_RELOAD_FRAMES;
-  if(water && age%8 == 0) animate_earth_water(&game->background,age);
+  if(age%8 == 0) animate_map_water(&game->background,game->objects.map,age);
   advance_wait(&game->battle.rng);
   game->tick++;
   game->pose = player->flying ? field_pose(POSE_HOVER,player->facing,age/8%2)
@@ -2357,9 +2356,8 @@ static void command_clock(FieldGame *game, unsigned age) {
   if(!game->mapCycle || (age < COMMAND_DIM && (age&1))) return;
   game->mapCycle = 1+game->mapCycle%32;
   unsigned phase = field_art_frame(game);
-  unsigned map = game->objects.map;
-  if(age < COMMAND_DIM && map < MAP_COUNT && !outdoor_schemes[map])
-    animate_earth_water(&game->background,phase);
+  if(age < COMMAND_DIM)
+    animate_map_water(&game->background,game->objects.map,phase);
   if(game->field.player.flying)
     game->pose = field_pose(POSE_HOVER,game->field.player.facing,phase/8%2);
 }
@@ -2647,7 +2645,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
           b->prompt.step = BATTLE_OPTIONS;
       }
       if(arrival->tick < MAP_FADE_FRAMES)
-        animate_earth_water(&game->background,field_art_frame(game)+arrival->tick);
+        animate_map_water(&game->background,game->objects.map,field_art_frame(game)+arrival->tick);
       return true;
     }
   }
@@ -2779,9 +2777,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     game->mapCycle = 1+game->mapCycle%32;
     /* The palette is only uploaded at eight-tick boundaries. Closing
      * the command window occupies the first transfer after Cancel. */
-    if(!game->flightMenuAge && !afterCancel && field_art_frame(game)%8 == 0 &&
-       map < MAP_COUNT && !outdoor_schemes[map])
-      animate_earth_water(&game->background,field_art_frame(game));
+    if(!game->flightMenuAge && !afterCancel && field_art_frame(game)%8 == 0)
+      animate_map_water(&game->background,game->objects.map,field_art_frame(game));
   }
 
   if(!field->animating && controls.toggleFlight && flight_allowed(game)) {
@@ -2804,8 +2801,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
         field->animation.pose = field_pose(POSE_HOVER,field->player.facing,field_art_frame(game)/8%2);
     }
     game->pose = field->animation.pose;
-    if(!field->animating && game->objects.map < MAP_COUNT && !outdoor_schemes[game->objects.map])
-      animate_earth_water(&game->background,(field->player.flying || game->mapCycle) ? field_art_frame(game) : 8);
+    if(!field->animating)
+      animate_map_water(&game->background,game->objects.map,(field->player.flying || game->mapCycle) ? field_art_frame(game) : 8);
     return true;
   }
   Arrival start;
@@ -2927,7 +2924,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     if(!start_field_battle(game, update.group)) return false;
     if(airborneEarth && game->battle.encounter.opening == STANDARD_OPENING) {
       game->battle.arrival.active = true;
-      animate_earth_water(&game->background,field_art_frame(game));
+      animate_map_water(&game->background,game->objects.map,field_art_frame(game));
     }
     return true;
   }
@@ -2935,8 +2932,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   unsigned phase = field_art_frame(game)/8%2;
   if(field->player.flying) {
     /* The pose clock and water highlights change on the same tick. */
-    if(!game->mapCycle && map < MAP_COUNT && !outdoor_schemes[map])
-      animate_earth_water(&game->background,field_art_frame(game));
+    if(!game->mapCycle)
+      animate_map_water(&game->background,game->objects.map,field_art_frame(game));
     game->pose = field_pose(field->player.stopped ? POSE_HOVER : POSE_FLY,facing,phase);
     return true;
   }

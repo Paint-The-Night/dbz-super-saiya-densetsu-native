@@ -225,6 +225,24 @@ static void test_formation_shadows(void) {
   }
 }
 
+static void test_map_water(void) {
+  TerrainArt art;
+  for(source = 0; source < MAP_COUNT; source++) {
+    memset(ram,0,sizeof ram);
+    memset(art.colors,0,sizeof art.colors);
+    ram[0x1e7] = rom[0x1641b+source];
+    for(unsigned frame = 0; frame < 256; frame++) {
+      ram[0x4f] = frame;
+      ram[0x715] = 0;
+      run(0x06ebc1);
+      CHECK(ram[0x715] == (!(ram[0x1e7]&128) && frame%8 == 0));
+      animate_map_water(&art,source,frame);
+      for(unsigned i = 0; i < 16; i++)
+        CHECK(art.colors[4][i] == ram[0x280+2*i]+256*ram[0x281+2*i]);
+    }
+  }
+}
+
 static void test_battle_scenery(void) {
   static const unsigned layouts[] = {0x0adae6,0x0ae09e,0x0ae1d0,0x0addc4,0x0adc4d,0x0ad9b7,0x0cf822};
   static const unsigned colors[] = {0x08df84,0x08e004,0x08df84,0,0x08de84,0x08de84,0x0cfa80};
@@ -3959,6 +3977,7 @@ int main(int argc, char **argv) {
   test_search_terrain();
   test_card_removal();
   test_enemy_art();
+  test_map_water();
   test_battle_scenery();
   test_formation_shadows();
   test_formations();

@@ -90,7 +90,7 @@ static bool pack_atlas(Section *out, Atlas *atlas, bool indoors) {
 bool pack_landscapes(Section out[LANDSCAPE_SECTIONS]) {
   static Atlas outside, inside;
   static uint8_t earth[PACKED_CAPACITY(EARTH_TILES*32)], rooms[PACKED_CAPACITY(ROOM_TILES*32)];
-  static uint8_t colors[ROOM_SCHEMES+OUTDOOR_SCHEMES][128], pointers[LAYOUT_IDS*3], phase[64];
+  static uint8_t colors[ROOM_SCHEMES+OUTDOOR_SCHEMES][128], pointers[LAYOUT_IDS*3], phase[2][64];
   if(!pack_maps(out) || !pack_atlas(out+3, &outside, false) ||
      !pack_atlas(out+7, &inside, true)) return false;
   TerrainArt art;
@@ -116,9 +116,13 @@ bool pack_landscapes(Section out[LANDSCAPE_SECTIONS]) {
     word(pointers+3*i, 0xca00+scheme*256);
     pointers[3*i+2] = 12;
   }
-  for(unsigned p = 0; p < 2; p++)
-    for(unsigned i = 0; i < 16; i++) word(phase+32*p+2*i, earth_phase[p][i]);
-  out[LANDSCAPE_SECTIONS-2] = (Section){0x37876, sizeof pointers, pointers};
-  out[LANDSCAPE_SECTIONS-1] = (Section){0x651c0, sizeof phase, phase};
+  out[LANDSCAPE_SECTIONS-3] = (Section){0x37876, sizeof pointers, pointers};
+  for(unsigned world = 0; world < 2; world++) {
+    for(unsigned p = 0; p < 2; p++) {
+      animate_map_water(&art,world ? 9 : 0,8*(p+1));
+      for(unsigned i = 0; i < 16; i++) word(phase[world]+32*p+2*i,art.colors[4][i]);
+    }
+    out[LANDSCAPE_SECTIONS-2+world] = (Section){0x651c0+256*world,sizeof phase[world],phase[world]};
+  }
   return true;
 }

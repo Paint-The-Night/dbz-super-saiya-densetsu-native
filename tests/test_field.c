@@ -5240,6 +5240,26 @@ static void test_impact_art(void) {
   CHECK(impact_scene(EARTH_FIELD,SEA_CELL,7,false).view == IMPACT_VIEWS);
 }
 
+static void test_namek_water(void) {
+  static FieldGame game;
+  static Battery battery;
+  static const uint16_t highlights[] = {0x26e9,0x36ac,0x31e9,0x36ac};
+  CHECK(start_field_game(&game));
+  CHECK(load_saved_map(&game,(Arrival){11,{600,460},FACE_UP}));
+  game.field.player.flying = true;
+  game.field.player.stopped = true;
+  for(unsigned tick = 1; tick <= 32; tick++) {
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+    CHECK(game.objects.map == 11 && game.field.player.flying);
+    CHECK(game.background.colors[4][12] == highlights[(tick+7)/8%4]);
+    if(tick == 12) {
+      CHECK(save_field(&game,&battery,1));
+      CHECK(start_field_game(&game) && load_field(&game,&battery,1));
+      CHECK(game.background.colors[4][12] == 0x31e9);
+    }
+  }
+}
+
 static void test_field_scenery(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -7189,6 +7209,7 @@ int main(void) {
   test_impact_art();
   test_damage_digits();
   test_falling_fighters();
+  test_namek_water();
   test_field_scenery();
   test_field_battles();
   test_hand_items();

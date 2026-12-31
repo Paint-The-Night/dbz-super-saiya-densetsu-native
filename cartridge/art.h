@@ -37,7 +37,7 @@ size_t pack_cast(Section *out);
 enum { MAX_FIELD_SECTIONS = 160 };
 size_t pack_field_art(Section *out);
 enum { SCREEN_SECTIONS = 16, MAX_PORTRAIT_SECTIONS = 192 };
-enum { LANDSCAPE_SECTIONS = 15 + ROOM_SCHEMES + OUTDOOR_SCHEMES };
+enum { LANDSCAPE_SECTIONS = 16 + ROOM_SCHEMES + OUTDOOR_SCHEMES };
 bool pack_landscapes(Section out[LANDSCAPE_SECTIONS]);
 size_t compress_tiles(SpriteTile *tiles, unsigned count, unsigned planes, uint8_t *output);
 size_t pack_portrait_sections(Section *sections);

@@ -1,5 +1,6 @@
 #include "landscape.h"
 #include "graphics.h"
+#include "impact.h"
 #include <string.h>
 
 #include "layouts.inc"
@@ -64,13 +65,32 @@ bool load_outdoor_art(TerrainArt *art, unsigned map) {
   memset(art, 0, sizeof *art);
   unsigned scheme = outdoor_schemes[map];
   memcpy(art->colors+2, outdoor_colors[scheme], sizeof outdoor_colors[scheme]);
-  if(!scheme) animate_earth_water(art,8);
+  animate_map_water(art,map,8);
   return load_strips(art->pixels, EARTH_TILES, 16, earth_rows, sizeof earth_rows / sizeof *earth_rows);
 }
 
-void animate_earth_water(TerrainArt *art, unsigned frame) {
-  const uint16_t *cycle[] = {outdoor_colors[0][2],earth_phase[0],earth_phase[1],earth_phase[0]};
-  memcpy(art->colors[4],cycle[frame/8%4],sizeof art->colors[4]);
+/* $06:EBC1. Sample the last eight-frame palette transfer, including
+ * when restoring a save between transfers. Kai uses Earth's highlights. */
+void animate_map_water(TerrainArt *art, unsigned map, unsigned frame) {
+  if(map >= MAP_COUNT) return;
+  static const unsigned cycle[] = {0,1,2,1};
+  unsigned phase = cycle[frame/8%4];
+  uint16_t *colors = art->colors[4];
+  switch(battleFields[map]) {
+    case EARTH_FIELD:
+    case KAI_FIELD:
+      memcpy(colors,phase ? earth_phase[phase-1] : outdoor_colors[0][2],sizeof art->colors[4]);
+      break;
+    case NAMEK_FIELD:
+      memcpy(colors,outdoor_colors[1][2],sizeof art->colors[4]);
+      if(phase) {
+        colors[11] = colors[14];
+        colors[12] = phase == 1 ? 0x36ac : 0x31e9;
+        if(phase == 2) colors[1] = colors[14];
+      }
+      break;
+    default: break;
+  }
 }
 
 bool load_earth_art(TerrainArt *art) {

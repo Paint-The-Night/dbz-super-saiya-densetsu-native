@@ -1,3 +1,242 @@
+; Water highlights and map boundaries. See animate_map_water in
+; engine/landscape.c and map_variant, find_exit, take_exit in engine/world.c.
+.scope MapTransitions
+.segment "MAP_TRANSITIONS"
+.org $06ebc1
+.a8
+.i16
+currentMap = $01a0
+story = $0183
+environment = $01e7
+playerX = $01a2
+playerY = $01a4
+exits = $074c
+
+water:
+    lda $01a1
+    bmi @done
+    lda #0
+    xba
+    lda $4f
+    and #7
+    bne @done
+    lda $4f
+    lsr
+    lsr
+    and #6
+    tax
+    lda #$0c
+    sta $02
+    stz $00
+    stz $01
+    lda environment
+    bmi @done
+    lsr
+    bcc :+
+    inc $01                  ; Namek palettes are one page higher
+:   rep #$20
+    lda f:waterPointers,x
+    clc
+    adc $00
+    sta $00
+    ldy #0
+@copy:
+    lda [$00],y
+    sta $0280,y
+    iny
+    iny
+    cpy #32
+    bcc @copy
+    sep #$20
+    lda #1
+    sta $0715
+@done:
+    rtl
+waterPointers:
+    .word $d140,$d1c0,$d1e0,$d1c0
+
+; Exits belong to the incoming map, before any story substitutions.
+loadExits:
+    jsl exitPointer
+    rep #$20
+    ldy #0
+@copy:
+    lda [$00],y
+    sta exits,y
+    cmp #$ffff
+    beq @variant
+    iny
+    iny
+    bra @copy
+@variant:
+    sep #$20
+    lda currentMap
+    cmp #12
+    beq @map12
+    cmp #13
+    beq @map13
+    cmp #15
+    beq @map15
+    rtl
+@map12:
+    lda story
+    bpl @done
+    lda #26
+@replace:
+    sta currentMap
+@done:
+    rtl
+@map13:
+    lda story
+    and #$40
+    beq @done
+    lda #27
+    bra @replace
+@map15:
+    lda story
+    and #$20
+    beq @done
+    lda #8
+    bra @replace
+
+exitPointer:
+    lda #6
+    sta $02
+    lda #0
+    xba
+    lda currentMap
+    asl
+    rep #$20
+    clc
+    adc #$fa2d
+    sta $00
+    lda [$00]
+    sta $00
+    sep #$20
+    rtl
+
+findExit:
+    lda $01bc
+    lsr
+    bcc :+
+    rtl
+:   ldy #0
+@scan:
+    rep #$20
+    lda exits,y
+    cmp #$ffff
+    bne :+
+    sep #$20
+    rtl
+:   sep #$20
+    lda exits+9,y
+    beq @door
+    bmi @horizontal
+    jmp .loword(@vertical)
+@horizontal:
+    and #$40
+    beq @west
+    rep #$20
+    lda exits,y
+    cmp playerX
+    bcc @checkY
+    bcs @next
+@west:
+    rep #$20
+    lda exits,y
+    cmp playerX
+    bcs @checkY
+    bcc @next
+@door:
+    rep #$20
+    lda exits,y
+    sec
+    sbc playerX
+    clc
+    adc #8
+    cmp #16
+    bcs @next
+@checkY:
+    lda exits+2,y
+    sec
+    sbc playerY
+    clc
+    adc #8
+    cmp #16
+    bcs @next
+@take:
+    lda exits+4,y
+    sta $01aa
+    lda exits+6,y
+    sta $01ac
+    sep #$20
+    lda currentMap
+    sta $01e5
+    lda exits+8,y
+    jsl destination
+    sta currentMap
+    lda environment
+    bmi :+
+    lda currentMap
+    sta $01f0
+:   lda #5
+    sta a:$24
+    lda #$a1
+    sta $0716
+    lda #3
+    sta a:$25
+    lda #$84
+    jsl $0485a1
+    rtl
+@next:
+    rep #$20
+    tya
+    clc
+    adc #10
+    tay
+    jmp .loword(@scan)
+    sep #$20
+    rtl
+@vertical:
+    and #$10
+    beq @north
+    rep #$20
+    lda exits+2,y
+    cmp playerY
+    bcs @next
+@checkX:
+    lda exits,y
+    sec
+    sbc playerX
+    clc
+    adc #16
+    cmp #32
+    bcs @next
+    bcc @take
+@north:
+    rep #$20
+    lda exits+2,y
+    cmp playerY
+    bcs @checkX
+    bcc @next
+    sep #$20
+
+destination:
+    sta $10
+    lda currentMap
+    cmp #22
+    bne @done
+    lda story
+    and #$40
+    beq @done
+    lda #11
+    sta $10
+@done:
+    lda $10
+    rtl
+.assert * = $06ed69, error, "map transition length"
+.endscope
+
 ; Follow the party, then queue one terrain strip. The matching C functions
 ; are follow_player, follow_axis and incoming_column in engine/terrain.c.
 .scope Camera
