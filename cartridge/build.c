@@ -309,9 +309,18 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   memcpy(fallen+4,fallen_figures,sizeof fallen_figures);
   fallen[60] = fallen[61] = 1;
   for(unsigned i = 0; i < 4; i++) put_word(fallen+64+2*i,0x292b | i<<14);
+  uint8_t faceVram[2*ALLY_SLOTS];
+  uint8_t facePositions[2*ALLY_SLOTS], faceTiles[2*PORTRAIT_SLOTS], faceColors[2*PORTRAIT_SLOTS];
+  for(unsigned i = 0; i < PORTRAIT_SLOTS; i++) {
+    put_word(faceTiles+2*i,portrait_origin(i));
+    put_word(faceColors+2*i,portrait_palettes[i]<<10);
+  }
   uint8_t statRows[2*ALLY_SLOTS], portraitRows[2*ALLY_SLOTS], cursorRows[2*ALLY_SLOTS];
   for(unsigned slot = 0; slot < ALLY_SLOTS; slot++) {
     unsigned at = 2*(32*(3+8*(slot/3))+6+8*(slot%3));
+    unsigned column = slot%2 || slot == 8 ? 26 : 2;
+    put_word(faceVram+2*slot,0x5000+16*(portrait_origin(slot)-0x2000));
+    put_word(facePositions+2*slot,2*(32*(2+4*(slot/2))+column));
     put_word(statRows+2*slot,at);
     put_word(portraitRows+2*slot,at+2*(4-32));
     put_word(cursorRows+2*slot,at+6);
@@ -368,9 +377,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   if(rp != sizeof radarData) return 0;
   const Section fixed[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
-    {0x0996, 0x16, NULL},
+    {0x0908, 0x19, NULL}, {0x0996, 0x16, NULL},
     {0x0ae5, sizeof growth.identities, growth.identities}, {0x0af1, 0x24, NULL},
-    {0x0d4e, 0x5e, NULL}, {0x0fb6, 8, NULL}, {0x1037, 0x2a, NULL},
+    {0x0d4e, 0x5e, NULL}, {0x0de4, sizeof faceVram, faceVram},
+    {0x0fb6, 8, NULL}, {0x1037, 0x2a, NULL},
     {0x16a9, 0x3e, NULL}, {0x1728, sizeof closing_roles, closing_roles},
     {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
     {HEADER, 64, NULL},
@@ -384,13 +394,16 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xab69, 0x15, NULL}, {0xace5, 0x11, NULL},
     {0xae52, 0xb7, NULL}, {0xaf09, 0x13, NULL}, {0xaf1c, sizeof targetRows, targetRows},
     {0xaf27, 0x9b, NULL}, {0xafc2, sizeof enemyRows, enemyRows}, {0xafcc, 0xbc, NULL},
-    {0xb130, 0x28, NULL}, {0xb317, 0x1c, NULL},
+    {0xb130, 0x28, NULL}, {0xb179, 0x2b, NULL}, {0xb317, 0x1c, NULL},
     {0xbccd, 0x65, NULL}, {0xbd32, sizeof cursorRows, cursorRows}, {0xbd44, 0x40, NULL},
+    {0xbf8b, 0x19e, NULL},
     {0xc129, 0x10d, NULL}, {0xc236, 0x58, NULL},
     {RANKS, sizeof deck.ranks, deck.ranks},
     {0xc535, 0x4f, NULL},
     {0xc584, sizeof support_attributes, support_attributes},
     {0xc639, 0x75, NULL}, {0xc6ae, 0x1d, NULL},
+    {0xc6cb, 0x168, NULL}, {0xc833, sizeof facePositions, facePositions},
+    {0xc845, sizeof faceTiles, faceTiles}, {0xc865, sizeof faceColors, faceColors},
     {0xcb8b, sizeof support_prices, support_prices},
     {0xcc0a, 0xaa, NULL},
     {0xccc4, 0xf1, NULL},

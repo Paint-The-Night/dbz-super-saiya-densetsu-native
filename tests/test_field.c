@@ -3245,6 +3245,16 @@ static void test_battle_settings(void) {
   CHECK(step_field_game(&game,ok) && b->prompt.step == VIEW_STATS);
   CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}) && b->prompt.cursor == 0);
   CHECK(step_field_game(&game,ok) && b->prompt.step == FIGHTER_STATS && render_field_game(&game,screen));
+  Encounter original = *fight;
+  fight->bodyChange.active = true;
+  fight->bodyChange.originalAlly = fight->heroes[0].type;
+  fight->heroes[0].type = F_GINYU;
+  fight->heroStatus[0].active = true;
+  fight->powerCards[0].card = 5;
+  CHECK(step_field_game(&game,down) && !b->prompt.cursor && render_field_game(&game,screen));
+  CHECK(fight->heroes[0].type == F_GINYU);
+  *fight = original;
+  CHECK(step_field_game(&game,idle));
   CHECK(step_field_game(&game,down) && b->prompt.cursor == 1 && render_field_game(&game,screen));
   CHECK(step_field_game(&game,back) && b->prompt.step == VIEW_STATS && !b->prompt.cursor);
   CHECK(step_field_game(&game,(FieldControls){.direction=FACE_RIGHT}) && b->prompt.cursor == 1);

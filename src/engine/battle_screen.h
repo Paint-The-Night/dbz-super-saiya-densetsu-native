@@ -1,6 +1,6 @@
 #ifndef ENGINE_BATTLE_SCREEN_H
 #define ENGINE_BATTLE_SCREEN_H
-#include "progression.h"
+#include "encounter.h"
 #include "text.h"
 
 enum { SKY_TILES = 439, SKY_ROWS = 22 };
@@ -47,8 +47,12 @@ void status_grid_frame(TextPage *page);
 extern const uint8_t status_headings[7][2], fallen_figures[8][7];
 unsigned status_neighbor(unsigned slot, bool vertical, bool backwards);
 bool party_status_tiles(TextPage *page, const Hero heroes[ALLY_SLOTS]);
-bool fighter_status_tiles(TextPage *page, const Hero *hero, const GrowthPath *growth,
-                          const MoveList *moves, unsigned school, unsigned selected);
+enum { PORTRAIT_SLOTS = 16 };
+extern const uint8_t portrait_palettes[PORTRAIT_SLOTS];
+unsigned portrait_origin(unsigned slot);
+unsigned status_palette(const Encounter *fight, unsigned slot);
+const MoveList *status_moves(const Encounter *fight, unsigned slot);
+bool fighter_status_tiles(TextPage *page, const Encounter *fight, unsigned slot, unsigned selected);
 bool enemy_target_tiles(TextPage *page, const EnemyParty *party, unsigned scouter);
 bool enemy_status_tiles(TextPage *page, const EnemyParty *party, unsigned scouter, bool laterRound);
 bool battle_card_tiles(uint16_t tiles[6][4], BattleCard card);

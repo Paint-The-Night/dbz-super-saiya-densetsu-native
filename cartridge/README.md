@@ -14,10 +14,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:83CC–849B | 0003CC–00049B | 208 | display.s, fade and mosaic |
 | $00:86A0–86C7 | 0006A0–0006C7 | 40 | display.s, sprite hiding and palette clear |
 | $00:8887–88AD | 000887–0008AD | 39 | display.s, VRAM fill |
+| $00:8908–8920 | 000908–000920 | 25 | status.s, load the two shared portrait palettes |
 | $00:8996–89AB | 000996–0009AB | 22 | hand.s, clear the menu command buffer |
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
 | $00:8AF1–8B14 | 000AF1–000B14 | 36 | hand.s, advance through fighter and card records |
 | $00:8D4E–8DAB | 000D4E–000DAB | 94 | sound.s, field and room music selection |
+| $00:8DE4–8DF5 | 000DE4–000DF5 | 18 | Portrait VRAM word addresses by party slot |
 | $00:8FB6–8FBD | 000FB6–000FBD | 8 | hand.s, reset Grandpa’s card restriction |
 | $00:9037–9060 | 001037–001060 | 42 | sound.s, battle music selection |
 | $00:96A9–96E6 | 0016A9–0016E6 | 62 | field_events.s, select the survivors and test Goku’s form |
@@ -69,10 +71,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:AFC2–AFCB | 00AFC2–00AFCB | 10 | Enemy status row offsets |
 | $01:AFCC–B087 | 00AFCC–00B087 | 188 | hand.s, enemy HP gauge |
 | $01:B130–B157 | 00B130–00B157 | 40 | hand.s, skip empty enemy positions |
+| $01:B179–B1A3 | 00B179–00B1A3 | 43 | status.s, switch technique lists during Body Change |
 | $01:B317–B332 | 00B317–00B332 | 28 | card_offer.s, six card positions and page index |
 | $01:BCCD–BD31 | 00BCCD–00BD31 | 101 | status.s, blink and erase the grid cursor |
 | $01:BD32–BD43 | 00BD32–00BD43 | 18 | Cursor positions in party order |
 | $01:BD44–BD83 | 00BD44–00BD83 | 64 | status.s, wrap the row and column independently |
+| $01:BF8B–C128 | 00BF8B–00C128 | 414 | status.s, format stats, draw condition icons and school symbols, reset offsets |
 | $01:C129–C162 | 00C129–00C162 | 58 | hand.s, unsigned 24-bit division |
 | $01:C163–C235 | 00C163–00C235 | 211 | hand.s, player hand and shared card face drawing |
 | $01:C236–C28D | 00C236–00C28D | 88 | hand.s, opening hand and card draw |
@@ -81,6 +85,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:C584–C5AB | 00C584–00C5AB | 40 | Support card properties |
 | $01:C639–C6AD | 00C639–00C6AD | 117 | card_offer.s, add, remove and shift inventory slots and wish records |
 | $01:C6AE–C6CA | 00C6AE–00C6CA | 29 | arrival.s, find a support card |
+| $01:C6CB–C832 | 00C6CB–00C832 | 360 | status.s, load portrait tiles and colors and draw the four rows |
+| $01:C833–C884 | 00C833–00C884 | 82 | Field portrait positions, tile origins and palette attributes |
 | $01:CB8B–CBB2 | 00CB8B–00CBB2 | 40 | Support card prices |
 | $01:CC0A–CCB3 | 00CC0A–00CCB3 | 170 | text.s, open the window and select its text origin |
 | $01:CCB4–CCC3 | 00CCB4–00CCC3 | 16 | Text origins by bank |
@@ -520,8 +526,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 29,145 bytes of assembled code and local tables, 60
-header and vector bytes, four checksum bytes and 717,854 bytes of C data. The same definitions drive the
+The output contains 29,987 bytes of assembled code and local tables, 60
+header and vector bytes, four checksum bytes and 717,954 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.

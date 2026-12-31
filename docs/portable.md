@@ -3296,14 +3296,27 @@ symbol and portrait, and lists the current form’s techniques.
 $03:86F3 maps a zero move to たたかえません (cannot fight).
 The Ki display uses the selected move’s base cost.
 
-The CPU comparison checks 36 directional moves and 1,172 complete
+The two icons beside the level indicate a disabled turn ($01:C06C)
+and a power card ($01:C07B). During Body Change, $01:B179 borrows
+technique list $65 for the names and $01:B191 restores the fighter
+type. This hides the Body Change technique itself. Ki lookup still
+uses the current body. The ally keeps the original school and name.
+
+$01:C75B selects a portrait palette by growth path. A marked fighter
+or the ally in Ginyu’s body uses palette 5, loaded for that fighter.
+The other two palettes are shared. Each portrait spans two strips of
+tiles in VRAM. The first holds rows one and three, the second rows
+two and four. The portable player draws the decoded pixels directly.
+
+The CPU comparison checks 36 directional moves and 1,184 complete
 32-by-32 text maps. Nine maps cover party sizes one through nine,
 including fallen fighters. Another 1,163 cover the normal growth
-levels and visible move selections, rotating through all nine slots.
-These tests compare the text layer. The portable player composites
-portraits separately and restores the grid behind vacant cells.
-Portrait transfer timing, temporary condition icons and special
-story substitutions still need scene comparisons.
+levels and visible move selections, rotating through all nine slots
+and combinations of the two icons. Twelve cover Body Change across
+the playable growth paths. The tests also compare all 16 tile entries
+of each occupied portrait and the three palettes with Ginyu as the
+special case. Portrait transfer timing and the backgrounds behind
+vacant cells still need full scene comparisons.
 
 ### Enemy status
 

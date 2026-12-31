@@ -1250,9 +1250,12 @@ static void paint_command_page(const FieldGame *game, FieldScreen screen, const 
   }
 }
 
-static bool stats_portrait(BattleImage *image, const Hero *hero, unsigned x, unsigned y) {
+static bool stats_portrait(BattleImage *image, const Encounter *fight, unsigned slot, unsigned x, unsigned y) {
+  const Hero *hero = &fight->heroes[slot];
   Portrait portrait;
-  if(!load_portrait(&portrait,hero->type)) return false;
+  if(hero->path >= GROWTH_PATHS || !load_portrait(&portrait,hero->type)) return false;
+  unsigned palette = status_palette(fight,slot);
+  if(palette != 5 && !actor_palette(&portrait.palette,palette == 7 ? F_PICCOLO : F_GOKU)) return false;
   draw_portrait(image,&portrait,x*8,y*8);
   return true;
 }
@@ -1273,7 +1276,7 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
     for(unsigned i = 0; i < ALLY_SLOTS; i++) {
       unsigned x = 10+8*(i%3), y = 2+8*(i/3);
       if(fight->heroes[i].active) {
-        if(!stats_portrait(&image,&fight->heroes[i],x,y)) return false;
+        if(!stats_portrait(&image,fight,i,x,y)) return false;
       } else {
         /* The portable background has no portrait layer behind vacant cells. */
         for(unsigned row = y; row < y+4; row++)
@@ -1282,14 +1285,12 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
     }
     page.tiles[3+8*(p->cursor/3)][9+8*(p->cursor%3)] = arrow;
   } else {
-    const Hero *hero = &fight->heroes[p->actor];
     draw_window(&page,2,2,12,18,false);
     draw_window(&page,15,2,11,6,false);
     draw_window(&page,15,8,15,4,false);
     draw_window(&page,15,12,15,17,false);
-    if(!fighter_status_tiles(&page,hero,b->rules.growth,&b->rules.moves[hero->type],
-                             b->rules.types[hero->type].school,p->cursor) ||
-       !stats_portrait(&image,hero,6,22)) return false;
+    if(!fighter_status_tiles(&page,fight,p->actor,p->cursor) ||
+       !stats_portrait(&image,fight,p->actor,6,22)) return false;
     page.tiles[14+2*p->cursor][16] = arrow;
   }
   paint_command_page(game,screen,&image,&page,BATTLE_HEIGHT);

@@ -1,4 +1,5 @@
 #include "engine/growth.h"
+#include "engine/portraits.h"
 #include "engine/battle_screen.h"
 #include "engine/impact.h"
 #include "engine/names.h"
@@ -3668,7 +3669,33 @@ static void check_status_page(const TextPage *page) {
     }
 }
 
+static void check_status_face(const Encounter *fight, unsigned slot, unsigned x, unsigned y) {
+  unsigned first = portrait_origin(slot) | (status_palette(fight,slot)<<10);
+  const unsigned rows[] = {0,16,4,20};
+  for(unsigned j = 0; j < 4; j++)
+    for(unsigned i = 0; i < 4; i++) {
+      unsigned at = 0x4000+2*((y+j)*32+x+i);
+      CHECK(first+rows[j]+i == ram[at]+256u*ram[at+1]);
+    }
+}
+
+static void check_face_colors(unsigned address, unsigned typeId) {
+  Palette palette;
+  CHECK(actor_palette(&palette,typeId));
+  for(unsigned i = 0; i < PALETTE_COLORS; i++) {
+    unsigned at = address+2*i;
+    CHECK(palette.colors[i] == ram[at]+256*ram[at+1]);
+  }
+}
+
 static void test_stats(void) {
+  memset(ram,0,sizeof ram);
+  run(0x008908);
+  check_face_colors(0x2c0,F_GOKU);
+  check_face_colors(0x2e0,F_PICCOLO);
+  ram[0xb01] = F_GINYU;
+  run(0x01c796);
+  check_face_colors(0x2a0,F_GINYU);
   for(unsigned slot = 0; slot < ALLY_SLOTS; slot++)
     for(unsigned key = 0; key < 4; key++) {
       memset(ram,0,sizeof ram);
@@ -3679,7 +3706,8 @@ static void test_stats(void) {
       CHECK(status_neighbor(slot,key >= 2,key%2) == ram[0xd62]+3u*ram[0xd63]);
     }
   for(unsigned count = 1; count <= ALLY_SLOTS; count++) {
-    Hero heroes[ALLY_SLOTS] = {0};
+    Encounter fight = {0};
+    Hero *heroes = fight.heroes;
     memset(ram,0,sizeof ram);
     ram[0x61] = 1;
     ram[0x1bb] = count;
@@ -3687,11 +3715,17 @@ static void test_stats(void) {
       heroes[i] = (Hero){.active=true,.path=i,.type=standard_growth[i].heroType,
         .hp=i%3 ? 444+i : 0,.maxHp=1200,.ki=i*11,.maxKi=112,.power=400000+i,.level=21};
       store_stats(i,&heroes[i]);
+      if(i%3 == 1) {
+        fight.marked[i] = true;
+        ram[0xb00+32*i] |= 2;
+      }
     }
     run(0x01a77b);
     run(0x0190d4);
     /* $01:9245 fills the trailing portrait spaces. */
-    if(count < ALLY_SLOTS) run(0x019245);
+    run(count < ALLY_SLOTS ? 0x019245 : 0x01925d);
+    for(unsigned i = 0; i < count; i++)
+      check_status_face(&fight,i,10+8*(i%3),2+8*(i/3));
     TextPage page = {0};
     CHECK(party_status_tiles(&page,heroes));
     check_status_page(&page);
@@ -3700,10 +3734,12 @@ static void test_stats(void) {
     const GrowthPath *growth = &standard_growth[path];
     unsigned minimum = growth->minimum ? growth->minimum : 1;
     unsigned maximum = growth->fixedStats ? minimum : growth->maximum;
-    for(unsigned level = minimum; level <= maximum; level++) {
-      Hero hero = {.active=true,.type=growth->heroType,.path=path,.level=level,.rating=level%9,
+    for(unsigned level = minimum; level <= maximum+1; level++) {
+      bool swapped = level > maximum;
+      unsigned actual = swapped ? minimum : level;
+      Hero hero = {.active=true,.type=growth->heroType,.path=path,.level=actual,.rating=level%9,
                    .hp=43,.maxHp=198,.ki=level%2 ? 0 : 56,.maxKi=87,.power=500+level,
-                   .experience=growth->levels[level-1].experience};
+                   .experience=growth->levels[actual-1].experience};
       memset(ram,0,sizeof ram);
       ram[0x61] = 1;
       unsigned slot = (level+path)%ALLY_SLOTS;
@@ -3712,7 +3748,22 @@ static void test_stats(void) {
       ram[0xd63] = slot/3;
       ram[0xd68] = 3;
       store_stats(slot,&hero);
-      const MoveList *moves = &check.assets.moves[hero.type];
+      Encounter fight = {.rules=battle_rules(&check.assets)};
+      unsigned at = 0xb00+32*slot;
+      if(swapped) {
+        fight.bodyChange.active = true;
+        fight.bodyChange.ally = slot;
+        fight.bodyChange.originalAlly = hero.type;
+        ram[0x15f1] = 2;
+        put24(0x15f2,32*slot);
+        ram[at+1] = hero.type = F_GINYU;
+      }
+      fight.heroes[slot] = hero;
+      fight.heroStatus[slot].active = level&1;
+      fight.powerCards[slot].card = level&2 ? 5 : 0;
+      if(level&1) ram[at+25] = 0x82;
+      if(level&2) ram[at] |= 0x20;
+      const MoveList *moves = status_moves(&fight,slot);
       ram[0xd66] = 16;
       run(0x01a808);
       run(0x01a976);
@@ -3721,8 +3772,9 @@ static void test_stats(void) {
         run(0x01a999);
         if(!row) run(0x01a9d0);
         TextPage page = {0};
-        CHECK(fighter_status_tiles(&page,&hero,standard_growth,moves,
-                                   check.assets.types[hero.type].school,row));
+        CHECK(ram[at+1] == hero.type);
+        CHECK(fighter_status_tiles(&page,&fight,slot,row));
+        check_status_face(&fight,slot,6,22);
         check_status_page(&page);
       }
     }

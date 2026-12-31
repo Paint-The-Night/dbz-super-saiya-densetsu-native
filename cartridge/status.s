@@ -15,6 +15,22 @@ member = $0c20
 records = $0b00
 tiles = $7e3000
 
+.segment "FACE_COLORS"
+.org $008908
+sharedColors:
+    rep #$20
+    ldx #0
+:   lda $09d200,x
+    sta $02c0,x
+    inx
+    inx
+    cpx #64
+    bcc :-
+    sep #$20
+    inc $0715
+    rtl
+.assert * = $008921, error, "shared portrait colors size changed"
+
 .segment "STAT_GRID"
 .org $0190c4
     lda step
@@ -110,7 +126,7 @@ advanceSlot:
     .a8
 .endmacro
 values:
-    jsl $01bf8b
+    jsl level
     rep #$20
     .a16
     lda dest
@@ -120,17 +136,17 @@ values:
     sta origin
     sep #$20
     .a8
-    jsl $01bfa9
+    jsl hp
     moveRow $40, dest
     ldx dest
     jsl slash
     stx dest
-    jsl $01bfeb
+    jsl maxHp
     moveRow $80, origin
-    jsl $01bffb
+    jsl ki
     jsl slash
     stx dest
-    jsl $01c01f
+    jsl maxKi
     rep #$20
     .a16
     lda origin
@@ -140,7 +156,7 @@ values:
     sta origin
     sep #$20
     .a8
-    jsl $01c02f
+    jsl heroPower
     rtl
 
 ; Print digit pairs without leading zeroes. $1f counts visible digits.
@@ -247,7 +263,7 @@ portrait:
     .endrepeat
     tax
     sep #$20
-    jsl $01c75b
+    jsl face
 skip:
     rep #$20
     .a16
@@ -337,7 +353,7 @@ selectMember:
 back:
     lda $48
     bpl unoccupied
-    jsl $01c715
+    jsl fieldFaces
     jsl $0196bf
     stz row
     jmp .loword(refresh)
@@ -359,7 +375,7 @@ moveBack:
     stz state
     stz step
     jsl $01bead
-    jsl $01c715
+    jsl fieldFaces
     stz $0d74
     rtl
 closeParty:
@@ -571,10 +587,10 @@ remaining:
     statusExperience
     ldy member
     ldx #$00d6
-    jsl $01c06c
+    jsl heroDisabled
     inx
     inx
-    jsl $01c07b
+    jsl powerCard
     lda #17
     sta page
     stz $0d67
@@ -672,17 +688,17 @@ techniques:
     .endrepeat
     tax
     sep #$20
-    jsl $01c75b
+    jsl face
     ply
     ldx #$068c
-    jsl $01c0ce
+    jsl heroSuit
     ldx #$03a2
     stx dest
     ldy member
-    jsl $01b179
+    jsl borrowList
     jsl $038717
     ldy member
-    jsl $01b191
+    jsl restoreBody
     rtl
 .assert * = $01aa18, error, "status pages size changed"
 
@@ -782,4 +798,414 @@ up:
 moved:
     rts
 .assert * = $01bd84, error, "status movement size changed"
+
+.segment "STAT_BODY"
+.org $01b179
+.macro checkBody
+    lda $15f1
+    bmi :+
+    beq :+
+    cpy $15f2
+    bne :+
+.endmacro
+borrowList:
+    checkBody
+    lda records+1,y
+    sta $0d98
+    lda #$65
+    sta records+1,y
+:   rtl
+restoreBody:
+    checkBody
+    lda $0d98
+    sta records+1,y
+:   rtl
+.assert * = $01b1a4, error, "body change list size changed"
+
+.segment "STAT_NUMBERS"
+.org $01bf8b
+level:
+    sep #$20
+    ldy slot
+    lda records+2,y
+    sta $00
+    stz $03
+    ldx dest
+    lda #1
+    sta $1f
+    jsl $06ea0e
+    jsl $06eaa8
+    jsl $019222
+    rtl
+
+.macro readValue field, blankZero
+    rep #$20
+    ldy slot
+    lda field,y
+    .if blankZero
+        beq zero
+    .endif
+    sta $00
+    stz $03
+    sep #$20
+.endmacro
+hp:
+    readValue records+3, 1
+printValue:
+    ldx dest
+    jsl $06e9db
+    jsl $06ea7d
+    stz $1f
+    jsl $01921c
+    rtl
+zero:
+    rep #$20
+    .a16
+    ldx dest
+    lda #$2480
+    sta tiles,x
+    inx
+    inx
+    sep #$20
+    .a8
+    rtl
+enemyHp:
+    readValue $0e03, 1
+    jmp .loword(printValue)
+maxHp:
+    readValue records+10, 0
+    jmp .loword(printValue)
+ki:
+    readValue records+5, 1
+    jmp .loword(printValue)
+enemyKi:
+    readValue $0e05, 1
+    jmp .loword(printValue)
+maxKi:
+    readValue records+12, 0
+    jmp .loword(printValue)
+heroPower:
+    readValue records+7, 0
+    lda records+9,y
+    sta $02
+printPower:
+    ldx dest
+    jsl $06e969
+    jsl $06ea27
+    stz $1f
+    jsl power
+    rtl
+enemyPower:
+    readValue $0e07, 0
+    lda $0e09,y
+    sta $02
+    jmp .loword(printPower)
+
+.macro icon value
+    rep #$20
+    .a16
+    lda #value
+    .a8
+.endmacro
+    lda $0e19,y
+    bra disabled
+heroDisabled:
+    lda records+25,y
+disabled:
+    bpl noIcon
+    icon $2130
+    bra writeIcon
+noIcon:
+    sep #$20
+    rtl
+powerCard:
+    lda records,y
+    and #$20
+    beq noIcon
+    icon $2132
+    bra writeIcon
+    lda $0c37
+    bpl doneIcon
+    icon $2153
+    bra writeIcon
+    lda $0c36
+    bpl doneIcon
+    icon $2152
+    bra writeIcon
+    lda records+24,y
+    bpl doneIcon
+    icon $252f
+writeIcon:
+    sta tiles,x
+doneIcon:
+    sep #$20
+    rtl
+    lda records+24,y
+    and #8
+    beq doneIcon
+    icon $2916
+    bra writeIcon
+    sep #$20
+    jsl suitFrame
+    lda #0
+    xba
+    lda $0e1b,y
+    bra suit
+heroSuit:
+    jsl suitFrame
+    lda #0
+    xba
+    lda records+27,y
+suit:
+    clc
+    adc #$20
+    sta $00
+    rep #$20
+    .a16
+    lda slot
+    clc
+    adc #2
+    sta $10
+    sep #$20
+    .a8
+    jsl $009cd8
+    rtl
+suitFrame:
+    phy
+    stx slot
+    stx $10
+    lda #$2c
+    sta $00
+    jsl $009cd8
+    ply
+    rtl
+setSchool:
+    lda records+1,y
+    sta $4202
+    lda #14
+    sta $4203
+    xba
+    xba
+    nop
+    ldx $4216
+    lda $02b214,x
+    sta records+27,y
+    rtl
+resetOffsets:
+    ldx #0
+    rep #$20
+    txa
+:   sta $1100,x
+    inx
+    inx
+    cpx #$60
+    bcc :-
+    sep #$20
+    rtl
+.assert * = $01c129, error, "status helper size changed"
+
+.segment "STAT_FACES"
+.org $01c6cb
+; The two strips of a portrait contain alternating rows (0,2 then 1,3).
+drawFace:
+    rep #$20
+    .a16
+    lda #3
+    sta $00
+faceRow:
+    ldy #3
+    ldx dest
+:   lda slot
+    ora $02
+    sta $7e4000,x
+    inx
+    inx
+    inc slot
+    dey
+    bpl :-
+    lda $00
+    lsr
+    bcc stripEnd
+    dec $00
+    lda dest
+    clc
+    adc #$80
+    sta dest
+    bra faceRow
+stripEnd:
+    dec $00
+    bmi drawn
+    lda slot
+    clc
+    adc #8
+    sta slot
+    lda dest
+    sec
+    sbc #$40
+    sta dest
+    bra faceRow
+drawn:
+    sep #$20
+    .a8
+    lda #$80
+    sta $0d74
+    rtl
+
+fieldFaces:
+    lda a:$61
+    bne inBattle
+    jsl $01b6ac
+    lda #$80
+    sta $0d74
+    ldx #0
+fieldLoop:
+    lda records,x
+    beq :+
+    jsl fieldFace
+:   rep #$20
+    .a16
+    txa
+    clc
+    adc #32
+    tax
+    sep #$20
+    .a8
+    cpx #9*32
+    bcc fieldLoop
+    jsl sharedColors
+inBattle:
+    rtl
+fieldFace:
+    phx
+    rep #$20
+    txa
+    tay
+    .repeat 4
+        lsr
+    .endrepeat
+    tax
+    lda $01c833,x
+    sta dest
+    sep #$20
+    jsl face
+    plx
+    rtl
+face:
+    rep #$20
+    .a16
+    lda $01c845,x
+    sta slot
+    lda #0
+    sep #$20
+    .a8
+    lda records,y
+    and #2
+    bne special
+    lda $15f1
+    bmi normal
+    beq normal
+    cpy $15f2
+    bne normal
+special:
+    lda #0
+    xba
+    lda #15
+    bra colors
+normal:
+    lda records+28,y
+colors:
+    asl
+    tax
+    rep #$20
+    lda $01c865,x
+    sta $02
+    sep #$20
+    jsl drawFace
+    rtl
+
+loadColors:
+    phy
+    phx
+    lda #2
+    sta $02
+    lda #0
+    xba
+    lda records+1,y
+    rep #$20
+    .a16
+    asl
+    tay
+    lda #$a284
+    sta $00
+    lda [$00],y
+    sta $00
+    sep #$20
+    .a8
+    lda #9
+    sta $02
+    rep #$20
+    ldy #0
+:   lda [$00],y
+    sta $02a0,y
+    iny
+    iny
+    cpy #32
+    bcc :-
+    sep #$20
+    inc $0715
+    plx
+    ply
+    rtl
+
+loadFaces:
+    ldy $0d96
+    cpy #9*32
+    bcs finishFaces
+    lda #0
+    xba
+    lda records+1,y
+    sta $12
+    stz $13
+    rep #$20
+    asl
+    clc
+    adc $12
+    tax
+    phx
+    tya
+    .repeat 4
+        lsr
+    .endrepeat
+    tax
+    lda f:$008de4,x
+    sta $00
+    plx
+    sep #$20
+    phy
+    jsl $01c9f9
+    ply
+    jsl $008af1
+    sty $0d96
+    cpy #9*32
+    bcs finishFaces
+    rtl
+finishFaces:
+    cpy #10*32
+    bcc waitFace
+    lda #1
+    sta $27
+    sta $25
+    jsl $00982c
+    stz $2130
+    lda #$82
+    sta $2131
+    lda #$ec
+    sta $2132
+    jsl fieldFaces
+    rtl
+waitFace:
+    jsl $008af1
+    sty $0d96
+    rtl
+.assert * = $01c833, error, "portrait positions moved"
 .endscope

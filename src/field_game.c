@@ -1939,7 +1939,7 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
       p->cursor = status_neighbor(p->cursor,vertical,key->direction == FACE_UP || key->direction == FACE_LEFT);
     } else {
       if(!vertical) return true;
-      const MoveList *moves = &b->rules.moves[b->encounter.heroes[p->actor].type];
+      const MoveList *moves = status_moves(&b->encounter,p->actor);
       unsigned rows = 0;
       while(technique_index(moves,rows)) rows++;
       if(rows < 2) return true;

@@ -547,12 +547,42 @@ static bool status_text(TextPage *page, unsigned x, unsigned y, const char *text
          write_card_name(page,x,y,span);
 }
 
+/* $01:C845. Slots 11 and 12 share the second half of a tile strip. */
+unsigned portrait_origin(unsigned slot) {
+  if(slot >= 12) slot--;
+  return 0x2000+32*(slot/2)+8*(slot%2);
+}
+
+const uint8_t portrait_palettes[PORTRAIT_SLOTS] = {6,6,7,6,6,6,6,6,7,7,7,7,7,6,6,5};
+
+static bool changed_body(const Encounter *fight, unsigned slot) {
+  return fight->bodyChange.active && fight->bodyChange.ally == slot;
+}
+
+unsigned status_palette(const Encounter *fight, unsigned slot) {
+  unsigned path = fight->heroes[slot].path;
+  return portrait_palettes[fight->marked[slot] || changed_body(fight,slot) ? 15 : path];
+}
+
+/* $01:B179 temporarily selects list $65 while printing the technique names.
+ * The original school stays with the ally, and Ki costs use the current body. */
+const MoveList *status_moves(const Encounter *fight, unsigned slot) {
+  return &fight->rules.moves[changed_body(fight,slot) ? F_PICCOLO101 : fight->heroes[slot].type];
+}
+
 /* $01:A808 prints total XP and XP remaining as seven fixed digits. */
-bool fighter_status_tiles(TextPage *page, const Hero *hero, const GrowthPath *growth,
-                          const MoveList *moves, unsigned school, unsigned selected) {
+bool fighter_status_tiles(TextPage *page, const Encounter *fight, unsigned slot, unsigned selected) {
+  if(slot >= ALLY_SLOTS) return false;
+  const Hero *hero = &fight->heroes[slot];
+  const GrowthPath *growth = fight->rules.growth;
+  const MoveList *moves = status_moves(fight,slot);
+  unsigned ownerType = changed_body(fight,slot) ? fight->bodyChange.originalAlly : hero->type;
+  unsigned school = fight->rules.catalog->types[ownerType].school;
   if(!hero->active || hero->path >= GROWTH_PATHS || school >= 8) return false;
   status_header(page,3);
   if(hero_available(hero) && !status_values(page,6,3,hero)) return false;
+  if(fight->heroStatus[slot].active) page->tiles[3][11] = 0x2130;
+  if(fight->powerCards[slot].card) page->tiles[3][12] = 0x2132;
   portrait_space(page,6,22);
   if(!status_text(page,3,12,status_labels[0]) || !status_text(page,3,16,status_labels[1]) ||
      !status_text(page,16,10,status_labels[2]) || !status_text(page,19,5,status_labels[3])) return false;
@@ -579,7 +609,9 @@ bool fighter_status_tiles(TextPage *page, const Hero *hero, const GrowthPath *gr
   const SuitSymbol *symbol = &suit_symbols[school];
   for(unsigned j = 0; j < 4; j++)
     page->tiles[26+j/2][7+j%2] = 0x2000 | symbol->palette<<10 | symbol->tiles[j];
-  status_digits(page,26,10,0,3);
+  const MoveList *body = &fight->rules.moves[hero->type];
+  unsigned costIndex = technique_index(body,selected);
+  status_digits(page,26,10,costIndex ? body->entries[costIndex].kiCost : 0,3);
   /* $03:86F3 maps a zero technique to たたかえません. */
   if(!technique_index(moves,0))
     return status_text(page,17,14,technique_names[technique_name_index[0x44]]);
@@ -591,7 +623,6 @@ bool fighter_status_tiles(TextPage *page, const Hero *hero, const GrowthPath *gr
     TextSpan span;
     if(!dialogue_insert(&span,&name,0x2000 | move.id) ||
        !write_card_name(page,17,14+2*row,span)) return false;
-    if(row == selected) status_digits(page,26,10,move.kiCost,3);
   }
   return true;
 }
