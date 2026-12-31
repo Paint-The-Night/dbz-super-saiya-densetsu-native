@@ -218,10 +218,12 @@ typedef enum { LIST_READY, DROP_CARD, KEEP_CARD, DISMISS_WARNING, CLOSE_ACTION, 
 enum {
   POD_WINDOW = 170, POD_OPENING = 180, POD_NEXT_PAGE = 5, POD_NEW_MESSAGE = 13,
   CHAPTER_BLINK_PHASE = 3, CHAPTER_BLINK_PERIOD = 8, POD_EXIT_FRAMES = 149,
-  SNAKE_WINDOW = 71, SNAKE_OPENING = 79, SNAKE_NEW_MESSAGE = 11, SNAKE_DEPART = 43
+  SNAKE_WINDOW = 71, SNAKE_OPENING = 79, SNAKE_NEW_MESSAGE = 11, SNAKE_DEPART = 43,
+  PLANET_OPENING = 18, PLANET_FADE = 13, PLANET_ZOOM = 74, PLANET_ZOOM_LENGTH = 148,
+  PLANET_FIELD = 286
 };
 typedef struct {
-  unsigned motion, pageAge, printStart, ready;
+  unsigned motion, pageAge, printStart, duration, ready, fast;
   int flightX;
   unsigned fadeStart;
   size_t offset;
@@ -397,6 +399,7 @@ enum { FOLLOW_UP_FRAMES = 86, BEAM_TO_CLOSE_UP = 16 };
 bool render_beam_follow_up(FieldScreen screen, Flyer id, unsigned remaining);
 bool render_impact(FieldScreen screen, ImpactScene scene, unsigned tick);
 bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick);
+bool paint_planet_approach(FieldScreen screen, unsigned tick);
 bool render_opening(const FieldGame *game, FieldScreen screen);
 void paint_page(const FieldGame *game, FieldScreen screen, const ConversationView *talk);
 bool render_ending(const FieldGame *game, FieldScreen screen);

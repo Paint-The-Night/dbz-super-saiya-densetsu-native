@@ -396,6 +396,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $04:DA58–DE9E | 025A58–025E9E | 1,095 | Flight tile layouts |
 | $04:E754–E83E | 026754–02683E | 235 | Snake Way road and cloud layouts |
+| $04:FBEB–FFD2 | 027BEB–027FD2 | 1,000 | Speed lines, three layouts reflected into four quadrants |
 | $05:8403–849E | 028403–02849E | 156 | reactions.s, round announcements, group continuation and Vegeta’s first strike |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
 | $05:850F–855F | 02850F–02855F | 81 | reactions.s, stage Gohan and announce the transformation |
@@ -634,6 +635,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:E7BD–E929 | 09E7BD–09E929 | 365 | shared star chart for the pods and capsule launch |
 | $13:E92A–E9C8 | 09E92A–09E9C8 | 159 | Snake Way and cloud tiles |
 | $13:E9C9–EA48 | 09E9C9–09EA48 | 128 | Snake Way palettes |
+| $13:EA49–EB46 | 09EA49–09EB46 | 254 | 56 speed-line tiles |
+| $13:ECA7–ED66 | 09ECA7–09ED66 | 192 | Speed-line pointers, centers and palette selections |
 | $13:ED87–FFFF | 09ED87–09FFFF | 4,729 | $FF padding |
 | $14:FFD1–FFFF | 0A7FD1–0A7FFF | 47 | $FF padding |
 | $15:8060–8125 | 0A8060–0A8125 | 198 | 33 pairs of pointers to fighter sheets and layouts |

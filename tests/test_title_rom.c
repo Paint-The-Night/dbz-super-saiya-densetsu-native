@@ -757,6 +757,7 @@ static void prepare_rescue(FieldGame *game, bool rescued) {
 
 typedef struct {
   unsigned scene, chapter, script, nextScript;
+  bool fastNarration;
   unsigned fadeStart, firstPrompt, firstPress, pageTime, lastPress, lastFrame;
 } FlightTrace;
 
@@ -771,7 +772,10 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
-  for(unsigned frame = 0; frame <= trace.lastFrame; frame++) {
+  bool planet = trace.scene == 20;
+  unsigned dismiss = trace.lastFrame+250;
+  unsigned end = planet ? dismiss+350 : trace.lastFrame;
+  for(unsigned frame = 0; frame <= end; frame++) {
     if(frame == 1200) {
       snes->ram[0x121f] = trace.scene;
       snes->ram[0x24] = 7;
@@ -781,6 +785,8 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
     unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
     bool advance = frame >= trace.firstPress && frame <= trace.lastPress &&
                    (frame-trace.firstPress)%trace.pageTime == 0;
+    if(planet && (frame == dismiss || (trace.fastNarration && frame == trace.lastFrame+50)))
+      advance = true;
     if(advance || (frame > 1300 && frame < trace.fadeStart && frame%20 == 0)) buttons = 1u<<PAD_A;
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
@@ -792,13 +798,24 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
       game.chapter.index = trace.chapter;
     }
     CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=advance}));
-    CHECK(game.talk.visible == (frame < trace.lastPress) && game.talk.cursor.script == trace.script);
-    if(frame >= trace.firstPrompt) CHECK(snes->ram[0x72c] == trace.script);
+    if(frame <= trace.lastFrame) {
+      CHECK(game.talk.visible == (frame < trace.lastPress) && game.talk.cursor.script == trace.script);
+      if(frame >= trace.firstPrompt) CHECK(snes->ram[0x72c] == trace.script);
+    } else {
+      CHECK(game.talk.visible == (frame < dismiss) && game.talk.cursor.script == trace.nextScript);
+      if(frame >= trace.lastFrame+9) CHECK(snes->ram[0x72c] == trace.nextScript);
+    }
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
   }
-  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
-  CHECK(game.talk.visible && game.talk.cursor.script == trace.nextScript);
+  if(planet) {
+    CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
+    CHECK(game.objects.map == 7 && game.battle.party.heroes[0].type == F_GOKU);
+    CHECK(game.field.player.position.x == 112 && game.field.player.position.y == 128);
+  } else {
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+    CHECK(game.talk.visible && game.talk.cursor.script == trace.nextScript);
+  }
   snes_free(snes);
 }
 
@@ -1245,9 +1262,10 @@ int main(int argc, char **argv) {
     flight.firstPress += 3000;
     flight.lastPress += 3000;
     flight.lastFrame = 5038;
+    flight.fastNarration = true;
     compare_flight(rom,size,flight);
     free(rom);
-    puts("Matched Snake Way with both short and extended dialogue pauses.");
+    puts("Matched Snake Way through the zoom and arrival on King Kai's planet with both reading pauses.");
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--pods")) {

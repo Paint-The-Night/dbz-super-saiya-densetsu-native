@@ -276,7 +276,9 @@ Piccolo. You need at least 14 HP to challenge him. If you lose,
 walk south until you reach the green spring. Face it and press Z
 to heal, then head north for a rematch. Piccolo keeps his damage
 between attempts. Winning earns his card. Confirm the dialogue to
-follow Goku along Snake Way and reach King Kai’s planet.
+follow Goku along Snake Way. Let the narration finish, then press
+Z once to watch the approach to King Kai’s planet. An extra press
+skips the transition.
 
 Walk right 16 pixels and up 32 to speak to King Kai. Select a card and
 press Z to attack gravity. Reduce its 50 HP to zero within 10 rounds,
@@ -919,8 +921,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**832,796 bytes come from source**, including 42,528 bytes of bank fill.
-The build copies 215,780 bytes from
+**834,242 bytes come from source**, including 42,528 bytes of bank fill.
+The build copies 214,334 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

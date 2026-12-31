@@ -975,7 +975,7 @@ static void spar_with_piccolo(FieldGame *game, bool escape) {
     unsigned last = 0, pages = 0;
     static const unsigned scripts[] = {170,171,117,88,118};
     for(unsigned tick = 0; tick < 120 && game->event.active; tick++) {
-      CHECK(step_field_game(game, game->talk.visible || last == 88 ? confirm : wait));
+      CHECK(step_field_game(game, game->talk.visible || last == 88 || last == 118 ? confirm : wait));
       if(game->talk.visible && last != game->talk.cursor.script) {
         last = game->talk.cursor.script;
         CHECK(pages < 5 && last == scripts[pages++]);

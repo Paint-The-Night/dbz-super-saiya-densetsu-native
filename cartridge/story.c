@@ -1,5 +1,6 @@
 #include "art.h"
 #include "compress.h"
+#include "engine/streaks.h"
 #include "engine/battle_screen.h"
 #include "story_assets.h"
 #include "engine/chase.h"
@@ -377,6 +378,42 @@ static Section pack_snake_layout(void) {
   return (Section){0x26754,sizeof data,data};
 }
 
+/* Each quadrant has its own sprite list. Both color variants point
+ * to those same twelve lists. */
+static bool pack_streaks(Section out[3]) {
+  static uint8_t layouts[1000], directory[2][12][8];
+  static uint8_t packed[PACKED_CAPACITY(56*32)];
+  uint8_t tiles[56][32] = {0};
+  for(unsigned i = 0; i < 56; i++) memcpy(tiles[i],streakTiles[i],8);
+  size_t n = 0;
+  for(unsigned f = 0; f < STREAK_LAYOUTS; f++) {
+    for(unsigned q = 0; q < 4; q++) {
+      if(n+2+4*streaks[f].count > sizeof layouts) return false;
+      for(unsigned palette = 0; palette < 2; palette++) {
+        uint8_t *entry = directory[palette][4*f+q];
+        word(entry,0xfbeb+n);
+        entry[2] = 4;
+        word(entry+3,(q&2) ? 192 : 64);
+        word(entry+5,(q&1) ? 192 : 64);
+        entry[7] = 9+16*palette;
+      }
+      layouts[n++] = 1;
+      for(unsigned i = 0; i < streaks[f].count; i++) {
+        StreakPart part = streaks[f].parts[i];
+        layouts[n++] = (q&2) ? -16-part.y : part.y;
+        layouts[n++] = part.tile;
+        layouts[n++] = q<<6;
+        layouts[n++] = (q&1) ? -16-part.x : part.x;
+      }
+      layouts[n++] = 0x80;
+    }
+  }
+  out[0] = (Section){0x27beb,n,layouts};
+  out[1] = (Section){0x9ea49,pack_graphics(&tiles[0][0],sizeof tiles,packed),packed};
+  out[2] = (Section){0x9eca7,sizeof directory,&directory[0][0][0]};
+  return n == sizeof layouts && out[1].length;
+}
+
 bool pack_story(Section out[STORY_SECTIONS]) {
   static uint8_t program[END-DIRECTORY], powers[3*PICCOLO_POWER_ROWS], rewards[2*GRAVITY_ROWS];
   static uint8_t loss[32], masks[2][2*STORY_FADE_FRAMES];
@@ -418,6 +455,7 @@ bool pack_story(Section out[STORY_SECTIONS]) {
     for(unsigned j = 0; j < 8; j++) word(colors[i]+2*j, road_colors[i][j]);
   out[8] = (Section){0x9e9c9, sizeof colors, &colors[0][0]};
   out[77] = pack_snake_layout();
+  if(!pack_streaks(out+78)) return false;
   return pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }

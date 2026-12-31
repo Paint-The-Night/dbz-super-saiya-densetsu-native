@@ -752,6 +752,12 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static void draw_halo(ActorFrame *frame, int x, int y) {
+  static const SpritePart halves[] = {{0,0,63,9},{8,0,63,73}};
+  const ActorPose halo = {halves,2,false};
+  draw_pose(frame, &halo, x, y, 0, true, FIELD_HEIGHT, false);
+}
+
 static void draw_flying_goku(const FieldGame *game, FieldScreen screen, SpriteTile goku[17]) {
   unsigned tick = game->chapter.playback.motion;
   int left = game->chapter.playback.flightX-7;
@@ -769,9 +775,7 @@ static void draw_flying_goku(const FieldGame *game, FieldScreen screen, SpriteTi
       }
   }
   ActorFrame frame = {0};
-  static const SpritePart halves[] = {{0,0,63,9},{8,0,63,73}};
-  const ActorPose halo = {halves,2,false};
-  draw_pose(&frame, &halo, left-1, 45, 0, true, FIELD_HEIGHT, false);
+  draw_halo(&frame,left-1,45);
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
 }
 
@@ -901,20 +905,22 @@ static bool paint_pods(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
-static bool paint_flying_dialogue(const FieldGame *game, FieldScreen screen) {
+static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   const ChapterPlayback *play = &game->chapter.playback;
   unsigned age = play->pageAge, motion = play->motion;
   bool pods = game->talk.cursor.script == 87;
   bool leaving = !game->talk.visible;
   unsigned layout = pods ? 0 : 1;
-  if(motion < (pods ? POD_WINDOW : SNAKE_WINDOW) || (leaving && pods && age >= 10))
+  if((pods && (motion < POD_WINDOW || (leaving && age >= 10))) ||
+     (game->talk.cursor.script == 88 && motion < SNAKE_WINDOW))
     return true;
   ConversationView view = game->talk;
   TextPage *page = &view.page;
   unsigned first = play->printStart;
   unsigned blink = motion-CHAPTER_BLINK_PHASE;
   bool upload = false, arrow = false;
-  if(leaving || (age < first && first != POD_OPENING && first != SNAKE_OPENING)) {
+  bool between = first == POD_NEXT_PAGE || first == POD_NEW_MESSAGE || first == SNAKE_NEW_MESSAGE;
+  if(leaving || (between && age < first)) {
     if(leaving || age+1 < first) view.face = play->speaker;
     if(play->clearEarly && age >= 2) {
       *page = (TextPage){.portrait=pods};
@@ -932,10 +938,11 @@ static bool paint_flying_dialogue(const FieldGame *game, FieldScreen screen) {
       view.message.source.data += offset;
       view.message.source.size -= offset;
       unsigned tick = age-first;
-      unsigned length = print_text_speed(page,view.message,view.inserts,tick,UINT32_MAX,game->messageSpeed);
-      if(!length) return false;
-      upload = tick < length;
+      upload = tick < play->duration;
       arrow = age >= play->ready;
+      if(!arrow && view.cursor.script == 118 && play->duration >= 2 && tick+1 >= play->duration)
+        tick = play->duration-2;
+      if(!print_text_speed(page,view.message,view.inserts,tick,play->fast,game->messageSpeed)) return false;
     }
   }
   if(arrow) {
@@ -1084,16 +1091,29 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
       draw_portrait(&panel, &nappa, 144, 60);
     }
     paint_panel(screen, &panel, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
+  } else if(script == 118) {
+    unsigned age = game->chapter.playback.pageAge;
+    bool reading = game->talk.visible;
+    if(reading && age <= 9) return true;
+    if(!reading && age >= PLANET_FADE+28) {
+      if(age >= PLANET_ZOOM && age < PLANET_ZOOM+PLANET_ZOOM_LENGTH)
+        return paint_planet_approach(screen,age-PLANET_ZOOM);
+      return true;
+    }
+    if(!paint_chapter_dialogue(game,screen)) return false;
+    if(reading) dim_screen(screen,age-9);
+    else if(age >= PLANET_FADE) dim_screen(screen,14-(age-PLANET_FADE)/2);
+    return true;
   } else if(script == 88) {
     const ChapterPlayback *play = &game->chapter.playback;
     bool fading = play->fadeStart && play->pageAge >= play->fadeStart;
     if(fading && play->pageAge >= play->fadeStart+28) return true;
     if(!paint_snake_way(game, screen)) return false;
-    if(!paint_flying_dialogue(game,screen)) return false;
+    if(!paint_chapter_dialogue(game,screen)) return false;
     dim_screen(screen,fading ? 14-(play->pageAge-play->fadeStart)/2 : play->motion);
     return true;
   } else if(script == 87) {
-    return paint_pods(game,screen) && paint_flying_dialogue(game,screen);
+    return paint_pods(game,screen) && paint_chapter_dialogue(game,screen);
   } else if(!game->chapter.narrating) {
     bool clearing = script >= 74;
     WorldPoint camera = clearing ? (WorldPoint){768,1280} : (WorldPoint){512,576};
@@ -2527,10 +2547,14 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   bool descending = game->event.active && game->event.cursor.event == 46 && game->objects.map == 16;
   bool interlude = game->event.active && game->event.cursor.event == 52 &&
                    (game->objects.map == 11 || game->building == 50);
-  if(!entry && game->matchResume <= MATCH_RESUME_FRAMES-MATCH_SHOW_PLAYER && !rescue && !descending && !interlude && game->boulder.phase != BOULDER_HIT)
+  bool onPlanet = game->objects.map == 7 && game->building < 0;
+  if(!entry && game->matchResume <= MATCH_RESUME_FRAMES-MATCH_SHOW_PLAYER && !rescue && !descending && !interlude && game->boulder.phase != BOULDER_HIT) {
+    if(onPlanet)
+      draw_halo(&frame,position.x-camera.x-8,position.y-camera.y-32);
     draw_pose(&frame, &game->poses[game->event.lift.ascending ? game->event.lift.pose : game->pose],
               position.x-camera.x, position.y-camera.y-lift,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
+  }
   if(game->event.active && game->event.cast.backgroundShade) {
     unsigned shade = game->event.cast.backgroundShade*8;
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
@@ -2581,7 +2605,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     objects = &previous;
   }
   if(!draw_field_objects(&frame,&game->actors,objects,view,animationTick)) return false;
-  if(cruising || game->building == 7 || game->building == 8 || game->returnFromSave || game->returnFromTraining || game->mapCycle) {
+  if(cruising || onPlanet || game->building == 7 || game->building == 8 ||
+     game->returnFromSave || game->returnFromTraining || game->mapCycle) {
     /* Object Y denotes the line before the first row of sprite pixels. */
     for(unsigned i = 0; i < frame.count; i++) frame.sprites[i].y++;
     memset(screen[0],0,sizeof screen[0]);

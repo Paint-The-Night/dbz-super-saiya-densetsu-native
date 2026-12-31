@@ -7,7 +7,7 @@
 #include "nimbus_art.inc"
 #include <string.h>
 
-typedef struct { uint8_t x, y, mask; } Streak;
+#include "engine/streaks.h"
 #include "title_spark.inc"
 typedef struct { int tick, scale, tilt, centerX, panX, panY; } FlightPose;
 #include "opening_art.inc"
@@ -342,18 +342,33 @@ static bool title(const FieldGame *game, FieldScreen screen, unsigned tick) {
 }
 
 static void speed_lines(FieldScreen screen, unsigned tick, uint16_t color) {
-  static const struct { const Streak *tiles; unsigned count; } frames[] = {
-    {streaks0,COUNT(streaks0)}, {streaks1,COUNT(streaks1)}, {streaks2,COUNT(streaks2)},
-    {streaks3,COUNT(streaks3)}, {streaks4,COUNT(streaks4)}, {streaks5,COUNT(streaks5)}
+  /* Quadrants can update on different frames. Read across each row. */
+  static const uint8_t lengths[6][4] = {
+    {STREAK_SHORT,STREAK_LONG,STREAK_SHORT,STREAK_LONG},
+    {STREAK_SHORT,STREAK_LONG,STREAK_SHORT,STREAK_SHORT},
+    {STREAK_SHORT,STREAK_SHORT,STREAK_SHORT,STREAK_SHORT},
+    {STREAK_MIDDLE,STREAK_MIDDLE,STREAK_MIDDLE,STREAK_MIDDLE},
+    {STREAK_MIDDLE,STREAK_MIDDLE,STREAK_LONG,STREAK_MIDDLE},
+    {STREAK_LONG,STREAK_LONG,STREAK_LONG,STREAK_LONG}
   };
   static const unsigned cycle[12] = {0,0,1,2,2,3,3,4,4,4,5,5};
   unsigned frame = cycle[tick%12];
-  for(unsigned i = 0; i < frames[frame].count; i++) {
-    Streak tile = frames[frame].tiles[i];
-    for(unsigned y = 0; y < 16; y++)
-      for(unsigned x = 0; x < 16; x++)
-        if(streakMask[tile.mask][y] & (1u<<x))
-          color_pixel(screen[tile.y+y][tile.x+x],color);
+  for(unsigned q = 0; q < 4; q++) {
+    const StreakLayout *layout = &streaks[lengths[frame][q]];
+    for(unsigned i = 0; i < layout->count; i++) {
+      StreakPart part = layout->parts[i];
+      for(int y = 0; y < 16; y++) {
+        int row = 64+part.y+y;
+        int dy = (q&2) ? 256-row : 1+row;
+        if(dy >= FIELD_HEIGHT) continue;
+        for(int x = 0; x < 16; x++) {
+          unsigned tile = part.tile+16*(y/8)+x/8;
+          if(!(streakTiles[tile][y%8] & (128>>(x%8)))) continue;
+          int col = 64+part.x+x;
+          color_pixel(screen[dy][(q&1) ? 255-col : col],color);
+        }
+      }
+    }
   }
 }
 
@@ -557,20 +572,12 @@ static int impact_scale(unsigned tick) {
   return 0;
 }
 
-bool render_impact(FieldScreen screen, ImpactScene scene, unsigned tick) {
-  if((unsigned)scene.view >= IMPACT_VIEWS || (unsigned)scene.motion > SPIN_LEFT ||
-     tick >= IMPACT_FRAMES) return false;
-  ImpactArt art = impactArt[scene.view];
+/* The approach and battle impacts share the same tiled plane,
+ * palette and quarter-pixel scanline rounding around (128,128). */
+static bool project_landscape(FieldScreen screen, ImpactView view, int scale, int tilt, bool flash) {
+  ImpactArt art = impactArt[view];
   const ImpactSheet *sheet = &impactSheets[art.sheet];
   const uint16_t *colors = impactColors[art.palette];
-  int scale = impact_scale(tick), tilt = 0;
-  if(scene.motion != STRAIGHT_DOWN && tick > 18 && scale) {
-    int angle = (int)tick-18;
-    if(scene.motion == SPIN_LEFT) angle = -angle;
-    tilt = scale*sine(angle)/256;
-    scale = scale*sine(angle+64)/256;
-  }
-  bool flash = tick >= 56 && (tick%16 >= 8 || tick == 96);
   memset(screen[0],0,sizeof screen[0]);
   for(int y = 1; y < FIELD_HEIGHT; y++) {
     int u = 128*256-128*scale-128*tilt+((tilt*y)&~63);
@@ -587,6 +594,34 @@ bool render_impact(FieldScreen screen, ImpactScene scene, unsigned tick) {
       color_pixel(screen[y][x],flash ? 32767 : color);
     }
   }
+  return true;
+}
+
+/* Mode 7 looks down on the planet at a fixed angle. The inverse
+ * magnification drops faster as the camera approaches the surface. */
+bool paint_planet_approach(FieldScreen screen, unsigned tick) {
+  if(tick >= PLANET_ZOOM_LENGTH) return false;
+  int distance = 1024;
+  for(unsigned i = 1; i < tick; i++)
+    distance -= i < 120 ? 6 : i < 130 ? 8 : i < 137 ? 10 : i < 144 ? 12 : 16;
+  int scale = 225*distance/256, tilt = -120*distance/256;
+  if(!project_landscape(screen,KAI_PLANET,scale,tilt,false)) return false;
+  if(tick) speed_lines(screen,tick+5,0);
+  return true;
+}
+
+bool render_impact(FieldScreen screen, ImpactScene scene, unsigned tick) {
+  if((unsigned)scene.view >= IMPACT_VIEWS || (unsigned)scene.motion > SPIN_LEFT ||
+     tick >= IMPACT_FRAMES) return false;
+  int scale = impact_scale(tick), tilt = 0;
+  if(scene.motion != STRAIGHT_DOWN && tick > 18 && scale) {
+    int angle = (int)tick-18;
+    if(scene.motion == SPIN_LEFT) angle = -angle;
+    tilt = scale*sine(angle)/256;
+    scale = scale*sine(angle+64)/256;
+  }
+  bool flash = tick >= 56 && (tick%16 >= 8 || tick == 96);
+  if(!project_landscape(screen,scene.view,scale,tilt,flash)) return false;
   if(tick && tick < 56) speed_lines(screen,tick+7,0);
   return true;
 }

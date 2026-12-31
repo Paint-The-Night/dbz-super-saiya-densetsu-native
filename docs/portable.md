@@ -2073,12 +2073,27 @@ After the final page he flies left at four pixels per frame. The fade
 depends on when he crosses the left edge, so waiting to advance the
 dialogue shortens the exit.
 
-The `snake_way_equivalence` test compares 653 consecutive frames
-at default message speed, then 3,641 with a 3,000-frame longer pause.
-The second exit takes 12 fewer frames. Both traces start with the
-fade-in and check the handoff to narration 6, script 118. Both Raditz
-routes check the early confirm shortcut and the road speed. The
-original zoom into map 7 after the narration is still missing.
+Narration 6 uses script 118. The prompt clock carries over from
+Snake Way. Pressing A while the text prints accelerates the remaining
+glyphs. A partial final batch appears with the blinking arrow.
+After dismissal the text clears and the empty window fades to black.
+
+The 148-frame approach uses the same planet tiles, layout and
+palette as battle impacts. The camera stays at a fixed angle as the
+inverse scale drops from 1024 to 28 in five stages. The opening,
+battle dives and planet approach all use the three speed-line
+layouts in `src/engine/streaks.h`. The game updates the quadrants
+independently, giving six combinations over twelve frames.
+The cartridge builder expands the same parts into twelve mirrored
+sprite lists and two sets of pointers.
+
+The `snake_way_equivalence` test requests scene 20 on a loaded field
+and compares every pixel for 1,253 consecutive frames, then 4,241
+with a 3,000-frame longer pause and accelerated narration. The second
+exit takes 12 fewer frames. Both traces run from the Snake Way fade-in
+through 65 frames of map 7, including the mosaic reveal and Goku’s
+halo. The test checks the party leader and starting position. Both
+Raditz routes also exercise the portable player's early skip shortcut.
 The transition clears the first 16 bytes of story flags per $03:EF1A.
 
 ### King Kai’s planet
