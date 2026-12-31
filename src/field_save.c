@@ -102,6 +102,16 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
     if(hero_available(hero)) progress[0x90+living++] = hero->path;
   }
   if(!living) return false;
+  /* The portable Hero derives these two attributes from the fighter type.
+   * Rev 1 copies them into each full 32-byte roster entry. */
+  for(unsigned path = 0; path < GROWTH_PATHS; path++) {
+    uint8_t *entry = record.roster+path*HERO_SIZE;
+    if(!entry[0]) continue;
+    if(entry[1] >= REV1_ENEMIES) return false;
+    const FighterStats *stats = &fighter_stats[entry[1]];
+    entry[23] = stats->defense;
+    entry[27] = stats->school;
+  }
   progress[0x90+living] = 255;
   progress[0xbb] = living;
   for(unsigned i = 0; i < game->inventory.count; i++) {
@@ -169,6 +179,13 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
   put(extra.random,2,battle->rng.first);
   put(extra.random+2,2,battle->rng.second);
   const FieldAppearance *look = &game->look;
+  /* Rev 1 also records the current map appearance in the progress block.
+   * The extension retains pending overrides and the last loaded art. */
+  progress[0xd2] = look->playerArt;
+  progress[0xd3] = look->fieldArt;
+  progress[0xe2] = look->playerKind;
+  progress[0xe3] = game->pose;
+  progress[0xe7] = map_environment(game->objects.map);
   uint8_t appearance[] = {look->playerArt,look->fieldArt,look->playerKind,look->savedFieldArt,
                           look->overridePlayer,look->replacement};
   memcpy(extra.look,appearance,sizeof appearance);

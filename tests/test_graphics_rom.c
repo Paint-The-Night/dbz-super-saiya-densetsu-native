@@ -3159,6 +3159,49 @@ static void test_shop_cursor(void) {
   }
 }
 
+/* The reserve list at $7E:2AA0 is independent of the battery order.
+ * Exercise every pattern of survivors, with gaps and reversed paths. */
+static void test_reserve_order(void) {
+  for(source = 0; source < (1u << ALLY_SLOTS); source++) {
+    memset(ram,0,0x2b20);
+    FieldParty party = {0};
+    ram[0x190] = 0x55;
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      unsigned path = ALLY_SLOTS-1-i;
+      bool alive = (source >> i) & 1;
+      if(!alive && i%2) continue;
+      party.heroes[i] = (Hero){.active=true,.path=path,.hp=alive ? 40+i : 0};
+      uint8_t *hero = ram+0xb00+32*i;
+      hero[0] = alive ? 0xc0 : 0x80;
+      hero[3] = party.heroes[i].hp;
+      hero[28] = path;
+    }
+    CHECK(snapshot_party(&party,false));
+    run(0x03e419);
+    run(0x03e514);
+    CHECK(!memcmp(ram+0x2aa0,party.previousOrder,party.previousCount));
+    CHECK(ram[0x2aa0+party.previousCount] == 0xff);
+    memset(ram+0xb00,0,32*ALLY_SLOTS);
+    run(0x03e539);
+    CHECK(ram[0x190] == 0x55);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      const uint8_t *hero = ram+0xb00+32*i;
+      if(i >= party.previousCount) CHECK(!hero[0]);
+      else {
+        const Hero *saved = &party.saved[party.previousOrder[i]];
+        CHECK(hero[0] == 0xc0 && hero[28] == saved->path && hero[3] == saved->hp);
+      }
+    }
+  }
+  /* The first sparring opponent is a full record in a different bank. */
+  for(source = 0; source < GROWTH_PATHS; source++) {
+    uint8_t *hero = ram+0x2800+32*source;
+    for(unsigned i = 0; i < 32; i++) hero[i] = source*17+i;
+    run_with_a(0x03e490,source);
+    CHECK(!memcmp(ram+0x2b00,hero,32));
+  }
+}
+
 static void test_ki_party(void) {
   for(unsigned slot = 0; slot < ALLY_SLOTS; slot++) {
     for(unsigned path = 0; path < 8; path++) {
@@ -4114,6 +4157,7 @@ int main(int argc, char **argv) {
   test_robot_fade();
   test_choices();
   test_training();
+  test_reserve_order();
   test_ki_party();
   test_training_menu();
   test_escape_penalty();

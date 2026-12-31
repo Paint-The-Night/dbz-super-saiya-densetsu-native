@@ -2587,6 +2587,14 @@ static void close_field_menu(FieldGame *game) {
   game->battle.prompt = (BattlePrompt){0};
 }
 
+/* The command boxes clear before the portraits and background shade. */
+static void close_field_settings(FieldGame *game) {
+  memcpy(game->menuPortraits,game->battle.party.heroes,sizeof game->menuPortraits);
+  game->previousMenu = game->battle.prompt;
+  game->settingsExit = 1;
+  close_field_menu(game);
+}
+
 static bool step_stats(FieldGame *game, const FieldControls *key, bool moved) {
   BattlePrompt *p = &game->battle.prompt;
   StatusParty party = status_party(&game->battle);
@@ -2681,10 +2689,7 @@ static bool battle_settings(FieldGame *game, const FieldControls *key) {
   } else if(p->step == SET_SPEED) {
     game->messageSpeed = p->cursor;
     if(game->fieldMenu) {
-      memcpy(game->menuPortraits,b->party.heroes,sizeof game->menuPortraits);
-      game->previousMenu = *p;
-      game->settingsExit = 1;
-      close_field_menu(game);
+      close_field_settings(game);
     } else *p = (BattlePrompt){.step=BATTLE_MENU,.cursor=2};
   } else if(p->step == SET_ORDER) {
     p->cursorTick = p->age;
@@ -2732,8 +2737,9 @@ static bool flight_allowed(const FieldGame *game) {
 void finish_field_save(FieldGame *game, bool success) {
   if(!game->saveRequest) return;
   game->fieldMenu = true;
+  if(success) game->menuHold = 1;
   game->battle.prompt = (BattlePrompt){
-    .step=success ? SAVE_COMPLETE : CHOOSE_SAVE_SLOT, .cursor=game->saveRequest-1
+    .step=success ? SAVE_COMPLETE : CHOOSE_SAVE_SLOT, .cursor=game->saveRequest-1, .age=success ? 0 : 9
   };
   game->saveRequest = 0;
 }
@@ -2880,6 +2886,19 @@ static bool resume_capsule_search(FieldGame *game, Facing held) {
   return true;
 }
 
+/* The old box stays in video memory while the menu beneath it is redrawn. */
+static void back_from_save(FieldGame *game) {
+  BattlePrompt *p = &game->battle.prompt;
+  game->previousMenu = *p;
+  if(p->step == CHOOSE_SAVE_SLOT) {
+    game->menuHold = 6;
+    *p = (BattlePrompt){.step=CONFIRM_SAVE,.age=2,.returning=true};
+  } else {
+    game->menuHold = 4;
+    *p = (BattlePrompt){.step=FIELD_SETTINGS,.cursor=4,.age=2,.returning=true};
+  }
+}
+
 static bool field_commands(FieldGame *game, const FieldControls *key) {
   FieldBattle *b = &game->battle;
   BattlePrompt *p = &b->prompt;
@@ -2889,7 +2908,11 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
     return true;
   }
   if(p->step == SAVE_COMPLETE) {
-    if(key->interact) close_field_menu(game);
+    p->age++;
+    if(key->interact) {
+      game->soundCue = CUE_CONFIRM;
+      close_field_settings(game);
+    }
     return true;
   }
   if(p->step == VIEW_STATS || p->step == FIGHTER_STATS || p->step == SET_ORDER ||
@@ -2916,8 +2939,8 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
         *p = (BattlePrompt){.step=FIELD_COMMANDS,.cursor=root.rows-1,.age=COMMAND_WINDOW,.returning=true};
         break;
       case VIEW_HAND: *p = (BattlePrompt){.step=FIELD_SETTINGS}; break;
-      case CONFIRM_SAVE: *p = (BattlePrompt){.step=FIELD_SETTINGS,.cursor=4}; break;
-      case CHOOSE_SAVE_SLOT: *p = (BattlePrompt){.step=CONFIRM_SAVE}; break;
+      case CONFIRM_SAVE:
+      case CHOOSE_SAVE_SLOT: back_from_save(game); break;
       default: close_field_menu(game); break;
     }
     return true;
@@ -3000,9 +3023,10 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
         break;
     }
   } else if(p->step == CONFIRM_SAVE) {
-    *p = p->cursor ? (BattlePrompt){.step=FIELD_SETTINGS,.cursor=4}
-                   : (BattlePrompt){.step=CHOOSE_SAVE_SLOT};
+    if(p->cursor) back_from_save(game);
+    else *p = (BattlePrompt){.step=CHOOSE_SAVE_SLOT};
   } else if(p->step == CHOOSE_SAVE_SLOT) {
+    game->previousMenu = *p;
     game->saveRequest = 1+p->cursor;
     close_field_menu(game);
   }

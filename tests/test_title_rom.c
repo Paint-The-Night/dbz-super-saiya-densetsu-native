@@ -951,33 +951,42 @@ static FieldControls speed_buttons(unsigned speed, unsigned frame) {
   return key;
 }
 
+static Snes *start_settings_test(FieldGame *game, Battery *battery, const uint8_t *rom, size_t size) {
+  prepare_rescue(game);
+  CHECK(save_field(game,battery,2));
+  Snes *snes = snes_init();
+  CHECK(snes && snes_loadRom(snes,rom,size));
+  CHECK(snes_loadBattery(snes,battery->bytes,sizeof *battery));
+  fill_terrain_window(&game->mapWindow,&game->terrain.map,game->field.camera.position);
+  game->mapCycle = 15;
+  game->pose = field_pose(POSE_WALK,FACE_UP,1);
+  return snes;
+}
+
+static void run_settings_frame(Snes *snes, unsigned frame, FieldControls pad) {
+  unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
+  if(frame == 1200 || pad.direction == FACE_UP) buttons = 1u<<PAD_UP;
+  if(pad.direction == FACE_DOWN) buttons = 1u<<PAD_DOWN;
+  if(pad.direction == FACE_LEFT) buttons = 1u<<PAD_LEFT;
+  if(pad.direction == FACE_RIGHT) buttons = 1u<<PAD_RIGHT;
+  if(pad.menu || pad.interact) buttons = 1u<<PAD_A;
+  if(pad.leave) buttons = 1u<<PAD_B;
+  for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
+  snes_runFrame(snes);
+  int16_t samples[1068];
+  snes_setSamples(snes,samples,533);
+}
+
 static void compare_field_speed(const uint8_t *rom, size_t size, unsigned speed) {
   static FieldGame game, restored;
   static FieldScreen screen;
   Battery battery = {0};
-  prepare_rescue(&game);
-  CHECK(save_field(&game,&battery,2));
-  Snes *snes = snes_init();
-  CHECK(snes && snes_loadRom(snes,rom,size));
-  CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
-  fill_terrain_window(&game.mapWindow,&game.terrain.map,game.field.camera.position);
-  game.mapCycle = 15;
-  game.pose = field_pose(POSE_WALK,FACE_UP,1);
-
+  Snes *snes = start_settings_test(&game,&battery,rom,size);
   bool cancel = speed == CANCEL_SPEED;
   for(unsigned frame = 0; frame <= (cancel ? 1870u : 2170u); frame++) {
-    unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
     FieldControls pad = speed_buttons(speed,frame);
-    if(frame == 1200 || pad.direction == FACE_UP) buttons = 1u<<PAD_UP;
-    if(pad.direction == FACE_DOWN) buttons = 1u<<PAD_DOWN;
-    if(pad.direction == FACE_LEFT) buttons = 1u<<PAD_LEFT;
-    if(pad.direction == FACE_RIGHT) buttons = 1u<<PAD_RIGHT;
-    if(pad.menu || pad.interact || (!cancel && frame == 1920)) buttons = 1u<<PAD_A;
-    if(pad.leave) buttons = 1u<<PAD_B;
-    for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
-    snes_runFrame(snes);
-    int16_t samples[1068];
-    snes_setSamples(snes,samples,533);
+    if(frame == 1920) pad.interact = true;
+    run_settings_frame(snes,frame,pad);
     if(frame < 1252) continue;
     FieldControls key = speed_buttons(speed,frame-2);
     /* Talk starts one frame before the command cursor locks. */
@@ -996,11 +1005,90 @@ static void compare_field_speed(const uint8_t *rom, size_t size, unsigned speed)
   snes_free(snes);
 }
 
+enum { BACK_FROM_SLOTS = SAVE_SLOTS, DECLINE_SAVE };
+
+static FieldControls save_buttons(unsigned route, unsigned frame) {
+  FieldControls key = {.direction=FACE_NONE,.menu=frame == 1250,
+                       .interact=frame == 1360 || frame == 1580};
+  if(frame == 1320) key.direction = FACE_UP;
+  if(frame == 1420 || frame == 1460 || frame == 1500 || frame == 1540) key.direction = FACE_DOWN;
+  if(route == DECLINE_SAVE) {
+    if(frame == 1640) key.direction = FACE_DOWN;
+    key.interact |= frame == 1690;
+    key.leave = frame == 1760 || frame == 1830;
+    return key;
+  }
+  key.interact |= frame == 1650;
+  if(frame == 1710 && route != 0) key.direction = route == 2 ? FACE_UP : FACE_DOWN;
+  if(route == BACK_FROM_SLOTS)
+    key.leave = frame == 1760 || frame == 1830 || frame == 1900 || frame == 1970;
+  else {
+    key.interact |= frame == (route == 1 ? 1760u : 1770u) || frame == 1870;
+    key.menu |= frame == 1950;
+  }
+  return key;
+}
+
+static void check_backup(Battery battery, unsigned slot, const SaveRecord *primary) {
+  /* Damage a byte in the primary without touching the slot signature. */
+  battery.bytes[0x100+slot*0x500] ^= 1;
+  SaveRecord backup;
+  CHECK(read_save(&battery,slot,&backup) == SAVE_BACKUP);
+  CHECK(!memcmp(primary,&backup,sizeof backup));
+}
+
+static void compare_save_menu(const uint8_t *rom, size_t size, unsigned route) {
+  static FieldGame game, restored;
+  static FieldScreen screen;
+  Battery battery = {0}, cartridge;
+  Snes *snes = start_settings_test(&game,&battery,rom,size);
+  bool wrote = false;
+  for(unsigned frame = 0; frame <= 2040; frame++) {
+    run_settings_frame(snes,frame,save_buttons(route,frame));
+    if(frame < 1252) continue;
+    CHECK(step_field_game(&game,save_buttons(route,frame-2)));
+    if(game.saveRequest) {
+      CHECK(!wrote && route < SAVE_SLOTS && game.saveRequest == route+1);
+      CHECK(save_field(&game,&battery,route));
+      finish_field_save(&game,true);
+      wrote = true;
+    }
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+  }
+  CHECK(wrote == (route < SAVE_SLOTS));
+  CHECK(snes_saveBattery(snes,cartridge.bytes) == BATTERY_SIZE);
+  for(unsigned slot = 0; slot < SAVE_SLOTS; slot++) {
+    SaveRecord original, portable;
+    SaveStatus status = read_save(&battery,slot,&portable);
+    CHECK(read_save(&cartridge,slot,&original) == status);
+    if(slot != route) {
+      if(status == SAVE_PRIMARY) CHECK(!memcmp(&original,&portable,sizeof original));
+      continue;
+    }
+    CHECK(status == SAVE_PRIMARY);
+    CHECK(!memcmp(original.progress,portable.progress,sizeof original.progress));
+    /* After these 13 hero records the portable file stores extra field state. */
+    CHECK(!memcmp(original.roster,portable.roster,32*GROWTH_PATHS));
+    check_backup(cartridge,slot,&original);
+    check_backup(battery,slot,&portable);
+    CHECK(load_field(&restored,&battery,slot));
+    CHECK(restored.objects.map == 9 && restored.field.player.position.y == 588);
+  }
+  snes_free(snes);
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3 && !strcmp(argv[2],"--save-menu")) {
+    for(unsigned route = 0; route <= DECLINE_SAVE; route++) compare_save_menu(rom,size,route);
+    free(rom);
+    puts("Matched all three save slots, backtracking and declining the save.");
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--speed")) {
     for(unsigned speed = 0; speed <= CANCEL_SPEED; speed++) compare_field_speed(rom,size,speed);
     free(rom);

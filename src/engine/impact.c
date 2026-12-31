@@ -26,6 +26,13 @@ const BattleField battleFields[MAP_COUNT] = {
   NAMEK_INTERIOR, NAMEK_INTERIOR, NAMEK_INTERIOR, NAMEK_INTERIOR, NAMEK_INTERIOR, EARTH_FIELD,
 };
 
+uint8_t map_environment(unsigned map) {
+  static const uint8_t codes[] = {
+    [EARTH_FIELD]=0, [NAMEK_FIELD]=1, [KAI_FIELD]=2, [NO_FIELD]=0x80, [NAMEK_INTERIOR]=0x81
+  };
+  return map < MAP_COUNT ? codes[battleFields[map]] : codes[NO_FIELD];
+}
+
 bool interior_map(unsigned map) {
   return map < MAP_COUNT && (battleFields[map] == NO_FIELD || battleFields[map] == NAMEK_INTERIOR);
 }

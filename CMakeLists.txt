@@ -196,6 +196,7 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
   add_test(NAME namek_rescue_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --namek)
   add_test(NAME field_order_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --order)
   add_test(NAME field_speed_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --speed)
+  add_test(NAME field_save_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --save-menu)
   add_test(NAME ki_training_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --ki)
   add_test(NAME game_over_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/victory.inputs")

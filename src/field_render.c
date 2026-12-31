@@ -1718,21 +1718,37 @@ static bool render_trainer(const FieldGame *game, FieldScreen screen) {
 }
 
 static bool settings_window(unsigned step) {
-  return step == FIELD_SETTINGS || step == SET_SPEED || step == SET_ORDER || step == CONFIRM_ORDER;
+  return step == FIELD_SETTINGS || step == SET_SPEED || step == SET_ORDER || step == CONFIRM_ORDER ||
+         step == CONFIRM_SAVE || step == CHOOSE_SAVE_SLOT || step == SAVE_COMPLETE;
 }
 
 /* Settings and confirmation take two frames to appear. The longer
  * list takes three. The cursor follows seven frames after each box. */
 static bool draw_field_settings(TextPage *page, const Hero *heroes, const BattlePrompt *p,
-                             bool closing) {
+                                bool closing) {
   unsigned wait = p->step == SET_ORDER ? 3 : 2;
-  if(p->age < wait && p->step != CONFIRM_ORDER) return true;
+  /* The slot list only covers part of the confirmation underneath. */
+  if(p->step == CHOOSE_SAVE_SLOT || p->step == SAVE_COMPLETE) {
+    if(!draw_menu_layout(page,LAYOUT_SAVE,0) || !draw_confirmation(page,0,false,true,true)) return false;
+  }
+  if(p->age < wait && p->step != CONFIRM_ORDER && p->step != SAVE_COMPLETE) return true;
   BattlePrompt view = *p;
   if(p->age < wait) view.step = SET_ORDER;
   bool showCursor = p->age >= wait+7 || (p->returning && p->step != CONFIRM_ORDER);
   unsigned phase = p->age >= wait ? (p->age+1-wait)/8 : 0;
   bool moved = p->cursorTick >= wait && (p->cursorTick+1-wait)/8 == phase;
-  if(!draw_settings(page,heroes,&view,closing || moved || (phase&1),showCursor)) return false;
+  bool blink = closing || moved || (phase&1);
+  if(p->step == CONFIRM_SAVE)
+    return draw_menu_layout(page,LAYOUT_SAVE,0) &&
+           draw_confirmation(page,p->cursor,blink,true,showCursor);
+  if(p->step == CHOOSE_SAVE_SLOT || p->step == SAVE_COMPLETE) {
+    if(!draw_menu_layout(page,LAYOUT_SAVE_SLOTS,0) || !draw_battle_labels(page,SLOT_LABELS)) return false;
+    if((showCursor || p->step == SAVE_COMPLETE) &&
+       !draw_menu_cursor(page,SLOT_WINDOW,p->cursor,blink || p->step == SAVE_COMPLETE)) return false;
+    return p->step != SAVE_COMPLETE || p->age < wait ||
+           (draw_menu_layout(page,LAYOUT_SAVED,0) && draw_battle_labels(page,SAVED_LABELS));
+  }
+  if(!draw_settings(page,heroes,&view,blink,showCursor)) return false;
 
   /* With nine names the question overlaps the bottom edge. Back
    * clears those tiles without redrawing the border. */
@@ -1825,15 +1841,6 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
     }
     if(p->step == VIEW_HAND) {
       if(!field_hand_tiles(&page,&b->party.hand,p->age)) return false;
-    } else if(p->step == CONFIRM_SAVE || slots) {
-      if(!draw_menu_layout(&page,LAYOUT_SAVE,0) ||
-         !draw_confirmation(&page,p->step == CONFIRM_SAVE ? p->cursor : 0,blink,true,true)) return false;
-      if(slots) {
-        if(!draw_menu_layout(&page,LAYOUT_SAVE_SLOTS,0) || !draw_battle_labels(&page,SLOT_LABELS)) return false;
-        if(!draw_menu_cursor(&page,SLOT_WINDOW,p->cursor,blink && p->step == CHOOSE_SAVE_SLOT)) return false;
-        if(p->step == SAVE_COMPLETE &&
-           (!draw_menu_layout(&page,LAYOUT_SAVED,0) || !draw_battle_labels(&page,SAVED_LABELS))) return false;
-      }
     } else if(settings_window(p->step)) {
       if(!draw_field_settings(&page,heroes,p,game->settingsExit != 0)) return false;
     } else if(!draw_settings(&page,heroes,p,blink,true)) return false;
@@ -2067,7 +2074,7 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
     unsigned end = FIELD_HEIGHT;
     if(game->aid.active && game->aid.phase == AID_RETURN)
       end = game->talk.cursor.script == AID_REFUSED ? 83 : game->inventory.count == 1 ? 63 : 66;
-    if(game->settingsExit == 1) end = game->previousMenu.step == SET_SPEED ? 96 : game->menuPortraits[8].active ? 77 : 65;
+    if(game->settingsExit == 1) end = game->previousMenu.step != CONFIRM_ORDER ? 96 : game->menuPortraits[8].active ? 77 : 65;
     if(!nested && !commands && !inventory && !counter && !game->aid.active) {
       if(game->commandClosing)
         end = game->bag.target.closing || game->talk.search.acknowledged ? 44 :

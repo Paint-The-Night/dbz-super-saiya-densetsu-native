@@ -18,6 +18,7 @@ typedef struct { unsigned sheet, layout, palette; } ImpactArt;
 extern const BattleField battleFields[MAP_COUNT];
 /* The high bit of the environment at $02:E41B marks interior maps.
  * Building layouts occupy a separate range above the map table. */
+uint8_t map_environment(unsigned map);
 bool interior_map(unsigned map);
 bool map_allows_flight(unsigned map, bool insideBuilding);
 extern const BattleSurface battleSurfaces[SURFACE_CELLS];

@@ -346,7 +346,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:D633–D66D | 01D633–01D66D | 59 | sparring.s, restore the opponent with a fresh battle card |
 | $03:E419–E460 | 01E419–01E460 | 72 | save.s, store the party by character path |
 | $03:E461–E48F | 01E461–01E48F | 47 | arrival.s, load a saved party member |
+| $03:E490–E4BE | 01E490–01E4BE | 47 | arrival.s, copy a saved hero to the sparring opponent slot |
 | $03:E4BF–E513 | 01E4BF–01E513 | 85 | arrival.s, clear active slots, save and restore marching order |
+| $03:E514–E555 | 01E514–01E555 | 66 | arrival.s, store and restore the reserve party order |
 | $03:E556–E80B | 01E556–01E80B | 694 | save.s, save, load, resume and check all three battery slots |
 | $03:E80C–EA1D | 01E80C–01EA1D | 530 | save.s, title slot list, party grid, confirmation and resume |
 | $03:EB23–EB52 | 01EB23–01EB52 | 48 | sparring.s, start Gohan at level 5 and heal Piccolo |

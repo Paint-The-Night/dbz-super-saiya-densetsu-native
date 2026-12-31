@@ -364,8 +364,7 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
     for(unsigned j = 0; j < 16; j++) word(colors+start+2*j,impactColors[i][j]);
   }
   for(unsigned i = 0; i < SURFACE_CELLS; i++) surfaces[i] = battleSurfaces[i];
-  static const uint8_t mapCodes[] = {0,1,2,0x80,0x81};
-  for(unsigned i = 0; i < MAP_COUNT; i++) fields[i] = mapCodes[battleFields[i]];
+  for(unsigned i = 0; i < MAP_COUNT; i++) fields[i] = map_environment(i);
   out[11] = (Section){0x21187,sizeof pointers,pointers};
   out[12] = (Section){0x21226,sizeof palettePointers,palettePointers};
   out[13] = (Section){0x9a3c2,sizeof colors-2,colors+2};

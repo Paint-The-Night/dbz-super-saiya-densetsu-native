@@ -3716,7 +3716,28 @@ battery file as F5. Browser builds select the corresponding slot and
 ask before overwriting an occupied slot. Only a successful write opens
 the $01:A674 completion message. Press Z to dismiss it. Cancelling
 or failing a write returns to the selected slot for another attempt.
-Menu opening animations and exact input delays are still pending.
+
+The `field_save_equivalence` test compares 3,945 frames with Rev 1
+on Namek. Three routes write the first, second and third slots, including
+wrapping upward from the first to the third. Two more routes back out
+of the slot list or answer No. Both menus take two frames to open.
+The slot list leaves the right edge of the question visible. Back takes
+six frames to uncover the question and four to restore Settings.
+The slot cursor locks before the completion notice appears.
+
+For each successful write the test compares all 254 bytes of progress
+and all 13 roster entries (416 bytes) with the cartridge. It checks
+the other slots, corrupts the primary on copies of both batteries and
+checks backup recovery. The portable player still needs its own file.
+After the hero records it stores extra state for exact movement,
+animations and scripted encounters. These tests use a two-member
+party and a portable save as the initial Continue slot. Other maps
+and rapid input during window changes can have different timing.
+
+The reserve party order at $7E:2AA0 is separate from the battery order
+at $0190. The graphics test exercises all 512 combinations of surviving
+fighters against $03:E514 and $03:E539. It also checks that $03:E490
+copies a full 32-byte record to the sparring opponent slot at $7E:2B00.
 
 The load preview renderer follows $01:B35D, $01:B434 and $01:B453.
 It checks the first three party records and packs available fighters

@@ -75,7 +75,7 @@ findSupportCard:
 ; A holds the growth path and Y the destination offset within the team.
 .segment "LOAD_HERO"
 .org $03e461
-loadSavedHero:
+.macro copySavedHero destination, targetBank
     phy
     phx
     sty $02
@@ -89,7 +89,7 @@ loadSavedHero:
         asl
     .endrepeat
     sta $00
-    lda #$0b00
+    lda #destination
     clc
     adc $02
     tay
@@ -98,7 +98,7 @@ loadSavedHero:
     adc $00
     tax
     lda #31
-    mvn #$7e,#$00
+    mvn #$7e,#targetBank
     sep #$20
 .a8
     lda #0
@@ -107,7 +107,16 @@ loadSavedHero:
     plx
     ply
     rtl
+.endmacro
+
+loadSavedHero:
+    copySavedHero $0b00, $00
 .assert * = $03e490, error, "hero transfer size changed"
+
+; The Piccolo challenge starts with a separate copy in bank $7E.
+loadSparringHero:
+    copySavedHero $2b00, $7e
+.assert * = $03e4bf, error, "opponent transfer size changed"
 
 .segment "PARTY_ORDER"
 .org $03e4bf
@@ -156,6 +165,42 @@ restorePartyOrder:
 @end:
     rtl
 .assert * = $03e514, error, "party order size changed"
+
+; Keep the party for reinforcements separate from the save slot order.
+reserveOrder = $7e2aa0
+saveReserveOrder:
+    ldx #0
+    ldy #0
+@next:
+    lda $0b00,y
+    cmp #$c0
+    bcc @skip
+    lda $0b1c,y
+    sta reserveOrder,x
+    inx
+@skip:
+    jsl $008af1
+    cpy #9*32
+    bcc @next
+    lda #$ff
+    sta reserveOrder,x
+    rtl
+
+restoreReserveOrder:
+    ldx #0
+    ldy #0
+@next:
+    lda reserveOrder,x
+    cmp #$ff
+    beq @end
+    jsl loadSavedHero
+    inx
+    jsl $008af1
+    cpy #9*32
+    bcc @next
+@end:
+    rtl
+.assert * = $03e556, error, "reserve party order size changed"
 
 ; $03:EF29. See remove_fallen_heroes. Piccolo sparring keeps the
 ; original roster so that Gohan can continue training after defeat.
