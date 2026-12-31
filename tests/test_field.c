@@ -590,7 +590,7 @@ static void spar_with_piccolo(FieldGame *game, bool escape) {
   CHECK(false);
 }
 
-static void recruit_on_earth(FieldGame *game, bool approachTien) {
+static void recruit_on_earth(FieldGame *game, bool approachTien, Hero trainedPiccolo) {
   static FieldScreen screen;
   FieldControls confirm = {.direction=FACE_NONE,.interact=true};
   FieldControls wait = {.direction=FACE_NONE};
@@ -643,6 +643,8 @@ static void recruit_on_earth(FieldGame *game, bool approachTien) {
   CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.cards=true}));
   CHECK(game->bag.mode == BAG_BROWSE && render_field_game(game, screen));
   CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.leave=true}));
+  /* Use the original trained fighter for the fixed battle rolls below. */
+  game->battle.party.heroes[1] = trainedPiccolo;
   game->battle.rng = (RandomStreams){.first=1001,.second=373};
   CHECK(start_field_battle(game, 18));
   Encounter *fight = &game->battle.encounter;
@@ -2644,8 +2646,27 @@ static void test_raditz_routes(void) {
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_DOWN}));
     CHECK(game.field.player.position.y > 56 && render_field_game(&game, screen));
     spar_with_piccolo(&game, approach);
+    /* The accelerated Raditz route brings back a level 10 Piccolo.
+     * The invasion has started before the player can recruit anyone. */
+    static FieldGame arrival;
+    arrival = game;
+    reload_outdoors(&game);
+    CHECK(!(game.flags[3]&32));
+    CHECK(step_field_game(&game,wait));
+    CHECK(game.flags[2] == 15 && game.flags[3] == 32 && game.flags[4] == 8);
+    CHECK(game.objects.walkers[0].id == 55 && game.objects.walkers[1].id == 54);
+    reload_outdoors(&game);
+    CHECK(game.objects.walkerFrames[2] == 6 && game.objects.walkerFrames[3] == 2);
+    CHECK(enter_battle_region(&game) && !game.battle.zoneId && !game.field.clock.pressure);
     invade_earth(&game, approach ? 0 : 1, true);
-    recruit_on_earth(&game, approach);
+
+    /* Exercise the earlier recruitment window with a level 8 Piccolo. */
+    game = arrival;
+    Hero trainedPiccolo = battle->party.heroes[1];
+    CHECK(create_hero(&battle->party.heroes[1],battle->rules.growth,
+                      &battle->rules.catalog,PATH_PICCOLO,8));
+    CHECK(load_field_objects(&game.objects,5,game.flags) && enter_battle_region(&game));
+    recruit_on_earth(&game, approach, trainedPiccolo);
     if(approach) invade_earth(&game, 0, false);
     else for(unsigned mask = 1; mask <= 32; mask *= 2) invade_earth(&game, mask, false);
   }

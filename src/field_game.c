@@ -22,7 +22,7 @@ bool load_saved_map(FieldGame *game, Arrival start) {
          load_regions(&game->battle.regions, start.map) &&
          load_field_objects(&game->objects, start.map, game->flags) &&
          load_field_sprites(&game->sprites, game->look) &&
-         load_player_poses(game->poses, game->look.playerKind) && enter_battle_region(game);
+         load_player_poses(game->poses, game->look.playerKind) && load_battle_region(game);
 }
 
 /* Event 72 uses the stored map entry, even when selected inside a room.
@@ -364,9 +364,11 @@ static bool advance_chapter(FieldGame *game) {
     game->training.trainingWins = 0;
     game->training.sessionsLeft = training_sessions[part->map];
     game->chapter.active = game->event.active = false;
-    if(!arrive(game, start, -1)) return false;
-    if(part->map != 5) return true;
-    return load_portrait(&b->portraits[1], F_PICCOLO) && start_event(game, 78);
+    /* $03:EBC9 queues event 78 before handing control to the field.
+     * It must read Goku's return flag before the invasion replaces it. */
+    if(part->map == 5 && (!load_portrait(&b->portraits[1], F_PICCOLO) ||
+                          !start_event(game,78))) return false;
+    return arrive(game, start, -1);
   }
   unsigned scene = direct ? direct : part->scene;
   if((!direct && part->mode != PLAY_SCENE) || scene >= sizeof scripts / sizeof scripts[0] ||
@@ -2892,6 +2894,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     game->signalTimer = trigger.timer;
     if(trigger.event) return start_event(game, trigger.event);
   }
+  if(map == 5 && !field->player.flying && !(game->flags[3]&1))
+    prepare_invasion(&game->battle.party,&game->objects,game->flags);
   if(game->objects.map == 5 && update.step.contact.kind == CONTACT_EVENT &&
      update.step.contact.target == 73) {
     pause_flight(&field->player);

@@ -264,6 +264,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
 | $03:D144–D1B3 | 01D144–01D1B3 | 112 | field_events.s, save, flash and restore the Grand Elder’s room palette |
+| $03:D38B–D3B8 | 01D38B–01D3B8 | 46 | field_events.s, set the four fighters’ poses at the invasion site |
 | $03:D633–D66D | 01D633–01D66D | 59 | sparring.s, restore the opponent with a fresh battle card |
 | $03:E419–E460 | 01E419–01E460 | 72 | save.s, store the party by character path |
 | $03:E461–E48F | 01E461–01E48F | 47 | arrival.s, load a saved party member |
@@ -286,6 +287,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:F0A7–F0E8 | 01F0A7–01F0E8 | 66 | walker_event.s, walker contact and story flags |
 | $03:F0E9–F162 | 01F0E9–01F162 | 122 | 61 outdoor event pairs |
 | $03:F163–F246 | 01F163–01F246 | 228 | field_events.s, map dispatch and Earth level check |
+| $03:F247–F3A0 | 01F247–01F3A0 | 346 | field_events.s, trigger the invasion, check distance, restore the party and cue event 17 audio |
 | $03:F3A1–F44A | 01F3A1–01F44A | 170 | field_events.s, Namek village, party and ship triggers |
 | $03:F44B–F487 | 01F44B–01F487 | 61 | field_events.s, eastern cave tunnel trigger |
 | $03:F488–F4AC | 01F488–01F4AC | 37 | field_events.s, start Nail’s farewell or reset the switch history |

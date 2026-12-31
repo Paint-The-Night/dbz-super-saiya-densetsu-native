@@ -3,6 +3,15 @@
 #include "engine/ending.h"
 
 bool enter_battle_region(FieldGame *game) {
+  /* $02:D428 tests suppression before changing the roster. The first
+   * visit retains its encounter rate. Loading a save skips entry events. */
+  if(!load_battle_region(game)) return false;
+  if(game->objects.map == 5 && !game->event.active && !(game->flags[3]&0x60))
+    prepare_invasion(&game->battle.party,&game->objects,game->flags);
+  return true;
+}
+
+bool load_battle_region(FieldGame *game) {
   FieldBattle *b = &game->battle;
   if(suppress_field_encounters(game->objects.map, &b->party, game->flags, &b->frieza)) {
     game->field.clock.pressure = 0;

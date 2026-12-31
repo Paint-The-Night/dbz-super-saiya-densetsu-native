@@ -85,7 +85,7 @@ mapHandlers:
     .repeat 4
         .word .loword(noMapEvent)
     .endrepeat
-    .word $f247, $f39e, $f39f, $f3a0, $f3a1, $f44b, $f488
+    .word .loword(checkInvasion), $f39e, $f39f, $f3a0, $f3a1, $f44b, $f488
     .repeat 4
         .word $f4ad
     .endrepeat
@@ -131,6 +131,186 @@ checkEarth:
 noMapEvent:
     rtl
 .assert * = $03f247, error, "map event section size changed"
+
+; Arrival on Earth. See prepare_invasion in engine/party.c.
+checkInvasion:
+    lda $01d7
+    bmi @contact
+    lda $0173
+    and #$20
+    bne @contact
+    lda $0173
+    lsr
+    bcs @contact
+    jsl prepareInvasion
+@contact:
+    ldx #0
+    lda $01d7
+    bpl @return
+    lda $1648
+    bpl @first
+@return:
+    rtl
+@first:
+    jsl nearInvader
+    bcc @start
+    ldx #7
+    jsl nearInvader
+    bcs @done
+@start:
+    ldy #$0800
+    sty $166c
+    jsl $03e340
+    jsl $008996
+    stz $01d7
+    inc $1661
+    rep #$20
+    lda #255
+    ldy #$0b20
+    ldx #$3a00
+    mvn #$7e,#$00
+    sep #$20
+    lda #0
+    pha
+    plb
+    jsl $01fe4b
+    ldy #0
+    stz $01bb
+@count:
+    lda $0b00,y
+    bpl :+
+    inc $01bb
+:   jsl $008af1
+    cpy #9*32
+    bcc @count
+    lda $0173
+    ora #$80
+    sta $0173
+    stz $166e
+    lda #1
+    sta $0c40
+    lda #2
+    sta $24
+    lda #$a1
+    sta $0716
+    lda #3
+    sta $25
+@done:
+    sep #$20
+    rtl
+
+; Each axis includes offsets -24 through +27 from the player.
+nearInvader:
+    rep #$20
+    lda $1182,x
+    sec
+    sbc $01a2
+    clc
+    adc #24
+    cmp #52
+    bcs @done
+    lda $1184,x
+    sec
+    sbc $01a4
+    clc
+    adc #24
+    cmp #52
+@done:
+    sep #$20
+    rtl
+
+prepareInvasion:
+    lda #2
+    jsl findActivePath
+    bcs @gohan
+    lda $0b02,y
+    cmp #9
+    bcs @arrival
+    rtl
+@gohan:
+    lda #1
+    jsl findActivePath
+    bcs @done
+    lda $0b02,y
+    cmp #10
+    bcs @arrival
+@done:
+    rtl
+@arrival:
+    lda $0173
+    ora #$20
+    sta $0173
+    lda #8
+    sta $0174
+    lda $0172
+    .repeat 4, ally
+        lsr
+        bcs :+
+        pha
+        lda $0173
+        and #($ff-(2 << ally))
+        sta $0173
+        pla
+:
+    .endrepeat
+    lda $0172
+    ora #15
+    sta $0172
+    jsl $0393fa
+    jsl faceInvaders
+    rtl
+
+invasionMusic:
+    lda $1648
+    bpl @done
+    lda $01d8
+    cmp #17
+    bne @done
+    lda $0173
+    bpl @done
+    lda $0173
+    and #$7f
+    sta $0173
+    lda #$82
+    sta $1303
+    jsl $04844a
+    lda #1
+    jsl $0485a1
+@done:
+    rtl
+    rtl
+    rtl
+    rtl
+.assert * = $03f3a1, error, "invasion events size changed"
+
+.segment "INVASION_POSES"
+.org $03d38b
+faceInvaders:
+    ldy #0
+@next:
+    lda $1180,y
+    and #31
+    cmp #20
+    bcc @skip
+    cmp #24
+    bcs @skip
+    sec
+    sbc #20
+    xba
+    lda #0
+    xba
+    tax
+    lda f:invasionPoses,x
+    sta $1186,y
+@skip:
+    jsl $008b07
+    iny
+    cpy #16*7
+    bcc @next
+    rtl
+invasionPoses:
+    .byte 6,2,6,0
+.assert * = $03d3b9, error, "invasion pose length"
 
 .segment "NAMEK_EVENTS"
 .org $03f3a1
@@ -944,7 +1124,7 @@ encounterLimits:
 @doneInvasion:
     rtl
 @checkArrival:
-    jsl $03f300
+    jsl prepareInvasion
     rtl
 @earth:
     lda #0

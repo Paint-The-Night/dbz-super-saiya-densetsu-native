@@ -2005,6 +2005,20 @@ saved leader to the first free slot before field control resumes.
 The C scene uses a sky backdrop with the original standing pose.
 The other branch leaves Gohan and Piccolo together until event 17.
 
+The invasion can close the recruitment window before contact. At
+$03:F300 the game checks for an available Piccolo at level 9 or higher.
+If Piccolo is unavailable, Gohan must be at least level 10. A level 8
+Piccolo therefore keeps recruitment open even with a level 10 Gohan.
+The game records which allies were recruited, removes all four original
+recruitment spots and turns the remaining fighters toward the invaders.
+
+The terrain test checks 8,192 combinations of party levels, availability
+and ally flags through each of $03:F247 and $02:D428. It compares story
+flags, walker positions, identities and poses. The accelerated field
+route saves and reloads before the first free field tick. It also
+branches to a level 8 Piccolo for the recruitment conversations and
+restores the trained fighter before the fixed battle rolls.
+
 In the standalone player, contact with Nappa or Vegeta starts event 73.
 In a Rev 1 run from the west, contact occurred at (1289, 1120). With
 all recruits present the game switched to event 17, script 146 and

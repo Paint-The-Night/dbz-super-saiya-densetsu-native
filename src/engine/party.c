@@ -1,6 +1,7 @@
 #include "roster.h"
 #include "growth.h"
 #include "encounter.h"
+#include "residents.h"
 
 static unsigned active_level(const FieldParty *party, unsigned path) {
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
@@ -24,6 +25,31 @@ bool suppress_field_encounters(unsigned map, const FieldParty *party, const uint
   }
   if(map == 5) return (flags[3]&0x60) == 0x20;
   return map >= 32;
+}
+
+/* $03:F300. Piccolo has priority even when Gohan has already reached
+ * level ten. Only a missing or unavailable Piccolo allows the fallback. */
+bool prepare_invasion(const FieldParty *party, FieldObjects *field, uint8_t flags[32]) {
+  if(field->map != 5 || (flags[3]&0x20)) return false;
+  unsigned piccolo = active_level(party,PATH_PICCOLO);
+  if(piccolo ? piccolo < 9 : active_level(party,PATH_GOHAN) < 10) return false;
+
+  /* Keep the participation bits only for allies already recruited.
+   * Hide all four recruitment sites and switch to the invasion roster. */
+  unsigned recruited = flags[2]&15;
+  flags[3] &= 0xe1 | (recruited << 1);
+  flags[3] |= 0x20;
+  flags[4] = 8;
+  flags[2] |= 15;
+  refresh_walkers(field,-1,flags);
+  /* $03:D38B turns the remaining fighters toward the confrontation. */
+  static const uint8_t poses[] = {6,2,6,0};
+  for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+    unsigned kind = field->walkers[i].kind & 31;
+    if(field->walkers[i].occupied && kind >= 20 && kind <= 23)
+      field->walkerFrames[i] = poses[kind-20];
+  }
+  return true;
 }
 
 bool raditz_approaches(const FieldParty *party, const uint8_t flags[32]) {

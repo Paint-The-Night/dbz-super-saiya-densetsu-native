@@ -312,6 +312,7 @@ void paint_page(const FieldGame *game, FieldScreen screen, const ConversationVie
 bool render_ending(const FieldGame *game, FieldScreen screen);
 bool render_field_game(const FieldGame *game, FieldScreen screen);
 bool finish_field_training(FieldGame *game, BattlePhase outcome);
+bool load_battle_region(FieldGame *game);
 bool enter_battle_region(FieldGame *game);
 bool start_goku_recovery(FieldGame *game);
 bool show_fight_intro(FieldGame *game);

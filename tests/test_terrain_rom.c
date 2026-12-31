@@ -641,6 +641,43 @@ static void test_arrivals(void) {
   CHECK(!building_arrival(&arrival, BUILDING_COUNT, FACE_DOWN, false));
 }
 
+static void test_invasion(void) {
+  InteractionCheck tables = {0};
+  load_interactions(&tables,rom);
+  /* Exercise both callers, the region entry and the free field tick. */
+  for(x = 0; x < 512; x++) {
+    for(y = 0; y < 32; y++) {
+      memset(ram,0,sizeof ram);
+      FieldObjects field;
+      FieldParty party = {0};
+      ram[0x1a0] = 5;
+      uint8_t flags[32] = {[2]=0xa0|(x&15),[3]=0x80|((x>>4 & 15)<<1),[4]=0x42};
+      memcpy(ram+0x170,flags,sizeof flags);
+      for(unsigned i = 0; i < 2; i++) {
+        unsigned slot = i ? 8 : 1, pos = 0xb00+32*slot;
+        Hero *hero = &party.heroes[slot];
+        hero->active = i || !(y&16);
+        hero->withdrawn = y&(4<<i);
+        hero->hp = 1;
+        hero->level = ram[pos+2] = 8+i+((y>>i)&1);
+        hero->path = ram[pos+28] = i ? PATH_GOHAN : PATH_PICCOLO;
+        ram[pos] = !hero->active ? 0 : hero->withdrawn ? 128 : 192;
+      }
+      call_map(0x0393fa);
+      CHECK(load_field_objects(&field,5,flags));
+      call_map(x&256 ? 0x02d428 : 0x03f247);
+      CHECK(prepare_invasion(&party,&field,flags) == !!(ram[0x173]&32));
+      CHECK(!memcmp(flags,ram+0x170,sizeof flags));
+      FieldObjects expected = read_field_objects(&tables,ram);
+      for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+        check_object(field.walkers[i],expected.walkers[i]);
+        if(field.walkers[i].occupied) CHECK(field.walkerFrames[i] == ram[0x1186+7*i]);
+      }
+      CHECK(!prepare_invasion(&party,&field,flags));
+    }
+  }
+}
+
 static void test_raditz_approach(void) {
   /* The cartridge reads past the roster on a failed lookup. Keep the
    * unused byte there zero, as in the initial Earth party. */
@@ -849,6 +886,7 @@ int main(int argc, char **argv) {
   test_talk();
   test_population();
   test_arrivals();
+  test_invasion();
   test_raditz_approach();
   test_room_events();
   test_layouts();
