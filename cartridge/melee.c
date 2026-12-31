@@ -2,22 +2,7 @@
 #include "engine/melee.h"
 #include <string.h>
 
-/* Bank $1E. Movement operands are speed and travel distance. Branch
- * offsets start at the opcode, with zero reserved for the common dodge.
- * The two fighters advance independently until they exchange signals. */
-enum {
-  END_SCENE=0, WAIT=1, PAN_IN=2, POSE=3, PAIR=4, WAIT_PAIR=5, PAN_OUT=7,
-  BY_GRADE=8, JUMP_UP=9, HIDE=10, SHIFT_LAYERS=11, POSITION=12, SIDE_X=13,
-  CAMERA_MODE=14, RESET_CAMERA=15, WAIT_CAMERA=16, BY_TERRAIN=17,
-  SET_Y=18, SET_X=19, SIGNAL_ACTOR=20, WAIT_SIGNAL=21, RISE_IN=22,
-  RISE_OUT=23, CAMERA_RANGE=24, FALL=25, TURN_ACTOR=26, IMPACT=28,
-  RETURN_IN=29, RETURN_OUT=30, HEIGHT=31, SPIN_ACTOR=32, BIG_SPARK=33,
-  SPARK=34, BURST=35, WAIT_EFFECT=36, HOP_UP=37, HOP_DOWN=38,
-  BACKDROP=39, START_EFFECT=40, CLEAR_EFFECT=41, PLAY_EFFECT=42, LAYERS=43, FOCUS=45,
-  SWAY_ACTOR=47, TREMBLE=48, HOLD_POSE=51, SOUND=53, SKIP=55,
-  IF_ACTION=60, SCROLL=63, SHOW=64, CENTER_Y=72, MESSAGE=79, IF_SCENE=97
-};
-
+#include "action_commands.h"
 
 enum { BASE=0x8570, LIMIT=0x8c7c };
 

@@ -186,6 +186,16 @@ bool draw_awakening(uint8_t screen[][256][3], const ChaseTiles *tiles, const Lan
 bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
                        const LandingTiles *landing, const TextFont *font, LandingStage stage,
                        bool grounded, AttackPanel panel, unsigned tick, bool clearText, unsigned offset);
+typedef enum { BEAM_LEFT, BEAM_RIGHT, BEAM_CLOSEUPS } BeamStyle;
+typedef struct { uint8_t x, y, charge, release, backdrop; } BeamEntrance;
+BeamStyle beam_style(unsigned sheet);
+BeamEntrance beam_entrance(BeamStyle style);
+enum { BEAM_CLOSEUP_COUNT = 5, BEAM_CLOSEUP_POSE = 37, BEAM_HOLD = 10,
+       BEAM_CAST_X = 64, BEAM_CAST_Y = 136, BEAM_WINDUP = 30,
+       FLARE_REACTIONS = 7, FLARE_HOLD = 4, FLARE_WINDUP = 60,
+       SHOCK_WINDUP = 80, PALM_READY = 23, PALM_RELEASE = 24 };
+unsigned flare_reaction(unsigned step);
+SoundCue kamehameha_sound(unsigned tick);
 enum { KAMEHAMEHA_FRAMES = 357, SHOCKWAVE_FRAMES = 203, BARRAGE_FRAMES = 650 };
 unsigned barrage_duration(Impact impact);
 bool draw_energy_barrage(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
@@ -197,7 +207,7 @@ bool draw_solar_flare(uint8_t screen[][256][3], const TextFont *font, const Mele
 bool draw_shockwave(uint8_t screen[][256][3], const TextFont *font, LandingStage stage,
                     AttackPanel panel, unsigned tick);
 bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
-                     LandingStage stage, AttackPanel panel, unsigned tick);
+                     LandingStage stage, AttackPanel panel, unsigned school, unsigned tick);
 unsigned beam_flight_duration(const MeleeScene *scene);
 bool advance_splash_defeat(MeleeScene *scene, unsigned *remaining, bool confirm);
 bool advance_beam_flight(MeleeScene *scene, unsigned *remaining, bool confirm);

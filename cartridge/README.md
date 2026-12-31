@@ -751,11 +751,19 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:FC8B–FFFF | 0EFC8B–0EFFFF | 885 | $FF padding |
 | $1E:8000–8023 | 0F0000–0F0023 | 36 | melee.c, attacker pointers for actions 0–17 |
 | $1E:8026–8029 | 0F0026–0F0029 | 4 | melee.c, attacker pointers for actions 19–20 |
+| $1E:8040–8043 | 0F0040–0F0043 | 4 | techniques.c, attacker pointers for actions $20–21 |
+| $1E:8046–804B | 0F0046–0F004B | 6 | techniques.c, attacker pointers for actions $23–25 |
+| $1E:8050–8051 | 0F0050–0F0051 | 2 | techniques.c, attacker pointers for action $28 |
+| $1E:8056–8057 | 0F0056–0F0057 | 2 | techniques.c, attacker pointers for action $2B |
 | $1E:80D0–80D1 | 0F00D0–0F00D1 | 2 | Super Saiyan attacker script pointer |
 | $1E:80E0–80F7 | 0F00E0–0F00F7 | 24 | Attacker pointers for actions $70–7B |
 | $1E:80F8–80F9 | 0F00F8–0F00F9 | 2 | Ki exercise attacker script pointer |
 | $1E:80FA–811D | 0F00FA–0F011D | 36 | melee.c, defender pointers for actions 0–17 |
 | $1E:8120–8123 | 0F0120–0F0123 | 4 | melee.c, defender pointers for actions 19–20 |
+| $1E:813A–813D | 0F013A–0F013D | 4 | techniques.c, defender pointers for actions $20–21 |
+| $1E:8140–8145 | 0F0140–0F0145 | 6 | techniques.c, defender pointers for actions $23–25 |
+| $1E:814A–814B | 0F014A–0F014B | 2 | techniques.c, defender pointers for action $28 |
+| $1E:8150–8151 | 0F0150–0F0151 | 2 | techniques.c, defender pointers for action $2B |
 | $1E:81CA–81CB | 0F01CA–0F01CB | 2 | Super Saiyan defender script pointer |
 | $1E:81DA–81F1 | 0F01DA–0F01F1 | 24 | Defender pointers for actions $70–7B |
 | $1E:81F2–81F3 | 0F01F2–0F01F3 | 2 | Ki exercise defender script pointer |
@@ -763,6 +771,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:821D–823F | 0F021D–0F023F | 35 | melee.c, first recoil script |
 | $1E:8240–8265 | 0F0240–0F0265 | 38 | melee.c, indoor recoil script |
 | $1E:8570–8C7B | 0F0570–0F0C7B | 1,804 | melee.c, paired attacks, guards, chases, charges, kicks and punches |
+| $1E:9133–9169 | 0F1133–0F1169 | 55 | techniques.c, Shōgekiha cast |
+| $1E:916A–933A | 0F116A–0F133A | 465 | techniques.c, projectile, beam and Great Ape reactions |
+| $1E:933B–93EC | 0F133B–0F13EC | 178 | techniques.c, shared projectile cast and Great Ape variant |
+| $1E:97EB–9881 | 0F17EB–0F1881 | 151 | techniques.c, Solar Flare and target responses |
+| $1E:9882–996C | 0F1882–0F196C | 235 | techniques.c, three Kamehameha entrances and release |
+| $1E:996D–99F7 | 0F196D–0F19F7 | 139 | techniques.c, action $28 beam and backdrop sequence |
 | $1E:BC2F–BCF1 | 0F3C2F–0F3CF1 | 195 | build.c and melee.c, Super Saiyan dialogue, staging, sound and portrait cuts |
 | $1E:BEB8–BF2F | 0F3EB8–0F3F2F | 120 | build.c, Ki exercise camera, instructions, charge and result branches |
 | $1E:BF30–C0C5 | 0F3F30–0F40C5 | 406 | Six training motions with paired finishes, generated from training_motion.c |

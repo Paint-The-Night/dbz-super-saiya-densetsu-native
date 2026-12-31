@@ -772,12 +772,8 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       if(b->melee.shockwave && SHOCKWAVE_FRAMES-b->beamFrames == 108)
         game->soundCue = CUE_SHOCK_CHARGE;
       if(!b->melee.shockwave && !b->melee.barrage) {
-        /* Kamehameha starts at frame 4467 of the Rev 1 capture. */
-        switch(KAMEHAMEHA_FRAMES-b->beamFrames) {
-          case 218: game->soundCue = CUE_BEAM_ORB; break;
-          case 284: game->soundCue = CUE_STOP; break;
-          case 287: game->soundCue = CUE_BEAM_FLIGHT; break;
-        }
+        SoundCue cue = kamehameha_sound(KAMEHAMEHA_FRAMES-b->beamFrames);
+        if(cue != CUE_SILENT) game->soundCue = cue;
       }
     } else if(b->beamFlightFrames) {
       unsigned age = beam_flight_duration(&b->melee)-b->beamFlightFrames+1;

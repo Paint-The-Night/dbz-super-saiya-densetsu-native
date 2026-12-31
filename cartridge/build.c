@@ -10,6 +10,7 @@
 #include "engine/roster.h"
 #include "compress.h"
 #include "art.h"
+#include "action_commands.h"
 #include "rev1_battle.h"
 #include "engine/profiles.h"
 #include "rom.h"
@@ -273,22 +274,16 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   basic_lines[sizeof basic_lines-1] = KEEP_LINE;
   /* $1E:BC2F. Each message and pose command can be followed by
    * more animation before the script waits for acknowledgement. */
-  enum {
-    END_SCENE = 0, WAIT = 1, POSE = 3, HIDE = 10, POSITION = 12,
-    BACKDROP = 0x27, LAYERS = 0x2b, HOLD_POSE = 0x33, SOUND = 0x35,
-    SCROLL = 0x3f, SHOW = 0x40, CENTER = 0x42, FORM = 0x44,
-    PORTRAIT = 0x4e, MESSAGE = 0x4f, WAIT_MESSAGE = 0x5f, MORE_ALLIES = 0x62
-  };
 #define LINE(id) MESSAGE, (id)&255, (id)>>8
   AwakeningStage opening = awakening_stage(ACCUSE_FRIEZA);
   AwakeningStage result = awakening_stage(SUPER_SAIYAN);
   const uint8_t speech[] = {
-    0x82,2, POSITION,opening.x,0,opening.y,0, HOLD_POSE,opening.textDelay,opening.pose, 0x2d,3,
+    0x82,2, POSITION,opening.x,0,opening.y,0, HOLD_POSE,opening.textDelay,opening.pose, FOCUS,3,
     LINE(ACCUSE_FRIEZA), WAIT_MESSAGE,
     LINE(REMEMBER_ALLIES), WAIT_MESSAGE, MORE_ALLIES,0x3f,0xbc,
     0x82,1, LAYERS,0, HIDE,0,
     BACKDROP,0xf3,4,SHOW, BACKDROP,0x1f,3,SHOW, BACKDROP,0x2c,2,SHOW,
-    0x0e,4,8, LAYERS,0x18, CENTER, POSE,awakening_stage(NO_FORGIVENESS).pose,
+    CAMERA_MODE,4,8, LAYERS,0x18, CENTER, POSE,awakening_stage(NO_FORGIVENESS).pose,
     LINE(NO_FORGIVENESS), WAIT_MESSAGE,
     HOLD_POSE,1,awakening_stage(SHOUT_FRIEZA).pose, LAYERS,0x1e, LINE(SHOUT_FRIEZA),
     WAIT,AWAKENING_HOLD, SOUND,CUE_AWAKENING
@@ -297,11 +292,6 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     WAIT_MESSAGE, HIDE,0, LAYERS,0x18, BACKDROP,0x2b,3, SCROLL,4, SHOW,
     LAYERS,0x1c, CENTER, FORM,F_GOKU59, HOLD_POSE,result.textDelay,result.pose,
     LINE(SUPER_SAIYAN), WAIT_MESSAGE, SOUND,0xff, END_SCENE
-  };
-  enum {
-    PAN_IN = 2, PAN_OUT = 7, CAMERA_MODE = 14, SET_X = 19,
-    BURST = 0x2a, SKIP = 0x37, CHECK_SCORE = 0x79, CHARGE = 0x7a,
-    CHECK_KI = 0x7b
   };
   /* $1E:BEB8. Branch distances count from the command byte.
    * A miss skips the burst and joins the wait before the Ki cost. */
@@ -320,7 +310,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     WAIT,20, LAYERS,0x1c, BACKDROP,1,2, SHOW, CAMERA_MODE,2,6,
     PAN_OUT,64,128, PAN_OUT,64,128, CAMERA_MODE,0, WAIT,10,
     CHECK_SCORE,9,8, LINE(KI_MISS_LINE), SKIP,10,
-    BURST, SOUND,31, WAIT,20, LINE(KI_GAIN_LINE), WAIT_MESSAGE,
+    PLAY_EFFECT, SOUND,CUE_CRASH, WAIT,20, LINE(KI_GAIN_LINE), WAIT_MESSAGE,
     LINE(KI_LAST_COST_LINE), WAIT_MESSAGE, END_SCENE,
     LINE(KI_LOW_LINE), WAIT_MESSAGE, END_SCENE
   };
@@ -798,7 +788,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe8000+EXERCISE_START, sizeof exercise, exercise}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
-  Section sections[FIXED_COUNT + FILL_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS + MENU_SECTIONS + EFFECT_MAP_SECTIONS + TRAINING_MOTION_SECTIONS + MELEE_SECTIONS];
+  Section sections[FIXED_COUNT + FILL_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS + MENU_SECTIONS + EFFECT_MAP_SECTIONS + TRAINING_MOTION_SECTIONS + MELEE_SECTIONS + TECHNIQUE_SECTIONS];
   memcpy(sections, fixed, sizeof fixed);
   size_t artCount = pack_sprite_sections(sections+FIXED_COUNT);
   if(!artCount) {
@@ -903,6 +893,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     return 0;
   }
   artCount += MELEE_SECTIONS;
+  if(!pack_techniques(sections+FIXED_COUNT+artCount)) {
+    fprintf(stderr,"Cannot encode technique scripts\n");
+    return 0;
+  }
+  artCount += TECHNIQUE_SECTIONS;
   size_t filled = 0;
   for(unsigned i = 0; i < FILL_COUNT; i++) {
     size_t length = padding[i].end-padding[i].start;

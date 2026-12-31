@@ -15,6 +15,8 @@ enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + DRAWING_COUNT + S
 bool read_indexed_tile(SpriteTile tile, const char *pixels, unsigned stride);
 enum { TITLE_SECTIONS = 19, FLYER_SECTIONS = 33 };
 enum { MENU_SECTIONS = 30 };
+enum { TECHNIQUE_SECTIONS = 10 };
+bool pack_techniques(Section out[TECHNIQUE_SECTIONS]);
 enum { MELEE_SECTIONS = 8 };
 bool pack_melee(Section out[MELEE_SECTIONS]);
 enum { TRAINING_MOTION_SECTIONS = 3 };

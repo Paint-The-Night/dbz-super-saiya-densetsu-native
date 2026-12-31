@@ -221,14 +221,13 @@ static void run_with_x(unsigned routine, uint16_t x) {
     if(entry == 0x05da9c && (pc == 0x05ca8d || pc == 0x05dd51 || pc == 0x05d8a2)) return;
     if(entry == 0x05dd29 && pc == 0x05ca8d) return;
     if(entry == 0x05ddf4 && cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
-    if(entry == 0x05df60 || entry == 0x05dec3) {
-      if(pc == 0x059621) {
-        inspectCue = cpu.a & 255;
-        cpu.pc += 4; /* Observe the strike without running the audio driver. */
-        continue;
-      }
-      if(cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
+    if((entry == 0x05df60 || entry == 0x05dec3 || entry == 0x05ca90) && pc == 0x059621) {
+      inspectCue = cpu.a & 255;
+      cpu.pc += 4; /* Observe the cue without running the audio driver. */
+      continue;
     }
+    if((entry == 0x05df60 || entry == 0x05dec3) && cpu.sp == stack &&
+       read_byte(NULL,pc) == 0x60) return;
     if(entry == 0x05ca90) {
       if(i && (pc == entry || (cpu.sp == stack && read_byte(NULL,pc) == 0x60))) return;
       /* Omit window drawing and decimal formatting, retaining the
@@ -2977,6 +2976,87 @@ static unsigned actor_command(unsigned action, unsigned actor, unsigned cursor) 
   return ram[actor+0x35]+256u*ram[actor+0x36];
 }
 
+static void check_held_pose(unsigned action, unsigned actor, unsigned cursor,
+                            unsigned duration, unsigned pose) {
+  for(unsigned frame = 1; frame <= duration; frame++) {
+    unsigned next = actor_command(action,actor,cursor);
+    CHECK(next == cursor+(frame == duration ? 3 : 0));
+    CHECK((ram[actor+0x21]&127) == pose);
+  }
+}
+
+static void test_technique_scripts(void) {
+  for(unsigned side = 0; side < 2; side++) {
+    unsigned actor = side ? 0x1440 : 0x1400;
+    unsigned target = side ? 0x1400 : 0x1440;
+    memset(ram,0,sizeof ram);
+    ram[0x14c2] = side;
+    /* Kamehameha branches on the sheet, not the party record. */
+    for(unsigned sheet = 0; sheet < SHEET_COUNT; sheet++) {
+      ram[actor+0x34] = sheet;
+      BeamStyle style = beam_style(sheet);
+      BeamEntrance entry = beam_entrance(style);
+      unsigned start = actor_command(0x24,actor,13);
+      if(start == 16) start = actor_command(0x24,actor,start);
+      CHECK(rom[0xf1882+start+1] == entry.backdrop);
+      unsigned position = start+(style == BEAM_CLOSEUPS ? 6 : 7);
+      CHECK(actor_command(0x24,actor,position) == position+5);
+      CHECK(ram[actor+0x24] == entry.x && ram[actor+0x26] == entry.y);
+      CHECK(actor_command(0x24,actor,position+7) == position+9);
+      CHECK((ram[actor+0x21]&127) == entry.charge);
+      if(style != BEAM_CLOSEUPS)
+        check_held_pose(0x24,actor,position+16,2,entry.release);
+    }
+
+    BeamEntrance goku = beam_entrance(BEAM_CLOSEUPS);
+    ram[actor+0x34] = SHEET_GOKU;
+    for(unsigned school = 0; school < 8; school++) {
+      ram[actor+27] = school;
+      for(unsigned i = 0; i < BEAM_CLOSEUP_COUNT; i++) {
+        unsigned at = 129+16*i;
+        CHECK(actor_command(0x24,actor,at) == at+1);
+        CHECK(ram[actor+0x24] == 128 && ram[actor+0x26] == 95);
+        check_held_pose(0x24,actor,at+3,BEAM_HOLD,school == 6 ? 39 : BEAM_CLOSEUP_POSE);
+        CHECK(actor_command(0x24,actor,at+6) == at+11);
+        CHECK(ram[actor+0x24] == BEAM_CAST_X && ram[actor+0x26] == BEAM_CAST_Y);
+        bool last = i+1 == BEAM_CLOSEUP_COUNT;
+        check_held_pose(0x24,actor,at+13,last ? 2 : BEAM_HOLD,last ? goku.release : goku.charge);
+      }
+    }
+    CHECK(actor_command(0x24,actor,209) == 211 && inspectCue == kamehameha_sound(218));
+    CHECK(actor_command(0x24,actor,216) == 218 && inspectCue == 128+kamehameha_sound(218));
+    CHECK(kamehameha_sound(284) == CUE_STOP);
+    CHECK(actor_command(0x24,actor,228) == 230 && inspectCue == kamehameha_sound(287));
+
+    check_held_pose(0x20,actor,19,SHOCK_WINDUP,PALM_READY);
+    CHECK(actor_command(0x20,actor,22) == 24 && (ram[actor+0x21]&127) == PALM_RELEASE);
+    CHECK(actor_command(0x20,actor,27) == 29 && inspectCue == CUE_SHOCK_CHARGE);
+    check_held_pose(0x23,actor,17,FLARE_WINDUP,PALM_READY);
+    CHECK(actor_command(0x23,actor,24) == 26 && inspectCue == CUE_SOLAR_FLARE);
+    for(unsigned i = 0; i < FLARE_REACTIONS; i++)
+      check_held_pose(0x23,target,31+3*i,FLARE_HOLD,flare_reaction(i));
+    /* A miss, a blocked hit and grade zero all keep the target
+     * standing. The Great Ape and ordinary scripts differ in length. */
+    for(unsigned hit = 0; hit < 2; hit++)
+      for(unsigned grade = 0; grade <= 4; grade++) {
+        ram[0x14cc] = hit;
+        ram[0x14cd] = grade;
+        bool blinded = hit && grade >= 2;
+        CHECK(actor_command(0x23,target,61) == (blinded ? 71 : 67));
+        CHECK(actor_command(0x23,target,94) == (blinded ? 103 : 100));
+      }
+    for(unsigned id = 0; id < REV1_ENEMIES; id++) {
+      ram[target+1] = id;
+      bool ape = great_ape_form(id);
+      CHECK(actor_command(0x23,target,2) == (ape ? 7 : 5));
+      CHECK(actor_command(0x23,target,23) == (ape ? 75 : 26));
+      CHECK(actor_command(0x20,target,4) == (ape ? 9 : 7));
+      ram[actor+1] = id;
+      CHECK(actor_command(0x21,actor,2) == (ape ? 112 : 5));
+    }
+  }
+}
+
 /* Relative offsets of the paired exchange commands on a successful hit.
  * The ROM has separate attack and guard streams even when both actions
  * share a combination. Exercise each stream through its own pointer. */
@@ -5159,6 +5239,7 @@ int main(int argc, char **argv) {
   rom = dbz_read_rom(argv[1], &size);
   CHECK(rom && size == 0x100000 && load_battle_assets(&check.assets));
   test_power_cards();
+  test_technique_scripts();
   test_melee_openings();
   test_dash_scripts();
   test_ki_exercise();

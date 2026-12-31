@@ -2205,15 +2205,44 @@ const RushStreak rush_streaks[22] = {
   [16]={0,10},{29,11},{5,13},{19,23},{16,12},{2,16}
 };
 
+/* $1E:9882 checks the attacker's drawing sheet, so story variants
+ * with the same artwork use the same entrance. */
+static const BeamEntrance beamEntrances[] = {
+  [BEAM_LEFT] = {56,128,27,28,0x39},
+  [BEAM_RIGHT] = {216,132,27,28,0x3a},
+  [BEAM_CLOSEUPS] = {224,56,34,35,0x1f}
+};
+
+BeamStyle beam_style(unsigned sheet) {
+  if(sheet == SHEET_GOKU) return BEAM_CLOSEUPS;
+  if(sheet == SHEET_KRILLIN) return BEAM_RIGHT;
+  return BEAM_LEFT;
+}
+
+BeamEntrance beam_entrance(BeamStyle style) {
+  return beamEntrances[style];
+}
+
 /* Each cut alternates the charging pose with a strip showing Goku's
  * face. The background changes three frames before the sprites. */
-enum { BEAM_SKY = 15, BEAM_ENTRY = 19, BEAM_CUTS = 102, BEAM_RELEASE = 218,
-       BEAM_ORB = 220, BEAM_FIRE = 288, BEAM_FLASH = 349 };
+enum { BEAM_SKY = 15, BEAM_ENTRY = 19, BEAM_CUTS = BEAM_ENTRY+53+BEAM_WINDUP,
+       FACE_FRAMES = BEAM_HOLD+3, CUT_PERIOD = FACE_FRAMES+BEAM_HOLD+2,
+       BEAM_RELEASE = BEAM_CUTS+(BEAM_CLOSEUP_COUNT-1)*CUT_PERIOD+3+FACE_FRAMES,
+       BEAM_ORB = BEAM_RELEASE+2, BEAM_FIRE = 288, BEAM_FLASH = 349 };
+
+SoundCue kamehameha_sound(unsigned tick) {
+  switch(tick) {
+    case BEAM_RELEASE: return CUE_BEAM_ORB;
+    case BEAM_FIRE-4: return CUE_STOP;
+    case BEAM_FIRE-1: return CUE_BEAM_FLIGHT;
+    default: return CUE_SILENT;
+  }
+}
 
 static bool beam_dim(unsigned tick) {
   if(tick < BEAM_CUTS) return tick >= 22 && (tick-22)%8 < 4;
   if(tick < 219) {
-    unsigned cycle = (tick-BEAM_CUTS)/25, age = (tick-BEAM_CUTS)%25;
+    unsigned cycle = (tick-BEAM_CUTS)/CUT_PERIOD, age = (tick-BEAM_CUTS)%CUT_PERIOD;
     return (cycle%2 == 0) != ((age >= 6 && age < 10) || (age >= 17 && age < 21));
   }
   if(tick < 275) return (tick-219)%8 >= 4;
@@ -2229,12 +2258,12 @@ static unsigned beam_ink(const char tiles[][8][9], unsigned cell, unsigned x, un
 
 static const unsigned beamShades[16] = {0,0,1,2,0,4,3,2,0,4,5,6,0,8,7,6};
 
-static void beam_backdrop(uint8_t screen[][256][3], unsigned tick, unsigned sky) {
+static void beam_backdrop(uint8_t screen[][256][3], unsigned tick, unsigned sky, unsigned accent) {
   const RushGradient *gradient = &rush_gradients[0];
   bool dim = beam_dim(tick);
   const uint16_t *colors = gradient->bands[dim];
   bool horizontal = tick >= BEAM_CUTS && tick < BEAM_RELEASE &&
-                    (tick-BEAM_CUTS)%25 < 12;
+                    (tick-BEAM_CUTS)%CUT_PERIOD < BEAM_HOLD+2;
   memset(screen[0],0,sizeof screen[0]);
   for(unsigned y = 1; y < 168; y++) {
     unsigned row = y/8;
@@ -2247,7 +2276,7 @@ static void beam_backdrop(uint8_t screen[][256][3], unsigned tick, unsigned sky)
       else if(tick >= BEAM_FLASH) color = gradient->streak;
       else if(horizontal) {
         unsigned band = row < 8 ? 8-row : row < 16 ? 0 : row-15;
-        color = row >= 10 && row < 14 ? 0x17f : colors[band];
+        color = row >= 10 && row < 14 ? accent : colors[band];
         if(y%8 == 3 && (x-streak.start*8)%256 < streak.length*8u) color = gradient->streak;
       } else {
         unsigned cell = diagonalMap[row][x/8];
@@ -2276,21 +2305,32 @@ static void beam_orb(uint8_t screen[][256][3], const ChaseTiles *tiles, unsigned
 }
 
 bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
-                     LandingStage stage, AttackPanel panel, unsigned tick) {
+                     LandingStage stage, AttackPanel panel, unsigned school, unsigned tick) {
   if(!tiles || !screen || !font || tick >= KAMEHAMEHA_FRAMES ||
-     panel.actor >= REV1_ENEMIES || fighter_sprites[panel.actor].sheet != SHEET_GOKU) return false;
+     panel.actor >= REV1_ENEMIES || beam_style(fighter_sprites[panel.actor].sheet) != BEAM_CLOSEUPS) return false;
+  BeamEntrance entrance = beam_entrance(BEAM_CLOSEUPS);
   unsigned sky = stage == EARTH_SEA_STAGE || stage == EARTH_PLAIN_STAGE
                  ? coastalSkyColors[0] : skyColors[0];
-  beam_backdrop(screen,tick,sky);
+  beam_backdrop(screen,tick,sky,school == 6 ? 0x7fff : 0x017f);
   if(tick >= BEAM_ORB && tick < 285) beam_orb(screen,tiles,tick-BEAM_ORB);
   if(tick >= BEAM_ENTRY && tick < BEAM_FLASH) {
     unsigned age = tick-BEAM_ENTRY;
-    if(tick >= BEAM_CUTS+3 && tick < BEAM_RELEASE && (tick-BEAM_CUTS-3)%25 < 13) {
-      if(!paint_pose(screen,panel.actor,37,128,96,false,false,false,15)) return false;
+    if(tick >= BEAM_CUTS+3 && tick < BEAM_RELEASE && (tick-BEAM_CUTS-3)%CUT_PERIOD < FACE_FRAMES) {
+      /* $05:D531 uses the active school, even when the same Goku
+       * drawing sheet and palette are retained across the cut. */
+      unsigned face = school == 6 ? 39 : BEAM_CLOSEUP_POSE;
+      if(!paint_pose(screen,panel.actor,face,128,96,false,false,false,15)) return false;
     } else {
-      int x = age < 53 ? 221-3*(int)age : tick < BEAM_CUTS+16 ? 62 : 64;
-      int y = age < 53 ? 58+(3*age+1)/2 : tick < BEAM_CUTS+16 ? 138 : 137;
-      unsigned pose = tick < BEAM_RELEASE ? 34 : 35;
+      /* Movement starts one step before the first visible frame.
+       * The first close-up resets the caster to the scripted position. */
+      unsigned steps = age < 53 ? age+1 : 54;
+      int x = entrance.x-3*(int)steps;
+      int y = entrance.y+1+3*steps/2;
+      if(tick >= BEAM_CUTS+3+FACE_FRAMES) {
+        x = BEAM_CAST_X;
+        y = BEAM_CAST_Y+1;
+      }
+      unsigned pose = tick < BEAM_RELEASE ? entrance.charge : entrance.release;
       if(!paint_pose(screen,panel.actor,pose,x,y,false,false,false,15)) return false;
     }
   }
@@ -2840,8 +2880,8 @@ static bool barrage_cast(uint8_t screen[][256][3], const ChaseTiles *tiles,
   }
   if(tick < READY || tick > FLASH) return true;
   if(tick < FIRST || (shot < 3 && age >= 30))
-    return paint_pose(screen,scene->hero,23,128,96,false,false,false,15);
-  if(!paint_pose(screen,scene->hero,24,right ? 120 : 128,96,right,false,false,15)) return false;
+    return paint_pose(screen,scene->hero,PALM_READY,128,96,false,false,false,15);
+  if(!paint_pose(screen,scene->hero,PALM_RELEASE,right ? 120 : 128,96,right,false,false,15)) return false;
   if(age >= 8 && tick < FLASH && (shot == 3 || age < 28)) {
     int travel = shot == 3 ? 0 : 2*(int)(age-8);
     unsigned size = shot == 3 ? (age-8)/8 : age < 16 ? 0 : (age-14)/2;
@@ -2948,9 +2988,13 @@ bool draw_energy_barrage(uint8_t screen[][256][3], const ChaseTiles *tiles, cons
 
 /* Taiyōken switches to the status cards one frame after the flash.
  * The target alternates its ready and recoil poses every five frames. */
-enum { FLARE_RAYS = 88, FLARE_FLASH = 148, FLARE_TARGET = 160,
+enum { FLARE_RAYS = 88, FLARE_FLASH = FLARE_RAYS+FLARE_WINDUP, FLARE_TARGET = 160,
        FLARE_LINES = 199, FLARE_RESULT = 231, FLARE_TEXT = FLARE_RESULT+9,
        FLARE_EXIT = 13 };
+
+unsigned flare_reaction(unsigned step) {
+  return step%2 ? 0 : 4;
+}
 
 unsigned solar_flare_duration(const MeleeScene *scene, bool blinded) {
   unsigned fast = fast_age(FLARE_TEXT,scene->confirmTick);
@@ -3001,11 +3045,14 @@ bool draw_solar_flare(uint8_t screen[][256][3], const TextFont *font, const Mele
   } else horizontal_lines(screen,&rush_gradients[0],0,false,rush_gradients[0].streak);
 
   if(tick >= 29 && tick < FLARE_FLASH+2 &&
-     !paint_pose(screen,scene->hero,23,128,96,false,false,false,15)) return false;
+     !paint_pose(screen,scene->hero,PALM_READY,128,96,false,false,false,15)) return false;
   if(tick >= FLARE_TARGET && remaining > FLARE_EXIT) {
     unsigned age = tick-FLARE_TARGET;
     unsigned pose = blinded ? 3 : 0;
-    if(age < 41) pose = age < 30 && age/5%2 ? 0 : 4;
+    if(age < 41) {
+      unsigned step = age/(FLARE_HOLD+1);
+      pose = flare_reaction(step < FLARE_REACTIONS ? step : FLARE_REACTIONS-1);
+    }
     if(!paint_pose(screen,scene->enemy,pose,120,96,true,false,false,15)) return false;
   }
   if(tick <= FLARE_FLASH) return draw_attack_panel(screen,font,panel,UINT32_MAX,false);
@@ -3034,7 +3081,7 @@ bool draw_shockwave(uint8_t screen[][256][3], const TextFont *font, LandingStage
     for(unsigned y = 1; y < 168; y++)
       for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],radial_color(x,y,phase));
   }
-  if(tick >= 30 && !paint_pose(screen,panel.actor,tick < 111 ? 23 : 24,128,96,false,false,false,15))
+  if(tick >= 30 && !paint_pose(screen,panel.actor,tick < 31+SHOCK_WINDUP ? PALM_READY : PALM_RELEASE,128,96,false,false,false,15))
     return false;
   return draw_attack_panel(screen,font,panel,UINT32_MAX,false);
 }

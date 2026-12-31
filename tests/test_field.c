@@ -5775,6 +5775,12 @@ static void test_kamehameha(void) {
   CHECK(fight->heroes[0].ki == 4);
   static const unsigned actors[] = {F_GOKU,F_GOKU57,F_GOKU58,F_GOKU59,F_GOKU60,F_GOKU};
   static FieldGame trial;
+  /* Rev 1 frame 4340, move 5, actor 59. Changing the active school
+   * as well as the actor selects the alternate face in all five cuts. */
+  trial = game;
+  trial.battle.attackPanel.actor = F_GOKU59;
+  trial.battle.last.accuracy.attacker.school = 6;
+  check_sequence(&trial,484,"d4a63d188eaff4c90359fa2f832c8b9e75793befb7bb0236fbf523785d038d9c");
   for(unsigned i = 0; i < 6; i++) {
     trial = game;
     trial.battle.attackPanel.actor = actors[i];

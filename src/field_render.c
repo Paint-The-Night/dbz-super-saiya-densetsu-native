@@ -285,7 +285,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     return draw_shockwave(screen,&game->font,b->landingStage,b->attackPanel,SHOCKWAVE_FRAMES-b->beamFrames);
   if(b->beamFrames)
     return draw_kamehameha(screen,&game->pursuit.tiles,&game->font,b->landingStage,b->attackPanel,
-                           KAMEHAMEHA_FRAMES-b->beamFrames);
+                           b->last.accuracy.attacker.school,KAMEHAMEHA_FRAMES-b->beamFrames);
   if(b->beamFlightFrames)
     return draw_beam_flight(screen,&game->font,&b->melee,b->attackPanel,
                             beam_flight_duration(&b->melee)-b->beamFlightFrames);

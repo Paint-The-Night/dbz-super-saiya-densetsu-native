@@ -534,9 +534,18 @@ so selecting the same card alone does not guarantee this outcome.
 
 Move 5 cuts from the paired introduction to Goku charging his attack.
 The player reuses the fighter sheet's large charging and release poses
-(34 and 35). Pose 37 supplies the face for five cuts. Its four rows
-have 12, 10, 8 and 14 tiles. The sprite list skips the last tile on
-the top row. The background changes three frames before the pose.
+(34 and 35). The background switches three frames before each of five
+close-ups. The active school selects both the face and its background
+strip. School 6 uses pose 39 and white. The other seven values use
+pose 37 and orange. Pose 37 has 12, 10, 8 and 14 tiles in its four rows.
+The sprite list skips the last tile on the top row.
+
+At $1E:9882 the script tests the attacker's drawing sheet. Krillin
+starts at (216,132), Goku at (224,56), and the default entrance at
+(56,128). The dispatcher test checks both sides and every sheet,
+including the two short entrances with poses 27 and 28. The field
+renderer currently plays Goku's version only. The cartridge builder
+uses the same entrance data and close-up durations as the C player.
 
 The orb uses four mirrored quadrants of the energy sprites in
 `ChaseTiles.blasts`. It alternates sizes and cycles three gold palettes
@@ -551,8 +560,13 @@ The 127-frame opening leads into 357 frames of charging and release.
 Repeat with $1401 set to fighter 57, 58, 59 or 60 at the same point.
 For the Namek sea variant set $01E7 to 5 after frame 4291. The test
 selects the move in the field menu, checks the eight Ki cost and
-compares all 2,904 frames across the six runs. Skipping or watching
-the shot preserves the resolved battle and the random streams.
+compares all 2,904 frames across the six runs. Changing $1401 alone
+leaves school 1 in $141B. For a seventh run, set $1401 to 59 and
+$141B to 6. All 484 frames matched, bringing the total to 3,388.
+Compared with the same actor at school 1, only the five 16-frame
+intervals starting at 4569, 4594, 4619, 4644 and 4669 change.
+Skipping or watching the shot preserves the resolved battle and
+the random streams.
 
 On a damaging hit the beam crosses the horizontal streaks twice.
 The attack message remains for two frames before the cards return
