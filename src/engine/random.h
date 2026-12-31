@@ -15,6 +15,11 @@ void advance_wait(RandomStreams *streams);
 /* Advance whole iterations of the frame wait without drawing each sample. */
 void advance_waits(RandomStreams *streams, unsigned count);
 
+/* The menu can stop partway through the three draws of a wait.
+ * Start phase at zero and carry it until the wait loop ends. */
+enum { WAIT_CLOCKS = 1024, WAIT_FIRST_STORE = 228 };
+void advance_wait_clocks(RandomStreams *streams, unsigned *phase, uint64_t clocks);
+
 /* The timing adapter observes the wrapped product before the increment. */
 static inline uint16_t random_product(uint16_t seed) {
   return (uint16_t)(5u * seed);

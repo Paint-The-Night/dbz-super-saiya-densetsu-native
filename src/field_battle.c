@@ -947,7 +947,9 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     if(battle->group == 26) {
       /* The menu scan and each card slide have different costs.
        * Estimate the waits through the first initiative check. */
-      advance_waits(&b->rng,4843+(11005*(battle->hand.count-card)+2)/4);
+      unsigned waits = 4843+(11005*(battle->hand.count-card)+2)/4;
+      unsigned *phase = &game->event.lesson.waitPhase;
+      advance_wait_clocks(&b->rng,phase,waits*WAIT_CLOCKS-*phase);
       /* $05:AF00 selects jump $70 or $72 before accuracy is sampled.
        * Peek ahead to that point without spending the waits twice. */
       RandomStreams jump = b->rng;

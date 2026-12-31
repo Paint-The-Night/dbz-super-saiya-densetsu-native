@@ -2135,11 +2135,25 @@ The C player accounts for each page’s printing and reading time when
 the player confirms it. Redrawing the cursor every eighth frame
 leaves less time for the random loop. A second replay waits 40 more
 frames on the first page and compares 1,330 frames from that branch
-through the next command menu. The delay adds 10,627 complete wait
-iterations. It changes
-both streams while leaving gravity’s already dealt card in place.
-These timings estimate polling costs for the observed message speed.
-They do not model individual CPU cycles or every possible button delay.
+through the next command menu. At the first confirmation the delay
+adds 10,627 complete waits. It changes both streams while leaving
+gravity’s already dealt card in place.
+
+The loop at $00:80CE takes 1,024 master clocks per iteration, excluding
+interrupts and refresh. Three 326-clock calls update the first stream
+once and the second twice. Testing the frame flag takes another 46
+clocks. The stores start at clocks 228, 554 and 880. When vblank
+begins during a store, the instruction finishes before the CPU stops.
+The C player carries the elapsed part of the wait from one menu frame
+to the next. Choosing a card completes the interrupted wait as part
+of the slide, so a draw already visible in the menu only counts once.
+
+The polling costs are estimates for the observed text speed and input
+timings. Of 82 card selection frames checked across the two replays,
+78 match both streams exactly. Three frames in the first replay and
+one in the delayed replay differ by one draw on one stream. The tests
+require exact agreement at each eight-frame cursor update and just
+before both card presses (frames 3549 and 3589).
 
 The C player estimates the waits from card selection to initiative,
 then samples accuracy after targeting. Even with only one opponent,
@@ -2162,9 +2176,7 @@ slide and 736 after the delayed slide. Both include 87 frames of
 the returning command menu. They check the accuracy sample at each
 strike and both streams at the next deal. They also skip both
 strikes with Z and check that HP, cards and both random streams
-agree with uninterrupted playback. Intermediate timing is approximate.
-For example, just before the delayed card press the first stream is
-one draw behind the cartridge. It agrees at both accuracy checks.
+agree with uninterrupted playback.
 
 A separate CPU test compares $05:899C across 4,096 cases covering
 both attackers, both attack ranks from one through eight, all sixteen

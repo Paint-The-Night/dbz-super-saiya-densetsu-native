@@ -503,7 +503,27 @@ static void test_escape(void) {
   CHECK(rng.first == 100 && rng.second == 1234);
 }
 
+static void test_partial_wait(void) {
+  RandomStreams expected = {0x1234,0x5678}, actual = expected;
+  unsigned phase = 0;
+  /* The two-byte store can finish after the frame boundary. Check
+   * either side of all three writes, including the next iteration. */
+  for(unsigned t = 0; t < 2048; t++) {
+    unsigned at = t%1024;
+    if(at == 228) next_random(&expected.first);
+    if(at == 554 || at == 880) next_random(&expected.second);
+    advance_wait_clocks(&actual,&phase,1);
+    CHECK(phase == (t+1)%1024);
+    CHECK(actual.first == expected.first && actual.second == expected.second);
+  }
+  advance_wait_clocks(&actual,&phase,600);
+  advance_wait_clocks(&actual,&phase,65536ULL*1024+424);
+  advance_waits(&expected,65537);
+  CHECK(!phase && actual.first == expected.first && actual.second == expected.second);
+}
+
 static void test_wait_clock(void) {
+  test_partial_wait();
   static const unsigned lengths[] = {0,1,2,3,8,255,8485,65535,65536,65537};
   RandomStreams slow = {0x5a7d,0xffff}, fast = slow;
   for(unsigned i = 0; i < sizeof lengths/sizeof *lengths; i++) {

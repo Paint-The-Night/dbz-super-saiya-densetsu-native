@@ -828,6 +828,21 @@ static void check_lesson_streams(const FieldBattle *battle, const uint8_t *ram) 
   CHECK(battle->rng.first == streams.first && battle->rng.second == streams.second);
 }
 
+/* Cursor updates must agree exactly. Between updates an estimated
+ * polling interval can straddle a write to one of the two seeds. */
+static unsigned check_card_poll(const FieldBattle *battle, const uint8_t *ram, unsigned age) {
+  RandomStreams rom = lesson_streams(ram), game = battle->rng;
+  if(game.first == rom.first && game.second == rom.second) return 0;
+  CHECK(age%8 != 0);
+  if(game.first != rom.first) {
+    CHECK(game.second == rom.second);
+    CHECK(next_random(&game.first) == rom.first || next_random(&rom.first) == battle->rng.first);
+  } else {
+    CHECK(next_random(&game.second) == rom.second || next_random(&rom.second) == battle->rng.second);
+  }
+  return 1;
+}
+
 static void check_lesson_deal(const FieldBattle *battle, const EnemyParty *party, const uint8_t *ram) {
   check_lesson_streams(battle,ram);
   BattleCard card = party->slots[0].card;
@@ -898,6 +913,7 @@ static void compare_lesson_delay(Snes *snes, const FieldGame *start) {
   uint8_t *state = malloc(size);
   CHECK(state && snes_saveState(snes,state) == size);
   game = *start;
+  unsigned partial = 0;
   for(unsigned frame = 3100; frame <= 3693; frame++) {
     bool press = frame == 3140 || frame == 3320 || frame == 3540 || frame == 3590;
     snes_setButtonState(snes,1,PAD_A,press);
@@ -907,8 +923,10 @@ static void compare_lesson_delay(Snes *snes, const FieldGame *start) {
     CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=press}));
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
-    if(press && frame < 3590) check_lesson_streams(&game.battle,snes->ram);
+    if((press && frame < 3590) || frame == 3334) check_lesson_streams(&game.battle,snes->ram);
+    if(frame >= 3549 && frame < 3590) partial += check_card_poll(&game.battle,snes->ram,frame-3549);
   }
+  CHECK(partial <= 1);
   compare_lesson_exchange(snes,&game,true);
   CHECK(snes_loadState(snes,state,size));
   free(state);
@@ -962,6 +980,7 @@ static void compare_gravity(const uint8_t *rom, size_t size, bool quit) {
     CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=!i || game.talk.visible}));
   CHECK(game.event.lesson.tick == 1 && game.talk.cursor.script == 301);
   CHECK(game.event.gravity.roundLimit == 10);
+  unsigned partial = 0;
   unsigned end = quit ? 4030 : 3653;
   for(unsigned frame = 0; frame <= end; frame++) {
     unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
@@ -985,8 +1004,10 @@ static void compare_gravity(const uint8_t *rom, size_t size, bool quit) {
     if(frame == 2345) game.battle.rng = lesson_streams(snes->ram);
     else CHECK(step_field_game(&game,controls));
     if(!quit && (frame == 2575 || frame == 2624 || frame == 3100 || frame == 3110 ||
-                 frame == 3280 || frame == 3294 || frame == 3500 || frame == 3509 || frame == 3549))
+                 frame == 3280 || frame == 3294 || frame == 3500))
       check_lesson_streams(&game.battle,snes->ram);
+    if(!quit && frame >= 3509 && frame < 3550)
+      partial += check_card_poll(&game.battle,snes->ram,frame-3509);
     if(frame == 2576) check_lesson_deal(&game.battle,&game.event.lesson.gravity,snes->ram);
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
@@ -998,6 +1019,7 @@ static void compare_gravity(const uint8_t *rom, size_t size, bool quit) {
     CHECK(!game.training.trainingWins && game.battle.party.heroes[0].hp == hp);
     CHECK(game.objects.map == 7 && game.field.player.position.y == 96);
   } else {
+    CHECK(partial <= 3);
     compare_lesson_exchange(snes,&game,false);
   }
   snes_free(snes);

@@ -15,6 +15,31 @@ void advance_wait(RandomStreams *streams) {
     next_random(wait_order[i] == FIRST_STREAM ? &streams->first : &streams->second);
 }
 
+/* $00:80CE spends 326 master clocks per call and 46 testing the
+ * frame flag. A store starting before vblank finishes even if the
+ * frame ends mid-instruction. The first store starts at clock 228. */
+static void partial_wait(RandomStreams *streams, unsigned from, unsigned to) {
+  for(unsigned i = 0; i < DRAWS_PER_WAIT; i++) {
+    unsigned store = WAIT_FIRST_STORE+326*i;
+    if(from <= store && store < to)
+      next_random(wait_order[i] == FIRST_STREAM ? &streams->first : &streams->second);
+  }
+}
+
+void advance_wait_clocks(RandomStreams *streams, unsigned *phase, uint64_t clocks) {
+  unsigned remaining = WAIT_CLOCKS-*phase;
+  if(clocks < remaining) {
+    partial_wait(streams,*phase,*phase+(unsigned)clocks);
+    *phase += (unsigned)clocks;
+    return;
+  }
+  partial_wait(streams,*phase,WAIT_CLOCKS);
+  clocks -= remaining;
+  advance_waits(streams,(unsigned)(clocks/WAIT_CLOCKS));
+  *phase = clocks%WAIT_CLOCKS;
+  partial_wait(streams,0,*phase);
+}
+
 /* Compose the affine random step by repeated squaring. The second
  * stream gets two draws for each draw on the first stream. */
 void advance_waits(RandomStreams *streams, unsigned count) {

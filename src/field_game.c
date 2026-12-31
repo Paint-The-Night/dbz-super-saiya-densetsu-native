@@ -1112,6 +1112,7 @@ static bool step_field_event(FieldGame *game) {
         if(!load_battle_scene(&battle->backdrop,KAI_GROUND,7) ||
            !load_enemy_art(&battle->art[0],F_GOKU)) return false;
         game->pose = field_pose(POSE_WALK,game->field.player.facing,1);
+        event->lesson.waitPhase = 0;
         event->lesson.tick = 1;
         event->lesson.first = LESSON_TEXT;
         event->lesson.fast = UINT32_MAX;
@@ -3097,21 +3098,28 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
   return true;
 }
 
-/* Redrawing the cursor every eighth frame leaves fewer iterations of
- * the random loop. Measure full blink periods separately so fractional
- * waits accumulate across periods, then add the ordinary polling frames. */
+/* Rev 1 polling budgets in master clocks, excluding display work.
+ * The eight-frame cursor cycle has a preparation frame and a redraw.
+ * Commands update a frame earlier than the card cursor. */
 typedef struct {
-  unsigned waits, periods, waitsPerTwoFrames;
+  unsigned cycle, normal, prepare, redraw;
 } LessonPollRate;
 
-static const LessonPollRate instructionRate = {10627,5,536};
-static const LessonPollRate commandRate = {52696,25,531};
-static const LessonPollRate cardRate = {10481,5,528};
+/* The measured command cycles differ by about one CPU cycle when
+ * the load ends before the first store instead of after it. */
+static const LessonPollRate earlyCommandRate = {2158420,272201,270141,7};
+static const LessonPollRate commandRate = {2158428,272201,270141,7};
+static const LessonPollRate cardRate = {2146520,270611,269375,8};
 
-static unsigned lesson_polls(unsigned frames, LessonPollRate rate) {
-  uint64_t cycles = frames/8;
-  unsigned full = (unsigned)((cycles*rate.waits+rate.periods/2)/rate.periods);
-  return full + ((frames%8)*rate.waitsPerTwoFrames+1)/2;
+static unsigned lesson_menu_clocks(unsigned age, LessonPollRate rate) {
+  unsigned frame = (age-1)%8+1;
+  if(frame == rate.redraw-1) return rate.prepare;
+  if(frame == rate.redraw) return rate.cycle-6*rate.normal-rate.prepare;
+  return rate.normal;
+}
+
+static void lesson_wait(FieldGame *game, uint64_t clocks) {
+  advance_wait_clocks(&game->battle.rng,&game->event.lesson.waitPhase,clocks);
 }
 
 /* A selection stays visible until its replacement window has been drawn.
@@ -3138,8 +3146,10 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
      (!key->interact || p->step == BATTLE_OPTIONS)) {
     unsigned age = p->age;
     if(p->step == BATTLE_OPTIONS || p->step == PICK_CARD) {
-      LessonPollRate rate = p->step == BATTLE_OPTIONS ? commandRate : cardRate;
-      advance_waits(&b->rng,lesson_polls(age,rate)-lesson_polls(age-1,rate));
+      LessonPollRate rate = cardRate;
+      if(p->step == BATTLE_OPTIONS)
+        rate = game->event.lesson.earlyPoll ? earlyCommandRate : commandRate;
+      lesson_wait(game,lesson_menu_clocks(age,rate));
     } else advance_waits(&b->rng,264);
   }
   if(lesson && game->event.lesson.exit) {
@@ -3194,7 +3204,7 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
   }
   if(p->delay) {
     if(!--p->delay) {
-      if(lesson && p->next == PICK_CARD) advance_waits(&b->rng,2322);
+      if(lesson && p->next == PICK_CARD) lesson_wait(game,2377868);
       p->step = p->next;
       p->age = p->cursor = 0;
       if(p->step == SLIDE_HAND) {
@@ -3618,12 +3628,13 @@ static bool step_lesson(FieldGame *game, bool confirm) {
   if(event->lesson.clear) {
     if(tick == event->lesson.clear && !show_page(game)) return false;
     if(!talk->visible && tick+2 >= event->lesson.clear+LESSON_MENU) {
-      advance_waits(&game->battle.rng,3327); /* Clear the message and load commands. */
+      lesson_wait(game,3407094); /* Clear the message and load commands. */
+      event->lesson.earlyPoll = event->lesson.waitPhase <= WAIT_FIRST_STORE;
       event->lesson.tick = 0;
       return step_field_event(game);
     }
     if(talk->visible && tick == event->lesson.clear) {
-      advance_waits(&game->battle.rng,2588); /* Clear and start the second page. */
+      lesson_wait(game,2650268); /* Clear and start the second page. */
       event->lesson.first = tick+LESSON_NEXT-2;
       event->lesson.fast = UINT32_MAX;
       event->lesson.clear = 0;
@@ -3647,19 +3658,15 @@ static bool step_lesson(FieldGame *game, bool confirm) {
     if(event->lesson.fast == UINT32_MAX) event->lesson.fast = age+2;
   } else {
     /* No rolls occur during a page. Charge printing and reading together
-     * on confirmation. The first page ends partway through a wait, and
-     * the second page completes its outstanding second-stream draw. */
+     * on confirmation, retaining the unfinished wait across pages. */
     bool first = event->lesson.first == LESSON_TEXT;
     unsigned frames = age+1;
     unsigned printing = length+(first ? 3 : 2);
     unsigned reading = frames > printing ? frames-printing : 0;
     /* At normal speed the two pages print in 30 and 33 frames. */
-    unsigned writing = first ? 7494*(frames-reading)/30 : 8215*(frames-reading)/33;
-    unsigned waits = writing + lesson_polls(reading,instructionRate);
-    RandomStreams *rng = &game->battle.rng;
-    advance_waits(rng,waits-first);
-    if(first) next_random(&rng->first);
-    next_random(&rng->second);
+    uint64_t writing = first ? 7673408ULL*(frames-reading)/30 : 8412480ULL*(frames-reading)/33;
+    uint64_t polling = 2176422ULL*(reading/8)+274324*(reading%8);
+    lesson_wait(game,writing+polling);
     event->lesson.clear = tick+2;
   }
   return true;
