@@ -217,6 +217,380 @@ titleScroll:
     rts
 .assert * = $ab2c, error, "title scroll length"
 
+; Mode 7 uses the low byte of VRAM for tile numbers. Clear the
+; 128 by 128 plane without disturbing the interleaved pixels.
+clearPlane:
+    stz $2115
+    stz $2116
+    stz $2117
+    lda #0
+    sta map
+    lda #8
+    sta $4340
+    lda #$18
+    sta $4341
+    ldx #$4000
+    stx $4345
+    ldx #$9000
+    stx $4342
+    lda #$7e
+    sta $4344
+    jsr transfer
+    lda #$80
+    sta $2115
+    rts
+
+; Expand a 32-column sign to the full width, two rows per frame.
+uploadSign:
+    stz $2115
+    stz $2116
+    stz $2117
+    ldx #0
+@row:
+    ldy #32
+    txa
+    and #64
+    bne @copy
+    jsr vblank
+@copy:
+    lda map,x
+    sta $2118
+    inx
+    inx
+    dey
+    bne @copy
+    ldy #96
+@pad:
+    stz $2118
+    dey
+    bne @pad
+    cpx #2048
+    bcc @row
+    lda #$80
+    sta $2115
+    rts
+
+; Each of the five stars stores age, radius and angle. Stagger
+; their first appearances by four frames. See advance_sparks.
+age = $63
+radius = $64
+angle = $65
+initStars:
+    ldx #128
+    stx centerX
+    ldx #120
+    stx centerY
+    .repeat 5, i
+        lda #($80+2*i)
+        sta age+3*i
+    .endrepeat
+    rts
+drawStars:
+    php
+    sep #$10
+    ldx #0
+@star:
+    lda timer
+    and #1
+    bne @move
+    inc age,x
+    lda age,x
+    and #$7f
+    cmp #12
+    bcc @move
+    lda timer
+    sec
+    sbc #<640
+    lda timer+1
+    sbc #>640
+    ror
+    bit $75
+    bpl :+
+    lda #0
+:   and #$80
+    sta age,x
+    lda #128
+    sta radius,x
+    jsl $0082a3
+    sta angle,x
+@move:
+    lda age,x
+    bmi @next
+    lda radius,x
+    sec
+    sbc #8
+    bcs :+
+    lda #0
+:   sta radius,x
+    lda age,x
+    cmp #6
+    bcs @next
+    phx
+    txy
+    bit $75
+    bpl :+
+    clc
+    adc #6
+:   asl
+    tax
+    lda $f773,x
+    sta $00
+    lda $f774,x
+    sta $01
+    lda #0
+    sta $02
+    stz $03
+    lda angle,y
+    clc
+    adc #64
+    jsr project
+    clc
+    adc #120
+    sta $0a
+    stz $0b
+    lda angle,y
+    jsr project
+    clc
+    adc #128
+    sta $0c
+    stz $0d
+    rep #$10
+    jsl $00849c
+    sep #$10
+    plx
+@next:
+    inx
+    inx
+    inx
+    cpx #15
+    bcs :+
+    jmp @star
+:   plp
+    rts
+
+; Project the radius onto one axis using a signed half-wave table.
+project:
+    sta $10
+    and #127
+    tax
+    lda $0481fe,x
+    sta $4202
+    lda radius,y
+    sta $4203
+    .repeat 4
+        nop
+    .endrepeat
+    lda $4217
+    bit $10
+    bpl :+
+    eor #$ff
+    inc
+:   rts
+.assert * = $ac6b, error, "star projection length"
+
+; The subtitle slides in and settles after a short overshoot.
+.i16
+subtitle:
+    lda $63
+    cmp #26
+    bne @done
+    rep #$20
+    lda $37
+    cmp #$ffd1
+    beq @done
+    bcs @settle
+    clc
+    adc #8
+    bra @store
+@settle:
+    dec
+@store:
+    sta $37
+@done:
+    sep #$20
+    rts
+
+; Play the shine once the Dragon Balls reach their row.
+shine:
+    ldx $65
+    cpx #200
+    bne @done
+    lda #0
+    xba
+    lda $63
+    cmp #26
+    bcs @done
+    inc
+    sta $63
+    asl
+    tax
+    lda $f86f,x
+    sta $00
+    lda $f870,x
+    sta $01
+    lda #0
+    sta $02
+    stz $03
+    ldx #98
+    stx $0a
+    ldx #166
+    stx $0c
+    jsl $00849c
+    rep #$20
+    ldx #$aef3
+    ldy #$0280
+    lda #31
+    phb
+    mvn #0,#0
+    plb
+    sep #$20
+@done:
+    rts
+
+; Fan out the ten Dragon Balls. Horizontal travel is the distance
+; to each destination multiplied by the fraction of the 72-pixel rise.
+balls:
+    lda #0
+    sta $02
+    stz $03
+    rep #$20
+    ldx #0
+    ldy #56
+@ball:
+    lda $fa13,x
+    sta $00
+    lda $65
+    sta $0a
+    cmp #200
+    beq @position
+    lda timer
+    and #3
+    bne @position
+    lda $65
+    dec
+    sta $65
+@position:
+    phx
+    phy
+    sep #$10
+    sty $4202
+    lda #272
+    sec
+    sbc $0a
+    tay
+    sty $4203
+    .repeat 5
+        nop
+    .endrepeat
+    lda $4216
+    sta $4204
+    ldy #72
+    sty $4206
+    .repeat 9
+        nop
+    .endrepeat
+    lda $4214
+    sta $0c
+    rep #$10
+    php
+    jsl $00849c
+    plp
+    ply
+    plx
+    tya
+    clc
+    adc #16
+    tay
+    inx
+    inx
+    cpx #20
+    bcc @ball
+    sep #$20
+    rts
+
+; Cycle Goku's poses forward and back, mirroring on the return.
+spin:
+    ldx $65
+    cpx #112
+    beq :+
+    inx
+    stx $65
+:   lda timer
+    lsr
+    lsr
+    bcs @draw
+    lda $64
+    inc
+    cmp #12
+    bcc :+
+    lda #0
+:   sta $64
+@draw:
+    lda #0
+    sta $7f0000
+    lda $64
+    cmp #7
+    bcc :+
+    eor #15
+    sec
+    sbc #3
+:   clc
+    adc #26
+    sta $7f0001
+    jsl $05be12
+    ldx #$6000
+    stx $00
+    lda #$7f
+    sta $02
+    lda $64
+    cmp #7
+    lda #$e0
+    ror
+    lsr
+    sta $03
+    rep #$20
+    lda $65
+    clc
+    adc $35
+    sta $0a
+    sep #$20
+    ldx #128
+    stx $0c
+    jsl $00849c
+    rts
+
+; Once centered, tint the background and scroll on alternate ticks.
+pan:
+    lda timer
+    lsr
+    bcc @done
+    ldx $65
+    cpx #112
+    bne @done
+    stz $2130
+    lda #$bc
+    sta $2131
+    lda $67
+    cmp #$ec
+    beq :+
+    inc
+    sta $67
+:   sta $2132
+    ldx $39
+    cpx #768
+    beq @near
+    inx
+    stx $39
+    cpx #512
+    bcc @done
+@near:
+    ldx $35
+    inx
+    stx $35
+@done:
+    rts
+.assert * = $add3, error, "title effects length"
+
 .segment "TITLE_UPLOAD"
 .org $add3
 prompt:
@@ -277,7 +651,7 @@ trigger:
     rts
 .assert * = $ae6a, error, "title upload length"
 .endscope
-; Game over. Draw the falling fighter and streaks for 384 frames,
+; Game over. Draw the approaching fighter and streaks for 384 frames,
 ; pull the camera back, then expand the last image until reset.
 .segment "DEFEAT_SCENE"
 .org $a568
@@ -351,7 +725,7 @@ enter:
     stx $4345
     ldx #$4000
     stx $2116
-    jsr $ae56
+    jsr Title::transfer
     jsr fall
     jsr streaks
     jsl $0086a0
@@ -384,7 +758,7 @@ enter:
     stx $4345
     ldx #0
     stx $2116
-    jsr $ae56
+    jsr Title::transfer
     ldx #$4000
     ldy #$0e00
     jsr $ae38
@@ -451,7 +825,7 @@ enter:
     sta $212c
     ldx #$4000
     stx scale
-    jsr $ab96
+    jsr Title::initStars
     ldx #0
     stx $55
     jsl $0086a0
@@ -485,7 +859,7 @@ enter:
     stx scale
     sep #$20
 @draw:
-    jsr $abb5
+    jsr Title::drawStars
     jsl $0086a0
     ldx timer
     inx
@@ -531,7 +905,7 @@ enter:
     ldx #$f608
     lda #0
     jsr $ae29
-    jsr $ab5f
+    jsr Title::uploadSign
     rep #$20
     ldx #$b00d
     ldy #$0202
@@ -542,7 +916,7 @@ enter:
     sep #$20
     ldx #0
     stx scale
-    jsr $ab96
+    jsr Title::initStars
 @expand:
     jsr Title::frame
     lda #17
@@ -559,7 +933,7 @@ enter:
     sta scale
 :   sep #$20
     jsr center
-    jsr $abb5
+    jsr Title::drawStars
     jsl $0086a0
     bra @expand
 

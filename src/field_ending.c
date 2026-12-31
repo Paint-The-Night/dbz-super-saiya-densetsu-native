@@ -4,6 +4,7 @@
 #include "engine/graphics.h"
 #include <string.h>
 #include "ending_art.inc"
+#include "end_sign.inc"
 #include "homecoming_art.inc"
 
 #include "field_strip.h"
@@ -161,7 +162,14 @@ bool render_ending(const FieldGame *game, FieldScreen screen) {
   memset(screen, 0, sizeof(FieldScreen));
   unsigned tick = game->endingTick;
   if(tick >= ending_duration(game->endingCast)) {
-    PAINT(endTitle,24,88);
+    /* Each letter consists of eight-pixel cells. The inset crosses
+     * the middle four rows, leaving the gaps between letters clear. */
+    for(unsigned y = 0; y < 64; y++)
+      for(unsigned x = 0; x < 216; x++) {
+        char cell = endLayout[y/8][x/8];
+        if(cell != ' ') color_pixel(screen[88+y][24+x],endTitleColors[cell == '+' ? 13 : 11]);
+      }
+    paint_strip(screen,96,104,88,32,(const char *)endInset,endTitleColors);
     return true;
   }
   if(tick >= HOMECOMING_TICK) {

@@ -30,6 +30,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:A956–AAE0 | 002956–002AE0 | 395 | title.s, title input, save detection, expanding strip and selection |
 | $00:AAE1–AAF6 | 002AE1–002AF6 | 22 | Game Start and Continue lettering |
 | $00:AAF7–AB2B | 002AF7–002B2B | 53 | title.s, scanline table and layer scroll |
+| $00:AB2C–AC6A | 002B2C–002C6A | 319 | title.s, Mode 7 plane clear, sign upload and star projection |
+| $00:AC6B–ADD2 | 002C6B–002DD2 | 360 | title.s, subtitle, shine, Dragon Ball fan, Goku spin and pan |
 | $00:ADD3–AE69 | 002DD3–002E69 | 151 | title.s, blinking Start prompt and graphics transfers |
 | $00:AE6A–AED2 | 002E6A–002ED2 | 105 | Three title credit lines, start prompt and blank prompt |
 | $00:AED3–AF12 | 002ED3–002F12 | 64 | Dim and bright logo colors |
@@ -37,6 +39,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:AF45–AF7E | 002F45–002F7E | 58 | Subtitle, spark and Dragon Ball palettes |
 | $00:AF7F–AFC6 | 002F7F–002FC6 | 72 | Recap palette cycle |
 | $00:AFE1–B006 | 002FE1–003006 | 38 | Title text and selection arrow colors |
+| $00:B007–B012 | 003007–003012 | 12 | Star and GAME OVER colors |
 | $00:BD87–C089 | 003D87–004089 | 771 | Five ending passages, including Vegeta’s challenge |
 | $00:C259–C26C | 004259–00426C | 20 | Dodoria chase attack patterns |
 | $00:C3D3–C412 | 0043D3–004412 | 64 | Dodoria and party flight colors |
@@ -46,10 +49,17 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:D6C0–DF38 | 0056C0–005F38 | 2,169 | Six cloud sizes |
 | $00:DF39–E749 | 005F39–006749 | 2,065 | Two-bit title font, including 112 tiles shared with the ending |
 | $00:E74A–EA08 | 00674A–006A08 | 703 | Shine, sparks and ten Dragon Balls |
+| $00:EA09–EB75 | 006A09–006B75 | 365 | 36 compressed GAME OVER tiles |
+| $00:EB76–EB96 | 006B76–006B96 | 33 | Six compressed star tiles |
 | $00:EB97–EE96 | 006B97–006E96 | 768 | Logo layout |
 | $00:EE97–EFE2 | 006E97–006FE2 | 332 | Flying Nimbus tile layout |
 | $00:EFE3–F12F | 006FE3–00712F | 333 | Compressed light column layout |
 | $00:F130–F503 | 007130–007503 | 980 | Two pages of recap lettering |
+| $00:F504–F607 | 007504–007607 | 260 | END background layout |
+| $00:F608–F772 | 007608–007772 | 363 | GAME OVER layout |
+| $00:F773–F86E | 007773–00786E | 252 | Burst and star pointers and sprite poses |
+| $00:F86F–FA12 | 00786F–007A12 | 420 | Title shine pointers and 27 poses |
+| $00:FA13–FA62 | 007A13–007A62 | 80 | Ten Dragon Ball pointers and poses |
 | $00:FA73–FAB6 | 007A73–007AB6 | 68 | Chase projectile pointers and poses |
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:8000–839F | 008000–00839F | 928 | player.s, movement, altitude changes, poses, boost and shadow |
@@ -625,6 +635,17 @@ header and vector bytes, four checksum bytes and 719,148 bytes of C data. The sa
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts
 preserve the original instruction choices and addressing modes.
+
+### Title and ending artwork
+
+`title.c` packs the same 36 letter tiles and 28 by 15 layout that
+`field_opening.c` samples during the GAME OVER zoom. Each group of
+eight tile numbers precedes eight attributes in the compressed map.
+The END sign uses the shared eight-row layout in `src/end_sign.inc`.
+The inset in the middle of the lettering is drawn separately by the
+portable player. The title sparkle uses offsets from the same animation
+in `src/title_spark.inc`, including the two identical poses before
+the final flash.
 
 ### Instrument banks
 

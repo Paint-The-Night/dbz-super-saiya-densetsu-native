@@ -479,7 +479,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2568, 0x3ee, NULL},
     {0x2956, 0x18b, NULL},
     {0x2ae1, sizeof titleOptions, titleOptions},
-    {0x2af7, 0x35, NULL}, {0x2dd3, 0x97, NULL},
+    {0x2af7, 0x2dc, NULL}, {0x2dd3, 0x97, NULL},
     {0x2fe1, sizeof menuColors, menuColors},
     {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
     {HEADER, 64, NULL},

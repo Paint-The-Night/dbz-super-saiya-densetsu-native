@@ -2,6 +2,9 @@
 #include "compress.h"
 #include "engine/title.h"
 #include "engine/recap.h"
+#include "defeat_art.inc"
+#include "title_spark.inc"
+#include "end_sign.inc"
 #include <string.h>
 
 /* Tile slots in the original logo sheet. The right tip uses the last
@@ -102,6 +105,129 @@ static bool pack_recap(Section *out) {
   return true;
 }
 
+static bool pack_signs(Section *out) {
+  static uint8_t colors[12], lettering[PACKED_CAPACITY(36*32)], dots[PACKED_CAPACITY(6*32)];
+  static uint8_t gameOver[PACKED_CAPACITY(2048)], ending[PACKED_CAPACITY(2048)];
+  SpriteTile letters[36] = {0}, points[6];
+  for(unsigned i = 0; i < 36; i++)
+    if(!read_indexed_tile(letters[i],(const char *)defeatLetters[i],9)) return false;
+  uint8_t map[2048] = {0};
+  for(unsigned y = 0; y < 15; y++)
+    for(unsigned x = 0; x < 28; x++) {
+      unsigned id = gameOverLayout[y][x];
+      if(id >= 36) return false;
+      /* Each group of eight tile numbers precedes its eight attributes. */
+      unsigned column = x+2;
+      map[(y+8)*64+column/8*16+column%8] = id;
+    }
+  for(unsigned i = 0; i < 6; i++)
+    if(!read_indexed_tile(points[i],(const char *)stars[i],sizeof stars[i][0])) return false;
+  palette(colors,defeatStarColors,3);
+  palette(colors+6,defeatLettersColors,3);
+  out[0] = (Section){0x3007,sizeof colors,colors};
+  out[1] = (Section){0x6a09,compress_tiles(letters,36,4,lettering),lettering};
+  out[2] = (Section){0x6b76,compress_tiles(points,6,4,dots),dots};
+  out[3] = (Section){0x7608,pack_graphics(map,sizeof map,gameOver),gameOver};
+  for(unsigned i = 0; i < 1024; i++) {
+    map[i*2] = 1;
+    map[i*2+1] = 0x20;
+  }
+  for(unsigned y = 0; y < 8; y++)
+    for(unsigned x = 0; x < 27; x++) {
+      char cell = endLayout[y][x];
+      map[(y+11)*64+2*(x+3)] = cell == '+' ? 3 : cell == '#' ? 0 : 1;
+    }
+  out[4] = (Section){0x7504,pack_graphics(map,sizeof map,ending),ending};
+  return true;
+}
+
+/* The title star starts with an unused resting pose, then advances
+ * one drawing per tick from 32 through 57. Coordinates are relative
+ * to the anchor before the layer scroll and sprite scanline delay. */
+static bool pack_title_poses(Section *out) {
+  static uint8_t shine[0xfa13-0xf86f], balls[80];
+  unsigned pos = 27*2, next = 0;
+  for(unsigned frame = 0; frame < 27; frame++) {
+    unsigned address = 0xf86f+pos;
+    shine[frame*2] = address;
+    shine[frame*2+1] = address>>8;
+    if(pos+6 > sizeof shine) return false;
+    shine[pos++] = 0;
+    if(!frame) {
+      shine[pos++] = 8;
+      shine[pos++] = 1;
+      shine[pos++] = 0x30;
+      shine[pos++] = 0;
+    }
+    while(next < sizeof spark/sizeof *spark && spark[next].tick == frame+31) {
+      if(pos+5 > sizeof shine) return false;
+      Spark s = spark[next++];
+      shine[pos++] = s.y-35;
+      shine[pos++] = s.cell;
+      shine[pos++] = 0x30 | (s.flipX ? 64 : 0) | (s.flipY ? 128 : 0);
+      shine[pos++] = s.x-166;
+    }
+    shine[pos++] = 0x80;
+  }
+  if(pos != sizeof shine || next != sizeof spark/sizeof *spark) return false;
+  for(unsigned i = 0; i < 10; i++) {
+    unsigned address = 0xfa27+6*i;
+    balls[i*2] = address;
+    balls[i*2+1] = address>>8;
+    uint8_t pose[] = {1,-8,32+i/8*32+i%8*2,0x30,-8,0x80};
+    memcpy(balls+20+i*6,pose,sizeof pose);
+  }
+  out[0] = (Section){0x786f,sizeof shine,shine};
+  out[1] = (Section){0x7a13,sizeof balls,balls};
+  return true;
+}
+
+/* The six large burst drawings share the pointer list with sixteen
+ * small streaks. The first drawing interleaves its four rows. */
+static bool pack_stars(Section *out) {
+  static const struct { int left, top, side, firstCell; } burst[] = {
+    {-32,-32,4,0}, {-24,-24,3,16}, {-20,-20,3,25},
+    {-16,-16,2,34}, {-8,-8,1,38}, {-8,-4,1,39}
+  };
+  static const unsigned firstRows[] = {3,1,2,0};
+  static uint8_t data[0xf86f-0xf773];
+  unsigned pos = 22*2;
+  for(unsigned frame = 0; frame < 12; frame++) {
+    unsigned address = 0xf773+pos;
+    for(unsigned i = frame; i < 22; i += 6) {
+      data[2*i] = address;
+      data[2*i+1] = address>>8;
+      if(frame < 6) break;
+    }
+    if(frame < 6) {
+      int side = burst[frame].side;
+      if(pos+2+4*side*side > sizeof data) return false;
+      data[pos++] = 1;
+      for(int row = side-1; row >= 0; row--) {
+        int y = frame ? row : (int)firstRows[3-row];
+        for(int col = side-1; col >= 0; col--) {
+          unsigned cell = burst[frame].firstCell+y*side+col;
+          data[pos++] = burst[frame].top+16*y;
+          data[pos++] = 32*(cell/8)+2*(cell%8);
+          data[pos++] = 0;
+          data[pos++] = burst[frame].left+16*col;
+        }
+      }
+    } else {
+      if(pos+6 > sizeof data) return false;
+      data[pos++] = 0;
+      data[pos++] = -4;
+      data[pos++] = frame-6;
+      data[pos++] = 5;
+      data[pos++] = -4;
+    }
+    data[pos++] = 0x80;
+  }
+  if(pos != sizeof data) return false;
+  *out = (Section){0x7773,sizeof data,data};
+  return true;
+}
+
 bool pack_title(Section out[TITLE_SECTIONS]) {
   static uint8_t labels[105], logoColors[64], otherColors[58];
   static uint8_t logo[PACKED_CAPACITY(8096)], map[PACKED_CAPACITY(2048)];
@@ -136,7 +262,8 @@ bool pack_title(Section out[TITLE_SECTIONS]) {
   out[5] = (Section){0x674a,compress_tiles(objects,84,4,sprites),sprites};
   out[6] = (Section){0x6b97,pack_graphics(layout,sizeof layout,map),map};
   out[7] = (Section){0x56400,compress_tiles(subtitleTiles,101,4,subtitle),subtitle};
-  if(!pack_recap(out+8)) return false;
+  if(!pack_recap(out+8) || !pack_signs(out+11) || !pack_title_poses(out+16) ||
+     !pack_stars(out+18)) return false;
   for(unsigned i = 0; i < TITLE_SECTIONS; i++) if(!out[i].length) return false;
   return true;
 }

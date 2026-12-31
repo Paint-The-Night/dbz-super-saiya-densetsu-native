@@ -8,7 +8,7 @@
 #include <string.h>
 
 typedef struct { uint8_t x, y, mask; } Streak;
-typedef struct { uint8_t tick, x, y, cell; bool flipX, flipY; } Spark;
+#include "title_spark.inc"
 typedef struct { int tick, scale, tilt, centerX, panX, panY; } FlightPose;
 #include "opening_art.inc"
 #include "engine/flyers.h"
@@ -380,6 +380,24 @@ static void paint_star(FieldScreen screen, int x, int y, unsigned tile) {
     paint_strip(screen,x-4,y-3,8,8,(const char *)stars[tile],defeatStarColors);
 }
 
+/* Sample the 28 by 15 tile sign directly. The screen pivot is
+ * (128,120) and the first cell starts at (16,64) on the plane. */
+static void draw_game_over(FieldScreen screen, int scale) {
+  for(int y = 1; y < FIELD_HEIGHT; y++) {
+    int v = (120-64)*256 + ((scale*y)&~63) + ((-120*scale)&~63);
+    if(v < 0 || v >= 120*256) continue;
+    int row = v/256;
+    for(int x = 0; x < FIELD_WIDTH; x++) {
+      int u = (128-16)*256 + (x-128)*scale;
+      if(u < 0 || u >= 224*256) continue;
+      int col = u/256;
+      unsigned tile = gameOverLayout[row/8][col/8];
+      char ink = defeatLetters[tile][row%8][col%8];
+      if(ink != '.') color_pixel(screen[y][x],defeatLettersColors[ink-'A']);
+    }
+  }
+}
+
 static bool render_defeat(const FieldGame *game, FieldScreen screen) {
   memset(screen,0,sizeof(FieldScreen));
   unsigned frame = game->openingTick;
@@ -440,10 +458,7 @@ static bool render_defeat(const FieldGame *game, FieldScreen screen) {
     for(int y = 1; y < FIELD_HEIGHT; y++)
       project_row(screen,y,scale,0,-128,-120,128-art->left,120-art->top,
                   art->width,art->height,art->pixels,style->colors+1);
-  if(frame >= LETTERS_START && scale)
-    for(int y = 1; y < FIELD_HEIGHT; y++)
-      project_row(screen,y,scale,0,-128,-120,128-16,120-64,224,120,
-                  (const char *)defeatLetters,defeatLettersColors);
+  if(frame >= LETTERS_START && scale) draw_game_over(screen,scale);
   return true;
 }
 
