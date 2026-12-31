@@ -2178,6 +2178,24 @@ strike and both streams at the next deal. They also skip both
 strikes with Z and check that HP, cards and both random streams
 agree with uninterrupted playback.
 
+The same two replays branch just before initiative with gravity set
+to 25 or 18 HP out of 50 in both games. These branches check all
+1,488 frames of Goku’s four travelling jumps. Each starts at x = 48.
+A sprite transfer pauses the other actor, so Bubbles changing feet
+can delay a jump by one frame. The spin on re-entry alternates poses
+three and four and reverses both axes every four motion updates.
+
+| Gravity HP | Action | Motion | Frames |
+| --- | --- | --- | ---: |
+| 25 | $74 | Climb in seven strides and drop | 398 |
+| 25 | $76 | Leap forward and land | 296 |
+| 18 | $78 | Run offscreen and spin down from above | 371 |
+| 18 | $7A | Jump across the lawn, double back and launch again | 423 |
+
+The tests also compare damage, the accuracy sample and both random
+streams at the next initiative call. Auto-play skips the card slide
+and retains its previous timing estimates.
+
 A separate CPU test compares $05:899C across 4,096 cases covering
 both attackers, both attack ranks from one through eight, all sixteen
 accuracy samples and the two states of the bonus after a miss.
@@ -2191,8 +2209,8 @@ with Goku at level nine. A separate trace with HP reduced to one
 showed six HP after defeat. Event 67 preserves the win count on a
 loss or timeout. The portable game uses the standard strike and
 initiative rules. The animated exchange covers Goku acting first
-with a grade-three hit and gravity answering with a grade-two hit.
-Other grades, misses, reversed initiative and finishing blows still
+with a grade-three hit. Gravity’s grade-two reply has full playback
+for action $71. Other replies, grades, misses, reversed initiative and finishing blows still
 use the short result display. Menu polling and animation waits vary
 with input timing.
 The estimates above do not reproduce every random stream history.

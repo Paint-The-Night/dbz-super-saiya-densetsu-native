@@ -144,7 +144,7 @@ static void queue_gravity_strike(FieldGame *game, const StartingHealth *health) 
   bool pressed = b->last.actor.side == ENEMY_TURN;
   /* Goku jumps first, then gravity pushes him back down. Other grades
    * and finishing blows still use the short result display. */
-  if(b->last.basicAction != (pressed ? 0x71u : b->melee.highJump ? 0x70u : 0x72u)) return;
+  if(pressed && b->last.basicAction != 0x71) return;
   if(game->event.cursor.event != 67 || battle->phase != TAKING_TURNS ||
      hero->type != F_GOKU || !b->last.score || b->last.damage.grade != (pressed ? 2 : 3) ||
      (pressed ? battle->round.allies[0].state != ALREADY_ACTED
@@ -152,6 +152,7 @@ static void queue_gravity_strike(FieldGame *game, const StartingHealth *health) 
   if(!load_chase_tiles(&game->pursuit.tiles) || !load_landing_tiles(&b->landing)) return;
   b->melee = (MeleeScene){
     .hero=hero->type, .enemy=gravity->type, .enemyAttacks=pressed, .highJump=b->melee.highJump,
+    .trainingAction=b->last.basicAction, .grade=b->last.damage.grade,
     .heroCard=battle->round.allies[0].card, .enemyCard=gravity->card,
     .hp=health->allies[0], .ki=hero->ki, .power=hero->power,
     .enemyHp=health->opponents[0], .enemyMaxHp=gravity->maxHp
@@ -318,7 +319,9 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
   b->introFrames = intro_duration(b);
 }
 
-static bool execute_turn(FieldGame *game, bool afterShockwave) {
+typedef enum { NORMAL_TURN, SHOCKWAVE_CONTINUATION, AUTO_GRAVITY_CARD } TurnStart;
+
+static bool execute_turn(FieldGame *game, TurnStart start) {
   FieldBattle *b = &game->battle;
   /* Sample the two streams in a fixed order until the animation clock
    * can supply the individual impact and reaction timings. */
@@ -333,7 +336,7 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
      * Resolve the interval up front so skipping the scene keeps the result. */
     if(input.field == EARTH_FIELD && input.surface == SEA_CELL && input.flying) {
       input.diveWaits = 44483-1;
-      if(afterShockwave) input.diveAccuracyWaits = 5731;
+      if(start == SHOCKWAVE_CONTINUATION) input.diveAccuracyWaits = 5731;
       /* $05:B7AC to $05:AF84, then to the hit check at $05:B5E3. */
       input.shockwaveWaits = 220+4912;
       input.shockwaveFollowWaits = 22542;
@@ -346,6 +349,8 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
     /* The lesson has no reaction rolls. Sample accuracy after initiative
      * and targeting, which can consume the first stream independently. */
     input.surface = 0;
+    /* Auto-play enters immediately and keeps its shorter timing path. */
+    input.lessonCardSlide = start != AUTO_GRAVITY_CARD;
     input.lessonActionWaits = game->event.lesson.shortWait ? 220 : 221;
   } else {
     input.effect = next_random(&b->rng.second);
@@ -370,10 +375,21 @@ static bool execute_turn(FieldGame *game, bool afterShockwave) {
      * the damage display. Resolve it here even when skipping playback. */
     bool hit = classify_impact(b->last.score,b->last.damage) == DEAL_DAMAGE;
     bool goku = b->last.actor.side == ALLY_TURN;
-    if(goku) b->melee.highJump = b->last.basicAction == 0x70;
+    if(goku) b->melee.highJump = !(b->last.basicAction & 2);
     unsigned waits = goku ? 9835 : 10862;
     if(hit && game->event.lesson.shortWait) waits = goku ? 9837 : 11550;
     else if(hit) waits = goku ? 10603 : 11548;
+    if(input.lessonCardSlide && hit && goku && b->last.basicAction >= 0x74 && b->last.damage.grade == 3) {
+      /* Waits through the four travelling finishes, in action order. */
+      static const unsigned finishWaits[] = {15564,10565,13348,17792};
+      waits = finishWaits[(b->last.basicAction-0x74)/2];
+      if(b->last.basicAction == 0x7a) {
+        /* The final wait before initiative loses its second repeat. */
+        waits--;
+        next_random(&b->rng.first);
+        next_random(&b->rng.second);
+      }
+    }
     advance_waits(&b->rng,waits);
   }
   if(b->last.frogUsed && !discard_support_card(&game->inventory,frog)) return false;
@@ -560,7 +576,7 @@ static bool after_shockwave(FieldGame *game) {
   FieldBattle *b = &game->battle;
   bool coast = b->melee.stage == EARTH_SEA_STAGE && game->field.player.flying;
   if(coast) advance_waits(&b->rng,1540-1);
-  if(!execute_turn(game,true)) return false;
+  if(!execute_turn(game,SHOCKWAVE_CONTINUATION)) return false;
   if(b->introFrames && b->meleeFrames && b->last.actor.side == ALLY_TURN) {
     b->melee.cameraOffset = (58*16)%512;
     b->melee.view = REUSED_VIEW;
@@ -804,7 +820,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
   if(battle->phase != ENTER_COMMANDS) {
     if(!controls.interact) return true;
     if(battle->phase == TAKING_TURNS) {
-      if(!execute_turn(game,false)) return false;
+      if(!execute_turn(game,NORMAL_TURN)) return false;
       if(battle->phase != NEED_CARDS) return true;
     }
     if(battle->phase == NEED_CARDS) {
@@ -969,7 +985,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       return true;
     }
     b->prompt = (BattlePrompt){0};
-    return execute_turn(game,false);
+    return execute_turn(game,AUTO_GRAVITY_CARD);
   }
   if(controls.escape) {
     EscapeResult result = battle_escape(battle, ESCAPE_NORMAL, &b->rng);
@@ -1024,7 +1040,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       return true;
     }
   }
-  if(battle->phase == TAKING_TURNS) return execute_turn(game,false);
+  if(battle->phase == TAKING_TURNS) return execute_turn(game,NORMAL_TURN);
   return true;
 }
 

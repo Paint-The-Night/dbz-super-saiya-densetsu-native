@@ -3306,7 +3306,7 @@ static int stride_distance(unsigned ticks) {
   return (int)(ticks/17*8+(foot == 16 ? 7 : foot/2));
 }
 
-static void draw_bubbles(uint8_t screen[][256][3], unsigned age, bool high) {
+static void draw_bubbles(uint8_t screen[][256][3], unsigned age, bool high, unsigned running) {
   /* Tail behind the body. At the far side Bubbles turns around
    * with two short hops before heading back to the left. */
   unsigned pause = high ? 497 : 540;
@@ -3315,6 +3315,7 @@ static void draw_bubbles(uint8_t screen[][256][3], unsigned age, bool high) {
   bool hop = hopping && (age-pause)/17%2 == 0;
   bool still = (!high && age >= 22 && age < 39) || (hopping && !hop);
   unsigned time = high ? running_time(age,true)+3 : running_time(age < 39 ? 0 : age-39,false);
+  if(running) time = running;
   int x = (high ? -32 : -27)+stride_distance(time);
   bool mirror = time/17%2;
   if(!high && age < 39) x = -28;
@@ -3412,7 +3413,64 @@ static bool gravity_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
   return paint_pose(screen,fighter,actor.pose,x,y,false,false,false,15);
 }
 
+/* The four travelling jumps start at the left edge of the lawn. Sprite
+ * uploads stall one actor while the other changes pose. The renderer
+ * sees the new coordinates two frames later, after the transfer. */
+static bool travelling_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
+                            const MeleeScene *scene, unsigned tick) {
+  TrainingActor actor;
+  if(!start_training_motion(&actor,scene->trainingAction,scene->grade,false)) return false;
+  actor.x256 = 48*256;
+  actor.pose = 5;
+  TrainingActor visible = actor;
+  unsigned uploads = 0;
+  bool loading = false;
+  unsigned start = scene->highJump ? 1 : 43;
+  for(unsigned frame = 114; frame+1 <= tick; frame++) {
+    if(loading) {
+      loading = false;
+      continue;
+    }
+    if((frame+2-start-uploads)%17 == 0) continue;
+    visible = actor;
+    if(!step_training_motion(&actor) && actor.pose == visible.pose) break;
+    if(actor.spin) {
+      unsigned phase = visible.spin ? visible.elapsed : 0;
+      actor.pose = phase%4 < 2 ? 3 : 4;
+      actor.mirror = actor.upsideDown = phase%8 < 4;
+    }
+    loading = actor.pose != visible.pose || actor.spin;
+    if(loading && frame+2 <= tick) uploads++;
+  }
+  unsigned time = tick < 115 ? 0 : tick-start-uploads;
+  draw_bubbles(screen,tick,scene->highJump,time);
+  int x = visible.x256/256, y = visible.y256/256;
+  unsigned height = y < 112 ? (112-y)/8 : 0;
+  ground_shadow(screen,tiles,scene->hero,false,false,x,height);
+  unsigned pose = visible.pose;
+  y += pose == 6 || pose == 8 ? -1 : pose == 7 || pose == 10 || pose == 17 ? 3 : 1;
+  return paint_pose(screen,scene->hero,pose,x-(visible.mirror ? 8 : 0),
+                    y-(visible.upsideDown ? 8 : 0),visible.mirror,visible.upsideDown,false,15);
+}
+
+typedef struct {
+  unsigned result, hideHero, text, pause, clear, frames;
+} JumpTiming;
+
+static const JumpTiming travellingJumps[] = {
+  {275,300,307,2,387,398}, {197,199,206,9,286,296},
+  {272,273,280,3,360,371}, {306,326,333,5,413,423}
+};
+
+static const JumpTiming *jump_timing(const MeleeScene *scene) {
+  unsigned action = scene->trainingAction;
+  if(scene->enemyAttacks || action < 0x74 || action > 0x7a || (action & 1)) return NULL;
+  return &travellingJumps[(action-0x74)/2];
+}
+
 unsigned gravity_strike_frames(const MeleeScene *scene) {
+  const JumpTiming *jump = jump_timing(scene);
+  if(jump) return jump->frames;
   if(scene->enemyAttacks) return GRAVITY_PRESS_FRAMES;
   return scene->highJump ? GRAVITY_HIGH_FRAMES : GRAVITY_JUMP_FRAMES;
 }
@@ -3421,6 +3479,7 @@ bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, cons
                          const TextFont *font, const MeleeScene *s, unsigned tick) {
   bool pressed = s->enemyAttacks;
   bool high = s->highJump && !pressed;
+  const JumpTiming *timing = jump_timing(s);
   unsigned enter = pressed ? 22 : 10;
   if(pressed && tick >= 326) {
     memset(screen,0,240*256*3);
@@ -3431,12 +3490,23 @@ bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, cons
       for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],y ? 0x739f : 0);
   } else {
     draw_training_lawn(screen,coast,tiles);
-    unsigned jump = s->highJump ? GRAVITY_HIGH_FRAMES : GRAVITY_JUMP_FRAMES;
-    draw_bubbles(screen,tick+(pressed ? jump : 0),s->highJump);
-    if(!gravity_jump(screen,tiles,s->hero,tick,pressed,s->highJump)) return false;
+    if(timing) {
+      if(!travelling_jump(screen,tiles,s,tick)) return false;
+    } else {
+      unsigned jump = s->highJump ? GRAVITY_HIGH_FRAMES : GRAVITY_JUMP_FRAMES;
+      draw_bubbles(screen,tick+(pressed ? jump : 0),s->highJump,0);
+      if(!gravity_jump(screen,tiles,s->hero,tick,pressed,s->highJump)) return false;
+    }
   }
   unsigned cards = pressed ? 125 : 115, result = pressed ? 180 : high ? 170 : 197;
+  if(timing) result = timing->result;
   if(tick >= cards && tick < result) return status_panel(screen,font,s);
+  if(timing && tick >= result) {
+    unsigned age = tick < timing->text ? 0 : tick-timing->text;
+    if(age >= timing->pause) age -= age == timing->pause+1 ? 2 : 1;
+    unsigned line = tick >= timing->text && tick < timing->clear ? 171 : 0;
+    return gravity_panel(screen,font,s->hero,line,age,tick < timing->hideHero,true);
+  }
   unsigned start = enter+9, line = pressed ? 165 : 164;
   bool hero = tick > enter, planet = hero || (pressed && !tick);
   if(high) start++;

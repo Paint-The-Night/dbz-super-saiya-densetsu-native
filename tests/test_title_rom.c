@@ -849,6 +849,50 @@ static void check_lesson_deal(const FieldBattle *battle, const EnemyParty *party
   CHECK(card.attack == ram[0xe14] && card.defense == ram[0xe15] && card.suit == ram[0xe16]);
 }
 
+/* Branch just before initiative. Changing only gravity's current HP
+ * exercises both lower bands with the same cards and input delays. */
+static void compare_travelling_jumps(Snes *snes, const FieldGame *start, bool high) {
+  static FieldGame game;
+  static FieldScreen screen;
+  int size = snes_saveState(snes,NULL);
+  uint8_t *state = malloc(size);
+  CHECK(state && snes_saveState(snes,state) == size);
+  for(unsigned band = 0; band < 2; band++) {
+    game = *start;
+    FieldBattle *battle = &game.battle;
+    unsigned hp = band ? 18 : 25;
+    unsigned action = (band ? 0x78 : 0x74) + (high ? 0 : 2);
+    unsigned frames = band ? (high ? 371 : 423) : (high ? 398 : 296);
+    battle->encounter.enemies.slots[0].hp = hp;
+    snes->ram[0xe03] = hp;
+    for(unsigned tick = 0; tick < frames; tick++) {
+      snes_runFrame(snes);
+      int16_t samples[1068];
+      snes_setSamples(snes,samples,533);
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+      CHECK(battle->last.basicAction == action && battle->gravityFrames == frames-tick);
+      CHECK(render_field_game(&game,screen));
+      compare_screen(snes,screen,tick);
+      if(tick == 109) {
+        CHECK(battle->last.basicAction == snes->ram[0xb7]);
+        CHECK(battle->last.actionRoll == lesson_streams(snes->ram).first);
+        CHECK(battle->last.score == snes->ram[0x14cc]);
+        CHECK(battle->last.damage.damage == snes->ram[0x14cf]);
+      }
+    }
+    /* Both random streams at the next initiative call ($05:B20E),
+     * captured before the cartridge starts drawing the reply. */
+    static const RandomStreams next[] = {
+      {0x3bab,0x5caf}, {0x1013,0xd18c}, {0x5d33,0x69bf}, {0x9fde,0xc2a9}
+    };
+    RandomStreams expected = next[(action-0x74)/2];
+    CHECK(battle->rng.first == expected.first && battle->rng.second == expected.second);
+    CHECK(battle->encounter.enemies.slots[0].hp == snes->ram[0xe03]);
+    CHECK(snes_loadState(snes,state,size));
+  }
+  free(state);
+}
+
 /* Frame numbers come from the two Rev 1 recordings. Check the same
  * attack rolls, deal and skip behavior on both jump paths. */
 static void compare_lesson_exchange(Snes *snes, FieldGame *game, bool high) {
@@ -856,6 +900,7 @@ static void compare_lesson_exchange(Snes *snes, FieldGame *game, bool high) {
   unsigned start = high ? 3694 : 3654;
   unsigned reply = high ? 3980 : 3950;
   unsigned back = high ? 4343 : 4313;
+  compare_travelling_jumps(snes,game,high);
   CHECK(game->battle.prompt.step == SLIDE_HAND && game->battle.encounter.group == 26);
   CHECK(game->battle.encounter.hand.count == HAND_SIZE-1);
   CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE}));

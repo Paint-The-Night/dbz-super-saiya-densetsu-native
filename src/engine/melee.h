@@ -96,6 +96,7 @@ typedef struct {
   unsigned counterAnnouncementTick;
   Impact beamImpact;
   bool beamFollowUp, shockwave, barrage, highJump;
+  unsigned trainingAction;
   unsigned dismissTick; /* Confirm at the knockout prompt. */
 } MeleeScene;
 

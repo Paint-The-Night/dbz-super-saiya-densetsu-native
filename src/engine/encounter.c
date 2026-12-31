@@ -1524,7 +1524,10 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
    * 1,202 more full iterations and one first-stream draw before that read. */
   bool lesson = b->group == 26 && input.lessonActionWaits;
   if(lesson) {
-    advance_waits(rng,input.lessonActionWaits + (enemyActs ? 1202 : 0));
+    unsigned waits = input.lessonActionWaits;
+    /* The lowest band takes the extra comparison before the sample. */
+    if(input.lessonCardSlide && !enemyActs && 10u*enemy->hp < 4u*enemy->maxHp) waits = 221;
+    advance_waits(rng,waits + (enemyActs ? 1202 : 0));
     if(enemyActs) next_random(&rng->first);
   }
   out->motionRoll = rng->first;
@@ -1560,7 +1563,14 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   }
   if(lesson) {
     /* $05:AF00 to the hit check at $05:899C on both jump paths. */
-    advance_waits(rng,enemyActs ? 5949 : 6078);
+    if(input.lessonCardSlide && !enemyActs && out->basicAction >= 0x74) {
+      /* The left-side starting pose needs a shorter transfer. */
+      static const unsigned waits[] = {6063,6064,6062,6064};
+      /* The last wait stops after the first draw or the first two. */
+      advance_waits(rng,waits[(out->basicAction-0x74)/2]-1);
+      next_random(&rng->first);
+      if(out->basicAction & 2) next_random(&rng->second);
+    } else advance_waits(rng,enemyActs ? 5949 : 6078);
     input.accuracy = rng->first;
     out->actionRoll = input.accuracy;
   }

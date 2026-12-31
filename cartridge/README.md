@@ -744,9 +744,11 @@ distances and writes both participants’ pointers to the same script.
 
 `graphics_equivalence` compares the actor after each update with the
 original dispatcher at $05:CA90 for all twelve actions, both sides and
-four grades. The portable King Kai scene uses the first two pairs.
-`gravity_lesson_equivalence` checks the first exchange on both jump
-paths, including display frames when the motion clock pauses.
+four grades. The portable King Kai scene plays all six of Goku’s
+grade-three jumps and gravity’s $71 reply. `gravity_lesson_equivalence`
+checks every frame of the six jumps, including the spin and pauses
+during sprite transfers. The four lower-HP branches stop before the
+reply, with both random streams checked against the next initiative call.
 
 ### Title and ending artwork
 
