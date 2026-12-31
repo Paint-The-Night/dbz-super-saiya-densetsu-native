@@ -22,7 +22,9 @@ enum {
   MAP_RETURN_FRAMES = MAP_RELOAD_FRAMES + MAP_FADE_FRAMES + 15,
   SAVE_MAP_READY = MAP_RETURN_FRAMES + 2,
   SAVE_MAP_BLACK = 79,
-  SAVE_EXIT_FRAMES = 17
+  SAVE_EXIT_FRAMES = 17,
+  COMMAND_DIM = 18, COMMAND_WINDOW = 21, COMMAND_PORTRAITS = 22, COMMAND_CURSOR = 28,
+  FLIGHT_MENU_START = 1, FLIGHT_MENU_SPRITE = 3
 };
 enum { FIELD_WIDTH = 256, FIELD_HEIGHT = 240 };
 typedef uint8_t FieldScreen[FIELD_HEIGHT][FIELD_WIDTH][3];
@@ -201,7 +203,9 @@ typedef struct {
   BubblesEffect bubbles;
   Scouter scouter;
   uint8_t messageSpeed;
-  bool fieldMenu;
+  bool fieldMenu, commandClosing;
+  /* The command window stays on screen while changing altitude. */
+  unsigned flightMenuAge;
   unsigned saveRequest; /* Selected slot plus one, for the host to handle this frame. */
   struct {
     enum { BAG_CLOSED, BAG_BROWSE, BAG_RADAR, BAG_TAIL, BAG_BUBBLES, BAG_SCOUTER, BAG_TARGET, BAG_PARTY, BAG_SHENRON,

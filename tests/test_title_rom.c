@@ -15,7 +15,21 @@ static Facing movement(unsigned frame) {
   return FACE_NONE;
 }
 
-static void compare_continue(const uint8_t *rom, size_t size, bool flying, bool boost) {
+typedef enum { WALK, CRUISE, BOOST, CHANGE_ALTITUDE } Route;
+
+static FieldControls flight_menu(unsigned frame) {
+  FieldControls key = {.direction=FACE_NONE};
+  key.menu = frame == 1200 || frame == 1370 || frame == 1512;
+  key.leave = frame == 1552;
+  if(frame == 1230 || frame == 1250) key.direction = FACE_DOWN;
+  key.interact = frame == 1270 || frame == 1400;
+  return key;
+}
+
+static void compare_continue(const uint8_t *rom, size_t size, Route route) {
+  bool flying = route == CRUISE || route == BOOST;
+  bool boost = route == BOOST;
+  bool altitude = route == CHANGE_ALTITUDE;
   Snes *snes = snes_init();
   CHECK(rom && snes && snes_loadRom(snes,rom,size));
   static FieldGame game;
@@ -39,14 +53,17 @@ static void compare_continue(const uint8_t *rom, size_t size, bool flying, bool 
   /* Continue, wrap upward to slot three, inspect its party. The
    * corresponding C inputs follow the visible cartridge updates. */
   WorldPoint at = {0};
-  for(unsigned frame = 0; frame <= 1339; frame++) {
-    Facing direction = movement(frame);
+  unsigned last = altitude ? 1620 : 1339;
+  for(unsigned frame = 0; frame <= last; frame++) {
+    FieldControls command = altitude ? flight_menu(frame) : idle;
+    Facing direction = altitude ? command.direction : movement(frame);
+    snes_setButtonState(snes,1,0,command.leave);
     snes_setButtonState(snes,1,3,frame == 320 || frame == 540 || frame == 601);
     snes_setButtonState(snes,1,7,frame == 580 || direction == FACE_RIGHT);
     snes_setButtonState(snes,1,4,frame == 690 || direction == FACE_UP);
     snes_setButtonState(snes,1,5,frame == 900 || frame == 930 || direction == FACE_DOWN);
     snes_setButtonState(snes,1,6,direction == FACE_LEFT);
-    snes_setButtonState(snes,1,8,frame == 720 || frame == 960);
+    snes_setButtonState(snes,1,8,frame == 720 || frame == 960 || command.menu || command.interact);
     snes_runFrame(snes);
     int16_t samples[2*534];
     snes_setSamples(snes,samples,533);
@@ -58,20 +75,24 @@ static void compare_continue(const uint8_t *rom, size_t size, bool flying, bool 
       if(frame == 901 || frame == 931) key.direction = FACE_DOWN;
       /* The field updates coordinates on the next tick and presents
        * the new scroll and sprites on the following video frame. */
-      if(frame >= 1212) key.direction = movement(frame-2);
+      if(altitude && frame >= 1202) key = flight_menu(frame-2);
+      else if(frame >= 1212) key.direction = movement(frame-2);
       CHECK(step_field_game(&game,key));
-      if(frame == 1211) {
+      if(altitude) {
+        if(frame == 1300 || frame == 1430) CHECK(game.field.animating);
+        if(frame == 1350) CHECK(game.field.player.flying && game.field.player.stopped);
+        if(frame == last) CHECK(!game.field.player.flying && !game.field.animating && !game.fieldMenu);
+      } else if(frame == 1211) {
         CHECK(game.opening == PLAYING && game.field.player.flying == flying);
         CHECK(!flying || game.field.player.stopped);
         CHECK(!flying || game.field.player.speed.x == (boost ? 4 : 2));
         at = game.field.player.position;
-      }
-      if(frame == 1212) {
+      } else if(frame == 1212) {
         CHECK(!game.returnFromSave && !game.returnFrame);
         CHECK(game.field.player.position.x > at.x);
       }
     }
-    if(frame == 1221) {
+    if(!altitude && frame == 1221) {
       CHECK(save_field(&game,&battery,0));
       CHECK(load_field(&game,&battery,0));
     }
@@ -97,10 +118,11 @@ int main(int argc, char **argv) {
   CHECK(argc == 2);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
-  compare_continue(rom,size,false,false);
-  compare_continue(rom,size,true,false);
-  compare_continue(rom,size,true,true);
+  compare_continue(rom,size,CHANGE_ALTITUDE);
+  compare_continue(rom,size,WALK);
+  compare_continue(rom,size,CRUISE);
+  compare_continue(rom,size,BOOST);
   free(rom);
-  puts("Matched 798 frames each on foot, in flight and with flight boost after Continue.");
+  puts("Matched three 798-frame movement routes and 1,079 frames of takeoff, landing and menu cancellation.");
   return 0;
 }

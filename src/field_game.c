@@ -2069,6 +2069,20 @@ void finish_field_save(FieldGame *game, bool success) {
   game->saveRequest = 0;
 }
 
+/* The map clock runs at half speed during the command window setup.
+ * Once the window is visible, the water palette stays fixed until the
+ * command completes. Movement and encounters are paused throughout. */
+static void command_clock(FieldGame *game, unsigned age) {
+  if(!game->mapCycle || (age < COMMAND_DIM && (age&1))) return;
+  game->mapCycle = 1+game->mapCycle%32;
+  unsigned phase = field_art_frame(game);
+  unsigned map = game->objects.map;
+  if(age < COMMAND_DIM && map < MAP_COUNT && !outdoor_schemes[map])
+    animate_earth_water(&game->background,phase);
+  if(game->field.player.flying)
+    game->pose = field_pose(POSE_HOVER,game->field.player.facing,phase/8%2);
+}
+
 /* $01:8908 and $01:8F4B. The flying menu starts at Land and shares
  * the last two commands with the walking menu. */
 static bool field_commands(FieldGame *game, const FieldControls *key) {
@@ -2086,13 +2100,20 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
   if(p->step == VIEW_STATS || p->step == FIGHTER_STATS || p->step == SET_ORDER ||
      p->step == CONFIRM_ORDER || p->step == SET_SPEED) return battle_settings(game,key);
   p->age++;
+  if(p->step == FIELD_COMMANDS) command_clock(game,p->age);
   if(p->step == VIEW_HAND && p->age <= HAND_REVEAL_TICKS) return true;
   bool moved = b->held != key->direction;
   b->held = key->direction;
   if(key->leave) {
     game->soundCue = CUE_RESCUE;
     switch(p->step) {
-      case FIELD_SETTINGS: *p = (BattlePrompt){.step=FIELD_COMMANDS,.cursor=flying ? 2 : 4}; break;
+      case FIELD_COMMANDS:
+        game->commandClosing = p->age >= COMMAND_PORTRAITS;
+        close_field_menu(game);
+        break;
+      case FIELD_SETTINGS:
+        *p = (BattlePrompt){.step=FIELD_COMMANDS,.cursor=flying ? 2 : 4,.age=COMMAND_CURSOR};
+        break;
       case VIEW_HAND: *p = (BattlePrompt){.step=FIELD_SETTINGS}; break;
       case CONFIRM_SAVE: *p = (BattlePrompt){.step=FIELD_SETTINGS,.cursor=4}; break;
       case CHOOSE_SAVE_SLOT: *p = (BattlePrompt){.step=CONFIRM_SAVE}; break;
@@ -2123,7 +2144,10 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
       game->bag.held = key->direction;
     } else if(action == 2) {
       game->field.animation.pose = game->pose;
-      if(flight_allowed(game) && select_flight(&game->field,&game->objects)) close_field_menu(game);
+      if(flight_allowed(game) && select_flight(&game->field,&game->objects)) {
+        game->flightMenuAge = FLIGHT_MENU_START;
+        close_field_menu(game);
+      }
       else game->soundCue = CUE_DENIED;
     } else {
       close_field_menu(game);
@@ -2272,6 +2296,8 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
+  bool afterCancel = game->commandClosing;
+  game->commandClosing = false;
   game->soundCue = CUE_SILENT;
   game->saveRequest = 0;
   if(game->loadMenu.active) return step_load_menu(game,controls);
@@ -2413,6 +2439,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     if(controls.menu) {
       game->fieldMenu = true;
       *prompt = (BattlePrompt){.step=FIELD_COMMANDS};
+      command_clock(game,0);
       game->battle.held = held;
       game->soundCue = CUE_CONFIRM;
       return true;
@@ -2435,7 +2462,10 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   unsigned map = game->objects.map;
   if(game->mapCycle) {
     game->mapCycle = 1+game->mapCycle%32;
-    if(map < MAP_COUNT && !outdoor_schemes[map])
+    /* The palette is only uploaded at eight-tick boundaries. Closing
+     * the command window occupies the first transfer after Cancel. */
+    if(!game->flightMenuAge && !afterCancel && field_art_frame(game)%8 == 0 &&
+       map < MAP_COUNT && !outdoor_schemes[map])
       animate_earth_water(&game->background,field_art_frame(game));
   }
 
@@ -2444,7 +2474,20 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     select_flight(field, &game->objects);
   }
   if(field->animating) {
-    tick_flight(field, game->tick%2);
+    if(game->flightMenuAge) {
+      game->flightMenuAge++;
+      /* Hold the previous sprite for a frame before PREPARE, then
+       * hold the initial altitude pose before starting its timer. */
+      if(game->flightMenuAge == FLIGHT_MENU_SPRITE-1 ||
+         game->flightMenuAge == FLIGHT_MENU_SPRITE+1) return true;
+    }
+    bool odd = game->flightMenuAge ? !(field_art_frame(game)&1) : game->tick%2;
+    tick_flight(field,odd);
+    if(!field->animating && game->flightMenuAge) {
+      game->flightMenuAge = 0;
+      if(field->player.flying)
+        field->animation.pose = field_pose(POSE_HOVER,field->player.facing,field_art_frame(game)/8%2);
+    }
     game->pose = field->animation.pose;
     if(!field->animating && game->objects.map < MAP_COUNT && !outdoor_schemes[game->objects.map])
       animate_earth_water(&game->background,(field->player.flying || game->mapCycle) ? field_art_frame(game) : 8);

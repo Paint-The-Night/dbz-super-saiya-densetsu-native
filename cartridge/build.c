@@ -433,7 +433,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
     {HEADER, 64, NULL},
     {0x8000, 0x3a0, NULL}, {0x83cd, 0x30b, NULL},
-    {0x88eb, 0xdc, NULL},
+    {0x881d, 0x3a4, NULL},
     {0x8bc1, 0x10, NULL}, {0x8f4b, 0x179, NULL},
     {0x90c4, 0x94, NULL}, {0x9158, sizeof statRows, statRows}, {0x916a, 0x17f, NULL},
     {0x92e9, sizeof portraitRows, portraitRows}, {0x92fb, 0xa0, NULL},

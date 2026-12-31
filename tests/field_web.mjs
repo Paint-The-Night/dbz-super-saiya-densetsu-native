@@ -178,6 +178,29 @@ frame(hover);
 assert.ok(api.field_save(2));
 assert.ok(api.field_load(2));
 frame(hover);
+// Compare the flight command, lift, landing menu and touchdown with
+// the Rev 1 frames used by test_title_rom.c. Slot one is on foot.
+assert.ok(api.field_title());
+step(0,16);
+step(0,2048);
+assert.equal(api.field_selection(),0);
+step(0,16);
+for(let i=0;i<154;i++)step();
+step(0,16);
+const flightFrames = new Map([
+  [1260,'fd4f6b1f91cdfd86cbec572b1c559bef00012b153f67a0b8c489df6bed02653f'],
+  [1306,'6f7090339c6e6c4f665b13e04c5dd1bc163b6e9dd6aefe345b8cb19a1b3e29f4'],
+  [1398,'11efb7ffad31a0f6a393b75337ebfb36bd140b90d343ffc2b760181bbc0c371b'],
+  [1450,'d6b9bf8006c863e7d6bc9cc852639016910c3e97e73659e7b7d4c793e85fc5e6'],
+  [1480,'6a109a27f4f7f75a3d8896f88f5fd63a49d11840a9952c7f46ea0866ecd2af7f'],
+]);
+for(let tick=962;tick<=1480;tick++) {
+  const menu = tick===1202 || tick===1372;
+  const down = tick===1232 || tick===1252;
+  const confirm = tick===1272 || tick===1402;
+  step(down ? 2 : 0, menu ? 2048 : confirm ? 16 : 0);
+  if(flightFrames.has(tick))frame(flightFrames.get(tick));
+}
 storage[0x100] ^= 1;
 assert.equal(api.field_slot(0),2);
 assert.ok(api.field_load(0));

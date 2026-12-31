@@ -1353,12 +1353,23 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const BattlePrompt *p = &b->prompt;
   TextPage page = {0};
+  bool changing = game->flightMenuAge != 0;
   bool flying = game->field.player.flying;
-  unsigned blink = (p->age/8)%2;
+  bool rootMenu = p->step == FIELD_COMMANDS;
+  if(rootMenu && p->age < COMMAND_WINDOW) return true;
+  if(changing || game->commandClosing || (rootMenu && p->age >= COMMAND_PORTRAITS)) {
+    StatusParty party = status_party(b);
+    if(!stats_portrait(screen,&party,0,2,2)) return false;
+    if(party.heroes[1].active && !stats_portrait(screen,&party,1,26,2)) return false;
+  }
+  if(game->commandClosing || (changing && game->field.animation.phase == FINISH)) return true;
+  unsigned blink = rootMenu ? ((p->age-COMMAND_WINDOW+1)/8)%2 : (p->age/8)%2;
   if(!draw_menu_window(&page,flying ? FLY_WINDOW : WALK_WINDOW,0) ||
      !draw_battle_labels(&page,flying ? FLY_LABELS : WALK_LABELS)) return false;
-  if(p->step == FIELD_COMMANDS) {
-    if(!draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,p->cursor,blink)) return false;
+  if(changing) {
+    if(!draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,flying ? 0 : 2,false)) return false;
+  } else if(rootMenu) {
+    if(p->age >= COMMAND_CURSOR && !draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,p->cursor,blink)) return false;
   } else {
     if(!draw_menu_cursor(&page,flying ? FLY_WINDOW : WALK_WINDOW,flying ? 2 : 4,false)) return false;
     bool slots = p->step == CHOOSE_SAVE_SLOT || p->step == SAVE_COMPLETE;
@@ -1519,6 +1530,25 @@ static bool render_arrival(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static void shade_command_map(const FieldGame *game, FieldScreen screen) {
+  /* The field menu subtracts 12 from each five-bit background channel.
+   * The first and last updates occur partway through a scanline pass. */
+  bool commands = game->fieldMenu && game->battle.prompt.step == FIELD_COMMANDS;
+  unsigned commandAge = game->battle.prompt.age;
+  if((commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
+    bool air = game->field.player.flying;
+    unsigned first = commands && commandAge == COMMAND_DIM ? (air ? 80 : 69) : 0;
+    unsigned end = commands ? FIELD_HEIGHT : game->commandClosing ? 40 : (air ? 53 : 43);
+    for(unsigned y = first; y < end; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++)
+        for(unsigned c = 0; c < 3; c++) {
+          unsigned value = screen[y][x][c]>>3;
+          value = value > 12 ? value-12 : 0;
+          screen[y][x][c] = (value<<3)|(value>>2);
+        }
+  }
+}
+
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(game->loadMenu.active) return render_load_menu(game,screen);
   if(game->opening) return render_opening(game, screen);
@@ -1671,17 +1701,19 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     else
       terrain_scanline(&game->terrain.map,&game->background,start,FIELD_WIDTH,&screen[y][0][0]);
   }
+  shade_command_map(game,screen);
   if(game->returnFrame || entering) mosaic_background(screen,16-brightness);
   ActorFrame frame = {0};
   const PlayerMotion *p = &game->field.player;
-  WorldPoint position = game->field.animating ? game->field.animation.sprite : p->position;
+  bool changing = game->field.animating && (!game->flightMenuAge || game->flightMenuAge >= FLIGHT_MENU_SPRITE);
+  WorldPoint position = changing ? game->field.animation.sprite : p->position;
   if(game->event.lift.ascending) position = game->event.lift.sprite;
   int lift = game->look.playerKind == 1 ? 8 : 12;
   bool cruising = p->flying && !game->field.animating && !game->event.active && !game->returnFrame;
   bool battleReturn = game->returnFrame && !game->returnFromSave;
   unsigned animationTick = game->tick + (entering ? arrival->tick : 0);
   unsigned artTick = field_art_frame(game)+(entering ? arrival->tick : 0);
-  if(!game->field.animating && p->flying) {
+  if(!changing && p->flying) {
     unsigned clock = game->event.active ? game->tick : artTick;
     lift = 36 - clock/8%2 - battleReturn;
   }
@@ -1718,9 +1750,9 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   }
   bool flightCard = game->event.active && game->event.cursor.event == 72;
   bool shadow = flight_shadow_visible(p->stopped,game->event.active ? animationTick : artTick,flightCard);
-  if(game->field.animating || (p->flying && shadow)) {
+  if(changing || (p->flying && shadow)) {
     int y = p->position.y-camera.y;
-    if(!game->field.animating) {
+    if(!changing) {
       BattleSurface surface = battle_surface(&game->terrain.map,p->position);
       y += flight_shadow_offset(surface);
       if(battleReturn) y++;
@@ -1761,7 +1793,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   }
   if(game->battle.prompt.step == VIEW_STATS || game->battle.prompt.step == FIGHTER_STATS)
     return render_stats(game,screen);
-  if(game->fieldMenu) return render_field_commands(game,screen);
+  if(game->fieldMenu || game->flightMenuAge || game->commandClosing) return render_field_commands(game,screen);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(game->talk.visible) {
     if(game->talk.prompt == RESCUE_CARD) {

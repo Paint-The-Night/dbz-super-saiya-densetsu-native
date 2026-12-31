@@ -17,7 +17,87 @@ itemCount = $01b2
 partySize = $01bb
 
 .segment "FIELD_MENU"
-.org $0188eb
+.org $01881d
+fieldUpdate:
+    rep #$10
+    lda $0d75
+    bmi @busy
+    lda $073b
+    bpl @check
+    jsl $01dbdc
+    jsl $01edfa
+    lda $071b
+    bmi @message
+    lda $0d67
+    bpl @refresh
+@busy:
+    rtl
+@check:
+    lda $071b
+    bpl @commands
+@message:
+    jsl $01cbe0
+    rtl
+@commands:
+    lda $0d67
+    bpl @refresh
+    jsl handleMenu
+    rtl
+@refresh:
+    jsl $01a48f
+    rtl
+
+; While the player changes altitude the cursor stays in place.
+handleMenu:
+    lda layout
+    cmp #17
+    bne :+
+    sta state
+:   lda $01bc
+    and #2
+    bne @buttons
+    lda layout
+    cmp #22
+    beq @buttons
+    cmp #21
+    bne @checkBattle
+    lda step
+    cmp #3
+    beq @buttons
+    bra @cursor
+@checkBattle:
+    cmp #16
+    bne @cursor
+    lda $01ae
+    bpl @cursor
+    lda $01d6
+    and #$40
+    bne @cursor
+    lda $071b
+    bpl @buttons
+@cursor:
+    jsl $01b7c4
+    jsl $01b878
+@buttons:
+    lda state
+    bne @action
+    lda $47
+    bmi @sound
+    lda $48
+    bpl @wait
+@sound:
+    jsl inputSound
+@action:
+    lda layout
+    jsr .loword(dispatch)
+    .addr fieldChoice,takeOff,cardGrid,close,$8f4b,land,$903f,$90c4
+    .addr $939b,$96ad,$96cd,$9709,$970e,$970f,$973c,$973c
+    .addr $973d,$9784,$9851,$9870,$988c,$991e,$a1af,$a1b4
+    .addr $a2a9,$a2ae,$a2e9,$a2f7,$a32a,$a3bb
+@wait:
+    rtl
+.assert * = $0188eb, error, "menu dispatch length"
+
 inputSound:
     lda $47
     bmi confirm
@@ -134,6 +214,241 @@ available:
 :   clc
     rtl
 .assert * = $0189c7, error, "field menu size changed"
+
+
+; See animate_flight in engine/flight.c. During takeoff the first
+; nine pixels use the walking pose, followed by the hovering pose.
+takeOff:
+    lda step
+    jsr .loword(dispatch)
+    .addr prepareLift,pauseLift,firstLift,pauseLift,secondLift,pauseLift,hover
+prepareLift:
+    lda #$e0
+    sta $2132
+    lda #$82
+    sta $01bc
+    rep #$20
+    lda $01a4
+    sta $0d5c
+    sec
+    sbc #24
+    sta $5b
+    lda $01a2
+    sta $0d5a
+    sep #$20
+    inc step
+    inc $0d8a
+    lda $0d8a
+    cmp #16
+    bcc :+
+    lda #15
+    sta $0d8a
+:   rtl
+hoverPose:
+    lda #0
+    xba
+    lda $0d59
+    asl
+    clc
+    adc $0d59
+    tax
+    lda $0183bd,x
+    sta $01e3
+    rtl
+pauseLift:
+    lda #16
+waitAltitude:
+    sta $10
+    inc $59
+    lda $59
+    cmp $10
+    bcc :+
+    inc step
+    stz $59
+:   rtl
+firstLift:
+    rep #$20
+    lda $5b
+    clc
+    adc #16
+    sta $00
+    dec $0d5c
+    lda $0d5c
+    cmp $00
+    sep #$20
+    bcs :+
+    jsl hoverPose
+    inc step
+    inc step
+:   rtl
+secondLift:
+    lda $4f
+    lsr
+    bcc @moving
+    rep #$20
+    dec $0d5c
+    dec $0d5c
+    lda $0d5c
+    cmp $5b
+    bcs @moving
+    stz $5b
+    sep #$20
+    inc step
+@moving:
+    sep #$20
+    rtl
+hover:
+    lda #$a1
+    sta $01bc
+    lda #2
+    sta $0d55
+    sta $0d57
+    stz $0d5e
+    lda #13
+    jsl $0485b6
+    jmp .loword(close)
+
+; The support card grid has eight rows per column.
+cardGrid:
+    lda step
+    jsr .loword(dispatch)
+    .addr openCards,selectCard,cardAction,$8d05,$8d0e,$8e17
+    .addr $8e42,$8eb0,$8ec7,$8f10,$8f16
+openCards:
+    inc step
+    lda #1
+    sta state
+    stz choice
+cardWait:
+    rtl
+selectCard:
+    jsl inputSound
+    lda $47
+    bpl @cancel
+    lda $07af
+    bpl @confirm
+    jsl canChoose
+    bcc cardWait
+@confirm:
+    jsl $01ba01
+    lda #4
+    jsl pushGroup
+    inc step
+    stz state
+    rtl
+@cancel:
+    lda $48
+    bpl @move
+    lda $07af
+    bmi @done
+    jsl $018f71
+    stz $0d63
+    stz $0d00
+    jsl $01be5c
+@done:
+    rtl
+@move:
+    and #$0c
+    beq cardCursor
+    lda choice
+    sta $0c3f
+    lda #7
+    sta $00
+    jsl $009c67
+    lda #0
+    xba
+    lda $0d63
+    asl
+    asl
+    asl
+    clc
+    adc choice
+    asl
+    tax
+    phx
+    jsl $01c5ac
+    plx
+    txa
+    sta $04
+    pha
+    lda #0
+    xba
+    pla
+    tay
+    lda $0100,y
+    sta $0d7c
+    stz $0724
+    stz $0733
+    sta $0d01
+    jsl $018ee0
+    lda #$90
+    sta $0d75
+    lda a:$61
+    bne @battle
+    ldy #$0e80
+    bra @position
+@battle:
+    ldy #$1000
+@position:
+    sty $0d7a
+    ldy #$228
+    sty $10
+    sty $22
+    lda #45
+    sta $00
+    jsl $009cd8
+    jsl $01cacb
+    rtl
+cardCursor:
+    lda a:$61
+    beq :+
+    lda #$99
+    bra :++
+:   lda #$92
+:   sta $0d00
+    stz $0d04
+    ldy #$b030
+    sty $0d02
+    rtl
+    .byte 8,16,24
+canChoose:
+    lda $0d7c
+    cmp #23
+    beq @no
+    cmp #24
+    beq @no
+    cmp #26
+    beq @no
+    cmp #22
+    beq @no
+    cmp #33
+    bcc @yes
+    cmp #40
+    bcc @no
+@yes:
+    sec
+    rtl
+@no:
+    clc
+    rtl
+cardAction:
+    jsl $01a456
+    lda $47
+    bmi :+
+    jmp $8c8b
+:   jsl $01ba01
+    lda choice
+    beq $018bd1
+    jsl $018bc1
+    lda $0101,x
+    and #4
+    bne $018c01
+    lda #6
+    sta step
+    lda #7
+    jsl pushGroup
+    rtl
+.assert * = $018bc1, error, "card selection length"
 
 .segment "WINDOWS"
 .org $01b55a
@@ -619,7 +934,7 @@ slow:
 fast:
     lda #2
 animate:
-    jmp $8a24
+    jmp .loword(waitAltitude)
 startLanding:
     lda #$e0
     sta $2132
@@ -636,7 +951,7 @@ startLanding:
     sta $0d5a
     sep #$20
     .a8
-    jsl $018a0e
+    jsl hoverPose
     inc $01e3
     inc $01e3
     inc step

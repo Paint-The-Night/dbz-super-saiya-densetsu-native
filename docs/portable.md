@@ -38,9 +38,10 @@ also accepts Back to return to the title and Menu to jump to the slot list.
 The choice and the list share one snapshot of the battery.
 
 With DBZ_TEST_ROM configured, the title_equivalence test compares all
-256 by 240 pixels on 798 consecutive frames per route against the emulated
-cartridge. One save starts on foot near Kame House. Two start in flight
-over the ocean, one at normal speed and one with boost.
+256 by 240 pixels against the emulated cartridge on four routes.
+Three movement routes run for 798 consecutive frames each. One starts
+on foot near Kame House. Two start in flight over the ocean, one at
+normal speed and one with boost.
 It seeds slot three, skips Nimbus, presses Start at the title and moves
 the arrow to Continue. The comparison starts at the tile map upload,
 wraps from the first slot to the third, opens the party grid and moves
@@ -49,6 +50,11 @@ return to the map, the idle animation and travel in all four directions.
 The C player also quick-saves and reloads during the first right turn
 while the cartridge continues uninterrupted. Movement appears two video
 frames after input, one for the position update and one for display.
+
+The fourth route checks 1,079 consecutive frames. The party resumes on
+foot, chooses Fly from the command window, hovers, chooses Land, then
+opens the menu again and cancels. The offline browser test checks five
+of these frames independently using the first save slot.
 
 `src/field_opening.c` animates separate logo layers,
 projects Raditz with interpolated scale and rotation, and draws messages
@@ -3305,6 +3311,18 @@ M opens the field menu. $01:8908 selects among Talk, Search, Fly,
 Cards and Menu on foot. Flying uses Land, Cards and Menu. The two
 interaction commands use separate character and scenery queries.
 The Z shortcut still checks both and handles building entry.
+
+On the Continue route, the map clock runs at half speed for 18 ticks
+as the menu opens. The background darkens by 12 levels per five-bit
+channel. The window appears at tick 21, the two party portraits at
+tick 22 and the cursor at tick 28. The water palette stays fixed
+during the selection and altitude change. The portraits disappear
+one frame after the command window. F bypasses the menu directly.
+
+The first and last frames of the shade effect use scanlines measured
+on the Kame House route. The renderer does not simulate CPU timing
+within a frame. Cancelling four frames later in a separate trace
+cleared the shade at scanline 53 instead of 40.
 
 $01:8F4B dispatches the five settings. The first choice displays the
 current hand without drawing from the deck. $01:904B draws five backs
