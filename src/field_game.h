@@ -217,15 +217,18 @@ typedef enum { LIST_READY, DROP_CARD, KEEP_CARD, DISMISS_WARNING, CLOSE_ACTION, 
 
 enum {
   POD_WINDOW = 170, POD_OPENING = 180, POD_NEXT_PAGE = 5, POD_NEW_MESSAGE = 13,
-  POD_BLINK_PHASE = 3, POD_BLINK_PERIOD = 8, POD_EXIT_FRAMES = 149
+  CHAPTER_BLINK_PHASE = 3, CHAPTER_BLINK_PERIOD = 8, POD_EXIT_FRAMES = 149,
+  SNAKE_WINDOW = 71, SNAKE_OPENING = 79, SNAKE_NEW_MESSAGE = 11, SNAKE_DEPART = 43
 };
 typedef struct {
   unsigned motion, pageAge, printStart, ready;
+  int flightX;
+  unsigned fadeStart;
   size_t offset;
   bool clearEarly;
   TextPage previous;
   Portrait speaker;
-} PodScene;
+} ChapterPlayback;
 
 typedef struct {
   FieldEvent event;
@@ -337,7 +340,7 @@ typedef struct {
   Facing returnHeld;
   struct {
     bool active, narrating;
-    PodScene pods;
+    ChapterPlayback playback;
     unsigned index, line, directScene;
     Portrait kami, popo;
   } chapter;

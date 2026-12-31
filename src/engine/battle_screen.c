@@ -961,6 +961,25 @@ const uint16_t road_colors[2][8] = {
   {0,0x3bff,0x177f,0x06ff,0,0x7f7f,0,0}
 };
 
+/* Each road row repeats one tile. The clouds repeat a four-tile
+ * pattern, with the mirrored pair on the left of the bottom row. */
+SnakeTile snake_way_tile(SnakeLayer layer, unsigned row, unsigned col) {
+  static const SnakeTile path[ROAD_ROWS] = {
+    {1,0,false}, {2,0,false}, {3,1,false}, {4,1,false}
+  };
+  static const SnakeTile clouds[CLOUD_ROWS][4] = {
+    {{5,0,false},{5,0,true}, {5,0,false},{5,0,true}},
+    {{6,0,false},{7,0,false},{6,0,false},{7,0,false}},
+    {{9,0,true}, {8,0,true}, {8,0,false},{9,0,false}}
+  };
+  if(layer == SNAKE_ROAD) {
+    if(row >= ROAD_ROW && row < ROAD_ROW+ROAD_ROWS) return path[row-ROAD_ROW];
+    return (SnakeTile){10,0,false};
+  }
+  if(row >= CLOUD_ROW && row < CLOUD_ROW+CLOUD_ROWS) return clouds[row-CLOUD_ROW][col%4];
+  return (SnakeTile){0,1,false};
+}
+
 bool load_snake_way(uint8_t road[11][8][8], uint8_t goku[17][8][8]) {
   return road && goku && load_strips(road, 11, 4, snake_way, 2) &&
          read_sprite_block(GOKU_FLIGHT,goku,17) == 17;

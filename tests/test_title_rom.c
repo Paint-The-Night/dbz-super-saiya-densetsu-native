@@ -755,9 +755,14 @@ static void prepare_rescue(FieldGame *game, bool rescued) {
   game->inventory.cards[1] = (SupportCard){KI_10_CARD,support_attributes[KI_10_CARD]};
 }
 
-/* Request scene 2 on the loaded field. Hold the first prompt through a
- * full wrap of the slower stars, then read the other seven pages. */
-static void compare_pods(const uint8_t *rom, size_t size) {
+typedef struct {
+  unsigned scene, chapter, script, nextScript;
+  unsigned fadeStart, firstPrompt, firstPress, pageTime, lastPress, lastFrame;
+} FlightTrace;
+
+/* Request a flying scene on the loaded field, then compare every frame
+ * from the start of the fade to the handoff to the next narration. */
+static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
   static FieldGame game;
   static FieldScreen screen;
   Battery battery = {0};
@@ -766,35 +771,34 @@ static void compare_pods(const uint8_t *rom, size_t size) {
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
-  enum { FADE_START = 1414, FIRST_PROMPT = 1618, FIRST_PRESS = FIRST_PROMPT+1024+159, PAGE_TIME = 160 };
-  unsigned lastPress = FIRST_PRESS+7*PAGE_TIME;
-  for(unsigned frame = 0; frame <= lastPress+148; frame++) {
+  for(unsigned frame = 0; frame <= trace.lastFrame; frame++) {
     if(frame == 1200) {
-      snes->ram[0x121f] = 2;
+      snes->ram[0x121f] = trace.scene;
       snes->ram[0x24] = 7;
       snes->ram[0x716] = 0xa1;
       snes->ram[0x25] = 3;
     }
     unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
-    bool advance = frame >= FIRST_PRESS && (frame-FIRST_PRESS)%PAGE_TIME == 0;
-    if(advance || (frame > 1300 && frame < 1580 && frame%20 == 0)) buttons = 1u<<PAD_A;
+    bool advance = frame >= trace.firstPress && frame <= trace.lastPress &&
+                   (frame-trace.firstPress)%trace.pageTime == 0;
+    if(advance || (frame > 1300 && frame < trace.fadeStart && frame%20 == 0)) buttons = 1u<<PAD_A;
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
     int16_t samples[1068];
     snes_setSamples(snes,samples,533);
-    if(frame < FADE_START) continue;
-    if(frame == FADE_START) {
+    if(frame < trace.fadeStart) continue;
+    if(frame == trace.fadeStart) {
       game.event.active = game.chapter.active = game.chapter.narrating = true;
-      game.chapter.index = 1;
+      game.chapter.index = trace.chapter;
     }
     CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=advance}));
-    CHECK(game.talk.visible == (frame < lastPress) && game.talk.cursor.script == 87);
-    if(frame >= FIRST_PROMPT) CHECK(snes->ram[0x72c] == 87);
+    CHECK(game.talk.visible == (frame < trace.lastPress) && game.talk.cursor.script == trace.script);
+    if(frame >= trace.firstPrompt) CHECK(snes->ram[0x72c] == trace.script);
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
   }
   CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
-  CHECK(game.talk.visible && game.talk.cursor.script == 114);
+  CHECK(game.talk.visible && game.talk.cursor.script == trace.nextScript);
   snes_free(snes);
 }
 
@@ -1231,8 +1235,27 @@ int main(int argc, char **argv) {
   CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3 && !strcmp(argv[2],"--snake-way")) {
+    /* A long pause lets Goku drift farther left and shortens his exit. */
+    FlightTrace flight = {
+      .scene=20, .chapter=5, .script=88, .nextScript=118, .fadeStart=1398, .firstPrompt=1537,
+      .firstPress=1700, .pageTime=200, .lastPress=1900, .lastFrame=2050
+    };
+    compare_flight(rom,size,flight);
+    flight.firstPress += 3000;
+    flight.lastPress += 3000;
+    flight.lastFrame = 5038;
+    compare_flight(rom,size,flight);
+    free(rom);
+    puts("Matched Snake Way with both short and extended dialogue pauses.");
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--pods")) {
-    compare_pods(rom,size);
+    /* Hold the first prompt through a full wrap of the slower stars. */
+    compare_flight(rom,size,(FlightTrace){
+      .scene=2, .chapter=1, .script=87, .nextScript=114, .fadeStart=1414, .firstPrompt=1618,
+      .firstPress=2801, .pageTime=160, .lastPress=3921, .lastFrame=4069
+    });
     free(rom);
     puts("Matched both Saiyan pods from fade-in through all eight pages and departure.");
     return 0;

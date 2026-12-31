@@ -252,21 +252,21 @@ static bool show_page(FieldGame *game) {
 
 static bool layout_page(FieldGame *game) {
   ConversationView *talk = &game->talk;
-  if(game->chapter.active && talk->cursor.script == 87) {
-    PodScene *pods = &game->chapter.pods;
-    pods->offset = talk->offset;
+  if(game->chapter.active && (talk->cursor.script == 87 || talk->cursor.script == 88)) {
+    ChapterPlayback *play = &game->chapter.playback;
+    play->offset = talk->offset;
     TextMessage message = talk->message;
-    if(pods->offset >= message.source.size) return false;
-    message.source.data += pods->offset;
-    message.source.size -= pods->offset;
+    if(play->offset >= message.source.size) return false;
+    message.source.data += play->offset;
+    message.source.size -= play->offset;
     TextPage page = {0};
     unsigned duration = print_text_speed(&page,message,talk->inserts,UINT32_MAX,UINT32_MAX,game->messageSpeed);
     if(!duration) return false;
-    /* The portrait upload costs one motion tick. Wait for the next
-     * eight-frame prompt update after printing the last character. */
-    pods->ready = pods->printStart+duration;
-    unsigned finished = pods->motion+pods->ready-1;
-    pods->ready += (POD_BLINK_PHASE-finished)%POD_BLINK_PERIOD;
+    /* Only the pod scene pauses for a portrait upload. Both scenes
+     * wait for the next cursor update after the last character. */
+    play->ready = play->printStart+duration;
+    unsigned finished = play->motion+play->ready-(talk->cursor.script == 87);
+    play->ready += (CHAPTER_BLINK_PHASE-finished)%CHAPTER_BLINK_PERIOD;
   }
   TextStatus status = layout_text(&talk->page, talk->message, &talk->offset, talk->inserts);
   if(status == TEXT_INVALID) return false;
@@ -460,7 +460,8 @@ static bool advance_chapter(FieldGame *game) {
   if(scene == 18 && script == 173 && (game->flags[0]&1)) script = 174;
   if(scene == 18 && script == 176 && !(game->flags[0]&128)) script = 0;
   if(script) {
-    if(scene == 2) game->chapter.pods = (PodScene){.printStart=POD_OPENING};
+    if(scene == 2) game->chapter.playback = (ChapterPlayback){.printStart=POD_OPENING};
+    if(scene == 20) game->chapter.playback = (ChapterPlayback){.printStart=SNAKE_OPENING,.flightX=320};
     if(scene == 18) {
       game->tick = 0;
       if(script == 176 && !load_enemy_art(&game->battle.art[0], F_VEGETA80)) return false;
@@ -3427,6 +3428,60 @@ static bool step_namek_aid(FieldGame *game, FieldControls key) {
   return true;
 }
 
+/* $04:D489 drives Goku's flight. The arrival counter is eight bits.
+ * Each time it wraps the first 32 ticks suppress the rocking motion,
+ * so the next cycle starts four pixels farther left. */
+static void move_on_snake_way(ChapterPlayback *play, bool leaving) {
+  unsigned tick = ++play->motion;
+  if(tick <= 70) {
+    play->flightX -= 3;
+  } else if(leaving && play->pageAge > SNAKE_DEPART) {
+    play->flightX -= 4;
+    /* The fade follows the crossing, so a long read shortens the exit. */
+    if(play->flightX < 0 && !play->fadeStart) play->fadeStart = play->pageAge+35;
+  } else if((leaving && play->pageAge >= 12) || (tick-71)%256 >= 32) {
+    unsigned phase = (tick-11)%64;
+    if(phase%8 == 0) play->flightX += phase < 32 ? 1 : -1;
+  }
+}
+
+/* A portrait transfer pauses the pods for one frame. Snake Way uses
+ * a narration window and never pauses the two backgrounds. */
+static bool step_flying_scene(FieldGame *game, bool confirm) {
+  ChapterPlayback *play = &game->chapter.playback;
+  ConversationView *talk = &game->talk;
+  bool pods = talk->cursor.script == 87;
+  if(!talk->visible) {
+    if(confirm) return false;
+    if(pods && play->pageAge+1 >= POD_EXIT_FRAMES) return false;
+    if(!pods && play->fadeStart && play->pageAge+1 >= play->fadeStart+46) return false;
+    play->pageAge++;
+    if(pods) play->motion++;
+    else move_on_snake_way(play,true);
+    return true;
+  }
+  if(confirm && play->pageAge < play->ready) {
+    /* A tap reveals the rest of this page. A second tap advances. */
+    unsigned remaining = play->ready-play->pageAge;
+    if(pods) play->motion += remaining-(play->pageAge+2 < play->printStart);
+    else {
+      for(unsigned i = 0; i < remaining; i++) move_on_snake_way(play,false);
+    }
+    play->pageAge = play->ready;
+    return true;
+  }
+  if(confirm) {
+    play->previous = talk->page;
+    play->speaker = talk->face;
+    play->printStart = !pods ? SNAKE_NEW_MESSAGE : talk->more ? POD_NEXT_PAGE : POD_NEW_MESSAGE;
+    play->pageAge = 0;
+    play->clearEarly = !talk->more || play->motion%CHAPTER_BLINK_PERIOD == 0;
+  } else play->pageAge++;
+  if(!pods) move_on_snake_way(play,false);
+  else if(play->pageAge+2 != play->printStart) play->motion++;
+  return false;
+}
+
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
@@ -3583,33 +3638,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     game->event.intro.active = false;
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
-  /* After the last line the pods leave before narration resumes. */
-  if(game->chapter.active && game->talk.cursor.script == 87 && !game->talk.visible &&
-     !controls.interact && game->chapter.pods.pageAge+1 < POD_EXIT_FRAMES) {
-    game->chapter.pods.pageAge++;
-    game->chapter.pods.motion++;
-    return true;
-  }
-  if(game->chapter.active && game->talk.cursor.script == 87 && game->talk.visible) {
-    PodScene *pods = &game->chapter.pods;
-    ConversationView *talk = &game->talk;
-    if(controls.interact && pods->pageAge < pods->ready) {
-      /* A tap reveals the rest of this page. A second tap advances. */
-      pods->motion += pods->ready-pods->pageAge-(pods->pageAge+2 < pods->printStart);
-      pods->pageAge = pods->ready;
-      return true;
-    }
-    if(controls.interact) {
-      pods->previous = talk->page;
-      pods->speaker = talk->face;
-      pods->printStart = talk->more ? POD_NEXT_PAGE : POD_NEW_MESSAGE;
-      pods->pageAge = 0;
-      /* New messages clear the old text before loading the next face.
-       * Within a message the same happens if the cursor update is due. */
-      pods->clearEarly = !talk->more || pods->motion%POD_BLINK_PERIOD == 0;
-    } else pods->pageAge++;
-    if(pods->pageAge+2 != pods->printStart) pods->motion++;
-  }
+  if(game->chapter.active && (game->talk.cursor.script == 87 || game->talk.cursor.script == 88) &&
+     step_flying_scene(game,controls.interact)) return true;
   /* The first match samples the current stream at $02:D8A5 while
    * the arena loads. No frame waits occur during those transfers. */
   unsigned entry = game->event.trainingEntryFrame;

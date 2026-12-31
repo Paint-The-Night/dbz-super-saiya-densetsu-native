@@ -340,6 +340,43 @@ static bool pack_capsule(Section *out) {
   return out[0].length && out[1].length && out[2].length && out[5].length;
 }
 
+static unsigned snake_tile_word(SnakeTile tile) {
+  return tile.tile | (tile.palette << 10) | (tile.mirror ? 0x4000 : 0);
+}
+
+/* $04:8351 fills each background, then applies row runs on the path
+ * and one rectangular block of individual cells on the cloud layer. */
+static Section pack_snake_layout(void) {
+  enum { COLUMNS = 32, HEADER = 6, END_MARKER = 2 };
+  static uint8_t data[2*(HEADER+END_MARKER)+6*ROAD_ROWS+3+2*COLUMNS*CLOUD_ROWS];
+  uint8_t *p = data;
+  for(unsigned layer = SNAKE_ROAD; layer <= SNAKE_CLOUDS; layer++) {
+    word(p,0);
+    word(p+2,0x0088); /* repeat 2,048 cells */
+    word(p+4,snake_tile_word(snake_way_tile(layer,0,0)));
+    p += HEADER;
+    if(layer == SNAKE_ROAD) {
+      for(unsigned row = ROAD_ROW; row < ROAD_ROW+ROAD_ROWS; row++) {
+        word(p,2*COLUMNS*row);
+        p[2] = 0x80;
+        p[3] = COLUMNS;
+        word(p+4,snake_tile_word(snake_way_tile(layer,row,0)));
+        p += 6;
+      }
+    } else {
+      word(p,2*COLUMNS*CLOUD_ROW);
+      p[2] = COLUMNS*CLOUD_ROWS;
+      p += 3;
+      for(unsigned row = CLOUD_ROW; row < CLOUD_ROW+CLOUD_ROWS; row++)
+        for(unsigned col = 0; col < COLUMNS; col++, p += 2)
+          word(p,snake_tile_word(snake_way_tile(layer,row,col)));
+    }
+    word(p,0xffff);
+    p += END_MARKER;
+  }
+  return (Section){0x26754,sizeof data,data};
+}
+
 bool pack_story(Section out[STORY_SECTIONS]) {
   static uint8_t program[END-DIRECTORY], powers[3*PICCOLO_POWER_ROWS], rewards[2*GRAVITY_ROWS];
   static uint8_t loss[32], masks[2][2*STORY_FADE_FRAMES];
@@ -380,6 +417,7 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   for(unsigned i = 0; i < 2; i++)
     for(unsigned j = 0; j < 8; j++) word(colors[i]+2*j, road_colors[i][j]);
   out[8] = (Section){0x9e9c9, sizeof colors, &colors[0][0]};
+  out[77] = pack_snake_layout();
   return pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }

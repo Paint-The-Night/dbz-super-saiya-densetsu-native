@@ -395,6 +395,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $04:DA58–DE9E | 025A58–025E9E | 1,095 | Flight tile layouts |
+| $04:E754–E83E | 026754–02683E | 235 | Snake Way road and cloud layouts |
 | $05:8403–849E | 028403–02849E | 156 | reactions.s, round announcements, group continuation and Vegeta’s first strike |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
 | $05:850F–855F | 02850F–02855F | 81 | reactions.s, stage Gohan and announce the transformation |

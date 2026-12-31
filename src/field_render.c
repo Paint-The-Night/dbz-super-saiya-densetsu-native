@@ -752,49 +752,77 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
-static bool paint_snake_way(const FieldGame *game, FieldScreen screen, ActorFrame *frame) {
-  SpriteTile road[11], goku[17];
-  if(!load_snake_way(road, goku)) return false;
-  ConversationView border = {0};
-  if(!draw_window(&border.page, 3, 3, 26, 17, true)) return false;
-  for(unsigned y = 0; y < FIELD_HEIGHT; y++)
-    for(unsigned x = 0; x < FIELD_WIDTH; x++)
-      color_pixel(screen[y][x], 4 | (6<<5) | (10<<10));
-  paint_page(game, screen, &border);
-
-  /* The path moves twice as fast as the clouds. */
-  unsigned tick = game->tick;
-  for(unsigned y = 30; y < 154; y++) {
-    unsigned row = (y-20)/8, line = (y-20)%8;
-    for(unsigned x = 29; x < 227; x++) {
-      unsigned color = road_colors[1][5];
-      if(row >= 9 && row <= 12) {
-        unsigned ink = road[row-8][line][(x-2*tick)&7];
-        /* In this scene each opaque road shade is dimmed by 12 per channel. */
-        if(ink) color = road_colors[0][(row >= 11 ? 4 : 0)+ink] - 12*(1+32+1024);
-      } else if(row >= 14) {
-        static const unsigned clouds[3][4] = {{5,5,5,5},{6,7,6,7},{9,8,8,9}};
-        unsigned col = ((x-tick)/8)%4, px = (x-tick)%8;
-        if((row == 14 && col%2) || (row == 16 && col < 2)) px = 7-px;
-        unsigned ink = road[clouds[row-14][col]][line][px];
-        if(ink) color = road_colors[1][ink];
-      }
-      color_pixel(screen[y][x], color);
-    }
-  }
-  unsigned left = 100+(tick/16)%2, top = 58-(tick/8)%2;
+static void draw_flying_goku(const FieldGame *game, FieldScreen screen, SpriteTile goku[17]) {
+  unsigned tick = game->chapter.playback.motion;
+  int left = game->chapter.playback.flightX-7;
+  if(left >= 227 || left+64 <= 29) return;
+  unsigned top = (tick-11)%64 < 16 ? 59 : 58;
   for(unsigned tile = 0; tile < 17; tile++) {
-    unsigned dx = tile < 2 ? 1-tile : 7-(tile-2)%8;
+    int dx = tile < 2 ? 1-tile : 7-(tile-2)%8;
     unsigned dy = tile < 2 ? 0 : 1+(tile-2)/8;
     for(unsigned y = 0; y < 8; y++)
       for(unsigned x = 0; x < 8; x++) {
         unsigned ink = goku[tile][y][7-x];
-        if(ink) color_pixel(screen[top+8*dy+y][left+8*dx+x], fighter_colors[COLORS_GOKU][ink]);
+        int col = left+8*dx+(int)x;
+        if(ink && col >= 29 && col < 227)
+          color_pixel(screen[top+8*dy+y][col], fighter_colors[COLORS_GOKU][ink]);
       }
   }
+  ActorFrame frame = {0};
   static const SpritePart halves[] = {{0,0,63,9},{8,0,63,73}};
   const ActorPose halo = {halves,2,false};
-  draw_pose(frame, &halo, left-1, top-14, 0, true, FIELD_HEIGHT, false);
+  draw_pose(&frame, &halo, left-1, 45, 0, true, FIELD_HEIGHT, false);
+  paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
+}
+
+static bool paint_snake_way(const FieldGame *game, FieldScreen screen) {
+  SpriteTile road[11], goku[17];
+  if(!load_snake_way(road, goku)) return false;
+  TextPage border = {0};
+  if(!draw_window(&border, 3, 3, 26, 17, true)) return false;
+  const unsigned backdrop = 4 | (6<<5) | (10<<10);
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    for(unsigned x = 0; x < FIELD_WIDTH; x++)
+      color_pixel(screen[y][x], backdrop);
+  /* The path moves twice as fast as the clouds. */
+  unsigned tick = game->chapter.playback.motion;
+  for(unsigned y = 29; y < 155; y++) {
+    unsigned row = (y-20)/8, line = (y-20)%8;
+    for(unsigned x = 24; x < 232; x++) {
+      unsigned color = 0;
+      for(unsigned layer = SNAKE_ROAD; layer <= SNAKE_CLOUDS; layer++) {
+        unsigned u = x - (layer == SNAKE_ROAD ? 2*tick : tick);
+        SnakeTile cell = snake_way_tile(layer,row,u/8);
+        unsigned ink = road[cell.tile][line][cell.mirror ? 7-u%8 : u%8];
+        if(ink) {
+          color = road_colors[layer][4*cell.palette+ink];
+          break;
+        }
+      }
+      color_pixel(screen[y][x], color);
+    }
+  }
+  draw_flying_goku(game,screen,goku);
+
+  /* The opening has stepped corners. It masks both the halo and the
+   * scenery, including the shadow in the lower right of the frame. */
+  for(unsigned y = 24; y < 160; y++) {
+    uint8_t pixels[FIELD_WIDTH];
+    draw_text_row(pixels, &game->font, &border, y);
+    static const unsigned upper[3][2] = {{32,224},{31,224},{30,226}};
+    static const unsigned lower[3][2] = {{31,225},{32,224},{32,224}};
+    unsigned left = 29, right = 227;
+    if(y < 29 || y >= 155) left = right = 128;
+    else if(y < 32 || y >= 152) {
+      const unsigned *edge = y < 32 ? upper[y-29] : lower[y-152];
+      left = edge[0];
+      right = edge[1];
+    }
+    for(unsigned x = 0; x < FIELD_WIDTH; x++) {
+      if(x >= left && x < right) continue;
+      color_pixel(screen[y][x], pixels[x] ? text_colors[2][pixels[x]] : backdrop);
+    }
+  }
   return true;
 }
 
@@ -841,8 +869,8 @@ static bool paint_pods(const FieldGame *game, FieldScreen screen) {
   };
   const ActorPose pod = {tiles,4,false};
   ActorFrame frame = {0};
-  const PodScene *pods = &game->chapter.pods;
-  unsigned motion = pods->motion, age = pods->pageAge;
+  const ChapterPlayback *play = &game->chapter.playback;
+  unsigned motion = play->motion, age = play->pageAge;
   bool leaving = !game->talk.visible;
   enum { CLOSE_WINDOW = 10, DEPART = 76, FADE = 103, BLACK = FADE+28 };
   if(leaving && age >= BLACK) return true;
@@ -870,44 +898,53 @@ static bool paint_pods(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   dim_screen(screen,motion);
-  if(motion < POD_WINDOW) return true;
+  return true;
+}
 
+static bool paint_flying_dialogue(const FieldGame *game, FieldScreen screen) {
+  const ChapterPlayback *play = &game->chapter.playback;
+  unsigned age = play->pageAge, motion = play->motion;
+  bool pods = game->talk.cursor.script == 87;
+  bool leaving = !game->talk.visible;
+  unsigned layout = pods ? 0 : 1;
+  if(motion < (pods ? POD_WINDOW : SNAKE_WINDOW) || (leaving && pods && age >= 10))
+    return true;
   ConversationView view = game->talk;
   TextPage *page = &view.page;
-  unsigned first = pods->printStart;
-  unsigned blink = motion-POD_BLINK_PHASE;
+  unsigned first = play->printStart;
+  unsigned blink = motion-CHAPTER_BLINK_PHASE;
   bool upload = false, arrow = false;
-  if(age < first && first != POD_OPENING) {
-    if(leaving || age+1 < first) view.face = pods->speaker;
-    if(pods->clearEarly && age >= 2) {
-      *page = (TextPage){.portrait=true};
-      if(!draw_menu_layout(page,0,0)) return false;
+  if(leaving || (age < first && first != POD_OPENING && first != SNAKE_OPENING)) {
+    if(leaving || age+1 < first) view.face = play->speaker;
+    if(play->clearEarly && age >= 2) {
+      *page = (TextPage){.portrait=pods};
+      if(!draw_menu_layout(page,layout,0)) return false;
       upload = age == 2;
     } else {
-      *page = pods->previous;
+      *page = play->previous;
       arrow = true;
     }
   } else {
     *page = (TextPage){0};
-    if(!draw_menu_layout(page,0,0)) return false;
+    if(!draw_menu_layout(page,layout,0)) return false;
     if(age >= first) {
-      size_t offset = pods->offset;
+      size_t offset = play->offset;
       view.message.source.data += offset;
       view.message.source.size -= offset;
       unsigned tick = age-first;
       unsigned length = print_text_speed(page,view.message,view.inserts,tick,UINT32_MAX,game->messageSpeed);
       if(!length) return false;
       upload = tick < length;
-      arrow = age >= pods->ready;
+      arrow = age >= play->ready;
     }
   }
   if(arrow) {
     if(page->promptRow >= TEXT_ROWS || page->promptColumn >= TEXT_COLUMNS) return false;
-    page->tiles[page->promptRow][page->promptColumn] = 0x292a-((blink/POD_BLINK_PERIOD)&1);
+    page->tiles[page->promptRow][page->promptColumn] = 0x292a-((blink/CHAPTER_BLINK_PERIOD)&1);
   }
   paint_page(game,screen,&view);
   /* Updating the text layer blanks the first visible scanline. */
-  if(upload || (arrow && blink%POD_BLINK_PERIOD == 0)) memset(screen[1],0,sizeof screen[1]);
+  if(pods && (upload || (arrow && blink%CHAPTER_BLINK_PERIOD == 0))) memset(screen[1],0,sizeof screen[1]);
   return true;
 }
 
@@ -1048,9 +1085,15 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     }
     paint_panel(screen, &panel, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
   } else if(script == 88) {
-    if(!paint_snake_way(game, screen, &frame)) return false;
+    const ChapterPlayback *play = &game->chapter.playback;
+    bool fading = play->fadeStart && play->pageAge >= play->fadeStart;
+    if(fading && play->pageAge >= play->fadeStart+28) return true;
+    if(!paint_snake_way(game, screen)) return false;
+    if(!paint_flying_dialogue(game,screen)) return false;
+    dim_screen(screen,fading ? 14-(play->pageAge-play->fadeStart)/2 : play->motion);
+    return true;
   } else if(script == 87) {
-    return paint_pods(game,screen);
+    return paint_pods(game,screen) && paint_flying_dialogue(game,screen);
   } else if(!game->chapter.narrating) {
     bool clearing = script >= 74;
     WorldPoint camera = clearing ? (WorldPoint){768,1280} : (WorldPoint){512,576};

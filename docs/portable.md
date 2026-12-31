@@ -2060,11 +2060,25 @@ and Ki immediately on confirmation. The original flash is missing.
 
 Both routes run the rematch loop through victory, including the Piccolo
 card and scripts 170 and 171. Narration 5 opens script 117 and scene
-20 shows Goku on Snake Way with script 88. The two scrolling layers
-use separate tile sets from flying Goku, whose halo comes from the
-field sprites. The layout follows a capture of scene 20. The bobbing
-and scroll phase are approximate. Narration 6 opens script 118 and
-returns control to Goku on map 7. The original zoom is missing.
+20 shows Goku on Snake Way with script 88. The road scrolls two
+pixels per frame and the clouds scroll one. The renderer and the
+cartridge builder share the tile patterns at $04:E754 and $04:E774.
+The road uses four repeated rows. The clouds use a 96-cell block with
+mirrored tiles. The window clips the layers, Goku and his halo.
+
+Goku enters at three pixels per frame. The counter at $04:D4AD
+suppresses horizontal motion for the first 32 ticks of each 256-tick
+cycle. This moves his resting position four pixels left per cycle.
+After the final page he flies left at four pixels per frame. The fade
+depends on when he crosses the left edge, so waiting to advance the
+dialogue shortens the exit.
+
+The `snake_way_equivalence` test compares 653 consecutive frames
+at default message speed, then 3,641 with a 3,000-frame longer pause.
+The second exit takes 12 fewer frames. Both traces start with the
+fade-in and check the handoff to narration 6, script 118. Both Raditz
+routes check the early confirm shortcut and the road speed. The
+original zoom into map 7 after the narration is still missing.
 The transition clears the first 16 bytes of story flags per $03:EF1A.
 
 ### King Kai’s planet
