@@ -2,6 +2,7 @@
 #define TRAINING_MOTION_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "random.h"
 
 /* Actions $70–7B use six paired routines. Distance is measured in pixels,
  * speed in sixteenths of a pixel before the battle's 1.5x motion scale. */
@@ -25,6 +26,29 @@ typedef struct {
   bool mirror, upsideDown, facingLeft;
 } TrainingActor;
 
+typedef struct {
+  unsigned result, hideActor, text, pause, clear, frames;
+  /* The reply inherits Bubbles' position and foot from the opening.
+   * pauseAt counts running ticks to the first hop, excluding uploads. */
+  unsigned pauseAt, intro, introPause;
+} JumpTiming;
+
+/* The two streams can be sampled partway through a wait. */
+typedef struct { unsigned cycles, extraFirst, extraSecond; } TrainingWait;
+void advance_training_wait(RandomStreams *rng, TrainingWait wait);
+
+/* The same reply can take different amounts of time depending on
+ * Bubbles' stride when Goku finishes his opening move. Grade zero
+ * denotes the miss animation even if the damage calculation ran. */
+typedef struct {
+  unsigned opening, action, grade;
+  JumpTiming timing;
+  unsigned motionRepeats;
+  TrainingWait accuracy, finish;
+  unsigned dealRepeats;
+} TrainingReply;
+
+const TrainingReply *training_reply(unsigned opening, unsigned action);
 unsigned training_action(uint16_t hp, uint16_t maxHp, bool gravityActs, uint16_t sample);
 bool start_training_motion(TrainingActor *actor, unsigned action, unsigned grade, bool facingLeft);
 /* One call per action update. Returns false once the actor has finished. */

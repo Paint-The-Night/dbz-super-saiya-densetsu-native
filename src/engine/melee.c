@@ -3422,13 +3422,6 @@ static bool gravity_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
   return paint_pose(screen,fighter,actor.pose,x,y,false,false,false,15);
 }
 
-typedef struct {
-  unsigned result, hideActor, text, pause, clear, frames;
-  /* The reply inherits Bubbles' position and foot from the opening.
-   * pauseAt counts running ticks to the first hop, excluding uploads. */
-  unsigned pauseAt, intro, introPause;
-} JumpTiming;
-
 static const JumpTiming travellingJumps[] = {
   {275,300,307,2,387,398,0,0,0}, {197,199,206,9,286,296,0,0,0},
   {272,273,280,3,360,371,0,0,0}, {306,326,333,5,413,423,0,0,0}
@@ -3437,16 +3430,8 @@ static const JumpTiming travellingJumps[] = {
 static const JumpTiming *jump_timing(const MeleeScene *scene) {
   unsigned action = scene->trainingAction;
   if(scene->enemyAttacks) {
-    static const JumpTiming replies[] = {
-      {281,282,290,13,374,421,102,30,3},
-      {282,304,312,16,395,443,229,31,10},
-      {281,303,311,10,395,442,137,30,4},
-      {367,368,375,7,459,507,105,30,6}
-    };
-    unsigned first = scene->openingAction;
-    if(first < 0x74 || first > 0x7a || (first & 1)) return NULL;
-    if(action != (first == 0x7a ? 0x7b : 0x79)) return NULL;
-    return &replies[(first-0x74)/2];
+    const TrainingReply *reply = training_reply(scene->openingAction,action);
+    return reply ? &reply->timing : NULL;
   }
   if(action < 0x74 || action > 0x7a || (action & 1)) return NULL;
   return &travellingJumps[(action-0x74)/2];
@@ -3550,7 +3535,7 @@ bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, cons
     unsigned age = tick < timing->text ? 0 : tick-timing->text;
     if(age >= timing->pause) age -= age == timing->pause+1 ? 2 : 1;
     unsigned line = pressed ? (s->grade ? 170 : 172) : 171;
-    unsigned firstGlyph = timing->text + (pressed && s->openingAction == 0x76);
+    unsigned firstGlyph = timing->text + (pressed && s->openingAction == 0x76 && s->trainingAction == 0x79);
     if(tick < firstGlyph || tick >= timing->clear) line = 0;
     bool show = tick < timing->hideActor;
     return gravity_panel(screen,font,s->hero,line,age,pressed || show,!pressed || show);

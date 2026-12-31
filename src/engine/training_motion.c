@@ -73,6 +73,36 @@ const TrainingMotion training_motions[TRAINING_MOTIONS] = {
   {SEQ(shuttle),SEQ(shuttleStrain),SEQ(shuttleRelease)}
 };
 
+void advance_training_wait(RandomStreams *rng, TrainingWait wait) {
+  advance_waits(rng,wait.cycles);
+  while(wait.extraFirst--) next_random(&rng->first);
+  while(wait.extraSecond--) next_random(&rng->second);
+}
+
+/* Manual exchanges measured from the animation sample to accuracy,
+ * then from accuracy to initiative. motionRepeats and dealRepeats
+ * count second-stream draws remaining before the motion sample
+ * and the next card deal respectively. */
+const TrainingReply *training_reply(unsigned opening, unsigned action) {
+  static const TrainingReply replies[] = {
+    /* Opening, action, grade, display frames, then random draws for
+     * motion, accuracy, recovery and deal. Each wait is recorded as
+     * {whole cycles, extra first-stream draws, extra second-stream draws}. */
+    /* Climb and fall */
+    {0x74,0x75,0, {284,309,317,12,401,448,102,30, 3}, 4, {5931,0,0}, {15801,1,0}, 2},
+    {0x76,0x75,2, {285,323,330, 6,414,462,229,31,10}, 3, {5934,0,0}, {16526,0,0}, 0},
+    /* Run and spin */
+    {0x74,0x79,0, {281,282,290,13,374,421,102,30, 3}, 3, {5931,0,0}, {13590,0,0}, 1},
+    {0x76,0x79,2, {282,304,312,16,395,443,229,31,10}, 3, {5934,1,0}, {14747,0,1}, 1},
+    {0x78,0x79,2, {281,303,311,10,395,442,137,30, 4}, 3, {5933,1,1}, {14746,0,0}, 2},
+    /* Double jump */
+    {0x7a,0x7b,2, {367,368,375, 7,459,507,105,30, 6}, 4, {5932,0,0}, {19276,0,0}, 0}
+  };
+  for(unsigned i = 0; i < sizeof replies/sizeof *replies; i++)
+    if(replies[i].opening == opening && replies[i].action == action) return &replies[i];
+  return 0;
+}
+
 /* $05:AED7 picks the family from the opponent's HP before the hit.
  * A zero divisor leaves the cartridge quotient at all ones. */
 unsigned training_action(uint16_t hp, uint16_t maxHp, bool gravityActs, uint16_t sample) {

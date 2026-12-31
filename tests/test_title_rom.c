@@ -857,12 +857,19 @@ static void compare_travelling_jumps(Snes *snes, const FieldGame *start, bool hi
   int size = snes_saveState(snes,NULL);
   uint8_t *state = malloc(size);
   CHECK(state && snes_saveState(snes,state) == size);
-  for(unsigned band = 0; band < 2; band++) {
+  static const struct {
+    unsigned hp, opening, jumpFrames, replyFrames;
+    RandomStreams initiative;
+  } routes[] = {
+    {34,0x74,398,448,{0x3bab,0x5caf}}, {34,0x76,296,462,{0x1013,0xd18c}},
+    {25,0x74,398,421,{0x3bab,0x5caf}}, {25,0x76,296,443,{0x1013,0xd18c}},
+    {18,0x78,371,442,{0x5d33,0x69bf}}, {18,0x7a,423,507,{0x9fde,0xc2a9}}
+  };
+  for(unsigned i = high ? 0 : 1; i < sizeof routes/sizeof *routes; i += 2) {
     game = *start;
     FieldBattle *battle = &game.battle;
-    unsigned hp = band ? 18 : 25;
-    unsigned action = (band ? 0x78 : 0x74) + (high ? 0 : 2);
-    unsigned frames = band ? (high ? 371 : 423) : (high ? 398 : 296);
+    unsigned hp = routes[i].hp, action = routes[i].opening;
+    unsigned frames = routes[i].jumpFrames;
     battle->encounter.enemies.slots[0].hp = hp;
     snes->ram[0xe03] = hp;
     for(unsigned tick = 0; tick < frames; tick++) {
@@ -882,14 +889,10 @@ static void compare_travelling_jumps(Snes *snes, const FieldGame *start, bool hi
     }
     /* Both random streams at the next initiative call ($05:B20E),
      * captured before the cartridge starts drawing the reply. */
-    static const RandomStreams next[] = {
-      {0x3bab,0x5caf}, {0x1013,0xd18c}, {0x5d33,0x69bf}, {0x9fde,0xc2a9}
-    };
-    RandomStreams expected = next[(action-0x74)/2];
+    RandomStreams expected = routes[i].initiative;
     CHECK(battle->rng.first == expected.first && battle->rng.second == expected.second);
     CHECK(battle->encounter.enemies.slots[0].hp == snes->ram[0xe03]);
-    static const unsigned lengths[] = {421,443,442,507};
-    unsigned length = lengths[(action-0x74)/2];
+    unsigned length = routes[i].replyFrames;
     static FieldGame skipped;
     skipped = game;
     FieldControls confirm = {.direction=FACE_NONE,.interact=true};
@@ -912,6 +915,8 @@ static void compare_travelling_jumps(Snes *snes, const FieldGame *start, bool hi
       }
     }
     CHECK(battle->encounter.heroes[0].hp == snes->ram[0xb03]);
+    CHECK(skipped.battle.encounter.heroes[0].hp == snes->ram[0xb03]);
+    CHECK(skipped.battle.encounter.enemies.slots[0].hp == snes->ram[0xe03]);
     CHECK(battle->rng.first == skipped.battle.rng.first && battle->rng.second == skipped.battle.rng.second);
     CHECK(snes_loadState(snes,state,size));
   }

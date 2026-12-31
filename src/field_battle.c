@@ -1,6 +1,7 @@
 #include "field_game.h"
 #include "story_assets.h"
 #include "engine/growth.h"
+#include "engine/training_motion.h"
 #include "engine/ending.h"
 
 bool enter_battle_region(FieldGame *game) {
@@ -136,12 +137,10 @@ typedef struct {
   uint32_t power[ALLY_SLOTS];
 } StartingHealth;
 
-/* These are the four lower-HP exchanges traced through the next deal.
- * On the climb route gravity misses, so Goku lands on his feet. */
-static bool travelling_reply(unsigned opening, const TurnResult *turn) {
-  if(opening < 0x74 || opening > 0x7a || (opening & 1)) return false;
-  if(turn->basicAction != (opening == 0x7a ? 0x7b : 0x79)) return false;
-  return opening == 0x74 ? !turn->score : turn->score && turn->damage.grade == 2;
+static const TrainingReply *travelling_reply(unsigned opening, const TurnResult *turn) {
+  const TrainingReply *reply = training_reply(opening,turn->basicAction);
+  unsigned grade = turn->score ? turn->damage.grade : 0;
+  return reply && reply->grade == grade ? reply : NULL;
 }
 
 static void queue_gravity_strike(FieldGame *game, const StartingHealth *health) {
@@ -405,12 +404,9 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
         next_random(&b->rng.second);
       }
     }
-    if(travelling_reply(input.lessonOpening,&b->last)) {
-      static const unsigned replyWaits[] = {13590,14747,14746,19276};
-      waits = replyWaits[(input.lessonOpening-0x74)/2];
-      if(input.lessonOpening == 0x76) next_random(&b->rng.second);
-    }
-    advance_waits(&b->rng,waits);
+    const TrainingReply *reply = travelling_reply(input.lessonOpening,&b->last);
+    if(reply) advance_training_wait(&b->rng,reply->finish);
+    else advance_waits(&b->rng,waits);
   }
   if(b->last.frogUsed && !discard_support_card(&game->inventory,frog)) return false;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
@@ -857,7 +853,8 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       if(battle->group == 26) {
         /* The return to the hill finishes the interrupted wait. */
         unsigned opening = b->melee.enemyAttacks ? b->melee.openingAction : 0;
-        unsigned repeats = opening == 0x7a ? 0 : opening == 0x74 || opening == 0x76 ? 1 : 2;
+        const TrainingReply *reply = training_reply(opening,b->melee.trainingAction);
+        unsigned repeats = reply ? reply->dealRepeats : 2;
         while(repeats--) next_random(&b->rng.second);
       }
       bool emptyLesson = battle->group == 26 && !battle->hand.count;

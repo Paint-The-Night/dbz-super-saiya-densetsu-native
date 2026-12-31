@@ -1532,10 +1532,6 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     if(reply) waits = 220;
     advance_waits(rng,waits + (enemyActs ? 1202 : 0));
     if(enemyActs) next_random(&rng->first);
-    if(reply) {
-      /* The wait before the sample resumes partway through a cycle. */
-      for(unsigned n = opening == 0x7a ? 4 : 3; n; n--) next_random(&rng->second);
-    }
   }
   out->motionRoll = rng->first;
   out->basicAction = input.action;
@@ -1569,6 +1565,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     input.accuracy = rng->first;
   }
   if(lesson) {
+    const TrainingReply *motion = reply ? training_reply(opening,out->basicAction) : NULL;
     /* $05:AF00 to the hit check at $05:899C on both jump paths. */
     if(input.lessonCardSlide && !enemyActs && out->basicAction >= 0x74) {
       /* The left-side starting pose needs a shorter transfer. */
@@ -1577,12 +1574,9 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
       advance_waits(rng,waits[(out->basicAction-0x74)/2]-1);
       next_random(&rng->first);
       if(out->basicAction & 2) next_random(&rng->second);
-    } else if(reply) {
-      /* Additional draws after the last complete wait at $05:899C. */
-      static const unsigned waits[] = {5931,5934,5933,5932};
-      advance_waits(rng,waits[(opening-0x74)/2]);
-      if(opening == 0x76 || opening == 0x78) next_random(&rng->first);
-      if(opening == 0x78) next_random(&rng->second);
+    } else if(motion) {
+      for(unsigned i = 0; i < motion->motionRepeats; i++) next_random(&rng->second);
+      advance_training_wait(rng,motion->accuracy);
     } else advance_waits(rng,enemyActs ? 5949 : 6078);
     input.accuracy = rng->first;
     out->actionRoll = input.accuracy;

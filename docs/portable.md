@@ -2179,32 +2179,35 @@ strikes with Z and check that HP, cards and both random streams
 agree with uninterrupted playback.
 
 The same two replays branch just before initiative with gravity set
-to 25 or 18 HP out of 50 in both games. These branches check all
-1,488 frames of Goku’s four travelling jumps. Each starts at x = 48.
+to 34, 25 or 18 HP out of 50 in both games. The six branches check
+2,182 frames of Goku’s four travelling jumps. Each starts at x = 48.
 A sprite transfer pauses the other actor, so Bubbles changing feet
 can delay a jump by one frame. The spin on re-entry alternates poses
 three and four and reverses both axes every four motion updates.
 
 | Gravity HP | Action | Motion | Frames |
 | --- | --- | --- | ---: |
-| 25 | $74 | Climb in seven strides and drop | 398 |
-| 25 | $76 | Leap forward and land | 296 |
+| 34 or 25 | $74 | Climb in seven strides and drop | 398 |
+| 34 or 25 | $76 | Leap forward and land | 296 |
 | 18 | $78 | Run offscreen and spin down from above | 371 |
 | 18 | $7A | Jump across the lawn, double back and launch again | 423 |
 
 Gravity chooses its reply using the HP remaining after Goku hits.
-At 16 or 9 HP both possible replies start with a run across the
-lawn. A miss lets Goku land on his feet. A hit leaves him trembling
-upside down after the spin, or on the ground after a second jump.
+The same nine damage leaves 25 HP on the first route and 16 on
+the second. At 25 HP, the two recordings select the climb. Goku
+lands on his feet if gravity misses or tumbles upside down if it
+hits. At 16 HP the same openings lead to a run and a spinning fall.
 
-| Goku’s opening | Gravity’s reply | Goku HP lost | Reply frames |
-| --- | --- | ---: | ---: |
-| $74 | $79 miss | 0 | 421 |
-| $76 | $79 hit | 5 | 443 |
-| $78 | $79 hit | 5 | 442 |
-| $7A | $7B hit | 5 | 507 |
+| Remaining HP | Goku’s opening | Gravity’s reply | Goku HP lost | Reply frames |
+| ---: | --- | --- | ---: | ---: |
+| 25 | $74 | $75 miss | 0 | 448 |
+| 25 | $76 | $75 hit | 5 | 462 |
+| 16 | $74 | $79 miss | 0 | 421 |
+| 16 | $76 | $79 hit | 5 | 443 |
+| 9 | $78 | $79 hit | 5 | 442 |
+| 9 | $7A | $7B hit | 5 | 507 |
 
-These four replies add 1,813 frames, including 37 frames of blank
+These six replies add 2,723 frames, including 37 frames of blank
 screen per reply while the hill loads. The tests compare the first
 frame back at the menu, both accuracy samples, damage, HP and both
 random streams. Skipping both animations must produce the same
@@ -2225,7 +2228,7 @@ showed six HP after defeat. Event 67 preserves the win count on a
 loss or timeout. The portable game uses the standard strike and
 initiative rules. The animated exchange covers Goku acting first
 with a grade-three hit, followed by gravity’s grade-two $71 hit or
-one of the four replies above. Other outcomes, reversed initiative
+one of the six replies above. Other outcomes, reversed initiative
 and finishing blows still use the short result display. Menu polling and animation waits vary
 with input timing.
 The estimates above do not reproduce every random stream history.
