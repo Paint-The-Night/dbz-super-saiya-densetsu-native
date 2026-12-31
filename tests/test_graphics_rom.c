@@ -104,6 +104,9 @@ static void run_with_a(unsigned entry, uint8_t value) {
   ram[0x200] = 0xff;
   ram[0x201] = 0x8f;
   for(unsigned step = 0; step < 1000000; step++) {
+    /* Inspect the selected map and palette before decompression or DMA. */
+    if(entry == 0x06eb52 && cpu.k == 0 && cpu.pc == 0xc559) return;
+    if(entry == 0x06ead4 && cpu.k == 0 && cpu.pc == 0x88c5) return;
     /* Stop at message dispatch, sprite setup and speaker selection respectively. */
     if(cpu.k == 5 && ((entry == 0x05850f && cpu.pc == 0x854f) ||
                       (entry == 0x05d3d6 && cpu.pc == 0xd3fd) ||
@@ -222,6 +225,66 @@ static void test_formation_shadows(void) {
   }
 }
 
+static void test_battle_scenery(void) {
+  static const unsigned layouts[] = {0x0adae6,0x0ae09e,0x0ae1d0,0x0addc4,0x0adc4d,0x0ad9b7,0x0cf822};
+  static const unsigned colors[] = {0x08df84,0x08e004,0x08df84,0,0x08de84,0x08de84,0x0cfa80};
+  for(source = 0; source < MAP_COUNT; source++) {
+    for(int variant = -1; variant < BATTLE_SCENES; variant++) {
+      for(unsigned mode = 0; mode < 4; mode++) {
+        memset(ram,0,sizeof ram);
+        ram[0x1a0] = source;
+        ram[0x1bc] = mode&1;
+        ram[0x1e7] = (rom[0x1641b+source]&1) | ((mode&2) ? 16 : 0);
+        ram[0x1648] = variant < 0 ? 0 : 128;
+        ram[0x164b] = variant;
+        BattleScene scene = select_battle_scene(source,mode&1,mode&2,variant);
+        CHECK((unsigned)scene < BATTLE_SCENES);
+        run(0x06eb52);
+        CHECK(layouts[scene] == ram[0x83]+256u*ram[0x84]+65536u*ram[0x85]);
+        run(0x06ead4);
+        unsigned palette = colors[scene];
+        if(scene == CAVE_GROUND) palette = 0x0cd100+256*outdoor_schemes[source];
+        CHECK(palette == ram[0]+256u*ram[1]+65536u*ram[2]);
+      }
+    }
+  }
+
+  /* Rev 1, technique.inputs frame 3910 with group 17 and scenery
+   * selected at the transition. Compare the visible playfield above
+   * the announcement, excluding the blank first scanline. */
+  static const char *const reference[BATTLE_SCENES] = {
+    "34d8b9afa54d46db36a82205660c4a54e8a8b9bafcd116bc84188d3c108f25e7",
+    "c749531c7f44631c789620716e590ba01dc3986b9d66e443172e64a9c3617c1b",
+    "1686a9df117e06f471bea785419d5efd8a26288aa05bc53f8d95a1de4b4fdc26",
+    "96e439ece232bad5de46fdc5dc0eefeb7d9e47194bbb246dbabcda7c0aaff53f",
+    "a5076415d489b0bac1cf92b514fff08326c390019d0e15f5627afcd73948a89e",
+    "effc760d9883d9027d8bd8a00bbb99f0c03d07e1bd2413473bcb66086e98538b",
+    "a173d2618c6f7f73abf33beb119d1fbbbe3e581e4fea8ea998543f747637acac",
+  };
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets));
+  EnemyParty party = {0};
+  EnemyArt art[ENEMY_SLOTS];
+  arrange_enemies(&party,&assets.groups[17]);
+  CHECK(position_enemies(&party,&assets.catalog));
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) CHECK(load_enemy_art(&art[i],party.slots[i].type));
+  static BattleImage image;
+  static uint8_t pixels[8*SKY_ROWS-1][BATTLE_WIDTH][3];
+  for(source = 0; source < BATTLE_SCENES; source++) {
+    CHECK(load_battle_scene(&image,source,0));
+    if(source != EARTH_SKY && source != NAMEK_SKY) draw_formation_shadows(&image,&party);
+    CHECK(draw_enemy_party(&image,&party,&assets.catalog,art));
+    for(unsigned y = 1; y < 8*SKY_ROWS; y++)
+      for(unsigned x = 0; x < BATTLE_WIDTH; x++)
+        color_pixel(pixels[y-1][x],image.color[y][x]);
+    char digest[65];
+    dbz_sha256(&pixels[0][0][0],sizeof pixels,digest);
+    CHECK(!strcmp(digest,reference[source]));
+  }
+  CHECK(!load_battle_scene(&image,BATTLE_SCENES,0));
+  CHECK(!load_battle_scene(&image,CAVE_GROUND,MAP_COUNT));
+}
+
 static void test_formations(void) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets));
@@ -255,12 +318,13 @@ static void test_formations(void) {
       if(enemy->present) CHECK(load_enemy_art(&art[i], enemy->type) == available);
     }
     if(source == 17) {
-      CHECK(draw_formation_ground(&image,&party,EARTH_PLAIN_STAGE));
+      CHECK(load_battle_scene(&image,EARTH_GROUND,0));
+      draw_formation_shadows(&image,&party);
       for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
         FormationShadow shadow;
         CHECK(formation_shadow(&shadow,&party.slots[i],i));
         for(unsigned x = 0; x < 8*shadow.tiles; x++)
-          CHECK(image.color[shadow.top+3][shadow.left+x] == 0x18c6);
+          CHECK(image.color[shadow.top+3][shadow.left+x] == 0);
       }
     }
     CHECK(draw_enemy_party(&image, &party, &assets.catalog, art) == available);
@@ -3895,6 +3959,7 @@ int main(int argc, char **argv) {
   test_search_terrain();
   test_card_removal();
   test_enemy_art();
+  test_battle_scenery();
   test_formation_shadows();
   test_formations();
   free(rom);

@@ -235,6 +235,14 @@ static bool render_enemy_info(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+/* Keep shadows out of the cached scenery. The formation can change
+ * between turns, and nothing should appear before the enemy reveal. */
+static bool standing_enemies(BattleImage *image, const FieldGame *game, const EnemyParty *party) {
+  const FieldBattle *battle = &game->battle;
+  if(!game->field.player.flying) draw_formation_shadows(image,party);
+  return draw_enemy_party(image,party,&battle->rules.catalog,battle->art);
+}
+
 static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
@@ -308,7 +316,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     EnemyParty pose = {0};
     unsigned actor = battle->heroes[0].type == F_PICCOLO ? F_PICCOLO : F_GOKU;
     pose.slots[0] = (Enemy){.type=actor,.present=true,.position={128,128}};
-    if(!draw_enemy_party(&image, &pose, &b->rules.catalog, b->art)) return false;
+    if(!standing_enemies(&image,game,&pose)) return false;
     char info[32];
     box(&image, 130, 5, 122, 46, NAVY);
     draw_portrait(&image, &b->portraits[1], 135, 12);
@@ -320,7 +328,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     else snprintf(info, sizeof info, "%uX  WIN %u/%u", game->training.gravity,
                   game->flags[16], (game->flags[0]&2) ? 10u : 5u);
     print_line(&image, 171, 36, WHITE, info);
-  } else if(!draw_enemy_party(&image, &battle->enemies, &b->rules.catalog, b->art)) return false;
+  } else if(!standing_enemies(&image,game,&battle->enemies)) return false;
   const CommandMenu *menu = &battle->menu;
   bool entering = battle->phase == ENTER_COMMANDS;
   unsigned selected = menu->step == CHOOSE_HERO ? menu->cursor : menu->hero;
@@ -885,7 +893,8 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   memset(screen, 0, sizeof(FieldScreen));
   /* Keep the previous image for the update between consecutive lines. */
   if(!game->chapter.narrating && !script) {
-    BattleImage sky = game->battle.backdrop;
+    BattleImage sky;
+    if(!load_battle_sky(&sky)) return false;
     draw_portrait(&sky, &game->chapter.kami, 16, 168);
     draw_portrait(&sky, &game->chapter.popo, 208, 168);
     paint_panel(screen, &sky, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
@@ -957,7 +966,8 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
           color_pixel(screen[y][x], landingColors[landingPixels[y][x]-35]);
     }
   } else if(script == 205 || script == 176) {
-    BattleImage image = game->battle.backdrop;
+    BattleImage image;
+    if(!load_battle_sky(&image)) return false;
     EnemyParty cast = {0};
     if(script == 176) {
       cast.slots[0] = (Enemy){.present=true,.type=F_VEGETA80,.position={128,96}};
@@ -1626,7 +1636,7 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   const BattlePrompt *p = &b->prompt;
   const Encounter *fight = &b->encounter;
   BattleImage sky = b->backdrop;
-  if(!draw_enemy_party(&sky,&fight->enemies,&b->rules.catalog,b->art)) return false;
+  if(!standing_enemies(&sky,game,&fight->enemies)) return false;
   TextPage page = {0};
   draw_window(&page,2,2,28,8,false);
   bool settings = p->step >= BATTLE_MENU;
@@ -1746,7 +1756,7 @@ static bool render_arrival(const FieldGame *game, FieldScreen screen) {
   }
   BattleImage sky = battle->backdrop;
   if(arrival->reveal && arrival->tick >= arrival->reveal+12 &&
-     !draw_enemy_party(&sky,&battle->encounter.enemies,&battle->rules.catalog,battle->art)) return false;
+     !standing_enemies(&sky,game,&battle->encounter.enemies)) return false;
   paint_panel(screen,&sky,0,0,BATTLE_WIDTH,SKY_ROWS*8);
   if(!draw_arrival_window(screen,&game->font,arrival)) return false;
   unsigned light = arrival->tick-ENCOUNTER_SKY+1;
@@ -1843,7 +1853,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
         arrival.slots[0] = (Enemy){.present=true,.type=F_GOKU,.position={128,132}};
         actors = &arrival;
       }
-      if(!draw_enemy_party(&image, actors, &battle->rules.catalog, battle->art)) return false;
+      if(!standing_enemies(&image,game,actors)) return false;
     }
     memset(screen, 0, sizeof(FieldScreen));
     paint_panel(screen, &image, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
@@ -1869,8 +1879,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     if(game->battle.prompt.step) return render_battle_prompt(game,screen);
     if(game->bag.mode == BAG_CLOSED) return render_field_battle(game, screen);
     BattleImage sky = game->battle.backdrop;
-    if(!draw_enemy_party(&sky, &game->battle.encounter.enemies, &game->battle.rules.catalog,
-                         game->battle.art)) return false;
+    if(!standing_enemies(&sky,game,&game->battle.encounter.enemies)) return false;
     memset(screen, 0, sizeof(FieldScreen));
     /* Frame the enemies between the inventory grid and the party panel. */
     memmove(sky.color, sky.color+40, 130*sizeof sky.color[0]);

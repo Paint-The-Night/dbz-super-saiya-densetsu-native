@@ -1,3 +1,4 @@
+#include "chase.h"
 #include "battle_screen.h"
 #include "field_art.h"
 #include "actors.h"
@@ -295,22 +296,90 @@ const SkyCell sky_map[32][32] = {
 #undef MB
 #undef UI
 
-bool load_battle_sky(BattleImage *image) {
+#include "battle_scenery.inc"
+
+const BattleScene map_battle_scene[MAP_COUNT] = {
+  EARTH_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, EARTH_GROUND,
+  CAVE_GROUND, KAI_GROUND, CAVE_GROUND, NAMEK_GROUND, CAVE_GROUND, NAMEK_GROUND,
+  CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, NAMEK_GROUND, CAVE_GROUND,
+  EARTH_GROUND, CAVE_GROUND, KAI_GROUND, CAVE_GROUND, NAMEK_GROUND, NAMEK_GROUND,
+  NAMEK_GROUND, NAMEK_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND,
+  CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND,
+  CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND,
+  CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND, CAVE_GROUND,
+};
+
+/* $06:EAD4 and $06:EB52. Flight takes precedence over scripted terrain.
+ * A negative story scene leaves selection to the current map. */
+BattleScene select_battle_scene(unsigned map, bool flying, bool gravity, int storyScene) {
+  if(flying) return map < MAP_COUNT &&
+    (battleFields[map] == NAMEK_FIELD || battleFields[map] == NAMEK_INTERIOR) ? NAMEK_SKY : EARTH_SKY;
+  if(gravity) return GRAVITY_ROOM;
+  if((unsigned)storyScene < BATTLE_SCENES) return (BattleScene)storyScene;
+  return map < MAP_COUNT ? map_battle_scene[map] : EARTH_SKY;
+}
+
+bool load_gravity_tiles(uint8_t tiles[GRAVITY_TILES][8][8]) {
+  return tiles && load_strips(tiles,GRAVITY_TILES,16,gravityTiles,sizeof gravityTiles/sizeof gravityTiles[0]);
+}
+
+const uint16_t (*battle_scene_layout(BattleScene scene))[32] {
+  switch(scene) {
+    case EARTH_GROUND: return earthGround;
+    case KAI_GROUND: return kaiPlanet;
+    case CAVE_GROUND: return cavern;
+    case NAMEK_GROUND: return namekGround;
+    case NAMEK_SKY: return villageSky;
+    case GRAVITY_ROOM: return gravityRoom;
+    default: return NULL; /* Earth sky uses the larger scrolling map. */
+  }
+}
+
+bool load_battle_scene(BattleImage *image, BattleScene scene, unsigned map) {
   uint8_t tiles[SKY_TILES][8][8];
-  if(!image || !load_sky_tiles(tiles)) return false;
-  memset(image, 0, sizeof *image);
+  if(!image || (unsigned)scene >= BATTLE_SCENES) return false;
+  unsigned count = scene == GRAVITY_ROOM ? GRAVITY_TILES : SKY_TILES;
+  if(scene == GRAVITY_ROOM ? !load_gravity_tiles(tiles) : !load_sky_tiles(tiles)) return false;
+  const uint16_t (*layout)[32] = battle_scene_layout(scene);
+  const uint16_t *palette[2] = {sky_colors[0],sky_colors[1]};
+  switch(scene) {
+    case KAI_GROUND: palette[0] = kaiBattleColors; break;
+    case GRAVITY_ROOM: palette[0] = gravityColors; break;
+    case NAMEK_SKY: case NAMEK_GROUND:
+      palette[0] = villageColors;
+      palette[1] = villageColors+16;
+      break;
+    case CAVE_GROUND:
+      if(map >= MAP_COUNT || outdoor_schemes[map] >= OUTDOOR_SCHEMES) return false;
+      palette[0] = outdoor_colors[outdoor_schemes[map]][0];
+      break;
+    default: break;
+  }
+  memset(image,0,sizeof *image);
   for(unsigned row = 0; row < SKY_ROWS; row++) {
     for(unsigned col = 0; col < 32; col++) {
       SkyCell cell = sky_map[row][col];
-      if(cell.tile >= SKY_TILES || cell.palette < 4 || cell.palette > 5) return false;
+      bool flipY = false;
+      if(layout) {
+        unsigned tile = layout[row][col];
+        cell = (SkyCell){tile&1023,(tile>>10)&7,(tile&0x4000)!=0};
+        flipY = (tile&0x8000)!=0;
+      }
+      if(cell.tile >= count || cell.palette < 4 || cell.palette > 5) return false;
       for(unsigned y = 0; y < 8; y++)
         for(unsigned x = 0; x < 8; x++) {
-          unsigned ink = tiles[cell.tile][y][cell.mirror ? 7-x : x];
-          image->color[8*row+y][8*col+x] = sky_colors[cell.palette-4][ink];
+          unsigned ink = tiles[cell.tile][flipY ? 7-y : y][cell.mirror ? 7-x : x];
+          /* Transparent portholes retain the ship's backdrop color. */
+          image->color[8*row+y][8*col+x] = scene == GRAVITY_ROOM && !ink
+            ? 0x4786 : palette[cell.palette-4][ink];
         }
     }
   }
   return true;
+}
+
+bool load_battle_sky(BattleImage *image) {
+  return load_battle_scene(image,EARTH_SKY,0);
 }
 
 /* The alert and the enemy announcement wait independently for

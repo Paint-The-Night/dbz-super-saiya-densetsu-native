@@ -16,6 +16,18 @@ extern const SuitSymbol suit_symbols[8];
 extern const uint16_t road_colors[2][8];
 bool load_snake_way(uint8_t road[11][8][8], uint8_t goku[17][8][8]);
 bool load_sky_tiles(uint8_t tiles[SKY_TILES][8][8]);
+typedef enum {
+  EARTH_GROUND, KAI_GROUND, EARTH_SKY, CAVE_GROUND, NAMEK_GROUND, NAMEK_SKY,
+  GRAVITY_ROOM, BATTLE_SCENES
+} BattleScene;
+
+enum { GRAVITY_TILES = 114 };
+extern const BattleScene map_battle_scene[MAP_COUNT];
+extern const uint16_t kaiBattleColors[16], gravityColors[16];
+BattleScene select_battle_scene(unsigned map, bool flying, bool gravity, int storyScene);
+bool load_gravity_tiles(uint8_t tiles[GRAVITY_TILES][8][8]);
+const uint16_t (*battle_scene_layout(BattleScene scene))[32];
+bool load_battle_scene(BattleImage *image, BattleScene scene, unsigned map);
 bool load_battle_sky(BattleImage *image);
 
 /* The Scouter draws two alternating sights and a four-phase meter. */

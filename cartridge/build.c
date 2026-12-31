@@ -470,7 +470,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   if(rp != sizeof radarData) return 0;
   const Section fixed[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
-    {0x0908, 0x19, NULL}, {0x0996, 0x16, NULL},
+    {0x08ae, 0x5a, NULL}, {0x0908, 0x19, NULL}, {0x0996, 0x16, NULL},
     {0x0ae5, sizeof growth.identities, growth.identities}, {0x0af1, 0x24, NULL},
     {0x0d4e, 0x5e, NULL}, {0x0de4, sizeof faceVram, faceVram},
     {0x0fb6, 8, NULL}, {0x1037, 0x2a, NULL},
@@ -684,7 +684,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2d90d, 0x63, NULL},
     {0x2dcde, 0x4b, NULL},
     {0x2dd51, 0x18, NULL},
-    {0x36969, 0x16b, NULL}, {0x36d69, 0x483, NULL},
+    {0x36969, 0x16b, NULL}, {0x36ad4, 0xed, NULL}, {0x36d69, 0x483, NULL},
     {0x66be6, radarSize, radarArt},
     {0x68200, sizeof profiles.identities, profiles.identities},
     {0x68269, sizeof profiles.rates, profiles.rates},

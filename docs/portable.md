@@ -1305,8 +1305,26 @@ It draws effect and reaction samples in a fixed order and supplies
 zero animation waits at the next deal. These
 choices allow interactive play before the animation timeline is
 recovered. They can change encounters, damage and cards compared with
-an original session. The host uses the sky scene for all Earth fights,
-draws the two starting heroes and restarts the field demo on defeat.
+an original session.
+
+### Standing battle scenery
+
+The field player selects the standing background when a fight starts.
+Flying uses the Earth or Namek sky. On the ground the gravity room takes
+priority, followed by a scripted scene and finally the current map.
+The cave uses the map's outdoor palette. The player caches the empty
+scene and draws shadows and enemies during the reveal so defeated
+fighters leave no marks on the ground. The separate attack animations
+use their own landscapes.
+
+The graphics test checks the map and palette selectors at $06:EB52
+and $06:EAD4 across 48 maps, eight script settings and four combinations
+of flight and gravity flags. For the image checks, a Rev 1 replay of
+`technique.inputs` switches to group 17 at frame 3348. Each of seven
+controlled scenes is compared against the visible playfield from
+frame 3910, scanlines 1 through 175. These comparisons cover the scenery
+and all five enemies. The command panel and the route leading to each
+scene are outside those image checks.
 
 [battle_screen.c](../src/engine/battle_screen.c) draws the sky, cards
 and the shared font without a ROM. The [font](../src/engine/font_tiles.inc)
@@ -1316,7 +1334,7 @@ rows that the command panel normally covers. The formation viewer's
 `--battle` option combines the first 22 rows with an opening hand dealt
 from the new game's random seeds. The hand occupies the lower 48 lines.
 
-The background uses 439 tiles at $09:83FA, the map at $0A:E1D0 and
+The Earth sky uses 439 tiles at $09:83FA, the map at $0A:E1D0 and
 palettes at $08:DF84. The first 22 rows and the first card's 24 tile
 words have independent hashes from video memory at frame 4080 of
 `victory.inputs`. Rank and suit tiles come from the tables beginning

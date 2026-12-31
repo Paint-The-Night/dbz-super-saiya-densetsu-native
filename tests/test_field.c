@@ -5240,6 +5240,36 @@ static void test_impact_art(void) {
   CHECK(impact_scene(EARTH_FIELD,SEA_CELL,7,false).view == IMPACT_VIEWS);
 }
 
+static void test_field_scenery(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  static BattleImage expected;
+  static const struct {
+    unsigned map;
+    bool flying;
+    int script;
+    BattleScene scene;
+  } cases[] = {
+    {0,false,-1,EARTH_GROUND}, {0,true,-1,EARTH_SKY},
+    {7,false,-1,KAI_GROUND}, {9,false,-1,NAMEK_GROUND},
+    {9,true,-1,NAMEK_SKY}, {2,false,-1,CAVE_GROUND},
+    {0,false,4,NAMEK_GROUND}, {9,false,3,CAVE_GROUND}
+  };
+  for(unsigned i = 0; i < sizeof cases/sizeof cases[0]; i++) {
+    CHECK(start_field_game(&game));
+    game.objects.map = cases[i].map;
+    game.field.player.flying = cases[i].flying;
+    game.event.active = cases[i].script >= 0;
+    if(game.event.active) game.event.cursor.variant = cases[i].script;
+    CHECK(start_field_battle(&game,17));
+    CHECK(load_battle_scene(&expected,cases[i].scene,cases[i].map));
+    CHECK(!memcmp(&expected,&game.battle.backdrop,sizeof expected));
+    CHECK(render_field_game(&game,screen));
+    /* Formation shadows and command windows must not dirty the cached scene. */
+    CHECK(!memcmp(&expected,&game.battle.backdrop,sizeof expected));
+  }
+}
+
 static void test_field_battles(void) {
   CHECK(battle_flyer(F_GOKU59) == FLY_GOKU_SUPER);
   CHECK(battle_flyer(F_VEGETA75) == FLY_VEGETA_SUPER);
@@ -7159,6 +7189,7 @@ int main(void) {
   test_impact_art();
   test_damage_digits();
   test_falling_fighters();
+  test_field_scenery();
   test_field_battles();
   test_hand_items();
   test_awakening_speech();

@@ -173,3 +173,164 @@ fillVram:
     sta $420b
     rtl
 .assert * = $88ae, error, "VRAM fill size changed"
+
+.segment "COLOR_TABLES"
+.org $0088ae
+.scope ColorTables
+.a8
+.i16
+field:
+    rep #$20
+    lda #$f876
+    sta $06
+    sep #$20
+    lda #6
+    sta $08
+    jsl lookup
+    ldx #$be
+    ldy #$7e
+copy:
+    rep #$20
+@word:
+    lda [$00],y
+    sta $0200,x
+    dex
+    dex
+    dey
+    dey
+    bpl @word
+    sep #$20
+    inc $0715
+    rtl
+objects:
+    rep #$20
+    lda #$f945
+    sta $06
+    sep #$20
+    lda #6
+    sta $08
+    jsl lookup
+    rtl
+lookup:
+    lda #0
+    xba
+    lda $03
+    asl
+    clc
+    adc $03
+    tay
+    lda [$06],y
+    sta $00
+    iny
+    lda [$06],y
+    sta $01
+    iny
+    lda [$06],y
+    sta $02
+    lda #1
+    sta $0715
+    rtl
+.assert * = $008908, error, "palette transfer size changed"
+.endscope
+
+; select_battle_scene in engine/battle_screen.c. The cartridge repeats
+; the selection before loading the map and before copying the palette.
+.segment "SCENERY_SELECT"
+.org $06ead4
+.scope BattleScenery
+.a8
+.i16
+.macro selectScene
+    .local ground, earth, story, world, selected
+    lda #0
+    xba
+    lda $01bc
+    and #15
+    beq ground
+    lda $01e7
+    lsr
+    bcc earth
+    lda #5
+    bra selected
+earth:
+    lda #2
+    bra selected
+ground:
+    lda $01e7
+    and #16
+    beq story
+    lda #6
+    bra selected
+story:
+    lda $1648
+    bpl world
+    lda $164b
+    bra selected
+world:
+    lda $01a0
+    tax
+    lda f:$02e44b,x
+selected:
+.endmacro
+.macro copyColors
+    jsl ColorTables::lookup
+    ldx #$fe
+    ldy #$7e
+    jsl ColorTables::copy
+    rtl
+.endmacro
+palette:
+    selectScene
+    cmp #3
+    beq cave
+    asl
+    tax
+    lda f:$02e47b,x
+    sta $03
+    rep #$20
+    lda #$e4aa
+    sta $06
+    sep #$20
+    lda #2
+    sta $08
+    copyColors
+cave:
+    lda $01a0
+    sta $03
+    rep #$20
+    lda #$f876
+    sta $06
+    sep #$20
+    lda #6
+    sta $08
+    copyColors
+tilemap:
+    selectScene
+    asl
+    tax
+    rep #$20
+    lda f:$02e47b,x
+    sta $00
+    sep #$20
+    lda #0
+    xba
+    lda $01
+    asl
+    clc
+    adc $01
+    tax
+    lda f:$02e48b,x
+    sta $85
+    rep #$20
+    lda f:$02e489,x
+    sta $83
+    sep #$20
+    lda #$80
+    sta $2115
+    jsl $00c559
+    ldy #$6000
+    sty $2116
+    jsl $0090e6
+    rtl
+.assert * = $06ebc1, error, "battle scenery selector size changed"
+.endscope

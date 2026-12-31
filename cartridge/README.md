@@ -14,6 +14,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:83CC–849B | 0003CC–00049B | 208 | display.s, fade and mosaic |
 | $00:86A0–86C7 | 0006A0–0006C7 | 40 | display.s, sprite hiding and palette clear |
 | $00:8887–88AD | 000887–0008AD | 39 | display.s, VRAM fill |
+| $00:88AE–8907 | 0008AE–000907 | 90 | display.s, palette lookup and transfer |
 | $00:8908–8920 | 000908–000920 | 25 | status.s, load the two shared portrait palettes |
 | $00:8996–89AB | 000996–0009AB | 22 | hand.s, clear the menu command buffer |
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
@@ -230,6 +231,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:E322–E3FA | 016322–0163FA | 217 | 49 window group pointers and ordered window IDs |
 | $02:E3FB–E419 | 0163FB–016419 | 31 | Room layout by scenery kind |
 | $02:E41B–E44A | 01641B–01644A | 48 | Battle environment by map |
+| $02:E44B–E4C7 | 01644B–0164C7 | 125 | Per-map scenery, layout and palette choices, and graphics pointers |
 | $02:E4C8–E610 | 0164C8–016610 | 329 | Scenery pointers and lists |
 | $02:E613–EAAB | 016613–016AAB | 1,177 | Remaining lists and 231 scenery records |
 | $02:EAAC–ED16 | 016AAC–016D16 | 619 | Outdoor character lists, records and visibility flags |
@@ -398,6 +400,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $06:E575–E7FE | 036575–0367FE | 650 | Room surfaces |
 | $06:E815–E81E | 036815–03681E | 10 | Last room surface row |
 | $06:E969–EAD3 | 036969–036AD3 | 363 | reactions.s, convert 24-bit amounts to packed decimal and glyphs |
+| $06:EAD4–EBC0 | 036AD4–036BC0 | 237 | display.s, select battle palette and tile map |
 | $06:ED69–F1EB | 036D69–0371EB | 1,155 | camera.s, camera tracking, row and column transfers, tile lookup and initial view |
 | $06:F1EE–F875 | 0371EE–037875 | 1,672 | Page and layout pointers, dimensions and page grids |
 | $06:F876–F935 | 037876–037935 | 192 | Outdoor and room palette pointers |
@@ -416,6 +419,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $08:DD84–DDC3 | 045D84–045DC3 | 64 | Launch sky colors |
 | $08:DE84–DEC3 | 045E84–045EC3 | 64 | Namek sky colors |
 | $08:DF84–DFC3 | 045F84–045FC3 | 64 | Sky palettes |
+| $08:E004–E083 | 046004–046083 | 128 | King Kai’s battle palette and empty rows |
 | $08:E9C4–EA03 | 0469C4–046A03 | 64 | Zarbon and Dodoria colors |
 | $08:EE00–EE0F | 046E00–046E0F | 16 | Bright and dim explosion colors |
 | $08:FA00–FF13 | 047A00–047F13 | 1,300 | Room atlas |
@@ -444,6 +448,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0A:D00B–D1F0 | 05500B–0551F0 | 486 | Coastal sky, right |
 | $0A:D200–D3B6 | 055200–0553B6 | 439 | Launch sky layout |
 | $0A:D9B7–DAE5 | 0559B7–055AE5 | 303 | Namek village sky layout |
+| $0A:DAE6–DC4C | 055AE6–055C4C | 359 | Earth standing battle layout |
+| $0A:DC4D–DDC3 | 055C4D–055DC3 | 375 | Namek standing battle layout |
+| $0A:DDC4–E09D | 055DC4–05609D | 730 | Cave standing battle layout |
+| $0A:E09E–E1CF | 05609E–0561CF | 306 | King Kai’s standing battle layout |
 | $0A:E1D0–E3D6 | 0561D0–0563D6 | 519 | Compressed sky map |
 | $0A:E400–ECE8 | 056400–056CE8 | 2,281 | Japanese subtitle and blank tile |
 | $0A:F0A0–F602 | 0570A0–057602 | 1,379 | Fifteen compressed credit pages |
@@ -455,6 +463,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0C:DB00–E152 | 065B00–066152 | 1,619 | 136 four-bit smoke tiles |
 | $0C:E194–E49F | 066194–06649F | 780 | 92 energy effect tiles |
 | $0C:EBE6–EF08 | 066BE6–066F08 | 803 | Dragon Radar, 36 compressed four-bit tiles |
+| $0C:F233–F821 | 067233–067821 | 1,519 | Gravity room, 114 compressed tiles |
+| $0C:F822–FA62 | 067822–067A62 | 577 | Gravity room layout |
+| $0C:FA80–FAFF | 067A80–067AFF | 128 | Gravity room palette and empty rows |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:8269–829D | 068269–06829D | 53 | Action rates for 105 fighter records |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |

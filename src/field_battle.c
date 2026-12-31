@@ -65,6 +65,10 @@ bool start_field_battle(FieldGame *game, unsigned group) {
     const Enemy *foe = &b->encounter.enemies.slots[i];
     if(!gravity_group(group) && foe->present && !load_enemy_art(&b->art[i], foe->type)) return false;
   }
+  int variant = game->event.active ? game->event.cursor.variant : -1;
+  unsigned map = game->objects.map;
+  BattleScene scene = select_battle_scene(map,game->field.player.flying,gravity_group(group),variant);
+  if(!load_battle_scene(&b->backdrop,scene,map)) return false;
   b->held = game->field.player.facing;
   clear_animations(b);
   b->prompt = (BattlePrompt){0};

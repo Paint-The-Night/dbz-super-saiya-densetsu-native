@@ -180,6 +180,71 @@ static void card_header(uint8_t *dst, unsigned width, unsigned height) {
   dst[2] = dst[3] = 0;
 }
 
+/* $02:E44B maps each outdoor area to a standing scene. Other sequences
+ * also use the two pointer lists, including the launch and village. */
+static bool pack_battle_scenes(Section *out) {
+  static const unsigned mapAddresses[] = {
+    0x0ad200,0x0ad3b7,0x0ad5d4,0x0ad7c8,0x0ad9b7,0x0adae6,
+    0x0adc4d,0x0addc4,0x0ae09e,0x0ae1d0,0x0cf822
+  };
+  static const unsigned paletteAddresses[] = {
+    0x08dd84,0x08de04,0x08de84,0x08df04,0x08df84,
+    0x08df84,0x08df84,0x08df84,0x08e004,0x0cfa80
+  };
+  static const struct { uint8_t colors, layout; } scenes[BATTLE_SCENES] = {
+    [EARTH_GROUND]={4,5}, [KAI_GROUND]={8,8}, [EARTH_SKY]={4,9},
+    [CAVE_GROUND]={0,7}, [NAMEK_GROUND]={2,6}, [NAMEK_SKY]={2,4}, [GRAVITY_ROOM]={9,10}
+  };
+  static uint8_t tables[0xe4c8-0xe44b], colors[2][128];
+  unsigned n = 0;
+  for(unsigned map = 0; map < MAP_COUNT; map++) tables[n++] = map_battle_scene[map];
+  for(unsigned scene = 0; scene < BATTLE_SCENES; scene++) {
+    tables[n++] = scenes[scene].colors;
+    tables[n++] = scenes[scene].layout;
+  }
+  for(unsigned i = 0; i < 2; i++) {
+    unsigned count = i ? sizeof paletteAddresses/sizeof *paletteAddresses : sizeof mapAddresses/sizeof *mapAddresses;
+    const unsigned *addresses = i ? paletteAddresses : mapAddresses;
+    for(unsigned j = 0; j < count; j++) {
+      write16(tables+n,addresses[j]);
+      tables[n+2] = addresses[j]>>16;
+      n += 3;
+    }
+  }
+  if(n != sizeof tables) return false;
+  out[0] = section(0x02e44b,n,tables);
+
+  /* Three unused palette rows follow each of these single-color sets. */
+  for(unsigned i = 0; i < 16; i++) {
+    write16(colors[0]+2*i,kaiBattleColors[i]);
+    write16(colors[1]+2*i,gravityColors[i]);
+  }
+  out[1] = section(paletteAddresses[8],128,colors[0]);
+  out[2] = section(paletteAddresses[9],128,colors[1]);
+
+  SpriteTile tiles[GRAVITY_TILES];
+  static uint8_t chamber[PACKED_CAPACITY(GRAVITY_TILES*32)];
+  if(!load_gravity_tiles(tiles)) return false;
+  out[3] = section(0x0cf233,compress_tiles(tiles,GRAVITY_TILES,4,chamber),chamber);
+  if(!out[3].length) return false;
+
+  /* Earth sky and Namek sky are packed with the scrolling map and
+   * village scene respectively. Each remaining layout has 22 rows. */
+  static const BattleScene layouts[] = {EARTH_GROUND,KAI_GROUND,CAVE_GROUND,NAMEK_GROUND,GRAVITY_ROOM};
+  uint8_t page[SKY_ROWS*64];
+  static uint8_t packed[sizeof layouts/sizeof *layouts][PACKED_CAPACITY(sizeof page)];
+  for(unsigned i = 0; i < sizeof layouts/sizeof *layouts; i++) {
+    const uint16_t (*cells)[32] = battle_scene_layout(layouts[i]);
+    if(!cells) return false;
+    for(unsigned y = 0; y < SKY_ROWS; y++)
+      for(unsigned x = 0; x < 32; x++) write16(page+y*64+2*x,cells[y][x]);
+    unsigned address = mapAddresses[scenes[layouts[i]].layout];
+    out[4+i] = section(address,pack_graphics(page,sizeof page,packed[i]),packed[i]);
+    if(!out[4+i].length) return false;
+  }
+  return true;
+}
+
 bool pack_screen_sections(Section sections[SCREEN_SECTIONS]) {
   static uint8_t cards[0x15d52-0x15c62], fontData[PACKED_CAPACITY(FONT_TILES*16)];
   static uint8_t skyData[PACKED_CAPACITY(SKY_TILES*32)], mapData[PACKED_CAPACITY(2048)];
@@ -226,5 +291,5 @@ bool pack_screen_sections(Section sections[SCREEN_SECTIONS]) {
   sections[3] = section(0x08df84, sizeof skyColors, skyColors);
   sections[4] = section(0x0983fa, skySize, skyData);
   sections[5] = section(0x0ae1d0, mapSize, mapData);
-  return true;
+  return pack_battle_scenes(sections+7);
 }

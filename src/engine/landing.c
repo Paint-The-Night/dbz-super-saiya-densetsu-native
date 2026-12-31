@@ -193,29 +193,21 @@ static const SpriteTile *ground_tiles(const ChaseTiles *coast, const LandingTile
   return stage == KAI_HOUSE_STAGE ? tiles->lawn : coast->shore;
 }
 
-bool draw_formation_ground(BattleImage *image, const EnemyParty *party, LandingStage stage) {
-  ChaseTiles coast;
-  LandingTiles tiles;
-  if(!image || !party || (unsigned)stage >= LANDING_STAGES ||
-     !load_chase_tiles(&coast) || !load_landing_tiles(&tiles)) return false;
-  const SpriteTile *ground = ground_tiles(&coast,&tiles,stage);
-  for(unsigned y = 0; y < 168; y++) {
-    LandscapeRow row = {256,y,256,(y+344)%256,false};
-    for(unsigned x = 0; x < BATTLE_WIDTH; x++)
-      image->color[y][x] = landscape_color(&coast,&stages[stage],ground,row,x);
-  }
+void draw_formation_shadows(BattleImage *image, const EnemyParty *party) {
+  /* The standing scene uses black ink and the same two edge tiles as
+   * the landing animation. Interior tiles are solid. */
+  static const unsigned inset[8] = {10,5,2,0,0,2,5,10};
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     FormationShadow shadow;
     if(!formation_shadow(&shadow,&party->slots[i],i)) continue;
     int width = shadow.tiles*8;
     for(unsigned y = 0; y < 8; y++)
-      for(int x = 0; x < width; x++) {
+      for(int x = inset[y]; x < width-(int)inset[y]; x++) {
         int px = shadow.left+x, py = shadow.top+(int)y;
-        if(px >= 0 && px < BATTLE_WIDTH && py >= 0 && py < 168 && shadow_pixel(&tiles,x,y,width))
-          image->color[py][px] = 0x18c6;
+        if(px >= 0 && px < BATTLE_WIDTH && py >= 0 && py < SKY_ROWS*8)
+          image->color[py][px] = 0;
       }
   }
-  return true;
 }
 
 static void draw_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
