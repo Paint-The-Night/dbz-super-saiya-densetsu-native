@@ -26,5 +26,6 @@ extern const uint8_t attackPatterns[8][8], attackActions[9][4];
 unsigned basic_action(BattleField field, BattleSurface surface, unsigned level,
                       unsigned rank, bool flying, unsigned sample);
 BattleSurface battle_surface(const Terrain *map, WorldPoint position);
+int flight_shadow_offset(BattleSurface surface);
 ImpactScene impact_scene(BattleField field, BattleSurface surface, unsigned action, bool left);
 #endif

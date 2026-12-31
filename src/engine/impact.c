@@ -112,6 +112,17 @@ BattleSurface battle_surface(const Terrain *map, WorldPoint position) {
   return cell < SURFACE_CELLS ? battleSurfaces[cell] : LAND_CELL;
 }
 
+/* $01:842E samples the same cell as the battle backdrop. The
+ * shadow is anchored eight pixels below the player over water. */
+int flight_shadow_offset(BattleSurface surface) {
+  switch(surface) {
+    case SEA_CELL: return 8;
+    case LAND_CELL: return 0;
+    case ROCK_CELL: return -4;
+  }
+  return 0;
+}
+
 ImpactScene impact_scene(BattleField field, BattleSurface surface, unsigned action, bool left) {
   ImpactScene none = {IMPACT_VIEWS,STRAIGHT_DOWN};
   if(field != EARTH_FIELD && field != NAMEK_FIELD && field != KAI_FIELD) return none;

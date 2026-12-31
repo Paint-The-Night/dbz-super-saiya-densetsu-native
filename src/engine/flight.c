@@ -22,6 +22,12 @@ FlightAura flight_aura(Facing facing, bool stopped) {
   return (FlightAura){stopped ? 2 : vertical ? 3 : 1, facing == FACE_RIGHT, facing == FACE_UP};
 }
 
+/* $01:81D3 skips the travel shadow during the flight card sequence.
+ * Takeoff and landing use their own ground sprite. */
+bool flight_shadow_visible(bool stopped, unsigned tick, bool flightCard) {
+  return !flightCard && (stopped || (tick&1));
+}
+
 void animate_flight(FlightAnimation *a, PlayerMotion *player, EncounterClock *clock,
                     bool oddFrame) {
   bool rising = a->action == TAKE_OFF;

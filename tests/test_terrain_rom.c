@@ -1,6 +1,7 @@
 #include "dialogue_assets.h"
 #include "engine/cast.h"
 #include "engine/growth.h"
+#include "engine/impact.h"
 #include "interaction_check.h"
 #include "native.h"
 #include "rom.h"
@@ -683,9 +684,65 @@ static void test_room_events(void) {
   }
 }
 
+/* Compare the actual sprite entries, including the flight card's
+ * shadow suppression and horizontal reflection when facing right. */
+static void test_shadow_sprites(BattleSurface surface) {
+  ActorPose poses[PLAYER_POSES];
+  CHECK(load_player_poses(poses,0));
+  ram[0x33] = x-128;
+  ram[0x34] = (x-128)>>8;
+  ram[0x35] = y-120;
+  ram[0x36] = (y-120)>>8;
+  for(unsigned trial = 0; trial < 32; trial++) {
+    bool stopped = trial&1, flightCard = trial&2;
+    unsigned tick = trial>>2&1;
+    Facing facing = trial>>3;
+    ram[0x1bc] = stopped ? 0xa1 : 0x81;
+    ram[0x1648] = flightCard ? 128 : 0;
+    ram[0x1d8] = 72;
+    ram[0x4f] = tick;
+    ram[0xd59] = facing;
+    ram[0x55] = ram[0x56] = 0;
+    run_world(0x81d3);
+    ActorFrame frame = {0};
+    if(flight_shadow_visible(stopped,tick,flightCard))
+      draw_pose(&frame,poses,128,120+flight_shadow_offset(surface),0,false,240,facing == FACE_RIGHT);
+    CHECK(ram[0x55] == 4*frame.count && !ram[0x56]);
+    for(unsigned i = 0; i < frame.count; i++) {
+      const uint8_t *sprite = ram+0x400+4*i;
+      CHECK(sprite[0] == frame.sprites[i].x && sprite[1] == frame.sprites[i].y);
+      CHECK(sprite[2] == frame.sprites[i].tile && sprite[3] == frame.sprites[i].attributes);
+    }
+  }
+}
+
+/* Sample every 32-pixel landscape square off-center so a lookup
+ * that accidentally uses the player's exact tile is visible. */
+static unsigned test_surface_grid(const Terrain *map, bool tested[4]) {
+  unsigned count = 0;
+  for(y = 29; y < map->height*256; y += 32) {
+    for(x = 25; x < map->width*256; x += 32) {
+      point(0x1a2);
+      BattleSurface surface = battle_surface(map,(WorldPoint){x,y});
+      ram[0x1e7] = surface == SEA_CELL ? 0x81 : 0x85;
+      run_world(0x842e);
+      CHECK(surface == ram[0x736]);
+      if(x >= 128 && y >= 120 && !tested[surface]) {
+        test_shadow_sprites(surface);
+        tested[surface] = true;
+      }
+      CHECK(ram[0x1e7] == (surface == SEA_CELL ? 0x85 : 0x81));
+      CHECK(flight_shadow_offset(surface) == 8-ram[5] && ram[6] == 0);
+      count++;
+    }
+  }
+  return count;
+}
+
 static void test_layouts(void) {
   bool seen[256] = {0};
-  unsigned events = 0;
+  bool tested[4] = {0};
+  unsigned events = 0, squares = 0;
   for(unsigned id = 0; id < MAP_COUNT+ROOM_LAYOUTS; id++) {
     memset(ram, 0, sizeof ram);
     ram[0x1a0] = id;
@@ -701,7 +758,10 @@ static void test_layouts(void) {
         run(0xf089, 0xf14c);
       }
     }
-    if(id < MAP_COUNT) continue;
+    if(id < MAP_COUNT) {
+      squares += test_surface_grid(map,tested);
+      continue;
+    }
     for(y = 4; y < 256; y += 8) {
       for(x = 4; x < 256; x += 8) {
         ram[0xd59] = x < 128 ? FACE_LEFT : FACE_RIGHT;
@@ -720,6 +780,8 @@ static void test_layouts(void) {
   for(unsigned rule = 0x40; rule <= 0x45; rule++) CHECK(seen[rule]);
   CHECK(!load_field_map(&check.assets, MAP_COUNT+ROOM_LAYOUTS));
   CHECK(events == 30);
+  CHECK(tested[SEA_CELL] && tested[ROCK_CELL] && tested[LAND_CELL]);
+  printf("Landscape squares: %u\n",squares);
   printf("Indoor event tiles: %u\n", events);
 }
 

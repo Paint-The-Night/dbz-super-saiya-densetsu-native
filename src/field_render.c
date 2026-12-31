@@ -1716,12 +1716,15 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     draw_pose_flipped(&frame,&game->poses[aura.pose],position.x-camera.x,position.y-camera.y-lift,
                       0,false,FIELD_HEIGHT,aura.mirrorX,aura.mirrorY);
   }
-  bool shadow = p->stopped || (cruising ? (artTick&1) : animationTick%2 != 0);
+  bool flightCard = game->event.active && game->event.cursor.event == 72;
+  bool shadow = flight_shadow_visible(p->stopped,game->event.active ? animationTick : artTick,flightCard);
   if(game->field.animating || (p->flying && shadow)) {
     int y = p->position.y-camera.y;
-    if(battleReturn) y += 9;
-    if(game->returnFromSave) y += 8;
-    if(cruising && battle_surface(&game->terrain.map,p->position) == SEA_CELL) y += 8;
+    if(!game->field.animating) {
+      BattleSurface surface = battle_surface(&game->terrain.map,p->position);
+      y += flight_shadow_offset(surface);
+      if(battleReturn) y++;
+    }
     draw_pose(&frame, &game->poses[0], p->position.x-camera.x, y,
               0, false, FIELD_HEIGHT, p->facing == FACE_RIGHT);
   }

@@ -4173,8 +4173,17 @@ Other encounters can use the compact English command menu.
 
 Free flight uses a shared eight-tick clock for pose changes and
 Earth water highlights. The shadow flickers on alternate frames
-while travelling and stays visible while hovering. Its origin is
-eight pixels lower over sea cells. Portable saves retain the
+while travelling and stays visible while hovering. At $01:842E the
+game samples the upper left cell of each 32-pixel square. The same
+surface selects the battle backdrop and places the shadow eight pixels
+lower over water or four pixels higher over rock. The flight card
+suppresses the travel shadow during event 72. Takeoff and landing
+draw a separate sprite at ground level.
+
+The terrain comparison samples all 143,552 squares across the 48
+outdoor layouts and checks the surface, water flag and shadow height.
+It also compares sprite entries for 96 combinations of terrain, facing,
+movement, animation tick and flight card use. Portable saves retain the
 post-battle hover phase in a previously unused byte. Zero still
 selects ordinary field rendering.
 

@@ -408,6 +408,7 @@ uploadFrame:
     .word reset, $ffff
 
 .include "player.s"
+.include "camera.s"
 .include "hand.s"
 .include "menu.s"
 .include "status.s"

@@ -11,6 +11,7 @@ typedef struct {
   bool mirrorX, mirrorY;
 } FlightAura;
 FlightAura flight_aura(Facing facing, bool stopped);
+bool flight_shadow_visible(bool stopped, unsigned tick, bool flightCard);
 
 typedef enum { TAKE_OFF, LAND } FlightAction;
 typedef enum { PREPARE, PAUSE, FIRST_LIFT, SECOND_LIFT, SETTLE, FINISH, COMPLETE } FlightPhase;

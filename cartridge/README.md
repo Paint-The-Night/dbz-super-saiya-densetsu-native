@@ -51,6 +51,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:8000–839F | 008000–00839F | 928 | player.s, movement, altitude changes, poses, boost and shadow |
 | $01:83A0–83CC | 0083A0–0083CC | 45 | Camera flags, player poses, boost effects and flight directions |
+| $01:83CD–86D7 | 0083CD–0086D7 | 779 | player.s, direction, shadow height, collision probes, slopes and indoor triggers |
 | $01:86D8–881C | 0086D8–00881C | 325 | Battle surface by landscape cell |
 | $01:88EB–89C6 | 0088EB–0089C6 | 220 | menu.s, field choices, confirmation sounds and closing the menu |
 | $01:8BC1–8BD0 | 008BC1–008BD0 | 16 | hand.s, selected inventory offset |
@@ -370,6 +371,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $06:E575–E7FE | 036575–0367FE | 650 | Room surfaces |
 | $06:E815–E81E | 036815–03681E | 10 | Last room surface row |
 | $06:E969–EAD3 | 036969–036AD3 | 363 | reactions.s, convert 24-bit amounts to packed decimal and glyphs |
+| $06:ED69–F1EB | 036D69–0371EB | 1,155 | camera.s, camera tracking, row and column transfers, tile lookup and initial view |
 | $06:F1EE–F875 | 0371EE–037875 | 1,672 | Page and layout pointers, dimensions and page grids |
 | $06:F876–F935 | 037876–037935 | 192 | Outdoor and room palette pointers |
 | $06:F945–F98C | 037945–03798C | 72 | Field palette pointers |
@@ -553,7 +555,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 35,403 bytes of assembled code and local tables, 60
+The output contains 37,337 bytes of assembled code and local tables, 60
 header and vector bytes, four checksum bytes and 719,148 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

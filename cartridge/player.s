@@ -243,7 +243,7 @@ shadow:
     lsr
     bcc @end
 @visible:
-    jsl $01842e
+    jsl sampleSurface
     stz $03
     lda direction
     cmp #3
@@ -469,4 +469,425 @@ stop:
     sep #$20
     rtl
 .assert * = $0183a0, error, "field movement length"
+
+; Direction masks use the order right, left, down, up.
+.segment "GROUND"
+.org $0183cd
+.a16
+stepUnbounded:
+    lsr
+    bcc @left
+    lda worldX
+    clc
+    adc speedX
+    bra @writeX
+@left:
+    lsr
+    bcc @down
+    lda worldX
+    sec
+    sbc speedX
+@writeX:
+    sta worldX
+    rtl
+@down:
+    lsr
+    bcc @up
+    lda worldY
+    clc
+    adc speedY
+    bra @writeY
+@up:
+    lsr
+    bcc @end
+    lda worldY
+    sec
+    sbc speedY
+@writeY:
+    sta worldY
+@end:
+    rtl
+
+.a8
+heading:
+    lda mode
+    and #1
+    beq @walk
+    lda a:$48
+    bra @right
+@walk:
+    lda a:$44
+@right:
+    lsr
+    bcc @left
+    lda #3
+    bra @face
+@left:
+    lsr
+    bcc @down
+    lda #2
+    bra @face
+@down:
+    lsr
+    bcc @up
+    lda #0
+    bra @face
+@up:
+    lsr
+    bcc @end
+    lda #1
+@face:
+    sta direction
+@end:
+    rtl
+
+; The same 32-pixel cell selects the battle backdrop and shadow height.
+landscapeTile = $0736
+playerFlags = $01e7
+lookupTile = $06f089
+sampleSurface:
+    rep #$20
+    lda worldX
+    and #$ffe0
+    sta $00
+    lda worldY
+    and #$ffe0
+    sta $02
+    sep #$20
+    jsl lookupTile
+    rep #$20
+    lda landscapeTile
+    lsr
+    and #$000f
+    sta $1e
+    lda landscapeTile
+    lsr
+    lsr
+    and #$0ff0
+    ora $1e
+    tax
+    stz $05
+    sep #$20
+    lda $0186d8,x
+    sta landscapeTile
+    cmp #1
+    beq @water
+    asl
+    asl
+    sta $05
+    lda playerFlags
+    and #$fb
+    sta playerFlags
+    rtl
+@water:
+    lda playerFlags
+    ora #4
+    sta playerFlags
+    rtl
+
+; See check_ground and blocks_slope in engine/movement.c.
+rule = $0d88
+interior = $01a1
+contact:
+    jml probes
+probe:
+    jsl lookupTile
+    lda $71
+    sta $0d51
+    rep #$20
+    lda $00
+    and #8
+    lsr
+    lsr
+    lsr
+    sta $04
+    lda $02
+    and #8
+    asl
+    asl
+    ora $04
+    rep #$20
+    and #$21
+    clc
+    adc landscapeTile
+    tax
+    sep #$20
+    lda interior
+    bmi @room
+    lda $06e035,x
+    bra @test
+@room:
+    lda $06e575,x
+@test:
+    sta rule
+    bpl :+
+    jmp .loword(slope)
+:   beq clear
+    cmp #2
+    beq barrier
+    cmp #1
+    beq walkOnly
+    cmp #$10
+    beq entrance
+    and #$40
+    bne trigger
+clear:
+    clc
+    rtl
+entrance:
+    lda mode
+    lsr
+    bcs blocked
+    lda #$84
+    jsl $0485a1
+    lda #5
+    sta a:$24
+    lda #$a1
+    sta $0716
+    lda #3
+    sta a:$25
+    rtl
+barrier:
+    lda mode
+    lsr
+    bcc blocked
+    lda mode
+    ora #$20
+    sta mode
+    sec
+    rtl
+walkOnly:
+    lda mode
+    and #$0f
+    bne clear
+blocked:
+    sec
+    rtl
+trigger:
+    lda mode
+    and #$0f
+    bne clear
+    lda interior
+    bpl blocked
+    lda rule
+    and #$0f
+    beq @default
+    cmp #1
+    beq @blocked
+    cmp #2
+    beq @event43
+    cmp #3
+    beq @event69
+    cmp #4
+    beq @blocked
+    cmp #5
+    beq @event77
+@default:
+    jsl $03fe0e
+    lda #27
+@begin:
+    sta $01d8
+    lda #$80
+    sta $1648
+@blocked:
+    sec
+    rtl
+@event43:
+    lda #43
+    bra @begin
+@event69:
+    stz $0d62
+    stz $1149
+    lda #69
+    bra @begin
+@event77:
+    lda #77
+    bra @begin
+
+slope:
+    and #$0f
+    sta $10
+    lda mode
+    and #$0f
+    bne @free
+    lda $00
+    and #7
+    sta $20
+    lda $02
+    and #7
+    sta $22
+    lda #0
+    xba
+    lda $10
+    asl
+    tax
+    jmp (.loword(@shapes),x)
+@free:
+    clc
+    rtl
+@shapes:
+    .addr halfUp, halfDown, rising, falling, west, east
+halfUp:
+    lda direction
+    beq halfBlocked
+    cmp #1
+    beq :+
+    sec
+    rtl
+:   lda $22
+    cmp #4
+    bcc halfFree
+halfBlocked:
+    sec
+    rtl
+halfFree:
+    clc
+    rtl
+halfDown:
+    lda direction
+    beq :+
+    cmp #1
+    beq halfBlocked
+    lda $22
+    cmp #4
+    bcs halfBlocked
+    clc
+    rtl
+:   lda $22
+    cmp #4
+    bcc halfFree
+    sec
+    rtl
+rising:
+    lda direction
+    beq @forward
+    cmp #1
+    beq @back
+    cmp #2
+    beq @back
+@forward:
+    lda $20
+    clc
+    adc $22
+    cmp #7
+    bcs seamBlocked
+    clc
+    rtl
+@back:
+    lda $20
+    clc
+    adc $22
+    cmp #8
+    bcc seamBlocked
+    clc
+    rtl
+falling:
+    lda direction
+    beq fallingBack
+    cmp #1
+    beq @forward
+    cmp #2
+    beq fallingBack
+@forward:
+    lda $20
+    cmp $22
+    bcs seamBlocked
+seamFree:
+    clc
+    rtl
+fallingBack:
+    lda $22
+    cmp $20
+    bcs seamBlocked
+    clc
+    rtl
+west:
+    lda direction
+    cmp #2
+    beq :+
+    cmp #3
+    beq seamBlocked
+    lda $20
+    beq seamBlocked
+    clc
+    rtl
+:   lda $20
+    bne seamFree
+seamBlocked:
+    sec
+    rtl
+east:
+    lda direction
+    cmp #3
+    beq :+
+    cmp #2
+    beq seamBlocked
+    lda $20
+    cmp #7
+    beq seamBlocked
+    clc
+    rtl
+:   lda $20
+    cmp #7
+    bcc seamFree
+    sec
+    rtl
+
+probes:
+    lda #0
+    xba
+    lda direction
+    asl
+    tax
+    jmp (.loword(@directions),x)
+@directions:
+    .addr probeDown,probeUp,probeLeft,probeRight
+.macro horizontal name, operation, carry
+name:
+    rep #$20
+    lda worldX
+    carry
+    operation #8
+    sta $00
+    lda worldY
+    sta $02
+    sep #$20
+    jsl probe
+    rtl
+.endmacro
+.macro vertical name, operation, carry
+name:
+    .repeat 2, side
+    rep #$20
+    lda worldY
+    carry
+    operation #4
+    sta $02
+    lda worldX
+    .if side = 0
+    clc
+    adc #4
+    .else
+    sec
+    sbc #4
+    .endif
+    sta $00
+    sep #$20
+    jsl probe
+    .if side = 0
+    bcc :+
+    rtl
+:
+    .else
+    rtl
+    .endif
+    .endrepeat
+.endmacro
+horizontal probeRight, adc, clc
+horizontal probeLeft, sbc, sec
+vertical probeDown, adc, clc
+vertical probeUp, sbc, sec
+.delmacro horizontal
+.delmacro vertical
+.assert * = $0186d8, error, "collision length"
 .endscope
