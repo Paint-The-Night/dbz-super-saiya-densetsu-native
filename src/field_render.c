@@ -1351,7 +1351,8 @@ static bool render_load_menu(const FieldGame *game, FieldScreen screen) {
 
 static bool inventory_window(const FieldGame *game) {
   return game->bag.fromMenu && (game->bag.mode == BAG_BROWSE || game->bag.mode == BAG_ACTION ||
-         game->bag.mode == BAG_DISCARD || game->bag.mode == BAG_WARNING);
+         game->bag.mode == BAG_DISCARD || game->bag.mode == BAG_WARNING ||
+         game->bag.mode == BAG_TARGET || game->bag.mode == BAG_RECOVER || game->bag.mode == BAG_NO_EFFECT);
 }
 
 static bool inventory_label(TextPage *page, unsigned x, unsigned y, const char *label) {
@@ -1362,7 +1363,7 @@ static bool inventory_label(TextPage *page, unsigned x, unsigned y, const char *
 
 /* $01:CACB. The price uses two rows of tiles, with flipped halves for
  * symmetrical digits. Story cards have their own symbol instead. */
-static void inventory_price(TextPage *page, unsigned price) {
+static void inventory_price(TextPage *page, unsigned price, unsigned x, unsigned y) {
   uint16_t badge[] = {0x3560,0x3561,0x3562,0x7560,0xb560,0xb561,0xb562,0x3573};
   if(price == 255) {
     static const uint16_t special[] = {0x2d17,0x2121,0x2122,0x2c95,0x2ca2,0x2123,0x2124,0x2d18};
@@ -1374,7 +1375,7 @@ static void inventory_price(TextPage *page, unsigned price) {
       badge[i+4] = digit == 0 || digit == 6 ? 0xb562 : digit == 8 ? 0xb56b : badge[i]+16;
     }
   }
-  for(unsigned i = 0; i < 8; i++) page->tiles[8+i/4][20+i%4] = badge[i];
+  for(unsigned i = 0; i < 8; i++) page->tiles[y+i/4][x+i%4] = badge[i];
 }
 
 static bool inventory_rows(TextPage *page, const FieldGame *game, const SupportInventory *cards,
@@ -1389,7 +1390,7 @@ static bool inventory_rows(TextPage *page, const FieldGame *game, const SupportI
   return true;
 }
 
-static bool inventory_portrait(FieldScreen screen, unsigned face, unsigned palette) {
+static bool inventory_portrait(FieldScreen screen, unsigned face, unsigned palette, unsigned left, unsigned top) {
   Portrait portrait;
   if(!load_portrait(&portrait,PORTRAIT_ELDER+face)) return false;
   if(face != palette) {
@@ -1400,8 +1401,29 @@ static bool inventory_portrait(FieldScreen screen, unsigned face, unsigned palet
   for(unsigned y = 0; y < PORTRAIT_SIZE; y++)
     for(unsigned x = 0; x < PORTRAIT_SIZE; x++) {
       unsigned ink = portrait.pixels[y][x];
-      if(ink) color_pixel(screen[32+y][160+x],portrait.palette.colors[ink]);
+      if(ink) color_pixel(screen[top+y][left+x],portrait.palette.colors[ink]);
     }
+  return true;
+}
+
+static bool draw_recovery_menu(const FieldGame *game, TextPage *page, const StatusParty *party,
+                               unsigned type) {
+  unsigned slot = game->bag.hero, age = game->bag.cursorAge;
+  if(!recovery_target_tiles(page,party,slot)) return false;
+  inventory_price(page,support_prices[type],4,27);
+  unsigned row = 0;
+  for(unsigned i = 0; i < slot; i++) row += hero_available(&party->heroes[i]);
+  bool noEffect = game->bag.mode == BAG_NO_EFFECT || game->bag.redraw == DISMISS_NO_EFFECT;
+  bool applying = game->bag.mode == BAG_RECOVER || noEffect;
+  bool blink = applying || game->bag.movedCursor || (age >= 11 && ((age-3)/8)%2);
+  if(game->bag.redraw == CLOSE_TARGET) blink = game->bag.heldBlink;
+  if((applying || age >= 11 || game->bag.redraw == CLOSE_TARGET) &&
+     !draw_menu_cursor(page,RECOVERY_WINDOW,row,blink)) return false;
+  if(noEffect && (age >= 2 || game->bag.redraw == DISMISS_NO_EFFECT)) {
+    if(!draw_menu_layout(page,LAYOUT_NO_EFFECT,0) || !inventory_label(page,19,12,"このカードを") ||
+       !inventory_label(page,23,14,"つかっても") || !inventory_label(page,19,16,"いみがありません‼"))
+      return false;
+  }
   return true;
 }
 
@@ -1423,7 +1445,13 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   bool flying = game->field.player.flying;
   unsigned root = flying ? FLY_WINDOW : WALK_WINDOW;
   StatusParty party = status_party(&game->battle);
-  if(party.heroes[1].active && !stats_portrait(screen,&party,1,26,2)) return false;
+  bool target = (game->bag.mode == BAG_TARGET && game->bag.cursorAge >= 4) ||
+                game->bag.mode == BAG_RECOVER || game->bag.mode == BAG_NO_EFFECT ||
+                game->bag.redraw == CLOSE_TARGET || game->bag.redraw == DISMISS_NO_EFFECT;
+  unsigned portrait = !target ? 1 : game->bag.target.portraitDelay ?
+                      game->bag.target.previousHero : game->bag.hero;
+  if(portrait >= ALLY_SLOTS) return false;
+  if(party.heroes[portrait].active && !stats_portrait(screen,&party,portrait,26,2)) return false;
   if(!draw_menu_window(&page,root,0) ||
      !draw_battle_labels(&page,flying ? FLY_LABELS : WALK_LABELS) ||
      !draw_menu_cursor(&page,root,flying ? 1 : 3,false)) return false;
@@ -1459,7 +1487,7 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   /* Transparent portrait pixels reveal the dimmed map. */
   for(unsigned y = 4; y < 8; y++)
     for(unsigned x = 20; x < 24; x++) page.tiles[y][x] = 0x2400;
-  inventory_price(&page,support_prices[type]);
+  inventory_price(&page,support_prices[type],20,8);
   MessageBuffer encoded;
   if(!encode_message(&encoded,message_text(0,type))) return false;
   TextMessage text = {{encoded.bytes,encoded.size},12,23,false};
@@ -1492,13 +1520,15 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
       page.tiles[8][26] = 0x243f; /* Double exclamation mark. */
     }
   }
+  if(target && !draw_recovery_menu(game,&page,&party,type)) return false;
   paint_command_page(game,screen,NULL,&page,FIELD_HEIGHT);
+  if(target) return inventory_portrait(screen,type,type,32,184);
   if(warning || opening || game->bag.closingTicks == 1) return true;
   unsigned face = type;
   if((moving && delay <= 7) || (dropping && game->bag.redrawTicks <= 5))
     face = game->inventory.cards[game->bag.slot].type;
   bool oldPalette = (moving && delay == 7) || (dropping && game->bag.redrawTicks == 5);
-  return inventory_portrait(screen,face,oldPalette ? type : face);
+  return inventory_portrait(screen,face,oldPalette ? type : face,160,32);
 }
 
 static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
@@ -1509,6 +1539,12 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   bool flying = game->field.player.flying;
   bool rootMenu = p->step == FIELD_COMMANDS;
   if(rootMenu && p->age < COMMAND_WINDOW) return true;
+  if(game->bag.target.closing) {
+    StatusParty party = status_party(b);
+    unsigned type = game->bag.beforeDrop.cards[game->bag.previousSlot].type;
+    return stats_portrait(screen,&party,game->bag.hero,26,2) &&
+           inventory_portrait(screen,type,type,32,184);
+  }
   if(changing || game->commandClosing || (rootMenu && p->age >= COMMAND_PORTRAITS)) {
     StatusParty party = status_party(b);
     if(!stats_portrait(screen,&party,0,2,2)) return false;
@@ -1517,7 +1553,7 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   if(game->bag.redraw == DROP_CARD && !game->inventory.count) {
     /* The last discard clears all windows before restoring Talk or Land. */
     unsigned type = game->bag.beforeDrop.cards[0].type;
-    return game->bag.redrawTicks != 2 || inventory_portrait(screen,type,type);
+    return game->bag.redrawTicks != 2 || inventory_portrait(screen,type,type,160,32);
   }
   if(game->commandClosing || (changing && game->field.animation.phase == FINISH)) return true;
   unsigned blink = rootMenu ? ((p->age-COMMAND_WINDOW+1)/8)%2 : (p->age/8)%2;
@@ -1699,7 +1735,7 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
   if(inventory || (commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
     bool air = game->field.player.flying;
     unsigned first = commands && commandAge == COMMAND_DIM ? (air ? 80 : 69) : 0;
-    unsigned end = commands || inventory ? FIELD_HEIGHT : game->commandClosing ? 40 : (air ? 53 : 43);
+    unsigned end = commands || inventory ? FIELD_HEIGHT : game->commandClosing ? (game->bag.target.closing ? 44 : 40) : (air ? 53 : 43);
     for(unsigned y = first; y < end; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++)
         for(unsigned c = 0; c < 3; c++) {

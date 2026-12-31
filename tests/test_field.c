@@ -355,6 +355,28 @@ static void test_field_recovery(void) {
   CHECK(heroes[1].hp == heroes[1].maxHp && heroes[1].ki == heroes[1].maxKi);
   CHECK(!heroes[0].hp && game.inventory.count == 2 && game.bag.slot == 1);
   CHECK(game.inventory.cards[1].type == 25 && game.inventory.cards[1].attributes == 210);
+
+  /* Use the final card via the field menu. A downed ally has no row,
+   * and the full-health warning must not spend the card. */
+  CHECK(start_field_game(&game));
+  FieldControls menu = {.direction=FACE_NONE,.menu=true};
+  FieldControls up = {.direction=FACE_UP}, idle = {.direction=FACE_NONE};
+  heroes[0].hp = 0;
+  heroes[1].hp = heroes[1].maxHp;
+  game.inventory = (SupportInventory){.count=1,.cards={{FULL_HP_CARD,support_attributes[FULL_HP_CARD]}}};
+  CHECK(step_field_game(&game,menu) && step_field_game(&game,up));
+  CHECK(step_field_game(&game,idle) && step_field_game(&game,up));
+  for(unsigned i = 0; i < 3; i++) CHECK(step_field_game(&game,confirm));
+  CHECK(game.bag.mode == BAG_TARGET && game.bag.hero == 1);
+  CHECK(step_field_game(&game,up) && game.bag.hero == 1);
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_NO_EFFECT);
+  for(unsigned i = 0; i < 5; i++) CHECK(step_field_game(&game,idle) && render_field_game(&game,screen));
+  CHECK(step_field_game(&game,back) && game.bag.mode == BAG_TARGET && game.inventory.count == 1);
+  heroes[1].hp -= 12;
+  CHECK(step_field_game(&game,confirm) && game.bag.mode == BAG_RECOVER);
+  for(unsigned i = 0; i < 52; i++) CHECK(step_field_game(&game,idle) && render_field_game(&game,screen));
+  CHECK(!game.inventory.count && game.bag.mode == BAG_CLOSED && !game.fieldMenu);
+  CHECK(heroes[1].hp == heroes[1].maxHp && !heroes[0].hp);
 }
 
 static void walk_to(FieldGame *game, Facing direction, unsigned y) {

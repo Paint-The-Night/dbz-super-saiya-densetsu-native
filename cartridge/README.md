@@ -117,7 +117,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:D37A–D5D0 | 00D37A–00D5D0 | 599 | text.s, script cues, window selection, 52 action addresses, actions 0–7 and Yes/No input |
 | $01:DBDC–DC5F | 00DBDC–00DC5F | 132 | hand.s, support item dispatcher and 33 handler addresses |
 | $01:DC60–DD58 | 00DC60–00DD58 | 249 | recovery.s, HP recovery and low-HP stat changes |
+| $01:DD59–DE94 | 00DD59–00DE94 | 316 | recovery.s, consume card, resume field or battle, restore 50 or 25 HP and start full Ki recovery |
 | $01:DE95–DECC | 00DE95–00DECC | 56 | recovery.s, Ki recovery |
+| $01:DECD–DF02 | 00DECD–00DF02 | 54 | recovery.s, restore 10 Ki |
 | $01:DF03–DFCB | 00DF03–00DFCB | 201 | hand.s, King Kai and Grand Elder cards |
 | $01:DFCC–E01A | 00DFCC–00E01A | 79 | hand.s, choose an enemy and apply Grandpa Gohan’s card |
 | $01:E01B–E065 | 00E01B–00E065 | 75 | recovery.s, combined HP and Ki updates |
@@ -144,6 +146,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:ECED–ED2D | 00ECED–00ED2D | 65 | hand.s, Goku wild card |
 | $01:ED2E–EDF3 | 00ED2E–00EDF3 | 198 | hand.s, Piccolo targeting, preview and enemy card replacement |
 | $01:F150–F164 | 00F150–00F164 | 21 | hand.s, timed support card phases |
+| $01:F165–F247 | 00F165–00F247 | 227 | recovery.s, check fighter and hand targets, show no-effect warning |
+| $01:F248–F2FB | 00F248–00F2FB | 180 | recovery.s, Porunga cursor and spent wish checks |
 | $01:F2FC–F2FE | 00F2FC–00F2FE | 3 | Porunga wish flags |
 | $01:F2FF–F3B0 | 00F2FF–00F3B0 | 178 | hand.s, Scouter sights and animated meter |
 | $01:F3B1–F3BC | 00F3B1–00F3BC | 12 | Four meter phases |

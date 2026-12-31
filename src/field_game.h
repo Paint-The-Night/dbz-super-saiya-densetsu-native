@@ -168,7 +168,7 @@ typedef struct {
   Hero heroes[SAVE_SLOTS][ALLY_SLOTS];
 } LoadMenu;
 
-typedef enum { LIST_READY, DROP_CARD, KEEP_CARD, DISMISS_WARNING, CLOSE_ACTION } InventoryRedraw;
+typedef enum { LIST_READY, DROP_CARD, KEEP_CARD, DISMISS_WARNING, CLOSE_ACTION, CLOSE_TARGET, DISMISS_NO_EFFECT } InventoryRedraw;
 
 typedef struct {
   FieldEvent event;
@@ -210,7 +210,7 @@ typedef struct {
   unsigned flightMenuAge;
   unsigned saveRequest; /* Selected slot plus one, for the host to handle this frame. */
   struct {
-    enum { BAG_CLOSED, BAG_BROWSE, BAG_ACTION, BAG_DISCARD, BAG_WARNING, BAG_RADAR, BAG_TAIL, BAG_BUBBLES, BAG_SCOUTER, BAG_TARGET, BAG_PARTY, BAG_SHENRON,
+    enum { BAG_CLOSED, BAG_BROWSE, BAG_ACTION, BAG_DISCARD, BAG_WARNING, BAG_RADAR, BAG_TAIL, BAG_BUBBLES, BAG_SCOUTER, BAG_TARGET, BAG_NO_EFFECT, BAG_PARTY, BAG_SHENRON,
            BAG_WISH, BAG_WISH_TARGET, BAG_WISHING, BAG_ENEMY, BAG_PICCOLO,
            BAG_POWER, BAG_RECOVER, BAG_HAND, BAG_CHANGING_HAND } mode;
     unsigned slot, hero, enemyColumn, piccoloTicks;
@@ -224,6 +224,10 @@ typedef struct {
     bool heldBlink, heldChoice;
     SupportInventory beforeDrop;
     Facing held;
+    struct {
+      unsigned previousHero, portraitDelay, age, hold;
+      bool closing;
+    } target;
     BattleRecovery recovery;
     PartyRecovery partyRecovery;
     RadarLocation radar;

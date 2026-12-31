@@ -1676,7 +1676,78 @@ static bool choose_card_action(FieldGame *game, FieldControls controls, bool mov
   return false;
 }
 
+/* $01:8D05. Field healing cards open a party list first. Eligibility
+ * for healing is checked only when the player confirms a fighter. */
+static bool step_recovery_target(FieldGame *game, FieldControls key) {
+  Hero *heroes = game->battle.party.heroes;
+  unsigned slot = game->bag.hero;
+  if(game->bag.slot >= game->inventory.count || slot >= ALLY_SLOTS || !hero_available(&heroes[slot]))
+    return false;
+  unsigned type = game->inventory.cards[game->bag.slot].type;
+  if(game->bag.target.portraitDelay) game->bag.target.portraitDelay--;
+  if(game->bag.mode == BAG_RECOVER) {
+    if(++game->bag.target.age < 2) return true;
+    /* $01:DD54 waits 48 updates before dispatching the cleanup step. */
+    if(!game->bag.target.hold) {
+      if(tick_recovery(&heroes[slot],game->bag.recovery.goal)) game->bag.target.hold = 49;
+      return true;
+    }
+    if(--game->bag.target.hold) return true;
+    game->bag.beforeDrop = game->inventory;
+    game->bag.previousSlot = game->bag.slot;
+    if(!consume_bag_item(game)) return false;
+    game->bag.mode = BAG_CLOSED;
+    game->bag.target.closing = true;
+    game->commandClosing = true;
+    return true;
+  }
+  if(key.cards) {
+    game->bag.mode = BAG_CLOSED;
+    return true;
+  }
+  if(game->bag.mode == BAG_NO_EFFECT) {
+    if(key.interact || key.leave) {
+      game->bag.mode = BAG_TARGET;
+      redraw_inventory(game,DISMISS_NO_EFFECT,17);
+    }
+    return true;
+  }
+  if(key.leave) {
+    game->bag.mode = BAG_ACTION;
+    redraw_inventory(game,CLOSE_TARGET,14);
+    return true;
+  }
+  if(key.direction != game->bag.held && (key.direction == FACE_DOWN || key.direction == FACE_UP)) {
+    unsigned step = key.direction == FACE_UP ? ALLY_SLOTS-1 : 1;
+    do slot = (slot+step)%ALLY_SLOTS; while(!hero_available(&heroes[slot]));
+    game->bag.target.previousHero = game->bag.hero;
+    game->bag.hero = slot;
+    game->bag.target.portraitDelay = 2;
+    game->bag.movedCursor = true;
+    game->soundCue = CUE_MOVE;
+  }
+  game->bag.held = key.direction;
+  if(game->bag.cursorAge%8 == 3) game->bag.movedCursor = false;
+  if(key.interact) {
+    game->bag.target.age = game->bag.target.hold = 0;
+    game->bag.movedCursor = false;
+    if(plan_recovery(&game->bag.recovery.goal,type,&heroes[slot])) {
+      game->bag.mode = BAG_RECOVER;
+    } else {
+      game->bag.mode = BAG_NO_EFFECT;
+      game->bag.cursorAge = 0;
+      game->soundCue = CUE_DENIED;
+    }
+  }
+  return true;
+}
+
 static bool step_bag(FieldGame *game, FieldControls controls) {
+  if(game->bag.fromMenu && (game->bag.mode == BAG_TARGET || game->bag.mode == BAG_NO_EFFECT ||
+                            game->bag.mode == BAG_RECOVER)) {
+    game->bag.cursorAge++;
+    return step_recovery_target(game,controls);
+  }
   if(game->bag.mode == BAG_POWER)
     return !tick_power_card(&game->battle.encounter,game->bag.hero) || consume_bag_item(game);
   Encounter *battle = &game->battle.encounter;
@@ -1947,10 +2018,15 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
       if(select_hand_target(change, hand, 1)) game->bag.mode = BAG_HAND;
       return true;
     }
+    if(game->bag.fromMenu && type > KI_10_CARD && type != FULL_RECOVERY_CARD) return true;
     for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-      if(can_target_hero(game,type,i)) {
+      if(game->bag.fromMenu ? hero_available(&heroes[i]) : can_target_hero(game,type,i)) {
         game->bag.hero = i;
         game->bag.mode = BAG_TARGET;
+        game->bag.cursorAge = 0;
+        game->bag.movedCursor = false;
+        game->bag.target.portraitDelay = 5;
+        game->bag.target.previousHero = heroes[1].active ? 1 : i;
         break;
       }
     }
@@ -2448,10 +2524,12 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
        controls.direction != FACE_NONE || !--game->bag.redrawTicks) {
       game->bag.redraw = LIST_READY;
       /* A restored action cursor is visible from its first frame. */
-      game->bag.cursorAge = game->bag.mode == BAG_BROWSE ? 8 : 17;
+      game->bag.cursorAge = game->bag.mode == BAG_BROWSE ? 8 :
+                            game->bag.mode == BAG_TARGET ? 19 : 17;
     }
   }
   if(game->bag.closingTicks) game->bag.closingTicks--;
+  game->bag.target.closing = false;
   bool afterCancel = game->commandClosing;
   game->commandClosing = false;
   game->soundCue = CUE_SILENT;

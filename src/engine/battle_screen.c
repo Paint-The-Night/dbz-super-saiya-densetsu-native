@@ -520,17 +520,23 @@ static void portrait_space(TextPage *page, unsigned x, unsigned y) {
     for(unsigned j = 0; j < 4; j++) page->tiles[y+i][x+j] = 0x2400;
 }
 
-static bool status_values(TextPage *page, unsigned x, unsigned y, const Hero *hero) {
-  status_digits(page,x,y,hero->level,2);
-  page->tiles[y+3][x] = 0x248f;
+static bool status_vitals(TextPage *page, unsigned x, unsigned hpRow, unsigned powerRow,
+                          const Hero *hero) {
+  unsigned kiRow = hpRow+3;
+  page->tiles[hpRow+1][x] = 0x248f;
   uint8_t digits[8];
   TextSpan ki = amount_text(digits,hero->ki);
-  if(!write_card_name(page,x,y+5,ki)) return false;
-  page->tiles[y+5][x+ki.size] = 0x248f;
-  return status_number(page,x,y+2,hero->hp) &&
-         status_number(page,x+1,y+3,hero->maxHp) &&
-         (!hero->maxKi || status_number(page,x+ki.size+1,y+5,hero->maxKi)) &&
-         (!hero->power || status_number(page,x,y+6,hero->power));
+  if(!write_card_name(page,x,kiRow,ki)) return false;
+  page->tiles[kiRow][x+ki.size] = 0x248f;
+  return status_number(page,x,hpRow,hero->hp) &&
+         status_number(page,x+1,hpRow+1,hero->maxHp) &&
+         (!hero->maxKi || status_number(page,x+ki.size+1,kiRow,hero->maxKi)) &&
+         (!hero->power || status_number(page,x,powerRow,hero->power));
+}
+
+static bool status_values(TextPage *page, unsigned x, unsigned y, const Hero *hero) {
+  status_digits(page,x,y,hero->level,2);
+  return status_vitals(page,x,y+2,y+6,hero);
 }
 
 /* $01:BD44 wraps rows and columns independently, including empty slots. */
@@ -575,6 +581,49 @@ static bool status_text(TextPage *page, unsigned x, unsigned y, const char *text
   TextSpan span;
   return encode_name(&span,storage.glyphs,sizeof storage.glyphs,text) &&
          write_card_name(page,x,y,span);
+}
+
+static void school_badge(TextPage *page, unsigned x, unsigned y, unsigned school) {
+  page->tiles[y][x] = 0x2d17;
+  page->tiles[y][x+3] = 0x2c95;
+  page->tiles[y+1][x] = 0x2ca2;
+  page->tiles[y+1][x+3] = 0x2d18;
+  const SuitSymbol *symbol = &suit_symbols[school];
+  for(unsigned j = 0; j < 4; j++)
+    page->tiles[y+j/2][x+1+j%2] = 0x2000 | symbol->palette<<10 | symbol->tiles[j];
+}
+
+/* $01:8D34. The list shows all available fighters, even when the
+ * selected card cannot increase their current HP or Ki. */
+bool recovery_target_tiles(TextPage *page, const StatusParty *party, unsigned slot) {
+  if(slot >= ALLY_SLOTS || !hero_available(&party->heroes[slot])) return false;
+  unsigned count = 0;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) count += hero_available(&party->heroes[i]);
+  if(!draw_menu_layout(page,LAYOUT_RECOVERY,count)) return false;
+  for(unsigned i = 0; i < 7; i++)
+    page->tiles[3][11+i] = 0x2400+(i < 2 ? status_headings[2][i] :
+                                  i >= 5 ? status_headings[5][i-5] : 1);
+  unsigned row = 4;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *member = &party->heroes[i];
+    if(!hero_available(member)) continue;
+    if(member->path >= GROWTH_PATHS || !status_text(page,4,row,fighter_names[member->path]) ||
+       !status_number(page,11,row,member->hp) || !status_number(page,16,row,member->ki)) return false;
+    row += 2;
+  }
+  const Hero *hero = &party->heroes[slot];
+  if(!party->rules.catalog || hero->type >= party->rules.catalog->typeCount) return false;
+  unsigned school = party->rules.catalog->types[hero->type].school;
+  if(school >= 8) return false;
+  static const unsigned lines[] = {3,6,9,11}, headings[] = {0,2,5,6};
+  for(unsigned i = 0; i < 4; i++)
+    for(unsigned j = 0; j < 2; j++)
+      page->tiles[lines[i]][21+j] = 0x2400+status_headings[headings[i]][j];
+  status_digits(page,22,4,hero->level,2);
+  school_badge(page,26,6,school);
+  portrait_space(page,26,2);
+  portrait_space(page,4,23);
+  return status_vitals(page,22,7,12,hero);
 }
 
 const char load_question[] = "どのデータにしますか？";
@@ -669,13 +718,7 @@ bool fighter_status_tiles(TextPage *page, const StatusParty *party, unsigned slo
   const Level *next = hero_level(growth,hero->path,hero->level+1);
   unsigned left = next && !growth[hero->path].fixedStats ? next->experience-hero->experience : 0;
   status_digits(page,6,18,left,7);
-  page->tiles[26][6] = 0x2d17;
-  page->tiles[26][9] = 0x2c95;
-  page->tiles[27][6] = 0x2ca2;
-  page->tiles[27][9] = 0x2d18;
-  const SuitSymbol *symbol = &suit_symbols[school];
-  for(unsigned j = 0; j < 4; j++)
-    page->tiles[26+j/2][7+j%2] = 0x2000 | symbol->palette<<10 | symbol->tiles[j];
+  school_badge(page,6,26,school);
   const MoveList *body = &party->rules.moves[hero->type];
   unsigned costIndex = technique_index(body,selected);
   status_digits(page,26,10,costIndex ? body->entries[costIndex].kiCost : 0,3);

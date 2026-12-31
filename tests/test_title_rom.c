@@ -16,12 +16,25 @@ static Facing movement(unsigned frame) {
 }
 
 typedef enum { WALK, CRUISE, BOOST, CHANGE_ALTITUDE, DISCARD_CARD, KEEP_RADAR, PAGE_CARDS,
-               DROP_LAST, CANCEL_DROP, LOCKED_USE } Route;
+               DROP_LAST, CANCEL_DROP, LOCKED_USE, HEAL, RESTORE_KI, RESTORE_BOTH,
+               CANCEL_HEAL, FULL_HEALTH } Route;
+
+static bool recovery_route(Route route) {
+  return route == HEAL || route == RESTORE_KI || route == RESTORE_BOTH ||
+         route == CANCEL_HEAL || route == FULL_HEALTH;
+}
 
 static FieldControls inventory_menu(unsigned frame, Route route) {
   FieldControls key = {.direction=FACE_NONE};
   key.menu = frame == 1200;
   if(frame == 1240 || frame == 1260) key.direction = FACE_UP;
+  if(recovery_route(route)) {
+    if(frame == 1360 || (frame == 1530 && route != FULL_HEALTH)) key.direction = FACE_DOWN;
+    key.interact = frame == 1280 || frame == 1400 || frame == 1480 ||
+                   (frame == 1580 && route != CANCEL_HEAL) || (frame == 1620 && route == FULL_HEALTH);
+    key.leave = route == CANCEL_HEAL && (frame == 1600 || frame == 1660);
+    return key;
+  }
   if(route == PAGE_CARDS) {
     if(frame == 1320) key.direction = FACE_UP;
     if(frame >= 1340 && frame <= 1520 && frame%20 == 0) key.direction = FACE_DOWN;
@@ -59,13 +72,21 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   bool radar = route == KEEP_RADAR;
   bool paging = route == PAGE_CARDS;
   bool locked = route == LOCKED_USE;
-  bool inventory = paging || radar || locked || route == DISCARD_CARD ||
+  bool healing = recovery_route(route);
+  if(healing) {
+    game.battle.party.heroes[0].hp = route == FULL_HEALTH ? 80 : 3;
+    game.battle.party.heroes[1].hp = 5;
+    if(route == RESTORE_KI || route == RESTORE_BOTH) game.battle.party.heroes[1].ki = 1;
+  }
+  bool inventory = healing || paging || radar || locked || route == DISCARD_CARD ||
                    route == CANCEL_DROP || route == DROP_LAST;
   if(inventory) {
     game.inventory.count = route == DROP_LAST ? 1 : 10;
     for(unsigned i = 0; i < game.inventory.count; i++) {
       unsigned type = i == 2 ? CARD_DRAGON_RADAR : i;
       if(locked && i == 1) type = CARD_KING_KAI;
+      if(route == RESTORE_KI && i == 1) type = KI_10_CARD;
+      if(route == RESTORE_BOTH && i == 1) type = FULL_RECOVERY_CARD;
       game.inventory.cards[i] = (SupportCard){type,support_attributes[type]};
     }
   }
@@ -86,7 +107,7 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
    * corresponding C inputs follow the visible cartridge updates. */
   WorldPoint at = {0};
   unsigned last = inventory ? 1610 : altitude ? 1620 : 1339;
-  if(paging || locked || route == CANCEL_DROP) last = 1700;
+  if(healing || paging || locked || route == CANCEL_DROP) last = 1700;
   for(unsigned frame = 0; frame <= last; frame++) {
     FieldControls command = inventory ? inventory_menu(frame,route) : altitude ? flight_menu(frame) : idle;
     Facing direction = altitude || inventory ? command.direction : movement(frame);
@@ -112,7 +133,21 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
       else if(altitude && frame >= 1202) key = flight_menu(frame-2);
       else if(frame >= 1212) key.direction = movement(frame-2);
       CHECK(step_field_game(&game,key));
-      if(paging) {
+      if(healing) {
+        if(frame == 1520) CHECK(game.bag.mode == BAG_TARGET && game.bag.hero == 0);
+        if(frame == 1560) CHECK(game.bag.hero == (route != FULL_HEALTH));
+        if(frame == 1610 && route == FULL_HEALTH) CHECK(game.bag.mode == BAG_NO_EFFECT);
+        if(frame == last) {
+          const Hero *piccolo = &game.battle.party.heroes[1];
+          bool used = route != CANCEL_HEAL && route != FULL_HEALTH;
+          CHECK(game.inventory.count == (used ? 9 : 10));
+          CHECK(piccolo->hp == (route == HEAL ? 55 : route == RESTORE_BOTH ? 77 : 5));
+          CHECK(piccolo->ki == (route == RESTORE_KI ? 11 : 12));
+          if(used) CHECK(game.bag.mode == BAG_CLOSED && !game.fieldMenu);
+          if(route == CANCEL_HEAL) CHECK(game.bag.mode == BAG_BROWSE);
+          if(route == FULL_HEALTH) CHECK(game.bag.mode == BAG_TARGET);
+        }
+      } else if(paging) {
         if(frame == 1498) CHECK(game.bag.slot == 8);
         if(frame == 1578) CHECK(game.bag.slot == 9 && game.inventory.count == 10);
         if(frame == 1610) CHECK(game.fieldMenu && game.battle.prompt.cursor == 3);
@@ -176,6 +211,11 @@ int main(int argc, char **argv) {
   CHECK(argc == 2);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  compare_continue(rom,size,RESTORE_KI);
+  compare_continue(rom,size,RESTORE_BOTH);
+  compare_continue(rom,size,HEAL);
+  compare_continue(rom,size,CANCEL_HEAL);
+  compare_continue(rom,size,FULL_HEALTH);
   compare_continue(rom,size,PAGE_CARDS);
   compare_continue(rom,size,LOCKED_USE);
   compare_continue(rom,size,DROP_LAST);
@@ -187,6 +227,7 @@ int main(int argc, char **argv) {
   compare_continue(rom,size,CRUISE);
   compare_continue(rom,size,BOOST);
   free(rom);
+  puts("Matched field recovery, cancellation and full-health warning frame by frame.");
   puts("Matched 1,159 continuous frames through inventory paging and returning to the field.");
   puts("Matched discard, empty inventory, cancellation, locked use and Dragon Radar protection frame by frame.");
   puts("Matched three 798-frame movement routes and 1,079 frames of takeoff, landing and menu cancellation.");
