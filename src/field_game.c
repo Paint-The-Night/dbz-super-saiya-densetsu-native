@@ -876,8 +876,10 @@ static bool step_field_event(FieldGame *game) {
     case STORY_KI_EXERCISE:
       talk->visible = true;
       talk->prompt = TRAIN_EXERCISE;
-      return begin_ki_training(&battle->party,talk->selection) &&
-             start_ki_exercise(&talk->exercise,&game->training);
+      if(!begin_ki_training(&battle->party,talk->selection) ||
+         !start_ki_exercise(&talk->exercise,&game->training)) return false;
+      talk->kiPage = talk->exercise.stage == KI_TOO_LOW ? KI_RESULT : KI_INSTRUCTIONS;
+      return load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&battle->landing);
     case STORY_END_SIDE_EVENT:
       if(currentEvent == 75 || currentEvent == 79) {
         game->training.travelMode = 0;
@@ -1610,13 +1612,23 @@ static bool step_prompt(FieldGame *game, FieldControls controls) {
         default: return true;
       }
     case TRAIN_EXERCISE:
-      if(talk->exercise.stage == KI_RUNNING) {
+      if(talk->kiPage < KI_CHARGE) {
+        if(controls.interact) talk->kiPage++;
+        return true;
+      }
+      if(talk->kiPage == KI_CHARGE) {
         if(controls.autoFight) pressed |= 1u<<PAD_X;
         if(controls.escape) pressed |= 1u<<PAD_Y;
         tick_ki_exercise(&talk->exercise, pressed);
-        return talk->exercise.frames < KI_EXERCISE_FRAMES || resolve_ki_exercise(&talk->exercise, state);
+        if(talk->exercise.frames < KI_EXERCISE_FRAMES) return true;
+        talk->kiPage = KI_RESULT;
+        return resolve_ki_exercise(&talk->exercise,state);
       }
       if(!controls.interact) return true;
+      if(talk->kiPage == KI_RESULT && talk->exercise.stage != KI_TOO_LOW) {
+        talk->kiPage = KI_COST;
+        return true;
+      }
       talk->visible = false;
       return finish_ki_training(party) && step_field_event(game);
     default: return false;

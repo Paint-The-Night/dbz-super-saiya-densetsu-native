@@ -631,12 +631,16 @@ bool start_ki_exercise(KiExercise *exercise, const DialogueState *state) {
 
 unsigned tick_ki_exercise(KiExercise *exercise, unsigned pressed) {
   if(exercise->stage != KI_RUNNING || exercise->frames >= KI_EXERCISE_FRAMES) return 0;
+  /* A threshold schedules a new aura for the next exercise frame.
+   * The displayed tier survives an eight-bit score wrap. */
+  exercise->aura = exercise->nextAura;
   exercise->frames++;
   unsigned buttons = (1u<<PAD_A) | (1u<<PAD_B) | (1u<<PAD_X) | (1u<<PAD_Y);
   if(!(pressed & buttons)) return 0;
   /* Rev 1 counts one press per frame in a single byte. */
   unsigned old = ki_tier(exercise->presses);
   unsigned tier = ki_tier(++exercise->presses);
+  if(tier > old) exercise->nextAura = tier;
   return tier > old ? tier : 0;
 }
 

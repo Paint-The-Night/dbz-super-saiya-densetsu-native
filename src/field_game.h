@@ -53,6 +53,7 @@ typedef struct {
   Facing held;
   CardOffer rescue;
   KiExercise exercise;
+  enum { KI_INSTRUCTIONS, KI_RELEASE, KI_READY, KI_START, KI_CHARGE, KI_RESULT, KI_COST } kiPage;
   bool selling;
   unsigned cardSlot;
 } ConversationView;

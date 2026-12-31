@@ -192,6 +192,7 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
   add_executable(test-title-rom tests/test_title_rom.c ${FIELD_SOURCES})
   target_link_libraries(test-title-rom PRIVATE dbz_core)
   add_test(NAME title_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}")
+  add_test(NAME ki_training_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --ki)
   add_test(NAME game_over_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/victory.inputs")
   add_executable(test-battle-rom tests/test_battle_rom.c)

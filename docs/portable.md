@@ -2919,9 +2919,12 @@ The player restores the parent event and clears travel mode on exit.
 
 In the Ki exercise Z, X, A and R map to the
 four face buttons. The host accepts one press per frame at 60 Hz.
-The English menu and progress bar are temporary. The original Ki
-animations and backdrop are still missing. The ROM test for building
-8 follows a fallen Piccolo through result $81, state 13 and the reset
+The trainer menu is still in English. The exercise uses the Japanese
+instructions and result messages. The player advances a page at a
+time and goes straight from charging to the result. The rock-breaking
+sequence and original message timing remain to be restored.
+
+The ROM test for building 8 follows a fallen Piccolo through result $81, state 13 and the reset
 branch at $00:9535. The separate sparring event 4 returns to the field.
 The field test skips the GAME OVER scene, continues from the title through
 slot selection, checks the saved credit balance and confirms Piccolo is
@@ -2984,7 +2987,18 @@ returns `KI_TOO_LOW` and leaves the session available. For a running
 exercise, pass newly pressed buttons to `tick_ki_exercise` for 300 frames.
 Any combination of A, B, X and Y counts once per frame. The original
 eight-bit counter wraps at 256. Crossing a threshold signals a visual
-change. The host still handles the animation and message timing.
+change on the next tick. The displayed aura persists across a counter
+wrap. The final score still uses the wrapped value.
+
+`draw_ki_charge` places the solo fighter on the battle backdrop and
+mirrors four half-layouts using 187 two-bit tiles. The palette cycles
+and fighter flashes run on the exercise clock. The ROM test
+`ki_training_equivalence` loads a save outside the Earth trainer and
+plays through to the exercise twice, once each for Goku and Piccolo.
+It compares the score and screen at ticks 0 through 299, skipping
+duplicate display frames while the SNES loads larger auras. This
+comparison covers the charge only. It does not establish a match for
+other fighters, Namek or the surrounding dialogue.
 
 Call `resolve_ki_exercise` once after the last frame. Each completed attempt
 uses one session. The game deducts the percentage of the old maximum

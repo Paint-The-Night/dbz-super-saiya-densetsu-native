@@ -189,6 +189,19 @@ int main(void) {
   CHECK(exercise.stage == KI_MISSED && trainee.ki == 40 && trainee.maxKi == 101);
   CHECK(kiState.sessionsLeft == 1 && !resolve_ki_exercise(&exercise, &kiState));
 
+  /* The glow trails each threshold by one tick. A wrapped score
+   * still pays the miss cost even while the largest aura is visible. */
+  trainee.ki = 101;
+  exercise = (KiExercise){0};
+  CHECK(start_ki_exercise(&exercise,&kiState));
+  for(unsigned tick = 1; tick <= KI_EXERCISE_FRAMES; tick++) {
+    tick_ki_exercise(&exercise,tick <= 256 ? 1u<<(tick%2 ? PAD_A : PAD_X) : 0);
+    unsigned expected = (tick > 9) + (tick > 21) + (tick > 35) + (tick > 49);
+    CHECK(exercise.aura == expected);
+  }
+  CHECK(!exercise.presses && resolve_ki_exercise(&exercise,&kiState));
+  CHECK(exercise.stage == KI_MISSED && trainee.ki == 91 && !kiState.sessionsLeft);
+
   /* Two literals followed by a distance-two overlapping run. */
   uint8_t packed[] = {8, 0, 3, 'A', 'B', 0x23, 0};
   uint8_t out[32];

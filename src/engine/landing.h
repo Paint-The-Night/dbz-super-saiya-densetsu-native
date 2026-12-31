@@ -160,6 +160,7 @@ typedef struct {
   BattleNames names;
 } AttackPanel;
 enum { NEXT_ATTACK = 93, ATTACK_WINDOW_CLEAR = 14 };
+bool draw_training_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line, unsigned amount);
 bool draw_awakening_panel(uint8_t screen[][256][3], const TextFont *font,
                           AwakeningSpeech speech, unsigned face, unsigned age, unsigned delay);
 unsigned attack_intro_duration(AttackPanel panel);

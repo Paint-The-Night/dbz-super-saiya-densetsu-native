@@ -270,33 +270,6 @@ static bool pack_burst_rows(Section *out) {
   return true;
 }
 
-/* $05:F8B2 expands each half-row into a centered 32-tile strip.
- * Edge tiles run consecutively. Tile 1 fills the center, and the
- * right half reflects the left. Round effects reuse their upper
- * rows in reverse order below the midpoint. */
-typedef struct { uint8_t edge, fill; } EffectRow;
-typedef struct {
-  uint8_t top, firstTile;
-  bool round;
-  EffectRow rows[20];
-} EffectLayout;
-
-static const EffectLayout effectLayouts[] = {
-  {3,51,true,{{4,0},{6,0},{4,2},{4,4},{3,5},{2,6},{3,6},{2,7},{2,7}}},
-  {4,27,true,{{3,0},{6,0},{4,2},{3,4},{2,6},{2,6},{2,6},{2,6}}},
-  {7,13,true,{{3,0},{4,0},{3,2},{2,3},{2,3}}},
-  {8,4,true,{{2,0},{3,0},{2,2},{2,2}}},
-  {5,4,false,{{1,0},{2,0},{2,0},{3,0},{3,1},{2,2},{2,2},{2,2},{2,2},{2,2},
-              {4,0},{4,0},{2,0}}},
-  {4,35,false,{{1,0},{2,0},{3,0},{3,1},{3,2},{2,3},{2,3},{2,3},{2,3},{2,3},
-               {2,3},{5,0},{4,0},{3,0}}},
-  {2,71,false,{{1,0},{2,0},{3,0},{4,0},{4,1},{2,3},{3,3},{2,4},{2,4},{2,4},
-               {2,4},{2,4},{3,3},{3,3},{6,0},{5,0},{4,0}}},
-  {1,121,false,{{1,0},{2,0},{3,0},{4,0},{5,1},{4,2},{3,4},{3,4},{2,5},{3,5},
-                {3,5},{2,5},{3,5},{2,5},{4,4},{3,4},{7,0},{6,0},{6,0}}},
-  {11,12,false,{{2,9},{2,9},{2,9},{2,9}}}
-};
-
 static bool pack_effect_layouts(Section *out) {
   enum { BLANK = 0x8c39, SECOND = 0x8d3c };
   static uint8_t directory[BLANK-0x8add], roundRows[0x8cf0-BLANK], otherRows[0x8ed4-SECOND];
@@ -496,6 +469,16 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   }
   out[42] = (Section){0x46e00,sizeof burstColors,burstColors};
   out[43] = (Section){0x80abd,sizeof clouds,clouds};
-  return pack_effect_layouts(out+44) && out[35].length && out[29].length && out[30].length && out[25].length && out[26].length && out[27].length && out[28].length &&
+  static uint8_t aura[PACKED_CAPACITY(KI_AURA_TILES*16)];
+  for(unsigned i = 0; i < KI_AURA_TILES; i++)
+    if(!read_indexed_tile(beam[i],(const char *)kiAuraTiles[i],9)) return false;
+  out[47] = (Section){0x7197d,compress_tiles(beam,KI_AURA_TILES,2,aura),aura};
+  static uint8_t auraColors[4*32];
+  for(unsigned accent = 0; accent < 4; accent++)
+    for(unsigned phase = 0; phase < 4; phase++)
+      for(unsigned ink = 0; ink < 3; ink++)
+        word(auraColors+32*(3-accent)+8*phase+2*(ink+1),kiAuraColors[accent][phase][ink]);
+  out[48] = (Section){0x8083d,sizeof auraColors,auraColors};
+  return out[47].length && pack_effect_layouts(out+44) && out[35].length && out[29].length && out[30].length && out[25].length && out[26].length && out[27].length && out[28].length &&
          out[24].length && out[20].length && pack_combinations(out+18) && pack_burst_rows(out+37);
 }

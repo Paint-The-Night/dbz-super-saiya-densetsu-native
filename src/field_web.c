@@ -76,6 +76,8 @@ unsigned field_location(void) {
   if(game.titleMenu.active) return 211;
   if(game.loadMenu.delay) return 210;
   if(game.loadMenu.active) return game.loadMenu.confirming ? 209 : 208;
+  if(game.talk.visible && game.talk.prompt == TRAIN_EXERCISE)
+    return game.talk.kiPage == KI_CHARGE ? 214 : game.talk.kiPage < KI_CHARGE ? 213 : 215;
   if(game.opening == GAME_OVER) return 212;
   if(game.opening == TITLE_RECAP) return 207;
   if(game.opening == CLOUD_FLIGHT) return 206;

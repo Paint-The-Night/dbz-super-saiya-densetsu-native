@@ -5,6 +5,7 @@
 #include "snes.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define CHECK(expr) do { if(!(expr)) { fprintf(stderr,"line %d: %s\n",__LINE__,#expr); exit(1); } } while(0)
 
@@ -354,11 +355,81 @@ static void compare_game_over(const uint8_t *rom, size_t size, const char *path)
   snes_free(snes);
 }
 
+/* Resume outside the Earth trainer, enter, speak across the counter,
+ * choose Ki training and pick one of the two starting heroes. */
+static unsigned training_buttons(unsigned frame, unsigned slot) {
+  if(frame == 320 || frame == 540 || frame == 601) return 8;
+  if(frame == 580 || (slot && frame == 2000)) return 128;
+  if(frame == 690 || (frame >= 1200 && frame < 1310) || (frame >= 1450 && frame < 1565)) return 16;
+  if(frame == 900 || frame == 930 || frame == 1860) return 32;
+  static const unsigned confirm[] = {
+    720,960,1580,1650,1700,1750,1890,1970,2040,2100,2160,2220,2360,2410,2460
+  };
+  for(unsigned i = 0; i < sizeof confirm/sizeof *confirm; i++) if(frame == confirm[i]) return 256;
+  if(frame >= 2500 && frame < 2632 && (frame-2500)%12 == 0) return 256;
+  return frame >= 2632 && frame%4 == 0 ? 256 : 0;
+}
+
+static void compare_training(const uint8_t *rom, size_t size, unsigned slot) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  Arrival door;
+  CHECK(start_field_game(&game) && building_return(&door,8));
+  game.field.player.position = door.position;
+  game.field.player.facing = FACE_UP;
+  game.field.camera.position = (WorldPoint){door.position.x-128,door.position.y-120};
+  game.balance = 40;
+  CHECK(save_field(&game,&battery,2));
+  Snes *snes = snes_init();
+  CHECK(snes && snes_loadRom(snes,rom,size));
+  CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
+  CHECK(begin_ki_training(&game.battle.party,slot));
+  CHECK(start_ki_exercise(&game.talk.exercise,&game.training));
+  CHECK(load_chase_tiles(&game.pursuit.tiles) && load_landing_tiles(&game.battle.landing));
+  game.building = 8;
+  game.talk.visible = true;
+  game.talk.prompt = TRAIN_EXERCISE;
+  game.talk.kiPage = KI_CHARGE;
+  unsigned matched = 0;
+  for(unsigned frame = 0; frame < 3000 && matched < 300; frame++) {
+    unsigned buttons = training_buttons(frame,slot);
+    for(unsigned i = 0; i < 12; i++) snes_setButtonState(snes,1,i,(buttons>>i)&1);
+    snes_runFrame(snes);
+    int16_t samples[534*2];
+    snes_setSamples(snes,samples,533);
+    if(frame < 2623) continue;
+    /* Loading each larger aura holds the cartridge counter for a
+     * display frame. Compare at the same exercise tick. */
+    unsigned tick = snes->ram[0x14cd]+256u*snes->ram[0x14ce];
+    if(tick < matched) continue;
+    CHECK(tick == matched);
+    if(tick) {
+      FieldControls key = {.direction=FACE_NONE,.interact=training_buttons(frame-1,slot) == 256};
+      CHECK(step_field_game(&game,key));
+    }
+    CHECK(game.talk.exercise.frames == tick);
+    CHECK(game.talk.exercise.presses == snes->ram[0x14cc]);
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+    matched++;
+  }
+  CHECK(matched == 300 && game.talk.exercise.aura == 4);
+  snes_free(snes);
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3 && !strcmp(argv[2],"--ki")) {
+    compare_training(rom,size,0);
+    compare_training(rom,size,1);
+    free(rom);
+    puts("Matched 300 Ki exercise ticks for Goku and Piccolo.");
+    return 0;
+  }
   if(argc == 3) {
     compare_game_over(rom,size,argv[2]);
     free(rom);

@@ -509,6 +509,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
 | $0E:8000–867B | 070000–07067B | 1,660 | 157 two-bit tiles for the travelling Kamehameha |
 | $0E:91F0–997C | 0711F0–07197C | 1,933 | 238 two-bit explosion tiles |
+| $0E:997D–A1EF | 07197D–0721EF | 2,163 | 187 two-bit Ki training aura tiles |
 | $0E:A1F0–A6EA | 0721F0–0726EA | 1,275 | 110 two-bit combat effect tiles, including the rush aura |
 | $0E:A6EB–B1E2 | 0726EB–0731E2 | 2,808 | 374 two-bit radial background tiles |
 | $0E:BA2C–BAC2 | 073A2C–073AC2 | 151 | 28 diagonal speed-line tiles |
@@ -526,6 +527,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $10:87BD–87DC | 0807BD–0807DC | 32 | Dust cloud palettes |
 | $10:87DD–87FC | 0807DD–0807FC | 32 | Namek spray palettes |
 | $10:87FD–881C | 0807FD–08081C | 32 | Earth spray palettes |
+| $10:883D–88BC | 08083D–0808BC | 128 | Four Ki aura palette cycles |
 | $10:89FD–8A5C | 0809FD–080A5C | 96 | Gold, blue and violet rush palette cycles |
 | $10:8A5D–8A64 | 080A5D–080A64 | 8 | Cliff base colors |
 | $10:8A7D–8A9C | 080A7D–080A9C | 32 | Earth rock palette |
@@ -533,7 +535,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $10:8ABD–8ADC | 080ABD–080ADC | 32 | Gray and gold effect palettes |
 | $10:8ADD–8C38 | 080ADD–080C38 | 348 | Row pointers for nine mirrored combat effects |
 | $10:8C39–8CEF | 080C39–080CEF | 183 | Shared blank row and four round effects |
-| $10:8D3C–8ED3 | 080D3C–080ED3 | 408 | Five additional combat effects |
+| $10:8D3C–8ED3 | 080D3C–080ED3 | 408 | Four Ki training auras and one other combat effect |
 | $10:93ED–93FA | 0813ED–0813FA | 14 | Seven explosion layout pointers |
 | $10:93FB–94E2 | 0813FB–0814E2 | 232 | Small explosion rows |
 | $10:94E3–9692 | 0814E3–081692 | 432 | Medium explosion rows |

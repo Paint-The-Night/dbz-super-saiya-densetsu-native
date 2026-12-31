@@ -18,6 +18,24 @@ extern const char projectileTiles[PROJECTILE_TILES][8][9];
 extern const char diagonalTiles[DIAGONAL_TILES][8][9], beamTiles[BEAM_TILES][8][9];
 extern const uint16_t diagonalMap[22][32];
 
+/* $05:F8B2 expands each half-row into a centered 32-tile strip.
+ * Edge tiles run consecutively. Tile 1 fills the center, and the
+ * right half reflects the left. Round effects reuse their upper
+ * rows in reverse order below the midpoint. */
+typedef struct { uint8_t edge, fill; } EffectRow;
+typedef struct {
+  uint8_t top, firstTile;
+  bool round;
+  EffectRow rows[20];
+} EffectLayout;
+
+enum { KI_AURA_TILES = 187, KI_AURA_FIRST = 4, KI_AURA_STAGES = 4 };
+extern const EffectLayout effectLayouts[9];
+extern const uint16_t kiAuraColors[4][4][3];
+extern const char kiAuraTiles[KI_AURA_TILES][8][9];
+bool draw_ki_charge(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *landing,
+                    LandingStage stage, unsigned fighter, unsigned tier, unsigned tick);
+
 enum { MELEE_EFFECT_TILES = 110 };
 extern const char meleeEffects[MELEE_EFFECT_TILES][8][9];
 

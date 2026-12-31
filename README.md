@@ -589,9 +589,10 @@ and another 10 if you flee. Escape is guaranteed before you commit
 a card. Losing a required fighter here still means game over.
 After winning you can take the prize or fight again.
 For Ki training choose Goku or Piccolo with the arrows and press Z.
-Wait for the walk from the counter to finish, then tap Z, X, A or R
-for five seconds.
-Press Z after the result to return to the room.
+After the walk from the counter, press Z through four instruction
+pages. When the text clears, tap Z, X, A or R for five seconds.
+The aura grows at 9, 21, 35 and 49 presses. Press Z to advance
+through the result and Ki cost and return to the room.
 
 The opening leads to Kame House on Earth. Field text is Japanese.
 The English command panel and turn timing are provisional. Other support
@@ -877,8 +878,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**778,945 bytes come from source**, including 335 bytes of bank fill.
-The build copies 269,631 bytes from
+**781,236 bytes come from source**, including 335 bytes of bank fill.
+The build copies 267,340 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

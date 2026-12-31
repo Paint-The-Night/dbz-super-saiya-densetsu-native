@@ -15,7 +15,7 @@ bool read_indexed_tile(SpriteTile tile, const char *pixels, unsigned stride);
 enum { TITLE_SECTIONS = 19, FLYER_SECTIONS = 33 };
 enum { AUDIO_SECTIONS = 16 };
 bool pack_audio(Section out[AUDIO_SECTIONS]);
-enum { IMPACT_SECTIONS = 47 };
+enum { IMPACT_SECTIONS = 49 };
 bool pack_impacts(Section out[IMPACT_SECTIONS]);
 bool pack_flyers(Section out[FLYER_SECTIONS]);
 bool pack_title(Section out[TITLE_SECTIONS]);

@@ -3,6 +3,22 @@
 #include "battle_screen.h"
 #include "graphics.h"
 #include "melee_art.inc"
+#include "ki_aura.inc"
+const EffectLayout effectLayouts[] = {
+  {3,51,true,{{4,0},{6,0},{4,2},{4,4},{3,5},{2,6},{3,6},{2,7},{2,7}}},
+  {4,27,true,{{3,0},{6,0},{4,2},{3,4},{2,6},{2,6},{2,6},{2,6}}},
+  {7,13,true,{{3,0},{4,0},{3,2},{2,3},{2,3}}},
+  {8,4,true,{{2,0},{3,0},{2,2},{2,2}}},
+  {5,4,false,{{1,0},{2,0},{2,0},{3,0},{3,1},{2,2},{2,2},{2,2},{2,2},{2,2},
+              {4,0},{4,0},{2,0}}},
+  {4,35,false,{{1,0},{2,0},{3,0},{3,1},{3,2},{2,3},{2,3},{2,3},{2,3},{2,3},
+               {2,3},{5,0},{4,0},{3,0}}},
+  {2,71,false,{{1,0},{2,0},{3,0},{4,0},{4,1},{2,3},{3,3},{2,4},{2,4},{2,4},
+               {2,4},{2,4},{3,3},{3,3},{6,0},{5,0},{4,0}}},
+  {1,121,false,{{1,0},{2,0},{3,0},{4,0},{5,1},{4,2},{3,4},{3,4},{2,5},{3,5},
+                {3,5},{2,5},{3,5},{2,5},{4,4},{3,4},{7,0},{6,0},{6,0}}},
+  {11,12,false,{{2,9},{2,9},{2,9},{2,9}}}
+};
 #include "beam_art.inc"
 #include "burst_art.inc"
 #include "landing.h"
@@ -489,8 +505,15 @@ static unsigned flash_color(unsigned color) {
   return bright;
 }
 
+typedef enum { NORMAL_POSE, KNOCKOUT_FLASH, KI_FLASH } PoseLight;
+
+static unsigned charge_color(unsigned color) {
+  if(!color) return 0x03ff;
+  return (color&0x7c00) | (flash_color(color)&0x03ff);
+}
+
 static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
-                           bool flip, bool tumble, bool reverse, unsigned columns, bool bright) {
+                           bool flip, bool tumble, bool reverse, unsigned columns, PoseLight light) {
   if(fighter >= REV1_ENEMIES) return false;
   FighterSprite sprite = fighter_sprites[fighter];
   const PoseLayout *layout = fighter_pose_layout(sprite.sheet,slot);
@@ -511,11 +534,63 @@ static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned 
         unsigned column = reverse ? 255-x-u : x+u;
         if(columns & (1u << (column%4))) {
           unsigned color = fighter_colors[sprite.colors][ink];
-          color_pixel(screen[y+v][column],bright ? flash_color(color) : color);
+          if(light == KI_FLASH) color = charge_color(color);
+          if(light == KNOCKOUT_FLASH) color = flash_color(color);
+          color_pixel(screen[y+v][column],color);
         }
       }
   }
   return true;
+}
+
+/* The sheet's accent selects one of four cycling palettes. */
+const uint16_t kiAuraColors[4][4][3] = {
+  {{0x7fff,0x03ff,0x023f},{0x7fff,0x0a5f,0x03ff},{0x7fff,0x7fff,0x023f},{0x7fff,0x00ff,0x023f}},
+  {{0x7fff,0x7ea0,0x4c00},{0x7fff,0x74a0,0x7de0},{0x7fff,0x7fff,0x4c00},{0x7fff,0x3400,0x60c0}},
+  {{0x7fff,0x7dd5,0x480c},{0x7fff,0x480c,0x7dd5},{0x7fff,0x7fff,0x480c},{0x7fff,0x2406,0x480c}},
+  {{0x7fff,0x03ee,0x01e0},{0x7fff,0x01a0,0x0f4b},{0x7fff,0x4ff7,0x01e0},{0x7fff,0x0120,0x0267}}
+};
+
+/* Each size uses consecutive edge tiles around a white core.
+ * A single half-row determines both sides of the glow. */
+static void charge_aura(uint8_t screen[][256][3], unsigned sheet, unsigned tier, unsigned tick) {
+  unsigned accent = sheet == SHEET_VEGETA17 ? 1 : fighter_effects[sheet].accent;
+  unsigned phase = (tick+1)/2;
+  if(sheet == SHEET_GOKU || sheet == SHEET_PICCOLO) phase += 2;
+  if(sheet == SHEET_TIEN || sheet == SHEET_YAMCHA) phase += 3;
+  const uint16_t *palette = kiAuraColors[accent][phase%4];
+  const EffectLayout *layout = &effectLayouts[KI_AURA_FIRST+tier-1];
+  unsigned tile = layout->firstTile;
+  for(unsigned i = 0; i < COUNT(layout->rows); i++) {
+    EffectRow row = layout->rows[i];
+    if(!row.edge) break;
+    unsigned top = 16+8*(layout->top+i);
+    unsigned left = 128-8*(row.edge+row.fill);
+    for(unsigned col = 0; col < row.edge+row.fill; col++) {
+      unsigned id = col < row.edge ? tile++ : 1;
+      for(unsigned y = 0; y < 8 && top+y < 168; y++)
+        for(unsigned x = 0; x < 8; x++) {
+          char ink = kiAuraTiles[id][y][x];
+          if(ink == '.') continue;
+          unsigned u = left+col*8+x;
+          color_pixel(screen[top+y][u],palette[ink-'A']);
+          color_pixel(screen[top+y][255-u],palette[ink-'A']);
+        }
+    }
+  }
+}
+
+bool draw_ki_charge(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *landing,
+                    LandingStage stage, unsigned fighter, unsigned tier, unsigned tick) {
+  if(fighter >= REV1_ENEMIES || tier > KI_AURA_STAGES || !landing ||
+     !draw_pursuit_view(screen,coast,stage,386,260,true)) return false;
+  ground_shadow(screen,landing,fighter,false,false,128,0);
+  unsigned sheet = fighter_sprites[fighter].sheet;
+  /* Piccolo reaches the palette update one frame before Goku. */
+  if(sheet == SHEET_PICCOLO) tick++;
+  if(tier) charge_aura(screen,sheet,tier,tick);
+  PoseLight light = tick >= 10 && (tick-10)%8 < 4 ? KI_FLASH : NORMAL_POSE;
+  return paint_pose_lit(screen,fighter,5,128,113,false,false,false,15,light);
 }
 
 static bool paint_pose(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,

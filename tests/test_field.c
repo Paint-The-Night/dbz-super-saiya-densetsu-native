@@ -235,7 +235,8 @@ static void test_field_training(void) {
   CHECK(step_field_game(&game, confirm) && game.talk.cursor.script == 334);
   CHECK(step_field_game(&game, confirm) && !game.talk.visible);
 
-  for(unsigned low = 0; low < 2; low++) {
+  for(unsigned trial = 0; trial < 3; trial++) {
+    bool low = trial == 1, miss = trial == 2;
     visit_trainer(&game, 0);
     Hero *heroes = game.battle.party.heroes;
     if(low) heroes[1].ki = 0;
@@ -247,16 +248,26 @@ static void test_field_training(void) {
     walk_to_training_floor(&game,79);
     CHECK(heroes[0].type == 1 && !heroes[1].active);
     if(!low) {
+      for(unsigned i = 0; i < 4; i++) {
+        CHECK(game.talk.kiPage == i && !game.talk.exercise.frames && render_field_game(&game,screen));
+        CHECK(step_field_game(&game,confirm));
+      }
+      CHECK(game.talk.kiPage == KI_CHARGE);
       for(unsigned i = 0; i < KI_EXERCISE_FRAMES; i++)
-        CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.interact=i%12==0,.autoFight=i%12==6}));
-      CHECK(game.talk.exercise.stage == KI_GAINED && game.talk.exercise.presses == 50);
+        CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.interact=!miss && i%12==0,
+                                                   .autoFight=!miss && i%12==6}));
+      CHECK(game.talk.exercise.stage == (miss ? KI_MISSED : KI_GAINED));
+      CHECK(game.talk.exercise.presses == (miss ? 0 : 50));
+      CHECK(game.talk.exercise.aura == (miss ? 0 : 4));
+      CHECK(game.talk.kiPage == KI_RESULT && render_field_game(&game,screen));
+      CHECK(step_field_game(&game,confirm) && game.talk.kiPage == KI_COST);
     } else CHECK(game.talk.exercise.stage == KI_TOO_LOW);
     CHECK(render_field_game(&game, screen));
     CHECK(step_field_game(&game, confirm) && !game.talk.visible);
     CHECK(!game.event.active && !game.training.travelMode && !game.training.trainingAccess);
     CHECK(heroes[0].type == 0 && heroes[1].type == 1 && game.training.sessionsLeft == 9+low);
-    CHECK(heroes[1].maxKi == maximum+(low ? 0 : 5));
-    CHECK(heroes[1].ki == current-(low ? 0 : maximum/2));
+    CHECK(heroes[1].maxKi == maximum+(low || miss ? 0 : 5));
+    CHECK(heroes[1].ki == current-(low ? 0 : miss ? maximum/10 : maximum/2));
   }
 }
 

@@ -180,7 +180,7 @@ typedef enum { KI_NOT_STARTED, KI_RUNNING, KI_TOO_LOW, KI_MISSED, KI_GAINED } Ki
 typedef struct {
   KiStage stage;
   unsigned frames;
-  uint8_t presses, gain;
+  uint8_t presses, gain, aura, nextAura;
   uint16_t spent;
 } KiExercise;
 

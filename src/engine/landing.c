@@ -1230,6 +1230,13 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
   return !portrait || panel_portrait(screen,fighter,allyTarget);
 }
 
+bool draw_training_panel(uint8_t screen[][256][3], const TextFont *font, unsigned line, unsigned amount) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  if(line && !battle_message(&page,line,0,0,amount,1024,UINT32_MAX)) return false;
+  return draw_result(screen,font,&page,0,false,false);
+}
+
 bool draw_awakening_panel(uint8_t screen[][256][3], const TextFont *font,
                           AwakeningSpeech speech, unsigned face, unsigned age, unsigned delay) {
   TextPage page = {0};

@@ -500,19 +500,7 @@ static void draw_dialogue_menu(const FieldGame *game, FieldScreen screen) {
   else if(talk->prompt == SEARCH_OFFER) snprintf(line, sizeof line, "SEARCH");
   else snprintf(line, sizeof line, "CREDITS %u     SESSIONS %u", game->balance, state->sessionsLeft);
   print_line(&panel, 8, 5, CREAM, line);
-  if(talk->prompt == TRAIN_EXERCISE) {
-    const KiExercise *ki = &talk->exercise;
-    if(ki->stage == KI_RUNNING) {
-      snprintf(line, sizeof line, "TAP Z X A R     PRESSES %u", ki->presses);
-      box(&panel, 8, 44, 224, 6, RED);
-      box(&panel, 8, 44, 224*(KI_EXERCISE_FRAMES-ki->frames)/KI_EXERCISE_FRAMES, 6, GOLD);
-    } else {
-      if(ki->stage == KI_TOO_LOW) strcpy(line, "KI TOO LOW");
-      else snprintf(line, sizeof line, "MAX KI +%u    KI SPENT %u", ki->gain, ki->spent);
-      print_line(&panel, 8, 44, WHITE, "Z TO RETURN");
-    }
-    print_line(&panel, 8, 24, GOLD, line);
-  } else if(talk->prompt == TRAIN_HERO) {
+  if(talk->prompt == TRAIN_HERO) {
     for(unsigned i = 0; i < ALLY_SLOTS; i++) {
       const Hero *hero = &state->heroes[i];
       print_line(&panel, 8+76*(i%3), 20+14*(i/3), talk->selection == i ? GOLD : WHITE,
@@ -1797,10 +1785,39 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
   }
 }
 
+/* The solo exercise uses battle messages from $1E:BECE–BF2F. */
+static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
+  const ConversationView *talk = &game->talk;
+  const KiExercise *ki = &talk->exercise;
+  unsigned line = 0, number = 0;
+  switch(talk->kiPage) {
+    case KI_INSTRUCTIONS: line = 211; break;
+    case KI_RELEASE: line = 212; break;
+    case KI_READY: line = 213; break;
+    case KI_START: line = 190; break;
+    case KI_CHARGE: break;
+    case KI_RESULT:
+      line = ki->stage == KI_TOO_LOW ? 197 : ki->stage == KI_MISSED ? 193 : 189;
+      number = ki->gain;
+      break;
+    case KI_COST: line = 202; number = ki->spent; break;
+  }
+  unsigned fighter = game->training.heroes[0].type;
+  Arrival outside;
+  bool namek = building_return(&outside,game->building) && outside.map < MAP_COUNT &&
+               (battleFields[outside.map] == NAMEK_FIELD || battleFields[outside.map] == NAMEK_INTERIOR);
+  return draw_ki_charge(screen,&game->pursuit.tiles,&game->battle.landing,
+                        namek ? NAMEK_SHORE_STAGE : EARTH_PLAIN_STAGE,fighter,
+                        line ? 0 : ki->aura,line ? 0 : ki->frames) &&
+         draw_training_panel(screen,&game->font,line,number);
+}
+
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(game->loadMenu.active) return render_load_menu(game,screen);
   if(game->opening) return render_opening(game, screen);
   if(game->ending) return render_ending(game, screen);
+  if(game->talk.visible && game->talk.prompt == TRAIN_EXERCISE)
+    return render_ki_training(game,screen);
   if(game->pursuit.active) {
     const Chase *race = &game->pursuit.race;
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
@@ -2080,7 +2097,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
       if(!paint_choice(game, screen)) return false;
       if(game->talk.service == CARD_SHOP) draw_shop_status(game, screen);
     } else {
-      if(game->talk.prompt != TRAIN_EXERCISE) paint_page(game, screen, &game->talk);
+      paint_page(game, screen, &game->talk);
       if(game->talk.prompt != READING) draw_dialogue_menu(game, screen);
     }
   }
