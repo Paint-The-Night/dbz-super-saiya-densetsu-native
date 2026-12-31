@@ -379,6 +379,9 @@ void open_load_menu(FieldGame *game, const Battery *battery) {
   if(game->opening != TITLE_SCREEN || game->loadMenu.active) return;
   memset(&game->loadMenu,0,sizeof game->loadMenu);
   game->loadMenu.active = true;
+  /* The M shortcut opens the list immediately. */
+  game->loadMenu.age = SLOT_INPUT_START;
+  game->loadMenu.arrow = 0x2927;
   game->loadMenu.held = FACE_NONE;
   for(unsigned i = 0; i < SAVE_SLOTS; i++) {
     SaveRecord *record = &game->loadMenu.records[i];
@@ -389,45 +392,66 @@ void open_load_menu(FieldGame *game, const Battery *battery) {
   }
 }
 
+static void return_to_slots(LoadMenu *menu) {
+  menu->confirming = false;
+  menu->delay = 0;
+  menu->cursor = menu->slot;
+  menu->arrow = 0x2927;
+}
+
+/* $01:D206 sends the cursor to the screen every eighth tick.
+ * Direction changes are accepted between uploads. */
+static void show_load_cursor(LoadMenu *menu, unsigned selection) {
+  if(menu->age%8) return;
+  menu->cursor = selection;
+  menu->arrow = 0x2927+(((menu->age-SLOT_FADE_START)/8)&1);
+}
+
 /* $03:E8BA selects a record. $03:E90F confirms from the party grid. */
 bool step_load_menu(FieldGame *game, FieldControls key) {
-  unsigned slot = game->loadMenu.slot;
-  bool moved = key.direction != game->loadMenu.held;
-  game->loadMenu.held = key.direction;
-  game->loadMenu.age++;
+  LoadMenu *menu = &game->loadMenu;
+  bool moved = key.direction != menu->held;
+  menu->held = key.direction;
+  menu->age++;
   if(key.leave || key.menu) {
-    game->loadMenu.delay = 0;
-    if(game->loadMenu.confirming && !key.menu) game->loadMenu.confirming = false;
+    if(menu->confirming && !key.menu) return_to_slots(menu);
     else {
-      game->loadMenu.active = false;
+      menu->active = false;
+      menu->delay = 0;
       game->openingTick = 0;
     }
     return true;
   }
-  if(game->loadMenu.delay) {
-    game->loadMenu.delay--;
+  if(menu->age < SLOT_INPUT_START) return true;
+  if(menu->delay) {
+    menu->delay--;
+    unsigned elapsed = LOAD_QUESTION-menu->delay;
+    if(elapsed == 1) show_load_cursor(menu,menu->slot);
+    /* The frame counter pauses while the cartridge reloads the layers. */
+    if(elapsed >= 34 && elapsed < PARTY_FADE_START-1) menu->age--;
+    if(elapsed == PARTY_FADE_START) menu->arrow = 0;
     return true;
   }
+  show_load_cursor(menu,menu->confirming ? menu->decline : menu->slot);
   if(moved && (key.direction == FACE_UP || key.direction == FACE_DOWN)) {
-    if(game->loadMenu.confirming) game->loadMenu.decline = !game->loadMenu.decline;
-    else game->loadMenu.slot = (slot+(key.direction == FACE_UP ? SAVE_SLOTS-1 : 1))%SAVE_SLOTS;
+    if(menu->confirming) menu->decline = !menu->decline;
+    else menu->slot = (menu->slot+(key.direction == FACE_UP ? SAVE_SLOTS-1 : 1))%SAVE_SLOTS;
     game->soundCue = CUE_MOVE;
     return true;
   }
   if(!key.interact) return true;
-  SaveStatus status = game->loadMenu.status[slot];
+  SaveStatus status = menu->status[menu->slot];
   if(status != SAVE_PRIMARY && status != SAVE_BACKUP) return true;
   game->soundCue = CUE_CONFIRM;
-  if(!game->loadMenu.confirming) {
-    game->loadMenu.confirming = true;
-    /* $03:E88C sets 64 and $03:E8F6 waits until it goes negative. */
-    game->loadMenu.delay = 65;
-    game->loadMenu.decline = false;
-  } else if(game->loadMenu.decline) {
-    game->loadMenu.confirming = false;
+  if(!menu->confirming) {
+    menu->confirming = true;
+    menu->delay = LOAD_QUESTION;
+    menu->decline = false;
+  } else if(menu->decline) {
+    return_to_slots(menu);
   } else {
     /* start_field_game clears the menu along with the previous game. */
-    SaveRecord record = game->loadMenu.records[slot];
+    SaveRecord record = menu->records[menu->slot];
     return restore(game,&record);
   }
   return true;

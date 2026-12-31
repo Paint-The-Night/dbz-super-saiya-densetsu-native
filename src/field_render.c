@@ -1290,7 +1290,7 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
       unsigned x = 10+8*(i%3), y = 2+8*(i/3);
       if(party.heroes[i].active) {
         if(!stats_portrait(screen,&party,i,x,y)) return false;
-      } else {
+      } else if(!loading) {
         /* The portable background has no portrait layer behind vacant cells. */
         for(unsigned row = y; row < y+4; row++)
           memcpy(&page.tiles[row][x],&frame.tiles[row][x],4*sizeof(uint16_t));
@@ -1298,7 +1298,8 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
     }
     if(loading && !game->loadMenu.delay) {
       if(!draw_menu_window(&page,69,0) || !draw_battle_labels(&page,LOAD_LABELS)) return false;
-      page.tiles[25+2*game->loadMenu.decline][25] = 0x2927+(game->loadMenu.age/8)%2;
+      if(game->loadMenu.arrow)
+        page.tiles[25+2*game->loadMenu.cursor][25] = game->loadMenu.arrow;
     } else if(!loading) page.tiles[3+8*(p->cursor/3)][9+8*(p->cursor%3)] = arrow;
   } else {
     if(!draw_menu_layout(&page,LAYOUT_FIGHTER,0)) return false;
@@ -1310,9 +1311,10 @@ static bool render_stats(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
-static bool render_load_menu(const FieldGame *game, FieldScreen screen) {
-  memset(screen,0,sizeof(FieldScreen));
-  if(game->loadMenu.confirming) return render_stats(game,screen);
+static bool render_slots(const FieldGame *game, FieldScreen screen) {
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    for(unsigned x = 0; x < FIELD_WIDTH; x++)
+      color_pixel(screen[y][x],text_colors[7][3]);
   TextPage page = {0};
   TextSpan question;
   uint8_t glyphs[11];
@@ -1322,8 +1324,27 @@ static bool render_load_menu(const FieldGame *game, FieldScreen screen) {
   for(unsigned i = 0; i < SAVE_SLOTS; i++)
     if(!draw_menu_window(&page,66+i,0) ||
        !draw_save_preview(&page,i,game->loadMenu.status[i],game->loadMenu.heroes[i])) return false;
-  page.tiles[7+7*game->loadMenu.slot][25] = 0x2927+(game->loadMenu.age/8)%2;
+  if(game->loadMenu.arrow)
+    page.tiles[7+7*game->loadMenu.cursor][25] = game->loadMenu.arrow;
   paint_command_page(game,screen,NULL,&page,FIELD_HEIGHT);
+  return true;
+}
+
+static bool render_load_menu(const FieldGame *game, FieldScreen screen) {
+  const LoadMenu *menu = &game->loadMenu;
+  unsigned elapsed = LOAD_QUESTION-menu->delay;
+  bool party = menu->confirming && elapsed >= PARTY_FADE_START;
+  int light;
+  if(party) light = (int)elapsed-PARTY_FADE_START+1;
+  else if(menu->confirming) light = 16-(int)elapsed;
+  else light = menu->age < SLOT_FADE_START ? 0 : (int)(menu->age-SLOT_FADE_START)+1;
+  memset(screen,0,sizeof(FieldScreen));
+  if(light <= 0) return true;
+  if(!(party ? render_stats(game,screen) : render_slots(game,screen))) return false;
+  if(light < 15) {
+    if(party || !menu->confirming) mosaic_background(screen,16-light);
+    dim_screen(screen,light);
+  }
   return true;
 }
 

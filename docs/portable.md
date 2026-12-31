@@ -38,9 +38,11 @@ also accepts Back to return to the title and Menu to jump to the slot list.
 The choice and the list share one snapshot of the battery.
 
 With DBZ_TEST_ROM configured, the title_equivalence test compares all
-256 by 240 pixels on 59 consecutive frames against the emulated cartridge.
+256 by 240 pixels on 419 consecutive frames against the emulated cartridge.
 It seeds slot three, skips Nimbus, presses Start at the title and moves
-the arrow to Continue. The comparison begins at the tile map upload.
+the arrow to Continue. The comparison starts at the tile map upload,
+wraps from the first slot to the third, opens the party grid and moves
+the cursor to No and back to Yes. It ends before loading the map.
 
 `src/field_opening.c` animates separate logo layers,
 projects Raditz with interpolated scale and rotation, and draws messages
@@ -3334,10 +3336,14 @@ Each selection uses a snapshot so a concurrent browser save cannot
 change the party between preview and confirmation.
 
 $03:E80C draws the list and the party grid. $03:E8BA selects a record
-and $03:E90F confirms the choice. The portable version keeps the Z and
-X title shortcuts and matches the 65 updates between showing
-the party and opening the confirmation. Both portable hosts restore the
-saved movement state just as they do with direct loading.
+and $03:E90F confirms the choice. Continue reveals the list with a
+mosaic fade. The cursor appears at tick 56. The M shortcut opens the
+list immediately. After the player chooses a valid slot the list fades
+out, the party grid begins fading in at tick 58, and the 65-tick wait
+starts at tick 89. The prompt appears at tick 154. The displayed arrow
+updates every eight ticks at $01:D206. Empty portrait cells expose
+the black background. Both portable hosts restore the saved movement
+state just as they do with direct loading.
 
 ### Menu windows
 

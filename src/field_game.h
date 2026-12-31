@@ -146,6 +146,23 @@ typedef struct {
   bool active;
 } FieldEvent;
 
+/* Continue first fades the slot list in. A valid selection fades it
+ * out, builds the party page, then starts the confirmation countdown. */
+enum {
+  SLOT_FADE_START = 24, SLOT_INPUT_START = 56,
+  PARTY_FADE_START = 58, PARTY_SETTLED = 89, LOAD_QUESTION = PARTY_SETTLED+65
+};
+typedef struct {
+  bool active, confirming, decline;
+  unsigned slot, age, delay;
+  unsigned cursor;
+  uint16_t arrow;
+  Facing held;
+  SaveStatus status[SAVE_SLOTS];
+  SaveRecord records[SAVE_SLOTS];
+  Hero heroes[SAVE_SLOTS][ALLY_SLOTS];
+} LoadMenu;
+
 typedef struct {
   FieldEvent event;
   SoundCue soundCue;
@@ -200,14 +217,7 @@ typedef struct {
   Recap recap;
   uint16_t cloudSeed;
   enum { PLAYING, CLOUD_FLIGHT, TITLE_SCREEN, TITLE_RECAP, RADITZ_ARRIVES, OPENING_STORY, RADITZ_DEPARTS } opening;
-  struct {
-    bool active, confirming, decline;
-    unsigned slot, age, delay;
-    Facing held;
-    SaveStatus status[SAVE_SLOTS];
-    SaveRecord records[SAVE_SLOTS];
-    Hero heroes[SAVE_SLOTS][ALLY_SLOTS];
-  } loadMenu;
+  LoadMenu loadMenu;
   struct {
     bool active, resume, moving;
     Facing held;

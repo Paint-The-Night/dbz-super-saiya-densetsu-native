@@ -105,6 +105,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:CCB4–CCC3 | 00CCB4–00CCC3 | 16 | Text origins by bank |
 | $01:CCC4–CDB4 | 00CCC4–00CDB4 | 241 | text.s, dispatch the printer by speed and handle confirmation |
 | $01:CE6D–D379 | 00CE6D–00D379 | 1,293 | text.s, print glyphs, expand variables and phrases, position portraits and update prompts |
+| $01:D37A–D5D0 | 00D37A–00D5D0 | 599 | text.s, script cues, window selection, 52 action addresses, actions 0–7 and Yes/No input |
 | $01:DBDC–DC5F | 00DBDC–00DC5F | 132 | hand.s, support item dispatcher and 33 handler addresses |
 | $01:DC60–DD58 | 00DC60–00DD58 | 249 | recovery.s, HP recovery and low-HP stat changes |
 | $01:DE95–DECC | 00DE95–00DECC | 56 | recovery.s, Ki recovery |
@@ -551,7 +552,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
-The output contains 33,876 bytes of assembled code and local tables, 60
+The output contains 34,475 bytes of assembled code and local tables, 60
 header and vector bytes, four checksum bytes and 719,107 bytes of C data. The same definitions drive the
 portable engine. Host C functions such as draw_player_card
 and next_random express the gameplay rules. Their cartridge counterparts

@@ -96,8 +96,8 @@ to see the Japanese recap of Goku’s earlier adventures. Z during the recap
 returns to the title.
 
 Choose CONTINUE or press M at the title to browse the three saved parties.
-Use Up and Down
-to choose a slot and Z to inspect the full party. Choose はい and press Z
+Once the cursor appears, use Up and Down to choose a slot and Z to
+inspect the full party. Wait for the prompt, choose はい and press Z
 to load, or X to go back. Empty and damaged slots cannot be selected.
 
 Walk a few pixels down and
@@ -810,7 +810,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**753,047 bytes come from source.** The build copies 295,529 bytes from
+**753,646 bytes come from source.** The build copies 294,930 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

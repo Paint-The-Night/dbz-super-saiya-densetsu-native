@@ -855,3 +855,264 @@ portraitFrame:
     jsl $01b67a
     rtl
 .endscope
+
+; Script cues and the shared Yes/No selector used by the title load
+; prompt as well as dialogue. See apply_dialogue_action in dialogue.c.
+.scope Dialogue
+.segment "DIALOGUE_ACTIONS"
+.org $01d37a
+.a8
+.i16
+cue = $072a
+script = $072c
+action = $072e
+choice = $0734
+mode = $071b
+message = $0723
+window = $0d66
+closeBox = $01ce37
+
+readCue:
+    jsl locateCue
+    rep #$20
+    inc cue
+    lda [$00],y
+    sta $10
+    and #$f000
+    sta $12
+    sep #$20
+    lda $13
+    beq regular
+    cmp #$d0
+    bne done
+    lda $10
+    sta $0733
+    rep #$20
+    lda cue
+    asl
+    tay
+    inc cue
+    lda [$00],y
+    and #$f000
+    sta $12
+    bne :+
+    lda [$00],y
+    sta message
+:   sep #$20
+done:
+    rtl
+regular:
+    rep #$20
+    lda $10
+    sta message
+    sep #$20
+    rtl
+
+locateCue:
+    lda $073a
+    sta $02
+    rep #$20
+    lda script
+    asl
+    clc
+    adc $0738
+    sta $00
+    lda [$00]
+    sta $00
+    lda cue
+    asl
+    tay
+    sep #$20
+    rtl
+
+openWindow:
+    jsl locateCue
+    rep #$20
+    lda [$00],y
+    sta $10
+    and #$f000
+    cmp #$d000
+    bne skip
+    sep #$20
+    lda #0
+    xba
+    lda $10
+    and #15
+    cmp #5
+    bcs skip
+    cmp #2
+    bcc skip
+    tax
+    lda f:windows,x
+    sta window
+    cmp #9
+    bne draw
+    lda $25
+    cmp #7
+    beq draw
+    jsl $01b61e
+draw:
+    jsl $01b72b
+    jsl $01b67a
+    lda window
+    cmp #9
+    beq clear
+skip:
+    sep #$20
+    rtl
+clear:
+    sep #$20
+    stz $0d00
+    rtl
+windows:
+    .byte 0,0,8,9,60
+
+dispatch:
+    lda action
+    and #$7f
+    jsr $bf44
+    .addr battleIntro,refresh,opening,retreat,offer,search,training,stake
+    .addr $d5d1,$d607,$d69a,$d6b1,$d6d5,$d6f1,$d764,$d7b5
+    .addr $d7c2,$d7cf,$d7e0,$d7ec,$d7f9,$d812,$d81b,$d845
+    .addr $d84a,$d84f,$d8b1,$d8bf,$d8e8,$d90e,$d91f,$d92c
+    .addr $d94c,$d969,$d97e,$d981,$d982,$d98d,$d9e0,$d9e9
+    .addr $da0e,$da29,$da32,$da6c,$da7f,$da96,$db44,$db52
+    .addr $db81,$db8a,$db9d,$dbd6
+battleIntro:
+    jsl closeBox
+    lda #$80
+    sta $0ea1
+    sta $0d74
+    stz action
+    rtl
+refresh:
+    lda #27
+    sta $0d01
+    lda #$90
+    sta $0d75
+    ldy #$1000
+    sty $0d7a
+    lda $071c
+    and #$7f
+    sta $071c
+    stz action
+    jmp $ce37
+opening:
+    jsl closeBox
+    lda $0ea2
+    and #$20
+    bne @end
+    lda $0ea2
+    bmi @power
+    and #$40
+    beq @end
+    ldy #12
+    bra @select
+@power:
+    ldy #11
+@select:
+    sty script
+    stz cue
+    stz cue+1
+    lda #$80
+    sta mode
+@end:
+    stz action
+    rtl
+retreat:
+    stz action
+    stz mode
+    stz cue
+    stz cue+1
+    stz $0d60
+    jsl $0198bc
+    rtl
+offer:
+    jsl yesNo
+    lda a:$47
+    bpl @done
+    lda choice
+    bne @refuse
+    lda $07ad
+    beq @accept
+    jsl $039b7f
+    cpx #16
+    bcs @accept
+    lda $0170,x
+    ora $11
+    sta $0170,x
+@accept:
+    lda #$80
+    sta mode
+    stz action
+    jmp $ce37
+@refuse:
+    stz mode
+    stz action
+    stz choice
+@done:
+    rtl
+yesNo:
+    ldx #$0668
+loadYesNo:
+    stx $0728
+    jsl $01d202
+    lda #2
+    jsl $01d245
+    rtl
+search:
+    jsl $03977c
+    lda $1000,x
+    and #$e0
+    ora #$10
+    sta $1000,x
+continueText:
+    stz action
+    lda #$80
+    sta mode
+    rtl
+finish:
+    stz action
+    stz mode
+    rtl
+training:
+    jsl yesNo
+    lda a:$47
+    bpl @back
+    lda choice
+    bne @no
+    lda #$80
+    sta $07af
+    sta $0d67
+    jmp .loword(finish)
+@no:
+    stz $01d6
+    jsl closeBox
+    jmp .loword(continueText)
+@back:
+    lda a:$48
+    bmi @no
+    rtl
+stake:
+    stz action
+    lda $10c6
+    asl
+    sta $10
+    stz $11
+    rep #$20
+    lda $01b4
+    cmp $10
+    sep #$20
+    bcs @enough
+    stz $07af
+    stz $07b0
+    stz $01d6
+    lda #$80
+    sta mode
+    rtl
+@enough:
+    ldy #66
+    jsl $0089ac
+    rtl
+.assert * = $01d5d1, error, "dialogue actions length"
+.endscope

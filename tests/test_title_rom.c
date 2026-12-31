@@ -1,4 +1,4 @@
-/* Compare the entire Game Start / Continue reveal to Rev 1. */
+/* Compare the title choice, slot list and party confirmation to Rev 1. */
 #include "field_game.h"
 #include "rom.h"
 #include "snes.h"
@@ -27,15 +27,23 @@ int main(int argc, char **argv) {
    * title ticks later, then uploads the new tile map during vblank. */
   for(unsigned i = 0; i < 186; i++) CHECK(step_field_game(&game,idle));
   CHECK(offer_continue(&game,&battery) && game.titleMenu.active);
-  for(unsigned frame = 0; frame <= 600; frame++) {
-    snes_setButtonState(snes,1,3,frame == 320 || frame == 540);
+  /* Continue, wrap upward to slot three, inspect its party. The
+   * corresponding C inputs follow the visible cartridge updates. */
+  for(unsigned frame = 0; frame <= 960; frame++) {
+    snes_setButtonState(snes,1,3,frame == 320 || frame == 540 || frame == 601);
     snes_setButtonState(snes,1,7,frame == 580);
+    snes_setButtonState(snes,1,4,frame == 690);
+    snes_setButtonState(snes,1,5,frame == 900 || frame == 930);
+    snes_setButtonState(snes,1,8,frame == 720);
     snes_runFrame(snes);
     int16_t samples[2*534];
     snes_setSamples(snes,samples,533);
     if(frame < 542) continue;
     if(frame > 542) {
       FieldControls key = frame == 581 ? (FieldControls){.direction=FACE_RIGHT} : idle;
+      if(frame == 602 || frame == 721) key = ok;
+      if(frame == 691) key.direction = FACE_UP;
+      if(frame == 901 || frame == 931) key.direction = FACE_DOWN;
       CHECK(step_field_game(&game,key));
     }
     CHECK(render_field_game(&game,screen));
@@ -52,8 +60,8 @@ int main(int argc, char **argv) {
         }
       }
   }
-  CHECK(step_field_game(&game,ok) && game.loadMenu.active);
+  CHECK(step_field_game(&game,ok) && game.opening == PLAYING);
   snes_free(snes);
-  puts("Matched 59 full frames of the title choice and cursor movement.");
+  puts("Matched 419 full frames from Continue through the load confirmation.");
   return 0;
 }

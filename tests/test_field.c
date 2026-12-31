@@ -85,19 +85,24 @@ static void test_load_menu(void) {
   CHECK(game.loadMenu.status[2] == SAVE_BACKUP);
   CHECK(step_field_game(&game,up) && game.loadMenu.slot == 2);
   CHECK(step_field_game(&game,up) && game.loadMenu.slot == 2);
-  check_screen(&game,"657701188b972cc0a068e0dd85e2559f3d07e52f8fb937c881d21050869ef154");
+  CHECK(game.loadMenu.cursor == 0);
+  for(unsigned i = 0; i < 6; i++) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+  CHECK(game.loadMenu.cursor == 2);
+  check_screen(&game,"130387a982b00d14a9b9f94d382548a6be63d011f1c2839abda36cca2fb0ee25");
   CHECK(step_field_game(&game,ok) && game.loadMenu.confirming);
   CHECK(render_field_game(&game,screen));
-  for(unsigned i = 0; i < 65; i++) {
-    CHECK(game.loadMenu.delay == 65-i);
+  for(unsigned i = 0; i < LOAD_QUESTION; i++) {
+    CHECK(game.loadMenu.delay == LOAD_QUESTION-i);
     CHECK(step_field_game(&game,ok) && game.loadMenu.confirming);
   }
   CHECK(!game.loadMenu.delay);
-  check_screen(&game,"a12dede0758fee66642345c3b9b8c4d3f4b756faa65d2dc8b1f4bbeea34dceea");
+  for(unsigned i = 0; i < 8; i++) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+  CHECK(game.loadMenu.arrow != 0);
+  check_screen(&game,"adfef0690ca1384622c75d1dd77deb4b475782c1e282baa9710542e8e376a50b");
   CHECK(step_field_game(&game,up) && game.loadMenu.decline);
   CHECK(step_field_game(&game,ok) && !game.loadMenu.confirming && game.loadMenu.slot == 2);
   CHECK(step_field_game(&game,ok) && !game.loadMenu.decline);
-  for(unsigned i = 0; i < 65; i++) CHECK(step_field_game(&game,ok));
+  for(unsigned i = 0; i < LOAD_QUESTION; i++) CHECK(step_field_game(&game,ok));
   memset(&battery,0,sizeof battery);
   CHECK(step_field_game(&game,ok) && game.opening == PLAYING && !game.loadMenu.active);
   CHECK(game.balance == 381 && game.battle.party.heroes[0].hp == 17);

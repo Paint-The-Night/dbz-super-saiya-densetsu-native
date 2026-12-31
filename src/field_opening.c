@@ -73,8 +73,11 @@ static void choose_start(FieldGame *game, FieldControls controls) {
     game->titleMenu.moving = true;
   } else if(controls.interact) {
     game->titleMenu.active = false;
-    if(game->titleMenu.resume) game->loadMenu.active = true;
-    else begin_prologue(game);
+    if(game->titleMenu.resume) {
+      game->loadMenu.active = true;
+      game->loadMenu.age = 0;
+      game->loadMenu.arrow = 0;
+    } else begin_prologue(game);
   }
 }
 
