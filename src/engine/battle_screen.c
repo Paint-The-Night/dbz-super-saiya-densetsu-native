@@ -602,7 +602,24 @@ unsigned encode_battle_labels(uint8_t out[MENU_LABEL_BYTES], BattleLabels labels
     [FLY_LABELS] = {4,23,5,3,"ちゃくりくカード  メニュー "},
     [SLOT_LABELS] = {19,19,6,5,"なんばんに セーブする？  ０１    ０２    ０３  "},
     [SAVED_LABELS] = {15,4,10,2,"セーブしゅうりょう      しました‼"},
-    [LOAD_LABELS] = {15,25,14,2,"これでいいですか？  はい            いいえ"}
+    [LOAD_LABELS] = {15,25,14,2,"これでいいですか？  はい            いいえ"},
+    [PARTY_SIZE_LABELS] = {13,16,15,2,"バトルさんかにんずうは これで" "    いいですか？     "},
+    [CARD_USE_LABELS] = {15,6,4,3," バトル マップ そのた"},
+    [CARD_ACTION_LABELS] = {22,13,3,2,"つかうすてる"},
+    [DEBUG_LABELS] = {4,2,7,10,"マップ    " "ロード    " "いえ     " "パティー   " "かおアップ  "
+                                "バトルがめん " "バトルスプライ" "おんがく   " "モード７がめん" "デモ     "},
+    [SOUND_TEST_LABELS] = {4,2,6,3,"ステレオ  ミュージックこうかおん "},
+    [KI_BP_LABELS] = {21,9,2,2,"ＫＩＢＰ"},
+    [CANNOT_USE_LABELS] = {16,6,11,2,"このカードは     " "    つかえません‼"},
+    [CANNOT_DROP_LABELS] = {16,6,11,2,"このカードは     " " すてちゃいけません‼"},
+    [NO_EFFECT_LABELS] = {19,12,9,3,"このカードを   " "    つかっても" "いみがありません‼"},
+    [SPIRIT_BOMB_LABELS] = {13,16,14,2,"できたぞ          " "  ちょうげんきだまだーっ‼"},
+    [INDOOR_LABELS] = {4,21,4,4,"はなす しらべるカード メニュー"},
+    [PRACTICE_LABELS] = {4,23,4,3,"とっくんやめる メニュー"},
+    [CONFIRM_LABELS] = {25,25,3,2,"はい いいえ"},
+    [LOW_KI_LABELS] = {13,16,15,3,"ＫＩがたりません げんきだまを" "やめますか？      はい " "            いいえ"},
+    [MATCH_LABELS] = {4,23,4,3,"たたかうにげる メニュー"},
+    [DAMAGED_DATA_LABELS] = {11,10,11,2,"データが       " "  はかいされました‼"}
   };
   if((unsigned)labels >= sizeof blocks/sizeof *blocks) return 0;
   unsigned dest = 2*(32*blocks[labels].y+blocks[labels].x);

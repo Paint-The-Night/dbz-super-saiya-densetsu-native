@@ -230,20 +230,31 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:D812–D8A4 | 015812–0158A4 | 147 | field_events.s, store entry points and restore the outdoor view |
 | $02:D8A5–D914 | 0158A5–015914 | 112 | training.s, group selection with 12 building IDs from C |
 | $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
+| $02:DA16–DAB5 | 015A16–015AB5 | 160 | menus.c, 80 menu block pointers |
 | $02:DAB6–DB02 | 015AB6–015B02 | 77 | Field commands, settings and flying options |
 | $02:DB03–DB2E | 015B03–015B2E | 44 | Confirmation and message speed labels |
+| $02:DB2F–DB50 | 015B2F–015B50 | 34 | Party size confirmation |
 | $02:DB51–DB68 | 015B51–015B68 | 24 | Save completion message |
+| $02:DB69–DBE2 | 015B69–015BE2 | 122 | Card usage, item actions, debug and sound test labels |
 | $02:DBE3–DC2D | 015BE3–015C2D | 75 | Status dividers, headings and portrait mask |
+| $02:DC2E–DC61 | 015C2E–015C61 | 52 | Right edge of status window |
 | $02:DC62–DD51 | 015C62–015D51 | 240 | Card ranks, suits and frame |
+| $02:DD52–DD6D | 015D52–015D6D | 28 | Blank card |
 | $02:DD6E–DDA1 | 015D6E–015DA1 | 52 | Battle card back and palette attributes |
+| $02:DDA2–DE15 | 015DA2–015E15 | 116 | Card and portrait clearing, Ki and BP labels, badge tile maps |
 | $02:DE16–DE5D | 015E16–015E5D | 72 | Fallen fighter values and marker |
+| $02:DE5E–DEB0 | 015E5E–015EB0 | 83 | Card use, discard and no-effect warnings |
 | $02:DEB1–DEE5 | 015EB1–015EE5 | 53 | Battle, fight mode and menu labels |
+| $02:DEE6–DF0B | 015EE6–015F0B | 38 | Card and column masks |
 | $02:DF0C–DF6B | 015F0C–015F6B | 96 | Scouter sights and arrow tile maps |
+| $02:DF6C–DFAE | 015F6C–015FAE | 67 | Three menu icons and second copy of no-effect warning |
 | $02:DFAF–DFBE | 015FAF–015FBE | 16 | Battle labels with Run locked |
 | $02:DFBF–DFCA | 015FBF–015FCA | 12 | Wild card suit symbol |
+| $02:DFCB–DFEA | 015FCB–015FEA | 32 | Super Spirit Bomb announcement |
 | $02:DFEB–E00C | 015FEB–01600C | 34 | Save slot labels |
 | $02:E00D–E048 | 01600D–016048 | 60 | Three numbered save slot badges |
 | $02:E049–E068 | 016049–016068 | 32 | Load confirmation and Yes/No options |
+| $02:E069–E0F1 | 016069–0160F1 | 137 | Indoor and training commands, confirmation, low Ki and damaged data messages |
 | $02:E0F2–E231 | 0160F2–016231 | 320 | 80 window records including dialogue frames 8 and 9 |
 | $02:E232–E321 | 016232–016321 | 240 | Cursor counts and positions by window |
 | $02:E322–E3FA | 016322–0163FA | 217 | 49 window group pointers and ordered window IDs |

@@ -51,7 +51,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
     scanScroll[address-0x7e6c00] = value;
   else if(entry == 0x01e88f && address >= 0x4330 && address < 0x4338)
     scanDma[address-0x4330] = value;
-  else if((entry == 0x01e70d || entry == 0x01af27 || entry == 0x01ae52 ||
+  else if((entry == 0x009c67 || entry == 0x01e70d || entry == 0x01af27 || entry == 0x01ae52 ||
            entry == 0x01ace5 || entry == 0x01acee || entry == 0x01acf2 ||
            entry == 0x01b474 || entry == 0x01b35d || entry == 0x01b434 || entry == 0x01b453 ||
            entry == 0x0196d9 || entry == 0x01a66c || entry == 0x01a595 || entry == 0x01a5bd || entry == 0x01a68c || entry == 0x01b348 || entry == 0x01a674 ||
@@ -4042,6 +4042,24 @@ static void test_party_order(void) {
 }
 
 static void test_battle_labels(void) {
+  /* Use the cartridge's own pointer table and text printer, including
+   * the item warning stored at two different block numbers. */
+  static const struct { unsigned id; BattleLabels labels; } blocks[] = {
+    {5,PARTY_SIZE_LABELS}, {7,CARD_USE_LABELS}, {8,CARD_ACTION_LABELS},
+    {9,DEBUG_LABELS}, {10,SOUND_TEST_LABELS}, {43,KI_BP_LABELS},
+    {50,CANNOT_USE_LABELS}, {51,CANNOT_DROP_LABELS}, {52,NO_EFFECT_LABELS},
+    {65,NO_EFFECT_LABELS}, {68,SPIRIT_BOMB_LABELS}, {74,INDOOR_LABELS},
+    {75,PRACTICE_LABELS}, {76,CONFIRM_LABELS}, {77,LOW_KI_LABELS},
+    {78,MATCH_LABELS}, {79,DAMAGED_DATA_LABELS}
+  };
+  for(unsigned i = 0; i < sizeof blocks/sizeof *blocks; i++) {
+    TextPage page = {0};
+    memset(ram,0,sizeof ram);
+    ram[0] = blocks[i].id;
+    run(0x009c67);
+    CHECK(draw_battle_labels(&page,blocks[i].labels));
+    check_status_page(&page);
+  }
   const unsigned routines[] = {0x01ace5,0x01acee,0x01acf2,0x01a65a,0x01a63c,0x01b28f,
                                 0x01a595,0x01a5bd,0x01a68c,0x01b348,0x01a674,0x01b474};
   for(unsigned i = MAIN_LABELS; i <= LOAD_LABELS; i++) {

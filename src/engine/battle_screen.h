@@ -55,8 +55,12 @@ bool draw_arrival_window(uint8_t screen[][256][3], const TextFont *font,
 /* The caller supplies the window so the tile contents can also be
  * compared against the standalone cartridge drawing routine. */
 typedef enum { MAIN_LABELS, FIGHT_LABELS, MENU_LABELS, SPEED_LABELS, ORDER_LABELS, LOCKED_LABELS,
-               WALK_LABELS, FIELD_LABELS, FLY_LABELS, SLOT_LABELS, SAVED_LABELS, LOAD_LABELS } BattleLabels;
-enum { MENU_LABEL_BYTES = 34 };
+               WALK_LABELS, FIELD_LABELS, FLY_LABELS, SLOT_LABELS, SAVED_LABELS, LOAD_LABELS,
+               PARTY_SIZE_LABELS, CARD_USE_LABELS, CARD_ACTION_LABELS, DEBUG_LABELS,
+               SOUND_TEST_LABELS, KI_BP_LABELS, CANNOT_USE_LABELS, CANNOT_DROP_LABELS,
+               NO_EFFECT_LABELS, SPIRIT_BOMB_LABELS, INDOOR_LABELS, PRACTICE_LABELS,
+               CONFIRM_LABELS, LOW_KI_LABELS, MATCH_LABELS, DAMAGED_DATA_LABELS } BattleLabels;
+enum { MENU_LABEL_BYTES = 4+7*10 };
 /* One final interval elapses after the fifth face before dismissal. */
 enum { HAND_REVEAL_INTERVAL = 17, HAND_REVEAL_TICKS = HAND_REVEAL_INTERVAL*(HAND_SIZE+1) };
 extern const uint16_t field_card_back[6][4];

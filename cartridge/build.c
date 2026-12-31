@@ -349,7 +349,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   uint8_t savedLabels[24];
   if(encode_battle_labels(labels,SAVED_LABELS) != sizeof savedLabels) return 0;
   memcpy(savedLabels,labels,sizeof savedLabels);
-  uint8_t fieldLabels[77], slotLabels[MENU_LABEL_BYTES], questions[20], cardBack[52] = {3,5};
+  uint8_t fieldLabels[77], slotLabels[34], questions[20], cardBack[52] = {3,5};
   unsigned fieldSize = 0, questionSize = 0;
   for(unsigned i = WALK_LABELS; i <= FLY_LABELS; i++) {
     unsigned size = encode_battle_labels(labels,i);
@@ -357,7 +357,8 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     memcpy(fieldLabels+fieldSize,labels,size);
     fieldSize += size;
   }
-  if(fieldSize != sizeof fieldLabels || encode_battle_labels(slotLabels,SLOT_LABELS) != sizeof slotLabels) return 0;
+  if(fieldSize != sizeof fieldLabels || encode_battle_labels(labels,SLOT_LABELS) != sizeof slotLabels) return 0;
+  memcpy(slotLabels,labels,sizeof slotLabels);
   for(unsigned i = 0; i < 2; i++) {
     TextSpan text;
     if(questionSize >= sizeof questions ||
@@ -728,7 +729,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xf3cd8, sizeof transformed, transformed}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
-  Section sections[FIXED_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS];
+  Section sections[FIXED_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS + MENU_SECTIONS];
   memcpy(sections, fixed, sizeof fixed);
   size_t artCount = pack_sprite_sections(sections+FIXED_COUNT);
   if(!artCount) {
@@ -813,6 +814,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     return 0;
   }
   artCount += AUDIO_SECTIONS;
+  if(!pack_menu_sections(sections,FIXED_COUNT+artCount)) {
+    fprintf(stderr,"Cannot encode menu blocks\n");
+    return 0;
+  }
+  artCount += MENU_SECTIONS;
   qsort(sections, FIXED_COUNT+artCount, sizeof *sections, by_offset);
   size_t cursor = 0, assembled = 0, generated = 0;
   for(unsigned i = 0; i < FIXED_COUNT+artCount; i++) {

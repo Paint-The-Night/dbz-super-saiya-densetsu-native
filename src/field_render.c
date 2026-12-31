@@ -1398,8 +1398,7 @@ static bool inventory_portrait(FieldScreen screen, unsigned face, unsigned palet
 
 static bool no_effect_window(TextPage *page, unsigned age, bool restoring) {
   if(age >= 2 || restoring) {
-    if(!draw_menu_layout(page,LAYOUT_NO_EFFECT,0) || !menu_label(page,19,12,"このカードを") ||
-       !menu_label(page,23,14,"つかっても") || !menu_label(page,19,16,"いみがありません‼"))
+    if(!draw_menu_layout(page,LAYOUT_NO_EFFECT,0) || !draw_battle_labels(page,NO_EFFECT_LABELS))
       return false;
   }
   return true;
@@ -1485,9 +1484,8 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   if(!draw_menu_cursor(&page,INVENTORY_WINDOW,slot-start,browsing && blink)) return false;
 
   unsigned type = cards->cards[slot].type;
-  static const char *const uses[] = {"バトル","マップ","そのた"};
+  if(!draw_battle_labels(&page,CARD_USE_LABELS)) return false;
   for(unsigned i = 0; i < 3; i++) {
-    if(!menu_label(&page,16,6+2*i,uses[i])) return false;
     page.tiles[6+2*i][15] = support_attributes[type] & (CARD_BATTLE>>i) ? 0x2927 : 0x2401;
   }
   if(!menu_label(&page,15,19,"クレジット ")) return false;
@@ -1514,7 +1512,7 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
     /* A new window waits for the first blink update to show its arrow. */
     bool visible = restoring || age >= 9 || game->bag.movedCursor;
     if(!draw_menu_layout(&page,LAYOUT_CARD_ACTION,0) ||
-       !menu_label(&page,22,13,"つかう") || !menu_label(&page,22,15,"すてる")) return false;
+       !draw_battle_labels(&page,CARD_ACTION_LABELS)) return false;
     bool discard = game->bag.mode == BAG_DISCARD || dropping || game->bag.secondChoice;
     if((!action || visible) &&
        !draw_menu_cursor(&page,CARD_ACTION_WINDOW,discard,action && blink)) return false;
@@ -1524,10 +1522,8 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
         !draw_battle_labels(&page,ORDER_LABELS) ||
         (visible && !draw_menu_cursor(&page,DISCARD_WINDOW,no,blink)))) return false;
     if(warning) {
-      if(!draw_menu_layout(&page,LAYOUT_PROTECTED,0) || !menu_label(&page,16,6,"このカードは") ||
-         !menu_label(&page,discard ? 17 : 20,8,
-                          discard ? "すてちゃいけません" : "つかえません")) return false;
-      page.tiles[8][26] = 0x243f; /* Double exclamation mark. */
+      if(!draw_menu_layout(&page,LAYOUT_PROTECTED,0) ||
+         !draw_battle_labels(&page,discard ? CANNOT_DROP_LABELS : CANNOT_USE_LABELS)) return false;
     }
   }
   bool hand = ((game->bag.mode == BAG_HAND || game->bag.mode == BAG_CHANGING_HAND) && age >= 3) ||
@@ -1781,11 +1777,10 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   bool training = game->training.trainingMatch != 0 || b->runAge;
   unsigned firstRow = 21+2*training+2*fight->escapeLocked;
   draw_window(&page,2,firstRow-2,8,31-firstRow,false);
-  if(training) {
-    if(!menu_label(&page,4,firstRow,"たたかう") ||
-       (!fight->escapeLocked && !menu_label(&page,4,25,"にげる")) ||
-       !menu_label(&page,4,27,"メニュー")) return false;
-  } else if(!draw_battle_labels(&page,fight->escapeLocked ? LOCKED_LABELS : MAIN_LABELS)) return false;
+  if(training && fight->escapeLocked) {
+    if(!menu_label(&page,4,firstRow,"たたかう") || !menu_label(&page,4,27,"メニュー")) return false;
+  } else if(!draw_battle_labels(&page,training ? MATCH_LABELS :
+                                     fight->escapeLocked ? LOCKED_LABELS : MAIN_LABELS)) return false;
   if(!settings && p->step != BATTLE_OPTIONS) {
     draw_window(&page,2,23,8,6,false);
     if(!draw_battle_labels(&page,FIGHT_LABELS)) return false;
