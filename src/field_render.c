@@ -2071,8 +2071,7 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
     if(!nested && !commands && !inventory && !counter && !game->aid.active) {
       if(game->commandClosing)
         end = game->bag.target.closing || game->talk.search.acknowledged ? 44 :
-              game->closingAfterSettings ? 83 :
-              game->battle.party.heroes[8].active ? 65 : 40;
+              game->battle.party.heroes[8].active ? 65 : game->closingAfterSettings ? 83 : 40;
       else end = air ? 53 : 43;
     }
     for(unsigned y = first; y < end; y++)
