@@ -30,6 +30,16 @@ bool replace_screen_leader(StoryCast *cast, const ActorAssets *assets, StoryComm
 bool show_screen_actor(StoryCast *cast, const ActorAssets *assets, StoryCommand cue);
 bool draw_story_cast(ActorFrame *frame, const ActorAssets *assets, const StoryCast *cast,
                      WorldPoint camera, unsigned tick, bool sharePalette);
+/* Small foreground sprites placed separately from solid scenery. */
+enum { OVERLAY_MAPS = 32, OVERLAY_SITES = 15, OVERLAY_LISTS = 7 };
+typedef struct { WorldPoint position; bool shadow; } FieldOverlay;
+typedef struct { uint8_t first, count; } OverlayList;
+extern const FieldOverlay overlay_sites[OVERLAY_SITES];
+extern const OverlayList overlay_lists[OVERLAY_LISTS];
+extern const uint8_t map_overlays[OVERLAY_MAPS];
+extern const ActorPose entrance_pose;
+void draw_field_overlays(ActorFrame *frame, unsigned map, WorldPoint camera);
+
 /* Append scenery and animated characters in field drawing order. */
 bool draw_field_objects(ActorFrame *frame, const ActorAssets *assets, const FieldObjects *field,
                         WorldView view, unsigned tick);

@@ -71,6 +71,41 @@ static bool make_walker(Walker *walker, const ActorAssets *assets, unsigned kind
   return true;
 }
 
+/* $03:99B3 loads up to eight foreground sprites for a map. A set
+ * high bit on X selects the small shadow on the first sprite sheet. */
+const FieldOverlay overlay_sites[OVERLAY_SITES] = {
+  {{856,852},false}, {{800,792},true}, {{560,2196},false},
+  {{304,2708},false}, {{856,964},false}, {{600,452},false},
+  {{472,1124},false}, {{672,1124},false}, {{400,916},false},
+  {{648,420},false}, {{1096,308},false}, {{952,212},false},
+  {{568,212},false}, {{1840,660},false}, {{392,420},false}
+};
+const OverlayList overlay_lists[OVERLAY_LISTS] = {
+  {0,0}, {0,2}, {2,1}, {3,3}, {6,7}, {13,1}, {14,1}
+};
+const uint8_t map_overlays[OVERLAY_MAPS] = {
+  [0]=1, [8]=6, [9]=2, [11]=3, [13]=4, [15]=6, [16]=5, [25]=5, [27]=4
+};
+
+static const SpritePart entrance_parts[] = {
+  PART( 0,  4,207,4,MIRROR_X), PART( 0,-4,206,4,MIRROR_X), PART( 0,-12,205,4,MIRROR_X),
+  PART(-8,  4,207,4,0),        PART(-8,-4,206,4,0),        PART(-8,-12,205,4,0)
+};
+const ActorPose entrance_pose = {entrance_parts,6,false};
+
+/* $03:994C clips the anchor first, then clips each part vertically. */
+void draw_field_overlays(ActorFrame *frame, unsigned map, WorldPoint camera) {
+  if(map >= OVERLAY_MAPS) return;
+  OverlayList list = overlay_lists[map_overlays[map]];
+  for(unsigned i = 0; i < list.count; i++) {
+    FieldOverlay site = overlay_sites[list.first+i];
+    uint16_t x = site.position.x-camera.x, y = site.position.y-camera.y;
+    if(x >= WORLD_VIEW_LIMIT || y >= WORLD_VIEW_LIMIT) continue;
+    const ActorPose *pose = site.shadow ? actor_shape(PLAYER_0_00) : &entrance_pose;
+    draw_pose(frame,pose,x,y,0,!site.shadow,240,false);
+  }
+}
+
 bool draw_field_objects(ActorFrame *frame, const ActorAssets *assets, const FieldObjects *field,
                         WorldView view, unsigned tick) {
   WorldActor scenery[WORLD_SLOTS] = {0};
@@ -91,7 +126,10 @@ bool draw_field_objects(ActorFrame *frame, const ActorAssets *assets, const Fiel
   }
   unsigned start = frame->count;
   draw_world(frame, scenery, view);
-  if(draw_walkers(frame, walkers, view.camera, tick)) return true;
+  if(draw_walkers(frame, walkers, view.camera, tick)) {
+    draw_field_overlays(frame,field->map,view.camera);
+    return true;
+  }
   frame->count = start;
   return false;
 }

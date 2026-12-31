@@ -17,7 +17,7 @@ static Facing movement(unsigned frame) {
   return FACE_NONE;
 }
 
-typedef enum { WALK, CRUISE, BOOST, CHANGE_ALTITUDE, DISCARD_CARD, KEEP_RADAR, PAGE_CARDS,
+typedef enum { WALK, CAVE_WALK, CRUISE, BOOST, CHANGE_ALTITUDE, DISCARD_CARD, KEEP_RADAR, PAGE_CARDS,
                DROP_LAST, CANCEL_DROP, LOCKED_USE, HEAL, RESTORE_KI, RESTORE_BOTH,
                CANCEL_HEAL, FULL_HEALTH, ATTACK_UP, DEFENSE_UP, MAKE_TECHNIQUE,
                CANCEL_UPGRADE, MAXED_OUT, SWAP_HAND, REDEAL, REDEAL_LATE } Route;
@@ -113,6 +113,11 @@ static void compare_continue(const uint8_t *rom, size_t size, Route route) {
   static FieldScreen screen;
   Battery battery = {0};
   CHECK(start_field_game(&game));
+  if(route == CAVE_WALK) {
+    /* Keep the Earth cave entrance in view through scrolling and reload. */
+    game.field.player.position = (WorldPoint){856,916};
+    game.field.camera.position = (WorldPoint){728,796};
+  }
   bool radar = route == KEEP_RADAR;
   bool paging = route == PAGE_CARDS;
   bool locked = route == LOCKED_USE;
@@ -544,12 +549,13 @@ int main(int argc, char **argv) {
   compare_continue(rom,size,KEEP_RADAR);
   compare_continue(rom,size,CHANGE_ALTITUDE);
   compare_continue(rom,size,WALK);
+  compare_continue(rom,size,CAVE_WALK);
   compare_continue(rom,size,CRUISE);
   compare_continue(rom,size,BOOST);
   free(rom);
   puts("Matched field recovery, cancellation and full-health warning frame by frame.");
   puts("Matched 1,159 continuous frames through inventory paging and returning to the field.");
   puts("Matched discard, empty inventory, cancellation, locked use and Dragon Radar protection frame by frame.");
-  puts("Matched three 798-frame movement routes and 1,079 frames of takeoff, landing and menu cancellation.");
+  puts("Matched four 798-frame movement routes and 1,079 frames of takeoff, landing and menu cancellation.");
   return 0;
 }

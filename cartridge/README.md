@@ -199,7 +199,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:8000–802D | 010000–01002D | 46 | Player pose list pointers |
 | $02:802E–806B | 01002E–01006B | 62 | Scenery pose pointers |
 | $02:806C–82FD | 01006C–0102FD | 658 | Walker lists and three player pose sets |
+| $02:82FE–8301 | 0102FE–010301 | 4 | Entrance and shadow pose pointers |
 | $02:8302–8583 | 010302–010583 | 642 | Sprite set lists, sheet transfers, slices and scene choices |
+| $02:8FC8–8FE1 | 010FC8–010FE1 | 26 | Six mirrored entrance sprite parts |
 | Multiple ranges in $02 | scenery_addresses.inc | 1,216 | 26 shared scenery poses |
 | Multiple ranges in $02 | pose_addresses.inc | 5,878 | 203 shared player, walker and screen poses |
 | $02:A264–A283 | 012264–012283 | 32 | Screen pose pointers |
@@ -267,6 +269,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:EAAC–ED16 | 016AAC–016D16 | 619 | Outdoor character lists, records and visibility flags |
 | $02:ED17–EE7D | 016D17–016E7D | 359 | Occupant pointers and first room lists |
 | $02:EE80–EF4D | 016E80–016F4D | 206 | Remaining room lists, records and visibility flags |
+| $02:EF4E–EFE0 | 016F4E–016FE0 | 147 | 15 foreground positions, 32 map pointers and shared site lists |
 | $02:F464–FFFF | 017464–017FFF | 2,972 | $FF padding |
 | $03:850E–851A | 01850E–01851A | 13 | Experience level caps |
 | $03:8683–86EA | 018683–0186EA | 104 | reactions.s, apply Goku’s final form and reset Kaioken |
@@ -282,6 +285,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:953E–97C4 | 01953E–0197C4 | 647 | text.s, talk range, collisions, door and ladder contact, search radius |
 | $03:97C5–982E | 0197C5–01982E | 106 | text.s, merchant lookup, stock copy and card attributes |
 | $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |
+| $03:994C–9A27 | 01994C–019A27 | 220 | field_events.s, load and draw foreground sprites after residents |
 | $03:9A28–9AA7 | 019A28–019AA7 | 128 | Walker collision bounds |
 | $03:9AA8–9AE5 | 019AA8–019AE5 | 62 | Scenery collision bounds |
 | $03:9AE8–9C21 | 019AE8–019C21 | 314 | text.s, speaker selection, story flag rules and counter reach |

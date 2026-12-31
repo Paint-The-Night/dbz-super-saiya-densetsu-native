@@ -390,6 +390,53 @@ static void check_object(WorldObject actual, WorldObject expected) {
   CHECK(actual.halfWidth == expected.halfWidth && actual.halfHeight == expected.halfHeight);
 }
 
+static void check_sprites(const ActorFrame *frame) {
+  CHECK(4*frame->count == ram[0x55]+256u*ram[0x56]);
+  for(unsigned i = 0; i < frame->count; i++) {
+    const uint8_t *p = ram + 0x400 + 4*i;
+    unsigned high = (ram[0x600+i/4] >> (2*(i%4))) & 3;
+    Sprite sprite = frame->sprites[i];
+    CHECK(sprite.x == p[0] - ((high&1) ? 256 : 0) && sprite.y == p[1]);
+    CHECK(sprite.tile == p[2] && sprite.attributes == p[3] && sprite.large == !!(high&2));
+  }
+}
+
+/* Exercise every anchor on both sides of the view clipping boundaries.
+ * Use the ROM loader to verify the map lists independently of visibility. */
+static void test_field_overlays(void) {
+  static const int edge[] = {-1,0,1,4,11,12,128,235,239,240,251,254,255};
+  for(x = 0; x < MAP_COUNT; x++) {
+    memset(ram,0,sizeof ram);
+    ram[0x1a0] = x;
+    call_map(0x0399b3);
+    OverlayList list = x < OVERLAY_MAPS ? overlay_lists[map_overlays[x]] : (OverlayList){0};
+    CHECK(list.count <= 8);
+    for(y = 0; y < 8; y++) {
+      unsigned slot = 0xc43+5*y;
+      if(y >= list.count) {
+        CHECK(!(ram[slot]&128));
+        continue;
+      }
+      FieldOverlay site = overlay_sites[list.first+y];
+      CHECK(ram[slot] == 128+site.shadow && matches_point(slot+1,site.position));
+      for(unsigned i = 0; i < sizeof edge/sizeof *edge; i++)
+        for(unsigned j = 0; j < sizeof edge/sizeof *edge; j++) {
+          WorldPoint camera = {site.position.x-edge[i],site.position.y-edge[j]};
+          ram[0x33] = camera.x;
+          ram[0x34] = camera.x >> 8;
+          ram[0x35] = camera.y;
+          ram[0x36] = camera.y >> 8;
+          ram[0x55] = ram[0x56] = 0;
+          memset(ram+0x600,0,32);
+          call_map(0x03994c);
+          ActorFrame frame = {0};
+          draw_field_overlays(&frame,x,camera);
+          check_sprites(&frame);
+        }
+    }
+  }
+}
+
 static void compare_population_sprites(const FieldObjects *objects, const ActorAssets *art) {
   WorldView view = {.bottom=240};
   if(x < MAP_COUNT) {
@@ -411,14 +458,9 @@ static void compare_population_sprites(const FieldObjects *objects, const ActorA
     CHECK(draw_field_objects(&frame, art, objects, view, ram[0x4f]));
     call_map(0x039158);
     call_map(0x0394a7);
-    CHECK(4*frame.count == ram[0x55]+256u*ram[0x56]);
-    for(unsigned i = 0; i < frame.count; i++) {
-      const uint8_t *p = ram + 0x400 + 4*i;
-      unsigned high = (ram[0x600+i/4] >> (2*(i%4))) & 3;
-      Sprite sprite = frame.sprites[i];
-      CHECK(sprite.x == p[0] - ((high&1) ? 256 : 0) && sprite.y == p[1]);
-      CHECK(sprite.tile == p[2] && sprite.attributes == p[3] && sprite.large == !!(high&2));
-    }
+    call_map(0x0399b3);
+    call_map(0x03994c);
+    check_sprites(&frame);
   }
 }
 
@@ -885,6 +927,7 @@ int main(int argc, char **argv) {
   test_dialogue_names();
   test_cues();
   test_talk();
+  test_field_overlays();
   test_population();
   test_arrivals();
   test_invasion();

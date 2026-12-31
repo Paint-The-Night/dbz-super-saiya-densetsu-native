@@ -594,6 +594,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x1953e, 0x287, NULL},
     {0x197c5, 0x6a, NULL},
     {SHOPS, sizeof tables.shops, tables.shops},
+    {0x1994c, 0xdc, NULL},
     {0x19ae8, 0x309, NULL},
     {0x19fd7, 0x274, NULL},
     {0x1a3a8, 0x339, NULL},

@@ -67,10 +67,48 @@ static bool pack_resident_lists(uint8_t *dst, unsigned base, const uint8_t *ids,
   return true;
 }
 
-_Static_assert(ACTOR_SHAPES+8 <= MAX_CAST_SECTIONS, "cast section limit");
+static bool pack_overlays(Section *out) {
+  static uint8_t poses[4], entrance[26], data[0xefe1-0xef4e];
+  word(poses,0x8fc8);
+  if(!write_frame(poses+2,PLAYER_0_00) ||
+     pack_pose(entrance,&entrance_pose) != sizeof entrance) return false;
+  for(unsigned i = 0; i < OVERLAY_SITES; i++) {
+    FieldOverlay site = overlay_sites[i];
+    word(data+4*i,site.position.x | (site.shadow ? 0x8000 : 0));
+    word(data+4*i+2,site.position.y);
+  }
+  uint8_t *directory = data+4*OVERLAY_SITES;
+  unsigned at = 4*OVERLAY_SITES+2*OVERLAY_MAPS;
+  unsigned address[OVERLAY_LISTS] = {0};
+  for(unsigned i = 1; i < OVERLAY_LISTS; i++) {
+    OverlayList list = overlay_lists[i];
+    if(at+list.count >= sizeof data || list.first+list.count > OVERLAY_SITES) return false;
+    /* An unreferenced single-site list precedes the last map list. */
+    if(i == 6) {
+      if(at+2+list.count >= sizeof data) return false;
+      data[at++] = 3;
+      data[at++] = 0xff;
+    }
+    address[i] = 0xef4e + at;
+    for(unsigned j = 0; j < list.count; j++) data[at++] = list.first+j;
+    /* Empty maps point to the terminator of the first list. */
+    if(i == 1) address[0] = 0xef4e + at;
+    data[at++] = 0xff;
+  }
+  if(at != sizeof data) return false;
+  for(unsigned i = 0; i < OVERLAY_MAPS; i++)
+    word(directory+2*i,address[map_overlays[i]]);
+  out[0] = (Section){0x102fe,sizeof poses,poses};
+  out[1] = (Section){0x10fc8,sizeof entrance,entrance};
+  out[2] = (Section){0x16f4e,sizeof data,data};
+  return true;
+}
+
+_Static_assert(ACTOR_SHAPES+11 <= MAX_CAST_SECTIONS, "cast section limit");
 size_t pack_cast(Section *out) {
   size_t count = pack_poses(out);
-  if(!count) return 0;
+  if(!count || !pack_overlays(out+count)) return 0;
+  count += 3;
   static uint8_t field[0xed17-0xeaac], rooms[0xef4e - 0xed17], bounds[128];
   if(!pack_resident_lists(field, 0xeaac, map_resident_list, MAP_COUNT, 0xeb67) ||
      !pack_resident_lists(rooms, 0xed17, room_resident_list, BUILDING_COUNT, 0xeea2))

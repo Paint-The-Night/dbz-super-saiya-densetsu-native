@@ -1414,6 +1414,15 @@ for the tile width. The portable renderer shares the existing sprite list
 and clipping limits. Tests cover 4,096 layouts plus 256 comparisons of the
 timed host with the original instructions and bus operations.
 
+The field renderer appends foreground sprites after walkers. The
+[overlay lists](../src/engine/cast.c) place 15 sites on nine maps.
+Map 0 uses both shapes. The cave at (856, 852) draws six mirrored
+parts from the second sheet. The site at (800, 792) uses the shared
+two-part shadow on the first sheet. These sprites have no collision
+bounds. The ROM test checks the slot loader at $03:99B3 and drawing at
+$03:994C, including clipping near all four edges. A separate Continue
+test compares 798 frames with the Earth cave in view after loading.
+
 The first three player kinds have separate 26-entry pose lists. The
 field player uses the first 25 frames. Kinds 3 through 22 use the same
 starting pointers as the corresponding walker types. The ROM test

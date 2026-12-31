@@ -2110,3 +2110,151 @@ returnFromChase:
     rtl
 .assert * = $03cf71, error, "side actions length"
 .endscope
+
+; Foreground details at cave entrances, drawn after residents. Each slot
+; holds flags, X and Y. The C tables live in engine/cast.c.
+.scope FieldOverlays
+.segment "FIELD_OVERLAYS"
+.org $03994c
+.a8
+.i16
+slots = $0c43
+cameraX = $33
+cameraY = $35
+screenX = $0c
+screenY = $0a
+nextSlot = $22
+sites = $02ef4e
+
+draw:
+    ldx #0
+@slot:
+    lda slots,x
+    bpl @end
+    rep #$20
+.a16
+    lda slots+1,x
+    sec
+    sbc cameraX
+    sta screenX
+    cmp #255
+    bcs @next
+    lda slots+3,x
+    sec
+    sbc cameraY
+    sta screenY
+    cmp #255
+    bcs @next
+    sep #$20
+.a8
+    lda #2
+    sta $02
+    lda #0
+    xba
+    lda slots,x
+    and #1
+    rep #$20
+.a16
+    asl
+    clc
+    adc #$82fe
+    sta $00
+    lda [$00]
+    sta $00
+    sep #$20
+.a8
+    stz $03
+    lda slots,x
+    and #1
+    beq @entrance
+    jsl $0085e9
+    bra @next
+@entrance:
+    lda #1
+    sta $10
+    stz $12
+    jsl $0085f5
+@next:
+    sep #$20
+    .repeat 5
+        inx
+    .endrepeat
+    cpx #8*5
+    bcc @slot
+@end:
+    rtl
+
+.assert * = $0399b3, error, "overlay loader address"
+load:
+    ldx #0
+    txa
+@clear:
+    sta slots,x
+    .repeat 5
+        inx
+    .endrepeat
+    cpx #8*5
+    bcc @clear
+    lda #2
+    sta $02
+    lda #0
+    xba
+    lda $01a0
+    cmp #32
+    bcc @map
+@done:
+    rtl
+@map:
+    rep #$20
+.a16
+    asl
+    clc
+    adc #$ef8a
+    sta $00
+    lda [$00]
+    sta $00
+    sep #$20
+.a8
+    ldy #0
+    sty nextSlot
+@site:
+    lda #0
+    xba
+    lda [$00],y
+    cmp #$ff
+    beq @done
+    asl
+    asl
+    tax
+    phy
+    ldy nextSlot
+    lda #$80
+    sta slots,y
+    rep #$20
+.a16
+    lda sites,x
+    bpl @position
+    ; Transfer the high bit of X into the shape selector.
+    pha
+    lda slots,y
+    inc
+    sta slots,y
+    pla
+    and #$7fff
+@position:
+    sta slots+1,y
+    inx
+    inx
+    lda sites,x
+    sta slots+3,y
+    sep #$20
+.a8
+    .repeat 5
+        iny
+    .endrepeat
+    sty nextSlot
+    ply
+    iny
+    bra @site
+.assert * = $039a28, error, "overlay loader length"
+.endscope
