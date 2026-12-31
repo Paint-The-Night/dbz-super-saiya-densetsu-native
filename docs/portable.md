@@ -153,6 +153,15 @@ party searches and action reset on the emulated CPU, skipping external
 display, audio and sprite loaders. It checks the action, cast, guest
 position, starting side, score, grade and result before playback.
 
+Call `advance_scripted_battle` after an action or line finishes.
+For scene 19 it switches sides during the Vegeta and Zarbon exchange.
+In scene 23 Nappa attacks up to four available heroes in party order.
+After the fourth response the script exits directly. The CPU test
+compares every action, message index, fighter substitution, score,
+grade and exit for scene 19 and all 511 nonempty party masks in
+scene 23. It bypasses drawing and message display. The sequence
+function supplies these steps to callers without rendering them.
+
 ### Field battles
 
 The field player loads the Earth regions and starts the pressure clock
@@ -3577,9 +3586,16 @@ The first fighter’s Ki goal is captured before the stat increase.
 In the two-fighter test Goku finished at 12 of 16 Ki. The ordinary
 post-recovery Ki update at $01:DDB0 applies to the final recipient.
 
-The CPU test runs 512 combinations of field and battle use, four
-party orders, low HP, depleted Ki and power boosts. It compares each
-counter update, card removal, levels, experience and stat changes.
+Once recovery finishes, each call to `tick_shenron` processes one
+queued fighter in selection order. A fighter at the cap still takes
+a turn in the queue. Gohan can reach level 48, Goku and Vegeta 47.
+The player compresses each award into a single tick and consumes the
+card after the queue empties.
+
+The CPU test runs 1,024 combinations of field and battle use, four
+party orders, low HP, depleted Ki, capped levels and power boosts.
+It compares counter updates, card removal, the order of recipients,
+levels after each award, experience and stat changes.
 It skips the fixed portrait delays. The portable player visits living
 fighters and skips empty, withdrawn and fallen slots. These exceptional
 rosters and exact animation timing still need cartridge verification.

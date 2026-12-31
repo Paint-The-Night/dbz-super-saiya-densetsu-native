@@ -710,7 +710,8 @@ static bool paint_bag(const FieldGame *game, FieldScreen screen) {
     }
     else if(type == CARD_SHENRON) {
       description = "SHENRON   RESTORE PARTY HP AND KI";
-      action = game->bag.mode == BAG_SHENRON ? "RECOVERING" :
+      action = game->bag.mode == BAG_SHENRON ?
+               (game->bag.partyRecovery.awarding ? "LEVEL CHECK" : "RECOVERING") :
                choosing ? "Z HEAL PARTY   X BACK" : "Z SELECT   X RETURN";
     }
     else if(type == CARD_TAIL) {

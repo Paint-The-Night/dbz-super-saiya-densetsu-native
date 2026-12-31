@@ -20,6 +20,61 @@ CardDrops victory_cards(unsigned group, unsigned sample) {
   return result;
 }
 
+/* $05:92A4 advances when the current action or dialogue finishes.
+ * The displayed fighter changes independently of the party order. */
+static const Hero *available_hero(const Hero party[ALLY_SLOTS], unsigned index) {
+  if(!party) return NULL;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(!hero_available(&party[i])) continue;
+    if(!index) return &party[i];
+    index--;
+  }
+  return NULL;
+}
+
+BattleScriptStep advance_scripted_battle(ScriptedBattle *scene, const Hero party[ALLY_SLOTS]) {
+  if(!scene || scene->kind != SCENE_PAIR) return BATTLE_SCRIPT_END;
+  unsigned step = scene->step;
+  if(scene->cue == 19) {
+    switch(step) {
+      case 0: scene->action = 4; scene->score = 0; break;
+      case 1: scene->line = 4; break;
+      case 2: scene->action = 0x1f; break;
+      case 3: scene->line = 0; scene->enemyFirst = false; break;
+      case 4: scene->action = 8; scene->score = scene->grade = 4; break;
+      case 5: scene->action = 0x1f; break;
+      case 6: scene->action = 0x65; scene->enemyFirst = true; break;
+      case 7: scene->action = 0x66; break;
+      default: return BATTLE_SCRIPT_END;
+    }
+    scene->step++;
+    return step == 1 || step == 3 ? BATTLE_SCRIPT_LINE : BATTLE_SCRIPT_ACTION;
+  }
+  if(scene->cue != 23 || step >= 14) return BATTLE_SCRIPT_END;
+
+  /* Nappa attacks up to four heroes. The fourth response goes
+   * directly to the exit without the usual recovery action. */
+  static const uint8_t attacks[] = {0x22,0x05,0x0a,0x3b};
+  switch(step%4) {
+    case 0:
+      scene->action = attacks[step/4];
+      scene->score = scene->grade = 4;
+      scene->damage = 0xffff;
+      break;
+    case 1: scene->line = 2; break;
+    case 2: scene->action = 0x1f; break;
+    case 3: {
+      const Hero *next = available_hero(party,step/4+1);
+      if(!next) return BATTLE_SCRIPT_END;
+      scene->hero = next->type;
+      scene->line = 0;
+      break;
+    }
+  }
+  scene->step++;
+  return step%2 ? BATTLE_SCRIPT_LINE : BATTLE_SCRIPT_ACTION;
+}
+
 /* $05:C468. The two defaults are real sprite records. Several scenes
  * change just one of them, even when both are present on screen. */
 bool prepare_scripted_battle(ScriptedBattle *out, unsigned cue, bool exercise,
@@ -62,11 +117,9 @@ bool prepare_scripted_battle(ScriptedBattle *out, unsigned cue, bool exercise,
         scene.hero = F_VEGETA;
         scene.enemy = F_ZARBON;
       } else {
-        if(!party) return false;
-        unsigned slot = 0;
-        while(slot < ALLY_SLOTS && !hero_available(&party[slot])) slot++;
-        if(slot == ALLY_SLOTS) return false;
-        scene.hero = party[slot].type;
+        const Hero *lead = available_hero(party,0);
+        if(!lead) return false;
+        scene.hero = lead->type;
         scene.enemy = F_NAPPA;
       }
       break;
@@ -103,6 +156,7 @@ bool prepare_scripted_battle(ScriptedBattle *out, unsigned cue, bool exercise,
     }
     default: return false;
   }
+  if(scene.kind == SCENE_PAIR) scene.cue = cue;
   *out = scene;
   return true;
 }

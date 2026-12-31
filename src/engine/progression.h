@@ -53,10 +53,15 @@ static inline bool hero_available(const Hero *hero) {
 typedef enum { SCENE_PASS, SCENE_CANCEL, SCENE_PAIR, SCENE_EXERCISE } ScriptedBattleKind;
 typedef struct {
   ScriptedBattleKind kind;
+  uint8_t cue, step, line;
+  uint16_t damage;
   uint8_t action, hero, enemy, guest, guestX, guestY;
   uint8_t result, savedResult, score, grade;
   bool enemyFirst;
 } ScriptedBattle;
+
+typedef enum { BATTLE_SCRIPT_END, BATTLE_SCRIPT_ACTION, BATTLE_SCRIPT_LINE } BattleScriptStep;
+BattleScriptStep advance_scripted_battle(ScriptedBattle *scene, const Hero party[ALLY_SLOTS]);
 
 /* Selections use party slot numbers, with EMPTY_ENEMY for empty entries. */
 bool prepare_scripted_battle(ScriptedBattle *out, unsigned cue, bool exercise,

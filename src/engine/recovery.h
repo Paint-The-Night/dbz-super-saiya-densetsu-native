@@ -25,12 +25,16 @@ typedef struct {
   unsigned first, slot;
   uint32_t powerGain;
   RecoveryGoal goal;
-  const Level *levels[ALLY_SLOTS];
-  bool levelScene;
+  /* $0D92 holds up to three selections in Goku, Gohan, Vegeta order. */
+  uint8_t selections[3], count, current;
+  const Level *levels[3];
+  bool awarding;
 } PartyRecovery;
 
 /* Pass NULL for paths on the field. Boosted slots affect stat gains only. */
 bool begin_shenron(PartyRecovery *effect, Hero heroes[ALLY_SLOTS],
                    const GrowthPath paths[GROWTH_PATHS], unsigned boosted);
+/* After restoring the final member, each subsequent tick processes
+ * one queued level. Returns true when both phases are complete. */
 bool tick_shenron(PartyRecovery *effect, Hero heroes[ALLY_SLOTS]);
 #endif

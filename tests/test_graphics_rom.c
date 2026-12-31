@@ -2984,11 +2984,11 @@ static void test_shenron(void) {
   CHECK(load_battle_assets(&assets));
   static const unsigned paths[] = {0,1,2,7};
   for(unsigned order = 0; order < 4; order++)
-    for(unsigned trial = 0; trial < 128; trial++) {
+    for(unsigned trial = 0; trial < 256; trial++) {
       Hero heroes[ALLY_SLOTS] = {0};
       bool fighting = trial & 1;
       unsigned boosted = trial&32 ? 2 : 0;
-      source = 128*order+trial;
+      source = 256*order+trial;
       memset(ram,0,sizeof ram);
       ram[0xd7c] = CARD_SHENRON;
       ram[0x1bb] = 4;
@@ -2998,7 +2998,8 @@ static void test_shenron(void) {
       for(unsigned i = 0; i < 4; i++) {
         unsigned path = paths[(order+i)%4], base = 0xb00+32*i;
         Hero *hero = &heroes[i];
-        CHECK(create_hero(hero,assets.growth,&assets.catalog,path,path == 7 ? 17 : 1));
+        unsigned level = trial&128 ? assets.growth[path].maximum : (path == 7 ? 17 : 1);
+        CHECK(create_hero(hero,assets.growth,&assets.catalog,path,level));
         hero->hp = trial & (2u<<i) ? 5 : hero->maxHp;
         if(trial&64) hero->ki = 1;
         ram[base] = boosted & (1u<<i) ? 0xe0 : 0xc0;
@@ -3016,7 +3017,7 @@ static void test_shenron(void) {
       PartyRecovery effect;
       CHECK(begin_shenron(&effect,heroes,fighting ? assets.growth : NULL,boosted));
       run(0x01dc12);
-      CHECK(ram[0x73c] == 1 && effect.levelScene == !!ram[0xd95]);
+      CHECK(ram[0x73c] == 1 && !!effect.count == !!ram[0xd95]);
       for(unsigned frame = 0; ; frame++) {
         CHECK(frame < 2048 && ram[0xd62] == effect.slot);
         unsigned base = 0xb00+32*effect.slot;
@@ -3028,8 +3029,8 @@ static void test_shenron(void) {
         if(ram[0x73c] != 2) { CHECK(!done); continue; }
         ram[0x73c] = 3; /* Skip the wait between portraits. */
         run(0x01dc12);
-        CHECK(done == (ram[0x73c] == 5));
-        if(done) break;
+        CHECK((done || effect.awarding) == (ram[0x73c] == 5));
+        if(done || effect.awarding) break;
         CHECK(ram[0x73c] == 4);
         run(0x01dc12);
         CHECK(ram[0x73c] == 1);
@@ -3044,10 +3045,15 @@ static void test_shenron(void) {
       CHECK(ram[0x1b2] == 1 && ram[0x100] == CARD_DRAGON_RADAR);
       if(ram[0x24] == 0x84) {
         for(unsigned i = 0; i < 3 && ram[0xd92+i] != 255; i++) {
+          CHECK(effect.awarding && effect.slot*16 == ram[0xd92+i]);
           ram[0x748] = 2*ram[0xd92+i];
           run(0x05c8c5);
+          CHECK(tick_shenron(&effect,heroes) == (i+1 == effect.count));
+          for(unsigned j = 0; j < 4; j++) CHECK(heroes[j].level == ram[0xb02+32*j]);
         }
       }
+      CHECK(!effect.awarding);
+      if(effect.count) CHECK(tick_shenron(&effect,heroes));
       for(unsigned i = 0; i < 4; i++) {
         unsigned base = 0xb00+32*i;
         const Hero *hero = &heroes[i];

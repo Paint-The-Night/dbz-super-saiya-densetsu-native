@@ -4538,7 +4538,20 @@ check:
 .assert * = $0587b8, error, "awakening check size changed"
 
 .segment "AWAKEN_TURN"
-.org $0592c9
+.org $0592a4
+sceneTurn:
+    ldy #$1400
+    jsl $05ca10
+    ldy #$1440
+    jsl $05ca10
+    jsl $05dfe3
+    jsr $c6c7
+    jsr $c782
+    jsr $c893
+    jsr $c8a0
+    jsl $059768
+    jmp $985f
+.assert * = $0592c9, error, "script frame size changed"
 turn:
     ldy #$1400
     jsl $05ca10
@@ -4826,6 +4839,315 @@ selected:
     jsr $ca07
     rts
 .assert * = $05c6c7, error, "scene setup size changed"
+
+; Invoked by the frame handler with a return address on the stack.
+; PLY discards that address when a new action takes over the frame.
+zarbonStep:
+    lda $14c1
+    cmp #19
+    beq @run
+    rts
+@run:
+    lda #0
+    xba
+    lda $ac
+    asl
+    tax
+    jmp (.loword(zarbonSteps),x)
+zarbonSteps:
+    .word .loword(firstHit), .loword(reply), .loword(pause), .loword(switchSides)
+    .word .loword(retaliate), .loword(waitAgain), .loword(turnBack), .loword(finish), .loword(done)
+firstHit:
+    lda #2
+    sta $b6
+    ply
+    jsl $059488
+    lda #4
+    jsr .loword(action)
+    stz $14cc
+    inc $ac
+    rtl
+reply:
+    lda #3
+    sta $b6
+    ldy #4
+    jsl $0593a9
+    inc $ac
+    ply
+    rtl
+pause:
+    ply
+    jsl $059488
+    lda #$1f
+    jsr .loword(action)
+    inc $ac
+    rtl
+switchSides:
+    lda #2
+    sta $b6
+    stz $14c2
+    ldy #0
+    jsl $0593a9
+    inc $ac
+    ply
+    rtl
+retaliate:
+    ply
+    jsl $059488
+    lda #8
+    jsr .loword(action)
+    lda #4
+    sta $14cc
+    sta $14cd
+    inc $ac
+    rtl
+waitAgain:
+    lda #$1f
+    jsr .loword(action)
+    stz $b0
+    inc $ac
+    ply
+    rtl
+turnBack:
+    lda #$65
+    jsr .loword(action)
+    lda #1
+    sta $14c2
+    inc $ac
+    ply
+    rtl
+finish:
+    lda #$80
+    sta $14fc
+    lda #1
+    sta $17d2
+    lda #$66
+    jsr .loword(action)
+    jsr $ca07
+    stz $b0
+    lda #1
+    sta $14c2
+    inc $ac
+    ply
+    rtl
+done:
+    rts
+action:
+    jsr $c98f
+    jsr $b045
+    jmp $9886
+
+nappaStep:
+    lda $14c1
+    cmp #23
+    beq @run
+    rts
+@run:
+    lda #0
+    xba
+    lda $ac
+    asl
+    tax
+    jmp (.loword(nappaSteps),x)
+nappaSteps:
+    .word .loword(hit1), .loword(response), .loword(recover), .loword(hero2)
+    .word .loword(hit2), .loword(response), .loword(recover), .loword(hero3)
+    .word .loword(hit3), .loword(response), .loword(recover), .loword(hero4)
+    .word .loword(hit4), .loword(response), .loword(last)
+hero2:
+    lda #2
+    bra find
+hero3:
+    lda #3
+    bra find
+hero4:
+    lda #4
+find:
+    sta $00
+    stz $10
+    ldy #0
+@scan:
+    lda $0b00,y
+    cmp #$c0
+    bcs @active
+@advance:
+    jsr $96e2
+    cpy #$0120
+    bcc @scan
+    rts
+@active:
+    inc $10
+    lda $10
+    cmp $00
+    bne @advance
+    lda $0b01,y
+    sta $1401
+    lda #0
+    sta $1429
+    jsr $b045
+    jsr $9886
+    stz $b0
+    jsl $1d8583
+    lda #$80
+    sta $14fc
+    lda #2
+    sta $b6
+    ldy #0
+    jsl $0593a9
+    inc $ac
+    ply
+    rtl
+hit1:
+    lda #2
+    sta $14c7
+    ldx #0
+    bra strike
+hit2:
+    ldx #1
+    bra strike
+hit3:
+    ldx #2
+    bra strike
+hit4:
+    ldx #3
+strike:
+    lda #2
+    sta $b6
+    phx
+    jsr $9886
+    plx
+    ply
+    ldy $0726
+    cpy #1
+    beq @ready
+    jsl $059488
+@ready:
+    ldy #$ffff
+    sty $0726
+    lda f:attacks,x
+    jsr .loword(action)
+    lda $b7
+    cmp #$20
+    bcc @score
+    jsr $ca07
+@score:
+    jsr .loword(setDamage)
+    inc $ac
+    rtl
+attacks:
+    .byte $22,$05,$0a,$3b
+response:
+    lda #$8f
+    sta $1429
+    lda #3
+    sta $b6
+    ldy #2
+    jsl $0593a9
+    inc $ac
+    ply
+    rtl
+recover:
+    ply
+    jsl $059488
+    lda #$1f
+    jsr .loword(action)
+    jsr $ca07
+    stz $b0
+    inc $ac
+    rtl
+last:
+    ply
+    jsl $059488
+    phy
+    rts
+setDamage:
+    lda #3
+    sta $14d3
+    inc
+    sta $14cc
+    sta $14cd
+    ldy #$ffff
+    sty $14cf
+    rts
+
+piccoloStep:
+    lda $14c1
+    cmp #28
+    beq @run
+    rts
+@run:
+    lda #1
+    jmp .loword(apply)
+
+; A queued recovery can grant a level to up to three party members.
+levelStep:
+    lda $14c1
+    cmp #30
+    beq @run
+    rts
+@run:
+    lda #0
+    xba
+    lda $ac
+    asl
+    tax
+    jmp (.loword(levelSteps),x)
+levelSteps:
+    .word .loword(award), .loword(next), .loword(endLevels), .loword(repeat)
+award:
+    ply
+    inc $ac
+    jsr $c91d
+    lda #$ff
+    sta $0d92,x
+    lda #47
+    sta $00
+    lda $0b01,y
+    jsr $b572
+    cmp #9
+    bne @check
+    inc $00
+@check:
+    lda $0b02,y
+    cmp $00
+    bcs @cap
+    tyx
+    jsr $c93a
+    lda $0b02,x
+    sta $00
+    stz $01
+    stz $02
+    jsl $1c8044
+    ldy #101
+    jmp $93a9
+@cap:
+    rtl
+next:
+    ply
+    jsl $059488
+    inc $ac
+    jsr $c91d
+    bcs emptySelection
+    lda $0b01,y
+    sta $1401
+    lda #$1f
+playLevel:
+    jsr .loword(action)
+    jsr $ca07
+    stz $b0
+    inc $ac
+emptySelection:
+    rtl
+endLevels:
+    rts
+repeat:
+    ply
+    lda #$ff
+    sta $ac
+    lda #$6c
+    bra playLevel
+.assert * = $05c91d, error, "scripted sequence size changed"
+
 .endscope
 
 .segment "AWAKEN_STATS"

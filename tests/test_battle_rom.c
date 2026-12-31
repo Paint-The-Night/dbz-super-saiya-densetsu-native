@@ -97,6 +97,24 @@ static void run_with_x(unsigned routine, uint16_t x) {
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x0592a4) {
+      unsigned op = read_byte(NULL,pc);
+      if(pc == 0x0592c2 || (op == 0x6b && cpu.sp == stack)) return;
+      if(op == 0x22) {
+        if(read_byte(NULL,pc+1) == 0xa9 && read_byte(NULL,pc+2) == 0x93)
+          inspectCue = 256u+cpu.y;
+        cpu.pc += 4;
+        continue;
+      }
+      if(op == 0x20) {
+        unsigned target = read_byte(NULL,pc+1) + 256u*read_byte(NULL,pc+2);
+        if(target == 0xc779) inspectCue = ram[0xb7] = cpu.a & 255;
+        if(target == 0xc779 || target == 0x9886 || target == 0xb045) {
+          cpu.pc += 3;
+          continue;
+        }
+      }
+    }
     if(entry == 0x05c468) {
       unsigned op = read_byte(NULL,pc);
       if(cpu.sp == stack && op == 0x60) {
@@ -2050,6 +2068,39 @@ static void check_actor_colors(unsigned slot, FighterSprite sprite) {
   if(sprite.colors == NO_COLORS) return;
   for(unsigned i = 0; i < 16; i++)
     CHECK(fighter_colors[sprite.colors][i] == ram[start+2*i]+256u*ram[start+2*i+1]);
+}
+
+static void test_battle_sequences(void) {
+  /* Compare each handoff to an action, a line of dialogue or the exit.
+   * Every nonempty party mask exercises the scan for the nth hero. */
+  for(unsigned mask = 0; mask < (1u<<ALLY_SLOTS); mask++) {
+    unsigned cue = mask ? 23 : 19;
+    Hero party[ALLY_SLOTS] = {0};
+    memset(ram,0,sizeof ram);
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      bool present = (mask>>i)&1;
+      party[i] = (Hero){.active=true,.type=i+1,.hp=present};
+      ram[0xb00+32*i] = present ? 0xc0 : 0x80;
+      ram[0xb01+32*i] = party[i].type;
+    }
+    ram[0x15e8] = cue;
+    run(0x05c468);
+    ScriptedBattle scene;
+    CHECK(prepare_scripted_battle(&scene,cue,false,party,NULL,0));
+    for(unsigned n = 0; ; n++) {
+      CHECK(n <= 14);
+      inspectCue = 0;
+      run(0x0592a4);
+      BattleScriptStep step = advance_scripted_battle(&scene,party);
+      CHECK(scene.step == ram[0xac]);
+      CHECK(scene.hero == ram[0x1401] && scene.enemyFirst == ram[0x14c2]);
+      CHECK(scene.action == ram[0xb7] && scene.score == ram[0x14cc] && scene.grade == ram[0x14cd]);
+      CHECK(scene.damage == ram[0x14cf]+256u*ram[0x14d0]);
+      if(step == BATTLE_SCRIPT_END) { CHECK(!inspectCue); break; }
+      if(step == BATTLE_SCRIPT_LINE) CHECK(inspectCue == 256u+scene.line);
+      else CHECK(inspectCue == scene.action);
+    }
+  }
 }
 
 static void test_scripted_battles(void) {
@@ -4986,6 +5037,7 @@ int main(int argc, char **argv) {
   test_ki_drain();
   test_hits();
   test_scripted_battles();
+  test_battle_sequences();
   test_battle_effects();
   test_actor_setup();
   test_fighter_flashes();

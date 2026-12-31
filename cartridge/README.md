@@ -409,6 +409,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:8B36–8B4C | 028B36–028B4C | 23 | reactions.s, skip reactions for group attacks |
 | $05:8DAE–8DC3 | 028DAE–028DC3 | 22 | reactions.s, resume the attack or end the turn after Gohan’s message |
 | $05:8DC4–90B2 | 028DC4–0290B2 | 751 | training.s, battle results, ship victory, card drops, experience and level display |
+| $05:92A4–92C8 | 0292A4–0292C8 | 37 | reactions.s, dispatch the next scripted battle step |
 | $05:92C9–92FA | 0292C9–0292FA | 50 | reactions.s, finish the transformation turn |
 | $05:9391–94A0 | 029391–0294A0 | 272 | reactions.s, prepare the battle text window, names and technique inserts |
 | $05:94A1–9569 | 0294A1–029569 | 201 | reactions.s, draw enemy attack, defense and suit from the two random streams |
@@ -486,6 +487,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:C450–C45E | 02C450–02C45E | 15 | Scripted exit states from progression.c |
 | $05:C45F–C467 | 02C45F–02C467 | 9 | reactions.s, dispatch the form change |
 | $05:C468–C6C6 | 02C468–02C6C6 | 607 | reactions.s, dispatch story scenes and set up the fighters and guest |
+| $05:C6C7–C781 | 02C6C7–02C781 | 187 | reactions.s, Vegeta and Zarbon action and dialogue sequence |
+| $05:C782–C892 | 02C782–02C892 | 273 | reactions.s, Nappa attacks up to four party members |
+| $05:C893–C89F | 02C893–02C89F | 13 | reactions.s, Piccolo scene dispatch |
+| $05:C8A0–C91C | 02C8A0–02C91C | 125 | reactions.s, advance the recovery level queue |
 | $05:C91D–C939 | 02C91D–02C939 | 29 | training.s, find first occupied selection |
 | $05:C93A–C95A | 02C93A–02C95A | 33 | training.s, fetch next level threshold |
 | $05:C95B–C98E | 02C95B–02C98E | 52 | training.s, solo exercise setup |

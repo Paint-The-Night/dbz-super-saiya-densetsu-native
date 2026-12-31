@@ -89,9 +89,10 @@ bool begin_shenron(PartyRecovery *effect, Hero heroes[ALLY_SLOTS],
       const Hero *hero = &heroes[i];
       if(!hero_available(hero) || hero->path != candidates[n]) continue;
       if(hero->hp >= 6) break;
-      effect->levelScene = true;
-      effect->levels[i] = hero_level(paths,hero->path,hero->level+1);
-      if(effect->levels[i] && !(boosted & (1u<<i))) {
+      unsigned entry = effect->count++;
+      effect->selections[entry] = i;
+      effect->levels[entry] = hero_level(paths,hero->path,hero->level+1);
+      if(effect->levels[entry] && !(boosted & (1u<<i))) {
         const Level *next = hero_level(paths,lead->path,lead->level+1);
         if(next) {
           apply_growth_stats(lead,next);
@@ -106,6 +107,24 @@ bool begin_shenron(PartyRecovery *effect, Hero heroes[ALLY_SLOTS],
 }
 
 bool tick_shenron(PartyRecovery *effect, Hero heroes[ALLY_SLOTS]) {
+  /* $05:C8BA consumes one selection even at the level cap. Stat
+   * changes already happened during recovery. Only level and XP
+   * belong to this part of the sequence. */
+  if(effect->count && effect->current == effect->count) return true;
+  if(effect->awarding) {
+    unsigned entry = effect->current++;
+    Hero *target = &heroes[effect->selections[entry]];
+    if(effect->levels[entry]) {
+      target->experience = effect->levels[entry]->experience;
+      target->level++;
+    }
+    if(effect->current == effect->count) {
+      effect->awarding = false;
+      return true;
+    }
+    effect->slot = effect->selections[effect->current];
+    return false;
+  }
   Hero *hero = &heroes[effect->slot];
   if(!tick_recovery(hero,effect->goal)) return false;
   unsigned next = next_living(heroes,effect->slot+1);
@@ -114,13 +133,9 @@ bool tick_shenron(PartyRecovery *effect, Hero heroes[ALLY_SLOTS]) {
     effect->goal = (RecoveryGoal){heroes[next].maxHp,heroes[next].maxKi};
     return false;
   }
-  if(effect->levelScene) {
-    hero->ki = (hero->ki & 0xff00) | (hero->maxKi & 255);
-    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-      if(!effect->levels[i]) continue;
-      heroes[i].experience = effect->levels[i]->experience;
-      heroes[i].level++;
-    }
-  }
-  return true;
+  if(!effect->count) return true;
+  hero->ki = (hero->ki & 0xff00) | (hero->maxKi & 255);
+  effect->awarding = true;
+  effect->slot = effect->selections[0];
+  return false;
 }
