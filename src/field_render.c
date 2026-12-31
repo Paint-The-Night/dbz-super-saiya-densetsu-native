@@ -1493,31 +1493,68 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
 static bool render_shop(const FieldGame *game, FieldScreen screen) {
   ConversationView view = game->talk;
   TextPage *page = &view.page;
-  unsigned arrow = 0x2927+((game->frame/8)&1);
-  if(!menu_label(page,3,25,"クレジット")) return false;
-  for(unsigned i = 0, value = game->balance; i < 3; i++, value /= 10)
-    page->tiles[27][6-i] = 0x2480+value%10;
-  page->tiles[27][7] = 0x288b;
-  if(view.prompt == SHOP_TRADE) page->tiles[24+2*view.cursor.choice.row][24] = arrow;
-  if(view.prompt == SHOP_MORE) page->tiles[24+2*view.selection][20] = arrow;
+  unsigned age = view.merchant.age, first = view.merchant.first;
+  unsigned arrow = 0x2927+((view.merchant.clock/8)&1);
   unsigned script = view.cursor.script;
-  bool price = view.prompt == SHOP_LIST || script == NO_CARD_SPACE || script == NOT_ENOUGH_CREDITS ||
-               (script == BOUGHT_CARD && view.cursor.position == 2);
-  bool grid = price || view.prompt == SHOP_MORE || script == BOUGHT_CARD || script == PROTECTED_CARD;
+  if(!view.merchant.ready) {
+    *page = (TextPage){0};
+    if(!draw_menu_layout(page,0,0)) return false;
+    if(age >= first && !print_shop_text(page,view.message,view.inserts,age-first,
+                                         view.merchant.fast,game->messageSpeed)) return false;
+    if(!view.merchant.opening) page->portrait = true;
+  }
+  unsigned creditStart = 0;
+  if(view.merchant.refused) creditStart = view.selling ? 17 : 8;
+  else if(view.prompt == SHOP_TRADE) creditStart = 17;
+  else if(script == BOUGHT_CARD && view.cursor.position > 2)
+    creditStart = view.prompt == SHOP_MORE ? 18 : 9;
+  if(age >= creditStart) {
+    if(!menu_label(page,3,25,"クレジット")) return false;
+    for(unsigned i = 0, value = game->balance; i < 3; i++, value /= 10)
+      page->tiles[27][6-i] = 0x2480+value%10;
+    page->tiles[27][7] = 0x288b;
+  }
+  /* Hold the repeat cursor during the ten-frame handoff. The grid
+   * cursor disappears one update later than the selection. */
+  if(view.merchant.repeatDelay)
+    arrow = 0x2927+(((view.merchant.clock+view.merchant.repeatDelay-10)/8)&1);
+  if(view.merchant.ready) {
+    if(view.prompt == SHOP_TRADE) page->tiles[24+2*view.merchant.displayedRow][24] = arrow;
+    if(view.prompt == SHOP_MORE) page->tiles[24+2*view.merchant.displayedRow][20] = arrow;
+  }
+  bool list = view.prompt == SHOP_LIST;
+  bool oldGrid = view.merchant.refused && age < 8;
+  bool price = (list && age >= view.merchant.priceAt) || (oldGrid && !view.selling) ||
+               script == NO_CARD_SPACE || script == NOT_ENOUGH_CREDITS ||
+               (script == BOUGHT_CARD && (view.cursor.position == 2 ||
+                                         (view.cursor.position == 4 && age < 9)));
+  bool grid = oldGrid || (list && (age || view.merchant.returning)) || view.prompt == SHOP_MORE ||
+              script == BOUGHT_CARD || script == PROTECTED_CARD || price;
   if(grid) {
     const SupportInventory *cards = view.selling ? &game->inventory : &game->shop.stock;
     unsigned slot = view.cardSlot;
     if(!cards->count || !draw_card_offer(page,game->cardNames.names,cards,
                                         slot < cards->count ? slot : cards->count-1)) return false;
-    page->tiles[4+2*(slot%6/2)][7+9*(slot%2)] =
-      view.prompt == SHOP_LIST ? arrow : 0x2927u+view.shopCursorPhase;
+    if((oldGrid || !list || view.merchant.ready) && (!view.merchant.repeatDelay || view.merchant.repeatDelay == 10))
+      page->tiles[4+2*(slot%6/2)][7+9*(slot%2)] =
+        list && !oldGrid ? (view.merchant.moveAge ? arrow : 0x2927u) : 0x2927u+view.shopCursorPhase;
     if(price) {
       if(!draw_card_price(page,cards,slot,8,15)) return false;
       unsigned type = cards->cards[slot].type;
+      unsigned face = view.merchant.moveAge < 2 ? view.merchant.previousType : type;
+      unsigned palette = view.merchant.moveAge < 3 ? view.merchant.previousType : type;
+      if(!inventory_portrait(screen,face,palette,64,88)) return false;
+    } else if(((script == SOLD_CARD || script == PROTECTED_CARD) && !age) ||
+              (script == BOUGHT_CARD && view.cursor.position == 4 && age == 9)) {
+      unsigned type = view.merchant.previousType;
       if(!inventory_portrait(screen,type,type,64,88)) return false;
     }
   }
-  if(view.prompt == READING && page->promptRow < TEXT_ROWS && page->promptColumn < TEXT_COLUMNS)
+  if(view.merchant.refused && !view.selling && age == 8) {
+    unsigned type = view.merchant.previousType;
+    if(!inventory_portrait(screen,type,type,64,88)) return false;
+  }
+  if(view.prompt == READING && view.merchant.ready && page->promptRow < TEXT_ROWS && page->promptColumn < TEXT_COLUMNS)
     page->tiles[page->promptRow][page->promptColumn] = arrow+2;
   paint_page(game,screen,&view);
   StatusParty party = status_party(&game->battle);
@@ -1877,7 +1914,8 @@ static bool render_arrival(const FieldGame *game, FieldScreen screen) {
  * as for the outdoor menu and the training house. */
 static unsigned menu_dim_line(const FieldGame *game) {
   if(game->field.player.flying) return 80;
-  if(game->building == 7 || game->building == 8) return 56;
+  if(game->building == 7) return 59;
+  if(game->building == 8) return 56;
   if(game->objects.map != 2) return 69;
   InteractionQuery query = {.map=2,.position=game->field.player.position,
                             .facing=game->field.player.facing};

@@ -34,6 +34,10 @@ TextStatus layout_text(TextPage *page, TextMessage message, size_t *offset,
  * from the first visible glyph. Return its duration or zero on error. */
 unsigned print_text_speed(TextPage *page, TextMessage message, const TextSpan substitutions[6],
                           unsigned tick, unsigned fast, unsigned speed);
+/* The merchant window defers a lone glyph before a line break on
+ * accelerated pages. This changes the upload, not the page duration. */
+unsigned print_shop_text(TextPage *page, TextMessage message, const TextSpan substitutions[6],
+                         unsigned tick, unsigned fast, unsigned speed);
 unsigned print_text(TextPage *page, TextMessage message, const TextSpan substitutions[6],
                     unsigned tick, unsigned fast);
 void draw_story_frame(TextPage *page, bool preserveInterior);

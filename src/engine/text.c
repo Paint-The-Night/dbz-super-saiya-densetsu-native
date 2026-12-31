@@ -44,6 +44,7 @@ static bool put_glyph(TextPage *page, unsigned x, unsigned y, unsigned code, boo
  * Spaces advance the cursor without using a glyph slot. */
 typedef struct {
   unsigned frame, used, fast, speed;
+  bool shop;
 } Printer;
 
 static void next_frame(Printer *printer) {
@@ -114,7 +115,12 @@ static TextStatus print_page(TextPage *page, TextMessage message, size_t *offset
       x++;
     } else {
       if(code >= 0xe0 && code < 0xe8) return TEXT_INVALID;
-      if(x >= TEXT_COLUMNS || (printer->frame <= tick && !put_glyph(page,x,y,code,false)))
+      /* When a fast shop update consists of one glyph and a line
+       * break, the tile appears with the following row's first batch.
+       * The printer still consumes the glyph on its original tick. */
+      bool pending = printer->shop && printer->frame == tick && printer->frame >= printer->fast &&
+                     !printer->used && pos+1 < size && data[pos] == 0xff && data[pos+1] != 0xff;
+      if(x >= TEXT_COLUMNS || (!pending && printer->frame <= tick && !put_glyph(page,x,y,code,false)))
         return TEXT_INVALID;
       x++;
       consume(printer,3);
@@ -140,14 +146,24 @@ unsigned print_text(TextPage *page, TextMessage message, const TextSpan substitu
 
 /* $01:CCE3 selects three, two or one glyph per update, then one
  * every two or four updates. Confirm switches to the fastest rate. */
-unsigned print_text_speed(TextPage *page, TextMessage message, const TextSpan substitutions[6],
-                          unsigned tick, unsigned fast, unsigned speed) {
+static unsigned print_timed(TextPage *page, TextMessage message, const TextSpan substitutions[6],
+                            unsigned tick, unsigned fast, unsigned speed, bool shop) {
   if(speed > 4) return 0;
   size_t offset = 0;
-  Printer printer = {.fast=fast,.speed=speed,.frame=speed > 2 ? 2*(speed-2)-1 : 0};
+  Printer printer = {.shop=shop,.fast=fast,.speed=speed,.frame=speed > 2 ? 2*(speed-2)-1 : 0};
   if(printer.frame > fast) printer.frame = fast;
   if(print_page(page,message,&offset,substitutions,&printer,tick) == TEXT_INVALID) return 0;
   return printer.frame;
+}
+
+unsigned print_text_speed(TextPage *page, TextMessage message, const TextSpan substitutions[6],
+                          unsigned tick, unsigned fast, unsigned speed) {
+  return print_timed(page,message,substitutions,tick,fast,speed,false);
+}
+
+unsigned print_shop_text(TextPage *page, TextMessage message, const TextSpan substitutions[6],
+                         unsigned tick, unsigned fast, unsigned speed) {
+  return print_timed(page,message,substitutions,tick,fast,speed,true);
 }
 
 void draw_text_row(uint8_t pixels[TEXT_COLUMNS*8], const TextFont *font,

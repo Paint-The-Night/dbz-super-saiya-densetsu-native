@@ -79,6 +79,11 @@ typedef struct {
   bool kiLoading;
   enum { KI_OVERVIEW, KI_INSTRUCTIONS, KI_RELEASE, KI_READY, KI_START, KI_COUNTDOWN, KI_CHARGE, KI_BURST, KI_IMPACT, KI_RESULT, KI_COST, KI_FADE } kiPage;
   bool selling, shopCursorPhase;
+  struct {
+    unsigned age, first, fast, clock, displayedRow;
+    unsigned previousType, moveAge, repeatDelay, priceAt;
+    bool opening, returning, refused, ready;
+  } merchant;
   unsigned cardSlot;
 } ConversationView;
 

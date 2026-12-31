@@ -599,9 +599,8 @@ static void compare_training(const uint8_t *rom, size_t size, TrainingRoute rout
   snes_free(snes);
 }
 
-/* Match settled windows, including the cursor phase. The portable
- * shop still advances whole messages on input. The cartridge needs
- * extra frames to print each message and upload the card graphics. */
+/* Replay the same inputs at the command or text update that consumes
+ * them, comparing every rendered frame from the indoor menu onward. */
 typedef enum { BUY_ITEM, SELL_ITEM, SELL_RADAR, BAG_FULL, LOW_CREDIT } ShopRoute;
 
 static void compare_shop(const uint8_t *rom, size_t size, ShopRoute route) {
@@ -630,9 +629,8 @@ static void compare_shop(const uint8_t *rom, size_t size, ShopRoute route) {
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery));
   FieldControls confirm = {.direction=FACE_NONE,.interact=true};
   CHECK(step_field_game(&game,confirm) && game.building == 7);
-  for(unsigned i = 0; i < 78; i++) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}));
-  CHECK(step_field_game(&game,confirm) && game.talk.prompt == SHOP_TRADE);
-  if(selling) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_DOWN}));
+  for(unsigned i = 0; i < 96; i++)
+    CHECK(step_field_game(&game,(FieldControls){.direction=i < 78 ? FACE_UP : FACE_NONE}));
   SupportInventory before = game.inventory;
   unsigned last = selling ? 2116 : refused ? 2196 : 2295;
   for(unsigned frame = 0; frame <= last; frame++) {
@@ -640,17 +638,20 @@ static void compare_shop(const uint8_t *rom, size_t size, ShopRoute route) {
     if(frame <= 1650) buttons = training_buttons(frame,GOKU_TRAINING);
     else if(selling && frame == 1780) buttons = 32;
     else if(frame == 1900) buttons = 128;
-    else if(frame == 1700 || frame == 1810 || frame == 1950 || frame == 2050 ||
+    else if((route != BUY_ITEM && frame == 1700) || frame == 1810 || frame == 1950 || frame == 2050 ||
             (!refused && frame == 2140) || frame == 2240) buttons = 256;
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
     int16_t samples[534*2];
     snes_setSamples(snes,samples,533);
-    if(frame == 1940) CHECK(step_field_game(&game,(FieldControls){.direction=FACE_RIGHT}));
-    else if(frame == 1880 || frame == 2036 || frame == (refused ? 2196u : 2116u) ||
-            frame == 2215 || frame == 2295)
-      CHECK(step_field_game(&game,confirm));
-    else if(frame != 1796) continue;
+    if(frame < 1582) continue;
+    FieldControls key = {.direction=FACE_NONE,.menu=frame == 1582};
+    if(selling && frame == 1781) key.direction = FACE_DOWN;
+    if(frame == 1902) key.direction = FACE_RIGHT;
+    key.interact = frame == 1651 || (route != BUY_ITEM && frame == 1701) ||
+                   frame == 1812 || frame == 1952 || frame == 2052 ||
+                   (!refused && frame == 2142) || frame == 2242;
+    CHECK(step_field_game(&game,key));
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
   }
@@ -672,7 +673,7 @@ int main(int argc, char **argv) {
   if(argc == 3 && !strcmp(argv[2],"--shop")) {
     for(ShopRoute route = BUY_ITEM; route <= LOW_CREDIT; route++) compare_shop(rom,size,route);
     free(rom);
-    puts("Matched 27 card shop screens through trades, repeat offers and refusals.");
+    puts("Matched five continuous shop routes through trades, repeat offers and refusals.");
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--ki")) {

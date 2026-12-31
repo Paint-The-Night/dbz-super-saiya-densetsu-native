@@ -135,6 +135,7 @@ static bool show_page(FieldGame *game) {
      * inventory only once the conversation actually enters script 27. */
     if(!talk->cursor.position && talk->cursor.script == 27) {
       if(game->building < 0 || !load_card_shop(&game->shop,game->building)) return false;
+      talk->merchant.opening = talk->service != CARD_SHOP;
       talk->service = CARD_SHOP;
     }
     if(!talk->cursor.position && talk->cursor.script == 29) talk->service = TRAINING_HOUSE;
@@ -298,6 +299,26 @@ static bool layout_page(FieldGame *game) {
     } else if(talk->service == CARD_SHOP) {
       talk->prompt = script == 69 || script == 80 ? SHOP_LIST : SHOP_MORE;
     }
+  }
+  if(talk->service == CARD_SHOP) {
+    /* The first portrait and text upload depends on which parts of
+     * the window survive from the preceding message. Grid and credit
+     * uploads also shift the phase of the eight-frame cursor timer. */
+    talk->merchant.age = talk->merchant.displayedRow = 0;
+    talk->merchant.ready = false;
+    talk->merchant.fast = talk->merchant.priceAt = UINT32_MAX;
+    talk->merchant.moveAge = 3;
+    talk->merchant.first = 8;
+    if(talk->prompt == SHOP_TRADE) {
+      talk->merchant.first = 20;
+      talk->merchant.clock = game->tick-1;
+    } else if(talk->prompt == SHOP_LIST) {
+      talk->merchant.first = talk->merchant.returning ? 1 : 11;
+      talk->merchant.clock -= 2;
+    } else if(talk->cursor.script == BOUGHT_CARD && talk->cursor.position > 2) {
+      talk->merchant.first = 19;
+      talk->merchant.clock--;
+    } else talk->merchant.clock = game->tick-1;
   }
   talk->placement = place_portrait(&talk->page, talk->message.pairedPortrait, game->objects.map, false);
   return !talk->page.portrait || load_portrait(&talk->face, talk->placement.speaker);
@@ -1493,11 +1514,19 @@ static const SupportInventory *shop_cards(const FieldGame *game) {
 
 static bool shop_script(FieldGame *game, unsigned script) {
   ConversationView *talk = &game->talk;
+  talk->merchant.refused = talk->cursor.script == NO_CARD_SPACE ||
+                           talk->cursor.script == NOT_ENOUGH_CREDITS ||
+                           talk->cursor.script == PROTECTED_CARD;
   talk->cursor = (DialogueCursor){.script=script};
   talk->prompt = READING;
   talk->selection = 0;
   talk->more = false;
-  return show_page(game);
+  if(!show_page(game)) return false;
+  if(talk->merchant.refused) {
+    talk->merchant.first = talk->selling ? 18 : 27;
+    if(!talk->selling) talk->merchant.clock--;
+  }
+  return true;
 }
 
 static bool step_shop(FieldGame *game, unsigned pressed) {
@@ -1520,18 +1549,28 @@ static bool step_shop(FieldGame *game, unsigned pressed) {
     if(!confirm && !cancel) return true;
     if(cancel || talk->selection) return shop_script(game, 76);
     if(talk->selling && state.balance == 999) return shop_script(game, 27);
-    if(talk->cardSlot >= shop_cards(game)->count) talk->cardSlot = 0;
-    return shop_script(game, talk->selling ? 69 : 80);
+    talk->merchant.repeatDelay = 10;
+    return true;
   }
   if(cancel) return shop_script(game, 27);
   if(!confirm) {
-    if(pressed) game->soundCue = CUE_MOVE;
-    talk->cardSlot = move_shop_cursor(talk->cardSlot, shop_cards(game)->count, pressed);
+    const SupportInventory *cards = shop_cards(game);
+    unsigned slot = move_shop_cursor(talk->cardSlot,cards->count,pressed);
+    if(slot != talk->cardSlot) {
+      game->soundCue = CUE_MOVE;
+      talk->merchant.previousType = cards->cards[talk->cardSlot].type;
+      talk->merchant.moveAge = 0;
+      /* The price changes immediately. Portrait tiles and palette
+       * follow on distinct frames before normal blinking resumes. */
+      talk->merchant.clock += 3;
+      talk->cardSlot = slot;
+    }
     return true;
   }
   /* A commits the highlighted trade. The next question asks whether
    * to keep shopping, after the balance has already changed. */
-  talk->shopCursorPhase = (game->frame/8)&1;
+  talk->shopCursorPhase = ((talk->merchant.clock-1)/8)&1;
+  talk->merchant.previousType = shop_cards(game)->cards[talk->cardSlot].type;
   TradeResult result = talk->selling ? sell_card(&state, &game->shop, talk->cardSlot)
                                      : buy_card(&state, &game->shop, talk->cardSlot);
   if(result == TRADE_INVALID) return false;
@@ -2842,9 +2881,11 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
       else game->soundCue = CUE_DENIED;
     } else {
       bool search = p->cursor == 1;
-      if(!search && game->building == 8 && p->age > COMMAND_CURSOR) {
+      if(!search && (game->building == 7 || game->building == 8) && p->age > COMMAND_CURSOR) {
         if(!talk_nearby(game,TALK_ONLY)) return false;
-        if(game->talk.visible && game->talk.service == TRAINING_HOUSE) {
+        if(game->talk.visible && game->talk.service == CARD_SHOP) {
+          game->talk.commandHold = 3;
+        } else if(game->talk.visible && game->talk.service == TRAINING_HOUSE) {
           /* Keep the last cursor on screen during the welcome delay. */
           p->age--;
           game->talk.commandHold = 11;
@@ -3006,6 +3047,65 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
   return false;
 }
 
+/* A tap during printing accelerates the remaining text. Only the
+ * next tap, after the cursor upload, can advance a page or trade. */
+static bool step_merchant(FieldGame *game, FieldControls controls) {
+  ConversationView *talk = &game->talk;
+  game->tick++;
+  talk->merchant.clock++;
+  if(talk->commandHold) {
+    if(!--talk->commandHold) close_field_menu(game);
+    return true;
+  }
+  if(talk->merchant.repeatDelay) {
+    if(!--talk->merchant.repeatDelay) {
+      if(talk->cardSlot >= shop_cards(game)->count) talk->cardSlot = 0;
+      talk->merchant.returning = true;
+      return shop_script(game,talk->selling ? 69 : 80);
+    }
+    return true;
+  }
+  unsigned age = ++talk->merchant.age;
+  if(talk->merchant.moveAge < 3) talk->merchant.moveAge++;
+  if(!talk->merchant.ready) {
+    unsigned first = talk->merchant.first;
+    if(age < first) return true;
+    TextPage page = {0};
+    unsigned tick = age-first;
+    unsigned duration = print_shop_text(&page,talk->message,talk->inserts,tick,
+                                          talk->merchant.fast,game->messageSpeed);
+    if(!duration) return false;
+    unsigned delay = talk->prompt == READING ? 0 : talk->cursor.script == SOLD_CARD ? 16 : 8;
+    if(talk->prompt == SHOP_LIST) {
+      delay = 12;
+      talk->merchant.priceAt = first+duration+12;
+    }
+    if(tick < duration+delay+talk->merchant.clock%8) {
+      if(controls.interact && tick < duration && talk->merchant.fast == UINT32_MAX)
+        talk->merchant.fast = tick+1;
+      return true;
+    }
+    talk->merchant.ready = true;
+    talk->merchant.opening = talk->merchant.returning = false;
+  }
+  if(!(talk->merchant.clock%8))
+    talk->merchant.displayedRow = talk->prompt == SHOP_TRADE ? talk->cursor.choice.row : talk->selection;
+  if(controls.interact) game->soundCue = CUE_CONFIRM;
+  if(talk->prompt == READING) {
+    if(!controls.interact) return true;
+    switch(talk->cursor.script) {
+      case NO_CARD_SPACE: case NOT_ENOUGH_CREDITS: return shop_script(game,27);
+      case PROTECTED_CARD: return shop_script(game,69);
+      default: return show_page(game);
+    }
+  }
+  unsigned selection = talk->selection;
+  if(!step_prompt(game,controls)) return false;
+  if(!controls.interact && !controls.leave && selection != talk->selection)
+    game->soundCue = CUE_MOVE;
+  return true;
+}
+
 bool step_field_game(FieldGame *game, FieldControls controls) {
   Facing held = controls.direction;
   if(!game || (unsigned)held > FACE_NONE) return false;
@@ -3150,6 +3250,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->talk.search.active) return step_search_message(game,controls);
   if(game->talk.visible) {
     ConversationView *talk = &game->talk;
+    if(talk->service == CARD_SHOP) return step_merchant(game,controls);
     if(talk->service == TRAINING_HOUSE && talk->prompt != TRAIN_EXERCISE) {
       game->tick++;
       talk->trainerAge++;
@@ -3176,14 +3277,6 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     if(controls.interact) game->soundCue = CUE_CONFIRM;
     if(game->talk.prompt == READING) {
       if(!controls.interact) return true;
-      if(talk->service == CARD_SHOP) {
-        /* Failed purchases restart the greeting. A refused sale
-         * returns to the same card in the player's inventory. */
-        switch(talk->cursor.script) {
-          case NO_CARD_SPACE: case NOT_ENOUGH_CREDITS: return shop_script(game,27);
-          case PROTECTED_CARD: return shop_script(game,69);
-        }
-      }
       if(!show_page(game)) return false;
       if(!talk->visible && game->event.active && game->event.cursor.event == 75)
         return step_field_event(game);

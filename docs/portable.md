@@ -3904,14 +3904,29 @@ even when selling the last card in a row. The second choice on the
 repeat prompt ends the conversation.
 
 `shop_equivalence` resumes a save outside building 7 in the Rev 1 ROM
-and compares 27 complete screens against the C player. Buying the
-second card takes 40 credits down to 34. Selling it from a two-card
-inventory takes 40 up to 46. A full bag or insufficient funds returns
-the player to the greeting. Trying to sell the Dragon Radar returns
-the cursor to that card. The test checks that all three refusals
-preserve credits and inventory. These checks cover settled windows.
-The player still advances whole messages on input. Text speed, window
-transitions and sound timing remain to be matched.
+and compares all 3,014 frames of five routes against the C player.
+Each starts when the indoor command menu opens. The test aligns C
+input with the update that consumes the button on the cartridge.
+
+| Route | Frames | Result |
+|---|---:|---|
+| Buy the second card | 714 | 40 credits drop to 34, then the stock list reopens |
+| Sell the second of two cards | 535 | 40 credits rise to 46, then the first card is selected |
+| Offer the Dragon Radar | 535 | The merchant refuses it and the cursor returns to it |
+| Try to buy with a full bag | 615 | The merchant returns to the greeting |
+| Try to buy with no credits | 615 | The merchant returns to the greeting |
+
+The purchase route lets the greeting print normally. The other four
+accelerate it with A. The cursor blinks every eight frames. When the
+player changes cards, the badge changes immediately, the new portrait
+tiles appear two frames later and their palette follows one frame
+after that. The test checks the full screen throughout those changes
+and verifies that refusals preserve both credits and inventory.
+
+Portable tests also exercise all five message speeds with and without
+acceleration. A press while the list is printing must leave the bag
+and the balance alone. The ROM comparisons do not cover every speed,
+other rooms, sound timing or the entire exit sequence.
 
 The CPU tests check 330 listings, 1,320 purchase attempts, 160 sale
 attempts, 128 buy/sell prompts and 4,800 cursor movements. A portable

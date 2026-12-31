@@ -491,8 +491,9 @@ straight up to the counter and press Z. The upper choice buys cards
 and the lower choice sells them. Use the arrows to browse, including
 Down past the third row to see the next page. Check the price below
 the card portrait before pressing Z. **Z immediately buys or sells
-the highlighted card.** X backs out of the list. The question after
-a trade asks whether you want to keep shopping. The shop shares your
+the highlighted card once the cursor appears.** While the merchant is
+speaking, Z speeds up the text. X backs out of the list. The question
+after a trade asks whether you want to keep shopping. The shop shares your
 credits and inventory with the rest of the route.
 
 Press C on the field or before choosing the first hero in a normal
