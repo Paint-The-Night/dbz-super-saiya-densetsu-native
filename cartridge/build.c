@@ -303,6 +303,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     const uint8_t commands[] = {FORM,cut.fighter, PORTRAIT,0,cut.fighter, HOLD_POSE,cut.frames,cut.pose};
     memcpy(closeups[i],commands,sizeof commands);
   }
+  uint8_t flashes[4*FIGHTER_FLASH_COUNT];
+  for(unsigned i = 0; i < FIGHTER_FLASH_COUNT; i++) {
+    put_word(flashes+4*i,fighter_flashes[i].add);
+    put_word(flashes+4*i+2,fighter_flashes[i].outline);
+  }
   uint8_t scroll[2*SCOUTER_TARGETS*2];
   for(unsigned layer = 0; layer < 2; layer++)
     for(unsigned i = 0; i < SCOUTER_TARGETS; i++) {
@@ -652,7 +657,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2ad9d, 0x2a, NULL},
     {0x2adc7, 0xce, NULL},
     {0x2ae95, 0x42, NULL},
-    {0x2aed7, 0x16e, NULL},
+    {0x2aed7, 0x2c6, NULL},
     {0x2b19d, 0x71, NULL},
     {0x2b20e, 0xab, NULL},
     {0x2b2b9, 0x134, NULL},
@@ -668,6 +673,8 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2ba8b, 0x166, NULL},
     {0x2bbf1, 0x6a, NULL},
     {0x2bd3b, 0x74, NULL},
+    {0x2c07b, 0x141, NULL},
+    {0x2c1bc, sizeof flashes, flashes},
     {0x2c45f, 0x09, NULL},
     {0x2c93a, 0x21, NULL},
     {0x2d1d6, 0x0b, NULL},

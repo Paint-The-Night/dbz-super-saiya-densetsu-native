@@ -32,5 +32,6 @@ extern const PowerBoostTable standard_boosts;
 extern const TrainingOpponents training_opponents;
 
 bool enemy_ranks(RankSet set, uint8_t ranks[CARD_WEIGHTS]);
+bool great_ape_form(unsigned id);
 bool standard_fighter(EnemyType *out, unsigned id);
 #endif

@@ -1,5 +1,6 @@
 #ifndef ENGINE_MELEE_H
 #define ENGINE_MELEE_H
+#include "actors.h"
 #include "effect_audio.h"
 #include "combat.h"
 #include "landing.h"
@@ -99,6 +100,25 @@ typedef struct {
   unsigned trainingAction, openingAction;
   unsigned dismissTick; /* Confirm at the knockout prompt. */
 } MeleeScene;
+
+typedef enum { NORMAL_POSE, RED_FLASH, KI_FLASH, KNOCKOUT_FLASH } PoseLight;
+enum { FIGHTER_FLASH_COUNT = 3 };
+typedef struct { uint16_t add, outline; } FighterFlash;
+extern const FighterFlash fighter_flashes[FIGHTER_FLASH_COUNT];
+/* A normal light restores the original palette immediately. Return
+ * true when the display needs a palette upload. */
+bool tick_fighter_flash(Palette *current, const Palette *original, PoseLight light, unsigned frame);
+
+typedef struct {
+  unsigned fighter, pose, x, y;
+  bool mirror, visible;
+  FighterSprite sprite;
+} FighterStart;
+
+/* The hero and opponent keep their starting sides even on an enemy turn. */
+bool place_battle_fighter(FighterStart *out, const MeleeScene *scene, bool enemy,
+                          unsigned action, unsigned substitute, bool gravity);
+FighterSprite battle_sprite(unsigned fighter, unsigned action, unsigned pose);
 
 /* MELEE_MOVES means the outcome has no reconstructed animation yet. */
 MeleeMove melee_move(unsigned action, bool hit, unsigned grade);

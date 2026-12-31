@@ -187,6 +187,11 @@ static ActionRate action_rate(unsigned id) {
   }
 }
 
+bool great_ape_form(unsigned id) {
+  return id == F_GOHAN16 || id == F_VEGETA17 || id == F_GOHAN76 ||
+         id == F_GOHAN77 || id == F_VEGETA79;
+}
+
 bool standard_fighter(EnemyType *out, unsigned id) {
   if(!out || id >= REV1_ENEMIES) return false;
   const FighterStats *stats = &fighter_stats[id];
@@ -198,8 +203,7 @@ bool standard_fighter(EnemyType *out, unsigned id) {
     .school=stats->school, .level=stats->level, .hp=stats->hp, .power=stats->power,
     .ki=stats->ki, .defense=stats->defense, .rating=stats->rating,
     .experience=stats->experience, .anchor=layout->anchor,
-    .noSchoolBonus=id == F_GOHAN16 || id == F_VEGETA17 || id == F_GOHAN76 ||
-                   id == F_GOHAN77 || id == F_VEGETA79
+    .noSchoolBonus=great_ape_form(id)
   };
   if(fighter_sprites[id].shape >= SHAPE_COUNT) return false;
   result.shape = fighter_shapes[fighter_sprites[id].shape];

@@ -2163,6 +2163,26 @@ and takes five. Both streams, both HP totals, the four remaining
 cards and gravity’s new 2/2 card match at the deal under forced
 blank (frame 4304).
 
+The battle setup routine at $05:B045 puts the hero at x = 64 and
+the opponent at x = 192. Gravity training changes the hero’s starting
+position. At 70% HP or higher Goku starts in pose 23 at x = 128.
+Below that threshold he starts in pose 5 at x = 48. Both gravity
+renderers use `place_battle_fighter` in `src/engine/melee.c` for
+these positions. Great Apes wait below the screen at y = 256.
+
+The CPU comparison runs six setups for each of the 105 roster entries.
+It checks both sides, including the substituted hero in action $44,
+the sprite sheet and both copies of each fighter palette. Gohan uses
+his alternate colours for action $5C or pose 30. Gravity has no
+fighter palette, so the test checks only that its two buffers agree.
+
+The palette routine restores the saved colours during the first
+four frames of an eight-frame cycle. On frame four it adds a red,
+yellow or white highlight, then holds the result for three frames.
+Black outlines use a separate colour. The CPU test checks all 32,768
+RGB555 inputs for each highlight and stops a flash during the hold
+to verify immediate restoration.
+
 At $05:AF00 the game reads bit one of the first random stream to
 choose Goku’s animation. The original timing selects $72, a vertical
 jump lasting 296 frames. The delayed replay selects $70, a higher

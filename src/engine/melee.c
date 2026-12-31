@@ -1,4 +1,5 @@
 #include "training_motion.h"
+#include "profiles.h"
 #include "melee.h"
 #include "flyers.h"
 #include "battle_screen.h"
@@ -494,29 +495,80 @@ bool can_draw_melee(const MeleeScene *scene) {
          supports_poses(target,path,false,pursuit_dodge(scene->move),false);
 }
 
-/* The knockout flash turns outlines white and adds 15 to each
- * five-bit component, saturating at full intensity. */
-static unsigned flash_color(unsigned color) {
-  if(!color) return 0x7fff;
+/* $05:C116. Black outlines have their own highlight. Other inks
+ * saturate independently in each five-bit channel. */
+const FighterFlash fighter_flashes[FIGHTER_FLASH_COUNT] = {
+  [RED_FLASH-1]      = {0x001f,0x001f},
+  [KI_FLASH-1]       = {0x01ef,0x03ff},
+  [KNOCKOUT_FLASH-1] = {0x3def,0x7fff}
+};
+
+static uint16_t flash_ink(uint16_t color, PoseLight light) {
+  if(light <= NORMAL_POSE || light > KNOCKOUT_FLASH) return color;
+  FighterFlash flash = fighter_flashes[light-1];
+  if(!color) return flash.outline;
   unsigned bright = 0;
   for(unsigned shift = 0; shift < 15; shift += 5) {
-    unsigned channel = (color>>shift & 31)+15;
+    unsigned channel = (color>>shift & 31)+(flash.add>>shift & 31);
     bright |= (channel < 31 ? channel : 31)<<shift;
   }
   return bright;
 }
 
-typedef enum { NORMAL_POSE, KNOCKOUT_FLASH, KI_FLASH } PoseLight;
+bool tick_fighter_flash(Palette *current, const Palette *original, PoseLight light, unsigned frame) {
+  if(light == NORMAL_POSE || frame%8 < 4) {
+    *current = *original;
+    return true;
+  }
+  if(frame%8 != 4) return false;
+  for(unsigned i = 0; i < PALETTE_COLORS; i++)
+    current->colors[i] = flash_ink(current->colors[i],light);
+  return true;
+}
 
-static unsigned charge_color(unsigned color) {
-  if(!color) return 0x03ff;
-  return (color&0x7c00) | (flash_color(color)&0x03ff);
+/* $05:C07B changes Gohan's palette without changing his sheet. */
+FighterSprite battle_sprite(unsigned fighter, unsigned action, unsigned pose) {
+  if(fighter >= REV1_ENEMIES) return (FighterSprite){0};
+  FighterSprite sprite = fighter_sprites[fighter];
+  if(fighter == F_GOHAN && (action == 0x5c || pose == 30)) sprite.colors = COLORS_GOHAN63;
+  return sprite;
+}
+
+/* $05:B045 places the pair before either motion script starts. The
+ * guest check uses the original hero even when $44 substitutes a sprite. */
+bool place_battle_fighter(FighterStart *out, const MeleeScene *scene, bool enemy,
+                          unsigned action, unsigned substitute, bool gravity) {
+  if(!out || !scene) return false;
+  unsigned fighter = enemy ? scene->enemy : action == 0x44 ? substitute : scene->hero;
+  if(fighter >= REV1_ENEMIES) return false;
+  unsigned x = enemy ? 192 : 64, pose = 5;
+  if(!enemy) {
+    if(gravity) {
+      bool centered = training_action(scene->enemyHp,scene->enemyMaxHp,false,0) == TRAINING_ACTION;
+      x = centered ? 128 : 48;
+      if(centered) pose = 23;
+    }
+    if(x != 128 && (scene->hero == F_YAJIROBE || scene->hero == 0x6b)) pose = 0;
+  }
+  bool visible = !great_ape_form(fighter);
+  if(!visible) pose = 0;
+  *out = (FighterStart){.fighter=fighter, .x=x, .y=visible ? 112 : 256, .pose=pose,
+                        .mirror=enemy, .visible=visible, .sprite=battle_sprite(fighter,action,pose)};
+  return true;
 }
 
 static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
                            bool flip, bool tumble, bool reverse, unsigned columns, PoseLight light) {
   if(fighter >= REV1_ENEMIES) return false;
-  FighterSprite sprite = fighter_sprites[fighter];
+  FighterSprite sprite = battle_sprite(fighter,0,slot);
+  const uint16_t *colors = fighter_colors[sprite.colors];
+  Palette lit;
+  if(light != NORMAL_POSE) {
+    /* Static poses sample the bright half of the cycle. */
+    memcpy(lit.colors,colors,sizeof lit.colors);
+    tick_fighter_flash(&lit,&lit,light,4);
+    colors = lit.colors;
+  }
   const PoseLayout *layout = fighter_pose_layout(sprite.sheet,slot);
   SpriteTile tiles[MAX_POSE_TILES];
   if(!pose_fits(layout,read_fighter_pose(sprite.sheet,slot,tiles,MAX_POSE_TILES)))
@@ -534,10 +586,7 @@ static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned 
         if(!ink || x+u < 0 || x+u >= 256 || y+v < 1 || y+v >= 168) continue;
         unsigned column = reverse ? 255-x-u : x+u;
         if(columns & (1u << (column%4))) {
-          unsigned color = fighter_colors[sprite.colors][ink];
-          if(light == KI_FLASH) color = charge_color(color);
-          if(light == KNOCKOUT_FLASH) color = flash_color(color);
-          color_pixel(screen[y+v][column],color);
+          color_pixel(screen[y+v][column],colors[ink]);
         }
       }
   }
@@ -626,7 +675,7 @@ bool draw_ki_impact(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
 
 static bool paint_pose(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
                        bool flip, bool tumble, bool reverse, unsigned columns) {
-  return paint_pose_lit(screen,fighter,slot,left,top,flip,tumble,reverse,columns,false);
+  return paint_pose_lit(screen,fighter,slot,left,top,flip,tumble,reverse,columns,NORMAL_POSE);
 }
 
 /* The guard leads the strike by two frames. Each fighter holds the
@@ -2007,7 +2056,8 @@ bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landi
     unsigned step = (age-1)/2;
     unsigned mask = fade_columns(step,!light && reverse,light ? 4 : reverse ? 2 : 1);
     unsigned flash = (step+8-(light ? 5 : 3)-reverse)%8;
-    if(mask && !paint_pose_lit(screen,target,light ? 0 : 3,122,113,true,false,reverse,mask,step >= 3 && flash < 4)) return false;
+    if(mask && !paint_pose_lit(screen,target,light ? 0 : 3,122,113,true,false,reverse,mask,
+                               step >= 3 && flash < 4 ? KNOCKOUT_FLASH : NORMAL_POSE)) return false;
     return counter_defeat_panel(screen,font,target,reverse,light,age,tick+9 < duration);
   }
   if(!scene->grade)
@@ -2937,7 +2987,7 @@ static bool shockwave_impact(uint8_t screen[][256][3], const MeleeScene *scene, 
   bool guard = scene->beamImpact == NO_DAMAGE;
   unsigned pose = age < 5 ? 4 : guard ? 0 : 3;
   if(!paint_pose_lit(screen,scene->enemy,pose,118,guard ? 96 : y,true,false,false,
-                     fade_columns(fade,false,1),fade%8 >= 3 && fade%8 < 7)) return false;
+                     fade_columns(fade,false,1),fade%8 >= 3 && fade%8 < 7 ? KNOCKOUT_FLASH : NORMAL_POSE)) return false;
   if(age < 9) flash(screen,117,89,age%5 == 1 || age%5 == 2);
   return true;
 }
@@ -3027,7 +3077,7 @@ static bool barrage_result(uint8_t screen[][256][3], const MeleeScene *scene, un
       return paint_pose(screen,scene->enemy,0,120,96,true,false,false,15);
     unsigned fade = scene->defeated && tick > BARRAGE_RESULT ? (tick-BARRAGE_RESULT-1)/2 : 0;
     return paint_pose_lit(screen,scene->enemy,3,120,96,true,false,false,
-                          fade_columns(fade,false,4),fade%8 >= 2 && fade%8 < 6);
+                          fade_columns(fade,false,4),fade%8 >= 2 && fade%8 < 6 ? KNOCKOUT_FLASH : NORMAL_POSE);
   }
   return true;
 }
@@ -3063,7 +3113,7 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
       unsigned step = scene->defeated && tick >= BEAM_RESULT+1 ? (tick-BEAM_RESULT-1)/2 : 0;
       unsigned mask = fade_columns(step,false,4);
       if(mask && !paint_pose_lit(screen,scene->enemy,scene->beamImpact == NO_DAMAGE ? 0 : 3,120,96,true,false,false,mask,
-                                 step%8 >= 2 && step%8 < 6)) return false;
+                                 step%8 >= 2 && step%8 < 6 ? KNOCKOUT_FLASH : NORMAL_POSE)) return false;
     }
   } else if(tick >= 101) {
     memset(screen[0],0,sizeof screen[0]);
@@ -3231,7 +3281,7 @@ bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, const Foll
     unsigned mask = fade_columns(step,reverse,reverse ? (direct ? 2 : 8) : 1);
     unsigned light = (step+reverse+direct)%8;
     if(mask && !paint_pose_lit(screen,target,3,left,96,true,false,reverse,mask,
-                               time >= 180 && rush->defeated && light >= 2 && light < 6)) return false;
+                               time >= 180 && rush->defeated && light >= 2 && light < 6 ? KNOCKOUT_FLASH : NORMAL_POSE)) return false;
   }
   if(!reverse && (flyby || strike) && !paint_pose(screen,actor,2,x,96,false,false,false,15)) return false;
   if(time >= 83 && time < 100) surprise_mark(screen,reverse ? 72 : 168,56);
@@ -3404,12 +3454,22 @@ static unsigned jump_shadow(unsigned tick, bool pressed, bool high) {
   return (tick < 189)+(tick < 190)+(tick < 192)+(tick < 194);
 }
 
+static bool start_gravity_actor(TrainingActor *actor, const MeleeScene *scene) {
+  FighterStart start;
+  if(!place_battle_fighter(&start,scene,false,scene->trainingAction,0,true) ||
+     !start_training_motion(actor,scene->trainingAction,scene->grade,false)) return false;
+  actor->x256 = start.x*256;
+  actor->y256 = start.y*256;
+  actor->pose = start.pose;
+  return true;
+}
+
 static bool gravity_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
-                         unsigned fighter, unsigned tick, bool pressed, bool high) {
+                         const MeleeScene *scene, unsigned tick) {
   TrainingActor actor;
-  unsigned action = pressed ? 0x71 : high ? 0x70 : 0x72;
-  if(!start_training_motion(&actor,action,pressed ? 2 : 3,false)) return false;
-  actor.pose = 23;
+  if(!start_gravity_actor(&actor,scene)) return false;
+  unsigned fighter = scene->hero;
+  bool pressed = scene->enemyAttacks, high = scene->highJump;
   if(tick >= (pressed ? 128u : 118u)) {
     unsigned update = jump_update(tick,pressed,high);
     for(unsigned i = 0; i <= update; i++)
@@ -3443,9 +3503,7 @@ static const JumpTiming *jump_timing(const MeleeScene *scene) {
 static bool travelling_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
                             const MeleeScene *scene, unsigned tick) {
   TrainingActor actor;
-  if(!start_training_motion(&actor,scene->trainingAction,scene->grade,false)) return false;
-  actor.x256 = 48*256;
-  actor.pose = 5;
+  if(!start_gravity_actor(&actor,scene)) return false;
   TrainingActor visible = actor;
   unsigned uploads = 0;
   bool loading = false;
@@ -3522,7 +3580,7 @@ bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, cons
     } else {
       unsigned jump = s->highJump ? GRAVITY_HIGH_FRAMES : GRAVITY_JUMP_FRAMES;
       draw_bubbles(screen,tick+(pressed ? jump : 0),s->highJump,0,false);
-      if(!gravity_jump(screen,tiles,s->hero,tick,pressed,s->highJump)) return false;
+      if(!gravity_jump(screen,tiles,s,tick)) return false;
     }
   }
   unsigned cards = pressed ? 125 : 115, result = pressed ? 180 : high ? 170 : 197;

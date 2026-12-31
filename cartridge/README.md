@@ -448,6 +448,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:AED7–AF58 | 02AED7–02AF58 | 130 | Select gravity, guest, scripted and large-form animations |
 | $05:AF59–B009 | 02AF59–02B009 | 177 | reactions.s, select a basic attack and apply overrides |
 | $05:B00A–B044 | 02B00A–02B044 | 59 | Compute remaining gravity HP in tenths |
+| $05:B045–B10F | 02B045–02B10F | 203 | reactions.s, stage both fighters and load their palettes |
+| $05:B110–B130 | 02B110–02B130 | 33 | reactions.s, clear actor state and focus on attacker or defender |
+| $05:B131–B19C | 02B131–02B19C | 108 | reactions.s, choose victory cards and apply encounter guarantees |
 | $05:B19D–B20D | 02B19D–02B20D | 113 | reactions.s, mark techniques that target the whole party |
 | $05:B20E–B2B8 | 02B20E–02B2B8 | 171 | reactions.s, compare initiative and resolve ties |
 | $05:B2B9–B3EC | 02B2B9–02B3EC | 308 | reactions.s, select a strategy, body exchange fallback and random targets |
@@ -470,6 +473,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:BBBC–BBF0 | 02BBBC–02BBF0 | 53 | reactions.s, apply technique and status penalties to defense |
 | $05:BBF1–BC5A | 02BBF1–02BC5A | 106 | reactions.s, decide whether the defender counters and exchange sides |
 | $05:BD3B–BDAE | 02BD3B–02BDAE | 116 | reactions.s, find the next target and return the attacker |
+| $05:C07B–C0EC | 02C07B–02C0EC | 114 | reactions.s, load fighter sheet and palette, saving colours for flash recovery |
+| $05:C0ED–C1BB | 02C0ED–02C1BB | 207 | reactions.s, alternate fighter flashes with saved colours every four frames |
+| $05:C1BC–C1C7 | 02C1BC–02C1C7 | 12 | Red, yellow and white highlights and outline colours from melee.c |
 | $05:C273–C290 | 02C273–02C290 | 30 | Fade-in masks |
 | $05:C293–C2B0 | 02C293–02C2B0 | 30 | Fade-out masks |
 | $05:C45F–C467 | 02C45F–02C467 | 9 | reactions.s, dispatch the form change |

@@ -88,7 +88,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
   unsigned stack = routine == 0x03e556 || routine == 0x03e5fc ? 0xfff : 0x1ff;
   Cpu cpu = {.x=x, .read=read_byte, .write=write_byte, .idle=idle, .a=type,
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=stack, .mf=true, .i=true};
-  if(entry == 0x01e70d || entry == 0x01e88f) cpu.y = x;
+  if(entry == 0x01e70d || entry == 0x01e88f || entry == 0x05c07b) cpu.y = x;
   if(entry == 0x01e54b) cpu.y = ram[0x748] + 256u*ram[0x749];
   if(entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7 || entry == 0x05d444) cpu.y = 1;
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
@@ -157,7 +157,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
       return;
     }
     if(entry == 0x058e3f && pc == 0x058e55) return;
-    if((entry == 0x05cc25 || entry == 0x05af89 || entry == 0x05ba04) && cpu.sp == stack && read_byte(NULL, pc) == 0x60) return;
+    if((entry == 0x05b045 || entry == 0x05c07b || entry == 0x05cc25 || entry == 0x05af89 || entry == 0x05ba04) && cpu.sp == stack && read_byte(NULL, pc) == 0x60) return;
     if((entry == 0x05cc0e || entry == 0x05d503 || entry == 0x05d4e7) && pc == 0x05ca90) return;
     if(entry == 0x05d444 && (pc == 0x05ca90 || pc == 0x05dd68)) return;
     if(entry == 0x05d168 && pc == 0x05d1c1) return;
@@ -2000,8 +2000,96 @@ static void test_damage(void) {
   CHECK(check.rolls == 16384);
 }
 
-/* Map 7, script 301. Run the entire strike routine for either side,
- * varying both attack ranks, every accuracy sample and the prior miss. */
+static void check_actor_colors(unsigned slot, FighterSprite sprite) {
+  unsigned start = 0x300+32*slot;
+  CHECK(!memcmp(ram+start,ram+0x16e1+32*slot,32));
+  /* Gravity has no sprite. Its null palette pointer reads scratch RAM. */
+  if(sprite.colors == NO_COLORS) return;
+  for(unsigned i = 0; i < 16; i++)
+    CHECK(fighter_colors[sprite.colors][i] == ram[start+2*i]+256u*ram[start+2*i+1]);
+}
+
+static void test_actor_setup(void) {
+  static const unsigned hp[] = {0,34,35,50};
+  for(unsigned id = 0; id < REV1_ENEMIES; id++) {
+    for(unsigned route = 0; route < 6; route++) {
+      bool gravity = route < 4;
+      unsigned action = gravity ? 0x70 : route == 4 ? 0x44 : 0x5c;
+      MeleeScene scene = {.hero=id, .enemy=REV1_ENEMIES-1-id,
+                          .enemyHp=gravity ? hp[route] : 50, .enemyMaxHp=50};
+      memset(ram,0,sizeof ram);
+      ram[0x1401] = scene.hero;
+      ram[0x1441] = scene.enemy;
+      ram[0x14d5] = scene.enemy;
+      ram[0xb7] = action;
+      ram[0x1d6] = gravity ? 128 : 0;
+      ram[0xe03] = scene.enemyHp;
+      ram[0xe0a] = scene.enemyMaxHp;
+      run(0x05b045);
+      CHECK(ram[0x715] == 2);
+      for(unsigned side = 0; side < 2; side++) {
+        FighterStart start;
+        CHECK(place_battle_fighter(&start,&scene,side,action,scene.enemy,gravity));
+        const uint8_t *actor = ram+0x1420+64*side;
+        CHECK(actor[0] == start.fighter && actor[20] == start.sprite.sheet);
+        CHECK((actor[1]&127) == start.pose && (actor[1]>>7) == start.visible);
+        CHECK((actor[2]>>6) == start.mirror);
+        CHECK(actor[4]+256u*actor[5] == start.x && actor[6]+256u*actor[7] == start.y);
+        check_actor_colors(side+1,start.sprite);
+      }
+    }
+  }
+  /* Pose 30 selects the alternate colours even without action $5C. */
+  memset(ram,0,sizeof ram);
+  ram[0x1420] = F_GOHAN;
+  ram[0x1421] = 128+30;
+  ram[0x1422] = 2;
+  run_with_x(0x05c07b,0x1400);
+  check_actor_colors(1,battle_sprite(F_GOHAN,0,30));
+}
+
+/* The colour change happens once per eight frames. Test all RGB555
+ * inputs in blocks of sixteen, including black and saturated channels. */
+static void test_fighter_flashes(void) {
+  for(unsigned light = RED_FLASH; light <= KNOCKOUT_FLASH; light++) {
+    memset(ram,0,sizeof ram);
+    ram[0x153b] = light;
+    ram[0x4f] = 4;
+    for(unsigned base = 0; base < 32768; base += PALETTE_COLORS) {
+      Palette original;
+      for(unsigned i = 0; i < PALETTE_COLORS; i++) {
+        original.colors[i] = base+i;
+        ram[0x320+2*i] = base+i;
+        ram[0x321+2*i] = (base+i)>>8;
+      }
+      Palette current = original;
+      CHECK(tick_fighter_flash(&current,&original,light,4));
+      run(0x05c0ed);
+      for(unsigned i = 0; i < PALETTE_COLORS; i++)
+        CHECK(current.colors[i] == ram[0x320+2*i]+256u*ram[0x321+2*i]);
+    }
+  }
+
+  memset(ram,0,sizeof ram);
+  Palette original = {{0,0x318c,0x0421,0x7fff}}, current = original;
+  for(unsigned i = 0; i < PALETTE_COLORS; i++) {
+    ram[0x1721+2*i] = original.colors[i];
+    ram[0x1722+2*i] = original.colors[i]>>8;
+  }
+  ram[0x153c] = KI_FLASH;
+  for(unsigned frame = 0; frame <= 14; frame++) {
+    ram[0x4f] = frame;
+    if(frame == 14) ram[0x153c] = 128;
+    unsigned uploads = ram[0x715];
+    run(0x05c0ed);
+    bool upload = tick_fighter_flash(&current,&original,frame == 14 ? NORMAL_POSE : KI_FLASH,frame);
+    CHECK(ram[0x715] == uploads+upload);
+    for(unsigned i = 0; i < PALETTE_COLORS; i++)
+      CHECK(current.colors[i] == ram[0x340+2*i]+256u*ram[0x341+2*i]);
+  }
+  CHECK(!ram[0x153c]);
+}
+
 static void test_animation_selection(void) {
   static const unsigned limits[] = {0,1,9,10,50,101,1000,65535};
   unsigned seen = 0;
@@ -2053,6 +2141,8 @@ static void test_animation_selection(void) {
         }
 }
 
+/* Map 7, script 301. Run the entire strike routine for either side,
+ * varying both attack ranks, every accuracy sample and the prior miss. */
 static void test_gravity_strikes(void) {
   BattleRules rules = battle_rules(&check.assets);
   Hero heroes[ALLY_SLOTS] = {{.active=true,.type=F_GOKU,.level=8,.hp=157,.maxHp=157,
@@ -4721,6 +4811,8 @@ int main(int argc, char **argv) {
   test_raditz();
   test_ki_drain();
   test_hits();
+  test_actor_setup();
+  test_fighter_flashes();
   test_animation_selection();
   test_gravity_strikes();
   test_turns();

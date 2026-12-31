@@ -305,7 +305,7 @@ applyGreatApe:
     .a8
     lda $17f1
     sta $0009,y
-    jsr $b11d
+    jsr .loword(focusAttacker)
     ldx #8
     ldy #$26
     jmp $a907
@@ -1306,6 +1306,363 @@ gravityTenths:
     jsl divide40
     rts
 .assert * = $05b045, error, "gravity ratio size changed"
+
+; $05:B045. Each active fighter has a 32-byte actor after its stats.
+; Start both in pose 5. The upper gravity band uses pose 23 at centre.
+; Great Apes start below the screen until their own script brings them in.
+prepareActors:
+    jsr .loword(placeHero)
+    jsr .loword(placeEnemy)
+    lda #$85
+    sta $1421
+    sta $1461
+    lda #$97
+    ldx $1424
+    cpx #128
+    beq @pose
+    lda $1401
+    cmp #83
+    beq @guest
+    cmp #107
+    bne @hero
+@guest:
+    lda #$80
+@pose:
+    sta $1421
+@hero:
+    lda $1420
+    jsr .loword(schoolBonusAllowed)
+    bne :+
+    stz $1421
+    ldx #256
+    bra :++
+:   ldx #112
+:   stx $1426
+    lda $1460
+    jsr .loword(schoolBonusAllowed)
+    bne :+
+    stz $1461
+    ldx #256
+    bra :++
+:   ldx #112
+:   stx $1466
+    stz $142e
+    stz $142f
+    stz $1435
+    stz $1436
+    stz $146e
+    stz $146f
+    stz $1475
+    stz $1476
+    ldy #$1400
+    jsr .loword(battlePalette)
+    ldy #$1440
+    jsr .loword(battlePalette)
+    rts
+
+placeHero:
+    lda $1401
+    sta $1420
+    lda action
+    cmp #$44
+    bne :+
+    lda $14d5
+    sta $1420
+:   ldx #$0002
+    stx $1422
+    txa
+    sta $1432
+    ldx #64
+    lda $01d6
+    bpl @position
+    stz $1429
+    jsr .loword(gravityTenths)
+    ldx #128
+    lda $17ea
+    cmp #7
+    bcs @position
+    ldx #48
+@position:
+    stx $1424
+    rts
+
+placeEnemy:
+    lda $1441
+    sta $1460
+    ldx #$0145
+    stx $1462
+    txa
+    sta $1472
+    ldx #192
+    stx $1464
+    rts
+
+clearActor:
+    ldx #31
+    lda #0
+:   sta $0020,y
+    iny
+    dex
+    bpl :-
+    rts
+
+focusAttacker:
+    lda flags
+    and #1
+    bra setFocus
+focusDefender:
+    lda flags
+    and #1
+    eor #1
+setFocus:
+    clc
+    adc #3
+    sta $b6
+    rts
+
+; $05:B131. Two weight/card pairs per formation. Reuse the low
+; nibble without advancing the random stream, as in victory_cards.
+victoryCards:
+    lda #0
+    xba
+    lda $0ea3
+    rep #$20
+    .a16
+    asl
+    asl
+    clc
+    adc #$934e
+    sta $00
+    sep #$20
+    .a8
+    lda #$1d
+    sta $02
+    lda #$ff
+    sta $14f6
+    sta $14f7
+    sta $14f8
+    lda random
+    and #15
+    sta result
+    ldx #0
+    txy
+@pair:
+    lda [$00],y
+    cmp result
+    bcc @subtract
+    beq @subtract
+    lda #15
+    sta result
+    iny
+    lda [$00],y
+    sta $14f6,x
+    inx
+    bra @next
+@subtract:
+    lda result
+    sec
+    sbc [$00],y
+    sta result
+    iny
+@next:
+    iny
+    cpy #4
+    bcc @pair
+    lda $0ea3
+    cmp #54
+    bne @defense
+    lda $14f6
+    cmp #$ff
+    bne @done
+    lda #2
+    sta $14f6
+    rtl
+@defense:
+    cmp #104
+    bne @done
+    lda #11
+    sta $14f8
+@done:
+    rtl
+.assert * = $05b19d, error, "actor setup and rewards size changed"
+
+; Load the sheet and sixteen colours. The two main fighters also
+; keep a clean copy for restoring the palette after a flash.
+.segment "BATTLE_PALETTE"
+.org $05c07b
+battlePalette:
+    sty $10
+    lda #0
+    xba
+    lda $0020,y
+    and #$7f
+    rep #$20
+    .a16
+    asl
+    asl
+    tax
+    lda f:$1ecb06,x
+    sta $00
+    sep #$20
+    .a8
+    cpx #9*4
+    bne @sheet
+    lda action
+    cmp #$5c
+    beq @alternate
+    lda $0021,y
+    and #$7f
+    cmp #30
+    bne @sheet
+@alternate:
+    ldy #$ce4e
+    sty $00
+@sheet:
+    lda f:$1ecb08,x
+    sta $02
+    lda f:$1ecb09,x
+    ldy $10
+    sta $0034,y
+    lda #0
+    xba
+    lda $0022,y
+    and #$0e
+    asl
+    asl
+    asl
+    asl
+    tax
+    ldy #0
+    rep #$20
+    .a16
+@color:
+    lda [$00],y
+    sta $0300,x
+    cpx #32
+    bcc @next
+    cpx #96
+    bcs @next
+    sta $16e1,x
+@next:
+    inx
+    inx
+    iny
+    iny
+    cpy #32
+    bcc @color
+    sep #$20
+    .a8
+    inc $0715
+    rts
+.assert * = $05c0ed, error, "fighter palette size changed"
+
+; The two controls are independent. $80 restores the original
+; palette once, then disables the effect for that fighter.
+battleFlashes:
+    lda $153b
+    beq @enemy
+    cmp #$80
+    bne :+
+    lda #0
+    sta $153b
+:   ldx #$120
+    jsr .loword(flashFighter)
+@enemy:
+    lda $153c
+    beq @done
+    cmp #$80
+    bne :+
+    lda #0
+    sta $153c
+:   ldx #$140
+    jsr .loword(flashFighter)
+@done:
+    rtl
+
+flashFighter:
+    and #$7f
+    sta $00
+    beq @restore
+    lda $4f
+    and #4
+    bne @bright
+@restore:
+    ldy #0
+:   lda $15e1,x
+    sta $0200,x
+    inx
+    iny
+    cpy #32
+    bcc :-
+    inc $0715
+@held:
+    rts
+@bright:
+    lda $4f
+    and #3
+    bne @held
+    stz $01
+    rep #$20
+    .a16
+    asl $00
+    asl $00
+    txy
+    ldx $00
+    lda #15
+    sta $02
+    rep #$20
+@color:
+    lda $0200,y
+    beq @outline
+    lda f:$05c1b8,x
+    bra @add
+@outline:
+    lda f:$05c1ba,x
+@add:
+    sta $04
+    and #$001f
+    sta $06
+    lda $0200,y
+    and #$001f
+    clc
+    adc $06
+    cmp #$0020
+    bcc :+
+    lda #$001f
+:   sta $10
+    lda $04
+    and #$03e0
+    sta $06
+    lda $0200,y
+    and #$03e0
+    clc
+    adc $06
+    cmp #$0400
+    bcc :+
+    lda #$03e0
+:   ora $10
+    sta $10
+    lda $04
+    and #$7c00
+    sta $06
+    lda $0200,y
+    and #$7c00
+    clc
+    adc $06
+    cmp #$8000
+    bcc :+
+    lda #$7c00
+:   ora $10
+    sta $0200,y
+    iny
+    iny
+    dec $02
+    bpl @color
+    sep #$20
+    .a8
+    inc $0715
+    rts
+.assert * = $05c1bc, error, "battle flash size changed"
 
 ; Unlike comparePower, this routine puts the attacker's effective
 ; power in $07 and the target's in $17. Y counts winning rolls.
@@ -4002,7 +4359,7 @@ fighter:
     lda $0021,y
     ora #$80
     sta $0021,y
-    jsr $c07b
+    jsr .loword(Reactions::battlePalette)
     lda #1
     jmp $ca8d
 overlay:
