@@ -74,8 +74,14 @@ player saves. Keep them separate from emulator battery files.
 
 Press **M** on the map or tap **Menu**. Use the arrows to move, Z to
 confirm and X to go back. On foot, the choices are Talk, Search, Fly,
-Cards and Menu. In flight, they are Land, Cards and Menu. Select the
-last row (メニュー) to reach these commands.
+Cards and Menu. In flight, they are Land, Cards and Menu.
+
+Choose Cards (カード) with a nonempty inventory. Up and Down scroll through
+up to 24 cards in pages of eight. Press Z for Use (つかう) or Discard
+(すてる). Confirm with はい to remove the card. The Dragon Radar and other
+protected cards display a warning instead. C still opens the quick-use screen.
+
+Select the last row (メニュー) to reach these commands.
 
 | Command | Action |
 | --- | --- |
@@ -812,7 +818,7 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**757,261 bytes come from source.** The build copies 291,315 bytes from
+**757,402 bytes come from source.** The build copies 291,174 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

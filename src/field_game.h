@@ -208,10 +208,12 @@ typedef struct {
   unsigned flightMenuAge;
   unsigned saveRequest; /* Selected slot plus one, for the host to handle this frame. */
   struct {
-    enum { BAG_CLOSED, BAG_BROWSE, BAG_RADAR, BAG_TAIL, BAG_BUBBLES, BAG_SCOUTER, BAG_TARGET, BAG_PARTY, BAG_SHENRON,
+    enum { BAG_CLOSED, BAG_BROWSE, BAG_ACTION, BAG_DISCARD, BAG_PROTECTED, BAG_RADAR, BAG_TAIL, BAG_BUBBLES, BAG_SCOUTER, BAG_TARGET, BAG_PARTY, BAG_SHENRON,
            BAG_WISH, BAG_WISH_TARGET, BAG_WISHING, BAG_ENEMY, BAG_PICCOLO,
            BAG_POWER, BAG_RECOVER, BAG_HAND, BAG_CHANGING_HAND } mode;
     unsigned slot, hero, enemyColumn, piccoloTicks;
+    bool fromMenu, secondChoice, movedCursor;
+    unsigned cursorAge;
     Facing held;
     BattleRecovery recovery;
     PartyRecovery partyRecovery;

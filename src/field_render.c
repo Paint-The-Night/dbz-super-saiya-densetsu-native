@@ -1349,6 +1349,104 @@ static bool render_load_menu(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static bool inventory_window(const FieldGame *game) {
+  return game->bag.fromMenu && (game->bag.mode == BAG_BROWSE || game->bag.mode == BAG_ACTION ||
+         game->bag.mode == BAG_DISCARD || game->bag.mode == BAG_PROTECTED);
+}
+
+static bool inventory_label(TextPage *page, unsigned x, unsigned y, const char *label) {
+  uint8_t glyphs[32];
+  TextSpan span;
+  return encode_name(&span,glyphs,sizeof glyphs,label) && write_card_name(page,x,y,span);
+}
+
+/* $01:CACB. The price uses two rows of tiles, with flipped halves for
+ * symmetrical digits. Story cards have their own symbol instead. */
+static void inventory_price(TextPage *page, unsigned price) {
+  uint16_t badge[] = {0x3560,0x3561,0x3562,0x7560,0xb560,0xb561,0xb562,0x3573};
+  if(price == 255) {
+    static const uint16_t special[] = {0x2d17,0x2121,0x2122,0x2c95,0x2ca2,0x2123,0x2124,0x2d18};
+    memcpy(badge,special,sizeof badge);
+  } else {
+    for(int i = 2; i >= 0 && price; i--, price /= 10) {
+      unsigned digit = price%10;
+      badge[i] = digit ? 0x3563+digit : 0x3562;
+      badge[i+4] = digit == 0 || digit == 6 ? 0xb562 : digit == 8 ? 0xb56b : badge[i]+16;
+    }
+  }
+  for(unsigned i = 0; i < 8; i++) page->tiles[8+i/4][20+i%4] = badge[i];
+}
+
+static bool render_inventory(const FieldGame *game, FieldScreen screen) {
+  const SupportInventory *cards = &game->inventory;
+  unsigned slot = game->bag.slot;
+  if(slot >= cards->count || cards->count > SUPPORT_CAPACITY) return false;
+  unsigned start = slot/8*8, rows = cards->count-start;
+  if(rows > 8) rows = 8;
+  TextPage page = {0};
+  bool flying = game->field.player.flying;
+  unsigned root = flying ? FLY_WINDOW : WALK_WINDOW;
+  StatusParty party = status_party(&game->battle);
+  if(party.heroes[1].active && !stats_portrait(screen,&party,1,26,2)) return false;
+  if(!draw_menu_window(&page,root,0) ||
+     !draw_battle_labels(&page,flying ? FLY_LABELS : WALK_LABELS) ||
+     !draw_menu_cursor(&page,root,flying ? 1 : 3,false) ||
+     !draw_menu_layout(&page,LAYOUT_INVENTORY,rows)) return false;
+  for(unsigned i = 0; i < rows; i++) {
+    unsigned type = cards->cards[start+i].type;
+    if(type >= SUPPORT_TYPES || !write_card_name(&page,4,4+2*i,game->cardNames.names[type])) return false;
+  }
+  if(start) page.tiles[2][4] = 0x2926;
+  if(start+rows < cards->count) page.tiles[19][4] = 0x2913;
+  /* List refresh holds the cursor for two blink intervals.
+   * Moving to another card starts with the alternate arrow. */
+  unsigned age = game->bag.cursorAge;
+  bool blink = game->bag.mode == BAG_BROWSE ?
+      (age < 16 ? game->bag.movedCursor : ((age/8)%2 == game->bag.movedCursor)) :
+      (age && ((age-1)/8)%2);
+  if(!draw_menu_cursor(&page,INVENTORY_WINDOW,slot-start,game->bag.mode == BAG_BROWSE && blink)) return false;
+
+  unsigned type = cards->cards[slot].type;
+  static const char *const uses[] = {"バトル","マップ","そのた"};
+  for(unsigned i = 0; i < 3; i++) {
+    if(!inventory_label(&page,16,6+2*i,uses[i])) return false;
+    page.tiles[6+2*i][15] = support_attributes[type] & (CARD_BATTLE>>i) ? 0x2927 : 0x2401;
+  }
+  if(!inventory_label(&page,15,19,"クレジット ")) return false;
+  for(unsigned i = 0, value = game->balance; i < 3; i++, value /= 10)
+    page.tiles[19][23-i] = 0x2480+value%10;
+  page.tiles[19][24] = 0x248b;
+  inventory_price(&page,support_prices[type]);
+  MessageBuffer encoded;
+  if(!encode_message(&encoded,message_text(0,type))) return false;
+  TextMessage text = {{encoded.bytes,encoded.size},12,23,false};
+  TextSpan inserts[6] = {0};
+  if(!print_text(&page,text,inserts,UINT32_MAX,0)) return false;
+
+  if(game->bag.mode != BAG_BROWSE) {
+    bool action = game->bag.mode == BAG_ACTION;
+    if(!draw_menu_layout(&page,LAYOUT_CARD_ACTION,0) ||
+       !inventory_label(&page,22,13,"つかう") || !inventory_label(&page,22,15,"すてる") ||
+       !draw_menu_cursor(&page,CARD_ACTION_WINDOW,!action || game->bag.secondChoice,action && blink)) return false;
+    if(game->bag.mode == BAG_DISCARD &&
+       (!draw_menu_layout(&page,LAYOUT_DISCARD,0) || !inventory_label(&page,18,23,"すてて いいですか？") ||
+        !draw_battle_labels(&page,ORDER_LABELS) ||
+        !draw_menu_cursor(&page,DISCARD_WINDOW,game->bag.secondChoice,blink))) return false;
+    if(game->bag.mode == BAG_PROTECTED &&
+       (!draw_menu_layout(&page,LAYOUT_PROTECTED,0) || !inventory_label(&page,16,6,"このカードは") ||
+        !inventory_label(&page,17,8,"すてちゃいけません"))) return false;
+    if(game->bag.mode == BAG_PROTECTED) page.tiles[8][26] = 0x243f; /* Double exclamation mark. */
+  }
+  paint_command_page(game,screen,NULL,&page,FIELD_HEIGHT);
+  if(game->bag.mode == BAG_PROTECTED) return true;
+  Portrait portrait;
+  if(!load_portrait(&portrait,PORTRAIT_ELDER+type)) return false;
+  for(unsigned y = 0; y < PORTRAIT_SIZE; y++)
+    for(unsigned x = 0; x < PORTRAIT_SIZE; x++)
+      color_pixel(screen[32+y][160+x],portrait.palette.colors[portrait.pixels[y][x]]);
+  return true;
+}
+
 static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const BattlePrompt *p = &b->prompt;
@@ -1364,6 +1462,9 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen) {
   }
   if(game->commandClosing || (changing && game->field.animation.phase == FINISH)) return true;
   unsigned blink = rootMenu ? ((p->age-COMMAND_WINDOW+1)/8)%2 : (p->age/8)%2;
+  /* A move draws the alternate arrow until the next eight-frame update. */
+  if(rootMenu && p->cursorTick >= COMMAND_WINDOW &&
+     (p->age-COMMAND_WINDOW+1)/8 == (p->cursorTick-COMMAND_WINDOW+1)/8) blink = 1;
   if(!draw_menu_window(&page,flying ? FLY_WINDOW : WALK_WINDOW,0) ||
      !draw_battle_labels(&page,flying ? FLY_LABELS : WALK_LABELS)) return false;
   if(changing) {
@@ -1535,10 +1636,11 @@ static void shade_command_map(const FieldGame *game, FieldScreen screen) {
    * The first and last updates occur partway through a scanline pass. */
   bool commands = game->fieldMenu && game->battle.prompt.step == FIELD_COMMANDS;
   unsigned commandAge = game->battle.prompt.age;
-  if((commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
+  bool inventory = inventory_window(game);
+  if(inventory || (commands && commandAge >= COMMAND_DIM) || game->commandClosing || game->flightMenuAge == FLIGHT_MENU_START) {
     bool air = game->field.player.flying;
     unsigned first = commands && commandAge == COMMAND_DIM ? (air ? 80 : 69) : 0;
-    unsigned end = commands ? FIELD_HEIGHT : game->commandClosing ? 40 : (air ? 53 : 43);
+    unsigned end = commands || inventory ? FIELD_HEIGHT : game->commandClosing ? 40 : (air ? 53 : 43);
     for(unsigned y = first; y < end; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++)
         for(unsigned c = 0; c < 3; c++) {
@@ -1794,6 +1896,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(game->battle.prompt.step == VIEW_STATS || game->battle.prompt.step == FIGHTER_STATS)
     return render_stats(game,screen);
   if(game->fieldMenu || game->flightMenuAge || game->commandClosing) return render_field_commands(game,screen);
+  if(inventory_window(game)) return render_inventory(game,screen);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(game->talk.visible) {
     if(game->talk.prompt == RESCUE_CARD) {

@@ -98,6 +98,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:C28E–C2AD | 00C28E–00C2AD | 32 | standard_player_deck in src/engine/battle.c |
 | $01:C535–C583 | 00C535–00C583 | 79 | raditz.s, inventory permissions by encounter and menu |
 | $01:C584–C5AB | 00C584–00C5AB | 40 | Support card properties |
+| $01:C5AC–C638 | 00C5AC–00C638 | 141 | card_offer.s, card usage indicators and selected row removal |
 | $01:C639–C6AD | 00C639–00C6AD | 117 | card_offer.s, add, remove and shift inventory slots and wish records |
 | $01:C6AE–C6CA | 00C6AE–00C6CA | 29 | arrival.s, find a support card |
 | $01:C6CB–C832 | 00C6CB–00C832 | 360 | status.s, load portrait tiles and colors and draw the four rows |

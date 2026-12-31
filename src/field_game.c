@@ -1598,6 +1598,51 @@ static bool step_wish(FieldGame *game, FieldControls controls, bool moved) {
   return true;
 }
 
+/* $01:8B96 and $01:8E42. Discard is separate from using a card.
+ * A battle-only card can still be removed outside combat. */
+static bool choose_card_action(FieldGame *game, FieldControls controls, bool moved) {
+  SupportInventory *cards = &game->inventory;
+  unsigned slot = game->bag.slot;
+  unsigned type = cards->cards[slot].type;
+  unsigned traits = support_menu_traits(type,false,0);
+  if(game->bag.mode == BAG_PROTECTED) {
+    if(controls.interact || controls.leave) game->bag.mode = BAG_ACTION;
+    return false;
+  }
+  if(controls.leave) {
+    if(game->bag.mode == BAG_DISCARD) {
+      game->bag.mode = BAG_ACTION;
+      game->bag.secondChoice = true;
+    } else game->bag.mode = BAG_BROWSE;
+    return false;
+  }
+  if(moved && (controls.direction == FACE_UP || controls.direction == FACE_DOWN)) {
+    game->bag.secondChoice = !game->bag.secondChoice;
+    game->soundCue = CUE_MOVE;
+  }
+  if(!controls.interact) return false;
+  game->bag.cursorAge = 0;
+  game->bag.movedCursor = false;
+  if(game->bag.mode == BAG_DISCARD) {
+    if(game->bag.secondChoice) {
+      game->bag.mode = BAG_ACTION;
+      return false;
+    }
+    if(!(traits & CARD_PROTECTED) && discard_support_card(cards,slot)) {
+      game->bag.slot = slot ? slot-1 : 0;
+      game->bag.mode = cards->count ? BAG_BROWSE : BAG_CLOSED;
+    }
+  } else if(game->bag.secondChoice) {
+    if(traits & CARD_PROTECTED) game->bag.mode = BAG_PROTECTED;
+    else {
+      game->bag.mode = BAG_DISCARD;
+      game->bag.secondChoice = false;
+    }
+  } else if(traits & CARD_LOCKED) game->soundCue = CUE_DENIED;
+  else return true;
+  return false;
+}
+
 static bool step_bag(FieldGame *game, FieldControls controls) {
   if(game->bag.mode == BAG_POWER)
     return !tick_power_card(&game->battle.encounter,game->bag.hero) || consume_bag_item(game);
@@ -1655,6 +1700,18 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
   if(game->bag.mode == BAG_BUBBLES || game->bag.mode == BAG_SCOUTER) {
     if(controls.interact) game->bag.mode = BAG_BROWSE;
     return true;
+  }
+  bool use = false;
+  if(game->bag.fromMenu) {
+    game->bag.cursorAge++;
+    if(!controls.cards && (game->bag.mode == BAG_ACTION || game->bag.mode == BAG_DISCARD ||
+                           game->bag.mode == BAG_PROTECTED)) {
+      if(game->bag.slot >= cards->count) return false;
+      use = choose_card_action(game,controls,controls.direction != game->bag.held);
+      game->bag.held = controls.direction;
+      if(!use) return true;
+      game->bag.mode = BAG_BROWSE;
+    }
   }
   if(controls.cards || controls.leave) {
     if(!controls.cards && game->bag.mode == BAG_WISH_TARGET) {
@@ -1731,7 +1788,24 @@ static bool step_bag(FieldGame *game, FieldControls controls) {
     return true;
   }
   if(game->bag.mode == BAG_BROWSE) {
-    if(moved) {
+    if(game->bag.fromMenu && !use) {
+      if(controls.interact) {
+        game->bag.mode = BAG_ACTION;
+        game->bag.cursorAge = 0;
+        game->bag.secondChoice = false;
+      } else if(moved) {
+        unsigned before = game->bag.slot;
+        if(direction == FACE_DOWN && game->bag.slot+1 < cards->count) game->bag.slot++;
+        if(direction == FACE_UP && game->bag.slot) game->bag.slot--;
+        if(before != game->bag.slot) {
+          game->bag.cursorAge = 0;
+          game->bag.movedCursor = true;
+          game->soundCue = CUE_MOVE;
+        }
+      }
+      return true;
+    }
+    if(moved && !use) {
       static const unsigned buttons[] = {PAD_DOWN,PAD_UP,PAD_LEFT,PAD_RIGHT};
       game->bag.slot = move_shop_cursor(game->bag.slot, cards->count, 1u<<buttons[direction]);
       return true;
@@ -2129,6 +2203,7 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
     unsigned count = p->step == CONFIRM_SAVE ? 2 : p->step == CHOOSE_SAVE_SLOT ? SAVE_SLOTS :
                      p->step == FIELD_COMMANDS && flying ? 3 : 5;
     p->cursor = (p->cursor+(key->direction == FACE_UP ? count-1 : 1))%count;
+    if(p->step == FIELD_COMMANDS) p->cursorTick = p->age;
     game->soundCue = CUE_MOVE;
   }
   if(!key->interact) return true;
@@ -2138,7 +2213,14 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
     if(action == 4) {
       *p = (BattlePrompt){.step=FIELD_SETTINGS};
     } else if(action == 3) {
+      if(!game->inventory.count) {
+        game->soundCue = CUE_DENIED;
+        return true;
+      }
       close_field_menu(game);
+      game->bag.fromMenu = true;
+      game->bag.movedCursor = false;
+      game->bag.cursorAge = 0;
       game->bag.mode = BAG_BROWSE;
       game->bag.slot = 0;
       game->bag.held = key->direction;
@@ -2426,6 +2508,9 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     unsigned slot = game->bag.slot, hero = game->bag.hero, column = game->bag.enemyColumn;
     Wish wish = game->bag.wish.kind;
     bool ok = step_bag(game, controls);
+    /* Some effects show a result after consuming the final card. */
+    if(game->bag.fromMenu && game->bag.mode == BAG_BROWSE && !game->inventory.count)
+      game->bag.mode = BAG_CLOSED;
     if(controls.interact && !game->soundCue) game->soundCue = CUE_CONFIRM;
     else if(slot != game->bag.slot || hero != game->bag.hero || column != game->bag.enemyColumn ||
             wish != game->bag.wish.kind) game->soundCue = CUE_MOVE;
@@ -2453,6 +2538,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     }
   }
   if(controls.cards && (fighting || !field->animating)) {
+    game->bag.fromMenu = false;
     game->bag.mode = BAG_BROWSE;
     game->bag.held = held;
     game->bag.slot = 0;

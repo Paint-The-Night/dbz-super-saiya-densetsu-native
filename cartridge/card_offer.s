@@ -189,9 +189,87 @@ offerRescueCard:
 ; See give_support_card and discard_support_card in engine/dialogue.c.
 .scope Inventory
 .segment "INVENTORY"
-.org $01c639
+.org $01c5ac
 .a8
 .i16
+; X indexes the selected two-byte card record. Temporarily move the
+; menu cursor to the three usage rows, then restore the list selection.
+markCardUses:
+    lda $0d66
+    pha
+    lda #12
+    sta $0d66
+    lda $0d62
+    pha
+    lda $0101,x
+    and #$80
+    beq @field
+    stz $0d62
+    phx
+    jsl $01ba01
+    plx
+@field:
+    lda $0101,x
+    and #$40
+    beq @other
+    lda #1
+    sta $0d62
+    phx
+    jsl $01ba01
+    plx
+@other:
+    lda $0101,x
+    and #$20
+    beq @restore
+    lda #2
+    sta $0d62
+    jsl $01ba01
+@restore:
+    pla
+    sta $0d62
+    pla
+    sta $0d66
+    rtl
+
+; The page supplies the first slot. Clear the record before compacting
+; and erase both the name and the accent marks on the row above it.
+clearSelectedCard:
+    lda #0
+    xba
+    lda $0d63
+    tax
+    lda $01c50b,x
+    clc
+    adc $0c3f
+    asl
+    tax
+    stz $0100,x
+    stz $0101,x
+    lda #0
+    xba
+    lda $0c3f
+    asl
+    tax
+    rep #$20
+    lda $01bf61,x
+    clc
+    adc #$0108
+    tax
+    sep #$20
+    phx
+    jsl clearCardRow
+    plx
+    rep #$20
+    txa
+    sec
+    sbc #64
+    tax
+    sep #$20
+clearCardRow:
+    lda #17
+    sta $03
+    jsl $01bc0b
+    rtl
 compact:
     ldx #0
 @scan:

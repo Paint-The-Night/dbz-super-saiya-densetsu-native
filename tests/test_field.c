@@ -3372,8 +3372,35 @@ static void test_field_commands(void) {
   CHECK(step_field_game(&game,ok) && !game.fieldMenu);
   CHECK(step_field_game(&game,menu) && !game.saveRequest);
   CHECK(step_field_game(&game,up) && step_field_game(&game,idle) && step_field_game(&game,up));
+  game.inventory.count = 0;
+  CHECK(step_field_game(&game,ok) && game.fieldMenu && game.bag.mode == BAG_CLOSED);
+  game.inventory.count = SUPPORT_CAPACITY;
+  for(unsigned i = 0; i < SUPPORT_CAPACITY; i++)
+    game.inventory.cards[i] = (SupportCard){FULL_HP_CARD,support_attributes[FULL_HP_CARD]};
   CHECK(step_field_game(&game,ok) && !game.fieldMenu && game.bag.mode == BAG_BROWSE);
+  for(unsigned i = 0; i < SUPPORT_TYPES; i++) {
+    game.inventory.cards[0] = (SupportCard){i,support_attributes[i]};
+    CHECK(render_field_game(&game,screen));
+  }
+  CHECK(step_field_game(&game,up) && game.bag.slot == 0);
+  for(unsigned i = 1; i <= SUPPORT_CAPACITY; i++) {
+    CHECK(step_field_game(&game,idle) && step_field_game(&game,down));
+    CHECK(game.bag.slot == (i == SUPPORT_CAPACITY ? i-1 : i) && render_field_game(&game,screen));
+  }
+  CHECK(step_field_game(&game,ok) && game.bag.mode == BAG_ACTION);
+  CHECK(step_field_game(&game,down) && step_field_game(&game,ok) && game.bag.mode == BAG_DISCARD);
+  CHECK(step_field_game(&game,down) && step_field_game(&game,ok) && game.bag.mode == BAG_ACTION);
+  CHECK(game.inventory.count == SUPPORT_CAPACITY && step_field_game(&game,ok));
+  CHECK(game.bag.mode == BAG_DISCARD && step_field_game(&game,ok));
+  CHECK(game.inventory.count == SUPPORT_CAPACITY-1 && game.bag.slot == SUPPORT_CAPACITY-2);
   CHECK(step_field_game(&game,back) && game.bag.mode == BAG_CLOSED);
+  game.inventory.count = 1;
+  game.inventory.cards[0] = (SupportCard){CARD_SCOUTER_A,support_attributes[CARD_SCOUTER_A]};
+  CHECK(step_field_game(&game,menu) && step_field_game(&game,up));
+  CHECK(step_field_game(&game,idle) && step_field_game(&game,up));
+  CHECK(step_field_game(&game,ok) && step_field_game(&game,ok) && game.bag.mode == BAG_ACTION);
+  CHECK(step_field_game(&game,ok) && game.bag.mode == BAG_SCOUTER && !game.inventory.count);
+  CHECK(step_field_game(&game,ok) && game.bag.mode == BAG_CLOSED && render_field_game(&game,screen));
   CHECK(start_field_game(&game) && load_field(&game,&battery,1));
   CHECK(party->heroes[0].type == F_PICCOLO && game.messageSpeed == 3);
   CHECK(step_field_game(&game,menu) && step_field_game(&game,down));
