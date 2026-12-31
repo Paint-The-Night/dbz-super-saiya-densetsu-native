@@ -61,6 +61,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:F86F–FA12 | 00786F–007A12 | 420 | Title shine pointers and 27 poses |
 | $00:FA13–FA62 | 007A13–007A62 | 80 | Ten Dragon Ball pointers and poses |
 | $00:FA73–FAB6 | 007A73–007AB6 | 68 | Chase projectile pointers and poses |
+| $00:FCE7–FFBF | 007CE7–007FBF | 729 | $FF padding |
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:8000–839F | 008000–00839F | 928 | player.s, movement, altitude changes, poses, boost and shadow |
 | $01:83A0–83CC | 0083A0–0083CC | 45 | Camera flags, player poses, boost effects and flight directions |
@@ -266,6 +267,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:EAAC–ED16 | 016AAC–016D16 | 619 | Outdoor character lists, records and visibility flags |
 | $02:ED17–EE7D | 016D17–016E7D | 359 | Occupant pointers and first room lists |
 | $02:EE80–EF4D | 016E80–016F4D | 206 | Remaining room lists, records and visibility flags |
+| $02:F464–FFFF | 017464–017FFF | 2,972 | $FF padding |
 | $03:850E–851A | 01850E–01851A | 13 | Experience level caps |
 | $03:8683–86EA | 018683–0186EA | 104 | reactions.s, apply Goku’s final form and reset Kaioken |
 | $03:8752–884A | 018752–01884A | 249 | techniques.s, menu rows, Ki checks, move parameters and family lookup |
@@ -339,6 +341,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:FB07–FB41 | 01FB07–01FB41 | 59 | room_entry.s, check for Vegeta and Zarbon when returning to Namek |
 | $03:FD64–FE0D | 01FD64–01FE0D | 170 | ginyu.s, restore the party for the ship rematch |
 | $03:FE0E–FE29 | 01FE0E–01FE29 | 28 | field_events.s, suspend the current event |
+| $03:FE2A–FFFF | 01FE2A–01FFFF | 470 | $FF padding |
 | $04:81FE–827D | 0201FE–02027D | 128 | Flight arc samples used by the closing scene |
 | $04:844A–8673 | 02044A–020673 | 554 | sound.s, bank switching, command and effect queues, SPC700 upload |
 | $04:8A8F–8ABB | 020A8F–020ABB | 45 | Follow-up turn angles |
@@ -457,8 +460,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $06:FA2D–FABA | 037A2D–037ABA | 142 | Exit pointers and lists |
 | $06:FADB–FBBC | 037ADB–037BBC | 226 | Exit lists |
 | $06:FBBF–FD5E | 037BBF–037D5E | 416 | Exit lists and 32 story starts |
+| $06:FD5F–FFFF | 037D5F–037FFF | 673 | $FF padding |
 | $07:8000–8F15 | 038000–038F15 | 3,862 | 368 field scripts, pointers and special text origins |
 | $07:8F16–D79D | 038F16–03D79D | 18,568 | Message directories and 490 texts |
+| $07:ED63–FFFF | 03ED63–03FFFF | 4,765 | $FF padding |
 | $08:8000–8D17 | 040000–040D17 | 3,352 | 384 compressed text and interface tiles |
 | $08:8D4C–BF1E | 040D4C–043F1E | 12,755 | 432 compressed Earth tiles |
 | $08:BF20–CB6F | 043F20–044B6F | 3,152 | 217 compressed room tiles |
@@ -504,6 +509,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0A:E400–ECE8 | 056400–056CE8 | 2,281 | Japanese subtitle and blank tile |
 | $0A:F0A0–F602 | 0570A0–057602 | 1,379 | Fifteen compressed credit pages |
 | $0A:F610–F88A | 057610–05788A | 635 | 31 Dodoria and party tiles |
+| $0A:F88B–FFFF | 05788B–057FFF | 1,909 | $FF padding |
 | $0B:8000–FFFF | 058000–05FFFF | 32,768 | 64 outdoor pages |
 | $0C:8000–C3FF | 060000–0643FF | 17,408 | 21 outdoor and 13 indoor pages |
 | $0C:C600–C9FF | 064600–0649FF | 1,024 | Two indoor pages |
@@ -514,10 +520,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0C:F233–F821 | 067233–067821 | 1,519 | Gravity room, 114 compressed tiles |
 | $0C:F822–FA62 | 067822–067A62 | 577 | Gravity room layout |
 | $0C:FA80–FAFF | 067A80–067AFF | 128 | Gravity room palette and empty rows |
+| $0C:FB00–FFFF | 067B00–067FFF | 1,280 | $FF padding |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:8269–829D | 068269–06829D | 53 | Action rates for 105 fighter records |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
+| $0D:FFAF–FFFF | 06FFAF–06FFFF | 81 | $FF padding |
 | $0E:8000–867B | 070000–07067B | 1,660 | 157 two-bit tiles for the travelling Kamehameha |
 | $0E:91F0–997C | 0711F0–07197C | 1,933 | 238 two-bit explosion tiles |
 | $0E:997D–A1EF | 07197D–0721EF | 2,163 | 187 two-bit Ki training aura tiles |
@@ -528,11 +536,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0E:D7B5–DDC5 | 0757B5–075DC5 | 1,553 | 136 cliff base tiles |
 | $0E:DDC6–E4F1 | 075DC6–0764F1 | 1,836 | 188 rock and fragment tiles |
 | $0E:E4F2–EE44 | 0764F2–076E44 | 2,387 | 246 two-bit technique tiles including the Kamehameha beam |
+| $0E:FBB6–FFFF | 077BB6–077FFF | 1,098 | $FF padding |
 | $0F:8000–9F51 | 078000–079F51 | 8,018 | Field sheets 0–5 |
 | $0F:9F59–A22C | 079F59–07A22C | 724 | Field sheets 6–7 |
 | $0F:A241–B5C1 | 07A241–07B5C1 | 4,993 | Field sheets 8–17 |
 | $0F:B5D5–C8C9 | 07B5D5–07C8C9 | 4,853 | Field sheets 18–28 |
 | $0F:C8CF–D72E | 07C8CF–07D72E | 3,680 | Field sheets 29–37 |
+| $0F:F9C6–FFFF | 07F9C6–07FFFF | 1,594 | $FF padding |
 | $10:82BD–83BC | 0802BD–0803BC | 256 | Four follow-up speed-line gradients and their dim phases |
 | $10:83BD–843C | 0803BD–08043C | 128 | Red, violet, green and blue radial palette cycles |
 | $10:87BD–87DC | 0807BD–0807DC | 32 | Dust cloud palettes |
@@ -555,9 +565,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $10:9A39–9A90 | 081A39–081A90 | 88 | Small energy ball rows |
 | $10:9A91–9B68 | 081A91–081B68 | 216 | Large energy ball rows |
 | $10:9B69–9CF6 | 081B69–081CF6 | 398 | Explosion rays layout |
+| $10:FD4D–FFFF | 087D4D–087FFF | 691 | $FF padding |
+| $11:8000–BFFF | 088000–08BFFF | 16,384 | $FF padding |
 | $11:C000–CC44 | 08C000–08CC44 | 3,141 | 256 shoreline tiles |
 | $11:CC45–D690 | 08CC45–08D690 | 2,636 | 243 sky tiles |
 | $11:D691–DB47 | 08D691–08DB47 | 1,207 | 115 tiles for King Kai’s house and lawn |
+| $11:DB48–E3FF | 08DB48–08E3FF | 2,232 | $FF padding |
 | $11:E400–E43F | 08E400–08E43F | 64 | Shoreline colors |
 | $11:E440–E47F | 08E440–08E47F | 64 | Namek island colors |
 | $11:E480–E4BF | 08E480–08E4BF | 64 | King Kai’s lawn colors |
@@ -569,6 +582,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $11:EA00–FFFF | 08EA00–08FFFF | 5,632 | Field palette schemes 0–21 |
 | $12:8000–FCF7 | 090000–097CF7 | 31,983 | 24 flight drawings, excluding nine alignment bytes |
 | $12:FCF8–FF79 | 097CF8–097F79 | 642 | Flight palettes 0–20 |
+| $12:FF7A–FFFF | 097F7A–097FFF | 134 | $FF padding |
 | $13:8000–A0D3 | 098000–09A0D3 | 8,404 | Three impact sheets with 360 tiles |
 | $13:A0D4–A3C1 | 09A0D4–09A3C1 | 750 | Flight palettes 21–44, including the shared final color |
 | $13:A3C2–A45D | 09A3C2–09A45D | 156 | Five impact palettes after the shared word |
@@ -580,9 +594,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:E5A2–E7BC | 09E5A2–09E7BC | 539 | 27 star tiles |
 | $13:E92A–E9C8 | 09E92A–09E9C8 | 159 | Snake Way and cloud tiles |
 | $13:E9C9–EA48 | 09E9C9–09EA48 | 128 | Snake Way palettes |
+| $13:ED87–FFFF | 09ED87–09FFFF | 4,729 | $FF padding |
+| $14:FFD1–FFFF | 0A7FD1–0A7FFF | 47 | $FF padding |
 | $15:8060–8125 | 0A8060–0A8125 | 198 | 33 pairs of pointers to fighter sheets and layouts |
+| $15:FFA9–FFFF | 0AFFA9–0AFFFF | 87 | $FF padding |
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
 | $16:872A–FF46 | 0B072A–0B7F46 | 30,749 | 34 portrait pairs |
+| $16:FF47–FFFF | 0B7F47–0B7FFF | 185 | $FF padding |
 | $17:86AC–87FA | 0B86AC–0B87FA | 335 | Follow-up speed lines, 22 rows of sky tiles |
 | $17:87FB–8AE9 | 0B87FB–0B8AE9 | 751 | Radial background layout |
 | $17:9033–91D3 | 0B9033–0B91D3 | 417 | Diagonal speed-line layout, 22 rows |
@@ -606,6 +624,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1A:F35F–F376 | 0D735F–0D7376 | 24 | Dragon Radar, visible radius by row |
 | $1A:F37E–F5C5 | 0D737E–0D75C5 | 584 | radar.s, blink, sprite placement, site selection and inventory check |
 | $1A:F5C6–F8B9 | 0D75C6–0D78B9 | 756 | Dragon Radar, location lists, map indices, layouts and palettes |
+| $1A:FBB8–FFFF | 0D7BB8–0D7FFF | 1,096 | $FF padding |
 | $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |
 | $1C:806C–8135 | 0E006C–0E0135 | 202 | reactions.s, multiply 24-bit power by a 16-bit factor |
 | $1C:8136–8190 | 0E0136–0E0190 | 91 | reactions.s, divide two 40-bit numbers |
@@ -635,8 +654,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:9568–95A7 | 0E9568–0E95A7 | 64 | Attack patterns by level and rank |
 | $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |
 | $1D:95CD–95EC | 0E95CD–0E95EC | 32 | Effect colors by fighter sheet |
+| $1D:FC8B–FFFF | 0EFC8B–0EFFFF | 885 | $FF padding |
 | $1E:BC2F–BCF1 | 0F3C2F–0F3CF1 | 195 | build.c and melee.c, Super Saiyan dialogue, staging, sound and portrait cuts |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
+| $1E:FF68–FFFF | 0F7F68–0F7FFF | 152 | $FF padding |
 | Multiple banks | offset_addresses.inc | 1,584 | 792 pointers to pose layouts |
 | Multiple banks | offset_addresses.inc | 30,574 | 616 lists of relative tile positions |
 | Multiple banks | sprite_addresses.inc | 1,888 | 59 fighter palettes |

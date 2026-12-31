@@ -206,8 +206,19 @@ static int by_offset(const void *left, const void *right) {
 
 static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *linked) {
   PlayerDeck deck = standard_player_deck();
-  uint8_t bankTail[0x10000-0xfeb1];
-  memset(bankTail,0xff,sizeof bankTail);
+  /* Only explicitly identified padding is synthesized. Other gaps
+   * still come from the local image, even when they contain $FF. */
+  static uint8_t fill[0x4000];
+  memset(fill,0xff,sizeof fill);
+  static const struct { size_t start, end; } padding[] = {
+    {0x07ce7,0x07fc0}, {0x0feb1,0x10000}, {0x17464,0x18000}, {0x1fe2a,0x20000},
+    {0x37d5f,0x38000}, {0x3ed63,0x40000}, {0x5788b,0x58000}, {0x67b00,0x68000},
+    {0x6ffaf,0x70000}, {0x77bb6,0x78000}, {0x7f9c6,0x80000}, {0x87d4d,0x88000},
+    {0x88000,0x8c000}, {0x8db48,0x8e400}, {0x97f7a,0x98000}, {0x9ed87,0xa0000},
+    {0xa7fd1,0xa8000}, {0xaffa9,0xb0000}, {0xb7f47,0xb8000}, {0xd7bb8,0xd8000},
+    {0xefc8b,0xf0000}, {0xf7f68,0xf8000},
+  };
+  enum { FILL_COUNT = sizeof padding / sizeof *padding };
   ProfileTables profiles;
   if(!pack_profiles(&profiles)) {
     fprintf(stderr, "Invalid fighter profile or placement\n");
@@ -542,7 +553,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xfca7, sizeof profiles.sizes, profiles.sizes},
     {0xfd10, sizeof profiles.widths, profiles.widths},
     {0xfd79, sizeof profiles.anchors, profiles.anchors},
-    {0xfe4b, 0x66, NULL}, {0xfeb1, sizeof bankTail, bankTail},
+    {0xfe4b, 0x66, NULL},
     {0x12a94, sizeof profiles.shadowSprites, profiles.shadowSprites},
     {0x12b20, sizeof profiles.shadowRows, profiles.shadowRows},
     {HERO_NAMES, sizeof tables.heroes, tables.heroes},
@@ -729,7 +740,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xf3cd8, sizeof transformed, transformed}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
-  Section sections[FIXED_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS + MENU_SECTIONS];
+  Section sections[FIXED_COUNT + FILL_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS + MENU_SECTIONS];
   memcpy(sections, fixed, sizeof fixed);
   size_t artCount = pack_sprite_sections(sections+FIXED_COUNT);
   if(!artCount) {
@@ -819,6 +830,13 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     return 0;
   }
   artCount += MENU_SECTIONS;
+  size_t filled = 0;
+  for(unsigned i = 0; i < FILL_COUNT; i++) {
+    size_t length = padding[i].end-padding[i].start;
+    if(!length || length > sizeof fill) return 0;
+    sections[FIXED_COUNT+artCount++] = (Section){padding[i].start,length,fill};
+    filled += length;
+  }
   qsort(sections, FIXED_COUNT+artCount, sizeof *sections, by_offset);
   size_t cursor = 0, assembled = 0, generated = 0;
   for(unsigned i = 0; i < FIXED_COUNT+artCount; i++) {
@@ -881,7 +899,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   }
   printf("Partial rebuild of %zu bytes\n", size);
   printf("  %zu assembled code, 60 header and vectors, 4 checksum, %zu C tables, graphics and sound, %zu bank fill\n",
-         assembled-64, generated-sizeof bankTail, sizeof bankTail);
+         assembled-64, generated-filled, filled);
   printf("  %zu reconstructed, %zu copied from Rev 1\n",
          assembled+generated, size-assembled-generated);
   printf("Verified byte for byte, SHA-256 %s\n", hash);
