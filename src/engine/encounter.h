@@ -137,6 +137,7 @@ typedef struct {
   unsigned diveAccuracyWaits; /* From action selection to the hit check after Shōgekiha. */
   unsigned diveWaits; /* Extra wait iterations before testing a heavy dive follow-up. */
   bool lessonCardSlide; /* Manual selection finishes the hand animation before initiative. */
+  unsigned lessonOpening; /* Previous travelling jump on the manual route. */
   unsigned lessonActionWaits; /* From targeting to Goku's animation choice. */
   bool blockReactions;
   uint8_t frame;

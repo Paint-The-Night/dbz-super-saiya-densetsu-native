@@ -136,6 +136,14 @@ typedef struct {
   uint32_t power[ALLY_SLOTS];
 } StartingHealth;
 
+/* These are the four lower-HP exchanges traced through the next deal.
+ * On the climb route gravity misses, so Goku lands on his feet. */
+static bool travelling_reply(unsigned opening, const TurnResult *turn) {
+  if(opening < 0x74 || opening > 0x7a || (opening & 1)) return false;
+  if(turn->basicAction != (opening == 0x7a ? 0x7b : 0x79)) return false;
+  return opening == 0x74 ? !turn->score : turn->score && turn->damage.grade == 2;
+}
+
 static void queue_gravity_strike(FieldGame *game, const StartingHealth *health) {
   FieldBattle *b = &game->battle;
   const Encounter *battle = &b->encounter;
@@ -144,15 +152,17 @@ static void queue_gravity_strike(FieldGame *game, const StartingHealth *health) 
   bool pressed = b->last.actor.side == ENEMY_TURN;
   /* Goku jumps first, then gravity pushes him back down. Other grades
    * and finishing blows still use the short result display. */
-  if(pressed && b->last.basicAction != 0x71) return;
+  unsigned first = b->melee.openingAction;
+  bool reply = pressed && travelling_reply(first,&b->last);
+  if(pressed && !reply && b->last.basicAction != 0x71) return;
   if(game->event.cursor.event != 67 || battle->phase != TAKING_TURNS ||
-     hero->type != F_GOKU || !b->last.score || b->last.damage.grade != (pressed ? 2 : 3) ||
+     hero->type != F_GOKU || (!reply && (!b->last.score || b->last.damage.grade != (pressed ? 2 : 3))) ||
      (pressed ? battle->round.allies[0].state != ALREADY_ACTED
               : battle->round.enemies[0].state != READY_TO_ACT)) return;
   if(!load_chase_tiles(&game->pursuit.tiles) || !load_landing_tiles(&b->landing)) return;
   b->melee = (MeleeScene){
     .hero=hero->type, .enemy=gravity->type, .enemyAttacks=pressed, .highJump=b->melee.highJump,
-    .trainingAction=b->last.basicAction, .grade=b->last.damage.grade,
+    .trainingAction=b->last.basicAction, .openingAction=first, .grade=b->last.score ? b->last.damage.grade : 0,
     .heroCard=battle->round.allies[0].card, .enemyCard=gravity->card,
     .hp=health->allies[0], .ki=hero->ki, .power=hero->power,
     .enemyHp=health->opponents[0], .enemyMaxHp=gravity->maxHp
@@ -351,6 +361,10 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
     input.surface = 0;
     /* Auto-play enters immediately and keeps its shorter timing path. */
     input.lessonCardSlide = start != AUTO_GRAVITY_CARD;
+    if(b->encounter.round.allies[0].state == ALREADY_ACTED &&
+       b->encounter.round.enemies[0].state == READY_TO_ACT)
+      input.lessonOpening = b->melee.openingAction;
+    else if(b->encounter.round.allies[0].state != ALREADY_ACTED) b->melee.openingAction = 0;
     input.lessonActionWaits = game->event.lesson.shortWait ? 220 : 221;
   } else {
     input.effect = next_random(&b->rng.second);
@@ -380,6 +394,7 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
     if(hit && game->event.lesson.shortWait) waits = goku ? 9837 : 11550;
     else if(hit) waits = goku ? 10603 : 11548;
     if(input.lessonCardSlide && hit && goku && b->last.basicAction >= 0x74 && b->last.damage.grade == 3) {
+      b->melee.openingAction = b->last.basicAction;
       /* Waits through the four travelling finishes, in action order. */
       static const unsigned finishWaits[] = {15564,10565,13348,17792};
       waits = finishWaits[(b->last.basicAction-0x74)/2];
@@ -389,6 +404,11 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
         next_random(&b->rng.first);
         next_random(&b->rng.second);
       }
+    }
+    if(travelling_reply(input.lessonOpening,&b->last)) {
+      static const unsigned replyWaits[] = {13590,14747,14746,19276};
+      waits = replyWaits[(input.lessonOpening-0x74)/2];
+      if(input.lessonOpening == 0x76) next_random(&b->rng.second);
     }
     advance_waits(&b->rng,waits);
   }
@@ -836,8 +856,9 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       }
       if(battle->group == 26) {
         /* The return to the hill finishes the interrupted wait. */
-        next_random(&b->rng.second);
-        next_random(&b->rng.second);
+        unsigned opening = b->melee.enemyAttacks ? b->melee.openingAction : 0;
+        unsigned repeats = opening == 0x7a ? 0 : opening == 0x74 || opening == 0x76 ? 1 : 2;
+        while(repeats--) next_random(&b->rng.second);
       }
       bool emptyLesson = battle->group == 26 && !battle->hand.count;
       unsigned waits = emptyLesson ? 10832 : 0;

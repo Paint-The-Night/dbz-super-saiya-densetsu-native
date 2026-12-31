@@ -2192,9 +2192,24 @@ three and four and reverses both axes every four motion updates.
 | 18 | $78 | Run offscreen and spin down from above | 371 |
 | 18 | $7A | Jump across the lawn, double back and launch again | 423 |
 
-The tests also compare damage, the accuracy sample and both random
-streams at the next initiative call. Auto-play skips the card slide
-and retains its previous timing estimates.
+Gravity chooses its reply using the HP remaining after Goku hits.
+At 16 or 9 HP both possible replies start with a run across the
+lawn. A miss lets Goku land on his feet. A hit leaves him trembling
+upside down after the spin, or on the ground after a second jump.
+
+| Goku’s opening | Gravity’s reply | Goku HP lost | Reply frames |
+| --- | --- | ---: | ---: |
+| $74 | $79 miss | 0 | 421 |
+| $76 | $79 hit | 5 | 443 |
+| $78 | $79 hit | 5 | 442 |
+| $7A | $7B hit | 5 | 507 |
+
+These four replies add 1,813 frames, including 37 frames of blank
+screen per reply while the hill loads. The tests compare the first
+frame back at the menu, both accuracy samples, damage, HP and both
+random streams. Skipping both animations must produce the same
+streams and the cartridge’s next opposing card. Auto-play skips
+the card slide and retains its previous timing estimates.
 
 A separate CPU test compares $05:899C across 4,096 cases covering
 both attackers, both attack ranks from one through eight, all sixteen
@@ -2209,9 +2224,9 @@ with Goku at level nine. A separate trace with HP reduced to one
 showed six HP after defeat. Event 67 preserves the win count on a
 loss or timeout. The portable game uses the standard strike and
 initiative rules. The animated exchange covers Goku acting first
-with a grade-three hit. Gravity’s grade-two reply has full playback
-for action $71. Other replies, grades, misses, reversed initiative and finishing blows still
-use the short result display. Menu polling and animation waits vary
+with a grade-three hit, followed by gravity’s grade-two $71 hit or
+one of the four replies above. Other outcomes, reversed initiative
+and finishing blows still use the short result display. Menu polling and animation waits vary
 with input timing.
 The estimates above do not reproduce every random stream history.
 The story tests replay a winning hand, random seeds and a 24-frame

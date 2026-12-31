@@ -888,6 +888,31 @@ static void compare_travelling_jumps(Snes *snes, const FieldGame *start, bool hi
     RandomStreams expected = next[(action-0x74)/2];
     CHECK(battle->rng.first == expected.first && battle->rng.second == expected.second);
     CHECK(battle->encounter.enemies.slots[0].hp == snes->ram[0xe03]);
+    static const unsigned lengths[] = {421,443,442,507};
+    unsigned length = lengths[(action-0x74)/2];
+    static FieldGame skipped;
+    skipped = game;
+    FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+    CHECK(step_field_game(&skipped,confirm) && skipped.battle.gravityFrames == length);
+    CHECK(step_field_game(&skipped,confirm) && skipped.battle.prompt.step == BATTLE_OPTIONS);
+    for(unsigned tick = 0; tick <= length; tick++) {
+      snes_runFrame(snes);
+      int16_t samples[1068];
+      snes_setSamples(snes,samples,533);
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+      if(tick == length-9) check_lesson_deal(&skipped.battle,&skipped.battle.encounter.enemies,snes->ram);
+      CHECK(battle->gravityFrames == length-tick);
+      CHECK(render_field_game(&game,screen));
+      compare_screen(snes,screen,tick);
+      if(tick == 119) {
+        CHECK(battle->last.basicAction == snes->ram[0xb7]);
+        CHECK(battle->last.actionRoll == lesson_streams(snes->ram).first);
+        CHECK(battle->last.score == snes->ram[0x14cc]);
+        CHECK(battle->last.damage.damage == snes->ram[0x14cf]);
+      }
+    }
+    CHECK(battle->encounter.heroes[0].hp == snes->ram[0xb03]);
+    CHECK(battle->rng.first == skipped.battle.rng.first && battle->rng.second == skipped.battle.rng.second);
     CHECK(snes_loadState(snes,state,size));
   }
   free(state);

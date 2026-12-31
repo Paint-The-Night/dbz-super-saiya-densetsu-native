@@ -3306,10 +3306,14 @@ static int stride_distance(unsigned ticks) {
   return (int)(ticks/17*8+(foot == 16 ? 7 : foot/2));
 }
 
-static void draw_bubbles(uint8_t screen[][256][3], unsigned age, bool high, unsigned running) {
+static unsigned bubbles_pause(bool high) {
+  return high ? 497 : 540;
+}
+
+static void draw_bubbles(uint8_t screen[][256][3], unsigned age, bool high, unsigned running, bool tailHeld) {
   /* Tail behind the body. At the far side Bubbles turns around
    * with two short hops before heading back to the left. */
-  unsigned pause = high ? 497 : 540;
+  unsigned pause = bubbles_pause(high);
   bool back = age >= (high ? 573 : 537);
   bool hopping = age >= pause && age < pause+68;
   bool hop = hopping && (age-pause)/17%2 == 0;
@@ -3327,7 +3331,12 @@ static void draw_bubbles(uint8_t screen[][256][3], unsigned age, bool high, unsi
     if(age < pause+68) x = 180;
     mirror = age >= pause+68 && !(step/17%2);
   }
-  unsigned tail = still || (!hop && mirror != back) ? 16 : 14;
+  if(back && x == 51) {
+    /* The next stride turns right, keeping the body centered. */
+    back = mirror = false;
+    x += 16;
+  }
+  unsigned tail = tailHeld ? 14 : still || (!hop && mirror != back) ? 16 : 14;
   int top = hop ? 45 : 49;
   bubbles_tile(screen,tail,x,top+12,back);
   bubbles_tile(screen,tail+1,x+(back ? -8 : 8),top+12,back);
@@ -3413,6 +3422,36 @@ static bool gravity_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
   return paint_pose(screen,fighter,actor.pose,x,y,false,false,false,15);
 }
 
+typedef struct {
+  unsigned result, hideActor, text, pause, clear, frames;
+  /* The reply inherits Bubbles' position and foot from the opening.
+   * pauseAt counts running ticks to the first hop, excluding uploads. */
+  unsigned pauseAt, intro, introPause;
+} JumpTiming;
+
+static const JumpTiming travellingJumps[] = {
+  {275,300,307,2,387,398,0,0,0}, {197,199,206,9,286,296,0,0,0},
+  {272,273,280,3,360,371,0,0,0}, {306,326,333,5,413,423,0,0,0}
+};
+
+static const JumpTiming *jump_timing(const MeleeScene *scene) {
+  unsigned action = scene->trainingAction;
+  if(scene->enemyAttacks) {
+    static const JumpTiming replies[] = {
+      {281,282,290,13,374,421,102,30,3},
+      {282,304,312,16,395,443,229,31,10},
+      {281,303,311,10,395,442,137,30,4},
+      {367,368,375,7,459,507,105,30,6}
+    };
+    unsigned first = scene->openingAction;
+    if(first < 0x74 || first > 0x7a || (first & 1)) return NULL;
+    if(action != (first == 0x7a ? 0x7b : 0x79)) return NULL;
+    return &replies[(first-0x74)/2];
+  }
+  if(action < 0x74 || action > 0x7a || (action & 1)) return NULL;
+  return &travellingJumps[(action-0x74)/2];
+}
+
 /* The four travelling jumps start at the left edge of the lawn. Sprite
  * uploads stall one actor while the other changes pose. The renderer
  * sees the new coordinates two frames later, after the transfer. */
@@ -3426,7 +3465,11 @@ static bool travelling_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
   unsigned uploads = 0;
   bool loading = false;
   unsigned start = scene->highJump ? 1 : 43;
-  for(unsigned frame = 114; frame+1 <= tick; frame++) {
+  const JumpTiming *timing = jump_timing(scene);
+  bool reply = scene->enemyAttacks;
+  unsigned first = !reply ? 114 : scene->trainingAction == 0x7b ? 123 : 124;
+  if(reply) start = timing->pauseAt%17 + 4;
+  for(unsigned frame = first; frame+1 <= tick; frame++) {
     if(loading) {
       loading = false;
       continue;
@@ -3439,11 +3482,25 @@ static bool travelling_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
       actor.pose = phase%4 < 2 ? 3 : 4;
       actor.mirror = actor.upsideDown = phase%8 < 4;
     }
-    loading = actor.pose != visible.pose || actor.spin;
+    loading = actor.pose != visible.pose || actor.spin || visible.spin;
     if(loading && frame+2 <= tick) uploads++;
   }
   unsigned time = tick < 115 ? 0 : tick-start-uploads;
-  draw_bubbles(screen,tick,scene->highJump,time);
+  unsigned age = tick;
+  if(reply) {
+    /* Four transfers prepare the starting pose. On two routes the
+     * first one coincides with Bubbles changing feet. */
+    unsigned clock = tick-uploads;
+    if(tick >= first-3) clock -= tick < first ? tick-(first-4) : 4;
+    if((scene->openingAction == 0x76 || scene->openingAction == 0x78) &&
+       tick >= 120 && tick < 123) clock--;
+
+    /* Bubbles reaches the turn after 28 strides of 17 ticks each. */
+    age = clock+bubbles_pause(scene->highJump)-timing->pauseAt;
+    time = clock+28*17-timing->pauseAt;
+  }
+  bool tailHeld = reply && scene->openingAction == 0x78 && tick >= 123 && age < bubbles_pause(scene->highJump);
+  draw_bubbles(screen,age,scene->highJump,time,tailHeld);
   int x = visible.x256/256, y = visible.y256/256;
   unsigned height = y < 112 ? (112-y)/8 : 0;
   ground_shadow(screen,tiles,scene->hero,false,false,x,height);
@@ -3451,21 +3508,6 @@ static bool travelling_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
   y += pose == 6 || pose == 8 ? -1 : pose == 7 || pose == 10 || pose == 17 ? 3 : 1;
   return paint_pose(screen,scene->hero,pose,x-(visible.mirror ? 8 : 0),
                     y-(visible.upsideDown ? 8 : 0),visible.mirror,visible.upsideDown,false,15);
-}
-
-typedef struct {
-  unsigned result, hideHero, text, pause, clear, frames;
-} JumpTiming;
-
-static const JumpTiming travellingJumps[] = {
-  {275,300,307,2,387,398}, {197,199,206,9,286,296},
-  {272,273,280,3,360,371}, {306,326,333,5,413,423}
-};
-
-static const JumpTiming *jump_timing(const MeleeScene *scene) {
-  unsigned action = scene->trainingAction;
-  if(scene->enemyAttacks || action < 0x74 || action > 0x7a || (action & 1)) return NULL;
-  return &travellingJumps[(action-0x74)/2];
 }
 
 unsigned gravity_strike_frames(const MeleeScene *scene) {
@@ -3481,7 +3523,7 @@ bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, cons
   bool high = s->highJump && !pressed;
   const JumpTiming *timing = jump_timing(s);
   unsigned enter = pressed ? 22 : 10;
-  if(pressed && tick >= 326) {
+  if(pressed && tick >= (timing ? timing->frames-37 : 326)) {
     memset(screen,0,240*256*3);
     return true;
   }
@@ -3494,21 +3536,28 @@ bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, cons
       if(!travelling_jump(screen,tiles,s,tick)) return false;
     } else {
       unsigned jump = s->highJump ? GRAVITY_HIGH_FRAMES : GRAVITY_JUMP_FRAMES;
-      draw_bubbles(screen,tick+(pressed ? jump : 0),s->highJump,0);
+      draw_bubbles(screen,tick+(pressed ? jump : 0),s->highJump,0,false);
       if(!gravity_jump(screen,tiles,s->hero,tick,pressed,s->highJump)) return false;
     }
   }
   unsigned cards = pressed ? 125 : 115, result = pressed ? 180 : high ? 170 : 197;
-  if(timing) result = timing->result;
+  if(timing) {
+    result = timing->result;
+    if(pressed && s->trainingAction == 0x7b) cards--;
+  }
   if(tick >= cards && tick < result) return status_panel(screen,font,s);
   if(timing && tick >= result) {
     unsigned age = tick < timing->text ? 0 : tick-timing->text;
     if(age >= timing->pause) age -= age == timing->pause+1 ? 2 : 1;
-    unsigned line = tick >= timing->text && tick < timing->clear ? 171 : 0;
-    return gravity_panel(screen,font,s->hero,line,age,tick < timing->hideHero,true);
+    unsigned line = pressed ? (s->grade ? 170 : 172) : 171;
+    unsigned firstGlyph = timing->text + (pressed && s->openingAction == 0x76);
+    if(tick < firstGlyph || tick >= timing->clear) line = 0;
+    bool show = tick < timing->hideActor;
+    return gravity_panel(screen,font,s->hero,line,age,pressed || show,!pressed || show);
   }
   unsigned start = enter+9, line = pressed ? 165 : 164;
   bool hero = tick > enter, planet = hero || (pressed && !tick);
+  if(pressed && timing) start = timing->intro;
   if(high) start++;
   if(tick >= result) {
     start = pressed ? 232 : high ? 196 : 206;
@@ -3522,8 +3571,11 @@ bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, cons
   unsigned age = tick >= start ? tick-start : 0;
   unsigned pause = tick < result ? (pressed ? 14 : 2) : (pressed ? 11 : 13);
   if(pressed && s->highJump) pause++;
+  if(pressed && timing) pause = timing->introPause;
   if(high) pause = 10;
   if((!high || line == 164) && age >= pause) age -= age == pause+1 ? 2 : 1;
+  if(pressed && timing && start == 30 && tick >= start+17+pause && tick < 55)
+    age -= tick == start+18+pause ? 2 : 1;
   if(!high && line == 164 && age >= 18) age -= age == 19 ? 2 : 1;
   return gravity_panel(screen,font,s->hero,tick >= start ? line : 0,age,hero,planet);
 }
