@@ -298,6 +298,15 @@ static void test_field_training(void) {
     CHECK(heroes[0].type == 0 && heroes[1].type == 1 && game.training.sessionsLeft == 9+low);
     CHECK(heroes[1].maxKi == maximum+(low || miss ? 0 : 5));
     CHECK(heroes[1].ki == current-(low ? 0 : miss ? maximum/10 : maximum/2));
+    CHECK(game.returnFromTraining && game.field.player.position.y == 168);
+    FieldControls up = {.direction=FACE_UP};
+    for(unsigned i = 2; i <= 182; i++) {
+      CHECK(step_field_game(&game,i == 50 ? cancel : up));
+      CHECK(game.building == 8 && game.returnFromTraining);
+      CHECK(game.field.player.position.y == 168);
+    }
+    CHECK(step_field_game(&game,up) && !game.returnFromTraining);
+    CHECK(game.field.player.position.y == 167);
   }
 
   /* Earth trainer, Rev 1. Compare the playfield above the text box

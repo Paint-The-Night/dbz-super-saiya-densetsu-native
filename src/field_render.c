@@ -2069,7 +2069,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     return false;
   if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
                          animationTick)) return false;
-  if(cruising || game->returnFromSave || game->mapCycle) {
+  if(cruising || game->returnFromSave || game->returnFromTraining || game->mapCycle) {
     /* Object Y denotes the line before the first row of sprite pixels. */
     for(unsigned i = 0; i < frame.count; i++) frame.sprites[i].y++;
     memset(screen[0],0,sizeof screen[0]);

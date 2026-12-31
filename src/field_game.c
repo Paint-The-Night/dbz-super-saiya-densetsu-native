@@ -576,7 +576,7 @@ static void set_training_message(ConversationView *talk, unsigned line, unsigned
   talk->kiClear = 0;
 }
 
-bool start_field_ki_training(FieldGame *game, unsigned slot) {
+static bool start_field_ki_training(FieldGame *game, unsigned slot) {
   ConversationView *talk = &game->talk;
   if(!begin_ki_training(&game->battle.party,slot) ||
      !start_ki_exercise(&talk->exercise,&game->training)) return false;
@@ -589,6 +589,19 @@ bool start_field_ki_training(FieldGame *game, unsigned slot) {
   set_training_message(talk,talk->exercise.stage == KI_TOO_LOW ? 197 : 209,0,32);
   return load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&game->battle.landing) &&
          load_cliff_tiles(&game->battle.landing.cliff);
+}
+
+/* Event 79 reloads the building at its normal entrance.
+ * The field palette is restored before the mosaic. */
+static bool return_from_ki_training(FieldGame *game) {
+  Arrival room;
+  if(!building_arrival(&room,game->building,FACE_DOWN,false) ||
+     !arrive(game,room,game->building)) return false;
+  for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
+  game->returnFromTraining = true;
+  game->returnFrame = MAP_RELOAD_FRAMES+1-KI_ROOM_BLACK;
+  game->tick = 31; /* The first visible frame begins a new walker cycle. */
+  return true;
 }
 
 static bool step_field_event(FieldGame *game) {
@@ -903,7 +916,7 @@ static bool step_field_event(FieldGame *game) {
         game->training.trainingAccess = 0;
       }
       event->active = false;
-      return true;
+      return currentEvent != 79 || return_from_ki_training(game);
     case STORY_SET_RETURN_VIEW:
       return apply_story_view(&game->training, cue);
     case STORY_CENTER_RETURN_VIEW:
@@ -2389,22 +2402,23 @@ static bool step_pursuit(FieldGame *game, FieldControls controls) {
 static bool step_map_return(FieldGame *game, FieldControls controls) {
   unsigned elapsed = game->returnFrame;
   PlayerMotion *player = &game->field.player;
-  unsigned ready = game->returnFromSave ? SAVE_MAP_READY : MAP_RETURN_FRAMES;
+  unsigned ready = game->returnFromSave ? SAVE_MAP_READY :
+                   game->returnFromTraining ? KI_ROOM_READY : MAP_RETURN_FRAMES;
   if(elapsed < ready) game->returnHeld = controls.direction;
   bool steer = controls.direction != FACE_NONE && controls.direction != game->returnHeld;
   bool resume = steer || controls.interact || controls.toggleFlight || controls.cards ||
                 controls.flight.slow || controls.flight.boost || controls.menu || controls.autoFight;
   if(!player->flying) resume |= !game->returnFromSave || controls.direction != FACE_NONE;
-  bool skip = controls.leave && !game->returnFromSave;
+  bool skip = controls.leave && !game->returnFromSave && !game->returnFromTraining;
   if(skip || (elapsed >= ready && (resume || controls.leave))) {
-    if(game->returnFromSave) {
+    if(game->returnFromSave || game->returnFromTraining) {
       game->mapCycle = 1+field_art_frame(game)%32;
       fill_terrain_window(&game->mapWindow,&game->terrain.map,game->field.camera.position);
     } else {
       game->mapCycle = 0;
       animate_map_water(&game->background,game->objects.map,8);
     }
-    game->returnFromSave = false;
+    game->returnFromSave = game->returnFromTraining = false;
     game->returnFrame = 0;
     return false;
   }

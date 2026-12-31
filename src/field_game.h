@@ -22,6 +22,7 @@ enum {
   KI_PAN_DELAY = 3, KI_RESULT_FRAME = 86,
   MAP_RELOAD_FRAMES = 160, MAP_FADE_FRAMES = 15,
   MAP_RETURN_FRAMES = MAP_RELOAD_FRAMES + MAP_FADE_FRAMES + 15,
+  KI_ROOM_BLACK = 151, KI_ROOM_READY = MAP_RETURN_FRAMES + 1,
   SAVE_MAP_READY = MAP_RETURN_FRAMES + 2,
   SAVE_MAP_BLACK = 79,
   SAVE_EXIT_FRAMES = 17,
@@ -272,7 +273,7 @@ typedef struct {
   uint8_t endingCast;
   unsigned endingTick;
   unsigned tick, pose, frame, returnFrame;
-  bool returnFromSave;
+  bool returnFromSave, returnFromTraining;
   /* After a map fade, retain its 32-frame visual cycle independently
    * of the saved encounter clock. Zero means no fade has run. */
   uint8_t mapCycle;
@@ -319,7 +320,6 @@ void finish_field_save(FieldGame *game, bool success);
 bool offer_continue(FieldGame *game, const Battery *battery);
 void open_load_menu(FieldGame *game, const Battery *battery);
 bool step_load_menu(FieldGame *game, FieldControls controls);
-bool start_field_ki_training(FieldGame *game, unsigned slot);
 bool step_field_game(FieldGame *game, FieldControls controls);
 bool start_title(FieldGame *game);
 bool begin_game_over(FieldGame *game);

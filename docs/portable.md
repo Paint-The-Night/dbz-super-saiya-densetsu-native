@@ -3016,18 +3016,25 @@ clears, the scene holds for nine frames and fades out over 15 frames.
 
 The ROM test `ki_training_equivalence` loads a save outside the Earth
 trainer. It compares every pixel from the first landscape frame through
-the first fully black frame. The four runs cover 3,082 display frames.
+the first 200 frames after the fade to black. The four runs cover
+3,882 display frames, including the return to the room.
 
 | Route | Frames |
 | --- | ---: |
-| Goku keeps tapping through the results | 916 |
-| Piccolo delays the final instruction and waits for the result arrows | 1,028 |
-| Goku misses with zero presses | 1,029 |
-| Goku has insufficient Ki | 109 |
+| Goku keeps tapping through the results | 1,116 |
+| Piccolo delays the final instruction and waits for the result arrows | 1,228 |
+| Goku misses with zero presses | 1,229 |
+| Goku has insufficient Ki | 309 |
+
+Event 79 restores the original party and reloads the building at
+(128, 168) facing down. The walk to the training floor ended at
+(128, 178). The room reappears 152 frames after the first black
+frame. The green field backdrop and the trainer's animation resume
+during the mosaic. Holding Up moves the player on frame 183.
 
 The field test also checks a playfield snapshot at each of the five
-scores 0, 9, 21, 35 and 49. Other fighters, Namek, the trainer menu
-and the transition back to the room remain outside this comparison.
+scores 0, 9, 21, 35 and 49. Other fighters, Namek and the trainer
+menu remain outside the pixel comparison.
 
 Call `resolve_ki_exercise` once after the last frame. Each completed attempt
 uses one session. The game deducts the percentage of the old maximum
