@@ -1710,11 +1710,59 @@ static void compare_field_stats(const uint8_t *rom, size_t size, StatsRoute rout
   snes_free(snes);
 }
 
+/* Compare the actual displayed Mode 7 transform. Message windows can
+ * freeze the camera without stopping the frame counter. */
+static void compare_raditz_camera(const uint8_t *rom, size_t size, unsigned delay, unsigned close, unsigned duration) {
+  static FieldGame game;
+  Snes *snes = snes_init();
+  CHECK(snes && snes_loadRom(snes,rom,size));
+  CHECK(start_title(&game));
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  FieldControls idle = {.direction=FACE_NONE};
+  CHECK(step_field_game(&game,confirm));
+  unsigned last = 1500+delay;
+  unsigned departure = last+close;
+  unsigned matched = 0;
+  for(unsigned frame = 1; frame < departure+duration; frame++) {
+    snes_setButtonState(snes,1,3,frame == 300 || frame == 301 || frame == 600 || frame == 601);
+    bool press = frame == 900 || frame == 1200 || frame == last;
+    snes_setButtonState(snes,1,8,press || frame == 901 || frame == 1201 || frame == last+1);
+    snes_runFrame(snes);
+    int16_t samples[1068];
+    snes_setSamples(snes,samples,533);
+    if(frame < 630 || (frame >= last && frame < departure)) continue;
+    CHECK(step_field_game(&game,frame == 630 || press || frame == departure ? confirm : idle));
+    const struct RaditzCamera *c = &game.raditzCamera;
+    FlightMatrix matrix = flight_matrix(c->angle,c->scale,c->scale);
+    const int16_t *m = snes->ppu->m7matrix;
+    if(matrix.xx != m[0] || matrix.xy != m[1] || matrix.yx != m[2] || matrix.yy != m[3] ||
+       c->centerX != m[4] || 256-c->centerX != m[5] ||
+       (c->panX&8191) != m[6] || (c->panY&8191) != m[7]) {
+      fprintf(stderr,"Frame %u C (%d,%d) pivot %d pan (%d,%d) ROM (%d,%d) pivot %d pan (%d,%d)\n",
+              frame,matrix.xx,matrix.xy,c->centerX,c->panX,c->panY,m[0],m[1],m[4],m[6],m[7]);
+      CHECK(false);
+    }
+    matched++;
+  }
+  CHECK(game.opening == RADITZ_DEPARTS);
+  CHECK(step_field_game(&game,idle) && game.opening == PLAYING);
+  printf("Raditz camera matched %u frames with %u additional reading frames.\n",matched,delay);
+  snes_free(snes);
+}
+
 int main(int argc, char **argv) {
   size_t size;
   CHECK(argc == 2 || argc == 3);
   uint8_t *rom = dbz_read_rom(argv[1],&size);
   CHECK(rom);
+  if(argc == 3 && !strcmp(argv[2],"--raditz")) {
+    compare_raditz_camera(rom,size,0,6,89);
+    compare_raditz_camera(rom,size,110,3,90);
+    compare_raditz_camera(rom,size,160,6,89);
+    compare_raditz_camera(rom,size,320,6,89);
+    free(rom);
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--gravity")) {
     compare_gravity(rom,size,false);
     compare_gravity(rom,size,true);

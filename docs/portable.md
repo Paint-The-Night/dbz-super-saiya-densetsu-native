@@ -57,8 +57,12 @@ opens the menu again and cancels. The offline browser test checks five
 of these frames independently using the first save slot.
 
 `src/field_opening.c` animates separate logo layers,
-projects Raditz with interpolated scale and rotation, and draws messages
-692–694 with the shared font and portraits. Confirm advances the current
+projects Raditz using the flight matrix and draws messages 692–694 with
+the shared font and portraits. The camera cycles through 16 movements
+while the player reads. It pauses as the message window opens and
+starts the departure from the current angle and position. The ROM test
+`raditz_camera_equivalence` compares 4,427 frames across four different
+reading times, including a departure mid-turn. Confirm advances the current
 scene immediately. Back skips to Earth. The original display sometimes
 blanks part of scanline 1 during text updates. The player leaves the sky
 visible there. Saving is disabled during the opening.

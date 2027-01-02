@@ -554,6 +554,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:9CA9–9D4C | 021CA9–021D4C | 164 | scene_setup.s, sprite selection and foreground separation |
 | $04:9D4D–9D8C | 021D4D–021D8C | 64 | launch.s, star colors and scene resource selection |
 | $04:9D8D–9DAC | 021D8D–021DAC | 32 | Scene resource IDs |
+| $04:9DAD–9FDB | 021DAD–021FDB | 559 | prologue.s, saved party lookup, graphics transfers and scene audio commands |
+| $04:9FDC–A303 | 021FDC–022303 | 808 | prologue.s, Raditz arrival, narration, camera motion and departure |
+| $04:A304–A45D | 022304–02245D | 346 | prologue.s, chase sequence with messages 71–73 |
+| $04:A45E–A689 | 02245E–022689 | 556 | prologue.s, chapter movement, facing, foot animation and flight |
+| $04:A68A–A81D | 02268A–02281D | 404 | prologue.s, two space pods and message 87 |
+| $04:A81E–A914 | 02281E–022914 | 247 | prologue.s, takeoff sequence with messages 74–75 |
+| $04:A915–A95D | 022915–02295D | 73 | prologue.s, scene transition and sound port handshake |
 | $04:A95E–AA07 | 02295E–022A07 | 170 | launch.s, land the Namekian ship and resume the second page |
 | $04:AA08–AA31 | 022A08–022A31 | 42 | launch.s, prepare the approach to Namek |
 | $04:AF16–AF35 | 022F16–022F35 | 32 | Initial camera settings for Nappa and Vegeta |

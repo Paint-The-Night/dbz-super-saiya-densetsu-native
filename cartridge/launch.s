@@ -1256,3 +1256,4 @@ drawKai:
     jsl $0098d5
     rtl
 .assert * = $04b29b, error, "Vegeta retreat size changed"
+.include "prologue.s"

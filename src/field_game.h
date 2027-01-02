@@ -365,6 +365,11 @@ typedef struct {
     unsigned age;
   } titleMenu;
   unsigned openingTick, pageTick, openingPage;
+  struct RaditzCamera {
+    int scale, angle, centerX, panX, panY;
+    unsigned motion, zoomStage, hold;
+    bool growing;
+  } raditzCamera;
   bool ending;
   uint8_t endingCast;
   unsigned endingTick;

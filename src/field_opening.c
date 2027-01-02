@@ -10,22 +10,90 @@
 
 #include "engine/streaks.h"
 #include "title_spark.inc"
-typedef struct { int tick, scale, tilt, centerX, panX, panY; } FlightPose;
-#include "opening_art.inc"
+typedef struct { int scale, tilt, centerX, panX, panY; } FlightPose;
 #include "engine/flyers.h"
 
 #define COUNT(a) (sizeof(a)/sizeof((a)[0]))
 
-#define DURATION(path) ((unsigned)path[COUNT(path)-1].tick+1)
+enum { RADITZ_ENTRY = 90, RADITZ_HOLD = 64 };
 
-static FlightPose interpolate(const FlightPose *path, unsigned tick) {
-  while((int)tick > path->tick) path++;
-  if((int)tick == path->tick) return *path;
-  FlightPose from = path[-1], to = *path;
-  int elapsed = (int)tick-from.tick, span = to.tick-from.tick;
-#define MIX(field) from.field+(to.field-from.field)*elapsed/span
-  return (FlightPose){(int)tick,MIX(scale),MIX(tilt),MIX(centerX),MIX(panX),MIX(panY)};
-#undef MIX
+static void pan_raditz(struct RaditzCamera *camera, unsigned frame);
+
+/* $04:A1D1. The camera breathes between 240 and 255, holding each
+ * endpoint for an extra update. The pan has an independent clock. */
+static void hover_raditz(struct RaditzCamera *camera, unsigned frame) {
+  if(camera->growing) {
+    if(camera->scale == 255) camera->growing = false;
+    else camera->scale++;
+  } else if(camera->scale == 240) camera->growing = true;
+  else camera->scale--;
+
+  pan_raditz(camera,frame);
+}
+
+static void pan_raditz(struct RaditzCamera *camera, unsigned frame) {
+  bool advance = frame%8 == 0;
+  switch(camera->motion) {
+    case 0:
+      if(frame%4) return;
+      if(camera->panY < 8) { camera->panY++; return; }
+      break;
+    case 1:
+      if(frame%2) return;
+      if(camera->panY) { camera->panY--; return; }
+      break;
+    case 2: case 15:
+      if(frame%32) return;
+      break;
+    case 3: case 4: case 7:
+      if(frame%2 == 0) camera->panX++;
+      if(!advance) return;
+      break;
+    case 5: case 6: case 8:
+      if(frame%2 == 0) camera->panX--;
+      if(!advance) return;
+      break;
+    case 9:
+      if(camera->angle >= -16) { camera->angle--; return; }
+      break;
+    case 10:
+      if(camera->angle < 5) { camera->angle++; return; }
+      break;
+    case 11:
+      camera->angle += (camera->angle < 0)-(camera->angle > 0);
+      if(!advance) return;
+      break;
+    case 12: case 13:
+      if(frame%2 == 0) camera->panY += camera->motion == 12 ? -1 : 1;
+      if(!advance) return;
+      break;
+    case 14:
+      if(!advance) return;
+      break;
+  }
+  camera->motion = (camera->motion+1)%16;
+}
+
+/* The first line opens while Raditz is still approaching. Skipping
+ * ahead must leave the camera in the same position at the text. */
+static void approach_raditz(struct RaditzCamera *camera, unsigned tick) {
+  if(tick <= 52) {
+    camera->scale = flight_scale(ZOOM_FIGHTER,tick+2);
+    camera->centerX = tick < 48 ? 128 : 175-(int)tick;
+  } else if(tick < 84) hover_raditz(camera,tick);
+}
+
+static bool depart_raditz(struct RaditzCamera *camera) {
+  /* Resume the close-up at stage three. After the scale runs out
+   * the final matrix stays on screen while the pivot keeps moving. */
+  const ZoomStage *stage = &zoom_stages[ZOOM_FIGHTER][camera->zoomStage];
+  camera->centerX--;
+  if(camera->scale < stage->step) return ++camera->hold >= RADITZ_HOLD;
+  if(camera->scale <= stage->threshold && camera->zoomStage+1 < ZOOM_STAGES)
+    camera->zoomStage++;
+  camera->scale -= stage->step;
+  if(camera->angle) camera->angle++;
+  return false;
 }
 
 bool start_title(FieldGame *game) {
@@ -56,6 +124,8 @@ bool offer_continue(FieldGame *game, const Battery *battery) {
 static void begin_prologue(FieldGame *game) {
   game->soundCue = CUE_CONFIRM;
   game->opening = RADITZ_ARRIVES;
+  game->raditzCamera = (struct RaditzCamera){0};
+  approach_raditz(&game->raditzCamera,0);
   game->openingTick = 0;
 }
 
@@ -223,24 +293,39 @@ void step_opening(FieldGame *game, FieldControls controls) {
       }
       break;
     case RADITZ_ARRIVES:
-      if(controls.interact || game->openingTick >= DURATION(approach)) {
+      approach_raditz(&game->raditzCamera,game->openingTick);
+      if(controls.interact || game->openingTick >= RADITZ_ENTRY) {
+        for(unsigned t = game->openingTick+1; t < RADITZ_ENTRY; t++)
+          approach_raditz(&game->raditzCamera,t);
         game->opening = OPENING_STORY;
         game->openingTick = 0;
       }
       break;
     case OPENING_STORY:
-      game->openingTick %= DURATION(hover);
+      /* While the message window opens, the frame clock keeps
+       * running but the flight motion pauses. The three portraits
+       * on page two appear 32 frames apart before its window opens. */
+      if(!((game->openingPage == 0 && game->pageTick == 0) ||
+           (game->openingPage == 1 && game->pageTick >= 98 && game->pageTick < 106) ||
+           (game->openingPage == 2 && game->pageTick >= 2 && game->pageTick < 10)))
+        hover_raditz(&game->raditzCamera,RADITZ_ENTRY+game->openingTick);
       if(controls.interact) {
         game->soundCue = CUE_CONFIRM;
         game->pageTick = 0;
         if(++game->openingPage == 3) {
+          /* The confirmation advances the camera, then only the pan.
+           * Closing the window takes one to four zoom steps. */
+          hover_raditz(&game->raditzCamera,RADITZ_ENTRY+game->openingTick+1);
+          pan_raditz(&game->raditzCamera,RADITZ_ENTRY+game->openingTick+2);
+          while(game->raditzCamera.scale >= 240) game->raditzCamera.scale -= 4;
+          game->raditzCamera.zoomStage = 3;
           game->opening = RADITZ_DEPARTS;
           game->openingTick = 0;
         }
       } else if(game->pageTick < 256) game->pageTick++;
       break;
     case RADITZ_DEPARTS:
-      if(controls.interact || game->openingTick >= DURATION(departure)) game->opening = PLAYING;
+      if(controls.interact || depart_raditz(&game->raditzCamera)) game->opening = PLAYING;
       break;
     case GAME_OVER: case PLAYING: break;
   }
@@ -521,7 +606,7 @@ static FlightPose follow_up_pose(int bank, unsigned tick) {
   int limit = direction*bank+1;
   int angle = direction*(steps < limit ? steps : limit);
   FlightMatrix plane = flight_matrix(angle,scale,scale);
-  return (FlightPose){(int)tick,plane.xx,plane.xy,128,-direction*offset,-offset};
+  return (FlightPose){plane.xx,plane.xy,128,-direction*offset,-offset};
 }
 
 /* Goku banks into the camera on his way back from King Kai's planet.
@@ -535,7 +620,7 @@ void paint_goku_return(FieldScreen screen, unsigned tick) {
   int center = tick < 49 ? 128 : 176-(int)tick;
   int scale = flight_scale(ZOOM_FIGHTER,tick);
   FlightMatrix plane = flight_matrix(angle,scale,scale);
-  fly_in(screen,FLY_GOKU,(FlightPose){tick,plane.xx,plane.xy,center,0,0});
+  fly_in(screen,FLY_GOKU,(FlightPose){plane.xx,plane.xy,center,0,0});
 }
 
 /* Four ticks each toward white, the original color, black and back.
@@ -855,19 +940,17 @@ bool render_opening(const FieldGame *game, FieldScreen screen) {
   else {
     if(game->opening != RADITZ_DEPARTS)
       speed_lines(screen,tick + (game->opening == OPENING_STORY ? 0 : 6),32767);
+    const struct RaditzCamera *camera = &game->raditzCamera;
+    FlightMatrix plane = flight_matrix(camera->angle,camera->scale,camera->scale);
+    fly_in(screen,FLY_RADITZ,(FlightPose){plane.xx,plane.xy,camera->centerX,camera->panX,camera->panY});
     if(game->opening == RADITZ_ARRIVES) {
-      fly_in(screen,FLY_RADITZ,interpolate(approach,tick));
       if(tick < 14)
         for(int y = 1; y < FIELD_HEIGHT; y++)
           for(int x = 0; x < FIELD_WIDTH; x++)
             for(int c = 0; c < 3; c++)
               screen[y][x][c] = screen[y][x][c]*(tick+1)/15;
     }
-    else if(game->opening == RADITZ_DEPARTS) fly_in(screen,FLY_RADITZ,interpolate(departure,tick));
-    else {
-      fly_in(screen,FLY_RADITZ,interpolate(hover,tick));
-      return narration(game,screen);
-    }
+    else if(game->opening == OPENING_STORY) return narration(game,screen);
   }
   return true;
 }

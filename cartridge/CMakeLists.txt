@@ -10,7 +10,7 @@ add_custom_command(OUTPUT sections.bin
   COMMAND "${CA65}" "${CMAKE_CURRENT_SOURCE_DIR}/startup.s" -o startup.o
   COMMAND "${CA65}" "${CMAKE_CURRENT_SOURCE_DIR}/launch.s" -o launch.o
   COMMAND "${LD65}" -C "${CMAKE_CURRENT_SOURCE_DIR}/rev1.cfg" -o sections.bin startup.o launch.o
-  DEPENDS startup.s launch.s field_load.s flight_plane.s sound.s flight_scenes.s scene_setup.s card_offer.s namek.s title.s ending.s chase.s graphics.s player.s camera.s display.s effect_sprites.s hand.s battle_commands.s enemy_setup.s menu.s status.s radar.s recovery.s porunga.s text.s training.s debug.s ape.s action_cast.s population.s field_events.s namek_scenes.s walker_event.s room_entry.s raditz.s techniques.s reactions.s battle_effects.s chapters.s sparring.s battle_entry.s arrival.s ginyu.s save.s rev1.cfg
+  DEPENDS startup.s launch.s prologue.s field_load.s flight_plane.s sound.s flight_scenes.s scene_setup.s card_offer.s namek.s title.s ending.s chase.s graphics.s player.s camera.s display.s effect_sprites.s hand.s battle_commands.s enemy_setup.s menu.s status.s radar.s recovery.s porunga.s text.s training.s debug.s ape.s action_cast.s population.s field_events.s namek_scenes.s walker_event.s room_entry.s raditz.s techniques.s reactions.s battle_effects.s chapters.s sparring.s battle_entry.s arrival.s ginyu.s save.s rev1.cfg
   BYPRODUCTS startup.o launch.o VERBATIM)
 add_custom_target(cartridge-sections ALL DEPENDS sections.bin)
 
