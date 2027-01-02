@@ -3609,6 +3609,13 @@ For movement, call `tick_cast` with the selected path until `walking`
 clears. The original drawing routine at $03:B588 stops at the first
 vacancy, even if a later slot is occupied.
 
+The four scenery slots at $03:B625 follow the same rule. Set
+`SceneScenery.primaryTiles` for the first sprite sheet. Bit 6 in the
+cartridge record has opposite meanings for scenery and walkers. The
+C renderer uses the same field name for both. The graphics ROM test
+compares sprite output for all 31 scenery poses on both sheets, including
+wrapped camera positions and anchors at 254 and 255 pixels.
+
 Event 17 uses `place_above_player` to put an actor 40 pixels above the
 player. Event 47 sends the freeze, resume and clear cues to both
 `apply_story_actor` and `apply_cast_command`. Freeze holds the first

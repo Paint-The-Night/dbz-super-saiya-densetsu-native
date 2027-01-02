@@ -67,17 +67,19 @@ void draw_actors(ActorFrame *frame, const Actor *slots[ACTOR_SLOTS],
   }
 }
 
+void draw_world_pose(ActorFrame *frame, const ActorPose *pose, WorldPoint position,
+                     WorldView view, bool alternateTiles) {
+  /* World coordinates wrap. A position just beyond 65535 can be visible. */
+  int x = wrapped_delta(position.x, view.camera.x);
+  int y = wrapped_delta(position.y, view.camera.y);
+  if(!view.clipParts && (x < 0 || y < 0 || x >= WORLD_VIEW_LIMIT || y >= WORLD_VIEW_LIMIT))
+    return;
+  draw_pose(frame, pose, x, y, 0, alternateTiles, view.clipParts ? view.bottom : 240, false);
+}
+
 void draw_world(ActorFrame *frame, const WorldActor slots[WORLD_SLOTS], WorldView view) {
-  for(unsigned i = 0; i < WORLD_SLOTS; i++) {
-    const WorldActor *actor = &slots[i];
-    if(!actor->pose) continue;
-    /* World coordinates wrap. A position just beyond 65535 can be visible. */
-    int x = wrapped_delta(actor->position.x, view.camera.x);
-    int y = wrapped_delta(actor->position.y, view.camera.y);
-    if(!view.clipParts && (x < 0 || y < 0 || x >= WORLD_VIEW_LIMIT || y >= WORLD_VIEW_LIMIT))
-      continue;
-    draw_pose(frame, actor->pose, x, y, 0, true, view.clipParts ? view.bottom : 240, false);
-  }
+  for(unsigned i = 0; i < WORLD_SLOTS; i++)
+    if(slots[i].pose) draw_world_pose(frame, slots[i].pose, slots[i].position, view, true);
 }
 
 bool draw_walkers(ActorFrame *frame, const Walker slots[WALKER_SLOTS],

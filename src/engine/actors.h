@@ -61,6 +61,8 @@ typedef struct {
   uint8_t bottom;
 } WorldView;
 
+void draw_world_pose(ActorFrame *frame, const ActorPose *pose, WorldPoint position,
+                     WorldView view, bool alternateTiles);
 void draw_world(ActorFrame *frame, const WorldActor slots[WORLD_SLOTS], WorldView view);
 
 enum { WALKER_SLOTS = 16, WALKER_MIRROR_FRAME = 6, WALKER_PERIOD = 16 };

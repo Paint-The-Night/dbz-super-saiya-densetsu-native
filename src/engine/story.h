@@ -203,7 +203,14 @@ typedef struct {
 } SceneActor;
 
 typedef struct {
-  WorldObject scenery[4];
+  bool occupied, primaryTiles;
+  uint8_t kind;
+  WorldPoint position;
+} SceneScenery;
+
+enum { SCENE_SCENERY = 4 };
+typedef struct {
+  SceneScenery scenery[SCENE_SCENERY];
   SceneActor actors[SCENE_ACTORS];
   unsigned moving;
   bool walking;

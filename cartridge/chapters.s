@@ -39,8 +39,8 @@ readByte:
 
 ; An unfinished command keeps its phase and runs again next frame.
 update:
-    jsl $03b588
-    jsl $03b625
+    jsl drawActors
+    jsl drawScenery
     lda status
     bpl @done
     and #$40
@@ -698,7 +698,7 @@ scene:
 @return:
     rtl
 @run:
-    jsl $03b6a2
+    jsl runScene
     lda $1669
     bmi @return
     jmp .loword(complete)
@@ -1118,6 +1118,509 @@ saveOrder:
     jsl $03e4d1
     jmp .loword(complete)
 .assert * = $03b588, error, "Story handler size changed"
+
+; The actor list ends at the first free slot. Each kind has a pose
+; list in bank 2. Fixed poses ignore the 16-frame walking clock.
+.scope Cast
+scenery = $16b1
+drawActors:
+    ldx #0
+@next:
+    lda actors,x
+    bmi @present
+    rtl
+@present:
+    lda #2
+    sta $02
+    lda #0
+    xba
+    lda actors,x
+    and #$3f
+    rep #$20
+    asl
+    clc
+    adc #$806c
+    sta $00
+    lda [$00]
+    sta $00
+    sep #$20
+    lda #0
+    xba
+    lda actors+6,x
+    bpl @walk
+    and #$3f
+    asl
+    rep #$20
+    bra @pose
+@walk:
+    sep #$20
+    lda actors+6,x
+    and #$3f
+    asl
+    sta $10
+    stz $11
+    rep #$20
+    lda a:$004f
+    lsr
+    lsr
+    lsr
+    and #2
+    clc
+    adc $10
+@pose:
+    tay
+    lda [$00],y
+    sta $00
+    lda actors+2,x
+    sec
+    sbc $33
+    sta $0c
+    cmp #255
+    bcs @advance
+    lda actors+4,x
+    sec
+    sbc $35
+    sta $0a
+    cmp #255
+    bcs @advance
+    sep #$20
+    stz $03
+    lda actors+6,x
+    and #$3f
+    cmp #6
+    bcc @sheet
+    lda #$40
+    sta $03
+@sheet:
+    lda actors+6,x
+    and #$40
+    beq @alternate
+    lda #0
+    bra @draw
+@alternate:
+    lda #1
+@draw:
+    sta $10
+    stz $12
+    jsl $0085f5
+@advance:
+    sep #$20
+    jsl $008b0e
+    inx
+    jmp .loword(@next)
+    rtl
+
+drawScenery:
+    ldx #0
+@next:
+    lda scenery,x
+    bpl @done
+    rep #$20
+    lda scenery+2,x
+    sec
+    sbc $33
+    sta $0c
+    cmp #255
+    bcs @advance
+    lda scenery+4,x
+    sec
+    sbc $35
+    sta $0a
+    cmp #255
+    bcs @advance
+    sep #$20
+    jsl drawObject
+@advance:
+    sep #$20
+    jsl $008b0e
+    cpx #4*6
+    bcc @next
+@done:
+    rtl
+
+; Bit 6 selects the alternate sheet for scenery and the primary
+; sheet for walkers above.
+drawObject:
+    lda #2
+    sta $02
+    lda #0
+    xba
+    lda scenery,x
+    and #$1f
+    rep #$20
+    asl
+    clc
+    adc #$802e
+    sta $00
+    lda [$00]
+    sta $00
+    sep #$20
+    stz $03
+    lda scenery,x
+    and #$40
+    bne @alternate
+    jsl $0085e9
+    rtl
+@alternate:
+    lda #1
+    sta $10
+    stz $12
+    jsl $0085f5
+    rtl
+
+clearActors:
+    ldx #0
+@next:
+    lda #0
+    sta actors,x
+    jsl $008b0e
+    inx
+    cpx #9*7
+    bcc @next
+    rtl
+
+runScene:
+    lda $166a
+    jsr $8000
+    .addr facePlayer, showEnemies, upperFrame, dialogueFrame
+    .addr closeFrame, holdPair, startTransition, transition
+    .addr checkPiccolo, takeOff, land, abovePlayer, swapRoster
+    .addr $b969 ;  13 rejoin opening
+    .addr $b9a8 ;  14 separate pair
+    .addr $ba3a ;  15 select opponent
+    .addr $ba44 ;  16 save opponent
+    .addr $ba59 ;  17 revive leader
+    .addr $ba71 ;  18 fixed battle
+    .addr $ba7c ;  19 diagonal pass
+    .addr $bb08 ;  20 add guest
+    .addr $bb87 ;  21 offer card
+    .addr $bc0e ;  22 replace kind
+    .addr $bc31 ;  23 remove kind
+    .addr $bc6f ;  24 remove kind
+    .addr $bc75 ;  25 recruit pair
+    .addr $bd54 ;  26 field burst
+    .addr $bdff ;  27 healing scene
+    .addr $be89 ;  28 capture view
+    .addr $bea0 ;  29 remove kind
+    .addr $bea5 ;  30 scene
+    .addr $beae ;  31 merge flags
+    .addr $beb8 ;  32 record map
+    .addr $bf58 ;  33 refresh room cast
+    .addr $bf5d ;  34 ascend to room
+    .addr $bfbd ;  35 enter building
+    .addr $bfd3 ;  36 exit building
+    .addr $bff1 ;  37 fly in
+    .addr $c0d2 ;  38 locked arrival
+    .addr $c11a ;  39 descend group
+    .addr $c1dc ;  40 flank player
+    .addr $c214 ;  41 solo leader
+    .addr $c229 ;  42 snapshot party
+    .addr $c232 ;  43 enemy art
+    .addr $c24b ;  44 raise walker
+    .addr $c27d ;  45 clear walkers
+    .addr $c290 ;  46 count lines
+    .addr $c2e2 ;  47 transition
+    .addr $c2f2 ;  48 solo battle
+    .addr $c36a ;  49 shake and scatter
+    .addr $c46f ;  50 guest line
+    .addr $c4b2 ;  51 check member
+    .addr $c4d4 ;  52 flicker walker
+    .addr $c522 ;  53 regroup piccolo
+    .addr $c5d2 ;  54 lead with piccolo
+    .addr $c63a ;  55 transition
+    .addr $c64a ;  56 train hero
+    .addr $c66e ;  57 set return view
+    .addr $c695 ;  58 gather allies
+    .addr $c727 ;  59 walk to point
+    .addr $c7d1 ;  60 reinforcements
+    .addr $c856 ;  61 scene
+    .addr $c8a7 ;  62 return leader
+    .addr $c8e2 ;  63 scene
+    .addr $c8f2 ;  64 field damage
+    .addr $c9a7 ;  65 object burst
+    .addr $ca2d ;  66 return to map
+    .addr $cae2 ;  67 scene
+    .addr $caec ;  68 scene
+    .addr $caf6 ;  69 select fighters
+    .addr $cb59 ;  70 recall party
+    .addr $cb81 ;  71 check progress
+    .addr $cba4 ;  72 training burst
+    .addr $cbc8 ;  73 move guest back
+    .addr $cbf5 ;  74 scene
+    .addr $cbff ;  75 timed training
+    .addr $cc5f ;  76 check member
+    .addr $cc70 ;  77 check member
+    .addr $cc8a ;  78 side battle
+    .addr $ccc1 ;  79 count win
+    .addr $ccd4 ;  80 check training hp
+    .addr $cd10 ;  81 gravity win
+    .addr $cd2e ;  82 gravity reward
+    .addr $cdc5 ;  83 gravity remaining
+    .addr $cde7 ;  84 room fork
+    .addr $ce25 ;  85 check survivors
+    .addr $ce5b ;  86 replace screen leader
+    .addr $ce92 ;  87 ki exercise
+    .addr $cec1 ;  88 chase
+    .addr $cf71 ;  89 end side event
+    .addr $cf8c ;  90 remove hero
+    .addr $cfba ;  91 train party
+    .addr $d003 ;  92 save field art
+    .addr $d012 ;  93 center return view
+    .addr $d031 ;  94 dismiss walkers
+    .addr $d063 ;  95 freeze cast
+    .addr $d09c ;  96 clear frozen cast
+    .addr $d0ac ;  97 resume walkers
+    .addr $d0ca ;  98 stage pair
+    .addr $d116 ;  99 refresh field cast
+    .addr $d11f ; 100 trade pair
+    .addr $d144 ; 101 flash palette
+    .addr $d1b4 ; 102 fuse piccolo
+    .addr $d1bf ; 103 train reserves
+    .addr $d250 ; 104 remove dragon balls
+    .addr $d26d ; 105 save walkers
+    .addr $d28e ; 106 check card
+    .addr $d2ab ; 107 restore power
+    .addr $d2b0 ; 108 scene
+    .addr $d2d0 ; 109 reset form
+    .addr facePlayer ; 110
+
+facePlayer:
+    jsl $03953e
+    rep #$20
+    txa
+    tay
+    sep #$20
+    lda #0
+    xba
+    lda $0d59
+    tax
+    lda f:opposite,x
+    sta $1186,y
+    lda $1180,y
+    and #$3f
+    cmp #22
+    beq @following
+    cmp #23
+    bne @done
+    lda $1186,y
+    sta $117f,y
+    rtl
+@following:
+    lda $1186,y
+    sta $118d,y
+@done:
+    rtl
+opposite:
+    .byte 2,0,6,4
+
+showEnemies:
+    lda #$80
+    sta $0ea1
+    jsl $01b6bf
+    rtl
+upperFrame:
+    jsl prepareFrame
+    ldy #$05c4
+    sty $10
+    lda #$2e
+    jsl $01a74e
+    rtl
+prepareFrame:
+    ldx #$0400
+    jsl $01b65d
+    lda $0d66
+    pha
+    lda #$1d
+    sta $0d66
+    jsl $01b72b
+    pla
+    sta $0d66
+    rtl
+dialogueFrame:
+    jsl prepareFrame
+    ldy #$05f4
+    sty $10
+    lda #$2e
+    jsl $01a74e
+    rtl
+closeFrame:
+    jsl $01c715
+    rtl
+holdPair:
+    lda #$87
+    sta actors+14
+    sta actors+21
+    rtl
+startTransition:
+    lda #20
+    sta $0ea3
+    lda #2
+    sta $24
+    lda #3
+    sta $25
+    lda #$a1
+    sta $0716
+    stz actorIndex
+    rtl
+transition:
+    stz $24
+    lda #$a1
+    sta $0716
+    lda #3
+    sta $25
+    rtl
+checkPiccolo:
+    ldx #0
+@next:
+    lda heroes,x
+    and #$40
+    beq @advance
+    lda heroes+28,x
+    cmp #2
+    beq @done
+@advance:
+    jsl $008afc
+    cpx #9*32
+    bcc @next
+    lda #6
+    jsl locateFlag
+    lda flags,x
+    ora $11
+    sta flags,x
+@done:
+    rtl
+takeOff:
+    lda #$80
+    sta $1669
+    jsl $01a3f6
+    rtl
+land:
+    lda #$80
+    sta $1669
+    jsl $01a424
+    rtl
+abovePlayer:
+    ldx #0
+    lda #19
+    sta actors+1
+    sta actors,x
+    lda #0
+    sta actors+6,x
+    rep #$20
+    lda $01a2
+    sta actors+2,x
+    lda $01a4
+    sec
+    sbc #40
+    sta actors+4,x
+    sep #$20
+    lda actors,x
+    ora #$80
+    sta actors,x
+    rtl
+
+; Save both positions, park the companions and restore the solo party.
+solo = $7e29a0
+soloCount = $7e2ac0
+companions = $7e3a00
+companionCount = $7e3b20
+swapRoster:
+    lda flags
+    and #$20
+    beq @save
+    jsl $01fe7e
+@save:
+    jsl $05b5c4
+    jsl $03e419
+    rep #$20
+    lda $01a2
+    sta $7e2af0
+    lda $01a4
+    sta $7e2af2
+    lda $01aa
+    sta $7e2af4
+    lda $01ac
+    sta $7e2af6
+    sep #$20
+    jsl splitRoster
+    rep #$20
+    lda #9*32-1
+    ldy #heroes
+    ldx #.loword(solo)
+    mvn #$7e,#$00
+    sep #$20
+    lda #0
+    pha
+    plb
+    lda soloCount
+    sta $01bb
+    rtl
+
+splitRoster:
+    ldy #0
+    ldx #0
+    stz $02
+@next:
+    stx $00
+    lda heroes,y
+    and #$40
+    beq @skip
+    lda heroes+28,y
+    beq @goku
+    lda #31
+    sta $04
+@copy:
+    lda heroes,y
+    sta companions,x
+    inx
+    iny
+    dec $04
+    bpl @copy
+    inc $02
+    bra @advance
+@skip:
+    jsl $008af1
+@advance:
+    cpy #9*32
+    bcc @next
+    cpx #9*32
+    bcs @done
+@clear:
+    lda #0
+    sta companions,x
+    jsl $008afc
+    cpx #9*32
+    bcc @clear
+@done:
+    lda $02
+    sta companionCount
+    rtl
+@goku:
+    lda #1
+    sta soloCount
+    lda #31
+    sta $04
+    ldx #0
+@saveLeader:
+    lda heroes,y
+    sta solo,x
+    inx
+    iny
+    dec $04
+    bpl @saveLeader
+@clearSolo:
+    lda #0
+    sta solo,x
+    jsl $008afc
+    cpx #9*32
+    bcc @clearSolo
+    ldx $00
+    bra @next
+.assert * = $03b969, error, "Cast and scene handler size changed"
+.endscope
+drawActors = Cast::drawActors
+drawScenery = Cast::drawScenery
+runScene = Cast::runScene
 .endscope
 
 ; The five parallel tables after this code are packed by story.c.

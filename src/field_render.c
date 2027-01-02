@@ -1050,7 +1050,7 @@ static bool paint_arrival(const FieldGame *game, FieldScreen screen) {
   for(unsigned i = 0; i < pods->count; i++) {
     ChapterPlacement p = pods->members[i];
     unsigned fall = t < IMPACT ? t : 0;
-    cast.scenery[i] = (WorldObject){.occupied=true,.kind=p.kind,.position={p.x-fall,p.y+2*fall}};
+    cast.scenery[i] = (SceneScenery){.occupied=true,.kind=p.kind,.position={p.x-fall,p.y+2*fall}};
   }
   if(t < IMPACT) {
     draw_pod_descent(screen,&game->pursuit.tiles,t);
@@ -1192,7 +1192,7 @@ static bool paint_namek_departure(const FieldGame *game, FieldScreen screen) {
   ActorFrame frame = {0};
   StoryCast cast = {0};
   ChapterPlacement ship = chapterScenery[4].members[0];
-  cast.scenery[0] = (WorldObject){.occupied=true,.kind=ship.kind,.position={ship.x,ship.y}};
+  cast.scenery[0] = (SceneScenery){.occupied=true,.kind=ship.kind,.position={ship.x,ship.y}};
   /* Goku rises for 25 frames, hovers, turns left and flies offscreen. */
   int x = 136, y = 124;
   unsigned pose = 4;

@@ -524,6 +524,7 @@ static void compare_cast(const StoryCast *cast, WorldPoint camera, unsigned tick
   castCheck.expected = (ActorFrame){0};
   CHECK(draw_story_cast(&castCheck.expected, &castCheck.assets, cast, camera, tick, share));
   run(0x03b588);
+  run(0x03b625);
   run(0x0098d5);
   castCheck.pending = true;
   check_actors(&castCheck, ram);
@@ -535,6 +536,29 @@ static void write_point(unsigned offset, WorldPoint point) {
   ram[offset+1] = point.x>>8;
   ram[offset+2] = point.y;
   ram[offset+3] = point.y>>8;
+}
+
+static void test_story_scenery(void) {
+  const WorldPoint camera = {65520,65520};
+  const int edges[] = {-1,0,32,254,255,256};
+  for(unsigned kind = 0; kind < WORLD_POSES; kind++)
+    for(unsigned page = 0; page < 2; page++)
+      for(unsigned edge = 0; edge < sizeof edges / sizeof *edges; edge++) {
+        memset(ram, 0, 8192);
+        StoryCast cast = {0};
+        for(unsigned i = 0; i < SCENE_SCENERY; i++) {
+          bool alternate = page ^ (i & 1);
+          WorldPoint point = {camera.x+(i == 0 ? edges[edge] : 48),
+                              camera.y+(i == 1 ? edges[edge] : 64)};
+          if(i == 2 && edge == 0) continue; /* A hole hides the fourth slot. */
+          unsigned id = i < 2 ? kind : 22;
+          cast.scenery[i] = (SceneScenery){.occupied=true, .primaryTiles=!alternate,
+                                         .kind=id, .position=point};
+          ram[0x16b1+6*i] = 0x80 | (alternate ? 0x40 : 0) | id;
+          write_point(0x16b3+6*i, point);
+        }
+        compare_cast(&cast, camera, 0, false);
+      }
 }
 
 static bool same_point(unsigned offset, WorldPoint point) {
@@ -1068,6 +1092,7 @@ static void test_story_commands(void) {
     compare_story_walk(&rev1_story.paths[source], true);
   }
   CHECK(load_actor_assets(&castCheck.assets));
+  test_story_scenery();
   StoryProgram program = story_program(&rev1_story);
   StoryCursor cursor;
   for(source = 0; source < REV1_EVENTS; source++) {

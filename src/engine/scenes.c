@@ -207,13 +207,14 @@ void tick_scatter(GroupScene *scene, StoryCast *cast, WorldPoint *camera, unsign
 void tick_diagonal_pass(DiagonalPass *scene, StoryCast *cast, StoryWalk *player) {
   scene->sound = 0;
   if(scene->done) return;
-  WorldObject *sprite = &cast->scenery[0];
+  SceneScenery *sprite = &cast->scenery[0];
   if(scene->passes == 2) {
     player->motion.facing = FACE_RIGHT;
     player->pose = 8;
     scene->done = true;
   } else if(!scene->steps) {
     sprite->occupied = true;
+    sprite->primaryTiles = false;
     sprite->kind = 22;
     sprite->position = scene->passes ? (WorldPoint){256,768} : (WorldPoint){288,736};
     scene->sound = 16;

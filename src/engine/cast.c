@@ -173,12 +173,6 @@ bool show_screen_actor(StoryCast *cast, const ActorAssets *assets, StoryCommand 
 bool draw_story_cast(ActorFrame *frame, const ActorAssets *assets, const StoryCast *cast,
                      WorldPoint camera, unsigned tick, bool sharePalette) {
   if(!frame || !assets || !cast) return false;
-  WorldActor scenery[WORLD_SLOTS] = {0};
-  for(unsigned i = 0; i < 4 && cast->scenery[i].occupied; i++) {
-    unsigned kind = cast->scenery[i].kind;
-    if(kind >= WORLD_POSES) return false;
-    scenery[i] = (WorldActor){cast->scenery[i].position, &scenery_poses[kind]};
-  }
   Walker walkers[WALKER_SLOTS] = {0};
   for(unsigned i = 0; i < SCENE_ACTORS; i++) {
     const SceneActor *actor = &cast->actors[i];
@@ -193,7 +187,17 @@ bool draw_story_cast(ActorFrame *frame, const ActorAssets *assets, const StoryCa
     frame->count = start;
     return false;
   }
-  draw_world(frame, scenery, (WorldView){.camera=camera});
+  /* Story scenery is packed. An empty slot terminates the entire list. */
+  for(unsigned i = 0; i < SCENE_SCENERY; i++) {
+    const SceneScenery *object = &cast->scenery[i];
+    if(!object->occupied) break;
+    if(object->kind >= WORLD_POSES) {
+      frame->count = start;
+      return false;
+    }
+    draw_world_pose(frame, &scenery_poses[object->kind], object->position,
+                    (WorldView){.camera=camera}, !object->primaryTiles);
+  }
   const Actor *slots[ACTOR_SLOTS] = {0};
   for(unsigned i = 0; i < ACTOR_SLOTS; i++)
     if(cast->visible[i]) slots[i] = &cast->screen[i];
