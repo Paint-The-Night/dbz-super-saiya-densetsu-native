@@ -427,6 +427,7 @@ uploadFrame:
 .include "raditz.s"
 .include "techniques.s"
 .include "reactions.s"
+.include "battle_effects.s"
 .include "chapters.s"
 .include "sparring.s"
 .include "arrival.s"

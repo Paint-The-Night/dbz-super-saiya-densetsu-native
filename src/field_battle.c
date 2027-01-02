@@ -346,7 +346,7 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
         if(fighter_pose_layout(sheet,0) && fighter_pose_layout(sheet,3) && fighter_pose_layout(sheet,4))
           b->flareFrames = solar_flare_duration(&b->melee,b->last.disableTurns != 0);
       } else {
-        b->melee.extendedHit = !shockwave && (outcome == DEAL_DAMAGE || outcome == NO_DAMAGE) &&
+        b->melee.extendedBeam = !shockwave &&
           uses_extended_impact(b->last.move.id,SHEET_GOKU,b->last.accuracy.attacker.school,
                                panel->target,fighter_sprites[panel->target].sheet);
         b->beamFrames = shockwave ? SHOCKWAVE_FRAMES : KAMEHAMEHA_FRAMES;
@@ -799,8 +799,8 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       if(b->melee.barrage) {
         game->soundCue = barrage_sound(&b->melee,
                           barrage_duration(&b->melee)+age);
-      } else if(b->melee.extendedHit) {
-        game->soundCue = extended_hit_sound(&b->melee,age);
+      } else if(b->melee.extendedBeam) {
+        game->soundCue = extended_beam_sound(&b->melee,age);
       } else if(!b->melee.shockwave) {
         if(age == 91) game->soundCue = CUE_STOP;
         if(age == 118 && b->melee.beamImpact == DEAL_DAMAGE) game->soundCue = CUE_BEAM_HIT;

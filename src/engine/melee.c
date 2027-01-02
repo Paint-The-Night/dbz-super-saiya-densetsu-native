@@ -2618,15 +2618,19 @@ bool can_draw_beam_flight(const MeleeScene *scene) {
   uint16_t card[6][4];
   if(!scene || scene->hero >= REV1_ENEMIES || scene->enemy >= REV1_ENEMIES) return false;
   unsigned sheet = fighter_sprites[scene->enemy].sheet;
-  if(scene->extendedHit && (!fighter_pose_layout(sheet,1) || !fighter_pose_layout(sheet,19) ||
-                            !fighter_pose_layout(sheet,20))) return false;
+  if(scene->extendedBeam) {
+    if(!fighter_pose_layout(sheet,19)) return false;
+    if(scene->beamImpact == ATTACK_MISSED && !fighter_pose_layout(sheet,21)) return false;
+    if((scene->beamImpact == DEAL_DAMAGE || scene->beamImpact == NO_DAMAGE) &&
+       (!fighter_pose_layout(sheet,1) || !fighter_pose_layout(sheet,20))) return false;
+  }
   if(scene->barrage && (!fighter_pose_layout(sheet,10) ||
      (scene->beamImpact == ATTACK_MISSED && !fighter_pose_layout(sheet,9)))) return false;
   return fighter_stats[scene->hero].school < COUNT(suit_symbols) &&
          fighter_stats[scene->enemy].school < COUNT(suit_symbols) &&
          fighter_sprites[scene->enemy].colors && fighter_pose_layout(sheet,0) &&
          (!(scene->shockwave || scene->barrage) || fighter_pose_layout(sheet,4)) &&
-         (scene->beamImpact != ATTACK_MISSED ||
+         (scene->extendedBeam || scene->beamImpact != ATTACK_MISSED ||
           (fighter_pose_layout(sheet,10) &&
            fighter_pose_layout(sheet,11))) &&
          fighter_pose_layout(sheet,3) &&
@@ -2926,17 +2930,31 @@ typedef struct {
   unsigned cast, flash, blast, result;
 } BeamTiming;
 
-static BeamTiming extended_timing(unsigned sheet) {
+static BeamTiming extended_timing(const MeleeScene *scene) {
+  unsigned sheet = fighter_sprites[scene->enemy].sheet;
+  bool large = sheet == SHEET_FRIEZA3;
+  if(scene->beamImpact == ATTACK_MISSED) {
+    unsigned result = sheet == SHEET_GOHAN ? 260 : large ? 292 : 275;
+    return (BeamTiming){112+large,193+2*large,0,result};
+  }
+  if(scene->beamImpact == GRADE_ZERO) {
+    unsigned flash = large ? 201 : 192;
+    return (BeamTiming){112+large,flash,0,flash+91};
+  }
   if(sheet == SHEET_GOHAN) return (BeamTiming){112,192,281,586};
   if(sheet == SHEET_FRIEZA3) return (BeamTiming){113,201,293,599};
   return (BeamTiming){112,192,283,589};
 }
 
-SoundCue extended_hit_sound(const MeleeScene *scene, unsigned tick) {
+SoundCue extended_beam_sound(const MeleeScene *scene, unsigned tick) {
   if(!scene || scene->enemy >= REV1_ENEMIES) return CUE_SILENT;
-  BeamTiming timing = extended_timing(fighter_sprites[scene->enemy].sheet);
+  BeamTiming timing = extended_timing(scene);
   if(tick == 61) return CUE_STOP;
   if(tick == timing.cast) return CUE_BARRAGE_CAST;
+  if(scene->beamImpact == ATTACK_MISSED)
+    return tick == timing.cast+55 ? CUE_DODGE : CUE_SILENT;
+  if(scene->beamImpact == GRADE_ZERO)
+    return tick+1 == timing.flash ? CUE_DEFLECT : CUE_SILENT;
   if(tick == timing.blast-50) return CUE_FINAL_BLAST;
   return CUE_SILENT;
 }
@@ -2946,7 +2964,7 @@ static unsigned impact_result(const MeleeScene *scene) {
     if(scene->beamImpact == ATTACK_MISSED) return BARRAGE_DODGE_RESULT;
     return scene->beamImpact == GRADE_ZERO ? DEFLECTION_RESULT : BARRAGE_RESULT;
   }
-  if(scene->extendedHit) return extended_timing(fighter_sprites[scene->enemy].sheet).result;
+  if(scene->extendedBeam) return extended_timing(scene).result;
   if(!scene->shockwave) return BEAM_RESULT;
   if(scene->beamImpact == ATTACK_MISSED) return SHOCK_DODGE_RESULT;
   if(scene->beamImpact == GRADE_ZERO) return SHOCK_CANCEL_RESULT;
@@ -2954,7 +2972,7 @@ static unsigned impact_result(const MeleeScene *scene) {
 }
 
 static unsigned beam_text_start(const MeleeScene *scene) {
-  if(scene->barrage || scene->shockwave || scene->extendedHit) return impact_result(scene)+9;
+  if(scene->barrage || scene->shockwave || scene->extendedBeam) return impact_result(scene)+9;
   if(scene->beamImpact == ATTACK_MISSED) return 182;
   if(scene->beamImpact == GRADE_ZERO) return 153;
   return BEAM_TEXT;
@@ -4476,12 +4494,50 @@ static void extended_smoke(uint8_t screen[][256][3], unsigned age) {
   smoke_puff(screen,front,COUNT(front),age);
 }
 
-static bool extended_hit(uint8_t screen[][256][3], const ChaseTiles *tiles,
+static void beam_flash(uint8_t screen[][256][3], bool white) {
+  if(white) memset(screen[1],255,167*sizeof screen[0]);
+  else for(unsigned y = 1; y < 168; y++)
+    for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],0x4ccc);
+}
+
+/* The camera moves one step per sprite upload while the defender
+ * fades back in. Once all columns are visible it moves every frame. */
+static bool extended_dodge(uint8_t screen[][256][3], unsigned fighter, unsigned age) {
+  unsigned sheet = fighter_sprites[fighter].sheet;
+  bool large = sheet == SHEET_FRIEZA3;
+  if(age < 36) {
+    beam_flash(screen,age >= 28 || (age+2*large)%8 >= 4);
+    return true;
+  }
+  unsigned interval = sheet == SHEET_GOHAN ? 1 : large ? 3 : 2;
+  unsigned elapsed = age-36;
+  unsigned step = elapsed < 15*interval ? elapsed/interval : 15+elapsed-15*interval;
+  bool dim = step < 28u+2*large && (step+2*large)%8 < 4;
+  if(!vertical_lines(screen,-16*(int)step,dim,false)) return false;
+  unsigned mask = step ? returning_columns(2*(step-1),!large,false) : 0;
+  /* Vegeta's tiles start one column later in the four-column pattern. */
+  if(sheet == SHEET_VEGETA) mask = ((mask << 1) | (mask >> 3)) & 15;
+  return !mask || paint_pose(screen,fighter,21,120,96,true,false,false,mask);
+}
+
+static bool extended_deflection(uint8_t screen[][256][3], unsigned fighter, unsigned age) {
+  bool large = fighter_sprites[fighter].sheet == SHEET_FRIEZA3;
+  if(age < 60) {
+    beam_flash(screen,age >= 28 || (age+2*large)%8 >= 4);
+    if(age && age < 31) return true;
+  } else {
+    unsigned phase = age < 90 ? (age-60)/2+large : 1;
+    draw_burst_map(screen,NULL,32,0,phase,false,RADIAL_RED);
+  }
+  return paint_pose(screen,fighter,19,120,113,true,false,false,15);
+}
+
+static bool extended_beam(uint8_t screen[][256][3], const ChaseTiles *tiles,
                          const MeleeScene *scene, unsigned tick) {
   enum { ARRIVAL = 92, RAYS = 63, CLOUD = RAYS+62, SMOKE = CLOUD+85 };
   unsigned fighter = scene->enemy, sheet = fighter_sprites[fighter].sheet;
   bool small = sheet == SHEET_GOHAN, large = sheet == SHEET_FRIEZA3;
-  BeamTiming timing = extended_timing(sheet);
+  BeamTiming timing = extended_timing(scene);
   memset(screen[0],0,sizeof screen[0]);
   if(tick < ARRIVAL) {
     for(unsigned y = 1; y < 168; y++)
@@ -4493,21 +4549,32 @@ static bool extended_hit(uint8_t screen[][256][3], const ChaseTiles *tiles,
      * result branch. Frieza's last two sizes take twice as long. */
     unsigned clock = tick-(large && tick > ARRIVAL);
     if(clock > 162) clock = clock < 167 ? 162 : clock-4;
-    if(large && clock >= 179) clock = 179+(clock-179)/2;
+    bool dodge = scene->beamImpact == ATTACK_MISSED;
+    if(dodge && clock > 164) {
+      unsigned delay = 1+large;
+      clock = clock > 164+delay ? clock-delay : 164;
+    } else if(large && clock >= 179) clock = 179+(clock-179)/2;
     unsigned phase = (clock >= 114 && clock < 120 ? 0 : clock/2)+large;
     draw_burst_map(screen,NULL,32,0,phase,false,RADIAL_RED);
     if(clock >= 123) {
       unsigned size = clock < 155 ? (clock-123)/8 : clock < 172 ? 4 : clock < 180 ? 5 : 6;
       energy_ball(screen,tiles,128,89,size,(clock-122)%3);
     }
+    unsigned jump = 170+2*large;
+    if(dodge && tick >= jump) {
+      int y = 87-9*(int)(tick-jump);
+      return paint_pose(screen,fighter,21,120,y,true,false,false,15);
+    }
     return tick < ARRIVAL+2u+large || paint_pose(screen,fighter,19,120,113,true,false,false,15);
   }
+  if(scene->beamImpact == ATTACK_MISSED)
+    return extended_dodge(screen,fighter,tick-timing.flash);
+  if(scene->beamImpact == GRADE_ZERO)
+    return extended_deflection(screen,fighter,tick-timing.flash);
   if(tick < timing.blast) {
     unsigned age = tick-timing.flash;
     unsigned clock = small ? age : large ? age-(age >= 16) : age-(age >= 1)-(age >= 12);
-    if((large ? age >= 52 : clock >= 36) || (clock < 40 && clock%8 >= 4)) memset(screen[1],255,167*sizeof screen[0]);
-    else for(unsigned y = 1; y < 168; y++)
-      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],0x4ccc);
+    beam_flash(screen,(large ? age >= 52 : clock >= 36) || (clock < 40 && clock%8 >= 4));
     unsigned recoil = timing.blast-79;
     if(tick < recoil+1) {
       unsigned pose = age < 2u-small+large ? 19 : 20;
@@ -4571,8 +4638,8 @@ bool draw_beam_flight(uint8_t screen[][256][3], const ChaseTiles *tiles, const T
     if(!barrage_result(screen,scene,tick)) return false;
   } else if(scene->shockwave) {
     if(!shockwave_impact(screen,scene,tick)) return false;
-  } else if(scene->extendedHit && tick >= 70) {
-    if(!tiles || !extended_hit(screen,tiles,scene,tick)) return false;
+  } else if(scene->extendedBeam && tick >= 70) {
+    if(!tiles || !extended_beam(screen,tiles,scene,tick)) return false;
   } else if(miss && tick >= 94) {
     if(!beam_dodge(screen,scene,tick)) return false;
   } else if(cancel && tick >= 92) {
@@ -4592,12 +4659,12 @@ bool draw_beam_flight(uint8_t screen[][256][3], const ChaseTiles *tiles, const T
     memset(screen[1],255,167*sizeof screen[0]);
   } else {
     /* Hold the last straight section while the defender loads. */
-    if(scene->extendedHit && tick > 61) tick = 61;
+    if(scene->extendedBeam && tick > 61) tick = 61;
     unsigned step = tick < 2 ? 0 : tick < 67 ? tick-1-(tick>=63)-(tick>=66) :
                     tick < 92 ? tick-67 : 25;
     bool dim = tick < 5 || (tick < 67 ? (tick-5)%8 >= 4 && tick < 61 :
                             (tick-67)%8 < 4 || tick >= 91);
-    if(scene->extendedHit && fighter_sprites[scene->enemy].sheet == SHEET_FRIEZA3 && tick < 61)
+    if(scene->extendedBeam && fighter_sprites[scene->enemy].sheet == SHEET_FRIEZA3 && tick < 61)
       dim = (tick+1)%8 < 4;
     horizontal_lines(screen,&rush_gradients[0],step*16,dim,false);
     if(tick >= 3 && tick < 62) travelling_beam(screen,tick-3,(tick-2)%3);

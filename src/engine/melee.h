@@ -127,7 +127,7 @@ typedef struct {
   unsigned confirmTick;  /* First confirm during the result, zero if none. */
   unsigned counterAnnouncementTick;
   Impact beamImpact;
-  bool beamFollowUp, shockwave, barrage, highJump, extendedHit;
+  bool beamFollowUp, shockwave, barrage, highJump, extendedBeam;
   unsigned barrageHits;
   unsigned trainingAction, openingAction;
   unsigned dismissTick; /* Confirm at the knockout prompt. */
@@ -273,7 +273,7 @@ bool draw_shockwave(uint8_t screen[][256][3], const TextFont *font, LandingStage
                     AttackPanel panel, unsigned tick);
 bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
                      LandingStage stage, AttackPanel panel, unsigned school, unsigned tick);
-SoundCue extended_hit_sound(const MeleeScene *scene, unsigned tick);
+SoundCue extended_beam_sound(const MeleeScene *scene, unsigned tick);
 unsigned beam_flight_duration(const MeleeScene *scene);
 bool advance_splash_defeat(MeleeScene *scene, unsigned *remaining, bool confirm);
 bool advance_beam_flight(MeleeScene *scene, unsigned *remaining, bool confirm);

@@ -6097,7 +6097,70 @@ static void check_flight_deal(bool later) {
   check_manual_round(&game);
 }
 
+static void test_extended_defense(void) {
+  /* Force $14cc/$14cd at $05:D209 and release input before flight.
+   * Include the entire screen once the result replaces the setup panel.
+   * Two replays go directly into another attack. */
+  static const struct {
+    unsigned target;
+    Impact impact;
+    unsigned result, reaction, cast, duration;
+    bool followUp;
+    const char *digest;
+  } cases[] = {
+    {F_GOKU,ATTACK_MISSED,275,167,112,386,false,"1ba2fa5630afa20542e935883a03a0e3f4ae05267fa6b9a0a4571881a4612e74"},
+    {F_GOHAN,ATTACK_MISSED,260,167,112,371,false,"095ec7df1065678d24da5b8ff5b540f8203b7dc0f209b42d92fbb61d0c5e6ce7"},
+    {F_FRIEZA3,ATTACK_MISSED,292,168,113,404,false,"7a89e7c75acb3024201a0e64a9de7b54dcffddc079e044484bcd1082a484ffa4"},
+    {F_PICCOLO,ATTACK_MISSED,275,167,112,387,false,"991523fb705abd2619b2a4619d8597e9407dca6204aff3a832757e7750ad9dcb"},
+    {F_VEGETA,ATTACK_MISSED,275,167,112,387,false,"5a15e7b620232d1fb763153d6ae1e8bcd90b1132eef63ff66a0419ed2c95e666"},
+    {F_FRIEZA4,ATTACK_MISSED,275,167,112,387,false,"6cd48879cd71fcf4e1af9e49f36579ca282c04077aba938512e4575092dddaa1"},
+    {F_GOKU,GRADE_ZERO,283,191,112,399,false,"431683619bb3696d44f1eed6029bc7d37023bfab06fb3f6db30f51a5598818a1"},
+    {F_GOHAN,GRADE_ZERO,283,191,112,384,true,"937dcf7f5115a4589dfeb66797a3303faccb76ac5422978919fa6a758f44dbc0"},
+    {F_FRIEZA3,GRADE_ZERO,292,200,113,394,true,"d7b8a983887045c22f4222204dc6b7fb14dee0bae98858ac3a2382772a86d5e5"},
+    {F_PICCOLO,GRADE_ZERO,283,191,112,400,false,"5708aa608fe2aacc7aeb0882882c462b2fd63ed98b57a76962e226c9925d2e19"},
+    {F_VEGETA,GRADE_ZERO,283,191,112,400,false,"e9b9deacb251520159166a03b12a7104e327c91c2fcd85e940cb1d4c0ae19513"},
+    {F_FRIEZA4,GRADE_ZERO,283,191,112,400,false,"987614f6d042ca47fd34d041297abfeee218493af5a9ed4459505c075c265f4e"},
+  };
+  static FieldGame game;
+  static FieldScreen screen;
+  CHECK(start_field_game(&game));
+  CHECK(load_chase_tiles(&game.pursuit.tiles));
+  for(unsigned i = 0; i < sizeof cases/sizeof cases[0]; i++) {
+    unsigned target = cases[i].target;
+    MeleeScene scene = {
+      .hero=F_GOKU59, .enemy=target, .heroCard={8,5,5}, .enemyCard={2,3,2},
+      .beamImpact=cases[i].impact, .extendedBeam=true, .beamFollowUp=cases[i].followUp
+    };
+    CHECK(uses_extended_impact(5,SHEET_GOKU,6,target,fighter_sprites[target].sheet));
+    CHECK(can_draw_beam_flight(&scene));
+    unsigned remaining = beam_flight_duration(&scene);
+    CHECK(remaining == cases[i].duration);
+    uint8_t hashes[410*64+1];
+    unsigned size = 0;
+    for(unsigned tick = 0; tick < cases[i].duration; tick++) {
+      CHECK(draw_beam_flight(screen,&game.pursuit.tiles,&game.font,&scene,(AttackPanel){0},tick));
+      SoundCue sound = tick == 61 ? CUE_STOP : tick == cases[i].cast ? CUE_BARRAGE_CAST :
+                       tick == cases[i].reaction ? (scene.beamImpact == GRADE_ZERO ? CUE_DEFLECT : CUE_DODGE) : CUE_SILENT;
+      CHECK(extended_beam_sound(&scene,tick) == sound);
+      dbz_sha256(&screen[0][0][0],(tick <= cases[i].result ? 168 : 240)*sizeof screen[0],(char *)hashes+size);
+      size += 64;
+      CHECK(advance_beam_flight(&scene,&remaining,false));
+    }
+    CHECK(!remaining);
+    remaining = cases[i].duration-cases[i].result-4;
+    CHECK(!advance_beam_flight(&scene,&remaining,true));
+    CHECK(advance_beam_flight(&scene,&remaining,false));
+    CHECK(advance_beam_flight(&scene,&remaining,true));
+    CHECK(scene.confirmTick == cases[i].result+6);
+    CHECK(beam_flight_duration(&scene) < cases[i].duration);
+    char digest[65];
+    dbz_sha256(hashes,size,digest);
+    CHECK(!strcmp(digest,cases[i].digest));
+  }
+}
+
 static void test_extended_impact(void) {
+  test_extended_defense();
   /* Rev 1 opening fight with Super Saiyan Goku, school 6 and move 5
    * at $05:AA84. Compare the playfield through the result window.
    * The guard capture forces grade 1 before the first target branch. */
@@ -6123,7 +6186,7 @@ static void test_extended_impact(void) {
     unsigned target = cases[i].target;
     MeleeScene scene = {
       .hero=F_GOKU59, .enemy=target, .heroCard={8,5,5}, .enemyCard={2,3,2},
-      .beamImpact=cases[i].impact, .extendedHit=true, .damage=cases[i].impact == DEAL_DAMAGE ? 29 : 0
+      .beamImpact=cases[i].impact, .extendedBeam=true, .damage=cases[i].impact == DEAL_DAMAGE ? 29 : 0
     };
     CHECK(uses_extended_impact(5,SHEET_GOKU,6,target,fighter_sprites[target].sheet));
     CHECK(can_draw_beam_flight(&scene));
@@ -6133,7 +6196,7 @@ static void test_extended_impact(void) {
       CHECK(draw_beam_flight(screen,&game.pursuit.tiles,&game.font,&scene,(AttackPanel){0},tick));
       SoundCue sound = tick == 61 ? CUE_STOP : tick == cases[i].cast ? CUE_BARRAGE_CAST :
                        tick == cases[i].blast-50 ? CUE_FINAL_BLAST : CUE_SILENT;
-      CHECK(extended_hit_sound(&scene,tick) == sound);
+      CHECK(extended_beam_sound(&scene,tick) == sound);
       /* The player uses the Goku replay's smoke positions for all six
        * sheets. Exclude the cloud only during those 63 frames. */
       if(target != F_GOKU && tick >= cases[i].blast+211 && tick < cases[i].blast+274)
@@ -6169,7 +6232,7 @@ static void check_extended_turn(const FieldGame *opening) {
   b->targets.slots[0] = 0;
   b->orders.allySpent[0] = 7;
   CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
-  CHECK(state->melee.extendedHit && state->beamFlightFrames);
+  CHECK(state->melee.extendedBeam && state->beamFlightFrames);
   FieldControls wait = {.direction=FACE_NONE};
   CHECK(state->introFrames == 127 && state->beamFrames == KAMEHAMEHA_FRAMES);
   for(unsigned tick = 0; tick < 127+KAMEHAMEHA_FRAMES; tick++)
@@ -6177,7 +6240,7 @@ static void check_extended_turn(const FieldGame *opening) {
   for(unsigned tick = 0; tick < 589; tick++) {
     CHECK(render_field_game(&game,screen));
     CHECK(step_field_game(&game,wait));
-    CHECK(game.soundCue == extended_hit_sound(&state->melee,tick+1));
+    CHECK(game.soundCue == extended_beam_sound(&state->melee,tick+1));
   }
   CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.leave=true}));
   CHECK(!state->beamFlightFrames && game.soundCue == CUE_STOP);

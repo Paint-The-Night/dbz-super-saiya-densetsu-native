@@ -621,8 +621,18 @@ a hit or guard takes the longer route through $1E:922E. The beam holds
 while the camera centers on the defender. The ball expands through
 seven sizes behind the fighter. After the flash, the same full blast
 used for Frieza’s transformation expands and contracts twice. A guard
-restores pose 19 and a damaging hit restores pose 1. Dodges and
-cancellations still use the ordinary flight animation in the player.
+restores pose 19 and a damaging hit restores pose 1. A dodge cuts
+to vertical speed lines and fades the defender back in, one set of
+sprite columns at a time. A deflection returns to pose 19 against
+the radial background. Neither reaction plays the final blast.
+
+| Defender sheet | Dodge cue | Dodge result | Deflection cue | Deflection result |
+| --- | ---: | ---: | ---: | ---: |
+| Goku, Piccolo, Vegeta, final Frieza | 167 | 275 | 191 | 283 |
+| Gohan | 167 | 260 | 191 | 283 |
+| Third Frieza | 168 | 292 | 200 | 292 |
+
+The hit and guard sequences have separate timings.
 
 | Defender sheet | Orb sound | Blast sound | Result window |
 | --- | ---: | ---: | ---: |
@@ -637,6 +647,12 @@ result frame for six hits and one Goku guard. Small smoke positions
 come from the Goku replay. For the other five sheets the test omits
 the central 96 by 96 pixels during the 63 smoke frames. The lower
 status window and battle scheduling are outside this comparison.
+
+For the twelve dodge and deflection captures, the test forces the
+reaction at $05:D209. It compares all 168 playfield rows through
+the first result frame, then all 240 rows until the next action.
+Gohan and third-form Frieza go into follow-up attacks after their
+deflections in these captures. Their empty windows last nine frames.
 
 At $1E:9882 the script tests the attacker's drawing sheet. Krillin
 starts at (216,132), Goku at (224,56), and the default entrance at

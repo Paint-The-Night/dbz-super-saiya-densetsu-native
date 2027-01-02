@@ -81,6 +81,79 @@ Section pack_backdrop(BattleBackdrop id) {
   return (Section){backdropOffsets[id],pack_battle_layer(cells,count,packed[id]),packed[id]};
 }
 
+/* Effect IDs select shared graphics independently of their layouts.
+ * Unidentified sheets retain a bank/address suffix. */
+static void pack_effect_sheets(Section *directory, Section *lookup) {
+  enum Sheet {
+    Cliff, Spray, Rush, Rocks, Radial, Scene0EB1,
+    Diagonal, Flight, Sprite0CEF, Energy, Sprite0CE4, Sprite0CE6,
+    Training, Beam, Beam0EEE, Sprite0FED, Sprite0FF8, Scene0EC5,
+    Explosion, ApeBody, ApeArm, Smoke, Sprite0FEC, ApeFace,
+    ApeFaceAlt, ApeBodyAlt, ApeArmAlt,
+    SheetCount
+  };
+  static const unsigned address[SheetCount] = {
+    [Cliff] = 0x0ed7b5,
+    [Spray] = 0x0ebac3,
+    [Rush] = 0x0ea1f0,
+    [Rocks] = 0x0eddc6,
+    [Radial] = 0x0ea6eb,
+    [Scene0EB1] = 0x0eb1e3,
+    [Diagonal] = 0x0eba2c,
+    [Flight] = 0x0e8000,
+    [Sprite0CEF] = 0x0cef10,
+    [Energy] = 0x0ce194,
+    [Sprite0CE4] = 0x0ce4a0,
+    [Sprite0CE6] = 0x0ce6d4,
+    [Training] = 0x0e997d,
+    [Beam] = 0x0ee4f2,
+    [Beam0EEE] = 0x0eee45,
+    [Sprite0FED] = 0x0fed9a,
+    [Sprite0FF8] = 0x0ff820,
+    [Scene0EC5] = 0x0ec57c,
+    [Explosion] = 0x0e91f0,
+    [ApeBody] = 0x0e867e,
+    [ApeArm] = 0x0e8c93,
+    [Smoke] = 0x0cdb00,
+    [Sprite0FEC] = 0x0fec79,
+    [ApeFace] = 0x0fd730,
+    [ApeFaceAlt] = 0x0fdeed,
+    [ApeBodyAlt] = 0x0e8a1c,
+    [ApeArmAlt] = 0x0e8eed,
+  };
+  /* Each entry starts a run that lasts until the next effect ID. */
+  static const struct { uint8_t first, sheet; } runs[] = {
+    {0x00,Cliff}, {0x02,Spray}, {0x04,Rush}, {0x06,Rocks},
+    {0x07,Diagonal}, {0x09,Radial}, {0x0a,Diagonal}, {0x0c,Radial},
+    {0x0d,Diagonal}, {0x0f,Scene0EB1}, {0x10,Flight}, {0x1c,Rush},
+    {0x1f,Diagonal}, {0x20,Sprite0CEF}, {0x21,Energy}, {0x24,Sprite0CEF},
+    {0x25,Sprite0CE4}, {0x28,Training}, {0x2d,Energy}, {0x30,Beam},
+    {0x3c,Beam0EEE}, {0x48,Sprite0FED}, {0x4e,Beam}, {0x4f,Sprite0FF8},
+    {0x51,Scene0EC5}, {0x65,Sprite0CE6}, {0x67,Energy}, {0x69,Sprite0CE6},
+    {0x6a,Energy}, {0x6b,Sprite0CEF}, {0x6c,Sprite0CE6}, {0x6e,Sprite0CEF},
+    {0x6f,Sprite0CE6}, {0x70,Energy}, {0x74,Sprite0CEF}, {0x75,Energy},
+    {0x76,Flight}, {0x77,Energy}, {0x78,Rocks}, {0x7b,Sprite0CE4},
+    {0x7d,Energy}, {0x7f,Sprite0CEF}, {0x80,Cliff}, {0x81,Energy},
+    {0x83,Explosion}, {0x8a,Flight}, {0x8c,Energy}, {0x8e,Sprite0CE6},
+    {0x8f,Energy}, {0x90,Sprite0CE6}, {0x91,ApeBody}, {0x92,ApeBodyAlt},
+    {0x93,ApeArm}, {0x94,ApeArmAlt}, {0x95,Smoke}, {0x96,Sprite0FEC},
+    {0x97,ApeFace}, {0x98,ApeFaceAlt}, {0x99,Smoke}, {0x9a,Flight},
+    {0x9b,Energy},
+  };
+  static uint8_t pointers[3*SheetCount], sheets[0x9c];
+  for(unsigned i = 0; i < SheetCount; i++) {
+    word(pointers+3*i,address[i]);
+    pointers[3*i+2] = address[i] >> 16;
+  }
+  unsigned run = 0;
+  for(unsigned id = 0; id < sizeof sheets; id++) {
+    if(run+1 < sizeof runs/sizeof *runs && id == runs[run+1].first) run++;
+    sheets[id] = runs[run].sheet;
+  }
+  *directory = (Section){0x2e0b1,sizeof pointers,pointers};
+  *lookup = (Section){0xe92b2,sizeof sheets,sheets};
+}
+
 bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]) {
   static uint8_t early[0xbba59-0xb969c], late[0xf4b06-0xf40c6];
   if(!encode_bank(early,sizeof early,0x969c,FIRST_EFFECT_MAP,0x50) ||
@@ -100,6 +173,7 @@ bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]) {
     out[3+i] = pack_backdrop(extra[i]);
     if(!out[3+i].length) return false;
   }
+  pack_effect_sheets(&out[8],&out[9]);
   return true;
 }
 

@@ -530,7 +530,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:DEC3–DFC1 | 02DEC3–02DFC1 | 255 | reactions.s, paired poses, contact positions and strike sound |
 | $05:DFC2–DFE2 | 02DFC2–02DFE2 | 33 | Contact offset set for each fighter sheet |
 | $05:DFE3–E017 | 02DFE3–02E017 | 53 | reactions.s, check both actors for completion and scale movement speed |
+| $05:E018–E0B0 | 02E018–02E0B0 | 153 | battle_effects.s, select a graphics sheet, decompress it and queue its VRAM transfer |
+| $05:E0B1–E101 | 02E0B1–02E101 | 81 | Pointers to 27 shared effect sheets |
+| $05:F82B–F885 | 02F82B–02F885 | 91 | battle_effects.s, load a backdrop and reset the layer scroll |
 | $05:F886–F8A0 | 02F886–02F8A0 | 27 | Nine battle backdrop pointers |
+| $05:F8A1–F9AF | 02F8A1–02F9AF | 271 | battle_effects.s, expand symmetric rows, queue, mirror and clear the tilemap |
 | $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
 | $06:D109–E034 | 035109–036034 | 3,884 | 83 event pointers, 1,389 commands and 16 paths |
 | $06:E035–E53E | 036035–03653E | 1,290 | Outdoor surfaces |
@@ -754,6 +758,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:8FEC–908B | 0E8FEC–0E908B | 160 | Eight sets of ten contact positions |
 | $1D:908C–9182 | 0E908C–0E9182 | 247 | Five attack scripts and pointers |
 | $1D:9183–92B1 | 0E9183–0E92B1 | 303 | Five guard scripts with contact cues and pointers |
+| $1D:92B2–934D | 0E92B2–0E934D | 156 | Graphics sheet selection by effect ID |
 | $1D:934E–950D | 0E934E–0E950D | 448 | Two support card weights and IDs per encounter group |
 | $1D:9568–95A7 | 0E9568–0E95A7 | 64 | Attack patterns by level and rank |
 | $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |

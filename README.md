@@ -161,7 +161,9 @@ or emerge from the rapid-fire explosion unharmed.
 
 Super Saiyan Goku’s Kamehameha has a longer impact against certain
 fighters, including Frieza’s third and final forms. The camera cuts
-to the defender as the energy ball grows behind them.
+to the defender as the energy ball grows behind them. On a dodge,
+the defender leaps above the blast and reappears against vertical
+speed lines. On a deflection, they hold their ground through the flash.
 
 If Shōgekiha hits and the enemy survives without a follow-up rush,
 the next turn starts automatically. On the coast, Piccolo can finish
@@ -948,8 +950,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**884,932 bytes come from source**, including 42,528 bytes of bank fill.
-The build copies 163,644 bytes from
+**885,684 bytes come from source**, including 42,528 bytes of bank fill.
+The build copies 162,892 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
