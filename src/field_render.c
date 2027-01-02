@@ -866,8 +866,6 @@ static bool paint_snake_way(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
-#include "engine/recovery_art.inc"
-
 static void dim_screen(FieldScreen screen, unsigned brightness);
 
 static bool paint_pods(const FieldGame *game, FieldScreen screen) {
@@ -934,6 +932,7 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   unsigned first = play->printStart;
   bool invasion = warning || arrival || game->talk.cursor.script == 122;
   unsigned blink = motion-(namek || retreat ? 10 : invasion ? 9 : CHAPTER_BLINK_PHASE);
+  if(script == 135) blink = motion+CHAPTER_BLINK_PERIOD;
   if(arrival && first == POD_NEXT_PAGE-1 && age < first && (!namek || age)) blink--;
   bool upload = false, arrow = false;
   bool between = (warning && first < WARNING_OPENING) || (arrival && first < (namek ? NAMEK_OPENING : ARRIVAL_OPENING)) ||
@@ -1329,17 +1328,35 @@ static bool paint_capsule_flight(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
-static void recovery_chamber(const FieldGame *game, FieldScreen screen, unsigned lid) {
-  ActorFrame frame = {0};
+static void draw_chamber(ActorFrame *frame, unsigned lid) {
   const ChapterGroup *objects = &chapterScenery[chapterSceneryIndex[RECOVERY_SCENERY]];
   for(unsigned i = 0; i < objects->count; i++) {
     ChapterPlacement part = objects->members[i];
-    draw_pose(&frame,&scenery_poses[part.kind],part.x,i ? part.y : lid,0,true,FIELD_HEIGHT,false);
+    draw_pose(frame,&scenery_poses[part.kind],part.x,i ? part.y : lid,0,true,FIELD_HEIGHT,false);
   }
-  const ChapterPlayer *player = &chapterPlayers[RECOVERY_ROOM];
-  draw_pose(&frame,actor_shape(PLAYER_1_06),player->x,player->y-8,0,false,FIELD_HEIGHT,false);
-  ChapterPlacement goku = chapterCast[chapterCastIndex[8]].members[0];
-  draw_pose(&frame,actor_shape(WALKER_51_0),goku.x,goku.y,0,true,FIELD_HEIGHT,false);
+}
+
+static void recovery_chamber(const FieldGame *game, FieldScreen screen, unsigned lid) {
+  ActorFrame frame = {0};
+  if(game->talk.cursor.script == 102) {
+    const ChapterPlayback *play = &game->chapter.playback;
+    const ChapterPlayer *goku = &chapterPlayers[RECOVERY_WAKE];
+    unsigned flight = !game->talk.visible && play->pageAge >= play->flightStart ?
+                      play->pageAge-play->flightStart+1 : 0;
+    /* The player moves in front of the chamber after the takeoff pose. */
+    if(flight <= 1) draw_chamber(&frame,lid);
+    if(flight <= WAKE_FLIGHT+1)
+      draw_pose(&frame,actor_shape(flight ? PLAYER_0_10 : PLAYER_0_04),goku->x,
+                (int)goku->y-12-(flight ? 1+3*(int)(flight-1) : 0),0,false,FIELD_HEIGHT,false);
+    if(flight) draw_pose(&frame,actor_shape(PLAYER_0_00),goku->x,goku->y,0,false,FIELD_HEIGHT,false);
+    if(flight > 1) draw_chamber(&frame,lid);
+  } else {
+    draw_chamber(&frame,lid);
+    const ChapterPlayer *player = &chapterPlayers[RECOVERY_ROOM];
+    draw_pose(&frame,actor_shape(PLAYER_1_06),player->x,player->y-8,0,false,FIELD_HEIGHT,false);
+    ChapterPlacement goku = chapterCast[chapterCastIndex[8]].members[0];
+    draw_pose(&frame,actor_shape(WALKER_51_0),goku.x,goku.y,0,true,FIELD_HEIGHT,false);
+  }
   paint_field_sprites(screen+1,FIELD_HEIGHT-1,&game->sprites,&frame);
 }
 
@@ -1381,6 +1398,23 @@ static bool paint_ship_dialogue(const FieldGame *game, FieldScreen screen, World
       }
       return true;
     }
+  } else if(view.cursor.script == 102) {
+    unsigned lift = 0;
+    if(!view.visible) {
+      unsigned start = play->flightStart-WAKE_PAUSE-WAKE_TRAVEL;
+      if(age >= start) lift = 1+(age-start)/2;
+      if(lift > 25) lift = 25;
+    }
+    recovery_chamber(game,screen,recoveryStops[4]-lift);
+    if(play->printStart == WAKE_TEXT && age < WAKE_WINDOW) {
+      dim_screen(screen,age);
+      return true;
+    }
+    if(!view.visible && age >= CHAMBER_CLOSE) {
+      unsigned fade = play->flightStart+WAKE_FLIGHT;
+      if(age > fade) dim_screen(screen,age >= fade+15 ? 0 : fade+15-age);
+      return true;
+    }
   } else {
     /* The lid reaches its stop one display update after the script starts. */
     unsigned lid = recoveryStops[4];
@@ -1401,6 +1435,10 @@ static bool paint_ship_dialogue(const FieldGame *game, FieldScreen screen, World
     /* Keep the previous page and its prompt frozen during portrait DMA. */
     view.page = play->previous;
     if(age < 3) view.face = play->speaker;
+    if(view.cursor.script == 102 && play->clearEarly && age && view.visible) {
+      view.page = (TextPage){.portrait=true};
+      if(!draw_menu_layout(&view.page,0,0)) return false;
+    }
   } else {
     view.page = (TextPage){0};
     if(!draw_menu_layout(&view.page,0,0)) return false;
@@ -1419,7 +1457,7 @@ static bool paint_ship_dialogue(const FieldGame *game, FieldScreen screen, World
   }
   /* The ship applies one step toward magenta to the portrait palette
    * on each upload, including the two frames before the face changes. */
-  if(!outside && nextPage && (age || !view.visible))
+  if(view.cursor.script == 102 || (!outside && nextPage && (age || !view.visible)))
     for(unsigned i = 0; i < 16; i++)
       view.face.palette.colors[i] = scene_color(view.face.palette.colors[i],0x7c1f,1);
   paint_page(game,screen,&view);
@@ -1440,6 +1478,27 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   ActorFrame frame = {0};
+  if(script == 135) {
+    const ChapterPlayback *play = &game->chapter.playback;
+    unsigned age = play->pageAge;
+    if(!game->talk.visible && age >= 40) return true;
+    if(game->talk.visible) {
+      if(!paint_chapter_dialogue(game,screen)) return false;
+      dim_screen(screen,age);
+    } else {
+      ConversationView view = game->talk;
+      view.page = play->previous;
+      view.page.tiles[view.page.promptRow][view.page.promptColumn] =
+        0x2929+((play->motion/CHAPTER_BLINK_PERIOD)&1);
+      if(age) {
+        view.page = (TextPage){0};
+        if(!draw_menu_layout(&view.page,1,0)) return false;
+      }
+      paint_page(game,screen,&view);
+      if(age >= 12) dim_screen(screen,14-(age-12)/2);
+    }
+    return true;
+  }
   if(script == 86) return paint_wish(game,screen,SHENRON);
   if(script >= 172 && script <= 174) return paint_wish(game,screen,PORUNGA);
   if(script == 175) {
@@ -1485,13 +1544,7 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
       else dim_screen(screen,age ? age-1 : 0);
       return true;
     }
-    if(script != 102) return paint_ship_dialogue(game,screen,camera);
-    unsigned lift = game->talk.more ? 0 : 24;
-    for(unsigned y = 0; y < 104; y++)
-      for(unsigned x = 0; x < 64; x++) {
-        char ink = chamberPixels[y][x];
-        if(ink != '.') color_pixel(screen[52+y-lift][96+x], chamberColors[ink-'A']);
-      }
+    return paint_ship_dialogue(game,screen,camera);
   } else if(script >= 197 && script <= 201) {
     const ForceCamera *camera = &game->chapter.playback.force;
     paint_force_entry(screen,script-197,camera);

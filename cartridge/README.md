@@ -874,6 +874,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $06:FD5F–FFFF | 037D5F–037FFF | 673 | $FF padding |
 | $07:8000–8F15 | 038000–038F15 | 3,862 | 368 field scripts, pointers and special text origins |
 | $07:8F16–D79D | 038F16–03D79D | 18,568 | Message directories and 490 texts |
+| $07:D79E–D79F | 03D79E–03D79F | 2 | Two unassigned bytes after the last menu message |
 | $07:ED63–FFFF | 03ED63–03FFFF | 4,765 | $FF padding |
 | $08:8000–8D17 | 040000–040D17 | 3,352 | 384 compressed text and interface tiles |
 | $08:8D18–8D4B | 040D18–040D4B | 52 | $FF padding |
@@ -978,6 +979,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0C:FA63–FA7F | 067A63–067A7F | 29 | $FF padding |
 | $0C:FA80–FAFF | 067A80–067AFF | 128 | Gravity room palette and empty rows |
 | $0C:FB00–FFFF | 067B00–067FFF | 1,280 | $FF padding |
+| $0D:81A0–81BF | 0681A0–0681BF | 32 | Unassigned fighter palette between Panira and Yajirobe |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:8269–829D | 068269–06829D | 53 | Action rates for 105 fighter records |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
@@ -985,6 +987,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0D:83D9–8441 | 0683D9–068441 | 105 | Paired retreat rules by fighter |
 | $0D:FFAF–FFFF | 06FFAF–06FFFF | 81 | $FF padding |
 | $0E:8000–867B | 070000–07067B | 1,660 | 157 two-bit tiles for the travelling Kamehameha |
+| $0E:867C–867D | 07067C–07067D | 2 | $FF padding |
 | $0E:867E–91EF | 07067E–0711EF | 2,930 | Four Great Ape sheets, 316 two-bit body and arm tiles |
 | $0E:91F0–997C | 0711F0–07197C | 1,933 | 238 two-bit explosion tiles |
 | $0E:997D–A1EF | 07197D–0721EF | 2,163 | 187 two-bit Ki training aura tiles |
@@ -1001,25 +1004,35 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0E:F79E–FBB5 | 07779E–077BB5 | 1,048 | Gravity room floor tiles, alignment and 32 colors |
 | $0E:FBB6–FFFF | 077BB6–077FFF | 1,098 | $FF padding |
 | $0F:8000–9F51 | 078000–079F51 | 8,018 | Field sheets 0–5 |
+| $0F:9F52–9F58 | 079F52–079F58 | 7 | $FF padding |
 | $0F:9F59–A22C | 079F59–07A22C | 724 | Field sheets 6–7 |
+| $0F:A22D–A240 | 07A22D–07A240 | 20 | $FF padding |
 | $0F:A241–B5C1 | 07A241–07B5C1 | 4,993 | Field sheets 8–17 |
+| $0F:B5C2–B5D4 | 07B5C2–07B5D4 | 19 | $FF padding |
 | $0F:B5D5–C8C9 | 07B5D5–07C8C9 | 4,853 | Field sheets 18–28 |
+| $0F:C8CA–C8CE | 07C8CA–07C8CE | 5 | $FF padding |
 | $0F:C8CF–D72E | 07C8CF–07D72E | 3,680 | Field sheets 29–37 |
+| $0F:D72F–D72F | 07D72F–07D72F | 1 | $FF padding |
 | $0F:D730–EC78 | 07D730–07EC78 | 5,449 | Great Ape faces, two four-bit sheets with 80 shared tiles |
 | $0F:EC79–ED99 | 07EC79–07ED99 | 289 | 16 four-bit fragment tiles |
 | $0F:ED9A–F81F | 07ED9A–07F81F | 2,694 | 239 two-bit beam and impact tiles |
 | $0F:F820–F9C5 | 07F820–07F9C5 | 422 | 44 two-bit narrow beam and lightning tiles |
 | $0F:F9C6–FFFF | 07F9C6–07FFFF | 1,594 | $FF padding |
+| $10:8000–81EC | 080000–0801EC | 493 | battle_scroll.s, parallax scrolling, camera limits and shake |
 | $10:81ED–827C | 0801ED–08027C | 144 | Eight layouts for timed effects and shadows from landing.c |
+| $10:827D–82BC | 08027D–0802BC | 64 | Four effect colors and blank entries |
 | $10:82BD–83BC | 0802BD–0803BC | 256 | Four follow-up speed-line gradients and their dim phases |
 | $10:83BD–843C | 0803BD–08043C | 128 | Red, violet, green and blue radial palette cycles |
 | $10:843D–85BC | 08043D–0805BC | 384 | Four diamond gradients with three brightness levels each |
+| $10:85BD–87BC | 0805BD–0807BC | 512 | Eight burst gradients and highlight palettes |
 | $10:87BD–87DC | 0807BD–0807DC | 32 | Dust cloud palettes |
 | $10:87DD–87FC | 0807DD–0807FC | 32 | Namek spray palettes |
 | $10:87FD–881C | 0807FD–08081C | 32 | Earth spray palettes |
+| $10:881D–883C | 08081D–08083C | 32 | Four gold spark palettes |
 | $10:883D–88BC | 08083D–0808BC | 128 | Four Ki aura palette cycles |
+| $10:88BD–89FC | 0808BD–0809FC | 320 | Violet gradients, pulse colors and rotating accents |
 | $10:89FD–8A5C | 0809FD–080A5C | 96 | Gold, blue and violet rush palette cycles |
-| $10:8A5D–8A64 | 080A5D–080A64 | 8 | Cliff base colors |
+| $10:8A5D–8A7C | 080A5D–080A7C | 32 | Cliff base colors and empty slots |
 | $10:8A7D–8A9C | 080A7D–080A9C | 32 | Earth rock palette |
 | $10:8A9D–8ABC | 080A9D–080ABC | 32 | Namek rock palette |
 | $10:8ABD–8ADC | 080ABD–080ADC | 32 | Gray and gold effect palettes |
@@ -1038,6 +1051,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $10:9A39–9A90 | 081A39–081A90 | 88 | Small energy ball rows |
 | $10:9A91–9B68 | 081A91–081B68 | 216 | Large energy ball rows |
 | $10:9B69–9CF6 | 081B69–081CF6 | 398 | Explosion rays layout |
+| $10:F25D–F294 | 08725D–087294 | 56 | Unreferenced pair of compressed sprite tiles |
 | $10:FD4D–FFFF | 087D4D–087FFF | 691 | $FF padding |
 | $11:8000–BFFF | 088000–08BFFF | 16,384 | $FF padding |
 | $11:C000–CC44 | 08C000–08CC44 | 3,141 | 256 shoreline tiles |
@@ -1055,14 +1069,15 @@ local cartridge. Only the following regions count toward reconstruction.
 | $11:E8C0–E8FF | 08E8C0–08E8FF | 64 | Indoor battle palettes |
 | $11:E900–E93F | 08E900–08E93F | 64 | King Kai’s sky colors |
 | $11:E940–E97F | 08E940–08E97F | 64 | Island colors |
+| $11:E980–E9FF | 08E980–08E9FF | 128 | $FF padding |
 | $11:EA00–FFFF | 08EA00–08FFFF | 5,632 | Field palette schemes 0–21 |
-| $12:8000–FCF7 | 090000–097CF7 | 31,983 | 24 flight drawings, excluding nine alignment bytes |
+| $12:8000–FCF7 | 090000–097CF7 | 31,992 | 24 flight drawings including nine alignment bytes |
 | $12:FCF8–FF79 | 097CF8–097F79 | 642 | Flight palettes 0–20 |
 | $12:FF7A–FFFF | 097F7A–097FFF | 134 | $FF padding |
 | $13:8000–A0D3 | 098000–09A0D3 | 8,404 | Three impact sheets with 360 tiles |
 | $13:A0D4–A3C1 | 09A0D4–09A3C1 | 750 | Flight palettes 21–44, including the shared final color |
 | $13:A3C2–A45D | 09A3C2–09A45D | 156 | Five impact palettes after the shared word |
-| $13:A45E–AE62 | 09A45E–09AE62 | 2,563 | Five impact layouts excluding two alignment bytes |
+| $13:A45E–AE63 | 09A45E–09AE63 | 2,566 | Five impact layouts including three alignment bytes |
 | $13:AE64–B98D | 09AE64–09B98D | 2,858 | 169 capsule ship tiles |
 | $13:B98E–BF9F | 09B98E–09BF9F | 1,554 | 83 dragon sprite tiles |
 | $13:BFA0–C87C | 09BFA0–09C87C | 2,269 | Ginyu Force group pose, 105 sprite tiles |
@@ -1070,6 +1085,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:D1BA–E460 | 09D1BA–09E460 | 4,775 | Frieza’s transformation, 374 sprite tiles |
 | $13:E461–E4A0 | 09E461–09E4A0 | 64 | Ship sprite colors |
 | $13:E4A1–E4E0 | 09E4A1–09E4E0 | 64 | Dragon sprite colors |
+| $13:E4E1–E4E1 | 09E4E1–09E4E1 | 1 | Sprite palette alignment |
 | $13:E4E2–E541 | 09E4E2–09E541 | 96 | Guldo, Recoome and Captain Ginyu palettes |
 | $13:E542–E561 | 09E542–09E561 | 32 | Frieza and hover pod colors |
 | $13:E562–E581 | 09E562–09E581 | 32 | Transformation sprite palette |
@@ -1082,15 +1098,18 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:EB47–EB9E | 09EB47–09EB9E | 88 | launch.s, draw a scene sprite group at its anchor |
 | $13:EB9F–EBA6 | 09EB9F–09EBA6 | 8 | Island launch shadow position |
 | $13:EBA7–EBBE | 09EBA7–09EBBE | 24 | Group pose pointers and positions |
+| $13:EBBF–EBC6 | 09EBBF–09EBC6 | 8 | Island flash position and layout pointer |
 | $13:EBC7–EC6E | 09EBC7–09EC6E | 168 | Transformation sprite directory, 21 groups |
 | $13:EC6F–ECA6 | 09EC6F–09ECA6 | 56 | Capsule hull and shadow positions, including the shifted hatch pose |
 | $13:ECA7–ED66 | 09ECA7–09ED66 | 192 | Speed-line pointers, centers and palette selections |
 | $13:ED67–ED7E | 09ED67–09ED7E | 24 | Landing shadow and both Namekian ship positions |
+| $13:ED7F–ED86 | 09ED7F–09ED86 | 8 | Four-tile sprite position and layout pointer |
 | $13:ED87–FFFF | 09ED87–09FFFF | 4,729 | $FF padding |
 | $14:FFD1–FFFF | 0A7FD1–0A7FFF | 47 | $FF padding |
 | $15:8060–8125 | 0A8060–0A8125 | 198 | 33 pairs of pointers to fighter sheets and layouts |
 | $15:FFA9–FFFF | 0AFFA9–0AFFFF | 87 | $FF padding |
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
+| $16:8728–8729 | 0B0728–0B0729 | 2 | $FF padding |
 | $16:872A–FF46 | 0B072A–0B7F46 | 30,749 | 34 portrait pairs |
 | $16:FF47–FFFF | 0B7F47–0B7FFF | 185 | $FF padding |
 | $17:8000–86AB | 0B8000–0B86AB | 1,708 | Projectile head and trail directories, 11 scrolling patterns, two stationary beams and 22 vertical beam tiles |
@@ -1104,6 +1123,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $17:92EE–969B | 0B92EE–0B969B | 942 | Mirrored color rings and partial final row |
 | $17:969C–BA58 | 0B969C–0BBA58 | 9,149 | Battle effect maps $30–50, including three compressed screens and three shared stages |
 | $17:BA59–C178 | 0BBA59–0BC178 | 1,824 | Seven sprite layouts, four Great Ape tile maps and the face palette |
+| $17:D6D6–D717 | 0BD6D6–0BD717 | 66 | Unreferenced pair of compressed sprite tiles |
+| $17:FFF7–FFFF | 0BFFF7–0BFFFF | 9 | $FF padding |
 | $18:8000–80D7 | 0C0000–0C00D7 | 216 | Bank A instruments, noise presets, levels and driver transfer header |
 | $18:8D61–8D76 | 0C0D61–0C0D76 | 22 | Bank A pan curve |
 | $18:8DAA–8DC3 | 0C0DAA–0C0DC3 | 26 | Bank A note frequencies |
@@ -1513,11 +1534,12 @@ overlap the map dispatcher. Its instructions are counted only once.
 
 [Field graphics packing](field_art.c) encodes 1,020 tiles. Sheet 6
 ends with a literal zero at $0F:A0E2. That byte also starts the length
-word of sheet 7. The builder checks equality and emits it once. Four
-gaps between compressed sheets remain outside the source count.
+word of sheet 7. The builder checks equality and emits it once. The builder fills
+the unused spaces between sheets with $FF.
 
 [Landscape packing](landscape.c) reconstructs 120 page pointers from
-100 shared pages. Slot 98 at $0C:C400 has no pointer and is left out.
+100 shared pages. The builder keeps the unreferenced interior at
+$0C:C400 separate from playable layouts.
 The two atlas tables end with five cells each. Their short final rows
 leave gaps in both the tile and surface tables.
 
@@ -1525,8 +1547,8 @@ leave gaps in both the tile and surface tables.
 two empty slots. Each record selects a palette in bank $09, a 24-bit
 block address and one bit for the face within the block. The builder
 derives these values from the [pair layout](portrait_addresses.inc)
-and the engine's speaker assignments. The gap at $16:8728–8729 is
-outside the compressed blocks.
+and the engine's speaker assignments. The builder adds two bytes of
+$FF padding at $16:8728–8729 between compressed blocks.
 
 The graphics builder in [art.c](art.c) converts the editable pixel rows
 to two bit planes for text and four for fighters and scenery.

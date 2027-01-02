@@ -2250,13 +2250,13 @@ static void bring_goku_back(FieldGame *game) {
   CHECK(game->chapter.active && game->talk.cursor.script == 135 && fight->phase == NO_BATTLE);
   CHECK(fight->roundCounter == 3);
   CHECK(battle->waitingFrieza.hp == 1500 && (game->flags[1]&1));
-  bool chamber = false;
-  for(unsigned i = 0; i < 50 && game->chapter.active; i++) {
-    if(game->talk.cursor.script == 102) chamber = true;
+  unsigned chamber = 0;
+  for(unsigned i = 0; i < 800 && game->chapter.active; i++) {
+    if(game->talk.cursor.script == 102) chamber++;
     CHECK(render_field_game(game, screen));
     CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.interact=true}));
   }
-  CHECK(chamber && !game->event.active && !game->chapter.active);
+  CHECK(chamber >= WAKE_TEXT+WAKE_PAUSE+WAKE_FLIGHT && !game->event.active && !game->chapter.active);
   Hero goku = battle->party.heroes[0];
   CHECK(goku.path == PATH_GOKU && goku.level == 47 && goku.hp == goku.maxHp);
   CHECK(!battle->party.heroes[1].active && battle->party.previousCount >= 1);

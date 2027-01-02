@@ -87,6 +87,32 @@ size_t pack_sprite_sections(Section *sections) {
     sections[count++] = section(tile_address[i], size, compressed[i]);
   }
 
+  /* Two compressed tile pairs are absent from the fighter pose lists.
+   * Keep their original slots without assigning them to a fighter. */
+  static const char unused[2][16][9] = {
+    {
+      "AAAKAAAB","JJJAJAJA","AAAJAAJA","AAAAAAJA",
+      "AJJJEAAA","JAAAKKKK","AABBAAAA","ABBBBBBB",
+      "BBCA....","DCDA....","CCDA....","AAA.....",
+      "........","AAA.....","KKKA....","AAAA....",
+    },
+    {
+      "....ALKK","...ALKKK","..ALKKKK","..ALKKKK",
+      ".ALKLKKK",".AKKLLLL","ALKKKLLL","AKKKKKLL",
+      "KKKKLLA.","KKKLLLA.","KKKLLA..","KLLLA...",
+      "LLLA....","LAA.....","A.......","A.......",
+    },
+  };
+  static uint8_t pairs[2][PACKED_CAPACITY(64)];
+  for(unsigned i = 0; i < 2; i++) {
+    SpriteTile tiles[2];
+    for(unsigned j = 0; j < 2; j++)
+      if(!read_indexed_tile(tiles[j],(const char *)unused[i]+8*9*j,9)) return 0;
+    size_t size = compress_tiles(tiles,2,4,pairs[i]);
+    if(!size) return 0;
+    sections[count++] = section(i ? 0x17d6d6 : 0x10f25d,size,pairs[i]);
+  }
+
   /* A single block is addressed directly. Multi-part drawings use a
    * zero-terminated list of pointers in the same bank as the blocks. */
   for(unsigned i = 1; i < DRAWING_COUNT; i++) {

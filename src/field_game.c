@@ -293,7 +293,7 @@ static bool step_transformation(FieldGame *game, bool confirm) {
 static bool timed_chapter(unsigned script) {
   return (script >= 77 && script <= 79) || script == 89 || voyage_narration(script) || script == 140 ||
          script == 68 || script == 87 || script == 88 || script == 105 || script == 118 ||
-         script == 122 || script == 126 || script == 159 || script == 160 || (script >= 163 && script <= 165);
+         script == 102 || script == 135 || script == 122 || script == 126 || script == 159 || script == 160 || (script >= 163 && script <= 165);
 }
 
 /* A portrait transfer pauses the blink clock. The final partial
@@ -331,8 +331,9 @@ static bool layout_page(FieldGame *game) {
     if((talk->cursor.script >= 77 && talk->cursor.script <= 79) || talk->cursor.script == 89 ||
        talk->cursor.script == 140 || voyage_narration(talk->cursor.script)) phase = 2;
     if(radar || talk->cursor.script == 159) phase = 1;
-    bool ship = talk->cursor.script >= 163 && talk->cursor.script <= 165;
-    if(ship) phase = 0;
+    bool ship = talk->cursor.script == 102 ||
+                (talk->cursor.script >= 163 && talk->cursor.script <= 165);
+    if(ship || talk->cursor.script == 102 || talk->cursor.script == 135) phase = 0;
     bool transfer = ship || (reunion && talk->cursor.script != 143);
     chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,phase);
   }
@@ -525,6 +526,8 @@ static bool advance_chapter(FieldGame *game) {
       game->tick = 0;
       game->chapter.playback = (ChapterPlayback){.motion=game->chapter.playback.motion,.printStart=10};
     }
+    if(part->script == 135)
+      game->chapter.playback = (ChapterPlayback){.motion=173,.printStart=RECOVERY_NOTICE};
     if(part->script == 122) {
       game->chapter.playback = (ChapterPlayback){.printStart=FLIGHT_OPENING};
       if(!load_chase_tiles(&game->pursuit.tiles)) return false;
@@ -593,6 +596,10 @@ static bool advance_chapter(FieldGame *game) {
       game->tick = 0;
       if(script == 164) game->chapter.playback = (ChapterPlayback){.motion=1,.printStart=CHAMBER_OPENING};
       if(script == 102) {
+        unsigned clock = game->chapter.playback.motion-WAKE_MAP_LOAD;
+        game->chapter.playback = (ChapterPlayback){.motion=clock,.printStart=WAKE_TEXT};
+        FieldAppearance look = {.playerArt=chapterPlayers[RECOVERY_WAKE].art,.fieldArt=21};
+        if(!load_field_sprites(&game->sprites,look)) return false;
         if(!load_field_map(&game->terrain, 55) || !load_room_art(&game->background, 55)) return false;
         for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
       } else if(script == 163 || script == 165) {
@@ -3974,7 +3981,18 @@ static bool step_timed_chapter(FieldGame *game, bool confirm) {
   if(talk->cursor.script >= 77 && talk->cursor.script <= 79) return step_retreat(game,confirm);
   if(talk->cursor.script == 89 || voyage_narration(talk->cursor.script) || talk->cursor.script == 140)
     return step_first_voyage(game,confirm);
-  if(talk->cursor.script >= 163 && talk->cursor.script <= 165) {
+  if(talk->cursor.script == 135) {
+    play->motion++;
+    if(!talk->visible) return ++play->pageAge < RECOVERY_LOAD;
+    if(!confirm || play->pageAge < play->ready) {
+      play->pageAge++;
+      return true;
+    }
+    play->previous = talk->page;
+    play->pageAge = 0;
+    return false;
+  }
+  if(talk->cursor.script == 102 || (talk->cursor.script >= 163 && talk->cursor.script <= 165)) {
     bool boarding = talk->cursor.script == 163;
     if(boarding && game->tick) return false;
     bool outside = talk->cursor.script == 165;
@@ -3982,6 +4000,7 @@ static bool step_timed_chapter(FieldGame *game, bool confirm) {
     /* The portrait upload holds the blink clock for one frame. */
     if(!talk->visible || play->pageAge+2 != play->printStart) play->motion++;
     if(!talk->visible) {
+      if(talk->cursor.script == 102) return play->pageAge < play->flightStart+WAKE_FLIGHT+WAKE_BLACK;
       if(boarding) return play->pageAge < BOARD_TRANSFER;
       return play->pageAge < (outside ? SHIP_EXIT : CHAMBER_RETURN);
     }
@@ -3990,6 +4009,13 @@ static bool step_timed_chapter(FieldGame *game, bool confirm) {
     play->previous.tiles[talk->page.promptRow][talk->page.promptColumn] =
       0x2929+((play->motion/CHAPTER_BLINK_PERIOD)&1);
     play->speaker = talk->face;
+    if(talk->cursor.script == 102) {
+      /* The next prompt update can clear the old text before the portrait arrives. */
+      play->clearEarly = (play->motion+1)%CHAPTER_BLINK_PERIOD == 0;
+      if(!talk->more) {
+        play->flightStart = WAKE_LID+WAKE_TRAVEL+WAKE_PAUSE-(play->motion&1);
+      }
+    }
     play->printStart = outside && !talk->more ? SHIP_NEW_SPEAKER : CHAMBER_PAGE;
     play->pageAge = 0;
     return false;

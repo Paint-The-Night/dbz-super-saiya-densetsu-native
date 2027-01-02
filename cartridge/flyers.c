@@ -73,6 +73,10 @@ bool pack_flyers(Section out[FLYER_SECTIONS]) {
   static uint8_t bank[21*32], extra[24*32];
   uint8_t *layout = layouts;
   unsigned starts[FLIGHT_DRAWINGS];
+  /* Odd-length streams start the next drawing on an even address.
+   * The bytes between streams vary in Rev 1 and are never decoded. */
+  static const uint8_t alignment[] = {0xff,0xbf,0x5f,0x48,0x5c,0x50,0xed,0xb9,0x81};
+  unsigned odd = 0;
   size_t address = 0x90000, size = 0, tail = 0;
   for(unsigned i = 0; i < FLIGHT_DRAWINGS; i++) {
     SpriteTile tiles[FLIGHT_MAX_TILES] = {0};
@@ -81,10 +85,14 @@ bool pack_flyers(Section out[FLYER_SECTIONS]) {
     pointer(drawings+3*i,address);
     size_t length = compress_tiles(tiles,flyerSheets[i].count,4,packed[i]);
     if(!length) return false;
+    if(length&1) {
+      if(odd >= sizeof alignment || length >= sizeof packed[i]) return false;
+      packed[i][length++] = alignment[odd++];
+    }
     out[6+i] = (Section){address,length,packed[i]};
-    /* Odd lengths have an unrelated byte before the next even address. */
-    address += length+(length&1);
+    address += length;
   }
+  if(odd != sizeof alignment) return false;
   /* The first 21 palettes follow the drawings in bank 12. */
   for(unsigned i = 0; i < FLYER_COUNT; i++) {
     const FlightStyle *style = &flightStyles[i];
@@ -330,7 +338,84 @@ static Section effect_palettes(const uint8_t blueCycle[32]) {
   return (Section){0x46e00,sizeof pages,(const uint8_t *)pages};
 }
 
+/* Bank 10 battle palettes. The effect dispatcher in battle_palettes.s
+ * selects groups of four inks, each starting with a transparent entry. */
+static void pack_battle_colors(Section out[4]) {
+  static uint8_t marker[64], bursts[8][64], gold[32], accents[10][32];
+  word(marker,0x7c00);
+  word(marker+2,0x18c6);
+  word(marker+4,0x7fff);
+  word(marker+6,0x1fff);
+  out[0] = (Section){0x8027d,sizeof marker,marker};
+
+  /* Each burst begins with the same nine-band order as the rush
+   * gradients, followed by three highlight palettes and a blank row. */
+  static const uint16_t bands[8][9] = {
+    {0x7fff,0x6bff,0x7fff,0x3fff,0x3fff,0x0f7f,0x02ff,0x023f,0x019f},
+    {0x7fff,0x037f,0x02ff,0x027d,0x017a,0x00f4,0x008e,0x0048,0x0003},
+    {0x7fff,0x7fea,0x7f23,0x7660,0x6960,0x50e0,0x3880,0x2040,0x0c00},
+    {0x7fff,0x7ffa,0x7fff,0x7fef,0x7fef,0x7f63,0x7ee0,0x7e20,0x7d80},
+    {0x7fff,0x7f5f,0x7f1d,0x7e5c,0x7db7,0x7d17,0x7c95,0x7012,0x6410},
+    {0x7fff,0x7e39,0x7dd6,0x7492,0x5c0f,0x440b,0x3007,0x1805,0x0802},
+    {0x7fff,0x6bfa,0x53f4,0x37ed,0x2b8a,0x22e8,0x2a48,0x1de2,0x1960},
+    {0x7fff,0x5ff7,0x3bee,0x13e4,0x0360,0x02a0,0x0140,0x00a0,0x0040}
+  };
+  static const unsigned highlights[3][3] = {{5,7,6},{3,1,2},{5,3,4}};
+  for(unsigned i = 0; i < 8; i++) {
+    pack_gradient(bursts[i],0,bands[i],false);
+    for(unsigned row = 0; row < 3; row++)
+      for(unsigned j = 0; j < 3; j++)
+        word(bursts[i]+34+8*row+2*j,bands[i][highlights[row][j]]);
+  }
+  /* Individual inks differ from the regular gradient on Rev 1. */
+  word(bursts[0]+14,0x6bff);
+  word(bursts[0]+18,0x1fff);
+  word(bursts[0]+44,0x7fff);
+  word(bursts[0]+46,0x6bff);
+  word(bursts[0]+54,0x1fff);
+  word(bursts[2]+54,0x6d60);
+  word(bursts[3]+14,0x7ffa);
+  word(bursts[3]+18,0x7fe7);
+  word(bursts[3]+44,0x7fff);
+  word(bursts[3]+46,0x7ffa);
+  word(bursts[3]+54,0x7fe7);
+  word(bursts[5]+36,0x2002);
+  word(bursts[6]+46,0x53f6);
+  out[1] = (Section){0x805bd,sizeof bursts,bursts[0]};
+
+  static const uint16_t sparks[4][3] = {
+    {0x7fff,0x03ff,0x019f},{0x7fff,0x7fff,0x029f},
+    {0x47ff,0x7fff,0x037f},{0x5bff,0x019f,0x035f}
+  };
+  for(unsigned i = 0; i < 4; i++)
+    for(unsigned j = 0; j < 3; j++) word(gold+8*i+2*j+2,sparks[i][j]);
+  out[2] = (Section){0x8081d,sizeof gold,gold};
+
+  static const uint16_t violet[2][9] = {
+    {0x1003,0x1c04,0x2406,0x2c08,0x3409,0x3c0b,0x480d,0x580f,0x6812},
+    {0x0c02,0x0c02,0x0c02,0x1804,0x2005,0x2c07,0x380a,0x500e,0x6812}
+  };
+  for(unsigned i = 0; i < 2; i++) pack_gradient(accents[i],0x6198,violet[i],false);
+  static const uint16_t pulse[4] = {0x03df,0x7ed3,0x7d9a,0x33f1};
+  static const uint16_t cycle[4][3] = {
+    {0x7ff5,0x7f4f,0x7e86},{0x17ff,0x02df,0x017f},
+    {0x7edd,0x7db7,0x588f},{0x63f8,0x33ec,0x0b02}
+  };
+  for(unsigned i = 0; i < 4; i++) {
+    word(accents[i+2]+2,0x7fff);
+    word(accents[i+2]+4,pulse[i]);
+    word(accents[i+2]+10,pulse[i]);
+    for(unsigned phase = 0; phase < 3; phase++)
+      for(unsigned j = 0; j < 3; j++)
+        word(accents[i+6]+8*phase+2*j+2,cycle[i][(j+3-phase)%3]);
+  }
+  word(accents[5]+22,0x00c0);
+  word(accents[7]+20,0x00df);
+  out[3] = (Section){0x808bd,sizeof accents,accents[0]};
+}
+
 bool pack_impacts(Section out[IMPACT_SECTIONS]) {
+  pack_battle_colors(out+50);
   static uint8_t flyerSheets[3][PACKED_CAPACITY(189*32)], maps[5][PACKED_CAPACITY(2048)];
   enum { VIEW_SLOTS = 11 };
   static uint8_t pointers[8*3], palettePointers[5*3], selections[3][2*VIEW_SLOTS];
@@ -349,6 +434,8 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
     address += length;
   }
   address = 0x9a45e;
+  static const uint8_t alignment[] = {0xd5,0x3e,0};
+  unsigned odd = 0;
   for(unsigned i = 0; i < 5; i++) {
     uint8_t raw[2048] = {0};
     for(unsigned cell = 0; cell < 1024; cell++)
@@ -358,9 +445,14 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
     size_t length = pack_graphics(raw,sizeof raw,maps[i]);
     if(!length) return false;
     pointer(pointers+3*(3+i),address);
+    if(length&1) {
+      if(odd >= sizeof alignment || length >= sizeof maps[i]) return false;
+      maps[i][length++] = alignment[odd++];
+    }
     out[3+i] = (Section){address,length,maps[i]};
-    address += length+(length&1);
+    address += length;
   }
+  if(odd != sizeof alignment) return false;
   /* The last four slots repeat the last sheet and layout. Their
    * palette address is one past the palette table, so never expose
    * them as playable views. */

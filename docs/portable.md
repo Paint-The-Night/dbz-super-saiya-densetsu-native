@@ -3612,6 +3612,21 @@ after the chamber scene. The portable player applies his training and
 healing together at the switch. On the flight back, the save file keeps
 Frieza’s wounds and the order of the returning companions.
 
+Scene 25 uses the same chamber, lid and room graphics as the earlier
+boarding scene. Script 135 fades out before the 38-frame map transfer.
+Script 102 displays three pages with the chamber portrait tint. The
+lid rises one pixel every other frame, including one pixel past its
+original position. Goku waits 64 ticks, then rises three pixels per
+frame. His shadow stays on the floor. The takeoff pose appears behind
+the chamber for one frame before Goku moves in front of it.
+
+The recovery_wakeup_equivalence test enters scene 25 directly and
+compares every pixel from the first narration frame through the
+blackout. The two input schedules cover frames 1243–2010 and
+1243–2046. They exercise both lid timing phases and both ways the
+old line can clear during a portrait transfer. This test stops before
+the outdoor map loads.
+
 The battle test runs $03:DD83 for two groups, six counter values and
 256 survivor masks. It checks the interruption and the saved teams
 before training. The field test keeps both sides alive, sets Frieza to

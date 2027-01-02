@@ -418,7 +418,7 @@ static bool pack_landing(Section *out) {
   for(unsigned i = 0; i < 3; i++) {
     unsigned count = i ? 16 : 4;
     for(unsigned j = 0; j < count; j++) word(cliffColors[i]+2*j,cliffPalettes[i][j]);
-    out[33+i] = (Section){cliffOffsets[i],2*count,cliffColors[i]};
+    out[33+i] = (Section){cliffOffsets[i],sizeof cliffColors[i],cliffColors[i]};
   }
   static uint8_t lawn[PACKED_CAPACITY(115*16)], kaiPages[2][PACKED_CAPACITY(2048)];
   static uint8_t kaiColors[2][64];
@@ -523,7 +523,7 @@ static bool pack_force(Section *out) {
   n += pack_scene_strips(maps+n,villageRows,VILLAGE_ROWS);
   out[3] = (Section){0x2683f,n,maps};
 
-  static uint8_t pieces[2*5+4*(POD_PIECES+FORCE_TILES)], directory[24];
+  static uint8_t pieces[2*5+4*(POD_PIECES+FORCE_TILES)], directory[32];
   n = pack_scene_parts(pieces,friezaPod,POD_UPPER,32);
   n += pack_scene_parts(pieces+n,friezaPod+POD_UPPER,POD_PIECES-POD_UPPER,88);
   /* Ginyu draws first even though his layout follows his teammates. */
@@ -538,6 +538,11 @@ static bool pack_force(Section *out) {
     if(n+2+4*member->count > sizeof pieces) return false;
     n += pack_scene_parts(pieces+n,member->parts,member->count,0);
   }
+  /* The island flash follows the three group poses in the directory. */
+  word(directory+24,0xee93);
+  directory[26] = 4;
+  word(directory+27,196);
+  word(directory+29,76);
   out[4] = (Section){0x274c3,n,pieces};
   out[5] = (Section){0x9eba7,sizeof directory,directory};
   return out[0].length != 0;
@@ -567,7 +572,7 @@ static bool pack_village(Section *out) {
 
 /* The island and Namek use the same hull and shadow with different anchors. */
 static bool pack_first_voyage(Section *out) {
-  static uint8_t hull[170], shadow[26], directory[32], island[128], palettes[64];
+  static uint8_t hull[170], shadow[26], directory[40], island[128], palettes[64];
   const CapsulePose *ship = namekianShip;
   if(2+4*ship[0].count != sizeof hull || 2+4*ship[1].count != sizeof shadow) return false;
   pack_scene_parts(hull,ship[0].parts,ship[0].count,0);
@@ -586,7 +591,12 @@ static bool pack_first_voyage(Section *out) {
   out[0] = (Section){0x26ee7,sizeof hull,hull};
   out[1] = (Section){0x27487,sizeof shadow,shadow};
   out[2] = (Section){0x9eb9f,8,directory};
-  out[3] = (Section){0x9ed67,24,directory+8};
+  /* Center the four-tile sprite that follows the speed-line lists. */
+  word(directory+32,0xffd3);
+  directory[34] = 4;
+  word(directory+35,96);
+  word(directory+37,128);
+  out[3] = (Section){0x9ed67,32,directory+8};
   out[4] = (Section){0x45e04,sizeof island,island};
   out[5] = (Section){0x9e461,sizeof palettes,palettes};
   return true;
@@ -780,7 +790,7 @@ static bool pack_dragons(Section *out, Section *placements) {
   for(unsigned i = 0; i < 3; i++) {
     unsigned count = i == 2 ? 32 : 48;
     for(unsigned k = 0; k < count; k++) word(colors[i]+2*k,palettes[i][k]);
-    out[3+i] = (Section){offsets[i],i == 2 ? 2*count : sizeof colors[i],colors[i]};
+    out[3+i] = (Section){offsets[i],i == 2 ? 2*count+1 : sizeof colors[i],colors[i]};
   }
 
   static uint8_t maps[0x26754-0x262cf], poses[0x26ee7-0x26c65];

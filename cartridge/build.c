@@ -208,6 +208,16 @@ static int by_offset(const void *left, const void *right) {
 
 static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *linked) {
   PlayerDeck deck = standard_player_deck();
+  /* No message or drawing pointer targets the two bytes between the
+   * final menu message and Kaiwareman's first drawing. */
+  static const uint8_t menuTail[] = {0xe2,0x14};
+  /* Unassigned palette between Panira and Yajirobe. */
+  static uint8_t unusedColors[32];
+  static const uint16_t inks[] = {0x7f5f,0,0x00eb,0x0190,0x367a,0x21d5,0x0d30,0x08fa};
+  for(unsigned i = 0; i < 8; i++) {
+    unusedColors[2*i] = inks[i];
+    unusedColors[2*i+1] = inks[i]>>8;
+  }
   /* Only explicitly identified padding is synthesized. Other gaps
    * still come from the local image, even when they contain $FF. */
   static uint8_t fill[0x4000];
@@ -219,9 +229,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x551f1,0x55200}, {0x563d7,0x56400},
     {0x56ce9,0x570a0}, {0x57603,0x57610}, {0x5788b,0x58000}, {0x66153,0x66194},
     {0x66f09,0x66f10}, {0x6709a,0x67233}, {0x67a63,0x67a80}, {0x67b00,0x68000},
-    {0x6ffaf,0x70000}, {0x77bb6,0x78000}, {0x7f9c6,0x80000}, {0x87d4d,0x88000},
-    {0x88000,0x8c000}, {0x8db48,0x8e400}, {0x97f7a,0x98000}, {0x9ed87,0xa0000},
-    {0xa7fd1,0xa8000}, {0xaffa9,0xb0000}, {0xb7f47,0xb8000}, {0xd7bb8,0xd8000},
+    {0x6ffaf,0x70000}, {0x7067c,0x7067e}, {0x77bb6,0x78000},
+    {0x79f52,0x79f59}, {0x7a22d,0x7a241}, {0x7b5c2,0x7b5d5}, {0x7c8ca,0x7c8cf},
+    {0x7d72f,0x7d730}, {0x7f9c6,0x80000}, {0x87d4d,0x88000},
+    {0x88000,0x8c000}, {0x8db48,0x8e400}, {0x8e980,0x8ea00}, {0x97f7a,0x98000}, {0x9ed87,0xa0000},
+    {0xa7fd1,0xa8000}, {0xaffa9,0xb0000}, {0xb0728,0xb072a}, {0xb7f47,0xb8000}, {0xbfff7,0xc0000}, {0xd7bb8,0xd8000},
     {0xefc8b,0xf0000}, {0xf7f68,0xf8000},
   };
   enum { FILL_COUNT = sizeof padding / sizeof *padding,
@@ -832,12 +844,14 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2f82b, 0x5b, NULL}, {0x2f8a1, 0x758, NULL},
     {0x36835, 0x29f, NULL}, {0x36ad4, 0xed, NULL}, {0x36bc1, 0x1a8, NULL},
     {0x36d69, 0x485, NULL},
+    {0x3d79e, sizeof menuTail, menuTail}, {0x681a0, sizeof unusedColors, unusedColors},
     {0x66be6, radarSize, radarArt},
     {0x68200, sizeof profiles.identities, profiles.identities},
     {0x68269, sizeof profiles.rates, profiles.rates},
     {0x6829e, sizeof profiles.cards, profiles.cards},
     {0x68370, sizeof profiles.targets, profiles.targets},
     {0x683d9, sizeof profiles.retreat, profiles.retreat},
+    {0x80000, 0x1ed, NULL},
     {0x801ed, sizeof effects, effects},
     {0x9eb47, 0x58, NULL},
     {0xd711a, 0x245, NULL},
@@ -1010,9 +1024,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
       fprintf(stderr, "Overlapping or out-of-range section at 0x%06zx\n", start);
       return 0;
     }
-    /* Reject gaps through $07:D79D even if the input could hide them. */
-    if(start > cursor && cursor < 0x3d79e) {
-      fprintf(stderr,"Missing source before $07:D79E at file offset 0x%06zx\n",cursor);
+    /* Reject gaps through $17:FFFF even if the input could hide them. */
+    if(start > cursor && cursor < 0xc0000) {
+      fprintf(stderr,"Missing source before $18:8000 at file offset 0x%06zx\n",cursor);
       return 0;
     }
     memcpy(image+cursor, original+cursor, start-cursor);
