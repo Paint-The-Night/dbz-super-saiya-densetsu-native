@@ -829,6 +829,11 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     }
     bool advance = scene != 26 ? frame >= firstPress && (frame-firstPress)%110 == 0 :
                    frame == firstPress || (frame >= 1660 && (frame-1660)%110 == 0);
+    if(scene == 9) {
+      /* Advance the preceding narration at the same rate on both runs. */
+      if(frame < 1800) advance = frame >= 1300 && (frame-1300)%110 == 0;
+      else advance = frame >= firstPress && (frame-firstPress)%(firstPress == 1850 ? 110 : 145) == 0;
+    }
     unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) :
                        advance ? 1u<<PAD_A : 0;
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
@@ -841,6 +846,11 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       game.chapter.directScene = scene;
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
       CHECK(game.talk.cursor.script == (scene == 10 ? 99 : 159));
+    } else if(frame == start && scene == 9) {
+      game.event.active = game.chapter.active = game.chapter.narrating = true;
+      game.chapter.index = 12;
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+      CHECK(game.talk.cursor.script == 89);
     } else if(frame == start && scene == 15) {
       /* The ROM played all five introductions. Start the C comparison
        * at the last script, just before the team pose is revealed. */
@@ -1687,6 +1697,14 @@ int main(int argc, char **argv) {
     compare_flight(rom,size,flight);
     free(rom);
     puts("Matched Snake Way through the zoom and arrival on King Kai's planet with both reading pauses.");
+    return 0;
+  }
+  if(argc == 3 && !strcmp(argv[2],"--voyage")) {
+    /* From the island countdown through narration 125 and the landing.
+     * The two schedules accelerate different pages of the journey. */
+    compare_pose_scene(rom,size,9,1850,1841,3732);
+    compare_pose_scene(rom,size,9,1930,1841,3937);
+    free(rom);
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--landing")) {

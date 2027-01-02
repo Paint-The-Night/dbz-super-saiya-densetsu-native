@@ -3067,7 +3067,8 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
   uint8_t order[ALLY_SLOTS] = {0};
   const unsigned scripts[] = {77,78,79,124,89,125,140};
   bool ambush = false, returned = false, firstDuelRound = true;
-  for(unsigned tick = 0; tick < 1800; tick++) {
+  /* Allow both ship animations to run while dialogue input is held. */
+  for(unsigned tick = 0; tick < 3600; tick++) {
     FieldControls action = game->talk.visible || fight->phase != NO_BATTLE ? confirm : wait;
     if(game->talk.visible) {
       unsigned script = game->talk.cursor.script;

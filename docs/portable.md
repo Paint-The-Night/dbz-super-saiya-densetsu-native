@@ -2816,9 +2816,21 @@ path 2 between takeoff and landing. Interludes use short waits while
 the original battle animations and camera changes remain pending.
 
 After the solo win, scene 7 runs scripts 77–79 before narration 124,
-scene 9, narration 125 and scene 5. The C player uses still poses and
-the smaller field ship. It restores the departing survivors on map 9
-and runs event 18. Two Rev 1 runs changed the marching order before
+scene 9, narration 125 and scene 5. Scene 7 still uses fixed poses.
+The Namekian ship takes off from the island in scene 9. After the
+countdown, the next line waits for the ship to reach cruising speed.
+Scene 5 holds the first page of script 140 on screen during descent,
+then prints the second page after touchdown. These scenes share the
+sky movement and star layers with Goku’s later trip. The Namekian ship
+has its own 42-piece hull, six-piece shadow and separate anchors for
+launch and landing.
+
+The test `first_voyage_equivalence` compares 1,892 frames with one
+input schedule and 2,097 with another. Both start at the island and
+end after the landing fade. The second schedule shifts the launch time
+and speeds up narration 125.
+
+The game restores the departing survivors on map 9 and runs event 18. Two Rev 1 runs changed the marching order before
 scene 7. With paths 1, 2, 3, 5, 4, 6 the membership byte was $3E and
 the game played scripts 184 and 187. Putting path 6 third and path 3
 last gave $76 and scripts 185 and 303. Both parties had six heroes.

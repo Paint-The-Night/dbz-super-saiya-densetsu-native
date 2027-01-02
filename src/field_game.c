@@ -282,7 +282,8 @@ static bool step_transformation(FieldGame *game, bool confirm) {
 }
 
 static bool timed_chapter(unsigned script) {
-  return script == 68 || script == 87 || script == 88 || script == 105 || script == 118 ||
+  return script == 89 || script == 125 || script == 140 ||
+         script == 68 || script == 87 || script == 88 || script == 105 || script == 118 ||
          script == 122 || script == 126 || script == 159 || script == 160;
 }
 
@@ -316,6 +317,7 @@ static bool layout_page(FieldGame *game) {
     bool arrival = warning || talk->cursor.script == 68 || talk->cursor.script == 160;
     unsigned phase = arrival || talk->cursor.script == 122 ? 1 : CHAPTER_BLINK_PHASE;
     if(reunion || transform || force || talk->cursor.script == 160 || talk->cursor.script == 126) phase = 2;
+    if(talk->cursor.script == 89 || talk->cursor.script == 140 || talk->cursor.script == 125) phase = 2;
     if(talk->cursor.script == 159) phase = 1;
     bool transfer = reunion && talk->cursor.script != 143;
     chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,phase);
@@ -495,6 +497,10 @@ static bool advance_chapter(FieldGame *game) {
     game->chapter.narrating = true;
     /* The prompt clock continues through the scene change. The
      * narration window opens one blink interval out of phase. */
+    if(part->script == 125) {
+      game->tick = 0;
+      game->chapter.playback = (ChapterPlayback){.motion=game->chapter.playback.motion,.printStart=10};
+    }
     if(part->script == 122) {
       game->chapter.playback = (ChapterPlayback){.printStart=FLIGHT_OPENING};
       if(!load_chase_tiles(&game->pursuit.tiles)) return false;
@@ -594,6 +600,9 @@ static bool advance_chapter(FieldGame *game) {
       Arrival start;
       if(!story_arrival(&start, 7) || !arrive(game, start, -1)) return false;
     } else if(scene == 9 || scene == 5) {
+      game->tick = 0;
+      unsigned clock = scene == 9 ? 219 : game->chapter.playback.motion+1;
+      game->chapter.playback = (ChapterPlayback){.motion=clock,.printStart=scene == 9 ? 9 : 41};
       if(!select_field_appearance(&game->look, 9, -1, NULL, false) ||
          !load_field_sprites(&game->sprites, game->look)) return false;
     } else if(!line && scene == 7) {
@@ -3766,11 +3775,56 @@ static bool step_invasion_dialogue(FieldGame *game, bool confirm) {
   return hold;
 }
 
+/* The first trip pauses the dialogue script while the ship changes
+ * course. Takeoff and descent start on a 32-frame boundary. */
+static bool step_first_voyage(FieldGame *game, bool confirm) {
+  ChapterPlayback *play = &game->chapter.playback;
+  ConversationView *talk = &game->talk;
+  unsigned script = talk->cursor.script;
+  unsigned age = ++game->tick;
+  play->pageAge++;
+  if(!talk->visible) {
+    if(age < play->fadeStart+46) play->motion++;
+    unsigned hold = script == 89 ? 54 : script == 125 ? 88 : 111;
+    return age < play->fadeStart+hold;
+  }
+  play->motion++;
+  if(confirm && play->pageAge >= play->printStart && play->pageAge < play->ready &&
+     play->fast == UINT32_MAX) {
+    TextMessage message = talk->message;
+    message.source.data += play->offset;
+    message.source.size -= play->offset;
+    play->fast = play->pageAge+1-play->printStart;
+    TextPage page = {0};
+    unsigned duration = print_text_speed(&page,message,talk->inserts,UINT32_MAX,
+                                         play->fast,game->messageSpeed);
+    chapter_prompt(play,duration,false,2);
+  }
+  if(!confirm || play->pageAge <= play->ready) return true;
+  play->previous = talk->page;
+  play->pageAge = 0;
+  if(script == 89 && talk->cursor.position == 2) {
+    unsigned wait = (-play->motion)&31;
+    /* The next line starts ten frames after the camera reaches cruise. */
+    play->flightStart = age+wait+2;
+    play->printStart = wait+426;
+  } else if(script == 140 && talk->more) {
+    unsigned wait = (-play->motion)&31;
+    /* Cruise for two more 32-frame intervals before slowing down. */
+    play->flightStart = age+wait+65;
+    play->printStart = wait+450;
+  } else play->printStart = 10;
+  play->fadeStart = age+(script == 89 ? 77 : script == 125 ? 12 : 76);
+  return false;
+}
+
 /* A portrait transfer pauses the pods for one frame. Snake Way uses
  * a narration window and never pauses the two backgrounds. */
 static bool step_timed_chapter(FieldGame *game, bool confirm) {
   ChapterPlayback *play = &game->chapter.playback;
   ConversationView *talk = &game->talk;
+  if(talk->cursor.script == 89 || talk->cursor.script == 125 || talk->cursor.script == 140)
+    return step_first_voyage(game,confirm);
   if(talk->cursor.script == 159) {
     unsigned age = ++play->motion;
     if(!talk->visible) return age < play->fadeStart+75;

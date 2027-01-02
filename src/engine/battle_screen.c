@@ -1034,8 +1034,8 @@ const uint8_t capsuleSteps[CAPSULE_STEPS] = {
   HATCH_OPEN,HATCH_OPEN
 };
 
-static void draw_ship(uint8_t screen[][256][3], CapsuleTiles *tiles, unsigned pose, int drop) {
-  const CapsulePose *group = &capsulePoses[pose];
+static void paint_ship(uint8_t screen[][256][3], CapsuleTiles *tiles, const CapsulePose *group,
+                       const uint16_t *palette, int drop) {
   for(unsigned i = group->count; i; i--) {
     const SpritePart *part = &group->parts[i-1];
     for(unsigned y = 0; y < 8; y++)
@@ -1044,9 +1044,13 @@ static void draw_ship(uint8_t screen[][256][3], CapsuleTiles *tiles, unsigned po
         unsigned ink = tiles->ship[part->tile][y][col];
         unsigned row = group->y+part->dy+y+drop+1;
         if(ink && row < 152)
-          color_pixel(screen[row][group->x+part->dx+x],field_colors[13][2].colors[ink]);
+          color_pixel(screen[row][group->x+part->dx+x],palette[ink]);
       }
   }
+}
+
+static void draw_ship(uint8_t screen[][256][3], CapsuleTiles *tiles, unsigned pose, int drop) {
+  paint_ship(screen,tiles,&capsulePoses[pose],field_colors[13][2].colors,drop);
 }
 
 static unsigned shift_color(unsigned start, unsigned target, unsigned amount) {
@@ -1069,13 +1073,15 @@ static unsigned ship_pose(unsigned age) {
 
 /* Rise faster as the launch pad falls away. In space both star layers
  * slow to a stop before turning left at different speeds. */
-bool draw_capsule_launch(uint8_t screen[][256][3], unsigned age) {
+static bool launch_ship(uint8_t screen[][256][3], unsigned age, bool island) {
+  const uint16_t (*map)[32] = island ? islandSky : launchSky;
+  const uint16_t *palette = island ? islandLaunchColors : launchColors;
   CapsuleTiles tiles;
   uint8_t sky[SKY_TILES][8][8];
   if(!load_capsule_tiles(&tiles) || (age < SHIP_STARS && !load_sky_tiles(sky))) return false;
   unsigned rise = age < SHIP_LIFTOFF ? 0 : age-SHIP_LIFTOFF+1;
   unsigned height = rise <= 64 ? rise : rise < 87 ? 64+2*(rise-64) : 110;
-  unsigned shake = age >= SHIP_IGNITION && !(age&1) ? 4 : 0;
+  unsigned shake = (island ? age > 0 : age >= SHIP_IGNITION) && !(age&1) ? 4 : 0;
   unsigned nearY = 384, farY = 768, nearX = 0, farX = 4;
   for(unsigned t = SHIP_STARS+1; t < age && farY; t++) {
     nearY -= 1+nearY/64;
@@ -1087,13 +1093,13 @@ bool draw_capsule_launch(uint8_t screen[][256][3], unsigned age) {
     nearX = 2*distance;
     farX += distance;
   }
-  uint16_t colors[32];
-  memcpy(colors,launchColors,sizeof colors);
+  uint16_t colors[48];
+  memcpy(colors,palette,(island ? 48 : 32)*sizeof *colors);
   if(age >= SHIP_SKY_FADE) {
     unsigned fade = age-SHIP_SKY_FADE+1;
     if(fade > 8) fade = 8;
     for(unsigned i = 0; i < 16; i++) {
-      colors[i] = shift_color(colors[i]|0x7c00,launchColors[1],fade);
+      colors[i] = shift_color(colors[i]|0x7c00,palette[1],fade);
       if(age > SHIP_STARS+1)
         colors[i] = shift_color(colors[i],starColors[i],2*(age-SHIP_STARS-1));
     }
@@ -1103,14 +1109,14 @@ bool draw_capsule_launch(uint8_t screen[][256][3], unsigned age) {
       unsigned color;
       if(age < SHIP_STARS) {
         unsigned v = (y+108-height)%256, u = (x-shake)%256;
-        unsigned cell = launchSky[v/8][u/8];
+        unsigned cell = map[v/8][u/8];
         unsigned col = (u&7) ^ (cell&0x4000 ? 7 : 0);
         unsigned ink = (cell&1023) < SKY_TILES ? sky[cell&1023][v%8][col] : 0;
-        color = colors[((cell>>10)&1)*16+ink];
+        color = colors[((cell>>10)&3)*16+ink];
       } else if(age == SHIP_STARS) {
         /* The tile base switches one update before the map upload. */
         unsigned u = x-4, v = y-2;
-        unsigned tile = launchSky[v/8][u/8]&1023;
+        unsigned tile = map[v/8][u/8]&1023;
         if(tile >= 27) return false;
         unsigned near = starChart[y/8][x/8];
         unsigned ink = tiles.stars[near >= 24 && near < 27 ? near : 24][y%8][x%8];
@@ -1122,9 +1128,22 @@ bool draw_capsule_launch(uint8_t screen[][256][3], unsigned age) {
       }
       color_pixel(screen[y][x],color);
     }
+  if(island) {
+    if(rise <= 24) paint_ship(screen,&tiles,&namekianShip[1],shipColors+16,height);
+    paint_ship(screen,&tiles,&namekianShip[0],shipColors+16,0);
+    return true;
+  }
   if(rise <= 24) draw_ship(screen,&tiles,SHIP_SHADOW,height);
   draw_ship(screen,&tiles,ship_pose(age),0);
   return true;
+}
+
+bool draw_capsule_launch(uint8_t screen[][256][3], unsigned age) {
+  return launch_ship(screen,age,false);
+}
+
+bool draw_island_launch(uint8_t screen[][256][3], unsigned age) {
+  return launch_ship(screen,age,true);
 }
 
 /* The blue channel brightens immediately but darkens gradually. */
@@ -1135,8 +1154,8 @@ static unsigned landing_color(unsigned start, unsigned target, unsigned amount) 
 
 /* The star layers brake together, then descend at different rates.
  * The near layer never moves more slowly than the distant one. */
-static void approach_namek(uint8_t screen[][256][3], CapsuleTiles *tiles, unsigned age) {
-  unsigned distance = age < 127 ? age*2 : age < 159 ? 254+age-127 : 286;
+static void approach_namek(uint8_t screen[][256][3], CapsuleTiles *tiles, unsigned age,
+                           unsigned distance) {
   unsigned nearY = 0, farY = 108;
   for(unsigned t = 192; t <= age; t++) {
     unsigned farStep = 1+farY/128, nearStep = 1+nearY/64;
@@ -1174,11 +1193,11 @@ static unsigned landing_pose(unsigned age) {
   return capsuleSteps[(65+(age-595)/8)/2];
 }
 
-bool draw_capsule_landing(uint8_t screen[][256][3], unsigned age) {
+static bool land_ship(uint8_t screen[][256][3], unsigned age, unsigned distance, bool firstTrip) {
   CapsuleTiles tiles;
   if(!load_capsule_tiles(&tiles)) return false;
   if(age < 384) {
-    approach_namek(screen,&tiles,age);
+    approach_namek(screen,&tiles,age,distance);
   } else {
     uint8_t sky[SKY_TILES][8][8];
     if(!load_sky_tiles(sky)) return false;
@@ -1197,10 +1216,25 @@ bool draw_capsule_landing(uint8_t screen[][256][3], unsigned age) {
         unsigned ink = tile < SKY_TILES ? sky[tile][v%8][x%8] : 0;
         color_pixel(screen[y][x],colors[((cell>>10)&1)*16+ink]);
       }
-    if(age >= 457) draw_ship(screen,&tiles,SHIP_SHADOW,108-scroll);
+    if(age >= 457) {
+      if(firstTrip) paint_ship(screen,&tiles,&namekianShip[3],shipColors+16,108-scroll);
+      else draw_ship(screen,&tiles,SHIP_SHADOW,108-scroll);
+    }
   }
-  draw_ship(screen,&tiles,landing_pose(age),0);
+  if(firstTrip) paint_ship(screen,&tiles,&namekianShip[2],shipColors+16,landing_pose(age) == HATCH_BOUNCE ? -2 : 0);
+  else draw_ship(screen,&tiles,landing_pose(age),0);
   return true;
+}
+
+bool draw_capsule_landing(uint8_t screen[][256][3], unsigned age) {
+  unsigned distance = age < 127 ? age*2 : age < 159 ? 254+age-127 : 286;
+  return land_ship(screen,age,distance,false);
+}
+
+bool draw_first_landing(uint8_t screen[][256][3], unsigned elapsed, unsigned brake) {
+  unsigned slow = brake && elapsed > brake ? elapsed-brake : 0;
+  unsigned distance = 2*(elapsed-slow)+(slow < 32 ? slow : 32);
+  return land_ship(screen,brake && elapsed >= brake ? 127+slow : 0,distance,true);
 }
 
 /* Other travel scenes show the closed ship. */

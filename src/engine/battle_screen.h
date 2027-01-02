@@ -113,10 +113,14 @@ enum {
   LANDING_WINDOW = 513, LANDING_TEXT = 521, LANDING_FADE = 653
 };
 typedef struct { uint8_t x,y; const SpritePart *parts; unsigned count; } CapsulePose;
+extern const uint16_t islandSky[32][32], islandLaunchColors[48], shipColors[32];
+extern const CapsulePose namekianShip[4];
 extern const CapsulePose capsulePoses[CAPSULE_POSES];
 extern const uint8_t capsuleSteps[CAPSULE_STEPS];
 extern const uint16_t namekLandingSky[32][32];
 bool draw_capsule_landing(uint8_t screen[][256][3], unsigned age);
+bool draw_first_landing(uint8_t screen[][256][3], unsigned elapsed, unsigned brake);
+bool draw_island_launch(uint8_t screen[][256][3], unsigned age);
 bool draw_capsule_launch(uint8_t screen[][256][3], unsigned age);
 typedef struct {
   uint8_t ship[169][8][8], stars[27][8][8];

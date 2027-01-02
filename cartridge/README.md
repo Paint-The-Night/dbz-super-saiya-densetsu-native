@@ -396,6 +396,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:98B6–9903 | 0218B6–021903 | 78 | Chapter scenery pointers and positions |
 | $04:9D4D–9D8C | 021D4D–021D8C | 64 | launch.s, star colors and scene resource selection |
 | $04:9D8D–9DAC | 021D8D–021DAC | 32 | Scene resource IDs |
+| $04:A95E–AA07 | 02295E–022A07 | 170 | launch.s, land the Namekian ship and resume the second page |
 | $04:AA08–AA31 | 022A08–022A31 | 42 | launch.s, prepare the approach to Namek |
 | $04:AF16–AF35 | 022F16–022F35 | 32 | Initial camera settings for Nappa and Vegeta |
 | $04:B096–B09D | 023096–02309D | 8 | Rocky field colors for the Saiyan landing |
@@ -422,7 +423,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:EA64–EB4A | 026A64–026B4A | 231 | Frieza’s transformation, torso tilemap |
 | $04:EB4B–EC64 | 026B4B–026C64 | 282 | Porunga light column with lightning |
 | $04:EC65–EEA4 | 026C65–026EA4 | 576 | Eight dragon sprite poses including the island flash |
+| $04:EEE7–EF90 | 026EE7–026F90 | 170 | Namekian ship hull, 42 sprite pieces |
 | $04:EF91–F486 | 026F91–027486 | 1,270 | Five Capsule Corp ship sprite layouts |
+| $04:F487–F4A0 | 027487–0274A0 | 26 | Namekian ship shadow, six mirrored pieces |
 | $04:F4A1–F4C2 | 0274A1–0274C2 | 34 | Launch shadow, eight mirrored pieces |
 | $04:F4C3–F834 | 0274C3–027834 | 882 | Frieza’s hover pod and three Ginyu Force sprite layouts |
 | $04:F835–FBEA | 027835–027BEA | 950 | Frieza’s transformation, sprite layouts |
@@ -655,6 +658,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $08:DC00–DCFF | 045C00–045CFF | 256 | Field palette scheme 22 |
 | $08:DD44–DD83 | 045D44–045D83 | 64 | Text and card palettes |
 | $08:DD84–DDC3 | 045D84–045DC3 | 64 | Launch sky colors |
+| $08:DE04–DE63 | 045E04–045E63 | 96 | Island launch sky, buildings and shoreline palettes |
 | $08:DE84–DEC3 | 045E84–045EC3 | 64 | Namek sky colors |
 | $08:DF84–DFC3 | 045F84–045FC3 | 64 | Sky palettes |
 | $08:E004–E083 | 046004–046083 | 128 | King Kai’s battle palette and empty rows |
@@ -827,6 +831,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:BFA0–C87C | 09BFA0–09C87C | 2,269 | Ginyu Force group pose, 105 sprite tiles |
 | $13:C87D–D1B9 | 09C87D–09D1B9 | 2,365 | Frieza and hover pod tiles |
 | $13:D1BA–E460 | 09D1BA–09E460 | 4,775 | Frieza’s transformation, 374 sprite tiles |
+| $13:E461–E4A0 | 09E461–09E4A0 | 64 | Ship sprite colors |
 | $13:E4A1–E4E0 | 09E4A1–09E4E0 | 64 | Dragon sprite colors |
 | $13:E4E2–E541 | 09E4E2–09E541 | 96 | Guldo, Recoome and Captain Ginyu palettes |
 | $13:E542–E561 | 09E542–09E561 | 32 | Frieza and hover pod colors |
@@ -837,10 +842,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:E92A–E9C8 | 09E92A–09E9C8 | 159 | Snake Way and cloud tiles |
 | $13:E9C9–EA48 | 09E9C9–09EA48 | 128 | Snake Way palettes |
 | $13:EA49–EB46 | 09EA49–09EB46 | 254 | 56 speed-line tiles |
+| $13:EB47–EB9E | 09EB47–09EB9E | 88 | launch.s, draw a scene sprite group at its anchor |
+| $13:EB9F–EBA6 | 09EB9F–09EBA6 | 8 | Island launch shadow position |
 | $13:EBA7–EBBE | 09EBA7–09EBBE | 24 | Group pose pointers and positions |
 | $13:EBC7–EC6E | 09EBC7–09EC6E | 168 | Transformation sprite directory, 21 groups |
 | $13:EC6F–ECA6 | 09EC6F–09ECA6 | 56 | Capsule hull and shadow positions, including the shifted hatch pose |
 | $13:ECA7–ED66 | 09ECA7–09ED66 | 192 | Speed-line pointers, centers and palette selections |
+| $13:ED67–ED7E | 09ED67–09ED7E | 24 | Landing shadow and both Namekian ship positions |
 | $13:ED87–FFFF | 09ED87–09FFFF | 4,729 | $FF padding |
 | $14:FFD1–FFFF | 0A7FD1–0A7FFF | 47 | $FF padding |
 | $15:8060–8125 | 0A8060–0A8125 | 198 | 33 pairs of pointers to fighter sheets and layouts |

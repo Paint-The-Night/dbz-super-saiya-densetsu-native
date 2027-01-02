@@ -224,7 +224,7 @@ static bool pack_landscape_variants(Section *out) {
   const uint16_t (*pages[])[32] = {
     (const uint16_t (*)[32])grid,coastalMapWest,coastalMapEast,
     pairedMapWest,pairedMapEast,sharedMap,lowerMapWest,lowerMapEast,
-    sceneMap1,namekLandingSky,sceneMap3
+    islandSky,namekLandingSky,sceneMap3
   };
   const unsigned offsets[] = {
     0x52c13,0x54b63,0x54cad,0x5345d,0x537af,0x53acd,0x53e97,0x540ff,
@@ -471,6 +471,33 @@ static bool pack_village(Section *out) {
   out[4] = (Section){0x469c4, 64, colors+64};
   out[5] = (Section){0x9e542, 32, colors+128};
   return out[0].length && out[1].length && out[2].length;
+}
+
+/* The island and Namek use the same hull and shadow with different anchors. */
+static bool pack_first_voyage(Section *out) {
+  static uint8_t hull[170], shadow[26], directory[32], island[96], palettes[64];
+  const CapsulePose *ship = namekianShip;
+  if(2+4*ship[0].count != sizeof hull || 2+4*ship[1].count != sizeof shadow) return false;
+  pack_scene_parts(hull,ship[0].parts,ship[0].count,0);
+  pack_scene_parts(shadow,ship[1].parts,ship[1].count,0);
+  static const unsigned order[] = {1,3,0,2};
+  for(unsigned i = 0; i < 4; i++) {
+    const CapsulePose *pose = ship+order[i];
+    uint8_t *entry = directory+8*i;
+    word(entry,pose->parts == ship[0].parts ? 0xeee7 : 0xf487);
+    entry[2] = 4;
+    word(entry+3,pose->y);
+    word(entry+5,pose->x);
+  }
+  for(unsigned i = 0; i < 48; i++) word(island+2*i,islandLaunchColors[i]);
+  for(unsigned i = 0; i < 32; i++) word(palettes+2*i,shipColors[i]);
+  out[0] = (Section){0x26ee7,sizeof hull,hull};
+  out[1] = (Section){0x27487,sizeof shadow,shadow};
+  out[2] = (Section){0x9eb9f,8,directory};
+  out[3] = (Section){0x9ed67,24,directory+8};
+  out[4] = (Section){0x45e04,sizeof island,island};
+  out[5] = (Section){0x9e461,sizeof palettes,palettes};
+  return true;
 }
 
 /* Capsule artwork follows the Namekian ship in bank 04.
@@ -842,6 +869,6 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   out[77] = pack_snake_layout();
   if(!pack_streaks(out+78) || !pack_indoor_landscapes(out+81) ||
      !pack_landscape_variants(out+116)) return false;
-  return pack_launch_poses(out+161) && pack_force(out+155) && pack_transformation(out+145) && pack_chapter_groups(out+141) && pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
+  return pack_first_voyage(out+165) && pack_launch_poses(out+161) && pack_force(out+155) && pack_transformation(out+145) && pack_chapter_groups(out+141) && pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }

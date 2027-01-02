@@ -248,7 +248,7 @@ typedef struct {
   unsigned motion, pageAge, printStart, duration, ready, fast;
   unsigned growthStart, growthStep;
   int flightX;
-  unsigned fadeStart;
+  unsigned fadeStart, flightStart;
   size_t offset;
   bool clearEarly;
   TextPage previous;

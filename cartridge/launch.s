@@ -78,7 +78,7 @@ shakeLaunchPad:
 .org $04c8af
 drawCapsule:
     jsl selectCapsulePose
-    jsl $13eb47
+    jsl drawSceneGroup
     lda $122c
     cmp #24
     bcc @done
@@ -91,7 +91,7 @@ drawCapsule:
     sep #$20
 .a8
     lda #32
-    jsl $13eb47
+    jsl drawSceneGroup
 @done:
     rtl
 .assert * = $04c8d3, error, "capsule pose table moved"
@@ -900,7 +900,7 @@ drawFirstShip:
     rtl
 firstShipShadow:
     lda #$3a
-    jsl $13eb47
+    jsl drawSceneGroup
     lda $122c
     cmp #24
     bcc @done
@@ -911,7 +911,132 @@ firstShipShadow:
     sta $1259
     sep #$20
     lda #0
-    jsl $13eb47
+    jsl drawSceneGroup
 @done:
     rts
 .assert * = $04babe, error, "first flight size changed"
+
+.segment "FIRST_LANDING"
+.org $04a95e
+prepareFirstLanding:
+    jsl loadShipScenery
+    jsl prepareApproach
+    rtl
+tickFirstLanding:
+    jsl $048000
+    jsr $924a
+    jmp (.loword(firstLandingPhases),x)
+firstLandingPhases:
+    .addr cruiseToNamek, waitFirstPage, approachSurface, awaitSecondPage
+cruiseToNamek:
+    lda $1221
+    cmp #32
+    bcc @move
+    ldy #140
+    jsl $0089ac
+    inc $1220
+@move:
+    inc $1221
+    jsl cruiseLeft
+    bra drawFirstLanding
+waitFirstPage:
+    lda $071b
+    cmp #$82
+    bne @move
+    lda $47
+    bpl @move
+    inc $1220
+    stz $1221
+@move:
+    jsl cruiseLeft
+    bra drawFirstLanding
+approachSurface:
+    lda $071b
+    beq @move
+    sta $122e
+    stz $071b
+@move:
+    jsl updateDescent
+    lda $1220
+    cmp #2
+    beq @draw
+    lda $122e
+    sta $071b
+    stz $1221
+@draw:
+    bra drawFirstLanding
+awaitSecondPage:
+    lda $071b
+    bne drawFirstLanding
+    jsl $04997c
+drawFirstLanding:
+    jsl $01cbe0
+    jsl selectCapsulePose
+    cmp #31
+    bne @hull
+    ldy #$fffe
+    sty $1259
+@hull:
+    lda #59
+    jsl drawSceneGroup
+    lda $122c
+    cmp #24
+    bcc @done
+    rep #$20
+    lda #108
+    sec
+    sbc $124c
+    sta $1259
+    sep #$20
+    lda #57
+    jsl drawSceneGroup
+@done:
+    rtl
+.assert * = $04aa08, error, "first landing size changed"
+
+; Each eight-byte entry gives the sprite list, anchor and drawing flags.
+.segment "SCENE_GROUP"
+.org $13eb47
+drawSceneGroup:
+    php
+    sep #$20
+    rep #$10
+    xba
+    lda #0
+    xba
+    rep #$20
+    asl
+    asl
+    asl
+    tax
+    lda f:$13eb9f,x
+    sta $00
+    lda f:$13eba2,x
+    clc
+    adc $1259
+    sta $0a
+    lda f:$13eba4,x
+    clc
+    adc $1257
+    sta $0c
+    sep #$20
+    lda f:$13eba1,x
+    sta $02
+    lda f:$13eba6,x
+    sta $03
+    lsr
+    bcs @alternate
+    jsl $0085e9
+    ldy #0
+    sty $1257
+    sty $1259
+    plp
+    rtl
+@alternate:
+    jsl $0085ef
+    ldy #0
+    sty $1257
+    sty $1259
+    plp
+    rtl
+.assert * = $13eb9f, error, "sprite group size changed"

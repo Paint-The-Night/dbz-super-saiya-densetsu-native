@@ -823,7 +823,8 @@ static void paint_scene_border(const FieldGame *game, FieldScreen screen,
       left = margin+edge[0];
       right = FIELD_WIDTH-margin-edge[1];
       /* The launch window leaves two more sky pixels visible. */
-      if((game->chapter.directScene == 21 || game->chapter.directScene == 16) && y == bottom-8) right += 2;
+      if((game->chapter.directScene == 21 || game->chapter.directScene == 16 ||
+          game->talk.cursor.script == 89 || game->talk.cursor.script == 140) && y == bottom-8) right += 2;
     }
     for(unsigned x = 0; x < FIELD_WIDTH; x++) {
       if(x >= left && x < right) continue;
@@ -1218,6 +1219,60 @@ static bool paint_namek_departure(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static bool paint_first_voyage(const FieldGame *game, FieldScreen screen) {
+  const ChapterPlayback *play = &game->chapter.playback;
+  ConversationView view = game->talk;
+  unsigned script = view.cursor.script, age = game->tick;
+  if(script != 125) {
+    for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x],text_colors[7][3]);
+    unsigned top = 24;
+    TextPage border = {0};
+    if(!draw_window(&border,6,top/8,20,16,false)) return false;
+    if(script == 89) {
+      unsigned launch = play->flightStart;
+      /* The pad starts shaking two frames after the countdown is dismissed. */
+      unsigned t = launch && (age >= launch || play->pageAge >= 2) ? age+SHIP_LIFTOFF-launch : 0;
+      if(!draw_island_launch(screen,t)) return false;
+    } else if(!draw_first_landing(screen,age,play->flightStart)) return false;
+    paint_scene_border(game,screen,&border,text_colors[7][3],48,top,top+128);
+  }
+  unsigned window = script == 140 ? 33 : script == 125 ? 1 : 0;
+  if(age >= window) {
+    view.page = (TextPage){0};
+    if(!draw_menu_layout(&view.page,1,0)) return false;
+    bool arrow = false;
+    bool descending = script == 140 && play->flightStart && view.visible && play->pageAge < play->printStart;
+    if((!play->pageAge && age) || descending) {
+      view.page = play->previous;
+      arrow = true;
+    } else if(view.visible && play->pageAge >= play->printStart) {
+      view.message.source.data += play->offset;
+      view.message.source.size -= play->offset;
+      unsigned tick = play->pageAge-play->printStart;
+      if(!play->flightStart && play->fast != UINT32_MAX && play->pageAge < play->ready &&
+         play->duration >= 2 && tick+1 >= play->duration) tick = play->duration-2;
+      if(!print_batched_text(&view.page,view.message,view.inserts,tick,
+                           play->fast,game->messageSpeed)) return false;
+      arrow = play->pageAge >= play->ready;
+    }
+    if(arrow) {
+      if(view.page.promptRow >= TEXT_ROWS || view.page.promptColumn >= TEXT_COLUMNS) return false;
+      unsigned blink = descending ? play->motion-play->pageAge : play->motion;
+      view.page.tiles[view.page.promptRow][view.page.promptColumn] =
+        0x2929+(((blink-2)/CHAPTER_BLINK_PERIOD)&1);
+    }
+    paint_page(game,screen,&view);
+  }
+  unsigned light = script == 125 && age ? age-1 : age;
+  if(!view.visible && age >= play->fadeStart) {
+    unsigned fade = (age-play->fadeStart)/2;
+    light = fade < 14 ? 14-fade : 0;
+  }
+  dim_screen(screen,light);
+  return true;
+}
+
 static bool paint_capsule_flight(const FieldGame *game, FieldScreen screen) {
   const ChapterPlayback *play = &game->chapter.playback;
   bool landing = game->talk.cursor.script == 159;
@@ -1352,10 +1407,8 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
       draw_pose(&frame, actor_shape(script == 77 ? WALKER_19_0 : WALKER_19_2),
                 script == 77 ? 112 : 136, 96, 0, true, FIELD_HEIGHT, false);
     }
-  } else if(script == 89 || script == 140) {
-    /* Use the field ship while the separate space panorama is pending. */
-    StoryCast ship = {.scenery={{.occupied=true,.kind=24,.position={128,114}}}};
-    if(!draw_story_cast(&frame, &game->actors, &ship, (WorldPoint){0}, 0, false)) return false;
+  } else if(script == 89 || script == 125 || script == 140) {
+    return paint_first_voyage(game,screen);
   } else if(script == 68) {
     return paint_arrival(game,screen);
   } else if(script == 122) {
