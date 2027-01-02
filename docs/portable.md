@@ -2508,8 +2508,8 @@ values that keep the old destination. The C player uses entries 0
 through 7, 9 and 10. All four scenes above now animate in the C player.
 
 With a local Rev 1 image, `raditz_chapters_equivalence` compares all
-8,302 frames from the opening fade of narration 112 through Gohan's
-follow-up in the sparring battle. It runs the five narration cards
+10,338 frames from the opening fade of narration 112 through the
+third command prompt in the sparring battle. It runs the five narration cards
 and four scenes in one session, pressing confirm every 110 frames
 from frame 1300 until the cave loads. The scene clock continues through fades and
 pauses during loading. Its phase affects the stars, the spacing between
@@ -2652,9 +2652,27 @@ The ROM enters $05:8BA4 on frame 9139. A 16-frame transfer precedes
 the close-up and a 22-frame transfer precedes the rush. Gohan deals
 28 more damage. Both versions apply the combined 40 damage on frame
 9543, bringing Piccolo to 37 HP. The test checks both HP slots every
-frame from 8225 through 9544, including the two delayed updates. A
-second C run skips the close-up and checks the same final HP and
-random states. The comparison ends before the next deal.
+frame from 8225 through 11580. Separate C runs skip the close-up
+and the counterattack and check the resulting HP and random states.
+
+The two returns to the command screen start on frames 9545 and
+11366. Piccolo draws 28 frames later while the screen is blank.
+The player's replacement card uses the display clock after the
+arena reload. It slides into the last slot as the hand reappears.
+The test compares Piccolo's card at each draw and all five player
+cards when the menu opens on frames 9638 and 11459.
+
+For round two, confirm Fight, Manual, Gohan, the first card and
+Piccolo at 100-frame intervals starting on frame 9700. Gohan opens
+with a rising kick for 14 damage. Piccolo misses a side kick and
+Gohan counters for 15 more. On frame 11364 Piccolo has 8 HP left
+and Gohan still has 42. The counter shakes the cave in the opposite
+direction to the opening kick. The shadow follows one frame later.
+
+The test checks both random streams at the menu confirmations and
+deal checkpoints after the single synchronization at frame 7256.
+The polling counts come from this route. Different input timings,
+other attack sequences and combat in round three remain unverified.
 
 Both routes test Gohan's level, the initial
 position (128, 56), the saved Piccolo's recovery, walking and opening

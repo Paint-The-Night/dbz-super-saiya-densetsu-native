@@ -373,6 +373,8 @@ bool return_to_field(Encounter *battle, FieldParty *party, const PlayerDeck *dec
  * Group 26 skips both the delay and refill while any cards remain. */
 bool deal_next_round(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng,
                      unsigned waits, uint8_t phase);
+/* Finish an animated deal after deal_enemy_cards has run. */
+bool finish_round_deal(Encounter *battle, const PlayerDeck *deck, RandomStreams *rng, uint8_t phase);
 /* Alternatively supply a scripted hand and enemy cards. */
 bool begin_round(Encounter *battle, const PlayerHand *hand, const BattleCard cards[ENEMY_SLOTS]);
 /* Assign cards from a fresh command menu in descending power order.

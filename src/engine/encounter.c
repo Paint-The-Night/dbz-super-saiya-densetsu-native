@@ -689,12 +689,15 @@ bool deal_next_round(Encounter *b, const PlayerDeck *deck, RandomStreams *rng,
   if(!deal_enemy_cards(&party, b->rules.catalog, &rolls)) return false;
   /* King Kai deals a new opposing card every round. Goku must
    * finish the whole hand before the next five cards are drawn. */
-  if(b->group != 26 || !b->hand.count) {
-    advance_waits(&rolls,waits);
-    refill_hand(&b->hand, deck, &rolls, phase);
-  }
+  if(b->group != 26 || !b->hand.count) advance_waits(&rolls,waits);
   b->enemies = party;
   *rng = rolls;
+  return finish_round_deal(b,deck,rng,phase);
+}
+
+bool finish_round_deal(Encounter *b, const PlayerDeck *deck, RandomStreams *rng, uint8_t phase) {
+  if(b->phase != NEED_CARDS || !deck || !rng || b->hand.count > HAND_SIZE) return false;
+  if(b->group != 26 || !b->hand.count) refill_hand(&b->hand,deck,rng,phase);
   open_commands(b);
   return true;
 }
@@ -1782,10 +1785,16 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     out->actionRoll = input.accuracy;
   }
   bool caveKick = input.sparring && !out->move.id && out->basicAction == 7;
+  bool caveSideKick = input.sparring && enemyActs && !out->move.id && out->basicAction == 4;
+  bool heroOpens = !enemyActs && b->round.enemies[0].state == READY_TO_ACT;
+  if(caveSideKick) {
+    advance_waits(rng,7725);
+    input.accuracy = rng->first;
+  }
   if(caveKick) {
     /* $05:B7AC to $05:B5E3. One stream stops partway through a wait. */
-    advance_waits(rng,enemyActs ? 6520 : 7727);
-    if(enemyActs) next_random(&rng->first);
+    advance_waits(rng,enemyActs ? 6520 : heroOpens ? 7724 : 7727);
+    if(enemyActs || heroOpens) next_random(&rng->first);
     next_random(&rng->second);
     input.accuracy = rng->first;
   }
@@ -1925,9 +1934,21 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   if(caveKick && e.score && e.grade == 3) {
     /* The follow-up roll at $05:BB37 is sampled after the result window. */
     advance_waits(rng,enemyActs ? 18513 : 18137);
-    if(!enemyActs) next_random(&rng->first);
+    if(heroOpens) next_random(&rng->second);
+    else if(!enemyActs) next_random(&rng->first);
     next_random(&rng->second);
     input.followUp = rng->first;
+  }
+  if(caveSideKick && !e.score) {
+    /* Gohan leaps to the ceiling. The counter check runs one frame
+     * after the follow-up check, during the cut to the next attack. */
+    advance_waits(rng,7861);
+    next_random(&rng->second);
+    next_random(&rng->second);
+    input.followUp = rng->first;
+    advance_waits(rng,61);
+    input.counter = next_random(&rng->first);
+    next_random(&rng->second);
   }
   FollowUp follow = check_follow_up(&e, input.followUp);
   if(follow.extraAttack) {

@@ -3479,22 +3479,27 @@ static void sparring_message_wait(RandomStreams *rng, const EncounterArrival *ar
   } else if(!arrival->active) advance_waits(rng,5632);
 }
 
-static void sparring_command_wait(RandomStreams *rng, const BattlePrompt *p) {
-  /* Each window redraws a different amount of the party and hand. */
+static void sparring_command_wait(RandomStreams *rng, const BattlePrompt *p, bool returning) {
+  /* The initial announcement and a refill end at different points
+   * in the wait loop. Keep the phase and transfer counts together. */
+  typedef struct { unsigned phase, first, second; } Transfer;
   static const struct {
     MenuPollRate rate;
-    unsigned phase, first, second;
+    Transfer opening, refill;
   } window[] = {
-    [BATTLE_OPTIONS] = {{2144893,270511,268440,7},189,1002,2003},
-    [FIGHT_MODE]     = {{2152045,271402,269343,7},424,986,1971},
-    [PICK_FIGHTER]   = {{2006016,253269,250213,7},539,2647,5295},
-    [PICK_CARD]      = {{2004929,252910,251650,8},850,860,1719},
-    [PICK_TARGET]    = {{2014592,254220,252137,7},828,1869,3739}
+    [BATTLE_OPTIONS] = {{2144893,270511,268440,7},{189,1002,2003},{345,985,1970}},
+    [FIGHT_MODE]     = {{2152045,271402,269343,7},{424,986,1971},{576,986,1973}},
+    [PICK_FIGHTER]   = {{2006016,253269,250213,7},{539,2647,5295},{0,2647,5295}},
+    [PICK_CARD]      = {{2004929,252910,251650,8},{850,860,1719},{144,859,1718}},
+    [PICK_TARGET]    = {{2014592,254220,252137,7},{828,1869,3739},{405,1870,3740}}
   };
   unsigned step = p->step;
   if(step >= sizeof window/sizeof window[0] || !window[step].rate.cycle) return;
-  if(!p->delay) poll_window(rng,p->age,window[step].phase,window[step].rate);
-  else if(p->delay == 1) transfer_wait(rng,window[step].first,window[step].second);
+  Transfer transfer = returning ? window[step].refill : window[step].opening;
+  MenuPollRate rate = window[step].rate;
+  if(returning && step == PICK_FIGHTER) rate = (MenuPollRate){2005980,253229,250436,7};
+  if(!p->delay) poll_window(rng,p->age,transfer.phase,rate);
+  else if(p->delay == 1) transfer_wait(rng,transfer.first,transfer.second);
 }
 
 static void lesson_wait(FieldGame *game, uint64_t clocks) {
@@ -3517,7 +3522,9 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
       /* A 13-frame shift costs about 3065.5 waits for each card
        * to the right of the selected one. The arena upload is fixed. */
       unsigned shifts = b->encounter.hand.count-p->card;
-      advance_waits(&b->rng,1989+(6131*shifts)/2+326);
+      unsigned start = b->encounter.roundCounter ? 1740 : 1989;
+      unsigned waits = start+(6131*shifts)/2+326;
+      transfer_wait(&b->rng,waits,2*waits-(b->encounter.roundCounter != 0));
     }
     *p = (BattlePrompt){.step=last ? PROMPT_CLOSED : PICK_FIGHTER};
     if(!last) return true;
@@ -3526,7 +3533,7 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
   }
   bool lesson = b->encounter.group == 26;
   if(b->arrival.sparring && (key->interact || p->delay))
-    sparring_command_wait(&b->rng,p);
+    sparring_command_wait(&b->rng,p,b->encounter.roundCounter != 0);
   if(p->lessonReturn && p->age < LESSON_RESUME) return true;
   /* Input waits keep both streams running between commands. */
   if(lesson && !game->event.lesson.exit && !p->delay && !key->autoFight &&
@@ -4579,6 +4586,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       return true;
     }
   }
+  if(fighting && game->battle.sparringDeal) return step_field_battle(game,controls);
   if(fighting && game->battle.scan.card) {
     ScouterScan *scan = &game->battle.scan;
     if(controls.leave || (scan->complete && controls.interact)) {

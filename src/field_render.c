@@ -291,9 +291,11 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     unsigned target = b->melee.enemyAttacks ? b->melee.hero : b->melee.enemy;
     return draw_empty_result(screen,&game->font,target,b->sparringReturn == SPAR_RETURN,b->melee.enemyAttacks);
   }
-  if(b->introFrames && b->arrival.sparring)
+  if(b->introFrames && b->arrival.sparring) {
+    unsigned tick = game->tick-b->attackStart, hold = cave_intro_hold(b);
     return draw_cave_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,
-                           b->attackPanel,game->tick-b->attackStart,b->introFrames <= ATTACK_WINDOW_CLEAR);
+                           b->attackPanel,tick > hold ? tick-hold : 0,b->introFrames <= ATTACK_WINDOW_CLEAR);
+  }
   if(b->introFrames)
     return draw_attack_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
                              !game->field.player.flying,b->attackPanel,game->tick-b->attackStart,
@@ -2716,7 +2718,7 @@ static bool render_field_stats(const FieldGame *game, FieldScreen screen) {
 }
 
 /* The shadow is part of the hill on entry, but stays sharp with Goku on exit. */
-static bool paint_lesson_fighter(const FieldGame *game, FieldScreen screen, BattleImage *image,
+static bool paint_battle_fighter(const FieldGame *game, FieldScreen screen, BattleImage *image,
                                  const EnemyParty *pose) {
   memset(image,0xff,sizeof *image);
   if(game->event.lesson.exit) draw_formation_shadows(image,pose);
@@ -2734,7 +2736,7 @@ static bool reveal_lesson(const FieldGame *game, FieldScreen screen, const TextP
   draw_formation_shadows(&hill,&pose);
   paint_command_page(game,screen,&hill,page,SKY_ROWS*8);
   if(light < 15) mosaic_background(screen,16-light);
-  if(!paint_lesson_fighter(game,screen,&hill,&pose)) return false;
+  if(!paint_battle_fighter(game,screen,&hill,&pose)) return false;
   dim_screen(screen,light);
   return true;
 }
@@ -2828,6 +2830,11 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const BattlePrompt *p = &b->prompt;
   const Encounter *fight = &b->encounter;
+  unsigned deal = b->sparringDeal;
+  if(deal && deal < SPAR_REVEAL) {
+    memset(screen,0,sizeof(FieldScreen));
+    return true;
+  }
   BattleImage sky = b->backdrop;
   bool lesson = fight->group == 26;
   EnemyParty pose = {0};
@@ -2911,15 +2918,22 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     if(p->step == BATTLE_OPTIONS && choice == OPTION_RUN) y = 25;
     if(p->step == BATTLE_OPTIONS && choice == OPTION_MENU) y = 27;
     bool latch = p->delay && (p->step != FIGHT_MODE || p->delay <= 4) && (!lesson || p->delay+2 <= (p->next == QUIT_LESSON ? LESSON_CONFIRM : LESSON_PICK));
+    if(b->arrival.sparring && fight->roundCounter && p->step == BATTLE_OPTIONS) {
+      blink ^= 1;
+      if(p->delay == 4) latch = false;
+    }
     page.tiles[y][3] = latch ? 0x2928 : 0x2927+blink;
   }
   for(unsigned i = 0; i < fight->hand.count; i++) {
     uint16_t tiles[6][4];
+    if(deal && i == HAND_SIZE-1 && deal < SPAR_CARD_ENTRY) break;
     /* $01:AEC0 moves the chosen card beside the target list. */
     unsigned slot = (technique || p->step == PICK_TARGET) && !i ? p->card : i;
     if(!battle_card_tiles(tiles,fight->hand.cards[slot])) return false;
+    unsigned column = hand_column(p,i);
+    if(deal && i == HAND_SIZE-1 && deal < SPAR_CARD_ENTRY+3) column++;
     for(unsigned y = 0; y < 6; y++)
-      memcpy(&page.tiles[23+y][hand_column(p,i)],tiles[y],sizeof tiles[y]);
+      memcpy(&page.tiles[23+y][column],tiles[y],sizeof tiles[y]);
   }
   if(settings) {
     if(p->step != BATTLE_MENU) {
@@ -2959,6 +2973,16 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     if(!dialogue_insert(&span,&name,0x2000 | id) || !write_card_name(&page,16,8,span)) return false;
   }
   if(p->step == PICK_TARGET && !draw_target_list(&page,fight,fight->menu.cursor,p->delay ? p->age+p->delay-11 : p->age,false)) return false;
+  if(deal && deal < SPAR_REVEAL+14) {
+    unsigned light = deal-SPAR_REVEAL+1;
+    BattleImage cave = b->backdrop;
+    draw_formation_shadows(&cave,&fight->enemies);
+    paint_command_page(game,screen,&cave,&page,SKY_ROWS*8);
+    mosaic_background(screen,16-light);
+    if(!paint_battle_fighter(game,screen,&cave,&fight->enemies)) return false;
+    dim_screen(screen,light);
+    return true;
+  }
   if(lesson && p->lessonReturn && p->age < MAP_FADE_FRAMES-1)
     return reveal_lesson(game,screen,&page,p->age+1);
   if(lesson && game->event.lesson.exit >= LESSON_QUIT_FADE) {
@@ -2969,7 +2993,7 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     }
     paint_command_page(game,screen,&b->backdrop,&page,SKY_ROWS*8);
     mosaic_background(screen,fade+1);
-    if(!paint_lesson_fighter(game,screen,&sky,&pose)) return false;
+    if(!paint_battle_fighter(game,screen,&sky,&pose)) return false;
     dim_screen(screen,MAP_FADE_FRAMES-fade);
     return true;
   }

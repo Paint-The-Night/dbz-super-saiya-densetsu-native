@@ -820,17 +820,21 @@ static void launch_shadows(uint8_t screen[][256][3], const LandingTiles *tiles, 
 }
 
 bool draw_cave_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                    unsigned hero, unsigned enemy, bool reverse, unsigned tick) {
+                    unsigned hero, unsigned enemy, bool reverse, unsigned tick, CaveAttack attack) {
   unsigned index = battle_landscape(NO_FIELD,false,false,3,0);
   BattleCamera camera = battle_camera(index,false);
-  unsigned shake = 170+!reverse;
-  if(tick >= shake && tick < shake+32 && (tick-shake)%8 < 4) camera.groundY = camera.skyY = 2;
+  unsigned shake = attack == CAVE_COUNTER ? 169 : 170+(!reverse && attack == CAVE_REPLY);
+  int shift = attack == CAVE_COUNTER ? -2 : 2;
+  if(tick >= shake && tick < shake+32 && (tick-shake)%8 < 4) {
+    camera.groundY = shift & 255;
+    camera.skyY = shift & 511;
+  }
   if(!draw_battle_view(screen,coast,tiles,index,camera)) return false;
   memset(screen[0],0,sizeof *screen);
   if(tick < 170) launch_shadows(screen,tiles,hero,enemy,reverse,tick,true);
   else {
     /* The shadow follows the shake one frame after the floor moves. */
-    int lift = tick > shake && tick <= shake+28 && (tick-shake-1)%8 < 4 ? -2 : 0;
+    int lift = tick > shake && tick <= shake+28 && (tick-shake-1)%8 < 4 ? -shift : 0;
     elevated_shadow(screen,tiles,reverse ? enemy : hero,reverse,reverse,112,0,lift);
   }
   return true;
@@ -1444,7 +1448,7 @@ static bool draw_face(uint8_t screen[][256][3], unsigned fighter, unsigned palet
   return true;
 }
 
-static bool panel_portrait(uint8_t screen[][256][3], unsigned fighter, bool allyTarget) {
+bool panel_portrait(uint8_t screen[][256][3], unsigned fighter, bool allyTarget) {
   return draw_face(screen,fighter,fighter,allyTarget);
 }
 

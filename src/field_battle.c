@@ -34,7 +34,9 @@ bool load_battle_region(FieldGame *game) {
 static void finish_cave_hit(FieldBattle *b) {
   if(!b->pendingCaveHit) return;
   unsigned hp = b->last.followedUp ? b->last.reactionHit.hp : b->last.hit.hp;
-  if(b->melee.enemyAttacks) b->encounter.heroes[b->last.target].hp = hp;
+  if(b->last.countered && b->melee.enemyAttacks) b->encounter.enemies.slots[b->last.actor.slot].hp = b->last.reactionHit.hp;
+  else if(b->last.countered) b->encounter.heroes[b->last.actor.slot].hp = b->last.reactionHit.hp;
+  else if(b->melee.enemyAttacks) b->encounter.heroes[b->last.target].hp = hp;
   else b->encounter.enemies.slots[b->last.target].hp = hp;
   b->pendingCaveHit = false;
 }
@@ -43,7 +45,7 @@ static void clear_animations(FieldBattle *battle) {
   battle->pendingCaveHit = false;
   battle->introFrames = battle->flareFrames = battle->beamFrames = battle->beamFlightFrames = 0;
   battle->gravityFrames = battle->copyFrames = 0;
-  battle->sparringReturn = 0;
+  battle->sparringReturn = battle->sparringDeal = 0;
   battle->meleeFrames = battle->impactFrames = battle->landingFrames = 0;
   battle->sceneLoadFrames = 0;
   battle->closeUpFrames = battle->rushFrames = battle->counterFrames = 0;
@@ -234,7 +236,8 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
   if(b->last.target >= (ally ? ENEMY_SLOTS : ALLY_SLOTS)) return;
   ImpactView view = b->impact.view;
-  bool cave = b->arrival.sparring && move == RISING_KICK && grade == 3;
+  bool cave = b->arrival.sparring && grade == 3 &&
+              (move == RISING_KICK || (!ally && action == 4 && move == UPWARD_DODGE));
   if(cave) b->landingStage = LANDING_STAGES;
   else if(!melee_involves_ape(move) && !prepare_melee_stage(game,move,field,surface,view)) return;
   unsigned player = ally ? actor.slot : b->last.target;
@@ -252,7 +255,10 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
   }
   unsigned offset = groupKick && battle->nextTarget > 1 ? next_kick_offset(&b->melee) : 0;
   b->melee = (MeleeScene){
-    .cameraOffset=offset, .groupKick=groupKick, .cave=cave,
+    .cameraOffset=offset, .groupKick=groupKick,
+    .cave=!cave ? OUTSIDE_CAVE :
+      (ally ? battle->round.enemies[0].state : battle->round.allies[0].state) == READY_TO_ACT ?
+      CAVE_OPENING : CAVE_REPLY,
     .move=move, .powerStrike=action == 19 || action == 20, .grade=grade, .damage=b->last.damage.damage, .grounded=!game->field.player.flying,
     .hero=hero->type, .enemy=enemy->type, .enemyAttacks=!ally, .stage=b->landingStage,
     .heroCard=ally ? b->last.accuracy.attacker.card : b->last.accuracy.target.card,
@@ -273,10 +279,11 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
    * on their original sides while the defender takes the initiative. */
   if(b->last.countered) {
     b->counter = b->melee;
+    if(cave) b->counter.cave = CAVE_COUNTER;
     b->counter.enemyAttacks = ally;
     b->counter.powerStrike = false;
     b->counter.grade = b->last.reactionDamage.grade;
-    b->counter.move = melee_move(0,true,b->counter.grade);
+    b->counter.move = cave ? RISING_KICK : melee_move(0,true,b->counter.grade);
     b->counter.damage = b->last.reactionDamage.damage;
     b->counter.defeated = b->last.reactionHit.defeated;
     if(can_draw_melee(&b->counter)) b->counterFrames = counter_duration(&b->counter);
@@ -285,7 +292,7 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
 
 static unsigned intro_duration(const FieldBattle *b) {
   unsigned duration = attack_intro_duration(b->attackPanel);
-  if(duration && b->arrival.sparring) return duration+1;
+  if(duration && b->arrival.sparring) return duration+1+cave_intro_hold(b);
   /* After the hold, Kamehameha and the barrage take eight frames,
    * Shōgekiha and Taiyōken twelve, and melee fourteen. */
   if(duration && (b->beamFrames || b->flareFrames))
@@ -555,10 +562,12 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
       }
     }
   }
-  if(b->meleeFrames && b->melee.cave && !b->last.countered &&
+  if(b->meleeFrames && b->melee.cave && (!b->last.countered || b->counterFrames) &&
      (!b->last.followedUp || b->rushFrames) && b->encounter.phase == TAKING_TURNS) {
     b->pendingCaveHit = true;
-    if(b->melee.enemyAttacks) b->encounter.heroes[b->last.target].hp = b->melee.hp;
+    if(b->last.countered && b->melee.enemyAttacks) b->encounter.enemies.slots[b->last.actor.slot].hp = b->melee.enemyHp;
+    else if(b->last.countered) b->encounter.heroes[b->last.actor.slot].hp = b->melee.hp;
+    else if(b->melee.enemyAttacks) b->encounter.heroes[b->last.target].hp = b->melee.hp;
     else b->encounter.enemies.slots[b->last.target].hp = b->melee.enemyHp;
   }
   return true;
@@ -686,12 +695,53 @@ static bool after_shockwave(FieldGame *game) {
   return true;
 }
 
+/* The rush ends at the command screen reload. Piccolo draws while
+ * the screen is blank. The player draw reads the reset display clock
+ * after the cave has faded back in. */
+static bool start_sparring_deal(FieldGame *game) {
+  FieldBattle *b = &game->battle;
+  /* These two transfers have measured polling counts. */
+  if(b->last.countered || b->last.followedUp) {
+    advance_waits(&b->rng,b->last.countered ? 23928 : 32103);
+    next_random(&b->rng.second);
+  }
+  if(!execute_turn(game,NORMAL_TURN)) return false;
+  if(b->encounter.phase != NEED_CARDS) return true;
+  b->resolved = b->canUndo = false;
+  b->prompt = (BattlePrompt){.step=BATTLE_OPTIONS};
+  b->sparringDeal = 1;
+  return true;
+}
+
+static bool advance_sparring_deal(FieldBattle *b) {
+  unsigned tick = ++b->sparringDeal;
+  Encounter *battle = &b->encounter;
+  if(tick == SPAR_ENEMY_DEAL)
+    return deal_enemy_cards(&battle->enemies,battle->rules.catalog,&b->rng);
+  if(tick == SPAR_REFILL) {
+    advance_waits(&b->rng,10735);
+    return finish_round_deal(battle,&b->rules.deck,&b->rng,tick-SPAR_CLOCK_RESET);
+  }
+  if(tick == SPAR_COMMANDS) {
+    advance_waits(&b->rng,4681);
+    next_random(&b->rng.second);
+    next_random(&b->rng.second);
+    b->sparringDeal = 0;
+  }
+  return true;
+}
+
 static bool advance_finisher(FieldGame *game, bool rush, bool confirm) {
   FieldBattle *b = &game->battle;
   if(rush) {
     if(!advance_follow_rush(&b->rush,&b->rushFrames,confirm)) return false;
     if(b->rushFrames <= 2) finish_cave_hit(b);
     if(!b->rushFrames && b->rush.defeated) start_victory(game,true);
+    else if(!b->rushFrames && b->rush.source == AFTER_CAVE_KICK &&
+            b->encounter.phase == TAKING_TURNS &&
+            b->encounter.round.allies[0].state == ALREADY_ACTED &&
+            b->encounter.round.enemies[0].state == ALREADY_ACTED)
+      return start_sparring_deal(game);
   } else {
     if(!advance_beam_flight(&b->melee,&b->beamFlightFrames,confirm)) return false;
     if(!b->beamFlightFrames && b->melee.defeated) start_victory(game,false);
@@ -707,7 +757,8 @@ static bool accelerate_message(FieldGame *game, unsigned now) {
   FieldBattle *b = &game->battle;
   if(b->introFrames) {
     unsigned tick = now-b->attackStart;
-    if(!accelerate_attack_panel(&b->attackPanel,tick)) return false;
+    unsigned hold = cave_intro_hold(b);
+    if(tick < hold || !accelerate_attack_panel(&b->attackPanel,tick-hold)) return false;
     if(b->melee.view == REUSED_VIEW) b->melee.view = FAST_REUSED_VIEW;
     b->introFrames = intro_duration(b)-tick;
     return true;
@@ -752,11 +803,13 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     controls.interact = true;
   }
   game->tick++;
+  if(b->sparringDeal) return advance_sparring_deal(b);
   if(b->sparringReturn) {
     if(!controls.interact && !controls.leave && --b->sparringReturn) return true;
     b->sparringReturn = 0;
     /* Last result sample to the next action at $05:B7AC. */
     advance_waits(&b->rng,123);
+    if(!b->melee.enemyAttacks) next_random(&b->rng.first);
     return execute_turn(game,NORMAL_TURN);
   }
   if(b->runAge) {
@@ -866,7 +919,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     } else if(b->meleeFrames) {
       game->soundCue = melee_sound(&b->melee,melee_duration(&b->melee)-b->meleeFrames+1);
       b->meleeFrames--;
-      if(b->meleeFrames == 2 && !b->rushFrames) finish_cave_hit(b);
+      if(b->meleeFrames == 2 && !b->rushFrames && !b->counterFrames) finish_cave_hit(b);
       if(!b->meleeFrames && b->melee.cave && b->closeUpFrames)
         b->sceneLoadFrames = 16;
       if(!b->meleeFrames && b->melee.cave && battle->phase == TAKING_TURNS &&
@@ -875,6 +928,8 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
         BattleRound *round = &battle->round;
         if((b->melee.enemyAttacks ? round->allies[0].state : round->enemies[0].state) == READY_TO_ACT)
           b->sparringReturn = SPAR_RETURN;
+        else if(round->allies[0].state == ALREADY_ACTED && round->enemies[0].state == ALREADY_ACTED)
+          return start_sparring_deal(game);
       } else if(!b->meleeFrames && b->impactFrames && b->landingFrames) {
         /* Entering Mode 7 blanks the screen for the graphics transfer.
          * Loading the cliff takes six fewer frames than the beach. */
@@ -902,7 +957,12 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       if(!--b->closeUpFrames && b->rushFrames && (b->rush.source == AFTER_MELEE || b->rush.source == AFTER_CAVE_KICK))
         b->sceneLoadFrames = 22;
     } else if(b->rushFrames) return advance_finisher(game,true,false);
-    else b->counterFrames--;
+    else {
+      b->counterFrames--;
+      if(b->counterFrames == 2) finish_cave_hit(b);
+      if(!b->counterFrames && b->counter.cave && battle->phase == TAKING_TURNS)
+        return start_sparring_deal(game);
+    }
     if(!controls.interact) return true;
   } else if(controls.interact && !controls.leave && b->resolved && b->last.move.id &&
             b->attackPanel.line && accelerate_attack_panel(&b->attackPanel,game->tick-b->attackStart)) {
@@ -1204,7 +1264,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     if(b->rejected) prompt->step = PROMPT_CLOSED;
     else {
       /* Technique selection also restores the card under the list. */
-      prompt->slideStart = battle->menu.moveIndices[prompt->actor] ? 14 : 10+b->arrival.sparring;
+      prompt->slideStart = battle->menu.moveIndices[prompt->actor] ? 14 : 10+(b->arrival.sparring && !battle->roundCounter);
       prompt->slideEnd = prompt->slideStart-1+13*(battle->hand.count-prompt->card);
       return true;
     }

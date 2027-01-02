@@ -41,6 +41,8 @@ enum {
   SPAR_OPEN = 13, SPAR_PAGE = 3, SPAR_MESSAGE = 12,
   SPAR_FADE = 42, SPAR_BLACK = SPAR_FADE + MAP_FADE_FRAMES,
   SPAR_LOAD = 74, SPAR_LOAD_FRAMES = 107, SPAR_SKY = 195, SPAR_RETURN = 11,
+  SPAR_ENEMY_DEAL = 29, SPAR_CLOCK_RESET = 36, SPAR_REVEAL = 38,
+  SPAR_REFILL = 77, SPAR_CARD_ENTRY = 88, SPAR_COMMANDS = 94,
   SEARCH_WINDOW = 2, SEARCH_OPEN = 9, SEARCH_SPRITE = 11, SEARCH_TEXT = 10,
   SEARCH_ACCEPT = 8, SEARCH_CLOSE = 10,
   FLIGHT_MENU_START = 1, FLIGHT_MENU_SPRITE = 3
@@ -161,7 +163,7 @@ typedef struct {
   LandingStage landingStage;
   unsigned landingFrames, fallingFighter;
   bool allyTarget;
-  uint8_t sparringReturn;
+  uint8_t sparringReturn, sparringDeal;
   bool pendingCaveHit;
   Flyer closeUp;
   unsigned closeUpFrames;
@@ -176,6 +178,12 @@ typedef struct {
   EnemyArt art[ENEMY_SLOTS];
   Portrait portraits[2];
 } FieldBattle;
+
+/* The first shot after a refill holds the empty panel while loading. */
+static inline unsigned cave_intro_hold(const FieldBattle *battle) {
+  return battle->arrival.sparring && battle->encounter.roundCounter &&
+         battle->encounter.round.enemies[0].state == READY_TO_ACT ? 13 : 0;
+}
 
 static inline unsigned attack_load_frames(const FieldBattle *battle) {
   if(battle->encounter.group == 26) return LESSON_LOAD;

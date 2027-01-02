@@ -159,8 +159,9 @@ bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
                     LandingStage stage, unsigned hero, unsigned enemy, bool allyTarget,
                     KickCamera camera, bool grounded, unsigned tick, unsigned grade);
 enum { KICK_FRAMES = 156, CLIMB_FRAMES = 280, LAUNCH_FRAMES = 402, GROUND_RISE_FRAMES = 29, AIRBORNE_PAN_FRAMES = 27 };
+typedef enum { OUTSIDE_CAVE, CAVE_OPENING, CAVE_REPLY, CAVE_COUNTER } CaveAttack;
 bool draw_cave_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                    unsigned hero, unsigned enemy, bool reverse, unsigned tick);
+                    unsigned hero, unsigned enemy, bool reverse, unsigned tick, CaveAttack attack);
 bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick,
                       bool quick);
@@ -246,6 +247,7 @@ unsigned result_message_frames(unsigned fighter, unsigned damage, bool dodge, un
 unsigned flare_message_frames(unsigned fighter, bool blinded, unsigned fast);
 bool flare_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
                  bool blinded, unsigned tick, unsigned fast, bool message);
+bool panel_portrait(uint8_t screen[][256][3], unsigned fighter, bool allyTarget);
 bool draw_empty_result(uint8_t screen[][256][3], const TextFont *font,
                        unsigned fighter, bool portrait, bool allyTarget);
 

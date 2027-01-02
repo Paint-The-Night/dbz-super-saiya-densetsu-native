@@ -537,6 +537,7 @@ enum { SPLASH_RESULT = 294 };
 static unsigned defeat_fast_age(unsigned confirm, unsigned start);
 
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && scene->cave && scene->move == UPWARD_DODGE) return 133;
   if(scene && scene->move == GINYU_RUSH) {
     unsigned frames = !scene->grade ? 339 : scene->grade == 1 ? 323 : scene->grade == 2 ? 331 : 349;
     return frames+(scene->enemy == F_BURTER ? 13 : 0);
@@ -598,7 +599,11 @@ unsigned melee_duration(const MeleeScene *scene) {
     return scene->grounded && scene->grade == 3 ? 442 : 444;
   if(scene && scene->move == AIR_COMBO) return CLIMB_FRAMES-2;
   if(scene && (scene->move == CLIMBING_STRIKE || scene->move == DESCENDING_COMBO)) return CLIMB_FRAMES;
-  if(scene && scene->move == RISING_KICK) return scene->cave ? (scene->enemyAttacks ? 311 : 307) : 340;
+  if(scene && scene->move == RISING_KICK) {
+    if(!scene->cave) return 340;
+    if(scene->enemyAttacks) return 311;
+    return scene->cave == CAVE_OPENING ? 309 : 307;
+  }
   if(scene && scene->move == FLYING_KICK) return 180;
   if(scene && scene->move == DROP_COMBO) return DROP_COMBO_FRAMES;
   if(scene && scene->move == LAUNCH_COMBO) {
@@ -622,7 +627,8 @@ bool can_draw_melee(const MeleeScene *scene) {
              scene->move == GUARDED_RISE || scene->move == GUARDED_CLIMB ||
              scene->move == SKY_LAUNCH || scene->move == LAUNCH_COMBO || scene->move == GUARDED_LAUNCH ||
              scene->move == RISING_KICK || scene->move == CLIMBING_STRIKE;
-  if(scene->cave && (scene->move != RISING_KICK || scene->grade != 3)) return false;
+  if(scene->cave && scene->move != RISING_KICK && (scene->move != UPWARD_DODGE || !scene->enemyAttacks)) return false;
+  if(scene->cave && scene->grade != 3) return false;
   if((!scene->cave && !melee_involves_ape(scene->move) && (unsigned)scene->stage >= (kai ? LANDING_STAGES : KAI_HOUSE_STAGE)) ||
      !battle_card_tiles(card,scene->heroCard) || !battle_card_tiles(card,scene->enemyCard)) return false;
   unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
@@ -2130,10 +2136,31 @@ static bool draw_ape_rush(uint8_t screen[][256][3], const MeleeScene *scene, int
 static bool draw_ape_duel(uint8_t screen[][256][3], const MeleeScene *scene, int tick);
 static bool draw_ape_punch(uint8_t screen[][256][3], const MeleeScene *scene, int tick);
 
+/* Without an upward pan the attacker remains on the ground and
+ * the defender stops at the ceiling until the result clears. */
+static bool draw_cave_dodge(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
+                            const TextFont *font, const MeleeScene *scene, unsigned tick) {
+  unsigned index = battle_landscape(NO_FIELD,false,false,3,0);
+  if(!draw_battle_view(screen,tiles,landing,index,battle_camera(index,false))) return false;
+  memset(screen[0],0,sizeof *screen);
+  unsigned poseTick = tick < 11 ? tick : tick < 24 ? tick+1 : 25;
+  MeleePose attacker = approach_actor(scene->enemy,true,true,poseTick,UPWARD_DODGE);
+  MeleePose defender = approach_actor(scene->hero,false,true,poseTick,UPWARD_DODGE);
+  ground_shadow(screen,landing,scene->enemy,true,true,attacker.x,0);
+  if(tick <= 17) ground_shadow(screen,landing,scene->hero,false,true,defender.x,tick == 17 ? 3 : 0);
+  if(!draw_melee_pose(screen,scene->enemy,true,attacker) ||
+     !draw_melee_pose(screen,scene->hero,true,defender)) return false;
+  if(tick < 35) return status_panel(screen,font,scene);
+  if(!dodge_panel(screen,font,scene->hero,tick+55,true,116,177)) return false;
+  return tick != 35 || status_portraits(screen,scene);
+}
+
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
   if(!scene || (unsigned)scene->move >= MELEE_MOVES || !tiles || !font || !screen ||
      tick >= melee_duration(scene)) return false;
+  if(scene->cave && scene->move == UPWARD_DODGE)
+    return draw_cave_dodge(screen,tiles,landing,font,scene,tick);
   if(scene->move == GINYU_RUSH)
     return draw_ginyu_rush(screen,scene,tick) && status_panel(screen,font,scene);
   if(ape_rush(scene->move))
@@ -2216,7 +2243,7 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     if(!draw_airborne_view(screen,tiles,landing,scene->stage,target,reverse,0,0,OPENING_VIEW)) return false;
   } else if(scene->move == RISING_KICK) {
     if(scene->cave) {
-      if(!draw_cave_rise(screen,tiles,landing,scene->hero,scene->enemy,reverse,tick)) return false;
+      if(!draw_cave_rise(screen,tiles,landing,scene->hero,scene->enemy,reverse,tick,scene->cave)) return false;
     } else if(tick < 217) {
       if(!draw_launch_rise(screen,tiles,landing,scene->stage,scene->hero,scene->enemy,reverse,tick,true)) return false;
     } else if(!draw_launch_view(screen,tiles,landing,scene->stage,target,reverse,true,202,false,0)) return false;
@@ -2474,12 +2501,34 @@ bool accelerate_counter_message(MeleeScene *scene, unsigned tick) {
   return true;
 }
 
+enum { CAVE_COUNTER_LOAD = 13, CAVE_COUNTER_TEXT = 16, CAVE_COUNTER_HIT = 93 };
+
 unsigned counter_duration(const MeleeScene *scene) {
+  if(scene && scene->cave) return CAVE_COUNTER_HIT+melee_duration(scene);
   return counter_timing(scene).frames;
 }
 
 bool draw_counter(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                   const TextFont *font, const MeleeScene *scene, unsigned tick) {
+  if(scene && scene->cave) {
+    if(tick >= CAVE_COUNTER_HIT)
+      return draw_melee(screen,tiles,landing,font,scene,tick-CAVE_COUNTER_HIT);
+    if(tick < CAVE_COUNTER_TEXT) {
+      if(tick < CAVE_COUNTER_LOAD) memset(screen,0,168*sizeof *screen);
+      else {
+        unsigned index = battle_landscape(NO_FIELD,false,false,3,0);
+        if(!draw_battle_view(screen,tiles,landing,index,battle_camera(index,false))) return false;
+        memset(screen[0],0,sizeof *screen);
+        return counter_panel(screen,font,scene->hero,0,CAVE_COUNTER_HIT-CAVE_COUNTER_TEXT,32) &&
+               panel_portrait(screen,scene->hero,true);
+      }
+      return draw_empty_result(screen,font,scene->hero,true,true);
+    }
+    if(!draw_melee(screen,tiles,landing,font,scene,0)) return false;
+    if(!counter_panel(screen,font,scene->hero,tick-CAVE_COUNTER_TEXT,
+                            CAVE_COUNTER_HIT-CAVE_COUNTER_TEXT,32)) return false;
+    return status_portraits(screen,scene);
+  }
   CounterTiming timing = counter_timing(scene);
   unsigned duration = timing.frames;
   if(tick >= duration) return false;

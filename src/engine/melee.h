@@ -129,7 +129,8 @@ typedef struct {
   unsigned damage;
   bool grounded;
   unsigned grade;
-  bool defeated, powerStrike, cave;
+  bool defeated, powerStrike;
+  uint8_t cave; /* CaveAttack */
   unsigned cameraOffset; /* Relative to the first shot on the 512-pixel map. */
   AttackView view;
   bool groupKick;
