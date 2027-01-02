@@ -2646,6 +2646,15 @@ bool charge_sprite_frame(ChargeSprite *sprite, unsigned effect, unsigned action,
     case 0x68:
       *sprite = (ChargeSprite){160,104,(effect == 0x68 ? 3 : 0)+age%3};
       break;
+    case 0x8e:
+      *sprite = (ChargeSprite){136,36,39};
+      break;
+    case 0x8f:
+      *sprite = (ChargeSprite){144,104,2+pulse};
+      break;
+    case 0x90:
+      *sprite = action == 0x28 ? (ChargeSprite){160,114,17} : (ChargeSprite){112,88,17};
+      break;
     case BEAM_CHARGE:
       *sprite = (ChargeSprite){112,96,1+pulse};
       break;
@@ -2991,8 +3000,26 @@ static void smoke_puff(uint8_t screen[][256][3], const SmokePuff *track, unsigne
   draw_effect_pose(screen,NULL,PUFF_FIRST+track->size,track->x,track->y,0);
 }
 
+static unsigned cloud_pose(unsigned age) {
+  return CLOUD_FIRST+age/8%3;
+}
+
+bool tick_smoke(BattleSmoke *smoke, RandomStreams *rng, bool outerPuffs) {
+  if(smoke->age >= 63) return false;
+  smoke->center = (ChargeSprite){128,96,cloud_pose(smoke->age)};
+  /* Both effects seed the slots on entry. Only the full cloud runs
+   * the outer sprite passes, where expired puffs get replaced. */
+  for(unsigned i = 0; i < 2; i++) {
+    EffectSlot *puff = &smoke->puffs[i];
+    if(!smoke->age || outerPuffs) seed_effect(puff,rng);
+    if(outerPuffs) puff->counter--;
+  }
+  smoke->age++;
+  return true;
+}
+
 static void smoke_cloud(uint8_t screen[][256][3], unsigned age) {
-  draw_effect_pose(screen,NULL,CLOUD_FIRST+age/8%3,128,97,0);
+  draw_effect_pose(screen,NULL,cloud_pose(age),128,97,0);
 }
 
 /* The central cloud contracts every eight frames. The two smaller

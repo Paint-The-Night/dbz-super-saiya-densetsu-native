@@ -652,8 +652,17 @@ transparent ink. Letters start at palette index 1.
 The 40 layouts in `effect_poses.inc` specify the tile, position and flip
 flags of each sprite part. The C renderer uses these lists for the seven
 energy ball sizes and smoke. The cartridge build packs the same lists
-into bank $1B. The smoke placement in the player still follows the
-recorded scene. The cartridge picks offsets using its random generator.
+into bank $1B. The existing battle replays still use their
+recorded puff positions because other scene activity also advances
+the random streams.
+
+For a new scene, zero a `BattleSmoke` and call `tick_smoke` once per
+frame with the scene's random streams. Pass true for effect $95 and
+false for $99. Both seed the two outer puffs at the start. Only $95
+draws them and replaces each one when its timer expires. The central
+cloud cycles through three poses and the effect lasts 63 frames.
+The test runs the dispatcher and sprite pass together for 64 seed
+pairs per effect, comparing coordinates, timers and both streams.
 
 Call `energy_ball_frame` with the action, fighter sheet, pose, direction
 and age of a held, pulsing or thrown ball. A thrown ball travels two
@@ -673,6 +682,7 @@ layout number. A false result ends the sequence.
 | $2D, $2E | Pulses positioned by the action and fighter sheet |
 | $2F, $68 | Three poses cycling once every three frames |
 | $8C, $8D | A rising ball or a charge that lifts after 30 frames |
+| $8E, $8F, $90 | Secondary shard, secondary pulse and action-dependent shard |
 | $9B | The secondary sprite used during Kamehameha |
 
 For straight shots, `projectile_sprite_frame` returns the layout, center

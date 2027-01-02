@@ -533,6 +533,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:E018–E0B0 | 02E018–02E0B0 | 153 | battle_effects.s, select a graphics sheet, decompress it and queue its VRAM transfer |
 | $05:E0B1–E101 | 02E0B1–02E101 | 81 | Pointers to 27 shared effect sheets |
 | $05:E102–E25F | 02E102–02E25F | 350 | battle_effects.s, active frame dispatch, 156 handler slots and layer assignment |
+| $05:E260–E2BC | 02E260–02E2BC | 93 | battle_effects.s, initialize two smoke slots and cycle the central cloud |
+| $05:E2BD–E341 | 02E2BD–02E341 | 133 | battle_effects.s, place shards and pulse the second sprite |
 | $05:EA52–EB30 | 02EA52–02EB30 | 223 | battle_effects.s, tile runs, compressed maps and alternating lightning |
 | $05:EB31–EC60 | 02EB31–02EC60 | 304 | battle_effects.s, two weaving shots with independent horizontal and vertical acceleration |
 | $05:EC61–ED45 | 02EC61–02ED45 | 229 | battle_effects.s, four diagonal passes and a single delayed shot |

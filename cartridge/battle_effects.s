@@ -134,11 +134,11 @@ Handlers:
     .word $e565,$e446,.loword(HorizontalShot),$e38e,$e342,$e347
     .word .loword(BlastMap),.loword(BlastMap),.loword(CompressedBlast)
     .word .loword(BlastMap),.loword(BlastMap),.loword(CompressedBlast),.loword(CompressedBlast)
-    .word .loword(LargeStationaryBeam),$e6d6,.loword(RisingBall),.loword(LiftCharge),$e31f,$e2f8,$e2bd
+    .word .loword(LargeStationaryBeam),$e6d6,.loword(RisingBall),.loword(LiftCharge),.loword(SecondaryShard),.loword(SecondaryPulse),.loword(FixedShard)
     .repeat 4
         .word .loword(Stop)
     .endrepeat
-    .word $e260,0,.loword(AssignLayer),.loword(AssignLayer),$e260,.loword(StationaryBeam),.loword(BeamCharge)
+    .word .loword(SmokeCloud),0,.loword(AssignLayer),.loword(AssignLayer),.loword(SmokeCloud),.loword(StationaryBeam),.loword(BeamCharge)
 .assert * - Handlers = 2*$9c, error, "effect handler count"
 Stop:
     stz $1546
@@ -150,6 +150,104 @@ AssignLayer:
     stz $1546
     rts
 .assert * = $05e260, error, "effect dispatch size changed"
+
+.macro ChargeClock slot
+    inc $1546
+    lda $1546
+    cmp #$bc
+    bcc :+
+    stz $1546
+    stz slot
+    rts
+:
+.endmacro
+
+.org $05e260
+SmokeCloud:
+    lda $1546
+    cmp #$80
+    bne @check
+    lda $155e
+    sta $1566
+    sta $156e
+    stz $1561
+    stz $1569
+    ldx #8
+    jsl ImpactSprites::StartSmoke
+    ldx #16
+    jsl ImpactSprites::StartSmoke
+    ldy #96
+    sty $155a
+    ldy #128
+    sty $155c
+@first:
+    lda #28
+@next:
+    clc
+    adc #$81
+    sta $1558
+    lda #8
+    sta $1559
+@count:
+    inc $1546
+    inc $1546
+    bne @done
+    stz $1558
+    stz $1560
+    stz $1568
+@done:
+    rts
+@check:
+    lda $1559
+    bne @count
+    lda $1558
+    cmp #31
+    bcs @first
+    bcc @next
+
+FixedShard:
+    ChargeClock $1558
+    lda #$91
+    sta $1558
+    stz $155b
+    stz $155d
+    ldx #0
+    lda $b7
+    cmp #$28
+    beq @place
+    ldx #2
+@place:
+    lda f:ShardOrigins,x
+    sta $155a
+    lda f:ShardOrigins+1,x
+    sta $155c
+    rts
+ShardOrigins:
+    .byte 114,160,88,112
+
+SecondaryPulse:
+    ChargeClock $1560
+    lsr
+    lsr
+    and #1
+    ora #$82
+    sta $1560
+    ldy #104
+    sty $1562
+    ldy #144
+    sty $1564
+    rts
+
+SecondaryShard:
+    ChargeClock $1560
+    lda #$a7
+    sta $1560
+    ldy #36
+    sty $1562
+    ldy #136
+    sty $1564
+    rts
+.assert * = $05e342, error, "smoke and secondary sprites size"
 
 ; Three banks store lists of tilemap runs. Each list starts with
 ; a byte offset and continues until the end-of-row or end-of-map tag.
@@ -535,17 +633,6 @@ DiagonalShot:
     stz $1546
 @done:
     rts
-
-.macro ChargeClock slot
-    inc $1546
-    lda $1546
-    cmp #$bc
-    bcc :+
-    stz $1546
-    stz slot
-    rts
-:
-.endmacro
 
 HighCycle:
     lda #$83

@@ -4690,9 +4690,49 @@ static void test_projectile_sprites(void) {
   memset(ram,0,sizeof ram);
 }
 
+static void test_battle_smoke(void) {
+  source = 0x05e102;
+  for(unsigned full = 0; full < 2; full++)
+    for(unsigned seed = 0; seed < 64; seed++) {
+      memset(ram,0,sizeof ram);
+      BattleSmoke smoke = {0};
+      RandomStreams rng = {seed,63-seed};
+      ram[0x2f] = rng.first;
+      ram[0x31] = rng.second;
+      ram[0x1540] = full ? 0x95 : 0x99;
+      ram[0x1546] = 0x80;
+      for(unsigned age = 0; age <= 63; age++) {
+        run(source);
+        bool active = tick_smoke(&smoke,&rng,full);
+        CHECK(active == (ram[0x1546] != 0));
+        if(!active) {
+          CHECK(!ram[0x1558] && !ram[0x1560] && !ram[0x1568]);
+          break;
+        }
+        CHECK(128+smoke.center.pose == ram[0x1558]);
+        CHECK(smoke.center.x == (int)flight_word(0x155c));
+        CHECK(smoke.center.y == (int)flight_word(0x155a));
+        ram[0x55] = ram[0x56] = 0;
+        run(0x1d875f);
+        CHECK(rng.first == flight_word(0x2f));
+        CHECK(rng.second == flight_word(0x31));
+        for(unsigned i = 0; i < 2; i++) {
+          const EffectSlot *puff = &smoke.puffs[i];
+          unsigned at = 0x1560+i*8;
+          CHECK((puff->variant&127) == (ram[at]&127));
+          CHECK(puff->counter == ram[at+1]);
+          CHECK(puff->y == flight_word(at+2));
+          CHECK(puff->x == flight_word(at+4));
+        }
+      }
+    }
+  source = 0;
+  memset(ram,0,sizeof ram);
+}
+
 static void test_charge_sprites(void) {
-  static const unsigned effects[] = {0x25,0x26,0x27,0x2d,0x2e,0x2f,0x68,0x73,0x7c,0x8c,0x8d,BEAM_CHARGE};
-  static const unsigned actions[] = {0x29,0x30,0x5a,0x5f,0x60};
+  static const unsigned effects[] = {0x25,0x26,0x27,0x2d,0x2e,0x2f,0x68,0x73,0x7c,0x8c,0x8d,0x8e,0x8f,0x90,BEAM_CHARGE};
+  static const unsigned actions[] = {0x28,0x29,0x30,0x5a,0x5f,0x60};
   static const unsigned sheets[] = {SHEET_GOKU,SHEET_KRILLIN,SHEET_YAMCHA,SHEET_DODORIA};
   source = 0x05e102;
   for(unsigned i = 0; i < sizeof effects/sizeof *effects; i++)
@@ -4700,7 +4740,7 @@ static void test_charge_sprites(void) {
       for(unsigned s = 0; s < sizeof sheets/sizeof *sheets; s++) {
         memset(ram,0,sizeof ram);
         unsigned id = effects[i];
-        unsigned slot = id == BEAM_CHARGE ? 0x1560 : 0x1558;
+        unsigned slot = (id == BEAM_CHARGE || id == 0x8e || id == 0x8f) ? 0x1560 : 0x1558;
         ram[0x1540] = id;
         ram[0x1546] = 0x80;
         ram[0x1434] = sheets[s];
@@ -4806,6 +4846,7 @@ int main(int argc, char **argv) {
   test_effect_poses();
   test_energy_balls();
   test_charge_sprites();
+  test_battle_smoke();
   test_projectile_sprites();
   test_effect_maps();
   test_effect_art();

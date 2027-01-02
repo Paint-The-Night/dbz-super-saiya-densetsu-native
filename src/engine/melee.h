@@ -5,6 +5,7 @@
 #include "combat.h"
 #include "landing.h"
 #include "sprites.h"
+#include "random.h"
 
 /* Great Apes use a separate scrolling layer in place of a fighter pose. */
 typedef struct {
@@ -264,6 +265,13 @@ typedef struct { int x, y; unsigned pose; bool mirror; } ProjectileSprite;
 bool projectile_sprite_frame(ProjectileSprite *shot, unsigned effect, bool fromRight,
                              unsigned lane, uint16_t age);
 typedef struct { int x, y; unsigned pose; } ChargeSprite;
+typedef struct {
+  unsigned age;
+  ChargeSprite center;
+  EffectSlot puffs[2];
+} BattleSmoke;
+/* Start with zeroed state. A successful tick supplies the current drawing. */
+bool tick_smoke(BattleSmoke *smoke, RandomStreams *rng, bool outerPuffs);
 enum { BEAM_CHARGE = 0x9b };
 /* Position before camera translation and layout in effectPoses. */
 bool charge_sprite_frame(ChargeSprite *sprite, unsigned effect, unsigned action,
