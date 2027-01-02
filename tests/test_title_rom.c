@@ -855,6 +855,8 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
       CHECK(game.talk.cursor.script == 77);
     } else if(frame == start && scene == 9) {
+      /* The preceding narration leaves the display clock at $DA. */
+      game.chapter.playback.motion = 218;
       game.event.active = game.chapter.active = game.chapter.narrating = true;
       game.chapter.index = 12;
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
@@ -1714,9 +1716,9 @@ int main(int argc, char **argv) {
   }
   if(argc == 3 && !strcmp(argv[2],"--retreat")) {
     /* No Tail, then two Tail runs starting the walk on opposite frames. */
-    compare_pose_scene(rom,size,7,1300,1304,2641);
-    compare_pose_scene(rom,size,7,1350,1304,2581);
-    compare_pose_scene(rom,size,7,1351,1304,2582);
+    compare_pose_scene(rom,size,7,1300,1304,5227);
+    compare_pose_scene(rom,size,7,1350,1304,3210);
+    compare_pose_scene(rom,size,7,1351,1304,3211);
     free(rom);
     return 0;
   }

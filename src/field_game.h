@@ -243,6 +243,11 @@ enum {
   FORCE_CLOCK = 182, FORCE_OPENING = 10, FORCE_EXIT = 120,
   PLANET_FIELD = 286
 };
+
+static inline bool voyage_narration(unsigned script) {
+  return script == 124 || script == 125;
+}
+
 typedef struct {
   enum { WISH_IDLE, WISH_CALL, WISH_CLEAR, WISH_SUMMON } wish;
   unsigned motion, pageAge, printStart, duration, ready, fast;

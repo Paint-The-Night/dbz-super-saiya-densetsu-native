@@ -2819,13 +2819,18 @@ After the solo win, scene 7 runs scripts 77–79 before narration 124,
 scene 9, narration 125 and scene 5. Vegeta walks to his pod on alternate frames.
 Script 78 resumes after the walk and removes one Tail card if present.
 The pod rises slowly, pauses and accelerates before the cut to King Kai.
-The test `vegeta_retreat_equivalence` compares 3,895 frames across three
-input schedules, checking both starting parities of the walk and the
-inventory with and without a Tail. Narration 124 still uses approximate
-timing.
+The display clock pauses for nine frames before narration 124. Its
+phase carries through the five messages into the island scene.
+The test `vegeta_retreat_equivalence` compares 7,739 frames across three
+input schedules. One run continues for 3,924 frames from Vegeta’s call
+through the landing fade on Namek. The two runs with a Tail start the
+walk on opposite frames and continue through narration 124.
 
 The Namekian ship takes off from the island in scene 9. After the
 countdown, the next line waits for the ship to reach cruising speed.
+The countdown can end on either an odd or even frame. That determines
+the direction of the first shake and whether the distant stars start
+with a four-pixel horizontal offset.
 Scene 5 holds the first page of script 140 on screen during descent,
 then prints the second page after touchdown. These scenes share the
 sky movement and star layers with Goku’s later trip. The Namekian ship

@@ -120,7 +120,7 @@ extern const uint8_t capsuleSteps[CAPSULE_STEPS];
 extern const uint16_t namekLandingSky[32][32];
 bool draw_capsule_landing(uint8_t screen[][256][3], unsigned age);
 bool draw_first_landing(uint8_t screen[][256][3], unsigned elapsed, unsigned brake);
-bool draw_island_launch(uint8_t screen[][256][3], unsigned age);
+bool draw_island_launch(uint8_t screen[][256][3], unsigned age, int firstShake);
 bool draw_capsule_launch(uint8_t screen[][256][3], unsigned age);
 typedef struct {
   uint8_t ship[169][8][8], stars[27][8][8];

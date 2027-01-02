@@ -1073,7 +1073,7 @@ static unsigned ship_pose(unsigned age) {
 
 /* Rise faster as the launch pad falls away. In space both star layers
  * slow to a stop before turning left at different speeds. */
-static bool launch_ship(uint8_t screen[][256][3], unsigned age, bool island) {
+static bool launch_ship(uint8_t screen[][256][3], unsigned age, bool island, int firstShake) {
   const uint16_t (*map)[32] = island ? islandSky : launchSky;
   const uint16_t *palette = island ? islandLaunchColors : launchColors;
   CapsuleTiles tiles;
@@ -1081,8 +1081,10 @@ static bool launch_ship(uint8_t screen[][256][3], unsigned age, bool island) {
   if(!load_capsule_tiles(&tiles) || (age < SHIP_STARS && !load_sky_tiles(sky))) return false;
   unsigned rise = age < SHIP_LIFTOFF ? 0 : age-SHIP_LIFTOFF+1;
   unsigned height = rise <= 64 ? rise : rise < 87 ? 64+2*(rise-64) : 110;
-  unsigned shake = (island ? age > 0 : age >= SHIP_IGNITION) && !(age&1) ? 4 : 0;
-  unsigned nearY = 384, farY = 768, nearX = 0, farX = 4;
+  bool ignition = island ? age > 0 : age >= SHIP_IGNITION;
+  bool shakeRight = firstShake > 0;
+  int shake = ignition && (age&1) == shakeRight ? firstShake : 0;
+  unsigned nearY = 384, farY = 768, nearX = 0, farX = shakeRight ? 0 : 4;
   for(unsigned t = SHIP_STARS+1; t < age && farY; t++) {
     nearY -= 1+nearY/64;
     farY -= 1+farY/32;
@@ -1108,14 +1110,14 @@ static bool launch_ship(uint8_t screen[][256][3], unsigned age, bool island) {
     for(unsigned x = 48; x < 208; x++) {
       unsigned color;
       if(age < SHIP_STARS) {
-        unsigned v = (y+108-height)%256, u = (x-shake)%256;
+        unsigned v = (y+108-height)%256, u = (x+shake)%256;
         unsigned cell = map[v/8][u/8];
         unsigned col = (u&7) ^ (cell&0x4000 ? 7 : 0);
         unsigned ink = (cell&1023) < SKY_TILES ? sky[cell&1023][v%8][col] : 0;
         color = colors[((cell>>10)&3)*16+ink];
       } else if(age == SHIP_STARS) {
         /* The tile base switches one update before the map upload. */
-        unsigned u = x-4, v = y-2;
+        unsigned u = x-farX, v = y-2;
         unsigned tile = map[v/8][u/8]&1023;
         if(tile >= 27) return false;
         unsigned near = starChart[y/8][x/8];
@@ -1139,11 +1141,11 @@ static bool launch_ship(uint8_t screen[][256][3], unsigned age, bool island) {
 }
 
 bool draw_capsule_launch(uint8_t screen[][256][3], unsigned age) {
-  return launch_ship(screen,age,false);
+  return launch_ship(screen,age,false,-4);
 }
 
-bool draw_island_launch(uint8_t screen[][256][3], unsigned age) {
-  return launch_ship(screen,age,true);
+bool draw_island_launch(uint8_t screen[][256][3], unsigned age, int firstShake) {
+  return launch_ship(screen,age,true,firstShake);
 }
 
 /* The blue channel brightens immediately but darkens gradually. */
