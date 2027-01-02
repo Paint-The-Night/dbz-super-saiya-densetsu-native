@@ -276,6 +276,11 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     return draw_attack_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
                              !game->field.player.flying,b->attackPanel,game->tick-b->attackStart,
                              b->meleeFrames && b->introFrames <= ATTACK_WINDOW_CLEAR,b->melee.cameraOffset);
+  if(b->resolved && b->last.move.id == 0x40 && b->last.transformed &&
+     b->last.actor.side == ENEMY_TURN) {
+    unsigned model = battle->enemies.slots[b->last.actor.slot].type;
+    return draw_copy_man(screen,&game->font,model,copy_man_duration(model)-b->copyFrames);
+  }
   if(b->flareFrames)
     return draw_solar_flare(screen,&game->font,&b->melee,b->attackPanel,b->last.disableTurns != 0,b->flareFrames);
   if(b->beamFrames && b->melee.barrage)

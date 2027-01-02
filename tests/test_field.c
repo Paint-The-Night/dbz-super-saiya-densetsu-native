@@ -4877,6 +4877,75 @@ static void test_launch_menu(void) {
   CHECK(step_field_game(&game,back) && b->phase == ENTER_COMMANDS);
 }
 
+static void test_copy_man(void) {
+  /* Rev 1 action $5F in the opening battle. Compare every pixel
+   * for Goku, then change only the party record read by $D330
+   * and compare from the palette switch for every other model. */
+  static const struct { unsigned fighter, start, frames; const char *digest; } captures[] = {
+    {F_GOKU,0,386,"1e4d8b59e795fb534e888d0b60cf9a92abacf8d781e2bd06e7ed673a49cb81dc"},
+    {F_PICCOLO,236,386,"bdf6703487351f5b569c82495bf8247c3a830b0905011d1581b72a422f157383"},
+    {F_GOHAN,236,372,"67c2295db0f680bc1f5ffb1706b3fe3f6e51b56bb82b83422132ce5dd7ebb7b7"},
+    {F_KRILLIN,236,372,"60faecda6352c9c23af38c292869e946435c22ef73c2981079e1f211c6973418"},
+    {F_TIEN,236,386,"594762e7a5fe212372946631bae16704104e287f1dde6ddce1637bc8edf43037"},
+    {F_YAMCHA,236,386,"8fa290ac37ed9c3d08bea057892b93055196d759210405c519c9ba72b33697df"},
+    {F_CHIAOTZU,236,372,"4d0e52957dae541847e94419776f27d6c351b39967afc748552157d03de097cb"},
+    {F_VEGETA,236,372,"1a2a5f43cb973475bc76917d8d4d1c52dc88a745e8f8ff7282a3ed48b00f69b0"},
+    {F_NAIL,236,386,"67e86ce794f08787c28a84054102049846aee3d4f3480435b2686894f464d6fa"},
+    {F_GOHAN16,236,372,"44ce95c12636836dcc228ba394336ed9022d5c3c2b1c4a5eb5914d3b4f84f922"},
+    {F_GINYU,236,388,"ad2d6768ca1296b1b2f8e3796977c833d83891083a1797965cd128b2f269f627"},
+    {F_GOKU59,236,386,"8fe5d12fb3ba5ebf82f45864a055ab97d0867e58995ea83efd4da15dc62d9070"},
+  };
+  static FieldGame game;
+  static FieldScreen screen;
+  CHECK(start_field_game(&game));
+  for(unsigned i = 0; i < sizeof captures/sizeof captures[0]; i++) {
+    unsigned model = captures[i].fighter, duration = copy_man_duration(model);
+    CHECK(duration == captures[i].frames);
+    uint8_t hashes[388*64+1];
+    unsigned size = 0;
+    for(unsigned tick = captures[i].start; tick < duration; tick++) {
+      CHECK(draw_copy_man(screen,&game.font,model,tick));
+      dbz_sha256(&screen[0][0][0],sizeof screen,(char *)hashes+size);
+      size += 64;
+    }
+    char digest[65];
+    dbz_sha256(hashes,size,digest);
+    CHECK(!strcmp(digest,captures[i].digest));
+    CHECK(draw_copy_man(screen,&game.font,model,duration));
+    CHECK(!draw_copy_man(screen,&game.font,model,duration+1));
+  }
+  CHECK(start_field_battle(&game,23));
+  FieldBattle *state = &game.battle;
+  Encounter *b = &state->encounter;
+  CHECK(b->enemies.slots[0].type == F_COPYMAN);
+  b->phase = TAKING_TURNS;
+  b->orders.ready = true;
+  b->pendingActor = (Turn){ENEMY_TURN,0};
+  b->round.allies[0].card = (BattleCard){3,5,2};
+  b->enemies.slots[0].card = (BattleCard){7,6,4};
+  b->activeMove = (ResolvedMove){64,255,255};
+  b->targets.count = 1;
+  b->targets.slots[0] = 0;
+  b->orders.enemySpent[0] = 7;
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+  CHECK(state->copyFrames == 386 && b->enemies.slots[0].type == F_GOKU);
+  FieldControls next = {.direction=FACE_NONE};
+  CHECK(!state->introFrames);
+  CHECK(render_field_game(&game,screen));
+  static FieldGame skipped;
+  skipped = game;
+  for(unsigned i = 1; i <= 386; i++) {
+    CHECK(step_field_game(&game,next));
+    if(i == 100) CHECK(game.soundCue == CUE_AWAKENING);
+    if(i == 286) CHECK(game.soundCue == CUE_END_AWAKENING);
+  }
+  CHECK(!state->copyFrames);
+  check_screen(&game,"a4be18d802e6d10af83d7bef2a47eea6904eecb92efe6b1de56a32f4ff3c2780");
+  CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(!skipped.battle.copyFrames && skipped.soundCue == CUE_STOP);
+  CHECK(!memcmp(&skipped.battle.encounter,b,sizeof *b));
+}
+
 static void test_ginyu_rush(void) {
   /* Forced actions $40 and $47 against Gohan on map 11. Include every
    * row during the full-screen cut, otherwise omit the old status bar. */
@@ -8509,6 +8578,7 @@ int main(void) {
   test_porunga_menu();
   test_shenron_menu();
   test_launch_menu();
+  test_copy_man();
   test_ginyu_rush();
   test_ape_punch();
   test_tail_menu();

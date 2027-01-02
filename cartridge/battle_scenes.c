@@ -231,13 +231,12 @@ void pack_scripted_battles(Section out[BATTLE_SCENE_SECTIONS]) {
   static const uint8_t lateTarget[] = {WORD(0xbdb7),WORD(0xbe9a),WORD(0xb8c8),WORD(0xbeb7)};
   out[0] = (Section){0xf002a,sizeof earlyCast,earlyCast};
   out[1] = (Section){0xf0124,sizeof earlyTarget,earlyTarget};
-  out[2] = (Section){0xf007e,2,cast}; /* $3F also uses Dodoria's cast. */
-  out[3] = (Section){0xf00c0,sizeof cast,cast};
-  out[4] = (Section){0xf01ba,sizeof target,target};
-  out[5] = (Section){0xf00d2,sizeof lateCast,lateCast};
-  out[6] = (Section){0xf01cc,sizeof lateTarget,lateTarget};
-  out[7] = (Section){0xf2be6,sizeof dodoria,dodoria};
-  out[8] = (Section){0xf3875,sizeof scenes,scenes};
-  out[9] = (Section){0xf3cf2,sizeof laterScenes,laterScenes};
-  out[10] = (Section){0xf0df8,sizeof shortScenes,shortScenes};
+  out[2] = (Section){0xf00c0,sizeof cast,cast};
+  out[3] = (Section){0xf01ba,sizeof target,target};
+  out[4] = (Section){0xf00d2,sizeof lateCast,lateCast};
+  out[5] = (Section){0xf01cc,sizeof lateTarget,lateTarget};
+  out[6] = (Section){0xf2be6,sizeof dodoria,dodoria};
+  out[7] = (Section){0xf3875,sizeof scenes,scenes};
+  out[8] = (Section){0xf3cf2,sizeof laterScenes,laterScenes};
+  out[9] = (Section){0xf0df8,sizeof shortScenes,shortScenes};
 }

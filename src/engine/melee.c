@@ -3737,6 +3737,92 @@ static bool draw_ape_duel(uint8_t screen[][256][3], const MeleeScene *scene, int
   return duel_contact(screen,attacker,defender,scene,tick);
 }
 
+/* $1E:B7EF. The palette clock stops while each set of columns
+ * transfers. Larger poses need three frames per set instead of two. */
+static unsigned copy_interval(unsigned sheet) {
+  switch(sheet) {
+    case SHEET_GOHAN: case SHEET_KRILLIN: case SHEET_CHIAOTZU:
+    case SHEET_VEGETA: case SHEET_GOHAN16: return 2;
+    default: return 3;
+  }
+}
+
+unsigned copy_man_duration(unsigned model) {
+  if(model >= REV1_ENEMIES) return 0;
+  unsigned sheet = fighter_sprites[model].sheet;
+  if(sheet >= COUNT(fighter_effects) || !fighter_pose_layout(sheet,23)) return 0;
+  return 344+14*copy_interval(sheet)+(sheet == SHEET_GINYU ? 2 : 0);
+}
+
+/* Copy Man faces left. The new pose can start on a different
+ * column of the four-pixel pattern. */
+static unsigned copy_columns(unsigned sheet, unsigned phase) {
+  unsigned mask = actor_fade_mask(FADE_IN,14-phase)&15;
+  if(sheet == SHEET_GOKU) return mask == 1 ? 4 : mask;
+  if(sheet == SHEET_PICCOLO || sheet == SHEET_TIEN || sheet == SHEET_YAMCHA || sheet == SHEET_NAIL)
+    return ((mask&5)<<1) | ((mask&10)>>1);
+  return mask;
+}
+
+bool draw_copy_man(uint8_t screen[][256][3], const TextFont *font, unsigned model, unsigned tick) {
+  unsigned duration = copy_man_duration(model);
+  if(!screen || !font || !duration || tick > duration) return false;
+  unsigned rays = duration-100;
+  bool changed = tick >= 236;
+  unsigned fighter = changed ? model : F_COPYMAN;
+  unsigned sheet = fighter_sprites[fighter].sheet;
+  unsigned accent = fighter_effects[sheet].accent;
+  unsigned transfer = sheet == SHEET_GINYU ? 3 : 2;
+  bool portrait = tick < 164 || (tick >= 235+2*transfer && tick < duration);
+  if(!draw_copy_panel(screen,font,fighter,tick,portrait,tick == duration)) return false;
+  memset(screen[0],0,sizeof screen[0]);
+  if(tick >= rays) {
+    static const unsigned colors[] = {RADIAL_RED,RADIAL_BLUE,RADIAL_VIOLET,RADIAL_GREEN};
+    unsigned phase = tick == duration ? 1 : (tick-rays+1)/2;
+    for(unsigned y = 1; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++) {
+        unsigned ink = beam_ink(radialTiles,radialMap[y/8*32+x/8],x,y);
+        color_pixel(screen[y][x],radial_ink(colors[accent],phase,ink));
+      }
+    return paint_pose(screen,model,23,128,96,false,false,true,15);
+  }
+
+  unsigned mask = 15, step;
+  if(tick < 162) {
+    step = tick ? tick-1 : 0;
+    if(tick < 2) mask = 0;
+  } else if(tick < 190) {
+    unsigned fade = (tick-162)/2;
+    step = 161+fade;
+    unsigned bits = actor_fade_mask(FADE_OUT,14-fade);
+    mask = (bits&1)*8+(bits&2)*2+(bits&4)/2+(bits&8)/8;
+  } else if(tick < 236) {
+    step = tick < 235 ? tick-15 : 219;
+    mask = 0;
+  } else {
+    unsigned age = tick-236;
+    if(age < transfer) {
+      step = 220;
+      mask = 0;
+    } else if(age < 2*transfer-1) {
+      step = 221;
+    } else if(tick < rays-5) {
+      unsigned fade = (age+1-2*transfer)/copy_interval(sheet);
+      step = 222+fade;
+      if(fade) mask = copy_columns(sheet,fade);
+    } else step = 241-(rays-tick);
+  }
+  /* The 16-step palette cycle trails the scroll by three steps. */
+  unsigned clock = step+13;
+  diamond_backdrop(screen,accent,step,clock,false);
+  if(tick >= 101) {
+    unsigned offset = sheet == SHEET_GOKU || sheet == SHEET_PICCOLO ? 6 :
+                      sheet == SHEET_TIEN || sheet == SHEET_YAMCHA ? 4 : 2;
+    charge_aura(screen,sheet,1,clock+offset,0);
+  }
+  return !mask || paint_pose(screen,fighter,23,128,96,false,false,true,mask);
+}
+
 bool draw_gohan_change(uint8_t screen[][256][3], const TextFont *font, unsigned fighter, unsigned tick) {
   if(!screen || !font || tick >= GOHAN_CHANGE_FRAMES) return false;
   /* $1E:AB41 after the camera centers. The palette and scroll pause

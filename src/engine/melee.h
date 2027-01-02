@@ -224,6 +224,8 @@ bool draw_frieza_charge(uint8_t screen[][256][3], unsigned tick);
 unsigned zarbon_form(unsigned tick);
 typedef enum { NO_CHANGE, ZARBON_CHANGE, FRIEZA_SECOND_FORM, FRIEZA_FINAL_FORM } BossChange;
 enum { GOHAN_CHANGE_FRAMES = 263 };
+unsigned copy_man_duration(unsigned model);
+bool draw_copy_man(uint8_t screen[][256][3], const TextFont *font, unsigned model, unsigned tick);
 bool draw_gohan_change(uint8_t screen[][256][3], const TextFont *font, unsigned fighter, unsigned tick);
 
 typedef struct { BossChange kind; unsigned page, tick; } FormScene;

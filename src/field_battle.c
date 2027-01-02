@@ -31,7 +31,7 @@ bool load_battle_region(FieldGame *game) {
 
 static void clear_animations(FieldBattle *battle) {
   battle->introFrames = battle->flareFrames = battle->beamFrames = battle->beamFlightFrames = 0;
-  battle->gravityFrames = 0;
+  battle->gravityFrames = battle->copyFrames = 0;
   battle->meleeFrames = battle->impactFrames = battle->landingFrames = 0;
   battle->sceneLoadFrames = 0;
   battle->closeUpFrames = battle->rushFrames = battle->counterFrames = 0;
@@ -460,7 +460,9 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
     b->last.defenderType,b->last.factor,b->last.actor.side == ALLY_TURN,0,b->last.names};
   b->melee.beamFollowUp = false;
   queue_impact(game,&health);
-  queue_intro(game,&health);
+  if(b->last.move.id == 0x40 && b->last.transformed && b->last.actor.side == ENEMY_TURN)
+    b->copyFrames = copy_man_duration(b->encounter.enemies.slots[b->last.actor.slot].type);
+  if(!b->copyFrames) queue_intro(game,&health);
   /* Estimated draws from accuracy to the reward roll on the
    * airborne coastal route. One full wait was sampled above. */
   if(input.field == EARTH_FIELD && input.surface == SEA_CELL && input.flying &&
@@ -752,7 +754,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
   }
   /* Damage has already been resolved. Watching or skipping this sequence
    * consumes no combat rolls. Confirm keeps its usual advance behavior. */
-  if(b->introFrames || b->flareFrames || b->beamFrames || b->beamFlightFrames || b->meleeFrames || b->impactFrames || b->landingFrames ||
+  if(b->introFrames || b->copyFrames || b->flareFrames || b->beamFrames || b->beamFlightFrames || b->meleeFrames || b->impactFrames || b->landingFrames ||
      b->closeUpFrames || b->rushFrames || b->counterFrames) {
     if(!b->introFrames && b->meleeFrames && b->melee.defeated && !controls.leave &&
        advance_splash_defeat(&b->melee,&b->meleeFrames,controls.interact)) {
@@ -761,14 +763,20 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     }
     if(controls.interact && !controls.leave && accelerate_message(game,game->tick)) return true;
     if(controls.interact || controls.leave) {
-      if(b->beamFrames || b->beamFlightFrames || b->flareFrames || b->meleeFrames ||
+      if(b->beamFrames || b->beamFlightFrames || b->flareFrames || b->copyFrames || b->meleeFrames ||
          b->impactFrames || b->landingFrames)
         game->soundCue = CUE_STOP;
       bool next = b->beamFlightFrames && continues_after_shockwave(b);
       clear_animations(b);
       if(next) return after_shockwave(game);
     } else if(b->introFrames) b->introFrames--;
-    else if(b->flareFrames) {
+    else if(b->copyFrames) {
+      unsigned model = battle->enemies.slots[b->last.actor.slot].type;
+      b->copyFrames--;
+      unsigned tick = copy_man_duration(model)-b->copyFrames;
+      if(tick == 100) game->soundCue = CUE_AWAKENING;
+      if(b->copyFrames == 100) game->soundCue = CUE_END_AWAKENING;
+    } else if(b->flareFrames) {
       b->flareFrames--;
       if(solar_flare_duration(&b->melee,b->last.disableTurns != 0)-b->flareFrames == 87)
         game->soundCue = CUE_SOLAR_FLARE;

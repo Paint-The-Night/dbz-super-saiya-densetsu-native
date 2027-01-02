@@ -136,7 +136,7 @@ typedef struct {
   Enemy waitingFrieza;
   unsigned zoneId;
   TurnResult last;
-  unsigned attackStart, introFrames, flareFrames, beamFrames, beamFlightFrames;
+  unsigned attackStart, introFrames, copyFrames, flareFrames, beamFrames, beamFlightFrames;
   AttackPanel attackPanel;
   unsigned gohanChangeFrames;
   FormScene form;

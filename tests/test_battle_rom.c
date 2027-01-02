@@ -4306,6 +4306,52 @@ static void test_namek_return(void) {
   }
 }
 
+static void test_copy_man(void) {
+  /* $05:D330 selects a party member and replaces the fighter record.
+   * $05:A5C5 clears Ki after the animation. Stop before graphics and text. */
+  for(unsigned i = 0; i < 512; i++) {
+    memset(ram,0,sizeof ram);
+    Encounter b = {.rules=battle_rules(&check.assets),.group=23,.phase=TAKING_TURNS};
+    unsigned slot = i%ENEMY_SLOTS;
+    Enemy *enemy = &b.enemies.slots[slot];
+    *enemy = (Enemy){.present=true,.type=F_COPYMAN,.level=3,.school=3,.defense=30,
+                     .hp=53,.maxHp=80,.ki=120,.maxKi=150,.power=1000,.card={7,4,3}};
+    b.enemies.count = 1;
+    b.heroes[0] = (Hero){.active=true,.type=F_GOKU,.level=5,.hp=300,.maxHp=500,.power=501};
+    b.heroes[1] = (Hero){.active=true,.type=F_PICCOLO,.hp=299+i%3,.maxHp=600,
+                         .power=(i*39991u)&0xffffff,.withdrawn=(i&8)!=0};
+    b.heroes[3] = (Hero){.active=true,.type=F_GOHAN,.hp=0,.maxHp=900};
+    b.heroes[5] = (Hero){.active=true,.type=F_CARGO,.hp=850};
+    b.heroes[6] = (Hero){.active=true,.type=F_DENDE,.hp=870};
+    b.heroes[8] = (Hero){.active=true,.type=F_TIEN,.hp=i&16 ? 300 : 50,.maxHp=370,
+                         .power=0xffffff-i};
+    for(unsigned j = 0; j < ALLY_SLOTS; j++) put_member(0xb00+32*j,b.heroes[j]);
+    put_member(0x1440,(Hero){.active=true,.type=enemy->type,.level=enemy->level,.hp=enemy->hp,
+                             .maxHp=enemy->maxHp,.ki=enemy->ki,.maxKi=enemy->maxKi,.power=enemy->power});
+    ram[0x14c2] = 1;
+    run_effect(0xd330,0x5f,0xd3be);
+    run_effect(0xa581,0x5f,0xa8e9);
+
+    b.orders.ready = true;
+    b.pendingActor = (Turn){ENEMY_TURN,slot};
+    b.targets.count = 1;
+    b.targets.slots[0] = 0;
+    b.orders.enemySpent[slot] = 7;
+    b.activeMove = (ResolvedMove){64,255,255};
+    b.orders.enemies[slot].move = b.activeMove;
+    RandomStreams rng = {123,456};
+    TurnResult out;
+    CHECK(play_turn(&b,&rng,(TurnInput){0},&out));
+    CHECK(out.transformed && out.attackerType == F_COPYMAN && !out.hit.defeated);
+    CHECK(!out.damage.damage && !out.countered && !out.followedUp && b.heroes[0].hp == 300);
+    CHECK(enemy->type == ram[0x1441] && enemy->level == ram[0x1442]);
+    CHECK(enemy->hp == ram[0x1443]+256*ram[0x1444] && enemy->maxHp == ram[0x144a]+256*ram[0x144b]);
+    CHECK(enemy->power == ram[0x1447]+256u*ram[0x1448]+65536u*ram[0x1449]);
+    CHECK(!enemy->ki && !ram[0x1445] && !ram[0x1446] && enemy->maxKi == 150);
+    CHECK(enemy->school == 3 && enemy->defense == 30 && b.phase == TAKING_TURNS);
+  }
+}
+
 static void test_rematch_exchange(void) {
   for(unsigned i = 0; i < 64; i++) {
     memset(ram,0,sizeof ram);
@@ -5657,6 +5703,7 @@ int main(int argc, char **argv) {
   test_frieza_arrival();
   test_second_form_return();
   test_ginyu_triggers();
+  test_copy_man();
   test_rematch_exchange();
   test_body_change();
   test_capsule_arrival();

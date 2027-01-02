@@ -760,12 +760,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:8026–8029 | 0F0026–0F0029 | 4 | melee.c, attacker pointers for actions 19–20 |
 | $1E:802A–803D | 0F002A–0F003D | 20 | battle_scenes.c, attacker pointers for actions $15–1E |
 | $1E:803E–805D | 0F003E–0F005D | 32 | techniques.c, attacker pointers for actions $1F–2E |
-| $1E:8070–8071 | 0F0070–0F0071 | 2 | techniques.c, attacker pointer for action $38 |
-| $1E:807E–807F | 0F007E–0F007F | 2 | battle_scenes.c, Dodoria’s shared cast for action $3F |
-| $1E:8080–8081 | 0F0080–0F0081 | 2 | melee.c, attacker pointer for action $40 |
-| $1E:808A–808B | 0F008A–0F008B | 2 | techniques.c, attacker pointer for action $45 |
-| $1E:808E–808F | 0F008E–0F008F | 2 | melee.c, attacker pointer for action $47 |
-| $1E:8092–8093 | 0F0092–0F0093 | 2 | techniques.c, attacker pointer for action $49 |
+| $1E:805E–80BF | 0F005E–0F00BF | 98 | special_moves.c, attacker pointers for actions $2F–5F |
 | $1E:80C0–80CF | 0F00C0–0F00CF | 16 | battle_scenes.c, attacker pointers for actions $60–67 |
 | $1E:80D0–80D1 | 0F00D0–0F00D1 | 2 | Super Saiyan attacker script pointer |
 | $1E:80D2–80D9 | 0F00D2–0F00D9 | 8 | battle_scenes.c, attacker pointers for actions $69–6C |
@@ -777,22 +772,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:8120–8123 | 0F0120–0F0123 | 4 | melee.c, defender pointers for actions 19–20 |
 | $1E:8124–8137 | 0F0124–0F0137 | 20 | battle_scenes.c, defender pointers for actions $15–1E |
 | $1E:8138–8157 | 0F0138–0F0157 | 32 | techniques.c, defender pointers for actions $1F–2E |
-| $1E:815A–815B | 0F015A–0F015B | 2 | techniques.c, defender pointer for action $30 |
-| $1E:815E–815F | 0F015E–0F015F | 2 | techniques.c, defender pointer for action $32 |
-| $1E:816A–816B | 0F016A–0F016B | 2 | techniques.c, defender pointer for action $38 |
-| $1E:8172–8173 | 0F0172–0F0173 | 2 | techniques.c, defender pointer for action $3C |
-| $1E:8176–8177 | 0F0176–0F0177 | 2 | techniques.c, defender pointer for action $3E |
-| $1E:8178–8179 | 0F0178–0F0179 | 2 | techniques.c, defender pointer for action $3F |
-| $1E:817A–817B | 0F017A–0F017B | 2 | melee.c, defender pointer for action $40 |
-| $1E:8184–8185 | 0F0184–0F0185 | 2 | techniques.c, defender pointer for action $45 |
-| $1E:8188–8189 | 0F0188–0F0189 | 2 | melee.c, defender pointer for action $47 |
-| $1E:818C–818D | 0F018C–0F018D | 2 | techniques.c, defender pointer for action $49 |
-| $1E:818E–818F | 0F018E–0F018F | 2 | techniques.c, defender pointer for action $4A |
-| $1E:8192–8193 | 0F0192–0F0193 | 2 | techniques.c, defender pointer for action $4C |
-| $1E:8198–8199 | 0F0198–0F0199 | 2 | techniques.c, defender pointer for action $4F |
-| $1E:819C–819D | 0F019C–0F019D | 2 | techniques.c, defender pointer for action $51 |
-| $1E:81A0–81A5 | 0F01A0–0F01A5 | 6 | techniques.c, defender pointers for actions $53–55 |
-| $1E:81AA–81AB | 0F01AA–0F01AB | 2 | techniques.c, defender pointer for action $58 |
+| $1E:8158–81B9 | 0F0158–0F01B9 | 98 | special_moves.c, defender pointers for actions $2F–5F |
 | $1E:81BA–81C9 | 0F01BA–0F01C9 | 16 | battle_scenes.c, defender pointers for actions $60–67 |
 | $1E:81CA–81CB | 0F01CA–0F01CB | 2 | Super Saiyan defender script pointer |
 | $1E:81CC–81D3 | 0F01CC–0F01D3 | 8 | battle_scenes.c, defender pointers for actions $69–6C |
@@ -824,8 +804,19 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:99F8–9D02 | 0F19F8–0F1D02 | 779 | techniques.c, actions $27 and $29, fighter and sheet selection and alternate casts |
 | $1E:9D03–9E80 | 0F1D03–0F1E80 | 382 | techniques.c, Zarbon and Frieza form changes, including the idle target |
 | $1E:9E81–9F11 | 0F1E81–0F1F11 | 145 | techniques.c, action $2C charge, second pass and defender branches |
+| $1E:9F12–A0F1 | 0F1F12–0F20F1 | 480 | special_moves.c, paired rush and Great Ape reactions |
+| $1E:A0F2–A377 | 0F20F2–0F2377 | 646 | special_moves.c, Gohan, Krillin and Tien casts and reactions |
+| $1E:A378–A605 | 0F2378–0F2605 | 654 | special_moves.c, four-way split and guided shots |
+| $1E:A606–A878 | 0F2606–0F2878 | 627 | special_moves.c, paralysis and Psycho Attack |
+| $1E:A879–ABE5 | 0F2879–0F2BE5 | 877 | special_moves.c, shared blasts, Vegeta and Gohan transformations |
 | $1E:ABE6–AC32 | 0F2BE6–0F2C32 | 77 | battle_scenes.c, Dodoria’s cast and scene branches |
+| $1E:AC33–ACF4 | 0F2C33–0F2CF4 | 194 | special_moves.c, Guldo and supporting enemy actions |
 | $1E:ACF5–AD72 | 0F2CF5–0F2D72 | 126 | techniques.c, action $45, Sofuto entrance and shared finish with Nappa |
+| $1E:AD73–B00A | 0F2D73–0F300A | 664 | special_moves.c, Recoome, Burter and Jeice, power-up and projectile casts |
+| $1E:B00B–B228 | 0F300B–0F3228 | 542 | special_moves.c, Body Change, frog interruption and target response |
+| $1E:B229–B3D1 | 0F3229–0F33D1 | 425 | special_moves.c, Frieza casts and alternate shock entrance |
+| $1E:B3D2–B5E2 | 0F33D2–0F35E2 | 529 | special_moves.c, Kaioken, beam and Spirit Bomb variants |
+| $1E:B5E3–B874 | 0F35E3–0F3874 | 658 | special_moves.c, four shots, alternate releases, Copy Man and Yamcha |
 | $1E:B875–BC2E | 0F3875–0F3C2E | 954 | battle_scenes.c, Yajirobe, Nail, Vegeta, training, Dende’s rescue and Piccolo’s power-up |
 | $1E:BC2F–BCF1 | 0F3C2F–0F3CF1 | 195 | build.c and melee.c, Super Saiyan dialogue, staging, sound and portrait cuts |
 | $1E:BCF2–BEB7 | 0F3CF2–0F3EB7 | 454 | battle_scenes.c, Dende, Nappa’s last attack, Nail’s portrait and revival |
@@ -846,6 +837,15 @@ tracks how much still comes from the input cartridge. Host C functions
 such as draw_player_card and next_random express the gameplay rules.
 Their cartridge counterparts preserve the original instruction choices
 and addressing modes.
+
+### Battle actions
+
+The two 125-entry tables and their action scripts at $1E:8000–C0C5
+now rebuild from C. Each action selects a script for the attacker
+and one for the target. They can share code and wait for signals
+from one another. The cartridge runs these commands through the
+original interpreter. Rebuilding the scripts does not establish
+that every move plays in the portable engine.
 
 ### Training motions
 

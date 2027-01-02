@@ -1338,6 +1338,23 @@ bool change_ginyu_bodies(Encounter *b) {
   return true;
 }
 
+/* Copy Man scans the party in slot order. On equal HP the later
+ * slot wins. The copied stats persist when the turn ends. */
+static bool copy_fighter(Encounter *battle, Enemy *enemy) {
+  const Hero *model = NULL;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &battle->heroes[i];
+    if(!hero_available(hero) || hero->type == F_CARGO || hero->type == F_DENDE) continue;
+    if(!model || hero->hp >= model->hp) model = hero;
+  }
+  if(!model) return false;
+  enemy->type = model->type;
+  enemy->hp = model->hp;
+  enemy->maxHp = model->maxHp;
+  enemy->power = model->power - model->power/4;
+  return true;
+}
+
 static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, TurnResult *out) {
   bool enemyActs = out->actor.side == ENEMY_TURN;
   unsigned actor = out->actor.slot;
@@ -1616,6 +1633,12 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
       out->disableTurns = disable_target(target, out->move.id, &out->accuracy,
                                          input.effect, &out->score, &out->damage);
       break;
+    case 0x40:
+      if(!enemyActs) return false;
+      out->transformed = copy_fighter(b,enemy);
+      enemy->ki = 0;
+      out->damage = (DamageRoll){0};
+      return true;
     case 0x25:
       out->bolsteredSlot = bolster_enemy(&b->enemies, rng);
       if(out->bolsteredSlot == ENEMY_SLOTS) return false;

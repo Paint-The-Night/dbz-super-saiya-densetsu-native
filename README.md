@@ -222,6 +222,10 @@ for a second pass. Watch for the blue trail behind Burter. A block
 stops the attacker short. On a dodge the camera turns upward to
 follow the defender.
 
+Copy Man takes the form of the available fighter with the most HP.
+He copies their current and maximum HP and keeps three quarters of
+their battle power, rounded up. His Ki drops to zero.
+
 These sequences contain bright flashes. X skips the animations and Z advances
 the turn. During a group kick, follow-up rush or counterattack, tap Z
 to speed up a message as it prints. Rushes and counters let you speed up
@@ -940,8 +944,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**877,264 bytes come from source**, including 42,528 bytes of bank fill.
-The build copies 171,312 bytes from
+**883,708 bytes come from source**, including 42,528 bytes of bank fill.
+The build copies 164,868 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

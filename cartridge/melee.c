@@ -94,7 +94,7 @@ static const uint8_t rushDefender[] = {
   WAIT,20, BY_RESULT,0,6,12,12,0, APE_POSE,0,0, WAIT,30, END_SCENE,
   APE_POSE,0,3, PLACE_APE,0,32,WORD(0), WAIT,30, END_SCENE
 };
-static const uint8_t rushPointers[] = {WORD(RUSH_40),WORD(RUSH_47),WORD(RUSH_DEFENDER)};
+static const uint8_t rushTarget[] = {WORD(RUSH_DEFENDER)};
 _Static_assert(RUSH_40+sizeof rushCasts == RUSH_START &&
                RUSH_DEFENDER+sizeof rushDefender == 0x8df8, "Shared rush script sizes");
 
@@ -402,10 +402,6 @@ bool pack_melee(Section out[MELEE_SECTIONS]) {
   out[16] = (Section){0xe8000+DUEL_TARGET,sizeof apeAgainstApe,apeAgainstApe};
   out[17] = (Section){0xe8000+RUSH_40,sizeof rushCasts,rushCasts};
   out[18] = (Section){0xe8000+RUSH_DEFENDER,sizeof rushDefender,rushDefender};
-  out[19] = (Section){0xf0080,2,rushPointers};
-  out[20] = (Section){0xf008e,2,rushPointers+2};
-  out[21] = (Section){0xf011e,2,rushPointers+4};
-  out[22] = (Section){0xf017a,2,rushPointers+4};
-  out[23] = (Section){0xf0188,2,rushPointers+4};
+  out[19] = (Section){0xf011e,2,rushTarget};
   return true;
 }

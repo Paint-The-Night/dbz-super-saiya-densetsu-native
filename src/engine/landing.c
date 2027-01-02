@@ -1359,6 +1359,18 @@ bool draw_change_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
   return draw_result(screen,font,&page,face,false,true) && draw_face(screen,face,palette,true);
 }
 
+bool draw_copy_panel(uint8_t screen[][256][3], const TextFont *font,
+                     unsigned fighter, unsigned tick, bool portrait, bool finished) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  /* By the result page both name inserts already refer to the new fighter. */
+  if(finished) {
+    if(!battle_message(&page,77,fighter,fighter,0,512,UINT32_MAX)) return false;
+  } else if(tick >= 3 && !battle_message(&page,61,F_COPYMAN,0,0,tick-2,UINT32_MAX))
+    return false;
+  return draw_result(screen,font,&page,fighter,portrait,false);
+}
+
 bool draw_form_panel(uint8_t screen[][256][3], const TextFont *font,
                      unsigned fighter, unsigned number) {
   TextPage page = {0};

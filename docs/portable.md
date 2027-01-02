@@ -3995,6 +3995,32 @@ Blocks last 149 or 150 frames, recoveries 190 or 192, heavy hits
 opponent’s type before Auto, then checks the action, rush sound cue
 and skip. The audio waveform has not been compared.
 
+### Copy Man
+
+Technique $40 selects action $5F. Copy Man appears alone against a
+diamond pattern. The aura starts before he fades out. The new
+fighter's palette takes over at frame 236 (counting from zero).
+The sprite loads in strips, so the time to the last 100 frames
+of radial lines depends on the fighter.
+
+| Frames | Copied fighter |
+| ---: | --- |
+| 372 | Gohan, Krillin, Chiaotzu, Vegeta, Great Ape Gohan |
+| 386 | Goku, Piccolo, Tien, Yamcha, Nail, Super Saiyan Goku |
+| 388 | Ginyu |
+
+The result message reads both names after the change. Copying Goku
+therefore produces “Goku transformed into Goku.” The result stays
+on screen until confirmation. Skipping the animation leaves the
+same enemy in the same slot.
+
+The reference runs force action $5F in the opening fight and vary
+the party record read by $05:D330. The test compares all 240 rows
+for Goku, then all 240 rows starting at frame 236 for the other
+11 forms, for a total of 1,968 frames. These runs test animation data for
+these forms independently of whether they can meet Copy Man in
+the story. The field test queues the move in encounter group 23.
+
 ### Guldo and Burter
 
 Guldo’s technique 33 (action $40) starts at $1E:8C7C. Burter’s
@@ -6022,6 +6048,7 @@ The following effects run before the ordinary reaction checks.
 | $2C | Once per enemy slot, add half the attacker's power, or one quarter for type $2F, capped at 24 bits ($05:A700). |
 | $2D | On a hit of grade two or higher, drain Ki in place of HP. The low three bits of `TurnInput.effect` select the divisor ($05:A7E5). |
 | $2F | On a hit of grade two or higher, transfer one quarter of current HP, rounded down. The attacker's HP can exceed its maximum and wraps at 16 bits ($05:A332 and $05:A6BA). |
+| $40 | Copy the available ally with the most current HP, excluding Cargo and Dende. Later slots win ties. Replace type and both HP values, subtract a quarter of the model's power rounded down and clear Ki. No damage is dealt ($05:D330 and $05:A581). |
 
 For $2D, the write that starts division occurs before the game loads
 the target's maximum Ki. The reference SNES core uses the previous

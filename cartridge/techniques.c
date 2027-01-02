@@ -556,49 +556,23 @@ bool pack_techniques(Section out[TECHNIQUE_SECTIONS]) {
   static const uint8_t cast[] = {
     WORD(IDLE_ACTION),WORD(SHOCK),WORD(PROJECTILE),WORD(BARRAGE),WORD(FLARE),WORD(KAME),
     WORD(PROJECTILE),WORD(BARRAGE),WORD(SHARED_CAST),WORD(NEXT_BEAM),WORD(SHARED_CAST),
-    WORD(0x9d03),WORD(PROJECTILE),WORD(0x9e81),WORD(PROJECTILE),WORD(BARRAGE),
-    WORD(PROJECTILE),WORD(SOFUTO_CAST),WORD(BARRAGE)
+    WORD(0x9d03),WORD(PROJECTILE),WORD(0x9e81),WORD(PROJECTILE),WORD(BARRAGE)
   };
   static const uint8_t receive[] = {
     WORD(IDLE_ACTION),WORD(PROJECTILE_TARGET),WORD(PROJECTILE_TARGET),WORD(BARRAGE_TARGET),WORD(FLARE_TARGET),
     WORD(BEAM_TARGET),WORD(PROJECTILE_TARGET),WORD(BARRAGE_TARGET),WORD(PROJECTILE_TARGET),
     WORD(BEAM_TARGET),WORD(ALTERNATE_TARGET),WORD(0x9e80),WORD(PROJECTILE_TARGET),
     WORD(0x9ee3),WORD(PROJECTILE_TARGET),
-    WORD(BARRAGE_TARGET),WORD(PROJECTILE_TARGET),WORD(PROJECTILE_TARGET),WORD(0xa477)
+    WORD(BARRAGE_TARGET)
   };
-  /* Action $49 branches away after the cast and uses its own target. */
-  static const struct { unsigned action, count; } groups[] = {
-    {0x1f,16}, {0x38,1}, {0x45,1}, {0x49,1}
-  };
-  enum { GROUPS = sizeof groups / sizeof groups[0] };
-  unsigned offset = 0;
-  for(unsigned i = 0; i < GROUPS; i++) {
-    unsigned index = 2*groups[i].action, bytes = 2*groups[i].count;
-    out[i] = (Section){0xf0000+index,bytes,cast+offset};
-    out[GROUPS+i] = (Section){0xf00fa+index,bytes,receive+offset};
-    offset += bytes;
-  }
-  out[2*GROUPS] = (Section){0xf1133,sizeof scripts,scripts};
-  out[2*GROUPS+1] = (Section){0xf2cf5,sizeof sofutoCast,sofutoCast};
-  /* Higher action numbers can share a defender even when their
-   * casting scripts differ. The last three beams are adjacent. */
-  static const uint8_t beam[] = {WORD(BEAM_TARGET),WORD(BEAM_TARGET),WORD(BEAM_TARGET)};
-  static const uint8_t projectile[] = {WORD(PROJECTILE_TARGET)};
-  static const uint8_t shockTarget[] = {WORD(SHOCK_TARGET)};
-  static const uint8_t flareTarget[] = {WORD(FLARE_TARGET)};
-  static const struct { unsigned action, bytes; const uint8_t *target; } shared[] = {
-    {0x30,2,beam}, {0x32,2,shockTarget}, {0x3c,2,beam}, {0x3e,2,flareTarget},
-    {0x3f,2,projectile}, {0x4a,2,projectile}, {0x4c,2,projectile}, {0x4f,2,projectile},
-    {0x51,2,shockTarget}, {0x53,sizeof beam,beam}, {0x58,2,shockTarget}
-  };
-  enum { SHARED = sizeof shared / sizeof shared[0] };
-  _Static_assert(2*GROUPS+SHARED+5 == TECHNIQUE_SECTIONS, "action section count");
-  unsigned next = 2*GROUPS+2;
-  for(unsigned i = 0; i < SHARED; i++)
-    out[next++] = (Section){0xf00fa+2*shared[i].action,shared[i].bytes,shared[i].target};
+  _Static_assert(sizeof cast == 32 && sizeof receive == sizeof cast, "actions $1F–2E");
   static const uint8_t idle[] = {WAIT,20,END_SCENE};
-  out[next++] = (Section){0xf01f4,sizeof idle,idle};
-  out[next++] = (Section){0xf0266,sizeof projectileReactions,projectileReactions};
-  out[next++] = (Section){0xf02f8,sizeof projectileBursts,projectileBursts};
-  return offset == sizeof cast && offset == sizeof receive;
+  out[0] = (Section){0xf003e,sizeof cast,cast};
+  out[1] = (Section){0xf0138,sizeof receive,receive};
+  out[2] = (Section){0xf1133,sizeof scripts,scripts};
+  out[3] = (Section){0xf2cf5,sizeof sofutoCast,sofutoCast};
+  out[4] = (Section){0xf01f4,sizeof idle,idle};
+  out[5] = (Section){0xf0266,sizeof projectileReactions,projectileReactions};
+  out[6] = (Section){0xf02f8,sizeof projectileBursts,projectileBursts};
+  return true;
 }
