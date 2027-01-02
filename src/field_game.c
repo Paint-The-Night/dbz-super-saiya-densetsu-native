@@ -3053,6 +3053,9 @@ void finish_field_save(FieldGame *game, bool success) {
  * Once the window is visible, the water palette stays fixed until the
  * command completes. Movement and encounters are paused throughout. */
 static void command_clock(FieldGame *game, unsigned age) {
+  if(game->objects.map == 3) {
+    if(age >= COMMAND_DIM || !(age&1)) game->tick++;
+  }
   /* Indoor walkers keep moving except during the initial dimming pass. */
   if(game->building >= 0 && age && age != COMMAND_DIM) game->tick++;
   if(!game->mapCycle || (age < COMMAND_DIM && (age&1))) return;
@@ -3204,6 +3207,61 @@ static void back_from_settings_page(FieldGame *game) {
   }
 }
 
+/* The Talk command keeps the dimmed map and party header on screen.
+ * One upload per page pauses Piccolo's animation and the text cursor. */
+static bool step_sparring_talk(FieldGame *game, bool confirm) {
+  ConversationView *talk = &game->talk;
+  unsigned age = ++talk->sparring.age;
+  unsigned first = talk->sparring.first;
+  unsigned transfer = first-(first == SPAR_MESSAGE ? 2 : 1);
+  if(age < SPAR_BLACK && talk->sparring.closing) game->tick++;
+  else if(!talk->sparring.closing && age != transfer) game->tick++;
+  if(talk->sparring.closing) {
+    if(age >= SPAR_BLACK) {
+      if(age == SPAR_BLACK) close_field_menu(game);
+      if(!step_field_event(game)) return false;
+      if(game->battle.encounter.phase != NO_BATTLE) {
+        talk->sparring.active = false;
+        /* The event has already consumed part of the black loading interval. */
+        game->battle.arrival = (EncounterArrival){
+          .active=true,.tick=ENCOUNTER_SKY+age-SPAR_SKY,.sparring=true
+        };
+      }
+    }
+    return true;
+  }
+  if(talk->sparring.pending) confirm = true;
+  if(!confirm || age < first) return true;
+  TextPage page = {0};
+  unsigned tick = age-first;
+  unsigned duration = print_text_speed(&page,talk->sparring.line,talk->inserts,tick,
+                                       talk->sparring.fast,game->messageSpeed);
+  if(!duration) return false;
+  if(tick < duration) {
+    if(talk->sparring.fast == UINT32_MAX) talk->sparring.fast = tick;
+    return true;
+  }
+  if(!talk->sparring.pending) game->soundCue = CUE_CONFIRM;
+  bool more = talk->more;
+  if(more && !talk->sparring.pending) {
+    talk->sparring.pending = true;
+    return true;
+  }
+  talk->sparring.pending = false;
+  size_t offset = more ? talk->offset : 0;
+  if(!show_page(game)) return false;
+  talk->sparring.age = 0;
+  talk->sparring.opening = false;
+  talk->sparring.fast = UINT32_MAX;
+  talk->sparring.first = more ? SPAR_PAGE : SPAR_MESSAGE;
+  talk->sparring.closing = !talk->visible;
+  talk->sparring.line = talk->message;
+  if(offset > talk->message.source.size) return false;
+  talk->sparring.line.source.data += offset;
+  talk->sparring.line.source.size -= offset;
+  return true;
+}
+
 static bool field_commands(FieldGame *game, const FieldControls *key) {
   FieldBattle *b = &game->battle;
   BattlePrompt *p = &b->prompt;
@@ -3286,6 +3344,18 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
       else game->soundCue = CUE_DENIED;
     } else {
       bool search = p->cursor == 1;
+      if(!search && game->objects.map == 3 && p->age > COMMAND_CURSOR) {
+        if(!talk_nearby(game,TALK_ONLY)) return false;
+        ConversationView *talk = &game->talk;
+        if(talk->visible && talk->cursor.script == 169) {
+          p->age--;
+          talk->sparring.active = talk->sparring.opening = true;
+          talk->sparring.line = talk->message;
+          talk->sparring.first = SPAR_OPEN;
+          talk->sparring.fast = UINT32_MAX;
+        } else close_field_menu(game);
+        return true;
+      }
       if(!search && game->objects.map == 9 && p->age > COMMAND_CURSOR) {
         if(!talk_nearby(game,TALK_ONLY)) return false;
         if(game->talk.visible && game->talk.cursor.script == CARGO_PLEA && (game->flags[3]&16)) {
@@ -4589,6 +4659,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->chapter.active && game->chapter.playback.wish != WISH_IDLE)
     return step_summoning(game,controls.interact);
   if(game->aid.active) return step_namek_aid(game,controls);
+  if(game->talk.sparring.active) return step_sparring_talk(game,controls.interact);
   if(game->talk.search.active) return step_search_message(game,controls);
   if(game->talk.visible) {
     ConversationView *talk = &game->talk;

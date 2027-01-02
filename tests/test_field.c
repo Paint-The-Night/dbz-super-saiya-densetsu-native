@@ -1004,10 +1004,22 @@ static void spar_with_piccolo(FieldGame *game, bool escape) {
   CHECK(!game->flags[0]);
   for(unsigned visit = 0; visit < 100; visit++) {
     walk_to(game, FACE_UP, 52);
+    bool useMenu = escape && !visit;
+    if(useMenu) {
+      CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE,.menu=true}));
+      for(unsigned i = 0; i < COMMAND_CURSOR; i++) CHECK(step_field_game(game,wait));
+    }
     CHECK(step_field_game(game, confirm));
     CHECK(game->talk.visible && game->talk.cursor.script == 169);
-    for(unsigned tick = 0; tick < 60 && fight->phase == NO_BATTLE; tick++)
+    CHECK(game->talk.sparring.active == useMenu);
+    for(unsigned tick = 0; tick < 240 && fight->phase == NO_BATTLE; tick++)
       CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
+    if(useMenu) {
+      CHECK(b->arrival.active && b->arrival.sparring && !game->fieldMenu);
+      for(unsigned i = 0; i < 300 && b->arrival.active; i++)
+        CHECK(step_field_game(game,b->arrival.tick < ENCOUNTER_ALERT ? wait : confirm));
+      CHECK(!b->arrival.active && b->prompt.step == BATTLE_OPTIONS);
+    }
     CHECK(fight->phase == ENTER_COMMANDS && fight->group == 29 && game->event.cursor.event == 4);
     CHECK(fight->enemies.slots[0].type == F_PICCOLO && fight->enemies.slots[0].hp == hp);
     CHECK(fight->enemies.slots[0].ki == ki && fight->enemies.slots[0].power == piccolo.power);

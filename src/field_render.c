@@ -2532,6 +2532,34 @@ static bool draw_field_settings(TextPage *page, const Hero *heroes, const Battle
   return true;
 }
 
+/* The window is a mosaic layer with an opening over Piccolo's sprite.
+ * The sprite remains sharp. Where the opening grows past its edge,
+ * the dimmed cave underneath becomes visible. */
+static bool fade_sparring_window(const FieldGame *game, FieldScreen screen, unsigned block) {
+  PortraitPlacement at = game->talk.placement;
+  enum { PATCH = PORTRAIT_SIZE+MAP_FADE_FRAMES };
+  uint8_t under[PORTRAIT_SIZE][PORTRAIT_SIZE][3];
+  if(at.x+PATCH > FIELD_WIDTH || at.y+PATCH > FIELD_HEIGHT) return false;
+  for(unsigned y = 0; y < PORTRAIT_SIZE; y++)
+    memcpy(under[y],screen[at.y+y]+at.x,sizeof under[y]);
+  ConversationView view = game->talk;
+  view.page = (TextPage){0};
+  if(!command_portraits(screen,game->battle.party.heroes) ||
+     !draw_menu_layout(&view.page,0,0)) return false;
+  paint_page(game,screen,&view);
+  mosaic_background(screen,block);
+  for(unsigned y = 0; y < PATCH; y++)
+    for(unsigned x = 0; x < PATCH; x++) {
+      unsigned sx = x-(x+at.x)%block, sy = y-(y+at.y-1)%block;
+      if(sx >= PORTRAIT_SIZE || sy >= PORTRAIT_SIZE) continue;
+      unsigned ink = x < PORTRAIT_SIZE && y < PORTRAIT_SIZE ? view.face.pixels[y][x] : 0;
+      uint8_t *pixel = screen[at.y+y][at.x+x];
+      if(ink) color_pixel(pixel,view.face.palette.colors[ink]);
+      else memcpy(pixel,under[sy][sx],3);
+    }
+  return true;
+}
+
 static bool render_field_commands(const FieldGame *game, FieldScreen screen, const BattlePrompt *p) {
   const FieldBattle *b = &game->battle;
   const Hero *heroes = game->settingsExit ? game->menuPortraits : b->party.heroes;
@@ -2560,6 +2588,22 @@ static bool render_field_commands(const FieldGame *game, FieldScreen screen, con
     if(game->settingsExit == 1) return true;
   }
   if(game->talk.search.closing) return true;
+  if(game->talk.sparring.active && (!game->talk.sparring.opening || game->talk.sparring.age >= 2)) {
+    ConversationView view = game->talk;
+    view.page = (TextPage){.portrait=!view.sparring.opening};
+    if(!draw_menu_layout(&view.page,0,0)) return false;
+    if(!view.sparring.closing && view.sparring.age >= view.sparring.first) {
+      unsigned tick = view.sparring.age-view.sparring.first;
+      unsigned duration = print_text_speed(&view.page,view.sparring.line,view.inserts,tick,
+                                           view.sparring.fast,game->messageSpeed);
+      if(!duration) return false;
+      if(tick >= duration+game->tick%8 && view.page.promptRow < TEXT_ROWS &&
+         view.page.promptColumn < TEXT_COLUMNS)
+        view.page.tiles[view.page.promptRow][view.page.promptColumn] = 0x2929+((game->tick/8)&1);
+    }
+    paint_page(game,screen,&view);
+    return true;
+  }
   if(game->talk.search.active && (game->talk.search.page != SEARCH_RESULT || game->talk.search.age >= SEARCH_WINDOW)) {
     ConversationView view = game->talk;
     view.page = (TextPage){0};
@@ -2958,6 +3002,7 @@ static unsigned menu_dim_line(const FieldGame *game) {
     if(game->previousMenu.step == FIGHTER_STATS) return 114;
     return game->battle.party.heroes[6].active ? 115 : 112;
   }
+  if(game->objects.map == 3) return 55;
   if(game->building == 7) return 59;
   if(game->building == 8) return 56;
   if(game->objects.map != 2) return 69;
@@ -3261,6 +3306,9 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   }
   const EncounterArrival *arrival = &game->battle.arrival;
   bool entering = arrival->active;
+  unsigned sparFade = game->talk.sparring.active && game->talk.sparring.closing &&
+                      game->talk.sparring.age > SPAR_FADE ? game->talk.sparring.age-SPAR_FADE : 0;
+  if(sparFade >= MAP_FADE_FRAMES) { memset(screen,0,sizeof(FieldScreen)); return true; }
   if(entering && arrival->tick >= MAP_FADE_FRAMES) return render_arrival(game,screen);
   if(!entering && game->battle.encounter.phase != NO_BATTLE) {
     if(dende_command(&game->battle.encounter)) return render_dende(game,screen);
@@ -3342,6 +3390,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
    * remains sharp while the room and portraits break into blocks. */
   if(entry && !render_trainer(game,screen)) return false;
   if(lesson && !command_portraits(screen,game->battle.party.heroes)) return false;
+  if(sparFade && !fade_sparring_window(game,screen,sparFade+1)) return false;
   if(lesson || entry || game->returnFrame || entering || game->event.recoveryFrames || game->talk.fadeFrame)
     mosaic_background(screen,16-brightness);
   if(game->talk.flashFrame) {
@@ -3487,6 +3536,10 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     return render_stats(game,screen);
   }
   if(inventory_window(game) || (game->fieldMenu && game->bag.closingTicks)) return render_inventory(game,screen);
+  if(sparFade) {
+    dim_screen(screen,15-sparFade);
+    return true;
+  }
   if(game->fieldMenu || game->settingsExit || game->flightMenuAge || game->commandClosing) return render_field_commands(game,screen,visible);
   if(game->bag.mode != BAG_CLOSED) return paint_bag(game, screen);
   if(!entry && trainer_counter(game)) return render_trainer(game,screen);

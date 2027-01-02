@@ -292,8 +292,10 @@ and Gohan, Vegeta and Nappa, and Kami and Mr. Popo. During the
 lookout scene, Tien, Yamcha, Chiaotzu and Krillin spar overhead.
 Press Z after each line appears. The fighters finish their pass
 before the next line begins. Control passes to
-level-five Gohan in the training cave. Walk up and press Z to spar with
-Piccolo. You need at least 14 HP to challenge him. If you lose,
+level-five Gohan in the training cave. Walk up to Piccolo, press M,
+then select はなす (Talk) with Z. Press Z to advance the conversation
+and battle announcements. Pressing Z directly on the map still works
+as a shortcut. You need at least 14 HP to challenge him. If you lose,
 walk south until you reach the green spring. Face it and press Z
 to heal, then head north for a rematch. Piccolo keeps his damage
 between attempts. Winning earns his card. Confirm the dialogue to

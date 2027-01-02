@@ -38,6 +38,8 @@ enum {
   SAVE_MAP_BLACK = 79,
   SAVE_EXIT_FRAMES = 17,
   COMMAND_DIM = 18, COMMAND_WINDOW = 21, COMMAND_PORTRAITS = 22, COMMAND_CURSOR = 28,
+  SPAR_OPEN = 13, SPAR_PAGE = 3, SPAR_MESSAGE = 12,
+  SPAR_FADE = 42, SPAR_BLACK = SPAR_FADE + MAP_FADE_FRAMES, SPAR_SKY = 195,
   SEARCH_WINDOW = 2, SEARCH_OPEN = 9, SEARCH_SPRITE = 11, SEARCH_TEXT = 10,
   SEARCH_ACCEPT = 8, SEARCH_CLOSE = 10,
   FLIGHT_MENU_START = 1, FLIGHT_MENU_SPRITE = 3
@@ -77,6 +79,11 @@ typedef struct {
   CardOffer rescue;
   KiExercise exercise;
   unsigned trainerAge, commandHold;
+  struct {
+    bool active, opening, closing, pending;
+    unsigned age, first, fast;
+    TextMessage line;
+  } sparring;
   struct {
     bool active, opening, acknowledged, replacing, closing;
     CapsulePage page;

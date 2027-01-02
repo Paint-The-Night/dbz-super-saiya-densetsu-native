@@ -2508,8 +2508,8 @@ values that keep the old destination. The C player uses entries 0
 through 7, 9 and 10. All four scenes above now animate in the C player.
 
 With a local Rev 1 image, `raditz_chapters_equivalence` compares all
-5,408 frames from the opening fade of narration 112 through Gohan's
-first steps in the training cave. It runs the five narration cards
+6,338 frames from the opening fade of narration 112 through Piccolo's
+appearance in the sparring battle. It runs the five narration cards
 and four scenes in one session, pressing confirm every 110 frames
 from frame 1300 until the cave loads. The scene clock continues through fades and
 pauses during loading. Its phase affects the stars, the spacing between
@@ -2587,8 +2587,18 @@ Chapter entry 4 (narration 116) selects map 3. The cave starts at
 brightness zero on frame 6456. Gohan and Piccolo start their animation
 clock on the first visible frame. The test holds Right from frame 6470
 through 6505. Gohan stays at (128, 56) through frame 6488, walks to
-(144, 56) and stops at the wall. The comparison continues through
-frame 6650 to check Piccolo's idle animation.
+(144, 56) and stops at the wall. After watching Piccolo's idle
+animation, the test walks Gohan back to (128, 52) and chooses Talk.
+
+In the field menu, Piccolo keeps moving as the cave dims. The party
+portrait stays above the conversation. Script 169 uses three pages,
+including a continuation of the first message. After Gohan accepts,
+the window breaks into blocks while the portrait stays sharp inside
+the opening. The sky starts to appear on frame 7377. The comparison
+covers the alert, Piccolo's appearance and the second battle message
+through frame 7580. It uses default text speed and scripted button
+presses. The separate route tests exercise fast reading and the
+direct interaction shortcut.
 
 Both routes test Gohan's level, the initial
 position (128, 56), the saved Piccolo's recovery, walking and opening

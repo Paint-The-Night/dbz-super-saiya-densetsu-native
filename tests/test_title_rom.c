@@ -809,6 +809,17 @@ static void compare_dragon(const uint8_t *rom, size_t size, unsigned scene, bool
 }
 
 /* Enter the chapter directly and compare the selected dialogue sequence. */
+/* Walk back from the cave wall, face Piccolo and choose Talk. */
+static FieldControls cave_controls(unsigned frame) {
+  FieldControls key = {.direction=FACE_NONE};
+  if(frame >= 6650 && frame < 6666) key.direction = FACE_LEFT;
+  if(frame >= 6670 && frame < 6674) key.direction = FACE_UP;
+  key.menu = frame == 6690;
+  key.interact = frame == 6830 || frame == 6960 || frame == 7080 ||
+                 frame == 7180 || frame == 7480;
+  return key;
+}
+
 static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, unsigned firstPress,
                                unsigned start, unsigned end) {
   static FieldGame game;
@@ -866,6 +877,12 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) :
                        advance ? 1u<<PAD_A : 0;
     if(walk && frame >= walk && frame < stop) buttons = 1u<<PAD_RIGHT;
+    if(chapters && frame >= 6650) {
+      FieldControls key = cave_controls(frame);
+      if(key.direction == FACE_LEFT) buttons = 1u<<PAD_LEFT;
+      if(key.direction == FACE_UP) buttons = 1u<<PAD_UP;
+      if(key.menu || key.interact) buttons = 1u<<PAD_A;
+    }
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
     int16_t samples[1068];
@@ -929,7 +946,17 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       /* The pod loop samples the current controller state. Field scenes
        * consume the button latched on the preceding frame. */
       bool confirm = chapters && game.talk.cursor.script == 87 ? advance : pressed;
-      CHECK(step_field_game(&game,(FieldControls){.direction=direction,.interact=confirm}));
+      FieldControls key = {.direction=direction,.interact=confirm};
+      if(chapters && frame >= 6650) {
+        /* Walking and the command menu trail input by two frames.
+         * The battle announcement reads the current button state. */
+        key = cave_controls(frame-(game.battle.arrival.active ? 0 : 2));
+        if(frame == 6650) {
+          CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
+          CHECK(game.field.player.position.x == 144 && game.field.player.position.y == 56);
+        }
+      }
+      CHECK(step_field_game(&game,key));
     }
     if(scene == 7 || scene == 9) {
       if(game.soundCue == CUE_POD_PASS) flybys++;
@@ -955,9 +982,11 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
   }
   CHECK(game.talk.visible == (scene == 10));
   if(chapters) {
-    CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
     CHECK(game.objects.map == 3 && game.battle.party.heroes[0].type == F_GOHAN);
-    CHECK(game.field.player.position.x == 144 && game.field.player.position.y == 56);
+    CHECK(game.field.player.position.x == 128 && game.field.player.position.y == 52);
+    CHECK(game.event.active && game.event.cursor.event == 4);
+    CHECK(game.battle.arrival.sparring && game.battle.arrival.reveal);
+    CHECK(game.battle.encounter.group == 29 && game.battle.encounter.enemies.slots[0].type == F_PICCOLO);
   }
   if(scene == 9 || (scene == 7 && firstPress == 1300)) {
     CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
@@ -1899,8 +1928,8 @@ int main(int argc, char **argv) {
   }
   if(argc == 3 && !strcmp(argv[2],"--raditz-chapters")) {
     /* Start with narration 112 and keep the same FieldGame through
-     * the cave fade and Gohan’s first steps. Hold Right during the fade. */
-    compare_pose_scene(rom,size,1,1300,1243,6650);
+     * the cave fade, Piccolo's invitation and the battle announcement. */
+    compare_pose_scene(rom,size,1,1300,1243,7580);
     free(rom);
     return 0;
   }

@@ -51,7 +51,7 @@ enum { ENCOUNTER_SKY = 181, ENCOUNTER_ALERT = 221 };
 typedef struct {
   bool active;
   unsigned tick, reveal, dismiss;
-  bool training;
+  bool training, sparring;
   unsigned leader;
 } EncounterArrival;
 void advance_encounter_arrival(EncounterArrival *arrival, bool confirm);

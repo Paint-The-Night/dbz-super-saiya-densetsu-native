@@ -421,7 +421,7 @@ bool draw_arrival_window(uint8_t screen[][256][3], const TextFont *font,
        !encode_name(&inserts[5],name.glyphs,sizeof name.glyphs,fighter_names[arrival->leader]))) return false;
     unsigned frames = print_text(&page,text,inserts,tick-start,UINT32_MAX);
     if(!frames) return false;
-    unsigned blink = (tick+(training ? 2 : 6))%16;
+    unsigned blink = (tick+(training ? 2 : arrival->sparring ? 0 : 6))%16;
     if(tick-start >= frames+blink%8 && page.promptColumn < TEXT_COLUMNS)
       page.tiles[page.promptRow][page.promptColumn] = blink < 8 ? 0x2929 : 0x292a;
   }
