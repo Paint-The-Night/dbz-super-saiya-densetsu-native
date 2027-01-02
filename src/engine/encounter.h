@@ -146,6 +146,7 @@ typedef struct {
   unsigned flareWaits; /* Elapsed waits before Taiyōken checks accuracy. */
   unsigned diveAccuracyWaits; /* From action selection to the hit check after Shōgekiha. */
   unsigned diveWaits; /* Extra wait iterations before testing a heavy dive follow-up. */
+  bool sparring; /* Manual cave battle with timed attack animations. */
   bool lessonCardSlide; /* Manual selection finishes the hand animation before initiative. */
   unsigned lessonOpening; /* Previous travelling jump on the manual route. */
   unsigned lessonActionWaits; /* From targeting to Goku's animation choice. */

@@ -1781,6 +1781,14 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     input.accuracy = rng->first;
     out->actionRoll = input.accuracy;
   }
+  bool caveKick = input.sparring && !out->move.id && out->basicAction == 7;
+  if(caveKick) {
+    /* $05:B7AC to $05:B5E3. One stream stops partway through a wait. */
+    advance_waits(rng,enemyActs ? 6520 : 7727);
+    if(enemyActs) next_random(&rng->first);
+    next_random(&rng->second);
+    input.accuracy = rng->first;
+  }
   out->score = hit_score(&out->accuracy, input.accuracy);
   if(gravity_group(b->group)) {
     /* $05:899C latches a shared strength bonus on the first miss.
@@ -1911,6 +1919,13 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     /* The damage window closes before the roll at $05:BB37. */
     advance_waits(rng,input.shockwaveFollowWaits-1);
     next_random(&rng->second);
+    next_random(&rng->second);
+    input.followUp = rng->first;
+  }
+  if(caveKick && e.score && e.grade == 3) {
+    /* The follow-up roll at $05:BB37 is sampled after the result window. */
+    advance_waits(rng,enemyActs ? 18513 : 18137);
+    if(!enemyActs) next_random(&rng->first);
     next_random(&rng->second);
     input.followUp = rng->first;
   }

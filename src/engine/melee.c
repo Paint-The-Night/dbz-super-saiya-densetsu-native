@@ -3159,6 +3159,10 @@ static void rush_backdrop(uint8_t screen[][256][3], unsigned tick, bool reverse,
   unsigned phase = tick < first ? 0 : tick-first-(tick >= 61u+reverse)-(tick >= 82)-(tick >= 85)-
                    (tick >= 116u+reverse)-(tick >= 121u+reverse)-(tick >= 130u+reverse);
   bool dim = tick >= first && tick < 178u+reverse && phase%8 < 4;
+  if(source == AFTER_CAVE_KICK && tick < 15) {
+    memset(screen,0,168*sizeof *screen);
+    return;
+  }
   unsigned blank = source == AFTER_KAMEHAMEHA ? 0x001f :
                    source == AFTER_SHOCKWAVE ? rush_gradients[0].streak : 0x7e45;
   horizontal_lines(screen,gradient,scroll,dim,tick < 15 ? blank : 0);
@@ -5345,8 +5349,12 @@ static unsigned rush_fast_age(const FollowRush *rush) {
 
 enum { BEAM_RUSH_LOAD = 22, RUSH_DEFEAT = 209, RUSH_EXIT = 13 };
 
+static bool rush_after_beam(const FollowRush *rush) {
+  return rush->source == AFTER_KAMEHAMEHA || rush->source == AFTER_SHOCKWAVE;
+}
+
 static unsigned rush_load(const FollowRush *rush) {
-  return rush->source != AFTER_MELEE ? BEAM_RUSH_LOAD : 0;
+  return rush_after_beam(rush) ? BEAM_RUSH_LOAD : 0;
 }
 
 static unsigned rush_duration(const FollowRush *rush);
@@ -5359,7 +5367,7 @@ static bool accelerate_rush_message(FollowRush *rush, unsigned tick) {
     rush->announcementTick = tick;
     return true;
   }
-  if(rush->defeated || rush->damageTick || tick+70+(rush->source != AFTER_MELEE ? RUSH_EXIT : 0) >= rush_duration(rush)) return false;
+  if(rush->defeated || rush->damageTick || tick+70+(rush_after_beam(rush) ? RUSH_EXIT : 0) >= rush_duration(rush)) return false;
   rush->damageTick = tick;
   return true;
 }
@@ -5367,14 +5375,14 @@ static bool accelerate_rush_message(FollowRush *rush, unsigned tick) {
 static unsigned rush_duration(const FollowRush *rush) {
   if(!rush) return 0;
   if(rush->defeated) {
-    if(rush->source != AFTER_MELEE)
+    if(rush_after_beam(rush))
       return rush->dismissTick ? rush->dismissTick+RUSH_EXIT : RUSH_DEFEAT+7+24;
     if(!rush->enemyAttacks) return 229;
     return battle_flyer(rush->actor) == FLYER_COUNT ? 287 : 290;
   }
   if(rush->target >= REV1_ENEMIES) return 0;
   unsigned frames = result_message_frames(rush->target,rush->damage,false,rush_fast_age(rush));
-  return frames ? rush_text_start(rush)+frames+70+(rush->source != AFTER_MELEE ? RUSH_EXIT : 0) : 0;
+  return frames ? rush_text_start(rush)+frames+70+(rush_after_beam(rush) ? RUSH_EXIT : 0) : 0;
 }
 
 unsigned follow_rush_duration(const FollowRush *rush) {
@@ -5392,7 +5400,7 @@ bool advance_follow_rush(FollowRush *rush, unsigned *remaining, bool confirm) {
     return true;
   }
   unsigned tick = elapsed-rush_load(rush);
-  if(rush->source != AFTER_MELEE && rush->defeated && tick >= 180) {
+  if(rush_after_beam(rush) && rush->defeated && tick >= 180) {
     if(confirm) advance_defeat(rush->target,RUSH_DEFEAT,tick,&rush->damageTick,&rush->dismissTick);
     if(!rush->dismissTick && elapsed == duration) tick -= 16;
   } else if(confirm && !accelerate_rush_message(rush,tick)) return false;
@@ -5410,7 +5418,7 @@ bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, const Foll
   }
   tick -= rush_load(rush);
   unsigned actor = rush->actor, target = rush->target;
-  if(rush->source != AFTER_MELEE && !rush->defeated && tick+RUSH_EXIT >= rush_duration(rush)) {
+  if(rush_after_beam(rush) && !rush->defeated && tick+RUSH_EXIT >= rush_duration(rush)) {
     memset(screen[0],0,sizeof screen[0]);
     for(unsigned y = 1; y < 168; y++)
       for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],rush_gradients[0].streak);
@@ -5432,6 +5440,7 @@ bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, const Foll
     if(time < 129) {
       unsigned phase = age+2-direct-(time >= 116)-(time >= 121);
       if(direct && (strike || age >= 12)) phase += 2;
+      if(rush->source == AFTER_CAVE_KICK) phase += strike || age >= 30 ? 1 : 2;
       int front = x+47;
       /* The mirrored trail extends one pixel sooner on tile boundaries. */
       int width = front < (reverse ? 192 : 185) ? 176 : (front+7+reverse)/16*16;
@@ -5460,12 +5469,12 @@ bool draw_follow_rush(uint8_t screen[][256][3], const TextFont *font, const Foll
     unsigned age = time-117;
     contact_flash(screen,target,reverse,10,192,96,age%5 == 1 || age%5 == 2);
   }
-  if(rush->source != AFTER_MELEE && rush->defeated && tick >= 180)
+  if(rush_after_beam(rush) && rush->defeated && tick >= 180)
     return beam_defeat_panel(screen,font,target,tick-179,defeat_fast_age(rush->damageTick,RUSH_DEFEAT),
                              !rush->dismissTick || tick < rush->dismissTick+2,BEAM_PROMPT);
   if(!rush->defeated && tick >= 180u+reverse)
     return rush_damage_panel(screen,font,target,rush->damage,reverse,tick-180-reverse,
-                             rush_fast_age(rush),tick+10+(rush->source != AFTER_MELEE ? RUSH_EXIT : 0) < rush_duration(rush));
+                             rush_fast_age(rush),tick+10+(rush_after_beam(rush) ? RUSH_EXIT : 0) < rush_duration(rush));
   unsigned fast = fast_age(RUSH_ANNOUNCEMENT,rush->announcementTick);
   if(!follow_rush_panel(screen,font,actor,target,reverse,direct,tick,fast)) return false;
   /* Without a close-up the previous portrait remains until the other

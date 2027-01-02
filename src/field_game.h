@@ -162,6 +162,7 @@ typedef struct {
   unsigned landingFrames, fallingFighter;
   bool allyTarget;
   uint8_t sparringReturn;
+  bool pendingCaveHit;
   Flyer closeUp;
   unsigned closeUpFrames;
   FollowRush rush;
@@ -500,6 +501,7 @@ enum { FOLLOW_UP_FRAMES = 86, BEAM_TO_CLOSE_UP = 16 };
 bool render_beam_follow_up(FieldScreen screen, Flyer id, unsigned remaining);
 bool render_impact(FieldScreen screen, ImpactScene scene, unsigned tick);
 bool render_rush_close_up(FieldScreen screen, unsigned fighter, unsigned tick);
+bool render_cave_follow_up(FieldScreen screen, Flyer id, unsigned tick);
 bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick);
 void paint_force_entry(FieldScreen screen, unsigned member, const ForceCamera *camera);
 void paint_saiyan_approach(FieldScreen screen, unsigned tick);

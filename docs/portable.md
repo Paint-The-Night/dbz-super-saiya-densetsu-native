@@ -2508,8 +2508,8 @@ values that keep the old destination. The C player uses entries 0
 through 7, 9 and 10. All four scenes above now animate in the C player.
 
 With a local Rev 1 image, `raditz_chapters_equivalence` compares all
-7,897 frames from the opening fade of narration 112 through Gohan's
-reply in the sparring battle. It runs the five narration cards
+8,302 frames from the opening fade of narration 112 through Gohan's
+follow-up in the sparring battle. It runs the five narration cards
 and four scenes in one session, pressing confirm every 110 frames
 from frame 1300 until the cave loads. The scene clock continues through fades and
 pauses during loading. Its phase affects the stars, the spacing between
@@ -2623,9 +2623,15 @@ the cave disappears and his portrait stays for one more frame. The
 empty result window remains during the 11-frame transfer. Gohan's
 announcement starts on frame 8690. His rising kick runs from frame
 8833 through 9139. The first four exchanges each take one fewer
-frame than Piccolo's. The damage message reports 12. C applies that
-damage immediately, leaving Piccolo with 65 HP. The cartridge still
-has 77 in the enemy slot at this point, pending the follow-up.
+frame than Piccolo's. The damage message reports 12. Both players
+keep Piccolo at 77 HP until the follow-up ends.
+
+The random streams advance while waiting for input. The C player
+batches those draws on confirmation, counting eight-frame cursor
+cycles and the remaining frames separately. The test checks both
+streams after each confirmation and window transfer on the manual
+route. Timing estimates for other input speeds and card selections
+still need independent verification.
 
 The Rev 1 trace below records the two random streams at action setup
 ($05:B7AC), accuracy ($05:B5E3) and the follow-up check ($05:BB37).
@@ -2636,9 +2642,19 @@ These values describe this input sequence only.
 | Piccolo | 8226 · 933E 32E2 | 8361 · 0BAF 9F4B | 8676 · 062C A80E |
 | Gohan | 8678 · EE73 71F0 | 8826 · 8FCA 08B3 | 9139 · 9E48 CC46 |
 
-The ROM enters $05:8BA4 on frame 9139. The C player samples the
-follow-up roll earlier and misses this continuation. The comparison
-stops before the close-up. Other cave outcomes remain unverified.
+C computes the accuracy and follow-up rolls in advance so that
+skipping playback preserves the outcome. For the grade 3 rising kick,
+Piccolo takes 6,521 first-stream draws from setup to accuracy and
+18,513 from accuracy to the follow-up check. Gohan takes 7,727 and
+18,138 respectively. The check uses the existing combat rules.
+
+The ROM enters $05:8BA4 on frame 9139. A 16-frame transfer precedes
+the close-up and a 22-frame transfer precedes the rush. Gohan deals
+28 more damage. Both versions apply the combined 40 damage on frame
+9543, bringing Piccolo to 37 HP. The test checks both HP slots every
+frame from 8225 through 9544, including the two delayed updates. A
+second C run skips the close-up and checks the same final HP and
+random states. The comparison ends before the next deal.
 
 Both routes test Gohan's level, the initial
 position (128, 56), the saved Piccolo's recovery, walking and opening

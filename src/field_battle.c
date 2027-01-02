@@ -29,7 +29,18 @@ bool load_battle_region(FieldGame *game) {
   return !b->zoneId || load_encounter_zone(&b->zone, game->objects.map, b->zoneId);
 }
 
+/* The cave applies both blows together as the final result closes.
+ * Skipping the shot must commit the same HP before another turn. */
+static void finish_cave_hit(FieldBattle *b) {
+  if(!b->pendingCaveHit) return;
+  unsigned hp = b->last.followedUp ? b->last.reactionHit.hp : b->last.hit.hp;
+  if(b->melee.enemyAttacks) b->encounter.heroes[b->last.target].hp = hp;
+  else b->encounter.enemies.slots[b->last.target].hp = hp;
+  b->pendingCaveHit = false;
+}
+
 static void clear_animations(FieldBattle *battle) {
+  battle->pendingCaveHit = false;
   battle->introFrames = battle->flareFrames = battle->beamFrames = battle->beamFlightFrames = 0;
   battle->gravityFrames = battle->copyFrames = 0;
   battle->sparringReturn = 0;
@@ -415,6 +426,10 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
       input.lessonOpening = b->melee.openingAction;
     else if(b->encounter.round.allies[0].state != ALREADY_ACTED) b->melee.openingAction = 0;
     input.lessonActionWaits = game->event.lesson.shortWait ? 220 : 221;
+  } else if(b->arrival.sparring) {
+    input.sparring = true;
+    input.effect = input.counter = b->rng.second;
+    input.followUp = b->rng.first;
   } else {
     input.effect = next_random(&b->rng.second);
     input.followUp = next_random(&b->rng.first);
@@ -480,6 +495,7 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
   if(b->last.retreated || b->last.intercepted) return true;
   b->attackPanel = (AttackPanel){b->last.announcement,b->last.attackerType,
     b->last.defenderType,b->last.factor,b->last.actor.side == ALLY_TURN,0,b->last.names};
+  b->melee.cave = false;
   b->melee.beamFollowUp = false;
   queue_impact(game,&health);
   if(b->last.move.id == 0x40 && b->last.transformed && b->last.actor.side == ENEMY_TURN)
@@ -519,6 +535,7 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
         b->rush = (FollowRush){.actor=fighter,.target=target,.damage=b->last.reactionDamage.damage,
           .enemyAttacks=enemy,.defeated=b->last.reactionHit.defeated,
           .source=!b->beamFlightFrames ? AFTER_MELEE : b->melee.shockwave ? AFTER_SHOCKWAVE : AFTER_KAMEHAMEHA};
+        if(b->melee.cave) b->rush.source = AFTER_CAVE_KICK;
         b->rushFrames = follow_rush_duration(&b->rush);
         /* After the coastal knockout the first stream advances once
          * on its own. The close-up, rush and victory text then run
@@ -537,6 +554,12 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
         }
       }
     }
+  }
+  if(b->meleeFrames && b->melee.cave && !b->last.countered &&
+     (!b->last.followedUp || b->rushFrames) && b->encounter.phase == TAKING_TURNS) {
+    b->pendingCaveHit = true;
+    if(b->melee.enemyAttacks) b->encounter.heroes[b->last.target].hp = b->melee.hp;
+    else b->encounter.enemies.slots[b->last.target].hp = b->melee.enemyHp;
   }
   return true;
 }
@@ -667,6 +690,7 @@ static bool advance_finisher(FieldGame *game, bool rush, bool confirm) {
   FieldBattle *b = &game->battle;
   if(rush) {
     if(!advance_follow_rush(&b->rush,&b->rushFrames,confirm)) return false;
+    if(b->rushFrames <= 2) finish_cave_hit(b);
     if(!b->rushFrames && b->rush.defeated) start_victory(game,true);
   } else {
     if(!advance_beam_flight(&b->melee,&b->beamFlightFrames,confirm)) return false;
@@ -731,6 +755,8 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
   if(b->sparringReturn) {
     if(!controls.interact && !controls.leave && --b->sparringReturn) return true;
     b->sparringReturn = 0;
+    /* Last result sample to the next action at $05:B7AC. */
+    advance_waits(&b->rng,123);
     return execute_turn(game,NORMAL_TURN);
   }
   if(b->runAge) {
@@ -794,6 +820,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
          b->impactFrames || b->landingFrames)
         game->soundCue = CUE_STOP;
       bool next = b->beamFlightFrames && continues_after_shockwave(b);
+      finish_cave_hit(b);
       clear_animations(b);
       if(next) return after_shockwave(game);
     } else if(b->introFrames) b->introFrames--;
@@ -839,6 +866,9 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     } else if(b->meleeFrames) {
       game->soundCue = melee_sound(&b->melee,melee_duration(&b->melee)-b->meleeFrames+1);
       b->meleeFrames--;
+      if(b->meleeFrames == 2 && !b->rushFrames) finish_cave_hit(b);
+      if(!b->meleeFrames && b->melee.cave && b->closeUpFrames)
+        b->sceneLoadFrames = 16;
       if(!b->meleeFrames && b->melee.cave && battle->phase == TAKING_TURNS &&
          !b->closeUpFrames && !b->rushFrames && !b->counterFrames) {
         /* The arena reloads between actions without another command. */
@@ -869,7 +899,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       if(!--b->landingFrames && b->closeUpFrames && b->impact.view == EARTH_WATER)
         b->sceneLoadFrames = 16;
     } else if(b->closeUpFrames) {
-      if(!--b->closeUpFrames && b->rushFrames && b->rush.source == AFTER_MELEE)
+      if(!--b->closeUpFrames && b->rushFrames && (b->rush.source == AFTER_MELEE || b->rush.source == AFTER_CAVE_KICK))
         b->sceneLoadFrames = 22;
     } else if(b->rushFrames) return advance_finisher(game,true,false);
     else b->counterFrames--;

@@ -187,7 +187,7 @@ bool accelerate_kick_message(MeleeScene *scene, unsigned tick);
 unsigned next_kick_offset(const MeleeScene *scene);
 SoundCue melee_sound(const MeleeScene *scene, unsigned tick);
 unsigned melee_duration(const MeleeScene *scene);
-typedef enum { AFTER_MELEE, AFTER_KAMEHAMEHA, AFTER_SHOCKWAVE } RushSource;
+typedef enum { AFTER_MELEE, AFTER_KAMEHAMEHA, AFTER_SHOCKWAVE, AFTER_CAVE_KICK } RushSource;
 typedef struct {
   unsigned actor, target, damage;
   bool enemyAttacks, defeated;

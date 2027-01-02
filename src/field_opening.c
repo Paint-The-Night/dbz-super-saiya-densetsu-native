@@ -757,6 +757,10 @@ bool render_rush_close_up(FieldScreen screen, unsigned fighter, unsigned tick) {
   return true;
 }
 
+bool render_cave_follow_up(FieldScreen screen, Flyer id, unsigned tick) {
+  return follow_up_view(screen,id,tick,5);
+}
+
 bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick) {
   return follow_up_view(screen,id,tick,8);
 }

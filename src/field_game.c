@@ -3423,19 +3423,78 @@ static bool field_commands(FieldGame *game, const FieldControls *key) {
  * Commands update a frame earlier than the card cursor. */
 typedef struct {
   unsigned cycle, normal, prepare, redraw;
-} LessonPollRate;
+} MenuPollRate;
 
 /* The measured command cycles differ by about one CPU cycle when
  * the load ends before the first store instead of after it. */
-static const LessonPollRate earlyCommandRate = {2158420,272201,270141,7};
-static const LessonPollRate commandRate = {2158428,272201,270141,7};
-static const LessonPollRate cardRate = {2146520,270611,269375,8};
+static const MenuPollRate earlyCommandRate = {2158420,272201,270141,7};
+static const MenuPollRate commandRate = {2158428,272201,270141,7};
+static const MenuPollRate cardRate = {2146520,270611,269375,8};
 
-static unsigned lesson_menu_clocks(unsigned age, LessonPollRate rate) {
+static unsigned menu_clocks(unsigned age, MenuPollRate rate) {
   unsigned frame = (age-1)%8+1;
-  if(frame == rate.redraw-1) return rate.prepare;
+  if(frame == (rate.redraw == 1 ? 8 : rate.redraw-1)) return rate.prepare;
   if(frame == rate.redraw) return rate.cycle-6*rate.normal-rate.prepare;
   return rate.normal;
+}
+
+/* The cave messages and menu use the same wait loop as the lesson.
+ * Count complete cursor cycles and the last partial cycle when the
+ * player confirms. Phase is the clock inside the first wait on entry.
+ * A message blinks on the first frame, a command on the seventh. */
+static void poll_window(RandomStreams *rng, unsigned age, unsigned phase, MenuPollRate rate) {
+  uint64_t clocks = (uint64_t)(age/8)*rate.cycle;
+  for(unsigned i = 1; i <= age%8; i++) clocks += menu_clocks(i,rate);
+  advance_wait_clocks(rng,&phase,clocks);
+}
+
+/* Some transfers end between the first and second random stores. */
+static void transfer_wait(RandomStreams *rng, unsigned first, unsigned second) {
+  unsigned pairs = first < second/2 ? first : second/2;
+  advance_waits(rng,pairs);
+  for(unsigned i = pairs; i < first; i++) next_random(&rng->first);
+  for(unsigned i = 2*pairs; i < second; i++) next_random(&rng->second);
+}
+
+static void sparring_message_wait(RandomStreams *rng, const EncounterArrival *arrival) {
+  if(arrival->tick == arrival->reveal) {
+    unsigned elapsed = arrival->tick-ENCOUNTER_ALERT;
+    /* First confirm is accepted eight frames into the alert. */
+    advance_waits(rng,15482);
+    if(elapsed == 8) return;
+    advance_waits(rng,307);
+    if(elapsed == 9) return;
+    transfer_wait(rng,307,612);
+    poll_window(rng,elapsed-10,229,(MenuPollRate){2498909,314638,313414,1});
+  } else if(arrival->tick == arrival->dismiss) {
+    unsigned elapsed = arrival->tick-arrival->reveal;
+    /* The second line permits confirmation before the printer stops. */
+    transfer_wait(rng,8031,16061);
+    if(elapsed < 39) {
+      advance_waits(rng,(elapsed-30)*2380/9);
+      return;
+    }
+    advance_waits(rng,2380);
+    poll_window(rng,elapsed-39,740,(MenuPollRate){2164224,272803,271639,5});
+  } else if(!arrival->active) advance_waits(rng,5632);
+}
+
+static void sparring_command_wait(RandomStreams *rng, const BattlePrompt *p) {
+  /* Each window redraws a different amount of the party and hand. */
+  static const struct {
+    MenuPollRate rate;
+    unsigned phase, first, second;
+  } window[] = {
+    [BATTLE_OPTIONS] = {{2144893,270511,268440,7},189,1002,2003},
+    [FIGHT_MODE]     = {{2152045,271402,269343,7},424,986,1971},
+    [PICK_FIGHTER]   = {{2006016,253269,250213,7},539,2647,5295},
+    [PICK_CARD]      = {{2004929,252910,251650,8},850,860,1719},
+    [PICK_TARGET]    = {{2014592,254220,252137,7},828,1869,3739}
+  };
+  unsigned step = p->step;
+  if(step >= sizeof window/sizeof window[0] || !window[step].rate.cycle) return;
+  if(!p->delay) poll_window(rng,p->age,window[step].phase,window[step].rate);
+  else if(p->delay == 1) transfer_wait(rng,window[step].first,window[step].second);
 }
 
 static void lesson_wait(FieldGame *game, uint64_t clocks) {
@@ -3454,22 +3513,30 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
     bool last = b->encounter.phase == TAKING_TURNS;
     unsigned load = attack_load_frames(b);
     if(p->age < p->slideEnd+(last ? load : 4)) return true;
+    if(last && b->arrival.sparring) {
+      /* A 13-frame shift costs about 3065.5 waits for each card
+       * to the right of the selected one. The arena upload is fixed. */
+      unsigned shifts = b->encounter.hand.count-p->card;
+      advance_waits(&b->rng,1989+(6131*shifts)/2+326);
+    }
     *p = (BattlePrompt){.step=last ? PROMPT_CLOSED : PICK_FIGHTER};
     if(!last) return true;
     *key = (FieldControls){.direction=FACE_NONE,.interact=true};
     return false;
   }
   bool lesson = b->encounter.group == 26;
+  if(b->arrival.sparring && (key->interact || p->delay))
+    sparring_command_wait(&b->rng,p);
   if(p->lessonReturn && p->age < LESSON_RESUME) return true;
   /* Input waits keep both streams running between commands. */
   if(lesson && !game->event.lesson.exit && !p->delay && !key->autoFight &&
      (!key->interact || p->step == BATTLE_OPTIONS)) {
     unsigned age = p->age;
     if(p->step == BATTLE_OPTIONS || p->step == PICK_CARD) {
-      LessonPollRate rate = cardRate;
+      MenuPollRate rate = cardRate;
       if(p->step == BATTLE_OPTIONS)
         rate = game->event.lesson.earlyPoll ? earlyCommandRate : commandRate;
-      lesson_wait(game,lesson_menu_clocks(age,rate));
+      lesson_wait(game,menu_clocks(age,rate));
     } else advance_waits(&b->rng,264);
   }
   if(lesson && game->event.lesson.exit) {
@@ -4499,6 +4566,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       if(controls.leave) return true;
     } else {
       advance_encounter_arrival(arrival,controls.interact);
+      if(arrival->sparring) sparring_message_wait(&game->battle.rng,arrival);
       if(!arrival->active) {
         FieldBattle *b = &game->battle;
         b->held = controls.direction;
