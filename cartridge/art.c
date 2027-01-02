@@ -45,7 +45,7 @@ static Section section(unsigned address, size_t length, const uint8_t *bytes) {
 
 /* The builder consumes the returned sections before the next call. */
 size_t pack_sprite_sections(Section *sections) {
-  static uint8_t shapes[0x12a94-0x12597], entries[REV1_ENEMIES*4];
+  static uint8_t shapes[0x12a94-0x12597], entries[(REV1_ENEMIES+1)*4];
   static uint8_t palettes[COLOR_SET_COUNT][32], compressed[TILE_BLOCK_COUNT][MAX_PACKED];
   static uint8_t lists[DRAWING_COUNT][2*(MAX_POSE_BLOCKS+1)], pointers[SHEET_COUNT][3*SHEET_SLOTS];
   static uint8_t directory[6*SHEET_COUNT];
@@ -73,6 +73,11 @@ size_t pack_sprite_sections(Section *sections) {
     entries[4*i+2] = palette>>16;
     entries[4*i+3] = sprite.sheet;
   }
+  /* Bubbles has a sprite entry but no ordinary enemy shape or stats. */
+  uint8_t *bubbles = entries+4*REV1_ENEMIES;
+  write16(bubbles,palette_address[COLORS_BUBBLES]);
+  bubbles[2] = palette_address[COLORS_BUBBLES]>>16;
+  bubbles[3] = SHEET_BUBBLES;
   sections[count++] = section(0x02a597, sizeof shapes, shapes);
   sections[count++] = section(0x1ecb06, sizeof entries, entries);
   for(unsigned i = 1; i < COLOR_SET_COUNT; i++) {
@@ -228,7 +233,7 @@ size_t pack_sprite_sections(Section *sections) {
    * a terminator. Four other sheets end at a directory boundary. */
   static const uint8_t empty[] = {0x80};
   static const struct { unsigned sheet, slot, next; } boundaries[] = {
-    {SHEET_RADITZ,27,SHEET_KAIWAREMAN}, {SHEET_RECOOME,28,SHEET_28},
+    {SHEET_RADITZ,27,SHEET_KAIWAREMAN}, {SHEET_RECOOME,28,SHEET_BUBBLES},
     {SHEET_BURTER,26,SHEET_JEICE}, {SHEET_JEICE,28,SHEET_GINYU},
     {SHEET_FRIEZA2,27,SHEET_FRIEZA3}
   };

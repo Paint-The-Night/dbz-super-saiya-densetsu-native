@@ -211,13 +211,6 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   /* No message or drawing pointer targets the two bytes between the
    * final menu message and Kaiwareman's first drawing. */
   static const uint8_t menuTail[] = {0xe2,0x14};
-  /* Sheet 28 belongs to the extra actor after the enemy roster. */
-  static uint8_t guestColors[32];
-  static const uint16_t inks[] = {0x7f5f,0,0x00eb,0x0190,0x367a,0x21d5,0x0d30,0x08fa};
-  for(unsigned i = 0; i < 8; i++) {
-    guestColors[2*i] = inks[i];
-    guestColors[2*i+1] = inks[i]>>8;
-  }
   /* Only explicitly identified padding is synthesized. Other gaps
    * still come from the local image, even when they contain $FF. */
   static uint8_t fill[0x4000];
@@ -587,8 +580,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   static const uint8_t headbutt[20] = {
     1,0,1,1,0,0,0x3d,0,1,1,1,0,0x80
   };
-  static const uint8_t guestActor[16] = {REV1_ENEMIES,0x80,14,1,0xe0,0xff,64};
-  static const uint8_t guestSprite[] = {0xa0,0x81,0x0d,SHEET_28};
+  static const uint8_t bubblesActor[16] = {REV1_ENEMIES,0x80,14,1,0xe0,0xff,64};
   static const uint16_t spareInks[] = {0x7f73,0,0x539f,0x36bb,0x2a58,0x53fb,0x4377,0x32f3};
   uint8_t sparePalette[32] = {0};
   for(unsigned i = 0; i < 8; i++) put_word(sparePalette+2*i,spareInks[i]);
@@ -891,7 +883,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2f82b, 0x5b, NULL}, {0x2f8a1, 0x758, NULL},
     {0x36835, 0x29f, NULL}, {0x36ad4, 0xed, NULL}, {0x36bc1, 0x1a8, NULL},
     {0x36d69, 0x485, NULL},
-    {0x3d79e, sizeof menuTail, menuTail}, {0x681a0, sizeof guestColors, guestColors},
+    {0x3d79e, sizeof menuTail, menuTail},
     {0x66be6, radarSize, radarArt},
     {0x68200, sizeof profiles.identities, profiles.identities},
     {0x68269, sizeof profiles.rates, profiles.rates},
@@ -925,9 +917,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe8e7b, sizeof profiles.boosts, profiles.boosts},
     {0xe8fab,sizeof move_rules,move_rules},
     {0xe934e, sizeof card_drops, (const uint8_t *)card_drops},
-    {0xe950e,sizeof headbutt,headbutt}, {0xe9522,sizeof guestActor,guestActor},
+    {0xe950e,sizeof headbutt,headbutt}, {0xe9522,sizeof bubblesActor,bubblesActor},
     {0xe95a8,1,(const uint8_t[]){6}}, /* Before the basic action list. */
-    {0xf4caa,sizeof guestSprite,guestSprite}, {0xf4d6e,sizeof sparePalette,sparePalette},
+    {0xf4d6e,sizeof sparePalette,sparePalette},
     {0xf00d0, sizeof speechActor, speechActor},
     {0xf00f8, sizeof exerciseActor, exerciseActor},
     {0xf01ca, sizeof speechTarget, speechTarget},

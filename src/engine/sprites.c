@@ -135,7 +135,7 @@ const PoseLayout pose_layouts[POSE_LAYOUT_COUNT] = {
       {-8,-8},{0,-8},{-8,0},{0,0},
     }
   },
-  [POS_28_0] = {
+  [POS_BUBBLES_0] = {
     .count=16, .runs={
       {.count=14},
       {.count=2, .references=(const uint8_t[]){14,15}}
@@ -145,7 +145,7 @@ const PoseLayout pose_layouts[POSE_LAYOUT_COUNT] = {
       {4,-8},{12,-8},{-12,0},{-4,0},{4,0},{4,8},{4,-4},{12,-4},
     }
   },
-  [POS_28_1] = {
+  [POS_BUBBLES_1] = {
     .count=16, .runs={
       {.count=14, .mirror=true},
       {.count=2, .references=(const uint8_t[]){14,15}}
@@ -155,7 +155,7 @@ const PoseLayout pose_layouts[POSE_LAYOUT_COUNT] = {
       {-12,-8},{-20,-8},{4,0},{-4,0},{-12,0},{-12,8},{4,-4},{12,-4},
     }
   },
-  [POS_28_2] = {
+  [POS_BUBBLES_2] = {
     .count=15, .runs={
       {.count=8, .references=(const uint8_t[]){0,1,2,5,6,7,10,11}},
       {.count=5, .references=(const uint8_t[]){1,0,6,5,10}, .mirror=true},
@@ -166,7 +166,7 @@ const PoseLayout pose_layouts[POSE_LAYOUT_COUNT] = {
       {4,-20},{12,-20},{4,-12},{12,-12},{4,-4},{4,-8},{12,-8},
     }
   },
-  [POS_28_3] = {
+  [POS_BUBBLES_3] = {
     .count=17, .runs={
       {.count=9, .references=(const uint8_t[]){2,3,4,7,8,9,11,12,13}},
       {.count=6, .references=(const uint8_t[]){4,3,9,8,12,13}, .mirror=true},
@@ -923,6 +923,7 @@ const uint16_t fighter_colors[COLOR_SET_COUNT][16] = {
     RGB(21,14,25), RGB(18,11,22), RGB(31,31,31), RGB(21,21,21),
     RGB(15,15,15), RGB(24,31,23), RGB(20,27,19), RGB(28,14,12),
   },
+  [COLORS_BUBBLES] = {0x7f5f,0,0x00eb,0x0190,0x367a,0x21d5,0x0d30,0x08fa},
   [COLORS_BURTER] = {
     RGB(31,19,25), RGB( 0, 0, 0), RGB(19,25,31), RGB(13,19,25),
     RGB( 7,13,19), RGB(28,21,10), RGB(24,17, 6), RGB(20,13, 2),

@@ -4708,7 +4708,7 @@ static void test_pose_sheets(void) {
         /* These last entries are links to the next pointer table, or
          * in Raditz's case, just the terminator preceding that table. */
         unsigned start = (source & ~32767u)+(pose_word(source)&32767);
-        unsigned next = sheet == SHEET_RECOOME ? SHEET_28 : sheet+1;
+        unsigned next = sheet == SHEET_RECOOME ? SHEET_BUBBLES : sheet+1;
         CHECK((sheet == SHEET_RADITZ && slot == 27 && rom[start] == 0x80) ||
               (sheet == SHEET_RECOOME && slot == 28) || (sheet == SHEET_BURTER && slot == 26) ||
               (sheet == SHEET_JEICE && slot == 28) || (sheet == SHEET_FRIEZA2 && slot == 27));

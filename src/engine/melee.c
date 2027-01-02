@@ -72,7 +72,7 @@ const uint8_t contact_sets[SHEET_COUNT] = {
   [SHEET_DODORIA]=7, [SHEET_ZARBON]=7, [SHEET_ZARBONCHANGED]=7, [SHEET_NAIL]=7,
   [SHEET_GULDO]=5, [SHEET_RECOOME]=0, [SHEET_BURTER]=0, [SHEET_JEICE]=4, [SHEET_GINYU]=2,
   [SHEET_KINGKAI]=5, [SHEET_FRIEZA1]=5, [SHEET_FRIEZA2]=1, [SHEET_FRIEZA3]=1,
-  [SHEET_FRIEZA4]=6, [SHEET_28]=0, [SHEET_YAJIROBE]=0, [SHEET_DENDE]=0, [SHEET_GOHAN16]=0,
+  [SHEET_FRIEZA4]=6, [SHEET_BUBBLES]=0, [SHEET_YAJIROBE]=0, [SHEET_DENDE]=0, [SHEET_GOHAN16]=0,
   [SHEET_VEGETA17]=0,
 };
 
@@ -1372,7 +1372,7 @@ const FighterEffects fighter_effects[SHEET_COUNT-1] = {
   [SHEET_FRIEZA2] = {VIOLET_AURA,2},
   [SHEET_FRIEZA3] = {VIOLET_AURA,2},
   [SHEET_FRIEZA4] = {VIOLET_AURA,2},
-  [SHEET_28] = {VIOLET_AURA,2},
+  [SHEET_BUBBLES] = {VIOLET_AURA,2},
   [SHEET_YAJIROBE] = {VIOLET_AURA,2},
   [SHEET_DENDE] = {VIOLET_AURA,2},
   [SHEET_GOHAN16] = {VIOLET_AURA,2},
@@ -5327,7 +5327,6 @@ void victory_backdrop(uint8_t screen[][256][3], VictoryBackdrop backdrop) {
   else beam_burst(screen,214,1);
 }
 
-#include "bubbles.inc"
 
 /* Eight pixels per stride, two frames per pixel and one to change feet.
  * Sprite uploads briefly hold the runner while Goku changes pose. */
@@ -5352,11 +5351,11 @@ static unsigned running_time(unsigned age, bool high) {
   return ticks;
 }
 
-static void bubbles_tile(uint8_t screen[][256][3], unsigned tile, int x, int y, bool flip) {
+static void bubbles_tile(uint8_t screen[][256][3], SpriteTile tile, int x, int y, bool flip) {
   for(int v = 0; v < 8; v++)
     for(int u = 0; u < 8; u++) {
-      unsigned ink = bubblesTiles[tile][v][flip ? 7-u : u]-'0';
-      if(ink && x+u >= 0 && x+u < 256) color_pixel(screen[y+v][x+u],bubblesColors[ink]);
+      unsigned ink = tile[v][flip ? 7-u : u];
+      if(ink && x+u >= 0 && x+u < 256) color_pixel(screen[y+v][x+u],fighter_colors[COLORS_BUBBLES][ink]);
     }
 }
 
@@ -5395,10 +5394,14 @@ static void draw_bubbles(uint8_t screen[][256][3], unsigned age, bool high, unsi
     back = mirror = false;
     x += 16;
   }
-  unsigned tail = tailHeld ? 14 : still || (!hop && mirror != back) ? 16 : 14;
+  /* Both poses share the body. Tiles 14 and 15 hold the current tail. */
+  bool alternate = !tailHeld && (still || (!hop && mirror != back));
+  SpriteTile tiles[MAX_BLOCK_TILES];
+  if(read_sprite_block(alternate ? PART_BUBBLES_1 : PART_BUBBLES_0,tiles,MAX_BLOCK_TILES) < 16)
+    return;
   int top = hop ? 45 : 49;
-  bubbles_tile(screen,tail,x,top+12,back);
-  bubbles_tile(screen,tail+1,x+(back ? -8 : 8),top+12,back);
+  bubbles_tile(screen,tiles[14],x,top+12,back);
+  bubbles_tile(screen,tiles[15],x+(back ? -8 : 8),top+12,back);
   if(still || hop) {
     int center = x+(back ? 8 : -8);
     for(int row = 0; row < 3; row++) {
@@ -5407,19 +5410,19 @@ static void draw_bubbles(uint8_t screen[][256][3], unsigned age, bool high, unsi
         int distance = col < 0 ? -col : col;
         int tile = row*5+edge+(hop ? -distance : distance);
         bool flip = hop ? (high ? col > 0 : col >= 0) : back && row < 2 ? col <= 0 : col < 0;
-        bubbles_tile(screen,tile,center+8*col,top+row*8,flip);
+        bubbles_tile(screen,tiles[tile],center+8*col,top+row*8,flip);
       }
     }
     if(!hop) {
-      bubbles_tile(screen,13,center-8,top+24,back);
-      bubbles_tile(screen,13,center+8,top+24,!back);
+      bubbles_tile(screen,tiles[13],center-8,top+24,back);
+      bubbles_tile(screen,tiles[13],center+8,top+24,!back);
     }
   } else {
     int center = x+(back ? 8 : -8);
     for(int tile = 0; tile < 14; tile++) {
       int col = tile < 10 ? tile%5-2 : tile < 13 ? tile-11 : 1;
       int row = tile < 10 ? tile/5 : tile < 13 ? 2 : 3;
-      bubbles_tile(screen,tile,center+(mirror ? -8 : 8)*col,top+8*row,mirror);
+      bubbles_tile(screen,tiles[tile],center+(mirror ? -8 : 8)*col,top+8*row,mirror);
     }
   }
 }

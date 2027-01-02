@@ -1,9 +1,9 @@
 static const unsigned offset_address[POSE_LAYOUT_COUNT] = {
   [POS_FRIEZA4_30] = 0x149f5a,
-  [POS_28_0] = 0x15d33e,
-  [POS_28_1] = 0x15d363,
-  [POS_28_2] = 0x15d38a,
-  [POS_28_3] = 0x15d3ba,
+  [POS_BUBBLES_0] = 0x15d33e,
+  [POS_BUBBLES_1] = 0x15d363,
+  [POS_BUBBLES_2] = 0x15d38a,
+  [POS_BUBBLES_3] = 0x15d3ba,
   [POS_PICCOLO_29] = 0x158d5e,
   [POS_GOHAN_19] = 0x15973a,
   [POS_VEGETA_33] = 0x15ae8e,

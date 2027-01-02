@@ -981,7 +981,7 @@ The builder rejects any other gap.
 | $0C:FA63–FA7F | 067A63–067A7F | 29 | $FF padding |
 | $0C:FA80–FAFF | 067A80–067AFF | 128 | Gravity room palette and empty rows |
 | $0C:FB00–FFFF | 067B00–067FFF | 1,280 | $FF padding |
-| $0D:81A0–81BF | 0681A0–0681BF | 32 | Extra battle actor palette for sheet 28 |
+| $0D:81A0–81BF | 0681A0–0681BF | 32 | Bubbles palette from fighter_colors |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:8269–829D | 068269–06829D | 53 | Action rates for 105 fighter records |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
@@ -1182,7 +1182,7 @@ The builder rejects any other gap.
 | $1D:8A0D–8A76 | 0E8A0D–0E8A76 | 106 | Initial rock positions and visibility |
 | $1D:8A77–8A84 | 0E8A77–0E8A84 | 14 | effect_sprites.s, select the acting fighter |
 | $1D:8A85–8ABC | 0E8A85–0E8ABC | 56 | hand.s, stage and remove support cards during combat |
-| $1D:8ABD–8B45 | 0E8ABD–0E8B45 | 137 | battle_windows.s, extra actor movement and pose cycle |
+| $1D:8ABD–8B45 | 0E8ABD–0E8B45 | 137 | battle_windows.s, Bubbles movement and pose cycle |
 | $1D:8B46–8BDB | 0E8B46–0E8BDB | 150 | hand.s, deal Yajirobe’s card and check initiative |
 | $1D:8BDC–8BFB | 0E8BDC–0E8BFB | 32 | Yajirobe’s temporary battle record |
 | $1D:8BFC–8C32 | 0E8BFC–0E8C32 | 55 | ginyu.s, restore both fighter records and schools |
@@ -1201,7 +1201,7 @@ The builder rejects any other gap.
 | $1D:92B2–934D | 0E92B2–0E934D | 156 | Graphics sheet selection by effect ID |
 | $1D:934E–950D | 0E934E–0E950D | 448 | Two support card weights and IDs per encounter group |
 | $1D:950E–9521 | 0E950E–0E9521 | 20 | Gohan headbutt record after twelve bytes shared with card drops |
-| $1D:9522–9531 | 0E9522–0E9531 | 16 | Initial extra actor position and pose for sheet 28 |
+| $1D:9522–9531 | 0E9522–0E9531 | 16 | Initial position and pose for Bubbles |
 | $1D:9532–9567 | 0E9532–0E9567 | 54 | Indoor map choices and landscape remap (final entry overlaps the first attack pattern) |
 | $1D:9568–95A7 | 0E9568–0E95A7 | 64 | Attack patterns by level and rank |
 | $1D:95A8–95A8 | 0E95A8–0E95A8 | 1 | Byte preceding the basic action list |
@@ -1277,7 +1277,7 @@ The builder rejects any other gap.
 | $1E:BF30–C0C5 | 0F3F30–0F40C5 | 406 | Six training motions with paired finishes, generated from training_motion.c |
 | $1E:C0C6–CB05 | 0F40C6–0F4B05 | 2,624 | Battle effect maps $51–64 and their map pointers |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
-| $1E:CCAA–CCAD | 0F4CAA–0F4CAD | 4 | Extra battle actor palette pointer and sheet index |
+| $1E:CCAA–CCAD | 0F4CAA–0F4CAD | 4 | Bubbles palette pointer and sheet index |
 | $1E:CD6E–CD8D | 0F4D6E–0F4D8D | 32 | Spare sprite palette |
 | $1E:FF68–FFFF | 0F7F68–0F7FFF | 152 | $FF padding |
 | $1F:F25A–F29B | 0FF25A–0FF29B | 66 | art.c, two standalone sprite tiles |
@@ -1285,7 +1285,7 @@ The builder rejects any other gap.
 | $1F:FF1C–FFFF | 0FFF1C–0FFFFF | 228 | $FF padding |
 | Multiple banks | offset_addresses.inc | 1,640 | 820 layout links including directory boundaries |
 | Multiple banks | offset_addresses.inc | 31,631 | 636 lists of relative tile positions and one empty list |
-| Multiple banks | sprite_addresses.inc | 1,888 | 59 fighter palettes |
+| Multiple banks | sprite_addresses.inc | 1,888 | 59 fighter palettes, with Bubbles listed separately |
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 

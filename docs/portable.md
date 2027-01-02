@@ -1582,7 +1582,7 @@ no matching upload. The renderer never interprets directory bytes as tiles.
 A drawing contains up to four runs. Each run numbers tiles from zero
 or names them explicitly. The game writes each run backwards. Command
 $81 mirrors tiles, $84 restores their normal orientation and $83 selects
-attributes per tile. The four drawings on sheet 28 include changes of
+attributes per tile. The four Bubbles layouts on sheet 28 include changes of
 orientation within a single drawing. At $14:9F5A, Frieza’s fourth form
 uses one tile in all four orientations for slot 30. At $14:9942, his
 third-form close-up places 37 uploaded tiles at 78 positions.
@@ -2685,6 +2685,9 @@ diagonal jump lasting 286 frames. Both use the same 5/5 card, deal
 nine damage and take five. The return strike takes 363 frames,
 including the blank screen while the hill loads. Bubbles pauses
 during sprite transfers and hops twice near the edge of the lawn.
+The two tile blocks on sheet 28 share fourteen body tiles. Each has a
+different pair of tail tiles. Bubbles uses sprite entry 105, just
+past the enemy roster, with the palette at $0D:81A0.
 
 The tests compare every pixel for 746 frames after the first card
 slide and 736 after the delayed slide. Both include 87 frames of

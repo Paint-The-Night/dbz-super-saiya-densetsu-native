@@ -168,7 +168,7 @@ static void test_fighter_poses(void) {
     CHECK(piece.tile == 0 && piece.flips == i);
   }
   for(unsigned slot = 0; slot < 4; slot++) {
-    const PoseLayout *parts = fighter_pose_layout(SHEET_28,slot);
+    const PoseLayout *parts = fighter_pose_layout(SHEET_BUBBLES,slot);
     CHECK(pose_fits(parts,16));
     CHECK(pose_piece(parts,parts->count-3).flips == (slot ? POSE_FLIP_X : 0));
     CHECK(!pose_piece(parts,parts->count-2).flips);

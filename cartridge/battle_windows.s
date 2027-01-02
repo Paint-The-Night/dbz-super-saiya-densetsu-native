@@ -441,7 +441,7 @@ unpack:
 .assert * = $1d85f1, error, "Battle windows size"
 .endscope
 
-; The extra actor in slot $1480 moves between both combatants while
+; Bubbles in slot $1480 moves between both combatants while
 ; alternating its two poses. Near the turn boundary it pauses.
 .segment "GUEST_MOTION"
 .org $1d8abd

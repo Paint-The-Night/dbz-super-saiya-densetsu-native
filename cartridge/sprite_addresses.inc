@@ -58,6 +58,7 @@ static const unsigned palette_address[COLOR_SET_COUNT] = {
   [COLORS_RECOOME] = 0x1f8040,
   [COLORS_AASU] = 0x1f8060,
   [COLORS_SOFUTO] = 0x1f8080,
+  [COLORS_BUBBLES] = 0x0d81a0,
   [COLORS_BURTER] = 0x1f80a0,
 };
 
@@ -1020,8 +1021,8 @@ static const unsigned tile_address[TILE_BLOCK_COUNT] = {
   [PART_FRIEZA4_29] = 0x0ded7f,
   [PART_FRIEZA4_30] = 0x0df1d4,
   [PART_FRIEZA4_31] = 0x0df1ee,
-  [PART_AUX_0] = 0x1f90c2,
-  [PART_AUX_1] = 0x1f91c3,
+  [PART_BUBBLES_0] = 0x1f90c2,
+  [PART_BUBBLES_1] = 0x1f91c3,
   [PART_DENDE_0] = 0x1f92bf,
   [PART_YAJIROBE_0] = 0x1f934a,
   [PART_YAJIROBE_1] = 0x1f94f8,
@@ -1548,7 +1549,7 @@ static const unsigned sheet_address[SHEET_COUNT] = {
   [SHEET_FRIEZA2] = 0x1c8a9e,
   [SHEET_FRIEZA3] = 0x1c8af2,
   [SHEET_FRIEZA4] = 0x1c8b46,
-  [SHEET_28] = 0x1c8ba6,
+  [SHEET_BUBBLES] = 0x1c8ba6,
   [SHEET_DENDE] = 0x1c8bb2,
   [SHEET_YAJIROBE] = 0x1c8bb5,
 };
@@ -1582,7 +1583,7 @@ static const unsigned layout_address[SHEET_COUNT] = {
   [SHEET_FRIEZA2] = 0x148c53,
   [SHEET_FRIEZA3] = 0x149278,
   [SHEET_FRIEZA4] = 0x1499eb,
-  [SHEET_28] = 0x15d336,
+  [SHEET_BUBBLES] = 0x15d336,
   [SHEET_YAJIROBE] = 0x15d3f0,
   [SHEET_DENDE] = 0x15d483,
 };
