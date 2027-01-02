@@ -758,7 +758,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:8000–8023 | 0F0000–0F0023 | 36 | melee.c, attacker pointers for actions 0–17 |
 | $1E:8024–8025 | 0F0024–0F0025 | 2 | melee.c, action $12 shares its rush with $6E |
 | $1E:8026–8029 | 0F0026–0F0029 | 4 | melee.c, attacker pointers for actions 19–20 |
-| $1E:8034–803B | 0F0034–0F003B | 8 | battle_scenes.c, attacker pointers for actions $1A–1D |
+| $1E:802A–803D | 0F002A–0F003D | 20 | battle_scenes.c, attacker pointers for actions $15–1E |
 | $1E:803E–805D | 0F003E–0F005D | 32 | techniques.c, attacker pointers for actions $1F–2E |
 | $1E:8070–8071 | 0F0070–0F0071 | 2 | techniques.c, attacker pointer for action $38 |
 | $1E:807E–807F | 0F007E–0F007F | 2 | battle_scenes.c, Dodoria’s shared cast for action $3F |
@@ -775,7 +775,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:80FA–811D | 0F00FA–0F011D | 36 | melee.c, defender pointers for actions 0–17 |
 | $1E:811E–811F | 0F011E–0F011F | 2 | melee.c, defender pointer for action $12 |
 | $1E:8120–8123 | 0F0120–0F0123 | 4 | melee.c, defender pointers for actions 19–20 |
-| $1E:812E–8135 | 0F012E–0F0135 | 8 | battle_scenes.c, defender pointers for actions $1A–1D |
+| $1E:8124–8137 | 0F0124–0F0137 | 20 | battle_scenes.c, defender pointers for actions $15–1E |
 | $1E:8138–8157 | 0F0138–0F0157 | 32 | techniques.c, defender pointers for actions $1F–2E |
 | $1E:815A–815B | 0F015A–0F015B | 2 | techniques.c, defender pointer for action $30 |
 | $1E:815E–815F | 0F015E–0F015F | 2 | techniques.c, defender pointer for action $32 |
@@ -809,6 +809,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:8C7C–8CBD | 0F0C7C–0F0CBD | 66 | melee.c, two windups that join the rush at $8CCE |
 | $1E:8CBE–8D25 | 0F0CBE–0F0D25 | 104 | melee.c, rush shared by $12 and $6E |
 | $1E:8D26–8DF7 | 0F0D26–0F0DF7 | 210 | melee.c, shared rush reactions for actions $12, $40 and $47 |
+| $1E:8DF8–8F31 | 0F0DF8–0F0F31 | 314 | battle_scenes.c, actions $15–19 and $1E including the paired recoil, jumps and Great Ape exit |
 | $1E:8F32–8FDD | 0F0F32–0F0FDD | 172 | melee.c, Great Ape punch and target reactions |
 | $1E:8FDE–9068 | 0F0FDE–0F1068 | 139 | melee.c, Great Ape defending against a rush |
 | $1E:9069–9132 | 0F1069–0F1132 | 202 | melee.c, two Great Apes fighting |

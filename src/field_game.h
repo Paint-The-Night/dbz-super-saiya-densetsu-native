@@ -411,6 +411,7 @@ void step_opening(FieldGame *game, FieldControls controls);
 enum { FOLLOW_UP_FRAMES = 86, BEAM_TO_CLOSE_UP = 16 };
 bool render_beam_follow_up(FieldScreen screen, Flyer id, unsigned remaining);
 bool render_impact(FieldScreen screen, ImpactScene scene, unsigned tick);
+bool render_rush_close_up(FieldScreen screen, unsigned fighter, unsigned tick);
 bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick);
 bool paint_planet_approach(FieldScreen screen, unsigned tick);
 bool render_opening(const FieldGame *game, FieldScreen screen);

@@ -207,6 +207,13 @@ SoundCue melee_sound(const MeleeScene *scene, unsigned tick) {
   unsigned finish;
   SoundCue last;
   switch(move) {
+    case GINYU_RUSH: {
+      bool burter = scene->enemy == F_BURTER;
+      if(tick == 187u+10*burter) return CUE_RUSH;
+      if(!scene->grade && tick == 274u+12*burter) return CUE_DODGE;
+      if(tick == (scene->grade == 1 ? 311u+13*burter : 300u+12*burter)) return CUE_END_RUSH;
+      return CUE_SILENT;
+    }
     case AIR_CHARGE: case BODY_CHARGE: case GUARDED_CHARGE: case CHARGE_DODGE:
       if(tick == 4) return CUE_DODGE;
       if(tick == 92) return CUE_RUSH;
@@ -391,7 +398,10 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking, bool
   unsigned sheet = fighter_sprites[fighter].sheet;
   SpriteTile tiles[MAX_POSE_TILES];
   bool needed[SHEET_SLOTS] = {[5]=true};
-  if(ape_rush(move)) {
+  if(move == GINYU_RUSH) {
+    needed[0] = true;
+    if(striking) needed[2] = needed[23] = true;
+  } else if(ape_rush(move)) {
     needed[5] = false;
     needed[0] = needed[2] = true;
   } else if(melee_involves_ape(move)) {
@@ -444,7 +454,7 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 }
 
 bool melee_has_landing(MeleeMove move) {
-  return !melee_involves_ape(move) && move != DROP_COMBO && move != LAUNCH_COMBO && !melee_is_dodge(move) && !melee_is_guard(move) && move != RECOVERING_FALL && move != SHORT_FALL &&
+  return move != GINYU_RUSH && !melee_involves_ape(move) && move != DROP_COMBO && move != LAUNCH_COMBO && !melee_is_dodge(move) && !melee_is_guard(move) && move != RECOVERING_FALL && move != SHORT_FALL &&
          move != FLYING_KICK && move != RISING_KICK && move != CLIMBING_STRIKE &&
          move != DESCENDING_COMBO && move != AIR_COMBO && move != AIR_CHASE && move != AIR_CHARGE && move != AIR_DOUBLE_STRIKE;
 }
@@ -527,6 +537,10 @@ enum { SPLASH_RESULT = 294 };
 static unsigned defeat_fast_age(unsigned confirm, unsigned start);
 
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && scene->move == GINYU_RUSH) {
+    unsigned frames = !scene->grade ? 339 : scene->grade == 1 ? 323 : scene->grade == 2 ? 331 : 349;
+    return frames+(scene->enemy == F_BURTER ? 13 : 0);
+  }
   if(scene && ape_rush(scene->move)) {
     if(scene->move == APE_RUSH_DODGE) return 241+2*scene->enemyAttacks;
     if(scene->grade < 2) return 149+scene->enemyAttacks;
@@ -612,6 +626,11 @@ bool can_draw_melee(const MeleeScene *scene) {
      !battle_card_tiles(card,scene->heroCard) || !battle_card_tiles(card,scene->enemyCard)) return false;
   unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
+  if(scene->move == GINYU_RUSH)
+    return scene->enemyAttacks && (actor == F_GULDO || actor == F_BURTER) &&
+           scene->grade <= 4 && !great_ape_form(target) &&
+           supports_poses(actor,scene->move,true,false,false) &&
+           supports_poses(target,scene->move,false,!scene->grade,false);
   if(ape_rush(scene->move))
     return scene->grade <= 4 && !great_ape_form(actor) && great_ape_form(target) &&
            supports_poses(actor,scene->move,true,false,false);
@@ -1897,6 +1916,7 @@ static bool guarded_launch(uint8_t screen[][256][3], const ChaseTiles *tiles, co
   return tick != 326 || status_portraits(screen,scene);
 }
 
+static bool draw_ginyu_rush(uint8_t screen[][256][3], const MeleeScene *scene, int tick);
 static bool draw_ape_rush(uint8_t screen[][256][3], const MeleeScene *scene, int tick);
 static bool draw_ape_duel(uint8_t screen[][256][3], const MeleeScene *scene, int tick);
 static bool draw_ape_punch(uint8_t screen[][256][3], const MeleeScene *scene, int tick);
@@ -1905,6 +1925,8 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
   if(!scene || (unsigned)scene->move >= MELEE_MOVES || !tiles || !font || !screen ||
      tick >= melee_duration(scene)) return false;
+  if(scene->move == GINYU_RUSH)
+    return draw_ginyu_rush(screen,scene,tick) && status_panel(screen,font,scene);
   if(ape_rush(scene->move))
     return draw_ape_rush(screen,scene,tick) && status_panel(screen,font,scene);
   if(ape_duel(scene->move))
@@ -4341,6 +4363,116 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
   }
   return !scene->barrage && tick < (scene->shockwave ? 1u : 2u) ? draw_attack_panel(screen,font,panel,UINT32_MAX,false) :
                     status_panel(screen,font,scene);
+}
+
+/* $1E:8C7C and $8C9B join the flying attack at $8CCE. The first pass
+ * crosses the screen. On the second, the camera follows the defender. */
+static bool ginyu_defender(uint8_t screen[][256][3], const MeleeScene *scene, int impact) {
+  bool burter = scene->enemy == F_BURTER;
+  int x = 184;
+  unsigned pose = 0;
+  if(scene->grade == 1 && impact >= 0) {
+    int slide = impact+1-burter;
+    x += slide >= 8 ? 36 : (9*slide+1)/2;
+  } else if(impact >= 1) {
+    int recoil = impact-14-burter;
+    if(recoil < 0) {
+      x += 9*(impact-(impact >= 5));
+      pose = impact < 6 ? 4 : 3;
+    } else if(scene->grade == 2 && recoil >= 16) {
+      x = recoil >= 19 ? 122 : 104+(9*(recoil-15)+1)/2;
+    } else {
+      x = recoil < 17 ? -31+9*recoil : 122;
+      if(recoil >= 18 && recoil < 38 && (recoil-18)%4 < 2) x -= 2;
+      pose = 3;
+    }
+  }
+  if(!paint_pose(screen,scene->hero,pose,x,96,true,false,true,15)) return false;
+  if(scene->grade == 1) {
+    int flash = impact-burter;
+    if(flash >= 0 && flash < 8)
+      contact_flash(screen,scene->hero,true,10,192,96,flash%4 == 1 || flash%4 == 2);
+  } else if(impact >= 1 && impact < 10) {
+    contact_flash(screen,scene->hero,true,10,192,96,impact%5 == 2 || impact%5 == 3);
+  }
+  return true;
+}
+
+static bool draw_ginyu_rush(uint8_t screen[][256][3], const MeleeScene *scene, int tick) {
+  const RushGradient *sky = &rush_gradients[1];
+  unsigned actor = scene->enemy;
+  bool burter = actor == F_BURTER;
+  bool dodge = scene->grade == 0, block = scene->grade == 1;
+  memset(screen[0],0,sizeof screen[0]);
+  if(tick < GINYU_WINDUP) {
+    bool dim = (tick+2)%8 >= 4;
+    if(burter) {
+      if(!vertical_lines(screen,16*(tick+1),dim,true)) return false;
+    } else horizontal_lines(screen,sky,-16*(tick+1),dim,0);
+    return paint_pose(screen,actor,23,128,96,false,false,true,15);
+  }
+  int fly = tick-189-10*burter;
+  if(fly < -1) {
+    horizontal_lines(screen,sky,0,false,0xfa8);
+    return true;
+  }
+  int approach = fly-67-2*burter;
+  int impact = approach-32;
+  int jump = approach-20-(burter && approach >= 20);
+  int scroll = fly < 0 ? 0 : fly;
+  int phase = scroll+(burter ? 0 : 6);
+  if(fly >= 45) {
+    /* The palette keeps cycling when the camera locks on a block.
+     * A hit instead pauses both layers twice before the recoil cut. */
+    int lead = (approach < 0)+(burter && approach < -3);
+    scroll = approach+12+lead+(approach == -24);
+    phase = approach+2*burter+lead;
+    if(block) {
+      if(impact >= -4) scroll = 7;
+      phase -= (burter && impact >= 0)+(impact >= 25+burter);
+    } else if(dodge && approach >= 20) {
+      phase -= burter;
+      scroll -= burter+(jump >= 17);
+    } else {
+      int holds = (impact >= 0)+(impact >= 5)+(burter && impact >= 14);
+      phase -= holds;
+      scroll -= holds;
+      if(impact >= 13) scroll = impact > 29+burter ? 1 : impact-12-(burter && impact >= 14);
+    }
+  }
+  if(dodge && jump >= 18) {
+    if(jump < 23) {
+      horizontal_lines(screen,sky,0,false,sky->streak);
+      return jump >= 22 || paint_pose(screen,actor,2,170,96,false,false,true,15);
+    }
+    int descent = jump-34;
+    if(!vertical_lines(screen,descent < 0 ? 0 : -16*(descent+1),!(phase&4),true)) return false;
+    if(descent < 0) return true;
+    unsigned mask = burter ? 15 : returning_columns(2*descent,false,false);
+    return paint_pose(screen,scene->hero,10,120,116,true,false,true,mask);
+  }
+  horizontal_lines(screen,sky,-16*scroll,(phase&4) != 0,0);
+  bool passing = fly >= 0 && fly < 44;
+  int stop = block ? 26+burter : 14+burter;
+  if(passing || (approach >= 0 && impact < stop)) {
+    int travel = passing ? fly : approach-(dodge && burter && approach >= 20);
+    int x = -64+9*(!passing && travel > 26 ? 26 : travel);
+    if(burter && impact < (block ? 25 : 13)) {
+      int front = x+47;
+      int width = front < 192 ? 176 : (front+8)/16*16;
+      int holds = dodge ? (impact == 6) : (impact >= 0)+(!block && impact >= 5);
+      rush_aura_at(screen,actor,true,travel+1-holds,front,width,64);
+    }
+    if(!paint_pose(screen,actor,2,x,96,false,false,true,15)) return false;
+  } else if(block && impact >= stop) {
+    if(!paint_pose(screen,actor,0,152,96,false,false,true,15)) return false;
+    surprise_mark(screen,80,56);
+  }
+  if(dodge && jump >= 0)
+    return jump >= 9 || paint_pose(screen,scene->hero,11,184,72-9*jump,true,false,true,15);
+  if(fly >= 46+burter && !ginyu_defender(screen,scene,impact)) return false;
+  if(approach >= -1 && approach < 16) surprise_mark(screen,72,56);
+  return true;
 }
 
 bool can_draw_follow_rush(unsigned actor, unsigned target) {

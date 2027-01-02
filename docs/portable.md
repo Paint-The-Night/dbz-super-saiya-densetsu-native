@@ -3995,9 +3995,40 @@ Blocks last 149 or 150 frames, recoveries 190 or 192, heavy hits
 opponent’s type before Auto, then checks the action, rush sound cue
 and skip. The audio waveform has not been compared.
 
-The cartridge builder also emits the two windups for $40 and $47
-and their shared defender script with $12. Those three actions
-still need their own portable playback.
+### Guldo and Burter
+
+Guldo’s technique 33 (action $40) starts at $1E:8C7C. Burter’s
+technique 40 ($47) starts at $1E:8C9B. Both hold pose 23 before
+the 86-frame close-up. Guldo uses horizontal lines and Burter uses
+vertical columns. At $1E:8CCE they join the second part of action
+$12, which also plays as a follow-up through `draw_follow_rush`.
+The defender waits for the attacker’s signal at $1E:8D26.
+
+The field player selects these techniques for single-target enemy
+attacks against normal-sized fighters. The first pass crosses the
+screen at nine pixels per step. On the second pass a block stops
+the camera, a dodge switches to vertical scrolling and a hit cuts
+to the defender flying back into view. Only Burter leaves a blue
+trail. He pauses for one frame as the target jumps.
+
+The map 11 comparison substitutes the attacker before graphics
+load and forces each action against Gohan. It starts on the first
+unobstructed windup frame (883 or 886) and covers 2,736 frames.
+
+| Outcome | Guldo | Burter |
+| --- | ---: | ---: |
+| Block | 323 | 336 |
+| Recovery | 331 | 344 |
+| Heavy hit | 349 | 362 |
+| Dodge | 339 | 352 |
+
+The comparison includes all 240 rows during the close-up and its
+blackouts. Elsewhere it checks the upper 168 rows because the
+interrupted battle owns the status panel. A separate test queues
+each enemy turn with cards and checks the rush cue and skip.
+Great Ape defenders and audio waveforms remain unverified here.
+
+### Great Ape movement
 
 The C motion functions in `melee.c` treat $8100 as a request to enter
 from the edge of the next move. At normal tempo 24, speed 64 moves

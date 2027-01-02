@@ -108,7 +108,7 @@ typedef enum {
   UPWARD_DODGE,
   RISING_KICK_DODGE, LAUNCH_DODGE, DROP_DODGE, FLYING_KICK_DODGE,
   CHASE_DODGE, CHARGE_DODGE, DOUBLE_DODGE, APE_PUNCH, APE_PUNCH_DODGE,
-  APE_RUSH, APE_RUSH_DODGE, APE_DUEL, APE_DUEL_DODGE, MELEE_MOVES
+  APE_RUSH, APE_RUSH_DODGE, APE_DUEL, APE_DUEL_DODGE, GINYU_RUSH, MELEE_MOVES
 } MeleeMove;
 typedef struct {
   unsigned hero, enemy;
@@ -161,6 +161,7 @@ bool place_battle_fighter(FighterStart *out, const MeleeScene *scene, bool enemy
 FighterSprite battle_sprite(unsigned fighter, unsigned action, unsigned pose);
 
 /* MELEE_MOVES means the outcome has no reconstructed animation yet. */
+enum { GINYU_WINDUP = 59 };
 MeleeMove melee_move(unsigned action, bool hit, unsigned grade);
 /* For moves with a paired exchange, before the individual finish. */
 const Combination *melee_opening(MeleeMove move);

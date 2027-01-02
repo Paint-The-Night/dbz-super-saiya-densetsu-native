@@ -12,6 +12,51 @@
 #define REPLY(receive,send) WAIT_SIGNAL,receive,SIGNAL_ACTOR,send
 #define FINISH_PAIR WAIT_PAIR,WAIT_MESSAGE
 
+/* $15–19 and $1E. A lone participant shares its last END_SCENE with the
+ * absent fighter. In $19 the defender owns the entire animation. */
+static const uint8_t shortScenes[] = {
+  /* $15. A Great Ape gets a separate layer in place of pose 23. */
+  FADE_ACTOR,0, LAYERS,0, LOAD(0xf8,4), WAIT_EFFECT, IF_APE,0,10,
+  LAYERS,24, CENTER, HOLD_POSE,100,23, END_SCENE,
+  BACKDROP,0x98,17, SCROLL,4, SCROLL,8, SCROLL,12, SHOW,
+  LOAD_APE,0,3,0, WAIT_APE,0, LAYERS,28, APE_POSE,0,3, HOLD_APE,0,60, END_SCENE,
+
+  /* $16. Pause at center before jumping out of view. */
+  FADE_ACTOR,0, LAYERS,0, LOAD(0xf0,3), LAYERS,20, CAMERA_MODE,40,10,
+  PLACE(128,112), POSE,5, WAIT,60, POSE,11, SOUND,CUE_DODGE,
+  JUMP_UP,96,160, WAIT,30, END_SCENE,
+
+  /* $17. The second fighter signals the first after the long hold. */
+  FADE_ACTOR,0, WAIT_SIGNAL,1, PLACE(128,96), POSE,0, TREMBLE,30, END_SCENE,
+  LAYERS,0, FADE_ACTOR,0, LOAD(0xf8,4), WAIT_EFFECT, LOAD(31,2), LAYERS,26,
+  CENTER, HOLD_POSE,2,37, WAIT,120, SIGNAL_ACTOR,1, LAYERS,24, SET_X,WORD(140),
+  TURN_ACTOR,64, POSE,0, TREMBLE,30, END_SCENE,
+
+  /* $18. Two passes. The defender and guest recoil together. */
+  LAYERS,0, LOAD(0xf1,3), LAYERS,20, CAMERA_MODE,35,16, PLACE(-32,96),
+  POSE,9, PAN_IN,64,160, PAN_IN,64,192, SYNC(1,0), WAIT_SIGNAL,2,
+  PLACE(-32,96), POSE,9, PAN_IN,64,128, POSE,6, PAN_IN,64,16, SIGNAL_ACTOR,3, END_SCENE,
+  HIDE,0, REPLY(1,0), PLACE(288,96), POSE,0, PREPARE_TARGET, APPROACH_TARGET,64,144,
+  WAIT,30, SYNC(2,3), SPARK,7, POSE,4, GUEST_POSE,4, BY_GRADE,5,5,15,15,
+  RETREAT_TARGET,96,48, POSE,0, GUEST_POSE,0, WAIT,30, END_SCENE,
+  RETREAT_TARGET,96,16, POSE,3, GUEST_POSE,3, RETREAT_TARGET,96,144,
+  HIDE,1, SET_X,WORD(-32), RETREAT_TARGET,96,160, WAIT,30, END_SCENE,
+
+  /* $19. The message controls the start of the jump. */
+  PLACE(176,112), POSE,0, WAIT_MESSAGE, SET_Y,WORD(96), POSE,11,
+  JUMP_UP,96,160, WAIT,30, END_SCENE,
+
+  /* $1E. The attacker finishes immediately. For normal targets
+   * $05:D4F2 skips the fade when bit 6 of the target flags is set. */
+  END_SCENE,
+  IF_APE,1,8, IF_TARGET_FLAG_40,4, FADE_ACTOR,0x8f, END_SCENE,
+  LAYERS,20, PLACE_APE,0,0,WORD(0), LOAD(0xf3,4), CAMERA_MODE,4,10,
+  BACKDROP,65,2, SCROLL,4, LAYERS,28, WAIT,30, SOUND,CUE_APE_ROAR,
+  LOAD_EFFECT,65,2, SHOW, LAYERS,30, WAIT,60, DISPLAY_REGISTER,3,0x6a,
+  APE_POSE,0,4, EXIT_APE,0,0, CLEAR_EFFECT, STOP_SOUND, CAMERA_MODE,0, END_SCENE
+};
+_Static_assert(sizeof shortScenes == 0x8f32-0x8df8, "short battle scene boundary");
+
 /* Dodoria casts this attack in two story scenes. Only the first
  * includes the attack announcement. Action $3F uses the regular projectile target. */
 static const uint8_t dodoria[] = {
@@ -166,8 +211,14 @@ _Static_assert(sizeof laterScenes == 0xbeb8-0xbcf2, "Ki exercise boundary");
 void pack_scripted_battles(Section out[BATTLE_SCENE_SECTIONS]) {
   /* The two directory tables have 125 entries each. Several defenders
    * point directly at the attacker's final END_SCENE. */
-  static const uint8_t earlyCast[] = {WORD(0xb990),WORD(0xb9d7),WORD(0xbcf2),WORD(0xbd35)};
-  static const uint8_t earlyTarget[] = {WORD(0xb9bc),WORD(0xb9e4),WORD(0xbd21),WORD(0xbd48)};
+  static const uint8_t earlyCast[] = {
+    WORD(0x8df8),WORD(0x8e24),WORD(0x8e44),WORD(0x8e75),WORD(0x8ef8),
+    WORD(0xb990),WORD(0xb9d7),WORD(0xbcf2),WORD(0xbd35),WORD(0x8ef9)
+  };
+  static const uint8_t earlyTarget[] = {
+    WORD(0x8e23),WORD(0x8e43),WORD(0x8e52),WORD(0x8ea5),WORD(0x8ee6),
+    WORD(0xb9bc),WORD(0xb9e4),WORD(0xbd21),WORD(0xbd48),WORD(0x8efa)
+  };
   static const uint8_t cast[] = {
     WORD(0xabe6),WORD(0xabe6),WORD(0xba06),WORD(0xba2b),
     WORD(0xbae3),WORD(0xbb36),WORD(0xbb81),WORD(0xbb90)
@@ -178,8 +229,8 @@ void pack_scripted_battles(Section out[BATTLE_SCENE_SECTIONS]) {
   };
   static const uint8_t lateCast[] = {WORD(0xbd49),WORD(0xbe0f),WORD(0xb875),WORD(0xbe9b)};
   static const uint8_t lateTarget[] = {WORD(0xbdb7),WORD(0xbe9a),WORD(0xb8c8),WORD(0xbeb7)};
-  out[0] = (Section){0xf0034,sizeof earlyCast,earlyCast};
-  out[1] = (Section){0xf012e,sizeof earlyTarget,earlyTarget};
+  out[0] = (Section){0xf002a,sizeof earlyCast,earlyCast};
+  out[1] = (Section){0xf0124,sizeof earlyTarget,earlyTarget};
   out[2] = (Section){0xf007e,2,cast}; /* $3F also uses Dodoria's cast. */
   out[3] = (Section){0xf00c0,sizeof cast,cast};
   out[4] = (Section){0xf01ba,sizeof target,target};
@@ -188,4 +239,5 @@ void pack_scripted_battles(Section out[BATTLE_SCENE_SECTIONS]) {
   out[7] = (Section){0xf2be6,sizeof dodoria,dodoria};
   out[8] = (Section){0xf3875,sizeof scenes,scenes};
   out[9] = (Section){0xf3cf2,sizeof laterScenes,laterScenes};
+  out[10] = (Section){0xf0df8,sizeof shortScenes,shortScenes};
 }

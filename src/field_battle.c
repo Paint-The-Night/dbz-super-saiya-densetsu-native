@@ -306,6 +306,20 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
     b->landingStage = landing_stage(view,map->layout[y*map->width+x]);
     if(b->landingStage >= KAI_HOUSE_STAGE || !load_chase_tiles(&game->pursuit.tiles) ||
        !load_landing_tiles(&b->landing)) return;
+    if(!panel->ally && ((panel->actor == F_GULDO && b->last.move.id == 33) ||
+                        (panel->actor == F_BURTER && b->last.move.id == 40))) {
+      unsigned player = b->last.target, opponent = b->last.actor.slot;
+      unsigned grade = b->last.damage.grade;
+      b->melee = (MeleeScene){
+        .move=GINYU_RUSH, .enemyAttacks=true, .stage=b->landingStage,
+        .hero=panel->target, .enemy=panel->actor,
+        .heroCard=b->last.accuracy.target.card, .enemyCard=b->last.accuracy.attacker.card,
+        .hp=health->allies[player], .ki=health->ki[player], .power=health->power[player],
+        .enemyHp=health->opponents[opponent], .enemyMaxHp=b->encounter.enemies.slots[opponent].maxHp,
+        .grade=!b->last.score ? 0 : grade ? grade : 1
+      };
+      if(can_draw_melee(&b->melee)) b->meleeFrames = melee_duration(&b->melee);
+    }
     bool shockwave = b->last.move.id == 1;
     bool flare = b->last.move.id == 4;
     bool barrage = b->last.move.id == 3;

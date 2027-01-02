@@ -214,8 +214,15 @@ leaving their portrait by the message box. On a follow-up, the attacker can fly 
 rush back through red, blue, violet or green speed lines. Goku gets
 a close-up first. Kaiwareman goes straight into the rush. The message
 box shows the damage if the defender survives. A defeated fighter
-flashes and disappears as the knockout message appears. These
-sequences contain bright flashes. X skips the animations and Z advances
+flashes and disappears as the knockout message appears.
+
+Guldo and Burter also have their own rush techniques against
+normal-sized fighters. After a close-up they fly by, then come back
+for a second pass. Watch for the blue trail behind Burter. A block
+stops the attacker short. On a dodge the camera turns upward to
+follow the defender.
+
+These sequences contain bright flashes. X skips the animations and Z advances
 the turn. During a group kick, follow-up rush or counterattack, tap Z
 to speed up a message as it prints. Rushes and counters let you speed up
 the announcement and damage separately. A second tap during the same message advances
@@ -933,8 +940,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**876,926 bytes come from source**, including 42,528 bytes of bank fill.
-The build copies 171,650 bytes from
+**877,264 bytes come from source**, including 42,528 bytes of bank fill.
+The build copies 171,312 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

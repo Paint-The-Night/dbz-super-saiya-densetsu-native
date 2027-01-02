@@ -4877,6 +4877,73 @@ static void test_launch_menu(void) {
   CHECK(step_field_game(&game,back) && b->phase == ENTER_COMMANDS);
 }
 
+static void test_ginyu_rush(void) {
+  /* Forced actions $40 and $47 against Gohan on map 11. Include every
+   * row during the full-screen cut, otherwise omit the old status bar. */
+  static const struct { unsigned enemy, grade, frames; const char *digest; } captures[] = {
+    {F_GULDO,1,323,"9c247ee9e23207ef3528b6393d491e6731f55a4d80962210e9e899125378f207"},
+    {F_GULDO,2,331,"fb76a296ffd955e8b8bd917b03c2efb0d671544887520c485224450067ca31c4"},
+    {F_GULDO,3,349,"581627dfb161de0b0fe36982ed23513219dfa80b5eafab7e64a08a7779e921e7"},
+    {F_GULDO,0,339,"dc5fc9d7f3629bdbe37264afcb9f2b8155a41241163a1e6c2d5f10856af51b76"},
+    {F_BURTER,1,336,"4d656336f256398a02384d252a79bed305ed31ed3675abb422efb812732a6496"},
+    {F_BURTER,2,344,"826db3cc8b00499875e7749c7bbd4bbd76b1a7c41e8428f369aa9b9c8fab0776"},
+    {F_BURTER,3,362,"4ec776ba8de1c0aa3309036efefb021131f8ddb78e93e549d30c415f7fe0573e"},
+    {F_BURTER,0,352,"e43ae9cf6d3ec1e9220b9fcd2d35cbd1d23c3c64882daaacdc5485f236710792"},
+  };
+  static FieldGame game;
+  static FieldScreen screen;
+  CHECK(start_field_game(&game));
+  game.battle.encounter.phase = TAKING_TURNS;
+  for(unsigned i = 0; i < sizeof captures/sizeof captures[0]; i++) {
+    MeleeScene scene = {
+      .move=GINYU_RUSH, .enemyAttacks=true, .grade=captures[i].grade,
+      .hero=F_GOHAN, .enemy=captures[i].enemy,
+      .heroCard={3,5,2}, .enemyCard={7,6,4}, .hp=170, .ki=52, .power=9000,
+      .enemyHp=200, .enemyMaxHp=400
+    };
+    CHECK(can_draw_melee(&scene) && !melee_has_landing(scene.move));
+    CHECK(melee_duration(&scene) == captures[i].frames);
+    game.battle.melee = scene;
+    uint8_t hashes[362*64+1];
+    for(unsigned tick = 0; tick < captures[i].frames; tick++) {
+      game.battle.meleeFrames = captures[i].frames-tick;
+      CHECK(render_field_game(&game,screen));
+      bool full = tick >= 59 && tick < (scene.enemy == F_GULDO ? 181u : 184u);
+      dbz_sha256(&screen[0][0][0],(full ? 240 : 168)*sizeof screen[0],(char *)hashes+64*tick);
+    }
+    char digest[65];
+    dbz_sha256(hashes,64*captures[i].frames,digest);
+    CHECK(!strcmp(digest,captures[i].digest));
+  }
+  for(unsigned burter = 0; burter <= 1; burter++) {
+    CHECK(start_field_game(&game));
+    CHECK(start_field_battle(&game,0));
+    Encounter *b = &game.battle.encounter;
+    b->phase = TAKING_TURNS;
+    b->orders.ready = true;
+    b->pendingActor = (Turn){ENEMY_TURN,0};
+    b->enemies.slots[0].type = burter ? F_BURTER : F_GULDO;
+    b->round.allies[0].card = (BattleCard){3,5,2};
+    b->enemies.slots[0].card = (BattleCard){7,6,4};
+    b->activeMove = burter ? (ResolvedMove){40,16,30} : (ResolvedMove){33,255,12};
+    b->targets.count = 1;
+    b->targets.slots[0] = 0;
+    b->round.allies[0].state = READY_TO_ACT;
+    b->round.enemies[0].state = READY_TO_ACT;
+    b->orders.enemySpent[0] = 7;
+    FieldControls next = {.direction=FACE_NONE};
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+    CHECK(game.battle.meleeFrames && game.battle.melee.move == GINYU_RUSH);
+    CHECK(game.battle.melee.enemy == b->enemies.slots[0].type);
+    while(game.battle.introFrames) CHECK(step_field_game(&game,next));
+    CHECK(render_field_game(&game,screen));
+    for(unsigned i = 0; i < 187+10*burter; i++) CHECK(step_field_game(&game,next));
+    CHECK(game.soundCue == CUE_RUSH && render_field_game(&game,screen));
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.leave=true}));
+    CHECK(!game.battle.meleeFrames && game.soundCue == CUE_STOP);
+  }
+}
+
 static void test_ape_punch(void) {
   /* Rev 1 actions $6D–6F forced in the map 11 replay. The lower panel
    * belongs to the interrupted battle, so compare just the action. */
@@ -8442,6 +8509,7 @@ int main(void) {
   test_porunga_menu();
   test_shenron_menu();
   test_launch_menu();
+  test_ginyu_rush();
   test_ape_punch();
   test_tail_menu();
   test_vegeta_card_menu();

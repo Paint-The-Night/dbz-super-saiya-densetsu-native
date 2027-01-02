@@ -547,6 +547,14 @@ static bool follow_up_view(FieldScreen screen, Flyer id, unsigned tick, unsigned
   return true;
 }
 
+bool render_rush_close_up(FieldScreen screen, unsigned fighter, unsigned tick) {
+  unsigned start = GINYU_WINDUP+(fighter == F_BURTER ? 17 : 14);
+  if(tick >= start && tick < start+FOLLOW_UP_FRAMES)
+    return follow_up_view(screen,battle_flyer(fighter),tick-start,1);
+  memset(screen,0,sizeof(FieldScreen));
+  return true;
+}
+
 bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick) {
   return follow_up_view(screen,id,tick,8);
 }

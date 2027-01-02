@@ -289,9 +289,12 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   if(b->beamFlightFrames)
     return draw_beam_flight(screen,&game->font,&b->melee,b->attackPanel,
                             beam_flight_duration(&b->melee)-b->beamFlightFrames);
-  if(b->meleeFrames)
-    return draw_melee(screen,&game->pursuit.tiles,&b->landing,&game->font,&b->melee,
-                      melee_duration(&b->melee)-b->meleeFrames);
+  if(b->meleeFrames) {
+    unsigned tick = melee_duration(&b->melee)-b->meleeFrames;
+    if(b->melee.move == GINYU_RUSH && tick >= GINYU_WINDUP && tick < 181u+3*(b->melee.enemy == F_BURTER))
+      return render_rush_close_up(screen,b->melee.enemy,tick);
+    return draw_melee(screen,&game->pursuit.tiles,&b->landing,&game->font,&b->melee,tick);
+  }
   if(b->sceneLoadFrames) {
     memset(screen,0,sizeof(FieldScreen));
     return true;
