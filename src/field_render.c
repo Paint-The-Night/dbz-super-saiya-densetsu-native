@@ -1464,6 +1464,28 @@ static bool paint_ship_dialogue(const FieldGame *game, FieldScreen screen, World
   return true;
 }
 
+static void piccolo_departure(ActorFrame *frame, unsigned age) {
+  /* Gohan shifts his stance every sixteen frames. Piccolo's cape
+   * changes pose at twice that rate while he hovers and flies east. */
+  bool alternate = !((age/16)&1);
+  if(!age) {
+    draw_pose(frame,actor_shape(PLAYER_2_08),120,124,0,false,240,true);
+  } else if(age < 104) {
+    bool rise = age < 26, fly = age >= 59, pulse = age&1;
+    bool bob = (age/8)&1;
+    int x = 120+(fly ? 4*(int)(age-58) : 0);
+    int y = rise ? 124-(int)age : 100+bob;
+    unsigned pose = rise ? PLAYER_2_16 : fly ? (bob ? PLAYER_2_24 : PLAYER_2_23)
+                                             : (bob ? PLAYER_2_17 : PLAYER_2_16);
+    draw_pose(frame,actor_shape(pose),x,y,0,false,240,true);
+    if(!rise && pulse)
+      draw_pose(frame,actor_shape(fly ? PLAYER_0_01 : PLAYER_0_02),x,y,0,false,240,true);
+    if(!fly || pulse)
+      draw_pose(frame,actor_shape(PLAYER_0_00),x,136,0,false,240,true);
+  }
+  draw_pose(frame,actor_shape(alternate ? WALKER_50_1 : WALKER_50_0),136,128,0,true,240,false);
+}
+
 static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   unsigned script = game->talk.cursor.script;
   memset(screen, 0, sizeof(FieldScreen));
@@ -1643,6 +1665,12 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
                        FIELD_WIDTH, &screen[y][0][0]);
+    if(script == 74 && !game->talk.visible) {
+      piccolo_departure(&frame,game->chapter.playback.pageAge);
+      memset(screen[0],0,sizeof screen[0]);
+      paint_field_sprites(screen+1,FIELD_HEIGHT-1,&game->sprites,&frame);
+      return true;
+    }
     if(script == 71 || script == 74)
       draw_pose(&frame, actor_shape(PLAYER_2_08), clearing ? 120 : 96, 124, 0, false, FIELD_HEIGHT, true);
     if(script == 72)

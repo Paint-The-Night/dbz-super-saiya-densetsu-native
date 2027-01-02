@@ -589,6 +589,7 @@ static bool advance_chapter(FieldGame *game) {
       memcpy(game->background.colors[4],outdoor_colors[0][2],sizeof game->background.colors[4]);
       memcpy(game->background.colors[4]+12,arrivalSoil,sizeof arrivalSoil);
     }
+    if(script == 74) game->chapter.playback = (ChapterPlayback){0};
     if(scene == 2) game->chapter.playback = (ChapterPlayback){.printStart=POD_OPENING};
     if(scene == 20) game->chapter.playback = (ChapterPlayback){.printStart=SNAKE_OPENING,.flightX=320};
     if(scene == 18) {
@@ -4459,6 +4460,11 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       advance_wait(&game->battle.rng);
       return show_page(game);
     }
+    return true;
+  }
+  if(game->chapter.active && game->talk.cursor.script == 74 && !game->talk.visible) {
+    if(++game->chapter.playback.pageAge >= PICCOLO_DEPARTURE) return advance_chapter(game);
+    advance_wait(&game->battle.rng);
     return true;
   }
   if(game->chapter.active && !game->chapter.narrating && !game->talk.cursor.script &&

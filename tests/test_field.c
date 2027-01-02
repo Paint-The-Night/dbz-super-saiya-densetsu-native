@@ -3536,11 +3536,13 @@ static void test_raditz_routes(void) {
     }
     CHECK(fight->phase == VICTORY && step_field_game(&game, confirm));
     static const unsigned scripts[] = {112,71,72,73,113,87,114,74,75,115,0,0,0,0,116};
-    unsigned seen = 0;
-    for(unsigned i = 0; i < 800 && game.event.active; i++) {
+    unsigned seen = 0, departure = 0, lookout = 0;
+    for(unsigned i = 0; i < 800+PICCOLO_DEPARTURE && game.event.active; i++) {
       bool reading = game.talk.visible;
       bool departing = !reading && game.talk.cursor.script == 87;
       CHECK(step_field_game(&game, reading || departing ? confirm : wait) && render_field_game(&game, screen));
+      if(game.chapter.active && game.talk.cursor.script == 74 && !game.talk.visible) departure++;
+      if(game.chapter.active && game.chapter.index == 3 && !game.chapter.narrating) lookout++;
       if(!reading && game.talk.visible) {
         CHECK(seen < sizeof scripts / sizeof *scripts && game.talk.cursor.script == scripts[seen]);
         if(scripts[seen] == 87) {
@@ -3552,6 +3554,7 @@ static void test_raditz_routes(void) {
       }
     }
     CHECK(seen == sizeof scripts / sizeof *scripts && !game.event.active && !game.chapter.active);
+    CHECK(departure == PICCOLO_DEPARTURE && lookout == 588);
     CHECK(game.objects.map == 3 && game.field.player.position.x == 128 && game.field.player.position.y == 56);
     CHECK(game.look.playerKind == 1 && battle->party.heroes[0].type == F_GOHAN);
     CHECK(battle->party.heroes[0].level == 5 && !battle->party.heroes[1].active);
