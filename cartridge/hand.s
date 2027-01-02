@@ -5427,3 +5427,169 @@ confirm:
     jsl $0485b6
 @done:
     rtl
+
+; $00:89AC queues the script in Y for the dialogue interpreter.
+.segment "CLEAR_MENU"
+.org $0089ac
+.a8
+.i16
+.scope HeroGrowth
+queueMessage:
+    sty $072c
+    lda #$80
+    sta $071b
+    stz $072a
+    rtl
+
+; BP gains are 24-bit. Keep carry across the accumulator width change.
+.macro addLevelPower
+    rep #$20
+    lda [$00],y
+    clc
+    adc $0b07,x
+    sta $0b07,x
+    iny
+    iny
+    sep #$20
+    lda [$00],y
+    adc $0b09,x
+    sta $0b09,x
+    iny
+.endmacro
+applyLevel:
+    jsl lookupLevel
+    addLevelPower
+    rep #$20
+    lda [$00],y
+    sta $0b0f,x
+    iny
+    iny
+    sep #$20
+    lda [$00],y
+    sta $0b11,x
+    iny
+limits:
+    rep #$20
+    lda [$00],y
+    sta $0b0a,x
+    iny
+    iny
+    lda [$00],y
+    clc
+    adc $0b0c,x
+    sta $0b0c,x
+    iny
+    iny
+    sep #$20
+    lda [$00],y
+    sta $0b0e,x
+    phx
+    jsl fixedStats
+    plx
+    rtl
+
+; Recovery skips the three experience bytes.
+applyStatsOnly:
+    jsl lookupLevel
+    addLevelPower
+    iny
+    iny
+    iny
+    bra limits
+.delmacro addLevelPower
+
+lookupLevel:
+    lda #2
+    sta $02
+    lda #0
+    xba
+    lda $0b1c,y
+    rep #$20
+    .a16
+    asl
+    clc
+    adc #$c13b
+    sta $00
+    lda [$00]
+    sta $00
+    tya
+    tax
+    sep #$20
+    .a8
+    lda $0b1c,y
+    cmp #7
+    bne @offset
+    lda $0b02,y
+    cmp #17
+    bcs @offset
+    lda #17
+    sta $0b02,y
+@offset:
+    lda $0b02,y
+    dec
+    sta $4202
+    lda #11
+    sta $4203
+    xba
+    xba
+    nop
+    ldy $4216
+done:
+    rtl
+
+; Nail, Tsumuri and Maima use the fixed roster instead of level gains.
+fixedStats:
+    rep #$20
+    txa
+    tay
+    sep #$20
+    lda #0
+    xba
+    lda $0b1c,y
+    cmp #11
+    beq done
+    cmp #8
+    bcc done
+    clc
+    adc #26
+    sta $4202
+    lda #14
+    sta $4203
+    xba
+    xba
+    nop
+    ldx $4216
+    rep #$20
+    lda f:$02b216,x
+    sta $0b0a,y
+    sta $0b03,y
+    lda f:$02b21b,x
+    sta $0b0c,y
+    sta $0b05,y
+    lda f:$02b218,x
+    sta $0b07,y
+    sep #$20
+    lda f:$02b21a,x
+    sta $0b09,y
+    lda f:$02b21e,x
+    sta $0b0e,y
+    lda f:$02b21d,x
+    sta $0b17,y
+    lda f:$02b215,x
+    sta $0b02,y
+    lda f:$02b214,x
+    sta $0b1b,y
+    lda #$c0
+    sta $0b00,y
+    rtl
+
+setIdentity:
+    lda #0
+    xba
+    lda $0b1c,y
+    tax
+    lda f:$008ae5,x
+    sta $0b01,y
+    rtl
+.assert * = $008ae5, error, "hero growth length"
+.endscope

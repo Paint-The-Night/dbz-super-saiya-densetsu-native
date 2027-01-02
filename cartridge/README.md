@@ -17,6 +17,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:88AE–8907 | 0008AE–000907 | 90 | display.s, palette lookup and transfer |
 | $00:8908–8920 | 000908–000920 | 25 | status.s, load the two shared portrait palettes |
 | $00:8996–89AB | 000996–0009AB | 22 | hand.s, clear the menu command buffer |
+| $00:89AC–89B7 | 0009AC–0009B7 | 12 | hand.s, queue a dialogue script |
+| $00:89B8–8AE4 | 0009B8–000AE4 | 301 | hand.s, level and recovery gains, fixed stats and recruitment identity |
 | $00:8AE5–8AF0 | 000AE5–000AF0 | 12 | Recruitment identities |
 | $00:8AF1–8B14 | 000AF1–000B14 | 36 | hand.s, advance through fighter and card records |
 | $00:8B15–8D4D | 000B15–000D4D | 569 | field_load.s, scene dispatch, field entry, ship decks and room map lookup |
