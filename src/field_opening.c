@@ -436,16 +436,17 @@ static bool render_defeat(const FieldGame *game, FieldScreen screen) {
     SpriteTile tiles[MAX_POSE_TILES];
     unsigned count = read_fighter_pose(sprite.sheet,slot,tiles,MAX_POSE_TILES);
     /* Vegeta's approach loads 17 tiles but displays only the first 14. */
-    if(!layout || count < layout->count) return false;
+    if(!pose_fits(layout,count)) return false;
     for(unsigned i = 0; i < layout->count; i++) {
-      if(pose_tile(layout,i) >= count) return false;
+      PosePiece piece = pose_piece(layout,i);
+      bool mirror = flip != !!(piece.flips & POSE_FLIP_X);
       PoseOffset offset = layout->tiles[i];
       int left = game->defeat.centerX+(flip ? -8-offset.x : offset.x);
       int top = 129+offset.y;
       for(int y = 0; y < 8; y++) {
         if(top+y < 1 || top+y >= FIELD_HEIGHT) continue;
         for(int x = 0; x < 8; x++) {
-          unsigned ink = tiles[pose_tile(layout,i)][y][flip ? 7-x : x];
+          unsigned ink = tiles[piece.tile][piece.flips & POSE_FLIP_Y ? 7-y : y][mirror ? 7-x : x];
           if(ink && left+x >= 0 && left+x < FIELD_WIDTH)
             color_pixel(screen[top+y][left+x],fighter_colors[sprite.colors][ink]);
         }

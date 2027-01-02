@@ -821,8 +821,10 @@ static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned 
     return false;
   for(unsigned i = 0; i < layout->count; i++) {
     PoseOffset offset = layout->tiles[i];
-    bool reflect = flip != (layout->mirrorFrom && i >= layout->mirrorFrom);
-    SpriteTile *tile = &tiles[pose_tile(layout,i)];
+    PosePiece piece = pose_piece(layout,i);
+    bool reflect = flip != !!(piece.flips & POSE_FLIP_X);
+    bool invert = tumble != !!(piece.flips & POSE_FLIP_Y);
+    SpriteTile *tile = &tiles[piece.tile];
     int x = left+(flip ? -offset.x : offset.x);
     int y = top+(tumble ? -offset.y : offset.y);
     /* On entry the game drops whole tiles until the pose origin is visible. */
@@ -830,7 +832,7 @@ static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned 
     if((top+(tumble ? 8 : 0) < 0 || (!top && slot == 11)) && y <= 0) continue;
     for(int v = 0; v < 8; v++)
       for(int u = 0; u < 8; u++) {
-        unsigned ink = (*tile)[tumble ? 7-v : v][reflect ? 7-u : u];
+        unsigned ink = (*tile)[invert ? 7-v : v][reflect ? 7-u : u];
         if(!ink || x+u < 0 || x+u >= 256 || y+v < 1 || y+v >= 168) continue;
         unsigned column = reverse ? 255-x-u : x+u;
         if(columns & (1u << (column%4))) {

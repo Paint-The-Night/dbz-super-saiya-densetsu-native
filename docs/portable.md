@@ -1543,15 +1543,32 @@ tiles 12–43 explicitly. This skips tile 11, even though the sheet
 supplies 44 tiles. The formation preview and both battle close-ups
 share this layout.
 
-The renderer now has positions for 837 of the 847 drawing slots.
-A single pose can combine up to four runs. Each run either numbers
-tiles from zero or names each tile explicitly. The cartridge writes
-each run backwards. Command $81 mirrors subsequent tiles in place.
-At $14:9942, Frieza’s third-form close-up places 37 uploaded tiles
-at 78 positions. Two copies of tile 4 and a run of 37 draw the left
-side. The mirrored right side uses five explicit references and a
-run of 34. The engine keeps the limit on uploaded tiles separate
-from the number of positions. Ten slots still lack decoded layouts.
+Of the 847 upload slots, 842 have drawable layouts. Raditz slot 27
+points to an empty list. Recoome 28, Burter 26, Jeice 28 and Frieza’s
+second form 27 point into the next sheet directory. The builder preserves
+all five links. It also preserves Zarbon’s extra layout pointer, which has
+no matching upload. The renderer never interprets directory bytes as tiles.
+
+A drawing contains up to four runs. Each run numbers tiles from zero
+or names them explicitly. The game writes each run backwards. Command
+$81 mirrors tiles, $84 restores their normal orientation and $83 selects
+attributes per tile. The four drawings on sheet 28 include changes of
+orientation within a single drawing. At $14:9F5A, Frieza’s fourth form
+uses one tile in all four orientations for slot 30. At $14:9942, his
+third-form close-up places 37 uploaded tiles at 78 positions.
+
+Of the 842 layouts, 788 fit their own uploads. The remaining 54 need
+tiles beyond the end of that upload. A zero-initialized `PoseBank` stores
+one actor’s tiles. Each `upload_pose` replaces the beginning of the bank.
+Check `pose_fits(layout,bank.loaded)` before drawing. For previews,
+`dbz-formation` accepts the upload order in `--action=slot,slot,...`.
+This checks available tile numbers. It does not infer the animation
+sequence or validate that the retained artwork belongs to the pose.
+
+The graphics ROM test runs the original layout routine at $05:BF34 and
+compares every expanded position, tile index and orientation. It also
+runs the tile loader at $05:C029 in directory order and checks both
+newly written tiles and the untouched part of each buffer.
 
 At $05:9B91 the game adjusts the drawing origin after positioning a fighter.
 `battle_pose_offset` uses the low five bits of the sheet number and the pose

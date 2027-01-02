@@ -1029,6 +1029,421 @@ nextTarget:
     ldy enemyOffset
     rtl
 
+.scope FighterUpload
+.a8
+.i16
+.org $05bdaf
+; Technique flags can guarantee contact or raise the minimum grade.
+minimumHit:
+    jsr $b6b2
+    lda #0
+    xba
+    lda $0012,y
+    tax
+    lda f:$1d8fab,x
+    and #4
+    beq @grade
+    lda #1
+    sta $14cc
+@grade:
+    lda $14cd
+    bne @done
+    lda f:$1d8fab,x
+    and #$20
+    bne @done
+    lda #1
+    sta $10
+    sta $14cd
+    rtl
+@done:
+    rtl
+
+; The two low bits can protect either side or both. Carry indicates
+; whether the 24-bit damage fits in the target's remaining HP.
+damage:
+    jsr $b6c0
+    lda $1700
+    and #3
+    beq @subtract
+    cmp #3
+    beq @protected
+    sty $00
+    ldy #$1400
+    cmp #1
+    beq @check
+    ldy #$1440
+@check:
+    cpy $00
+    bne @restore
+@protected:
+    sec
+    rts
+@restore:
+    ldy $00
+@subtract:
+    rep #$20
+.a16
+    lda $0003,y
+    sec
+    sbc $14cf
+    sta $0003,y
+    sep #$20
+.a8
+    lda #0
+    sbc $14d1
+    rts
+
+; Single drawing or five standing enemies, each with a separate palette.
+single:
+    lda f:$7f0000
+    pha
+    lda #0
+    xba
+    lda f:$7f0001
+    pha
+    asl
+    clc
+    adc f:$7f0001
+    tay
+    ldx #0
+    jsr .loword(loadSlot)
+    pla
+    sta $1421
+    pla
+    sta $1420
+    sta $4202
+    lda #3
+    sta $4203
+    .repeat 4
+        nop
+    .endrepeat
+    ldy $4216
+    sty $12
+    ldy #$1400
+    sty $10
+    ldy #0
+    sty $14
+    jsl layout
+    rtl
+
+formation:
+    ldx #4
+@slot:
+    ldy #3*23
+    jsr .loword(loadSlot)
+    dex
+    bpl @slot
+    rtl
+loadSlot:
+    phb
+    phx
+    lda f:$7f0000,x
+    pha
+    rep #$20
+.a16
+    txa
+    asl
+    tax
+    lda f:formationBases,x
+    sta $86
+    sep #$20
+.a8
+    lda #$7f
+    sta $88
+    pla
+    jsr .loword(sheet)
+    jsr .loword(tiles)
+    plx
+    phx
+    lda #$7f
+    pha
+    plb
+    rep #$20
+.a16
+    txa
+    asl
+    asl
+    tay
+    ldx $12
+    lda f:$1ecb06,x
+    sta $2800,y
+    sep #$20
+.a8
+    lda f:$1ecb08,x
+    sta $2802,y
+    plx
+    plb
+    rts
+formationBases:
+    .word $0000,$0800,$1000,$1800,$2000
+
+; Each fighter selects a four-byte palette entry. Its last byte
+; chooses a pair of long pointers for the tiles and their layout.
+sheet:
+    and #$7f
+    pha
+    lda #0
+    xba
+    pla
+    rep #$20
+.a16
+    asl
+    asl
+    sta $12
+    tax
+    lda f:$1ecb09,x
+    and #255
+    asl
+    sta $00
+    asl
+    clc
+    adc $00
+    tax
+    sep #$20
+.a8
+    rts
+
+upload:
+    sty $10
+    rep #$20
+.a16
+    ldx $14
+    lda f:buffers,x
+    sta $86
+    sta $16
+    sep #$20
+.a8
+    lda #$7f
+    sta $88
+    lda $0020,y
+    jsr .loword(sheet)
+    lda #0
+    xba
+    lda $0021,y
+    and #$7f
+    sta $0021,y
+    asl
+    clc
+    adc $0021,y
+    tay
+    jsr .loword(tiles)
+    jsl $008711
+    jsl $008724
+    rep #$20
+.a16
+    txy
+    ldx $14
+    lda f:destinations,x
+    sta $0801,y
+    lda $86
+    sec
+    sbc $16
+    sta $0806,y
+    lda f:buffers,x
+    sta $0803,y
+    tya
+    sta $15e9,x
+    sep #$20
+.a8
+    lda #$7f
+    sta $0805,y
+    lda #$80
+    sta $0800,y
+
+layout:
+    ldy $10
+    lda $0020,y
+    jsr .loword(sheet)
+    rep #$20
+.a16
+    lda f:$158063,x
+    sta $04
+    sep #$20
+.a8
+    lda f:$158065,x
+    sta $06
+    sta $02
+    ldy $10
+    lda #0
+    xba
+    lda $0021,y
+    bpl @selected
+    lda $0028,y
+@selected:
+    sta $0028,y
+    asl
+    tay
+    rep #$20
+.a16
+    lda [$04],y
+    sta $00
+    ldx $14
+    lda f:positions,x
+    sta $2181
+    sep #$20
+.a8
+    lda #$7f
+    sta $2183
+    lda #$30
+    sta $10
+    lda #0
+    sta $2180
+    ldy #0
+; Expand both numbered and sequential runs to Y, tile, attributes, X.
+command:
+    lda [$00],y
+    cmp #$80
+    beq finish
+    cmp #$81
+    beq @mirror
+    cmp #$82
+    beq sequence
+    cmp #$83
+    beq @individual
+    cmp #$84
+    beq @normal
+    bne @numbered
+@individual:
+    lda #$ff
+    bra @set
+@normal:
+    lda #$30
+    bra @set
+@mirror:
+    lda #$70
+@set:
+    sta $10
+    iny
+    bra command
+@numbered:
+    jsr .loword(copy)
+    jsr .loword(copy)
+    lda $10
+    cmp #$ff
+    bne @attribute
+    lda [$00],y
+    iny
+@attribute:
+    sta $2180
+    jsr .loword(copy)
+    bra command
+finish:
+    sta $2180
+    ldy $14
+    cpy #4
+    bcc @done
+    ldx #0
+    cpy #4
+    beq @upper
+    ldx #$400
+@upper:
+    lda f:$7f6801,x
+    cmp #$80
+    beq @done
+    lda f:$7f6802,x
+    ora #$80
+    sta f:$7f6802,x
+    inx
+    inx
+    inx
+    inx
+    bra @upper
+@done:
+    rtl
+
+sequence:
+    iny
+    lda [$00],y
+    sta $11
+    iny
+@tile:
+    jsr .loword(copy)
+    lda $11
+    sta $2180
+    lda $10
+    cmp #$ff
+    bne @attribute
+    lda [$00],y
+    iny
+@attribute:
+    sta $2180
+    jsr .loword(copy)
+    dec $11
+    bpl @tile
+    jmp .loword(command)
+copy:
+    lda [$00],y
+    sta $2180
+    iny
+    rts
+
+destinations:
+    .word $0000,$1000,$1800,$0800
+buffers:
+    .word $0000,$2000,$1000,$3000
+positions:
+    .word $6000,$6400,$6800,$6c00
+
+; The first word distinguishes a compressed strip from a list of
+; pointers to compressed strips. Each list stays within one bank.
+tiles:
+    lda f:$158062,x
+    sta $02
+    rep #$20
+.a16
+    lda f:$158060,x
+    sta $00
+    lda [$00],y
+    sta $04
+    sta $83
+    sep #$20
+.a8
+    iny
+    iny
+    lda [$00],y
+    sta $06
+    sta $85
+    ldy #0
+@read:
+    rep #$20
+.a16
+    lda [$04],y
+    bmi @list
+    sep #$20
+.a8
+    beq @end
+    jsr $96f3
+    rep #$20
+.a16
+    lda $89
+    sta $86
+    stz $16
+    sep #$20
+.a8
+    rts
+@list:
+    sta $83
+    sep #$20
+.a8
+    phy
+    jsr $96f3
+    rep #$20
+.a16
+    lda $86
+    clc
+    adc $89
+    sta $86
+    sep #$20
+.a8
+    ply
+    iny
+    iny
+    bra @read
+@end:
+    rts
+.assert * = $05c07b, error, "fighter upload length"
+.endscope
+
 ; Group strikes skip the reaction phase, including on the last target.
 .segment "REACTION_GATE"
 .org $058b36

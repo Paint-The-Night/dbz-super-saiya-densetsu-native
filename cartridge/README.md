@@ -499,6 +499,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:BBBC–BBF0 | 02BBBC–02BBF0 | 53 | reactions.s, apply technique and status penalties to defense |
 | $05:BBF1–BC5A | 02BBF1–02BC5A | 106 | reactions.s, decide whether the defender counters and exchange sides |
 | $05:BD3B–BDAE | 02BD3B–02BDAE | 116 | reactions.s, find the next target and return the attacker |
+| $05:BDAF–BE11 | 02BDAF–02BE11 | 99 | reactions.s, apply minimum hit grades and subtract 24-bit damage |
+| $05:BE12–BECA | 02BE12–02BECA | 185 | reactions.s, prepare single fighters, formations and sheet selection |
+| $05:BECB–BF2B | 02BECB–02BF2B | 97 | reactions.s, queue a fighter tile transfer |
+| $05:BF2C–C028 | 02BF2C–02C028 | 253 | reactions.s, expand sprite positions, tile indices and orientation flags |
+| $05:C029–C07A | 02C029–02C07A | 82 | reactions.s, load direct and multi-strip drawings |
 | $05:C07B–C0EC | 02C07B–02C0EC | 114 | reactions.s, load fighter sheet and palette, saving colours for flash recovery |
 | $05:C0ED–C1BB | 02C0ED–02C1BB | 207 | reactions.s, alternate fighter flashes with saved colours every four frames |
 | $05:C1BC–C1C7 | 02C1BC–02C1C7 | 12 | Red, yellow and white highlights and outline colours from melee.c |
@@ -915,8 +920,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:C0C6–CB05 | 0F40C6–0F4B05 | 2,624 | Battle effect maps $51–64 and their map pointers |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
 | $1E:FF68–FFFF | 0F7F68–0F7FFF | 152 | $FF padding |
-| Multiple banks | offset_addresses.inc | 1,618 | 809 pointers to pose layouts |
-| Multiple banks | offset_addresses.inc | 31,434 | 631 lists of relative tile positions |
+| Multiple banks | offset_addresses.inc | 1,640 | 820 layout links including directory boundaries |
+| Multiple banks | offset_addresses.inc | 31,631 | 636 lists of relative tile positions and one empty list |
 | Multiple banks | sprite_addresses.inc | 1,888 | 59 fighter palettes |
 | Multiple banks | sprite_addresses.inc | 5,146 | 488 terminated lists of tile block pointers |
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |

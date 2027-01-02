@@ -828,7 +828,11 @@ With `--action=N`, the first argument is a fighter ID and N is the slot
 on that fighter’s animation sheet. For example, slot 12 shows Goku kicking.
 Slot 37 shows the face used for Kamehameha and the Super Saiyan
 transformation. The viewer reads sequential and explicit tile positions.
-It reports an error for slots it cannot draw independently.
+To preview successive uploads, use a comma-separated list such as
+`--action=5,12`. The viewer draws the last slot, retaining any tiles
+left over from earlier uploads. It rejects missing tiles. Use the order
+from the animation you are studying, since unrelated uploads can leave
+incorrect pixels behind even when every tile is present.
 See [the sheet index](src/engine/fighter_sheets.inc), [tile blocks](src/engine/action_tiles.inc)
 and [relative positions](src/engine/pose_offsets.inc).
 
@@ -952,8 +956,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**930,413 bytes come from source**, including 43,548 bytes of bank fill.
-The build copies 118,163 bytes from
+**931,348 bytes come from source**, including 43,548 bytes of bank fill.
+The build copies 117,228 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

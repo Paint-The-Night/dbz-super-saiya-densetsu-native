@@ -114,6 +114,11 @@ static void run_with_a(unsigned entry, uint8_t value) {
   Cpu cpu = {.a=value, .read=read_byte, .write=write_byte, .idle=idle,
              .pc=(uint16_t)entry, .k=entry >> 16, .sp=0x1ff, .mf=true, .i=true};
   if(entry == 0x1d878a) cpu.x = value;
+  if(entry == 0x05bf34) cpu.x = 6*value;
+  if(entry == 0x05c029) {
+    cpu.x = 6*value;
+    cpu.y = 3*ram[0x1421];
+  }
   if(entry == 0x05f831) cpu.x = 3*value;
   if(entry == 0x05a683) cpu.y = 0x1440;
   if(entry == 0x05a612) cpu.y = 0x1400;
@@ -162,7 +167,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
        ((entry == 0x05ea8f || entry == 0x05ea72) && cpu.pc == 0xeac6))) return;
     lakesnes_cpu_runOpcode(&cpu);
     if(entry == 0x05ca40 && cpu.k == 5 && cpu.pc == 0xca6a) return;
-    if((entry == 0x059886 || entry == 0x05ca90 || (entry >= 0x05d572 && entry < 0x05d7ce)) &&
+    if((entry == 0x05c029 || entry == 0x059886 || entry == 0x05ca90 || (entry >= 0x05d572 && entry < 0x05d7ce)) &&
        cpu.k == 5 && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
     if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == (entry == 0x0598c8 ? 0x1ff : 0x202)) return;
   }
@@ -4056,49 +4061,56 @@ static unsigned pose_pointer(unsigned offset) {
   return 32768u*rom[offset+2] + (pose_word(offset)&32767);
 }
 
+/* Start after the fighter-to-sheet lookup. The CPU expands each run
+ * directly to the sprite buffer, in reverse order within that run. */
+static void check_pose_buffer(unsigned sheet, unsigned slot, const PoseLayout *layout) {
+  ram[0x10] = 0;
+  ram[0x11] = 0x14;
+  ram[0x14] = ram[0x15] = 0;
+  ram[0x1421] = slot;
+  run_with_a(0x05bf34,sheet);
+  unsigned cursor = 0x16000, first = 0;
+  CHECK(!ram[cursor++] && ram[0x1428] == slot);
+  for(unsigned r = 0; r < MAX_POSE_RUNS; r++) {
+    unsigned length = layout->runs[r].count;
+    for(unsigned i = length; i; i--) {
+      unsigned index = first+i-1;
+      PosePiece piece = pose_piece(layout,index);
+      CHECK(ram[cursor++] == (uint8_t)layout->tiles[index].y);
+      CHECK(ram[cursor++] == piece.tile);
+      CHECK(ram[cursor++] == (0x30 | (piece.flips<<6)));
+      CHECK(ram[cursor++] == (uint8_t)layout->tiles[index].x);
+    }
+    first += length;
+  }
+  CHECK(first == layout->count && ram[cursor++] == 0x80 && port == cursor);
+}
+
 /* Follow the original sheet directory independently of the C packer. */
 static void test_pose_sheets(void) {
   SpriteTile tiles[MAX_POSE_TILES];
   for(unsigned sheet = 0; sheet < SHEET_COUNT; sheet++) {
     unsigned table = pose_pointer(0xa8060+6*sheet);
+    PoseBank bank = {0};
+    memset(ram,0,sizeof ram);
+    memset(ram+0x10000,0xd7,MAX_POSE_TILES*32);
     for(unsigned slot = 0; slot < SHEET_SLOTS; slot++) {
       unsigned count = read_fighter_pose(sheet,slot,tiles,MAX_POSE_TILES);
       if(!count) continue;
       const PoseLayout *layout = fighter_pose_layout(sheet,slot);
+      source = pose_pointer(0xa8063+6*sheet)+2*slot;
       if(layout) {
-        source = pose_pointer(0xa8063+6*sheet)+2*slot;
-        unsigned start = (source & ~32767u)+(pose_word(source)&32767);
-        unsigned cursor = start, drawn = 0;
-        bool mirrored = false;
         if(layout->runs[0].references || layout->runs[1].count) CHECK(pose_fits(layout,count));
-        while(drawn < layout->count) {
-          if(rom[cursor] == 0x81) {
-            mirrored = true;
-            cursor++;
-          }
-          CHECK(mirrored == (layout->mirrorFrom && drawn >= layout->mirrorFrom));
-          bool numbered = rom[cursor] != 0x82;
-          unsigned length = 0;
-          if(numbered) {
-            while(rom[cursor+3*length] < 0x80 || rom[cursor+3*length] > 0x82) {
-              length++;
-              CHECK(length <= layout->count-drawn);
-            }
-          } else {
-            length = rom[cursor+1]+1;
-            cursor += 2;
-          }
-          CHECK(length && length <= layout->count-drawn);
-          for(unsigned j = length; j > 0; j--) {
-            unsigned index = drawn+j-1;
-            CHECK(rom[cursor++] == (uint8_t)layout->tiles[index].y);
-            unsigned tile = numbered ? rom[cursor++] : j-1;
-            CHECK(tile == pose_tile(layout,index));
-            CHECK(rom[cursor++] == (uint8_t)layout->tiles[index].x);
-          }
-          drawn += length;
-        }
-        CHECK(rom[cursor] == 0x80);
+        check_pose_buffer(sheet,slot,layout);
+      } else {
+        /* These last entries are links to the next pointer table, or
+         * in Raditz's case, just the terminator preceding that table. */
+        unsigned start = (source & ~32767u)+(pose_word(source)&32767);
+        unsigned next = sheet == SHEET_RECOOME ? SHEET_28 : sheet+1;
+        CHECK((sheet == SHEET_RADITZ && slot == 27 && rom[start] == 0x80) ||
+              (sheet == SHEET_RECOOME && slot == 28) || (sheet == SHEET_BURTER && slot == 26) ||
+              (sheet == SHEET_JEICE && slot == 28) || (sheet == SHEET_FRIEZA2 && slot == 27));
+        CHECK(start+(sheet == SHEET_RADITZ) == pose_pointer(0xa8063+6*next));
       }
       source = table + slot*3;
       unsigned list = pose_pointer(source), used = 0;
@@ -4117,6 +4129,21 @@ static void test_pose_sheets(void) {
         }
         list += 2;
       } while(indirect && pose_word(list));
+      /* Upload in directory order. Compare retained tiles too, including
+       * when the new drawing only replaces part of the previous one. */
+      ram[0x86] = ram[0x87] = 0;
+      ram[0x88] = 0x7f;
+      ram[0x1421] = slot;
+      run_with_a(0x05c029,sheet);
+      CHECK(upload_pose(&bank,sheet,slot));
+      CHECK(count*32 == ram[0x86]+256u*ram[0x87]);
+      for(unsigned i = 0; i < bank.loaded; i++) {
+        SpriteTile expected;
+        decode_tile_4bpp(ram+0x10000+i*32,expected);
+        CHECK(!memcmp(bank.tiles[i],expected,sizeof expected));
+      }
+      for(unsigned i = bank.loaded*32; i < MAX_POSE_TILES*32; i++)
+        CHECK(ram[0x10000+i] == 0xd7);
       CHECK(used == count);
     }
   }

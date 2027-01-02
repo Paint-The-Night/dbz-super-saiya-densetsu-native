@@ -307,6 +307,7 @@ enum {
 #define LAYOUT(name, ...) name,
 #include "pose_offsets.inc"
 #undef LAYOUT
+  POS_FRIEZA4_30, POS_28_0, POS_28_1, POS_28_2, POS_28_3,
   POS_GOKU_37,
   POS_PICCOLO_29,
   POS_GOHAN_19,
@@ -329,23 +330,33 @@ typedef struct { int8_t x, y; } PoseOffset;
 /* A drawing can place the same uploaded tile more than once. Each
  * run either starts again at tile zero or supplies its own numbers. */
 enum { MAX_POSE_PLACEMENTS = 78, MAX_POSE_RUNS = 4 };
+enum { POSE_FLIP_X = 1, POSE_FLIP_Y = 2 };
 typedef struct {
   unsigned count;
   const uint8_t *references;
+  bool mirror;
+  const uint8_t *flips; /* Individual orientations override the run default. */
 } PoseRun;
 typedef struct {
   unsigned count;
   PoseOffset tiles[MAX_POSE_PLACEMENTS];
   PoseRun runs[MAX_POSE_RUNS];
-  unsigned mirrorFrom; /* Zero for an entirely unmirrored drawing. */
 } PoseLayout;
-static inline unsigned pose_tile(const PoseLayout *layout, unsigned i) {
+typedef struct { unsigned tile, flips; } PosePiece;
+static inline PosePiece pose_piece(const PoseLayout *layout, unsigned i) {
   for(unsigned r = 0; r < MAX_POSE_RUNS; r++) {
-    PoseRun run = layout->runs[r];
-    if(i < run.count) return run.references ? run.references[i] : i;
-    i -= run.count;
+    const PoseRun *run = &layout->runs[r];
+    if(i < run->count) {
+      unsigned tile = run->references ? run->references[i] : i;
+      unsigned flips = run->flips ? run->flips[i] : run->mirror ? POSE_FLIP_X : 0;
+      return (PosePiece){tile,flips};
+    }
+    i -= run->count;
   }
-  return MAX_POSE_TILES;
+  return (PosePiece){MAX_POSE_TILES,0};
+}
+static inline unsigned pose_tile(const PoseLayout *layout, unsigned i) {
+  return pose_piece(layout,i).tile;
 }
 bool pose_fits(const PoseLayout *layout, unsigned supplied);
 extern const PoseLayout pose_layouts[POSE_LAYOUT_COUNT];
@@ -353,6 +364,14 @@ extern const uint16_t pose_indices[SHEET_COUNT][SHEET_SLOTS];
 const PoseLayout *fighter_pose_layout(unsigned sheet, unsigned slot);
 
 typedef uint8_t SpriteTile[8][8];
+
+/* One zero-initialized bank per actor. Short uploads leave the tail
+ * of the last drawing available for reuse. */
+typedef struct {
+  SpriteTile tiles[MAX_POSE_TILES];
+  unsigned loaded;
+} PoseBank;
+bool upload_pose(PoseBank *bank, unsigned sheet, unsigned slot);
 
 extern const FighterSprite fighter_sprites[REV1_ENEMIES];
 extern const FighterPose drawings[DRAWING_COUNT];

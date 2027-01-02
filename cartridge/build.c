@@ -741,7 +741,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2ba04, 0x87, NULL},
     {0x2ba8b, 0x166, NULL},
     {0x2bbf1, 0x6a, NULL},
-    {0x2bd3b, 0x74, NULL},
+    {0x2bd3b, 0x340, NULL},
     {0x2c07b, 0x141, NULL},
     {0x2c1bc, sizeof flashes, flashes},
     {0x2c1c8, 0xab, NULL},

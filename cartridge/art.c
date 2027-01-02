@@ -133,18 +133,20 @@ size_t pack_sprite_sections(Section *sections) {
 
   /* Each run stores the last tile first. Explicit entries interleave
    * the tile number between the two coordinates. */
-  static uint8_t positions[POSE_LAYOUT_COUNT][2+2*MAX_POSE_RUNS+3*MAX_POSE_PLACEMENTS];
+  static uint8_t positions[POSE_LAYOUT_COUNT][1+3*MAX_POSE_RUNS+4*MAX_POSE_PLACEMENTS];
   static uint8_t links[SHEET_COUNT][SHEET_SLOTS][2];
   for(unsigned i = 1; i < POSE_LAYOUT_COUNT; i++) {
     const PoseLayout *layout = &pose_layouts[i];
     if(!pose_fits(layout,MAX_POSE_TILES)) return 0;
     uint8_t *bytes = positions[i];
     size_t used = 0;
-    unsigned first = 0;
+    unsigned first = 0, mode = 0x84;
     for(unsigned r = 0; first < layout->count && r < MAX_POSE_RUNS; r++) {
       PoseRun run = layout->runs[r];
       if(!run.count) return 0;
-      if(first && first == layout->mirrorFrom) bytes[used++] = 0x81;
+      unsigned next = run.flips ? 0x83 : run.mirror ? 0x81 : 0x84;
+      if(next != mode) bytes[used++] = next;
+      mode = next;
       if(!run.references) {
         bytes[used++] = 0x82;
         bytes[used++] = run.count-1;
@@ -153,6 +155,7 @@ size_t pack_sprite_sections(Section *sections) {
         PoseOffset point = layout->tiles[first+j-1];
         bytes[used++] = point.y;
         if(run.references) bytes[used++] = run.references[j-1];
+        if(run.flips) bytes[used++] = 0x30 | (run.flips[j-1]<<6);
         bytes[used++] = point.x;
       }
       first += run.count;
@@ -169,6 +172,21 @@ size_t pack_sprite_sections(Section *sections) {
       write16(links[i][j],offset_address[id]);
       sections[count++] = section(layout_address[i]+2*j,2,links[i][j]);
     }
+  /* These uploads have no corresponding drawing. Raditz points at
+   * a terminator. Four other sheets end at a directory boundary. */
+  static const uint8_t empty[] = {0x80};
+  static const struct { unsigned sheet, slot, next; } boundaries[] = {
+    {SHEET_RADITZ,27,SHEET_KAIWAREMAN}, {SHEET_RECOOME,28,SHEET_28},
+    {SHEET_BURTER,26,SHEET_JEICE}, {SHEET_JEICE,28,SHEET_GINYU},
+    {SHEET_FRIEZA2,27,SHEET_FRIEZA3}
+  };
+  for(unsigned n = 0; n < sizeof boundaries/sizeof *boundaries; n++) {
+    unsigned sheet = boundaries[n].sheet, slot = boundaries[n].slot;
+    unsigned dest = layout_address[boundaries[n].next];
+    if(sheet == SHEET_RADITZ) sections[count++] = section(--dest,1,empty);
+    write16(links[sheet][slot],dest);
+    sections[count++] = section(layout_address[sheet]+2*slot,2,links[sheet][slot]);
+  }
   return count;
 }
 

@@ -124,9 +124,60 @@ const uint16_t fighter_sheets[SHEET_COUNT][SHEET_SLOTS] = {
 };
 
 const PoseLayout pose_layouts[POSE_LAYOUT_COUNT] = {
-#define LAYOUT(name, count, ...) [name] = {count, {__VA_ARGS__}, {{count,NULL}}, 0},
+#define LAYOUT(name, count, ...) [name] = {count, {__VA_ARGS__}, {{count,NULL,false,NULL}}},
 #include "pose_offsets.inc"
 #undef LAYOUT
+  [POS_FRIEZA4_30] = {
+    .count=4, .runs={
+      {.count=4, .references=(const uint8_t[]){0,0,0,0}, .flips=(const uint8_t[]){0,POSE_FLIP_X,POSE_FLIP_Y,POSE_FLIP_X|POSE_FLIP_Y}}
+    },
+    .tiles={
+      {-8,-8},{0,-8},{-8,0},{0,0},
+    }
+  },
+  [POS_28_0] = {
+    .count=16, .runs={
+      {.count=14},
+      {.count=2, .references=(const uint8_t[]){14,15}}
+    },
+    .tiles={
+      {-20,-16},{-12,-16},{-4,-16},{4,-16},{12,-16},{-20,-8},{-12,-8},{-4,-8},
+      {4,-8},{12,-8},{-12,0},{-4,0},{4,0},{4,8},{4,-4},{12,-4},
+    }
+  },
+  [POS_28_1] = {
+    .count=16, .runs={
+      {.count=14, .mirror=true},
+      {.count=2, .references=(const uint8_t[]){14,15}}
+    },
+    .tiles={
+      {12,-16},{4,-16},{-4,-16},{-12,-16},{-20,-16},{12,-8},{4,-8},{-4,-8},
+      {-12,-8},{-20,-8},{4,0},{-4,0},{-12,0},{-12,8},{4,-4},{12,-4},
+    }
+  },
+  [POS_28_2] = {
+    .count=15, .runs={
+      {.count=8, .references=(const uint8_t[]){0,1,2,5,6,7,10,11}},
+      {.count=5, .references=(const uint8_t[]){1,0,6,5,10}, .mirror=true},
+      {.count=2, .references=(const uint8_t[]){14,15}}
+    },
+    .tiles={
+      {-20,-20},{-12,-20},{-4,-20},{-20,-12},{-12,-12},{-4,-12},{-12,-4},{-4,-4},
+      {4,-20},{12,-20},{4,-12},{12,-12},{4,-4},{4,-8},{12,-8},
+    }
+  },
+  [POS_28_3] = {
+    .count=17, .runs={
+      {.count=9, .references=(const uint8_t[]){2,3,4,7,8,9,11,12,13}},
+      {.count=6, .references=(const uint8_t[]){4,3,9,8,12,13}, .mirror=true},
+      {.count=2, .references=(const uint8_t[]){14,15}}
+    },
+    .tiles={
+      {-4,-16},{4,-16},{12,-16},{-4,-8},{4,-8},{12,-8},{-4,0},{4,0},
+      {-12,8},{-20,-16},{-12,-16},{-20,-8},{-12,-8},{-12,0},{4,8},{4,-4},
+      {12,-4},
+    }
+  },
   [POS_PICCOLO_29] = {
     .count=67, .runs={{7,(const uint8_t[]){17,17,17,17,17,17,17}},{60,NULL}},
     .tiles={
@@ -142,7 +193,7 @@ const PoseLayout pose_layouts[POSE_LAYOUT_COUNT] = {
     }
   },
   [POS_GOHAN_19] = {
-    .count=10, .mirrorFrom=9, .runs={{9,NULL},{1,(const uint8_t[]){6}}},
+    .count=10, .runs={{9,NULL},{1,(const uint8_t[]){6},true,NULL}},
     .tiles={
       {-9,-15},{-1,-15},{-9,-7},{-1,-7},{-17,1},{-9,1},{-17,9},{-1,1},
       {7,1},{7,9},
@@ -161,7 +212,7 @@ const PoseLayout pose_layouts[POSE_LAYOUT_COUNT] = {
     }
   },
   [POS_VEGETA_34] = {
-    .count=54, .mirrorFrom=43, .runs={{43,NULL},{11,(const uint8_t[]){11,23,34,10,22,33,9,21,32,8,20}}},
+    .count=54, .runs={{43,NULL},{11,(const uint8_t[]){11,23,34,10,22,33,9,21,32,8,20},true,NULL}},
     .tiles={
       {-32,-16},{-24,-16},{-16,-16},{-8,-16},{0,-16},{8,-16},{16,-16},{24,-16},
       {-64,-8},{-56,-8},{-48,-8},{-40,-8},{-32,-8},{-24,-8},{-16,-8},{-8,-8},
@@ -173,7 +224,7 @@ const PoseLayout pose_layouts[POSE_LAYOUT_COUNT] = {
     }
   },
   [POS_JEICE_12] = {
-    .count=23, .mirrorFrom=22, .runs={{22,NULL},{1,(const uint8_t[]){17}}},
+    .count=23, .runs={{22,NULL},{1,(const uint8_t[]){17},true,NULL}},
     .tiles={
       {-8,-26},{-16,-18},{-8,-18},{0,-18},{8,-18},{-24,-10},{-16,-10},{-8,-10},
       {0,-10},{8,-10},{-16,-2},{-8,-2},{0,-2},{8,-2},{16,-2},{24,-2},
@@ -245,7 +296,7 @@ const PoseLayout pose_layouts[POSE_LAYOUT_COUNT] = {
     }
   },
   [POS_FRIEZA3_27] = {
-    .count=78, .mirrorFrom=39, .runs={{2,(const uint8_t[]){4,4}},{37,NULL},{5,(const uint8_t[]){34,35,36,4,4}},{34,NULL}},
+    .count=78, .runs={{2,(const uint8_t[]){4,4}},{37,NULL},{5,(const uint8_t[]){34,35,36,4,4},true,NULL},{34,NULL,true,NULL}},
     .tiles={
       {-32,-9},{-32,7},{-72,-17},{-64,-17},{-56,-17},{-48,-17},{-40,-17},{-32,-17},
       {-24,-17},{-16,-17},{-8,-17},{-80,-9},{-72,-9},{-64,-9},{-56,-9},{-48,-9},
@@ -285,6 +336,7 @@ bool pose_fits(const PoseLayout *layout, unsigned supplied) {
   unsigned total = 0;
   for(unsigned r = 0; r < MAX_POSE_RUNS; r++) {
     PoseRun run = layout->runs[r];
+    if(run.count > layout->count-total) return false;
     if(run.references) {
       for(unsigned i = 0; i < run.count; i++)
         if(run.references[i] >= supplied) return false;
@@ -935,6 +987,14 @@ unsigned read_fighter_pose(unsigned sheet, unsigned slot, SpriteTile *tiles, uns
     used += size;
   }
   return used;
+}
+
+bool upload_pose(PoseBank *bank, unsigned sheet, unsigned slot) {
+  if(!bank) return false;
+  unsigned count = read_fighter_pose(sheet,slot,bank->tiles,MAX_POSE_TILES);
+  if(!count) return false;
+  if(count > bank->loaded) bank->loaded = count;
+  return true;
 }
 
 bool load_enemy_art(EnemyArt *art, unsigned type) {

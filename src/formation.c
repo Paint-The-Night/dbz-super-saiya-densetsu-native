@@ -40,21 +40,33 @@ static bool show_opening_hand(BattleImage *image) {
   return true;
 }
 
-/* A drawing can rely on tiles loaded by a previous animation step.
- * Only preview layouts that can be drawn from the supplied strip. */
-static bool show_action(BattleImage *image, unsigned fighter, unsigned slot) {
+/* Apply the specified uploads in order and draw only the last pose.
+ * Never guess which tiles might be left behind by an earlier scene. */
+static bool show_action(BattleImage *image, unsigned fighter, const char *sequence) {
   FighterSprite sprite = fighter_sprites[fighter];
+  if(!sprite.colors) return false;
+  PoseBank bank = {0};
+  unsigned slot;
+  for(;;) {
+    char *end;
+    if(*sequence < '0' || *sequence > '9') return false;
+    unsigned long value = strtoul(sequence,&end,10);
+    if(value >= SHEET_SLOTS || !upload_pose(&bank,sprite.sheet,value)) return false;
+    slot = value;
+    if(!*end) break;
+    if(*end != ',') return false;
+    sequence = end+1;
+  }
   const PoseLayout *layout = fighter_pose_layout(sprite.sheet,slot);
-  if(!sprite.colors || !layout) return false;
-  SpriteTile tiles[MAX_POSE_TILES];
-  if(!pose_fits(layout,read_fighter_pose(sprite.sheet,slot,tiles,MAX_POSE_TILES))) return false;
+  if(!pose_fits(layout,bank.loaded)) return false;
   for(unsigned i = 0; i < layout->count; i++) {
+    PosePiece piece = pose_piece(layout,i);
     int left = BATTLE_WIDTH/2+layout->tiles[i].x;
     int top = BATTLE_HEIGHT/2+layout->tiles[i].y;
     if(left < 0 || left+8 > BATTLE_WIDTH || top < 0 || top+8 > BATTLE_HEIGHT) return false;
     for(unsigned y = 0; y < 8; y++)
       for(unsigned x = 0; x < 8; x++) {
-        unsigned ink = tiles[pose_tile(layout,i)][y][x];
+        unsigned ink = bank.tiles[piece.tile][piece.flips & POSE_FLIP_Y ? 7-y : y][piece.flips & POSE_FLIP_X ? 7-x : x];
         if(ink) image->color[top+y][left+x] = fighter_colors[sprite.colors][ink];
       }
   }
@@ -99,7 +111,7 @@ int main(int argc, char **argv) {
   static const char *const scenes[BATTLE_SCENES] = {
     "earth","kai","earth-sky","cave","namek","namek-sky","gravity"
   };
-  unsigned action = SHEET_SLOTS;
+  const char *action = NULL;
   while(argc > 1 && !strncmp(argv[argc-1], "--", 2)) {
     const char *arg = argv[--argc];
     if(!battle && !strcmp(arg, "--battle")) battle = true;
@@ -111,14 +123,7 @@ int main(int argc, char **argv) {
         return 1;
       }
     }
-    else if(action == SHEET_SLOTS && !strncmp(arg,"--action=",9)) {
-      unsigned long slot = strtoul(arg+9,&end,10);
-      if(end == arg+9 || *end || slot >= SHEET_SLOTS) {
-        fprintf(stderr,"Invalid action slot %s\n",arg+9);
-        return 1;
-      }
-      action = slot;
-    }
+    else if(!action && !strncmp(arg,"--action=",9)) action = arg+9;
     else if(appearance == ORIGINAL_POSE && !strcmp(arg, "--pose=0")) appearance = SUBSTITUTE_ZERO;
     else if(appearance == ORIGINAL_POSE && !strcmp(arg, "--pose=1")) appearance = SUBSTITUTE_ONE;
     else {
@@ -129,11 +134,11 @@ int main(int argc, char **argv) {
   /* Accept the previous command line with a leading ROM path. */
   int arg = argc == 4 ? 2 : 1;
   unsigned long group = argc == arg+2 ? strtoul(argv[arg], &end, 10) : REV1_GROUPS;
-  bool single = action < SHEET_SLOTS;
+  bool single = action != NULL;
   if((single && (scene >= 0 || appearance != ORIGINAL_POSE)) || group >= (single ? REV1_ENEMIES : REV1_GROUPS) ||
      end == argv[arg] || *end) {
     fprintf(stderr, "Usage: dbz-formation group-number output.ppm [--battle] [--ground|--scene=name] [--pose=0|--pose=1]\n"
-                    "       dbz-formation fighter-number output.ppm --action=slot [--battle]\n");
+                    "       dbz-formation fighter-number output.ppm --action=slot[,slot...] [--battle]\n");
     return 1;
   }
   static BattleImage image;
@@ -143,7 +148,7 @@ int main(int argc, char **argv) {
             (single ? show_action(&image,group,action) : render(&image,group,appearance,scene)) &&
             (!battle || show_opening_hand(&image));
   if(!ok) {
-    if(single) fprintf(stderr,"Cannot draw fighter %lu slot %u independently\n",group,action);
+    if(single) fprintf(stderr,"Cannot draw fighter %lu with uploads %s\n",group,action);
     else fprintf(stderr, "Cannot draw group %lu with this pose\n", group);
     return 1;
   }

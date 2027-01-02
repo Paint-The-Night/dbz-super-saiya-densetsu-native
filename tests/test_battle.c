@@ -102,10 +102,20 @@ static void test_sprites(void) {
 
 static void test_fighter_poses(void) {
   SpriteTile tiles[MAX_POSE_TILES];
-  unsigned slots = 0, largest = 0, layouts = 0;
+  unsigned slots = 0, largest = 0, layouts = 0, partial = 0;
   bool seen[DRAWING_COUNT] = {false};
   for(unsigned sheet = 0; sheet < SHEET_COUNT; sheet++) {
     if(sheet != base_fighter_sheet(sheet)) continue;
+    PoseBank bank = {0};
+    unsigned previous = 0;
+    for(unsigned slot = 0; slot < SHEET_SLOTS; slot++) {
+      unsigned count = read_fighter_pose(sheet,slot,tiles,MAX_POSE_TILES);
+      if(count > bank.loaded) {
+        CHECK(upload_pose(&bank,sheet,slot));
+        previous = slot;
+      }
+    }
+    const PoseBank initial = bank;
     for(unsigned slot = 0; slot < SHEET_SLOTS; slot++) {
       unsigned drawing = fighter_sheets[sheet][slot];
       unsigned size = read_fighter_pose(sheet,slot,tiles,MAX_POSE_TILES);
@@ -113,6 +123,15 @@ static void test_fighter_poses(void) {
       if(layout) {
         CHECK(drawing && layout->count && layout->count <= MAX_POSE_PLACEMENTS);
         layouts++;
+        if(!pose_fits(layout,size)) {
+          partial++;
+          bank = (PoseBank){0};
+          CHECK(upload_pose(&bank,sheet,previous));
+          CHECK(upload_pose(&bank,sheet,slot));
+          CHECK(pose_fits(layout,bank.loaded));
+          CHECK(!memcmp(bank.tiles,tiles,size*sizeof(SpriteTile)));
+          CHECK(!memcmp(bank.tiles+size,initial.tiles+size,(initial.loaded-size)*sizeof(SpriteTile)));
+        }
       }
       if(!drawing) {
         CHECK(!size);
@@ -125,7 +144,7 @@ static void test_fighter_poses(void) {
       if(size > largest) largest = size;
     }
   }
-  CHECK(slots == 847 && largest == 69 && layouts == 837);
+  CHECK(slots == 847 && largest == 69 && layouts == 842 && partial == 54);
   const PoseLayout *armor = fighter_pose_layout(SHEET_FRIEZA1,28);
   unsigned supplied = read_fighter_pose(SHEET_FRIEZA1,28,tiles,MAX_POSE_TILES);
   CHECK(supplied == 69 && armor && armor->count == 20);
@@ -138,9 +157,22 @@ static void test_fighter_poses(void) {
   CHECK(face->count == 43 && pose_tile(face,10) == 10 && pose_tile(face,11) == 12);
   face = fighter_pose_layout(SHEET_FRIEZA3,27);
   CHECK(pose_fits(face,37) && !pose_fits(face,36));
-  CHECK(face->count == 78 && face->mirrorFrom == 39);
+  CHECK(face->count == 78 && pose_piece(face,38).flips == 0);
+  CHECK(pose_piece(face,39).flips == POSE_FLIP_X);
   CHECK(pose_tile(face,0) == 4 && pose_tile(face,38) == 36);
   CHECK(pose_tile(face,39) == 34 && pose_tile(face,44) == 0);
+  const PoseLayout *orb = fighter_pose_layout(SHEET_FRIEZA4,30);
+  CHECK(pose_fits(orb,1) && orb->count == 4);
+  for(unsigned i = 0; i < 4; i++) {
+    PosePiece piece = pose_piece(orb,i);
+    CHECK(piece.tile == 0 && piece.flips == i);
+  }
+  for(unsigned slot = 0; slot < 4; slot++) {
+    const PoseLayout *parts = fighter_pose_layout(SHEET_28,slot);
+    CHECK(pose_fits(parts,16));
+    CHECK(pose_piece(parts,parts->count-3).flips == (slot ? POSE_FLIP_X : 0));
+    CHECK(!pose_piece(parts,parts->count-2).flips);
+  }
   CHECK(!fighter_pose_layout(SHEET_COUNT,0));
   CHECK(!fighter_pose_layout(SHEET_NAIL,28));
   CHECK(fighter_pose_layout(SHEET_NAIL,3) == fighter_pose_layout(SHEET_PICCOLO,3));
