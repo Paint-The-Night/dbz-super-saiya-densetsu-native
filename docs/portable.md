@@ -197,6 +197,18 @@ the turn sequence. Each confirmation resolves one target. When the
 round ends, `deal_next_round` supplies both hands. The field resumes
 through `return_to_field`, with flight paused at the encounter point.
 
+The fighter, planet and impact cameras use the zoom stages in
+`src/engine/impact.c`. Each stage applies its step once more on the
+frame when the scale first reaches or crosses the threshold. The
+cartridge builder packs those same stages into four directories at
+$04:8D17. Two directories share the fighter curve.
+
+`flight_matrix` uses 256 angular steps per turn. At the peaks it
+preserves the full scale, just as $04:80A9 does. The raw sprite
+paths use the eight-bit samples directly. The graphics ROM test checks
+all 256 angles at 121 scale combinations and replays each of the four
+zoom directories for 160 ticks.
+
 A follow-up attack can show the attacker flying toward the camera.
 `battle_flyer` maps 105 fighter records to 45 flight styles or no close-up.
 The C player draws this after resolving both hits. It pauses combat rolls
@@ -2788,7 +2800,10 @@ frame it closes one sixteenth of the remaining distance, retaining
 fractional pixels. The streaks stop for four rapid flashes. Porunga’s
 horns rise into place before the dragon fades in. The cartridge sets
 the sprite blue channel immediately and raises red and green one step
-per frame. Background colors use a separate fade.
+per frame. The landing on Namek uses the same `scene_color` function.
+The graphics ROM test compares each channel at all 32 starting and
+target intensities and all 31 nonzero step sizes against $04:95A3.
+Background colors use a separate fade.
 
 The `dragon_scene_equivalence` test requests scenes 8 and 18 in Rev 1.
 It synchronizes the C animation clock at the first fade frame, then

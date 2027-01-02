@@ -5,6 +5,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+uint16_t shift_color(uint16_t start, uint16_t target, unsigned amount);
+uint16_t scene_color(uint16_t start, uint16_t target, unsigned amount);
+
 enum { TILE_ROWS = 8, TILE_BYTES = 2 * TILE_ROWS };
 
 /* Expand one length-prefixed block. Input and output must be disjoint.

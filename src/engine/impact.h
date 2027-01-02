@@ -7,6 +7,18 @@ typedef enum {
   NAMEK_CLIFF, EARTH_CLIFF, IMPACT_VIEWS
 } ImpactView;
 
+/* One turn is 256 steps. A scale of 256 samples one pixel per pixel. */
+extern const uint8_t flight_arc[128];
+int flight_sine(unsigned angle);
+typedef struct { int xx, xy, yx, yy; } FlightMatrix;
+FlightMatrix flight_matrix(unsigned angle, uint16_t horizontal, uint16_t vertical);
+
+typedef enum { ZOOM_PLANET, ZOOM_FIGHTER, ZOOM_IMPACT, ZOOM_CURVES } ZoomCurve;
+enum { ZOOM_STAGES = 8 };
+typedef struct { uint16_t threshold; uint8_t step; } ZoomStage;
+extern const ZoomStage zoom_stages[ZOOM_CURVES][ZOOM_STAGES];
+unsigned flight_scale(ZoomCurve curve, unsigned tick);
+
 typedef enum { STRAIGHT_DOWN, SPIN_RIGHT, SPIN_LEFT } DiveMotion;
 typedef struct { ImpactView view; DiveMotion motion; } ImpactScene;
 typedef enum { EARTH_FIELD, NAMEK_FIELD, KAI_FIELD, NO_FIELD, NAMEK_INTERIOR } BattleField;

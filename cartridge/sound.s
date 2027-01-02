@@ -1,7 +1,7 @@
 ; Host side of the SPC700 protocol. Port 0 carries driver commands,
 ; port 1 carries effects, and port 3 carries the parameter for $88.
 .scope Sound
-.segment "SOUND_DRIVER"
+.segment "BANK04_START"
 .org $04844a
 .a8
 .i16

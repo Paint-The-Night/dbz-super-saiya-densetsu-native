@@ -1,6 +1,64 @@
 #include "impact.h"
 #include "impact_art.inc"
 
+const uint8_t flight_arc[128] = {
+  0, 6, 13, 19, 25, 31, 37, 44, 50, 56, 62, 68, 74, 80, 86, 92,
+  98, 103, 109, 115, 120, 126, 131, 136, 142, 147, 152, 157, 162, 167, 171, 176,
+  180, 185, 189, 193, 197, 201, 205, 208, 212, 215, 219, 222, 225, 228, 231, 233,
+  236, 238, 240, 242, 244, 246, 247, 249, 250, 251, 252, 253, 254, 254, 255, 255,
+  255, 255, 255, 254, 254, 253, 252, 251, 250, 249, 247, 246, 244, 242, 240, 238,
+  236, 233, 231, 228, 225, 222, 219, 215, 212, 208, 205, 201, 197, 193, 189, 185,
+  180, 176, 171, 167, 162, 157, 152, 147, 142, 136, 131, 126, 120, 115, 109, 103,
+  98, 92, 86, 80, 74, 68, 62, 56, 50, 44, 37, 31, 25, 19, 13, 6,
+};
+
+/* Sprite paths use the raw eight-bit samples, even at the peaks. */
+int flight_sine(unsigned angle) {
+  int value = flight_arc[angle%128];
+  return angle&128 ? -value : value;
+}
+
+/* $04:80A9 bypasses multiplication at the two peaks because 256
+ * does not fit in the sample table. Truncate towards zero. */
+static int scaled_sine(unsigned angle, uint16_t scale) {
+  if(angle%128 == 64) return angle&128 ? -(int)scale : (int)scale;
+  return flight_sine(angle)*scale/256;
+}
+
+FlightMatrix flight_matrix(unsigned angle, uint16_t horizontal, uint16_t vertical) {
+  return (FlightMatrix){
+     scaled_sine(angle+64,horizontal), scaled_sine(angle,horizontal),
+    -scaled_sine(angle,vertical),      scaled_sine(angle+64,vertical)
+  };
+}
+
+/* $04:8C50. On the frame that reaches the threshold the old step
+ * still applies. The next frame uses the new step. */
+const ZoomStage zoom_stages[ZOOM_CURVES][ZOOM_STAGES] = {
+  [ZOOM_PLANET] = {{320,6},{240,8},{176,10},{96,12},{0,16}},
+  [ZOOM_FIGHTER] = {{320,16},{272,8},{256,4},{240,2},{192,4},{160,8},{128,16},{0,24}},
+  [ZOOM_IMPACT] = {{192,4},{160,6},{128,8},{64,12},{0,16}}
+};
+
+unsigned flight_scale(ZoomCurve curve, unsigned tick) {
+  if((unsigned)curve >= ZOOM_CURVES) return 0;
+  unsigned scale = curve == ZOOM_IMPACT ? 256 : 1024;
+  unsigned hold = curve == ZOOM_IMPACT ? 17 : 1;
+  if(tick <= hold) return scale;
+  unsigned remaining = tick-hold;
+  for(unsigned i = 0; i < ZOOM_STAGES; i++) {
+    ZoomStage stage = zoom_stages[curve][i];
+    if(!stage.step) break;
+    unsigned frames = scale > stage.threshold ? (scale-stage.threshold+stage.step-1)/stage.step+1 : 1;
+    if(frames > remaining) frames = remaining;
+    if(frames*stage.step >= scale) return 0;
+    scale -= frames*stage.step;
+    remaining -= frames;
+    if(!remaining) return scale;
+  }
+  return 0;
+}
+
 const ImpactSheet impactSheets[3] = {
   {36,planetTiles}, {189,coastTiles}, {135,cliffTiles}
 };

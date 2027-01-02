@@ -883,6 +883,64 @@ static bool pack_transformation(Section *out) {
   return true;
 }
 
+/* The scene index selects the player, cast and scenery independently.
+ * The last camera address points beyond the map records at code. */
+static void pack_chapter_views(Section *out) {
+  static const struct { unsigned x,y; uint8_t art,pose,facing; } player[] = {
+    {608,712,2,8,3}, {888,1416,2,8,3}, {880,904,0,7,1}, {904,2008,1,6,1},
+    {392,648,0,4,0}, {1984,896,1,6,1}, {128,168,1,6,1}, {128,152,1,6,1},
+    {2000,856,1,4,0}, {1280,248,1,4,0}, {800,1140,0,1,4}, {128,120,0,4,0}
+  };
+  static uint8_t starts[12*10];
+  for(unsigned i = 0; i < 12; i++) {
+    word(starts+2*i,0x9814+8*i);
+    uint8_t *p = starts+24+8*i;
+    p[0] = 0; /* on foot */
+    word(p+1,player[i].x);
+    word(p+3,player[i].y);
+    p[5] = player[i].art;
+    p[6] = player[i].pose;
+    p[7] = player[i].facing;
+  }
+  out[0] = (Section){0x217fc,sizeof starts,starts};
+
+  enum { KEEP = 255 };
+  static const struct { bool stopSound; uint8_t state,scene,map; } exits[28] = {
+    {true,6,KEEP,0}, {false,8,1,KEEP}, {false,8,2,KEEP}, {true,8,3,KEEP},
+    {true,8,4,KEEP}, {true,6,KEEP,9}, {true,6,KEEP,5}, {false,8,12,KEEP},
+    {false,8,9,KEEP}, {false,8,13,KEEP}, {false,0,KEEP,KEEP}, {true,8,18,KEEP},
+    {false,10,KEEP,KEEP}, {false,10,KEEP,KEEP}, {false,10,KEEP,KEEP}, {true,0,KEEP,16},
+    {true,12,KEEP,KEEP}, {true,0,KEEP,KEEP}, {true,6,KEEP,22}, {false,10,KEEP,KEEP},
+    {true,8,6,KEEP}, {true,6,KEEP,20}, {false,10,KEEP,KEEP}, {false,10,KEEP,KEEP},
+    {false,10,KEEP,KEEP}, {true,0,KEEP,KEEP}, {true,2,KEEP,KEEP}, {false,10,KEEP,KEEP}
+  };
+  static uint8_t transitions[4][28];
+  for(unsigned i = 0; i < 28; i++) {
+    transitions[0][i] = exits[i].stopSound ? 0x83 : 0;
+    transitions[1][i] = exits[i].state;
+    transitions[2][i] = exits[i].scene;
+    transitions[3][i] = exits[i].map;
+  }
+  out[1] = (Section){0x21a0e,sizeof transitions,(const uint8_t *)transitions};
+
+  static const uint8_t views[27] = {
+    0,1,2,3,4,4,5,6,7,7,7,7,8,9,9,9,10,11,12,13,13,13,13,13,13,13,13
+  };
+  static const struct { unsigned x,y; uint8_t map; } cameras[13] = {
+    {0,0,63},{512,576,0},{0,0,55},{768,1280,0},{0,0,1},{0,0,0},{768,768,5},
+    {512,1024,11},{2560,2560,11},{768,1888,16},{256,512,16},{1856,768,16},{1152,128,16}
+  };
+  static uint8_t maps[54+5*13];
+  for(unsigned i = 0; i < 27; i++) word(maps+2*i,0x9c68+5*views[i]);
+  for(unsigned i = 0; i < 13; i++) {
+    uint8_t *p = maps+54+5*i;
+    word(p,cameras[i].x);
+    word(p+2,cameras[i].y);
+    p[4] = cameras[i].map;
+  }
+  out[2] = (Section){0x21c32,sizeof maps,maps};
+}
+
 static bool pack_chapter_groups(Section *out) {
   static uint8_t actors[256], scenery[256], soil[8];
   out[0] = (Section){0x21744,pack_groups(actors,0x9744,chapterCastIndex,12,chapterCast,10,false),actors};
@@ -951,6 +1009,7 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   out[77] = pack_snake_layout();
   if(!pack_streaks(out+78) || !pack_indoor_landscapes(out+81) ||
      !pack_landscape_variants(out+116)) return false;
+  pack_chapter_views(out+174);
   return pack_first_voyage(out+165) && pack_launch_poses(out+161) && pack_force(out+155) && pack_transformation(out+145) && pack_chapter_groups(out+141) && pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }

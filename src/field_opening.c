@@ -373,8 +373,6 @@ static void project_row(FieldScreen screen, int y, int scale, int tilt, int h, i
 
 #include "defeat_art.inc"
 
-static int sine(unsigned angle);
-
 static void paint_star(FieldScreen screen, int x, int y, unsigned tile) {
   if(y >= 4 && y < 244)
     paint_strip(screen,x-4,y-3,8,8,(const char *)stars[tile],defeatStarColors);
@@ -449,7 +447,7 @@ static bool render_defeat(const FieldGame *game, FieldScreen screen) {
       if(age >= 6) continue;
       int radius = game->defeat.spark[i].radius;
       unsigned angle = game->defeat.spark[i].angle;
-      paint_star(screen,128+radius*sine(angle)/256,120+radius*sine(angle+64)/256,age);
+      paint_star(screen,128+radius*flight_sine(angle)/256,120+radius*flight_sine(angle+64)/256,age);
     }
   }
   const FlightStyle *style = &flightStyles[battle_flyer(fighter)];
@@ -474,11 +472,6 @@ static void fly_in(FieldScreen screen, Flyer id, FlightPose pose) {
   for(int y = 1; y < FIELD_HEIGHT; y++)
     project_row(screen,y,pose.scale,pose.tilt,pose.panX-cx,pose.panY-cy,
                 cx-art->left,cy-art->top,art->width,art->height,art->pixels,style->colors+1);
-}
-
-static int sine(unsigned angle) {
-  int value = ending_arc[angle&127];
-  return angle&128 ? -value : value;
 }
 
 /* The Saiyans share one flight plane. Its top half rotates toward Nappa
@@ -506,40 +499,29 @@ void paint_saiyan_approach(FieldScreen screen, unsigned tick) {
     int angle = camera.angle;
     if(i) angle -= t < 64 ? 0 : (t-62)/2;
     else angle += t < 64 ? (t+3)/4 : 16;
-    int tilt = sine(angle)*scale/256;
-    if(angle) scale = sine(angle+64)*scale/256;
+    FlightMatrix cameraPlane = flight_matrix(angle,scale,scale);
     int x = camera.centerX+(i ? (t < 31 ? t+1 : 32) : 0);
     int y = camera.centerY+(i ? t+1 : 0);
     int first = i && split > 0 ? split+1 : 1;
     int last = i ? FIELD_HEIGHT-1 : split;
     for(int line = first; line <= last; line++)
-      project_row(screen,line,scale,tilt,camera.screenX-x,camera.screenY-y,
+      project_row(screen,line,cameraPlane.xx,cameraPlane.xy,camera.screenX-x,camera.screenY-y,
                   x-art->left,y-art->top-(i ? 256 : 0),art->width,art->height,
                   art->pixels,style->colors+1);
   }
 }
 
-
 /* The camera accelerates in stages. Once the scale falls below 240
  * the fighter turns one step per frame, through the target angle. */
 static FlightPose follow_up_pose(int bank, unsigned tick) {
-  static const struct { unsigned tick; int scale; } zoom[] = {
-    {0,1024}, {1,1024}, {46,304}, {51,264}, {54,252}, {61,238},
-    {74,186}, {79,146}, {82,98}, {85,26}
-  };
-  unsigned i = 1;
-  while(tick > zoom[i].tick) i++;
-  int span = zoom[i].tick-zoom[i-1].tick;
-  int elapsed = tick-zoom[i-1].tick;
-  int scale = zoom[i-1].scale+(zoom[i].scale-zoom[i-1].scale)*elapsed/span;
+  int scale = flight_scale(ZOOM_FIGHTER,tick);
   int offset = tick < 63 ? 64-(int)tick : 1;
   int direction = (bank > 0)-(bank < 0);
   int steps = tick > 60 ? (int)tick-60 : 0;
   int limit = direction*bank+1;
   int angle = direction*(steps < limit ? steps : limit);
-  int tilt = sine(angle)*scale/256;
-  if(angle) scale = sine(angle+64)*scale/256;
-  return (FlightPose){(int)tick,scale,tilt,128,-direction*offset,-offset};
+  FlightMatrix plane = flight_matrix(angle,scale,scale);
+  return (FlightPose){(int)tick,plane.xx,plane.xy,128,-direction*offset,-offset};
 }
 
 /* Goku banks into the camera on his way back from King Kai's planet.
@@ -551,10 +533,9 @@ void paint_goku_return(FieldScreen screen, unsigned tick) {
   if(tick) speed_lines(screen,tick+4,style->lineColor);
   int angle = tick < 46 ? style->bankAngle : tick < 65 ? (int)tick-65 : 0;
   int center = tick < 49 ? 128 : 176-(int)tick;
-  int scale = follow_up_pose(0,tick).scale;
-  int tilt = sine(angle)*scale/256;
-  if(angle) scale = sine(angle+64)*scale/256;
-  fly_in(screen,FLY_GOKU,(FlightPose){tick,scale,tilt,center,0,0});
+  int scale = flight_scale(ZOOM_FIGHTER,tick);
+  FlightMatrix plane = flight_matrix(angle,scale,scale);
+  fly_in(screen,FLY_GOKU,(FlightPose){tick,plane.xx,plane.xy,center,0,0});
 }
 
 /* Four ticks each toward white, the original color, black and back.
@@ -614,16 +595,6 @@ bool render_beam_follow_up(FieldScreen screen, Flyer id, unsigned remaining) {
 }
 
 /* The camera holds for 18 frames, then dives in five stages. */
-static int impact_scale(unsigned tick) {
-  if(tick <= 17) return 256;
-  if(tick <= 34) return 256-4*(int)(tick-17);
-  if(tick <= 40) return 188-6*(int)(tick-34);
-  if(tick <= 44) return 152-8*(int)(tick-40);
-  if(tick <= 50) return 120-12*(int)(tick-44);
-  if(tick <= 53) return 48-16*(int)(tick-50);
-  return 0;
-}
-
 /* The approach and battle impacts share the same tiled plane,
  * palette and quarter-pixel scanline rounding around (128,128). */
 static bool project_landscape(FieldScreen screen, ImpactView view, int scale, int tilt, bool flash) {
@@ -653,11 +624,9 @@ static bool project_landscape(FieldScreen screen, ImpactView view, int scale, in
  * magnification drops faster as the camera approaches the surface. */
 bool paint_planet_approach(FieldScreen screen, unsigned tick) {
   if(tick >= PLANET_ZOOM_LENGTH) return false;
-  int distance = 1024;
-  for(unsigned i = 1; i < tick; i++)
-    distance -= i < 120 ? 6 : i < 130 ? 8 : i < 137 ? 10 : i < 144 ? 12 : 16;
-  int scale = 225*distance/256, tilt = -120*distance/256;
-  if(!project_landscape(screen,KAI_PLANET,scale,tilt,false)) return false;
+  int distance = flight_scale(ZOOM_PLANET,tick);
+  FlightMatrix plane = flight_matrix(-20,distance,distance);
+  if(!project_landscape(screen,KAI_PLANET,plane.xx,plane.xy,false)) return false;
   if(tick) speed_lines(screen,tick+5,0);
   return true;
 }
@@ -665,15 +634,11 @@ bool paint_planet_approach(FieldScreen screen, unsigned tick) {
 bool render_impact(FieldScreen screen, ImpactScene scene, unsigned tick) {
   if((unsigned)scene.view >= IMPACT_VIEWS || (unsigned)scene.motion > SPIN_LEFT ||
      tick >= IMPACT_FRAMES) return false;
-  int scale = impact_scale(tick), tilt = 0;
-  if(scene.motion != STRAIGHT_DOWN && tick > 18 && scale) {
-    int angle = (int)tick-18;
-    if(scene.motion == SPIN_LEFT) angle = -angle;
-    tilt = scale*sine(angle)/256;
-    scale = scale*sine(angle+64)/256;
-  }
+  int scale = flight_scale(ZOOM_IMPACT,tick);
+  int spin = scene.motion == STRAIGHT_DOWN || tick <= 18 ? 0 : (int)tick-18;
+  FlightMatrix plane = flight_matrix(scene.motion == SPIN_LEFT ? -spin : spin,scale,scale);
   bool flash = tick >= 56 && (tick%16 >= 8 || tick == 96);
-  if(!project_landscape(screen,scene.view,scale,tilt,flash)) return false;
+  if(!project_landscape(screen,scene.view,plane.xx,plane.xy,flash)) return false;
   if(tick && tick < 56) speed_lines(screen,tick+7,0);
   return true;
 }
@@ -711,8 +676,8 @@ static void clouds(FieldScreen screen, unsigned tick, bool extraUpdate, uint16_t
       motion--;
     } else if(extraUpdate && born < 573) motion++;
     int radius = 120-8*motion;
-    int x = 128+sine(angle+64)*radius/256;
-    int y = 121+sine(angle)*radius/256;
+    int x = 128+flight_sine(angle+64)*radius/256;
+    int y = 121+flight_sine(angle)*radius/256;
     switch(age/2) {
       case 0: CLOUD(cloud0,x-32,y-32); break;
       case 1: CLOUD(cloud1,x-24,y-24); break;
@@ -736,8 +701,8 @@ static void riders(FieldScreen screen, unsigned tick) {
   else if(tick == 540) scale = 256;
   else if(tick > 540 && tick < 572) {
     unsigned angle = (tick-541)*8;
-    scale = sine(angle+64);
-    tilt = sine(angle);
+    scale = flight_sine(angle+64);
+    tilt = flight_sine(angle);
   } else if(tick >= 572) scale = zoom(264,tick-572);
   for(int y = 1; y < FIELD_HEIGHT; y++)
     project_row(screen,y,scale,tilt,-128,-120,32,48,72,COUNT(nimbus),(const char *)nimbus,nimbusPalette+1);

@@ -107,6 +107,29 @@ bool pack_flyers(Section out[FLYER_SECTIONS]) {
     if(i < 21) size += 2*style->colorCount;
     else tail += 2*style->colorCount;
   }
+  /* Four directories share three curves. Unused directory slots
+   * point at the byte immediately following the curve. */
+  static uint8_t zoom[0x8d8d-0x8d17];
+  const ZoomCurve curves[] = {ZOOM_PLANET,ZOOM_FIGHTER,ZOOM_FIGHTER,ZOOM_IMPACT};
+  unsigned start = 0x8d57;
+  for(unsigned i = 0; i < 4; i++) {
+    if(i == 2) {
+      memcpy(zoom+32,zoom+16,16);
+      continue;
+    }
+    for(unsigned j = 0; j < ZOOM_STAGES; j++) {
+      ZoomStage stage = zoom_stages[curves[i]][j];
+      word(zoom+16*i+2*j,start);
+      if(!stage.step) continue;
+      if(start+3 > 0x8d8d) return false;
+      uint8_t *entry = zoom+(start-0x8d17);
+      word(entry,stage.threshold);
+      entry[2] = stage.step;
+      start += 3;
+    }
+  }
+  if(start != 0x8d8d) return false;
+  out[9+FLIGHT_DRAWINGS] = (Section){0x20d17,sizeof zoom,zoom};
   static uint8_t lines[FLYER_COUNT];
   for(unsigned i = 0; i < FLYER_COUNT; i++) lines[i] = flightStyles[i].lineColor ? 0xff : 0;
   out[8+FLIGHT_DRAWINGS] = (Section){0x20fc2,sizeof lines,lines};

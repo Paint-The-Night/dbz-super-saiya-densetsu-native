@@ -8,6 +8,7 @@
 #include "engine/chase.h"
 #include "engine/growth.h"
 #include "engine/ending.h"
+#include "engine/impact.h"
 #include "engine/recovery.h"
 #include "engine/encounter.h"
 #include "story_assets.h"
@@ -120,6 +121,7 @@ static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 static void run_with_a(unsigned entry, uint8_t value) {
   Cpu cpu = {.a=value, .read=read_byte, .write=write_byte, .idle=idle,
              .pc=(uint16_t)entry, .k=entry >> 16, .sp=0x1ff, .mf=true, .i=true};
+  if(entry == 0x048c50) cpu.mf = false;
   if(entry == 0x1d878a) cpu.x = value;
   if(entry == 0x05bf34) cpu.x = 6*value;
   if(entry == 0x05c029) {
@@ -176,6 +178,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(entry == 0xb42d && !cpu.k && cpu.pc == 0xb442) return; /* End of star initialization. */
     if(entry == 0x00877e && cpu.k == 0 && cpu.pc == 0x87d0) return;
     if((entry == 0x05e089 || entry == 0x05e102) && cpu.k == 5 && cpu.pc == 0x9000) return;
+    if(entry == 0x048c50 && cpu.k == 4 && cpu.pc == 0x9000) return;
     if(entry == 0x05f831 && cpu.k == 5 && cpu.pc == 0xf844) return;
     /* Effect tilemap is complete before the display helpers run. */
     if(cpu.k == 5 && ((entry == 0x05eb08 && cpu.pc == 0xeb27) ||
@@ -5023,6 +5026,76 @@ static unsigned flight_word(unsigned pos) {
   return ram[pos]+256u*ram[pos+1];
 }
 
+static void test_scene_colors(void) {
+  /* Cycle each channel through every starting and target intensity.
+   * Vary their directions independently to detect cross-channel carry. */
+  for(unsigned a = 0; a < 32; a++)
+    for(unsigned b = 0; b < 32; b++)
+      for(unsigned step = 1; step <= 31; step++) {
+        unsigned start = a | ((31-a)<<5) | (b<<10);
+        unsigned target = b | ((31-b)<<5) | (a<<10);
+        source = (start<<5)|step;
+        ram[0] = 0;
+        ram[1] = 16;
+        ram[2] = 0;
+        ram[4] = step;
+        ram[5] = 0;
+        ram[6] = target;
+        ram[7] = target >> 8;
+        ram[0x1000] = start;
+        ram[0x1001] = start >> 8;
+        run(0x0495a3);
+        CHECK(flight_word(0x1000) == scene_color(start,target,step));
+      }
+}
+
+static void test_flight_zoom(void) {
+  static const unsigned tables[] = {0x8d17,0x8d27,0x8d37,0x8d47};
+  for(unsigned i = 0; i < 4; i++) {
+    ZoomCurve curve = i == 0 ? ZOOM_PLANET : i == 3 ? ZOOM_IMPACT : ZOOM_FIGHTER;
+    unsigned hold = i == 3 ? 17 : 1;
+    unsigned scale = i == 3 ? 256 : 1024;
+    ram[0x121d] = 0;
+    for(unsigned tick = 0; tick < 160; tick++) {
+      source = i*256+tick;
+      if(tick > hold && scale) {
+        ram[0] = tables[i];
+        ram[1] = tables[i] >> 8;
+        ram[2] = 4;
+        ram[0x1202] = scale;
+        ram[0x1203] = scale >> 8;
+        run(0x048c50);
+        scale = flight_word(0x1202);
+        CHECK(scale == flight_word(0x1204));
+        if(scale >= 0x8000) scale = 0;
+      }
+      CHECK(flight_scale(curve,tick) == scale);
+    }
+  }
+}
+
+static void test_flight_matrix(void) {
+  static const uint16_t scales[] = {0,1,127,255,256,257,960,1024,16384,32767,65535};
+  unsigned count = sizeof scales/sizeof *scales;
+  for(unsigned i = 0; i < count; i++)
+    for(unsigned j = 0; j < count; j++)
+      for(unsigned angle = 0; angle < 256; angle++) {
+        source = (i*count+j)*256+angle;
+        ram[0x1200] = angle;
+        ram[0x1202] = scales[i];
+        ram[0x1203] = scales[i] >> 8;
+        ram[0x1204] = scales[j];
+        ram[0x1205] = scales[j] >> 8;
+        run(0x0480a9);
+        FlightMatrix plane = flight_matrix(angle,scales[i],scales[j]);
+        CHECK(flight_word(0x1206) == (uint16_t)plane.xx);
+        CHECK(flight_word(0x1208) == (uint16_t)plane.xy);
+        CHECK(flight_word(0x120a) == (uint16_t)plane.yx);
+        CHECK(flight_word(0x120c) == (uint16_t)plane.yy);
+      }
+  memset(ram,0,sizeof ram);
+}
+
 /* The ROM builds half of each effect and reflects it into the other
  * half of the tilemap. Check blank margins separately from blank tiles
  * inside the drawing, which still receive reflection flags. */
@@ -5703,6 +5776,9 @@ int main(int argc, char **argv) {
   test_effect_updates();
   test_projectile_patterns();
   test_stationary_beams();
+  test_scene_colors();
+  test_flight_zoom();
+  test_flight_matrix();
   test_mirrored_effects();
   test_rock_motion();
   test_cliff_effects();

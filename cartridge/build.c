@@ -6,6 +6,7 @@
 #include "engine/radar.h"
 #include "engine/melee.h"
 #include "engine/ending.h"
+#include "engine/impact.h"
 #include "engine/flight.h"
 #include "engine/combat.h"
 #include "engine/roster.h"
@@ -698,11 +699,18 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x1f583, 0x73, NULL},
     {0x1f5f6, 0x1ae, NULL},
     {0x1f7a4, 0x363, NULL},
-    {0x201fe, sizeof ending_arc, ending_arc},
     {0x1fb07, 0x25d, NULL},
     {0x1fd64, 0xaa, NULL},
     {0x1fe0e, 0x1c, NULL},
-    {0x2044a, 0x22a, NULL},
+    {0x20000, 0x1fe, NULL}, {0x201fe, sizeof flight_arc, flight_arc},
+    {0x2027e, 0x3f6, NULL},
+    {0x20674, 0x41b, NULL}, {0x20abc, 0x25b, NULL}, {0x20d8d, 0x235, NULL},
+    {0x21235, 0x50f, NULL},
+    {0x217b1, 0x4b, NULL},
+    {0x21874, 0x42, NULL},
+    {0x21904, 0x10a, NULL},
+    {0x21a7e, 0x1b4, NULL},
+    {0x21ca9, 0xa4, NULL},
     {0x21d4d, 0x40, NULL},
     {0x21d8d, sizeof sceneResources, sceneResources},
     {0x2295e, 0xaa, NULL},
@@ -984,10 +992,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
       fprintf(stderr, "Overlapping or out-of-range section at 0x%06zx\n", start);
       return 0;
     }
-    /* Banks $00 through $03 now have complete source coverage. A gap
-     * here must fail even when copying the input would hide it. */
-    if(start > cursor && cursor < 0x20000) {
-      fprintf(stderr,"Missing source in banks $00 through $03 at file offset 0x%06zx\n",cursor);
+    /* Reject gaps through $04:9DAC even if the input could hide them. */
+    if(start > cursor && cursor < 0x21dad) {
+      fprintf(stderr,"Missing source before $04:9DAD at file offset 0x%06zx\n",cursor);
       return 0;
     }
     memcpy(image+cursor, original+cursor, start-cursor);

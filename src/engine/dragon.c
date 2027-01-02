@@ -146,13 +146,9 @@ bool draw_dragon(uint8_t screen[][256][3], const TextFont *font, Dragon dragon, 
   /* Backgrounds fade by subtraction. The sprite palette instead raises
    * red and green one step at a time and sets blue immediately. */
   uint16_t face[16];
-  for(unsigned i = 0; i < 16; i++) {
-    uint16_t color = faceColors[16*dragon+i];
-    unsigned step = beam < REVEAL ? 0 : 31-fade;
-    unsigned red = color&31, green = (color>>5)&31;
-    face[i] = step ? (color&0x7c00) | (red < step ? red : step) |
-                     ((green < step ? green : step)<<5) : 0;
-  }
+  unsigned step = beam < REVEAL ? 0 : 31-fade;
+  for(unsigned i = 0; i < 16; i++)
+    face[i] = scene_color(0,faceColors[16*dragon+i],step);
   if(age < NIGHTFALL_FRAMES) {
     if(!paint_sky(screen,dragon,age)) return false;
     if(namekScene) colors[31] = shade(villageColors[1],-(int)age,false);

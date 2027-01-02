@@ -1,5 +1,6 @@
 #include "field_game.h"
 #include "engine/ending.h"
+#include "engine/impact.h"
 #include "engine/title.h"
 #include "engine/graphics.h"
 #include <string.h>
@@ -11,7 +12,7 @@
 
 static unsigned bob(unsigned tick) {
   unsigned phase = (tick*2)&255;
-  return phase < 128 ? ending_arc[phase] >> 6 : 0;
+  return phase < 128 ? flight_arc[phase] >> 6 : 0;
 }
 
 /* The distance remaining determines the speed. The low two bits of

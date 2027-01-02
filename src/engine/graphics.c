@@ -1,6 +1,25 @@
 #include "graphics.h"
 #include <string.h>
 
+uint16_t shift_color(uint16_t start, uint16_t target, unsigned amount) {
+  if(amount > 31) amount = 31;
+  unsigned result = 0;
+  for(unsigned bit = 0; bit < 15; bit += 5) {
+    unsigned a = (start>>bit)&31, b = (target>>bit)&31;
+    unsigned value = a+amount < b ? a+amount : b+amount < a ? a-amount : b;
+    result |= value<<bit;
+  }
+  return result;
+}
+
+/* $04:95A3 falls through to the target write after increasing blue.
+ * Darkening blue and both directions for red and green use the step. */
+uint16_t scene_color(uint16_t start, uint16_t target, unsigned amount) {
+  if(amount && (start&0x7c00) < (target&0x7c00))
+    start = (start&1023)|(target&0x7c00);
+  return shift_color(start,target,amount);
+}
+
 size_t unpack_graphics(const uint8_t *packed, size_t available,
                        uint8_t *output, size_t capacity) {
   if(!packed || !output || available < 2) return 0;

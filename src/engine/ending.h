@@ -52,6 +52,5 @@ enum { CREDIT_PAGES = 15, CREDIT_ROWS = 8, CREDIT_COLUMNS = 24 };
 typedef uint16_t CreditPage[CREDIT_ROWS][CREDIT_COLUMNS];
 size_t encode_ending(uint8_t *out, size_t capacity, EndingPassage passage);
 bool draw_credits(CreditPage tiles, unsigned page);
-extern const uint8_t ending_arc[128];
 bool ending_caption(TextPage *page, EndingPassage passage, unsigned elapsed);
 #endif

@@ -1102,16 +1102,6 @@ static void draw_ship(uint8_t screen[][256][3], CapsuleTiles *tiles, unsigned po
   paint_ship(screen,tiles,&capsulePoses[pose],field_colors[13][2].colors,drop);
 }
 
-static unsigned shift_color(unsigned start, unsigned target, unsigned amount) {
-  unsigned result = 0;
-  for(unsigned bit = 0; bit < 15; bit += 5) {
-    unsigned a = (start>>bit)&31, b = (target>>bit)&31;
-    unsigned value = a+amount < b ? a+amount : b+amount < a ? a-amount : b;
-    result |= value<<bit;
-  }
-  return result;
-}
-
 static unsigned ship_pose(unsigned age) {
   if(age < SHIP_HATCH) return HATCH_OPEN;
   if(age < SHIP_WINDOW) return capsuleSteps[(71-(age-SHIP_HATCH)/8)/2];
@@ -1197,12 +1187,6 @@ bool draw_island_launch(uint8_t screen[][256][3], unsigned age, int firstShake) 
   return launch_ship(screen,age,true,firstShake);
 }
 
-/* The blue channel brightens immediately but darkens gradually. */
-static unsigned landing_color(unsigned start, unsigned target, unsigned amount) {
-  if((start>>10) < (target>>10)) start = (start&1023)|(target&0x7c00);
-  return shift_color(start,target,amount);
-}
-
 /* The star layers brake together, then descend at different rates.
  * The near layer never moves more slowly than the distant one. */
 static void approach_namek(uint8_t screen[][256][3], CapsuleTiles *tiles, unsigned age,
@@ -1215,7 +1199,7 @@ static void approach_namek(uint8_t screen[][256][3], CapsuleTiles *tiles, unsign
   }
   uint16_t colors[16];
   for(unsigned i = 0; i < 16; i++)
-    colors[i] = age > 351 ? landing_color(starColors[i],villageColors[1],age-351) : starColors[i];
+    colors[i] = age > 351 ? scene_color(starColors[i],villageColors[1],age-351) : starColors[i];
   for(unsigned y = 24; y < 152; y++)
     for(unsigned x = 48; x < 208; x++) {
       unsigned ink = star_ink(tiles->stars,(x-2*distance)%256,(y+nearY)%256,
@@ -1256,7 +1240,7 @@ static bool land_ship(uint8_t screen[][256][3], unsigned age, unsigned distance,
     /* Sky color 12 stays green even after the rest of the palette returns. */
     for(unsigned i = 0; i < 32; i++) {
       colors[i] = villageColors[1];
-      if(i != 12 && age >= 416) colors[i] = landing_color(colors[i],villageColors[i],2*(age-415));
+      if(i != 12 && age >= 416) colors[i] = scene_color(colors[i],villageColors[i],2*(age-415));
     }
     int scroll = landing_scroll(age);
     for(unsigned y = 24; y < 152; y++)

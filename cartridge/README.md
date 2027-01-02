@@ -521,9 +521,15 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:FD64–FE0D | 01FD64–01FE0D | 170 | ginyu.s, restore the party for the ship rematch |
 | $03:FE0E–FE29 | 01FE0E–01FE29 | 28 | field_events.s, suspend the current event |
 | $03:FE2A–FFFF | 01FE2A–01FFFF | 470 | $FF padding |
-| $04:81FE–827D | 0201FE–02027D | 128 | Flight arc samples used by the closing scene |
+| $04:8000–81FD | 020000–0201FD | 510 | flight_plane.s, scroll transfers and Mode 7 rotation |
+| $04:81FE–827D | 0201FE–02027D | 128 | impact.c, half-turn samples shared by flight, titles and ending |
+| $04:827E–8449 | 02027E–020449 | 460 | flight_plane.s, tile runs, field backups, palette attributes and tile conversion |
 | $04:844A–8673 | 02044A–020673 | 554 | sound.s, bank switching, command and effect queues, SPC700 upload |
+| $04:8674–8A8E | 020674–020A8E | 1,051 | flight_scenes.s, load, position and display flight and impact graphics |
 | $04:8A8F–8ABB | 020A8F–020ABB | 45 | Follow-up turn angles |
+| $04:8ABC–8D16 | 020ABC–020D16 | 603 | flight_scenes.s, camera motion, banking and impact flash |
+| $04:8D17–8D8C | 020D17–020D8C | 118 | flyers.c, zoom directories and stages from engine/impact.c |
+| $04:8D8D–8FC1 | 020D8D–020FC1 | 565 | flight_scenes.s, backdrop pulse, split view and speed line animation |
 | $04:8FC2–8FEE | 020FC2–020FEE | 45 | Speed line colors |
 | $04:8FEF–90FC | 020FEF–0210FC | 270 | Flight drawing, layout and palette selections |
 | $04:90FD–9112 | 0210FD–021112 | 22 | Impact sheet selections |
@@ -533,8 +539,19 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:9187–919E | 021187–02119E | 24 | Impact drawing and layout pointers |
 | $04:919F–9225 | 02119F–021225 | 135 | Flight palette pointers |
 | $04:9226–9234 | 021226–021234 | 15 | Impact palette pointers |
+| $04:9235–9393 | 021235–021393 | 351 | scene_setup.s, scene selection and HDMA setup |
+| $04:9394–9568 | 021394–021568 | 469 | scene_setup.s, scanline effects and layer settings |
+| $04:9569–9743 | 021569–021743 | 475 | scene_setup.s, portrait reset, color fades, field backups and actor placement |
 | $04:9744–97B0 | 021744–0217B0 | 109 | Chapter cast pointers, positions and poses |
+| $04:97B1–97FB | 0217B1–0217FB | 75 | scene_setup.s, place the player |
+| $04:97FC–9873 | 0217FC–021873 | 120 | story.c, twelve player positions and poses with pointers |
+| $04:9874–98B5 | 021874–0218B5 | 66 | scene_setup.s, place the scenery |
 | $04:98B6–9903 | 0218B6–021903 | 78 | Chapter scenery pointers and positions |
+| $04:9904–9A0D | 021904–021A0D | 266 | scene_setup.s, initialize, skip and leave a scene |
+| $04:9A0E–9A7D | 021A0E–021A7D | 112 | story.c, sound, next state, scene and map for 28 exits |
+| $04:9A7E–9C31 | 021A7E–021C31 | 436 | scene_setup.s, text scrolling, display profiles and camera setup |
+| $04:9C32–9CA8 | 021C32–021CA8 | 119 | story.c, map and camera positions with 27 pointers |
+| $04:9CA9–9D4C | 021CA9–021D4C | 164 | scene_setup.s, sprite selection and foreground separation |
 | $04:9D4D–9D8C | 021D4D–021D8C | 64 | launch.s, star colors and scene resource selection |
 | $04:9D8D–9DAC | 021D8D–021DAC | 32 | Scene resource IDs |
 | $04:A95E–AA07 | 02295E–022A07 | 170 | launch.s, land the Namekian ship and resume the second page |
