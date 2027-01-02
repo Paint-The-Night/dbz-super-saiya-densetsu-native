@@ -2508,8 +2508,8 @@ values that keep the old destination. The C player uses entries 0
 through 7, 9 and 10. All four scenes above now animate in the C player.
 
 With a local Rev 1 image, `raditz_chapters_equivalence` compares all
-7,125 frames from the opening fade of narration 112 through the first
-attack panel in the sparring battle. It runs the five narration cards
+7,436 frames from the opening fade of narration 112 through Piccolo's
+first rising kick in the sparring battle. It runs the five narration cards
 and four scenes in one session, pressing confirm every 110 frames
 from frame 1300 until the cave loads. The scene clock continues through fades and
 pauses during loading. Its phase affects the stars, the spacing between
@@ -2606,10 +2606,18 @@ the test chooses Fight, Manual, Gohan, the first card and Piccolo.
 The remaining cards slide left. The cave loads over 42 frames without
 the outdoor sky flash. The lower window appears on frame 8225 and
 the cave on frame 8236. The test checks the attacking side and panel
-actor on frame 8279 and compares pixels through frame 8367, before
-the first strike. It uses default text speed and scripted button
+actor on frame 8279. It uses default text speed and scripted button
 presses. Separate route tests exercise fast reading and the direct
 interaction shortcut without copying random states.
+
+Frames 8368 through 8678 show action 7, a rising kick. This grade 3
+hit uses the same approach and exchange as the outdoor attack. In
+the cave, Gohan hits the ceiling and bounces twice while Piccolo
+holds the kick. The background shakes by two pixels and the shadow
+follows one frame later. The result window opens on frame 8578.
+The test compares every pixel through the end of this shot and checks
+that Piccolo deals 8 damage, leaving Gohan with 42 HP. The next
+fighter's turn and other outcomes in the cave are still unverified.
 
 Both routes test Gohan's level, the initial
 position (128, 56), the saved Piccolo's recovery, walking and opening

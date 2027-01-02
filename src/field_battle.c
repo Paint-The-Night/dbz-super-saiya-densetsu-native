@@ -222,7 +222,9 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
   if(b->last.target >= (ally ? ENEMY_SLOTS : ALLY_SLOTS)) return;
   ImpactView view = b->impact.view;
-  if(!melee_involves_ape(move) && !prepare_melee_stage(game,move,field,surface,view)) return;
+  bool cave = b->arrival.sparring && move == RISING_KICK && grade == 3;
+  if(cave) b->landingStage = LANDING_STAGES;
+  else if(!melee_involves_ape(move) && !prepare_melee_stage(game,move,field,surface,view)) return;
   unsigned player = ally ? actor.slot : b->last.target;
   unsigned opponent = ally ? b->last.target : actor.slot;
   const Hero *hero = &battle->heroes[player];
@@ -238,7 +240,7 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
   }
   unsigned offset = groupKick && battle->nextTarget > 1 ? next_kick_offset(&b->melee) : 0;
   b->melee = (MeleeScene){
-    .cameraOffset=offset, .groupKick=groupKick,
+    .cameraOffset=offset, .groupKick=groupKick, .cave=cave,
     .move=move, .powerStrike=action == 19 || action == 20, .grade=grade, .damage=b->last.damage.damage, .grounded=!game->field.player.flying,
     .hero=hero->type, .enemy=enemy->type, .enemyAttacks=!ally, .stage=b->landingStage,
     .heroCard=ally ? b->last.accuracy.attacker.card : b->last.accuracy.target.card,

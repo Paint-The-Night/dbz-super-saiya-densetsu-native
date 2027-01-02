@@ -638,7 +638,7 @@ int kick_position(bool striking, bool reverse, unsigned tick, bool recover) {
 }
 
 void elevated_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
-                   unsigned fighter, bool enemy, bool reverse, int x, unsigned height, unsigned rise) {
+                   unsigned fighter, bool enemy, bool reverse, int x, unsigned height, int rise) {
   unsigned sheet = fall_sheet(fighter);
   if(sheet >= SHEET_COUNT) return;
   if(height >= 4) return;
@@ -809,6 +809,32 @@ bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
   return true;
 }
 
+static void launch_shadows(uint8_t screen[][256][3], const LandingTiles *tiles, unsigned hero,
+                           unsigned enemy, bool reverse, unsigned tick, bool quick) {
+  int gap = tick < 3 ? 48 : tick < 10 ? 6*(10-(int)tick) : 0;
+  if(tick < 175u-(!quick && reverse))
+    ground_shadow(screen,tiles,reverse ? enemy : hero,reverse,reverse,112-gap,0);
+  unsigned rise = quick ? 156 : 155;
+  if(tick < rise+4)
+    ground_shadow(screen,tiles,reverse ? hero : enemy,!reverse,reverse,136+gap,tick > rise ? tick-rise : 0);
+}
+
+bool draw_cave_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                    unsigned hero, unsigned enemy, bool reverse, unsigned tick) {
+  unsigned index = battle_landscape(NO_FIELD,false,false,3,0);
+  BattleCamera camera = battle_camera(index,false);
+  if(tick >= 170 && tick < 202 && (tick-170)%8 < 4) camera.groundY = camera.skyY = 2;
+  if(!draw_battle_view(screen,coast,tiles,index,camera)) return false;
+  memset(screen[0],0,sizeof *screen);
+  if(tick < 170) launch_shadows(screen,tiles,hero,enemy,reverse,tick,true);
+  else {
+    /* The shadow follows the shake one frame after the floor moves. */
+    int lift = tick >= 171 && tick < 199 && (tick-171)%8 < 4 ? -2 : 0;
+    elevated_shadow(screen,tiles,reverse ? enemy : hero,reverse,reverse,112,0,lift);
+  }
+  return true;
+}
+
 /* The rising kick moves the near layer ten pixels per step and the
  * clouds eight. The longer launch moves both at three quarters speed. */
 bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
@@ -829,12 +855,7 @@ bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const L
     LandscapeRow row = {256,near,256,far%256,far < 256};
     paint_landscape_row(screen,y,coast,&stages[stage],stage == KAI_HOUSE_STAGE ? tiles->lawn : coast->shore,row);
   }
-  int gap = tick < 3 ? 48 : tick < 10 ? 6*(10-(int)tick) : 0;
-  if(tick < 175u-(!quick && reverse))
-    ground_shadow(screen,tiles,reverse ? enemy : hero,reverse,reverse,112-gap,0);
-  unsigned rise = quick ? 156 : 155;
-  if(tick < rise+4)
-    ground_shadow(screen,tiles,reverse ? hero : enemy,!reverse,reverse,136+gap,tick > rise ? tick-rise : 0);
+  launch_shadows(screen,tiles,hero,enemy,reverse,tick,quick);
   return true;
 }
 

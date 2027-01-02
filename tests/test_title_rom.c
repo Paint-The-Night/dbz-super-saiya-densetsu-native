@@ -1008,7 +1008,11 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     CHECK(game.event.active && game.event.cursor.event == 4);
     CHECK(game.battle.arrival.sparring && !game.battle.arrival.active);
     CHECK(game.battle.encounter.hand.count == HAND_SIZE-1);
-    CHECK(game.battle.encounter.phase == TAKING_TURNS && game.battle.introFrames);
+    CHECK(game.battle.encounter.phase == TAKING_TURNS && game.battle.meleeFrames == 1);
+    CHECK(game.battle.melee.cave && game.battle.melee.move == RISING_KICK);
+    CHECK(game.battle.melee.enemyAttacks && game.battle.melee.damage == 8);
+    CHECK(game.battle.encounter.heroes[0].hp == 42);
+    CHECK(game.battle.encounter.heroes[0].hp == snes->ram[0xb03]);
     CHECK(game.battle.encounter.group == 29 && game.battle.encounter.enemies.slots[0].type == F_PICCOLO);
   }
   if(scene == 9 || (scene == 7 && firstPress == 1300)) {
@@ -1951,8 +1955,8 @@ int main(int argc, char **argv) {
   }
   if(argc == 3 && !strcmp(argv[2],"--raditz-chapters")) {
     /* Start with narration 112 and keep the same FieldGame through
-     * the cave, manual card selection and the first attack announcement. */
-    compare_pose_scene(rom,size,1,1300,1243,8367);
+     * the cave, manual card selection and the first rising kick. */
+    compare_pose_scene(rom,size,1,1300,1243,8678);
     free(rom);
     return 0;
   }

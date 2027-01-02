@@ -147,7 +147,7 @@ bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const L
 void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
                    unsigned fighter, bool enemy, bool reverse, int x, unsigned height);
 void elevated_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
-                     unsigned fighter, bool enemy, bool reverse, int x, unsigned height, unsigned rise);
+                     unsigned fighter, bool enemy, bool reverse, int x, unsigned height, int rise);
 bool draw_retreat_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                        LandingStage stage, bool land, bool descent);
 void draw_training_rocks(uint8_t screen[][256][3], const CliffTiles *tiles, LandingStage stage,
@@ -159,6 +159,8 @@ bool draw_kick_view(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
                     LandingStage stage, unsigned hero, unsigned enemy, bool allyTarget,
                     KickCamera camera, bool grounded, unsigned tick, unsigned grade);
 enum { KICK_FRAMES = 156, CLIMB_FRAMES = 280, LAUNCH_FRAMES = 402, GROUND_RISE_FRAMES = 29, AIRBORNE_PAN_FRAMES = 27 };
+bool draw_cave_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
+                    unsigned hero, unsigned enemy, bool reverse, unsigned tick);
 bool draw_launch_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick,
                       bool quick);
