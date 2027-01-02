@@ -410,6 +410,16 @@ static bool layout_page(FieldGame *game) {
   return !talk->page.portrait || load_portrait(&talk->face, talk->placement.speaker);
 }
 
+/* Chapter transitions reset training and story flags. Walking through
+ * a doorway on the same map must leave both alone. */
+static int enter_chapter(FieldGame *game, unsigned map) {
+  FieldBattle *battle = &game->battle;
+  int count = enter_story_map(&battle->party, battle_rules(&battle->rules), map, game->flags[16] != 0);
+  if(count >= 0)
+    initialize_chapter(&game->training, &battle->party, map, game->flags, &battle->trainingTime);
+  return count;
+}
+
 static bool land_on_namek(FieldGame *game) {
   FieldBattle *battle = &game->battle;
   FieldParty *party = &battle->party;
@@ -417,9 +427,8 @@ static bool land_on_namek(FieldGame *game) {
   if(!snapshot_party(party, true)) return false;
   memcpy(party->heroes, roster->departing, sizeof party->heroes);
   Arrival start;
-  int count = enter_story_map(party, battle_rules(&battle->rules), 9, false);
+  int count = enter_chapter(game, 9);
   if(count < 0 || !story_arrival(&start, 9)) return false;
-  reset_chapter_flags(game->flags);
   set_landing_flags(game->flags, party->heroes, &game->inventory);
   game->chapter.active = false;
   /* The map load resets the animation clock but leaves the encounter
@@ -427,7 +436,6 @@ static bool land_on_namek(FieldGame *game) {
   game->chapter.encounterOffset += game->chapter.playback.motion;
   game->chapter.playback = (ChapterPlayback){.motion=MAP_RETURN_FRAMES-MAP_RELOAD_FRAMES};
   game->returnFrame = MAP_RELOAD_FRAMES;
-  game->training.sessionsLeft = training_sessions[9];
   start.facing = FACE_UP;
   return (!count || load_portrait(&battle->portraits[0], party->heroes[0].type)) &&
          arrive(game, start, -1) && start_event(game, 18);
@@ -446,10 +454,9 @@ bool start_capsule_launch(FieldGame *game) {
 static bool enter_capsule(FieldGame *game) {
   FieldBattle *battle = &game->battle;
   Arrival room;
-  reset_chapter_flags(game->flags);
+  initialize_chapter(&game->training, &battle->party, 20, game->flags, &battle->trainingTime);
   game->chapter.active = false;
   game->chapter.directScene = 0;
-  game->training.trainingWins = 0;
   game->look = (FieldAppearance){.playerKind=outdoor_art[20].player,
                                  .playerArt=outdoor_art[20].player};
   return board_capsule(&battle->party, battle_rules(&battle->rules), game->flags) &&
@@ -462,11 +469,9 @@ static bool return_to_namek(FieldGame *game) {
   FieldBattle *battle = &game->battle;
   Arrival start;
   if(!story_arrival(&start, 11) ||
-     enter_story_map(&battle->party, battle_rules(&battle->rules), 11, false) < 1)
+     enter_chapter(game, 11) < 1)
     return false;
-  reset_chapter_flags(game->flags);
   game->chapter.active = false;
-  game->training.sessionsLeft = training_sessions[11];
   start.facing = FACE_UP;
   if(!arrive(game, start, -1)) return false;
   game->objects.objects[0].occupied = false; /* Bulma’s capsule house has yet to appear. */
@@ -534,16 +539,11 @@ static bool advance_chapter(FieldGame *game) {
     Arrival start;
     FieldBattle *b = &game->battle;
     if(!story_arrival(&start, part->map) ||
-       enter_story_map(&b->party, battle_rules(&b->rules), part->map, false) != (part->map == 5 ? 2 : 1) ||
+       enter_chapter(game, part->map) != (part->map == 5 ? 2 : 1) ||
        !load_portrait(&b->portraits[0], b->party.heroes[0].type)) return false;
     if(part->map == 3) start.facing = FACE_UP;
-    reset_chapter_flags(game->flags);
     b->story = (StoryBattleState){0};
     b->attempts = 0;
-    if(part->map == 7) b->trainingTime = 0;
-    if(part->map == 5) schedule_goku_return(game->flags, b->trainingTime);
-    game->training.trainingWins = 0;
-    game->training.sessionsLeft = training_sessions[part->map];
     game->chapter.active = game->event.active = false;
     /* $03:EBC9 queues event 78 before handing control to the field.
      * It must read Goku's return flag before the invasion replaces it. */
@@ -657,8 +657,7 @@ static bool advance_chapter(FieldGame *game) {
     Arrival start;
     FieldBattle *battle = &game->battle;
     if(!story_arrival(&start, 22) ||
-       enter_story_map(&battle->party, battle_rules(&battle->rules), 22, false) <= 0) return false;
-    reset_chapter_flags(game->flags);
+       enter_chapter(game, 22) <= 0) return false;
     battle->piccoloAllyCount = prepare_frieza_arrival(&battle->party, game->flags, battle->piccoloAllies);
     game->chapter.active = game->event.active = false;
     game->chapter.directScene = 0;
@@ -1387,10 +1386,8 @@ static bool step_field_event(FieldGame *game) {
       if(event->cursor.event == 58) {
         Arrival start;
         if(cue.value != 6 || event->nextMap != 24 || !story_arrival(&start, 24) ||
-           enter_story_map(&battle->party, battle_rules(&battle->rules), 24, false) <= 0) return false;
+           enter_chapter(game, 24) <= 0) return false;
         game->look.overridePlayer = false;
-        reset_chapter_flags(game->flags);
-        game->flags[2] = 0xc0;
         battle->frieza = (FriezaPursuit){0};
         return arrive(game, start, -1) && start_event(game, 59);
       }
@@ -1433,18 +1430,13 @@ static bool step_field_event(FieldGame *game) {
         unsigned map = event->nextMap;
         if(cue.value != 6 || (map != 1 && map != 16)) return false;
         event->active = false;
-        reset_chapter_flags(game->flags);
-        int count = enter_story_map(&battle->party, battle_rules(&battle->rules), map, false);
+        int count = enter_chapter(game, map);
         if(count <= 0 || !load_portrait(&battle->portraits[0], battle->party.heroes[0].type) ||
            !story_arrival(&start, map)) return false;
         if(map == 16)
           prepare_ginyu_force(game->flags, battle->party.saved[PATH_GOKU].level, &game->inventory);
         if(!arrive(game, start, -1)) return false;
-        if(map == 1) {
-          /* Piccolo starts his own training clock at $03:EAE7. */
-          battle->trainingTime = 0;
-          return true;
-        }
+        if(map == 1) return true;
         event->active = game->chapter.active = true;
         game->chapter.index = 20;
         game->chapter.narrating = false;

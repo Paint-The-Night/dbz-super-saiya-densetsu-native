@@ -6026,6 +6026,17 @@ order. The map number is the index at $03:EA55, given here in decimal.
 | 22, 24 | Restore the remembered order |
 | Other entries through 31 | Leave the active roster empty |
 
+After the new roster is assembled, `initialize_chapter` clears the
+first 16 flag bytes and reloads training sessions from $03:F04F. The
+Ginyu Force and Porunga maps each allow 12 sessions. Map 24 allows
+15. Returning from a building preserves the remaining allowance.
+
+The training timer resets when Gohan begins training on map 3, when
+Goku arrives on King Kai’s planet on map 7 and when Piccolo takes
+over on map 1. On map 5 it determines when Goku reaches Earth.
+On map 1 the game also checks Krillin, Tien, Yamcha and Chiaotzu in
+the saved roster and sets a flag for each unavailable fighter.
+
 Training at $03:851B increments its target before applying the level
 cap. Map 5 requests level 7, so a level-one hero reaches level 8.
 Below the cap a hero already at the target still gains one level.
@@ -6034,7 +6045,8 @@ HP and rating from the final row.
 
 The CPU test runs 512 recruitment layouts and 48 rosters for each of
 32 map entries. It compares occupied slots, hero stats, saved records,
-remembered order and map party count. The portable route test calls
+remembered order, map party count, all 32 story flag bytes, training
+time and remaining sessions. The portable route test calls
 maps 3, 5, 11 and 16 in sequence and enters battle with six heroes.
 These checks cover roster changes only. They omit dialogue, travel,
 plot flags and temporary status bytes. The C model uses HP to determine

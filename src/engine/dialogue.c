@@ -456,6 +456,36 @@ static void remove_dragon_balls(SupportInventory *cards) {
   }
 }
 
+/* $03:EA1E resets the local flags and the training allowance on every
+ * chapter change. The elapsed time survives the flight back to Earth. */
+void initialize_chapter(DialogueState *training, const FieldParty *party, unsigned map,
+                        uint8_t flags[32], uint8_t *trainingTime) {
+  reset_chapter_flags(flags);
+  training->sessionsLeft = map < TRAINING_MAPS ? training_sessions[map] : 0;
+  training->trainingWins = 0;
+  switch(map) {
+    case 1:
+      /* $03:EAFB checks the four saved fighters, including those who
+       * did not make it back into the marching order. */
+      for(unsigned i = PATH_KRILLIN; i <= PATH_CHIAOTZU; i++) {
+        const Hero *hero = &party->saved[i];
+        if(!hero_available(hero) && hero->path < GROWTH_PATHS)
+          flags[hero->path/8] |= 1u << (hero->path%8);
+      }
+      *trainingTime = 0;
+      break;
+    case 3: case 7:
+      *trainingTime = 0;
+      break;
+    case 5:
+      schedule_goku_return(flags, *trainingTime);
+      break;
+    case 24:
+      flags[2] = 0xc0;
+      break;
+  }
+}
+
 void prepare_ginyu_force(uint8_t flags[32], unsigned gokuLevel, SupportInventory *cards) {
   flags[3] = 0xb8;
   flags[2] |= gokuLevel < 34 ? 1 : gokuLevel < 36 ? 2 : 4;

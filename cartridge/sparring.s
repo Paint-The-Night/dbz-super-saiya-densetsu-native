@@ -39,28 +39,6 @@ reviveTrainee:
 .a8
     rtl
 
-.segment "GOHAN_ROSTER"
-.org $03eb23
-startGohan:
-    jsl $03effd
-    ldx #$0501
-    stx $10
-    ldx #0
-    jsl $03b203
-    lda #1
-    sta $01bb
-    sta $0d59
-    stz $01b6
-    rep #$20
-.a16
-    lda f:$7e284a
-    sta f:$7e2843
-    lda f:$7e284c
-    sta f:$7e2845
-    sep #$20
-.a8
-    rtl
-
 .segment "LOCAL_FLAGS"
 .org $03ef1a
 resetLocalFlags:

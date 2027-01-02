@@ -1,3 +1,171 @@
+; $03:EA1E. Story map changes replace the party. Ordinary doorways do
+; not call this routine. See enter_story_map and enter_training_chapter.
+.segment "CHAPTER_PARTY"
+.org $03ea1e
+.a8
+.i16
+enterStoryMap:
+    stz $01d9
+    stz $1648
+    stz $165f
+    stz $01d4
+    stz $0d59
+    jsl storeTeam
+    lda $01a0
+    cmp #22
+    beq :+
+    jsl savePartyOrder
+:   jsl clearActiveSlots
+    jsl resetLocalFlags
+    stz $01bb
+    jsl resetTrainingSessions
+    jsl clearPartyEffects
+    lda $01a0
+    jsr $8000
+    .addr startEarthPair, trainPiccolo, startEarthPair, startGohan
+    .addr skipMap4, prepareInvasionParty, skipMap6, trainGoku
+    .addr landOnNamek, landOnNamek, skipMap10, returnToNamek
+    .addr restoreNamekParty, restoreNamekParty, restoreNamekParty, restoreNamekParty
+    .addr meetGinyuForce, resumeGinyuParty, boardCapsule, boardCapsule
+    .addr boardCapsule, skipMap21, afterWishes, skipMap23
+    .addr afterSecondForm, skipLaterMap, skipLaterMap, skipLaterMap
+    .addr skipLaterMap, skipLaterMap, skipLaterMap, skipLaterMap
+
+startEarthPair:
+    ldx #$0100
+    stx $10
+    ldx #0
+    jsl $03b203
+    ldx #$0102
+    stx $10
+    ldx #32
+    jsl $03b203
+    lda #2
+    sta $01bb
+    rtl
+
+healChapterHero:
+    rep #$20
+    lda $0b0a,y
+    sta $0b03,y
+    lda $0b0c,y
+    sta $0b05,y
+    sep #$20
+    rtl
+
+trainPiccolo:
+    jsl clearFieldTeam
+    lda #$c0
+    sta f:$7e2800
+    sta f:$7e2840
+    ldy #0
+    lda #2
+    jsl loadSavedHero
+    lda #1
+    sta $01bb
+    jsl healChapterHero
+    stz $0b18
+    stz $01b6
+    lda #13
+    sec
+    sbc $0b02
+    sta $164d
+    lda #2
+    sta $164c
+    jsl $03c64a
+    ; Mark dead companions by growth path for Piccolo's chapter.
+    ldx #3*32
+@next:
+    lda f:$7e2800,x
+    and #$40
+    bne @alive
+    lda f:$7e281c,x
+    phx
+    jsl $03aeac
+    lda $0170,x
+    ora $11
+    sta $0170,x
+    plx
+@alive:
+    jsl $008afc
+    cpx #7*32
+    bcc @next
+    rtl
+.assert * = $03eb23, error, "story map dispatch length"
+
+startGohan:
+    jsl $03effd
+    ldx #$0501
+    stx $10
+    ldx #0
+    jsl $03b203
+    lda #1
+    sta $01bb
+    sta $0d59
+    stz $01b6
+    rep #$20
+.a16
+    lda f:$7e284a
+    sta f:$7e2843
+    lda f:$7e284c
+    sta f:$7e2845
+    sep #$20
+.a8
+    rtl
+
+skipMap4:
+    rtl
+prepareInvasionParty:
+    jsl clearFieldTeam
+    ldx #0
+    lda #3
+    sta $10
+@create:
+    lda #9
+    sta $11
+    phx
+    jsl $03b203
+    plx
+    inc $10
+    jsl $008afc
+    cpx #4*32
+    bcc @create
+    jsl storeTeam
+    jsl clearFieldTeam
+    lda #$c0
+    sta f:$7e2800
+    ldy #0
+    sty $20
+@member:
+    lda #0
+    xba
+    ldx $20
+    lda f:invasionOrder,x
+    cmp #$ff
+    beq @ready
+    jsl loadSavedHero
+    jsl healChapterHero
+    jsl $008af1
+    inc $20
+    bra @member
+@ready:
+    lda #2
+    sta $01bb
+    lda #2
+    sta $164c
+    lda #7
+    sec
+    sbc f:$7e2842
+    sta $164d
+    jsl $03c64a
+    lda #2
+    sta $01e2
+    sta $01d2
+    lda #9
+    sta $01d3
+    ; Fall through to scheduleGoku.
+.assert * = $03ebc9, error, "invasion party length"
+
 ; King's planet training time determines when Goku returns to Earth.
 .segment "GOKU_ARRIVAL"
 .org $03ebc9
@@ -47,6 +215,37 @@ scheduleGoku:
     jsl $03f7de
     rtl
 .assert * = $03ec21, error, "arrival size changed"
+invasionOrder:
+    .byte 1,2,$ff
+skipMap6:
+    rtl
+trainGoku:
+    jsl clearFieldTeam
+    lda #$c0
+    sta f:$7e2800
+    ldy #0
+    lda #0
+    jsl loadSavedHero
+    lda #1
+    sta $01bb
+    jsl healChapterHero
+    stz $0b18
+    stz $01b6
+    lda $0b02
+    cmp #4
+    bcs :+
+    lda #7
+    bra @train
+:   lda #8
+@train:
+    sec
+    sbc $0b02
+    sta $164d
+    stz $164c
+    jsl $03c64a
+    rtl
+.assert * = $03ec63, error, "Goku training length"
+
 
 ; Check for a two-byte support card record. Carry is clear on a match.
 .segment "FIND_CARD"
@@ -400,6 +599,9 @@ landOnNamek:
     sta $01d3
     rtl
 .assert * = $03ece8, error, "Namek arrival size changed"
+    .byte 1,3,4,5,6,$ff
+skipMap10:
+    rtl
 
 .segment "CAPSULE_ARRIVAL"
 .org $03ee2a
@@ -436,6 +638,8 @@ boardCapsule:
     jsl $03f7de
     rtl
 .assert * = $03ee73, error, "capsule arrival size changed"
+skipMap21:
+    rtl
 
 .segment "NAMEK_RETURN"
 .org $03ecef
@@ -585,6 +789,7 @@ restoreGinyuParty:
     rtl
 ginyuPaths:
     .byte 1,3,4,5,6,7,$ff
+resumeGinyuParty:
     jmp .loword(restoreGinyuParty)
 .assert * = $03ee2a, error, "Ginyu arrival size changed"
 
@@ -642,6 +847,8 @@ afterWishes:
     sta $0d59
     rtl
 .assert * = $03eee1, error, "Porunga return size changed"
+skipMap23:
+    rtl
 
 ; The battle party resumes its saved order after Frieza's second form.
 .segment "NAMEK_REGROUP"
@@ -675,3 +882,5 @@ restoreMarchingOrder:
 @done:
     rtl
 .assert * = $03ef19, error, "Namek regroup size changed"
+skipLaterMap:
+    rtl

@@ -4480,8 +4480,36 @@ static void test_story_party(void) {
       ram[0x190] = party.previousOrder[0] = 2;
       ram[0x191] = party.previousOrder[1] = 1;
       ram[0x192] = 255;
+      uint8_t flags[32], elapsed = ram[0x1b6] = first+1;
+      memset(flags,0x5a,sizeof flags);
+      flags[16] = first&1;
+      memcpy(ram+0x170,flags,sizeof flags);
+      DialogueState training = {.sessionsLeft=99,.trainingWins=3};
       int count = enter_story_map(&party, rules, type, first&1);
+      initialize_chapter(&training,&party,type,flags,&elapsed);
       run(0x03ea1e);
+      CHECK(training.sessionsLeft == ram[0x1e4] && elapsed == ram[0x1b6]);
+      SupportInventory cards = {0};
+      StoryCursor story = {0};
+      uint8_t companions[5];
+      switch(type) {
+        case 8: case 9:
+          set_landing_flags(flags,party.heroes,&cards);
+          break;
+        case 11: case 12: case 13: case 14: case 15:
+          namek_farewell(&party,&story,flags);
+          break;
+        case 16: case 17:
+          prepare_ginyu_force(flags,party.saved[PATH_GOKU].level,&cards);
+          break;
+        case 18: case 19: case 20:
+          if(flags[16]) flags[0] |= 2;
+          break;
+        case 22:
+          prepare_frieza_arrival(&party,flags,companions);
+          break;
+      }
+      CHECK(!memcmp(flags,ram+0x170,sizeof flags));
       CHECK(count == ram[0x1bb]);
       CHECK(!memcmp(party.previousOrder, ram+0x190, party.previousCount));
       CHECK(ram[0x190+party.previousCount] == 255);

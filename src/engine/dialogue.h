@@ -86,6 +86,10 @@ typedef struct {
   uint8_t *flags; /* Same four story bytes used by talk_to_character. */
 } DialogueState;
 
+/* After assembling the chapter party, before applying scene-specific flags. */
+void initialize_chapter(DialogueState *training, const FieldParty *party, unsigned map,
+                        uint8_t flags[32], uint8_t *trainingTime);
+
 typedef struct {
   enum { LOWER_PLATFORM, WAIT_BEFORE_HEAL, HEAL_FADE_OUT, RESTORE_PARTY,
          WAIT_AFTER_HEAL, HEAL_FADE_IN, LEAVE_PLATFORM, HEALING_DONE } phase;

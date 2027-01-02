@@ -369,14 +369,17 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:E514–E555 | 01E514–01E555 | 66 | arrival.s, store and restore the reserve party order |
 | $03:E556–E80B | 01E556–01E80B | 694 | save.s, save, load, resume and check all three battery slots |
 | $03:E80C–EA1D | 01E80C–01EA1D | 530 | save.s, title slot list, party grid, confirmation and resume |
-| $03:EB23–EB52 | 01EB23–01EB52 | 48 | sparring.s, start Gohan at level 5 and heal Piccolo |
+| $03:EA1E–EB22 | 01EA1E–01EB22 | 261 | arrival.s, initialize a chapter, select one of 32 map entries and prepare Goku or Piccolo |
+| $03:EB23–EB52 | 01EB23–01EB52 | 48 | arrival.s, start Gohan at level 5 and heal Piccolo |
+| $03:EB53–EBC8 | 01EB53–01EBC8 | 118 | arrival.s, create the Earth reserves and restore Gohan and Piccolo |
 | $03:EBC9–EC20 | 01EBC9–01EC20 | 88 | arrival.s, schedule Goku’s return and start event 78 |
-| $03:EC63–ECE7 | 01EC63–01ECE7 | 133 | arrival.s, restore the Namek team and start event 18 |
+| $03:EC21–EC62 | 01EC21–01EC62 | 66 | arrival.s, invasion party order and Goku’s training on King Kai’s planet |
+| $03:EC63–ECEE | 01EC63–01ECEE | 140 | arrival.s, restore the Namek team and start event 18 |
 | $03:ECEF–ED9B | 01ECEF–01ED9B | 173 | arrival.s, restore the party and prepare the Namek farewell |
 | $03:ED9C–EE29 | 01ED9C–01EE29 | 142 | arrival.s, restore Gohan’s party, schedule Goku’s arrival and remove the Dragon Balls |
-| $03:EE2A–EE72 | 01EE2A–01EE72 | 73 | arrival.s, restore Goku and start event 80 |
-| $03:EE74–EEE0 | 01EE74–01EEE0 | 109 | arrival.s, restore the party after Porunga and start event 53 |
-| $03:EEE2–EF18 | 01EEE2–01EF18 | 55 | arrival.s, restore marching order and start event 59 |
+| $03:EE2A–EE73 | 01EE2A–01EE73 | 74 | arrival.s, restore Goku and start event 80 |
+| $03:EE74–EEE1 | 01EE74–01EEE1 | 110 | arrival.s, restore the party after Porunga and start event 53 |
+| $03:EEE2–EF19 | 01EEE2–01EF19 | 56 | arrival.s, restore marching order and start event 59 |
 | $03:EF1A–EF28 | 01EF1A–01EF28 | 15 | sparring.s, clear chapter flags |
 | $03:EF29–EFFC | 01EF29–01EFFC | 212 | arrival.s, save fallen allies, close their gaps and clear temporary teams |
 | $03:EFFD–F020 | 01EFFD–01F020 | 36 | arrival.s, clear field and enemy teams |

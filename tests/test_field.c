@@ -2514,6 +2514,7 @@ static void return_to_frieza(FieldGame *game, bool fuse) {
   CHECK(flicker == (fuse ? 64u : 0u));
   CHECK(game->flags[2] == 0xc0 && !game->look.overridePlayer);
   CHECK(party->heroes[0].path == (fuse ? PATH_GOHAN : PATH_PICCOLO));
+  CHECK(game->training.sessionsLeft == 15);
   CHECK(game->objects.map == 24 && game->field.player.position.x == 896 &&
         game->field.player.position.y == 2008);
   reload_outdoors(game);
@@ -2643,6 +2644,7 @@ static void summon_porunga(FieldGame *game) {
       CHECK(render_field_game(game, screen));
     }
     CHECK(pursuit && duel && wish && landing && !game->event.active && choice == (trial != 0));
+    CHECK(game->training.sessionsLeft == 12);
     CHECK(game->objects.map == 22 && game->field.player.position.x == 1136 &&
           game->field.player.position.y == 2480 && !game->field.player.flying);
     reload_outdoors(game);
@@ -2969,6 +2971,7 @@ static void ship_training(FieldGame *game, bool second) {
   if(second) {
     const Hero *goku = &game->battle.party.saved[PATH_GOKU];
     CHECK(goku->level == 34 && goku->experience == 54315+10*70);
+    CHECK(game->training.sessionsLeft == 12);
     CHECK(game->objects.map == 16 && game->building < 0);
     Battery duringScene = {0};
     CHECK(!save_field(game,&duringScene,0));
@@ -2977,7 +2980,13 @@ static void ship_training(FieldGame *game, bool second) {
     return;
   }
   CHECK(game->battle.party.saved[PATH_GOKU].level == 24);
+  CHECK(game->training.sessionsLeft == 0);
   CHECK(game->objects.map == 1 && game->building < 0);
+  CHECK(!game->battle.trainingTime && !game->training.trainingWins);
+  for(unsigned path = PATH_KRILLIN; path <= PATH_CHIAOTZU; path++) {
+    const Hero *hero = &game->battle.party.saved[path];
+    if(hero->active) CHECK(!!(game->flags[0] & (1u << path)) == !hero_available(hero));
+  }
   CHECK(game->field.player.position.x == 112 && game->field.player.position.y == 128);
   CHECK(game->battle.party.heroes[0].type == F_PICCOLO);
 }
