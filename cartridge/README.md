@@ -402,9 +402,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:DE9F–E2CE | 025E9F–0262CE | 1,072 | Shenron light column and shared scrolling streaks |
 | $04:E2CF–E753 | 0262CF–026753 | 1,157 | Shenron and Porunga body and scenery maps |
 | $04:E754–E83E | 026754–02683E | 235 | Snake Way road and cloud layouts |
+| $04:E83F–EA63 | 02683F–026A63 | 549 | Ginyu Force and village background layouts |
 | $04:EA64–EB4A | 026A64–026B4A | 231 | Frieza’s transformation, torso tilemap |
 | $04:EB4B–EC64 | 026B4B–026C64 | 282 | Porunga light column with lightning |
 | $04:EC65–EEA4 | 026C65–026EA4 | 576 | Eight dragon sprite poses including the island flash |
+| $04:F4C3–F834 | 0274C3–027834 | 882 | Frieza’s hover pod and three Ginyu Force sprite layouts |
 | $04:F835–FBEA | 027835–027BEA | 950 | Frieza’s transformation, sprite layouts |
 | $04:FBEB–FFD2 | 027BEB–027FD2 | 1,000 | Speed lines, three layouts reflected into four quadrants |
 | $05:8000–8205 | 028000–028205 | 518 | reactions.s, configure the battle screen, plan both sides and save field state |
@@ -641,6 +643,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $08:E684–E6A3 | 046684–0466A3 | 32 | Dragon summoning palette |
 | $08:E784–E7E3 | 046784–0467E3 | 96 | Shenron and island colors |
 | $08:E884–E8E3 | 046884–0468E3 | 96 | Porunga and Namek colors |
+| $08:E984–E9C3 | 046984–0469C3 | 64 | Burter and Jeice palettes |
 | $08:E9C4–EA03 | 0469C4–046A03 | 64 | Zarbon and Dodoria colors |
 | $08:EA84–EAA3 | 046A84–046AA3 | 32 | Frieza’s torso palette |
 | $08:ED80–EDFF | 046D80–046DFF | 128 | Great Ape body and arm palettes for Vegeta and Gohan |
@@ -803,9 +806,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:A45E–AE62 | 09A45E–09AE62 | 2,563 | Five impact layouts excluding two alignment bytes |
 | $13:AE64–B98D | 09AE64–09B98D | 2,858 | 169 capsule ship tiles |
 | $13:B98E–BF9F | 09B98E–09BF9F | 1,554 | 83 dragon sprite tiles |
+| $13:BFA0–C87C | 09BFA0–09C87C | 2,269 | Ginyu Force group pose, 105 sprite tiles |
 | $13:C87D–D1B9 | 09C87D–09D1B9 | 2,365 | Frieza and hover pod tiles |
 | $13:D1BA–E460 | 09D1BA–09E460 | 4,775 | Frieza’s transformation, 374 sprite tiles |
 | $13:E4A1–E4E0 | 09E4A1–09E4E0 | 64 | Dragon sprite colors |
+| $13:E4E2–E541 | 09E4E2–09E541 | 96 | Guldo, Recoome and Captain Ginyu palettes |
 | $13:E542–E561 | 09E542–09E561 | 32 | Frieza and hover pod colors |
 | $13:E562–E581 | 09E562–09E581 | 32 | Transformation sprite palette |
 | $13:E582–E5A1 | 09E582–09E5A1 | 32 | Star colors
@@ -814,6 +819,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:E92A–E9C8 | 09E92A–09E9C8 | 159 | Snake Way and cloud tiles |
 | $13:E9C9–EA48 | 09E9C9–09EA48 | 128 | Snake Way palettes |
 | $13:EA49–EB46 | 09EA49–09EB46 | 254 | 56 speed-line tiles |
+| $13:EBA7–EBBE | 09EBA7–09EBBE | 24 | Group pose pointers and positions |
 | $13:EBC7–EC6E | 09EBC7–09EC6E | 168 | Transformation sprite directory, 21 groups |
 | $13:ECA7–ED66 | 09ECA7–09ED66 | 192 | Speed-line pointers, centers and palette selections |
 | $13:ED87–FFFF | 09ED87–09FFFF | 4,729 | $FF padding |

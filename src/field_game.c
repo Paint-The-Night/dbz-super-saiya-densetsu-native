@@ -282,7 +282,7 @@ static bool step_transformation(FieldGame *game, bool confirm) {
 }
 
 static bool timed_chapter(unsigned script) {
-  return script == 68 || script == 87 || script == 88 || script == 118 || script == 122;
+  return script == 105 || script == 68 || script == 87 || script == 88 || script == 118 || script == 122;
 }
 
 /* Only the pods pause for a portrait transfer. The final partial
@@ -308,12 +308,14 @@ static bool layout_page(FieldGame *game) {
     message.source.data += play->offset;
     message.source.size -= play->offset;
     TextPage page = {0};
-    unsigned duration = print_text_speed(&page,message,talk->inserts,UINT32_MAX,UINT32_MAX,game->messageSpeed);
+    bool force = talk->cursor.script == 105;
+    unsigned duration = force ? print_text_speed(&page,message,talk->inserts,UINT32_MAX,UINT32_MAX,1)
+                              : print_text_speed(&page,message,talk->inserts,UINT32_MAX,UINT32_MAX,game->messageSpeed);
     if(!duration) return false;
     bool arrival = warning || talk->cursor.script == 68;
     unsigned phase = arrival || talk->cursor.script == 122 ? 1 : CHAPTER_BLINK_PHASE;
     bool transfer = reunion && talk->cursor.script != 143;
-    chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,reunion || transform ? 2 : phase);
+    chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,reunion || transform || force ? 2 : phase);
   }
   TextStatus status = layout_text(&talk->page, talk->message, &talk->offset, talk->inserts);
   if(status == TEXT_INVALID) return false;
@@ -559,6 +561,7 @@ static bool advance_chapter(FieldGame *game) {
            !load_outdoor_art(&game->background, 16)) return false;
       }
     } else if(scene == 15 || scene == 16) {
+      if(script == 105) game->chapter.playback = (ChapterPlayback){.motion=FORCE_CLOCK,.printStart=FORCE_OPENING};
       game->tick = 0;
     } else if(script == 205) {
       if(!load_enemy_art(&game->battle.art[0], F_VEGETA) ||
@@ -579,6 +582,13 @@ static bool advance_chapter(FieldGame *game) {
     }
     *talk = (ConversationView){.cursor.script=script};
     if(!show_page(game)) return false;
+    if(script == 99) {
+      ChapterPlayback *play = &game->chapter.playback;
+      *play = (ChapterPlayback){.motion=175,.printStart=12,.fast=UINT32_MAX};
+      TextPage page = {0};
+      unsigned duration = print_batched_text(&page,talk->message,talk->inserts,UINT32_MAX,play->fast,game->messageSpeed);
+      chapter_prompt(play,duration,false,4);
+    }
     if(script == 86 || script == 172) {
       ChapterPlayback *play = &game->chapter.playback;
       *play = (ChapterPlayback){.wish=WISH_CALL,.printStart=9,.fast=UINT32_MAX};
@@ -3736,6 +3746,15 @@ static bool step_invasion_dialogue(FieldGame *game, bool confirm) {
 static bool step_timed_chapter(FieldGame *game, bool confirm) {
   ChapterPlayback *play = &game->chapter.playback;
   ConversationView *talk = &game->talk;
+  if(talk->cursor.script == 105) {
+    play->motion++;
+    play->pageAge++;
+    if(!talk->visible) return play->pageAge < FORCE_EXIT;
+    if(!confirm || play->pageAge <= play->ready) return true;
+    play->previous = talk->page;
+    play->pageAge = 0;
+    return false;
+  }
   bool flight = talk->cursor.script == 122;
   bool narration = flight || talk->cursor.script == 118;
   bool arrival = talk->cursor.script == 68;
@@ -4074,6 +4093,26 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
   if((invasion_warning(game) || goku_reunion(game)) && step_invasion_dialogue(game,controls.interact)) return true;
+  if(game->chapter.active && (game->talk.cursor.script == 99 || game->talk.cursor.script == 100)) {
+    ChapterPlayback *play = &game->chapter.playback;
+    /* Two updates load the first portrait without moving the pod. */
+    play->pageAge++;
+    if(play->pageAge != 8 && play->pageAge != 9) play->motion++;
+    if(play->printStart && game->talk.visible) {
+      if(play->pageAge <= play->ready) {
+        if(controls.interact && play->pageAge >= play->printStart && play->fast == UINT32_MAX) {
+          play->fast = play->pageAge+1-play->printStart;
+          TextPage page = {0};
+          unsigned duration = print_batched_text(&page,game->talk.message,game->talk.inserts,
+                                                 UINT32_MAX,play->fast,game->messageSpeed);
+          chapter_prompt(play,duration,false,2);
+        }
+        return true;
+      }
+      if(!controls.interact) return true;
+      play->printStart = 0;
+    }
+  }
   if(game->chapter.active && timed_chapter(game->talk.cursor.script) &&
      step_timed_chapter(game,controls.interact)) return true;
   if(game->event.active && game->event.lesson.tick) return step_lesson(game,controls.interact);

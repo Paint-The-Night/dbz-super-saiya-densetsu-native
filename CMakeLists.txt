@@ -204,6 +204,8 @@ if(DBZ_TEST_ROM AND EXISTS "${DBZ_TEST_ROM}")
   add_test(NAME dragon_scene_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --dragons)
   add_test(NAME saiyan_arrival_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --arrival)
   add_test(NAME frieza_transformation_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --transformation)
+  add_test(NAME ginyu_force_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --force)
+  add_test(NAME village_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --village)
   add_test(NAME pod_scene_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --pods)
   add_test(NAME ki_training_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}" --ki)
   add_test(NAME game_over_equivalence COMMAND test-title-rom "${DBZ_TEST_ROM}"

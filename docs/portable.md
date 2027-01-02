@@ -2170,8 +2170,14 @@ space. A Rev 1 check with all nine slots occupied showed Dende in
 slot zero, Cargo still last and the party counter at nine. The field
 test covers this case and the shorter party. Scripts 99 and 100
 show Frieza between his guards, followed by 346 and 347 at the ship.
-The village scene is a still. The intervening blast and flight
-animations, timing and exact ship backdrop remain incomplete.
+The village and the Ginyu Force group pose share a 201-tile sheet.
+The village map reflects tiles on the guards. Frieza’s pod uses two
+sprite groups and moves vertically every eight ticks. The first
+portrait pauses that motion for two updates. The test
+`village_equivalence` compares 134 frames of scene 10 from fade-in
+through the first prompt, including accelerated text and a full hover
+cycle. Later dialogue timing, the blast, the flight and the exact ship
+backdrop remain incomplete.
 
 The story calls routine 88 after message 347. For `STORY_CHASE`,
 `dodoria_chase` supplies the sprite layouts, attack patterns, motion
@@ -3101,9 +3107,15 @@ the extra landing scene and party slot on early arrival, and the two
 enemies in group 77. The 32-tick pause between freezing and resuming
 the walkers spans 34 field updates including script dispatch.
 
-The introduction uses indexed artwork from the Rev 1 video memory
-during scenes 15 and 16. The zoom, action lines and timing are
-approximate. The group pose and landing use fixed poses.
+Script 105 reveals the team after the last glyph. The background
+holds Jeice and Burter while 105 sprite tiles form Guldo, Recoome and
+Captain Ginyu. The first 256 radial battle tiles reflect around the
+center of the window. The highlight travels across three palette
+entries, leaving the first two colors unchanged until their first turn.
+The test `ginyu_force_equivalence` compares 194 frames from the start
+of this script through blackout. The individual introductions before
+it still use approximate zoom, action lines and timing. The landing in
+scene 16 still uses a fixed pose.
 
 ### Jeice and Burter
 

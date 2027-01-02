@@ -808,11 +808,8 @@ static void compare_dragon(const uint8_t *rom, size_t size, unsigned scene, bool
   snes_free(snes);
 }
 
-/* Request a flying scene on the loaded field, then compare every frame
- * through the next narration or return to the field. */
-/* Enter scene 26 directly. Let the cartridge run its own dialogue,
- * palette cycles and sprite staging through the last black frame. */
-static void compare_transformation(const uint8_t *rom, size_t size, unsigned firstPress) {
+/* Enter the chapter directly and compare the selected dialogue sequence. */
+static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, unsigned firstPress) {
   static FieldGame game;
   static FieldScreen screen;
   Battery battery = {0};
@@ -821,23 +818,39 @@ static void compare_transformation(const uint8_t *rom, size_t size, unsigned fir
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
+  unsigned start = scene == 10 ? 1276 : scene == 15 ? 2657 : 1257;
+  unsigned end = scene == 10 ? 1409 : scene == 15 ? 2850 : 2113;
   bool pressed = false;
-  for(unsigned frame = 0; frame <= 2113; frame++) {
+  for(unsigned frame = 0; frame <= end; frame++) {
     if(frame == 1200) {
-      snes->ram[0x121f] = 26;
+      snes->ram[0x121f] = scene;
       snes->ram[0x24] = 7;
       snes->ram[0x716] = 0xa1;
       snes->ram[0x25] = 3;
     }
-    bool advance = frame == firstPress || (frame >= 1660 && (frame-1660)%110 == 0);
+    bool advance = scene != 26 ? frame >= firstPress && (frame-firstPress)%110 == 0 :
+                   frame == firstPress || (frame >= 1660 && (frame-1660)%110 == 0);
     unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) :
                        advance ? 1u<<PAD_A : 0;
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
     int16_t samples[1068];
     snes_setSamples(snes,samples,533);
-    if(frame < 1257) continue;
-    if(frame == 1257) {
+    if(frame < start) continue;
+    if(frame == start && scene == 10) {
+      game.event.active = game.chapter.active = true;
+      game.chapter.directScene = 10;
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+      CHECK(game.talk.cursor.script == 99);
+    } else if(frame == start && scene == 15) {
+      /* The ROM played all five introductions. Start the C comparison
+       * at the last script, just before the team pose is revealed. */
+      game.event.active = game.chapter.active = true;
+      game.chapter.directScene = 15;
+      game.chapter.line = 6;
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+      CHECK(game.talk.cursor.script == 105);
+    } else if(frame == start) {
       game.event.active = true;
       game.event.cursor.event = 62;
       CHECK(start_frieza_transformation(&game));
@@ -846,10 +859,13 @@ static void compare_transformation(const uint8_t *rom, size_t size, unsigned fir
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
   }
-  CHECK(!game.talk.visible && game.chapter.playback.growthStep == FORM_FINAL);
+  CHECK(game.talk.visible == (scene == 10));
+  if(scene == 26) CHECK(game.chapter.playback.growthStep == FORM_FINAL);
   snes_free(snes);
 }
 
+/* Request a flying scene on the loaded field, then compare every frame
+ * through the next narration or return to the field. */
 static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
   static FieldGame game;
   static FieldScreen screen;
@@ -1669,10 +1685,20 @@ int main(int argc, char **argv) {
     puts("Matched Snake Way through the zoom and arrival on King Kai's planet with both reading pauses.");
     return 0;
   }
+  if(argc == 3 && !strcmp(argv[2],"--village")) {
+    compare_pose_scene(rom,size,10,1300);
+    free(rom);
+    return 0;
+  }
+  if(argc == 3 && !strcmp(argv[2],"--force")) {
+    compare_pose_scene(rom,size,15,1300);
+    free(rom);
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--transformation")) {
     /* Start growth on either side of a four-frame pose boundary. */
-    compare_transformation(rom,size,1549);
-    compare_transformation(rom,size,1550);
+    compare_pose_scene(rom,size,26,1549);
+    compare_pose_scene(rom,size,26,1550);
     free(rom);
     return 0;
   }

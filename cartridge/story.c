@@ -389,6 +389,71 @@ static bool pack_pursuit(Section *out) {
   return true;
 }
 
+/* Scene 10 and scene 15 load different parts of the same tile sheet. */
+static unsigned pack_scene_strips(uint8_t *out, const SceneStrip *rows, unsigned count) {
+  word(out,0);
+  word(out+2,0x88);
+  word(out+4,201);
+  unsigned n = 6;
+  for(unsigned i = 0; i < count; i++) {
+    const SceneStrip *row = &rows[i];
+    word(out+n,2*(row->x+32*row->y));
+    out[n+2] = row->count;
+    n += 3;
+    for(unsigned j = 0; j < row->count; j++, n += 2) word(out+n,row->cells[j]);
+  }
+  word(out+n,0xffff);
+  return n+2;
+}
+
+static unsigned pack_scene_parts(uint8_t *out, const SpritePart *parts, unsigned count, int center) {
+  unsigned n = 0;
+  out[n++] = 0;
+  for(unsigned i = 0; i < count; i++) {
+    out[n++] = parts[i].dy-center;
+    out[n++] = parts[i].tile;
+    out[n++] = parts[i].attributes;
+    out[n++] = parts[i].dx;
+  }
+  out[n++] = 0x80;
+  return n;
+}
+
+static bool pack_force(Section *out) {
+  SpriteTile tiles[FORCE_TILES];
+  static uint8_t members[PACKED_CAPACITY(FORCE_TILES*32)], front[96], back[64];
+  if(!load_force_tiles(tiles)) return false;
+  out[0] = (Section){0x9bfa0,compress_tiles(tiles,FORCE_TILES,4,members),members};
+  for(unsigned i = 0; i < 48; i++) word(front+2*i,forceFrontColors[i]);
+  for(unsigned i = 0; i < 32; i++) word(back+2*i,forceBackColors[i]);
+  out[1] = (Section){0x9e4e2,sizeof front,front};
+  out[2] = (Section){0x46984,sizeof back,back};
+
+  static uint8_t maps[16+23*(FORCE_ROWS+VILLAGE_ROWS)];
+  unsigned n = pack_scene_strips(maps,forceRows,FORCE_ROWS);
+  n += pack_scene_strips(maps+n,villageRows,VILLAGE_ROWS);
+  out[3] = (Section){0x2683f,n,maps};
+
+  static uint8_t pieces[2*5+4*(POD_PIECES+FORCE_TILES)], directory[24];
+  n = pack_scene_parts(pieces,friezaPod,POD_UPPER,32);
+  n += pack_scene_parts(pieces+n,friezaPod+POD_UPPER,POD_PIECES-POD_UPPER,88);
+  /* Ginyu draws first even though his layout follows his teammates. */
+  for(unsigned i = 0; i < 3; i++) {
+    const ForceMember *member = &forceMembers[i];
+    uint8_t *entry = directory+8*((i+1)%3);
+    word(entry,0xf4c3+n);
+    entry[2] = 4;
+    word(entry+3,member->y);
+    word(entry+5,member->x);
+    entry[7] = 9;
+    if(n+2+4*member->count > sizeof pieces) return false;
+    n += pack_scene_parts(pieces+n,member->parts,member->count,0);
+  }
+  out[4] = (Section){0x274c3,n,pieces};
+  out[5] = (Section){0x9eba7,sizeof directory,directory};
+  return out[0].length != 0;
+}
+
 static bool pack_village(Section *out) {
   static VillageTiles tiles;
   static uint8_t guards[PACKED_CAPACITY(201*32)], pod[PACKED_CAPACITY(109*32)];
@@ -746,6 +811,6 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   out[77] = pack_snake_layout();
   if(!pack_streaks(out+78) || !pack_indoor_landscapes(out+81) ||
      !pack_landscape_variants(out+116)) return false;
-  return pack_transformation(out+145) && pack_chapter_groups(out+141) && pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
+  return pack_force(out+155) && pack_transformation(out+145) && pack_chapter_groups(out+141) && pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }

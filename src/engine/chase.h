@@ -52,6 +52,17 @@ typedef struct {
 } VillageTiles;
 
 extern const uint16_t villageSky[22][32], villageColors[64], podColors[16];
+/* The village and Ginyu Force share a background sheet. */
+typedef struct { uint8_t x,y,count; uint16_t cells[10]; } SceneStrip;
+typedef struct { uint8_t x,y; const SpritePart *parts; unsigned count; } ForceMember;
+enum { FORCE_TILES = 105, FORCE_ROWS = 23, VILLAGE_ROWS = 14 };
+extern const SceneStrip forceRows[FORCE_ROWS], villageRows[VILLAGE_ROWS];
+extern const ForceMember forceMembers[3];
+extern const uint16_t forceFrontColors[48], forceBackColors[32];
+bool load_force_tiles(uint8_t tiles[][8][8]);
+bool draw_force_scene(uint8_t screen[][256][3], unsigned elapsed);
 bool load_village_tiles(VillageTiles *tiles);
-bool draw_village_scene(uint8_t screen[][256][3]);
+enum { POD_UPPER = 61, POD_PIECES = 113 };
+extern const SpritePart friezaPod[POD_PIECES];
+bool draw_village_scene(uint8_t screen[][256][3], unsigned clock);
 #endif

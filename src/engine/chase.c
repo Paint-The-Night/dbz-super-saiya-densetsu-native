@@ -1,4 +1,5 @@
 #include "growth.h"
+#include "melee.h"
 #include "graphics.h"
 #include "battle_screen.h"
 #include "chase.h"
@@ -230,7 +231,67 @@ bool load_village_tiles(VillageTiles *tiles) {
          load_strips(tiles->pod, 109, 16, pod, 14);
 }
 
-bool draw_village_scene(uint8_t screen[][256][3]) {
+#define COUNT(a) (sizeof(a)/sizeof *(a))
+#include "force_art.inc"
+
+bool load_force_tiles(uint8_t tiles[][8][8]) {
+  return load_strips(tiles,FORCE_TILES,16,teamArt,COUNT(teamArt));
+}
+
+static void paint_strips(uint8_t screen[][256][3], VillageTiles *tiles, const SceneStrip *rows,
+                         unsigned count, const uint16_t *colors) {
+  for(unsigned i = 0; i < count; i++) {
+    const SceneStrip *row = &rows[i];
+    for(unsigned j = 0; j < row->count; j++) {
+      unsigned cell = row->cells[j];
+      for(unsigned y = 0; y < 8; y++)
+        for(unsigned x = 0; x < 8; x++) {
+          unsigned col = cell & 0x4000 ? 7-x : x;
+          unsigned ink = tiles->guards[cell&1023][y][col];
+          if(ink) color_pixel(screen[4+8*row->y+y][8*(row->x+j)+x],colors[16*((cell>>10)&3)+ink]);
+        }
+    }
+  }
+}
+
+/* Scene 15 reflects a quarter of the battle rays around (128,140).
+ * One of the three yellow shades flashes every two frames. */
+bool draw_force_scene(uint8_t screen[][256][3], unsigned elapsed) {
+  VillageTiles tiles;
+  uint8_t front[FORCE_TILES][8][8];
+  if(!load_strips(tiles.guards,201,16,guards,COUNT(guards)) || !load_force_tiles(front)) return false;
+  unsigned flash = elapsed/2%4;
+  uint16_t colors[4] = {0x2fff,0x2fff,0x2fff,0x2fff};
+  /* The first two ray colors retain the previous palette until
+   * the rotating highlight reaches them for the first time. */
+  if(elapsed < 2) colors[1] = 0;
+  if(elapsed < 4) colors[2] = 0x7fff;
+  if(flash) colors[flash] = 0x6bff;
+  for(unsigned y = 29; y < 155; y++) {
+    unsigned v = y < 140 ? y-12 : 267-y;
+    for(unsigned x = 29; x < 227; x++) {
+      unsigned u = x < 128 ? x : 255-x;
+      char ink = radialTiles[16*(v/8)+u/8][v%8][u%8];
+      color_pixel(screen[y][x],colors[ink == '.' ? 0 : ink-'A'+1]);
+    }
+  }
+  paint_strips(screen,&tiles,forceRows,FORCE_ROWS,forceBackColors);
+  for(unsigned i = 0; i < COUNT(forceMembers); i++) {
+    const ForceMember *member = &forceMembers[i];
+    for(unsigned j = member->count; j; j--) {
+      const SpritePart *part = &member->parts[j-1];
+      for(unsigned y = 0; y < 8; y++)
+        for(unsigned x = 0; x < 8; x++) {
+          unsigned ink = front[part->tile][y][x];
+          if(ink) color_pixel(screen[member->y+part->dy+y+1][member->x+part->dx+x],
+                              forceFrontColors[16*i+ink]);
+        }
+    }
+  }
+  return true;
+}
+
+bool draw_village_scene(uint8_t screen[][256][3], unsigned clock) {
   VillageTiles tiles;
   uint8_t sky[SKY_TILES][8][8];
   if(!load_village_tiles(&tiles) || !load_sky_tiles(sky)) return false;
@@ -240,23 +301,20 @@ bool draw_village_scene(uint8_t screen[][256][3]) {
       unsigned col = (x&7) ^ ((cell&0x4000) ? 7 : 0);
       unsigned ink = sky[cell&1023][y%8][col];
       unsigned color = villageColors[16*((cell>>10)&3)+ink];
-      if(y < 140) {
-        cell = attendants[(y-4)/8][x/8];
-        if(cell) {
-          ink = tiles.guards[cell&1023][(y-4)%8][x%8];
-          if(ink) color = villageColors[16*((cell>>10)&3)+ink];
-        }
-      }
       color_pixel(screen[y][x], color);
     }
   }
-  for(unsigned i = 0; i < sizeof frieza / sizeof frieza[0]; i++) {
-    const SpritePart *part = &frieza[i];
+  paint_strips(screen,&tiles,villageRows,VILLAGE_ROWS,villageColors);
+  static const int bob[] = {-1,0,1,2,1,0,-1,-2};
+  int top = 65+bob[(clock-2)/8%8];
+  for(unsigned i = POD_PIECES; i; i--) {
+    const SpritePart *part = &friezaPod[i-1];
     for(unsigned y = 0; y < 8; y++)
       for(unsigned x = 0; x < 8; x++) {
         unsigned ink = tiles.pod[part->tile][y][x];
-        if(ink && 62+part->dy+y < 144)
-          color_pixel(screen[62+part->dy+y][128+part->dx+x], podColors[ink]);
+        unsigned row = top+part->dy+y;
+        if(ink && row < 144)
+          color_pixel(screen[row][128+part->dx+x], podColors[ink]);
       }
   }
   return true;
