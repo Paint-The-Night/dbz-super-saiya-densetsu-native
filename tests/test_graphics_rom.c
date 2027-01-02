@@ -2937,6 +2937,62 @@ static void test_tail_card(void) {
     }
 }
 
+static void test_cargo_return(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets));
+  FieldParty party = {0};
+  memset(ram,0,sizeof ram);
+  for(unsigned i = 0; i < 8; i++) {
+    CHECK(!cargo_can_return(&party,9,8));
+    CHECK(create_hero(&party.heroes[i],assets.growth,&assets.catalog,i,i == PATH_VEGETA ? 17 : 1));
+    ram[0xb00+32*i] = 0xc0;
+    ram[0xb01+32*i] = party.heroes[i].type;
+  }
+  party.heroes[8] = cargo_guest();
+  party.heroes[8].hp = 1;
+  ram[0xc00] = 0xc0;
+  ram[0xc01] = F_CARGO;
+  ram[0xc03] = 1;
+  ram[0xc1c] = PATH_GUEST;
+  ram[0xc40] = 9;
+  ram[0x1b2] = 1;
+  ram[0x100] = CARD_VEGETA;
+  ram[0x101] = CARD_BATTLE;
+  ram[0x1a0] = 9;
+  ram[0x170] = 8;
+  ram[0x1bb] = 8;
+  Encounter b = {.phase=ENTER_COMMANDS,.rules=battle_rules(&assets),.startingAllies=9};
+  b.menu.step = CHOOSE_HERO;
+  memcpy(b.heroes,party.heroes,sizeof b.heroes);
+  CHECK(!cargo_can_return(&party,8,8) && !cargo_can_return(&party,9,0));
+  CHECK(!call_vegeta(&b));
+  b.cargoCanReturn = cargo_can_return(&party,9,8);
+  b.heroes[8] = party.heroes[0];
+  CHECK(!call_vegeta(&b));
+  b.heroes[8] = party.heroes[8];
+  run(0x01ea9e);
+  CHECK(ram[0xc01] == F_VEGETA74 && ram[0xd9b] == 0x80);
+  CHECK(call_vegeta(&b) && !can_call_vegeta(&b));
+  CHECK(b.heroes[8].type == ram[0xc01] && b.startingAllies == ram[0xc40]);
+  run(0x01f802);
+  CHECK(ram[0xd9b] == 0x40);
+  run(0x06e942);
+  CHECK(ram[0xc01] == F_CARGO && !ram[0xd9b]);
+  for(unsigned i = 0; i < 3; i++) {
+    Encounter battle = b;
+    battle.phase = i == 0 ? VICTORY : i == 1 ? PARTY_ESCAPED : ENEMY_FLED;
+    FieldParty result = party;
+    RandomStreams rng = {0};
+    CHECK(return_to_field(&battle,&result,&assets.deck,&rng,0));
+    CHECK(story_party_count(&result) == 8);
+    for(unsigned j = 0; j < 8; j++) CHECK(result.heroes[j].type == party.heroes[j].type);
+    const Hero *cargo = &result.heroes[8];
+    CHECK(cargo->active && cargo->type == ram[0xc01] && cargo->path == ram[0xc1c]);
+    CHECK(cargo->hp == ram[0xc03] && cargo->maxHp == ram[0xc0a]);
+    CHECK(cargo->ki == ram[0xc05] && cargo->maxKi == ram[0xc0c] && cargo->rating == ram[0xc0e]);
+  }
+}
+
 static void test_vegeta_card(void) {
   BattleAssets assets;
   CHECK(load_battle_assets(&assets));
@@ -5401,6 +5457,7 @@ int main(int argc, char **argv) {
   test_flight_card();
   test_tail_card();
   test_vegeta_card();
+  test_cargo_return();
   test_yajirobe();
   test_piccolo_card();
   test_porunga();

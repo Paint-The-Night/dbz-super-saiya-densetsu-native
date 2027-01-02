@@ -345,6 +345,10 @@ static unsigned vegeta_slot(const Encounter *b) {
        (b->heroes[i].active && b->heroes[i].type == F_VEGETA74)) return ALLY_SLOTS;
     if(!b->heroes[i].active && vacant == ALLY_SLOTS) vacant = i;
   }
+  /* The ROM falls back to slot nine. Only Cargo can be restored. */
+  const Hero *last = &b->heroes[ALLY_SLOTS-1];
+  if(vacant == ALLY_SLOTS && b->cargoCanReturn &&
+     last->path == PATH_GUEST && last->type == F_CARGO) return ALLY_SLOTS-1;
   return vacant;
 }
 
@@ -355,6 +359,7 @@ bool can_call_vegeta(const Encounter *b) {
 bool call_vegeta(Encounter *b) {
   unsigned slot = vegeta_slot(b);
   if(slot == ALLY_SLOTS) return false;
+  b->cargoDisplaced = b->heroes[slot].active;
   const EnemyType *guest = &b->rules.catalog->types[F_VEGETA74];
   b->heroes[slot] = (Hero){
     .active=true, .type=F_VEGETA74, .path=PATH_VEGETA, .level=guest->level,
@@ -658,11 +663,12 @@ bool return_to_field(Encounter *b, FieldParty *party, const PlayerDeck *deck,
     /* Guest removal clears a slot before the game compacts casualties. */
     if(hero.type == F_VEGETA74 && !guestLeft) {
       guestLeft = true;
+      if(b->cargoDisplaced) next.heroes[i] = cargo_guest();
       continue;
     }
     if(!hero.active) continue;
     if(hero.path >= GROWTH_PATHS) return false;
-    if(hero.type == 0x3a) hero.type = 0x39;
+    if(hero.type == F_GOKU58) hero.type = F_GOKU57;
     if(hero_available(&hero) && !refresh_hero_rating(&hero, b->rules.growth)) return false;
     next.heroes[i] = hero;
   }

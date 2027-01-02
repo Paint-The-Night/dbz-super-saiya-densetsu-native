@@ -339,6 +339,17 @@ uint8_t story_party_count(const FieldParty *party) {
   return count;
 }
 
+/* $03:BB46 initializes Cargo both on recruitment and after a Vegeta call. */
+Hero cargo_guest(void) {
+  return (Hero){.active=true,.path=PATH_GUEST,.type=F_CARGO,.rating=1,
+                .hp=51,.maxHp=51,.ki=6,.maxKi=6};
+}
+
+/* $06:E942 checks the Namek map, event flag 3 and regular party size. */
+bool cargo_can_return(const FieldParty *party, unsigned map, uint8_t storyFlags) {
+  return map == 9 && (storyFlags & 8) && story_party_count(party) >= 8;
+}
+
 bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, uint8_t *count) {
   if(!party || !count) return false;
   FieldParty next = *party;
@@ -370,8 +381,7 @@ bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, u
   if(cue.op == STORY_ADD_GUEST) {
     unsigned slot = 0;
     while(slot+1 < ALLY_SLOTS && party->heroes[slot].active) slot++;
-    party->heroes[slot] = (Hero){.active=true,.path=PATH_GUEST,.type=F_CARGO,.rating=1,
-                                .hp=51,.maxHp=51,.ki=6,.maxKi=6};
+    party->heroes[slot] = cargo_guest();
     return true;
   }
   if(cue.op == STORY_SELECT_FIGHTERS) {

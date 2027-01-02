@@ -4608,8 +4608,15 @@ and omits the original arrival sequence.
 The comparison enters $01:EA9E for all 512 combinations of occupied
 slots, including knocked-out fighters. With any vacancy the party
 slot, fighter data and count match. With all nine occupied, Rev 1
-overwrites the last fighter. The portable player declines the card
-and keeps that fighter. A field test calls Vegeta after Launch, checks
+overwrites the last fighter. On Namek (map 9, flag 3 set), eight
+regular fighters can travel with Cargo in slot nine. Vegeta takes
+Cargo’s place for the fight. The next enemy deal ($01:F802) marks
+the substitution and the field return ($06:E942) initializes Cargo
+again at 51 HP and 6 Ki through the recruitment routine ($03:BB46).
+The C engine restores Cargo on victory, flight or escape. It still
+declines the card if a full party would lose a regular fighter.
+
+A field test calls Vegeta after Launch, checks
 the duplicate restriction, selects him manually, switches to Auto
 and plays through victory and return.
 

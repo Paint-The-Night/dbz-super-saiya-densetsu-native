@@ -85,6 +85,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
   if(!field_loss_rule(&b->encounter.lossRule,game->objects.map,game->building,group)) return false;
   int variant = game->event.active ? game->event.cursor.variant : -1;
   unsigned map = game->objects.map;
+  b->encounter.cargoCanReturn = cargo_can_return(&b->party,map,game->flags[0]);
   BattleScene scene = select_battle_scene(map,game->field.player.flying,gravity_group(group) && group != 26,variant);
   if(!load_battle_scene(&b->backdrop,scene,map)) return false;
   b->held = game->field.player.facing;

@@ -62,6 +62,7 @@ typedef struct {
     uint32_t originalPower;
   } tail;
   bool vegetaUsed;
+  bool cargoCanReturn, cargoDisplaced;
   GohanReaction gohan; /* Reaction already used in this encounter. */
   BattlePhase phase;
   FieldLossRule lossRule;
@@ -342,6 +343,8 @@ bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
 /* After combat or field damage, save the fallen and close only their
  * gaps. Active heroes must have valid growth paths. Returns losses. */
 unsigned remove_fallen_heroes(FieldParty *party);
+Hero cargo_guest(void);
+bool cargo_can_return(const FieldParty *party, unsigned map, uint8_t storyFlags);
 uint8_t story_party_count(const FieldParty *party);
 
 /* Apply a recruitment, removal or training cue. */

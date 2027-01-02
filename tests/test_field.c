@@ -5412,6 +5412,26 @@ static void test_vegeta_card_menu(void) {
   }
   CHECK(b->phase == NO_BATTLE && !game.battle.party.heroes[2].active);
   CHECK(!game.battle.party.saved[PATH_VEGETA].active);
+
+  /* On Namek, the Vegeta card can borrow Cargo's place in a full party. */
+  CHECK(start_field_game(&game));
+  game.objects.map = 9;
+  game.flags[0] |= 8;
+  BattleAssets *assets = &game.battle.rules;
+  FieldParty *party = &game.battle.party;
+  for(unsigned i = 0; i < 8; i++)
+    CHECK(create_hero(&party->heroes[i],assets->growth,&assets->catalog,i,i == PATH_VEGETA ? 17 : 1));
+  party->heroes[8] = cargo_guest();
+  party->heroes[8].hp = 1;
+  game.inventory = (SupportInventory){.count=1,.cards={{CARD_VEGETA,CARD_BATTLE}}};
+  CHECK(start_field_battle(&game,0));
+  CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
+  CHECK(!game.inventory.count && b->heroes[8].type == F_VEGETA74);
+  CHECK(party->heroes[8].type == F_CARGO && render_field_game(&game,screen));
+  b->phase = PARTY_ESCAPED;
+  for(unsigned tick = 0; tick < 250 && b->phase != NO_BATTLE; tick++) CHECK(step_field_game(&game,confirm));
+  CHECK(b->phase == NO_BATTLE);
+  CHECK(party->heroes[8].type == F_CARGO && party->heroes[8].hp == 51);
 }
 
 static void test_yajirobe_menu(void) {
