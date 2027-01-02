@@ -2147,7 +2147,7 @@ window, script and whether the introduction holds, advances, restarts
 at step one or skips ahead. The original dispatch table at $03:DAB0
 has 80 entries. Events 80–82 have no entries and are rejected here.
 
-The comparison runs 8,064 cases at $01:ABDD. It checks the selected
+The comparison runs 11,520 cases at $01:ABDD. It checks the selected
 script, progression, window request, animation and first name insert.
 Event 54 looks for a living hero on path 7. Event 63 checks occupied
 slots for path 11 even when the hero has fallen. The event 17 route
@@ -3255,6 +3255,12 @@ The captain survives lethal damage with 1 HP. At $05:9EC1 the original
 forces Body Change in that state. The portable battle performs the
 exchange on the captain’s action. It uses a single result screen in
 place of the attack animation.
+
+The rematch opens with script 363 if Ginyu took Goku’s body (groups
+79 and 80). If Goku fell before the exchange, the waiting party sees
+script 364 instead (groups 104 and 105). The field test displays both
+introductions. It preserves the recorded combat rolls across script 363
+so the same battle inputs can be replayed regardless of reading time.
 
 In a rematch, Body Change automatically consumes the first battle
 Frog (card 24) in the bag. Ginyu leaves the fight and his target

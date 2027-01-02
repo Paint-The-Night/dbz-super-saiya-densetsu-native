@@ -450,7 +450,8 @@ Head northeast toward the ship at (1984, 864). If Goku finished
 training at level 36 or higher, he lands here. Goku faces Captain
 Ginyu alone. After Body Change press Z to take control of the others
 for the rematch. If Goku falls first, the party fights Ginyu in his
-original body. Win to recover the one-star Dragon Ball. Advance
+original body. Press Z through the dialogue for that outcome before
+choosing cards. Win to recover the one-star Dragon Ball. Advance
 the healing chamber dialogue with Z to return to (1976, 856).
 
 Go northwest to the cave entrance at (1840, 672). Inside, head west
@@ -960,8 +961,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**971,756 bytes come from source**, including 46,136 bytes of bank fill.
-The build copies 76,820 bytes from
+**972,282 bytes come from source**, including 46,136 bytes of bank fill.
+The build copies 76,294 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

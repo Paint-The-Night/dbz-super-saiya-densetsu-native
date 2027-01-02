@@ -356,6 +356,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:D830–D92A | 01D830–01D92A | 251 | battle_entry.s, battle introductions, Goku’s duel counter, Nail and Ginyu |
 | $03:D92B–DA68 | 01D92B–01DA68 | 318 | battle_entry.s, Frieza encounters, pursuit, transformations and aftermath |
 | $03:DA69–DAA3 | 01DA69–01DAA3 | 59 | battle_entry.s, training messages and Piccolo’s duel counter |
+| $03:DAA4–DCB1 | 01DAA4–01DCB1 | 526 | battle_entry.s, select battle introductions and message progression for 80 events |
 | $03:E419–E460 | 01E419–01E460 | 72 | save.s, store the party by character path |
 | $03:E461–E48F | 01E461–01E48F | 47 | arrival.s, load a saved party member |
 | $03:E490–E4BE | 01E490–01E4BE | 47 | arrival.s, copy a saved hero to the sparring opponent slot |

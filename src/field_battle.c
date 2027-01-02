@@ -904,7 +904,10 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       game->field.player.position = (WorldPoint){1976,856};
       game->field.camera.position = (WorldPoint){1848,736};
       battle->phase = NO_BATTLE;
-      return refresh_walkers(&game->objects, -1, game->flags) && start_field_battle(game, group);
+      /* The waiting party sees a different introduction depending on
+       * whether Ginyu took Goku's body before the duel ended. */
+      return refresh_walkers(&game->objects, -1, game->flags) &&
+             start_field_battle(game, group) && show_fight_intro(game);
     }
     if(battle->phase == DEFEAT && game->event.active && game->event.cursor.event == 69)
       return begin_game_over(game);

@@ -699,7 +699,7 @@ static void test_field_appearance(void) {
 }
 
 static void test_battle_intros(void) {
-  static const uint8_t groups[] = {0,81,84,89,103,104,107};
+  static const uint8_t groups[] = {0,79,80,81,84,89,103,104,105,107};
   BattleIntro intro;
   for(unsigned event = 0; event <= 80; event++) {
     unsigned stages = event == 17 ? 12 : event == 63 ? 5 : 1;

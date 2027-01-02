@@ -1438,6 +1438,7 @@ prepareFrame:
     rtl
 dialogueFrame:
     jsl prepareFrame
+drawDialogueBorder:
     ldy #$05f4
     sty $10
     lda #$2e

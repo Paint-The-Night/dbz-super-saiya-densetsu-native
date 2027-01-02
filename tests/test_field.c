@@ -2732,7 +2732,12 @@ static void face_captain(FieldGame *game) {
           CHECK(step_field_game(game, input));
           CHECK(fight->group == group+25 && fight->heroes[0].path == PATH_GOHAN);
           CHECK(fight->enemies.slots[1].type == F_GINYU);
-          CHECK(render_field_game(game, screen));
+          CHECK(game->event.intro.active && game->talk.visible && game->talk.cursor.script == 364);
+          for(unsigned page = 0; page < 16 && game->talk.visible; page++) {
+            CHECK(render_field_game(game, screen));
+            CHECK(step_field_game(game, input));
+          }
+          CHECK(!game->talk.visible && fight->phase == ENTER_COMMANDS);
           *game = start;
           duel = true;
         }
@@ -2744,13 +2749,20 @@ static void face_captain(FieldGame *game) {
         CHECK(fight->group == group && fight->heroes[0].path == PATH_GOHAN);
         CHECK(fight->enemies.slots[1].type == F_GINYU98);
         CHECK(fight->enemies.slots[2].type == (group == 79 ? F_JEICE : F_BURTER));
+        if(!rematch)
+          CHECK(game->event.intro.active && game->talk.visible && game->talk.cursor.script == 363);
         rematch = true;
       }
       CHECK(fight->phase != DEFEAT && fight->storyEscape == ESCAPE_BLOCKED);
-      input.autoFight = fight->phase == ENTER_COMMANDS;
+      input.autoFight = !game->talk.visible && fight->phase == ENTER_COMMANDS;
       input.interact = !input.autoFight;
     }
+    /* Keep the recorded battle rolls independent of the number of
+     * confirmation presses spent on the rematch introduction. */
+    bool reading = game->talk.visible && game->talk.cursor.script == 363;
+    RandomStreams rolls = game->battle.rng;
     CHECK(step_field_game(game, input));
+    if(reading) game->battle.rng = rolls;
     CHECK(render_field_game(game, screen));
   }
   CHECK(duel && changed && rematch && !game->event.active);

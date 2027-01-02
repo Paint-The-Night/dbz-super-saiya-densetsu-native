@@ -242,7 +242,7 @@ introduction:
 drawWaveStart:
     jsl $03b301
     jsl prepareWave
-    jsl $03b7f4
+    jsl Story::Cast::drawDialogueBorder
 drawWave:
     jsl site
 showWave:
@@ -281,7 +281,7 @@ nextWave:
     lda $1664
     bmi @show
     jsl prepareWave
-    jsl $03b7f4
+    jsl Story::Cast::drawDialogueBorder
 @show:
     jsl site
     jsl Story::Cast::showEnemies
@@ -566,7 +566,7 @@ showAndWait:
     rtl
 finalMessage:
     jsl prepareMessage
-    jmp $dc74
+    jmp .loword(checkDendeIntro)
 skip:
     rtl
 aftermath:
@@ -612,3 +612,210 @@ piccoloLesson:
     rtl
 .assert * = $03daa4, error, "story battle setup size changed"
 .endscope
+
+; Battle text selection. See select_battle_intro in engine/dialogue.c.
+.scope BattleIntro
+step = $0d60
+stage = $1661
+groupId = $0ea3
+message = $0089ac
+dispatch:
+    lda $1648
+    bmi @active
+    rtl
+@active:
+    lda $01d8
+    jsr $8000
+    .addr standard, opening, hold, standard ; 0
+    .addr standard, standard, standard, standard ; 4
+    .addr standard, standard, standard, standard ; 8
+    .addr standard, standard, standard, standard ; 12
+    .addr standard, invasion, standard, standard ; 16
+    .addr standard, standard, standard, pair ; 20
+    .addr standard, standard, standard, standard ; 24
+    .addr standard, standard, standard, standard ; 28
+    .addr standard, standard, standard, standard ; 32
+    .addr standard, standard, standard, standard ; 36
+    .addr standard, standard, standard, standard ; 40
+    .addr standard, standard, arrival, standard ; 44
+    .addr standard, standard, ginyu, standard ; 48
+    .addr standard, standard, checkVegeta, standard ; 52
+    .addr standard, standard, firstForm, standard ; 56
+    .addr standard, standard, interception, finalForm ; 60
+    .addr standard, standard, pursuit, standard ; 64
+    .addr standard, standard, standard, standard ; 68
+    .addr standard, challenge, standard, trainee ; 72
+    .addr standard, standard, standard, standard ; 76
+
+standard:
+    inc step
+    ldy #0
+    jsl message
+    rtl
+opening:
+    inc step
+    lda $1665
+    bmi @alternate
+    ldy #96
+    bra @show
+@alternate:
+    ldy #168
+@show:
+    jsl message
+    stz $1665
+    rtl
+hold:
+    rtl
+
+invasion:
+    lda stage
+    jsr $8000
+    .addr @first, standard, @first, @first, @second, @second
+    .addr @skip, @skip, standard, @hold, @hold, @hold
+@first:
+    lda $1664
+    bpl @firstText
+    lda #5
+    sta a:$0025
+    rtl
+@firstText:
+    jsl Story::Cast::drawDialogueBorder
+    ldy #152
+    jsl message
+    inc step
+    rtl
+@second:
+    lda $1662
+    bpl @secondText
+    lda #5
+    sta a:$0025
+    rtl
+@secondText:
+    jsl Story::Cast::drawDialogueBorder
+    ldy #153
+    jsl message
+    inc step
+    rtl
+@skip:
+    lda #5
+    sta a:$0025
+    rtl
+@hold:
+    rtl
+pair:
+    inc step
+    ldy #202
+    jsl message
+    rtl
+arrival:
+    inc step
+    ldy #236
+    jsl message
+    rtl
+
+; Group 81 is Goku's duel. The rematch depends on Body Change.
+ginyu:
+    lda groupId
+    cmp #81
+    beq @ordinary
+    lda groupId
+    cmp #104
+    bcs @unchanged
+    ldy #363
+    bra @show
+@unchanged:
+    ldy #364
+@show:
+    jsl message
+    inc step
+    rtl
+@ordinary:
+    jmp .loword(standard)
+checkVegeta:
+    lda #7
+    jsl findActivePath
+    bcc @present
+    ldy #367
+    bra animate
+@present:
+    ldy #252
+animate:
+    jsl message
+    inc step
+    lda #26
+    sta $15e8
+    rtl
+firstForm:
+    lda groupId
+    cmp #84
+    bne @ordinary
+    inc step
+    ldy #271
+    jsl message
+    rtl
+@ordinary:
+    jmp .loword(standard)
+interception:
+    lda groupId
+    cmp #89
+    beq @ordinary
+    cmp #84
+    bne @ordinary
+    inc step
+    ldy #276
+    jsl message
+    rtl
+@ordinary:
+    jmp .loword(standard)
+finalForm:
+    lda stage
+    jsr $8000
+    .addr @challenge, @reply, checkDende, wait, wait
+@challenge:
+    ldy #279
+    jsl message
+    rtl
+@reply:
+    ldy #280
+restart:
+    jsl message
+resetStep:
+    lda #1
+    sta step
+    rtl
+
+; Here presence alone is enough, even if Dende has fallen.
+checkDende:
+    ldy #0
+@next:
+    lda $0b00,y
+    bpl @advance
+    lda $0b1c,y
+    cmp #11
+    beq @found
+@advance:
+    jsl $008af1
+    cpy #9*32
+    bcc @next
+    bcs resetStep
+@found:
+    ldy #281
+    jmp .loword(restart)
+wait:
+    rtl
+pursuit:
+    ldy #285
+    jmp .loword(animate)
+challenge:
+    ldy #297
+    jmp .loword(restart)
+trainee:
+    lda $0b01
+    sta $1640
+    lda #$80
+    sta $1641
+    ldy #333
+    jmp .loword(restart)
+.assert * = $03dcb2, error, "battle introduction size changed"
+.endscope
+checkDendeIntro = BattleIntro::checkDende

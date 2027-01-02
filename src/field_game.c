@@ -4341,7 +4341,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   }
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
      (game->event.cursor.event == 17 || game->event.cursor.event == 23 ||
-      game->event.cursor.event == 46 || game->event.cursor.event == 54 ||
+      game->event.cursor.event == 46 || game->event.cursor.event == 50 ||
+      game->event.cursor.event == 54 ||
       game->event.cursor.event == 58 || game->event.cursor.event == 62 || game->event.cursor.event == 73))
     game->event.intro.active = false;
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
