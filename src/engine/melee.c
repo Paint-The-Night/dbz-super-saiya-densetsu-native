@@ -21,7 +21,7 @@ const EffectLayout effectLayouts[] = {
                {2,4},{2,4},{3,3},{3,3},{6,0},{5,0},{4,0}}},
   {1,121,false,{{1,0},{2,0},{3,0},{4,0},{5,1},{4,2},{3,4},{3,4},{2,5},{3,5},
                 {3,5},{2,5},{3,5},{2,5},{4,4},{3,4},{7,0},{6,0},{6,0}}},
-  {11,12,false,{{2,9},{2,9},{2,9},{2,9}}}
+  {10,12,false,{{2,9},{2,9},{2,9},{2,9}}}
 };
 #include "beam_art.inc"
 #include "burst_art.inc"
@@ -826,6 +826,29 @@ const uint16_t kiAuraColors[4][4][3] = {
   {{0x7fff,0x03ee,0x01e0},{0x7fff,0x01a0,0x0f4b},{0x7fff,0x4ff7,0x01e0},{0x7fff,0x0120,0x0267}}
 };
 
+/* Build the left half of a centered strip, outside edge first.
+ * The round effects reflect their top rows below the midpoint. */
+unsigned glow_row(unsigned layout, unsigned y, uint8_t cells[16]) {
+  if(layout >= COUNT(effectLayouts) || !cells) return 0;
+  const EffectLayout *shape = &effectLayouts[layout];
+  unsigned count = 0;
+  while(count < COUNT(shape->rows) && shape->rows[count].edge) count++;
+  if(y < shape->top) return 0;
+  unsigned index = y-shape->top;
+  if(index >= count) {
+    if(!shape->round || index >= 2*count) return 0;
+    index = 2*count-1-index;
+  }
+  unsigned tile = shape->firstTile;
+  for(unsigned i = 0; i < index; i++) tile += shape->rows[i].edge;
+  if(layout == 8 && index) tile++; /* The last strip skips tile 14. */
+  EffectRow row = shape->rows[index];
+  unsigned width = row.edge+row.fill;
+  if(width > 16) return 0;
+  for(unsigned x = 0; x < width; x++) cells[x] = x < row.edge ? tile++ : 1;
+  return width;
+}
+
 /* Each size uses consecutive edge tiles around a white core.
  * A single half-row determines both sides of the glow. */
 static void charge_aura(uint8_t screen[][256][3], unsigned sheet, unsigned tier, unsigned tick, unsigned origin) {
@@ -834,15 +857,14 @@ static void charge_aura(uint8_t screen[][256][3], unsigned sheet, unsigned tier,
   if(sheet == SHEET_GOKU || sheet == SHEET_PICCOLO) phase += 2;
   if(sheet == SHEET_TIEN || sheet == SHEET_YAMCHA) phase += 3;
   const uint16_t *palette = kiAuraColors[accent][phase%4];
-  const EffectLayout *layout = &effectLayouts[KI_AURA_FIRST+tier-1];
-  unsigned tile = layout->firstTile;
-  for(unsigned i = 0; i < COUNT(layout->rows); i++) {
-    EffectRow row = layout->rows[i];
-    if(!row.edge) break;
-    unsigned top = origin+8*(layout->top+i);
-    unsigned left = 128-8*(row.edge+row.fill);
-    for(unsigned col = 0; col < row.edge+row.fill; col++) {
-      unsigned id = col < row.edge ? tile++ : 1;
+  unsigned layout = KI_AURA_FIRST+tier-1;
+  for(unsigned i = 0; i < 22; i++) {
+    uint8_t cells[16];
+    unsigned width = glow_row(layout,i,cells);
+    unsigned top = origin+8*i;
+    unsigned left = 128-8*width;
+    for(unsigned col = 0; col < width; col++) {
+      unsigned id = cells[col];
       for(unsigned y = 0; y < 8 && top+y < 168; y++)
         for(unsigned x = 0; x < 8; x++) {
           char ink = kiAuraTiles[id][y][x];
@@ -1339,6 +1361,14 @@ const uint16_t rush_colors[AURA_COLORS][3][4] = {
   [VIOLET_AURA] = {{0,0x7fff,0x7e9b,0x7413}, {0,0x7fff,0x7515,0x480c}, {0,0x7fff,0x3009,0x2005}}
 };
 
+/* The first trailing column repeats in the scroll buffer. */
+const uint8_t rushAura[4][15] = {
+  {0, 0, 0,81,82,83,84,85,86,87,  0,  0,  0,  0,  0},
+  {0,88,89,90,91,92,93,94,95,96, 97,  0,  0,  0,  0},
+  {98,99,100,1,1,1,1,1,1,101,102,103,104, 0, 0},
+  {105,1,1,1,1,1,1,1,1,1,106,107,108,109,109}
+};
+
 /* The upper half of the rush follows the fighter. Mirror it below the
  * flight path and extend its last column to the trailing screen edge. */
 static void rush_aura_at(uint8_t screen[][256][3], unsigned fighter, bool reverse,
@@ -1348,19 +1378,13 @@ static void rush_aura_at(uint8_t screen[][256][3], unsigned fighter, bool revers
   AuraColor aura = GOLD_AURA;
   if(fighter != F_VEGETA75 && fighter != F_VEGETA79 && sheet < COUNT(fighter_effects))
     aura = fighter_effects[sheet].rush;
-  static const uint8_t upper[4][15] = {
-    {  0, 0, 0, 0,81,82,83,84,85,86,87,  0,  0,  0,  0},
-    {  0, 0,88,89,90,91,92,93,94,95,96, 97,  0,  0,  0},
-    {  0,98,99,100,1, 1, 1, 1, 1, 1,101,102,103,104,  0},
-    {  0,105,1, 1, 1, 1, 1, 1, 1, 1,  1,106,107,108,109}
-  };
   const uint16_t *palette = rush_colors[aura][phase%3];
   for(unsigned y = 0; y < 64; y++)
     for(int x = 0; x < 256; x++) {
       int u = front-x;
       if(u < 0 || u >= width) continue;
       unsigned v = y < 32 ? y : 63-y;
-      unsigned tile = upper[v/8][u < 120 ? u/8 : 14];
+      unsigned tile = u < 8 ? 0 : rushAura[v/8][u < 128 ? u/8-1 : 14];
       char ink = meleeEffects[tile][v%8][u%8];
       if(ink != '.') color_pixel(screen[top+y][reverse ? 255-x : x],palette[ink-'A'+1]);
     }

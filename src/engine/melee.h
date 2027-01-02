@@ -46,6 +46,8 @@ typedef struct {
 
 enum { KI_AURA_TILES = 187, KI_AURA_FIRST = 4, KI_AURA_STAGES = 4 };
 extern const EffectLayout effectLayouts[9];
+extern const uint8_t rushAura[4][15];
+unsigned glow_row(unsigned layout, unsigned y, uint8_t cells[16]);
 extern const uint16_t kiAuraColors[4][4][3];
 extern const char kiAuraTiles[KI_AURA_TILES][8][9];
 enum { KI_PAN_FRAMES = 42 };

@@ -848,6 +848,21 @@ static unsigned kai_dust(unsigned tick, bool allyTarget) {
   return tick >= 35;
 }
 
+/* Dust and water share the first four-row splash. Preserve interior
+ * gaps and trailing blanks, including tile 256 on the second page. */
+unsigned debris_row(bool cloud, unsigned phase, unsigned y, uint16_t cells[12]) {
+  if(!cells || phase > 3) return 0;
+  bool dustFrame = cloud && phase;
+  unsigned row = y-(dustFrame ? 2 : 5);
+  if(row >= (dustFrame ? 19u : 15u)) return 0;
+  unsigned count = 0;
+  for(unsigned x = 0; x < (dustFrame ? 12u : 5u); x++) {
+    unsigned tile = dustFrame ? dust[phase-1][row][x] : spray[phase][row][x];
+    if(count || tile) cells[count++] = tile;
+  }
+  return count;
+}
+
 static void draw_debris(uint8_t screen[][256][3], const LandingTiles *tiles,
                         const LandingArt *art, unsigned tick, bool allyTarget, AttackView view) {
   unsigned phase = tick >= 57 ? 3 : (tick-27)/10;
@@ -869,19 +884,23 @@ static void draw_debris(uint8_t screen[][256][3], const LandingTiles *tiles,
     else if(tick >= 35) palette = 3;
   }
   const uint16_t *colors = art->effectPalette+4*palette;
-  bool cloud = phase && art->effectPalette == dustColors;
-  unsigned width = cloud ? 96 : 40, top = cloud ? 16 : 40, height = cloud ? 152 : 120;
-  for(unsigned y = 0; y < height; y++)
-    for(unsigned x = 0; x < width; x++) {
-      unsigned tile = cloud ? dust[phase-1][y/8][x/8] : spray[phase][y/8][x/8];
+  for(unsigned row = 0; row < 21; row++) {
+    uint16_t cells[12];
+    unsigned width = debris_row(art->effectPalette == dustColors,phase,row,cells);
+    for(unsigned col = 0; col < width; col++) {
+      unsigned tile = cells[col];
       /* Two shared slots have been overwritten by the time the plume breaks. */
       if(!tile || tile == 256) continue;
-      unsigned ink = tile == 258 ? 2 : tiles->debris[tile][y%8][x%8];
-      if(ink) {
-        color_pixel(screen[y+top][128-width+x],colors[ink]);
-        color_pixel(screen[y+top][127+width-x],colors[ink]);
-      }
+      for(unsigned y = 0; y < 8; y++)
+        for(unsigned x = 0; x < 8; x++) {
+          unsigned ink = tile == 258 ? 2 : tiles->debris[tile][y][x];
+          if(!ink) continue;
+          unsigned u = 128-8*width+8*col+x;
+          color_pixel(screen[8*row+y][u],colors[ink]);
+          color_pixel(screen[8*row+y][255-u],colors[ink]);
+        }
     }
+  }
 }
 
 /* A light blow slows the camera to two pixels per step in the sky
@@ -1004,12 +1023,8 @@ bool draw_short_fall(uint8_t screen[][256][3], const ChaseTiles *coast, const La
   return true;
 }
 
-typedef struct { int x, y; unsigned tile; } RockPiece;
-typedef struct {
-  int x, y, dx, dy, start, count;
-  RockPiece pieces[9];
-} Boulder;
-typedef struct { int x, y, dx, dy; unsigned tile; } Chip;
+typedef struct { int x, y, dx, dy, start; unsigned layout; } Boulder;
+typedef struct { int x, y, dx, dy; unsigned layout; } Chip;
 typedef struct {
   int delay, allyDelay;
 } CrashTiming;
@@ -1116,10 +1131,10 @@ typedef struct {
 } CliffView;
 
 static void rock_piece(uint8_t screen[][256][3], const CliffTiles *tiles, const uint16_t *colors,
-                       int left, int top, unsigned tile, CliffView *view) {
+                       int left, int top, unsigned tile, bool chip, CliffView *view) {
   /* A mirrored chip exactly four pixels into a page appears on the
    * opposite edge for one frame when the horizontal carry changes. */
-  if(view->reverse && tile >= 164 && (left & 255) == 4) {
+  if(view->reverse && chip && (left & 255) == 4) {
     if(left >= 256) return;
     left += 256;
   }
@@ -1136,10 +1151,19 @@ static void rock_piece(uint8_t screen[][256][3], const CliffTiles *tiles, const 
         if(!ink) continue;
         /* Small chips pass behind the remaining cliff face. */
         int local = left+x-view->wall;
-        unsigned wall = tile >= 164 ? cliff_ink(tiles,view->reverse ? 255-local : local,top+y) : 0;
+        unsigned wall = chip ? cliff_ink(tiles,view->reverse ? 255-local : local,top+y) : 0;
         color_pixel(screen[top+y][left+x],wall ? cliffBaseColors[wall] : colors[ink]);
       }
     }
+}
+
+static void draw_rock(uint8_t screen[][256][3], const CliffTiles *tiles, const uint16_t *colors,
+                      int cx, int cy, unsigned index, CliffView *view) {
+  const RockLayout *layout = &rockLayouts[index];
+  for(int i = layout->count-1; i >= 0; i--) {
+    RockPiece p = layout->pieces[i];
+    rock_piece(screen,tiles,colors,cx+p.x,cy+p.y,p.tile,index >= FIRST_CHIP,view);
+  }
 }
 
 static void scatter_rocks(uint8_t screen[][256][3], const CliffTiles *tiles,
@@ -1148,16 +1172,13 @@ static void scatter_rocks(uint8_t screen[][256][3], const CliffTiles *tiles,
   for(int i = 9; i >= 0 && tick >= 34; i--) {
     Chip c = chips[i];
     int age = tick-34;
-    rock_piece(screen,tiles,colors,c.x+c.dx*age,c.y+c.dy*age,c.tile,view);
+    draw_rock(screen,tiles,colors,c.x+c.dx*age,c.y+c.dy*age,c.layout,view);
   }
   for(int i = 10; i >= 0; i--) {
     const Boulder *b = &boulders[i];
     int age = tick < b->start ? 0 : tick-b->start+1;
     int left = b->x-52+b->dx*age, top = b->y+b->dy*age;
-    for(int j = b->count-1; j >= 0; j--) {
-      RockPiece p = b->pieces[j];
-      rock_piece(screen,tiles,colors,left+p.x,top+p.y,p.tile,view);
-    }
+    draw_rock(screen,tiles,colors,left,top,b->layout,view);
   }
 }
 
@@ -1185,18 +1206,15 @@ void draw_training_rocks(uint8_t screen[][256][3], const CliffTiles *tiles, Land
     for(int i = 9; i >= 0; i--) {
       Chip c = chips[i];
       int age = time-33;
-      rock_piece(screen,tiles,colors,c.x-20-c.dx+training_speed(c.dx,tier)*age,
-                 c.y-c.dy+training_speed(c.dy,tier)*age,c.tile,&view);
+      draw_rock(screen,tiles,colors,c.x-20-c.dx+training_speed(c.dx,tier)*age,
+                 c.y-c.dy+training_speed(c.dy,tier)*age,c.layout,&view);
     }
   for(int i = 10; i >= 0; i--) {
     const Boulder *b = &boulders[i];
     int age = time < b->start ? 0 : time-b->start+1;
     int left = b->x+offset+training_speed(b->dx,tier)*age;
     int top = b->y+training_speed(b->dy,tier)*age;
-    for(int j = b->count-1; j >= 0; j--) {
-      RockPiece p = b->pieces[j];
-      rock_piece(screen,tiles,colors,left+p.x,top+p.y,p.tile,&view);
-    }
+    draw_rock(screen,tiles,colors,left,top,b->layout,&view);
   }
 }
 

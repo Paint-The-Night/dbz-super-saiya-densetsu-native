@@ -2,6 +2,7 @@
 #include "art.h"
 #include "compress.h"
 #include "engine/effect_maps.h"
+#include "engine/melee.h"
 #include <string.h>
 
 static void word(uint8_t *dst, unsigned value) {
@@ -133,7 +134,7 @@ static bool pack_effect_sheets(Section *out) {
     FX_IMPACT, FX_LIGHTNING, FX_APPROACH, FX_FRAGMENTS
   };
   enum { COUNT = sizeof sheetsToPack/sizeof *sheetsToPack };
-  _Static_assert(11+COUNT == EFFECT_MAP_SECTIONS, "effect section count");
+  _Static_assert(15+COUNT == EFFECT_MAP_SECTIONS, "effect section count");
   static uint8_t packed[COUNT][PACKED_CAPACITY(MAX_EFFECT_TILES*16)];
   SpriteTile tiles[MAX_EFFECT_TILES];
   for(unsigned i = 0; i < COUNT; i++) {
@@ -201,6 +202,62 @@ static bool pack_flight_patterns(Section *out) {
   return true;
 }
 
+/* Both landing animations start with the same splash. The other
+ * six frames use separate row lists, with blank rows pointing back
+ * to the shared empty glow strip. */
+static bool pack_landings(Section *out) {
+  static uint8_t debris[0x91b5-0x8ed4], rocks[0x93ed-0x92b1];
+  unsigned next = 0x9018-0x8ed4;
+  for(unsigned water = 0; water < 2; water++) {
+    unsigned table = water ? 0x8f8c-0x8ed4 : 0;
+    for(unsigned phase = 0; phase < 4; phase++) {
+      unsigned start = phase ? table+8+44*(phase-water) : 8;
+      word(debris+table+phase*2,0x8ed4+start);
+      if(water && !phase) continue;
+      for(unsigned y = 0; y < 22; y++) {
+        uint16_t cells[12];
+        unsigned count = debris_row(!water,phase,y,cells);
+        word(debris+start+2*y,count ? 0x8ed4+next : 0x8c39);
+        if(!count) continue;
+        if(next+1+count > sizeof debris) return false;
+        debris[next++] = 16-count;
+        for(unsigned x = 0; x < count; x++) debris[next++] = cells[x] & 255;
+      }
+    }
+  }
+  if(next != sizeof debris) return false;
+  out[0] = (Section){0x80ed4,sizeof debris,debris};
+  out[1] = (Section){0x811b5,sizeof cliffFace,&cliffFace[0][0]};
+  next = 2*ROCK_LAYOUTS;
+  for(unsigned i = 0; i < ROCK_LAYOUTS; i++) {
+    const RockLayout *rock = &rockLayouts[i];
+    if(next+2+4*rock->count > sizeof rocks) return false;
+    word(rocks+2*i,0x92b1+next);
+    rocks[next++] = 1; /* 16-pixel pieces */
+    for(int j = 0; j < rock->count; j++) {
+      RockPiece piece = rock->pieces[j];
+      rocks[next++] = piece.y;
+      rocks[next++] = piece.tile;
+      rocks[next++] = i < FIRST_CHIP ? 0x30 : 0x10;
+      rocks[next++] = piece.x;
+    }
+    rocks[next++] = 0x80;
+  }
+  out[2] = (Section){0x812b1,sizeof rocks,rocks};
+  return next == sizeof rocks;
+}
+
+static void pack_rush(Section *out) {
+  static uint8_t data[4*15+16];
+  memcpy(data,rushAura,sizeof rushAura);
+  /* A single eight-cell column trails the reflected halves. */
+  for(unsigned y = 0; y < 8; y++) {
+    unsigned tile = rushAura[y < 4 ? y : 7-y][14];
+    word(data+sizeof rushAura+2*y,tile && y >= 4 ? tile|0x8000 : tile);
+  }
+  *out = (Section){0x80cf0,sizeof data,data};
+}
+
 bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]) {
   static uint8_t early[0xbba59-0xb969c], late[0xf4b06-0xf40c6];
   if(!encode_bank(early,sizeof early,0x969c,FIRST_EFFECT_MAP,0x50) ||
@@ -220,7 +277,8 @@ bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]) {
     out[3+i] = pack_backdrop(extra[i]);
     if(!out[3+i].length) return false;
   }
-  return pack_flight_patterns(out+8) && pack_effect_sheets(out+9);
+  pack_rush(out+8);
+  return pack_landings(out+9) && pack_flight_patterns(out+12) && pack_effect_sheets(out+13);
 }
 
 

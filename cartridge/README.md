@@ -534,7 +534,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:E0B1–E101 | 02E0B1–02E101 | 81 | Pointers to 27 shared effect sheets |
 | $05:E102–E25F | 02E102–02E25F | 350 | battle_effects.s, active frame dispatch, 156 handler slots and layer assignment |
 | $05:EA52–EB30 | 02EA52–02EB30 | 223 | battle_effects.s, tile runs, compressed maps and alternating lightning |
+| $05:F000–F069 | 02F000–02F069 | 106 | battle_effects.s, upload the next graphics page for a radial backdrop |
 | $05:F119–F3A9 | 02F119–02F3A9 | 657 | battle_effects.s, flash band, stationary beams, scrolling projectiles, trail uploads and lane offsets |
+| $05:F3AA–F82A | 02F3AA–02F82A | 1,153 | battle_effects.s, cliffs, landing effects, trailing and centered auras, glow strips and backdrop selection |
 | $05:F82B–F885 | 02F82B–02F885 | 91 | battle_effects.s, load a backdrop and reset the layer scroll |
 | $05:F886–F8A0 | 02F886–02F8A0 | 27 | Nine battle backdrop pointers |
 | $05:F8A1–F9AF | 02F8A1–02F9AF | 271 | battle_effects.s, expand symmetric rows, queue, mirror and clear the tilemap |
@@ -666,7 +668,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $10:8ABD–8ADC | 080ABD–080ADC | 32 | Gray and gold effect palettes |
 | $10:8ADD–8C38 | 080ADD–080C38 | 348 | Row pointers for nine mirrored combat effects |
 | $10:8C39–8CEF | 080C39–080CEF | 183 | Shared blank row and four round effects |
+| $10:8CF0–8D3B | 080CF0–080D3B | 76 | Four rush aura rows and the repeating trail column |
 | $10:8D3C–8ED3 | 080D3C–080ED3 | 408 | Four Ki training auras and one other combat effect |
+| $10:8ED4–91B4 | 080ED4–0811B4 | 737 | Dust and water spray frame directories and half-rows, sharing the first frame |
+| $10:91B5–92B0 | 0811B5–0812B0 | 252 | Cliff face, 21 tiles across by 12 rows |
+| $10:92B1–93EC | 0812B1–0813EC | 316 | Sprite layouts for eleven boulders and four smaller chips |
 | $10:93ED–93FA | 0813ED–0813FA | 14 | Seven explosion layout pointers |
 | $10:93FB–94E2 | 0813FB–0814E2 | 232 | Small explosion rows |
 | $10:94E3–9692 | 0814E3–081692 | 432 | Medium explosion rows |

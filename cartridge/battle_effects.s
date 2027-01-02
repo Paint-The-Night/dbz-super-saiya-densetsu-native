@@ -108,14 +108,14 @@ UpdateEffect:
 ; The interpreter enters through this table once per active frame.
 ; Each entry is a bank-local address. Two slots have no handler.
 Handlers:
-    .word $f3aa,$f410,$f480,$f480,$f54f,$f708,0,$f76b
-    .word $f77a,$f782,$f7b3,$f7c2,$f782,$f7ca,$f820,$f782
+    .word .loword(CliffBase),.loword(CliffFace),.loword(Debris),.loword(Debris),.loword(RushAura),.loword(OrbFull),0,.loword(LightColumns)
+    .word .loword(SpeedLines),.loword(Radial),.loword(ColumnBands),.loword(HorizontalBands),.loword(Radial),.loword(Diagonal),.loword(DiagonalBand),.loword(Radial)
     .repeat 12
         .word .loword(Projectile)
     .endrepeat
-    .word $f70d,$f712,$f717,.loword(FlashBand)
+    .word .loword(OrbLarge),.loword(OrbMedium),.loword(OrbSmall),.loword(FlashBand)
     .word $f06a,$ef5a,$eed4,$ef26,$f06a,$efcc,$ece4,$eb36
-    .word $f6ef,$f6f4,$f6f9,$f6fe,$f703,$ee01,$edb4,$ed4a
+    .word .loword(KiSmall),.loword(KiMedium),.loword(KiLarge),.loword(KiFull),.loword(GlowStrip),$ee01,$edb4,$ed4a
     .repeat $51-$30, id
         .if id = $41-$30 .or id = $42-$30
             .word .loword(AlternateLightning)
@@ -283,6 +283,68 @@ ExpandMap:
     jsr .loword(ResetScroll)
     rts
 .assert * = $05eb31, error, "effect map size changed"
+
+; Upload the next 2 KiB of an effect sheet per update.
+.org $05f000
+UploadPage:
+    ldy #$0400
+    lda $1546
+    cmp #$80
+    beq @decode
+    ldy #$0800
+    cmp #$81
+    bne @done
+@decode:
+    phy
+    lda $1540
+    jsr .loword(DecodeSheet)
+    jsr .loword(QueueMap)
+    jsr $b6b2
+    lda $1541
+    cmp #$10
+    beq @first
+    cmp #$11
+    beq @second
+    inc a
+    asl a
+    asl a
+    asl a
+    asl a
+    xba
+    lda #0
+    rep #$20
+    .a16
+    bra @destination
+@first:
+    rep #$20
+    lda #0
+    cpy #$1400
+    bra @sprite
+@second:
+    rep #$20
+    lda #0
+    cpy #$1440
+@sprite:
+    beq @destination
+    lda #$1000
+@destination:
+    sta $12
+    pla
+    sta $10
+    asl $10
+    clc
+    adc $12
+    sta $0801
+    lda #$0800
+    sta $0806
+    lda $10
+    sta $0803
+    sep #$20
+    .a8
+    inc $1546
+@done:
+    rts
+.assert * = $05f06a, error, "page upload length"
 
 .org $05f119
 FlashBand:
@@ -484,7 +546,7 @@ TrackFlight:
     lda $0021,y
     cmp #2
     bne @done
-    jsr $f548
+    jsr .loword(ShowLayer)
     rep #$20
     .a16
     lda #128
@@ -640,6 +702,588 @@ LaneOffsets:
     .word 0,$ff80,$0080,0
     .a8
 .assert * = $05f3aa, error, "projectile flight size changed"
+
+.org $05f3aa
+CliffBase:
+    jsr .loword(ClearMap)
+    lda $1546
+    cmp #$80
+    bne @second
+    lda $b0
+    and #$fd
+    sta $b0
+    ldx #$0162
+    stx $10
+    ldx #0
+    stx $17dd
+    jsl $0599e7
+    ldx #80
+    jsr $b6b2
+    cpy #$1440
+    beq @position
+    jsr .loword(MirrorMap)
+    ldx #$ffb0
+@position:
+    stx $17db
+    jsr .loword(QueueMap)
+    inc $1546
+    rts
+@second:
+    jsr .loword(QueueMap)
+    ldy #$6400
+    sty $0801
+    ldy #$0800
+    sty $0803
+    ldx #63
+@colors:
+    lda $0280,x
+    sta $0240,x
+    dex
+    bpl @colors
+    inc $0715
+    lda #$42
+    sta $210b
+    lda #$61
+    sta $2108
+    stz $1546
+    rts
+
+CliffFace:
+    jsr .loword(ClearMap)
+    ldy #$91b5
+    sty $00
+    lda #$10
+    sta $02
+    ldy #0
+    ldx #10*64+5*2
+@row:
+    lda #20
+    sta $03
+@column:
+    lda [$00],y
+    sta $7f0000,x
+    iny
+    inx
+    inx
+    dec $03
+    bpl @column
+    rep #$20
+    .a16
+    txa
+    clc
+    adc #22
+    tax
+    sep #$20
+    .a8
+    cpx #22*64
+    bcc @row
+    lda $01d6
+    and #$60
+    cmp #$60
+    bne @battle
+    ldx #0
+    ldy $14cd
+    beq @place
+    ldx #$ff00
+    bra @place
+@battle:
+    ldx #$ffc0
+    jsr $b6b2
+    cpy #$1400
+    beq @place
+    jsr .loword(MirrorMap)
+    ldx #56
+@place:
+    stx $17db
+    ldx #0
+    stx $17dd
+    jsr .loword(QueueMap)
+    jsr .loword(ShowLayer)
+    stz $1546
+    jsl $1d89d1
+    rts
+
+; Each of the four stages draws a map, uploads the second tile page,
+; then advances on the third update.
+Debris:
+    lda $1547
+    beq @draw
+    inc $1547
+    lda $1547
+    cmp #3
+    bcc @upload
+    lda $1546
+    inc a
+    cmp #$84
+    bcc @advance
+    lda #0
+@advance:
+    sta $1546
+    stz $1547
+    rts
+@upload:
+    cmp #2
+    bne @return
+    lda $1540
+    jsr .loword(DecodeSheet)
+    ldx #0
+    rep #$20
+    .a16
+@overwrite:
+    lda #0
+    sta $7f1000,x
+    lda #$ff00
+    sta $7f1020,x
+    inx
+    inx
+    cpx #16
+    bcc @overwrite
+    sep #$20
+    .a8
+    jsr .loword(QueueMap)
+    rep #$20
+    .a16
+    lda #$3800
+    sta $0801
+    lda $89
+    sec
+    sbc #$1000
+    sta $0806
+    lda #$1000
+    sta $0803
+    sep #$20
+    .a8
+@return:
+    rts
+@draw:
+    jsr .loword(ClearMap)
+    inc $1547
+    ldy #0
+    ldx #0
+@row:
+    phx
+    phy
+    txy
+    stz $03
+    lda #0
+    xba
+    lda $1546
+    and #3
+    asl a
+    tax
+    lda #$10
+    sta $02
+    lda $1540
+    cmp #3
+    beq @dust
+    rep #$20
+    lda $108f8c,x
+    sta $00
+    lda [$00],y
+    sta $00
+    sep #$20
+    lda $1546
+    cmp #$83
+    bne @expand
+    inc $03
+    bra @expand
+@dust:
+    rep #$20
+    lda $108ed4,x
+    sta $00
+    lda [$00],y
+    sta $00
+    sep #$20
+@expand:
+    ply
+    plx
+    jsr .loword(ExpandRow)
+    inx
+    inx
+    cpx #44
+    bcc @row
+    jsr .loword(QueueMap)
+    ldy #0
+    sty $17db
+    sty $17dd
+ShowLayer:
+    lda $b0
+    ora #2
+    sta $b0
+    rts
+.assert * = $05f54f, error, "cliff and debris length"
+
+; Unlike a projectile, the aura scrolls behind the fighter by one
+; update. Extend the glow with a repeated pair of vertical columns.
+RushAura:
+    lda $1546
+    cmp #$80
+    bne @next
+    jmp .loword(StartAura)
+@next:
+    cmp #$82
+    beq @extend
+    lda $17dc
+    bne @follow
+    inc $1546
+@follow:
+    jmp .loword(FollowFighter)
+@extend:
+    jsr $b6b2
+    lda $17dc
+    cpy #$1440
+    beq @second
+    cmp #0
+    bne @draw
+    bra FollowFighter
+@second:
+    cmp #$ff
+    beq FollowFighter
+@draw:
+    jsl $008711
+    lda $17dc
+    lsr a
+    ldy #$64e0
+    bcc @page
+    ldy #$60e0
+@page:
+    jsr .loword(AuraLane)
+    sty $00
+    jsr $b6b2
+    cpy #$1440
+    beq @columns
+    lda $01
+    eor #4
+    sta $01
+@columns:
+    lda #0
+    xba
+    lda $17db
+    lsr a
+    lsr a
+    lsr a
+    and #$fe
+    rep #$20
+    .a16
+    ora $00
+    sta $0801,x
+    inc a
+    sta $0809,x
+    lda #16
+    sta $0806,x
+    sta $080e,x
+    lda #$8d2c
+    sta $0803,x
+    sta $080b,x
+    sep #$20
+    .a8
+    lda #$10
+    sta $0805,x
+    sta $080d,x
+    lda #$81
+    sta $0800,x
+    sta $0808,x
+    stz $0810,x
+FollowFighter:
+    lda $b0
+    and #$fd
+    sta $b0
+    jsr $b6b2
+    lda $0021,y
+    cmp #2
+    bne @remember
+    jsr .loword(ShowLayer)
+    rep #$20
+    .a16
+    lda #128
+    sec
+    sbc $0037,y
+    sta $17db
+    sep #$20
+    .a8
+@remember:
+    rep #$20
+    .a16
+    lda $0024,y
+    sta $0037,y
+    sep #$20
+    .a8
+    rts
+StartAura:
+    jsr .loword(ClearMap)
+    ldx #0
+    stx $00
+    lda #$7f
+    sta $02
+    stz $03
+    ldx #0
+    .repeat 4, row
+        ldy #$01d6+row*64
+        jsr .loword(AuraRow)
+    .endrepeat
+    lda #$80
+    sta $03
+    .repeat 4, row
+        ldx #(3-row)*15
+        ldy #$02d6+row*64
+        jsr .loword(AuraRow)
+    .endrepeat
+    jsr $b6b2
+    lda #0
+    sta $0021,y
+    cpy #$1440
+    beq @upload
+    jsr .loword(MirrorMap)
+@upload:
+    jsr .loword(QueueMap)
+    jsr .loword(AuraPage)
+    ldx #256
+    stx $17db
+    ldx #$fff8
+    stx $17dd
+    lda #$61
+    sta $2108
+    inc $1546
+    rts
+AuraPage:
+    ldy #$6480
+    jsr .loword(AuraLane)
+    sty $0809
+    ldy #$0800
+    sty $080b
+    ldy #$0280
+    sty $080e
+    lda #$7f
+    sta $080d
+    lda #$80
+    sta $0808
+    stz $0810
+    rts
+AuraLane:
+    lda $b7
+    cmp #$12
+    bcs @done
+    rep #$20
+    .a16
+    tya
+    clc
+    adc #64
+    tay
+    sep #$20
+    .a8
+@done:
+    rts
+AuraRow:
+    lda $b7
+    cmp #$12
+    bcs @start
+    rep #$20
+    .a16
+    tya
+    clc
+    adc #128
+    tay
+    sep #$20
+    .a8
+@start:
+    lda #14
+    sta $04
+@tile:
+    lda $108cf0,x
+    sta $05
+    inx
+@write:
+    sta [$00],y
+    iny
+    lda $03
+    sta [$00],y
+    iny
+    dec $04
+    bpl @tile
+    rep #$20
+    .a16
+    tya
+    and #63
+    sep #$20
+    .a8
+    beq @done
+    lda $05
+    bra @write
+@done:
+    rts
+.assert * = $05f6ef, error, "rush aura length"
+
+; Offsets into the variable-length lists of half-row pointers.
+KiSmall:
+    ldx #$009e
+    bra Glow
+KiMedium:
+    ldx #$00c4
+    bra Glow
+KiLarge:
+    ldx #$00ea
+    bra Glow
+KiFull:
+    ldx #$0112
+    bra Glow
+GlowStrip:
+    ldx #$013e
+    bra Glow
+OrbFull:
+    ldx #0
+    bra Glow
+OrbLarge:
+    ldx #$002e
+    bra Glow
+OrbMedium:
+    ldx #$0058
+    bra Glow
+OrbSmall:
+    ldx #$007c
+Glow:
+    phx
+    jsr .loword(ClearMap)
+    plx
+    ldy #0
+@row:
+    rep #$20
+    lda $108add,x
+    sta $00
+    sep #$20
+    beq @upload
+    lda #$10
+    sta $02
+    lda #0
+    cpx #$009e
+    bcs @expand
+    cpy #12*64
+    bcc @expand
+    lda #$80
+@expand:
+    sta $03
+    jsr .loword(ExpandRow)
+    inx
+    inx
+    bra @row
+@upload:
+    jsr .loword(QueueMap)
+    jsr .loword(SelectLayer)
+    jsr .loword(ResetScroll)
+    lda $01d6
+    and #$60
+    cmp #$60
+    bne @visibility
+    ldy #$fff0
+    sty $17dd
+@visibility:
+    lda $b7
+    cmp #$20
+    bcs @done
+    jsr .loword(ShowLayer)
+@done:
+    rts
+
+LightColumns:
+    lda #0
+    ldx #0
+    jsr .loword(LoadBackdrop)
+    ldy #$0800
+    sty $0806
+    rts
+SpeedLines:
+    lda #0
+    ldx #3
+    jmp .loword(LoadBackdrop)
+Radial:
+    lda $1546
+    cmp #$82
+    beq @ready
+    jsr .loword(UploadPage)
+    ldx #15
+@clear:
+    lda #0
+    sta $7f1760,x
+    dex
+    bpl @clear
+    rts
+@ready:
+    ldx #6
+    lda $1540
+    cmp #9
+    beq @load
+    ldx #15
+    cmp #12
+    beq @load
+    ldx #24
+@load:
+    jsr .loword(SpecialAction)
+    jmp .loword(LoadBackdrop)
+ColumnBands:
+    lda #0
+    ldx #9
+    jsr .loword(LoadBackdrop)
+    ldy #$0800
+    sty $0806
+    rts
+HorizontalBands:
+    lda #0
+    ldx #12
+    jmp .loword(LoadBackdrop)
+Diagonal:
+    jsr $b6b2
+    lda $b7
+    cmp #$24
+    bne @special
+    lda $0034,y
+    cmp #5
+    beq @mirror
+@special:
+    lda $b7
+    cmp #$29
+    bne @other
+    lda $0034,y
+    cmp #$16
+    beq @mirror
+@other:
+    lda $b7
+    cmp #$31
+    beq @side
+    cmp #$33
+    beq @normal
+    cmp #$36
+    beq @side
+    cmp #$37
+    beq @side
+    cmp #$57
+    beq @side
+    cmp #$5d
+    beq @side
+    cmp #$5e
+    bne @default
+    lda $0001,y
+    cmp #$30
+    beq @default
+@side:
+    lda $14c2
+    and #1
+    bra @load
+@normal:
+    lda #0
+    bra @load
+@default:
+    jsr .loword(SpecialAction)
+@mirror:
+@load:
+    ldx #18
+    jmp .loword(LoadBackdrop)
+DiagonalBand:
+    lda $b7
+    cmp #$28
+    beq @load
+    lda #0
+@load:
+    ldx #21
+.assert * = $05f82b, error, "glow and backdrop length"
 
 .org $05f82b
 LoadBackdrop:

@@ -225,17 +225,20 @@ static bool pack_effect_layouts(Section *out) {
       if(used != sizeof roundRows) return false;
       used = 0;
     }
-    unsigned starts[20], count = 0, tile = layout->firstTile;
+    unsigned starts[20], count = 0;
     for(; count < 20 && layout->rows[count].edge; count++) {
-      EffectRow row = layout->rows[count];
-      unsigned width = row.edge+row.fill;
-      if(width > 16 || used+1+width > capacity) return false;
+      uint8_t cells[16];
+      unsigned width = glow_row(i,layout->top+count,cells);
+      if(!width || used+1+width > capacity) return false;
       starts[count] = base+used;
       data[used++] = 16-width;
-      /* The last strip skips tile 14 between its first two rows. */
-      if(i == 8 && count == 1) tile++;
-      for(unsigned x = 0; x < row.edge; x++) data[used++] = tile++;
-      for(unsigned x = 0; x < row.fill; x++) data[used++] = 1;
+      memcpy(data+used,cells,width);
+      used += width;
+    }
+    /* The final handler starts one word past an unused blank pointer. */
+    if(i == 8) {
+      word(directory+entry,BLANK);
+      entry += 2;
     }
     unsigned height = layout->top+count*(layout->round ? 2 : 1);
     if(i == 0) height++; /* The widest circle includes a blank bottom row. */

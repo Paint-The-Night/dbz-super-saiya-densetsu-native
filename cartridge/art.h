@@ -26,7 +26,7 @@ enum { TRAINING_MOTION_SECTIONS = 3 };
 bool pack_training_motion(Section out[TRAINING_MOTION_SECTIONS]);
 enum { APE_SECTIONS = 8 };
 bool pack_ape_art(Section out[APE_SECTIONS]);
-enum { EFFECT_MAP_SECTIONS = 20 };
+enum { EFFECT_MAP_SECTIONS = 24 };
 size_t pack_battle_layer(const uint16_t *cells, size_t count, uint8_t *packed);
 Section pack_backdrop(BattleBackdrop id);
 bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]);

@@ -14,6 +14,13 @@ static inline bool cliff_impact(ImpactView view) {
   return view == EARTH_CLIFF || view == NAMEK_CLIFF;
 }
 
+enum { ROCK_LAYOUTS = 15, FIRST_CHIP = 11 };
+typedef struct { int x, y; unsigned tile; } RockPiece;
+typedef struct { int count; RockPiece pieces[9]; } RockLayout;
+extern const RockLayout rockLayouts[ROCK_LAYOUTS];
+extern const uint8_t cliffFace[12][21];
+unsigned debris_row(bool cloud, unsigned phase, unsigned y, uint16_t cells[12]);
+
 /* Three temporary effects, four shadow sizes and an empty drawing. */
 enum { FIRST_SHADOW = 3, EMPTY_SHADOW = 7, GROUND_EFFECTS = 8 };
 extern const ActorPose ground_effects[GROUND_EFFECTS];

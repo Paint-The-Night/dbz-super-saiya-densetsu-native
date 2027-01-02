@@ -631,6 +631,16 @@ times from action selection to the effect check. The second stream
 advances 9,824 times over the same interval. The interactive player estimates wait times,
 so selecting the same card alone does not guarantee this outcome.
 
+#### Mirrored effects
+
+The cartridge builder and the player share the edge tiles and solid
+cores of nine glow layouts. `glow_row` returns the left half starting
+at its outer edge. Round glows reflect their upper rows below row 11.
+Ki training auras use a separate shape for each tier. The final strip
+starts at row 10 because its handler skips one unused blank pointer.
+The moving rush aura uses a different layout. It reflects four rows
+around the flight path and repeats the last column behind the fighter.
+
 #### Battle effect layers
 
 The player and cartridge share the sheet selection for all 156 effect
@@ -1457,12 +1467,19 @@ The falling fighter casts a shadow. The first burst of debris is common
 to all seven scenes, then the effect expands into a dust cloud or water
 spray. The text box uses the target’s name, portrait and rolled damage.
 
+The player and cartridge builder both read `debris_row` for each of the
+four stages. The last spray frame uses the second page of the tile
+sheet. Its first tile is transparent and the third is solid ink 2.
+The graphics test runs the original dispatcher and checks both sides
+of every row, including blank cells inside the plume.
+
 A straight dive can lead to a sideways hit against a cliff. Entry three
 of the fighter sheet selects the sideways drawing. The camera pans across
 two background layers as the fighter moves nine pixels per step. Eleven
 boulders break loose in two waves, then ten smaller chips fly behind
-the remaining cliff. Their positions, velocities and tile groups are in
-`src/engine/cliff_art.inc`. The renderer counts the fighter’s tiles
+the remaining cliff. The battle and training renderers share 15 layouts
+in `src/engine/cliff_art.inc`. Each trajectory moves a center point.
+The individual pieces retain their offsets from that point. The renderer counts the fighter’s tiles
 toward the console limit of 34 sprite strips per scanline.
 
 The portable player skips the black loading intervals between the dive,

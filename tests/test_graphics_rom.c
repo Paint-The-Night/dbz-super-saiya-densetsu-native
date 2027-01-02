@@ -3,6 +3,7 @@
 #include "engine/effect_maps.h"
 #include "engine/profiles.h"
 #include "engine/landing.h"
+#include "engine/melee.h"
 #include "engine/radar.h"
 #include "engine/chase.h"
 #include "engine/growth.h"
@@ -144,6 +145,8 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(cpu.k == 6 && cpu.pc == 0xedb2) cameraUpdate = UPDATE_ROW;
     if(entry == 0x00877e && cpu.k == 0 && cpu.pc == 0x87d0) return;
     if((entry == 0x05e089 || entry == 0x05e102) && cpu.k == 5 && cpu.pc == 0x9000) return;
+    /* Cliff layer is complete before the sprite update. */
+    if(entry == 0x05e102 && cpu.k == 5 && cpu.pc == 0xf47b) return;
     if(entry == 0x05f831 && cpu.k == 5 && cpu.pc == 0xf844) return;
     /* Effect tilemap is complete before the display helpers run. */
     if(cpu.k == 5 && ((entry == 0x05eb08 && cpu.pc == 0xeb27) ||
@@ -4398,6 +4401,109 @@ static unsigned flight_word(unsigned pos) {
   return ram[pos]+256u*ram[pos+1];
 }
 
+/* The ROM builds half of each effect and reflects it into the other
+ * half of the tilemap. Check blank margins separately from blank tiles
+ * inside the drawing, which still receive reflection flags. */
+static void test_mirrored_effects(void) {
+  static const unsigned ids[] = {5,0x1c,0x1d,0x1e,0x28,0x29,0x2a,0x2b,0x2c};
+  source = 0x05e102;
+  for(unsigned layout = 0; layout < sizeof ids/sizeof *ids; layout++) {
+    memset(ram,0,sizeof ram);
+    ram[0x1540] = ids[layout];
+    ram[0x1546] = 0x80;
+    run(source);
+    for(unsigned y = 0; y < 22; y++) {
+      uint8_t cells[16];
+      unsigned width = glow_row(layout,y,cells);
+      for(unsigned x = 0; x < 32; x++) {
+        unsigned i = (x < 16 ? x : 31-x)+width-16;
+        unsigned attrs = (x >= 16 ? 0x4000 : 0) | (layout < 4 && y >= 12 ? 0x8000 : 0);
+        unsigned cell = i < width ? cells[i]|attrs : 0;
+        CHECK(flight_word(0x10000+64*y+2*x) == cell);
+      }
+    }
+  }
+
+  for(unsigned phase = 0; phase < 4; phase++) {
+    for(unsigned cloud = 0; cloud < 2; cloud++) {
+      memset(ram,0,sizeof ram);
+      ram[0x1540] = cloud ? 3 : 2;
+      ram[0x1546] = 0x80+phase;
+      run(source);
+      for(unsigned y = 0; y < 22; y++) {
+        uint16_t cells[12];
+        unsigned width = debris_row(cloud,phase,y,cells);
+        for(unsigned x = 0; x < 32; x++) {
+          unsigned i = (x < 16 ? x : 31-x)+width-16;
+          unsigned cell = i < width ? cells[i] | (x >= 16 ? 0x4000 : 0) : 0;
+          CHECK(flight_word(0x10000+64*y+2*x) == cell);
+        }
+      }
+    }
+  }
+  for(unsigned side = 0; side < 2; side++) {
+    for(unsigned high = 0; high < 2; high++) {
+      memset(ram,0,sizeof ram);
+      ram[0x14c2] = side;
+      ram[0x1540] = 4;
+      ram[0x1546] = 0x80;
+      ram[0xb7] = high ? 0x12 : 0x11;
+      run(source);
+      CHECK(flight_word(0x809) == (high ? 0x6480 : 0x64c0));
+      for(unsigned y = 0; y < 8; y++) {
+        for(unsigned x = 0; x < 21; x++) {
+          unsigned at = (high ? 7 : 9)+y;
+          unsigned column = side ? 11+x : 20-x;
+          unsigned cell = rushAura[y < 4 ? y : 7-y][x < 15 ? x : 14];
+          if(y >= 4) cell |= 0x8000;
+          if(!side) cell |= 0x4000;
+          CHECK(flight_word(0x10000+64*at+2*column) == cell);
+        }
+      }
+    }
+  }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
+static void test_cliff_effects(void) {
+  source = 0x05e102;
+  for(unsigned slot = 0; slot < ROCK_LAYOUTS; slot++) {
+    const RockLayout *rock = &rockLayouts[slot];
+    unsigned at = 0x78000+pose_word(0x812b1+slot*2);
+    CHECK(rom[at++] == 1);
+    for(int j = 0; j < rock->count; j++) {
+      RockPiece piece = rock->pieces[j];
+      CHECK((int8_t)rom[at++] == piece.y);
+      CHECK(rom[at++] == piece.tile);
+      CHECK(rom[at++] == (slot < FIRST_CHIP ? 0x30 : 0x10));
+      CHECK((int8_t)rom[at++] == piece.x);
+    }
+    CHECK(rom[at] == 0x80);
+  }
+  for(unsigned training = 0; training < 2; training++) {
+    for(unsigned side = 0; side < 2; side++) {
+      memset(ram,0,sizeof ram);
+      ram[0x14c2] = side;
+      ram[0x14cd] = side;
+      ram[0x1d6] = training ? 0x60 : 0;
+      ram[0x1540] = 1;
+      ram[0x1546] = 0x80;
+      run(source);
+      bool mirror = side && !training;
+      CHECK(flight_word(0x17db) == (training ? (side ? 0xff00 : 0) : (side ? 56 : 0xffc0)));
+      for(unsigned y = 0; y < 22; y++)
+        for(unsigned x = 0; x < 32; x++) {
+          unsigned col = mirror ? 31-x : x;
+          unsigned tile = y >= 10 && col >= 5 && col < 26 ? cliffFace[y-10][col-5] : 0;
+          CHECK(flight_word(0x10000+64*y+2*x) == (mirror ? tile|0x4000 : tile));
+        }
+    }
+  }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
 static void test_stationary_beams(void) {
   for(unsigned large = 0; large < 2; large++) {
     const BattleEffectMap *map = stationary_beam(large);
@@ -4530,6 +4636,8 @@ int main(int argc, char **argv) {
   test_effect_updates();
   test_projectile_patterns();
   test_stationary_beams();
+  test_mirrored_effects();
+  test_cliff_effects();
   test_body_change();
   test_pose_sheets();
   test_snake_way();
