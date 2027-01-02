@@ -254,6 +254,12 @@ bool king_kai_training(unsigned group) {
   return group == 26 || group == 27 || group == 82;
 }
 
+/* The battle entry handlers at $03:D8C7 and $03:DA99 count a duel
+ * once, even when the trainee escapes. Gravity uses a per-round clock. */
+bool king_kai_duel(unsigned event, unsigned group) {
+  return (event == 67 && group == 27) || (event == 76 && group == 82);
+}
+
 bool finish_temporary_battle(Encounter *battle, FieldParty *party, const PlayerDeck *deck,
                              RandomStreams *rng, uint8_t phase) {
   if(!battle || !party || !rng || !deck) return false;

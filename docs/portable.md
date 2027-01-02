@@ -3033,6 +3033,15 @@ This checks the fade timing separately from the text and sprite layout.
 
 ### Piccolo’s training and the return to Namek
 
+Map 1 starts Piccolo’s training clock at zero ($03:EAE7). Each
+gravity round counts once. The duel with Nappa and Raditz counts once
+on entry, including an attempt that ends in escape. The battle test
+calls $03:D4BF for events 67 and 76 with all 256 counter values and
+groups 26, 27, 82 and 91. The dispatcher increments the clock only
+for Goku’s group 27 and Piccolo’s group 82. The gravity round increments
+happen separately. The field route checks Piccolo’s clock through
+the gravity lessons, escape and rematch.
+
 Speaker 108 on map 1 triggers event 76. Piccolo follows the same
 10, 6 and 3 round limits as Goku, with his own dialogue and art.
 Script 339 refuses a session at low HP. Building 22 provides recovery.

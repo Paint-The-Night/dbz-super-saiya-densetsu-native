@@ -58,7 +58,7 @@ bool start_field_battle(FieldGame *game, unsigned group) {
                                     b->rules.groups, REV1_GROUPS, &game->event.cursor, false, &b->rng))
       return false;
     /* Gravity counts each round. A duel counts once on entry. */
-    if(game->event.cursor.event == 67) b->trainingTime++;
+    if(group == 26 || king_kai_duel(game->event.cursor.event, group)) b->trainingTime++;
     if(gravity_group(group)) {
       b->encounter.menu.step = CHOOSE_CARD;
       unsigned actor = game->event.cursor.event == 76 ? F_PICCOLO : F_GOKU;
@@ -879,7 +879,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       unsigned waits = emptyLesson ? 10832 : 0;
       if(!deal_next_round(battle, &b->rules.deck, &b->rng, waits, game->tick)) return false;
       if(gravity_group(battle->group)) {
-        if(game->event.cursor.event == 67) b->trainingTime++;
+        if(battle->group == 26) b->trainingTime++;
         battle->menu.step = CHOOSE_CARD;
         if(battle->group == 26) b->prompt = (BattlePrompt){.step=BATTLE_OPTIONS,.lessonReturn=lessonReturn};
       }

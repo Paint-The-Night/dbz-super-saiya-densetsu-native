@@ -348,7 +348,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:D2F2–D38A | 01D2F2–01D38A | 153 | field_events.s, map entry dispatch and invasion scene |
 | $03:D38B–D3B8 | 01D38B–01D3B8 | 46 | field_events.s, set the four fighters’ poses at the invasion site |
 | $03:D3B9–D4BE | 01D3B9–01D4BE | 262 | field_events.s, outdoor and indoor arrival events, flight card and flag lookup |
-| $03:D633–D66D | 01D633–01D66D | 59 | sparring.s, restore the opponent with a fresh battle card |
+| $03:D4BF–D56A | 01D4BF–01D56A | 172 | battle_entry.s, story battle dispatch and 80 event destinations |
+| $03:D56B–D628 | 01D56B–01D628 | 190 | battle_entry.s, opening battles and first-round positioning |
+| $03:D629–D66D | 01D629–01D66D | 69 | battle_entry.s, sparring setup and opponent restoration with a fresh card |
+| $03:D66E–D687 | 01D66E–01D687 | 26 | battle_entry.s, pair removal, field return and duration check |
+| $03:D688–D82F | 01D688–01D82F | 424 | battle_entry.s, invasion stages, field camera and enemy waves |
+| $03:D830–D92A | 01D830–01D92A | 251 | battle_entry.s, battle introductions, Goku’s duel counter, Nail and Ginyu |
+| $03:D92B–DA68 | 01D92B–01DA68 | 318 | battle_entry.s, Frieza encounters, pursuit, transformations and aftermath |
+| $03:DA69–DAA3 | 01DA69–01DAA3 | 59 | battle_entry.s, training messages and Piccolo’s duel counter |
 | $03:E419–E460 | 01E419–01E460 | 72 | save.s, store the party by character path |
 | $03:E461–E48F | 01E461–01E48F | 47 | arrival.s, load a saved party member |
 | $03:E490–E4BE | 01E490–01E4BE | 47 | arrival.s, copy a saved hero to the sparring opponent slot |

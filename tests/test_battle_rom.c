@@ -1996,6 +1996,22 @@ static void test_accuracy(void) {
   CHECK(check.accuracyChecks == 32768 && check.followUps == 32768 && check.counters == 32768);
 }
 
+static void test_training_duels(void) {
+  const unsigned events[] = {67,76};
+  const unsigned groups[] = {26,27,82,91};
+  for(unsigned e = 0; e < 2; e++)
+    for(unsigned g = 0; g < 4; g++)
+      for(unsigned time = 0; time < 256; time++) {
+        memset(ram, 0, 8192);
+        ram[0x1648] = 128;
+        ram[0x1d8] = events[e];
+        ram[0xea3] = groups[g];
+        ram[0x1b6] = time;
+        run(0x03d4bf);
+        CHECK(ram[0x1b6] == (uint8_t)(time + king_kai_duel(events[e], groups[g])));
+      }
+}
+
 static void test_goku_return_time(void) {
   for(unsigned time = 0; time < 256; time++) {
     memset(ram, 0, sizeof ram);
@@ -5904,6 +5920,7 @@ int main(int argc, char **argv) {
   test_repeat_moves();
   test_technique_bonus();
   test_damage();
+  test_training_duels();
   test_goku_return_time();
   test_namek_return();
   test_ginyu_arrival();

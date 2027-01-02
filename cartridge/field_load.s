@@ -491,7 +491,7 @@ loadBattle:
     bcc @fighter
     lda $1648
     bpl @resume
-    jsl $03d4bf
+    jsl BattleEntry::resume
 @resume:
     lda $07bc
     bpl @done

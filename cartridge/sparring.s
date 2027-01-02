@@ -39,37 +39,6 @@ reviveTrainee:
 .a8
     rtl
 
-.segment "LOAD_OPPONENT"
-.org $03d633
-loadOpponent:
-    rep #$20
-.a16
-    lda $0e0f
-    sta $10
-    lda $0e14
-    sta $14
-    lda $0e16
-    sta $16
-    lda #31
-    ldy #$0e00
-    ldx #$2b00
-    mvn #$7e, #$00
-    sep #$20
-.a8
-    lda #0
-    pha
-    plb
-    ldy $10
-    sty $0e0f
-    stz $0e11
-    ldy $14
-    sty $0e14
-    lda $16
-    sta $0e16
-    lda #1
-    sta $0e1c
-    rtl
-
 .segment "GOHAN_ROSTER"
 .org $03eb23
 startGohan:

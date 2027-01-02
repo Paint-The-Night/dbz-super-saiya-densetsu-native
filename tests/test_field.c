@@ -1979,6 +1979,7 @@ static void face_zarbon(FieldGame *game) {
 }
 
 static void piccolos_training(FieldGame *game) {
+  CHECK(game->battle.trainingTime == 0);
   static FieldScreen screen;
   const FieldControls confirm = {.direction=FACE_NONE,.interact=true};
   const FieldControls wait = {.direction=FACE_NONE};
@@ -2000,9 +2001,12 @@ static void piccolos_training(FieldGame *game) {
     CHECK(step_field_game(game, confirm));
     CHECK(game->event.active && game->event.cursor.event == 76);
     bool duel = game->training.trainingWins == 3;
+    uint8_t elapsed = game->battle.trainingTime;
     for(unsigned tick = 0; tick < 80 && game->event.active && fight->phase == NO_BATTLE; tick++)
       CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
     CHECK(fight->phase == ENTER_COMMANDS && fight->group == (duel ? 82 : 26));
+    elapsed++;
+    CHECK(game->battle.trainingTime == elapsed);
     if(duel) CHECK(fight->enemies.count == 2 && fight->storyEscape == ESCAPE_GUARANTEED);
     for(unsigned tick = 0; tick < 200 && game->event.active; tick++) {
       FieldControls input = confirm;
@@ -2012,7 +2016,10 @@ static void piccolos_training(FieldGame *game) {
         input.autoFight = !input.escape;
       }
       if(fight->phase == PARTY_ESCAPED) escaped = true;
+      BattlePhase previous = fight->phase;
       CHECK(step_field_game(game, input) && render_field_game(game, screen));
+      if(!duel && previous != ENTER_COMMANDS && fight->phase == ENTER_COMMANDS) elapsed++;
+      CHECK(game->battle.trainingTime == elapsed);
     }
     CHECK(!game->event.active);
     if(game->battle.party.heroes[0].hp <= 3*(game->battle.party.heroes[0].maxHp/10))

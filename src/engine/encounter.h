@@ -418,6 +418,7 @@ unsigned raditz_grade(RaditzPhase phase, unsigned grade);
 unsigned struggle_damage(uint16_t sample);
 unsigned shared_damage(unsigned amount);
 bool king_kai_training(unsigned group);
+bool king_kai_duel(unsigned event, unsigned group);
 bool gravity_group(unsigned group);
 /* Returns zero when the landscape and card should select a basic attack. */
 unsigned special_action(unsigned hero, bool tailOpening, const Accuracy *attack);

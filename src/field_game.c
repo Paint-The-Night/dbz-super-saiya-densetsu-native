@@ -1436,7 +1436,11 @@ static bool step_field_event(FieldGame *game) {
         if(map == 16)
           prepare_ginyu_force(game->flags, battle->party.saved[PATH_GOKU].level, &game->inventory);
         if(!arrive(game, start, -1)) return false;
-        if(map == 1) return true;
+        if(map == 1) {
+          /* Piccolo starts his own training clock at $03:EAE7. */
+          battle->trainingTime = 0;
+          return true;
+        }
         event->active = game->chapter.active = true;
         game->chapter.index = 20;
         game->chapter.narrating = false;

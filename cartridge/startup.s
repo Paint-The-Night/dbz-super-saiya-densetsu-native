@@ -431,6 +431,7 @@ uploadFrame:
 .include "battle_effects.s"
 .include "chapters.s"
 .include "sparring.s"
+.include "battle_entry.s"
 .include "arrival.s"
 .include "ginyu.s"
 .include "action_cast.s"
