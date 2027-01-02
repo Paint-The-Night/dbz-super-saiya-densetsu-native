@@ -128,13 +128,13 @@ Handlers:
     .repeat $65-$51
         .word .loword(ApproachMap)
     .endrepeat
-    .word $ea0e,$e9d4,.loword(HorizontalShot),.loword(HighCycle),$e9a2,$e97b,.loword(HorizontalShot),$e921
-    .word $e8dc,.loword(HorizontalShot),$e87f,.loword(HorizontalShot),$e845,$e7ff,.loword(WeaveBall),.loword(DropShot)
-    .word .loword(DropBall),$e6d6,$e6b1,$e659,$e655,$e61b,$e5aa,.loword(DiagonalVolley)
-    .word $e565,$e446,.loword(HorizontalShot),$e38e,$e342,$e347
+    .word .loword(SingleShard),.loword(AscendingShard),.loword(HorizontalShot),.loword(HighCycle),.loword(AlternatingShard),.loword(LargePulse),.loword(HorizontalShot),.loword(PairedShards)
+    .word .loword(RisingShard),.loword(HorizontalShot),.loword(DescendingShard),.loword(HorizontalShot),.loword(HighBall),.loword(ClockBall),.loword(WeaveBall),.loword(DropShot)
+    .word .loword(DropBall),.loword(VerticalBeam),.loword(CenterPulse),.loword(RiseRocks),.loword(RiseChips),.loword(SideDebris),.loword(ArcingWave),.loword(DiagonalVolley)
+    .word .loword(BlinkBall),.loword(CollidingBalls),.loword(HorizontalShot),.loword(CliffChips),.loword(GrowSecondary),.loword(FinishSecondary)
     .word .loword(BlastMap),.loword(BlastMap),.loword(CompressedBlast)
     .word .loword(BlastMap),.loword(BlastMap),.loword(CompressedBlast),.loword(CompressedBlast)
-    .word .loword(LargeStationaryBeam),$e6d6,.loword(RisingBall),.loword(LiftCharge),.loword(SecondaryShard),.loword(SecondaryPulse),.loword(FixedShard)
+    .word .loword(LargeStationaryBeam),.loword(VerticalBeam),.loword(RisingBall),.loword(LiftCharge),.loword(SecondaryShard),.loword(SecondaryPulse),.loword(FixedShard)
     .repeat 4
         .word .loword(Stop)
     .endrepeat
@@ -248,6 +248,839 @@ SecondaryShard:
     sty $1564
     rts
 .assert * = $05e342, error, "smoke and secondary sprites size"
+
+.org $05e342
+GrowSecondary:
+    ldy #$8004
+    bra Grow
+FinishSecondary:
+    ldy #$8406
+Grow:
+    sty $00
+    lda $1546
+    cmp #$80
+    bne @wait
+    lda $01
+    sta $1560
+    ldy #88
+    sty $1562
+    ldy #128
+    sty $1564
+    jsr .loword(UploadPage)
+    bra @hold
+@wait:
+    lda $1561
+    bne @done
+    lda $1560
+    cmp $00
+    bcc @next
+    cmp #4
+    bne @stop
+    lda #$84
+    sta $1560
+@stop:
+    stz $1546
+    rts
+@next:
+    inc
+    ora #$80
+    sta $1560
+@hold:
+    lda #8
+    sta $1561
+@done:
+    rts
+
+CliffChips:
+    lda $1546
+    cmp #$8a
+    bcs @done
+    ldx #0
+@piece:
+    rep #$20
+    lda f:ChipPoses,x
+    sta $00
+    sep #$20
+    lda #5
+    sta $02
+    lda $1546
+    and #$7f
+    sta $03
+    jsr .loword(ChipOffset)
+    sta $0a
+    inx
+    jsr .loword(ChipOffset)
+    sta $0c
+    stz $03
+    stz $09
+    phx
+    jsl Reactions::DrawWrapped
+    plx
+    inx
+    cpx #14
+    bcc @piece
+@done:
+    inc $1546
+    rts
+
+ChipOffset:
+    lda f:ChipSpeeds,x
+    and #$7f
+    sta $4202
+    lda $03
+    sta $4203
+    lda f:ChipSpeeds,x
+    bmi @subtract
+    lda f:ChipOrigins,x
+    clc
+    adc $4216
+    rts
+@subtract:
+    lda f:ChipOrigins,x
+    sec
+    sbc $4216
+    rts
+
+; The cartridge stores vertical coordinates before horizontal coordinates.
+ChipOrigins:
+    .byte 100,112, 92,120, 84,112, 92,128, 84,136, 92,144, 100,140
+ChipSpeeds:
+    .byte 1,$82, 0,$84, $82,$83, $82,5, 2,3, 0,4, 1,2
+ChipPoses:
+    .repeat 7, piece
+        .word .loword(ChipDrawings+6*piece)
+    .endrepeat
+ChipDrawings:
+    .repeat 7, piece
+        .byte 0,$fc,20+piece,$35,$fc,$80
+    .endrepeat
+
+CollidingBalls:
+    lda $1546
+    cmp #$80
+    bne @approach
+    lda #$83
+    sta $1558
+    sta $1560
+    ldy #96
+    sty $155a
+    sty $1562
+    ldy #$ffd0
+    sty $155c
+    ldy #304
+    sty $1564
+    lda $1559
+    sta $1561
+    sta $1569
+    ldy $155e
+    sty $1566
+    sty $156e
+    inc $1546
+    rts
+@approach:
+    cmp #$81
+    bne @center
+    rep #$20
+    .a16
+    lda $155c
+    clc
+    adc #4
+    sta $155c
+    lda $1564
+    sec
+    sbc #4
+    sta $1564
+    sep #$20
+    .a8
+    lda $155c
+    cmp #128
+    bne @done
+    stz $1558
+    stz $1560
+    ldy #$1084
+    sty $1568
+    ldy #96
+    sty $156a
+    ldy #128
+    sty $156c
+    inc $1546
+@done:
+    rts
+@center:
+    cmp #$82
+    bne @split
+    lda $1569
+    bne @done
+    ldy #$0084
+    sty $1568
+@restart:
+    ldy #$0880
+    sty $1558
+    ldy #$0880
+    sty $1560
+    inc $1546
+    rts
+@split:
+    cmp #$83
+    bne @other
+    rep #$20
+    dec $155c
+    dec $155c
+    inc $155a
+    inc $155a
+    inc $1564
+    inc $1564
+    dec $1562
+    dec $1562
+    sep #$20
+    lda $1559
+    bne @done
+    lda $1558
+    cmp #6
+    bcs @reset
+@grow:
+    inc
+    ora #$80
+    sta $1558
+    sta $1560
+    lda #5
+    sta $1559
+    sta $1561
+    rts
+@reset:
+    ldy #96
+    sty $155a
+    sty $1562
+    ldy #128
+    sty $155c
+    sty $1564
+    bra @restart
+@other:
+    rep #$20
+    inc $155c
+    inc $155c
+    inc $155a
+    inc $155a
+    dec $1564
+    dec $1564
+    dec $1562
+    dec $1562
+    sep #$20
+    lda $1559
+    bne @end
+    lda $1558
+    cmp #6
+    bcc @grow
+    stz $1546
+    stz $1558
+    stz $1560
+    stz $1568
+@end:
+    rts
+
+BlinkBall:
+    lda $1546
+    inc $1546
+    cmp #$80
+    bne @blink
+    lda #$85
+    sta $1558
+    ldy #96
+    sty $155a
+    ldy #128
+    sty $155c
+    rts
+@blink:
+    cmp #$a0
+    bcs @bounce
+    and #4
+    sta $155b
+    eor #4
+    sta $155f
+    rts
+@bounce:
+    cmp #$c0
+    bcc @offset
+    stz $1546
+    stz $1558
+    stz $155f
+    rts
+@offset:
+    and #4
+    lsr
+    ora #96
+    sta $155a
+    stz $155b
+    rts
+
+ArcingWave:
+    lda $1546
+    cmp #$80
+    bne @move
+    lda #$89
+    sta $1558
+    ldy #96
+    sty $155a
+    ldy #128
+    sty $155c
+    inc $1546
+    rts
+@move:
+    jsr $b6b2
+    ldx #$fffd
+    lda $0021,y
+    lsr
+    bcc :+
+    ldx #3
+:   ldy #$fffd
+    lda $1546
+    cmp #$8c
+    bcs :+
+    ldy #3
+:   rep #$20
+    tya
+    clc
+    adc $155a
+    sta $155a
+    txa
+    clc
+    adc $155c
+    sta $155c
+    sep #$20
+    inc $1546
+    lda $1546
+    cmp #$c0
+    bcc @grow
+    stz $1558
+    stz $1546
+    rts
+@grow:
+    and #$7f
+    lsr
+    lsr
+    lsr
+    clc
+    adc #9
+    cmp #14
+    bcc :+
+    lda #14
+:   ora #$80
+    sta $1558
+    rts
+
+SideDebris:
+    lda $1546
+    cmp #$80
+    bne @move
+    lda #$a5
+    jsr .loword(StartDebris)
+@move:
+    lda $14c2
+    lsr
+    bcc @right
+    lda $155c
+    sec
+    sbc #6
+    sta $155c
+    lda $156c
+    sec
+    sbc #4
+    sta $156c
+    bra @count
+@right:
+    lda $155c
+    clc
+    adc #6
+    sta $155c
+    lda $156c
+    clc
+    adc #4
+    sta $156c
+@count:
+    bra CountDebris
+
+RiseChips:
+    lda #$a5
+    bra RiseDebris
+RiseRocks:
+    lda #$a4
+RiseDebris:
+    sta $00
+    lda $1546
+    cmp #$80
+    bne @move
+    lda $00
+    jsr .loword(StartDebris)
+@move:
+    dec $155a
+    dec $155a
+    dec $155a
+    dec $156a
+    dec $156a
+CountDebris:
+    inc $1546
+    bne @done
+    stz $1558
+    stz $1568
+    stz $155f
+    stz $156f
+@done:
+    rts
+StartDebris:
+    sta $1558
+    sta $1568
+    stz $155a
+    stz $155c
+    lda #128
+    sta $156a
+    sta $156c
+    sta $155f
+    sta $156f
+    lda $155e
+    sta $156e
+    lda $1559
+    sta $1569
+    rts
+
+CenterPulse:
+    ChargeClock $1560
+    lsr
+    lsr
+    and #1
+    clc
+    adc #$81
+    sta $1560
+    ldy #96
+    sty $1562
+    sty $1564
+    rts
+.assert * = $05e6d6, error, "impact sprites size"
+
+.org $05e6d6
+VerticalBeam:
+    lda $1546
+    cmp #$80
+    beq @build
+    cmp #$81
+    bne @scroll
+    jsr .loword(AuraPage)
+    lda #$62
+    sta $2108
+    ldy #256
+    lda $1540
+    cmp #$76
+    beq :+
+    ldy #320
+:   sty $17dd
+    ldy #0
+    sty $17db
+    inc $1546
+    rts
+@scroll:
+    lda $1540
+    cmp #$76
+    beq @down
+    rep #$20
+    .a16
+    lda $17dd
+    clc
+    adc #3
+    sta $17dd
+    cmp #576
+    sep #$20
+    .a8
+    bcc @done
+    stz $1546
+    rts
+@down:
+    rep #$20
+    .a16
+    lda $17dd
+    sec
+    sbc #3
+    sta $17dd
+    sep #$20
+    .a8
+    bcs @done
+    stz $1546
+@done:
+    rts
+@build:
+    jsr .loword(ClearMap)
+    lda #$17
+    sta $02
+    sta $06
+    rep #$20
+    .a16
+    ldx #16
+    lda $178000,x
+    sta $04
+    lda $178018,x
+    sta $00
+    ldx #0
+    txy
+@shaft:
+    lda [$00],y
+    sta $7f001e,x
+    iny
+    iny
+    lda [$00],y
+    sta $7f0020,x
+    dey
+    dey
+    txa
+    clc
+    adc #64
+    tax
+    cpx #23*64
+    bcc @shaft
+    ldy #0
+@tip:
+    .repeat 4, column
+        .if column
+            iny
+            iny
+        .endif
+        lda [$04],y
+        sta $7f001c+2*column,x
+    .endrepeat
+    txa
+    clc
+    adc #64
+    tax
+    iny
+    iny
+    cpy #40
+    bcc @tip
+    sep #$20
+    .a8
+    lda $1540
+    cmp #$76
+    beq @upload
+    lda #$7f
+    sta $02
+    ldx #0
+    stx $00
+    ldy #31*64
+    rep #$20
+    .a16
+@row:
+    lda #31
+    sta $10
+@swap:
+    lda $7f0000,x
+    pha
+    lda [$00],y
+    eor #$8000
+    sta $7f0000,x
+    pla
+    eor #$8000
+    sta [$00],y
+    inx
+    inx
+    iny
+    iny
+    dec $10
+    bpl @swap
+    tya
+    sec
+    sbc #128
+    tay
+    cpx #10*64
+    bcc @row
+    ldx #31*64
+    lda #0
+@clear:
+    sta $7f0000,x
+    inx
+    inx
+    cpx #32*64
+    bcc @clear
+    sep #$20
+    .a8
+@upload:
+    jsr .loword(QueueMap)
+    ldy #2048
+    sty $0806
+    inc $1546
+    rts
+.assert * = $05e7ff, error, "vertical beam size"
+
+ClockBall:
+    rep #$20
+    lda $51
+    lsr
+    lsr
+    sta $4204
+    sep #$20
+    lda #3
+    sta $4206
+    lda $b7
+    sec
+    sbc #$36
+    cmp #2
+    bcc :+
+    lda #1
+:   ora #$80
+    clc
+    adc $4216
+    sta $1558
+    jsr $b6b2
+    ldx #68
+    lda $0001,y
+    cmp #$21
+    beq :+
+    ldx #96
+:   stx $155a
+    ldy #112
+    sty $155c
+    lda $155e
+    ora #$20
+    sta $155e
+    rts
+
+HighBall:
+    lda #$80
+    sta $00
+    ChargeClock $1558
+    cmp #$9e
+    bcc :+
+    inc $00
+:   lsr
+    lsr
+    and #1
+    clc
+    adc $00
+    sta $1558
+    ldy #76
+    sty $155a
+    ldy #112
+    sty $155c
+    lda $155e
+    ora #$20
+    sta $155e
+    rts
+
+DescendingShard:
+    lda $1546
+    cmp #$8a
+    bcs @pose
+    lda #$97
+    sta $1558
+    ldy #64
+    sty $155a
+    ldy #192
+    sty $155c
+    lda $155e
+    ora #$80
+    sta $155e
+    inc $1546
+    rts
+@pose:
+    lda $1558
+    cmp #$93
+    beq @move
+    lda $155c
+    .repeat 5
+        lsr
+    .endrepeat
+    clc
+    adc #$91
+    sta $1558
+@move:
+    rep #$20
+    .a16
+    lda $155c
+    sec
+    sbc #3
+    sta $155c
+    lda $155a
+    clc
+    adc #2
+    sta $155a
+    cmp #240
+    sep #$20
+    .a8
+    bcc @done
+    stz $1546
+    stz $1558
+@done:
+    rts
+
+RisingShard:
+    lda $1546
+    cmp #$80
+    bne @move
+    lda #$90
+    sta $1558
+    ldy #80
+    sty $155a
+    ldy #144
+    sty $155c
+    lda $155e
+    ora #$40
+    sta $155e
+    inc $1546
+    rts
+@move:
+    rep #$20
+    .a16
+    lda $155c
+    sec
+    sbc #4
+    sta $155c
+    lda $155a
+    sec
+    sbc #2
+    sta $155a
+    sep #$20
+    .a8
+    bcs @done
+    stz $1546
+    stz $1558
+@done:
+    rts
+
+PairedShards:
+    lda $1546
+    cmp #$80
+    bne @move
+    lda #$90
+    sta $1560
+    ldy #72
+    sty $1562
+    ldy #168
+    sty $1564
+    lda #$c0
+    sta $1566
+    ldy #$1091
+    sty $1558
+    ldy #64
+    sty $155a
+    ldy #160
+    sty $155c
+    stz $155e
+    inc $1546
+    rts
+@move:
+    rep #$20
+    .a16
+    lda $1564
+    sec
+    sbc #4
+    sta $1564
+    lda $1562
+    clc
+    adc #2
+    sta $1562
+    cmp #224
+    sep #$20
+    .a8
+    bcc @done
+    stz $1546
+    stz $1560
+@done:
+    rts
+
+LargePulse:
+    ChargeClock $1560
+    lsr
+    lsr
+    and #1
+    ora #$84
+    sta $1560
+    ldy #64
+    sty $1562
+    ldy #184
+    sty $1564
+    rts
+
+AlternatingShard:
+    lda $1546
+    lsr
+    lsr
+    ldy #112
+    bcc :+
+    ldy #144
+:   sty $155c
+    ldy #80
+    sty $155a
+    lda $155e
+    ora #$20
+    sta $155e
+    lda #$92
+    sta $1558
+    lda $51
+    and #3
+    beq @done
+    inc $1546
+    bne @done
+    stz $1558
+@done:
+    rts
+
+AscendingShard:
+    lda $1546
+    cmp #$8a
+    bcs @pose
+    lda #$93
+    sta $1558
+    ldy #160
+    sty $155a
+    ldy #208
+    sty $155c
+    inc $1546
+    rts
+@pose:
+    lda $1558
+    cmp #$97
+    beq @move
+    lda $155c
+    .repeat 5
+        lsr
+    .endrepeat
+    sta $00
+    lda #$99
+    sec
+    sbc $00
+    sta $1558
+@move:
+    ldy #64
+    bra MoveShard
+SingleShard:
+    ldy #$fff0
+    lda $1546
+    cmp #$80
+    bne MoveShard
+    lda #$8f
+    sta $1558
+    ldy #104
+    sty $155a
+    ldy #160
+    sty $155c
+    inc $1546
+    rts
+MoveShard:
+    sty $00
+    rep #$20
+    .a16
+    lda $155c
+    sec
+    sbc #3
+    sta $155c
+    lda $155a
+    sec
+    sbc #2
+    sta $155a
+    cmp $00
+    sep #$20
+    .a8
+    bne @done
+    stz $1546
+    stz $1558
+@done:
+    rts
+.assert * = $05ea52, error, "shard and clock sprite size"
 
 ; Three banks store lists of tilemap runs. Each list starts with
 ; a byte offset and continues until the end-of-row or end-of-map tag.

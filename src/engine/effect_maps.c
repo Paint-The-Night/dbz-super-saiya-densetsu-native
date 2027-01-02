@@ -14,6 +14,33 @@
 #include "flight_patterns.inc"
 #include "effect_poses.inc"
 
+/* A two-tile shaft and a five-row tip fill the same 32x32 page.
+ * The reverse pass flips ten pairs of rows and clears the last row. */
+void vertical_beam_map(uint16_t page[32][32], bool upward) {
+  memset(page,0,32*32*sizeof(uint16_t));
+  for(unsigned y = 0; y < 23; y++) {
+    page[y][15] = flightTip[5][0];
+    page[y][16] = flightTip[5][1];
+  }
+  for(unsigned y = 0; y < 5; y++)
+    memcpy(page[23+y]+14,flightTip[y],sizeof flightTip[y]);
+  if(upward) {
+    for(unsigned y = 0; y < 10; y++)
+      for(unsigned x = 0; x < 32; x++) {
+        uint16_t top = page[y][x];
+        page[y][x] = page[31-y][x]^0x8000;
+        page[31-y][x] = top^0x8000;
+      }
+    memset(page[31],0,32*sizeof(uint16_t));
+  }
+}
+
+bool vertical_beam_scroll(bool upward, unsigned age, int *scroll) {
+  if(age > 86) return false;
+  *scroll = upward ? 320+3*(int)age : 256-3*(int)age;
+  return age < 86;
+}
+
 const FlightPattern *flight_pattern(unsigned id, bool alternateTrail) {
   if(id < NARROW_SHOT || id >= NARROW_SHOT+FLIGHT_PATTERNS) return NULL;
   const FlightPattern *pattern = &patterns[id-NARROW_SHOT];

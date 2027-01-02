@@ -81,6 +81,127 @@ strikeSound:
     rts
 .assert * = $059626, error, "strike sound size changed"
 
+; Unlike the ordinary actor renderer, this path wraps both coordinates
+; within a byte. Rows $f0..$ff can straddle the top edge.
+DrawWrapped:
+    phx
+    ldy #0
+    lda [$00],y
+    and #1
+    asl
+    sta $04
+    ldx $55
+    bra @first
+@skip:
+    iny
+    iny
+    iny
+@first:
+    iny
+@part:
+    cpx #512
+    bcs @done
+    lda [$00],y
+    cmp #$80
+    bne @row
+@done:
+    stx $55
+    plx
+    rtl
+@row:
+    bit $03
+    bpl @addY
+    sta $08
+    lda #$f8
+    sec
+    sbc $08
+@addY:
+    clc
+    adc $0a
+    cmp #$f0
+    bcs @visible
+    cmp $0e
+    bcs @skip
+@visible:
+    sta $0401,x
+    iny
+    lda [$00],y
+    sta $0402,x
+    iny
+    lda [$00],y
+    and #1
+    sta $05
+    lda [$00],y
+    eor $03
+    and #$fe
+    ora $05
+    ora $09
+    sta $0403,x
+    iny
+    bit $03
+    lda [$00],y
+    bvc @offset
+    lda #$f8
+    sec
+    sbc [$00],y
+@offset:
+    clc
+    bmi @negative
+    adc $0c
+    bra @store
+@negative:
+    eor #$ff
+    inc
+    sta $05
+    lda $0c
+    sec
+    sbc $05
+@store:
+    sta $0400,x
+    iny
+    phx
+    phy
+    rep #$20
+    .a16
+    txa
+    lsr
+    pha
+    lsr
+    lsr
+    lsr
+    and #$fffe
+    tay
+    pla
+    and #$000e
+    tax
+    phx
+    lda $04
+    and #3
+@shift:
+    dex
+    dex
+    bmi @merge
+    asl
+    asl
+    bra @shift
+@merge:
+    plx
+    sta $06
+    lda $0600,y
+    and f:$0085a9,x
+    ora $06
+    sta $0600,y
+    sep #$20
+    .a8
+    ply
+    plx
+    inx
+    inx
+    inx
+    inx
+    jmp .loword(@part)
+.assert * = $0596d7, error, "wrapped sprite renderer size"
+
 .segment "NEXT_SLOT"
 .org $0596d7
 nextSlotX:

@@ -17,14 +17,19 @@ void draw_pose(ActorFrame *frame, const ActorPose *pose, int originX, int origin
   draw_pose_flipped(frame,pose,originX,originY,palette,alternateTiles,bottom,mirror,false);
 }
 
-void draw_pose_flipped(ActorFrame *frame, const ActorPose *pose, int originX, int originY,
-               unsigned palette, bool alternateTiles, int bottom, bool mirror, bool invert) {
+static void place_pose(ActorFrame *frame, const ActorPose *pose, int originX, int originY,
+               unsigned palette, bool alternateTiles, int bottom, bool mirror, bool invert, bool wrap) {
   for(unsigned i = 0; i < pose->count && frame->count < SPRITE_LIMIT; i++) {
     const SpritePart *part = &pose->parts[i];
     int y = originY + (invert ? reflected_offset(part->dy) : part->dy);
     /* Mirror around the origin, accounting for the tile's width. */
     int x = originX + (mirror ? reflected_offset(part->dx) : part->dx);
-    if(y < 0 || y >= bottom || x < -256 || x > 255) continue;
+    if(wrap) {
+      x = (uint8_t)x;
+      y = (uint8_t)y;
+      /* The last sixteen rows wrap around to the top of the screen. */
+      if(y >= bottom && y < 240) continue;
+    } else if(y < 0 || y >= bottom || x < -256 || x > 255) continue;
 
     /* Palette bits toggle the part's base color selection. */
     uint8_t attributes = part->attributes ^ (palette << 1);
@@ -36,6 +41,16 @@ void draw_pose_flipped(ActorFrame *frame, const ActorPose *pose, int originX, in
       .attributes = attributes, .large = pose->large
     };
   }
+}
+
+void draw_pose_flipped(ActorFrame *frame, const ActorPose *pose, int originX, int originY,
+               unsigned palette, bool alternateTiles, int bottom, bool mirror, bool invert) {
+  place_pose(frame,pose,originX,originY,palette,alternateTiles,bottom,mirror,invert,false);
+}
+
+void draw_wrapped_pose(ActorFrame *frame, const ActorPose *pose, int originX, int originY,
+               unsigned palette, bool alternateTiles, int bottom, bool mirror, bool invert) {
+  place_pose(frame,pose,originX,originY,palette,alternateTiles,bottom,mirror,invert,true);
 }
 
 void draw_actors(ActorFrame *frame, const Actor *slots[ACTOR_SLOTS],

@@ -681,6 +681,7 @@ layout number. A false result ends the sequence.
 | $27, $73 | Weaving shots that reverse direction as their horizontal speed reaches zero |
 | $2D, $2E | Pulses positioned by the action and fighter sheet |
 | $2F, $68 | Three poses cycling once every three frames |
+| $6A, $71, $77 | Secondary and high priority pulses at three fixed positions |
 | $8C, $8D | A rising ball or a charge that lifts after 30 frames |
 | $8E, $8F, $90 | Secondary shard, secondary pulse and action-dependent shard |
 | $9B | The secondary sprite used during Kamehameha |
@@ -691,6 +692,25 @@ $6E, $70, $7F) set up their origin on frame zero and first draw on frame
 one. Lanes 0 and 3 center at y=96, lane 1 at 80 and lane 2 at 112.
 The two falling effects ($74 and $75) start at (128,−32) and descend
 three pixels per frame. The scene controls when straight shots stop.
+
+Use `draw_impact_sprites` to append the shards ($65, $66, $6C, $6D, $6F),
+debris ($78–$7A, $80), arcing wave ($7B), and energy balls ($7D, $7E,
+$81, $82) to an actor frame. In $7E the balls meet after 44 frames,
+hold for 16, then separate along each diagonal for 38 frames. Effect
+$81 holds its last pose until the scene replaces it. The debris layers
+use `draw_wrapped_pose`, where both coordinates wrap every 256 pixels
+and y values 240–255 can draw across the top edge.
+
+Pass the scene clock at launch and the elapsed frame count to
+`draw_clocked_sprites` for $69 and $72. The alternating shard skips
+an update whenever the clock is divisible by four. The charge cycles
+through three sizes based on the current 16-bit clock.
+
+For the vertical beam, build a 32 by 32 tile page with
+`vertical_beam_map`. Pass false for $76 and true for $8B. The first
+frame uploads the page. Start `vertical_beam_scroll` at age zero on
+the next frame. It moves three pixels per update and returns false
+when the beam has left the screen.
 
 The graphics test compares these effects with the cartridge dispatcher.
 The field player uses the charge routine for Kamehameha and the lane

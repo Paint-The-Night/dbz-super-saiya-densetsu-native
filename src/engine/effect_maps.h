@@ -56,6 +56,9 @@ typedef struct {
 const FlightPattern *flight_pattern(unsigned id, bool alternateTrail);
 const BattleEffectMap *stationary_beam(bool large);
 extern const uint16_t flightTip[6][4];
+void vertical_beam_map(uint16_t page[32][32], bool upward);
+/* Age zero is the first scroll update after uploading the page. */
+bool vertical_beam_scroll(bool upward, unsigned age, int *scroll);
 
 const BattleEffectMap *battle_effect_map(unsigned id);
 /* Cells outside each run survive. A zero inside a run explicitly clears a tile. */

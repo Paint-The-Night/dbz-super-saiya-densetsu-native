@@ -2521,6 +2521,145 @@ static void draw_effect_pose(uint8_t screen[][256][3], const ChaseTiles *tiles,
   }
 }
 
+/* The outer balls enter from opposite sides, meet for sixteen frames,
+ * then split along each diagonal while the center stays lit. */
+static void draw_colliding_balls(ActorFrame *frame, unsigned age) {
+  if(age < 44) {
+    int left = -48+4*(int)age;
+    draw_pose(frame,&effectPoses[3],left,96,7,false,168,false);
+    draw_pose(frame,&effectPoses[3],256-left,96,7,false,168,false);
+  } else if(age < 136) {
+    if(age >= 60) {
+      unsigned step = (age-60)%38;
+      unsigned size = step < 8 ? 0 : 1+(step-8)/5;
+      int y = 2*(int)step;
+      int x = age < 98 ? -y : y;
+      draw_pose(frame,&effectPoses[size],128+x,96+y,7,false,168,false);
+      draw_pose(frame,&effectPoses[size],128-x,96-y,7,false,168,false);
+    }
+    draw_pose(frame,&effectPoses[4],128,96,7,false,168,false);
+  }
+}
+
+/* Seven loose pieces use single-tile drawings outside the pose directory. */
+static void draw_cliff_chips(ActorFrame *frame, unsigned age) {
+  static const struct { int x, y, dx, dy; } chips[] = {
+    {112,100,-2,1}, {120,92,-4,0}, {112,84,-3,-2}, {128,92,5,-2},
+    {136,84,3,2}, {144,92,4,0}, {140,100,2,1}
+  };
+  if(age >= 10) return;
+  for(unsigned i = 0; i < COUNT(chips); i++) {
+    SpritePart part = {-4,-4,20+i,0x35};
+    ActorPose pose = {&part,1,false};
+    int x = chips[i].x+(int)age*chips[i].dx;
+    int y = chips[i].y+(int)age*chips[i].dy;
+    draw_wrapped_pose(frame,&pose,x,y,0,false,168,false,false);
+  }
+}
+
+/* Two effects follow the scene clock instead of an isolated pose timer.
+ * The alternating shard skips the first frame of every group of four. */
+void draw_clocked_sprites(ActorFrame *frame, unsigned effect, unsigned action,
+                          unsigned fighter, uint16_t start, unsigned age) {
+  unsigned first = frame->count;
+  uint16_t clock = start+age;
+  if(effect == 0x69) {
+    if(age >= 172) return;
+    unsigned skipped = (age+(start+3)%4)/4;
+    unsigned elapsed = age-skipped;
+    if(elapsed >= 128 || (elapsed == 127 && clock%4)) return;
+    int x = elapsed&2 ? 144 : 112;
+    draw_pose(frame,&effectPoses[18],x,80,7,false,168,false);
+  } else if(effect == 0x72) {
+    unsigned size = (action != 0x36)+(clock/4)%3;
+    int y = fighter == 0x21 ? 68 : 96;
+    draw_pose(frame,&effectPoses[size],112,y,7,false,168,false);
+  }
+  /* Both effects force the high priority bit on each sprite part. */
+  for(unsigned i = first; i < frame->count; i++) frame->sprites[i].attributes |= 0x20;
+}
+
+static void draw_shards(ActorFrame *frame, unsigned effect, unsigned age) {
+  if(age >= 97) return;
+  int t = (int)age;
+  switch(effect) {
+    case 0x65:
+      if(age < 60) draw_pose(frame,&effectPoses[15],160-3*t,104-2*t,7,false,168,false);
+      break;
+    case 0x66: case 0x6f: {
+      bool down = effect == 0x6f;
+      if(age >= (down ? 97u : 57u)) return;
+      int travel = age < 10 ? 0 : t-9;
+      int x = (down ? 192 : 208)-3*travel;
+      int y = down ? 64+2*travel : 160-2*travel;
+      /* The pose is chosen before moving, then held at the last size. */
+      int pose = down ? 23 : 19;
+      if(travel) {
+        int band = (x+3)/32;
+        pose = down ? 17+band : 25-band;
+        if(pose < 19) pose = 19;
+        if(pose > 23) pose = 23;
+      }
+      draw_pose_flipped(frame,&effectPoses[pose],x,y,7,false,168,false,down);
+      break;
+    }
+    case 0x6c:
+      if(age < 16) draw_pose(frame,&effectPoses[17],160,64,7,false,168,false);
+      if(age < 76) draw_pose_flipped(frame,&effectPoses[16],168-4*t,72+2*t,7,false,168,true,true);
+      break;
+    case 0x6d:
+      if(age <= 40) draw_pose(frame,&effectPoses[16],144-4*t,80-2*t,7,false,168,true);
+      break;
+  }
+}
+
+void draw_impact_sprites(ActorFrame *frame, unsigned effect, bool fromRight,
+                         unsigned fighterPose, unsigned age) {
+  switch(effect) {
+    case 0x65: case 0x66: case 0x6c: case 0x6d: case 0x6f:
+      draw_shards(frame,effect,age);
+      break;
+    case 0x78: case 0x79: case 0x7a: {
+      if(age >= 127) return;
+      const ActorPose *pose = &effectPoses[effect == 0x78 ? 36 : 37];
+      int tick = (int)age+1;
+      int dx = effect == 0x7a ? (fromRight ? -2 : 2) : 0;
+      int dy = effect == 0x7a ? 0 : -1;
+      draw_wrapped_pose(frame,pose,3*dx*tick,3*dy*tick,7,false,168,false,false);
+      draw_wrapped_pose(frame,pose,128+2*dx*tick,128+2*dy*tick,7,false,168,false,false);
+      break;
+    }
+    case 0x7b: {
+      if(age >= 63) return;
+      int x = 128+(fighterPose&1 ? 3 : -3)*(int)age;
+      int y = age < 12 ? 96+3*(int)age : 129-3*((int)age-11);
+      unsigned size = age < 39 ? 9+(age+1)/8 : 14;
+      draw_pose(frame,&effectPoses[size],x,y,7,false,168,false);
+      break;
+    }
+    case 0x7d:
+      if(age >= 64) return;
+      if(age && age < 32) {
+        if(!(age&4)) draw_wrapped_pose(frame,&effectPoses[5],128,96,7,false,168,false,false);
+      } else draw_pose(frame,&effectPoses[5],128,96+((age&4)>>1),7,false,168,false);
+      break;
+    case 0x7e:
+      draw_colliding_balls(frame,age);
+      break;
+    case 0x80:
+      draw_cliff_chips(frame,age);
+      break;
+    case 0x81: case 0x82: {
+      unsigned size = (effect == 0x81 ? 0 : 4)+age/8;
+      /* The first sequence leaves its final pose active for the next effect. */
+      if(effect == 0x81 && size > 4) size = 4;
+      if(size <= 6)
+        draw_pose(frame,&effectPoses[size],128,88,7,false,168,false);
+      break;
+    }
+  }
+}
+
 static int shot_height(unsigned lane) {
   static const int height[] = {96,80,112,96};
   return height[lane];
@@ -2645,6 +2784,15 @@ bool charge_sprite_frame(ChargeSprite *sprite, unsigned effect, unsigned action,
     case 0x2f:
     case 0x68:
       *sprite = (ChargeSprite){160,104,(effect == 0x68 ? 3 : 0)+age%3};
+      break;
+    case 0x6a:
+      *sprite = (ChargeSprite){184,64,4+pulse};
+      break;
+    case 0x71:
+      *sprite = (ChargeSprite){112,76,(age >= 29)+pulse};
+      break;
+    case 0x77:
+      *sprite = (ChargeSprite){96,96,1+pulse};
       break;
     case 0x8e:
       *sprite = (ChargeSprite){136,36,39};

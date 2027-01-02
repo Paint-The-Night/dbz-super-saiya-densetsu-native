@@ -73,7 +73,10 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
       break;
     case 0x211b: matrixA = (matrixA>>8) | (value<<8); break;
     case 0x211c: matrixProduct = (int16_t)matrixA * (int8_t)value; break;
-    case 0x2108: CHECK(source == 0x05e102 && value == 0x61); break;
+    case 0x2108:
+      CHECK(source == 0x05e102);
+      CHECK(value == (ram[0x1540] == 0x76 || ram[0x1540] == 0x8b ? 0x62 : 0x61));
+      break;
     case 0x2115: break;
     case 0x2100: CHECK(value == ram[0x29]); break;
     case 0x2116: tileAddress = value; break;
@@ -110,6 +113,7 @@ static void idle(void *bus, bool waiting) { (void)bus; (void)waiting; }
 static void run_with_a(unsigned entry, uint8_t value) {
   Cpu cpu = {.a=value, .read=read_byte, .write=write_byte, .idle=idle,
              .pc=(uint16_t)entry, .k=entry >> 16, .sp=0x1ff, .mf=true, .i=true};
+  if(entry == 0x1d878a) cpu.x = value;
   if(entry == 0x05f831) cpu.x = 3*value;
   if(entry == 0x05a683) cpu.y = 0x1440;
   if(entry == 0x05a612) cpu.y = 0x1400;
@@ -4627,9 +4631,9 @@ static void test_projectile_patterns(void) {
   source = 0;
 }
 
-/* Run the normal sprite path of the original battle effect dispatcher.
+/* Run both sprite paths of the original battle effect dispatcher.
  * Verify placement, flags, size, clipping and the last visible tick. */
-static void test_effect_poses(void) {
+static void test_effect_poses(bool wrap) {
   static const struct { int x, y; } origins[] = {
     {128,96},{0,0},{256,168},{112,24},{240,150}
   };
@@ -4645,10 +4649,12 @@ static void test_effect_poses(void) {
         ram[0x155c] = x;
         ram[0x155d] = x >> 8;
         ram[0x155e] = flip << 6;
+        ram[0x155f] = wrap;
         run(source);
         CHECK(ram[0x1558] == id && !ram[0x1559]);
         castCheck.expected = (ActorFrame){0};
-        draw_pose_flipped(&castCheck.expected,&effectPoses[id],x,y,7,false,168,flip&1,flip&2);
+        if(wrap) draw_wrapped_pose(&castCheck.expected,&effectPoses[id],x,y,7,false,168,flip&1,flip&2);
+        else draw_pose_flipped(&castCheck.expected,&effectPoses[id],x,y,7,false,168,flip&1,flip&2);
         castCheck.pending = true;
         check_actors(&castCheck,ram);
         if(castCheck.failed)
@@ -4657,6 +4663,98 @@ static void test_effect_poses(void) {
       }
     }
   }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
+static void test_vertical_beam(void) {
+  source = 0x05e102;
+  for(unsigned up = 0; up < 2; up++)
+    for(unsigned high = 0; high < 2; high++) {
+      memset(ram,0,sizeof ram);
+      ram[0x1540] = up ? 0x8b : 0x76;
+      ram[0x1546] = 0x80;
+      ram[0xb7] = high ? 0x12 : 0x11;
+      run(source);
+      CHECK(flight_word(0x806) == 2048);
+      uint16_t page[32][32];
+      vertical_beam_map(page,up);
+      for(unsigned y = 0; y < 32; y++)
+        for(unsigned x = 0; x < 32; x++)
+          CHECK(page[y][x] == flight_word(0x10000+64*y+2*x));
+      for(unsigned age = 0; age <= 86; age++) {
+        run(source);
+        int scroll;
+        bool active = vertical_beam_scroll(up,age,&scroll);
+        CHECK(active == (ram[0x1546] != 0));
+        CHECK(flight_word(0x809) == (high ? 0x6480 : 0x64c0));
+        CHECK(flight_word(0x17dd) == (uint16_t)scroll);
+      }
+    }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
+static void test_clocked_sprites(void) {
+  source = 0x05e102;
+  for(unsigned mode = 0; mode < 2; mode++)
+    for(unsigned phase = 0; phase < 4; phase++)
+      for(unsigned action = 0x35; action <= 0x37; action++)
+        for(unsigned fighter = 0x20; fighter <= 0x21; fighter++) {
+          memset(ram,0,sizeof ram);
+          unsigned id = mode ? 0x72 : 0x69;
+          ram[0x1540] = id;
+          ram[0x1546] = 0x80;
+          ram[0xb7] = action;
+          ram[0x1401] = fighter;
+          unsigned start = 0xfff0+phase;
+          for(unsigned age = 0; age < 180; age++) {
+            ram[0x51] = start+age;
+            ram[0x52] = (start+age)>>8;
+            ram[0x55] = ram[0x56] = 0;
+            run(source);
+            run(0x1d878a);
+            castCheck.expected = (ActorFrame){0};
+            draw_clocked_sprites(&castCheck.expected,id,action,fighter,start,age);
+            castCheck.pending = true;
+            check_actors(&castCheck,ram);
+            if(castCheck.failed)
+              fprintf(stderr,"Clock effect %02x age %u phase %u\n",id,age,phase);
+            CHECK(!castCheck.failed);
+          }
+        }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
+static void test_impact_sprites(void) {
+  static const unsigned effects[] = {0x65,0x66,0x6c,0x6d,0x6f,0x78,0x79,0x7a,0x7b,0x7d,0x7e,0x80,0x81,0x82};
+  source = 0x05e102;
+  for(unsigned i = 0; i < sizeof effects/sizeof *effects; i++)
+    for(unsigned side = 0; side < 2; side++)
+      for(unsigned pose = 24; pose <= 25; pose++) {
+        memset(ram,0,sizeof ram);
+        unsigned id = effects[i];
+        ram[0x1540] = id;
+        ram[0x1546] = 0x80;
+        ram[0x14c2] = side;
+        ram[side ? 0x1461 : 0x1421] = pose;
+        ram[0x0e] = 168;
+        for(unsigned age = 0; age <= 140; age++) {
+          ram[0x55] = ram[0x56] = 0;
+          memset(ram+0x400,0,544);
+          run(source);
+          for(unsigned slot = 0; slot < 24; slot += 8)
+            run_with_a(0x1d878a,slot);
+          castCheck.expected = (ActorFrame){0};
+          draw_impact_sprites(&castCheck.expected,id,side,pose,age);
+          castCheck.pending = true;
+          check_actors(&castCheck,ram);
+          if(castCheck.failed)
+            fprintf(stderr,"Effect %02x side %u pose %u age %u\n",id,side,pose,age);
+          CHECK(!castCheck.failed);
+        }
+      }
   memset(ram,0,sizeof ram);
   source = 0;
 }
@@ -4731,7 +4829,7 @@ static void test_battle_smoke(void) {
 }
 
 static void test_charge_sprites(void) {
-  static const unsigned effects[] = {0x25,0x26,0x27,0x2d,0x2e,0x2f,0x68,0x73,0x7c,0x8c,0x8d,0x8e,0x8f,0x90,BEAM_CHARGE};
+  static const unsigned effects[] = {0x25,0x26,0x27,0x2d,0x2e,0x2f,0x68,0x6a,0x71,0x73,0x77,0x7c,0x8c,0x8d,0x8e,0x8f,0x90,BEAM_CHARGE};
   static const unsigned actions[] = {0x28,0x29,0x30,0x5a,0x5f,0x60};
   static const unsigned sheets[] = {SHEET_GOKU,SHEET_KRILLIN,SHEET_YAMCHA,SHEET_DODORIA};
   source = 0x05e102;
@@ -4740,7 +4838,7 @@ static void test_charge_sprites(void) {
       for(unsigned s = 0; s < sizeof sheets/sizeof *sheets; s++) {
         memset(ram,0,sizeof ram);
         unsigned id = effects[i];
-        unsigned slot = (id == BEAM_CHARGE || id == 0x8e || id == 0x8f) ? 0x1560 : 0x1558;
+        unsigned slot = (id == BEAM_CHARGE || id == 0x6a || id == 0x77 || id == 0x8e || id == 0x8f) ? 0x1560 : 0x1558;
         ram[0x1540] = id;
         ram[0x1546] = 0x80;
         ram[0x1434] = sheets[s];
@@ -4843,10 +4941,14 @@ int main(int argc, char **argv) {
   test_actor_motion();
   test_training_motion();
   test_battle_backdrops();
-  test_effect_poses();
+  test_effect_poses(false);
+  test_effect_poses(true);
   test_energy_balls();
   test_charge_sprites();
   test_battle_smoke();
+  test_vertical_beam();
+  test_clocked_sprites();
+  test_impact_sprites();
   test_projectile_sprites();
   test_effect_maps();
   test_effect_art();

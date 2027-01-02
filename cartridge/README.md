@@ -418,6 +418,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:94A1–9569 | 0294A1–029569 | 201 | reactions.s, draw enemy attack, defense and suit from the two random streams |
 | $05:95C9–95F5 | 0295C9–0295F5 | 45 | reactions.s, queue the attacker’s flight view |
 | $05:95F6–9625 | 0295F6–029625 | 48 | reactions.s, select impact sound by attacker pose and frame parity |
+| $05:9626–96D6 | 029626–0296D6 | 177 | reactions.s, draw sprite lists with byte-wrapped coordinates and update the size bits |
 | $05:96D7–96EC | 0296D7–0296EC | 22 | reactions.s, advance to the next fighter slot |
 | $05:9701–97C8 | 029701–0297C8 | 200 | reactions.s, reset battle state, record initial enemies and expire turn effects |
 | $05:97C9–9885 | 0297C9–029885 | 189 | training.s, select field, game over, rematch or ending |
@@ -535,6 +536,15 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:E102–E25F | 02E102–02E25F | 350 | battle_effects.s, active frame dispatch, 156 handler slots and layer assignment |
 | $05:E260–E2BC | 02E260–02E2BC | 93 | battle_effects.s, initialize two smoke slots and cycle the central cloud |
 | $05:E2BD–E341 | 02E2BD–02E341 | 133 | battle_effects.s, place shards and pulse the second sprite |
+| $05:E342–E38D | 02E342–02E38D | 76 | battle_effects.s, grow the secondary energy ball and hold the final pose |
+| $05:E38E–E445 | 02E38E–02E445 | 184 | battle_effects.s, scatter seven cliff chips using signed speeds |
+| $05:E446–E564 | 02E446–02E564 | 287 | battle_effects.s, collide two balls and split them twice around a central ball |
+| $05:E565–E61A | 02E565–02E61A | 182 | battle_effects.s, blink and bounce an orb, then handle the arcing wave |
+| $05:E61B–E6D5 | 02E61B–02E6D5 | 187 | battle_effects.s, scroll two debris groups and pulse a secondary ball |
+| $05:E6D6–E7FE | 02E6D6–02E7FE | 297 | battle_effects.s, build and scroll the vertical beam in either direction |
+| $05:E7FF–E87E | 02E7FF–02E87E | 128 | battle_effects.s, scene clock and high priority charge sprites |
+| $05:E87F–E97A | 02E87F–02E97A | 252 | battle_effects.s, descending, rising and paired shards |
+| $05:E97B–EA51 | 02E97B–02EA51 | 215 | battle_effects.s, secondary pulse, alternating shard and two diagonal shard paths |
 | $05:EA52–EB30 | 02EA52–02EB30 | 223 | battle_effects.s, tile runs, compressed maps and alternating lightning |
 | $05:EB31–EC60 | 02EB31–02EC60 | 304 | battle_effects.s, two weaving shots with independent horizontal and vertical acceleration |
 | $05:EC61–ED45 | 02EC61–02ED45 | 229 | battle_effects.s, four diagonal passes and a single delayed shot |
@@ -728,7 +738,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
 | $16:872A–FF46 | 0B072A–0B7F46 | 30,749 | 34 portrait pairs |
 | $16:FF47–FFFF | 0B7F47–0B7FFF | 185 | $FF padding |
-| $17:8000–86AB | 0B8000–0B86AB | 1,708 | Projectile head and trail directories, 11 scrolling patterns, two stationary beams and 22 unframed tile references |
+| $17:8000–86AB | 0B8000–0B86AB | 1,708 | Projectile head and trail directories, 11 scrolling patterns, two stationary beams and 22 vertical beam tiles |
 | $17:86AC–87FA | 0B86AC–0B87FA | 335 | Follow-up speed lines, 22 rows of sky tiles |
 | $17:87FB–8AE9 | 0B87FB–0B8AE9 | 751 | Radial background layout |
 | $17:8AEA–8C2E | 0B8AEA–0B8C2E | 325 | Repeating column bands |
