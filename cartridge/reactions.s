@@ -1460,6 +1460,242 @@ reactionGate:
     sta $ab
     rtl
 @attack:
+    sta score
+    ldy #59
+    ldx $1527
+    cpx #$20
+    beq :+
+    jsr $b6b2
+    lda #0
+    sta $0012,y
+    ldy #5
+:   jsl $0593a9
+    lda #2
+    sta $b6
+    lda action
+    cmp #$51
+    bne :+
+    ldy #$58
+    jmp $8baa
+:   jsr $b760
+    jsl doubleDamage
+    lda grade
+    bne :+
+    inc grade
+:   lda action
+    ldy #$57
+    cmp #$36
+    beq @play
+    ldy #$5d
+    cmp #$37
+    beq @play
+    jsr $9886
+    jsr $b045
+    jsr $ca07
+    lda #$82
+    jsr $95c9
+    ldy #$12
+@play:
+    tya
+    jsr $c98f
+    stz $ac
+    inc $ab
+    rtl
+
+.macro refreshCombatants
+    ldy #$1400
+    jsl $05ca10
+    ldy #$1440
+    jsl $05ca10
+    jsl $05dfe3
+.endmacro
+.macro showReactionResult
+    jsr $a435
+    jsl $0593a9
+    jsr $a27e
+.endmacro
+followResult:
+    refreshCombatants
+    showReactionResult
+    stz $ac
+    inc $ab
+    rtl
+followFinish:
+    refreshCombatants
+    jsl $059488
+    inc $ab
+    rtl
+
+counterStart:
+    lda $ac
+    bne @wait
+    jsl $05abf2
+    bne :+
+    jmp $9c57
+:   jsl counter
+    lda result
+    bne :+
+    jmp $9c57
+:   sta score
+    ldy #$57
+    jsl $0593a9
+    lda #2
+    sta $b6
+    jsr $b760
+    jsl normalDamage
+    lda grade
+    bne :+
+    inc grade
+:   inc $ac
+    lda $1420
+    ora $1460
+    bpl @wait
+    lda #$8f
+    sta $1429
+    sta $1469
+    rtl
+@wait:
+    lda $ac
+    cmp #1
+    bne @animate
+    inc $ac
+    jsr $ca07
+    lda #$80
+    sta $14fc
+    rtl
+@animate:
+    lda $1429
+    and #$7f
+    bne :+
+    jsr $aed7
+    jsr $ddd1
+    bcc @start
+    lda #2
+    sta $1541
+    lda #5
+    jsr $e018
+@start:
+    jsr $9886
+    jsr $b045
+    stz $1429
+    stz $1469
+    stz $ac
+    inc $ab
+:   rtl
+
+counterResult:
+    lda $ac
+    bne @show
+    jsl $059488
+    lda flags
+    and #1
+    sta $b6
+    inc $ac
+    rtl
+@show:
+    refreshCombatants
+    showReactionResult
+    inc $ab
+    rtl
+counterFinish:
+    refreshCombatants
+    jsl $059488
+    jmp $9c57
+
+; Jeice and Burter use their story exit. Otherwise Vegeta can
+; interrupt an escape before the fighter leaves the enemy roster.
+retreatFinish:
+    refreshCombatants
+    lda $0ea3
+    cmp #78
+    bne @checkVegeta
+    lda #$18
+    sta $14c1
+    jsr $b6c0
+    bra @clear
+@checkVegeta:
+    lda #15
+    jsr $ae95
+    bne @leave
+    lda $0b01,y
+    jsr $b582
+    beq @leave
+    lda random
+    bmi @leave
+    jsl $05ae81
+    lda effects
+    and #$bf
+    sta effects
+    stz flags
+    stz $1412
+    lda #$f0
+    sta $1458
+    sta score
+    jsl doubleDamage
+    lda grade
+    bne :+
+    inc grade
+:   jsr $9886
+    jsr $b045
+    jsr $ca07
+    lda #$12
+    jsr $c98f
+    lda #$82
+    jsr $95c9
+    inc $ab
+    rtl
+@leave:
+    jsr $b6b2
+@clear:
+    lda $0000,y
+    and #$bf
+    sta $0000,y
+    jmp $9c57
+interceptResult:
+    lda $ac
+    bne @show
+    ldy #237
+    jsl $0593a9
+    lda #3
+    sta $b6
+    inc $ac
+    rtl
+@show:
+    refreshCombatants
+    jsl $059488
+    showReactionResult
+    stz $ac
+    inc $ab
+    rtl
+
+specialStrike:
+    ldy #63
+    jsl $0593a9
+    jsl $05b5e3
+    lda result
+    sta score
+    jsl normalDamage
+    lda grade
+    bne :+
+    inc grade
+:   stz $ac
+    inc $ab
+    rtl
+specialResult:
+    lda $ac
+    bne :+
+    jsl $059488
+    lda flags
+    and #1
+    sta $b6
+    inc $ac
+    rtl
+:   inc $ab
+    rtl
+specialFinish:
+    jsl $059488
+    jmp $9c57
+.assert * = $058dae, error, "reactions and retreat size changed"
 
 ; Commands without a fixed opponent start from slot zero. Resolve
 ; explicit and AI choices before searching forward for a live target.
@@ -1773,6 +2009,64 @@ beginShot:
     lda #$80
     sta $14fd
     jsl loadPair
+    lda $01d6
+    bpl @ordinary
+    ldy #$a4
+    lda flags
+    lsr
+    bcc :+
+    iny
+:   sty $14e0
+    jmp $86de
+@ordinary:
+    lda flags
+    lsr
+    bcc @disabled
+    lda $14e8
+    cmp #2
+    bne @disabled
+    lda #0
+    jsr $ae95
+    bne @disabled
+    jsl $05ae81
+    ldy #$45
+    jsl $0593a9
+    jmp $86de
+@disabled:
+    jsr $b6b2
+    lda $0019,y
+    bpl @retreat
+    dec
+    bpl :+
+    sta $0019,y
+:   ldy #$55
+    jsl $0593a9
+    jmp $86de
+@retreat:
+    lda flags
+    lsr
+    bcc @continue
+    lda $14c7
+    and #$10
+    bne @continue
+    lda $1441
+    and #$7f
+    jsl $05bc5b
+    lda result
+    beq @continue
+    lda #15
+    jsr $ae95
+    bne :+
+    jsl $05ae81
+:   lda $14c7
+    ora #1
+    sta $14c7
+    ldy #94
+    jsl $0593a9
+    jmp $86de
+@continue:
+.assert * = $05860a, error, "first target checks size changed"
+
 
 .segment "LOAD_PAIR"
 .org $05ad9d
@@ -4086,6 +4380,125 @@ counter:
 @done:
     rtl
 .assert * = $05bc5b, error, "counter size changed"
+.scope Retreat
+    xba
+    lda #0
+    xba
+    tax
+    lda f:$0d83d9,x
+    bit random
+    bvc selected
+    lsr
+    lsr
+    lsr
+    lsr
+selected:
+    and #15
+    sta $0a
+    ldy #$0e00
+    stz $00
+    stz $01
+    stz $02
+    lda #0
+    xba
+    lda $0a
+    asl
+    tax
+    stz result
+    jmp (.loword(checks),x)
+checks:
+    .addr stay, thirdRound, fourth, tenth, emptyKi, power, power, lostAlly, stay
+thirdRound:
+    lda $0c40
+    cmp #3
+    bcc :+
+    inc result
+:   rtl
+fourth:
+    lda #4
+    bra compareHp
+tenth:
+    lda #10
+compareHp:
+    sta $4203
+    rep #$20
+    lda $000a,y
+    sta $4202
+    sep #$20
+    .repeat 8
+      nop
+    .endrepeat
+    rep #$20
+    lda $0003,y
+    sec
+    sbc $4214
+    sep #$20
+    bcs :+
+    jmp .loword(quarterChance)
+:   rtl
+emptyKi:
+    lda $0005,y
+    ora $0006,y
+    bne :+
+    inc result
+:   rtl
+power:
+    ldx #0
+scan:
+    lda $0b00,x
+    and #$40
+    beq next
+    lda $0a
+    cmp #6
+    beq comparePower
+    lda $0b01,x
+    jsr $b572
+    cmp #15
+    bne next
+comparePower:
+    lda $0b07,x
+    sec
+    sbc $0007,y
+    lda $0b08,x
+    sbc $0008,y
+    lda $0b09,y
+    sbc $0009,y
+    bcc weaker
+    lda $0a
+    cmp #6
+    beq quarterChance
+    bra halfChance
+next:
+    jsr $96d7
+    cpx #$0120
+    bcc scan
+weaker:
+    rtl
+lostAlly:
+    ldy #$0e00
+    jsl $05b663
+    lda $0ea0
+    cmp result
+    bne halfChance
+    stz result
+    rtl
+stay:
+    rtl
+quarterChance:
+    lda random
+    and #3
+    bra decide
+halfChance:
+    stz result
+    lda random
+    and #1
+decide:
+    bne :+
+    inc result
+:   rtl
+.assert * = $05bd3b, error, "retreat rules size changed"
+.endscope
+
 ; Split a 24-bit amount into packed decimal pairs. The millions
 ; count accumulates in one byte, even when it exceeds nine.
 ; Gohan's reaction is evaluated once per round but consumed on his

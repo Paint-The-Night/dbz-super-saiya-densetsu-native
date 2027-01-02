@@ -401,12 +401,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
 | $05:850F–855F | 02850F–02855F | 81 | reactions.s, stage Gohan and announce the transformation |
 | $05:8560–8583 | 028560–028583 | 36 | reactions.s, switch both background pages for the next pair |
+| $05:8584–8609 | 028584–028609 | 134 | reactions.s, check gravity training, held fighters, disabled turns and retreat |
 | $05:860A–865C | 02860A–02865C | 83 | reactions.s, trigger fear or hidden power on Gohan’s turn |
 | $05:86C0–86DD | 0286C0–0286DD | 30 | reactions.s, queue the first strike message |
 | $05:871D–8729 | 02871D–028729 | 13 | reactions.s, clear the effect slots |
 | $05:8772–87B7 | 028772–0287B7 | 70 | reactions.s, check the attacker and fallen allies for Super Saiyan |
 | $05:8887–88D2 | 028887–0288D2 | 76 | reactions.s, select technique animation and Spirit Bomb charge or release |
 | $05:8B36–8B4C | 028B36–028B4C | 23 | reactions.s, skip reactions for group attacks |
+| $05:8B4D–8DAD | 028B4D–028DAD | 609 | reactions.s, resolve follow-ups, counters, escape, Vegeta interception and special strikes |
 | $05:8DAE–8DC3 | 028DAE–028DC3 | 22 | reactions.s, resume the attack or end the turn after Gohan’s message |
 | $05:8DC4–90B2 | 028DC4–0290B2 | 751 | training.s, battle results, ship victory, card drops, experience and level display |
 | $05:90B3–92A3 | 0290B3–0292A3 | 497 | training.s, resume turns, group 85 defeat scene and scripted damage exchange |
@@ -498,6 +500,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:BBAF–BBBB | 02BBAF–02BBBB | 13 | reactions.s, look up the basic move |
 | $05:BBBC–BBF0 | 02BBBC–02BBF0 | 53 | reactions.s, apply technique and status penalties to defense |
 | $05:BBF1–BC5A | 02BBF1–02BC5A | 106 | reactions.s, decide whether the defender counters and exchange sides |
+| $05:BC5B–BD3A | 02BC5B–02BD3A | 224 | reactions.s, select and test the acting fighter’s retreat rule |
 | $05:BD3B–BDAE | 02BD3B–02BDAE | 116 | reactions.s, find the next target and return the attacker |
 | $05:BDAF–BE11 | 02BDAF–02BE11 | 99 | reactions.s, apply minimum hit grades and subtract 24-bit damage |
 | $05:BE12–BECA | 02BE12–02BECA | 185 | reactions.s, prepare single fighters, formations and sheet selection |
@@ -687,6 +690,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0D:8269–829D | 068269–06829D | 53 | Action rates for 105 fighter records |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
 | $0D:8370–83D8 | 068370–0683D8 | 105 | Targeting choices |
+| $0D:83D9–8441 | 0683D9–068441 | 105 | Paired retreat rules by fighter |
 | $0D:FFAF–FFFF | 06FFAF–06FFFF | 81 | $FF padding |
 | $0E:8000–867B | 070000–07067B | 1,660 | 157 two-bit tiles for the travelling Kamehameha |
 | $0E:867E–91EF | 07067E–0711EF | 2,930 | Four Great Ape sheets, 316 two-bit body and arm tiles |

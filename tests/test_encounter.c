@@ -62,6 +62,30 @@ static void test_retarget_and_growth(void) {
   CHECK(heroes[0].level == 1 && party.count == 2 && hand.count == 2);
 }
 
+static void test_enemy_retreat(void) {
+  EnemyType local[] = {types[0],types[1]};
+  local[1].retreat = (RetreatProfile){RETREAT_NO_KI,RETREAT_NO_KI};
+  EnemyCatalog foes = catalog;
+  foes.types = local;
+  BattleRules custom = rules;
+  custom.catalog = &foes;
+  Hero heroes[ALLY_SLOTS] = {[2]=hero};
+  EnemyParty party = {.count=1,.slots={[4]=rival}};
+  party.slots[4].card.attack = 7;
+  PlayerHand hand = {.count=1,.cards={{2,2,3}}};
+  Encounter battle;
+  CHECK(begin_encounter(&battle,custom,0,heroes,&party,&hand));
+  CHECK(battle.roundCounter == 0);
+  confirm_default(&battle);
+  TurnResult result;
+  RandomStreams rng = {0};
+  CHECK(play_turn(&battle,&rng,(TurnInput){0},&result));
+  CHECK(result.retreated && result.announcement == 94 && !result.moreTargets);
+  CHECK(battle.phase == VICTORY && battle.heroes[2].hp == hero.hp);
+  CHECK(!battle.enemies.slots[4].present && battle.enemies.slots[4].hp == rival.hp);
+  CHECK(!battle.enemies.count && battle.escapedEnemies == 1 && !battle.rewards.experience);
+}
+
 static void test_enemy_turn(void) {
   Hero heroes[ALLY_SLOTS] = {[2]=hero};
   heroes[2].hp = 1;
@@ -135,6 +159,7 @@ static void test_gohan_turns(void) {
     GohanReaction reaction = level == 10 ? GOHAN_FEAR : GOHAN_POWER;
     for(unsigned round = 0; round < 2; round++) {
       if(round) CHECK(begin_round(&battle,&hand,cards));
+      CHECK(battle.roundCounter == round);
       confirm_default(&battle);
       /* Danger is sampled during planning, even if HP recovers by
        * the time the turn starts. It cannot trigger twice. */
@@ -781,6 +806,7 @@ int main(void) {
   test_counter();
   test_failed_reward();
   test_retarget_and_growth();
+  test_enemy_retreat();
   test_enemy_turn();
   test_next_round();
 }

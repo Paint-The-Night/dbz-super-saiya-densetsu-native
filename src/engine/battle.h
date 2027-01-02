@@ -114,6 +114,13 @@ typedef enum {
   REPEAT_UP_TO_THREE, REPEAT_ON_HIGH, ACTION_RATES
 } ActionRate;
 
+typedef enum {
+  RETREAT_UNUSED, RETREAT_COUNTER_THREE, RETREAT_HP_FOUR, RETREAT_HP_TEN,
+  RETREAT_NO_KI, RETREAT_VEGETA, RETREAT_POWER, RETREAT_AFTER_ALLY, RETREAT_NEVER
+} RetreatRule;
+
+typedef struct { RetreatRule first, second; } RetreatProfile;
+
 typedef struct {
   ActionRate actionRate;
   uint8_t identity;
@@ -128,6 +135,7 @@ typedef struct {
   EnemyPosition positions[ENEMY_SLOTS];
   EnemyPosition anchor;
   EnemyShape shape;
+  RetreatProfile retreat;
 } EnemyType;
 
 typedef struct {

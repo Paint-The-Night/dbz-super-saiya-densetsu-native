@@ -102,6 +102,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x058cdd && (pc == 0x058d16 || pc == 0x058d2c)) return;
     if(entry == 0x0592a4) {
       unsigned op = read_byte(NULL,pc);
       if(pc == 0x0592c2 || (op == 0x6b && cpu.sp == stack)) return;
@@ -1811,6 +1812,43 @@ static void test_pose_alignment(void) {
 /* $05:AF89 reads two low bits on King Kai's planet and the sign bit
  * elsewhere. Exercise both sides of each level boundary, including
  * rank eight's overlap with the next row. */
+static void test_retreat(void) {
+  for(unsigned mode = 0; mode < 5; mode++) {
+    memset(ram,0,sizeof ram);
+    Encounter b = {.rules=battle_rules(&check.assets),.roundCounter=mode+1,
+                   .escapedEnemies=mode%2,.enemies.count=2};
+    b.enemies.slots[0] = (Enemy){.present=true,.power=65580,.hp=20,.ki=mode};
+    b.enemies.slots[3].present = true;
+    ram[0xe00] = ram[0xe60] = 64;
+    ram[0xc40] = b.roundCounter;
+    ram[0xea0] = b.enemies.count + b.escapedEnemies;
+    put24(0xe03,20);
+    put24(0xe05,mode);
+    put24(0xe07,65580);
+    for(unsigned i = 1; i <= 2; i++) {
+      Hero *h = &b.heroes[i];
+      *h = (Hero){.active=true,.hp=10,.power=i == 1 ? 65579 : 44,
+                  .type=i == 1 || !mode ? F_GOKU : F_VEGETA};
+      unsigned at = 0xb00+32*i;
+      ram[at] = 64;
+      ram[at+1] = h->type;
+      put24(at+7,h->power);
+    }
+    RetreatContext context = {.powerHigh=mode/2,.previousQuotient=18+mode};
+    ram[0x1909] = context.powerHigh;
+    quotient = context.previousQuotient;
+    for(type = 0; type < REV1_ENEMIES; type++) {
+      b.enemies.slots[3].type = type;
+      for(unsigned roll = 0; roll < 256; roll++) {
+        ram[0x2f] = roll;
+        run(0x05bc5b);
+        CHECK(enemy_attempts_retreat(&b,3,roll,context) == ram[16]);
+      }
+    }
+  }
+  type = quotient = 0;
+}
+
 static void test_group_camera(void) {
   memset(ram,0,sizeof ram);
   const unsigned layers[] = {0x17df,0x17e3};
@@ -2795,6 +2833,51 @@ static void put_member(unsigned p, Hero hero) {
   put24(p+15, hero.experience);
   ram[p+28] = hero.path;
 }
+
+static void test_interception(void) {
+  const unsigned forms[] = {F_GOKU,F_VEGETA,F_VEGETA17,F_VEGETA80};
+  for(unsigned i = 0; i < 1024; i++) {
+    memset(ram,0,sizeof ram);
+    Encounter b = {.rules=battle_rules(&check.assets),.group=23,.phase=TAKING_TURNS,
+                   .pendingActor={ENEMY_TURN,0},.targets.count=1,.orders.ready=true};
+    b.heroes[0] = (Hero){.type=F_GOKU,.active=true,.hp=100};
+    b.heroes[3] = (Hero){.type=forms[i%4],.active=true,.hp=120,.power=100+i};
+    b.round.allies[3].card = (BattleCard){1+i%8,2,3};
+    b.orders.heroes[3].move.strength = 1+i%17;
+    b.enemies.count = 2;
+    b.enemies.slots[1].present = true;
+    b.enemies.slots[0] = (Enemy){.present=true,.type=F_COPYMAN,.hp=80,.maxHp=80,
+                                .power=300,.card={2,4,1},.defense=25,
+                                .school=b.rules.catalog->types[F_COPYMAN].school};
+    put_member(0xb00,b.heroes[0]);
+    put_member(0xb60,b.heroes[3]);
+    ram[0xb74] = b.round.allies[3].card.attack;
+    ram[0xb76] = 3;
+    ram[0xb7b] = b.rules.catalog->types[b.heroes[3].type].school;
+    ram[0x145b] = b.enemies.slots[0].school;
+    ram[0xb7e] = b.orders.heroes[3].move.strength;
+    ram[0x1441] = F_COPYMAN;
+    put24(0x1447,300);
+    ram[0x144a] = 80;
+    ram[0x1455] = 4;
+    ram[0x1456] = 1;
+    ram[0x1457] = 25;
+    ram[0x14df] = b.sequence.count = i%5;
+    ram[0x2f] = i/4;
+    run(0x058cdd);
+    RandomStreams rng = {0};
+    TurnResult out;
+    CHECK(play_turn(&b,&rng,(TurnInput){.followUp=i/4},&out));
+    CHECK(out.intercepted == (ram[0x14cc] == 0xf0));
+    CHECK(out.retreated != out.intercepted);
+    if(out.intercepted) {
+      CHECK(out.reactionDamage.grade == ram[0x14cd]);
+      CHECK(out.reactionDamage.damage == ram[0x14cf]+256u*ram[0x14d0]+65536u*ram[0x14d1]);
+      CHECK(!b.escapedEnemies && b.enemies.slots[0].present == !out.reactionHit.defeated);
+    } else CHECK(b.escapedEnemies && !b.enemies.slots[0].present);
+  }
+}
+
 
 /* The round scan and the later turn check are separate. Use the
  * original message selection to tell fear from the strength boost. */
@@ -4345,6 +4428,8 @@ static void test_copy_man(void) {
   for(unsigned i = 0; i < 512; i++) {
     memset(ram,0,sizeof ram);
     Encounter b = {.rules=battle_rules(&check.assets),.group=23,.phase=TAKING_TURNS};
+    /* Keep the lead slot charged so Copy Man reaches the effect under test. */
+    b.enemies.slots[0].ki = 120;
     unsigned slot = i%ENEMY_SLOTS;
     Enemy *enemy = &b.enemies.slots[slot];
     *enemy = (Enemy){.present=true,.type=F_COPYMAN,.level=3,.school=3,.defense=30,
@@ -5769,6 +5854,8 @@ int main(int argc, char **argv) {
   test_regroup_and_damage();
   test_story_handoffs();
   test_pose_alignment();
+  test_retreat();
+  test_interception();
   test_group_camera();
   test_basic_actions();
   test_power_attacks();

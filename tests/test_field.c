@@ -4665,13 +4665,13 @@ static void test_scouter_menu(void) {
     CHECK(b->scan.power == b->encounter.enemies.slots[b->scan.slot].power);
     CHECK(render_field_game(&game,screen));
     CHECK(step_field_game(&game,confirm) && !b->scan.card);
-    CHECK(b->encounter.scouter == card && !b->encounter.openingHandEnded);
+    CHECK(b->encounter.scouter == card && !b->encounter.roundCounter);
     FieldControls info = {.direction=FACE_NONE,.toggleFlight=true};
     CHECK(step_field_game(&game,info) && b->enemyInfo && render_field_game(&game,screen));
     CHECK(step_field_game(&game,back) && !b->enemyInfo);
     CHECK(!memcmp(&before,&b->rng,sizeof before));
     b->encounter.phase = NEED_CARDS;
-    CHECK(step_field_game(&game,confirm) && b->encounter.openingHandEnded);
+    CHECK(step_field_game(&game,confirm) && b->encounter.roundCounter);
     CHECK(b->encounter.phase == ENTER_COMMANDS && b->encounter.scouter == card);
     b->prompt = (BattlePrompt){.step=BATTLE_OPTIONS,.cursor=3};
     CHECK(step_field_game(&game,info) && b->enemyInfo && render_field_game(&game,screen));

@@ -139,6 +139,17 @@ static void draw_card(BattleImage *image, const FieldGame *game, BattleCard card
 static void describe_battle(const FieldBattle *b, char line[48]) {
   const Encounter *battle = &b->encounter;
   const CommandMenu *menu = &battle->menu;
+  if(b->resolved && b->last.intercepted) {
+    strcpy(line,battle->phase == VICTORY ? "VEGETA STOPPED ESCAPE   Z RETURN" :
+                                          "VEGETA STOPPED ESCAPE   Z NEXT TURN");
+    return;
+  }
+  if(b->resolved && b->last.retreated) {
+    if(battle->phase == VICTORY)
+      snprintf(line,48,"ENEMY FLED   +%u EXP   Z RETURN",battle->rewards.experience);
+    else strcpy(line,"ENEMY FLED   Z NEXT TURN");
+    return;
+  }
   if(b->failedEscape) { strcpy(line, "RUN FAILED   CARDS WEAKENED"); return; }
   if(b->rejected) { strcpy(line, "UNAVAILABLE   X BACK"); return; }
   switch(battle->phase) {
@@ -210,7 +221,7 @@ static bool render_enemy_info(const FieldGame *game, FieldScreen screen) {
   const Encounter *battle = &game->battle.encounter;
   TextPage page = {0};
   draw_window(&page,2,2,28,12,false);
-  if(!enemy_status_tiles(&page,&battle->enemies,battle->scouter,battle->openingHandEnded))
+  if(!enemy_status_tiles(&page,&battle->enemies,battle->scouter,battle->roundCounter))
     return false;
   BattleImage image = game->battle.backdrop;
   for(unsigned y = 0; y < 20*8; y++) {
@@ -227,7 +238,7 @@ static bool render_enemy_info(const FieldGame *game, FieldScreen screen) {
   print_line(&image,16,186,GOLD,source);
   print_line(&image,168,186,WHITE,"RELEASE F");
   const char *detail = !battle->scouter ? "HP GAUGE AND BATTLE POWER" :
-                       battle->scouter == CARD_SCOUTER_A && battle->openingHandEnded ?
+                       battle->scouter == CARD_SCOUTER_A && battle->roundCounter ?
                        "HP   KI   BP" : "HP   KI   BP   BATTLE CARDS";
   print_line(&image,16,204,WHITE,detail);
   memset(screen,0,sizeof(FieldScreen));

@@ -87,6 +87,7 @@ typedef struct {
   uint8_t costs[ACTION_RATES*4];
   uint8_t rates[(REV1_ENEMIES+1)/2];
   uint8_t identities[REV1_ENEMIES], cards[REV1_ENEMIES*2], targets[REV1_ENEMIES];
+  uint8_t retreat[REV1_ENEMIES];
   uint8_t feet[2*(ENEMY_SLOTS-SPRITE_SLOTS)*(SIZE_CLASSES-1)], widths[REV1_ENEMIES];
   uint8_t shadowSprites[0xab20-0xaa94], shadowRows[0xab66-0xab20];
   uint8_t sizes[REV1_ENEMIES], anchors[REV1_ENEMIES*2];
@@ -166,6 +167,7 @@ static bool pack_profiles(ProfileTables *out) {
     if(profile->defaultTargets && (profile->first || profile->second)) return false;
     out->cards[2*i] = profile->defaultCards ? 16 : profile->suit;
     out->cards[2*i+1] = 16*profile->attack + profile->defense;
+    out->retreat[i] = fighter.retreat.first | (fighter.retreat.second << 4);
     out->targets[i] = profile->defaultTargets ? 0 :
         targetCode[profile->first] + 16*targetCode[profile->second];
   }
@@ -681,13 +683,13 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x28403, 0x9c, NULL},
     {0x284e5, 0x2a, NULL},
     {0x2850f, 0x51, NULL},
-    {0x28560, 0x24, NULL},
+    {0x28560, 0xaa, NULL},
     {0x2860a, 0x53, NULL},
     {0x286c0, 0x1e, NULL},
     {0x2871d, 0xd, NULL},
     {0x28772, 0x46, NULL},
     {0x28887, 0x4c, NULL},
-    {0x28b36, 0x17, NULL},
+    {0x28b36, 0x278, NULL},
     {0x28dae, 0x16, NULL},
     {0x28dc4, 0x4e0, NULL},
     {0x292a4, 0xc2, NULL},
@@ -740,7 +742,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2b9d3, 0x31, NULL},
     {0x2ba04, 0x87, NULL},
     {0x2ba8b, 0x166, NULL},
-    {0x2bbf1, 0x6a, NULL},
+    {0x2bbf1, 0x14a, NULL},
     {0x2bd3b, 0x340, NULL},
     {0x2c07b, 0x141, NULL},
     {0x2c1bc, sizeof flashes, flashes},
@@ -778,6 +780,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x68269, sizeof profiles.rates, profiles.rates},
     {0x6829e, sizeof profiles.cards, profiles.cards},
     {0x68370, sizeof profiles.targets, profiles.targets},
+    {0x683d9, sizeof profiles.retreat, profiles.retreat},
     {0x801ed, sizeof effects, effects},
     {0xd711a, 0x245, NULL},
     {0xd735f, sizeof radar_radius, radar_radius},

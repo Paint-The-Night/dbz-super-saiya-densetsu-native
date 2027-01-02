@@ -134,7 +134,7 @@ bool reorder_party(Encounter *b, FieldParty *party, const uint8_t order[ALLY_SLO
 }
 
 static void open_commands(Encounter *b) {
-  if(b->phase == NEED_CARDS) b->openingHandEnded = true;
+  if(b->phase == NEED_CARDS && b->roundCounter < 128) b->roundCounter++;
   b->orders = (RoundOrders){0};
   b->sequence = (AttackSequence){0};
   b->autoHeroes = false;
@@ -358,7 +358,7 @@ bool call_vegeta(Encounter *b) {
   b->menu.heroes[slot] = hero_commands(b,&b->heroes[slot]);
   b->startingAllies++;
   /* $01:EABB increments the same counter that hides Scouter A cards. */
-  b->openingHandEnded = true;
+  b->roundCounter++;
   return true;
 }
 
@@ -1078,19 +1078,40 @@ static void end_body_change(Encounter *b, bool hero, unsigned slot) {
   b->bodyChange.active = false;
 }
 
-static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
-  end_body_change(b,hero,slot);
-  if(hero) {
-    b->round.allies[slot].state = UNCOMMITTED;
-    unsigned type = b->heroes[slot].type;
-    b->fallenAllies |= fallen_ally_bit(b->rules.catalog->types[type].identity);
-    if(!battle_lost(b)) return true;
-    /* $05:8DE7 keeps Goku alive when the duel ends before Body Change. */
-    if(b->group == 81) b->heroes[0].hp = 1;
-    b->phase = DEFEAT;
-    return true;
+/* $05:BC5B selects the acting fighter's rule but reads the lead
+ * enemy's stats, even after that slot has left the fight. */
+bool enemy_attempts_retreat(const Encounter *b, unsigned slot, uint8_t roll,
+                            RetreatContext context) {
+  if(slot >= ENEMY_SLOTS || !b->enemies.slots[slot].present) return false;
+  const EnemyType *types = b->rules.catalog->types;
+  RetreatProfile profile = types[b->enemies.slots[slot].type].retreat;
+  RetreatRule rule = roll & 64 ? profile.second : profile.first;
+  const Enemy *lead = b->enemies.slots;
+  switch(rule) {
+    case RETREAT_COUNTER_THREE: return b->roundCounter >= 3;
+    case RETREAT_HP_FOUR:
+    case RETREAT_HP_TEN:
+      /* Writes go to the multiplier. The subsequent comparison reads
+       * the old division result instead of max HP divided by 4 or 10. */
+      return lead->hp < context.previousQuotient && !(roll & 3);
+    case RETREAT_NO_KI: return !lead->ki;
+    case RETREAT_AFTER_ALLY: return b->escapedEnemies && !(roll & 1);
+    case RETREAT_VEGETA:
+    case RETREAT_POWER:
+      for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+        const Hero *hero = &b->heroes[i];
+        if(!hero_available(hero)) continue;
+        if(rule == RETREAT_VEGETA && types[hero->type].identity != F_VEGETA) continue;
+        /* $05:BCFF indexes the high byte with the enemy pointer ($1909). */
+        uint32_t power = (hero->power & 65535) | ((uint32_t)context.powerHigh << 16);
+        return power >= lead->power && !(roll & (rule == RETREAT_POWER ? 3 : 1));
+      }
+      return false;
+    default: return false;
   }
-  if(!count_defeat(&b->rewards, b->rules.catalog, slot)) return false;
+}
+
+static bool remove_enemy(Encounter *b, unsigned slot) {
   b->enemies.slots[slot].present = false;
   b->round.enemies[slot].state = UNCOMMITTED;
   b->enemies.count--;
@@ -1122,11 +1143,62 @@ static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
   return true;
 }
 
+static bool finish_defeat(Encounter *b, bool hero, unsigned slot) {
+  end_body_change(b,hero,slot);
+  if(hero) {
+    b->round.allies[slot].state = UNCOMMITTED;
+    unsigned type = b->heroes[slot].type;
+    b->fallenAllies |= fallen_ally_bit(b->rules.catalog->types[type].identity);
+    if(!battle_lost(b)) return true;
+    /* $05:8DE7 keeps Goku alive when the duel ends before Body Change. */
+    if(b->group == 81) b->heroes[0].hp = 1;
+    b->phase = DEFEAT;
+    return true;
+  }
+  if(!count_defeat(&b->rewards, b->rules.catalog, slot)) return false;
+  return remove_enemy(b,slot);
+}
+
 static HitResult damage_target(uint16_t *hp, HitRules rules, unsigned score, DamageRoll roll) {
   if(classify_impact(score, roll) != DEAL_DAMAGE) return (HitResult){*hp, false};
   HitResult hit = apply_hit(*hp, roll.damage, rules);
   *hp = hit.hp;
   return hit;
+}
+
+/* $05:8CDD checks the first Vegeta after the escape animation. He
+ * keeps his selected strength and card even though the move ID clears.
+ * No new target is recorded for this strike. */
+static bool resolve_retreat(Encounter *b, unsigned foe, Fighter opponent,
+                            uint8_t roll, TurnResult *out) {
+  out->moreTargets = false;
+  out->move = (ResolvedMove){0};
+  out->announcement = 94;
+  if(!(roll & 128)) {
+    for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+      const Hero *hero = &b->heroes[i];
+      if(!hero_available(hero)) continue;
+      const EnemyType *stats = &b->rules.catalog->types[hero->type];
+      if(stats->identity != F_VEGETA) continue;
+      if(stats->noSchoolBonus) break;
+      Strike strike = {
+        .attacker={.power=hero->power,.school=stats->school,.schoolBonusAllowed=true,
+                   .card=b->round.allies[i].card,.strength=b->orders.heroes[i].move.strength},
+        .target=opponent,.doubleDamage=true,.attackNumber=b->sequence.count
+      };
+      out->intercepted = true;
+      out->reactionDamage = calculate_damage(&strike);
+      if(!out->reactionDamage.grade) out->reactionDamage.grade = 1;
+      Enemy *enemy = &b->enemies.slots[foe];
+      HitRules rules = enemy_hit_rules(enemy->type,b->group,false);
+      out->reactionHit = damage_target(&enemy->hp,rules,0xf0,out->reactionDamage);
+      b->round.enemies[foe].state = ALREADY_ACTED;
+      return !out->reactionHit.defeated || finish_defeat(b,false,foe);
+    }
+  }
+  out->retreated = true;
+  b->escapedEnemies++;
+  return remove_enemy(b,foe);
 }
 
 /* $1D:8B7C compares attack alone. A tie goes to the helper and
@@ -1441,6 +1513,11 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     turn->state = ALREADY_ACTED;
     out->hit.hp = enemyActs ? hero->hp : enemy->hp;
     return true;
+  }
+  if(enemyActs && b->nextTarget == 1 && !gravity_group(b->group) &&
+     enemy_attempts_retreat(b,foe,rng->first,input.retreat)) {
+    out->hit.hp = hero->hp;
+    return resolve_retreat(b,foe,opponent,input.followUp,out);
   }
   /* Consume the reaction only when Gohan gets to act. Fear costs this
    * action. The strength boost applies for the rest of the battle. */
@@ -1849,7 +1926,8 @@ bool play_turn(Encounter *battle, RandomStreams *rng, TurnInput input, TurnResul
     if(b.phase != TAKING_TURNS || (out.countered && out.reactionHit.defeated))
       out.moreTargets = false;
     if(!out.moreTargets) {
-      if(!out.rememberedAllies && b.phase == TAKING_TURNS && b.raditz.phase == RADITZ_FREE &&
+      if(!out.retreated && !out.intercepted && !out.rememberedAllies &&
+         b.phase == TAKING_TURNS && b.raditz.phase == RADITZ_FREE &&
          !finish_action(&b,&out,input.blockReactions,&rolls)) return false;
       b.pendingActor = (Turn){0};
     }

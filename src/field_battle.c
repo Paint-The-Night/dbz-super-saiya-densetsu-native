@@ -459,6 +459,7 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
     b->awakening = (AwakeningSpeech){.line=ACCUSE_FRIEZA,.remaining=b->last.rememberedAllies};
     return true;
   }
+  if(b->last.retreated || b->last.intercepted) return true;
   b->attackPanel = (AttackPanel){b->last.announcement,b->last.attackerType,
     b->last.defenderType,b->last.factor,b->last.actor.side == ALLY_TURN,0,b->last.names};
   b->melee.beamFollowUp = false;

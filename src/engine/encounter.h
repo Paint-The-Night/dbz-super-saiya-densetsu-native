@@ -75,7 +75,7 @@ typedef struct {
   EnemyParty enemies;
   /* Keep the model even when this scan used the last field charge. */
   unsigned scouter;
-  bool openingHandEnded;
+  uint8_t roundCounter; /* Opening hand is zero. Calling Vegeta also increments it. */
   PlayerHand hand;
   BattleRound round;
   CommandMenu menu;
@@ -106,7 +106,16 @@ typedef struct {
     unsigned ally, foe, originalAlly, originalType, originalSchool;
   } bodyChange;
   BattleRewards rewards;
+  uint8_t escapedEnemies;
 } Encounter;
+
+typedef struct {
+  uint16_t previousQuotient;
+  uint8_t powerHigh;
+} RetreatContext;
+
+bool enemy_attempts_retreat(const Encounter *battle, unsigned slot, uint8_t roll,
+                            RetreatContext context);
 
 /* Check the final Frieza battle after a casualty. */
 bool awaken_super_saiyan(Encounter *battle);
@@ -142,6 +151,7 @@ typedef struct {
   bool blockReactions;
   uint8_t frame;
   bool frogAvailable;
+  RetreatContext retreat;
 } TurnInput;
 
 typedef enum { VEGETA_NORMAL, VEGETA_REFUSES, VEGETA_FIRST, VEGETA_SHIELD } VegetaAction;
@@ -155,7 +165,7 @@ VegetaReaction check_vegeta(Encounter *battle, unsigned frame, uint16_t sample);
 typedef struct {
   Turn actor;
   unsigned target;
-  bool moreTargets, skipped;
+  bool moreTargets, skipped, retreated, intercepted;
   VegetaReaction vegeta;
   bool greatApe, gohanAttack, grabbed, struggle, gokuFell;
   GohanReaction gohan; /* Announcement on this turn only. */

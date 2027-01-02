@@ -6361,6 +6361,41 @@ A successful counter swaps the attacking side and uses the defense
 card. Direct ROM tests compare all three decisions and their flag
 changes over 32,768 generated exchanges.
 
+## Enemy retreat
+
+Before the first target of an ordinary enemy turn, $05:85D3 checks
+whether the attacker should run. A disabled fighter skips the turn
+before this check. The scripted departure in group 78 has its own
+exit. In an ordinary escape, message 94 appears and the enemy leaves
+with its HP intact. No Ki is spent and the escape earns no experience.
+If the last enemy leaves, the party wins and receives any experience
+already earned from defeated enemies.
+
+At $05:BC5B bit 6 of the first random stream chooses one of the
+acting fighter’s two rules from $0D:83D9. The check takes no new draw.
+The round counter starts at zero and advances on replacement hands
+and when Vegeta is summoned. The other rules can test an earlier
+escape, the lead enemy’s Ki, HP or power, and the first eligible hero.
+The lead slot stays the same even if another enemy acts.
+
+Two inputs depend on leftover machine state. The HP rules write to
+the multiplier and compare HP with the previous division quotient
+in the reference emulator. The power rules use the hero’s low 16
+bits and read the high byte from $1909. A replay can supply both
+values through `TurnInput.retreat`. The field player defaults both to
+zero, so encounters using these rules may diverge from the cartridge.
+
+At $05:8CDD the first available Vegeta can stop an escape unless he
+is in Great Ape form or bit 7 of a later sample is set. He uses his
+chosen card and strength with the double damage calculation. The
+runner remains in battle if it survives. The field player uses its
+follow-up sample for this decision and displays the outcome as text.
+It does not reproduce the full escape animation or its timing yet.
+
+The CPU tests compare 105 profiles across 256 rolls and five battle
+states. They also compare 1,024 interception cases across Goku and
+three forms of Vegeta, including damage and grade on a strike.
+
 ## Damage and hit resolution
 
 The portable rules in `src/engine/combat.c` take combatants, two cards,
