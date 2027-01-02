@@ -3396,24 +3396,25 @@ when Jeice is selected.
 The field test jumps to the ship coordinates after each of the three
 previous battle outcomes. It runs the duel and rematch, checks the
 one-star Dragon Ball and follows scripts 163–165 through the chamber.
-Scene 17 uses the original room layouts and indexed object art. After a
-32-tick pause, the carrier walks 16 pixels up, 24 left, 64 up and 32
-left. Goku follows as a separate sprite. The four stops and the final
-height of the chamber lid come from the same table used to rebuild
-$04:CD91. After the fade and 37-tick room transfer, the lid descends
-24 pixels at one pixel every two ticks.
+Scene 17 opens outside the ship. After the conversation, the carrier
+walks 39 pixels north with Goku drawn separately. The camera stays at
+(1856, 768) until the fade. In the corridor the carrier waits 32 ticks,
+then walks 16 pixels up, 24 left, 64 up and 32 left. The four stops
+and the final height of the chamber lid come from the same table used
+to rebuild $04:CD91. After the fade and 37-tick room transfer, the lid
+descends 24 pixels at one pixel every two ticks.
 
-The recovery_corridor_equivalence test synchronizes at the corridor
-entrance. It compares every pixel through the last black frame before
-the exterior returns. The two runs cover frames 1644–2275 and
-1644–2201, with different waits before each confirmation. The first
-319 frames cover the walk and lid movement. Script 164 then opens the
-window, transfers the portrait and prints the text. Advancing a page
-tints the portrait two frames before the new face appears. The final
-confirmation clears the text, closes the window and fades the room.
+Script 164 opens the window, transfers the portrait and prints the text.
+Advancing a page tints the portrait two frames before the face changes.
+The display clock stops for 53 ticks during the transfer back outside.
+Script 165 resumes that clock, prints three pages and ends with a fade
+at half the boarding speed.
 
-The exterior scenes still use simplified presentation and fall outside
-this comparison. The Rev 1
+The recovery_corridor_equivalence test starts on the first exterior
+frame and compares every pixel through the final blackout. It covers
+frames 1287–2776 and 1287–2676 with different confirmation timings in
+the chamber and back outside. Both runs use the same boarding timing
+and start with a display clock of 175. The separate Rev 1 battle
 trace used reduced enemy HP, boosted ally power in the second fight
 and a forced approach to the ship to isolate the story sequence.
 

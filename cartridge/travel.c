@@ -28,9 +28,16 @@ bool pack_travel(Section out[TRAVEL_SECTIONS]) {
     memcpy(encounters+(0xd62a-0xd4a4)+4*i, map.pressure, 4);
     word(encounters+(0xd6ea-0xd4a4)+2*i, 0xd74a+8*map.firstRow);
   }
-  for(unsigned i = 0; i < EXIT_LISTS; i++) {
-    const MapExits *list = &map_exits[i];
-    unsigned address = exit_address[i];
+  /* This list has no entry in the map directory. Keep the three exits
+   * in the cartridge only, immediately after the empty list at $FAB9. */
+  static const MapExits unused = {.count=3, .entries={
+    {{392,428}, {128,232}, 34, DOOR},
+    {{640,16}, {32,896}, 26, NORTH_EDGE},
+    {{1512,896}, {128,32}, 19, EAST_EDGE}
+  }};
+  for(unsigned i = 0; i <= EXIT_LISTS; i++) {
+    const MapExits *list = i == EXIT_LISTS ? &unused : &map_exits[i];
+    unsigned address = i == EXIT_LISTS ? 0xfabb : exit_address[i];
     if(list->count > EXIT_CAPACITY || address+10*list->count+2 > 0xfcdf) return false;
     uint8_t *p = travel+(address-0xfa2d);
     for(unsigned j = 0; j < list->count; j++, p+=10) {
@@ -84,8 +91,7 @@ bool pack_travel(Section out[TRAVEL_SECTIONS]) {
   memcpy(player+41,course,sizeof course);
   out[0] = (Section){0x83a0, sizeof player, player};
   out[1] = (Section){0x154a4, sizeof encounters, encounters};
-  out[2] = (Section){0x37a2d, 0xfabb-0xfa2d, travel};
-  out[3] = (Section){0x37adb, 0xfbbd-0xfadb, travel+(0xfadb-0xfa2d)};
-  out[4] = (Section){0x37bbf, 0xfd5f-0xfbbf, travel+(0xfbbf-0xfa2d)};
+  word(travel+(0xfbbd-0xfa2d),0xffff); /* second empty list terminator */
+  out[2] = (Section){0x37a2d, sizeof travel, travel};
   return true;
 }

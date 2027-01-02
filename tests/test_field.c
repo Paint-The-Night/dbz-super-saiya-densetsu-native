@@ -2808,14 +2808,16 @@ static void face_captain(FieldGame *game) {
   CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE}));
   CHECK(game->event.active && game->event.cursor.event == 50);
   bool changed = false, duel = false, rematch = false, landing = false;
-  unsigned corridor = 0;
+  unsigned corridor = 0, exterior = 0;
   unsigned group = game->flags[3]&16 ? 79 : 80;
-  for(unsigned i = 0; i < 2000 && game->event.active; i++) {
+  unsigned exteriorBudget = BOARD_TRANSFER+SHIP_EXIT+BOARD_TEXT+SHIP_EXTERIOR_TEXT;
+  for(unsigned i = 0; i < 2000+exteriorBudget && game->event.active; i++) {
     FieldControls input = {.direction=FACE_NONE,.interact=true};
     Encounter *fight = &game->battle.encounter;
     if(game->talk.visible && game->talk.cursor.script == 365) landing = true;
     if(game->chapter.directScene == 17 && game->talk.cursor.script == 163 &&
        !game->talk.visible && game->tick) corridor++;
+    if(game->chapter.directScene == 17 && game->talk.cursor.script == 165) exterior++;
     if(fight->phase != NO_BATTLE) {
       if(fight->group == 81) {
         if(!duel) {
@@ -2864,6 +2866,7 @@ static void face_captain(FieldGame *game) {
   }
   CHECK(duel && changed && rematch && !game->event.active);
   CHECK(landing == ((game->flags[2]&4) != 0) && corridor == 319);
+  CHECK(exterior >= SHIP_EXTERIOR_TEXT+SHIP_EXIT);
   CHECK(game->field.player.position.x == 1976 && game->field.player.position.y == 856);
   unsigned held = game->inventory.count;
   CHECK(held >= 3 && game->inventory.cards[held-1].type == CARD_ONE_STAR);

@@ -214,16 +214,18 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   memset(fill,0xff,sizeof fill);
   static const struct { size_t start, end; } padding[] = {
     {0x07ce7,0x07fc0}, {0x0feb1,0x10000}, {0x17464,0x18000}, {0x1fe2a,0x20000},
-    {0x27fe5,0x28000}, {0x37d5f,0x38000}, {0x3ed63,0x40000}, {0x40d18,0x40d4c}, {0x43f1f,0x43f20}, {0x45923,0x45c00},
+    {0x27fe5,0x28000}, {0x2fff9,0x30000}, {0x37d5f,0x38000}, {0x3ed63,0x40000}, {0x40d18,0x40d4c}, {0x43f1f,0x43f20}, {0x45923,0x45c00},
     {0x45d00,0x45d44}, {0x46c01,0x46d00}, {0x4cc5a,0x4d200}, {0x4efa7,0x4efb0},
     {0x551f1,0x55200}, {0x563d7,0x56400},
-    {0x56ce9,0x570a0}, {0x57603,0x57610}, {0x5788b,0x58000}, {0x6709a,0x67233}, {0x67b00,0x68000},
+    {0x56ce9,0x570a0}, {0x57603,0x57610}, {0x5788b,0x58000}, {0x66153,0x66194},
+    {0x66f09,0x66f10}, {0x6709a,0x67233}, {0x67a63,0x67a80}, {0x67b00,0x68000},
     {0x6ffaf,0x70000}, {0x77bb6,0x78000}, {0x7f9c6,0x80000}, {0x87d4d,0x88000},
     {0x88000,0x8c000}, {0x8db48,0x8e400}, {0x97f7a,0x98000}, {0x9ed87,0xa0000},
     {0xa7fd1,0xa8000}, {0xaffa9,0xb0000}, {0xb7f47,0xb8000}, {0xd7bb8,0xd8000},
     {0xefc8b,0xf0000}, {0xf7f68,0xf8000},
   };
-  enum { FILL_COUNT = sizeof padding / sizeof *padding };
+  enum { FILL_COUNT = sizeof padding / sizeof *padding,
+         PALETTE_SLOTS = ROOM_SCHEMES + OUTDOOR_SCHEMES };
   ProfileTables profiles;
   if(!pack_profiles(&profiles)) {
     fprintf(stderr, "Invalid fighter profile or placement\n");
@@ -779,7 +781,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2ab60, 0xa3, NULL},
     {0x2ac03, 0x23, NULL},
     {0x2ac26, 0x16a, NULL},
-    {0x2ad95, 8, NULL},
+    {0x2ad90, 13, NULL},
     {0x2ad9d, 0x2a, NULL},
     {0x2adc7, 0xce, NULL},
     {0x2ae95, 0x42, NULL},
@@ -827,9 +829,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2dec3, 0xff, NULL},
     {0x2dfe3, 0x35, NULL},
     {0x2e018, 0x99, NULL}, {0x2e102, 0x1729, NULL},
-    {0x2f82b, 0x5b, NULL}, {0x2f8a1, 0x10f, NULL},
+    {0x2f82b, 0x5b, NULL}, {0x2f8a1, 0x758, NULL},
     {0x36835, 0x29f, NULL}, {0x36ad4, 0xed, NULL}, {0x36bc1, 0x1a8, NULL},
-    {0x36d69, 0x483, NULL},
+    {0x36d69, 0x485, NULL},
     {0x66be6, radarSize, radarArt},
     {0x68200, sizeof profiles.identities, profiles.identities},
     {0x68269, sizeof profiles.rates, profiles.rates},
@@ -865,7 +867,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0xe8000+EXERCISE_START, sizeof exercise, exercise}
   };
   enum { FIXED_COUNT = sizeof fixed / sizeof fixed[0] };
-  Section sections[FIXED_COUNT + FILL_COUNT + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS + MENU_SECTIONS + APE_SECTIONS + EFFECT_MAP_SECTIONS + TRAINING_MOTION_SECTIONS + MELEE_SECTIONS + TECHNIQUE_SECTIONS + SPECIAL_MOVE_SECTIONS + BATTLE_SCENE_SECTIONS];
+  Section sections[FIXED_COUNT + FILL_COUNT + PALETTE_SLOTS + MAX_ART_SECTIONS + SCREEN_SECTIONS + MAX_PORTRAIT_SECTIONS + LANDSCAPE_SECTIONS + MAX_FIELD_SECTIONS + MAX_CAST_SECTIONS + TRAVEL_SECTIONS + CONVERSATION_SECTIONS + MESSAGE_SECTIONS + NAME_SECTIONS + STORY_SECTIONS + NIMBUS_SECTIONS + TITLE_SECTIONS + FLYER_SECTIONS + IMPACT_SECTIONS + AUDIO_SECTIONS + MENU_SECTIONS + APE_SECTIONS + EFFECT_MAP_SECTIONS + TRAINING_MOTION_SECTIONS + MELEE_SECTIONS + TECHNIQUE_SECTIONS + SPECIAL_MOVE_SECTIONS + BATTLE_SCENE_SECTIONS];
   memcpy(sections, fixed, sizeof fixed);
   size_t artCount = pack_sprite_sections(sections+FIXED_COUNT);
   if(!artCount) {
@@ -991,6 +993,15 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     sections[FIXED_COUNT+artCount++] = (Section){padding[i].start,length,fill};
     filled += length;
   }
+  /* Each 128-byte map palette occupies a 256-byte slot. Earth and
+   * Namek use the final 64 bytes for their animated water colors. */
+  static const uint8_t blank[128] = {0};
+  for(unsigned i = 0; i < PALETTE_SLOTS; i++) {
+    size_t length = i == ROOM_SCHEMES || i == ROOM_SCHEMES+1 ? 64 : 128;
+    const uint8_t *bytes = i >= ROOM_SCHEMES+2 && i+1 < PALETTE_SLOTS ? fill : blank;
+    sections[FIXED_COUNT+artCount++] = (Section){0x64a80+256*i,length,bytes};
+    filled += length;
+  }
   qsort(sections, FIXED_COUNT+artCount, sizeof *sections, by_offset);
   size_t cursor = 0, assembled = 0, generated = 0;
   for(unsigned i = 0; i < FIXED_COUNT+artCount; i++) {
@@ -999,9 +1010,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
       fprintf(stderr, "Overlapping or out-of-range section at 0x%06zx\n", start);
       return 0;
     }
-    /* Reject gaps through $04:FFFF even if the input could hide them. */
-    if(start > cursor && cursor < 0x28000) {
-      fprintf(stderr,"Missing source before $05:8000 at file offset 0x%06zx\n",cursor);
+    /* Reject gaps through $07:D79D even if the input could hide them. */
+    if(start > cursor && cursor < 0x3d79e) {
+      fprintf(stderr,"Missing source before $07:D79E at file offset 0x%06zx\n",cursor);
       return 0;
     }
     memcpy(image+cursor, original+cursor, start-cursor);

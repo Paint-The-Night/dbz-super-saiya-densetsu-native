@@ -51,8 +51,24 @@ static bool pack_maps(Section *out) {
     dst[1] = layout->height;
     memcpy(dst+2, layout->pages, length);
   }
+  /* No layout refers to this 8 by 9 interior on the page between
+   * slots 97 and 99. Preserve it without adding a playable destination. */
+  static const uint8_t unusedRoom[9][8] = {
+    {1, 2, 2, 2, 2, 2, 2, 13},
+    {3, 43, 109, 110, 111, 112, 44, 12},
+    {3, 14, 14, 113, 114, 14, 14, 12},
+    {53, 54, 54, 127, 128, 54, 54, 59},
+    {55, 154, 61, 115, 116, 154, 123, 124},
+    {55, 153, 117, 118, 119, 120, 125, 126},
+    {55, 61, 152, 121, 122, 61, 152, 58},
+    {55, 152, 61, 61, 153, 61, 153, 58},
+    {56, 57, 57, 57, 57, 57, 57, 60}
+  };
+  for(unsigned y = 0; y < 9; y++)
+    for(unsigned x = 0; x < 8; x++)
+      word(pages[98]+2*((y+2)*16+x+4), cell_origin(unusedRoom[y][x]));
   out[0] = (Section){0x371ee, sizeof index, index};
-  out[1] = (Section){0x58000, 98*512, (const uint8_t *)pages};
+  out[1] = (Section){0x58000, 99*512, (const uint8_t *)pages};
   out[2] = (Section){0x64600, 2*512, (const uint8_t *)(pages+99)};
   return true;
 }
@@ -143,7 +159,7 @@ static bool pack_atlas(Section *out, bool indoors) {
 
 bool pack_landscapes(Section out[LANDSCAPE_SECTIONS]) {
   static uint8_t earth[PACKED_CAPACITY(EARTH_TILES*32)], rooms[PACKED_CAPACITY(ROOM_TILES*32)];
-  static uint8_t colors[ROOM_SCHEMES+OUTDOOR_SCHEMES][128], pointers[LAYOUT_IDS*3], phase[2][64];
+  static uint8_t colors[ROOM_SCHEMES+OUTDOOR_SCHEMES][128], pointers[(LAYOUT_IDS+5)*3], phase[2][64];
   if(!pack_maps(out) || !pack_atlas(out+3, false) ||
      !pack_atlas(out+5, true)) return false;
   TerrainArt art;
@@ -168,6 +184,12 @@ bool pack_landscapes(Section out[LANDSCAPE_SECTIONS]) {
     if(scheme >= ROOM_SCHEMES+OUTDOOR_SCHEMES) return false;
     word(pointers+3*i, 0xca00+scheme*256);
     pointers[3*i+2] = 12;
+  }
+  /* Five more room palette pointers follow the indexed layouts. */
+  for(unsigned i = 0; i < 5; i++) {
+    uint8_t *entry = pointers+3*(LAYOUT_IDS+i);
+    word(entry, i ? 0xcb00 : 0xce00);
+    entry[2] = 12;
   }
   out[LANDSCAPE_SECTIONS-3] = (Section){0x37876, sizeof pointers, pointers};
   for(unsigned world = 0; world < 2; world++) {

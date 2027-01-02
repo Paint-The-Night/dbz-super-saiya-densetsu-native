@@ -3092,3 +3092,4 @@ ClearMap:
     rts
 .assert * = $05f9b0, error, "map helpers size changed"
 .endscope
+.include "battle_palettes.s"

@@ -19,7 +19,10 @@ void step_force_camera(ForceCamera *camera, unsigned member);
 typedef struct { unsigned x,y; uint8_t art,pose,facing; } ChapterPlayer;
 extern const ChapterPlayer chapterPlayers[12];
 extern const uint16_t recoveryStops[5];
-enum { RECOVERY_HALL = 6, RECOVERY_ROOM = 7, RECOVERY_SCENERY = 6 };
+enum {
+  RECOVERY_BOARD = 5, RECOVERY_HALL = 6, RECOVERY_ROOM = 7, RECOVERY_EXIT = 8,
+  RECOVERY_SHIP = 5, RECOVERY_SCENERY = 6
+};
 typedef struct { unsigned fade, chamber, dialogue; } RecoveryTiming;
 RecoveryTiming recovery_timing(void);
 typedef struct { unsigned x,y,pose,leg; } CarryPose;

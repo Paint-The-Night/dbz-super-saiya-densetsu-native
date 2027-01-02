@@ -5507,7 +5507,10 @@ checkVegeta:
 .assert * = $05ad90, error, "Vegeta check size changed"
 
 .segment "VEGETA_OPTIONS"
-.org $05ad95
+.org $05ad90
+; No reference identified for the five bytes preceding the choices.
+    .byte $0f
+    .word $ffff,$ffff
 vegetaOptions:
     .byte $80,$81,$82,$80,$81,$82,$80,$81
 

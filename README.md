@@ -967,9 +967,9 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**1,030,850 bytes come from source**, including 46,548 bytes of bank fill.
-The first five 32 KiB banks ($00 through $04) build entirely from source.
-The remaining ranges still use 17,726 bytes
+**1,035,183 bytes come from source**, including 48,704 bytes of bank fill.
+The first seven 32 KiB banks ($00 through $06) build entirely from source.
+The remaining ranges still use 13,393 bytes
 from the supplied image. Matching the full hash
 confirms the partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

@@ -840,7 +840,8 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     if(scene == 17 && firstPress != 1300) {
       /* Keep the boarding sequence fixed, then change the reading pace. */
       if(frame < 1963) advance = frame >= 1300 && (frame-1300)%110 == 0;
-      else advance = frame == firstPress || frame == firstPress+83;
+      else advance = frame == firstPress || frame == firstPress+83 ||
+                     frame == 2320 || frame == 2415 || frame == 2520;
     }
     if(scene == 9) {
       /* Advance the preceding narration at the same rate on both runs. */
@@ -855,19 +856,11 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     int16_t samples[1068];
     snes_setSamples(snes,samples,533);
     if(frame < start) continue;
-    if(frame == start && scene == 17) {
-      /* Synchronize at the room transfer after the outdoor dialogue. */
-      game.event.active = game.chapter.active = true;
-      game.chapter.directScene = 17;
-      game.chapter.line = 1;
-      game.talk.cursor.script = 163;
-      game.tick = 0;
-      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
-    } else if(frame == start && (scene == 10 || scene == 16)) {
+    if(frame == start && (scene == 10 || scene == 16 || scene == 17)) {
       game.event.active = game.chapter.active = true;
       game.chapter.directScene = scene;
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
-      CHECK(game.talk.cursor.script == (scene == 10 ? 99 : 159));
+      CHECK(game.talk.cursor.script == (scene == 10 ? 99 : scene == 16 ? 159 : 163));
     } else if(frame == start && scene == 7) {
       game.event.active = game.chapter.active = true;
       game.tick = snes->ram[0x51];
@@ -1848,8 +1841,8 @@ int main(int argc, char **argv) {
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--carry")) {
-    compare_pose_scene(rom,size,17,2023,1644,2201);
-    compare_pose_scene(rom,size,17,1300,1644,2275);
+    compare_pose_scene(rom,size,17,2023,1287,2676);
+    compare_pose_scene(rom,size,17,1300,1287,2776);
     free(rom);
     return 0;
   }

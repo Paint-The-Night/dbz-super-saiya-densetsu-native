@@ -1,33 +1,4 @@
-/* Scene 17 object layers. A dot leaves the room visible. */
-static const uint16_t carryColors[] = {
-  0x0000,0x021f,0x02df,0x03bf,0x2639,0x42ff,0x5107,0x554f,0x7fff,
-};
-static const char carryPixels[24][25] = {
-  "........................",
-  "...........A............",
-  ".........AA.............",
-  "......AAAA..AAA.........",
-  "..AA.AAAAAAAA...........",
-  "...AAAAAAAAA............",
-  ".AAAAAAAAAAA..AA.AA.....",
-  "...AAAAAAAAAAAIAAAAA....",
-  "....AAAAAAA..AAAAAAA....",
-  "..AAAAAAAAAAAAAAAAAAA...",
-  ".AGDDAAAAADDAAAAAAAAA...",
-  "AFAFFFFFFFFFAAAAAAAAA...",
-  "AEACCCIIIICCAAAAAAAA....",
-  "AEACCIIIIICAAIAAAAAIA...",
-  "AEFABCIIICBAAAIIIIIAA...",
-  "AGGAGBBBBBGAFAAAAAAAFA..",
-  ".AEACGGGGGBAFAHHHHHAA...",
-  "..AACCCCCCBAAAHHHHHA....",
-  "...ACCBBBCBAAHHHHHHA....",
-  "....ACCACCBA.AHAAHA.....",
-  "....ABCACBA...A.AHA.....",
-  ".....AAABBA......A......",
-  "......A.AA..............",
-  "........BB..............",
-};
+/* Scene 25. A dot leaves the room visible. */
 static const uint16_t chamberColors[] = {
   0x0000,0x42ff,0x4dd1,0x554f,0x5e55,0x5ef7,0x6e8a,0x6ed9,0x6f7b,0x7f0e,0x7f5d,0x7f92,
   0x7ff9,0x7fff,

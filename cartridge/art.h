@@ -47,7 +47,7 @@ enum { MESSAGE_SECTIONS = 4 };
 bool pack_messages(Section out[MESSAGE_SECTIONS]);
 enum { CONVERSATION_SECTIONS = 4 };
 bool pack_conversations(Section out[CONVERSATION_SECTIONS]);
-enum { TRAVEL_SECTIONS = 5 };
+enum { TRAVEL_SECTIONS = 3 };
 bool pack_travel(Section out[TRAVEL_SECTIONS]);
 enum { MAX_CAST_SECTIONS = 224 };
 size_t pack_pose(uint8_t *out, const ActorPose *pose);

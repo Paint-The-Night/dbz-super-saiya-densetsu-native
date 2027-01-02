@@ -804,5 +804,7 @@ initialView:
     stz scrollY+1
 :   rtl
 .delmacro initialScroll
-.assert * = $06f1ec, error, "camera length"
+; Unreachable accumulator mode change before the page directory.
+    sep #$20
+.assert * = $06f1ee, error, "camera length"
 .endscope

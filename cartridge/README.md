@@ -727,6 +727,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:AC03–AC25 | 02AC03–02AC25 | 35 | raditz.s, prepare Goku’s hold |
 | $05:AC26–ACDD | 02AC26–02ACDD | 184 | reactions.s, check Gohan’s level, enemy power and party HP |
 | $05:ACDE–AD8F | 02ACDE–02AD8F | 178 | reactions.s, Vegeta’s refusal, shield and priority check |
+| $05:AD90–AD94 | 02AD90–02AD94 | 5 | reactions.s, five bytes of unknown purpose before the options |
 | $05:AD95–AD9C | 02AD95–02AD9C | 8 | reactions.s, Vegeta’s choices by frame |
 | $05:AD9D–ADC6 | 02AD9D–02ADC6 | 42 | reactions.s, load the actor and reuse a selected group target |
 | $05:ADC7–AE94 | 02ADC7–02AE94 | 206 | reactions.s, resolve the target and load the active fighters |
@@ -844,6 +845,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:F82B–F885 | 02F82B–02F885 | 91 | battle_effects.s, load a backdrop and reset the layer scroll |
 | $05:F886–F8A0 | 02F886–02F8A0 | 27 | Nine battle backdrop pointers |
 | $05:F8A1–F9AF | 02F8A1–02F9AF | 271 | battle_effects.s, expand symmetric rows, queue, mirror and clear the tilemap |
+| $05:F9B0–FA50 | 02F9B0–02FA50 | 161 | battle_palettes.s, select layer colors and apply flashes |
+| $05:FA51–FB88 | 02FA51–02FB88 | 312 | battle_palettes.s, 156 palette handler addresses |
+| $05:FB89–FD9E | 02FB89–02FD9E | 534 | battle_palettes.s, select and animate fighter and effect palettes |
+| $05:FD9F–FF32 | 02FD9F–02FF32 | 404 | battle_palettes.s, load and scroll effect layers |
+| $05:FF33–FFF8 | 02FF33–02FFF8 | 198 | battle_palettes.s, position paired sprites and load their colors |
+| $05:FFF9–FFFF | 02FFF9–02FFFF | 7 | $FF padding |
 | $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
 | $06:D109–E034 | 035109–036034 | 3,884 | 83 event pointers, 1,389 commands and 16 paths |
 | $06:E035–E574 | 036035–036574 | 1,344 | Outdoor surfaces with blank row ends |
@@ -853,13 +860,16 @@ local cartridge. Only the following regions count toward reconstruction.
 | $06:EAD4–EBC0 | 036AD4–036BC0 | 237 | display.s, select battle palette and tile map |
 | $06:EBC1–EC11 | 036BC1–036C11 | 81 | camera.s, water palette cycle and pointers |
 | $06:EC12–ED68 | 036C12–036D68 | 343 | camera.s, load exits, apply story variants, test doors and map boundaries |
-| $06:ED69–F1EB | 036D69–0371EB | 1,155 | camera.s, camera tracking, row and column transfers, tile lookup and initial view |
+| $06:ED69–F1ED | 036D69–0371ED | 1,157 | camera.s, camera tracking, row and column transfers, tile lookup and initial view |
 | $06:F1EE–F875 | 0371EE–037875 | 1,672 | Page and layout pointers, dimensions and page grids |
 | $06:F876–F935 | 037876–037935 | 192 | Outdoor and room palette pointers |
+| $06:F936–F944 | 037936–037944 | 15 | Five additional room palette pointers |
 | $06:F945–F98C | 037945–03798C | 72 | Field palette pointers |
 | $06:F98D–FA2C | 03798D–037A2C | 160 | Outdoor return map by building |
 | $06:FA2D–FABA | 037A2D–037ABA | 142 | Exit pointers and lists |
+| $06:FABB–FADA | 037ABB–037ADA | 32 | Three exits without a map directory entry |
 | $06:FADB–FBBC | 037ADB–037BBC | 226 | Exit lists |
+| $06:FBBD–FBBE | 037BBD–037BBE | 2 | Extra exit list terminator |
 | $06:FBBF–FD5E | 037BBF–037D5E | 416 | Exit lists and 32 story starts |
 | $06:FD5F–FFFF | 037D5F–037FFF | 673 | $FF padding |
 | $07:8000–8F15 | 038000–038F15 | 3,862 | 368 field scripts, pointers and special text origins |
@@ -950,17 +960,22 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0A:F88B–FFFF | 05788B–057FFF | 1,909 | $FF padding |
 | $0B:8000–FFFF | 058000–05FFFF | 32,768 | 64 outdoor pages |
 | $0C:8000–C3FF | 060000–0643FF | 17,408 | 21 outdoor and 13 indoor pages |
+| $0C:C400–C5FF | 064400–0645FF | 512 | Room page without a layout reference |
 | $0C:C600–C9FF | 064600–0649FF | 1,024 | Two indoor pages |
 | Multiple ranges in $0C | landscape.c | 2,304 | Seven room and ten outdoor color schemes plus four water palettes for Earth and Namek |
+| Multiple ranges in $0C | build.c | 2,048 | Unused palette rows filled with $00 or $FF |
 | $0C:DB00–E152 | 065B00–066152 | 1,619 | 136 four-bit smoke tiles |
+| $0C:E153–E193 | 066153–066193 | 65 | $FF padding |
 | $0C:E194–E49F | 066194–06649F | 780 | 92 energy effect tiles |
 | $0C:E4A0–E6D3 | 0664A0–0666D3 | 564 | 64 four-bit orb tiles |
 | $0C:E6D4–EBE5 | 0666D4–066BE5 | 1,298 | 103 four-bit shard tiles |
 | $0C:EBE6–EF08 | 066BE6–066F08 | 803 | Dragon Radar, 36 compressed four-bit tiles |
+| $0C:EF09–EF0F | 066F09–066F0F | 7 | $FF padding |
 | $0C:EF10–F099 | 066F10–067099 | 394 | 33 four-bit streak tiles |
 | $0C:F09A–F232 | 06709A–067232 | 409 | $FF padding |
 | $0C:F233–F821 | 067233–067821 | 1,519 | Gravity room, 114 compressed tiles |
 | $0C:F822–FA62 | 067822–067A62 | 577 | Gravity room layout |
+| $0C:FA63–FA7F | 067A63–067A7F | 29 | $FF padding |
 | $0C:FA80–FAFF | 067A80–067AFF | 128 | Gravity room palette and empty rows |
 | $0C:FB00–FFFF | 067B00–067FFF | 1,280 | $FF padding |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |

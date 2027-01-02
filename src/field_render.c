@@ -866,17 +866,7 @@ static bool paint_snake_way(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
-/* The poses and camera positions are sampled at the dialogue stops.
- * The original moves the cast between these stops. */
 #include "engine/recovery_art.inc"
-
-static void draw_carried_goku(FieldScreen screen, unsigned x, unsigned y) {
-  for(unsigned v = 0; v < 24; v++)
-    for(unsigned u = 0; u < 24; u++) {
-      char ink = carryPixels[v][u];
-      if(ink != '.') color_pixel(screen[y+v][x+u], carryColors[ink-'A']);
-    }
-}
 
 static void dim_screen(FieldScreen screen, unsigned brightness);
 
@@ -1353,34 +1343,68 @@ static void recovery_chamber(const FieldGame *game, FieldScreen screen, unsigned
   paint_field_sprites(screen+1,FIELD_HEIGHT-1,&game->sprites,&frame);
 }
 
-static bool paint_chamber_dialogue(const FieldGame *game, FieldScreen screen) {
+static bool paint_ship_dialogue(const FieldGame *game, FieldScreen screen, WorldPoint camera) {
   const ChapterPlayback *play = &game->chapter.playback;
   unsigned age = play->pageAge;
   ConversationView view = game->talk;
   memset(screen[0],0,sizeof screen[0]);
-  /* The lid reaches its stop one display update after the script starts. */
-  unsigned lid = recoveryStops[4];
-  recovery_chamber(game,screen,play->motion ? lid : lid-1);
-  if(!play->motion) return true;
-  if(!view.visible && age >= CHAMBER_CLOSE) {
-    if(age > CHAMBER_FADE) {
-      unsigned elapsed = age-CHAMBER_FADE;
-      dim_screen(screen,elapsed >= 15 ? 0 : 15-elapsed);
+  bool boarding = view.cursor.script == 163;
+  bool outside = boarding || view.cursor.script == 165;
+  if(outside) {
+    const ChapterPlayer *player = &chapterPlayers[boarding ? RECOVERY_BOARD : RECOVERY_EXIT];
+    ChapterPlacement ship = chapterScenery[chapterSceneryIndex[RECOVERY_SHIP]].members[0];
+    unsigned steps = 0;
+    if(boarding && !view.visible && age > BOARD_WALK)
+      steps = (age > BOARD_FADE ? BOARD_FADE : age)-BOARD_WALK;
+    ActorFrame frame = {0};
+    unsigned pose = boarding ? PLAYER_1_06+(steps/8)%2 : PLAYER_1_04;
+    draw_pose(&frame,actor_shape(pose),player->x-camera.x,player->y-camera.y-8-steps,0,false,FIELD_HEIGHT,false);
+    if(boarding) {
+      ChapterPlacement goku = chapterCast[chapterCastIndex[6]].members[0];
+      draw_pose(&frame,actor_shape(WALKER_51_2),goku.x,goku.y-steps,0,true,FIELD_HEIGHT,false);
     }
-    return true;
+    draw_pose(&frame,&scenery_poses[ship.kind],ship.x-camera.x,ship.y-camera.y,0,true,FIELD_HEIGHT,false);
+    paint_field_sprites(screen+1,FIELD_HEIGHT-1,&game->sprites,&frame);
+    if(play->printStart == BOARD_TEXT && age < BOARD_WINDOW) {
+      dim_screen(screen,age);
+      return true;
+    }
+    if(play->printStart == SHIP_EXTERIOR_TEXT && age < SHIP_EXTERIOR_WINDOW) {
+      dim_screen(screen,age ? age-1 : 0);
+      return true;
+    }
+    if(!view.visible && age >= CHAMBER_CLOSE) {
+      unsigned start = boarding ? BOARD_FADE : SHIP_FADE;
+      if(age > start) {
+        unsigned elapsed = boarding ? age-start : (age-start+1)/2;
+        dim_screen(screen,elapsed >= 15 ? 0 : 15-elapsed);
+      }
+      return true;
+    }
+  } else {
+    /* The lid reaches its stop one display update after the script starts. */
+    unsigned lid = recoveryStops[4];
+    bool opening = play->printStart == CHAMBER_OPENING && !age;
+    recovery_chamber(game,screen,opening ? lid-1 : lid);
+    if(opening) return true;
+    if(!view.visible && age >= CHAMBER_CLOSE) {
+      if(age > CHAMBER_FADE) {
+        unsigned elapsed = age-CHAMBER_FADE;
+        dim_screen(screen,elapsed >= 15 ? 0 : 15-elapsed);
+      }
+      return true;
+    }
   }
-  bool second = play->printStart == CHAMBER_PAGE;
-  if(second && (!age || (view.visible && age < play->printStart))) {
+  bool nextPage = play->printStart == CHAMBER_PAGE;
+  bool newSpeaker = play->printStart == SHIP_NEW_SPEAKER;
+  if((nextPage && view.visible && age < CHAMBER_PAGE) || (!age && (newSpeaker || !view.visible))) {
+    /* Keep the previous page and its prompt frozen during portrait DMA. */
     view.page = play->previous;
     if(age < 3) view.face = play->speaker;
-    /* Keep the previous page and its prompt frozen during portrait DMA. */
-    unsigned clock = play->motion-age-1-!view.visible;
-    view.page.tiles[view.page.promptRow][view.page.promptColumn] =
-      0x2929+((clock/CHAPTER_BLINK_PERIOD)&1);
   } else {
     view.page = (TextPage){0};
     if(!draw_menu_layout(&view.page,0,0)) return false;
-    if(!view.visible) {
+    if(!view.visible || (newSpeaker && age < SHIP_NEW_SPEAKER)) {
       view.face = play->speaker;
       view.page.portrait = true;
     } else if(age >= play->printStart) {
@@ -1390,12 +1414,12 @@ static bool paint_chamber_dialogue(const FieldGame *game, FieldScreen screen) {
                            play->fast,game->messageSpeed)) return false;
       if(age >= play->ready)
         view.page.tiles[view.page.promptRow][view.page.promptColumn] =
-          0x2929+(((play->motion-second)/CHAPTER_BLINK_PERIOD)&1);
+          0x2929+((play->motion/CHAPTER_BLINK_PERIOD)&1);
     }
   }
   /* The ship applies one step toward magenta to the portrait palette
    * on each upload, including the two frames before the face changes. */
-  if(second && (age || !view.visible))
+  if(!outside && nextPage && (age || !view.visible))
     for(unsigned i = 0; i < 16; i++)
       view.face.palette.colors[i] = scene_color(view.face.palette.colors[i],0x7c1f,1);
   paint_page(game,screen,&view);
@@ -1431,7 +1455,7 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     draw_pose(&frame, &game->poses[4], 132, 108, 0, false, FIELD_HEIGHT, false);
   } else if(script == 102 || (script >= 163 && script <= 165)) {
     bool corridor = script == 163 && !game->talk.visible && game->tick;
-    WorldPoint camera = corridor || script == 164 || script == 102 ? (WorldPoint){0,0} : (WorldPoint){1856,776};
+    WorldPoint camera = corridor || script == 164 || script == 102 ? (WorldPoint){0,0} : (WorldPoint){1856,768};
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
                        FIELD_WIDTH, &screen[y][0][0]);
@@ -1461,20 +1485,13 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
       else dim_screen(screen,age ? age-1 : 0);
       return true;
     }
-    if(script == 164) return paint_chamber_dialogue(game,screen);
-    else if(script == 102) {
-      unsigned lift = !game->talk.more ? 24 : 0;
-      for(unsigned y = 0; y < 104; y++)
-        for(unsigned x = 0; x < 64; x++) {
-          char ink = chamberPixels[y][x];
-          if(ink != '.') color_pixel(screen[52+y-lift][96+x], chamberColors[ink-'A']);
-        }
-    } else {
-      if(!draw_field_objects(&frame, &game->actors, &game->objects,
-                             (WorldView){.camera=camera}, game->tick)) return false;
-      if(script == 163) draw_carried_goku(screen, 112, 105);
-      else draw_pose(&frame, &game->poses[4], 144, 72, 0, false, FIELD_HEIGHT, false);
-    }
+    if(script != 102) return paint_ship_dialogue(game,screen,camera);
+    unsigned lift = game->talk.more ? 0 : 24;
+    for(unsigned y = 0; y < 104; y++)
+      for(unsigned x = 0; x < 64; x++) {
+        char ink = chamberPixels[y][x];
+        if(ink != '.') color_pixel(screen[52+y-lift][96+x], chamberColors[ink-'A']);
+      }
   } else if(script >= 197 && script <= 201) {
     const ForceCamera *camera = &game->chapter.playback.force;
     paint_force_entry(screen,script-197,camera);
