@@ -59,7 +59,7 @@ bool can_use_technique(const MoveList *moves, uint16_t ki) {
   return false;
 }
 
-static uint8_t cycle_technique(const MoveList *moves, uint16_t ki, uint8_t *nextPosition) {
+uint8_t cycle_technique(const MoveList *moves, uint16_t ki, uint8_t *nextPosition) {
   if(!moves->cycle[0]) {
     (*nextPosition)++;
     return 0;

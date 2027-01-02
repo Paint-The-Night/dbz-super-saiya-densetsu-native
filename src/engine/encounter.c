@@ -1387,6 +1387,29 @@ static bool start_action(Encounter *b, Turn actor, RandomStreams *rng) {
   return true;
 }
 
+/* $05:865D checks the pair again after targeting. Jeice and Burter
+ * can also fight separately alongside Ginyu. Keep the original card
+ * and target, but advance the technique cycle if a partner is gone. */
+static bool resolve_pair_move(Encounter *b, unsigned slot, RandomStreams *rng) {
+  bool jeice = false, burter = false;
+  for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
+    const Enemy *enemy = &b->enemies.slots[i];
+    if(!enemy->present) continue;
+    unsigned id = b->rules.catalog->types[enemy->type].identity;
+    if(id == F_JEICE) jeice = true;
+    if(id == F_BURTER) burter = true;
+  }
+  if(jeice && burter) return true;
+  const Enemy *actor = &b->enemies.slots[slot];
+  EnemyCommand *plan = &b->plans[slot];
+  plan->moveIndex = cycle_technique(&b->rules.moves[actor->type],actor->ki,&plan->nextPosition);
+  TacticalView view = tactical_view(b);
+  PlannedMove *order = &b->orders.enemies[slot];
+  if(!prepare_move(b,&view,true,slot,rng,order)) return false;
+  b->activeMove = order->move;
+  return true;
+}
+
 static bool lower_defense(Encounter *b, unsigned ally) {
   /* The cartridge uses only the low byte of the slot offset to track
    * uses. Slots zero and eight share a lockout, but keep separate stats. */
@@ -1518,6 +1541,11 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
      enemy_attempts_retreat(b,foe,rng->first,input.retreat)) {
     out->hit.hp = hero->hp;
     return resolve_retreat(b,foe,opponent,input.followUp,out);
+  }
+  if(enemyActs && out->move.id == 0x29) {
+    if(!resolve_pair_move(b,foe,rng)) return false;
+    order = b->orders.enemies[foe];
+    out->move = b->activeMove;
   }
   /* Consume the reaction only when Gohan gets to act. Fear costs this
    * action. The strength boost applies for the rest of the battle. */
@@ -1684,7 +1712,11 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   } else {
     strike.bonus = technique_bonus(out->move.id, strike.target.schoolBonusAllowed,
                                    out->accuracy.forced, bonusRoll);
-    out->techniqueBonus = strike.bonus;
+    /* $05:899C replaces the current bonus on a miss. It carries
+     * into a follow-up or counter, then the next action resets it. */
+    bool enhanced = strike.bonus != 0;
+    if(!out->score) strike.bonus = 1;
+    if(enhanced) out->techniqueBonus = strike.bonus;
   }
   out->damage = calculate_damage(&strike);
   if(!enemyActs && b->group == 5) {
@@ -1807,12 +1839,13 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     out->reactionDamage = follow_up_damage(&b->sequence, strike, moves->entries[0].strength);
     if(!enemyActs && b->group == 5)
       out->reactionDamage.grade = raditz_grade(b->raditz.phase, out->reactionDamage.grade);
+    if(!out->reactionDamage.grade) out->reactionDamage.grade = 1;
     out->reactionHit = damage_target(targetHp, rules, follow.score, out->reactionDamage);
     if(out->reactionHit.defeated) return finish_defeat(b, enemyActs, out->target);
   } else if(can_counter(&e, input.counter)) {
     out->countered = true;
     Strike counter = {
-      .attacker=strike.target, .target=strike.attacker, .useDefenseCard=true,
+      .attacker=strike.target, .target=strike.attacker, .useDefenseCard=true, .bonus=strike.bonus,
       .attackNumber=record_target(&b->sequence, !enemyActs, actor)
     };
     counter.doubleStrength = enemyActs && gohan && b->gohan == GOHAN_POWER;
@@ -1820,6 +1853,7 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
     out->reactionDamage = calculate_damage(&counter);
     if(enemyActs && b->group == 5)
       out->reactionDamage.grade = raditz_grade(b->raditz.phase, out->reactionDamage.grade);
+    if(!out->reactionDamage.grade) out->reactionDamage.grade = 1;
     out->reactionHit = damage_target(enemyActs ? &enemy->hp : &hero->hp,
                                     enemyActs ? foeRules : (HitRules){0}, 1, out->reactionDamage);
     if(out->reactionHit.defeated) return finish_defeat(b, !enemyActs, actor);

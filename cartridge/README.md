@@ -397,16 +397,25 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:DA58–DE9E | 025A58–025E9E | 1,095 | Flight tile layouts |
 | $04:E754–E83E | 026754–02683E | 235 | Snake Way road and cloud layouts |
 | $04:FBEB–FFD2 | 027BEB–027FD2 | 1,000 | Speed lines, three layouts reflected into four quadrants |
+| $05:8000–8205 | 028000–028205 | 518 | reactions.s, configure the battle screen, plan both sides and save field state |
+| $05:8206–8335 | 028206–028335 | 304 | reactions.s, update battle sprites and restore scroll registers for each frame |
+| $05:8336–8402 | 028336–028402 | 205 | reactions.s, dispatch the 29 battle phases and initialize the round |
 | $05:8403–849E | 028403–02849E | 156 | reactions.s, round announcements, group continuation and Vegeta’s first strike |
+| $05:849F–84E4 | 02849F–0284E4 | 70 | reactions.s, temporarily move a hero to the enemy roster |
 | $05:84E5–850E | 0284E5–02850E | 42 | raditz.s, queue the guest attack |
 | $05:850F–855F | 02850F–02855F | 81 | reactions.s, stage Gohan and announce the transformation |
 | $05:8560–8583 | 028560–028583 | 36 | reactions.s, switch both background pages for the next pair |
 | $05:8584–8609 | 028584–028609 | 134 | reactions.s, check gravity training, held fighters, disabled turns and retreat |
 | $05:860A–865C | 02860A–02865C | 83 | reactions.s, trigger fear or hidden power on Gohan’s turn |
+| $05:865D–86BF | 02865D–0286BF | 99 | reactions.s, check both partners and replace an unavailable paired technique |
 | $05:86C0–86DD | 0286C0–0286DD | 30 | reactions.s, queue the first strike message |
+| $05:86DE–871C | 0286DE–02871C | 63 | reactions.s, set up both combatants and their poses |
 | $05:871D–8729 | 02871D–028729 | 13 | reactions.s, clear the effect slots |
+| $05:872A–8771 | 02872A–028771 | 72 | reactions.s, load graphics for the selected pair |
 | $05:8772–87B7 | 028772–0287B7 | 70 | reactions.s, check the attacker and fallen allies for Super Saiyan |
+| $05:87B8–8886 | 0287B8–028886 | 207 | reactions.s, dispatch the group 78 exit and special battle messages |
 | $05:8887–88D2 | 028887–0288D2 | 76 | reactions.s, select technique animation and Spirit Bomb charge or release |
+| $05:88D3–8B35 | 0288D3–028B35 | 611 | reactions.s, time the first strike, calculate impact, show results and share damage during the Raditz hold |
 | $05:8B36–8B4C | 028B36–028B4C | 23 | reactions.s, skip reactions for group attacks |
 | $05:8B4D–8DAD | 028B4D–028DAD | 609 | reactions.s, resolve follow-ups, counters, escape, Vegeta interception and special strikes |
 | $05:8DAE–8DC3 | 028DAE–028DC3 | 22 | reactions.s, resume the attack or end the turn after Gohan’s message |

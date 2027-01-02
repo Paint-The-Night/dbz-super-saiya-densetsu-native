@@ -29,6 +29,7 @@ typedef struct {
   bool autoTarget;
 } EnemyCommand;
 
+uint8_t cycle_technique(const MoveList *moves, uint16_t ki, uint8_t *nextPosition);
 EnemyCommand plan_enemy_command(const MoveList *moves, const Enemy *enemy, uint8_t position);
 
 /* The first hero pays the previous turn's surcharge before

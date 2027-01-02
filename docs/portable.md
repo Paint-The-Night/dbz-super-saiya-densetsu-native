@@ -3051,6 +3051,15 @@ Flag 17 calls Goku before group 78. At $05:87B8 the lone remaining
 fighter flees on his action. Event command 761 checks remaining HP
 to decide which fighter will be waiting at the ship.
 
+Move 41 is shared by Jeice and Burter. After choosing a target,
+$05:865D checks for both fighters in the active enemy roster. If
+one is missing, the attacker advances the technique cycle, keeps
+the original card and target, and pays for the replacement move.
+The CPU comparison covers 512 cases with the pair together or one
+fighter alongside Ginyu. It checks the selected move, accuracy
+parameter, strength and next cycle position with the acting fighter’s
+move list loaded for the Ki check.
+
 The field test follows all three approaches from the same checkpoint.
 The direct approach leaves Burter alive. Walking out defeats both and
 flying out leaves Jeice alive with these inputs. The outcome depends
@@ -6395,6 +6404,21 @@ It does not reproduce the full escape animation or its timing yet.
 The CPU tests compare 105 profiles across 256 rolls and five battle
 states. They also compare 1,024 interception cases across Goku and
 three forms of Vegeta, including damage and grade on a strike.
+
+### Strength after a miss
+
+At $05:899C a miss sets the strength bonus to one before damage
+is calculated. The missed attack does no HP damage. A follow-up or
+counterattack in the same exchange inherits the bonus, adding two
+points to its basic strength. A new ordinary action replaces the
+bonus at $05:8657. Gravity training bypasses that reset.
+
+The ordinary strike test compares 4,096 exchanges across both sides,
+all eight attack and defense ranks, and all 16 accuracy samples.
+It runs $05:899C and then $05:8BFA with the same fighter records,
+skipping only the counter message on that branch. It checks the
+initial hit score, damage and grade, then the counter decision and
+any resulting damage and grade.
 
 ## Damage and hit resolution
 

@@ -439,6 +439,289 @@ chooseAction:
     inc
     sta $ab
 .assert * = $0588d3, error, "charge selection size changed"
+.scope Strike
+delay = $0726
+message = $14e4
+amount = $14cf
+hold = $14e8
+
+; Some actions calculate the hit before starting the animation.
+    lda effects
+    and #$44
+    cmp #$44
+    beq early
+    lda action
+    cmp #$44
+    beq early
+    cmp #$4b
+    beq early
+    cmp #$52
+    beq early
+    cmp #$5f
+    beq early
+    cmp #$5a
+    beq early
+    bne deferred
+early:
+    jsr .loword(resolve)
+    jsr $9886
+    lda #$10
+    sta $b0
+    jsr $b045
+    stz $1429
+    stz $1469
+    jsr $ca07
+    ldy #$ffff
+    sty delay
+    jsr $b11d
+    inc $ab
+    rtl
+deferred:
+    lda action
+    cmp #$6b
+    bne checkHold
+    jsr $ca07
+    lda #$80
+    sta $1421
+    ldy #$ffff
+    sty delay
+    stz $071b
+    stz $b0
+checkHold:
+    lda hold
+    cmp #2
+    bne :+
+    lda #1
+    sta $1467
+    sta $1487
+    lda action
+    cmp #$20
+    bcs :+
+    lda #$18
+    jsr $c98f
+:   rtl
+waitForAction:
+    lda action
+    cmp #$20
+    bcc closeMessage
+    ldy delay
+    cpy #$ffff
+    beq start
+    cpy #1
+    beq ready
+    rtl
+ready:
+    ldy #$ffff
+    sty delay
+    bra start
+closeMessage:
+    jsl $059488
+start:
+    jsr .loword(resolve)
+    jsr $9886
+    jsr $b045
+    lda action
+    cmp #$20
+    bcc basic
+    cmp #$70
+    bcs basic
+    cmp #$6b
+    bne :+
+    stz $b0
+:   jsr $ca07
+    bra animate
+basic:
+    lda flags
+    and #1
+    sta $b6
+animate:
+    lda #2
+    sta $1541
+    lda #5
+    jsr $e018
+    inc $ab
+    rtl
+
+.assert * = $05899c, error, "attack animation selection"
+resolve:
+    jsl $05b5e3
+    lda result
+    sta score
+    bne :+
+    lda #1
+    sta $14d3
+:   jsl normalDamage
+    jsr $a291
+    jsl $05bdaf
+    rts
+
+; Show the result and prepare inserts for special messages.
+showResult:
+    ldy delay
+    cpy #$ffff
+    bne refresh
+    lda $b6
+    cmp #2
+    bcs refresh
+    ldy #1
+    sty delay
+refresh:
+    ldy #$1400
+    jsl $05ca10
+    ldy #$1440
+    jsl $05ca10
+    jsl $05dfe3
+    jsr $a435
+    jsr $a3c8
+    cpy #$ffff
+    beq advanceResult
+    jsl $0593a9
+    bit $01d6
+    bmi advanceResult
+    lda message
+    cmp #$53
+    beq advanceResult
+    cmp #$4d
+    beq name
+    cmp #$50
+    bne damageNumber
+    lda $14d5
+    sta $1640
+    lda $14d6
+    beq advanceResult
+    lda #4
+    sta $b6
+    bra advanceResult
+name:
+    jsr $b6b2
+    lda $0001,y
+    sta $1642
+    bra advanceResult
+damageNumber:
+    jsr $a27e
+advanceResult:
+    stz $ac
+    inc $ab
+    rtl
+
+; While Goku holds Raditz, split damage across two messages.
+finish:
+    ldy #$1400
+    jsl $05ca10
+    ldy #$1440
+    jsl $05ca10
+    jsl $05dfe3
+    ldy delay
+    cpy #$ffff
+    bne :+
+    ldy #60
+    sty delay
+:   jsl $059488
+    lda hold
+    cmp #2
+    beq :+
+    jmp .loword(next)
+:   ldy message
+    cpy #1
+    bne applyShared
+    ldy #$48
+    jsl $0593a9
+    lsr amount+2
+    ror amount+1
+    ror amount
+    lda amount
+    ora amount+1
+    ora amount+2
+    bne :+
+    ldy #1
+    sty amount
+    stz amount+2
+:   jsr $a27e
+    rtl
+applyShared:
+    cpy #$48
+    bne struggle
+    lda #0
+    jsr $ae95
+    rep #$20
+    .a16
+    lda $0b03,y
+    sec
+    sbc amount
+    bcs :+
+    lda #0
+:   sta $0b03,y
+    sep #$20
+    .a8
+    bne next
+    jsr $a4df
+    lda #$8f
+    sta $1489
+    inc hold
+    ldy #$49
+    jmp $93a9
+struggle:
+    cpy #$4a
+    bne :+
+    ldy #$4b
+    jmp $93a9
+:   cpy #$4b
+    bne release
+    lda $1420
+    beq :+
+    lda #0
+setPose:
+    sta $1420
+    jml $1d8583
+:   lda #3
+    sta $b6
+    ldy #$4c
+    jmp $93a9
+release:
+    cpy #$4c
+    bne next
+    lda $1420
+    bne :+
+    lda #1
+    bra setPose
+:   jmp $9c57
+next:
+    stz $ac
+    inc $ab
+    rtl
+
+; Check each side before allowing a second strike.
+    lda $1401
+    jsr $b572
+    cmp #0
+    bne :+
+    lda $0c36
+    bpl :+
+    lda #$81
+    sta $153b
+:   lda action
+    cmp #$6b
+    beq cleanup
+    cmp #$2c
+    bne checkPair
+    jsr $b6b2
+    jsl $05a9aa
+    ldy #$29
+    jsl $0593a9
+    lda #$14
+    sta $ab
+    rtl
+checkPair:
+    lda $01d6
+    bmi cleanup
+    jsr $b6b2
+    jsl $05abf5
+    beq cleanup
+    jsl $05abf2
+    beq cleanup
+cleanup = $058b3d
+.assert * = $058b36, error, "strike result size changed"
+.endscope
 
 .segment "APE_POWER"
 .org $05a612
@@ -1874,6 +2157,404 @@ groupMove:
     rts
 
 .segment "CONTINUE_GROUP"
+.org $058000
+.scope BattleLoop
+phase = $ab
+subphase = $ac
+resume = $15e8
+debug = $1700
+waitFrame = $008324
+    sep #$20
+    rep #$10
+    lda $2140
+    and #$3f
+    sta $15db
+    stz $2105
+    stz $2131
+    stz $ae
+    stz $2101
+    lda #1
+    sta $af
+    ldx #$613c
+    stx $2107
+    ldx #$7369
+    stx $2109
+    ldx #$5432
+    stx $210b
+    stz $62
+    lda $01bc
+    sta $17d2
+    lda resume
+    cmp #2
+    beq :+
+    jsr $9886
+:   lda #1
+    sta $b1
+    lda #$11
+    sta $b2
+    stz $14fc
+    stz $14fe
+    ldy #0
+    sty $00
+    ldy #$4000
+    sty $02
+    ldy #$5000
+    sty $2116
+    jsl $008887
+    ldx #0
+    stx $55
+    jsl $0086a0
+    stz $1552
+    stz $1558
+    stz $1560
+    stz $1568
+    stz $1570
+    jsr $c468
+    lda resume
+    beq :+
+    jmp .loword(reload)
+:   lda $01d6
+    and #$60
+    cmp #$60
+    beq skipOrders
+    lda $14c1
+    beq commands
+skipOrders:
+    jsr .loword(saveField)
+    jmp .loword(enter)
+commands:
+    lda debug
+    and #$80
+    sta debug
+    bpl plan
+    lda $43
+    bit #$20
+    beq :+
+    inc debug
+:   lda $43
+    bit #$10
+    beq plan
+    lda debug
+    ora #2
+    sta debug
+plan:
+    jsl $03812d
+    jsl $038f5f
+    jsl $0390a6
+    jsl $039105
+    jsr .loword(saveField)
+    jsl $1c802e
+    jsl $0598c8
+    lda #$80
+    sta $1420
+    sta $1460
+    sta $1480
+    sta $14a0
+    ldy #$ffff
+    sty $14dd
+    stz $14df
+    stz effects
+    stz $b0
+    stz subphase
+    stz phase
+    bra enter
+reload:
+    lda $1421
+    ora #$80
+    sta $1421
+    .repeat 3, i
+        lda $1461+i*$20
+        ora #$80
+        sta $1461+i*$20
+    .endrepeat
+    ldy #$1400
+    jsr $c07b
+    ldy #$1440
+    jsr $c07b
+    lda $121b
+    bpl checkAction
+    jsl waitFrame
+    ldx #$1fff
+    lda #0
+:   sta f:$7f0000,x
+    dex
+    bpl :-
+    lda #16
+    sta $1541
+    lda #6
+    jsr $e018
+    ldx $2000
+    stx $0806
+    jsl waitFrame
+    stz $1503
+    stz $1504
+    stz $1505
+    jsr $f9b0
+    stz $1502
+checkAction:
+    lda resume
+    beq :+
+    lda action
+    cmp #$15
+    bcs :+
+    cmp #$12
+    bne enter
+:   stz $b0
+enter:
+    jsr $9391
+    lda #$1d
+    sta $0d66
+    ldx #$3f
+:   stz $0d00,x
+    dex
+    bpl :-
+    jsl $1d805c
+    jsl waitFrame
+    jsl $1d82b3
+    jsl $1d8583
+    jsl waitFrame
+    jsl $1d859b
+    jsl waitFrame
+    jsl $1d83ec
+    jsl $1d83a9
+    jsl $1d8453
+    jsl $1d84e8
+    jsl waitFrame
+    lda $14fc
+    bne :+
+    jsl $059a4a
+    inc $14fe
+:   stz $14fc
+    rep #$20
+    lda $02c0
+    sta $0200
+    sep #$20
+    lda $b0
+    sta $b3
+    stz $212c
+    stz $26
+    lda #4
+    sta $25
+    jsl $1d8004
+    lda #15
+    sta $29
+    jsr .loword(copyScroll)
+    jsl $1c8004
+    lda #1
+    sta $0715
+    jsl waitFrame
+    rtl
+saveField:
+    ldy #0
+:   lda $0140,y
+    sta $17c6,y
+    iny
+    cpy #12
+    bcc :-
+    ldy $33
+    sty $17d3
+    ldy $35
+    sty $17d5
+    rts
+    .byte $ff ; No forced action at $05:8887.
+
+frame:
+    jsl $1c8004
+    ldx #0
+    stx $33
+    stx $35
+    lda debug
+    bpl update
+    lda $48
+    bit #$10
+    beq :+
+    lda debug
+    eor #4
+    sta debug
+:   lda debug
+    and #4
+    beq :+
+    ldx #$0200
+    stx $55
+    rtl
+:   lda $4a
+    bit #$10
+    beq update
+    lda #$80
+    sta $15fa
+    lda $0ea3
+    cmp #38
+    bne :+
+    inc $15fa
+:   lda #19
+    sta phase
+    stz subphase
+update:
+    jsl $0098d5
+    jsl $01cbe0
+    lda phase
+    cmp #3
+    bcs animate
+    jmp .loword(scene)
+animate:
+    jsl $05c2b3
+    ldx #0
+    jsl $1d875f
+    jsl $1d8843
+    ldx #0
+    jsl $059aff
+    ldx #0
+    jsl $05c1ee
+    lda $14e8
+    cmp #2
+    beq third
+secondFighter:
+    lda $01d6
+    bmi checkThird
+    ldx #2
+    jsl $059aff
+    ldx #2
+    jsl $05c1ee
+checkThird:
+    lda $14e8
+    cmp #2
+    beq fourth
+third:
+    ldx #4
+    jsl $059aff
+    ldx #4
+    jsl $05c1ee
+    lda $14e8
+    cmp #2
+    beq secondFighter
+fourth:
+    ldx #6
+    jsl $059aff
+    ldx #6
+    jsl $05c1ee
+    jsl $05c0ed
+    ldy #0
+    jsr $fd9f
+    ldy #16
+    jsr $fd9f
+    ldx #8
+    jsl $1d875f
+    ldx #16
+    jsl $1d875f
+    jsl $05c2e2
+scene:
+    jsl $1d8abd
+    lda phase
+    sta $ad
+    lda $24
+    and #$80
+    ora $0716
+    bne scanline
+    jsr $9a74
+    jsl $1d82b3
+    jsl $108004
+    jsl $058336
+scanline:
+    lda $2137
+    lda $213f
+    lda $213d
+    cmp #180
+    bcc scanline
+    lda $ad
+    cmp #3
+    lda #0
+    bcc :+
+    lda $b0
+:   sta $b3
+    ldx $b1
+    stx $b4
+    jsr .loword(copyScroll)
+    rtl
+copyScroll:
+    ldx $17d7
+    stx $37
+    ldx $17d9
+    stx $39
+    ldx $17db
+    stx $33
+    ldx $17dd
+    stx $35
+    rts
+
+; Phase dispatcher. Both the normal counter and Vegeta's
+; interception return through the same finishing step.
+dispatch:
+    lda debug
+    bpl :+
+    lda $48
+    bit #$20
+    beq :+
+    jmp $9768
+:   lda #0
+    xba
+    lda phase
+    asl
+    tax
+    jmp (.loword(phases),x)
+phases:
+    .addr roundStart,$844e,$872a,$894a,$89b8,$8a25,$8af1
+    .addr followResult,followFinish,counterStart,counterResult,counterFinish
+    .addr retreatFinish,interceptResult,counterFinish
+    .addr specialStrike,specialResult,specialFinish,$8dae
+    .addr $8dc4,$90b3,$90cc,$9115,$9201,$9281,$92a4,$92c9,$92fb,$9315
+roundStart:
+    lda $0ea3
+    ldx #15
+    cmp #21
+    beq check
+    ldx #53
+    cmp #83
+    beq check
+    ldx #56
+    cmp #86
+    beq check
+    ldx #104
+    cmp #110
+    bne clear
+check:
+    txa
+    cmp $17c1
+    beq clear
+    jsl $059701
+clear:
+    stz $153b
+    stz $153c
+    stz $15fa
+    stz effects
+    stz $14e4
+    stz $0143
+    jsr $871d
+    jsr $9370
+    jsr $ac03
+    lda #0
+    jsr $ae95
+    bne done
+    lda $0c36
+    bne :+
+    stz $01ef
+:   lda $0b12,y
+    cmp #$33
+    bne done
+    rep #$20
+    lda $0b07,y
+    sta $01eb
+    sep #$20
+    lda $0b09,y
+    sta $01ed
+    stz $0c36
+    lda #57
+    sta $0b01,y
+done:
+    lda $0c36
+    sta $01ee
+    jsr $b19d
+.assert * = $058403, error, "battle setup and dispatch"
+.endscope
 .org $058403
 roundReactions:
     jsr .loword(checkGohan)
@@ -1950,6 +2631,39 @@ continueGroup:
     bcc @scan
 @special:
 .assert * = $05849f, error, "first strike size changed"
+.scope BorrowedHero
+    lda $14ee
+    beq ordinary
+    ldx $14ef
+    ldy #$80
+    sty $14c5
+swap:
+    lda $0b00,x
+    pha
+    lda $0e00,y
+    sta $0b00,x
+    pla
+    sta $0e00,y
+    inx
+    iny
+    cpy #$a0
+    bcc swap
+    stz $03
+    ldy $14c3
+    lda effects
+    ora #$54
+    sta effects
+    lda $1418
+    ora #8
+    sta $1418
+    jmp $8560
+ordinary:
+    jsl $05b20e
+    lda $04
+    ora $14d8
+    bne beginShot
+.assert * = $0584e5, error, "temporary opponent"
+.endscope
 
 .segment "TAIL_START"
 .org $05850f
@@ -4814,6 +5528,33 @@ vegetaMessage:
     jsl $0593a9
 @done:
 .assert * = $0586de, error, "Vegeta message size changed"
+; Prepare the pair for the introduction.
+    ldy #$1400
+    jsr $b110
+    ldy #$1440
+    jsr $b110
+    lda #15
+    sta $1429
+    sta $1469
+    jsr $b045
+    ldx #$1400
+    jsr $c1c8
+    sta $153b
+    ldx #$1440
+    jsr $c1c8
+    sta $153c
+    stz $ac
+    inc $ab
+    lda $1480
+    cmp #$69
+    php
+    lda #$80
+    plp
+    beq :+
+    sta $1480
+:   sta $14a0
+    rtl
+.assert * = $05871d, error, "pair setup"
 
 .segment "FIND_FIGHTER"
 .org $05ae95
@@ -4880,6 +5621,53 @@ gohanTurn:
     sta $14d3
     stz $14d4
 .assert * = $05865d, error, "Gohan turn size changed"
+; A paired attack needs both Burter and Jeice. Keep the same
+; target when replacing the move and reload the selected strength.
+.scope PairMove
+    jsr $b6b2
+    lda $0012,y
+    beq targets
+    cmp #$29
+    bne technique
+    lda #43
+    jsr $aeb6
+    bne replace
+    lda #46
+    jsr $aeb6
+    beq technique
+replace:
+    ldy $14c5
+    lda $0e18,y
+    pha
+    jsl $038ec8
+    lda $0e18,y
+    and #8
+    sta $00
+    pla
+    ora $00
+    sta $0e18,y
+    lda $0e12,y
+    cmp #$29
+    bne :+
+    lda #0
+    sta $0e12,y
+:   jsl $03911b
+    rep #$20
+    lda $0e12,y
+    sta $1452
+    lda $0e1d,y
+    sta $145d
+    sep #$20
+    lda $1452
+    beq targets
+technique:
+    lda effects
+    ora #$40
+    sta effects
+targets:
+    jsl $05aa12
+.assert * = $0586c0, error, "pair technique fallback"
+.endscope
 
 .segment "CLEAR_EFFECTS"
 .org $05871d
@@ -4889,6 +5677,37 @@ clearEffects:
     stz $1560
     stz $1568
     rts
+.scope PrepareShot
+    lda $ac
+    inc $ac
+    cmp #0
+    bne second
+    ldy $14e4
+    cpy #$42
+    bne :+
+    lda #$fe
+    sta $1420
+:   jsl $1d8583
+    lda $1420
+    cmp #$fe
+    bne :+
+    lda #9
+    sta $1420
+:   rtl
+second:
+    cmp #1
+    bne :+
+    jml $1d859b
+:   cmp #2
+    beq :+
+    jmp $8887
+:   jsl $1d83ec
+    jsl $1d83a9
+    jsl $1d8453
+    jsl $1d84e8
+    jsr $9886
+.assert * = $058772, error, "pair graphics"
+.endscope
 
 .segment "GOHAN_RESUME"
 .org $058dae
@@ -5739,6 +6558,106 @@ check:
     rtl
 @ordinary:
 .assert * = $0587b8, error, "awakening check size changed"
+; A lone survivor in group 78 uses the story exit. Otherwise
+; dispatch the message already chosen before the pair was loaded.
+.scope SpecialMessage
+    lda $0ea3
+    cmp #78
+    bne ordinary
+    lda $0ea0
+    cmp #1
+    bne ordinary
+    stz $14c2
+    ldy #$f0
+    sty $14e4
+    lda #4
+    sta $b6
+    lda #$19
+    jsr $c98f
+    jsr $ca07
+    ldy #$ac
+    sty $17e5
+    lda #$18
+    sta $b0
+    lda #$0c
+    jmp .loword(queue)
+ordinary:
+    ldy $14e4
+    cpy #$ee
+    beq gohan
+    cpy #$ef
+    bne retreat
+gohan:
+    lda #3
+    sta $b6
+    lda #$12
+    bra queue
+retreat:
+    cpy #94
+    bne disabled
+    lda #4
+    sta $b6
+    ldy #0
+    sty $17df
+    stz $b0
+    lda #$16
+    jsr $c98f
+    jsr $ca07
+    lda #$0c
+    bra queue
+disabled:
+    cpy #$55
+    bne struggle
+    lda $14c7
+    ora #8
+    sta $14c7
+    jsr $b11d
+    jsr $ca07
+    lda #$15
+    jsr $c98f
+    lda #$14
+    bra queue
+struggle:
+    cpy #$45
+    bne grab
+    lda $14c7
+    ora #8
+    sta $14c7
+    jsr $b11d
+    jsr $ca07
+    lda #$17
+    jsr $c98f
+    lda #$17
+    sta $ab
+    stz $ac
+    rtl
+grab:
+    cpy #$42
+    bne vegeta
+    lda #$5c
+    jsr $c98f
+    jsr $ca07
+    stz $b0
+    ldy #$1400
+    jsr $c07b
+    lda #$18
+    bra queue
+vegeta:
+    cpy #$ea
+    bne normal
+    lda #3
+    sta $b6
+    lda #$15
+queue:
+    sta $ab
+    stz $ac
+    ldy $14e4
+    jsl $0593a9
+normal:
+    rtl
+
+.assert * = $058887, error, "special message dispatch"
+.endscope
 
 .segment "AWAKEN_TURN"
 .org $0592a4

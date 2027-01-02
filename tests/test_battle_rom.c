@@ -102,6 +102,11 @@ static void run_with_x(unsigned routine, uint16_t x) {
   if(routine == 0x03e70e) limit = 200000;
   for(unsigned i = 0; i < limit; i++) {
     unsigned pc = (cpu.k << 16) | cpu.pc;
+    if(entry == 0x05865d && (pc == 0x0586bb || pc == 0x0586c0)) return;
+    if(entry == 0x058bfa) {
+      if(pc == 0x059c57 || pc == 0x058c21) return;
+      if(pc == 0x058c0b) { cpu.pc += 4; continue; } /* Skip counter message. */
+    }
     if(entry == 0x058cdd && (pc == 0x058d16 || pc == 0x058d2c)) return;
     if(entry == 0x0592a4) {
       unsigned op = read_byte(NULL,pc);
@@ -2644,6 +2649,107 @@ static void test_gravity_strikes(void) {
     else misses++;
   }
   CHECK(misses && hits);
+}
+
+/* Start after target selection. Carry the same combatants through
+ * $05:899C and the counter decision at $05:8BFA without resetting RAM. */
+static void test_ordinary_strikes(void) {
+  BattleRules rules = battle_rules(&check.assets);
+  unsigned counters = 0, misses = 0, hits = 0;
+  for(unsigned n = 0; n < 4096; n++) {
+    memset(ram,0,sizeof ram);
+    bool enemy = n & 1;
+    Encounter b = {.rules=rules,.phase=TAKING_TURNS,.orders.ready=true,
+      .pendingActor={enemy ? ENEMY_TURN : ALLY_TURN,0},.targets.count=1,
+      .enemies.count=1,.orders.allySpent={7},.orders.enemySpent={7}};
+    b.heroes[0] = (Hero){.active=true,.type=F_GOKU,.level=8,.power=500,
+                         .hp=900,.maxHp=900,.rating=2};
+    b.round.allies[0].card = (BattleCard){1+n/2%8,1+n/16%8,n/8%8};
+    b.enemies.slots[0] = (Enemy){.present=true,.type=F_SAIBAMAN,.level=8,.power=600,
+      .hp=900,.maxHp=900,.rating=2,.defense=25,.school=2,.card={1+n/16%8,1+n/2%8,n/32%8}};
+    b.activeMove = (ResolvedMove){0,9,4};
+    ram[0x14c2] = ram[0x14dc] = enemy;
+    ram[0x14df] = 1;
+    ram[0xb7] = 1;
+    for(unsigned i = 0; i < 2; i++) {
+      unsigned at = i ? 0x1440 : 0x1400;
+      BattleCard card = i ? b.enemies.slots[0].card : b.round.allies[0].card;
+      ram[at] = i ? 0x40 : 0xc0;
+      ram[at+1] = i ? F_SAIBAMAN : F_GOKU;
+      ram[at+2] = 8;
+      put24(at+3,900);
+      put24(at+7,i ? 600 : 500);
+      put24(at+10,900);
+      ram[at+14] = 2;
+      ram[at+20] = card.attack;
+      ram[at+21] = card.defense;
+      ram[at+22] = card.suit;
+      ram[at+23] = i ? 25 : rules.catalog->types[F_GOKU].defense;
+      ram[at+27] = i ? 2 : rules.catalog->types[F_GOKU].school;
+      ram[at+29] = 9;
+      ram[at+30] = 4;
+    }
+    TurnInput input = {.action=1,.accuracy=n/128%16,.followUp=31,.counter=n/2048};
+    seed(input.accuracy,0);
+    run(0x05899c);
+    RandomStreams rng = {0};
+    TurnResult turn;
+    CHECK(play_turn(&b,&rng,input,&turn));
+    CHECK(turn.score == ram[0x14cc] && !turn.followedUp);
+    CHECK(turn.damage.damage == ram[0x14cf]+256u*ram[0x14d0]+65536u*ram[0x14d1]);
+    CHECK(turn.damage.grade == ram[0x14cd]);
+    if(turn.score) hits++;
+    else misses++;
+    ram[0x2f] = input.counter;
+    run(0x058bfa);
+    CHECK(turn.countered == !!(ram[0x14c2] & 2));
+    if(!turn.countered) continue;
+    counters++;
+    CHECK(turn.reactionDamage.damage == ram[0x14cf]+256u*ram[0x14d0]+65536u*ram[0x14d1]);
+    CHECK(turn.reactionDamage.grade == ram[0x14cd]);
+  }
+  CHECK(counters && misses && hits);
+}
+
+static void test_pair_move(void) {
+  BattleRules rules = battle_rules(&check.assets);
+  for(unsigned n = 0; n < 512; n++) {
+    memset(ram,0,sizeof ram);
+    unsigned actor = n & 1 ? F_BURTER : F_JEICE;
+    unsigned partner = n & 2 ? F_GINYU98 : actor == F_BURTER ? F_JEICE : F_BURTER;
+    unsigned position = n/4%8, rank = 1+n/32%8, ki = n & 256 ? 100 : 0;
+    Encounter b = {.rules=rules,.phase=TAKING_TURNS,.orders.ready=true,
+      .pendingActor={ENEMY_TURN,2},.targets.count=1,.activeMove={41,16,24},
+      .enemies.count=2,.orders.enemySpent={[2]=7}};
+    b.heroes[0] = (Hero){.active=true,.type=F_GOKU,.hp=900,.maxHp=900,.power=1000};
+    b.enemies.slots[1] = (Enemy){.present=true,.type=partner,.hp=100};
+    b.enemies.slots[2] = (Enemy){.present=true,.type=actor,.hp=100,.ki=ki,
+                                 .power=500,.card={rank,3,5}};
+    b.plans[2] = (EnemyCommand){4,position,false};
+    b.orders.enemies[2].move = b.activeMove;
+    ram[0xe20] = ram[0xe40] = 64;
+    ram[0xe21] = partner;
+    ram[0xe41] = actor;
+    ram[0xe45] = ki;
+    ram[0xe52] = ram[0x1452] = 41;
+    ram[0xe53] = position;
+    ram[0xe54] = rank;
+    ram[0xe56] = 5;
+    ram[0x145d] = 16;
+    ram[0x145e] = 24;
+    ram[0x14c2] = 1;
+    ram[0x14c5] = 64;
+    type = actor;
+    run(0x038752); /* Move list used by the Ki cost scan. */
+    type = 0;
+    run(0x05865d);
+    TurnResult turn;
+    RandomStreams rng = {0};
+    CHECK(play_turn(&b,&rng,(TurnInput){.blockReactions=true},&turn));
+    CHECK(turn.move.id == ram[0x1452] && turn.move.parameter == ram[0x145d]);
+    CHECK(turn.move.strength == ram[0x145e] && b.plans[2].nextPosition == ram[0xe53]);
+    CHECK(b.orders.enemies[2].move.id == ram[0xe52]);
+  }
 }
 
 static void test_hits(void) {
@@ -5842,6 +5948,8 @@ int main(int argc, char **argv) {
   test_fighter_flashes();
   test_animation_selection();
   test_gravity_strikes();
+  test_ordinary_strikes();
+  test_pair_move();
   test_turns();
   test_commands();
   test_techniques();

@@ -2773,7 +2773,7 @@ static void face_second_pair(FieldGame *game) {
     CHECK(game->event.active && game->event.cursor.event == (route ? 49 : 48));
     /* Vary the first command frame to cover all three survivor flags
      * with Vegeta's round-opening decisions enabled. */
-    const unsigned delays[] = {7,6,5};
+    const unsigned delays[] = {6,6,4};
     unsigned wait = delays[route];
     bool fought = false, flanked = false, arrival = false;
     for(unsigned i = 0; i < 1200 && game->event.active; i++) {
@@ -2846,6 +2846,9 @@ static void face_ginyu(FieldGame *game) {
           CHECK(fight->group == 77);
           CHECK(fight->enemies.slots[1].type == F_RECOOME && fight->enemies.slots[2].type == F_GULDO);
           CHECK(fight->heroes[6].active == early);
+          /* Delay auto by one frame to keep Chiaotzu alive for the
+           * Jeice and Burter routes when Goku arrives late. */
+          if(!early) CHECK(step_field_game(game,(FieldControls){.direction=FACE_NONE}));
           fought = true;
         }
         CHECK(fight->phase != DEFEAT);
@@ -3103,6 +3106,8 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
               static FieldGame trial;
               for(unsigned low = 0; low < 2; low++) {
                 trial = *game;
+                /* Guarantee a Ki card independently of the previous waves. */
+                trial.battle.encounter.hand.cards[2].suit = 5;
                 if(low) trial.battle.encounter.heroes[0].ki = 9;
                 for(unsigned i = 0; i < 20; i++) {
                   bool choosing = trial.battle.encounter.phase == ENTER_COMMANDS;
