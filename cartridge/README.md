@@ -563,7 +563,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:A915–A95D | 022915–02295D | 73 | prologue.s, scene transition and sound port handshake |
 | $04:A95E–AA07 | 02295E–022A07 | 170 | launch.s, land the Namekian ship and resume the second page |
 | $04:AA08–AA31 | 022A08–022A31 | 42 | launch.s, prepare the approach to Namek |
+| $04:AA32–AB7E | 022A32–022B7E | 333 | saiyan_arrival.s, set up the descent, rocky field and flying sprites |
+| $04:AB7F–AD47 | 022B7F–022D47 | 457 | saiyan_arrival.s, pod impact, emergence, dialogue 68 and zoom transition |
+| $04:AD48–AEA0 | 022D48–022EA0 | 345 | saiyan_arrival.s, flight formation and narration 122 |
+| $04:AEA1–AF15 | 022EA1–022F15 | 117 | saiyan_arrival.s, project the fighters, trim the horizon and load both cameras |
 | $04:AF16–AF35 | 022F16–022F35 | 32 | Initial camera settings for Nappa and Vegeta |
+| $04:AF36–AF8B | 022F36–022F8B | 86 | saiyan_arrival.s, compute both flight matrices |
+| $04:AF8C–B04B | 022F8C–02304B | 192 | saiyan_arrival.s, rotate, zoom and move the split between the two views |
+| $04:B04C–B095 | 02304C–023095 | 74 | saiyan_arrival.s, write scroll, matrix and pivot values for each view |
 | $04:B096–B09D | 023096–02309D | 8 | Rocky field colors for the Saiyan landing |
 | $04:B09E–B29A | 02309E–02329A | 509 | launch.s, Vegeta’s retreat, pod flight and King Kai’s response |
 | $04:B906–BA1B | 023906–023A1B | 278 | launch.s, load ship and scenery tiles and prepare Namek colors |

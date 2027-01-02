@@ -2774,7 +2774,12 @@ cast, scenery positions and four replacement ground colors.
 The close-up splits the screen between two views of the same flight
 plane. As the fighters approach, the boundary moves up until Vegeta
 fills the frame. The cartridge and player use the same initial
-camera settings for both views.
+camera settings for both views. In `advance_approach`, Nappa’s scale
+decreases by eight per frame and Vegeta’s by seven. When Nappa’s
+scale reaches 160, the upper view snaps to 48 scanlines. One frame
+after it reaches 96, only the first scanline remains. Vegeta keeps
+moving until his scale drops below 48. The corresponding cartridge
+routine starts at $04:AF8C in `cartridge/saiyan_arrival.s`.
 
 During narration 122 the ground moves twice as fast as the sky.
 The fighters enter at four pixels per frame, drift apart and back

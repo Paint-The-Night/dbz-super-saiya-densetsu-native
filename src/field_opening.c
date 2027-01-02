@@ -559,6 +559,31 @@ static void fly_in(FieldScreen screen, Flyer id, FlightPose pose) {
                 cx-art->left,cy-art->top,art->width,art->height,art->pixels,style->colors+1);
 }
 
+typedef struct {
+  ApproachCamera nappa, vegeta;
+  int split;
+} SaiyanApproach;
+
+/* $04:AF8C. The upper view shrinks a line at a time, then snaps to
+ * 48 lines for the last part of Nappa's zoom. The final step leaves
+ * one scanline above Vegeta. Both views hold still through the fade. */
+static bool advance_approach(SaiyanApproach *view, unsigned tick) {
+  ApproachCamera *upper = &view->nappa, *lower = &view->vegeta;
+  if(lower->scale < 48) return false;
+  if(tick%4 == 1 && upper->angle < 16) upper->angle++;
+  if(upper->scale > 96) {
+    upper->scale -= 8;
+    if(upper->scale == 160) view->split = 48;
+    else if(upper->scale < 512 && view->split > 1) view->split--;
+  } else view->split = 1;
+
+  lower->scale -= 7;
+  if(lower->scale < 512 && tick%2 == 0) lower->angle--;
+  if(lower->centerX < 128) lower->centerX++;
+  lower->centerY++;
+  return true;
+}
+
 /* The Saiyans share one flight plane. Its top half rotates toward Nappa
  * while the lower half follows Vegeta. The split moves upward as they
  * approach, until Vegeta fills the screen. */
@@ -567,26 +592,23 @@ void paint_saiyan_approach(FieldScreen screen, unsigned tick) {
     0x5eb1,0x566f,0x5e71,0x5e71,0x5e71,0x5e71,0x66b3,0x6ef5,
     0x7737,0x7f79,0x7737,0x6ef5,0x66b3,0x5e71,0x562f,0x4ded,0x45ab,0x3d69,0x45ab,0x4dad,0x55af
   };
-  unsigned age = tick > 131 ? 131 : tick;
+  SaiyanApproach view = {saiyanCameras[0],saiyanCameras[1],128};
+  /* The background pulse freezes one tick after the last zoom step. */
+  unsigned age = 0;
+  while(age <= tick && advance_approach(&view,age)) age++;
+  if(age > tick) age = tick;
   unsigned pulse = (age+15)%16;
   uint16_t color = age < 21 ? opening[age] : 0x3ca9+0x842*(pulse > 8 ? 16-pulse : pulse);
   for(unsigned y = 1; y < FIELD_HEIGHT; y++)
     for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x],color);
-  if(tick && tick < 132) speed_lines(screen,tick+5,0);
-  int split = age < 64 ? 128 : age < 107 ? 191-age : age < 116 ? 155-age : 1;
+  if(tick && tick == age) speed_lines(screen,tick+5,0);
+  int split = view.split;
   for(unsigned i = 0; i < 2; i++) {
     const FlightStyle *style = &flightStyles[i ? FLY_VEGETA : FLY_NAPPA];
     const FlightDrawing *art = &flightDrawings[style->drawing];
-    int t = age > 130 ? 130 : (int)age;
-    if(!i && t > 115) t = 115;
-    ApproachCamera camera = saiyanCameras[i];
-    int scale = camera.scale-(i ? 7 : 8)*(t+1);
-    int angle = camera.angle;
-    if(i) angle -= t < 64 ? 0 : (t-62)/2;
-    else angle += t < 64 ? (t+3)/4 : 16;
-    FlightMatrix cameraPlane = flight_matrix(angle,scale,scale);
-    int x = camera.centerX+(i ? (t < 31 ? t+1 : 32) : 0);
-    int y = camera.centerY+(i ? t+1 : 0);
+    ApproachCamera camera = i ? view.vegeta : view.nappa;
+    FlightMatrix cameraPlane = flight_matrix(camera.angle,camera.scale,camera.scale);
+    int x = camera.centerX, y = camera.centerY;
     int first = i && split > 0 ? split+1 : 1;
     int last = i ? FIELD_HEIGHT-1 : split;
     for(int line = first; line <= last; line++)
