@@ -2821,9 +2821,9 @@ Script 78 resumes after the walk and removes one Tail card if present.
 The pod rises slowly, pauses and accelerates before the cut to King Kai.
 The display clock pauses for nine frames before narration 124. Its
 phase carries through the five messages into the island scene.
-The test `vegeta_retreat_equivalence` compares 7,739 frames across three
-input schedules. One run continues for 3,924 frames from Vegeta’s call
-through the landing fade on Namek. The two runs with a Tail start the
+The test `vegeta_retreat_equivalence` compares 8,432 frames across three
+input schedules. One run continues for 4,617 frames from Vegeta’s call
+through the return to the field on Namek. The two runs with a Tail start the
 walk on opposite frames and continue through narration 124.
 
 The Namekian ship takes off from the island in scene 9. After the
@@ -2837,17 +2837,27 @@ sky movement and star layers with Goku’s later trip. The Namekian ship
 has its own 42-piece hull, six-piece shadow and separate anchors for
 launch and landing.
 
-The test `first_voyage_equivalence` compares 1,892 frames with one
-input schedule and 2,097 with another. Both start at the island and
-end after the landing fade. The second schedule shifts the launch time
-and speeds up narration 125.
+The test `first_voyage_equivalence` compares 2,650 frames with one
+input schedule and 3,060 with another. Both start at the island and
+continue through event 18. The first walks 16 pixels east after control
+returns. The second shifts the launch time and speeds up the narration
+and the first conversation on Namek.
+
+The map load resets the animation counter ($4F). The encounter counter
+($51) carries over from the flight. Both pause during portrait transfers.
+The C player keeps the difference between the counters and resumes
+encounter checks when control returns. The tests check inventory on
+each frame, then compare party size, encounter pressure, countdown and
+counter phase. The field image follows its input by two frames.
 
 The game restores the departing survivors on map 9 and runs event 18. Two Rev 1 runs changed the marching order before
 scene 7. With paths 1, 2, 3, 5, 4, 6 the membership byte was $3E and
 the game played scripts 184 and 187. Putting path 6 third and path 3
 last gave $76 and scripts 185 and 303. Both parties had six heroes.
 Only the first five slots contribute to dialogue selection. After
-two diagonal passes, script 94 supplies a missing Dragon Radar.
+two diagonal passes, script 94 supplies a missing Dragon Radar. The
+card enters the inventory nine frames after the player dismisses the
+message, while the empty window is still visible.
 The CPU test runs $03:EC63 with 512 party layouts, each with and
 without the Radar. It checks the restored heroes, marching order,
 count, dialogue flags, facing and event request. The cartridge target

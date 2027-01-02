@@ -821,7 +821,12 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
+  if(scene == 7 || scene == 9) {
+    CHECK(swap_story_roster(&game.event.roster,&game.battle.party,&game.event.partyCount,
+                            NULL,(WorldPoint){0},(WorldPoint){0}));
+  }
   bool pressed = false;
+  unsigned walk = scene == 9 && firstPress == 1850 ? 4440 : 0;
   for(unsigned frame = 0; frame <= end; frame++) {
     if(frame == 1200) {
       snes->ram[0x121f] = scene;
@@ -838,6 +843,7 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     }
     unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) :
                        advance ? 1u<<PAD_A : 0;
+    if(walk && frame >= walk && frame < walk+16) buttons = 1u<<PAD_RIGHT;
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
     int16_t samples[1068];
@@ -850,6 +856,7 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       CHECK(game.talk.cursor.script == (scene == 10 ? 99 : 159));
     } else if(frame == start && scene == 7) {
       game.event.active = game.chapter.active = true;
+      game.tick = snes->ram[0x51];
       game.chapter.index = 11;
       game.chapter.directScene = 7;
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
@@ -857,6 +864,7 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     } else if(frame == start && scene == 9) {
       /* The preceding narration leaves the display clock at $DA. */
       game.chapter.playback.motion = 218;
+      game.chapter.encounterOffset = snes->ram[0x51]-219;
       game.event.active = game.chapter.active = game.chapter.narrating = true;
       game.chapter.index = 12;
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
@@ -878,8 +886,11 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       game.event.active = true;
       game.event.cursor.event = 62;
       CHECK(start_frieza_transformation(&game));
-    } else CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=pressed}));
-    if(scene == 7) {
+    } else {
+      Facing direction = walk && frame >= walk+2 && frame < walk+18 ? FACE_RIGHT : FACE_NONE;
+      CHECK(step_field_game(&game,(FieldControls){.direction=direction,.interact=pressed}));
+    }
+    if(scene == 7 || scene == 9) {
       CHECK(game.inventory.count == snes->ram[0x1b2]);
       for(unsigned i = 0; i < game.inventory.count; i++)
         CHECK(game.inventory.cards[i].type == snes->ram[0x100+2*i]);
@@ -889,6 +900,17 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     compare_screen(snes,screen,frame);
   }
   CHECK(game.talk.visible == (scene == 10));
+  if(scene == 9 || (scene == 7 && firstPress == 1300)) {
+    CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
+    CHECK(game.objects.map == 9 && game.event.pass.passes == 2);
+    CHECK(game.field.player.facing == FACE_RIGHT);
+    CHECK(game.field.player.position.x == (walk ? 400 : 384));
+    CHECK(game.event.partyCount == snes->ram[0x1bb]);
+    CHECK((uint8_t)(game.tick+2) == snes->ram[0x51]);
+    CHECK(game.field.clock.countdown == snes->ram[0xaa]);
+    CHECK(game.field.clock.pressure == snes->ram[0xd8a]);
+    CHECK(find_support_card(&game.inventory,CARD_DRAGON_RADAR) < game.inventory.count);
+  }
   if(scene == 26) CHECK(game.chapter.playback.growthStep == FORM_FINAL);
   snes_free(snes);
 }
@@ -1716,7 +1738,7 @@ int main(int argc, char **argv) {
   }
   if(argc == 3 && !strcmp(argv[2],"--retreat")) {
     /* No Tail, then two Tail runs starting the walk on opposite frames. */
-    compare_pose_scene(rom,size,7,1300,1304,5227);
+    compare_pose_scene(rom,size,7,1300,1304,5920);
     compare_pose_scene(rom,size,7,1350,1304,3210);
     compare_pose_scene(rom,size,7,1351,1304,3211);
     free(rom);
@@ -1725,8 +1747,8 @@ int main(int argc, char **argv) {
   if(argc == 3 && !strcmp(argv[2],"--voyage")) {
     /* From the island countdown through narration 125 and the landing.
      * The two schedules accelerate different pages of the journey. */
-    compare_pose_scene(rom,size,9,1850,1841,3732);
-    compare_pose_scene(rom,size,9,1930,1841,3937);
+    compare_pose_scene(rom,size,9,1850,1841,4490);
+    compare_pose_scene(rom,size,9,1930,1841,4900);
     free(rom);
     return 0;
   }

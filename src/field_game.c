@@ -302,10 +302,11 @@ static void chapter_prompt(ChapterPlayback *play, unsigned duration, bool portra
 
 static bool layout_page(FieldGame *game) {
   ConversationView *talk = &game->talk;
-  bool warning = invasion_warning(game);
+  bool warning = invasion_warning(game) || landing_dialogue(game);
+  bool radar = namek_arrival(game) && talk->cursor.script == 94;
   bool reunion = goku_reunion(game);
   bool transform = game->event.intro.active && talk->cursor.script == 154;
-  if(transform || reunion || warning || (game->chapter.active && timed_chapter(talk->cursor.script))) {
+  if(radar || transform || reunion || warning || (game->chapter.active && timed_chapter(talk->cursor.script))) {
     ChapterPlayback *play = &game->chapter.playback;
     play->fast = UINT32_MAX;
     play->offset = talk->offset;
@@ -324,7 +325,7 @@ static bool layout_page(FieldGame *game) {
     if(reunion || transform || force || talk->cursor.script == 160 || talk->cursor.script == 126) phase = 2;
     if((talk->cursor.script >= 77 && talk->cursor.script <= 79) || talk->cursor.script == 89 ||
        talk->cursor.script == 140 || voyage_narration(talk->cursor.script)) phase = 2;
-    if(talk->cursor.script == 159) phase = 1;
+    if(radar || talk->cursor.script == 159) phase = 1;
     bool transfer = reunion && talk->cursor.script != 143;
     chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,phase);
   }
@@ -418,6 +419,11 @@ static bool land_on_namek(FieldGame *game) {
   reset_chapter_flags(game->flags);
   set_landing_flags(game->flags, party->heroes, &game->inventory);
   game->chapter.active = false;
+  /* The map load resets the animation clock but leaves the encounter
+   * counter running. Only the visible frames increment either clock. */
+  game->chapter.encounterOffset += game->chapter.playback.motion;
+  game->chapter.playback = (ChapterPlayback){.motion=MAP_RETURN_FRAMES-MAP_RELOAD_FRAMES};
+  game->returnFrame = MAP_RELOAD_FRAMES;
   game->training.sessionsLeft = training_sessions[9];
   start.facing = FACE_UP;
   return (!count || load_portrait(&battle->portraits[0], party->heroes[0].type)) &&
@@ -616,6 +622,7 @@ static bool advance_chapter(FieldGame *game) {
       game->tick = 0;
       game->chapter.playback = (ChapterPlayback){.motion=game->chapter.playback.motion,.printStart=11};
     } else if(script == 77) {
+      game->chapter.encounterOffset = game->tick-175;
       game->tick = 0;
       game->chapter.playback = (ChapterPlayback){.motion=175,.printStart=107};
       if(!load_field_map(&game->terrain,5) || !load_outdoor_art(&game->background,5)) return false;
@@ -1553,6 +1560,12 @@ static bool step_field_event(FieldGame *game) {
         play->pageAge = 0;
         play->printStart = cue.value == 143 ? 12 : cue.value == 144 ? 23 : 28;
       }
+      if(namek_arrival(game)) {
+        ChapterPlayback *play = &game->chapter.playback;
+        unsigned first = cue.value == 94 ? RADAR_TEXT :
+                         event->pass.done ? NAMEK_AFTER_PASS : NAMEK_FIRST_LINE;
+        *play = (ChapterPlayback){.motion=play->motion,.printStart=first,.fast=UINT32_MAX};
+      }
       if(event->cursor.event == 78 && cue.value == 344) {
         /* The water and prompt clocks started with the field fade. */
         game->chapter.playback = (ChapterPlayback){.motion=MAP_RETURN_FRAMES-MAP_RELOAD_FRAMES+1,
@@ -1608,12 +1621,16 @@ static bool step_field_event(FieldGame *game) {
                            NULL, &battle->encounter.enemies, &battle->rules.catalog, 0);
     case STORY_CHANGE_EVENT: case STORY_CLEAR_WINDOW: return true;
     case STORY_END:
-      if(invasion_event(game)) {
+      if(invasion_event(game) || namek_arrival(game)) {
         /* Resume the water phase from the fade or the last dialogue upload. */
         unsigned phase = event->cursor.event == 10 ? MAP_RETURN_FRAMES-MAP_RELOAD_FRAMES
                                                    : game->chapter.playback.motion-1;
+        if(namek_arrival(game)) {
+          /* Movement is presented two frames after its input sample. */
+          game->tick = (uint8_t)(game->chapter.encounterOffset+phase);
+        }
         game->mapCycle = 1+phase%32;
-        animate_map_water(&game->background,5,game->mapCycle-1);
+        animate_map_water(&game->background,game->objects.map,game->mapCycle-1);
         fill_terrain_window(&game->mapWindow,&game->terrain.map,game->field.camera.position);
       }
       event->active = false;
@@ -2770,7 +2787,7 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
   if(age%8 == 0) animate_map_water(&game->background,game->objects.map,age);
   /* The invasion is still displaying the chapter reveal. Keep the
    * chapter clock separate from the ordinary field wait loop. */
-  if(!invasion_event(game)) {
+  if(!invasion_event(game) && !namek_arrival(game)) {
     advance_wait(&game->battle.rng);
     game->tick++;
   }
@@ -3754,9 +3771,42 @@ static bool step_summoning(FieldGame *game, bool confirm) {
   return true;
 }
 
+/* A speeds up the remaining glyphs without advancing the water clock.
+ * The portrait update runs before the clock tick, the Radar update after. */
+static void speed_up_arrival(FieldGame *game, unsigned phase) {
+  ChapterPlayback *play = &game->chapter.playback;
+  if(play->fast != UINT32_MAX) return;
+  play->fast = play->pageAge+1-play->printStart;
+  TextMessage message = game->talk.message;
+  message.source.data += play->offset;
+  message.source.size -= play->offset;
+  TextPage page = {0};
+  unsigned duration = print_text_speed(&page,message,game->talk.inserts,UINT32_MAX,
+                                       play->fast,game->messageSpeed);
+  chapter_prompt(play,duration,false,phase);
+}
+
+/* The last glyph can be acknowledged before the blinking arrow appears.
+ * The inventory action runs nine frames into the window close. */
+static bool step_radar_award(FieldGame *game, bool confirm) {
+  ChapterPlayback *play = &game->chapter.playback;
+  if(!game->talk.visible) return play->pageAge != RADAR_AWARD || show_page(game);
+  if(!confirm || play->pageAge < RADAR_TEXT) return true;
+  if(play->pageAge <= RADAR_TEXT+play->duration) {
+    speed_up_arrival(game,1);
+    return true;
+  }
+  play->previous = game->talk.page;
+  play->clearEarly = play->pageAge < play->ready;
+  play->pageAge = 0;
+  game->talk.visible = false;
+  game->soundCue = CUE_CONFIRM;
+  return true;
+}
+
 /* Portrait transfers hold the scene clock for one frame. A new
  * message also clears the old text before drawing its first glyph. */
-static bool step_invasion_dialogue(FieldGame *game, bool confirm) {
+static bool step_story_dialogue(FieldGame *game, bool confirm) {
   bool reunion = goku_reunion(game);
   ChapterPlayback *play = &game->chapter.playback;
   ConversationView *talk = &game->talk;
@@ -3766,6 +3816,7 @@ static bool step_invasion_dialogue(FieldGame *game, bool confirm) {
     unsigned script = talk->cursor.script;
     unsigned delay = 0;
     if(script == 344) delay = WARNING_CLOSE;
+    if(landing_dialogue(game)) delay = NAMEK_CLOSE;
     if(script == 142) delay = RETURN_SETUP-1;
     if(script == 145) delay = 10;
     hold = ++play->pageAge <= delay;
@@ -3777,12 +3828,14 @@ static bool step_invasion_dialogue(FieldGame *game, bool confirm) {
     play->pageAge = 0;
     play->motion++;
     hold = false;
-  } else if(confirm && play->pageAge >= play->printStart) {
+  } else if(confirm && !landing_dialogue(game) && play->pageAge >= play->printStart) {
     play->motion += play->ready-play->pageAge;
     play->pageAge = play->ready;
   } else {
     play->pageAge++;
-    unsigned transfer = play->printStart == WARNING_PAGE ? 2 : 3;
+    if(landing_dialogue(game) && confirm && play->pageAge >= play->printStart)
+      speed_up_arrival(game,0);
+    unsigned transfer = play->printStart == WARNING_PAGE || landing_dialogue(game) ? 2 : 3;
     if(talk->cursor.script == 143 || play->pageAge+transfer != play->printStart) play->motion++;
   }
   if(!reunion) animate_map_water(&game->background,game->objects.map,play->motion-1);
@@ -4286,7 +4339,20 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     game->event.intro.active = false;
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
-  if((invasion_warning(game) || goku_reunion(game)) && step_invasion_dialogue(game,controls.interact)) return true;
+  if(namek_arrival(game)) {
+    ChapterPlayback *play = &game->chapter.playback;
+    if(landing_dialogue(game) && (game->talk.visible || play->pageAge < NAMEK_CLOSE)) {
+      if(step_story_dialogue(game,controls.interact)) return true;
+    } else {
+      animate_map_water(&game->background,9,play->motion++);
+      if(game->talk.cursor.script == 94) {
+        play->pageAge++;
+        if(game->talk.visible || play->pageAge < RADAR_RESUME)
+          return step_radar_award(game,controls.interact);
+      }
+    }
+  }
+  if((invasion_warning(game) || goku_reunion(game)) && step_story_dialogue(game,controls.interact)) return true;
   if(game->chapter.active && (game->talk.cursor.script == 99 || game->talk.cursor.script == 100)) {
     ChapterPlayback *play = &game->chapter.playback;
     /* Two updates load the first portrait without moving the pod. */

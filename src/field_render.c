@@ -942,7 +942,7 @@ static bool paint_pods(const FieldGame *game, FieldScreen screen) {
 static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   const ChapterPlayback *play = &game->chapter.playback;
   unsigned age = play->pageAge, motion = play->motion;
-  bool warning = invasion_warning(game);
+  bool warning = invasion_warning(game) || landing_dialogue(game);
   unsigned script = game->talk.cursor.script;
   bool retreat = script >= 77 && script <= 79;
   bool namek = game->talk.cursor.script == 160;
@@ -950,6 +950,8 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   bool pods = warning || arrival || game->talk.cursor.script == 87;
   bool leaving = !game->talk.visible;
   unsigned layout = pods ? 0 : 1;
+  if(landing_dialogue(game) && ((leaving && age >= (game->event.pass.done ? NAMEK_CLOSE : WARNING_CLOSE)) ||
+                               (play->printStart >= NAMEK_AFTER_PASS && age+10 < play->printStart))) return true;
   if(warning && ((leaving && game->talk.cursor.script == 344 && age >= WARNING_CLOSE) ||
                  (play->printStart == WARNING_OPENING && age < WARNING_WINDOW))) return true;
   if(namek && (game->tick < NAMEK_WINDOW || (leaving && age >= 10))) return true;
@@ -967,6 +969,7 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   bool upload = false, arrow = false;
   bool between = (warning && first < WARNING_OPENING) || (arrival && first < (namek ? NAMEK_OPENING : ARRIVAL_OPENING)) ||
                  first == POD_NEXT_PAGE || first == POD_NEW_MESSAGE || first == SNAKE_NEW_MESSAGE;
+  if(landing_dialogue(game)) between = first < NAMEK_AFTER_PASS;
   if(retreat) between = play->clearEarly || first == 4;
   if(leaving || (between && age < first) ||
      (script == 78 && play->flightStart && view.cursor.position == 2)) {
@@ -976,7 +979,7 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
       *page = (TextPage){.portrait=pods};
       if(!(arrival && !namek && !retreat && leaving && age == 8) && !draw_menu_layout(page,layout,0)) return false;
       if(leaving && (((namek || retreat) && age == 9) ||
-                     (warning && view.cursor.script == 344 && age+1 == WARNING_CLOSE))) {
+                     (warning && (view.cursor.script == 344 || landing_dialogue(game)) && age+1 >= WARNING_CLOSE))) {
         page->portrait = false;
         for(unsigned row = 20; row < 24; row++)
           memset(&page->tiles[row][4],0,4*sizeof page->tiles[row][0]);
@@ -996,7 +999,7 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
       unsigned tick = age-first;
       upload = tick < play->duration;
       arrow = age >= play->ready;
-      if(!arrow && (view.cursor.script == 118 || ((namek || script == 78) && play->fast != UINT32_MAX)) &&
+      if(!arrow && (view.cursor.script == 118 || ((namek || script == 78 || landing_dialogue(game)) && play->fast != UINT32_MAX)) &&
          play->duration >= 2 && tick+1 >= play->duration)
         tick = play->duration-2;
       if(!print_text_speed(page,view.message,view.inserts,tick,play->fast,game->messageSpeed)) return false;
@@ -3093,6 +3096,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   unsigned animationTick = game->tick + (entering ? arrival->tick : 0);
   /* Kai changes stance halfway through the field fade. */
   if(lesson) animationTick = lesson-1+WALKER_PERIOD+WALKER_PERIOD/2;
+  if(namek_arrival(game)) animationTick = game->returnFrame ? age : game->chapter.playback.motion-1;
   if(game->aid.active) animationTick = game->aid.clock;
   unsigned artTick = field_art_frame(game)+(entering ? arrival->tick : 0);
   if(!changing && p->flying) {
@@ -3168,7 +3172,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     objects = &previous;
   }
   if(!draw_field_objects(&frame,&game->actors,objects,view,animationTick)) return false;
-  if(cruising || onPlanet || invasion_event(game) ||
+  if(cruising || onPlanet || invasion_event(game) || namek_arrival(game) ||
      game->building == 7 || game->building == 8 ||
      game->returnFromSave || game->returnFromTraining || game->mapCycle) {
     /* Object Y denotes the line before the first row of sprite pixels. */
@@ -3177,7 +3181,25 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   }
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
   dim_screen(screen,brightness);
-  if(invasion_warning(game)) return paint_chapter_dialogue(game,screen);
+  if(invasion_warning(game) || landing_dialogue(game)) return paint_chapter_dialogue(game,screen);
+  if(namek_arrival(game) && game->talk.cursor.script == 94) {
+    const ChapterPlayback *play = &game->chapter.playback;
+    ConversationView view = game->talk;
+    if(view.visible ? play->pageAge < RADAR_WINDOW : play->pageAge >= RADAR_CLOSE) return true;
+    view.page = (TextPage){0};
+    if(!draw_menu_layout(&view.page,1,0)) return false;
+    if(!view.visible && !play->pageAge) view.page = play->previous;
+    if(view.visible && play->pageAge >= play->printStart &&
+       !print_text_speed(&view.page,view.message,view.inserts,play->pageAge-play->printStart,
+                         play->fast,game->messageSpeed)) return false;
+    if((view.visible && play->pageAge >= play->ready) || (!view.visible && !play->pageAge && !play->clearEarly)) {
+      if(view.page.promptRow >= TEXT_ROWS || view.page.promptColumn >= TEXT_COLUMNS) return false;
+      view.page.tiles[view.page.promptRow][view.page.promptColumn] =
+        0x292a-(((play->motion-9)/CHAPTER_BLINK_PERIOD)&1);
+    }
+    paint_page(game,screen,&view);
+    return true;
+  }
   if(lesson) return true;
   if(game->bag.mode == BAG_RADAR) {
     unsigned zoom = game->bag.zoom;

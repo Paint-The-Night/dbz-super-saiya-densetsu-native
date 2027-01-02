@@ -235,6 +235,8 @@ enum {
   FLIGHT_WINDOW = 33, FLIGHT_OPENING = 41, FLIGHT_DEPART = 10, FLIGHT_FADE = 98, FLIGHT_FIELD = 217,
   RETURN_BLACK = 21, RETURN_ZOOM = 37, RETURN_SKY = 242, RETURN_SETUP = 274,
   RETURN_SHADOW = 62, RETURN_STANCE = 63, RETURN_MAP_BLACK = 154,
+  NAMEK_FIRST_LINE = 19, NAMEK_AFTER_PASS = 13, NAMEK_CLOSE = 13,
+  RADAR_WINDOW = 5, RADAR_TEXT = 13, RADAR_AWARD = 9, RADAR_CLOSE = 12, RADAR_RESUME = 15,
   WARNING_WINDOW = 6, WARNING_OPENING = 16, WARNING_PAGE = 4, WARNING_MESSAGE = 12, WARNING_CLOSE = 11,
   POD_WINDOW = 170, POD_OPENING = 180, POD_NEXT_PAGE = 5, POD_NEW_MESSAGE = 13,
   CHAPTER_BLINK_PHASE = 3, CHAPTER_BLINK_PERIOD = 8, POD_EXIT_FRAMES = 149,
@@ -370,6 +372,8 @@ typedef struct {
   Facing returnHeld;
   struct {
     bool active, narrating;
+    /* Field encounter counter minus the scene clock, modulo 256. */
+    uint8_t encounterOffset;
     ChapterPlayback playback;
     unsigned index, line, directScene;
     Portrait kami, popo;
@@ -396,6 +400,16 @@ static inline bool inventory_blink(const FieldGame *game) {
 static inline bool invasion_event(const FieldGame *game) {
   unsigned event = game->event.cursor.event;
   return game->event.active && game->objects.map == 5 && (event == 78 || event == 10);
+}
+
+static inline bool namek_arrival(const FieldGame *game) {
+  return game->event.active && !game->chapter.active && game->objects.map == 9 &&
+         game->event.cursor.event == 18;
+}
+
+static inline bool landing_dialogue(const FieldGame *game) {
+  unsigned script = game->talk.cursor.script;
+  return namek_arrival(game) && ((script >= 182 && script <= 187) || script == 302 || script == 303);
 }
 
 static inline bool invasion_warning(const FieldGame *game) {
