@@ -161,6 +161,9 @@ typedef struct {
 /* The hero and opponent keep their starting sides even on an enemy turn. */
 bool place_battle_fighter(FighterStart *out, const MeleeScene *scene, bool enemy,
                           unsigned action, unsigned substitute, bool gravity);
+enum { FIRST_ADJUSTED_POSE = 6, ADJUSTED_POSES = 12, ALIGNMENT_SHEETS = 32 };
+extern const uint8_t poseDirections[ADJUSTED_POSES], poseDistances[ALIGNMENT_SHEETS];
+PoseOffset battle_pose_offset(unsigned sheet, unsigned pose, bool mirrored);
 FighterSprite battle_sprite(unsigned fighter, unsigned action, unsigned pose);
 
 /* MELEE_MOVES means the outcome has no reconstructed animation yet. */

@@ -749,6 +749,29 @@ bool tick_fighter_flash(Palette *current, const Palette *original, PoseLight lig
   return true;
 }
 
+/* $05:9B91. Vertical motion wins over the horizontal direction
+ * encoded in the same pose. The sheet number uses its low five bits. */
+const uint8_t poseDirections[ADJUSTED_POSES] = {6,10,5,0,9,0,2,10,0,8,0,9};
+const uint8_t poseDistances[ALIGNMENT_SHEETS] = {
+  2,2,2,3,3,3,2,2,3,1,2,2,2,2,2,2,
+  2,2,3,1,1,2,1,3,3,1,1,2,0,0,0,0
+};
+
+PoseOffset battle_pose_offset(unsigned sheet, unsigned pose, bool mirrored) {
+  if(pose < FIRST_ADJUSTED_POSE || pose >= FIRST_ADJUSTED_POSE+ADJUSTED_POSES)
+    return (PoseOffset){0,0};
+  unsigned direction = poseDirections[pose-FIRST_ADJUSTED_POSE];
+  int distance = poseDistances[sheet%ALIGNMENT_SHEETS];
+  if(direction & 4) return (PoseOffset){0,-distance};
+  if(direction & 8) return (PoseOffset){0,distance};
+  int dx = direction & 1 ? -distance : direction & 2 ? distance : 0;
+  return (PoseOffset){mirrored ? -dx : dx,0};
+}
+
+static int pose_lift(unsigned fighter, unsigned pose) {
+  return battle_pose_offset(battle_sprite(fighter,0,pose).sheet,pose,false).y;
+}
+
 /* $05:C07B changes Gohan's palette without changing his sheet. */
 FighterSprite battle_sprite(unsigned fighter, unsigned action, unsigned pose) {
   if(fighter >= REV1_ENEMIES) return (FighterSprite){0};
@@ -954,7 +977,7 @@ static bool sideways_attack(MeleeMove move) {
   return move == SIDE_KICK || move == DESCENDING_STRIKE || move == DESCENDING_COMBO || move == CLIMBING_STRIKE || move == AIR_COMBO;
 }
 
-static MeleePose approach_actor(bool striking, bool reverse, unsigned tick, MeleeMove move) {
+static MeleePose approach_actor(unsigned fighter, bool striking, bool reverse, unsigned tick, MeleeMove move) {
   unsigned slot = opening_pose(move,striking,tick);
   bool tumble = false;
   int gap = tick < 3 ? 48 : tick < 10 ? 6*(10-(int)tick) : 0;
@@ -1006,9 +1029,7 @@ static MeleePose approach_actor(bool striking, bool reverse, unsigned tick, Mele
       if(tick >= 170) top += 9*(tick-169);
     }
   }
-  int windup = reverse == striking ? 3 : 2;
-  if(slot == 6 || slot == 8) top -= windup;
-  if(slot == 7 || slot == 10 || slot == 13 || slot == 15 || slot == 17) top += windup;
+  top += pose_lift(fighter,slot);
   return (MeleePose){slot,left,top,!striking && !tumble,tumble,false};
 }
 
@@ -1063,7 +1084,7 @@ static void spark(uint8_t screen[][256][3], unsigned tick, unsigned target, bool
 static bool launch_actor(uint8_t screen[][256][3], unsigned fighter, bool striking,
                          bool reverse, unsigned tick) {
   if(striking) {
-    int windup = reverse ? 116 : 115;
+    int windup = 113+pose_lift(fighter,17);
     if(tick < 175u-reverse)
       return paint_pose(screen,fighter,tick < 153 ? 17 : 16,112,tick < 153 ? windup : 113,
                         false,false,reverse,15);
@@ -1104,12 +1125,12 @@ static bool launch_actor(uint8_t screen[][256][3], unsigned fighter, bool striki
 
 /* The target breaks away first. Across the cut both fighters climb
  * three pixels for every twelve pixels of horizontal travel. */
-static MeleePose chase_actor(bool striking, bool reverse, unsigned tick, bool grounded) {
+static MeleePose chase_actor(unsigned fighter, bool striking, bool reverse, unsigned tick, bool grounded) {
   int x, y;
   unsigned slot;
   int t = tick;
   if(striking) {
-    if(t < 181) return approach_actor(true,reverse,tick,CHASE_STRIKE);
+    if(t < 181) return approach_actor(fighter,true,reverse,tick,CHASE_STRIKE);
     if(t < 203) {
       x = 112;
       y = 113;
@@ -1222,7 +1243,7 @@ static bool rising_kick_actor(uint8_t screen[][256][3], unsigned fighter, bool s
     return paint_pose(screen,fighter,slot,112,slot == 17 ? 115+reverse : 113,false,false,reverse,15);
   }
   if(tick < 152)
-    return draw_melee_pose(screen,fighter,reverse,approach_actor(false,reverse,tick,RISING_KICK));
+    return draw_melee_pose(screen,fighter,reverse,approach_actor(fighter,false,reverse,tick,RISING_KICK));
   if(tick < 172) return launch_actor(screen,fighter,false,reverse,tick-1);
   if(tick < 225) return true;
   if(recover && tick >= 232) {
@@ -1287,10 +1308,10 @@ static MeleePose charge_actor(bool striking, bool reverse, int tick, bool ground
   return spinning_target(-34+6*(int)step,step+3);
 }
 
-static MeleePose double_strike_actor(bool striking, bool reverse, unsigned tick) {
+static MeleePose double_strike_actor(unsigned fighter, bool striking, bool reverse, unsigned tick) {
   int t = tick;
   if(striking) {
-    if(t < 150) return approach_actor(true,reverse,tick,DOUBLE_STRIKE);
+    if(t < 150) return approach_actor(fighter,true,reverse,tick,DOUBLE_STRIKE);
     if(t < (reverse ? 184 : 186)) return (MeleePose){16,112,113,false,false,false};
     if(t < 262-reverse || t >= 308) return (MeleePose){.hidden=true};
     int x = 175-9*(284-t-reverse);
@@ -1444,6 +1465,7 @@ static bool pursuit_view(uint8_t screen[][256][3], const ChaseTiles *tiles, cons
   if(!draw_pursuit_view(screen,tiles,scene->stage,scroll,2*scroll-origin,scene->grounded)) return false;
   if(scene->grounded && !landing) return false;
   for(unsigned side = 0; side < 2; side++) {
+    unsigned fighter = side ? scene->hero : scene->enemy;
     bool striking = side != reverse;
     MeleePose pose;
     unsigned height = 0;
@@ -1454,15 +1476,15 @@ static bool pursuit_view(uint8_t screen[][256][3], const ChaseTiles *tiles, cons
         else height = (tick < 46)+(tick < 41)+(tick < 35);
       }
     } else if(scene->move == DOUBLE_STRIKE && tick >= 147) {
-      pose = double_strike_actor(striking,reverse,tick);
+      pose = double_strike_actor(fighter,striking,reverse,tick);
     } else if(scene->move == CHASE_STRIKE && tick >= 179) {
-      pose = chase_actor(striking,reverse,tick,scene->grounded);
+      pose = chase_actor(fighter,striking,reverse,tick,scene->grounded);
       int t = (int)tick;
       if(striking && t < 248) height = (t >= 207)+(t >= 213)+(t >= 218)+(t >= 223);
       else if(striking) height = (t < 273)+(t < 267)+(t < 261)+(t < 256);
       else if(t < 233+reverse) height = (t >= 189)+(t >= 195)+(t >= 200)+(t >= 206);
       else height = (t < 262+reverse)+(t < 257+reverse)+(t < 252+reverse)+(t < 247);
-    } else pose = approach_actor(striking,reverse,tick,scene->move);
+    } else pose = approach_actor(fighter,striking,reverse,tick,scene->move);
     poses[side] = pose;
     if(scene->grounded && !pose.hidden && (striking || !finishing))
       ground_shadow(screen,landing,side ? scene->hero : scene->enemy,!side,reverse,pose.x,height);
@@ -1824,7 +1846,7 @@ static bool draw_guard_retreat(uint8_t screen[][256][3], const ChaseTiles *tiles
     bool striking = side != reverse;
     unsigned fighter = side ? scene->hero : scene->enemy;
     unsigned first = start+2*striking, height = 0;
-    MeleePose pose = tick < first ? approach_actor(striking,reverse,tick,scene->move)
+    MeleePose pose = tick < first ? approach_actor(fighter,striking,reverse,tick,scene->move)
                                  : retreat_pose(striking,side,land,descent,tick-first,&height);
     if(land && (tick >= start || (!descent && !rise)))
       elevated_shadow(screen,landing,fighter,!side,reverse,pose.x,height,descent ? 2 : 0);
@@ -1882,7 +1904,7 @@ static bool guarded_pursuit(uint8_t screen[][256][3], const ChaseTiles *tiles, c
   if(chase) {
     int top = ground ? 113 : 111;
     int step = age < 8 ? age+1 : 8;
-    poses[!reverse] = chase_actor(true,reverse,285,ground);
+    poses[!reverse] = chase_actor(reverse ? scene->enemy : scene->hero,true,reverse,285,ground);
     poses[reverse] = (MeleePose){age < 9 ? 10 : 0,144+6*step,top+(age < 9 ? 3-reverse : 0),true,false,false};
   } else {
     int step = age < 4 ? age+1 : 4;
@@ -2114,7 +2136,7 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     } else if(!striking && combo && scene->grade == 2 && tick >= brake) {
       unsigned age = tick-brake;
       if(!paint_pose(screen,fighter,age ? 0 : 3,recovery_position(age,reverse),113,true,false,reverse,15)) return false;
-    } else if(!draw_melee_pose(screen,fighter,reverse,approach_actor(striking,reverse,tick,scene->move))) return false;
+    } else if(!draw_melee_pose(screen,fighter,reverse,approach_actor(fighter,striking,reverse,tick,scene->move))) return false;
   }
   if(melee_is_dodge(scene->move)) {
     if(tick < 86) return status_panel(screen,font,scene);
@@ -5517,7 +5539,7 @@ static bool travelling_jump(uint8_t screen[][256][3], const LandingTiles *tiles,
   unsigned height = y < 112 ? (112-y)/8 : 0;
   ground_shadow(screen,tiles,scene->hero,false,false,x,height);
   unsigned pose = visible.pose;
-  y += pose == 6 || pose == 8 ? -1 : pose == 7 || pose == 10 || pose == 17 ? 3 : 1;
+  y += 1+pose_lift(scene->hero,pose);
   return paint_pose(screen,scene->hero,pose,x-(visible.mirror ? 8 : 0),
                     y-(visible.upsideDown ? 8 : 0),visible.mirror,visible.upsideDown,false,15);
 }

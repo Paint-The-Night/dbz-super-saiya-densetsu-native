@@ -209,6 +209,62 @@ checkBodyChange:
     rts
 @next:
 .assert * = $05a332, error, "change check size changed"
+quarterHit:
+; A quarter of the target's HP must be at least one.
+    cmp #$4e
+    bne @substitute
+    jsr $b6c0
+    rep #$20
+.a16
+    lda $0003,y
+    lsr
+    lsr
+    sep #$20
+.a8
+    bne @done
+    lda #1
+    sta $14cd
+@done:
+    rts
+@substitute:
+    cmp #$44
+    bne @other
+@roll:
+    jsl $0082a3
+    lda $2f
+    and #7
+    cmp #5
+    bcs @roll
+    .repeat 5
+        asl
+    .endrepeat
+    xba
+    lda #0
+    xba
+    tay
+    lda $0e00,y
+    and #$40
+    beq @roll
+    lda $0e17,y
+    clc
+    adc #20
+    bcc @save
+    lda #255
+@save:
+    sta $0e17,y
+    lda $0e01,y
+    sta $14d5
+    sta $1420
+    stz $14d6
+    cpy $14c5
+    bne @load
+    inc $14d6
+@load:
+    jsl $1d8583
+    stz $153b
+    rts
+@other:
+.assert * = $05a394, error, "substitution check"
 
 .segment "CHANGE_MESSAGE"
 .org $05a683
@@ -238,6 +294,245 @@ bodyChangeMessage:
     jmp $a8e9
 @next:
 .assert * = $05a6ba, error, "change message size changed"
+
+.scope TechniqueEffects
+; $4e transfers a quarter of the target's current HP. The original
+; addition does not clamp the attacker to maximum HP.
+drainHP:
+    cmp #$4e
+    bne boost
+    lda $14cc
+    beq @message
+    lda $14cd
+    cmp #2
+    bcc @message
+    jsr $b6c0
+    rep #$20
+.a16
+    lda $0003,y
+    lsr
+    lsr
+    sta $14cf
+    lda $0003,y
+    sec
+    sbc $14cf
+    sta $0003,y
+    sep #$20
+.a8
+    jsr $b6b2
+    rep #$20
+.a16
+    lda $0003,y
+    clc
+    adc $14cf
+    sta $0003,y
+    sep #$20
+.a8
+    stz $14d1
+@message:
+    ldx #0
+    ldy #$5404
+    jmp $a8e9
+
+; The enemy can raise power once per slot. Fighter 47 gains a
+; quarter instead of half. Cap the sum at the 24-bit maximum.
+boost:
+    cmp #$4b
+    bne markParty
+    lda #0
+    xba
+    lda $14c5
+    .repeat 4
+        lsr
+    .endrepeat
+    tax
+    lda f:$05a988,x
+    and $1529
+    bne @cue
+    lda f:$05a988,x
+    ora $1529
+    sta $1529
+    jsr $b6b2
+    rep #$20
+.a16
+    lda $0007,y
+    sta $00
+    sep #$20
+.a8
+    lda $0009,y
+    sta $02
+    lsr $02
+    ror $01
+    ror $00
+    lda $0001,y
+    cmp #47
+    bne @add
+    lsr $02
+    ror $01
+    ror $00
+@add:
+    rep #$20
+.a16
+    lda $0007,y
+    clc
+    adc $00
+    sta $0007,y
+    sep #$20
+.a8
+    lda $0009,y
+    adc $02
+    sta $0009,y
+    bcc @cue
+    lda #255
+    sta $0007,y
+    sta $0008,y
+    sta $0009,y
+@cue:
+    lda #4
+    sta a:$00b6
+@message:
+    ldx #0
+    ldy #$ffff
+    jmp $a907
+
+markParty:
+    cmp #$40
+    bne weaken
+    ldy #0
+@hero:
+    lda $0b18,y
+    ora #$70
+    sta $0b18,y
+    jsr $96e2
+    cpy #9*32
+    bcc @hero
+    ldy #0
+@foe:
+    lda $0e18,y
+    ora #$70
+    sta $0e18,y
+    jsr $96e2
+    cpy #5*32
+    bcc @foe
+    jsr $b6c0
+    lda $0018,y
+    ora #$70
+    sta $0018,y
+    rts
+
+weaken:
+    cmp #$2b
+    bne drainKi
+    lda #0
+    xba
+    lda $14c3
+    .repeat 4
+        lsr
+    .endrepeat
+    tax
+    rep #$20
+.a16
+    lda f:$05a988,x
+    and $152a
+    bne @done
+    lda f:$05a988,x
+    ora $152a
+    sta $152a
+    sep #$20
+.a8
+    jsr $b6c0
+    lda $0017,y
+    lsr
+    sta $00
+    lsr
+    clc
+    adc $00
+    sta $0017,y
+@done:
+    sep #$20
+    rts
+
+; Writing the divisor starts division before the new dividend is
+; written. The matching C routine uses the previous defense product.
+drainKi:
+    cmp #$4c
+    bne disable
+    lda $14cc
+    beq @end
+    ldx #0
+    lda $14cd
+    cmp #2
+    bcc @end
+    beq @choose
+    ldx #8
+@choose:
+    stx $00
+    lda #0
+    xba
+    lda $2f
+    and #7
+    ora $00
+    tax
+    lda f:$05a99a,x
+    sta $4206
+    jsr $b6c0
+    rep #$20
+.a16
+    lda $000c,y
+    sta $4204
+    .repeat 8
+        nop
+    .endrepeat
+    lda $4214
+    sta $00
+    lda $0005,y
+    sec
+    sbc $00
+    bcs @store
+    lda $0005,y
+    sta $00
+    lda #0
+@store:
+    sta $0005,y
+    sep #$20
+.a8
+    lda $00
+    bne @display
+    lda #1
+    sta $14cd
+    rts
+@display:
+    stz $02
+    jsl $1c8044
+    ldy #83
+    pla
+    pla
+@end:
+    rts
+
+disable:
+    cmp #$50
+    bne @next
+    lda $14cc
+    bne @hit
+    stz $14cd
+    bra @result
+@hit:
+    lda $2f
+    and #1
+    inc
+    sta $00
+    lda #8
+    jsr $a90d
+    lda #2
+    sta $14cd
+@result:
+    ldx #2
+    ldy #$210c
+    jmp $a8e9
+@next:
+.assert * = $05a87b, error, "technique effect length"
+.endscope
 
 .segment "REMOVE_FIGHTER"
 .org $05a9aa
@@ -293,6 +588,17 @@ defeatMask:
 defeatOrder:
     .byte 9,1,15,10,11,12,13
 .assert * = $05aa12, error, "remove fighter size changed"
+    jsr $b760
+    ldy #0
+    cmp #0
+    bne @save
+    lda $14c7
+    ora #$80
+    sta $14c7
+    ldy #93
+@save:
+    sty $14e0
+.assert * = $05aa2a, error, "message 93"
 
 .segment "CHANGE_KNOCKOUT"
 .org $059d97
@@ -362,6 +668,81 @@ changeKnockout:
     sta $0001,y
 @done:
 .assert * = $059e2d, error, "change knockout size changed"
+
+; A temporary opponent occupies the fifth enemy slot. Swap the
+; full 32-byte fighter records back before checking the outcome.
+temporaryOpponent:
+    lda $14ee
+    beq @choose
+    ldx $14ef
+    ldy #128
+@swap:
+    lda $0e00,y
+    pha
+    lda $0b00,x
+    sta $0e00,y
+    pla
+    sta $0b00,x
+    inx
+    iny
+    cpy #160
+    bcc @swap
+    dec $14ee
+    bne @scan
+    jmp .loword(@finish)
+@choose:
+    lda $14c2
+    and #1
+    bne @finish
+    lda $14c7
+    and #4
+    bne @finish
+    jsr $b6b2
+    lda $0001,y
+    jsr $b572
+    cmp #15
+    bne @finish
+    lda $0012,y
+    cmp #28
+    bne @finish
+    lda $4f
+    and #3
+    beq @finish
+    lda $2f
+    and #8
+    ora #1
+    sta $14ee
+    ldx #0
+    cmp #1
+    bne @scan
+    lda #0
+    xba
+    lda $31
+    and #$60
+    tax
+@scan:
+    lda $0b00,x
+    and #$c0
+    cmp #$c0
+    bne @next
+    lda $0b18,x
+    bpl @next
+    lda $0b01,x
+    jsr $b572
+    cmp #15
+    beq @next
+    stx $14ef
+    bra @finish
+@next:
+    jsr $96d7
+    cpx #288
+    bcc @scan
+    stz $14ee
+@finish:
+    lda #$70
+    sta $00
+@done:
+.assert * = $059ec1, error, "temporary opponent size changed"
 
 .segment "FORCE_CHANGE"
 .org $059ec1

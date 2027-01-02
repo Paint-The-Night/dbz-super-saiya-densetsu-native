@@ -656,9 +656,19 @@ returns west and east pages for the foreground, upper sky and lower sky.
 `draw_battle_landscape` renders a 256 × 168 viewport with independent
 foreground and sky offsets.
 
+The opening camera at $05:9886 uses the lower sky at line 344 outdoors.
+Add `--flying` to start at line 172 with the foreground hidden. Interiors
+keep both layers at line zero. Gravity training on the ship uses only the
+foreground. King Kai’s lesson uses the outdoor lawn. The training, pursuit,
+retreat and ground attack views share this camera setup. Impacts and other
+shots with mid-frame scroll changes use the same pixel renderer per scanline.
+The battle display blanks its first line while exports retain it.
+
 The graphics ROM test checks selection against the original loader, compares
-the decoded pages and palettes, and checks three views of every record.
-These checks cover static views. They do not establish battle camera timing.
+the decoded pages and palettes, and checks three scroll positions per record.
+It also runs the camera routine with flight on and off, checking both halves
+of all 15 landscapes against the original tile buffers and visibility flags.
+These initial views do not establish the timing of every camera move.
 
 #### Battle effect layers
 
@@ -1542,6 +1552,14 @@ at 78 positions. Two copies of tile 4 and a run of 37 draw the left
 side. The mirrored right side uses five explicit references and a
 run of 34. The engine keeps the limit on uploaded tiles separate
 from the number of positions. Ten slots still lack decoded layouts.
+
+At $05:9B91 the game adjusts the drawing origin after positioning a fighter.
+`battle_pose_offset` uses the low five bits of the sheet number and the pose
+direction. Vertical motion takes priority over horizontal motion. Mirroring
+reverses only the horizontal shift. The approach, launch and training jump
+renderers use this table for vertical placement. The battle ROM test checks
+all 256 pose values, both facings and 64 sheet values, including wraparound
+near the origin. The cartridge builder writes the same C tables at $05:9C0B.
 
 Grade-four basic hits can trigger a 97-frame camera dive before the
 follow-up. `src/engine/impact.c` selects a view from the current map,

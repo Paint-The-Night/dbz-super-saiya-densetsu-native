@@ -96,7 +96,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
   unsigned stack = routine == 0x03e556 || routine == 0x03e5fc ? 0xfff : 0x1ff;
   Cpu cpu = {.x=x, .read=read_byte, .write=write_byte, .idle=idle, .a=type,
              .k=entry >> 16, .pc=(uint16_t)entry, .sp=stack, .mf=true, .i=true};
-  if(entry == 0x01e70d || entry == 0x01e88f || entry == 0x05c07b || entry == 0x05c341) cpu.y = x;
+  if(entry == 0x059b91 || entry == 0x01e70d || entry == 0x01e88f || entry == 0x05c07b || entry == 0x05c341) cpu.y = x;
   if(entry == 0x01e54b) cpu.y = ram[0x748] + 256u*ram[0x749];
   unsigned limit = routine == 0x039105 || routine == 0x038838 ? 150000 : 40000;
   if(routine == 0x03e70e) limit = 200000;
@@ -223,7 +223,7 @@ static void run_with_x(unsigned routine, uint16_t x) {
       return;
     }
     if(entry == 0x058e3f && pc == 0x058e55) return;
-    if((entry == 0x05b045 || entry == 0x05c07b || entry == 0x05af89 || entry == 0x05ba04) && cpu.sp == stack && read_byte(NULL, pc) == 0x60) return;
+    if((entry == 0x059b91 || entry == 0x05b045 || entry == 0x05c07b || entry == 0x05af89 || entry == 0x05ba04) && cpu.sp == stack && read_byte(NULL, pc) == 0x60) return;
     if(entry == 0x05da9c && (pc == 0x05ca8d || pc == 0x05dd51 || pc == 0x05d8a2)) return;
     if(entry == 0x05dd29 && pc == 0x05ca8d) return;
     if(entry == 0x05ddf4 && cpu.sp == stack && read_byte(NULL,pc) == 0x60) return;
@@ -1787,6 +1787,25 @@ static void test_targets(void) {
       }
     }
   }
+}
+
+/* Use an origin near the edge so negative shifts wrap in the
+ * cartridge's 16-bit coordinates. Include sheet flags and all poses. */
+static void test_pose_alignment(void) {
+  memset(ram,0,sizeof ram);
+  for(unsigned sheet = 0; sheet < 64; sheet++)
+    for(unsigned pose = 0; pose < 256; pose++)
+      for(unsigned mirror = 0; mirror < 2; mirror++) {
+        ram[0x1421] = pose;
+        ram[0x1422] = mirror ? 0x40 : 0;
+        ram[0x1434] = sheet;
+        ram[10] = ram[12] = 1;
+        ram[11] = ram[13] = 0;
+        run_with_x(0x059b91,0x1400);
+        PoseOffset offset = battle_pose_offset(sheet,pose,mirror);
+        CHECK((uint16_t)(1+offset.x) == ram[12]+256u*ram[13]);
+        CHECK((uint16_t)(1+offset.y) == ram[10]+256u*ram[11]);
+      }
 }
 
 /* $05:AF89 reads two low bits on King Kai's planet and the sign bit
@@ -5749,6 +5768,7 @@ int main(int argc, char **argv) {
   test_battle_loss();
   test_regroup_and_damage();
   test_story_handoffs();
+  test_pose_alignment();
   test_group_camera();
   test_basic_actions();
   test_power_attacks();

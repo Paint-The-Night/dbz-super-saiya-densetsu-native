@@ -225,6 +225,18 @@ nextSlot:
     .a8
     rts
 
+; Decode the selected graphics into bank $7f and transfer to VRAM.
+loadBattleGraphics:
+    sty $86
+    lda #$7f
+    sta $88
+    lda #$80
+    sta $2115
+    jsl $00c5ed
+    jsl $00c707
+    rts
+.assert * = $059701, error, "graphics transfer length"
+
 .segment "END_GROUP"
 ; A counter temporarily reverses the active pair. Restore the original
 ; acting side before counting remaining targets and paying Ki.
@@ -380,6 +392,13 @@ writeOpponent:
     writeFighter enemyOffset, enemies, $1440
 .assert * = $059d8d, error, "Ki payment size changed"
 
+    lda $1401
+    cmp #$53
+    bne :+
+    jmp $9fa8
+:
+.assert * = $059d97, error, "post-payment branch length"
+
 .segment "CHARGE_ACTION"
 .org $058887
 chooseAction:
@@ -457,6 +476,28 @@ applyGreatApe:
     ldy #$26
     jmp $a907
 .assert * = $05a658, error, "Great Ape power size changed"
+    cmp #$41
+    bne @substitute
+    lda #1
+    sta $00
+    lda $2f
+    and #3
+    bne @apply
+    inc $00
+@apply:
+    lda #4
+    jsr $a90d
+    ldx #4
+    ldy #48
+    jmp $a907
+@substitute:
+    cmp #$44
+    bne @next
+    ldx #0
+    ldy #80
+    jmp $a907
+@next:
+.assert * = $05a683, error, "disable effect"
 
 .segment "CHARGE_EFFECT"
 .org $05a87b
@@ -495,6 +536,125 @@ applyCharge:
     jmp $a907
 @other:
 .assert * = $05a8bd, error, "charge effect size changed"
+    cmp #$32
+    beq @effect
+    cmp #$56
+    beq @effect
+    cmp #$51
+    bne @special
+    lda #$20
+    sta $1527
+@effect:
+    lda #$80
+    sta $1528
+    rts
+@special:
+    cmp #$5b
+    bne @done
+    inc $14e8
+    lda #2
+    sta $b6
+    ldx #0
+    ldy #68
+    jmp $a907
+@done:
+    rts
+
+; The two bytes of Y hold messages for weak and strong hits.
+hitMessage:
+    clc
+    lda score
+    beq @select
+    lda grade
+    cmp #2
+@select:
+    rep #$20
+.a16
+    tya
+    bcc @low
+    .repeat 8
+        lsr
+    .endrepeat
+@low:
+    and #255
+    tay
+    sep #$20
+.a8
+finishEffect:
+    stx $1527
+    pla
+    pla
+    rts
+
+; Repeating the same disabling effect extends its duration.
+disableTarget:
+    sta $01
+    jsr .loword(effectTargetIndex)
+    lda $152d,x
+    and $01
+    bne @extend
+    jsr $b6c0
+    lda $00
+    ora #$80
+    sta $0019,y
+    bra @save
+@extend:
+    jsr $b6c0
+    lda $0019,y
+    ora #$80
+    clc
+    adc $00
+    bcc @duration
+    lda #255
+@duration:
+    sta $0019,y
+@save:
+    lda $01
+    sta $152d,x
+    rts
+
+; Nine hero entries followed by five enemy entries.
+effectTargetIndex:
+    ldx #0
+    ldy heroOffset
+    lda flags
+    and #1
+    bne @offset
+    ldx #9
+    ldy enemyOffset
+@offset:
+    stx $10
+    rep #$20
+.a16
+    tya
+    .repeat 5
+        lsr
+    .endrepeat
+    clc
+    adc $10
+    tax
+    sep #$20
+.a8
+    rts
+
+specialHitRoll:
+    jsr $b740
+    ldx #0
+    bcs @roll
+    ldx #4
+@roll:
+    stx $00
+    lda #0
+    xba
+    lda random
+    and #3
+    ora $00
+    tax
+    lda f:hitRolls,x
+    sta $152c
+    rts
+.assert * = $05a980, error, "effect helpers"
+hitRolls = $05a980
 
 .segment "BOOST_POWER"
 .org $05ab60
@@ -4624,6 +4784,53 @@ deal:
     plx
     rtl
 .assert * = $05956a, error, "opponent card size changed"
+; Step through fighters and poses using the two input bytes.
+; This routine fixes the drawing origin at (192,112).
+previewPose:
+    stz $0800
+    lda $47
+    bit #$80
+    beq @previous
+    inc $1420
+    lda #$80
+    sta $1421
+@previous:
+    lda $48
+    bit #$80
+    beq @nextPose
+    dec $1420
+    lda #$80
+    sta $1421
+@nextPose:
+    lda $47
+    bit #$40
+    beq @previousPose
+    lda $1421
+    inc
+    ora #$80
+    sta $1421
+@previousPose:
+    lda $48
+    bit #$40
+    beq @draw
+    lda $1421
+    dec
+    cmp #$ff
+    beq @draw
+    ora #$80
+    sta $1421
+@draw:
+    ldx #2
+    stx $1422
+    ldx #192
+    stx $1424
+    ldx #112
+    stx $1426
+    ldy #$1400
+    jsr $c07b
+    ldx #0
+    jmp $9aff
+.assert * = $0595c9, error, "pose preview size"
 .endscope
 
 ; $1D:8C33. Award the experience of the original formation member
@@ -7361,4 +7568,44 @@ down:
     lda #$ff
     rts
 .assert * = $05a27e, error, "loss checks length"
+; $05:A27E converts the 24-bit damage value for display.
+formatDamage:
+    rep #$20
+.a16
+    lda $14cf
+    sta $00
+    sep #$20
+.a8
+    lda $14d1
+    sta $02
+    jsl $1c8044
+    rts
+
+checkSpecialHit:
+    jsr $b6b2
+    lda $b7
+    cmp #$23
+    beq @roll
+    cmp #$3e
+    bne @other
+@roll:
+    jsr $a961
+    beq @write
+    lda #2
+@write:
+    sta $14cc
+    sta $14cd
+    rts
+@other:
+    cmp #$39
+    bne @next
+    jsr $a961
+    beq @set
+    lda #2
+@set:
+    sta $14cc
+    sta $14cd
+    rts
+@next:
+.assert * = $05a2be, error, "special hit checks"
 .endscope

@@ -417,6 +417,218 @@ wonOrKai:
 :   rts
 .assert * = $0590b3, error, "result sequence length"
 
+.scope ScriptedResults
+.a8
+.i16
+.macro updatePair
+    ldy #$1400
+    jsl $05ca10
+    ldy #$1440
+    jsl $05ca10
+.endmacro
+
+finish:
+    updatePair
+    jsl $05dfe3
+    jsl $059488
+    jmp $9c57
+
+resumeTurn:
+    lda $14e4
+    cmp #232
+    bne @clear
+    lda $ac
+    beq @clear
+    inc $ac
+    ldy #$1400
+    rep #$20
+.a16
+    lda #$a40f
+    sta $0020,y
+    lda #$42
+    sta $0022,y
+    lda #64
+    sta $0024,y
+    lda #112
+    sta $0026,y
+    sep #$20
+.a8
+    jsr $c07b
+    stz $b7
+@clear:
+    jsl $059488
+    lda $14e4
+    cmp #234
+    bne @normal
+    stz $14e4
+    lda #$82
+    sta $ab
+    rtl
+@normal:
+    lda #1
+    sta $ab
+    rtl
+
+; Display the defeat message before the optional group 85 scene.
+defeat:
+    lda $ac
+    bne @next
+    ldy $14e4
+    cpy #314
+    beq @special
+    cpy #248
+    beq @special
+    cpy #257
+    bne @ordinary
+@special:
+    jsl $059488
+    ldy #61
+    jmp $93a9
+@ordinary:
+    ldy #$ffff
+    sty $0726
+    updatePair
+    jsl $05dfe3
+    jsr $a435
+    cpy #$ffff
+    beq @wait
+    jsl $0593a9
+@wait:
+    inc $ac
+    rtl
+@next:
+    cmp #1
+    bne @scene
+    ldy $0726
+    cpy #$ffff
+    bne @clear
+    ldy #60
+    sty $0726
+@clear:
+    jsl $059488
+    lda $0ea3
+    cmp #85
+    bne @leave
+    stz $0c40
+    lda #97
+    jsr $ae95
+    bne @leave
+    lda $0b02,y
+    cmp #3
+    bcc @leave
+    jsl $05ae81
+    lda #97
+    sta $1420
+    jsl $1d8583
+    ldy #$1400
+    jsr $c07b
+    lda #1
+    sta $14c2
+    lda #$80
+    sta $14fc
+    inc $ac
+    rtl
+@leave:
+    jmp $97c9
+@scene:
+    cmp #2
+    bne @animate
+    lda #28
+    jsr $c98f
+    jsr $9886
+    inc $ac
+    rtl
+@animate:
+    lda $b7
+    cmp #28
+    beq @draw
+    jsr $9886
+@draw:
+    updatePair
+    jsl $05dfe3
+    lda $b7
+    cmp #28
+    bne @remove
+    lda #$80
+    sta $14fc
+    lda #29
+    jsr $c98f
+    jsr $9886
+    jsr $ca07
+    rtl
+@remove:
+    ldy $14c3
+    lda #$80
+    sta $0b00,y
+    lda #0
+    sta $0b03,y
+    sta $0b04,y
+    jmp $97c9
+
+; This exchange rolls four to eleven damage after message 71.
+exchange:
+    lda $ac
+    bne @next
+    updatePair
+    jsl $059488
+    ldy $14e4
+    cpy #69
+    bne @prepare
+    jsr $b124
+    iny
+    jmp $93a9
+@prepare:
+    jsl $05dfe3
+    inc $ac
+    jsr $b11d
+    ldy #71
+    jmp $93a9
+@next:
+    jsl $059488
+    ldy $14e4
+    cpy #71
+    bne @result
+    jsr $b124
+    ldy #1
+    jsl $0593a9
+    lda a:$002f
+    and #7
+    clc
+    adc #4
+    sta $14cf
+    stz $14d0
+    stz $14d1
+    jsr $a27e
+    rtl
+@result:
+    cpy #1
+    bne @end
+    jsr $a46b
+    cpy #1
+    beq @end
+    jsr $a4df
+    lda #$8f
+    sta $1429
+    inc $14e8
+    ldy #73
+    jmp $93a9
+@end:
+    jmp $9c57
+
+reset:
+    ldy #$ffff
+    sty $0726
+    updatePair
+    jsl $05dfe3
+    lda #5
+    sta $b6
+    stz $ac
+    lda #1
+    sta $ab
+    rtl
+.assert * = $0592a4, error, "scripted result size"
+.endscope
+
 .segment "NEXT_THRESHOLD"
 .org $05c91d
 ; The three selections are offsets in words into the party.
@@ -1086,4 +1298,246 @@ Transfer:
     sta $2115
     jml $008732
 .assert * = $059a74, error, "landscape loader size"
+.endscope
+; Finish the pending scene transfer before drawing the next actor.
+; Jobs $81..$8b select nine-byte upload records. The last job restores
+; the saved palette and returns to the main battle loop.
+.scope SceneTransfer
+.a8
+.i16
+.org $059a74
+poll:
+    lda $14fc
+    bne @active
+    rts
+@active:
+    cmp #$80
+    bne @upload
+    stz $b0
+@advanceJob:
+    inc $14fc
+    ply
+    jmp $8300
+@upload:
+    ldy #$7369
+    sty $2109
+    cmp #$8c
+    bcs @finish
+    ; Carry is clear, so subtract $81 and multiply by nine.
+    sbc #$80
+    sta $00
+    asl
+    asl
+    asl
+    clc
+    adc $00
+    pha
+    lda #0
+    xba
+    pla
+    tax
+    jsr .loword(queue)
+    bra @advanceJob
+@finish:
+    ldy #$eb84
+    sty $83
+    lda #8
+    sta $85
+    ldy #0
+    jsr $96ed
+    ldx #16
+@copy:
+    lda f:$1d8de3,x
+    sta $0800,x
+    dex
+    bpl @copy
+    ldy $89
+    sty $0806
+    sty $080e
+    ldx #127
+@colors:
+    lda $1741,x
+    sta $0280,x
+    dex
+    bpl @colors
+    rep #$20
+.a16
+    lda $02c0
+    sta $0200
+    sep #$20
+.a8
+    inc $0715
+    stz $14fc
+    inc $14fe
+    ply
+    jmp $8300
+queue:
+    ldy #0
+@byte:
+    lda f:$1d8d80,x
+    sta $0800,y
+    inx
+    iny
+    cpy #9
+    bcc @byte
+    rts
+.assert * = $059aff, error, "scene upload length"
+.endscope
+
+.scope BattleDrawing
+.org $059aff
+draw:
+    stx $14
+    rep #$20
+.a16
+    lda f:records,x
+    tay
+    sep #$20
+.a8
+    lda $b7
+    cmp #$34
+    beq @alternate
+    cmp #$35
+    beq @alternate
+    cmp #$49
+    bne @pose
+@alternate:
+    lda $b9
+    bpl @pose
+    ldx #0
+    stx $14
+@pose:
+    lda $0020,y
+    bmi @hidden
+    lda $0021,y
+    bpl @check
+    phy
+    jsl $05becb
+    ply
+@check:
+    lda $0021,y
+    bpl @visible
+@hidden:
+    rtl
+@visible:
+    lda $0022,y
+    sta $03
+    lda $0028,y
+    cmp #25
+    bne @position
+    lda $03
+    eor #$40
+    sta $03
+@position:
+    lda $0023,y
+    sta $09
+    rep #$20
+.a16
+    lda $0024,y
+    sta $0c
+    lda $0026,y
+    sta $0a
+    ldx $14
+    lda f:$05c021,x
+    sta $00
+    sep #$20
+.a8
+    lda #$7f
+    sta $02
+    jsr .loword(alignPose)
+    lda #168
+    sta $0e
+    ldy $0c
+    cpy #200
+    bcs @wrapped
+    cpy #56
+    bcc @wrapped
+    ldy $0a
+    cpy #192
+    bcs @wrapped
+    jmp $9626
+@wrapped:
+    jml $0085b9
+records:
+    .word $1400,$1440,$1460,$1480
+
+; Vertical adjustments take priority. Horizontal offsets follow facing.
+alignPose:
+    lda #0
+    xba
+    lda $0021,y
+    cmp #18
+    bcs done
+    sec
+    sbc #6
+    bcc done
+    tax
+    lda f:directions,x
+    sta $20
+    lda $0034,y
+    and #31
+    asl
+    tax
+    lda $20
+    bit #4
+    beq down
+    rep #$20
+.a16
+    lda $0a
+    sec
+    sbc f:distances,x
+    sta $0a
+    sep #$20
+.a8
+    bra done
+down:
+    bit #8
+    beq horizontal
+    rep #$20
+.a16
+    lda $0a
+    clc
+    adc f:distances,x
+    sta $0a
+    sep #$20
+.a8
+    bra done
+horizontal:
+    lda $20
+    bit #1
+    beq right
+    lda $0022,y
+    bit #$40
+    bne addX
+subtractX:
+    rep #$20
+.a16
+    lda $0c
+    sec
+    sbc f:distances,x
+    sta $0c
+    sep #$20
+.a8
+    bra done
+right:
+    bit #2
+    beq done
+    lda $0022,y
+    bit #$40
+    bne subtractX
+addX:
+    rep #$20
+.a16
+    lda $0c
+    clc
+    adc f:distances,x
+    sta $0c
+    sep #$20
+.a8
+done:
+    rts
+.assert * = $059c0b, error, "battle drawing length"
+; Packed from the same pose data used by the C renderer.
+directions = $059c0b
+distances = $059c17
 .endscope

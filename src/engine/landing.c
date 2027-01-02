@@ -15,20 +15,21 @@ typedef struct {
 } FallTiming;
 #include "landing_art.inc"
 
-typedef struct {
-  const uint16_t (*ground)[32], (*sky)[32];
-  const uint16_t *groundPalette, *skyPalette, *effectPalette;
-  const uint16_t (*west)[32], (*skyWest)[32];
-} LandingArt;
-
-static const LandingArt stages[LANDING_STAGES] = {
-  [EARTH_SEA_STAGE] = {islandsEast,horizonEast,islandColors,coastalSkyColors,sprayColors,islandsWest,horizonWest},
-  [EARTH_PLAIN_STAGE] = {earthPlainEast,earthSkyEast,earthPlainColors,coastalSkyColors,dustColors,earthPlainWest,earthSkyWest},
-  [NAMEK_SEA_STAGE] = {islandsEast,namekSeaEast,namekIslandColors,skyColors,namekSprayColors,islandsWest,namekSeaWest},
-  [NAMEK_SHORE_STAGE] = {shoreRight,skyRight,shoreColors,skyColors,dustColors,shoreLeft,skyLeft},
-  [NAMEK_HILL_STAGE] = {shoreRight,namekHillEast,shoreColors,skyColors,dustColors,shoreLeft,namekHillWest},
-  [KAI_HOUSE_STAGE] = {kaiEast,upperSky,kaiGroundColors,kaiSkyColors,dustColors,kaiWest,upperSky},
-  [NAMEK_ROCK_STAGE] = {namekPlainEast,namekRockEast,shoreColors,skyColors,dustColors,namekPlainWest,namekRockWest}
+static const BattleLandscape stages[LANDING_STAGES] = {
+  [EARTH_SEA_STAGE] = {islandColors,coastalSkyColors,
+    {islandsWest,islandsEast,upperSky,upperSky,horizonWest,horizonEast},32,sprayColors},
+  [EARTH_PLAIN_STAGE] = {earthPlainColors,coastalSkyColors,
+    {earthPlainWest,earthPlainEast,upperSky,upperSky,earthSkyWest,earthSkyEast},32,dustColors},
+  [NAMEK_SEA_STAGE] = {namekIslandColors,skyColors,
+    {islandsWest,islandsEast,upperSky,upperSky,namekSeaWest,namekSeaEast},32,namekSprayColors},
+  [NAMEK_SHORE_STAGE] = {shoreColors,skyColors,
+    {shoreLeft,shoreRight,upperSky,upperSky,skyLeft,skyRight},32,dustColors},
+  [NAMEK_HILL_STAGE] = {shoreColors,skyColors,
+    {shoreLeft,shoreRight,upperSky,upperSky,namekHillWest,namekHillEast},32,dustColors},
+  [KAI_HOUSE_STAGE] = {kaiGroundColors,kaiSkyColors,
+    {kaiWest,kaiEast,upperSky,upperSky,upperSky,upperSky},32,dustColors},
+  [NAMEK_ROCK_STAGE] = {shoreColors,skyColors,
+    {namekPlainWest,namekPlainEast,upperSky,upperSky,namekRockWest,namekRockEast},32,dustColors}
 };
 
 /* $05:9A09 uses the original map page number before shared pages are resolved. */
@@ -81,21 +82,19 @@ bool landscape_layers(BattleLandscape *layers, unsigned index) {
   if(!layers || index >= BATTLE_LANDSCAPES) return false;
   if(index == GRAVITY_LANDSCAPE) {
     *layers = (BattleLandscape){gravityLandscapeColors,gravityLandscapeColors,
-      {gravityFloor,gravityFloor,upperSky,gravityUpperEast,gravityLowerWest,gravityLowerEast},32};
+      {gravityFloor,gravityFloor,upperSky,gravityUpperEast,gravityLowerWest,gravityLowerEast},32,NULL};
     return true;
   }
   for(unsigned i = 0; i < LANDING_STAGES; i++) {
     if(landingIndex[i] != index) continue;
-    const LandingArt *art = &stages[i];
-    *layers = (BattleLandscape){art->groundPalette,art->skyPalette,
-      {art->west,art->ground,upperSky,upperSky,art->skyWest,art->sky},32};
+    *layers = stages[i];
     return true;
   }
   static const unsigned interiors[] = {1,3,5,8,12,13,14};
   for(unsigned i = 0; i < sizeof interiors/sizeof *interiors; i++) {
     if(interiors[i] != index) continue;
     *layers = (BattleLandscape){interiorColors[i][0],interiorColors[i][1],
-      {interiorGround,interiorGround,interiorSky,interiorSky,interiorSky,interiorSky},21};
+      {interiorGround,interiorGround,interiorSky,interiorSky,interiorSky,interiorSky},21,NULL};
     return true;
   }
   return false;
@@ -105,11 +104,64 @@ bool load_gravity_floor(uint8_t tiles[GRAVITY_FLOOR_TILES][8][8]) {
   return load_strips(tiles,GRAVITY_FLOOR_TILES,4,gravityLandscapeTiles,14);
 }
 
-/* The foreground wraps after two pages. The sky scrolls through four
- * pages and shows through the foreground's transparent pixels. */
-bool draw_battle_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
-                           const LandingTiles *tiles, unsigned index,
-                           unsigned groundX, unsigned groundY, unsigned skyX, unsigned skyY) {
+/* The west and east pages adjoin at x = 256. A ground row beyond
+ * the bottom of the drawing leaves the sky visible across the screen. */
+typedef struct {
+  unsigned groundX, groundY, skyX, skyY;
+  bool aboveHorizon;
+} LandscapeRow;
+
+static uint16_t landscape_color(const ChaseTiles *coast, const BattleLandscape *art,
+                                const SpriteTile *ground, LandscapeRow row, unsigned x) {
+  unsigned gx = (x+row.groundX)%512, sx = (x+row.skyX)%512;
+  if(row.groundY < 168) {
+    unsigned cell = art->pages[gx/256][row.groundY/8][gx%256/8];
+    unsigned ink = landscape_ink(ground,cell,gx,row.groundY);
+    if(ink) return art->groundColors[ink];
+  }
+  if(row.skyY/8 < art->skyRows) {
+    unsigned page = (row.aboveHorizon ? 2 : 4)+sx/256;
+    unsigned cell = art->pages[page][row.skyY/8][sx%256/8];
+    unsigned ink = landscape_ink(coast->sky,cell,sx,row.skyY);
+    if(ink) return art->skyColors[ink];
+  }
+  return art->groundColors[0];
+}
+
+static void paint_landscape_row(uint8_t screen[][256][3], unsigned y, const ChaseTiles *coast,
+                                const BattleLandscape *art, const SpriteTile *ground, LandscapeRow row) {
+  for(unsigned x = 0; x < 256; x++) {
+    color_pixel(screen[y][x],y ? landscape_color(coast,art,ground,row,x) : 0);
+  }
+}
+
+/* $05:9886. Training in the ship uses the foreground alone.
+ * Indoors both layers stay aligned even when the party was flying. */
+BattleCamera battle_camera(unsigned index, bool flying) {
+  BattleCamera camera = {.showGround=true, .showSky=index != GRAVITY_LANDSCAPE};
+  for(unsigned i = 0; i < LANDING_STAGES; i++) {
+    if(index != landingIndex[i]) continue;
+    camera.showGround = !flying;
+    camera.skyY = flying ? 172 : 344;
+    break;
+  }
+  return camera;
+}
+
+static LandscapeRow camera_row(BattleCamera camera, unsigned y) {
+  unsigned sky = (camera.skyY+y)%512;
+  return (LandscapeRow){camera.groundX,camera.showGround ? (camera.groundY+y)%256 : 256,
+                        camera.skyX,camera.showSky ? sky%256 : 256,sky < 256};
+}
+
+static void paint_camera(uint8_t screen[][256][3], const ChaseTiles *coast,
+                         const BattleLandscape *art, const SpriteTile *ground, BattleCamera camera) {
+  for(unsigned y = 0; y < 168; y++)
+    paint_landscape_row(screen,y,coast,art,ground,camera_row(camera,y));
+}
+
+bool draw_battle_view(uint8_t screen[][256][3], const ChaseTiles *coast,
+                      const LandingTiles *tiles, unsigned index, BattleCamera camera) {
   BattleLandscape art;
   if(!screen || !coast || !tiles || !landscape_layers(&art,index)) return false;
   SpriteTile floor[GRAVITY_FLOOR_TILES];
@@ -119,25 +171,21 @@ bool draw_battle_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
     ground = (const SpriteTile *)floor;
   } else if(index == landingIndex[KAI_HOUSE_STAGE]) ground = tiles->lawn;
   for(unsigned y = 0; y < 168; y++) {
-    unsigned gy = (groundY+y)%256, sy = (skyY+y)%512;
-    for(unsigned x = 0; x < 256; x++) {
-      unsigned gx = (groundX+x)%512, sx = (skyX+x)%512;
-      unsigned ink = 0;
-      if(gy < 168) {
-        unsigned cell = art.pages[gx/256][gy/8][gx%256/8];
-        ink = landscape_ink(ground,cell,gx,gy);
-      }
-      unsigned color = art.groundColors[ink];
-      if(!ink && sy%256/8 < art.skyRows) {
-        unsigned page = 2+2*(sy/256)+sx/256;
-        unsigned cell = art.pages[page][sy%256/8][sx%256/8];
-        unsigned skyInk = landscape_ink(coast->sky,cell,sx,sy);
-        if(skyInk) color = art.skyColors[skyInk];
-      }
-      color_pixel(screen[y][x],color);
-    }
+    LandscapeRow row = camera_row(camera,y);
+    /* Exports include the first scanline, blanked during battle. */
+    for(unsigned x = 0; x < 256; x++)
+      color_pixel(screen[y][x],landscape_color(coast,&art,ground,row,x));
   }
   return true;
+}
+
+/* The foreground wraps after two pages. The sky scrolls through four
+ * pages and shows through the foreground's transparent pixels. */
+bool draw_battle_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
+                           const LandingTiles *tiles, unsigned index,
+                           unsigned groundX, unsigned groundY, unsigned skyX, unsigned skyY) {
+  BattleCamera camera = {groundX,groundY,skyX,skyY,true,true};
+  return draw_battle_view(screen,coast,tiles,index,camera);
 }
 
 static unsigned fall_sheet(unsigned fighter) {
@@ -225,34 +273,9 @@ static CameraStart kai_camera(unsigned fighter, unsigned sheet, bool allyTarget)
   return start;
 }
 
-/* The west and east pages adjoin at x = 256. A ground row beyond
- * the bottom of the drawing leaves the sky visible across the screen. */
-typedef struct {
-  unsigned groundX, groundY, skyX, skyY;
-  bool aboveHorizon;
-} LandscapeRow;
-
-static uint16_t landscape_color(const ChaseTiles *coast, const LandingArt *art,
-                                const SpriteTile *ground, LandscapeRow row, unsigned x) {
-  unsigned gx = (x+row.groundX)%512, sx = (x+row.skyX)%512;
-  const uint16_t (*page)[32] = gx < 256 ? art->west : art->ground;
-  const uint16_t (*sky)[32] = row.aboveHorizon ? upperSky : sx < 256 ? art->skyWest : art->sky;
-  unsigned ink = row.groundY < 168
-    ? landscape_ink(ground,page[row.groundY/8][gx%256/8],gx,row.groundY) : 0;
-  return ink ? art->groundPalette[ink] :
-    art->skyPalette[landscape_ink(coast->sky,sky[row.skyY/8][sx%256/8],sx,row.skyY)];
-}
-
-static void paint_landscape_row(uint8_t screen[][256][3], unsigned y, const ChaseTiles *coast,
-                                const LandingArt *art, const SpriteTile *ground, LandscapeRow row) {
-  for(unsigned x = 0; x < 256; x++) {
-    color_pixel(screen[y][x],y ? landscape_color(coast,art,ground,row,x) : 0);
-  }
-}
-
 static void draw_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
-                       const LandingArt *art, const SpriteTile *ground, unsigned tick, CameraStart start) {
-  unsigned initial = art->ground == kaiEast ? 11 : 13;
+                       const BattleLandscape *art, const SpriteTile *ground, unsigned tick, CameraStart start) {
+  unsigned initial = art == &stages[KAI_HOUSE_STAGE] ? 11 : 13;
   unsigned shake = ((tick >= 34 && tick < 45) || (tick >= 57 && tick < 67) ||
                     (tick >= 71 && tick < 75) || (tick >= 79 && tick < 83)) ? 2 : 0;
   for(unsigned y = 0; y < 168; y++) {
@@ -400,7 +423,7 @@ bool draw_airborne_view(uint8_t screen[][256][3], const ChaseTiles *coast, const
                         LandingStage stage, unsigned target, bool allyTarget, unsigned frame, unsigned offset, AttackView view) {
   if(!screen || !coast || (unsigned)stage >= KAI_HOUSE_STAGE || frame > AIRBORNE_PAN_FRAMES)
     return false;
-  const LandingArt *art = &stages[stage];
+  const BattleLandscape *art = &stages[stage];
   unsigned tick = frame ? frame-1 : 0;
   unsigned groundLine = allyTarget ? 100 : 92;
   unsigned skyLine = allyTarget ? 101 : 92;
@@ -623,20 +646,17 @@ void ground_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
 
 /* The training lawn uses the west page with a stationary sky. */
 void draw_training_lawn(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles) {
-  for(unsigned y = 0; y < 168; y++) {
-    LandscapeRow row = {0,y,0,(y+88)%256,false};
-    paint_landscape_row(screen,y,coast,&stages[KAI_HOUSE_STAGE],tiles->lawn,row);
-  }
+  BattleCamera camera = battle_camera(landingIndex[KAI_HOUSE_STAGE],false);
+  paint_camera(screen,coast,&stages[KAI_HOUSE_STAGE],tiles->lawn,camera);
 }
 
 bool draw_ground_view(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                       LandingStage stage, unsigned hero, unsigned enemy, bool reverse, unsigned tick, bool recover, unsigned offset) {
   if(!screen || !coast || !tiles || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
   unsigned scroll = offset+(tick < 33u+reverse ? 256 : 352);
-  for(unsigned y = 0; y < 168; y++) {
-    LandscapeRow row = {scroll,y,scroll,(y+344)%256,false};
-    paint_landscape_row(screen,y,coast,&stages[stage],coast->shore,row);
-  }
+  BattleCamera camera = battle_camera(landingIndex[stage],false);
+  camera.groundX = camera.skyX = scroll;
+  paint_camera(screen,coast,&stages[stage],coast->shore,camera);
   for(unsigned side = 0; side < 2; side++) {
     bool striking = side == reverse;
     if(striking && tick >= 35u+reverse) continue;
@@ -651,23 +671,20 @@ bool draw_retreat_view(uint8_t screen[][256][3], const ChaseTiles *coast, const 
                        LandingStage stage, bool land, bool descent) {
   if(!screen || !tiles || !coast || (unsigned)stage >= LANDING_STAGES) return false;
   const SpriteTile *ground = ground_tiles(coast,tiles,stage);
-  for(unsigned y = 0; y < 168; y++) {
-    unsigned sky = y+(land ? 344 : 172);
-    unsigned near = !land ? 256 : descent ? (y+254)%256 : y;
-    LandscapeRow row = {256,near,256,sky%256,sky < 256};
-    paint_landscape_row(screen,y,coast,&stages[stage],ground,row);
-  }
+  BattleCamera camera = battle_camera(landingIndex[stage],!land);
+  camera.groundX = camera.skyX = 256;
+  if(descent) camera.groundY = 254;
+  paint_camera(screen,coast,&stages[stage],ground,camera);
   return true;
 }
 
 bool draw_pursuit_view(uint8_t screen[][256][3], const ChaseTiles *coast,
                       LandingStage stage, int scroll, int ground, bool grounded) {
   if(!screen || !coast || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
-  for(unsigned y = 0; y < 168; y++) {
-    unsigned far = y+(grounded ? 344 : 172);
-    LandscapeRow row = {(unsigned)ground%512,grounded ? y : 256,(unsigned)scroll%512,far%256,far < 256};
-    paint_landscape_row(screen,y,coast,&stages[stage],coast->shore,row);
-  }
+  BattleCamera camera = battle_camera(landingIndex[stage],!grounded);
+  camera.groundX = (unsigned)ground;
+  camera.skyX = (unsigned)scroll;
+  paint_camera(screen,coast,&stages[stage],coast->shore,camera);
   return true;
 }
 
@@ -877,7 +894,7 @@ bool draw_launch_view(uint8_t screen[][256][3], const ChaseTiles *coast, const L
                       LandingStage stage, unsigned target, bool allyTarget, bool grounded, unsigned tick, bool shortLanding, unsigned offset) {
   if(!screen || !coast || !tiles || (unsigned)stage >= LANDING_STAGES ||
      tick >= LAUNCH_FRAMES || target >= REV1_ENEMIES) return false;
-  const LandingArt *art = &stages[stage];
+  const BattleLandscape *art = &stages[stage];
   bool kai = stage == KAI_HOUSE_STAGE;
   /* A shorter landing changes two scroll writes on the way down.
    * The rock and house scenes retain the heavy-hit timing. */
@@ -955,9 +972,9 @@ unsigned debris_row(bool cloud, unsigned phase, unsigned y, uint16_t cells[12]) 
 }
 
 static void draw_debris(uint8_t screen[][256][3], const LandingTiles *tiles,
-                        const LandingArt *art, unsigned tick, bool allyTarget, AttackView view) {
+                        const BattleLandscape *art, unsigned tick, bool allyTarget, AttackView view) {
   unsigned phase = tick >= 57 ? 3 : (tick-27)/10;
-  unsigned palette = art->ground == kaiEast ? kai_dust(tick,allyTarget) : effect_palette(tick);
+  unsigned palette = art == &stages[KAI_HOUSE_STAGE] ? kai_dust(tick,allyTarget) : effect_palette(tick);
   /* The previous turn leaves the color cycle running. A shortened
    * announcement brings the spray into its rapid cycle two ticks earlier. */
   if(view == REUSED_VIEW && tick < 96) {
@@ -1069,7 +1086,7 @@ bool draw_launch_landing(uint8_t screen[][256][3], const ChaseTiles *coast, cons
 bool draw_short_fall(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                      LandingStage stage, FallResult result, bool ally, unsigned age, unsigned offset, AttackView view) {
   if(!screen || !coast || !tiles || (unsigned)stage >= KAI_HOUSE_STAGE) return false;
-  const LandingArt *art = &stages[stage];
+  const BattleLandscape *art = &stages[stage];
   bool water = result == HIT_WATER;
   bool recover = result == RECOVER_ABOVE_GROUND;
   bool shake = water ? (age >= 18 && age < 29) || (age >= 41 && age < 51) ||
@@ -1183,7 +1200,7 @@ bool load_cliff_tiles(CliffTiles *tiles) {
 }
 
 static void cliff_background(uint8_t screen[][256][3], const ChaseTiles *coast,
-                             const LandingArt *art, unsigned step, bool allyTarget) {
+                             const BattleLandscape *art, unsigned step, bool allyTarget) {
   unsigned nearScroll = 416+(step==14 ? 54 : step*4);
   unsigned farScroll = 384+step*2;
   if(allyTarget) {
@@ -1191,17 +1208,8 @@ static void cliff_background(uint8_t screen[][256][3], const ChaseTiles *coast,
     farScroll = step == 14 ? 296 : 320-step*2;
   }
   for(unsigned y = 0; y < 168; y++) {
-    unsigned near = (y+254)%256, far = (y+344)%256;
-    for(unsigned x = 0; x < 256; x++) {
-      unsigned u = (x+nearScroll)%512;
-      unsigned v = (x+farScroll)%512;
-      const uint16_t (*ground)[32] = u < 256 ? art->west : art->ground;
-      const uint16_t (*sky)[32] = v < 256 ? art->skyWest : art->sky;
-      unsigned ink = near < 168 ? landscape_ink(coast->shore,ground[near/8][u%256/8],u,near) : 0;
-      unsigned color = ink ? art->groundPalette[ink] :
-          art->skyPalette[landscape_ink(coast->sky,sky[far/8][v%256/8],v,far)];
-      color_pixel(screen[y][x],y ? color : 0);
-    }
+    LandscapeRow row = {nearScroll,(y+254)%256,farScroll,(y+344)%256,false};
+    paint_landscape_row(screen,y,coast,art,coast->shore,row);
   }
 }
 
@@ -1301,7 +1309,7 @@ void draw_training_rocks(uint8_t screen[][256][3], const CliffTiles *tiles, Land
 }
 
 static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
-                       const LandingArt *art, unsigned fighter, unsigned sheet, bool allyTarget, int tick) {
+                       const BattleLandscape *art, unsigned fighter, unsigned sheet, bool allyTarget, int tick) {
   const PoseLayout *layout = fighter_pose_layout(sheet,POSE_CRASH);
   const uint16_t *colors = fighter_colors[fighter_sprites[fighter].colors];
   const CliffTiles *cliff = &tiles->cliff;
@@ -1349,7 +1357,7 @@ static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const 
   if(tick >= 9 && tick < 80) {
     /* The rock sprites follow the camera one frame later. */
     int rockOffset = tick < 22 ? offset+4 : tick < 24 ? 4 : 4*((tick-24)/4%2);
-    const uint16_t *palette = art->groundPalette == earthPlainColors ? earthRocks : namekRocks;
+    const uint16_t *palette = art->groundColors == earthPlainColors ? earthRocks : namekRocks;
     view.rocks = allyTarget && tick < 22 ? 8-rockOffset : rockOffset;
     moving_rocks(screen,cliff,palette,tick,12,2,&view);
   }
@@ -1787,7 +1795,7 @@ bool draw_landing(uint8_t screen[][256][3], const ChaseTiles *coast, const Landi
                   unsigned damage, unsigned tick) {
   unsigned duration = landing_duration(stage,fighter,allyTarget);
   if(tick >= duration || (unsigned)stage >= LANDING_STAGES) return false;
-  const LandingArt *art = &stages[stage];
+  const BattleLandscape *art = &stages[stage];
   bool message = tick < duration-9;
   unsigned sheet = fall_sheet(fighter);
   bool kai = stage == KAI_HOUSE_STAGE;

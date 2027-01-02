@@ -413,6 +413,9 @@ bool can_counter(const Exchange *e, uint16_t roll) {
   return (roll & 3) < chance;
 }
 
+/* Stronger or equal attackers use the first row. */
+const uint8_t disableDurations[2][4] = {{1,2,0,0},{1,0,0,0}};
+
 unsigned disable_target(TurnStatus *status, unsigned move, const Accuracy *attack,
                         unsigned sample, uint8_t *score, DamageRoll *roll) {
   DisableKind kind;
@@ -422,8 +425,7 @@ unsigned disable_target(TurnStatus *status, unsigned move, const Accuracy *attac
     case 0x1f:
     case 0x1a: {
       bool stronger = effective_power(&attack->attacker) >= effective_power(&attack->target);
-      unsigned draw = sample % 4;
-      duration = draw == 0 ? 1 : draw == 1 && stronger ? 2 : 0;
+      duration = disableDurations[!stronger][sample%4];
       kind = POWER_DISABLE;
       if(move == 0x1a) {
         kind = SINGLE_DISABLE;
@@ -545,15 +547,16 @@ uint16_t transfer_hp(uint16_t *attacker, uint16_t *target, unsigned score, Damag
   return amount;
 }
 
+const uint8_t kiDrainDivisors[2][8] = {
+  {10,11,12,13,14,16,18,20}, {3,4,5,6,7,8,9,10}
+};
+
 uint16_t drain_ki(const Strike *strike, uint16_t *target, unsigned score,
                   DamageRoll *roll, unsigned sample) {
   if(!score || roll->grade < 2) return 0;
-  static const unsigned divisors[][8] = {
-    {10,11,12,13,14,16,18,20}, {3,4,5,6,7,8,9,10}
-  };
   /* The cartridge starts division before loading max Ki. The dividend
    * still holds the defense product from the damage calculation. */
-  unsigned amount = defense_product(strike) / divisors[roll->grade > 2][sample % 8];
+  unsigned amount = defense_product(strike) / kiDrainDivisors[roll->grade > 2][sample % 8];
   if(amount > *target) amount = *target;
   *target -= amount;
   if(!(amount % 256)) roll->grade = 1;

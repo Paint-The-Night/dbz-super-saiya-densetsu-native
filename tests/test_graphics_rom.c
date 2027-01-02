@@ -162,7 +162,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
        ((entry == 0x05ea8f || entry == 0x05ea72) && cpu.pc == 0xeac6))) return;
     lakesnes_cpu_runOpcode(&cpu);
     if(entry == 0x05ca40 && cpu.k == 5 && cpu.pc == 0xca6a) return;
-    if((entry == 0x05ca90 || (entry >= 0x05d572 && entry < 0x05d7ce)) &&
+    if((entry == 0x059886 || entry == 0x05ca90 || (entry >= 0x05d572 && entry < 0x05d7ce)) &&
        cpu.k == 5 && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
     if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == (entry == 0x0598c8 ? 0x1ff : 0x202)) return;
   }
@@ -4684,26 +4684,55 @@ static unsigned landscape_pixel(unsigned base, unsigned page, unsigned x, unsign
   return ink ? 4*((tile>>10)&7)+ink : 0;
 }
 
+static void check_view_pixels(uint8_t pixels[][256][3], unsigned gx0, unsigned gy0,
+                              unsigned sx0, unsigned sy0, unsigned layers) {
+  for(unsigned y = 0; y < 168; y++)
+    for(unsigned x = 0; x < 256; x++) {
+      unsigned gx = gx0+x, gy = gy0+y, sx = sx0+x, sy = sy0+y;
+      unsigned ink = layers&4 ? landscape_pixel(0x18000,gx/256%2,gx,gy) : 0;
+      unsigned color = flight_word(0x280+2*ink);
+      if(!ink && (layers&8)) {
+        unsigned sky = landscape_pixel(0x1a000,2+sy/256%2*2+sx/256%2,sx,sy);
+        if(sky) color = flight_word(0x2c0+2*sky);
+      }
+      for(unsigned c = 0; c < 3; c++) {
+        unsigned level = (color>>(5*c))&31;
+        CHECK(pixels[y][x][c] == level*8+level/4);
+      }
+    }
+}
+
 static void check_landscape_pixels(unsigned id, const ChaseTiles *coast, const LandingTiles *tiles) {
   static uint8_t pixels[168][256][3];
   static const unsigned scroll[][4] = {{0,0,0,0},{184,54,193,214},{411,145,385,397}};
   for(unsigned i = 0; i < 3; i++) {
     const unsigned *s = scroll[i];
     CHECK(draw_battle_landscape(pixels,coast,tiles,id,s[0],s[1],s[2],s[3]));
-    for(unsigned y = 0; y < 168; y++)
-      for(unsigned x = 0; x < 256; x++) {
-        unsigned gx = s[0]+x, gy = s[1]+y, sx = s[2]+x, sy = s[3]+y;
-        unsigned ink = landscape_pixel(0x18000,gx/256%2,gx,gy);
-        unsigned color = flight_word(0x280+2*ink);
-        if(!ink) {
-          unsigned sky = landscape_pixel(0x1a000,2+sy/256%2*2+sx/256%2,sx,sy);
-          if(sky) color = flight_word(0x2c0+2*sky);
-        }
-        for(unsigned c = 0; c < 3; c++) {
-          unsigned level = (color>>(5*c))&31;
-          CHECK(pixels[y][x][c] == (level*8+level/4));
-        }
-      }
+    check_view_pixels(pixels,s[0],s[1],s[2],s[3],12);
+  }
+
+  /* ShowLayers preserves the horizontal pan, resets vertical scroll
+   * and stops motion. Compare both halves using Load's tile buffers. */
+  for(unsigned flying = 0; flying < 2; flying++) {
+    for(unsigned side = 0; side < 2; side++) {
+      ram[0x17d2] = 0xfe | flying;
+      memset(ram+0x17dd,0xff,10);
+      memset(ram+0x14ff,0xff,2);
+      ram[0x17df] = ram[0x17e3] = 0;
+      ram[0x17e0] = ram[0x17e4] = side;
+      run(0x059886);
+      BattleCamera camera = battle_camera(id,flying);
+      camera.groundX = camera.skyX = side*256;
+      CHECK(!flight_word(0x14ff) && !flight_word(0x17dd));
+      CHECK(camera.groundX == flight_word(0x17df));
+      CHECK(camera.groundY == flight_word(0x17e1));
+      CHECK(camera.skyX == flight_word(0x17e3));
+      CHECK(camera.skyY == flight_word(0x17e5));
+      CHECK(ram[0xb0] == (16 | (camera.showGround ? 4 : 0) | (camera.showSky ? 8 : 0)));
+      CHECK(draw_battle_view(pixels,coast,tiles,id,camera));
+      check_view_pixels(pixels,flight_word(0x17df),flight_word(0x17e1),
+                        flight_word(0x17e3),flight_word(0x17e5),ram[0xb0]);
+    }
   }
 }
 

@@ -61,16 +61,16 @@ static bool show_action(BattleImage *image, unsigned fighter, unsigned slot) {
   return true;
 }
 
-static bool export_landscape(unsigned id, const char *path) {
+static bool export_landscape(unsigned id, const char *path, bool flying) {
   static ChaseTiles coast;
   static LandingTiles tiles;
   static uint8_t halves[2][168][256][3];
   if(!load_chase_tiles(&coast) || !load_landing_tiles(&tiles)) return false;
-  BattleLandscape art;
-  if(!landscape_layers(&art,id)) return false;
-  unsigned skyY = id == GRAVITY_LANDSCAPE || art.skyRows == 21 ? 0 : 344;
-  for(unsigned side = 0; side < 2; side++)
-    if(!draw_battle_landscape(halves[side],&coast,&tiles,id,256*side,0,256*side,skyY)) return false;
+  BattleCamera camera = battle_camera(id,flying);
+  for(unsigned side = 0; side < 2; side++) {
+    camera.groundX = camera.skyX = 256*side;
+    if(!draw_battle_view(halves[side],&coast,&tiles,id,camera)) return false;
+  }
   FILE *out = fopen(path,"wbx");
   if(!out) return false;
   bool ok = fprintf(out,"P6\n512 168\n255\n") > 0;
@@ -83,12 +83,13 @@ static bool export_landscape(unsigned id, const char *path) {
 int main(int argc, char **argv) {
   char *end = NULL;
   if(argc > 1 && !strcmp(argv[1],"--landscape")) {
-    unsigned long id = argc == 4 ? strtoul(argv[2],&end,10) : BATTLE_LANDSCAPES;
+    bool flying = argc == 5 && !strcmp(argv[4],"--flying");
+    unsigned long id = argc == 4 || flying ? strtoul(argv[2],&end,10) : BATTLE_LANDSCAPES;
     if(id >= BATTLE_LANDSCAPES || end == argv[2] || *end) {
-      fprintf(stderr,"Usage: dbz-formation --landscape 0-%d output.ppm\n",BATTLE_LANDSCAPES-1);
+      fprintf(stderr,"Usage: dbz-formation --landscape 0-%d output.ppm [--flying]\n",BATTLE_LANDSCAPES-1);
       return 1;
     }
-    if(export_landscape(id,argv[3])) return 0;
+    if(export_landscape(id,argv[3],flying)) return 0;
     fprintf(stderr,"Cannot export landscape %lu to new file %s\n",id,argv[3]);
     return 1;
   }

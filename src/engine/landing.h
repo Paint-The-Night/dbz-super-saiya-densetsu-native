@@ -18,6 +18,7 @@ typedef struct {
   const uint16_t *groundColors, *skyColors;
   const uint16_t (*pages[6])[32];
   unsigned skyRows;
+  const uint16_t *effectPalette; /* Dust or spray on impact, if available. */
 } BattleLandscape;
 extern const uint8_t landingIndex[LANDING_STAGES], interiorChoices[INTERIOR_MAPS];
 extern const uint8_t landscapeChoices[LANDSCAPE_CHOICES];
@@ -63,6 +64,14 @@ typedef struct {
   uint8_t lawn[115][8][8];
   uint8_t debris[288][8][8], shadow[2][8][8];
 } LandingTiles;
+
+typedef struct {
+  unsigned groundX, groundY, skyX, skyY;
+  bool showGround, showSky;
+} BattleCamera;
+BattleCamera battle_camera(unsigned index, bool flying);
+bool draw_battle_view(uint8_t screen[][256][3], const ChaseTiles *coast,
+                      const LandingTiles *tiles, unsigned index, BattleCamera camera);
 
 /* Render 256 by 168 pixels with independent foreground and sky offsets. */
 bool draw_battle_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,

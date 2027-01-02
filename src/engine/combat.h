@@ -168,6 +168,7 @@ typedef struct {
 } TurnStatus;
 
 /* Return the duration inflicted by this hit, before stacking. */
+extern const uint8_t disableDurations[2][4], kiDrainDivisors[2][8];
 unsigned disable_target(TurnStatus *status, unsigned move, const Accuracy *attack,
                         unsigned sample, uint8_t *score, DamageRoll *roll);
 bool skip_disabled_turn(TurnStatus *status);
