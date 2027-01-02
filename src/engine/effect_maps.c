@@ -10,6 +10,81 @@
 /* A shorter animation stage can reuse all rows below a given cut. */
 #define MAP(top, art, skip, packed) {top, sizeof(art)/sizeof((art)[0])-(skip), (art)+(skip), packed}
 #include "effect_maps.inc"
+#include "effect_art.inc"
+
+EffectSheet effect_sheet(unsigned id) {
+  /* Each entry starts a run that lasts until the next effect ID. */
+  static const struct { uint8_t first, sheet; } runs[] = {
+    {0x00,FX_CLIFF}, {0x02,FX_SPRAY}, {0x04,FX_RUSH}, {0x06,FX_ROCKS},
+    {0x07,FX_DIAGONAL}, {0x09,FX_RADIAL}, {0x0a,FX_DIAGONAL}, {0x0c,FX_RADIAL},
+    {0x0d,FX_DIAGONAL}, {0x0f,FX_SWIRLS}, {0x10,FX_FLIGHT}, {0x1c,FX_RUSH},
+    {0x1f,FX_DIAGONAL}, {0x20,FX_STREAKS}, {0x21,FX_ENERGY}, {0x24,FX_STREAKS},
+    {0x25,FX_ORBS}, {0x28,FX_TRAINING}, {0x2d,FX_ENERGY}, {0x30,FX_BEAM},
+    {0x3c,FX_SPIRAL}, {0x48,FX_IMPACT}, {0x4e,FX_BEAM}, {0x4f,FX_LIGHTNING},
+    {0x51,FX_APPROACH}, {0x65,FX_SHARDS}, {0x67,FX_ENERGY}, {0x69,FX_SHARDS},
+    {0x6a,FX_ENERGY}, {0x6b,FX_STREAKS}, {0x6c,FX_SHARDS}, {0x6e,FX_STREAKS},
+    {0x6f,FX_SHARDS}, {0x70,FX_ENERGY}, {0x74,FX_STREAKS}, {0x75,FX_ENERGY},
+    {0x76,FX_FLIGHT}, {0x77,FX_ENERGY}, {0x78,FX_ROCKS}, {0x7b,FX_ORBS},
+    {0x7d,FX_ENERGY}, {0x7f,FX_STREAKS}, {0x80,FX_CLIFF}, {0x81,FX_ENERGY},
+    {0x83,FX_EXPLOSION}, {0x8a,FX_FLIGHT}, {0x8c,FX_ENERGY}, {0x8e,FX_SHARDS},
+    {0x8f,FX_ENERGY}, {0x90,FX_SHARDS}, {0x91,FX_APE_BODY}, {0x92,FX_APE_BODY_ALT},
+    {0x93,FX_APE_ARM}, {0x94,FX_APE_ARM_ALT}, {0x95,FX_SMOKE}, {0x96,FX_FRAGMENTS},
+    {0x97,FX_APE_FACE}, {0x98,FX_APE_FACE_ALT}, {0x99,FX_SMOKE}, {0x9a,FX_FLIGHT},
+    {0x9b,FX_ENERGY},
+  };
+  if(id >= EFFECT_COUNT) return FX_SHEET_COUNT;
+  for(unsigned i = 1; i < sizeof runs/sizeof *runs; i++)
+    if(id < runs[i].first) return runs[i-1].sheet;
+  return runs[sizeof runs/sizeof *runs-1].sheet;
+}
+
+const EffectArt *effect_art(EffectSheet sheet) {
+  static const EffectArt art[FX_SHEET_COUNT] = {
+    [FX_BEAM] = {beamTiles,BEAM_TILES,2},
+    [FX_SWIRLS] = {swirlsTiles,sizeof swirlsTiles/sizeof *swirlsTiles,2},
+    [FX_STREAKS] = {streaksTiles,sizeof streaksTiles/sizeof *streaksTiles,4},
+    [FX_ORBS] = {orbsTiles,sizeof orbsTiles/sizeof *orbsTiles,4},
+    [FX_SHARDS] = {shardsTiles,sizeof shardsTiles/sizeof *shardsTiles,4},
+    [FX_SPIRAL] = {spiralTiles,sizeof spiralTiles/sizeof *spiralTiles,2},
+    [FX_IMPACT] = {impactTiles,sizeof impactTiles/sizeof *impactTiles,2},
+    [FX_LIGHTNING] = {lightningTiles,sizeof lightningTiles/sizeof *lightningTiles,2},
+    [FX_APPROACH] = {approachTiles,sizeof approachTiles/sizeof *approachTiles,2},
+    [FX_FRAGMENTS] = {fragmentsTiles,sizeof fragmentsTiles/sizeof *fragmentsTiles,4},
+  };
+  if((unsigned)sheet >= FX_SHEET_COUNT || !art[sheet].tiles) return NULL;
+  return &art[sheet];
+}
+
+unsigned battle_effect_frame(unsigned id, unsigned tick) {
+  /* Lightning switches before the first upload, then every eight frames.
+   * All other layouts in this range stay loaded until the script replaces them. */
+  if(tick%16 < 8) {
+    if(id == 0x41) return 0x42;
+    if(id == 0x42) return 0x41;
+  }
+  return id;
+}
+
+bool battle_effect_scanline(uint8_t ink[256], unsigned id, unsigned y) {
+  const BattleEffectMap *map = battle_effect_map(id);
+  if(!ink || !map || y >= EFFECT_ROWS*8) return false;
+  memset(ink,0,256);
+  if(y/8 < map->top || y/8 >= map->top+map->height) return true;
+  const BattleEffectRow *row = &map->rows[y/8-map->top];
+  const EffectArt *art = effect_art(effect_sheet(id));
+  if(!art || row->left+row->count > EFFECT_COLUMNS) return false;
+  for(unsigned i = 0; i < row->count; i++) {
+    unsigned cell = row->tiles[i], tile = cell & 1023;
+    if(tile >= art->count) return false;
+    unsigned v = (cell & 0x8000) ? 7-y%8 : y%8;
+    const char *pixels = art->tiles[tile][v];
+    for(unsigned x = 0; x < 8; x++) {
+      char pixel = pixels[(cell & 0x4000) ? 7-x : x];
+      ink[8*(row->left+i)+x] = pixel == '.' ? 0 : pixel-'A'+1;
+    }
+  }
+  return true;
+}
 
 const BattleEffectMap *battle_effect_map(unsigned id) {
   if(id < FIRST_EFFECT_MAP || id > LAST_EFFECT_MAP) return NULL;

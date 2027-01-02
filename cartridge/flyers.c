@@ -1,6 +1,7 @@
 #include "art.h"
 #include "compress.h"
 #include "engine/flyers.h"
+#include "engine/effect_maps.h"
 #include "engine/impact.h"
 #include "engine/melee.h"
 #include "engine/roster.h"

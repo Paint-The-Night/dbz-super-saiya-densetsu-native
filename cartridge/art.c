@@ -27,7 +27,7 @@ bool read_indexed_tile(SpriteTile tile, const char *pixels, unsigned stride) {
 
 size_t compress_tiles(SpriteTile *tiles, unsigned count, unsigned planes, uint8_t *output) {
   uint8_t data[SKY_TILES*32] = {0};
-  if(!count || count > SKY_TILES || (planes != 2 && planes != 4)) return 0;
+  if((planes != 2 && planes != 4) || !count || count > sizeof data/(8*planes)) return 0;
   /* The game interleaves planes after expanding a block. */
   for(unsigned t = 0; t < count; t++)
     for(unsigned plane = 0; plane < planes; plane++)

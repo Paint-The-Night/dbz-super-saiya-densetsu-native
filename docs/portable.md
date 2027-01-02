@@ -606,6 +606,30 @@ times from action selection to the effect check. The second stream
 advances 9,824 times over the same interval. The interactive player estimates wait times,
 so selecting the same card alone does not guarantee this outcome.
 
+#### Battle effect layers
+
+The player and cartridge share the sheet selection for all 156 effect
+IDs. For example, Kamehameha uses layout $30 in `effect_maps.inc` and
+the beam tiles in `effect_art.inc`. Edit the row positions to reshape
+the shot or the tile pixels to change its shading. A dot represents
+transparent ink. Letters start at palette index 1.
+
+For IDs $30 through $64, call `battle_effect_frame(id,tick)` with the
+original ID and elapsed frames. Pass the returned map to
+`battle_effect_scanline(ink,map,y)` to draw 256 palette indices.
+This draws one isolated layer. The caller supplies scrolling, palette
+cycles and compositing. For incremental tilemap edits,
+`apply_battle_effect` preserves cells outside the specified runs.
+
+The two lightning layouts exchange places before the first frame and
+every eight frames thereafter. The other 51 layouts stay on screen
+until replaced. The graphics test executes the original decoder and
+checks every pixel of each layout against the decoded tile planes.
+It also runs the original effect dispatcher through the lightning
+counter wrap and checks the destination layer and transfer length.
+These checks cover the graphics independently of which moves the
+field player can currently perform.
+
 #### Kamehameha
 
 Move 5 cuts from the paired introduction to Goku charging his attack.

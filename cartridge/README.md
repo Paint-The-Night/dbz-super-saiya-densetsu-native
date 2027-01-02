@@ -532,6 +532,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:DFE3–E017 | 02DFE3–02E017 | 53 | reactions.s, check both actors for completion and scale movement speed |
 | $05:E018–E0B0 | 02E018–02E0B0 | 153 | battle_effects.s, select a graphics sheet, decompress it and queue its VRAM transfer |
 | $05:E0B1–E101 | 02E0B1–02E101 | 81 | Pointers to 27 shared effect sheets |
+| $05:E102–E25F | 02E102–02E25F | 350 | battle_effects.s, active frame dispatch, 156 handler slots and layer assignment |
+| $05:EA52–EB30 | 02EA52–02EB30 | 223 | battle_effects.s, tile runs, compressed maps and alternating lightning |
 | $05:F82B–F885 | 02F82B–02F885 | 91 | battle_effects.s, load a backdrop and reset the layer scroll |
 | $05:F886–F8A0 | 02F886–02F8A0 | 27 | Nine battle backdrop pointers |
 | $05:F8A1–F9AF | 02F8A1–02F9AF | 271 | battle_effects.s, expand symmetric rows, queue, mirror and clear the tilemap |
@@ -610,7 +612,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple ranges in $0C | landscape.c | 2,304 | Seven room and ten outdoor color schemes plus four water palettes for Earth and Namek |
 | $0C:DB00–E152 | 065B00–066152 | 1,619 | 136 four-bit smoke tiles |
 | $0C:E194–E49F | 066194–06649F | 780 | 92 energy effect tiles |
+| $0C:E4A0–E6D3 | 0664A0–0666D3 | 564 | 64 four-bit orb tiles |
+| $0C:E6D4–EBE5 | 0666D4–066BE5 | 1,298 | 103 four-bit shard tiles |
 | $0C:EBE6–EF08 | 066BE6–066F08 | 803 | Dragon Radar, 36 compressed four-bit tiles |
+| $0C:EF10–F099 | 066F10–067099 | 394 | 33 four-bit streak tiles |
 | $0C:F233–F821 | 067233–067821 | 1,519 | Gravity room, 114 compressed tiles |
 | $0C:F822–FA62 | 067822–067A62 | 577 | Gravity room layout |
 | $0C:FA80–FAFF | 067A80–067AFF | 128 | Gravity room palette and empty rows |
@@ -626,11 +631,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0E:997D–A1EF | 07197D–0721EF | 2,163 | 187 two-bit Ki training aura tiles |
 | $0E:A1F0–A6EA | 0721F0–0726EA | 1,275 | 110 two-bit combat effect tiles, including the rush aura |
 | $0E:A6EB–B1E2 | 0726EB–0731E2 | 2,808 | 374 two-bit radial background tiles |
+| $0E:B1E3–BA2B | 0731E3–073A2B | 2,121 | 192 two-bit swirl tiles |
 | $0E:BA2C–BAC2 | 073A2C–073AC2 | 151 | 28 diagonal speed-line tiles |
 | $0E:BAC3–C57B | 073AC3–07457B | 2,745 | 288 spray and debris tiles |
+| $0E:C57C–D7B4 | 07457C–0757B4 | 4,665 | 441 two-bit tiles for approaching projectiles |
 | $0E:D7B5–DDC5 | 0757B5–075DC5 | 1,553 | 136 cliff base tiles |
 | $0E:DDC6–E4F1 | 075DC6–0764F1 | 1,836 | 188 rock and fragment tiles |
 | $0E:E4F2–EE44 | 0764F2–076E44 | 2,387 | 246 two-bit technique tiles including the Kamehameha beam |
+| $0E:EE45–F79D | 076E45–07779D | 2,393 | 235 two-bit spiral beam, lightning and impact tiles |
 | $0E:FBB6–FFFF | 077BB6–077FFF | 1,098 | $FF padding |
 | $0F:8000–9F51 | 078000–079F51 | 8,018 | Field sheets 0–5 |
 | $0F:9F59–A22C | 079F59–07A22C | 724 | Field sheets 6–7 |
@@ -638,6 +646,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0F:B5D5–C8C9 | 07B5D5–07C8C9 | 4,853 | Field sheets 18–28 |
 | $0F:C8CF–D72E | 07C8CF–07D72E | 3,680 | Field sheets 29–37 |
 | $0F:D730–EC78 | 07D730–07EC78 | 5,449 | Great Ape faces, two four-bit sheets with 80 shared tiles |
+| $0F:EC79–ED99 | 07EC79–07ED99 | 289 | 16 four-bit fragment tiles |
+| $0F:ED9A–F81F | 07ED9A–07F81F | 2,694 | 239 two-bit beam and impact tiles |
+| $0F:F820–F9C5 | 07F820–07F9C5 | 422 | 44 two-bit narrow beam and lightning tiles |
 | $0F:F9C6–FFFF | 07F9C6–07FFFF | 1,594 | $FF padding |
 | $10:81ED–827C | 0801ED–08027C | 144 | Eight layouts for timed effects and shadows from landing.c |
 | $10:82BD–83BC | 0802BD–0803BC | 256 | Four follow-up speed-line gradients and their dim phases |

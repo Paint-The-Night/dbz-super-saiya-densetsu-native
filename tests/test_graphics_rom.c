@@ -142,6 +142,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(cpu.k == 6 && cpu.pc == 0xedad) cameraUpdate = UPDATE_COLUMN;
     if(cpu.k == 6 && cpu.pc == 0xedb2) cameraUpdate = UPDATE_ROW;
     if(entry == 0x00877e && cpu.k == 0 && cpu.pc == 0x87d0) return;
+    if((entry == 0x05e089 || entry == 0x05e102) && cpu.k == 5 && cpu.pc == 0x9000) return;
     if(entry == 0x05f831 && cpu.k == 5 && cpu.pc == 0xf844) return;
     /* Effect tilemap is complete before the display helpers run. */
     if(cpu.k == 5 && ((entry == 0x05eb08 && cpu.pc == 0xeb27) ||
@@ -4300,6 +4301,98 @@ static void test_battle_backdrops(void) {
   source = 0;
 }
 
+/* Execute the cartridge sheet selector and decompressor. Read the
+ * interleaved SNES bitplanes independently of the C graphics packer. */
+static void test_effect_art(void) {
+  uint8_t ink[256];
+  CHECK(effect_sheet(EFFECT_COUNT) == FX_SHEET_COUNT);
+  CHECK(!effect_art(FX_SHEET_COUNT));
+  CHECK(!battle_effect_scanline(ink,FIRST_EFFECT_MAP-1,0));
+  CHECK(!battle_effect_scanline(ink,LAST_EFFECT_MAP+1,0));
+  CHECK(!battle_effect_scanline(ink,FIRST_EFFECT_MAP,8*EFFECT_ROWS));
+  for(unsigned id = 0; id < EFFECT_COUNT; id++) {
+    unsigned sheet = rom[0xe92b2+id];
+    CHECK(effect_sheet(id) == sheet);
+    const EffectArt *art = effect_art(sheet);
+    bool mapped = id >= FIRST_EFFECT_MAP && id <= LAST_EFFECT_MAP;
+    if(mapped) CHECK(art && art->planes == 2);
+    if(!art) continue;
+    CHECK(pose_word(pose_pointer(0x2e0b1+3*sheet)) == art->count*8*art->planes);
+    memset(ram,0,sizeof ram);
+    source = 0x05e089;
+    run_with_a(source,id);
+    SpriteTile tiles[MAX_EFFECT_TILES];
+    CHECK(art->count <= MAX_EFFECT_TILES);
+    for(unsigned t = 0; t < art->count; t++) {
+      for(unsigned y = 0; y < 8; y++) {
+        for(unsigned x = 0; x < 8; x++) {
+          unsigned color = 0;
+          for(unsigned b = 0; b < art->planes; b++) {
+            unsigned at = 0x10000+t*8*art->planes+16*(b/2)+2*y+b%2;
+            color |= ((ram[at] >> (7-x)) & 1) << b;
+          }
+          CHECK(art->tiles[t][y][x] == (color ? 'A'+color-1 : '.'));
+          tiles[t][y][x] = color;
+        }
+      }
+    }
+    if(!mapped) continue;
+    memset(ram,0,sizeof ram);
+    ram[0x1540] = id;
+    source = id == 0x41 || id == 0x42 || id == 0x4b ? 0x05eb08 :
+             id < 0x51 ? 0x05ea8f : 0x05ea72;
+    run(source);
+    for(unsigned y = 0; y < EFFECT_ROWS*8; y++) {
+      CHECK(battle_effect_scanline(ink,id,y));
+      for(unsigned x = 0; x < 256; x++) {
+        unsigned pos = 0x10000+2*(y/8*32+x/8);
+        unsigned cell = ram[pos]+256u*ram[pos+1];
+        CHECK((cell & 1023) < art->count);
+        unsigned u = (x ^ (cell >> 14 & 1 ? 7 : 0)) & 7;
+        unsigned v = (y ^ (cell >> 15 ? 7 : 0)) & 7;
+        CHECK(ink[x] == tiles[cell & 1023][v][u]);
+      }
+    }
+  }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
+/* Start from the active dispatch gate, including the map clear and
+ * transfer setup. Keep the same RAM through the phase counter wrap. */
+static void test_effect_updates(void) {
+  source = 0x05e102;
+  for(unsigned id = FIRST_EFFECT_MAP; id <= LAST_EFFECT_MAP; id++) {
+    bool lightning = id == 0x41 || id == 0x42;
+    memset(ram,0,sizeof ram);
+    ram[0x1540] = id;
+    ram[0x1541] = 2+id%3;
+    ram[0x1546] = 0x80;
+    for(unsigned tick = 0; tick < (lightning ? 145u : 2u); tick++) {
+      ram[0x800] = 0;
+      run(source);
+      unsigned frame = battle_effect_frame(id,tick);
+      CHECK(ram[0x1540] == frame);
+      CHECK(ram[0x1546] == (lightning ? 128+(tick+1)%128 : 0));
+      bool upload = !tick || (lightning && !(tick%8));
+      CHECK(ram[0x800] == (upload ? 0x80 : 0));
+      if(!upload) continue;
+      CHECK((ram[0x801]+256u*ram[0x802]) == 0x6000+0x800*(id%3));
+      CHECK(ram[0x806]+256u*ram[0x807] == 22*64);
+      uint16_t screen[EFFECT_ROWS][EFFECT_COLUMNS] = {0};
+      CHECK(apply_battle_effect(screen,frame));
+      for(unsigned y = 0; y < EFFECT_ROWS; y++) {
+        for(unsigned x = 0; x < EFFECT_COLUMNS; x++) {
+          unsigned at = 0x10000+2*(32*y+x);
+          CHECK(screen[y][x] == ram[at]+256u*ram[at+1]);
+        }
+      }
+    }
+  }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
 static void test_effect_maps(void) {
   uint16_t screen[EFFECT_ROWS][EFFECT_COLUMNS];
   CHECK(!apply_battle_effect(screen,0x2f));
@@ -4336,6 +4429,8 @@ int main(int argc, char **argv) {
   test_training_motion();
   test_battle_backdrops();
   test_effect_maps();
+  test_effect_art();
+  test_effect_updates();
   test_body_change();
   test_pose_sheets();
   test_snake_way();

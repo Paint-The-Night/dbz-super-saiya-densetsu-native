@@ -90,6 +90,200 @@ DecodeStream:
     jmp $96ed
 .assert * = $05e0b1, error, "sheet loader size changed"
 
+.org $05e102
+UpdateEffect:
+    lda $1546
+    bmi @active
+    rts
+@active:
+    lda #0
+    xba
+    lda $1540
+    rep #$20
+    asl a
+    tax
+    sep #$20
+    jmp ($e117,x)
+
+; The interpreter enters through this table once per active frame.
+; Each entry is a bank-local address. Two slots have no handler.
+Handlers:
+    .word $f3aa,$f410,$f480,$f480,$f54f,$f708,0,$f76b
+    .word $f77a,$f782,$f7b3,$f7c2,$f782,$f7ca,$f820,$f782
+    .repeat 12
+        .word $f167
+    .endrepeat
+    .word $f70d,$f712,$f717,$f119
+    .word $f06a,$ef5a,$eed4,$ef26,$f06a,$efcc,$ece4,$eb36
+    .word $f6ef,$f6f4,$f6f9,$f6fe,$f703,$ee01,$edb4,$ed4a
+    .repeat $51-$30, id
+        .if id = $41-$30 .or id = $42-$30
+            .word .loword(AlternateLightning)
+        .elseif id = $4b-$30
+            .word .loword(CompressedMap)
+        .else
+            .word .loword(BeamMap)
+        .endif
+    .endrepeat
+    .repeat $65-$51
+        .word .loword(ApproachMap)
+    .endrepeat
+    .word $ea0e,$e9d4,$f06a,$ed46,$e9a2,$e97b,$f06a,$e921
+    .word $e8dc,$f06a,$e87f,$f06a,$e845,$e7ff,$eb31,$f0ea
+    .word $f0ee,$e6d6,$e6b1,$e659,$e655,$e61b,$e5aa,$ec61
+    .word $e565,$e446,$f06a,$e38e,$e342,$e347
+    .word .loword(BlastMap),.loword(BlastMap),.loword(CompressedBlast)
+    .word .loword(BlastMap),.loword(BlastMap),.loword(CompressedBlast),.loword(CompressedBlast)
+    .word $f156,$e6d6,$ee99,$ee5e,$e31f,$e2f8,$e2bd
+    .repeat 4
+        .word .loword(Stop)
+    .endrepeat
+    .word $e260,0,.loword(AssignLayer),.loword(AssignLayer),$e260,$f13b,$ed88
+.assert * - Handlers = 2*$9c, error, "effect handler count"
+Stop:
+    stz $1546
+    rts
+AssignLayer:
+    lda $1541
+    sta $1511
+    sta $1521
+    stz $1546
+    rts
+.assert * = $05e260, error, "effect dispatch size changed"
+
+; Three banks store lists of tilemap runs. Each list starts with
+; a byte offset and continues until the end-of-row or end-of-map tag.
+.org $05ea52
+BlastMap:
+    jsr .loword(ClearMap)
+    lda #0
+    xba
+    lda $1540
+    sec
+    sbc #$83
+    asl a
+    tax
+    lda #$10
+    sta $02
+    rep #$20
+    lda $1093ed,x
+    jmp .loword(DrawRuns)
+    sep #$20
+ApproachMap:
+    jsr .loword(ClearMap)
+    lda #0
+    xba
+    lda $1540
+    sec
+    sbc #$51
+    asl a
+    tax
+    lda #$1e
+    sta $02
+    rep #$20
+    lda $1ec0c6,x
+    jmp .loword(DrawRuns)
+    sep #$20
+BeamMap:
+    jsr .loword(ClearMap)
+    lda #0
+    xba
+    lda $1540
+    sec
+    sbc #$30
+    asl a
+    tax
+    lda #$17
+    sta $02
+    rep #$20
+    lda $17969c,x
+DrawRuns:
+    .a16
+    sta $00
+    ldy #0
+@row:
+    lda [$00],y
+    tax
+    iny
+    iny
+@tile:
+    lda [$00],y
+    iny
+    iny
+    cmp #$ffff
+    beq @done
+    cmp #$fffe
+    beq @row
+    sta $7f0000,x
+    inx
+    inx
+    bra @tile
+@done:
+    sep #$20
+    .a8
+    jsr .loword(QueueMap)
+    jsr .loword(SelectLayer)
+    jsr .loword(ResetScroll)
+    rts
+
+CompressedBlast:
+    lda #0
+    xba
+    lda $1540
+    sec
+    sbc #$83
+    asl a
+    tax
+    lda #$10
+    sta $85
+    rep #$20
+    lda $1093ed,x
+    sta $83
+    sep #$20
+    bra ExpandMap
+
+; Preserve the phase across ResetScroll. The high bit keeps this
+; effect running, including when the counter wraps from $ff to $80.
+AlternateLightning:
+    lda $1546
+    pha
+    and #7
+    bne @advance
+    lda $1540
+    eor #3
+    sta $1540
+    jsr .loword(CompressedMap)
+@advance:
+    pla
+    inc a
+    bne @save
+    lda #$80
+@save:
+    sta $1546
+    rts
+CompressedMap:
+    lda #0
+    xba
+    lda $1540
+    sec
+    sbc #$30
+    asl a
+    tax
+    lda #$17
+    sta $85
+    rep #$20
+    lda $17969c,x
+    sta $83
+    sep #$20
+ExpandMap:
+    ldy #0
+    jsr $96ed
+    jsr .loword(QueueMap)
+    jsr .loword(SelectLayer)
+    jsr .loword(ResetScroll)
+    rts
+.assert * = $05eb31, error, "effect map size changed"
+
 .org $05f82b
 LoadBackdrop:
     pha

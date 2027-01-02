@@ -2444,7 +2444,10 @@ static void beam_backdrop(uint8_t screen[][256][3], unsigned tick, unsigned sky,
     unsigned row = y/8;
     RushStreak streak = rush_streaks[row];
     /* The bright phase shifts only the beam layer down two pixels. */
-    unsigned beamY = y-(dim ? 0 : 2);
+    uint8_t beam[256];
+    unsigned shift = dim ? 0 : 2;
+    bool firing = tick >= BEAM_FIRE && tick < BEAM_FLASH && y >= shift &&
+                  battle_effect_scanline(beam,KAMEHAMEHA_RELEASE,y-shift);
     for(unsigned x = 0; x < 256; x++) {
       unsigned color;
       if(tick < BEAM_SKY) color = sky;
@@ -2457,8 +2460,8 @@ static void beam_backdrop(uint8_t screen[][256][3], unsigned tick, unsigned sky,
         unsigned cell = diagonalMap[row][x/8];
         unsigned ink = beam_ink(diagonalTiles,cell,x,y);
         color = ink ? colors[beamShades[((cell>>8)&12)+ink]] : gradient->streak;
-        if(tick >= BEAM_FIRE && beamY/8 < COUNT(beamMap)) {
-          unsigned light = beam_ink(beamTiles,beamMap[beamY/8][x/8],x,beamY);
+        if(firing) {
+          unsigned light = beam[x];
           unsigned phase = tick+1 == BEAM_FLASH ? 2 : (tick-BEAM_FIRE)%3;
           if(light) color = rush_colors[GOLD_AURA][phase][light];
         }

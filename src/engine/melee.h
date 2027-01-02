@@ -19,7 +19,7 @@ void enter_great_ape(GreatApe *ape, int y);
 bool move_great_ape(GreatApe *ape, bool retreat, uint8_t speed, uint8_t distance, uint8_t tempo);
 bool lower_great_ape(GreatApe *ape, unsigned stop, unsigned frame);
 
-enum { DIAGONAL_TILES = 28, BEAM_TILES = 246, PROJECTILE_TILES = 157 };
+enum { DIAGONAL_TILES = 28, PROJECTILE_TILES = 157 };
 enum { BURST_TILES = 238, RADIAL_TILES = 374, SMOKE_TILES = 136 };
 extern const uint16_t burst_colors[2][4], smoke_colors[8], smoke_glow[8];
 extern const char smokeTiles[SMOKE_TILES][8][9];
@@ -30,7 +30,7 @@ extern const uint16_t smallOrbMap[36], orbMap[100], smallBurstMap[144], middleBu
 void wide_explosion(uint16_t map[744]);
 extern const uint16_t radialMap[704], raysMap[744], largeBurstMap[744];
 extern const char projectileTiles[PROJECTILE_TILES][8][9];
-extern const char diagonalTiles[DIAGONAL_TILES][8][9], beamTiles[BEAM_TILES][8][9];
+extern const char diagonalTiles[DIAGONAL_TILES][8][9];
 extern const uint16_t diagonalMap[22][32];
 
 /* $05:F8B2 expands each half-row into a centered 32-tile strip.
