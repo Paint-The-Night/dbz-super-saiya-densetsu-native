@@ -252,7 +252,7 @@ static bool show_page(FieldGame *game) {
 }
 
 static bool timed_chapter(unsigned script) {
-  return script == 68 || script == 87 || script == 88 || script == 118;
+  return script == 68 || script == 87 || script == 88 || script == 118 || script == 122;
 }
 
 /* Only the pods pause for a portrait transfer. The final partial
@@ -278,7 +278,8 @@ static bool layout_page(FieldGame *game) {
     unsigned duration = print_text_speed(&page,message,talk->inserts,UINT32_MAX,UINT32_MAX,game->messageSpeed);
     if(!duration) return false;
     bool arrival = talk->cursor.script == 68;
-    chapter_prompt(play,duration,arrival || talk->cursor.script == 87,arrival ? 1 : CHAPTER_BLINK_PHASE);
+    unsigned phase = arrival || talk->cursor.script == 122 ? 1 : CHAPTER_BLINK_PHASE;
+    chapter_prompt(play,duration,arrival || talk->cursor.script == 87,phase);
   }
   TextStatus status = layout_text(&talk->page, talk->message, &talk->offset, talk->inserts);
   if(status == TEXT_INVALID) return false;
@@ -445,6 +446,10 @@ static bool advance_chapter(FieldGame *game) {
     game->chapter.narrating = true;
     /* The prompt clock continues through the scene change. The
      * narration window opens one blink interval out of phase. */
+    if(part->script == 122) {
+      game->chapter.playback = (ChapterPlayback){.printStart=FLIGHT_OPENING};
+      if(!load_chase_tiles(&game->pursuit.tiles)) return false;
+    }
     if(part->script == 118)
       game->chapter.playback = (ChapterPlayback){.printStart=PLANET_OPENING,
         .motion=(game->chapter.playback.motion+CHAPTER_BLINK_PERIOD)%(2*CHAPTER_BLINK_PERIOD)};
@@ -475,9 +480,11 @@ static bool advance_chapter(FieldGame *game) {
     if(part->map == 5 && (!load_portrait(&b->portraits[1], F_PICCOLO) ||
                           !start_event(game,78))) return false;
     if(!arrive(game, start, -1)) return false;
-    /* The zoom includes the map load. A second tap skips the reveal. */
-    if(part->map == 7 && game->chapter.playback.pageAge+1 == PLANET_FIELD)
-      game->returnFrame = MAP_RELOAD_FRAMES+1;
+    /* The flight scenes include the map load. Earth starts one frame
+     * earlier in the fade than King Kai’s planet. */
+    if((part->map == 7 && game->chapter.playback.pageAge+1 == PLANET_FIELD) ||
+       (part->map == 5 && game->chapter.playback.pageAge+1 == FLIGHT_FIELD))
+      game->returnFrame = MAP_RELOAD_FRAMES+(part->map == 7);
     return true;
   }
   unsigned scene = direct ? direct : part->scene;
@@ -2642,8 +2649,12 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
   if(elapsed < MAP_RELOAD_FRAMES) return true;
   unsigned age = elapsed-MAP_RELOAD_FRAMES;
   if(age%8 == 0) animate_map_water(&game->background,game->objects.map,age);
-  advance_wait(&game->battle.rng);
-  game->tick++;
+  /* Event 78 is still displaying the chapter reveal. Keep the
+   * chapter clock separate from the ordinary field wait loop. */
+  if(!game->event.active || game->event.cursor.event != 78) {
+    advance_wait(&game->battle.rng);
+    game->tick++;
+  }
   game->pose = player->flying ? field_pose(POSE_HOVER,player->facing,age/8%2)
                               : field_pose(POSE_WALK,player->facing,0);
   return true;
@@ -3629,37 +3640,42 @@ static bool step_summoning(FieldGame *game, bool confirm) {
 static bool step_timed_chapter(FieldGame *game, bool confirm) {
   ChapterPlayback *play = &game->chapter.playback;
   ConversationView *talk = &game->talk;
-  bool planet = talk->cursor.script == 118;
+  bool flight = talk->cursor.script == 122;
+  bool narration = flight || talk->cursor.script == 118;
   bool arrival = talk->cursor.script == 68;
   bool pods = arrival || talk->cursor.script == 87;
   if(!talk->visible) {
-    if(confirm && !arrival) return false;
-    if(planet && play->pageAge+1 >= PLANET_FIELD) return false;
+    if(confirm && !arrival && !flight) return false;
+    if(narration && play->pageAge+1 >= (flight ? FLIGHT_FIELD : PLANET_FIELD)) return false;
     if(pods && play->pageAge+1 >= (arrival ? ARRIVAL_EXIT : POD_EXIT_FRAMES)) return false;
     if(!pods && play->fadeStart && play->pageAge+1 >= play->fadeStart+46) return false;
     play->pageAge++;
-    if(pods || planet) play->motion++;
+    if(pods || narration) play->motion++;
     else move_on_snake_way(play,true);
     return true;
   }
-  if(planet && confirm && play->pageAge >= play->printStart &&
+  if((flight && play->motion < FLIGHT_OPENING) || (arrival && play->motion < ARRIVAL_WINDOW)) {
+    play->motion++;
+    play->pageAge++;
+    return true;
+  }
+  if(narration && confirm && play->pageAge >= play->printStart &&
      play->pageAge < play->ready && play->fast == UINT32_MAX) {
     /* A during narration accelerates the next text upload. */
     play->fast = play->pageAge+3-play->printStart;
     TextPage page = {0};
     unsigned duration = print_text_speed(&page,talk->message,talk->inserts,UINT32_MAX,
                                          play->fast,game->messageSpeed);
-    chapter_prompt(play,duration,false,CHAPTER_BLINK_PHASE);
+    chapter_prompt(play,duration,false,flight ? 1 : CHAPTER_BLINK_PHASE);
     play->pageAge++;
     play->motion++;
     return true;
   }
-  if(arrival && play->motion < ARRIVAL_WINDOW) confirm = false;
   if(confirm && play->pageAge < play->ready) {
     /* A tap reveals the rest of this page. A second tap advances. */
     unsigned remaining = play->ready-play->pageAge;
     if(pods) play->motion += remaining-(play->pageAge+2 < play->printStart);
-    else if(planet) play->motion += remaining;
+    else if(narration) play->motion += remaining;
     else {
       for(unsigned i = 0; i < remaining; i++) move_on_snake_way(play,false);
     }
@@ -3670,12 +3686,12 @@ static bool step_timed_chapter(FieldGame *game, bool confirm) {
     play->previous = talk->page;
     play->speaker = talk->face;
     if(pods) play->printStart = (talk->more ? POD_NEXT_PAGE : POD_NEW_MESSAGE)-arrival;
-    else if(!planet) play->printStart = SNAKE_NEW_MESSAGE;
+    else if(!narration) play->printStart = SNAKE_NEW_MESSAGE;
     play->pageAge = 0;
     play->clearEarly = !talk->more || play->motion%CHAPTER_BLINK_PERIOD == 0;
   } else play->pageAge++;
-  if(!pods && !planet) move_on_snake_way(play,false);
-  else if(planet || play->pageAge+2 != play->printStart) play->motion++;
+  if(!pods && !narration) move_on_snake_way(play,false);
+  else if(narration || play->pageAge+2 != play->printStart) play->motion++;
   return false;
 }
 

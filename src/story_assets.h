@@ -14,6 +14,10 @@ typedef struct {
 extern const ChapterGroup chapterCast[10], chapterScenery[7];
 extern const uint8_t chapterCastIndex[12], chapterSceneryIndex[8];
 extern const uint16_t arrivalSoil[4];
+typedef struct {
+  int angle, scale, centerX, centerY, screenX, screenY;
+} ApproachCamera;
+extern const ApproachCamera saiyanCameras[2];
 
 
 enum { REV1_EVENTS = 83, REV1_PATHS = 16, REV1_COMMANDS = 1389 };

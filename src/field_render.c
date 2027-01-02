@@ -944,13 +944,14 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   ConversationView view = game->talk;
   TextPage *page = &view.page;
   unsigned first = play->printStart;
-  unsigned blink = motion-(arrival ? 9 : CHAPTER_BLINK_PHASE);
+  bool invasion = arrival || game->talk.cursor.script == 122;
+  unsigned blink = motion-(invasion ? 9 : CHAPTER_BLINK_PHASE);
   if(arrival && first == POD_NEXT_PAGE-1 && age < first) blink--;
   bool upload = false, arrow = false;
   bool between = (arrival && first < ARRIVAL_OPENING) || first == POD_NEXT_PAGE || first == POD_NEW_MESSAGE || first == SNAKE_NEW_MESSAGE;
   if(leaving || (between && age < first)) {
     if(leaving || age+1 < first) view.face = play->speaker;
-    if(play->clearEarly && age >= (arrival ? 1 : 2)) {
+    if(play->clearEarly && age >= (invasion ? 1 : 2)) {
       *page = (TextPage){.portrait=pods};
       if(!(arrival && leaving && age == 8) && !draw_menu_layout(page,layout,0)) return false;
       upload = age == 2;
@@ -1201,6 +1202,18 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     if(!draw_story_cast(&frame, &game->actors, &ship, (WorldPoint){0}, 0, false)) return false;
   } else if(script == 68) {
     return paint_arrival(game,screen);
+  } else if(script == 122) {
+    const ChapterPlayback *play = &game->chapter.playback;
+    unsigned age = play->pageAge;
+    bool leaving = !game->talk.visible;
+    if(leaving && age >= FLIGHT_FADE+28) return true;
+    unsigned departure = leaving && age > FLIGHT_DEPART ? age-FLIGHT_DEPART : 0;
+    bool lateScroll = leaving && age == 1 && play->motion%CHAPTER_BLINK_PERIOD == 1;
+    if(!draw_saiyan_flight(screen,&game->pursuit.tiles,play->motion,departure,lateScroll)) return false;
+    if(play->motion >= FLIGHT_WINDOW && (!leaving || age < 9) &&
+       !paint_chapter_dialogue(game,screen)) return false;
+    dim_screen(screen,leaving && age >= FLIGHT_FADE ? 14-(age-FLIGHT_FADE)/2 : play->motion);
+    return true;
   } else if(script == 118) {
     unsigned age = game->chapter.playback.pageAge;
     bool reading = game->talk.visible;
@@ -2819,7 +2832,8 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     objects = &previous;
   }
   if(!draw_field_objects(&frame,&game->actors,objects,view,animationTick)) return false;
-  if(cruising || onPlanet || game->building == 7 || game->building == 8 ||
+  if(cruising || onPlanet || (game->event.active && game->event.cursor.event == 78) ||
+     game->building == 7 || game->building == 8 ||
      game->returnFromSave || game->returnFromTraining || game->mapCycle) {
     /* Object Y denotes the line before the first row of sprite pixels. */
     for(unsigned i = 0; i < frame.count; i++) frame.sprites[i].y++;

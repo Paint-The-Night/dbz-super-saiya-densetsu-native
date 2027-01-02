@@ -609,6 +609,19 @@ static bool pack_chapter_groups(Section *out) {
   out[1] = (Section){0x218b6,pack_groups(scenery,0x98b6,chapterSceneryIndex,8,chapterScenery,7,true),scenery};
   for(unsigned i = 0; i < 4; i++) word(soil+2*i,arrivalSoil[i]);
   out[2] = (Section){0x23096,sizeof soil,soil};
+  static uint8_t cameras[32];
+  for(unsigned i = 0; i < 2; i++) {
+    ApproachCamera c = saiyanCameras[i];
+    uint8_t *p = cameras+16*i;
+    word(p,c.angle);
+    word(p+2,c.scale);
+    word(p+4,c.centerX);
+    word(p+6,c.centerY);
+    /* Screen coordinates have a zero fractional word at startup. */
+    word(p+10,c.screenX);
+    word(p+14,c.screenY);
+  }
+  out[3] = (Section){0x22f16,sizeof cameras,cameras};
   return true;
 }
 

@@ -2702,11 +2702,21 @@ cast, scenery positions and four replacement ground colors.
 
 The close-up splits the screen between two views of the same flight
 plane. As the fighters approach, the boundary moves up until Vegeta
-fills the frame. The `saiyan_arrival_equivalence` test compares every
-pixel of all 984 frames from the first fade through the blackout
-before script 122. It requests scene 6 on a loaded field and advances
-each page at 80-frame intervals. The following side view during
-narration 122 still needs its flight animation.
+fills the frame. The cartridge and player use the same initial
+camera settings for both views.
+
+During narration 122 the ground moves twice as fast as the sky.
+The fighters enter at four pixels per frame, drift apart and back
+together while the player reads, then leave at eight pixels per
+frame. The field fades in with Piccolo on screen and event 78
+queued for the next conversation.
+
+The `saiyan_arrival_equivalence` test requests scene 6 on a loaded
+field and advances the five dialogue pages at 80-frame intervals.
+It compares every pixel from the first fade through the field reveal
+with two reading pauses during narration 122. The shorter replay
+covers 1,328 frames and the longer one covers 1,476. The following
+conversation falls outside this comparison.
 
 ### The wish scenes
 

@@ -213,6 +213,7 @@ typedef struct {
 } AttackPanel;
 enum { NEXT_ATTACK = 93, ATTACK_WINDOW_CLEAR = 14 };
 enum { ZARBON_LINE = 314, FRIEZA_CHANGE_LINE = 248, FRIEZA_FINAL_LINE = 257 };
+bool draw_saiyan_flight(uint8_t screen[][256][3], const ChaseTiles *coast, unsigned tick, unsigned departure, bool clearing);
 void draw_pod_descent(uint8_t screen[][256][3], const ChaseTiles *coast, unsigned tick);
 void draw_rocky_plain(uint8_t screen[][256][3], const ChaseTiles *coast, unsigned pan);
 bool draw_warning_panel(uint8_t screen[][256][3], const TextFont *font, unsigned hero,

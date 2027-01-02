@@ -819,8 +819,15 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
   CHECK(snes && snes_loadRom(snes,rom,size));
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
   bool planet = trace.scene == 20;
-  unsigned dismiss = trace.lastFrame+250;
-  unsigned end = planet ? dismiss+350 : trace.lastFrame;
+  bool arrival = trace.scene == 6;
+  if(arrival) {
+    BattleRules rules = battle_rules(&game.battle.rules);
+    CHECK(enter_story_map(&game.battle.party,rules,3,false) == 1);
+    CHECK(enter_story_map(&game.battle.party,rules,7,false) == 1);
+  }
+  unsigned dismiss = trace.lastFrame+(arrival ? (trace.fastNarration ? 97 : 245) : 250);
+  unsigned end = planet ? dismiss+350 : arrival ? dismiss+247 : trace.lastFrame;
+  bool pressed = false;
   for(unsigned frame = 0; frame <= end; frame++) {
     if(frame == 1200) {
       snes->ram[0x121f] = trace.scene;
@@ -833,8 +840,12 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
                    (frame-trace.firstPress)%trace.pageTime == 0;
     if(planet && (frame == dismiss || (trace.fastNarration && frame == trace.lastFrame+50)))
       advance = true;
-    if(trace.scene == 6) {
-      if(frame >= 1320 && frame <= trace.lastPress && frame%80 == 40) buttons = 1u<<PAD_A;
+    if(arrival) {
+      /* The controller is polled one frame ahead of the field update. */
+      if((frame >= 1320 && frame <= trace.lastPress && frame%80 == 40) || frame+1 == dismiss)
+        buttons = 1u<<PAD_A;
+      advance = pressed;
+      pressed = buttons != 0;
     } else if(advance || (frame > 1300 && frame < trace.fadeStart && frame%20 == 0)) buttons = 1u<<PAD_A;
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
@@ -851,12 +862,15 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
       if(frame >= trace.firstPrompt) CHECK(snes->ram[0x72c] == trace.script);
     } else {
       CHECK(game.talk.visible == (frame < dismiss) && game.talk.cursor.script == trace.nextScript);
-      if(frame >= trace.lastFrame+9) CHECK(snes->ram[0x72c] == trace.nextScript);
+      if(frame >= trace.lastFrame+(arrival ? 33 : 9)) CHECK(snes->ram[0x72c] == trace.nextScript);
     }
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
   }
-  if(planet) {
+  if(arrival) {
+    CHECK(!game.chapter.active && game.event.active && game.event.cursor.event == 78);
+    CHECK(game.objects.map == 5 && game.battle.party.heroes[0].type == F_GOHAN);
+  } else if(planet) {
     CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
     CHECK(game.objects.map == 7 && game.battle.party.heroes[0].type == F_GOKU);
     CHECK(game.field.player.position.x == 112 && game.field.player.position.y == 128);
@@ -1608,10 +1622,13 @@ int main(int argc, char **argv) {
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--arrival")) {
-    compare_flight(rom,size,(FlightTrace){
+    FlightTrace arrival = {
       .scene=6, .chapter=9, .script=68, .nextScript=122, .fadeStart=1521, .firstPrompt=1881,
       .firstPress=1881, .pageTime=80, .lastPress=2201, .lastFrame=2504
-    });
+    };
+    compare_flight(rom,size,arrival);
+    arrival.fastNarration = true;
+    compare_flight(rom,size,arrival);
     free(rom);
     return 0;
   }

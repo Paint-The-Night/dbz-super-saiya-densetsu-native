@@ -1,3 +1,4 @@
+#include "story_assets.h"
 #include "field_strip.h"
 #include "engine/ending.h"
 #include "engine/title.h"
@@ -512,16 +513,19 @@ void paint_saiyan_approach(FieldScreen screen, unsigned tick) {
     const FlightDrawing *art = &flightDrawings[style->drawing];
     int t = age > 130 ? 130 : (int)age;
     if(!i && t > 115) t = 115;
-    int scale = i ? 953-7*t : 1016-8*t;
-    int angle = i ? (t < 64 ? 0 : -(t-62)/2) : (t < 64 ? (t+3)/4 : 16);
+    ApproachCamera camera = saiyanCameras[i];
+    int scale = camera.scale-(i ? 7 : 8)*(t+1);
+    int angle = camera.angle;
+    if(i) angle -= t < 64 ? 0 : (t-62)/2;
+    else angle += t < 64 ? (t+3)/4 : 16;
     int tilt = sine(angle)*scale/256;
     if(angle) scale = sine(angle+64)*scale/256;
-    int x = i ? (t < 31 ? 97+t : 128) : 64;
-    int y = i ? 353+t : 224;
+    int x = camera.centerX+(i ? (t < 31 ? t+1 : 32) : 0);
+    int y = camera.centerY+(i ? t+1 : 0);
     int first = i && split > 0 ? split+1 : 1;
     int last = i ? FIELD_HEIGHT-1 : split;
     for(int line = first; line <= last; line++)
-      project_row(screen,line,scale,tilt,-32-x,(i ? 216 : 80)-y,
+      project_row(screen,line,scale,tilt,camera.screenX-x,camera.screenY-y,
                   x-art->left,y-art->top-(i ? 256 : 0),art->width,art->height,
                   art->pixels,style->colors+1);
   }

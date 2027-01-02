@@ -1443,6 +1443,48 @@ bool gravity_panel(uint8_t screen[][256][3], const TextFont *font, unsigned figh
          (!planet || panel_portrait(screen,F_GRAVITY1,false));
 }
 
+/* The side view uses the same mirrored flight poses as battles. */
+static bool draw_cruising_fighter(uint8_t screen[][256][3], unsigned fighter, int x, int y) {
+  FighterSprite sprite = fighter_sprites[fighter];
+  const uint16_t *colors = fighter_colors[sprite.colors];
+  const PoseLayout *layout = fighter_pose_layout(sprite.sheet,POSE_CRUISE);
+  SpriteTile pixels[MAX_POSE_TILES];
+  if(!layout || read_fighter_pose(sprite.sheet,POSE_CRUISE,pixels,MAX_POSE_TILES) < layout->count)
+    return false;
+  for(unsigned i = 0; i < layout->count; i++) {
+    int left = x-layout->tiles[i].x-8;
+    int top = y+layout->tiles[i].y+1;
+    for(int row = 0; row < 8; row++)
+      for(int col = 0; col < 8; col++) {
+        unsigned ink = pixels[i][row][7-col];
+        if(ink && (unsigned)(left+col) < 256)
+          color_pixel(screen[top+row][left+col],colors[ink]);
+      }
+  }
+  return true;
+}
+
+bool draw_saiyan_flight(uint8_t screen[][256][3], const ChaseTiles *coast, unsigned tick, unsigned departure, bool clearing) {
+  for(unsigned y = 0; y < 240; y++) {
+    /* Clearing the text delays the sky scroll until scanline 12. */
+    unsigned sky = tick-(clearing && y < 12);
+    LandscapeRow row = {(512-2*tick%512)%512,(432+y)%512,(512-sky%512)%512,16+y,false};
+    paint_landscape_row(screen,y,coast,&stages[EARTH_PLAIN_STAGE],coast->shore,row);
+  }
+  if(departure >= 24) return true;
+  /* Both fighters enter at four pixels per frame. During the reading
+   * pause they drift in opposite directions on an eight-frame beat. */
+  unsigned travel = tick-departure;
+  int x = travel < 47 ? 288-4*(int)travel : 100;
+  unsigned beat = travel < 49 ? 0 : ((travel-49)/8+1)%8;
+  int spread = beat > 4 ? 8-beat : beat;
+  int vegetaY = 88-(travel >= 81 && (travel-81)%64 < 16);
+  int nappaY = 56-(travel >= 73 && (travel-73)%64 < 16);
+  x -= 8*(int)departure;
+  return draw_cruising_fighter(screen,F_NAPPA,x+32+spread,nappaY) &&
+         draw_cruising_fighter(screen,F_VEGETA,x-spread,vegetaY);
+}
+
 void draw_pod_descent(uint8_t screen[][256][3], const ChaseTiles *coast, unsigned tick) {
   unsigned ground = tick < 50 ? 312 : 312+6*(tick-49);
   for(unsigned y = 0; y < 240; y++) {

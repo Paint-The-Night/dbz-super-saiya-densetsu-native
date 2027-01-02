@@ -151,3 +151,9 @@ const ChapterGroup chapterScenery[7] = {
   {2,{{27,128,64,0},{30,128,84,0}}}
 };
 const uint16_t arrivalSoil[4] = {0x0172,0x0cee,0x0029,0x579f};
+
+/* Initial camera settings for the two halves of the approach. */
+const ApproachCamera saiyanCameras[2] = {
+  {0,1024,64,224,-32,80},
+  {0,960,96,352,-32,216}
+};
