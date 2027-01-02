@@ -2713,10 +2713,10 @@ queued for the next conversation.
 
 The `saiyan_arrival_equivalence` test requests scene 6 on a loaded
 field and advances the five dialogue pages at 80-frame intervals.
-It compares every pixel from the first fade through the field reveal
-with two reading pauses during narration 122. The shorter replay
-covers 1,328 frames and the longer one covers 1,476. The following
-conversation falls outside this comparison.
+It compares every pixel from the first fade through the return to
+field control. The two replays use different reading pauses during
+narration 122 and different King Kai training times. The delayed
+return covers 1,918 frames and the early return covers 3,180 frames.
 
 ### The wish scenes
 
@@ -2757,8 +2757,20 @@ The standalone test sets the counter to 15 or 16 after training to
 exercise both paths. With flag 33, event 78 switches to event 10.
 Scripts 142–145 show Goku, replace Gohan’s portrait and restore the
 saved leader to the first free slot before field control resumes.
-The C scene uses a sky backdrop with the original standing pose.
-The other branch leaves Gohan and Piccolo together until event 17.
+The field clock starts with the fade. Piccolo and Gohan exchange
+three pages about the approaching Saiyans while the water moves.
+Each portrait transfer pauses that clock for one frame. The delayed
+branch leaves Gohan and Piccolo together until event 17.
+
+On the early branch, script 142 announces Goku’s approach. He banks
+toward the camera for 86 frames using the same zoom curve as a battle
+follow-up. The Earth background fades in behind an empty dialogue box.
+His shadow appears one frame before his standing pose. Gohan’s portrait
+gives way to Goku’s, then Piccolo and Goku exchange the last two lines.
+The test checks the party and field leader after control returns.
+The pixel comparisons use normal text speed and fixed button timings.
+They do not establish timing for every possible input or the random
+draws during the cinematic.
 
 The invasion can close the recruitment window before contact. At
 $03:F300 the game checks for an available Piccolo at level 9 or higher.

@@ -934,26 +934,36 @@ static bool paint_pods(const FieldGame *game, FieldScreen screen) {
 static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   const ChapterPlayback *play = &game->chapter.playback;
   unsigned age = play->pageAge, motion = play->motion;
+  bool warning = invasion_warning(game);
   bool arrival = game->talk.cursor.script == 68;
-  bool pods = arrival || game->talk.cursor.script == 87;
+  bool pods = warning || arrival || game->talk.cursor.script == 87;
   bool leaving = !game->talk.visible;
   unsigned layout = pods ? 0 : 1;
-  if((pods && (motion < (arrival ? ARRIVAL_WINDOW : POD_WINDOW) || (leaving && age >= (arrival ? 9 : 10)))) ||
+  if(warning && ((leaving && game->talk.cursor.script == 344 && age >= WARNING_CLOSE) ||
+                 (play->printStart == WARNING_OPENING && age < WARNING_WINDOW))) return true;
+  if((pods && !warning && (motion < (arrival ? ARRIVAL_WINDOW : POD_WINDOW) || (leaving && age >= (arrival ? 9 : 10)))) ||
      (game->talk.cursor.script == 88 && motion < SNAKE_WINDOW))
     return true;
   ConversationView view = game->talk;
   TextPage *page = &view.page;
   unsigned first = play->printStart;
-  bool invasion = arrival || game->talk.cursor.script == 122;
+  bool invasion = warning || arrival || game->talk.cursor.script == 122;
   unsigned blink = motion-(invasion ? 9 : CHAPTER_BLINK_PHASE);
   if(arrival && first == POD_NEXT_PAGE-1 && age < first) blink--;
   bool upload = false, arrow = false;
-  bool between = (arrival && first < ARRIVAL_OPENING) || first == POD_NEXT_PAGE || first == POD_NEW_MESSAGE || first == SNAKE_NEW_MESSAGE;
+  bool between = (warning && first < WARNING_OPENING) || (arrival && first < ARRIVAL_OPENING) ||
+                 first == POD_NEXT_PAGE || first == POD_NEW_MESSAGE || first == SNAKE_NEW_MESSAGE;
   if(leaving || (between && age < first)) {
     if(leaving || age+1 < first) view.face = play->speaker;
+    else if(warning) view.face.palette = play->speaker.palette;
     if(play->clearEarly && age >= (invasion ? 1 : 2)) {
       *page = (TextPage){.portrait=pods};
       if(!(arrival && leaving && age == 8) && !draw_menu_layout(page,layout,0)) return false;
+      if(warning && leaving && view.cursor.script == 344 && age+1 == WARNING_CLOSE) {
+        page->portrait = false;
+        for(unsigned row = 20; row < 24; row++)
+          memset(&page->tiles[row][4],0,4*sizeof page->tiles[row][0]);
+      }
       upload = age == 2;
     } else {
       *page = play->previous;
@@ -980,7 +990,8 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   }
   paint_page(game,screen,&view);
   /* Updating the text layer blanks the first visible scanline. */
-  if(pods && !arrival && (upload || (arrow && blink%CHAPTER_BLINK_PERIOD == 0))) memset(screen[1],0,sizeof screen[1]);
+  if(view.cursor.script == 87 && (upload || (arrow && blink%CHAPTER_BLINK_PERIOD == 0)))
+    memset(screen[1],0,sizeof screen[1]);
   return true;
 }
 
@@ -2547,6 +2558,61 @@ static bool render_ki_training(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+/* The window is already open when the background fades in. Goku's
+ * shadow arrives one display update before the standing pose. */
+static bool paint_goku_landing(const FieldGame *game, FieldScreen screen, unsigned age) {
+  BattleImage image;
+  if(!load_battle_scene(&image,EARTH_GROUND,5)) return false;
+  if(age >= RETURN_SHADOW) {
+    EnemyParty arrival = {0};
+    arrival.slots[0] = (Enemy){.present=true,.type=F_GOKU,.position={128,152}};
+    draw_formation_shadows(&image,&arrival);
+    if(age >= RETURN_STANCE && !draw_enemy_party(&image,&arrival,&game->battle.rules.catalog,game->battle.art)) return false;
+  }
+  paint_panel(screen,&image,0,0,256,176);
+  memset(screen[0],0,sizeof screen[0]);
+  if(!draw_arrival_window(screen,&game->font,&(EncounterArrival){0})) return false;
+  mosaic_background(screen,age < 15 ? 16-age : 1);
+  dim_screen(screen,age);
+  return true;
+}
+
+static bool paint_reunion(const FieldGame *game, FieldScreen screen) {
+  const ChapterPlayback *play = &game->chapter.playback;
+  ConversationView view = game->talk;
+  unsigned age = play->pageAge, first = play->printStart;
+  unsigned script = view.cursor.script;
+  if(!paint_goku_landing(game,screen,RETURN_STANCE)) return false;
+  bool next = script == 145 && first == WARNING_MESSAGE;
+  bool previous = !view.visible || next;
+  bool arrow = false;
+  view.page = (TextPage){0};
+  if(previous && !age) {
+    view.page = play->previous;
+    arrow = true;
+  } else if(view.visible && age >= first) {
+    if(!print_text_speed(&view.page,view.message,view.inserts,age-first,play->fast,game->messageSpeed))
+      return false;
+    arrow = age >= play->ready;
+  }
+  if(arrow) {
+    if(view.page.promptRow >= TEXT_ROWS || view.page.promptColumn >= TEXT_COLUMNS) return false;
+    view.page.tiles[view.page.promptRow][view.page.promptColumn] =
+      0x2929+(((play->motion-2)/CHAPTER_BLINK_PERIOD)&1);
+  }
+  if(script == 145 && (next || age >= first)) {
+    if(previous && (!view.visible || age+1 < first)) view.face = play->speaker;
+    else if(previous && age < first) view.face.palette = play->speaker.palette;
+  } else {
+    if(script == 143 && view.visible && age < first) return true;
+    unsigned speaker = script == 143 || (script == 144 && view.visible && age < 13) ? F_GOHAN : F_GOKU;
+    if(!load_portrait(&view.face,speaker)) return false;
+  }
+  view.page.portrait = true;
+  paint_page(game,screen,&view);
+  return true;
+}
+
 bool render_field_game(const FieldGame *game, FieldScreen screen) {
   if(game->battle.gohanChangeFrames)
     return draw_gohan_change(screen,&game->font,game->battle.encounter.tail.originalType,
@@ -2599,6 +2665,17 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   if(game->chapter.active) return paint_chapter(game, screen);
+  if(goku_reunion(game)) return paint_reunion(game,screen);
+  if(invasion_warning(game) && game->talk.cursor.script == 142 && !game->talk.visible) {
+    unsigned age = game->chapter.playback.pageAge;
+    if(age >= RETURN_SKY) return paint_goku_landing(game,screen,age-RETURN_SKY);
+    if(age >= RETURN_BLACK) {
+      memset(screen,0,sizeof(FieldScreen));
+      if(age >= RETURN_ZOOM && age < RETURN_ZOOM+FOLLOW_UP_FRAMES)
+        paint_goku_return(screen,age-RETURN_ZOOM);
+      return true;
+    }
+  }
   unsigned lesson = game->event.active ? game->event.lesson.tick : 0;
   if(lesson > LESSON_BLACK) return render_lesson(game,screen);
   if(game->event.active && game->talk.visible &&
@@ -2832,7 +2909,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     objects = &previous;
   }
   if(!draw_field_objects(&frame,&game->actors,objects,view,animationTick)) return false;
-  if(cruising || onPlanet || (game->event.active && game->event.cursor.event == 78) ||
+  if(cruising || onPlanet || invasion_event(game) ||
      game->building == 7 || game->building == 8 ||
      game->returnFromSave || game->returnFromTraining || game->mapCycle) {
     /* Object Y denotes the line before the first row of sprite pixels. */
@@ -2841,6 +2918,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   }
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
   dim_screen(screen,brightness);
+  if(invasion_warning(game)) return paint_chapter_dialogue(game,screen);
   if(lesson) return true;
   if(game->bag.mode == BAG_RADAR) {
     unsigned zoom = game->bag.zoom;

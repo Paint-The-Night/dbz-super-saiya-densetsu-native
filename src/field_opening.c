@@ -554,6 +554,21 @@ static FlightPose follow_up_pose(int bank, unsigned tick) {
   return (FlightPose){(int)tick,scale,tilt,128,-direction*offset,-offset};
 }
 
+/* Goku banks into the camera on his way back from King Kai's planet.
+ * The zoom follows the battle curve but straightens out sooner. */
+void paint_goku_return(FieldScreen screen, unsigned tick) {
+  const FlightStyle *style = &flightStyles[FLY_GOKU];
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x],style->colors[0]);
+  if(tick) speed_lines(screen,tick+4,style->lineColor);
+  int angle = tick < 46 ? style->bankAngle : tick < 65 ? (int)tick-65 : 0;
+  int center = tick < 49 ? 128 : 176-(int)tick;
+  int scale = follow_up_pose(0,tick).scale;
+  int tilt = sine(angle)*scale/256;
+  if(angle) scale = sine(angle+64)*scale/256;
+  fly_in(screen,FLY_GOKU,(FlightPose){tick,scale,tilt,center,0,0});
+}
+
 /* Four ticks each toward white, the original color, black and back.
  * At saturation the return ramp can stop one shade below the base. */
 static unsigned pulse_color(unsigned color, unsigned tick) {

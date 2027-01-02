@@ -757,7 +757,7 @@ static void prepare_rescue(FieldGame *game, bool rescued) {
 
 typedef struct {
   unsigned scene, chapter, script, nextScript;
-  bool fastNarration;
+  bool fastNarration, earlyReturn;
   unsigned fadeStart, firstPrompt, firstPress, pageTime, lastPress, lastFrame;
 } FlightTrace;
 
@@ -808,7 +808,7 @@ static void compare_dragon(const uint8_t *rom, size_t size, unsigned scene, bool
 }
 
 /* Request a flying scene on the loaded field, then compare every frame
- * from the start of the fade to the handoff to the next narration. */
+ * through the next narration or return to the field. */
 static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
   static FieldGame game;
   static FieldScreen screen;
@@ -820,16 +820,20 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
   bool planet = trace.scene == 20;
   bool arrival = trace.scene == 6;
+  bool early = arrival && trace.earlyReturn;
   if(arrival) {
+    game.battle.trainingTime = early ? 15 : 16;
     BattleRules rules = battle_rules(&game.battle.rules);
     CHECK(enter_story_map(&game.battle.party,rules,3,false) == 1);
     CHECK(enter_story_map(&game.battle.party,rules,7,false) == 1);
   }
   unsigned dismiss = trace.lastFrame+(arrival ? (trace.fastNarration ? 97 : 245) : 250);
-  unsigned end = planet ? dismiss+350 : arrival ? dismiss+247 : trace.lastFrame;
+  unsigned warning = dismiss+390;
+  unsigned end = planet ? dismiss+350 : arrival ? warning+(early ? 1709 : 299) : trace.lastFrame;
   bool pressed = false;
   for(unsigned frame = 0; frame <= end; frame++) {
     if(frame == 1200) {
+      if(arrival) snes->ram[0x1b6] = game.battle.trainingTime;
       snes->ram[0x121f] = trace.scene;
       snes->ram[0x24] = 7;
       snes->ram[0x716] = 0xa1;
@@ -842,7 +846,8 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
       advance = true;
     if(arrival) {
       /* The controller is polled one frame ahead of the field update. */
-      if((frame >= 1320 && frame <= trace.lastPress && frame%80 == 40) || frame+1 == dismiss)
+      if((frame >= 1320 && frame <= trace.lastPress && frame%80 == 40) || frame+1 == dismiss ||
+         (frame+1 >= warning && frame+1 <= warning+1430 && (frame+1-warning)%130 == 0))
         buttons = 1u<<PAD_A;
       advance = pressed;
       pressed = buttons != 0;
@@ -860,7 +865,7 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
     if(frame <= trace.lastFrame) {
       CHECK(game.talk.visible == (frame < trace.lastPress) && game.talk.cursor.script == trace.script);
       if(frame >= trace.firstPrompt) CHECK(snes->ram[0x72c] == trace.script);
-    } else {
+    } else if(!arrival || frame <= dismiss+247) {
       CHECK(game.talk.visible == (frame < dismiss) && game.talk.cursor.script == trace.nextScript);
       if(frame >= trace.lastFrame+(arrival ? 33 : 9)) CHECK(snes->ram[0x72c] == trace.nextScript);
     }
@@ -868,7 +873,9 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
     compare_screen(snes,screen,frame);
   }
   if(arrival) {
-    CHECK(!game.chapter.active && game.event.active && game.event.cursor.event == 78);
+    CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
+    CHECK(game.battle.party.heroes[2].active == early);
+    CHECK(game.look.playerKind == (early ? 0 : 2));
     CHECK(game.objects.map == 5 && game.battle.party.heroes[0].type == F_GOHAN);
   } else if(planet) {
     CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
@@ -1627,7 +1634,7 @@ int main(int argc, char **argv) {
       .firstPress=1881, .pageTime=80, .lastPress=2201, .lastFrame=2504
     };
     compare_flight(rom,size,arrival);
-    arrival.fastNarration = true;
+    arrival.fastNarration = arrival.earlyReturn = true;
     compare_flight(rom,size,arrival);
     free(rom);
     return 0;

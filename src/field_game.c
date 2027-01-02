@@ -266,7 +266,9 @@ static void chapter_prompt(ChapterPlayback *play, unsigned duration, bool portra
 
 static bool layout_page(FieldGame *game) {
   ConversationView *talk = &game->talk;
-  if(game->chapter.active && timed_chapter(talk->cursor.script)) {
+  bool warning = invasion_warning(game);
+  bool reunion = goku_reunion(game);
+  if(reunion || warning || (game->chapter.active && timed_chapter(talk->cursor.script))) {
     ChapterPlayback *play = &game->chapter.playback;
     play->fast = UINT32_MAX;
     play->offset = talk->offset;
@@ -277,9 +279,10 @@ static bool layout_page(FieldGame *game) {
     TextPage page = {0};
     unsigned duration = print_text_speed(&page,message,talk->inserts,UINT32_MAX,UINT32_MAX,game->messageSpeed);
     if(!duration) return false;
-    bool arrival = talk->cursor.script == 68;
+    bool arrival = warning || talk->cursor.script == 68;
     unsigned phase = arrival || talk->cursor.script == 122 ? 1 : CHAPTER_BLINK_PHASE;
-    chapter_prompt(play,duration,arrival || talk->cursor.script == 87,phase);
+    bool transfer = reunion && talk->cursor.script != 143;
+    chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,reunion ? 2 : phase);
   }
   TextStatus status = layout_text(&talk->page, talk->message, &talk->offset, talk->inserts);
   if(status == TEXT_INVALID) return false;
@@ -1347,6 +1350,7 @@ static bool step_field_event(FieldGame *game) {
         return show_page(game);
       }
       if(event->cursor.event == 10 || event->cursor.event == 17) {
+        if(event->cursor.event == 10) game->returnFrame = MAP_RELOAD_FRAMES-RETURN_MAP_BLACK;
         event->cast = (StoryCast){0};
         event->intro.active = false;
         return load_field_sprites(&game->sprites, game->look) &&
@@ -1451,6 +1455,24 @@ static bool step_field_event(FieldGame *game) {
       return draw_card_offer(&talk->page, game->cardNames.names, &game->inventory, 0) &&
              (game->aid.active || tick_card_offer(&talk->rescue, &game->inventory, 0, 0, &talk->page, game->cardNames.names));
     case STORY_DIALOGUE:
+      if(event->cursor.event == 10 && cue.value >= 143 && cue.value <= 145) {
+        ChapterPlayback *play = &game->chapter.playback;
+        /* The new clock starts with the zoom and pauses while the
+         * battlefield loads. The first line follows the standing pose. */
+        if(cue.value == 143)
+          *play = (ChapterPlayback){.motion=FOLLOW_UP_FRAMES+RETURN_STANCE+2};
+        play->pageAge = 0;
+        play->printStart = cue.value == 143 ? 12 : cue.value == 144 ? 23 : 28;
+      }
+      if(event->cursor.event == 78 && cue.value == 344) {
+        /* The water and prompt clocks started with the field fade. */
+        game->chapter.playback = (ChapterPlayback){.motion=MAP_RETURN_FRAMES-MAP_RELOAD_FRAMES+1,
+                                                  .printStart=WARNING_OPENING};
+      }
+      if(event->cursor.event == 10 && cue.value == 142) {
+        game->chapter.playback.pageAge = 0;
+        game->chapter.playback.printStart = WARNING_OPENING;
+      }
       if(game->aid.active) {
         game->aid.age = 0;
         game->aid.firstGlyph = cue.value == AID_ACCEPTED ? 11 : 8;
@@ -1497,6 +1519,14 @@ static bool step_field_event(FieldGame *game) {
                            NULL, &battle->encounter.enemies, &battle->rules.catalog, 0);
     case STORY_CHANGE_EVENT: case STORY_CLEAR_WINDOW: return true;
     case STORY_END:
+      if(invasion_event(game)) {
+        /* Resume the water phase from the fade or the last dialogue upload. */
+        unsigned phase = event->cursor.event == 10 ? MAP_RETURN_FRAMES-MAP_RELOAD_FRAMES
+                                                   : game->chapter.playback.motion-1;
+        game->mapCycle = 1+phase%32;
+        animate_map_water(&game->background,5,game->mapCycle-1);
+        fill_terrain_window(&game->mapWindow,&game->terrain.map,game->field.camera.position);
+      }
       event->active = false;
       if(event->cursor.event == 64 || event->cursor.event == 63) {
         game->flags[1] &= 0xfe;
@@ -2649,9 +2679,9 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
   if(elapsed < MAP_RELOAD_FRAMES) return true;
   unsigned age = elapsed-MAP_RELOAD_FRAMES;
   if(age%8 == 0) animate_map_water(&game->background,game->objects.map,age);
-  /* Event 78 is still displaying the chapter reveal. Keep the
+  /* The invasion is still displaying the chapter reveal. Keep the
    * chapter clock separate from the ordinary field wait loop. */
-  if(!game->event.active || game->event.cursor.event != 78) {
+  if(!invasion_event(game)) {
     advance_wait(&game->battle.rng);
     game->tick++;
   }
@@ -3635,6 +3665,41 @@ static bool step_summoning(FieldGame *game, bool confirm) {
   return true;
 }
 
+/* Portrait transfers hold the scene clock for one frame. A new
+ * message also clears the old text before drawing its first glyph. */
+static bool step_invasion_dialogue(FieldGame *game, bool confirm) {
+  bool reunion = goku_reunion(game);
+  ChapterPlayback *play = &game->chapter.playback;
+  ConversationView *talk = &game->talk;
+  bool hold = true;
+  if(!talk->visible) {
+    play->motion++;
+    unsigned script = talk->cursor.script;
+    unsigned delay = 0;
+    if(script == 344) delay = WARNING_CLOSE;
+    if(script == 142) delay = RETURN_SETUP-1;
+    if(script == 145) delay = 10;
+    hold = ++play->pageAge <= delay;
+  } else if(confirm && play->pageAge >= play->ready) {
+    play->previous = talk->page;
+    play->speaker = talk->face;
+    play->printStart = talk->more ? WARNING_PAGE : WARNING_MESSAGE;
+    play->clearEarly = !talk->more || (play->motion+1)%CHAPTER_BLINK_PERIOD == 0;
+    play->pageAge = 0;
+    play->motion++;
+    hold = false;
+  } else if(confirm && play->pageAge >= play->printStart) {
+    play->motion += play->ready-play->pageAge;
+    play->pageAge = play->ready;
+  } else {
+    play->pageAge++;
+    unsigned transfer = play->printStart == WARNING_PAGE ? 2 : 3;
+    if(talk->cursor.script == 143 || play->pageAge+transfer != play->printStart) play->motion++;
+  }
+  if(!reunion) animate_map_water(&game->background,game->objects.map,play->motion-1);
+  return hold;
+}
+
 /* A portrait transfer pauses the pods for one frame. Snake Way uses
  * a narration window and never pauses the two backgrounds. */
 static bool step_timed_chapter(FieldGame *game, bool confirm) {
@@ -3975,6 +4040,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     game->event.intro.active = false;
   if(fighting && !game->event.intro.active && game->bag.mode == BAG_CLOSED && !(controls.cards && can_open_battle_bag(game)))
     return step_field_battle(game, controls);
+  if((invasion_warning(game) || goku_reunion(game)) && step_invasion_dialogue(game,controls.interact)) return true;
   if(game->chapter.active && timed_chapter(game->talk.cursor.script) &&
      step_timed_chapter(game,controls.interact)) return true;
   if(game->event.active && game->event.lesson.tick) return step_lesson(game,controls.interact);

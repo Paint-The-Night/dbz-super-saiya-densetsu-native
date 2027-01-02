@@ -232,6 +232,9 @@ enum {
   ARRIVAL_WINDOW = 307, ARRIVAL_OPENING = 317, ARRIVAL_FADE = 40, ARRIVAL_BLACK = 55,
   ARRIVAL_APPROACH = 98, ARRIVAL_EXIT = 304,
   FLIGHT_WINDOW = 33, FLIGHT_OPENING = 41, FLIGHT_DEPART = 10, FLIGHT_FADE = 98, FLIGHT_FIELD = 217,
+  RETURN_BLACK = 21, RETURN_ZOOM = 37, RETURN_SKY = 242, RETURN_SETUP = 274,
+  RETURN_SHADOW = 62, RETURN_STANCE = 63, RETURN_MAP_BLACK = 154,
+  WARNING_WINDOW = 6, WARNING_OPENING = 16, WARNING_PAGE = 4, WARNING_MESSAGE = 12, WARNING_CLOSE = 11,
   POD_WINDOW = 170, POD_OPENING = 180, POD_NEXT_PAGE = 5, POD_NEW_MESSAGE = 13,
   CHAPTER_BLINK_PHASE = 3, CHAPTER_BLINK_PERIOD = 8, POD_EXIT_FRAMES = 149,
   SNAKE_WINDOW = 71, SNAKE_OPENING = 79, SNAKE_NEW_MESSAGE = 11, SNAKE_DEPART = 43,
@@ -381,6 +384,23 @@ static inline bool inventory_blink(const FieldGame *game) {
   return age < 16 ? game->bag.movedCursor : ((age/8)%2 == game->bag.movedCursor);
 }
 
+/* The warning starts in event 78. An early return continues in event 10. */
+static inline bool invasion_event(const FieldGame *game) {
+  unsigned event = game->event.cursor.event;
+  return game->event.active && game->objects.map == 5 && (event == 78 || event == 10);
+}
+
+static inline bool invasion_warning(const FieldGame *game) {
+  unsigned script = game->talk.cursor.script;
+  return invasion_event(game) && (script == 344 || script == 142);
+}
+
+static inline bool goku_reunion(const FieldGame *game) {
+  unsigned script = game->talk.cursor.script;
+  return game->event.active && game->event.cursor.event == 10 &&
+         game->event.intro.active && script >= 143 && script <= 145;
+}
+
 /* During free flight the first eight-tick pose change occurs on
  * tick one. The return from battle restarts the cycle at the fade. */
 static inline unsigned field_art_frame(const FieldGame *game) {
@@ -418,6 +438,7 @@ bool render_impact(FieldScreen screen, ImpactScene scene, unsigned tick);
 bool render_rush_close_up(FieldScreen screen, unsigned fighter, unsigned tick);
 bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick);
 void paint_saiyan_approach(FieldScreen screen, unsigned tick);
+void paint_goku_return(FieldScreen screen, unsigned tick);
 bool paint_planet_approach(FieldScreen screen, unsigned tick);
 bool render_opening(const FieldGame *game, FieldScreen screen);
 void paint_page(const FieldGame *game, FieldScreen screen, const ConversationView *talk);
