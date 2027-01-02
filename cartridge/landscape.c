@@ -57,58 +57,111 @@ static bool pack_maps(Section *out) {
   return true;
 }
 
-typedef struct {
-  uint8_t tiles[2*1344], surfaces[1344];
-} Atlas;
+/* Atlas entries put the attributes before the low byte of the tile id. */
+static void atlas_tile(uint8_t *tiles, unsigned at, unsigned id) {
+  tiles[2*at] = id >> 8;
+  tiles[2*at+1] = id;
+}
 
-static bool pack_atlas(Section *out, Atlas *atlas, bool indoors) {
+/* The banks continue past the last playable cells with overlapping
+ * 32-tile strips. Keep them out of the engine's collision tables. */
+static void room_tail(uint8_t *tiles) {
+  for(unsigned y = 0; y < 2; y++) {
+    unsigned line = (20+y)*32;
+    atlas_tile(tiles,line+10,y ? 15 : 0xe3ff);
+    atlas_tile(tiles,line+11,y ? 16 : 0);
+    for(unsigned x = 12; x < 32; x++) {
+      unsigned id;
+      if(x < 16) id = 0x14f-x%2;
+      else if(x < 26) id = 0x14f+x-16;
+      else if(x < 29) id = 0x177+x-26;
+      else if(x < 31) id = y ? 0x14f+x-16 : 0x17c+x-29;
+      else id = 0x15e;
+      atlas_tile(tiles,line+x,id+16*y);
+    }
+    for(unsigned x = 0; x < 32; x++) {
+      unsigned id = (x < 7 ? 0x163 : 0x15f)+x;
+      atlas_tile(tiles,line+64+x,id+16*y);
+    }
+  }
+}
+
+static unsigned outdoor_strip_tile(unsigned id) {
+  if(id == 0x36 || id == 0x37 || id == 0x3a || id == 0x3b || id == 0x66 || id == 0x67)
+    return id | 0x0c00;
+  if(id >= 0x9a && id <= 0xbe) {
+    static const uint8_t palettes[] = {
+      2,2,3,2,2,2, 3,2,2,2,3,2,2,2,3,2,3,2,2,3,2,3,
+      2,3,3,2,2,3,2,3,0,2,3,2,3,2,0
+    };
+    return id | (palettes[id-0x9a]<<10);
+  }
+  if(id >= 0x159 && id <= 0x173) return id | 0x0400;
+  return id;
+}
+
+static void outdoor_tail(uint8_t *tiles) {
+  /* The first two strips begin after five four-tile cells. */
+  for(unsigned y = 0; y < 2; y++)
+    for(unsigned x = 0; x < 22; x++)
+      atlas_tile(tiles,(40+y)*32+10+x,(x >= 16 && x < 20 ? x-16 : x)+16*y-1);
+  for(unsigned y = 0; y < 23; y++)
+    for(unsigned x = 0; x < 32; x++) {
+      unsigned id = y < 11 ? 16*y+x-1 : 0x14f+16*(y-11)+x;
+      if(y == 2 && x == 30) id = 0xffff;
+      if(y == 11 && (x < 2 || x == 8 || x == 9)) id = 15+x%2;
+      atlas_tile(tiles,(42+y)*32+x,outdoor_strip_tile(id));
+    }
+}
+
+static bool pack_atlas(Section *out, bool indoors) {
+  static uint8_t roomTiles[0x600], outdoorTiles[0x1050];
+  static uint8_t roomSurfaces[22*32], outdoorSurfaces[42*32];
+  uint8_t *tiles = indoors ? roomTiles : outdoorTiles;
+  uint8_t *surfaces = indoors ? roomSurfaces : outdoorSurfaces;
   unsigned cells = indoors ? 165 : 325;
-  unsigned tiles = indoors ? 0x47a00 : 0x4efb0;
-  unsigned rules = indoors ? 0x36575 : 0x36035;
   for(unsigned i = 0; i < cells; i++) {
     const LandscapeCell *cell = landscape_cell(indoors, i);
     if(!cell) return false;
     for(unsigned p = 0; p < 4; p++) {
       unsigned at = cell_origin(i) + (p/2)*32 + p%2;
-      unsigned tile = cell->parts[p].tile;
-      /* Tile attributes precede the low byte of the tile number. */
-      atlas->tiles[2*at] = tile>>8;
-      atlas->tiles[2*at+1] = tile;
-      atlas->surfaces[at] = cell->parts[p].surface;
+      atlas_tile(tiles,at,cell->parts[p].tile);
+      surfaces[at] = cell->parts[p].surface;
     }
   }
-  /* The final two rows have only five cells. Leave their tails alone. */
-  unsigned last = cell_origin(cells-1)+2;
-  unsigned tail = cell_origin(cells-5)+32;
-  out[0] = (Section){tiles, last*2, atlas->tiles};
-  out[1] = (Section){tiles+2*tail, 20, atlas->tiles+2*tail};
-  out[2] = (Section){rules, last, atlas->surfaces};
-  out[3] = (Section){rules+tail, 10, atlas->surfaces+tail};
+  if(indoors) {
+    room_tail(tiles);
+    out[0] = (Section){0x47a00,sizeof roomTiles,tiles};
+    out[1] = (Section){0x36575,sizeof roomSurfaces,surfaces};
+  } else {
+    outdoor_tail(tiles);
+    out[0] = (Section){0x4efb0,sizeof outdoorTiles,tiles};
+    out[1] = (Section){0x36035,sizeof outdoorSurfaces,surfaces};
+  }
   return true;
 }
 
 bool pack_landscapes(Section out[LANDSCAPE_SECTIONS]) {
-  static Atlas outside, inside;
   static uint8_t earth[PACKED_CAPACITY(EARTH_TILES*32)], rooms[PACKED_CAPACITY(ROOM_TILES*32)];
   static uint8_t colors[ROOM_SCHEMES+OUTDOOR_SCHEMES][128], pointers[LAYOUT_IDS*3], phase[2][64];
-  if(!pack_maps(out) || !pack_atlas(out+3, &outside, false) ||
-     !pack_atlas(out+7, &inside, true)) return false;
+  if(!pack_maps(out) || !pack_atlas(out+3, false) ||
+     !pack_atlas(out+5, true)) return false;
   TerrainArt art;
   if(!load_earth_art(&art)) return false;
   size_t length = compress_tiles(art.pixels, EARTH_TILES, 4, earth);
   if(!length) return false;
-  out[11] = (Section){0x40d4c, length, earth};
+  out[7] = (Section){0x40d4c, length, earth};
   if(!load_room_art(&art, MAP_COUNT)) return false;
   length = compress_tiles(art.pixels, ROOM_TILES, 4, rooms);
   if(!length) return false;
-  out[12] = (Section){0x43f20, length, rooms};
+  out[8] = (Section){0x43f20, length, rooms};
 
   for(unsigned i = 0; i < ROOM_SCHEMES+OUTDOOR_SCHEMES; i++) {
     for(unsigned p = 0; p < 4; p++) {
       const uint16_t *palette = i < ROOM_SCHEMES ? room_colors[4*i+p] : outdoor_colors[i-ROOM_SCHEMES][p];
       for(unsigned j = 0; j < 16; j++) word(colors[i]+32*p+2*j, palette[j]);
     }
-    out[13+i] = (Section){0x64a00+256*i, 128, colors[i]};
+    out[9+i] = (Section){0x64a00+256*i, 128, colors[i]};
   }
   for(unsigned i = 0; i < LAYOUT_IDS; i++) {
     unsigned scheme = i < MAP_COUNT ? ROOM_SCHEMES+outdoor_schemes[i] : room_schemes[i-MAP_COUNT];

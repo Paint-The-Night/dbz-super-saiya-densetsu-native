@@ -1,5 +1,6 @@
 #include "compress.h"
 #include "engine/battle_screen.h"
+#include "engine/landing.h"
 #include "art.h"
 #include <string.h>
 
@@ -263,10 +264,36 @@ static bool pack_battle_scenes(Section *out) {
   return true;
 }
 
+/* Palette 3 in the standing scene directory and the five color pages
+ * following King Kai's scene. Preserve the separate backdrop colors.
+ * Their use in the story has not been established. */
+static void pack_extra_scene_colors(Section *out) {
+  static const uint16_t colors[][16] = {
+    {0x3ff0,0x636d,0x5b2b,0x52ea,0x4b09,0x42a6,0x3e46,0x4b3f,
+     0x2a7d,0x1e1a,0x1a3b,0x0dd8,0x0266,0x2394,0x43fb,0x67ff},
+    {0,0x7fff,0x53bf,0x435e,0x02df},
+    {0x7f73,0x33b0,0x274d,0x1aea,0x0372,0x02ad,0x01a7,0x3f3f,
+     0x2ebb,0x2258,0x15b4,0x0d50,0x7e28,0x7ecc,0x7fdc,0x7fff},
+    {0x7f7f,0x036e,0x030b,0x02a8,0x0dd8,0x1a3b,0x269e,0x1288,
+     0x0a25,0x01c2,0,0,0,0,0x177f,0x3bff},
+    {0x7f75,0x3268,0x2605,0,0x0dd5,0x1a38,0x36ff,0x2ebd,
+     0x267b,0x2a5c,0x2a3a,0x2a18,0,0,0x739c,0x7fff}
+  };
+  static const uint16_t scene[] = {0,0,0x53bf,0x36fb,0x02df,0x7fff};
+  static uint8_t single[128], pages[6][256];
+  for(unsigned i = 0; i < sizeof scene/sizeof *scene; i++) write16(single+2*i,scene[i]);
+  memset(pages[0]+128,0xff,128);
+  for(unsigned i = 0; i < sizeof colors/sizeof *colors; i++)
+    for(unsigned ink = 0; ink < 16; ink++)
+      write16(pages[i+1]+2*ink,colors[i][ink]);
+  out[0] = section(0x08df04,sizeof single,single);
+  out[1] = section(0x08e084,sizeof pages,(const uint8_t *)pages);
+}
+
 bool pack_screen_sections(Section sections[SCREEN_SECTIONS]) {
   static uint8_t cards[0x15d52-0x15c62], fontData[PACKED_CAPACITY(FONT_TILES*16)];
   static uint8_t skyData[PACKED_CAPACITY(SKY_TILES*32)], mapData[PACKED_CAPACITY(2048)];
-  static uint8_t skyColors[64], textColors[64];
+  static uint8_t skyColors[128], textColors[64];
   TextFont font;
   SpriteTile tiles[SKY_TILES];
   uint8_t map[2048];
@@ -309,5 +336,11 @@ bool pack_screen_sections(Section sections[SCREEN_SECTIONS]) {
   sections[3] = section(0x08df84, sizeof skyColors, skyColors);
   sections[4] = section(0x0983fa, skySize, skyData);
   sections[5] = section(0x0ae1d0, mapSize, mapData);
+  static uint8_t formation[PACKED_CAPACITY(FORMATION_TILES*32)];
+  if(!load_formation_tiles(tiles)) return false;
+  size_t baseSize = compress_tiles(tiles,FORMATION_TILES,4,formation);
+  if(!baseSize) return false;
+  sections[16] = section(0x08eb84,baseSize,formation);
+  pack_extra_scene_colors(sections+17);
   return pack_battle_scenes(sections+7);
 }

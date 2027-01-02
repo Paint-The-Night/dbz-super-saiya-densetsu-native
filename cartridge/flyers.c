@@ -273,6 +273,49 @@ static void pack_gradient(uint8_t *dst, uint16_t base, const uint16_t *bands, bo
   }
 }
 
+/* Bank 08 reserves a 256-byte page for each effect, even for a
+ * single four-color palette. Page F0 repeats the blue radial cycle
+ * also stored with the other three cycles in bank 10. */
+static Section effect_palettes(const uint8_t blueCycle[32]) {
+  static uint8_t pages[12][256];
+  static const uint16_t accents[][4] = {
+    {0,0x7fff,0x7fda,0x7736}, {0,0x3fff,0x2f7f,0x1eff},
+    {0,0x7f33,0x7fff,0x7f77}, {0,0x0266,0x3bfc,0x2394},
+    {0,0x473f,0x2abe,0x21f9}, {0,0x0194,0x2abe,0x21f9},
+    {0x7f73,0x3f3f,0x32dd,0x269b}
+  };
+  const uint16_t *rows[] = {
+    burst_colors[0], burst_colors[1], accents[0], accents[1], accents[2],
+    accents[3], burst_colors[0], accents[4], accents[5], accents[6], burst_colors[0]
+  };
+  const unsigned offsets[] = {0,8,0x100,0x500,0x600,0x700,0x800,0x900,0x908,0xa00,0xb00};
+  for(unsigned i = 0; i < sizeof rows/sizeof *rows; i++)
+    for(unsigned ink = 0; ink < 4; ink++)
+      word(pages[offsets[i]/256]+offsets[i]%256+2*ink,rows[i][ink]);
+  memcpy(pages[2],blueCycle,32);
+
+  /* F1 and F2 share the same seven gradients. F2 sets the backdrop
+   * color and adds a reversed pass with a different last row. */
+  static const uint16_t gold[][3] = {
+    {0x7fff,0x3fff,0x03ff}, {0x02ff,0x037f,0x03ff},
+    {0x02ff,0x027f,0x01ff}, {0x007f,0x017f,0x01ff},
+    {0x027f,0x017f,0x01ff}, {0x037f,0x3fff,0x03ff},
+    {0x027f,0x037f,0x02ff}, {0x037f,0x027f,0x02ff}
+  };
+  static const unsigned reverse[] = {3,2,1,0,5,4,7};
+  for(unsigned i = 0; i < 7; i++) {
+    uint8_t *row = pages[4]+8*i;
+    word(row,0x6198);
+    word(row+64,0x6198);
+    for(unsigned ink = 0; ink < 3; ink++) {
+      word(row+2+2*ink,gold[i][ink]);
+      word(row+66+2*ink,gold[reverse[i]][ink]);
+    }
+    memcpy(pages[3]+8*i+2,row+2,6);
+  }
+  return (Section){0x46e00,sizeof pages,(const uint8_t *)pages};
+}
+
 bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   static uint8_t sheets[3][PACKED_CAPACITY(189*32)], maps[5][PACKED_CAPACITY(2048)];
   static uint8_t pointers[8*3], palettePointers[5*3], selections[3][2*IMPACT_VIEWS];
@@ -401,13 +444,12 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
       for(unsigned ink = 0; ink < 4; ink++)
         word(radialCycles[i]+8*phase+2*ink,radial_ink(i,phase,ink));
   out[36] = (Section){0x803bd,sizeof radialCycles,(const uint8_t *)radialCycles};
-  static uint8_t burstColors[16], clouds[32];
+  static uint8_t clouds[32];
   for(unsigned i = 0; i < 8; i++) {
-    word(burstColors+2*i,burst_colors[i/4][i%4]);
     word(clouds+2*i,smoke_colors[i]);
     word(clouds+16+2*i,smoke_glow[i]);
   }
-  out[42] = (Section){0x46e00,sizeof burstColors,burstColors};
+  out[42] = effect_palettes(radialCycles[RADIAL_BLUE]);
   out[43] = (Section){0x80abd,sizeof clouds,clouds};
   static uint8_t aura[PACKED_CAPACITY(KI_AURA_TILES*16)];
   for(unsigned i = 0; i < KI_AURA_TILES; i++)

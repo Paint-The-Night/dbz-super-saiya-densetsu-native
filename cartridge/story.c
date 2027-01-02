@@ -459,25 +459,28 @@ static bool pack_force(Section *out) {
 static bool pack_village(Section *out) {
   static VillageTiles tiles;
   static uint8_t guards[PACKED_CAPACITY(201*32)], pod[PACKED_CAPACITY(109*32)];
-  static uint8_t sky[PACKED_CAPACITY(22*64)], colors[160];
+  static uint8_t sky[PACKED_CAPACITY(22*64)], skyPalette[128], guardsPalette[192], podPalette[32];
   if(!load_village_tiles(&tiles)) return false;
   uint8_t page[22*64];
   for(unsigned y = 0; y < 22; y++)
     for(unsigned x = 0; x < 32; x++) word(page+64*y+2*x, villageSky[y][x]);
-  for(unsigned i = 0; i < 64; i++) word(colors+2*i, villageColors[i]);
-  for(unsigned i = 0; i < 16; i++) word(colors+128+2*i, podColors[i]);
+  for(unsigned i = 0; i < 32; i++) {
+    word(skyPalette+2*i,villageColors[i]);
+    word(guardsPalette+2*i,villageColors[32+i]);
+  }
+  for(unsigned i = 0; i < 16; i++) word(podPalette+2*i,podColors[i]);
   out[0] = (Section){0x4b7b6, compress_tiles(tiles.guards, 201, 4, guards), guards};
   out[1] = (Section){0x9c87d, compress_tiles(tiles.pod, 109, 4, pod), pod};
   out[2] = (Section){0x559b7, pack_graphics(page, sizeof page, sky), sky};
-  out[3] = (Section){0x45e84, 64, colors};
-  out[4] = (Section){0x469c4, 64, colors+64};
-  out[5] = (Section){0x9e542, 32, colors+128};
+  out[3] = (Section){0x45e84,sizeof skyPalette,skyPalette};
+  out[4] = (Section){0x469c4,sizeof guardsPalette,guardsPalette};
+  out[5] = (Section){0x9e542,sizeof podPalette,podPalette};
   return out[0].length && out[1].length && out[2].length;
 }
 
 /* The island and Namek use the same hull and shadow with different anchors. */
 static bool pack_first_voyage(Section *out) {
-  static uint8_t hull[170], shadow[26], directory[32], island[96], palettes[64];
+  static uint8_t hull[170], shadow[26], directory[32], island[128], palettes[64];
   const CapsulePose *ship = namekianShip;
   if(2+4*ship[0].count != sizeof hull || 2+4*ship[1].count != sizeof shadow) return false;
   pack_scene_parts(hull,ship[0].parts,ship[0].count,0);
@@ -536,7 +539,7 @@ static bool pack_launch_poses(Section *out) {
 static bool pack_capsule(Section *out) {
   static CapsuleTiles tiles;
   static uint8_t ship[PACKED_CAPACITY(169*32)], stars[PACKED_CAPACITY(27*32)];
-  static uint8_t sky[PACKED_CAPACITY(2048)], colors[96];
+  static uint8_t sky[PACKED_CAPACITY(2048)], colors[32+128];
   if(!load_capsule_tiles(&tiles)) return false;
   uint8_t page[2048];
   for(unsigned y = 0; y < 32; y++)
@@ -549,7 +552,7 @@ static bool pack_capsule(Section *out) {
   out[1] = (Section){0x9e5a2, compress_tiles(tiles.stars, 27, 4, stars), stars};
   out[2] = (Section){0x55200, pack_graphics(page, sizeof page, sky), sky};
   out[3] = (Section){0x9e582, 32, colors};
-  out[4] = (Section){0x45d84, 64, colors+32};
+  out[4] = (Section){0x45d84, 128, colors+32};
   static uint8_t chart[PACKED_CAPACITY(1536)];
   for(unsigned y = 0; y < 24; y++)
     for(unsigned x = 0; x < 32; x++) word(page+64*y+2*x, starChart[y][x]);
@@ -667,13 +670,13 @@ static bool pack_dragons(Section *out) {
   out[1] = (Section){0x44b70,compress_tiles(body,PORUNGA_TILES,4,namek),namek};
   out[2] = (Section){0x9b98e,compress_tiles(faces,DRAGON_FACES,4,heads),heads};
 
-  static uint8_t colors[3][96];
+  static uint8_t colors[3][256];
   const uint16_t *palettes[] = {shenronColors,porungaColors,faceColors};
   const unsigned offsets[] = {0x46784,0x46884,0x9e4a1};
   for(unsigned i = 0; i < 3; i++) {
     unsigned count = i == 2 ? 32 : 48;
     for(unsigned k = 0; k < count; k++) word(colors[i]+2*k,palettes[i][k]);
-    out[3+i] = (Section){offsets[i],2*count,colors[i]};
+    out[3+i] = (Section){offsets[i],i == 2 ? 2*count : sizeof colors[i],colors[i]};
   }
 
   static uint8_t maps[0x26754-0x262cf], poses[0x26ea5-0x26c65];
@@ -696,12 +699,21 @@ static bool pack_dragons(Section *out) {
   out[7] = (Section){0x26c65,n,poses};
   if(n != sizeof poses) return false;
 
-  static uint8_t light[PACKED_CAPACITY(SUMMON_TILES*32)], palette[32];
+  static uint8_t light[PACKED_CAPACITY(SUMMON_TILES*32)], palette[256];
   static uint8_t tunnel[0x262cf-0x25e9f], lightning[0x26c65-0x26b4b];
   if(!load_summon_tiles(body) ||
      !pack_dragon_maps(tunnel,sizeof tunnel,EARTH_BEAM,NAMEK_BEAM) ||
      !pack_dragon_maps(lightning,sizeof lightning,NAMEK_BEAM,DRAGON_MAPS)) return false;
-  for(unsigned i = 0; i < 16; i++) word(palette+2*i,summonColors[i]);
+  /* Two alternate light beams share the lower nine colors. */
+  static const uint16_t highlights[2][6] = {
+    {0x5fff,0x02ff,0x27ff,0x027f,0x037f,0x02ff},
+    {0x6fff,0x03bd,0x02ff,0x02ff,0x027f,0x037f}
+  };
+  for(unsigned row = 0; row < 3; row++)
+    for(unsigned ink = 0; ink < 16; ink++) {
+      uint16_t color = row && ink && ink <= 6 ? highlights[row-1][ink-1] : summonColors[ink];
+      word(palette+32*row+2*ink,color);
+    }
   out[8] = (Section){0x48000,compress_tiles(body,SUMMON_TILES,4,light),light};
   out[9] = (Section){0x46684,sizeof palette,palette};
   out[10] = (Section){0x25e9f,sizeof tunnel,tunnel};
@@ -736,13 +748,13 @@ static bool pack_transformation(Section *out) {
   if(!load_transformation_tiles(body,parts)) return false;
   out[0] = (Section){0x4c6cd,compress_tiles(body,FORM_BODY_TILES,4,torso),torso};
   out[1] = (Section){0x9d1ba,compress_tiles(parts,FORM_PART_TILES,4,limbs),limbs};
-  static uint8_t colors[2][32];
+  static uint8_t bodyPalette[256], partsPalette[32];
   for(unsigned i = 0; i < 16; i++) {
-    word(colors[0]+2*i,formBodyColors[i]);
-    word(colors[1]+2*i,formPartsColors[i]);
+    word(bodyPalette+2*i,formBodyColors[i]);
+    word(partsPalette+2*i,formPartsColors[i]);
   }
-  out[2] = (Section){0x46a84,32,colors[0]};
-  out[3] = (Section){0x9e562,32,colors[1]};
+  out[2] = (Section){0x46a84,sizeof bodyPalette,bodyPalette};
+  out[3] = (Section){0x9e562,sizeof partsPalette,partsPalette};
 
   static uint8_t map[256] = {0,0,0x88}, backdrop[] = {0,0,0x88,0,52,0,255,255};
   unsigned n = 6;

@@ -2,14 +2,41 @@
 #include "compress.h"
 #include "engine/portraits.h"
 #include "portrait_addresses.inc"
+#include "portrait_colors.inc"
 #include <string.h>
 
 enum { PAIR_COUNT = sizeof pairs / sizeof pairs[0] };
-_Static_assert(PAIR_COUNT + ACTOR_PALETTES + 1 <= MAX_PORTRAIT_SECTIONS, "portrait section limit");
+_Static_assert(PAIR_COUNT + 2 <= MAX_PORTRAIT_SECTIONS, "portrait section limit");
+
+/* $09:D200–E5FF consists of 20 pages of eight palettes each. */
+enum { COLOR_BASE = 0xd200, COLOR_PAGES = 20, ROW_BYTES = PALETTE_COLORS*2 };
+typedef uint8_t PortraitColors[COLOR_PAGES*256];
+
+static void write_colors(uint8_t *out, const uint16_t inks[PALETTE_COLORS]) {
+  for(unsigned j = 0; j < PALETTE_COLORS; j++) {
+    out[2*j] = inks[j];
+    out[2*j+1] = inks[j]>>8;
+  }
+}
+
+static void extra_colors(PortraitColors colors) {
+  memset(colors,0,sizeof(PortraitColors));
+  /* Empty rows on the first and last pages retain a backdrop color. */
+  const uint16_t blank[PALETTE_COLORS] = {0x10dc};
+  for(unsigned row = 1; row < 8; row++) {
+    if(row >= 2) write_colors(colors+row*ROW_BYTES,blank);
+    write_colors(colors+sizeof(PortraitColors)-256+row*ROW_BYTES,blank);
+  }
+  for(unsigned i = 0; i < sizeof afterFrieza/sizeof *afterFrieza; i++)
+    write_colors(colors+(0xd320-COLOR_BASE)+i*ROW_BYTES,afterFrieza[i]);
+  for(unsigned i = 0; i < sizeof extraColors/sizeof *extraColors; i++)
+    write_colors(colors+(0xda60-COLOR_BASE)+256*(i/3)+ROW_BYTES*(i%3),extraColors[i]);
+}
 
 size_t pack_portrait_sections(Section *sections) {
   static uint8_t blocks[PAIR_COUNT][PACKED_CAPACITY(1024)];
-  static uint8_t colors[ACTOR_PALETTES][32];
+  static PortraitColors colors;
+  bool assigned[sizeof colors/ROW_BYTES] = {0};
   static uint8_t records[5*ACTOR_PALETTES + (ACTOR_PALETTES+7)/8];
   uint8_t *graphics = records+2*ACTOR_PALETTES;
   uint8_t *sides = graphics+3*ACTOR_PALETTES;
@@ -37,13 +64,15 @@ size_t pack_portrait_sections(Section *sections) {
     sections[count++] = (Section){start, length, blocks[i]};
   }
 
+  extra_colors(colors);
   memset(records, 0, sizeof records);
   for(unsigned i = 0; i < ACTOR_PALETTES; i++) {
     PortraitSource source = portrait_sources[i];
     if(source.drawing >= ACTOR_PALETTES || source.colors >= ACTOR_PALETTES) return 0;
     unsigned palette = palette_address[source.colors];
     unsigned address = addresses[source.drawing];
-    if(palette < 0x8000 || !address) return 0;
+    if(palette < COLOR_BASE || palette >= COLOR_BASE+sizeof colors ||
+       palette%ROW_BYTES || !address) return 0;
     records[2*i] = palette;
     records[2*i+1] = palette>>8;
     graphics[3*i] = address;
@@ -53,13 +82,12 @@ size_t pack_portrait_sections(Section *sections) {
 
     if(source.colors != i) continue;
     Palette inks;
-    if(!actor_palette(&inks, i)) return 0;
-    for(unsigned j = 0; j < PALETTE_COLORS; j++) {
-      colors[i][2*j] = inks.colors[j];
-      colors[i][2*j+1] = inks.colors[j]>>8;
-    }
-    sections[count++] = (Section){0x40000+palette, sizeof colors[i], colors[i]};
+    unsigned offset = palette-COLOR_BASE;
+    if(assigned[offset/ROW_BYTES] || !actor_palette(&inks,i)) return 0;
+    assigned[offset/ROW_BYTES] = true;
+    write_colors(colors+offset,inks.colors);
   }
+  sections[count++] = (Section){0x40000+COLOR_BASE,sizeof colors,colors};
   sections[count++] = (Section){0x12284, sizeof records, records};
   return count;
 }

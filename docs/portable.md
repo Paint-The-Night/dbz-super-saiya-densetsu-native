@@ -6237,6 +6237,20 @@ The replay checks that the empty background slots leave the tilemap intact.
 
 ### Standing enemy graphics
 
+The formation sheet at $08:EB84 contains nine tiles. The final three
+are the outer edge, inner edge and solid center of a shadow. Standing
+enemies and landing animations share the two edge patterns in
+[landing_art.inc](../src/engine/landing_art.inc). Wider shadows repeat
+the center, and the right edge mirrors the left. The ROM test checks
+all 576 pixels of the sheet and renders the front shadows against
+the tile rows written by $01:FBBC.
+
+The cartridge writer preserves every color page in banks 08 and 09,
+including the empty rows in each page. The portrait directory selects
+78 palettes. Another 41 color rows are preserved in
+[portrait_colors.inc](../cartridge/portrait_colors.inc). Their use in
+the game remains unconfirmed. The portable player follows the directory.
+
 `load_enemy_art` now needs only a fighter ID. The portable viewer uses
 [editable pixel rows](../src/engine/fighter_tiles.inc) and
 [standing poses, tile maps and palettes](../src/engine/sprites.c).

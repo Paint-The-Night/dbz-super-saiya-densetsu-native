@@ -372,13 +372,14 @@ static bool pack_ape_layouts(uint8_t *out, size_t capacity) {
 }
 
 bool pack_ape_art(Section out[APE_SECTIONS]) {
-  static uint8_t layouts[0xbc179-0xbba59], colors[128];
+  static uint8_t layouts[0xbc179-0xbba59], colors[256];
   static uint8_t sheets[6][PACKED_CAPACITY(32*APE_SHEET_TILES)];
   const unsigned offsets[] = {0x7067e,0x70a1c,0x70c93,0x70eed,0x7d730,0x7deed};
   if(!pack_ape_layouts(layouts,sizeof layouts)) return false;
   out[0] = (Section){0xbba59,sizeof layouts,layouts};
-  for(unsigned i = 0; i < 64; i++) word(colors+2*i,apeBodyColors[i]);
-  out[1] = (Section){0x46d80,sizeof colors,colors};
+  for(unsigned i = 0; i < 4; i++) word(colors+2*i,burst_colors[0][i]);
+  for(unsigned i = 0; i < 64; i++) word(colors+128+2*i,apeBodyColors[i]);
+  out[1] = (Section){0x46d00,sizeof colors,colors};
   SpriteTile tiles[APE_SHEET_TILES];
   for(unsigned i = 0; i < 6; i++) {
     unsigned count = i < APE_LAYERS ? load_ape_layer(tiles,i) : load_ape_face(tiles,i == 4);

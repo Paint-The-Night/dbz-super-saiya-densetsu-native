@@ -691,10 +691,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:F8A1–F9AF | 02F8A1–02F9AF | 271 | battle_effects.s, expand symmetric rows, queue, mirror and clear the tilemap |
 | $06:8000–D108 | 030000–035108 | 20,745 | Message bank 2 directory and 301 texts |
 | $06:D109–E034 | 035109–036034 | 3,884 | 83 event pointers, 1,389 commands and 16 paths |
-| $06:E035–E53E | 036035–03653E | 1,290 | Outdoor surfaces |
-| $06:E555–E55E | 036555–03655E | 10 | Last outdoor surface row |
-| $06:E575–E7FE | 036575–0367FE | 650 | Room surfaces |
-| $06:E815–E81E | 036815–03681E | 10 | Last room surface row |
+| $06:E035–E574 | 036035–036574 | 1,344 | Outdoor surfaces with blank row ends |
+| $06:E575–E834 | 036575–036834 | 704 | Room surfaces with blank row ends |
+| $06:E835–E968 | 036835–036968 | 308 | reactions.s, restore field ratings, refill the hand and remove fallen heroes |
 | $06:E969–EAD3 | 036969–036AD3 | 363 | reactions.s, convert 24-bit amounts to packed decimal and glyphs |
 | $06:EAD4–EBC0 | 036AD4–036BC0 | 237 | display.s, select battle palette and tile map |
 | $06:EBC1–EC11 | 036BC1–036C11 | 81 | camera.s, water palette cycle and pointers |
@@ -712,37 +711,44 @@ local cartridge. Only the following regions count toward reconstruction.
 | $07:8F16–D79D | 038F16–03D79D | 18,568 | Message directories and 490 texts |
 | $07:ED63–FFFF | 03ED63–03FFFF | 4,765 | $FF padding |
 | $08:8000–8D17 | 040000–040D17 | 3,352 | 384 compressed text and interface tiles |
+| $08:8D18–8D4B | 040D18–040D4B | 52 | $FF padding |
 | $08:8D4C–BF1E | 040D4C–043F1E | 12,755 | 432 compressed Earth tiles |
+| $08:BF1F–BF1F | 043F1F–043F1F | 1 | $FF alignment byte |
 | $08:BF20–CB6F | 043F20–044B6F | 3,152 | 217 compressed room tiles |
 | $08:CB70–D922 | 044B70–045922 | 3,507 | 179 Porunga and Namek tiles |
 | $08:D923–DBFF | 045923–045BFF | 733 | $FF padding |
 | $08:DC00–DCFF | 045C00–045CFF | 256 | Field palette scheme 22 |
+| $08:DD00–DD43 | 045D00–045D43 | 68 | $FF padding |
 | $08:DD44–DD83 | 045D44–045D83 | 64 | Text and card palettes |
-| $08:DD84–DDC3 | 045D84–045DC3 | 64 | Launch sky colors |
-| $08:DE04–DE63 | 045E04–045E63 | 96 | Island launch sky, buildings and shoreline palettes |
-| $08:DE84–DEC3 | 045E84–045EC3 | 64 | Namek sky colors |
-| $08:DF84–DFC3 | 045F84–045FC3 | 64 | Sky palettes |
-| $08:E004–E083 | 046004–046083 | 128 | King Kai’s battle palette and empty rows |
-| $08:E684–E6A3 | 046684–0466A3 | 32 | Dragon summoning palette |
-| $08:E784–E7E3 | 046784–0467E3 | 96 | Shenron and island colors |
-| $08:E884–E8E3 | 046884–0468E3 | 96 | Porunga and Namek colors |
+| $08:DD84–DE03 | 045D84–045E03 | 128 | Launch sky colors |
+| $08:DE04–DE83 | 045E04–045E83 | 128 | Island launch sky, buildings and shoreline palettes |
+| $08:DE84–DF03 | 045E84–045F03 | 128 | Namek sky colors |
+| $08:DF04–DF83 | 045F04–045F83 | 128 | Scene directory palette 3 |
+| $08:DF84–E003 | 045F84–046003 | 128 | Sky palettes |
+| $08:E004–E083 | 046004–046083 | 128 | King Kai’s battle palette |
+| $08:E084–E683 | 046084–046683 | 1,536 | Reserved page and five additional color pages |
+| $08:E684–E783 | 046684–046783 | 256 | Summoning beam and two highlight variants |
+| $08:E784–E883 | 046784–046883 | 256 | Shenron and island colors |
+| $08:E884–E983 | 046884–046983 | 256 | Porunga and Namek colors |
 | $08:E984–E9C3 | 046984–0469C3 | 64 | Burter and Jeice palettes |
-| $08:E9C4–EA03 | 0469C4–046A03 | 64 | Zarbon and Dodoria colors |
-| $08:EA84–EAA3 | 046A84–046AA3 | 32 | Frieza’s torso palette |
+| $08:E9C4–EA83 | 0469C4–046A83 | 192 | Zarbon and Dodoria colors |
+| $08:EA84–EB83 | 046A84–046B83 | 256 | Frieza’s torso palette |
+| $08:EB84–EC00 | 046B84–046C00 | 125 | Nine formation tiles including three shadow pieces |
+| $08:EC01–ECFF | 046C01–046CFF | 255 | $FF padding |
+| $08:ED00–ED7F | 046D00–046D7F | 128 | Bright explosion colors |
 | $08:ED80–EDFF | 046D80–046DFF | 128 | Great Ape body and arm palettes for Vegeta and Gohan |
-| $08:EE00–EE0F | 046E00–046E0F | 16 | Bright and dim explosion colors |
-| $08:FA00–FF13 | 047A00–047F13 | 1,300 | Room atlas |
-| $08:FF40–FF53 | 047F40–047F53 | 20 | Last room atlas row |
+| $08:EE00–F9FF | 046E00–0479FF | 3,072 | Twelve effect palette pages including blank rows, blue radial cycle and gold gradients |
+| $08:FA00–FFFF | 047A00–047FFF | 1,536 | Room atlas with trailing tile strips |
 | $09:8000–83F9 | 048000–0483F9 | 1,018 | 78 compressed summoning tiles |
 | $09:83FA–AA79 | 0483FA–04AA79 | 9,856 | 439 compressed scenery tiles |
-| Multiple ranges in $09 | portrait_addresses.inc | 2,496 | 78 shared actor palettes |
 | $09:AA7A–B7B5 | 04AA7A–04B7B5 | 3,388 | 160 Shenron and island tiles |
 | $09:B7B6–C6CC | 04B7B6–04C6CC | 3,863 | 201 village scene tiles |
 | $09:C6CD–CC59 | 04C6CD–04CC59 | 1,421 | Frieza’s transformation, 87 torso tiles |
 | $09:CC5A–D1FF | 04CC5A–04D1FF | 1,446 | $FF padding |
+| $09:D200–E5FF | 04D200–04E5FF | 5,120 | 20 palette pages with 78 shared actor palettes, 41 additional color rows and 41 blank or backdrop-only rows |
 | $09:E600–EFA6 | 04E600–04EFA6 | 2,471 | Three portrait pairs |
-| $09:EFB0–F9C3 | 04EFB0–04F9C3 | 2,580 | Outdoor atlas |
-| $09:F9F0–FA03 | 04F9F0–04FA03 | 20 | Last outdoor atlas row |
+| $09:EFA7–EFAF | 04EFA7–04EFAF | 9 | $FF padding |
+| $09:EFB0–FFFF | 04EFB0–04FFFF | 4,176 | Outdoor atlas with trailing tile strips |
 | $0A:8000–81DC | 050000–0501DC | 477 | Shoreline, left |
 | $0A:81DD–839B | 0501DD–05039B | 447 | Shoreline, right |
 | $0A:839C–84FB | 05039C–0504FB | 352 | Upper sky |

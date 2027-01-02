@@ -59,6 +59,9 @@ typedef struct {
 extern const uint16_t cliffBaseColors[4], earthRocks[16], namekRocks[16];
 bool load_cliff_tiles(CliffTiles *tiles);
 
+enum { FORMATION_TILES = 9 };
+bool load_formation_tiles(uint8_t tiles[FORMATION_TILES][8][8]);
+
 typedef struct {
   CliffTiles cliff;
   uint8_t lawn[115][8][8];

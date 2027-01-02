@@ -226,6 +226,19 @@ static void test_enemy_art(void) {
 /* Front shadows occupy a row in the tile map. Outer shadows instead
  * use sprite coordinates after the cartridge converts the enemy origins. */
 static void test_formation_shadows(void) {
+  SpriteTile base[FORMATION_TILES];
+  uint8_t planes[FORMATION_TILES*32];
+  CHECK(load_formation_tiles(base));
+  CHECK(unpack_graphics(rom+0x46b84,0x46c01-0x46b84,planes,sizeof planes) == sizeof planes);
+  for(unsigned i = 0; i < FORMATION_TILES; i++)
+    for(unsigned y = 0; y < 8; y++)
+      for(unsigned x = 0; x < 8; x++) {
+        unsigned ink = 0;
+        for(unsigned p = 0; p < 4; p++)
+          ink |= ((planes[32*i+8*p+y] >> (7-x)) & 1) << p;
+        CHECK(base[i][y][x] == ink);
+      }
+
   for(source = 0; source < REV1_ENEMIES; source++) {
     const FighterLayout *layout = &fighter_layouts[source];
     for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
@@ -244,6 +257,20 @@ static void test_formation_shadows(void) {
         uint16_t expected[32*32] = {0};
         if(visible) {
           CHECK(shadow.left >= 0 && shadow.left%8 == 0 && shadow.top%8 == 0);
+          BattleImage image;
+          memset(&image,0xff,sizeof image);
+          EnemyParty party = {0};
+          party.slots[i] = enemy;
+          draw_formation_shadows(&image,&party);
+          for(unsigned x = 0; x < 8*shadow.tiles; x++) {
+            unsigned col = shadow.left/8+x/8;
+            unsigned address = 0x4000+2*(shadow.top/8*32+col);
+            unsigned id = ram[address];
+            CHECK(id >= 6 && id < FORMATION_TILES);
+            unsigned u = ram[address+1]&64 ? 7-x%8 : x%8;
+            for(unsigned y = 0; y < 8; y++)
+              CHECK(image.color[shadow.top+y][shadow.left+x] == (base[id][y][u] ? 0 : 0xffff));
+          }
           for(unsigned j = 0; j < shadow.tiles; j++) {
             unsigned end = shadow.tiles-1-j;
             unsigned tile = j < 2 ? j : end < 2 ? end : 2;

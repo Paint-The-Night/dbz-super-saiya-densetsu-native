@@ -5721,7 +5721,153 @@ second:
 finishTurn:
     jmp $9c57
 
+; Return to the field after rewards. See return_to_field and
+; remove_fallen_heroes for the corresponding party changes.
 .segment "DECIMAL"
+.org $06e835
+.a8
+.i16
+.scope FieldReturn
+finish:
+    sep #$20
+    stz $0c40
+    stz $0c36
+    stz $0c37
+    stz $0c42
+    stz $0c35
+    stz $10c1
+    stz $10c2
+    stz $0726
+    stz $0727
+    stz $0ea1
+    stz $01ee
+    jsl checkGuest
+    jsl refreshRatings
+    ldx #0
+@hero:
+    lda $0b00,x
+    and #$c7
+    sta $0b00,x
+    lda #0
+    sta $0b19,x
+    sta $0b12,x
+    sta $0b13,x
+    lda $0b01,x
+    cmp #58
+    bne @next
+    lda #57
+    sta $0b01,x
+@next:
+    jsl $008afc
+    cpx #9*32
+    bcc @hero
+
+; Keep unspent cards and refill only the empty slots.
+refill:
+    ldy #0
+@card:
+    lda $0140,y
+    and #$df
+    sta $0140,y
+    bpl @next
+    lda #0
+    sta $0140,y
+    jsl $01c257
+    lda $12
+    sta $0145,y
+    rep #$20
+    lda $10
+    sta $0143,y
+    sep #$20
+@next:
+    jsl $008b07
+    cpy #5*6
+    bcc @card
+    ldx #0
+@enemy:
+    lda #0
+    sta $0e19,x
+    sta $0e12,x
+    sta $0e13,x
+    jsl $008afc
+    cpx #5*32
+    bcc @enemy
+    ldx #0
+@guest:
+    lda $0b01,x
+    cmp #74
+    bne @skip
+    lda #0
+    sta $0b00,x
+    bra @fallen
+@skip:
+    jsl $008afc
+    cpx #9*32
+    bcc @guest
+@fallen:
+    jsl removeFallen
+    rtl
+
+refreshRatings:
+    ldy #0
+@next:
+    lda $0b00,y
+    and #$40
+    beq @advance
+    lda $0b01,y
+    sta $4202
+    lda #14
+    sta $4203
+    xba
+    xba
+    nop
+    ldx $4216
+    lda $02b21d,x
+    sta $0b17,y
+    lda $02b214,x
+    sta $0b1b,y
+    lda $0b01,y
+    cmp #84
+    beq @cargo
+    phy
+    jsl $008a28
+    jsl $008b07
+    .repeat 4
+        iny
+    .endrepeat
+    lda [$00],y
+    sta $0b0e,x
+    ply
+@advance:
+    jsl $008af1
+    cpy #9*32
+    bcc @next
+    rtl
+@cargo:
+    lda #1
+    sta $0b0e,y
+    bra @advance
+
+checkGuest:
+    lda $0d9b
+    and #$40
+    beq @done
+    stz $0d9b
+    lda $01a0
+    cmp #9
+    bne @done
+    lda $0170
+    and #8
+    beq @done
+    lda $01bb
+    cmp #8
+    bcc @done
+    ldy #8*32
+    jsl $03bb46
+@done:
+    rtl
+.assert * = $06e969, error, "field return length"
+.endscope
 .org $06e969
 .macro extractPlace place, dest, high
     .local again, done

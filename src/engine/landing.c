@@ -218,6 +218,13 @@ unsigned landing_duration(LandingStage stage, unsigned fighter, bool allyTarget)
   return length <= 6 ? base+1 : base+1+length-6;
 }
 
+bool load_formation_tiles(SpriteTile tiles[FORMATION_TILES]) {
+  if(!tiles || !load_strips(tiles,6,4,formationBase,1) ||
+     !load_strips(tiles+6,2,4,shadow,1)) return false;
+  memset(tiles[8],1,sizeof tiles[8]);
+  return true;
+}
+
 bool load_landing_tiles(LandingTiles *tiles) {
   return load_strips(tiles->lawn,115,4,kaiGround,15) &&
          load_strips(tiles->debris,288,4,debris,36) &&
@@ -342,9 +349,9 @@ bool show_battle_shadows(unsigned action, unsigned scene, bool specialView) {
   return action < 0x15 || action == 0x1a || action == 0x1b;
 }
 
-static bool shadow_pixel(const LandingTiles *tiles, int x, unsigned y, int width) {
+static bool shadow_pixel(const SpriteTile edges[2], int x, unsigned y, int width) {
   int u = x < width/2 ? x : width-1-x;
-  return u >= 16 || tiles->shadow[u/8][y][u%8];
+  return u >= 16 || edges[u/8][y][u%8];
 }
 
 static const SpriteTile *ground_tiles(const ChaseTiles *coast, const LandingTiles *tiles, LandingStage stage) {
@@ -354,13 +361,15 @@ static const SpriteTile *ground_tiles(const ChaseTiles *coast, const LandingTile
 void draw_formation_shadows(BattleImage *image, const EnemyParty *party) {
   /* The standing scene uses black ink and the same two edge tiles as
    * the landing animation. Interior tiles are solid. */
-  static const unsigned inset[8] = {10,5,2,0,0,2,5,10};
+  SpriteTile edges[2];
+  if(!load_strips(edges,2,4,shadow,1)) return;
   for(unsigned i = 0; i < ENEMY_SLOTS; i++) {
     FormationShadow shadow;
     if(!formation_shadow(&shadow,&party->slots[i],i)) continue;
     int width = shadow.tiles*8;
     for(unsigned y = 0; y < 8; y++)
-      for(int x = inset[y]; x < width-(int)inset[y]; x++) {
+      for(int x = 0; x < width; x++) {
+        if(!shadow_pixel((const SpriteTile *)edges,x,y,width)) continue;
         int px = shadow.left+x, py = shadow.top+(int)y;
         if(px >= 0 && px < BATTLE_WIDTH && py >= 0 && py < SKY_ROWS*8)
           image->color[py][px] = 0;
@@ -372,7 +381,7 @@ static void draw_shadow(uint8_t screen[][256][3], const LandingTiles *tiles,
                         int left, unsigned top, int width) {
   for(unsigned y = 0; y < 8 && top+y < 168; y++)
     for(int x = 0; x < width; x++) {
-      if(left+x >= 0 && left+x < 256 && shadow_pixel(tiles,x,y,width))
+      if(left+x >= 0 && left+x < 256 && shadow_pixel(tiles->shadow,x,y,width))
         color_pixel(screen[y+top][left+x],0x18c6);
     }
 }
