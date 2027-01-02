@@ -828,7 +828,8 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
   bool pressed = false;
   unsigned flybys = 0;
   bool chapters = scene == 1 && start == 1243;
-  unsigned walk = scene == 9 && firstPress == 1850 ? 4440 : 0;
+  unsigned walk = chapters ? 6470 : scene == 9 && firstPress == 1850 ? 4440 : 0;
+  unsigned stop = walk+(chapters ? 36 : 16);
   for(unsigned frame = 0; frame <= end; frame++) {
     if(frame == 1200) {
       /* The rescue save starts on Namek. These early scenes take place on Earth. */
@@ -841,6 +842,7 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     }
     bool advance = scene != 26 ? frame >= firstPress && (frame-firstPress)%110 == 0 :
                    frame == firstPress || (frame >= 1660 && (frame-1660)%110 == 0);
+    if(chapters && frame >= 6456) advance = false;
     if(scene == 3 && firstPress != 1300) {
       /* Keep the preceding narration fixed. Read the first line at
        * normal speed and switch poses during a portrait transfer. */
@@ -863,7 +865,7 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     }
     unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) :
                        advance ? 1u<<PAD_A : 0;
-    if(walk && frame >= walk && frame < walk+16) buttons = 1u<<PAD_RIGHT;
+    if(walk && frame >= walk && frame < stop) buttons = 1u<<PAD_RIGHT;
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
     int16_t samples[1068];
@@ -923,7 +925,7 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       game.event.cursor.event = 62;
       CHECK(start_frieza_transformation(&game));
     } else {
-      Facing direction = walk && frame >= walk+2 && frame < walk+18 ? FACE_RIGHT : FACE_NONE;
+      Facing direction = walk && frame >= walk+2 && frame < stop+2 ? FACE_RIGHT : FACE_NONE;
       /* The pod loop samples the current controller state. Field scenes
        * consume the button latched on the preceding frame. */
       bool confirm = chapters && game.talk.cursor.script == 87 ? advance : pressed;
@@ -952,7 +954,11 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     compare_screen(snes,screen,frame);
   }
   CHECK(game.talk.visible == (scene == 10));
-  if(chapters) CHECK(game.chapter.index == 4 && game.talk.cursor.script == 116);
+  if(chapters) {
+    CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
+    CHECK(game.objects.map == 3 && game.battle.party.heroes[0].type == F_GOHAN);
+    CHECK(game.field.player.position.x == 144 && game.field.player.position.y == 56);
+  }
   if(scene == 9 || (scene == 7 && firstPress == 1300)) {
     CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
     CHECK(game.objects.map == 9 && game.event.pass.passes == 2 && flybys == 2);
@@ -1893,8 +1899,8 @@ int main(int argc, char **argv) {
   }
   if(argc == 3 && !strcmp(argv[2],"--raditz-chapters")) {
     /* Start with narration 112 and keep the same FieldGame through
-     * the last black frame before the training cave loads. */
-    compare_pose_scene(rom,size,1,1300,1243,6455);
+     * the cave fade and Gohan’s first steps. Hold Right during the fade. */
+    compare_pose_scene(rom,size,1,1300,1243,6650);
     free(rom);
     return 0;
   }

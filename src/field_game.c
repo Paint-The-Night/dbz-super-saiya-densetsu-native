@@ -571,9 +571,10 @@ static bool advance_chapter(FieldGame *game) {
     if(part->map == 5 && (!load_portrait(&b->portraits[1], F_PICCOLO) ||
                           !start_event(game,78))) return false;
     if(!arrive(game, start, -1)) return false;
-    /* The flight scenes include the map load. Earth starts one frame
-     * earlier in the fade than King Kai’s planet. */
-    if((part->map == 7 && game->chapter.playback.pageAge+1 == PLANET_FIELD) ||
+    /* Narration and flight include the map load. The cave and Earth
+     * start at brightness zero, King Kai's planet at one. */
+    game->enteringTrainingCave = part->map == 3;
+    if(game->enteringTrainingCave || (part->map == 7 && game->chapter.playback.pageAge+1 == PLANET_FIELD) ||
        (part->map == 5 && game->chapter.playback.pageAge+1 == FLIGHT_FIELD))
       game->returnFrame = MAP_RELOAD_FRAMES+(part->map == 7);
     return true;
@@ -2817,14 +2818,15 @@ static bool step_pursuit(FieldGame *game, FieldControls controls) {
 static bool step_map_return(FieldGame *game, FieldControls controls) {
   unsigned elapsed = game->returnFrame;
   PlayerMotion *player = &game->field.player;
-  unsigned ready = game->returnFromSave ? SAVE_MAP_READY :
+  unsigned ready = game->enteringTrainingCave ? TRAINING_CAVE_READY :
+                   game->returnFromSave ? SAVE_MAP_READY :
                    game->returnFromTraining ? TRAINING_ROOM_READY : MAP_RETURN_FRAMES;
   if(elapsed < ready) game->returnHeld = controls.direction;
   bool steer = controls.direction != FACE_NONE && controls.direction != game->returnHeld;
   bool resume = steer || controls.interact || controls.toggleFlight || controls.cards ||
                 controls.flight.slow || controls.flight.boost || controls.menu || controls.autoFight;
   if(!player->flying) resume |= !game->returnFromSave || controls.direction != FACE_NONE;
-  bool skip = controls.leave && !game->returnFromSave && !game->returnFromTraining;
+  bool skip = controls.leave && !game->enteringTrainingCave && !game->returnFromSave && !game->returnFromTraining;
   if(skip || (elapsed >= ready && (resume || controls.leave))) {
     if(game->returnFromSave || game->returnFromTraining) {
       game->mapCycle = 1+field_art_frame(game)%32;
@@ -2833,7 +2835,7 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
       game->mapCycle = 0;
       animate_map_water(&game->background,game->objects.map,8);
     }
-    game->returnFromSave = game->returnFromTraining = false;
+    game->returnFromSave = game->returnFromTraining = game->enteringTrainingCave = false;
     game->returnFrame = 0;
     return false;
   }
@@ -2846,7 +2848,8 @@ static bool step_map_return(FieldGame *game, FieldControls controls) {
    * chapter clock separate from the ordinary field wait loop. */
   if(!invasion_event(game) && !namek_arrival(game)) {
     advance_wait(&game->battle.rng);
-    game->tick++;
+    /* Piccolo and Gohan start on pose tick zero at the first visible frame. */
+    if(age || !game->enteringTrainingCave) game->tick++;
   }
   game->pose = player->flying ? field_pose(POSE_HOVER,player->facing,age/8%2)
                               : field_pose(POSE_WALK,player->facing,0);

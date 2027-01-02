@@ -3560,8 +3560,13 @@ static void test_raditz_routes(void) {
     CHECK(game.look.playerKind == 1 && battle->party.heroes[0].type == F_GOHAN);
     CHECK(battle->party.heroes[0].level == 5 && !battle->party.heroes[1].active);
     CHECK(battle->party.saved[2].type == F_PICCOLO && battle->party.saved[2].hp == battle->party.saved[2].maxHp);
-    CHECK(step_field_game(&game, wait) && !game.event.active);
+    CHECK(game.enteringTrainingCave && game.returnFrame == MAP_RELOAD_FRAMES);
+    for(unsigned i = 0; i < 32; i++) {
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_DOWN}));
+      CHECK(game.field.player.position.y == 56 && !game.event.active);
+    }
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.cards=true}));
+    CHECK(!game.enteringTrainingCave && !game.returnFrame);
     CHECK(game.bag.mode == BAG_BROWSE && render_field_game(&game, screen));
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.leave=true}));
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_DOWN}));

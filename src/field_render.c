@@ -3439,7 +3439,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     objects = &previous;
   }
   if(!draw_field_objects(&frame,&game->actors,objects,view,animationTick)) return false;
-  if(cruising || onPlanet || invasion_event(game) || namek_arrival(game) ||
+  if(cruising || onPlanet || game->objects.map == 3 || invasion_event(game) || namek_arrival(game) ||
      game->building == 7 || game->building == 8 ||
      game->returnFromSave || game->returnFromTraining || game->mapCycle) {
     /* Object Y denotes the line before the first row of sprite pixels. */

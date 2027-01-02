@@ -34,7 +34,7 @@ enum {
   MATCH_RESUME_FRAMES = 7, MATCH_SHOW_PLAYER = 3,
   RUN_MESSAGE_START = 12, RUN_FINE = 11, RUN_FADE_HOLD = 12,
   TRAINING_ROOM_BLACK = 151, TRAINING_ROOM_READY = MAP_RETURN_FRAMES + 1,
-  SAVE_MAP_READY = MAP_RETURN_FRAMES + 2,
+  SAVE_MAP_READY = MAP_RETURN_FRAMES + 2, TRAINING_CAVE_READY = MAP_RETURN_FRAMES + 2,
   SAVE_MAP_BLACK = 79,
   SAVE_EXIT_FRAMES = 17,
   COMMAND_DIM = 18, COMMAND_WINDOW = 21, COMMAND_PORTRAITS = 22, COMMAND_CURSOR = 28,
@@ -393,7 +393,7 @@ typedef struct {
   uint8_t endingCast;
   unsigned endingTick;
   unsigned tick, pose, frame, returnFrame;
-  bool returnFromSave, returnFromTraining;
+  bool returnFromSave, returnFromTraining, enteringTrainingCave;
   unsigned matchResume;
   /* After a map fade, retain its 32-frame visual cycle independently
    * of the saved encounter clock. Zero means no fade has run. */
