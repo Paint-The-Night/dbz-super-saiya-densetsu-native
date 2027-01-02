@@ -44,7 +44,7 @@ fieldUpdate:
     jsl handleMenu
     rtl
 @refresh:
-    jsl $01a48f
+    jsl redrawGroup
     rtl
 
 ; While the player changes altitude the cursor stays in place.
@@ -123,7 +123,7 @@ fieldChoice:
     lda $47
     asl
     bcc close
-    jsl $01ba01
+    jsl fixArrow
     lda $01bc
     and #15
     cmp #1
@@ -330,7 +330,7 @@ selectCard:
     jsl canChoose
     bcc cardWait
 @confirm:
-    jsl $01ba01
+    jsl fixArrow
     lda #4
     jsl pushGroup
     inc step
@@ -432,7 +432,7 @@ canChoose:
     clc
     rtl
 cardAction:
-    jsl $01a456
+    jsl battleCardLocks
     lda $47
     bmi :+
     jmp .loword(cancelAction)
@@ -1182,7 +1182,7 @@ checkTargetCancel:
     lda $48
     bpl moveHeroChoice
 leaveTarget:
-    jsl $01a3db
+    jsl resetQueue
     lda #7
     sta step
 targetIdle:
@@ -1379,7 +1379,7 @@ exitCardMenu:
     lda #3
     jmp $9539
 clearDescription:
-    jsl $01a3db
+    jsl resetQueue
     lda #$c0
     sta $071b
     lda #7
@@ -1579,7 +1579,7 @@ backs:
     jsl sendText
     rtl
 reveal:
-    jsl $01a3db
+    jsl resetQueue
     dec $59
     bpl hold
     lda #0
@@ -1655,7 +1655,7 @@ shortMenu:
     bcs @choose
     jmp .loword(close)
 @choose:
-    jsl $01ba01
+    jsl fixArrow
     lda #0
     xba
     lda choice
@@ -1732,8 +1732,155 @@ battleChoice:
     rtl
 .assert * = $0197a1, error, "battle command dispatch size changed"
 
+.segment "BATTLE_LOCKS"
+.org $01a3db
+.a8
+.i16
+resetQueue:
+    lda #1
+    sta $51
+    stz queue
+    rtl
+selectedHero:
+    lda #0
+    xba
+    lda choice
+    rep #$20
+    .a16
+    .repeat 5
+        asl
+    .endrepeat
+    sta $0c20
+    sep #$20
+    .a8
+    rtl
+.scope Transition
+enterFlight:
+    lda step
+    jsr $bf44
+    .word $89db,$8a22,$8a34,$8a22,$8a55,$8a22,.loword(flying)
+flying:
+    lda #$c1
+    sta $01bc
+    lda #2
+    sta $0d55
+    sta $0d57
+    stz $0d5e
+    stz $1669
+    stz step
+    stz $0d69
+    rtl
+land:
+    lda step
+    jsr $bf44
+    .word $8fa8,$8f95,$8fd6,$8fa3,$9007,$8fa3,.loword(walking)
+walking:
+    lda #$80
+    sta $01bc
+    lda #1
+    sta $0d55
+    sta $0d57
+    stz $0d5e
+    jsl $018092
+    stz step
+    stz $0d69
+    stz $1669
+    rtl
+.endscope
+.assert * = $01a456, error, "menu transition length"
+
+.segment "BATTLE_LOCKS"
+.org $01a456
+battleCardLocks:
+    lda a:$0061
+    lsr
+    bcc @done
+    lda $0c35
+    bpl @yajirobe
+    pha
+    lda #7
+    jsl ::lockCopies
+    pla
+@yajirobe:
+    and #$40
+    beq @vegeta
+    lda #18
+    jsl ::lockCopies
+@vegeta:
+    lda $0c35
+    and #4
+    beq @tail
+    lda #19
+    jsl ::lockCopies
+@tail:
+    lda #1
+    jsl $03f021
+    bcc @done
+    lda #20
+    jsl ::lockCopies
+@done:
+    rtl
+
+; Dispatch one window per update. A group ends at $ff and the
+; following group starts at the next 16-byte boundary.
 .segment "FIELD_LABELS"
-.org $01a595
+.org $01a48f
+redrawGroup:
+    sep #$20
+    jsl resetQueue
+    ldx depth
+    lda windows,x
+    cmp #$ff
+    beq nextGroup
+    sta page
+    inx
+    stx depth
+    jsl drawPage
+    lda page
+    cmp #40
+    beq :+
+    jsl restoreArrow
+:   rtl
+nextGroup:
+    rep #$20
+    .a16
+    lda depth
+    and #$fff0
+    clc
+    adc #16
+    sta depth
+    sep #$20
+    .a8
+    ldx depth
+    lda windows,x
+    cmp #$ff
+    bne :+
+    lda #$80
+    sta $0d67
+    lda #0
+    xba
+    lda page
+    tax
+    lda f:windowInput,x
+    sta layout
+    jsl sendText
+:   rtl
+drawPage:
+    jsl draw
+    lda page
+    jsr $bf44
+    .word .loword(walking),.loword(submenu),.loword(orderNames),$a616,.loword(confirmOrder),.loword(speed),.loword(saveQuestion),.loword(savedMessage)
+    .word $a679,$a681,.loword(flying),.loword(bagList),.loword(bagRestore),.loword(bagDescription),.loword(bagAction),$a77b
+    .word $a808,$a976,$a999,$a9d0,$aa18,$aab8,$aaf9,$ab17
+    .word $ab22,$ab47,$ab4f,$abb0,$abd1,$abdc,$abdc,$abdc
+    .word $abdd,$abf2,$ace5,$acee,$acf2,$acf6,$ad30,$aded
+    .word $ae52,$af26,$af27,$b088,$b0a0,$b0d0,$b0e7,$b11d
+    .word $b158,$b1a4,$b1fa,$b205,$b263,$b264,$b289,$b28f
+    .word $b294,$b2a2,$b2b8,$b2c2,$b333,$b334,$b333,$b335
+    .word $b348,$b351,$b35d,$b434,$b453,$b474,$b47d,$b488
+    .word $b497,$b4b1,$b4b9,$b4c8,$b4db,$b4e3,$b4fd,$b505
+.assert * = $01a595, error, "window handler count"
+
 walking:
     lda $01bc
     and #15
@@ -1860,6 +2007,115 @@ flying:
     lda #2
     jmp .loword(label)
 .assert * = $01a691, error, "field label size changed"
+; $01:A691. See draw_inventory_list in engine/support.c.
+.scope Inventory
+current = $0d63
+list:
+    lda current
+    pha
+    stz current
+    jsl draw
+    jsl $01c4b9
+    lda itemCount
+    cmp #9
+    bcc :+
+    jsl down
+:   pla
+    beq ready
+    pha
+    lda #1
+    sta current
+    jsl draw
+    jsl $01c4b9
+    jsl up
+    lda itemCount
+    cmp #17
+    bcc :+
+    jsl down
+:   pla
+    cmp #1
+    beq ready
+    sta current
+    jsl draw
+    jsl $01c4b9
+    jsl up
+    bra finish
+ready:
+    sta current
+finish:
+    lda step
+    bne :+
+    inc state
+:   rtl
+up:
+    ldx #2*(2*32+4)
+    ldy #$2926
+    sty $10
+    bra putArrow
+down:
+    ldx #2*(19*32+4)
+    ldy #$2913
+    sty $10
+putArrow:
+    rep #$20
+    lda $10
+    sta text,x
+    sep #$20
+    inc state
+    rtl
+restore:
+    lda #11
+    sta page
+    jsl draw
+    jsl list
+    lda savedChoices+11
+    and #$7f
+    sta choice
+    jsl fixArrow
+    rtl
+description:
+    lda #7
+    sta $00
+    jsl $009c67
+    ldy #$0128
+    sty $10
+    jsl name
+    lda #0
+    xba
+    lda #11
+    sta page
+    tay
+    lda savedChoices,y
+    sta choice
+    jsl $018af4
+    rtl
+name:
+    lda #42
+    sta $00
+    stz $0f
+    jsl $009cde
+    rtl
+action:
+    lda $0d7c
+    cmp #29
+    bne :+
+    stz choice
+:   stz state
+    lda $0d69
+    bmi :+
+    ldy #$b030
+    sty $0d02
+:   stz $0d69
+    lda #8
+    sta $00
+    jsl $009c67
+    rtl
+.assert * = $01a77b, error, "inventory pages length"
+.endscope
+bagList = Inventory::list
+bagRestore = Inventory::restore
+bagDescription = Inventory::description
+bagAction = Inventory::action
 
 .segment "MENU_ARROWS"
 .org $01b7c4
@@ -2722,6 +2978,89 @@ loadConfirm:
     jsl $009c67
     rtl
 .assert * = $01b47d, error, "save windows size changed"
+
+; The final pages share the battle label printer at $01:ACE7.
+.scope ExtraWindows
+notice:
+    ldy #$0128
+    jsl $0089ac
+    inc state
+    rtl
+indoors:
+    lda layout
+    cmp #2
+    beq :+
+    stz state
+:   lda #74
+    jmp $ace7
+prompt:
+    inc state
+    lda $01e7
+    and #2
+    beq :+
+    ldy #$012d
+    jsl $0089ac
+    rtl
+:   ldy #$0154
+    jsl $0089ac
+    rtl
+choices:
+    inc state
+    lda #75
+    jmp $ace7
+command:
+    jsl $01abf2
+    lda #25
+    sta layout
+    lda #73
+    sta page
+    rtl
+confirm:
+    ldx #$05d8
+    lda #41
+    sta $03
+    jsl $01bc0b
+    stz state
+    lda #76
+    jmp $ace7
+cancel:
+    stz state
+    lda #77
+    jmp $ace7
+number:
+    ldx #$0110
+    lda #42
+    sta $03
+    jsl $01bc0b
+    lda $01e4
+    sta $00
+    stz $03
+    ldx #$012c
+    jsl $01bf98
+    rtl
+advanceLabel:
+    inc state
+    lda #78
+    jmp $ace7
+last:
+    lda #79
+    jmp $ace7
+.endscope
+.assert * = $01b50a, error, "window input table moved"
+
+; $01:A48F selects the input handler of the last window drawn.
+; Entries use the same window order as drawPage.
+windowInput:
+    .byte  0, 4, 8, 8, 8, 9,10,10, 3, 3
+    .byte  0, 2, 2, 2, 2, 7, 7, 7, 7, 7
+    .byte  2, 2, 2, 2, 0, 2, 2, 2,11,12
+    .byte 12,13,16,17,17,18,19,20,21,21
+    .byte 21,21,17,21, 2,21,21, 2,21,21
+    .byte 21, 2, 2,21,21,17,23,23,23, 0
+    .byte  0, 0, 0,21,10, 0, 0, 0, 0, 0
+    .byte 24,13,26,25,25,27,21, 0,29, 0
+.assert * = $01b55a, error, "window input count"
+
 .endscope
 
 ; $00:97FD requests the field commands. $00:982C chooses the walking

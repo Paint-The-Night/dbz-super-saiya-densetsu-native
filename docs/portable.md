@@ -4215,6 +4215,19 @@ its own and navigates inventories of 17 and 24 cards. Events 11, 13 and
 17 also use `draw_story_frame` to prepare the lower dialogue window.
 The host presents these tile maps.
 
+### Inventory pages
+
+The bag holds up to 24 cards in three pages of eight. The window
+height follows the item count. An unused slot ends the names on
+that page, even if the count includes later cards. The game draws
+each page over the preceding one. A short last page leaves some
+earlier rows visible below the frame, outside the cursor range.
+
+`draw_inventory_list` in `engine/support.c` follows $01:A691. The
+graphics test enters the original window dispatcher at $01:A4EB
+and compares the complete text tile map for 776 cases covering
+every bag size, reachable page and possible single gap.
+
 ### Support card permissions
 
 On field entry, $00:8CEE calls $01:C535 to rebuild the permissions

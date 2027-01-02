@@ -1012,6 +1012,37 @@ static void test_hand_cursor(void) {
   }
 }
 
+static void test_inventory_pages(void) {
+  CardNames names;
+  CHECK(encode_card_names(&names));
+  TextPage page;
+  SupportInventory bag = {0};
+  CHECK(!draw_inventory_list(&page,&names,&bag,0));
+  for(unsigned count = 1; count <= SUPPORT_CAPACITY; count++) {
+    bag.count = count;
+    for(unsigned slot = 0; slot < count; slot += INVENTORY_ROWS) {
+      for(unsigned gap = 0; gap <= count; gap++) {
+        source = count*10000+slot*100+gap;
+        memset(ram,0,sizeof ram);
+        for(unsigned i = 0; i < count; i++) {
+          unsigned type = (i+count+gap)%SUPPORT_TYPES;
+          bag.cards[i] = (SupportCard){type,i == gap ? 0 : CARD_FIELD};
+          ram[0x100+2*i] = type;
+          ram[0x101+2*i] = bag.cards[i].attributes;
+        }
+        ram[0x1b2] = count;
+        ram[0xd66] = INVENTORY_WINDOW;
+        ram[0xd63] = slot/INVENTORY_ROWS;
+        run(0x01a4eb);
+        page = (TextPage){0};
+        CHECK(draw_inventory_list(&page,&names,&bag,slot));
+        compare_menu(&page);
+      }
+    }
+    CHECK(!draw_inventory_list(&page,&names,&bag,count));
+  }
+}
+
 static void test_card_offers(void) {
   CardNames storage;
   const TextSpan *names = storage.names;
@@ -5445,6 +5476,7 @@ int main(int argc, char **argv) {
   test_battle_training();
   test_menu_strings();
   test_hand_cursor();
+  test_inventory_pages();
   test_card_offers();
   test_shop_cursor();
   test_hand_items();

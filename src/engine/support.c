@@ -2,6 +2,27 @@
 #include "names.h"
 #include <string.h>
 
+/* $01:A691 draws the pages in order without erasing a taller frame.
+ * The exposed rows below a short page cannot receive the cursor. */
+bool draw_inventory_list(TextPage *page, const CardNames *names,
+                         const SupportInventory *bag, unsigned slot) {
+  if(!page || !names || !bag || slot >= bag->count || bag->count > SUPPORT_CAPACITY) return false;
+  for(unsigned start = 0; start <= slot; start += INVENTORY_ROWS) {
+    unsigned rows = bag->count-start;
+    if(rows > INVENTORY_ROWS) rows = INVENTORY_ROWS;
+    if(!draw_menu_window(page,INVENTORY_WINDOW,rows)) return false;
+    for(unsigned row = 0; row < rows; row++) {
+      const SupportCard *card = &bag->cards[start+row];
+      if(!card->attributes) break;
+      if(card->type >= SUPPORT_TYPES ||
+         !write_card_name(page,4,4+2*row,names->names[card->type])) return false;
+    }
+    if(start) page->tiles[2][4] = 0x2926;
+    if(start+rows < bag->count) page->tiles[19][4] = 0x2913;
+  }
+  return true;
+}
+
 uint8_t support_traits(const uint8_t attributes[SUPPORT_TYPES], unsigned type, unsigned group) {
   if(type >= SUPPORT_TYPES) return CARD_LOCKED;
   if(type == CARD_STORY_GOHAN && group == 5) return CARD_BATTLE | CARD_PROTECTED;

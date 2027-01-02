@@ -101,15 +101,20 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:988C–991D | 00988C–00991D | 146 | hand.s, training fee, escape and five-card check |
 | $01:9CF2–9CFB | 009CF2–009CFB | 10 | Enemy record offsets in target order |
 | $01:9DBC–9DCB | 009DBC–009DCB | 16 | hand.s, resolve target column |
+| $01:9DCC–9DF8 | 009DCC–009DF8 | 45 | hand.s, accept a target or reopen the previous group |
 | $01:9DF9–9DFD | 009DF9–009DFD | 5 | Enemy slots in target order |
-| $01:A456–A48E | 00A456–00A48E | 57 | hand.s, check battle card restrictions |
+| $01:A3DB–A455 | 00A3DB–00A455 | 123 | menu.s, clear transfer queue, select fighter and switch between flight and walking |
+| $01:A456–A48E | 00A456–00A48E | 57 | menu.s, check battle card restrictions |
+| $01:A48F–A594 | 00A48F–00A594 | 262 | menu.s, advance the window stack and dispatch 80 drawing routines |
 | $01:A595–A690 | 00A595–00A690 | 252 | menu.s, walking and flying labels, reorder lists, speed and save questions |
+| $01:A691–A77A | 00A691–00A77A | 234 | menu.s, inventory pages, arrows, selection, description and card actions |
 | $01:A77B–AA17 | 00A77B–00AA17 | 669 | status.s, party frame, speed, experience, school and technique list |
 | $01:AB69–AB7D | 00AB69–00AB7D | 21 | hand.s, equip a Scouter |
 | $01:ACE5–ACF5 | 00ACE5–00ACF5 | 17 | hand.s, battle command label selection |
 | $01:AE52–AF08 | 00AE52–00AF08 | 183 | hand.s, target names, HP and selected card |
 | $01:AF09–AF1B | 00AF09–00AF1B | 19 | hand.s, advance to the next fighter record |
 | $01:AF1C–AF25 | 00AF1C–00AF25 | 10 | Target list row offsets |
+| $01:AF26 | 00AF26 | 1 | hand.s, frame-only window return |
 | $01:AF27–AFC1 | 00AF27–00AFC1 | 155 | hand.s, enemy status and Scouter checks |
 | $01:AFC2–AFCB | 00AFC2–00AFCB | 10 | Enemy status row offsets |
 | $01:AFCC–B087 | 00AFCC–00B087 | 188 | hand.s, enemy HP gauge |
@@ -117,6 +122,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:B179–B1A3 | 00B179–00B1A3 | 43 | status.s, switch technique lists during Body Change |
 | $01:B317–B332 | 00B317–00B332 | 28 | card_offer.s, six card positions and page index |
 | $01:B333–B47C | 00B333–00B47C | 330 | menu.s, speed and save windows, load prompt and three party previews |
+| $01:B47D–B509 | 00B47D–00B509 | 141 | menu.s, notices, indoor commands, prompts and number display |
+| $01:B50A–B559 | 00B50A–00B559 | 80 | menu.s, input handler for each window |
 | $01:B55A–B7C3 | 00B55A–00B7C3 | 618 | menu.s, frame drawing, variable list heights, map clearing and transfers |
 | $01:B7C4–BA29 | 00B7C4–00BA29 | 614 | menu.s, cursor animation, enemy markers and variable row counts |
 | $01:BA2A–BC08 | 00BA2A–00BC08 | 479 | menu.s, direction handling, bag pages, party and enemy targeting |

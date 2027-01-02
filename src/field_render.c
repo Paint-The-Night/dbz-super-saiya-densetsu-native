@@ -1846,18 +1846,6 @@ static bool menu_label(TextPage *page, unsigned x, unsigned y, const char *label
   return encode_name(&span,glyphs,sizeof glyphs,label) && write_card_name(page,x,y,span);
 }
 
-static bool inventory_rows(TextPage *page, const FieldGame *game, const SupportInventory *cards,
-                           unsigned start, unsigned rows) {
-  if(!draw_menu_window(page,INVENTORY_WINDOW,rows)) return false;
-  for(unsigned i = 0; i < rows; i++) {
-    unsigned type = cards->cards[start+i].type;
-    if(type >= SUPPORT_TYPES || !write_card_name(page,4,4+2*i,game->cardNames.names[type])) return false;
-  }
-  if(start) page->tiles[2][4] = 0x2926;
-  if(start+rows < cards->count) page->tiles[19][4] = 0x2913;
-  return true;
-}
-
 static bool inventory_portrait(FieldScreen screen, unsigned face, unsigned palette, unsigned left, unsigned top) {
   Portrait portrait;
   if(!load_portrait(&portrait,PORTRAIT_ELDER+face)) return false;
@@ -1925,8 +1913,8 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
   bool closing = game->bag.closingTicks != 0;
   unsigned slot = moving || dropping ? game->bag.previousSlot : game->bag.slot;
   if(slot >= cards->count || game->bag.slot >= cards->count || cards->count > SUPPORT_CAPACITY) return false;
-  unsigned start = slot/8*8, rows = cards->count-start;
-  if(rows > 8) rows = 8;
+  unsigned start = slot/INVENTORY_ROWS*INVENTORY_ROWS, rows = cards->count-start;
+  if(rows > INVENTORY_ROWS) rows = INVENTORY_ROWS;
   TextPage page = {0};
   FieldCommandMenu root = field_command_menu(game);
   StatusParty party = status_party(&game->battle);
@@ -1946,10 +1934,7 @@ static bool render_inventory(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   if(!draw_menu_layout(&page,LAYOUT_INVENTORY,rows)) return false;
-  /* The cartridge redraws just the new window. A short final page
-   * leaves the lower rows of the preceding page visible but inactive. */
-  if(start && rows < 8 && !inventory_rows(&page,game,cards,start-8,8)) return false;
-  if(!inventory_rows(&page,game,cards,start,rows)) return false;
+  if(!draw_inventory_list(&page,&game->cardNames,cards,slot)) return false;
   unsigned age = game->bag.cursorAge;
   bool restoring = game->bag.redraw != LIST_READY;
   bool browsing = !restoring && (game->bag.mode == BAG_BROWSE || closing);

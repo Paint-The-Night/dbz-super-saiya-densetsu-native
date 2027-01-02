@@ -579,6 +579,29 @@ enemyColumn:
     plx
     rtl
 
+; Return to the previous group or commit a target.
+.scope TargetChoice
+    lda $47
+    bpl back
+    jsl $019da4
+    jmp $a074
+back:
+    ldx $0d7d
+    phx
+    jsl $01bead
+    plx
+    stx $0d7d
+    jsl $01bf20
+    lda #33
+    jsl $01be70
+    ldx #0
+    stx $0d7d
+    lda #7
+    sta $0d68
+    rtl
+.endscope
+.assert * = $019df9, error, "enemy column table moved"
+
 ; Grandpa Gohan adds a missed action to the selected enemy.
 .segment "GRANDPA_CARD"
 .org $01dfcc
@@ -678,38 +701,6 @@ acknowledgeBubbles:
     lda $0c35
     and #$7f
     sta $0c35
-
-.segment "BATTLE_LOCKS"
-.org $01a456
-battleCardLocks:
-    lda a:$0061
-    lsr
-    bcc @done
-    lda $0c35
-    bpl @yajirobe
-    pha
-    lda #7
-    jsl lockCopies
-    pla
-@yajirobe:
-    and #$40
-    beq @vegeta
-    lda #18
-    jsl lockCopies
-@vegeta:
-    lda $0c35
-    and #4
-    beq @tail
-    lda #19
-    jsl lockCopies
-@tail:
-    lda #1
-    jsl $03f021
-    bcc @done
-    lda #20
-    jsl lockCopies
-@done:
-    rtl
 
 .segment "LOCK_COPIES"
 .org $01f486
@@ -2444,7 +2435,8 @@ fighter = $22
 hp = $0e03
 maximum = $0e0a
 .segment "ENEMY_STATUS"
-.org $01af27
+.org $01af26
+    rtl ; page 41 only draws a frame
     ldx #$d8
     lda #23
     sta $03

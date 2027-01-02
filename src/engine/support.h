@@ -23,7 +23,7 @@ enum {
   CARD_FIELD = 64, CARD_BATTLE = 128
 };
 
-enum { SUPPORT_CAPACITY = 24, CARD_NAME_LENGTH = 8 };
+enum { SUPPORT_CAPACITY = 24, INVENTORY_ROWS = 8, CARD_NAME_LENGTH = 8 };
 typedef enum { WISH_HAND, WISH_LEVEL, WISH_ENEMIES, WISH_COUNT } Wish;
 extern const uint8_t wish_flags[WISH_COUNT];
 typedef struct { uint8_t type, attributes; } SupportCard;
@@ -46,6 +46,8 @@ typedef struct {
 /* Keep storage in place while the spans are in use. */
 extern const char *const card_names[SUPPORT_TYPES];
 bool encode_card_names(CardNames *storage);
+bool draw_inventory_list(TextPage *page, const CardNames *names,
+                         const SupportInventory *bag, unsigned slot);
 static inline bool rescue_card(unsigned type) {
   return type <= KI_10_CARD || type == FULL_RECOVERY_CARD ||
          type == CARD_SHENRON || type == CARD_PORUNGA;
