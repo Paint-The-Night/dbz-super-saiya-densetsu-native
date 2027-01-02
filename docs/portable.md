@@ -2808,6 +2808,14 @@ Piccolo therefore keeps recruitment open even with a level 10 Gohan.
 The game records which allies were recruited, removes all four original
 recruitment spots and turns the remaining fighters toward the invaders.
 
+On re-entry, `apply_entry_poses` restores those facing directions while
+flag 29 is set. On map 16 an active event other than 46 or 72 holds
+walker kind 54 in pose 2 until flag 14 removes that walker. In building
+50, flag 2 holds the first resident in pose 2. Flight card event 72
+bypasses these changes. The terrain test compares the pose records and
+both animation phases against $03:D2F2 for 34 flag patterns and five
+event states at each of the three destinations.
+
 The terrain test checks 8,192 combinations of party levels, availability
 and ally flags through each of $03:F247 and $02:D428. It compares story
 flags, walker positions, identities and poses. The accelerated field

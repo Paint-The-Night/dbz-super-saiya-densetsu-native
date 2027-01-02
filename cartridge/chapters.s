@@ -1381,7 +1381,7 @@ runScene:
     .addr $d28e ; 106 check card
     .addr $d2ab ; 107 restore power
     .addr $d2b0 ; 108 scene
-    .addr $d2d0 ; 109 reset form
+    .addr resetForm ; 109 reset form
     .addr facePlayer ; 110
 
 facePlayer:

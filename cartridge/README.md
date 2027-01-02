@@ -344,7 +344,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
 | $03:D144–D1B3 | 01D144–01D1B3 | 112 | field_events.s, save, flash and restore the Grand Elder’s room palette |
+| $03:D2D0–D2F1 | 01D2D0–01D2F1 | 34 | field_events.s, reset Gohan’s form and transient party flags |
+| $03:D2F2–D38A | 01D2F2–01D38A | 153 | field_events.s, map entry dispatch and invasion scene |
 | $03:D38B–D3B8 | 01D38B–01D3B8 | 46 | field_events.s, set the four fighters’ poses at the invasion site |
+| $03:D3B9–D4BE | 01D3B9–01D4BE | 262 | field_events.s, outdoor and indoor arrival events, flight card and flag lookup |
 | $03:D633–D66D | 01D633–01D66D | 59 | sparring.s, restore the opponent with a fresh battle card |
 | $03:E419–E460 | 01E419–01E460 | 72 | save.s, store the party by character path |
 | $03:E461–E48F | 01E461–01E48F | 47 | arrival.s, load a saved party member |

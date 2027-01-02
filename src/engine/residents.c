@@ -43,6 +43,34 @@ static bool load_characters(FieldObjects *field, unsigned list,
   return true;
 }
 
+/* $03:D2F2 runs after the resident list is built. Refreshes within a
+ * scene can set their own poses without replaying these entry cues. */
+void apply_entry_poses(FieldObjects *field, int building, int event, const uint8_t flags[STORY_BYTES]) {
+  if(event == 72) return;
+  if(building >= 0) {
+    if(building == 50 && flag_set(flags, 2) && field->walkers[0].occupied) {
+      field->walkerFrames[0] = 2;
+      field->fixedWalkers[0] = true;
+    }
+  } else if(field->map == 5 && flag_set(flags, 29)) {
+    static const uint8_t poses[] = {6,2,6,0};
+    for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+      unsigned kind = field->walkers[i].kind & 31;
+      if(field->walkers[i].occupied && kind >= 20 && kind <= 23) {
+        field->walkerFrames[i] = poses[kind-20];
+        field->fixedWalkers[i] = false;
+      }
+    }
+  } else if(field->map == 16 && event >= 0 && event != 46 && !flag_set(flags, 14)) {
+    for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+      if(!field->walkers[i].occupied || field->walkers[i].kind != 54) continue;
+      field->walkerFrames[i] = 2;
+      field->fixedWalkers[i] = true;
+      break;
+    }
+  }
+}
+
 bool refresh_walkers(FieldObjects *field, int building,
                      const uint8_t flags[STORY_BYTES]) {
   if(!field || !flags || building < -1 || building >= BUILDING_COUNT) return false;

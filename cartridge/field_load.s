@@ -220,7 +220,7 @@ upload:
     lda #0
     sta $29
     jsl $008d4e
-    jsl $03d2f2
+    jsl Entry::onArrival
     jsl $02d844
     stz $4f
     jsl $06ebc1

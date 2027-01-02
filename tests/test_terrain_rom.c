@@ -446,6 +446,9 @@ static void compare_population_sprites(const FieldObjects *objects, const ActorA
   CHECK(view.clipParts == !!(ram[0x1e7]&128));
   if(x < MAP_COUNT) {
     const WorldObject *focus = objects->walkers[0].occupied ? objects->walkers : objects->objects;
+    /* The resident held in pose 2 on map 16 is well away from slot zero. */
+    for(unsigned i = 0; i < WALKER_SLOTS; i++)
+      if(objects->fixedWalkers[i]) focus = &objects->walkers[i];
     if(focus->occupied) {
       view.camera.x = focus->position.x > 128 ? focus->position.x-128 : 0;
       view.camera.y = focus->position.y > 120 ? focus->position.y-120 : 0;
@@ -527,6 +530,24 @@ static void test_population(void) {
         CHECK(objects.walkerFrames[i] == ram[0x1186+7*i]);
         CHECK(objects.events[i].enabled == cpu.events[i].enabled);
         CHECK(objects.events[i].event == cpu.events[i].event);
+      }
+      if(x == 5 || x == 16 || x == MAP_COUNT+50) {
+        const int events[] = {-1,46,47,52,72};
+        for(unsigned j = 0; j < sizeof events / sizeof *events; j++) {
+          FieldObjects entry = objects;
+          ram[0x1648] = events[j] < 0 ? 0 : 128;
+          ram[0x1d8] = events[j] < 0 ? 0 : events[j];
+          for(unsigned i = 0; i < WALKER_SLOTS; i++)
+            ram[0x1186+7*i] = objects.walkerFrames[i];
+          call_map(0x03d2f2);
+          apply_entry_poses(&entry, indoors ? 50 : -1, events[j], flags);
+          for(unsigned i = 0; i < WALKER_SLOTS; i++) {
+            if(!entry.walkers[i].occupied) continue;
+            CHECK(entry.walkerFrames[i] == (ram[0x1186+7*i]&127));
+            CHECK(entry.fixedWalkers[i] == !!(ram[0x1186+7*i]&128));
+          }
+          compare_population_sprites(&entry, &art);
+        }
       }
     }
   }

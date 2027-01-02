@@ -42,13 +42,7 @@ bool prepare_invasion(const FieldParty *party, FieldObjects *field, uint8_t flag
   flags[4] = 8;
   flags[2] |= 15;
   refresh_walkers(field,-1,flags);
-  /* $03:D38B turns the remaining fighters toward the confrontation. */
-  static const uint8_t poses[] = {6,2,6,0};
-  for(unsigned i = 0; i < WALKER_SLOTS; i++) {
-    unsigned kind = field->walkers[i].kind & 31;
-    if(field->walkers[i].occupied && kind >= 20 && kind <= 23)
-      field->walkerFrames[i] = poses[kind-20];
-  }
+  apply_entry_poses(field, -1, -1, flags);
   return true;
 }
 

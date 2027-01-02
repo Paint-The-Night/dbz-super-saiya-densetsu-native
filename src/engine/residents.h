@@ -22,6 +22,9 @@ extern const ResidentList resident_lists[RESIDENT_LISTS];
 /* Automatic event on room entry. Zero is a valid event. */
 int room_entry_event(unsigned building, const uint8_t flags[STORY_BYTES]);
 WalkerEvent decode_walker_event(const uint8_t pair[2], const uint8_t flags[STORY_BYTES]);
+/* After loading residents, apply the story poses for this destination.
+ * Use -1 for outdoors or for no active event, respectively. */
+void apply_entry_poses(FieldObjects *field, int building, int event, const uint8_t flags[STORY_BYTES]);
 /* Rebuild walkers without undoing changes to scenery or field controls.
  * Pass -1 for the current outdoor map, otherwise use the building ID. */
 bool refresh_walkers(FieldObjects *field, int building,

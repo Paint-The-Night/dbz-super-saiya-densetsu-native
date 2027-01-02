@@ -59,6 +59,8 @@ static bool load_destination(FieldGame *game, Arrival start, int building) {
        !load_regions(&game->battle.regions, start.map) ||
        !load_field_objects(&game->objects, start.map, game->flags)) return false;
   }
+  int event = game->event.active ? (int)game->event.cursor.event : -1;
+  apply_entry_poses(&game->objects, building, event, game->flags);
   if(ship_deck(building) || building == 7 || building == 8) {
     /* The ship, Earth shop and trainer retain the green field backdrop. */
     for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;

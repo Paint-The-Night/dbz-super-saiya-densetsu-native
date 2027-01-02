@@ -283,8 +283,111 @@ invasionMusic:
     rtl
 .assert * = $03f3a1, error, "invasion events size changed"
 
-.segment "INVASION_POSES"
-.org $03d38b
+.segment "ENTRY_EVENTS"
+.org $03d2d0
+.a8
+.i16
+; Scene 109 restores Gohan's form and clears transient battle flags.
+resetForm:
+    lda #1
+    jsl findActivePath
+    bcs @clear
+    lda #66
+    sta $0b01,y
+@clear:
+    ldy #0
+@next:
+    lda $0b00,y
+    and #$c0
+    sta $0b00,y
+    jsl $008af1
+    cpy #9*32
+    bcc @next
+    rtl
+
+; FieldLoad calls this after populating the map. See apply_entry_poses.
+.scope Entry
+active = $1648
+event = $01d8
+command = $01d9
+playerX = $01a2
+playerY = $01a4
+travel = $01bc
+walkers = $1180
+mode = $0027
+onArrival:
+    lda active
+    bpl @destination
+    lda command
+    cmp #44
+    bne @checkFlight
+    lda #5
+    sta a:mode
+    lda $164b
+    bmi @destination
+    inc playerX+1
+@checkFlight:
+    lda event
+    cmp #72
+    bne @destination
+    jmp .loword(flightCard)
+@destination:
+    lda $01a1
+    bpl @outdoors
+    jmp .loword(room)
+@outdoors:
+    lda $01a0
+    cmp #5
+    beq invasion
+    cmp #9
+    bne :+
+    jmp .loword(map9)
+:
+checkMap11:
+    cmp #11
+    bne :+
+    jmp .loword(map11)
+:   cmp #16
+    bne :+
+    jmp .loword(map16)
+:   cmp #22
+    bne :+
+    jmp .loword(map22)
+:   cmp #24
+    bne done
+    jmp .loword(map24)
+done:
+    rtl
+
+invasion:
+    lda $0173
+    and #$20
+    beq @resume
+    jsl faceInvaders
+@resume:
+    lda $01d7
+    bpl checkMap11
+    lda #8
+    sta walkers+13
+    lda $1665
+    cmp #1
+    bne checkMap11
+    lda #4
+    sta $1665
+    ldy #$00a2
+    jsl $0089ac
+    stz $0725
+    lda #1
+    sta a:mode
+    lda #3
+    sta $0d5f
+    inc $0d60
+    lda #8
+    sta $0d66
+    lda #$80
+    sta $0d67
+    rtl
+.assert * = $03d38b, error, "entry dispatch size changed"
 faceInvaders:
     ldy #0
 @next:
@@ -311,6 +414,144 @@ faceInvaders:
 invasionPoses:
     .byte 6,2,6,0
 .assert * = $03d3b9, error, "invasion pose length"
+
+map9:
+    lda active
+    bpl @done
+    lda event
+    cmp #26
+    bne @done
+    lda $164f
+    bpl @done
+    stz $1084
+@done:
+    rtl
+map11:
+    lda active
+    bpl @checkReturn
+    lda event
+    cmp #28
+    bne @checkReturn
+    ldy #2696
+    sty playerX
+    ldy #2880
+    sty playerY
+    lda #$c1
+    sta travel
+    stz $1000
+    stz walkers
+    lda #5
+    sta a:mode
+    rtl
+@checkReturn:
+    cmp #52
+    bne @done
+    ldy #0
+    lda #16
+    jsl $008954
+    lda #5
+    sta a:mode
+@done:
+    rtl
+
+map16:
+    lda active
+    bpl @done
+    lda event
+    cmp #46
+    bne @resident
+    inc playerX+1
+@done:
+    rtl
+@resident:
+    lda $0171
+    and #$40
+    bne @done
+    lda #54
+    jsl $03bc53
+    lda #$82
+    sta walkers+6,y
+    rtl
+
+map22:
+    lda active
+    bpl @done
+    lda event
+    cmp #53
+    bne @checkScene
+    rep #$20
+    lda playerY
+    clc
+    adc #192
+    sta playerY
+    sep #$20
+    lda #5
+    sta a:mode
+@done:
+    rtl
+@checkScene:
+    cmp #55
+    bne @done
+    lda $1228
+    cmp #26
+    bne @done
+    lda #58
+    jsl $03f7de
+    stz $1228
+    stz command
+    stz $01dc
+    stz $01dd
+    inc playerX+1
+    lda #5
+    sta a:mode
+    rtl
+map24:
+    lda $0171
+    lsr
+    bcc @done
+    lda #22
+    sta $01d3
+    jsl $0087f9
+@done:
+    rtl
+room:
+    lda active
+    bpl @building
+    lda event
+    cmp #52
+    bne @building
+    inc playerX+1
+@building:
+    lda $01bd
+    cmp #50
+    bne @done
+    lda $0170
+    and #4
+    beq @done
+    lda #$82
+    sta walkers+6
+@done:
+    rtl
+flightCard:
+    lda #5
+    sta mode
+    lda #$e1
+    sta travel
+    rtl
+testFlag:
+    jsl $039b7f
+    lda $0170,x
+    and $11
+    beq @unset
+    sec
+    rtl
+@unset:
+    clc
+    rtl
+.assert * = $03d4bf, error, "entry event size changed"
+.endscope
+faceInvaders = Entry::faceInvaders
+
 
 .segment "NAMEK_EVENTS"
 .org $03f3a1
