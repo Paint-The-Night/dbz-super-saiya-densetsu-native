@@ -1,5 +1,6 @@
 #include "ending.h"
 #include "names.h"
+#include "random.h"
 #include "growth.h"
 #include "roster.h"
 #include <string.h>
@@ -59,6 +60,26 @@ uint8_t select_ending_cast(Hero heroes[ALLY_SLOTS]) {
     else cast |= closing_roles[hero->path];
   }
   return cast;
+}
+
+/* $00:B42D and $00:A898 visit slots backwards. A horizontal wrap
+ * consumes one draw, so changing this order changes the next row. */
+void seed_stars(StarField *stars, uint16_t seed) {
+  stars->seed = seed;
+  for(unsigned i = FLIGHT_STARS; i-- > 0;) {
+    stars->y[i] = next_random(&stars->seed);
+    stars->x[i] = next_random(&stars->seed);
+  }
+}
+
+void move_stars(StarField *stars, unsigned tick) {
+  for(unsigned i = FLIGHT_STARS; i-- > 0;) {
+    unsigned speed = 2*(1+i%4);
+    if(tick >= 256) speed *= 8;
+    unsigned x = stars->x[i]+(speed+tick%4)/4;
+    stars->x[i] = (uint8_t)x;
+    if(x >= 256) stars->y[i] = next_random(&stars->seed);
+  }
 }
 
 static unsigned letter(char c, bool large) {

@@ -1,6 +1,7 @@
 #ifndef FIELD_GAME_H
 #define FIELD_GAME_H
 #include "engine/effect_audio.h"
+#include "engine/ending.h"
 #include "engine/cast.h"
 #include "engine/flyers.h"
 #include "engine/impact.h"
@@ -349,9 +350,9 @@ typedef struct {
   uint8_t flags[STORY_BYTES], signalTimer;
   Recap recap;
   uint16_t cloudSeed;
+  StarField stars;
   struct {
-    uint8_t fighter, uploadWait, x[16], y[16];
-    uint16_t seed;
+    uint8_t fighter, uploadWait;
     int centerX, scale;
     struct { uint8_t age, radius, angle; } spark[5];
   } defeat;
@@ -467,6 +468,7 @@ void paint_goku_return(FieldScreen screen, unsigned tick);
 bool paint_planet_approach(FieldScreen screen, unsigned tick);
 bool render_opening(const FieldGame *game, FieldScreen screen);
 void paint_page(const FieldGame *game, FieldScreen screen, const ConversationView *talk);
+void paint_stars(FieldScreen screen, const StarField *field);
 bool render_ending(const FieldGame *game, FieldScreen screen);
 bool render_field_game(const FieldGame *game, FieldScreen screen);
 unsigned training_escape_text(const FieldGame *game, TextPage *page, unsigned tick);

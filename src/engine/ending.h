@@ -24,6 +24,17 @@ enum {
 static inline unsigned ending_duration(uint8_t cast) {
   return cast&VEGETA_CHALLENGE ? RETURN_TITLE_TICK : END_TITLE_TICK;
 }
+/* The ship crosses the star field at the ordinary speed, even after
+ * 256 ticks. Game over uses the full timer to accelerate the stars. */
+enum { FLIGHT_STARS = 16, SPACE_FLIGHT_END = 1638,
+       SPACE_FLIGHT_START = SPACE_FLIGHT_END-768 };
+typedef struct {
+  uint8_t x[FLIGHT_STARS], y[FLIGHT_STARS];
+  uint16_t seed;
+} StarField;
+void seed_stars(StarField *stars, uint16_t seed);
+void move_stars(StarField *stars, unsigned tick);
+
 enum { CREDIT_PAGES = 15, CREDIT_ROWS = 8, CREDIT_COLUMNS = 24 };
 typedef uint16_t CreditPage[CREDIT_ROWS][CREDIT_COLUMNS];
 size_t encode_ending(uint8_t *out, size_t capacity, EndingPassage passage);

@@ -72,6 +72,16 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:AF7F–AFDE | 002F7F–002FDE | 96 | Two copies of the recap palette cycle |
 | $00:AFDF–B006 | 002FDF–003006 | 40 | Recap background, title text and selection arrow colors |
 | $00:B007–B012 | 003007–003012 | 12 | Star and GAME OVER colors |
+| $00:B013–B0ED | 003013–0030ED | 219 | ending.s, flight over Namek and credit frame updates |
+| $00:B0EE–B242 | 0030EE–003242 | 341 | ending.s, Goku, Gohan and the five guest flybys |
+| $00:B243–B33F | 003243–00333F | 253 | ending.s, Vegeta’s challenge, staff pages and flight motion |
+| $00:B340–B603 | 003340–003603 | 708 | ending.s, flight home, star initialization and ship motion |
+| $00:B604–B701 | 003604–003701 | 254 | ending.s, final sign, fade and hold |
+| $00:B702–BA00 | 003702–003A00 | 767 | ending.s, cast graphics, shared scene initialization and transfers |
+| $00:BA01–BAF8 | 003A01–003AF8 | 248 | ending.s, Japanese captions, line breaks and voicing marks |
+| $00:BAF9–BBBD | 003AF9–003BBD | 197 | ending.s, scene fades, mosaic and battle return |
+| $00:BBBE–BC54 | 003BBE–003C54 | 151 | ending.s, palette and sky transfers |
+| $00:BC55–BD86 | 003C55–003D86 | 306 | ending.s, flight and hovering layouts and colors |
 | $00:BD87–C089 | 003D87–004089 | 771 | Five ending passages, including Vegeta’s challenge |
 | $00:C259–C26C | 004259–00426C | 20 | Dodoria chase attack patterns |
 | $00:C3D3–C412 | 0043D3–004412 | 64 | Dodoria and party flight colors |

@@ -121,7 +121,7 @@ static void advance_sparks(FieldGame *game, unsigned tick) {
       if(++age == 24 || age == 12) {
         age = 0;
         game->defeat.spark[i].radius = 128;
-        game->defeat.spark[i].angle = next_random(&game->defeat.seed);
+        game->defeat.spark[i].angle = next_random(&game->stars.seed);
       }
       game->defeat.spark[i].age = age;
     }
@@ -154,13 +154,7 @@ static void advance_defeat(FieldGame *game) {
       game->defeat.scale = scale <= 256 ? 256 : scale-(scale>>5)-4;
   } else if(frame <= LAST_STREAKS+1 && frame != 145 && frame != 226) {
     unsigned tick = approach_tick(frame)-1;
-    for(int i = 15; i >= 0; i--) {
-      unsigned speed = 2+(2*i)%8;
-      if(tick >= 256) speed *= 8;
-      unsigned x = game->defeat.x[i]+(speed+tick%4)/4;
-      game->defeat.x[i] = x;
-      if(x >= 256) game->defeat.y[i] = next_random(&game->defeat.seed);
-    }
+    move_stars(&game->stars,tick);
     int center = game->defeat.centerX;
     if(tick >= 128 && center >= -64) {
       int distance = tick < 224 ? center-128 : 128-center;
@@ -177,11 +171,7 @@ bool begin_game_over(FieldGame *game) {
   game->opening = GAME_OVER;
   game->defeat.fighter = fighter;
   game->defeat.centerX = 320;
-  for(int i = 15; i >= 0; i--) {
-    game->defeat.y[i] = next_random(&seed);
-    game->defeat.x[i] = next_random(&seed);
-  }
-  game->defeat.seed = seed;
+  seed_stars(&game->stars,seed);
   /* The smaller first-form pose is ready one frame earlier. */
   if(fighter == F_FRIEZA1) {
     game->openingTick = 1;
@@ -396,6 +386,11 @@ static void paint_star(FieldScreen screen, int x, int y, unsigned tile) {
     paint_strip(screen,x-4,y-3,8,8,(const char *)stars[tile],defeatStarColors);
 }
 
+void paint_stars(FieldScreen screen, const StarField *field) {
+  for(unsigned i = 0; i < FLIGHT_STARS; i++)
+    paint_star(screen,field->x[i],field->y[i],i%6);
+}
+
 /* Sample the 28 by 15 tile sign directly. The screen pivot is
  * (128,120) and the first cell starts at (16,64) on the plane. */
 static void draw_game_over(FieldScreen screen, int scale) {
@@ -420,8 +415,7 @@ static bool render_defeat(const FieldGame *game, FieldScreen screen) {
   unsigned fighter = game->defeat.fighter;
   if(frame < ZOOM_START) {
     if(!frame || frame > LAST_STREAKS) return true;
-    for(int i = 0; i < 16; i++)
-      paint_star(screen,game->defeat.x[i],game->defeat.y[i],i%6);
+    paint_stars(screen,&game->stars);
     unsigned tick = approach_tick(frame)-1;
     if(frame == LAST_STREAKS) {
       /* The last frame is cut short when the graphics upload begins. */

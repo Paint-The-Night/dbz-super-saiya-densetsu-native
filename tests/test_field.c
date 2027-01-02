@@ -2205,9 +2205,16 @@ static void check_super_saiyan(const FieldGame *original) {
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.autoFight=choose,.interact=!choose}));
   }
   CHECK(game.ending && game.endingTick == HOMECOMING_TICK);
+  StarField flight;
+  seed_stars(&flight,game.battle.rng.first);
   while(game.endingTick < RETURN_TITLE_TICK) {
     if(!(game.endingTick%16)) CHECK(render_field_game(&game, screen));
     CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE}));
+    unsigned age = game.endingTick-HOMECOMING_TICK;
+    if(age >= SPACE_FLIGHT_START && age < SPACE_FLIGHT_END) {
+      move_stars(&flight,(uint8_t)(0x3f0+age-SPACE_FLIGHT_START));
+      CHECK(!memcmp(&flight,&game.stars,sizeof flight));
+    }
   }
   check_screen(&game, "293b4770b9f59f499286fa568dc1a22b00c77d2ddbc16581a4531d40af13d9c0");
   CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.interact=true}));

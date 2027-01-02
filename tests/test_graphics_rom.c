@@ -7,6 +7,7 @@
 #include "engine/radar.h"
 #include "engine/chase.h"
 #include "engine/growth.h"
+#include "engine/ending.h"
 #include "engine/recovery.h"
 #include "engine/encounter.h"
 #include "story_assets.h"
@@ -165,6 +166,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(cpu.k == 3 && cpu.pc == 0xb7f4) introWindow = true;
     if(cpu.k == 6 && cpu.pc == 0xedad) cameraUpdate = UPDATE_COLUMN;
     if(cpu.k == 6 && cpu.pc == 0xedb2) cameraUpdate = UPDATE_ROW;
+    if(entry == 0xb42d && !cpu.k && cpu.pc == 0xb442) return; /* End of star initialization. */
     if(entry == 0x00877e && cpu.k == 0 && cpu.pc == 0x87d0) return;
     if((entry == 0x05e089 || entry == 0x05e102) && cpu.k == 5 && cpu.pc == 0x9000) return;
     if(entry == 0x05f831 && cpu.k == 5 && cpu.pc == 0xf844) return;
@@ -178,6 +180,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
       continue;
     }
     lakesnes_cpu_runOpcode(&cpu);
+    if(entry == 0xa898 && !cpu.k && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
     if(entry == 0x05ca40 && cpu.k == 5 && cpu.pc == 0xca6a) return;
     if((entry == 0x05c029 || entry == 0x059886 || entry == 0x05ca90 || (entry >= 0x05d572 && entry < 0x05d7ce)) &&
        cpu.k == 5 && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
@@ -688,6 +691,35 @@ static void compare_story_flight(StoryCommand cue, unsigned trial) {
   CHECK(!field.animating && !ram[0xd68] && (ram[0x1648]&64));
   CHECK(field.player.flying == !!(ram[0x1bc]&1) && field.player.stopped == !!(ram[0x1bc]&32));
   CHECK(same_point(0xd55, field.player.speed));
+}
+
+static void test_star_motion(void) {
+  const uint16_t seeds[] = {0,1,0x7fff,0xffff};
+  for(unsigned i = 0; i < sizeof seeds/sizeof *seeds; i++) {
+    for(unsigned flight = 0; flight < 2; flight++) {
+      memset(ram,0,sizeof ram);
+      ram[0x2f] = seeds[i];
+      ram[0x30] = seeds[i]>>8;
+      run(0xb42d);
+      StarField stars;
+      seed_stars(&stars,seeds[i]);
+      unsigned duration = flight ? SPACE_FLIGHT_END-SPACE_FLIGHT_START : 384;
+      for(source = 0; source <= duration; source++) {
+        CHECK(stars.seed == ram[0x2f]+256u*ram[0x30]);
+        for(unsigned j = 0; j < FLIGHT_STARS; j++) {
+          CHECK(stars.x[j] == ram[0x801+2*j]);
+          CHECK(stars.y[j] == ram[0x800+2*j]);
+        }
+        if(source == duration) break;
+        unsigned tick = flight ? (0x3f0+source)%256 : source;
+        ram[0x73] = tick;
+        ram[0x74] = tick>>8;
+        ram[0x55] = ram[0x56] = 0;
+        run(0xa898);
+        move_stars(&stars,tick);
+      }
+    }
+  }
 }
 
 /* Feed the same pose to each original sprite writer and the portable
@@ -5654,6 +5686,7 @@ int main(int argc, char **argv) {
   test_result_messages();
   test_support_cards();
   test_dialogue_actions();
+  test_star_motion();
   test_sprite_writers();
   test_field_appearance();
   test_invasion_interludes();

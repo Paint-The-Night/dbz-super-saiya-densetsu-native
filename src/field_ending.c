@@ -93,31 +93,8 @@ static void standoff(FieldScreen screen, unsigned tick, unsigned shift, uint8_t 
   else PAINT(hoverVegeta,251-(int)shift,y);
 }
 
-/* The star field wraps at the edge of the 256-pixel screen.
- * Each wrap advances the row deterministically until the original
- * random timing is available. */
-static void star_field(FieldScreen screen, unsigned elapsed) {
-  static const uint16_t colors[] = {0x7fff,0x7f64,0x7de4};
-  static const struct { uint8_t x, y, speed, tile; } stars[] = {
-    {154,177,4,3}, {132,203,3,2}, {255,32,2,1}, {137,27,1,0},
-    {146,158,4,5}, {188,29,3,4}, {119,13,2,3}, {65,161,1,2},
-    {138,63,4,1}, {244,232,3,0}, {239,78,2,5}, {130,100,4,3},
-    {44,230,3,2}, {103,35,2,1}, {177,84,1,0}
-  };
-  for(unsigned i = 0; i < sizeof stars/sizeof *stars; i++) {
-    unsigned distance = stars[i].x + elapsed*stars[i].speed/2;
-    unsigned left = (distance+3)%256;
-    unsigned top = (stars[i].y+4+97*(distance/256))%256;
-    unsigned width = stars[i].tile < 3 ? 2 : 1;
-    for(unsigned y = top; y < top+width; y++)
-      for(unsigned x = left; x < left+width; x++)
-        if(x >= 53 && x < 203 && y >= 29 && y < 147)
-          color_pixel(screen[y][x], colors[stars[i].tile%3]);
-  }
-}
-
-static void homecoming(FieldScreen screen, int age) {
-  if(age >= 1638 && age < 1778) {
+static void homecoming(FieldScreen screen, int age, const StarField *stars) {
+  if(age >= SPACE_FLIGHT_END && age < 1778) {
     PAINT(distantIsland,24,16);
     int top = 7+(age-1638)/4;
     unsigned clipped = top < 21 ? 21-top : 0;
@@ -126,7 +103,7 @@ static void homecoming(FieldScreen screen, int age) {
     return;
   }
   bool earth = age >= 1778;
-  if(age < 850 || earth) {
+  if(age < SPACE_FLIGHT_START || earth) {
     int scroll = earth ? age-1883 : 664-age;
     if(scroll > 109) scroll = 109;
     if(scroll < (earth ? -3 : -28)) scroll = earth ? -3 : -28;
@@ -150,7 +127,14 @@ static void homecoming(FieldScreen screen, int age) {
       }
     }
   } else {
-    star_field(screen, age-850);
+    paint_stars(screen,stars);
+    for(unsigned y = 0; y < FIELD_HEIGHT; y++) {
+      if(y < 29 || y >= 147) memset(screen[y],0,sizeof screen[y]);
+      else {
+        memset(screen[y],0,53*3);
+        memset(screen[y]+203,0,(FIELD_WIDTH-203)*3);
+      }
+    }
     PAINT(capsuleFlight,96,65);
   }
   for(int y = 0; y < 24; y++) memset(screen[y],0,sizeof screen[y]);
@@ -175,7 +159,7 @@ bool render_ending(const FieldGame *game, FieldScreen screen) {
   if(tick >= HOMECOMING_TICK) {
     unsigned age = tick-HOMECOMING_TICK;
     if(age >= 2805) return true;
-    homecoming(screen, age);
+    homecoming(screen, age, &game->stars);
     return captions(game, screen, tick);
   }
   bool challenge = (game->endingCast&VEGETA_CHALLENGE) && tick >= STANDOFF_TICK;

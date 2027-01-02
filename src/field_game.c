@@ -4221,6 +4221,13 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->ending) {
     if(game->endingTick < ending_duration(game->endingCast)) {
       game->endingTick++;
+      if(game->endingTick >= HOMECOMING_TICK+SPACE_FLIGHT_START &&
+         game->endingTick < HOMECOMING_TICK+SPACE_FLIGHT_END) {
+        unsigned elapsed = game->endingTick-HOMECOMING_TICK-SPACE_FLIGHT_START;
+        if(!elapsed) seed_stars(&game->stars,game->battle.rng.first);
+        /* $00:B50C temporarily clears the timer's high byte. */
+        move_stars(&game->stars,(uint8_t)(0x3f0+elapsed));
+      }
       if(game->endingTick == VEGETA_DUEL_TICK) {
         FieldBattle *battle = &game->battle;
         uint8_t count = story_party_count(&battle->party);

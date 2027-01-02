@@ -1327,7 +1327,6 @@ pan:
     rts
 .assert * = $add3, error, "title effects length"
 
-.segment "TITLE_UPLOAD"
 .org $add3
 prompt:
     ldx $3d

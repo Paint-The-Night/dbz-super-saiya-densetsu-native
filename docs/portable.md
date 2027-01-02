@@ -3665,8 +3665,20 @@ The field test runs through the challenge with weakened enemies, checks
 that Vegeta cannot fight on both sides and verifies the restart. It also
 checks 13 frames against a reference recording with the full cast enabled.
 The ship uses separate poses for flight, landing gear and the parked
-craft. The stars follow deterministic paths and the original palette
-fades are incomplete.
+craft. The original palette fades are incomplete.
+
+The ship and the game-over sequence share sixteen stars. The engine
+initializes them in reverse slot order, drawing Y before X. Each star
+draws another Y only when it crosses the right edge. The game-over
+timer speeds them up after 256 updates. The ship uses just the low byte
+of the timer for all 768 updates, so the stars keep their initial speed.
+
+The graphics test compares every position and the random seed with
+$00:B42D and $00:A898 for four starting seeds. The portable player uses
+the first battle random stream at the start of the flight. The test
+does not establish that a complete playthrough reaches the same seed.
+The 768 updates end at the existing island transition on frame 1,638
+of the portable homecoming sequence.
 
 The player scrolls the scenery and draws the cast from indexed art.
 The cartridge builder encodes the five Japanese passages and compresses
