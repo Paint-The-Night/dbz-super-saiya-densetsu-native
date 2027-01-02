@@ -69,7 +69,7 @@ queue:
     txa
     tay
     sep #$20
-    jsl $0384ee
+    jsl Growth::belowCap
     bcc done
     lda stats,y
     and #$22
@@ -82,9 +82,9 @@ boosted:
     stz levelScene
     rtl
 grow:
-    jsl $0385d6
+    jsl Growth::pathFromX
     lda stats+2,x
-    jsl $0385c7
+    jsl Growth::rowOffset
     rep #$20
     lda [$00],y
     sta $70
@@ -357,7 +357,7 @@ checkPath:
     sep #$20
     sta levelSlots,x
     plx
-    jsl $0384ee
+    jsl Growth::belowCap
     bcc @done
     lda stats,y
     and #$22

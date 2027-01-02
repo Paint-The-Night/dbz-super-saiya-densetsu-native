@@ -146,7 +146,7 @@ shipVictory:
     dec $0b02
     dec $0b02
     ldy #0
-    jsl $03841e
+    jsl Growth::awardLevels
     lda $0b02
     sta $00
     stz $01
@@ -320,7 +320,7 @@ gainExperience:
     lda $0b11,y
     adc $14f5
     sta $0b11,y
-    jsl $03841e
+    jsl Growth::awardLevels
 @next:
     tyx
     jsr $96e2
@@ -654,9 +654,9 @@ firstSelection:
     rts
 .assert * = $05c93a, error, "selection size changed"
 nextThreshold:
-    jsl $0385d6
+    jsl Growth::pathFromX
     lda $0b02,x
-    jsl $0385c7
+    jsl Growth::rowOffset
     iny
     iny
     iny

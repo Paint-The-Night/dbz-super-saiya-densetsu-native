@@ -429,8 +429,8 @@ opening:
 @done:
     rtl
 @power:
-    jsl $03801d
-    jsl $038034
+    jsl BattleCommands::allyAverage
+    jsl BattleCommands::enemyAverage
     lda $0ea2
     and #$20
     bne @donePower

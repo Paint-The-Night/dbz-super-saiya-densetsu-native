@@ -550,7 +550,7 @@ fighter:
     stz $01
     stz $02
     ldy member
-    jsl $0384ee
+    jsl Growth::belowCap
     stz $00
     bcc remaining
     lda records+28,y
@@ -696,7 +696,7 @@ techniques:
     stx dest
     ldy member
     jsl borrowList
-    jsl $038717
+    jsl drawTechniqueList
     ldy member
     jsl restoreBody
     rtl

@@ -2238,7 +2238,7 @@ commands:
     ora #2
     sta debug
 plan:
-    jsl $03812d
+    jsl BattleCommands::autoOrders
     jsl $038f5f
     jsl $0390a6
     jsl $039105
@@ -7352,7 +7352,7 @@ transform:
     bcs @done
 @change:
     lda #0
-    jsl $0385f0
+    jsl Growth::enterForm
     lda #6
     sta $0b1b,y
     lda $0b09,y

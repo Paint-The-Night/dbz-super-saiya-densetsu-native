@@ -258,6 +258,31 @@ bool create_hero(Hero *hero, const GrowthPath paths[GROWTH_PATHS], const EnemyCa
   return true;
 }
 
+/* Training and earned experience use the same level rows. Power and Ki
+ * accumulate, while each row supplies the new HP ceiling and rating. */
+static void gain_level(Hero *hero, const Level *row) {
+  hero->level++;
+  hero->power = (hero->power + row->powerGain) & 0xffffff;
+  hero->hp = hero->maxHp = row->maxHp;
+  hero->maxKi += row->kiGain;
+  hero->ki = hero->maxKi;
+  hero->rating = row->rating;
+}
+
+bool train_to_level(Hero *hero, const GrowthPath paths[GROWTH_PATHS], unsigned goal) {
+  if(!hero || !paths || hero->path >= GROWTH_PATHS) return false;
+  const GrowthPath *path = &paths[hero->path];
+  if(path->maximum > MAX_LEVEL) return false;
+  if(hero->level >= path->maximum) return true;
+  if(goal > path->maximum) goal = path->maximum;
+  do {
+    const Level *next = &path->levels[hero->level];
+    gain_level(hero, next);
+    hero->experience = next->experience;
+  } while(hero->level < goal);
+  return true;
+}
+
 GrowthResult award_experience(Hero *hero, const GrowthPath paths[GROWTH_PATHS], uint32_t amount) {
   if(!hero->active || hero->type == F_VEGETA74) return NO_LEVEL_CHANGE;
   if(hero->path >= GROWTH_PATHS) return INVALID_GROWTH;
@@ -272,12 +297,7 @@ GrowthResult award_experience(Hero *hero, const GrowthPath paths[GROWTH_PATHS], 
     /* The game tests the sign of the 24-bit difference, including wrap. */
     uint32_t difference = (next->experience - hero->experience) & 0xffffff;
     if(difference && difference < 0x800000) break;
-    hero->level++;
-    hero->power = (hero->power + next->powerGain) & 0xffffff;
-    hero->hp = hero->maxHp = next->maxHp;
-    hero->maxKi += next->kiGain;
-    hero->ki = hero->maxKi;
-    hero->rating = next->rating;
+    gain_level(hero, next);
   }
   return hero->level > start ? LEVEL_UP : NO_LEVEL_CHANGE;
 }

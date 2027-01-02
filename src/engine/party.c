@@ -69,24 +69,11 @@ static void heal(Hero *hero) {
   hero->ki = hero->maxKi;
 }
 
-/* $03:851B increments the target before clamping to the level cap.
- * Below the cap even an already trained hero gains one level. */
-static bool train(Hero *hero, BattleRules rules, unsigned target) {
-  if(!rules.growth || hero->path >= GROWTH_PATHS) return false;
-  unsigned cap = rules.growth[hero->path].maximum;
-  if(hero->level >= cap) return true;
-  do {
-    const Level *row = hero_level(rules.growth, hero->path, hero->level+1);
-    if(!row) return false;
-    hero->level++;
-    hero->power = (hero->power + row->powerGain) & 0xffffff;
-    hero->maxKi += row->kiGain;
-    hero->experience = row->experience;
-    hero->rating = row->rating;
-    hero->maxHp = row->maxHp;
-  } while(hero->level <= target && hero->level < cap);
-  heal(hero);
-  return true;
+/* Script operands count extra levels after the guaranteed first gain.
+ * Rev 1 wraps this target to one byte before applying the growth cap. */
+static bool train_by_script(Hero *hero, BattleRules rules, unsigned gain) {
+  uint8_t goal = hero->level + gain + 1;
+  return train_to_level(hero, rules.growth, goal);
 }
 
 static void save_order(FieldParty *party) {
@@ -276,7 +263,7 @@ static bool train_party(FieldParty *party, BattleRules rules, unsigned gain) {
     if(hero->path >= sizeof elder_forms) return false;
     hero->type = elder_forms[hero->path];
     bool withdrawn = !hero_available(hero);
-    if(!train(hero, rules, hero->level+gain)) return false;
+    if(!train_by_script(hero, rules, gain)) return false;
     hero->withdrawn = withdrawn;
   }
   return refresh_ratings(party, rules);
@@ -318,7 +305,7 @@ bool train_story_reserves(StoryBattleState *state, FieldParty *party, BattleRule
     if(!hero->active) continue;
     if(hero->path != path) return false;
     hero->type = reserve_forms[path];
-    if(!train(hero, rules, mentor->level-1)) return false;
+    if(!train_to_level(hero, rules.growth, mentor->level)) return false;
     hero->withdrawn = true;
   }
   if(!save_party_power(training.basePowers, next.heroes) || !refresh_ratings(&next, rules) ||
@@ -462,7 +449,7 @@ bool apply_story_party(FieldParty *party, BattleRules rules, StoryCommand cue, u
       for(unsigned i = 0; i < ALLY_SLOTS; i++) {
         Hero *hero = &next.heroes[i];
         if(!hero->active || hero->path != path) continue;
-        if(!train(hero, rules, hero->level + cue.detail)) return false;
+        if(!train_by_script(hero, rules, cue.detail)) return false;
         break;
       }
       break;
@@ -558,8 +545,8 @@ static int assemble_party(FieldParty *party, BattleRules rules, unsigned map, bo
       if(!saved[path].active) return -1;
       heroes[0] = saved[path];
       if(map <= 7) heal(heroes);
-      unsigned target = map == 7 ? (heroes[0].level < 4 ? 7 : 8) : 13;
-      if((map <= 7 || !trained) && !train(heroes, rules, target)) return -1;
+      unsigned target = map == 7 ? (heroes[0].level < 4 ? 8 : 9) : 14;
+      if((map <= 7 || !trained) && !train_to_level(heroes, rules.growth, target)) return -1;
       return 1;
     }
     case 3:
@@ -574,7 +561,7 @@ static int assemble_party(FieldParty *party, BattleRules rules, unsigned map, bo
       heroes[1] = saved[PATH_PICCOLO];
       heal(&heroes[0]);
       heal(&heroes[1]);
-      if(!train(&heroes[1], rules, 7)) return -1;
+      if(!train_to_level(&heroes[1], rules.growth, 8)) return -1;
       return 2;
     case 8: case 9: case 22: case 24:
       return restore_order(party, map == 8 || map == 9);
@@ -708,7 +695,7 @@ bool recover_goku(FieldParty *party, const Encounter *fight) {
   for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = fight->heroes[i];
   if(!save_party(&next, false) || next.previousCount >= ALLY_SLOTS) return false;
   Hero goku = next.saved[PATH_GOKU];
-  if(!goku.active || goku.path != PATH_GOKU || !train(&goku, fight->rules, 46)) return false;
+  if(!goku.active || goku.path != PATH_GOKU || !train_to_level(&goku, fight->rules.growth, 47)) return false;
   heal(&goku);
   next.heroes[0] = goku;
   *party = next;

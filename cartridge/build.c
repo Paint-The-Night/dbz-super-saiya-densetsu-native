@@ -230,6 +230,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     fprintf(stderr, "Fighter data no longer fits the Rev 1 layout\n");
     return 0;
   }
+  static const uint8_t transformedTypes[PATH_VEGETA+1] = {
+    [PATH_GOKU]=F_GOKU59, [PATH_GOHAN]=F_GOHAN63,
+    [PATH_PICCOLO]=F_PICCOLO62, [PATH_VEGETA]=F_VEGETA74
+  };
   GrowthTables growth;
   if(!pack_growth(&growth)) {
     fprintf(stderr, "Character levels no longer fit the Rev 1 layout\n");
@@ -619,13 +623,14 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x15feb, sizeof slotLabels, slotLabels},
     {0x1600d, sizeof badges, badges},
     {0x16049, sizeof loadLabels, loadLabels},
+    {0x18000, 0x50e, NULL},
     {0x1850e, sizeof growth.limits, growth.limits},
+    {0x1851b, 0x160, NULL},
+    {0x1867b, sizeof transformedTypes, transformedTypes},
     {0x18683, 0x68, NULL},
-    {0x18752, 0xf9, NULL},
+    {0x186f3, 0x158, NULL},
     {0x1884b, sizeof technique_costs, technique_costs},
-    {0x18893, 0x15f, NULL},
-    {0x189f2, 0x489, NULL},
-    {0x18e7b, 0x13a, NULL},
+    {0x18893, 0x722, NULL},
     {0x18fb5, sizeof roster.patterns, roster.patterns},
     {0x1903d, sizeof fighter_pattern, fighter_pattern},
     {0x190a6, 0xb2, NULL},

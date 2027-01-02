@@ -166,7 +166,7 @@ target:
     jmp .loword(cancel)
 @check:
     ldy recipient
-    jsl $0384ee
+    jsl Growth::belowCap
     bcc @reject
     lda stats,y
     and #$22

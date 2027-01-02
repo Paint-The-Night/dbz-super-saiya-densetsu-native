@@ -3796,6 +3796,39 @@ static void test_ki_exercise(void) {
   }
 }
 
+/* Compare the entire one-byte script operand at the first legal level,
+ * one below the cap and at the cap, including the target wrapping to zero. */
+static void test_scripted_training(void) {
+  BattleRules rules = battle_rules(&check.assets);
+  for(type = 0; type < GROWTH_PATHS; type++) {
+    unsigned cap = rules.growth[type].maximum;
+    if(!cap) continue;
+    const unsigned levels[] = {1, cap-1, cap};
+    for(unsigned j = 0; j < 3; j++) {
+      Hero initial;
+      CHECK(create_hero(&initial, rules.growth, rules.catalog, type, levels[j]));
+      initial.hp = 1;
+      initial.ki = 0;
+      initial.power = 0xfffff0;
+      initial.maxKi = 65530;
+      for(unsigned gain = 0; gain <= 255; gain++) {
+        memset(ram, 0, sizeof ram);
+        FieldParty party = {0};
+        unsigned slot = gain % ALLY_SLOTS;
+        party.heroes[slot] = initial;
+        put_member(0xb00+32*slot, initial);
+        ram[0x10] = gain;
+        run_with_x(0x03851b, 32*slot);
+        StoryCommand cue = {.op=STORY_TRAIN_HERO,.value=type,.detail=gain};
+        uint8_t count = 1;
+        CHECK(apply_story_party(&party, rules, cue, &count));
+        CHECK(count == 1);
+        compare_member(0xb00+32*slot, party.heroes[slot]);
+      }
+    }
+  }
+}
+
 static void test_gravity_training(void) {
   StoryProgram program = story_program(&rev1_story);
   for(unsigned i = 0; i < program.count; i++) {
@@ -5929,6 +5962,7 @@ int main(int argc, char **argv) {
   test_story_battle_state();
   test_story_roster_changes();
   test_story_forms();
+  test_scripted_training();
   test_gravity_training();
   test_defense_reduction();
   test_launch_card();

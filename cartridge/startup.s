@@ -411,6 +411,7 @@ uploadFrame:
 .include "camera.s"
 .include "effect_sprites.s"
 .include "hand.s"
+.include "battle_commands.s"
 .include "enemy_setup.s"
 .include "menu.s"
 .include "status.s"

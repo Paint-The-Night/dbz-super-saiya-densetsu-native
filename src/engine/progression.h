@@ -84,6 +84,10 @@ bool create_hero(Hero *hero, const GrowthPath paths[GROWTH_PATHS], const EnemyCa
 bool refresh_hero_rating(Hero *hero, const GrowthPath paths[GROWTH_PATHS]);
 const Level *hero_level(const GrowthPath paths[GROWTH_PATHS], unsigned path, unsigned level);
 
+/* Training grants at least one level below the cap, even at or above
+ * the goal. At the cap it leaves current HP, Ki and experience alone. */
+bool train_to_level(Hero *hero, const GrowthPath paths[GROWTH_PATHS], unsigned goal);
+
 typedef enum { INVALID_GROWTH, NO_LEVEL_CHANGE, LEVEL_UP } GrowthResult;
 /* Each eligible hero receives the full award. Level entries are indexed
  * from zero, while a hero's first level is one. */

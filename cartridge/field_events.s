@@ -1864,7 +1864,7 @@ trainHero:
     bcc @next
     rtl
 @train:
-    jsl $03851b
+    jsl Growth::trainHero
     rtl
 
 setReturnView:
@@ -2937,7 +2937,7 @@ gravityReward:
     adc $1650
     sta $0b11
     ldy #0
-    jsl $03841e
+    jsl Growth::awardLevels
     lda $0b02
     sta $00
     stz $01
@@ -3713,7 +3713,7 @@ load:
 .scope PiccoloTraining
 fusePiccolo:
     lda #2
-    jsl $0385f0
+    jsl Growth::enterForm
     jsl $06e8ee
     rtl
 

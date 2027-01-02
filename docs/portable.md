@@ -6070,11 +6070,20 @@ over on map 1. On map 5 it determines when Goku reaches Earth.
 On map 1 the game also checks Krillin, Tien, Yamcha and Chiaotzu in
 the saved roster and sets a flag for each unavailable fighter.
 
-Training at $03:851B increments its target before applying the level
-cap. Map 5 requests level 7, so a level-one hero reaches level 8.
-Below the cap a hero already at the target still gains one level.
-Training adds each intervening power and Ki gain and sets experience,
-HP and rating from the final row.
+`train_to_level` accepts the desired final level. Map 5 brings Piccolo to
+level 8. Below the cap a hero already at or above the target still gains
+one level. At the cap the command leaves current HP and Ki alone.
+Training and `award_experience` share the power, Ki, HP and rating
+updates. Training sets experience to the final row’s threshold, while
+battle rewards preserve any experience beyond that threshold.
+
+For script commands, $03:851B adds the current level, the one-byte
+operand and one. It wraps that result to one byte before applying the
+level cap. For example, a level-one fighter given 254 wraps to a target
+of zero and finishes at level two. The CPU test checks all 256 operands
+at the first legal level, one below the cap and the cap for each of the
+nine paths that can level up. Those 6,912 comparisons include power
+and Ki overflow and a partially depleted starting HP and Ki pool.
 
 The CPU test runs 512 recruitment layouts and 48 rosters for each of
 32 map entries. It compares occupied slots, hero stats, saved records,

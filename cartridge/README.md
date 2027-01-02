@@ -291,8 +291,18 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:EE80–EF4D | 016E80–016F4D | 206 | Remaining room lists, records and visibility flags |
 | $02:EF4E–EFE0 | 016F4E–016FE0 | 147 | 15 foreground positions, 32 map pointers and shared site lists |
 | $02:F464–FFFF | 017464–017FFF | 2,972 | $FF padding |
+| $03:8000–80B9 | 018000–0180B9 | 186 | battle_commands.s, bank dispatch and average party power |
+| $03:80BA–812C | 0180BA–01812C | 115 | battle_commands.s, escape thresholds and random draw |
+| $03:812D–8242 | 01812D–018242 | 278 | battle_commands.s, manual and automatic command assignment, return support cards |
+| $03:8243–82EC | 018243–0182EC | 170 | battle_commands.s, guest draw, Ki check and strongest available fighter |
+| $03:82ED–841D | 0182ED–01841D | 305 | battle_commands.s, choose technique, school, attack and defense cards |
+| $03:841E–850D | 01841E–01850D | 240 | battle_commands.s, experience thresholds, level increases, growth row and cap lookup |
 | $03:850E–851A | 01850E–01851A | 13 | Experience level caps |
+| $03:851B–85EF | 01851B–0185EF | 213 | battle_commands.s, scripted training, level row and path lookup |
+| $03:85F0–867A | 0185F0–01867A | 139 | battle_commands.s, apply a transformation’s absolute stats |
+| $03:867B–8682 | 01867B–018682 | 8 | build.c, transformation types by growth path |
 | $03:8683–86EA | 018683–0186EA | 104 | reactions.s, apply Goku’s final form and reset Kaioken |
+| $03:86F3–8751 | 0186F3–018751 | 95 | techniques.s, technique names, hidden entries and status screen rows |
 | $03:8752–884A | 018752–01884A | 249 | techniques.s, menu rows, Ki checks, move parameters and family lookup |
 | $03:884B–8892 | 01884B–018892 | 72 | Ki costs |
 | $03:8893–89F1 | 018893–0189F1 | 351 | techniques.s, select attack tiers and apply tactical choices |

@@ -15,6 +15,63 @@ patternIds = $03903d
 nextSlot = $008af1
 
 .segment "MOVE_LIST"
+.org $0386f3
+; Move zero uses the "cannot fight" text instead of an attack name.
+drawName:
+    cmp #0
+    bne @index
+    lda #68
+@index:
+    sta $03
+    stz $04
+    lda #2
+    sta $02
+    rep #$20
+    asl $03
+    ldy $03
+    lda #$aea6
+    sta $00
+    lda [$00],y
+    sta $00
+    sep #$20
+    jsl $01bc22
+    rtl
+
+; Hidden entries consume an index without advancing the tilemap row.
+drawList:
+    lda heroes+1,y
+    jsl lookup
+    stz $0c34
+    ldy #2
+    lda [moveList]
+    dec
+    dec
+    sta $0d82
+@next:
+    lda [moveList],y
+    cmp #$ff
+    bne @visible
+    iny
+    bra @advance
+@visible:
+    inc $0c34
+    phy
+    ldx $20
+    jsl drawName
+    ply
+    iny
+    rep #$20
+    lda $20
+    clc
+    adc #128
+    sta $20
+@advance:
+    sep #$20
+    dec $0d82
+    bpl @next
+    rtl
+.assert * = $038752, error, "technique name list length"
+
 .org $038752
 lookup:
     sta $18
@@ -315,7 +372,7 @@ resolveHero:
 
 ; Fighter-specific choices for technique cards. A pending tier keeps
 ; its original family for parameter lookup, even after an override.
-.segment "TACTICS"
+.segment "MOVE_TIERS"
 .org $0389f2
 random = $2f
 specialUsed = $10c1
@@ -837,7 +894,7 @@ affordable:
     rtl
 .assert * = $038e7b, error, "tactics size changed"
 
-.segment "MOVE_CYCLE"
+.segment "MOVE_TIERS"
 .org $038e7b
 ; Permit seventeen attempts before falling back to a basic attack.
 .macro cycle roster
@@ -1036,3 +1093,4 @@ planEnemy:
     planMove enemies,enemyTier,resolveEnemy
 .assert * = $039158, error, "move order size changed"
 .endscope
+drawTechniqueList = Techniques::drawList
