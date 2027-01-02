@@ -212,7 +212,7 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
   unsigned grade = b->last.damage.grade;
   bool heavy = b->last.score && grade == 4;
   MeleeMove move = melee_move(action,b->last.score != 0,grade);
-  if(move == MELEE_MOVES || (game->building >= 0 && !melee_is_ape_punch(move))) return;
+  if(move == MELEE_MOVES || (game->building >= 0 && !melee_involves_ape(move))) return;
   /* The dive samples the low bit of the first stream at contact.
    * The host still resolves the entire attack before animating it. */
   b->impact = heavy && melee_has_landing(move) ? impact_scene(field,surface,action,b->rng.first%2 != 0)
@@ -220,7 +220,7 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
   if(b->last.target >= (ally ? ENEMY_SLOTS : ALLY_SLOTS)) return;
   ImpactView view = b->impact.view;
-  if(!melee_is_ape_punch(move) && !prepare_melee_stage(game,move,field,surface,view)) return;
+  if(!melee_involves_ape(move) && !prepare_melee_stage(game,move,field,surface,view)) return;
   unsigned player = ally ? actor.slot : b->last.target;
   unsigned opponent = ally ? b->last.target : actor.slot;
   const Hero *hero = &battle->heroes[player];
@@ -244,7 +244,7 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
     .hp=health->allies[player], .ki=hero->ki, .power=hero->power,
     .enemyHp=health->opponents[opponent], .enemyMaxHp=enemy->maxHp
   };
-  if(melee_is_ape_punch(move)) {
+  if(melee_involves_ape(move)) {
     /* Victory can restore Gohan before his finishing blow plays. */
     b->melee.hero = ally ? b->last.attackerType : b->last.defenderType;
     b->melee.enemy = ally ? b->last.defenderType : b->last.attackerType;
@@ -282,7 +282,7 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
   FieldBattle *b = &game->battle;
   if(!b->resolved || b->encounter.nextTarget != 1) return;
   if(b->meleeFrames) {
-    if(melee_is_ape_punch(b->melee.move) || b->melee.groupKick || b->melee.stage >= KAI_HOUSE_STAGE) return;
+    if(melee_involves_ape(b->melee.move) || b->melee.groupKick || b->melee.stage >= KAI_HOUSE_STAGE) return;
   } else {
     const AttackPanel *panel = &b->attackPanel;
     if(!b->last.move.id || !panel->line || panel->line == 14 ||

@@ -762,7 +762,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:803E–805D | 0F003E–0F005D | 32 | techniques.c, attacker pointers for actions $1F–2E |
 | $1E:8070–8071 | 0F0070–0F0071 | 2 | techniques.c, attacker pointer for action $38 |
 | $1E:807E–807F | 0F007E–0F007F | 2 | battle_scenes.c, Dodoria’s shared cast for action $3F |
+| $1E:8080–8081 | 0F0080–0F0081 | 2 | melee.c, attacker pointer for action $40 |
 | $1E:808A–808B | 0F008A–0F008B | 2 | techniques.c, attacker pointer for action $45 |
+| $1E:808E–808F | 0F008E–0F008F | 2 | melee.c, attacker pointer for action $47 |
 | $1E:8092–8093 | 0F0092–0F0093 | 2 | techniques.c, attacker pointer for action $49 |
 | $1E:80C0–80CF | 0F00C0–0F00CF | 16 | battle_scenes.c, attacker pointers for actions $60–67 |
 | $1E:80D0–80D1 | 0F00D0–0F00D1 | 2 | Super Saiyan attacker script pointer |
@@ -771,6 +773,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:80E0–80F7 | 0F00E0–0F00F7 | 24 | Attacker pointers for actions $70–7B |
 | $1E:80F8–80F9 | 0F00F8–0F00F9 | 2 | Ki exercise attacker script pointer |
 | $1E:80FA–811D | 0F00FA–0F011D | 36 | melee.c, defender pointers for actions 0–17 |
+| $1E:811E–811F | 0F011E–0F011F | 2 | melee.c, defender pointer for action $12 |
 | $1E:8120–8123 | 0F0120–0F0123 | 4 | melee.c, defender pointers for actions 19–20 |
 | $1E:812E–8135 | 0F012E–0F0135 | 8 | battle_scenes.c, defender pointers for actions $1A–1D |
 | $1E:8138–8157 | 0F0138–0F0157 | 32 | techniques.c, defender pointers for actions $1F–2E |
@@ -780,7 +783,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:8172–8173 | 0F0172–0F0173 | 2 | techniques.c, defender pointer for action $3C |
 | $1E:8176–8177 | 0F0176–0F0177 | 2 | techniques.c, defender pointer for action $3E |
 | $1E:8178–8179 | 0F0178–0F0179 | 2 | techniques.c, defender pointer for action $3F |
+| $1E:817A–817B | 0F017A–0F017B | 2 | melee.c, defender pointer for action $40 |
 | $1E:8184–8185 | 0F0184–0F0185 | 2 | techniques.c, defender pointer for action $45 |
+| $1E:8188–8189 | 0F0188–0F0189 | 2 | melee.c, defender pointer for action $47 |
 | $1E:818C–818D | 0F018C–0F018D | 2 | techniques.c, defender pointer for action $49 |
 | $1E:818E–818F | 0F018E–0F018F | 2 | techniques.c, defender pointer for action $4A |
 | $1E:8192–8193 | 0F0192–0F0193 | 2 | techniques.c, defender pointer for action $4C |
@@ -801,7 +806,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:8266–82F7 | 0F0266–0F02F7 | 146 | techniques.c, projectile dodge and shared flight paths |
 | $1E:82F8–856F | 0F02F8–0F056F | 632 | techniques.c, three explosion sizes, smoke, target reactions and return to Frieza’s form change |
 | $1E:8570–8C7B | 0F0570–0F0C7B | 1,804 | melee.c, paired attacks, guards, chases, charges, kicks and punches |
+| $1E:8C7C–8CBD | 0F0C7C–0F0CBD | 66 | melee.c, two windups that join the rush at $8CCE |
 | $1E:8CBE–8D25 | 0F0CBE–0F0D25 | 104 | melee.c, rush shared by $12 and $6E |
+| $1E:8D26–8DF7 | 0F0D26–0F0DF7 | 210 | melee.c, shared rush reactions for actions $12, $40 and $47 |
 | $1E:8F32–8FDD | 0F0F32–0F0FDD | 172 | melee.c, Great Ape punch and target reactions |
 | $1E:8FDE–9068 | 0F0FDE–0F1068 | 139 | melee.c, Great Ape defending against a rush |
 | $1E:9069–9132 | 0F1069–0F1132 | 202 | melee.c, two Great Apes fighting |

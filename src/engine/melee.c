@@ -237,6 +237,9 @@ SoundCue melee_sound(const MeleeScene *scene, unsigned tick) {
         last = scene->enemyAttacks ? CUE_HEAVY_STRIKE : CUE_STRIKE;
       }
       break;
+    case APE_RUSH: case APE_RUSH_DODGE:
+      if(tick == 1) return CUE_RUSH;
+      return tick == 94u+2*scene->enemyAttacks ? CUE_END_RUSH : CUE_SILENT;
     case APE_PUNCH_DODGE: return tick == 130u-scene->enemyAttacks ? CUE_DODGE : CUE_SILENT;
     case FLYING_KICK_DODGE: return tick == 16u+scene->enemyAttacks ? CUE_DODGE : CUE_SILENT;
     case DROP_DODGE: return tick == 15 ? CUE_DODGE : CUE_SILENT;
@@ -300,6 +303,7 @@ MeleeMove melee_move(unsigned action, bool hit, unsigned grade) {
   /* Actions 19 and 20 use the same dash as 14 and 15, with a punch
    * in place of the kick. The terrain still selects the background. */
   if(action == 19 || action == 20) action -= 5;
+  if(action == 0x6e && grade <= 4) return hit ? APE_RUSH : APE_RUSH_DODGE;
   if(action == 0x6f && grade <= 4) return hit ? APE_DUEL : APE_DUEL_DODGE;
   if(action == 0x6d && grade <= 4) return hit ? APE_PUNCH : APE_PUNCH_DODGE;
   if(action >= COUNT(moves)) return MELEE_MOVES;
@@ -362,8 +366,12 @@ static bool ape_duel(MeleeMove move) {
   return move == APE_DUEL || move == APE_DUEL_DODGE;
 }
 
-bool melee_is_ape_punch(MeleeMove move) {
-  return ape_duel(move) || move == APE_PUNCH || move == APE_PUNCH_DODGE;
+static bool ape_rush(MeleeMove move) {
+  return move == APE_RUSH || move == APE_RUSH_DODGE;
+}
+
+bool melee_involves_ape(MeleeMove move) {
+  return ape_rush(move) || ape_duel(move) || move == APE_PUNCH || move == APE_PUNCH_DODGE;
 }
 
 bool melee_is_guard(MeleeMove move) {
@@ -372,7 +380,8 @@ bool melee_is_guard(MeleeMove move) {
 }
 
 bool melee_is_dodge(MeleeMove move) {
-  return move == APE_DUEL_DODGE || move == APE_PUNCH_DODGE || move == UPWARD_DODGE || move == RISING_KICK_DODGE || move == LAUNCH_DODGE ||
+  return move == APE_RUSH_DODGE || move == APE_DUEL_DODGE || move == APE_PUNCH_DODGE ||
+         move == UPWARD_DODGE || move == RISING_KICK_DODGE || move == LAUNCH_DODGE ||
          move == DROP_DODGE || move == FLYING_KICK_DODGE || pursuit_dodge(move);
 }
 
@@ -382,7 +391,10 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking, bool
   unsigned sheet = fighter_sprites[fighter].sheet;
   SpriteTile tiles[MAX_POSE_TILES];
   bool needed[SHEET_SLOTS] = {[5]=true};
-  if(melee_is_ape_punch(move)) {
+  if(ape_rush(move)) {
+    needed[5] = false;
+    needed[0] = needed[2] = true;
+  } else if(melee_involves_ape(move)) {
     needed[5] = false;
     needed[0] = true;
     if(move == APE_PUNCH_DODGE) needed[10] = needed[11] = true;
@@ -432,7 +444,7 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 }
 
 bool melee_has_landing(MeleeMove move) {
-  return !melee_is_ape_punch(move) && move != DROP_COMBO && move != LAUNCH_COMBO && !melee_is_dodge(move) && !melee_is_guard(move) && move != RECOVERING_FALL && move != SHORT_FALL &&
+  return !melee_involves_ape(move) && move != DROP_COMBO && move != LAUNCH_COMBO && !melee_is_dodge(move) && !melee_is_guard(move) && move != RECOVERING_FALL && move != SHORT_FALL &&
          move != FLYING_KICK && move != RISING_KICK && move != CLIMBING_STRIKE &&
          move != DESCENDING_COMBO && move != AIR_COMBO && move != AIR_CHASE && move != AIR_CHARGE && move != AIR_DOUBLE_STRIKE;
 }
@@ -515,12 +527,17 @@ enum { SPLASH_RESULT = 294 };
 static unsigned defeat_fast_age(unsigned confirm, unsigned start);
 
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && ape_rush(scene->move)) {
+    if(scene->move == APE_RUSH_DODGE) return 241+2*scene->enemyAttacks;
+    if(scene->grade < 2) return 149+scene->enemyAttacks;
+    return (scene->grade == 2 ? 190 : 213)+2*scene->enemyAttacks;
+  }
   if(scene && ape_duel(scene->move)) {
     unsigned frames = scene->move == APE_DUEL_DODGE ? 206 :
                       scene->grade < 2 ? 207 : scene->grade == 2 ? 258 : 289;
     return frames+scene->enemyAttacks;
   }
-  if(scene && melee_is_ape_punch(scene->move)) {
+  if(scene && melee_involves_ape(scene->move)) {
     if(scene->move == APE_PUNCH_DODGE) return scene->enemyAttacks ? 193 : 209;
     if(scene->grade < 2) return scene->enemyAttacks ? 153 : 155;
     if(scene->grade == 2) return scene->enemyAttacks ? 174 : 178;
@@ -591,13 +608,16 @@ bool can_draw_melee(const MeleeScene *scene) {
              scene->move == GUARDED_RISE || scene->move == GUARDED_CLIMB ||
              scene->move == SKY_LAUNCH || scene->move == LAUNCH_COMBO || scene->move == GUARDED_LAUNCH ||
              scene->move == RISING_KICK || scene->move == CLIMBING_STRIKE;
-  if((!melee_is_ape_punch(scene->move) && (unsigned)scene->stage >= (kai ? LANDING_STAGES : KAI_HOUSE_STAGE)) ||
+  if((!melee_involves_ape(scene->move) && (unsigned)scene->stage >= (kai ? LANDING_STAGES : KAI_HOUSE_STAGE)) ||
      !battle_card_tiles(card,scene->heroCard) || !battle_card_tiles(card,scene->enemyCard)) return false;
   unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
+  if(ape_rush(scene->move))
+    return scene->grade <= 4 && !great_ape_form(actor) && great_ape_form(target) &&
+           supports_poses(actor,scene->move,true,false,false);
   if(ape_duel(scene->move))
     return scene->grade <= 4 && great_ape_form(actor) && great_ape_form(target);
-  if(melee_is_ape_punch(scene->move))
+  if(melee_involves_ape(scene->move))
     return scene->grade <= 4 && great_ape_form(actor) && !great_ape_form(target) &&
            supports_poses(target,scene->move,false,false,false);
   MeleeMove path = pursuit_path(scene->move);
@@ -1877,6 +1897,7 @@ static bool guarded_launch(uint8_t screen[][256][3], const ChaseTiles *tiles, co
   return tick != 326 || status_portraits(screen,scene);
 }
 
+static bool draw_ape_rush(uint8_t screen[][256][3], const MeleeScene *scene, int tick);
 static bool draw_ape_duel(uint8_t screen[][256][3], const MeleeScene *scene, int tick);
 static bool draw_ape_punch(uint8_t screen[][256][3], const MeleeScene *scene, int tick);
 
@@ -1884,9 +1905,11 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
   if(!scene || (unsigned)scene->move >= MELEE_MOVES || !tiles || !font || !screen ||
      tick >= melee_duration(scene)) return false;
+  if(ape_rush(scene->move))
+    return draw_ape_rush(screen,scene,tick) && status_panel(screen,font,scene);
   if(ape_duel(scene->move))
     return draw_ape_duel(screen,scene,tick) && status_panel(screen,font,scene);
-  if(melee_is_ape_punch(scene->move))
+  if(melee_involves_ape(scene->move))
     return draw_ape_punch(screen,scene,tick) && status_panel(screen,font,scene);
   bool reverse = scene->enemyAttacks;
   unsigned target = reverse ? scene->hero : scene->enemy;
@@ -3537,6 +3560,94 @@ static bool draw_ape_punch(uint8_t screen[][256][3], const MeleeScene *scene, in
   return tick < 100 || punch_target(screen,scene,age);
 }
 
+/* $1E:8FDE and $1E:90AA share the block and knockback. The
+ * camera centers on the defender after 32 steps. The rush leaves
+ * the body 16 pixels lower and stops its descent at 40. */
+static unsigned ape_recoil(GreatApe *defender, const MeleeScene *scene, int age) {
+  int direction = scene->enemyAttacks ? -1 : 1;
+  if(scene->grade < 2) {
+    defender->x = direction*(age < 11 ? 36+6*age : 96);
+    return age < 11 ? 4 : 0;
+  }
+  if(age < 32) {
+    defender->x = direction*(36+6*age);
+    return 4;
+  }
+  bool duel = ape_duel(scene->move);
+  defender->y = duel ? 0 : 16;
+  if(age < 52) return 4;
+  if(scene->grade == 2) return 0;
+  int stop = duel ? 32 : 40;
+  defender->y += age-51;
+  if(defender->y > stop) defender->y = stop;
+  return 4;
+}
+
+/* $1E:8CBE. The camera pauses while the flyby gives way to the
+ * second shot. The palette continues cycling after the pan stops. */
+static void ape_rush_lines(uint8_t screen[][256][3], int tick, bool reverse, bool blocked) {
+  int clock = tick+1;
+  if(tick >= 43+reverse) clock = tick < 54+reverse ? 43+reverse : tick-10;
+  if(reverse) clock -= (tick>=61)+(tick>=62)+(tick>=64)+(tick>=66);
+  else clock -= (tick>=60)+(tick>=61)+(tick>=63);
+  clock -= (tick>=87+reverse)+(tick>=90+reverse);
+  if(blocked && tick >= 140+reverse) clock--;
+  int scroll = clock < 80+reverse ? clock : 80+reverse;
+  horizontal_lines(screen,&rush_gradients[reverse],(reverse ? -16 : 16)*scroll,(clock+1)%8 < 4,0);
+}
+
+static bool rush_defender(uint8_t screen[][256][3], const MeleeScene *scene, int tick, int age) {
+  bool reverse = scene->enemyAttacks;
+  unsigned target = reverse ? scene->hero : scene->enemy;
+  GreatApe ape = great_ape_layer(target,!reverse,true,false);
+  ape.y = 16;
+  unsigned pose = 0;
+  if(age < 0) {
+    int remaining = -16-age+(tick>=87+reverse)+(tick>=90+reverse);
+    ape.x = (reverse ? -1 : 1)*(30+6*(remaining > 0 ? remaining : 0));
+  } else if(scene->move == APE_RUSH_DODGE) {
+    /* Duck, move to the lower edge and rise two pixels per frame. */
+    pose = 3;
+    ape.y = age < 20 ? 56 : age < 40 ? 148 : age < 114 ? 148-2*(age-39) : 0;
+  } else pose = ape_recoil(&ape,scene,age);
+  return draw_ape(screen,ape,APE_WITH_FACE,pose);
+}
+
+static bool draw_ape_rush(uint8_t screen[][256][3], const MeleeScene *scene, int tick) {
+  bool reverse = scene->enemyAttacks;
+  bool miss = scene->move == APE_RUSH_DODGE;
+  bool blocked = !miss && scene->grade < 2;
+  unsigned actor = reverse ? scene->enemy : scene->hero;
+  int age = tick-109-2*reverse;
+  ape_rush_lines(screen,tick,reverse,blocked);
+  if(tick >= 65 && !rush_defender(screen,scene,tick,age)) return false;
+  if(blocked && age >= 31-reverse) {
+    if(!paint_pose(screen,actor,0,152,96,false,false,reverse,15)) return false;
+    surprise_mark(screen,reverse ? 80 : 160,56);
+    return true;
+  }
+
+  bool flyby = tick < 64;
+  int step = flyby ? tick+1 : tick-90-reverse;
+  if(step < 0 || age >= (miss ? 19 : 32)) return true;
+  if(flyby && step >= 44) {
+    /* Only the left attack leaves a stationary trail during the load. */
+    if(!reverse && step < 54) rush_aura_at(screen,actor,false,0,370,368,64);
+    return true;
+  }
+  int x = -64+9*(!flyby && !miss && step > 18 ? 18 : step);
+  if(age < (blocked ? 29-reverse : 31)) {
+    unsigned phase = step+2-(!flyby && step >= 8);
+    int front = x+47;
+    int width = front < (reverse ? 192 : 185) ? 176 : (front+7+reverse)/16*16;
+    rush_aura_at(screen,actor,reverse,phase,front,width,64);
+  }
+  if(!paint_pose(screen,actor,2,x,96,false,false,reverse,15)) return false;
+  if(!miss && age >= 0 && age < 8)
+    flash(screen,reverse ? 138 : 116,97,age%4 == 1 || age%4 == 2);
+  return true;
+}
+
 /* $1E:9069. The bodies start 80 pixels either side of center.
  * The defender backs out before the attacker crosses the screen. */
 static bool duel_opening(uint8_t screen[][256][3], GreatApe attacker, GreatApe defender,
@@ -3579,20 +3690,7 @@ static bool duel_contact(uint8_t screen[][256][3], GreatApe attacker, GreatApe d
   } else if(miss) {
     defender.y = 72;
     pose = 3;
-  } else if(blocked) {
-    defender.x = direction*(age < 11 ? 36+6*age : 96);
-    pose = age < 11 ? 4 : 0;
-  } else if(age < 32) {
-    defender.x = direction*(36+6*age);
-    pose = 4;
-  } else {
-    /* The camera centers on the defender. A light hit recovers
-     * after the hold. A heavy hit pushes the body down 32 pixels. */
-    int descent = age-51;
-    bool recover = scene->grade == 2 && descent > 0;
-    defender.y = recover || descent <= 0 ? 0 : descent < 32 ? descent : 32;
-    pose = recover ? 0 : 4;
-  }
+  } else pose = ape_recoil(&defender,scene,age);
   if(!draw_ape(screen,defender,APE_WITH_FACE,pose)) return false;
   if(!miss && age >= 0 && age < 8)
     flash(screen,reverse ? 138 : 116,97,age%4 == 1 || age%4 == 2);

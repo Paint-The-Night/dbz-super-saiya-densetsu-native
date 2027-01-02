@@ -55,9 +55,48 @@ static const uint8_t rushApe[] = {
   START_EFFECT,4, POSE,2, PAN_IN,96,160, SIGNAL_ACTOR,3, IF_ACTION,0x6e,11,
   PAN_IN,96,64, SIGNAL_ACTOR,2, IF_APE,1,33,
   BY_GRADE,21,5,24,24, WAIT,30, SIDE_X,WORD(152),WORD(104), POSE,0,
-  SOUND,255, CLEAR_EFFECT, BIG_SPARK,1, HIDE,0, IF_ACTION,0x6e,6, SOUND,255,
+  SOUND,255, CLEAR_EFFECT, BIG_SPARK, WAIT,10, END_SCENE, IF_ACTION,0x6e,6, SOUND,255,
   END_SCENE, PAN_IN,96,64, PAN_IN,96,128, CLEAR_EFFECT, SOUND,255, END_SCENE
 };
+
+/* $40 and $47 join action $12 just after its background setup. */
+enum { RUSH_40 = 0x8c7c, RUSH_47 = 0x8c9b, RUSH_PAN = RUSH_START+16,
+       RUSH_DEFENDER = 0x8d26 };
+static const uint8_t rushCasts[] = {
+  LAYERS,0, BACKDROP,0xf1,3, SHOW, LAYERS,20, CAMERA_MODE,3,16, CENTER,
+  HOLD_POSE,60,23, SCENE_CUE, LAYERS,0, HIDE,0, BACKDROP,0xf1,4, SHOW,
+  LAYERS,24, FOCUS,0, JUMP,WORD(RUSH_PAN),
+
+  LAYERS,0, BACKDROP,0xf0,3, SHOW, LAYERS,20, CAMERA_MODE,36,16, CENTER,
+  HOLD_POSE,60,23, SCENE_CUE, LAYERS,0, HIDE,0, BACKDROP,0xf1,4, SHOW,
+  BACKDROP,4,2, SHOW, LAYERS,26, FOCUS,0, JUMP,WORD(RUSH_PAN)
+};
+
+/* The same three actions share the defender. IF_APE branches to
+ * the large layer instead of the normal pose and recoil commands. */
+static const uint8_t rushDefender[] = {
+  WAIT_SIGNAL,1, IF_APE,1,103, SIGNAL_ACTOR,0, SHIFT_LAYERS,1, POSE,0,
+  CENTER_Y, SIDE_X,WORD(64),WORD(192), WAIT,20, IF_ACTION,0x43,4, BIG_SPARK,
+  BY_GRADE,5,10,26,26, WAIT_SIGNAL,3, JUMP,WORD(0x8266),
+  WAIT_SIGNAL,2, CAMERA_MODE,0, WAIT,4, SPARK,10, POSE,0, PAN_OUT,48,32, WAIT,10, END_SCENE,
+  WAIT_SIGNAL,2, WAIT,4, SPARK,10, POSE,4, PAN_OUT,96,32, POSE,3, PAN_OUT,96,64,
+  SOUND,255, CLEAR_EFFECT, OFFSCREEN, POSE,3, PAN_OUT,96,144, CAMERA_MODE,0,
+  BY_GRADE,5,5,5,13, POSE,0, PAN_OUT,48,16, WAIT,10, END_SCENE,
+  PAN_OUT,96,16, SWAY_ACTOR,20, WAIT,10, END_SCENE,
+
+  SAVE_EFFECT, BACKDROP,0x98,17, SCROLL,4, SCROLL,8, SCROLL,12, SHOW,
+  RESTORE_EFFECT, LOAD_APE,0,3,0, PLACE_APE,0,16,WORD(0x8100), WAIT_APE,0,
+  SIGNAL_ACTOR,0, LAYERS,28, APE_FORWARD,0,64,160, CAMERA_MODE,0, SOUND,255,
+  BY_RESULT,6,33,33,33,6,
+  WAIT_SIGNAL,3, APE_POSE,0,3, DISPLAY_REGISTER,3,0x6a, PLACE_APE,0,56,WORD(0),
+  WAIT,20, PLACE_APE,0,148,WORD(0), WAIT,20, RISE_APE,0, WAIT,20, END_SCENE,
+  WAIT_SIGNAL,2, POSITION,WORD(128),WORD(352), SPARK,10, APE_POSE,0,4,
+  WAIT,20, BY_RESULT,0,6,12,12,0, APE_POSE,0,0, WAIT,30, END_SCENE,
+  APE_POSE,0,3, PLACE_APE,0,32,WORD(0), WAIT,30, END_SCENE
+};
+static const uint8_t rushPointers[] = {WORD(RUSH_40),WORD(RUSH_47),WORD(RUSH_DEFENDER)};
+_Static_assert(RUSH_40+sizeof rushCasts == RUSH_START &&
+               RUSH_DEFENDER+sizeof rushDefender == 0x8df8, "Shared rush script sizes");
 
 /* Both large defenders block with pose 4. A heavier blow sends
  * the whole layer back and can drop it below the frame. */
@@ -361,5 +400,12 @@ bool pack_melee(Section out[MELEE_SECTIONS]) {
   out[14] = (Section){0xe8000+RUSH_TARGET,sizeof apeAgainstRush,apeAgainstRush};
   out[15] = (Section){0xe8000+DUEL_START,sizeof apeDuel,apeDuel};
   out[16] = (Section){0xe8000+DUEL_TARGET,sizeof apeAgainstApe,apeAgainstApe};
+  out[17] = (Section){0xe8000+RUSH_40,sizeof rushCasts,rushCasts};
+  out[18] = (Section){0xe8000+RUSH_DEFENDER,sizeof rushDefender,rushDefender};
+  out[19] = (Section){0xf0080,2,rushPointers};
+  out[20] = (Section){0xf008e,2,rushPointers+2};
+  out[21] = (Section){0xf011e,2,rushPointers+4};
+  out[22] = (Section){0xf017a,2,rushPointers+4};
+  out[23] = (Section){0xf0188,2,rushPointers+4};
   return true;
 }

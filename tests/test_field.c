@@ -4878,7 +4878,7 @@ static void test_launch_menu(void) {
 }
 
 static void test_ape_punch(void) {
-  /* Rev 1 actions $6D and $6F forced in the map 11 replay. The lower panel
+  /* Rev 1 actions $6D–6F forced in the map 11 replay. The lower panel
    * belongs to the interrupted battle, so compare just the action. */
   static const struct { unsigned action; bool reverse; unsigned grade, frames; const char *digest; } captures[] = {
     {0x6d,false,1,155,"a2c91c1f724cf37a8f4d940ae3f58b7cea7ff3317a31015e304b3d7de19c892f"},
@@ -4889,6 +4889,14 @@ static void test_ape_punch(void) {
     {0x6d,true,3,192,"522034ca85b3d3eb2ae3affebf293dcf65b39b620295cea775c98cc7e945b532"},
     {0x6d,false,0,209,"21a1534686a19872d1b213468e64bcc3d5db5cdc0741f0004da9fff29ecfe031"},
     {0x6d,true,0,193,"7552119c2dda47236c6aff41500cd1e1165aaaa3ec26959317c97c2d6cd7d5ea"},
+    {0x6e,false,1,149,"c2748eacfada33fe6b23937b397422fed7da07a403fb8ff7ff6a40c10dbd5243"},
+    {0x6e,false,2,190,"3151525816eb35129bdf8d8e73b15f49b1c716af980f107d6bd68e6b329da622"},
+    {0x6e,false,3,213,"b070ae37d8aa667865686f880608c8f0195d6f51e4a78126a7eb89fd70406512"},
+    {0x6e,false,0,241,"18f7ea743af9040eeac9f3752b2af134db9c300395d2188ab7faf7aa1ea97d25"},
+    {0x6e,true,1,150,"0516c47f06dd0be74f7327a036b7d4deb515aa9edca214c3e36e3947f136fe27"},
+    {0x6e,true,2,192,"7d720b8e89e678a2236003f45ebfad7054f2a2c7a259a06e751a2de9569688ff"},
+    {0x6e,true,3,215,"aa42c1fe095b3382a4f35bfcb7bea968172566ccd93ba168a7cfa10429f3b8ed"},
+    {0x6e,true,0,243,"78f85221047cacc905e4c5395745799f3ba8e3e332c967a217c11fd534ae2fab"},
     {0x6f,false,1,207,"d0c77f96861c7b594a8384e001413b6adfbf09e52fa4269a6035f2e198f13fb7"},
     {0x6f,false,2,258,"b3d67609fe5dde814b0fb1545fccc4a362d3692a28982342a513c681b3025285"},
     {0x6f,false,3,289,"bd071395f3d38b850d548b75327d8aa1d1755d6fbad9d031d5e1464dbcb032b1"},
@@ -4903,19 +4911,25 @@ static void test_ape_punch(void) {
   CHECK(start_field_game(&game));
   for(unsigned i = 0; i < sizeof captures/sizeof captures[0]; i++) {
     bool duel = captures[i].action == 0x6f;
+    bool rush = captures[i].action == 0x6e;
     bool reverse = captures[i].reverse;
     unsigned grade = captures[i].grade;
     bool dodge = grade == 0;
     MeleeScene scene = {
       .move=melee_move(captures[i].action,!dodge,grade), .grade=grade, .enemyAttacks=reverse,
-      .hero=duel || !reverse ? F_GOHAN16 : F_GOHAN, .enemy=duel || reverse ? F_VEGETA17 : F_VEGETA,
+      .hero=duel || rush == reverse ? F_GOHAN16 : F_GOHAN,
+      .enemy=duel || rush != reverse ? F_VEGETA17 : F_VEGETA,
       .heroCard={3,5,2}, .enemyCard={7,6,4}, .hp=170, .ki=52, .power=9000,
       .enemyHp=200, .enemyMaxHp=400
     };
-    CHECK(melee_is_ape_punch(scene.move) && melee_is_dodge(scene.move) == dodge && can_draw_melee(&scene));
+    CHECK(melee_involves_ape(scene.move) && melee_is_dodge(scene.move) == dodge && can_draw_melee(&scene));
     CHECK(!melee_has_landing(scene.move) && melee_duration(&scene) == captures[i].frames);
     uint8_t hashes[290*64+1];
     for(unsigned tick = 0; tick < captures[i].frames; tick++) {
+      if(rush) {
+        SoundCue expected = tick == 1 ? CUE_RUSH : tick == 94u+2*reverse ? CUE_END_RUSH : CUE_SILENT;
+        CHECK(melee_sound(&scene,tick) == expected);
+      }
       CHECK(draw_melee(screen,&game.pursuit.tiles,NULL,&game.font,&scene,tick));
       dbz_sha256(&screen[0][0][0],168*sizeof screen[0],(char *)hashes+64*tick);
     }
@@ -4942,6 +4956,17 @@ static void test_tail_menu(void) {
   unsigned base = hero->power;
   CHECK(start_field_battle(&game,0));
   Encounter *b = &game.battle.encounter;
+  /* With only the opponent transformed, an ordinary attack selects
+   * the two-pass rush. Skipping it must also stop the rush sound. */
+  static FieldGame rush;
+  rush = game;
+  rush.battle.encounter.enemies.slots[0].type = F_VEGETA17;
+  CHECK(step_field_game(&rush,automatic));
+  CHECK(rush.battle.last.basicAction == 0x6e && rush.battle.meleeFrames);
+  CHECK(rush.battle.melee.hero == F_GOHAN && rush.battle.melee.enemy == F_VEGETA17);
+  CHECK(step_field_game(&rush,(FieldControls){.direction=FACE_NONE}));
+  CHECK(rush.soundCue == CUE_RUSH && render_field_game(&rush,screen));
+  CHECK(step_field_game(&rush,back) && !rush.battle.meleeFrames && rush.soundCue == CUE_STOP);
   CHECK(step_field_game(&game,open) && step_field_game(&game,confirm));
   CHECK(game.bag.mode == BAG_TAIL && render_field_game(&game,screen));
   CHECK(step_field_game(&game,back) && game.bag.mode == BAG_BROWSE && game.inventory.count == 2);

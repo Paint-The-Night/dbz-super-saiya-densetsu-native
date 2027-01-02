@@ -3977,9 +3977,27 @@ versions each take one extra frame. The field test also substitutes
 Great Ape Vegeta as the opponent after Tail and Moon, checks the
 action chosen by the turn resolver and skips the animation.
 
-Action $6E, a normal fighter rushing a Great Ape, shares its
-attacker script with $12. The cartridge builder emits both sides
-of $6E. Portable playback for that attack remains unfinished.
+### Rushing a Great Ape
+
+Action $6E shares its attacker at $1E:8CBE with $12. A normal-sized
+fighter crosses the screen twice, moving nine pixels per step. The
+first pass leaves a stationary trail on a left-side attack. During
+the second pass the defender approaches from the edge. On a miss,
+the Great Ape ducks and rises from the bottom of the screen. A
+block leaves the attacker hovering with a surprise mark. Stronger
+hits use the duel recoil with a lower starting position.
+
+The action-window comparison starts at frame 891, after the previous
+fighter clears. Eight controlled captures cover 1,593 frames with
+Gohan (9) attacking Vegeta (17) and Vegeta (15) attacking Gohan (16).
+Blocks last 149 or 150 frames, recoveries 190 or 192, heavy hits
+213 or 215, and misses 241 or 243. The field test changes only the
+opponent’s type before Auto, then checks the action, rush sound cue
+and skip. The audio waveform has not been compared.
+
+The cartridge builder also emits the two windups for $40 and $47
+and their shared defender script with $12. Those three actions
+still need their own portable playback.
 
 The C motion functions in `melee.c` treat $8100 as a request to enter
 from the edge of the next move. At normal tempo 24, speed 64 moves

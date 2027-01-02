@@ -108,7 +108,7 @@ typedef enum {
   UPWARD_DODGE,
   RISING_KICK_DODGE, LAUNCH_DODGE, DROP_DODGE, FLYING_KICK_DODGE,
   CHASE_DODGE, CHARGE_DODGE, DOUBLE_DODGE, APE_PUNCH, APE_PUNCH_DODGE,
-  APE_DUEL, APE_DUEL_DODGE, MELEE_MOVES
+  APE_RUSH, APE_RUSH_DODGE, APE_DUEL, APE_DUEL_DODGE, MELEE_MOVES
 } MeleeMove;
 typedef struct {
   unsigned hero, enemy;
@@ -164,7 +164,7 @@ FighterSprite battle_sprite(unsigned fighter, unsigned action, unsigned pose);
 MeleeMove melee_move(unsigned action, bool hit, unsigned grade);
 /* For moves with a paired exchange, before the individual finish. */
 const Combination *melee_opening(MeleeMove move);
-bool melee_is_ape_punch(MeleeMove move);
+bool melee_involves_ape(MeleeMove move);
 bool melee_is_guard(MeleeMove move);
 bool melee_is_dodge(MeleeMove move);
 bool melee_has_landing(MeleeMove move);
