@@ -921,16 +921,16 @@ dispatch:
     beq invasion
     cmp #58
     bne :+
-    jmp $e0a1
+    jmp .loword(reinforcements)
 :   cmp #63
     bne :+
-    jmp $e150
+    jmp .loword(frieza)
 :   cmp #64
     bne :+
-    jmp $e214
+    jmp .loword(reunion)
 :   cmp #73
     bne :+
-    jmp $e21f
+    jmp .loword(nappaCutaway)
 :   rtl
 invasion:
     lda stage
@@ -1254,6 +1254,351 @@ leader:
     sta $01e2
     rtl
 .assert * = $03e0a1, error, "invasion interlude size changed"
+
+partySize = $01bb
+order = $0190
+loadHero = $03e461
+storeTeam = $03e419
+saveReserve = $03e514
+restoreReserve = $03e539
+nextSlot = $008af1
+reinforcements:
+    lda stage
+    jsr $8000
+    .addr wait, finishText, wait, bringTeam, resumeFight
+wait:
+    rtl
+finishText:
+    lda text
+    bmi :+
+    stz busy
+:   rtl
+bringTeam:
+    lda text
+    bmi @done
+    lda #0
+    xba
+    lda partySize
+    rep #$20
+    .repeat 5
+        asl
+    .endrepeat
+    tay
+    sep #$20
+    ldx #0
+@next:
+    lda order,x
+    cmp #$ff
+    beq @ready
+    jsl loadHero
+    jsl recordPower
+    inc partySize
+    inx
+    jsl nextSlot
+    bra @next
+@ready:
+    lda #$80
+    sta busy
+    inc stage
+    lda #2
+    sta $121b
+    lda #4
+    sta $121c
+    lda #2
+    sta $121e
+    lda #$8c
+    sta $24
+    lda #1
+    sta $0e01
+@done:
+    rtl
+
+; Three bytes per growth path, independent of current party order.
+recordPower:
+    lda $0b1c,y
+    phx
+    sta $00
+    asl
+    clc
+    adc $00
+    xba
+    lda #0
+    xba
+    tax
+    lda $0b09,y
+    sta f:$7e4c02,x
+    rep #$20
+    lda $0b07,y
+    sta f:$7e4c00,x
+    sep #$20
+    plx
+    rtl
+resumeFight:
+    lda text
+    bmi :+
+    stz busy
+    lda #2
+    sta stage
+    lda #2
+    sta $24
+    lda #$a1
+    sta $0716
+    lda #3
+    sta $25
+    lda #54
+    sta $0e01
+:   rtl
+
+frieza:
+    lda stage
+    jsr $8000
+    .addr beginFrieza, advanceStage, waitForText, checkRecovery, checkReturn
+beginFrieza:
+    lda text
+    bmi :+
+    lda #0
+    sta $24
+    lda #$a1
+    sta $0716
+    lda #3
+    sta $25
+    lda #$d1
+    sta $01bc
+    inc stage
+    lda #1
+    sta $01d2
+    sta $01e2
+:   rtl
+advanceStage:
+    inc stage
+    rtl
+waitForText:
+    lda text
+    bmi :+
+    inc stage
+:   rtl
+checkRecovery:
+    lda $0ea3
+    cmp #85
+    beq @done
+    lda round
+    cmp #4
+    bne @done
+    lda #25
+    sta $121f
+    lda #135
+    sta $24
+    jsl splitParty
+    stz $01b0
+    lda round
+    sta f:$7e2ae0
+    lda $0171
+    ora #1
+    sta $0171
+    lda #$80
+    sta $01d4
+    lda #22
+    sta $01d5
+@done:
+    rtl
+checkReturn:
+    lda round
+    cmp f:$7e2ae0
+    bcc returnDone
+    jsl splitParty
+    stz $01b0
+    lda #$a1
+    sta $0716
+    lda #3
+    sta $25
+    stz $24
+    lda $0171
+    ora #1
+    sta $0171
+    stz $1648
+returnDone:
+    rtl
+restoreTeam:
+    jsl storeTeam
+    jsl $03effd
+    jsl restoreReserve
+    jsl $03f00f
+    rep #$20
+.a16
+    lda #5*32-1
+    ldy #$0e00
+    ldx #$2b00
+    mvn #$7e,#$00
+    sep #$20
+.a8
+    lda #0
+    pha
+    plb
+    rtl
+reunion:
+    lda stage
+    jsr $8000
+    .addr @done, @done
+@done:
+    rtl
+nappaCutaway:
+    lda text
+    bne :+
+    lda #23
+    sta $15e8
+    lda #$84
+    sta $24
+:   rtl
+splitParty:
+    jsl storeTeam
+    jsl saveReserve
+    jsl $03effd
+    ldy #0
+    tya
+    jsl loadHero
+    lda #1
+    sta partySize
+    rep #$20
+.a16
+    lda #5*32-1
+    ldy #$2b00
+    ldx #$0e00
+    mvn #$00,#$7e
+    sep #$20
+.a8
+    lda #0
+    pha
+    plb
+    rtl
+
+; Alternate control between the solo team and the companions.
+.macro transferTeams outgoing, incoming, enemyFrom, enemyTo, fromBank, toBank
+    rep #$20
+.a16
+    lda #9*32-1
+    ldy #outgoing
+    ldx #$0b00
+    mvn #$00,#$7e
+    sep #$20
+    rep #$20
+    lda #9*32-1
+    ldy #$0b00
+    ldx #incoming
+    mvn #$7e,#$00
+    lda #5*32-1
+    ldy #enemyTo
+    ldx #enemyFrom
+    mvn #fromBank,#toBank
+    sep #$20
+.a8
+    lda #0
+    pha
+    plb
+.endmacro
+.macro keep location, backup
+    lda location
+    sta f:backup
+.endmacro
+.macro recall backup, location
+    lda f:backup
+    sta location
+.endmacro
+toCompanions:
+    lda $166e
+    cmp $1665
+    bcs :+
+    rtl
+:   lda $01d7
+    ora #$40
+    sta $01d7
+    jsl storeTeam
+    lda #$84
+    jsl $0485a1
+    transferTeams $29a0,$3a00,$0e00,$2b00,$00,$7e
+    keep partySize,$7e2ac0
+    recall $7e3b20,partySize
+    keep $1648,$7e2ae0
+    stz $1648
+    keep round,$7e2ae1
+    keep $0c36,$7e2aec
+    keep $0c37,$7e2aed
+    rep #$20
+.a16
+    keep $01a2,$7e2ae2
+    keep $01a4,$7e2ae4
+    keep $01aa,$7e2ae6
+    keep $01ac,$7e2ae8
+    keep $10c1,$7e2aea
+    recall $7e2af0,$01a2
+    sec
+    sbc #128
+    sta $01a6
+    recall $7e2af2,$01a4
+    sec
+    sbc #120
+    sta $01a8
+    recall $7e2af4,$01aa
+    recall $7e2af6,$01ac
+    sep #$20
+.a8
+    stz $0c41
+    stz $0ea2
+    stz $166e
+swapLeader:
+    lda $01bc
+    sta $00
+    lda $018f
+    sta $01bc
+    lda $00
+    sta $018f
+    sec
+    rtl
+toSolo:
+    rep #$20
+.a16
+    lda $166c
+    cmp #$0800
+    sep #$20
+.a8
+    bcs :+
+    rtl
+:   jsl $06e837
+    jsl storeTeam
+    jsl $03e4d1
+    lda #21
+    sta $0ea3
+    lda #1
+    sta $0ea0
+    lda $01e7
+    and #$fb
+    sta $01e7
+    transferTeams $3a00,$29a0,$2b00,$0e00,$7e,$00
+    keep partySize,$7e3b20
+    recall $7e2ac0,partySize
+    recall $7e2ae0,$1648
+    recall $7e2aec,$0c36
+    recall $7e2aed,$0c37
+    rep #$20
+    stz $166c
+    keep $01a2,$7e2af0
+    keep $01a4,$7e2af2
+    keep $01aa,$7e2af4
+    keep $01ac,$7e2af6
+    recall $7e2ae2,$01a2
+    recall $7e2ae4,$01a4
+    recall $7e2ae6,$01aa
+    recall $7e2ae8,$01ac
+    recall $7e2aea,$10c1
+    sep #$20
+    lda #73
+    sta $0c41
+    lda #32
+    sta $0ea2
+    lda $01d7
+    and #$bf
+    sta $01d7
+    jmp .loword(swapLeader)
+.assert * = $03e419, error, "team switching size changed"
 .endscope
 battleInterruption = Interruption::dispatch
 firstInvasionPortrait = Interruption::firstPortrait

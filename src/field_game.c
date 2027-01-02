@@ -709,8 +709,7 @@ static bool advance_chapter(FieldGame *game) {
 bool start_goku_recovery(FieldGame *game) {
   FieldBattle *battle = &game->battle;
   Encounter *fight = &battle->encounter;
-  memcpy(battle->party.heroes, fight->heroes, sizeof fight->heroes);
-  if(!recover_goku(&battle->party, battle_rules(&battle->rules))) return false;
+  if(!recover_goku(&battle->party, fight)) return false;
   battle->waitingFrieza = fight->enemies.slots[0];
   battle->party.hand = fight->hand;
   refill_hand(&battle->party.hand, &battle->rules.deck, &battle->rng, game->tick);

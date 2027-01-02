@@ -1986,7 +1986,7 @@ bool begin_reinforced_encounter(Encounter *battle, BattleRules rules, const Fiel
   if(!battle || battle->phase != NO_BATTLE || !story || !story->awaitingBattle ||
      !party || !previous || !rng || !rules.catalog || !rules.catalog->types) return false;
   EnemyParty enemies = {.count=1};
-  enemies.slots[0] = (Enemy){.present=true,.type=56};
+  enemies.slots[0] = (Enemy){.present=true,.type=F_FRIEZA4};
   for(unsigned i = 1; i < ENEMY_SLOTS; i++) enemies.slots[i].type = party->enemyTypes[i];
   RandomStreams rolls = *rng;
   if(!initialize_enemies(&enemies, rules.catalog, &rolls)) return false;
@@ -1996,6 +1996,8 @@ bool begin_reinforced_encounter(Encounter *battle, BattleRules rules, const Fiel
      !position_enemies(&enemies, rules.catalog) ||
      !begin_encounter(battle, rules, story->group, party->heroes, &enemies, &party->hand))
     return false;
+  /* $03:C7D1 counts the reunion deal before opening commands. */
+  battle->roundCounter = 1;
   battle->storyEscape = story->escape;
   *rng = rolls;
   return true;

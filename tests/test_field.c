@@ -1878,7 +1878,7 @@ static void check_form_change(FieldGame *game, BossChange kind) {
   dbz_sha256(hashes,64*form_duration(kind),digest);
   if(final) {
     CHECK(!strcmp(digest,"ebdcf189152965e6d6e484bba5b237bd952484b75011e3b37303218fbeaac672"));
-    CHECK(game->talk.visible == skipped.talk.visible && game->event.rounds == 1);
+    CHECK(game->talk.visible == skipped.talk.visible && game->battle.encounter.roundCounter == 1);
     CHECK(!game->talk.visible || game->talk.cursor.script == 281);
   } else if(kind == FRIEZA_SECOND_FORM) {
     CHECK(!strcmp(digest,"c7edee5761ac6a6c16bd836fb747df4999e04db92f57d6c8e21b40421c30568c"));
@@ -2218,7 +2218,8 @@ static void bring_goku_back(FieldGame *game) {
   static FieldScreen screen;
   FieldBattle *battle = &game->battle;
   Encounter *fight = &battle->encounter;
-  CHECK(fight->group == 110 && fight->phase == ENTER_COMMANDS && game->event.rounds == 1);
+  CHECK(fight->group == 110 && fight->phase == ENTER_COMMANDS && game->battle.encounter.roundCounter == 1);
+  CHECK(game->event.cursor.battleStage == 3);
   /* Keep both sides alive until the switch. Leave Frieza wounded. */
   for(unsigned i = 0; i < 300 && !game->chapter.active; i++) {
     fight->enemies.slots[0].hp = 1500;
@@ -2228,6 +2229,7 @@ static void bring_goku_back(FieldGame *game) {
     CHECK(step_field_game(game, (FieldControls){.direction=FACE_NONE,.autoFight=choose,.interact=!choose}));
   }
   CHECK(game->chapter.active && game->talk.cursor.script == 135 && fight->phase == NO_BATTLE);
+  CHECK(fight->roundCounter == 3);
   CHECK(battle->waitingFrieza.hp == 1500 && (game->flags[1]&1));
   bool chamber = false;
   for(unsigned i = 0; i < 50 && game->chapter.active; i++) {
@@ -2252,6 +2254,7 @@ static void bring_goku_back(FieldGame *game) {
     bool choose = fight->phase == ENTER_COMMANDS;
     if(choose && !joined) {
       CHECK(reunion && fight->group == 86 && fight->heroes[0].path == PATH_GOKU);
+      CHECK(fight->roundCounter == 1);
       CHECK(fight->enemies.slots[0].hp == 1500 && fight->enemies.slots[0].type == F_FRIEZA4);
       check_super_saiyan(game);
       for(unsigned j = 0; j < battle->party.previousCount; j++) {

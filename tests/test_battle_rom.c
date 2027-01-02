@@ -3193,6 +3193,49 @@ static void compare_member(unsigned p, Hero hero) {
   CHECK(hero.experience == record[15]+256u*record[16]+65536u*record[17]);
 }
 
+/* Run the real interruption, including the reserve list and the copy
+ * of Frieza's record. Recovery training happens later in the chapter. */
+static void test_frieza_interruption(void) {
+  for(unsigned group = 85; group <= 110; group += 25)
+    for(unsigned counter = 1; counter <= 6; counter++)
+      for(unsigned mask = 0; mask < 256; mask++) {
+        memset(ram,0,sizeof ram);
+        StoryCursor story = {.event=63,.battleStage=3};
+        Encounter fight = {.group=group,.roundCounter=counter-1,.rules=battle_rules(&check.assets)};
+        FieldParty party = {0};
+        ram[0x1648] = 128;
+        ram[0x1d8] = story.event;
+        ram[0x1661] = story.battleStage;
+        ram[0xea3] = group;
+        ram[0xc40] = counter;
+        party.saved[PATH_GOKU] = (Hero){.active=true,.level=40,.hp=1,.maxHp=350};
+        put_member(0x2800,party.saved[PATH_GOKU]);
+        for(unsigned i = 0; i < 8; i++) {
+          unsigned path = 8-i;
+          Hero hero = {.active=true,.type=path,.path=path,.level=32,.power=80000+i,
+                       .hp=mask&(1u<<i) ? 42+i : 0,.ki=30+i,.maxHp=300,.maxKi=95};
+          fight.heroes[i] = hero;
+          put_member(0xb00+32*i,hero);
+        }
+        put24(0xe03,1050+mask);
+        put24(0xe0a,1800);
+        run(0x03dd83);
+        bool interrupt = goku_recovery_due(&story,&fight);
+        CHECK(interrupt == !!(ram[0x171]&1));
+        if(!interrupt) continue;
+        CHECK(ram[0x24] == 135 && ram[0x2ae0] == counter && ram[0x1bb] == 1);
+        CHECK(!memcmp(ram+0x2b00,ram+0xe00,32*ENEMY_SLOTS));
+        CHECK(recover_goku(&party,&fight));
+        CHECK(!memcmp(ram+0x2aa0,party.previousOrder,party.previousCount));
+        CHECK(ram[0x2aa0+party.previousCount] == 255);
+        for(unsigned path = 0; path <= 8; path++)
+          compare_member(0x2800+32*path,party.saved[path]);
+        compare_member(0xb00,party.saved[PATH_GOKU]);
+        CHECK(party.heroes[0].level == 47 && party.heroes[0].hp == party.heroes[0].maxHp);
+        for(unsigned i = 1; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i,party.heroes[i]);
+      }
+}
+
 /* Run one command through the ROM's actor dispatcher. The actor
  * stores a relative cursor, even for jumps to absolute addresses. */
 static unsigned actor_command(unsigned action, unsigned actor, unsigned cursor) {
@@ -4068,9 +4111,11 @@ static void test_story_handoffs(void) {
       CHECK(field.player.position.y == ram[0x1a4]+256*ram[0x1a5]);
       CHECK(!memcmp(ram+0x1aa,ram+0x1a2,4) && ram[0x1bc] == view.travelMode);
     } else {
-      Enemy previous = {.hp=540+size,.maxHp=1180};
+      Enemy previous = {.hp=540+size,.maxHp=1180,.ki=1,.maxKi=2};
       put24(0x2b03,previous.hp);
+      put24(0x2b05,previous.ki);
       put24(0x2b0a,previous.maxHp);
+      put24(0x2b0c,previous.maxKi);
       ram[0xe00] = 0xc0;
       seed(0xfff0+size,0xab00+size);
       RandomStreams rng = {first,second};
@@ -4085,6 +4130,8 @@ static void test_story_handoffs(void) {
       Encounter battle = {0};
       CHECK(begin_reinforced_encounter(&battle, rules, &party, &cursor, &previous, &rng));
       Enemy enemy = battle.enemies.slots[0];
+      CHECK(battle.roundCounter == ram[0xc40]);
+      CHECK(enemy.ki == ram[0xe05]+256u*ram[0xe06] && enemy.maxKi == ram[0xe0c]+256u*ram[0xe0d]);
       CHECK(enemy.type == ram[0xe01] && enemy.level == ram[0xe02]);
       CHECK(enemy.hp == ram[0xe03]+256*ram[0xe04] && enemy.maxHp == ram[0xe0a]+256*ram[0xe0b]);
       CHECK(enemy.power == ram[0xe07]+256u*ram[0xe08]+65536u*ram[0xe09]);
@@ -5921,6 +5968,7 @@ int main(int argc, char **argv) {
   test_technique_bonus();
   test_damage();
   test_training_duels();
+  test_frieza_interruption();
   test_goku_return_time();
   test_namek_return();
   test_ginyu_arrival();

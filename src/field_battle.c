@@ -896,9 +896,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
           return resolve_story_battle(&event->cursor, true);
         }
       }
-      /* $03:E190 interrupts the fourth form at counter four. */
-      if(game->event.active && game->event.cursor.event == 63 &&
-         ++game->event.rounds == 4 && battle->group == 110)
+      if(game->event.active && goku_recovery_due(&game->event.cursor, battle))
         return start_goku_recovery(game);
       if(battle->group == 87 && game->event.rounds < 255) game->event.rounds++;
       if(battle->group == 26 && ++game->event.rounds >= game->event.gravity.roundLimit) {
@@ -982,9 +980,6 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     if(game->event.active && game->event.cursor.awaitingBattle) {
       game->event.partyCount = story_party_count(&b->party);
       if(game->event.cursor.event == 63 && battle->group == 85 && outcome == VICTORY) {
-        /* The transformation clears the old round count before the
-         * first deal against the fourth form increments it. */
-        game->event.rounds = 1;
         game->event.cursor.battleStage = 2;
         game->event.cursor.group = 110;
         if(!show_fight_intro(game)) return false;
@@ -996,6 +991,10 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
         /* Keep the prepared introduction behind the transformation.
          * Script 281 depends on Dende being present before the deal. */
         if(!start_field_battle(game,110)) return false;
+        /* The first deal after the transformation already counts.
+         * The prepared dialogue blocks input until the fight resumes. */
+        battle->roundCounter = 1;
+        game->event.cursor.battleStage = 3;
         b->form = (FormScene){.kind=FRIEZA_FINAL_FORM,.page=1};
         return true;
       }

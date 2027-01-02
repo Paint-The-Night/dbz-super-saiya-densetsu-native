@@ -684,13 +684,21 @@ bool prepare_solo_battle(FieldParty *party, BattleRules rules, uint8_t *count) {
   return true;
 }
 
+/* $03:E190 checks the counter for the upcoming deal. The third
+ * form (group 85) is exempt even if its fight lasts four rounds. */
+bool goku_recovery_due(const StoryCursor *story, const Encounter *fight) {
+  return story->event == 63 && story->battleStage == 3 &&
+         fight->group != 85 && fight->roundCounter + 1 == 4;
+}
+
 /* Save the survivors in field order before switching to Goku alone.
  * The reunion reads this order even after intervening field battles. */
-bool recover_goku(FieldParty *party, BattleRules rules) {
+bool recover_goku(FieldParty *party, const Encounter *fight) {
   FieldParty next = *party;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = fight->heroes[i];
   if(!save_party(&next, false) || next.previousCount >= ALLY_SLOTS) return false;
   Hero goku = next.saved[PATH_GOKU];
-  if(!goku.active || goku.path != PATH_GOKU || !train(&goku, rules, 46)) return false;
+  if(!goku.active || goku.path != PATH_GOKU || !train(&goku, fight->rules, 46)) return false;
   heal(&goku);
   next.heroes[0] = goku;
   *party = next;

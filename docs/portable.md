@@ -1999,7 +1999,11 @@ Event 64 switches to group 86. Pass the previously stored ally order
 to `prepare_reinforcements` and the prior opponent to
 `begin_reinforced_encounter`. The leader goes first. The game records
 the returning fighters' base powers, resets the opponent to type 56 and
-carries over both current and maximum HP. Use `apply_appearance` to
+carries over both current and maximum HP. The original saves five enemy
+records at $7E:2B00. The reunion code at $03:C7D1 initializes Frieza
+again and reads only two words from that buffer, at offsets 3 and 10.
+Ki and maximum Ki come from the new opponent. The opening deal counts
+as round one. Use `apply_appearance` to
 restore the player graphics override. The host still controls transition
 timing. The route tests enter both command menus and supply the battle
 results. They do not replay these fights from reset.
@@ -3508,6 +3512,26 @@ and timing only.
 Script 278 resumes field exploration. The test flies both legs, suppresses
 random battles and boosts party power for each wave. The ROM trace
 used forced positions and lowered enemy stats to isolate the sequence.
+
+### Goku’s recovery and return
+
+The first deal after Frieza transforms counts as round one. When the
+next deal would advance the counter to four, event 63 interrupts the
+fight for script 135. The third form is exempt. The encounter counter
+also tracks changes outside the normal deal, such as calling Vegeta.
+
+`recover_goku` saves each fighter from the live battle by growth path
+and records survivors in field order. The player controls Goku alone
+after the chamber scene. The portable player applies his training and
+healing together at the switch. On the flight back, the save file keeps
+Frieza’s wounds and the order of the returning companions.
+
+The battle test runs $03:DD83 for two groups, six counter values and
+256 survivor masks. It checks the interruption and the saved teams
+before training. The field test keeps both sides alive, sets Frieza to
+1,500 HP, saves and reloads outside the chamber and flies to the island.
+It checks the reunion dialogue, the wounded opponent and every
+returning party slot before boosting allied power to finish the fight.
 
 ### Super Saiyan Goku
 
