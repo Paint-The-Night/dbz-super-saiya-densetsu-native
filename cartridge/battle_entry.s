@@ -334,7 +334,7 @@ thirdWait:
 @done:
     rtl
 prepareWave:
-    jsl $03de03
+    jsl firstInvasionPortrait
     ldy #$e0c8
     sty $0d02
     lda #14
@@ -834,7 +834,7 @@ dispatch:
     lda #8
 @select:
     jsr $8000
-    .addr attack, raditz, $dd83
+    .addr attack, raditz, battleInterruption
     ; The cartridge reserves 32 entries although the index stops at 8.
     .repeat 29
     .addr attack
@@ -897,3 +897,363 @@ raditz:
     rtl
 .assert * = $03dd83, error, "round dialogue size changed"
 .endscope
+
+; Story interruptions polled by the message menu. The portable engine
+; folds the portrait transfer steps into invasion_interlude.
+.scope Interruption
+stage = $1661
+scene = $1662
+part = $1663
+skipIntro = $1664
+round = $0c40
+text = $071b
+busy = $0d89
+portrait = $0d75
+tiles = $0d7a
+message = $0089ac
+dispatch:
+    lda $1648
+    bmi @active
+    rtl
+@active:
+    lda $01d8
+    cmp #17
+    beq invasion
+    cmp #58
+    bne :+
+    jmp $e0a1
+:   cmp #63
+    bne :+
+    jmp $e150
+:   cmp #64
+    bne :+
+    jmp $e214
+:   cmp #73
+    bne :+
+    jmp $e21f
+:   rtl
+invasion:
+    lda stage
+    jsr $8000
+    .addr early, early, pause, saibamen, afterSaibamen, nappaWarning
+    .addr nappa, idle, vegeta, idle, solo, leader
+early:
+    rtl
+pause:
+    rtl
+saibamen:
+    lda #1
+    jsl Entry::testFlag
+    bcs @scheduled
+@done:
+    rtl
+@scheduled:
+    lda round
+    cmp #3
+    bcc @done
+    lda #$80
+    sta busy
+    lda scene
+    jsr $8000
+    .addr loadPair, warning, reply, transition, loadArrival
+    .addr announce, join, showLeader, finish
+
+loadPair:
+    lda part
+    bne secondPortrait
+    jsl Story::Cast::prepareFrame
+firstPortrait:
+    lda #$c0
+    sta portrait
+    ldy #$1000
+    sty tiles
+    lda #9
+    sta $0d01
+    ldy #$20c8
+    sty $0d02
+    inc part
+    rtl
+secondPortrait:
+    lda #$c1
+    sta portrait
+    ldy #$1080
+    sty tiles
+    lda #1
+    sta $0d05
+    ldy #$20c8
+    sty $0d06
+    stz part
+    inc scene
+    rtl
+warning:
+    jsl $03b7cb
+    lda #$a1
+    sta $0d00
+    ldy #147
+    jsl message
+    inc scene
+    lda #30
+    sta $0d66
+    lda #6
+    jsl Entry::testFlag
+    bcc @done
+    inc scene
+@done:
+    rtl
+reply:
+    lda text
+    bmi @done
+    jsl Story::Cast::upperFrame
+    stz $0d00
+    lda #$ad
+    sta $0d04
+    ldy #148
+    jsl message
+    inc scene
+@done:
+    rtl
+transition:
+    lda text
+    bmi @done
+    stz $121b
+    lda #3
+    sta $121c
+    lda #2
+    sta $121e
+    lda #$8c
+    sta a:$0024
+    lda #$80
+    sta $01da
+    inc scene
+    stz part
+@done:
+    rtl
+
+loadArrival:
+    lda part
+    bne @second
+    stz $0d04
+    jsl firstPortrait
+    inc part
+    rtl
+@second:
+    lda #$c1
+    sta portrait
+    ldy #$1080
+    sty tiles
+    stz $0d05
+    ldy #$20c8
+    sty $0d06
+    stz part
+    inc scene
+    rtl
+announce:
+    lda part
+    bne @wait
+    jsl Story::Cast::upperFrame
+    lda #$a1
+    sta $0d00
+    ldy #143
+    jsl message
+    inc part
+    lda #30
+    sta $0d66
+    rtl
+@wait:
+    lda text
+    bmi @done
+    inc scene
+    stz part
+@done:
+    rtl
+join:
+    lda part
+    bne @wait
+    jsl Story::Cast::upperFrame
+    stz $0d00
+    lda #$ad
+    sta $0d04
+    ldy #144
+    inc part
+    jsl message
+    rtl
+@wait:
+    lda text
+    bmi @done
+    inc scene
+    stz part
+    ldy #$0900
+    sty $10
+    stz $01e2
+    stz $01d2
+    lda $1648
+    pha
+    jsl $03c8a7
+    pla
+    sta $1648
+@done:
+    rtl
+
+showLeader:
+    lda part
+    bne @text
+    lda #$c0
+    sta portrait
+    ldy #$1000
+    sty tiles
+    lda #15
+    sta $0d01
+    ldy #$e0c8
+    sty $0d02
+    inc part
+    rtl
+@text:
+    jsl Story::Cast::dialogueFrame
+    lda #$a1
+    sta $0d00
+    ldy #149
+    jsl message
+    stz part
+    inc scene
+    rtl
+finish:
+    lda text
+    bmi finished
+resume:
+    stz busy
+    stz scene
+    stz skipIntro
+    inc stage
+    ldx #$0500
+    jsl $01b65d
+    stz $0d67
+    stz $0d7d
+    stz $0d7e
+    lda $0170
+    and #$fd
+    sta $0170
+finished:
+    rtl
+afterSaibamen:
+    rtl
+
+nappaWarning:
+    lda round
+    cmp #3
+    bcs @ready
+    rtl
+@ready:
+    lda #$80
+    sta busy
+    lda scene
+    jsr $8000
+    .addr loadPair, warning, reply, @advance
+@advance:
+    lda text
+    bmi @done
+    stz $121b
+    lda #4
+    sta $121c
+    lda #2
+    sta $121e
+    lda #$8c
+    sta a:$0024
+    lda #$80
+    sta $01da
+    stz part
+    stz scene
+    stz busy
+    lda #6
+    sta stage
+@done:
+    rtl
+nappa:
+    lda round
+    cmp #7
+    bcs @ready
+    rtl
+@ready:
+    lda #$80
+    sta busy
+    lda scene
+    jsr $8000
+    .addr transition, loadArrival, announce, join, showLeader, @finish
+@finish:
+    lda text
+    bmi @done
+    jsl resume
+    lda $0170
+    and #$f7
+    sta $0170
+@done:
+    rtl
+idle:
+    rtl
+
+vegeta:
+    lda round
+    cmp #3
+    bcs @ready
+    rtl
+@ready:
+    lda #$80
+    sta busy
+    lda scene
+    jsr $8000
+    .addr @warning, @wait, transition, loadArrival, announce, join, @end
+@warning:
+    lda part
+    bne @show
+    jsl firstPortrait
+    inc part
+    rtl
+@show:
+    stz part
+    inc scene
+    jsl Story::Cast::upperFrame
+    ldy #147
+    jsl message
+    lda #$a1
+    sta $0d00
+    lda #32
+    sta $0d66
+    rep #$20
+    lda #$ffff
+    sta $7e4800
+    sep #$20
+    rtl
+@wait:
+    lda text
+    bmi @done
+    stz part
+    inc scene
+@done:
+    rtl
+@end:
+    jsl resume
+    lda #$80
+    sta a:$0024
+    sta $01d4
+    lda #$84
+    jsl $0485a1
+    lda $01d3
+    sta $01d5
+    lda #9
+    sta stage
+    lda #1
+    sta $01da
+    lda #$80
+    sta $15fa
+    rtl
+solo:
+    lda #$80
+    sta $01d7
+leader:
+    lda #1
+    sta $01d2
+    sta $01e2
+    rtl
+.assert * = $03e0a1, error, "invasion interlude size changed"
+.endscope
+battleInterruption = Interruption::dispatch
+firstInvasionPortrait = Interruption::firstPortrait

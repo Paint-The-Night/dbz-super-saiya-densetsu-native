@@ -2877,7 +2877,7 @@ active:
     lda $0ea1
     bpl :+
     jsl $01f91f
-:   jsl $03dd83
+:   jsl battleInterruption
     lda $0d89
     bmi @text
     jsl $01881f

@@ -698,6 +698,51 @@ static void test_field_appearance(void) {
   }
 }
 
+static void test_invasion_interludes(void) {
+  const unsigned stages[] = {3,5,6,8};
+  const unsigned rounds[] = {0,2,3,4,6,7,8};
+  for(unsigned i = 0; i < sizeof stages / sizeof *stages; i++)
+    for(unsigned j = 0; j < sizeof rounds / sizeof *rounds; j++)
+      for(unsigned bits = 0; bits < 8; bits++) {
+        source = stages[i]*1000+rounds[j]*10+bits;
+        memset(ram, 0, sizeof ram);
+        StoryCursor story = {.event=17,.battleStage=stages[i]};
+        uint8_t flags[32] = {(bits&1 ? 2 : 0)|(bits&2 ? 8 : 0)|(bits&4 ? 64 : 0)};
+        ram[0x1648] = 128;
+        ram[0x1d8] = 17;
+        ram[0x1661] = stages[i];
+        ram[0xc40] = rounds[j];
+        ram[0x170] = flags[0];
+        ram[0x2800] = 192;
+        unsigned joined = 0;
+        for(unsigned line = 0; line < 7; line++) {
+          InvasionCue cue = invasion_interlude(&story,rounds[j],flags);
+          joined += cue.join;
+          ram[0x71b] = 0;
+          /* Collapse portrait loads and acknowledge the transition
+           * between the warning and Goku's appearance. */
+          for(unsigned tick = 0; tick < 12; tick++) {
+            run(0x03dd83);
+            if(ram[0x71b] || ram[0x1661] != stages[i] || !ram[0xd89]) break;
+          }
+          unsigned script = ram[0x71b] ? ram[0x72c]+256u*ram[0x72d] : NO_DIALOGUE;
+          CHECK(script == cue.script);
+          if(script != NO_DIALOGUE) {
+            StoryCommand portrait = invasion_portrait(script);
+            const uint8_t *record = ram+0xd00+4*portrait.target;
+            CHECK(record[0] == (0xa1 | (portrait.detail<<1)));
+            CHECK(record[1] == portrait.value);
+            CHECK(record[2] == portrait.position.y && record[3] == portrait.position.x);
+          }
+          CHECK(ram[0x1bb] == joined);
+          CHECK(story.battleStage == ram[0x1661] && flags[0] == ram[0x170]);
+          CHECK(cue.endBattle == (ram[0x15fa] == 128));
+          if(cue.script == NO_DIALOGUE) break;
+          CHECK(line < 6);
+        }
+      }
+}
+
 static void test_raditz_round_dialogue(void) {
   const uint8_t rounds[] = {0,1,2,127,255};
   for(unsigned held = 0; held < 2; held++)
@@ -5244,6 +5289,7 @@ int main(int argc, char **argv) {
   test_support_cards();
   test_dialogue_actions();
   test_field_appearance();
+  test_invasion_interludes();
   test_raditz_round_dialogue();
   test_battle_intros();
   test_field_drawing();

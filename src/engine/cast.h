@@ -27,6 +27,8 @@ bool decode_actor(Actor *actor, const ActorAssets *assets, const uint8_t record[
                   uint8_t pose);
 bool load_opening_pair(Actor pair[2], const ActorAssets *assets);
 bool replace_screen_leader(StoryCast *cast, const ActorAssets *assets, StoryCommand cue);
+/* Portrait, screen position and tile row for a mid-battle conversation. */
+StoryCommand invasion_portrait(unsigned script);
 bool show_screen_actor(StoryCast *cast, const ActorAssets *assets, StoryCommand cue);
 bool draw_story_cast(ActorFrame *frame, const ActorAssets *assets, const StoryCast *cast,
                      WorldPoint camera, unsigned tick, bool sharePalette);

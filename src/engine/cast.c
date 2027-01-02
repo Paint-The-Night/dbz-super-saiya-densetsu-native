@@ -158,6 +158,24 @@ bool replace_screen_leader(StoryCast *cast, const ActorAssets *assets, StoryComm
   return true;
 }
 
+StoryCommand invasion_portrait(unsigned script) {
+  StoryCommand cue = {.op=STORY_SHOW_SCREEN_ACTOR,.position={32,200}};
+  switch(script) {
+    case 147: case 143: cue.value = 9; break;
+    case 148: case 144:
+      cue.value = script == 148 ? 1 : 0;
+      cue.target = 1;
+      cue.detail = 6;
+      break;
+    case 149:
+      cue.value = 15;
+      cue.position.x = 224;
+      break;
+    default: cue.op = STORY_UNKNOWN;
+  }
+  return cue;
+}
+
 bool show_screen_actor(StoryCast *cast, const ActorAssets *assets, StoryCommand cue) {
   if(!cast || !assets || cue.op != STORY_SHOW_SCREEN_ACTOR || cue.value >= ACTOR_PALETTES ||
      cue.target >= POSE_COUNT || cue.detail >= ACTOR_SLOTS ||

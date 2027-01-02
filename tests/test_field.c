@@ -3067,6 +3067,57 @@ static void return_to_ship(FieldGame *game, bool yamcha) {
   CHECK(game->building == 159 && game->objects.map == 62);
 }
 
+/* Branch at the last turn of a long fight. Check the interruption
+ * independently of the combat rolls needed to survive that long. */
+static void check_midbattle_arrival(const FieldGame *start, unsigned stage) {
+  static FieldGame trial;
+  static FieldScreen screen;
+  trial = *start;
+  Encounter *fight = &trial.battle.encounter;
+  unsigned count = trial.event.partyCount;
+  unsigned cards = trial.inventory.count;
+  CHECK(count < ALLY_SLOTS && !fight->heroes[count].active);
+  fight->heroes[0].hp = 17;
+  fight->heroes[0].ki = 4;
+  unsigned first = stage == 6 ? 7 : 3;
+  fight->roundCounter = first-1;
+  fight->phase = NEED_CARDS;
+  unsigned scripts[5] = {0}, last = 0, lines = 0;
+  for(unsigned tick = 0; tick < 80 && fight->phase == NEED_CARDS; tick++) {
+    CHECK(step_field_game(&trial,(FieldControls){.direction=FACE_NONE,.interact=true}));
+    if(trial.talk.visible) {
+      CHECK(render_field_game(&trial,screen));
+      if(last != trial.talk.cursor.script) {
+        CHECK(lines < 5);
+        scripts[lines++] = last = trial.talk.cursor.script;
+      }
+    }
+  }
+  CHECK(trial.event.cursor.battleStage == stage+1 && !trial.talk.visible);
+  unsigned n = 0;
+  if(stage != 6) {
+    CHECK(scripts[n++] == 147);
+    if(stage != 8 && !(start->flags[0]&64)) CHECK(scripts[n++] == 148);
+  }
+  if(stage == 5) {
+    CHECK(lines == n && trial.event.partyCount == count && fight->phase == ENTER_COMMANDS);
+    check_midbattle_arrival(&trial,6);
+    return;
+  }
+  CHECK(scripts[n++] == 143 && scripts[n++] == 144);
+  CHECK(trial.event.partyCount == count+1);
+  CHECK(fight->heroes[0].hp == 17 && fight->heroes[0].ki == 4);
+  CHECK(fight->heroes[count].active && fight->heroes[count].path == PATH_GOKU);
+  if(stage == 8) {
+    CHECK(fight->phase == NO_BATTLE && !trial.event.cursor.awaitingBattle);
+    CHECK(trial.inventory.count == cards && trial.event.cursor.next == trial.event.cursor.victory);
+  } else {
+    CHECK(scripts[n++] == 149 && fight->phase == ENTER_COMMANDS);
+    CHECK(fight->menu.heroes[count].available && fight->roundCounter == first);
+  }
+  CHECK(lines == n);
+}
+
 static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
   static FieldGame backup;
   static FieldScreen screen;
@@ -3106,6 +3157,7 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
           ambush = true;
         } else {
           CHECK(missing == ambush);
+          if(stage == 3 || stage == 5 || stage == 8) check_midbattle_arrival(game,stage);
           if(stage == 4) {
             /* Keep Gohan alive against Nappa using only input timing.
              * The arrival wave and the ambush change the random stream. */

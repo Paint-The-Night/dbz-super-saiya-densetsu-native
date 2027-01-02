@@ -2152,8 +2152,8 @@ script, progression, window request, animation and first name insert.
 Event 54 looks for a living hero on path 7. Event 63 checks occupied
 slots for path 11 even when the hero has fallen. The event 17 route
 runs 128 initial flag combinations with victories supplied at the battle
-boundary. It reaches stages 1, 2, 3, 4, 5, 8 and 10. It does not simulate
-the timed interludes or changes to flags during combat.
+boundary. It reaches stages 1, 2, 3, 4, 5, 8 and 10. Separate tests cover
+the timed interludes and changes to flags during combat.
 
 ### Gravity training
 
@@ -2850,9 +2850,19 @@ Script 345 introduces the main battle in that case.
 | --- | --- |
 | 0–15 | On the field before recruitment |
 | 16–17 | After the lone Saibaman |
-| 18–24 | After the five Saibamen |
-| 25–45 | After Nappa |
-| 46–255 | For the solo battle after the team faces Vegeta |
+| 18–19 | At counter 3 against the five Saibamen or after an earlier win |
+| 20–24 | After the five Saibamen |
+| 25–35 | Warning at counter 3 against Nappa, arrival at 7 or after an earlier win |
+| 36–45 | After Nappa |
+| 46–255 | At counter 3 against Vegeta or after an earlier win |
+
+The graphics test checks 224 combinations of stage, counter and flags
+against $03:DD83, including the variant that skips Piccolo’s reply.
+Field tests advance the counter in ongoing fights to check that Goku
+joins before the next card selection and allies retain their HP and Ki.
+When he interrupts the team fight with Vegeta, the solo battle starts
+without awarding a victory. The renderer combines portrait loading and
+dialogue into one step per conversation.
 
 The field tests set each arrival flag in turn. Two runs use Auto through
 Vegeta and reach Namek. Separate runs exercise defeat and restart.

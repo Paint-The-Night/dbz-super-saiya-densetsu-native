@@ -117,6 +117,14 @@ bool select_battle_intro(BattleIntro *out, StoryCursor *story, const Hero heroes
 unsigned raditz_round_dialogue(const Encounter *battle);
 
 typedef struct {
+  unsigned script;
+  bool join, endBattle;
+} InvasionCue;
+
+/* Poll between rounds, then again after each conversation closes. */
+InvasionCue invasion_interlude(StoryCursor *story, unsigned round, uint8_t flags[32]);
+
+typedef struct {
   WorldPoint sprite;
   uint8_t pose, building;
   bool ascending;

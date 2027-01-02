@@ -3,6 +3,7 @@
 #include "engine/growth.h"
 #include "engine/training_motion.h"
 #include "engine/ending.h"
+#include <string.h>
 
 bool enter_battle_region(FieldGame *game) {
   /* $02:D428 tests suppression before changing the roster. The first
@@ -866,6 +867,35 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     }
     if(battle->phase == NEED_CARDS) {
       b->resolved = b->canUndo = false;
+      if(game->event.active && game->event.cursor.event == 17) {
+        FieldEvent *event = &game->event;
+        InvasionCue cue = invasion_interlude(&event->cursor, battle->roundCounter+1u, game->flags);
+        if(cue.join) {
+          /* Preserve live HP and Ki. Goku must be in the roster before
+           * the next deal creates the list of selectable fighters. */
+          memcpy(b->party.heroes, battle->heroes, sizeof battle->heroes);
+          if(!apply_story_battle_state(&b->story, &b->party,
+               (StoryCommand){.op=STORY_RETURN_LEADER}, &event->partyCount, NULL)) return false;
+          memcpy(battle->heroes, b->party.heroes, sizeof battle->heroes);
+          battle->basePower = b->story.basePowers[PATH_GOKU];
+          battle->startingAllies++;
+          game->look.playerArt = game->look.playerKind = PATH_GOKU;
+        }
+        event->cast.visible[0] = false;
+        if(cue.script != NO_DIALOGUE) {
+          StoryCommand portrait = invasion_portrait(cue.script);
+          return show_screen_actor(&event->cast, &game->actors, portrait) &&
+                 load_screen_tiles(event->intro.sprites.tiles, portrait, 0) &&
+                 show_battle_dialogue(game, cue.script);
+        }
+        if(cue.endBattle) {
+          /* Vegeta is still alive. The story resumes without victory rewards. */
+          b->party.hand = battle->hand;
+          refill_hand(&b->party.hand, &b->rules.deck, &b->rng, game->tick);
+          battle->phase = NO_BATTLE;
+          return resolve_story_battle(&event->cursor, true);
+        }
+      }
       /* $03:E190 interrupts the fourth form at counter four. */
       if(game->event.active && game->event.cursor.event == 63 &&
          ++game->event.rounds == 4 && battle->group == 110)

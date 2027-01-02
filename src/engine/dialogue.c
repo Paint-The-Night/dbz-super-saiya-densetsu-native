@@ -289,6 +289,56 @@ unsigned raditz_round_dialogue(const Encounter *battle) {
   return NO_DIALOGUE;
 }
 
+/* $03:DD83. Goku can catch up during the Saibamen, Nappa or Vegeta
+ * fight. Nappa has separate warning and arrival sequences. The field
+ * renderer advances by conversation, combining the portrait load steps. */
+InvasionCue invasion_interlude(StoryCursor *story, unsigned round, uint8_t flags[32]) {
+  enum { SAIBAMEN = 3, NAPPA_WARNING = 5, NAPPA_ARRIVAL = 6, VEGETA = 8 };
+  static const uint16_t saibamen[] = {147,148,143,144,149};
+  static const uint16_t warning[] = {147,148};
+  static const uint16_t arrival[] = {143,144,149};
+  static const uint16_t vegeta[] = {147,143,144};
+  const InvasionCue resume = {.script=NO_DIALOGUE};
+  if(story->event != 17 || round < 3) return resume;
+  const uint16_t *scripts;
+  unsigned count;
+  switch(story->battleStage) {
+    case SAIBAMEN:
+      if(!(flags[0]&2)) return resume;
+      scripts = saibamen;
+      count = 5;
+      break;
+    case NAPPA_WARNING:
+      scripts = warning;
+      count = 2;
+      break;
+    case NAPPA_ARRIVAL:
+      if(round < 7) return resume;
+      scripts = arrival;
+      count = 3;
+      break;
+    case VEGETA:
+      scripts = vegeta;
+      count = 3;
+      break;
+    default: return resume;
+  }
+  while(story->interlude < count) {
+    unsigned script = scripts[story->interlude++];
+    if(script == 148 && (flags[0]&64)) continue; /* Piccolo is absent. */
+    return (InvasionCue){.script=script,.join=script == 149};
+  }
+  bool solo = story->battleStage == VEGETA;
+  if(story->battleStage != NAPPA_WARNING) {
+    flags[0] &= ~2u;
+    if(story->battleStage == NAPPA_ARRIVAL) flags[0] &= ~8u;
+    story->skipIntro = false;
+  }
+  story->interlude = story->interludePart = 0;
+  story->battleStage++;
+  return (InvasionCue){.script=NO_DIALOGUE,.join=solo,.endBattle=solo};
+}
+
 static bool has_intro_hero(const Hero *heroes, unsigned path, bool living) {
   for(unsigned i = 0; i < ALLY_SLOTS; i++)
     if(heroes[i].active && heroes[i].path == path && (!living || hero_available(&heroes[i]))) return true;

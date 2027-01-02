@@ -358,6 +358,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:DA69–DAA3 | 01DA69–01DAA3 | 59 | battle_entry.s, training messages and Piccolo’s duel counter |
 | $03:DAA4–DCB1 | 01DAA4–01DCB1 | 526 | battle_entry.s, select battle introductions and message progression for 80 events |
 | $03:DCB2–DD82 | 01DCB2–01DD82 | 209 | battle_entry.s, manual round dispatch and Raditz conversations |
+| $03:DD83–E0A0 | 01DD83–01E0A0 | 798 | battle_entry.s, battle message dispatch and Goku’s timed arrival during the invasion |
 | $03:E419–E460 | 01E419–01E460 | 72 | save.s, store the party by character path |
 | $03:E461–E48F | 01E461–01E48F | 47 | arrival.s, load a saved party member |
 | $03:E490–E4BE | 01E490–01E4BE | 47 | arrival.s, copy a saved hero to the sparring opponent slot |

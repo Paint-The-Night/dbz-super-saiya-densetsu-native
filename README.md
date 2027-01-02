@@ -331,7 +331,11 @@ four recruits, they face Nappa separately before control returns to
 your team. Fight one Saibaman, then five, then Nappa. Keep Gohan
 alive throughout the invasion. Once Goku joins, losing him also ends
 the game. With especially long training, your team faces Vegeta too.
-Goku fights Vegeta alone
+Depending on training time, Goku can catch up during the five-Saibamen
+fight or the battle with Nappa. Confirm the dialogue to continue with
+your current HP and Ki. If your team is still fighting Vegeta when Goku
+arrives, he takes over for the solo battle.
+
 Confirm the story pages to reach Namek. Your surviving
 companions land at (384, 880). After the pods fly past, you receive
 the Dragon Radar if you need one.
@@ -962,8 +966,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**972,491 bytes come from source**, including 46,136 bytes of bank fill.
-The build copies 76,085 bytes from
+**973,289 bytes come from source**, including 46,136 bytes of bank fill.
+The build copies 75,287 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
