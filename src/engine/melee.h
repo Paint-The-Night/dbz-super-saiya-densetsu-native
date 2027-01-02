@@ -327,4 +327,5 @@ enum { GRAVITY_HIGH_FRAMES = 286, GRAVITY_JUMP_FRAMES = 296, GRAVITY_PRESS_FRAME
 unsigned gravity_strike_frames(const MeleeScene *scene);
 bool draw_gravity_strike(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
                          const TextFont *font, const MeleeScene *s, unsigned tick);
+bool draw_sparring(uint8_t screen[][256][3], unsigned pass, unsigned age);
 #endif

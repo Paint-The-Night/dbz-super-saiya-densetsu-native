@@ -803,8 +803,8 @@ bool place_battle_fighter(FighterStart *out, const MeleeScene *scene, bool enemy
   return true;
 }
 
-static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
-                           bool flip, bool tumble, bool reverse, unsigned columns, PoseLight light) {
+static bool paint_pose_tiles(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
+                           bool flip, bool tumble, bool reverse, unsigned columns, PoseLight light, bool clipTop) {
   if(fighter >= REV1_ENEMIES) return false;
   FighterSprite sprite = battle_sprite(fighter,0,slot);
   const uint16_t *colors = fighter_colors[sprite.colors];
@@ -829,7 +829,7 @@ static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned 
     int y = top+(tumble ? -offset.y : offset.y);
     /* On entry the game drops whole tiles until the pose origin is visible. */
     /* The upward dodge drops the top row as its origin reaches zero. */
-    if((top+(tumble ? 8 : 0) < 0 || (!top && slot == 11)) && y <= 0) continue;
+    if((clipTop || top+(tumble ? 8 : 0) < 0 || (!top && slot == 11)) && y <= 0) continue;
     for(int v = 0; v < 8; v++)
       for(int u = 0; u < 8; u++) {
         unsigned ink = (*tile)[invert ? 7-v : v][reflect ? 7-u : u];
@@ -841,6 +841,11 @@ static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned 
       }
   }
   return true;
+}
+
+static bool paint_pose_lit(uint8_t screen[][256][3], unsigned fighter, unsigned slot, int left, int top,
+                           bool flip, bool tumble, bool reverse, unsigned columns, PoseLight light) {
+  return paint_pose_tiles(screen,fighter,slot,left,top,flip,tumble,reverse,columns,light,false);
 }
 
 /* The sheet's accent selects one of four cycling palettes. */
@@ -1052,6 +1057,109 @@ static void flash(uint8_t screen[][256][3], unsigned centerX, unsigned centerY, 
       unsigned row = centerY+y-size/2;
       if(ink == '*' && column < 256 && row < 240) color_pixel(screen[row][column],0x7fff);
     }
+}
+
+/* Kami's lookout. The two pose uploads can finish on different frames.
+ * Times are relative to the first attack of each pass. A tile transfer
+ * that spans a second blank also holds the flight for one tick. */
+typedef struct {
+  uint8_t attacker, defender, sequence;
+  uint8_t attack[14], guard[14], holds[19];
+} SparringPass;
+
+static const SparringPass sparring[] = {
+  {F_TIEN,F_YAMCHA,0,
+   {0,9,22,31,40,49,64,73,88}, {0,4,17,26,35,44,59,68,83},
+   {3,8,16,21,25,30,34,39,43,48,58,63,67,72,82,87}},
+  {F_CHIAOTZU,F_KRILLIN,2,
+   {0,8,19,27,39,47,55,68,77,91,101,114,124,138},
+   {0,7,18,26,38,46,54,67,76,90,100,113,123,137},
+   {6,25,37,45,53,89,99,122}},
+  {F_YAMCHA,F_TIEN,1,
+   {0,9,21,30,42,51,60,69,81,90}, {0,7,19,28,40,49,58,67,79,88},
+   {6,8,18,20,27,29,39,41,48,50,57,59,66,68,78,80,87,89}},
+  {F_CHIAOTZU,F_KRILLIN,4,
+   {0,10,17,28,36,47,55,66,74,82,90,101,109},
+   {0,9,16,26,35,46,54,65,73,81,89,100,108},
+   {27,34,45,53,64,72,80,88,99,107}},
+};
+
+typedef struct { int x, y; } FlightPoint;
+
+static FlightPoint sparring_position(unsigned pass, int tick, bool guard) {
+  const SparringPass *flight = sparring+pass;
+  int moves = tick;
+  for(const uint8_t *hold = flight->holds; *hold && *hold <= tick; hold++) moves--;
+  int x, y;
+  switch(pass) {
+    case 0:
+      if(tick < 0) {
+        moves += (tick < -1)+(tick < -5)+(tick < -6);
+      }
+      x = (guard ? 28 : -16)+3*moves;
+      y = (guard ? 178 : 184)-(3*moves+(moves >= 0))/2;
+      break;
+    case 1:
+      if(moves > (guard ? 117 : 118)) moves = guard ? 117 : 118;
+      x = (guard ? 337 : 308)-3*moves;
+      y = 96;
+      break;
+    case 2:
+      x = guard ? 144 : 112;
+      y = (guard ? -29 : -32)+3*moves;
+      break;
+    default:
+      x = (guard ? -29 : -56)+3*moves;
+      y = (3*(moves+guard))/2;
+      break;
+  }
+  return (FlightPoint){x,y};
+}
+
+static bool sparring_pose(uint8_t screen[][256][3], unsigned pass, int tick, bool guard) {
+  const SparringPass *flight = sparring+pass;
+  const Combination *combo = combinations+flight->sequence;
+  const uint8_t *start = guard ? flight->guard : flight->attack;
+  unsigned step = 0;
+  while(step+1 < combo->count && tick >= start[step+1]) step++;
+  unsigned slot = guard ? combo->steps[step].guard : combo->steps[step].attack;
+  unsigned fighter = guard ? flight->defender : flight->attacker;
+  if(tick < 0 && (!guard || tick < -10)) return true;
+  FlightPoint at = sparring_position(pass,tick,guard);
+  PoseOffset adjust = battle_pose_offset(fighter_sprites[fighter].sheet,slot,guard);
+  return paint_pose_tiles(screen,fighter,slot,at.x+adjust.x-(guard ? 8 : 0),at.y+1+adjust.y,
+                          guard,false,false,15,NORMAL_POSE,pass == 3);
+}
+
+bool draw_sparring(uint8_t screen[][256][3], unsigned pass, unsigned age) {
+  static const unsigned lead[] = {30,4,5,4};
+  if(pass >= COUNT(sparring)) return false;
+  int tick = (int)age-(int)lead[pass];
+  if(pass && tick < 0) return pass != 2 || tick >= -2 || sparring_pose(screen,1,145,true);
+  if(!sparring_pose(screen,pass,tick,true) || !sparring_pose(screen,pass,tick,false)) return false;
+  /* A spark stays where the blow landed. The first rising kick
+   * connects during the lead-in, before the attack pose is visible. */
+  const SparringPass *flight = sparring+pass;
+  const Combination *combo = combinations+flight->sequence;
+  for(unsigned i = combo->count; i-- > 0;) {
+    unsigned point = combo->steps[i].contact;
+    int start = !pass && !i ? -6 : flight->guard[i];
+    if(!point || tick < start) continue;
+    FlightPoint at = sparring_position(pass,start,true);
+    EnemyPosition hit;
+    unsigned sheet = fighter_sprites[flight->defender].sheet;
+    if(!melee_contact(&hit,sheet,point,false,at.x,at.y+1)) break;
+    unsigned elapsed = tick-start;
+    unsigned first = start < 0 || pass == 2 || (pass == 3 && point == 7) ? 2 : 1;
+    unsigned second = first+(pass ? 4 : 5);
+    bool shortFlash = combo->steps[i].delay == 9;
+    unsigned end = second+(shortFlash ? 3 : pass == 2 ? 5 : 4);
+    if(elapsed < end)
+      flash(screen,hit.x,hit.y,(elapsed >= first && elapsed < first+2) ||
+                              (elapsed >= second && elapsed < second+(shortFlash ? 2 : 3)));
+    break;
+  }
+  return true;
 }
 
 static void contact_flash(uint8_t screen[][256][3], unsigned target, bool reverse,

@@ -260,4 +260,6 @@ bool victory_panel(uint8_t screen[][256][3], const TextFont *font, VictoryPage p
 void draw_training_lawn(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles);
 bool gravity_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
                    unsigned line, unsigned age, bool hero, bool planet);
+bool draw_lookout(uint8_t screen[][256][3], const ChaseTiles *coast, const TextFont *font,
+                  unsigned pass, unsigned age, unsigned wait, bool cleared);
 #endif

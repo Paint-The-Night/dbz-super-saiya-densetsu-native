@@ -288,7 +288,10 @@ before the attack. Gohan charges in once. Wait
 until Goku has grabbed Raditz before spending a technique card on
 Piccolo's second technique, Special Beam Cannon. If Goku falls while
 Raditz is still alive, you lose. After winning, confirm each page to follow Piccolo
-and Gohan, Vegeta and Nappa, and Kami and Mr. Popo. Control passes to
+and Gohan, Vegeta and Nappa, and Kami and Mr. Popo. During the
+lookout scene, Tien, Yamcha, Chiaotzu and Krillin spar overhead.
+Press Z after each line appears. The fighters finish their pass
+before the next line begins. Control passes to
 level-five Gohan in the training cave. Walk up and press Z to spar with
 Piccolo. You need at least 14 HP to challenge him. If you lose,
 walk south until you reach the green spring. Face it and press Z

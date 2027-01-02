@@ -570,6 +570,8 @@ static bool advance_chapter(FieldGame *game) {
   unsigned line = game->chapter.line++;
   if(scene == 12) return return_to_namek(game);
   if(scene == 4 && line < 4) {
+    if(!line && !load_chase_tiles(&game->pursuit.tiles)) return false;
+    game->chapter.playback = (ChapterPlayback){0};
     unsigned id = 158+line;
     *talk = (ConversationView){.cursor={.bank=1,.ended=true}};
     DialogueCue cue = {.kind=DIALOGUE_TEXT,.value=id,.text=message_text(1,id)};
@@ -1548,8 +1550,7 @@ static bool step_field_event(FieldGame *game) {
       game->chapter.active = true;
       game->chapter.line = 0;
       game->chapter.narrating = false;
-      return load_portrait(&game->chapter.kami, PORTRAIT_ELDER) &&
-             load_portrait(&game->chapter.popo, PORTRAIT_POPO) && advance_chapter(game);
+      return advance_chapter(game);
     case STORY_TRAVEL_MODE:
       if(event->cursor.event == 75 || event->cursor.event == 79)
         return apply_story_view(&game->training,cue);
@@ -4458,6 +4459,23 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       advance_wait(&game->battle.rng);
       return show_page(game);
     }
+    return true;
+  }
+  if(game->chapter.active && !game->chapter.narrating && !game->talk.cursor.script &&
+     game->chapter.line && game->chapter.line <= 4 && game->chapter.index == 3) {
+    /* Reading and flight run concurrently. Clearing a line leaves the
+     * portraits up until both fighters have completed their pass. */
+    static const unsigned ready[] = {77,60,43,33};
+    static const unsigned duration[] = {154,149,109,LOOKOUT_FADE};
+    unsigned pass = game->chapter.line-1;
+    ChapterPlayback *play = &game->chapter.playback;
+    advance_wait(&game->battle.rng);
+    if(play->pageAge < duration[pass]-1 || !game->talk.visible) play->pageAge++;
+    else play->motion++;
+    if(play->clearEarly) game->talk.visible = false;
+    else if(controls.interact && play->pageAge >= ready[pass]) play->clearEarly = true;
+    if(play->pageAge >= (pass == 3 ? LOOKOUT_EXIT : duration[pass]))
+      return advance_chapter(game);
     return true;
   }
   if(game->chapter.active && timed_chapter(game->talk.cursor.script) &&

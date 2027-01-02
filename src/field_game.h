@@ -256,6 +256,7 @@ enum {
   SHIP_MAP_LOAD = 53, SHIP_EXTERIOR_WINDOW = 34, SHIP_EXTERIOR_TEXT = 44, SHIP_NEW_SPEAKER = 12,
   SHIP_FADE = 109, SHIP_EXIT = 156,
   FORCE_CLOCK = 182, FORCE_OPENING = 10, FORCE_EXIT = 120,
+  LOOKOUT_FADE = 134, LOOKOUT_BLACK = LOOKOUT_FADE+14, LOOKOUT_EXIT = 176,
   PLANET_FIELD = 286
 };
 
@@ -395,7 +396,6 @@ typedef struct {
     uint8_t encounterOffset;
     ChapterPlayback playback;
     unsigned index, line, directScene;
-    Portrait kami, popo;
   } chapter;
   int building;
 } FieldGame;

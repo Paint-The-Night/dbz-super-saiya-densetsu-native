@@ -2506,8 +2506,21 @@ The cartridge reads five tables at $04:D937. The CPU comparison
 checks all 32 entries for script, mode, scene, map and event, including
 values that keep the old destination. The C player uses entries 0
 through 7, 9 and 10. Most scenes display the original Japanese text
-and portraits with static poses sampled at dialogue stops. Transitions
-and the airborne training animation are still missing.
+and portraits with static poses sampled at dialogue stops. Some scene
+transitions are still missing.
+
+Scene 4 plays between narration 115 and the return to Gohan in the
+training cave. Tien and Yamcha rise together, Chiaotzu and Krillin
+cross from the right, then the two pairs descend. The fighters reuse
+battle combinations, pose offsets and contact points. The scene sets
+the flight paths and the timing of pose and dialogue tile transfers.
+A confirmed line clears while the fighters finish their pass.
+
+With a local Rev 1 image, `lookout_scene_equivalence` compares all 588
+frames from the first view of Earth's sky through the blackout before
+narration 116. It checks the four passes, sparks, portraits, text and
+prompts at the reference input cadence of one confirm every 110 frames.
+Other reading speeds have not been checked frame by frame.
 
 In scene 2 the two pods drift together and apart over 64 frames.
 The near stars move one pixel every two frames and the distant stars
@@ -2542,7 +2555,7 @@ position (128, 56), the saved Piccolo's recovery, walking and opening
 the bag. Talk to Piccolo with 14 or more HP to start event 4 through
 script 169. After a loss, script 299 refuses another fight until
 Gohan recovers. Searching the spring opens script 95. It restores HP
-and Ki immediately on confirmation. The original flash is missing.
+and Ki on confirmation and plays the 96-frame healing flash.
 
 Both routes run the rematch loop through victory, including the Piccolo
 card and scripts 170 and 171. Narration 5 opens script 117 and scene

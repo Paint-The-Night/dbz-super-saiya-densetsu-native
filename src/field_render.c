@@ -1467,14 +1467,12 @@ static bool paint_ship_dialogue(const FieldGame *game, FieldScreen screen, World
 static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   unsigned script = game->talk.cursor.script;
   memset(screen, 0, sizeof(FieldScreen));
-  /* Keep the previous image for the update between consecutive lines. */
   if(!game->chapter.narrating && !script) {
-    BattleImage sky;
-    if(!load_battle_sky(&sky)) return false;
-    draw_portrait(&sky, &game->chapter.kami, 16, 168);
-    draw_portrait(&sky, &game->chapter.popo, 208, 168);
-    paint_panel(screen, &sky, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
-    paint_page(game, screen, &game->talk);
+    unsigned age = game->chapter.playback.pageAge, pass = game->chapter.line-1;
+    if(pass == 3 && age >= LOOKOUT_BLACK) return true;
+    if(!draw_lookout(screen,&game->pursuit.tiles,&game->font,pass,age,
+                     game->chapter.playback.motion,!game->talk.visible)) return false;
+    if(pass == 3 && age >= LOOKOUT_FADE) dim_screen(screen,LOOKOUT_BLACK-age);
     return true;
   }
   ActorFrame frame = {0};

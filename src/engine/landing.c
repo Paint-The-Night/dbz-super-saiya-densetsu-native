@@ -1,5 +1,6 @@
 #include <string.h>
 #include "landing.h"
+#include "melee.h"
 #include "battle_screen.h"
 #include "portraits.h"
 #include "graphics.h"
@@ -1436,6 +1437,50 @@ static bool draw_result(uint8_t screen[][256][3], const TextFont *font, const Te
     }
   }
   return !portrait || panel_portrait(screen,fighter,allyTarget);
+}
+
+/* Pose transfers share the text tilemap upload. Each run starts with
+ * the printer tick that reached VRAM and continues one tick per frame. */
+static const struct { uint8_t age, tick, length; } lookoutText[4][10] = {
+  {{40,0,6},{48,7,3},{53,11,2},{57,13,1},{58,15,2},{62,18,2},{66,21,3},{71,25,2},{75,28,2}},
+  {{13,0,9},{24,11,4},{32,18,9},{44,29,5},{52,36,5},{60,42,1}},
+  {{15,0,8},{27,10,1},{29,12,3},{36,17,8}},
+  {{12,0,1},{15,3,3},{19,7,1},{22,10,8},{33,20,1}}
+};
+
+bool draw_lookout(uint8_t screen[][256][3], const ChaseTiles *coast, const TextFont *font,
+                  unsigned pass, unsigned age, unsigned wait, bool cleared) {
+  if(pass >= 4) return false;
+  BattleCamera camera = battle_camera(landingIndex[EARTH_PLAIN_STAGE],true);
+  bool panel = pass || age >= 4, faces = pass || age >= 13;
+  paint_camera(screen,coast,&stages[EARTH_PLAIN_STAGE],coast->shore,camera);
+  if(!panel)
+    for(unsigned y = 168; y < 240; y++)
+      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],earthPlainColors[0]);
+  if(!draw_sparring(screen,pass,age)) return false;
+  if(!panel) return true;
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  static const uint8_t blink[][8] = {
+    {83,92,104,111,121,129,137}, {61,69,77,85,96}, {57}, {36,45,54}
+  };
+  if(!cleared && age >= lookoutText[pass][0].age) {
+    unsigned tick = 0;
+    for(unsigned i = 0; i < 10; i++) {
+      unsigned start = lookoutText[pass][i].age, length = lookoutText[pass][i].length;
+      if(!length || age < start) break;
+      tick = lookoutText[pass][i].tick+(age-start < length ? age-start : length-1);
+    }
+    if(!battle_message(&page,158+pass,0,0,0,tick,UINT32_MAX)) return false;
+    unsigned phase = 0, last = 0;
+    while(blink[pass][phase] && age >= blink[pass][phase]) last = blink[pass][phase++];
+    if(phase && page.promptColumn < TEXT_COLUMNS) {
+      if(!blink[pass][phase]) phase += (age+wait-last)/8;
+      page.tiles[page.promptRow][page.promptColumn] = 0x2929+((phase+(pass==0))&1);
+    }
+  }
+  return draw_result(screen,font,&page,PORTRAIT_ELDER,faces,true) &&
+         (!faces || panel_portrait(screen,PORTRAIT_POPO,false));
 }
 
 unsigned training_release_frames(unsigned fast) {
