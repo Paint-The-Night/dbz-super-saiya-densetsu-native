@@ -2521,6 +2521,139 @@ static void draw_effect_pose(uint8_t screen[][256][3], const ChaseTiles *tiles,
   }
 }
 
+static int shot_height(unsigned lane) {
+  static const int height[] = {96,80,112,96};
+  return height[lane];
+}
+
+bool projectile_sprite_frame(ProjectileSprite *shot, unsigned effect, bool fromRight,
+                             unsigned lane, uint16_t age) {
+  if(!shot || lane >= 4) return false;
+  if(effect == 0x74 || effect == 0x75) {
+    *shot = (ProjectileSprite){128,(int16_t)(3*age-32),effect == 0x74 ? 28 : 2,false};
+    return true;
+  }
+  unsigned pose;
+  switch(effect) {
+    case 0x20: case 0x6b: pose = 24; break;
+    case 0x24: pose = 25; break;
+    case 0x67: pose = 5; break;
+    case 0x6e: pose = 26; break;
+    case 0x70: pose = 4; break;
+    case 0x7f: pose = 38; break;
+    default: return false;
+  }
+  /* Horizontal shots spend the first update setting their origin.
+   * The caller controls their lifetime, including travel offscreen. */
+  if(!age) return false;
+  int x = fromRight ? 288-6*age : 6*age-32;
+  *shot = (ProjectileSprite){(int16_t)x,shot_height(lane),pose,!fromRight};
+  return true;
+}
+
+/* The two weaving sprites share an orbit. Speeds have eight fractional
+ * bits, but the game discards the fraction of each step. */
+static void weave_sprite(ChargeSprite *sprite, unsigned first, unsigned age) {
+  int x = 128, y = 112, speed = 768, acceleration = 128, vertical = 0;
+  bool left = true, up = true;
+  for(unsigned tick = 0; tick < age; tick++) {
+    x += (left ? -1 : 1)*(speed/256);
+    /* The comparisons are unsigned even when a sprite moves offscreen. */
+    if(left && (uint16_t)x < 128) up = true;
+    if(!left && (uint16_t)x >= 128) up = false;
+    if(left ? (uint16_t)x < 112 : (uint16_t)x >= 144) {
+      acceleration += 6;
+      speed -= acceleration;
+      if(speed < 0) speed = 0;
+    } else speed += acceleration;
+    if(!speed) left = !left;
+
+    y += (up ? -1 : 1)*(vertical/256);
+    vertical += (up ? (uint16_t)y < 80 : (uint16_t)y >= 96) ? -128 : 128;
+    if(vertical < 0) vertical = 0;
+  }
+  unsigned step = ((age+1)&127)/16;
+  unsigned last = first ? 14 : 6;
+  *sprite = (ChargeSprite){x,y,first+step < last ? first+step : last};
+}
+
+/* Each diagonal pass restarts at the upper right. The single shot
+ * waits ten frames, including the frame that first sets its pose. */
+static bool diagonal_sprite(ChargeSprite *sprite, bool volley, unsigned age) {
+  static const int dx[] = {6,7,5,6}, dy[] = {4,3,5,4};
+  unsigned passes = volley ? 4 : 1;
+  for(unsigned i = 0; i < passes; i++) {
+    int speed = volley ? dx[i] : 3;
+    unsigned delay = volley ? 1 : 10;
+    /* Keep the offscreen update that resets the next pass. */
+    unsigned duration = delay+192/speed+(i+1 < passes);
+    if(age >= duration) {
+      age -= duration;
+      continue;
+    }
+    if(age < delay) *sprite = (ChargeSprite){192,64,7};
+    else {
+      int steps = (int)(age-delay+1);
+      int drop = steps*(volley ? dy[i] : 2);
+      *sprite = (ChargeSprite){192-speed*steps,64+drop,drop < 96 ? 8+drop/16 : 14};
+    }
+    return true;
+  }
+  return false;
+}
+
+bool charge_sprite_frame(ChargeSprite *sprite, unsigned effect, unsigned action,
+                         unsigned sheet, unsigned age) {
+  if(!sprite) return false;
+  if(effect == 0x25) {
+    if(age >= 72) return false;
+    *sprite = (ChargeSprite){120,72,7+age/8%3};
+    return true;
+  }
+  if(effect == 0x26 || effect == 0x7c)
+    return diagonal_sprite(sprite,effect == 0x7c,age);
+  if(effect == 0x27 || effect == 0x73) {
+    if(age >= 128) return false;
+    weave_sprite(sprite,effect == 0x27 ? 9 : 0,age);
+    return true;
+  }
+  if(effect == 0x8c) {
+    if(age > 104) return false;
+    *sprite = (ChargeSprite){112,208-2*(int)age,2};
+    return true;
+  }
+  if(effect == 0x8d) {
+    if(age >= 78) return false;
+    int rise = age < 30 ? 0 : 2*(int)(age-29);
+    unsigned pulse = action == 0x5a ? 0 : (age < 30 ? age : 30)/4%2;
+    *sprite = (ChargeSprite){128,96-rise,2+pulse};
+    return true;
+  }
+  if(age >= 59) return false;
+  unsigned pulse = (age+1)/4%2;
+  switch(effect) {
+    case 0x2d:
+      if(action == 0x29)
+        *sprite = (ChargeSprite){168,sheet == SHEET_DODORIA ? 56 : 100,2+pulse};
+      else *sprite = (ChargeSprite){184,action == 0x30 ? 72 : 104,2+pulse};
+      break;
+    case 0x2e:
+      if(sheet == SHEET_KRILLIN) *sprite = (ChargeSprite){76,64,1+pulse};
+      else if(sheet == SHEET_YAMCHA) *sprite = (ChargeSprite){184,48,1+pulse};
+      else *sprite = (ChargeSprite){104,96,1+pulse};
+      break;
+    case 0x2f:
+    case 0x68:
+      *sprite = (ChargeSprite){160,104,(effect == 0x68 ? 3 : 0)+age%3};
+      break;
+    case BEAM_CHARGE:
+      *sprite = (ChargeSprite){112,96,1+pulse};
+      break;
+    default: return false;
+  }
+  return true;
+}
+
 bool energy_ball_frame(EnergyBall *ball, BallStyle style, unsigned action, unsigned sheet,
                        unsigned pose, bool right, unsigned age) {
   if(!ball) return false;
@@ -2552,9 +2685,11 @@ static void energy_ball(uint8_t screen[][256][3], const ChaseTiles *tiles,
 }
 
 static void beam_orb(uint8_t screen[][256][3], const ChaseTiles *tiles, unsigned age) {
-  unsigned size = age >= 59 || (age+1)%8 < 4 ? 1 : 2;
-  unsigned phase = age >= 59 ? 0 : (age+2)%3;
-  energy_ball(screen,tiles,112,97,size,phase);
+  ChargeSprite orb;
+  bool charging = charge_sprite_frame(&orb,BEAM_CHARGE,0,SHEET_GOKU,age);
+  /* The scene holds the small orb after the secondary sprite stops. */
+  if(!charging) orb = (ChargeSprite){112,96,1};
+  energy_ball(screen,tiles,orb.x,orb.y+1,orb.pose,charging ? (age+2)%3 : 0);
 }
 
 bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
@@ -3322,7 +3457,7 @@ static bool barrage_hit(uint8_t screen[][256][3], const MeleeScene *scene, unsig
              tick >= light.dimFrom && tick < light.dimUntil;
   horizontal_lines(screen,&rush_gradients[0],16*step,dim,0);
   if(tick >= 51 && tick < 72)
-    flying_beam(screen,NARROW_SHOT,tick-51,shot == 0 ? 80 : shot == 1 ? 112 : 96,(tick-49+(!shot && tick < 61))%3);
+    flying_beam(screen,NARROW_SHOT,tick-51,shot_height(shot+1),(tick-49+(!shot && tick < 61))%3);
   if(tick < 48) return true;
   int x = tick < 72 ? 118+6*(72-(int)tick) : 118;
   return paint_pose(screen,enemy,4,x,height[shot+1],true,false,false,15);

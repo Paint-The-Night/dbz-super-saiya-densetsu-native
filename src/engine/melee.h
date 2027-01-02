@@ -259,6 +259,15 @@ enum { BEAM_CLOSEUP_COUNT = 5, BEAM_CLOSEUP_POSE = 37, BEAM_HOLD = 10,
        BEAM_CAST_X = 64, BEAM_CAST_Y = 136, BEAM_WINDUP = 30,
        FLARE_REACTIONS = 7, FLARE_HOLD = 4, FLARE_WINDUP = 60,
        SHOCK_WINDUP = 80, PALM_READY = 23, PALM_RELEASE = 24 };
+typedef struct { int x, y; unsigned pose; bool mirror; } ProjectileSprite;
+/* Lanes 0 and 3 are centered. Lane 1 is high and 2 is low. */
+bool projectile_sprite_frame(ProjectileSprite *shot, unsigned effect, bool fromRight,
+                             unsigned lane, uint16_t age);
+typedef struct { int x, y; unsigned pose; } ChargeSprite;
+enum { BEAM_CHARGE = 0x9b };
+/* Position before camera translation and layout in effectPoses. */
+bool charge_sprite_frame(ChargeSprite *sprite, unsigned effect, unsigned action,
+                         unsigned sheet, unsigned age);
 typedef struct { int x, y; unsigned size; } EnergyBall;
 typedef enum { HELD_BALL = 0x21, PULSING_BALL, THROWN_BALL } BallStyle;
 /* Coordinates are relative to the battle layer, before the display offset. */

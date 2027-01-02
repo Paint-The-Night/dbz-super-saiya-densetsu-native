@@ -661,6 +661,32 @@ pixels horizontally and two pixels up per frame. Its first size lasts
 eight frames and each subsequent size lasts two. The barrage uses this
 function for all four shots.
 
+Use `charge_sprite_frame` for the following effects. Age starts at zero.
+The result gives the center before camera translation and the sprite
+layout number. A false result ends the sequence.
+
+| Effect IDs | Motion |
+| --- | --- |
+| $25 | Three poses held for eight frames each, repeated three times |
+| $26, $7C | A delayed diagonal shot or four consecutive passes from the upper right |
+| $27, $73 | Weaving shots that reverse direction as their horizontal speed reaches zero |
+| $2D, $2E | Pulses positioned by the action and fighter sheet |
+| $2F, $68 | Three poses cycling once every three frames |
+| $8C, $8D | A rising ball or a charge that lifts after 30 frames |
+| $9B | The secondary sprite used during Kamehameha |
+
+For straight shots, `projectile_sprite_frame` returns the layout, center
+and horizontal flip. The seven horizontal effects ($20, $24, $67, $6B,
+$6E, $70, $7F) set up their origin on frame zero and first draw on frame
+one. Lanes 0 and 3 center at y=96, lane 1 at 80 and lane 2 at 112.
+The two falling effects ($74 and $75) start at (128,−32) and descend
+three pixels per frame. The scene controls when straight shots stop.
+
+The graphics test compares these effects with the cartridge dispatcher.
+The field player uses the charge routine for Kamehameha and the lane
+heights for the barrage. The other effects are available independently
+of the scenes that will eventually play them.
+
 The eleven boulders and ten chips in `rockMotion` share a clock that
 starts counting down their delays on tick 22. Use `rock_position` for
 world coordinates, then apply the camera offset when drawing. Battle

@@ -534,6 +534,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:E0B1–E101 | 02E0B1–02E101 | 81 | Pointers to 27 shared effect sheets |
 | $05:E102–E25F | 02E102–02E25F | 350 | battle_effects.s, active frame dispatch, 156 handler slots and layer assignment |
 | $05:EA52–EB30 | 02EA52–02EB30 | 223 | battle_effects.s, tile runs, compressed maps and alternating lightning |
+| $05:EB31–EC60 | 02EB31–02EC60 | 304 | battle_effects.s, two weaving shots with independent horizontal and vertical acceleration |
+| $05:EC61–ED45 | 02EC61–02ED45 | 229 | battle_effects.s, four diagonal passes and a single delayed shot |
+| $05:ED46–EE5D | 02ED46–02EE5D | 280 | battle_effects.s, charge cycles, secondary beam sprite and fighter-specific origins |
+| $05:EE5E–EED3 | 02EE5E–02EED3 | 118 | battle_effects.s, lift a charged ball and raise a ball from below the screen |
 | $05:EED4–EFFF | 02EED4–02EFFF | 300 | battle_effects.s, pulse, throw and grow energy balls and cycle burst sprites |
 | $05:F000–F069 | 02F000–02F069 | 106 | battle_effects.s, upload the next graphics page for a radial backdrop |
 | $05:F06A–F118 | 02F06A–02F118 | 175 | battle_effects.s, horizontal and falling projectile movement |

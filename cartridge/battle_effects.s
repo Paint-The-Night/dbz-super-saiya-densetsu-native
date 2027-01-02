@@ -114,8 +114,8 @@ Handlers:
         .word .loword(Projectile)
     .endrepeat
     .word .loword(OrbLarge),.loword(OrbMedium),.loword(OrbSmall),.loword(FlashBand)
-    .word .loword(HorizontalShot),.loword(HoldBall),.loword(PulseBall),.loword(ThrowBall),.loword(HorizontalShot),.loword(CycleBurst),$ece4,$eb36
-    .word .loword(KiSmall),.loword(KiMedium),.loword(KiLarge),.loword(KiFull),.loword(GlowStrip),$ee01,$edb4,$ed4a
+    .word .loword(HorizontalShot),.loword(HoldBall),.loword(PulseBall),.loword(ThrowBall),.loword(HorizontalShot),.loword(CycleBurst),.loword(DiagonalShot),.loword(WeaveBurst)
+    .word .loword(KiSmall),.loword(KiMedium),.loword(KiLarge),.loword(KiFull),.loword(GlowStrip),.loword(LargeCharge),.loword(SmallCharge),.loword(LowCycle)
     .repeat $51-$30, id
         .if id = $41-$30 .or id = $42-$30
             .word .loword(AlternateLightning)
@@ -128,17 +128,17 @@ Handlers:
     .repeat $65-$51
         .word .loword(ApproachMap)
     .endrepeat
-    .word $ea0e,$e9d4,.loword(HorizontalShot),$ed46,$e9a2,$e97b,.loword(HorizontalShot),$e921
-    .word $e8dc,.loword(HorizontalShot),$e87f,.loword(HorizontalShot),$e845,$e7ff,$eb31,.loword(DropShot)
-    .word .loword(DropBall),$e6d6,$e6b1,$e659,$e655,$e61b,$e5aa,$ec61
+    .word $ea0e,$e9d4,.loword(HorizontalShot),.loword(HighCycle),$e9a2,$e97b,.loword(HorizontalShot),$e921
+    .word $e8dc,.loword(HorizontalShot),$e87f,.loword(HorizontalShot),$e845,$e7ff,.loword(WeaveBall),.loword(DropShot)
+    .word .loword(DropBall),$e6d6,$e6b1,$e659,$e655,$e61b,$e5aa,.loword(DiagonalVolley)
     .word $e565,$e446,.loword(HorizontalShot),$e38e,$e342,$e347
     .word .loword(BlastMap),.loword(BlastMap),.loword(CompressedBlast)
     .word .loword(BlastMap),.loword(BlastMap),.loword(CompressedBlast),.loword(CompressedBlast)
-    .word .loword(LargeStationaryBeam),$e6d6,$ee99,$ee5e,$e31f,$e2f8,$e2bd
+    .word .loword(LargeStationaryBeam),$e6d6,.loword(RisingBall),.loword(LiftCharge),$e31f,$e2f8,$e2bd
     .repeat 4
         .word .loword(Stop)
     .endrepeat
-    .word $e260,0,.loword(AssignLayer),.loword(AssignLayer),$e260,.loword(StationaryBeam),$ed88
+    .word $e260,0,.loword(AssignLayer),.loword(AssignLayer),$e260,.loword(StationaryBeam),.loword(BeamCharge)
 .assert * - Handlers = 2*$9c, error, "effect handler count"
 Stop:
     stz $1546
@@ -283,6 +283,430 @@ ExpandMap:
     jsr .loword(ResetScroll)
     rts
 .assert * = $05eb31, error, "effect map size changed"
+
+; Both weaving effects use the same motion, with different ranges of poses.
+.org $05eb31
+WeaveBall:
+    ldy #$0600
+    bra Weave
+WeaveBurst:
+    ldy #$0e09
+Weave:
+    sty $10
+    lda $1546
+    cmp #$80
+    bne @horizontal
+    lda $10
+    ora #$80
+    sta $1558
+    ldy #112
+    sty $155a
+    ldy #128
+    sty $155c
+    lda #1
+    sta $1547
+    ldy #$0300
+    sty $1548
+    ldy #$0080
+    sty $154a
+    lda #4
+    sta $154c
+    ldy #0
+    sty $154d
+    ldy #$0080
+    sty $154f
+    inc $1546
+    rts
+@horizontal:
+    lda $1549
+    sta $01
+    stz $02
+    lda $1547
+    cmp #1
+    rep #$20
+    .a16
+    bne @right
+    lda $155c
+    sec
+    sbc $01
+    sta $155c
+    cmp #128
+    bcs :+
+    sep #$20
+    .a8
+    pha
+    lda #4
+    sta $154c
+    pla
+    rep #$20
+    .a16
+:   cmp #112
+    bcc @brake
+    bcs @accelerate
+@right:
+    lda $155c
+    clc
+    adc $01
+    sta $155c
+    cmp #128
+    bcc :+
+    sep #$20
+    .a8
+    pha
+    lda #8
+    sta $154c
+    pla
+    rep #$20
+    .a16
+:   cmp #144
+    bcc @accelerate
+@brake:
+    lda $154a
+    clc
+    adc #6
+    sta $154a
+    lda $1548
+    sec
+    sbc $154a
+    sta $1548
+    bcs @check
+    stz $1548
+    bra @check
+@accelerate:
+    lda $1548
+    clc
+    adc $154a
+    sta $1548
+@check:
+    lda $1548
+    sep #$20
+    .a8
+    bne @vertical
+    lda $1547
+    eor #3
+    sta $1547
+@vertical:
+    lda $154e
+    sta $01
+    lda $154c
+    cmp #4
+    rep #$20
+    .a16
+    bne @down
+    lda $155a
+    sec
+    sbc $01
+    sta $155a
+    cmp #80
+    bcc @slow
+    bcs @fast
+@down:
+    lda $155a
+    clc
+    adc $01
+    sta $155a
+    cmp #96
+    bcc @fast
+@slow:
+    lda $154d
+    sec
+    sbc $154f
+    sta $154d
+    bcs @animate
+    stz $154d
+    bra @animate
+@fast:
+    lda $154d
+    clc
+    adc $154f
+    sta $154d
+@animate:
+    sep #$20
+    .a8
+    inc $1546
+    lda $1546
+    and #$7f
+    .repeat 4
+    lsr
+    .endrepeat
+    clc
+    adc $10
+    cmp $11
+    bcc :+
+    lda $11
+:   ora #$80
+    sta $1558
+    rts
+
+.macro StartDiagonal delay
+    lda #$87
+    sta $1558
+    .if delay
+        lda #delay
+        sta $1559
+    .endif
+    ldy #64
+    sty $155a
+    ldy #192
+    sty $155c
+    inc $1546
+    rts
+.endmacro
+
+; The pose grows every sixteen pixels below the origin.
+.macro DiagonalSize
+    sep #$20
+    .a8
+    lda $155a
+    sec
+    sbc #64
+    .repeat 4
+    lsr
+    .endrepeat
+    clc
+    adc #8
+    cmp #14
+    bcc :+
+    lda #14
+:   ora #$80
+    sta $1558
+    lda $155d
+.endmacro
+
+DiagonalVolley:
+    lda $1546
+    cmp #$80
+    bne @move
+    StartDiagonal 0
+@move:
+    lda #0
+    xba
+    lda $1548
+    asl
+    asl
+    tax
+    rep #$20
+    lda $155a
+    clc
+    adc f:VolleySteps,x
+    sta $155a
+    lda $155c
+    sec
+    sbc f:VolleySteps+2,x
+    sta $155c
+    DiagonalSize
+    beq @done
+    inc $1548
+    lda $1548
+    cmp #4
+    bcs @finish
+    lda #$80
+    sta $1546
+    rts
+@finish:
+    stz $1558
+    stz $1546
+@done:
+    rts
+VolleySteps:
+    .word 4,6, 3,7, 5,5, 4,6
+
+DiagonalShot:
+    lda $1546
+    cmp #$80
+    bne @wait
+    StartDiagonal 10
+@wait:
+    lda $1559
+    bne @done
+    rep #$20
+    .a16
+    lda $155a
+    clc
+    adc #2
+    sta $155a
+    lda $155c
+    sec
+    sbc #3
+    sta $155c
+    DiagonalSize
+    beq @done
+    stz $1558
+    stz $1546
+@done:
+    rts
+
+.macro ChargeClock slot
+    inc $1546
+    lda $1546
+    cmp #$bc
+    bcc :+
+    stz $1546
+    stz slot
+    rts
+:
+.endmacro
+
+HighCycle:
+    lda #$83
+    bra CycleThree
+LowCycle:
+    lda #$80
+CycleThree:
+    sta $00
+    ChargeClock $1558
+    sta $4204
+    stz $4205
+    lda #3
+    sta $4206
+    .repeat 8
+    nop
+    .endrepeat
+    lda $4216
+    clc
+    adc $00
+    sta $1558
+    ldy #104
+    sty $155a
+    ldy #160
+    sty $155c
+    rts
+
+.macro PulseCharge slot
+    ChargeClock slot
+    lsr
+    lsr
+    and #1
+    clc
+    adc #$81
+    sta slot
+    stz slot+3
+    stz slot+5
+.endmacro
+
+BeamCharge:
+    PulseCharge $1560
+    lda #96
+    sta $1562
+    lda #112
+    sta $1564
+    rts
+
+SmallCharge:
+    PulseCharge $1558
+    jsr $b6b2
+    ldx #2
+    lda $0034,y
+    cmp #5
+    beq @place
+    ldx #4
+    cmp #7
+    beq @place
+    ldx #0
+@place:
+    lda f:SmallOrigins,x
+    sta $155a
+    lda f:SmallOrigins+1,x
+    sta $155c
+    rts
+SmallOrigins:
+    .byte 96,104,64,76,48,184
+
+LargeCharge:
+    ChargeClock $1558
+    lsr
+    lsr
+    and #1
+    ora #$82
+    sta $1558
+    stz $155b
+    stz $155d
+    lda $b7
+    cmp #$60
+    bcs @default
+    cmp #$29
+    bne @other
+    jsr $b6b2
+    lda $0034,y
+    ldx #0
+    cmp #14
+    bne @place
+    ldx #2
+    bra @place
+@other:
+    ldx #4
+    cmp #$30
+    beq @place
+@default:
+    ldx #6
+@place:
+    lda f:LargeOrigins,x
+    sta $155a
+    lda f:LargeOrigins+1,x
+    sta $155c
+    rts
+LargeOrigins:
+    .byte 100,168,56,168,72,184,104,184
+
+LiftCharge:
+    lda $1546
+    cmp #$80
+    bne @pulse
+    lda #$82
+    sta $1558
+    ldy #96
+    sty $155a
+    ldy #128
+    sty $155c
+    inc $1546
+    rts
+@pulse:
+    lsr
+    lsr
+    and #1
+    ora #$82
+    sta $1558
+    lda $b7
+    cmp #$5a
+    bne :+
+    lda #$82
+    sta $1558
+:   lda $1546
+    cmp #$9e
+    bcs Rise
+    inc $1546
+    rts
+
+RisingBall:
+    lda $1546
+    cmp #$80
+    bne Rise
+    lda #$82
+    sta $1558
+    ldy #208
+    sty $155a
+    ldy #112
+    sty $155c
+    lda $155e
+    ora #$20
+    sta $155e
+    inc $1546
+    rts
+Rise:
+    rep #$20
+    .a16
+    lda $155a
+    sec
+    sbc #2
+    sta $155a
+    sep #$20
+    .a8
+    bpl @done
+    stz $1546
+    stz $1558
+@done:
+    rts
+.assert * = $05eed4, error, "charge sprite handlers size"
 
 .org $05eed4
 PulseBall:

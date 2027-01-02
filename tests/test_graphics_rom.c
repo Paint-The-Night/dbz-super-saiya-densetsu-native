@@ -4661,6 +4661,74 @@ static void test_effect_poses(void) {
   source = 0;
 }
 
+static void test_projectile_sprites(void) {
+  static const unsigned effects[] = {0x20,0x24,0x67,0x6b,0x6e,0x70,0x74,0x75,0x7f};
+  source = 0x05e102;
+  for(unsigned i = 0; i < sizeof effects/sizeof *effects; i++)
+    for(unsigned side = 0; side < 2; side++)
+      for(unsigned pass = 0; pass < 5; pass++) {
+        memset(ram,0,sizeof ram);
+        unsigned id = effects[i];
+        ram[0x1540] = id;
+        ram[0x1546] = 0x80;
+        ram[0x14c2] = side;
+        ram[0x14c7] = pass < 4 ? 2 : 0;
+        ram[0x14d4] = pass < 4 ? pass : 1;
+        for(unsigned age = 0; age < 80; age++) {
+          run(source);
+          ProjectileSprite shot;
+          bool visible = projectile_sprite_frame(&shot,id,side,pass < 4 ? pass : 0,age);
+          CHECK(visible == ((ram[0x1558]&128) != 0));
+          if(!visible) continue;
+          CHECK(128+shot.pose == ram[0x1558]);
+          CHECK(shot.mirror == ((ram[0x155e]&64) != 0));
+          CHECK((uint16_t)shot.x == flight_word(0x155c));
+          CHECK((uint16_t)shot.y == flight_word(0x155a));
+        }
+      }
+  source = 0;
+  memset(ram,0,sizeof ram);
+}
+
+static void test_charge_sprites(void) {
+  static const unsigned effects[] = {0x25,0x26,0x27,0x2d,0x2e,0x2f,0x68,0x73,0x7c,0x8c,0x8d,BEAM_CHARGE};
+  static const unsigned actions[] = {0x29,0x30,0x5a,0x5f,0x60};
+  static const unsigned sheets[] = {SHEET_GOKU,SHEET_KRILLIN,SHEET_YAMCHA,SHEET_DODORIA};
+  source = 0x05e102;
+  for(unsigned i = 0; i < sizeof effects/sizeof *effects; i++)
+    for(unsigned a = 0; a < sizeof actions/sizeof *actions; a++)
+      for(unsigned s = 0; s < sizeof sheets/sizeof *sheets; s++) {
+        memset(ram,0,sizeof ram);
+        unsigned id = effects[i];
+        unsigned slot = id == BEAM_CHARGE ? 0x1560 : 0x1558;
+        ram[0x1540] = id;
+        ram[0x1546] = 0x80;
+        ram[0x1434] = sheets[s];
+        ram[0xb7] = actions[a];
+        for(unsigned age = 0; ; age++) {
+          CHECK(age < 160);
+          run(source);
+          ChargeSprite sprite = {0};
+          bool visible = charge_sprite_frame(&sprite,id,actions[a],sheets[s],age);
+          CHECK(visible == ((ram[slot]&128) != 0));
+          if(!visible) break;
+          CHECK(128+sprite.pose == ram[slot]);
+          CHECK((uint16_t)sprite.x == flight_word(slot+4));
+          CHECK((uint16_t)sprite.y == flight_word(slot+2));
+          if(!ram[0x1546]) {
+            CHECK(!charge_sprite_frame(&sprite,id,actions[a],sheets[s],age+1));
+            break;
+          }
+          if(ram[slot+1]) {
+            ram[0x55] = ram[0x56] = 0;
+            run(0x1d878a);
+          }
+        }
+      }
+  source = 0;
+  memset(ram,0,sizeof ram);
+}
+
 static void test_energy_balls(void) {
   /* A battle update chooses the pose. The sprite pass consumes a tick
    * of the hold time and clears the active bit when that time expires. */
@@ -4737,6 +4805,8 @@ int main(int argc, char **argv) {
   test_battle_backdrops();
   test_effect_poses();
   test_energy_balls();
+  test_charge_sprites();
+  test_projectile_sprites();
   test_effect_maps();
   test_effect_art();
   test_effect_updates();
