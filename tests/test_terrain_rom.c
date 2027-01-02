@@ -283,6 +283,19 @@ static void flight_call(unsigned entry) {
 }
 
 static void test_flight(void) {
+  /* Start after battle preparation and sample the actual pursuit roll.
+   * The cartridge uses bit 7 for active and stores one less return. */
+  for(unsigned mode = 0; mode < 3; mode++)
+    for(unsigned pending = 0; pending <= 2; pending++)
+      for(unsigned seed = 0; seed < 256; seed++) {
+        PlayerMotion player = {.flying=mode != 0,.speed={mode == 2 ? 4 : 2,2}};
+        ram[0x1bc] = (unsigned[]){0,1,65}[mode];
+        ram[0x1bf] = pending ? pending+127 : 0;
+        ram[0x2f] = seed;
+        flight_call(0x02d262);
+        unsigned expected = flight_pursuit(&player,seed,pending);
+        CHECK(ram[0x1bf] == (expected ? expected+127 : 0));
+      }
   FlightCheck *flight = &check.flight;
   for(unsigned trial = 0; trial < 256; trial++) {
     bool landing = trial & 1;

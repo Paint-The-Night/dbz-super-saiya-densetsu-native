@@ -1,9 +1,95 @@
 ; Event interpreter. The portable engine decodes these commands into
 ; StoryCommand records before play. See story.c and engine/story.c.
 .segment "STORY_DISPATCH"
-.org $03ac0b
+.org $03ab4d
 .a8
 .i16
+; giveSupport in text.s enters mode $82 when all 24 slots are full.
+; Open the inventory for a discard or decline the incoming card.
+.scope FullInventory
+phase = $07b0
+mode = $07af
+    lda phase
+    jsr $8000
+    .addr prompt, choose, openBag, waitBag, finish, decline
+prompt:
+    jsl $008996
+    stz $110b
+    ldy #91
+    jmp $a3eb
+choose:
+    ldx #$066a
+    jsl $01d54f
+    lda $47
+    bpl @done
+    lda $0734
+    bne @no
+    inc phase
+    rtl
+@no:
+    lda $1641
+    and #16
+    beq @ordinary
+    ldy #93
+    jmp $a3eb
+@ordinary:
+    ldy #92
+    jsl $0089ac
+    lda #5
+    sta phase
+@done:
+    rtl
+openBag:
+    lda mode
+    ora #$40
+    sta mode
+    jsl $01b61e
+    ldy #0
+    sty $0d7d
+    lda #255
+    sta $7e4810
+    lda #1
+    sta $4f
+    lda #2
+    jsl $01be70
+    inc phase
+    rtl
+waitBag:
+    jsl $01881f
+    lda a:$0026
+    cmp #1
+    bne @waiting
+    stz a:$0026
+    inc phase
+    jsl $01c671
+@waiting:
+    rtl
+finish:
+    jsl $01b6ac
+    jsl $01b6bf
+    lda $1648
+    bmi @story
+    lda #1
+    sta a:$0025
+    sta a:$0026
+    stz $0d60
+@clear:
+    stz mode
+    stz phase
+    rtl
+@story:
+    lda #5
+    sta a:$0025
+    stz a:$0026
+    bra @clear
+decline:
+    jsl $01b61e
+    jsl $01b67a
+    dec phase
+    rtl
+.endscope
+.assert * = $03ac0b, error, "full inventory prompt size"
+
 .scope Story
 eventId = $01d8
 command = $01d9

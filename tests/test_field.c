@@ -4499,8 +4499,12 @@ static void test_flight_card(void) {
   Battery battery = {0};
   SaveRecord record;
   CHECK(save_field(&game,&battery,0) && read_save(&battery,0,&record) == SAVE_PRIMARY);
+  game.battle.pursuitReturns = 2;
+  CHECK(save_field(&game,&battery,1) && load_field(&game,&battery,1));
+  CHECK(game.battle.pursuitReturns == 2);
   memset(record.progress+0xbf,0,17);
   CHECK(write_save(&battery,0,&record) && load_field(&game,&battery,0));
+  CHECK(!game.battle.pursuitReturns);
   Arrival landing;
   WorldPoint camera;
   CHECK(flight_destination(&game,&landing,&camera));
@@ -5001,6 +5005,33 @@ static void test_scouter_menu(void) {
     b->encounter.enemies.slots[0].type = F_FRIEZA1;
     CHECK(step_field_game(&game,info) && !b->enemyInfo && game.soundCue == CUE_DENIED);
   }
+}
+
+static void test_flight_pursuit(void) {
+  static FieldGame game;
+  CHECK(start_field_game(&game));
+  game.field.player.flying = true;
+  game.field.player.speed = (WorldPoint){4,4};
+  game.field.clock = (EncounterClock){15,0};
+  game.tick = 1;
+  game.battle.rng.first = 1; /* The field wait advances to 22, selecting two fights. */
+  FieldControls north = {.direction=FACE_UP};
+  CHECK(step_field_game(&game,north));
+  CHECK(game.battle.encounter.phase != NO_BATTLE && game.battle.pursuitReturns == 3);
+  /* Exercise the same region refresh used after a battle. */
+  game.battle.encounter.phase = NO_BATTLE;
+  game.battle.arrival.active = false;
+  CHECK(enter_battle_region(&game));
+  CHECK(game.battle.pursuitReturns == 2 && !game.field.clock.countdown);
+  use_bubbles(&game.bubbles);
+  game.tick = 1;
+  CHECK(step_field_game(&game,north));
+  CHECK(game.bubbles.rollsLeft == BUBBLES_SKIPS && game.battle.pursuitReturns == 2);
+  CHECK(game.battle.encounter.phase == NO_BATTLE);
+  CHECK(enter_battle_region(&game));
+  CHECK(game.battle.pursuitReturns == 1 && !game.field.clock.countdown);
+  CHECK(enter_battle_region(&game));
+  CHECK(!game.battle.pursuitReturns && game.field.clock.countdown == 91);
 }
 
 static void test_bubbles_menu(void) {
@@ -8992,6 +9023,7 @@ static void test_frieza_charge(void) {
 }
 
 int main(void) {
+  test_flight_pursuit();
   test_frieza_charge();
   test_cloud_flight();
   test_opening();

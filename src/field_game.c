@@ -4648,8 +4648,13 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       /* The encounter clock uses $51, but the interruption checks $4F,
        * which also advances while field movement is paused. */
       unsigned event = frieza_encounter(&game->battle.frieza, map, game->flags, game->frame);
-      if(event) return start_event(game, event);
+      if(event) {
+        if(event == 63) game->battle.pursuitReturns = 0;
+        return start_event(game, event);
+      }
     }
+    game->battle.pursuitReturns = flight_pursuit(&field->player, game->battle.rng.first,
+                                                 game->battle.pursuitReturns);
     bool airborneEarth = map == 0 && field->player.flying;
     /* During the 32-frame transition the field wait keeps running.
      * Both northbound flight traces measured 8,485 iterations before

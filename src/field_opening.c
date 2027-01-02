@@ -91,13 +91,7 @@ static unsigned defeat_fighter(const FieldGame *game) {
   if((unsigned)game->building < BUILDING_COUNT) map = scenery_records[game->building].returnMap;
   BattleField field = map < MAP_COUNT ? battleFields[map] : NO_FIELD;
   if(field != NAMEK_FIELD && field != NAMEK_INTERIOR) return F_VEGETA;
-  switch(game->battle.encounter.enemies.slots[0].type) {
-    case F_VEGETA75: return F_VEGETA75;
-    case F_FRIEZA2: return F_FRIEZA2;
-    case F_FRIEZA3: case F_FRIEZA100: return F_FRIEZA3;
-    case F_FRIEZA4: case F_FRIEZA104: return F_FRIEZA4;
-    default: return F_FRIEZA1;
-  }
+  return defeat_cast[namek_defeat_scene(game->battle.encounter.enemies.slots[0].type)];
 }
 
 enum {

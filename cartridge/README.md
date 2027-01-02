@@ -298,8 +298,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:8FC8–8FE1 | 010FC8–010FE1 | 26 | Six mirrored entrance sprite parts |
 | Multiple ranges in $02 | scenery_addresses.inc | 1,216 | 26 shared scenery poses |
 | Multiple ranges in $02 | pose_addresses.inc | 5,878 | 203 shared player, walker and screen poses |
+| $02:9250–92C1 | 011250–0112C1 | 114 | cast.c, seven unreferenced sprite layouts |
+| $02:9528–954B | 011528–01154B | 36 | cast.c, two walking frames |
+| $02:9AE8–9AF9 | 011AE8–011AF9 | 18 | cast.c, one unreferenced sprite layout |
 | $02:A264–A283 | 012264–012283 | 32 | Screen pose pointers |
-| $02:A284–A58E | 012284–01258E | 779 | 152 palette pointers, 152 portrait pointers and 19 face selection bytes |
+| $02:A284–A596 | 012284–012596 | 787 | 152 palette pointers, 152 portrait pointers and three packed half selectors |
 | $02:A597–AA93 | 012597–012A93 | 1,277 | 105 shape pointers and 26 standing layouts |
 | $02:AA94–AB1F | 012A94–012B1F | 140 | Five shadow sprite lists and pointers |
 | $02:AB20–AB65 | 012B20–012B65 | 70 | Five shadow tile rows and pointers |
@@ -313,16 +316,20 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:B7D2–BF0A | 0137D2–013F0A | 1,849 | Technique pointers and lists |
 | $02:BF0B–C13A | 013F0B–01413A | 560 | Five slots for each of 112 formations |
 | $02:C13B–D1F5 | 01413B–0151F5 | 4,283 | Growth pointers and 387 level records |
-| $02:D4A4–D518 | 0154A4–015518 | 117 | Encounter region pointers and regions |
-| $02:D51A–D547 | 01551A–015547 | 46 | Encounter regions |
-| $02:D549–D811 | 015549–015811 | 713 | Regions, pressure, pointers and 25 encounter rows |
+| $02:D1F6–D288 | 0151F6–015288 | 147 | field_events.s, encounter countdown, battle setup and fast flight pursuit |
 | $02:D289–D313 | 015289–015313 | 139 | field_events.s, Frieza encounter selection on Namek |
 | $02:D314–D33B | 015314–01533B | 40 | hand.s, Scouter lifetime |
 | $02:D33C–D349 | 01533C–015349 | 14 | field_events.s, Bubbles counter |
+| $02:D34A–D427 | 01534A–015427 | 222 | field_events.s, encounter groups, camera regions and pressure |
 | $02:D428–D49B | 015428–01549B | 116 | field_events.s, suppress encounters by map, party and story progress |
+| $02:D49C–D4A3 | 01549C–0154A3 | 8 | flight.c, pursuit counts for fast flight |
+| $02:D4A4–D811 | 0154A4–015811 | 878 | Encounter regions, pressure, pointers and 25 encounter rows |
 | $02:D812–D8A4 | 015812–0158A4 | 147 | field_events.s, store entry points and restore the outdoor view |
 | $02:D8A5–D914 | 0158A5–015914 | 112 | training.s, group selection with 12 building IDs from C |
 | $02:D915–D97C | 015915–01597C | 104 | Training opponents by building |
+| $02:D97D–D9D8 | 01597D–0159D8 | 92 | training.s, room arrival positions |
+| $02:D9D9–DA0D | 0159D9–015A0D | 53 | training.s, match the lead enemy against eight opponent IDs from C |
+| $02:DA0E–DA15 | 015A0E–015A15 | 8 | ending.c, game-over scene selection on Namek |
 | $02:DA16–DAB5 | 015A16–015AB5 | 160 | menus.c, 80 menu block pointers |
 | $02:DAB6–DB02 | 015AB6–015B02 | 77 | Field commands, settings and flying options |
 | $02:DB03–DB2E | 015B03–015B2E | 44 | Confirmation and message speed labels |
@@ -351,15 +358,17 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:E0F2–E231 | 0160F2–016231 | 320 | 80 window records including dialogue frames 8 and 9 |
 | $02:E232–E321 | 016232–016321 | 240 | Cursor counts and positions by window |
 | $02:E322–E3FA | 016322–0163FA | 217 | 49 window group pointers and ordered window IDs |
-| $02:E3FB–E419 | 0163FB–016419 | 31 | Room layout by scenery kind |
+| $02:E3FB–E41A | 0163FB–01641A | 32 | Room layout by scenery kind |
 | $02:E41B–E44A | 01641B–01644A | 48 | Battle environment by map |
 | $02:E44B–E4C7 | 01644B–0164C7 | 125 | Per-map scenery, layout and palette choices, and graphics pointers |
 | $02:E4C8–E610 | 0164C8–016610 | 329 | Scenery pointers and lists |
+| $02:E611–E612 | 016611–016612 | 2 | Unreferenced list containing scenery record 175 |
 | $02:E613–EAAB | 016613–016AAB | 1,177 | Remaining lists and 231 scenery records |
 | $02:EAAC–ED16 | 016AAC–016D16 | 619 | Outdoor character lists, records and visibility flags |
-| $02:ED17–EE7D | 016D17–016E7D | 359 | Occupant pointers and first room lists |
+| $02:ED17–EE7F | 016D17–016E7F | 361 | Occupant pointers and first room lists |
 | $02:EE80–EF4D | 016E80–016F4D | 206 | Remaining room lists, records and visibility flags |
 | $02:EF4E–EFE0 | 016F4E–016FE0 | 147 | 15 foreground positions, 32 map pointers and shared site lists |
+| $02:EFE1–F463 | 016FE1–017463 | 1,155 | debug.s, development menu, previews, party and inventory setup |
 | $02:F464–FFFF | 017464–017FFF | 2,972 | $FF padding |
 | $03:8000–80B9 | 018000–0180B9 | 186 | battle_commands.s, bank dispatch and average party power |
 | $03:80BA–812C | 0180BA–01812C | 115 | battle_commands.s, escape thresholds and random draw |
@@ -372,6 +381,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:85F0–867A | 0185F0–01867A | 139 | battle_commands.s, apply a transformation’s absolute stats |
 | $03:867B–8682 | 01867B–018682 | 8 | build.c, transformation types by growth path |
 | $03:8683–86EA | 018683–0186EA | 104 | reactions.s, apply Goku’s final form and reset Kaioken |
+| $03:86EB–86F2 | 0186EB–0186F2 | 8 | build.c, unidentified list ending in $FF, no known reader |
 | $03:86F3–8751 | 0186F3–018751 | 95 | techniques.s, technique names, hidden entries and status screen rows |
 | $03:8752–884A | 018752–01884A | 249 | techniques.s, menu rows, Ki checks, move parameters and family lookup |
 | $03:884B–8892 | 01884B–018892 | 72 | Ki costs |
@@ -393,7 +403,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:982F–994B | 01982F–01994B | 285 | Buildings, stock pointers and lists |
 | $03:994C–9A27 | 01994C–019A27 | 220 | field_events.s, load and draw foreground sprites after residents |
 | $03:9A28–9AA7 | 019A28–019AA7 | 128 | Walker collision bounds |
-| $03:9AA8–9AE5 | 019AA8–019AE5 | 62 | Scenery collision bounds |
+| $03:9AA8–9AE7 | 019AA8–019AE7 | 64 | Scenery collision bounds |
 | $03:9AE8–9C21 | 019AE8–019C21 | 314 | text.s, speaker selection, story flag rules and counter reach |
 | $03:9C22–9DF0 | 019C22–019DF0 | 463 | text.s, 96 speaker actions, gift setup, inventory and party checks |
 | $03:9DF1–9FD6 | 019DF1–019FD6 | 486 | Speaker pointers and 39 reply trees |
@@ -402,6 +412,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:A3A8–A6E0 | 01A3A8–01A6E0 | 825 | field_events.s, training menu, trainee selection, fees, payout and party restoration |
 | $03:A6E1–AA91 | 01A6E1–01AA91 | 945 | card_offer.s, merchant dispatch, sale, purchase, receipts, repeat prompts and price display |
 | $03:AA92–AB4C | 01AA92–01AB4C | 187 | card_offer.s, cursor movement and tile offset |
+| $03:AB4D–AC0A | 01AB4D–01AC0A | 190 | chapters.s, full inventory prompt and discard menu |
 | $03:AC0B–B587 | 01AC0B–01B587 | 2,429 | chapters.s, story command dispatcher and handlers, including scene requests |
 | $03:B588–B6A1 | 01B588–01B6A1 | 282 | chapters.s, draw walkers and scenery and clear scene actors |
 | $03:B6A2–B785 | 01B6A2–01B785 | 228 | chapters.s, scene dispatcher and 111 destinations |
@@ -1407,15 +1418,14 @@ and places them across the seam of the two screens. It packs the six cloud
 sizes as 40 objects of 16×16 pixels. Both sets use four bit planes per tile.
 
 [Cast packing](cast.c) emits shared pose data once. The final four
-walker pointers also begin the first player list. Unreferenced bytes
-at $02:EE7E–EE7F are excluded. The final eleven walker event lookups
+walker pointers also begin the first player list. The unused list at
+$02:EE7E names indoor resident 24. The final eleven walker event lookups
 overlap the map dispatcher. Its instructions are counted only once.
 
 [Field graphics packing](field_art.c) encodes 1,020 tiles. Sheet 6
 ends with a literal zero at $0F:A0E2. That byte also starts the length
 word of sheet 7. The builder checks equality and emits it once. Four
-gaps between compressed sheets and two unreferenced bytes at $02:E611
-remain outside the source count.
+gaps between compressed sheets remain outside the source count.
 
 [Landscape packing](landscape.c) reconstructs 120 page pointers from
 100 shared pages. Slot 98 at $0C:C400 has no pointer and is left out.

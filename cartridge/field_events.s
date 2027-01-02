@@ -1531,9 +1531,90 @@ elderFlash:
 
 ; Replace a scheduled random fight with a Namek story event.
 .segment "FRIEZA_ENCOUNTERS"
-.org $02d289
+.org $02d1f6
 .a8
 .i16
+; See advance_encounter in engine/flight.c. Only alternate movement
+; frames count. A missed roll raises the next roll's threshold.
+.scope FieldEncounter
+zone = $0d8b
+pressure = $0d8a
+countdown = $aa
+flight = $01bc
+pursuit = $01bf
+frame = $51
+    lda zone
+    beq done
+    lda $0716
+    bne done
+    lda $24
+    bmi done
+    lda frame
+    lsr
+    bcs done
+    lda flight
+    lsr
+    bcs airborne
+    lda $44
+    and #15
+    bne moving
+    rtl
+airborne:
+    lda flight
+    and #$20
+    bne done
+moving:
+    dec countdown
+    bpl done
+    lda #59
+    sta countdown
+    lda pressure
+    beq done
+    lda $01a1
+    bmi done
+    lda frame
+    and #15
+    inc
+    sta $00
+    lda pressure
+    cmp $00
+    bcs encounter
+    inc pressure
+done:
+    rtl
+encounter:
+    jsl $02d289
+    bcs finish
+    inc $01b0
+    lda #13
+    jsl $0485a1
+    jsl $02d34a
+    jsl $0097e9
+    jsl $02d314
+    lda #$80
+    jsl $0485b6
+    lda pursuit
+    bmi finish
+    lda flight
+    and #$41
+    cmp #$41
+    bne clear
+    lda #0
+    xba
+    lda a:$002f
+    and #7
+    tax
+    lda $02d49c,x
+    beq clear
+    ora #$80
+    sta pursuit
+finish:
+    rtl
+clear:
+    stz pursuit
+    rtl
+.endscope
+.assert * = $02d289, error, "encounter tick size"
 friezaEncounters:
     lda $01be
     bpl @field
@@ -1645,9 +1726,142 @@ gokuReunion:
 
 ; Restrictions applied after choosing the region and encounter pressure.
 .segment "ENCOUNTER_LIMITS"
-.org $02d428
+.org $02d34a
 .a8
 .i16
+.scope FieldRegions
+map = $01a0
+zone = $0d8b
+pressure = $0d8a
+pursuit = $01bf
+flight = $01bc
+; Each zone has eight equally weighted entries.
+chooseGroup:
+    lda #2
+    sta $02
+    lda #0
+    xba
+    lda map
+    rep #$20
+    asl
+    clc
+    adc #$d6ea
+    sta $00
+    lda [$00]
+    sta $00
+    sep #$20
+    lda #0
+    xba
+    lda zone
+    dec
+    asl
+    asl
+    asl
+    sta $10
+    lda $51
+    and #7
+    clc
+    adc $10
+    tay
+    lda [$00],y
+    sta $0ea3
+    rtl
+refresh:
+    lda $01a1
+    bmi @done
+    jsl $02d38b
+    jsl $02d428
+@done:
+    rtl
+; Compare the camera page against inclusive region rectangles.
+findRegion:
+    lda #2
+    sta $02
+    lda #0
+    xba
+    lda map
+    cmp #48
+    bcs leave
+    rep #$20
+    asl
+    clc
+    adc #$d4a4
+    sta $00
+    lda [$00]
+    sta $00
+    ldy #0
+resumeScan:
+    sep #$20
+    lda [$00],y
+    cmp #255
+    beq done
+    sta $10
+    iny
+    lda [$00],y
+    inc
+    sta $11
+    iny
+    lda [$00],y
+    sta $12
+    iny
+    lda [$00],y
+    inc
+    sta $13
+    iny
+    lda $34
+    cmp $10
+    bcc next
+    cmp $11
+    bcs next
+    lda $36
+    cmp $12
+    bcc next
+    cmp $13
+    bcs next
+    lda [$00],y
+    sta zone
+    lda #0
+    xba
+    lda map
+    asl
+    asl
+    clc
+    adc zone
+    tax
+    lda $28
+    bmi leave
+    lda pursuit
+    bpl ordinary
+    stz $aa
+    dec pursuit
+    bmi immediate
+    stz pursuit
+    lda #91
+    sta $aa
+immediate:
+    lda #15
+    sta pressure
+leave:
+    rtl
+ordinary:
+    lda $02d62a,x
+    sta pressure
+    beq done
+    lda flight
+    lsr
+    bcc done
+    inc pressure
+    lda flight
+    and #$40
+    beq done
+    inc pressure
+done:
+    rtl
+next:
+    iny
+    bra resumeScan
+.endscope
+.assert * = $02d428, error, "region lookup size"
 encounterLimits:
     lda $01a0
     bne @other

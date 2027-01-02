@@ -191,6 +191,10 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(entry == 0x05ca40 && cpu.k == 5 && cpu.pc == 0xca6a) return;
     if((entry == 0x05c029 || entry == 0x059886 || entry == 0x05ca90 || (entry >= 0x05d572 && entry < 0x05d7ce)) &&
        cpu.k == 5 && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
+    if(entry == 0x02d9d9 && !cpu.k && cpu.pc == 0x9000) {
+      CHECK(cpu.a == namek_defeat_scene(ram[0xe01]));
+      return;
+    }
     if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == (entry == 0x0598c8 ? 0x1ff : 0x202)) return;
   }
   CHECK(false);
@@ -5794,6 +5798,12 @@ int main(int argc, char **argv) {
   test_search();
   test_search_terrain();
   test_card_removal();
+  for(source = 0; source < DEFEAT_SCENES; source++)
+    CHECK(defeat_cast[source] == rom[0x27e3+2*source]);
+  for(source = 0; source < 256; source++) {
+    ram[0xe01] = source;
+    run(0x02d9d9);
+  }
   test_enemy_art();
   test_map_water();
   test_battle_scenery();

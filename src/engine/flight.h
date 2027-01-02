@@ -93,6 +93,8 @@ typedef struct {
 } EncounterRegion;
 
 const EncounterRegion *find_region(const EncounterRegion *regions, size_t count, WorldPoint camera);
+extern const uint8_t pursuit_rolls[8];
+uint8_t flight_pursuit(const PlayerMotion *player, uint16_t seed, uint8_t pending);
 void enter_region(EncounterClock *clock, const EncounterRegion *region, const PlayerMotion *player,
                   uint8_t *reinforcements);
 #endif

@@ -424,6 +424,7 @@ uploadFrame:
 .include "text.s"
 
 .include "training.s"
+.include "debug.s"
 .include "ape.s"
 .include "population.s"
 .include "field_events.s"

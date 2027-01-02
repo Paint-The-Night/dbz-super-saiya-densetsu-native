@@ -136,6 +136,7 @@ typedef struct {
   FriezaPursuit frieza;
   Enemy waitingFrieza;
   unsigned zoneId;
+  uint8_t pursuitReturns;
   TurnResult last;
   unsigned attackStart, introFrames, copyFrames, flareFrames, beamFrames, beamFlightFrames;
   AttackPanel attackPanel;

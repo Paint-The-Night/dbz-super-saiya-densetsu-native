@@ -6,6 +6,7 @@
 #include "engine/radar.h"
 #include "engine/melee.h"
 #include "engine/ending.h"
+#include "engine/flight.h"
 #include "engine/combat.h"
 #include "engine/roster.h"
 #include "compress.h"
@@ -232,6 +233,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     fprintf(stderr, "Fighter data no longer fits the Rev 1 layout\n");
     return 0;
   }
+  /* $03:86EB sits between awakening and the technique renderer.
+   * No reader identified yet. Keep it out of the gameplay rules. */
+  static const uint8_t unidentified86eb[] = {0,1,2,3,4,8,14,255};
   static const uint8_t transformedTypes[PATH_VEGETA+1] = {
     [PATH_GOKU]=F_GOKU59, [PATH_GOHAN]=F_GOHAN63,
     [PATH_PICCOLO]=F_PICCOLO62, [PATH_VEGETA]=F_VEGETA74
@@ -615,11 +619,12 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x137d2, sizeof roster.moves, roster.moves},
     {0x13f0b, sizeof roster.groups, roster.groups},
     {GROWTH, sizeof growth.records, growth.records},
-    {0x15289, 0x8b, NULL}, {0x15314, 0x28, NULL}, {0x1533c, 0xe, NULL},
-    {0x15428, 0x74, NULL},
+    {0x151f6, 0x11e, NULL}, {0x15314, 0x28, NULL}, {0x1533c, 0xe, NULL},
+    {0x1534a, 0x152, NULL}, {0x1549c, sizeof pursuit_rolls, pursuit_rolls},
     {0x15812, 0x93, NULL},
     {0x158a5, 0x70, NULL},
     {0x15915, sizeof profiles.groups, profiles.groups},
+    {0x1597d, 0x91, NULL}, {0x15a0e, sizeof defeat_scenes, defeat_scenes},
     {0x15ab6, sizeof fieldLabels, fieldLabels},
     {0x15b03, sizeof settings, settings}, {0x15b51, sizeof savedLabels, savedLabels},
     {0x15be3, sizeof statusBlocks, statusBlocks},
@@ -630,11 +635,13 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x15feb, sizeof slotLabels, slotLabels},
     {0x1600d, sizeof badges, badges},
     {0x16049, sizeof loadLabels, loadLabels},
+    {0x16fe1, 0x483, NULL},
     {0x18000, 0x50e, NULL},
     {0x1850e, sizeof growth.limits, growth.limits},
     {0x1851b, 0x160, NULL},
     {0x1867b, sizeof transformedTypes, transformedTypes},
     {0x18683, 0x68, NULL},
+    {0x186eb, sizeof unidentified86eb, unidentified86eb},
     {0x186f3, 0x158, NULL},
     {0x1884b, sizeof technique_costs, technique_costs},
     {0x18893, 0x722, NULL},
@@ -651,7 +658,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x19fd7, 0x274, NULL},
     {0x1a3a8, 0x339, NULL},
     {0x1a6e1, 0x46c, NULL},
-    {0x1ac0b, 0xd5e, NULL},
+    {0x1ab4d, 0xe1c, NULL},
     {0x1b969, 0xd1, NULL},
     {0x1ba3a, 0x37, NULL},
     {0x1ba71, 0x38e, NULL},
@@ -977,10 +984,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
       fprintf(stderr, "Overlapping or out-of-range section at 0x%06zx\n", start);
       return 0;
     }
-    /* Banks $00 and $01 now have complete source coverage. A gap
+    /* Banks $00 through $03 now have complete source coverage. A gap
      * here must fail even when copying the input would hide it. */
-    if(start > cursor && cursor < 0x10000) {
-      fprintf(stderr,"Missing bank $00/$01 source at file offset 0x%06zx\n",cursor);
+    if(start > cursor && cursor < 0x20000) {
+      fprintf(stderr,"Missing source in banks $00 through $03 at file offset 0x%06zx\n",cursor);
       return 0;
     }
     memcpy(image+cursor, original+cursor, start-cursor);
@@ -1014,6 +1021,17 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   }
   assembled -= TRAINING_HOUSES;
   generated += TRAINING_HOUSES;
+
+  for(unsigned i = 0; i < DEFEAT_OPPONENTS; i++) {
+    uint8_t *compare = image + 0x159df + i*5;
+    if(compare[0] != 0xc9 || compare[1] != i) {
+      fprintf(stderr, "Invalid defeat opponent operand %u\n", i);
+      return 0;
+    }
+    compare[1] = defeat_opponents[i];
+  }
+  assembled -= DEFEAT_OPPONENTS;
+  generated += DEFEAT_OPPONENTS;
 
   /* Each checksum/complement byte pair contributes 255 to the sum. */
   unsigned sum = 510;

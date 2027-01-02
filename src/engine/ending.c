@@ -5,6 +5,22 @@
 #include "roster.h"
 #include <string.h>
 
+/* $02:D9D9 maps alternate battle records to the same title animation. */
+const uint8_t defeat_opponents[DEFEAT_OPPONENTS] = {
+  F_FRIEZA1, F_FRIEZA2, F_FRIEZA3, F_FRIEZA4,
+  F_FRIEZA99, F_FRIEZA100, F_FRIEZA104, F_VEGETA75
+};
+const uint8_t defeat_scenes[DEFEAT_OPPONENTS] = {2,3,4,5,2,4,5,1};
+const uint8_t defeat_cast[DEFEAT_SCENES] = {
+  F_VEGETA, F_VEGETA75, F_FRIEZA1, F_FRIEZA2, F_FRIEZA3, F_FRIEZA4
+};
+
+uint8_t namek_defeat_scene(uint8_t enemy) {
+  for(unsigned i = 0; i < DEFEAT_OPPONENTS; i++)
+    if(enemy == defeat_opponents[i]) return defeat_scenes[i];
+  return 2; /* First-form Frieza. */
+}
+
 typedef struct {
   unsigned page, x, y;
   enum { SMALL, LARGE } size;

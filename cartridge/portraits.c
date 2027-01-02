@@ -37,7 +37,14 @@ size_t pack_portrait_sections(Section *sections) {
   static uint8_t blocks[PAIR_COUNT][PACKED_CAPACITY(1024)];
   static PortraitColors colors;
   bool assigned[sizeof colors/ROW_BYTES] = {0};
-  static uint8_t records[5*ACTOR_PALETTES + (ACTOR_PALETTES+7)/8];
+  /* menu.s indexes the same stream directory from three bases.
+   * The half selectors restart at bit zero for each base. */
+  enum {
+    ACTOR_BYTES = (ACTOR_PALETTES+7)/8,
+    STORY_SIDE_BYTES = (ACTOR_PALETTES-PORTRAIT_ELDER+7)/8,
+    OBJECT_BYTES = (ACTOR_PALETTES-PORTRAIT_BALL_1+7)/8
+  };
+  static uint8_t records[5*ACTOR_PALETTES + ACTOR_BYTES + STORY_SIDE_BYTES + OBJECT_BYTES];
   uint8_t *graphics = records+2*ACTOR_PALETTES;
   uint8_t *sides = graphics+3*ACTOR_PALETTES;
   unsigned addresses[ACTOR_PALETTES] = {0};
@@ -78,7 +85,16 @@ size_t pack_portrait_sections(Section *sections) {
     graphics[3*i] = address;
     graphics[3*i+1] = address>>8;
     graphics[3*i+2] = address>>16;
-    sides[i/8] |= halves[source.drawing] << (i%8);
+    unsigned side = halves[source.drawing];
+    sides[i/8] |= side << (i%8);
+    if(i >= PORTRAIT_ELDER) {
+      unsigned story = i-PORTRAIT_ELDER;
+      sides[ACTOR_BYTES+story/8] |= side << (story%8);
+    }
+    if(i >= PORTRAIT_BALL_1) {
+      unsigned object = i-PORTRAIT_BALL_1;
+      sides[ACTOR_BYTES+STORY_SIDE_BYTES+object/8] |= side << (object%8);
+    }
 
     if(source.colors != i) continue;
     Palette inks;

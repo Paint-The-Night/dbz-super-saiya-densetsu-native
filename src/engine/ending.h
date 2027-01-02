@@ -7,6 +7,12 @@ enum {
   HOME_GOKU = 1, HOME_GOHAN = 2, HOME_PICCOLO = 4, HOME_KRILLIN = 8,
   HOME_YAMCHA = 16, HOME_TIEN = 32, HOME_CHIAOTZU = 64, VEGETA_CHALLENGE = 128
 };
+enum { DEFEAT_OPPONENTS = 8, DEFEAT_SCENES = 6 };
+extern const uint8_t defeat_opponents[DEFEAT_OPPONENTS];
+extern const uint8_t defeat_scenes[DEFEAT_OPPONENTS];
+extern const uint8_t defeat_cast[DEFEAT_SCENES];
+uint8_t namek_defeat_scene(uint8_t enemy);
+
 extern const uint8_t closing_roles[8];
 uint8_t select_ending_cast(Hero heroes[ALLY_SLOTS]);
 

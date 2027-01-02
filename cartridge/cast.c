@@ -16,6 +16,22 @@ static bool write_frame(uint8_t *out, unsigned id) {
   return true;
 }
 
+/* Ten unreferenced frames remain between the indexed poses.
+ * Each walking pair shares a head and alternates its feet. */
+#define WALK_FRAME(head, feet, attr) \
+  {(const SpritePart[]){{0,0,feet+1,attr},{-8,0,feet,attr}, \
+                        {0,-8,head+1,attr},{-8,-8,head,attr}},4,false}
+static const ActorPose unusedPoses[] = {
+  {(const SpritePart[]){{0,-6,63,0x68},{-8,-6,63,0x28},{0,0,167,0x26},{-8,0,166,0x26}},4,false},
+  WALK_FRAME(0x90,0x92,0x28), WALK_FRAME(0x90,0x94,0x28),
+  WALK_FRAME(0x96,0x98,0x28), WALK_FRAME(0x96,0x9a,0x28),
+  {(const SpritePart[]){{-4,0,0x9d,0x28},{-4,-8,0x9c,0x28}},2,false},
+  {(const SpritePart[]){{0,0,0x9f,0x28},{-8,0,0x9e,0x28},{-4,-8,0x9c,0x28}},3,false},
+  WALK_FRAME(0x5a,0x5c,0x2a), WALK_FRAME(0x5a,0x5e,0x2a),
+  WALK_FRAME(0x60,0x62,0x2c)
+};
+#undef WALK_FRAME
+
 static size_t pack_poses(Section *out) {
   static uint8_t players[2*PLAYER_KINDS], screen[2*POSE_COUNT];
   static uint8_t frames[0x82fe - 0x806c];
@@ -48,7 +64,18 @@ static size_t pack_poses(Section *out) {
     if(!size) return 0;
     out[3+i] = (Section){0x8000+pose_addresses[i], size, parts[i]};
   }
-  return 3+ACTOR_SHAPES;
+  static uint8_t encoded[sizeof unusedPoses/sizeof *unusedPoses][2+4*WORLD_PART_LIMIT];
+  size_t count = 3+ACTOR_SHAPES;
+  unsigned offset = 0x11250;
+  for(unsigned i = 0; i < sizeof unusedPoses/sizeof *unusedPoses; i++) {
+    if(i == 7) offset = 0x11528;
+    if(i == 9) offset = 0x11ae8;
+    size_t size = pack_pose(encoded[i], &unusedPoses[i]);
+    if(!size) return 0;
+    out[count++] = (Section){offset,size,encoded[i]};
+    offset += size;
+  }
+  return count;
 }
 
 static bool pack_resident_lists(uint8_t *dst, unsigned base, const uint8_t *ids,
@@ -104,7 +131,7 @@ static bool pack_overlays(Section *out) {
   return true;
 }
 
-_Static_assert(ACTOR_SHAPES+11 <= MAX_CAST_SECTIONS, "cast section limit");
+_Static_assert(ACTOR_SHAPES+20 <= MAX_CAST_SECTIONS, "cast section limit");
 size_t pack_cast(Section *out) {
   size_t count = pack_poses(out);
   if(!count || !pack_overlays(out+count)) return 0;
@@ -137,8 +164,9 @@ size_t pack_cast(Section *out) {
   }
   out[count++] = (Section){0x16aac, sizeof field, field};
   /* No room list points to the pair at $02:EE7E. */
-  out[count++] = (Section){0x16d17, 0xee7e - 0xed17, rooms};
-  out[count++] = (Section){0x16e80, 0xef4e - 0xee80, rooms+(0xee80-0xed17)};
+  rooms[0xee7e - 0xed17] = 24;
+  rooms[0xee7f - 0xed17] = 255;
+  out[count++] = (Section){0x16d17, sizeof rooms, rooms};
   out[count++] = (Section){0x19a28, sizeof bounds, bounds};
   /* Eleven more event reads overlap instructions, which are not event data. */
   out[count++] = (Section){0x1f0e9, 61*2, (const uint8_t *)walker_events};

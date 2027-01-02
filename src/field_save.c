@@ -156,7 +156,9 @@ bool save_field(const FieldGame *game, Battery *battery, unsigned slot) {
   progress[0xf0] = game->flightOrigin.savedMap;
   put_point(progress+0xc4,game->outdoorEntry);
   put_point(progress+0xcc,game->outdoorCamera);
-  progress[0xbf] = 2; /* 1 saved Flight only. 2 also saves the radar origin. */
+  /* Low nibble retains the save version (2 added the radar origin).
+   * A field save can have up to two pursuit returns still pending. */
+  progress[0xbf] = 2 | (battle->pursuitReturns << 4);
   progress[0xe4] = training->sessionsLeft;
   extra.facing = motion->facing;
   extra.course = motion->course;
@@ -324,7 +326,9 @@ static bool restore(FieldGame *game, const SaveRecord *record) {
   FieldState *field = &game->field;
   field->camera.position = point(progress+0xa6);
   game->radarEntrance = point(progress+0xde);
-  if(progress[0xbf] < 2) game->radarEntrance = start.position;
+  battle->pursuitReturns = progress[0xbf] >> 4;
+  if(battle->pursuitReturns > 2) return false;
+  if((progress[0xbf]&15) < 2) game->radarEntrance = start.position;
   if(progress[0xbf]) {
     game->outdoorEntry = point(progress+0xc4);
     game->outdoorCamera = point(progress+0xcc);

@@ -1,6 +1,6 @@
 ; See training_group in src/engine/encounter.c. The builder replaces
 ; each CMP operand with training_opponents.buildings[house].
-.segment "TRAINING"
+.segment "BANK02_SUPPORT"
 .org $02d8a5
 .a8
 .i16
@@ -34,6 +34,70 @@ chooseTrainingGroup:
     rtl
 trainingGroups:
 .assert * = $02d915, error, "training selector size changed"
+
+.org $02d97d
+.scope RoomArrival
+    ldy #0
+    sty $33
+    sty $35
+    ldy #128
+    sty $01a2
+    lda $01bd
+    cmp #158
+    bne second
+    lda $1648
+    bpl left
+    lda #142
+    sta $01a4
+    stz $0d59
+    bra done
+left:
+    ldy #80
+    sty $01a2
+    ldy #128
+    sty $01a4
+    stz $0d59
+    bra done
+second:
+    cmp #159
+    bne deck
+    ldy #76
+    sty $01a2
+    ldy #112
+    sty $01a4
+    stz $0d59
+    bra done
+deck:
+    cmp #50
+    bne ordinary
+    ldy #120
+    sty $01a4
+    bra done
+ordinary:
+    ldy #168
+    sty $01a4
+done:
+    rtl
+.endscope
+
+; Resolve the compared IDs from defeat_opponents during the build.
+.scope NamekDefeat
+    ldx #0
+    lda $0e01
+    .repeat 8, enemy
+        .if enemy
+            inx
+        .endif
+        cmp #enemy
+        beq matched
+    .endrepeat
+    lda #2
+    rtl
+matched:
+    lda $02da0e,x
+    rtl
+.endscope
+.assert * = $02da0e, error, "defeat scene table moved"
 
 ; State 13. The cave sparring event is the one defeat that branches
 ; directly back to the field here instead of restarting the game.

@@ -5745,6 +5745,14 @@ one of eight encounter groups in the zone table at $02:D6EA. Scripted
 encounter overrides, battle execution and menu rendering remain outside
 this API.
 
+During fast flight, $02:D262 reads the low three bits of the first random
+stream without advancing it. Four entries produce no pursuit, three add
+one fight and one adds two. A pending pursuit prevents another roll.
+Each return to the region sets pressure to 15. The countdown is zero
+while another fight is pending and 91 after the final return. Bubbles
+can skip a fight without consuming a return. The field save stores the
+remaining returns in the high nibble of its Flight version byte.
+
 ### First flight from Kame House
 
 In `tests/follow-up.inputs`, takeoff starts at frame 3042. The

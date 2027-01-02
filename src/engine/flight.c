@@ -195,6 +195,17 @@ const EncounterRegion *find_region(const EncounterRegion *regions, size_t count,
   return NULL;
 }
 
+/* $02:D262 samples the current first stream without advancing it.
+ * Count the return from this fight as well as the follow-up fights.
+ * The final return restores the normal delay instead of chaining. */
+const uint8_t pursuit_rolls[8] = {0,0,0,0,1,1,2,1};
+
+uint8_t flight_pursuit(const PlayerMotion *player, uint16_t seed, uint8_t pending) {
+  if(pending || !player->flying || player->speed.x != 4) return pending;
+  unsigned fights = pursuit_rolls[seed % 8];
+  return fights ? fights+1 : 0;
+}
+
 void enter_region(EncounterClock *clock, const EncounterRegion *region, const PlayerMotion *player,
                   uint8_t *reinforcements) {
   if(*reinforcements) {

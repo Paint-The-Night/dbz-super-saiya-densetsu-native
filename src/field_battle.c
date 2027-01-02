@@ -25,8 +25,7 @@ bool load_battle_region(FieldGame *game) {
                                              game->field.camera.position);
   b->zoneId = region ? region->zone : 0;
   if(!region) return true;
-  uint8_t reinforcements = 0;
-  enter_region(&game->field.clock, region, &game->field.player, &reinforcements);
+  enter_region(&game->field.clock, region, &game->field.player, &b->pursuitReturns);
   return !b->zoneId || load_encounter_zone(&b->zone, game->objects.map, b->zoneId);
 }
 

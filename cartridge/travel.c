@@ -62,7 +62,8 @@ bool pack_travel(Section out[TRAVEL_SECTIONS]) {
   for(unsigned i = 0; i < ENCOUNTER_ROWS; i++)
     memcpy(encounters+(0xd74a-0xd4a4)+8*i, encounter_rows[i].groups, 8);
 
-  /* Emit only referenced ranges. Unused runs between lists stay in the input. */
+  /* Two empty lists remain between the referenced regions. */
+  encounters[0xd519-0xd4a4] = encounters[0xd548-0xd4a4] = 255;
   /* The three directional pose tables share their generator with
    * the player. The four entries are down, up, left and right. */
   static uint8_t player[0x83cd-0x83a0];
@@ -82,11 +83,9 @@ bool pack_travel(Section out[TRAVEL_SECTIONS]) {
   player[28] = 0;
   memcpy(player+41,course,sizeof course);
   out[0] = (Section){0x83a0, sizeof player, player};
-  out[1] = (Section){0x154a4, 0xd519-0xd4a4, encounters};
-  out[2] = (Section){0x1551a, 0xd548-0xd51a, encounters+(0xd51a-0xd4a4)};
-  out[3] = (Section){0x15549, 0xd812-0xd549, encounters+(0xd549-0xd4a4)};
-  out[4] = (Section){0x37a2d, 0xfabb-0xfa2d, travel};
-  out[5] = (Section){0x37adb, 0xfbbd-0xfadb, travel+(0xfadb-0xfa2d)};
-  out[6] = (Section){0x37bbf, 0xfd5f-0xfbbf, travel+(0xfbbf-0xfa2d)};
+  out[1] = (Section){0x154a4, sizeof encounters, encounters};
+  out[2] = (Section){0x37a2d, 0xfabb-0xfa2d, travel};
+  out[3] = (Section){0x37adb, 0xfbbd-0xfadb, travel+(0xfadb-0xfa2d)};
+  out[4] = (Section){0x37bbf, 0xfd5f-0xfbbf, travel+(0xfbbf-0xfa2d)};
   return true;
 }

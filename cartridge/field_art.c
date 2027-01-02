@@ -90,14 +90,17 @@ static bool pack_sets(Section *out) {
   return true;
 }
 
-enum { FIELD_FIXED = 10 };
+enum { FIELD_FIXED = 11 };
 _Static_assert(FIELD_SHEETS + FIELD_SCHEMES + WORLD_POSES + SCENERY_LISTS + FIELD_FIXED
                <= MAX_FIELD_SECTIONS, "field section limit");
 
 size_t pack_field_art(Section *out) {
   static uint8_t palettes[FIELD_SCHEMES][256], colors[3*FIELD_ART_SETS];
   static uint8_t poses[WORLD_POSES][2+4*WORLD_PART_LIMIT], shapes[2*WORLD_POSES];
-  static uint8_t rooms[WORLD_POSES], bounds[2*WORLD_POSES], maps[BUILDING_COUNT];
+  /* The final scenery slot has no pose pointer. Its room is zero
+   * and its collision box is one 16 by 16 square. */
+  static uint8_t rooms[WORLD_POSES+1], maps[BUILDING_COUNT];
+  static uint8_t bounds[2*(WORLD_POSES+1)] = {[2*WORLD_POSES]=8,8};
   static uint8_t records[5*SCENERY_COUNT], pointers[2*SCENERY_LISTS];
   static uint8_t lists[SCENERY_LISTS][WORLD_SLOTS+1];
   if(!pack_sets(out)) return 0;
@@ -161,6 +164,8 @@ size_t pack_field_art(Section *out) {
     lists[i][list->count] = 255;
     out[count++] = (Section){0x8000+list_address[i], list->count+1, lists[i]};
   }
+  static const uint8_t unusedList[] = {175,255};
+  out[count++] = (Section){0x16611, sizeof unusedList, unusedList};
   out[count++] = (Section){0x164c8, sizeof pointers, pointers};
   return count;
 }
