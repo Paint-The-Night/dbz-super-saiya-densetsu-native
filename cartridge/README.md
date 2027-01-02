@@ -99,7 +99,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:97A1–9801 | 0097A1–009801 | 97 | hand.s, hold for enemy status and check Frieza restrictions |
 | $01:9802–988B | 009802–00988B | 138 | hand.s, battle commands, fight mode and submenu dispatch |
 | $01:988C–991D | 00988C–00991D | 146 | hand.s, training fee, escape and five-card check |
+| $01:991E–9A52 | 00991E–009A52 | 309 | hand.s, manual command dispatch, navigation, Goku and Dende prompts |
+| $01:9A53–9AE5 | 009A53–009AE5 | 147 | hand.s, fighter panel and page to slot conversion |
+| $01:9AE6–9C0B | 009AE6–009C0B | 294 | hand.s, undo a command, return its card and restore the fighter cursor |
+| $01:9C0C–9CF1 | 009C0C–009CF1 | 230 | hand.s, choose a card, check school and techniques, find the first live target |
 | $01:9CF2–9CFB | 009CF2–009CFB | 10 | Enemy record offsets in target order |
+| $01:9CFC–9DBB | 009CFC–009DBB | 192 | hand.s, confirm or cancel a target and record the fighter and card |
 | $01:9DBC–9DCB | 009DBC–009DCB | 16 | hand.s, resolve target column |
 | $01:9DCC–9DF8 | 009DCC–009DF8 | 45 | hand.s, accept a target or reopen the previous group |
 | $01:9DF9–9DFD | 009DF9–009DFD | 5 | Enemy slots in target order |
@@ -109,8 +114,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:A595–A690 | 00A595–00A690 | 252 | menu.s, walking and flying labels, reorder lists, speed and save questions |
 | $01:A691–A77A | 00A691–00A77A | 234 | menu.s, inventory pages, arrows, selection, description and card actions |
 | $01:A77B–AA17 | 00A77B–00AA17 | 669 | status.s, party frame, speed, experience, school and technique list |
+| $01:AA18–AB68 | 00AA18–00AB68 | 337 | hand.s, shared HP and Ki rows, recovery panels, card information and discard |
 | $01:AB69–AB7D | 00AB69–00AB7D | 21 | hand.s, equip a Scouter |
+| $01:AB7E–ABF1 | 00AB7E–00ABF1 | 116 | hand.s, card use and discard warnings and story messages |
+| $01:ABF2–ACE4 | 00ABF2–00ACE4 | 243 | hand.s, battle summary, status icons, menu selection and page offsets |
 | $01:ACE5–ACF5 | 00ACE5–00ACF5 | 17 | hand.s, battle command label selection |
+| $01:ACF6–AD2F | 00ACF6–00AD2F | 58 | hand.s, battle opening announcement |
+| $01:AD30–AE51 | 00AD30–00AE51 | 290 | hand.s, three fighter rows per page, arrows, portrait and details |
 | $01:AE52–AF08 | 00AE52–00AF08 | 183 | hand.s, target names, HP and selected card |
 | $01:AF09–AF1B | 00AF09–00AF1B | 19 | hand.s, advance to the next fighter record |
 | $01:AF1C–AF25 | 00AF1C–00AF25 | 10 | Target list row offsets |
@@ -118,8 +128,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:AF27–AFC1 | 00AF27–00AFC1 | 155 | hand.s, enemy status and Scouter checks |
 | $01:AFC2–AFCB | 00AFC2–00AFCB | 10 | Enemy status row offsets |
 | $01:AFCC–B087 | 00AFCC–00B087 | 188 | hand.s, enemy HP gauge |
+| $01:B088–B12F | 00B088–00B12F | 168 | hand.s, technique name, Ki cost, confirmation and targeting |
 | $01:B130–B157 | 00B130–00B157 | 40 | hand.s, skip empty enemy positions |
+| $01:B158–B178 | 00B158–00B178 | 33 | hand.s, selected technique during Body Change |
 | $01:B179–B1A3 | 00B179–00B1A3 | 43 | status.s, switch technique lists during Body Change |
+| $01:B1A4–B2C1 | 00B1A4–00B2C1 | 286 | card_offer.s, Spirit Bomb charge, spent wishes and restricted commands |
+| $01:B2C2–B316 | 00B2C2–00B316 | 85 | card_offer.s, six card names and page arrows |
 | $01:B317–B332 | 00B317–00B332 | 28 | card_offer.s, six card positions and page index |
 | $01:B333–B47C | 00B333–00B47C | 330 | menu.s, speed and save windows, load prompt and three party previews |
 | $01:B47D–B509 | 00B47D–00B509 | 141 | menu.s, notices, indoor commands, prompts and number display |

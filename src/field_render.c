@@ -2496,7 +2496,6 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   if(lesson) pose.slots[0] = (Enemy){.type=F_GOKU,.present=true,.position={128,152}};
   if(!standing_enemies(&sky,game,lesson ? &pose : &fight->enemies)) return false;
   TextPage page = {0};
-  draw_window(&page,2,2,28,8,false);
   bool settings = p->step >= BATTLE_MENU;
   bool order = p->step == SET_ORDER || p->step == CONFIRM_ORDER;
   bool detail = !lesson && !settings && p->step != BATTLE_OPTIONS && p->step != FIGHT_MODE;
@@ -2518,41 +2517,28 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   unsigned panel = sliding ? p->actor : selected;
   if(sliding && !changing) selected = panel;
   unsigned blink = ((p->age+1)/8)%2;
-  unsigned row = 4;
-  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-    const Hero *hero = &fight->heroes[i];
-    if(!hero->active) continue;
-    NameBuffer name;
-    TextSpan span;
-    if(!dialogue_insert(&span,&name,0x8000 | hero->type) ||
-       !write_card_name(&page,4,row,span)) return false;
-    if(!detail) {
-      stat_value(&page,11,row,hero->hp);
-      stat_value(&page,16,row,hero->ki);
-      stat_value(&page,21,row,hero->power);
-    } else {
-      if(i == selected) {
-        if(techniqueTarget) page.tiles[row][3] = 0x2927;
-        else if(sliding) page.tiles[row][3] = changing ? 0x2928 : 0x2927;
-        else page.tiles[row][3] = p->step != PICK_FIGHTER || (p->delay && p->delay <= 9) ? 0x2928 : 0x2927+blink;
-      } else if(fight->round.allies[i].state == READY_TO_ACT && i != panel)
-        page.tiles[row][3] = 0x252f;
-      if(i == panel) {
-        if(!fighter_panel(&page,&sky,hero,b->rules.types[hero->type].school)) return false;
-        if(sliding && fight->menu.targets[i] == AUTO_TARGET) page.tiles[8][15] = 0x2916;
-        if(changing && p->age == p->slideEnd+3) {
-          Portrait next;
-          if(!load_portrait(&next,fight->heroes[selected].type)) return false;
-          draw_portrait(&sky,&next,104,16);
-        }
-      }
+  if(!battle_roster_tiles(&page,fight,detail ? selected : 0,detail)) return false;
+  if(detail) {
+    const Hero *hero = &fight->heroes[panel];
+    if(!hero->active || hero->type >= b->rules.catalog.typeCount ||
+       !fighter_panel(&page,&sky,hero,b->rules.types[hero->type].school)) return false;
+    /* The cursor moves to the new fighter while the old portrait is still visible. */
+    if(changing && panel/BATTLE_ROWS == selected/BATTLE_ROWS)
+      page.tiles[4+2*(panel%BATTLE_ROWS)][3] = 0x2801;
+    unsigned row = 4+2*(selected%BATTLE_ROWS);
+    if(techniqueTarget) page.tiles[row][3] = 0x2927;
+    else if(sliding) page.tiles[row][3] = changing ? 0x2928 : 0x2927;
+    else page.tiles[row][3] = p->step != PICK_FIGHTER || (p->delay && p->delay <= 9) ? 0x2928 : 0x2927+blink;
+    if(sliding && fight->menu.targets[panel] == AUTO_TARGET) page.tiles[8][15] = 0x2916;
+    if(changing && p->age == p->slideEnd+3) {
+      Portrait next;
+      if(!load_portrait(&next,fight->heroes[selected].type)) return false;
+      draw_portrait(&sky,&next,104,16);
     }
-    row += 2;
+    for(unsigned i = 0; i < 3; i++)
+      for(unsigned j = 0; j < 2; j++)
+        page.tiles[4+2*i][17+j] = 0x2400+status_headings[i == 0 ? 2 : i+4][j];
   }
-  static const unsigned labels[3][2] = {{0x8a,0x8b},{0x8d,0x8e},{0x8c,0x8b}};
-  for(unsigned i = 0; i < 3; i++)
-    for(unsigned j = 0; j < 2; j++)
-      page.tiles[detail ? 4+2*i : 3][(detail ? 17 : 11+5*i)+j] = 0x2400+labels[i][j];
 
   if(order) page = (TextPage){0};
   bool training = game->training.trainingMatch != 0 || b->runAge;

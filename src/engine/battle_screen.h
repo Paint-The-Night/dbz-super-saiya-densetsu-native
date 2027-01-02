@@ -88,6 +88,8 @@ typedef struct {
 void status_grid_frame(TextPage *page, bool inBattle);
 extern const uint8_t status_headings[7][2], fallen_figures[8][7];
 unsigned status_neighbor(unsigned slot, bool vertical, bool backwards);
+enum { BATTLE_ROWS = 3 };
+bool battle_roster_tiles(TextPage *page, const Encounter *fight, unsigned selected, bool detail);
 bool recovery_target_tiles(TextPage *page, const StatusParty *party, unsigned slot);
 bool party_status_tiles(TextPage *page, const StatusParty *party);
 enum { PORTRAIT_SLOTS = 16 };

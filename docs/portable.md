@@ -4215,6 +4215,22 @@ its own and navigates inventories of 17 and 24 cards. Events 11, 13 and
 17 also use `draw_story_frame` to prepare the lower dialogue window.
 The host presents these tile maps.
 
+### Battle roster pages
+
+The command summary ($01:ABF2) shows the first three party slots with
+HP, Ki and BP. Manual selection ($01:AD30) displays slots 1–3, 4–6 or
+7–9 according to the current fighter. An empty slot leaves its row
+blank. The arrows appear at the top and bottom of the name window.
+The cursor can move to the next fighter while the previous portrait
+is still visible during a card slide.
+
+The C renderer shares the name, HP and Ki row with the recovery menu
+($01:AA4E). It uses the fighter’s growth path for the name. The ROM
+comparison checks 864 tile maps across party sizes and pages, including
+zero values, gaps, committed commands, charge, power and status icons.
+A field test cycles through all nine fighters, wraps both ways and
+selects the final fighter.
+
 ### Inventory pages
 
 The bag holds up to 24 cards in three pages of eight. The window

@@ -4725,6 +4725,32 @@ static void test_field_stats(void) {
   CHECK(save_field(&game,&battery,0));
 }
 
+static void test_fighter_pages(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  CHECK(start_field_game(&game));
+  FieldBattle *battle = &game.battle;
+  BattleAssets *assets = &battle->rules;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    CHECK(create_hero(&battle->party.heroes[i],assets->growth,&assets->catalog,i,1));
+  CHECK(start_field_battle(&game,0));
+  battle->prompt = (BattlePrompt){.step=PICK_FIGHTER};
+  FieldControls idle = {.direction=FACE_NONE};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    CHECK(battle->encounter.menu.cursor == i);
+    CHECK(render_field_game(&game,screen));
+    CHECK(step_field_game(&game,idle));
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_DOWN}));
+  }
+  CHECK(!battle->encounter.menu.cursor);
+  CHECK(step_field_game(&game,idle));
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_UP}));
+  CHECK(battle->encounter.menu.cursor == ALLY_SLOTS-1);
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+  CHECK(battle->encounter.menu.hero == ALLY_SLOTS-1);
+  CHECK(render_field_game(&game,screen));
+}
+
 static void test_battle_settings(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -8940,6 +8966,7 @@ int main(void) {
   test_flight_card();
   test_field_commands();
   test_field_stats();
+  test_fighter_pages();
   test_battle_settings();
   test_scouter_menu();
   test_bubbles_menu();

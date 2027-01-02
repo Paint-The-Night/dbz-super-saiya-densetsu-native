@@ -135,6 +135,8 @@ static void run_with_a(unsigned entry, uint8_t value) {
       CHECK(rom[0xe9555+cpu.x] == value-1u);
       return;
     }
+    /* Stop before the hand is drawn over the battle roster. */
+    if(entry == 0x01abf2 && cpu.k == 1 && cpu.pc == 0xac99) return;
     /* Inspect the selected map and palette before decompression or DMA. */
     if(entry == 0x06eb52 && cpu.k == 0 && cpu.pc == 0xc559) return;
     if(entry == 0x06ead4 && cpu.k == 0 && cpu.pc == 0x88c5) return;
@@ -1010,6 +1012,52 @@ static void test_hand_cursor(void) {
       }
     }
   }
+}
+
+static void test_battle_roster(void) {
+  for(unsigned count = 1; count <= ALLY_SLOTS; count++)
+    for(unsigned trial = 0; trial < 32; trial++)
+      for(unsigned view = 0; view <= (count+2)/3; view++) {
+        source = count*10000+trial*100+view;
+        memset(ram,0,sizeof ram);
+        Encounter fight = {0};
+        ram[0x1bb] = count;
+        fight.tactics.charging = trial&1;
+        fight.tactics.surcharge = trial&2;
+        ram[0xc37] = fight.tactics.charging ? 128 : 0;
+        ram[0xc36] = fight.tactics.surcharge ? 128 : 0;
+        for(unsigned i = 0; i < count; i++) {
+          if(i+1 < count && trial == 31 && i%2 == 0) continue;
+          unsigned base = 0xb00+32*i, path = (i+trial)%GROWTH_PATHS;
+          Hero *hero = &fight.heroes[i];
+          *hero = (Hero){.active=true,.path=path,.hp=trial ? 100+i : 0,
+                         .ki=trial%2 ? 0 : 11+i,.power=trial ? 100000*trial+i : 0};
+          ram[base] = 0xc0;
+          ram[base+28] = path;
+          write_point(base+3,(WorldPoint){hero->hp,hero->ki});
+          write_point(base+7,(WorldPoint){hero->power&65535,hero->power>>16});
+          if(trial&4) {
+            fight.heroStatus[i].active = true;
+            ram[base+25] = 128;
+          }
+          if(trial&8) {
+            fight.powerCards[i].card = CARD_KING_KAI;
+            ram[base] |= 32;
+          }
+          if(trial&16) {
+            fight.round.allies[i].state = READY_TO_ACT;
+            ram[base+24] = 128;
+          }
+        }
+        ram[0xd66] = view ? 38 : 33;
+        ram[0xd68] = 1;
+        ram[0xd63] = view ? view-1 : 0;
+        run(0x01b72b);
+        run(view ? 0x01ad30 : 0x01abf2);
+        TextPage page = {0};
+        CHECK(battle_roster_tiles(&page,&fight,3*ram[0xd63],view != 0));
+        compare_menu(&page);
+      }
 }
 
 static void test_inventory_pages(void) {
@@ -5476,6 +5524,7 @@ int main(int argc, char **argv) {
   test_battle_training();
   test_menu_strings();
   test_hand_cursor();
+  test_battle_roster();
   test_inventory_pages();
   test_card_offers();
   test_shop_cursor();

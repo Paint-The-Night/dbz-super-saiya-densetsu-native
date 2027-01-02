@@ -1,4 +1,5 @@
 #include "chase.h"
+#include "growth.h"
 #include "battle_screen.h"
 #include "field_art.h"
 #include "actors.h"
@@ -740,6 +741,52 @@ static void school_badge(TextPage *page, unsigned x, unsigned y, unsigned school
     page->tiles[y+j/2][x+1+j%2] = 0x2000 | symbol->palette<<10 | symbol->tiles[j];
 }
 
+/* $01:AA4E is shared by the recovery list and both battle panels. */
+static bool fighter_row(TextPage *page, unsigned row, const Hero *hero) {
+  return hero->path < GROWTH_PATHS &&
+         status_text(page,4,row,fighter_names[hero->path]) &&
+         status_number(page,11,row,hero->hp) && status_number(page,16,row,hero->ki);
+}
+
+static void health_headings(TextPage *page) {
+  for(unsigned i = 0; i < 7; i++)
+    page->tiles[3][11+i] = 0x2400+(i < 2 ? status_headings[2][i] :
+                                  i >= 5 ? status_headings[5][i-5] : 1);
+}
+
+/* $01:ABF2 shows the first three slots. $01:AD30 pages by slot,
+ * so a vacant slot leaves a hole instead of moving the next name up. */
+bool battle_roster_tiles(TextPage *page, const Encounter *fight, unsigned selected, bool detail) {
+  if(!fight || selected >= ALLY_SLOTS || !draw_menu_window(page,detail ? 38 : 33,0)) return false;
+  unsigned first = detail ? selected/BATTLE_ROWS*BATTLE_ROWS : 0;
+  if(detail) {
+    if(first) page->tiles[2][4] = 0x2926;
+    for(unsigned i = first+BATTLE_ROWS; i < ALLY_SLOTS; i++)
+      if(fight->heroes[i].active) page->tiles[9][4] = 0x2913;
+  } else {
+    health_headings(page);
+    for(unsigned i = 0; i < 2; i++) page->tiles[3][21+i] = 0x2400+status_headings[6][i];
+  }
+  for(unsigned i = first; i < first+BATTLE_ROWS; i++) {
+    const Hero *hero = &fight->heroes[i];
+    unsigned row = 4+2*(i-first);
+    if(!hero->active) continue;
+    if(!fighter_row(page,row,hero)) return false;
+    if(hero->path == PATH_GOKU) {
+      if(fight->tactics.charging) page->tiles[row][8] = 0x2153;
+      if(fight->tactics.surcharge) page->tiles[row][9] = 0x2152;
+    }
+    if(detail) {
+      if(fight->round.allies[i].state == READY_TO_ACT) page->tiles[row][3] = 0x252f;
+    } else {
+      if(hero->power && !status_number(page,21,row,hero->power)) return false;
+      if(fight->heroStatus[i].active) page->tiles[row][10] = 0x2130;
+      if(fight->powerCards[i].card) page->tiles[row][28] = 0x2132;
+    }
+  }
+  return true;
+}
+
 /* $01:8D34. The list shows all available fighters, even when the
  * selected card cannot increase their current HP or Ki. */
 bool recovery_target_tiles(TextPage *page, const StatusParty *party, unsigned slot) {
@@ -747,15 +794,12 @@ bool recovery_target_tiles(TextPage *page, const StatusParty *party, unsigned sl
   unsigned count = 0;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) count += hero_available(&party->heroes[i]);
   if(!draw_menu_layout(page,LAYOUT_RECOVERY,count)) return false;
-  for(unsigned i = 0; i < 7; i++)
-    page->tiles[3][11+i] = 0x2400+(i < 2 ? status_headings[2][i] :
-                                  i >= 5 ? status_headings[5][i-5] : 1);
+  health_headings(page);
   unsigned row = 4;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *member = &party->heroes[i];
     if(!hero_available(member)) continue;
-    if(member->path >= GROWTH_PATHS || !status_text(page,4,row,fighter_names[member->path]) ||
-       !status_number(page,11,row,member->hp) || !status_number(page,16,row,member->ki)) return false;
+    if(!fighter_row(page,row,member)) return false;
     row += 2;
   }
   const Hero *hero = &party->heroes[slot];

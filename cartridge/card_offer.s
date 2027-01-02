@@ -1,6 +1,195 @@
 ; Two columns of three cards per page, shared by shops and the rescue.
 .segment "CARD_PAGE"
-.org $01b317
+.org $01b1a4
+.a8
+.i16
+.scope SpecialPrompts
+charge = $0c37
+choice = $0d62
+state = $0d60
+spiritBomb:
+    stz state
+    stz $1117
+    stz $1129
+    stz choice
+    lda charge
+    bmi @charging
+    lda #36
+    ldx #$041a
+    jsl label
+    jmp $b090
+@charging:
+    lda charge
+    and #$8f
+    cmp #$85
+    bcc :+
+    jmp $b335
+:   lda #37
+    ldx #$041a
+    jsl label
+    lda #38
+    ldx #$051a
+    jsl label
+    inx
+    inx
+    lda charge
+    and #$3f
+    sta $00
+    stz $01
+    stz $03
+    jsl $01bf98
+    jmp $b090
+label:
+    sta $03
+    jsl $01bc0b
+    rtl
+lowKi:
+    lda #$80
+    sta $0d6a
+    ldx #$051a
+    jmp $b114
+
+; Each Porunga card carries its own three spent-wish bits.
+wishes:
+    lda #$a0
+    sta $071b
+    lda #3
+    sta $072c
+    stz $072d
+    jsl $018bc1
+    lda $7e2ba0,x
+    sta $00
+    asl
+    bcs :+
+    lda #0
+    bra @select
+:   asl
+    bcs :+
+    lda #1
+    bra @select
+:   lda #2
+@select:
+    sta $1133
+    sta choice
+    lda $00
+    asl
+    bcc :+
+    pha
+    ldx #$0106
+    jsl spent
+    pla
+:   asl
+    bcc :+
+    pha
+    ldx #$0206
+    jsl spent
+    pla
+:   asl
+    bcc :+
+    ldx #$0286
+    jsl spent
+:   rtl
+spent:
+    rep #$20
+    .a16
+    lda #$252f
+    sta $7e3000,x
+    sep #$20
+    .a8
+    rtl
+blank:
+    rtl
+cardTarget:
+    jsl $01aec0
+    stz state
+    lda $0ea0
+    cmp #1
+    beq :+
+    ldy #8
+    bra :++
+:   ldy #48
+:   jsl $0089ac
+    lda #$a0
+    sta $071b
+    lda #$80
+    sta $0d6a
+    rtl
+close:
+    lda #$80
+    sta $071b
+    rtl
+training:
+    lda #66
+    jmp $ace7
+locked:
+    jsl $01ace5
+    ldx #$04c8
+@erase:
+    lda #39
+    jsl label
+    rtl
+opening:
+    stz $0726
+    stz $0727
+    ldy #15
+    jsl $0089ac
+    inc state
+    lda #$80
+    sta $0d6a
+    rtl
+trainingLocked:
+    jsl training
+    ldx #$0548
+    jmp $b29b
+.endscope
+
+; Draw up to six names from the working list. See draw_card_offer.
+.scope OfferPage
+    lda #5
+    sta $1e
+    jsl firstCardOnPage
+    asl
+    tay
+    ldx #0
+@card:
+    rep #$20
+    lda f:cardNameOffsets,x
+    sta $00
+    stx a:$0020
+    tya
+    tax
+    sep #$20
+    lda $7e2220,x
+    sta $03
+    ldx a:$0020
+    phy
+    phx
+    jsl $01c517
+    plx
+    ply
+    inx
+    inx
+    iny
+    iny
+    rep #$20
+    tya
+    lsr
+    sep #$20
+    cmp $7e2261
+    bcs @previous
+    dec $1e
+    bpl @card
+    ldx #$025e
+    jsl $01a6fa
+@previous:
+    lda $0d63
+    beq :+
+    ldx #$009e
+    jsl $01a6f0
+:   rtl
+.endscope
+.assert * = $01b317, error, "card offer length"
+
 .a8
 .i16
 cardNameOffsets:
