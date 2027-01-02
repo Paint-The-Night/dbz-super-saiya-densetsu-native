@@ -8,5 +8,7 @@ enum {
   PATH_MAIMA, PATH_DENDE, PATH_GUEST
 };
 
+extern const uint8_t elder_forms[PATH_CHIAOTZU+1];
+extern const uint8_t reserve_forms[PATH_CHIAOTZU+1];
 extern const GrowthPath standard_growth[GROWTH_PATHS];
 #endif

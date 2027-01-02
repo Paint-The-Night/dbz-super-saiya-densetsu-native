@@ -3797,6 +3797,22 @@ static void test_ki_exercise(void) {
 }
 
 static void test_gravity_training(void) {
+  StoryProgram program = story_program(&rev1_story);
+  for(unsigned i = 0; i < program.count; i++) {
+    if(program.commands[i].op != STORY_GRAVITY_REMAINING) continue;
+    for(type = 0; type <= 10; type++) {
+      memset(ram, 0, sizeof ram);
+      uint8_t flags[32] = {0};
+      flags[16] = ram[0x180] = type;
+      /* A one-digit count leaves the byte after the terminator alone. */
+      StoryCursor cursor = {.next=i,.number={0,0,0x55}};
+      ram[0x1612] = 0x55;
+      StoryCommand cue;
+      run(0x03cdc5);
+      CHECK(step_story(&cursor, &program, flags, &cue));
+      CHECK(!memcmp(cursor.number, ram+0x1610, sizeof cursor.number));
+    }
+  }
   for(unsigned level = 14; level <= 32; level += 2) {
     memset(ram, 0, sizeof ram);
     Hero goku;
@@ -3809,9 +3825,13 @@ static void test_gravity_training(void) {
     CHECK(advance_ship_training(&goku, check.assets.growth));
     compare_member(0xb00, goku);
   }
-  for(type = 0; type < 1024; type++) {
+  /* Exercise both sides of the cutoff, including the hardware multiplier's
+   * eight-bit wrap at 2,560 HP and the largest 16-bit maximum. */
+  static const uint16_t extraMaxima[] = {2559,2560,2561,2570,5119,5120,65535};
+  for(type = 0; type < 2*(1024 + sizeof extraMaxima/sizeof *extraMaxima); type++) {
     memset(ram, 0, sizeof ram);
-    Hero leader = {.active=true,.maxHp=type,.hp=(type/10)*3+type%2};
+    unsigned maximum = type/2 < 1024 ? type/2 : extraMaxima[type/2-1024];
+    Hero leader = {.active=true,.maxHp=maximum,.hp=3*(uint8_t)(maximum/10)+type%2};
     put_member(0xb00, leader);
     uint8_t flags[32] = {0};
     flags[1] = ram[0x171] = 0xad;
@@ -4326,9 +4346,10 @@ static void test_story_roster_changes(void) {
   const StoryOp changes[] = {STORY_SOLO_LEADER,STORY_LEAD_WITH_PICCOLO,STORY_GATHER_ALLIES,
                               STORY_SELECT_FIGHTERS,STORY_ADD_GUEST};
   for(unsigned test = 0; test < sizeof changes/sizeof *changes; test++) {
-    for(type = 0; type < 512; type++) {
+    StoryOp op = changes[test];
+    unsigned cases = op == STORY_SELECT_FIGHTERS ? 2048 : 512;
+    for(type = 0; type < cases; type++) {
       memset(ram, 0, sizeof ram);
-      StoryOp op = changes[test];
       FieldParty party = {0};
       StoryBattleState state = {0};
       uint8_t count = 0, flags[32] = {0};
@@ -4354,6 +4375,18 @@ static void test_story_roster_changes(void) {
       flags[2] = ram[0x172] = type&15;
       flags[3] = ram[0x173] = (type>>4&15)*2;
       flags[4] = ram[0x174] = type&256 ? 8 : 0;
+      if(op == STORY_SELECT_FIGHTERS) {
+        /* Exercise each selector and the sticky completion bit separately.
+         * Test selection directly even if the event would skip the battle. */
+        flags[3] |= (type&512 ? 32 : 0) | (type&1024 ? 1 : 0);
+        ram[0x173] = flags[3];
+        StoryCursor progress = {.next=index[STORY_CHECK_PROGRESS]};
+        StoryCommand checkProgress;
+        run(0x03cb81);
+        CHECK(step_story(&progress, &program, flags, &checkProgress));
+        CHECK(checkProgress.op == STORY_CHECK_PROGRESS);
+        CHECK(!memcmp(flags, ram+0x170, sizeof flags));
+      }
       StoryCursor cursor = {.next=index[op]};
       StoryCommand cue;
       CHECK(step_story(&cursor, &program, flags, &cue) && cue.op == op);

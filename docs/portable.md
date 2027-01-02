@@ -2178,7 +2178,11 @@ CPU tests check the tally and reward for 12 win distributions at each
 of 47 starting levels. The event route exercises one loss and ten wins,
 one per setting, for 6,320 experience. It supplies battle results and
 the phase change between wins five and six. Separate tests compare
-the health gate in events 67 and 76 at 1,024 maximum HP values.
+the health gate in events 67 and 76 at 1,031 maximum HP values. The
+tests check the cutoff and one HP above it, including the wrap at
+2,560 maximum HP. The timed bouts use 10, 6 and 3 rounds. The cartridge
+build takes those limits directly from `training_round_limits` at
+$03:CC5C. Event 69’s remaining count is checked from zero to ten wins.
 
 ### Event 22 chase
 
@@ -5972,7 +5976,9 @@ Event 45 trains the remaining party after the guest removals. Pass
 `STORY_TRAIN_PARTY` to `apply_story_party`. It changes the forms of
 growth paths 0 through 6 and applies the game's extra level increment.
 A gain of two advances three levels below the cap. The original form
-table has seven entries. The C routine rejects unsupported party mixes
+table has seven entries. The cartridge build writes `elder_forms` at
+$03:CFFC and `reserve_forms` at $03:D249 from the same tables that
+the C player uses. The C routine rejects unsupported party mixes
 that would read beyond it.
 
 Event 60 can use `STORY_FUSE_PICCOLO` to select the level 48 row on
@@ -6018,6 +6024,13 @@ marching order and count. The event 73 route starts with a two-member
 party and four level-nine candidates. It tries both flag layouts and
 all 16 subsets, runs 30 automatic battles with fixed random inputs and
 checks both cases that skip the battle. It stops at entry to event 17.
+
+Flag 29 chooses which recruitment flags count toward completion.
+Flag 35 independently chooses which fighters to omit from the temporary
+team. The ROM test exercises both sets of four recruitment bits, both
+selectors and the previous value of completion flag 24. It compares
+2,048 combinations, calling the roster routine directly even when the
+event would otherwise skip it.
 
 #### Map rosters
 

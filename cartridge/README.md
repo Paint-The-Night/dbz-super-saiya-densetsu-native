@@ -348,11 +348,27 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:C856–C8F1 | 01C856–01C8F1 | 156 | field_events.s, mark Earth fighters, restore Goku and check training time |
 | $03:C8F2–CA2C | 01C8F2–01CA2C | 315 | field_events.s, field damage, fallen hero messages and chest burst |
 | $03:CA2D–CAE1 | 01CA2D–01CAE1 | 181 | field_events.s, select the Flight landing map, position and camera |
+| $03:CAE2–CB80 | 01CAE2–01CB80 | 159 | field_events.s, color changes, temporary Earth fighters and party recall |
+| $03:CB81–CBFE | 01CB81–01CBFE | 126 | field_events.s, recruitment check, burst animation and guest order |
+| $03:CBFF–CC5B | 01CBFF–01CC5B | 93 | field_events.s, timed battle setup and round counter |
+| $03:CC5C–CC5E | 01CC5C–01CC5E | 3 | dialogue.c, round limits for the three timed battles |
+| $03:CC5F–CCD3 | 01CC5F–01CCD3 | 117 | field_events.s, Yamcha and Krillin checks, side battle and win count |
+| $03:CCD4–CD2D | 01CCD4–01CD2D | 90 | field_events.s, training HP cutoff and gravity wins |
+| $03:CD2E–CDB0 | 01CD2E–01CDB0 | 131 | field_events.s, gravity experience and level display |
+| $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | story_assets.c, gravity rewards |
+| $03:CDC5–CDE6 | 01CDC5–01CDE6 | 34 | field_events.s, remaining gravity wins |
 | $03:CDE7–CE24 | 01CDE7–01CE24 | 62 | field_events.s, ship door choice and room transition |
 | $03:CE25–CF70 | 01CE25–01CF70 | 332 | field_events.s, survivor flags, panel, Ki trainee setup and chase damage |
 | $03:CF71–CF8B | 01CF71–01CF8B | 27 | field_events.s, resume the parent event |
-| $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
+| $03:CF8C–CFFB | 01CF8C–01CFFB | 112 | field_events.s, party removal and Grand Elder training |
+| $03:CFFC–D002 | 01CFFC–01D002 | 7 | party.c, Grand Elder fighter forms |
+| $03:D003–D062 | 01D003–01D062 | 96 | field_events.s, field art, return camera and walker removal |
+| $03:D063–D0C9 | 01D063–01D0C9 | 103 | field_events.s, freeze, clear and resume walkers |
+| $03:D0CA–D143 | 01D0CA–01D143 | 122 | field_events.s, stage a pair, refresh the cast and trade Scouter cards |
 | $03:D144–D1B3 | 01D144–01D1B3 | 112 | field_events.s, save, flash and restore the Grand Elder’s room palette |
+| $03:D1B4–D248 | 01D1B4–01D248 | 149 | field_events.s, Piccolo fusion and reserve training |
+| $03:D249–D24F | 01D249–01D24F | 7 | party.c, reserve fighter forms |
+| $03:D250–D2CF | 01D250–01D2CF | 128 | field_events.s, remove Dragon Balls, save walkers, check inventory and restore power |
 | $03:D2D0–D2F1 | 01D2D0–01D2F1 | 34 | field_events.s, reset Gohan’s form and transient party flags |
 | $03:D2F2–D38A | 01D2F2–01D38A | 153 | field_events.s, map entry dispatch and invasion scene |
 | $03:D38B–D3B8 | 01D38B–01D3B8 | 46 | field_events.s, set the four fighters’ poses at the invasion site |

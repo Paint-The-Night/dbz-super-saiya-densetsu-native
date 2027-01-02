@@ -128,6 +128,13 @@ bool resolve_story_battle(StoryCursor *cursor, bool victory) {
   return true;
 }
 
+/* Event 73 tracks Krillin, Yamcha, Tien and Chiaotzu in two sets of
+ * recruitment flags. The completion check and the temporary battle roster
+ * select their sets independently (story flags 29 and 35 respectively). */
+static unsigned earth_recruits(const uint8_t flags[32], bool secondSet) {
+  return (secondSet ? flags[3] >> 1 : flags[2]) & 15;
+}
+
 bool step_story(StoryCursor *cursor, const StoryProgram *program,
                 uint8_t flags[32], StoryCommand *cue) {
   if(!cursor || !program || !program->commands || !flags || !cue || cursor->ended ||
@@ -159,7 +166,7 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
       break;
     case STORY_TRAIN_PARTY: flags[19] |= 32; break;
     case STORY_SELECT_FIGHTERS:
-      command.value = (flags[4]&8) ? (flags[3]>>1)&15 : flags[2]&15;
+      command.value = earth_recruits(flags, flags[4] & 8);
       break;
     case STORY_FLANK_PLAYER:
       next.inserts[0] = (flags[3]&16) ? 0x802e : 0x802b;
@@ -173,8 +180,7 @@ bool step_story(StoryCursor *cursor, const StoryProgram *program,
       if(!command.detail) command.value = next.selectedKind;
       break;
     case STORY_CHECK_PROGRESS:
-      if((flags[3]&32) ? (flags[3]&30) == 30 : (flags[2]&15) == 15)
-        flags[3] |= 1;
+      if(earth_recruits(flags, flags[3] & 32) == 15) flags[3] |= 1;
       break;
     case STORY_CHECK_CARD:
       next.inserts[0] = (next.inserts[0]&0xff00) | value;

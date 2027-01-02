@@ -284,6 +284,74 @@ invasionMusic:
 .assert * = $03f3a1, error, "invasion events size changed"
 
 .segment "ENTRY_EVENTS"
+.org $03d250
+.a8
+.i16
+.scope StoryItems
+removeDragonBalls:
+    lda #33
+@next:
+    pha
+    jsl $01c69b
+    pla
+    inc
+    cmp #40
+    bcc @next
+    lda $1652
+    cmp #6
+    bcc @done
+    lda $0170
+    ora #1
+    sta $0170
+@done:
+    rtl
+saveWalkers:
+    rep #$20
+    .repeat 2, slot
+        lda $1182+7*slot
+        sta $7e2ae0+4*slot
+        lda $1184+7*slot
+        sta $7e2ae2+4*slot
+    .endrepeat
+    sep #$20
+    rtl
+checkCard:
+    lda #23
+    sta $1640
+    jsl $01c6ae
+    bcc @found
+    lda $0170
+    and #$fe
+    sta $0170
+    rtl
+@found:
+    lda $0170
+    ora #1
+    sta $0170
+    rtl
+restorePower:
+    jsl $01fe7e
+    rtl
+dismissAndRestore:
+    ldy #0
+@next:
+    lda $1180,y
+    and #$3f
+    cmp #30
+    bne @skip
+    lda #0
+    sta $1180,y
+@skip:
+    jsl $008b07
+    iny
+    cpy #16*7
+    bcc @next
+    jsl $01fe7e
+    rtl
+.assert * = $03d2d0, error, "story item length"
+.endscope
+
+.segment "ENTRY_EVENTS"
 .org $03d2d0
 .a8
 .i16
@@ -1237,6 +1305,159 @@ meetElder:
 @done:
     rtl
 .assert * = $03f5f6, error, "Elder triggers size changed"
+
+.segment "ELDER_FLASH"
+.org $03d003
+.a8
+.i16
+.scope FieldCast
+saveFieldArt:
+    stz $01d2
+    lda #$80
+    sta $01d4
+    lda $01d3
+    sta $01d5
+    rtl
+centerReturnView:
+    rep #$20
+    .a16
+    lda $01a2
+    sta $01aa
+    sec
+    sbc #128
+    sta $01a6
+    lda $01a4
+    sta $01ac
+    sec
+    sbc #120
+    sta $01a8
+    sep #$20
+    .a8
+    rtl
+dismissWalkers:
+    lda $0183
+    and #4
+    beq @start
+    lda $164d
+    cmp #4
+    bcc @start
+    lda $0170
+    ora #$80
+    sta $0170
+@start:
+    ldy #0
+@next:
+    lda $1180,y
+    and #$3f
+    cmp #39
+    bne @skip
+    lda #0
+    sta $1180,y
+@skip:
+    jsl $008b07
+    iny
+    cpy #16*7
+    bcc @next
+    rtl
+freezeCast:
+    stz $2130
+    lda #$82
+    sta $2131
+    lda #$ec
+    sta $2132
+    lda #$b6
+    sta $1671
+    lda #$83
+    sta $1677
+    ldy #900
+    sty $1673
+    ldy #1968
+    sty $1675
+    ldy #0
+@next:
+    lda $1186,y
+    ora #$80
+    sta $1186,y
+    jsl $008b07
+    iny
+    cpy #6*7
+    bcc @next
+    rtl
+clearFrozenCast:
+    stz $1671
+    lda #32
+    jsl $03bc33
+    lda #54
+    jsl $03bc33
+    rtl
+resumeWalkers:
+    stz $2130
+    lda #$e0
+    sta $2132
+    ldy #0
+@next:
+    lda $1186,y
+    and #$7f
+    sta $1186,y
+    jsl $008b07
+    iny
+    cpy #6*7
+    bcc @next
+    rtl
+stagePair:
+    lda #16
+    sta $01bc
+    lda #$9d
+    sta $1671
+    lda #$a7
+    sta $1678
+    stz $1677
+    stz $167e
+    rep #$20
+    .a16
+    ldy #656
+    sty $1673
+    ldy #1104
+    sty $1675
+    ldy #624
+    sty $167a
+    ldy #1136
+    sty $167c
+    lda #512
+    sta $01a6
+    clc
+    adc #128
+    sta $01aa
+    lda #1024
+    sta $01a8
+    clc
+    adc #120
+    sta $01ac
+    sep #$20
+    .a8
+    rtl
+refreshFieldCast:
+    jsl $0393fa
+    jsl $008921
+    rtl
+tradePair:
+    lda #16
+    jsl $01c6ae
+    bcs @done
+    lda #17
+    jsl $01c6ae
+    bcs @done
+    lda $0172
+    ora #16
+    sta $0172
+    lda #16
+    jsl $01c69b
+    lda #17
+    jsl $01c69b
+@done:
+    rtl
+.assert * = $03d144, error, "field cast length"
+.endscope
 
 ; The Grand Elder's palette flash. See tick_palette_flash in story.c.
 .segment "ELDER_FLASH"
@@ -2315,6 +2536,445 @@ suspend:
 .assert * = $03fe2a, error, "Suspend event size changed"
 .endscope
 
+.segment "RESUME_EVENT"
+.org $03cf8c
+.a8
+.i16
+.scope ElderParty
+removeHero:
+    jsl storeTeam
+    lda $164c
+    jsl findActivePath
+    bcs @done
+    cpy #8*32
+    beq @clear
+@shift:
+    lda $0b20,y
+    sta $0b00,y
+    iny
+    cpy #8*32
+    bcc @shift
+@clear:
+    lda #0
+    sta $0b00,y
+    lda $164c
+    cmp #12
+    beq @done
+    dec $01bb
+@done:
+    rtl
+
+; Pass a gain of two to the level loop, then refresh party ratings.
+trainParty:
+    ldy #0
+@next:
+    lda $0b00,y
+    bpl @skip
+    lda #0
+    xba
+    lda $0b1c,y
+    cmp #8
+    beq @skip
+    cmp #11
+    bcs @skip
+    sta $164c
+    tax
+    lda $03cffc,x       ; elder_forms in party.c
+    sta $0b01,y
+    lda #2
+    sta $164d
+    phy
+    jsl NamekParty::trainHero
+    ply
+@skip:
+    jsl $008af1
+    cpy #9*32
+    bcc @next
+    jsl $06e8ee
+    lda $0183
+    ora #$20
+    sta $0183
+    rtl
+.assert * = $03cffc, error, "Elder party length"
+.endscope
+
+; Story commands after the Flight card landing.
+.segment "FLIGHT_LANDING"
+.org $03cae2
+.a8
+.i16
+.scope TrainingScenes
+setPinkTint:
+    ldy #$41df
+    sty $03dc
+    inc $0715
+    rtl
+setBlueTint:
+    ldy #$7fda
+    sty $03dc
+    inc $0715
+    rtl
+
+; A set bit excludes that fighter. The flags follow menu order, not path order.
+selectFighters:
+    jsl storeTeam
+    jsl savePartyOrder
+    jsl clearFieldTeam
+    stz $10
+    ldy #0
+    lda $0174
+    and #8
+    beq @first
+    lda $0173
+    lsr
+    bra @choose
+@first:
+    lda $0172
+@choose:
+    .macro recruitIfMissing path
+        lsr
+        bcs :+
+        pha
+        lda #path
+        jsl addFighter
+        pla
+:
+    .endmacro
+    recruitIfMissing 3   ; Krillin
+    recruitIfMissing 5   ; Yamcha
+    recruitIfMissing 4   ; Tien
+    recruitIfMissing 6   ; Chiaotzu
+    .delmacro recruitIfMissing
+    lda $10
+    sta $01bb
+    rtl
+addFighter:
+    pha
+    jsl loadSavedHero
+    pla
+    sta $0b1c,y
+    jsl $008af1
+    inc $10
+    rtl
+
+recallParty:
+    ldy #0
+@next:
+    lda $0b00,y
+    bpl @restore
+    lda #$80
+    sta $0b00,y
+    jsl $008af1
+    cpy #4*32
+    bcc @next
+@restore:
+    jsl storeTeam
+    jsl clearFieldTeam
+    jsl restorePartyOrder
+    lda $10
+    sta $01bb
+    rtl
+
+checkProgress:
+    lda $0173
+    and #$20
+    beq @first
+    lda $0173
+    and #$1e
+    cmp #$1e
+    bcc @done
+@complete:
+    lda $0173
+    ora #1
+    sta $0173
+@done:
+    rtl
+@first:
+    lda $0172
+    and #15
+    cmp #15
+    bcs @complete
+    rtl
+
+trainingBurst:
+    lda $1669
+    and #$7f
+    jsr $8000
+    .addr NamekParty::startBurst, animateBurst
+animateBurst:
+    jsl $03bda7
+    lda #$80
+    sta $a9
+    lda $01e2
+    cmp #1
+    beq @alternate
+    lda #24
+    bra @show
+@alternate:
+    lda #20
+@show:
+    sta $a8
+    rtl
+
+moveGuestBack:
+    jsl savePartyOrder
+    jsl storeTeam
+    ldx #0
+@find:
+    lda $0190,x
+    cmp #$ff
+    beq @done
+    cmp #12
+    beq @guest
+    inx
+    bra @find
+@guest:
+    lda $0191,x
+    cmp #$ff
+    beq @done
+    sta $0190,x
+    lda #12
+    sta $0191,x
+    jsl restorePartyOrder
+@done:
+    rtl
+levelsToEleven:
+    lda #11
+    sec
+    sbc $0b02
+    sta $164d
+    rtl
+
+timedTraining:
+    lda #1
+    sta $164b
+    lda #26
+    sta $0ea3
+    ldy #$8000
+    sty $1640
+    lda $01e2
+    beq @music
+    lda #1
+    sta $1640
+@music:
+    lda #132
+    jsl $0485a1
+    ldy #$8081
+    sty $1620
+    lda #$ff
+    sta $1622
+    lda #0
+    xba
+    lda $01db
+    tax
+    lda $03cc5c,x       ; training_round_limits in dialogue.c
+    sta $07b7
+    txa
+    jsr $8000
+    .addr tenRounds, sixRounds, threeRounds
+tenRounds:
+    ldy #$8081
+    sty $1610
+    lda #$ff
+    sta $1612
+    rtl
+sixRounds:
+    ldy #$ff86
+    sty $1610
+    rtl
+threeRounds:
+    ldy #$ff83
+    sty $1610
+    rtl
+.assert * = $03cc5c, error, "timed training length"
+
+.segment "TRAINING_RESULTS"
+.org $03cc5f
+checkYamcha:
+    lda #5
+    jsl findActivePath
+    bcs @done
+    lda $0174
+    ora #2
+    sta $0174
+@done:
+    rtl
+checkKrillin:
+    lda #3
+    jsl findActivePath
+    bcs @absent
+    lda $0173
+    ora #1
+    sta $0173
+    rtl
+@absent:
+    lda $0173
+    and #$fe
+    sta $0173
+    rtl
+
+sideBattle:
+    lda $1669
+    and #$7f
+    jsr $8000
+    .addr startBattle, finishBattle
+startBattle:
+    lda $01e7
+    lsr
+    bcc @normal
+    lda #4
+    bra @start
+@normal:
+    lda #0
+@start:
+    sta $164b
+    lda #$81
+    sta $1669
+    lda #132
+    jsl $0485a1
+    jsl $0097e9
+    lda #32
+    sta $0c41
+    rtl
+finishBattle:
+    stz $01bc
+    stz $1669
+    rtl
+countWin:
+    inc $01db
+    lda $01db
+    cmp #3
+    bcc @done
+    lda $0170
+    ora #1
+    sta $0170
+@done:
+    rtl
+
+; Compare HP against three times the low byte of floor(max HP / 10).
+checkTrainingHp:
+    ldy $0b0a
+    sty $4204
+    lda #10
+    sta $4206
+    .repeat 8
+        nop
+    .endrepeat
+    ldy $4214
+    tya
+    sta $4202
+    lda #3
+    sta $4203
+    xba
+    xba
+    nop
+    ldy $4216
+    cpy $0b03
+    bcc @healthy
+    lda $0171
+    and #$fe
+    sta $0171
+    rtl
+@healthy:
+    lda $0171
+    ora #1
+    sta $0171
+    rtl
+
+gravityWin:
+    lda #0
+    xba
+    lda $1651
+    tax
+    inc $0136,x
+    inc $0180
+    lda $0180
+    cmp $164c
+    bcc @done
+    lda $0170
+    ora #1
+    sta $0170
+@done:
+    rtl
+gravityReward:
+    ldx #0
+    stx $20
+    stx $164e
+@row:
+    lda #0
+    xba
+    lda $20
+    cmp #10
+    bcs @award
+    asl
+    tax
+    rep #$20
+    lda $03cdb1,x       ; rev1_story.gravityRewards
+    sta $17ed
+    stz $17eb
+    sep #$20
+    ldx $20
+    lda $0136,x
+    sta $17ea
+    jsl $1c806c
+    rep #$20
+    lda $17ef
+    clc
+    adc $164e
+    sta $164e
+    sep #$20
+    inc $20
+    bra @row
+@award:
+    stz $1650
+    rep #$20
+    lda $0b0f
+    clc
+    adc $164e
+    sta $0b0f
+    sep #$20
+    lda $0b11
+    adc $1650
+    sta $0b11
+    ldy #0
+    jsl $03841e
+    lda $0b02
+    sta $00
+    stz $01
+    stz $03
+    jsl $06ea0e
+    jsl $06eaa8
+    lda $0d6d
+    sta $1610
+    lda $0d6c
+    sta $1611
+    lda #$ff
+    sta $1612
+    rtl
+.assert * = $03cdb1, error, "gravity reward length"
+
+.segment "ROOM_FORK"
+.org $03cdc5
+gravityRemaining:
+    lda $0180
+    beq @ten
+    lda #10
+    sec
+    sbc $0180
+    ora #$80
+    sta $1610
+    lda #$ff
+    sta $1611
+    rtl
+@ten:
+    ldy #$8081
+    sty $1610
+    lda #$ff
+    sta $1612
+    rtl
+.assert * = $03cde7, error, "gravity counter length"
+.endscope
+
 ; Room 63 has a working door on the left and a broken one on the right.
 .segment "ROOM_FORK"
 .org $03cde7
@@ -2737,7 +3397,7 @@ restoreParty:
 .assert * = $03a6e1, error, "training menu length"
 .endscope
 
-.segment "SIDE_ACTIONS"
+.segment "ROOM_FORK"
 .org $03ce25
 .a8
 .i16
@@ -3044,4 +3704,77 @@ load:
     iny
     bra @site
 .assert * = $039a28, error, "overlay loader length"
+.endscope
+
+.segment "ELDER_FLASH"
+.org $03d1b4
+.a8
+.i16
+.scope PiccoloTraining
+fusePiccolo:
+    lda #2
+    jsl $0385f0
+    jsl $06e8ee
+    rtl
+
+; Collect the Earth fighters who are absent from the field party.
+trainReserves:
+    jsl $01fe4b
+    jsl storeTeam
+    lda #61
+    sta $7e2841
+    lda #0
+    sta $7e285b
+    lda #3
+    sta $00
+    ldy #0
+    ldx #3*32
+@collect:
+    lda $7e2800,x
+    cmp #$c0
+    bcs @skip
+    lda $00
+    sta $0190,y
+    iny
+@skip:
+    inc $00
+    jsl $008afc
+    cpx #7*32
+    bcc @collect
+    lda #$ff
+    sta $0190,y
+    jsl clearFieldTeam
+    jsl restorePartyOrder
+    ldy #0
+@train:
+    lda $0b00,y
+    bpl @advance
+    lda $0b02,y
+    inc
+    sta $00
+    lda $7e2842
+    sec
+    sbc $00
+    sta $164d
+    lda $0b1c,y
+    sta $164c
+    xba
+    lda #0
+    xba
+    tax
+    lda $03d249,x       ; reserve_forms in party.c
+    sta $0b01,y
+    phy
+    jsl NamekParty::trainHero
+    ply
+@advance:
+    jsl $008af1
+    ; Rev 1 tests X even though Y is the active party offset.
+    cpx #7*32
+    bcc @train
+    jsl $01fe4b
+    jsl $06e8ee
+    jsl storeTeam
+    rtl
+.assert * = $03d249, error, "reserve training length"
 .endscope

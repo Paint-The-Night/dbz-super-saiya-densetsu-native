@@ -163,7 +163,8 @@ bool apply_story_view(DialogueState *state, StoryCommand cue);
 void center_return_view(DialogueState *state, WorldPoint player);
 void capture_story_view(DialogueState *state, const FieldState *field);
 
-enum { GRAVITY_ROWS = 10 };
+enum { GRAVITY_ROWS = 10, TIMED_TRAINING_BOUTS = 3 };
+extern const uint8_t training_round_limits[TIMED_TRAINING_BOUTS];
 typedef struct { uint8_t wins[GRAVITY_ROWS]; } GravityLog;
 
 typedef struct {

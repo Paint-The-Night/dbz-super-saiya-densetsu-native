@@ -540,7 +540,7 @@ bool apply_story_condition(DialogueState *state, StoryCommand cue, uint8_t flags
     return true;
   }
   if(cue.op == STORY_COUNT_WIN) {
-    if(++state->trainingWins >= 3) flags[0] |= 1;
+    if(++state->trainingWins >= TIMED_TRAINING_BOUTS) flags[0] |= 1;
     return true;
   }
   SupportInventory *cards = state->inventory;
@@ -618,12 +618,13 @@ bool apply_story_view(DialogueState *state, StoryCommand cue) {
   return true;
 }
 
+const uint8_t training_round_limits[TIMED_TRAINING_BOUTS] = {10, 6, 3};
+
 bool prepare_timed_training(TimedTraining *out, StoryCursor *story,
                             const DialogueState *state, unsigned playerKind, StoryCommand cue) {
-  static const uint8_t limits[] = {10,6,3};
   if(!out || !story || !state || cue.op != STORY_TIMED_TRAINING ||
-     state->trainingWins >= sizeof limits) return false;
-  unsigned limit = limits[state->trainingWins];
+     state->trainingWins >= TIMED_TRAINING_BOUTS) return false;
+  unsigned limit = training_round_limits[state->trainingWins];
   story->group = 26;
   story->variant = 1;
   story->inserts[0] = playerKind ? 0x8001 : 0x8000;

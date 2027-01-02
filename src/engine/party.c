@@ -262,13 +262,19 @@ static bool refresh_ratings(FieldParty *party, BattleRules rules) {
   return true;
 }
 
+/* The Elder's table ends at Chiaotzu. The unused Goku and Piccolo
+ * slots contain zero in the original seven-byte table. */
+const uint8_t elder_forms[PATH_CHIAOTZU+1] = {
+  [PATH_GOHAN]=F_GOHAN66, [PATH_KRILLIN]=F_KRILLIN67, [PATH_TIEN]=F_TIEN71,
+  [PATH_YAMCHA]=F_YAMCHA72, [PATH_CHIAOTZU]=F_CHIAOTZU73
+};
+
 static bool train_party(FieldParty *party, BattleRules rules, unsigned gain) {
-  static const uint8_t forms[] = {0,66,0,67,71,72,73};
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     Hero *hero = &party->heroes[i];
     if(!hero->active || hero->path == PATH_NAIL || hero->path >= PATH_DENDE) continue;
-    if(hero->path >= sizeof forms) return false;
-    hero->type = forms[hero->path];
+    if(hero->path >= sizeof elder_forms) return false;
+    hero->type = elder_forms[hero->path];
     bool withdrawn = !hero_available(hero);
     if(!train(hero, rules, hero->level+gain)) return false;
     hero->withdrawn = withdrawn;
@@ -287,6 +293,11 @@ static bool fuse_piccolo(FieldParty *party, BattleRules rules, StoryCommand cue)
   return false;
 }
 
+const uint8_t reserve_forms[PATH_CHIAOTZU+1] = {
+  [PATH_PICCOLO]=F_PICCOLO61, [PATH_KRILLIN]=F_KRILLIN65, [PATH_TIEN]=F_TIEN68,
+  [PATH_YAMCHA]=F_YAMCHA69, [PATH_CHIAOTZU]=F_CHIAOTZU70
+};
+
 bool train_story_reserves(StoryBattleState *state, FieldParty *party, BattleRules rules) {
   if(!state || !party || !rules.growth) return false;
   FieldParty next = *party;
@@ -295,19 +306,18 @@ bool train_story_reserves(StoryBattleState *state, FieldParty *party, BattleRule
     return false;
   Hero *mentor = &next.saved[PATH_PICCOLO];
   if(!mentor->active || !mentor->level) return false;
-  mentor->type = F_PICCOLO61;
+  mentor->type = reserve_forms[PATH_PICCOLO];
   next.previousCount = 0;
   for(unsigned path = PATH_KRILLIN; path <= PATH_CHIAOTZU; path++)
     if(!hero_available(&next.saved[path])) next.previousOrder[next.previousCount++] = path;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
-  static const uint8_t forms[] = {F_KRILLIN65, F_TIEN68, F_YAMCHA69, F_CHIAOTZU70};
   for(unsigned i = 0; i < next.previousCount; i++) {
     unsigned path = next.previousOrder[i];
     Hero *hero = &next.heroes[i];
     *hero = next.saved[path];
     if(!hero->active) continue;
     if(hero->path != path) return false;
-    hero->type = forms[path-PATH_KRILLIN];
+    hero->type = reserve_forms[path];
     if(!train(hero, rules, mentor->level-1)) return false;
     hero->withdrawn = true;
   }

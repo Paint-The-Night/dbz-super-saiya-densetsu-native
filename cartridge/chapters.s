@@ -1339,48 +1339,48 @@ runScene:
     .addr NamekParty::fieldDamage ;  64 field damage
     .addr NamekParty::objectBurst ;  65 object burst
     .addr $ca2d ;  66 return to map
-    .addr $cae2 ;  67 scene
-    .addr $caec ;  68 scene
-    .addr $caf6 ;  69 select fighters
-    .addr $cb59 ;  70 recall party
-    .addr $cb81 ;  71 check progress
-    .addr $cba4 ;  72 training burst
-    .addr $cbc8 ;  73 move guest back
-    .addr $cbf5 ;  74 scene
-    .addr $cbff ;  75 timed training
-    .addr $cc5f ;  76 check member
-    .addr $cc70 ;  77 check member
-    .addr $cc8a ;  78 side battle
-    .addr $ccc1 ;  79 count win
-    .addr $ccd4 ;  80 check training hp
-    .addr $cd10 ;  81 gravity win
-    .addr $cd2e ;  82 gravity reward
-    .addr $cdc5 ;  83 gravity remaining
+    .addr TrainingScenes::setPinkTint ;  67 pink tint
+    .addr TrainingScenes::setBlueTint ;  68 blue tint
+    .addr TrainingScenes::selectFighters ;  69 select fighters
+    .addr TrainingScenes::recallParty ;  70 recall party
+    .addr TrainingScenes::checkProgress ;  71 check progress
+    .addr TrainingScenes::trainingBurst ;  72 training burst
+    .addr TrainingScenes::moveGuestBack ;  73 move guest back
+    .addr TrainingScenes::levelsToEleven ;  74 levels to eleven
+    .addr TrainingScenes::timedTraining ;  75 timed training
+    .addr TrainingScenes::checkYamcha ;  76 check member
+    .addr TrainingScenes::checkKrillin ;  77 check member
+    .addr TrainingScenes::sideBattle ;  78 side battle
+    .addr TrainingScenes::countWin ;  79 count win
+    .addr TrainingScenes::checkTrainingHp ;  80 check training hp
+    .addr TrainingScenes::gravityWin ;  81 gravity win
+    .addr TrainingScenes::gravityReward ;  82 gravity reward
+    .addr TrainingScenes::gravityRemaining ;  83 gravity remaining
     .addr $cde7 ;  84 room fork
     .addr $ce25 ;  85 check survivors
     .addr $ce5b ;  86 replace screen leader
     .addr $ce92 ;  87 ki exercise
     .addr $cec1 ;  88 chase
     .addr $cf71 ;  89 end side event
-    .addr $cf8c ;  90 remove hero
-    .addr $cfba ;  91 train party
-    .addr $d003 ;  92 save field art
-    .addr $d012 ;  93 center return view
-    .addr $d031 ;  94 dismiss walkers
-    .addr $d063 ;  95 freeze cast
-    .addr $d09c ;  96 clear frozen cast
-    .addr $d0ac ;  97 resume walkers
-    .addr $d0ca ;  98 stage pair
-    .addr $d116 ;  99 refresh field cast
-    .addr $d11f ; 100 trade pair
+    .addr ElderParty::removeHero ;  90 remove hero
+    .addr ElderParty::trainParty ;  91 train party
+    .addr FieldCast::saveFieldArt ;  92 save field art
+    .addr FieldCast::centerReturnView ;  93 center return view
+    .addr FieldCast::dismissWalkers ;  94 dismiss walkers
+    .addr FieldCast::freezeCast ;  95 freeze cast
+    .addr FieldCast::clearFrozenCast ;  96 clear frozen cast
+    .addr FieldCast::resumeWalkers ;  97 resume walkers
+    .addr FieldCast::stagePair ;  98 stage pair
+    .addr FieldCast::refreshFieldCast ;  99 refresh field cast
+    .addr FieldCast::tradePair ; 100 trade pair
     .addr $d144 ; 101 flash palette
-    .addr $d1b4 ; 102 fuse piccolo
-    .addr $d1bf ; 103 train reserves
-    .addr $d250 ; 104 remove dragon balls
-    .addr $d26d ; 105 save walkers
-    .addr $d28e ; 106 check card
-    .addr $d2ab ; 107 restore power
-    .addr $d2b0 ; 108 scene
+    .addr PiccoloTraining::fusePiccolo ; 102 fuse piccolo
+    .addr PiccoloTraining::trainReserves ; 103 train reserves
+    .addr StoryItems::removeDragonBalls ; 104 remove dragon balls
+    .addr StoryItems::saveWalkers ; 105 save walkers
+    .addr StoryItems::checkCard ; 106 check card
+    .addr StoryItems::restorePower ; 107 restore power
+    .addr StoryItems::dismissAndRestore ; 108 dismiss walkers and restore power
     .addr resetForm ; 109 reset form
     .addr facePlayer ; 110
 

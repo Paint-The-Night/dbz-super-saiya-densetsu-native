@@ -1,4 +1,6 @@
 #include "engine/transformation.h"
+#include "engine/dialogue.h"
+#include "engine/growth.h"
 #include "engine/dragon.h"
 #include "art.h"
 #include "compress.h"
@@ -866,6 +868,9 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   for(unsigned i = 0; i < 2; i++)
     for(unsigned j = 0; j < 8; j++) word(colors[i]+2*j, road_colors[i][j]);
   out[8] = (Section){0x9e9c9, sizeof colors, &colors[0][0]};
+  out[171] = (Section){0x1cc5c, sizeof training_round_limits, training_round_limits};
+  out[172] = (Section){0x1cffc, sizeof elder_forms, elder_forms};
+  out[173] = (Section){0x1d249, sizeof reserve_forms, reserve_forms};
   out[77] = pack_snake_layout();
   if(!pack_streaks(out+78) || !pack_indoor_landscapes(out+81) ||
      !pack_landscape_variants(out+116)) return false;
