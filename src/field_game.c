@@ -935,6 +935,7 @@ static bool step_field_event(FieldGame *game) {
   }
   if(event->passing) {
     tick_diagonal_pass(&event->pass, &event->cast, &event->walk);
+    if(event->pass.sound) game->soundCue = event->pass.sound;
     if(event->pass.done) {
       game->field.player.facing = event->walk.motion.facing;
       game->pose = event->walk.pose;

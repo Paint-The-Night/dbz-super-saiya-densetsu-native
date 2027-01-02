@@ -322,7 +322,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:A3A8–A6E0 | 01A3A8–01A6E0 | 825 | field_events.s, training menu, trainee selection, fees, payout and party restoration |
 | $03:A6E1–AA91 | 01A6E1–01AA91 | 945 | card_offer.s, merchant dispatch, sale, purchase, receipts, repeat prompts and price display |
 | $03:AA92–AB4C | 01AA92–01AB4C | 187 | card_offer.s, cursor movement and tile offset |
-| $03:B45D–B47B | 01B45D–01B47B | 31 | chapters.s, story scene request |
+| $03:AC0B–B587 | 01AC0B–01B587 | 2,429 | chapters.s, story command dispatcher and handlers, including scene requests |
 | $03:B969–BA39 | 01B969–01BA39 | 209 | raditz.s, return position and portrait crossing |
 | $03:BA3A–BA70 | 01BA3A–01BA70 | 55 | sparring.s, select and save Piccolo and revive Gohan |
 | $03:BA71–BB07 | 01BA71–01BB07 | 151 | namek.s, battle rules and both diagonal passes |

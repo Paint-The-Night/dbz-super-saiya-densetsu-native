@@ -322,8 +322,11 @@ bool tick_story_motion(StoryMotion *motion, const StoryPath *path, bool actor) {
     motion->ticks = part->duration;
     return true;
   }
-  /* A player stops at zero. A scene actor also moves on the zero tick. */
-  if(motion->ticks <= (actor ? 0u : 1u)) {
+  /* Player paths stop at zero. Actor paths move on that last tick,
+   * but the cartridge also treats a remaining count above 241 as
+   * expired ($03:ADDF checks the decremented byte against 241). */
+  bool finished = actor ? !motion->ticks || motion->ticks > 241 : motion->ticks <= 1;
+  if(finished) {
     motion->moving = false;
     motion->segment++;
     return true;

@@ -159,10 +159,10 @@ static bool pack_program(uint8_t *out) {
     word(out+(PATHS-DIRECTORY)+2*i, DIRECTORY+pos);
     for(unsigned j = 0; j < path->count; j++) {
       StorySegment step = path->segments[j];
-      if(!step.duration || step.duration > 255 || step.direction > FACE_RIGHT) return false;
+      if(!step.duration || step.duration > 256 || step.direction > FACE_RIGHT) return false;
       out[pos++] = step.direction;
       out[pos++] = step.speed;
-      out[pos++] = step.duration;
+      out[pos++] = (uint8_t)step.duration; /* Zero encodes 256 ticks. */
     }
     out[pos++] = 255;
   }

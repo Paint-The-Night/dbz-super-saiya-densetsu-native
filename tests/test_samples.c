@@ -117,6 +117,14 @@ int main(void) {
   unsigned burst = 0;
   for(unsigned j = 0; j < 8*SOUND_RATE/60; j++) burst += clip.pcm[j] != 0;
   CHECK(burst > 1000);
+  render_sound(&clip,0,CUE_POD_PASS);
+  CHECK(clip.frames == 96*SOUND_RATE/75);
+  for(unsigned part = 0; part < 4; part++) {
+    unsigned audible = 0;
+    for(unsigned i = part*clip.frames/4; i < (part+1)*clip.frames/4; i++)
+      audible += clip.pcm[i] != 0;
+    CHECK(audible > 1000);
+  }
   render_sound(&clip,0,CUE_MACHINE);
   CHECK(clip.frames == 2*SOUND_RATE);
   unsigned motor = 0;

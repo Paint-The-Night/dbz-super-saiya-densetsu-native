@@ -1921,6 +1921,12 @@ because the original dispatcher at $03:ACD7 clears the phase on every
 completed command. Unrecognized instructions in a new program still
 stop at `STORY_UNKNOWN`.
 
+The cartridge assembles the dispatcher and its 51 table entries at
+$03:AC0B–B587. The table has repeated entries for unused commands and
+event initialization. The C engine uses named operations. For example,
+the cartridge uses the same write command for several different story
+changes. The C program distinguishes them when it loads the script.
+
 ### Running an event
 
 Load `StoryAssets` and keep it alive while using the borrowed
@@ -1961,6 +1967,16 @@ Call `prepare_side_battle` with the alternate portrait setting to choose
 variant 0 or 4. The host plays music 132 and starts the transition to
 state 2. After either battle result, call `resolve_story_battle` and
 `apply_story_view` to resume the event and clear travel mode.
+
+### Movement timers
+
+A path segment loads its duration on one update, then decrements it on
+each subsequent update. The player stops when the counter reaches zero.
+An actor takes that last step. For new paths, use durations from 1 to
+241 for actors. Longer byte values end an actor segment without moving.
+The player can use 256 ticks, encoded as zero. The ROM test exercises
+all 256 initial timer values in each direction for both types of movement,
+in addition to following the shipped paths.
 
 ### Battle roster changes
 
@@ -2226,6 +2242,13 @@ The two passes start 32 pixels apart on both axes. The sprite disappears
 on the last movement tick and the player faces right one tick after
 the second pass. The tests compare both positions and the sprite list
 at two camera locations against $03:BA7C and $03:B625.
+
+Each pass starts field sound 16. The second pass restarts the sound
+68 frames after the first. Both voices slide down in pitch with different
+vibrato rates. The second voice rests for the final two ticks. The C
+mixer combines their pan levels into mono and approximates vibrato at
+75 ticks per second. The tests check both triggers, duration and audible
+output. They do not establish sample accuracy.
 
 Event 27 starts on contact with surface $40 indoors. Script 212
 asks whether to use the machine. Declining turns the player south.

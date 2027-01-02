@@ -459,7 +459,34 @@ static unsigned story_offset(void) {
   return ram[0xa5]+256u*ram[0xa6]+ram[0x1dc]+256u*ram[0x1dd];
 }
 
+/* Exercise the movement phase directly. Some timer values are absent
+ * from the shipped paths but can occur in a new story. */
+static void test_story_timers(void) {
+  for(unsigned actor = 0; actor < 2; actor++)
+    for(unsigned facing = FACE_DOWN; facing <= FACE_RIGHT; facing++)
+      for(unsigned duration = 1; duration <= 256; duration++) {
+        source = (actor << 16) | (facing << 8) | (uint8_t)duration;
+        memset(ram,0,8192);
+        ram[0x1d9] = actor ? 4 : 23;
+        ram[0x1da] = 2;
+        ram[0x164f] = facing;
+        ram[0x1650] = 3;
+        ram[0x1652] = (uint8_t)duration;
+        unsigned base = actor ? 0x1673 : 0x1a2;
+        ram[base] = ram[base+2] = 1;
+        StoryPath path = {.count=1,.segments={{facing,3,duration}}};
+        StoryMotion motion = {.position={1,1}};
+        CHECK(tick_story_motion(&motion,&path,actor));
+        run(0x03ac41);
+        CHECK(tick_story_motion(&motion,&path,actor));
+        CHECK(motion.moving == (ram[0x1da] == 2));
+        CHECK(motion.position.x == ram[base]+256u*ram[base+1]);
+        CHECK(motion.position.y == ram[base+2]+256u*ram[base+3]);
+      }
+}
+
 static void test_story_motion(const StoryAssets *data) {
+  test_story_timers();
   for(unsigned actor = 0; actor < 2; actor++) {
     for(source = 0; source < REV1_PATHS; source++) {
       memset(ram, 0, 8192);

@@ -19,6 +19,7 @@ typedef struct {
   unsigned note, tuning, tune;
   const SoundEvent *slide;
   unsigned ticksPerSecond;
+  const SoundEvent *vibrato;
 } PitchSlide;
 
 static unsigned slide_step(const PitchSlide *bend, unsigned frame) {
@@ -30,6 +31,12 @@ static unsigned slide_step(const PitchSlide *bend, unsigned frame) {
     if(elapsed > slide->b) elapsed = slide->b;
     int change = (int)slide->c-(int)bend->note;
     value += change*256*(int)elapsed/slide->b;
+  }
+  const SoundEvent *vibrato = bend->vibrato;
+  if(vibrato && tick >= vibrato->a) {
+    int phase = ((tick-vibrato->a)*vibrato->b)&255;
+    int wave = phase < 64 ? phase : phase < 192 ? 128-phase : phase-256;
+    value += wave*vibrato->c/64;
   }
   return sample_pitch(value/256,value%256,bend->tuning);
 }
@@ -164,7 +171,7 @@ static void begin_impact_note(ImpactPart *part, int16_t *tone, unsigned now) {
       const EffectCursor *cursor = &part->cursor;
       const SoundEvent *next = cursor->next < cursor->part->count ?
                                cursor->part->events+cursor->next : NULL;
-      PitchSlide bend = {event->a,sound->tuning,0,next,70};
+      PitchSlide bend = {event->a,sound->tuning,0,next,70,NULL};
       play_note(tone+now,part->next-now,sample_pitch(event->a,0,sound->tuning),
                 part->level,0,now,voice,next && next->action == SOUND_SLIDE ? &bend : NULL);
     }
@@ -226,7 +233,9 @@ static void impact(SoundClip *clip, SoundCue cue) {
 static void slide_voice(int16_t *pcm, unsigned length, unsigned bank, SoundCue cue, unsigned lane) {
   unsigned (*time_at)(unsigned) = bank ? beam_time : frames;
   EffectCursor cursor = {.part=effect_part(bank,cue,lane)};
-  unsigned tune = 0, fade = 0, target = 0;
+  bool flyby = !bank && cue == CUE_POD_PASS;
+  unsigned tune = 0, fade = 0, target = 0, pan = 10;
+  const SoundEvent *vibrato = NULL;
   const Instrument *sound = NULL;
   SampleVoice voice;
   uint8_t encoded[8192];
@@ -242,6 +251,8 @@ static void slide_voice(int16_t *pcm, unsigned length, unsigned bank, SoundCue c
     }
     if(event->action == SOUND_VOLUME) volume = event->a;
     if(event->action == SOUND_TUNE) tune = event->a;
+    if(flyby && event->action == SOUND_PAN) pan = event->a;
+    if(flyby && event->action == SOUND_VIBRATO) vibrato = event;
     if(event->action == SOUND_FADE) {
       fade = time_at(event->a);
       target = event->b;
@@ -252,7 +263,7 @@ static void slide_voice(int16_t *pcm, unsigned length, unsigned bank, SoundCue c
     const SoundEvent *next = cursor.next < cursor.part->count ?
                              cursor.part->events+cursor.next : NULL;
     PitchSlide bend = {event->a,sound->tuning,tune,
-                       next && next->action == SOUND_SLIDE ? next : NULL,bank ? 70u : 75u};
+                       next && next->action == SOUND_SLIDE ? next : NULL,bank ? 70u : 75u,vibrato};
     if(next && next->action == SOUND_LOOP) offset++;
     /* In field cue 14 the fade follows the slide and starts on the tie. */
     if(!bank && next && next->action == SOUND_SLIDE && cursor.next+1 < cursor.part->count) {
@@ -263,7 +274,7 @@ static void slide_voice(int16_t *pcm, unsigned length, unsigned bank, SoundCue c
       }
     }
     /* The last dive note sustains through the tie while fading out. */
-    unsigned end = (!bank || (cue == CUE_DIVE && tick)) ? length : time_at(cursor.tick+offset);
+    unsigned end = ((!bank && !flyby) || (cue == CUE_DIVE && tick)) ? length : time_at(cursor.tick+offset);
     /* Cue 47 sustains the slide for three ties and fades to
      * silence over the final two ties. */
     if(cue == CUE_FINAL_BLAST) {
@@ -273,6 +284,8 @@ static void slide_voice(int16_t *pcm, unsigned length, unsigned bank, SoundCue c
     }
     if(end > length) end = length;
     unsigned gain = effect_level(fade && target > volume ? target : volume,cursor.velocity,10);
+    if(flyby) gain = (effect_level(volume,cursor.velocity,pan)+
+                      effect_level(volume,cursor.velocity,20-pan))/2;
     play_note(pcm+start,end-start,0,gain,0,start,voice,&bend);
     if(fade && gain) {
       unsigned origin = cue == CUE_FINAL_BLAST ? beam_time(200) : bank ? start : time_at(cursor.tick);
@@ -440,6 +453,20 @@ static void machine_motor(SoundClip *clip) {
 }
 
 void render_sound(SoundClip *clip, unsigned bank, SoundCue cue) {
+  if(bank == 0 && cue == CUE_POD_PASS) {
+    /* The second voice rests for the last two ticks of the descent. */
+    enum { LENGTH = 96*SOUND_RATE/75 };
+    int16_t second[LENGTH] = {0};
+    clip->frames = LENGTH;
+    memset(clip->pcm,0,sizeof second);
+    slide_voice(clip->pcm,LENGTH,bank,cue,0);
+    slide_voice(second,LENGTH,bank,cue,1);
+    for(unsigned i = 0; i < LENGTH; i++) {
+      int mixed = clip->pcm[i]+second[i];
+      clip->pcm[i] = mixed < -32768 ? -32768 : mixed > 32767 ? 32767 : mixed;
+    }
+    return;
+  }
   if(bank == 0 && cue == CUE_FIELD_BURST) {
     /* A fresh explosion interrupts this tail every eight field frames. */
     clip->frames = frames(192);

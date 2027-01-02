@@ -826,6 +826,7 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
                             NULL,(WorldPoint){0},(WorldPoint){0}));
   }
   bool pressed = false;
+  unsigned flybys = 0;
   unsigned walk = scene == 9 && firstPress == 1850 ? 4440 : 0;
   for(unsigned frame = 0; frame <= end; frame++) {
     if(frame == 1200) {
@@ -891,6 +892,7 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       CHECK(step_field_game(&game,(FieldControls){.direction=direction,.interact=pressed}));
     }
     if(scene == 7 || scene == 9) {
+      if(game.soundCue == CUE_POD_PASS) flybys++;
       CHECK(game.inventory.count == snes->ram[0x1b2]);
       for(unsigned i = 0; i < game.inventory.count; i++)
         CHECK(game.inventory.cards[i].type == snes->ram[0x100+2*i]);
@@ -902,7 +904,7 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
   CHECK(game.talk.visible == (scene == 10));
   if(scene == 9 || (scene == 7 && firstPress == 1300)) {
     CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
-    CHECK(game.objects.map == 9 && game.event.pass.passes == 2);
+    CHECK(game.objects.map == 9 && game.event.pass.passes == 2 && flybys == 2);
     CHECK(game.field.player.facing == FACE_RIGHT);
     CHECK(game.field.player.position.x == (walk ? 400 : 384));
     CHECK(game.event.partyCount == snes->ram[0x1bb]);
