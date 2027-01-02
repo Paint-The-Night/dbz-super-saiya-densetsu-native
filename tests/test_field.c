@@ -3067,8 +3067,8 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
   uint8_t order[ALLY_SLOTS] = {0};
   const unsigned scripts[] = {77,78,79,124,89,125,140};
   bool ambush = false, returned = false, firstDuelRound = true;
-  /* Allow both ship animations to run while dialogue input is held. */
-  for(unsigned tick = 0; tick < 3600; tick++) {
+  /* Allow the retreat and both ship animations to run while dialogue input is held. */
+  for(unsigned tick = 0; tick < 5300; tick++) {
     FieldControls action = game->talk.visible || fight->phase != NO_BATTLE ? confirm : wait;
     if(game->talk.visible) {
       unsigned script = game->talk.cursor.script;
@@ -3154,10 +3154,10 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
       CHECK(game->field.player.facing == FACE_RIGHT && game->event.pass.passes == 2);
       CHECK(game->flags[0] == 64 && (game->flags[3]&128));
       unsigned before = backup.inventory.count;
-      CHECK(game->inventory.count == before+waves-2+(delay != 32));
-      CHECK(game->inventory.cards[before].type == CARD_TAIL);
+      /* Vegeta removes the Tail when he reaches his pod. */
+      CHECK(game->inventory.count == before+waves-3+(delay != 32));
       for(unsigned wave = 3; wave < waves; wave++)
-        CHECK(game->inventory.cards[before+wave-2].type == CARD_VEGETA);
+        CHECK(game->inventory.cards[before+wave-3].type == CARD_VEGETA);
       unsigned slot = delay == 32 ? 0 : game->inventory.count-1;
       CHECK(game->inventory.cards[slot].type == CARD_DRAGON_RADAR);
       CHECK(survivors && game->event.partyCount == survivors);

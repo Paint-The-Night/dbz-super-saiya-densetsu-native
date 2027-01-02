@@ -943,15 +943,18 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   const ChapterPlayback *play = &game->chapter.playback;
   unsigned age = play->pageAge, motion = play->motion;
   bool warning = invasion_warning(game);
+  unsigned script = game->talk.cursor.script;
+  bool retreat = script >= 77 && script <= 79;
   bool namek = game->talk.cursor.script == 160;
-  bool arrival = namek || game->talk.cursor.script == 68;
+  bool arrival = retreat || namek || game->talk.cursor.script == 68;
   bool pods = warning || arrival || game->talk.cursor.script == 87;
   bool leaving = !game->talk.visible;
   unsigned layout = pods ? 0 : 1;
   if(warning && ((leaving && game->talk.cursor.script == 344 && age >= WARNING_CLOSE) ||
                  (play->printStart == WARNING_OPENING && age < WARNING_WINDOW))) return true;
   if(namek && (game->tick < NAMEK_WINDOW || (leaving && age >= 10))) return true;
-  if(pods && !warning && !namek &&
+  if(retreat && (game->tick < (script == 77 ? 97 : 1) || (leaving && age >= 10))) return true;
+  if(pods && !warning && !namek && !retreat &&
      (motion < (arrival ? ARRIVAL_WINDOW : POD_WINDOW) || (leaving && age >= (arrival ? 9 : 10))))
     return true;
   if(game->talk.cursor.script == 88 && motion < SNAKE_WINDOW) return true;
@@ -959,18 +962,20 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   TextPage *page = &view.page;
   unsigned first = play->printStart;
   bool invasion = warning || arrival || game->talk.cursor.script == 122;
-  unsigned blink = motion-(namek ? 10 : invasion ? 9 : CHAPTER_BLINK_PHASE);
+  unsigned blink = motion-(namek || retreat ? 10 : invasion ? 9 : CHAPTER_BLINK_PHASE);
   if(arrival && first == POD_NEXT_PAGE-1 && age < first && (!namek || age)) blink--;
   bool upload = false, arrow = false;
   bool between = (warning && first < WARNING_OPENING) || (arrival && first < (namek ? NAMEK_OPENING : ARRIVAL_OPENING)) ||
                  first == POD_NEXT_PAGE || first == POD_NEW_MESSAGE || first == SNAKE_NEW_MESSAGE;
-  if(leaving || (between && age < first)) {
+  if(retreat) between = play->clearEarly || first == 4;
+  if(leaving || (between && age < first) ||
+     (script == 78 && play->flightStart && view.cursor.position == 2)) {
     if(leaving || age+1 < first) view.face = play->speaker;
     else if(warning) view.face.palette = play->speaker.palette;
-    if(play->clearEarly && age >= (invasion ? 1 : 2)) {
+    if(play->clearEarly && (age >= (invasion ? 1 : 2) || (script == 78 && view.cursor.position == 4))) {
       *page = (TextPage){.portrait=pods};
-      if(!(arrival && !namek && leaving && age == 8) && !draw_menu_layout(page,layout,0)) return false;
-      if(leaving && ((namek && age == 9) ||
+      if(!(arrival && !namek && !retreat && leaving && age == 8) && !draw_menu_layout(page,layout,0)) return false;
+      if(leaving && (((namek || retreat) && age == 9) ||
                      (warning && view.cursor.script == 344 && age+1 == WARNING_CLOSE))) {
         page->portrait = false;
         for(unsigned row = 20; row < 24; row++)
@@ -991,7 +996,7 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
       unsigned tick = age-first;
       upload = tick < play->duration;
       arrow = age >= play->ready;
-      if(!arrow && (view.cursor.script == 118 || (namek && play->fast != UINT32_MAX)) &&
+      if(!arrow && (view.cursor.script == 118 || ((namek || script == 78) && play->fast != UINT32_MAX)) &&
          play->duration >= 2 && tick+1 >= play->duration)
         tick = play->duration-2;
       if(!print_text_speed(page,view.message,view.inserts,tick,play->fast,game->messageSpeed)) return false;
@@ -1219,6 +1224,52 @@ static bool paint_namek_departure(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static bool paint_retreat(const FieldGame *game, FieldScreen screen) {
+  const ChapterPlayback *play = &game->chapter.playback;
+  unsigned script = game->talk.cursor.script;
+  unsigned exit = game->talk.visible ? 0 : play->pageAge;
+  bool kai = script == 79;
+  WorldPoint camera = kai ? (WorldPoint){0,0} : (WorldPoint){768,768};
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    terrain_scanline(&game->terrain.map,&game->background,(WorldPoint){camera.x,camera.y+y},
+                     FIELD_WIDTH,screen[y][0]);
+  ActorFrame frame = {0};
+  if(kai) {
+    FieldObjects scenery = game->objects;
+    memset(scenery.walkers,0,sizeof scenery.walkers);
+    unsigned step = ((play->motion-2)/16)&1;
+    draw_pose(&frame,actor_shape(step ? WALKER_18_1 : WALKER_18_0),128,96,0,true,240,false);
+    if(!draw_field_objects(&frame,&game->actors,&scenery,(WorldView){.camera=camera},game->tick))
+      return false;
+  } else {
+    draw_pose(&frame,actor_shape(PLAYER_0_07),112,124,0,false,240,false);
+    if(!play->flightStart || (!play->pageAge && game->tick <= play->flightStart)) {
+      draw_pose(&frame,actor_shape(WALKER_19_0),112,96,0,true,240,false);
+    } else if(exit <= 9) {
+      unsigned walk = game->tick-play->flightStart;
+      unsigned step = walk > 49 ? 0 : ((play->motion-2)/16)&1;
+      int x = 112+(walk < 48 ? walk/2 : 24);
+      draw_pose(&frame,actor_shape(step ? WALKER_19_5 : WALKER_19_4),x,96,0,true,240,true);
+    }
+    int y = game->tick ? 96 : 95;
+    if(script == 77) y = (int)exit-42;
+    else if(exit > 10) {
+      /* Rise slowly, hover for 32 frames, then accelerate. */
+      unsigned ascent = exit+135-play->fadeStart;
+      y -= ascent < 76 ? (ascent-10)/2 : 33;
+      if(ascent > 108) y -= 8*(int)(ascent-108);
+    }
+    draw_pose(&frame,actor_shape(SCENERY_22),136,y,0,true,240,false);
+  }
+  paint_field_sprites(screen+1,239,&game->sprites,&frame);
+  if(!paint_chapter_dialogue(game,screen)) return false;
+  if(script == 77) dim_screen(screen,game->tick);
+  if(kai) dim_screen(screen,game->tick <= 8 ? game->tick : game->tick-1);
+  unsigned fade = kai ? 77 : play->fadeStart;
+  if(!game->talk.visible && script != 77 && exit >= fade) dim_screen(screen,exit >= fade+28 ? 0 : 14-(exit-fade)/2);
+  return true;
+}
+
 static bool paint_first_voyage(const FieldGame *game, FieldScreen screen) {
   const ChapterPlayback *play = &game->chapter.playback;
   ConversationView view = game->talk;
@@ -1393,20 +1444,15 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
       for(unsigned x = 48; x < 208; x++)
         if(pixels[x] > 1) color_pixel(screen[y][x],text_colors[2][pixels[x]]);
     }
-  } else if(script == 77 || script == 78 || script == 79 || script == 150) {
-    WorldPoint camera = script == 150 ? (WorldPoint){776,1880} :
-                        script == 79 ? (WorldPoint){0,0} : (WorldPoint){768,768};
+  } else if(script >= 77 && script <= 79) {
+    return paint_retreat(game,screen);
+  } else if(script == 150) {
+    WorldPoint camera = {776,1880};
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
                        FIELD_WIDTH, &screen[y][0][0]);
-    if(script == 79 || script == 150) {
-      if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
-                             game->tick)) return false;
-    } else {
-      draw_pose(&frame, actor_shape(PLAYER_0_06), 112, 124, 0, false, FIELD_HEIGHT, false);
-      draw_pose(&frame, actor_shape(script == 77 ? WALKER_19_0 : WALKER_19_2),
-                script == 77 ? 112 : 136, 96, 0, true, FIELD_HEIGHT, false);
-    }
+    if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
+                           game->tick)) return false;
   } else if(script == 89 || script == 125 || script == 140) {
     return paint_first_voyage(game,screen);
   } else if(script == 68) {

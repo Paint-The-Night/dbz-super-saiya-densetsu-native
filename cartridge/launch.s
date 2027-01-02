@@ -1040,3 +1040,219 @@ drawSceneGroup:
     plp
     rtl
 .assert * = $13eb9f, error, "sprite group size changed"
+
+; The last fight on Earth ends with Vegeta boarding his pod.
+.segment "VEGETA_RETREAT"
+.org $04b09e
+.a8
+.i16
+prepareRetreat:
+    jsl $049904
+    jsl $049677
+    jsl $008dac
+    jsl $049b99
+    jsl $01c715
+    jsl $008324
+    lda #1
+    jsl $049ca9
+    lda #2
+    jsl $0496fa
+    lda #2
+    jsl $0497b1
+    lda #3
+    jsl $049874
+    jsl $049add
+    rtl
+loadKaiPlanet:
+    jsl $04990b
+    ldx #10
+    jsl $049b9c
+    lda #2
+    jsl $049ca9
+    lda #7
+    sta $01a0
+    jsl $0391fc
+    lda #4
+    jsl $0496fa
+    ldy #0
+    sty a:$0033
+    sty a:$0035
+    lda #$17
+    sta $212c
+    rts
+tickRetreat:
+    jsl $048000
+    jsr $924a
+    jmp (.loword(retreatPhases),x)
+retreatPhases:
+    .addr faceVegeta, awaitPodCall, lowerPod, awaitWalk, walkToPod
+    .addr farewell, raisePod, switchPlanet, kaiSpeaks, awaitKai, leaveKai
+faceVegeta:
+    lda $1221
+    cmp #96
+    bcc @wait
+    ldy #77
+    jsl $0089ac
+    inc $1220
+@wait:
+    inc $1221
+    jmp .loword(drawRetreat)
+awaitPodCall:
+    lda $071b
+    bne @draw
+    inc $1220
+@draw:
+    jmp .loword(drawRetreat)
+lowerPod:
+    lda #$13
+    sta $212c
+    lda $4f
+    and #7
+    bne @move
+    lda #11
+    jsl $0485b6
+@move:
+    rep #$20
+    inc $1004
+    sep #$20
+    ldy $1004
+    cpy #864
+    bcc @draw
+    inc $1220
+    ldy #78
+    jsl $0089ac
+    stz a:$0047
+@draw:
+    jmp .loword(drawRetreat)
+awaitWalk:
+    lda #$17
+    sta $212c
+    lda a:$0047
+    bpl @draw
+    inc $1220
+    lda #6
+    sta $1677
+@draw:
+    jmp .loword(drawRetreat)
+walkToPod:
+    lda $071b
+    beq @move
+    sta $122e
+    stz $071b
+@move:
+    lda $1673
+    cmp #136
+    bcc @step
+    inc $1220
+    lda $122e
+    sta $071b
+@step:
+    lda $4f
+    lsr
+    bcs @draw
+    inc $1673
+@draw:
+    jmp .loword(drawRetreat)
+farewell:
+    lda #$86
+    sta $1677
+    lda $071b
+    bne @draw
+    stz $1671
+    inc $1220
+    stz $1221
+@draw:
+    jmp .loword(drawRetreat)
+raisePod:
+    lda #$13
+    sta $212c
+    ldy $1004
+    cpy #832
+    bcs @lift
+    cpy #640
+    bcc @fade
+    lda $1221
+    cmp #32
+    bcs @accelerate
+    inc $1221
+    lda $1221
+    cmp #32
+    bne @pause
+    lda #7
+    jsl $0485b6
+@pause:
+    bra @draw
+@accelerate:
+    rep #$20
+    lda $1004
+    sec
+    sbc #8
+    sta $1004
+    sep #$20
+    bra @draw
+@lift:
+    lda $4f
+    lsr
+    bcs @draw
+    lda $4f
+    and #7
+    bne @move
+    lda #11
+    jsl $0485b6
+@move:
+    rep #$20
+    dec $1004
+    sep #$20
+@draw:
+    jmp .loword(drawRetreat)
+@fade:
+    lda #$82
+    sta $0716
+    inc $1220
+    jmp .loword(drawRetreat)
+switchPlanet:
+    lda $0716
+    bne drawRetreat
+    lda a:$0024
+    and #$7f
+    sta a:$0024
+    jsl $008282
+    jsl $008299
+    stz a:$0055
+    jsl $0086a0
+    stz $0800
+    jsr .loword(loadKaiPlanet)
+    inc $1220
+    jsl $008275
+    jsl $00828f
+    bra drawRetreat
+kaiSpeaks:
+    ldy #3
+    sty $0d85
+    ldy #79
+    jsl $0089ac
+    inc $1220
+    inc $1221
+    bra drawKai
+awaitKai:
+    lda $071b
+    bne @clear
+    inc $1220
+@clear:
+    stz $1221
+    bra drawKai
+leaveKai:
+    lda #$13
+    sta $212c
+    jsl $04997c
+    bra drawKai
+drawRetreat:
+    jsl $01822b
+drawKai:
+    jsl $049b7b
+    jsl $039158
+    jsl $01cbe0
+    jsl $01c987
+    jsl $0098d5
+    rtl
+.assert * = $04b29b, error, "Vegeta retreat size changed"

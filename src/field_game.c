@@ -131,6 +131,10 @@ static bool show_page(FieldGame *game) {
       .heroes=game->battle.party.heroes,
       .balance=game->balance,.reward=talk->reward,.searched=talk->searched,.selectedCard=talk->selectedCard,
       .indoors=game->building >= 0,.building=game->building,.map=game->objects.map};
+    if(talk->cursor.script == 78) {
+      state.fieldParty = &game->battle.party;
+      state.partyCount = game->event.partyCount;
+    }
     ActionResult result;
     DialogueCue cue;
     /* A single speaker can offer both healing and trade. Open the
@@ -282,7 +286,7 @@ static bool step_transformation(FieldGame *game, bool confirm) {
 }
 
 static bool timed_chapter(unsigned script) {
-  return script == 89 || script == 125 || script == 140 ||
+  return (script >= 77 && script <= 79) || script == 89 || script == 125 || script == 140 ||
          script == 68 || script == 87 || script == 88 || script == 105 || script == 118 ||
          script == 122 || script == 126 || script == 159 || script == 160;
 }
@@ -314,10 +318,12 @@ static bool layout_page(FieldGame *game) {
     unsigned duration = force ? print_text_speed(&page,message,talk->inserts,UINT32_MAX,UINT32_MAX,1)
                               : print_text_speed(&page,message,talk->inserts,UINT32_MAX,UINT32_MAX,game->messageSpeed);
     if(!duration) return false;
-    bool arrival = warning || talk->cursor.script == 68 || talk->cursor.script == 160;
+    bool arrival = warning || (talk->cursor.script >= 77 && talk->cursor.script <= 79) ||
+                   talk->cursor.script == 68 || talk->cursor.script == 160;
     unsigned phase = arrival || talk->cursor.script == 122 ? 1 : CHAPTER_BLINK_PHASE;
     if(reunion || transform || force || talk->cursor.script == 160 || talk->cursor.script == 126) phase = 2;
-    if(talk->cursor.script == 89 || talk->cursor.script == 140 || talk->cursor.script == 125) phase = 2;
+    if((talk->cursor.script >= 77 && talk->cursor.script <= 79) || talk->cursor.script == 89 ||
+       talk->cursor.script == 140 || talk->cursor.script == 125) phase = 2;
     if(talk->cursor.script == 159) phase = 1;
     bool transfer = reunion && talk->cursor.script != 143;
     chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,phase);
@@ -597,6 +603,7 @@ static bool advance_chapter(FieldGame *game) {
       if(!load_enemy_art(&game->battle.art[0], F_VEGETA) ||
          !load_enemy_art(&game->battle.art[1], F_ZARBON)) return false;
     } else if(script == 79) {
+      game->chapter.playback = (ChapterPlayback){.motion=game->chapter.playback.motion+2,.printStart=11};
       Arrival start;
       if(!story_arrival(&start, 7) || !arrive(game, start, -1)) return false;
     } else if(scene == 9 || scene == 5) {
@@ -605,7 +612,14 @@ static bool advance_chapter(FieldGame *game) {
       game->chapter.playback = (ChapterPlayback){.motion=clock,.printStart=scene == 9 ? 9 : 41};
       if(!select_field_appearance(&game->look, 9, -1, NULL, false) ||
          !load_field_sprites(&game->sprites, game->look)) return false;
-    } else if(!line && scene == 7) {
+    } else if(script == 78) {
+      game->tick = 0;
+      game->chapter.playback = (ChapterPlayback){.motion=game->chapter.playback.motion,.printStart=11};
+    } else if(script == 77) {
+      game->tick = 0;
+      game->chapter.playback = (ChapterPlayback){.motion=175,.printStart=107};
+      if(!load_field_map(&game->terrain,5) || !load_outdoor_art(&game->background,5)) return false;
+      animate_map_water(&game->background,5,0);
       game->look = (FieldAppearance){.fieldArt=9};
       if(!load_field_sprites(&game->sprites, game->look)) return false;
     } else if(!line && scene != 8 && scene != 6 && scene != 10) {
@@ -3775,6 +3789,63 @@ static bool step_invasion_dialogue(FieldGame *game, bool confirm) {
   return hold;
 }
 
+/* Vegeta calls his pod, walks over to it, then leaves for space.
+ * Dialogue action 50 runs only after he reaches the pod. */
+static bool step_retreat(FieldGame *game, bool confirm) {
+  ChapterPlayback *play = &game->chapter.playback;
+  ConversationView *talk = &game->talk;
+  unsigned script = talk->cursor.script;
+  unsigned age = ++game->tick;
+  play->pageAge++;
+  if(!talk->visible) {
+    /* Only the active display advances the clock during the map change. */
+    if(script != 78 || play->pageAge < play->fadeStart+45) play->motion++;
+    if(script == 77) {
+      if(play->pageAge >= 10 && !(play->motion&7)) game->soundCue = CUE_AWAKENING;
+      return play->pageAge < 137;
+    }
+    if(script == 79) return play->pageAge < 131;
+    unsigned ascent = play->pageAge+135-play->fadeStart;
+    if(ascent >= 10 && ascent < 76 && !(play->motion&7)) game->soundCue = CUE_AWAKENING;
+    if(ascent == 107) game->soundCue = CUE_SHOCK_CHARGE;
+    return play->pageAge < play->fadeStart+97;
+  }
+  if(script == 78 && talk->cursor.position == 2 && play->flightStart) {
+    play->motion++;
+    if(age < play->flightStart+56) return true;
+    play->pageAge = 0;
+    play->printStart = 12;
+    return show_page(game);
+  }
+  if(play->pageAge+3 != play->printStart) play->motion++;
+  if(!confirm || play->pageAge < play->printStart) return true;
+  if(play->pageAge <= play->ready) {
+    if(play->fast == UINT32_MAX) {
+      TextMessage message = talk->message;
+      message.source.data += play->offset;
+      message.source.size -= play->offset;
+      play->fast = play->pageAge+1-play->printStart;
+      TextPage page = {0};
+      unsigned duration = print_text_speed(&page,message,talk->inserts,UINT32_MAX,
+                                           play->fast,game->messageSpeed);
+      chapter_prompt(play,duration,false,2);
+    }
+    return true;
+  }
+  play->previous = talk->page;
+  play->speaker = talk->face;
+  play->clearEarly = !talk->more;
+  play->pageAge = 0;
+  if(script == 78 && talk->cursor.position == 2) {
+    /* The walk advances on alternate frames. */
+    play->flightStart = age+(play->motion&1);
+    return true;
+  }
+  if(script == 78) play->fadeStart = 135-(play->motion&1);
+  play->printStart = talk->more ? 4 : 12;
+  return false;
+}
+
 /* The first trip pauses the dialogue script while the ship changes
  * course. Takeoff and descent start on a 32-frame boundary. */
 static bool step_first_voyage(FieldGame *game, bool confirm) {
@@ -3823,6 +3894,7 @@ static bool step_first_voyage(FieldGame *game, bool confirm) {
 static bool step_timed_chapter(FieldGame *game, bool confirm) {
   ChapterPlayback *play = &game->chapter.playback;
   ConversationView *talk = &game->talk;
+  if(talk->cursor.script >= 77 && talk->cursor.script <= 79) return step_retreat(game,confirm);
   if(talk->cursor.script == 89 || talk->cursor.script == 125 || talk->cursor.script == 140)
     return step_first_voyage(game,confirm);
   if(talk->cursor.script == 159) {

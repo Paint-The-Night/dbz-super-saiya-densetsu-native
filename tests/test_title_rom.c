@@ -815,6 +815,8 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
   static FieldScreen screen;
   Battery battery = {0};
   prepare_rescue(&game,false);
+  if(scene == 7 && firstPress != 1300)
+    game.inventory.cards[0] = (SupportCard){CARD_TAIL,support_attributes[CARD_TAIL]};
   CHECK(save_field(&game,&battery,2));
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
@@ -846,6 +848,12 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       game.chapter.directScene = scene;
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
       CHECK(game.talk.cursor.script == (scene == 10 ? 99 : 159));
+    } else if(frame == start && scene == 7) {
+      game.event.active = game.chapter.active = true;
+      game.chapter.index = 11;
+      game.chapter.directScene = 7;
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+      CHECK(game.talk.cursor.script == 77);
     } else if(frame == start && scene == 9) {
       game.event.active = game.chapter.active = game.chapter.narrating = true;
       game.chapter.index = 12;
@@ -869,6 +877,11 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       game.event.cursor.event = 62;
       CHECK(start_frieza_transformation(&game));
     } else CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=pressed}));
+    if(scene == 7) {
+      CHECK(game.inventory.count == snes->ram[0x1b2]);
+      for(unsigned i = 0; i < game.inventory.count; i++)
+        CHECK(game.inventory.cards[i].type == snes->ram[0x100+2*i]);
+    }
     pressed = advance;
     CHECK(render_field_game(&game,screen));
     compare_screen(snes,screen,frame);
@@ -1697,6 +1710,14 @@ int main(int argc, char **argv) {
     compare_flight(rom,size,flight);
     free(rom);
     puts("Matched Snake Way through the zoom and arrival on King Kai's planet with both reading pauses.");
+    return 0;
+  }
+  if(argc == 3 && !strcmp(argv[2],"--retreat")) {
+    /* No Tail, then two Tail runs starting the walk on opposite frames. */
+    compare_pose_scene(rom,size,7,1300,1304,2641);
+    compare_pose_scene(rom,size,7,1350,1304,2581);
+    compare_pose_scene(rom,size,7,1351,1304,2582);
+    free(rom);
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--voyage")) {

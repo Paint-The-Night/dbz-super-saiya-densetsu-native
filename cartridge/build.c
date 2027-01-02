@@ -688,6 +688,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x21d8d, sizeof sceneResources, sceneResources},
     {0x2295e, 0xaa, NULL},
     {0x22a08, 0x2a, NULL},
+    {0x2309e, 0x1fd, NULL},
     {0x23906, 0x1b8, NULL},
     {0x23abe, 0x19, NULL},
     {0x23af9, 0x2c, NULL},

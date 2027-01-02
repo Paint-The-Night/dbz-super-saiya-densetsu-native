@@ -2816,7 +2816,14 @@ path 2 between takeoff and landing. Interludes use short waits while
 the original battle animations and camera changes remain pending.
 
 After the solo win, scene 7 runs scripts 77–79 before narration 124,
-scene 9, narration 125 and scene 5. Scene 7 still uses fixed poses.
+scene 9, narration 125 and scene 5. Vegeta walks to his pod on alternate frames.
+Script 78 resumes after the walk and removes one Tail card if present.
+The pod rises slowly, pauses and accelerates before the cut to King Kai.
+The test `vegeta_retreat_equivalence` compares 3,895 frames across three
+input schedules, checking both starting parities of the walk and the
+inventory with and without a Tail. Narration 124 still uses approximate
+timing.
+
 The Namekian ship takes off from the island in scene 9. After the
 countdown, the next line waits for the ship to reach cruising speed.
 Scene 5 holds the first page of script 140 on screen during descent,

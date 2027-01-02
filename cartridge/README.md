@@ -400,6 +400,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:AA08–AA31 | 022A08–022A31 | 42 | launch.s, prepare the approach to Namek |
 | $04:AF16–AF35 | 022F16–022F35 | 32 | Initial camera settings for Nappa and Vegeta |
 | $04:B096–B09D | 023096–02309D | 8 | Rocky field colors for the Saiyan landing |
+| $04:B09E–B29A | 02309E–02329A | 509 | launch.s, Vegeta’s retreat, pod flight and King Kai’s response |
 | $04:B906–BA1B | 023906–023A1B | 278 | launch.s, load ship and scenery tiles and prepare Namek colors |
 | $04:BA1C–BABD | 023A1C–023ABD | 162 | launch.s, script 89 and the first ship's ascent |
 | $04:BABE–BAD6 | 023ABE–023AD6 | 25 | launch.s, cruise through the two star layers |
