@@ -2689,9 +2689,24 @@ victory sets flag 3. Talk again for script 290, which changes Goku
 to fighter 57. A trace starting with the four local flags set followed
 scripts 119, 86, 121, 68 and 122 before returning to map 5. The C
 player follows this route and starts event 78 with script 344.
-The Saiyan landing in script 68 still uses portraits.
 The alternate return via map 20 is still pending. Both Raditz routes test the gravity rounds, house
 visits, sparring, form change and return to Gohan and Piccolo.
+
+### Vegeta and Nappa arrive on Earth
+
+Script 68 starts with the two pods dropping over the plains. The
+foreground hides them as they hit the ground. After the flash,
+Vegeta and Nappa rise from their pods and hover during five pages
+of dialogue. The player and cartridge builder share the chapter
+cast, scenery positions and four replacement ground colors.
+
+The close-up splits the screen between two views of the same flight
+plane. As the fighters approach, the boundary moves up until Vegeta
+fills the frame. The `saiyan_arrival_equivalence` test compares every
+pixel of all 984 frames from the first fade through the blackout
+before script 122. It requests scene 6 on a loaded field and advances
+each page at 80-frame intervals. The following side view during
+narration 122 still needs its flight animation.
 
 ### The wish scenes
 

@@ -1,3 +1,4 @@
+#include "story_assets.h"
 #include "engine/dragon.h"
 #include "field_game.h"
 #include "engine/graphics.h"
@@ -933,23 +934,25 @@ static bool paint_pods(const FieldGame *game, FieldScreen screen) {
 static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   const ChapterPlayback *play = &game->chapter.playback;
   unsigned age = play->pageAge, motion = play->motion;
-  bool pods = game->talk.cursor.script == 87;
+  bool arrival = game->talk.cursor.script == 68;
+  bool pods = arrival || game->talk.cursor.script == 87;
   bool leaving = !game->talk.visible;
   unsigned layout = pods ? 0 : 1;
-  if((pods && (motion < POD_WINDOW || (leaving && age >= 10))) ||
+  if((pods && (motion < (arrival ? ARRIVAL_WINDOW : POD_WINDOW) || (leaving && age >= (arrival ? 9 : 10)))) ||
      (game->talk.cursor.script == 88 && motion < SNAKE_WINDOW))
     return true;
   ConversationView view = game->talk;
   TextPage *page = &view.page;
   unsigned first = play->printStart;
-  unsigned blink = motion-CHAPTER_BLINK_PHASE;
+  unsigned blink = motion-(arrival ? 9 : CHAPTER_BLINK_PHASE);
+  if(arrival && first == POD_NEXT_PAGE-1 && age < first) blink--;
   bool upload = false, arrow = false;
-  bool between = first == POD_NEXT_PAGE || first == POD_NEW_MESSAGE || first == SNAKE_NEW_MESSAGE;
+  bool between = (arrival && first < ARRIVAL_OPENING) || first == POD_NEXT_PAGE || first == POD_NEW_MESSAGE || first == SNAKE_NEW_MESSAGE;
   if(leaving || (between && age < first)) {
     if(leaving || age+1 < first) view.face = play->speaker;
-    if(play->clearEarly && age >= 2) {
+    if(play->clearEarly && age >= (arrival ? 1 : 2)) {
       *page = (TextPage){.portrait=pods};
-      if(!draw_menu_layout(page,layout,0)) return false;
+      if(!(arrival && leaving && age == 8) && !draw_menu_layout(page,layout,0)) return false;
       upload = age == 2;
     } else {
       *page = play->previous;
@@ -976,7 +979,72 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   }
   paint_page(game,screen,&view);
   /* Updating the text layer blanks the first visible scanline. */
-  if(pods && (upload || (arrow && blink%CHAPTER_BLINK_PERIOD == 0))) memset(screen[1],0,sizeof screen[1]);
+  if(pods && !arrival && (upload || (arrow && blink%CHAPTER_BLINK_PERIOD == 0))) memset(screen[1],0,sizeof screen[1]);
+  return true;
+}
+
+static bool paint_arrival(const FieldGame *game, FieldScreen screen) {
+  const ChapterPlayback *play = &game->chapter.playback;
+  unsigned t = play->motion;
+  enum { IMPACT = 68, LAND = 170, EMERGE = 235, LIFT = 268 };
+  if(!game->talk.visible && play->pageAge >= ARRIVAL_BLACK) {
+    if(play->pageAge >= ARRIVAL_APPROACH) {
+      unsigned zoom = play->pageAge-ARRIVAL_APPROACH;
+      if(zoom < 147) {
+        paint_saiyan_approach(screen,zoom);
+        dim_screen(screen,zoom > 132 ? 147-zoom : zoom);
+      }
+    }
+    return true;
+  }
+  if(t >= IMPACT && t < LAND) {
+    if(t >= IMPACT+64) return true;
+    draw_pod_descent(screen,&game->pursuit.tiles,IMPACT-1);
+    unsigned phase = (t-IMPACT+1)%16;
+    unsigned light = phase < 8 ? phase*4 : 31-(phase-8)*4;
+    for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++)
+        for(unsigned c = 0; c < 3; c++) {
+          unsigned v = light + (t < IMPACT+7 ? screen[y][x][c]>>3 : 0);
+          if(v > 31 || (c == 2 && phase && phase < 8)) v = 31;
+          screen[y][x][c] = (v<<3)|(v>>2);
+        }
+    return true;
+  }
+  ActorFrame frame = {0};
+  StoryCast cast = {0};
+  const ChapterGroup *pods = &chapterScenery[t < IMPACT ? FALLING_PODS : LANDED_PODS];
+  for(unsigned i = 0; i < pods->count; i++) {
+    ChapterPlacement p = pods->members[i];
+    unsigned fall = t < IMPACT ? t : 0;
+    cast.scenery[i] = (WorldObject){.occupied=true,.kind=p.kind,.position={p.x-fall,p.y+2*fall}};
+  }
+  if(t < IMPACT) {
+    draw_pod_descent(screen,&game->pursuit.tiles,t);
+    if(!draw_story_cast(&frame,&game->actors,&cast,(WorldPoint){0},0,false)) return false;
+    unsigned limit = t < 50 ? FIELD_HEIGHT-1 : t < 64 ? 216-6*(t-49) : 128;
+    paint_field_sprites(screen+1,limit,&game->sprites,&frame);
+    dim_screen(screen,t);
+    return true;
+  }
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    terrain_scanline(&game->terrain.map,&game->background,(WorldPoint){0,y},256,&screen[y][0][0]);
+  if(t >= EMERGE) {
+    unsigned rise = t < LIFT ? 0 : t < LIFT+40 ? 1+(t-LIFT)/2 : 20;
+    unsigned phase = t < 353 ? 3 : ((t-161)/16)%4;
+    static const int hover[2][4] = {{1,2,1,0},{-1,-1,0,0}};
+    for(unsigned i = 0; i < 2; i++) {
+      ChapterPlacement p = chapterCast[SAIYAN_PAIR].members[i];
+      cast.actors[i] = (SceneActor){.present=true,.kind=p.kind,.fixed=(p.pose&0x80)!=0,
+                                  .motion.position={p.x,p.y-rise+hover[i][phase]}};
+    }
+  }
+  if(!draw_story_cast(&frame,&game->actors,&cast,(WorldPoint){0},0,false)) return false;
+  paint_field_sprites(screen+1,239,&game->sprites,&frame);
+  if(!paint_chapter_dialogue(game,screen)) return false;
+  dim_screen(screen,t-LAND);
+  if(!game->talk.visible && play->pageAge >= ARRIVAL_FADE)
+    dim_screen(screen,ARRIVAL_BLACK-1-play->pageAge);
   return true;
 }
 
@@ -1132,12 +1200,7 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     StoryCast ship = {.scenery={{.occupied=true,.kind=24,.position={128,114}}}};
     if(!draw_story_cast(&frame, &game->actors, &ship, (WorldPoint){0}, 0, false)) return false;
   } else if(script == 68) {
-    BattleImage panel = {0};
-    Portrait vegeta, nappa;
-    if(!load_portrait(&vegeta, F_VEGETA) || !load_portrait(&nappa, F_NAPPA)) return false;
-    draw_portrait(&panel, &vegeta, 80, 60);
-    draw_portrait(&panel, &nappa, 144, 60);
-    paint_panel(screen, &panel, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
+    return paint_arrival(game,screen);
   } else if(script == 118) {
     unsigned age = game->chapter.playback.pageAge;
     bool reading = game->talk.visible;

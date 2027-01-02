@@ -1443,6 +1443,23 @@ bool gravity_panel(uint8_t screen[][256][3], const TextFont *font, unsigned figh
          (!planet || panel_portrait(screen,F_GRAVITY1,false));
 }
 
+void draw_pod_descent(uint8_t screen[][256][3], const ChaseTiles *coast, unsigned tick) {
+  unsigned ground = tick < 50 ? 312 : 312+6*(tick-49);
+  for(unsigned y = 0; y < 240; y++) {
+    unsigned sky = y+4*tick;
+    LandscapeRow row = {0,(ground+y)%512,0,sky%256,sky < 256};
+    if(y == 1 && tick >= 65) {
+      /* The display switches the foreground page two dots into line one. */
+      paint_landscape_row(screen,y,coast,&stages[EARTH_PLAIN_STAGE],coast->shore,row);
+      row.groundY %= 256;
+      for(unsigned x = 2; x < 256; x++)
+        color_pixel(screen[y][x],landscape_color(coast,&stages[EARTH_PLAIN_STAGE],coast->shore,row,x));
+      continue;
+    }
+    paint_landscape_row(screen,y,coast,&stages[EARTH_PLAIN_STAGE],coast->shore,row);
+  }
+}
+
 void draw_rocky_plain(uint8_t screen[][256][3], const ChaseTiles *coast, unsigned pan) {
   for(unsigned y = 0; y < 168; y++) {
     LandscapeRow row = {(512-2*pan%512)%512,y,(512-pan%512)%512,y+88,false};

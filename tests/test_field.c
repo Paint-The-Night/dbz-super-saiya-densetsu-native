@@ -961,7 +961,7 @@ static void train_with_kai(FieldGame *game, bool early) {
       game->battle.trainingTime = early ? 15 : 16;
       static const unsigned scripts[] = {290,119,86,121,68,122,344,142,143,144,145};
       unsigned seen = 0, last = 0;
-      for(unsigned tick = 0; tick < 850 && game->event.active; tick++) {
+      for(unsigned tick = 0; tick < 2200 && game->event.active; tick++) {
         CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
         if(game->talk.visible && game->talk.cursor.script != last) {
           last = game->talk.cursor.script;

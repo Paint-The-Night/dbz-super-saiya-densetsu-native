@@ -833,7 +833,9 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
                    (frame-trace.firstPress)%trace.pageTime == 0;
     if(planet && (frame == dismiss || (trace.fastNarration && frame == trace.lastFrame+50)))
       advance = true;
-    if(advance || (frame > 1300 && frame < trace.fadeStart && frame%20 == 0)) buttons = 1u<<PAD_A;
+    if(trace.scene == 6) {
+      if(frame >= 1320 && frame <= trace.lastPress && frame%80 == 40) buttons = 1u<<PAD_A;
+    } else if(advance || (frame > 1300 && frame < trace.fadeStart && frame%20 == 0)) buttons = 1u<<PAD_A;
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
     int16_t samples[1068];
@@ -1603,6 +1605,14 @@ int main(int argc, char **argv) {
     compare_flight(rom,size,flight);
     free(rom);
     puts("Matched Snake Way through the zoom and arrival on King Kai's planet with both reading pauses.");
+    return 0;
+  }
+  if(argc == 3 && !strcmp(argv[2],"--arrival")) {
+    compare_flight(rom,size,(FlightTrace){
+      .scene=6, .chapter=9, .script=68, .nextScript=122, .fadeStart=1521, .firstPrompt=1881,
+      .firstPress=1881, .pageTime=80, .lastPress=2201, .lastFrame=2504
+    });
+    free(rom);
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--dragons")) {

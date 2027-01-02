@@ -492,6 +492,42 @@ static int sine(unsigned angle) {
   return angle&128 ? -value : value;
 }
 
+/* The Saiyans share one flight plane. Its top half rotates toward Nappa
+ * while the lower half follows Vegeta. The split moves upward as they
+ * approach, until Vegeta fills the screen. */
+void paint_saiyan_approach(FieldScreen screen, unsigned tick) {
+  static const uint16_t opening[] = {
+    0x5eb1,0x566f,0x5e71,0x5e71,0x5e71,0x5e71,0x66b3,0x6ef5,
+    0x7737,0x7f79,0x7737,0x6ef5,0x66b3,0x5e71,0x562f,0x4ded,0x45ab,0x3d69,0x45ab,0x4dad,0x55af
+  };
+  unsigned age = tick > 131 ? 131 : tick;
+  unsigned pulse = (age+15)%16;
+  uint16_t color = age < 21 ? opening[age] : 0x3ca9+0x842*(pulse > 8 ? 16-pulse : pulse);
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x],color);
+  if(tick && tick < 132) speed_lines(screen,tick+5,0);
+  int split = age < 64 ? 128 : age < 107 ? 191-age : age < 116 ? 155-age : 1;
+  for(unsigned i = 0; i < 2; i++) {
+    const FlightStyle *style = &flightStyles[i ? FLY_VEGETA : FLY_NAPPA];
+    const FlightDrawing *art = &flightDrawings[style->drawing];
+    int t = age > 130 ? 130 : (int)age;
+    if(!i && t > 115) t = 115;
+    int scale = i ? 953-7*t : 1016-8*t;
+    int angle = i ? (t < 64 ? 0 : -(t-62)/2) : (t < 64 ? (t+3)/4 : 16);
+    int tilt = sine(angle)*scale/256;
+    if(angle) scale = sine(angle+64)*scale/256;
+    int x = i ? (t < 31 ? 97+t : 128) : 64;
+    int y = i ? 353+t : 224;
+    int first = i && split > 0 ? split+1 : 1;
+    int last = i ? FIELD_HEIGHT-1 : split;
+    for(int line = first; line <= last; line++)
+      project_row(screen,line,scale,tilt,-32-x,(i ? 216 : 80)-y,
+                  x-art->left,y-art->top-(i ? 256 : 0),art->width,art->height,
+                  art->pixels,style->colors+1);
+  }
+}
+
+
 /* The camera accelerates in stages. Once the scale falls below 240
  * the fighter turns one step per frame, through the target angle. */
 static FlightPose follow_up_pose(int bank, unsigned tick) {

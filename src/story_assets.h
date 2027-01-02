@@ -1,6 +1,20 @@
 #ifndef STORY_ASSETS_H
 #define STORY_ASSETS_H
 #include "engine/dialogue.h"
+enum { SAIYAN_PAIR = 2, FALLING_PODS = 1, LANDED_PODS = 2 };
+typedef struct {
+  uint8_t kind;
+  uint16_t x, y;
+  uint8_t pose;
+} ChapterPlacement;
+typedef struct {
+  unsigned count;
+  ChapterPlacement members[4];
+} ChapterGroup;
+extern const ChapterGroup chapterCast[10], chapterScenery[7];
+extern const uint8_t chapterCastIndex[12], chapterSceneryIndex[8];
+extern const uint16_t arrivalSoil[4];
+
 
 enum { REV1_EVENTS = 83, REV1_PATHS = 16, REV1_COMMANDS = 1389 };
 typedef struct {

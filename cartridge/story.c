@@ -583,6 +583,35 @@ static bool pack_dragons(Section *out) {
   return out[0].length && out[1].length && out[2].length && out[8].length;
 }
 
+/* Both lists use five bytes per member. Actors have a pose and an
+ * eight-bit vertical coordinate. Scenery uses both bytes for height. */
+static unsigned pack_groups(uint8_t *out, unsigned base, const uint8_t *index,
+                            unsigned entries, const ChapterGroup *groups, unsigned count, bool scenery) {
+  unsigned offset[10], n = 2*entries;
+  for(unsigned i = 0; i < count; i++) {
+    offset[i] = n;
+    for(unsigned j = 0; j < groups[i].count; j++) {
+      ChapterPlacement p = groups[i].members[j];
+      out[n++] = p.kind+(scenery ? 64 : 0);
+      word(out+n,p.x);
+      word(out+n+2,scenery ? p.y : p.y+(p.pose<<8));
+      n += 4;
+    }
+    out[n++] = 0xff;
+  }
+  for(unsigned i = 0; i < entries; i++) word(out+2*i,base+offset[index[i]]);
+  return n;
+}
+
+static bool pack_chapter_groups(Section *out) {
+  static uint8_t actors[256], scenery[256], soil[8];
+  out[0] = (Section){0x21744,pack_groups(actors,0x9744,chapterCastIndex,12,chapterCast,10,false),actors};
+  out[1] = (Section){0x218b6,pack_groups(scenery,0x98b6,chapterSceneryIndex,8,chapterScenery,7,true),scenery};
+  for(unsigned i = 0; i < 4; i++) word(soil+2*i,arrivalSoil[i]);
+  out[2] = (Section){0x23096,sizeof soil,soil};
+  return true;
+}
+
 bool pack_story(Section out[STORY_SECTIONS]) {
   static uint8_t program[END-DIRECTORY], powers[3*PICCOLO_POWER_ROWS], rewards[2*GRAVITY_ROWS];
   static uint8_t loss[32], masks[2][2*(STORY_FADE_FRAMES+1)];
@@ -626,6 +655,6 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   out[77] = pack_snake_layout();
   if(!pack_streaks(out+78) || !pack_indoor_landscapes(out+81) ||
      !pack_landscape_variants(out+116)) return false;
-  return pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
+  return pack_chapter_groups(out+141) && pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }

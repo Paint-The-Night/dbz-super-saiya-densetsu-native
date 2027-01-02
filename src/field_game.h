@@ -229,6 +229,8 @@ typedef struct {
 typedef enum { LIST_READY, DROP_CARD, KEEP_CARD, DISMISS_WARNING, CLOSE_ACTION, CLOSE_TARGET, DISMISS_NO_EFFECT, CLOSE_HAND, DISMISS_HAND_WARNING } InventoryRedraw;
 
 enum {
+  ARRIVAL_WINDOW = 307, ARRIVAL_OPENING = 317, ARRIVAL_FADE = 40, ARRIVAL_BLACK = 55,
+  ARRIVAL_APPROACH = 98, ARRIVAL_EXIT = 304,
   POD_WINDOW = 170, POD_OPENING = 180, POD_NEXT_PAGE = 5, POD_NEW_MESSAGE = 13,
   CHAPTER_BLINK_PHASE = 3, CHAPTER_BLINK_PERIOD = 8, POD_EXIT_FRAMES = 149,
   SNAKE_WINDOW = 71, SNAKE_OPENING = 79, SNAKE_NEW_MESSAGE = 11, SNAKE_DEPART = 43,
@@ -414,6 +416,7 @@ bool render_beam_follow_up(FieldScreen screen, Flyer id, unsigned remaining);
 bool render_impact(FieldScreen screen, ImpactScene scene, unsigned tick);
 bool render_rush_close_up(FieldScreen screen, unsigned fighter, unsigned tick);
 bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick);
+void paint_saiyan_approach(FieldScreen screen, unsigned tick);
 bool paint_planet_approach(FieldScreen screen, unsigned tick);
 bool render_opening(const FieldGame *game, FieldScreen screen);
 void paint_page(const FieldGame *game, FieldScreen screen, const ConversationView *talk);
