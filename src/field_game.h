@@ -450,6 +450,7 @@ unsigned training_escape_text(const FieldGame *game, TextPage *page, unsigned ti
 bool finish_field_training(FieldGame *game, BattlePhase outcome);
 bool load_battle_region(FieldGame *game);
 bool enter_battle_region(FieldGame *game);
+bool start_capsule_launch(FieldGame *game);
 bool start_frieza_transformation(FieldGame *game);
 bool start_goku_recovery(FieldGame *game);
 bool show_fight_intro(FieldGame *game);

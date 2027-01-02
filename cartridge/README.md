@@ -396,6 +396,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:98B6–9903 | 0218B6–021903 | 78 | Chapter scenery pointers and positions |
 | $04:AF16–AF35 | 022F16–022F35 | 32 | Initial camera settings for Nappa and Vegeta |
 | $04:B096–B09D | 023096–02309D | 8 | Rocky field colors for the Saiyan landing |
+| $04:BABE–BAD6 | 023ABE–023AD6 | 25 | launch.s, cruise through the two star layers |
+| $04:BAF9–BB24 | 023AF9–023B24 | 44 | launch.s, fade toward the star palette |
+| $04:BB51–BB70 | 023B51–023B70 | 32 | launch.s, shake the launch pad |
+| $04:C8AF–C8D2 | 0248AF–0248D2 | 36 | launch.s, draw the capsule and position its shadow |
+| $04:C8D3–C8F7 | 0248D3–0248F7 | 37 | Hatch and landing gear animation |
+| $04:C8F8–C904 | 0248F8–024904 | 13 | launch.s, select a ship pose |
+| $04:C91E–C944 | 02491E–024944 | 39 | launch.s, blend the sky colors |
+| $04:D546–D708 | 025546–025708 | 451 | launch.s, prepare and run the capsule launch |
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $04:DA58–DE9E | 025A58–025E9E | 1,095 | Flight tile layouts |
@@ -406,6 +414,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:EA64–EB4A | 026A64–026B4A | 231 | Frieza’s transformation, torso tilemap |
 | $04:EB4B–EC64 | 026B4B–026C64 | 282 | Porunga light column with lightning |
 | $04:EC65–EEA4 | 026C65–026EA4 | 576 | Eight dragon sprite poses including the island flash |
+| $04:EF91–F486 | 026F91–027486 | 1,270 | Five Capsule Corp ship sprite layouts |
+| $04:F4A1–F4C2 | 0274A1–0274C2 | 34 | Launch shadow, eight mirrored pieces |
 | $04:F4C3–F834 | 0274C3–027834 | 882 | Frieza’s hover pod and three Ginyu Force sprite layouts |
 | $04:F835–FBEA | 027835–027BEA | 950 | Frieza’s transformation, sprite layouts |
 | $04:FBEB–FFD2 | 027BEB–027FD2 | 1,000 | Speed lines, three layouts reflected into four quadrants |
@@ -821,6 +831,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:EA49–EB46 | 09EA49–09EB46 | 254 | 56 speed-line tiles |
 | $13:EBA7–EBBE | 09EBA7–09EBBE | 24 | Group pose pointers and positions |
 | $13:EBC7–EC6E | 09EBC7–09EC6E | 168 | Transformation sprite directory, 21 groups |
+| $13:EC6F–ECA6 | 09EC6F–09ECA6 | 56 | Capsule hull and shadow positions, including the shifted hatch pose |
 | $13:ECA7–ED66 | 09ECA7–09ED66 | 192 | Speed-line pointers, centers and palette selections |
 | $13:ED87–FFFF | 09ED87–09FFFF | 4,729 | $FF padding |
 | $14:FFD1–FFFF | 0A7FD1–0A7FFF | 47 | $FF padding |

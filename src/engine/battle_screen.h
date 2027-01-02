@@ -1,6 +1,7 @@
 #ifndef ENGINE_BATTLE_SCREEN_H
 #define ENGINE_BATTLE_SCREEN_H
 #include "encounter.h"
+#include "actors.h"
 #include "save.h"
 #include "text.h"
 
@@ -101,6 +102,19 @@ bool battle_card_tiles(uint16_t tiles[6][4], BattleCard card);
 bool draw_battle_card(BattleImage *image, const TextFont *font, BattleCard card,
                       unsigned left, unsigned top, uint16_t background);
 
+enum {
+  HATCH_OPEN, HATCH_CLOSING, HATCH_CLOSED, LEGS_FOLDING, IN_FLIGHT,
+  HATCH_BOUNCE, SHIP_SHADOW, CAPSULE_POSES, CAPSULE_STEPS = 37
+};
+enum {
+  SHIP_CLOCK = 175, SHIP_HATCH = 67, SHIP_WINDOW = 131, SHIP_TEXT = 139,
+  SHIP_IGNITION = 196, SHIP_SKY_FADE = 289, SHIP_TURN = 531,
+  SHIP_LIFTOFF = 211, SHIP_STARS = 306, SHIP_CRUISE = 595
+};
+typedef struct { uint8_t x,y; const SpritePart *parts; unsigned count; } CapsulePose;
+extern const CapsulePose capsulePoses[CAPSULE_POSES];
+extern const uint8_t capsuleSteps[CAPSULE_STEPS];
+bool draw_capsule_launch(uint8_t screen[][256][3], unsigned age);
 typedef struct {
   uint8_t ship[169][8][8], stars[27][8][8];
 } CapsuleTiles;

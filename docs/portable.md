@@ -2908,9 +2908,22 @@ On foot on map 9, flags 0, 3, 7 and 27 unlock the rectangle
 object 22 at the end of a 128-tick burst and checks for Yamcha.
 His availability selects script 210 or 304. Group 37 blocks escape.
 After victory, scripts 211 and 350 bracket the visitor’s descent.
-Path 4 takes the player offscreen. Scene 21 shows script 126 over
-a launch sky and two scrolling star layers. Motion and fades are
-approximate. The intermediate battle animation is omitted.
+Path 4 takes the player offscreen. Scene 21 closes the ship’s hatch,
+opens narration 126 and shakes the launch pad. The shadow falls away
+as the landing gear retracts. The sky tile base switches one frame
+before the star map loads. The two star layers slow independently,
+then turn and move horizontally at a 2:1 speed ratio. The intermediate
+battle animation is omitted.
+
+The `capsule_launch_equivalence` test compares all pixels through
+blackout for two readings. Dismissing the text during ascent takes
+741 frames. Leaving it open until cruising speed takes 918 frames,
+including a one-frame pause when the prompt and star map update
+together. The test enters scene 21 directly. The route test below
+covers entering the launch and handing control to the briefing.
+The portable renderer and cartridge builder share the ship layouts
+and 37 pose selections. The cartridge target assembles the original
+launch routines separately in `cartridge/launch.s`.
 
 Map 20 restores Goku alone, then places him in building 159 on map
 62 at (76, 112), facing down. Event 80 gives his briefing. The CPU

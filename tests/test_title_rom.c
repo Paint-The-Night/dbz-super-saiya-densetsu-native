@@ -809,7 +809,8 @@ static void compare_dragon(const uint8_t *rom, size_t size, unsigned scene, bool
 }
 
 /* Enter the chapter directly and compare the selected dialogue sequence. */
-static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, unsigned firstPress) {
+static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, unsigned firstPress,
+                               unsigned start, unsigned end) {
   static FieldGame game;
   static FieldScreen screen;
   Battery battery = {0};
@@ -818,8 +819,6 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
-  unsigned start = scene == 10 ? 1276 : scene == 15 ? 2657 : 1257;
-  unsigned end = scene == 10 ? 1409 : scene == 15 ? 2850 : 2113;
   bool pressed = false;
   for(unsigned frame = 0; frame <= end; frame++) {
     if(frame == 1200) {
@@ -850,6 +849,11 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       game.chapter.line = 6;
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
       CHECK(game.talk.cursor.script == 105);
+    } else if(frame == start && scene == 21) {
+      game.event.active = true;
+      game.event.cursor.event = 26;
+      CHECK(start_capsule_launch(&game));
+      CHECK(game.talk.cursor.script == 126);
     } else if(frame == start) {
       game.event.active = true;
       game.event.cursor.event = 62;
@@ -1685,20 +1689,28 @@ int main(int argc, char **argv) {
     puts("Matched Snake Way through the zoom and arrival on King Kai's planet with both reading pauses.");
     return 0;
   }
+  if(argc == 3 && !strcmp(argv[2],"--launch")) {
+    /* Dismiss the narration before the stars appear, then leave
+     * it on screen until the ship reaches cruising speed. */
+    compare_pose_scene(rom,size,21,1300,1276,2016);
+    compare_pose_scene(rom,size,21,2070,1276,2193);
+    free(rom);
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--village")) {
-    compare_pose_scene(rom,size,10,1300);
+    compare_pose_scene(rom,size,10,1300,1276,1409);
     free(rom);
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--force")) {
-    compare_pose_scene(rom,size,15,1300);
+    compare_pose_scene(rom,size,15,1300,2657,2850);
     free(rom);
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--transformation")) {
     /* Start growth on either side of a four-frame pose boundary. */
-    compare_pose_scene(rom,size,26,1549);
-    compare_pose_scene(rom,size,26,1550);
+    compare_pose_scene(rom,size,26,1549,1257,2113);
+    compare_pose_scene(rom,size,26,1550,1257,2113);
     free(rom);
     return 0;
   }

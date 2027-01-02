@@ -473,6 +473,37 @@ static bool pack_village(Section *out) {
   return out[0].length && out[1].length && out[2].length;
 }
 
+/* Capsule artwork follows the Namekian ship in bank 04.
+ * The bounce reuses the closed hatch two pixels lower. */
+static bool pack_launch_poses(Section *out) {
+  static uint8_t layouts[1536], directory[8*CAPSULE_POSES], steps[CAPSULE_STEPS];
+  unsigned n = 0, shadow = 0;
+  for(unsigned i = 0; i < CAPSULE_POSES; i++) {
+    const CapsulePose *pose = &capsulePoses[i];
+    uint8_t *entry = directory+8*i;
+    if(i == HATCH_BOUNCE) {
+      if(pose->parts != capsulePoses[HATCH_CLOSED].parts) return false;
+      memcpy(entry,directory+8*HATCH_CLOSED,2);
+    } else {
+      /* A separate, shorter shadow for the other ship sits between
+       * the hull drawings and the capsule shadow. */
+      if(i == SHIP_SHADOW) shadow = n;
+      word(entry,i == SHIP_SHADOW ? 0xf4a1 : 0xef91+n);
+      if(n+2+4*pose->count > sizeof layouts) return false;
+      n += pack_scene_parts(layouts+n,pose->parts,pose->count,0);
+    }
+    entry[2] = 4;
+    word(entry+3,pose->y);
+    word(entry+5,pose->x);
+  }
+  for(unsigned i = 0; i < CAPSULE_STEPS; i++) steps[i] = 26+capsuleSteps[i];
+  out[0] = (Section){0x26f91,shadow,layouts};
+  out[3] = (Section){0x274a1,n-shadow,layouts+shadow};
+  out[1] = (Section){0x9ec6f,sizeof directory,directory};
+  out[2] = (Section){0x248d3,sizeof steps,steps};
+  return true;
+}
+
 static bool pack_capsule(Section *out) {
   static CapsuleTiles tiles;
   static uint8_t ship[PACKED_CAPACITY(169*32)], stars[PACKED_CAPACITY(27*32)];
@@ -811,6 +842,6 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   out[77] = pack_snake_layout();
   if(!pack_streaks(out+78) || !pack_indoor_landscapes(out+81) ||
      !pack_landscape_variants(out+116)) return false;
-  return pack_force(out+155) && pack_transformation(out+145) && pack_chapter_groups(out+141) && pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
+  return pack_launch_poses(out+161) && pack_force(out+155) && pack_transformation(out+145) && pack_chapter_groups(out+141) && pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }

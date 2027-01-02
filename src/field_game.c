@@ -282,7 +282,7 @@ static bool step_transformation(FieldGame *game, bool confirm) {
 }
 
 static bool timed_chapter(unsigned script) {
-  return script == 105 || script == 68 || script == 87 || script == 88 || script == 118 || script == 122;
+  return script == 126 || script == 105 || script == 68 || script == 87 || script == 88 || script == 118 || script == 122;
 }
 
 /* Only the pods pause for a portrait transfer. The final partial
@@ -314,8 +314,9 @@ static bool layout_page(FieldGame *game) {
     if(!duration) return false;
     bool arrival = warning || talk->cursor.script == 68;
     unsigned phase = arrival || talk->cursor.script == 122 ? 1 : CHAPTER_BLINK_PHASE;
+    if(reunion || transform || force || talk->cursor.script == 126) phase = 2;
     bool transfer = reunion && talk->cursor.script != 143;
-    chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,reunion || transform || force ? 2 : phase);
+    chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,phase);
   }
   TextStatus status = layout_text(&talk->page, talk->message, &talk->offset, talk->inserts);
   if(status == TEXT_INVALID) return false;
@@ -411,6 +412,16 @@ static bool land_on_namek(FieldGame *game) {
   start.facing = FACE_UP;
   return (!count || load_portrait(&battle->portraits[0], party->heroes[0].type)) &&
          arrive(game, start, -1) && start_event(game, 18);
+}
+
+bool start_capsule_launch(FieldGame *game) {
+  game->chapter.index = 14;
+  game->chapter.directScene = 21;
+  game->chapter.active = game->chapter.narrating = true;
+  game->chapter.playback = (ChapterPlayback){.motion=SHIP_CLOCK,.printStart=SHIP_TEXT};
+  game->tick = 0;
+  game->talk = (ConversationView){.cursor.script=narrations[14].script};
+  return show_page(game);
 }
 
 static bool enter_capsule(FieldGame *game) {
@@ -1383,12 +1394,7 @@ static bool step_field_event(FieldGame *game) {
       if(event->cursor.event == 26) {
         if(cue.value == 16) return true;
         if(cue.value != 7 || event->nextScene != 21 || event->nextMap != 20) return false;
-        game->chapter.index = 14;
-        game->chapter.directScene = event->nextScene;
-        game->chapter.active = game->chapter.narrating = true;
-        game->tick = 0;
-        *talk = (ConversationView){.cursor.script=narrations[14].script};
-        return show_page(game);
+        return start_capsule_launch(game);
       }
       if(event->cursor.event == 10 || event->cursor.event == 17) {
         if(event->cursor.event == 10) game->returnFrame = MAP_RELOAD_FRAMES-RETURN_MAP_BLACK;
@@ -3746,6 +3752,23 @@ static bool step_invasion_dialogue(FieldGame *game, bool confirm) {
 static bool step_timed_chapter(FieldGame *game, bool confirm) {
   ChapterPlayback *play = &game->chapter.playback;
   ConversationView *talk = &game->talk;
+  if(talk->cursor.script == 126) {
+    /* Updating the prompt and the star map together costs one frame. */
+    if(play->motion == SHIP_CLOCK+SHIP_STARS+1 && talk->visible && !play->clearEarly) {
+      play->clearEarly = true;
+      return true;
+    }
+    play->motion++;
+    game->tick++;
+    unsigned age = play->motion-SHIP_CLOCK;
+    if(!talk->visible) return age < play->fadeStart+46;
+    if(!confirm || age <= play->ready) return true;
+    play->previous = talk->page;
+    play->pageAge = age;
+    play->fadeStart = age+77;
+    if(play->fadeStart < SHIP_CRUISE+100) play->fadeStart = SHIP_CRUISE+100;
+    return false;
+  }
   if(talk->cursor.script == 105) {
     play->motion++;
     play->pageAge++;
@@ -4125,7 +4148,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
                               (game->talk.cursor.script >= 172 && game->talk.cursor.script <= 174) ||
                               game->talk.cursor.script == 88 || game->talk.cursor.script == 120 ||
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
-                              game->talk.cursor.script == 159 || game->chapter.directScene == 21))
+                              game->talk.cursor.script == 159))
     game->tick++;
   if(game->chapter.active && game->chapter.playback.wish != WISH_IDLE)
     return step_summoning(game,controls.interact);

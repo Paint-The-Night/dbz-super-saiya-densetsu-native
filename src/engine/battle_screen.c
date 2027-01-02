@@ -994,7 +994,7 @@ bool load_capsule_tiles(CapsuleTiles *tiles) {
          load_strips(tiles->stars, 27, 16, starRows, 4);
 }
 
-static unsigned star_color(uint8_t stars[27][8][8], unsigned x, unsigned y,
+static unsigned star_ink(uint8_t stars[27][8][8], unsigned x, unsigned y,
                            unsigned farX, unsigned farY) {
   /* $04:9D01 reads full tile words, so flagged cells are skipped.
    * Tile 24 is transparent. $04:9D2C repeats the first 16 distant rows. */
@@ -1002,7 +1002,7 @@ static unsigned star_color(uint8_t stars[27][8][8], unsigned x, unsigned y,
   unsigned far = starChart[(farY/8)%16][farX/8];
   unsigned ink = stars[near >= 24 && near < 27 ? near : 24][y%8][x%8];
   if(!ink) ink = stars[far < 24 ? far : 0][farY%8][farX%8];
-  return starColors[ink];
+  return ink;
 }
 
 /* Scene 2. Both layers wrap at 256 pixels. The distant layer
@@ -1014,12 +1014,120 @@ bool draw_pod_scene(uint8_t screen[][256][3], unsigned frame) {
   memset(screen, 0, sizeof *screen);
   for(unsigned y = 1; y < 240; y++)
     for(unsigned x = 0; x < 256; x++)
-      color_pixel(screen[y][x], star_color(stars, (x-near)%256, (y-32)%256,
-                                          (x-far)%256, (y+80)%256));
+      color_pixel(screen[y][x], starColors[star_ink(stars, (x-near)%256, (y-32)%256,
+                                          (x-far)%256, (y+80)%256)]);
   return true;
 }
 
-/* Scene 21. Keep the capsule centered as the city drops away. */
+/* The animation counter runs backwards. The hatch closes slowly,
+ * then the landing gear retracts at one step every two frames. */
+const uint8_t capsuleSteps[CAPSULE_STEPS] = {
+  IN_FLIGHT,IN_FLIGHT,
+  LEGS_FOLDING,LEGS_FOLDING,LEGS_FOLDING,LEGS_FOLDING,
+  LEGS_FOLDING,LEGS_FOLDING,LEGS_FOLDING,LEGS_FOLDING,
+  LEGS_FOLDING,LEGS_FOLDING,LEGS_FOLDING,LEGS_FOLDING,
+  HATCH_CLOSED,HATCH_CLOSED,HATCH_CLOSED,HATCH_CLOSED,
+  HATCH_CLOSED,HATCH_CLOSED,HATCH_CLOSED,HATCH_CLOSED,
+  HATCH_CLOSED,HATCH_CLOSED,HATCH_CLOSED,HATCH_CLOSED,
+  HATCH_BOUNCE,HATCH_BOUNCE,HATCH_CLOSED,HATCH_CLOSED,
+  HATCH_BOUNCE,HATCH_BOUNCE,HATCH_CLOSED,HATCH_CLOSING,HATCH_CLOSING,
+  HATCH_OPEN,HATCH_OPEN
+};
+
+static void draw_ship(uint8_t screen[][256][3], CapsuleTiles *tiles, unsigned pose, int drop) {
+  const CapsulePose *group = &capsulePoses[pose];
+  for(unsigned i = group->count; i; i--) {
+    const SpritePart *part = &group->parts[i-1];
+    for(unsigned y = 0; y < 8; y++)
+      for(unsigned x = 0; x < 8; x++) {
+        unsigned col = part->attributes & 0x40 ? 7-x : x;
+        unsigned ink = tiles->ship[part->tile][y][col];
+        unsigned row = group->y+part->dy+y+drop+1;
+        if(ink && row < 152)
+          color_pixel(screen[row][group->x+part->dx+x],field_colors[13][2].colors[ink]);
+      }
+  }
+}
+
+static unsigned shift_color(unsigned start, unsigned target, unsigned amount) {
+  unsigned result = 0;
+  for(unsigned bit = 0; bit < 15; bit += 5) {
+    unsigned a = (start>>bit)&31, b = (target>>bit)&31;
+    unsigned value = a+amount < b ? a+amount : b+amount < a ? a-amount : b;
+    result |= value<<bit;
+  }
+  return result;
+}
+
+static unsigned ship_pose(unsigned age) {
+  if(age < SHIP_HATCH) return HATCH_OPEN;
+  if(age < SHIP_WINDOW) return capsuleSteps[(71-(age-SHIP_HATCH)/8)/2];
+  if(age < SHIP_LIFTOFF) return HATCH_CLOSED;
+  unsigned rise = age-SHIP_LIFTOFF;
+  return capsuleSteps[rise >= 48 ? 0 : (47-rise)/2];
+}
+
+/* Rise faster as the launch pad falls away. In space both star layers
+ * slow to a stop before turning left at different speeds. */
+bool draw_capsule_launch(uint8_t screen[][256][3], unsigned age) {
+  CapsuleTiles tiles;
+  uint8_t sky[SKY_TILES][8][8];
+  if(!load_capsule_tiles(&tiles) || (age < SHIP_STARS && !load_sky_tiles(sky))) return false;
+  unsigned rise = age < SHIP_LIFTOFF ? 0 : age-SHIP_LIFTOFF+1;
+  unsigned height = rise <= 64 ? rise : rise < 87 ? 64+2*(rise-64) : 110;
+  unsigned shake = age >= SHIP_IGNITION && !(age&1) ? 4 : 0;
+  unsigned nearY = 384, farY = 768, nearX = 0, farX = 4;
+  for(unsigned t = SHIP_STARS+1; t < age && farY; t++) {
+    nearY -= 1+nearY/64;
+    farY -= 1+farY/32;
+  }
+  if(age >= SHIP_TURN) {
+    unsigned distance = age-SHIP_TURN+1;
+    if(age >= SHIP_CRUISE) distance += age-SHIP_CRUISE+1;
+    nearX = 2*distance;
+    farX += distance;
+  }
+  uint16_t colors[32];
+  memcpy(colors,launchColors,sizeof colors);
+  if(age >= SHIP_SKY_FADE) {
+    unsigned fade = age-SHIP_SKY_FADE+1;
+    if(fade > 8) fade = 8;
+    for(unsigned i = 0; i < 16; i++) {
+      colors[i] = shift_color(colors[i]|0x7c00,launchColors[1],fade);
+      if(age > SHIP_STARS+1)
+        colors[i] = shift_color(colors[i],starColors[i],2*(age-SHIP_STARS-1));
+    }
+  }
+  for(unsigned y = 24; y < 152; y++)
+    for(unsigned x = 48; x < 208; x++) {
+      unsigned color;
+      if(age < SHIP_STARS) {
+        unsigned v = (y+108-height)%256, u = (x-shake)%256;
+        unsigned cell = launchSky[v/8][u/8];
+        unsigned col = (u&7) ^ (cell&0x4000 ? 7 : 0);
+        unsigned ink = (cell&1023) < SKY_TILES ? sky[cell&1023][v%8][col] : 0;
+        color = colors[((cell>>10)&1)*16+ink];
+      } else if(age == SHIP_STARS) {
+        /* The tile base switches one update before the map upload. */
+        unsigned u = x-4, v = y-2;
+        unsigned tile = launchSky[v/8][u/8]&1023;
+        if(tile >= 27) return false;
+        unsigned near = starChart[y/8][x/8];
+        unsigned ink = tiles.stars[near >= 24 && near < 27 ? near : 24][y%8][x%8];
+        color = colors[ink ? ink : tiles.stars[tile][v%8][u%8]];
+      } else {
+        unsigned ink = star_ink(tiles.stars,(x-nearX)%256,(y+nearY)%256,
+                                (x-farX)%256,(y+farY)%256);
+        color = colors[ink];
+      }
+      color_pixel(screen[y][x],color);
+    }
+  if(rise <= 24) draw_ship(screen,&tiles,SHIP_SHADOW,height);
+  draw_ship(screen,&tiles,ship_pose(age),0);
+  return true;
+}
+
+/* Other travel scenes show the closed ship. */
 bool draw_capsule_scene(uint8_t screen[][256][3], unsigned tick) {
   CapsuleTiles tiles;
   uint8_t sky[SKY_TILES][8][8];
@@ -1036,18 +1144,11 @@ bool draw_capsule_scene(uint8_t screen[][256][3], unsigned tick) {
       } else {
         unsigned t = tick-192;
         unsigned near = (y-t)%256, far = (y-t/3)%256;
-        color = star_color(tiles.stars, x, near, x, far);
+        color = starColors[star_ink(tiles.stars,x,near,x,far)];
       }
       color_pixel(screen[y][x], color);
     }
   }
-  for(unsigned i = 0; i < sizeof capsule / sizeof capsule[0]; i++) {
-    const SpritePart *part = &capsule[i];
-    for(unsigned y = 0; y < 8; y++)
-      for(unsigned x = 0; x < 8; x++) {
-        unsigned ink = tiles.ship[part->tile][y][x];
-        if(ink) color_pixel(screen[97+part->dy+y][134+part->dx+x], field_colors[13][2].colors[ink]);
-      }
-  }
+  draw_ship(screen,&tiles,IN_FLIGHT,0);
   return true;
 }

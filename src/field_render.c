@@ -822,6 +822,8 @@ static void paint_scene_border(const FieldGame *game, FieldScreen screen,
       const unsigned *edge = y < top+8 ? upper[y-top-5] : lower[y+8-bottom];
       left = margin+edge[0];
       right = FIELD_WIDTH-margin-edge[1];
+      /* The launch window leaves two more sky pixels visible. */
+      if(game->chapter.directScene == 21 && y == bottom-8) right += 2;
     }
     for(unsigned x = 0; x < FIELD_WIDTH; x++) {
       if(x >= left && x < right) continue;
@@ -1166,6 +1168,38 @@ static bool paint_village(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static bool paint_capsule_launch(const FieldGame *game, FieldScreen screen) {
+  const ChapterPlayback *play = &game->chapter.playback;
+  unsigned age = play->motion-SHIP_CLOCK;
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x],text_colors[7][3]);
+  TextPage border = {0};
+  if(!draw_capsule_launch(screen,age) || !draw_window(&border,6,3,20,16,false)) return false;
+  paint_scene_border(game,screen,&border,text_colors[7][3],48,24,152);
+  if(age >= SHIP_WINDOW) {
+    ConversationView view = game->talk;
+    view.page = (TextPage){0};
+    if(!draw_menu_layout(&view.page,1,0)) return false;
+    if(view.visible && age >= play->printStart) {
+      if(!print_text_speed(&view.page,view.message,view.inserts,age-play->printStart,
+                           play->fast,game->messageSpeed)) return false;
+    } else if(!view.visible && age == play->pageAge) view.page = play->previous;
+    if(age >= play->ready && (view.visible || age == play->pageAge)) {
+      if(view.page.promptRow >= TEXT_ROWS || view.page.promptColumn >= TEXT_COLUMNS) return false;
+      view.page.tiles[view.page.promptRow][view.page.promptColumn] =
+        0x2929+(((play->motion-2)/CHAPTER_BLINK_PERIOD)&1);
+    }
+    paint_page(game,screen,&view);
+  }
+  unsigned light = age;
+  if(play->fadeStart && age >= play->fadeStart) {
+    unsigned fade = (age-play->fadeStart)/2;
+    light = fade < 14 ? 14-fade : 0;
+  }
+  dim_screen(screen,light);
+  return true;
+}
+
 static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   unsigned script = game->talk.cursor.script;
   memset(screen, 0, sizeof(FieldScreen));
@@ -1241,7 +1275,9 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     paint_panel(screen, &image, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
   } else if(script == 99 || script == 100) {
     return paint_village(game,screen);
-  } else if(script == 120 || script == 126 || script == 159) {
+  } else if(script == 126) {
+    return paint_capsule_launch(game,screen);
+  } else if(script == 120 || script == 159) {
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x], text_colors[7][3]);
     if(!draw_capsule_scene(screen,script == 159 ? 192+game->tick : game->tick)) return false;
