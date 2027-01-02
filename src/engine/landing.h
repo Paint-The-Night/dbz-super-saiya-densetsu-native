@@ -202,7 +202,7 @@ unsigned cancellation_frames(unsigned fighter, unsigned fast);
 bool cancel_attack_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
                          unsigned tick, bool allyTarget, unsigned fast, bool message);
 unsigned beam_defeat_frames(unsigned target, unsigned fast);
-typedef enum { BEAM_PROMPT, SHOCKWAVE_PROMPT, BARRAGE_PROMPT, SPLASH_PROMPT } DefeatPrompt;
+typedef enum { BEAM_PROMPT, ENERGY_WAVE_PROMPT, SHOCKWAVE_PROMPT, BARRAGE_PROMPT, SPLASH_PROMPT } DefeatPrompt;
 bool beam_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,
                        unsigned age, unsigned fast, bool message, DefeatPrompt prompt);
 bool counter_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned target,

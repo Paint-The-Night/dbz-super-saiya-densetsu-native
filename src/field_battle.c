@@ -33,6 +33,7 @@ bool load_battle_region(FieldGame *game) {
  * Skipping the shot must commit the same HP before another turn. */
 static void finish_cave_hit(FieldBattle *b) {
   if(!b->pendingCaveHit) return;
+  if(b->melee.energyWave) b->encounter.heroes[b->last.actor.slot].ki = b->pendingKi;
   unsigned hp = b->last.followedUp ? b->last.reactionHit.hp : b->last.hit.hp;
   if(b->last.countered && b->melee.enemyAttacks) b->encounter.enemies.slots[b->last.actor.slot].hp = b->last.reactionHit.hp;
   else if(b->last.countered) b->encounter.heroes[b->last.actor.slot].hp = b->last.reactionHit.hp;
@@ -292,7 +293,7 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
 
 static unsigned intro_duration(const FieldBattle *b) {
   unsigned duration = attack_intro_duration(b->attackPanel);
-  if(duration && b->arrival.sparring) return duration+1+cave_intro_hold(b);
+  if(duration && b->arrival.sparring) return duration+!b->last.move.id+cave_intro_hold(b);
   /* After the hold, Kamehameha and the barrage take eight frames,
    * Shōgekiha and Taiyōken twelve, and melee fourteen. */
   if(duration && (b->beamFrames || b->flareFrames))
@@ -302,12 +303,35 @@ static unsigned intro_duration(const FieldBattle *b) {
 
 /* Group attacks keep the camera running across targets. Techniques
  * with a solo transformation have their own scene. */
+static void prepare_beam_scene(FieldBattle *b, const StartingHealth *health, bool shockwave, bool barrage) {
+  const AttackPanel *panel = &b->attackPanel;
+  Impact outcome = classify_impact(b->last.score,b->last.damage);
+  unsigned player = b->last.actor.slot, opponent = b->last.target;
+  b->melee = (MeleeScene){
+    .hero=panel->actor, .enemy=panel->target, .stage=b->landingStage,
+    .heroCard=b->last.accuracy.attacker.card, .enemyCard=b->last.accuracy.target.card,
+    .hp=health->allies[player], .ki=health->ki[player], .power=health->power[player],
+    .enemyHp=health->opponents[opponent], .enemyMaxHp=b->encounter.enemies.slots[opponent].maxHp,
+    .beamImpact=outcome, .shockwave=shockwave, .barrage=barrage, .barrageHits=b->last.techniqueBonus,
+    .grade=b->last.damage.grade, .damage=outcome == DEAL_DAMAGE ? b->last.damage.damage : 0,
+    .defeated=b->last.hit.defeated
+  };
+}
+
 static void queue_intro(FieldGame *game, const StartingHealth *health) {
   FieldBattle *b = &game->battle;
   if(!b->resolved || b->encounter.nextTarget != 1) return;
-  if(b->arrival.sparring && !b->last.move.id && !b->last.skipped) {
-    if(load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&b->landing))
+  bool wave = b->attackPanel.ally && b->last.move.id == MOVE_ENERGY_WAVE;
+  if(b->arrival.sparring && !b->last.skipped && (!b->last.move.id || wave)) {
+    if(load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&b->landing)) {
       b->introFrames = intro_duration(b);
+      if(wave) {
+        prepare_beam_scene(b,health,false,false);
+        b->melee.energyWave = true;
+        b->beamFrames = ENERGY_WAVE_FRAMES;
+        if(can_draw_beam_flight(&b->melee)) b->beamFlightFrames = beam_flight_duration(&b->melee);
+      }
+    }
     return;
   }
   if(b->meleeFrames) {
@@ -354,17 +378,7 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
     bool barrage = b->last.move.id == 3;
     if(panel->ally && (shockwave || flare || barrage || b->last.move.id == 5) &&
        fighter_sprites[panel->actor].sheet == SHEET_GOKU) {
-      Impact outcome = classify_impact(b->last.score,b->last.damage);
-      unsigned player = b->last.actor.slot, opponent = b->last.target;
-      b->melee = (MeleeScene){
-        .hero=panel->actor, .enemy=panel->target, .stage=b->landingStage,
-        .heroCard=b->last.accuracy.attacker.card, .enemyCard=b->last.accuracy.target.card,
-        .hp=health->allies[player], .ki=health->ki[player], .power=health->power[player],
-        .enemyHp=health->opponents[opponent], .enemyMaxHp=b->encounter.enemies.slots[opponent].maxHp,
-        .beamImpact=outcome, .shockwave=shockwave, .barrage=barrage, .barrageHits=b->last.techniqueBonus,
-        .grade=b->last.damage.grade, .damage=outcome == DEAL_DAMAGE ? b->last.damage.damage : 0,
-        .defeated=b->last.hit.defeated
-      };
+      prepare_beam_scene(b,health,shockwave,barrage);
       if(barrage) {
         if(can_draw_beam_flight(&b->melee)) {
           b->beamFrames = barrage_duration(&b->melee);
@@ -562,6 +576,15 @@ static bool execute_turn(FieldGame *game, TurnStart start) {
       }
     }
   }
+  /* The ROM keeps the combatants' old HP and Ki in the party records
+   * until the player dismisses the knockout. */
+  if(b->beamFlightFrames && b->melee.energyWave && b->melee.defeated) {
+    Hero *hero = &b->encounter.heroes[b->last.actor.slot];
+    b->pendingCaveHit = true;
+    b->pendingKi = hero->ki;
+    hero->ki = b->melee.ki;
+    b->encounter.enemies.slots[b->last.target].hp = b->melee.enemyHp;
+  }
   if(b->meleeFrames && b->melee.cave && (!b->last.countered || b->counterFrames) &&
      (!b->last.followedUp || b->rushFrames) && b->encounter.phase == TAKING_TURNS) {
     b->pendingCaveHit = true;
@@ -744,6 +767,7 @@ static bool advance_finisher(FieldGame *game, bool rush, bool confirm) {
       return start_sparring_deal(game);
   } else {
     if(!advance_beam_flight(&b->melee,&b->beamFlightFrames,confirm)) return false;
+    if(b->melee.energyWave && b->melee.dismissTick && b->beamFlightFrames <= 3) finish_cave_hit(b);
     if(!b->beamFlightFrames && b->melee.defeated) start_victory(game,false);
     else if(!b->beamFlightFrames && continues_after_shockwave(b))
       return after_shockwave(game);
@@ -889,18 +913,26 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
         game->soundCue = CUE_SOLAR_FLARE;
     } else if(b->beamFrames) {
       b->beamFrames--;
+      if(b->melee.energyWave) {
+        unsigned age = ENERGY_WAVE_FRAMES-b->beamFrames;
+        if(age == 88) game->soundCue = CUE_APE_ROAR; /* Shared charge sound $1B. */
+        if(age == 155) game->soundCue = CUE_BARRAGE_CAST;
+      }
       if(b->melee.barrage)
         game->soundCue = barrage_sound(&b->melee,
                           barrage_duration(&b->melee)-b->beamFrames);
       if(b->melee.shockwave && SHOCKWAVE_FRAMES-b->beamFrames == 108)
         game->soundCue = CUE_SHOCK_CHARGE;
-      if(!b->melee.shockwave && !b->melee.barrage) {
+      if(!b->melee.energyWave && !b->melee.shockwave && !b->melee.barrage) {
         SoundCue cue = kamehameha_sound(KAMEHAMEHA_FRAMES-b->beamFrames);
         if(cue != CUE_SILENT) game->soundCue = cue;
       }
     } else if(b->beamFlightFrames) {
       unsigned age = beam_flight_duration(&b->melee)-b->beamFlightFrames+1;
-      if(b->melee.barrage) {
+      if(b->melee.energyWave) {
+        if(age == 3) game->soundCue = CUE_BARRAGE_FLIGHT;
+        if(age == 92 && b->melee.beamImpact == DEAL_DAMAGE) game->soundCue = CUE_BEAM_HIT;
+      } else if(b->melee.barrage) {
         game->soundCue = barrage_sound(&b->melee,
                           barrage_duration(&b->melee)+age);
       } else if(b->melee.extendedBeam) {
@@ -1264,7 +1296,8 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     if(b->rejected) prompt->step = PROMPT_CLOSED;
     else {
       /* Technique selection also restores the card under the list. */
-      prompt->slideStart = battle->menu.moveIndices[prompt->actor] ? 14 : 10+(b->arrival.sparring && !battle->roundCounter);
+      prompt->slideStart = b->arrival.sparring ? 10+!battle->roundCounter :
+                           battle->menu.moveIndices[prompt->actor] ? 14 : 10;
       prompt->slideEnd = prompt->slideStart-1+13*(battle->hand.count-prompt->card);
       return true;
     }

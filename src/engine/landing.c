@@ -1842,6 +1842,7 @@ bool beam_defeat_panel(uint8_t screen[][256][3], const TextFont *font, unsigned 
     if(!frames) return false;
     unsigned blink = prompt == SHOCKWAVE_PROMPT ? 38 : 37;
     bool firstDown = prompt == BEAM_PROMPT;
+    if(prompt == ENERGY_WAVE_PROMPT) blink = 44;
     if(prompt == SPLASH_PROMPT) {
       firstDown = fast != UINT32_MAX;
       blink = firstDown ? 36 : 46;

@@ -818,7 +818,8 @@ static FieldControls cave_controls(unsigned frame) {
                  frame == 7180 || frame == 7480 || frame == 7600 ||
                  frame == 7710 || frame == 7810 || frame == 7910 ||
                  frame == 8010 || frame == 8110 ||
-                 (frame >= 9700 && frame <= 10100 && frame%100 == 0);
+                 (frame >= 9700 && frame <= 10100 && frame%100 == 0) ||
+                 (frame >= 11600 && frame <= 12100 && frame%100 == 0) || frame == 13450;
   return key;
 }
 
@@ -974,7 +975,10 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
           frame == 9545 || frame == 9573 || frame == 9638 || frame == 9700 ||
           frame == 9704 || frame == 9800 || frame == 9806 || frame == 9900 ||
           frame == 9911 || frame == 10000 || frame == 10004 || frame == 10100 ||
-          frame == 10111 || frame == 11366 || frame == 11394 || frame == 11459)) {
+          frame == 10111 || frame == 11366 || frame == 11394 || frame == 11459 ||
+          frame == 11600 || frame == 11604 || frame == 11700 || frame == 11706 ||
+          frame == 11800 || frame == 11811 || frame == 11900 || frame == 11905 ||
+          frame == 12000 || frame == 12016 || frame == 12100 || frame == 12111)) {
         CHECK(game.battle.rng.first == snes->ram[0x2f]+256u*snes->ram[0x30]);
         CHECK(game.battle.rng.second == snes->ram[0x31]+256u*snes->ram[0x32]);
       }
@@ -986,6 +990,31 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       if(chapters && frame >= 8225) {
         CHECK(game.battle.encounter.heroes[0].hp == snes->ram[0xb03]);
         CHECK(game.battle.encounter.enemies.slots[0].hp == snes->ram[0xe03]);
+      }
+      if(chapters && frame >= 11580)
+        CHECK(game.battle.encounter.heroes[0].ki == snes->ram[0xb05]);
+      if(chapters && frame == 11580) {
+        CHECK(game.battle.encounter.phase == ENTER_COMMANDS && game.battle.prompt.step == BATTLE_OPTIONS);
+        CHECK(game.battle.encounter.roundCounter == 2 && game.battle.encounter.hand.count == HAND_SIZE);
+        CHECK(game.battle.encounter.enemies.slots[0].hp == 8);
+      }
+      if(chapters && frame == 11905) CHECK(game.battle.prompt.step == PICK_TECHNIQUE);
+      if(chapters && frame == 12215) {
+        CHECK(game.battle.last.move.id == MOVE_ENERGY_WAVE && game.battle.melee.energyWave);
+        CHECK(game.battle.last.actionRoll == 0x15cc && game.battle.pendingCaveHit);
+      }
+      if(chapters && frame == 12353) {
+        CHECK(game.battle.last.score == snes->ram[0x14cc]);
+        CHECK(game.battle.last.damage.grade == snes->ram[0x14cd]);
+        CHECK(game.battle.last.damage.damage == 131 && game.battle.last.damage.damage == snes->ram[0x14cf]);
+      }
+      if(chapters && frame == 12456) CHECK(game.soundCue == CUE_APE_ROAR);
+      if(chapters && frame == 12523) CHECK(game.soundCue == CUE_BARRAGE_CAST);
+      if(chapters && frame == 12632) CHECK(game.soundCue == CUE_BARRAGE_FLIGHT);
+      if(chapters && frame == 12721) CHECK(game.soundCue == CUE_BEAM_HIT);
+      if(chapters && frame == 12985) {
+        CHECK(game.battle.last.hit.defeated && game.battle.last.hit.hp == snes->ram[0x1443]);
+        CHECK(game.battle.encounter.enemies.slots[0].hp == 8);
       }
       if(chapters && frame == 8279) {
         CHECK((game.battle.last.actor.side == ENEMY_TURN) == (snes->ram[0x14c2]&1));
@@ -1030,12 +1059,15 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
         CHECK(game.battle.last.countered && !game.battle.last.score);
         CHECK(game.battle.last.reactionDamage.damage == 15 && game.battle.pendingCaveHit);
       }
-      if(chapters && (frame == 9157 || frame == 10982)) {
+      if(chapters && (frame == 9157 || frame == 10982 || frame == 12550)) {
         static FieldGame skipped;
         skipped = game;
         CHECK(step_field_game(&skipped,(FieldControls){.direction=FACE_NONE,.leave=true}));
         CHECK(!skipped.battle.pendingCaveHit);
-        CHECK(skipped.battle.encounter.enemies.slots[0].hp == (frame == 9157 ? 37 : 8));
+        if(frame == 12550) {
+          CHECK(skipped.battle.encounter.enemies.slots[0].hp == 0);
+          CHECK(skipped.battle.encounter.heroes[0].ki == 11);
+        } else CHECK(skipped.battle.encounter.enemies.slots[0].hp == (frame == 9157 ? 37 : 8));
         CHECK(skipped.battle.rng.first == game.battle.rng.first);
         CHECK(skipped.battle.rng.second == game.battle.rng.second);
       }
@@ -1068,9 +1100,9 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     CHECK(game.field.player.position.x == 128 && game.field.player.position.y == 52);
     CHECK(game.event.active && game.event.cursor.event == 4);
     CHECK(game.battle.arrival.sparring && !game.battle.arrival.active);
-    CHECK(game.battle.encounter.phase == ENTER_COMMANDS && game.battle.prompt.step == BATTLE_OPTIONS);
-    CHECK(game.battle.encounter.roundCounter == 2 && game.battle.encounter.hand.count == HAND_SIZE);
-    CHECK(game.battle.encounter.enemies.slots[0].hp == 8);
+    CHECK(game.battle.encounter.phase == VICTORY && !game.battle.pendingCaveHit);
+    CHECK(game.battle.encounter.enemies.slots[0].hp == 0);
+    CHECK(game.battle.encounter.heroes[0].ki == 11);
     CHECK(game.battle.encounter.heroes[0].hp == 42);
     CHECK(game.battle.encounter.heroes[0].hp == snes->ram[0xb03]);
     CHECK(game.battle.encounter.group == 29 && game.battle.encounter.enemies.slots[0].type == F_PICCOLO);
@@ -2016,7 +2048,7 @@ int main(int argc, char **argv) {
   if(argc == 3 && !strcmp(argv[2],"--raditz-chapters")) {
     /* Start with narration 112 and keep the same FieldGame through
      * the cave, manual card selection both kicks and Gohan’s follow-up. */
-    compare_pose_scene(rom,size,1,1300,1243,11580);
+    compare_pose_scene(rom,size,1,1300,1243,13460);
     free(rom);
     return 0;
   }

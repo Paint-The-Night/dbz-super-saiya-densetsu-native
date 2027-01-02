@@ -1787,6 +1787,13 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
   bool caveKick = input.sparring && !out->move.id && out->basicAction == 7;
   bool caveSideKick = input.sparring && enemyActs && !out->move.id && out->basicAction == 4;
   bool heroOpens = !enemyActs && b->round.enemies[0].state == READY_TO_ACT;
+  if(input.sparring && !enemyActs && out->move.id == MOVE_ENERGY_WAVE) {
+    /* The paired introduction ends one second-stream store short
+     * of 7,088 complete waits at $05:B5E3. */
+    advance_waits(rng,7087);
+    input.accuracy = next_random(&rng->first);
+    next_random(&rng->second);
+  }
   if(caveSideKick) {
     advance_waits(rng,7725);
     input.accuracy = rng->first;

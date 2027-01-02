@@ -124,7 +124,7 @@ typedef struct {
   unsigned age, cursor, delay, card, actor, slideStart, slideEnd;
   unsigned moveDelay, cursorTick, previousOption;
   uint8_t order[ALLY_SLOTS], chosen;
-  bool returning, lessonReturn, cardCursorDark;
+  bool returning, lessonReturn, cardCursorDark, redrawOnConfirm;
   Facing direction;
 } BattlePrompt;
 
@@ -165,6 +165,7 @@ typedef struct {
   bool allyTarget;
   uint8_t sparringReturn, sparringDeal;
   bool pendingCaveHit;
+  uint16_t pendingKi;
   Flyer closeUp;
   unsigned closeUpFrames;
   FollowRush rush;
@@ -182,7 +183,7 @@ typedef struct {
 /* The first shot after a refill holds the empty panel while loading. */
 static inline unsigned cave_intro_hold(const FieldBattle *battle) {
   return battle->arrival.sparring && battle->encounter.roundCounter &&
-         battle->encounter.round.enemies[0].state == READY_TO_ACT ? 13 : 0;
+         (battle->encounter.round.enemies[0].state == READY_TO_ACT || battle->last.move.id == MOVE_ENERGY_WAVE) ? 13 : 0;
 }
 
 static inline unsigned attack_load_frames(const FieldBattle *battle) {

@@ -2,6 +2,8 @@
 #define ENGINE_COMBAT_H
 #include "battle.h"
 
+enum { MOVE_ENERGY_WAVE = 10 };
+
 typedef enum { UNCOMMITTED, READY_TO_ACT, ALREADY_ACTED } TurnState;
 typedef struct {
   BattleCard card;

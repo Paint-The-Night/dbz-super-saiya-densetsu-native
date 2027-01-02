@@ -46,7 +46,7 @@ bool battle_effect_scanline(uint8_t ink[256], unsigned id, unsigned y);
 
 /* Flight heads are right-aligned tile rows. Trails are stored as
  * vertical columns in the order in which the scrolling layer needs them. */
-enum { NARROW_SHOT = 0x10, WIDE_SHOT = 0x11, FLIGHT_PATTERNS = 12 };
+enum { NARROW_SHOT = 0x10, WIDE_SHOT = 0x11, ROUND_SHOT = 0x13, FLIGHT_PATTERNS = 12 };
 typedef struct {
   unsigned top, width, height;
   const uint16_t *head;

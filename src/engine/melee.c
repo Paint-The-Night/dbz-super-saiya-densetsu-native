@@ -3334,8 +3334,8 @@ void wide_explosion(uint16_t map[744]) {
   }
 }
 
-static void draw_burst_map(uint8_t screen[][256][3], const uint16_t *map, unsigned width,
-                           int shift, unsigned phase, bool white, unsigned palette) {
+static void draw_burst_layer(uint8_t screen[][256][3], const uint16_t *map, unsigned width,
+                           int shift, unsigned phase, bool white, unsigned palette, bool diamonds) {
   /* Upward scroll exposes the last row of the old diamond map.
    * Its indices now select explosion tiles. Only palette zero has
    * colors, so the outer bands mask the rays with black. */
@@ -3352,17 +3352,27 @@ static void draw_burst_map(uint8_t screen[][256][3], const uint16_t *map, unsign
         beam_ink(burstTiles,map[row*width+column],x,v) : 0;
       unsigned ray = beam_ink(radialTiles,radialMap[y/8*32+x/8],x,y);
       uint16_t color = ink ? gold[ink] : radial_ink(palette,phase,ray);
-      if(v > 255 && palette == RADIAL_VIOLET) {
+      if(v > 255 && diamonds) {
         unsigned u = x < 128 ? x : 255-x;
         ink = beam_ink(burstTiles,lastRow[u/8],u,v);
-        if(ink) color = u < 80 ? 0 : gold[ink];
+        if(ink) {
+          color = u < 80 ? 0 : gold[ink];
+          /* The wave leaves a second palette in the adjacent band. */
+          if(palette == RADIAL_RED && white && u >= 64 && u < 80)
+            color = burst_colors[1][ink];
+        }
       }
       color_pixel(screen[y][x],color);
     }
   }
 }
 
-static void beam_burst(uint8_t screen[][256][3], unsigned tick, unsigned phase) {
+static void draw_burst_map(uint8_t screen[][256][3], const uint16_t *map, unsigned width,
+                           int shift, unsigned phase, bool white, unsigned palette) {
+  draw_burst_layer(screen,map,width,shift,phase,white,palette,palette == RADIAL_VIOLET);
+}
+
+static void draw_beam_burst(uint8_t screen[][256][3], unsigned tick, unsigned phase, bool wave) {
   memset(screen[0],0,sizeof screen[0]);
   if(tick >= 51 && tick < 62) {
     memset(screen[1],255,167*sizeof screen[0]);
@@ -3375,7 +3385,7 @@ static void beam_burst(uint8_t screen[][256][3], unsigned tick, unsigned phase) 
     if((tick >= 8 && (tick-8)%12 < 6) || tick == 50) map = raysMap;
     else { map = orbMap; width = 10; }
   } else if(tick < 119) {
-    if(tick < 66 || (tick >= 85 && tick < 91) || tick >= 116) {
+    if(tick < 66 || (tick >= 85 && tick < 91) || tick >= (wave ? 115u : 116u)) {
       map = smallBurstMap;
       width = 12;
     } else if((tick >= 73 && tick < 79) || (tick >= 98 && tick < 104)) {
@@ -3383,12 +3393,21 @@ static void beam_burst(uint8_t screen[][256][3], unsigned tick, unsigned phase) 
     } else {
       map = middleBurstMap;
       width = 16;
-      if((tick >= 66 && tick < 72) || tick >= 106) shift = -2;
-      if((tick >= 81 && tick < 85) || (tick >= 91 && tick < 97)) shift = 2;
+      if(wave) {
+        if(tick < 69 || (tick >= 94 && tick < 98) || tick >= 105) shift = -2;
+        if(tick >= 80 && tick < 85) shift = 2;
+      } else {
+        if((tick >= 66 && tick < 72) || tick >= 106) shift = -2;
+        if((tick >= 81 && tick < 85) || (tick >= 91 && tick < 97)) shift = 2;
+      }
     }
   }
   bool white = tick < 51 ? map == raysMap && phase < 2 : phase < 2;
-  draw_burst_map(screen,map,width,shift,phase,white,RADIAL_RED);
+  draw_burst_layer(screen,map,width,shift,phase,white,RADIAL_RED,wave);
+}
+
+static void beam_burst(uint8_t screen[][256][3], unsigned tick, unsigned phase) {
+  draw_beam_burst(screen,tick,phase,false);
 }
 
 typedef enum { LARGE_PUFF, SMALL_PUFF, WISP, FADING_WISP } PuffSize;
@@ -3423,7 +3442,41 @@ static void smoke_cloud(uint8_t screen[][256][3], unsigned age) {
 
 /* The central cloud contracts every eight frames. The two smaller
  * puffs use the positions seen in the Kaiwareman encounter. */
-static void beam_smoke(uint8_t screen[][256][3], unsigned age, bool guard) {
+static void beam_smoke(uint8_t screen[][256][3], unsigned age, bool guard, bool wave) {
+  /* The two outer slots on Gohan's cave route, from the sprite
+   * pass at $1D:875F. The first puff update precedes the visible
+   * cloud by a frame. These positions depend on the RNG at impact. */
+  static const SmokePuff waveFront[] = {
+    {0,149,113,LARGE_PUFF},
+    {5,113,107,LARGE_PUFF},
+    {11,111,86,WISP},
+    {16,144,80,FADING_WISP},
+    {23,148,77,FADING_WISP},
+    {31,104,116,FADING_WISP},
+    {34,112,82,FADING_WISP},
+    {35,148,105,FADING_WISP},
+    {39,107,117,WISP},
+    {47,137,120,LARGE_PUFF},
+    {54,136,110,FADING_WISP},
+    {59,143,80,WISP},
+  };
+  static const SmokePuff waveBack[] = {
+    {0,115,87,WISP},
+    {3,140,108,FADING_WISP},
+    {6,112,88,FADING_WISP},
+    {13,105,108,LARGE_PUFF},
+    {16,118,78,SMALL_PUFF},
+    {21,139,117,WISP},
+    {29,138,116,SMALL_PUFF},
+    {32,146,114,SMALL_PUFF},
+    {33,143,88,WISP},
+    {40,111,80,WISP},
+    {47,119,86,WISP},
+    {52,148,118,FADING_WISP},
+    {57,116,111,FADING_WISP},
+    {59,141,78,LARGE_PUFF},
+  };
+
   static const SmokePuff guardFront[] = {
     {0,146,116,SMALL_PUFF},
     {3,136,78,FADING_WISP},
@@ -3499,7 +3552,10 @@ static void beam_smoke(uint8_t screen[][256][3], unsigned age, bool guard) {
     {58,117,109,LARGE_PUFF},
   };
   smoke_cloud(screen,age);
-  if(guard) {
+  if(wave) {
+    smoke_puff(screen,waveBack,COUNT(waveBack),age+1);
+    smoke_puff(screen,waveFront,COUNT(waveFront),age+1);
+  } else if(guard) {
     smoke_puff(screen,guardBack,COUNT(guardBack),age);
     smoke_puff(screen,guardFront,COUNT(guardFront),age);
   } else {
@@ -3582,6 +3638,7 @@ SoundCue extended_beam_sound(const MeleeScene *scene, unsigned tick) {
 }
 
 static unsigned impact_result(const MeleeScene *scene) {
+  if(scene->energyWave) return BEAM_RESULT+1;
   if(scene->barrage) {
     if(scene->beamImpact == ATTACK_MISSED) return BARRAGE_DODGE_RESULT;
     return scene->beamImpact == GRADE_ZERO ? DEFLECTION_RESULT : BARRAGE_RESULT;
@@ -3594,7 +3651,7 @@ static unsigned impact_result(const MeleeScene *scene) {
 }
 
 static unsigned beam_text_start(const MeleeScene *scene) {
-  if(scene->barrage || scene->shockwave || scene->extendedBeam) return impact_result(scene)+9;
+  if(scene->energyWave || scene->barrage || scene->shockwave || scene->extendedBeam) return impact_result(scene)+9;
   if(scene->beamImpact == ATTACK_MISSED) return 182;
   if(scene->beamImpact == GRADE_ZERO) return 153;
   return BEAM_TEXT;
@@ -4039,6 +4096,63 @@ static void diamond_backdrop(uint8_t screen[][256][3], unsigned palette,
       color_pixel(screen[y][255-x],colors[band]);
     }
   }
+}
+
+/* The small round aura uses the same mirrored tile set as a rush.
+ * Its upper left quarter is layout $1E in the battle effect table. */
+static void round_aura(uint8_t screen[][256][3], unsigned phase) {
+  const uint16_t *palette = rush_colors[GOLD_AURA][phase%3];
+  for(unsigned row = 8; row < 12; row++) {
+    uint8_t cells[16];
+    unsigned width = glow_row(3,row,cells);
+    for(unsigned col = 0; col < width; col++)
+      for(unsigned y = 0; y < 8; y++)
+        for(unsigned x = 0; x < 8; x++) {
+          char ink = meleeEffects[cells[col]][y][x];
+          if(ink == '.') continue;
+          unsigned u = 128-8*width+8*col+x, v = 8*row+y;
+          for(unsigned side = 0; side < 2; side++) {
+            unsigned px = side ? 255-u : u;
+            color_pixel(screen[v][px],palette[ink-'A'+1]);
+            color_pixel(screen[191-v][px],palette[ink-'A'+1]);
+          }
+        }
+  }
+}
+
+bool draw_energy_wave(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
+                      AttackPanel panel, unsigned tick) {
+  enum { LOAD = 28, AURA = 67, RELEASE = 99, RAYS = 132, ORB = 138, FLASH = 194 };
+  if(!screen || !tiles || !font || tick >= ENERGY_WAVE_FRAMES) return false;
+  memset(screen[0],0,sizeof *screen);
+  if(tick < LOAD) memset(screen,0,168*sizeof *screen);
+  else {
+    unsigned age = tick-LOAD;
+    if(age < RAYS) {
+      /* Scroll pauses while the aura, open hands and rays transfer. */
+      unsigned step = age ? age-1 : 0;
+      if(age > 60) step -= age < 64 ? age-60 : 3;
+      if(age >= 65) step--;
+      if(age >= 98) step--;
+      if(age >= 128) step = 121;
+      diamond_backdrop(screen,DIAMOND_GOLD,step,step+14,false);
+      if(age >= AURA) {
+        unsigned pulse = age-AURA+2-(age >= 84)-(age >= 98);
+        round_aura(screen,age >= 128 ? 0 : pulse);
+      }
+    } else if(age < FLASH) {
+      unsigned phase = age < ORB-1 ? 1 : (2+(age+1-ORB)/2)%4;
+      draw_burst_map(screen,NULL,32,0,phase,false,RADIAL_RED);
+    } else {
+      bool white = age >= FLASH+27 || (age-FLASH+1)%8 >= 4;
+      horizontal_lines(screen,&rush_gradients[0],0,false,white ? 0x7fff : 0x4ccc);
+    }
+    if(age >= 2 && age <= FLASH &&
+       !paint_pose(screen,panel.actor,age < RELEASE ? 23 : 26,128,96,false,false,false,15)) return false;
+    if(age >= ORB && age < FLASH)
+      energy_ball(screen,tiles,128,89,(age-ORB)/8,(age-ORB)%3);
+  }
+  return draw_attack_panel(screen,font,panel,UINT32_MAX,false);
 }
 
 static bool draw_ape_face(uint8_t screen[][256][3], GreatApe ape, unsigned pose, SpriteTile *tiles) {
@@ -5215,15 +5329,33 @@ bool draw_beam_flight(uint8_t screen[][256][3], const ChaseTiles *tiles, const T
     if(!beam_dodge(screen,scene,tick)) return false;
   } else if(cancel && tick >= 92) {
     if(!beam_cancel(screen,scene,tick)) return false;
-  } else if(tick >= 142) {
-    unsigned age = tick-142;
-    beam_burst(screen,age,burst_phase(age));
-    if(age >= 120 && age < 183) beam_smoke(screen,age-120,scene->beamImpact == NO_DAMAGE);
+  } else if(scene->energyWave && tick < 102) {
+    /* Gohan fires the round projectile. Scroll stops twice while
+     * the camera changes from its flight to the defending fighter. */
+    unsigned step = tick < 2 ? 0 : tick < 68 ? tick-2-(tick >= 64)-(tick >= 67) :
+                    tick < 93 ? tick-68 : 25;
+    bool dim = tick < 65 ? tick%8 < 4 && tick < 61 : tick < 70 || (tick-70)%8 >= 4 || tick >= 92;
+    RushGradient gradient = rush_gradients[0];
+    if(!tick) gradient.streak = 0x7fff;
+    horizontal_lines(screen,&gradient,step*16,dim,false);
+    if(tick >= 9 && tick < 63) flying_beam(screen,ROUND_SHOT,tick-9,96,(tick-9)%3);
+    if(tick >= 69) {
+      unsigned age = tick < 93 ? tick-69 : 24;
+      if(age >= 5) flying_beam(screen,ROUND_SHOT,age-5,96,(age-5)%3);
+      if(!paint_pose(screen,scene->enemy,0,age < 24 ? 256-6*age : 118,96,true,false,false,15)) return false;
+    }
+  } else if(tick >= 142u+scene->energyWave) {
+    unsigned age = tick-142-scene->energyWave;
+    unsigned phase = burst_phase(age);
+    if(scene->energyWave && age < 214) phase = (phase+1)%4;
+    draw_beam_burst(screen,age,phase,scene->energyWave);
+    if(age >= 120 && age < 183) beam_smoke(screen,age-120,scene->beamImpact == NO_DAMAGE,scene->energyWave);
     if(age >= 185) {
-      unsigned step = scene->defeated && tick >= BEAM_RESULT+1 ? (tick-BEAM_RESULT-1)/2 : 0;
-      unsigned mask = fade_columns(step,false,4);
+      unsigned step = scene->defeated && tick > impact_result(scene) ? (tick-impact_result(scene)-1)/2 : 0;
+      unsigned mask = fade_columns(step,scene->energyWave,scene->energyWave ? 8 : 4);
+      unsigned light = (step+scene->energyWave)%8;
       if(mask && !paint_pose_lit(screen,scene->enemy,scene->beamImpact == NO_DAMAGE ? 0 : 3,120,96,true,false,false,mask,
-                                 step%8 >= 2 && step%8 < 6 ? KNOCKOUT_FLASH : NORMAL_POSE)) return false;
+                                 light >= 2 && light < 6 ? KNOCKOUT_FLASH : NORMAL_POSE)) return false;
     }
   } else if(tick >= 101) {
     memset(screen[0],0,sizeof screen[0]);
@@ -5249,7 +5381,7 @@ bool draw_beam_flight(uint8_t screen[][256][3], const ChaseTiles *tiles, const T
   if(tick >= impact_result(scene) && scene->defeated) {
     fast = defeat_fast_age(scene->confirmTick,impact_result(scene)+30);
     bool message = !scene->dismissTick || tick < scene->dismissTick+2;
-    DefeatPrompt prompt = scene->barrage ? BARRAGE_PROMPT : scene->shockwave ? SHOCKWAVE_PROMPT : BEAM_PROMPT;
+    DefeatPrompt prompt = scene->energyWave ? ENERGY_WAVE_PROMPT : scene->barrage ? BARRAGE_PROMPT : scene->shockwave ? SHOCKWAVE_PROMPT : BEAM_PROMPT;
     if(!beam_defeat_panel(screen,font,scene->enemy,tick-impact_result(scene),fast,message,prompt)) return false;
     return tick != impact_result(scene) || status_portraits(screen,scene);
   }
@@ -5264,7 +5396,7 @@ bool draw_beam_flight(uint8_t screen[][256][3], const ChaseTiles *tiles, const T
     } else if(!damage_panel(screen,font,scene->enemy,scene->damage,age+97,fast,message,false)) return false;
     return age || status_portraits(screen,scene);
   }
-  return !scene->barrage && tick < (scene->shockwave ? 1u : 2u) ? draw_attack_panel(screen,font,panel,UINT32_MAX,false) :
+  return !scene->barrage && tick < (scene->shockwave ? 1u : scene->energyWave ? 3u : 2u) ? draw_attack_panel(screen,font,panel,UINT32_MAX,false) :
                     status_panel(screen,font,scene);
 }
 

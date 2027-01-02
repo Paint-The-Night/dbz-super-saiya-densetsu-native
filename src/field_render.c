@@ -294,7 +294,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   if(b->introFrames && b->arrival.sparring) {
     unsigned tick = game->tick-b->attackStart, hold = cave_intro_hold(b);
     return draw_cave_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,
-                           b->attackPanel,tick > hold ? tick-hold : 0,b->introFrames <= ATTACK_WINDOW_CLEAR);
+                           b->attackPanel,tick > hold ? tick-hold : 0,!b->beamFrames && b->introFrames <= ATTACK_WINDOW_CLEAR);
   }
   if(b->introFrames)
     return draw_attack_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
@@ -307,6 +307,9 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
   }
   if(b->flareFrames)
     return draw_solar_flare(screen,&game->font,&b->melee,b->attackPanel,b->last.disableTurns != 0,b->flareFrames);
+  if(b->beamFrames && b->melee.energyWave)
+    return draw_energy_wave(screen,&game->pursuit.tiles,&game->font,b->attackPanel,
+                            ENERGY_WAVE_FRAMES-b->beamFrames);
   if(b->beamFrames && b->melee.barrage)
     return draw_energy_barrage(screen,&game->pursuit.tiles,&game->font,&b->melee,b->attackPanel,
                                barrage_duration(&b->melee)-b->beamFrames);
@@ -2920,7 +2923,10 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     bool latch = p->delay && (p->step != FIGHT_MODE || p->delay <= 4) && (!lesson || p->delay+2 <= (p->next == QUIT_LESSON ? LESSON_CONFIRM : LESSON_PICK));
     if(b->arrival.sparring && fight->roundCounter && p->step == BATTLE_OPTIONS) {
       blink ^= 1;
-      if(p->delay == 4) latch = false;
+      if(p->delay == 4 || (p->delay == 3 && !p->redrawOnConfirm)) {
+        blink = ((p->age+p->delay-3)/8)%2 ^ 1;
+        latch = false;
+      }
     }
     page.tiles[y][3] = latch ? 0x2928 : 0x2927+blink;
   }
@@ -2956,14 +2962,17 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
       for(unsigned y = 0; y < 6; y++)
         memcpy(&page.tiles[23+y][10+4*p->card],tiles[y],sizeof tiles[y]);
     }
-  } else if(effect || (p->step == PICK_CARD && p->delay)) page.tiles[22][11+4*p->card] = 0x2d11-p->cardCursorDark;
-  else if(p->step == PICK_CARD) {
+  } else if(effect || (p->step == PICK_CARD && p->delay)) {
+    if(!b->arrival.sparring || !techniqueTarget) page.tiles[22][11+4*p->card] = 0x2d11-p->cardCursorDark;
+  } else if(p->step == PICK_CARD) {
     unsigned column = fight->menu.cursor;
     bool justMoved = lesson ? p->cursorTick && p->cursorTick/8 == p->age/8 : column && p->age < 8;
     page.tiles[22][11+4*column] = 0x2d11-(justMoved || (p->age/8)%2);
   }
   if(p->step == CARD_EFFECT && !draw_card_effect(&page)) return false;
   if(p->step == PICK_TECHNIQUE && !draw_techniques(&page,&fight->menu,p)) return false;
+  if(b->arrival.sparring && p->step == PICK_TECHNIQUE && p->delay)
+    page.tiles[12+2*(p->cursor < 7 ? p->cursor : 6)][15] = 0x2927;
   if(techniqueTarget) {
     page.tiles[21][3] = page.tiles[25][3] = 0x2927;
     NameBuffer name;

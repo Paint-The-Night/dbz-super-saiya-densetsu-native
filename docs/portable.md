@@ -2508,8 +2508,8 @@ values that keep the old destination. The C player uses entries 0
 through 7, 9 and 10. All four scenes above now animate in the C player.
 
 With a local Rev 1 image, `raditz_chapters_equivalence` compares all
-10,338 frames from the opening fade of narration 112 through the
-third command prompt in the sparring battle. It runs the five narration cards
+12,218 frames from the opening fade of narration 112 through the
+knockout and party update in the sparring battle. It runs the five narration cards
 and four scenes in one session, pressing confirm every 110 frames
 from frame 1300 until the cave loads. The scene clock continues through fades and
 pauses during loading. Its phase affects the stars, the spacing between
@@ -2652,8 +2652,8 @@ The ROM enters $05:8BA4 on frame 9139. A 16-frame transfer precedes
 the close-up and a 22-frame transfer precedes the rush. Gohan deals
 28 more damage. Both versions apply the combined 40 damage on frame
 9543, bringing Piccolo to 37 HP. The test checks both HP slots every
-frame from 8225 through 11580. Separate C runs skip the close-up
-and the counterattack and check the resulting HP and random states.
+frame from 8225 through 13460. Separate C runs skip the close-up,
+counterattack and energy wave and check the resulting HP and random states.
 
 The two returns to the command screen start on frames 9545 and
 11366. Piccolo draws 28 frames later while the screen is blank.
@@ -2669,10 +2669,28 @@ Gohan counters for 15 more. On frame 11364 Piccolo has 8 HP left
 and Gohan still has 42. The counter shakes the cave in the opposite
 direction to the opening kick. The shadow follows one frame later.
 
+For round three, confirm every 100 frames from 11600 through 12100.
+The first card has suit 5, so the fifth press picks Gohan's first
+technique and the sixth selects Piccolo. The cave starts moving the
+remaining cards ten frames after the target window closes. Gohan
+acts first. At $05:B7AC on frame 12215 the random streams are
+15CC B528. The accuracy check at $05:B5E3 on frame 12353 reads
+EE1C 498B. The attack scores 3 with damage grade 4.
+
+The energy wave uses the round projectile ($13), a mirrored aura
+($1E) and the same explosion tiles as Kamehameha. The test checks
+the charge, release, flight and impact sound commands. The 131
+damage reduces Piccolo's combat HP at $1443 to zero by frame 12985.
+The party records still show 8 HP for Piccolo and 15 Ki for Gohan
+while the knockout prompt blinks. Confirm on frame 13450. Ten
+frames later the party records show 0 HP and 11 Ki respectively.
+The comparison ends here, before the return to the field.
+
 The test checks both random streams at the menu confirmations and
 deal checkpoints after the single synchronization at frame 7256.
-The polling counts come from this route. Different input timings,
-other attack sequences and combat in round three remain unverified.
+The polling counts and the positions of the two outer smoke puffs
+come from this route. Other input timings and attack sequences
+remain unverified.
 
 Both routes test Gohan's level, the initial
 position (128, 56), the saved Piccolo's recovery, walking and opening

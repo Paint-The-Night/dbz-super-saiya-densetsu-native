@@ -137,7 +137,7 @@ typedef struct {
   unsigned confirmTick;  /* First confirm during the result, zero if none. */
   unsigned counterAnnouncementTick;
   Impact beamImpact;
-  bool beamFollowUp, shockwave, barrage, highJump, extendedBeam;
+  bool beamFollowUp, shockwave, barrage, highJump, extendedBeam, energyWave;
   unsigned barrageHits;
   unsigned trainingAction, openingAction;
   unsigned dismissTick; /* Confirm at the knockout prompt. */
@@ -302,6 +302,9 @@ bool energy_ball_frame(EnergyBall *ball, BallStyle style, unsigned action, unsig
 unsigned flare_reaction(unsigned step);
 SoundCue kamehameha_sound(unsigned tick);
 enum { BARRAGE_HIGH = 88, BARRAGE_LOW = 104 };
+enum { ENERGY_WAVE_FRAMES = 261 };
+bool draw_energy_wave(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
+                      AttackPanel panel, unsigned tick);
 enum { KAMEHAMEHA_FRAMES = 357, SHOCKWAVE_FRAMES = 203 };
 SoundCue barrage_sound(const MeleeScene *scene, unsigned age);
 unsigned barrage_duration(const MeleeScene *scene);
