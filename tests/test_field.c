@@ -2602,6 +2602,7 @@ static void summon_porunga(FieldGame *game) {
   checkpoint = *game;
   for(unsigned trial = 0; trial < 3; trial++) {
     *game = checkpoint;
+    if(!trial) game->flags[3] |= 2; /* Extra visitor after the duel. */
     if(trial == 2) {
       for(unsigned i = 0; i < ALLY_SLOTS; i++) {
         Hero *member = &game->battle.party.heroes[i];
@@ -2609,6 +2610,7 @@ static void summon_porunga(FieldGame *game) {
       }
     }
     bool pursuit = false, duel = false, wish = false, landing = false, choice = false;
+    bool ship = false, visitor = false, aftermath = false, returned = false;
     unsigned last = 0;
     for(unsigned i = 0; i < 2900 && game->event.active; i++) {
       FieldControls input = {.direction=FACE_NONE,.interact=true};
@@ -2633,6 +2635,30 @@ static void summon_porunga(FieldGame *game) {
       }
       if(game->talk.visible && game->talk.cursor.script != last) {
         last = game->talk.cursor.script;
+        const SceneActor *actors = game->event.cast.actors;
+        if(game->event.cursor.fieldStage == 1 && !ship) {
+          unsigned n = 0;
+          while(n < SCENE_ACTORS && actors[n].present && actors[n].kind != 54) n++;
+          CHECK(n == 5 && actors[n].motion.position.y == 860);
+          CHECK(game->flags[0] & (1u << PATH_KRILLIN));
+          ship = true;
+        }
+        if(last == 247) {
+          CHECK(game->event.cursor.fieldStage == 2 && actors[1].kind == 39);
+        }
+        if(last == 248) {
+          CHECK(game->event.cursor.fieldStage == 3 && actors[1].kind == 40);
+          CHECK(actors[0].motion.position.y == 1136 && actors[1].motion.position.y == 1152);
+          aftermath = true;
+        }
+        if(last == 361) {
+          CHECK(actors[2].present && actors[2].kind == 7);
+          visitor = true;
+        }
+        if(last == 313) {
+          CHECK(game->event.cursor.fieldStage == 4 && actors[0].kind == 41);
+          returned = true;
+        }
         if(last == 172) wish = true;
       }
       if(game->talk.prompt == THIRD_WISH) {
@@ -2643,6 +2669,7 @@ static void summon_porunga(FieldGame *game) {
       CHECK(step_field_game(game, input));
       CHECK(render_field_game(game, screen));
     }
+    CHECK(ship && aftermath && returned && visitor == !trial);
     CHECK(pursuit && duel && wish && landing && !game->event.active && choice == (trial != 0));
     CHECK(game->training.sessionsLeft == 12);
     CHECK(game->objects.map == 22 && game->field.player.position.x == 1136 &&

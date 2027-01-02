@@ -1004,21 +1004,7 @@ static bool step_field_event(FieldGame *game) {
       if(!apply_story_view(&view, cue) ||
          !arrive(game, (Arrival){view.map,view.arrival,FACE_UP}, -1)) return false;
       game->field.camera.position = view.camera;
-      event->cast = (StoryCast){0};
-      if(view.map == 16) {
-        for(unsigned i = 0; i < ALLY_SLOTS; i++) {
-          const Hero *hero = &battle->party.heroes[i];
-          if(hero_available(hero) && hero->path >= PATH_KRILLIN && hero->path <= PATH_VEGETA)
-            game->flags[0] |= 1u<<hero->path;
-        }
-        for(unsigned i = 0; i < 2; i++)
-          event->cast.actors[i] = (SceneActor){.present=true,.kind=54,.fixed=true,.pose=2+i,
-                                               .motion.position={1916,844}};
-      } else {
-        event->cast.actors[0] = (SceneActor){.present=true,.kind=29,.motion.position={888,552}};
-        event->cast.actors[1] = (SceneActor){.present=true,.kind=39,.motion.position={904,552}};
-      }
-      return true;
+      return stage_nail_cast(&event->cursor, &event->cast, battle->party.heroes, game->flags);
     }
     case STORY_SET_BUILDING:
       event->object = cue.value;
@@ -1028,7 +1014,7 @@ static bool step_field_event(FieldGame *game) {
       return true;
     case STORY_STAGE_PAIR:
       event->cast = (StoryCast){0};
-      return apply_cast_command(&event->cast, cue);
+      return apply_story_view(&game->training, cue) && apply_cast_command(&event->cast, cue);
     case STORY_FIELD_STAGE:
       return true;
     case STORY_SOLO_BATTLE:

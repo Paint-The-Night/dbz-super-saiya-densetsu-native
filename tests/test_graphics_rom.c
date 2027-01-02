@@ -165,6 +165,12 @@ static void run_with_a(unsigned entry, uint8_t value) {
     /* Effect tilemap is complete before the display helpers run. */
     if(cpu.k == 5 && ((entry == 0x05eb08 && cpu.pc == 0xeb27) ||
        ((entry == 0x05ea8f || entry == 0x05ea72) && cpu.pc == 0xeac6))) return;
+    /* Omit only the art queue, display wait and palette transfer. */
+    if(entry == 0x03f884 && cpu.k == 3 &&
+       (cpu.pc == 0xf90d || cpu.pc == 0xf911 || cpu.pc == 0xf924)) {
+      cpu.pc += 4;
+      continue;
+    }
     lakesnes_cpu_runOpcode(&cpu);
     if(entry == 0x05ca40 && cpu.k == 5 && cpu.pc == 0xca6a) return;
     if((entry == 0x05c029 || entry == 0x059886 || entry == 0x05ca90 || (entry >= 0x05d572 && entry < 0x05d7ce)) &&
@@ -695,6 +701,54 @@ static void test_field_appearance(void) {
         unsigned p = 0x300+32*i+2*j;
         CHECK(art.palettes[i].colors[j] == ram[p]+256u*ram[p+1]);
       }
+  }
+}
+
+static void compare_nail_cast(const StoryCursor *story, const StoryCast *cast) {
+  CHECK(story->fieldStage == ram[0x165f]);
+  for(unsigned i = 0; i < SCENE_ACTORS; i++) {
+    const SceneActor *actor = &cast->actors[i];
+    unsigned record = 0x1671+7*i;
+    CHECK(actor->present == !!(ram[record]&128));
+    if(!actor->present) break;
+    CHECK(actor->kind == (ram[record]&63));
+    CHECK(same_point(record+2,actor->motion.position));
+    CHECK(2*actor->motion.facing == ram[record+6]);
+  }
+}
+
+static void test_nail_cast(void) {
+  /* Each of five paths can be absent, fallen or healthy. Reverse the
+   * order too, and leave a sixth-slot boundary case outside the scan. */
+  for(source = 0; source < 2*243; source++) {
+    memset(ram,0,sizeof ram);
+    StoryCursor story = {.event=52};
+    StoryCast cast = {0};
+    Hero heroes[ALLY_SLOTS] = {0};
+    uint8_t flags[32] = {4};
+    ram[0x170] = flags[0];
+    unsigned layout = source%243;
+    for(unsigned i = 0; i < 5; i++, layout /= 3) {
+      unsigned path = source < 243 ? PATH_KRILLIN+i : PATH_VEGETA-i;
+      unsigned slot = i+1;
+      heroes[slot] = (Hero){.active=layout%3 != 0,.hp=layout%3 == 2,.path=path};
+      ram[0xb00+32*slot] = layout%3 == 2 ? 0xc0 : layout%3 ? 0x80 : 0;
+      ram[0xb1c+32*slot] = path;
+    }
+    heroes[6] = (Hero){.active=true,.hp=1,.path=PATH_KRILLIN};
+    ram[0xbc0] = 0xc0;
+    ram[0xbdc] = PATH_KRILLIN;
+    for(unsigned stage = 0; stage < 2; stage++) {
+      run(0x03f884);
+      CHECK(stage_nail_cast(&story,&cast,heroes,flags));
+      compare_nail_cast(&story,&cast);
+      CHECK(!memcmp(flags,ram+0x170,sizeof flags));
+    }
+    story.fieldStage = ram[0x165f] = 3;
+    ram[0x15fa] = 0x80+(source&1);
+    run(0x03f884);
+    CHECK(stage_nail_cast(&story,&cast,heroes,flags));
+    compare_nail_cast(&story,&cast);
   }
 }
 
@@ -5290,6 +5344,7 @@ int main(int argc, char **argv) {
   test_dialogue_actions();
   test_field_appearance();
   test_invasion_interludes();
+  test_nail_cast();
   test_raditz_round_dialogue();
   test_battle_intros();
   test_field_drawing();

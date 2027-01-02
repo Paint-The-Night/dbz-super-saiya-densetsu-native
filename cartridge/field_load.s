@@ -49,7 +49,7 @@ dispatch:
     bpl @clear
     lda #$80
     jsl $0485b6
-    jsl $03fb8d
+    jsl beforeFieldLoad
     lda #0
     xba
     lda $24

@@ -926,10 +926,9 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       b->party.hand = battle->hand;
       refill_hand(&b->party.hand, &b->rules.deck, &b->rng, game->tick);
       battle->phase = NO_BATTLE;
-      game->event.cast.actors[0].motion.position = (WorldPoint){640,1136};
-      game->event.cast.actors[1].motion.position = (WorldPoint){640,1152};
       return finish_solo_battle(&game->event.cursor, &game->training, &game->field,
-                                game->event.soloBattle);
+                                game->event.soloBattle) &&
+             stage_nail_cast(&game->event.cursor, &game->event.cast, b->party.heroes, game->flags);
     }
     if(game->event.active && game->event.cursor.event == 50 && battle->group == 81 &&
        (battle->phase == BODY_CHANGED || battle->phase == DEFEAT)) {

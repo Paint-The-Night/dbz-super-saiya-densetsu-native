@@ -87,11 +87,11 @@ mapHandlers:
     .endrepeat
     .word .loword(checkInvasion), $f39e, $f39f, $f3a0, $f3a1, $f44b, $f488
     .repeat 4
-        .word $f4ad
+        .addr noCaveTrigger
     .endrepeat
     .word $f4ae
     .repeat 7
-        .word $f560
+        .addr noGinyuTrigger
     .endrepeat
     .word $f561
     .repeat 9
@@ -696,6 +696,8 @@ nailFarewell:
 @done:
     rtl
 .assert * = $03f4ad, error, "Nail farewell size changed"
+noCaveTrigger:
+    rtl
 
 .segment "BOULDER"
 .org $03f5f6
@@ -1170,6 +1172,8 @@ ginyuTriggers:
     sta $01d3
     rtl
 .assert * = $03f560, error, "Ginyu trigger size changed"
+noGinyuTrigger:
+    rtl
 
 ; The two Nails, the lift in house 63 and the audience upstairs.
 .segment "ELDER_TRIGGERS"

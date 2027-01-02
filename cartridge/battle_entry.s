@@ -223,7 +223,7 @@ site:
     sty cameraX
     ldy #1052
     sty cameraY
-    jsl $03fb68
+    jsl centerChapterPlayer
     ldy #0
     sty a:$0033
     sty a:$0035
@@ -1602,3 +1602,6 @@ toSolo:
 .endscope
 battleInterruption = Interruption::dispatch
 firstInvasionPortrait = Interruption::firstPortrait
+switchToSolo = Interruption::toSolo
+switchToCompanions = Interruption::toCompanions
+restoreFriezaTeams = Interruption::restoreTeam

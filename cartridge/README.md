@@ -392,13 +392,16 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:F247–F3A0 | 01F247–01F3A0 | 346 | field_events.s, trigger the invasion, check distance, restore the party and cue event 17 audio |
 | $03:F3A1–F44A | 01F3A1–01F44A | 170 | field_events.s, Namek village, party and ship triggers |
 | $03:F44B–F487 | 01F44B–01F487 | 61 | field_events.s, eastern cave tunnel trigger |
-| $03:F488–F4AC | 01F488–01F4AC | 37 | field_events.s, start Nail’s farewell or reset the switch history |
-| $03:F4AE–F55F | 01F4AE–01F55F | 178 | field_events.s, Ginyu Force pursuit and ship encounter |
+| $03:F488–F4AD | 01F488–01F4AD | 38 | field_events.s, start Nail’s farewell or reset the switch history |
+| $03:F4AE–F560 | 01F4AE–01F560 | 179 | field_events.s, Ginyu Force pursuit and ship encounter |
 | $03:F561–F582 | 01F561–01F582 | 34 | field_events.s, Goku reaches the battle on the island |
 | $03:F583–F5F5 | 01F583–01F5F5 | 115 | field_events.s, trigger Nail’s encounter, the lift and the Grand Elder |
 | $03:F5F6–F7A3 | 01F5F6–01F7A3 | 430 | field_events.s, boulder motion, collision, damage and recovery |
 | $03:F7A4–F7F8 | 01F7A4–01F7F8 | 85 | room_entry.s, room events and outdoor dispatch |
+| $03:F7F9–FB06 | 01F7F9–01FB06 | 782 | room_entry.s, resume outdoor scenes, position the companions and stage Nail’s duel |
 | $03:FB07–FB41 | 01FB07–01FB41 | 59 | room_entry.s, check for Vegeta and Zarbon when returning to Namek |
+| $03:FB42–FB8C | 01FB42–01FB8C | 75 | room_entry.s, select field art and center the player on return |
+| $03:FB8D–FD63 | 01FB8D–01FD63 | 471 | room_entry.s, decide which scene to load after combat and party changes |
 | $03:FD64–FE0D | 01FD64–01FE0D | 170 | ginyu.s, restore the party for the ship rematch |
 | $03:FE0E–FE29 | 01FE0E–01FE29 | 28 | field_events.s, suspend the current event |
 | $03:FE2A–FFFF | 01FE2A–01FFFF | 470 | $FF padding |

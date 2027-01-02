@@ -3357,6 +3357,15 @@ fight. Krillin explains the disguise in script 310 if available.
 Script 242 repeats six times, inserting the star count and awarding
 cards 34 through 39. Leaving the cave with all seven starts event 52.
 
+At the ship, `stage_nail_cast` scans the first six party slots and
+places up to five companions in order. Occupied slots count even if
+the fighter has fallen. Krillin’s presence sets flag 3, which affects
+the lines before and after the duel. The graphics test runs $03:F884
+with every combination of absent, fallen and living companions in
+forward and reverse order. It compares the actor records, directions,
+positions, scene stages and flags for 486 layouts. The test skips the
+graphics upload and display wait.
+
 Nail fights group 87 alone. The round counter starts at one and
 advances when the next hand is due. The story removes the seven
 cards after the duel. A count of six or higher selects script 174,
@@ -3367,8 +3376,9 @@ The field test walks both directions through the cave with random
 encounters suppressed. It sets the counter at defeat to cover round
 five and both round-six choices. The Rev 1 comparison used forced
 approach positions, reduced enemy HP and a forced six-round counter
-to check the inventory after each menu choice. The alternate path
-with flag 25 has not been replayed end to end. Scene 18 uses the
+to check the inventory after each menu choice. One field test sets flag 25
+at the start of event 52 and checks the arrival of actor 7 and script
+361. The earlier alternate reveal in event 51 remains unverified. Scene 18 uses the
 [animated Porunga sequence](#the-wish-scenes). Cast positions and
 battle scenery later in the route are still simplified.
 

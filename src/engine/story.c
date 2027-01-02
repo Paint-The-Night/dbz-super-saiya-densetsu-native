@@ -1,4 +1,5 @@
 #include "story.h"
+#include "growth.h"
 
 bool save_story_walkers(StoryCursor *cursor, const FieldObjects *field) {
   if(!cursor || !field) return false;
@@ -552,6 +553,51 @@ bool apply_appearance(FieldAppearance *look, StoryCommand cue) {
     default: return false;
   }
   return true;
+}
+
+/* $03:F884. The first scene packs the occupied Earth fighters in slot
+ * order. Even a fallen fighter can supply a line of dialogue here. */
+bool stage_nail_cast(StoryCursor *story, StoryCast *cast, const Hero heroes[ALLY_SLOTS],
+                     uint8_t flags[32]) {
+  if(story->event != 52) return false;
+  switch(story->fieldStage) {
+    case 0: {
+      static const uint8_t kinds[] = {
+        [PATH_KRILLIN]=20, [PATH_TIEN]=22, [PATH_YAMCHA]=21,
+        [PATH_CHIAOTZU]=23, [PATH_VEGETA]=19
+      };
+      static const WorldPoint positions[] = {
+        {1916,844}, {1896,856}, {1940,852}, {1896,876}, {1940,876}
+      };
+      static const Facing facing[] = {FACE_DOWN, FACE_RIGHT, FACE_LEFT, FACE_RIGHT, FACE_LEFT};
+      unsigned count = 0;
+      *cast = (StoryCast){0};
+      for(unsigned i = 0; i < 6; i++) {
+        unsigned path = heroes[i].path;
+        if(!heroes[i].active || path < PATH_KRILLIN || path > PATH_VEGETA) continue;
+        if(count >= sizeof positions / sizeof *positions) return false;
+        flags[0] |= 1u << path;
+        cast->actors[count] = (SceneActor){.present=true,.kind=kinds[path],
+          .motion={.position=positions[count],.facing=facing[count]}};
+        count++;
+      }
+      cast->actors[count] = (SceneActor){.present=true,.kind=54,.motion.position={1916,860}};
+      story->fieldStage++;
+      return true;
+    }
+    case 1:
+      *cast = (StoryCast){0};
+      cast->actors[0] = (SceneActor){.present=true,.kind=29,.motion.position={888,552}};
+      cast->actors[1] = (SceneActor){.present=true,.kind=39,.motion.position={904,552}};
+      story->fieldStage++;
+      return true;
+    case 3:
+      cast->actors[0].motion.position = (WorldPoint){640,1136};
+      cast->actors[1].motion.position = (WorldPoint){640,1152};
+      cast->actors[1].kind = 40;
+      return true;
+    default: return false;
+  }
 }
 
 bool stage_story_field(const StoryCursor *story, FieldState *field,

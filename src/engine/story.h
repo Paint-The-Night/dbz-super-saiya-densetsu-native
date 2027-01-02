@@ -293,6 +293,8 @@ bool apply_cast_command(StoryCast *cast, StoryCommand cue);
 bool tick_cast(StoryCast *cast, const StoryPath *path);
 
 /* Apply the event-specific changes after loading the destination map. */
+bool stage_nail_cast(StoryCursor *story, StoryCast *cast, const Hero heroes[ALLY_SLOTS],
+                     uint8_t flags[32]);
 bool stage_story_field(const StoryCursor *story, FieldState *field,
                        FieldObjects *objects, StoryCast *cast);
 
