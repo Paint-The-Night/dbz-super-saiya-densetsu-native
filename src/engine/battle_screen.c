@@ -787,18 +787,23 @@ bool battle_roster_tiles(TextPage *page, const Encounter *fight, unsigned select
   return true;
 }
 
-/* $01:8D34. The list shows all available fighters, even when the
- * selected card cannot increase their current HP or Ki. */
+/* Dende's menu uses the party records directly ($01:F128). Card
+ * recovery uses only fighters still participating in the battle. */
+static bool recovery_row(const StatusParty *party, unsigned slot) {
+  const Hero *hero = &party->heroes[slot];
+  return party->battle && dende_command(party->battle) ? hero->active : hero_available(hero);
+}
+
 bool recovery_target_tiles(TextPage *page, const StatusParty *party, unsigned slot) {
-  if(slot >= ALLY_SLOTS || !hero_available(&party->heroes[slot])) return false;
+  if(slot >= ALLY_SLOTS || !recovery_row(party,slot)) return false;
   unsigned count = 0;
-  for(unsigned i = 0; i < ALLY_SLOTS; i++) count += hero_available(&party->heroes[i]);
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) count += recovery_row(party,i);
   if(!draw_menu_layout(page,LAYOUT_RECOVERY,count)) return false;
   health_headings(page);
   unsigned row = 4;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
     const Hero *member = &party->heroes[i];
-    if(!hero_available(member)) continue;
+    if(!recovery_row(party,i)) continue;
     if(!fighter_row(page,row,member)) return false;
     row += 2;
   }

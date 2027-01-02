@@ -59,8 +59,8 @@ dispatch:
     tax
     jmp (states,x)
 states:
-    .word loadMap, enterRoom, loadBattle, $9102, $91b6, $9251, $933a, $93ac
-    .word $943f, $9444, $9459, $952b, $9530, $9535, $9579, $95a9
+    .word loadMap, enterRoom, loadBattle, restoreMenus, changeScene, returnToMap, mapArrival, startScene
+    .word specialScene, startAnimation, resetTravel, loadSpecial, loadNext, $9535, $9579, $95a9
     .word $967e, $96a5, $9730
 
 loadMap:
@@ -633,4 +633,482 @@ uploadTiles:
     sta $420b
     rtl
 .assert * = $009102, error, "tile upload size changed"
+
+; Restore the open window stack after switching displays. Skip
+; portrait upload for a slot already replacing the fighter's body.
+restoreMenus:
+    lda $0d69
+    bne @return
+    ldy #0
+    sty $0200
+    sty $0238
+    sty $023a
+    sty $023c
+    sty $023e
+    inc $0715
+    lda $61
+    beq @fade
+    jsl $008908
+    jsl $008dac
+    jsl alteredSlot
+    bcc @portrait
+    lda $15f1
+    bmi @fade
+    beq @fade
+    ldy $15f2
+@portrait:
+    jsl $01c796
+@fade:
+    lda #$80
+    jsl $0485b6
+    lda #5
+    sta $212c
+    bra @transfer
+@return:
+    jsl menuPalette
+    inc $0715
+    lda $61
+    beq @redraw
+    jsl $01b6ac
+    lda $01d6
+    bpl @standard
+    jsl $00965a
+    bra @backdrop
+@standard:
+    jsl $01f4b2
+    jsl $01b6bf
+@backdrop:
+    jsl $06ead4
+@redraw:
+    lda $0d67
+    bmi @ready
+    jsl $01a48f
+    bra @redraw
+@ready:
+    lda $61
+    lsr
+    bcs :+
+    jsl $008d0d
+:   lda #$17
+    sta $212c
+@transfer:
+    jsl $01b67a
+    jsl $01b6bf
+    jsl $008324
+    lda #$41
+    sta $0716
+    stz $0d69
+    rtl
+alteredSlot:
+    ldy #0
+@scan:
+    lda $0b00,y
+    bpl @next
+    and #2
+    bne @found
+@next:
+    jsl $008af1
+    cpy #9*32
+    bcc @scan
+    sec
+    rtl
+@found:
+    clc
+    rtl
+changeScene:
+    lda #2
+    sta $61
+    jmp $fcd3
+
+; $05:9768 enters here at the end of each round. See open_commands
+; in engine/encounter.c. Dende may heal again after this reset.
+.assert * = $0091bd, error, "round reset moved"
+resetRound:
+    lda $01d6
+    and #$40
+    beq @mode
+    lda #78
+    bra @store
+@mode:
+    lda $0c42
+    bmi @standard
+    and #$40
+    beq @standard
+    lda #56
+    bra @store
+@standard:
+    lda #34
+@store:
+    sta $7e4800
+    inc $0c40
+    bpl :+
+    lda #$80
+    sta $0c40
+:   stz $0c3a
+    stz $074b
+    stz $0c38
+    stz $0d81
+    stz $0726
+    stz $0727
+    lda $0c41
+    and #$7f
+    sta $0c41
+    ldx #0
+@hero:
+    lda $0b00,x
+    cmp #$c0
+    bcc @next
+    lda $0b1c,x
+    bne @clear
+    lda $0c42
+    and #32
+    beq @normal
+    inc $074b
+    bra @unlock
+@normal:
+    lda $0c42
+    and #$5f
+    sta $0c42
+@clear:
+    lda #0
+    sta $0b18,x
+@unlock:
+    lda $0b00,x
+    and #$ef
+    sta $0b00,x
+@next:
+    jsl $008afc
+    cpx #9*32
+    bcc @hero
+    ldx #0
+@enemy:
+    lda #0
+    sta $0e18,x
+    sta $0e14,x
+    jsl $008afc
+    cpx #9*32
+    bcc @enemy
+    jsl clearChoices
+    rtl
+.assert * = $009251, error, "round reset length"
+
+; Choose a return point when leaving a building or changing maps.
+returnToMap:
+    lda interior
+    bmi @save
+    stz facing
+    lda $01e7
+    bmi @checkMap
+    lda map
+    cmp #10
+    beq @save
+@checkMap:
+    lda map
+    cmp #15
+    beq @load
+    cmp #8
+    beq @load
+    cmp #27
+    beq @position
+    cmp #13
+    bne @bounds
+@position:
+    lda playerX+1
+    beq @load
+@bounds:
+    cmp #$20
+    bcc @save
+    cmp #$30
+    bcc @load
+@save:
+    rep #$20
+    lda playerX
+    sta $01de
+    lda playerY
+    sta $01e0
+    sep #$20
+@load:
+    jsl buildingExit
+    jmp $8b7a
+buildingExit:
+    lda interior
+    bmi :+
+    jmp .loword(centerView)
+:   lda #$80
+    sta $0d90
+    stz interior
+    lda #0
+    xba
+    lda building
+    tax
+    lda f:$06f98d,x
+    sta map
+    lda $1648
+    bpl @ordinary
+    lda $01d8
+    cmp #72
+    bne @ordinary
+    jsl $03cab9
+    rep #$20
+    lda savedPlayerY
+    bra @offsetY
+@ordinary:
+    sep #$20
+    lda building
+    sta $4202
+    lda #5
+    sta $4203
+    xba
+    xba
+    nop
+    ldx $4216
+    inx
+    rep #$20
+    .a16
+    lda f:$02e629,x
+    sta savedPlayerX
+    inx
+    inx
+    lda f:$02e629,x
+@offsetY:
+    clc
+    adc #16
+    sta savedPlayerY
+centerView:
+    rep #$20
+    lda savedPlayerX
+    sec
+    sbc #128
+    bpl :+
+    lda #0
+:   sta savedScrollX
+    lda savedPlayerY
+    sec
+    sbc #120
+    bpl :+
+    lda #0
+:   sta savedScrollY
+    sep #$20
+    .a8
+    jsl $008e26
+    lda savedScrollX+1
+    inc
+    cmp $0703
+    bcc :+
+    stz savedScrollX
+:   lda savedScrollY+1
+    inc
+    cmp $0702
+    bcc :+
+    stz savedScrollY
+:   rtl
+
+; Save two copies of the arrival point and camera for later returns.
+mapArrival:
+    lda #0
+    xba
+    lda map
+    asl
+    asl
+    tax
+    rep #$20
+    .a16
+    lda f:$06fcdf,x
+    sta savedPlayerX
+    sta $01c0
+    sta $01c4
+    sec
+    sbc #128
+    sta $01c8
+    sta $01cc
+    inx
+    inx
+    lda f:$06fcdf,x
+    sta savedPlayerY
+    sta $01c2
+    sta $01c6
+    sec
+    sbc #120
+    sta $01ca
+    sta $01ce
+    sep #$20
+    .a8
+    jsl $008e26
+    lda $01c9
+    cmp $0703
+    bcc :+
+    stz $01c8
+    stz $01cc
+:   lda $01cb
+    cmp $0702
+    bcc :+
+    stz $01ca
+    stz $01ce
+:   jsl centerView
+    jsl $03ea1e
+    lda map
+    cmp #16
+    beq :+
+    jmp $8b7a
+:   jmp .loword(startScene)
+
+; The scene loader builds a JSL/RTL pair in WRAM. The low five
+; bits of the scene ID select its 24-bit destination.
+startScene:
+    jsl $03b68f
+    jsl $039255
+    ldx #4
+:   lda f:sceneCall,x
+    sta $1223,x
+    dex
+    bpl :-
+    lda #0
+    xba
+    lda $121f
+    and #31
+    asl
+    sta $00
+    lda $121f
+    and #31
+    clc
+    adc $00
+    tax
+    ldy #0
+:   lda f:sceneAddresses,x
+    sta $1224,y
+    inx
+    iny
+    cpy #3
+    bcc :-
+    jmp $1223
+sceneCall:
+    jsl $049fdc
+    rtl
+sceneAddresses:
+    .faraddr $049fdc,$04a304,$04a68a,$04a81e,$04a915,$04a95e
+    .faraddr $04aa32,$04b09e,$04b29b,$04b906,$04bb71,$04be3f
+    .faraddr $04bfb7,$049235,$049235,$04bfc7,$04c715,$04ca53
+    .faraddr $04cdc5,$049235,$04d39b,$04d546,$049235,$049235
+    .faraddr $049235,$04d709,$1af8ba
+.assert * = $00943f, error, "scene address table length"
+specialScene:
+    jsl $04d85b
+    rtl
+startAnimation:
+    lda #12
+    sta $121b
+    lda #$80
+    sta $121c
+    lda #0
+    jsl $048eba
+    lda #9
+    sta $25
+    rtl
+resetTravel:
+    stz $420c
+    stz $10c0
+    stz travel
+    jsl $03ef1a
+    jsl $02efe1
+    lda #10
+    sta $25
+    rtl
+menuPalette:
+    sep #$20
+    lda #8
+    sta $02
+    ldy #$dd44
+    sty $00
+    ldx #62
+    ldy #62
+    jsl $0088c5
+    rtl
+
+; Mode 1 with three backgrounds and the third layer in front.
+setupMenuLayers:
+    lda #9
+    sta $2105
+    lda #$68
+    sta $2107
+    lda #$61
+    sta $2108
+    lda #$2c
+    sta $2109
+    lda #$35
+    sta $210b
+    lda #2
+    sta $210c
+    lda #0
+    sta $2101
+    lda #4
+    sta $2133
+    lda #$17
+    sta $212c
+    lda #0
+    sta $420c
+    sta $212d
+    .repeat 6, reg
+        sta $210d+reg
+        sta $210d+reg
+    .endrepeat
+    sta $37
+    sta $38
+    sta $39
+    sta $3a
+    rts
+
+; Clear unused entries from the party and its reorder buffer.
+; Cargo uses a slot beyond the regular party count.
+clearExtraMembers:
+    lda #0
+    xba
+    lda $01bb
+    rep #$20
+    .repeat 5
+        asl
+    .endrepeat
+    tax
+@next:
+    sep #$20
+    cpx #9*32
+    bcs @return
+    lda $0b01,x
+    cmp #84
+    beq @skip
+    lda #0
+    sta $0b00,x
+    sta $7e3800,x
+@skip:
+    rep #$20
+    .a16
+    txa
+    clc
+    adc #32
+    tax
+    bra @next
+@done:
+    sep #$20
+    .a8
+@return:
+    rts
+clearChoices:
+    ldx #126
+    rep #$20
+    .a16
+:   lda #0
+    sta $1100,x
+    dex
+    dex
+    bpl :-
+    sep #$20
+    .a8
+    rtl
+loadSpecial:
+    jsl $02f462
+    rtl
+loadNext:
+    jsl $048674
+    rtl
+.assert * = $009535, error, "field transition length"
+
 .endscope

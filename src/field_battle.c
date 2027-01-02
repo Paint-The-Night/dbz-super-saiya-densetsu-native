@@ -118,6 +118,7 @@ static bool selectable(const Encounter *battle, unsigned cursor) {
     case CHOOSE_TARGET:
       return cursor < ENEMY_SLOTS && battle->enemies.slots[enemy_at_column(cursor)].present;
     case CHOOSE_CHARGE: return cursor < 2;
+    case CHOOSE_PATIENT: return cursor < ALLY_SLOTS && battle->heroes[cursor].active;
     default: return false;
   }
 }
@@ -857,6 +858,23 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
             b->attackPanel.line && accelerate_attack_panel(&b->attackPanel,game->tick-b->attackStart)) {
     return true;
   }
+  if(dende_command(battle)) {
+    bool moved = controls.direction != FACE_NONE && controls.direction != b->held;
+    b->held = controls.direction;
+    if(battle->menu.step == DENDE_HEALING) {
+      tick_dende(battle);
+    } else if(controls.leave) {
+      cancel_dende(battle);
+    } else if(controls.interact) {
+      game->soundCue = CUE_CONFIRM;
+      if(!battle_confirm(battle,battle->menu.cursor)) return false;
+    } else if(moved && battle->menu.step == CHOOSE_PATIENT &&
+              (controls.direction == FACE_UP || controls.direction == FACE_DOWN)) {
+      move_cursor(battle,controls.direction);
+      game->soundCue = CUE_MOVE;
+    }
+    return true;
+  }
   if(!controls.interact && !controls.autoFight && !controls.escape) advance_wait(&b->rng);
   bool moved = controls.direction != FACE_NONE && controls.direction != b->held;
   b->held = controls.direction;
@@ -1098,6 +1116,12 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       b->canUndo = true;
     }
     b->rejected = !cancel_charge(battle) && !battle_confirm(battle, battle->menu.cursor);
+    if(dende_command(battle)) {
+      /* A healing command doesn't enter the card picker. */
+      b->canUndo = false;
+      if(b->prompt.step) b->prompt = (BattlePrompt){.step=PICK_FIGHTER};
+      return true;
+    }
     if(battle->phase == TAKING_TURNS && game->event.active && game->event.cursor.event == 1) {
       unsigned script = raditz_round_dialogue(battle);
       if(script != NO_DIALOGUE) game->event.intro.pendingScript = script;

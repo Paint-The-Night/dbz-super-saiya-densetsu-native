@@ -3067,9 +3067,89 @@ windowInput:
 ; layout from the environment and building flags before the first draw.
 .scope OpenFieldMenu
 .segment "OPEN_FIELD_MENU"
-.org $0097fd
+.org $009730
 .a8
 .i16
+    jsl $00b340
+    rtl
+idle:
+    rtl
+fieldFrame:
+    sep #$20
+    jsl $0083cc
+    jsl $008471
+    lda #0
+    xba
+    lda $25
+    asl
+    tax
+    jmp (.loword(actions),x)
+actions:
+    .word walk,$984f,$990f,$9955,$fcd8,$99cc,$9a19,$9a3b
+    .word $9ac8,$9acd,$9ae3,$9aec,$9af5,$9afa,$9aff,$9b08
+walk:
+    jsl idle
+    jsl $018401
+    jsl $018481
+    bcs @update
+    jsl $03953e
+    bcc @update
+    jsl $03967e
+    bcc @update
+    jsl $0182e3
+    jsl $06ed69
+@update:
+    jsl $018000
+    jsl $06ebc1
+    jsl $039158
+    jsl $0394a7
+    jsl $03994c
+    jsl $06ec76
+    jsl $03f163
+    lda $1648
+    bpl @outside
+    lda $0716
+    and #$c0
+    bne @outside
+    jsl $03b588
+    lda #5
+    sta $25
+@outside:
+    lda $01a1
+    bmi @finish
+    lda $01bc
+    lsr
+    bcs @advance
+    lda $44
+    and #15
+    beq @finish
+@advance:
+    rep #$20
+    .a16
+    inc $166c
+    lda $166c
+    cmp #2048
+    sep #$20
+    .a8
+    bcc @finish
+    ldy #2048
+    sty $166c
+@finish:
+    jsl $02d1f6
+    jmp openCommands
+beginMessage:
+    lda #$a1
+    sta $0716
+    lda #2
+    sta $24
+    sta $27
+    lda #3
+    sta $25
+    lda #4
+    sta $26
+    rtl
+.assert * = $0097fd, error, "field frame length"
+openCommands:
     lda $25
     bne @done
     lda $47

@@ -1779,6 +1779,33 @@ endingCast:
 @done:
 .assert * = $96e7, error, "Ending cast selector size changed"
 
+    jsl $00b013
+    lda $82
+    bmi :+
+    rtl
+; Vegeta's role occupies the top bit of the flight mask.
+:   lda #7
+    sta $164c
+    jsl $03cf8c
+    lda #75
+    sta $0e01
+    lda #111
+    sta $0ea3
+    lda #1
+    sta $0ea0
+    lda #64
+    sta $0c41
+    lda #32
+    sta $0ea2
+    stz $0c40
+    jsl $008996
+    stz $0ea1
+    stz $1648
+    stz $0c37
+    stz $0c36
+    jmp $8e96
+.assert * = $9728, error, "ending battle setup length"
+
 .segment "FLIGHT_LANDING"
 .org $03c5d2
 .a8

@@ -218,7 +218,13 @@ static bool choose_target(CommandMenu *menu, const EnemyParty *party) {
 
 void start_commands(CommandMenu *menu, const BattleRound *round, const PlayerHand *hand) {
   menu->step = COMMANDS_DONE;
+  /* Manual orders count Dende without assigning him a card ($03:8243).
+   * He can still be selected while fighters are awaiting orders. */
+  bool assigned = false;
+  for(unsigned i = 0; i < ALLY_SLOTS; i++)
+    if(round->allies[i].state == READY_TO_ACT) assigned = true;
   for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    if(assigned && menu->heroes[i].path == PATH_DENDE) continue;
     if(menu->heroes[i].available && round->allies[i].state == UNCOMMITTED &&
        (hand->count || (menu->charge.active && menu->charge.hero == i))) {
       menu->step = CHOOSE_HERO;
@@ -237,7 +243,8 @@ bool confirm_command(CommandMenu *menu, BattleRound *round, PlayerHand *hand,
        round->allies[cursor].state != UNCOMMITTED) return false;
     menu->hero = cursor;
     menu->cursor = 0;
-    menu->step = held ? CHOOSE_CHARGE : CHOOSE_CARD;
+    if(menu->heroes[cursor].path == PATH_DENDE) menu->step = DENDE_MESSAGE;
+    else menu->step = held ? CHOOSE_CHARGE : CHOOSE_CARD;
     return true;
   }
   if(menu->hero >= ALLY_SLOTS || hand->count > HAND_SIZE) return false;

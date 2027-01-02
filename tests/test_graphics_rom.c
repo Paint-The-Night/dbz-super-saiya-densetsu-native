@@ -135,6 +135,10 @@ static void run_with_a(unsigned entry, uint8_t value) {
       CHECK(rom[0xe9555+cpu.x] == value-1u);
       return;
     }
+    /* Dende's offer opens or closes a window. During recovery stop
+     * before drawing the two gauges or closing the completed menu. */
+    if(entry == 0x01a0d1 && cpu.k == 1 && (cpu.pc == 0xbe70 || cpu.pc == 0xbead)) return;
+    if(entry == 0x01a146 && cpu.k == 1 && (cpu.pc == 0xa176 || cpu.pc == 0xef11)) return;
     /* Stop before the hand is drawn over the battle roster. */
     if(entry == 0x01abf2 && cpu.k == 1 && cpu.pc == 0xac99) return;
     /* Inspect the selected map and palette before decompression or DMA. */
@@ -2742,6 +2746,96 @@ static void test_recovery_cards(void) {
       }
     }
   }
+}
+
+static void test_dende(void) {
+  BattleAssets assets;
+  CHECK(load_battle_assets(&assets));
+  for(unsigned level = 1; level <= 3; level++)
+    for(unsigned used = 0; used < 2; used++) {
+      memset(ram,0,sizeof ram);
+      ram[0xc20] = 32;
+      ram[0xb22] = level;
+      ram[0xc38] = used*128;
+      ram[0x47] = 128;
+      ram[0xd68] = 10;
+      run(0x01a0d1);
+      Encounter b = {.phase=ENTER_COMMANDS,.dendeUsed=used,.hand.count=5};
+      b.menu.heroes[1] = (CommandHero){.available=true,.path=PATH_DENDE};
+      CHECK(create_hero(&b.heroes[1],assets.growth,&assets.catalog,PATH_DENDE,level));
+      CHECK(battle_confirm(&b,1) && b.menu.step == DENDE_MESSAGE);
+      CHECK(can_heal_with_dende(&b) == (ram[0xd68] == 11));
+      CHECK(battle_confirm(&b,0));
+      CHECK(b.menu.step == (level == 3 && !used ? CHOOSE_PATIENT : CHOOSE_HERO));
+    }
+
+  const unsigned paths[] = {PATH_GOKU,PATH_GOHAN,PATH_PICCOLO,PATH_VEGETA,PATH_DENDE};
+  const unsigned hp[] = {0,1,5,6,50};
+  for(unsigned p = 0; p < sizeof paths/sizeof *paths; p++)
+    for(unsigned trial = 0; trial < 80; trial++) {
+      source = p*100+trial;
+      unsigned path = paths[p], slot = path == PATH_DENDE ? 1 : trial%2 ? 0 : 8;
+      unsigned base = 0xb00+32*slot;
+      memset(ram,0,sizeof ram);
+      Encounter b = {.rules=battle_rules(&assets),.phase=ENTER_COMMANDS,.hand.count=5};
+      CHECK(create_hero(&b.heroes[1],assets.growth,&assets.catalog,PATH_DENDE,3));
+      b.menu.heroes[1] = (CommandHero){.available=true,.path=PATH_DENDE};
+      Hero *hero = &b.heroes[slot];
+      unsigned level = path == PATH_DENDE || (trial&2) ? assets.growth[path].maximum : 1;
+      CHECK(create_hero(hero,assets.growth,&assets.catalog,path,level));
+      hero->maxHp = 50;
+      hero->hp = hp[trial/16];
+      if(path == PATH_DENDE && !hero->hp) hero->hp = 10;
+      hero->maxKi = 20;
+      hero->ki = trial&1 ? 20 : 1;
+      if(trial&4) b.powerCards[slot].card = CARD_KING_KAI;
+      b.tactics.surcharge = trial&8;
+      ram[0x61] = ram[0x4f] = 1;
+      ram[0xc36] = b.tactics.surcharge ? 128 : 0;
+      ram[0xd62] = slot;
+      ram[0xd68] = 12;
+      ram[base] = (hero->hp ? 0xc0 : 0x80) | (trial&4 ? 32 : 0);
+      ram[base+1] = hero->type;
+      ram[base+2] = hero->level;
+      ram[base+14] = hero->rating;
+      ram[base+28] = path;
+      write_point(base+3,(WorldPoint){hero->hp,hero->ki});
+      write_point(base+10,(WorldPoint){hero->maxHp,hero->maxKi});
+      for(unsigned i = 0; i < 3; i++) {
+        ram[base+7+i] = hero->power>>(8*i);
+        ram[base+15+i] = hero->experience>>(8*i);
+      }
+      CHECK(battle_confirm(&b,1) && battle_confirm(&b,0));
+      CHECK(!battle_confirm(&b,ALLY_SLOTS));
+      CHECK(battle_confirm(&b,slot) && b.menu.step == DENDE_HEALING);
+      CHECK(!cancel_dende(&b));
+      for(unsigned frame = 0; ; frame++) {
+        CHECK(frame < 100);
+        run(0x01a146);
+        bool done = frame && tick_dende(&b);
+        CHECK(done == !!ram[0xc38] && b.dendeUsed == done);
+        CHECK(hero_available(hero) == !!(ram[base]&64));
+        CHECK(hero->hp == ram[base+3]+256u*ram[base+4]);
+        CHECK(hero->ki == ram[base+5]+256u*ram[base+6]);
+        CHECK(hero->maxHp == ram[base+10]+256u*ram[base+11]);
+        CHECK(hero->maxKi == ram[base+12]+256u*ram[base+13]);
+        CHECK(hero->level == ram[base+2] && hero->rating == ram[base+14]);
+        for(unsigned i = 0; i < 3; i++) {
+          CHECK(((hero->power>>(8*i))&255) == ram[base+7+i]);
+          CHECK(((hero->experience>>(8*i))&255) == ram[base+15+i]);
+        }
+        if(done) break;
+      }
+      CHECK(b.hand.count == 5 && b.menu.step == CHOOSE_HERO && b.menu.cursor == 1);
+      CHECK(b.menu.heroes[slot].ki == hero->ki && b.menu.heroes[slot].rating == hero->rating);
+      CHECK(battle_confirm(&b,1) && !can_heal_with_dende(&b) && cancel_dende(&b));
+      run(0x059768);
+      b.phase = NEED_CARDS;
+      BattleCard enemyCards[ENEMY_SLOTS] = {0};
+      CHECK(begin_round(&b,&b.hand,enemyCards));
+      CHECK(!ram[0xc38] && !b.dendeUsed);
+      CHECK(battle_confirm(&b,1) && can_heal_with_dende(&b));
+    }
 }
 
 static void test_battle_recovery(void) {
@@ -5531,6 +5625,7 @@ int main(int argc, char **argv) {
   test_hand_items();
   test_shops();
   test_recovery_cards();
+  test_dende();
   test_battle_recovery();
   test_inventory_shift();
   test_radar_display();

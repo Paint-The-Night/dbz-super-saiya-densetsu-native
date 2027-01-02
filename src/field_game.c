@@ -4297,7 +4297,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     }
     return true;
   }
-  if(fighting && game->battle.runAge) return step_field_battle(game,controls);
+  if(fighting && (game->battle.runAge || dende_command(&game->battle.encounter)))
+    return step_field_battle(game,controls);
   if(fighting && game->battle.enemyInfo) {
     game->battle.enemyInfo = controls.inspectEnemies;
     return true;

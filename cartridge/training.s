@@ -78,6 +78,107 @@ sparring:
     sec
     rtl
 .assert * = $9579, error, "game over length"
+; Set up the message window and return through the field dispatcher.
+messageScene:
+    jsr $9485
+    lda $2140
+    cmp #4
+    beq :+
+    lda #4
+    jsl $0485a1
+:   jsl $008dac
+    jsl $008908
+    jsl $0090c1
+    jsl $03e80c
+    lda #14
+    sta $27
+    lda #$61
+    sta $0716
+    stz $29
+    lda #3
+    sta $25
+    rtl
+startTraining:
+    lda #$80
+    sta $01d6
+    jsl $008e96
+    lda #13
+    sta $27
+    rtl
+prepareScene:
+    jsl $01b6ac
+    jsl $008996
+    lda $0c40
+    bne @resume
+    lda #$e0
+    sta $2132
+    jsl $01fe4b
+    jsl $00982c
+    lda $01a1
+    bpl @single
+    lda $0180
+    beq @single
+    lda #73
+    sta $7e4800
+    lda #74
+    sta $7e4801
+    bra @draw
+@single:
+    lda #26
+    sta $0d5f
+    lda #72
+    sta $7e4800
+@draw:
+    stz $0d67
+:   jsl $01a48f
+    lda $0d67
+    bpl :-
+    jsl $008324
+:   lda $2140
+    cmp #$80
+    bne :-
+    lda #$82
+    sta $1303
+    jsl $04844a
+    lda #5
+    jsl $0485a1
+    jsl $01f692
+    jsl $01f719
+    jsl $01f802
+    jsl sceneLayout
+    jsl $00fcdd
+    rtl
+@resume:
+    jsl $01f802
+    jsl sceneLayout
+    lda #73
+    sta $7e4800
+    lda #74
+    sta $7e4801
+    stz $0d67
+    stz $0d7d
+    stz $0d7e
+:   jsl $01a48f
+    lda $0d67
+    bpl :-
+    jsl $008324
+    rtl
+sceneLayout:
+    lda $0e01
+    pha
+    lda $01e2
+    beq :+
+    lda #1
+:   sta $0e01
+    jsl $01f4b2
+    pla
+    sta $0e01
+    lda #$80
+    sta $0ea1
+    jsl $01b6bf
+    jsl $008324
+    rtl
+.assert * = $967e, error, "scene setup length"
 .endscope
 
 ; $05:8DC4. Keep the original order of result messages, card drops

@@ -1,6 +1,7 @@
 #include "roster.h"
 #include "training_motion.h"
 #include "growth.h"
+#include "recovery.h"
 #include "encounter.h"
 #include <string.h>
 
@@ -139,6 +140,7 @@ static void open_commands(Encounter *b) {
   b->sequence = (AttackSequence){0};
   b->autoHeroes = false;
   b->grandpaUsed = false; /* $00:8FB6 unlocks the card for a new round. */
+  b->dendeUsed = false; /* $00:91EB, called by $05:9768 after each round. */
   b->escapeLocked = false;
   b->round = (BattleRound){0};
   HeldCharge held = b->menu.charge;
@@ -804,6 +806,69 @@ bool choose_gravity_card(Encounter *b, unsigned index) {
   return true;
 }
 
+bool dende_command(const Encounter *b) {
+  CommandStep step = b->menu.step;
+  return b->phase == ENTER_COMMANDS &&
+         (step == DENDE_MESSAGE || step == CHOOSE_PATIENT || step == DENDE_HEALING);
+}
+
+bool can_heal_with_dende(const Encounter *b) {
+  unsigned slot = b->menu.hero;
+  if(!dende_command(b) || b->dendeUsed || slot >= ALLY_SLOTS) return false;
+  const Hero *hero = &b->heroes[slot];
+  return hero_available(hero) && hero->path == PATH_DENDE && hero->level >= 3;
+}
+
+static void return_to_dende(CommandMenu *menu) {
+  menu->cursor = menu->hero;
+  menu->step = CHOOSE_HERO;
+}
+
+bool cancel_dende(Encounter *b) {
+  if(!dende_command(b) || b->menu.step == DENDE_HEALING) return false;
+  if(b->menu.step == CHOOSE_PATIENT) b->menu.step = DENDE_MESSAGE;
+  else return_to_dende(&b->menu);
+  return true;
+}
+
+/* $01:A0D1 opens the party list without checking for a recovery card.
+ * Even a full-health target can use up Dende's heal for this round. */
+static bool confirm_dende(Encounter *b, unsigned cursor) {
+  CommandMenu *menu = &b->menu;
+  if(menu->step == DENDE_MESSAGE) {
+    if(!can_heal_with_dende(b)) return cancel_dende(b);
+    unsigned first = 0;
+    while(first < ALLY_SLOTS && !b->heroes[first].active) first++;
+    menu->cursor = first;
+    menu->step = CHOOSE_PATIENT;
+    return true;
+  }
+  if(menu->step != CHOOSE_PATIENT || cursor >= ALLY_SLOTS ||
+     !b->heroes[cursor].active || !b->rules.growth || !can_heal_with_dende(b)) return false;
+  Hero *target = &b->heroes[cursor];
+  bool boosted = b->powerCards[cursor].card || (target->path == PATH_GOKU && b->tactics.surcharge);
+  prepare_dende_recovery(target,b->rules.growth,boosted);
+  if(target->path == PATH_GOKU && !boosted) b->basePower = target->power;
+  menu->cursor = cursor;
+  menu->step = DENDE_HEALING;
+  return true;
+}
+
+bool tick_dende(Encounter *b) {
+  if(b->phase != ENTER_COMMANDS || b->menu.step != DENDE_HEALING ||
+     b->menu.cursor >= ALLY_SLOTS) return false;
+  Hero *target = &b->heroes[b->menu.cursor];
+  bool done = tick_recovery(target,(RecoveryGoal){target->maxHp,target->maxKi});
+  CommandHero *commands = &b->menu.heroes[b->menu.cursor];
+  commands->ki = target->ki;
+  commands->rating = target->rating;
+  if(done) {
+    b->dendeUsed = true;
+    return_to_dende(&b->menu);
+  }
+  return done;
+}
+
 bool battle_confirm(Encounter *b, unsigned cursor) {
   if(b->phase != ENTER_COMMANDS) return false;
   if(b->raditz.gohanPending && b->raditz.phase == RADITZ_FREE) {
@@ -811,6 +876,7 @@ bool battle_confirm(Encounter *b, unsigned cursor) {
     commit_grab(b);
     return true;
   }
+  if(dende_command(b)) return confirm_dende(b,cursor);
   CommandMenu menu = b->menu;
   menu.cursor = cursor;
   if(!confirm_command(&menu, &b->round, &b->hand, &b->enemies)) return false;

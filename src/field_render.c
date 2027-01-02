@@ -2486,6 +2486,35 @@ static bool render_training_escape(const FieldGame *game, FieldScreen screen,
   return true;
 }
 
+static bool render_dende(const FieldGame *game, FieldScreen screen) {
+  const FieldBattle *battle = &game->battle;
+  const Encounter *fight = &battle->encounter;
+  const CommandMenu *menu = &fight->menu;
+  StatusParty party = status_party(battle);
+  TextPage page = {0};
+  BattleImage sky = battle->backdrop;
+  if(!standing_enemies(&sky,game,&fight->enemies)) return false;
+  if(menu->step == DENDE_MESSAGE) {
+    MessageBuffer encoded;
+    /* Scripts 9 and 10 share the same lower window. */
+    if(!draw_menu_layout(&page,39,0) ||
+       !encode_message(&encoded,message_text(0,can_heal_with_dende(fight) ? 40 : 41))) return false;
+    TextMessage text = {{encoded.bytes,encoded.size},12,23,false};
+    TextSpan inserts[6] = {0};
+    if(!print_text(&page,text,inserts,UINT32_MAX,0)) return false;
+  } else {
+    unsigned slot = menu->cursor, row = 0;
+    if(!recovery_target_tiles(&page,&party,slot)) return false;
+    for(unsigned i = 0; i < slot; i++) row += fight->heroes[i].active;
+    bool blink = menu->step == DENDE_HEALING || (game->tick/8)%2;
+    if(!draw_menu_cursor(&page,RECOVERY_WINDOW,row,blink)) return false;
+  }
+  paint_command_page(game,screen,&sky,&page,SKY_ROWS*8);
+  if(menu->step == DENDE_MESSAGE) return true;
+  return stats_portrait(screen,&party,menu->hero,4,23) &&
+         stats_portrait(screen,&party,menu->cursor,26,2);
+}
+
 static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   const FieldBattle *b = &game->battle;
   const BattlePrompt *p = &b->prompt;
@@ -2973,6 +3002,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
   bool entering = arrival->active;
   if(entering && arrival->tick >= MAP_FADE_FRAMES) return render_arrival(game,screen);
   if(!entering && game->battle.encounter.phase != NO_BATTLE) {
+    if(dende_command(&game->battle.encounter)) return render_dende(game,screen);
     if(game->battle.enemyInfo) return render_enemy_info(game,screen);
     if(game->battle.scan.card) return render_field_battle(game,screen);
     if(game->battle.prompt.step == VIEW_STATS || game->battle.prompt.step == FIGHTER_STATS)

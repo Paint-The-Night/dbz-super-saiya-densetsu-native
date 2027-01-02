@@ -29,9 +29,19 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:8FBE–9036 | 000FBE–001036 | 121 | field_load.s, battle introduction and window setup |
 | $00:9037–9060 | 001037–001060 | 42 | sound.s, battle music selection |
 | $00:9061–9101 | 001061–001101 | 161 | field_load.s, alternate introduction, font loading and tile transfer |
+| $00:9102–91BC | 001102–0011BC | 187 | field_load.s, restore menus and switch scenes |
+| $00:91BD–9250 | 0011BD–001250 | 148 | field_load.s, reset round commands and Dende’s healing flag |
+| $00:9251–9339 | 001251–001339 | 233 | field_load.s, building exits and camera position |
+| $00:933A–93AB | 00133A–0013AB | 114 | field_load.s, map arrival and saved positions |
+| $00:93AC–943E | 0013AC–00143E | 147 | field_load.s, scene dispatch and 27 destinations |
+| $00:943F–94E6 | 00143F–0014E6 | 168 | field_load.s, special scenes, menu palette and layers |
+| $00:94E7–9534 | 0014E7–001534 | 78 | field_load.s, clear extra party records except Cargo and reset window choices |
 | $00:9535–9578 | 001535–001578 | 68 | training.s, game over and sparring exception |
+| $00:9579–967D | 001579–00167D | 261 | training.s, message setup, training entry and scene layouts |
 | $00:967E–96E6 | 00167E–0016E6 | 105 | field_events.s, training music transition, select the survivors and test Goku’s form |
+| $00:96E7–9727 | 0016E7–001727 | 65 | field_events.s, check Vegeta’s flight role and start the final encounter |
 | $00:9728–972F | 001728–00172F | 8 | Flight roles by growth path |
+| $00:9730–97FC | 001730–0017FC | 205 | menu.s, field actions, walking updates and message entry |
 | $00:97FD–984E | 0017FD–00184E | 82 | menu.s, open commands and choose the four or five rows on foot |
 | $00:984F–98D4 | 00184F–0018D4 | 134 | menu.s, draw field and dispatch menu updates |
 | $00:98D5–990E | 0018D5–00190E | 58 | menu.s, draw eight screen actors with shared or individual palettes |
@@ -111,7 +121,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:9DFE–9EAB | 009DFE–009EAB | 174 | hand.s, card slide, round confirmation, turn start and undo |
 | $01:9EAC–9FBB | 009EAC–009FBB | 272 | hand.s, Ki checks, immediate moves, target selection and cancellation |
 | $01:9FBC–A0D0 | 009FBC–00A0D0 | 277 | hand.s, Kaioken, Spirit Bomb charge and automatic targeting |
-| $01:A0D1–A18D | 00A0D1–00A18D | 189 | hand.s, Dende’s level check, ally selection and once-per-battle recovery |
+| $01:A0D1–A18D | 00A0D1–00A18D | 189 | hand.s, Dende’s level check, ally selection and once-per-round recovery |
 | $01:A18E–A1B3 | 00A18E–00A1B3 | 38 | hand.s, cancel charge and slide card |
 | $01:A1B4–A2AC | 00A1B4–00A2AC | 249 | hand.s, battle options, leader confirmation and restricted commands |
 | $01:A2AD–A3DA | 00A2AD–00A3DA | 302 | hand.s, practice, quit confirmation, single-card turn and restricted options |

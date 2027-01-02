@@ -61,7 +61,7 @@ typedef struct {
     uint8_t originalType;
     uint32_t originalPower;
   } tail;
-  bool vegetaUsed;
+  bool vegetaUsed, dendeUsed;
   bool cargoCanReturn, cargoDisplaced;
   GohanReaction gohan; /* Reaction already used in this encounter. */
   BattlePhase phase;
@@ -429,6 +429,10 @@ unsigned special_action(unsigned hero, bool tailOpening, const Accuracy *attack)
 bool advance_ship_training(Hero *hero, const GrowthPath paths[GROWTH_PATHS]);
 bool choose_gravity_card(Encounter *battle, unsigned index);
 bool battle_confirm(Encounter *battle, unsigned cursor);
+bool dende_command(const Encounter *battle);
+bool can_heal_with_dende(const Encounter *battle);
+bool cancel_dende(Encounter *battle);
+bool tick_dende(Encounter *battle);
 /* Optional preview after commands. The first turn also prepares orders
  * if needed. Repeating this call does not consume additional draws. */
 bool prepare_round_moves(Encounter *battle, RandomStreams *rng);

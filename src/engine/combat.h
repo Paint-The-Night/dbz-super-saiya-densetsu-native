@@ -60,7 +60,8 @@ bool resolve_move(const MoveList *moves, unsigned index, unsigned attackRank,
 /* Normal command entry. Cursor positions refer to hero slots, packed
  * hand indices or enemy display columns, depending on the current step. */
 typedef enum {
-  CHOOSE_HERO, CHOOSE_CARD, CHOOSE_TARGET, CONFIRM_AUTO, CHOOSE_TECHNIQUE, CHOOSE_CHARGE, COMMANDS_DONE
+  CHOOSE_HERO, CHOOSE_CARD, CHOOSE_TARGET, CONFIRM_AUTO, CHOOSE_TECHNIQUE, CHOOSE_CHARGE,
+  DENDE_MESSAGE, CHOOSE_PATIENT, DENDE_HEALING, COMMANDS_DONE
 } CommandStep;
 enum { AUTO_TARGET = ENEMY_SLOTS };
 typedef struct {

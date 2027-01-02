@@ -4725,6 +4725,59 @@ static void test_field_stats(void) {
   CHECK(save_field(&game,&battery,0));
 }
 
+static void test_dende_command(void) {
+  static FieldGame game;
+  static FieldScreen screen;
+  FieldControls yes = {.direction=FACE_NONE,.interact=true};
+  FieldControls back = {.direction=FACE_NONE,.leave=true};
+  FieldControls idle = {.direction=FACE_NONE};
+  FieldControls down = {.direction=FACE_DOWN}, up = {.direction=FACE_UP};
+  for(unsigned compact = 0; compact < 2; compact++) {
+    CHECK(start_field_game(&game));
+    FieldBattle *battle = &game.battle;
+    BattleAssets *assets = &battle->rules;
+    CHECK(create_hero(&battle->party.heroes[2],assets->growth,&assets->catalog,PATH_DENDE,3));
+    CHECK(start_field_battle(&game,0));
+    Encounter *fight = &battle->encounter;
+    if(!compact) battle->prompt = (BattlePrompt){.step=PICK_FIGHTER};
+    Hero *target = &fight->heroes[1];
+    target->hp = 6;
+    target->ki = 0;
+    PlayerHand hand = fight->hand;
+    unsigned cards = game.inventory.count;
+    CHECK(step_field_game(&game,up) && fight->menu.cursor == 2);
+    CHECK(step_field_game(&game,yes) && fight->menu.step == DENDE_MESSAGE);
+    CHECK(render_field_game(&game,screen));
+    CHECK(step_field_game(&game,yes) && fight->menu.step == CHOOSE_PATIENT);
+    CHECK(render_field_game(&game,screen));
+    CHECK(step_field_game(&game,back) && fight->menu.step == DENDE_MESSAGE);
+    CHECK(step_field_game(&game,back) && fight->menu.step == CHOOSE_HERO);
+    CHECK(!fight->dendeUsed && fight->menu.cursor == 2);
+    CHECK(step_field_game(&game,yes) && step_field_game(&game,yes));
+    CHECK(step_field_game(&game,down) && fight->menu.cursor == 1);
+    CHECK(step_field_game(&game,yes) && fight->menu.step == DENDE_HEALING);
+    CHECK(step_field_game(&game,back) && target->hp == 17 && target->ki == 4);
+    CHECK(render_field_game(&game,screen));
+    for(unsigned i = 0; i < 100 && dende_command(fight); i++) CHECK(step_field_game(&game,idle));
+    CHECK(target->hp == target->maxHp && target->ki == target->maxKi);
+    CHECK(fight->dendeUsed && fight->menu.step == CHOOSE_HERO && !battle->canUndo);
+    CHECK(game.inventory.count == cards && !memcmp(&hand,&fight->hand,sizeof hand));
+    CHECK(step_field_game(&game,yes) && !can_heal_with_dende(fight));
+    CHECK(render_field_game(&game,screen));
+    CHECK(step_field_game(&game,yes) && fight->menu.step == CHOOSE_HERO);
+    CHECK(step_field_game(&game,down) && !fight->menu.cursor);
+    CHECK(step_field_game(&game,yes) && fight->menu.step == CHOOSE_CARD);
+    /* No extra hand card or initiative turn is required for Dende. */
+    for(unsigned i = 0; i < 2; i++) {
+      if(i) CHECK(battle_confirm(fight,i));
+      fight->hand.cards[0].suit = 7;
+      CHECK(battle_confirm(fight,0) && battle_confirm(fight,0));
+    }
+    CHECK(fight->phase == TAKING_TURNS && fight->hand.count == hand.count-2);
+    CHECK(fight->round.allies[2].state == UNCOMMITTED);
+  }
+}
+
 static void test_fighter_pages(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -8966,6 +9019,7 @@ int main(void) {
   test_flight_card();
   test_field_commands();
   test_field_stats();
+  test_dende_command();
   test_fighter_pages();
   test_battle_settings();
   test_scouter_menu();

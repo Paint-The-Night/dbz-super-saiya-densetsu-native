@@ -38,13 +38,26 @@ static void apply_growth_stats(Hero *hero, const Level *next) {
   hero->maxKi += next->kiGain;
 }
 
+static bool recovery_growth(const Hero *hero) {
+  return hero->hp < 6 &&
+         (hero->path == PATH_GOKU || hero->path == PATH_GOHAN || hero->path == PATH_VEGETA);
+}
+
+/* $01:A146 runs combined recovery but clears the queued level scene.
+ * Critical HP can change the stats without changing level or experience. */
+void prepare_dende_recovery(Hero *hero, const GrowthPath paths[GROWTH_PATHS], bool boosted) {
+  if(!hero->hp) hero->withdrawn = true; /* Restoring HP leaves the participation bit alone. */
+  if(boosted || !recovery_growth(hero)) return;
+  const Level *next = hero_level(paths,hero->path,hero->level+1);
+  if(next) apply_growth_stats(hero,next);
+}
+
 bool begin_battle_recovery(BattleRecovery *effect, unsigned type, Hero *hero,
                            const GrowthPath paths[GROWTH_PATHS], bool boosted) {
   RecoveryGoal goal;
   if(!plan_recovery(&goal, type, hero)) return false;
   *effect = (BattleRecovery){.goal=goal};
-  if((type != FULL_HP_CARD && type != FULL_RECOVERY_CARD) || hero->hp >= 6 ||
-     (hero->path != PATH_GOKU && hero->path != PATH_GOHAN && hero->path != PATH_VEGETA)) return true;
+  if((type != FULL_HP_CARD && type != FULL_RECOVERY_CARD) || !recovery_growth(hero)) return true;
 
   /* $01:DCD3 leaves the recovery scene enabled at the level cap. */
   const Level *next = hero_level(paths, hero->path, hero->level+1);

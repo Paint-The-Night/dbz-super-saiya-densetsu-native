@@ -4215,6 +4215,25 @@ its own and navigates inventories of 17 and 24 cards. Events 11, 13 and
 17 also use `draw_story_frame` to prepare the lower dialogue window.
 The host presents these tile maps.
 
+### Dende’s healing command
+
+In manual battles, select level 3 Dende and choose a party member to
+restore HP and Ki. He can heal himself. This costs no support card or
+battle card. Restoring a fallen fighter’s HP leaves them out of the
+action. Both battle interfaces allow cancelling before healing starts.
+
+The prompt at $01:99A7 selects script 9 or 10. The check at $01:A0D1
+allows one heal per round. At round end $05:9768 calls $00:91BD, which
+clears the used flag at $0C38 before the next deal.
+
+At fewer than 6 HP, Goku, Gohan and Vegeta can receive their next
+level’s stat gains from the recovery routine at $01:E01B. This requires
+another level in the growth table and no active boost. Dende’s command
+clears the pending scene at $01:A162, so level and experience stay put.
+The ROM tests compare recovery frame by frame and check availability
+again after the round resets. They do not verify exact menu animation
+timing.
+
 ### Battle roster pages
 
 The command summary ($01:ABF2) shows the first three party slots with

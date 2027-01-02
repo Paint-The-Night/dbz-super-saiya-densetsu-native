@@ -20,6 +20,7 @@ typedef struct {
 bool begin_battle_recovery(BattleRecovery *effect, unsigned type, Hero *hero,
                            const GrowthPath paths[GROWTH_PATHS], bool boosted);
 void finish_battle_recovery(Hero *hero, const BattleRecovery *effect);
+void prepare_dende_recovery(Hero *hero, const GrowthPath paths[GROWTH_PATHS], bool boosted);
 
 typedef struct {
   unsigned first, slot;

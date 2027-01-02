@@ -4633,7 +4633,7 @@ autoTarget:
     stz $0d6a
     jmp $9d53
 
-; Dende can heal once per battle from level three.
+; Dende can heal once per round from level three.
 dende:
     stz $0d04
     lda a:$0047
