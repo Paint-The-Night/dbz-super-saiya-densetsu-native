@@ -3343,10 +3343,21 @@ through ordinary play remains unverified.
 
 Event 62 runs groups 75, 70 and 72. Script 276 shows Frieza in group
 84 and requests a transformation before the command menu opens. The
-actual fight is group 89. Script 154 shows two indexed poses decoded
-from the original background tiles and sprites. The poses advance
-with the dialogue. The original animation timing is still missing. Script
-278 resumes field exploration. The test flies both legs, suppresses
+actual fight is group 89. In scene 26, script 154 pauses after the first
+message while Frieza grows horns, expands his shoulders and changes
+the shape of his head. The engine combines a tiled torso with 21 sprite
+groups. The horns conceal the tail even where the torso covers the
+horns. The feet and background flashes keep cycling during dialogue.
+
+The test `frieza_transformation_equivalence` enters scene 26 directly
+and compares all 857 frames from fade-in through blackout with Rev 1
+for each of two input timings.
+It presses confirm during the animation as well as at the prompts.
+The cartridge builder uses the same tile strips, layouts, palettes,
+pose sequence and sound cues. The frame comparison checks picture
+and timing only.
+
+Script 278 resumes field exploration. The test flies both legs, suppresses
 random battles and boosts party power for each wave. The ROM trace
 used forced positions and lowered enemy stats to isolate the sequence.
 

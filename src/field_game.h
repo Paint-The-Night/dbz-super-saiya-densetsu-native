@@ -244,6 +244,7 @@ enum {
 typedef struct {
   enum { WISH_IDLE, WISH_CALL, WISH_CLEAR, WISH_SUMMON } wish;
   unsigned motion, pageAge, printStart, duration, ready, fast;
+  unsigned growthStart, growthStep;
   int flightX;
   unsigned fadeStart;
   size_t offset;
@@ -448,6 +449,7 @@ unsigned training_escape_text(const FieldGame *game, TextPage *page, unsigned ti
 bool finish_field_training(FieldGame *game, BattlePhase outcome);
 bool load_battle_region(FieldGame *game);
 bool enter_battle_region(FieldGame *game);
+bool start_frieza_transformation(FieldGame *game);
 bool start_goku_recovery(FieldGame *game);
 bool show_fight_intro(FieldGame *game);
 bool start_field_battle(FieldGame *game, unsigned group);

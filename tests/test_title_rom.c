@@ -1,5 +1,6 @@
 /* Compare Continue and the game-over scene with Rev 1. */
 #include "engine/growth.h"
+#include "engine/transformation.h"
 #include "engine/roster.h"
 #include "field_game.h"
 #include "rom.h"
@@ -809,6 +810,46 @@ static void compare_dragon(const uint8_t *rom, size_t size, unsigned scene, bool
 
 /* Request a flying scene on the loaded field, then compare every frame
  * through the next narration or return to the field. */
+/* Enter scene 26 directly. Let the cartridge run its own dialogue,
+ * palette cycles and sprite staging through the last black frame. */
+static void compare_transformation(const uint8_t *rom, size_t size, unsigned firstPress) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  prepare_rescue(&game,false);
+  CHECK(save_field(&game,&battery,2));
+  Snes *snes = snes_init();
+  CHECK(snes && snes_loadRom(snes,rom,size));
+  CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
+  bool pressed = false;
+  for(unsigned frame = 0; frame <= 2113; frame++) {
+    if(frame == 1200) {
+      snes->ram[0x121f] = 26;
+      snes->ram[0x24] = 7;
+      snes->ram[0x716] = 0xa1;
+      snes->ram[0x25] = 3;
+    }
+    bool advance = frame == firstPress || (frame >= 1660 && (frame-1660)%110 == 0);
+    unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) :
+                       advance ? 1u<<PAD_A : 0;
+    for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
+    snes_runFrame(snes);
+    int16_t samples[1068];
+    snes_setSamples(snes,samples,533);
+    if(frame < 1257) continue;
+    if(frame == 1257) {
+      game.event.active = true;
+      game.event.cursor.event = 62;
+      CHECK(start_frieza_transformation(&game));
+    } else CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=pressed}));
+    pressed = advance;
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+  }
+  CHECK(!game.talk.visible && game.chapter.playback.growthStep == FORM_FINAL);
+  snes_free(snes);
+}
+
 static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
   static FieldGame game;
   static FieldScreen screen;
@@ -1626,6 +1667,13 @@ int main(int argc, char **argv) {
     compare_flight(rom,size,flight);
     free(rom);
     puts("Matched Snake Way through the zoom and arrival on King Kai's planet with both reading pauses.");
+    return 0;
+  }
+  if(argc == 3 && !strcmp(argv[2],"--transformation")) {
+    /* Start growth on either side of a four-frame pose boundary. */
+    compare_transformation(rom,size,1549);
+    compare_transformation(rom,size,1550);
+    free(rom);
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--arrival")) {

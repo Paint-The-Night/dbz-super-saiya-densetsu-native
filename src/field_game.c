@@ -1,5 +1,6 @@
 #include "field_game.h"
 #include "engine/dragon.h"
+#include "engine/transformation.h"
 #include "engine/ending.h"
 #include "story_assets.h"
 #include "engine/growth.h"
@@ -187,9 +188,7 @@ static bool show_page(FieldGame *game) {
       game->battle.encounter.phase = NO_BATTLE;
       game->event.cursor.group = state.scene;
       if(!start_field_battle(game, state.scene)) return false;
-      game->event.intro.active = true;
-      *talk = (ConversationView){.cursor.script=154};
-      continue;
+      return start_frieza_transformation(game);
     }
     if(result.effect == ACTION_HIDE_COMPANIONS && game->event.intro.active) {
       game->event.intro.active = false;
@@ -251,6 +250,37 @@ static bool show_page(FieldGame *game) {
   return layout_page(game);
 }
 
+bool start_frieza_transformation(FieldGame *game) {
+  game->event.intro.active = true;
+  game->chapter.playback = (ChapterPlayback){.motion=FORM_CLOCK,.printStart=FORM_MESSAGE_DELAY};
+  game->talk = (ConversationView){.cursor.script=154};
+  return show_page(game);
+}
+
+/* The first prompt locks while the horns, shoulders and head grow.
+ * The next line starts after the last pose has settled. */
+static bool step_transformation(FieldGame *game, bool confirm) {
+  ChapterPlayback *play = &game->chapter.playback;
+  ConversationView *talk = &game->talk;
+  play->motion++;
+  play->pageAge++;
+  if(!talk->visible) return play->pageAge <= 122;
+  if(play->growthStart && play->motion >= play->growthStart &&
+     play->growthStep < FORM_FINAL && (play->motion-play->growthStart)%4 == 0) {
+    unsigned sound = formSounds[++play->growthStep];
+    if(sound) game->soundCue = sound;
+  }
+  if(!confirm || play->pageAge <= play->ready) return true;
+  play->previous = talk->page;
+  play->pageAge = 0;
+  if(!play->growthStart) {
+    /* Pose changes appear two frames after the next four-tick boundary. */
+    play->growthStart = ((play->motion+3)/4)*4+2;
+    play->printStart = play->growthStart-play->motion+4*(FORM_FINAL-1)+36+FORM_MESSAGE_DELAY;
+  } else play->printStart = FORM_PAGE_DELAY;
+  return false;
+}
+
 static bool timed_chapter(unsigned script) {
   return script == 68 || script == 87 || script == 88 || script == 118 || script == 122;
 }
@@ -268,7 +298,8 @@ static bool layout_page(FieldGame *game) {
   ConversationView *talk = &game->talk;
   bool warning = invasion_warning(game);
   bool reunion = goku_reunion(game);
-  if(reunion || warning || (game->chapter.active && timed_chapter(talk->cursor.script))) {
+  bool transform = game->event.intro.active && talk->cursor.script == 154;
+  if(transform || reunion || warning || (game->chapter.active && timed_chapter(talk->cursor.script))) {
     ChapterPlayback *play = &game->chapter.playback;
     play->fast = UINT32_MAX;
     play->offset = talk->offset;
@@ -282,7 +313,7 @@ static bool layout_page(FieldGame *game) {
     bool arrival = warning || talk->cursor.script == 68;
     unsigned phase = arrival || talk->cursor.script == 122 ? 1 : CHAPTER_BLINK_PHASE;
     bool transfer = reunion && talk->cursor.script != 143;
-    chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,reunion ? 2 : phase);
+    chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,reunion || transform ? 2 : phase);
   }
   TextStatus status = layout_text(&talk->page, talk->message, &talk->offset, talk->inserts);
   if(status == TEXT_INVALID) return false;
@@ -4023,6 +4054,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(fighting && game->battle.prompt.step >= BATTLE_MENU)
     return battle_settings(game,&controls);
   if(fighting && game->battle.prompt.step && opening_command(game,&controls)) return true;
+  if(game->event.intro.active && game->talk.cursor.script == 154 &&
+     step_transformation(game,controls.interact)) return true;
   if(fighting && !game->talk.visible && game->event.cursor.awaitingBattle &&
      game->event.cursor.event == 63 && game->event.intro.active) {
     game->event.intro.active = false;

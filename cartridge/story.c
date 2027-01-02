@@ -1,3 +1,4 @@
+#include "engine/transformation.h"
 #include "engine/dragon.h"
 #include "art.h"
 #include "compress.h"
@@ -603,6 +604,83 @@ static unsigned pack_groups(uint8_t *out, unsigned base, const uint8_t *index,
   return n;
 }
 
+static bool pack_transformation(Section *out) {
+  SpriteTile body[FORM_BODY_TILES], parts[FORM_PART_TILES];
+  static uint8_t torso[PACKED_CAPACITY(FORM_BODY_TILES*32)],
+                 limbs[PACKED_CAPACITY(FORM_PART_TILES*32)];
+  if(!load_transformation_tiles(body,parts)) return false;
+  out[0] = (Section){0x4c6cd,compress_tiles(body,FORM_BODY_TILES,4,torso),torso};
+  out[1] = (Section){0x9d1ba,compress_tiles(parts,FORM_PART_TILES,4,limbs),limbs};
+  static uint8_t colors[2][32];
+  for(unsigned i = 0; i < 16; i++) {
+    word(colors[0]+2*i,formBodyColors[i]);
+    word(colors[1]+2*i,formPartsColors[i]);
+  }
+  out[2] = (Section){0x46a84,32,colors[0]};
+  out[3] = (Section){0x9e562,32,colors[1]};
+
+  static uint8_t map[256] = {0,0,0x88}, backdrop[] = {0,0,0x88,0,52,0,255,255};
+  unsigned n = 6;
+  for(unsigned i = 0; i < FORM_ROWS; i++) {
+    const FormRow *row = &formRows[i];
+    if(n+3+2*row->count+2 > sizeof map) return false;
+    word(map+n,2*(row->x+32*row->y));
+    map[n+2] = row->count;
+    n += 3;
+    for(unsigned j = 0; j < row->count; j++, n += 2) word(map+n,row->tiles[j]);
+  }
+  word(map+n,0xffff);
+  out[4] = (Section){0x26a64,n+2,map};
+  out[5] = (Section){0xd7981,sizeof backdrop,backdrop};
+
+  /* Layouts are stored in drawing order, indexed by animation ID. */
+  static const uint8_t order[FORM_GROUPS] = {
+    5,6,7,8,9,10,11,12,13,14,0,1,2,3,15,16,17,18,19,20,4
+  };
+  static uint8_t layouts[1024], directory[8*FORM_GROUPS];
+  n = 0;
+  for(unsigned i = 0; i < FORM_GROUPS; i++) {
+    const FormGroup *group = &formGroups[order[i]];
+    uint8_t *entry = directory+8*order[i];
+    word(entry,0xf835+n);
+    entry[2] = 4;
+    word(entry+3,group->y);
+    word(entry+5,group->x);
+    entry[7] = group->priority;
+    if(n+2+4*group->count > sizeof layouts) return false;
+    layouts[n++] = group->large;
+    for(unsigned j = 0; j < group->count; j++) {
+      FormPiece piece = group->pieces[j];
+      layouts[n++] = piece.y;
+      layouts[n++] = piece.tile;
+      layouts[n++] = (piece.tile>>8) | (group->priority ? group->priority-0x20 : 0x30);
+      layouts[n++] = piece.x;
+    }
+    layouts[n++] = 0x80;
+  }
+  out[6] = (Section){0x27835,n,layouts};
+  out[7] = (Section){0x9ebc7,sizeof directory,directory};
+
+  static uint8_t sequence[256], flashes[16];
+  unsigned addresses[FORM_STAGES];
+  n = FORM_STEPS*3;
+  memcpy(sequence+FORM_STEPS*2,formSounds,FORM_STEPS);
+  for(unsigned i = 0; i < FORM_STAGES; i++) {
+    const FormStage *stage = &formStages[i];
+    addresses[i] = 0xfa89+n;
+    for(unsigned j = 0; j < stage->count; j++) sequence[n++] = stage->groups[j]+5;
+    sequence[n++] = 0xff;
+  }
+  for(unsigned i = 0; i < FORM_STEPS; i++) word(sequence+2*i,addresses[formSteps[i]]);
+  for(unsigned i = 0; i < 8; i++) {
+    sequence[n++] = footCycle[i]+5;
+    word(flashes+2*i,formFlash[i] ? 0xfbab : 0xfb99);
+  }
+  out[8] = (Section){0xd7a89,n,sequence};
+  out[9] = (Section){0xd7b89,sizeof flashes,flashes};
+  return true;
+}
+
 static bool pack_chapter_groups(Section *out) {
   static uint8_t actors[256], scenery[256], soil[8];
   out[0] = (Section){0x21744,pack_groups(actors,0x9744,chapterCastIndex,12,chapterCast,10,false),actors};
@@ -668,6 +746,6 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   out[77] = pack_snake_layout();
   if(!pack_streaks(out+78) || !pack_indoor_landscapes(out+81) ||
      !pack_landscape_variants(out+116)) return false;
-  return pack_chapter_groups(out+141) && pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
+  return pack_transformation(out+145) && pack_chapter_groups(out+141) && pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }

@@ -402,8 +402,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:DE9F–E2CE | 025E9F–0262CE | 1,072 | Shenron light column and shared scrolling streaks |
 | $04:E2CF–E753 | 0262CF–026753 | 1,157 | Shenron and Porunga body and scenery maps |
 | $04:E754–E83E | 026754–02683E | 235 | Snake Way road and cloud layouts |
+| $04:EA64–EB4A | 026A64–026B4A | 231 | Frieza’s transformation, torso tilemap |
 | $04:EB4B–EC64 | 026B4B–026C64 | 282 | Porunga light column with lightning |
 | $04:EC65–EEA4 | 026C65–026EA4 | 576 | Eight dragon sprite poses including the island flash |
+| $04:F835–FBEA | 027835–027BEA | 950 | Frieza’s transformation, sprite layouts |
 | $04:FBEB–FFD2 | 027BEB–027FD2 | 1,000 | Speed lines, three layouts reflected into four quadrants |
 | $05:8000–8205 | 028000–028205 | 518 | reactions.s, configure the battle screen, plan both sides and save field state |
 | $05:8206–8335 | 028206–028335 | 304 | reactions.s, update battle sprites and restore scroll registers for each frame |
@@ -640,6 +642,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $08:E784–E7E3 | 046784–0467E3 | 96 | Shenron and island colors |
 | $08:E884–E8E3 | 046884–0468E3 | 96 | Porunga and Namek colors |
 | $08:E9C4–EA03 | 0469C4–046A03 | 64 | Zarbon and Dodoria colors |
+| $08:EA84–EAA3 | 046A84–046AA3 | 32 | Frieza’s torso palette |
 | $08:ED80–EDFF | 046D80–046DFF | 128 | Great Ape body and arm palettes for Vegeta and Gohan |
 | $08:EE00–EE0F | 046E00–046E0F | 16 | Bright and dim explosion colors |
 | $08:FA00–FF13 | 047A00–047F13 | 1,300 | Room atlas |
@@ -649,6 +652,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | Multiple ranges in $09 | portrait_addresses.inc | 2,496 | 78 shared actor palettes |
 | $09:AA7A–B7B5 | 04AA7A–04B7B5 | 3,388 | 160 Shenron and island tiles |
 | $09:B7B6–C6CC | 04B7B6–04C6CC | 3,863 | 201 village scene tiles |
+| $09:C6CD–CC59 | 04C6CD–04CC59 | 1,421 | Frieza’s transformation, 87 torso tiles |
+| $09:CC5A–D1FF | 04CC5A–04D1FF | 1,446 | $FF padding |
 | $09:E600–EFA6 | 04E600–04EFA6 | 2,471 | Three portrait pairs |
 | $09:EFB0–F9C3 | 04EFB0–04F9C3 | 2,580 | Outdoor atlas |
 | $09:F9F0–FA03 | 04F9F0–04FA03 | 20 | Last outdoor atlas row |
@@ -706,6 +711,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0C:E6D4–EBE5 | 0666D4–066BE5 | 1,298 | 103 four-bit shard tiles |
 | $0C:EBE6–EF08 | 066BE6–066F08 | 803 | Dragon Radar, 36 compressed four-bit tiles |
 | $0C:EF10–F099 | 066F10–067099 | 394 | 33 four-bit streak tiles |
+| $0C:F09A–F232 | 06709A–067232 | 409 | $FF padding |
 | $0C:F233–F821 | 067233–067821 | 1,519 | Gravity room, 114 compressed tiles |
 | $0C:F822–FA62 | 067822–067A62 | 577 | Gravity room layout |
 | $0C:FA80–FAFF | 067A80–067AFF | 128 | Gravity room palette and empty rows |
@@ -798,14 +804,17 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:AE64–B98D | 09AE64–09B98D | 2,858 | 169 capsule ship tiles |
 | $13:B98E–BF9F | 09B98E–09BF9F | 1,554 | 83 dragon sprite tiles |
 | $13:C87D–D1B9 | 09C87D–09D1B9 | 2,365 | Frieza and hover pod tiles |
+| $13:D1BA–E460 | 09D1BA–09E460 | 4,775 | Frieza’s transformation, 374 sprite tiles |
 | $13:E4A1–E4E0 | 09E4A1–09E4E0 | 64 | Dragon sprite colors |
 | $13:E542–E561 | 09E542–09E561 | 32 | Frieza and hover pod colors |
+| $13:E562–E581 | 09E562–09E581 | 32 | Transformation sprite palette |
 | $13:E582–E5A1 | 09E582–09E5A1 | 32 | Star colors
 | $13:E5A2–E7BC | 09E5A2–09E7BC | 539 | 27 star tiles |
 | $13:E7BD–E929 | 09E7BD–09E929 | 365 | shared star chart for the pods and capsule launch |
 | $13:E92A–E9C8 | 09E92A–09E9C8 | 159 | Snake Way and cloud tiles |
 | $13:E9C9–EA48 | 09E9C9–09EA48 | 128 | Snake Way palettes |
 | $13:EA49–EB46 | 09EA49–09EB46 | 254 | 56 speed-line tiles |
+| $13:EBC7–EC6E | 09EBC7–09EC6E | 168 | Transformation sprite directory, 21 groups |
 | $13:ECA7–ED66 | 09ECA7–09ED66 | 192 | Speed-line pointers, centers and palette selections |
 | $13:ED87–FFFF | 09ED87–09FFFF | 4,729 | $FF padding |
 | $14:FFD1–FFFF | 0A7FD1–0A7FFF | 47 | $FF padding |
@@ -845,6 +854,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1A:F35F–F376 | 0D735F–0D7376 | 24 | Dragon Radar, visible radius by row |
 | $1A:F37E–F5C5 | 0D737E–0D75C5 | 584 | radar.s, blink, sprite placement, site selection and inventory check |
 | $1A:F5C6–F8B9 | 0D75C6–0D78B9 | 756 | Dragon Radar, location lists, map indices, layouts and palettes |
+| $1A:F981–F988 | 0D7981–0D7988 | 8 | Transformation backdrop |
+| $1A:FA89–FB6D | 0D7A89–0D7B6D | 229 | Transformation poses, sound cues, sprite groups and foot cycle |
+| $1A:FB89–FB98 | 0D7B89–0D7B98 | 16 | Transformation palette cycle handlers |
 | $1A:FBB8–FFFF | 0D7BB8–0D7FFF | 1,096 | $FF padding |
 | $1B:8000–881B | 0D8000–0D881B | 2,076 | Directory and 40 battle sprite layouts from effect_poses.inc |
 | $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |

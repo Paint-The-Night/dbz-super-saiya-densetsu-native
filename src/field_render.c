@@ -1,5 +1,6 @@
 #include "story_assets.h"
 #include "engine/dragon.h"
+#include "engine/transformation.h"
 #include "field_game.h"
 #include "engine/graphics.h"
 #include <stdio.h>
@@ -861,7 +862,6 @@ static bool paint_snake_way(const FieldGame *game, FieldScreen screen) {
  * The original moves the cast between these stops. */
 #include "engine/ginyu_art.inc"
 #include "engine/recovery_art.inc"
-#include "engine/frieza_art.inc"
 
 static void draw_carried_goku(FieldScreen screen, unsigned x, unsigned y) {
   for(unsigned v = 0; v < 24; v++)
@@ -2687,18 +2687,33 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   if(game->event.intro.active && game->talk.cursor.script == 154) {
-    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
-      for(unsigned x = 0; x < FIELD_WIDTH; x++)
-        color_pixel(screen[y][x], y < 176 ? 0x1540 : text_colors[7][3]);
-    bool changed = game->talk.cursor.position > 2;
-    const char (*pixels)[145] = changed ? thirdFormPixels : transformingPixels;
-    const uint16_t *colors = changed ? thirdFormColors : transformingColors;
-    for(unsigned y = 0; y < 144; y++)
-      for(unsigned x = 0; x < 144; x++) {
-        unsigned ink = pixels[y][x]-35;
-        if(ink) color_pixel(screen[16+y][56+x], colors[ink]);
-      }
-    paint_page(game, screen, &game->talk);
+    const ChapterPlayback *play = &game->chapter.playback;
+    unsigned age = play->pageAge;
+    ConversationView view = game->talk;
+    memset(screen,0,sizeof(FieldScreen));
+    if(!draw_transformation(screen,play->motion,play->growthStep) ||
+       !draw_arrival_window(screen,&game->font,&(EncounterArrival){0})) return false;
+    view.page = (TextPage){0};
+    bool arrow = false;
+    if(play->growthStart && (!age || (view.visible && (age == 1 || age+FORM_MESSAGE_DELAY < play->printStart)))) {
+      view.page = play->previous;
+      arrow = !age || play->printStart == FORM_PAGE_DELAY;
+    } else if(view.visible && age >= play->printStart) {
+      view.message.source.data += play->offset;
+      view.message.source.size -= play->offset;
+      if(!print_text_speed(&view.page,view.message,view.inserts,age-play->printStart,play->fast,game->messageSpeed))
+        return false;
+      arrow = age >= play->ready;
+    }
+    if(arrow) {
+      if(view.page.promptRow >= TEXT_ROWS || view.page.promptColumn >= TEXT_COLUMNS) return false;
+      view.page.tiles[view.page.promptRow][view.page.promptColumn] =
+        0x2929+(((play->motion-2)/CHAPTER_BLINK_PERIOD)&1);
+    }
+    paint_page(game,screen,&view);
+    unsigned light = play->motion-FORM_CLOCK;
+    if(!view.visible && age >= 77) light = age >= 105 ? 0 : 14-(age-77)/2;
+    dim_screen(screen,light);
     return true;
   }
   if(game->event.intro.active) {
