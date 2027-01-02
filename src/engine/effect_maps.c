@@ -11,6 +11,22 @@
 #define MAP(top, art, skip, packed) {top, sizeof(art)/sizeof((art)[0])-(skip), (art)+(skip), packed}
 #include "effect_maps.inc"
 #include "effect_art.inc"
+#include "flight_patterns.inc"
+
+const FlightPattern *flight_pattern(unsigned id, bool alternateTrail) {
+  if(id < NARROW_SHOT || id >= NARROW_SHOT+FLIGHT_PATTERNS) return NULL;
+  const FlightPattern *pattern = &patterns[id-NARROW_SHOT];
+  static const FlightPattern reverse = {10,6,2,twinHead,2,2,twinReverse};
+  if(id == 0x17 && alternateTrail) return &reverse;
+  return pattern->head ? pattern : NULL;
+}
+
+const BattleEffectMap *stationary_beam(bool large) {
+  static const BattleEffectMap beams[] = {
+    MAP(9,shortBeam,0,false), MAP(7,longBeam,0,false)
+  };
+  return &beams[large];
+}
 
 EffectSheet effect_sheet(unsigned id) {
   /* Each entry starts a run that lasts until the next effect ID. */

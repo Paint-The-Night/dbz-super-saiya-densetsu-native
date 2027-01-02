@@ -39,6 +39,19 @@ unsigned battle_effect_frame(unsigned id, unsigned tick);
 /* Draw one isolated layer on transparent ink 0, before palette lookup. */
 bool battle_effect_scanline(uint8_t ink[256], unsigned id, unsigned y);
 
+/* Flight heads are right-aligned tile rows. Trails are stored as
+ * vertical columns in the order in which the scrolling layer needs them. */
+enum { NARROW_SHOT = 0x10, WIDE_SHOT = 0x11, FLIGHT_PATTERNS = 12 };
+typedef struct {
+  unsigned top, width, height;
+  const uint16_t *head;
+  unsigned trailHeight, period;
+  const uint16_t *trail;
+} FlightPattern;
+const FlightPattern *flight_pattern(unsigned id, bool alternateTrail);
+const BattleEffectMap *stationary_beam(bool large);
+extern const uint16_t flightTip[6][4];
+
 const BattleEffectMap *battle_effect_map(unsigned id);
 /* Cells outside each run survive. A zero inside a run explicitly clears a tile. */
 bool apply_battle_effect(uint16_t screen[EFFECT_ROWS][EFFECT_COLUMNS], unsigned id);

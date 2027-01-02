@@ -33,6 +33,16 @@ static size_t encode_screen(unsigned id, uint8_t *dst, size_t capacity) {
   return size;
 }
 
+static size_t encode_row(uint8_t *dst, size_t capacity, const BattleEffectMap *map, unsigned y) {
+  const BattleEffectRow *row = &map->rows[y];
+  size_t length = 4+2*row->count;
+  if(length > capacity) return 0;
+  word(dst,2*((map->top+y)*EFFECT_COLUMNS+row->left));
+  for(unsigned x = 0; x < row->count; x++) word(dst+2+2*x,row->tiles[x]);
+  word(dst+length-2,y+1 == map->height ? 0xffff : 0xfffe);
+  return length;
+}
+
 static bool encode_bank(uint8_t *dst, size_t capacity, unsigned base, unsigned first, unsigned last) {
   size_t cursor = 2*(last-first+1);
   for(unsigned slot = first; slot <= last; slot++) {
@@ -57,13 +67,9 @@ static bool encode_bank(uint8_t *dst, size_t capacity, unsigned base, unsigned f
         for(unsigned stage = 0x34; stage <= 0x36; stage++)
           if(battle_effect_map(stage)->rows == row) word(dst+2*(stage-first),base+cursor);
       }
-      if(cursor+4+2*row->count > capacity) return false;
-      word(dst+cursor,2*((map->top+y)*EFFECT_COLUMNS+row->left));
-      cursor += 2;
-      for(unsigned x = 0; x < row->count; x++, cursor += 2)
-        word(dst+cursor,row->tiles[x]);
-      word(dst+cursor,y+1 == map->height ? 0xffff : 0xfffe);
-      cursor += 2;
+      size_t length = encode_row(dst+cursor,capacity-cursor,map,y);
+      if(!length) return false;
+      cursor += length;
     }
   }
   return cursor == capacity;
@@ -127,7 +133,7 @@ static bool pack_effect_sheets(Section *out) {
     FX_IMPACT, FX_LIGHTNING, FX_APPROACH, FX_FRAGMENTS
   };
   enum { COUNT = sizeof sheetsToPack/sizeof *sheetsToPack };
-  _Static_assert(10+COUNT == EFFECT_MAP_SECTIONS, "effect section count");
+  _Static_assert(11+COUNT == EFFECT_MAP_SECTIONS, "effect section count");
   static uint8_t packed[COUNT][PACKED_CAPACITY(MAX_EFFECT_TILES*16)];
   SpriteTile tiles[MAX_EFFECT_TILES];
   for(unsigned i = 0; i < COUNT; i++) {
@@ -142,6 +148,56 @@ static bool pack_effect_sheets(Section *out) {
     unsigned offset = (address[sheet] >> 16)*0x8000 + (address[sheet] & 0x7fff);
     out[2+i] = (Section){offset,size,packed[i]};
   }
+  return true;
+}
+
+/* The two directories point into the same bank. Each head starts at
+ * its position in a 32-column screen, then wraps at the right edge. */
+static bool pack_flight_patterns(Section *out) {
+  static uint8_t data[0x86ac-0x8000];
+  unsigned cursor = 4*FLIGHT_PATTERNS;
+  for(unsigned slot = 0; slot < FLIGHT_PATTERNS; slot++) {
+    unsigned id = NARROW_SHOT+slot;
+    if(id == 0x18) continue;
+    const FlightPattern *pattern = flight_pattern(id,false);
+    if(!pattern || !pattern->width || pattern->width > 32) return false;
+    unsigned count = pattern->width*pattern->height;
+    if(cursor+4+count*2 > sizeof data) return false;
+    word(data+2*slot,0x8000+cursor);
+    word(data+cursor,2*(32*(pattern->top+1)-pattern->width));
+    cursor += 2;
+    for(unsigned i = 0; i < count; i++, cursor += 2) word(data+cursor,pattern->head[i]);
+    word(data+cursor,0xffff);
+    cursor += 2;
+    word(data+2*(FLIGHT_PATTERNS+slot),0x8000+cursor);
+    for(unsigned side = 0; side <= (id == 0x17); side++) {
+      const FlightPattern *flight = flight_pattern(id,side);
+      count = flight->period*flight->trailHeight;
+      if(cursor+4+count*2 > sizeof data) return false;
+      word(data+cursor,2*flight->trailHeight);
+      word(data+cursor+2,flight->period);
+      cursor += 4;
+      for(unsigned i = 0; i < count; i++, cursor += 2) word(data+cursor,flight->trail[i]);
+    }
+    if(id == 0x19) {
+      /* Two stationary layouts use the ordinary row-list format. */
+      for(unsigned large = 0; large < 2; large++) {
+        if(cursor != (large ? 0x464 : 0x3ec)) return false;
+        const BattleEffectMap *map = stationary_beam(large);
+        for(unsigned y = 0; y < map->height; y++) {
+          size_t length = encode_row(data+cursor,sizeof data-cursor,map,y);
+          if(!length) return false;
+          cursor += length;
+        }
+      }
+    }
+  }
+  /* The last pair of pointers selects two raw groups of 20 and 2 tiles. */
+  if(cursor+44 != sizeof data) return false;
+  word(data+2*8,0x8000+cursor);
+  word(data+2*(FLIGHT_PATTERNS+8),0x8000+cursor+40);
+  for(unsigned i = 0; i < 22; i++) word(data+cursor+2*i,flightTip[i/4][i%4]);
+  *out = (Section){0xb8000,sizeof data,data};
   return true;
 }
 
@@ -164,7 +220,7 @@ bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]) {
     out[3+i] = pack_backdrop(extra[i]);
     if(!out[3+i].length) return false;
   }
-  return pack_effect_sheets(out+8);
+  return pack_flight_patterns(out+8) && pack_effect_sheets(out+9);
 }
 
 

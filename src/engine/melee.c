@@ -2599,20 +2599,25 @@ static void rush_backdrop(uint8_t screen[][256][3], unsigned tick, bool reverse,
   horizontal_lines(screen,gradient,scroll,dim,tick < 15 ? blank : 0);
 }
 
-/* The head crosses the screen twice. Each pass starts outside the
- * left edge and advances six pixels a frame. The tail grows in whole
- * tiles, so its trailing edge can briefly come into view. */
-static void travelling_beam(uint8_t screen[][256][3], unsigned age, unsigned phase) {
-  static const unsigned head[2][6] = {{0,15,14,13,12,11},{18,17,1,1,1,16}};
+/* The leading edge advances six pixels per frame. The layer scrolls
+ * right, so read the right-aligned head backwards and flip each tile.
+ * The trail grows in pairs of columns and sometimes exposes its edge. */
+static void flying_beam(uint8_t screen[][256][3], unsigned id, unsigned age,
+                        unsigned cy, unsigned phase) {
+  const FlightPattern *pattern = flight_pattern(id,false);
   static const int edge[] = {4,0,0,6,0,2,0,0};
-  int left = 6*(int)age-74;
-  int start = age < 13 ? 0 : edge[(age-13)%8];
-  for(unsigned y = 0; y < 32; y++) {
-    unsigned v = y < 16 ? y : 31-y;
-    for(int x = start; x < 256 && x < left+48; x++) {
-      unsigned tile = x < left ? (v < 8 ? 0 : 18) : head[v/8][(x-left)/8];
-      unsigned ink = beam_ink(projectileTiles,tile|0x4000,x-left,v);
-      if(ink) color_pixel(screen[80+y][x],rush_colors[GOLD_AURA][phase][ink]);
+  int width = 8*(int)pattern->width;
+  unsigned entry = id == WIDE_SHOT ? 13 : 8;
+  int left = 4 + 6*((int)age-(int)entry);
+  int start = age < entry ? 0 : edge[(age-entry)%8];
+  unsigned top = cy-4*pattern->height;
+  for(unsigned y = 0; y < 8*pattern->height; y++) {
+    const uint16_t *row = pattern->head+y/8*pattern->width;
+    for(int x = start; x < 256 && x < left+width; x++) {
+      unsigned cell = x < left ? pattern->trail[y/8] :
+                      row[pattern->width-1-(x-left)/8] ^ 0x4000;
+      unsigned ink = beam_ink(projectileTiles,cell,x-left,y);
+      if(ink) color_pixel(screen[top+y][x],rush_colors[GOLD_AURA][phase][ink]);
     }
   }
 }
@@ -3035,7 +3040,7 @@ static bool beam_dodge(uint8_t screen[][256][3], const MeleeScene *scene, unsign
   if(tick < 112) {
     unsigned age = tick < 111 ? tick-69 : 41;
     horizontal_lines(screen,&rush_gradients[0],400,tick < 96 || tick%8 >= 4,false);
-    travelling_beam(screen,age,tick < 111 ? tick%3 : 2);
+    flying_beam(screen,WIDE_SHOT,age,96,tick < 111 ? tick%3 : 2);
     return paint_pose(screen,enemy,11,118,72-9*(int)(tick-94),true,false,false,15);
   }
   memset(screen[0],0,sizeof screen[0]);
@@ -3064,7 +3069,7 @@ static bool beam_dodge(uint8_t screen[][256][3], const MeleeScene *scene, unsign
 static bool beam_cancel(uint8_t screen[][256][3], const MeleeScene *scene, unsigned tick) {
   if(tick < 100) {
     horizontal_lines(screen,&rush_gradients[0],384,true,false);
-    travelling_beam(screen,23,2);
+    flying_beam(screen,WIDE_SHOT,23,96,2);
   } else if(tick < 123) {
     memset(screen[0],0,sizeof screen[0]);
     for(unsigned y = 1; y < 168; y++)
@@ -3163,24 +3168,6 @@ static bool barrage_cast(uint8_t screen[][256][3], const ChaseTiles *tiles,
   return true;
 }
 
-/* The narrow projectile has a 32-pixel head and a tiled tail.
- * Its leading edge advances six pixels on each scrolling frame. */
-static void narrow_beam(uint8_t screen[][256][3], unsigned age, unsigned cy, unsigned phase) {
-  static const unsigned edge[] = {4,0,0,6,0,2,0,0};
-  int left = 6*(int)age-28;
-  int start = age < 8 ? 0 : edge[age%8];
-  for(unsigned y = 0; y < 20; y++) {
-    unsigned v = y < 10 ? y+6 : 25-y;
-    for(int x = start; x < 256 && x < left+32; x++) {
-      static const unsigned rim[] = {0,0,4,5|0x4000,4|0x4000};
-      unsigned column = x < left ? 0 : 1+(x-left)/8;
-      unsigned tile = v < 8 ? rim[column] : (10-column)|0x4000;
-      unsigned ink = beam_ink(projectileTiles,tile,x-left,v);
-      if(ink) color_pixel(screen[cy-10+y][x],rush_colors[GOLD_AURA][phase][ink]);
-    }
-  }
-}
-
 /* Follow the first shot across open sky, then pan past the enemy
  * as it dodges. The next pass catches it higher in the air. */
 static bool barrage_flight(uint8_t screen[][256][3], const MeleeScene *scene, unsigned age) {
@@ -3190,10 +3177,10 @@ static bool barrage_flight(uint8_t screen[][256][3], const MeleeScene *scene, un
            age < 153 ? 116+age-126 : 143;
   }
   horizontal_lines(screen,&rush_gradients[0],16*step,(step+2)%8 < 4 && age < 157,0);
-  if(age >= 8 && age < 57) narrow_beam(screen,age-8,96,age%3);
+  if(age >= 8 && age < 57) flying_beam(screen,NARROW_SHOT,age-8,96,age%3);
   if(age >= 68 && age < 122) {
     unsigned travel = age < 118 ? age-68-(age >= 87) : 48;
-    narrow_beam(screen,travel,96,travel%3);
+    flying_beam(screen,NARROW_SHOT,travel,96,travel%3);
   }
   if(age >= 63 && age < 124) {
     int x = age < 86 ? 118+6*(86-(int)age) : 118;
@@ -3201,7 +3188,7 @@ static bool barrage_flight(uint8_t screen[][256][3], const MeleeScene *scene, un
     return paint_pose(screen,scene->enemy,sidestep ? 10 : 0,x,sidestep ? 99 : 96,true,false,false,15);
   }
   if(age >= 130) {
-    if(age >= 132 && age < 153) narrow_beam(screen,age-132,80,(age-132-(age >= 148))%3);
+    if(age >= 132 && age < 153) flying_beam(screen,NARROW_SHOT,age-132,80,(age-132-(age >= 148))%3);
     int x = age < 153 ? 118+6*(153-(int)age) : 118;
     return paint_pose(screen,scene->enemy,age < 155 ? 10 : 4,x,age < 155 ? 92 : 89,true,false,false,15);
   }
@@ -3315,7 +3302,7 @@ static bool barrage_hit(uint8_t screen[][256][3], const MeleeScene *scene, unsig
              tick >= light.dimFrom && tick < light.dimUntil;
   horizontal_lines(screen,&rush_gradients[0],16*step,dim,0);
   if(tick >= 51 && tick < 72)
-    narrow_beam(screen,tick-51,shot == 0 ? 80 : shot == 1 ? 112 : 96,(tick-49+(!shot && tick < 61))%3);
+    flying_beam(screen,NARROW_SHOT,tick-51,shot == 0 ? 80 : shot == 1 ? 112 : 96,(tick-49+(!shot && tick < 61))%3);
   if(tick < 48) return true;
   int x = tick < 72 ? 118+6*(72-(int)tick) : 118;
   return paint_pose(screen,enemy,4,x,height[shot+1],true,false,false,15);
@@ -4364,7 +4351,7 @@ static bool barrage_dodge(uint8_t screen[][256][3], const MeleeScene *scene, uns
   if(pass == 2 && age >= 2) {
     unsigned travel = age < 19 ? age+20 : 38;
     horizontal_lines(screen,&rush_gradients[0],16,(age-2)%8 >= 4,0);
-    narrow_beam(screen,travel,96,(travel+2)%3);
+    flying_beam(screen,NARROW_SHOT,travel,96,(travel+2)%3);
     return paint_pose(screen,enemy,11,118,72-9*(int)(age-2),true,false,false,15);
   }
   /* Pause when the beam crosses the fighter and again at the
@@ -4375,9 +4362,9 @@ static bool barrage_dodge(uint8_t screen[][256][3], const MeleeScene *scene, uns
   horizontal_lines(screen,&rush_gradients[0],16*step,(step+2)%8 < 4,0);
   if(age < 33) {
     unsigned travel = age < 2 ? 21 : age < 29 ? age+20 : 48;
-    narrow_beam(screen,travel,pass == 0 ? 80 : pass == 1 ? 112 : 96,(travel+2)%3);
+    flying_beam(screen,NARROW_SHOT,travel,pass == 0 ? 80 : pass == 1 ? 112 : 96,(travel+2)%3);
   } else if(age >= 43) {
-    narrow_beam(screen,age-43,pass ? 96 : 112,(age-41)%3);
+    flying_beam(screen,NARROW_SHOT,age-43,pass ? 96 : 112,(age-41)%3);
   }
   if(age < 2) return paint_pose(screen,enemy,pass == 1 ? 9 : 10,118,
                                 pass == 0 ? 92 : pass == 1 ? 105 : 99,true,false,false,15);
@@ -4395,7 +4382,7 @@ static bool barrage_cancel(uint8_t screen[][256][3], unsigned enemy, unsigned ti
     unsigned travel = age-51;
     unsigned step = travel < 4 ? travel/2 : travel-2;
     horizontal_lines(screen,&rush_gradients[0],16*step,(step+4)%8 < 4,0);
-    if(travel >= 10) narrow_beam(screen,travel-10,pass ? 96 : 112,(travel-8)%3);
+    if(travel >= 10) flying_beam(screen,NARROW_SHOT,travel-10,pass ? 96 : 112,(travel-8)%3);
     if(travel < 8) return true;
     return paint_pose(screen,enemy,0,118+6*(31-travel),pass ? 96 : 105,true,false,false,15);
   }
@@ -4670,10 +4657,10 @@ bool draw_beam_flight(uint8_t screen[][256][3], const ChaseTiles *tiles, const T
     if(scene->extendedBeam && fighter_sprites[scene->enemy].sheet == SHEET_FRIEZA3 && tick < 61)
       dim = (tick+1)%8 < 4;
     horizontal_lines(screen,&rush_gradients[0],step*16,dim,false);
-    if(tick >= 3 && tick < 62) travelling_beam(screen,tick-3,(tick-2)%3);
+    if(tick >= 3 && tick < 62) flying_beam(screen,WIDE_SHOT,tick-3,96,(tick-2)%3);
     if(tick >= 68) {
       unsigned age = tick < 92 ? tick-68 : 24;
-      travelling_beam(screen,age,age%3);
+      flying_beam(screen,WIDE_SHOT,age,96,age%3);
       int x = tick < 91 ? 118+6*(91-(int)tick) : 118;
       if(!paint_pose(screen,scene->enemy,0,x,96,true,false,false,15)) return false;
     }

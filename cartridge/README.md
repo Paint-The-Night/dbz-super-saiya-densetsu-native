@@ -534,6 +534,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:E0B1–E101 | 02E0B1–02E101 | 81 | Pointers to 27 shared effect sheets |
 | $05:E102–E25F | 02E102–02E25F | 350 | battle_effects.s, active frame dispatch, 156 handler slots and layer assignment |
 | $05:EA52–EB30 | 02EA52–02EB30 | 223 | battle_effects.s, tile runs, compressed maps and alternating lightning |
+| $05:F119–F3A9 | 02F119–02F3A9 | 657 | battle_effects.s, flash band, stationary beams, scrolling projectiles, trail uploads and lane offsets |
 | $05:F82B–F885 | 02F82B–02F885 | 91 | battle_effects.s, load a backdrop and reset the layer scroll |
 | $05:F886–F8A0 | 02F886–02F8A0 | 27 | Nine battle backdrop pointers |
 | $05:F8A1–F9AF | 02F8A1–02F9AF | 271 | battle_effects.s, expand symmetric rows, queue, mirror and clear the tilemap |
@@ -713,6 +714,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $16:8000–8727 | 0B0000–0B0727 | 1,832 | Two portrait pairs |
 | $16:872A–FF46 | 0B072A–0B7F46 | 30,749 | 34 portrait pairs |
 | $16:FF47–FFFF | 0B7F47–0B7FFF | 185 | $FF padding |
+| $17:8000–86AB | 0B8000–0B86AB | 1,708 | Projectile head and trail directories, 11 scrolling patterns, two stationary beams and 22 unframed tile references |
 | $17:86AC–87FA | 0B86AC–0B87FA | 335 | Follow-up speed lines, 22 rows of sky tiles |
 | $17:87FB–8AE9 | 0B87FB–0B8AE9 | 751 | Radial background layout |
 | $17:8AEA–8C2E | 0B8AEA–0B8C2E | 325 | Repeating column bands |

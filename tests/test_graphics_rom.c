@@ -72,6 +72,7 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
       break;
     case 0x211b: matrixA = (matrixA>>8) | (value<<8); break;
     case 0x211c: matrixProduct = (int16_t)matrixA * (int8_t)value; break;
+    case 0x2108: CHECK(source == 0x05e102 && value == 0x61); break;
     case 0x2115: break;
     case 0x2100: CHECK(value == ram[0x29]); break;
     case 0x2116: tileAddress = value; break;
@@ -4393,6 +4394,102 @@ static void test_effect_updates(void) {
   source = 0;
 }
 
+static unsigned flight_word(unsigned pos) {
+  return ram[pos]+256u*ram[pos+1];
+}
+
+static void test_stationary_beams(void) {
+  for(unsigned large = 0; large < 2; large++) {
+    const BattleEffectMap *map = stationary_beam(large);
+    source = 0x05e102;
+    for(unsigned side = 0; side < 2; side++) {
+      memset(ram,0,sizeof ram);
+      ram[0x1540] = large ? 0x8a : 0x9a;
+      ram[0x1546] = 0x80;
+      ram[0x14c2] = side;
+      run(source);
+      bool mirror = !large && !side;
+      for(unsigned y = 0; y < 22; y++) {
+        for(unsigned x = 0; x < 32; x++) {
+          unsigned cell = 0;
+          if(y >= map->top && y < map->top+map->height) {
+            const BattleEffectRow *row = &map->rows[y-map->top];
+            unsigned column = (mirror ? 31-x : x)-row->left;
+            if(column < row->count) cell = row->tiles[column];
+          }
+          if(mirror) cell ^= 0x4000;
+          CHECK(flight_word(0x10000+64*y+2*x) == cell);
+        }
+      }
+    }
+  }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
+static void test_projectile_patterns(void) {
+  source = 0x05e102;
+  CHECK(!flight_pattern(0x0f,false) && !flight_pattern(0x1c,false));
+  CHECK(!flight_pattern(0x18,false));
+  for(unsigned id = 0x10; id <= 0x1b; id++) {
+    if(id == 0x18) continue; /* Bare tiles, no flight header. */
+    for(unsigned side = 0; side < 2; side++) {
+      const FlightPattern *pattern = flight_pattern(id,!side);
+      CHECK(pattern && pattern->period && pattern->trailHeight);
+      for(unsigned lane = 0; lane < 4; lane++) {
+        memset(ram,0,sizeof ram);
+        ram[0x1540] = id;
+        ram[0x1546] = 0x80;
+        ram[0x14c2] = side;
+        ram[0x14c7] = 2;
+        ram[0x14d4] = lane;
+        int shift = lane == 1 ? -2 : lane == 2 ? 2 : 0;
+        run(source);
+        CHECK(ram[0x1546] == 0x81);
+        CHECK(flight_word(0x17db) == 256 && flight_word(0x17dd) == 0xfff8);
+        unsigned actor = side ? 0x1440 : 0x1400;
+        CHECK(flight_word(actor+0x24) == (side ? 256-pattern->width*8 : pattern->width*8));
+        for(unsigned y = 0; y < 22; y++) {
+          unsigned row = y-pattern->top-shift;
+          for(unsigned x = 0; x < 32; x++) {
+            unsigned column = (side ? x : 31-x)+pattern->width-32;
+            unsigned cell = 0;
+            if(row < pattern->height && column < pattern->width)
+              cell = pattern->head[row*pattern->width+column];
+            if(!side) cell ^= 0x4000;
+            CHECK(flight_word(0x10000+64*y+2*x) == cell);
+          }
+        }
+
+        /* With the head clear of the seam, advance two trail columns
+         * at a time. Check both the queued destination and source tiles. */
+        ram[0x17dc] = 0;
+        run(source);
+        CHECK(ram[0x1546] == 0x82);
+        for(unsigned pair = 0; pair <= pattern->period; pair++) {
+          ram[0x800] = 0;
+          ram[0x17dc] = !side;
+          ram[0x17db] = 16*pair;
+          run(source);
+          for(unsigned i = 0; i < 2; i++) {
+            unsigned queue = 0x800+8*i;
+            CHECK(ram[queue] == 0x81 && ram[queue+5] == 0x17);
+            CHECK(flight_word(queue+6) == 2*pattern->trailHeight);
+            unsigned dest = 0x6400+32*(11+shift-pattern->trailHeight/2)+2*pair+i;
+            CHECK(flight_word(queue+1) == dest);
+            unsigned offset = 0xb0000+flight_word(queue+3);
+            unsigned col = (2*pair+i)%pattern->period;
+            for(unsigned y = 0; y < pattern->trailHeight; y++)
+              CHECK(pose_word(offset+2*y) == pattern->trail[col*pattern->trailHeight+y]);
+          }
+        }
+      }
+    }
+  }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
 static void test_effect_maps(void) {
   uint16_t screen[EFFECT_ROWS][EFFECT_COLUMNS];
   CHECK(!apply_battle_effect(screen,0x2f));
@@ -4431,6 +4528,8 @@ int main(int argc, char **argv) {
   test_effect_maps();
   test_effect_art();
   test_effect_updates();
+  test_projectile_patterns();
+  test_stationary_beams();
   test_body_change();
   test_pose_sheets();
   test_snake_way();

@@ -429,6 +429,31 @@ Japanese panel with all 105 fighters and 64 nonzero move indices.
 When a repeat turn draws a fresh card, the field player bases the
 completed strike's animation and both displayed cards on the saved strike.
 
+#### Projectile flight
+
+The narrow rapid-fire shot and the wider Kamehameha use the same
+renderer. Their tile rows and trail columns come from
+`src/engine/flight_patterns.inc`, which also supplies the cartridge
+builder. Each shot advances six pixels per frame. The narrow shot
+starts showing its trail on frame 8 and the wide shot on frame 13.
+Only these two patterns currently play in this renderer.
+
+The two directories at $17:8000 and $17:8018 select the leading
+edge and the repeating trail. Read the head in rows aligned to the
+right edge of a 32-tile page. Read each trail column from top to
+bottom. The game transfers two columns at a time and wraps the
+index independently of the screen position. Pattern $17 has an
+alternate trail for the first actor slot. Slot $18 points to 20
+and 2 individual tile references without the usual headers. Its
+playback remains unresolved.
+
+The graphics test runs the original dispatcher at $05:E102 for
+each of the 11 complete patterns, both actor slots and all four
+lane settings. It checks the initial tilemap, starting position,
+trail destinations and source tiles through a full trail cycle.
+The two stationary layouts use the same row format as the impact
+effects. Only the smaller one is mirrored for the first actor.
+
 #### Shared projectile entrances
 
 Moves $08 and $0A (actions $27 and $29) start at $1E:99F8.
