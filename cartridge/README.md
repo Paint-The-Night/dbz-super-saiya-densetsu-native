@@ -1,14 +1,21 @@
 # Japanese Rev 1 cartridge source map
 
-[Build instructions](../README.md#partial-cartridge-rebuild)
+[Build instructions](../README.md#cartridge-rebuild)
 
 All ranges are inclusive. The linker emits the assembly sections
 without gaps. The C builder writes fighter, move, formation,
 growth, card, shop and training tables, story events, graphics, landscapes and sound banks
-and calculates the header checksum. The validated local cartridge supplies
-only the SPC700 program ranges at file offsets $0C00D8–0C0D60, $0C0DC4–0C11F7,
-$0CB97C–0CC604 and $0CC668–0CCA9B. The two programs differ at twelve bytes.
-The builder rejects any other gap.
+and calculates the header checksum. Every byte comes from source.
+The optional reference image is available only to the verifier.
+
+| Contribution | Bytes |
+| --- | ---: |
+| 65816 and SPC700 assembly, including embedded tables | 149,523 |
+| Header and vectors | 60 |
+| Calculated checksum and complement | 4 |
+| C tables, graphics and sound | 849,840 |
+| Bank fill | 49,149 |
+| **Total** | **1,048,576** |
 
 | SNES address | File offset | Bytes | Source |
 | --- | --- | ---: | --- |
@@ -1128,9 +1135,11 @@ The builder rejects any other gap.
 | $17:D6D6–D717 | 0BD6D6–0BD717 | 66 | Unreferenced pair of compressed sprite tiles |
 | $17:FFF7–FFFF | 0BFFF7–0BFFFF | 9 | $FF padding |
 | $18:8000–80D7 | 0C0000–0C00D7 | 216 | Bank A instruments, noise presets, levels and driver transfer header |
+| $18:80D8–8D60 | 0C00D8–0C0D60 | 3,209 | driver.spc, bank A voice scheduler, DSP writes and controllers |
 | $18:8D61–8D76 | 0C0D61–0C0D76 | 22 | Bank A pan curve |
 | $18:8D77–8DA9 | 0C0D77–0C0DA9 | 51 | Bank A echo filters (first tap shared with pan) and DSP update pairs |
 | $18:8DAA–8DC3 | 0C0DAA–0C0DC3 | 26 | Bank A note frequencies |
+| $18:8DC4–91F7 | 0C0DC4–0C11F7 | 1,076 | driver.spc, bank A host transfer, effects, fades and status replies |
 | $18:91F8–9213 | 0C11F8–0C1213 | 28 | Bank A song index |
 | $18:9214–9237 | 0C1214–0C1237 | 36 | Bank A sound command index |
 | $18:9238–923C | 0C1238–0C123C | 5 | Bank A command index trailer |
@@ -1138,9 +1147,11 @@ The builder rejects any other gap.
 | $18:C393–C63F | 0C4393–0C463F | 685 | Bank A sound effects and cue directory |
 | $18:C640–$19:B8A3 | 0C4640–0CB8A3 | 29,284 | Bank A directory, sample data and transfer framing |
 | $19:B8A4–B97B | 0CB8A4–0CB97B | 216 | Bank B instruments, noise presets, levels and driver transfer header |
+| $19:B97C–C604 | 0CB97C–0CC604 | 3,209 | driver.spc, bank B voice scheduler, DSP writes and controllers |
 | $19:C605–C61A | 0CC605–0CC61A | 22 | Bank B pan curve |
 | $19:C61B–C64D | 0CC61B–0CC64D | 51 | Bank B echo filters and DSP update pairs |
 | $19:C64E–C667 | 0CC64E–0CC667 | 26 | Bank B note frequencies |
+| $19:C668–CA9B | 0CC668–0CCA9B | 1,076 | driver.spc, bank B host transfer, effects, fades and status replies |
 | $19:CA9C–CAAB | 0CCA9C–0CCAAB | 16 | Bank B song index |
 | $19:CAAC–CB0F | 0CCAAC–0CCB0F | 100 | Bank B sound command index |
 | $19:CB10–CB14 | 0CCB10–0CCB14 | 5 | Bank B command index trailer |
@@ -1290,8 +1301,8 @@ The builder rejects any other gap.
 | Multiple banks | sprite_addresses.inc | 235,139 | 964 compressed blocks containing 9,889 fighter tiles, including Goku’s flight and recap turn |
 
 The builder reports the number of bytes emitted by the assembler and C
-packers, plus header, checksum and fill bytes. The [rebuild summary](../README.md#partial-cartridge-rebuild)
-tracks how much still comes from the input cartridge. Host C functions
+packers, plus header, checksum and fill bytes. The [rebuild summary](../README.md#cartridge-rebuild)
+explains how to verify the image with or without a comparison ROM. Host C functions
 such as draw_player_card and next_random express the gameplay rules.
 Their cartridge counterparts preserve the original instruction choices
 and addressing modes.
@@ -1341,6 +1352,20 @@ portable player. The title sparkle uses offsets from the same animation
 in `src/title_spark.inc`, including the two identical poses before
 the final flash.
 
+### Sound processor
+
+Both banks assemble the same [SPC700 program](spc/driver.spc). The two
+copies differ at twelve bytes. The sample directory page, effect index and
+reserved voice mask determine those differences. The [translator](spc/assemble.py)
+converts the instruction forms used here into ca65 expressions, preserving
+labels and checking branch distances. CMake runs it before linking.
+
+The driver uses sound RAM addresses. The first section starts at $0800,
+and the second starts at $14EC. The C packer supplies the intervening
+pan, echo, DSP and frequency tables and the indexes starting at $1920.
+The two linked sections occupy 3,209 and 1,076 bytes per bank. Neither
+the translator nor the cartridge construction function reads a ROM.
+
 ### Instrument banks
 
 The [cartridge sound routines](sound.s) select the upload at $18:8000
@@ -1379,8 +1404,7 @@ The sound driver decrements the counter before testing its sign, so
 and later loops its last phrase. The C renderer advances the tempo
 counter at 500 Hz, keeping fractional ticks between output buffers.
 The cartridge build also supplies both pan and pitch tables (96 bytes)
-and effect indexes (136 bytes). The SPC700 executable itself still
-comes from the input image.
+and effect indexes (136 bytes).
 
 The builder also emits 2,655 bytes from the [effect scores](../src/engine/effects.c).
 Bank A has 18 commands. Bank B has 50, including five silent commands
@@ -1520,8 +1544,7 @@ uses those rates to time battle results. Commands $F6–$F8 select
 formatted amounts and $F9–$FB select names. The name token chooses
 a fighter, support card, technique or label in that priority order.
 The cartridge build now includes these commands, short phrase lookup,
-portrait placement and the flashing prompt. Instructions outside
-the listed ranges still come from the supplied image.
+portrait placement and the flashing prompt.
 
 [Battle reactions](reactions.s) implements the cartridge routines behind
 [the C combat rules](../src/engine/combat.c). A qualifying school match
@@ -1593,9 +1616,9 @@ The compression test exercises four data patterns up to 65,535 bytes,
 including lengths on both sides of the history window boundary.
 
 The [address map](sprite_addresses.inc) locates the scattered sections.
-The builder sorts them with the fixed sections and allows only the four
-sound driver gaps listed above. It rejects overlaps, then compares the whole
-result, including every compressed byte, against Rev 1.
+The builder sorts them with the fixed sections. Every section must
+start exactly where the previous one ended, and the last must end at
+the 1 MiB boundary. Verification covers every compressed byte.
 
 The training selector uses immediate comparisons. The assembler puts a
 house index in each operand. The builder checks the opcodes and indices
@@ -1615,7 +1638,8 @@ A mismatch reports the first differing file offset outside the checksum.
 The CMake target stages the verified output before replacing the previous
 build. A failed build may leave the previous successful image in place.
 
-The cartridge test builds from plain and headered inputs, checks the
+The cartridge test builds without a comparison ROM, checks plain and
+headered comparisons, validates the
 output hashes and refuses to overwrite the input. It replaces the first
 instruction with a NOP to verify that an incorrect assembly fails even
 when its length is correct. It also tests missing and extra section bytes.

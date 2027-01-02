@@ -6,9 +6,9 @@ source alone. It includes the title, opening story, field exploration, conversat
 training and card battles. Full story progression is still in development.
 
 The repository includes reconstructed game data, graphics and Japanese
-text. It contains no complete ROM. The full-game reference host,
-differential tests and [cartridge rebuild](#partial-cartridge-rebuild)
-require your local unmodified Rev 1 image. The reference host checks
+text. The [cartridge rebuild](#cartridge-rebuild) now produces the exact
+1 MiB Rev 1 image from source alone. No ROM file is included. The full-game
+reference host and differential tests use a local Rev 1 image. The reference host checks
 its SHA-256 and supports [Japanese and English](docs/i18n.md).
 
 ## Full-game reference host
@@ -942,8 +942,8 @@ compares terrain, sprites, interactions, battle setup, planned moves, turn order
 follow-ups, counters, damage, HP, Ki and experience with the running game. The original timed
 code still drives gameplay. See [portable C verification](docs/portable.md)
 for the exact comparisons and their limits.
-The reference host still requires the ROM. A separate [partial cartridge
-rebuild](#partial-cartridge-rebuild) checks the original machine code and data.
+The reference host still requires the ROM. A separate [cartridge
+rebuild](#cartridge-rebuild) checks the original machine code and data.
 
 Keep portable rules in `src/engine` with explicit state and named inputs. Keep
 SDL events, CPU registers, address mappings and timing in the host or reference
@@ -951,30 +951,31 @@ implementation. Test each rule independently, then compare integrated replays
 against the reference before retiring the old path. A matching replay establishes
 behaviour on that route only.
 
-### Partial cartridge rebuild
+### Cartridge rebuild
 
-Install a C11 compiler, CMake 3.20+ and the cc65 package (ca65 and ld65).
-Set `DBZ_ROM` to the original Japanese Rev 1 file. Run these commands
-from the project root.
+The cartridge target produces the complete Japanese Rev 1 game from source.
+It uses 65816 and SPC700 assembly for the original processors and C packers
+for the data. The [portable C engine](docs/portable.md) runs separately.
+Full cartridge coverage does not establish full gameplay coverage in C.
+
+Install a C11 compiler, CMake 3.20+, Python 3.8+ and cc65 (ca65 and ld65).
+With no ROM configured, run these commands from the project root.
 
 ```sh
-cmake -S . -B build-cart -DDBZ_ENGINE_ONLY=ON -DDBZ_CARTRIDGE=ON -DDBZ_TEST_ROM="$DBZ_ROM"
+cmake -S . -B build-cart -DDBZ_ENGINE_ONLY=ON -DDBZ_CARTRIDGE=ON
 cmake --build build-cart --target cartridge test-compress
 ctest --test-dir build-cart -R "cartridge_rebuild|graphics_compression" --output-on-failure
 ```
 
-The build writes `build-cart/cartridge/rev1.sfc` after verifying the
-complete 1 MiB image against the unmodified ROM and its known SHA-256.
-A 512-byte copier header on the input is accepted and omitted on output.
+The output is `build-cart/cartridge/rev1.sfc`. The builder rejects gaps
+and overlaps, computes the SNES checksum and checks the complete image
+against SHA-256 `962aa7a09765a97164af67098877a8fe5b7f1ea9db738561eb466b7600fd241c`.
+It writes the file only after verification.
 
-**1,040,006 bytes (99.18%) come from source**, including 49,149 bytes of
-bank fill. The remaining 8,570 bytes are in four ranges of the two SPC700
-sound driver images. The builder rejects gaps outside those ranges.
-
-This measures cartridge bytes. The cartridge target uses 65816 assembly to
-reproduce the original instructions. The portable C engine runs separately,
-and its gameplay coverage needs independent verification. See the
-[cartridge source map](cartridge/README.md) and [portable engine notes](docs/portable.md).
+To compare each byte to your own dump as well, pass
+`-DDBZ_TEST_ROM="/path/to/rev1.sfc"` at configure time. The comparison
+accepts a 512-byte copier header. See the [cartridge source map](cartridge/README.md)
+for the file ranges and build details.
 
 ### Research inventory
 

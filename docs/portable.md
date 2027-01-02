@@ -2853,7 +2853,7 @@ it, including repeated attempts. The map 5 setup at $03:EBC9 sets
 flag 33 for a counter below 16. Starting at 16, 18, 20, 25, 36 and
 46 it instead selects flags 0 through 5 respectively. The CPU test
 compares all 256 values and the event request against the cartridge.
-The partial rebuild assembles these 88 bytes from arrival.s.
+The cartridge target assembles these 88 bytes from arrival.s.
 
 The standalone test sets the counter to 15 or 16 after training to
 exercise both paths. With flag 33, event 78 switches to event 10.

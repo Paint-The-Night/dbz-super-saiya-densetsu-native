@@ -206,13 +206,12 @@ static int by_offset(const void *left, const void *right) {
   return (a->start > b->start) - (a->start < b->start);
 }
 
-static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *linked) {
+static int build(uint8_t *image, size_t size, FILE *linked) {
   PlayerDeck deck = standard_player_deck();
   /* No message or drawing pointer targets the two bytes between the
    * final menu message and Kaiwareman's first drawing. */
   static const uint8_t menuTail[] = {0xe2,0x14};
-  /* Only explicitly identified padding is synthesized. Other gaps
-   * still come from the local image, even when they contain $FF. */
+  /* Only the listed ranges may be filled. Every other byte needs a section. */
   static uint8_t fill[0x4000];
   memset(fill,0xff,sizeof fill);
   static const struct { size_t start, end; } padding[] = {
@@ -893,6 +892,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x80000, 0x1ed, NULL},
     {0x801ed, sizeof effects, effects},
     {0x9eb47, 0x58, NULL},
+    /* Each sound driver is split by the shared DSP curves in audio.c. */
+    {0xc00d8,3209,NULL}, {0xc0dc4,1076,NULL},
+    {0xcb97c,3209,NULL}, {0xcc668,1076,NULL},
     {0xd711a, 0x245, NULL},
     {0xd735f, sizeof radar_radius, radar_radius},
     /* Unused edge widths and zoom shifts. Projection stops at row 24. */
@@ -1073,21 +1075,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
       fprintf(stderr, "Overlapping or out-of-range section at 0x%06zx\n", start);
       return 0;
     }
-    /* Only the two sound processor programs still require original
-     * code. Refuse a missing section anywhere else, including padding. */
-    if(start > cursor) {
-      static const struct { size_t begin, end; } driver[] = {
-        {0xc00d8,0xc0d61}, {0xc0dc4,0xc11f8},
-        {0xcb97c,0xcc605}, {0xcc668,0xcca9c},
-      };
-      bool allowed = false;
-      for(unsigned j = 0; j < sizeof driver / sizeof *driver; j++)
-        if(cursor == driver[j].begin && start == driver[j].end) allowed = true;
-      if(!allowed) {
-        fprintf(stderr,"Missing source at file offset 0x%06zx\n",cursor);
-        return 0;
-      }
-      memcpy(image+cursor, original+cursor, start-cursor);
+    if(start != cursor) {
+      fprintf(stderr,"Missing source at file offset 0x%06zx\n",cursor);
+      return 0;
     }
     if(sections[i].data) {
       memcpy(image+start, sections[i].data, length);
@@ -1141,9 +1131,19 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   put_word(image+CHECKSUM, ~sum);
   put_word(image+CHECKSUM+2, sum);
 
+  if(assembled+generated != size) return 0;
+  printf("Rebuilt %zu bytes from source\n", size);
+  printf("  %zu assembled code, 60 header and vectors, 4 checksum, %zu C tables, graphics and sound, %zu bank fill\n",
+         assembled-64, generated-filled, filled);
+  return 1;
+}
+
+/* The reference image never enters the build path. It is optional even
+ * for verification because the accepted Rev 1 digest is fixed. */
+static int verify(const uint8_t *image, size_t size, const uint8_t *original) {
   char hash[65];
   dbz_sha256(image, size, hash);
-  if(strcmp(hash, DBZ_ROM_SHA256) || memcmp(original, image, size)) {
+  if(original && memcmp(original, image, size)) {
     for(size_t i = 0; i < size; i++) {
       if(original[i] != image[i] && (i < CHECKSUM || i >= CHECKSUM+4)) {
         fprintf(stderr, "Mismatch at file offset 0x%06zx: expected %02x, built %02x\n",
@@ -1151,30 +1151,35 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
         break;
       }
     }
+    return 0;
+  }
+  if(strcmp(hash, DBZ_ROM_SHA256)) {
     fprintf(stderr, "Rebuild rejected, SHA-256 %s\n", hash);
     return 0;
   }
-  printf("Partial rebuild of %zu bytes\n", size);
-  printf("  %zu assembled code, 60 header and vectors, 4 checksum, %zu C tables, graphics and sound, %zu bank fill\n",
-         assembled-64, generated-filled, filled);
-  printf("  %zu reconstructed, %zu copied from Rev 1\n",
-         assembled+generated, size-assembled-generated);
-  printf("Verified byte for byte, SHA-256 %s\n", hash);
+  printf("Verified %sSHA-256 %s\n", original ? "byte for byte, " : "", hash);
   return 1;
 }
 
 int main(int argc, char **argv) {
   if(argc != 4) {
-    fprintf(stderr, "Usage: dbz-rebuild original.sfc sections.bin new-output.sfc\n");
+    fprintf(stderr, "Usage: dbz-rebuild original.sfc|- sections.bin new-output.sfc\n");
     return 1;
   }
-  size_t size;
-  uint8_t *original = dbz_read_rom(argv[1], &size);
-  if(!original) return 1;
+  const size_t size = 1024*1024;
+  uint8_t *original = NULL;
+  if(strcmp(argv[1], "-")) {
+    size_t length;
+    original = dbz_read_rom(argv[1], &length);
+    if(!original || length != size) {
+      free(original);
+      return 1;
+    }
+  }
   FILE *linked = fopen(argv[2], "rb");
   uint8_t *image = malloc(size);
   if(!linked) perror(argv[2]);
-  int ok = linked && image && build(original, image, size, linked);
+  int ok = linked && image && build(image, size, linked) && verify(image, size, original);
   if(linked) fclose(linked);
   if(ok) {
     /* Never truncate the source image, including through a symlink. */

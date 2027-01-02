@@ -20,7 +20,11 @@ function(check_build input parts output expected)
   endif()
 endfunction()
 
-check_build("${ROM}" "${sections}" clean.sfc match)
+# Always exercise the source-only path, including on reference-equipped CI.
+check_build("-" "${sections}" clean.sfc match)
+if(NOT ROM STREQUAL "-")
+  check_build("${ROM}" "${sections}" compared.sfc match)
+endif()
 string(REPEAT "X" 512 prefix)
 file(WRITE "${work}/prefix" "${prefix}")
 execute_process(COMMAND "${CMAKE_COMMAND}" -E cat prefix clean.sfc WORKING_DIRECTORY "${work}"
@@ -41,6 +45,7 @@ file(SIZE "${sections}" linked_size)
 file(WRITE "${work}/bad.cfg" "MEMORY { ROM: start = 0, size = ${linked_size}; }\nSEGMENTS { CODE: load = ROM, type = ro; }\n")
 execute_process(COMMAND "${LD65}" -C bad.cfg -o bad.bin bad.o WORKING_DIRECTORY "${work}"
   COMMAND_ERROR_IS_FATAL ANY)
+check_build("-" bad.bin bad.sfc "Rebuild rejected")
 check_build(clean.sfc bad.bin bad.sfc "Mismatch at file offset 0x000000")
 # Replace the first reserved house index before the builder resolves it.
 # Locate LDA $01bd followed by CMP #0, BEQ, INC $00, CMP #1. Linked

@@ -101,7 +101,7 @@ if(NOT EMSCRIPTEN)
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/follow-up.inputs" "${CMAKE_CURRENT_SOURCE_DIR}/tests/disable.inputs"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/escape.inputs")
 endif()
-option(DBZ_CARTRIDGE "Build a partially reconstructed Rev 1 image with cc65" OFF)
+option(DBZ_CARTRIDGE "Rebuild the Rev 1 image from source with cc65" OFF)
 if(DBZ_CARTRIDGE)
   add_subdirectory(cartridge)
 endif()
