@@ -684,10 +684,25 @@ static Section pack_snake_layout(void) {
   return (Section){0x26754,sizeof data,data};
 }
 
+/* Small square sprites follow both the dragon and the speed-line lists.
+ * Their tiles run backwards from the bottom right, centered at (0,0). */
+static size_t pack_square_sprite(uint8_t *out, unsigned side, unsigned firstTile) {
+  size_t n = 0;
+  out[n++] = 0;
+  for(unsigned i = side*side; i-- > 0;) {
+    out[n++] = 8*(i/side)-4*side;
+    out[n++] = firstTile+i;
+    out[n++] = 0x30;
+    out[n++] = 8*(i%side)-4*side;
+  }
+  out[n++] = 0x80;
+  return n;
+}
+
 /* Each quadrant has its own sprite list. Both color variants point
  * to those same twelve lists. */
 static bool pack_streaks(Section out[3]) {
-  static uint8_t layouts[1000], directory[2][12][8];
+  static uint8_t layouts[1000+18], directory[2][12][8];
   static uint8_t packed[PACKED_CAPACITY(56*32)];
   uint8_t tiles[56][32] = {0};
   for(unsigned i = 0; i < 56; i++) memcpy(tiles[i],streakTiles[i],8);
@@ -714,6 +729,8 @@ static bool pack_streaks(Section out[3]) {
       layouts[n++] = 0x80;
     }
   }
+  if(n != 1000) return false;
+  n += pack_square_sprite(layouts+n,2,0x82);
   out[0] = (Section){0x27beb,n,layouts};
   out[1] = (Section){0x9ea49,pack_graphics(&tiles[0][0],sizeof tiles,packed),packed};
   out[2] = (Section){0x9eca7,sizeof directory,&directory[0][0][0]};
@@ -766,7 +783,7 @@ static bool pack_dragons(Section *out, Section *placements) {
     out[3+i] = (Section){offsets[i],i == 2 ? 2*count : sizeof colors[i],colors[i]};
   }
 
-  static uint8_t maps[0x26754-0x262cf], poses[0x26ea5-0x26c65];
+  static uint8_t maps[0x26754-0x262cf], poses[0x26ee7-0x26c65];
   if(!pack_dragon_maps(maps,sizeof maps,0,EARTH_BEAM)) return false;
   out[6] = (Section){0x262cf,sizeof maps,maps};
   unsigned address[DRAGON_POSES];
@@ -786,6 +803,8 @@ static bool pack_dragons(Section *out, Section *placements) {
     }
     poses[n++] = 0x80;
   }
+  if(n != 0x26ea5-0x26c65) return false;
+  n += pack_square_sprite(poses+n,4,6);
   out[7] = (Section){0x26c65,n,poses};
   /* The two face frames per dragon use bank-local pointers. Horns
    * include a long pointer followed by vertical and horizontal offsets. */

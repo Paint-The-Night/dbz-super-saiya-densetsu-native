@@ -352,3 +352,150 @@ tint:
     rtl
 .assert * = $04cdbf, error, "recovery chamber tint"
 .endscope
+
+; Scene 25. Goku awakens and rejoins the action.
+.segment "CAPSULE_LAUNCH"
+.org $04d709
+.scope WakeGoku
+.a8
+.i16
+phase = $1220
+timer = $1221
+glow = $122c
+lid = $1004
+fade = $0716
+begin:
+    lda $121f
+    bpl :+
+    jsl $0499f0
+    rtl
+:   jsl $049d63
+    bmi @done
+    jsl $049904
+    jsl $049677
+    ldx #4
+    jsl $049c1c
+    lda #7
+    jsl $049ca9
+    lda #11
+    jsl $0497b1
+    lda #6
+    jsl $049874
+    jsl $049add
+    ldy #88
+    sty lid
+    ldy #0
+    sty a:$0033
+    sty a:$0035
+    sty $0d85
+    lda #$17
+    sta $212c
+    lda #1
+    sta glow
+@done:
+    rtl
+tick:
+    jsl $048000
+    jsr $924a
+    jmp (.loword(actions),x)
+actions:
+    .addr settle,waitMessage,open,fly,finish,draw
+settle:
+    jsr .loword(hold)
+    lda timer
+    cmp #32
+    bcc :+
+    ldy #102
+    jsl $0089ac
+    inc phase
+:   inc timer
+    jmp .loword(draw)
+waitMessage:
+    jsr .loword(hold)
+    lda $071b
+    bne :+
+    lda #$13
+    sta $212c
+    inc phase
+    stz timer
+    stz glow
+    lda #17
+    jsl $0485b6
+:   jmp .loword(draw)
+open:
+    jsr .loword(hold)
+    ldy lid
+    cpy #64
+    bcc @pause
+    lda $4f
+    lsr
+    bcs @wait
+    rep #$20
+    dec lid
+    sep #$20
+    ldy lid
+    cpy #64
+    bne :+
+    lda #$80
+    jsl $0485b6
+:   bra draw
+@pause:
+    inc timer
+    lda timer
+    cmp #64
+    bcc @wait
+    lda #$90
+    jsl $04a45e
+    inc phase
+    stz timer
+    lda #$83
+    jsl $0485a1
+    lda #15
+    jsl $0485b6
+@wait:
+    bra draw
+fly:
+    rep #$20
+    .a16
+    lda $0d5c
+    sec
+    sbc #3
+    sta $0d5c
+    sep #$20
+    .a8
+    inc timer
+    lda timer
+    cmp #40
+    bcc :+
+    inc phase
+    lda #$81
+    sta fade
+:   bra draw
+finish:
+    lda fade
+    bne :+
+    jsl $008282
+    lda #$80
+    sta $2140
+    sta $2141
+    jsl $049fc2
+    lda #7
+    jsl $0485a1
+    lda #20
+    jsl $049f9d
+    rtl
+:   bra draw
+draw:
+    jsl $01cbe0
+    jsl $01c987
+    jsl $0098d5
+    jsl RecoveryShip::tint
+    jsl $01822b
+    jsl $039158
+    rtl
+hold:
+    ldy #$8014
+    sty a:$00a8
+    rts
+.assert * = $04d85b, error, "recovery chamber exit length"
+.endscope

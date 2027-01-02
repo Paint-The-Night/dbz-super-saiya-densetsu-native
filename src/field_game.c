@@ -293,7 +293,7 @@ static bool step_transformation(FieldGame *game, bool confirm) {
 static bool timed_chapter(unsigned script) {
   return (script >= 77 && script <= 79) || script == 89 || voyage_narration(script) || script == 140 ||
          script == 68 || script == 87 || script == 88 || script == 105 || script == 118 ||
-         script == 122 || script == 126 || script == 159 || script == 160;
+         script == 122 || script == 126 || script == 159 || script == 160 || script == 164;
 }
 
 /* Only the pods pause for a portrait transfer. The final partial
@@ -331,6 +331,8 @@ static bool layout_page(FieldGame *game) {
     if((talk->cursor.script >= 77 && talk->cursor.script <= 79) || talk->cursor.script == 89 ||
        talk->cursor.script == 140 || voyage_narration(talk->cursor.script)) phase = 2;
     if(radar || talk->cursor.script == 159) phase = 1;
+    /* Each portrait transfer holds the blink clock for one frame. */
+    if(talk->cursor.script == 164) phase = play->printStart == CHAMBER_PAGE ? 1 : 0;
     bool transfer = reunion && talk->cursor.script != 143;
     chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,phase);
   }
@@ -589,6 +591,7 @@ static bool advance_chapter(FieldGame *game) {
       if(script == 176 && !load_enemy_art(&game->battle.art[0], F_VEGETA80)) return false;
     } else if(scene == 17 || scene == 25) {
       game->tick = 0;
+      if(script == 164) game->chapter.playback = (ChapterPlayback){.printStart=CHAMBER_OPENING};
       if(script == 102) {
         if(!load_field_map(&game->terrain, 55) || !load_room_art(&game->background, 55)) return false;
         for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
@@ -3962,6 +3965,17 @@ static bool step_timed_chapter(FieldGame *game, bool confirm) {
   if(talk->cursor.script >= 77 && talk->cursor.script <= 79) return step_retreat(game,confirm);
   if(talk->cursor.script == 89 || voyage_narration(talk->cursor.script) || talk->cursor.script == 140)
     return step_first_voyage(game,confirm);
+  if(talk->cursor.script == 164) {
+    play->motion++;
+    play->pageAge++;
+    if(!talk->visible) return play->pageAge < CHAMBER_RETURN;
+    if(!confirm || play->pageAge <= play->ready) return true;
+    play->previous = talk->page;
+    play->speaker = talk->face;
+    play->printStart = CHAMBER_PAGE;
+    play->pageAge = 0;
+    return false;
+  }
   if(talk->cursor.script == 159) {
     unsigned age = ++play->motion;
     if(!talk->visible) return age < play->fadeStart+75;

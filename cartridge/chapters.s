@@ -1712,6 +1712,35 @@ runScene = Cast::runScene
 
 ; The five parallel tables after this code are packed by story.c.
 .segment "NARRATION"
+.org $04d85b
+.a8
+.i16
+prepareNarration:
+    php
+    sep #$20
+    rep #$10
+    jsl $04990b
+    stz $ba
+    jsr .loword(narrationParty)
+    jsl $0090c1
+    jsl $01b61e
+    jsl $01b67a
+    rep #$20
+    stz $0200
+    stz $124e
+    stz $1250
+    sep #$20
+    inc $0715
+    jsl $008324
+    lda #1
+    sta $2105
+    lda #4
+    sta $212c
+    lda #$2c
+    sta $2109
+    lda #2
+    sta $210c
+.assert * = $04d89d, error, "narration setup length"
 .org $04d89d
 showNarration:
     jsr .loword(narrationIndex)
@@ -1791,3 +1820,65 @@ narrationIndex:
     tax
     rts
 .assert * = $04d937, error, "narration table address changed"
+
+.segment "NARRATION"
+.org $04d9f7
+.a8
+.i16
+narrationParty:
+    ldy #0
+    sty $1640
+    sty $1642
+    sty $1644
+    ldx #14
+    lda #$ff
+:   sta $1610,x
+    dex
+    dex
+    bpl :-
+    lda $1228
+    cmp #12
+    beq @check
+    cmp #18
+    beq @fixed
+    cmp #20
+    beq @fixed
+    rts
+
+    stz $00
+@check:
+    ldy #0
+    lda #10
+@member:
+    pha
+    phy
+    jsl $049dad
+    bpl @absent
+    ply
+    pla
+    xba
+    lda #$80
+    xba
+    inc $00
+@next:
+    cpy #6
+    bcs @count
+    cmp #13
+    bcs @count
+    inc
+    bra @member
+@absent:
+    ply
+    pla
+    bra @next
+@count:
+    lda $00
+    beq :+
+    ldy #$1413
+    sty $1610
+:   rts
+@fixed:
+    ldy #$8009
+    sty $1640
+    rts
+.assert * = $04da58, error, "narration party length"

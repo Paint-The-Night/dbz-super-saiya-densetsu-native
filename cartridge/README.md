@@ -616,9 +616,18 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:CD1B–CD90 | 024D1B–024D90 | 118 | recovery_ship.s, carry Goku through the corridor |
 | $04:CD91–CD9A | 024D91–024D9A | 10 | story.c, recovery route and chamber lid stop |
 | $04:CD9B–CDBE | 024D9B–024DBE | 36 | recovery_ship.s, tint the chamber palette |
+| $04:CDBF–CE8F | 024DBF–024E8F | 209 | namek_wishes.s, load Porunga, landing and Vegeta scenes |
+| $04:CE90–D20D | 024E90–02520D | 894 | namek_wishes.s, scripts 172–176 and wish selection |
+| $04:D20E–D321 | 02520E–025321 | 276 | namek_wishes.s, draw the cast and restore the sky |
+| $04:D322–D39A | 025322–02539A | 121 | namek_wishes.s, selection cursor, rewards and portrait |
+| $04:D39B–D467 | 02539B–025467 | 205 | snake_way.s, load the road and clouds |
+| $04:D468–D545 | 025468–025545 | 222 | snake_way.s, scroll both layers and fly past the narration |
 | $04:D546–D708 | 025546–025708 | 451 | launch.s, prepare and run the capsule launch |
+| $04:D709–D85A | 025709–02585A | 338 | recovery_ship.s, open the chamber and launch Goku |
+| $04:D85B–D89C | 02585B–02589C | 66 | chapters.s, prepare the narration screen |
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
+| $04:D9F7–DA57 | 0259F7–025A57 | 97 | chapters.s, choose the party for narration |
 | $04:DA58–DE9E | 025A58–025E9E | 1,095 | Flight tile layouts |
 | $04:DE9F–E2CE | 025E9F–0262CE | 1,072 | Shenron light column and shared scrolling streaks |
 | $04:E2CF–E753 | 0262CF–026753 | 1,157 | Shenron and Porunga body and scenery maps |
@@ -627,6 +636,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:EA64–EB4A | 026A64–026B4A | 231 | Frieza’s transformation, torso tilemap |
 | $04:EB4B–EC64 | 026B4B–026C64 | 282 | Porunga light column with lightning |
 | $04:EC65–EEA4 | 026C65–026EA4 | 576 | Eight dragon sprite poses including the island flash |
+| $04:EEA5–EEE6 | 026EA5–026EE6 | 66 | story.c, centered 4 × 4 sprite layout |
 | $04:EEE7–EF90 | 026EE7–026F90 | 170 | Namekian ship hull, 42 sprite pieces |
 | $04:EF91–F486 | 026F91–027486 | 1,270 | Five Capsule Corp ship sprite layouts |
 | $04:F487–F4A0 | 027487–0274A0 | 26 | Namekian ship shadow, six mirrored pieces |
@@ -634,6 +644,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:F4C3–F834 | 0274C3–027834 | 882 | Frieza’s hover pod and three Ginyu Force sprite layouts |
 | $04:F835–FBEA | 027835–027BEA | 950 | Frieza’s transformation, sprite layouts |
 | $04:FBEB–FFD2 | 027BEB–027FD2 | 1,000 | Speed lines, three layouts reflected into four quadrants |
+| $04:FFD3–FFE4 | 027FD3–027FE4 | 18 | story.c, centered 2 × 2 sprite layout |
+| $04:FFE5–FFFF | 027FE5–027FFF | 27 | Bank fill |
 | $05:8000–8205 | 028000–028205 | 518 | reactions.s, configure the battle screen, plan both sides and save field state |
 | $05:8206–8335 | 028206–028335 | 304 | reactions.s, update battle sprites and restore scroll registers for each frame |
 | $05:8336–8402 | 028336–028402 | 205 | reactions.s, dispatch the 29 battle phases and initialize the round |

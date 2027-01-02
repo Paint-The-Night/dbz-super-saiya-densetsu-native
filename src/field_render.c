@@ -1353,6 +1353,55 @@ static void recovery_chamber(const FieldGame *game, FieldScreen screen, unsigned
   paint_field_sprites(screen+1,FIELD_HEIGHT-1,&game->sprites,&frame);
 }
 
+static bool paint_chamber_dialogue(const FieldGame *game, FieldScreen screen) {
+  const ChapterPlayback *play = &game->chapter.playback;
+  unsigned age = play->pageAge;
+  ConversationView view = game->talk;
+  memset(screen[0],0,sizeof screen[0]);
+  /* The lid reaches its stop one display update after the script starts. */
+  unsigned lid = recoveryStops[4];
+  recovery_chamber(game,screen,play->motion ? lid : lid-1);
+  if(!play->motion) return true;
+  if(!view.visible && age >= CHAMBER_CLOSE) {
+    if(age > CHAMBER_FADE) {
+      unsigned elapsed = age-CHAMBER_FADE;
+      dim_screen(screen,elapsed >= 15 ? 0 : 15-elapsed);
+    }
+    return true;
+  }
+  bool second = play->printStart == CHAMBER_PAGE;
+  if(second && (!age || (view.visible && age < play->printStart))) {
+    view.page = play->previous;
+    if(age < 3) view.face = play->speaker;
+    /* Keep the previous page and its prompt frozen during portrait DMA. */
+    unsigned clock = play->motion-age-1-!view.visible;
+    view.page.tiles[view.page.promptRow][view.page.promptColumn] =
+      0x2929+((clock/CHAPTER_BLINK_PERIOD)&1);
+  } else {
+    view.page = (TextPage){0};
+    if(!draw_menu_layout(&view.page,0,0)) return false;
+    if(!view.visible) {
+      view.face = play->speaker;
+      view.page.portrait = true;
+    } else if(age >= play->printStart) {
+      view.message.source.data += play->offset;
+      view.message.source.size -= play->offset;
+      if(!print_text_speed(&view.page,view.message,view.inserts,age-play->printStart,
+                           play->fast,game->messageSpeed)) return false;
+      if(age >= play->ready)
+        view.page.tiles[view.page.promptRow][view.page.promptColumn] =
+          0x2929+(((play->motion-second)/CHAPTER_BLINK_PERIOD)&1);
+    }
+  }
+  /* The ship applies one step toward magenta to the portrait palette
+   * on each upload, including the two frames before the face changes. */
+  if(second && (age || !view.visible))
+    for(unsigned i = 0; i < 16; i++)
+      view.face.palette.colors[i] = scene_color(view.face.palette.colors[i],0x7c1f,1);
+  paint_page(game,screen,&view);
+  return true;
+}
+
 static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   unsigned script = game->talk.cursor.script;
   memset(screen, 0, sizeof(FieldScreen));
@@ -1412,9 +1461,9 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
       else dim_screen(screen,age ? age-1 : 0);
       return true;
     }
-    if(script == 164) recovery_chamber(game,screen,recoveryStops[4]);
+    if(script == 164) return paint_chamber_dialogue(game,screen);
     else if(script == 102) {
-      unsigned lift = script == 102 && !game->talk.more ? 24 : 0;
+      unsigned lift = !game->talk.more ? 24 : 0;
       for(unsigned y = 0; y < 104; y++)
         for(unsigned x = 0; x < 64; x++) {
           char ink = chamberPixels[y][x];

@@ -3404,9 +3404,16 @@ $04:CD91. After the fade and 37-tick room transfer, the lid descends
 24 pixels at one pixel every two ticks.
 
 The recovery_corridor_equivalence test synchronizes at the corridor
-entrance and compares every pixel of all 319 frames from 1644 through
-1962. The exterior and subsequent dialogue still use simplified
-presentation and fall outside this comparison. The Rev 1
+entrance. It compares every pixel through the last black frame before
+the exterior returns. The two runs cover frames 1644–2275 and
+1644–2201, with different waits before each confirmation. The first
+319 frames cover the walk and lid movement. Script 164 then opens the
+window, transfers the portrait and prints the text. Advancing a page
+tints the portrait two frames before the new face appears. The final
+confirmation clears the text, closes the window and fades the room.
+
+The exterior scenes still use simplified presentation and fall outside
+this comparison. The Rev 1
 trace used reduced enemy HP, boosted ally power in the second fight
 and a forced approach to the ship to isolate the story sequence.
 

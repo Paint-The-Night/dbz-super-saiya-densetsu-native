@@ -837,6 +837,11 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     }
     bool advance = scene != 26 ? frame >= firstPress && (frame-firstPress)%110 == 0 :
                    frame == firstPress || (frame >= 1660 && (frame-1660)%110 == 0);
+    if(scene == 17 && firstPress != 1300) {
+      /* Keep the boarding sequence fixed, then change the reading pace. */
+      if(frame < 1963) advance = frame >= 1300 && (frame-1300)%110 == 0;
+      else advance = frame == firstPress || frame == firstPress+83;
+    }
     if(scene == 9) {
       /* Advance the preceding narration at the same rate on both runs. */
       if(frame < 1800) advance = frame >= 1300 && (frame-1300)%110 == 0;
@@ -1843,7 +1848,8 @@ int main(int argc, char **argv) {
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--carry")) {
-    compare_pose_scene(rom,size,17,1300,1644,1962);
+    compare_pose_scene(rom,size,17,2023,1644,2201);
+    compare_pose_scene(rom,size,17,1300,1644,2275);
     free(rom);
     return 0;
   }

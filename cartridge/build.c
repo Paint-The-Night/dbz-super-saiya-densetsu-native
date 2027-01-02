@@ -214,7 +214,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   memset(fill,0xff,sizeof fill);
   static const struct { size_t start, end; } padding[] = {
     {0x07ce7,0x07fc0}, {0x0feb1,0x10000}, {0x17464,0x18000}, {0x1fe2a,0x20000},
-    {0x37d5f,0x38000}, {0x3ed63,0x40000}, {0x40d18,0x40d4c}, {0x43f1f,0x43f20}, {0x45923,0x45c00},
+    {0x27fe5,0x28000}, {0x37d5f,0x38000}, {0x3ed63,0x40000}, {0x40d18,0x40d4c}, {0x43f1f,0x43f20}, {0x45923,0x45c00},
     {0x45d00,0x45d44}, {0x46c01,0x46d00}, {0x4cc5a,0x4d200}, {0x4efa7,0x4efb0},
     {0x551f1,0x55200}, {0x563d7,0x56400},
     {0x56ce9,0x570a0}, {0x57603,0x57610}, {0x5788b,0x58000}, {0x6709a,0x67233}, {0x67b00,0x68000},
@@ -731,9 +731,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x248f8, 0x26, NULL},
     {0x2491e, 0x27, NULL},
     {0x24945, 0x44c, NULL},
-    {0x24d9b, 0x24, NULL},
-    {0x25546, 0x1c3, NULL},
-    {0x2589d, 0x9a, NULL},
+    {0x24d9b, 0x7ab, NULL},
+    {0x25546, 0x315, NULL},
+    {0x2585b, 0xdc, NULL},
+    {0x259f7, 0x61, NULL},
     {0x28000, 0x4e5, NULL},
     {0x284e5, 0x2a, NULL},
     {0x2850f, 0x51, NULL},
@@ -998,9 +999,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
       fprintf(stderr, "Overlapping or out-of-range section at 0x%06zx\n", start);
       return 0;
     }
-    /* Reject gaps through $04:CDBE even if the input could hide them. */
-    if(start > cursor && cursor < 0x24dbf) {
-      fprintf(stderr,"Missing source before $04:CDBF at file offset 0x%06zx\n",cursor);
+    /* Reject gaps through $04:FFFF even if the input could hide them. */
+    if(start > cursor && cursor < 0x28000) {
+      fprintf(stderr,"Missing source before $05:8000 at file offset 0x%06zx\n",cursor);
       return 0;
     }
     memcpy(image+cursor, original+cursor, start-cursor);
