@@ -840,6 +840,12 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     }
     bool advance = scene != 26 ? frame >= firstPress && (frame-firstPress)%110 == 0 :
                    frame == firstPress || (frame >= 1660 && (frame-1660)%110 == 0);
+    if(scene == 3 && firstPress != 1300) {
+      /* Keep the preceding narration fixed. Read the first line at
+       * normal speed and switch poses during a portrait transfer. */
+      if(frame < 1520) advance = frame == 1300 || frame == 1410;
+      else advance = frame >= firstPress && (frame-firstPress)%110 == 0;
+    }
     if(scene == 25 && firstPress != 1300) {
       advance = frame == 1410 || frame == firstPress || frame == firstPress+97 || frame == firstPress+194;
     }
@@ -868,9 +874,6 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       CHECK(load_field_map(&game.terrain,0) && load_earth_art(&game.background));
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
       CHECK(game.talk.cursor.script == 74 && game.talk.visible);
-      for(unsigned page = 0; game.talk.visible && page < 12; page++)
-        CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
-      CHECK(!game.talk.visible && game.talk.cursor.script == 74);
     } else if(frame == start && scene == 4) {
       game.event.active = game.chapter.active = game.chapter.narrating = true;
       game.chapter.index = 3;
@@ -1878,7 +1881,8 @@ int main(int argc, char **argv) {
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--wilderness")) {
-    compare_pose_scene(rom,size,3,1300,1971,2118);
+    compare_pose_scene(rom,size,3,1300,1408,2312);
+    compare_pose_scene(rom,size,3,1633,1408,2315);
     free(rom);
     return 0;
   }

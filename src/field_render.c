@@ -1464,15 +1464,15 @@ static bool paint_ship_dialogue(const FieldGame *game, FieldScreen screen, World
   return true;
 }
 
-static void piccolo_departure(ActorFrame *frame, unsigned age) {
+static void piccolo_departure(ActorFrame *frame, unsigned age, unsigned motion) {
   /* Gohan shifts his stance every sixteen frames. Piccolo's cape
    * changes pose at twice that rate while he hovers and flies east. */
-  bool alternate = !((age/16)&1);
+  bool alternate = (motion/16)&1;
   if(!age) {
     draw_pose(frame,actor_shape(PLAYER_2_08),120,124,0,false,240,true);
   } else if(age < 104) {
-    bool rise = age < 26, fly = age >= 59, pulse = age&1;
-    bool bob = (age/8)&1;
+    bool rise = age < 26, fly = age >= 59, pulse = motion&1;
+    bool bob = (motion/8)&1;
     int x = 120+(fly ? 4*(int)(age-58) : 0);
     int y = rise ? 124-(int)age : 100+bob;
     unsigned pose = rise ? PLAYER_2_16 : fly ? (bob ? PLAYER_2_24 : PLAYER_2_23)
@@ -1484,6 +1484,61 @@ static void piccolo_departure(ActorFrame *frame, unsigned age) {
       draw_pose(frame,actor_shape(PLAYER_0_00),x,136,0,false,240,true);
   }
   draw_pose(frame,actor_shape(alternate ? WALKER_50_1 : WALKER_50_0),136,128,0,true,240,false);
+}
+
+static bool paint_clearing(const FieldGame *game, FieldScreen screen) {
+  const ChapterPlayback *play = &game->chapter.playback;
+  unsigned age = play->pageAge, first = play->printStart;
+  bool leaving = !game->talk.visible;
+  bool piccolo = game->talk.cursor.script == 74;
+  bool opening = first == CLEARING_OPENING;
+  if(!piccolo && leaving && age >= CLEARING_FADE+28) return true;
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    terrain_scanline(&game->terrain.map,&game->background,(WorldPoint){768,1280+y},
+                     FIELD_WIDTH,&screen[y][0][0]);
+  ActorFrame frame = {0};
+  if(piccolo && leaving && age >= CLEARING_CLOSE) {
+    piccolo_departure(&frame,age-CLEARING_CLOSE,play->motion);
+  } else {
+    if(piccolo) draw_pose(&frame,actor_shape(PLAYER_2_08),120,124,0,false,240,true);
+    draw_pose(&frame,actor_shape((play->motion/16)&1 ? WALKER_50_1 : WALKER_50_0),
+              136,128,0,true,240,false);
+  }
+  paint_field_sprites(screen+1,FIELD_HEIGHT-1,&game->sprites,&frame);
+  if((!opening || age >= CLEARING_WINDOW) && (!leaving || age < CLEARING_CLOSE)) {
+    ConversationView view = game->talk;
+    TextPage *page = &view.page;
+    bool previous = leaving || first == CLEARING_PAGE || first == CLEARING_MESSAGE;
+    bool arrow = false;
+    if(previous && (leaving || age+2 < first)) view.face = play->speaker;
+    /* A blink update can clear the old line before the next portrait. */
+    bool pending = first == CLEARING_PAGE && age+1 < first && play->motion%CHAPTER_BLINK_PERIOD >= age;
+    if(previous && (!age || pending)) {
+      *page = play->previous;
+      arrow = true;
+    } else {
+      *page = (TextPage){0};
+      if(!draw_menu_layout(page,0,0)) return false;
+      page->portrait = previous || age+1 >= first;
+      if(leaving && age+1 == CLEARING_CLOSE) {
+        page->portrait = false;
+        for(unsigned row = 20; row < 24; row++)
+          memset(&page->tiles[row][4],0,4*sizeof page->tiles[row][0]);
+      }
+      if(!leaving && age >= first) {
+        view.message.source.data += play->offset;
+        view.message.source.size -= play->offset;
+        if(!print_text_speed(page,view.message,view.inserts,age-first+1,play->fast,game->messageSpeed)) return false;
+        arrow = age >= play->ready;
+      }
+    }
+    if(arrow && page->promptColumn < TEXT_COLUMNS)
+      page->tiles[page->promptRow][page->promptColumn] = 0x2929+((play->motion/8)&1);
+    paint_page(game,screen,&view);
+  }
+  if(opening) dim_screen(screen,age);
+  if(!piccolo && leaving && age >= CLEARING_FADE) dim_screen(screen,14-(age-CLEARING_FADE)/2);
+  return true;
 }
 
 static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
@@ -1659,30 +1714,23 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     return true;
   } else if(script == 87) {
     return paint_pods(game,screen) && paint_chapter_dialogue(game,screen);
+  } else if(script == 74 || script == 75) {
+    return paint_clearing(game,screen);
   } else if(!game->chapter.narrating) {
-    bool clearing = script >= 74;
-    WorldPoint camera = clearing ? (WorldPoint){768,1280} : (WorldPoint){512,576};
+    WorldPoint camera = {512,576};
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
                        FIELD_WIDTH, &screen[y][0][0]);
-    if(script == 74 && !game->talk.visible) {
-      piccolo_departure(&frame,game->chapter.playback.pageAge);
-      memset(screen[0],0,sizeof screen[0]);
-      paint_field_sprites(screen+1,FIELD_HEIGHT-1,&game->sprites,&frame);
-      return true;
-    }
-    if(script == 71 || script == 74)
-      draw_pose(&frame, actor_shape(PLAYER_2_08), clearing ? 120 : 96, 124, 0, false, FIELD_HEIGHT, true);
+    if(script == 71)
+      draw_pose(&frame,actor_shape(PLAYER_2_08),96,124,0,false,FIELD_HEIGHT,true);
     if(script == 72)
-      draw_pose(&frame, actor_shape(PLAYER_2_23), 144, 100, 0, false, FIELD_HEIGHT, true);
+      draw_pose(&frame,actor_shape(PLAYER_2_23),144,100,0,false,FIELD_HEIGHT,true);
     if(script != 73)
-      draw_pose(&frame, actor_shape(script == 74 || script == 72 ? WALKER_50_0 : WALKER_50_1),
-                script == 72 ? 192 : 136, script == 72 ? 108 : 128, 0, true, FIELD_HEIGHT, false);
-    if(!clearing) {
-      draw_pose(&frame, actor_shape(WALKER_20_2), 160, 132, 0, true, FIELD_HEIGHT, script == 73);
-      draw_pose(&frame, actor_shape(WALKER_14_0), 144, 124, 0, true, FIELD_HEIGHT, false);
-      draw_pose(&frame, actor_shape(WALKER_13_0), 128, script == 71 ? 104 : 117, 0, true, FIELD_HEIGHT, false);
-    }
+      draw_pose(&frame,actor_shape(script == 72 ? WALKER_50_0 : WALKER_50_1),
+                script == 72 ? 192 : 136,script == 72 ? 108 : 128,0,true,FIELD_HEIGHT,false);
+    draw_pose(&frame,actor_shape(WALKER_20_2),160,132,0,true,FIELD_HEIGHT,script == 73);
+    draw_pose(&frame,actor_shape(WALKER_14_0),144,124,0,true,FIELD_HEIGHT,false);
+    draw_pose(&frame,actor_shape(WALKER_13_0),128,script == 71 ? 104 : 117,0,true,FIELD_HEIGHT,false);
   }
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
   paint_page(game,screen,&game->talk);

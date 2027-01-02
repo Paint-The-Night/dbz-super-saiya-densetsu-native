@@ -2509,12 +2509,19 @@ through 7, 9 and 10. Most scenes display the original Japanese text
 and portraits with static poses sampled at dialogue stops. Some scene
 transitions are still missing.
 
-Scene 3 includes Piccolo's departure between scripts 74 and 75.
-He rises above the clearing, hovers, then flies east at four pixels
-per frame. His shadow follows him and the aura flashes on alternate
-frames. Gohan stays behind and changes pose every sixteen frames.
-`wilderness_scene_equivalence` compares the 148 frames between dialogue
-windows against Rev 1. The surrounding dialogue still uses static poses.
+Scene 3 runs from the fade into the wilderness clearing to the blackout
+before narration 115. Gohan shifts his stance every sixteen updates.
+The portrait transfer pauses that clock for one frame. The same clock
+controls the dialogue prompt, Piccolo's cape and his flashing aura.
+Between scripts 74 and 75, Piccolo rises above the clearing, hovers,
+then flies east at four pixels per frame. His shadow follows him.
+
+`wilderness_scene_equivalence` compares every pixel with Rev 1 in two
+runs. The first accelerates the opening line and takes 905 frames.
+The second lets the line print at normal speed and moves the remaining
+confirmations three frames later. Its 908 frames include a stance
+change coinciding with a portrait transfer. Both runs include the
+148 frames between the two dialogue windows.
 
 Scene 4 plays between narration 115 and the return to Gohan in the
 training cave. Tien and Yamcha rise together, Chiaotzu and Krillin

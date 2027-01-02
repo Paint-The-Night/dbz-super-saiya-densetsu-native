@@ -3537,11 +3537,12 @@ static void test_raditz_routes(void) {
     CHECK(fight->phase == VICTORY && step_field_game(&game, confirm));
     static const unsigned scripts[] = {112,71,72,73,113,87,114,74,75,115,0,0,0,0,116};
     unsigned seen = 0, departure = 0, lookout = 0;
-    for(unsigned i = 0; i < 800+PICCOLO_DEPARTURE && game.event.active; i++) {
+    for(unsigned i = 0; i < 1700 && game.event.active; i++) {
       bool reading = game.talk.visible;
       bool departing = !reading && game.talk.cursor.script == 87;
       CHECK(step_field_game(&game, reading || departing ? confirm : wait) && render_field_game(&game, screen));
-      if(game.chapter.active && game.talk.cursor.script == 74 && !game.talk.visible) departure++;
+      if(game.chapter.active && game.talk.cursor.script == 74 && !game.talk.visible &&
+         game.chapter.playback.pageAge >= CLEARING_CLOSE) departure++;
       if(game.chapter.active && game.chapter.index == 3 && !game.chapter.narrating) lookout++;
       if(!reading && game.talk.visible) {
         CHECK(seen < sizeof scripts / sizeof *scripts && game.talk.cursor.script == scripts[seen]);

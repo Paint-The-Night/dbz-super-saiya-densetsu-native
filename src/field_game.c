@@ -307,11 +307,12 @@ static void chapter_prompt(ChapterPlayback *play, unsigned duration, bool portra
 
 static bool layout_page(FieldGame *game) {
   ConversationView *talk = &game->talk;
+  bool clearing = game->chapter.active && (talk->cursor.script == 74 || talk->cursor.script == 75);
   bool warning = invasion_warning(game) || landing_dialogue(game);
   bool radar = namek_arrival(game) && talk->cursor.script == 94;
   bool reunion = goku_reunion(game);
   bool transform = game->event.intro.active && talk->cursor.script == 154;
-  if(radar || transform || reunion || warning || (game->chapter.active && timed_chapter(talk->cursor.script))) {
+  if(clearing || radar || transform || reunion || warning || (game->chapter.active && timed_chapter(talk->cursor.script))) {
     ChapterPlayback *play = &game->chapter.playback;
     play->fast = UINT32_MAX;
     play->offset = talk->offset;
@@ -334,7 +335,8 @@ static bool layout_page(FieldGame *game) {
     bool ship = talk->cursor.script == 102 ||
                 (talk->cursor.script >= 163 && talk->cursor.script <= 165);
     if(ship || talk->cursor.script == 102 || talk->cursor.script == 135) phase = 0;
-    bool transfer = ship || (reunion && talk->cursor.script != 143);
+    if(clearing) phase = 0;
+    bool transfer = clearing || ship || (reunion && talk->cursor.script != 143);
     chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,phase);
   }
   TextStatus status = layout_text(&talk->page, talk->message, &talk->offset, talk->inserts);
@@ -589,7 +591,11 @@ static bool advance_chapter(FieldGame *game) {
       memcpy(game->background.colors[4],outdoor_colors[0][2],sizeof game->background.colors[4]);
       memcpy(game->background.colors[4]+12,arrivalSoil,sizeof arrivalSoil);
     }
-    if(script == 74) game->chapter.playback = (ChapterPlayback){0};
+    if(script == 74 || script == 75)
+      game->chapter.playback = (ChapterPlayback){
+        .motion=script == 74 ? 1 : game->chapter.playback.motion,
+        .printStart=script == 74 ? CLEARING_OPENING : CLEARING_OPENING-CLEARING_WINDOW
+      };
     if(scene == 2) game->chapter.playback = (ChapterPlayback){.printStart=POD_OPENING};
     if(scene == 20) game->chapter.playback = (ChapterPlayback){.printStart=SNAKE_OPENING,.flightX=320};
     if(scene == 18) {
@@ -3975,6 +3981,42 @@ static bool step_first_voyage(FieldGame *game, bool confirm) {
   return false;
 }
 
+/* The portrait upload stalls the field animation and the prompt clock
+ * together. Pages in one message change speaker sooner than a new box. */
+static bool step_clearing(FieldGame *game, bool confirm) {
+  ChapterPlayback *play = &game->chapter.playback;
+  ConversationView *talk = &game->talk;
+  play->pageAge++;
+  if(!talk->visible || play->pageAge+2 != play->printStart) play->motion++;
+  advance_wait(&game->battle.rng);
+  if(!talk->visible) {
+    unsigned end = talk->cursor.script == 74 ? CLEARING_CLOSE+PICCOLO_DEPARTURE : CLEARING_EXIT;
+    return play->pageAge < end || advance_chapter(game);
+  }
+  if(!confirm || play->pageAge < play->printStart) return true;
+  if(play->pageAge <= play->ready) {
+    if(play->fast == UINT32_MAX) {
+      /* Tick zero selects the portrait. Confirm changes the rate on
+       * the tick after the glyph currently being printed. */
+      play->fast = play->pageAge-play->printStart+2;
+      TextMessage message = talk->message;
+      message.source.data += play->offset;
+      message.source.size -= play->offset;
+      TextPage page = {0};
+      unsigned duration = print_text_speed(&page,message,talk->inserts,UINT32_MAX,play->fast,game->messageSpeed);
+      if(!duration) return false;
+      chapter_prompt(play,duration,false,0);
+    }
+    return true;
+  }
+  play->previous = talk->page;
+  play->speaker = talk->face;
+  play->pageAge = 0;
+  play->printStart = talk->more ? CLEARING_PAGE : CLEARING_MESSAGE;
+  game->soundCue = CUE_CONFIRM;
+  return show_page(game);
+}
+
 /* A portrait transfer pauses the pods for one frame. Snake Way uses
  * a narration window and never pauses the two backgrounds. */
 static bool step_timed_chapter(FieldGame *game, bool confirm) {
@@ -4462,11 +4504,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     }
     return true;
   }
-  if(game->chapter.active && game->talk.cursor.script == 74 && !game->talk.visible) {
-    if(++game->chapter.playback.pageAge >= PICCOLO_DEPARTURE) return advance_chapter(game);
-    advance_wait(&game->battle.rng);
-    return true;
-  }
+  if(game->chapter.active && (game->talk.cursor.script == 74 || game->talk.cursor.script == 75))
+    return step_clearing(game,controls.interact);
   if(game->chapter.active && !game->chapter.narrating && !game->talk.cursor.script &&
      game->chapter.line && game->chapter.line <= 4 && game->chapter.index == 3) {
     /* Reading and flight run concurrently. Clearing a line leaves the
