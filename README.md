@@ -459,6 +459,10 @@ Follow the lower passage west to (352, 1536) and walk north to face
 the impostor. Collect the other six Dragon Balls and leave by the
 north exit at (384, 16).
 
+The [dragon summoning scenes](docs/portable.md#the-wish-scenes) on Earth
+and Namek include rapid flashes. Press Z during the opening call to
+speed up the text, then press again to summon the dragon.
+
 During Nail’s duel with Frieza, reaching round six unlocks a third
 wish. Use Up or Down to choose the Porunga card (top) or the Tail
 card (bottom) and press Z. Losing the duel still advances the story.
@@ -956,8 +960,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**945,740 bytes come from source**, including 44,281 bytes of bank fill.
-The build copies 102,836 bytes from
+**948,144 bytes come from source**, including 44,281 bytes of bank fill.
+The build copies 100,432 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

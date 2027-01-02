@@ -2701,12 +2701,23 @@ from tile strips, separate scenery and body maps, and eight sprite
 poses. Shenron sways and the island flashes every other frame.
 Porunga moves his jaw while the light below him changes color.
 
-The `dragon_scene_equivalence` test enters scenes 8 and 18 in Rev 1.
-It opens the second page in the C player, synchronizes the animation
-clock once, then compares every RGB pixel of the 256 × 240 display
-for 64 consecutive frames per scene, including the blinking prompt.
-This checks the idle cycle. The initial summoning effects, text reveal
-timing and transitions between pages remain outside this comparison.
+The opening call uses the battle sky on Earth and the village sky on
+Namek. On confirmation the sky fades, leaving the ground visible.
+The light column rises over a repeating 256-pixel background. Each
+frame it closes one sixteenth of the remaining distance, retaining
+fractional pixels. The streaks stop for four rapid flashes. Porunga’s
+horns rise into place before the dragon fades in. The cartridge sets
+the sprite blue channel immediately and raises red and green one step
+per frame. Background colors use a separate fade.
+
+The `dragon_scene_equivalence` test requests scenes 8 and 18 in Rev 1.
+It synchronizes the C animation clock at the first fade frame, then
+compares every RGB pixel of the 256 × 240 display through the opening
+call, summoning, first reply and idle cycle. With normal dialogue it
+checks 719 frames on Earth and 725 on Namek. Pressing A during the call
+shortens these runs to 659 and 685 frames. The test covers 2,788 frames
+in total. Later wishes and the return to the field are outside these
+pixel comparisons.
 
 ### Goku’s return to Earth
 
@@ -3168,9 +3179,9 @@ encounters suppressed. It sets the counter at defeat to cover round
 five and both round-six choices. The Rev 1 comparison used forced
 approach positions, reduced enemy HP and a forced six-round counter
 to check the inventory after each menu choice. The alternate path
-with flag 25 has not been replayed end to end. Scene 18 uses indexed
-art from the dragon’s dialogue pose. The summoning effects, cast
-positions and battle scenery are still simplified.
+with flag 25 has not been replayed end to end. Scene 18 uses the
+[animated Porunga sequence](#the-wish-scenes). Cast positions and
+battle scenery later in the route are still simplified.
 
 ### Frieza’s first form and Piccolo’s return
 

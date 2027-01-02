@@ -986,11 +986,27 @@ static bool paint_wish(const FieldGame *game, FieldScreen screen, Dragon dragon)
       color_pixel(screen[y][x],text_colors[7][3]);
   ConversationView view = game->talk;
   TextPage *page = &view.page;
-  if(view.visible && view.prompt != THIRD_WISH &&
+  const ChapterPlayback *play = &game->chapter.playback;
+  unsigned age = play->pageAge;
+  if(play->wish == WISH_CLEAR && age < play->ready) age--;
+  bool opening = play->wish == WISH_CALL || play->wish == WISH_CLEAR;
+  unsigned motion = opening ? 0 : play->wish == WISH_IDLE ? SUMMON_FRAMES : age;
+  bool waiting = age < play->ready || age-play->ready < game->tick%CHAPTER_BLINK_PERIOD;
+  if(play->wish == WISH_SUMMON || (opening && waiting)) {
+    *page = (TextPage){0};
+    if(!draw_window(page,16,2,13,26,false)) return false;
+    if(age >= play->printStart) {
+      view.message.source.data += play->offset;
+      view.message.source.size -= play->offset;
+      if(!print_batched_text(page,view.message,view.inserts,age-play->printStart,play->fast,
+                           game->messageSpeed)) return false;
+    }
+  } else if(view.visible && view.prompt != THIRD_WISH &&
      page->promptRow < TEXT_ROWS && page->promptColumn < TEXT_COLUMNS)
     page->tiles[page->promptRow][page->promptColumn] = 0x2929+((game->tick/CHAPTER_BLINK_PERIOD)&1);
   paint_page(game,screen,&view);
-  if(!draw_dragon(screen,&game->font,dragon,game->tick)) return false;
+  if(!draw_dragon(screen,&game->font,dragon,game->tick,motion)) return false;
+  if(opening) dim_screen(screen,age);
   if(game->talk.prompt == THIRD_WISH) {
     unsigned middle = 116 + 32*game->talk.selection;
     for(unsigned row = 0; row < 4; row++)
@@ -1753,7 +1769,7 @@ static bool render_shop(const FieldGame *game, FieldScreen screen) {
   } else if(!view.merchant.ready) {
     *page = (TextPage){0};
     if(!draw_menu_layout(page,0,0)) return false;
-    if(age >= first && !print_shop_text(page,view.message,view.inserts,age-first,
+    if(age >= first && !print_batched_text(page,view.message,view.inserts,age-first,
                                          view.merchant.fast,game->messageSpeed)) return false;
     if(!view.merchant.opening && script != 76 && script != 366) page->portrait = true;
   }

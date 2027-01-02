@@ -395,8 +395,10 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $04:DA58–DE9E | 025A58–025E9E | 1,095 | Flight tile layouts |
+| $04:DE9F–E2CE | 025E9F–0262CE | 1,072 | Shenron light column and shared scrolling streaks |
 | $04:E2CF–E753 | 0262CF–026753 | 1,157 | Shenron and Porunga body and scenery maps |
 | $04:E754–E83E | 026754–02683E | 235 | Snake Way road and cloud layouts |
+| $04:EB4B–EC64 | 026B4B–026C64 | 282 | Porunga light column with lightning |
 | $04:EC65–EEA4 | 026C65–026EA4 | 576 | Eight dragon sprite poses including the island flash |
 | $04:FBEB–FFD2 | 027BEB–027FD2 | 1,000 | Speed lines, three layouts reflected into four quadrants |
 | $05:8000–8205 | 028000–028205 | 518 | reactions.s, configure the battle screen, plan both sides and save field state |
@@ -630,6 +632,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $08:DE84–DEC3 | 045E84–045EC3 | 64 | Namek sky colors |
 | $08:DF84–DFC3 | 045F84–045FC3 | 64 | Sky palettes |
 | $08:E004–E083 | 046004–046083 | 128 | King Kai’s battle palette and empty rows |
+| $08:E684–E6A3 | 046684–0466A3 | 32 | Dragon summoning palette |
 | $08:E784–E7E3 | 046784–0467E3 | 96 | Shenron and island colors |
 | $08:E884–E8E3 | 046884–0468E3 | 96 | Porunga and Namek colors |
 | $08:E9C4–EA03 | 0469C4–046A03 | 64 | Zarbon and Dodoria colors |
@@ -637,6 +640,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $08:EE00–EE0F | 046E00–046E0F | 16 | Bright and dim explosion colors |
 | $08:FA00–FF13 | 047A00–047F13 | 1,300 | Room atlas |
 | $08:FF40–FF53 | 047F40–047F53 | 20 | Last room atlas row |
+| $09:8000–83F9 | 048000–0483F9 | 1,018 | 78 compressed summoning tiles |
 | $09:83FA–AA79 | 0483FA–04AA79 | 9,856 | 439 compressed scenery tiles |
 | Multiple ranges in $09 | portrait_addresses.inc | 2,496 | 78 shared actor palettes |
 | $09:AA7A–B7B5 | 04AA7A–04B7B5 | 3,388 | 160 Shenron and island tiles |

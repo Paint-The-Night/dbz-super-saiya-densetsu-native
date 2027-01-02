@@ -1,4 +1,5 @@
 #include "field_game.h"
+#include "engine/dragon.h"
 #include "engine/ending.h"
 #include "story_assets.h"
 #include "engine/growth.h"
@@ -411,6 +412,20 @@ static bool return_to_namek(FieldGame *game) {
   return true;
 }
 
+static bool time_wish_page(FieldGame *game) {
+  ChapterPlayback *play = &game->chapter.playback;
+  ConversationView *talk = &game->talk;
+  TextMessage message = talk->message;
+  if(play->offset >= message.source.size) return false;
+  message.source.data += play->offset;
+  message.source.size -= play->offset;
+  TextPage page = {0};
+  play->duration = print_batched_text(&page,message,talk->inserts,UINT32_MAX,play->fast,
+                                      game->messageSpeed);
+  play->ready = play->printStart+play->duration+(play->wish == WISH_CALL);
+  return play->duration != 0;
+}
+
 /* Narration leads into a scene, then the next narration. The fourth
  * scene uses battle text directly instead of field dialogue scripts. */
 static bool advance_chapter(FieldGame *game) {
@@ -513,7 +528,13 @@ static bool advance_chapter(FieldGame *game) {
       if(!load_field_sprites(&game->sprites, game->look)) return false;
     }
     *talk = (ConversationView){.cursor.script=script};
-    return show_page(game);
+    if(!show_page(game)) return false;
+    if(script == 86 || script == 172) {
+      ChapterPlayback *play = &game->chapter.playback;
+      *play = (ChapterPlayback){.wish=WISH_CALL,.printStart=9,.fast=UINT32_MAX};
+      return time_wish_page(game);
+    }
+    return true;
   }
   if(scene == 18) {
     Arrival start;
@@ -3358,7 +3379,7 @@ static bool step_merchant(FieldGame *game, FieldControls controls) {
     if(age < first) return true;
     TextPage page = {0};
     unsigned tick = age-first;
-    unsigned duration = print_shop_text(&page,talk->message,talk->inserts,tick,
+    unsigned duration = print_batched_text(&page,talk->message,talk->inserts,tick,
                                           talk->merchant.fast,game->messageSpeed);
     if(!duration) return false;
     unsigned delay = talk->prompt == READING ? 0 : talk->cursor.script == SOLD_CARD ? 16 : 8;
@@ -3560,6 +3581,38 @@ static void move_on_snake_way(ChapterPlayback *play, bool leaving) {
     unsigned phase = (tick-11)%64;
     if(phase%8 == 0) play->flightX += phase < 32 ? 1 : -1;
   }
+}
+
+/* The call and reply are consecutive messages in the same dialogue
+ * script. Hold that script during the sky fade and the dragon's ascent. */
+static bool step_summoning(FieldGame *game, bool confirm) {
+  ChapterPlayback *play = &game->chapter.playback;
+  ConversationView *talk = &game->talk;
+  if(play->wish == WISH_CLEAR) {
+    play->wish = WISH_SUMMON;
+    play->pageAge = 0;
+    play->offset = talk->more ? talk->offset : 0;
+    play->printStart = SUMMON_FRAMES+9;
+    play->fast = UINT32_MAX;
+    return show_page(game) && time_wish_page(game);
+  }
+  play->pageAge++;
+  if(confirm && play->pageAge >= play->printStart && play->pageAge < play->ready &&
+     play->fast == UINT32_MAX) {
+    play->fast = play->pageAge+1-play->printStart;
+    return time_wish_page(game);
+  }
+  if(play->wish == WISH_CALL) {
+    /* Input can dismiss the last accelerated batch before its display upload. */
+    unsigned lead = play->fast == UINT32_MAX ? 0 : 2;
+    if(confirm && play->pageAge+lead >= play->ready) play->wish = WISH_CLEAR;
+    return true;
+  }
+  /* One display update is spent switching the sky tile map. */
+  if(play->pageAge == 52) game->tick--;
+  if(play->pageAge >= play->ready && !(game->tick%CHAPTER_BLINK_PERIOD))
+    play->wish = WISH_IDLE;
+  return true;
 }
 
 /* A portrait transfer pauses the pods for one frame. Snake Way uses
@@ -3909,6 +3962,8 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))
     game->tick++;
+  if(game->chapter.active && game->chapter.playback.wish != WISH_IDLE)
+    return step_summoning(game,controls.interact);
   if(game->aid.active) return step_namek_aid(game,controls);
   if(game->talk.search.active) return step_search_message(game,controls);
   if(game->talk.visible) {

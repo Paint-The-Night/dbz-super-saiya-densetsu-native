@@ -504,6 +504,32 @@ static bool pack_streaks(Section out[3]) {
   return n == sizeof layouts && out[1].length;
 }
 
+static bool pack_dragon_maps(uint8_t *maps, size_t capacity, unsigned start, unsigned end) {
+  size_t n = 0;
+  for(unsigned i = start; i < end; i++) {
+    if(i == LIGHT_TUNNEL) {
+      /* Fill the page with tile 52 before painting the vertical streaks. */
+      if(n+6 > capacity) return false;
+      word(maps+n,0);
+      word(maps+n+2,0x0088);
+      word(maps+n+4,52);
+      n += 6;
+    }
+    for(unsigned j = 0; j < dragonRows[i]; j++) {
+      const DragonRow *row = &dragonMaps[i][j];
+      if(n+3+2*row->count > capacity || row->count > 12) return false;
+      word(maps+n,2*(row->x+32*row->y));
+      maps[n+2] = row->count;
+      n += 3;
+      for(unsigned k = 0; k < row->count; k++, n += 2) word(maps+n,row->tiles[k]);
+    }
+    if(n+2 > capacity) return false;
+    word(maps+n,0xffff);
+    n += 2;
+  }
+  return n == capacity;
+}
+
 static bool pack_dragons(Section *out) {
   SpriteTile body[PORUNGA_TILES], faces[DRAGON_FACES];
   static uint8_t earth[PACKED_CAPACITY(SHENRON_TILES*32)],
@@ -525,23 +551,9 @@ static bool pack_dragons(Section *out) {
   }
 
   static uint8_t maps[0x26754-0x262cf], poses[0x26ea5-0x26c65];
+  if(!pack_dragon_maps(maps,sizeof maps,0,EARTH_BEAM)) return false;
+  out[6] = (Section){0x262cf,sizeof maps,maps};
   size_t n = 0;
-  for(unsigned i = 0; i < 4; i++) {
-    for(unsigned j = 0; j < dragonRows[i]; j++) {
-      const DragonRow *row = &dragonMaps[i][j];
-      if(n+3+2*row->count > sizeof maps || row->count > 12) return false;
-      word(maps+n,2*(row->x+32*row->y));
-      maps[n+2] = row->count;
-      n += 3;
-      for(unsigned k = 0; k < row->count; k++, n += 2) word(maps+n,row->tiles[k]);
-    }
-    if(n+2 > sizeof maps) return false;
-    word(maps+n,0xffff);
-    n += 2;
-  }
-  if(n != sizeof maps) return false;
-  out[6] = (Section){0x262cf,n,maps};
-  n = 0;
   for(unsigned i = 0; i < DRAGON_POSES; i++) {
     const DragonPose *pose = &dragonPoses[i];
     if(n+2+4*pose->count > sizeof poses) return false;
@@ -556,7 +568,19 @@ static bool pack_dragons(Section *out) {
     poses[n++] = 0x80;
   }
   out[7] = (Section){0x26c65,n,poses};
-  return n == sizeof poses;
+  if(n != sizeof poses) return false;
+
+  static uint8_t light[PACKED_CAPACITY(SUMMON_TILES*32)], palette[32];
+  static uint8_t tunnel[0x262cf-0x25e9f], lightning[0x26c65-0x26b4b];
+  if(!load_summon_tiles(body) ||
+     !pack_dragon_maps(tunnel,sizeof tunnel,EARTH_BEAM,NAMEK_BEAM) ||
+     !pack_dragon_maps(lightning,sizeof lightning,NAMEK_BEAM,DRAGON_MAPS)) return false;
+  for(unsigned i = 0; i < 16; i++) word(palette+2*i,summonColors[i]);
+  out[8] = (Section){0x48000,compress_tiles(body,SUMMON_TILES,4,light),light};
+  out[9] = (Section){0x46684,sizeof palette,palette};
+  out[10] = (Section){0x25e9f,sizeof tunnel,tunnel};
+  out[11] = (Section){0x26b4b,sizeof lightning,lightning};
+  return out[0].length && out[1].length && out[2].length && out[8].length;
 }
 
 bool pack_story(Section out[STORY_SECTIONS]) {

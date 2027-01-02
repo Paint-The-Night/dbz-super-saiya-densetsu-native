@@ -236,6 +236,7 @@ enum {
   PLANET_FIELD = 286
 };
 typedef struct {
+  enum { WISH_IDLE, WISH_CALL, WISH_CLEAR, WISH_SUMMON } wish;
   unsigned motion, pageAge, printStart, duration, ready, fast;
   int flightX;
   unsigned fadeStart;

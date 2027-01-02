@@ -761,9 +761,10 @@ typedef struct {
   unsigned fadeStart, firstPrompt, firstPress, pageTime, lastPress, lastFrame;
 } FlightTrace;
 
-/* Synchronize once on the second dialogue page, then let the field
- * player animate a full cycle independently of the cartridge. */
-static void compare_dragon(const uint8_t *rom, size_t size, unsigned scene) {
+/* Start at the first fade frame and synchronize the animation clock
+ * once. The field player then consumes the same button presses, with
+ * one frame of controller latency, through the reply and idle loop. */
+static void compare_dragon(const uint8_t *rom, size_t size, unsigned scene, bool fast) {
   static FieldGame game;
   static FieldScreen screen;
   Battery battery = {0};
@@ -772,7 +773,11 @@ static void compare_dragon(const uint8_t *rom, size_t size, unsigned scene) {
   Snes *snes = snes_init();
   CHECK(snes && snes_loadRom(snes,rom,size));
   CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
-  for(unsigned frame = 0; frame < 2050; frame++) {
+  unsigned start = scene == 8 ? 1422 : 1276;
+  unsigned speedUp = scene == 8 ? 1440 : 1320;
+  unsigned confirm = fast ? speedUp+20 : scene == 8 ? 1520 : 1380;
+  bool pressed = false;
+  for(unsigned frame = 0; frame <= confirm+620; frame++) {
     if(frame == 1200) {
       snes->ram[0x121f] = scene;
       snes->ram[0x24] = 7;
@@ -780,19 +785,20 @@ static void compare_dragon(const uint8_t *rom, size_t size, unsigned scene) {
       snes->ram[0x25] = 3;
     }
     unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
-    if(frame > 1300 && frame < 1480 && frame%20 == 0) buttons = 1u<<PAD_A;
+    if((scene == 8 && frame == 1320) || (fast && frame == speedUp) || frame == confirm)
+      buttons = 1u<<PAD_A;
     for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
     snes_runFrame(snes);
     int16_t samples[1068];
     snes_setSamples(snes,samples,533);
-    if(frame < 1986) continue;
-    if(frame == 1986) {
+    if(frame < start) continue;
+    if(frame == start) {
       game.event.active = game.chapter.active = true;
       game.chapter.directScene = scene;
-      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
-      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
-      game.tick = snes->ram[0x4f]-2u;
-    } else CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+    }
+    CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=pressed}));
+    if(frame == start) game.tick = snes->ram[0x4f]-2u;
+    pressed = buttons != 0;
     CHECK(game.talk.visible && game.talk.cursor.script == (scene == 8 ? 86 : 172));
     CHECK(snes->ram[0x72c] == game.talk.cursor.script);
     CHECK(render_field_game(&game,screen));
@@ -1600,8 +1606,10 @@ int main(int argc, char **argv) {
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--dragons")) {
-    compare_dragon(rom,size,8);
-    compare_dragon(rom,size,18);
+    compare_dragon(rom,size,8,false);
+    compare_dragon(rom,size,18,false);
+    compare_dragon(rom,size,8,true);
+    compare_dragon(rom,size,18,true);
     free(rom);
     return 0;
   }
