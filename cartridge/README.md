@@ -83,9 +83,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:BBBE–BC54 | 003BBE–003C54 | 151 | ending.s, palette and sky transfers |
 | $00:BC55–BD86 | 003C55–003D86 | 306 | ending.s, flight and hovering layouts and colors |
 | $00:BD87–C089 | 003D87–004089 | 771 | Five ending passages, including Vegeta’s challenge |
+| $00:C08A–C258 | 00408A–004258 | 463 | chase.s, Dodoria chase setup, scrolling, steering and attack selection |
 | $00:C259–C26C | 004259–00426C | 20 | Dodoria chase attack patterns |
+| $00:C26D–C3D2 | 00426D–0043D2 | 358 | chase.s, projectile motion, collision, hit counter and progress bar |
 | $00:C3D3–C412 | 0043D3–004412 | 64 | Dodoria and party flight colors |
 | $00:C413–C558 | 004413–004558 | 326 | Chase panel and three character poses |
+| $00:C559–C68B | 004559–00468B | 307 | graphics.s, decompress to a buffer or stream to the WRAM port |
+| $00:C68C–C781 | 00468C–004781 | 246 | graphics.s, interleave tile planes in either WRAM bank |
+| $00:C782–C7D9 | 004782–0047D9 | 88 | graphics.s, decode four planes into Mode 7 color indices |
 | $00:C7DA–D13A | 0047DA–00513A | 2,401 | 253 compressed title logo tiles |
 | $00:D13B–D6BF | 00513B–0056BF | 1,413 | Goku and Gohan on the Flying Nimbus |
 | $00:D6C0–DF38 | 0056C0–005F38 | 2,169 | Six cloud sizes |
@@ -102,7 +107,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:F773–F86E | 007773–00786E | 252 | Burst and star pointers and sprite poses |
 | $00:F86F–FA12 | 00786F–007A12 | 420 | Title shine pointers and 27 poses |
 | $00:FA13–FA62 | 007A13–007A62 | 80 | Ten Dragon Ball pointers and poses |
+| $00:FA63–FA72 | 007A63–007A72 | 16 | Eight burst pose pointers, including two shared with the chase |
 | $00:FA73–FAB6 | 007A73–007AB6 | 68 | Chase projectile pointers and poses |
+| $00:FAB7–FCC0 | 007AB7–007CC0 | 522 | Five mirrored burst layouts |
+| $00:FCC1–FCD2 | 007CC1–007CD2 | 18 | Distant ship above the island |
+| $00:FCD3–FCE6 | 007CD3–007CE6 | 20 | graphics.s, four battle calls into bank $05 |
 | $00:FCE7–FFBF | 007CE7–007FBF | 729 | $FF padding |
 | $00:FFC0–FFFF | 007FC0–007FFF | 64 | startup.s, header and vectors, with four checksum bytes from build.c |
 | $01:8000–839F | 008000–00839F | 928 | player.s, movement, altitude changes, poses, boost and shadow |

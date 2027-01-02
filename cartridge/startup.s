@@ -391,6 +391,8 @@ uploadFrame:
 .include "display.s"
 .include "title.s"
 .include "ending.s"
+.include "chase.s"
+.include "graphics.s"
 
 .segment "HEADER"
 .org $ffc0

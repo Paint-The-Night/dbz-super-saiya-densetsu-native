@@ -16,14 +16,21 @@ typedef enum {
 } EndingPassage;
 
 enum {
-  STANDOFF_TICK = 8000, END_TITLE_TICK = 8300,
+  STANDOFF_TICK = 8000, END_SIGN_FRAMES = 80 + 16*5,
+  END_TITLE_TICK = 8207 + END_SIGN_FRAMES,
   VEGETA_DUEL_TICK = 11229, HOMECOMING_TICK = 11230,
-  RETURN_TITLE_TICK = HOMECOMING_TICK + 2965
+  EARTH_ARRIVAL = 1778,
+  RETURN_TITLE_TICK = HOMECOMING_TICK + 2805 + END_SIGN_FRAMES
 };
 
 static inline unsigned ending_duration(uint8_t cast) {
   return cast&VEGETA_CHALLENGE ? RETURN_TITLE_TICK : END_TITLE_TICK;
 }
+typedef enum { CHALLENGER_NORMAL, CHALLENGER_FLASH, CHALLENGER_GOLD } ChallengerColors;
+ChallengerColors challenger_colors(unsigned tick);
+unsigned ending_light(unsigned tick, uint8_t cast);
+unsigned ending_mosaic(unsigned tick, uint8_t cast);
+
 /* The ship crosses the star field at the ordinary speed, even after
  * 256 ticks. Game over uses the full timer to accelerate the stars. */
 enum { FLIGHT_STARS = 16, SPACE_FLIGHT_END = 1638,

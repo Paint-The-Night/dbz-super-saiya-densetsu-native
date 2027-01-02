@@ -3665,7 +3665,16 @@ The field test runs through the challenge with weakened enemies, checks
 that Vegeta cannot fight on both sides and verifies the restart. It also
 checks 13 frames against a reference recording with the full cast enabled.
 The ship uses separate poses for flight, landing gear and the parked
-craft. The original palette fades are incomplete.
+craft.
+
+The display fades in over the credits and between shots on the flight
+home. The ROM test compares each fade with $00:BAF9 relative to the
+corresponding cut. Some fully lit holds differ in length. Vegeta alternates
+between normal and white every two frames from tick 10,304 until his
+gold palette takes over at 10,400. The mosaic hides the fighters before
+the duel. Tests compare palette selection and mosaic size with $00:B243
+and $00:BB72. Pixel placement during the mosaic and individual caption
+palette fades still need verification.
 
 The ship and the game-over sequence share sixteen stars. The engine
 initializes them in reverse slot order, drawing Y before X. Each star
@@ -3683,8 +3692,10 @@ of the portable homecoming sequence.
 The player scrolls the scenery and draws the cast from indexed art.
 The cartridge builder encodes the five Japanese passages and compresses
 the fifteen staff pages from the same text used by the player. The field
-test checks selected frames against Rev 1. Scene changes use cuts, and
-pressing Z at the end starts a new game.
+test checks selected frames against Rev 1. After 80 black frames the
+final sign fades up one brightness level every five frames. The field
+test checks the rendered pixels at all 16 levels. Pressing Z after the
+fade starts a new game.
 
 ### Screen actors
 

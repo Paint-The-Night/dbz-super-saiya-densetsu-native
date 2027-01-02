@@ -1,6 +1,6 @@
 ; Rev 1 credits, Vegeta challenge and return to Earth.
 ; See src/engine/ending.c and src/field_ending.c for the portable scenes.
-.segment "ENDING"
+.segment "BANK_ZERO_TAIL"
 .org $b013
 .a8
 .i16

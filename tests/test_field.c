@@ -2097,7 +2097,7 @@ static void check_ending(FieldGame *game) {
     {5711,"2cca2e55c5186658e5dbfc4a5ce42e13df6c981ec360f5512483b10c7feba9a6"},
     {7261,"b648e9b3f85a3273a91c28f11249c89bba092ef783f6b0cd54e3910d122f1827"},
     {8061,"080be4df5adcd91611ff6a61ed3e4276c575c4f42c040afbe0740536f416a1d9"},
-    {8300,"293b4770b9f59f499286fa568dc1a22b00c77d2ddbc16581a4531d40af13d9c0"},
+    {END_TITLE_TICK,"293b4770b9f59f499286fa568dc1a22b00c77d2ddbc16581a4531d40af13d9c0"},
   };
   CreditPage page;
   CHECK(!draw_credits(page, CREDIT_PAGES));
@@ -2111,6 +2111,18 @@ static void check_ending(FieldGame *game) {
   CHECK(game->ending && !game->endingTick);
   /* Repeat with Piccolo and Krillin present for their individual passes. */
   game->endingCast = 0x7f;
+  /* The final sign holds black, then advances one level every five frames. */
+  static FieldScreen sign, faded;
+  game->endingTick = END_TITLE_TICK;
+  CHECK(render_field_game(game,sign));
+  for(unsigned level = 0; level < 16; level++) {
+    game->endingTick = END_TITLE_TICK-75+level*5;
+    CHECK(render_field_game(game,faded));
+    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
+      for(unsigned x = 0; x < FIELD_WIDTH; x++)
+        for(unsigned c = 0; c < 3; c++)
+          CHECK(faded[y][x][c] == sign[y][x][c]*level/15);
+  }
   game->endingTick = 568;
   check_screen(game, "89225a9f8f81eb836c82dc72d92a4d164cb7853a068475fae6ebde4a42693f36");
   game->endingTick = 1068;

@@ -62,6 +62,49 @@ uint8_t select_ending_cast(Hero heroes[ALLY_SLOTS]) {
   return cast;
 }
 
+/* $00:B243 alternates Vegeta's ordinary and all-white palettes. */
+ChallengerColors challenger_colors(unsigned tick) {
+  if(tick < 10304) return CHALLENGER_NORMAL;
+  if(tick < 10400) return tick%4 < 2 ? CHALLENGER_NORMAL : CHALLENGER_FLASH;
+  return CHALLENGER_GOLD;
+}
+
+/* $00:BB72 hides the sprites, then increases the block size every
+ * four frames until the battle takes over. Zero means no transition. */
+unsigned ending_mosaic(unsigned tick, uint8_t cast) {
+  if(!(cast&VEGETA_CHALLENGE) || tick < 11168 || tick >= VEGETA_DUEL_TICK) return 0;
+  return 1+(tick-11168+1)/4;
+}
+
+static unsigned scene_light(unsigned age, unsigned length) {
+  if(age < 15) return age;
+  unsigned left = length-age;
+  if(left <= 16) return left == 1 ? 1 : left-2;
+  return 15;
+}
+
+/* $00:BAF9 fades each homecoming shot separately. The portable player
+ * counts displayed frames, excluding the cartridge's transfer waits. */
+unsigned ending_light(unsigned tick, uint8_t cast) {
+  unsigned end = ending_duration(cast);
+  if(tick >= end) return 15;
+  if(tick >= end-END_SIGN_FRAMES) {
+    unsigned remaining = end-tick;
+    return remaining > 75 ? 0 : 15-(remaining+4)/5;
+  }
+  if(tick < 15) return tick;
+  if(!(cast&VEGETA_CHALLENGE)) return tick < 8192 ? 15 : 8206-tick;
+  if(tick < HOMECOMING_TICK) return 15;
+  unsigned age = tick-HOMECOMING_TICK;
+  if(age < SPACE_FLIGHT_START) return scene_light(age,SPACE_FLIGHT_START);
+  if(age < SPACE_FLIGHT_END)
+    return scene_light(age-SPACE_FLIGHT_START+1,SPACE_FLIGHT_END-SPACE_FLIGHT_START+1);
+  if(age < EARTH_ARRIVAL)
+    return scene_light(age-SPACE_FLIGHT_END+1,EARTH_ARRIVAL-SPACE_FLIGHT_END+1);
+  if(age < EARTH_ARRIVAL+15) return age-EARTH_ARRIVAL+1;
+  return age < 2790 ? 15 : 2804-age;
+}
+
 /* $00:B42D and $00:A898 visit slots backwards. A horizontal wrap
  * consumes one draw, so changing this order changes the next row. */
 void seed_stars(StarField *stars, uint16_t seed) {

@@ -2883,7 +2883,13 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     return draw_form_change(screen,&game->font,&game->battle.backdrop,game->battle.form);
   if(game->loadMenu.active) return render_load_menu(game,screen);
   if(game->opening) return render_opening(game, screen);
-  if(game->ending) return render_ending(game, screen);
+  if(game->ending) {
+    if(!render_ending(game,screen)) return false;
+    unsigned block = ending_mosaic(game->endingTick,game->endingCast);
+    if(block) mosaic_background(screen,block);
+    dim_screen(screen,ending_light(game->endingTick,game->endingCast));
+    return true;
+  }
   if(game->talk.visible && game->talk.prompt == TRAIN_EXERCISE)
     return render_ki_training(game,screen);
   if(game->pursuit.active) {

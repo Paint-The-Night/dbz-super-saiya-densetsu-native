@@ -544,6 +544,8 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2fdf, sizeof menuColors, menuColors},
     {0x3013, 0x0d74, NULL},
     {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
+    {0x408a, 0x1cf, NULL}, {0x426d, 0x166, NULL},
+    {0x4559, 0x281, NULL}, {0x7cd3, 20, NULL},
     {HEADER, 64, NULL},
     {0x8000, 0x3a0, NULL}, {0x83cd, 0x30b, NULL},
     {0x881d, 0x3a4, NULL},
@@ -973,6 +975,12 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     size_t start = sections[i].start, length = sections[i].length;
     if(start < cursor || start >= size || length > size-start) {
       fprintf(stderr, "Overlapping or out-of-range section at 0x%06zx\n", start);
+      return 0;
+    }
+    /* Banks $00 and $01 now have complete source coverage. A gap
+     * here must fail even when copying the input would hide it. */
+    if(start > cursor && cursor < 0x10000) {
+      fprintf(stderr,"Missing bank $00/$01 source at file offset 0x%06zx\n",cursor);
       return 0;
     }
     memcpy(image+cursor, original+cursor, start-cursor);

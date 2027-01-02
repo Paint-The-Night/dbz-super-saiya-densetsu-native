@@ -34,6 +34,7 @@ static const unsigned sources[] = {
 static unsigned chasePad, matrixA, matrixProduct;
 static uint8_t *rom, ram[0x20000];
 static bool cleared, introWindow;
+static unsigned mosaicSize;
 static unsigned colorSource, colorMode, fixedColor;
 static uint8_t spriteTiles[FIELD_SPRITE_BYTES], transfer[7];
 static unsigned tileAddress;
@@ -78,6 +79,11 @@ static void write_byte(void *bus, uint32_t address, uint8_t value) {
       CHECK(source == 0x05e102);
       CHECK(value == (ram[0x1540] == 0x76 || ram[0x1540] == 0x8b ? 0x62 : 0x61));
       break;
+    case 0x2141: CHECK(source == 10304 && value == 24); break;
+    case 0x2106: CHECK((value&15) == 15); mosaicSize = 1+(value>>4); break;
+    case 0x212c: CHECK(value == 13); break;
+    case 0x420c: case 0x2126: CHECK(!value); break;
+    case 0x2127: CHECK(value == 255); break;
     case 0x2115: break;
     case 0x2100: CHECK(value == ram[0x29]); break;
     case 0x2116: tileAddress = value; break;
@@ -166,6 +172,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(cpu.k == 3 && cpu.pc == 0xb7f4) introWindow = true;
     if(cpu.k == 6 && cpu.pc == 0xedad) cameraUpdate = UPDATE_COLUMN;
     if(cpu.k == 6 && cpu.pc == 0xedb2) cameraUpdate = UPDATE_ROW;
+    if(entry == 0xb243 && !cpu.k && cpu.pc == 0xb29b) return; /* Palette selected. */
     if(entry == 0xb42d && !cpu.k && cpu.pc == 0xb442) return; /* End of star initialization. */
     if(entry == 0x00877e && cpu.k == 0 && cpu.pc == 0x87d0) return;
     if((entry == 0x05e089 || entry == 0x05e102) && cpu.k == 5 && cpu.pc == 0x9000) return;
@@ -180,7 +187,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
       continue;
     }
     lakesnes_cpu_runOpcode(&cpu);
-    if(entry == 0xa898 && !cpu.k && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
+    if((entry == 0xa898 || entry == 0xbaf9 || entry == 0xbb72) && !cpu.k && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
     if(entry == 0x05ca40 && cpu.k == 5 && cpu.pc == 0xca6a) return;
     if((entry == 0x05c029 || entry == 0x059886 || entry == 0x05ca90 || (entry >= 0x05d572 && entry < 0x05d7ce)) &&
        cpu.k == 5 && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
@@ -691,6 +698,60 @@ static void compare_story_flight(StoryCommand cue, unsigned trial) {
   CHECK(!field.animating && !ram[0xd68] && (ram[0x1648]&64));
   CHECK(field.player.flying == !!(ram[0x1bc]&1) && field.player.stopped == !!(ram[0x1bc]&32));
   CHECK(same_point(0xd55, field.player.speed));
+}
+
+/* Compare the display values at the same offset from each scene
+ * transition. The field player includes its own transfer delays. */
+static void test_ending_effects(void) {
+  memset(ram,0,sizeof ram);
+  for(unsigned challenge = 0; challenge < 2; challenge++) {
+    ram[0x29] = 0;
+    ram[0x82] = challenge ? VEGETA_CHALLENGE : 0;
+    for(source = 1; source <= 8206; source++) {
+      ram[0x73] = source;
+      ram[0x74] = source>>8;
+      run(0xbaf9);
+      CHECK(ending_light(source,ram[0x82]) == ram[0x29]);
+    }
+  }
+  ram[0x81] = 1;
+  const unsigned romCuts[] = {128,1008,1776,1904,2927};
+  const unsigned playerCuts[] = {0,SPACE_FLIGHT_START,SPACE_FLIGHT_END,EARTH_ARRIVAL,
+                                 RETURN_TITLE_TICK-HOMECOMING_TICK-END_SIGN_FRAMES};
+  for(unsigned scene = 0; scene < 4; scene++) {
+    ram[0x29] = 0;
+    for(source = romCuts[scene]+(scene == 0); source < romCuts[scene+1]; source++) {
+      ram[0x73] = source;
+      ram[0x74] = source>>8;
+      run(0xbaf9);
+      /* Compare the fade-in from the start and the fade-out from the end.
+       * Allow different lengths only during the fully lit hold. */
+      unsigned elapsed = source-romCuts[scene], left = romCuts[scene+1]-source;
+      unsigned age = left <= 16 ? playerCuts[scene+1]-left : playerCuts[scene]+elapsed;
+      if(left > 16 && elapsed >= 16) {
+        CHECK(ram[0x29] == 15);
+        continue;
+      }
+      CHECK(ending_light(HOMECOMING_TICK+age,VEGETA_CHALLENGE) == ram[0x29]);
+    }
+    for(unsigned age = playerCuts[scene]+16; age+16 < playerCuts[scene+1]; age++)
+      CHECK(ending_light(HOMECOMING_TICK+age,VEGETA_CHALLENGE) == 15);
+  }
+  for(source = 10300; source < 10408; source++) {
+    ram[0x73] = source;
+    ram[0x74] = source>>8;
+    run(0xb243);
+    ChallengerColors colors = challenger_colors(source);
+    CHECK(ram[3] == (colors == CHALLENGER_FLASH ? 74 : colors == CHALLENGER_GOLD ? 72 : 70));
+  }
+  for(source = 11160; source < VEGETA_DUEL_TICK; source++) {
+    ram[0x73] = source;
+    ram[0x74] = source>>8;
+    run(0xbb72);
+    CHECK(ending_mosaic(source,VEGETA_CHALLENGE) == mosaicSize);
+    CHECK(!ending_mosaic(source,HOME_GOKU));
+  }
+  source = 0;
 }
 
 static void test_star_motion(void) {
@@ -5686,6 +5747,7 @@ int main(int argc, char **argv) {
   test_result_messages();
   test_support_cards();
   test_dialogue_actions();
+  test_ending_effects();
   test_star_motion();
   test_sprite_writers();
   test_field_appearance();

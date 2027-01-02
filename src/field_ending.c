@@ -88,21 +88,28 @@ static bool captions(const FieldGame *game, FieldScreen screen, unsigned tick) {
 static void standoff(FieldScreen screen, unsigned tick, unsigned shift, uint8_t cast) {
   if(cast&HOME_GOKU) PAINT(hoverGoku,101-(int)shift,41+bob(tick+16)/2);
   if(cast&HOME_GOHAN) PAINT(hoverGohan,96-(int)shift,63+bob(tick));
-  int y = 48+bob(tick+70)/2;
-  if(tick >= 10368) PAINT(goldVegeta,251-(int)shift,y);
-  else PAINT(hoverVegeta,251-(int)shift,y);
+  ChallengerColors colors = challenger_colors(tick);
+  int x = 251-(int)shift;
+  int y = 48+bob(tick+70+(colors == CHALLENGER_FLASH ? 4 : colors == CHALLENGER_GOLD ? 2 : 0))/2;
+  if(colors == CHALLENGER_GOLD) PAINT(goldVegeta,x,y);
+  else if(colors == CHALLENGER_FLASH) {
+    uint16_t white[sizeof hoverVegetaColors/sizeof *hoverVegetaColors];
+    for(unsigned i = 0; i < sizeof white/sizeof *white; i++) white[i] = 0x7fff;
+    paint_strip(screen,x,y,sizeof hoverVegeta[0]-1,sizeof hoverVegeta/sizeof hoverVegeta[0],
+                (const char *)hoverVegeta,white);
+  } else PAINT(hoverVegeta,x,y);
 }
 
 static void homecoming(FieldScreen screen, int age, const StarField *stars) {
-  if(age >= SPACE_FLIGHT_END && age < 1778) {
+  if(age >= SPACE_FLIGHT_END && age < EARTH_ARRIVAL) {
     PAINT(distantIsland,24,16);
-    int top = 7+(age-1638)/4;
+    int top = 7+(age-SPACE_FLIGHT_END)/4;
     unsigned clipped = top < 21 ? 21-top : 0;
     paint_strip(screen,64,top+(int)clipped,16,16-clipped,capsuleDistant[clipped],
                 capsuleDistantColors);
     return;
   }
-  bool earth = age >= 1778;
+  bool earth = age >= EARTH_ARRIVAL;
   if(age < SPACE_FLIGHT_START || earth) {
     int scroll = earth ? age-1883 : 664-age;
     if(scroll > 109) scroll = 109;
@@ -145,7 +152,7 @@ static void homecoming(FieldScreen screen, int age, const StarField *stars) {
 bool render_ending(const FieldGame *game, FieldScreen screen) {
   memset(screen, 0, sizeof(FieldScreen));
   unsigned tick = game->endingTick;
-  if(tick >= ending_duration(game->endingCast)) {
+  if(tick >= ending_duration(game->endingCast)-END_SIGN_FRAMES) {
     /* Each letter consists of eight-pixel cells. The inset crosses
      * the middle four rows, leaving the gaps between letters clear. */
     for(unsigned y = 0; y < 64; y++)
@@ -177,6 +184,7 @@ bool render_ending(const FieldGame *game, FieldScreen screen) {
                        far != '.' ? horizonColors[far-'A'] : 0x0fa8;
       color_pixel(screen[29+y][x], color);
     }
+  if(ending_mosaic(tick,game->endingCast)) return captions(game,screen,tick);
   if(challenge) standoff(screen, tick, shift, game->endingCast);
   else fly_home(screen, tick, game->endingCast);
   for(unsigned y = 29; y < 155; y++) {

@@ -171,11 +171,72 @@ static bool pack_program(uint8_t *out) {
   return pos == END-DIRECTORY;
 }
 
+/* The eight-step effect at $00:FA63 starts with two of the chase
+ * projectile poses. Larger stages mirror the same 16-pixel cells in
+ * each quadrant. Keep the original drawing order for sprite priority. */
+typedef struct { int8_t col, row; uint8_t tile; } BurstCell;
+static const BurstCell burstCells[] = {
+  /* 4 cells */
+  { 0, 0, 4}, { 0,-1, 4}, {-1, 0, 4}, {-1,-1, 4},
+  /* 12 cells */
+  { 0, 0,10}, { 0,-1,10}, {-1, 0,10}, {-1,-1,10}, { 1, 0, 8}, { 1,-1, 8},
+  {-2, 0, 8}, {-2,-1, 8}, { 0, 1, 6}, {-1, 1, 6}, { 0,-2, 6}, {-1,-2, 6},
+  /* 16 cells */
+  { 0, 0,34}, {-1, 0,34}, { 0,-1,34}, {-1,-1,34}, { 1, 0,32}, { 1,-1,32},
+  {-2, 0,32}, {-2,-1,32}, {-1, 1,14}, { 0, 1,14}, { 0,-2,14}, { 1, 1,12},
+  { 1,-2,12}, {-2, 1,12}, {-1,-2,14}, {-2,-2,12},
+  /* 36 cells */
+  { 2, 2,36}, { 1, 2,38}, { 0, 2,40}, {-1, 2,40}, {-2, 2,38}, {-3, 2,36},
+  { 2, 1,42}, { 1, 1,34}, { 0, 1,34}, {-3, 1,42}, {-1, 1,34}, {-2, 1,34},
+  { 2, 0,44}, { 1, 0,34}, { 0, 0,34}, {-3, 0,44}, {-1, 0,34}, {-2, 0,34},
+  { 2,-1,44}, { 2,-2,42}, { 2,-3,36}, { 1,-3,38}, { 1,-1,34}, { 1,-2,34},
+  { 0,-3,40}, { 0,-1,34}, { 0,-2,34}, {-3,-1,44}, {-3,-2,42}, {-1,-3,40},
+  {-2,-3,38}, {-3,-3,36}, {-1,-1,34}, {-2,-1,34}, {-1,-2,34}, {-2,-2,34},
+  /* 60 cells */
+  { 3, 0,74}, { 2, 0,34}, { 1, 0,34}, { 0, 0,34}, {-2, 0,34}, {-3, 0,34},
+  {-4, 0,74}, {-1, 0,34}, { 3, 1,72}, { 2, 1,34}, { 1, 1,34}, { 0, 1,34},
+  {-1, 1,34}, {-2, 1,34}, {-3, 1,34}, {-4, 1,72}, { 3, 2,68}, { 2, 2,70},
+  { 1, 2,34}, { 0, 2,34}, {-1, 2,34}, {-2, 2,34}, {-3, 2,70}, {-4, 2,68},
+  { 2, 3,46}, { 1, 3,64}, { 0, 3,66}, {-1, 3,66}, {-2, 3,64}, {-3, 3,46},
+  { 3,-1,74}, { 3,-2,72}, { 3,-3,68}, { 2,-1,34}, { 2,-2,34}, { 2,-3,70},
+  { 2,-4,46}, { 1,-2,34}, { 1,-3,34}, { 1,-1,34}, { 1,-4,64}, { 0,-2,34},
+  { 0,-3,34}, { 0,-4,66}, { 0,-1,34}, {-1,-2,34}, {-2,-2,34}, {-1,-3,34},
+  {-2,-3,34}, {-2,-1,34}, {-3,-1,34}, {-3,-2,34}, {-4,-1,74}, {-4,-2,72},
+  {-3,-3,70}, {-4,-3,68}, {-1,-4,66}, {-2,-4,64}, {-3,-4,46}, {-1,-1,34},
+};
+
+enum { BURST_STAGES = 8, BURST_POINTERS = 2*BURST_STAGES };
+static bool pack_burst(uint8_t *directory, uint8_t *layouts, size_t space) {
+  static const unsigned counts[] = {4,12,16,36,60};
+  SpritePart parts[60];
+  unsigned next = 0;
+  size_t cursor = 0;
+  for(unsigned stage = 0; stage < sizeof counts/sizeof *counts; stage++) {
+    unsigned count = counts[stage];
+    if(count > sizeof parts/sizeof *parts || count+next > sizeof burstCells/sizeof *burstCells ||
+       space-cursor < 2+4*count) return false;
+    word(directory+2*(stage+3),0xfab7+cursor);
+    for(unsigned j = 0; j < count; j++) {
+      BurstCell cell = burstCells[next++];
+      unsigned flips = (cell.col >= 0 ? 64 : 0) | (cell.row >= 0 ? 128 : 0);
+      parts[j] = (SpritePart){16*cell.col,16*cell.row,cell.tile,0x31|flips};
+    }
+    size_t size = pack_pose(layouts+cursor,&(ActorPose){parts,count,true});
+    if(!size) return false;
+    cursor += size;
+  }
+  /* The small ship used during the distant island shot follows the burst. */
+  for(unsigned i = 0; i < 4; i++)
+    parts[i] = (SpritePart){-8*(int)(i%2),-8*(int)(i/2),19-i,0x31};
+  return space-cursor == 18 && pack_pose(layouts+cursor,&(ActorPose){parts,4,false}) == 18;
+}
+
 static bool pack_chase(Section *out) {
   const ChaseArt *art = &dodoria_chase;
   /* The final two pattern bands overlap code. Leave that routine intact. */
   out[0] = (Section){0x4259, 20, art->patterns};
-  static uint8_t panel[6*14*2+3*66], shots[6+3*66];
+  static uint8_t panel[6*14*2+3*66], effects[0x7cd3-0x7a63];
+  uint8_t *shots = effects+BURST_POINTERS;
   size_t n = 0, m = 6;
   for(unsigned y = 0; y < 6; y++)
     for(unsigned x = 0; x < 14; x++, n += 2) word(panel+n, art->panel[y][x]);
@@ -191,8 +252,12 @@ static bool pack_chase(Section *out) {
     else m += bytes;
   }
   out[1] = (Section){0x4413, n, panel};
-  out[2] = (Section){0x7a73, m, shots};
-  return n == 326 && m == 68;
+  if(n != 326 || m != 68) return false;
+  memcpy(effects,shots,2);
+  memcpy(effects+2,shots,4);
+  if(!pack_burst(effects,shots+m,sizeof effects-BURST_POINTERS-m)) return false;
+  out[2] = (Section){0x7a63, sizeof effects, effects};
+  return true;
 }
 
 static bool pack_coast_pages(Section *out, const uint16_t (*const pages[])[32],
