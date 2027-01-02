@@ -9,8 +9,8 @@ typedef struct {
   const uint8_t *data;
 } Section;
 
-/* One section per block, palette, shared list and sheet, plus three tables and two unused pairs. */
-enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + DRAWING_COUNT + SHEET_COUNT + 5
+/* One section per block, palette, shared list and sheet, plus three tables and five standalone blocks. */
+enum { MAX_ART_SECTIONS = TILE_BLOCK_COUNT + COLOR_SET_COUNT + DRAWING_COUNT + SHEET_COUNT + 8
                            + POSE_LAYOUT_COUNT + SHEET_COUNT*SHEET_SLOTS };
 bool read_indexed_tile(SpriteTile tile, const char *pixels, unsigned stride);
 enum { TITLE_SECTIONS = 19, FLYER_SECTIONS = 34 };
@@ -31,7 +31,7 @@ size_t pack_battle_layer(const uint16_t *cells, size_t count, uint8_t *packed);
 Section pack_backdrop(BattleBackdrop id);
 bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]);
 bool pack_menu_sections(Section *sections, size_t count);
-enum { AUDIO_SECTIONS = 16 };
+enum { AUDIO_SECTIONS = 18 };
 bool pack_audio(Section out[AUDIO_SECTIONS]);
 enum { IMPACT_SECTIONS = 54 };
 bool pack_impacts(Section out[IMPACT_SECTIONS]);

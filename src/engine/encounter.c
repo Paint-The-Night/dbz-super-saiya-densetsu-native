@@ -1804,6 +1804,9 @@ static bool resolve_turn(Encounter *b, TurnInput input, RandomStreams *rng, Turn
       out->damage = (DamageRoll){65535, 3};
     }
   }
+  /* The disabling moves replace the initial result with a separate
+   * duration check. Their final grade is resolved in disable_target. */
+  apply_contact_rules(out->move.id,&out->score,&out->damage);
   HitRules foeRules = enemy_hit_rules(enemy->type, b->group, false);
   HitRules rules = enemyActs ? (HitRules){0} : foeRules;
   uint16_t *targetHp = enemyActs ? &hero->hp : &enemy->hp;

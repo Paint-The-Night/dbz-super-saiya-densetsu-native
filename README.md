@@ -967,13 +967,14 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**1,037,006 bytes come from source**, including 48,897 bytes of bank fill.
-The first 24 32 KiB banks ($00 through $17) build entirely from source.
-The remaining ranges still use 11,570 bytes
-from the supplied image. Matching the full hash
-confirms the partial reconstruction. The portable C gameplay engine runs separately
-on the host. This target uses 65816 assembly for the original cartridge
-instructions. See [the cartridge source map](cartridge/README.md).
+**1,040,006 bytes (99.18%) come from source**, including 49,149 bytes of
+bank fill. The remaining 8,570 bytes are in four ranges of the two SPC700
+sound driver images. The builder rejects gaps outside those ranges.
+
+This measures cartridge bytes. The cartridge target uses 65816 assembly to
+reproduce the original instructions. The portable C engine runs separately,
+and its gameplay coverage needs independent verification. See the
+[cartridge source map](cartridge/README.md) and [portable engine notes](docs/portable.md).
 
 ### Research inventory
 

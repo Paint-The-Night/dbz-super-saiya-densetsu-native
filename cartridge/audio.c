@@ -254,9 +254,24 @@ bool pack_audio(Section out[AUDIO_SECTIONS]) {
   out[4] = (Section){0xc4393,sizeof effectsA,effectsA};
   out[5] = (Section){0xcf3f4,sizeof effectsB,effectsB};
   out[3] = (Section){0xcfba6,sizeof bankB,bankB};
-  out[6] = (Section){0xc0d61,sizeof effect_pan,effect_pan};
+  /* The interpolation endpoint doubles as tap zero of the first
+   * echo filter. Follow the filters with the DSP update register pairs. */
+  static const int8_t echo[4][8] = {
+    {127}, {88,-65,-37,-16,-2,7,12,12},
+    {12,33,43,43,19,-2,-13,-7}, {52,51,0,-39,-27,1,-4,-21}
+  };
+  static const uint8_t dsp[] = {0x2c,0x3c,0x0d,0x4d,0x6c,0x4c,0x5c,0x3d,0x2d,0x5c};
+  static const uint8_t shadow[] = {0x71,0x73,0x5e,0x5a,0x58,0x55,0x0e,0x59,0x5b,0x56};
+  static uint8_t curves[sizeof effect_pan-1+sizeof echo+sizeof dsp+sizeof shadow];
+  if(effect_pan[sizeof effect_pan-1] != echo[0][0]) return false;
+  uint8_t *next = curves+sizeof effect_pan-1;
+  memcpy(curves,effect_pan,sizeof effect_pan-1);
+  memcpy(next,echo,sizeof echo);
+  memcpy(next+sizeof echo,dsp,sizeof dsp);
+  memcpy(next+sizeof echo+sizeof dsp,shadow,sizeof shadow);
+  out[6] = (Section){0xc0d61,sizeof curves,curves};
   out[7] = (Section){0xc0daa,sizeof scale,scale};
-  out[8] = (Section){0xcc605,sizeof effect_pan,effect_pan};
+  out[8] = (Section){0xcc605,sizeof curves,curves};
   out[9] = (Section){0xcc64e,sizeof scale,scale};
   out[10] = (Section){0xc1214,sizeof indexA,indexA};
   out[11] = (Section){0xccaac,sizeof indexB,indexB};
@@ -264,5 +279,8 @@ bool pack_audio(Section out[AUDIO_SECTIONS]) {
   out[13] = (Section){0xcca9c,sizeof orderB,orderB};
   out[14] = (Section){0xc123d,sizeof songsA,songsA};
   out[15] = (Section){0xccb15,sizeof songsB,songsB};
+  static const uint8_t indexTail[5] = {0,2};
+  out[16] = (Section){0xc1238,sizeof indexTail,indexTail};
+  out[17] = (Section){0xccb10,sizeof indexTail,indexTail};
   return true;
 }

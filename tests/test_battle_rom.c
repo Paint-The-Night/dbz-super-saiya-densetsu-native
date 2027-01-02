@@ -993,6 +993,22 @@ static void test_grandpa_card(void) {
   }
 }
 
+static void test_contact_rules(void) {
+  for(unsigned move = 0; move < MOVE_RULE_COUNT; move++)
+    for(unsigned side = 0; side < 2; side++)
+      for(unsigned input = 0; input < 20; input++) {
+        memset(ram,0,sizeof ram);
+        ram[0x14c2] = side;
+        ram[0x1412+64*side] = move;
+        uint8_t score = ram[0x14cc] = input%4;
+        DamageRoll roll = {.grade=input/4};
+        ram[0x14cd] = roll.grade;
+        run(0x05bdaf);
+        apply_contact_rules(move,&score,&roll);
+        CHECK(score == ram[0x14cc] && roll.grade == ram[0x14cd]);
+      }
+}
+
 static void test_disable_moves(void) {
   static const unsigned moves[] = {4,0x1f,0x1a,0x22,0x31};
   static const uint8_t kinds[] = {0,1,2,4,8};
@@ -5968,6 +5984,7 @@ int main(int argc, char **argv) {
   test_launch_card();
   test_grandpa_card();
   test_disabled_turns();
+  test_contact_rules();
   test_disable_moves();
   test_hp_transfer();
   test_enemy_boosts();

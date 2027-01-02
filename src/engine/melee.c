@@ -1595,22 +1595,34 @@ bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
   return draw_attack_panel(screen,font,panel,tick,clearText);
 }
 
+/* $1D:81F3. The HP label and the four following rows borrow the
+ * first five blanks from the next fragment. The two cards cover the
+ * gaps in the frames, with portraits covering the outside edges. */
+enum { GAP = 0x3d40, TOP = 0x2833, BOTTOM = 0x283c };
+const uint16_t status_cells[STATUS_CELLS] = {
+  0x2832,TOP,TOP,TOP,TOP,TOP,TOP,TOP,TOP,0x2834,GAP,GAP,GAP,GAP,GAP,
+  TOP,TOP,TOP,TOP,TOP,TOP,TOP,TOP,0x2834,
+  0x8a,0x8b,1,1,1,1,1,0x2836,GAP,GAP,GAP,GAP,GAP,0x8a,0x8b,
+  1,1,1,1,1,1,1,GAP,GAP,GAP,GAP,GAP,GAP,
+  1,1,1,1,1,1,1,GAP,GAP,GAP,GAP,GAP,0x2835,1,1,1,1,1,1,1,
+  0x283b,BOTTOM,BOTTOM,BOTTOM,BOTTOM,BOTTOM,BOTTOM,BOTTOM,BOTTOM,GAP,GAP,GAP,GAP,GAP,
+  0x283b,BOTTOM,BOTTOM,BOTTOM,BOTTOM,BOTTOM,BOTTOM,BOTTOM,BOTTOM,0x283d
+};
+const uint8_t status_start[8] = {0,24,39,39,39,39,52,72};
+const uint8_t status_column[8] = {4,6,6,6,6,6,6,4};
+
+void battle_status_layout(uint16_t page[8][32]) {
+  for(unsigned y = 0; y < 8; y++) {
+    unsigned margin = status_column[y];
+    for(unsigned x = 0; x < 32; x++) page[y][x] = GAP;
+    memcpy(page[y]+margin,status_cells+status_start[y],(32-2*margin)*sizeof(uint16_t));
+  }
+}
+
 static bool status_panel(uint8_t screen[][256][3], const TextFont *font, const MeleeScene *s) {
   Panel page;
-  for(unsigned y = 0; y < 8; y++)
-    for(unsigned x = 0; x < 32; x++) page[y][x] = 0x3d40;
+  battle_status_layout(page);
   for(unsigned side = 0; side < 2; side++) {
-    unsigned left = side ? 18 : 4;
-    for(unsigned i = 0; i < 10; i++) {
-      page[0][left+i] = i == 0 ? 0x2832 : i == 9 ? 0x2834 : 0x2833;
-      page[7][left+i] = i == 0 ? 0x283b : i == 9 ? 0x283d : 0x283c;
-    }
-    for(unsigned y = 1; y <= 6; y++) {
-      page[y][side ? 18 : 13] = side ? 0x2835 : 0x2836;
-      for(unsigned x = 0; x < 7; x++) page[y][(side ? 19 : 6)+x] = 1;
-    }
-    page[1][side ? 19 : 6] = 0x8a;
-    page[1][side ? 20 : 7] = 0x8b;
     unsigned id = side ? s->enemy : s->hero;
     if(id >= REV1_ENEMIES || fighter_stats[id].school >= COUNT(suit_symbols)) return false;
     school(page,side ? 26 : 2,fighter_stats[id].school);

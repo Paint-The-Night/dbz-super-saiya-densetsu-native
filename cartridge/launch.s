@@ -1300,3 +1300,5 @@ drawKai:
 .include "namek_wishes.s"
 .include "snake_way.s"
 .include "battle_scroll.s"
+.include "transformation.s"
+.include "battle_windows.s"

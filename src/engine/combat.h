@@ -159,6 +159,10 @@ typedef struct {
   uint8_t grade;
 } DamageRoll;
 
+enum { MOVE_RULE_COUNT = 65 };
+extern const uint8_t move_rules[MOVE_RULE_COUNT];
+void apply_contact_rules(unsigned move, uint8_t *score, DamageRoll *roll);
+
 typedef enum {
   NO_DISABLE, POWER_DISABLE, SINGLE_DISABLE, GROUP_DISABLE, HIT_DISABLE
 } DisableKind;

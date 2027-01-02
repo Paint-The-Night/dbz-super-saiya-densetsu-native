@@ -283,6 +283,20 @@ for Goku or 19 for Kaiwareman. Both sets match the original over
 | 543 | +7 | 274 | 274 |
 | 1234 | +14 | 278 | 278 |
 
+#### Battle windows and contact rules
+
+The C renderer and cartridge builder use the same five row fragments for
+the two status windows. Some rows borrow blank tiles from the next fragment.
+The graphics test runs the layout routine at $1D:80A4 and compares all 256
+cells before the portraits, school symbols, cards and numbers go on top.
+
+After the initial accuracy and damage rolls, $05:BDAF consults the move
+flags. Forced contact sets the score to one even if it was higher. Unless
+the move allows grade zero, a zero grade becomes one. This changes the
+result shown to the player without changing the damage amount. The battle
+test checks all 65 entries from both sides for four scores and five grades.
+Power-based disabling moves make this check against their duration result.
+
 #### Counterattacks
 
 When the first strike misses or the defender blocks, the defender

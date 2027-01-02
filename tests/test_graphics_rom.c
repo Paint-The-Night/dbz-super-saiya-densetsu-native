@@ -189,6 +189,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
       cpu.pc += 4;
       continue;
     }
+    if(entry == 0x1d80a4 && cpu.pc == 0x80fb) return;
     lakesnes_cpu_runOpcode(&cpu);
     if((entry == 0xa898 || entry == 0xbaf9 || entry == 0xbb72) && !cpu.k && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
     if(entry == 0x05ca40 && cpu.k == 5 && cpu.pc == 0xca6a) return;
@@ -336,6 +337,18 @@ static void test_map_water(void) {
         CHECK(art.colors[4][i] == ram[0x280+2*i]+256*ram[0x281+2*i]);
     }
   }
+}
+
+static void test_status_layout(void) {
+  uint16_t page[8][32];
+  battle_status_layout(page);
+  memset(ram,0,sizeof ram);
+  run(0x1d80a4);
+  for(unsigned y = 0; y < 8; y++)
+    for(unsigned x = 0; x < 32; x++) {
+      unsigned at = 0x3000+64*y+2*x;
+      CHECK(page[y][x] == ram[at]+256*ram[at+1]);
+    }
 }
 
 static void test_battle_scenery(void) {
@@ -5882,6 +5895,7 @@ int main(int argc, char **argv) {
   }
   test_enemy_art();
   test_map_water();
+  test_status_layout();
   test_battle_scenery();
   test_formation_shadows();
   test_formations();

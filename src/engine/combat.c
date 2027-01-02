@@ -423,6 +423,26 @@ bool can_counter(const Exchange *e, uint16_t roll) {
 /* Stronger or equal attackers use the first row. */
 const uint8_t disableDurations[2][4] = {{1,2,0,0},{1,0,0,0}};
 
+/* $1D:8FAB. The remaining bits also travel with the move in the
+ * cartridge. Only these two affect the contact check at $05:BDAF. */
+const uint8_t move_rules[MOVE_RULE_COUNT] = {
+  0x40,0x60,0x60,0x60,0x28,0x60,0x60,0x60,
+  0x60,0x60,0x60,0xa8,0x78,0x48,0x60,0x60,
+  0x40,0x60,0x60,0x78,0x70,0x24,0x24,0x68,
+  0x68,0x60,0x08,0x40,0x48,0x60,0x88,0x08,
+  0x60,0x0c,0x08,0x40,0x40,0x88,0x60,0x40,
+  0x40,0x68,0x24,0x60,0x88,0x68,0x48,0x48,
+  0x60,0x48,0x78,0x88,0x68,0x68,0x68,0x78,
+  0,0,0,0,0,0,0,0x60,0x88
+};
+
+void apply_contact_rules(unsigned move, uint8_t *score, DamageRoll *roll) {
+  enum { FORCE_CONTACT = 4, ALLOW_ZERO_GRADE = 32 };
+  if(move >= MOVE_RULE_COUNT) return;
+  if(move_rules[move] & FORCE_CONTACT) *score = 1;
+  if(!roll->grade && !(move_rules[move] & ALLOW_ZERO_GRADE)) roll->grade = 1;
+}
+
 unsigned disable_target(TurnStatus *status, unsigned move, const Accuracy *attack,
                         unsigned sample, uint8_t *score, DamageRoll *roll) {
   DisableKind kind;
@@ -439,13 +459,14 @@ unsigned disable_target(TurnStatus *status, unsigned move, const Accuracy *attac
         if(duration) duration = 1;
       }
       *score = duration ? 2 : 0;
-      roll->grade = duration ? 2 : move == 0x04 ? 0 : 1;
+      roll->grade = duration ? 2 : 0;
+      apply_contact_rules(move,score,roll);
       break;
     }
     case 0x22:
       kind = GROUP_DISABLE;
       duration = sample % 4 == 0 ? 2 : 1;
-      if(!roll->grade) roll->grade = 1;
+      apply_contact_rules(move,score,roll);
       break;
     case 0x31:
       kind = HIT_DISABLE;

@@ -211,12 +211,12 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   /* No message or drawing pointer targets the two bytes between the
    * final menu message and Kaiwareman's first drawing. */
   static const uint8_t menuTail[] = {0xe2,0x14};
-  /* Unassigned palette between Panira and Yajirobe. */
-  static uint8_t unusedColors[32];
+  /* Sheet 28 belongs to the extra actor after the enemy roster. */
+  static uint8_t guestColors[32];
   static const uint16_t inks[] = {0x7f5f,0,0x00eb,0x0190,0x367a,0x21d5,0x0d30,0x08fa};
   for(unsigned i = 0; i < 8; i++) {
-    unusedColors[2*i] = inks[i];
-    unusedColors[2*i+1] = inks[i]>>8;
+    guestColors[2*i] = inks[i];
+    guestColors[2*i+1] = inks[i]>>8;
   }
   /* Only explicitly identified padding is synthesized. Other gaps
    * still come from the local image, even when they contain $FF. */
@@ -234,7 +234,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x7d72f,0x7d730}, {0x7f9c6,0x80000}, {0x87d4d,0x88000},
     {0x88000,0x8c000}, {0x8db48,0x8e400}, {0x8e980,0x8ea00}, {0x97f7a,0x98000}, {0x9ed87,0xa0000},
     {0xa7fd1,0xa8000}, {0xaffa9,0xb0000}, {0xb0728,0xb072a}, {0xb7f47,0xb8000}, {0xbfff7,0xc0000}, {0xd7bb8,0xd8000},
-    {0xefc8b,0xf0000}, {0xf7f68,0xf8000},
+    {0xdfffc,0xe0000}, {0xe7fec,0xe8000}, {0xefc8b,0xf0000}, {0xf7f68,0xf8000}, {0xfff1c,0x100000},
   };
   enum { FILL_COUNT = sizeof padding / sizeof *padding,
          PALETTE_SLOTS = ROOM_SCHEMES + OUTDOOR_SCHEMES };
@@ -546,6 +546,53 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     255,0,1,2,3,13,9,255,7,12,255,17,18,255,255,20,
     255,255,255,255,5,255,255,255,255,23,255,255,255,255,255,255
   };
+  /* Rows 22-29 are the message box. Rows 0-7 hold fighter status. */
+  uint8_t windows[64+120+2*STATUS_CELLS], schools[14];
+  for(unsigned i = 0; i < 8; i++) {
+    unsigned edge = i == 0 ? 0 : i == 7 ? 2 : 1;
+    put_word(windows+2*i,0x817b+40*edge);
+    put_word(windows+16+2*i,0x81f3+2*status_start[i]);
+    put_word(windows+32+2*i,64*(22+i)+12);
+    put_word(windows+48+2*i,64*i+2*status_column[i]);
+  }
+  for(unsigned i = 0; i < 20; i++) {
+    unsigned edge = i == 0 ? 0 : i == 19 ? 2 : 1;
+    put_word(windows+64+2*i,0x2832+edge);
+    put_word(windows+104+2*i,edge == 1 ? 1 : 0x2835+edge/2);
+    put_word(windows+144+2*i,0x283b+edge);
+  }
+  for(unsigned i = 0; i < STATUS_CELLS; i++) put_word(windows+184+2*i,status_cells[i]);
+  for(unsigned i = 0; i < 7; i++)
+    put_word(schools+2*i,suit_symbols[i].tiles[0] | suit_symbols[i].palette<<10);
+
+  /* Eleven fixed-size tile uploads followed by a pair whose sizes
+   * are filled in after decompression in training.s. */
+  uint8_t uploads[11*9+17] = {0};
+  for(unsigned i = 0; i < 11; i++) {
+    uint8_t *entry = uploads+9*i;
+    entry[0] = 0x80;
+    put_word(entry+1,0x4000+0x400*(i < 8 ? i : i+2));
+    put_word(entry+3,0x8000+0x800*i);
+    entry[5] = 0x7f;
+    put_word(entry+6,0x800);
+  }
+  for(unsigned i = 0; i < 2; i++) {
+    uint8_t *entry = uploads+99+8*i;
+    entry[0] = 0x80;
+    put_word(entry+1,0x0f70+0x1000*i);
+    entry[5] = 0x7f;
+  }
+  /* The last three card-drop records double as the first twelve bytes
+   * of Gohan's headbutt record, copied at $05:84E5. */
+  static const uint8_t headbutt[20] = {
+    1,0,1,1,0,0,0x3d,0,1,1,1,0,0x80
+  };
+  static const uint8_t guestActor[16] = {REV1_ENEMIES,0x80,14,1,0xe0,0xff,64};
+  static const uint8_t guestSprite[] = {0xa0,0x81,0x0d,SHEET_28};
+  static const uint16_t spareInks[] = {0x7f73,0,0x539f,0x36bb,0x2a58,0x53fb,0x4377,0x32f3};
+  uint8_t sparePalette[32] = {0};
+  for(unsigned i = 0; i < 8; i++) put_word(sparePalette+2*i,spareInks[i]);
+
   const Section fixed[] = {
     {0, 0x06a0, NULL}, {0x06a0, 0x1e7, NULL}, {0x0887, 0x27, NULL},
     {0x08ae, 0x5a, NULL}, {0x0908, 0x8e, NULL}, {0x0996, 0x14f, NULL},
@@ -844,7 +891,7 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x2f82b, 0x5b, NULL}, {0x2f8a1, 0x758, NULL},
     {0x36835, 0x29f, NULL}, {0x36ad4, 0xed, NULL}, {0x36bc1, 0x1a8, NULL},
     {0x36d69, 0x485, NULL},
-    {0x3d79e, sizeof menuTail, menuTail}, {0x681a0, sizeof unusedColors, unusedColors},
+    {0x3d79e, sizeof menuTail, menuTail}, {0x681a0, sizeof guestColors, guestColors},
     {0x66be6, radarSize, radarArt},
     {0x68200, sizeof profiles.identities, profiles.identities},
     {0x68269, sizeof profiles.rates, profiles.rates},
@@ -856,21 +903,31 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x9eb47, 0x58, NULL},
     {0xd711a, 0x245, NULL},
     {0xd735f, sizeof radar_radius, radar_radius},
+    /* Unused edge widths and zoom shifts. Projection stops at row 24. */
+    {0xd7377,7,(const uint8_t[]){11,8,5,3,4,5,6}},
     {0xd737e, 0x248, NULL},
     {0xd75c6, sizeof radarData, radarData},
+    {0xd78ba,199,NULL}, {0xd7989,256,NULL}, {0xd7b6e,27,NULL}, {0xd7b99,31,NULL},
     {0xe0000, 0x191, NULL},
+    {0xe8000,0x13b,NULL}, {0xe813b,sizeof windows,windows},
+    {0xe82b3,0x192,NULL}, {0xe8445,sizeof schools,schools}, {0xe8453,0x19e,NULL},
     {0xe875f, 0x209, NULL}, {0xe89d1, 0x27, NULL}, {0xe8a77, 0xe, NULL},
-    {0xe8a85, 0x38, NULL}, {0xe8b46, 0x96, NULL},
+    {0xe8a85, 0x38, NULL}, {0xe8abd, 0x89, NULL}, {0xe8b46, 0x96, NULL},
     {0xe8bdc, sizeof yajirobe, yajirobe},
     {0xe8bfc, 0x37, NULL},
     {0xe8c33, 0x34, NULL},
     {0xe8cd0, sizeof profiles.ranks, profiles.ranks},
     {0xe8d70, sizeof enemy_suits, enemy_suits},
+    {0xe8d80,sizeof uploads,uploads},
     {0xe8df4, sizeof attack_conditions, attack_conditions},
     {0xe8e0b, sizeof basic_lines, basic_lines},
     {0xe8e3a, sizeof technique_lines, technique_lines},
     {0xe8e7b, sizeof profiles.boosts, profiles.boosts},
+    {0xe8fab,sizeof move_rules,move_rules},
     {0xe934e, sizeof card_drops, (const uint8_t *)card_drops},
+    {0xe950e,sizeof headbutt,headbutt}, {0xe9522,sizeof guestActor,guestActor},
+    {0xe95a8,1,(const uint8_t[]){6}}, /* Before the basic action list. */
+    {0xf4caa,sizeof guestSprite,guestSprite}, {0xf4d6e,sizeof sparePalette,sparePalette},
     {0xf00d0, sizeof speechActor, speechActor},
     {0xf00f8, sizeof exerciseActor, exerciseActor},
     {0xf01ca, sizeof speechTarget, speechTarget},
@@ -1024,12 +1081,22 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
       fprintf(stderr, "Overlapping or out-of-range section at 0x%06zx\n", start);
       return 0;
     }
-    /* Reject gaps through $17:FFFF even if the input could hide them. */
-    if(start > cursor && cursor < 0xc0000) {
-      fprintf(stderr,"Missing source before $18:8000 at file offset 0x%06zx\n",cursor);
-      return 0;
+    /* Only the two sound processor programs still require original
+     * code. Refuse a missing section anywhere else, including padding. */
+    if(start > cursor) {
+      static const struct { size_t begin, end; } driver[] = {
+        {0xc00d8,0xc0d61}, {0xc0dc4,0xc11f8},
+        {0xcb97c,0xcc605}, {0xcc668,0xcca9c},
+      };
+      bool allowed = false;
+      for(unsigned j = 0; j < sizeof driver / sizeof *driver; j++)
+        if(cursor == driver[j].begin && start == driver[j].end) allowed = true;
+      if(!allowed) {
+        fprintf(stderr,"Missing source at file offset 0x%06zx\n",cursor);
+        return 0;
+      }
+      memcpy(image+cursor, original+cursor, start-cursor);
     }
-    memcpy(image+cursor, original+cursor, start-cursor);
     if(sections[i].data) {
       memcpy(image+start, sections[i].data, length);
       generated += length;
@@ -1046,7 +1113,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     fprintf(stderr, "Unexpected linked section layout\n");
     return 0;
   }
-  memcpy(image+cursor, original+cursor, size-cursor);
+  if(cursor != size) {
+    fprintf(stderr,"Incomplete image at file offset 0x%06zx\n",cursor);
+    return 0;
+  }
 
   /* training.s reserves each immediate operand with its house index.
    * Check the instruction layout before resolving the building IDs. */

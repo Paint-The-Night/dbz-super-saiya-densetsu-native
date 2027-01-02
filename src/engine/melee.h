@@ -7,6 +7,12 @@
 #include "sprites.h"
 #include "random.h"
 
+/* The two battle status windows share row fragments. */
+enum { STATUS_CELLS = 96 };
+extern const uint16_t status_cells[STATUS_CELLS];
+extern const uint8_t status_start[8], status_column[8];
+void battle_status_layout(uint16_t page[8][32]);
+
 /* Great Apes use a separate scrolling layer in place of a fighter pose. */
 typedef struct {
   int x, y;

@@ -5,8 +5,10 @@
 All ranges are inclusive. The linker emits the assembly sections
 without gaps. The C builder writes fighter, move, formation,
 growth, card, shop and training tables, story events, graphics, landscapes and sound banks
-and calculates the header checksum. It takes every remaining range from the validated
-local cartridge. Only the following regions count toward reconstruction.
+and calculates the header checksum. The validated local cartridge supplies
+only the SPC700 program ranges at file offsets $0C00D8–0C0D60, $0C0DC4–0C11F7,
+$0CB97C–0CC604 and $0CC668–0CCA9B. The two programs differ at twelve bytes.
+The builder rejects any other gap.
 
 | SNES address | File offset | Bytes | Source |
 | --- | --- | ---: | --- |
@@ -979,7 +981,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0C:FA63–FA7F | 067A63–067A7F | 29 | $FF padding |
 | $0C:FA80–FAFF | 067A80–067AFF | 128 | Gravity room palette and empty rows |
 | $0C:FB00–FFFF | 067B00–067FFF | 1,280 | $FF padding |
-| $0D:81A0–81BF | 0681A0–0681BF | 32 | Unassigned fighter palette between Panira and Yajirobe |
+| $0D:81A0–81BF | 0681A0–0681BF | 32 | Extra battle actor palette for sheet 28 |
 | $0D:8200–8268 | 068200–068268 | 105 | Base identities and school bonus flags |
 | $0D:8269–829D | 068269–06829D | 53 | Action rates for 105 fighter records |
 | $0D:829E–836F | 06829E–06836F | 210 | Card rules by fighter |
@@ -1127,33 +1129,50 @@ local cartridge. Only the following regions count toward reconstruction.
 | $17:FFF7–FFFF | 0BFFF7–0BFFFF | 9 | $FF padding |
 | $18:8000–80D7 | 0C0000–0C00D7 | 216 | Bank A instruments, noise presets, levels and driver transfer header |
 | $18:8D61–8D76 | 0C0D61–0C0D76 | 22 | Bank A pan curve |
+| $18:8D77–8DA9 | 0C0D77–0C0DA9 | 51 | Bank A echo filters (first tap shared with pan) and DSP update pairs |
 | $18:8DAA–8DC3 | 0C0DAA–0C0DC3 | 26 | Bank A note frequencies |
 | $18:91F8–9213 | 0C11F8–0C1213 | 28 | Bank A song index |
 | $18:9214–9237 | 0C1214–0C1237 | 36 | Bank A sound command index |
+| $18:9238–923C | 0C1238–0C123C | 5 | Bank A command index trailer |
 | $18:923D–C392 | 0C123D–0C4392 | 12,630 | Bank A song orders, phrases and channel scores |
 | $18:C393–C63F | 0C4393–0C463F | 685 | Bank A sound effects and cue directory |
 | $18:C640–$19:B8A3 | 0C4640–0CB8A3 | 29,284 | Bank A directory, sample data and transfer framing |
 | $19:B8A4–B97B | 0CB8A4–0CB97B | 216 | Bank B instruments, noise presets, levels and driver transfer header |
 | $19:C605–C61A | 0CC605–0CC61A | 22 | Bank B pan curve |
+| $19:C61B–C64D | 0CC61B–0CC64D | 51 | Bank B echo filters and DSP update pairs |
 | $19:C64E–C667 | 0CC64E–0CC667 | 26 | Bank B note frequencies |
 | $19:CA9C–CAAB | 0CCA9C–0CCAAB | 16 | Bank B song index |
 | $19:CAAC–CB0F | 0CCAAC–0CCB0F | 100 | Bank B sound command index |
+| $19:CB10–CB14 | 0CCB10–0CCB14 | 5 | Bank B command index trailer |
 | $19:CB15–F3F3 | 0CCB15–0CF3F3 | 10,463 | Bank B song orders, phrases and channel scores |
 | $19:F3F4–FBA5 | 0CF3F4–0CFBA5 | 1,970 | Bank B sound effects and cue directory |
 | $19:FBA6–$1A:F119 | 0CFBA6–0D7119 | 30,068 | Bank B directory, sample data and transfer framing |
 | $1A:F11A–F35E | 0D711A–0D735E | 581 | radar.s, controls, zoom palettes and projection |
 | $1A:F35F–F376 | 0D735F–0D7376 | 24 | Dragon Radar, visible radius by row |
+| $1A:F377–F37D | 0D7377–0D737D | 7 | Extra radar widths and zoom shifts |
 | $1A:F37E–F5C5 | 0D737E–0D75C5 | 584 | radar.s, blink, sprite placement, site selection and inventory check |
 | $1A:F5C6–F8B9 | 0D75C6–0D78B9 | 756 | Dragon Radar, location lists, map indices, layouts and palettes |
+| $1A:F8BA–F980 | 0D78BA–0D7980 | 199 | transformation.s, Frieza scene setup |
 | $1A:F981–F988 | 0D7981–0D7988 | 8 | Transformation backdrop |
+| $1A:F989–FA88 | 0D7989–0D7A88 | 256 | transformation.s, fades, growth, poses and foot placement |
 | $1A:FA89–FB6D | 0D7A89–0D7B6D | 229 | Transformation poses, sound cues, sprite groups and foot cycle |
+| $1A:FB6E–FB88 | 0D7B6E–0D7B88 | 27 | transformation.s, dispatch the chamber flash |
 | $1A:FB89–FB98 | 0D7B89–0D7B98 | 16 | Transformation palette cycle handlers |
+| $1A:FB99–FBB7 | 0D7B99–0D7BB7 | 31 | transformation.s, normal and white palette updates |
 | $1A:FBB8–FFFF | 0D7BB8–0D7FFF | 1,096 | $FF padding |
 | $1B:8000–881B | 0D8000–0D881B | 2,076 | Directory and 40 battle sprite layouts from effect_poses.inc |
+| $1B:FFFC–FFFF | 0DFFFC–0DFFFF | 4 | $FF padding |
 | $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |
 | $1C:806C–8135 | 0E006C–0E0135 | 202 | reactions.s, multiply 24-bit power by a 16-bit factor |
 | $1C:8136–8190 | 0E0136–0E0190 | 91 | reactions.s, divide two 40-bit numbers |
 | $1C:81D1–8BBD | 0E01D1–0E0BBD | 2,541 | 847 drawing pointers across 31 sheets |
+| $1C:ED85–EDCF | 0E6D85–0E6DCF | 75 | art.c, three standalone sprite tiles |
+| $1C:FFEC–FFFF | 0E7FEC–0E7FFF | 20 | $FF padding |
+| $1D:8000–813A | 0E8000–0E813A | 315 | battle_windows.s, scanline split, fonts and window layout |
+| $1D:813B–82B2 | 0E813B–0E82B2 | 376 | Row pointers, destinations, message frame and shared status tiles |
+| $1D:82B3–8444 | 0E82B3–0E8444 | 402 | battle_windows.s, update panels, draw cards and place school icons |
+| $1D:8445–8452 | 0E8445–0E8452 | 14 | School icon tiles and palettes |
+| $1D:8453–85F0 | 0E8453–0E85F0 | 414 | battle_windows.s, HP, Ki, power, enemy health bar and portraits |
 | $1D:85F1–8758 | 0E85F1–0E8758 | 360 | All 15 battle landscape records |
 | $1D:8759–875E | 0E8759–0E875E | 6 | Additional sky pointers |
 | $1D:875F–8967 | 0E875F–0E8967 | 521 | effect_sprites.s, draw effect slots, spawn smoke and update cliff debris |
@@ -1163,6 +1182,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:8A0D–8A76 | 0E8A0D–0E8A76 | 106 | Initial rock positions and visibility |
 | $1D:8A77–8A84 | 0E8A77–0E8A84 | 14 | effect_sprites.s, select the acting fighter |
 | $1D:8A85–8ABC | 0E8A85–0E8ABC | 56 | hand.s, stage and remove support cards during combat |
+| $1D:8ABD–8B45 | 0E8ABD–0E8B45 | 137 | battle_windows.s, extra actor movement and pose cycle |
 | $1D:8B46–8BDB | 0E8B46–0E8BDB | 150 | hand.s, deal Yajirobe’s card and check initiative |
 | $1D:8BDC–8BFB | 0E8BDC–0E8BFB | 32 | Yajirobe’s temporary battle record |
 | $1D:8BFC–8C32 | 0E8BFC–0E8C32 | 55 | ginyu.s, restore both fighter records and schools |
@@ -1170,16 +1190,21 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:8C67–8CCF | 0E8C67–0E8CCF | 105 | Fighter to flight drawing and palette selection |
 | $1D:8CD0–8D6F | 0E8CD0–0E8D6F | 160 | Five rank distributions |
 | $1D:8D70–8D7F | 0E8D70–0E8D7F | 16 | Suit distribution |
+| $1D:8D80–8DF3 | 0E8D80–0E8DF3 | 116 | Tile upload descriptors for battle scenes |
 | $1D:8DF4–8E39 | 0E8DF4–0E8E39 | 70 | Basic attack conditions, paired announcement lines and padding |
 | $1D:8E3A–8E7A | 0E8E3A–0E8E7A | 65 | Technique announcement lines |
 | $1D:8E7B–8FAA | 0E8E7B–0E8FAA | 304 | Power boost factors by level and rank |
+| $1D:8FAB–8FEB | 0E8FAB–0E8FEB | 65 | combat.c, move flags including contact and minimum damage grade |
 | $1D:8FEC–908B | 0E8FEC–0E908B | 160 | Eight sets of ten contact positions |
 | $1D:908C–9182 | 0E908C–0E9182 | 247 | Five attack scripts and pointers |
 | $1D:9183–92B1 | 0E9183–0E92B1 | 303 | Five guard scripts with contact cues and pointers |
 | $1D:92B2–934D | 0E92B2–0E934D | 156 | Graphics sheet selection by effect ID |
 | $1D:934E–950D | 0E934E–0E950D | 448 | Two support card weights and IDs per encounter group |
+| $1D:950E–9521 | 0E950E–0E9521 | 20 | Gohan headbutt record after twelve bytes shared with card drops |
+| $1D:9522–9531 | 0E9522–0E9531 | 16 | Initial extra actor position and pose for sheet 28 |
 | $1D:9532–9567 | 0E9532–0E9567 | 54 | Indoor map choices and landscape remap (final entry overlaps the first attack pattern) |
 | $1D:9568–95A7 | 0E9568–0E95A7 | 64 | Attack patterns by level and rank |
+| $1D:95A8–95A8 | 0E95A8–0E95A8 | 1 | Byte preceding the basic action list |
 | $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |
 | $1D:95CD–95EC | 0E95CD–0E95EC | 32 | Effect colors by fighter sheet |
 | $1D:FC8B–FFFF | 0EFC8B–0EFFFF | 885 | $FF padding |
@@ -1252,7 +1277,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1E:BF30–C0C5 | 0F3F30–0F40C5 | 406 | Six training motions with paired finishes, generated from training_motion.c |
 | $1E:C0C6–CB05 | 0F40C6–0F4B05 | 2,624 | Battle effect maps $51–64 and their map pointers |
 | $1E:CB06–CCA9 | 0F4B06–0F4CA9 | 420 | 105 palette pointers and sheet indices |
+| $1E:CCAA–CCAD | 0F4CAA–0F4CAD | 4 | Extra battle actor palette pointer and sheet index |
+| $1E:CD6E–CD8D | 0F4D6E–0F4D8D | 32 | Spare sprite palette |
 | $1E:FF68–FFFF | 0F7F68–0F7FFF | 152 | $FF padding |
+| $1F:F25A–F29B | 0FF25A–0FF29B | 66 | art.c, two standalone sprite tiles |
+| $1F:F2DE–F31C | 0FF2DE–0FF31C | 63 | art.c, three standalone sprite tiles |
+| $1F:FF1C–FFFF | 0FFF1C–0FFFFF | 228 | $FF padding |
 | Multiple banks | offset_addresses.inc | 1,640 | 820 layout links including directory boundaries |
 | Multiple banks | offset_addresses.inc | 31,631 | 636 lists of relative tile positions and one empty list |
 | Multiple banks | sprite_addresses.inc | 1,888 | 59 fighter palettes |
@@ -1274,8 +1304,7 @@ and one for the target. They can share code and wait for signals
 from one another. The dispatcher at $05:CA90 indexes a table of 133
 routine addresses. The assembler now resolves them from labels in
 the battle code. The dispatcher, table and handlers through $05:DD68
-rebuild from source. Some routines they call elsewhere still come
-from the original ROM. Portable playback is tracked separately.
+rebuild from source. Portable playback is tracked separately.
 
 ### Training motions
 
@@ -1506,8 +1535,7 @@ the two background scroll changes between kicks.
 The damage routines now build from the active pair through the
 24-bit damage cap, including the arithmetic in bank $1C. The portable
 C engine uses ordinary integer multiplication and division with an
-explicit 40-bit mask. The remaining turn sequencing still comes from
-the supplied image.
+explicit 40-bit mask. The turn sequence is assembled in reactions.s.
 
 [Melee packing](flyers.c) splits each step in the [C combinations](../src/engine/melee.c)
 into attack and guard commands. Both sides change pose and wait for the
@@ -1565,8 +1593,8 @@ The compression test exercises four data patterns up to 65,535 bytes,
 including lengths on both sides of the history window boundary.
 
 The [address map](sprite_addresses.inc) locates the scattered sections.
-The builder sorts them with the fixed sections before filling the gaps
-from the original image. It rejects overlaps, then compares the whole
+The builder sorts them with the fixed sections and allows only the four
+sound driver gaps listed above. It rejects overlaps, then compares the whole
 result, including every compressed byte, against Rev 1.
 
 The training selector uses immediate comparisons. The assembler puts a

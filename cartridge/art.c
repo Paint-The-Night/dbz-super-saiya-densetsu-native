@@ -87,30 +87,55 @@ size_t pack_sprite_sections(Section *sections) {
     sections[count++] = section(tile_address[i], size, compressed[i]);
   }
 
-  /* Two compressed tile pairs are absent from the fighter pose lists.
-   * Keep their original slots without assigning them to a fighter. */
-  static const char unused[2][16][9] = {
-    {
+  /* Standalone blocks outside the indexed pose lists. */
+  static const struct {
+    unsigned address, count;
+    char rows[24][9];
+  } extra[] = {
+    {0x10f25d, 2, {
       "AAAKAAAB","JJJAJAJA","AAAJAAJA","AAAAAAJA",
       "AJJJEAAA","JAAAKKKK","AABBAAAA","ABBBBBBB",
       "BBCA....","DCDA....","CCDA....","AAA.....",
       "........","AAA.....","KKKA....","AAAA....",
-    },
-    {
+    }},
+    {0x17d6d6, 2, {
       "....ALKK","...ALKKK","..ALKKKK","..ALKKKK",
       ".ALKLKKK",".AKKLLLL","ALKKKLLL","AKKKKKLL",
       "KKKKLLA.","KKKLLLA.","KKKLLA..","KLLLA...",
       "LLLA....","LAA.....","A.......","A.......",
-    },
+    }},
+    {0x1ced85, 3, {
+      "FFGGFGFA","FFGGGFAF","GGGGGAAG","GGGAAGFA",
+      "AAAAGGGF","..ALAGGF",".ALLAGGG",".ALLAGGG",
+      "FFEEFA..","FFEEGA..","EEEGGA..","GFFAAA..",
+      "FFAGA...","FGGGA...","GGAA....","AA......",
+      ".ALMLAAA",".ALLMLA.","..ALMMA.","..ALMA..",
+      "...AMA..","....A...","........","........",
+    }},
+    {0x1ff25a, 2, {
+      "DDDDDEA.","DDDBDDBA","DBBEDDEA","EEEEDDEA",
+      "AAEDEEEA","AEDEEAA.","EEEAALHA","AAAKKLHA",
+      "KKKKLGA.","KKKFGGA.","KKKGGA..","KKFGGA..",
+      "KKGGA...","KGGGA...","LGGA....","AAA.....",
+    }},
+    {0x1ff2de, 3, {
+      "..AAAAA.","AAEEEEEA","EEDDDDDD","DDDDDDDD",
+      "DDEEEDDD","EEEEEEED","EEAAAEEE","AA...AAA",
+      "........","........","........","........",
+      ".......A","......AE",".....AAA","....AAKK",
+      ".AEBDDDD",".AEBBDDD","AEDEDDEE","ADBBEEDD",
+      "EDDDDEEE","DEDDEEAA","AEEEAA..","KAEEA...",
+    }},
   };
-  static uint8_t pairs[2][PACKED_CAPACITY(64)];
-  for(unsigned i = 0; i < 2; i++) {
-    SpriteTile tiles[2];
-    for(unsigned j = 0; j < 2; j++)
-      if(!read_indexed_tile(tiles[j],(const char *)unused[i]+8*9*j,9)) return 0;
-    size_t size = compress_tiles(tiles,2,4,pairs[i]);
+  enum { EXTRA_COUNT = sizeof extra / sizeof *extra };
+  static uint8_t packed[EXTRA_COUNT][PACKED_CAPACITY(96)];
+  for(unsigned i = 0; i < EXTRA_COUNT; i++) {
+    SpriteTile tiles[3];
+    for(unsigned j = 0; j < extra[i].count; j++)
+      if(!read_indexed_tile(tiles[j],(const char *)extra[i].rows+8*9*j,9)) return 0;
+    size_t size = compress_tiles(tiles,extra[i].count,4,packed[i]);
     if(!size) return 0;
-    sections[count++] = section(i ? 0x17d6d6 : 0x10f25d,size,pairs[i]);
+    sections[count++] = section(extra[i].address,size,packed[i]);
   }
 
   /* A single block is addressed directly. Multi-part drawings use a
