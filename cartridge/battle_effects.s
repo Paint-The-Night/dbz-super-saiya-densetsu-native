@@ -114,7 +114,7 @@ Handlers:
         .word .loword(Projectile)
     .endrepeat
     .word .loword(OrbLarge),.loword(OrbMedium),.loword(OrbSmall),.loword(FlashBand)
-    .word $f06a,$ef5a,$eed4,$ef26,$f06a,$efcc,$ece4,$eb36
+    .word .loword(HorizontalShot),.loword(HoldBall),.loword(PulseBall),.loword(ThrowBall),.loword(HorizontalShot),.loword(CycleBurst),$ece4,$eb36
     .word .loword(KiSmall),.loword(KiMedium),.loword(KiLarge),.loword(KiFull),.loword(GlowStrip),$ee01,$edb4,$ed4a
     .repeat $51-$30, id
         .if id = $41-$30 .or id = $42-$30
@@ -128,10 +128,10 @@ Handlers:
     .repeat $65-$51
         .word .loword(ApproachMap)
     .endrepeat
-    .word $ea0e,$e9d4,$f06a,$ed46,$e9a2,$e97b,$f06a,$e921
-    .word $e8dc,$f06a,$e87f,$f06a,$e845,$e7ff,$eb31,$f0ea
-    .word $f0ee,$e6d6,$e6b1,$e659,$e655,$e61b,$e5aa,$ec61
-    .word $e565,$e446,$f06a,$e38e,$e342,$e347
+    .word $ea0e,$e9d4,.loword(HorizontalShot),$ed46,$e9a2,$e97b,.loword(HorizontalShot),$e921
+    .word $e8dc,.loword(HorizontalShot),$e87f,.loword(HorizontalShot),$e845,$e7ff,$eb31,.loword(DropShot)
+    .word .loword(DropBall),$e6d6,$e6b1,$e659,$e655,$e61b,$e5aa,$ec61
+    .word $e565,$e446,.loword(HorizontalShot),$e38e,$e342,$e347
     .word .loword(BlastMap),.loword(BlastMap),.loword(CompressedBlast)
     .word .loword(BlastMap),.loword(BlastMap),.loword(CompressedBlast),.loword(CompressedBlast)
     .word .loword(LargeStationaryBeam),$e6d6,$ee99,$ee5e,$e31f,$e2f8,$e2bd
@@ -284,6 +284,158 @@ ExpandMap:
     rts
 .assert * = $05eb31, error, "effect map size changed"
 
+.org $05eed4
+PulseBall:
+    inc $1546
+    lda $1546
+    cmp #$bc
+    bcc @pulse
+    stz $1546
+    stz $1558
+    rts
+@pulse:
+    lsr
+    lsr
+    and #1
+    ora #$80
+    sta $1558
+    stz $155b
+    stz $155d
+    ldx #0
+    lda $b7
+    cmp #$38
+    beq @place
+    ldx #2
+    cmp #$3d
+    beq @place
+    ldx #4
+@place:
+    lda f:PulseOrigins,x
+    sta $155a
+    lda f:PulseOrigins+1,x
+    sta $155c
+    cpx #2
+    bne @done
+    lda #$80
+    sta $1558
+@done:
+    rts
+PulseOrigins:
+    .byte 76,120,64,120,32,124
+
+ThrowBall:
+    lda $1546
+    cmp #$80
+    beq StartBall
+    lda $b9
+    lsr
+    rep #$20
+    bcs @right
+    dec $155c
+    dec $155c
+    bra @up
+@right:
+    inc $155c
+    inc $155c
+@up:
+    dec $155a
+    dec $155a
+    sep #$20
+    jsr .loword(GrowBall)
+    lda $1559
+    cmp #8
+    bne @done
+    lda #2
+    sta $1559
+@done:
+    rts
+
+HoldBall:
+    lda $1546
+    cmp #$80
+    bne GrowBall
+StartBall:
+    sta $1558
+    ldy #84
+    sty $155a
+    jsr $b6b2
+    ldx #128
+    lda $0034,y
+    cmp #3
+    beq @place
+    lda #88
+    sta $155a
+    lda $b7
+    cmp #$50
+    beq @place
+    cmp #$31
+    beq @place
+    cmp #$27
+    beq @place
+    cmp #$29
+    bne @pose
+    lda $0034,y
+    and #$fe
+    cmp #24
+    beq @left
+    bne @place
+@pose:
+    ldx #144
+    lda $0021,y
+    and #$7f
+    cmp #25
+    beq @place
+@left:
+    ldx #112
+@place:
+    stx $155c
+    jsr .loword(UploadPage)
+    bra HoldSize
+GrowBall:
+    lda $1559
+    bne BallDone
+    lda $1558
+    cmp #6
+    bcc NextSize
+    stz $1546
+    rts
+NextSize:
+    inc
+    ora #$80
+    sta $1558
+HoldSize:
+    lda #8
+    sta $1559
+BallDone:
+    rts
+
+CycleBurst:
+    lda $1546
+    cmp #$80
+    bne @update
+@restart:
+    lda #$87
+    sta $1558
+    ldy #72
+    sty $155a
+    ldy #120
+    sty $155c
+    inc $1546
+    bra HoldSize
+@update:
+    lda $1559
+    bne @done
+    lda $1558
+    cmp #9
+    bcc NextSize
+    lda $1546
+    cmp #$83
+    bcc @restart
+    stz $1546
+@done:
+    rts
+.assert * = $05f000, error, "energy ball size"
+
 ; Upload the next 2 KiB of an effect sheet per update.
 .org $05f000
 UploadPage:
@@ -345,6 +497,103 @@ UploadPage:
 @done:
     rts
 .assert * = $05f06a, error, "page upload length"
+
+.org $05f06a
+HorizontalShot:
+    lda $1546
+    cmp #$80
+    bne @select
+    lda $14c2
+    lsr
+    ldy #$ffe0
+    bcc @start
+    ldy #288
+@start:
+    sty $155c
+    inc $1546
+    rts
+@select:
+    lda $1540
+    cmp #$7f
+    bne :+
+    lda #$a6
+    bra @move
+:   cmp #$6e
+    bne :+
+    lda #$9a
+    bra @move
+:   cmp #$6b
+    bne :+
+    lda #$98
+    bra @move
+:   cmp #$67
+    bne :+
+    lda #$85
+    bra @move
+:   cmp #$70
+    bne :+
+    lda #$84
+    bra @move
+:   and #4
+    lsr
+    lsr
+    ora #$98
+@move:
+    sta $1558
+    lda $14c2
+    lsr
+    rep #$20
+    .a16
+    lda #6
+    bcc :+
+    lda #$fffa
+:   clc
+    adc $155c
+    sta $155c
+    lda #$0300
+    jsr .loword(AdjustLane)
+    lsr
+    lsr
+    lsr
+    sta $155a
+    sep #$20
+    .a8
+    lda $14c2
+    lsr
+    bcs @done
+    lda $155e
+    ora #$40
+    sta $155e
+@done:
+    rts
+
+DropShot:
+    lda #$9c
+    bra Fall
+DropBall:
+    lda #$82
+Fall:
+    sta $1558
+    lda $1546
+    cmp #$80
+    bne @move
+    ldy #$ffe0
+    sty $155a
+    ldy #128
+    sty $155c
+    inc $1546
+    rts
+@move:
+    rep #$20
+    .a16
+    lda $155a
+    clc
+    adc #3
+    sta $155a
+    sep #$20
+    .a8
+    rts
+.assert * = $05f119, error, "shot movement size"
 
 .org $05f119
 FlashBand:

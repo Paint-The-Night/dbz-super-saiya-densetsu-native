@@ -1,7 +1,12 @@
 #ifndef DBZ_EFFECT_MAPS_H
 #define DBZ_EFFECT_MAPS_H
+#include "actors.h"
 #include <stdbool.h>
 #include <stdint.h>
+
+/* The sprite directory is separate from background effect IDs. */
+enum { ENERGY_BALL_SIZES = 7, CLOUD_FIRST = 0x1d, PUFF_FIRST = 0x20, EFFECT_POSES = 40 };
+extern const ActorPose effectPoses[EFFECT_POSES];
 
 enum { EFFECT_COLUMNS = 32, EFFECT_ROWS = 23, FIRST_EFFECT_MAP = 0x30, LAST_EFFECT_MAP = 0x64 };
 typedef struct {

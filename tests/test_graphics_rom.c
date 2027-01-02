@@ -145,8 +145,6 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(cpu.k == 6 && cpu.pc == 0xedb2) cameraUpdate = UPDATE_ROW;
     if(entry == 0x00877e && cpu.k == 0 && cpu.pc == 0x87d0) return;
     if((entry == 0x05e089 || entry == 0x05e102) && cpu.k == 5 && cpu.pc == 0x9000) return;
-    /* Cliff layer is complete before the sprite update. */
-    if(entry == 0x05e102 && cpu.k == 5 && cpu.pc == 0xf47b) return;
     if(entry == 0x05f831 && cpu.k == 5 && cpu.pc == 0xf844) return;
     /* Effect tilemap is complete before the display helpers run. */
     if(cpu.k == 5 && ((entry == 0x05eb08 && cpu.pc == 0xeb27) ||
@@ -4466,6 +4464,39 @@ static void test_mirrored_effects(void) {
   source = 0;
 }
 
+static void test_rock_motion(void) {
+  static const unsigned strength[] = {0,20,21,35,49};
+  for(unsigned mode = 0; mode < 5; mode++) {
+    memset(ram,0,sizeof ram);
+    ram[0x1d6] = mode ? 0x60 : 0;
+    ram[0x14cc] = strength[mode];
+    source = 0x1d89d1;
+    run(source);
+    CHECK(ram[0x1570] == 0x80);
+    for(unsigned i = 0; i < ROCK_COUNT; i++)
+      CHECK(ram[0x1571+5*i] == (i < FIRST_CHIP ? 0xfe : 0xff));
+    run(0x1d89df);
+    for(unsigned i = 0; i < ROCK_COUNT; i++)
+      CHECK(ram[0x1571+5*i] == rockMotion[i].delay);
+    source = 0x1d8843;
+    for(int frame = 1; frame <= 24; frame++) {
+      ram[0x55] = ram[0x56] = 0;
+      run(source);
+      for(unsigned i = 0; i < ROCK_COUNT; i++) {
+        int x, y;
+        unsigned at = 0x1571+5*i;
+        bool visible = rock_position(i,21+frame,mode ? mode : 2,&x,&y);
+        CHECK(visible == (i < FIRST_CHIP || frame > (int)rockMotion[i].delay));
+        if(!visible) continue;
+        CHECK(flight_word(at+1) == (uint16_t)y);
+        CHECK(flight_word(at+3) == (uint16_t)x);
+      }
+    }
+  }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
 static void test_cliff_effects(void) {
   source = 0x05e102;
   for(unsigned slot = 0; slot < ROCK_LAYOUTS; slot++) {
@@ -4596,6 +4627,79 @@ static void test_projectile_patterns(void) {
   source = 0;
 }
 
+/* Run the normal sprite path of the original battle effect dispatcher.
+ * Verify placement, flags, size, clipping and the last visible tick. */
+static void test_effect_poses(void) {
+  static const struct { int x, y; } origins[] = {
+    {128,96},{0,0},{256,168},{112,24},{240,150}
+  };
+  source = 0x1d878a;
+  for(unsigned id = 0; id < EFFECT_POSES; id++) {
+    for(unsigned flip = 0; flip < 4; flip++) {
+      for(unsigned i = 0; i < sizeof origins/sizeof *origins; i++) {
+        int x = origins[i].x, y = origins[i].y;
+        memset(ram,0,sizeof ram);
+        ram[0x1558] = 0x80+id;
+        ram[0x1559] = 1;
+        ram[0x155a] = y;
+        ram[0x155c] = x;
+        ram[0x155d] = x >> 8;
+        ram[0x155e] = flip << 6;
+        run(source);
+        CHECK(ram[0x1558] == id && !ram[0x1559]);
+        castCheck.expected = (ActorFrame){0};
+        draw_pose_flipped(&castCheck.expected,&effectPoses[id],x,y,7,false,168,flip&1,flip&2);
+        castCheck.pending = true;
+        check_actors(&castCheck,ram);
+        if(castCheck.failed)
+          fprintf(stderr,"Effect %02x flip %u at %d,%d\n",id,flip,x,y);
+        CHECK(!castCheck.failed);
+      }
+    }
+  }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
+static void test_energy_balls(void) {
+  /* A battle update chooses the pose. The sprite pass consumes a tick
+   * of the hold time and clears the active bit when that time expires. */
+  static const unsigned actions[] = {0x22,0x27,0x29,0x31,0x38,0x3d,0x50};
+  static const unsigned sheets[] = {SHEET_GOKU,SHEET_KAIWAREMAN,SHEET_FRIEZA1,
+                                    SHEET_FRIEZA2,SHEET_FRIEZA3};
+  for(unsigned style = HELD_BALL; style <= THROWN_BALL; style++)
+    for(unsigned a = 0; a < sizeof actions/sizeof *actions; a++)
+      for(unsigned s = 0; s < sizeof sheets/sizeof *sheets; s++)
+        for(unsigned side = 0; side < 2; side++) {
+          memset(ram,0,sizeof ram);
+          unsigned actor = side ? 0x1440 : 0x1400;
+          ram[0x1540] = style;
+          ram[0x1546] = 0x80;
+          ram[0x14c2] = side;
+          ram[actor+0x34] = sheets[s];
+          ram[actor+0x21] = 24+side;
+          ram[0xb7] = actions[a];
+          ram[0xb9] = side;
+          unsigned age = 0;
+          do {
+            source = 0x05e102;
+            run(source);
+            EnergyBall ball;
+            bool active = energy_ball_frame(&ball,style,actions[a],sheets[s],24+side,side,age);
+            CHECK(active == (ram[0x1546] != 0));
+            if(!active) break;
+            CHECK(ram[0x1558] == 128+ball.size);
+            CHECK(flight_word(0x155a) == (unsigned)ball.y);
+            CHECK(flight_word(0x155c) == (unsigned)ball.x);
+            ram[0x55] = ram[0x56] = 0;
+            run(0x1d878a);
+            CHECK(++age <= 60);
+          } while(true);
+        }
+  memset(ram,0,sizeof ram);
+  source = 0;
+}
+
 static void test_effect_maps(void) {
   uint16_t screen[EFFECT_ROWS][EFFECT_COLUMNS];
   CHECK(!apply_battle_effect(screen,0x2f));
@@ -4631,12 +4735,15 @@ int main(int argc, char **argv) {
   test_actor_motion();
   test_training_motion();
   test_battle_backdrops();
+  test_effect_poses();
+  test_energy_balls();
   test_effect_maps();
   test_effect_art();
   test_effect_updates();
   test_projectile_patterns();
   test_stationary_beams();
   test_mirrored_effects();
+  test_rock_motion();
   test_cliff_effects();
   test_body_change();
   test_pose_sheets();

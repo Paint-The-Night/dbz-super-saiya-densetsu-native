@@ -1,3 +1,4 @@
+#include "engine/landing.h"
 #include "engine/ape_art.h"
 #include "art.h"
 #include "compress.h"
@@ -134,7 +135,7 @@ static bool pack_effect_sheets(Section *out) {
     FX_IMPACT, FX_LIGHTNING, FX_APPROACH, FX_FRAGMENTS
   };
   enum { COUNT = sizeof sheetsToPack/sizeof *sheetsToPack };
-  _Static_assert(15+COUNT == EFFECT_MAP_SECTIONS, "effect section count");
+  _Static_assert(19+COUNT == EFFECT_MAP_SECTIONS, "effect section count");
   static uint8_t packed[COUNT][PACKED_CAPACITY(MAX_EFFECT_TILES*16)];
   SpriteTile tiles[MAX_EFFECT_TILES];
   for(unsigned i = 0; i < COUNT; i++) {
@@ -258,6 +259,53 @@ static void pack_rush(Section *out) {
   *out = (Section){0x80cf0,sizeof data,data};
 }
 
+/* The original sprite lists are stored in a different order from
+ * their directory. The seven smoke poses precede the energy balls. */
+static bool pack_effect_poses(Section *out) {
+  static const uint8_t order[] = {
+    39,29,30,31,32,33,34,35,0,1,2,3,4,5,6,7,8,9,10,11,
+    12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,38,36,37
+  };
+  _Static_assert(sizeof order == EFFECT_POSES, "effect pose count");
+  static uint8_t data[0x81c];
+  size_t cursor = 2*EFFECT_POSES;
+  for(unsigned i = 0; i < EFFECT_POSES; i++) {
+    unsigned id = order[i];
+    const ActorPose *pose = &effectPoses[id];
+    if(!pose->count || cursor+4*pose->count+2 > sizeof data) return false;
+    word(data+2*id,0x8000+cursor);
+    data[cursor++] = pose->large;
+    for(unsigned j = 0; j < pose->count; j++) {
+      SpritePart part = pose->parts[j];
+      data[cursor++] = part.dy;
+      data[cursor++] = part.tile;
+      data[cursor++] = part.attributes;
+      data[cursor++] = part.dx;
+    }
+    data[cursor++] = 0x80;
+  }
+  *out = (Section){0xd8000,sizeof data,data};
+  return cursor == sizeof data;
+}
+
+static void pack_rock_motion(Section *out) {
+  static uint8_t flight[5*ROCK_COUNT], delays[ROCK_COUNT], positions[1+5*ROCK_COUNT];
+  positions[0] = 0x80;
+  for(unsigned i = 0; i < ROCK_COUNT; i++) {
+    const RockMotion *rock = &rockMotion[i];
+    flight[5*i] = 2*rock->layout;
+    word(flight+5*i+1,rock->dy);
+    word(flight+5*i+3,rock->dx);
+    delays[i] = rock->delay;
+    positions[1+5*i] = i < FIRST_CHIP ? 0xfe : 0xff;
+    word(positions+2+5*i,rock->y);
+    word(positions+4+5*i,rock->x);
+  }
+  out[0] = (Section){0xe8968,sizeof flight,flight};
+  out[1] = (Section){0xe89f8,sizeof delays,delays};
+  out[2] = (Section){0xe8a0d,sizeof positions,positions};
+}
+
 bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]) {
   static uint8_t early[0xbba59-0xb969c], late[0xf4b06-0xf40c6];
   if(!encode_bank(early,sizeof early,0x969c,FIRST_EFFECT_MAP,0x50) ||
@@ -271,6 +319,7 @@ bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]) {
     directory[3*i+2] = offset/0x8000;
   }
   out[2] = (Section){0x2f886,sizeof directory,directory};
+  pack_rock_motion(out+14);
   /* The recap and melee sections already include the other four maps. */
   const BattleBackdrop extra[] = {COLUMN_BANDS,HORIZONTAL_BANDS,OFFSET_BURST,DIAGONAL_BAND,COLOR_RINGS};
   for(unsigned i = 0; i < sizeof extra/sizeof *extra; i++) {
@@ -278,7 +327,8 @@ bool pack_effect_maps(Section out[EFFECT_MAP_SECTIONS]) {
     if(!out[3+i].length) return false;
   }
   pack_rush(out+8);
-  return pack_landings(out+9) && pack_flight_patterns(out+12) && pack_effect_sheets(out+13);
+  return pack_landings(out+9) && pack_flight_patterns(out+12) &&
+         pack_effect_poses(out+13) && pack_effect_sheets(out+17);
 }
 
 

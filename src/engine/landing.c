@@ -1023,8 +1023,6 @@ bool draw_short_fall(uint8_t screen[][256][3], const ChaseTiles *coast, const La
   return true;
 }
 
-typedef struct { int x, y, dx, dy, start; unsigned layout; } Boulder;
-typedef struct { int x, y, dx, dy; unsigned layout; } Chip;
 typedef struct {
   int delay, allyDelay;
 } CrashTiming;
@@ -1166,27 +1164,33 @@ static void draw_rock(uint8_t screen[][256][3], const CliffTiles *tiles, const u
   }
 }
 
-static void scatter_rocks(uint8_t screen[][256][3], const CliffTiles *tiles,
-                          const uint16_t *colors, int tick, CliffView *view) {
-  /* Near rocks split away first, then the far side bursts out on impact. */
-  for(int i = 9; i >= 0 && tick >= 34; i--) {
-    Chip c = chips[i];
-    int age = tick-34;
-    draw_rock(screen,tiles,colors,c.x+c.dx*age,c.y+c.dy*age,c.layout,view);
-  }
-  for(int i = 10; i >= 0; i--) {
-    const Boulder *b = &boulders[i];
-    int age = tick < b->start ? 0 : tick-b->start+1;
-    int left = b->x-52+b->dx*age, top = b->y+b->dy*age;
-    draw_rock(screen,tiles,colors,left,top,b->layout,view);
-  }
-}
-
 /* Training uses the cliff impact sprites at half, normal, one-and-a-half
  * or double speed. Odd negative velocities round toward minus infinity. */
 static int training_speed(int speed, unsigned tier) {
   int scaled = speed*(int)tier;
   return (scaled-(scaled < 0))/2;
+}
+
+/* The impact starts the delays at tick 22. During training, the camera
+ * and moving boulders have different origins from a normal battle. */
+bool rock_position(unsigned index, int tick, unsigned tier, int *x, int *y) {
+  if(index >= ROCK_COUNT) return false;
+  const RockMotion *rock = &rockMotion[index];
+  int age = tick-21-(int)rock->delay;
+  if(rock->layout >= FIRST_CHIP && (age <= 0 || !tier)) return false;
+  if(age < 0) age = 0;
+  *x = rock->x+training_speed(rock->dx,tier)*age;
+  *y = rock->y+training_speed(rock->dy,tier)*age;
+  return true;
+}
+
+static void moving_rocks(uint8_t screen[][256][3], const CliffTiles *tiles, const uint16_t *colors,
+                         int tick, int offset, unsigned tier, CliffView *view) {
+  for(int i = ROCK_COUNT-1; i >= 0; i--) {
+    int x, y;
+    if(rock_position(i,tick,tier,&x,&y))
+      draw_rock(screen,tiles,colors,x+offset,y+1,rockMotion[i].layout,view);
+  }
 }
 
 void draw_training_rocks(uint8_t screen[][256][3], const CliffTiles *tiles, LandingStage stage,
@@ -1202,20 +1206,7 @@ void draw_training_rocks(uint8_t screen[][256][3], const CliffTiles *tiles, Land
   int time = (int)tick-33;
   /* The slowest burst stalls while the most sprites overlap. */
   if(tier == 1) time -= (tick >= 67) + (tick >= 69) + (tick >= 76) + (tick >= 113);
-  if(tier && time >= 34)
-    for(int i = 9; i >= 0; i--) {
-      Chip c = chips[i];
-      int age = time-33;
-      draw_rock(screen,tiles,colors,c.x-20-c.dx+training_speed(c.dx,tier)*age,
-                 c.y-c.dy+training_speed(c.dy,tier)*age,c.layout,&view);
-    }
-  for(int i = 10; i >= 0; i--) {
-    const Boulder *b = &boulders[i];
-    int age = time < b->start ? 0 : time-b->start+1;
-    int left = b->x+offset+training_speed(b->dx,tier)*age;
-    int top = b->y+training_speed(b->dy,tier)*age;
-    draw_rock(screen,tiles,colors,left,top,b->layout,&view);
-  }
+  moving_rocks(screen,tiles,colors,time,offset,tier,&view);
 }
 
 static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const LandingTiles *tiles,
@@ -1269,7 +1260,7 @@ static bool draw_crash(uint8_t screen[][256][3], const ChaseTiles *coast, const 
     int rockOffset = tick < 22 ? offset+4 : tick < 24 ? 4 : 4*((tick-24)/4%2);
     const uint16_t *palette = art->groundPalette == earthPlainColors ? earthRocks : namekRocks;
     view.rocks = allyTarget && tick < 22 ? 8-rockOffset : rockOffset;
-    scatter_rocks(screen,cliff,palette,tick,&view);
+    moving_rocks(screen,cliff,palette,tick,12,2,&view);
   }
   return true;
 }

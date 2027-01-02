@@ -900,7 +900,7 @@ bool draw_ki_intro(uint8_t screen[][256][3], const ChaseTiles *coast, const Land
   if(!landing || fighter >= REV1_ENEMIES ||
      !draw_pursuit_view(screen,coast,stage,512-pan/2,512-pan,true)) return false;
   if(age >= 20 && pan < 222)
-    draw_training_rocks(screen,&landing->cliff,stage,pan,(pan ? pan-6 : 0)-64,age >= 21,0,0);
+    draw_training_rocks(screen,&landing->cliff,stage,pan,pan ? pan-6 : 0,age >= 21,0,0);
   if(pan < 88) return true;
   int x = step > KI_PAN_FRAMES ? 128 : pan-128;
   ground_shadow(screen,landing,fighter,false,false,x,0);
@@ -913,7 +913,7 @@ bool draw_ki_impact(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
   if(!landing || fighter >= REV1_ENEMIES || tier > KI_AURA_STAGES ||
      !draw_pursuit_view(screen,coast,stage,386+pan/2,260+pan,true)) return false;
   /* The sprites follow the camera a frame later than the cliff. */
-  int offset = tick < 45 ? 198-6*(int)tick : -72;
+  int offset = tick < 45 ? 262-6*(int)tick : -8;
   draw_training_rocks(screen,&landing->cliff,stage,256-pan,offset,true,tier,tick);
   if(pan >= 168) return true;
   ground_shadow(screen,landing,fighter,false,false,128-pan,0);
@@ -2495,15 +2495,66 @@ static void beam_backdrop(uint8_t screen[][256][3], unsigned tick, unsigned sky,
   }
 }
 
-static void beam_orb(uint8_t screen[][256][3], const ChaseTiles *tiles, unsigned age) {
-  unsigned base = age >= 59 || (age+1)%8 < 4 ? 2 : 4;
-  unsigned phase = age >= 59 ? 0 : (age+2)%3;
-  for(unsigned y = 0; y < 32; y++)
-    for(unsigned x = 0; x < 32; x++) {
-      unsigned u = x < 16 ? x : 31-x, v = y < 16 ? y : 31-y;
-      unsigned ink = tiles->blasts[base+16*(v/8)+u/8][v%8][u%8];
-      if(ink) color_pixel(screen[81+y][96+x],rush_colors[GOLD_AURA][phase][ink]);
+/* The actor renderer clips whole sprite pieces before drawing. A large
+ * piece spans two rows of the 16-tile-wide sprite sheet. */
+static void draw_effect_pose(uint8_t screen[][256][3], const ChaseTiles *tiles,
+                             unsigned id, int cx, int cy, unsigned phase) {
+  ActorFrame frame = {0};
+  draw_pose(&frame,&effectPoses[id],cx,cy,0,false,168,false);
+  bool smoke = id >= CLOUD_FIRST;
+  const uint16_t *palette = smoke ? smoke_colors : rush_colors[GOLD_AURA][phase];
+  for(unsigned i = frame.count; i > 0; i--) {
+    Sprite part = frame.sprites[i-1];
+    int size = part.large ? 16 : 8;
+    for(int y = 0; y < size && part.y+y < 168; y++) {
+      if(part.y+y == 0) continue;
+      unsigned v = part.attributes & 0x80 ? size-1-y : y;
+      for(int x = 0; x < size; x++) {
+        if(part.x+x < 0 || part.x+x >= 256) continue;
+        unsigned u = part.attributes & 0x40 ? size-1-x : x;
+        unsigned tile = part.tile+16*(v/8)+u/8;
+        unsigned ink = smoke ? beam_ink(smokeTiles,tile,u,v) : tiles->blasts[tile][v%8][u%8];
+        if(ink && ink < (smoke ? COUNT(smoke_colors) : 4))
+          color_pixel(screen[part.y+y][part.x+x],palette[ink]);
+      }
     }
+  }
+}
+
+bool energy_ball_frame(EnergyBall *ball, BallStyle style, unsigned action, unsigned sheet,
+                       unsigned pose, bool right, unsigned age) {
+  if(!ball) return false;
+  if(style == PULSING_BALL) {
+    if(age >= 59) return false;
+    unsigned size = action == 0x3d ? 0 : (age+1)/4%2;
+    if(action == 0x38) *ball = (EnergyBall){120,76,size};
+    else if(action == 0x3d) *ball = (EnergyBall){120,64,size};
+    else *ball = (EnergyBall){124,32,size};
+    return true;
+  }
+  if(style != HELD_BALL && style != THROWN_BALL) return false;
+  bool thrown = style == THROWN_BALL;
+  if(age >= (thrown ? 20u : 56u)) return false;
+  bool centered = sheet == SHEET_KAIWAREMAN || action == 0x50 || action == 0x31 ||
+                  action == 0x27 || (action == 0x29 && sheet != SHEET_FRIEZA1 && sheet != SHEET_FRIEZA2);
+  int x = centered ? 128 : action != 0x29 && (pose & 127) == 25 ? 144 : 112;
+  int y = sheet == SHEET_KAIWAREMAN ? 84 : 88;
+  int travel = thrown ? 2*(int)age : 0;
+  /* The first size lasts eight frames even for the faster throws. */
+  unsigned size = thrown && age >= 8 ? 1+(age-8)/2 : age/8;
+  *ball = (EnergyBall){x+(right ? travel : -travel),y-travel,size};
+  return true;
+}
+
+static void energy_ball(uint8_t screen[][256][3], const ChaseTiles *tiles,
+                        int cx, int cy, unsigned size, unsigned phase) {
+  if(size < ENERGY_BALL_SIZES) draw_effect_pose(screen,tiles,size,cx,cy,phase);
+}
+
+static void beam_orb(uint8_t screen[][256][3], const ChaseTiles *tiles, unsigned age) {
+  unsigned size = age >= 59 || (age+1)%8 < 4 ? 1 : 2;
+  unsigned phase = age >= 59 ? 0 : (age+2)%3;
+  energy_ball(screen,tiles,112,97,size,phase);
 }
 
 bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
@@ -2800,35 +2851,13 @@ static void beam_burst(uint8_t screen[][256][3], unsigned tick, unsigned phase) 
 typedef enum { LARGE_PUFF, SMALL_PUFF, WISP, FADING_WISP } PuffSize;
 typedef struct { unsigned start, x, y; PuffSize size; } SmokePuff;
 
-static void smoke_tile(uint8_t screen[][256][3], unsigned tile, unsigned x, unsigned y) {
-  for(unsigned v = 0; v < 8; v++)
-    for(unsigned u = 0; u < 8; u++) {
-      unsigned ink = beam_ink(smokeTiles,tile,u,v);
-      if(ink && ink < COUNT(smoke_colors)) color_pixel(screen[y+v][x+u],smoke_colors[ink]);
-    }
-}
-
 static void smoke_puff(uint8_t screen[][256][3], const SmokePuff *track, unsigned count, unsigned age) {
   while(count > 1 && track[1].start <= age) { track++; count--; }
-  static const unsigned tiles[] = {0,106,107,108,109,110,111,122,123,124,125,126,127,128,129,0};
-  unsigned size = 4u >> track->size;
-  if(!size) size = 1;
-  for(unsigned i = 0; i < size*size; i++) {
-    unsigned tile = track->size == LARGE_PUFF ? tiles[i] :
-                    track->size == SMALL_PUFF ? 130+i : track->size == WISP ? 134 : 135;
-    if(tile) smoke_tile(screen,tile,track->x-size*4+i%size*8,track->y-size*4+i/size*8);
-  }
+  draw_effect_pose(screen,NULL,PUFF_FIRST+track->size,track->x,track->y,0);
 }
 
 static void smoke_cloud(uint8_t screen[][256][3], unsigned age) {
-  unsigned phase = age/8%3, width = 4-phase;
-  unsigned left = 128-width*8, top = 97-width*8;
-  for(unsigned i = 0; i < width*width; i++) {
-    unsigned block = (phase == 0 ? 0 : phase == 1 ? 16 : 25)+i;
-    unsigned tile = block/8*32+block%8*2;
-    for(unsigned j = 0; j < 4; j++)
-      smoke_tile(screen,tile+j%2+j/2*16,left+i%width*16+j%2*8,top+i/width*16+j/2*8);
-  }
+  draw_effect_pose(screen,NULL,CLOUD_FIRST+age/8%3,128,97,0);
 }
 
 /* The central cloud contracts every eight frames. The two smaller
@@ -3106,39 +3135,6 @@ static bool beam_cancel(uint8_t screen[][256][3], const MeleeScene *scene, unsig
   return paint_pose(screen,scene->enemy,0,118+shake,96,true,false,false,15);
 }
 
-/* Each size uses the upper left quadrant of the blast, mirrored
- * around the center. Omitted interior cells use solid tile 11. */
-static void energy_ball(uint8_t screen[][256][3], const ChaseTiles *tiles,
-                        int cx, int cy, unsigned size, unsigned phase) {
-  static const uint8_t radius[] = {1,2,2,3,4,6,8};
-  static const uint8_t quadrant[][8][8] = {
-    {{0}},
-    {{2,3},{18,19}},
-    {{4,5},{20,21}},
-    {{2,22,23},{9,10,11},{25,26}},
-    {{2,13,14,15},{28,29,11},{32,11},{48,11}},
-    {{2,2,38,39,40,41},{2,53,54,55,11},{42,43,11},{58,59,11},{44,11},{60,11}},
-    {{2,2,2,2,64,65,66,67},{2,2,62,63,80,11},{2,38,70,71,11},{2,85,86,11},
-     {72,73,11},{88,11},{74,11},{90,11}}
-  };
-  int r = 8*radius[size];
-  /* The sprite list omits the whole top strip when it crosses
-   * the upper edge of the playfield. */
-  int top = cy-r;
-  if(top < 0) top += 16;
-  for(int y = top; y < cy+r; y++) {
-    if(y < 1 || y >= 168) continue;
-    unsigned v = y < cy ? r+y-cy : r+cy-y-1;
-    for(int x = cx-r; x < cx+r; x++) {
-      unsigned u = x < cx ? r+x-cx : r+cx-x-1;
-      unsigned tile = quadrant[size][v/8][u/8];
-      if(size && !tile) tile = 11;
-      unsigned ink = tiles->blasts[tile][v%8][u%8];
-      if(ink) color_pixel(screen[y][x],rush_colors[GOLD_AURA][phase][ink]);
-    }
-  }
-}
-
 /* Goku alternates hands every 41 frames. The first three balls
  * approach the camera. The fourth grows in place for eight frames
  * per size as the speed lines give way to the radial pattern. */
@@ -3181,13 +3177,13 @@ static bool barrage_cast(uint8_t screen[][256][3], const ChaseTiles *tiles,
   if(tick < FIRST || (shot < 3 && age >= 30))
     return paint_pose(screen,scene->hero,PALM_READY,128,96,false,false,false,15);
   if(!paint_pose(screen,scene->hero,PALM_RELEASE,right ? 120 : 128,96,right,false,false,15)) return false;
-  if(age >= 8 && tick < FLASH && (shot == 3 || age < 28)) {
-    int travel = shot == 3 ? 0 : 2*(int)(age-8);
-    unsigned size = shot == 3 ? (age-8)/8 : age < 16 ? 0 : (age-14)/2;
-    int offset = 16+travel;
+  EnergyBall ball;
+  BallStyle style = shot == 3 ? HELD_BALL : THROWN_BALL;
+  if(age >= 8 && tick < FLASH && energy_ball_frame(&ball,style,0x22,SHEET_GOKU,
+                                                   PALM_RELEASE+right,right,age-8)) {
     /* The palette holds for one frame on the third throw. */
     unsigned phase = (tick-FIRST-8-(tick >= 166))%3;
-    energy_ball(screen,tiles,128+(right ? offset : -offset),89-travel,size,phase);
+    energy_ball(screen,tiles,ball.x,ball.y+1,ball.size,phase);
   }
   return true;
 }

@@ -18,6 +18,11 @@ enum { ROCK_LAYOUTS = 15, FIRST_CHIP = 11 };
 typedef struct { int x, y; unsigned tile; } RockPiece;
 typedef struct { int count; RockPiece pieces[9]; } RockLayout;
 extern const RockLayout rockLayouts[ROCK_LAYOUTS];
+enum { ROCK_COUNT = 21 };
+typedef struct { int x, y, dx, dy; unsigned delay, layout; } RockMotion;
+extern const RockMotion rockMotion[ROCK_COUNT];
+/* World coordinates before camera translation. Tier 2 is normal speed. */
+bool rock_position(unsigned index, int tick, unsigned tier, int *x, int *y);
 extern const uint8_t cliffFace[12][21];
 unsigned debris_row(bool cloud, unsigned phase, unsigned y, uint16_t cells[12]);
 

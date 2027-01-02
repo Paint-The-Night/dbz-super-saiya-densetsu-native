@@ -5,6 +5,13 @@ static int wrapped_delta(uint16_t value, uint16_t origin) {
   return delta < 32768 ? (int)delta : (int)delta - 65536;
 }
 
+/* The sprite engine reflects offsets in one byte before adding the
+ * screen position. A distant piece can wrap to the opposite side. */
+static int reflected_offset(int offset) {
+  int reflected = -8-offset;
+  return reflected < -128 ? reflected+256 : reflected;
+}
+
 void draw_pose(ActorFrame *frame, const ActorPose *pose, int originX, int originY,
                unsigned palette, bool alternateTiles, int bottom, bool mirror) {
   draw_pose_flipped(frame,pose,originX,originY,palette,alternateTiles,bottom,mirror,false);
@@ -14,9 +21,9 @@ void draw_pose_flipped(ActorFrame *frame, const ActorPose *pose, int originX, in
                unsigned palette, bool alternateTiles, int bottom, bool mirror, bool invert) {
   for(unsigned i = 0; i < pose->count && frame->count < SPRITE_LIMIT; i++) {
     const SpritePart *part = &pose->parts[i];
-    int y = originY + (invert ? -8 - part->dy : part->dy);
+    int y = originY + (invert ? reflected_offset(part->dy) : part->dy);
     /* Mirror around the origin, accounting for the tile's width. */
-    int x = originX + (mirror ? -8 - part->dx : part->dx);
+    int x = originX + (mirror ? reflected_offset(part->dx) : part->dx);
     if(y < 0 || y >= bottom || x < -256 || x > 255) continue;
 
     /* Palette bits toggle the part's base color selection. */

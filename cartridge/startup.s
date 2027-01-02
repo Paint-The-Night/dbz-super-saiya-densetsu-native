@@ -409,6 +409,7 @@ uploadFrame:
 
 .include "player.s"
 .include "camera.s"
+.include "effect_sprites.s"
 .include "hand.s"
 .include "enemy_setup.s"
 .include "menu.s"

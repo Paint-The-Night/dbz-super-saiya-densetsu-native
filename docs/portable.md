@@ -649,6 +649,25 @@ the beam tiles in `effect_art.inc`. Edit the row positions to reshape
 the shot or the tile pixels to change its shading. A dot represents
 transparent ink. Letters start at palette index 1.
 
+The 40 layouts in `effect_poses.inc` specify the tile, position and flip
+flags of each sprite part. The C renderer uses these lists for the seven
+energy ball sizes and smoke. The cartridge build packs the same lists
+into bank $1B. The smoke placement in the player still follows the
+recorded scene. The cartridge picks offsets using its random generator.
+
+Call `energy_ball_frame` with the action, fighter sheet, pose, direction
+and age of a held, pulsing or thrown ball. A thrown ball travels two
+pixels horizontally and two pixels up per frame. Its first size lasts
+eight frames and each subsequent size lasts two. The barrage uses this
+function for all four shots.
+
+The eleven boulders and ten chips in `rockMotion` share a clock that
+starts counting down their delays on tick 22. Use `rock_position` for
+world coordinates, then apply the camera offset when drawing. Battle
+uses tier 2. Training uses tiers 1 through 4, from half to double speed.
+The graphics test checks 24 frames of motion against the cartridge for
+each training speed and a regular battle.
+
 For IDs $30 through $64, call `battle_effect_frame(id,tick)` with the
 original ID and elapsed frames. Pass the returned map to
 `battle_effect_scanline(ink,map,y)` to draw 256 palette indices.
@@ -720,7 +739,7 @@ including the two short entrances with poses 27 and 28. The field
 renderer currently plays Goku's version only. The cartridge builder
 uses the same entrance data and close-up durations as the C player.
 
-The orb uses four mirrored quadrants of the energy sprites in
+The orb uses the original sprite layouts and the energy tiles in
 `ChaseTiles.blasts`. It alternates sizes and cycles three gold palettes
 before holding the smaller size. The beam uses the separate two-bit
 sheet in `beam_art.inc`. The diagonal background pulses independently

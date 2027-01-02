@@ -259,6 +259,11 @@ enum { BEAM_CLOSEUP_COUNT = 5, BEAM_CLOSEUP_POSE = 37, BEAM_HOLD = 10,
        BEAM_CAST_X = 64, BEAM_CAST_Y = 136, BEAM_WINDUP = 30,
        FLARE_REACTIONS = 7, FLARE_HOLD = 4, FLARE_WINDUP = 60,
        SHOCK_WINDUP = 80, PALM_READY = 23, PALM_RELEASE = 24 };
+typedef struct { int x, y; unsigned size; } EnergyBall;
+typedef enum { HELD_BALL = 0x21, PULSING_BALL, THROWN_BALL } BallStyle;
+/* Coordinates are relative to the battle layer, before the display offset. */
+bool energy_ball_frame(EnergyBall *ball, BallStyle style, unsigned action, unsigned sheet,
+                       unsigned pose, bool right, unsigned age);
 unsigned flare_reaction(unsigned step);
 SoundCue kamehameha_sound(unsigned tick);
 enum { BARRAGE_HIGH = 88, BARRAGE_LOW = 104 };

@@ -12,6 +12,7 @@
 #include "effect_maps.inc"
 #include "effect_art.inc"
 #include "flight_patterns.inc"
+#include "effect_poses.inc"
 
 const FlightPattern *flight_pattern(unsigned id, bool alternateTrail) {
   if(id < NARROW_SHOT || id >= NARROW_SHOT+FLIGHT_PATTERNS) return NULL;

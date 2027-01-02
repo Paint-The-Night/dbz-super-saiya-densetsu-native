@@ -534,7 +534,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:E0B1–E101 | 02E0B1–02E101 | 81 | Pointers to 27 shared effect sheets |
 | $05:E102–E25F | 02E102–02E25F | 350 | battle_effects.s, active frame dispatch, 156 handler slots and layer assignment |
 | $05:EA52–EB30 | 02EA52–02EB30 | 223 | battle_effects.s, tile runs, compressed maps and alternating lightning |
+| $05:EED4–EFFF | 02EED4–02EFFF | 300 | battle_effects.s, pulse, throw and grow energy balls and cycle burst sprites |
 | $05:F000–F069 | 02F000–02F069 | 106 | battle_effects.s, upload the next graphics page for a radial backdrop |
+| $05:F06A–F118 | 02F06A–02F118 | 175 | battle_effects.s, horizontal and falling projectile movement |
 | $05:F119–F3A9 | 02F119–02F3A9 | 657 | battle_effects.s, flash band, stationary beams, scrolling projectiles, trail uploads and lane offsets |
 | $05:F3AA–F82A | 02F3AA–02F82A | 1,153 | battle_effects.s, cliffs, landing effects, trailing and centered auras, glow strips and backdrop selection |
 | $05:F82B–F885 | 02F82B–02F885 | 91 | battle_effects.s, load a backdrop and reset the layer scroll |
@@ -752,6 +754,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1A:F37E–F5C5 | 0D737E–0D75C5 | 584 | radar.s, blink, sprite placement, site selection and inventory check |
 | $1A:F5C6–F8B9 | 0D75C6–0D78B9 | 756 | Dragon Radar, location lists, map indices, layouts and palettes |
 | $1A:FBB8–FFFF | 0D7BB8–0D7FFF | 1,096 | $FF padding |
+| $1B:8000–881B | 0D8000–0D881B | 2,076 | Directory and 40 battle sprite layouts from effect_poses.inc |
 | $1C:8000–806B | 0E0000–0E006B | 108 | reactions.s, set battle scroll, clear offsets and format amounts |
 | $1C:806C–8135 | 0E006C–0E0135 | 202 | reactions.s, multiply 24-bit power by a 16-bit factor |
 | $1C:8136–8190 | 0E0136–0E0190 | 91 | reactions.s, divide two 40-bit numbers |
@@ -763,6 +766,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:8699–86B0 | 0E8699–0E86B0 | 24 | Battle landscape pointers for the Earth plains |
 | $1D:86C9–86E0 | 0E86C9–0E86E0 | 24 | Battle landscape pointers for the Earth sea |
 | $1D:86E1–86F8 | 0E86E1–0E86F8 | 24 | Battle landscape pointers for King Kai’s planet |
+| $1D:875F–8967 | 0E875F–0E8967 | 521 | effect_sprites.s, draw effect slots, spawn smoke and update cliff debris |
+| $1D:8968–89D0 | 0E8968–0E89D0 | 105 | Cliff debris layouts and velocities |
+| $1D:89D1–89F7 | 0E89D1–0E89F7 | 39 | effect_sprites.s, place rocks and start their timers |
+| $1D:89F8–8A0C | 0E89F8–0E8A0C | 21 | Cliff debris release delays |
+| $1D:8A0D–8A76 | 0E8A0D–0E8A76 | 106 | Initial rock positions and visibility |
+| $1D:8A77–8A84 | 0E8A77–0E8A84 | 14 | effect_sprites.s, select the acting fighter |
 | $1D:8A85–8ABC | 0E8A85–0E8ABC | 56 | hand.s, stage and remove support cards during combat |
 | $1D:8B46–8BDB | 0E8B46–0E8BDB | 150 | hand.s, deal Yajirobe’s card and check initiative |
 | $1D:8BDC–8BFB | 0E8BDC–0E8BFB | 32 | Yajirobe’s temporary battle record |
