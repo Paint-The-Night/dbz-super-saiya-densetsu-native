@@ -1296,3 +1296,4 @@ drawKai:
 .include "wishes.s"
 .include "namek_village.s"
 .include "force.s"
+.include "recovery_ship.s"

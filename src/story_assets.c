@@ -238,3 +238,40 @@ void step_force_camera(ForceCamera *c, unsigned member) {
     default: break;
   }
 }
+
+const ChapterPlayer chapterPlayers[12] = {
+  {608,712,2,8,3}, {888,1416,2,8,3}, {880,904,0,7,1}, {904,2008,1,6,1},
+  {392,648,0,4,0}, {1984,896,1,6,1}, {128,168,1,6,1}, {128,152,1,6,1},
+  {2000,856,1,4,0}, {1280,248,1,4,0}, {800,1140,0,1,4}, {128,120,0,4,0}
+};
+
+/* Four turns through the ship, then the height of the chamber lid. */
+const uint16_t recoveryStops[5] = {152,104,88,72,88};
+
+enum { CARRY_WAIT = 32, CARRY_FADE = 32, CHAMBER_LOAD = 37, CHAMBER_WAIT = 32 };
+
+RecoveryTiming recovery_timing(void) {
+  const ChapterPlayer *start = &chapterPlayers[RECOVERY_HALL];
+  unsigned distance = start->x-recoveryStops[3]+start->y-recoveryStops[2];
+  unsigned fade = CARRY_WAIT+distance+2;
+  unsigned chamber = fade+CARRY_FADE+CHAMBER_LOAD;
+  unsigned lid = chapterScenery[chapterSceneryIndex[RECOVERY_SCENERY]].members[0].y;
+  return (RecoveryTiming){fade,chamber,chamber+CHAMBER_WAIT+2*(recoveryStops[4]-lid)};
+}
+
+/* The outdoor walk leaves the eighth step due when the corridor opens.
+ * A turn overrides the walking pose until the next step. */
+CarryPose recovery_pose(unsigned tick) {
+  const ChapterPlayer *start = &chapterPlayers[RECOVERY_HALL];
+  CarryPose carry = {start->x,start->y,start->pose,0};
+  for(unsigned step = 0; step+CARRY_WAIT+1 < tick && carry.leg < 4; step++) {
+    unsigned *axis = carry.leg%2 ? &carry.x : &carry.y;
+    unsigned standing = carry.leg%2 ? 8 : 6;
+    if(step%8 == 0) carry.pose = standing+1-(step/8)%2;
+    if(--*axis == recoveryStops[carry.leg]) {
+      carry.leg++;
+      carry.pose = carry.leg%2 ? 8 : 6;
+    }
+  }
+  return carry;
+}

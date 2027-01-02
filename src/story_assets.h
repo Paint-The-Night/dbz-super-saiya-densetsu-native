@@ -16,6 +16,15 @@ typedef struct {
 } ForceCamera;
 ForceCamera begin_force_camera(unsigned member);
 void step_force_camera(ForceCamera *camera, unsigned member);
+typedef struct { unsigned x,y; uint8_t art,pose,facing; } ChapterPlayer;
+extern const ChapterPlayer chapterPlayers[12];
+extern const uint16_t recoveryStops[5];
+enum { RECOVERY_HALL = 6, RECOVERY_ROOM = 7, RECOVERY_SCENERY = 6 };
+typedef struct { unsigned fade, chamber, dialogue; } RecoveryTiming;
+RecoveryTiming recovery_timing(void);
+typedef struct { unsigned x,y,pose,leg; } CarryPose;
+CarryPose recovery_pose(unsigned tick);
+
 enum { SAIYAN_PAIR = 2, FALLING_PODS = 1, LANDED_PODS = 2 };
 typedef struct {
   uint8_t kind;

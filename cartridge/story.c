@@ -924,11 +924,7 @@ static bool pack_transformation(Section *out) {
 /* The scene index selects the player, cast and scenery independently.
  * The last camera address points beyond the map records at code. */
 static void pack_chapter_views(Section *out) {
-  static const struct { unsigned x,y; uint8_t art,pose,facing; } player[] = {
-    {608,712,2,8,3}, {888,1416,2,8,3}, {880,904,0,7,1}, {904,2008,1,6,1},
-    {392,648,0,4,0}, {1984,896,1,6,1}, {128,168,1,6,1}, {128,152,1,6,1},
-    {2000,856,1,4,0}, {1280,248,1,4,0}, {800,1140,0,1,4}, {128,120,0,4,0}
-  };
+  const ChapterPlayer *player = chapterPlayers;
   static uint8_t starts[12*10];
   for(unsigned i = 0; i < 12; i++) {
     word(starts+2*i,0x9814+8*i);
@@ -1049,6 +1045,9 @@ bool pack_story(Section out[STORY_SECTIONS]) {
      !pack_landscape_variants(out+116)) return false;
   pack_chapter_views(out+174);
   pack_force_cameras(out+178);
+  static uint8_t recovery[10];
+  for(unsigned i = 0; i < 5; i++) word(recovery+2*i,recoveryStops[i]);
+  out[180] = (Section){0x24d91,sizeof recovery,recovery};
   return pack_first_voyage(out+165) && pack_launch_poses(out+161) && pack_force(out+155) && pack_transformation(out+145) && pack_chapter_groups(out+141) && pack_dragons(out+129,out+177) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }

@@ -2863,7 +2863,7 @@ static void face_captain(FieldGame *game) {
     CHECK(render_field_game(game, screen));
   }
   CHECK(duel && changed && rematch && !game->event.active);
-  CHECK(landing == ((game->flags[2]&4) != 0) && corridor == 136);
+  CHECK(landing == ((game->flags[2]&4) != 0) && corridor == 319);
   CHECK(game->field.player.position.x == 1976 && game->field.player.position.y == 856);
   unsigned held = game->inventory.count;
   CHECK(held >= 3 && game->inventory.cards[held-1].type == CARD_ONE_STAR);

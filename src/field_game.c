@@ -589,11 +589,12 @@ static bool advance_chapter(FieldGame *game) {
       if(script == 176 && !load_enemy_art(&game->battle.art[0], F_VEGETA80)) return false;
     } else if(scene == 17 || scene == 25) {
       game->tick = 0;
-      if(script == 164 || script == 102) {
+      if(script == 102) {
         if(!load_field_map(&game->terrain, 55) || !load_room_art(&game->background, 55)) return false;
         for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
       } else if(script == 165) {
-        if(!load_field_map(&game->terrain, map_variant(16, game->flags[19])) ||
+        if(!load_field_sprites(&game->sprites,game->look) ||
+           !load_field_map(&game->terrain,map_variant(16,game->flags[19])) ||
            !load_outdoor_art(&game->background, 16)) return false;
       }
     } else if(scene == 15 || scene == 16) {
@@ -865,13 +866,22 @@ static bool step_field_event(FieldGame *game) {
   }
   if(game->chapter.active) {
     /* After the conversation outside, carry Goku through the ship. */
-    if(game->chapter.directScene == 17 && talk->cursor.script == 163 && game->tick < 136) {
+    if(game->chapter.directScene == 17 && talk->cursor.script == 163) {
       if(!game->tick) {
-        if(!load_field_map(&game->terrain, 63) || !load_room_art(&game->background, 63)) return false;
+        FieldAppearance look = {.playerArt=chapterPlayers[RECOVERY_HALL].art,.fieldArt=21};
+        if(!load_field_map(&game->terrain,63) || !load_room_art(&game->background,63) ||
+           !load_field_sprites(&game->sprites,look)) return false;
         for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
       }
-      game->tick++;
-      return true;
+      RecoveryTiming timing = recovery_timing();
+      if(game->tick == timing.chamber) {
+        if(!load_field_map(&game->terrain,55) || !load_room_art(&game->background,55)) return false;
+        for(unsigned i = 0; i < 8; i++) game->background.colors[i][0] = 0x4786;
+      }
+      if(game->tick < timing.dialogue) {
+        game->tick++;
+        return true;
+      }
     }
     return advance_chapter(game);
   }

@@ -611,6 +611,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:C905–C91D | 024905–02491D | 25 | launch.s, scroll the two sky layers during capsule flight |
 | $04:C91E–C944 | 02491E–024944 | 39 | launch.s, blend the sky colors |
 | $04:C945–CA52 | 024945–024A52 | 270 | launch.s, star movement and descent to the surface |
+| $04:CA53–CB0A | 024A53–024B0A | 184 | recovery_ship.s, load exterior, ship corridor and chamber |
+| $04:CB0B–CD1A | 024B0B–024D1A | 528 | recovery_ship.s, scripts 163–165 and scene transitions |
+| $04:CD1B–CD90 | 024D1B–024D90 | 118 | recovery_ship.s, carry Goku through the corridor |
+| $04:CD91–CD9A | 024D91–024D9A | 10 | story.c, recovery route and chamber lid stop |
+| $04:CD9B–CDBE | 024D9B–024DBE | 36 | recovery_ship.s, tint the chamber palette |
 | $04:D546–D708 | 025546–025708 | 451 | launch.s, prepare and run the capsule launch |
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |

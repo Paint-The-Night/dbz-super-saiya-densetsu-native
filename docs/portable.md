@@ -3396,8 +3396,17 @@ when Jeice is selected.
 The field test jumps to the ship coordinates after each of the three
 previous battle outcomes. It runs the duel and rematch, checks the
 one-star Dragon Ball and follows scripts 163–165 through the chamber.
-Scene 17 uses the original room layouts and indexed object art. The
-carry animation uses a fixed pose and simplified movement. The Rev 1
+Scene 17 uses the original room layouts and indexed object art. After a
+32-tick pause, the carrier walks 16 pixels up, 24 left, 64 up and 32
+left. Goku follows as a separate sprite. The four stops and the final
+height of the chamber lid come from the same table used to rebuild
+$04:CD91. After the fade and 37-tick room transfer, the lid descends
+24 pixels at one pixel every two ticks.
+
+The recovery_corridor_equivalence test synchronizes at the corridor
+entrance and compares every pixel of all 319 frames from 1644 through
+1962. The exterior and subsequent dialogue still use simplified
+presentation and fall outside this comparison. The Rev 1
 trace used reduced enemy HP, boosted ally power in the second fight
 and a forced approach to the ship to isolate the story sequence.
 

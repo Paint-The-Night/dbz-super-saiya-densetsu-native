@@ -1339,6 +1339,20 @@ static bool paint_capsule_flight(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static void recovery_chamber(const FieldGame *game, FieldScreen screen, unsigned lid) {
+  ActorFrame frame = {0};
+  const ChapterGroup *objects = &chapterScenery[chapterSceneryIndex[RECOVERY_SCENERY]];
+  for(unsigned i = 0; i < objects->count; i++) {
+    ChapterPlacement part = objects->members[i];
+    draw_pose(&frame,&scenery_poses[part.kind],part.x,i ? part.y : lid,0,true,FIELD_HEIGHT,false);
+  }
+  const ChapterPlayer *player = &chapterPlayers[RECOVERY_ROOM];
+  draw_pose(&frame,actor_shape(PLAYER_1_06),player->x,player->y-8,0,false,FIELD_HEIGHT,false);
+  ChapterPlacement goku = chapterCast[chapterCastIndex[8]].members[0];
+  draw_pose(&frame,actor_shape(WALKER_51_0),goku.x,goku.y,0,true,FIELD_HEIGHT,false);
+  paint_field_sprites(screen+1,FIELD_HEIGHT-1,&game->sprites,&frame);
+}
+
 static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   unsigned script = game->talk.cursor.script;
   memset(screen, 0, sizeof(FieldScreen));
@@ -1373,13 +1387,33 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
       terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){camera.x,camera.y+y},
                        FIELD_WIDTH, &screen[y][0][0]);
     if(corridor) {
-      unsigned t = game->tick;
-      unsigned x = t < 16 ? 128 : t < 40 ? 144-t : t < 104 ? 104 : 208-t;
-      unsigned y = t < 16 ? 168-t : t < 40 ? 152 : t < 104 ? 192-t : 88;
-      draw_carried_goku(screen, x-16, y-15);
+      memset(screen[0],0,sizeof screen[0]);
+      unsigned age = game->tick-1;
+      RecoveryTiming timing = recovery_timing();
+      if(age >= timing.chamber) {
+        unsigned t = age-timing.chamber;
+        unsigned lid = chapterScenery[chapterSceneryIndex[RECOVERY_SCENERY]].members[0].y;
+        unsigned drop = recoveryStops[4]-lid;
+        /* The lid moves every other tick and appears one frame later. */
+        unsigned remaining = (timing.dialogue-age+2)/2;
+        if(remaining < drop) lid = recoveryStops[4]-remaining;
+        recovery_chamber(game,screen,lid);
+        dim_screen(screen,t ? t-1 : 0);
+        return true;
+      }
+      CarryPose carry = recovery_pose(age);
+      const ChapterPlacement *body = chapterCast[chapterCastIndex[7]].members;
+      const ChapterPlayer *start = &chapterPlayers[RECOVERY_HALL];
+      draw_pose(&frame,actor_shape(PLAYER_1_06+carry.pose-6),carry.x,carry.y-8,0,false,FIELD_HEIGHT,false);
+      draw_pose(&frame,actor_shape(carry.leg%2 ? WALKER_51_4 : WALKER_51_2),
+                carry.x+body->x-start->x,carry.y+body->y-start->y,0,true,FIELD_HEIGHT,false);
+      paint_field_sprites(screen+1,FIELD_HEIGHT-1,&game->sprites,&frame);
+      if(age >= timing.fade) dim_screen(screen,age >= timing.fade+16 ? 0 : timing.fade+16-age);
+      else dim_screen(screen,age ? age-1 : 0);
       return true;
     }
-    if(script == 164 || script == 102) {
+    if(script == 164) recovery_chamber(game,screen,recoveryStops[4]);
+    else if(script == 102) {
       unsigned lift = script == 102 && !game->talk.more ? 24 : 0;
       for(unsigned y = 0; y < 104; y++)
         for(unsigned x = 0; x < 64; x++) {

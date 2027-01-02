@@ -850,7 +850,15 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     int16_t samples[1068];
     snes_setSamples(snes,samples,533);
     if(frame < start) continue;
-    if(frame == start && (scene == 10 || scene == 16)) {
+    if(frame == start && scene == 17) {
+      /* Synchronize at the room transfer after the outdoor dialogue. */
+      game.event.active = game.chapter.active = true;
+      game.chapter.directScene = 17;
+      game.chapter.line = 1;
+      game.talk.cursor.script = 163;
+      game.tick = 0;
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+    } else if(frame == start && (scene == 10 || scene == 16)) {
       game.event.active = game.chapter.active = true;
       game.chapter.directScene = scene;
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
@@ -1831,6 +1839,11 @@ int main(int argc, char **argv) {
   }
   if(argc == 3 && !strcmp(argv[2],"--village")) {
     compare_pose_scene(rom,size,10,1300,1276,1409);
+    free(rom);
+    return 0;
+  }
+  if(argc == 3 && !strcmp(argv[2],"--carry")) {
+    compare_pose_scene(rom,size,17,1300,1644,1962);
     free(rom);
     return 0;
   }
