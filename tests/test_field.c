@@ -4877,6 +4877,45 @@ static void test_launch_menu(void) {
   CHECK(step_field_game(&game,back) && b->phase == ENTER_COMMANDS);
 }
 
+static void test_ape_punch(void) {
+  /* Rev 1 action $6D forced in the map 11 replay. The lower panel
+   * belongs to the interrupted battle, so compare just the action. */
+  static const struct { bool reverse; unsigned grade, frames; const char *digest; } captures[] = {
+    {false,1,155,"a2c91c1f724cf37a8f4d940ae3f58b7cea7ff3317a31015e304b3d7de19c892f"},
+    {false,2,178,"b1344bbe934736fb904c25ab2637103aa7df20bc167d291db883b619f94c83e0"},
+    {false,3,195,"380aa81f7f29617b0ad5aac5f630467dce06fc02a006f2d05d506d3bc2403013"},
+    {true,1,153,"a93cd0072469bfafc233b58aee2b641b930f9ff261f2d4c65abb6e238ab3c02f"},
+    {true,2,174,"0bf19d9c5635796d1db0733dc6a81939d45d0f70a57311b3120eeedd584676c9"},
+    {true,3,192,"522034ca85b3d3eb2ae3affebf293dcf65b39b620295cea775c98cc7e945b532"},
+    {false,0,209,"21a1534686a19872d1b213468e64bcc3d5db5cdc0741f0004da9fff29ecfe031"},
+    {true,0,193,"7552119c2dda47236c6aff41500cd1e1165aaaa3ec26959317c97c2d6cd7d5ea"}
+  };
+  static FieldGame game;
+  static FieldScreen screen;
+  CHECK(start_field_game(&game));
+  for(unsigned i = 0; i < sizeof captures/sizeof captures[0]; i++) {
+    bool reverse = captures[i].reverse;
+    unsigned grade = captures[i].grade;
+    bool dodge = grade == 0;
+    MeleeScene scene = {
+      .move=melee_move(0x6d,!dodge,grade), .grade=grade, .enemyAttacks=reverse,
+      .hero=reverse ? F_GOHAN : F_GOHAN16, .enemy=reverse ? F_VEGETA17 : F_VEGETA,
+      .heroCard={3,5,2}, .enemyCard={7,6,4}, .hp=170, .ki=52, .power=9000,
+      .enemyHp=200, .enemyMaxHp=400
+    };
+    CHECK(melee_is_ape_punch(scene.move) && melee_is_dodge(scene.move) == dodge && can_draw_melee(&scene));
+    CHECK(!melee_has_landing(scene.move) && melee_duration(&scene) == captures[i].frames);
+    uint8_t hashes[209*64+1];
+    for(unsigned tick = 0; tick < captures[i].frames; tick++) {
+      CHECK(draw_melee(screen,&game.pursuit.tiles,NULL,&game.font,&scene,tick));
+      dbz_sha256(&screen[0][0][0],168*sizeof screen[0],(char *)hashes+64*tick);
+    }
+    char digest[65];
+    dbz_sha256(hashes,64*captures[i].frames,digest);
+    CHECK(!strcmp(digest,captures[i].digest));
+  }
+}
+
 static void test_tail_menu(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -4939,10 +4978,16 @@ static void test_tail_menu(void) {
   CHECK(return_to_field(&escape,&party,&game.battle.rules.deck,&rolls,0));
   CHECK(party.heroes[0].type == F_GOHAN && party.heroes[0].power == base);
   CHECK(party.heroes[0].hp == hero->hp-1);
+  bool punched = false;
   for(unsigned tick = 0; tick < 1000 && b->phase != NO_BATTLE; tick++) {
     CHECK(b->phase != DEFEAT);
+    if(game.battle.meleeFrames && game.battle.melee.move == APE_PUNCH) {
+      CHECK(render_field_game(&game,screen));
+      punched = true;
+    }
     CHECK(step_field_game(&game,b->phase == ENTER_COMMANDS ? automatic : confirm));
   }
+  CHECK(punched);
   CHECK(b->phase == NO_BATTLE && hero->type == F_GOHAN && hero->power == base);
   CHECK(game.inventory.count == 1 && game.inventory.cards[0].type == CARD_TAIL);
 }
@@ -8354,6 +8399,7 @@ int main(void) {
   test_porunga_menu();
   test_shenron_menu();
   test_launch_menu();
+  test_ape_punch();
   test_tail_menu();
   test_vegeta_card_menu();
   test_yajirobe_menu();

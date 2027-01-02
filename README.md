@@ -558,7 +558,10 @@ With Gohan conscious, open the bag before assigning commands. Select the
 card with Z, then press Z again to confirm or X to cancel. Once you give
 orders, Gohan transforms before ordinary turns and fights with ten times
 his battle power. Press X during the transformation to skip to the
-BP display. Gohan still gets to play his card.
+BP display. Gohan still gets to play his card. When he punches a
+normal-sized opponent, the camera cuts from his face to his fist.
+The defender can block, recoil or jump over the punch. Great Ape
+Vegeta uses the same attack from the other side.
 
 Vegeta (ベジータ) joins your team for one battle at level 17 with
 24,000 BP. Use the card before assigning commands, then choose him
@@ -926,8 +929,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**876,009 bytes come from source**, including 42,528 bytes of bank fill.
-The build copies 172,567 bytes from
+**876,640 bytes come from source**, including 42,528 bytes of bank fill.
+The build copies 171,936 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

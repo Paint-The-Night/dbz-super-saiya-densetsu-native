@@ -170,6 +170,28 @@ static void queue_gravity_strike(FieldGame *game, const StartingHealth *health) 
   b->gravityFrames = gravity_strike_frames(&b->melee);
 }
 
+static bool prepare_melee_stage(FieldGame *game, MeleeMove move, BattleField field,
+                                BattleSurface surface, ImpactView view) {
+  FieldBattle *b = &game->battle;
+  const Terrain *map = &game->terrain.map;
+  WorldPoint position = game->field.player.position;
+  unsigned x = position.x/256, y = position.y/256;
+  if(map->indoors || x >= map->width || y >= map->height) return false;
+
+  if(!melee_has_landing(move)) {
+    if(field == EARTH_FIELD) view = surface == SEA_CELL ? EARTH_WATER : EARTH_LAND;
+    else if(field == NAMEK_FIELD) view = surface == SEA_CELL ? NAMEK_WATER : NAMEK_LAND;
+    else if(field == KAI_FIELD && (move == CLIMBING_STRIKE || move == RISING_KICK ||
+                                   move == GUARDED_CLIMB || move == GUARDED_RISE ||
+                                   move == LAUNCH_COMBO || move == GUARDED_LAUNCH || melee_is_dodge(move))) view = KAI_PLANET;
+  }
+  if(view == IMPACT_VIEWS) return false;
+  b->landingStage = landing_stage(view,map->layout[y*map->width+x]);
+  if(b->landingStage == LANDING_STAGES || !load_chase_tiles(&game->pursuit.tiles) ||
+     !load_landing_tiles(&b->landing)) return false;
+  return true;
+}
+
 static void queue_impact(FieldGame *game, const StartingHealth *health) {
   FieldBattle *b = &game->battle;
   Encounter *battle = &b->encounter;
@@ -180,7 +202,7 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
   }
   if(!b->resolved || actor.side == ASSIST_TURN || b->last.move.id || b->last.skipped || b->last.grabbed || b->last.struggle ||
      battle->phase == ENEMY_FLED ||
-     game->building >= 0 || game->objects.map >= MAP_COUNT || gravity_group(battle->group)) return;
+     game->objects.map >= MAP_COUNT || gravity_group(battle->group)) return;
   BattleField field = battleFields[game->objects.map];
   BattleSurface surface = battle_surface(&game->terrain.map,game->field.player.position);
   bool ally = actor.side == ALLY_TURN;
@@ -190,30 +212,15 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
   unsigned grade = b->last.damage.grade;
   bool heavy = b->last.score && grade == 4;
   MeleeMove move = melee_move(action,b->last.score != 0,grade);
-  if(move == MELEE_MOVES) return;
+  if(move == MELEE_MOVES || (game->building >= 0 && !melee_is_ape_punch(move))) return;
   /* The dive samples the low bit of the first stream at contact.
    * The host still resolves the entire attack before animating it. */
   b->impact = heavy && melee_has_landing(move) ? impact_scene(field,surface,action,b->rng.first%2 != 0)
                     : (ImpactScene){IMPACT_VIEWS,STRAIGHT_DOWN};
   if(b->impact.view != IMPACT_VIEWS) b->impactFrames = IMPACT_FRAMES;
   if(b->last.target >= (ally ? ENEMY_SLOTS : ALLY_SLOTS)) return;
-  const Terrain *map = &game->terrain.map;
-  WorldPoint position = game->field.player.position;
-  unsigned x = position.x/256, y = position.y/256;
-  if(map->indoors || x >= map->width || y >= map->height) return;
-
   ImpactView view = b->impact.view;
-  if(!melee_has_landing(move)) {
-    if(field == EARTH_FIELD) view = surface == SEA_CELL ? EARTH_WATER : EARTH_LAND;
-    else if(field == NAMEK_FIELD) view = surface == SEA_CELL ? NAMEK_WATER : NAMEK_LAND;
-    else if(field == KAI_FIELD && (move == CLIMBING_STRIKE || move == RISING_KICK ||
-                                   move == GUARDED_CLIMB || move == GUARDED_RISE ||
-                                   move == LAUNCH_COMBO || move == GUARDED_LAUNCH || melee_is_dodge(move))) view = KAI_PLANET;
-  }
-  if(view == IMPACT_VIEWS) return;
-  b->landingStage = landing_stage(view,map->layout[y*map->width+x]);
-  if(b->landingStage == LANDING_STAGES || !load_chase_tiles(&game->pursuit.tiles) ||
-     !load_landing_tiles(&b->landing)) return;
+  if(!melee_is_ape_punch(move) && !prepare_melee_stage(game,move,field,surface,view)) return;
   unsigned player = ally ? actor.slot : b->last.target;
   unsigned opponent = ally ? b->last.target : actor.slot;
   const Hero *hero = &battle->heroes[player];
@@ -237,6 +244,13 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
     .hp=health->allies[player], .ki=hero->ki, .power=hero->power,
     .enemyHp=health->opponents[opponent], .enemyMaxHp=enemy->maxHp
   };
+  if(melee_is_ape_punch(move)) {
+    /* Victory can restore Gohan before his finishing blow plays. */
+    b->melee.hero = ally ? b->last.attackerType : b->last.defenderType;
+    b->melee.enemy = ally ? b->last.defenderType : b->last.attackerType;
+    b->melee.power = health->power[player];
+    b->melee.stage = LANDING_STAGES;
+  }
   if(!can_draw_melee(&b->melee)) return;
   b->meleeFrames = melee_duration(&b->melee);
   /* A miss or guard leaves both health bars unchanged. Keep the cards
@@ -268,7 +282,7 @@ static void queue_intro(FieldGame *game, const StartingHealth *health) {
   FieldBattle *b = &game->battle;
   if(!b->resolved || b->encounter.nextTarget != 1) return;
   if(b->meleeFrames) {
-    if(b->melee.groupKick || b->melee.stage >= KAI_HOUSE_STAGE) return;
+    if(melee_is_ape_punch(b->melee.move) || b->melee.groupKick || b->melee.stage >= KAI_HOUSE_STAGE) return;
   } else {
     const AttackPanel *panel = &b->attackPanel;
     if(!b->last.move.id || !panel->line || panel->line == 14 ||

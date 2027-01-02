@@ -19,7 +19,7 @@ enum { BATTLE_SCENE_SECTIONS = 10 };
 void pack_scripted_battles(Section out[BATTLE_SCENE_SECTIONS]);
 enum { TECHNIQUE_SECTIONS = 24 };
 bool pack_techniques(Section out[TECHNIQUE_SECTIONS]);
-enum { MELEE_SECTIONS = 8 };
+enum { MELEE_SECTIONS = 17 };
 bool pack_melee(Section out[MELEE_SECTIONS]);
 enum { TRAINING_MOTION_SECTIONS = 3 };
 bool pack_training_motion(Section out[TRAINING_MOTION_SECTIONS]);

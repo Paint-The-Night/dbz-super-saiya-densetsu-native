@@ -237,6 +237,7 @@ SoundCue melee_sound(const MeleeScene *scene, unsigned tick) {
         last = scene->enemyAttacks ? CUE_HEAVY_STRIKE : CUE_STRIKE;
       }
       break;
+    case APE_PUNCH_DODGE: return tick == 130u-scene->enemyAttacks ? CUE_DODGE : CUE_SILENT;
     case FLYING_KICK_DODGE: return tick == 16u+scene->enemyAttacks ? CUE_DODGE : CUE_SILENT;
     case DROP_DODGE: return tick == 15 ? CUE_DODGE : CUE_SILENT;
     case UPWARD_DODGE: case RISING_KICK_DODGE: case LAUNCH_DODGE:
@@ -299,6 +300,7 @@ MeleeMove melee_move(unsigned action, bool hit, unsigned grade) {
   /* Actions 19 and 20 use the same dash as 14 and 15, with a punch
    * in place of the kick. The terrain still selects the background. */
   if(action == 19 || action == 20) action -= 5;
+  if(action == 0x6d && grade <= 4) return hit ? APE_PUNCH : APE_PUNCH_DODGE;
   if(action >= COUNT(moves)) return MELEE_MOVES;
   if(!hit) return moves[action].miss;
   MeleeMove move = moves[action].strike;
@@ -355,13 +357,17 @@ static bool pursuit_guard(MeleeMove move) {
   return move == GUARDED_CHASE || move == GUARDED_CHARGE || move == GUARDED_DOUBLE;
 }
 
+bool melee_is_ape_punch(MeleeMove move) {
+  return move == APE_PUNCH || move == APE_PUNCH_DODGE;
+}
+
 bool melee_is_guard(MeleeMove move) {
   if(pursuit_guard(move) || move == GUARDED_LAUNCH) return true;
   return move == GUARDED_STRIKE || move == GUARDED_KICK || move == GUARDED_DROP || guard_retreat(move);
 }
 
 bool melee_is_dodge(MeleeMove move) {
-  return move == UPWARD_DODGE || move == RISING_KICK_DODGE || move == LAUNCH_DODGE ||
+  return move == APE_PUNCH_DODGE || move == UPWARD_DODGE || move == RISING_KICK_DODGE || move == LAUNCH_DODGE ||
          move == DROP_DODGE || move == FLYING_KICK_DODGE || pursuit_dodge(move);
 }
 
@@ -371,7 +377,11 @@ static bool supports_poses(unsigned fighter, MeleeMove move, bool striking, bool
   unsigned sheet = fighter_sprites[fighter].sheet;
   SpriteTile tiles[MAX_POSE_TILES];
   bool needed[SHEET_SLOTS] = {[5]=true};
-  if(melee_is_dodge(move)) {
+  if(melee_is_ape_punch(move)) {
+    needed[5] = false;
+    needed[0] = true;
+    if(move == APE_PUNCH_DODGE) needed[10] = needed[11] = true;
+  } else if(melee_is_dodge(move)) {
     if(move == FLYING_KICK_DODGE) needed[DASH_START] = needed[dash_strike_pose(powerStrike)] = striking;
     else {
       needed[9] = true;
@@ -417,7 +427,7 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 }
 
 bool melee_has_landing(MeleeMove move) {
-  return move != DROP_COMBO && move != LAUNCH_COMBO && !melee_is_dodge(move) && !melee_is_guard(move) && move != RECOVERING_FALL && move != SHORT_FALL &&
+  return move != APE_PUNCH && move != DROP_COMBO && move != LAUNCH_COMBO && !melee_is_dodge(move) && !melee_is_guard(move) && move != RECOVERING_FALL && move != SHORT_FALL &&
          move != FLYING_KICK && move != RISING_KICK && move != CLIMBING_STRIKE &&
          move != DESCENDING_COMBO && move != AIR_COMBO && move != AIR_CHASE && move != AIR_CHARGE && move != AIR_DOUBLE_STRIKE;
 }
@@ -500,6 +510,12 @@ enum { SPLASH_RESULT = 294 };
 static unsigned defeat_fast_age(unsigned confirm, unsigned start);
 
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && melee_is_ape_punch(scene->move)) {
+    if(scene->move == APE_PUNCH_DODGE) return scene->enemyAttacks ? 193 : 209;
+    if(scene->grade < 2) return scene->enemyAttacks ? 153 : 155;
+    if(scene->grade == 2) return scene->enemyAttacks ? 174 : 178;
+    return scene->enemyAttacks ? 192 : 195;
+  }
   if(scene && scene->groupKick) return kick_clear(scene)+10;
   if(scene && pursuit_guard(scene->move)) return pursuit_guard_duration(scene);
   if(scene && scene->move == GUARDED_LAUNCH) {
@@ -565,10 +581,13 @@ bool can_draw_melee(const MeleeScene *scene) {
              scene->move == GUARDED_RISE || scene->move == GUARDED_CLIMB ||
              scene->move == SKY_LAUNCH || scene->move == LAUNCH_COMBO || scene->move == GUARDED_LAUNCH ||
              scene->move == RISING_KICK || scene->move == CLIMBING_STRIKE;
-  if((unsigned)scene->stage >= (kai ? LANDING_STAGES : KAI_HOUSE_STAGE) ||
+  if((!melee_is_ape_punch(scene->move) && (unsigned)scene->stage >= (kai ? LANDING_STAGES : KAI_HOUSE_STAGE)) ||
      !battle_card_tiles(card,scene->heroCard) || !battle_card_tiles(card,scene->enemyCard)) return false;
   unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
+  if(melee_is_ape_punch(scene->move))
+    return scene->grade <= 4 && great_ape_form(actor) && !great_ape_form(target) &&
+           supports_poses(target,scene->move,false,false,false);
   MeleeMove path = pursuit_path(scene->move);
   if(path == DROP_COMBO || path == GUARDED_DROP) path = DROP_STRIKE;
   if(path == LAUNCH_COMBO || path == GUARDED_LAUNCH) path = SKY_LAUNCH;
@@ -1846,10 +1865,14 @@ static bool guarded_launch(uint8_t screen[][256][3], const ChaseTiles *tiles, co
   return tick != 326 || status_portraits(screen,scene);
 }
 
+static bool draw_ape_punch(uint8_t screen[][256][3], const MeleeScene *scene, int tick);
+
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
   if(!scene || (unsigned)scene->move >= MELEE_MOVES || !tiles || !font || !screen ||
      tick >= melee_duration(scene)) return false;
+  if(melee_is_ape_punch(scene->move))
+    return draw_ape_punch(screen,scene,tick) && status_panel(screen,font,scene);
   bool reverse = scene->enemyAttacks;
   unsigned target = reverse ? scene->hero : scene->enemy;
   MeleePose poses[2];
@@ -2876,10 +2899,10 @@ bool advance_beam_flight(MeleeScene *scene, unsigned *remaining, bool confirm) {
   return true;
 }
 
-static bool vertical_lines(uint8_t screen[][256][3], int scroll, bool dim) {
+static bool vertical_lines(uint8_t screen[][256][3], int scroll, bool dim, bool reverse) {
   LightColumn sky[32][32];
   if(!load_light_columns(sky)) return false;
-  const RushGradient *gradient = &rush_gradients[0];
+  const RushGradient *gradient = &rush_gradients[reverse];
   for(unsigned y = 1; y < 168; y++)
     for(unsigned x = 0; x < 256; x++) {
       LightColumn tile = sky[((y+scroll)/8)%32][x/8];
@@ -2918,7 +2941,7 @@ static bool beam_dodge(uint8_t screen[][256][3], const MeleeScene *scene, unsign
     dim = tick < 129 ? tick >= 121 && tick < 125 :
           tick < 157 ? (tick+13)%16 < 8 : tick < 172 && tick%8 < 4;
   }
-  if(!vertical_lines(screen,-16*(int)steps,dim)) return false;
+  if(!vertical_lines(screen,-16*(int)steps,dim,false)) return false;
   return tick < 129 || paint_pose(screen,enemy,10,120,116,true,false,false,
                                   returning_columns(tick-129,false,false));
 }
@@ -3254,7 +3277,7 @@ bool draw_solar_flare(uint8_t screen[][256][3], const TextFont *font, const Mele
   } else if(remaining > FLARE_EXIT) {
     unsigned step = tick < FLARE_LINES+2 ? 0 : tick-FLARE_LINES-1;
     bool dim = step < 30 && (!step || (step-1)%8 >= 4);
-    if(!vertical_lines(screen,-10*(int)step,dim)) return false;
+    if(!vertical_lines(screen,-10*(int)step,dim,false)) return false;
   } else horizontal_lines(screen,&rush_gradients[0],0,false,rush_gradients[0].streak);
 
   if(tick >= 29 && tick < FLARE_FLASH+2 &&
@@ -3335,13 +3358,7 @@ static void diamond_backdrop(uint8_t screen[][256][3], unsigned palette,
   }
 }
 
-static bool draw_ape(uint8_t screen[][256][3], GreatApe ape, unsigned pose) {
-  /* Face sprites sit behind the high-priority body layer. Map cells
-   * use 2-bit ink and select a four-color group independently. */
-  SpriteTile tiles[APE_SHEET_TILES];
-  unsigned layer = ape.gohan ? GOHAN_BODY : VEGETA_BODY;
-  const BattleEffectMap *map = &apeMaps[layer];
-  const uint16_t *colors = apeBodyColors+(ape.gohan ? 32 : 0);
+static bool draw_ape_face(uint8_t screen[][256][3], GreatApe ape, unsigned pose, SpriteTile *tiles) {
   unsigned count = load_ape_face(tiles,ape.gohan);
   const ApeLayout *face = &apeLayouts[pose];
   for(unsigned i = 0; i < face->count; i++) {
@@ -3359,7 +3376,21 @@ static bool draw_ape(uint8_t screen[][256][3], GreatApe ape, unsigned pose) {
       }
     }
   }
-  count = load_ape_layer(tiles,layer);
+  return true;
+}
+
+typedef enum { APE_BODY_ONLY, APE_WITH_FACE, APE_FIST } ApePart;
+
+static bool draw_ape(uint8_t screen[][256][3], GreatApe ape, ApePart part, unsigned pose) {
+  /* Face sprites sit behind the high-priority body layer. Map cells
+   * use 2-bit ink and select a four-color group independently. */
+  SpriteTile tiles[APE_SHEET_TILES];
+  if(part == APE_WITH_FACE && !draw_ape_face(screen,ape,pose,tiles)) return false;
+  ApeLayer layer = ape.gohan ? GOHAN_BODY : VEGETA_BODY;
+  if(part == APE_FIST) layer = ape.gohan ? GOHAN_ARM : VEGETA_ARM;
+  const BattleEffectMap *map = &apeMaps[layer];
+  const uint16_t *colors = apeBodyColors+(ape.gohan ? 32 : 0);
+  unsigned count = load_ape_layer(tiles,layer);
   for(unsigned row = 0; row < map->height; row++) {
     const BattleEffectRow *run = &map->rows[row];
     for(unsigned i = 0; i < run->count; i++) {
@@ -3381,6 +3412,115 @@ static bool draw_ape(uint8_t screen[][256][3], GreatApe ape, unsigned pose) {
   return true;
 }
 
+/* $1E:8F7D. Count movement steps from contact, excluding the left
+ * attacker's extra frames for changing the target sprite and camera. */
+static bool punch_target(uint8_t screen[][256][3], const MeleeScene *scene, int age) {
+  bool reverse = scene->enemyAttacks;
+  unsigned target = reverse ? scene->hero : scene->enemy;
+  bool guard = scene->grade < 2;
+  int step = age+reverse;
+  if(!reverse && !guard) step -= (age>=5)+(age>=14)+(scene->grade==2 && age>=31);
+  unsigned pose = 0;
+  int x = 126;
+  if(age < -6) x += 6*(-6-age);
+  if(step > 0) {
+    if(guard) {
+      pose = step <= 11+!reverse ? 4 : 0;
+      x += 6*(step < 11 ? step : 11);
+    } else if(step < 13) {
+      pose = step < 5 ? 4 : 3;
+      x += 9*step;
+    } else if(step < 29) {
+      /* Follow the defender from the opposite edge of the next shot. */
+      pose = 3;
+      x = -23+9*(step-13);
+    } else if(scene->grade == 2) {
+      x = 112+(9*(step-28)+reverse)/2;
+      if(x > 130) x = 130;
+    } else {
+      pose = 3;
+      x = step == 29 ? 121 : 130;
+      if(step >= 31 && step < 51 && (step-31)%4 < 2) x += reverse ? -2 : 2;
+    }
+  }
+  if(!paint_pose(screen,target,pose,x-8,96,true,false,reverse,15)) return false;
+  if(step >= 1 && step <= 8+reverse)
+    contact_flash(screen,target,reverse,7,126,96,step%4 >= 2);
+  return true;
+}
+
+/* $8266. After the jump, the left attacker gets two frames per
+ * fade step. The right attacker gets one and a different palette. */
+static bool dodge_punch(uint8_t screen[][256][3], const MeleeScene *scene, int jump) {
+  bool reverse = scene->enemyAttacks;
+  unsigned target = reverse ? scene->hero : scene->enemy;
+  int age = jump-(reverse ? 34 : 36);
+  if(jump >= 24) {
+    int steps = age < 0 ? 0 : reverse ? age : age < 28 ? age/2+1 : age-13;
+    bool dim = reverse ? (age+16)%8 < 4 :
+               age < 0 ? age >= -9 && age < -5 :
+               age < 28 ? age%16 < 8 : (age+2)%8 < 4;
+    if(!vertical_lines(screen,-16*steps,dim,reverse)) return false;
+  } else if(jump >= 18) {
+    for(unsigned y = 1; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++)
+        color_pixel(screen[y][x],rush_gradients[reverse].streak);
+  }
+  if(age >= reverse) {
+    unsigned phase = reverse ? 2*(age-1) : age;
+    return paint_pose(screen,target,10,120,115+reverse,true,false,reverse,
+                      returning_columns(phase,false,false));
+  }
+  if(jump < 10-reverse)
+    return paint_pose(screen,target,11,118,81-9*jump,true,false,reverse,15);
+  /* The last row of sprite tiles wraps back into the bottom of the
+   * action window before the new pose replaces the jumping fighter. */
+  if(jump < 17+2*reverse) return true;
+  return paint_pose(screen,target,11,118,jump < 19 ? 184 : 175,true,false,reverse,15);
+}
+
+/* $1E:8F32. The opening pan and the fist use separate tile maps.
+ * Stop the speed lines while loading the second map and target poses. */
+static bool draw_ape_punch(uint8_t screen[][256][3], const MeleeScene *scene, int tick) {
+  bool reverse = scene->enemyAttacks;
+  bool dodge = scene->move == APE_PUNCH_DODGE;
+  bool knockback = !dodge && scene->grade >= 2;
+  int jump = dodge ? tick-130+reverse : -1;
+  if(jump >= 18) {
+    memset(screen[0],0,sizeof screen[0]);
+    return dodge_punch(screen,scene,jump);
+  }
+  if(jump >= 0 && !reverse) tick--;
+  int age = tick-133;
+  int cut = 13-2*reverse;
+  int clock = tick-(tick>=63)-(tick>=64)-(tick>=66)-(!reverse && tick>=100);
+  if(!dodge && !reverse && age >= 0) {
+    clock--;
+    clock -= knockback ? (age>=5)+(age>=14)+(scene->grade==2 && age>=31) : age>=12;
+  }
+  int scroll = clock;
+  if(!dodge && !knockback && age >= 0) scroll = reverse ? 129 : 128;
+  if(knockback && age >= cut) {
+    int travel = age-cut-!reverse;
+    scroll = (reverse ? 7 : 2)+(travel < 0 ? 0 : travel > 16 ? 16 : travel);
+  }
+  horizontal_lines(screen,&rush_gradients[reverse],(reverse ? -16 : 16)*scroll,clock%8 >= 4,0);
+
+  unsigned actor = reverse ? scene->enemy : scene->hero;
+  GreatApe ape = great_ape_layer(actor,reverse,false,false);
+  if(tick < 62) {
+    if(tick > 30) ape.x = (reverse ? -6 : 6)*(tick-30);
+    return draw_ape(screen,ape,tick ? APE_WITH_FACE : APE_BODY_ONLY,0);
+  }
+  int reach = tick-119+reverse;
+  if(reach >= 0 && (!knockback || age < cut)) {
+    ape.x = (reverse ? 1 : -1)*(192-12*(reach < 13 ? reach : 13));
+    if(!draw_ape(screen,ape,APE_FIST,0)) return false;
+  }
+  if(jump > 0) return dodge_punch(screen,scene,jump);
+  return tick < 100 || punch_target(screen,scene,age);
+}
+
 bool draw_gohan_change(uint8_t screen[][256][3], const TextFont *font, unsigned fighter, unsigned tick) {
   if(!screen || !font || tick >= GOHAN_CHANGE_FRAMES) return false;
   /* $1E:AB41 after the camera centers. The palette and scroll pause
@@ -3396,7 +3536,7 @@ bool draw_gohan_change(uint8_t screen[][256][3], const TextFont *font, unsigned 
   if(tick >= 126) {
     GreatApe ape = great_ape_layer(fighter,false,false,false);
     ape.y = tick < 198 ? 2*(198-tick) : 0;
-    if(!draw_ape(screen,ape,tick < 228 ? 0 : tick < 233 ? 1 : 2)) return false;
+    if(!draw_ape(screen,ape,APE_WITH_FACE,tick < 228 ? 0 : tick < 233 ? 1 : 2)) return false;
   }
   /* The portrait drawing arrives one frame before its palette. */
   return draw_change_panel(screen,font,tick < 116 ? fighter : F_GOHAN16,
@@ -3784,7 +3924,7 @@ bool draw_shockwave(uint8_t screen[][256][3], const TextFont *font, LandingStage
       for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],sky);
   } else if(tick < 120) {
     unsigned step = tick < 30 ? 0 : tick-29-(tick >= 110);
-    if(!vertical_lines(screen,10*step,!step || (step-1)%8 >= 4)) return false;
+    if(!vertical_lines(screen,10*step,!step || (step-1)%8 >= 4,false)) return false;
   } else {
     unsigned phase = tick >= 199 ? 0 : (tick-119)/2%4;
     for(unsigned y = 1; y < 168; y++)

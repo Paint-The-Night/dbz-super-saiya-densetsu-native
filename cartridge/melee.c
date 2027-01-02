@@ -18,6 +18,101 @@ enum { BASE=0x8570, LIMIT=0x8c7c };
   BY_GRADE,5,5,5,13, POSE,0, PAN_OUT,48,16, WAIT,10, END_SCENE, \
   PAN_OUT,96,16, IMPACT,0, SWAY_ACTOR,20, WAIT,10, END_SCENE
 
+/* Action $6D. The punch switches from the full body to a separately
+ * positioned arm. The target signals when to extend the fist. */
+enum { APE_START = 0x8f32 };
+#define WORD(n) ((n)&255), (((unsigned)(n)>>8)&255)
+static const uint8_t apePunch[] = {
+  LAYERS,0, BACKDROP,0xf1,4, SHOW, BACKDROP,0x98,16, SCROLL,4, SHOW,
+  LOAD_APE,16,3,0, PLACE_APE,16,0,WORD(0), WAIT_APE,16,
+  DISPLAY_REGISTER,3,0x69, LAYERS,28, CAMERA_MODE,3,32, WAIT,30,
+  APE_FORWARD,16,64,192, LAYERS,24, LOAD_APE,16,3,1,
+  PLACE_APE,16,0,WORD(0x8100), WAIT_APE,16, LAYERS,28, FOCUS,0,
+  WAIT,30, SIGNAL_ACTOR,1, WAIT_SIGNAL,0, WAIT,18, APE_FORWARD,16,128,112,
+  SIGNAL_ACTOR,3, APE_FORWARD,16,128,32, SIGNAL_ACTOR,2, END_SCENE
+};
+enum { APE_TARGET = APE_START + sizeof apePunch };
+static const uint8_t apeTarget[] = {
+  WAIT_SIGNAL,1, SIGNAL_ACTOR,0, POSE,0, CENTER_Y, SIDE_X,WORD(-32),WORD(288),
+  POSE,0, PAN_IN,64,160, BY_GRADE,5,10,26,26,
+  WAIT_SIGNAL,3, JUMP,WORD(0x8266),
+  WAIT_SIGNAL,2, CAMERA_MODE,0, SPARK,7, POSE,4, PAN_OUT,64,64,
+  POSE,0, WAIT,10, END_SCENE,
+  WAIT_SIGNAL,2, SPARK,7, POSE,4, PAN_OUT,96,32, POSE,3, PAN_OUT,96,64,
+  CLEAR_EFFECT, SHIFT_LAYERS,1, HIDE,1, LAYERS,24, SIDE_X,WORD(288),WORD(-32),
+  POSE,3, PAN_OUT,96,144, CAMERA_MODE,0, BY_GRADE,5,5,5,13,
+  POSE,0, PAN_OUT,48,16, WAIT,10, END_SCENE,
+  PAN_OUT,96,16, SWAY_ACTOR,20, WAIT,10, END_SCENE
+};
+/* $12 and $6E share the rush. The latter hands off to the large
+ * defender as soon as the attacker reaches its first signal. */
+enum { RUSH_START = 0x8cbe };
+static const uint8_t rushApe[] = {
+  LAYERS,0, HIDE,0, WAIT,2, BACKDROP,0xf1,4, SHOW, BACKDROP,4,2, SHOW,
+  LAYERS,26, CENTER_Y, SIDE_X,WORD(-64),WORD(320), CAMERA_MODE,3,32,
+  POSE,2, SOUND,14, PAN_IN,96,192, PAN_IN,96,192, CLEAR_EFFECT,
+  SIGNAL_ACTOR,1, WAIT_SIGNAL,0, WAIT,20, SIDE_X,WORD(-64),WORD(320),
+  START_EFFECT,4, POSE,2, PAN_IN,96,160, SIGNAL_ACTOR,3, IF_ACTION,0x6e,11,
+  PAN_IN,96,64, SIGNAL_ACTOR,2, IF_APE,1,33,
+  BY_GRADE,21,5,24,24, WAIT,30, SIDE_X,WORD(152),WORD(104), POSE,0,
+  SOUND,255, CLEAR_EFFECT, BIG_SPARK,1, HIDE,0, IF_ACTION,0x6e,6, SOUND,255,
+  END_SCENE, PAN_IN,96,64, PAN_IN,96,128, CLEAR_EFFECT, SOUND,255, END_SCENE
+};
+
+/* Both large defenders block with pose 4. A heavier blow sends
+ * the whole layer back and can drop it below the frame. */
+#define APE_BLOCK WAIT_SIGNAL,3, POSITION,WORD(128),WORD(352), SPARK,10, \
+  APE_POSE,0,4, APE_BACK,0,64,64, APE_POSE,0,0, WAIT,20, END_SCENE
+#define APE_RECOIL WAIT_SIGNAL,3, POSITION,WORD(128),WORD(352), SPARK,10, \
+  APE_POSE,0,4, APE_BACK,0,64,192
+#define APE_RECOVER WAIT,20, BY_RESULT,0,0,6,12,0, APE_POSE,0,0, WAIT,30, END_SCENE
+
+enum { RUSH_TARGET = 0x8fde };
+static const uint8_t apeAgainstRush[] = {
+  WAIT_SIGNAL,1, SAVE_EFFECT, BACKDROP,0x98,17, SCROLL,4, SCROLL,8, SCROLL,12,
+  SHOW, RESTORE_EFFECT, LOAD_APE,0,3,0, PLACE_APE,0,16,WORD(0x8100),
+  WAIT_APE,0, SIGNAL_ACTOR,0, LAYERS,28, APE_FORWARD,0,64,160, CAMERA_MODE,0,
+  SOUND,255, BY_RESULT,6,36,58,58,6,
+  WAIT_SIGNAL,3, APE_POSE,0,3, DISPLAY_REGISTER,3,0x6a, PLACE_APE,0,56,WORD(0),
+  WAIT,20, HIDE,1, CLEAR_EFFECT, PLACE_APE,0,148,WORD(0), WAIT,20, RISE_APE,0,
+  WAIT,20, END_SCENE, APE_BLOCK, APE_RECOIL,
+  CLEAR_EFFECT, HIDE,1, PLACE_APE,0,16,WORD(0), APE_RECOVER, EXIT_APE,0,40,
+  WAIT,30, END_SCENE
+};
+
+/* $6F. Move both bodies apart before rejoining the arm change
+ * in $6D. Each side has its own large-sprite slot and palette. */
+enum { DUEL_START = 0x9069, DUEL_TARGET = 0x90aa };
+static const uint8_t apeDuel[] = {
+  LAYERS,0, BACKDROP,0xf0,4, SHOW, BACKDROP,0x98,17, SCROLL,4, SCROLL,8,
+  SCROLL,12, SHOW, LOAD_APE,16,3,0, PLACE_APE,16,0,WORD(0), WAIT_APE,16,
+  RESET_APE,16, SIGNAL_ACTOR,1, WAIT_SIGNAL,0, LAYERS,30, CAMERA_MODE,4,10,
+  WAIT,30, LOAD_EFFECT,0xf1,4, SHOW, SIGNAL_ACTOR,2, WAIT,10, WAIT,10,
+  APE_FORWARD,16,64,240, APE_FORWARD,16,64,32, WAIT,10, SIGNAL_ACTOR,0,
+  JUMP,WORD(0x8f57)
+};
+static const uint8_t apeAgainstApe[] = {
+  WAIT_SIGNAL,1, LOAD_APE,0,2,0, PLACE_APE,0,0,WORD(0), WAIT_APE,0, RESET_APE,0,
+  SIGNAL_ACTOR,0, WAIT_SIGNAL,2, DISPLAY_REGISTER,2,0x61, DISPLAY_REGISTER,3,0x69,
+  APE_BACK,0,64,128, WAIT_SIGNAL,1, PLACE_APE,0,16,WORD(0x8100), WAIT_APE,0,
+  SIGNAL_ACTOR,0, LAYERS,30, APE_FORWARD,0,64,160, CAMERA_MODE,0, SOUND,255,
+  BY_RESULT,6,22,44,44,6, WAIT_SIGNAL,3, APE_POSE,0,3, DISPLAY_REGISTER,2,0x62,
+  PLACE_APE,0,72,WORD(0), WAIT,30, END_SCENE, APE_BLOCK, APE_RECOIL,
+  LAYERS,26, PLACE_APE,0,0,WORD(0), APE_RECOVER, EXIT_APE,0,32, WAIT,30, END_SCENE
+};
+_Static_assert(RUSH_START+sizeof rushApe == 0x8d26 &&
+               RUSH_TARGET+sizeof apeAgainstRush == DUEL_START &&
+               DUEL_START+sizeof apeDuel == DUEL_TARGET &&
+               DUEL_TARGET+sizeof apeAgainstApe == 0x9133, "Great Ape combat script sizes");
+
+static const uint8_t apePointers[] = {
+  WORD(APE_START), WORD(RUSH_START), WORD(DUEL_START),
+  WORD(APE_TARGET), WORD(RUSH_TARGET), WORD(DUEL_TARGET)
+};
+#undef WORD
+_Static_assert(APE_TARGET == 0x8f7d && APE_TARGET+sizeof apeTarget == 0x8fde,
+               "Great Ape punch scripts changed size");
+
 bool pack_melee(Section out[MELEE_SECTIONS]) {
   /* Use the same five exchange choices as the portable player. */
   const uint8_t sideways = melee_opening(SIDE_KICK)-combinations;
@@ -257,5 +352,14 @@ bool pack_melee(Section out[MELEE_SECTIONS]) {
   out[5] = (Section){0xf021d,sizeof recoil,recoil};
   out[6] = (Section){0xf0240,sizeof indoorRecoil,indoorRecoil};
   out[7] = (Section){0xf0570,sizeof bytes,bytes};
+  out[8] = (Section){0xf0024,2,apePointers+2};
+  out[9] = (Section){0xf00da,6,apePointers};
+  out[10] = (Section){0xf01d4,6,apePointers+6};
+  out[11] = (Section){0xe8000+RUSH_START,sizeof rushApe,rushApe};
+  out[12] = (Section){0xe8000+APE_START,sizeof apePunch,apePunch};
+  out[13] = (Section){0xe8000+APE_TARGET,sizeof apeTarget,apeTarget};
+  out[14] = (Section){0xe8000+RUSH_TARGET,sizeof apeAgainstRush,apeAgainstRush};
+  out[15] = (Section){0xe8000+DUEL_START,sizeof apeDuel,apeDuel};
+  out[16] = (Section){0xe8000+DUEL_TARGET,sizeof apeAgainstApe,apeAgainstApe};
   return true;
 }

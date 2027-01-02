@@ -3934,8 +3934,34 @@ $05:CC92–CF07. In `ape_art.inc`, the four-color body tiles cover
 the bottom edge of the sixteen-color face sprites. The head sheets
 share tiles 0–71 and 80–87. The remaining tiles change the expression
 and silhouette. The C player draws Gohan’s rise and three expressions.
-The cartridge builder also packs Vegeta’s sheet and the two punching
-arms. Those attack animations still need integration into combat.
+
+### Great Ape punch
+
+Action $6D pairs the attacker at $1E:8F32 with the defender at
+$1E:8F7D. The first shot holds the body for 30 frames and pans it
+out of view. The second loads the arm independently. The attacker
+signals twice during the extension. On a miss the defender jumps
+on the first signal and follows the projectile dodge at $1E:8266.
+On contact the defender waits for the second signal and either
+blocks, slides back or shakes after the camera follows the hit.
+The field player uses the form and power from the start of the turn
+because a winning blow can restore Gohan before playback starts.
+
+The field test compares the upper 256×168 pixels of 1,449 frames
+in eight controlled Rev 1 replays. At $05:C98F the replay replaces
+action $1B with $6D. At $05:CA90 it selects Gohan (16) against
+Vegeta (15) or Vegeta (17) against Gohan (9), sets the hit and grade
+and keeps the defender hidden during the opening shot. Starting at
+frame 901, the left and right attacks run for 155 and 153 frames at
+grade 1, 178 and 174 at grade 2, 195 and 192 at grade 3, and 209 and
+193 on a miss. These checks exclude the fade, audio and the lower panel
+inherited from the interrupted battle. The Tail and Moon test also
+plays through a finishing punch without forcing an action.
+
+The cartridge builder also emits the rush against a Great Ape ($6E)
+and the fight between two Great Apes ($6F). The rush shares its
+attacker with $12. The duel jumps into the arm change in $6D. Both
+still need portable playback.
 
 The C motion functions in `melee.c` treat $8100 as a request to enter
 from the edge of the next move. At normal tempo 24, speed 64 moves
