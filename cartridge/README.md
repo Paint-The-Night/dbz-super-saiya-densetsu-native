@@ -108,6 +108,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $01:9DBC–9DCB | 009DBC–009DCB | 16 | hand.s, resolve target column |
 | $01:9DCC–9DF8 | 009DCC–009DF8 | 45 | hand.s, accept a target or reopen the previous group |
 | $01:9DF9–9DFD | 009DF9–009DFD | 5 | Enemy slots in target order |
+| $01:9DFE–9EAB | 009DFE–009EAB | 174 | hand.s, card slide, round confirmation, turn start and undo |
+| $01:9EAC–9FBB | 009EAC–009FBB | 272 | hand.s, Ki checks, immediate moves, target selection and cancellation |
+| $01:9FBC–A0D0 | 009FBC–00A0D0 | 277 | hand.s, Kaioken, Spirit Bomb charge and automatic targeting |
+| $01:A0D1–A18D | 00A0D1–00A18D | 189 | hand.s, Dende’s level check, ally selection and once-per-battle recovery |
+| $01:A18E–A1B3 | 00A18E–00A1B3 | 38 | hand.s, cancel charge and slide card |
+| $01:A1B4–A2AC | 00A1B4–00A2AC | 249 | hand.s, battle options, leader confirmation and restricted commands |
+| $01:A2AD–A3DA | 00A2AD–00A3DA | 302 | hand.s, practice, quit confirmation, single-card turn and restricted options |
 | $01:A3DB–A455 | 00A3DB–00A455 | 123 | menu.s, clear transfer queue, select fighter and switch between flight and walking |
 | $01:A456–A48E | 00A456–00A48E | 57 | menu.s, check battle card restrictions |
 | $01:A48F–A594 | 00A48F–00A594 | 262 | menu.s, advance the window stack and dispatch 80 drawing routines |

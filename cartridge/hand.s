@@ -4284,6 +4284,694 @@ firstTarget:
 .endscope
 
 
+; Finish manual orders, resolve techniques and handle training menus.
+; See confirm_command and the charge rules in engine/combat.c.
+.segment "BATTLE_LOCKS"
+.org $019dfe
+.a8
+.i16
+.scope BattlePrompts
+step = $0d68
+choice = $0d62
+state = $0d60
+group = $0d7d
+fighter = $0c20
+actor = $0c22
+boost = $0c36
+charge = $0c37
+orders = $074b
+usedCards = $0c3a
+training = $0c42
+restriction = $0c41
+push = $01be70
+pop = $01bead
+close = $01bf08
+refresh = $0188eb
+technique = $0b12
+flags = $0b18
+ki = $0b05
+cardSlide:
+    jsl $01c30e
+    lda step
+    bne :+
+    lda #$80
+    sta a:$004b
+    lda #15
+    sta a:$004c
+:   rtl
+
+; Once the hand is spent or all fighters have acted, cancelling
+; restores the previous command. Otherwise it resumes selection.
+confirmRound:
+    jsl refresh
+    lda $47
+    bpl cancelRound
+    lda choice
+    bne cancelRound
+start:
+    jsl $008996
+    lda boost
+    and #$bf
+    sta boost
+    lda #19
+    jsl push
+    stz step
+    lda training
+    beq @prepare
+    and #$60
+    cmp #$60
+    beq @prepare
+    lda #56
+    sta $7e4800
+@prepare:
+    lda #$80
+    sta $0c3e
+    stz $1126
+    stz $0d63
+    jsl $038243
+    ldx #0
+@moves:
+    lda technique,x
+    beq :+
+    lda $0b1f,x
+    sta technique,x
+:   jsl $008afc
+    cpx #9*32
+    bcc @moves
+    lda $1648
+    bpl :+
+    jsl $03dcb2
+    rtl
+:   lda #2
+    sta $25
+    lda #$84
+    sta $24
+    lda $01e7
+    and #2
+    beq :+
+    inc $01b6
+:   rtl
+cancelRound:
+    lda usedCards
+    cmp #5
+    bcs @undo
+    lda orders
+    cmp $01bb
+    beq @undo
+    jsl pop
+    stz step
+    rtl
+@undo:
+    jsl $019a11
+    stz $0d63
+    stz state
+    jmp $9ae6
+
+; Technique selection and the ten-Ki surcharge for a boosted Goku.
+selectMove:
+    jsl refresh
+    ldy actor
+    lda $0b1c,y
+    bne :+
+    lda charge
+    bpl :+
+    and #$3f
+    bne :+
+    stz charge
+:   lda $47
+    bmi cost
+    jmp .loword(cancelMove)
+cost:
+    jsl $03876c
+    ldy actor
+    lda $0b1c,y
+    bne :+
+    lda boost
+    bpl :+
+    lda #10
+    clc
+    adc $00
+    sta $00
+:   rep #$20
+    lda ki,y
+    cmp $00
+    bcs :+
+    jmp .loword(lowKi)
+:   sep #$20
+    lda $0b00,y
+    and #16
+    bne all
+    lda technique,y
+    cmp #$12
+    beq all
+    cmp #$1c
+    beq all
+    cmp #$23
+    beq all
+    cmp #$27
+    beq all
+    cmp #$33
+    beq kaioken
+    cmp #$35
+    bne target
+    lda #$80
+    sta charge
+commit:
+    lda #2
+    sta step
+    rep #$20
+    tya
+    tax
+    sep #$20
+    inc usedCards
+    lda flags,x
+    ora #$80
+    sta flags,x
+    jmp $9d17
+all:
+    lda flags,y
+    ora #8
+    sta flags,y
+    bra commit
+kaioken:
+    lda boost
+    and #64
+    bne target
+    lda #$c0
+    sta boost
+target:
+    lda #2
+    sta step
+    jsl $019cd1
+    jsl $01bf20
+    lda #32
+    jsl push
+    ldy #0
+    sty group
+    jsl $01bee2
+    jsl $01b61e
+    jsl $01a3db
+    rtl
+cancelMove:
+    lda $48
+    bpl @navigate
+    lda #0
+    sta technique,y
+    lda $0b00,y
+    and #$f7
+    sta $0b00,y
+    jsl pop
+    lda #1
+    sta step
+@done:
+    rtl
+@navigate:
+    and #12
+    beq @done
+    lda actor
+    sta fighter
+    jsl $01b0ff
+    jsl $01b67a
+    rtl
+lowKi:
+    sep #$20
+    lda #$80
+    sta $0d69
+    lda #30
+    jsl push
+    inc step
+    stz state
+    rtl
+dismiss:
+    inc state
+    jsl pop
+    lda #5
+    sta step
+    rtl
+
+; Continue Kaioken, restore the original BP or release a Spirit Bomb.
+continueMove:
+    ldy fighter
+    lda $47
+    bpl @back
+    stz step
+    lda charge
+    bmi bomb
+    lda choice
+    beq @maintain
+    rep #$20
+    lda $01eb
+    sta $0b07,y
+    sep #$20
+    lda $01ed
+    sta $0b09,y
+    stz boost
+    stz $01ee
+    lda #$39
+    sta $0b01,y
+    bra @resume
+@maintain:
+    ldx ki,y
+    cpx #10
+    bcc @warn
+    lda #$3a
+    sta $0b01,y
+    bra @resume
+@insufficient:
+    stz boost
+    stz $01ee
+    lda #$39
+    sta $0b01,y
+@warn:
+    lda #8
+    sta step
+    lda #34
+    jsl push
+    rtl
+@resume:
+    jsl $01bf20
+    jsl $0199a7
+    jsl $01bee2
+    jsl $01a3db
+    jsl $01b61e
+    ldx #0
+    stx group
+    rtl
+@back:
+    jsl pop
+    stz step
+    rtl
+bomb:
+    lda charge
+    and #$bf
+    sta charge
+    lda choice
+    bne @hold
+    ldx ki,y
+    cpx #30
+    bcs @release
+@insufficient:
+    lda #13
+    sta step
+    lda #47
+    jsl push
+    rtl
+@hold:
+    ldx ki,y
+    cpx #30
+    bcc @insufficient
+    lda #2
+    sta step
+    rep #$20
+    tya
+    tax
+    sep #$20
+    lda #$80
+    sta flags,x
+    lda #$35
+    sta technique,x
+@advance:
+    lda group
+    clc
+    adc #16
+    sta group
+    jmp $9d34
+@release:
+    lda charge
+    ora #64
+    sta charge
+    lda #$35
+    sta technique,y
+    lda #6
+    sta $0b1f,y
+    jmp .loword(target)
+returnToCharge:
+    stz $0d6a
+    jsl pop
+    lda #7
+    sta step
+    rtl
+autoTarget:
+    lda a:$0047
+    bpl @cancel
+    lda state
+    beq @accept
+    stz state
+    rtl
+@accept:
+    ldx actor
+    lda flags,x
+    ora #$88
+    sta flags,x
+    inc usedCards
+    lda #2
+    sta step
+    jsl $019d17
+    stz $0d6a
+    rtl
+@cancel:
+    stz $0d6a
+    jmp $9d53
+
+; Dende can heal once per battle from level three.
+dende:
+    stz $0d04
+    lda a:$0047
+    bpl @close
+    ldy fighter
+    lda $0b02,y
+    cmp #3
+    bcc @close
+    lda $0c38
+    bmi @close
+    inc step
+    lda #6
+    jsl push
+:   jsl $01a48f
+    lda $0d67
+    bpl :-
+    lda #$c9
+    sta $0d00
+    ldx #$06c8
+    jsl $01c0ee
+    lda #3
+    jsl $01c0d8
+    lda #21
+    sta $0d5f
+    lda #20
+    sta $0d66
+    rtl
+@close:
+    jsl pop
+    stz step
+    rtl
+choosePatient:
+    lda $47
+    bpl :+
+    inc step
+    rtl
+:   lda $48
+    bpl :+
+    dec step
+    jsl pop
+    jmp .loword(redraw)
+:   and #12
+    beq :+
+    jsl $018d34
+    lda $0d00
+    ora #8
+    sta $0d00
+:   rtl
+heal:
+    jsl $01f128
+    jsl $01e01b
+    lda $073c
+    cmp #2
+    beq @finish
+    jsl $01ef11
+    lda $0d00
+    ora #8
+    sta $0d00
+    rtl
+@finish:
+    stz $0d95
+    stz $0d96
+    stz $0d97
+    stz $073c
+    stz step
+    lda #$80
+    sta $0c38
+    lda #2
+    jsl close
+redraw:
+    jsl $01a48f
+    lda $0d67
+    bpl redraw
+    lda #$c9
+    sta $0d00
+    stz $0d04
+    rtl
+cancelBomb:
+    lda a:$0047
+    bpl @resume
+    lda choice
+    bne @resume
+    lda #2
+    jsl close
+    stz step
+    stz charge
+    rtl
+@resume:
+    jsl pop
+    lda #7
+    sta step
+    rtl
+slide:
+    jsl $01c30e
+    rtl
+
+; The restricted menu removes the escape entry. Training routes
+; through a separate confirmation before returning to the hand.
+options:
+    lda $0c3e
+    bpl :+
+    lda #22
+    sta $0d5f
+:   lda training
+    bmi confirmTraining
+    lda $0ea4
+    bmi @blocked
+    lda $47
+    bmi @select
+    jmp $97aa
+@blocked:
+    jmp $97f4
+@select:
+    lda restriction
+    bpl :+
+    jmp .loword(locked)
+:   lda choice
+    jsr $bf44
+    .word .loword(fight),$9818,$981c,$9837,$983b
+fight:
+    lda training
+    and #32
+    bne @done
+    lda #$c0
+    sta training
+    lda #23
+    jsl $01983d
+@done:
+    rtl
+confirmTraining:
+    lda $47
+    bpl @back
+    lda #2
+    jsl close
+    lda restriction
+    bpl :+
+    lda #55
+    bra :++
+:   lda #34
+:   sta $7e4800
+    stz $0d6a
+    inc orders
+    rtl
+@back:
+    lda $48
+    bpl :+
+    jsl pop
+    lda #$c0
+    sta training
+    ldy actor
+    lda flags,y
+    and #$7f
+    sta flags,y
+    stz $0d6a
+:   rtl
+locked:
+    lda choice
+    jsr $bf44
+    .word .loword(fight),$9818,$981c,$983b
+selectLeader:
+    jsl $019abe
+    lda $0b1c,y
+    bne @cancel
+    lda $47
+    bpl @cancel
+    rep #$20
+    .a16
+    ldx #$0444
+    lda #0
+:   sta $7e3000,x
+    inx
+    inx
+    cpx #$0580
+    bcc :-
+    sep #$20
+    .a8
+    jsl $01b647
+    lda #41
+    phy
+    jsl push
+    ply
+    lda training
+    ora #32
+    sta training
+    lda flags,y
+    and #$70
+    ora #$80
+    sta flags,y
+    rtl
+@cancel:
+    lda $48
+    bpl @navigate
+    phy
+    jsl pop
+    ply
+    lda training
+    and #$6f
+    sta training
+    lda flags,y
+    and #$70
+    sta flags,y
+    stz state
+    rtl
+@navigate:
+    jmp $9a0d
+dismissLeader:
+    jsl pop
+    rtl
+
+; Practice rounds spend one card at a time.
+practice:
+    jsl refresh
+    lda $0140
+    bpl @input
+    lda #$80
+    sta $0c3e
+    lda #22
+    sta $0d5f
+@done:
+    rtl
+@input:
+    lda a:$0047
+    bpl @done
+    lda choice
+    jsr $bf44
+    .word .loword(@play),.loword(@quit),$983b
+@play:
+    lda #28
+    sta $0d5f
+    inc state
+    rtl
+@quit:
+    stz choice
+    lda #32
+    sta restriction
+    lda #46
+    jmp $983d
+reopenPractice:
+    jsl pop
+    lda #45
+    jsl push
+    stz $0c3e
+    rtl
+confirmQuit:
+    lda a:$0047
+    bpl @back
+    lda choice
+    bne @cancel
+    stz $24
+    lda #$84
+    jsl $0485a1
+    lda #$a1
+    sta $0716
+    stz state
+    lda #$86
+    sta $0d8c
+    jsl $01fe7e
+    lda #$81
+    sta $15fa
+    rtl
+@back:
+    lda a:$0048
+    bpl :+
+@cancel:
+    jsl pop
+:   rtl
+practiceHand:
+    lda step
+    jsr $bf44
+    .word .loword(@card),.loword(@slide)
+@card:
+    jsl refresh
+    lda #41
+    sta $0d66
+    ldy #$0596
+    sty $00
+    jsl $01bd84
+    lda choice
+    sta $1129
+    lda a:$0047
+    bpl @back
+    lda choice
+    sta $4202
+    lda #6
+    sta $4203
+    xba
+    xba
+    nop
+    ldy $4216
+    .repeat 3, i
+        lda $0143+i,y
+        sta $0b14+i
+    .endrepeat
+    lda #$80
+    sta $0140,y
+    sta flags
+    stz technique
+    inc step
+    stz $0c3b
+    jsl $01c163
+    rtl
+@back:
+    lda a:$0048
+    bpl :+
+    stz choice
+    jsl $01a3db
+    jsl $01b61e
+    stz group
+    stz group+1
+    stz state
+    stz $0d67
+:   rtl
+@slide:
+    jsl $01c30e
+    lda step
+    bne :+
+    lda #$84
+    sta $24
+    inc $01b6
+    stz choice
+:   rtl
+restrictedOptions:
+    jsl refresh
+    lda $0c3e
+    bpl @input
+    lda #22
+    sta $0d5f
+@done:
+    rtl
+@input:
+    lda a:$0047
+    bpl @done
+    lda choice
+    jsr $bf44
+    .word $9818,$9837,$983b
+.endscope
+.assert * = $01a3db, error, "battle prompts length"
+
 ; Party order for both the field and battle menus. The live and
 ; temporary arrays each hold nine 32-byte fighter records.
 .segment "ORDER_INPUT"
