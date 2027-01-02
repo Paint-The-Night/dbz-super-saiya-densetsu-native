@@ -1127,6 +1127,82 @@ bool draw_capsule_launch(uint8_t screen[][256][3], unsigned age) {
   return true;
 }
 
+/* The blue channel brightens immediately but darkens gradually. */
+static unsigned landing_color(unsigned start, unsigned target, unsigned amount) {
+  if((start>>10) < (target>>10)) start = (start&1023)|(target&0x7c00);
+  return shift_color(start,target,amount);
+}
+
+/* The star layers brake together, then descend at different rates.
+ * The near layer never moves more slowly than the distant one. */
+static void approach_namek(uint8_t screen[][256][3], CapsuleTiles *tiles, unsigned age) {
+  unsigned distance = age < 127 ? age*2 : age < 159 ? 254+age-127 : 286;
+  unsigned nearY = 0, farY = 108;
+  for(unsigned t = 192; t <= age; t++) {
+    unsigned farStep = 1+farY/128, nearStep = 1+nearY/64;
+    farY += farStep;
+    nearY += nearStep > farStep ? nearStep : farStep;
+  }
+  uint16_t colors[16];
+  for(unsigned i = 0; i < 16; i++)
+    colors[i] = age > 351 ? landing_color(starColors[i],villageColors[1],age-351) : starColors[i];
+  for(unsigned y = 24; y < 152; y++)
+    for(unsigned x = 48; x < 208; x++) {
+      unsigned ink = star_ink(tiles->stars,(x-2*distance)%256,(y+nearY)%256,
+                              (x-distance)%256,(y+farY)%256);
+      color_pixel(screen[y][x],colors[ink]);
+    }
+}
+
+/* The legs absorb the impact as the scenery settles. The shadow stays
+ * attached to the ground, including during the two-pixel bounce. */
+static int landing_scroll(unsigned age) {
+  static const int settle[] = {107,109,110,109,108,109,110,109,108,109,110};
+  if(age < 416) return -24;
+  if(age < 480) return -24+2*(int)(age-415);
+  if(age < 484) return 104+(int)(age-479);
+  if(age < 487) return 108;
+  if(age < 487+sizeof settle/sizeof *settle) return settle[age-487];
+  return 109;
+}
+
+static unsigned landing_pose(unsigned age) {
+  if(age < 434) return IN_FLIGHT;
+  if(age < 498) return capsuleSteps[(age-434)/2];
+  if(age < 595) return HATCH_CLOSED;
+  if(age >= 651) return HATCH_OPEN;
+  return capsuleSteps[(65+(age-595)/8)/2];
+}
+
+bool draw_capsule_landing(uint8_t screen[][256][3], unsigned age) {
+  CapsuleTiles tiles;
+  if(!load_capsule_tiles(&tiles)) return false;
+  if(age < 384) {
+    approach_namek(screen,&tiles,age);
+  } else {
+    uint8_t sky[SKY_TILES][8][8];
+    if(!load_sky_tiles(sky)) return false;
+    unsigned colors[32];
+    /* Sky color 12 stays green even after the rest of the palette returns. */
+    for(unsigned i = 0; i < 32; i++) {
+      colors[i] = villageColors[1];
+      if(i != 12 && age >= 416) colors[i] = landing_color(colors[i],villageColors[i],2*(age-415));
+    }
+    int scroll = landing_scroll(age);
+    for(unsigned y = 24; y < 152; y++)
+      for(unsigned x = 48; x < 208; x++) {
+        unsigned v = (y+scroll)%256;
+        unsigned cell = namekLandingSky[v/8][x/8];
+        unsigned tile = cell&1023;
+        unsigned ink = tile < SKY_TILES ? sky[tile][v%8][x%8] : 0;
+        color_pixel(screen[y][x],colors[((cell>>10)&1)*16+ink]);
+      }
+    if(age >= 457) draw_ship(screen,&tiles,SHIP_SHADOW,108-scroll);
+  }
+  draw_ship(screen,&tiles,landing_pose(age),0);
+  return true;
+}
+
 /* Other travel scenes show the closed ship. */
 bool draw_capsule_scene(uint8_t screen[][256][3], unsigned tick) {
   CapsuleTiles tiles;

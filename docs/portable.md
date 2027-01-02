@@ -3127,8 +3127,18 @@ center of the window. The highlight travels across three palette
 entries, leaving the first two colors unchanged until their first turn.
 The test `ginyu_force_equivalence` compares 194 frames from the start
 of this script through blackout. The individual introductions before
-it still use approximate zoom, action lines and timing. The landing in
-scene 16 still uses a fixed pose.
+it still use approximate zoom, action lines and timing.
+
+### Landing on Namek
+
+In scene 16 the star fields slow down before the ship descends.
+The ground scrolls into view as the legs extend. The shadow follows
+the ground through the bounce. Script 159 can be dismissed while
+the hatch is still opening. The fade waits for both the hatch and
+the reader. The test `capsule_landing_equivalence` compares 684 frames
+with an early confirmation and 788 with a late confirmation, through
+blackout in both cases. The field view for script 160 still uses a
+fixed image.
 
 ### Jeice and Burter
 

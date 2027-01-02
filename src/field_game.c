@@ -282,7 +282,7 @@ static bool step_transformation(FieldGame *game, bool confirm) {
 }
 
 static bool timed_chapter(unsigned script) {
-  return script == 126 || script == 105 || script == 68 || script == 87 || script == 88 || script == 118 || script == 122;
+  return script == 159 || script == 126 || script == 105 || script == 68 || script == 87 || script == 88 || script == 118 || script == 122;
 }
 
 /* Only the pods pause for a portrait transfer. The final partial
@@ -315,6 +315,7 @@ static bool layout_page(FieldGame *game) {
     bool arrival = warning || talk->cursor.script == 68;
     unsigned phase = arrival || talk->cursor.script == 122 ? 1 : CHAPTER_BLINK_PHASE;
     if(reunion || transform || force || talk->cursor.script == 126) phase = 2;
+    if(talk->cursor.script == 159) phase = 1;
     bool transfer = reunion && talk->cursor.script != 143;
     chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,phase);
   }
@@ -572,6 +573,7 @@ static bool advance_chapter(FieldGame *game) {
            !load_outdoor_art(&game->background, 16)) return false;
       }
     } else if(scene == 15 || scene == 16) {
+      if(script == 159) game->chapter.playback = (ChapterPlayback){.printStart=LANDING_TEXT};
       if(script == 105) game->chapter.playback = (ChapterPlayback){.motion=FORCE_CLOCK,.printStart=FORCE_OPENING};
       game->tick = 0;
     } else if(script == 205) {
@@ -3752,6 +3754,17 @@ static bool step_invasion_dialogue(FieldGame *game, bool confirm) {
 static bool step_timed_chapter(FieldGame *game, bool confirm) {
   ChapterPlayback *play = &game->chapter.playback;
   ConversationView *talk = &game->talk;
+  if(talk->cursor.script == 159) {
+    unsigned age = ++play->motion;
+    if(!talk->visible) return age < play->fadeStart+75;
+    if(!confirm || age <= play->ready) return true;
+    play->previous = talk->page;
+    play->pageAge = age;
+    /* The hatch must finish opening before the fade can begin. */
+    play->fadeStart = age+11;
+    if(play->fadeStart < LANDING_FADE) play->fadeStart = LANDING_FADE;
+    return false;
+  }
   if(talk->cursor.script == 126) {
     /* Updating the prompt and the star map together costs one frame. */
     if(play->motion == SHIP_CLOCK+SHIP_STARS+1 && talk->visible && !play->clearEarly) {
@@ -4147,8 +4160,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   if(game->chapter.active && (game->talk.cursor.script == 86 ||
                               (game->talk.cursor.script >= 172 && game->talk.cursor.script <= 174) ||
                               game->talk.cursor.script == 88 || game->talk.cursor.script == 120 ||
-                              (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
-                              game->talk.cursor.script == 159))
+                              (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201)))
     game->tick++;
   if(game->chapter.active && game->chapter.playback.wish != WISH_IDLE)
     return step_summoning(game,controls.interact);

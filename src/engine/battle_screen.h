@@ -109,11 +109,14 @@ enum {
 enum {
   SHIP_CLOCK = 175, SHIP_HATCH = 67, SHIP_WINDOW = 131, SHIP_TEXT = 139,
   SHIP_IGNITION = 196, SHIP_SKY_FADE = 289, SHIP_TURN = 531,
-  SHIP_LIFTOFF = 211, SHIP_STARS = 306, SHIP_CRUISE = 595
+  SHIP_LIFTOFF = 211, SHIP_STARS = 306, SHIP_CRUISE = 595,
+  LANDING_WINDOW = 513, LANDING_TEXT = 521, LANDING_FADE = 653
 };
 typedef struct { uint8_t x,y; const SpritePart *parts; unsigned count; } CapsulePose;
 extern const CapsulePose capsulePoses[CAPSULE_POSES];
 extern const uint8_t capsuleSteps[CAPSULE_STEPS];
+extern const uint16_t namekLandingSky[32][32];
+bool draw_capsule_landing(uint8_t screen[][256][3], unsigned age);
 bool draw_capsule_launch(uint8_t screen[][256][3], unsigned age);
 typedef struct {
   uint8_t ship[169][8][8], stars[27][8][8];

@@ -347,3 +347,348 @@ cruise:
     jsl cruiseLeft
     rtl
 .assert * = $04d709, error, "capsule flight size changed"
+
+.segment "SHIP_APPROACH"
+.org $04aa08
+prepareApproach:
+    jsl $01b700
+    rep #$20
+    lda #$0800
+    sta $0806,x
+    sep #$20
+    jsl $049d4d
+    inc $0715
+    jsl $008324
+    lda #$55
+    sta $210b
+    lda #$17
+    sta $212c
+    ldy #0
+    sty $122c
+    rtl
+.assert * = $04aa32, error, "ship preparation size changed"
+
+.segment "NAMEK_FADE"
+.org $04bb25
+fadeToNamek:
+    ldy #$0200
+    sty $00
+    stz $02
+    lda #2
+    sta $04
+    ldy #$80
+@color:
+    rep #$20
+    tya
+    and #$7f
+    tax
+    lda f:$7f0000,x
+    sta $06
+    sep #$20
+    jsl $0495a3
+    iny
+    iny
+    cpy #$100
+    bcc @color
+    inc $0715
+    rtl
+.assert * = $04bb51, error, "Namek palette size changed"
+
+.segment "CAPSULE_LANDING"
+.org $04c715
+initLanding:
+    jsl $04b906
+    jsl prepareApproach
+    rtl
+loadLandingField:
+    jsl $04990b
+    jsl $049b99
+    lda #4
+    jsl $049ca9
+    lda #4
+    jsl $0497b1
+    lda #4
+    jsl $049874
+    jsl $049add
+    rts
+tickLanding:
+    jsl $048000
+    jsr $924a
+    jmp (.loword(landingPhases),x)
+landingPhases:
+    .addr approach, descend, openHatch, awaitNarration, changeScene
+    .addr awaitFieldText, startWalking, crossField, awaitField, leaveField
+approach:
+    jsl cruiseLeft
+    inc $1221
+    lda $1221
+    cmp #32
+    bcc @draw
+    inc $1220
+    stz $1221
+    stz $4f
+@draw:
+    jmp .loword(drawLanding)
+descend:
+    jsl updateDescent
+    lda $1220
+    cmp #2
+    bcc @draw
+    ldy #159
+    jsl $0089ac
+@draw:
+    jmp .loword(drawLanding)
+openHatch:
+    lda $1221
+    cmp #96
+    bcc waitHatch
+    and #7
+    bne waitHatch
+    inc $122c
+    lda $122c
+    cmp #72
+    bcs nextLandingPhase
+waitHatch:
+    inc $1221
+    jmp .loword(drawLanding)
+nextLandingPhase:
+    inc $1220
+    stz $1221
+    jmp .loword(drawLanding)
+awaitNarration:
+    lda $071b
+    bne waitHatch
+    lda #$81
+    sta $0716
+    bra nextLandingPhase
+changeScene:
+    lda $0716
+    beq @ready
+    jmp .loword(drawLanding)
+@ready:
+    lda a:$0024
+    and #$7f
+    sta a:$0024
+    lda #$ff
+    sta $2126
+    stz $212e
+    jsl $008282
+    jsl $008299
+    stz a:$0055
+    jsl $0086a0
+    stz $0800
+    jsr .loword(loadLandingField)
+    inc $1220
+    ldy #160
+    jsl $0089ac
+    jsl $008275
+    jsl $00828f
+    rtl
+awaitFieldText:
+    lda $071b
+    bne @draw
+    inc $1220
+    stz $1221
+@draw:
+    jmp .loword(drawLandingField)
+startWalking:
+    lda #$13
+    sta $212c
+    lda #$90
+    jsl $04a45e
+    lda $01bc
+    cmp #$e1
+    beq @pause
+    bra finishWalk
+@pause:
+    lda $1221
+    cmp #32
+    bcc @wait
+    lda #2
+    sta $0d59
+    inc $1220
+    stz $1221
+    lda #$0f
+    jsl $0485b6
+@wait:
+    inc $1221
+finishWalk:
+    bra drawLandingField
+crossField:
+    lda #$82
+    jsl $04a45e
+    rep #$20
+    lda $01a2
+    cmp #$c0
+    bcs @draw
+    sep #$20
+    inc $1220
+    lda #$8f
+    jsl $0485b6
+@draw:
+    sep #$20
+    bra drawLandingField
+awaitField:
+    jsl $04997c
+    lda $0716
+    beq drawLandingField
+    lda #$81
+    sta $0716
+    inc $1220
+    bra drawLandingField
+leaveField:
+    jsl $04997c
+    lda a:$0024
+    bpl drawLandingField
+    lda #0
+    sta $121b
+    lda #$83
+    sta $121c
+    lda #0
+    sta $121e
+drawLandingField:
+    jsl $01cbe0
+    jsl $01c987
+    jsl $0098d5
+    jsl $01822b
+    jsl $039158
+    lda $01a1
+    pha
+    stz $01a1
+    jsl $06ebc1
+    pla
+    sta $01a1
+    rtl
+drawLanding:
+    jsl $01cbe0
+    jsl drawCapsule
+    rtl
+.assert * = $04c8af, error, "landing scene size changed"
+
+.segment "CAPSULE_DESCENT"
+.org $04c945
+lowerShip:
+    ldy $124c
+    bmi @move
+    cpy #108
+    bcs @done
+@move:
+    rep #$20
+    inc $124c
+    sep #$20
+@done:
+    rts
+updateDescent:
+    lda $4f
+    and #31
+    bne @select
+    inc $1221
+@select:
+    lda #0
+    xba
+    lda $1221
+    asl
+    tax
+    jmp (.loword(descentMotion),x)
+descentMotion:
+    .addr clearSkyFlag, approachLeft, approachLeft, easeLeft, pauseShip
+    .addr accelerateStars, accelerateStars, accelerateStars, accelerateStars, accelerateStars
+    .addr tintStars, swapScenery, lowerFast, lowerFast, lowerSlow, touchDown
+clearSkyFlag:
+    stz $133d
+approachLeft:
+    jsl cruiseLeft
+    rtl
+easeLeft:
+    rep #$20
+    dec $1210
+    dec $1210
+    dec $124a
+    sep #$20
+    rtl
+pauseShip:
+    rtl
+touchDown:
+    inc $1220
+lowerFast:
+    jsr .loword(lowerShip)
+lowerSlow:
+    jsr .loword(lowerShip)
+    ldy $124c
+    bmi @fade
+    cpy #16
+    bcc @fade
+    lda $122c
+    cmp #64
+    bcs @fade
+    inc $122c
+    cmp #52
+    bcc @fade
+    lda $4f
+    and #2
+    bne @up
+    rep #$20
+    inc $124c
+    sep #$20
+    bra @fade
+@up:
+    rep #$20
+    dec $124c
+    sep #$20
+@fade:
+    jsl fadeToNamek
+    rtl
+swapScenery:
+    lda $133d
+    bne @load
+    lda #$0f
+    jsl $0485b6
+    inc $133d
+@load:
+    lda #$16
+    sta $212c
+    lda #$35
+    sta $210b
+    ldy #$ffe8
+    sty $124c
+    ldy #0
+    sty $124a
+    jsl $01b700
+    rep #$20
+    lda #$8800
+    sta $0803,x
+    lda #$0800
+    sta $0806,x
+    sep #$20
+    jsl fadeLaunchSky
+    rtl
+tintStars:
+    jsl fadeLaunchSky
+accelerateStars:
+    rep #$20
+    lda $124c
+    .repeat 7
+        lsr
+    .endrepeat
+    inc
+    sta $00
+    lda $124c
+    clc
+    adc $00
+    sta $124c
+    lda $1214
+    .repeat 6
+        lsr
+    .endrepeat
+    inc
+    cmp $00
+    bcc @move
+    sta $00
+@move:
+    lda $1214
+    clc
+    adc $00
+    sta $1214
+    sep #$20
+    rtl
+.assert * = $04ca53, error, "descent size changed"

@@ -224,7 +224,7 @@ static bool pack_landscape_variants(Section *out) {
   const uint16_t (*pages[])[32] = {
     (const uint16_t (*)[32])grid,coastalMapWest,coastalMapEast,
     pairedMapWest,pairedMapEast,sharedMap,lowerMapWest,lowerMapEast,
-    sceneMap1,sceneMap2,sceneMap3
+    sceneMap1,namekLandingSky,sceneMap3
   };
   const unsigned offsets[] = {
     0x52c13,0x54b63,0x54cad,0x5345d,0x537af,0x53acd,0x53e97,0x540ff,

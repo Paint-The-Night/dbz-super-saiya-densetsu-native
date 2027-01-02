@@ -394,15 +394,19 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:9226–9234 | 021226–021234 | 15 | Impact palette pointers |
 | $04:9744–97B0 | 021744–0217B0 | 109 | Chapter cast pointers, positions and poses |
 | $04:98B6–9903 | 0218B6–021903 | 78 | Chapter scenery pointers and positions |
+| $04:AA08–AA31 | 022A08–022A31 | 42 | launch.s, prepare the approach to Namek |
 | $04:AF16–AF35 | 022F16–022F35 | 32 | Initial camera settings for Nappa and Vegeta |
 | $04:B096–B09D | 023096–02309D | 8 | Rocky field colors for the Saiyan landing |
 | $04:BABE–BAD6 | 023ABE–023AD6 | 25 | launch.s, cruise through the two star layers |
 | $04:BAF9–BB24 | 023AF9–023B24 | 44 | launch.s, fade toward the star palette |
+| $04:BB25–BB50 | 023B25–023B50 | 44 | launch.s, restore Namek colors |
 | $04:BB51–BB70 | 023B51–023B70 | 32 | launch.s, shake the launch pad |
+| $04:C715–C8AE | 024715–0248AE | 410 | launch.s, landing scene and transition to the field |
 | $04:C8AF–C8D2 | 0248AF–0248D2 | 36 | launch.s, draw the capsule and position its shadow |
 | $04:C8D3–C8F7 | 0248D3–0248F7 | 37 | Hatch and landing gear animation |
 | $04:C8F8–C904 | 0248F8–024904 | 13 | launch.s, select a ship pose |
 | $04:C91E–C944 | 02491E–024944 | 39 | launch.s, blend the sky colors |
+| $04:C945–CA52 | 024945–024A52 | 270 | launch.s, star movement and descent to the surface |
 | $04:D546–D708 | 025546–025708 | 451 | launch.s, prepare and run the capsule launch |
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |

@@ -836,11 +836,11 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     int16_t samples[1068];
     snes_setSamples(snes,samples,533);
     if(frame < start) continue;
-    if(frame == start && scene == 10) {
+    if(frame == start && (scene == 10 || scene == 16)) {
       game.event.active = game.chapter.active = true;
-      game.chapter.directScene = 10;
+      game.chapter.directScene = scene;
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
-      CHECK(game.talk.cursor.script == 99);
+      CHECK(game.talk.cursor.script == (scene == 10 ? 99 : 159));
     } else if(frame == start && scene == 15) {
       /* The ROM played all five introductions. Start the C comparison
        * at the last script, just before the team pose is revealed. */
@@ -1687,6 +1687,13 @@ int main(int argc, char **argv) {
     compare_flight(rom,size,flight);
     free(rom);
     puts("Matched Snake Way through the zoom and arrival on King Kai's planet with both reading pauses.");
+    return 0;
+  }
+  if(argc == 3 && !strcmp(argv[2],"--landing")) {
+    /* Confirm during the landing animation and again after the hatch opens. */
+    compare_pose_scene(rom,size,16,1300,1275,1958);
+    compare_pose_scene(rom,size,16,2020,1275,2062);
+    free(rom);
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--launch")) {
