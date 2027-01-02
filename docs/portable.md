@@ -2801,6 +2801,12 @@ Namek, scripts 172–174 show Porunga. The player builds both scenes
 from tile strips, separate scenery and body maps, and eight sprite
 poses. Shenron sways and the island flashes every other frame.
 Porunga moves his jaw while the light below him changes color.
+The renderer and cartridge builder share the three horn and crown
+placements in `porungaHorns`. The builder computes the pose pointers
+from the lengths of the packed sprites. The renderer draws the parts
+in reverse order to preserve sprite priority. The light alternates
+between white and Porunga’s palette entry 13 every four ticks.
+The blue channel jumps to white and fades by four levels per tick.
 
 The opening call uses the battle sky on Earth and the village sky on
 Namek. On confirmation the sky fades, leaving the ground visible.

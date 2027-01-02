@@ -22,6 +22,26 @@ cruiseLeft:
     rtl
 .assert * = $04bad7, error, "cruise size changed"
 
+; Brighten the full background palette before the stars fade in.
+whiteSky:
+    ldy #$200
+    sty $00
+    stz $02
+    lda #1
+    sta $04
+    ldy #128
+    ldx #$ffff
+    stx $06
+@color:
+    jsl $0495a3
+    iny
+    iny
+    cpy #256
+    bcc @color
+    inc $0715
+    rts
+.assert * = $04baf9, error, "white sky size"
+
 .segment "STAR_FADE"
 .org $04baf9
 fadeToStars:
@@ -1258,3 +1278,4 @@ drawKai:
 .assert * = $04b29b, error, "Vegeta retreat size changed"
 .include "prologue.s"
 .include "saiyan_arrival.s"
+.include "wishes.s"

@@ -724,7 +724,7 @@ static bool pack_dragon_maps(uint8_t *maps, size_t capacity, unsigned start, uns
   return n == capacity;
 }
 
-static bool pack_dragons(Section *out) {
+static bool pack_dragons(Section *out, Section *placements) {
   SpriteTile body[PORUNGA_TILES], faces[DRAGON_FACES];
   static uint8_t earth[PACKED_CAPACITY(SHENRON_TILES*32)],
                  namek[PACKED_CAPACITY(PORUNGA_TILES*32)],
@@ -747,8 +747,11 @@ static bool pack_dragons(Section *out) {
   static uint8_t maps[0x26754-0x262cf], poses[0x26ea5-0x26c65];
   if(!pack_dragon_maps(maps,sizeof maps,0,EARTH_BEAM)) return false;
   out[6] = (Section){0x262cf,sizeof maps,maps};
+  unsigned address[DRAGON_POSES];
+  static uint8_t layout[32];
   size_t n = 0;
   for(unsigned i = 0; i < DRAGON_POSES; i++) {
+    address[i] = 0xec65+n;
     const DragonPose *pose = &dragonPoses[i];
     if(n+2+4*pose->count > sizeof poses) return false;
     poses[n++] = 0;
@@ -762,6 +765,19 @@ static bool pack_dragons(Section *out) {
     poses[n++] = 0x80;
   }
   out[7] = (Section){0x26c65,n,poses};
+  /* The two face frames per dragon use bank-local pointers. Horns
+   * include a long pointer followed by vertical and horizontal offsets. */
+  for(unsigned i = 0; i < 4; i++) word(layout+2*i,address[i]);
+  for(unsigned i = 0; i < 3; i++) {
+    DragonAttachment part = porungaHorns[i];
+    if(part.pose >= DRAGON_POSES) return false;
+    uint8_t *entry = layout+8+8*i;
+    word(entry,address[part.pose]);
+    word(entry+2,4);
+    word(entry+4,part.y);
+    word(entry+6,part.x);
+  }
+  *placements = (Section){0x23538,sizeof layout,layout};
   if(n != sizeof poses) return false;
 
   static uint8_t light[PACKED_CAPACITY(SUMMON_TILES*32)], palette[256];
@@ -1010,6 +1026,6 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   if(!pack_streaks(out+78) || !pack_indoor_landscapes(out+81) ||
      !pack_landscape_variants(out+116)) return false;
   pack_chapter_views(out+174);
-  return pack_first_voyage(out+165) && pack_launch_poses(out+161) && pack_force(out+155) && pack_transformation(out+145) && pack_chapter_groups(out+141) && pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
+  return pack_first_voyage(out+165) && pack_launch_poses(out+161) && pack_force(out+155) && pack_transformation(out+145) && pack_chapter_groups(out+141) && pack_dragons(out+129,out+177) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }

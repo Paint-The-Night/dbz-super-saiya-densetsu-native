@@ -573,9 +573,19 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:B04C–B095 | 02304C–023095 | 74 | saiyan_arrival.s, write scroll, matrix and pivot values for each view |
 | $04:B096–B09D | 023096–02309D | 8 | Rocky field colors for the Saiyan landing |
 | $04:B09E–B29A | 02309E–02329A | 509 | launch.s, Vegeta’s retreat, pod flight and King Kai’s response |
+| $04:B29B–B3E3 | 02329B–0233E3 | 329 | wishes.s, load the dragon, scenery, palettes and dialogue frame |
+| $04:B3E4–B537 | 0233E4–023537 | 340 | wishes.s, script 86, face animation, horns and Porunga’s glow |
+| $04:B538–B557 | 023538–023557 | 32 | story.c, face pointers and Porunga horn and crown placements |
+| $04:B558–B656 | 023558–023656 | 255 | wishes.s, darken the sky and load the light column |
+| $04:B657–B6F2 | 023657–0236F2 | 156 | wishes.s, raise the beam and scroll the streaks |
+| $04:B6F3–B755 | 0236F3–023755 | 99 | wishes.s, four flashes and sprite palette backup |
+| $04:B756–B823 | 023756–023823 | 206 | wishes.s, restore the body and ground maps |
+| $04:B824–B883 | 023824–023883 | 96 | wishes.s, brighten the dragon and resume the message |
+| $04:B884–B905 | 023884–023905 | 130 | wishes.s, clear the column, dim the sky and cycle beam colors |
 | $04:B906–BA1B | 023906–023A1B | 278 | launch.s, load ship and scenery tiles and prepare Namek colors |
 | $04:BA1C–BABD | 023A1C–023ABD | 162 | launch.s, script 89 and the first ship's ascent |
 | $04:BABE–BAD6 | 023ABE–023AD6 | 25 | launch.s, cruise through the two star layers |
+| $04:BAD7–BAF8 | 023AD7–023AF8 | 34 | launch.s, brighten the background palette |
 | $04:BAF9–BB24 | 023AF9–023B24 | 44 | launch.s, fade toward the star palette |
 | $04:BB25–BB50 | 023B25–023B50 | 44 | launch.s, restore Namek colors |
 | $04:BB51–BB70 | 023B51–023B70 | 32 | launch.s, shake the launch pad |

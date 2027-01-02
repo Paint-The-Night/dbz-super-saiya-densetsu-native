@@ -22,6 +22,8 @@ extern const uint16_t shenronColors[48], porungaColors[48], faceColors[32];
 extern const DragonRow *const dragonMaps[DRAGON_MAPS];
 extern const unsigned dragonRows[DRAGON_MAPS];
 extern const DragonPose dragonPoses[DRAGON_POSES];
+typedef struct { uint8_t pose, x, y; } DragonAttachment;
+extern const DragonAttachment porungaHorns[3];
 bool load_dragon_tiles(Dragon dragon, SpriteTile body[PORUNGA_TILES], SpriteTile faces[DRAGON_FACES]);
 extern const uint16_t summonColors[16];
 bool load_summon_tiles(SpriteTile tiles[SUMMON_TILES]);

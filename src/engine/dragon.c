@@ -9,6 +9,12 @@
 const unsigned dragonRows[] = {COUNT(shenronBody),COUNT(island),COUNT(porungaBody),COUNT(namek),
                                COUNT(earthBeam),COUNT(lightTunnel),COUNT(namekBeam)};
 
+/* Positions in the dragon picture before the scene scroll is applied.
+ * The cartridge submits these in front-to-back order. */
+const DragonAttachment porungaHorns[3] = {
+  {RIGHT_HORN,128,56}, {LEFT_HORN,32,56}, {CROWN,80,32}
+};
+
 bool load_dragon_tiles(Dragon dragon, SpriteTile body[PORUNGA_TILES], SpriteTile faces[DRAGON_FACES]) {
   if(!load_strips(faces,DRAGON_FACES,16,facesArt,COUNT(facesArt))) return false;
   if(dragon == PORUNGA) return load_strips(body,PORUNGA_TILES,16,porungaArt,COUNT(porungaArt));
@@ -138,8 +144,10 @@ bool draw_dragon(uint8_t screen[][256][3], const TextFont *font, Dragon dragon, 
   static const int sway[] = {-5,-6,-5,-4};
   int scroll = namekScene ? 10 : sway[phase];
   if(namekScene) {
-    static const uint16_t glow[] = {0x7fff,0x7fff,0x7fff,0x7fff,0x6fff,0x5fff,0x4fff,0x3fff};
-    colors[13] = glow[tick%8];
+    /* The target alternates every four ticks. Blue snaps to white
+     * on the first tick, then fades back toward the body palette. */
+    unsigned fadeTicks = tick&4 ? 1+(tick&3) : 0;
+    colors[13] = scene_color(0x7fff,porungaColors[13],4*fadeTicks);
   }
   unsigned beam = age < NIGHTFALL_FRAMES ? 0 : age-NIGHTFALL_FRAMES;
   int fade = beam < REVEAL ? 31 : beam < FULL_COLOR ? FULL_COLOR-beam : 0;
@@ -176,9 +184,10 @@ bool draw_dragon(uint8_t screen[][256][3], const TextFont *font, Dragon dragon, 
   if(beam < HORNS_START) return true;
   if(namekScene) {
     int rise = beam < HORNS_SETTLED ? HORNS_SETTLED-beam : 0;
-    paint_pose(screen,faces,face,CROWN,76,22+rise);
-    paint_pose(screen,faces,face,LEFT_HORN,28,46+rise);
-    paint_pose(screen,faces,face,RIGHT_HORN,124,46+rise);
+    for(unsigned i = COUNT(porungaHorns); i > 0; i--) {
+      DragonAttachment part = porungaHorns[i-1];
+      paint_pose(screen,faces,face,part.pose,part.x-4,part.y-scroll+rise);
+    }
     paint_pose(screen,faces,face,phase&1 ? JAW_A : JAW_B,76,46);
   } else {
     if(tick&1) paint_pose(screen,faces,face,ISLAND_FLASH,76,196);
