@@ -159,6 +159,10 @@ or deflect either of Goku’s first two techniques. A hit can also deal
 zero damage. Watch the enemy recover after two flashes from Shōgekiha
 or emerge from the rapid-fire explosion unharmed.
 
+Super Saiyan Goku’s Kamehameha has a longer impact against certain
+fighters, including Frieza’s third and final forms. The camera cuts
+to the defender as the energy ball grows behind them.
+
 If Shōgekiha hits and the enemy survives without a follow-up rush,
 the next turn starts automatically. On the coast, Piccolo can finish
 the fight by knocking the enemy into the sea. His portrait stays
@@ -944,8 +948,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**883,708 bytes come from source**, including 42,528 bytes of bank fill.
-The build copies 164,868 bytes from
+**884,932 bytes come from source**, including 42,528 bytes of bank fill.
+The build copies 163,644 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge

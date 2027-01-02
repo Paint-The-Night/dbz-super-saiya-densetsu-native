@@ -500,11 +500,15 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:C95B–C98E | 02C95B–02C98E | 52 | training.s, solo exercise setup |
 | $05:C98F–CA0F | 02C98F–02CA0F | 129 | training.s, start an action and clear effects |
 | $05:CA10–CAF9 | 02CA10–02CAF9 | 234 | training.s, update actors, select attacker or defender scripts and dispatch commands |
+| $05:CAFA–CC03 | 02CAFA–02CC03 | 266 | action_cast.s, 133 action command pointers |
 | $05:CC04–CC91 | 02CC04–02CC91 | 142 | training.s, set flags, check Ki, count presses and trigger aura changes |
 | $05:CC92–CF07 | 02CC92–02CF07 | 630 | ape.s, load, place, move and release large battle sprites, save and restore effects |
+| $05:CF08–D117 | 02CF08–02D117 | 528 | action_cast.s, guest fighters and two- and four-body attacks |
 | $05:D118–D1D5 | 02D118–02D1D5 | 190 | reactions.s, level messages, Ki gain and cost calculations |
 | $05:D1D6–D1E0 | 02D1D6–02D1E0 | 11 | reactions.s, wait for the battle message to finish |
+| $05:D1E1–D28C | 02D1E1–02D28C | 172 | action_cast.s, Frog, extended beam branches and Body Change setup |
 | $05:D28D–D305 | 02D28D–02D305 | 121 | ginyu.s, exchange combatants during Body Change |
+| $05:D306–D407 | 02D306–02D407 | 258 | action_cast.s, aura levels, Copy Man, portrait reload and Great Ape changes |
 | $05:D408–D43C | 02D408–02D43C | 53 | reactions.s, change a battle portrait without replacing the fighter |
 | $05:D43D–D530 | 02D43D–02D530 | 244 | reactions.s, actor script branches, jumps and completion bits |
 | $05:D531–D571 | 02D531–02D571 | 65 | reactions.s, time pose changes and waits |
@@ -843,9 +847,11 @@ and addressing modes.
 The two 125-entry tables and their action scripts at $1E:8000–C0C5
 now rebuild from C. Each action selects a script for the attacker
 and one for the target. They can share code and wait for signals
-from one another. The cartridge runs these commands through the
-original interpreter. Rebuilding the scripts does not establish
-that every move plays in the portable engine.
+from one another. The dispatcher at $05:CA90 indexes a table of 133
+routine addresses. The assembler now resolves them from labels in
+the battle code. The dispatcher, table and handlers through $05:DD68
+rebuild from source. Some routines they call elsewhere still come
+from the original ROM. Portable playback is tracked separately.
 
 ### Training motions
 

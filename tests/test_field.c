@@ -6097,12 +6097,99 @@ static void check_flight_deal(bool later) {
   check_manual_round(&game);
 }
 
+static void test_extended_impact(void) {
+  /* Rev 1 opening fight with Super Saiyan Goku, school 6 and move 5
+   * at $05:AA84. Compare the playfield through the result window.
+   * The guard capture forces grade 1 before the first target branch. */
+  static const struct {
+    unsigned target;
+    Impact impact;
+    unsigned result, blast, cast;
+    const char *digest;
+  } cases[] = {
+    {F_GOKU,DEAL_DAMAGE,589,283,112,"2afdffa61a2094176f1ebe9afcc8f710c576a48f45f2246b169debc1c2622191"},
+    {F_PICCOLO,DEAL_DAMAGE,589,283,112,"93e1915d0e0a1b281bf3ef20f73e10d27a6904b347497d827dcc6a75d83315f7"},
+    {F_GOHAN,DEAL_DAMAGE,586,281,112,"7c17a9e288be73bad3c27b74d5d604f4e320f7cab21a32f6faf71619b6bf4a28"},
+    {F_VEGETA,DEAL_DAMAGE,589,283,112,"ffa46f7ba9a8974effddd0a7ff9e6e4bc8e6e50d496b5768a0750590d1b3c4f1"},
+    {F_FRIEZA3,DEAL_DAMAGE,599,293,113,"c44c26d8eed03f1735bd03dc2c4de6e0ee539cc2a1b580abbf840830eb0945c3"},
+    {F_FRIEZA4,DEAL_DAMAGE,589,283,112,"9b8c6766d4f462506d6c8230bc9b9f5cc27e8605043c4d1a269e5a5e66864e87"},
+    {F_GOKU,NO_DAMAGE,589,283,112,"9d6783ea97d531e2f8a629211303ff9dc42a36ed5e474bc218cb052ca40cbeb2"},
+  };
+  static FieldGame game;
+  static FieldScreen screen;
+  CHECK(start_field_game(&game));
+  CHECK(load_chase_tiles(&game.pursuit.tiles));
+  for(unsigned i = 0; i < sizeof cases/sizeof cases[0]; i++) {
+    unsigned target = cases[i].target;
+    MeleeScene scene = {
+      .hero=F_GOKU59, .enemy=target, .heroCard={8,5,5}, .enemyCard={2,3,2},
+      .beamImpact=cases[i].impact, .extendedHit=true, .damage=cases[i].impact == DEAL_DAMAGE ? 29 : 0
+    };
+    CHECK(uses_extended_impact(5,SHEET_GOKU,6,target,fighter_sprites[target].sheet));
+    CHECK(can_draw_beam_flight(&scene));
+    uint8_t hashes[600*64+1];
+    unsigned size = 0;
+    for(unsigned tick = 0; tick <= cases[i].result; tick++) {
+      CHECK(draw_beam_flight(screen,&game.pursuit.tiles,&game.font,&scene,(AttackPanel){0},tick));
+      SoundCue sound = tick == 61 ? CUE_STOP : tick == cases[i].cast ? CUE_BARRAGE_CAST :
+                       tick == cases[i].blast-50 ? CUE_FINAL_BLAST : CUE_SILENT;
+      CHECK(extended_hit_sound(&scene,tick) == sound);
+      /* The player uses the Goku replay's smoke positions for all six
+       * sheets. Exclude the cloud only during those 63 frames. */
+      if(target != F_GOKU && tick >= cases[i].blast+211 && tick < cases[i].blast+274)
+        for(unsigned y = 48; y < 144; y++) memset(&screen[y][80],0,96*sizeof screen[y][0]);
+      dbz_sha256(&screen[0][0][0],168*sizeof screen[0],(char *)hashes+size);
+      size += 64;
+    }
+    char digest[65];
+    dbz_sha256(hashes,size,digest);
+    CHECK(!strcmp(digest,cases[i].digest));
+  }
+}
+
+/* Keep the opening fight's stats and replace the two forms. This
+ * checks turn resolution, playback and skip without a story setup. */
+static void check_extended_turn(const FieldGame *opening) {
+  static FieldGame game;
+  static FieldScreen screen;
+  game = *opening;
+  FieldBattle *state = &game.battle;
+  Encounter *b = &state->encounter;
+  b->heroes[0].type = F_GOKU59;
+  b->heroes[0].ki = b->heroes[0].maxKi = 150;
+  b->enemies.slots[0].type = F_FRIEZA4;
+  state->prompt.step = 0;
+  b->phase = TAKING_TURNS;
+  b->orders.ready = true;
+  b->pendingActor = (Turn){ALLY_TURN,0};
+  b->round.allies[0].card = (BattleCard){8,6,5};
+  b->enemies.slots[0].card = (BattleCard){2,3,2};
+  b->activeMove = (ResolvedMove){5,16,85};
+  b->targets.count = 1;
+  b->targets.slots[0] = 0;
+  b->orders.allySpent[0] = 7;
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+  CHECK(state->melee.extendedHit && state->beamFlightFrames);
+  FieldControls wait = {.direction=FACE_NONE};
+  CHECK(state->introFrames == 127 && state->beamFrames == KAMEHAMEHA_FRAMES);
+  for(unsigned tick = 0; tick < 127+KAMEHAMEHA_FRAMES; tick++)
+    CHECK(step_field_game(&game,wait));
+  for(unsigned tick = 0; tick < 589; tick++) {
+    CHECK(render_field_game(&game,screen));
+    CHECK(step_field_game(&game,wait));
+    CHECK(game.soundCue == extended_hit_sound(&state->melee,tick+1));
+  }
+  CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.leave=true}));
+  CHECK(!state->beamFlightFrames && game.soundCue == CUE_STOP);
+}
+
 /* Select the technique through the field menu. The ROM captures replace
  * the move at $05:AA84, before it selects the corresponding line. */
 static void test_kamehameha(void) {
   static FieldGame game;
   fly_to_kaiwareman(&game,HOST_CLOCK);
   check_encounter_arrival(&game);
+  check_extended_turn(&game);
   check_battle_options(&game);
   check_sequence_presses(&game,47,9,41,"bc716215ac62c620986e0c2e21f7a764e23579646bfcfadc697b1a9293a0ddc9");
   check_sequence_input(&game,58,26,"4eeaf447ccc537e07a309a126f2b1668333af7fb0192c0398f4c65cb93e2dda9");
@@ -8551,6 +8638,7 @@ int main(void) {
   test_field_recovery();
   check_flight_deal(false);
   check_flight_deal(true);
+  test_extended_impact();
   test_kamehameha();
   test_attack_transition();
   test_attack_intro();

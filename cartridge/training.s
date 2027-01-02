@@ -675,6 +675,7 @@ dispatch:
 .endscope
 
 ; The opcode table occupies $CAFA through $CC03.
+.segment "LARGE_SPRITES"
 .org $05cc04
 .scope Charge
 setFlags:

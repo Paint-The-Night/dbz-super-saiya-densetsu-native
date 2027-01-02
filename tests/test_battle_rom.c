@@ -3204,10 +3204,24 @@ static void test_projectile_casts(void) {
         for(unsigned i = 0; i < sizeof actions/sizeof actions[0]; i++) {
           unsigned action = actions[i];
           unsigned cursor = actor_command(action,target,0);
-          bool extended = uses_extended_impact(action-0x1f,sheet,school);
+          bool extended = uses_extended_impact(action-0x1f,sheet,school,F_GOKU,SHEET_GOKU);
           unsigned skip = action == 0x29 ? 10 : 5;
           CHECK(cursor == (extended ? skip : 2));
         }
+      }
+    }
+    /* Isolate the shared target check at $05:D232. Scripted changes
+     * can update the displayed fighter separately from the sheet. */
+    ram[actor+0x1b] = 6;
+    ram[actor+0x34] = SHEET_FRIEZA2;
+    for(unsigned fighter = 0; fighter < REV1_ENEMIES; fighter++) {
+      ram[target+0x20] = fighter;
+      for(unsigned sheet = 0; sheet < SHEET_COUNT; sheet++) {
+        ram[target+0x34] = sheet;
+        bool beam = uses_extended_impact(5,SHEET_FRIEZA2,6,fighter,sheet);
+        bool frieza = uses_extended_impact(10,SHEET_FRIEZA2,6,fighter,sheet);
+        CHECK(actor_command(0x24,target,0) == (beam ? 5 : 2));
+        CHECK(actor_command(0x29,target,0) == (frieza ? 10 : 2));
       }
     }
   }

@@ -127,7 +127,7 @@ typedef struct {
   unsigned confirmTick;  /* First confirm during the result, zero if none. */
   unsigned counterAnnouncementTick;
   Impact beamImpact;
-  bool beamFollowUp, shockwave, barrage, highJump;
+  bool beamFollowUp, shockwave, barrage, highJump, extendedHit;
   unsigned barrageHits;
   unsigned trainingAction, openingAction;
   unsigned dismissTick; /* Confirm at the knockout prompt. */
@@ -246,7 +246,8 @@ typedef struct { bool bySheet; unsigned id; CastStyle style; } CastRule;
 enum { CAST_RULES = 10 };
 extern const CastRule cast_rules[CAST_RULES];
 CastStyle projectile_cast(unsigned fighter, unsigned sheet);
-bool uses_extended_impact(unsigned move, unsigned sheet, unsigned school);
+bool uses_extended_impact(unsigned move, unsigned sheet, unsigned school,
+                          unsigned defender, unsigned defenderSheet);
 
 typedef enum { BEAM_LEFT, BEAM_RIGHT, BEAM_CLOSEUPS } BeamStyle;
 typedef struct { uint8_t x, y, charge, release, backdrop; } BeamEntrance;
@@ -272,11 +273,12 @@ bool draw_shockwave(uint8_t screen[][256][3], const TextFont *font, LandingStage
                     AttackPanel panel, unsigned tick);
 bool draw_kamehameha(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
                      LandingStage stage, AttackPanel panel, unsigned school, unsigned tick);
+SoundCue extended_hit_sound(const MeleeScene *scene, unsigned tick);
 unsigned beam_flight_duration(const MeleeScene *scene);
 bool advance_splash_defeat(MeleeScene *scene, unsigned *remaining, bool confirm);
 bool advance_beam_flight(MeleeScene *scene, unsigned *remaining, bool confirm);
 bool can_draw_beam_flight(const MeleeScene *scene);
-bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
+bool draw_beam_flight(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
                       const MeleeScene *scene, AttackPanel panel, unsigned tick);
 bool can_draw_melee(const MeleeScene *scene);
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,

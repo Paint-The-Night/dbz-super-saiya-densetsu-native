@@ -5538,6 +5538,7 @@ reflectForward:
     rts
 riseRightFixed:
     verticalStep $ddb7
+advanceRight:
     ldy $20
     lda #0
     bra horizontal
@@ -5615,7 +5616,6 @@ tremble:
 
 .endscope
 
-.segment "CHANGE_APPEARANCE"
 .org $05d7ce
 .scope ChangeAppearance
 fighter:
@@ -5946,6 +5946,7 @@ complete:
 @save:
     ora $b8
     sta $b8
+idle:
     rts
 .endscope
 .assert * = $05d531, error, "actor branch size changed"
@@ -6271,6 +6272,7 @@ reset:
 
 .scope ActionSound
 looping = $15da
+play:
     lda $04
     bpl start
     cmp #$ff
@@ -6401,6 +6403,7 @@ next:
     jmp $ca8d
 .endscope
 .assert * = $05d1d6, error, "message handling size changed"
+waitForMessage:
 
     lda $071b
     beq @ready
@@ -6641,6 +6644,7 @@ spin:
 .segment "ACTION_NEXT"
 .org $05dd29
 .scope Focus
+start:
     lda $04
     bne @mode
     lda $14c2

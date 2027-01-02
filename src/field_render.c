@@ -292,7 +292,7 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     return draw_kamehameha(screen,&game->pursuit.tiles,&game->font,b->landingStage,b->attackPanel,
                            b->last.accuracy.attacker.school,KAMEHAMEHA_FRAMES-b->beamFrames);
   if(b->beamFlightFrames)
-    return draw_beam_flight(screen,&game->font,&b->melee,b->attackPanel,
+    return draw_beam_flight(screen,&game->pursuit.tiles,&game->font,&b->melee,b->attackPanel,
                             beam_flight_duration(&b->melee)-b->beamFlightFrames);
   if(b->meleeFrames) {
     unsigned tick = melee_duration(&b->melee)-b->meleeFrames;

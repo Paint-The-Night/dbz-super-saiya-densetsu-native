@@ -431,6 +431,7 @@ uploadFrame:
 .include "sparring.s"
 .include "arrival.s"
 .include "ginyu.s"
+.include "action_cast.s"
 .include "save.s"
 .include "card_offer.s"
 .include "namek.s"

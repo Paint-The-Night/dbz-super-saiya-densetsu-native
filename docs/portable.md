@@ -443,9 +443,15 @@ share an entrance at $9C45. His third uses the standard route and
 his fourth enters at $9CB1. Gohan changes the standard backdrop.
 
 The target checks the attacker separately. Action $27 uses the ordinary
-projectile response. Action $29 uses the extended impact only for
+projectile response. Action $29 can use the extended impact for
 Frieza’s second and fourth sheets. Actions $24, $28, $30, $3C, $53 and
-$54 use it for school 6. Action $55 always selects it.
+$54 qualify for school 6. Action $55 skips the attacker check.
+
+All qualifying actions then check the displayed defender at $05:D232.
+Great Apes use the ordinary response. The extended response requires
+the Goku, Piccolo, Gohan, Vegeta, third Frieza or final Frieza sheet.
+The ROM tests vary the displayed fighter and sheet independently on
+both sides of the battle.
 
 The battle ROM test runs both sides through the original dispatcher
 with every combination of fighter record and sheet. Separate tests
@@ -609,6 +615,28 @@ close-ups. The active school selects both the face and its background
 strip. School 6 uses pose 39 and white. The other seven values use
 pose 37 and orange. Pose 37 has 12, 10, 8 and 14 tiles in its four rows.
 The sprite list skips the last tile on the top row.
+
+**Extended impact.** When Goku uses school 6 and the defender qualifies,
+a hit or guard takes the longer route through $1E:922E. The beam holds
+while the camera centers on the defender. The ball expands through
+seven sizes behind the fighter. After the flash, the same full blast
+used for Frieza’s transformation expands and contracts twice. A guard
+restores pose 19 and a damaging hit restores pose 1. Dodges and
+cancellations still use the ordinary flight animation in the player.
+
+| Defender sheet | Orb sound | Blast sound | Result window |
+| --- | ---: | ---: | ---: |
+| Goku, Piccolo, Vegeta, final Frieza | 112 | 233 | 589 |
+| Gohan | 112 | 231 | 586 |
+| Third Frieza | 113 | 243 | 599 |
+
+Frames count from the first flight frame, starting at zero. The test
+forces move 5, fighter 59 and school 6 in the opening encounter, then
+varies the defender. It compares the upper 168 rows through the first
+result frame for six hits and one Goku guard. Small smoke positions
+come from the Goku replay. For the other five sheets the test omits
+the central 96 by 96 pixels during the 63 smoke frames. The lower
+status window and battle scheduling are outside this comparison.
 
 At $1E:9882 the script tests the attacker's drawing sheet. Krillin
 starts at (216,132), Goku at (224,56), and the default entrance at

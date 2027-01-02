@@ -2368,7 +2368,17 @@ CastStyle projectile_cast(unsigned fighter, unsigned sheet) {
 
 /* The two entry points at $9229 and $922E skip the same fallback
  * jump. A shared attacker animation does not imply a shared impact. */
-bool uses_extended_impact(unsigned move, unsigned sheet, unsigned school) {
+bool uses_extended_impact(unsigned move, unsigned sheet, unsigned school,
+                          unsigned defender, unsigned defenderSheet) {
+  /* $05:D232 checks the displayed fighter before its drawing sheet.
+   * Great Apes always take the ordinary projectile branch. */
+  if(defender >= REV1_ENEMIES || great_ape_form(defender)) return false;
+  switch(defenderSheet) {
+    case SHEET_GOKU: case SHEET_PICCOLO: case SHEET_GOHAN:
+    case SHEET_VEGETA: case SHEET_FRIEZA3: case SHEET_FRIEZA4:
+      break;
+    default: return false;
+  }
   switch(move) {
     case 10: return sheet == SHEET_FRIEZA2 || sheet == SHEET_FRIEZA4;
     case 5: case 9: case 17: case 29:
@@ -2608,6 +2618,8 @@ bool can_draw_beam_flight(const MeleeScene *scene) {
   uint16_t card[6][4];
   if(!scene || scene->hero >= REV1_ENEMIES || scene->enemy >= REV1_ENEMIES) return false;
   unsigned sheet = fighter_sprites[scene->enemy].sheet;
+  if(scene->extendedHit && (!fighter_pose_layout(sheet,1) || !fighter_pose_layout(sheet,19) ||
+                            !fighter_pose_layout(sheet,20))) return false;
   if(scene->barrage && (!fighter_pose_layout(sheet,10) ||
      (scene->beamImpact == ATTACK_MISSED && !fighter_pose_layout(sheet,9)))) return false;
   return fighter_stats[scene->hero].school < COUNT(suit_symbols) &&
@@ -2908,11 +2920,33 @@ bool advance_splash_defeat(MeleeScene *scene, unsigned *remaining, bool confirm)
   return true;
 }
 
+/* Large poses on Frieza's third sheet take extra upload frames.
+ * Gohan's smaller poses need one fewer frame on each change. */
+typedef struct {
+  unsigned cast, flash, blast, result;
+} BeamTiming;
+
+static BeamTiming extended_timing(unsigned sheet) {
+  if(sheet == SHEET_GOHAN) return (BeamTiming){112,192,281,586};
+  if(sheet == SHEET_FRIEZA3) return (BeamTiming){113,201,293,599};
+  return (BeamTiming){112,192,283,589};
+}
+
+SoundCue extended_hit_sound(const MeleeScene *scene, unsigned tick) {
+  if(!scene || scene->enemy >= REV1_ENEMIES) return CUE_SILENT;
+  BeamTiming timing = extended_timing(fighter_sprites[scene->enemy].sheet);
+  if(tick == 61) return CUE_STOP;
+  if(tick == timing.cast) return CUE_BARRAGE_CAST;
+  if(tick == timing.blast-50) return CUE_FINAL_BLAST;
+  return CUE_SILENT;
+}
+
 static unsigned impact_result(const MeleeScene *scene) {
   if(scene->barrage) {
     if(scene->beamImpact == ATTACK_MISSED) return BARRAGE_DODGE_RESULT;
     return scene->beamImpact == GRADE_ZERO ? DEFLECTION_RESULT : BARRAGE_RESULT;
   }
+  if(scene->extendedHit) return extended_timing(fighter_sprites[scene->enemy].sheet).result;
   if(!scene->shockwave) return BEAM_RESULT;
   if(scene->beamImpact == ATTACK_MISSED) return SHOCK_DODGE_RESULT;
   if(scene->beamImpact == GRADE_ZERO) return SHOCK_CANCEL_RESULT;
@@ -2920,7 +2954,7 @@ static unsigned impact_result(const MeleeScene *scene) {
 }
 
 static unsigned beam_text_start(const MeleeScene *scene) {
-  if(scene->barrage || scene->shockwave) return impact_result(scene)+9;
+  if(scene->barrage || scene->shockwave || scene->extendedHit) return impact_result(scene)+9;
   if(scene->beamImpact == ATTACK_MISSED) return 182;
   if(scene->beamImpact == GRADE_ZERO) return 153;
   return BEAM_TEXT;
@@ -2933,7 +2967,7 @@ static unsigned beam_clear_frames(const MeleeScene *scene) {
 }
 
 unsigned beam_flight_duration(const MeleeScene *scene) {
-  if(!scene) return 0;
+  if(!scene || scene->enemy >= REV1_ENEMIES) return 0;
   if(scene->defeated) return scene->dismissTick ? scene->dismissTick+BEAM_EXIT : impact_result(scene)+37+24;
   unsigned start = beam_text_start(scene), fast = fast_age(start,scene->confirmTick);
   unsigned frames = scene->beamImpact == GRADE_ZERO ? cancellation_frames(scene->enemy,fast) :
@@ -4005,7 +4039,7 @@ static unsigned final_burst_phase(unsigned age) {
   return phase%4;
 }
 
-static void final_burst(uint8_t screen[][256][3], unsigned age) {
+static void final_burst(uint8_t screen[][256][3], unsigned age, unsigned palette, bool offset) {
   /* The blast expands and contracts twice. Camera movement affects
    * the explosion layer independently of the background rays. */
   enum { SMALL, MEDIUM, LARGE, WIDE };
@@ -4025,7 +4059,28 @@ static void final_burst(uint8_t screen[][256][3], unsigned age) {
   const uint16_t *maps[] = {smallBurstMap,middleBurstMap,largeBurstMap,wide};
   static const unsigned widths[] = {12,16,32,32};
   unsigned phase = final_burst_phase(age);
-  draw_burst_map(screen,maps[size],widths[size],shift,phase,phase < 2,RADIAL_VIOLET);
+  if(palette == RADIAL_RED) {
+    /* This attack enters one palette tick later than the transformation.
+     * Several map loads also move by one frame. */
+    static const uint8_t changes[] = {
+      1,3,5,7,11,13,17,19,21,25,27,30,32,34,37,39,42,44,46,50,52,56,58,60,64,66,69,71,73,82,84
+    };
+    phase = 3;
+    for(unsigned i = 0; i < COUNT(changes) && age >= changes[i]; i++) phase++;
+    phase %= 4;
+    if(age == 81) size = SMALL;
+    /* The shake runs on the same palette clock. Each pulse
+     * displaces the layer by two pixels until the next map. */
+    static const struct { unsigned start, end; int shift; } shake[][6] = {
+      {{4,5,-2},{21,25,-2},{32,37,-2},{46,50,2},{58,64,2},{73,81,-2}},
+      {{4,7,2},{19,25,-2},{34,37,2},{44,50,2},{60,64,-2},{71,81,-2}}
+    };
+    shift = 0;
+    for(unsigned i = 0; i < COUNT(shake[0]); i++)
+      if(age >= shake[offset][i].start && age < shake[offset][i].end)
+        shift = shake[offset][i].shift;
+  }
+  draw_burst_map(screen,maps[size],widths[size],shift,phase+offset,(phase+offset)%4 < 2,palette);
 }
 
 /* $1E:840C. Two white flashes separate the small orb, the rays
@@ -4044,7 +4099,7 @@ static bool draw_final_change(uint8_t screen[][256][3], unsigned tick) {
     return tick < REVEAL || paint_pose(screen,F_FRIEZA4,PALM_READY,128,96,false,false,false,15);
   }
   if(tick >= BLAST) {
-    final_burst(screen,tick-BLAST);
+    final_burst(screen,tick-BLAST,RADIAL_VIOLET,0);
     return true;
   }
   bool rays = tick >= RAYS;
@@ -4379,7 +4434,125 @@ static bool barrage_result(uint8_t screen[][256][3], const MeleeScene *scene, un
   return true;
 }
 
-bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
+/* $1E:922E. The beam stops for a close-up of the defender. The
+ * incoming orb grows behind the fighter, then the full blast at
+ * $840C takes over. Both clocks pause during the result branch. */
+static void extended_smoke(uint8_t screen[][256][3], unsigned age) {
+  static const SmokePuff front[] = {
+    {0,149,88,LARGE_PUFF},
+    {7,105,86,LARGE_PUFF},
+    {12,117,81,LARGE_PUFF},
+    {16,104,117,FADING_WISP},
+    {24,136,105,FADING_WISP},
+    {28,113,76,LARGE_PUFF},
+    {31,147,116,WISP},
+    {34,107,88,WISP},
+    {41,142,74,SMALL_PUFF},
+    {42,104,114,FADING_WISP},
+    {43,140,78,FADING_WISP},
+    {48,141,108,LARGE_PUFF},
+    {51,143,118,WISP},
+    {56,112,119,FADING_WISP},
+    {58,139,120,WISP},
+  };
+  static const SmokePuff back[] = {
+    {0,115,86,WISP},
+    {5,116,83,FADING_WISP},
+    {11,117,112,LARGE_PUFF},
+    {18,145,85,LARGE_PUFF},
+    {26,141,116,LARGE_PUFF},
+    {29,111,76,WISP},
+    {32,117,108,LARGE_PUFF},
+    {35,141,78,LARGE_PUFF},
+    {40,149,114,LARGE_PUFF},
+    {41,148,88,FADING_WISP},
+    {48,107,106,WISP},
+    {49,107,78,WISP},
+    {54,139,112,WISP},
+    {61,107,88,WISP},
+  };
+  smoke_cloud(screen,age);
+  smoke_puff(screen,back,COUNT(back),age);
+  smoke_puff(screen,front,COUNT(front),age);
+}
+
+static bool extended_hit(uint8_t screen[][256][3], const ChaseTiles *tiles,
+                         const MeleeScene *scene, unsigned tick) {
+  enum { ARRIVAL = 92, RAYS = 63, CLOUD = RAYS+62, SMOKE = CLOUD+85 };
+  unsigned fighter = scene->enemy, sheet = fighter_sprites[fighter].sheet;
+  bool small = sheet == SHEET_GOHAN, large = sheet == SHEET_FRIEZA3;
+  BeamTiming timing = extended_timing(sheet);
+  memset(screen[0],0,sizeof screen[0]);
+  if(tick < ARRIVAL) {
+    for(unsigned y = 1; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],rush_gradients[0].streak);
+    return true;
+  }
+  if(tick < timing.flash) {
+    /* Pause the palette when loading the orb and again at the
+     * result branch. Frieza's last two sizes take twice as long. */
+    unsigned clock = tick-(large && tick > ARRIVAL);
+    if(clock > 162) clock = clock < 167 ? 162 : clock-4;
+    if(large && clock >= 179) clock = 179+(clock-179)/2;
+    unsigned phase = (clock >= 114 && clock < 120 ? 0 : clock/2)+large;
+    draw_burst_map(screen,NULL,32,0,phase,false,RADIAL_RED);
+    if(clock >= 123) {
+      unsigned size = clock < 155 ? (clock-123)/8 : clock < 172 ? 4 : clock < 180 ? 5 : 6;
+      energy_ball(screen,tiles,128,89,size,(clock-122)%3);
+    }
+    return tick < ARRIVAL+2u+large || paint_pose(screen,fighter,19,120,113,true,false,false,15);
+  }
+  if(tick < timing.blast) {
+    unsigned age = tick-timing.flash;
+    unsigned clock = small ? age : large ? age-(age >= 16) : age-(age >= 1)-(age >= 12);
+    if((large ? age >= 52 : clock >= 36) || (clock < 40 && clock%8 >= 4)) memset(screen[1],255,167*sizeof screen[0]);
+    else for(unsigned y = 1; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],0x4ccc);
+    unsigned recoil = timing.blast-79;
+    if(tick < recoil+1) {
+      unsigned pose = age < 2u-small+large ? 19 : 20;
+      return paint_pose(screen,fighter,pose,120,113,true,false,false,15);
+    }
+    if(tick >= timing.blast-40) return true;
+    static const unsigned shake[] = {113,113,112,111,111,111,112,113};
+    unsigned y = tick >= recoil+27 ? 111 : shake[(tick-recoil)%8];
+    return paint_pose(screen,fighter,1,120,y,true,false,false,15);
+  }
+  unsigned blast = tick-timing.blast;
+  if(blast < CLOUD) {
+    bool rays = blast >= RAYS;
+    unsigned age = blast-(rays ? RAYS : 0);
+    if(age == 50) {
+      unsigned color = radial_ink(RADIAL_RED,large+(rays ? 2 : 0),0);
+      for(unsigned y = 1; y < 168; y++)
+        for(unsigned x = 0; x < 256; x++) color_pixel(screen[y][x],color);
+      return true;
+    }
+    if(age > 50) {
+      memset(screen[1],255,167*sizeof screen[0]);
+      return true;
+    }
+    bool expanded = age >= 8 && (age-8)%12 < 6;
+    const uint16_t *map = expanded ? (rays ? raysMap : orbMap) : (rays ? orbMap : smallOrbMap);
+    draw_burst_map(screen,map,expanded ? (rays ? 32 : 10) : (rays ? 10 : 6),
+                   0,(age+1)/2+(rays ? 1 : 3)+large,false,RADIAL_RED);
+    return true;
+  }
+  if(blast < SMOKE) {
+    final_burst(screen,blast-CLOUD,RADIAL_RED,large);
+    return true;
+  }
+  unsigned age = blast-SMOKE;
+  unsigned phase = tick+1 >= timing.result ? 1 : (age+1-(!small && age>=65))/2+2+large;
+  draw_burst_map(screen,NULL,32,0,phase,false,RADIAL_RED);
+  if(age && age <= 63) extended_smoke(screen,age-1);
+  if(age < 66u-small) return true;
+  unsigned fade = scene->defeated && tick > timing.result ? (tick-timing.result-1)/2 : 0;
+  return paint_pose_lit(screen,fighter,scene->beamImpact == NO_DAMAGE ? 19 : 1,120,96,true,false,false,
+                        fade_columns(fade,false,4),fade%8 >= 2 && fade%8 < 6 ? KNOCKOUT_FLASH : NORMAL_POSE);
+}
+
+bool draw_beam_flight(uint8_t screen[][256][3], const ChaseTiles *tiles, const TextFont *font,
                       const MeleeScene *scene, AttackPanel panel, unsigned tick) {
   if(!screen || !font || !scene || tick >= beam_flight_duration(scene)) return false;
   unsigned remaining = beam_flight_duration(scene)-tick;
@@ -4398,6 +4571,8 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
     if(!barrage_result(screen,scene,tick)) return false;
   } else if(scene->shockwave) {
     if(!shockwave_impact(screen,scene,tick)) return false;
+  } else if(scene->extendedHit && tick >= 70) {
+    if(!tiles || !extended_hit(screen,tiles,scene,tick)) return false;
   } else if(miss && tick >= 94) {
     if(!beam_dodge(screen,scene,tick)) return false;
   } else if(cancel && tick >= 92) {
@@ -4416,10 +4591,14 @@ bool draw_beam_flight(uint8_t screen[][256][3], const TextFont *font,
     memset(screen[0],0,sizeof screen[0]);
     memset(screen[1],255,167*sizeof screen[0]);
   } else {
+    /* Hold the last straight section while the defender loads. */
+    if(scene->extendedHit && tick > 61) tick = 61;
     unsigned step = tick < 2 ? 0 : tick < 67 ? tick-1-(tick>=63)-(tick>=66) :
                     tick < 92 ? tick-67 : 25;
     bool dim = tick < 5 || (tick < 67 ? (tick-5)%8 >= 4 && tick < 61 :
                             (tick-67)%8 < 4 || tick >= 91);
+    if(scene->extendedHit && fighter_sprites[scene->enemy].sheet == SHEET_FRIEZA3 && tick < 61)
+      dim = (tick+1)%8 < 4;
     horizontal_lines(screen,&rush_gradients[0],step*16,dim,false);
     if(tick >= 3 && tick < 62) travelling_beam(screen,tick-3,(tick-2)%3);
     if(tick >= 68) {
