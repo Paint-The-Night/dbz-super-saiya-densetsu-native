@@ -1,4 +1,9 @@
 #include "flyers.h"
+#include "flight_layout.h"
+
+const FlightSheet flyerSheets[FLIGHT_DRAWINGS] = {
+#include "flight_rows.inc"
+};
 #include "roster.h"
 #include "flyer_art.inc"
 

@@ -3260,14 +3260,29 @@ the extra landing scene and party slot on early arrival, and the two
 enemies in group 77. The 32-tick pause between freezing and resuming
 the walkers spans 34 field updates including script dispatch.
 
+Scripts 197–201 introduce Guldo, Recoome, Burter, Jeice and Ginyu.
+Each flies into view, pauses for 64 ticks at scale 224, then flies
+past the camera. The camera applies rotation and scale one frame
+after the pivot. Recoome and Burter straighten as they converge.
+Ginyu spins as he leaves. The cartridge builder and C player share the
+starting positions and seven zoom steps in `src/story_assets.c`.
+
+The renderer uses the battle flight drawings. It loads 16 tiles at
+a time in the order given by `src/engine/flight_rows.inc`. During
+the first two visible frames of a new drawing, some tile slots
+still hold parts of an earlier fighter. The cartridge builder uses
+the same layout to recover the compressed sheets.
+
 Script 105 reveals the team after the last glyph. The background
 holds Jeice and Burter while 105 sprite tiles form Guldo, Recoome and
 Captain Ginyu. The first 256 radial battle tiles reflect around the
 center of the window. The highlight travels across three palette
 entries, leaving the first two colors unchanged until their first turn.
-The test `ginyu_force_equivalence` compares 194 frames from the start
-of this script through blackout. The individual introductions before
-it still use approximate zoom, action lines and timing.
+The test `ginyu_force_equivalence` compares every pixel of 1,100
+frames from Guldo’s entrance through the group blackout. It also
+checks the displayed matrices, pivots and scroll offsets against
+Rev 1 during all five flights. The earlier field dialogue in
+script 150 is outside this comparison.
 
 ### Landing on Namek
 

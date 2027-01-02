@@ -157,3 +157,84 @@ const ApproachCamera saiyanCameras[2] = {
   {0,1024,64,224,-32,80},
   {0,960,96,352,-32,216}
 };
+
+/* $04:C0B0 and $04:C688. Each introduction uses the fighter's
+ * regular flight drawing, starting pivot and one shared zoom curve. */
+const ForceEntry forceEntries[FORCE_COUNT] = {
+  {FLY_GULDO,768,192,96}, {FLY_RECOOME,640,0,-32},
+  {FLY_BURTER,640,288,128}, {FLY_JEICE,640,-64,128},
+  {FLY_GINYU,1024,128,128}
+};
+const ZoomStage forceZoom[FORCE_ZOOM_STEPS] = {
+  {320,16},{288,8},{256,3},{224,1},{208,4},{192,12},{0,24}
+};
+
+ForceCamera begin_force_camera(unsigned member) {
+  const ForceEntry *entry = &forceEntries[member];
+  int angle = flightStyles[entry->flyer].bankAngle;
+  return (ForceCamera){.scale=entry->scale,.angle=angle,
+                       .pending=flight_matrix(angle,entry->scale,entry->scale),
+                       .x=entry->x,.y=entry->y};
+}
+
+/* One tick separates the pivot update from display. The rotation and
+ * zoom are computed before moving, so they reach the screen one tick later. */
+void step_force_camera(ForceCamera *c, unsigned member) {
+  c->tick++;
+  if(!c->scale) {
+    c->transition++;
+    return;
+  }
+  c->display = c->pending;
+  c->pending = flight_matrix(c->angle,c->scale,c->scale);
+  c->pivotX = c->x;
+  c->pivotY = c->y;
+  c->scrollY = c->pan;
+  if(c->scale == 224) {
+    if(c->pause++ < 64) {
+      if(c->pause > 1 && !(c->tick&0x33))
+        c->pan += (c->tick&12) == 0 || (c->tick&12) == 12 ? -1 : 1;
+    } else c->scale--;
+    return;
+  }
+  if(c->scale >= 256 || c->scale < 240 || !(c->tick&1)) {
+    /* Select the next step before applying the current one. */
+    ZoomStage stage = forceZoom[c->zoomStage];
+    if(c->scale <= stage.threshold) c->zoomStage++;
+    c->scale -= stage.step;
+    if(c->scale <= 0) {
+      c->scale = 0;
+      return;
+    }
+  }
+  c->pan = 16;
+  switch(forceEntries[member].flyer) {
+    case FLY_GULDO:
+      if(c->scale < 288) { c->x--; c->y += 2; }
+      break;
+    case FLY_RECOOME:
+    case FLY_BURTER: {
+      bool left = forceEntries[member].flyer == FLY_RECOOME;
+      if(!c->angle) {
+        c->x += left ? -3 : 3;
+        if(!left) c->y -= 3;
+        break;
+      }
+      bool moveX = left ? c->x < 128 : c->x >= 128;
+      bool moveY = c->y < 128;
+      if(moveX) c->x += left ? 4 : -4;
+      if(moveY) c->y += 4;
+      if(!moveX && !moveY && c->scale < 240) c->angle += left ? 1 : -1;
+      break;
+    }
+    case FLY_JEICE:
+      c->pan = 32;
+      if(c->scale >= 224) c->y -= 3;
+      else if(c->x < 120) c->x += 4;
+      break;
+    case FLY_GINYU:
+      if(c->scale < 224) c->angle += 12;
+      break;
+    default: break;
+  }
+}

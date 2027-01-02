@@ -12,6 +12,7 @@
 #include "title_spark.inc"
 typedef struct { int scale, tilt, centerX, panX, panY; } FlightPose;
 #include "engine/flyers.h"
+#include "engine/flight_layout.h"
 
 #define COUNT(a) (sizeof(a)/sizeof((a)[0]))
 
@@ -411,7 +412,7 @@ static bool title(const FieldGame *game, FieldScreen screen, unsigned tick) {
   return true;
 }
 
-static void speed_lines(FieldScreen screen, unsigned tick, uint16_t color) {
+static void speed_lines_until(FieldScreen screen, unsigned tick, uint16_t color, int limit) {
   /* Quadrants can update on different frames. Read across each row. */
   static const uint8_t lengths[6][4] = {
     {STREAK_SHORT,STREAK_LONG,STREAK_SHORT,STREAK_LONG},
@@ -430,7 +431,7 @@ static void speed_lines(FieldScreen screen, unsigned tick, uint16_t color) {
       for(int y = 0; y < 16; y++) {
         int row = 64+part.y+y;
         int dy = (q&2) ? 256-row : 1+row;
-        if(dy >= FIELD_HEIGHT) continue;
+        if(dy >= limit) continue;
         for(int x = 0; x < 16; x++) {
           unsigned tile = part.tile+16*(y/8)+x/8;
           if(!(streakTiles[tile][y%8] & (128>>(x%8)))) continue;
@@ -440,6 +441,10 @@ static void speed_lines(FieldScreen screen, unsigned tick, uint16_t color) {
       }
     }
   }
+}
+
+static void speed_lines(FieldScreen screen, unsigned tick, uint16_t color) {
+  speed_lines_until(screen,tick,color,FIELD_HEIGHT);
 }
 
 /* Sample a plane using the console's quarter-pixel scanline rounding.
@@ -557,6 +562,71 @@ static void fly_in(FieldScreen screen, Flyer id, FlightPose pose) {
   for(int y = 1; y < FIELD_HEIGHT; y++)
     project_row(screen,y,pose.scale,pose.tilt,pose.panX-cx,pose.panY-cy,
                 cx-art->left,cy-art->top,art->width,art->height,art->pixels,style->colors+1);
+}
+
+/* Sixteen tiles arrive per frame. The new layout can refer to a slot
+ * that still contains part of an earlier fighter. */
+static void load_entry_pixels(char *pixels, unsigned member, unsigned loaded) {
+  const char *source[FLIGHT_MAX_TILES] = {0};
+  int stride[FLIGHT_MAX_TILES];
+  for(unsigned i = 0; i <= member; i++) {
+    unsigned id = flightStyles[forceEntries[i].flyer].drawing;
+    const FlightDrawing *art = &flightDrawings[id];
+    const FlightSheet *sheet = &flyerSheets[id];
+    int pitch = art->width+1;
+    if(i < member) memset(source,0,sheet->count*sizeof *source);
+    for(int y = 0; y < art->height; y += 8) {
+      const FlightStrip *row = &sheet->rows[y/8];
+      unsigned x = row->left*8;
+      for(unsigned r = 0; r < COUNT(row->runs); r++) {
+        const FlightRun *run = &row->runs[r];
+        for(unsigned j = 0; j < run->length; j++, x += 8) {
+          unsigned tile = run->mode == FLIGHT_LITERAL ? run->indices[j] :
+                          run->indices[0]+(run->mode == FLIGHT_ASCENDING ? j : 0);
+          if(tile == FLIGHT_GAP) continue;
+          if(i < member) {
+            source[tile] = art->pixels+y*pitch+x;
+            stride[tile] = pitch;
+          } else if(tile >= loaded) {
+            for(unsigned k = 0; k < 8; k++) {
+              char *dest = pixels+(y+k)*pitch+x;
+              if(source[tile]) memcpy(dest,source[tile]+k*stride[tile],8);
+              else memset(dest,'.',8);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+void paint_force_entry(FieldScreen screen, unsigned member, const ForceCamera *camera) {
+  if(member >= FORCE_COUNT || (camera->transition && member == FORCE_COUNT-1)) return;
+  const FlightStyle *style = &flightStyles[forceEntries[member].flyer];
+  const FlightDrawing *art = &flightDrawings[style->drawing];
+  for(int y = 1; y < FIELD_HEIGHT; y++)
+    for(int x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x],0x0fa8);
+  if(camera->tick < 4 || camera->transition) return;
+  /* The streak clock continues across changes of fighter. */
+  static const unsigned streakPhase[] = {4,11,10,9,8};
+  if(camera->scale >= 224)
+    speed_lines(screen,camera->tick+streakPhase[member],style->lineColor);
+  /* At release the lines remain visible through scanline 88. */
+  else if(camera->scale == 223)
+    speed_lines_until(screen,camera->tick+streakPhase[member],style->lineColor,89);
+  const char *pixels = art->pixels;
+  char loading[113*80];
+  unsigned loaded = 16*(camera->tick-1);
+  if(loaded < flyerSheets[style->drawing].count) {
+    memcpy(loading,pixels,(art->width+1)*art->height);
+    load_entry_pixels(loading,member,loaded);
+    pixels = loading;
+  }
+  int x = camera->pivotX, y = camera->pivotY;
+  for(int line = 1; line < FIELD_HEIGHT; line++)
+    project_row(screen,line,camera->display.xx,camera->display.xy,
+                (member == 0 ? -32 : 0)-x,camera->scrollY-y,
+                x-art->left,y-art->top,art->width,art->height,pixels,style->colors+1);
 }
 
 typedef struct {

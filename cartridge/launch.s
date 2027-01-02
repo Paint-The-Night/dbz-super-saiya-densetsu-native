@@ -129,6 +129,21 @@ selectCapsulePose:
     rtl
 .assert * = $04c905, error, "capsule lookup size changed"
 
+; Vertical parallax during the capsule flight.
+scrollCapsuleSky:
+    rep #$20
+    lda $1214
+    clc
+    adc #4
+    sta $1214
+    lda $124c
+    clc
+    adc #2
+    sta $124c
+    sep #$20
+    rts
+.assert * = $04c91e, error, "capsule scroll size"
+
 .segment "SKY_FADE"
 .org $04c91e
 fadeLaunchSky:
@@ -1279,3 +1294,5 @@ drawKai:
 .include "prologue.s"
 .include "saiyan_arrival.s"
 .include "wishes.s"
+.include "namek_village.s"
+.include "force.s"

@@ -589,10 +589,26 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:BAF9–BB24 | 023AF9–023B24 | 44 | launch.s, fade toward the star palette |
 | $04:BB25–BB50 | 023B25–023B50 | 44 | launch.s, restore Namek colors |
 | $04:BB51–BB70 | 023B51–023B70 | 32 | launch.s, shake the launch pad |
+| $04:BB71–BC50 | 023B71–023C50 | 224 | namek_village.s, load the village and Frieza’s pod |
+| $04:BC51–BD89 | 023C51–023D89 | 313 | namek_village.s, scripts 99 and 100 and battle transitions |
+| $04:BD8A–BE3E | 023D8A–023E3E | 181 | namek_village.s, draw and hover the two pod sections and shade sprites |
+| $04:BE3F–BFC6 | 023E3F–023FC6 | 392 | namek_village.s, Vegeta and Zarbon, script 205 and battle transition |
+| $04:BFC7–C0A3 | 023FC7–0240A3 | 221 | force.s, prepare the field and load each member’s flight plane |
+| $04:C0A4–C0D7 | 0240A4–0240D7 | 52 | story.c, five flight camera records and dispatch padding |
+| $04:C0D8–C216 | 0240D8–024216 | 319 | force.s, load the Ginyu Force group pose |
+| $04:C217–C30E | 024217–02430E | 248 | force.s, scene 15 dispatch, field dialogue and flight updates |
+| $04:C30F–C452 | 02430F–024452 | 324 | force.s, individual camera paths for the five fighters |
+| $04:C453–C4C7 | 024453–0244C7 | 117 | force.s, team reveal, script 105 and event 47 handoff |
+| $04:C4C8–C582 | 0244C8–024582 | 187 | force.s, reflect the radial background and cycle highlights |
+| $04:C583–C621 | 024583–024621 | 159 | force.s, place and draw the Dragon Balls |
+| $04:C622–C677 | 024622–024677 | 86 | force.s, step the flight zoom and trigger the pass sound |
+| $04:C678–C69C | 024678–02469C | 37 | story.c, Ginyu Force zoom directory and seven steps |
+| $04:C69D–C714 | 02469D–024714 | 120 | force.s, name scripts 197–201, camera shake and release |
 | $04:C715–C8AE | 024715–0248AE | 410 | launch.s, landing scene and transition to the field |
 | $04:C8AF–C8D2 | 0248AF–0248D2 | 36 | launch.s, draw the capsule and position its shadow |
 | $04:C8D3–C8F7 | 0248D3–0248F7 | 37 | Hatch and landing gear animation |
 | $04:C8F8–C904 | 0248F8–024904 | 13 | launch.s, select a ship pose |
+| $04:C905–C91D | 024905–02491D | 25 | launch.s, scroll the two sky layers during capsule flight |
 | $04:C91E–C944 | 02491E–024944 | 39 | launch.s, blend the sky colors |
 | $04:C945–CA52 | 024945–024A52 | 270 | launch.s, star movement and descent to the surface |
 | $04:D546–D708 | 025546–025708 | 451 | launch.s, prepare and run the capsule launch |

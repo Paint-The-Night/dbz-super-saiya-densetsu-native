@@ -871,13 +871,12 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
       CHECK(game.talk.cursor.script == 89);
     } else if(frame == start && scene == 15) {
-      /* The ROM played all five introductions. Start the C comparison
-       * at the last script, just before the team pose is revealed. */
+      /* Start with Guldo and follow all five cameras into the team pose. */
       game.event.active = game.chapter.active = true;
       game.chapter.directScene = 15;
-      game.chapter.line = 6;
+      game.chapter.line = 1;
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
-      CHECK(game.talk.cursor.script == 105);
+      CHECK(game.talk.cursor.script == 197);
     } else if(frame == start && scene == 21) {
       game.event.active = true;
       game.event.cursor.event = 26;
@@ -899,6 +898,18 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     }
     pressed = advance;
     CHECK(render_field_game(&game,screen));
+    if(scene == 15 && frame < 2657) {
+      CHECK(game.talk.cursor.script >= 197 && game.talk.cursor.script <= 201);
+      const ForceCamera *c = &game.chapter.playback.force;
+      if(c->tick && !c->transition) {
+        const int16_t *m = snes->ppu->m7matrix;
+        CHECK(c->display.xx == m[0] && c->display.xy == m[1] &&
+              c->display.yx == m[2] && c->display.yy == m[3]);
+        CHECK((c->pivotX&8191) == m[4] && (c->pivotY&8191) == m[5]);
+        CHECK(m[6] == (game.talk.cursor.script == 197 && c->tick > 1 ? 8160 : 0));
+        CHECK(c->scrollY == m[7]);
+      }
+    }
     compare_screen(snes,screen,frame);
   }
   CHECK(game.talk.visible == (scene == 10));
@@ -1824,7 +1835,7 @@ int main(int argc, char **argv) {
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--force")) {
-    compare_pose_scene(rom,size,15,1300,2657,2850);
+    compare_pose_scene(rom,size,15,1300,1751,2850);
     free(rom);
     return 0;
   }

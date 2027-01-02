@@ -608,6 +608,8 @@ static bool advance_chapter(FieldGame *game) {
         animate_map_water(&game->background,16,0);
       }
       if(script == 159) game->chapter.playback = (ChapterPlayback){.printStart=LANDING_TEXT};
+      if(script >= 197 && script <= 201)
+        game->chapter.playback = (ChapterPlayback){.force=begin_force_camera(script-197)};
       if(script == 105) game->chapter.playback = (ChapterPlayback){.motion=FORCE_CLOCK,.printStart=FORCE_OPENING};
       game->tick = 0;
     } else if(script == 205) {
@@ -4378,6 +4380,18 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
       play->printStart = 0;
     }
   }
+  if(game->chapter.active && game->talk.visible && game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) {
+    unsigned member = game->talk.cursor.script-197;
+    ForceCamera *camera = &game->chapter.playback.force;
+    step_force_camera(camera,member);
+    /* The final transfer loads the full team instead of another flyer. */
+    static const unsigned transfer[FORCE_COUNT] = {15,15,14,15,35};
+    if(camera->transition+1 >= transfer[member]) {
+      advance_wait(&game->battle.rng);
+      return show_page(game);
+    }
+    return true;
+  }
   if(game->chapter.active && timed_chapter(game->talk.cursor.script) &&
      step_timed_chapter(game,controls.interact)) return true;
   if(game->event.active && game->event.lesson.tick) return step_lesson(game,controls.interact);
@@ -4388,8 +4402,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     advance_wait(&game->battle.rng);
   if(game->chapter.active && (game->talk.cursor.script == 86 ||
                               (game->talk.cursor.script >= 172 && game->talk.cursor.script <= 174) ||
-                              game->talk.cursor.script == 88 || game->talk.cursor.script == 120 ||
-                              (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201)))
+                              game->talk.cursor.script == 88 || game->talk.cursor.script == 120))
     game->tick++;
   if(game->chapter.active && game->chapter.playback.wish != WISH_IDLE)
     return step_summoning(game,controls.interact);

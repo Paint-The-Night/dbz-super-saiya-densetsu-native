@@ -2943,7 +2943,7 @@ static void face_ginyu(FieldGame *game) {
     bool fought = false;
     unsigned last = 0, pages = 0, frozen = 0;
     static const unsigned scripts[] = {132,150,197,198,199,200,201,105,355,356,357,159,160,365};
-    for(unsigned i = 0; i < 1500 && game->event.active; i++) {
+    for(unsigned i = 0; i < 2500 && game->event.active; i++) {
       FieldControls input = {.direction=FACE_NONE,.interact=true};
       if(game->talk.visible && last != game->talk.cursor.script) {
         last = game->talk.cursor.script;

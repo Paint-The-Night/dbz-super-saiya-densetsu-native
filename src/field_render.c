@@ -868,7 +868,6 @@ static bool paint_snake_way(const FieldGame *game, FieldScreen screen) {
 
 /* The poses and camera positions are sampled at the dialogue stops.
  * The original moves the cast between these stops. */
-#include "engine/ginyu_art.inc"
 #include "engine/recovery_art.inc"
 
 static void draw_carried_goku(FieldScreen screen, unsigned x, unsigned y) {
@@ -877,26 +876,6 @@ static void draw_carried_goku(FieldScreen screen, unsigned x, unsigned y) {
       char ink = carryPixels[v][u];
       if(ink != '.') color_pixel(screen[y+v][x+u], carryColors[ink-'A']);
     }
-}
-
-static void paint_introduction(FieldScreen screen, unsigned member, unsigned tick) {
-  /* The original zooms a single plane behind the white action lines. */
-  unsigned scale = tick < 48 ? 16+tick : 64;
-  for(int y = 0; y < FIELD_HEIGHT; y++) {
-    for(int x = 0; x < FIELD_WIDTH; x++) {
-      int dx = abs(x-128), dy = abs(y-120);
-      int u = 64+(x-128)*64/(int)scale, v = 56+(y-120)*64/(int)scale;
-      unsigned ink = 0;
-      if(u >= 0 && u < 136 && v >= 0 && v < 88) {
-        char digit = introductions[member].pixels[v][u];
-        ink = digit <= '9' ? digit-'0' : digit-'a'+10;
-      }
-      int far = dx > dy ? dx : dy, near = dx > dy ? dy : dx;
-      bool streak = far > 62+(int)((tick/4+near/8)%3)*12 &&
-                    (near == 4 || near == 10 || near == far || near == far/2 || near == far/2-6);
-      color_pixel(screen[y][x], streak ? 0x7fff : introductions[member].colors[ink]);
-    }
-  }
 }
 
 static void dim_screen(FieldScreen screen, unsigned brightness);
@@ -1414,7 +1393,19 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
       else draw_pose(&frame, &game->poses[4], 144, 72, 0, false, FIELD_HEIGHT, false);
     }
   } else if(script >= 197 && script <= 201) {
-    paint_introduction(screen, script-197, game->tick);
+    const ForceCamera *camera = &game->chapter.playback.force;
+    paint_force_entry(screen,script-197,camera);
+    if(camera->pause >= 3 && camera->pause <= 64) {
+      ConversationView view = game->talk;
+      view.page = (TextPage){0};
+      if(!draw_menu_layout(&view.page,1,0)) return false;
+      if(camera->pause >= 11 &&
+         !print_text_speed(&view.page,view.message,view.inserts,camera->pause-11,UINT32_MAX,1))
+        return false;
+      paint_page(game,screen,&view);
+    }
+    if(script == 197) dim_screen(screen,camera->tick ? camera->tick-1 : 0);
+    return true;
   } else if(script == 105) {
     return paint_force_pose(game,screen);
   } else if(script == 160) {

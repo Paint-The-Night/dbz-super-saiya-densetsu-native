@@ -1,6 +1,21 @@
 #ifndef STORY_ASSETS_H
 #define STORY_ASSETS_H
 #include "engine/dialogue.h"
+#include "engine/flyers.h"
+#include "engine/impact.h"
+
+enum { FORCE_COUNT = 5, FORCE_ZOOM_STEPS = 7 };
+typedef struct { Flyer flyer; int scale, x, y; } ForceEntry;
+extern const ForceEntry forceEntries[FORCE_COUNT];
+extern const ZoomStage forceZoom[FORCE_ZOOM_STEPS];
+typedef struct {
+  int scale, angle, x, y, pan;
+  unsigned tick, pause, transition, zoomStage;
+  int pivotX, pivotY, scrollY;
+  FlightMatrix pending, display;
+} ForceCamera;
+ForceCamera begin_force_camera(unsigned member);
+void step_force_camera(ForceCamera *camera, unsigned member);
 enum { SAIYAN_PAIR = 2, FALLING_PODS = 1, LANDED_PODS = 2 };
 typedef struct {
   uint8_t kind;

@@ -723,10 +723,12 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x23abe, 0x3b, NULL},
     {0x23af9, 0x2c, NULL},
     {0x23b25, 0x2c, NULL},
-    {0x23b51, 0x20, NULL},
+    {0x23b51, 0x553, NULL},
+    {0x240d8, 0x5a0, NULL},
+    {0x2469d, 0x78, NULL},
     {0x24715, 0x19a, NULL},
     {0x248af, 0x24, NULL},
-    {0x248f8, 0xd, NULL},
+    {0x248f8, 0x26, NULL},
     {0x2491e, 0x27, NULL},
     {0x24945, 0x10e, NULL},
     {0x25546, 0x1c3, NULL},
@@ -995,9 +997,9 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
       fprintf(stderr, "Overlapping or out-of-range section at 0x%06zx\n", start);
       return 0;
     }
-    /* Reject gaps through $04:BB70 even if the input could hide them. */
-    if(start > cursor && cursor < 0x23b71) {
-      fprintf(stderr,"Missing source before $04:BB71 at file offset 0x%06zx\n",cursor);
+    /* Reject gaps through $04:CA52 even if the input could hide them. */
+    if(start > cursor && cursor < 0x24a53) {
+      fprintf(stderr,"Missing source before $04:CA53 at file offset 0x%06zx\n",cursor);
       return 0;
     }
     memcpy(image+cursor, original+cursor, start-cursor);

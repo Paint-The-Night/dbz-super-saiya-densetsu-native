@@ -486,6 +486,28 @@ static unsigned pack_scene_parts(uint8_t *out, const SpritePart *parts, unsigned
   return n;
 }
 
+static void pack_force_cameras(Section *out) {
+  /* The dispatcher indexes the entry records by four times the phase.
+   * The first fighter loads in phase 3. Odd phases load the next one. */
+  static uint8_t cameras[12+8*FORCE_COUNT], zoom[16+3*FORCE_ZOOM_STEPS];
+  for(unsigned i = 0; i < FORCE_COUNT; i++) {
+    const ForceEntry *entry = &forceEntries[i];
+    uint8_t *p = cameras+12+8*i;
+    p[0] = entry->flyer;
+    word(p+1,entry->scale);
+    word(p+3,entry->x);
+    word(p+5,entry->y);
+  }
+  for(unsigned i = 0; i < FORCE_ZOOM_STEPS; i++) {
+    word(zoom+2*i,0xc688+3*i);
+    word(zoom+16+3*i,forceZoom[i].threshold);
+    zoom[18+3*i] = forceZoom[i].step;
+  }
+  word(zoom+14,0xc678+sizeof zoom);
+  out[0] = (Section){0x240a4,sizeof cameras,cameras};
+  out[1] = (Section){0x24678,sizeof zoom,zoom};
+}
+
 static bool pack_force(Section *out) {
   SpriteTile tiles[FORCE_TILES];
   static uint8_t members[PACKED_CAPACITY(FORCE_TILES*32)], front[96], back[64];
@@ -1026,6 +1048,7 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   if(!pack_streaks(out+78) || !pack_indoor_landscapes(out+81) ||
      !pack_landscape_variants(out+116)) return false;
   pack_chapter_views(out+174);
+  pack_force_cameras(out+178);
   return pack_first_voyage(out+165) && pack_launch_poses(out+161) && pack_force(out+155) && pack_transformation(out+145) && pack_chapter_groups(out+141) && pack_dragons(out+129,out+177) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }

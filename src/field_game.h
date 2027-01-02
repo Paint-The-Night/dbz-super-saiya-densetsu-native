@@ -4,6 +4,7 @@
 #include "engine/ending.h"
 #include "engine/cast.h"
 #include "engine/flyers.h"
+#include "story_assets.h"
 #include "engine/impact.h"
 #include "engine/radar.h"
 #include "engine/landing.h"
@@ -258,6 +259,7 @@ static inline bool voyage_narration(unsigned script) {
 typedef struct {
   enum { WISH_IDLE, WISH_CALL, WISH_CLEAR, WISH_SUMMON } wish;
   unsigned motion, pageAge, printStart, duration, ready, fast;
+  ForceCamera force;
   unsigned growthStart, growthStep;
   int flightX;
   unsigned fadeStart, flightStart;
@@ -469,6 +471,7 @@ bool render_beam_follow_up(FieldScreen screen, Flyer id, unsigned remaining);
 bool render_impact(FieldScreen screen, ImpactScene scene, unsigned tick);
 bool render_rush_close_up(FieldScreen screen, unsigned fighter, unsigned tick);
 bool render_follow_up(FieldScreen screen, Flyer id, unsigned tick);
+void paint_force_entry(FieldScreen screen, unsigned member, const ForceCamera *camera);
 void paint_saiyan_approach(FieldScreen screen, unsigned tick);
 void paint_goku_return(FieldScreen screen, unsigned tick);
 bool paint_planet_approach(FieldScreen screen, unsigned tick);

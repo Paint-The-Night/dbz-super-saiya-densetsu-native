@@ -444,8 +444,9 @@ After the flight to Bulma and the five arrivals on Namek, control
 returns to Goku. Use the ladder and repeat the gravity exercises.
 The win counter resumes at five. At ten wins Goku earns a bonus
 based on the gravity selected for each win. Control returns to
-Gohan’s party on Namek at (896, 2048). Press Z through the Ginyu
-Force introduction. Goku arrives in time to fight Recoome and Guldo
+Gohan’s party on Namek at (896, 2048). Press Z to advance the dialogue.
+The five Ginyu Force members introduce themselves automatically.
+Press Z again at the group pose. Goku arrives in time to fight Recoome and Guldo
 if he finished training below level 34. Otherwise Gohan’s party fights
 without him. Walk north to face Jeice and Burter, or leave the area
 and they will catch up with you. Goku joins this fight if he reached
@@ -966,9 +967,9 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**1,024,430 bytes come from source**, including 46,521 bytes of bank fill.
-The first four 32 KiB banks and the start of bank $04 through $04:BB70
-build entirely from source. The remaining ranges still use 24,146 bytes
+**1,027,435 bytes come from source**, including 46,521 bytes of bank fill.
+The first four 32 KiB banks and the start of bank $04 through $04:CA52
+build entirely from source. The remaining ranges still use 21,141 bytes
 from the supplied image. Matching the full hash
 confirms the partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
