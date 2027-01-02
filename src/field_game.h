@@ -186,6 +186,7 @@ typedef struct {
   StoryPath approach;
   struct {
     bool active, separating, fading, enemies;
+    unsigned pendingScript; /* Wait for the hand to finish sliding. */
     ScreenSeparation separation;
     Actor pair[2];
     FieldSpriteArt sprites;
@@ -473,6 +474,7 @@ bool enter_battle_region(FieldGame *game);
 bool start_capsule_launch(FieldGame *game);
 bool start_frieza_transformation(FieldGame *game);
 bool start_goku_recovery(FieldGame *game);
+bool show_battle_dialogue(FieldGame *game, unsigned script);
 bool show_fight_intro(FieldGame *game);
 bool start_field_battle(FieldGame *game, unsigned group);
 bool step_field_battle(FieldGame *game, FieldControls controls);

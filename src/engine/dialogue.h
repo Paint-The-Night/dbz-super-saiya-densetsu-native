@@ -113,6 +113,9 @@ typedef struct {
  * party roster or update the first name insert and animation selection. */
 bool select_battle_intro(BattleIntro *out, StoryCursor *story, const Hero heroes[ALLY_SLOTS]);
 
+/* After manual card selection, before the first turn of the round. */
+unsigned raditz_round_dialogue(const Encounter *battle);
+
 typedef struct {
   WorldPoint sprite;
   uint8_t pose, building;

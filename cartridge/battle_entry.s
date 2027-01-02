@@ -819,3 +819,81 @@ trainee:
 .assert * = $03dcb2, error, "battle introduction size changed"
 .endscope
 checkDendeIntro = BattleIntro::checkDende
+
+; Manual commands are complete. Event 1 can open another dialogue
+; before the first combat action. See raditz_round_dialogue.
+.scope RoundDialogue
+dispatch:
+    lda $1648
+    bmi @active
+    rtl
+@active:
+    lda $01d8
+    cmp #8
+    bcc @select
+    lda #8
+@select:
+    jsr $8000
+    .addr attack, raditz, $dd83
+    ; The cartridge reserves 32 entries although the index stops at 8.
+    .repeat 29
+    .addr attack
+    .endrepeat
+attack:
+    lda #2
+    sta a:$0025
+    lda #$84
+    sta a:$0024
+    rtl
+
+raditz:
+    lda $0c42
+    and #8
+    bne @held
+    lda $0c40
+    cmp #2
+    bcs @attack
+    ldx #$0300
+    jsl $01b65d
+    stz a:$004f
+    lda #32
+    sta $0d66
+    jsl $01b61e
+    jsl $01b72b
+    stz $0d00
+    jsl $01b67a
+    lda $0c40
+    bne @second
+    ldy #97
+@show:
+    jsl $0089ac
+    rtl
+@second:
+    ldy #98
+    bra @show
+@held:
+    lda #2
+    jsl findActivePath
+    bcs @attack
+    lda $0b12,y
+    cmp #4
+    bne @attack
+    ldx #32
+    jsl $01b65d
+    lda #32
+    sta $0d66
+    jsl $01b72b
+    ldy #166
+    bra @show
+@mark:
+    lda #$80
+    sta $1663
+    bra @attack
+@attack:
+    lda #2
+    sta a:$0025
+    lda #$84
+    sta a:$0024
+    rtl
+.assert * = $03dd83, error, "round dialogue size changed"
+.endscope

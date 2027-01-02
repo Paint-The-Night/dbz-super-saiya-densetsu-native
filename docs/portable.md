@@ -2431,6 +2431,21 @@ pending a timed comparison of its battle setup. The field tests give
 each hero 2,400 XP, check both introductions, win through Auto or
 manual commands, then follow the shared sprite fade and removal.
 
+### Raditz round dialogue
+
+Manual card selection in event 1 calls `raditz_round_dialogue` before
+the first attack. With Raditz free, rounds zero and one use scripts 97
+and 98. After Goku grabs him, script 166 requires a living Piccolo with
+move index 4 (Special Beam Cannon). Auto bypasses this command path.
+The last card finishes sliding before the first page opens. The
+conversation ends with the story battle action and the next confirmation
+starts combat with the selected cards.
+
+The graphics test compares the selector against $03:DCB2 in 1,620
+cases. The field test renders all 13 pages across the three scripts
+and checks that the encounter stays unchanged through the last page.
+It restores the random streams after reading to replay the same attacks.
+
 ### From Raditz to Gohan
 
 Story command 41 at $03:B45D requests a scene. In event 1 it starts

@@ -698,6 +698,32 @@ static void test_field_appearance(void) {
   }
 }
 
+static void test_raditz_round_dialogue(void) {
+  const uint8_t rounds[] = {0,1,2,127,255};
+  for(unsigned held = 0; held < 2; held++)
+    for(unsigned r = 0; r < sizeof rounds; r++)
+      for(unsigned slot = 0; slot < ALLY_SLOTS; slot++)
+        for(unsigned status = 0; status < 3; status++)
+          for(unsigned technique = 0; technique < 6; technique++) {
+            memset(ram, 0, 8192);
+            Encounter battle = {.group=5, .roundCounter=rounds[r]};
+            battle.raditz.phase = held ? RADITZ_HELD : RADITZ_FREE;
+            ram[0x1648] = 128;
+            ram[0x1d8] = 1;
+            ram[0xc42] = held ? 8 : 0;
+            ram[0xc40] = rounds[r];
+            unsigned base = 0xb00+32*slot;
+            ram[base] = status == 2 ? 192 : status == 1 ? 128 : 0;
+            ram[base+28] = PATH_PICCOLO;
+            battle.heroes[slot] = (Hero){.active=status != 0, .hp=status == 2, .path=PATH_PICCOLO};
+            battle.menu.moveIndices[slot] = ram[base+18] = technique;
+            run(0x03dcb2);
+            unsigned script = ram[0x71b] ? ram[0x72c]+256u*ram[0x72d] : NO_DIALOGUE;
+            CHECK(raditz_round_dialogue(&battle) == script);
+            CHECK((ram[0x24] == 0x84 && ram[0x25] == 2) == (script == NO_DIALOGUE));
+          }
+}
+
 static void test_battle_intros(void) {
   static const uint8_t groups[] = {0,79,80,81,84,89,103,104,105,107};
   BattleIntro intro;
@@ -5218,6 +5244,7 @@ int main(int argc, char **argv) {
   test_support_cards();
   test_dialogue_actions();
   test_field_appearance();
+  test_raditz_round_dialogue();
   test_battle_intros();
   test_field_drawing();
   test_story_commands();

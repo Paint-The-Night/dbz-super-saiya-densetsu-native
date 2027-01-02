@@ -3217,6 +3217,24 @@ static void invade_earth(FieldGame *game, unsigned delay, bool missing) {
   CHECK(false);
 }
 
+static void read_raditz_dialogue(FieldGame *game, unsigned script, unsigned pages) {
+  static FieldScreen screen;
+  FieldControls confirm = {.direction=FACE_NONE,.interact=true};
+  Encounter *fight = &game->battle.encounter;
+  Encounter before = *fight;
+  /* Keep the combat samples in the existing route deterministic. */
+  RandomStreams rolls = game->battle.rng;
+  for(unsigned i = 0; i < pages; i++) {
+    CHECK(game->event.intro.active && game->talk.visible && game->talk.cursor.script == script);
+    CHECK(render_field_game(game, screen));
+    CHECK(step_field_game(game, confirm));
+    CHECK(!memcmp(&before, fight, sizeof before));
+  }
+  CHECK(!game->event.intro.active && !game->talk.visible);
+  game->battle.rng = rolls;
+  CHECK(step_field_game(game, confirm));
+}
+
 static void test_raditz_routes(void) {
   static FieldGame game;
   static FieldScreen screen;
@@ -3305,7 +3323,23 @@ static void test_raditz_routes(void) {
       CHECK(fight->raditz.phase == GOKU_COMMITTED && fight->hand.count == HAND_SIZE);
       CHECK(fight->menu.cursor == 1 && step_field_game(&game, confirm));
       fight->hand.cards[0] = (BattleCard){8,8,7};
-      CHECK(step_field_game(&game, confirm) && step_field_game(&game, confirm));
+      CHECK(step_field_game(&game, confirm));
+      /* Delay the grab until round two on a separate branch. Use the
+       * animated card window to check that text waits for the slide. */
+      static FieldGame later;
+      later = game;
+      later.battle.encounter.roundCounter = 1;
+      later.battle.prompt = (BattlePrompt){.step=CARD_EFFECT};
+      CHECK(step_field_game(&later, confirm));
+      for(unsigned tick = 0; tick < 160 && !later.talk.visible; tick++) {
+        CHECK(!later.battle.last.gohanAttack);
+        CHECK(step_field_game(&later, wait));
+      }
+      CHECK(later.battle.prompt.step == PROMPT_CLOSED);
+      read_raditz_dialogue(&later, 98, 2);
+      CHECK(later.battle.last.gohanAttack);
+      CHECK(step_field_game(&game, confirm));
+      read_raditz_dialogue(&game, 97, 6);
     } else CHECK(step_field_game(&game, (FieldControls){.direction=FACE_NONE,.autoFight=true}));
     CHECK(battle->last.gohanAttack && battle->last.move.id == 0x3d);
     CHECK(fight->hand.count == HAND_SIZE-1 && fight->enemies.slots[0].hp == 200);
@@ -3331,6 +3365,7 @@ static void test_raditz_routes(void) {
       CHECK(step_field_game(&game, (FieldControls){.direction=FACE_DOWN}));
       CHECK(fight->menu.cursor == 1 && step_field_game(&game, confirm));
       if(fight->phase == ENTER_COMMANDS) CHECK(step_field_game(&game, confirm));
+      read_raditz_dialogue(&game, 166, 5);
       if(battle->last.struggle) CHECK(step_field_game(&game, confirm));
       CHECK(battle->last.move.id == 9 && battle->last.gokuFell && fight->heroes[0].hp == 0);
       CHECK(battle->last.damage.damage == 65535 && fight->phase == VICTORY);

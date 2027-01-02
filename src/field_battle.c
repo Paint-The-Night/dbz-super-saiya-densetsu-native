@@ -364,6 +364,13 @@ typedef enum { NORMAL_TURN, SHOCKWAVE_CONTINUATION, AUTO_GRAVITY_CARD } TurnStar
 
 static bool execute_turn(FieldGame *game, TurnStart start) {
   FieldBattle *b = &game->battle;
+  /* A manual round may have dialogue between the last card and the
+   * first attack. Don't roll initiative until the dialogue is over. */
+  if(game->event.intro.pendingScript) {
+    unsigned script = game->event.intro.pendingScript;
+    game->event.intro.pendingScript = 0;
+    return show_battle_dialogue(game, script);
+  }
   /* Sample the two streams in a fixed order until the animation clock
    * can supply the individual impact and reaction timings. */
   TurnInput input = {.frame=game->tick, .accuracy=b->rng.first, .blockReactions=gravity_group(b->encounter.group)};
@@ -1055,6 +1062,10 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
       b->canUndo = true;
     }
     b->rejected = !cancel_charge(battle) && !battle_confirm(battle, battle->menu.cursor);
+    if(battle->phase == TAKING_TURNS && game->event.active && game->event.cursor.event == 1) {
+      unsigned script = raditz_round_dialogue(battle);
+      if(script != NO_DIALOGUE) game->event.intro.pendingScript = script;
+    }
   }
   BattlePrompt *prompt = &b->prompt;
   if(prompt->step == PICK_CARD && controls.interact && !b->rejected) {

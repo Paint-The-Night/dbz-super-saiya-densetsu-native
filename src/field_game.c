@@ -196,7 +196,8 @@ static bool show_page(FieldGame *game) {
       if(!start_field_battle(game, state.scene)) return false;
       return start_frieza_transformation(game);
     }
-    if(result.effect == ACTION_HIDE_COMPANIONS && game->event.intro.active) {
+    if((result.effect == ACTION_HIDE_COMPANIONS || result.effect == ACTION_START_BATTLE) &&
+       game->event.intro.active) {
       game->event.intro.active = false;
       talk->visible = false;
       return true;
@@ -724,13 +725,17 @@ bool start_goku_recovery(FieldGame *game) {
   return advance_chapter(game);
 }
 
+bool show_battle_dialogue(FieldGame *game, unsigned script) {
+  game->event.intro.active = game->event.intro.enemies = true;
+  game->talk = (ConversationView){.cursor.script=script};
+  return show_page(game);
+}
+
 bool show_fight_intro(FieldGame *game) {
   BattleIntro intro;
   if(!select_battle_intro(&intro, &game->event.cursor, game->battle.party.heroes)) return false;
   if(intro.script == NO_DIALOGUE || !intro.script) return true;
-  game->event.intro.active = game->event.intro.enemies = true;
-  game->talk = (ConversationView){.cursor.script=intro.script};
-  return show_page(game);
+  return show_battle_dialogue(game, intro.script);
 }
 
 static bool advance_arrival(FieldGame *game) {

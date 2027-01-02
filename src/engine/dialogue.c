@@ -1,4 +1,5 @@
 #include "dialogue.h"
+#include "growth.h"
 
 static uint32_t prepare_reply(unsigned id, TalkContext context, uint32_t flags, TalkResult *out) {
   switch(id) {
@@ -269,6 +270,23 @@ void tick_healing_scene(HealingScene *scene, WorldPoint *player, WorldObject *pl
       break;
     case HEALING_DONE: break;
   }
+}
+
+/* $03:DD0F. Before the hold, the first two rounds have different
+ * conversations. Once Goku has grabbed Raditz the game checks Piccolo's
+ * selected technique slot, before resolving it to an attack ID. */
+unsigned raditz_round_dialogue(const Encounter *battle) {
+  if(battle->raditz.phase != RADITZ_HELD) {
+    if(battle->roundCounter == 0) return 97;
+    if(battle->roundCounter == 1) return 98;
+    return NO_DIALOGUE;
+  }
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &battle->heroes[i];
+    if(hero->path == PATH_PICCOLO && hero_available(hero))
+      return battle->menu.moveIndices[i] == 4 ? 166 : NO_DIALOGUE;
+  }
+  return NO_DIALOGUE;
 }
 
 static bool has_intro_hero(const Hero *heroes, unsigned path, bool living) {
