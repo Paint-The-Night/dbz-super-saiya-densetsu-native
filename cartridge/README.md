@@ -526,9 +526,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:8A8F–8ABB | 020A8F–020ABB | 45 | Follow-up turn angles |
 | $04:8FC2–8FEE | 020FC2–020FEE | 45 | Speed line colors |
 | $04:8FEF–90FC | 020FEF–0210FC | 270 | Flight drawing, layout and palette selections |
-| $04:90FD–910A | 0210FD–02110A | 14 | Impact sheet selections |
-| $04:9113–9120 | 021113–021120 | 14 | Impact layout selections |
-| $04:9129–9136 | 021129–021136 | 14 | Impact color selections |
+| $04:90FD–9112 | 0210FD–021112 | 22 | Impact sheet selections |
+| $04:9113–9128 | 021113–021128 | 22 | Impact layout selections |
+| $04:9129–913E | 021129–02113E | 22 | Impact color selections |
 | $04:913F–9186 | 02113F–021186 | 72 | Flight drawing pointers |
 | $04:9187–919E | 021187–02119E | 24 | Impact drawing and layout pointers |
 | $04:919F–9225 | 02119F–021225 | 135 | Flight palette pointers |

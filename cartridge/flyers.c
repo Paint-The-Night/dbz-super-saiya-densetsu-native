@@ -318,7 +318,8 @@ static Section effect_palettes(const uint8_t blueCycle[32]) {
 
 bool pack_impacts(Section out[IMPACT_SECTIONS]) {
   static uint8_t sheets[3][PACKED_CAPACITY(189*32)], maps[5][PACKED_CAPACITY(2048)];
-  static uint8_t pointers[8*3], palettePointers[5*3], selections[3][2*IMPACT_VIEWS];
+  enum { VIEW_SLOTS = 11 };
+  static uint8_t pointers[8*3], palettePointers[5*3], selections[3][2*VIEW_SLOTS];
   static uint8_t colors[158], surfaces[SURFACE_CELLS], fields[MAP_COUNT];
   size_t address = 0x98000;
   for(unsigned i = 0; i < 3; i++) {
@@ -346,14 +347,17 @@ bool pack_impacts(Section out[IMPACT_SECTIONS]) {
     out[3+i] = (Section){address,length,maps[i]};
     address += length+(length&1);
   }
-  for(unsigned i = 0; i < IMPACT_VIEWS; i++) {
-    ImpactArt art = impactArt[i];
+  /* The last four slots repeat the last sheet and layout. Their
+   * palette address is one past the palette table, so never expose
+   * them as playable views. */
+  for(unsigned i = 0; i < VIEW_SLOTS; i++) {
+    ImpactArt art = i < IMPACT_VIEWS ? impactArt[i] : (ImpactArt){2,4,5};
     word(selections[0]+2*i,0x9187+3*art.sheet);
     word(selections[1]+2*i,0x9190+3*art.layout);
     word(selections[2]+2*i,0x9226+3*art.palette);
   }
   for(unsigned i = 0; i < 3; i++)
-    out[8+i] = (Section){0x210fd+22*i,sizeof selections[i],selections[i]};
+    out[8+i] = (Section){0x210fd+sizeof selections[i]*i,sizeof selections[i],selections[i]};
   /* King Kai's first color is also the last color of final-form Frieza.
    * His last color starts the following palette. Emit each word once. */
   if(impactColors[0][0] != flightStyles[FLY_FRIEZA_FINAL].colors[9] ||
