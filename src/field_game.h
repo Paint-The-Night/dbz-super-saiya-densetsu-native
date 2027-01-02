@@ -191,6 +191,8 @@ typedef struct {
     Actor pair[2];
     FieldSpriteArt sprites;
     unsigned fadeFrame;
+    FadeDirection fadeDirection;
+    uint8_t revealType;
     EnemyArt original;
   } intro;
   StoryArt art;

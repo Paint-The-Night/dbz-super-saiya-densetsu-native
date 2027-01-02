@@ -748,7 +748,7 @@ static bool advance_arrival(FieldGame *game) {
     /* Applying the same bit mask to each tile plane selects whole
      * columns in the decoded sprite. Work from the intact image. */
     EnemyArt *art = &game->battle.art[0];
-    unsigned mask = sprite_fade.masks[FADE_IN][event->intro.fadeFrame++];
+    unsigned mask = sprite_fade.masks[event->intro.fadeDirection][event->intro.fadeFrame++];
     for(unsigned tile = 0; tile < art->count; tile++)
       for(unsigned y = 0; y < 8; y++)
         for(unsigned x = 0; x < 8; x++)
@@ -1398,6 +1398,7 @@ static bool step_field_event(FieldGame *game) {
         return show_page(game);
       }
       if(event->cursor.event == 51) {
+        event->intro.active = event->intro.enemies = false;
         game->objects.walkers[0].kind = 7;
         return load_story_art(&event->art, (StoryCommand){.op=STORY_ACTOR_ART,.value=7,.detail=FADE_IN},
                               event->tiles, sizeof event->tiles);
@@ -1448,11 +1449,15 @@ static bool step_field_event(FieldGame *game) {
       event->intro.separating = true;
       return load_opening_pair(event->intro.pair, &game->actors);
     case STORY_ENEMY_ART:
-      return load_enemy_art(&battle->art[0], cue.value);
+      /* Keep the new drawing hidden until its first masked transfer. */
+      if(!load_enemy_art(&battle->art[0], cue.value)) return false;
+      event->intro.enemies = false;
+      event->intro.revealType = cue.value;
+      return true;
     case STORY_SCREEN_EFFECT:
-      if(event->cursor.event == 51)
-        return load_story_art(&event->art, cue, event->tiles, sizeof event->tiles);
-      if(cue.detail != FADE_IN) return false;
+      if(cue.detail > FADE_IN) return false;
+      event->intro.fadeFrame = 0;
+      event->intro.fadeDirection = cue.detail;
       event->intro.fading = event->intro.enemies = true;
       event->intro.original = battle->art[0];
       return advance_arrival(game);

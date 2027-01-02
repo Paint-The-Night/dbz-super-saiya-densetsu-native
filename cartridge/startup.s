@@ -423,6 +423,7 @@ uploadFrame:
 .include "ape.s"
 .include "population.s"
 .include "field_events.s"
+.include "namek_scenes.s"
 .include "walker_event.s"
 .include "room_entry.s"
 .include "raditz.s"

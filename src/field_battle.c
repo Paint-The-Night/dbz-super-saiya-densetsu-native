@@ -978,6 +978,13 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     if(game->training.trainingMatch) return finish_field_training(game, outcome);
     if(game->event.active && game->event.cursor.awaitingBattle) {
       game->event.partyCount = story_party_count(&b->party);
+      /* Flag 25 keeps the battle backdrop for Copy Man's reveal.
+       * Rewards are settled before the scene replaces the enemy art. */
+      if(game->event.cursor.event == 51 && outcome == VICTORY && (game->flags[3]&2)) {
+        game->returnFrame = 0;
+        game->event.intro.active = game->event.intro.enemies = true;
+        game->event.intro.revealType = F_FRIEZA99;
+      }
       if(game->event.cursor.event == 63 && battle->group == 85 && outcome == VICTORY) {
         game->event.cursor.battleStage = 2;
         game->event.cursor.group = 110;

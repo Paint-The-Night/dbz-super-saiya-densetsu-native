@@ -2974,7 +2974,12 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
     if(event->intro.enemies) {
       const EnemyParty *actors = &battle->encounter.enemies;
       EnemyParty arrival = {0};
-      if(event->cursor.group == 107) {
+      if(event->cursor.event == 51) {
+        arrival.count = 1;
+        arrival.slots[0] = (Enemy){.present=true,.type=event->intro.revealType,
+                                  .position=actors->slots[0].position};
+        actors = &arrival;
+      } else if(event->cursor.group == 107) {
         arrival.slots[0] = (Enemy){.present=true,.type=F_GOKU,.position={128,132}};
         actors = &arrival;
       }

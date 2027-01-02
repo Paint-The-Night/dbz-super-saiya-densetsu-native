@@ -3352,8 +3352,12 @@ and a forced approach to the ship to isolate the story sequence.
 ### The last six Dragon Balls and Porunga
 
 Events 51–53 continue from the recovery chamber. Group 88 uses
-Frieza’s appearance. The field actor changes to Copy Man after the
-fight. Krillin explains the disguise in script 310 if available.
+Frieza’s appearance. Normally the disguise fades away in the cave.
+With flag 25 set, the game keeps the battle backdrop and fades out
+Frieza. After a 16-tick pause, command 43 at $03:C232 loads Copy Man’s
+art. He fades in and remains visible for a 64-tick pause. Back in the
+cave, the walker rises six pixels per update for 96 updates.
+Krillin explains the disguise in script 310 if available.
 Script 242 repeats six times, inserting the star count and awarding
 cards 34 through 39. Leaving the cave with all seven starts event 52.
 
@@ -3378,7 +3382,10 @@ five and both round-six choices. The Rev 1 comparison used forced
 approach positions, reduced enemy HP and a forced six-round counter
 to check the inventory after each menu choice. One field test sets flag 25
 at the start of event 52 and checks the arrival of actor 7 and script
-361. The earlier alternate reveal in event 51 remains unverified. Scene 18 uses the
+361. A separate test sets flag 25 at the cave fight and checks both
+15-frame fades against the sprite masks, the rising walker and the
+six awards. The flag is injected for this branch. The test does not
+establish how to reach it in ordinary play. Scene 18 uses the
 [animated Porunga sequence](#the-wish-scenes). Cast positions and
 battle scenery later in the route are still simplified.
 

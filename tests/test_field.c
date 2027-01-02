@@ -2684,23 +2684,10 @@ static void summon_porunga(FieldGame *game) {
   }
 }
 
-static void collect_dragon_balls(FieldGame *game) {
-  static FieldScreen screen;
-  const WorldPoint entrance[] = {{1976,872},{1787,872},{1787,767},{1840,767},{1840,680}};
-  const WorldPoint cave[] = {
-    {384,240},{311,240},{311,256},{251,256},{251,512},{756,512},{756,1264},
-    {523,1264},{523,1536},{352,1536},{352,1501}
-  };
-  const WorldPoint exitPath[] = {
-    {352,1536},{516,1536},{516,1295},{756,1295},{756,527},{523,527},
-    {523,295},{515,295},{515,255},{384,255},{384,16}
-  };
-  follow_corridor(game, 17, entrance, POINT_COUNT(entrance));
-  follow_corridor(game, 17, cave, POINT_COUNT(cave));
-  for(unsigned i = 0; i < 5 && !game->event.active; i++)
-    CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP}));
-  CHECK(game->event.active && game->event.cursor.event == 51);
-  CHECK(game->field.player.position.y == 1500);
+static void defeat_copy_man(FieldGame *game, bool alternate) {
+  static FieldScreen screen, empty, disguise;
+  unsigned frames[2] = {0};
+  unsigned rises = 0;
   bool fought = false, revealed = false, explained = false;
   unsigned awarded = 0, cards = game->inventory.count;
   for(unsigned i = 0; i < 1200 && game->event.active; i++) {
@@ -2720,10 +2707,45 @@ static void collect_dragon_balls(FieldGame *game) {
       CHECK(game->event.cursor.number[0] == 130+awarded);
       awarded++;
     }
+    FieldEvent *event = &game->event;
+    bool rising = event->walkerEffect.active && event->walkerEffect.remaining &&
+                  event->walkerEffect.op == STORY_RAISE_WALKER;
+    unsigned before = game->objects.walkers[0].position.y;
+    unsigned frame = event->intro.fadeFrame;
     CHECK(step_field_game(game, input));
     CHECK(render_field_game(game, screen));
+    if(rising) {
+      CHECK(game->objects.walkers[0].position.y+6u == before);
+      rises++;
+    }
+    if(event->intro.active && event->intro.fadeFrame && frame != event->intro.fadeFrame) {
+      FadeDirection direction = event->intro.fadeDirection;
+      CHECK(alternate && event->intro.enemies && fight->phase == NO_BATTLE);
+      CHECK(direction == FADE_IN || direction == FADE_OUT);
+      frames[direction]++;
+      CHECK(event->intro.fadeFrame == frames[direction]);
+      CHECK(event->intro.revealType == (direction == FADE_OUT ? F_FRIEZA99 : F_COPYMAN));
+      const EnemyArt *art = &game->battle.art[0];
+      unsigned mask = sprite_fade.masks[direction][frames[direction]-1];
+      for(unsigned tile = 0; tile < art->count; tile++)
+        for(unsigned y = 0; y < 8; y++)
+          for(unsigned x = 0; x < 8; x++)
+            CHECK(art->pixels[tile][y][x] == ((mask & (128u>>x)) ?
+                  event->intro.original.pixels[tile][y][x] : 0));
+      if(direction == FADE_OUT && frames[direction] == 1) memcpy(disguise,screen,sizeof disguise);
+      if(direction == FADE_OUT && frames[direction] == STORY_FADE_FRAMES) {
+        memcpy(empty,screen,sizeof empty);
+        CHECK(memcmp(empty,disguise,sizeof empty));
+      }
+      if(direction == FADE_IN && frames[direction] == 1) CHECK(!memcmp(screen,empty,sizeof empty));
+      if(direction == FADE_IN && frames[direction] == STORY_FADE_FRAMES)
+        CHECK(memcmp(screen,empty,sizeof empty) && memcmp(screen,disguise,sizeof disguise));
+    }
   }
   CHECK(!game->event.active && fought && revealed && explained);
+  CHECK(rises == (alternate ? 96u : 0u) && !game->event.intro.active);
+  CHECK(frames[FADE_IN] == (alternate ? STORY_FADE_FRAMES : 0));
+  CHECK(frames[FADE_OUT] == frames[FADE_IN]);
   CHECK(awarded == 6 && game->inventory.count == cards+7);
   CHECK(game->inventory.cards[cards].type == TECHNIQUE_CARD);
   for(unsigned i = 0; i < 7; i++) {
@@ -2731,6 +2753,30 @@ static void collect_dragon_balls(FieldGame *game) {
     CHECK(!game->objects.walkers[i].occupied);
   }
   CHECK((game->flags[3]&4) && (game->flags[1]&4));
+}
+
+static void collect_dragon_balls(FieldGame *game) {
+  static FieldGame checkpoint;
+  const WorldPoint entrance[] = {{1976,872},{1787,872},{1787,767},{1840,767},{1840,680}};
+  const WorldPoint cave[] = {
+    {384,240},{311,240},{311,256},{251,256},{251,512},{756,512},{756,1264},
+    {523,1264},{523,1536},{352,1536},{352,1501}
+  };
+  const WorldPoint exitPath[] = {
+    {352,1536},{516,1536},{516,1295},{756,1295},{756,527},{523,527},
+    {523,295},{515,295},{515,255},{384,255},{384,16}
+  };
+  follow_corridor(game, 17, entrance, POINT_COUNT(entrance));
+  follow_corridor(game, 17, cave, POINT_COUNT(cave));
+  for(unsigned i = 0; i < 5 && !game->event.active; i++)
+    CHECK(step_field_game(game, (FieldControls){.direction=FACE_UP}));
+  CHECK(game->event.active && game->event.cursor.event == 51);
+  CHECK(game->field.player.position.y == 1500);
+  checkpoint = *game;
+  game->flags[3] |= 2;
+  defeat_copy_man(game,true);
+  *game = checkpoint;
+  defeat_copy_man(game,false);
   follow_corridor(game, 16, exitPath, POINT_COUNT(exitPath));
   CHECK(game->field.player.position.x == 1848 && game->field.player.position.y == 688);
   summon_porunga(game);

@@ -1305,27 +1305,27 @@ runScene:
     .addr $bea5 ;  30 scene
     .addr $beae ;  31 merge flags
     .addr $beb8 ;  32 record map
-    .addr $bf58 ;  33 refresh room cast
-    .addr $bf5d ;  34 ascend to room
-    .addr $bfbd ;  35 enter building
-    .addr $bfd3 ;  36 exit building
-    .addr $bff1 ;  37 fly in
-    .addr $c0d2 ;  38 locked arrival
-    .addr $c11a ;  39 descend group
-    .addr $c1dc ;  40 flank player
-    .addr $c214 ;  41 solo leader
-    .addr $c229 ;  42 snapshot party
-    .addr $c232 ;  43 enemy art
-    .addr $c24b ;  44 raise walker
-    .addr $c27d ;  45 clear walkers
-    .addr $c290 ;  46 count lines
-    .addr $c2e2 ;  47 transition
-    .addr $c2f2 ;  48 solo battle
-    .addr $c36a ;  49 shake and scatter
-    .addr $c46f ;  50 guest line
-    .addr $c4b2 ;  51 check member
-    .addr $c4d4 ;  52 flicker walker
-    .addr $c522 ;  53 regroup piccolo
+    .addr NamekScene::refreshRoom ;  33 refresh room cast
+    .addr NamekScene::ascent ;  34 ascend to room
+    .addr NamekScene::enterBuilding ;  35 enter building
+    .addr NamekScene::exitBuilding ;  36 exit building
+    .addr NamekScene::flyIn ;  37 fly in
+    .addr NamekScene::lockedArrival ;  38 locked arrival
+    .addr NamekScene::descend ;  39 descend group
+    .addr NamekScene::flank ;  40 flank player
+    .addr NamekScene::soloLeader ;  41 solo leader
+    .addr NamekScene::snapshot ;  42 snapshot party
+    .addr NamekScene::copyMan ;  43 enemy art
+    .addr NamekScene::raiseWalker ;  44 raise walker
+    .addr NamekScene::clearWalkers ;  45 clear walkers
+    .addr NamekScene::countBalls ;  46 count lines
+    .addr NamekScene::transition ;  47 transition
+    .addr NamekScene::nailDuel ;  48 solo battle
+    .addr NamekScene::scatter ;  49 shake and scatter
+    .addr NamekScene::guest ;  50 guest line
+    .addr NamekScene::checkPiccolo ;  51 check member
+    .addr NamekScene::fusion ;  52 flicker walker
+    .addr NamekScene::regroupPiccolo ;  53 regroup piccolo
     .addr $c5d2 ;  54 lead with piccolo
     .addr $c63a ;  55 transition
     .addr $c64a ;  56 train hero

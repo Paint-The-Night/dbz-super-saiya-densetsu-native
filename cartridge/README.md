@@ -337,6 +337,11 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:BDFF–BE88 | 01BDFF–01BE88 | 138 | field_events.s, medical machine platform, fade and recovery |
 | $03:BE89–BEB7 | 01BE89–01BEB7 | 47 | field_events.s, view capture, removal, window and flag helpers |
 | $03:BEB8–BF57 | 01BEB8–01BF57 | 160 | field_events.s, track the last three switches and unlock the hidden passage |
+| $03:BF58–C119 | 01BF58–01C119 | 450 | namek_scenes.s, room ascent, building changes, flight and landing |
+| $03:C11A–C231 | 01C11A–01C231 | 280 | namek_scenes.s, group descent, flanking walkers and party snapshots |
+| $03:C232–C369 | 01C232–01C369 | 312 | namek_scenes.s, Copy Man reveal, Dragon Ball dialogue and Nail’s duel |
+| $03:C36A–C521 | 01C36A–01C521 | 440 | namek_scenes.s, camera shake, scattering pieces, guest dialogue and fusion |
+| $03:C522–C5B9 | 01C522–01C5B9 | 152 | namek_scenes.s, revive companions and assign Piccolo’s power by level |
 | $03:CA2D–CAE1 | 01CA2D–01CAE1 | 181 | field_events.s, select the Flight landing map, position and camera |
 | $03:CDE7–CE24 | 01CDE7–01CE24 | 62 | field_events.s, ship door choice and room transition |
 | $03:CE25–CF70 | 01CE25–01CF70 | 332 | field_events.s, survivor flags, panel, Ki trainee setup and chase damage |
