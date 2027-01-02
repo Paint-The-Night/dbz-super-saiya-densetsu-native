@@ -1558,6 +1558,548 @@ endingCast:
 @done:
 .assert * = $96e7, error, "Ending cast selector size changed"
 
+.segment "FLIGHT_LANDING"
+.org $03c5d2
+.a8
+.i16
+.scope NamekParty
+nextHero = $008af1
+nextFighter = $008afc
+checkLoss = $05a136
+
+leadWithPiccolo:
+    lda #1
+    sta $01bb
+    jsl storeTeam
+    jsl savePartyOrder
+    ldx #0
+@find:
+    lda $0190,x
+    cmp #2
+    beq @swap
+    inx
+    bra @find
+@swap:
+    lda $0190
+    sta $0190,x
+    lda #2
+    sta $0190
+    jsl restorePartyOrder
+    ldx #0
+    ldy #32
+@next:
+    lda f:leadOrder,x
+    cmp #$ff
+    bne @check
+    rtl
+@check:
+    pha
+    xba
+    lda #0
+    xba
+    rep #$20
+    .repeat 5
+        asl
+    .endrepeat
+    sep #$20
+    phx
+    tax
+    lda $7e2800,x
+    plx
+    cmp #$c0
+    pla
+    bcc @skip
+    inc $01bb
+    jsl loadSavedHero
+    jsl nextHero
+@skip:
+    inx
+    bra @next
+leadOrder:
+    .byte 1,3,4,5,6,7,11,$ff
+
+transition:
+    lda #6
+    sta a:$0024
+    lda #$82
+    sta $0716
+    lda #3
+    sta a:$0025
+    rtl
+
+trainHero:
+    lda $164d
+    sta $10
+    ldx #0
+@next:
+    lda $0b00,x
+    bpl @skip
+    lda $0b1c,x
+    cmp $164c
+    beq @train
+@skip:
+    jsl nextFighter
+    cpx #9*32
+    bcc @next
+    rtl
+@train:
+    jsl $03851b
+    rtl
+
+setReturnView:
+    lda $0183
+    ora #4
+    sta $0183
+    rep #$20
+    .a16
+    lda #448
+    sta $01a6
+    clc
+    adc #128
+    sta $01aa
+    lda #528
+    sta $01a8
+    clc
+    adc #120
+    sta $01ac
+    sep #$20
+    .a8
+    rtl
+
+gatherAllies:
+    jsl savePartyOrder
+    lda #2
+    jsl findActivePath
+    bcs @store
+    lda $0b09,y
+    sta $7e4c08
+    rep #$20
+    lda $0b07,y
+    sta $7e4c06
+    sep #$20
+@store:
+    jsl storeTeam
+    jsl clearFieldTeam
+    stz $01bb
+    ldy #0
+    sty $20
+@next:
+    lda #0
+    xba
+    ldx $20
+    lda f:gatherOrder,x
+    cmp #$ff
+    beq @done
+    sta $00
+    jsl alreadyMarching
+    bcs @skip
+    lda #0
+    xba
+    lda $00
+    rep #$20
+    .repeat 5
+        asl
+    .endrepeat
+    tax
+    sep #$20
+    lda $7e2800,x
+    bpl @skip
+    and #$40
+    beq @skip
+    inc $01bb
+    lda $00
+    jsl loadSavedHero
+    jsl nextHero
+@skip:
+    inc $20
+    bra @next
+@done:
+    rtl
+alreadyMarching:
+    phx
+    ldx #0
+@next:
+    lda $0190,x
+    cmp #2
+    beq @skip
+    cmp #$ff
+    beq @absent
+    cmp $00
+    beq @found
+@skip:
+    inx
+    bra @next
+@absent:
+    clc
+    plx
+    rtl
+@found:
+    sec
+    plx
+    rtl
+gatherOrder:
+    .byte 1,3,4,5,6,7,11,$ff
+
+; Approach Frieza horizontally first. Only complete four-pixel steps count.
+walkToPoint:
+    lda #0
+    xba
+    lda $0d59
+    tax
+    lda $0183a0,x
+    sta $0700
+    lda $1669
+    and #$7f
+    jsr $8000
+    .addr horizontal, walkAxis, vertical, walkAxis, arrived
+horizontal:
+    ldy #4
+    sty $1650
+    lda #$80
+    sta $1669
+    lda #3
+    sta $164f
+    rep #$20
+    .a16
+    lda #2176
+    sec
+    sbc $01a2
+    bcs @distance
+    dec $164f
+    lda $01a2
+    sec
+    sbc #2176
+@distance:
+    sta $4204
+    sep #$20
+    .a8
+countSteps:
+    lda #4
+    sta $4206
+    .repeat 8
+        nop
+    .endrepeat
+    ldy $4214
+    sty $164d
+    inc $1669
+    rtl
+walkAxis:
+    rep #$20
+    dec $164d
+    bpl @move
+    sep #$20
+    inc $1669
+    rtl
+@move:
+    sep #$20
+    jsl $06ed69
+    jsl $03b0f3
+    rtl
+vertical:
+    stz $164f
+    rep #$20
+    .a16
+    lda #2688
+    sec
+    sbc $01a4
+    bcs @distance
+    inc $164f
+    lda $01a4
+    sec
+    sbc #2688
+@distance:
+    sta $4204
+    sep #$20
+    .a8
+    jmp .loword(countSteps)
+arrived:
+    stz $1669
+    stz $01bc
+    lda #1
+    sta $0d59
+    lda #6
+    sta $01e3
+    rtl
+
+; Carry the opponent's current and maximum HP into encounter 86.
+reinforcements:
+    lda #2
+    sta $24
+    inc $0c40
+    lda #$a1
+    sta $0716
+    lda #3
+    sta $25
+    lda #4
+    sta $164b
+    inc $1661
+    lda #86
+    sta $0ea3
+    lda #1
+    sta $0ea0
+    lda #56
+    sta $0e01
+    sta $0e1c
+    jsl $01f719
+    rep #$20
+    lda $7e2b03
+    sta $0e03
+    lda $7e2b0a
+    sta $0e0a
+    sep #$20
+    jsl storeTeam
+    jsl clearFieldTeam
+    ldy #0
+    ldx #0
+    txa
+    jsl loadSavedHero
+    lda #1
+    sta $01bb
+    ldx #0
+    ldy #32
+@next:
+    lda $7e2aa0,x
+    cmp #$ff
+    beq @ready
+    inc $01bb
+    jsl loadSavedHero
+    inx
+    jsl nextHero
+    bra @next
+@ready:
+    lda $01bb
+    sta $0d9a
+    jsl $01fe4b
+    ldy #$1680
+    sty $01d4
+    rtl
+
+markEarthFighters:
+    lda #$c0
+    sta $7e2800
+    ldx #3*32
+@clear:
+    lda #0
+    sta $7e2800,x
+    jsl nextFighter
+    cpx #7*32
+    bcc @clear
+    ldy #0
+@next:
+    lda $0b00,y
+    bpl @skip
+    lda $0b1c,y
+    cmp #3
+    beq @mark
+    cmp #4
+    beq @mark
+    cmp #5
+    beq @mark
+    cmp #6
+    bne @skip
+@mark:
+    sta $4202
+    lda #32
+    sta $4203
+    xba
+    xba
+    nop
+    ldx $4216
+    lda #$c0
+    sta $7e2800,x
+@skip:
+    jsl nextHero
+    cpy #9*32
+    bcc @next
+    rtl
+
+returnLeader:
+    ldy #0
+@next:
+    lda $0b00,y
+    bmi @skip
+    lda #0
+    jsl loadSavedHero
+    inc $01bb
+    lda #0
+    xba
+    lda $0b1c,y
+    sta $00
+    asl
+    clc
+    adc $00
+    tax
+    lda $0b09,y
+    sta $7e4c02,x
+    rep #$20
+    lda $0b07,y
+    sta $7e4c00,x
+    sep #$20
+    rtl
+@skip:
+    jsl nextHero
+    cpy #9*32
+    bcc @next
+    rtl
+
+checkTrainingTime:
+    lda $01b6
+    cmp #4
+    bcs @done
+    lda $0170
+    ora #2
+    sta $0170
+@done:
+    rtl
+
+fieldDamage:
+    lda $1669
+    and #$7f
+    jsr $8000
+    .addr damageParty, reportFallen, waitForMessage
+damageParty:
+    ldy #0
+@next:
+    lda $0b00,y
+    bpl @skip
+    lda $0b1c,y
+    cmp #12
+    beq @skip
+    rep #$20
+    .a16
+    lda $0b03,y
+    sec
+    sbc $1651
+    bmi @critical
+    cmp #6
+    bcs @save
+@critical:
+    sep #$20
+    .a8
+    lda $0b1c,y
+    cmp #11
+    bcc @fallen
+    rep #$20
+    .a16
+    lda #6
+    bra @save
+@fallen:
+    sep #$20
+    .a8
+    lda #$80
+    sta $0b00,y
+    rep #$20
+    .a16
+    lda #0
+@save:
+    sta $0b03,y
+    sep #$20
+    .a8
+@skip:
+    jsl nextHero
+    cpy #9*32
+    bcc @next
+    lda #$81
+    sta $1669
+    stz $164d
+    stz $164e
+    rtl
+reportFallen:
+    ldx $164d
+    lda $0b00,x
+    bpl @skip
+    and #$40
+    bne @skip
+    lda $0b01,x
+    sta $1640
+    lda #$80
+    sta $1641
+    inc $1669
+    jsl nextFighter
+    stx $164d
+    ldy #294
+    jsl $0089ac
+    jsl checkLoss
+    beq @done
+    lda #$8d
+    sta $24
+@done:
+    rtl
+@skip:
+    jsl nextFighter
+    stx $164d
+    cpx #9*32
+    bcc reportFallen
+    stz $1669
+    jsl removeFallen
+    rtl
+waitForMessage:
+    lda $071b
+    bne @done
+    lda #$81
+    sta $1669
+@done:
+    rtl
+
+; The burst offsets share carry across consecutive coordinate calculations.
+objectBurst:
+    lda $1669
+    and #$7f
+    jsr $8000
+    .addr startBurst, finishBurst
+startBurst:
+    lda #0
+    sta $7e2265
+    rep #$20
+    .a16
+    lda $7e2264
+    tax
+    lda $1002,x
+    sta $167a
+    lda $1004,x
+    sta $167c
+    lda $1002,x
+    adc #1
+    sta $1681
+    lda $1004,x
+    adc #9
+    sta $1683
+    lda $1002,x
+    sbc #10
+    sta $1688
+    lda $1004,x
+    sbc #4
+    sta $168a
+    lda $1002,x
+    adc #10
+    sta $168f
+    lda $1004,x
+    sbc #2
+    sta $1691
+    sep #$20
+    .a8
+    lda #$80
+    sta $1671
+    lda #$f0
+    sta $1673
+    jmp $bd90
+finishBurst:
+    jsl $03bda7
+    ldy #$8016
+    sty $a8
+    lda $1669
+    bne @done
+    lda #0
+    xba
+    lda $7e2264
+    tax
+    lda #0
+    sta $1000,x
+@done:
+    rtl
+.assert * = $03ca2d, error, "party scenes length"
+.endscope
+
 .scope FlightCard
 .a8
 .i16

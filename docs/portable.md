@@ -1900,8 +1900,11 @@ destinations, the event directory at $06:D109 and 16 movement paths.
 The field player follows event 74 when the player accepts the trap in
 the Earth cave. The search chooses the damage once. Four sparks animate
 for 128 ticks, then script 300 displays the amount. Event 70 applies
-that same amount and calls script 294 for each fallen hero. The player
-restarts on defeat. Flag 6 prevents a second hit on a repeat search.
+that same amount and calls script 294 for each fallen hero. The ROM
+checks for defeat when it opens that message ($03:C955). If everyone
+survives, the event ends without checking battle loss conditions. The
+ROM comparison checks the final outcome across 6,144 combinations of
+location, enemy group and party state. The player restarts on defeat. Flag 6 prevents a second hit on a repeat search.
 
 Six Namek chest placements use event 71. Map 10 has objects 195, 198
 and 201. Maps 12 and 26 share object 204, and map 15 has object 208.

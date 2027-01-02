@@ -342,11 +342,15 @@ local cartridge. Only the following regions count toward reconstruction.
 | $03:C232–C369 | 01C232–01C369 | 312 | namek_scenes.s, Copy Man reveal, Dragon Ball dialogue and Nail’s duel |
 | $03:C36A–C521 | 01C36A–01C521 | 440 | namek_scenes.s, camera shake, scattering pieces, guest dialogue and fusion |
 | $03:C522–C5B9 | 01C522–01C5B9 | 152 | namek_scenes.s, revive companions and assign Piccolo’s power by level |
+| $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
+| $03:C5D2–C726 | 01C5D2–01C726 | 341 | field_events.s, Piccolo leads, training, return view and gathering allies |
+| $03:C727–C855 | 01C727–01C855 | 303 | field_events.s, approach Frieza and start the reinforcement battle |
+| $03:C856–C8F1 | 01C856–01C8F1 | 156 | field_events.s, mark Earth fighters, restore Goku and check training time |
+| $03:C8F2–CA2C | 01C8F2–01CA2C | 315 | field_events.s, field damage, fallen hero messages and chest burst |
 | $03:CA2D–CAE1 | 01CA2D–01CAE1 | 181 | field_events.s, select the Flight landing map, position and camera |
 | $03:CDE7–CE24 | 01CDE7–01CE24 | 62 | field_events.s, ship door choice and room transition |
 | $03:CE25–CF70 | 01CE25–01CF70 | 332 | field_events.s, survivor flags, panel, Ki trainee setup and chase damage |
 | $03:CF71–CF8B | 01CF71–01CF8B | 27 | field_events.s, resume the parent event |
-| $03:C5BA–C5D1 | 01C5BA–01C5D1 | 24 | Piccolo powers |
 | $03:CDB1–CDC4 | 01CDB1–01CDC4 | 20 | Gravity rewards |
 | $03:D144–D1B3 | 01D144–01D1B3 | 112 | field_events.s, save, flash and restore the Grand Elder’s room palette |
 | $03:D2D0–D2F1 | 01D2D0–01D2F1 | 34 | field_events.s, reset Gohan’s form and transient party flags |

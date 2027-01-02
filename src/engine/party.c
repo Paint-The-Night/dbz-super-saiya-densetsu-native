@@ -153,40 +153,40 @@ bool load_story_opponent(Enemy *enemy, const StoryBattleState *state) {
   return true;
 }
 
-/* The two regrouping scenes scan the same priority list. One swaps
- * Piccolo into the lead first. The other excludes everyone who was
- * already in the original marching order. */
+static unsigned marching_slot(const FieldParty *party, unsigned path) {
+  for(unsigned i = 0; i < party->previousCount; i++)
+    if(party->previousOrder[i] == path) return i;
+  return party->previousCount;
+}
+
+/* $03:C5D2 swaps the saved order before rebuilding the line behind Piccolo.
+ * $03:C695 saves his trained power and gathers only those outside the line. */
 static bool gather_allies(StoryBattleState *state, FieldParty *party,
-                          bool lead, uint8_t *count) {
+                          StoryOp scene, uint8_t *count) {
   static const uint8_t priority[] = {
     PATH_GOHAN, PATH_KRILLIN, PATH_TIEN, PATH_YAMCHA, PATH_CHIAOTZU, PATH_VEGETA, PATH_DENDE
   };
   FieldParty next = *party;
   if(!snapshot_party(&next, false)) return false;
-  unsigned index = 0;
-  while(index < next.previousCount && next.previousOrder[index] != PATH_PICCOLO) index++;
+  unsigned piccolo = marching_slot(&next, PATH_PICCOLO);
   unsigned size = 0;
-  if(lead) {
-    if(index == next.previousCount) return false;
-    next.previousOrder[index] = next.previousOrder[0];
+  if(scene == STORY_LEAD_WITH_PICCOLO) {
+    if(piccolo == next.previousCount) return false;
+    next.previousOrder[piccolo] = next.previousOrder[0];
     next.previousOrder[0] = PATH_PICCOLO;
     for(unsigned i = 0; i < next.previousCount; i++)
       next.heroes[i] = next.saved[next.previousOrder[i]];
     size = 1;
   } else {
-    if(index < next.previousCount) state->basePowers[PATH_PICCOLO] = next.saved[PATH_PICCOLO].power;
+    if(piccolo < next.previousCount)
+      state->basePowers[PATH_PICCOLO] = next.saved[PATH_PICCOLO].power;
     for(unsigned i = 0; i < ALLY_SLOTS; i++) next.heroes[i] = (Hero){0};
   }
   for(unsigned i = 0; i < sizeof priority; i++) {
     unsigned path = priority[i];
-    Hero hero = next.saved[path];
-    if(!hero_available(&hero)) continue;
-    if(!lead) {
-      unsigned j = 0;
-      while(j < next.previousCount && next.previousOrder[j] != path) j++;
-      if(j < next.previousCount) continue;
-    }
-    next.heroes[size++] = hero;
+    if(scene == STORY_GATHER_ALLIES && marching_slot(&next, path) < next.previousCount)
+      continue;
+    if(hero_available(&next.saved[path])) next.heroes[size++] = next.saved[path];
   }
   *count = size;
   *party = next;
@@ -216,7 +216,7 @@ bool apply_story_battle_state(StoryBattleState *state, FieldParty *party,
     case STORY_SOLO_LEADER:
       return count && solo_leader(state, party, count);
     case STORY_LEAD_WITH_PICCOLO: case STORY_GATHER_ALLIES:
-      return count && gather_allies(state, party, cue.op == STORY_LEAD_WITH_PICCOLO, count);
+      return count && gather_allies(state, party, cue.op, count);
     case STORY_SELECT_OPPONENT:
       if(cue.value >= GROWTH_PATHS) return false;
       state->savedOpponent = party->saved[cue.value];
@@ -834,8 +834,16 @@ bool begin_field_damage(FieldDamage *damage, FieldParty *party, unsigned amount,
     }
     else hero->hp = 0;
   }
-  *damage = (FieldDamage){.active=true,.message=cue.value,
-    .gameOver=party_defeated(party->heroes, rule, group, round, enemies, catalog)};
+  /* $03:C955 only calls the defeat check when opening a fallen hero's
+   * message. A harmless hit cannot trigger a battle-specific loss rule. */
+  *damage = (FieldDamage){.active=true,.message=cue.value};
+  for(unsigned i = 0; i < ALLY_SLOTS; i++) {
+    const Hero *hero = &party->heroes[i];
+    if(hero->active && !hero_available(hero)) {
+      damage->gameOver = party_defeated(party->heroes, rule, group, round, enemies, catalog);
+      break;
+    }
+  }
   return true;
 }
 

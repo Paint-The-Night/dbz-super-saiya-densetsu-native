@@ -1326,18 +1326,18 @@ runScene:
     .addr NamekScene::checkPiccolo ;  51 check member
     .addr NamekScene::fusion ;  52 flicker walker
     .addr NamekScene::regroupPiccolo ;  53 regroup piccolo
-    .addr $c5d2 ;  54 lead with piccolo
-    .addr $c63a ;  55 transition
-    .addr $c64a ;  56 train hero
-    .addr $c66e ;  57 set return view
-    .addr $c695 ;  58 gather allies
-    .addr $c727 ;  59 walk to point
-    .addr $c7d1 ;  60 reinforcements
-    .addr $c856 ;  61 scene
-    .addr $c8a7 ;  62 return leader
-    .addr $c8e2 ;  63 scene
-    .addr $c8f2 ;  64 field damage
-    .addr $c9a7 ;  65 object burst
+    .addr NamekParty::leadWithPiccolo ;  54 lead with piccolo
+    .addr NamekParty::transition ;  55 transition
+    .addr NamekParty::trainHero ;  56 train hero
+    .addr NamekParty::setReturnView ;  57 set return view
+    .addr NamekParty::gatherAllies ;  58 gather allies
+    .addr NamekParty::walkToPoint ;  59 walk to point
+    .addr NamekParty::reinforcements ;  60 reinforcements
+    .addr NamekParty::markEarthFighters ;  61 mark Earth fighters
+    .addr NamekParty::returnLeader ;  62 return leader
+    .addr NamekParty::checkTrainingTime ;  63 check training time
+    .addr NamekParty::fieldDamage ;  64 field damage
+    .addr NamekParty::objectBurst ;  65 object burst
     .addr $ca2d ;  66 return to map
     .addr $cae2 ;  67 scene
     .addr $caec ;  68 scene

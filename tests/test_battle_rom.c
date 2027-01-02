@@ -4015,6 +4015,7 @@ static void test_regroup_and_damage(void) {
         CHECK(damage.gameOver == (ram[0x24] == 0x8d));
       }
     }
+    CHECK(damage.gameOver == (ram[0x24] == 0x8d));
     CHECK(count == ram[0x1bb]);
     for(unsigned i = 0; i < ALLY_SLOTS; i++) compare_member(0xb00+32*i, party.heroes[i]);
     for(unsigned i = 0; i < GROWTH_PATHS; i++) compare_member(0x2800+32*i, party.saved[i]);
