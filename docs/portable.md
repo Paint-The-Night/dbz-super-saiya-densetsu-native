@@ -3958,10 +3958,28 @@ grade 1, 178 and 174 at grade 2, 195 and 192 at grade 3, and 209 and
 inherited from the interrupted battle. The Tail and Moon test also
 plays through a finishing punch without forcing an action.
 
-The cartridge builder also emits the rush against a Great Ape ($6E)
-and the fight between two Great Apes ($6F). The rush shares its
-attacker with $12. The duel jumps into the arm change in $6D. Both
-still need portable playback.
+### Two Great Apes
+
+Action $6F starts with the two bodies on independent layers. At
+$1E:9069 the attacker waits for the defender to load, then rushes
+across the screen as the defender backs away. The attacker jumps
+to $1E:8F57 to switch to the fist. The defender at $1E:90AA
+reappears in front of it. Gohan and Vegeta both use the full face
+sheet for the duck and recoil poses. On a heavy hit the camera
+centers on the defender before the body drops 32 pixels.
+
+The same replay setup with action $6F and fighters 16 and 17
+checks 1,924 frames starting at frame 913. The action window
+excludes the status panel and fade as in the $6D comparison.
+Left-side attacks last 206 frames on a miss, 207 for a block,
+258 for a recovery and 289 for a heavy hit. The right-side
+versions each take one extra frame. The field test also substitutes
+Great Ape Vegeta as the opponent after Tail and Moon, checks the
+action chosen by the turn resolver and skips the animation.
+
+Action $6E, a normal fighter rushing a Great Ape, shares its
+attacker script with $12. The cartridge builder emits both sides
+of $6E. Portable playback for that attack remains unfinished.
 
 The C motion functions in `melee.c` treat $8100 as a request to enter
 from the edge of the next move. At normal tempo 24, speed 64 moves

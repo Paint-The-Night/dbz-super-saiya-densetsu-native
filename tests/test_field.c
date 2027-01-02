@@ -4878,34 +4878,43 @@ static void test_launch_menu(void) {
 }
 
 static void test_ape_punch(void) {
-  /* Rev 1 action $6D forced in the map 11 replay. The lower panel
+  /* Rev 1 actions $6D and $6F forced in the map 11 replay. The lower panel
    * belongs to the interrupted battle, so compare just the action. */
-  static const struct { bool reverse; unsigned grade, frames; const char *digest; } captures[] = {
-    {false,1,155,"a2c91c1f724cf37a8f4d940ae3f58b7cea7ff3317a31015e304b3d7de19c892f"},
-    {false,2,178,"b1344bbe934736fb904c25ab2637103aa7df20bc167d291db883b619f94c83e0"},
-    {false,3,195,"380aa81f7f29617b0ad5aac5f630467dce06fc02a006f2d05d506d3bc2403013"},
-    {true,1,153,"a93cd0072469bfafc233b58aee2b641b930f9ff261f2d4c65abb6e238ab3c02f"},
-    {true,2,174,"0bf19d9c5635796d1db0733dc6a81939d45d0f70a57311b3120eeedd584676c9"},
-    {true,3,192,"522034ca85b3d3eb2ae3affebf293dcf65b39b620295cea775c98cc7e945b532"},
-    {false,0,209,"21a1534686a19872d1b213468e64bcc3d5db5cdc0741f0004da9fff29ecfe031"},
-    {true,0,193,"7552119c2dda47236c6aff41500cd1e1165aaaa3ec26959317c97c2d6cd7d5ea"}
+  static const struct { unsigned action; bool reverse; unsigned grade, frames; const char *digest; } captures[] = {
+    {0x6d,false,1,155,"a2c91c1f724cf37a8f4d940ae3f58b7cea7ff3317a31015e304b3d7de19c892f"},
+    {0x6d,false,2,178,"b1344bbe934736fb904c25ab2637103aa7df20bc167d291db883b619f94c83e0"},
+    {0x6d,false,3,195,"380aa81f7f29617b0ad5aac5f630467dce06fc02a006f2d05d506d3bc2403013"},
+    {0x6d,true,1,153,"a93cd0072469bfafc233b58aee2b641b930f9ff261f2d4c65abb6e238ab3c02f"},
+    {0x6d,true,2,174,"0bf19d9c5635796d1db0733dc6a81939d45d0f70a57311b3120eeedd584676c9"},
+    {0x6d,true,3,192,"522034ca85b3d3eb2ae3affebf293dcf65b39b620295cea775c98cc7e945b532"},
+    {0x6d,false,0,209,"21a1534686a19872d1b213468e64bcc3d5db5cdc0741f0004da9fff29ecfe031"},
+    {0x6d,true,0,193,"7552119c2dda47236c6aff41500cd1e1165aaaa3ec26959317c97c2d6cd7d5ea"},
+    {0x6f,false,1,207,"d0c77f96861c7b594a8384e001413b6adfbf09e52fa4269a6035f2e198f13fb7"},
+    {0x6f,false,2,258,"b3d67609fe5dde814b0fb1545fccc4a362d3692a28982342a513c681b3025285"},
+    {0x6f,false,3,289,"bd071395f3d38b850d548b75327d8aa1d1755d6fbad9d031d5e1464dbcb032b1"},
+    {0x6f,false,0,206,"6df9e0d03f7754607952a37fc0d28fa4ac00a8b27d3dc6009cedebaf0a597b76"},
+    {0x6f,true,1,208,"94fe03dfd90643656088c959ef1156626f1abdbddaaed4d947a1995cdd0a3101"},
+    {0x6f,true,2,259,"406c40beead3f864c7a4165ef8963c7679be3a332e71ff5c830641f5751447bc"},
+    {0x6f,true,3,290,"82cad339cec6fb8759bd3ef0c64e4eb745e904075fd771e137cd949a7d356bf7"},
+    {0x6f,true,0,207,"de16c57804630466ca26c486e25850df499d888ab3ac745fe0111234c694c8fa"}
   };
   static FieldGame game;
   static FieldScreen screen;
   CHECK(start_field_game(&game));
   for(unsigned i = 0; i < sizeof captures/sizeof captures[0]; i++) {
+    bool duel = captures[i].action == 0x6f;
     bool reverse = captures[i].reverse;
     unsigned grade = captures[i].grade;
     bool dodge = grade == 0;
     MeleeScene scene = {
-      .move=melee_move(0x6d,!dodge,grade), .grade=grade, .enemyAttacks=reverse,
-      .hero=reverse ? F_GOHAN : F_GOHAN16, .enemy=reverse ? F_VEGETA17 : F_VEGETA,
+      .move=melee_move(captures[i].action,!dodge,grade), .grade=grade, .enemyAttacks=reverse,
+      .hero=duel || !reverse ? F_GOHAN16 : F_GOHAN, .enemy=duel || reverse ? F_VEGETA17 : F_VEGETA,
       .heroCard={3,5,2}, .enemyCard={7,6,4}, .hp=170, .ki=52, .power=9000,
       .enemyHp=200, .enemyMaxHp=400
     };
     CHECK(melee_is_ape_punch(scene.move) && melee_is_dodge(scene.move) == dodge && can_draw_melee(&scene));
     CHECK(!melee_has_landing(scene.move) && melee_duration(&scene) == captures[i].frames);
-    uint8_t hashes[209*64+1];
+    uint8_t hashes[290*64+1];
     for(unsigned tick = 0; tick < captures[i].frames; tick++) {
       CHECK(draw_melee(screen,&game.pursuit.tiles,NULL,&game.font,&scene,tick));
       dbz_sha256(&screen[0][0][0],168*sizeof screen[0],(char *)hashes+64*tick);
@@ -4978,6 +4987,15 @@ static void test_tail_menu(void) {
   CHECK(return_to_field(&escape,&party,&game.battle.rules.deck,&rolls,0));
   CHECK(party.heroes[0].type == F_GOHAN && party.heroes[0].power == base);
   CHECK(party.heroes[0].hp == hero->hp-1);
+  /* Give the second copy a large opponent. Let the ordinary turn
+   * resolver choose the action and restore Gohan after victory. */
+  skipped.battle.encounter.enemies.slots[0].type = F_VEGETA17;
+  CHECK(step_field_game(&skipped,confirm));
+  CHECK(skipped.battle.last.basicAction == 0x6f);
+  CHECK(skipped.battle.melee.move == APE_DUEL && skipped.battle.meleeFrames);
+  CHECK(skipped.battle.melee.hero == F_GOHAN16 && skipped.battle.melee.enemy == F_VEGETA17);
+  CHECK(render_field_game(&skipped,screen));
+  CHECK(step_field_game(&skipped,back) && !skipped.battle.meleeFrames);
   bool punched = false;
   for(unsigned tick = 0; tick < 1000 && b->phase != NO_BATTLE; tick++) {
     CHECK(b->phase != DEFEAT);

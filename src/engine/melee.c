@@ -300,6 +300,7 @@ MeleeMove melee_move(unsigned action, bool hit, unsigned grade) {
   /* Actions 19 and 20 use the same dash as 14 and 15, with a punch
    * in place of the kick. The terrain still selects the background. */
   if(action == 19 || action == 20) action -= 5;
+  if(action == 0x6f && grade <= 4) return hit ? APE_DUEL : APE_DUEL_DODGE;
   if(action == 0x6d && grade <= 4) return hit ? APE_PUNCH : APE_PUNCH_DODGE;
   if(action >= COUNT(moves)) return MELEE_MOVES;
   if(!hit) return moves[action].miss;
@@ -357,8 +358,12 @@ static bool pursuit_guard(MeleeMove move) {
   return move == GUARDED_CHASE || move == GUARDED_CHARGE || move == GUARDED_DOUBLE;
 }
 
+static bool ape_duel(MeleeMove move) {
+  return move == APE_DUEL || move == APE_DUEL_DODGE;
+}
+
 bool melee_is_ape_punch(MeleeMove move) {
-  return move == APE_PUNCH || move == APE_PUNCH_DODGE;
+  return ape_duel(move) || move == APE_PUNCH || move == APE_PUNCH_DODGE;
 }
 
 bool melee_is_guard(MeleeMove move) {
@@ -367,7 +372,7 @@ bool melee_is_guard(MeleeMove move) {
 }
 
 bool melee_is_dodge(MeleeMove move) {
-  return move == APE_PUNCH_DODGE || move == UPWARD_DODGE || move == RISING_KICK_DODGE || move == LAUNCH_DODGE ||
+  return move == APE_DUEL_DODGE || move == APE_PUNCH_DODGE || move == UPWARD_DODGE || move == RISING_KICK_DODGE || move == LAUNCH_DODGE ||
          move == DROP_DODGE || move == FLYING_KICK_DODGE || pursuit_dodge(move);
 }
 
@@ -427,7 +432,7 @@ static unsigned exchange_duration(const MeleeScene *scene) {
 }
 
 bool melee_has_landing(MeleeMove move) {
-  return move != APE_PUNCH && move != DROP_COMBO && move != LAUNCH_COMBO && !melee_is_dodge(move) && !melee_is_guard(move) && move != RECOVERING_FALL && move != SHORT_FALL &&
+  return !melee_is_ape_punch(move) && move != DROP_COMBO && move != LAUNCH_COMBO && !melee_is_dodge(move) && !melee_is_guard(move) && move != RECOVERING_FALL && move != SHORT_FALL &&
          move != FLYING_KICK && move != RISING_KICK && move != CLIMBING_STRIKE &&
          move != DESCENDING_COMBO && move != AIR_COMBO && move != AIR_CHASE && move != AIR_CHARGE && move != AIR_DOUBLE_STRIKE;
 }
@@ -510,6 +515,11 @@ enum { SPLASH_RESULT = 294 };
 static unsigned defeat_fast_age(unsigned confirm, unsigned start);
 
 unsigned melee_duration(const MeleeScene *scene) {
+  if(scene && ape_duel(scene->move)) {
+    unsigned frames = scene->move == APE_DUEL_DODGE ? 206 :
+                      scene->grade < 2 ? 207 : scene->grade == 2 ? 258 : 289;
+    return frames+scene->enemyAttacks;
+  }
   if(scene && melee_is_ape_punch(scene->move)) {
     if(scene->move == APE_PUNCH_DODGE) return scene->enemyAttacks ? 193 : 209;
     if(scene->grade < 2) return scene->enemyAttacks ? 153 : 155;
@@ -585,6 +595,8 @@ bool can_draw_melee(const MeleeScene *scene) {
      !battle_card_tiles(card,scene->heroCard) || !battle_card_tiles(card,scene->enemyCard)) return false;
   unsigned actor = scene->enemyAttacks ? scene->enemy : scene->hero;
   unsigned target = scene->enemyAttacks ? scene->hero : scene->enemy;
+  if(ape_duel(scene->move))
+    return scene->grade <= 4 && great_ape_form(actor) && great_ape_form(target);
   if(melee_is_ape_punch(scene->move))
     return scene->grade <= 4 && great_ape_form(actor) && !great_ape_form(target) &&
            supports_poses(target,scene->move,false,false,false);
@@ -1865,12 +1877,15 @@ static bool guarded_launch(uint8_t screen[][256][3], const ChaseTiles *tiles, co
   return tick != 326 || status_portraits(screen,scene);
 }
 
+static bool draw_ape_duel(uint8_t screen[][256][3], const MeleeScene *scene, int tick);
 static bool draw_ape_punch(uint8_t screen[][256][3], const MeleeScene *scene, int tick);
 
 bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                 const TextFont *font, const MeleeScene *scene, unsigned tick) {
   if(!scene || (unsigned)scene->move >= MELEE_MOVES || !tiles || !font || !screen ||
      tick >= melee_duration(scene)) return false;
+  if(ape_duel(scene->move))
+    return draw_ape_duel(screen,scene,tick) && status_panel(screen,font,scene);
   if(melee_is_ape_punch(scene->move))
     return draw_ape_punch(screen,scene,tick) && status_panel(screen,font,scene);
   bool reverse = scene->enemyAttacks;
@@ -3359,7 +3374,8 @@ static void diamond_backdrop(uint8_t screen[][256][3], unsigned palette,
 }
 
 static bool draw_ape_face(uint8_t screen[][256][3], GreatApe ape, unsigned pose, SpriteTile *tiles) {
-  unsigned count = load_ape_face(tiles,ape.gohan);
+  /* Poses 3 and 4 use the full combat sheet for both fighters. */
+  unsigned count = load_ape_face(tiles,ape.gohan && pose < 3);
   const ApeLayout *face = &apeLayouts[pose];
   for(unsigned i = 0; i < face->count; i++) {
     ApePiece part = face->pieces[i];
@@ -3519,6 +3535,86 @@ static bool draw_ape_punch(uint8_t screen[][256][3], const MeleeScene *scene, in
   }
   if(jump > 0) return dodge_punch(screen,scene,jump);
   return tick < 100 || punch_target(screen,scene,age);
+}
+
+/* $1E:9069. The bodies start 80 pixels either side of center.
+ * The defender backs out before the attacker crosses the screen. */
+static bool duel_opening(uint8_t screen[][256][3], GreatApe attacker, GreatApe defender,
+                         bool reverse, int tick) {
+  int direction = reverse ? -1 : 1;
+  int retreat = tick-33-reverse;
+  int advance = tick-53;
+  attacker.x = direction*(-80 + (advance > 0 ? 6*advance : 0));
+  defender.x = direction*(80 + (retreat > 0 ? 6*retreat : 0));
+  if(!draw_ape(screen,attacker,APE_WITH_FACE,0)) return false;
+  /* On a right-side attack the second layer is visible one frame
+   * before its position and face sprites are ready. */
+  if(reverse && !tick) {
+    defender.x = 0;
+    return draw_ape(screen,defender,APE_BODY_ONLY,0);
+  }
+  return draw_ape(screen,defender,APE_WITH_FACE,0);
+}
+
+/* $1E:90AA. The second shot uses the arm from $6D behind the
+ * defender. The face and body move together through the recoil. */
+static bool duel_contact(uint8_t screen[][256][3], GreatApe attacker, GreatApe defender,
+                         const MeleeScene *scene, int tick) {
+  bool reverse = scene->enemyAttacks;
+  bool miss = scene->move == APE_DUEL_DODGE;
+  bool blocked = scene->grade < 2;
+  int direction = reverse ? -1 : 1;
+  int age = tick-177-reverse;
+  int reach = tick-166;
+  if(reach > 0 && (miss || blocked || age < 31)) {
+    attacker.x = direction*(12*(reach < 13 ? reach : 13)-192);
+    if(!draw_ape(screen,attacker,APE_FIST,0)) return false;
+  }
+
+  unsigned pose = 0;
+  defender.y = 16;
+  if(age < 0) {
+    int approach = age < -3 ? -3-age : 0;
+    defender.x = direction*(30+6*approach);
+  } else if(miss) {
+    defender.y = 72;
+    pose = 3;
+  } else if(blocked) {
+    defender.x = direction*(age < 11 ? 36+6*age : 96);
+    pose = age < 11 ? 4 : 0;
+  } else if(age < 32) {
+    defender.x = direction*(36+6*age);
+    pose = 4;
+  } else {
+    /* The camera centers on the defender. A light hit recovers
+     * after the hold. A heavy hit pushes the body down 32 pixels. */
+    int descent = age-51;
+    bool recover = scene->grade == 2 && descent > 0;
+    defender.y = recover || descent <= 0 ? 0 : descent < 32 ? descent : 32;
+    pose = recover ? 0 : 4;
+  }
+  if(!draw_ape(screen,defender,APE_WITH_FACE,pose)) return false;
+  if(!miss && age >= 0 && age < 8)
+    flash(screen,reverse ? 138 : 116,97,age%4 == 1 || age%4 == 2);
+  return true;
+}
+
+static bool draw_ape_duel(uint8_t screen[][256][3], const MeleeScene *scene, int tick) {
+  bool reverse = scene->enemyAttacks;
+  if(tick < 32) {
+    memset(screen[0],0,sizeof screen[0]);
+    int scroll = 10*(tick < 29 ? tick : 29);
+    if(!vertical_lines(screen,scroll,(tick+3)%8 < 4,reverse)) return false;
+  } else {
+    /* The palette pauses during the transfer from body to arm. */
+    bool dim = tick < 111 ? (tick+1)%8 < 4 : tick == 114 || (tick+1)%8 >= 4;
+    horizontal_lines(screen,&rush_gradients[reverse],0,dim,0);
+  }
+  GreatApe attacker = great_ape_layer(reverse ? scene->enemy : scene->hero,reverse,false,false);
+  GreatApe defender = great_ape_layer(reverse ? scene->hero : scene->enemy,!reverse,true,false);
+  if(tick < 107) return duel_opening(screen,attacker,defender,reverse,tick);
+  if(tick < 147) return true;
+  return duel_contact(screen,attacker,defender,scene,tick);
 }
 
 bool draw_gohan_change(uint8_t screen[][256][3], const TextFont *font, unsigned fighter, unsigned tick) {

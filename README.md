@@ -561,7 +561,9 @@ his battle power. Press X during the transformation to skip to the
 BP display. Gohan still gets to play his card. When he punches a
 normal-sized opponent, the camera cuts from his face to his fist.
 The defender can block, recoil or jump over the punch. Great Ape
-Vegeta uses the same attack from the other side.
+Vegeta uses the same attack from the other side. When both fighters
+are Great Apes, the camera shows them facing each other before the
+attacker rushes across the screen.
 
 Vegeta (ベジータ) joins your team for one battle at level 17 with
 24,000 BP. Use the card before assigning commands, then choose him
