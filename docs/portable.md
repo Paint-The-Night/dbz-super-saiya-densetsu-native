@@ -2505,9 +2505,16 @@ narration 0, then alternates the following scenes and narrations.
 The cartridge reads five tables at $04:D937. The CPU comparison
 checks all 32 entries for script, mode, scene, map and event, including
 values that keep the old destination. The C player uses entries 0
-through 7, 9 and 10. Most scenes display the original Japanese text
-and portraits with static poses sampled at dialogue stops. Some scene
-transitions are still missing.
+through 7, 9 and 10. All four scenes above now animate in the C player.
+The narration pages between scenes still need timing comparisons.
+
+Scene 1 follows the Raditz battle. Piccolo walks over to Gohan,
+lifts him and flies east. Gohan moves with Piccolo while the others
+stay on the ground. The shadow height changes with the terrain under
+the flight path. The scene shares its portrait timing and takeoff code
+with scene 3. With confirm every 110 frames, `aftermath_scene_equivalence`
+compares 1,235 frames with Rev 1, from the fade into the battlefield
+through the blackout before narration 113.
 
 Scene 3 runs from the fade into the wilderness clearing to the blackout
 before narration 115. Gohan shifts his stance every sixteen updates.

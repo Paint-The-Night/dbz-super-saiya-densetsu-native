@@ -830,9 +830,9 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
   unsigned walk = scene == 9 && firstPress == 1850 ? 4440 : 0;
   for(unsigned frame = 0; frame <= end; frame++) {
     if(frame == 1200) {
-      /* The rescue save starts on Namek. Scenes 3 and 4 take place on Earth. */
-      if(scene == 3 || scene == 4) snes->ram[0x1e7] = 0;
-      if(scene == 3) snes->ram[0x1e8] = 0;
+      /* The rescue save starts on Namek. These early scenes take place on Earth. */
+      if(scene == 1 || scene == 3 || scene == 4) snes->ram[0x1e7] = 0;
+      if(scene == 1 || scene == 3) snes->ram[0x1e8] = 0;
       snes->ram[0x121f] = scene;
       snes->ram[0x24] = 7;
       snes->ram[0x716] = 0xa1;
@@ -868,12 +868,12 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     int16_t samples[1068];
     snes_setSamples(snes,samples,533);
     if(frame < start) continue;
-    if(frame == start && scene == 3) {
+    if(frame == start && (scene == 1 || scene == 3)) {
       game.event.active = game.chapter.active = game.chapter.narrating = true;
-      game.chapter.index = 2;
+      game.chapter.index = scene-1;
       CHECK(load_field_map(&game.terrain,0) && load_earth_art(&game.background));
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
-      CHECK(game.talk.cursor.script == 74 && game.talk.visible);
+      CHECK(game.talk.cursor.script == (scene == 1 ? 71 : 74) && game.talk.visible);
     } else if(frame == start && scene == 4) {
       game.event.active = game.chapter.active = game.chapter.narrating = true;
       game.chapter.index = 3;
@@ -1877,6 +1877,11 @@ int main(int argc, char **argv) {
   if(argc == 3 && !strcmp(argv[2],"--carry")) {
     compare_pose_scene(rom,size,17,2023,1287,2676);
     compare_pose_scene(rom,size,17,1300,1287,2776);
+    free(rom);
+    return 0;
+  }
+  if(argc == 3 && !strcmp(argv[2],"--aftermath")) {
+    compare_pose_scene(rom,size,1,1300,1518,2752);
     free(rom);
     return 0;
   }

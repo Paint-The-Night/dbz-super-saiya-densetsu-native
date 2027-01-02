@@ -307,7 +307,7 @@ static void chapter_prompt(ChapterPlayback *play, unsigned duration, bool portra
 
 static bool layout_page(FieldGame *game) {
   ConversationView *talk = &game->talk;
-  bool clearing = game->chapter.active && (talk->cursor.script == 74 || talk->cursor.script == 75);
+  bool clearing = game->chapter.active && talk->cursor.script >= 71 && talk->cursor.script <= 75;
   bool warning = invasion_warning(game) || landing_dialogue(game);
   bool radar = namek_arrival(game) && talk->cursor.script == 94;
   bool reunion = goku_reunion(game);
@@ -337,6 +337,8 @@ static bool layout_page(FieldGame *game) {
     if(ship || talk->cursor.script == 102 || talk->cursor.script == 135) phase = 0;
     if(clearing) phase = 0;
     bool transfer = clearing || ship || (reunion && talk->cursor.script != 143);
+    /* In the two clearing scenes the portrait takes printer tick zero. */
+    if(clearing) duration--;
     chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,phase);
   }
   TextStatus status = layout_text(&talk->page, talk->message, &talk->offset, talk->inserts);
@@ -591,11 +593,13 @@ static bool advance_chapter(FieldGame *game) {
       memcpy(game->background.colors[4],outdoor_colors[0][2],sizeof game->background.colors[4]);
       memcpy(game->background.colors[4]+12,arrivalSoil,sizeof arrivalSoil);
     }
-    if(script == 74 || script == 75)
+    if(scene == 1 || scene == 3) {
+      unsigned window = scene == 1 ? RADITZ_WINDOW : CLEARING_WINDOW;
       game->chapter.playback = (ChapterPlayback){
-        .motion=script == 74 ? 1 : game->chapter.playback.motion,
-        .printStart=script == 74 ? CLEARING_OPENING : CLEARING_OPENING-CLEARING_WINDOW
+        .motion=line ? game->chapter.playback.motion : scene == 1 ? 15 : 1,
+        .printStart=(line ? 0 : window)+CLEARING_TEXT_DELAY
       };
+    }
     if(scene == 2) game->chapter.playback = (ChapterPlayback){.printStart=POD_OPENING};
     if(scene == 20) game->chapter.playback = (ChapterPlayback){.printStart=SNAKE_OPENING,.flightX=320};
     if(scene == 18) {
@@ -3990,7 +3994,9 @@ static bool step_clearing(FieldGame *game, bool confirm) {
   if(!talk->visible || play->pageAge+2 != play->printStart) play->motion++;
   advance_wait(&game->battle.rng);
   if(!talk->visible) {
-    unsigned end = talk->cursor.script == 74 ? CLEARING_CLOSE+PICCOLO_DEPARTURE : CLEARING_EXIT;
+    unsigned script = talk->cursor.script;
+    unsigned end = script == 71 ? RADITZ_WALK :
+                   script == 72 || script == 74 ? CLEARING_CLOSE+PICCOLO_DEPARTURE : CLEARING_EXIT;
     return play->pageAge < end || advance_chapter(game);
   }
   if(!confirm || play->pageAge < play->printStart) return true;
@@ -4005,7 +4011,7 @@ static bool step_clearing(FieldGame *game, bool confirm) {
       TextPage page = {0};
       unsigned duration = print_text_speed(&page,message,talk->inserts,UINT32_MAX,play->fast,game->messageSpeed);
       if(!duration) return false;
-      chapter_prompt(play,duration,false,0);
+      chapter_prompt(play,duration-1,false,0);
     }
     return true;
   }
@@ -4504,7 +4510,7 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     }
     return true;
   }
-  if(game->chapter.active && (game->talk.cursor.script == 74 || game->talk.cursor.script == 75))
+  if(game->chapter.active && game->talk.cursor.script >= 71 && game->talk.cursor.script <= 75)
     return step_clearing(game,controls.interact);
   if(game->chapter.active && !game->chapter.narrating && !game->talk.cursor.script &&
      game->chapter.line && game->chapter.line <= 4 && game->chapter.index == 3) {
