@@ -137,7 +137,7 @@ fadeLaunchSky:
 .segment "CAPSULE_LAUNCH"
 .org $04d546
 prepareCapsule:
-    jsl $04b906
+    jsl loadShipScenery
     ldy #72
     sty $122c
     ldy #$d200
@@ -356,7 +356,7 @@ prepareApproach:
     lda #$0800
     sta $0806,x
     sep #$20
-    jsl $049d4d
+    jsl loadStarColors
     inc $0715
     jsl $008324
     lda #$55
@@ -397,7 +397,7 @@ fadeToNamek:
 .segment "CAPSULE_LANDING"
 .org $04c715
 initLanding:
-    jsl $04b906
+    jsl loadShipScenery
     jsl prepareApproach
     rtl
 loadLandingField:
@@ -692,3 +692,226 @@ accelerateStars:
     sep #$20
     rtl
 .assert * = $04ca53, error, "descent size changed"
+
+.segment "SHIP_COLORS"
+.org $049d4d
+loadStarColors:
+    rep #$20
+    ldx #0
+@copy:
+    lda f:$13e582,x
+    sta $0280,x
+    inx
+    inx
+    cpx #32
+    bcc @copy
+    sep #$20
+    rtl
+
+; A negative result tells the caller that the transfer was deferred.
+checkSceneLoad:
+    jsr $9240
+    lda f:$049d8d,x
+    cmp #$ff
+    beq @ready
+    cmp $1228
+    bne @request
+    lda $1229
+    beq @request
+@ready:
+    lda #0
+    rtl
+@request:
+    lda f:$049d8d,x
+    sta $1228
+    lda #$88
+    sta $24
+    lda #$83
+    jsl $0485a1
+    rtl
+.assert * = $049d8d, error, "scene transfer size changed"
+
+.segment "SHIP_SCENERY"
+.org $04b906
+loadShipScenery:
+    jsl checkSceneLoad
+    bpl @load
+    rtl
+@load:
+    jsl $049677
+    jsl $049904
+    jsl $0090c1
+    ldy #$83fa
+    lda #9
+    ldx #$3000
+    jsl $049ef2
+    ldy #$e5a2
+    lda #$13
+    ldx #$5000
+    jsl $049ef2
+    ldy #$ae64
+    lda #$13
+    ldx #0
+    jsl $049ef2
+    ldy #$d3b7
+    sty $83
+    lda #10
+    sta $85
+    jsl $00c559
+    rep #$20
+    ldx #$07fe
+@sky:
+    lda f:$7e9000,x
+    ora #$1000
+    sta f:$7e9000,x
+    dex
+    dex
+    bpl @sky
+    sep #$20
+    lda #$80
+    sta $2115
+    ldy #$6000
+    sty $2116
+    jsl $0090e6
+    rep #$20
+    ldx #$5e
+@skyColors:
+    lda f:$08de04,x
+    sta $0280,x
+    dex
+    dex
+    bpl @skyColors
+    ldx #$3e
+@shipColors:
+    lda f:$13e461,x
+    sta $0300,x
+    dex
+    dex
+    bpl @shipColors
+    sep #$20
+    inc $0715
+    jsl $049a98
+    lda #$3e
+    sta $0d66
+    inc $07b4
+    jsl $01b72b
+    jsl $01b67a
+    jsl $008324
+    jsl $049cdb
+    ldy #$d5d4
+    sty $83
+    lda #10
+    sta $85
+    jsl $00c559
+    rep #$20
+    ldx #$07fe
+@namek:
+    lda f:$7e9000,x
+    ora #$1000
+    sta f:$7e8800,x
+    dex
+    dex
+    bpl @namek
+    ldx #$5e
+@namekColors:
+    lda f:$08de84,x
+    sta f:$7f0000,x
+    dex
+    dex
+    bpl @namekColors
+    ; Both sky inks share the same green during the landing.
+    lda f:$7f0002
+    sta f:$7f0018
+    sep #$20
+    jsl $01b6bf
+    jsl $008324
+    lda #5
+    jsl $049259
+    lda $121f
+    pha
+    lda #9
+    sta $121f
+    jsl $049add
+    pla
+    sta $121f
+    lda #$60
+    sta $2108
+    ldy #108
+    sty $124c
+    ldy #0
+    sty a:$0033
+    sty a:$0035
+    rtl
+.assert * = $04ba1c, error, "ship scenery size changed"
+
+tickFirstShip:
+    jsl $048000
+    jsr $924a
+    jmp (.loword(firstShipPhases),x)
+firstShipPhases:
+    .addr beginJourney, readJourney, firstAscent, firstCruise, finishJourney
+beginJourney:
+    lda #$16
+    sta $212c
+    lda #48
+    sta $122c
+    ldy #89
+    jsl $0089ac
+    inc $1220
+    jmp .loword(drawFirstShip)
+readJourney:
+    lda $071b
+    cmp #$83
+    bne @draw
+    lda $47
+    bpl @draw
+    inc $1220
+    stz $1221
+@draw:
+    jmp .loword(drawFirstShip)
+firstAscent:
+    lda $071b
+    beq @launch
+    sta $122e
+    stz $071b
+@launch:
+    jsl updateLaunch
+    lda $1220
+    cmp #2
+    beq @draw
+    lda $122e
+    sta $071b
+@draw:
+    jmp .loword(drawFirstShip)
+firstCruise:
+    jsl cruiseLeft
+    lda $071b
+    bne @draw
+    inc $1220
+    stz $1221
+@draw:
+    jmp .loword(drawFirstShip)
+finishJourney:
+    jsl cruiseLeft
+    jsl $04997c
+drawFirstShip:
+    jsl $01cbe0
+    jsr .loword(firstShipShadow)
+    rtl
+firstShipShadow:
+    lda #$3a
+    jsl $13eb47
+    lda $122c
+    cmp #24
+    bcc @done
+    rep #$20
+    lda #108
+    sec
+    sbc $124c
+    sta $1259
+    sep #$20
+    lda #0
+    jsl $13eb47
+@done:
+    rts
+.assert * = $04babe, error, "first flight size changed"

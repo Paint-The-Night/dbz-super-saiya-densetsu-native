@@ -282,7 +282,8 @@ static bool step_transformation(FieldGame *game, bool confirm) {
 }
 
 static bool timed_chapter(unsigned script) {
-  return script == 159 || script == 126 || script == 105 || script == 68 || script == 87 || script == 88 || script == 118 || script == 122;
+  return script == 68 || script == 87 || script == 88 || script == 105 || script == 118 ||
+         script == 122 || script == 126 || script == 159 || script == 160;
 }
 
 /* Only the pods pause for a portrait transfer. The final partial
@@ -312,9 +313,9 @@ static bool layout_page(FieldGame *game) {
     unsigned duration = force ? print_text_speed(&page,message,talk->inserts,UINT32_MAX,UINT32_MAX,1)
                               : print_text_speed(&page,message,talk->inserts,UINT32_MAX,UINT32_MAX,game->messageSpeed);
     if(!duration) return false;
-    bool arrival = warning || talk->cursor.script == 68;
+    bool arrival = warning || talk->cursor.script == 68 || talk->cursor.script == 160;
     unsigned phase = arrival || talk->cursor.script == 122 ? 1 : CHAPTER_BLINK_PHASE;
-    if(reunion || transform || force || talk->cursor.script == 126) phase = 2;
+    if(reunion || transform || force || talk->cursor.script == 160 || talk->cursor.script == 126) phase = 2;
     if(talk->cursor.script == 159) phase = 1;
     bool transfer = reunion && talk->cursor.script != 143;
     chapter_prompt(play,duration,transfer || arrival || talk->cursor.script == 87,phase);
@@ -573,6 +574,16 @@ static bool advance_chapter(FieldGame *game) {
            !load_outdoor_art(&game->background, 16)) return false;
       }
     } else if(scene == 15 || scene == 16) {
+      if(script == 160) {
+        /* The field clock stops during the blank map transfer. Keep the
+         * clock phase after two full 8-bit counter cycles. */
+        unsigned clock = game->chapter.playback.fadeStart-512;
+        game->chapter.playback = (ChapterPlayback){.motion=clock,.printStart=NAMEK_OPENING};
+        if(!load_field_map(&game->terrain,16) || !load_outdoor_art(&game->background,16) ||
+           !load_field_sprites(&game->sprites,(FieldAppearance){.fieldArt=13}) ||
+           !load_player_poses(game->poses,0)) return false;
+        animate_map_water(&game->background,16,0);
+      }
       if(script == 159) game->chapter.playback = (ChapterPlayback){.printStart=LANDING_TEXT};
       if(script == 105) game->chapter.playback = (ChapterPlayback){.motion=FORCE_CLOCK,.printStart=FORCE_OPENING};
       game->tick = 0;
@@ -644,6 +655,12 @@ static bool advance_chapter(FieldGame *game) {
        !load_field_sprites(&game->sprites, game->look) ||
        !load_player_poses(game->poses, game->look.playerKind) ||
        !refresh_walkers(&game->objects, -1, game->flags) || !enter_battle_region(game)) return false;
+  }
+  if(scene == 16) {
+    unsigned map = game->objects.map;
+    if(!load_field_map(&game->terrain,map_variant(map,game->flags[19])) ||
+       !load_outdoor_art(&game->background,map) || !load_field_sprites(&game->sprites,game->look) ||
+       !load_player_poses(game->poses,game->look.playerKind)) return false;
   }
   if(scene == 10 || scene == 16 || scene == 17) {
     game->chapter.active = false;
@@ -3793,31 +3810,42 @@ static bool step_timed_chapter(FieldGame *game, bool confirm) {
   }
   bool flight = talk->cursor.script == 122;
   bool narration = flight || talk->cursor.script == 118;
-  bool arrival = talk->cursor.script == 68;
+  bool namek = talk->cursor.script == 160;
+  bool arrival = namek || talk->cursor.script == 68;
+  if(namek) {
+    game->tick++;
+    if(play->motion%8 == 1 && (!talk->visible || play->pageAge+3 != play->printStart))
+      animate_map_water(&game->background,16,play->motion-1);
+  }
   bool pods = arrival || talk->cursor.script == 87;
   if(!talk->visible) {
     if(confirm && !arrival && !flight) return false;
     if(narration && play->pageAge+1 >= (flight ? FLIGHT_FIELD : PLANET_FIELD)) return false;
-    if(pods && play->pageAge+1 >= (arrival ? ARRIVAL_EXIT : POD_EXIT_FRAMES)) return false;
+    if(pods && play->pageAge+1 >= (namek ? NAMEK_EXIT : arrival ? ARRIVAL_EXIT : POD_EXIT_FRAMES)) return false;
     if(!pods && play->fadeStart && play->pageAge+1 >= play->fadeStart+46) return false;
     play->pageAge++;
     if(pods || narration) play->motion++;
     else move_on_snake_way(play,true);
     return true;
   }
-  if((flight && play->motion < FLIGHT_OPENING) || (arrival && play->motion < ARRIVAL_WINDOW)) {
+  if((flight && play->motion < FLIGHT_OPENING) || (arrival && !namek && play->motion < ARRIVAL_WINDOW)) {
     play->motion++;
     play->pageAge++;
     return true;
   }
-  if(narration && confirm && play->pageAge >= play->printStart &&
+  if(namek && play->pageAge < play->ready &&
+     (play->pageAge < play->printStart || play->fast != UINT32_MAX)) confirm = false;
+  if((narration || namek) && confirm && play->pageAge >= play->printStart &&
      play->pageAge < play->ready && play->fast == UINT32_MAX) {
     /* A during narration accelerates the next text upload. */
-    play->fast = play->pageAge+3-play->printStart;
+    play->fast = play->pageAge+(namek ? 2 : 3)-play->printStart;
     TextPage page = {0};
-    unsigned duration = print_text_speed(&page,talk->message,talk->inserts,UINT32_MAX,
+    TextMessage message = talk->message;
+    message.source.data += play->offset;
+    message.source.size -= play->offset;
+    unsigned duration = print_text_speed(&page,message,talk->inserts,UINT32_MAX,
                                          play->fast,game->messageSpeed);
-    chapter_prompt(play,duration,false,flight ? 1 : CHAPTER_BLINK_PHASE);
+    chapter_prompt(play,duration,false,namek ? 2 : flight ? 1 : CHAPTER_BLINK_PHASE);
     play->pageAge++;
     play->motion++;
     return true;

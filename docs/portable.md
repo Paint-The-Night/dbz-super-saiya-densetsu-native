@@ -3135,10 +3135,18 @@ In scene 16 the star fields slow down before the ship descends.
 The ground scrolls into view as the legs extend. The shadow follows
 the ground through the bounce. Script 159 can be dismissed while
 the hatch is still opening. The fade waits for both the hatch and
-the reader. The test `capsule_landing_equivalence` compares 684 frames
-with an early confirmation and 788 with a late confirmation, through
-blackout in both cases. The field view for script 160 still uses a
-fixed image.
+the reader.
+
+Script 160 draws the landing site from map 16 with the camera at
+(256, 512). During Goku’s two pages of dialogue the portrait transfer
+pauses the water animation for one frame. Goku rises, hovers and flies
+west. His shadow follows the ground and drops eight pixels over water.
+When the scene ends the engine restores the active map and party sprites.
+
+The test `capsule_landing_equivalence` starts in space and follows
+both scripts through the fade after Goku leaves. It compares 1,122
+frames with an early confirmation and 1,292 with a late confirmation.
+The second run also speeds up the first page of script 160.
 
 ### Jeice and Burter
 

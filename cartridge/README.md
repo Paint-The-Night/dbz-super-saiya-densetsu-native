@@ -394,9 +394,13 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:9226–9234 | 021226–021234 | 15 | Impact palette pointers |
 | $04:9744–97B0 | 021744–0217B0 | 109 | Chapter cast pointers, positions and poses |
 | $04:98B6–9903 | 0218B6–021903 | 78 | Chapter scenery pointers and positions |
+| $04:9D4D–9D8C | 021D4D–021D8C | 64 | launch.s, star colors and scene resource selection |
+| $04:9D8D–9DAC | 021D8D–021DAC | 32 | Scene resource IDs |
 | $04:AA08–AA31 | 022A08–022A31 | 42 | launch.s, prepare the approach to Namek |
 | $04:AF16–AF35 | 022F16–022F35 | 32 | Initial camera settings for Nappa and Vegeta |
 | $04:B096–B09D | 023096–02309D | 8 | Rocky field colors for the Saiyan landing |
+| $04:B906–BA1B | 023906–023A1B | 278 | launch.s, load ship and scenery tiles and prepare Namek colors |
+| $04:BA1C–BABD | 023A1C–023ABD | 162 | launch.s, script 89 and the first ship's ascent |
 | $04:BABE–BAD6 | 023ABE–023AD6 | 25 | launch.s, cruise through the two star layers |
 | $04:BAF9–BB24 | 023AF9–023B24 | 44 | launch.s, fade toward the star palette |
 | $04:BB25–BB50 | 023B25–023B50 | 44 | launch.s, restore Namek colors |

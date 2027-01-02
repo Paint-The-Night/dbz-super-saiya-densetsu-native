@@ -1690,9 +1690,10 @@ int main(int argc, char **argv) {
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--landing")) {
-    /* Confirm during the landing animation and again after the hatch opens. */
-    compare_pose_scene(rom,size,16,1300,1275,1958);
-    compare_pose_scene(rom,size,16,2020,1275,2062);
+    /* Follow both landings through Goku’s departure. The later confirmation
+     * also puts an A press in the middle of his first page. */
+    compare_pose_scene(rom,size,16,1300,1275,2396);
+    compare_pose_scene(rom,size,16,2020,1275,2566);
     free(rom);
     return 0;
   }

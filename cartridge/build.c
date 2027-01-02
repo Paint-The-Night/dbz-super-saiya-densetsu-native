@@ -515,6 +515,11 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
   for(unsigned i = 0; i < ALIGNMENT_SHEETS; i++) put_word(distances+2*i,poseDistances[i]);
   uint8_t slotMasks[18];
   for(unsigned i = 0; i < 9; i++) put_word(slotMasks+2*i,1u<<i);
+  /* Scene resource requested before setup. 255 skips the transfer. */
+  static const uint8_t sceneResources[32] = {
+    255,0,1,2,3,13,9,255,7,12,255,17,18,255,255,20,
+    255,255,255,255,5,255,255,255,255,23,255,255,255,255,255,255
+  };
   const Section fixed[] = {
     {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
     {0x08ae, 0x5a, NULL}, {0x0908, 0x19, NULL}, {0x0996, 0x16, NULL},
@@ -679,7 +684,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     {0x1fd64, 0xaa, NULL},
     {0x1fe0e, 0x1c, NULL},
     {0x2044a, 0x22a, NULL},
+    {0x21d4d, 0x40, NULL},
+    {0x21d8d, sizeof sceneResources, sceneResources},
     {0x22a08, 0x2a, NULL},
+    {0x23906, 0x1b8, NULL},
     {0x23abe, 0x19, NULL},
     {0x23af9, 0x2c, NULL},
     {0x23b25, 0x2c, NULL},

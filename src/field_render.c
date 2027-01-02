@@ -942,31 +942,35 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   const ChapterPlayback *play = &game->chapter.playback;
   unsigned age = play->pageAge, motion = play->motion;
   bool warning = invasion_warning(game);
-  bool arrival = game->talk.cursor.script == 68;
+  bool namek = game->talk.cursor.script == 160;
+  bool arrival = namek || game->talk.cursor.script == 68;
   bool pods = warning || arrival || game->talk.cursor.script == 87;
   bool leaving = !game->talk.visible;
   unsigned layout = pods ? 0 : 1;
   if(warning && ((leaving && game->talk.cursor.script == 344 && age >= WARNING_CLOSE) ||
                  (play->printStart == WARNING_OPENING && age < WARNING_WINDOW))) return true;
-  if((pods && !warning && (motion < (arrival ? ARRIVAL_WINDOW : POD_WINDOW) || (leaving && age >= (arrival ? 9 : 10)))) ||
-     (game->talk.cursor.script == 88 && motion < SNAKE_WINDOW))
+  if(namek && (game->tick < NAMEK_WINDOW || (leaving && age >= 10))) return true;
+  if(pods && !warning && !namek &&
+     (motion < (arrival ? ARRIVAL_WINDOW : POD_WINDOW) || (leaving && age >= (arrival ? 9 : 10))))
     return true;
+  if(game->talk.cursor.script == 88 && motion < SNAKE_WINDOW) return true;
   ConversationView view = game->talk;
   TextPage *page = &view.page;
   unsigned first = play->printStart;
   bool invasion = warning || arrival || game->talk.cursor.script == 122;
-  unsigned blink = motion-(invasion ? 9 : CHAPTER_BLINK_PHASE);
-  if(arrival && first == POD_NEXT_PAGE-1 && age < first) blink--;
+  unsigned blink = motion-(namek ? 10 : invasion ? 9 : CHAPTER_BLINK_PHASE);
+  if(arrival && first == POD_NEXT_PAGE-1 && age < first && (!namek || age)) blink--;
   bool upload = false, arrow = false;
-  bool between = (warning && first < WARNING_OPENING) || (arrival && first < ARRIVAL_OPENING) ||
+  bool between = (warning && first < WARNING_OPENING) || (arrival && first < (namek ? NAMEK_OPENING : ARRIVAL_OPENING)) ||
                  first == POD_NEXT_PAGE || first == POD_NEW_MESSAGE || first == SNAKE_NEW_MESSAGE;
   if(leaving || (between && age < first)) {
     if(leaving || age+1 < first) view.face = play->speaker;
     else if(warning) view.face.palette = play->speaker.palette;
     if(play->clearEarly && age >= (invasion ? 1 : 2)) {
       *page = (TextPage){.portrait=pods};
-      if(!(arrival && leaving && age == 8) && !draw_menu_layout(page,layout,0)) return false;
-      if(warning && leaving && view.cursor.script == 344 && age+1 == WARNING_CLOSE) {
+      if(!(arrival && !namek && leaving && age == 8) && !draw_menu_layout(page,layout,0)) return false;
+      if(leaving && ((namek && age == 9) ||
+                     (warning && view.cursor.script == 344 && age+1 == WARNING_CLOSE))) {
         page->portrait = false;
         for(unsigned row = 20; row < 24; row++)
           memset(&page->tiles[row][4],0,4*sizeof page->tiles[row][0]);
@@ -986,7 +990,8 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
       unsigned tick = age-first;
       upload = tick < play->duration;
       arrow = age >= play->ready;
-      if(!arrow && view.cursor.script == 118 && play->duration >= 2 && tick+1 >= play->duration)
+      if(!arrow && (view.cursor.script == 118 || (namek && play->fast != UINT32_MAX)) &&
+         play->duration >= 2 && tick+1 >= play->duration)
         tick = play->duration-2;
       if(!print_text_speed(page,view.message,view.inserts,tick,play->fast,game->messageSpeed)) return false;
     }
@@ -1168,6 +1173,51 @@ static bool paint_village(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static bool paint_namek_departure(const FieldGame *game, FieldScreen screen) {
+  const ChapterPlayback *play = &game->chapter.playback;
+  unsigned age = game->talk.visible ? 0 : play->pageAge;
+  WorldPoint camera = {256,512};
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    terrain_scanline(&game->terrain.map,&game->background,(WorldPoint){camera.x,camera.y+y},
+                     FIELD_WIDTH,screen[y][0]);
+  ActorFrame frame = {0};
+  StoryCast cast = {0};
+  ChapterPlacement ship = chapterScenery[4].members[0];
+  cast.scenery[0] = (WorldObject){.occupied=true,.kind=ship.kind,.position={ship.x,ship.y}};
+  /* Goku rises for 25 frames, hovers, turns left and flies offscreen. */
+  int x = 136, y = 124;
+  unsigned pose = 4;
+  if(age >= 11) {
+    unsigned bob = ((play->motion-2)/8)&1;
+    if(age < 36) {
+      pose = 10;
+      y -= age-10;
+    } else if(age < 69) {
+      pose = age == 68 ? 16 : 10;
+      y = 100+bob;
+    } else {
+      pose = 23;
+      x -= 4*(int)(age-68);
+      y = 100+bob;
+    }
+  }
+  draw_pose(&frame,&game->poses[pose],x,y,0,false,240,false);
+  if(age >= 36 && (play->motion&1))
+    draw_pose(&frame,&game->poses[age <= 68 ? 2 : 1],x,y,0,false,240,false);
+  if(age >= 11 && (age < 69 || (play->motion&1))) {
+    WorldPoint ground = {camera.x+x,camera.y+136};
+    int shadow = 136+flight_shadow_offset(battle_surface(&game->terrain.map,ground));
+    draw_pose(&frame,&game->poses[0],x,shadow,0,false,240,false);
+  }
+  if(!draw_story_cast(&frame,&game->actors,&cast,camera,0,false)) return false;
+  if(game->tick >= 2) paint_field_sprites(screen+1,239,&game->sprites,&frame);
+  if(!paint_chapter_dialogue(game,screen)) return false;
+  unsigned t = game->tick;
+  dim_screen(screen,t < 2 ? 0 : t <= 9 ? t-1 : t-2);
+  if(age >= 184) dim_screen(screen,age >= 198 ? 0 : 198-age);
+  return true;
+}
+
 static bool paint_capsule_flight(const FieldGame *game, FieldScreen screen) {
   const ChapterPlayback *play = &game->chapter.playback;
   bool landing = game->talk.cursor.script == 159;
@@ -1259,9 +1309,7 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   } else if(script == 105) {
     return paint_force_pose(game,screen);
   } else if(script == 160) {
-    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
-      for(unsigned x = 0; x < FIELD_WIDTH; x++)
-        color_pixel(screen[y][x], landingColors[landingPixels[y][x]-35]);
+    return paint_namek_departure(game,screen);
   } else if(script == 205 || script == 176) {
     BattleImage image;
     if(!load_battle_sky(&image)) return false;
