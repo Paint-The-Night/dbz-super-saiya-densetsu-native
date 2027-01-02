@@ -868,6 +868,13 @@ static bool paint_snake_way(const FieldGame *game, FieldScreen screen) {
 
 static void dim_screen(FieldScreen screen, unsigned brightness);
 
+/* The pods drift one pixel every eight display ticks. They start
+ * in formation regardless of the clock inherited from narration. */
+static unsigned pod_drift(unsigned clock) {
+  unsigned phase = ((clock+6)/8)%8;
+  return phase <= 4 ? phase : 8-phase;
+}
+
 static bool paint_pods(const FieldGame *game, FieldScreen screen) {
   static const SpritePart tiles[] = {
     {0,0,99,0x2d}, {-8,0,98,0x2d}, {0,-8,97,0x2d}, {-8,-8,96,0x2d}
@@ -879,7 +886,8 @@ static bool paint_pods(const FieldGame *game, FieldScreen screen) {
   bool leaving = !game->talk.visible;
   enum { CLOSE_WINDOW = 10, DEPART = 76, FADE = 103, BLACK = FADE+28 };
   if(leaving && age >= BLACK) return true;
-  if(!draw_pod_scene(screen,motion)) return false;
+  unsigned clock = play->sceneClock;
+  if(!draw_pod_stars(screen,motion,clock)) return false;
   /* The second pod enters eight frames behind the first. They brake
    * together, then drift in opposite directions every eight frames. */
   if(motion >= 33 && (!leaving || age < DEPART+16)) {
@@ -889,8 +897,8 @@ static bool paint_pods(const FieldGame *game, FieldScreen screen) {
     unsigned formation = motion-departing;
     int front;
     if(motion >= 105) {
-      unsigned phase = formation < 123 ? 2 : (3+(formation-123)/8)%8;
-      front = 108 + (int)(phase <= 4 ? phase : 8-phase);
+      if(formation < 117) formation = 117;
+      front = 110+pod_drift(clock+117)-pod_drift(clock+formation);
     } else front = 254 - 2*(int)(motion-33);
     int rear = motion < 105 ? front+16 : 236-front;
     if(front >= travel) draw_pose(&frame,&pod,front-travel,97,0,true,FIELD_HEIGHT,false);
@@ -932,6 +940,8 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   unsigned first = play->printStart;
   bool invasion = warning || arrival || game->talk.cursor.script == 122;
   unsigned blink = motion-(namek || retreat ? 10 : invasion ? 9 : CHAPTER_BLINK_PHASE);
+  if(script == 87) blink += play->sceneClock-POD_CLOCK;
+  if(script == 87 && first == POD_NEXT_PAGE && age+1 == first) blink--;
   if(script == 135) blink = motion+CHAPTER_BLINK_PERIOD;
   if(arrival && first == POD_NEXT_PAGE-1 && age < first && (!namek || age)) blink--;
   bool upload = false, arrow = false;
@@ -1241,11 +1251,11 @@ static bool paint_retreat(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
-static bool paint_first_voyage(const FieldGame *game, FieldScreen screen) {
+static bool paint_narrated_scene(const FieldGame *game, FieldScreen screen) {
   const ChapterPlayback *play = &game->chapter.playback;
   ConversationView view = game->talk;
   unsigned script = view.cursor.script, age = game->tick;
-  if(!voyage_narration(script)) {
+  if(!voyage_narration(script) && !raditz_narration(script)) {
     for(unsigned y = 1; y < FIELD_HEIGHT; y++)
       for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x],text_colors[7][3]);
     unsigned top = 24;
@@ -1590,7 +1600,7 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     unsigned age = game->chapter.playback.pageAge, pass = game->chapter.line-1;
     if(pass == 3 && age >= LOOKOUT_BLACK) return true;
     if(!draw_lookout(screen,&game->pursuit.tiles,&game->font,pass,age,
-                     game->chapter.playback.motion,!game->talk.visible)) return false;
+                     game->chapter.playback.sceneClock,game->chapter.playback.motion,!game->talk.visible)) return false;
     if(pass == 3 && age >= LOOKOUT_FADE) dim_screen(screen,LOOKOUT_BLACK-age);
     return true;
   }
@@ -1717,8 +1727,8 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
                        FIELD_WIDTH, &screen[y][0][0]);
     if(!draw_field_objects(&frame, &game->actors, &game->objects, (WorldView){.camera=camera},
                            game->tick)) return false;
-  } else if(script == 89 || voyage_narration(script) || script == 140) {
-    return paint_first_voyage(game,screen);
+  } else if(raditz_narration(script) || script == 89 || voyage_narration(script) || script == 140) {
+    return paint_narrated_scene(game,screen);
   } else if(script == 68) {
     return paint_arrival(game,screen);
   } else if(script == 122) {

@@ -291,7 +291,7 @@ static bool step_transformation(FieldGame *game, bool confirm) {
 }
 
 static bool timed_chapter(unsigned script) {
-  return (script >= 77 && script <= 79) || script == 89 || voyage_narration(script) || script == 140 ||
+  return raditz_narration(script) || (script >= 77 && script <= 79) || script == 89 || voyage_narration(script) || script == 140 ||
          script == 68 || script == 87 || script == 88 || script == 105 || script == 118 ||
          script == 102 || script == 135 || script == 122 || script == 126 || script == 159 || script == 160 || (script >= 163 && script <= 165);
 }
@@ -330,12 +330,13 @@ static bool layout_page(FieldGame *game) {
     unsigned phase = arrival || talk->cursor.script == 122 ? 1 : CHAPTER_BLINK_PHASE;
     if(reunion || transform || force || talk->cursor.script == 160 || talk->cursor.script == 126) phase = 2;
     if((talk->cursor.script >= 77 && talk->cursor.script <= 79) || talk->cursor.script == 89 ||
-       talk->cursor.script == 140 || voyage_narration(talk->cursor.script)) phase = 2;
+       talk->cursor.script == 140 || voyage_narration(talk->cursor.script) || raditz_narration(talk->cursor.script)) phase = 2;
     if(radar || talk->cursor.script == 159) phase = 1;
     bool ship = talk->cursor.script == 102 ||
                 (talk->cursor.script >= 163 && talk->cursor.script <= 165);
     if(ship || talk->cursor.script == 102 || talk->cursor.script == 135) phase = 0;
     if(clearing) phase = 0;
+    if(talk->cursor.script == 87) phase += POD_CLOCK-play->sceneClock;
     bool transfer = clearing || ship || (reunion && talk->cursor.script != 143);
     /* In the two clearing scenes the portrait takes printer tick zero. */
     if(clearing) duration--;
@@ -526,6 +527,15 @@ static bool advance_chapter(FieldGame *game) {
     game->chapter.narrating = true;
     /* The prompt clock continues through the scene change. The
      * narration window opens one blink interval out of phase. */
+    if(raditz_narration(part->script)) {
+      ChapterPlayback *play = &game->chapter.playback;
+      unsigned motion = 175;
+      if(index == 1 || index == 3) motion = play->motion+2-9;
+      if(index == 2) motion = play->motion+play->sceneClock-9;
+      if(index == 4) motion = play->sceneClock+sparring_ticks(3,play->pageAge)+play->motion-10;
+      game->tick = 0;
+      *play = (ChapterPlayback){.motion=motion,.printStart=9};
+    }
     if(voyage_narration(part->script)) {
       game->tick = 0;
       game->chapter.playback = (ChapterPlayback){.motion=game->chapter.playback.motion,.printStart=10};
@@ -573,9 +583,14 @@ static bool advance_chapter(FieldGame *game) {
      (scene != 4 && scene != 12 && !scripts[scene][0])) return false;
   unsigned line = game->chapter.line++;
   if(scene == 12) return return_to_namek(game);
+  /* Direct scene entry uses the field clock at the reference save.
+   * A preceding narration fade supplies the live clock instead. */
   if(scene == 4 && line < 4) {
     if(!line && !load_chase_tiles(&game->pursuit.tiles)) return false;
-    game->chapter.playback = (ChapterPlayback){0};
+    ChapterPlayback *play = &game->chapter.playback;
+    unsigned start = play->fadeStart ? play->motion : 144;
+    if(line) start = play->sceneClock+sparring_ticks(line-1,play->pageAge)+play->motion;
+    *play = (ChapterPlayback){.sceneClock=start};
     unsigned id = 158+line;
     *talk = (ConversationView){.cursor={.bank=1,.ended=true}};
     DialogueCue cue = {.kind=DIALOGUE_TEXT,.value=id,.text=message_text(1,id)};
@@ -595,12 +610,15 @@ static bool advance_chapter(FieldGame *game) {
     }
     if(scene == 1 || scene == 3) {
       unsigned window = scene == 1 ? RADITZ_WINDOW : CLEARING_WINDOW;
+      unsigned motion = scene == 1 ? 15 : 1;
+      if(game->chapter.playback.fadeStart) motion = game->chapter.playback.motion-1;
       game->chapter.playback = (ChapterPlayback){
-        .motion=line ? game->chapter.playback.motion : scene == 1 ? 15 : 1,
+        .motion=line ? game->chapter.playback.motion : motion,
         .printStart=(line ? 0 : window)+CLEARING_TEXT_DELAY
       };
     }
-    if(scene == 2) game->chapter.playback = (ChapterPlayback){.printStart=POD_OPENING};
+    if(scene == 2) game->chapter.playback = (ChapterPlayback){
+      .printStart=POD_OPENING,.sceneClock=game->chapter.playback.fadeStart ? game->chapter.playback.motion+1 : POD_CLOCK};
     if(scene == 20) game->chapter.playback = (ChapterPlayback){.printStart=SNAKE_OPENING,.flightX=320};
     if(scene == 18) {
       game->tick = 0;
@@ -3941,14 +3959,19 @@ static bool step_retreat(FieldGame *game, bool confirm) {
 
 /* The first trip pauses the dialogue script while the ship changes
  * course. Takeoff and descent start on a 32-frame boundary. */
-static bool step_first_voyage(FieldGame *game, bool confirm) {
+static bool step_narrated_scene(FieldGame *game, bool confirm) {
   ChapterPlayback *play = &game->chapter.playback;
   ConversationView *talk = &game->talk;
   unsigned script = talk->cursor.script;
   unsigned age = ++game->tick;
   play->pageAge++;
   if(!talk->visible) {
+    /* The clock runs through the fade and stops while loading the next scene. */
     if(age < play->fadeStart+46) play->motion++;
+    if(raditz_narration(script)) {
+      static const unsigned load[] = {49,35,49,131,147};
+      return age < play->fadeStart+46+load[script-112];
+    }
     unsigned hold = script == 89 ? 54 : voyage_narration(script) ? 88 : 111;
     return age < play->fadeStart+hold;
   }
@@ -3981,7 +4004,7 @@ static bool step_first_voyage(FieldGame *game, bool confirm) {
     play->flightStart = age+wait+65;
     play->printStart = wait+450;
   } else play->printStart = 10;
-  play->fadeStart = age+(script == 89 ? 77 : voyage_narration(script) ? 12 : 76);
+  play->fadeStart = age+(script == 89 ? 77 : voyage_narration(script) || raditz_narration(script) ? 12 : 76);
   return false;
 }
 
@@ -3991,7 +4014,7 @@ static bool step_clearing(FieldGame *game, bool confirm) {
   ChapterPlayback *play = &game->chapter.playback;
   ConversationView *talk = &game->talk;
   play->pageAge++;
-  if(!talk->visible || play->pageAge+2 != play->printStart) play->motion++;
+  if(!talk->visible || play->pageAge+3 != play->printStart) play->motion++;
   advance_wait(&game->battle.rng);
   if(!talk->visible) {
     unsigned script = talk->cursor.script;
@@ -4029,8 +4052,8 @@ static bool step_timed_chapter(FieldGame *game, bool confirm) {
   ChapterPlayback *play = &game->chapter.playback;
   ConversationView *talk = &game->talk;
   if(talk->cursor.script >= 77 && talk->cursor.script <= 79) return step_retreat(game,confirm);
-  if(talk->cursor.script == 89 || voyage_narration(talk->cursor.script) || talk->cursor.script == 140)
-    return step_first_voyage(game,confirm);
+  if(raditz_narration(talk->cursor.script) || talk->cursor.script == 89 || voyage_narration(talk->cursor.script) || talk->cursor.script == 140)
+    return step_narrated_scene(game,confirm);
   if(talk->cursor.script == 135) {
     play->motion++;
     if(!talk->visible) return ++play->pageAge < RECOVERY_LOAD;
@@ -4117,10 +4140,21 @@ static bool step_timed_chapter(FieldGame *game, bool confirm) {
       animate_map_water(&game->background,16,play->motion-1);
   }
   bool pods = arrival || talk->cursor.script == 87;
+  if(talk->cursor.script == 87) {
+    if(!talk->visible) {
+      play->motion++;
+      return ++play->pageAge < POD_EXIT_FRAMES;
+    }
+    if(play->motion < POD_OPENING) {
+      play->pageAge++;
+      if(play->pageAge+2 != play->printStart) play->motion++;
+      return true;
+    }
+  }
   if(!talk->visible) {
     if(confirm && !arrival && !flight) return false;
     if(narration && play->pageAge+1 >= (flight ? FLIGHT_FIELD : PLANET_FIELD)) return false;
-    if(pods && play->pageAge+1 >= (namek ? NAMEK_EXIT : arrival ? ARRIVAL_EXIT : POD_EXIT_FRAMES)) return false;
+    if(arrival && play->pageAge+1 >= (namek ? NAMEK_EXIT : ARRIVAL_EXIT)) return false;
     if(!pods && play->fadeStart && play->pageAge+1 >= play->fadeStart+46) return false;
     play->pageAge++;
     if(pods || narration) play->motion++;
@@ -4166,7 +4200,8 @@ static bool step_timed_chapter(FieldGame *game, bool confirm) {
     if(pods) play->printStart = (talk->more ? POD_NEXT_PAGE : POD_NEW_MESSAGE)-arrival;
     else if(!narration) play->printStart = SNAKE_NEW_MESSAGE;
     play->pageAge = 0;
-    play->clearEarly = !talk->more || play->motion%CHAPTER_BLINK_PERIOD == 0;
+    unsigned clock = play->motion+(talk->cursor.script == 87 ? play->sceneClock-POD_CLOCK : 0);
+    play->clearEarly = !talk->more || clock%CHAPTER_BLINK_PERIOD == 0;
   } else play->pageAge++;
   if(!pods && !narration) move_on_snake_way(play,false);
   else if(narration || play->pageAge+2 != play->printStart) play->motion++;
@@ -4521,10 +4556,17 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
     unsigned pass = game->chapter.line-1;
     ChapterPlayback *play = &game->chapter.playback;
     advance_wait(&game->battle.rng);
-    if(play->pageAge < duration[pass]-1 || !game->talk.visible) play->pageAge++;
+    /* On an odd start the last pair needs two more tile transfers. */
+    bool transfer = pass == 3 && (play->sceneClock&1) &&
+                    ((play->pageAge == 19 && !play->poseTransfers) ||
+                     (play->pageAge == 58 && play->poseTransfers == 1));
+    if(transfer) play->poseTransfers++;
+    else if(play->pageAge < duration[pass]-1 || !game->talk.visible) play->pageAge++;
     else play->motion++;
-    if(play->clearEarly) game->talk.visible = false;
-    else if(controls.interact && play->pageAge >= ready[pass]) play->clearEarly = true;
+    if(play->clearEarly) {
+      if(!transfer && !play->pendingClear) game->talk.visible = false;
+      play->pendingClear = transfer;
+    } else if(controls.interact && play->pageAge >= ready[pass]) play->clearEarly = true;
     if(play->pageAge >= (pass == 3 ? LOOKOUT_EXIT : duration[pass]))
       return advance_chapter(game);
     return true;

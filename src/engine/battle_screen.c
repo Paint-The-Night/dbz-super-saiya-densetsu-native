@@ -1057,9 +1057,13 @@ static unsigned star_ink(uint8_t stars[27][8][8], unsigned x, unsigned y,
 /* Scene 2. Both layers wrap at 256 pixels. The distant layer
  * starts half a step ahead of the nearer stars. */
 bool draw_pod_scene(uint8_t screen[][256][3], unsigned frame) {
+  return draw_pod_stars(screen,frame,55);
+}
+
+bool draw_pod_stars(uint8_t screen[][256][3], unsigned frame, unsigned clock) {
   uint8_t stars[27][8][8];
   if(!load_strips(stars, 27, 16, starRows, 4)) return false;
-  unsigned near = frame/2, far = (frame+2)/4;
+  unsigned near = (frame+((clock-1)&1))/2, far = (frame+((clock-1)&3))/4;
   memset(screen, 0, sizeof *screen);
   for(unsigned y = 1; y < 240; y++)
     for(unsigned x = 0; x < 256; x++)

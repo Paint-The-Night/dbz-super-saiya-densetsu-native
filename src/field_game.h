@@ -245,7 +245,7 @@ enum {
   RADAR_WINDOW = 5, RADAR_TEXT = 13, RADAR_AWARD = 9, RADAR_CLOSE = 12, RADAR_RESUME = 15,
   WARNING_WINDOW = 6, WARNING_OPENING = 16, WARNING_PAGE = 4, WARNING_MESSAGE = 12, WARNING_CLOSE = 11,
   POD_WINDOW = 170, POD_OPENING = 180, POD_NEXT_PAGE = 5, POD_NEW_MESSAGE = 13,
-  CHAPTER_BLINK_PHASE = 3, CHAPTER_BLINK_PERIOD = 8, POD_EXIT_FRAMES = 149,
+  CHAPTER_BLINK_PHASE = 3, CHAPTER_BLINK_PERIOD = 8, POD_EXIT_FRAMES = 158, POD_CLOCK = 55,
   SNAKE_WINDOW = 71, SNAKE_OPENING = 79, SNAKE_NEW_MESSAGE = 11, SNAKE_DEPART = 43,
   PLANET_OPENING = 18, PLANET_FADE = 13, PLANET_ZOOM = 74, PLANET_ZOOM_LENGTH = 148,
   BOARD_WINDOW = 65, BOARD_TEXT = 75, BOARD_WALK = 10, BOARD_FADE = 49, BOARD_TRANSFER = 123,
@@ -263,6 +263,10 @@ enum {
   PLANET_FIELD = 286
 };
 
+static inline bool raditz_narration(unsigned script) {
+  return script >= 112 && script <= 116;
+}
+
 static inline bool voyage_narration(unsigned script) {
   return script == 124 || script == 125;
 }
@@ -270,6 +274,8 @@ static inline bool voyage_narration(unsigned script) {
 typedef struct {
   enum { WISH_IDLE, WISH_CALL, WISH_CLEAR, WISH_SUMMON } wish;
   unsigned motion, pageAge, printStart, duration, ready, fast;
+  unsigned sceneClock, poseTransfers;
+  bool pendingClear;
   ForceCamera force;
   unsigned growthStart, growthStep;
   int flightX;

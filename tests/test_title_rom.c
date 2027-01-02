@@ -827,6 +827,7 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
   }
   bool pressed = false;
   unsigned flybys = 0;
+  bool chapters = scene == 1 && start == 1243;
   unsigned walk = scene == 9 && firstPress == 1850 ? 4440 : 0;
   for(unsigned frame = 0; frame <= end; frame++) {
     if(frame == 1200) {
@@ -869,11 +870,12 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     snes_setSamples(snes,samples,533);
     if(frame < start) continue;
     if(frame == start && (scene == 1 || scene == 3)) {
-      game.event.active = game.chapter.active = game.chapter.narrating = true;
+      game.event.active = game.chapter.active = true;
+      game.chapter.narrating = !chapters;
       game.chapter.index = scene-1;
       CHECK(load_field_map(&game.terrain,0) && load_earth_art(&game.background));
       CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
-      CHECK(game.talk.cursor.script == (scene == 1 ? 71 : 74) && game.talk.visible);
+      CHECK(game.talk.cursor.script == (chapters ? 112 : scene == 1 ? 71 : 74) && game.talk.visible);
     } else if(frame == start && scene == 4) {
       game.event.active = game.chapter.active = game.chapter.narrating = true;
       game.chapter.index = 3;
@@ -922,7 +924,10 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       CHECK(start_frieza_transformation(&game));
     } else {
       Facing direction = walk && frame >= walk+2 && frame < walk+18 ? FACE_RIGHT : FACE_NONE;
-      CHECK(step_field_game(&game,(FieldControls){.direction=direction,.interact=pressed}));
+      /* The pod loop samples the current controller state. Field scenes
+       * consume the button latched on the preceding frame. */
+      bool confirm = chapters && game.talk.cursor.script == 87 ? advance : pressed;
+      CHECK(step_field_game(&game,(FieldControls){.direction=direction,.interact=confirm}));
     }
     if(scene == 7 || scene == 9) {
       if(game.soundCue == CUE_POD_PASS) flybys++;
@@ -947,6 +952,7 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     compare_screen(snes,screen,frame);
   }
   CHECK(game.talk.visible == (scene == 10));
+  if(chapters) CHECK(game.chapter.index == 4 && game.talk.cursor.script == 116);
   if(scene == 9 || (scene == 7 && firstPress == 1300)) {
     CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
     CHECK(game.objects.map == 9 && game.event.pass.passes == 2 && flybys == 2);
@@ -1019,7 +1025,12 @@ static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
     CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=advance}));
     if(frame <= trace.lastFrame) {
       CHECK(game.talk.visible == (frame < trace.lastPress) && game.talk.cursor.script == trace.script);
-      if(frame >= trace.firstPrompt) CHECK(snes->ram[0x72c] == trace.script);
+      /* The cartridge selects the next script on the last black frame,
+       * one frame before narration playback begins. */
+      if(frame >= trace.firstPrompt) {
+        bool prefetch = trace.scene == 2 && frame == trace.lastFrame;
+        CHECK(snes->ram[0x72c] == (prefetch ? trace.nextScript : trace.script));
+      }
     } else if(!arrival || frame <= dismiss+247) {
       CHECK(game.talk.visible == (frame < dismiss) && game.talk.cursor.script == trace.nextScript);
       if(frame >= trace.lastFrame+(arrival ? 33 : 9)) CHECK(snes->ram[0x72c] == trace.nextScript);
@@ -1880,6 +1891,13 @@ int main(int argc, char **argv) {
     free(rom);
     return 0;
   }
+  if(argc == 3 && !strcmp(argv[2],"--raditz-chapters")) {
+    /* Start with narration 112 and keep the same FieldGame through
+     * the last black frame before the training cave loads. */
+    compare_pose_scene(rom,size,1,1300,1243,6455);
+    free(rom);
+    return 0;
+  }
   if(argc == 3 && !strcmp(argv[2],"--aftermath")) {
     compare_pose_scene(rom,size,1,1300,1518,2752);
     free(rom);
@@ -1931,7 +1949,7 @@ int main(int argc, char **argv) {
     /* Hold the first prompt through a full wrap of the slower stars. */
     compare_flight(rom,size,(FlightTrace){
       .scene=2, .chapter=1, .script=87, .nextScript=114, .fadeStart=1414, .firstPrompt=1618,
-      .firstPress=2801, .pageTime=160, .lastPress=3921, .lastFrame=4069
+      .firstPress=2801, .pageTime=160, .lastPress=3921, .lastFrame=4078
     });
     free(rom);
     puts("Matched both Saiyan pods from fade-in through all eight pages and departure.");

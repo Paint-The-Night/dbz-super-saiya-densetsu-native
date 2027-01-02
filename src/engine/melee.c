@@ -1131,10 +1131,25 @@ static bool sparring_pose(uint8_t screen[][256][3], unsigned pass, int tick, boo
                           guard,false,false,15,NORMAL_POSE,pass == 3);
 }
 
+static const unsigned sparringLead[] = {30,4,5,4};
+
+/* The display clock stops during pose transfers, one frame before the
+ * sprite positions hold. The lead-in also loads the two initial poses. */
+unsigned sparring_ticks(unsigned pass, unsigned age) {
+  if(pass >= COUNT(sparring)) return 0;
+  unsigned ticks = age;
+  if(age) ticks--;
+  if(!pass) {
+    ticks -= (age >= 2)+(age >= 4)+(age >= 6)+(age >= 10)+(age >= 23)+(age >= 28);
+  } else if(pass == 2 && age >= 3) ticks--;
+  for(const uint8_t *hold = sparring[pass].holds; *hold; hold++)
+    if(age+1 >= sparringLead[pass]+*hold) ticks--;
+  return ticks;
+}
+
 bool draw_sparring(uint8_t screen[][256][3], unsigned pass, unsigned age) {
-  static const unsigned lead[] = {30,4,5,4};
   if(pass >= COUNT(sparring)) return false;
-  int tick = (int)age-(int)lead[pass];
+  int tick = (int)age-(int)sparringLead[pass];
   if(pass && tick < 0) return pass != 2 || tick >= -2 || sparring_pose(screen,1,145,true);
   if(!sparring_pose(screen,pass,tick,true) || !sparring_pose(screen,pass,tick,false)) return false;
   /* A spark stays where the blow landed. The first rising kick

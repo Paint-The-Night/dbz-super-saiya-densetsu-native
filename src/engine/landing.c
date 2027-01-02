@@ -1449,7 +1449,7 @@ static const struct { uint8_t age, tick, length; } lookoutText[4][10] = {
 };
 
 bool draw_lookout(uint8_t screen[][256][3], const ChaseTiles *coast, const TextFont *font,
-                  unsigned pass, unsigned age, unsigned wait, bool cleared) {
+                  unsigned pass, unsigned age, unsigned clock, unsigned wait, bool cleared) {
   if(pass >= 4) return false;
   BattleCamera camera = battle_camera(landingIndex[EARTH_PLAIN_STAGE],true);
   bool panel = pass || age >= 4, faces = pass || age >= 13;
@@ -1461,9 +1461,6 @@ bool draw_lookout(uint8_t screen[][256][3], const ChaseTiles *coast, const TextF
   if(!panel) return true;
   TextPage page = {0};
   draw_text_box(&page,22,false);
-  static const uint8_t blink[][8] = {
-    {83,92,104,111,121,129,137}, {61,69,77,85,96}, {57}, {36,45,54}
-  };
   if(!cleared && age >= lookoutText[pass][0].age) {
     unsigned tick = 0;
     for(unsigned i = 0; i < 10; i++) {
@@ -1472,11 +1469,19 @@ bool draw_lookout(uint8_t screen[][256][3], const ChaseTiles *coast, const TextF
       tick = lookoutText[pass][i].tick+(age-start < length ? age-start : length-1);
     }
     if(!battle_message(&page,158+pass,0,0,0,tick,UINT32_MAX)) return false;
-    unsigned phase = 0, last = 0;
-    while(blink[pass][phase] && age >= blink[pass][phase]) last = blink[pass][phase++];
-    if(phase && page.promptColumn < TEXT_COLUMNS) {
-      if(!blink[pass][phase]) phase += (age+wait-last)/8;
-      page.tiles[page.promptRow][page.promptColumn] = 0x2929+((phase+(pass==0))&1);
+    /* A prompt update starts on an eight-tick boundary. If the next
+     * blank belongs to a pose upload the update arrives later. */
+    static const unsigned ready[] = {76,59,43,33};
+    for(unsigned t = age+wait; t >= ready[pass]+2; t--) {
+      unsigned stamp = clock+sparring_ticks(pass,t-2);
+      if(stamp%8 || sparring_ticks(pass,t-2) == sparring_ticks(pass,t-3)) continue;
+      unsigned delay = 0;
+      if(sparring_ticks(pass,t-1) == sparring_ticks(pass,t-2)) delay = pass+2;
+      if(pass == 3 && sparring_ticks(pass,t-3) == sparring_ticks(pass,t-4)) delay++;
+      if(t+delay > age+wait) continue;
+      if(page.promptColumn < TEXT_COLUMNS)
+        page.tiles[page.promptRow][page.promptColumn] = 0x2929+((stamp/8)&1);
+      break;
     }
   }
   return draw_result(screen,font,&page,PORTRAIT_ELDER,faces,true) &&
