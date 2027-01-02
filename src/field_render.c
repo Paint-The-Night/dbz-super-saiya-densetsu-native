@@ -1,3 +1,4 @@
+#include "engine/dragon.h"
 #include "field_game.h"
 #include "engine/graphics.h"
 #include <stdio.h>
@@ -859,7 +860,6 @@ static bool paint_snake_way(const FieldGame *game, FieldScreen screen) {
  * The original moves the cast between these stops. */
 #include "engine/ginyu_art.inc"
 #include "engine/recovery_art.inc"
-#include "engine/porunga_art.inc"
 #include "engine/frieza_art.inc"
 
 static void draw_carried_goku(FieldScreen screen, unsigned x, unsigned y) {
@@ -980,6 +980,28 @@ static bool paint_chapter_dialogue(const FieldGame *game, FieldScreen screen) {
   return true;
 }
 
+static bool paint_wish(const FieldGame *game, FieldScreen screen, Dragon dragon) {
+  for(unsigned y = 1; y < FIELD_HEIGHT; y++)
+    for(unsigned x = y < 224 ? 128 : 0; x < FIELD_WIDTH; x++)
+      color_pixel(screen[y][x],text_colors[7][3]);
+  ConversationView view = game->talk;
+  TextPage *page = &view.page;
+  if(view.visible && view.prompt != THIRD_WISH &&
+     page->promptRow < TEXT_ROWS && page->promptColumn < TEXT_COLUMNS)
+    page->tiles[page->promptRow][page->promptColumn] = 0x2929+((game->tick/CHAPTER_BLINK_PERIOD)&1);
+  paint_page(game,screen,&view);
+  if(!draw_dragon(screen,&game->font,dragon,game->tick)) return false;
+  if(game->talk.prompt == THIRD_WISH) {
+    unsigned middle = 116 + 32*game->talk.selection;
+    for(unsigned row = 0; row < 4; row++)
+      for(unsigned x = 0; x < 7-2*row; x++) {
+        color_pixel(screen[middle-row][152+x], 0x015f);
+        color_pixel(screen[middle+row][152+x], 0x015f);
+      }
+  }
+  return true;
+}
+
 static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
   unsigned script = game->talk.cursor.script;
   memset(screen, 0, sizeof(FieldScreen));
@@ -994,19 +1016,9 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     return true;
   }
   ActorFrame frame = {0};
-  if(script >= 172 && script <= 174) {
-    ConversationView border = {0};
-    if(!draw_window(&border.page, 3, 2, 13, 26, false)) return false;
-    for(unsigned y = 0; y < FIELD_HEIGHT; y++)
-      for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x], text_colors[7][3]);
-    paint_page(game, screen, &border);
-    for(unsigned y = 0; y < 220; y++)
-      for(unsigned x = 0; x < 120; x++) {
-        unsigned ink = porungaPixels[y][x]-35;
-        if(ink || (x >= 17 && x < 111 && y >= 17 && y < 215))
-          color_pixel(screen[y+4][x+12], porungaColors[ink]);
-      }
-  } else if(script == 175) {
+  if(script == 86) return paint_wish(game,screen,SHENRON);
+  if(script >= 172 && script <= 174) return paint_wish(game,screen,PORUNGA);
+  if(script == 175) {
     for(unsigned y = 0; y < FIELD_HEIGHT; y++)
       terrain_scanline(&game->terrain.map, &game->background, (WorldPoint){1152,128+y},
                        FIELD_WIDTH, &screen[y][0][0]);
@@ -1103,18 +1115,12 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     /* Use the field ship while the separate space panorama is pending. */
     StoryCast ship = {.scenery={{.occupied=true,.kind=24,.position={128,114}}}};
     if(!draw_story_cast(&frame, &game->actors, &ship, (WorldPoint){0}, 0, false)) return false;
-  } else if(script == 86 || script == 68) {
+  } else if(script == 68) {
     BattleImage panel = {0};
-    if(script == 86) {
-      Portrait dragon;
-      if(!load_portrait(&dragon, PORTRAIT_SHENRON)) return false;
-      draw_portrait(&panel, &dragon, 60, 92);
-    } else {
-      Portrait vegeta, nappa;
-      if(!load_portrait(&vegeta, F_VEGETA) || !load_portrait(&nappa, F_NAPPA)) return false;
-      draw_portrait(&panel, &vegeta, 80, 60);
-      draw_portrait(&panel, &nappa, 144, 60);
-    }
+    Portrait vegeta, nappa;
+    if(!load_portrait(&vegeta, F_VEGETA) || !load_portrait(&nappa, F_NAPPA)) return false;
+    draw_portrait(&panel, &vegeta, 80, 60);
+    draw_portrait(&panel, &nappa, 144, 60);
     paint_panel(screen, &panel, 0, 8, BATTLE_WIDTH, BATTLE_HEIGHT);
   } else if(script == 118) {
     unsigned age = game->chapter.playback.pageAge;
@@ -1159,15 +1165,7 @@ static bool paint_chapter(const FieldGame *game, FieldScreen screen) {
     }
   }
   paint_field_sprites(screen, FIELD_HEIGHT, &game->sprites, &frame);
-  paint_page(game, screen, &game->talk);
-  if(game->talk.prompt == THIRD_WISH) {
-    unsigned middle = 116 + 32*game->talk.selection;
-    for(unsigned row = 0; row < 4; row++)
-      for(unsigned x = 0; x < 7-2*row; x++) {
-        color_pixel(screen[middle-row][152+x], 0x015f);
-        color_pixel(screen[middle+row][152+x], 0x015f);
-      }
-  }
+  paint_page(game,screen,&game->talk);
   return true;
 }
 

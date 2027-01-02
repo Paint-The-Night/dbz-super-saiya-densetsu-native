@@ -2688,10 +2688,25 @@ After three gravity wins, scripts 288 and 289 lead to group 27. A
 victory sets flag 3. Talk again for script 290, which changes Goku
 to fighter 57. A trace starting with the four local flags set followed
 scripts 119, 86, 121, 68 and 122 before returning to map 5. The C
-player follows this route and starts event 78 with script 344. It
-uses portraits in place of the large Shenron and landing animations.
+player follows this route and starts event 78 with script 344.
+The Saiyan landing in script 68 still uses portraits.
 The alternate return via map 20 is still pending. Both Raditz routes test the gravity rounds, house
 visits, sparring, form change and return to Gohan and Piccolo.
+
+### The wish scenes
+
+Script 86 shows Shenron above the island during Goku’s revival. On
+Namek, scripts 172–174 show Porunga. The player builds both scenes
+from tile strips, separate scenery and body maps, and eight sprite
+poses. Shenron sways and the island flashes every other frame.
+Porunga moves his jaw while the light below him changes color.
+
+The `dragon_scene_equivalence` test enters scenes 8 and 18 in Rev 1.
+It opens the second page in the C player, synchronizes the animation
+clock once, then compares every RGB pixel of the 256 × 240 display
+for 64 consecutive frames per scene, including the blinking prompt.
+This checks the idle cycle. The initial summoning effects, text reveal
+timing and transitions between pages remain outside this comparison.
 
 ### Goku’s return to Earth
 

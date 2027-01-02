@@ -395,7 +395,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $04:D89D–D936 | 02589D–025936 | 154 | chapters.s, narration and transition dispatch |
 | $04:D937–D9F6 | 025937–0259F6 | 192 | 32 narration entries packed as five tables |
 | $04:DA58–DE9E | 025A58–025E9E | 1,095 | Flight tile layouts |
+| $04:E2CF–E753 | 0262CF–026753 | 1,157 | Shenron and Porunga body and scenery maps |
 | $04:E754–E83E | 026754–02683E | 235 | Snake Way road and cloud layouts |
+| $04:EC65–EEA4 | 026C65–026EA4 | 576 | Eight dragon sprite poses including the island flash |
 | $04:FBEB–FFD2 | 027BEB–027FD2 | 1,000 | Speed lines, three layouts reflected into four quadrants |
 | $05:8000–8205 | 028000–028205 | 518 | reactions.s, configure the battle screen, plan both sides and save field state |
 | $05:8206–8335 | 028206–028335 | 304 | reactions.s, update battle sprites and restore scroll registers for each frame |
@@ -620,12 +622,16 @@ local cartridge. Only the following regions count toward reconstruction.
 | $08:8000–8D17 | 040000–040D17 | 3,352 | 384 compressed text and interface tiles |
 | $08:8D4C–BF1E | 040D4C–043F1E | 12,755 | 432 compressed Earth tiles |
 | $08:BF20–CB6F | 043F20–044B6F | 3,152 | 217 compressed room tiles |
+| $08:CB70–D922 | 044B70–045922 | 3,507 | 179 Porunga and Namek tiles |
+| $08:D923–DBFF | 045923–045BFF | 733 | $FF padding |
 | $08:DC00–DCFF | 045C00–045CFF | 256 | Field palette scheme 22 |
 | $08:DD44–DD83 | 045D44–045D83 | 64 | Text and card palettes |
 | $08:DD84–DDC3 | 045D84–045DC3 | 64 | Launch sky colors |
 | $08:DE84–DEC3 | 045E84–045EC3 | 64 | Namek sky colors |
 | $08:DF84–DFC3 | 045F84–045FC3 | 64 | Sky palettes |
 | $08:E004–E083 | 046004–046083 | 128 | King Kai’s battle palette and empty rows |
+| $08:E784–E7E3 | 046784–0467E3 | 96 | Shenron and island colors |
+| $08:E884–E8E3 | 046884–0468E3 | 96 | Porunga and Namek colors |
 | $08:E9C4–EA03 | 0469C4–046A03 | 64 | Zarbon and Dodoria colors |
 | $08:ED80–EDFF | 046D80–046DFF | 128 | Great Ape body and arm palettes for Vegeta and Gohan |
 | $08:EE00–EE0F | 046E00–046E0F | 16 | Bright and dim explosion colors |
@@ -633,6 +639,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $08:FF40–FF53 | 047F40–047F53 | 20 | Last room atlas row |
 | $09:83FA–AA79 | 0483FA–04AA79 | 9,856 | 439 compressed scenery tiles |
 | Multiple ranges in $09 | portrait_addresses.inc | 2,496 | 78 shared actor palettes |
+| $09:AA7A–B7B5 | 04AA7A–04B7B5 | 3,388 | 160 Shenron and island tiles |
 | $09:B7B6–C6CC | 04B7B6–04C6CC | 3,863 | 201 village scene tiles |
 | $09:E600–EFA6 | 04E600–04EFA6 | 2,471 | Three portrait pairs |
 | $09:EFB0–F9C3 | 04EFB0–04F9C3 | 2,580 | Outdoor atlas |
@@ -781,7 +788,9 @@ local cartridge. Only the following regions count toward reconstruction.
 | $13:A3C2–A45D | 09A3C2–09A45D | 156 | Five impact palettes after the shared word |
 | $13:A45E–AE62 | 09A45E–09AE62 | 2,563 | Five impact layouts excluding two alignment bytes |
 | $13:AE64–B98D | 09AE64–09B98D | 2,858 | 169 capsule ship tiles |
+| $13:B98E–BF9F | 09B98E–09BF9F | 1,554 | 83 dragon sprite tiles |
 | $13:C87D–D1B9 | 09C87D–09D1B9 | 2,365 | Frieza and hover pod tiles |
+| $13:E4A1–E4E0 | 09E4A1–09E4E0 | 64 | Dragon sprite colors |
 | $13:E542–E561 | 09E542–09E561 | 32 | Frieza and hover pod colors |
 | $13:E582–E5A1 | 09E582–09E5A1 | 32 | Star colors
 | $13:E5A2–E7BC | 09E5A2–09E7BC | 539 | 27 star tiles |

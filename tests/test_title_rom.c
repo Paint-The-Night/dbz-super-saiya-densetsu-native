@@ -761,6 +761,46 @@ typedef struct {
   unsigned fadeStart, firstPrompt, firstPress, pageTime, lastPress, lastFrame;
 } FlightTrace;
 
+/* Synchronize once on the second dialogue page, then let the field
+ * player animate a full cycle independently of the cartridge. */
+static void compare_dragon(const uint8_t *rom, size_t size, unsigned scene) {
+  static FieldGame game;
+  static FieldScreen screen;
+  Battery battery = {0};
+  prepare_rescue(&game,false);
+  CHECK(save_field(&game,&battery,2));
+  Snes *snes = snes_init();
+  CHECK(snes && snes_loadRom(snes,rom,size));
+  CHECK(snes_loadBattery(snes,battery.bytes,sizeof battery.bytes));
+  for(unsigned frame = 0; frame < 2050; frame++) {
+    if(frame == 1200) {
+      snes->ram[0x121f] = scene;
+      snes->ram[0x24] = 7;
+      snes->ram[0x716] = 0xa1;
+      snes->ram[0x25] = 3;
+    }
+    unsigned buttons = frame < 1200 ? training_buttons(frame,GOKU_TRAINING) : 0;
+    if(frame > 1300 && frame < 1480 && frame%20 == 0) buttons = 1u<<PAD_A;
+    for(unsigned k = 0; k < 12; k++) snes_setButtonState(snes,1,k,(buttons>>k)&1);
+    snes_runFrame(snes);
+    int16_t samples[1068];
+    snes_setSamples(snes,samples,533);
+    if(frame < 1986) continue;
+    if(frame == 1986) {
+      game.event.active = game.chapter.active = true;
+      game.chapter.directScene = scene;
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+      CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE,.interact=true}));
+      game.tick = snes->ram[0x4f]-2u;
+    } else CHECK(step_field_game(&game,(FieldControls){.direction=FACE_NONE}));
+    CHECK(game.talk.visible && game.talk.cursor.script == (scene == 8 ? 86 : 172));
+    CHECK(snes->ram[0x72c] == game.talk.cursor.script);
+    CHECK(render_field_game(&game,screen));
+    compare_screen(snes,screen,frame);
+  }
+  snes_free(snes);
+}
+
 /* Request a flying scene on the loaded field, then compare every frame
  * from the start of the fade to the handoff to the next narration. */
 static void compare_flight(const uint8_t *rom, size_t size, FlightTrace trace) {
@@ -1557,6 +1597,12 @@ int main(int argc, char **argv) {
     compare_flight(rom,size,flight);
     free(rom);
     puts("Matched Snake Way through the zoom and arrival on King Kai's planet with both reading pauses.");
+    return 0;
+  }
+  if(argc == 3 && !strcmp(argv[2],"--dragons")) {
+    compare_dragon(rom,size,8);
+    compare_dragon(rom,size,18);
+    free(rom);
     return 0;
   }
   if(argc == 3 && !strcmp(argv[2],"--pods")) {

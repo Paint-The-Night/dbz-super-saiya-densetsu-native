@@ -3903,7 +3903,9 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   unsigned entry = game->event.trainingEntryFrame;
   if(game->event.cursor.event != 75 || entry < MATCH_LOAD_START || entry >= MATCH_LOAD_END)
     advance_wait(&game->battle.rng);
-  if(game->chapter.active && (game->talk.cursor.script == 88 || game->talk.cursor.script == 120 ||
+  if(game->chapter.active && (game->talk.cursor.script == 86 ||
+                              (game->talk.cursor.script >= 172 && game->talk.cursor.script <= 174) ||
+                              game->talk.cursor.script == 88 || game->talk.cursor.script == 120 ||
                               (game->talk.cursor.script >= 197 && game->talk.cursor.script <= 201) ||
                               game->talk.cursor.script == 159 || game->chapter.directScene == 21))
     game->tick++;

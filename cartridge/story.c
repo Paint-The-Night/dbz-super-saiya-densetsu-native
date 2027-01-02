@@ -1,3 +1,4 @@
+#include "engine/dragon.h"
 #include "art.h"
 #include "compress.h"
 #include "engine/streaks.h"
@@ -503,6 +504,61 @@ static bool pack_streaks(Section out[3]) {
   return n == sizeof layouts && out[1].length;
 }
 
+static bool pack_dragons(Section *out) {
+  SpriteTile body[PORUNGA_TILES], faces[DRAGON_FACES];
+  static uint8_t earth[PACKED_CAPACITY(SHENRON_TILES*32)],
+                 namek[PACKED_CAPACITY(PORUNGA_TILES*32)],
+                 heads[PACKED_CAPACITY(DRAGON_FACES*32)];
+  if(!load_dragon_tiles(SHENRON,body,faces)) return false;
+  out[0] = (Section){0x4aa7a,compress_tiles(body,SHENRON_TILES,4,earth),earth};
+  if(!load_dragon_tiles(PORUNGA,body,faces)) return false;
+  out[1] = (Section){0x44b70,compress_tiles(body,PORUNGA_TILES,4,namek),namek};
+  out[2] = (Section){0x9b98e,compress_tiles(faces,DRAGON_FACES,4,heads),heads};
+
+  static uint8_t colors[3][96];
+  const uint16_t *palettes[] = {shenronColors,porungaColors,faceColors};
+  const unsigned offsets[] = {0x46784,0x46884,0x9e4a1};
+  for(unsigned i = 0; i < 3; i++) {
+    unsigned count = i == 2 ? 32 : 48;
+    for(unsigned k = 0; k < count; k++) word(colors[i]+2*k,palettes[i][k]);
+    out[3+i] = (Section){offsets[i],2*count,colors[i]};
+  }
+
+  static uint8_t maps[0x26754-0x262cf], poses[0x26ea5-0x26c65];
+  size_t n = 0;
+  for(unsigned i = 0; i < 4; i++) {
+    for(unsigned j = 0; j < dragonRows[i]; j++) {
+      const DragonRow *row = &dragonMaps[i][j];
+      if(n+3+2*row->count > sizeof maps || row->count > 12) return false;
+      word(maps+n,2*(row->x+32*row->y));
+      maps[n+2] = row->count;
+      n += 3;
+      for(unsigned k = 0; k < row->count; k++, n += 2) word(maps+n,row->tiles[k]);
+    }
+    if(n+2 > sizeof maps) return false;
+    word(maps+n,0xffff);
+    n += 2;
+  }
+  if(n != sizeof maps) return false;
+  out[6] = (Section){0x262cf,n,maps};
+  n = 0;
+  for(unsigned i = 0; i < DRAGON_POSES; i++) {
+    const DragonPose *pose = &dragonPoses[i];
+    if(n+2+4*pose->count > sizeof poses) return false;
+    poses[n++] = 0;
+    for(unsigned j = 0; j < pose->count; j++) {
+      DragonPart part = pose->parts[j];
+      poses[n++] = part.y;
+      poses[n++] = part.tile;
+      poses[n++] = (i <= WHISKERS_B || i == ISLAND_FLASH ? 0x30 : 0x32) | (part.mirror ? 0x40 : 0);
+      poses[n++] = part.x;
+    }
+    poses[n++] = 0x80;
+  }
+  out[7] = (Section){0x26c65,n,poses};
+  return n == sizeof poses;
+}
+
 bool pack_story(Section out[STORY_SECTIONS]) {
   static uint8_t program[END-DIRECTORY], powers[3*PICCOLO_POWER_ROWS], rewards[2*GRAVITY_ROWS];
   static uint8_t loss[32], masks[2][2*(STORY_FADE_FRAMES+1)];
@@ -546,6 +602,6 @@ bool pack_story(Section out[STORY_SECTIONS]) {
   out[77] = pack_snake_layout();
   if(!pack_streaks(out+78) || !pack_indoor_landscapes(out+81) ||
      !pack_landscape_variants(out+116)) return false;
-  return pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
+  return pack_dragons(out+129) && pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }
