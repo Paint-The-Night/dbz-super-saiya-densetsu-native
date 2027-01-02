@@ -641,6 +641,25 @@ starts at row 10 because its handler skips one unused blank pointer.
 The moving rush aura uses a different layout. It reflects four rows
 around the flight path and repeats the last column behind the fighter.
 
+#### Scrolling battle landscapes
+
+Run `build-engine/dbz-formation --landscape 7 earth-plains.ppm` to export
+two adjoining screen widths (512 × 168) without a ROM. Indices 0–14 follow
+the cartridge directory at $1D:85F1. Seven outdoor records reuse the landing
+art. Seven interiors share layouts with different palette pairs. Record 11
+uses the gravity training room and its 107 floor tiles.
+
+`battle_landscape` gives King Kai's field priority over gravity training,
+then checks indoor map IDs or the outdoor surface and Namek page. Indoor
+IDs outside the 35-entry table fall back to landscape 13. `landscape_layers`
+returns west and east pages for the foreground, upper sky and lower sky.
+`draw_battle_landscape` renders a 256 × 168 viewport with independent
+foreground and sky offsets.
+
+The graphics ROM test checks selection against the original loader, compares
+the decoded pages and palettes, and checks three views of every record.
+These checks cover static views. They do not establish battle camera timing.
+
 #### Battle effect layers
 
 The player and cartridge share the sheet selection for all 156 effect

@@ -854,3 +854,236 @@ setState:
 :   jmp $c41f
 .assert * = $059886, error, "battle exit length"
 .endscope
+
+; Load the battle foreground and the four scrolling sky pages.
+.scope Landscape
+.a8
+.i16
+.org $059886
+ShowLayers:
+    ldx #0
+    stx $17dd
+    stx $17e1
+    stx $14ff
+    lda $01e7
+    and #2
+    bne @ground
+    ldy #$14
+    lda $01d6
+    bmi @apply
+@ground:
+    ldy #$1c
+    lda $01e7
+    bmi @apply
+    ldx #172
+    ldy #$18
+    lda $17d2
+    and #1
+    bne @apply
+    ldy #$1c
+    lda $01e7
+    bmi @apply
+    ldx #344
+@apply:
+    stx $17e5
+    tya
+    sta $b0
+    rts
+
+Load:
+    stz $14ff
+    lda #0
+    xba
+    lda $01e7
+    ldx #10
+    bit #2
+    bne @tiles
+    inx
+    lda $01d6
+    bmi @tiles
+    lda $01e7
+    bpl @outdoors
+    ldx #13
+    lda $01a0
+    cmp #35
+    bcs @tiles
+    tax
+    lda $1d9532,x
+    tax
+    bra @tiles
+@outdoors:
+    bit #1
+    beq @earth
+    ldx #6
+    bit #4
+    bne @tiles
+    jsr .loword(NamekPage)
+    bra @tiles
+@earth:
+    ldx #7
+    bit #4
+    beq @tiles
+    ldx #9
+@tiles:
+    phx
+    ldy #$f79e
+    sty $83
+    lda #$0e
+    sta $85
+    cpx #11
+    beq @ground
+    ldy #$c000
+    sty $83
+    lda #$11
+    sta $85
+    lda $01e7
+    and #2
+    beq @ground
+    ldy #$d691
+    sty $83
+    lda #$11
+    sta $85
+@ground:
+    ldy #$8000
+    jsr $96ed
+    ldy #$cc45
+    sty $83
+    lda #$11
+    sta $85
+    ldy #$a000
+    jsr $96ed
+    plx
+    lda $1d9555,x
+    sta $14fb
+    sta $00
+    stz $01
+    rep #$20
+    .a16
+    asl $00
+    asl $00
+    asl $00
+    lda $00
+    asl $00
+    clc
+    adc $00
+    sta $10
+    tax
+    lda $1d85f1,x
+    sta $00
+    lda $1d85f4,x
+    sta $04
+    sep #$20
+    .a8
+    lda $1d85f3,x
+    sta $02
+    lda $1d85f6,x
+    sta $06
+    rep #$20
+    lda [$00]
+    sta $0200
+    sep #$20
+    ldx #0
+    txy
+@colors:
+    lda [$00],y
+    sta $0280,x
+    sta $1741,x
+    lda [$04],y
+    sta $02c0,x
+    sta $1781,x
+    iny
+    inx
+    cpx #64
+    bcc @colors
+    lda #$7f
+    sta $02
+    rep #$20
+    .a16
+    lda #$c000
+    sta $00
+    ldy #$2fff
+    lda #0
+@clear:
+    sta [$00],y
+    dey
+    dey
+    bpl @clear
+    sep #$20
+    .a8
+    .repeat 5, page
+        ldx #$c000+page*$800
+        jsl LoadPage
+    .endrepeat
+    ldx #$e800
+LoadPage:
+    stx $86
+    ldx $10
+    rep #$20
+    inc $10
+    inc $10
+    inc $10
+    lda $1d85f7,x
+    sta $83
+    sep #$20
+    lda $1d85f9,x
+    sta $85
+    lda #$7f
+    sta $88
+    jml $00c5ed
+
+NamekPage:
+    lda $0d51
+    ldx #4
+    cmp #2
+    beq @done
+    cmp #23
+    beq @done
+    cmp #26
+    bcc @hills
+    cmp #30
+    bcc @done
+    cmp #31
+    bcc @hills
+    cmp #41
+    bcc @done
+    cmp #87
+    beq @done
+@hills:
+    ldx #2
+    cmp #3
+    bcc @shore
+    cmp #17
+    bcc @shore
+    cmp #21
+    beq @done
+    cmp #22
+    beq @done
+    cmp #25
+    beq @done
+    cmp #30
+    beq @done
+@shore:
+    ldx #0
+@done:
+    rts
+
+Upload:
+    ldy #$8000
+    sty $00
+    ldy #$4000
+    sty $04
+    jsl Transfer
+    ldy #$c000
+    sty $00
+    ldy #$3000
+    sty $04
+    ldy #$6800
+Transfer:
+    sty $06
+    lda #$7f
+    sta $02
+    lda #$80
+    sta $2115
+    jml $008732
+.assert * = $059a74, error, "landscape loader size"
+.endscope

@@ -49,6 +49,97 @@ LandingStage landing_stage(ImpactView view, unsigned page) {
   }
 }
 
+#include "landscape_pages.inc"
+
+const uint8_t landingIndex[LANDING_STAGES] = {
+  [EARTH_SEA_STAGE]=9, [EARTH_PLAIN_STAGE]=7, [NAMEK_SEA_STAGE]=6,
+  [NAMEK_SHORE_STAGE]=0, [NAMEK_HILL_STAGE]=2, [NAMEK_ROCK_STAGE]=4,
+  [KAI_HOUSE_STAGE]=10
+};
+
+const uint8_t interiorChoices[INTERIOR_MAPS] = {
+  13,13,13,13,14,13,15,13,18,13,17,13,18,13,16,18,
+  13,19,13,18,13,13,13,13,13,13,18,13,13,13,13,13,13,13,18
+};
+
+/* The last five choices reuse earlier records with different map IDs. */
+const uint8_t landscapeChoices[LANDSCAPE_CHOICES] = {
+  0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,12,8,5,3,1
+};
+
+unsigned battle_landscape(BattleField field, bool water, bool gravity, unsigned map, unsigned page) {
+  if(field == KAI_FIELD) return landingIndex[KAI_HOUSE_STAGE];
+  if(gravity) return GRAVITY_LANDSCAPE;
+  if(field == NO_FIELD || field == NAMEK_INTERIOR)
+    return landscapeChoices[map < INTERIOR_MAPS ? interiorChoices[map] : 13];
+  if(field == NAMEK_FIELD)
+    return landingIndex[landing_stage(water ? NAMEK_WATER : NAMEK_LAND,page)];
+  return landingIndex[water ? EARTH_SEA_STAGE : EARTH_PLAIN_STAGE];
+}
+
+bool landscape_layers(BattleLandscape *layers, unsigned index) {
+  if(!layers || index >= BATTLE_LANDSCAPES) return false;
+  if(index == GRAVITY_LANDSCAPE) {
+    *layers = (BattleLandscape){gravityLandscapeColors,gravityLandscapeColors,
+      {gravityFloor,gravityFloor,upperSky,gravityUpperEast,gravityLowerWest,gravityLowerEast},32};
+    return true;
+  }
+  for(unsigned i = 0; i < LANDING_STAGES; i++) {
+    if(landingIndex[i] != index) continue;
+    const LandingArt *art = &stages[i];
+    *layers = (BattleLandscape){art->groundPalette,art->skyPalette,
+      {art->west,art->ground,upperSky,upperSky,art->skyWest,art->sky},32};
+    return true;
+  }
+  static const unsigned interiors[] = {1,3,5,8,12,13,14};
+  for(unsigned i = 0; i < sizeof interiors/sizeof *interiors; i++) {
+    if(interiors[i] != index) continue;
+    *layers = (BattleLandscape){interiorColors[i][0],interiorColors[i][1],
+      {interiorGround,interiorGround,interiorSky,interiorSky,interiorSky,interiorSky},21};
+    return true;
+  }
+  return false;
+}
+
+bool load_gravity_floor(uint8_t tiles[GRAVITY_FLOOR_TILES][8][8]) {
+  return load_strips(tiles,GRAVITY_FLOOR_TILES,4,gravityLandscapeTiles,14);
+}
+
+/* The foreground wraps after two pages. The sky scrolls through four
+ * pages and shows through the foreground's transparent pixels. */
+bool draw_battle_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
+                           const LandingTiles *tiles, unsigned index,
+                           unsigned groundX, unsigned groundY, unsigned skyX, unsigned skyY) {
+  BattleLandscape art;
+  if(!screen || !coast || !tiles || !landscape_layers(&art,index)) return false;
+  SpriteTile floor[GRAVITY_FLOOR_TILES];
+  const SpriteTile *ground = coast->shore;
+  if(index == GRAVITY_LANDSCAPE) {
+    if(!load_gravity_floor(floor)) return false;
+    ground = (const SpriteTile *)floor;
+  } else if(index == landingIndex[KAI_HOUSE_STAGE]) ground = tiles->lawn;
+  for(unsigned y = 0; y < 168; y++) {
+    unsigned gy = (groundY+y)%256, sy = (skyY+y)%512;
+    for(unsigned x = 0; x < 256; x++) {
+      unsigned gx = (groundX+x)%512, sx = (skyX+x)%512;
+      unsigned ink = 0;
+      if(gy < 168) {
+        unsigned cell = art.pages[gx/256][gy/8][gx%256/8];
+        ink = landscape_ink(ground,cell,gx,gy);
+      }
+      unsigned color = art.groundColors[ink];
+      if(!ink && sy%256/8 < art.skyRows) {
+        unsigned page = 2+2*(sy/256)+sx/256;
+        unsigned cell = art.pages[page][sy%256/8][sx%256/8];
+        unsigned skyInk = landscape_ink(coast->sky,cell,sx,sy);
+        if(skyInk) color = art.skyColors[skyInk];
+      }
+      color_pixel(screen[y][x],color);
+    }
+  }
+  return true;
+}
+
 static unsigned fall_sheet(unsigned fighter) {
   if(fighter >= REV1_ENEMIES || !fighter_sprites[fighter].colors) return SHEET_COUNT;
   return base_fighter_sheet(fighter_sprites[fighter].sheet);

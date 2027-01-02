@@ -205,6 +205,97 @@ static bool pack_coast_pages(Section *out, const uint16_t (*const pages[])[32],
   return true;
 }
 
+#include "landscape_variants.inc"
+
+/* Each grid row starts sixteen tiles after the previous row. Two
+ * middle rows repeat the first three cells of the top row. */
+static bool pack_landscape_variants(Section *out) {
+  uint16_t grid[21][32];
+  for(unsigned y = 0; y < 21; y++)
+    for(unsigned x = 0; x < 32; x++) {
+      unsigned cell = 16*y+x;
+      if((y == 10 || y == 11) && x < 3) cell = x;
+      unsigned tile = cell-1;
+      unsigned palette = tile < sizeof gridPalette ? gridPalette[tile] : 0;
+      grid[y][x] = cell ? tile | (palette<<10) : 0xffff;
+    }
+  const uint16_t (*pages[])[32] = {
+    (const uint16_t (*)[32])grid,coastalMapWest,coastalMapEast,
+    pairedMapWest,pairedMapEast,sharedMap,lowerMapWest,lowerMapEast,
+    sceneMap1,sceneMap2,sceneMap3
+  };
+  const unsigned offsets[] = {
+    0x52c13,0x54b63,0x54cad,0x5345d,0x537af,0x53acd,0x53e97,0x540ff,
+    0x553b7,0x555d4,0x557c8
+  };
+  enum { COUNT = sizeof pages/sizeof *pages };
+  _Static_assert(COUNT == sizeof offsets/sizeof *offsets, "landscape variant offsets");
+  static uint8_t packed[COUNT][PACKED_CAPACITY(2048)];
+  if(!pack_coast_pages(out,pages,offsets,COUNT,3,packed)) return false;
+  out[COUNT] = out[0];
+  out[COUNT].start = 0x530f9;
+  out[COUNT+1] = out[5];
+  out[COUNT+1].start = 0x53cb2;
+  return true;
+}
+
+static void landscape_pointer(uint8_t *dst, unsigned offset) {
+  word(dst,0x8000|(offset&0x7fff));
+  dst[2] = offset/0x8000;
+}
+
+static bool pack_indoor_landscapes(Section *out) {
+  static const struct { unsigned id, ground, sky; } interior[] = {
+    {1,0x8e700,0x8e7c0}, {3,0x8e6c0,0x8e780}, {5,0x8e680,0x8e740},
+    {8,0x8e580,0x8e8c0}, {12,0x8e540,0x8e800}, {13,0x8e4c0,0x8e5c0}, {14,0x8e500,0x8e600}
+  };
+  static uint8_t directory[8][24], palettes[7][2][64], gravityColors[64], skyPair[6];
+  static uint8_t packed[8][PACKED_CAPACITY(2048)];
+  static uint8_t floorTiles[PACKED_CAPACITY(GRAVITY_FLOOR_TILES*16)];
+  BattleLandscape room, gravity;
+  if(!landscape_layers(&room,interior[0].id) || !landscape_layers(&gravity,GRAVITY_LANDSCAPE))
+    return false;
+
+  const uint16_t (*pages[])[32] = {
+    room.pages[0],room.pages[2],gravity.pages[0],gravity.pages[3],
+    gravity.pages[4],gravity.pages[5],extraSkyWest,extraSkyEast
+  };
+  const unsigned offsets[] = {0x52f77,0x52ad8,0x51802,0x504fc,0x51d08,0x51ecf,0x52743,0x5290a};
+  if(!pack_coast_pages(out,pages,offsets,8,3,packed)) return false;
+  unsigned count = 8;
+  for(unsigned i = 0; i < 7; i++) {
+    unsigned id = interior[i].id;
+    if(!landscape_layers(&room,id)) return false;
+    for(unsigned j = 0; j < 2; j++) {
+      unsigned address = j ? interior[i].sky : interior[i].ground;
+      const uint16_t *colors = j ? room.skyColors : room.groundColors;
+      for(unsigned k = 0; k < 32; k++) word(palettes[i][j]+2*k,colors[k]);
+      out[count++] = (Section){address,64,palettes[i][j]};
+      landscape_pointer(directory[i]+3*j,address);
+    }
+    for(unsigned j = 0; j < 6; j++) landscape_pointer(directory[i]+6+3*j,offsets[j>=2]);
+    out[count++] = (Section){0xe85f1+24*id,24,directory[i]};
+  }
+  uint8_t tiles[GRAVITY_FLOOR_TILES][8][8];
+  if(!load_gravity_floor(tiles)) return false;
+  size_t length = compress_tiles(tiles,GRAVITY_FLOOR_TILES,2,floorTiles);
+  if(length != 0x77b75-0x7779e) return false;
+  floorTiles[length++] = 0xff;
+  out[count++] = (Section){0x7779e,length,floorTiles};
+  for(unsigned j = 0; j < 32; j++) word(gravityColors+2*j,gravity.groundColors[j]);
+  out[count++] = (Section){0x77b76,64,gravityColors};
+  const unsigned entries[] = {0x77b76,0x77b76,offsets[2],offsets[2],0x5039c,offsets[3],offsets[4],offsets[5]};
+  for(unsigned j = 0; j < 8; j++) landscape_pointer(directory[7]+3*j,entries[j]);
+  out[count++] = (Section){0xe85f1+24*GRAVITY_LANDSCAPE,24,directory[7]};
+  for(unsigned j = 0; j < 2; j++) landscape_pointer(skyPair+3*j,offsets[6+j]);
+  out[count++] = (Section){0xe8759,6,skyPair};
+  out[count++] = (Section){0xe9532,sizeof interiorChoices,interiorChoices};
+  /* The final choice shares the first byte of the attack pattern table. */
+  if(landscapeChoices[LANDSCAPE_CHOICES-1] != attackPatterns[0][0]) return false;
+  out[count++] = (Section){0xe9555,LANDSCAPE_CHOICES-1,landscapeChoices};
+  return count == 35;
+}
+
 static bool pack_landing(Section *out) {
   static LandingTiles tiles;
   static uint8_t packed[16][PACKED_CAPACITY(2048)], colors[7][64];
@@ -232,7 +323,6 @@ static bool pack_landing(Section *out) {
   /* Each stage has two palettes, two foregrounds, the shared upper sky
    * on both sides, and two lower sky layouts. */
   static uint8_t directory[LANDING_STAGES][24];
-  const unsigned index[LANDING_STAGES] = {9,7,6,0,2,4,10};
   const unsigned entries[LANDING_STAGES][6] = {
     [EARTH_SEA_STAGE]   = {address[0],address[1],offsets[0],offsets[1],offsets[6],offsets[7]},
     [EARTH_PLAIN_STAGE] = {address[2],address[1],offsets[2],offsets[3],offsets[8],offsets[9]},
@@ -245,10 +335,9 @@ static bool pack_landing(Section *out) {
   for(unsigned i = 0; i < LANDING_STAGES; i++) {
     for(unsigned j = 0; j < 8; j++) {
       unsigned offset = j < 4 ? entries[i][j] : j < 6 ? 0x5039c : entries[i][j-2];
-      word(directory[i]+3*j,0x8000 | (offset&0x7fff));
-      directory[i][3*j+2] = offset/0x8000;
+      landscape_pointer(directory[i]+3*j,offset);
     }
-    out[24+i] = (Section){0xe85f1+24*index[i],24,directory[i]};
+    out[24+i] = (Section){0xe85f1+24*landingIndex[i],24,directory[i]};
   }
   static uint8_t base[PACKED_CAPACITY(136*16)], rocks[PACKED_CAPACITY(188*32)];
   static uint8_t cliffColors[3][32];
@@ -455,7 +544,8 @@ bool pack_story(Section out[STORY_SECTIONS]) {
     for(unsigned j = 0; j < 8; j++) word(colors[i]+2*j, road_colors[i][j]);
   out[8] = (Section){0x9e9c9, sizeof colors, &colors[0][0]};
   out[77] = pack_snake_layout();
-  if(!pack_streaks(out+78)) return false;
+  if(!pack_streaks(out+78) || !pack_indoor_landscapes(out+81) ||
+     !pack_landscape_variants(out+116)) return false;
   return pack_chase(out+9) && pack_pursuit(out+12) && pack_village(out+24) &&
          pack_capsule(out+30) && pack_landing(out+36);
 }

@@ -120,9 +120,16 @@ static void run_with_a(unsigned entry, uint8_t value) {
   if(entry == 0x00c120) cpu.x = ram[0x73]+256u*ram[0x74];
   if(entry == 0x05c8c5) cpu.y = ram[0x748]+256u*ram[0x749];
   if(entry == 0x01cfb2) cpu.y = ram[0x71d];
-  ram[0x200] = 0xff;
-  ram[0x201] = 0x8f;
+  /* Keep the landscape loader's return address below the backdrop color. */
+  if(entry == 0x0598c8) cpu.sp -= 3;
+  ram[cpu.sp+1] = 0xff;
+  ram[cpu.sp+2] = 0x8f;
   for(unsigned step = 0; step < 1000000; step++) {
+    if(entry == 0x0598c8 && value && cpu.k == 5 && cpu.pc == 0x990f) {
+      CHECK(cpu.x < LANDSCAPE_CHOICES);
+      CHECK(rom[0xe9555+cpu.x] == value-1u);
+      return;
+    }
     /* Inspect the selected map and palette before decompression or DMA. */
     if(entry == 0x06eb52 && cpu.k == 0 && cpu.pc == 0xc559) return;
     if(entry == 0x06ead4 && cpu.k == 0 && cpu.pc == 0x88c5) return;
@@ -157,7 +164,7 @@ static void run_with_a(unsigned entry, uint8_t value) {
     if(entry == 0x05ca40 && cpu.k == 5 && cpu.pc == 0xca6a) return;
     if((entry == 0x05ca90 || (entry >= 0x05d572 && entry < 0x05d7ce)) &&
        cpu.k == 5 && cpu.pc == 0x9000 && cpu.sp == 0x201) return;
-    if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == 0x202) return;
+    if(cpu.pc == 0x9000 && cpu.k == 0 && cpu.sp == (entry == 0x0598c8 ? 0x1ff : 0x202)) return;
   }
   CHECK(false);
 }
@@ -4667,6 +4674,104 @@ static void test_effect_poses(bool wrap) {
   source = 0;
 }
 
+/* Read the two-bit tile planes from the CPU loader's destination. */
+static unsigned landscape_pixel(unsigned base, unsigned page, unsigned x, unsigned y) {
+  unsigned tile = flight_word(0x1c000+2048*page+64*(y%256/8)+2*(x%256/8));
+  unsigned row = tile&0x8000 ? 7-y%8 : y%8;
+  unsigned bit = tile&0x4000 ? x%8 : 7-x%8;
+  unsigned planes = flight_word(base+16*(tile&1023)+2*row)>>bit;
+  unsigned ink = (planes&1)|((planes>>7)&2);
+  return ink ? 4*((tile>>10)&7)+ink : 0;
+}
+
+static void check_landscape_pixels(unsigned id, const ChaseTiles *coast, const LandingTiles *tiles) {
+  static uint8_t pixels[168][256][3];
+  static const unsigned scroll[][4] = {{0,0,0,0},{184,54,193,214},{411,145,385,397}};
+  for(unsigned i = 0; i < 3; i++) {
+    const unsigned *s = scroll[i];
+    CHECK(draw_battle_landscape(pixels,coast,tiles,id,s[0],s[1],s[2],s[3]));
+    for(unsigned y = 0; y < 168; y++)
+      for(unsigned x = 0; x < 256; x++) {
+        unsigned gx = s[0]+x, gy = s[1]+y, sx = s[2]+x, sy = s[3]+y;
+        unsigned ink = landscape_pixel(0x18000,gx/256%2,gx,gy);
+        unsigned color = flight_word(0x280+2*ink);
+        if(!ink) {
+          unsigned sky = landscape_pixel(0x1a000,2+sy/256%2*2+sx/256%2,sx,sy);
+          if(sky) color = flight_word(0x2c0+2*sky);
+        }
+        for(unsigned c = 0; c < 3; c++) {
+          unsigned level = (color>>(5*c))&31;
+          CHECK(pixels[y][x][c] == (level*8+level/4));
+        }
+      }
+  }
+}
+
+static void test_landscape_loader(void) {
+  static const struct { BattleField field; bool water, gravity; unsigned map, page; } inputs[] = {
+    {EARTH_FIELD,false,false,0,0},{EARTH_FIELD,true,false,0,0},
+    {NAMEK_FIELD,false,false,9,0},{NAMEK_FIELD,false,false,9,21},
+    {NAMEK_FIELD,false,false,9,23},{NAMEK_FIELD,true,false,9,2},
+    {KAI_FIELD,false,true,1,0},{EARTH_FIELD,false,true,0,0},
+    {NAMEK_INTERIOR,false,false,17,0},{NAMEK_INTERIOR,false,false,8,0},
+    {NAMEK_INTERIOR,false,false,10,0},{NAMEK_INTERIOR,false,false,14,0},
+    {NO_FIELD,false,false,6,0},{NO_FIELD,false,false,4,0},{NAMEK_INTERIOR,false,false,35,0}
+  };
+  static const uint8_t flags[] = {0,1,2,0x80,0x81};
+  static ChaseTiles coast;
+  static LandingTiles tiles;
+  CHECK(load_chase_tiles(&coast) && load_landing_tiles(&tiles));
+  unsigned seen = 0;
+  source = 0x0598c8;
+  for(unsigned i = 0; i < sizeof inputs/sizeof *inputs; i++) {
+    memset(ram,0,sizeof ram);
+    ram[0x1d6] = inputs[i].gravity ? 128 : 0;
+    ram[0x1e7] = flags[inputs[i].field] | (inputs[i].water ? 4 : 0);
+    ram[0x1a0] = inputs[i].map;
+    ram[0xd51] = inputs[i].page;
+    run(source);
+    unsigned id = battle_landscape(inputs[i].field,inputs[i].water,inputs[i].gravity,
+                                   inputs[i].map,inputs[i].page);
+    CHECK(ram[0x14fb] == id);
+    BattleLandscape art;
+    CHECK(landscape_layers(&art,id));
+    seen |= 1u<<id;
+    check_landscape_pixels(id,&coast,&tiles);
+    for(unsigned j = 0; j < 32; j++) {
+      CHECK(art.groundColors[j] == flight_word(0x280+2*j));
+      CHECK(art.skyColors[j] == flight_word(0x2c0+2*j));
+    }
+    for(unsigned n = 0; n < 6; n++)
+      for(unsigned y = 0; y < 32; y++)
+        for(unsigned x = 0; x < 32; x++) {
+          unsigned cell = y < (n < 2 ? 21 : art.skyRows) ? art.pages[n][y][x] : 0;
+          CHECK(cell == flight_word(0x1c000+2048*n+64*y+2*x));
+        }
+    if(id == GRAVITY_LANDSCAPE) {
+      uint8_t tiles[GRAVITY_FLOOR_TILES][8][8];
+      CHECK(load_gravity_floor(tiles));
+      for(unsigned t = 0; t < GRAVITY_FLOOR_TILES; t++)
+        for(unsigned y = 0; y < 8; y++)
+          for(unsigned x = 0; x < 8; x++) {
+            unsigned row = flight_word(0x18000+16*t+2*y)>>(7-x);
+            CHECK(tiles[t][y][x] == ((row&1)|((row>>7)&2)));
+          }
+    }
+  }
+  CHECK(seen == (1u<<BATTLE_LANDSCAPES)-1);
+  /* Stop before decompressing. Vary every map and page selector byte. */
+  memset(ram,0,sizeof ram);
+  for(unsigned n = 0; n < 256; n++) {
+    ram[0x1a0] = ram[0xd51] = n;
+    ram[0x1e7] = 1;
+    run_with_a(source,1+battle_landscape(NAMEK_FIELD,false,false,9,n));
+    ram[0x1e7] = 0x81;
+    run_with_a(source,1+battle_landscape(NAMEK_INTERIOR,false,false,n,0));
+  }
+  source = 0;
+  memset(ram,0,sizeof ram);
+}
+
 static void test_vertical_beam(void) {
   source = 0x05e102;
   for(unsigned up = 0; up < 2; up++)
@@ -4946,6 +5051,7 @@ int main(int argc, char **argv) {
   test_energy_balls();
   test_charge_sprites();
   test_battle_smoke();
+  test_landscape_loader();
   test_vertical_beam();
   test_clocked_sprites();
   test_impact_sprites();

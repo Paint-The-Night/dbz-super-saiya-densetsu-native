@@ -422,6 +422,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $05:96D7–96EC | 0296D7–0296EC | 22 | reactions.s, advance to the next fighter slot |
 | $05:9701–97C8 | 029701–0297C8 | 200 | reactions.s, reset battle state, record initial enemies and expire turn effects |
 | $05:97C9–9885 | 0297C9–029885 | 189 | training.s, select field, game over, rematch or ending |
+| $05:9886–9A73 | 029886–029A73 | 494 | training.s, scroll battle layers, select landscape and load palettes and pages |
 | $05:9C57–9C80 | 029C57–029C80 | 42 | reactions.s, restore the acting side after counters |
 | $05:9C81–9CAE | 029C81–029CAE | 46 | reactions.s, clear group mode after the last strike |
 | $05:9CAF–9D8C | 029CAF–029D8C | 222 | reactions.s, pay Ki, expire Kaioken and write back both fighters |
@@ -603,28 +604,45 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0A:8000–81DC | 050000–0501DC | 477 | Shoreline, left |
 | $0A:81DD–839B | 0501DD–05039B | 447 | Shoreline, right |
 | $0A:839C–84FB | 05039C–0504FB | 352 | Upper sky |
+| $0A:84FC–86D9 | 0504FC–0506D9 | 478 | Gravity room upper east page |
 | $0A:86DA–890D | 0506DA–05090D | 564 | Sky, left |
 | $0A:890E–8B16 | 05090E–050B16 | 521 | Sky, right |
 | $0A:8B17–8FBF | 050B17–050FBF | 1,193 | Namek hills, two sky layouts |
 | $0A:8FC0–937B | 050FC0–05137B | 956 | Namek rocky terrain, two foregrounds |
 | $0A:937C–9801 | 05137C–051801 | 1,158 | Namek rocky terrain, two sky layouts |
+| $0A:9802–9A35 | 051802–051A35 | 564 | Gravity room floor layout |
 | $0A:9A36–9D07 | 051A36–051D07 | 722 | King Kai’s house and lawn, two foregrounds |
+| $0A:9D08–A095 | 051D08–052095 | 910 | Gravity room lower sky pair |
 | $0A:A096–A1F7 | 052096–0521F7 | 354 | Islands, left |
 | $0A:A1F8–A350 | 0521F8–052350 | 345 | Islands, right |
 | $0A:A351–A742 | 052351–052742 | 1,010 | Namek sea, two sky layouts |
+| $0A:A743–AAD7 | 052743–052AD7 | 917 | Additional sky pair |
+| $0A:AAD8–AC12 | 052AD8–052C12 | 315 | Shared interior sky |
+| $0A:AC13–AF76 | 052C13–052F76 | 868 | Tile grid |
+| $0A:AF77–B0F8 | 052F77–0530F8 | 386 | Shared interior foreground |
+| $0A:B0F9–B45C | 0530F9–05345C | 868 | Repeated tile grid |
+| $0A:B45D–BACC | 05345D–053ACC | 1,648 | Paired scenery layouts |
+| $0A:BACD–BE96 | 053ACD–053E96 | 970 | Two copies of a shared page |
+| $0A:BE97–C35E | 053E97–05435E | 1,224 | Lower layout pair |
 | $0A:C35F–C71A | 05435F–05471A | 956 | Earth plains, two foregrounds |
 | $0A:C71B–CB62 | 05471B–054B62 | 1,096 | Earth plains, two sky layouts |
+| $0A:CB63–CDE0 | 054B63–054DE0 | 638 | Alternate foreground pair |
 | $0A:CDE1–D00A | 054DE1–05500A | 554 | Coastal sky, left |
 | $0A:D00B–D1F0 | 05500B–0551F0 | 486 | Coastal sky, right |
+| $0A:D1F1–D1FF | 0551F1–0551FF | 15 | Alignment fill |
 | $0A:D200–D3B6 | 055200–0553B6 | 439 | Launch sky layout |
+| $0A:D3B7–D9B6 | 0553B7–0559B6 | 1,536 | Scenery layouts 1–3 used by $02:E489 |
 | $0A:D9B7–DAE5 | 0559B7–055AE5 | 303 | Namek village sky layout |
 | $0A:DAE6–DC4C | 055AE6–055C4C | 359 | Earth standing battle layout |
 | $0A:DC4D–DDC3 | 055C4D–055DC3 | 375 | Namek standing battle layout |
 | $0A:DDC4–E09D | 055DC4–05609D | 730 | Cave standing battle layout |
 | $0A:E09E–E1CF | 05609E–0561CF | 306 | King Kai’s standing battle layout |
 | $0A:E1D0–E3D6 | 0561D0–0563D6 | 519 | Compressed sky map |
+| $0A:E3D7–E3FF | 0563D7–0563FF | 41 | Alignment fill |
 | $0A:E400–ECE8 | 056400–056CE8 | 2,281 | Japanese subtitle and blank tile |
+| $0A:ECE9–F09F | 056CE9–05709F | 951 | Alignment fill |
 | $0A:F0A0–F602 | 0570A0–057602 | 1,379 | Fifteen compressed credit pages |
+| $0A:F603–F60F | 057603–05760F | 13 | Alignment fill |
 | $0A:F610–F88A | 057610–05788A | 635 | 31 Dodoria and party tiles |
 | $0A:F88B–FFFF | 05788B–057FFF | 1,909 | $FF padding |
 | $0B:8000–FFFF | 058000–05FFFF | 32,768 | 64 outdoor pages |
@@ -660,6 +678,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $0E:DDC6–E4F1 | 075DC6–0764F1 | 1,836 | 188 rock and fragment tiles |
 | $0E:E4F2–EE44 | 0764F2–076E44 | 2,387 | 246 two-bit technique tiles including the Kamehameha beam |
 | $0E:EE45–F79D | 076E45–07779D | 2,393 | 235 two-bit spiral beam, lightning and impact tiles |
+| $0E:F79E–FBB5 | 07779E–077BB5 | 1,048 | Gravity room floor tiles, alignment and 32 colors |
 | $0E:FBB6–FFFF | 077BB6–077FFF | 1,098 | $FF padding |
 | $0F:8000–9F51 | 078000–079F51 | 8,018 | Field sheets 0–5 |
 | $0F:9F59–A22C | 079F59–07A22C | 724 | Field sheets 6–7 |
@@ -708,9 +727,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $11:E400–E43F | 08E400–08E43F | 64 | Shoreline colors |
 | $11:E440–E47F | 08E440–08E47F | 64 | Namek island colors |
 | $11:E480–E4BF | 08E480–08E4BF | 64 | King Kai’s lawn colors |
+| $11:E4C0–E63F | 08E4C0–08E63F | 384 | Indoor battle palettes |
 | $11:E640–E67F | 08E640–08E67F | 64 | Cloud colors |
+| $11:E680–E83F | 08E680–08E83F | 448 | Indoor battle palettes |
 | $11:E840–E87F | 08E840–08E87F | 64 | Earth plains colors |
 | $11:E880–E8BF | 08E880–08E8BF | 64 | Coastal sky colors |
+| $11:E8C0–E8FF | 08E8C0–08E8FF | 64 | Indoor battle palettes |
 | $11:E900–E93F | 08E900–08E93F | 64 | King Kai’s sky colors |
 | $11:E940–E97F | 08E940–08E97F | 64 | Island colors |
 | $11:EA00–FFFF | 08EA00–08FFFF | 5,632 | Field palette schemes 0–21 |
@@ -775,13 +797,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1C:806C–8135 | 0E006C–0E0135 | 202 | reactions.s, multiply 24-bit power by a 16-bit factor |
 | $1C:8136–8190 | 0E0136–0E0190 | 91 | reactions.s, divide two 40-bit numbers |
 | $1C:81D1–8BBD | 0E01D1–0E0BBD | 2,541 | 847 drawing pointers across 31 sheets |
-| $1D:85F1–8608 | 0E85F1–0E8608 | 24 | Battle landscape pointers for the Namek shore |
-| $1D:8621–8638 | 0E8621–0E8638 | 24 | Battle landscape pointers for the Namek hills |
-| $1D:8651–8668 | 0E8651–0E8668 | 24 | Battle landscape pointers for rocky Namek terrain |
-| $1D:8681–8698 | 0E8681–0E8698 | 24 | Battle landscape pointers for the Namek sea |
-| $1D:8699–86B0 | 0E8699–0E86B0 | 24 | Battle landscape pointers for the Earth plains |
-| $1D:86C9–86E0 | 0E86C9–0E86E0 | 24 | Battle landscape pointers for the Earth sea |
-| $1D:86E1–86F8 | 0E86E1–0E86F8 | 24 | Battle landscape pointers for King Kai’s planet |
+| $1D:85F1–8758 | 0E85F1–0E8758 | 360 | All 15 battle landscape records |
+| $1D:8759–875E | 0E8759–0E875E | 6 | Additional sky pointers |
 | $1D:875F–8967 | 0E875F–0E8967 | 521 | effect_sprites.s, draw effect slots, spawn smoke and update cliff debris |
 | $1D:8968–89D0 | 0E8968–0E89D0 | 105 | Cliff debris layouts and velocities |
 | $1D:89D1–89F7 | 0E89D1–0E89F7 | 39 | effect_sprites.s, place rocks and start their timers |
@@ -804,6 +821,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $1D:9183–92B1 | 0E9183–0E92B1 | 303 | Five guard scripts with contact cues and pointers |
 | $1D:92B2–934D | 0E92B2–0E934D | 156 | Graphics sheet selection by effect ID |
 | $1D:934E–950D | 0E934E–0E950D | 448 | Two support card weights and IDs per encounter group |
+| $1D:9532–9567 | 0E9532–0E9567 | 54 | Indoor map choices and landscape remap (final entry overlaps the first attack pattern) |
 | $1D:9568–95A7 | 0E9568–0E95A7 | 64 | Attack patterns by level and rank |
 | $1D:95A9–95CC | 0E95A9–0E95CC | 36 | Basic attack actions |
 | $1D:95CD–95EC | 0E95CD–0E95EC | 32 | Effect colors by fighter sheet |

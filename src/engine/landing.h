@@ -10,6 +10,22 @@ typedef enum {
   NAMEK_HILL_STAGE, NAMEK_ROCK_STAGE, KAI_HOUSE_STAGE, LANDING_STAGES
 } LandingStage;
 
+/* The cartridge scrolls the foreground over a two-by-two sky.
+ * Each pair is ordered west, east. Short pages end in empty rows. */
+enum { BATTLE_LANDSCAPES = 15, GRAVITY_LANDSCAPE = 11, GRAVITY_FLOOR_TILES = 107,
+       INTERIOR_MAPS = 35, LANDSCAPE_CHOICES = 20 };
+typedef struct {
+  const uint16_t *groundColors, *skyColors;
+  const uint16_t (*pages[6])[32];
+  unsigned skyRows;
+} BattleLandscape;
+extern const uint8_t landingIndex[LANDING_STAGES], interiorChoices[INTERIOR_MAPS];
+extern const uint8_t landscapeChoices[LANDSCAPE_CHOICES];
+extern const uint16_t extraSkyWest[32][32], extraSkyEast[32][32];
+unsigned battle_landscape(BattleField field, bool water, bool gravity, unsigned map, unsigned page);
+bool landscape_layers(BattleLandscape *layers, unsigned index);
+bool load_gravity_floor(uint8_t tiles[GRAVITY_FLOOR_TILES][8][8]);
+
 static inline bool cliff_impact(ImpactView view) {
   return view == EARTH_CLIFF || view == NAMEK_CLIFF;
 }
@@ -47,6 +63,11 @@ typedef struct {
   uint8_t lawn[115][8][8];
   uint8_t debris[288][8][8], shadow[2][8][8];
 } LandingTiles;
+
+/* Render 256 by 168 pixels with independent foreground and sky offsets. */
+bool draw_battle_landscape(uint8_t screen[][256][3], const ChaseTiles *coast,
+                           const LandingTiles *tiles, unsigned index,
+                           unsigned groundX, unsigned groundY, unsigned skyX, unsigned skyY);
 
 extern const uint16_t islandsWest[21][32], islandsEast[21][32];
 extern const uint16_t horizonWest[32][32], horizonEast[32][32];

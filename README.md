@@ -805,6 +805,7 @@ build-engine/dbz-formation 17 ground.ppm --ground --battle
 build-engine/dbz-formation 17 namek.ppm --scene=namek --battle
 build-engine/dbz-formation 26 special.ppm --pose=0
 build-engine/dbz-formation 0 goku-kick.ppm --action=12
+build-engine/dbz-formation --landscape 7 earth-plains.ppm
 ```
 
 The default view draws standing enemies on a solid background.
@@ -950,8 +951,8 @@ The build writes `build-cart/cartridge/rev1.sfc` after verifying the
 complete 1 MiB image against the unmodified ROM and its known SHA-256.
 A 512-byte copier header on the input is accepted and omitted on output.
 
-**912,601 bytes come from source**, including 42,528 bytes of bank fill.
-The build copies 135,975 bytes from
+**927,633 bytes come from source**, including 43,548 bytes of bank fill.
+The build copies 120,943 bytes from
 the supplied image. Matching the full hash therefore establishes only a
 partial reconstruction. The portable C gameplay engine runs separately
 on the host. This target uses 65816 assembly for the original cartridge
