@@ -3085,8 +3085,8 @@ fieldFrame:
     tax
     jmp (.loword(actions),x)
 actions:
-    .word walk,$984f,$990f,$9955,$fcd8,$99cc,$9a19,$9a3b
-    .word $9ac8,$9acd,$9ae3,$9aec,$9af5,$9afa,$9aff,$9b08
+    .addr walk,update,message,fadeFrame,$fcd8,eventFrame,flightFrame,sceneFrame
+    .addr specialFrame,finishScene,$9ae3,$9aec,$9af5,$9afa,$9aff,$9b08
 walk:
     jsl idle
     jsl $018401
@@ -3316,6 +3316,541 @@ active:
 @done:
     rtl
 .assert * = $009955, error, "message menu length"
+
+; $25 selects the field action. During a fade $61 chooses which
+; background and actors must continue updating underneath it.
+fadeFrame:
+    lda #0
+    xba
+    lda $61
+    and #3
+    asl
+    tax
+    jmp (.loword(fadeActions),x)
+fadeActions:
+    .addr fieldFade, battleFade, waitFade, menuFade
+fieldFade:
+    stz $48
+    stz $44
+    jsl drawActors
+    jsl $018000
+    jsl $039158
+    jsl $0394a7
+    jsl $03994c
+    jsl $06ebc1
+    lda $1648
+    bpl @travel
+    jsl $03b588
+    lda $01d8
+    cmp #63
+    bne @travel
+    lda #$80
+    jsl $0485b6
+    rtl
+@travel:
+    lda $0716
+    bmi @done
+    lda $0d5f
+    cmp #7
+    beq @done
+    jsl $008d0d
+@done:
+    rtl
+battleFade:
+    jsl drawActors
+    lda $0ea1
+    bmi @draw
+    lda $0d66
+    cmp #32
+    beq @done
+@draw:
+    jsl $01f91f
+@done:
+    rtl
+waitFade:
+    rtl
+menuFade:
+    jsl $018000
+    jsl $00982c
+    rtl
+
+eventFrame:
+    lda $61
+    cmp #1
+    beq :+
+    jsl $06ebc1
+:   lda $0ea1
+    bpl :+
+    jsl $01f91f
+:   jsl drawActors
+    jsl $01822b
+    jsl $039158
+    jsl $0394a7
+    jsl $03994c
+    jsl $01cbe0
+    lda $07af
+    bpl @story
+    jsl $03a3a8
+    bra @draw
+@story:
+    jsl $03ac2b
+@draw:
+    jsl $01c987
+    lda $0d74
+    bpl @done
+    lda $0800
+    bmi @done
+    jsl $01b6bf
+@done:
+    rtl
+flightFrame:
+    jsl $018401
+    jsl $018481
+    bcs @draw
+    lda $01bc
+    and #16
+    bne @draw
+    jsl $0182e3
+    jsl $06ed69
+@draw:
+    jsl $018000
+    jsl $03f5f6
+    rtl
+
+; Install a long call in RAM, paired with the setup list at $93EE.
+sceneFrame:
+    ldx #4
+:   lda f:callFrame,x
+    sta $1223,x
+    dex
+    bpl :-
+    lda #0
+    xba
+    lda $121f
+    and #31
+    asl
+    sta $00
+    lda $121f
+    and #31
+    clc
+    adc $00
+    tax
+    ldy #0
+:   lda f:frameAddresses,x
+    sta $1224,y
+    inx
+    iny
+    cpy #3
+    bcc :-
+    jsl $001223
+    rtl
+callFrame:
+    jsl $04a074
+    rtl
+frameAddresses:
+    .faraddr $04a074,$04a32d,$04a70a,$04a854,$04a95e,$04a967
+    .faraddr $04ab7f,$04b102,$04b3e4,$04ba1c,$04bc51,$04be83
+    .faraddr $04bfc7,$04923a,$04923a,$04c217,$04c73d,$04cb0b
+    .faraddr $04ce90,$04923a,$04d468,$04d58b,$04923a,$04923a
+    .faraddr $04923a,$04d75b,$1af989
+.assert * = $009ac8, error, "scene frame table length"
+specialFrame:
+    jsl $04d8dd
+    rtl
+finishScene:
+    jsl $04aea1
+    cmp #$ff
+    bne :+
+    lda #$80
+    sta $24
+    lda $62
+    and #3
+    sta $62
+    stz $420c
+:   rtl
+    jsl idle
+    jsl $02f0bc
+    rtl
+    jsl idle
+    jsl $02f463
+    rtl
+    jsl $04869e
+    rtl
+    jsl active
+    rtl
+    jsl idle
+    jsl $03e8aa
+    rtl
+    jsl $01822b
+    jsl $06ebc1
+    jsl $039158
+    jsl $0394a7
+    jsl $03994c
+    jsl $01c7ce
+    rtl
+
+; Queue an indexed tile strip in the shared transfer buffer.
+.scope Transfers
+strip:
+    lda #0
+    sta $08
+    xba
+    lda $03
+    asl
+    tay
+    rep #$20
+    lda [$00],y
+    sta $04
+    sep #$20
+    lda $02
+    sta $06
+    jsl $008711
+    jsl $008724
+    ldy #0
+    lda #$80
+    sta $0800,x
+    lda [$04],y
+    sta $0806,x
+    stz $0807,x
+    sta $07
+    iny
+    lda [$04],y
+    sta $0801,x
+    iny
+    lda [$04],y
+    sta $0802,x
+    iny
+    lda #$80
+    sta $0803,x
+    lda #8
+    sta $0804,x
+    stz $0805,x
+    ldx #0
+:   lda [$04],y
+    sta $0880,x
+    inx
+    iny
+    cpx $07
+    bcc :-
+    rtl
+
+; Bit 7 selects column mode. The other bits count words.
+line:
+    jsl $008711
+    jsl $008724
+    lda $02
+    and #$80
+    bpl :+
+    lda #1
+:   ora #$80
+    sta $0800,x
+    rep #$20
+    .a16
+    lda $00
+    sta $0801,x
+    lda #$0980
+    clc
+    adc $0713
+    sta $0803,x
+    stz $0805,x
+    stz $0807,x
+    sep #$20
+    .a8
+    lda $02
+    and #127
+    asl
+    sta $0806,x
+    clc
+    adc $0713
+    sta $0713
+    lda #0
+    adc $0714
+    sta $0714
+    rtl
+
+; The rectangle header stores width and height minus one.
+rectangle:
+    ldy #0
+    lda [$00],y
+    sta $05
+    iny
+    lda [$00],y
+    sta $06
+    sta $08
+    iny
+    lda $05
+    sta $07
+    lda #0
+    sta $09
+    lda #10
+    sta $0a
+@row:
+    jsl $008711
+    jsl $008724
+    lda #$80
+    sta $0800,x
+    rep #$20
+    lda $03
+    sta $0801,x
+    lda $09
+    sta $0803,x
+    sep #$20
+    stz $0805,x
+    lda $05
+    inc
+    asl
+    sta $0806,x
+    stz $0807,x
+@cell:
+    lda [$00],y
+    sta $0b
+    iny
+    lda [$00],y
+    sta $0c
+    iny
+    phy
+    ldy $0711
+    lda $0b
+    sta $0a00,y
+    iny
+    lda $0c
+    sta $0a00,y
+    iny
+    sty $0711
+    ply
+    dec $07
+    bpl @cell
+    sep #$20
+    lda $05
+    sta $07
+    lda $03
+    clc
+    adc #32
+    sta $03
+    lda $04
+    adc #0
+    sta $04
+    lda $05
+    inc
+    asl
+    clc
+    adc $09
+    sta $09
+    lda $0a
+    adc #0
+    sta $0a
+    dec $08
+    bpl @row
+    rtl
+clearPage:
+    ldy #$2c00
+    sty $2116
+    ldy #$03fe
+    lda #$80
+    sta $2115
+    rep #$20
+    .a16
+    lda #0
+:   sta $2118
+    dey
+    bpl :-
+    sep #$20
+    .a8
+    rtl
+.assert * = $009c67, error, "tile queue length"
+.endscope
+
+.scope TileLabels
+draw:
+    jsr .loword(lookup)
+    jsl render
+    rtl
+lookup:
+    asl $00
+    stz $01
+    rep #$20
+    .a16
+    lda #$da16
+    clc
+    adc $00
+    sta $03
+    sep #$20
+    .a8
+    lda #2
+    sta $02
+    sta $05
+    ldy #0
+    rep #$20
+    lda [$03],y
+    sta $00
+    sep #$20
+    rts
+
+; The first word holds two dimension bytes, the second a destination.
+render:
+    ldy #0
+    rep #$20
+    lda [$00],y
+    sta $05
+    sta $07
+    iny
+    iny
+    lda [$00],y
+    sta $03
+    iny
+    iny
+    sep #$20
+@row:
+    ldx $03
+@tile:
+    lda [$00],y
+    cmp #$a0
+    bcc :+
+    jsl $01bc88
+:   sta $7e3000,x
+    inx
+    iny
+    lda #$24
+    sta $7e3000,x
+    inx
+    dec $07
+    bpl @tile
+    lda $05
+    sta $07
+    rep #$20
+    .a16
+    lda $03
+    clc
+    adc #128
+    sta $03
+    sep #$20
+    .a8
+    dec $08
+    bpl @row
+    rtl
+
+; Place the selected label at the caller's destination, using either
+; embedded attributes or the caller's palette offset.
+withAttributes:
+    lda #$80
+    sta $20
+    bmi place
+withPalette:
+    stz $20
+place:
+    jsr .loword(lookup)
+    ldy #0
+    rep #$20
+    lda [$00],y
+    sta $05
+    sta $07
+    .repeat 4
+        iny
+    .endrepeat
+    sep #$20
+@row:
+    ldx $10
+@tile:
+    lda [$00],y
+    sta $7e3000,x
+    inx
+    iny
+    lda $20
+    bpl @palette
+    lda [$00],y
+    iny
+    bra @store
+@palette:
+    lda #$24
+    clc
+    adc $0f
+@store:
+    sta $7e3000,x
+    inx
+    dec $07
+    bpl @tile
+    lda $05
+    sta $07
+    rep #$20
+    .a16
+    lda $10
+    clc
+    adc #64
+    sta $10
+    sep #$20
+    .a8
+    dec $08
+    bpl @row
+    rtl
+
+; A second layout format stores exact dimensions and uses $ff to
+; leave an existing cell untouched.
+overlay:
+    asl $00
+    stz $01
+    rep #$20
+    .a16
+    lda #$a597
+    clc
+    adc $00
+    sta $03
+    sep #$20
+    .a8
+    lda #2
+    sta $02
+    sta $05
+    ldy #0
+    rep #$20
+    lda [$03],y
+    sta $00
+    sep #$20
+    ldy #0
+    rep #$20
+    lda [$00],y
+    sta $05
+    sta $07
+    iny
+    iny
+    sep #$20
+    dec $05
+    dec $06
+    dec $07
+    dec $08
+@row:
+    ldx $10
+@tile:
+    lda [$00],y
+    iny
+    cmp #$ff
+    bne @write
+    inx
+    bra @next
+@write:
+    ora $0e
+    sta $7e4000,x
+    inx
+    lda #$20
+    ora $0f
+    sta $7e4000,x
+@next:
+    inx
+    dec $07
+    bpl @tile
+    lda $05
+    sta $07
+    rep #$20
+    .a16
+    lda $10
+    clc
+    adc #64
+    sta $10
+    sep #$20
+    .a8
+    dec $08
+    bpl @row
+    rtl
+.assert * = $009d97, error, "label rendering length"
+.endscope
 
 .segment "ACTOR_PALETTES"
 .org $01c885

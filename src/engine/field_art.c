@@ -73,6 +73,12 @@ bool load_field_sprites(FieldSpriteArt *out, FieldAppearance look) {
   return true;
 }
 
+/* $00:86C8. Indoor scenes use their building even on a shared map. */
+uint8_t field_palette_slot(unsigned map, int building) {
+  if(building >= 0) return building < BUILDING_COUNT ? building_slots[building] : 0;
+  return map < MAP_COUNT ? map_slots[map] : 0;
+}
+
 bool select_field_appearance(FieldAppearance *look, unsigned map,
                              int building, const StoryCursor *event, bool keepPlayer) {
   if(!look) return false;

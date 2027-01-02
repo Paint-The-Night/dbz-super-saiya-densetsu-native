@@ -84,11 +84,11 @@ static void palette(uint8_t *out, const uint16_t *colors, unsigned count) {
 /* Each eight-cell span stores its eight tile indices followed by the
  * eight attributes. The text spans both halves of the scrolling screen. */
 static bool pack_recap(Section *out) {
-  static uint8_t colors[72], text[PACKED_CAPACITY(4096)];
+  static uint8_t colors[2*sizeof recapColors], text[PACKED_CAPACITY(4096)];
   uint8_t letters[4096] = {0};
   Recap scene;
   if(!load_recap(&scene)) return false;
-  for(unsigned i = 0; i < 9; i++) palette(colors+8*i,recapColors[i%6],4);
+  for(unsigned i = 0; i < sizeof colors/8; i++) palette(colors+8*i,recapColors[i%6],4);
   for(unsigned y = 0; y < 64; y++)
     for(unsigned x = 0; x < 32; x++) {
       unsigned at = y*64 + (x/8)*16 + x%8;

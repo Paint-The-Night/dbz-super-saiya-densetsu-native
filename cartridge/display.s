@@ -122,6 +122,290 @@ updateMosaic:
 @return:
     rtl
 .assert * = $849c, error, "fade routine size changed"
+; One layout starts with a size bit and continues with four-byte
+; records (Y, tile, attributes, X). Y=$80 terminates the list.
+.scope SpriteWriter
+.a8
+.i16
+.macro cameraOrigin
+    rep #$20
+    lda $0a
+    sec
+    sbc $35
+    sta $12
+    lda $0c
+    sec
+    sbc $33
+    sta $14
+    sep #$20
+.endmacro
+
+.macro beginLayout
+    ldy #0
+    lda [$00],y
+    and #1
+    asl
+    sta $04
+    ldx $55
+.endmacro
+
+; Four sprites share each high-table byte. The low two bits
+; of the lookup index select the X extension and size.
+.macro packSprite
+    iny
+    phx
+    phy
+    rep #$20
+    .a16
+    txa
+    .repeat 4
+        lsr
+    .endrepeat
+    tay
+    txa
+    ora $06
+    ora $04
+    and #15
+    tax
+    sep #$20
+    .a8
+    lda $0600,y
+    and preserveBits,x
+    ora highBits,x
+    sta $0600,y
+    ply
+    plx
+    .repeat 4
+        inx
+    .endrepeat
+.endmacro
+
+.macro addOffset base
+    .local negative, ready
+    bcs negative
+    adc base
+    sta $10
+    lda base+1
+    adc #0
+    bra ready
+negative:
+    eor #$ff
+    inc
+    sta $05
+    lda base
+    sec
+    sbc $05
+    sta $10
+    lda base+1
+    sbc #0
+ready:
+.endmacro
+
+world:
+    cameraOrigin
+    phx
+    stz $09
+    lda #240
+    sta $0e
+drawWorld:
+    beginLayout
+    bra worldNext
+worldSkip:
+    iny
+    iny
+    iny
+worldNext:
+    iny
+worldCheck:
+    cpx #512
+    bcs @done
+    lda [$00],y
+    cmp #$80
+    bne @row
+@done:
+    stx $55
+    plx
+    rtl
+@row:
+    sta $08
+    bit $03
+    bpl :+
+    lda #$f8
+    sec
+    sbc $08
+    sta $08
+:   cmp #$80
+    addOffset $12
+    bne worldSkip
+    lda $10
+    cmp $0e
+    bcs worldSkip
+    sta $0401,x
+    iny
+    lda [$00],y
+    sta $0402,x
+    iny
+    lda $03
+    and #$fe
+    eor [$00],y
+    ora $09
+    sta $0403,x
+    iny
+    stz $06
+    bit $03
+    lda [$00],y
+    bvc :+
+    lda #$f8
+    sec
+    sbc [$00],y
+:   clc
+    bmi @negative
+    adc $14
+    sta $10
+    lda $15
+    adc #0
+    bra @clip
+@negative:
+    eor #$ff
+    inc
+    sta $05
+    lda $14
+    sec
+    sbc $05
+    sta $10
+    lda $15
+    sbc #0
+@clip:
+    beq @visible
+    cmp #$ff
+    beq @left
+    lda #240
+    sta $0401,x
+    jmp worldNext
+@left:
+    inc $06
+@visible:
+    lda $10
+    sta $0400,x
+    packSprite
+    jmp worldCheck
+highBits:
+    .repeat 16, i
+        .byte (i & 3) << ((i >> 2)*2)
+    .endrepeat
+preserveBits:
+    .repeat 16, i
+        .byte $ff ^ (3 << ((i >> 2)*2))
+    .endrepeat
+; Separate low/high masks used by the 16-bit OAM updates.
+    .repeat 2, bank
+        .repeat 4, i
+            .word $ffff ^ (3 << (8*bank+2*i))
+        .endrepeat
+    .endrepeat
+.assert * = $85b9, error, "sprite masks moved"
+clipped:
+    cameraOrigin
+    phx
+    jmp drawWorld
+tinted:
+    cameraOrigin
+    lda #240
+    sta $0e
+    phx
+    jmp drawWorld
+
+screen:
+    stz $12
+    stz $10
+    bra drawScreen
+secondPage:
+    lda #1
+    sta $10
+    stz $12
+drawScreen:
+    phx
+    beginLayout
+    bra @next
+@skip:
+    iny
+    iny
+    iny
+@next:
+    iny
+@check:
+    cpx #512
+    bcs @done
+    lda [$00],y
+    cmp #$80
+    bne @row
+@done:
+    stx $55
+    plx
+    rtl
+@row:
+    bcs @above
+    adc $0a
+    bcs @skip
+    bcc @clip
+@above:
+    clc
+    adc $0a
+    bcc @skip
+@clip:
+    cmp #240
+    bcs @skip
+    sta $0401,x
+    iny
+    lda [$00],y
+    clc
+    adc $12
+    sta $0402,x
+    iny
+    lda [$00],y
+    and #1
+    sta $05
+    lda [$00],y
+    eor $03
+    and #$fe
+    ora $05
+    ora $10
+    sta $0403,x
+    iny
+    stz $06
+    bit $03
+    lda [$00],y
+    bvc :+
+    lda #$f8
+    sec
+    sbc [$00],y
+:   clc
+    bmi @negative
+    adc $0c
+    bcc @visible
+    lda #240
+    sta $0401,x
+    bcs @next
+@negative:
+    eor #$ff
+    inc
+    sta $05
+    lda $0c
+    sec
+    sbc $05
+    bcs @visible
+    inc $06
+@visible:
+    sta $0400,x
+    packSprite
+    jmp @check
+.assert * = $86a0, error, "sprite writers length"
+.delmacro cameraOrigin
+.delmacro beginLayout
+.delmacro packSprite
+.delmacro addOffset
+.endscope
+
 
 .segment "SPRITES"
 .org $86a0
@@ -152,6 +436,251 @@ clearPalette:
     sep #$20
     rtl
 .assert * = $86c8, error, "sprite routine size changed"
+
+.scope FieldGraphics
+; Packed pairs of map and interior palette slots, low nibble first.
+selectPaletteSlot:
+    lda #0
+    xba
+    lda $01a1
+    bmi @inside
+    lda $01a0
+    bra @index
+@inside:
+    lda $01bd
+    clc
+    adc #48
+@index:
+    lsr
+    tax
+    lda f:$028584,x
+    sta $0d85
+    bcs @odd
+    lda $0d85
+    and #7
+    sta $0d85
+    rtl
+@odd:
+    lda $0d85
+    .repeat 4
+        lsr
+    .endrepeat
+    and #7
+    sta $0d85
+    rtl
+multiply:
+    lda $00
+    sta $211b
+    ldy $01
+    sty $211b
+    ldy $2134
+    sty $00
+    lda $2136
+    sta $02
+    rtl
+findTransfer:
+    ldx #0
+:   lda $0800,x
+    bpl :+
+    .repeat 8
+        inx
+    .endrepeat
+    bra :-
+:   rtl
+endTransfers:
+    phx
+    .repeat 8
+        inx
+    .endrepeat
+    stz $0800,x
+    plx
+    rtl
+
+; Stream full pages first and finish with the remaining word pairs.
+writeTiles:
+    lda $06
+    sta $2116
+    lda $07
+    sta $2117
+    ldy #0
+    lda $05
+    beq @partial
+@page:
+    ldy #0
+@word:
+    lda [$00],y
+    sta $2118
+    iny
+    lda [$00],y
+    sta $2119
+    iny
+    tya
+    bne @word
+    lda $01
+    clc
+    adc #1
+    sta $01
+    lda $02
+    adc #0
+    sta $02
+    dec $05
+    bne @page
+
+    lda $04
+    beq @done
+    ldy #0
+@partial:
+    lda [$00],y
+    sta $2118
+    iny
+    lda [$00],y
+    sta $2119
+    iny
+    cpy $04
+    bcc @partial
+@done:
+    rtl
+
+; See select_field_appearance in the portable engine.
+selectAppearance:
+    lda $1648
+    bpl @normal
+    lda $01d8
+    cmp #72
+    bne @override
+@normal:
+    lda $01a1
+    bmi interiorSet
+    lda $01d7
+    bmi @mapOnly
+    lda #0
+    xba
+    lda $01a0
+    asl
+    tax
+    lda f:$028484,x
+    sta $01d2
+    sta $01e2
+    inx
+    lda f:$028484,x
+    sta $01d3
+@override:
+    lda $01d4
+    bpl loadBoth
+    and #7
+    sta $01d2
+    sta $01e2
+    lda $01a1
+    bmi interiorSet
+@mapOnly:
+    lda #0
+    xba
+    lda $01a0
+    asl
+    tax
+    inx
+    lda f:$028484,x
+    sta $01d3
+loadBoth:
+    jsl loadPlayer
+    jsl loadField
+    rtl
+interiorSet:
+    lda #0
+    xba
+    lda $01bd
+    tax
+    lda f:$0284e4,x
+    sta $01d3
+    bra loadBoth
+loadPlayer:
+    lda $01d2
+    jsl loadSet
+    rtl
+loadField:
+    lda $01d3
+    jsl loadSet
+    rtl
+loadSet:
+    pha
+    lda #2
+    sta $02
+    pla
+    sta $1f
+    xba
+    lda #0
+    xba
+    asl
+    rep #$20
+    .a16
+    clc
+    adc #$8302
+    sta $00
+    lda [$00]
+    sta $00
+    sep #$20
+    .a8
+    ldy #0
+@next:
+    lda #0
+    xba
+    lda [$00],y
+    sta $1e
+    cmp #$ff
+    bne :+
+    rtl
+:   iny
+    sty $22
+    rep #$20
+    asl
+    asl
+    tax
+    lda f:$0283c4,x
+    sta $83
+    inx
+    inx
+    lda f:$0283c4,x
+    sta $20
+    sep #$20
+    lda #15
+    sta $85
+    lda #$80
+    sta $2115
+    jsl $00c559
+    jsl $00c68c
+    ldy $20
+    sty $2116
+    lda #0
+    xba
+    lda $1e
+    cmp #38
+    bcc @full
+    sec
+    sbc #38
+    rep #$20
+    .a16
+    asl
+    asl
+    tax
+    lda f:$028470,x
+    sta $89
+    inx
+    inx
+    lda f:$028470,x
+    clc
+    adc #$9000
+    sta $4302
+    sep #$20
+    .a8
+    jsl $0090ec
+    ldy $22
+    bra @next
+@full:
+    jsl $0090e6
+    ldy $22
+    bra @next
+.assert * = $8887, error, "field graphics length"
+.endscope
 
 .segment "FILL"
 .org $8887

@@ -3676,6 +3676,17 @@ pressing Z at the end starts a new game.
 
 ### Screen actors
 
+Field events start with a shared sprite palette slot. At $00:86C8 the
+game indexes maps first and buildings second. Each byte at $02:8584
+contains two slot numbers, with even locations in the low nibble.
+The C engine keeps separate map and building lists. A script can change
+the slot while the event runs. Clearing actors preserves that choice.
+
+The graphics test compares all 208 locations and feeds the same six
+sprite parts to the C renderer and the five cartridge entry points at
+$00:849C, $85B9, $85CF, $85E9 and $85EF. It checks clipping, reflection,
+tile attributes and the last available sprite slot.
+
 Single screen actors use step 0 of `load_screen_tiles`. In event 15
 `replace_screen_leader` overwrites slot 0 in one update. The test
 compares both 256-byte transfers against the original queue, including

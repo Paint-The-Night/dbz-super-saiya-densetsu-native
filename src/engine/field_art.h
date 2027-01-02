@@ -26,6 +26,7 @@ unsigned field_sheet(unsigned id, uint8_t tiles[MAX_FIELD_TILES][8][8]);
 /* Pass -1 outdoors and a building ID indoors. A null event selects ordinary
  * travel. Initialize the destination to zero before loading the first sets.
  * Subsequent loads preserve tiles outside the new lists. */
+uint8_t field_palette_slot(unsigned map, int building);
 bool select_field_appearance(FieldAppearance *look, unsigned map,
                              int building, const StoryCursor *event, bool keepPlayer);
 bool load_field_palettes(Palette out[ACTOR_SLOTS], FieldAppearance look);

@@ -3163,7 +3163,7 @@ bool render_field_game(const FieldGame *game, FieldScreen screen) {
         game->event.cursor.event == 28 || game->event.cursor.event == 46 ||
         game->event.cursor.event == 47 || game->event.cursor.event == 52) &&
        game->event.cast.actors[0].present)) &&
-     !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, false))
+     !draw_story_cast(&frame, &game->actors, &game->event.cast, camera, game->tick, true))
     return false;
   /* In caves a capsule can still be visible with its anchor offscreen.
    * Outdoor maps reject the entire pose before drawing its parts. */

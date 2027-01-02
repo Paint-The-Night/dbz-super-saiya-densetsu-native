@@ -690,9 +690,65 @@ static void compare_story_flight(StoryCommand cue, unsigned trial) {
   CHECK(same_point(0xd55, field.player.speed));
 }
 
+/* Feed the same pose to each original sprite writer and the portable
+ * renderer. Start partway through the hardware list to exercise all four
+ * positions in the shared size/X byte, including the last available slot. */
+static void test_sprite_writers(void) {
+  static const SpritePart parts[] = {
+    {-128,-127,1,0x01}, {-16,-8,2,0x82}, {-8,0,3,0x40},
+    {0,0,4,0x20}, {8,8,5,0x03}, {127,127,6,0x08}
+  };
+  static const unsigned writers[] = {0x849c,0x85b9,0x85cf,0x85e9,0x85ef};
+  static const int edges[] = {-257,-256,-1,0,7,128,167,239,240,255,256};
+  const WorldPoint camera = {65530,65520};
+  for(unsigned w = 0; w < sizeof writers/sizeof *writers; w++) {
+    source = writers[w];
+    bool screen = w >= 3;
+    for(unsigned flags = 0; flags < 8; flags++)
+      for(unsigned i = 0; i < sizeof edges/sizeof *edges; i++)
+        for(unsigned j = 0; j < sizeof edges/sizeof *edges; j++) {
+          int x = edges[i], y = edges[j];
+          if(screen && (x < 0 || y < 0 || x > 255 || y > 255)) continue;
+          bool large = flags&1, mirror = flags&2, invert = !screen && (flags&4);
+          bool alternate = w == 4 || (w == 2 && (flags&4));
+          unsigned first = (i+j)%5 == 4 ? SPRITE_LIMIT-1 : (i+j)%5;
+          ActorPose pose = {parts,sizeof parts/sizeof *parts,large};
+          memset(ram,0,0x2000);
+          ram[1] = 0x10;
+          ram[3] = 6 | (mirror ? 64 : 0) | (invert ? 128 : 0);
+          ram[9] = alternate;
+          ram[0xe] = 168;
+          ram[0x55] = (uint8_t)(4*first);
+          ram[0x56] = first/64;
+          write_point(0x33,camera);
+          write_point(0x0a,(WorldPoint){screen ? y : y+camera.y,screen ? x : x+camera.x});
+          ram[0x1000] = large;
+          for(unsigned p = 0; p < pose.count; p++) {
+            uint8_t *record = ram+0x1001+4*p;
+            record[0] = parts[p].dy;
+            record[1] = parts[p].tile;
+            record[2] = parts[p].attributes;
+            record[3] = parts[p].dx;
+          }
+          ram[0x1001+4*pose.count] = 0x80;
+          run(source);
+          ActorCheck check = {.first=first,.pending=true,.expected={.count=first}};
+          draw_pose_flipped(&check.expected,&pose,x,y,3,alternate,w == 1 ? 168 : 240,mirror,invert);
+          check_actors(&check,ram);
+          if(check.failed) fprintf(stderr,"Sprite at %d,%d flags %u first %u\n",x,y,flags,first);
+          CHECK(!check.failed);
+        }
+  }
+}
+
 static void test_field_appearance(void) {
   for(source = 0; source < MAP_COUNT+BUILDING_COUNT; source++) {
     int building = source < MAP_COUNT ? -1 : (int)source-MAP_COUNT;
+    ram[0x1a1] = building >= 0 ? 128 : 0;
+    ram[0x1a0] = source%MAP_COUNT;
+    ram[0x1bd] = building >= 0 ? building : 0;
+    run(0x0086c8);
+    CHECK(field_palette_slot(source%MAP_COUNT,building) == ram[0xd85]);
     for(unsigned flags = 0; flags < 16; flags++) {
       memset(ram, 0, 8192);
       FieldAppearance look = {.playerArt=1,.playerKind=1,.fieldArt=12,
@@ -5598,6 +5654,7 @@ int main(int argc, char **argv) {
   test_result_messages();
   test_support_cards();
   test_dialogue_actions();
+  test_sprite_writers();
   test_field_appearance();
   test_invasion_interludes();
   test_nail_cast();

@@ -31,6 +31,75 @@ sharedColors:
     rtl
 .assert * = $008921, error, "shared portrait colors size changed"
 
+; The field replaces the first four of the player's eight palettes.
+fieldColors:
+    lda $01d2
+    sta $03
+    jsl $0088d8
+    ldy #254
+    rep #$20
+:   lda [$00],y
+    sta $0300,y
+    dey
+    dey
+    bpl :-
+    sep #$20
+    lda $01d3
+    sta $03
+    jsl $0088d8
+    rep #$20
+    ldy #126
+:   lda [$00],y
+    sta $0300,y
+    dey
+    dey
+    bpl :-
+    sep #$20
+    rtl
+
+; A indexes a table of long addresses. Y selects the destination slot.
+actorColors:
+    xba
+    lda #0
+    xba
+    sta $00
+    asl
+    clc
+    adc $00
+    pha
+    lda #6
+    sta $02
+    pla
+    rep #$20
+    .a16
+    clc
+    adc #$f945
+    sta $00
+    lda [$00]
+    sta $10
+    sep #$20
+    .a8
+    phy
+    ldy #2
+    lda [$00],y
+    sta $12
+    ply
+    jsl $008af1
+    dey
+    dey
+    ldx #15
+    rep #$20
+:   lda [$10],y
+    sta $0300,y
+    dey
+    dey
+    dex
+    bpl :-
+    sep #$20
+    inc $0715
+    rtl
+.assert * = $008996, error, "actor palette length"
+
 .segment "STAT_GRID"
 .org $0190c4
     lda step

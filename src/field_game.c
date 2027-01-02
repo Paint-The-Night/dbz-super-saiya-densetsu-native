@@ -10,6 +10,7 @@
 static bool start_event(FieldGame *game, unsigned id) {
   StoryProgram program = story_program(&rev1_story);
   game->event = (FieldEvent){.active=true,.partyCount=story_party_count(&game->battle.party)};
+  game->event.cast.sharedPalette = field_palette_slot(game->objects.map,game->building);
   return begin_story(&game->event.cursor, &program, id);
 }
 
@@ -82,6 +83,7 @@ static bool load_destination(FieldGame *game, Arrival start, int building) {
   game->pose = field_pose(POSE_WALK,start.facing,0);
   const StoryCursor *script = game->event.active && game->event.cursor.event == 46 ?
                               &game->event.cursor : NULL;
+  game->event.cast.sharedPalette = field_palette_slot(start.map,building);
   return select_field_appearance(&game->look, start.map, building, script, false) &&
          load_field_sprites(&game->sprites, game->look) &&
          load_player_poses(game->poses, game->look.playerKind) &&
@@ -1013,7 +1015,7 @@ static bool step_field_event(FieldGame *game) {
       event->nextScene = cue.value;
       return true;
     case STORY_STAGE_PAIR:
-      event->cast = (StoryCast){0};
+      event->cast = (StoryCast){.sharedPalette=event->cast.sharedPalette};
       return apply_story_view(&game->training, cue) && apply_cast_command(&event->cast, cue);
     case STORY_FIELD_STAGE:
       return true;
@@ -1298,7 +1300,7 @@ static bool step_field_event(FieldGame *game) {
         if(event->cursor.battleStage == 1 &&
            !refresh_walkers(&game->objects, -1, game->flags)) return false;
         event->intro.active = event->intro.enemies = false;
-        event->cast = (StoryCast){0};
+        event->cast = (StoryCast){.sharedPalette=event->cast.sharedPalette};
       }
       if((event->cursor.event == 54 || event->cursor.event == 61) &&
          !save_party_power(battle->story.basePowers, battle->party.heroes)) return false;
@@ -1313,7 +1315,7 @@ static bool step_field_event(FieldGame *game) {
       }
     case STORY_HIDE_ENEMIES:
       event->intro.active = event->intro.enemies = false;
-      event->cast = (StoryCast){0};
+      event->cast = (StoryCast){.sharedPalette=event->cast.sharedPalette};
       return true;
     case STORY_INTERLUDE:
       event->delay = 8;
@@ -1383,7 +1385,7 @@ static bool step_field_event(FieldGame *game) {
           game->field.player.position = (WorldPoint){640,1144};
           return true;
         }
-        event->cast = (StoryCast){0};
+        event->cast = (StoryCast){.sharedPalette=event->cast.sharedPalette};
         if(event->nextScene == 25) {
           Arrival room;
           if(!building_arrival(&room, event->object, FACE_UP, true) ||
@@ -1437,7 +1439,7 @@ static bool step_field_event(FieldGame *game) {
       }
       if(event->cursor.event == 10 || event->cursor.event == 17) {
         if(event->cursor.event == 10) game->returnFrame = MAP_RELOAD_FRAMES-RETURN_MAP_BLACK;
-        event->cast = (StoryCast){0};
+        event->cast = (StoryCast){.sharedPalette=event->cast.sharedPalette};
         event->intro.active = false;
         return load_field_sprites(&game->sprites, game->look) &&
                load_player_poses(game->poses, game->look.playerKind);

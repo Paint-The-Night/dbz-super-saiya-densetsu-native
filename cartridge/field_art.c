@@ -27,7 +27,7 @@ size_t pack_pose(uint8_t *out, const ActorPose *pose) {
 
 static bool pack_sets(Section *out) {
   static uint8_t compressed[FIELD_SHEETS][PACKED_CAPACITY(MAX_FIELD_TILES*32)];
-  static uint8_t table[0x8584-0x8302];
+  static uint8_t table[0x85ec-0x8302];
   unsigned addresses[FIELD_SHEETS], lengths[FIELD_SHEETS];
   unsigned address = 0x8000;
   for(unsigned i = 0; i < FIELD_SHEETS; i++) {
@@ -79,8 +79,13 @@ static bool pack_sets(Section *out) {
     table[cursor++] = outdoor_art[i].player;
     table[cursor++] = outdoor_art[i].field;
   }
-  if(cursor + sizeof indoor_art != sizeof table) return false;
+  if(cursor + sizeof indoor_art + (MAP_COUNT+BUILDING_COUNT)/2 != sizeof table) return false;
   memcpy(table+cursor, indoor_art, sizeof indoor_art);
+  cursor += sizeof indoor_art;
+  for(unsigned map = 0; map < MAP_COUNT; map += 2)
+    table[cursor++] = field_palette_slot(map,-1) | (field_palette_slot(map+1,-1)<<4);
+  for(int room = 0; room < BUILDING_COUNT; room += 2)
+    table[cursor++] = field_palette_slot(0,room) | (field_palette_slot(0,room+1)<<4);
   out[FIELD_SHEETS] = (Section){0x10302, sizeof table, table};
   return true;
 }

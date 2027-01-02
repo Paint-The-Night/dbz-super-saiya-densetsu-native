@@ -12,10 +12,14 @@ local cartridge. Only the following regions count toward reconstruction.
 | --- | --- | ---: | --- |
 | $00:8000–83CB | 000000–0003CB | 972 | startup.s, reset, interrupts, randomness, input and DMA |
 | $00:83CC–849B | 0003CC–00049B | 208 | display.s, fade and mosaic |
+| $00:849C–869F | 00049C–00069F | 516 | display.s, world and screen sprite writers, camera coordinates and size masks |
 | $00:86A0–86C7 | 0006A0–0006C7 | 40 | display.s, sprite hiding and palette clear |
+| $00:86C8–877D | 0006C8–00077D | 182 | display.s, shared palette slot, multiplication, transfer queue and tile writes |
+| $00:877E–8886 | 00077E–000886 | 265 | display.s, choose field and player art and load sprite sheets |
 | $00:8887–88AD | 000887–0008AD | 39 | display.s, VRAM fill |
 | $00:88AE–8907 | 0008AE–000907 | 90 | display.s, palette lookup and transfer |
 | $00:8908–8920 | 000908–000920 | 25 | status.s, load the two shared portrait palettes |
+| $00:8921–8995 | 000921–000995 | 117 | status.s, field and actor palettes |
 | $00:8996–89AB | 000996–0009AB | 22 | hand.s, clear the menu command buffer |
 | $00:89AC–89B7 | 0009AC–0009B7 | 12 | hand.s, queue a dialogue script |
 | $00:89B8–8AE4 | 0009B8–000AE4 | 301 | hand.s, level and recovery gains, fixed stats and recruitment identity |
@@ -48,6 +52,12 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:984F–98D4 | 00184F–0018D4 | 134 | menu.s, draw field and dispatch menu updates |
 | $00:98D5–990E | 0018D5–00190E | 58 | menu.s, draw eight screen actors with shared or individual palettes |
 | $00:990F–9954 | 00190F–001954 | 70 | menu.s, update messages and menu actors |
+| $00:9955–9A3A | 001955–001A3A | 230 | menu.s, field, event and battle updates during fades |
+| $00:9A3B–9B20 | 001A3B–001B20 | 230 | menu.s, 27 scene frame handlers and field actions |
+| $00:9B21–9C66 | 001B21–001C66 | 326 | menu.s, queue strips, lines and rectangles |
+| $00:9C67–9D96 | 001C67–001D96 | 304 | menu.s, label placement and transparent overlays |
+| $00:9D97–A145 | 001D97–002145 | 943 | title.s, stars, rotation and logo perspective |
+| $00:A146–A567 | 002146–002567 | 1,058 | title.s, title layers, timeout, recap loop and sine lookup |
 | $00:A568–A955 | 002568–002955 | 1,006 | title.s, game-over animation, sprite list, zoom and star positions |
 | $00:A956–AAE0 | 002956–002AE0 | 395 | title.s, title input, save detection, expanding strip and selection |
 | $00:AAE1–AAF6 | 002AE1–002AF6 | 22 | Game Start and Continue lettering |
@@ -59,8 +69,8 @@ local cartridge. Only the following regions count toward reconstruction.
 | $00:AED3–AF12 | 002ED3–002F12 | 64 | Dim and bright logo colors |
 | $00:AF13–AF44 | 002F13–002F44 | 50 | Flying Nimbus and cloud palettes |
 | $00:AF45–AF7E | 002F45–002F7E | 58 | Subtitle, spark and Dragon Ball palettes |
-| $00:AF7F–AFC6 | 002F7F–002FC6 | 72 | Recap palette cycle |
-| $00:AFE1–B006 | 002FE1–003006 | 38 | Title text and selection arrow colors |
+| $00:AF7F–AFDE | 002F7F–002FDE | 96 | Two copies of the recap palette cycle |
+| $00:AFDF–B006 | 002FDF–003006 | 40 | Recap background, title text and selection arrow colors |
 | $00:B007–B012 | 003007–003012 | 12 | Star and GAME OVER colors |
 | $00:BD87–C089 | 003D87–004089 | 771 | Five ending passages, including Vegeta’s challenge |
 | $00:C259–C26C | 004259–00426C | 20 | Dodoria chase attack patterns |
@@ -265,6 +275,7 @@ local cartridge. Only the following regions count toward reconstruction.
 | $02:806C–82FD | 01006C–0102FD | 658 | Walker lists and three player pose sets |
 | $02:82FE–8301 | 0102FE–010301 | 4 | Entrance and shadow pose pointers |
 | $02:8302–8583 | 010302–010583 | 642 | Sprite set lists, sheet transfers, slices and scene choices |
+| $02:8584–85EB | 010584–0105EB | 104 | Shared sprite palette slots for 48 maps and 160 buildings |
 | $02:8FC8–8FE1 | 010FC8–010FE1 | 26 | Six mirrored entrance sprite parts |
 | Multiple ranges in $02 | scenery_addresses.inc | 1,216 | 26 shared scenery poses |
 | Multiple ranges in $02 | pose_addresses.inc | 5,878 | 203 shared player, walker and screen poses |

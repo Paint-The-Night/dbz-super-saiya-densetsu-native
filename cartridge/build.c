@@ -413,9 +413,10 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     put_word(block+2,0x1b4+slot*0x200);
     for(unsigned i = 0; i < 8; i++) put_word(block+4+2*i,tiles[i]);
   }
-  uint8_t titleOptions[TITLE_OPTIONS], menuColors[sizeof title_menu_colors];
+  uint8_t titleOptions[TITLE_OPTIONS], menuColors[2+sizeof title_menu_colors];
   title_options(titleOptions);
-  for(unsigned i = 0; i < sizeof menuColors/2; i++) put_word(menuColors+2*i,title_menu_colors[i]);
+  put_word(menuColors,0x7c00);  /* First color of the recap palette at $00:AFDF. */
+  for(unsigned i = 0; i < sizeof title_menu_colors/2; i++) put_word(menuColors+2+2*i,title_menu_colors[i]);
   uint8_t loadLabels[32];
   if(encode_battle_labels(labels,LOAD_LABELS) != sizeof loadLabels) return 0;
   memcpy(loadLabels,labels,sizeof loadLabels);
@@ -527,20 +528,20 @@ static int build(const uint8_t *original, uint8_t *image, size_t size, FILE *lin
     255,255,255,255,5,255,255,255,255,23,255,255,255,255,255,255
   };
   const Section fixed[] = {
-    {0, 0x049c, NULL}, {0x06a0, 0x28, NULL}, {0x0887, 0x27, NULL},
-    {0x08ae, 0x5a, NULL}, {0x0908, 0x19, NULL}, {0x0996, 0x14f, NULL},
+    {0, 0x06a0, NULL}, {0x06a0, 0x1e7, NULL}, {0x0887, 0x27, NULL},
+    {0x08ae, 0x5a, NULL}, {0x0908, 0x8e, NULL}, {0x0996, 0x14f, NULL},
     {0x0ae5, sizeof growth.identities, growth.identities}, {0x0af1, 0x24, NULL},
     {0x0b15, 0x239, NULL}, {0x0d4e, 0x5e, NULL}, {0x0dac, 0x38, NULL},
     {0x0de4, sizeof faceVram, faceVram}, {0x0df6, 0x1c0, NULL},
     {0x0fb6, 8, NULL}, {0x0fbe, 0x79, NULL}, {0x1037, 0x2a, NULL}, {0x1061, 0x4d4, NULL},
     {0x1535, 0x149, NULL},
     {0x167e, 0xaa, NULL}, {0x1728, sizeof closing_roles, closing_roles},
-    {0x1730, 0x225, NULL},
-    {0x2568, 0x3ee, NULL},
+    {0x1730, 0x667, NULL},
+    {0x1d97, 0xbbf, NULL},
     {0x2956, 0x18b, NULL},
     {0x2ae1, sizeof titleOptions, titleOptions},
     {0x2af7, 0x2dc, NULL}, {0x2dd3, 0x97, NULL},
-    {0x2fe1, sizeof menuColors, menuColors},
+    {0x2fdf, sizeof menuColors, menuColors},
     {0x3d87, sizeof epilogue, epilogue}, {0x570a0, staffSize, staff},
     {HEADER, 64, NULL},
     {0x8000, 0x3a0, NULL}, {0x83cd, 0x30b, NULL},

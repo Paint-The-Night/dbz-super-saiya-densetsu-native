@@ -14,6 +14,742 @@ options = $aae1
 map = $7e9000
 layers = $7e6000
 
+; Startup animation and unattended title loop. The title art switches
+; from Mode 7 to ordinary tile layers before the input window.
+.segment "TITLE_SEQUENCE"
+.org $9d97
+.scope Opening
+.macro expandPlane address
+    ldx #address
+    lda #0
+    stx $83
+    sta $85
+    ldx #0
+    lda #$7f
+    stx $86
+    sta $88
+    jsl $00c5ed
+    jsl $00c707
+    jsl $00c782
+.endmacro
+.macro uploadPlane source, dest, length, mode
+    .if mode
+        lda #1
+        sta $4340
+        lda #$18
+    .else
+        stz $4340
+        lda #$19
+    .endif
+    sta $4341
+    ldx #source
+    lda #$7e
+    stx $4342
+    sta $4344
+    ldx #length
+    stx $4345
+    ldx #dest
+    stx $2116
+    jsr waitTransfer
+.endmacro
+.macro loadPlane address, bank
+    ldx #address
+    lda #bank
+    jsr unpack
+.endmacro
+.macro copyPlane dest, length
+    ldx #dest
+    .ifnblank length
+        ldy #length
+    .endif
+    jsr uploadTitle
+.endmacro
+.macro writeMatrix value, port
+    lda value
+    sta port
+    lda value+1
+    sta port
+.endmacro
+.macro pauseEight
+    lda #8
+    sta $00
+:   jsr frame
+    dec $00
+    bne :-
+.endmacro
+enter:
+    lda #$80
+    sta $1303
+    jsl $04844a
+restart:
+    jsr $a8f0
+    stz $75
+    lda #1
+    sta $4200
+    expandPlane $d13b
+    uploadPlane $9000, 0, $2000, 0
+    loadPlane $ee97, 0
+    jsr $ab2c
+    jsr $ab5f
+    rep #$20
+    .a16
+    phb
+    ldx #$af13
+    ldy #$0200
+    lda #31
+    pha
+    mvn 0,0
+    pla
+    ldx #$af33
+    ldy #$0300
+    mvn 0,0
+    plb
+    sep #$20
+    .a8
+    loadPlane $d6c0, 0
+    copyPlane $4000
+    lda #1
+    sta $2140
+    stz atTitle
+    ldx #$4000
+    stx scale
+    jsr initStars
+starsFrame:
+    jsr frame
+    ldx timer
+    inx
+    stx timer
+    cpx #648
+    bcc :+
+    jmp logo
+:   cpx #448
+    bcs :+
+    jmp showStars
+:   bne :+
+    lda #$11
+    sta $212c
+:   cpx #509
+    beq :+
+    jmp zoom
+:   lda #32
+    sta $8d
+:   jsr frame
+    inc timer
+    jsr drawStars
+    jsl $0086a0
+    dec $8d
+    bne :-
+    stz $7d
+    ldx #256
+    stx $00
+    ldx #0
+    stx $02
+    stx $04
+; Rotate one full turn in 32 frames using opposite off-diagonal terms.
+rotate:
+    jsr frame
+    writeMatrix $00,$211b
+    writeMatrix $02,$211c
+    writeMatrix $04,$211d
+    writeMatrix $00,$211e
+    inc timer
+    jsr drawStars
+    jsl $0086a0
+    lda $7d
+    jsr sine
+    ldx $0a
+    stx $02
+    rep #$20
+    .a16
+    lda $0a
+    eor #$ffff
+    inc
+    sta $04
+    sep #$20
+    .a8
+    lda $7d
+    clc
+    adc #64
+    jsr sine
+    ldx $0a
+    stx $00
+    lda $7d
+    clc
+    adc #8
+    sta $7d
+    bne rotate
+    ldx #509
+    stx timer
+    bra showStars
+zoom:
+    rep #$20
+    .a16
+    lda scale
+    .repeat 4
+        lsr
+    .endrepeat
+    inc
+    inc
+    inc
+    eor #$ffff
+    clc
+    adc scale
+    sta scale
+    sep #$20
+    .a8
+    bpl showStars
+    lda #16
+    sta $212c
+showStars:
+    jsr drawStars
+    jsl $0086a0
+    jmp starsFrame
+
+logo:
+    stz $55
+    sep #$20
+    jsl $0086a0
+    stz $212c
+    expandPlane $c7da
+    .repeat 4, part
+        uploadPlane $9000+part*$e00, part*$e00, $e00, 0
+    .endrepeat
+    uploadPlane $c800,$3800,$740,0
+    ldx #$eb97
+    lda #0
+    stx $83
+    sta $85
+    jsl $00c559
+    jsr $ab5f
+    rep #$20
+    .a16
+    phb
+    ldx #$aed3
+    ldy #$0200
+    lda #31
+    mvn 0,0
+    plb
+    sep #$20
+    .a8
+    ldx #256
+    stx scale
+    ldx #$ffff
+    sta $63
+    ldx #128
+    stx centerX
+    ldx #672
+    stx centerY
+    ldx #512
+    stx $39
+    lda #$f8
+    sta layers
+    lda #$f8
+    sta layers+3
+    lda #0
+    sta layers+6
+    rep #$20
+    .a16
+    lda #$9000
+    sta layers+1
+    lda #$90f0
+    sta layers+4
+    sep #$20
+    .a8
+    lda #20
+    jsr perspective
+    lda #$42
+    sta $4300
+    sta $4310
+    lda #$1b
+    sta $4301
+    lda #$1e
+    sta $4311
+    ldx #$6000
+    stx $4302
+    stx $4312
+    lda #$7e
+    sta $4304
+    sta $4314
+    lda #$7e
+    sta $4307
+    sta $4317
+    lda #3
+    sta $420c
+@rise:
+    jsr frame
+    lda #1
+    sta $212c
+    rep #$20
+    .a16
+    lda $39
+    sec
+    sbc #4
+    sta $39
+    beq @settle
+    clc
+    adc #160
+    sta centerY
+    sep #$20
+    .a8
+    bra @rise
+@settle:
+    sep #$20
+    .a8
+    pauseEight
+    lda #20
+    sta $8d
+@flatten:
+    lda timer
+    lsr
+    bcc :+
+    jsr frame
+:   jsr frame
+    lda $8d
+    jsr perspective
+    dec $8d
+    bpl @flatten
+    pauseEight
+:   jsr frame
+    lda $39
+    inc
+    sta $39
+    cmp #64
+    bne :-
+    ldx $39
+    stx $35
+    bra tileLayers
+
+; Compute a separate Mode 7 scale for each scanline around line 168.
+perspective:
+    pha
+    sta $00
+    ldx #0
+    ldy #$4000
+    sty $4204
+@line:
+    lda #0
+    sta map,x
+    lda #$80
+    sta map+1,x
+    stx $01
+    txa
+    lsr $02
+    ror
+    sec
+    sbc #168
+    php
+    bcs :+
+    eor #$ff
+    inc
+:   sta $4202
+    lda $00
+    sta $4203
+    .repeat 4
+        nop
+    .endrepeat
+    ldy $4216
+    sty $01
+    tya
+    .repeat 4
+        lsr $02
+        ror
+    .endrepeat
+    plp
+    bcs @lower
+    eor #$ff
+    inc
+    beq @lower
+    clc
+    adc #64
+    bcc @next
+    bra @divide
+@lower:
+    clc
+    adc #64
+@divide:
+    sta $4206
+    .repeat 8
+        nop
+    .endrepeat
+    lda $4214
+    sta map,x
+    lda $4215
+    sta map+1,x
+@next:
+    inx
+    inx
+    cpx #512
+    bcc @line
+    pla
+    rts
+tileLayers:
+.assert * = $a146, error, "Mode 7 sequence length"
+    sep #$20
+    stz $420c
+    ldx #256
+    stx scale
+    jsr frame
+    loadPlane $c7da,0
+    copyPlane $4000,$e00
+    uploadPlane $9e00,$4700,$e00,1
+    uploadPlane $ac00,$4e00,$3a0,1
+    ldx #$eb97
+    lda #0
+    stx $83
+    sta $85
+    jsl $00c559
+    jsr $bc3e
+    copyPlane $6800,$800
+    rep #$20
+    .a16
+    ldx #$aed3
+    ldy #$0280
+    lda #31
+    phb
+    mvn 0,0
+    plb
+    sep #$20
+    .a8
+    ldx $0280
+    stx $0200
+    jsr vblank
+    jsr $b960
+    lda #1
+    sta $2105
+    lda #2
+    sta $212c
+    loadPlane $e400,10
+    copyPlane $5000
+    rep #$20
+    .a16
+    ldx #$0ffe
+    lda #$1464
+:   sta map,x
+    dex
+    dex
+    bpl :-
+    sep #$20
+    .a8
+; Lay out five rows of twenty sequential tiles.
+    ldx #0
+    lda #0
+@row:
+    ldy #19
+:   sta map,x
+    inc
+    inx
+    inx
+    dey
+    bpl :-
+    pha
+    rep #$20
+    .a16
+    txa
+    clc
+    adc #24
+    tax
+    sep #$20
+    .a8
+    pla
+    cpx #320
+    bcc @row
+    copyPlane $6000,$e00
+    uploadPlane $9e00,$6700,$200,1
+    loadPlane $e74a,0
+    copyPlane 0
+    rep #$20
+    .a16
+    ldx #$af45
+    ldy #$02a0
+    lda #31
+    phb
+    pha
+    mvn 0,0
+    pla
+    ldx #$af5f
+    ldy #$0300
+    mvn 0,0
+    plb
+    sep #$20
+    .a8
+    loadPlane $df39,0
+    copyPlane $2000,$e00
+    uploadPlane $9e00,$2700,$200,1
+    rep #$20
+    .a16
+    ldx #$afe1
+    ldy #$0202
+    lda #63
+    phb
+    mvn 0,0
+    plb
+    sep #$20
+    .a8
+    ldx $0200
+    stx $0202
+    ldx #$0fff
+    lda #0
+:   sta map,x
+    dex
+    bpl :-
+    ldx #$060a
+    ldy #0
+@letter:
+    lda $ae6a,y
+    sta map,x
+    lda #0
+    sta map+1,x
+    inx
+    inx
+    iny
+    cpx #$0636
+    bcc @letter
+    beq @newRow
+    cpx #$06b6
+    bcc @letter
+    beq @newRow
+    cpx #$072c
+    bcc @letter
+    beq @ready
+@newRow:
+    rep #$20
+    .a16
+    txa
+    clc
+    adc #$54
+    tax
+    sep #$20
+    .a8
+    bra @letter
+@ready:
+    copyPlane $6c00,$0800
+    copyPlane $7200,$0400
+    jsr $a937
+    lda #1
+    sta $2105
+    stz $2101
+    ldx #64
+    stx $35
+    ldx #112
+    stx $39
+    ldx #$ff00
+    stx $37
+    ldx #$ffd0
+    stx $3d
+    ldx #0
+    stx $55
+    jsl $0086a0
+    ldx #512
+    stx timer
+    stz $63
+    ldx #272
+    stx $65
+    lda #1
+    sta atTitle
+titleFrame:
+    jsr frame
+    lda #$17
+    sta $212c
+    jsr $add3
+    ldx timer
+    dex
+    beq timeout
+    stx timer
+    jsr subtitle
+    jsr shine
+    jsr balls
+    jsl $0086a0
+    ldx $37
+    cpx #$ffd1
+    bne titleFrame
+    ldx $3d
+    cpx #8
+    beq titleFrame
+    inx
+    stx $3d
+    bra titleFrame
+timeout:
+    jsl $0086a0
+    lda #15
+:   jsr vblank
+    jsr vblank
+    sta $2100
+    dec
+    bpl :-
+    jsl $008299
+    loadPlane $ba2c,14
+    copyPlane $4000
+    loadPlane $efe3,0
+    copyPlane $7000
+    loadPlane $f130,0
+    copyPlane $6000
+    uploadPlane $9800,$6800,$800,1
+    rep #$20
+    .a16
+    phb
+    ldx #$afdf
+    ldy #$0200
+    lda #63
+    pha
+    phx
+    mvn 0,0
+    plx
+    pla
+    mvn 0,0
+    plb
+    sep #$20
+    .a8
+    ldx $af7f
+    stx $0200
+    ldx #$07ff
+    lda #0
+:   sta map,x
+    dex
+    bpl :-
+    copyPlane $6400,$800
+    copyPlane $6c00,$800
+    lda #0
+    sta $2105
+    lda #$22
+    sta $210b
+    lda #4
+    sta $210c
+    lda #$62
+    sta $2107
+    lda #$6a
+    sta $2108
+    lda #$70
+    sta $2109
+    lda #$17
+    sta $212c
+    stz atTitle
+    ldx #256
+    stx $35
+    stx $39
+    ldx #0
+    stx $33
+    stx $37
+    ldx #1704
+    stx timer
+    stz $63
+    stz $64
+    ldx #$ffe0
+    stx $65
+    lda #$e0
+    sta $67
+    jsr spin
+attract:
+    jsr frame
+    lda #1
+    sta $4350
+    lda #$18
+    sta $4351
+    ldx #0
+    lda #$7f
+    stx $4352
+    sta $4354
+    ldx #$0400
+    stx $4355
+    ldx #0
+    stx $2116
+    stz $4340
+    lda #$22
+    sta $4341
+    ldx #32
+    stx $4345
+    .repeat 3, i
+        lda $7f2800+i
+        sta $4342+i
+    .endrepeat
+    lda #$c0
+    sta $2121
+    jsr $ae5d
+    stz $4340
+    lda #$22
+    sta $4341
+    ldx #32
+    stx $4345
+    lda $63
+    rep #$20
+    .a16
+    and #$f8
+    clc
+    adc #$af7f
+    sta $4342
+    sep #$20
+    .a8
+    lda #0
+    sta $4344
+    lda #64
+    sta $2121
+    jsr transfer
+    lda $63
+    clc
+    adc #8
+    cmp #48
+    bcc :+
+    lda #0
+:   sta $63
+    lda $3d
+    clc
+    adc #16
+    sta $3d
+    jsr pan
+    ldx timer
+    dex
+    beq @fade
+    stx timer
+    jsr spin
+    jsl $0086a0
+    jmp attract
+@fade:
+    jsl $0086a0
+    lda #$e0
+:   jsr vblank
+    pha
+    stz $2130
+    lda #$3f
+    sta $2131
+    pla
+    sta $2132
+    inc
+    bne :-
+    lda #$83
+    sta $2140
+:   bit $2140
+    bpl :-
+    stz $2131
+    jmp restart
+
+; The second half of the wave negates the first, including zero.
+sine:
+    sta $08
+    lda #0
+    xba
+    lda $08
+    and #127
+    tax
+    lda f:$0481fe,x
+    stz $0b
+    bit $08
+    bpl @done
+    dec $0b
+    eor #$ff
+    inc
+    bne @done
+    inc $0b
+@done:
+    sta $0a
+    rts
+.assert * = $a568, error, "title animation length"
+.delmacro expandPlane
+.delmacro uploadPlane
+.delmacro loadPlane
+.delmacro copyPlane
+.delmacro writeMatrix
+.delmacro pauseEight
+.endscope
+
 .segment "TITLE_START"
 .org $a956
 vblank:
@@ -637,6 +1373,7 @@ uploadTitle:
     stx $4342
     sta $4344
     sty $4345
+waitTransfer:
     jsr vblank
 transfer:
     lda #$10
@@ -653,7 +1390,7 @@ trigger:
 .endscope
 ; Game over. Draw the approaching fighter and streaks for 384 frames,
 ; pull the camera back, then expand the last image until reset.
-.segment "DEFEAT_SCENE"
+.segment "TITLE_SEQUENCE"
 .org $a568
 .a8
 .i16
