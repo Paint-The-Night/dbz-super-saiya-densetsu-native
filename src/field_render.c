@@ -286,6 +286,11 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     }
     return true;
   }
+  if(b->sparringReturn) {
+    memset(screen,0,168*sizeof *screen);
+    unsigned target = b->melee.enemyAttacks ? b->melee.hero : b->melee.enemy;
+    return draw_empty_result(screen,&game->font,target,b->sparringReturn == SPAR_RETURN,b->melee.enemyAttacks);
+  }
   if(b->introFrames && b->arrival.sparring)
     return draw_cave_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,
                            b->attackPanel,game->tick-b->attackStart,b->introFrames <= ATTACK_WINDOW_CLEAR);

@@ -32,6 +32,7 @@ bool load_battle_region(FieldGame *game) {
 static void clear_animations(FieldBattle *battle) {
   battle->introFrames = battle->flareFrames = battle->beamFrames = battle->beamFlightFrames = 0;
   battle->gravityFrames = battle->copyFrames = 0;
+  battle->sparringReturn = 0;
   battle->meleeFrames = battle->impactFrames = battle->landingFrames = 0;
   battle->sceneLoadFrames = 0;
   battle->closeUpFrames = battle->rushFrames = battle->counterFrames = 0;
@@ -727,6 +728,11 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     controls.interact = true;
   }
   game->tick++;
+  if(b->sparringReturn) {
+    if(!controls.interact && !controls.leave && --b->sparringReturn) return true;
+    b->sparringReturn = 0;
+    return execute_turn(game,NORMAL_TURN);
+  }
   if(b->runAge) {
     b->runAge++;
     if(!b->runExit) {
@@ -832,9 +838,16 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
         game->soundCue = CUE_STOP;
     } else if(b->meleeFrames) {
       game->soundCue = melee_sound(&b->melee,melee_duration(&b->melee)-b->meleeFrames+1);
-      /* Entering Mode 7 blanks the screen for the graphics transfer.
-       * Loading the cliff takes six fewer frames than the beach. */
-      if(!--b->meleeFrames && b->impactFrames && b->landingFrames) {
+      b->meleeFrames--;
+      if(!b->meleeFrames && b->melee.cave && battle->phase == TAKING_TURNS &&
+         !b->closeUpFrames && !b->rushFrames && !b->counterFrames) {
+        /* The arena reloads between actions without another command. */
+        BattleRound *round = &battle->round;
+        if((b->melee.enemyAttacks ? round->allies[0].state : round->enemies[0].state) == READY_TO_ACT)
+          b->sparringReturn = SPAR_RETURN;
+      } else if(!b->meleeFrames && b->impactFrames && b->landingFrames) {
+        /* Entering Mode 7 blanks the screen for the graphics transfer.
+         * Loading the cliff takes six fewer frames than the beach. */
         if(b->impact.view == EARTH_WATER) b->sceneLoadFrames = 33;
         if(cliff_impact(b->impact.view)) b->sceneLoadFrames = 27;
       }

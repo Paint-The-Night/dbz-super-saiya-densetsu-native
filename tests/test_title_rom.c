@@ -969,14 +969,26 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
         CHECK(game.battle.rng.first == snes->ram[0x2f]+256u*snes->ram[0x30]);
         CHECK(game.battle.rng.second == snes->ram[0x31]+256u*snes->ram[0x32]);
       }
-      if(chapters && frame == 8279) {
-        CHECK((game.battle.last.actor.side == ENEMY_TURN) == (snes->ram[0x14c2]&1));
-        CHECK(game.battle.attackPanel.actor == snes->ram[0x1640]);
-      }
       if(chapters && frame == 7368) {
         BattleCard card = game.battle.encounter.enemies.slots[0].card;
         CHECK(card.attack == snes->ram[0xe14] && card.defense == snes->ram[0xe15]);
         CHECK(card.suit == snes->ram[0xe16]);
+      }
+      if(chapters && frame == 8279) {
+        CHECK((game.battle.last.actor.side == ENEMY_TURN) == (snes->ram[0x14c2]&1));
+        CHECK(game.battle.attackPanel.actor == snes->ram[0x1640]);
+      }
+      if(chapters && frame == 8678) {
+        CHECK(game.battle.encounter.phase == TAKING_TURNS && game.battle.meleeFrames == 1);
+        CHECK(game.battle.melee.cave && game.battle.melee.move == RISING_KICK);
+        CHECK(game.battle.melee.enemyAttacks && game.battle.melee.damage == 8);
+        CHECK(game.battle.encounter.heroes[0].hp == 42);
+        CHECK(game.battle.encounter.heroes[0].hp == snes->ram[0xb03]);
+      }
+      if(chapters && frame == 8679) CHECK(game.battle.sparringReturn == SPAR_RETURN);
+      if(chapters && frame == 8744) {
+        CHECK(!game.battle.sparringReturn && game.battle.attackPanel.ally);
+        CHECK(game.battle.attackPanel.actor == snes->ram[0x1640]);
       }
     }
     if(scene == 7 || scene == 9) {
@@ -1010,7 +1022,8 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     CHECK(game.battle.encounter.hand.count == HAND_SIZE-1);
     CHECK(game.battle.encounter.phase == TAKING_TURNS && game.battle.meleeFrames == 1);
     CHECK(game.battle.melee.cave && game.battle.melee.move == RISING_KICK);
-    CHECK(game.battle.melee.enemyAttacks && game.battle.melee.damage == 8);
+    CHECK(!game.battle.melee.enemyAttacks && game.battle.melee.damage == 12);
+    CHECK(game.battle.encounter.enemies.slots[0].hp == 65);
     CHECK(game.battle.encounter.heroes[0].hp == 42);
     CHECK(game.battle.encounter.heroes[0].hp == snes->ram[0xb03]);
     CHECK(game.battle.encounter.group == 29 && game.battle.encounter.enemies.slots[0].type == F_PICCOLO);
@@ -1955,8 +1968,8 @@ int main(int argc, char **argv) {
   }
   if(argc == 3 && !strcmp(argv[2],"--raditz-chapters")) {
     /* Start with narration 112 and keep the same FieldGame through
-     * the cave, manual card selection and the first rising kick. */
-    compare_pose_scene(rom,size,1,1300,1243,8678);
+     * the cave, manual card selection and both rising kicks. */
+    compare_pose_scene(rom,size,1,1300,1243,9139);
     free(rom);
     return 0;
   }

@@ -246,6 +246,9 @@ unsigned result_message_frames(unsigned fighter, unsigned damage, bool dodge, un
 unsigned flare_message_frames(unsigned fighter, bool blinded, unsigned fast);
 bool flare_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighter,
                  bool blinded, unsigned tick, unsigned fast, bool message);
+bool draw_empty_result(uint8_t screen[][256][3], const TextFont *font,
+                       unsigned fighter, bool portrait, bool allyTarget);
+
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
                          unsigned fighter, unsigned damage, unsigned tick,
                          unsigned fastAge, bool message, bool allyTarget);

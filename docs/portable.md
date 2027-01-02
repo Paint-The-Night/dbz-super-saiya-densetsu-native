@@ -2508,8 +2508,8 @@ values that keep the old destination. The C player uses entries 0
 through 7, 9 and 10. All four scenes above now animate in the C player.
 
 With a local Rev 1 image, `raditz_chapters_equivalence` compares all
-7,436 frames from the opening fade of narration 112 through Piccolo's
-first rising kick in the sparring battle. It runs the five narration cards
+7,897 frames from the opening fade of narration 112 through Gohan's
+reply in the sparring battle. It runs the five narration cards
 and four scenes in one session, pressing confirm every 110 frames
 from frame 1300 until the cave loads. The scene clock continues through fades and
 pauses during loading. Its phase affects the stars, the spacing between
@@ -2616,8 +2616,29 @@ the cave, Gohan hits the ceiling and bounces twice while Piccolo
 holds the kick. The background shakes by two pixels and the shadow
 follows one frame later. The result window opens on frame 8578.
 The test compares every pixel through the end of this shot and checks
-that Piccolo deals 8 damage, leaving Gohan with 42 HP. The next
-fighter's turn and other outcomes in the cave are still unverified.
+that Piccolo deals 8 damage, leaving Gohan with 42 HP.
+
+No additional button press is needed for Gohan's turn. On frame 8679
+the cave disappears and his portrait stays for one more frame. The
+empty result window remains during the 11-frame transfer. Gohan's
+announcement starts on frame 8690. His rising kick runs from frame
+8833 through 9139. The first four exchanges each take one fewer
+frame than Piccolo's. The damage message reports 12. C applies that
+damage immediately, leaving Piccolo with 65 HP. The cartridge still
+has 77 in the enemy slot at this point, pending the follow-up.
+
+The Rev 1 trace below records the two random streams at action setup
+($05:B7AC), accuracy ($05:B5E3) and the follow-up check ($05:BB37).
+These values describe this input sequence only.
+
+| Fighter | Setup | Accuracy | Follow-up |
+| --- | --- | --- | --- |
+| Piccolo | 8226 · 933E 32E2 | 8361 · 0BAF 9F4B | 8676 · 062C A80E |
+| Gohan | 8678 · EE73 71F0 | 8826 · 8FCA 08B3 | 9139 · 9E48 CC46 |
+
+The ROM enters $05:8BA4 on frame 9139. The C player samples the
+follow-up roll earlier and misses this continuation. The comparison
+stops before the close-up. Other cave outcomes remain unverified.
 
 Both routes test Gohan's level, the initial
 position (128, 56), the saved Piccolo's recovery, walking and opening

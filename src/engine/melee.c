@@ -598,7 +598,7 @@ unsigned melee_duration(const MeleeScene *scene) {
     return scene->grounded && scene->grade == 3 ? 442 : 444;
   if(scene && scene->move == AIR_COMBO) return CLIMB_FRAMES-2;
   if(scene && (scene->move == CLIMBING_STRIKE || scene->move == DESCENDING_COMBO)) return CLIMB_FRAMES;
-  if(scene && scene->move == RISING_KICK) return scene->cave ? 311 : 340;
+  if(scene && scene->move == RISING_KICK) return scene->cave ? (scene->enemyAttacks ? 311 : 307) : 340;
   if(scene && scene->move == FLYING_KICK) return 180;
   if(scene && scene->move == DROP_COMBO) return DROP_COMBO_FRAMES;
   if(scene && scene->move == LAUNCH_COMBO) {
@@ -2187,6 +2187,12 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
   if(stopInAir) scene = &path;
   bool pursuit = scene->move == BODY_CHARGE || scene->move == DOUBLE_STRIKE || scene->move == CHASE_STRIKE;
   unsigned sceneTick = tick;
+  /* Gohan starts four blows one frame earlier in the cave. The
+   * remainder of the kick uses the same poses and contact times. */
+  if(scene->cave && !reverse && tick >= 13) {
+    unsigned blows = 1+(tick-13)/21;
+    tick += blows < 4 ? blows : 4;
+  }
   /* A launch from the ground has a longer camera climb. Both shots
    * resume the same fighter motion once the clouds stop scrolling. */
   unsigned launchTick = scene->grounded && tick >= 231 ? tick-GROUND_RISE_FRAMES : tick;
@@ -2365,8 +2371,8 @@ bool draw_melee(uint8_t screen[][256][3], const ChaseTiles *tiles, const Landing
     unsigned start = scene->cave ? 210 : scene->grade == 2 ? 247 : 244;
     if(tick >= start) {
       bool kai = scene->stage == KAI_HOUSE_STAGE;
-      unsigned fastAge = scene->cave ? 19 : 15+reverse+kai;
-      unsigned clear = scene->cave ? 300 : reverse && !kai ? 331 : 332;
+      unsigned fastAge = scene->cave ? 21-2*reverse : 15+reverse+kai;
+      unsigned clear = scene->cave ? (reverse ? 300 : 302) : reverse && !kai ? 331 : 332;
       if(scene->grade == 2) {
         fastAge = 12+reverse+kai;
         clear = 333-reverse+kai;

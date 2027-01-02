@@ -823,13 +823,14 @@ bool draw_cave_rise(uint8_t screen[][256][3], const ChaseTiles *coast, const Lan
                     unsigned hero, unsigned enemy, bool reverse, unsigned tick) {
   unsigned index = battle_landscape(NO_FIELD,false,false,3,0);
   BattleCamera camera = battle_camera(index,false);
-  if(tick >= 170 && tick < 202 && (tick-170)%8 < 4) camera.groundY = camera.skyY = 2;
+  unsigned shake = 170+!reverse;
+  if(tick >= shake && tick < shake+32 && (tick-shake)%8 < 4) camera.groundY = camera.skyY = 2;
   if(!draw_battle_view(screen,coast,tiles,index,camera)) return false;
   memset(screen[0],0,sizeof *screen);
   if(tick < 170) launch_shadows(screen,tiles,hero,enemy,reverse,tick,true);
   else {
     /* The shadow follows the shake one frame after the floor moves. */
-    int lift = tick >= 171 && tick < 199 && (tick-171)%8 < 4 ? -2 : 0;
+    int lift = tick > shake && tick <= shake+28 && (tick-shake-1)%8 < 4 ? -2 : 0;
     elevated_shadow(screen,tiles,reverse ? enemy : hero,reverse,reverse,112,0,lift);
   }
   return true;
@@ -1908,6 +1909,13 @@ bool flare_panel(uint8_t screen[][256][3], const TextFont *font, unsigned fighte
   if(tick >= 9 && message &&
      !battle_message(&page,blinded ? BLINDED : NO_EFFECT,0,fighter,0,tick-9,fast)) return false;
   return draw_result(screen,font,&page,fighter,tick != 0,false);
+}
+
+bool draw_empty_result(uint8_t screen[][256][3], const TextFont *font,
+                       unsigned fighter, bool portrait, bool allyTarget) {
+  TextPage page = {0};
+  draw_text_box(&page,22,false);
+  return draw_result(screen,font,&page,fighter,portrait,allyTarget);
 }
 
 bool damage_panel(uint8_t screen[][256][3], const TextFont *font,
