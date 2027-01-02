@@ -1012,7 +1012,7 @@ static void spar_with_piccolo(FieldGame *game, bool escape) {
     CHECK(step_field_game(game, confirm));
     CHECK(game->talk.visible && game->talk.cursor.script == 169);
     CHECK(game->talk.sparring.active == useMenu);
-    for(unsigned tick = 0; tick < 240 && fight->phase == NO_BATTLE; tick++)
+    for(unsigned tick = 0; tick < 360 && fight->phase == NO_BATTLE; tick++)
       CHECK(step_field_game(game, game->talk.visible ? confirm : wait));
     if(useMenu) {
       CHECK(b->arrival.active && b->arrival.sparring && !game->fieldMenu);

@@ -271,6 +271,7 @@ static void queue_impact(FieldGame *game, const StartingHealth *health) {
 
 static unsigned intro_duration(const FieldBattle *b) {
   unsigned duration = attack_intro_duration(b->attackPanel);
+  if(duration && b->arrival.sparring) return duration+1;
   /* After the hold, Kamehameha and the barrage take eight frames,
    * Shōgekiha and Taiyōken twelve, and melee fourteen. */
   if(duration && (b->beamFrames || b->flareFrames))
@@ -283,6 +284,11 @@ static unsigned intro_duration(const FieldBattle *b) {
 static void queue_intro(FieldGame *game, const StartingHealth *health) {
   FieldBattle *b = &game->battle;
   if(!b->resolved || b->encounter.nextTarget != 1) return;
+  if(b->arrival.sparring && !b->last.move.id && !b->last.skipped) {
+    if(load_chase_tiles(&game->pursuit.tiles) && load_landing_tiles(&b->landing))
+      b->introFrames = intro_duration(b);
+    return;
+  }
   if(b->meleeFrames) {
     if(melee_involves_ape(b->melee.move) || b->melee.groupKick || b->melee.stage >= KAI_HOUSE_STAGE) return;
   } else {
@@ -1128,6 +1134,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
   }
   BattlePrompt *prompt = &b->prompt;
   if(prompt->step == PICK_CARD && controls.interact && !b->rejected) {
+    prompt->cardCursorDark = (prompt->age/8)%2;
     prompt->card = battle->menu.card;
     prompt->actor = battle->menu.hero;
     if(battle->menu.step == CHOOSE_TECHNIQUE) {
@@ -1152,7 +1159,7 @@ static bool advance_field_battle(FieldGame *game, FieldControls controls) {
     if(b->rejected) prompt->step = PROMPT_CLOSED;
     else {
       /* Technique selection also restores the card under the list. */
-      prompt->slideStart = battle->menu.moveIndices[prompt->actor] ? 14 : 10;
+      prompt->slideStart = battle->menu.moveIndices[prompt->actor] ? 14 : 10+b->arrival.sparring;
       prompt->slideEnd = prompt->slideStart-1+13*(battle->hand.count-prompt->card);
       return true;
     }

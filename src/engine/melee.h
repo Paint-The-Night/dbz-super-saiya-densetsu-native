@@ -213,6 +213,9 @@ extern const AwakeningPose awakening_cuts[AWAKENING_CUTS];
 AwakeningPose awakening_pose(unsigned line, unsigned age);
 bool draw_awakening(uint8_t screen[][256][3], const ChaseTiles *tiles, const LandingTiles *landing,
                     LandingStage stage, const TextFont *font, AwakeningSpeech speech, unsigned age);
+bool draw_cave_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
+                     const LandingTiles *landing, const TextFont *font,
+                     AttackPanel panel, unsigned tick, bool clearText);
 bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
                        const LandingTiles *landing, const TextFont *font, LandingStage stage,
                        bool grounded, AttackPanel panel, unsigned tick, bool clearText, unsigned offset);

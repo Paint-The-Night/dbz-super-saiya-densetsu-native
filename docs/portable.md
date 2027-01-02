@@ -2508,8 +2508,8 @@ values that keep the old destination. The C player uses entries 0
 through 7, 9 and 10. All four scenes above now animate in the C player.
 
 With a local Rev 1 image, `raditz_chapters_equivalence` compares all
-6,338 frames from the opening fade of narration 112 through Piccolo's
-appearance in the sparring battle. It runs the five narration cards
+7,125 frames from the opening fade of narration 112 through the first
+attack panel in the sparring battle. It runs the five narration cards
 and four scenes in one session, pressing confirm every 110 frames
 from frame 1300 until the cave loads. The scene clock continues through fades and
 pauses during loading. Its phase affects the stars, the spacing between
@@ -2594,11 +2594,22 @@ In the field menu, Piccolo keeps moving as the cave dims. The party
 portrait stays above the conversation. Script 169 uses three pages,
 including a continuation of the first message. After Gohan accepts,
 the window breaks into blocks while the portrait stays sharp inside
-the opening. The sky starts to appear on frame 7377. The comparison
-covers the alert, Piccolo's appearance and the second battle message
-through frame 7580. It uses default text speed and scripted button
-presses. The separate route tests exercise fast reading and the
-direct interaction shortcut.
+the opening. The arena loader pauses event 4 and the random streams.
+The comparison copies the two random states from the ROM once on
+frame 7256 because the earlier scenes still consume different numbers
+of draws. It checks both streams through frame 7374, including the
+attack, defense and suit of Piccolo's card dealt on frame 7368.
+The card and first attacker are computed in C.
+
+The sky appears on frame 7377. After the alert and battle messages,
+the test chooses Fight, Manual, Gohan, the first card and Piccolo.
+The remaining cards slide left. The cave loads over 42 frames without
+the outdoor sky flash. The lower window appears on frame 8225 and
+the cave on frame 8236. The test checks the attacking side and panel
+actor on frame 8279 and compares pixels through frame 8367, before
+the first strike. It uses default text speed and scripted button
+presses. Separate route tests exercise fast reading and the direct
+interaction shortcut without copying random states.
 
 Both routes test Gohan's level, the initial
 position (128, 56), the saved Piccolo's recovery, walking and opening

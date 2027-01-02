@@ -3219,6 +3219,8 @@ static bool step_sparring_talk(FieldGame *game, bool confirm) {
   if(talk->sparring.closing) {
     if(age >= SPAR_BLACK) {
       if(age == SPAR_BLACK) close_field_menu(game);
+      /* The loader pauses event 4 before the formation and card draws. */
+      if(age > SPAR_LOAD && age <= SPAR_LOAD+SPAR_LOAD_FRAMES) return true;
       if(!step_field_event(game)) return false;
       if(game->battle.encounter.phase != NO_BATTLE) {
         talk->sparring.active = false;
@@ -3450,7 +3452,7 @@ static bool opening_command(FieldGame *game, FieldControls *key) {
     /* The next portrait loads over four frames. At the end of the
      * round the screen blanks while the attack art loads instead. */
     bool last = b->encounter.phase == TAKING_TURNS;
-    unsigned load = b->encounter.group == 26 ? LESSON_LOAD : 45;
+    unsigned load = attack_load_frames(b);
     if(p->age < p->slideEnd+(last ? load : 4)) return true;
     *p = (BattlePrompt){.step=last ? PROMPT_CLOSED : PICK_FIGHTER};
     if(!last) return true;
@@ -4650,7 +4652,9 @@ bool step_field_game(FieldGame *game, FieldControls controls) {
   /* The first match samples the current stream at $02:D8A5 while
    * the arena loads. No frame waits occur during those transfers. */
   unsigned entry = game->event.trainingEntryFrame;
-  if(game->event.cursor.event != 75 || entry < MATCH_LOAD_START || entry >= MATCH_LOAD_END)
+  bool caveLoading = game->talk.sparring.active && game->talk.sparring.closing &&
+                     game->talk.sparring.age >= SPAR_LOAD;
+  if(!caveLoading && (game->event.cursor.event != 75 || entry < MATCH_LOAD_START || entry >= MATCH_LOAD_END))
     advance_wait(&game->battle.rng);
   if(game->chapter.active && (game->talk.cursor.script == 86 ||
                               (game->talk.cursor.script >= 172 && game->talk.cursor.script <= 174) ||

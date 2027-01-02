@@ -808,7 +808,6 @@ static void compare_dragon(const uint8_t *rom, size_t size, unsigned scene, bool
   snes_free(snes);
 }
 
-/* Enter the chapter directly and compare the selected dialogue sequence. */
 /* Walk back from the cave wall, face Piccolo and choose Talk. */
 static FieldControls cave_controls(unsigned frame) {
   FieldControls key = {.direction=FACE_NONE};
@@ -816,10 +815,13 @@ static FieldControls cave_controls(unsigned frame) {
   if(frame >= 6670 && frame < 6674) key.direction = FACE_UP;
   key.menu = frame == 6690;
   key.interact = frame == 6830 || frame == 6960 || frame == 7080 ||
-                 frame == 7180 || frame == 7480;
+                 frame == 7180 || frame == 7480 || frame == 7600 ||
+                 frame == 7710 || frame == 7810 || frame == 7910 ||
+                 frame == 8010 || frame == 8110;
   return key;
 }
 
+/* Enter the chapter directly and compare the selected dialogue sequence. */
 static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, unsigned firstPress,
                                unsigned start, unsigned end) {
   static FieldGame game;
@@ -949,14 +951,33 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
       FieldControls key = {.direction=direction,.interact=confirm};
       if(chapters && frame >= 6650) {
         /* Walking and the command menu trail input by two frames.
-         * The battle announcement reads the current button state. */
-        key = cave_controls(frame-(game.battle.arrival.active ? 0 : 2));
+         * The battle window reads the current button state. */
+        key = cave_controls(frame-(game.battle.encounter.phase != NO_BATTLE ? 0 : 2));
         if(frame == 6650) {
           CHECK(!game.chapter.active && !game.event.active && !game.returnFrame);
           CHECK(game.field.player.position.x == 144 && game.field.player.position.y == 56);
         }
       }
       CHECK(step_field_game(&game,key));
+      if(chapters && frame == 7256) {
+        /* Align once before loading the cave arena. Polling in the
+         * preceding scenes still consumes different random draws. */
+        game.battle.rng.first = snes->ram[0x2f]+256u*snes->ram[0x30];
+        game.battle.rng.second = snes->ram[0x31]+256u*snes->ram[0x32];
+      }
+      if(chapters && frame >= 7256 && frame < 7375) {
+        CHECK(game.battle.rng.first == snes->ram[0x2f]+256u*snes->ram[0x30]);
+        CHECK(game.battle.rng.second == snes->ram[0x31]+256u*snes->ram[0x32]);
+      }
+      if(chapters && frame == 8279) {
+        CHECK((game.battle.last.actor.side == ENEMY_TURN) == (snes->ram[0x14c2]&1));
+        CHECK(game.battle.attackPanel.actor == snes->ram[0x1640]);
+      }
+      if(chapters && frame == 7368) {
+        BattleCard card = game.battle.encounter.enemies.slots[0].card;
+        CHECK(card.attack == snes->ram[0xe14] && card.defense == snes->ram[0xe15]);
+        CHECK(card.suit == snes->ram[0xe16]);
+      }
     }
     if(scene == 7 || scene == 9) {
       if(game.soundCue == CUE_POD_PASS) flybys++;
@@ -985,7 +1006,9 @@ static void compare_pose_scene(const uint8_t *rom, size_t size, unsigned scene, 
     CHECK(game.objects.map == 3 && game.battle.party.heroes[0].type == F_GOHAN);
     CHECK(game.field.player.position.x == 128 && game.field.player.position.y == 52);
     CHECK(game.event.active && game.event.cursor.event == 4);
-    CHECK(game.battle.arrival.sparring && game.battle.arrival.reveal);
+    CHECK(game.battle.arrival.sparring && !game.battle.arrival.active);
+    CHECK(game.battle.encounter.hand.count == HAND_SIZE-1);
+    CHECK(game.battle.encounter.phase == TAKING_TURNS && game.battle.introFrames);
     CHECK(game.battle.encounter.group == 29 && game.battle.encounter.enemies.slots[0].type == F_PICCOLO);
   }
   if(scene == 9 || (scene == 7 && firstPress == 1300)) {
@@ -1928,8 +1951,8 @@ int main(int argc, char **argv) {
   }
   if(argc == 3 && !strcmp(argv[2],"--raditz-chapters")) {
     /* Start with narration 112 and keep the same FieldGame through
-     * the cave fade, Piccolo's invitation and the battle announcement. */
-    compare_pose_scene(rom,size,1,1300,1243,7580);
+     * the cave, manual card selection and the first attack announcement. */
+    compare_pose_scene(rom,size,1,1300,1243,8367);
     free(rom);
     return 0;
   }

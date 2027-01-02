@@ -286,6 +286,9 @@ static bool render_field_battle(const FieldGame *game, FieldScreen screen) {
     }
     return true;
   }
+  if(b->introFrames && b->arrival.sparring)
+    return draw_cave_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,
+                           b->attackPanel,game->tick-b->attackStart,b->introFrames <= ATTACK_WINDOW_CLEAR);
   if(b->introFrames)
     return draw_attack_intro(screen,&game->pursuit.tiles,&b->landing,&game->font,b->landingStage,
                              !game->field.player.flying,b->attackPanel,game->tick-b->attackStart,
@@ -2831,9 +2834,9 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
   bool changing = sliding && p->age >= p->slideEnd;
   if(changing && fight->phase == TAKING_TURNS) {
     memset(screen,0,sizeof(FieldScreen));
-    unsigned load = lesson ? LESSON_LOAD : 45;
+    unsigned load = attack_load_frames(b);
     uint16_t color = lesson ? 0x739f : sky_colors[0][1];
-    if(p->age+1 == p->slideEnd+load)
+    if(!b->arrival.sparring && p->age+1 == p->slideEnd+load)
       for(unsigned y = 1; y < FIELD_HEIGHT; y++)
         for(unsigned x = 0; x < FIELD_WIDTH; x++) color_pixel(screen[y][x],color);
     return true;
@@ -2900,7 +2903,7 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
     y += 2*choice;
     if(p->step == BATTLE_OPTIONS && choice == OPTION_RUN) y = 25;
     if(p->step == BATTLE_OPTIONS && choice == OPTION_MENU) y = 27;
-    bool latch = p->delay && (!lesson || p->delay+2 <= (p->next == QUIT_LESSON ? LESSON_CONFIRM : LESSON_PICK));
+    bool latch = p->delay && (p->step != FIGHT_MODE || p->delay <= 4) && (!lesson || p->delay+2 <= (p->next == QUIT_LESSON ? LESSON_CONFIRM : LESSON_PICK));
     page.tiles[y][3] = latch ? 0x2928 : 0x2927+blink;
   }
   for(unsigned i = 0; i < fight->hand.count; i++) {
@@ -2932,7 +2935,7 @@ static bool render_battle_prompt(const FieldGame *game, FieldScreen screen) {
       for(unsigned y = 0; y < 6; y++)
         memcpy(&page.tiles[23+y][10+4*p->card],tiles[y],sizeof tiles[y]);
     }
-  } else if(effect || (p->step == PICK_CARD && p->delay)) page.tiles[22][11+4*p->card] = 0x2d11;
+  } else if(effect || (p->step == PICK_CARD && p->delay)) page.tiles[22][11+4*p->card] = 0x2d11-p->cardCursorDark;
   else if(p->step == PICK_CARD) {
     unsigned column = fight->menu.cursor;
     bool justMoved = lesson ? p->cursorTick && p->cursorTick/8 == p->age/8 : column && p->age < 8;

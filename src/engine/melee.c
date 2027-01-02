@@ -1686,6 +1686,39 @@ static bool status_portraits(uint8_t screen[][256][3], const MeleeScene *s) {
   return true;
 }
 
+static bool draw_intro_pair(uint8_t screen[][256][3], const LandingTiles *landing,
+                            const TextFont *font, bool grounded, AttackPanel panel,
+                            unsigned tick, bool clearText, unsigned offset, bool cave) {
+  if(tick >= 13) {
+    unsigned phase = (tick-13)/3;
+    unsigned hero = panel.ally ? panel.actor : panel.target;
+    unsigned enemy = panel.ally ? panel.target : panel.actor;
+    static const unsigned columns[] = {2,0,10,0,10,0,10,5,10,5,10,15,10};
+    unsigned mask = phase < COUNT(columns) ? columns[phase] : 15;
+    if(grounded && tick >= 52) {
+      ground_shadow(screen,landing,hero,false,false,64,0);
+      ground_shadow(screen,landing,enemy,true,false,184,0);
+    }
+    unsigned arrival = mask;
+    if(offset) arrival = !phase ? 4 : mask == 5 || mask == 10 ? 15-mask : mask;
+    unsigned enemyMask = phase ? mask : 8;
+    if(cave && !phase) { arrival = 8; enemyMask = 2; }
+    if(!paint_pose(screen,enemy,5,184,113,true,false,false,enemyMask) ||
+       !paint_pose(screen,hero,5,64,113,false,false,false,arrival)) return false;
+  }
+  return draw_attack_panel(screen,font,panel,tick,clearText);
+}
+
+bool draw_cave_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
+                     const LandingTiles *landing, const TextFont *font,
+                     AttackPanel panel, unsigned tick, bool clearText) {
+  unsigned index = battle_landscape(NO_FIELD,false,false,3,0);
+  if(tick < 11) memset(screen,0,168*sizeof *screen);
+  else if(!draw_battle_view(screen,tiles,landing,index,battle_camera(index,false))) return false;
+  memset(screen[0],0,sizeof *screen);
+  return draw_intro_pair(screen,landing,font,true,panel,tick ? tick-1 : 0,clearText,0,true);
+}
+
 /* The pair materializes in four interleaved sets of sprite columns.
  * Poses stay fixed until the cards replace the announcement. */
 bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
@@ -1700,22 +1733,7 @@ bool draw_attack_intro(uint8_t screen[][256][3], const ChaseTiles *tiles,
   } else if(offset && !grounded) {
     if(!draw_pursuit_view(screen,tiles,stage,256+offset,256+offset,false)) return false;
   } else if(!draw_retreat_view(screen,tiles,landing,stage,grounded,false)) return false;
-  if(tick >= 13) {
-    unsigned phase = (tick-13)/3;
-    unsigned hero = panel.ally ? panel.actor : panel.target;
-    unsigned enemy = panel.ally ? panel.target : panel.actor;
-    static const unsigned columns[] = {2,0,10,0,10,0,10,5,10,5,10,15,10};
-    unsigned mask = phase < COUNT(columns) ? columns[phase] : 15;
-    if(grounded && tick >= 52) {
-      ground_shadow(screen,landing,hero,false,false,64,0);
-      ground_shadow(screen,landing,enemy,true,false,184,0);
-    }
-    unsigned arrival = mask;
-    if(offset) arrival = !phase ? 4 : mask == 5 || mask == 10 ? 15-mask : mask;
-    if(!paint_pose(screen,enemy,5,184,113,true,false,false,phase ? mask : 8) ||
-       !paint_pose(screen,hero,5,64,113,false,false,false,arrival)) return false;
-  }
-  return draw_attack_panel(screen,font,panel,tick,clearText);
+  return draw_intro_pair(screen,landing,font,grounded,panel,tick,clearText,offset,false);
 }
 
 /* $1D:81F3. The HP label and the four following rows borrow the

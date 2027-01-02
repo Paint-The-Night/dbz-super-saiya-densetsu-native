@@ -39,7 +39,8 @@ enum {
   SAVE_EXIT_FRAMES = 17,
   COMMAND_DIM = 18, COMMAND_WINDOW = 21, COMMAND_PORTRAITS = 22, COMMAND_CURSOR = 28,
   SPAR_OPEN = 13, SPAR_PAGE = 3, SPAR_MESSAGE = 12,
-  SPAR_FADE = 42, SPAR_BLACK = SPAR_FADE + MAP_FADE_FRAMES, SPAR_SKY = 195,
+  SPAR_FADE = 42, SPAR_BLACK = SPAR_FADE + MAP_FADE_FRAMES,
+  SPAR_LOAD = 74, SPAR_LOAD_FRAMES = 107, SPAR_SKY = 195,
   SEARCH_WINDOW = 2, SEARCH_OPEN = 9, SEARCH_SPRITE = 11, SEARCH_TEXT = 10,
   SEARCH_ACCEPT = 8, SEARCH_CLOSE = 10,
   FLIGHT_MENU_START = 1, FLIGHT_MENU_SPRITE = 3
@@ -121,7 +122,7 @@ typedef struct {
   unsigned age, cursor, delay, card, actor, slideStart, slideEnd;
   unsigned moveDelay, cursorTick, previousOption;
   uint8_t order[ALLY_SLOTS], chosen;
-  bool returning, lessonReturn;
+  bool returning, lessonReturn, cardCursorDark;
   Facing direction;
 } BattlePrompt;
 
@@ -173,6 +174,11 @@ typedef struct {
   EnemyArt art[ENEMY_SLOTS];
   Portrait portraits[2];
 } FieldBattle;
+
+static inline unsigned attack_load_frames(const FieldBattle *battle) {
+  if(battle->encounter.group == 26) return LESSON_LOAD;
+  return battle->arrival.sparring ? 42 : 45;
+}
 
 typedef struct {
   StoryCursor cursor;
